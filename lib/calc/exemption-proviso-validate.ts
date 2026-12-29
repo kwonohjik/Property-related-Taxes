@@ -16,12 +16,11 @@
  * | 5호 조정 공고 전 계약 | 계약금 지급일 현재 무주택 확인 | 「계약금 지급일 현재 주택을 보유하지 아니하는 경우」 |
  * | 삭제 전 4호 임대사업자 등록 | 신청일 2개 · 등록 상태 · (②구간) 신청 당시 1주택 · (유지) 임대의무기간·5% | `rental-4ho-proviso.ts` (OH-38) |
  */
+import { OVERSEAS_DEPARTURE_ONE_HOUSE_TRANSFER_START } from "@/lib/tax-engine/data/overseas-departure-one-house-era";
 import { collectRental4hoErrors, type Rental4hoFormSlice } from "./rental-4ho-proviso";
 import { fieldError } from "./transfer-tax-validate-field";
 import { parseRentalLeaseResidenceMonths } from "./exemption-proviso-payload";
 
-/** 나·다목 「출국일 현재 1주택을 보유하고 있는 경우로서」 — 대통령령 제20618호(2008.2.22.) 시행 후 양도분 */
-export const OVERSEAS_DEPARTURE_ONE_HOUSE_TRANSFER_START = "2008-02-22";
 
 export function collectExemptionProvisoErrors(p: {
   /** `effectiveProvisoReason` 적용 후 사유. "" = 해당 없음. */

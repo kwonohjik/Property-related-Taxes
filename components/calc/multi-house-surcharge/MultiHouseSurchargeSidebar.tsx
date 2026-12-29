@@ -12,12 +12,10 @@ import { WizardSidebar, type WizardSidebarStep } from "@/components/calc/shared/
 import { computeOneHouseJudgmentSummary } from "@/lib/calc/one-house-exemption-validate";
 import { getSurchargeStepErrorCount, getSurchargeStepWarningCount } from "@/lib/calc/multi-house-surcharge-validate";
 import { isRegulatedByBjdCode } from "@/lib/tax-engine/data/regulated-areas";
+import { SURCHARGE_STEPS, JUDGMENT_RESULT_STEP } from "@/components/calc/one-house/judgment-steps";
 import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
 import { regulatedAddressVerdicts } from "@/lib/calc/effective-regulated-at-acquisition";
 import type { MultiHouseSurchargeJudgmentResponse } from "@/app/api/calc/multi-house-surcharge-judgment/route";
-
-/** ⚠️ `MultiHouseSurchargeCalculator.tsx`의 `SURCHARGE_STEPS`와 같은 문자열이다 — 한쪽만 고치면 갈린다. */
-const STEP_LABELS = ["세대", "양도 대상 주택", "보유 주택·권리", "판정 결과", "세부담 시뮬레이션"] as const;
 
 /**
  * 양도일 현재 조정대상지역 — 소재지 코드가 있으면 그 판정(엔진과 같은 함수), 코드 없이 주소 문자열이고 안 만졌으면 주소 판정(④와 같은 leaf —
@@ -60,15 +58,15 @@ export function MultiHouseSurchargeSidebar({
 
   const steps: WizardSidebarStep[] = useMemo(
     () =>
-      STEP_LABELS.map((label, i) => ({
+      SURCHARGE_STEPS.map((label, i) => ({
         label,
         status:
           i === currentStep
             ? "active"
-            : i < 3 && getSurchargeStepErrorCount(form, i) > 0
+            : i < JUDGMENT_RESULT_STEP && getSurchargeStepErrorCount(form, i) > 0
               ? "attention"
               : // 경고는 «완료»를 이긴다(1주택 메뉴 사이드바와 같은 규약)
-                i < 3 && getSurchargeStepWarningCount(form, i) > 0
+                i < JUDGMENT_RESULT_STEP && getSurchargeStepWarningCount(form, i) > 0
                 ? "warning"
                 : i < currentStep
                   ? "done"

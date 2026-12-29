@@ -1,7 +1,6 @@
 /**
  * 2026-11 리뷰 I-19 — §154①2호 나·다목 「출국일 현재 1주택」 요건 시행(대통령령 제20618호 · 2008.2.22.) 경계 당일 ⑧ 단언.
- * ⑧(`OVERSEAS_DEPARTURE_ONE_HOUSE_TRANSFER_START`)과 엔진(`transfer-tax-exemption-holding.ts`)이 같은 날을 따로 들고 있다 — 단일화는
- * 그 파일을 열 때 하고, 그 전까지 이 경계가 drift를 잡는다(리뷰 probe: 경계 5날짜 동작 일치).
+ * ⑧과 엔진(`transfer-tax-exemption-holding.ts`)은 `data/overseas-departure-one-house-era.ts`의 상수 하나를 쓴다 — 여기서는 그 경계 값을 고정한다.
  */
 import { describe, it, expect } from "vitest";
 import { collectExemptionProvisoErrors } from "@/lib/calc/exemption-proviso-validate";

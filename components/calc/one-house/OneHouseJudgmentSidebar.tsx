@@ -16,10 +16,8 @@ import {
   getStepErrorCount,
   getStepWarningCount,
 } from "@/lib/calc/one-house-exemption-validate";
+import { JUDGMENT_STEPS, JUDGMENT_RESULT_STEP } from "@/components/calc/one-house/judgment-steps";
 import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
-
-/** ⚠️ `OneHouseJudgmentCalculator.tsx`의 `STEPS`와 **같은 문자열**이다 — 한쪽만 고치면 갈린다. */
-const STEP_LABELS = ["세대", "양도 대상 주택", "보유 주택·권리", "판정 결과"] as const;
 
 export function OneHouseJudgmentSidebar({
   form,
@@ -37,20 +35,20 @@ export function OneHouseJudgmentSidebar({
 
   const steps: WizardSidebarStep[] = useMemo(
     () =>
-      STEP_LABELS.map((label, i) => ({
+      JUDGMENT_STEPS.map((label, i) => ({
         label,
         status:
           i === currentStep
             ? "active"
             : // 마지막 단계는 검증 대상이 아니다(결과 화면).
-              i < 3 && getStepErrorCount(form, i) > 0
+              i < JUDGMENT_RESULT_STEP && getStepErrorCount(form, i) > 0
               ? "attention"
               : /*
                   🔑 경고는 «완료»를 **이긴다**. 종전에는 경고만 있는 단계가 `✓`로 떴다(실측 —
                   화면0 «세대»가 «✓세대»). 미해소 주의사항에 초록 체크를 붙이는 셈이었다.
                   오류보다는 뒤다 — 차단 사유가 비차단 주의에 가려지면 안 된다.
                 */
-                i < 3 && getStepWarningCount(form, i) > 0
+                i < JUDGMENT_RESULT_STEP && getStepWarningCount(form, i) > 0
                 ? "warning"
                 : i < currentStep
                   ? "done"

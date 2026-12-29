@@ -19,6 +19,7 @@ import { isWithinDeadline } from "./civil-period";
 import { calculateHoldingPeriod, CONVERSION_EXEMPTION_CUTOFF } from "./tax-utils";
 import { EXEMPTION_PROVISO_CONST } from "./legal-codes";
 import { isRegulatedByBjdCode } from "./data/regulated-areas";
+import { OVERSEAS_DEPARTURE_ONE_HOUSE_TRANSFER_START } from "./data/overseas-departure-one-house-era";
 import { qualifiesWinWinRental } from "./transfer-tax-exemption-residence-waivers";
 import { resolveRental4hoRegistration } from "./one-house/rental-registration-4ho";
 import { applyFinalOneHouseRestart, capResidenceMonthsAtRestart, resolveFinalOneHouseRestart } from "./one-house/final-house-restart";
@@ -127,7 +128,7 @@ export const PROVISO_LABEL: Record<
 };
 
 /** §154①2호 나·다목 「출국일 현재 1주택을 보유하고 있는 경우로서」 — 대통령령 제20618호(2008.2.22.) 시행 후 양도분 */
-const OVERSEAS_HELD_AT_DEPARTURE_TRANSFER_START = new Date("2008-02-22");
+const OVERSEAS_HELD_AT_DEPARTURE_TRANSFER_START = new Date(OVERSEAS_DEPARTURE_ONE_HOUSE_TRANSFER_START);
 
 /**
  * §154① 단서 각호 — 보유·거주 요건 면제 범위 판정 (소득세법 시행령 §154 ① 단서).
