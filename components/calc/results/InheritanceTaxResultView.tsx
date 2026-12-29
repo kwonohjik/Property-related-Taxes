@@ -25,6 +25,8 @@ import { BesshiBuppyo2Section } from "@/components/calc/inheritance/besshi-buppy
 import { DeductionBesshiFormsSection } from "@/components/calc/inheritance/deduction-besshi";
 import { Besshi11Section } from "@/components/calc/inheritance/besshi-11";
 import { buildBesshi11Data } from "@/lib/calc/besshi-11-installment-data";
+import { BesshiFb1Buppyo2Section } from "@/components/calc/inheritance/besshi-1-buppyo-2";
+import { buildBesshi1Buppyo2Data } from "@/lib/calc/besshi-1-buppyo-2-data";
 import { BesshiFb1Buppyo1Section } from "@/components/calc/inheritance/besshi-1-buppyo-1";
 import { BesshiBuppyo32Section } from "@/components/calc/inheritance/besshi-buppyo-3-2";
 import { BesshiBuppyo4Section } from "@/components/calc/inheritance/besshi-buppyo-4";
@@ -236,6 +238,8 @@ export function InheritanceTaxResultView({
     familyBusinessInput,
   });
   const printIds = besshi11 ? new Set([...availablePrintIds, "besshi-11-installment"]) : availablePrintIds;
+
+  const besshiFb2 = buildBesshi1Buppyo2Data(result, estateItems, familyBusinessInput, deathDate);
 
   // 기한 내 신고가 아니고 공제 합계가 0원이면 세액공제 카드가 없다 — 신고세액공제 0원 사유를 과세 요약에 적는다(세액공제 리뷰 N-62)
   // 판정은 집계표 ⑭ 라벨과 같은 계산 단계 라벨 — isFiledOnTime echo가 없는 옛 이력도 같게 나온다
@@ -462,6 +466,13 @@ export function InheritanceTaxResultView({
             familyBusiness={familyBusinessInput}
             deathDate={deathDate}
           />
+        </PrintSection>
+      )}
+
+      {/* 별지 제1호서식 부표 2 — 가업용 자산 명세 (A4 세로) */}
+      {besshiFb2 && (
+        <PrintSection id="besshi-1-buppyo-2" selectedIds={selectedPrintIds}>
+          <BesshiFb1Buppyo2Section data={besshiFb2} deathDate={deathDate} />
         </PrintSection>
       )}
 

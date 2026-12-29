@@ -737,6 +737,11 @@ export interface EstateItem extends EstateLocationFields, EstateItemSavingsField
   /** 법인 영농·가업상속 주식 사업무관자산 (시행령 §15⑤2호 + §16⑤2호). corporate_stock일 때만 의미. 타입: inheritance-corporate-non-business.types.ts */
   corporateNonBusinessAssets?: CorporateNonBusinessAssets;
   /**
+   * 법인의 사업용 고정자산 목록 — 별지 제1호서식 부표 2(가업용 자산 명세) 표시 전용. 세액 계산에 쓰지 않는다.
+   * corporate_stock일 때만 의미.
+   */
+  corporateBusinessAssets?: { kind: "land" | "building" | "equipment"; name: string; value?: number }[];
+  /**
    * 법인 총자산 (사업무관자산 비율 분모). 상속: 미입력 시 차감 미적용 (legacy).
    * 증여: 조특법 §30의6 특례 귀속 주식의 가업자산상당액(조특령 §27의6⑩) 산정에 쓴다 — corporateNonBusinessAssets와 함께
    * 카테고리 무관하게 읽으며, 미입력이면 ⑧·⑩에서 차단한다(U-17).

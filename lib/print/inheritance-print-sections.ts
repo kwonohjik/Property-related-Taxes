@@ -40,6 +40,7 @@ export type PrintSectionId =
   | "besshi-buppyo-2"
   | "deduction-besshi"
   | "besshi-1-buppyo-1"
+  | "besshi-1-buppyo-2"
   | "besshi-buppyo-3-2"
   | "besshi-buppyo-4"
   | "besshi-buppyo-5"
@@ -81,6 +82,7 @@ export const INHERITANCE_PRINT_SECTIONS: PrintSectionGroup[] = [
         channel: SCREEN_PDF,
       },
       { id: "besshi-1-buppyo-1", label: "별지 제1호서식 부표1 (가업상속재산명세서)", channel: SCREEN_PDF },
+      { id: "besshi-1-buppyo-2", label: "별지 제1호서식 부표2 (가업용 자산 명세)", channel: SCREEN_PDF },
       { id: "besshi-buppyo-3-2", label: "별지 제9호서식 부표3의2 (배우자 상속공제)", channel: SCREEN_PDF },
       { id: "besshi-buppyo-4", label: "별지 제9호서식 부표4 (처분재산·채무 사용처 소명)", channel: SCREEN_PDF },
       { id: "besshi-buppyo-5", label: "별지 제9호서식 부표5 (영리법인 면제·납부)", channel: SCREEN_PDF },

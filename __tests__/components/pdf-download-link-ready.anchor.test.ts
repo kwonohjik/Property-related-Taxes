@@ -22,7 +22,7 @@ const buttons = walk(ROOT)
   .filter(({ src }) => /<PDFDownloadLink[\s>]/.test(src));
 
 describe("PDFDownloadLink 버튼 — 준비 문구는 url 이후", () => {
-  it("G-1 버튼 14개(별지9호·별지11호·부표6·공제 별지·상장·비상장·부표1·부표2·부표3의2·가업 부표1·부표4·부표5·정산 §45의4·§45의3 별지 제10호의3)를 모두 찾는다(스캔이 비어 통과하는 것을 막는다)", () => {
+  it("G-1 버튼 15개(별지9호·별지11호·부표6·공제 별지·상장·비상장·부표1·부표2·부표3의2·가업 부표1·가업 부표2·부표4·부표5·정산 §45의4·§45의3 별지 제10호의3)를 모두 찾는다(스캔이 비어 통과하는 것을 막는다)", () => {
     expect(buttons.map(({ f }) => path.basename(f)).sort()).toEqual([
       "Besshi11PdfDownloadButton.tsx",
       "BoSettlementPdfButton.tsx",
@@ -34,6 +34,7 @@ describe("PDFDownloadLink 버튼 — 준비 문구는 url 이후", () => {
       "Buppyo6PdfDownloadButton.tsx",
       "DeductionBesshiPdfButtons.tsx",
       "Fb1Buppyo1PdfDownloadButton.tsx",
+      "Fb1Buppyo2PdfDownloadButton.tsx",
       "FilingForm9PdfDownloadButton.tsx",
       "ListedStockBesshiPdfDownloadButton.tsx",
       "RcBesshiPdfButton.tsx",

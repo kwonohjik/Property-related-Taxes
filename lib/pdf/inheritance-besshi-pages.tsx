@@ -15,6 +15,8 @@ import { Buppyo2Pages } from "./InheritanceBuppyo2PdfDocument";
 import { buildBuppyo2Data } from "@/lib/calc/besshi-buppyo-2-data";
 import { Buppyo32Pages } from "./InheritanceBuppyo32PdfDocument";
 import { buildBuppyo32Data } from "@/lib/calc/besshi-buppyo-3-2-data";
+import { Fb1Buppyo2Pages } from "./InheritanceFb1Buppyo2PdfDocument";
+import { buildBesshi1Buppyo2Data } from "@/lib/calc/besshi-1-buppyo-2-data";
 import { Fb1Buppyo1Pages } from "./InheritanceFb1Buppyo1PdfDocument";
 import { buildBesshi1Buppyo1Data } from "@/lib/calc/besshi-1-buppyo-1-data";
 import { Besshi11Pages } from "./InheritanceBesshi11PdfDocument";
@@ -158,6 +160,14 @@ export function InheritanceSelectedBesshiPages({
         deathDateStr,
       )
     : null;
+  const fbb2 = want("besshi-1-buppyo-2")
+    ? buildBesshi1Buppyo2Data(
+        inhResult,
+        estateItemsArr,
+        inputData?.familyBusiness as unknown as FamilyBusinessInheritanceInput | undefined,
+        deathDateStr,
+      )
+    : null;
 
   // 별지 11호 — 결과뷰가 화면 서식에 쓴 확정값(연부연납 신청 내용은 폼에만 있다)
   const b11 = want("besshi-11-installment")
@@ -205,6 +215,7 @@ export function InheritanceSelectedBesshiPages({
       {dedu && <DeductionBesshiPages bp3={dedu.bp3} b5={dedu.b5} b1={dedu.b1} />}
       {bp32 && <Buppyo32Pages data={bp32} />}
       {fbb1 && <Fb1Buppyo1Pages data={fbb1} />}
+      {fbb2 && <Fb1Buppyo2Pages data={fbb2} />}
       {bp4 && <Buppyo4Pages data={bp4} />}
       {bp5 && <Buppyo5Pages data={bp5} />}
       {b11 && <Besshi11Pages data={b11} />}

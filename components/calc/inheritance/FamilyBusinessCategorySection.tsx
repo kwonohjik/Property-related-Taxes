@@ -136,6 +136,7 @@ export function FamilyBusinessCategorySection({
               familyBusinessCategory: undefined,
               familyBusinessLeasedValue: undefined,
               corporateNonBusinessAssets: undefined,
+              corporateBusinessAssets: undefined,
               corporateTotalAssets: undefined,
             });
           }
