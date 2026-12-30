@@ -70,3 +70,41 @@ describe("SpouseDeductionDetailCard — 실제상속액 기본값", () => {
     expect(screen.getByText(/실제상속액 900,000,000 · 30억원 중 가장 작은 금액/)).toBeTruthy();
   });
 });
+
+describe("SpouseDeductionDetailCard — 30억 초과일 때 산식 문장의 금액", () => {
+  const over: SpouseDeductionDetail = {
+    ...base,
+    legalShareCapped: 3_000_000_000,
+    actualAmountCapped: 3_000_000_000,
+    baseBeforeFloor: 3_000_000_000,
+    deduction: 3_000_000_000,
+  };
+  const legalShareTable = {
+    grossPlusPresumed: 28_800_000_000, heirPriorGiftAdded: 0, legateeNonHeirDeducted: 0, debtDeducted: 0,
+    exemptDeducted: 0, numerator: 28_800_000_000, spouseRatio: 3 / 7, spouseLegalShareRaw: 12_342_857_142,
+    spouseGiftTaxBaseDeducted: 0, legalShare: 12_342_857_142,
+  };
+
+  it("문장은 위 표와 같은 한도 적용 전 금액을 쓴다", () => {
+    show({
+      ...over,
+      legalShareTable,
+      actualAmountTable: {
+        spouseEstateValue: 6_000_000_000, spouseDebtDeducted: 0, spouseExemptDeducted: 0, actualAmount: 6_000_000_000,
+      },
+    });
+    expect(screen.getByText(/법정상속분 12,342,857,142 · 실제상속액 6,000,000,000 · 30억원 중 가장 작은 금액/)).toBeTruthy();
+    expect(screen.queryByText(/30억 한도 적용/)).toBeNull();
+  });
+
+  it("직접 입력한 금액도 한도 적용 전 값이다", () => {
+    show({ ...over, legalShareTable, typedActualAmount: 4_000_000_000 });
+    expect(screen.getByText(/법정상속분 12,342,857,142 · 실제상속액 4,000,000,000 · 30억원/)).toBeTruthy();
+  });
+
+  it("법정상속분 표가 없으면 한도에 걸린 값임을 적는다", () => {
+    show(over);
+    expect(screen.getByText("배우자 법정상속분 (단순 케이스) (30억 한도 적용)")).toBeTruthy();
+    expect(screen.getByText(/법정상속분 3,000,000,000 \(30억 한도 적용\)과 30억원 중 작은 금액/)).toBeTruthy();
+  });
+});

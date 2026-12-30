@@ -224,6 +224,12 @@
 }
 
 @media print {
+  /* next-themes가 html에 인라인 color-scheme: dark를 넣는다 — 인쇄에서 되돌리지 않으면 라디오·체크박스·입력칸이
+     검게 칠해져 고르지 않은 항목도 고른 것처럼 찍힌다. !important라 인라인 style보다 우선한다. */
+  html {
+    color-scheme: light !important;
+  }
+
   /* 인쇄 불필요 UI 숨김 */
   .print\:hidden {
     display: none !important;

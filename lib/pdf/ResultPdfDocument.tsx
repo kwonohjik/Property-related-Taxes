@@ -545,6 +545,36 @@ function InputSection({ taxType, inputData }: { taxType: string; inputData: R })
   );
 }
 
+// 계산 단계 표를 앞 행들과 마지막 행으로 나눌 때 맞닿는 변의 테두리·둥근 모서리를 없앤다.
+const STEPS_HEAD = { borderBottomWidth: 0, borderBottomLeftRadius: 0, borderBottomRightRadius: 0 };
+const STEPS_TAIL = { borderTopWidth: 0, borderTopLeftRadius: 0, borderTopRightRadius: 0 };
+
+function StepCells({ step }: { step: CalcStep }) {
+  return (
+    <>
+      <View style={s.stepInfo}>
+        <Text style={s.stepLabel}>{step.label}</Text>
+        <Text style={s.stepFormula}>{step.formula ?? step.note}</Text>
+        {(step.legalBasis ?? step.lawRef) && <Text style={s.stepLegal}>{step.legalBasis ?? step.lawRef}</Text>}
+      </View>
+      <Text style={s.stepAmount}>{fmt(step.amount)}</Text>
+    </>
+  );
+}
+
+function Disclaimer() {
+  return (
+    <View style={s.disclaimer}>
+      <Text style={s.disclaimerText}>
+        ※ 이 계산서는 참고용이며 법적 효력이 없습니다. 실제 납부세액은 과세관청 신고 또는 전문 세무사 상담을 통해 확인하시기 바랍니다.
+      </Text>
+      <Text style={[s.disclaimerText, { marginTop: 2 }]}>
+        ※ 세법 개정으로 인해 실제 세액과 다를 수 있습니다. 중요한 의사결정 전 반드시 전문가와 상의하시기 바랍니다.
+      </Text>
+    </View>
+  );
+}
+
 // ─── 메인 PDF 문서 ────────────────────────────────────────────────
 export function ResultPdfDocument({
   taxType,
@@ -631,34 +661,28 @@ export function ResultPdfDocument({
         {taxType === "property" && <PropertySection r={r} selectedSectionIds={selectedSectionIds} />}
         {taxType === "comprehensive_property" && <ComprehensiveSection r={r} selectedSectionIds={selectedSectionIds} />}
 
-        {/* 계산 단계 */}
+        {/* 계산 단계 — 행은 쪽 경계에서 가르지 않고, 마지막 행은 면책 고지와 묶어 고지만 남는 쪽을 막는다(그래서 표를 둘로 나눈다). */}
         {steps.length > 0 && (
           <>
-            <Text style={s.sectionTitle}>계산 단계</Text>
-            <View style={s.stepsTable}>
-              {steps.map((step, i) => (
-                <View key={i} style={i === steps.length - 1 ? s.stepRowLast : s.stepRow}>
-                  <View style={s.stepInfo}>
-                    <Text style={s.stepLabel}>{step.label}</Text>
-                    <Text style={s.stepFormula}>{step.formula ?? step.note}</Text>
-                    {(step.legalBasis ?? step.lawRef) && <Text style={s.stepLegal}>{step.legalBasis ?? step.lawRef}</Text>}
-                  </View>
-                  <Text style={s.stepAmount}>{fmt(step.amount)}</Text>
-                </View>
-              ))}
+            <Text style={s.sectionTitle} minPresenceAhead={40}>계산 단계</Text>
+            {steps.length > 1 && (
+              <View style={[s.stepsTable, STEPS_HEAD]}>
+                {steps.slice(0, -1).map((step, i) => (
+                  <View key={i} style={s.stepRow} wrap={false}><StepCells step={step} /></View>
+                ))}
+              </View>
+            )}
+            <View wrap={false}>
+              <View style={steps.length > 1 ? [s.stepsTable, STEPS_TAIL] : s.stepsTable}>
+                <View style={s.stepRowLast}><StepCells step={steps[steps.length - 1]} /></View>
+              </View>
+              <Disclaimer />
             </View>
           </>
         )}
 
-        {/* 면책 고지 */}
-        <View style={s.disclaimer}>
-          <Text style={s.disclaimerText}>
-            ※ 이 계산서는 참고용이며 법적 효력이 없습니다. 실제 납부세액은 과세관청 신고 또는 전문 세무사 상담을 통해 확인하시기 바랍니다.
-          </Text>
-          <Text style={[s.disclaimerText, { marginTop: 2 }]}>
-            ※ 세법 개정으로 인해 실제 세액과 다를 수 있습니다. 중요한 의사결정 전 반드시 전문가와 상의하시기 바랍니다.
-          </Text>
-        </View>
+        {/* 면책 고지 — 계산 단계가 있으면 위 묶음 안에서 그린다 */}
+        {steps.length === 0 && <Disclaimer />}
 
         <Text style={s.pageNumber} render={({ pageNumber, totalPages }) => `${pageNumber} / ${totalPages}`} fixed />
       </Page>

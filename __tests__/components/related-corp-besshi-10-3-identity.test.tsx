@@ -31,6 +31,8 @@ afterEach(cleanup);
 const res1 = () => calcRelatedCorpGift(bookCase1()) as DeemedGiftResult;
 const res2 = () => calcRelatedCorpGift(bookCase2Write()) as DeemedGiftResult;
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
+/** 기준선 뒤에 펼치기 버튼에만 붙은 줄바꿈 금지 클래스(2026-12-30)는 빼고 비교한다 */
+const baselineHtml = (c: HTMLElement) => c.innerHTML.replace(/ whitespace-nowrap(?=">(▼ 펼치기|▲ 접기)<)/g, "");
 
 const text = (c: HTMLElement, id: string) => c.querySelector(`[data-testid="${id}"]`)?.textContent?.replace(/ /g, "").trim() ?? null;
 const exists = (c: HTMLElement, id: string) => c.querySelector(`[data-testid="${id}"]`) !== null;
@@ -127,14 +129,14 @@ describe("RS-1 입력이 없으면 PR-3까지의 화면과 byte 동일", () => {
   for (const [key, res, idx] of cases) {
     for (const [label, id] of nothing) {
       it(`${key} 증여의제 결과 — ${label}`, () => {
-        const html = deemed(res, idx, id).innerHTML;
+        const html = baselineHtml(deemed(res, idx, id));
         const base = (baseline as Record<string, { sha256: string; length: number }>)[`deemed-${key}`];
         expect(html.length).toBe(base.length);
         expect(sha(html)).toBe(base.sha256);
       });
       it(`${key} 증여세 결과 — ${label}`, () => {
         const item = carried(res, idx, id ?? undefined);
-        const html = gift(item).innerHTML;
+        const html = baselineHtml(gift(item));
         const base = (baseline as Record<string, { sha256: string; length: number }>)[`gift-${key}`];
         expect(html.length).toBe(base.length);
         expect(sha(html)).toBe(base.sha256);

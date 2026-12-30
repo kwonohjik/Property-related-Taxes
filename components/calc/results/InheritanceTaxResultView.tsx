@@ -523,7 +523,7 @@ export function InheritanceTaxResultView({
       {/* 재산 평가 내역 — 상속재산 0건(추정상속재산만)이면 실을 것이 없다 */}
       {availablePrintIds.has("valuation-detail") && (
       <PrintSection id="valuation-detail" selectedIds={selectedPrintIds}>
-      <div className="border rounded-xl overflow-hidden">
+      <div className="border rounded-xl overflow-hidden print:break-inside-avoid">
         <button
           type="button"
           onClick={() => setShowValuation((v) => !v)}

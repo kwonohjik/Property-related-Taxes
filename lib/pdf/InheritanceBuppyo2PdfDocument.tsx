@@ -281,14 +281,6 @@ function KyeBlock({ t }: { t: Buppyo2SectionTotal }) {
   );
 }
 
-function FallbackNote() {
-  return (
-    <Text style={{ fontSize: 7, color: "#b45309", marginBottom: 2 }}>
-      ※ 협의분할 미입력 자산은 명세(나)에서 생략되며, 계 합계에는 법정상속분 기준으로 포함됩니다.
-    </Text>
-  );
-}
-
 const FOOTER_NOTE = BP2_HANDWRITE_NOTE;
 
 /** 신고서 항목 주석 — 화면 FilingAnnotationList와 같은 문구. 마지막 시트에 한 번 */
@@ -318,7 +310,6 @@ export function Buppyo2Pages({ data }: { data: Buppyo2HeirData[] }) {
               <Text style={bp.subtitle}>{BP2_FORM_SUBTITLE}</Text>
               <Text style={bp.title}>{BP2_FORM_TITLE}</Text>
               <Text style={bp.sheetTitle}>{who}</Text>
-              {d.usedLegalShareFallback && <FallbackNote />}
               <GaBlock a={d.sectionA} />
               <NaPage1Block rows={page1Rows} needsContinuation={needsContinuation} />
               <KyeBlock t={d.sectionTotal} />

@@ -7,6 +7,7 @@
  * 나 섹션만 HorizontalScrollContainer(가로 스크롤, 277mm). 인쇄 시 1쪽 뒤 page break.
  */
 
+import type { ReactNode } from "react";
 import type { Buppyo2HeirData } from "@/lib/calc/besshi-buppyo-2-data";
 import { HorizontalScrollContainer } from "@/components/calc/shared/HorizontalScrollContainer";
 import { PRINT_LANDSCAPE_SHEET } from "@/lib/print/landscape-sheet";
@@ -28,9 +29,12 @@ const SCROLL_HINT = "← → 좌우 스크롤 또는 스크롤바 드래그로 �
 export function Buppyo2HeirSheet({
   heirData,
   idx,
+  footer,
 }: {
   heirData: Buppyo2HeirData;
   idx: number;
+  /** 마지막 상속인 시트의 안내·주석 — 가로 래퍼 안에 두어야 주석만 있는 세로 쪽이 생기지 않는다 */
+  footer?: ReactNode;
 }) {
   const num = CIRCLED[idx] ?? `${idx + 1}`;
   const a = heirData.sectionA;
@@ -44,14 +48,14 @@ export function Buppyo2HeirSheet({
       {/* ── 1쪽: 가 · 나(데이터/별지계속) · 계 ── */}
       <div
         data-testid={`buppyo2-sheet-${idx}-page1`}
-        className={`border border-black p-3 print:break-inside-avoid${
+        className={`border border-black dark:border-slate-600 p-3 print:break-inside-avoid${
           needsPage2 ? " print:break-after-page" : ""
         }`}
       >
         {/* 서식 정적 텍스트는 besshi-buppyo-2-constants가 단일 출처다. BP2_FORM_SIDE·BP2_FOOTER는
             선언만 있고 소비처가 0건이라 화면에서 빠져 있었다 — 형제 서식(Besshi1·5·Buppyo3)은
             모두 PAPER_FOOTER를, Besshi6_2는 「(앞쪽)」을 렌더한다. */}
-        <header className="mb-3">
+        <header className="mb-3 print:mb-1">
           <div className="flex items-baseline justify-between">
             <p className="text-micro text-slate-600 dark:text-slate-400">{BP2_FORM_SUBTITLE}</p>
             <p className="text-micro text-gray-600 dark:text-gray-400">{BP2_FORM_SIDE}</p>
@@ -63,7 +67,7 @@ export function Buppyo2HeirSheet({
 
         <Buppyo2GaSection data={a} idx={idx} />
 
-        <div className="mt-3" data-testid={`buppyo2-heir-${idx}-na`}>
+        <div className="mt-3 print:mt-1" data-testid={`buppyo2-heir-${idx}-na`}>
           <p className="mb-1 text-caption font-semibold">나. 상속인별 상속재산명세</p>
           <HorizontalScrollContainer hint={SCROLL_HINT} contentPadding="p-0">
             <Buppyo2NaPage1
@@ -74,7 +78,7 @@ export function Buppyo2HeirSheet({
           </HorizontalScrollContainer>
         </div>
 
-        <div className="mt-3" data-testid={`buppyo2-heir-${idx}-kye`}>
+        <div className="mt-3 print:mt-1" data-testid={`buppyo2-heir-${idx}-kye`}>
           <Buppyo2KyeSection total={heirData.sectionTotal} idx={idx} />
         </div>
 
@@ -85,7 +89,7 @@ export function Buppyo2HeirSheet({
       {needsPage2 && (
         <div
           data-testid={`buppyo2-sheet-${idx}-page2`}
-          className="mt-4 border border-black p-3 print:break-inside-avoid"
+          className="mt-4 border border-black dark:border-slate-600 p-3 print:break-inside-avoid"
         >
           <p
             data-testid={`buppyo2-na-section-title-${idx}`}
@@ -107,6 +111,7 @@ export function Buppyo2HeirSheet({
           <p className="mt-2 text-right text-micro text-gray-600 dark:text-gray-400">{BP2_FOOTER}</p>
         </div>
       )}
+      {footer}
     </div>
   );
 }

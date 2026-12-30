@@ -65,7 +65,7 @@ export function EstateAllocationTable({
   const grandTotalValuation = totalValuation + presumedTotal;
 
   return (
-    <div className="overflow-x-auto rounded-md border border-slate-200">
+    <div className="overflow-x-auto rounded-md border border-slate-200 dark:border-slate-700">
       <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/20 px-4 py-2">
         <h4 className="text-sm font-semibold text-slate-800 dark:text-slate-200">
           (1) 상속재산의 협의분할 내역
@@ -77,21 +77,21 @@ export function EstateAllocationTable({
         )}
       </div>
       <table className="w-full text-xs" data-testid="estate-allocation-table">
-        <thead className="bg-slate-100 text-slate-700">
+        <thead className="bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200">
           <tr>
-            <th className="border border-slate-200 px-2 py-1.5 text-center">재산분류</th>
-            <th className="border border-slate-200 px-2 py-1.5 text-center">적요</th>
-            <th className="border border-slate-200 px-2 py-1.5 text-center">수량(면적)</th>
-            <th className="border border-slate-200 px-2 py-1.5 text-right font-mono tabular-nums whitespace-nowrap">평가금액</th>
+            <th className="border border-slate-200 dark:border-slate-700 px-2 py-1.5 text-center break-keep">재산분류</th>
+            <th className="border border-slate-200 dark:border-slate-700 px-2 py-1.5 text-center break-keep">적요</th>
+            <th className="border border-slate-200 dark:border-slate-700 px-2 py-1.5 text-center break-keep">수량(면적)</th>
+            <th className="border border-slate-200 dark:border-slate-700 px-2 py-1.5 text-right font-mono tabular-nums whitespace-nowrap">평가금액</th>
             {heirs.map((h) => (
               <th
                 key={h.id}
-                className="border border-slate-200 px-2 py-1.5 text-right font-mono tabular-nums whitespace-nowrap"
+                className="border border-slate-200 dark:border-slate-700 px-2 py-1.5 text-right font-mono tabular-nums whitespace-nowrap"
               >
                 {h.name ?? h.relation}
               </th>
             ))}
-            <th className="border border-slate-200 px-2 py-1.5 text-center">비고</th>
+            <th className="border border-slate-200 dark:border-slate-700 px-2 py-1.5 text-center">비고</th>
           </tr>
         </thead>
         <tbody>
@@ -102,59 +102,59 @@ export function EstateAllocationTable({
           <tr className="bg-amber-50 font-semibold dark:bg-amber-950/40">
             <td
               colSpan={3}
-              className="border border-slate-200 px-2 py-1.5 text-center"
+              className="border border-slate-200 dark:border-slate-700 px-2 py-1.5 text-center"
             >
               상속재산 합계
             </td>
-            <td className="border border-slate-200 px-2 py-1.5 text-right font-mono tabular-nums whitespace-nowrap">
+            <td className="border border-slate-200 dark:border-slate-700 px-2 py-1.5 text-right font-mono tabular-nums whitespace-nowrap">
               {totalValuation.toLocaleString("ko-KR")}
             </td>
             {heirs.map((h) => (
               <td
                 key={h.id}
-                className="border border-slate-200 px-2 py-1.5 text-right font-mono tabular-nums whitespace-nowrap"
+                className="border border-slate-200 dark:border-slate-700 px-2 py-1.5 text-right font-mono tabular-nums whitespace-nowrap"
               >
                 {formatCellOrDash(totalByHeir(h.id))}
               </td>
             ))}
-            <td className="border border-slate-200"></td>
+            <td className="border border-slate-200 dark:border-slate-700"></td>
           </tr>
           {presumedTotal > 0 && (
             <>
               <tr className="bg-rose-50 dark:bg-rose-950/40">
-                <td className="border border-slate-200 px-2 py-1.5 text-center">
+                <td className="border border-slate-200 dark:border-slate-700 px-2 py-1.5 text-center">
                   추정상속
                 </td>
                 <td
                   colSpan={2}
-                  className="border border-slate-200 px-2 py-1.5"
+                  className="border border-slate-200 dark:border-slate-700 px-2 py-1.5"
                 >
                   부동산 처분 등
                 </td>
-                <td className="border border-slate-200 px-2 py-1.5 text-right font-mono tabular-nums whitespace-nowrap">
+                <td className="border border-slate-200 dark:border-slate-700 px-2 py-1.5 text-right font-mono tabular-nums whitespace-nowrap">
                   {presumedTotal.toLocaleString("ko-KR")}
                 </td>
                 <td
                   colSpan={heirs.length}
-                  className="border border-slate-200 px-2 py-1.5 text-center text-slate-600 dark:text-slate-400"
+                  className="border border-slate-200 dark:border-slate-700 px-2 py-1.5 text-center text-slate-600 dark:text-slate-400"
                 >
                   요약표 B 참조
                 </td>
-                <td className="border border-slate-200"></td>
+                <td className="border border-slate-200 dark:border-slate-700"></td>
               </tr>
               <tr className="bg-amber-100 font-semibold dark:bg-amber-900/40">
                 <td
                   colSpan={3}
-                  className="border border-slate-200 px-2 py-1.5 text-center"
+                  className="border border-slate-200 dark:border-slate-700 px-2 py-1.5 text-center"
                 >
                   상속재산 총계
                 </td>
-                <td className="border border-slate-200 px-2 py-1.5 text-right font-mono tabular-nums whitespace-nowrap">
+                <td className="border border-slate-200 dark:border-slate-700 px-2 py-1.5 text-right font-mono tabular-nums whitespace-nowrap">
                   {grandTotalValuation.toLocaleString("ko-KR")}
                 </td>
                 <td
                   colSpan={heirs.length + 1}
-                  className="border border-slate-200"
+                  className="border border-slate-200 dark:border-slate-700"
                 ></td>
               </tr>
             </>
@@ -177,26 +177,26 @@ function GroupRows({
   return (
     <>
       {group.items.map((item) => (
-        <tr key={item.id} className="hover:bg-slate-50">
-          <td className="border border-slate-200 px-2 py-1.5 text-center text-slate-600 dark:text-slate-400">
+        <tr key={item.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+          <td className="border border-slate-200 dark:border-slate-700 px-2 py-1.5 text-center break-keep text-slate-600 dark:text-slate-400">
             {ESTATE_GROUP_LABEL[group.group]}
           </td>
-          <td className="border border-slate-200 px-2 py-1.5">{item.name}</td>
-          <td className="border border-slate-200 px-2 py-1.5 text-center">
+          <td className="border border-slate-200 dark:border-slate-700 px-2 py-1.5 break-keep">{item.name}</td>
+          <td className="border border-slate-200 dark:border-slate-700 px-2 py-1.5 text-center break-keep">
             {formatQuantity(item)}
           </td>
-          <td className="border border-slate-200 px-2 py-1.5 text-right font-mono tabular-nums whitespace-nowrap">
+          <td className="border border-slate-200 dark:border-slate-700 px-2 py-1.5 text-right font-mono tabular-nums whitespace-nowrap">
             {resolveValuation(item, deathDate).toLocaleString("ko-KR")}
           </td>
           {heirs.map((h) => (
             <td
               key={h.id}
-              className="border border-slate-200 px-2 py-1.5 text-right font-mono tabular-nums whitespace-nowrap"
+              className="border border-slate-200 dark:border-slate-700 px-2 py-1.5 text-right font-mono tabular-nums whitespace-nowrap"
             >
               {formatCellOrDash(findAllocationAmount(item.heirAllocations, h.id))}
             </td>
           ))}
-          <td className="border border-slate-200 px-2 py-1.5 text-center text-slate-600 dark:text-slate-400">
+          <td className="border border-slate-200 dark:border-slate-700 px-2 py-1.5 text-center text-slate-600 dark:text-slate-400">
             {resolveValuationLabel(item)}
           </td>
         </tr>
@@ -205,22 +205,22 @@ function GroupRows({
       <tr className="bg-slate-100 dark:bg-slate-800 font-medium">
         <td
           colSpan={3}
-          className="border border-slate-200 px-2 py-1.5 text-center"
+          className="border border-slate-200 dark:border-slate-700 px-2 py-1.5 text-center"
         >
           {ESTATE_GROUP_LABEL[group.group]} 소계
         </td>
-        <td className="border border-slate-200 px-2 py-1.5 text-right font-mono tabular-nums whitespace-nowrap">
+        <td className="border border-slate-200 dark:border-slate-700 px-2 py-1.5 text-right font-mono tabular-nums whitespace-nowrap">
           {group.groupValuationTotal.toLocaleString("ko-KR")}
         </td>
         {heirs.map((h) => (
           <td
             key={h.id}
-            className="border border-slate-200 px-2 py-1.5 text-right font-mono tabular-nums whitespace-nowrap"
+            className="border border-slate-200 dark:border-slate-700 px-2 py-1.5 text-right font-mono tabular-nums whitespace-nowrap"
           >
             {formatCellOrDash(sumAllocationByHeir(group.items, h.id))}
           </td>
         ))}
-        <td className="border border-slate-200"></td>
+        <td className="border border-slate-200 dark:border-slate-700"></td>
       </tr>
     </>
   );

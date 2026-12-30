@@ -80,7 +80,7 @@ export const INHERITANCE_PRINT_SECTIONS: PrintSectionGroup[] = [
       { id: "besshi-buppyo-2", label: "별지 제9호서식 부표2 (상속인별)", channel: SCREEN_PDF },
       {
         id: "deduction-besshi",
-        label: "부표3·별지5호·별지1호 (채무·공과·장례·영농·가업)",
+        label: "부표3·별지5호·별지1호·별지6호의2 (채무·공과·장례·영농·가업·동거주택, 별지6호의2는 PDF 제외)",
         channel: SCREEN_PDF,
       },
       { id: "besshi-1-buppyo-1", label: "별지 제1호서식 부표1 (가업상속재산명세서)", channel: SCREEN_PDF },
