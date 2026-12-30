@@ -49,6 +49,7 @@ import {
   judgeFamilyBusinesses,
   substituteCandidate,
   type FamilyBusinessExclusionReason,
+  enterpriseSizeBasis,
 } from "./family-business-per-business";
 
 export { deriveFamilyBusinessValue, resolveFamilyBusinessAssetValue } from "./family-business-value";
@@ -59,6 +60,10 @@ export {
   usesPriorYearRevenue,
   hasMediumRevenueWordingGap,
   FB_3Y_REVENUE_DECREE_FROM,
+  usesTaxActSmeDefinition,
+  smeAssetBasis,
+  enterpriseSizeBasis,
+  PRIOR_YEAR_REVENUE_BASIS,
 } from "./family-business-per-business";
 
 // 요건 자동판정(Phase 1) — re-export로 import 사이트 단일화 (eligibility-autoderive)
@@ -578,13 +583,19 @@ function buildPhase2Breakdown(args: {
   multipleBusinessDetail?: MultipleFamilyBusinessResult;
   heirShareOnly: boolean;
   /** 기업별 판정에서 뺀 가업 */
-  excluded: Array<{ label: string; reason: FamilyBusinessExclusionReason }>;
+  excluded: Array<{ label: string; reason: FamilyBusinessExclusionReason; enterpriseSize?: "medium" }>;
   /** 중소·중견이 섞여 200% 배제를 중견 몫에만 적용한다 */
   mixedSizeGuard: boolean;
 }) {
   const { operatingYears, autoDerivedValue, manualValue, cap, deduction, exceeded, finalEligible, lawRef, multipleBusinessDetail } = args;
   const steps: Array<{ label: string; amount: number; lawRef?: string }> = args.excluded.map((b) => ({
-    label: `${b.label} — ${b.reason === "industry_not_eligible" ? familyBusinessIndustryText(args.deathDate).stepText : EXCLUDED_STEP_TEXT[b.reason]}`,
+    label: `${b.label} — ${
+      b.reason === "industry_not_eligible"
+        ? familyBusinessIndustryText(args.deathDate).stepText
+        : b.reason === "enterprise_size_exceeded"
+          ? `기업 규모 요건을 넘어 공제에서 제외 (${enterpriseSizeBasis(args.deathDate, b.enterpriseSize ?? "sme")})`
+          : EXCLUDED_STEP_TEXT[b.reason]
+    }`,
     amount: 0,
   }));
 
@@ -645,15 +656,14 @@ function buildPhase2Breakdown(args: {
   return steps;
 }
 
-/** 업종 사유는 시기별 문구(`familyBusinessIndustryText`) */
-const EXCLUDED_STEP_TEXT: Record<Exclude<FamilyBusinessExclusionReason, "industry_not_eligible">, string> = {
+/** 업종·규모 사유는 시기별 문구(`familyBusinessIndustryText`·`enterpriseSizeBasis`) */
+const EXCLUDED_STEP_TEXT: Record<Exclude<FamilyBusinessExclusionReason, "industry_not_eligible" | "enterprise_size_exceeded">, string> = {
   decedent_majority_share_failed: "피상속인 최대주주 지분 요건 미충족으로 공제에서 제외 (상증령 §15③1호 가)",
   decedent_ceo_requirement_failed: "피상속인 대표이사 재직 요건 미충족으로 공제에서 제외 (상증령 §15③1호 나)",
   heir_engagement_short: "상속인 2년 가업 종사 요건 미충족으로 공제에서 제외 (상증령 §15③2호 나)",
   heir_officer_not_appointed: "신고기한 내 임원 미취임으로 공제에서 제외 (상증령 §15③2호 다)",
   scale_up_from_sme_unconfirmed:
     "「규모의 확대 등으로 중소기업에 해당하지 아니하게 된 기업」 확인이 없어 공제에서 제외 (상증법 §18②1 · 2016년 상속)",
-  enterprise_size_exceeded: "기업 규모 요건을 넘어 공제에서 제외 (상증령 §15①②)",
   heir_ceo_not_scheduled: "신고기한 후 2년 내 대표이사 취임 요건 미충족으로 공제에서 제외 (상증령 §15③2호라목)",
   medium_other_estate_exceeds_200pct: "중견기업 200% 한도를 넘어 공제에서 제외 (상증법 §18의2②)",
 };

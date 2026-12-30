@@ -58,6 +58,8 @@ import {
   resolveFamilyBusinessHeirId,
   suggestFBOperatingYears,
   appliesScaleUpRequirement,
+  usesTaxActSmeDefinition,
+  enterpriseSizeBasis,
 } from "@/lib/tax-engine/deductions/family-business";
 import type { FamilyBusinessInheritanceInput } from "@/lib/tax-engine/types/inheritance-family-business.types";
 import type { EstateItem, Heir } from "@/lib/tax-engine/types/inheritance-gift.types";
@@ -243,6 +245,10 @@ export function FamilyBusinessEligibilitySection({
   // 중견 매출 칸 — 2016.12.31.까지는 직전 사업연도(별도 칸), 그 뒤는 3개년 평균. 엔진·⑧·⑫와 같은 술어
   const priorYear = usesPriorYearRevenue(deathDate);
   const revenueField = priorYear ? "priorYearRevenue" : "averageRevenue3Y";
+  // 공시대상기업집단은 조특령 §2①3호에 2020.12.29. 들어가 2021.1.1. 이후 과세연도부터라, 직전 연도가 그 전일 수 있는 상속(결산월에 따라 2022년까지)에는 적지 않는다
+  const smeIndependence = !deathDate || deathDate >= "2023-01-01" ? "공시대상기업집단에 속하지 않는 등 " : "";
+  const smeBasis = usesTaxActSmeDefinition(deathDate) ? "상증령 §15①·조특령 §2①" : "상증령 §15①2·3호";
+  const smeAssetHint = `직전 사업연도 말 자산총액입니다. 5천억원 미만이고, 매출액이 업종별 중소기업 기준(「중소기업기본법 시행령」 별표 1) 이내이며, ${smeIndependence}독립성 요건도 갖춰야 합니다 (${smeBasis}).`;
   const revenueLimit = thresholdLabel(getMediumRevenueThresholdByDate(deathDate));
 
   return (
@@ -362,7 +368,7 @@ export function FamilyBusinessEligibilitySection({
             {/* 기업 규모 */}
             <div className="space-y-1.5">
               <p className="text-caption font-semibold text-amber-700 dark:text-amber-300">
-                기업 규모 ({priorYear && isMedium ? PRIOR_YEAR_REVENUE_BASIS : "상증령 §15①②"})
+                기업 규모 ({enterpriseSizeBasis(deathDate, familyBusiness.enterpriseSize)})
               </p>
               <RadioCardGroup<"sme" | "medium">
                 name="fb-enterprise-size"
@@ -380,7 +386,7 @@ export function FamilyBusinessEligibilitySection({
                   label="자산총액 (원)"
                   value={familyBusiness.totalAssets != null ? String(familyBusiness.totalAssets) : ""}
                   onChange={(v) => update({ totalAssets: parseAmount(v) || undefined })}
-                  hint="직전 사업연도 말 자산총액입니다. 5천억원 미만이고, 매출액이 업종별 중소기업 기준(「중소기업기본법 시행령」 별표 1) 이내이며, 공시대상기업집단에 속하지 않는 등 독립성 요건도 갖춰야 합니다 (상증령 §15①2·3호)."
+                  hint={smeAssetHint}
                 />
               ) : (
                 <CurrencyInput

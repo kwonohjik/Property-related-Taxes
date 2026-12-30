@@ -91,5 +91,5 @@ export const familyBusinessInheritanceInputSchema = z.object({
   // 비우면 엔진이 0으로 읽어(`family-business.ts`) 규모 요건이 조용히 충족됐다.
   // 중견의 매출 칸은 상속개시일에 따라 달라 `refineInheritanceRequiredInputs`가 본다(여기서는 최상위 deathDate를 못 본다).
   if (fb.enterpriseSize === "sme" && fb.totalAssets == null)
-    ctx.addIssue({ code: "custom", path: ["totalAssets"], message: "중소기업은 자산총액이 필요합니다 (상증령 §15①3호 — 5천억원 미만)" });
+    ctx.addIssue({ code: "custom", path: ["totalAssets"], message: "중소기업은 자산총액이 필요합니다 (상증령 §15① — 5천억원 미만)" });
 });

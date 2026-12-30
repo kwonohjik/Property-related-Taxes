@@ -12,9 +12,10 @@ import { typedNetFinancialNote } from "@/lib/tax-engine/deductions/financial-ded
 import { deductFromFamilyBusinessAsset, linkedAssetIds } from "@/lib/tax-engine/deductions/family-business-value";
 import { lacksScaleUpConfirmation } from "@/lib/tax-engine/deductions/family-business-scale-up";
 import { resolveFamilyBusinessHeirId, resolveFamilyBusinessRequirements, usesPriorYearRevenue } from "@/lib/tax-engine/deductions/family-business";
+import { enterpriseSizeBasis } from "@/lib/tax-engine/deductions/family-business";
 import { ratePercent, safeMultiplyThenDivide } from "@/lib/tax-engine/tax-utils";
 import { round2 } from "@/lib/tax-engine/area-utils";
-import type { FamilyBusinessDeductionDetail, FamilyBusinessIneligibleReason } from "@/lib/tax-engine/types/inheritance-family-business.types";
+import type { FamilyBusinessDeductionDetail } from "@/lib/tax-engine/types/inheritance-family-business.types";
 import type { FamilyBusinessExclusionReason } from "@/lib/tax-engine/deductions/family-business-per-business";
 import type {
   InheritanceTaxResult,
@@ -522,24 +523,29 @@ function resolveFamilyBusinessHeir(familyAssets: EstateItem[], heirs?: Heir[]): 
 }
 
 /** 업종 사유는 시기별 문구(`familyBusinessIndustryText`) */
-const EXCLUDED_NOTE_TEXT: Record<Exclude<FamilyBusinessExclusionReason, "industry_not_eligible">, string> = {
+const EXCLUDED_NOTE_TEXT: Record<Exclude<FamilyBusinessExclusionReason, "industry_not_eligible" | "enterprise_size_exceeded">, string> = {
   decedent_majority_share_failed: "피상속인 최대주주 지분 요건 미충족이라 빼고 적었습니다(상증령 §15③1호가목).",
   decedent_ceo_requirement_failed: "피상속인 대표자 재직 요건 미충족이라 빼고 적었습니다(상증령 §15③1호나목).",
   heir_engagement_short: "상속인 2년 가업 종사 요건 미충족이라 빼고 적었습니다(상증령 §15③2호나목).",
   heir_officer_not_appointed: "임원 취임 요건 미충족이라 빼고 적었습니다(상증령 §15③2호다목).",
   scale_up_from_sme_unconfirmed: "「규모의 확대 등으로 중소기업에 해당하지 아니하게 된 기업」 확인이 없어 빼고 적었습니다(상증법 §18②1).",
-  enterprise_size_exceeded: "기업 규모 요건을 넘어 빼고 적었습니다(상증령 §15①②).",
   heir_ceo_not_scheduled: "대표이사 취임 요건 미충족이라 빼고 적었습니다(상증령 §15③2호라목).",
   medium_other_estate_exceeds_200pct: "중견기업 200% 한도를 넘어 빼고 적었습니다(상증법 §18의2②).",
 };
 
 /** 사유마다 뺀 가업 이름을 모아 적는다 */
 function excludedBusinessNotes(excluded: FamilyBusinessDeductionDetail["excludedBusinesses"], deathDate: string | undefined): string[] {
-  const names = new Map<FamilyBusinessIneligibleReason, string[]>();
-  for (const b of excluded ?? []) names.set(b.reason, [...(names.get(b.reason) ?? []), b.label]);
-  const note = (reason: FamilyBusinessExclusionReason) =>
-    reason === "industry_not_eligible" ? familyBusinessIndustryText(deathDate).besshiNote : EXCLUDED_NOTE_TEXT[reason];
-  return [...names].map(([reason, labels]) => `${labels.join(", ")} — ${note(reason as FamilyBusinessExclusionReason)}`);
+  const note = (b: NonNullable<FamilyBusinessDeductionDetail["excludedBusinesses"]>[number]) => {
+    const reason = b.reason as FamilyBusinessExclusionReason;
+    if (reason === "industry_not_eligible") return familyBusinessIndustryText(deathDate).besshiNote;
+    if (reason === "enterprise_size_exceeded")
+      return `기업 규모 요건을 넘어 빼고 적었습니다(${enterpriseSizeBasis(deathDate, b.enterpriseSize ?? "sme")}).`;
+    return EXCLUDED_NOTE_TEXT[reason];
+  };
+  // 같은 문장끼리 묶는다 — 규모 사유는 2017.2.6. 이전이면 중소·중견의 근거가 달라 문장이 갈린다
+  const names = new Map<string, string[]>();
+  for (const b of excluded ?? []) names.set(note(b), [...(names.get(note(b)) ?? []), b.label]);
+  return [...names].map(([text, labels]) => `${labels.join(", ")} — ${text}`);
 }
 
 /**
