@@ -68,6 +68,10 @@ import { FamilyBusinessHeirSelector } from "./family-business/FamilyBusinessHeir
 import { FbHeirRequirementsSection } from "./family-business/FbHeirRequirementsSection";
 import { FbDecedentRequirementsSection } from "./family-business/FbDecedentRequirementsSection";
 import { FbAdditionalBusinessesSection } from "./family-business/FbAdditionalBusinessesSection";
+import { familyBusinessRequirementNo } from "@/lib/tax-engine/deductions/family-business-article-refs";
+import { familyBusinessRequirementCitation } from "@/lib/tax-engine/deductions/family-business-article-refs";
+import { usesPre2016FamilyBusinessNumbering } from "@/lib/tax-engine/deductions/family-business-article-refs";
+import { familyBusinessDecreeName } from "@/lib/tax-engine/deductions/family-business-article-refs";
 
 // 빈 FamilyBusinessInheritanceInput — ON 토글 시 초기화
 const EMPTY_FB: FamilyBusinessInheritanceInput = {
@@ -403,6 +407,20 @@ export function FamilyBusinessEligibilitySection({
                   }
                 />
               )}
+              {/* 당시 영 §15②는 조특령 §2②(규모 확대 유예)만 뺀다 — §2⑤(기준 개정 유예)는 남는다 */}
+              {usesTaxActSmeDefinition(deathDate) && (
+                <CollapsibleHintCard tone="sky" summary="중소기업기준이 개정된 경우의 유예 (조특령 §2⑤)">
+                  <p>
+                    「중소기업기본법 시행령」 §3①2호·별표 1·별표 2의 개정으로 중소기업에 해당하지 않게 된 때에는, 그 사유가
+                    발생한 날이 속하는 과세연도와 그 다음 3개 과세연도까지 중소기업으로 봅니다. 새로 해당하게 된 때에는 그
+                    과세연도부터 중소기업입니다. 해당하면 「중소기업」을 고르세요.
+                  </p>
+                  <p className="mt-1">
+                    규모 확대에 따른 유예(조특령 §2②)는 적용하지 않습니다(상증령 §15②). 자산총액 5천억원 기준에는 §2⑤가
+                    미치지 않는 것으로 읽히며, 가업상속에 §2⑤를 직접 다룬 해석례는 찾지 못했습니다(확인 필요).
+                  </p>
+                </CollapsibleHintCard>
+              )}
             </div>
 
             {/* 2016년 상속의 중견기업 — 「규모의 확대 등」 확인 (상증법 §18②1) */}
@@ -443,13 +461,13 @@ export function FamilyBusinessEligibilitySection({
             <div className="rounded-md border border-amber-200 bg-amber-50/60 dark:bg-amber-950/20 p-3 space-y-2">
               <div className="flex items-center gap-2">
                 <span className="flex h-5 w-5 items-center justify-center rounded-full bg-amber-200 text-micro font-bold text-amber-800 select-none">2</span>
-                <p className="text-xs font-semibold text-amber-800 dark:text-amber-200">피상속인 요건 (상증령 §15③1호)</p>
+                <p className="text-xs font-semibold text-amber-800 dark:text-amber-200">피상속인 요건 ({familyBusinessDecreeName(deathDate)} {usesPre2016FamilyBusinessNumbering(deathDate) ? "§15④1호" : "§15③1호"})</p>
               </div>
               <ToggleCard
-                lawLinks="상증법"
+                lawLinks={usesPre2016FamilyBusinessNumbering(deathDate) ? undefined : "상증법"}
                 tone="amber"
                 size="sm"
-                title="대표자 재직 요건 충족 (상증령 §15③1호 나)"
+                title={`대표자 재직 요건 충족 (${familyBusinessRequirementCitation("ceo", deathDate)})`}
                 description="피상속인의 재직기간 기준 — 영위기간의 50% 이상 / 10년 이상(상속인이 승계해 상속개시일까지 계속 재직) / 상속개시일 전 10년 중 5년 이상, 이 중 하나"
                 checked={familyBusiness.decedentCEORequirementMet}
                 onCheckedChange={(v) => update({ decedentCEORequirementMet: v })}
@@ -461,7 +479,7 @@ export function FamilyBusinessEligibilitySection({
           <div className="rounded-md border border-sky-200 bg-sky-50/60 dark:bg-sky-950/20 dark:border-sky-800 p-3 space-y-2">
             <div className="flex items-center gap-2">
               <span className="flex h-5 w-5 items-center justify-center rounded-full bg-sky-200 text-micro font-bold text-sky-800 select-none">3</span>
-              <p className="text-xs font-semibold text-sky-700 dark:text-sky-200">가업상속인 지정 (§15③2호)</p>
+              <p className="text-xs font-semibold text-sky-700 dark:text-sky-200">가업상속인 지정 ({familyBusinessRequirementNo("heir", deathDate)})</p>
             </div>
             {heirs && heirs.length > 0 && deathDate ? (
               <FamilyBusinessHeirSelector
@@ -614,7 +632,7 @@ export function FamilyBusinessEligibilitySection({
                   {anyMedium && appliesMediumOtherEstateLimit(deathDate) && <li>중견기업 200% 한도는 결과에서 판정합니다.</li>}
                   <li>
                     이 가업에서 이미 가업상속이 이루어진 뒤 그 당시 최대주주등이던 분(가업을 상속받은 사람 제외)이 사망한 경우에는
-                    적용하지 않습니다(상증령 §15③ 후단). 이 화면은 이를 확인하지 않습니다.
+                    적용하지 않습니다({familyBusinessDecreeName(deathDate)} §15③ {usesPre2016FamilyBusinessNumbering(deathDate) ? "단서" : "후단"}). 이 화면은 이를 확인하지 않습니다.
                   </li>
                   {!isCorporate && <li>비사업용 토지는 가업상속 재산가액에서 제외합니다(§15⑤1호 · 2025.2.28. 이후 상속).</li>}
                 </ul>

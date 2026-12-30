@@ -51,6 +51,8 @@ import {
   type FamilyBusinessExclusionReason,
   enterpriseSizeBasis,
 } from "./family-business-per-business";
+import { familyBusinessRequirementCitation } from "@/lib/tax-engine/deductions/family-business-article-refs";
+import { usesPre2016FamilyBusinessNumbering } from "@/lib/tax-engine/deductions/family-business-article-refs";
 
 export { deriveFamilyBusinessValue, resolveFamilyBusinessAssetValue } from "./family-business-value";
 export { appliesScaleUpRequirement } from "./family-business-scale-up";
@@ -594,7 +596,7 @@ function buildPhase2Breakdown(args: {
         ? familyBusinessIndustryText(args.deathDate).stepText
         : b.reason === "enterprise_size_exceeded"
           ? `기업 규모 요건을 넘어 공제에서 제외 (${enterpriseSizeBasis(args.deathDate, b.enterpriseSize ?? "sme")})`
-          : EXCLUDED_STEP_TEXT[b.reason]
+          : excludedStepText(args.deathDate)[b.reason]
     }`,
     amount: 0,
   }));
@@ -621,12 +623,14 @@ function buildPhase2Breakdown(args: {
     lawRef,
   }));
 
-  // 복수가업 순차공제 (상증령 §15④ + 상증칙 §5) — 기업별 명세
+  // 복수가업 순차공제 (상증령 §15④ + 상증칙 §5) — 기업별 명세.
+  // 2016.2.5. 전에는 이 조문이 없다(당시 §15④는 피상속인·상속인 요건, 상증칙 §5는 삭제) — 조문 링크를 달지 않는다
   if (multipleBusinessDetail) {
+    const noRule = usesPre2016FamilyBusinessNumbering(args.deathDate);
     steps.push(...guardSteps, ...afterExclusion, {
-      label: `복수가업 총한도 (가장 긴 기업 → ${formatBillion(multipleBusinessDetail.totalCap)})`,
+      label: `복수가업 총한도 (가장 긴 기업 → ${formatBillion(multipleBusinessDetail.totalCap)}${noRule ? " · 당시 조문 없음, 확인 필요" : ""})`,
       amount: multipleBusinessDetail.totalCap,
-      lawRef: "상증령 §15④ · 상증칙 §5",
+      ...(noRule ? {} : { lawRef: "상증령 §15④ · 상증칙 §5" }),
     });
     for (const li of multipleBusinessDetail.lineItems) {
       steps.push({
@@ -657,16 +661,18 @@ function buildPhase2Breakdown(args: {
 }
 
 /** 업종·규모 사유는 시기별 문구(`familyBusinessIndustryText`·`enterpriseSizeBasis`) */
-const EXCLUDED_STEP_TEXT: Record<Exclude<FamilyBusinessExclusionReason, "industry_not_eligible" | "enterprise_size_exceeded">, string> = {
-  decedent_majority_share_failed: "피상속인 최대주주 지분 요건 미충족으로 공제에서 제외 (상증령 §15③1호 가)",
-  decedent_ceo_requirement_failed: "피상속인 대표이사 재직 요건 미충족으로 공제에서 제외 (상증령 §15③1호 나)",
-  heir_engagement_short: "상속인 2년 가업 종사 요건 미충족으로 공제에서 제외 (상증령 §15③2호 나)",
-  heir_officer_not_appointed: "신고기한 내 임원 미취임으로 공제에서 제외 (상증령 §15③2호 다)",
+const excludedStepText = (
+  deathDate: string | undefined,
+): Record<Exclude<FamilyBusinessExclusionReason, "industry_not_eligible" | "enterprise_size_exceeded">, string> => ({
+  decedent_majority_share_failed: `피상속인 최대주주 지분 요건 미충족으로 공제에서 제외 (${familyBusinessRequirementCitation("share", deathDate)})`,
+  decedent_ceo_requirement_failed: `피상속인 대표이사 재직 요건 미충족으로 공제에서 제외 (${familyBusinessRequirementCitation("ceo", deathDate)})`,
+  heir_engagement_short: `상속인 2년 가업 종사 요건 미충족으로 공제에서 제외 (${familyBusinessRequirementCitation("heirEngagement", deathDate)})`,
+  heir_officer_not_appointed: `신고기한 내 임원 미취임으로 공제에서 제외 (${familyBusinessRequirementCitation("heirOfficer", deathDate)})`,
   scale_up_from_sme_unconfirmed:
     "「규모의 확대 등으로 중소기업에 해당하지 아니하게 된 기업」 확인이 없어 공제에서 제외 (상증법 §18②1 · 2016년 상속)",
-  heir_ceo_not_scheduled: "신고기한 후 2년 내 대표이사 취임 요건 미충족으로 공제에서 제외 (상증령 §15③2호라목)",
+  heir_ceo_not_scheduled: `신고기한 후 2년 내 대표이사 취임 요건 미충족으로 공제에서 제외 (${familyBusinessRequirementCitation("heirCeo", deathDate, true)})`,
   medium_other_estate_exceeds_200pct: "중견기업 200% 한도를 넘어 공제에서 제외 (상증법 §18의2②)",
-};
+});
 
 function formatBillion(amount: number): string {
   if (amount === 0) return "0";

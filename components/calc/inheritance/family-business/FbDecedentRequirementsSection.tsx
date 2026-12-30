@@ -36,6 +36,10 @@ import {
 } from "@/lib/tax-engine/deductions/family-business";
 import type { FamilyBusinessInheritanceInput } from "@/lib/tax-engine/types/inheritance-family-business.types";
 import { FbAutoCheckPreviewCard } from "./FbAutoCheckPreviewCard";
+import { familyBusinessRequirementNo } from "@/lib/tax-engine/deductions/family-business-article-refs";
+import { familyBusinessRequirementCitation } from "@/lib/tax-engine/deductions/family-business-article-refs";
+import { usesPre2016FamilyBusinessNumbering } from "@/lib/tax-engine/deductions/family-business-article-refs";
+import { familyBusinessDecreeName } from "@/lib/tax-engine/deductions/family-business-article-refs";
 
 interface Props {
   familyBusiness: FamilyBusinessInheritanceInput;
@@ -140,17 +144,17 @@ export function FbDecedentRequirementsSection({
           2
         </span>
         <p className="text-xs font-semibold text-amber-800 dark:text-amber-200">
-          피상속인 요건 (상증령 §15③1호) — 자동판정
+          피상속인 요건 ({familyBusinessDecreeName(deathDate)} {usesPre2016FamilyBusinessNumbering(deathDate) ? "§15③·④1호" : "§15③1호"}) — 자동판정
         </p>
       </div>
 
       {/* 거래소 상장 토글 (지분 기준 변경) */}
       <ToggleCard
-        lawLinks="상증령"
+        lawLinks={usesPre2016FamilyBusinessNumbering(deathDate) ? undefined : "상증령"}
         tone="amber"
         size="sm"
         title="거래소 상장 법인"
-        description={`체크하면 지분 요건이 ${share.unlisted}% → ${share.listed}%로 바뀝니다 (§15③1호 가)`}
+        description={`체크하면 지분 요건이 ${share.unlisted}% → ${share.listed}%로 바뀝니다 (${familyBusinessRequirementNo("share", deathDate)})`}
         checked={fb.isListedOnExchange ?? false}
         onCheckedChange={(v) => onChange({ isListedOnExchange: v ? true : undefined })}
       />
@@ -158,7 +162,7 @@ export function FbDecedentRequirementsSection({
       {/* ── 가. 지분 요건 ── */}
       <div className="space-y-1.5">
         <p className="text-caption font-semibold text-amber-700 dark:text-amber-300">
-          가. 최대주주등 지분 {threshold}% × 10년 보유 (상증령 §15③1호 가)
+          가. 최대주주등 지분 {threshold}% × 10년 보유 ({familyBusinessRequirementCitation("share", deathDate)})
         </p>
 
         {/* 지분율 입력 (% 입력 → store에 /100 소수로 저장) */}
@@ -200,7 +204,7 @@ export function FbDecedentRequirementsSection({
           autoMet={autoShare}
           override={fb.decedentMajorShareholdingMetOverride}
           formula={shareFormula}
-          lawLabel="§15③1호 가"
+          lawLabel={familyBusinessRequirementNo("share", deathDate)}
           testId="fb-preview-decedent-share"
         />
 
@@ -249,7 +253,7 @@ export function FbDecedentRequirementsSection({
       {/* ── 나. 대표이사 종사 요건 ── */}
       <div className="space-y-1.5">
         <p className="text-caption font-semibold text-amber-700 dark:text-amber-300">
-          나. 대표이사 재직 — 50% 이상, 10년 이상(상속인 승계), 최근 10년 중 5년 이상 중 하나 (상증령 §15③1호 나)
+          나. 대표이사 재직 — 50% 이상, 10년 이상(상속인 승계), 최근 10년 중 5년 이상 중 하나 ({familyBusinessRequirementCitation("ceo", deathDate)})
         </p>
 
         {/* 2호(승계) 안내 */}
@@ -320,7 +324,7 @@ export function FbDecedentRequirementsSection({
           autoMet={autoCEO}
           override={fb.decedentCEORequirementMetOverride}
           formula={ceoFormula}
-          lawLabel="§15③1호 나"
+          lawLabel={familyBusinessRequirementNo("ceo", deathDate)}
           testId="fb-preview-decedent-ceo"
         />
 

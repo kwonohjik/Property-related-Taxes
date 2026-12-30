@@ -37,6 +37,7 @@ import type {
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { FbAdditionalBusinessScaleFields } from "./FbAdditionalBusinessScaleFields";
 import { FbAdditionalBusinessRequirementFields } from "./FbAdditionalBusinessRequirementFields";
+import { usesPre2016FamilyBusinessNumbering } from "@/lib/tax-engine/deductions/family-business-article-refs";
 
 export type AdditionalFamilyBusiness = NonNullable<FamilyBusinessInheritanceInput["additionalFamilyBusinesses"]>[number];
 
@@ -154,9 +155,9 @@ export function FbAdditionalBusinessesSection({
   return (
     <div className="space-y-3">
       <ToggleCard
-        lawLinks="상증칙"
+        lawLinks={usesPre2016FamilyBusinessNumbering(deathDate) ? undefined : "상증칙"}
         tone="sky"
-        title="복수가업 순차공제 (상증령 §15④ · 상증칙 §5)"
+        title={usesPre2016FamilyBusinessNumbering(deathDate) ? "복수가업 순차공제" : "복수가업 순차공제 (상증령 §15④ · 상증칙 §5)"}
         description={
           isActive
             ? "피상속인이 둘 이상의 독립된 가업을 영위 — 영위연수 긴 가업부터 순차 공제. 총한도는 가장 긴 기업의 한도."
@@ -168,6 +169,12 @@ export function FbAdditionalBusinessesSection({
 
       {isActive && (
         <div className="rounded-md border border-sky-200 bg-sky-50/40 dark:bg-sky-950/10 dark:border-sky-800 p-3 space-y-3">
+          {usesPre2016FamilyBusinessNumbering(deathDate) && (
+            <p className="text-caption text-amber-700 dark:text-amber-300">
+              2016.2.4. 이전 상속에는 복수가업 순차공제를 정한 조문(상증령 §15④·상증칙 §5)이 없었습니다. 아래 계산을
+              적용할 수 있는지는 확인 필요합니다.
+            </p>
+          )}
           <p className="text-caption text-sky-700 dark:text-sky-300">
             주 가업(위에서 입력한 가업)에 더해 추가 가업을 입력하세요. 업종·지분·재직·상속인 요건·규모는 기업마다
             판정하며, 요건을 갖추지 못한 가업은 그 가업만 공제에서 빠집니다. 여기서 고른 자산은 주 가업에서 빠집니다.

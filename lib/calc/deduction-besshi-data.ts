@@ -47,6 +47,7 @@ import { isNonResidentExcludedDebt } from "@/lib/tax-engine/inheritance-tax-esta
 import { familyBusinessIndustryText } from "@/lib/tax-engine/deductions/family-business-industry-era";
 import { COLLATERAL_FINANCIAL_DEBT_ROW_LABEL } from "@/lib/tax-engine/inheritance-tax-financial-rows";
 import type { LegacyFuneralDebtInput } from "./inheritance-legacy-funeral-debt";
+import { familyBusinessRequirementCitation } from "@/lib/tax-engine/deductions/family-business-article-refs";
 
 // ── 코드 매핑 (Record<EnumType,…> — enum 추가 시 컴파일러 누락 catch) ──
 export const DEBT_CATEGORY_LABEL: Record<DebtCategory, string> = {
@@ -523,15 +524,17 @@ function resolveFamilyBusinessHeir(familyAssets: EstateItem[], heirs?: Heir[]): 
 }
 
 /** 업종 사유는 시기별 문구(`familyBusinessIndustryText`) */
-const EXCLUDED_NOTE_TEXT: Record<Exclude<FamilyBusinessExclusionReason, "industry_not_eligible" | "enterprise_size_exceeded">, string> = {
-  decedent_majority_share_failed: "피상속인 최대주주 지분 요건 미충족이라 빼고 적었습니다(상증령 §15③1호가목).",
-  decedent_ceo_requirement_failed: "피상속인 대표자 재직 요건 미충족이라 빼고 적었습니다(상증령 §15③1호나목).",
-  heir_engagement_short: "상속인 2년 가업 종사 요건 미충족이라 빼고 적었습니다(상증령 §15③2호나목).",
-  heir_officer_not_appointed: "임원 취임 요건 미충족이라 빼고 적었습니다(상증령 §15③2호다목).",
+const excludedNoteText = (
+  deathDate: string | undefined,
+): Record<Exclude<FamilyBusinessExclusionReason, "industry_not_eligible" | "enterprise_size_exceeded">, string> => ({
+  decedent_majority_share_failed: `피상속인 최대주주 지분 요건 미충족이라 빼고 적었습니다(${familyBusinessRequirementCitation("share", deathDate, true)}).`,
+  decedent_ceo_requirement_failed: `피상속인 대표자 재직 요건 미충족이라 빼고 적었습니다(${familyBusinessRequirementCitation("ceo", deathDate, true)}).`,
+  heir_engagement_short: `상속인 2년 가업 종사 요건 미충족이라 빼고 적었습니다(${familyBusinessRequirementCitation("heirEngagement", deathDate, true)}).`,
+  heir_officer_not_appointed: `임원 취임 요건 미충족이라 빼고 적었습니다(${familyBusinessRequirementCitation("heirOfficer", deathDate, true)}).`,
   scale_up_from_sme_unconfirmed: "「규모의 확대 등으로 중소기업에 해당하지 아니하게 된 기업」 확인이 없어 빼고 적었습니다(상증법 §18②1).",
-  heir_ceo_not_scheduled: "대표이사 취임 요건 미충족이라 빼고 적었습니다(상증령 §15③2호라목).",
+  heir_ceo_not_scheduled: `대표이사 취임 요건 미충족이라 빼고 적었습니다(${familyBusinessRequirementCitation("heirCeo", deathDate, true)}).`,
   medium_other_estate_exceeds_200pct: "중견기업 200% 한도를 넘어 빼고 적었습니다(상증법 §18의2②).",
-};
+});
 
 /** 사유마다 뺀 가업 이름을 모아 적는다 */
 function excludedBusinessNotes(excluded: FamilyBusinessDeductionDetail["excludedBusinesses"], deathDate: string | undefined): string[] {
@@ -540,7 +543,7 @@ function excludedBusinessNotes(excluded: FamilyBusinessDeductionDetail["excluded
     if (reason === "industry_not_eligible") return familyBusinessIndustryText(deathDate).besshiNote;
     if (reason === "enterprise_size_exceeded")
       return `기업 규모 요건을 넘어 빼고 적었습니다(${enterpriseSizeBasis(deathDate, b.enterpriseSize ?? "sme")}).`;
-    return EXCLUDED_NOTE_TEXT[reason];
+    return excludedNoteText(deathDate)[reason];
   };
   // 같은 문장끼리 묶는다 — 규모 사유는 2017.2.6. 이전이면 중소·중견의 근거가 달라 문장이 갈린다
   const names = new Map<string, string[]>();
