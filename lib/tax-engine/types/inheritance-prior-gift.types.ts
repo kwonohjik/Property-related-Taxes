@@ -222,6 +222,8 @@ export interface PriorGift {
    * 결과 화면 FarmlandReductionCard의 ㉯(excessFarmlandValue) 출력을 다음 회차 입력으로 사용.
    */
   farmlandTaxablePortion?: number;
+  /** 내부값 — 이번 증여가 감면 농지라 ㉯를 지운 행의 원래 ㉯(`priorRowsForCurrentRound`). 지난 회차가 합산한 금액에만 쓴다 */
+  pastRoundTaxablePortion?: number;
 
   // ===== 증여자 사망 합산제외 (재산-58·재삼46014-1228·서일46014-11750) =====
   /**

@@ -127,13 +127,13 @@ export interface PriorAggregationResult {
    */
   priorRoundHadDeceasedExclusion: boolean;
   /**
-   * 사망 안분 시 가산재산 산출세액 ⑧ = 직전회차 ⑦ × 생존(모)분 가액 / (생존분 + 사망제외분) gross.
+   * 사망 안분 시 가산재산 산출세액 ⑧ = 직전회차 ⑦ × 그 회차에 합산된 생존분 가액 / 그 회차에 합산된 부·모 가액 전부.
    * 사망 제외 없으면 totalComputedTax와 동일.
    */
   deceasedMarginalComputedTax: number;
-  /** 사망 안분 분자 = 생존 증여자(모)분 증여재산가액 (결과 echo). */
+  /** 사망 안분 분자 = 그 회차에 합산된 생존 증여자(모)분 증여재산가액 전부 (결과 echo). */
   deceasedSurvivingPriorAmount: number;
-  /** 사망 안분 분모 = 부·모 합산 증여재산가액(gross) (결과 echo). */
+  /** 사망 안분 분모 = 그 회차에 합산된 부·모 증여재산가액 (사망분·합산기간이 지난 생존분 포함, 결과 echo). */
   deceasedAggregationDenominator: number;
   /**
    * 가장 최근 합산 회차의 ⑤ = giftTaxBase (§58·§57 한도 산식 분자 — 합산하지 않은 앞 회차 몫은 `separateRounds.added.taxBase`).

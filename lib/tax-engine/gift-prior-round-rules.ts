@@ -209,7 +209,7 @@ export function priorRowsForCurrentRound<T extends CurrentRoundRow>(
   const current = parseISO(giftDate);
   return priorGifts.map((p) =>
     p.farmlandTaxablePortion !== undefined && isWithinSec47Window(p.giftDate, current)
-      ? { ...p, farmlandTaxablePortion: undefined }
+      ? { ...p, farmlandTaxablePortion: undefined, pastRoundTaxablePortion: p.farmlandTaxablePortion }
       : p,
   );
 }
