@@ -328,4 +328,26 @@ describe("증여자 사망 안분 — 분자는 가장 최근 회차에 합산�
     const d = r.priorGiftCreditDetail!;
     expect([d.deceasedMarginalNumerator, d.deceasedMarginalDenominator, d.priorComputedTax]).toEqual([5 * EOK, 10 * EOK, 112_500_000]);
   });
+
+  it("이번 증여가 감면 농지여도 지난 회차 금액은 과세부분 ㉯로 센다 → 3억/5억", () => {
+    const farm = { farmlandReductionApplied: true, farmlandReductionAmount: 30_000_000, farmlandTaxablePortion: 2 * EOK };
+    const input = parentGift("2023-05-10", "father", EOK, [
+      round("2019-05-10", "mother", 2 * EOK, 150_000_000, 20_000_000),
+      round("2021-05-10", "father", 5 * EOK, 350_000_000, 60_000_000, farm),
+      round("2022-05-10", "father", EOK, 450_000_000, 80_000_000),
+    ]);
+    const r = calcGiftTax({
+      ...input,
+      giftItems: [{ id: "f", category: "real_estate_land", name: "농지", marketValue: EOK, isFarmlandGiftReduction: true }],
+    });
+    const d = r.priorGiftCreditDetail!;
+    expect([d.deceasedMarginalNumerator, d.deceasedMarginalDenominator]).toEqual([3 * EOK, 5 * EOK]);
+  });
+
+  it("같은 날 사망분만 있고 앞 증여가 1천만원 미만이면 넣지 않는다 → 5억/7억", () => {
+    const sameDay = (donor: "father" | "mother", amount: number) => round("2021-05-10", donor, amount, 650_000_000, 135_000_000);
+    const r = run([round("2019-05-10", "father", 5_000_000, 0, 0), sameDay("father", 5 * EOK), sameDay("mother", 2 * EOK)]);
+    const d = r.priorGiftCreditDetail!;
+    expect([d.deceasedMarginalNumerator, d.deceasedMarginalDenominator]).toEqual([5 * EOK, 7 * EOK]);
+  });
 });

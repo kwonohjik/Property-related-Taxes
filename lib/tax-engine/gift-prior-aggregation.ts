@@ -447,9 +447,17 @@ export function aggregatePriorGiftsForGift(
       // 그 회차 ⑦에 든 금액: 그 회차 증여일 행은 가액 그대로, 더 이른 행은 일반 증여 회차면 §71 과세부분 ㉯(농지 회차면 전액)
       const farmlandRound = isFarmlandRoundOn(priorGifts, mostRecent.giftDate, giftDate, currentDonor);
       const sumInRound = (rows: readonly PriorGift[]) =>
-        rows.reduce((s, g) => s + (g.giftDate === mostRecent.giftDate || farmlandRound ? g.giftAmount : priorAggregatedValue(g)), 0);
-      // matched의 더 이른 행은 그 회차 합산기간 안이다 — 그 회차가 앞 증여를 합산했을 때만 그 ⑦에 있다
-      const aggregatedEarlier = roundAggregatedEarlier(priorGifts, mostRecent.giftDate, giftDate, currentDonor);
+        rows.reduce(
+          (s, g) =>
+            s + (g.giftDate === mostRecent.giftDate || farmlandRound ? g.giftAmount : (g.pastRoundTaxablePortion ?? priorAggregatedValue(g))),
+          0,
+        );
+      // matched의 더 이른 행은 그 회차 합산기간 안이다 — 그 회차가 앞 증여를 합산했을 때만 그 ⑦에 있다.
+      // 입력 합이 1천만원 미만이면 「그 회차 증여세 과세가액」으로 확인될 때만 넣는다
+      const aggregatedEarlier =
+        roundEnteredEarlierMeetsThreshold(priorGifts, mostRecent.giftDate, giftDate, currentDonor) ||
+        (roundRowsOn(priorGifts, mostRecent.giftDate, giftDate, currentDonor).some((g) => g.roundGiftTaxableValue !== undefined) &&
+          roundAggregatedEarlier(priorGifts, mostRecent.giftDate, giftDate, currentDonor));
       const survivors = matched.filter((g) => g.giftDate === mostRecent.giftDate || aggregatedEarlier);
       // 합산기간이 지나 이번에 가산하지 않는 생존분도 그 ⑦에는 있다 — 분모에만 넣는다
       const droppedSurvivors = collectDroppedSubPriors(priorGifts, mostRecent.giftDate, giftDate, currentDonor).filter(

@@ -109,14 +109,16 @@ function buildSection28Formula(
               종전 증여재산 산출세액 = 부·모 합산 산출세액 ×{" "}
               <Frac top="생존 증여자분" bottom="부·모 합산 증여재산가액" />
             </div>
-            <div className="flex flex-wrap items-baseline gap-x-1">
-              = <Amt val={deceasedMarginalBaseTax ?? 0} /> ×{" "}
-              <Frac
-                top={<>생존분 <Amt val={deceasedMarginalNumerator} /></>}
-                bottom={<>합산 <Amt val={deceasedMarginalDenominator} /></>}
-              />{" "}
-              = <Amt val={priorComputedTax} />
-            </div>
+            {deceasedMarginalBaseTax != null && (
+              <div className="flex flex-wrap items-baseline gap-x-1">
+                = <Amt val={deceasedMarginalBaseTax} /> ×{" "}
+                <Frac
+                  top={<>생존분 <Amt val={deceasedMarginalNumerator} /></>}
+                  bottom={<>합산 <Amt val={deceasedMarginalDenominator} /></>}
+                />{" "}
+                = <Amt val={priorComputedTax} />
+              </div>
+            )}
             <div className="mt-0.5 text-micro text-rose-700 dark:text-rose-400">
               ※ 증여자가 금번 증여 전 사망 — 생전 증여재산은 §47② 합산 제외 (재산-58·서일46014-11750)
             </div>

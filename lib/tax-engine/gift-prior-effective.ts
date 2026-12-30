@@ -115,7 +115,8 @@ export function priorGiftCreditEcho(priorAggregation: PriorAggregationResult): {
     deceasedExclusion: deceased || undefined,
     deceasedMarginalNumerator: deceased ? priorAggregation.deceasedSurvivingPriorAmount : undefined,
     deceasedMarginalDenominator: deceased ? priorAggregation.deceasedAggregationDenominator : undefined,
-    deceasedMarginalBaseTax: deceased ? priorAggregation.totalComputedTax : undefined,
+    // 만료 회차를 대체하면 「회차 ⑦ × 비율」 등식이 성립하지 않아 싣지 않는다
+    deceasedMarginalBaseTax: deceased && priorAggregation.timeBarredCreditComputedTax === undefined ? priorAggregation.totalComputedTax : undefined,
     timeBarredLatestRoundDate: priorAggregation.timeBarredLatestRoundDate,
     ...(priorAggregation.nestedChainRoundNetTaxes && priorAggregation.timeBarredCreditComputedTax === undefined
       ? { roundNetTaxes: priorAggregation.nestedChainRoundNetTaxes }
