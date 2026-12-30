@@ -327,7 +327,7 @@ export function filterInheritancePriorGiftCandidates(
 
     const priorGifts = input.priorGifts;
     const hasInnerPriorGifts = Array.isArray(priorGifts) && priorGifts.length > 0;
-    const property = readHistoryProperty(input);
+    const property = readHistoryProperty(input, result);
 
     candidates.push({
       calculationId: record.id,

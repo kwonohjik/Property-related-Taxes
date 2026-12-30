@@ -5,6 +5,8 @@
  * 두 파일이 서로를 런타임 import하지 않도록 공용 헬퍼만 여기에 둔다(타입은 `prior-gift-lookup.ts`에서 type import).
  */
 
+import { toEstateItemValuationMethodCode } from "@/components/calc/results/inheritance-filing-form-helpers";
+import type { PropertyValuationResult } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { filterSpecialPriors } from "@/lib/tax-engine/gift-special-stream";
 import { aggregatePriorGiftsForGift } from "@/lib/tax-engine/gift-prior-aggregation";
 import { safeMultiplyThenDivide } from "@/lib/tax-engine/tax-utils";
@@ -307,20 +309,43 @@ const HISTORY_PROPERTY_CATEGORIES: ReadonlyArray<GiftPriorPropertyCategory> = [
   "listed_stock", "unlisted_stock", "financial", "deposit", "other",
 ];
 
-type HistoryItem = { category?: string; name?: string } | undefined;
+type HistoryItem = { id?: string; category?: string; name?: string } | undefined;
 const historyItems = (input: Record<string, unknown>): HistoryItem[] =>
   [input.giftItems, input.stockItems].flatMap((v) => (Array.isArray(v) ? (v as HistoryItem[]) : []));
 
-/** 부표 1 표시 메타(자산 종류·재산명) — 이력의 첫 재산(일반 재산 먼저, 없으면 주식) 것을 옮긴다. 증여·상속 모드 공용 */
+/** 그 재산들의 평가기준코드 — 하나면 그 값, 섞였으면 08. 재산이 없거나 평가결과가 모두 없으면(현금 제외) 비운다 */
+function historyValuationMethodCode(items: HistoryItem[], result: Record<string, unknown>): string | undefined {
+  const results = Array.isArray(result.valuationResults) ? (result.valuationResults as PropertyValuationResult[]) : [];
+  const codes = new Set(
+    items.map((item) => {
+      const vr = results.find((r) => r.estateItemId === item?.id);
+      return item && (vr || item.category === "cash") ? toEstateItemValuationMethodCode(item as EstateItem, vr) : undefined;
+    }),
+  );
+  return codes.size > 1 ? "08" : [...codes][0];
+}
+
+/**
+ * 부표 1 표시 메타(자산 종류·재산명·평가기준코드) — 종류·이름은 이력의 첫 재산(일반 재산 먼저, 없으면 주식) 것을 옮긴다.
+ * 평가기준코드는 조특법 특례 재산과 일반 재산을 나눠 정한다. 증여·상속 모드 공용
+ */
 export function readHistoryProperty(
   input: Record<string, unknown>,
-): Pick<PriorGiftCandidate, "propertyCategory" | "propertyName"> {
+  result: Record<string, unknown>,
+): Pick<PriorGiftCandidate, "propertyCategory" | "propertyName" | "valuationMethodCode" | "specialValuationMethodCode"> {
   const first = historyItems(input)[0];
   const category = HISTORY_PROPERTY_CATEGORIES.find((c) => c === first?.category);
   // 정식평가 비상장은 저장된 자산명이 비어 있을 수 있다 — ④와 같은 헬퍼로 법인명을 읽는다
   const rawName: unknown = first && resolveActiveUnlistedValuation(first as EstateItem).name;
   const name = typeof rawName === "string" ? rawName.trim() : "";
-  return { propertyCategory: category, propertyName: name || undefined };
+  const specialIds = new Set(Array.isArray(result.specialStreamItemIds) ? (result.specialStreamItemIds as string[]) : []);
+  const isSpecial = (i: HistoryItem) => i?.id !== undefined && specialIds.has(i.id);
+  return {
+    propertyCategory: category,
+    propertyName: name || undefined,
+    valuationMethodCode: historyValuationMethodCode(historyItems(input).filter((i) => !isSpecial(i)), result),
+    specialValuationMethodCode: historyValuationMethodCode(historyItems(input).filter(isSpecial), result),
+  };
 }
 
 /** 재산 종류가 둘 이상인 이력인가 — `readHistoryProperty`는 첫 재산의 종류만 읽으므로 상속 모드는 이때 종류를 비운다 */

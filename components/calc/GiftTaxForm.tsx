@@ -386,6 +386,7 @@ export function GiftTaxForm() {
           farmlandTaxablePortion: pg.farmlandTaxablePortion,
           // 부표 1 표시 메타 (2026-05-20) — 결과 화면 ②/③ 컬럼 표시용
           propertyCategory: pg.propertyCategory,
+          valuationMethodCode: pg.valuationMethodCode,
           propertyName: pg.propertyName,
           propertyLocation: pg.propertyLocation,
         }))}

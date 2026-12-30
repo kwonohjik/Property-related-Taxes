@@ -14,6 +14,7 @@
  *   - 계: 상속재산가액·추정상속재산 산입액·비과세 3종·과세가액불산입 3종·가산증여재산 3종·합계
  */
 
+import { priorGiftValuationMethodCode } from "@/lib/calc/gift-valuation-besshi";
 import { buildLegacyCulturalNonTaxable } from "@/lib/tax-engine/inheritance-legacy-cultural-nontaxable";
 import type {
   InheritanceTaxResult,
@@ -373,7 +374,7 @@ export function buildBuppyo2Data(
         quantityOrArea: null,
         unitPrice: null,
         valuatedAmount: gift.giftAmount,
-        valuationMethodCode: "08",
+        valuationMethodCode: priorGiftValuationMethodCode(gift),
       });
     }
 

@@ -109,6 +109,8 @@ export interface PriorGift {
   // 신고서 부표 1 표시 메타 (2026-05-20) — 사전증여 행 ②/③ 컬럼. propertyCategory만 비상장주식 물납 한도(§73④ echo)가 읽는다.
   /** ② 재산종류코드. 미입력 시 fallback "12 기타재산". */
   propertyCategory?: GiftPriorPropertyCategory;
+  /** 부표 ⑧(상속 부표 2는 ⑯) 평가기준코드 — 증여 이력에서 불러온 행의 당초 평가방법(표시 전용, 계산에 쓰지 않는다) */
+  valuationMethodCode?: string;
   /** 자산 명칭. ③ 보조. */
   propertyName?: string;
   /** 소재지·법인명. ③ 주. 미입력 시 fallback "사전증여 (YYYY-MM-DD)". */
