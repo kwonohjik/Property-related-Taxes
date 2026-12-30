@@ -6,7 +6,7 @@
  */
 import type { Article89Clause2Input, Article89Clause2Result } from "./transfer-tax-89-2-exclusion";
 import type { PresaleRight } from "./types/multi-house-surcharge.types";
-import { TRANSFER } from "./legal-codes";
+import { INHERITED_HOUSE, TRANSFER } from "./legal-codes";
 import {
   isDecedentGiftExclusionApplicable,
   qualifiesAsInheritanceGeneralHouse,
@@ -33,6 +33,10 @@ export type Article89Clause2Trace = {
   /** 상속인이 아닌 사람이 유증·사인증여로 받은 권리 종류 — 상속받은 권리로 보지 않았다(`isHeirInheritedRight`) · 확인 필요. */
   nonHeirRights?: PresaleRight["type"][];
   houses?: { kind: "after" | "unknown"; rightTypes: PresaleRight["type"][] };
+  /** 상속받은 주택 1채가 상속 뒤 조합원입주권 여러 개로 바뀌어 상속주택 특례를 적용하지 않은 권리 수(4203). */
+  inheritedHouseSplit?: number;
+  /** 상속받은 주택이 입주권으로 바뀐 것인지 — 관리처분계획 인가일이 없어 가리지 못했다(모름 = 불성립 + 확인 필요). */
+  inheritedHouseApprovalUnknown?: boolean;
   /** §156의2⑤ 대체주택을 선언했으나 입주권 승계취득(또는 경위 모름)으로 불성립(N-02) — 일반 배제 사유·확인 필요로 옮긴다. */
   replacementHouseOrigin?: ReplacementHouseOriginBlock;
 };
@@ -103,6 +107,20 @@ export function withClause2TraceNotes(r: Article89Clause2Result, trace: Article8
         `상속주택의 상속개시일이 없어 양도하는 주택이 「상속개시 당시 보유한 주택」인지 판정하지 못했고 ${clause}를 적용하지 않았습니다(확인 필요) — 상속개시일을 입력하면 판정합니다.`,
       );
     }
+  }
+  if (trace.inheritedHouseSplit) {
+    basis ??= INHERITED_HOUSE.EXEMPTION_SOLE_BASIS;
+    reasons.push(
+      `상속받은 주택이 상속 뒤 조합원입주권 ${trace.inheritedHouseSplit}개로 바뀌었습니다 — 1주택과 입주권 2개 이상을 보유한 상태에서 양도하는 주택에는 ` +
+        `상속주택 특례(${INHERITED_HOUSE.EXEMPTION_SOLE_BASIS})를 적용하지 않습니다(서면-2022-법규재산-4203).`,
+    );
+  }
+  if (trace.inheritedHouseApprovalUnknown) {
+    basis ??= INHERITED_HOUSE.EXEMPTION_SOLE_BASIS;
+    confirm.push(
+      `상속받은 주택이 상속 뒤 조합원입주권으로 바뀐 것이면 상속주택 특례(${INHERITED_HOUSE.EXEMPTION_SOLE_BASIS})를 적용할 수 있습니다(재산세과-1723). ` +
+        "관리처분계획 인가일이 없어 판정하지 않았습니다(확인 필요) — 인가일을 입력하면 판정합니다.",
+    );
   }
   const undeclaredMerge = trace.mergeUndeclared;
   confirm.push(...(trace.mergeConfirmNotes ?? []));
@@ -211,6 +229,25 @@ export function inheritedHousesHeldVerdict(input: Article89Clause2Input): "yes" 
 }
 
 /**
+ * 상속받은 것이 권리가 아니라 **주택**이었는가 — 상속개시일 뒤에 관리처분계획이 인가된 기존주택 원조합원 입주권이다.
+ *
+ * 그 세대가 일반주택을 양도하면 §156의2⑥이 아니라 §155② 상속주택 특례를 적용한다(서면인터넷방문상담4팀-164 · 재산세과-1723).
+ * 상속·일반주택 요건(「상속개시 당시 보유」 · 순위 · 동일세대 단서)은 두 조문의 문언이 같아 같은 함수로 본다. 다른 점은 ⑥ 본문 괄호의
+ * 「피상속인이 상속개시 당시 주택 또는 분양권을 소유하지 않은 경우」뿐이다 — 상속받은 그 주택이 있으므로 걸지 않는다.
+ */
+export function wasHouseAtInheritance(
+  right: Pick<PresaleRight, "type" | "memberOrigin" | "inheritedDate" | "managementDisposalApprovalDate">,
+): boolean {
+  return (
+    right.type === "redevelopment_right" &&
+    right.memberOrigin === "original_house" &&
+    right.inheritedDate !== undefined &&
+    right.managementDisposalApprovalDate !== undefined &&
+    right.managementDisposalApprovalDate.getTime() > right.inheritedDate.getTime()
+  );
+}
+
+/**
  * 상속받은 권리가 §156의2⑥(입주권)·§156의3④(분양권)의 「상속받은 권리」로 **인정되는가**.
  *
  * ## 두 갈래로 답한다
@@ -233,12 +270,19 @@ export function qualifyInheritedRight(
 ): "qualified" | "undetermined" | "disqualified" {
   // ── ⑥ 본문 괄호 ①: 피상속인이 상속개시 당시 **주택**을 소유하지 않았을 것 ──
   //    ⚠️ ⑮·⑫ 선택으로도 **면제되지 않는다**(⑮ 본문이 「주택은 소유하지 않고」를 전제로 건다).
-  if (right.decedentOwnedHouseAtDeath === true) return "disqualified";
+  //    상속받은 것이 주택이었으면(§155②) 이 괄호와 아래 ②를 걸지 않는다 — 상속 외 권리가 함께 있는 ⑦ 모양은 종전대로다.
+  const asHouse = newBuildAllowed && wasHouseAtInheritance(right);
+  if (right.decedentOwnedHouseAtDeath === true && !asHouse) {
+    if (newBuildAllowed && right.memberOrigin === "original_house" && right.managementDisposalApprovalDate === undefined) {
+      trace.inheritedHouseApprovalUnknown = true;
+    }
+    return "disqualified";
+  }
 
   // ── ⑥ 본문 괄호 ②: 피상속인이 **다른 종류의 권리**를 소유하지 않았을 것 ──
   //    §156의2⑮ · §156의3⑫ 선택이 이 요건**만** 면제한다.
   const article15Applied = input.inheritedRightChoiceWhenBothHeld === right.type;
-  if (right.decedentOwnedOtherRightTypeAtDeath === true && !article15Applied) {
+  if (right.decedentOwnedOtherRightTypeAtDeath === true && !article15Applied && !asHouse) {
     return "disqualified";
   }
 

@@ -378,7 +378,9 @@ export function restoreRentalUnitsToHouseCount<T extends TransferTaxInput>(
     judgeHouseCount: judgeInput.householdHousingCount,
     scenarios: ["A", "B"],
   });
-  if (!restore) return { input: judgeInput };
+  // §156의2⑤ 대체주택은 ⑳ 요건도 함께 갖춰야 한다(서면-2015-부동산-22331) — 주택 수를 되돌리지 않는 입력(명부 임대 행 등)에도 불성립을 알린다.
+  const unmet = restore !== undefined || judgeRentalHousingUnmet(effectiveInput, parsedRates, generalHouseAcquisitionDate) !== undefined;
+  if (!restore) return { input: unmet ? { ...judgeInput, rentalResidenceUnmet: true } : judgeInput };
   const restored = judgeInput.householdHousingCount + restore.units;
   // 중과 판정 명부에 카드 행을 더한 경우(`cardRentalSurchargeHouses` — 명부 있음, 또는 명부 없음 + 세대 주택 수 1)만 그 사실을 적는다.
   const surcharge =
@@ -399,7 +401,7 @@ export function restoreRentalUnitsToHouseCount<T extends TransferTaxInput>(
         `${MULTI_HOUSE.LONG_TERM_RENTAL_EXCLUSION_BASIS} 요건으로 따로 판정했습니다.` +
         lowPriceUnknownSentence(effectiveInput)
       : "");
-  return { input: { ...judgeInput, householdHousingCount: restored }, notice };
+  return { input: { ...judgeInput, householdHousingCount: restored, rentalResidenceUnmet: true }, notice };
 }
 
 /**

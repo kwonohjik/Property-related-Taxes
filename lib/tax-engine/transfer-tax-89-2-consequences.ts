@@ -10,7 +10,7 @@
 import type { Article89Clause2Input, Article89Clause2Result } from "./transfer-tax-89-2-exclusion";
 import type { TransferTaxInput } from "./types/transfer.types";
 import type { DeemedOneHouseBasis } from "./types/multi-house-surcharge.types";
-import { TRANSFER } from "./legal-codes";
+import { INHERITED_HOUSE, TRANSFER } from "./legal-codes";
 import { resolve1562Clause3Years, resolve1562DeadlineYears } from "./data/article-156-2-completion-era";
 import { isOldSurchargeClauseEra } from "./data/surcharge-old-clauses-era";
 import { ARTICLE_89_2_GENERAL_EXCLUSION_LABEL } from "./transfer-tax-89-2-right-timing-core";
@@ -200,6 +200,8 @@ export function clause2SurchargeDeemed(
   if (clause2.exception === TRANSFER.REPLACEMENT_HOUSE_156_2_5) return undefined;
   // 원조합원 §155① — §167의11①13호는 「제156조의2, 제156조의3 또는」 조특법 의제만 받고 제155조를 인용하지 않는다.
   if (clause2.exception === TRANSFER.ORIGINAL_MEMBER_RIGHT_TEMP_TWO_HOUSE) return undefined;
+  // 상속주택이 입주권으로 바뀐 세대(§155②)도 같은 이유로 받지 않는다.
+  if (clause2.exception === INHERITED_HOUSE.EXEMPTION_SOLE_BASIS) return undefined;
   // 합가 의제는 `exception`이 항상 §156의2⑧·⑨라 권리 종류를 따로 받는다(S05-8). 나머지는 조문이 권리 종류를 말한다.
   const presale = clause2.rightKind !== undefined ? clause2.rightKind === "presale_right" : clause2.exception.includes("§156의3");
   return {

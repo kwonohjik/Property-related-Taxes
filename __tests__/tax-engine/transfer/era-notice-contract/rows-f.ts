@@ -9,6 +9,7 @@ import type { PipelineCell, PipelineContractRow } from "./contract-pipeline";
 import { INHERITED_PRESALE_RIGHT_SEPARATE_HOUSEHOLD_ID, INHERITED_SPECIAL_OVERLAP_UNVERIFIED_ID, MERGE_PREDECESSOR_UNVERIFIED_ID, REVERSE_DOUBLE_MERGE_UNVERIFIED_ID } from "@/lib/tax-engine/one-house/pending";
 import { REPLACEMENT_SMALL_PROJECT_ERA_ID } from "@/lib/tax-engine/one-house/replacement-house";
 import { REPLACEMENT_NON_HOUSE_ORIGIN_ID } from "@/lib/tax-engine/one-house/replacement-house";
+import { REPLACEMENT_INVENTORY_HOUSE_ID, REPLACEMENT_SPECIAL_HOUSE_COMPLETED_ID } from "@/lib/tax-engine/one-house/replacement-house";
 import { SAME_DAY_RIGHT_UNVERIFIED_ID } from "@/lib/tax-engine/one-house/same-day-right";
 import { DEMOLISHED_BEFORE_BALANCE_UNVERIFIED_ID } from "@/lib/tax-engine/data/demolished-before-balance-era";
 import { MERGE_RENTAL_CARVEOUT_MISSING_ID, MERGE_RENTAL_CARVEOUT_NOTICE_ID } from "@/lib/tax-engine/one-house/merge-rental-carveout";
@@ -122,6 +123,22 @@ const NON_HOUSE_ORIGIN: PipelineCell = {
     replacementHouseSpecial: true, replBusinessApprovalDate: "2017-03-01", replResidenceMonths: "30", replWillResideNewHouse: true, replSoldBeforeCompletion: true,
   } as unknown as Form,
 };
+
+/** 재건축 대상 B(2021-11-15 완성) + 다른 한 채 A + 대체주택 양도(2024-06-15) — A가 무엇인지에 따라 ⑤가 선다 */
+const replacementCompleted = (a: Record<string, unknown>): PipelineCell => ({
+  today: "2024-06-16",
+  form: {
+    isOneHousehold: true, transferDate: "2024-06-15", contractTotalPrice: "800000000",
+    asset: { assetKind: "housing", acquisitionDate: "2016-10-15" },
+    houses: [
+      { id: "A", region: "non_capital", acquisitionDate: "1999-04-15", acquisitionOrigin: "general", ...a },
+      { id: "B", region: "capital", acquisitionDate: "2001-08-15", acquisitionOrigin: "general" },
+    ],
+    replacementHouseSpecial: true, replBusinessApprovalDate: "2016-07-15", replCompletionDate: "2021-11-15", replResidenceMonths: "60", replWillResideNewHouse: true,
+  } as unknown as Form,
+});
+const REPLACEMENT_HERITAGE = replacementCompleted({ oneHouseCulturalHeritage: true });
+const REPLACEMENT_INVENTORY = replacementCompleted({ isInventoryHouse: true });
 
 /** 별도세대 상속주택(§155② 제외) + 부득이한 사유 수도권 밖 주택(§155⑧ · 평가셋 E162) — 상속 제외 뒤 ⑧로 비과세 */
 const OVERLAP: PipelineCell = {
@@ -273,6 +290,17 @@ export const ROWS_F: PipelineContractRow[] = [
     decides: NON_HOUSE_ORIGIN, decidesWhy: "대체주택 특례로 비과세 — 사업시행인가 2017.3.1.이라 가로주택정비 등이면 특례 대상이 아니다(제32420호 부칙 제9조)",
     silent: nonResident(NON_HOUSE_ORIGIN), silentWhy: "비거주자(§121②) — 특례가 서도 비과세를 거둔다(회수 필터)",
     calcSilent: unregistered(NON_HOUSE_ORIGIN),
+  },
+  {
+    id: REPLACEMENT_SPECIAL_HOUSE_COMPLETED_ID,
+    decides: REPLACEMENT_HERITAGE, decidesWhy: "국가유산주택을 빼고 대체주택 특례로 비과세 — 신축주택 완성 뒤 양도를 다룬 해석 없음",
+    silent: nonResident(REPLACEMENT_HERITAGE), silentWhy: "비거주자(§121②) — 특례가 서도 비과세를 거둔다(회수 필터)",
+    calcSilent: unregistered(REPLACEMENT_HERITAGE),
+  },
+  {
+    id: REPLACEMENT_INVENTORY_HOUSE_ID,
+    decides: REPLACEMENT_INVENTORY, decidesWhy: "재고주택을 「1주택」에 세어 대체주택 특례 불성립 — 빼면 비과세",
+    silent: unregistered(REPLACEMENT_INVENTORY), silentWhy: "미등기 — 재고주택을 빼도 과세",
   },
   {
     id: INHERITED_SPECIAL_OVERLAP_UNVERIFIED_ID,

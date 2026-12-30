@@ -127,14 +127,19 @@ describe("7572 — 명부 구성 음성 짝", () => {
 });
 
 describe("결정 #7 — 구성 미선택은 불성립 + 확인 필요 (7572 경로가 서지 않을 때)", () => {
-  it("1년 미경과 시료 — 공란이면 excluded + 미선언 조문 표기, 「주택 1채만」을 고르면 종전처럼 ⑨2호 충족(해석 미확정 별건)", () => {
+  it("1년 미경과 시료 — 분양권을 혼인 뒤 취득했으므로 구성 선언과 무관하게 배제 + 사유(0678 · 종전: 「주택 1채만」이면 ⑨2호 충족)", () => {
     const early = base({}, { acquisitionDate: D("2021-06-15") });
     const blank = verdict(early);
     expect(blank.status).toBe("excluded");
-    expect(blank.undeclaredMergeArticles).toEqual(["소득세법 시행령 §156의2 ⑨"]);
+    expect(blank.undeclaredMergeArticles).toBeUndefined();
+    expect(blank.exclusionReasons?.join("\n")).toContain("사전-2018-법령해석재산-0678");
     const declared = verdict({ ...early, mergedHouseholdFirstHouse: { kind: "house_only" } });
-    expect(declared.status).toBe("exception_met");
-    expect(declared.exception).toContain("§156의2 ⑨2호");
+    expect(declared.status).toBe("excluded");
+  });
+  it("긍정 짝 — 분양권을 혼인 전에 취득했으면 공란은 미선언 표기, 「주택 1채만」은 ⑨2호 충족", () => {
+    const before = base({}, { acquisitionDate: D("2021-02-15") });
+    expect(verdict(before).undeclaredMergeArticles).toEqual(["소득세법 시행령 §156의2 ⑨"]);
+    expect(verdict({ ...before, mergedHouseholdFirstHouse: { kind: "house_only" } }).exception).toContain("§156의2 ⑨2호");
   });
   it("「해당 없음」(none)은 사실의 선언이라 미선언 표기가 붙지 않는다", () => {
     const none = verdict({ ...base({}, { acquisitionDate: D("2021-06-15") }), mergedHouseholdFirstHouse: { kind: "none" } });

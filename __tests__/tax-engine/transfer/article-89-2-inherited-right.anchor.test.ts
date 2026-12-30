@@ -356,7 +356,8 @@ describe("§156의2⑦ — 상속 권리 + 일반주택 + **상속 외** 권리 
           right({ id: "o1", acquisitionDate: new Date("2022-01-01") }),
           right({ id: "o2", acquisitionDate: new Date("2022-02-01") }),
         ],
-        parentalCareMerge: { mergeDate: new Date("2020-03-01"), parentAge: "over_60" as const },
+        parentalCareMerge: { mergeDate: new Date("2022-03-01"), parentAge: "over_60" as const },
+        // 상속 외 권리는 합가 전 취득이다(합친 뒤 취득한 권리는 ⑧ 대상이 아니다 — 0678).
         // 날짜 게이트(먼저 양도 → 합가 이후 → N년)가 구성 판정보다 먼저다(S05-6) — 통과해야 ⑧이 판정 불가로 열려 있다.
         isFirstTransferredInMerge: true,
       }),

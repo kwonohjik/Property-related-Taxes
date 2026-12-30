@@ -303,7 +303,8 @@ describe("E-14c §156의2·§156의3 — 15호가 아니라 §167의11①13호·
     expect(r).toMatchObject({ totalTax: 1_327_903_500, reasons: "", surchargeType: "multi_house_3plus" });
   });
 
-  it("R-3n 부정 짝(실흐름) — 주택 3 + 분양권 1 + 동거봉양 합가·일시적 2주택 중첩 → §89② 판정 보류라 의제 미주입 · 중과 497,046,000", () => {
+  it("R-3n 부정 짝(실흐름) — 주택 3 + 분양권 1 + 동거봉양 합가·일시적 2주택 중첩 → §89② 배제라 의제 미주입 · 전액 과세 1,327,903,500", () => {
+    // 사전-2025-법규재산-0418(2025.6.26. — 3주택 1분양권) — 종전에는 판정 보류라 고가주택 부분 비과세(497,046,000)였다. R-2n과 같은 결론·세액이다.
     const r = calc(
       input({
         householdHousingCount: 3,
@@ -316,7 +317,7 @@ describe("E-14c §156의2·§156의3 — 15호가 아니라 §167의11①13호·
         presaleRights: [{ id: "p", type: "presale_right", acquisitionDate: D("2024-01-01"), region: "capital" }] as never,
       }),
     );
-    expect(r).toMatchObject({ totalTax: 497_046_000, reasons: "", surchargeType: "multi_house_3plus" });
+    expect(r).toMatchObject({ totalTax: 1_327_903_500, reasons: "", surchargeType: "multi_house_3plus" });
   });
 });
 
