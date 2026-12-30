@@ -13,6 +13,7 @@ import {
   appliesScaleUpRequirement,
   getMediumRevenueThresholdByDate,
   usesPriorYearRevenue,
+  smeAssetBasis,
 } from "@/lib/tax-engine/deductions/family-business";
 import type { AdditionalFamilyBusiness } from "./FbAdditionalBusinessesSection";
 
@@ -50,7 +51,7 @@ export function FbAdditionalBusinessScaleFields({
           label="이 가업의 자산총액 (원)"
           value={b.totalAssets != null ? String(b.totalAssets) : ""}
           onChange={(v) => onChange({ totalAssets: parseAmount(v) || undefined })}
-          hint="직전 사업연도 말 자산총액입니다. 5천억원 미만이어야 합니다 (상증령 §15①3호)."
+          hint={`직전 사업연도 말 자산총액입니다. 5천억원 미만이어야 합니다 (${smeAssetBasis(deathDate)}).`}
         />
       )}
       {b.enterpriseSize === "medium" && (

@@ -21,7 +21,7 @@ import { linkedAssetIds } from "./family-business-value";
  *
  * deathDate 미입력·2011 이전 → 현행 5천억 fallback (회귀 0).
  *   2023.1.1.~ 5천억 / 2022 4천억 / 2014~2021 3천억 / 2013 2천억 / 2011~2012 1500억.
- * (중소기업 자산총액 5천억(§15①3)은 별도 — 본 헬퍼는 중견 매출 전용.)
+ * (중소기업 자산총액 5천억(근거는 `smeAssetBasis`)은 별도 — 본 헬퍼는 중견 매출 전용.)
  */
 export function getMediumRevenueThresholdByDate(deathDate?: string): number {
   if (!deathDate) return FAMILY_BUSINESS_SCALE_THRESHOLD;
@@ -51,6 +51,30 @@ export function usesPriorYearRevenue(deathDate: string | undefined): boolean {
 /** 법은 3개년 평균, 시행 중이던 영은 직전 사업연도를 적은 구간 (2017.1.1.~2.6.) */
 export function hasMediumRevenueWordingGap(deathDate: string | undefined): boolean {
   return !!deathDate && deathDate >= FB_3Y_REVENUE_LAW_FROM && deathDate < FB_3Y_REVENUE_DECREE_FROM;
+}
+
+/**
+ * 중소기업 정의를 조특법 §5①에서 끌어 쓰던 시기 (2017.2.6. 이전 상속).
+ * 상증령 §15①1~3호(자산총액은 3호)는 대통령령 제27835호(2017.2.7.) 부칙 §2에 따라 그 뒤 상속부터다.
+ * 그 전 §15①은 호가 없고, 자산총액 5천억원은 조특령 §2① 단서에 있었다.
+ */
+export function usesTaxActSmeDefinition(deathDate: string | undefined): boolean {
+  return !!deathDate && deathDate < FB_3Y_REVENUE_DECREE_FROM;
+}
+
+/** 중소기업 자산총액 요건의 근거 — 화면·⑧·결과 사유 공용 */
+export function smeAssetBasis(deathDate: string | undefined): string {
+  return usesTaxActSmeDefinition(deathDate) ? "상증령 §15①·조특령 §2① 단서" : "상증령 §15①3호";
+}
+
+/** 2016.12.31. 이전 상속의 중견 매출 요건 근거 — 그 시기 상증령에는 §15②3호가 없다 */
+export const PRIOR_YEAR_REVENUE_BASIS = "상증법 §18②1·구 상증령 §15③";
+
+/** 규모 요건의 근거 — 2017.2.6. 이전의 §15②는 중견 정의가 아니다. `size`를 모르면 둘 다 가리킨다 */
+export function enterpriseSizeBasis(deathDate: string | undefined, size?: "sme" | "medium"): string {
+  if (!usesTaxActSmeDefinition(deathDate)) return "상증령 §15①②";
+  if (size === "medium") return usesPriorYearRevenue(deathDate) ? PRIOR_YEAR_REVENUE_BASIS : "상증법 §18②1";
+  return size === "sme" ? smeAssetBasis(deathDate) : "상증법 §18②1·상증령 §15①";
 }
 
 // ─── 기업별 판정 ───

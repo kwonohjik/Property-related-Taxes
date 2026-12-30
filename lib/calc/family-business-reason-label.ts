@@ -7,6 +7,8 @@ import {
   getShareThresholdByDate,
   usesPriorYearRevenue,
   hasMediumRevenueWordingGap,
+  smeAssetBasis,
+  PRIOR_YEAR_REVENUE_BASIS,
 } from "@/lib/tax-engine/deductions/family-business";
 import { familyBusinessIndustryText } from "@/lib/tax-engine/deductions/family-business-industry-era";
 import { ratePercent } from "@/lib/tax-engine/tax-utils";
@@ -20,8 +22,7 @@ export function thresholdLabel(won: number): string {
   return `${thousands > 0 ? `${thousands}천` : ""}${hundreds > 0 ? `${hundreds}백` : ""}억`;
 }
 
-/** 2016.12.31. 이전 상속의 중견 매출 요건 근거 — 그 시기 상증령에는 §15②3호가 없다 */
-export const PRIOR_YEAR_REVENUE_BASIS = "상증법 §18②1·구 상증령 §15③";
+export { PRIOR_YEAR_REVENUE_BASIS };
 
 /** 3개년 평균 구간의 근거 — 2017.1.1.~2.6. 상속에는 §15②3호가 아직 없어 법만 적는다 */
 export function averageRevenueBasis(deathDate: string | undefined): string {
@@ -42,7 +43,7 @@ export function familyBusinessReasonLabel(
   const labels: Record<FamilyBusinessIneligibleReason, string> = {
     operating_years_below_10: "영위 10년 미만 (§18의2① 가업 정의 미충족)",
     enterprise_size_exceeded: !ctx.isMedium
-      ? "자산총액이 5천억원 이상 (상증령 §15①3호)"
+      ? `자산총액이 5천억원 이상 (${smeAssetBasis(ctx.deathDate)})`
       : usesPriorYearRevenue(ctx.deathDate)
         ? `직전 사업연도 매출액이 ${revenueLimit}원 이상 (${PRIOR_YEAR_REVENUE_BASIS})`
         : `직전 3개 사업연도 평균 매출액이 ${revenueLimit}원 이상 (${averageRevenueBasis(ctx.deathDate)})`,

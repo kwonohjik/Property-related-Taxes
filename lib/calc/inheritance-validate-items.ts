@@ -37,6 +37,7 @@ import { checkMarriageBirthGiftRule } from "@/lib/calc/prior-gift-marriage-birth
 import { checkDeceasedDonorRule } from "@/lib/calc/prior-gift-deceased-rule";
 import { checkSpecialTreatmentEraRule } from "@/lib/calc/special-treatment-era-rule";
 import { usesPriorYearRevenue } from "@/lib/tax-engine/deductions/family-business";
+import { smeAssetBasis } from "@/lib/tax-engine/deductions/family-business";
 import { PRIOR_YEAR_REVENUE_BASIS, averageRevenueBasis } from "@/lib/calc/family-business-reason-label";
 import {
 } from "@/lib/calc/resident-number";
@@ -119,7 +120,7 @@ export function validateFamilyBusinessEnterpriseSize(
 ): string | null {
   if (!fb) return null;
   if (fb.enterpriseSize === "sme" && fb.totalAssets == null) {
-    return "자산총액을 입력하세요. (상증령 §15①3호 — 중소기업 규모 요건: 자산총액 5천억원 미만)";
+    return `자산총액을 입력하세요. (${smeAssetBasis(deathDate)} — 중소기업 규모 요건: 자산총액 5천억원 미만)`;
   }
   if (fb.enterpriseSize === "medium") {
     if (usesPriorYearRevenue(deathDate))

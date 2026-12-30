@@ -5,6 +5,7 @@ import { resolveFamilyBusinessHeirId } from "@/lib/tax-engine/deductions/family-
 import { appliesMediumOtherEstateLimit, usesPriorYearRevenue } from "@/lib/tax-engine/deductions/family-business";
 import { appliesScaleUpRequirement, isUsedAdditionalBusiness } from "@/lib/tax-engine/deductions/family-business-scale-up";
 import { familyBusinessDirectYears } from "@/lib/tax-engine/deductions/family-business";
+import { enterpriseSizeBasis } from "@/lib/tax-engine/deductions/family-business";
 import { INH } from "@/lib/tax-engine/legal-codes/inheritance-gift";
 import { validateFamilyBusinessEnterpriseSize } from "@/lib/calc/inheritance-validate-items";
 import { familyBusinessAssetShares, familyBusinessValuesFor, linkedAssetIds, resolveFamilyBusinessHeirIds } from "@/lib/tax-engine/deductions/family-business-value";
@@ -61,7 +62,7 @@ export function additionalBusinessSizeIssues(
     if (b.businessType === undefined)
       return issue("businessType", "개인사업인지 법인인지 고르세요. 지분 요건은 법인 가업에만 적용합니다 (상증령 §15③1호).");
     if (b.enterpriseSize === undefined) {
-      const basis = appliesScaleUpRequirement(deathDate) ? "상증법 §18②1" : "상증령 §15①②";
+      const basis = appliesScaleUpRequirement(deathDate) ? "상증법 §18②1" : enterpriseSizeBasis(deathDate);
       return issue("enterpriseSize", `기업 규모(중소기업·중견기업)를 고르세요. 규모 요건은 기업마다 판정합니다 (${basis}).`);
     }
     const message = validateFamilyBusinessEnterpriseSize(b, deathDate);
