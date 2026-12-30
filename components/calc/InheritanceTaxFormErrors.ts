@@ -6,9 +6,12 @@
  */
 import { shortTermReinheritOrdinal } from "@/lib/tax-engine/credits/short-term-reinheritance";
 import { undividedWithoutHeirIssue } from "@/lib/tax-engine/inheritance-legal-share";
+import { kinshipDegreeMissingIssue } from "@/lib/tax-engine/inheritance-legal-share";
 import { substituteRankIssue } from "@/lib/calc/inheritance-validate-substitute";
 import { presumedWithoutHeirIssue } from "@/lib/tax-engine/presumed-inheritance";
 import { deathDateBelowTaxFloor } from "@/lib/calc/inheritance-required-inputs";
+import { extraSpouseIndex } from "@/lib/calc/inheritance-required-inputs";
+import { MULTIPLE_SPOUSE_MESSAGE } from "@/lib/calc/inheritance-required-inputs";
 import { fetusAndBirthDateIssues } from "@/lib/calc/inheritance-required-inputs";
 import { duplicateCohabitantIssues } from "@/lib/calc/cohabitant-duplicate-heir-rule";
 import { duplicateHeirIssues } from "@/lib/calc/cohabitant-duplicate-heir-rule";
@@ -274,9 +277,14 @@ export function collectStepErrors(step: number, form: FormState): string[] {
       errors.push(
         "상속인·수유자를 1명 이상 등록하세요. (협의분할·법정상속분 안분의 기준)",
       );
+    // 「배우자」 카드 2장 — 관계 변경·삭제가 이 단계에 있다. 최종 ⑧·⑫와 같은 술어
+    if (extraSpouseIndex(form.heirs) >= 0) errors.push(MULTIPLE_SPOUSE_MESSAGE);
     // 대습 원래순위 빈칸·혼합 — 원래순위 칸이 이 단계 상속인 카드에 있다. 최종 ⑧·⑫와 같은 술어
     const rankErr = substituteRankIssue(form.heirs);
     if (rankErr) errors.push(rankErr);
+    // 직계존속·4촌 이내 방계의 촌수 빈칸 — 칸이 이 단계 상속인 카드에 있다. 최종 ⑧·⑫와 같은 술어
+    const degreeErr = kinshipDegreeMissingIssue(form.heirs);
+    if (degreeErr) errors.push(degreeErr);
     // 태아 표시 ↔ 생년월일 모순 · 태아 수증자 — 칸이 이 단계 상속인·동거가족 카드에 있다. 최종 ⑧·⑫와 같은 술어
     const [fetusIssue] = fetusAndBirthDateIssues({
       heirs: form.heirs,

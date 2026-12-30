@@ -10,6 +10,7 @@ import type { PriorGift, GiftPriorPropertyCategory } from "@/lib/tax-engine/type
 import type { DonorRelation } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { resolveBeneficiaryLabel } from "./source-summary-constants";
 import { formatCellOrDash, formatGiftDate } from "./source-summary-helpers";
+import { recordedGiftDeduction } from "@/lib/calc/prior-gift-tax-base-rule";
 
 interface Props {
   priorGifts: PriorGift[];
@@ -61,6 +62,20 @@ function resolveDetailLabel(gift: PriorGift): string {
   return parts.join(" ") || "-";
 }
 
+/** 증여재산공제 열 — 가액 − 과세표준에서 감정평가수수료를 뺀 값(과세표준이 없으면 0) */
+function deductionOf(g: PriorGift): number {
+  return g.giftTaxBase == null ? 0 : recordedGiftDeduction({ ...g, giftTaxBase: g.giftTaxBase });
+}
+
+/** 비고 — 가액 − 공제 − 감정평가수수료 = 과세표준이 되게, 수수료를 뺀 행에만 적는다 */
+function appraisalFeeNote(g: PriorGift): string {
+  if (g.giftTaxBase == null) return "";
+  const fee = g.giftAmount - g.giftTaxBase - deductionOf(g);
+  if (fee === 0) return "";
+  // 음수 = 직전 회차 수수료가 더 큰 합산 회차
+  return `${fee > 0 ? "감정평가수수료" : "직전 회차 감정평가수수료"} ${Math.abs(fee).toLocaleString("ko-KR")}`;
+}
+
 /** auto 모드(§53 자동 도출) 셀 표기 — 형제 InheritanceFilingFormTable과 동일 문구. */
 const AUTO_DERIVED = "자동 도출(§53)";
 
@@ -68,11 +83,7 @@ export function PriorGiftSummaryTable({ priorGifts }: Props) {
   if (!priorGifts || priorGifts.length === 0) return null;
 
   const totalAmount = priorGifts.reduce((acc, g) => acc + g.giftAmount, 0);
-  const totalDeduction = priorGifts.reduce(
-    (acc, g) =>
-      acc + Math.max(0, g.giftAmount - (g.giftTaxBase ?? g.giftAmount)),
-    0,
-  );
+  const totalDeduction = priorGifts.reduce((acc, g) => acc + deductionOf(g), 0);
   const totalBase = priorGifts.reduce(
     (acc, g) => acc + (g.giftTaxBase ?? 0),
     0,
@@ -112,10 +123,7 @@ export function PriorGiftSummaryTable({ priorGifts }: Props) {
         </thead>
         <tbody>
           {priorGifts.map((gift, i) => {
-            const deduction = Math.max(
-              0,
-              gift.giftAmount - (gift.giftTaxBase ?? gift.giftAmount),
-            );
+            const deduction = deductionOf(gift);
             return (
               <tr key={i} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
                 <td className="border border-slate-200 dark:border-slate-700 px-2 py-1.5 text-center">
@@ -150,7 +158,7 @@ export function PriorGiftSummaryTable({ priorGifts }: Props) {
                   {formatCellOrDash(computedTaxOf(gift))}
                 </td>
                 <td className="border border-slate-200 dark:border-slate-700 px-2 py-1.5 text-center text-slate-600 dark:text-slate-400">
-                  {gift.beneficiaryType === "corporate" ? "§28" : ""}
+                  {gift.beneficiaryType === "corporate" ? "§28" : appraisalFeeNote(gift)}
                 </td>
               </tr>
             );

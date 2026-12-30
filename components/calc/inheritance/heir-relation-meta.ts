@@ -53,3 +53,7 @@ export const HEIR_PERSON_RELATIONS: HeirRelation[] = [
   "lineal_ascendant",
   "sibling",
 ];
+
+/** 배우자 카드가 있을 때 두 번째 「배우자」를 고를 수 없는 사유 — 추가 picker·「관계 변경」 공용 */
+export const SPOUSE_TAKEN_REASON =
+  "배우자 카드가 이미 있어 「배우자」는 고를 수 없습니다. 중혼(배우자 2명)은 지원하지 않습니다.";

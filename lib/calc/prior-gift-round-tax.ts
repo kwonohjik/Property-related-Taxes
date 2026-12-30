@@ -120,6 +120,13 @@ export const LATER_PARENT_MIX_NOTICE =
 export const GRANDPARENT_MIX_NOTICE =
   "다른 조부모 증여가 합산됐으면 비율로 나눠 직접 입력하세요 — 확인 필요";
 
+/** 직전 회차 행 · drop-out으로 다시 뺀 행 · 상한(행 가액)에 잘려 나간 과세표준 */
+export interface PriorRoundBasis {
+  row: PriorGift;
+  droppedRow?: PriorGift;
+  capExcess: number;
+}
+
 export type RoundTaxOutcome =
   | {
       kind: "ok";
@@ -130,6 +137,8 @@ export type RoundTaxOutcome =
       parentMixApportioned?: boolean;
       /** 상속 모드 일반 행만 — 그 회차 과세표준(위 헤더). 증여 모드·일반 행 없는 이력은 비운다 */
       roundTaxBase?: number;
+      /** 상속 모드 — roundTaxBase를 구할 때 합산 ⑤에서 뺀 회차(그 이력들의 감정평가수수료를 찾는 데 쓴다) */
+      priorRound?: PriorRoundBasis;
     }
   | {
       kind: "excluded";
@@ -199,13 +208,14 @@ export function resolveRoundComputedTax(
     const message = group === "A" ? DECEASED_PRIOR_ROUND_HISTORY_MESSAGE : DECEASED_PRIOR_ROUND_OTHER_DONOR_MESSAGE;
     return { kind: "excluded", reason: "round_tax_base_unresolved", message };
   }
-  const roundTaxBase = inheritanceRoundTaxBase(agg, result, aggregationValue, priorRowDonorPaidTax);
-  if (roundTaxBase === "echo_missing") {
+  const computed = inheritanceRoundTaxBase(agg, result, aggregationValue, priorRowDonorPaidTax);
+  if (computed === "echo_missing") {
     return { kind: "excluded", reason: "result_missing", message: ROUND_TAX_BASE_ECHO_MISSING_MESSAGE };
   }
-  if (roundTaxBase === "farmland") {
+  if (computed === "farmland") {
     return { kind: "excluded", reason: "round_tax_base_unresolved", message: FARMLAND_PRIOR_ROUND_HISTORY_MESSAGE };
   }
+  const roundTaxBase = computed.taxBase;
   // 다른 부모의 같은 날 증여 = 동시 증여 — 증여재산공제를 과세가액으로 안분한다(상증령 §46①2호)
   const sameDayParent = otherParent.some((p) => p.giftDate === input.giftDate);
   const sameDayTaxBase = sameDayParent ? apportionedSameDayTaxBase(result, aggregationValue, otherParent[0].giftAmount) : undefined;
@@ -214,8 +224,13 @@ export function resolveRoundComputedTax(
     return { kind: "excluded", reason: "round_tax_base_unresolved", message };
   }
 
-  if (group === "B") return { kind: "ok", roundComputedTax: basic, grandparentMixNotice: true, roundTaxBase };
-  if (otherParent.length === 0) return { kind: "ok", roundComputedTax: basic, grandparentMixNotice: false, roundTaxBase };
+  const priorRound: PriorRoundBasis = {
+    row: matched[0],
+    ...(agg.priorRoundHadDropout && agg.droppedSubPrior ? { droppedRow: agg.droppedSubPrior } : {}),
+    capExcess: computed.capExcess,
+  };
+  if (group === "B") return { kind: "ok", roundComputedTax: basic, grandparentMixNotice: true, roundTaxBase, priorRound };
+  if (otherParent.length === 0) return { kind: "ok", roundComputedTax: basic, grandparentMixNotice: false, roundTaxBase, priorRound };
   // 사용자 결정 K2-2 — 분자도 그 회차 과세가액(순액). 분모의 다른 부모 행 giftAmount도 이력 불러오기 뒤 순액이다.
   const ownValue = aggregationValue;
   const denominator = ownValue + otherParent[0].giftAmount;
@@ -226,6 +241,8 @@ export function resolveRoundComputedTax(
     grandparentMixNotice: false,
     parentMixApportioned: true,
     roundTaxBase: sameDayTaxBase ?? roundTaxBase,
+    // 같은 날 안분(sameDayTaxBase)은 직전 ⑤를 빼지 않는다
+    ...(sameDayTaxBase === undefined ? { priorRound } : {}),
   };
 }
 
@@ -264,7 +281,7 @@ function inheritanceRoundTaxBase(
   result: Record<string, unknown>,
   aggregationValue: number,
   priorRowDonorPaidTax: (row: PriorGift) => number,
-): number | "echo_missing" | "farmland" {
+): { taxBase: number; capExcess: number } | "echo_missing" | "farmland" {
   const prev = agg.matchedPriorGifts[0];
   const dropped = agg.priorRoundHadDropout ? agg.droppedSubPrior : undefined;
   if (typeof prev.giftTaxBase !== "number" || (dropped && typeof dropped.giftTaxBase !== "number")) return "echo_missing";
@@ -279,7 +296,8 @@ function inheritanceRoundTaxBase(
   const separateBase = (agg.separateRounds?.added.taxBase ?? 0) - (agg.separateRounds?.dropped.taxBase ?? 0);
   const baseOf = (row: PriorGift) => Math.max(0, (row.giftTaxBase ?? 0) - priorRowDonorPaidTax(row));
   const priorShare = baseOf(prev) + separateBase - (dropped ? baseOf(dropped) : 0);
-  return clampRoundTaxBase(result, aggregationValue, priorShare);
+  const taxBase = clampRoundTaxBase(result, aggregationValue, priorShare);
+  return { taxBase, capExcess: Math.max(0, (result.taxBase as number) - priorShare - aggregationValue) };
 }
 
 /**

@@ -510,7 +510,7 @@ export function Step4({
                 label="사전증여 증여재산공제 합계 (§24 분자 차감)"
                 value={form.priorGiftDeductionTotal}
                 onChange={(v) => set({ priorGiftDeductionTotal: v })}
-                hint={`사전증여마다 그 증여일의 한도로 적용받은 증여재산공제의 합. 창업자금·가업승계 특례 증여에서 공제한 금액은 넣지 않습니다 — 특례 증여는 §24 3호에서 가산한 증여재산으로 보지 않아 가액과 공제가 함께 빠집니다(${specialAggregationCitation(form.deathDate)}). ${PRIOR_GIFT_DEDUCTION_TOTAL_DISASTER_HINT}`}
+                hint={`사전증여마다 그 증여일의 한도로 적용받은 증여재산공제의 합. 창업자금·가업승계 특례 증여에서 공제한 금액은 넣지 않습니다 — 특례 증여는 §24 3호에서 가산한 증여재산으로 보지 않아 가액과 공제가 함께 빠집니다(${specialAggregationCitation(form.deathDate)}). 감정평가수수료 공제액은 넣지 않습니다(증여재산공제가 아닙니다). ${PRIOR_GIFT_DEDUCTION_TOTAL_DISASTER_HINT}`}
               />
             )}
 

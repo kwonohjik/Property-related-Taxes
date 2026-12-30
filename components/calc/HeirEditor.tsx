@@ -21,9 +21,9 @@ import { differenceInYears } from "@/lib/tax-engine/utc-date";
 import { CorporateHeirFields } from "@/components/calc/inheritance/CorporateHeirFields";
 import {
   HEIR_RELATION_LABELS,
-  HEIR_RELATIONS,
-  SPECIAL_RELATIONS,
 } from "@/components/calc/inheritance/heir-relation-meta";
+import { RELATION_ICONS } from "@/components/calc/inheritance/HeirRelationPicker";
+import { RelationPickerGrid } from "@/components/calc/inheritance/HeirRelationPicker";
 import { isCohabitDeductionEligibleRelation } from "@/lib/tax-engine/deductions/inheritance-cohabit-helpers";
 import { statutoryHeirIds } from "@/lib/tax-engine/inheritance-legal-share";
 import { isRenouncedHeir } from "@/lib/tax-engine/inheritance-legal-share";
@@ -33,6 +33,8 @@ import { renunciationNotices } from "@/lib/tax-engine/deductions/renunciation-no
 import { heirStatusOf } from "@/lib/calc/heir-status";
 import { isLowerRankHeir } from "@/lib/calc/prior-gift-donee-derive";
 import { collectSubstituteGroups, substituteGroupLabel, toSubstituteHeir } from "@/lib/calc/substitute-group-id";
+import { HeirKinshipDegreeField } from "@/components/calc/inheritance/HeirKinshipDegreeField";
+import { INH } from "@/lib/tax-engine/legal-codes";
 import { HeirCohabitFields } from "@/components/calc/inheritance/HeirCohabitFields";
 import { SubstituteHeirPanel } from "@/components/calc/inheritance/SubstituteHeirPanel";
 import { DisabledLifeExpectancyField } from "@/components/calc/inheritance/DisabledLifeExpectancyField";
@@ -48,16 +50,6 @@ import { residentNumberEditPatch } from "@/lib/calc/heir-birth-date";
 // ============================================================
 
 const RELATION_LABELS = HEIR_RELATION_LABELS;
-
-const RELATION_ICONS: Record<HeirRelation, string> = {
-  spouse: "💑",
-  child: "👶",
-  lineal_ascendant: "👴",
-  sibling: "🤝",
-  other: "👤",
-  legatee: "📜",
-  corporate: "🏢",
-};
 
 // ============================================================
 // 관계 변경 시 정합성 정리
@@ -136,6 +128,8 @@ export function changeHeirRelation(heir: Heir, newRelation: HeirRelation): Heir 
   //   이탈: relation 추론 복원(undefined) — false 잔존 시 자녀 등이 비상속인 처리되는 치명 경로 차단(T-4).
   // 상속포기 표시도 지운다 — 바뀐 관계에 남으면 포기자로 읽힌다
   next.renounced = undefined;
+  // 촌수는 관계마다 선택지가 다르다(민법 §1000②)
+  next.kinshipDegree = undefined;
   if (newRelation === "other") {
     next.isHeir = false;
   } else {
@@ -143,87 +137,6 @@ export function changeHeirRelation(heir: Heir, newRelation: HeirRelation): Heir 
   }
 
   return next;
-}
-
-// ============================================================
-// 관계 추가 버튼 (RelationPickerGrid 전용)
-// ============================================================
-
-interface RelationButtonProps {
-  relation: HeirRelation;
-  onAdd: (r: HeirRelation) => void;
-  isCurrent?: boolean;
-}
-
-export function RelationButton({ relation, onAdd, isCurrent }: RelationButtonProps) {
-  return (
-    <button
-      type="button"
-      onClick={() => onAdd(relation)}
-      aria-current={isCurrent ? "true" : undefined}
-      className={
-        "relative flex flex-col items-center gap-1 px-3 py-2 rounded-lg border transition-colors text-xs " +
-        (isCurrent
-          ? "border-indigo-500 bg-indigo-50 dark:bg-indigo-900/30 ring-1 ring-indigo-300 dark:ring-indigo-600"
-          : "border-gray-200 dark:border-gray-700 hover:border-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/20")
-      }
-    >
-      <span className="text-xl">{RELATION_ICONS[relation]}</span>
-      <span className="text-gray-600 dark:text-gray-300 text-center leading-tight">
-        {RELATION_LABELS[relation]}
-      </span>
-      {isCurrent && (
-        <span className="absolute -top-1.5 -right-1.5 rounded-full bg-indigo-500 px-1.5 py-0.5 text-micro font-bold leading-none text-white">
-          현재
-        </span>
-      )}
-    </button>
-  );
-}
-
-/**
- * 관계 선택 그리드 — 편집 카드 "관계 변경" 전용.
- * 법정상속인 5종 + 상속인 외(수유자·법인) 2종을 동일 레이아웃으로 노출.
- * currentRelation 전달 시 해당 버튼에 "현재" 배지 강조.
- *
- * 추가 흐름에는 사용 금지(SPECIAL_RELATIONS 포함). 추가 상속인 관계 단계는 PersonRelationPicker(4종).
- */
-export function RelationPickerGrid({
-  onPick,
-  currentRelation,
-}: {
-  onPick: (r: HeirRelation) => void;
-  currentRelation?: HeirRelation;
-}) {
-  return (
-    <>
-      <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
-        {HEIR_RELATIONS.map((r) => (
-          <RelationButton
-            key={r}
-            relation={r}
-            onAdd={onPick}
-            isCurrent={r === currentRelation}
-          />
-        ))}
-      </div>
-      <div className="pt-2 border-t border-gray-200 dark:border-gray-700">
-        <p className="text-micro font-medium text-violet-700 dark:text-violet-300 mb-1">
-          수유자(유증)·영리법인 — 상속인 외 (§19·§24 유증액 · §3의2 부표 5)
-        </p>
-        <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
-          {SPECIAL_RELATIONS.map((r) => (
-            <RelationButton
-              key={r}
-              relation={r}
-              onAdd={onPick}
-              isCurrent={r === currentRelation}
-            />
-          ))}
-        </div>
-      </div>
-    </>
-  );
 }
 
 // ============================================================
@@ -329,6 +242,7 @@ export function HeirEditor({ heir, index, deathDate, allHeirs, onUpdate, onRemov
           </p>
           <RelationPickerGrid
             currentRelation={heir.relation}
+            spouseTaken={heir.relation !== "spouse" && allHeirs.some((h) => h.relation === "spouse")}
             onPick={(r) => {
               onUpdate(changeHeirRelation(heir, r));
               setChangingRelation(false);
@@ -610,7 +524,7 @@ export function HeirEditor({ heir, index, deathDate, allHeirs, onUpdate, onRemov
           onCheckedChange={(v) => set(renouncePatch(heir, v))}
         />
       )}
-      {isRenounced && heir.substituteGroupId && (
+      {isRenounced && (heir.substituteGroupId || heir.relation === "lineal_ascendant") && (
         <div data-testid={`heir-substitute-renounce-notice-${index}`}>
           {renunciationNotices(allHeirs).map((n) => (
             <p key={n} className="text-xs text-amber-700 dark:text-amber-300">
@@ -634,10 +548,14 @@ export function HeirEditor({ heir, index, deathDate, allHeirs, onUpdate, onRemov
         />
       )}
 
+      {/* 촌수 (민법 §1000②) — 표시 조건을 위 「상속인 여부」가 정한다 */}
+      <HeirKinshipDegreeField heir={heir} index={index} set={set} />
+
       {/* 선순위 상속인이 있는 형제자매·직계존속·4촌·대습 조카 — 사전증여 화면의 「비상속인」과 같은 판정 */}
       {isLowerRankHeir(heir, allHeirs) && (
         <p className="text-xs text-amber-700 dark:text-amber-300" data-testid={`heir-lower-rank-${index}`}>
           선순위 상속인이 있어 상속인으로 계산하지 않습니다 (민법 §1000·§1003) — 사전증여는 5년 합산이고 법정상속분이 없습니다.
+          직계존속·방계혈족은 촌수가 가까운 사람이 선순위입니다 ({INH.CIVIL_NEAREST_KIN}).
           피상속인이 부양하던 직계존비속·형제자매라면 「동거가족」에도 넣어야 인적공제를 계산합니다.
         </p>
       )}

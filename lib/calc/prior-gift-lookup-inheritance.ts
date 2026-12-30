@@ -14,6 +14,7 @@ import type { CalculationRecord } from "@/lib/storage/types";
 import { farmlandInheritanceExclusionLawRef } from "@/lib/tax-engine/gift-prior-aggregation";
 import { resolveRoundComputedTax } from "@/lib/calc/prior-gift-round-tax";
 import { isAggregatedByLaterOtherParent } from "@/lib/calc/prior-gift-round-tax";
+import type { PriorRoundBasis } from "@/lib/calc/prior-gift-round-tax";
 import { isValidDonor } from "@/lib/calc/prior-gift-lookup-record";
 import { readSpecialHistory } from "@/lib/calc/prior-gift-lookup-record";
 import { keepOutsideWindow } from "@/lib/calc/prior-gift-lookup-record";
@@ -115,11 +116,8 @@ function addedRoundMessage(
     : `${head} — 조특법 §71로 증여세를 감면받은 농지가 들어 있습니다(${lawRef}). 가산할 금액은 ${won(remaining)}입니다. 행의 증여재산가액·과세표준·기납부 증여세를 확인하세요`;
 }
 
-/**
- * 앞 회차 행이 가리키는 이력에서 증여자가 대신 낸 증여세 — 행 가액이 그 이력의 순액(대납분을 뺀 값)일 때만. 가액에 대납분을 더해 직접
- * 고친 행은 이 이력의 합산 ⑤에도 들어 있어 0이다. 출처 표시가 없는 행은 증여자·증여일·순액이 같은 이력을 찾는다.
- */
-function priorRowDonorPaidTax(row: PriorGift, records: CalculationRecord[]): number {
+/** 앞 회차 행이 가리키는 증여세 이력의 결과 — 순액이 행 가액과 같은 것만. 출처 표시가 없는 행은 증여자·증여일·순액이 같은 이력을 찾는다 */
+function priorRowHistoryResult(row: PriorGift, records: CalculationRecord[]): Record<string, unknown> | undefined {
   for (const r of records) {
     if (r.taxType !== "gift") continue;
     const input = r.inputData as Record<string, unknown> | undefined;
@@ -127,10 +125,37 @@ function priorRowDonorPaidTax(row: PriorGift, records: CalculationRecord[]): num
     const result = raw && typeof raw === "object" && "result" in raw ? (raw.result as Record<string, unknown>) : raw;
     if (!result || readAggregationValue(result) !== row.giftAmount) continue;
     if (r.id === row.sourceCalculationId || (!row.sourceCalculationId && input?.donor === row.donor && input?.giftDate === row.giftDate)) {
-      return readDonorPaidTax(result);
+      return result;
     }
   }
-  return 0;
+  return undefined;
+}
+
+/**
+ * 앞 회차 행이 가리키는 이력에서 증여자가 대신 낸 증여세 — 행 가액이 그 이력의 순액(대납분을 뺀 값)일 때만. 가액에 대납분을 더해 직접
+ * 고친 행은 이 이력의 합산 ⑤에도 들어 있어 0이다.
+ */
+function priorRowDonorPaidTax(row: PriorGift, records: CalculationRecord[]): number {
+  const result = priorRowHistoryResult(row, records);
+  return result ? readDonorPaidTax(result) : 0;
+}
+
+/**
+ * 이 회차 행의 감정평가수수료(이번 회차분 · 직전 회차분). 행 과세표준 = 합산 ⑤ − 직전 ⑤이고 직전 ⑤는 직전 수수료를 뺀 값이라
+ * 「가액 − 과세표준」은 직전 수수료만큼 작다. drop-out으로 다시 뺀 회차의 수수료는 반대 방향(직전분이 음수)이고, 상한에 잘린 만큼은
+ * 직전분에서 뺀다. 이번 회차 수수료 칸에는 다른 회차 금액을 섞지 않는다.
+ * 직전 회차 이력을 찾지 못하면 직전 수수료는 0으로 둔다(알 수 없다).
+ */
+function roundAppraisalFee(
+  result: Record<string, unknown>,
+  priorRound: PriorRoundBasis | undefined,
+  records: CalculationRecord[],
+): { fee: number; priorFee: number } {
+  const feeOf = (r: Record<string, unknown> | undefined): number =>
+    typeof r?.appraisalFeeDeduction === "number" ? r.appraisalFeeDeduction : 0;
+  const rowFee = (row: PriorGift | undefined): number => (row ? feeOf(priorRowHistoryResult(row, records)) : 0);
+  const carry = rowFee(priorRound?.row) - rowFee(priorRound?.droppedRow);
+  return { fee: feeOf(result), priorFee: carry < 0 ? carry : Math.max(0, carry - (priorRound?.capExcess ?? 0)) };
 }
 
 // ============================================================
@@ -328,6 +353,7 @@ export function filterInheritancePriorGiftCandidates(
     const priorGifts = input.priorGifts;
     const hasInnerPriorGifts = Array.isArray(priorGifts) && priorGifts.length > 0;
     const property = readHistoryProperty(input, result);
+    const fees = generalRow ? roundAppraisalFee(result, roundTax.priorRound, records) : { fee: 0, priorFee: 0 };
 
     candidates.push({
       calculationId: record.id,
@@ -344,6 +370,8 @@ export function filterInheritancePriorGiftCandidates(
       ...(generalRow && roundMarriageBirthDeduction(result) > 0
         ? { marriageBirthDeduction: roundMarriageBirthDeduction(result) }
         : {}),
+      ...(fees.fee > 0 ? { appraisalFee: fees.fee } : {}),
+      ...(fees.priorFee !== 0 ? { priorAppraisalFee: fees.priorFee } : {}),
       computedTax,
       ...(computedTax !== result.computedTax ? { beforeSpecificCorpLimit: true } : {}),
       ...(hasSpecificCorpDeemedGift(input) && !isBefore(new Date(inputGiftDate), subYears(current, 5))

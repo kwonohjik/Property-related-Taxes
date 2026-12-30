@@ -50,6 +50,15 @@ export function heirLacksBirthDateSource(
   return !(rrn && isCompleteResidentNumber(rrn) && parseResidentNumber(rrn));
 }
 
+export const MULTIPLE_SPOUSE_MESSAGE =
+  "「배우자」 카드가 2장 이상입니다. 피상속인의 배우자 1명만 「배우자」로 두고 나머지는 삭제하거나 1단계 「상속인 편집」의 「관계 변경」에서 실제 관계로 바꾸세요(이혼한 전 배우자·사실혼 상대는 「기타」 또는 「수유자」). 중혼으로 법률상 배우자가 2명인 상속은 이 계산기가 지원하지 않습니다.";
+
+/** 두 번째 「배우자」 카드의 위치(없으면 -1). 상속포기 표시와 무관하게 센다 — 엔진은 배우자 카드 1장만 읽는다. ⑧·1단계 진행·⑫ 공용 */
+export function extraSpouseIndex(heirs: readonly Pick<Heir, "relation">[]): number {
+  const first = heirs.findIndex((h) => h.relation === "spouse");
+  return first < 0 ? -1 : heirs.findIndex((h, i) => i > first && h.relation === "spouse");
+}
+
 export interface FetusBirthDateIssue {
   scope: "heirs" | "cohabitantDependents" | "priorGifts";
   index: number;
@@ -388,8 +397,12 @@ export function nonPayerNaturalIds(heirs: readonly Heir[]): Set<string> {
 const isSubstituteRankMissing = (h: Heir) => h.substituteGroupId != null && !h.substituteForRelation;
 
 /** 배우자가 포기하지 않은 경우 — 직계존속은 배우자와 함께 상속하는 순위라 판례로만, 그 뒤 순위는 민법 문언으로 상속인이 아니다 */
-function spouseHeirNote(h: Heir, seniors: readonly Heir[]): string {
+function spouseHeirNote(h: Heir, seniors: readonly Heir[], heirs: readonly Heir[]): string {
   if (h.relation !== "lineal_ascendant") return `배우자가 상속하면 후순위는 상속인이 되지 않습니다(${INH.CIVIL_SPOUSE_RANK}).`;
+  // 가까운 촌수가 이미 포기했으면 seniors에는 배우자만 남는다 — 카드 전체로 본다(1순위 카드가 있으면 자녀 문구)
+  const hasChildLine = heirs.some((x) => x.relation === "child" || x.substituteForRelation === "child");
+  if (!hasChildLine && heirs.some((x) => x.id !== h.id && x.relation === "lineal_ascendant"))
+    return "가까운 촌수의 직계존속이 모두 포기해도 배우자가 상속하면 배우자 단독상속으로 계산합니다(대법원 2020그42 취지 — 직접 판례 확인 필요).";
   return (
     "자녀가 모두 포기해도 배우자가 상속하면 배우자가 단독상속인입니다(대법원 2020그42)." +
     (seniors.some((x) => x.substituteGroupId != null) ? " 대습상속인이 포기한 경우도 같은지는 확인 필요입니다." : "")
@@ -403,7 +416,7 @@ function renouncedSeniorGuide(h: Heir, heirs: readonly Heir[]): string {
   const seniors = heirs.filter((x) => seniorIds.has(x.id));
   const steps = [
     "1단계 「상속인 편집」에서 선순위 상속인의 「상속포기」를 켜세요.",
-    seniors.some((x) => x.relation === "spouse") ? spouseHeirNote(h, seniors) : "",
+    seniors.some((x) => x.relation === "spouse") ? spouseHeirNote(h, seniors, heirs) : "",
   ];
   return ` 선순위 상속인이 모두 상속을 포기해 상속인이 됐으면 ${steps.filter(Boolean).join(" ")}`;
 }

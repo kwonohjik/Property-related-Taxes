@@ -44,6 +44,7 @@ import { duplicateCohabitantIssues } from "@/lib/calc/cohabitant-duplicate-heir-
 import { duplicateHeirIssues } from "@/lib/calc/cohabitant-duplicate-heir-rule";
 import { substituteRankConflictIssue } from "./inheritance-validate-substitute";
 import { undividedWithoutHeirIssue } from "@/lib/tax-engine/inheritance-legal-share";
+import { kinshipDegreeMissingIssue } from "@/lib/tax-engine/inheritance-legal-share";
 import { corporateShareholderEraIssue } from "@/lib/tax-engine/inheritance-corporate-shareholder-era";
 import { corporateShareholderHeirLinkIssue } from "@/lib/tax-engine/inheritance-corporate-shareholder-era";
 import { corporateShareholderInputIssue } from "./corporate-shareholder-input-issue";
@@ -72,6 +73,8 @@ import { isLateFilingWithinDeadline } from "@/lib/tax-engine/late-filing-reducti
 import { lateFilingWithinDeadlineMessage } from "@/lib/tax-engine/late-filing-reduction";
 import { underReportAmendmentIssue } from "@/lib/tax-engine/inheritance-gift-penalty";
 import { heirLacksBirthDateSource } from "@/lib/calc/inheritance-required-inputs";
+import { extraSpouseIndex } from "@/lib/calc/inheritance-required-inputs";
+import { MULTIPLE_SPOUSE_MESSAGE } from "@/lib/calc/inheritance-required-inputs";
 import { fetusAndBirthDateIssues } from "@/lib/calc/inheritance-required-inputs";
 import { ancillaryLandMissingKeys } from "@/lib/calc/inheritance-required-inputs";
 import { foreignTaxBaseMissingIssue } from "@/lib/calc/inheritance-required-inputs";
@@ -192,9 +195,14 @@ export function validateInheritanceTaxInput(
   }
   if (input.heirs.length === 0)
     return "상속인·수유자를 1명 이상 등록하세요. (협의분할·법정상속분 안분의 기준)";
+  // 「배우자」 카드 2장 — 배분 검사보다 먼저(둘째 배우자를 「수유자로 바꾸세요」로 안내하지 않는다). ⑫·1단계 진행과 같은 술어
+  if (extraSpouseIndex(input.heirs) >= 0) return MULTIPLE_SPOUSE_MESSAGE;
   // 대습 원래순위 혼합 — ⑫·1단계 진행과 같은 술어. 뒤의 배분 검사(「수유자로 바꾸세요」)보다 먼저 원인을 말한다
   const rankErr = substituteRankConflictIssue(input.heirs);
   if (rankErr) return rankErr;
+  // 직계존속·4촌 이내 방계의 촌수 빈칸(민법 §1000②) — 배분 검사보다 먼저(상속인이 아닌 것으로 안내하지 않는다). ⑫·1단계 진행과 같은 술어
+  const degreeErr = kinshipDegreeMissingIssue(input.heirs);
+  if (degreeErr) return degreeErr;
   const undividedErr = undividedWithoutHeirIssue(input.estateItems, input.heirs);
   if (undividedErr) return undividedErr;
   // 영리법인 주주의 납부의무자 범위(상속개시일별) — ⑫·단계 진행과 같은 술어

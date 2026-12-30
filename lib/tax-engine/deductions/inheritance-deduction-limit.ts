@@ -21,6 +21,7 @@ import { isWithin13Cutoff } from "../inheritance-gift-common";
 import { marriageBirthDeductionsByDate } from "@/lib/calc/prior-gift-marriage-birth-cap";
 import { isDoneeMinorAtGift } from "@/lib/calc/prior-gift-deduction-perspective";
 import { toGiftDeductionDonorRelation } from "@/lib/calc/prior-gift-deduction-perspective";
+import { recordedGiftDeduction } from "@/lib/calc/prior-gift-tax-base-rule";
 
 /**
  * §24 종합한도 계산 (Phase D — PDF 책 1864 표 산식)
@@ -192,7 +193,7 @@ export function priorGiftRelationDeductions(
             ),
             giftAmount: g.giftAmount,
             // 소비만 하는 건 = Min(규칙값, 실제 공제 합계 가액 − 과세표준) — §53 후단 「공제받은 금액」(§53의2 공제분 제외)
-            ...(!counted && g.giftTaxBase !== undefined ? { deductionCap: Math.max(0, g.giftAmount - g.giftTaxBase) } : {}),
+            ...(!counted && g.giftTaxBase !== undefined ? { deductionCap: recordedGiftDeduction({ ...g, giftTaxBase: g.giftTaxBase }) } : {}),
           })),
         );
         return [
@@ -211,7 +212,7 @@ export function priorGiftRelationDeductions(
  * **증여재산공제 합계**를 사전증여 내역에서 자동 도출한다.
  *
  * 배우자 법정상속분 분자(inheritance-tax.ts:263~)와 동일한 건별 우선순위:
- *   1. giftTaxBase 명시 → max(0, giftAmount − giftTaxBase)  (그 증여의 실제 공제 실액)
+ *   1. giftTaxBase 명시 → giftAmount − giftTaxBase − 감정평가수수료(`recordedGiftDeduction`)  (그 증여의 실제 공제 실액)
  *   2. giftTaxBase 없고 doneeRelation 있음 → 관계별 묶음에 각 사전증여일 한도로 순차 공제
  *      (`priorGiftRelationDeductions` — 화면 제안과 공용)
  *   3. 둘 다 없음 → 0 (보수적 — 화면에 안 보이는 미입력 건의 과대공제 차단)
@@ -243,7 +244,7 @@ export function computePriorGiftDeductionForLimit(
 
   counted.forEach((g, i) => {
     if (g.giftTaxBase !== undefined) {
-      explicitTotal += Math.max(0, g.giftAmount - g.giftTaxBase);
+      explicitTotal += recordedGiftDeduction({ ...g, giftTaxBase: g.giftTaxBase });
       explicitRows.push(g);
     } else if (g.doneeRelation) {
       derivable.push(g);

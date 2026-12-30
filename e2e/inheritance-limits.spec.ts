@@ -352,6 +352,8 @@ test("IL-5: 4촌이 상속을 포기한 경우 — 「상속포기」 칸을 켜
     const isHeir = heirDialog.getByRole("switch", { name: /^상속인 여부/ });
     await isHeir.click();
     await expect(isHeir).toBeChecked();
+    // 방계 「기타」 상속인이 2명 이상이면 촌수를 골라야 계산한다(민법 §1000②)
+    await heirDialog.getByText("4촌 — 사촌·종조부모 등").click();
     if (i === 1) {
       const renounce = heirDialog.getByRole("switch", { name: /^상속포기/ });
       await renounce.click();

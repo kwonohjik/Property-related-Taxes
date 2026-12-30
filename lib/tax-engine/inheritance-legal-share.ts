@@ -6,6 +6,7 @@
  *
  * 법령 (KoreanLaw 검증):
  *   - 민법 §1000 상속순위: 1 직계비속 → 2 직계존속 → 3 형제자매 → 4 4촌 이내 방계
+ *   - 민법 §1000② 동순위에서는 최근친이 선순위, 동친등은 공동상속 — 직계존속·4촌 이내 방계는 `Heir.kinshipDegree`로 가린다
  *   - 민법 §1003① 배우자: 1·2순위와만 공동상속, 없으면 단독 (3·4순위와는 공동 안 함)
  *   - 민법 §1009① 동순위 균분, ② 배우자는 직계비속·직계존속과 공동 시 5할 가산 (1.5:1)
  *   - 민법 §1043 · 대법원 2020그42(2023.3.23. 전원합의체) 배우자와 자녀 중 자녀 전부가 포기하면 배우자 단독상속
@@ -15,6 +16,7 @@
  */
 
 import type { Heir } from "./types/inheritance-gift.types";
+import { INH } from "./legal-codes/inheritance-gift";
 
 export interface LegalShare {
   heirId: string;
@@ -148,6 +150,39 @@ export function nextRankHeirIds(heirs: readonly Heir[]): Set<string> {
   return new Set(computeLegalShares(all).shares.map((s) => s.heirId).filter((id) => !before.has(id)));
 }
 
+/** 동순위에서는 최근친(§1000②). 하나라도 비면 가리지 않는다 — ⑧·⑫·1단계 진행이 막는다(`kinshipDegreeMissingIssue`) */
+function nearestKin(list: Heir[]): Heir[] {
+  if (list.some((h) => h.kinshipDegree === undefined)) return list;
+  const min = Math.min(...list.map((h) => h.kinshipDegree!));
+  return list.filter((h) => h.kinshipDegree === min);
+}
+
+/** 배우자가 상속하면 가까운 촌수의 직계존속이 모두 포기해도 다음 촌수로 넘어가지 않는다(§1043 · 2020그42 취지 — 직접 판례 확인 필요) */
+function ascendantRank(heirs: readonly Heir[], eligible: Heir[], hasSpouse: boolean): Heir[] {
+  const isAscendant = (h: Heir) => h.relation === "lineal_ascendant" && h.substituteGroupId == null;
+  return hasSpouse ? nearestKin(heirs.filter(isAscendant)).filter(isRealHeir) : nearestKin(eligible.filter(isAscendant));
+}
+
+/**
+ * 같은 순위 카드가 2장 이상인데 촌수가 빈 카드가 있어 상속인·상속분을 정할 수 없으면 오류 문구 — ⑧·1단계 진행·⑫ 공용.
+ * 그 그룹이 상속 순위에 들지 않으면(선순위가 상속) 묻지 않는다. 포기를 되돌린 지분도 본다(§19·§24 2호가 읽는다).
+ */
+export function kinshipDegreeMissingIssue(heirs: readonly Heir[]): string | null {
+  const groups: [string, Heir[]][] = [
+    ["직계존속", heirs.filter((h) => h.relation === "lineal_ascendant")],
+    [
+      "4촌 이내 방계혈족(「기타」 상속인)",
+      heirs.filter((h) => h.relation === "other" && h.substituteGroupId == null && h.isHeir !== false),
+    ],
+  ];
+  const ranked = [...computeLegalShares([...heirs]).shares, ...computeLegalShares(heirsAsIfNotRenounced([...heirs])).shares];
+  const active = new Set(ranked.map((s) => s.heirId));
+  for (const [label, group] of groups)
+    if (group.length >= 2 && group.some((h) => h.kinshipDegree === undefined) && group.some((h) => active.has(h.id)))
+      return `${label}이 2명 이상이면 각 카드의 「촌수」를 고르세요. 촌수가 가까운 사람이 선순위입니다 (${INH.CIVIL_NEAREST_KIN}).`;
+  return null;
+}
+
 /** 원래 상속순위를 고르지 않은 대습상속인이 있어 법정상속분을 정할 수 없으면 오류 문구 */
 export function substituteRankMissingIssue(heirs: readonly Heir[]): string | null {
   return heirs.some((h) => h.substituteGroupId != null && h.substituteForRelation === undefined)
@@ -215,9 +250,9 @@ export function computeLegalShares(heirs: Heir[]): LegalShareResult {
   if (spouse && childrenAllRenounced) return { shares: [{ heirId: spouse.id, numerator: 1 }], denominator: 1 };
   const living = eligible.filter((h) => h.relation === "child");
   const children = living.length > 0 ? living : grandchildren;
-  const ascendants = eligible.filter((h) => h.relation === "lineal_ascendant");
+  const ascendants = ascendantRank(heirs, eligible, !!spouse);
   const siblings = eligible.filter((h) => h.relation === "sibling");
-  const others = eligible.filter((h) => h.relation === "other");
+  const others = nearestKin(eligible.filter((h) => h.relation === "other"));
 
   // 최선순위 혈족 그룹(배우자 제외) + 배우자 공동상속 여부
   let blood: Heir[] = [];
@@ -307,11 +342,9 @@ function computeLegalSharesWithSubstitute(
 
   const spouse = eligibleNormal.find((h) => h.relation === "spouse");
   const survChildren = eligibleNormal.filter((h) => h.relation === "child");
-  const survAscend = eligibleNormal.filter(
-    (h) => h.relation === "lineal_ascendant",
-  );
+  const survAscend = ascendantRank(heirs, eligible, !!spouse);
   const survSiblings = eligibleNormal.filter((h) => h.relation === "sibling");
-  const survOthers = eligibleNormal.filter((h) => h.relation === "other");
+  const survOthers = nearestKin(eligibleNormal.filter((h) => h.relation === "other"));
 
   // 대습상속인 그룹 (substituteForRelation별). 대습상속인은 isHeir:false 잔재와 무관하게 편입
   //   (며느리·사위를 "기타"로 추가 시 isHeir:false가 붙는데 대습 전환 후에도 잔존 — C-1).
