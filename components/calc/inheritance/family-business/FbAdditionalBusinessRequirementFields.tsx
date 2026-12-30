@@ -10,6 +10,8 @@ import { familyBusinessShareThresholds } from "@/lib/calc/family-business-reason
 import { familyBusinessIndustryText } from "@/lib/tax-engine/deductions/family-business-industry-era";
 import { isOfzExemptBusiness } from "@/lib/tax-engine/deductions/family-business-per-business";
 import type { AdditionalFamilyBusiness } from "./FbAdditionalBusinessesSection";
+import { familyBusinessRequirementNo } from "@/lib/tax-engine/deductions/family-business-article-refs";
+import { usesPre2016FamilyBusinessNumbering } from "@/lib/tax-engine/deductions/family-business-article-refs";
 
 export function FbAdditionalBusinessRequirementFields({
   idx,
@@ -59,7 +61,7 @@ export function FbAdditionalBusinessRequirementFields({
         <ToggleCard
           tone="amber"
           size="sm"
-          title="피상속인 지분 요건 (§15③1호 가)"
+          title={`피상속인 지분 요건 (${familyBusinessRequirementNo("share", deathDate)})`}
           description={`피상속인이 최대주주등이고, 특수관계인과 합해 발행주식총수의 ${share.unlisted}%(상장 ${share.listed}%) 이상을 10년 이상 계속 보유`}
           checked={b.decedentMajorShareholdingMet ?? false}
           onCheckedChange={(v) => onChange({ decedentMajorShareholdingMet: v || undefined })}
@@ -68,14 +70,14 @@ export function FbAdditionalBusinessRequirementFields({
       <ToggleCard
         tone="amber"
         size="sm"
-        title="피상속인 대표자 재직 요건 (§15③1호 나)"
+        title={`피상속인 대표자 재직 요건 (${familyBusinessRequirementNo("ceo", deathDate)})`}
         description="이 가업의 영위기간 중 50% 이상 / 10년 이상(상속인이 승계해 상속개시일까지 계속 재직) / 상속개시일 전 10년 중 5년 이상, 이 중 하나"
         checked={b.decedentCEORequirementMet ?? false}
         onCheckedChange={(v) => onChange({ decedentCEORequirementMet: v || undefined })}
       />
       {spouseFulfills ? (
         <p className="text-micro text-sky-700 dark:text-sky-300">
-          상속인 요건은 배우자가 갖춘 것으로 보아 묻지 않습니다(§15③2호 후단).
+          상속인 요건은 배우자가 갖춘 것으로 보아 묻지 않습니다({familyBusinessRequirementNo("heir", deathDate)} {usesPre2016FamilyBusinessNumbering(deathDate) ? "괄호" : "후단"}).
         </p>
       ) : (
         <>
@@ -83,7 +85,7 @@ export function FbAdditionalBusinessRequirementFields({
             <ToggleCard
               tone="sky"
               size="sm"
-              title="상속인 2년 이상 종사 (§15③2호 나)"
+              title={`상속인 2년 이상 종사 (${familyBusinessRequirementNo("heirEngagement", deathDate)})`}
               description="상속개시일 전에 2년 이상 직접 이 가업에 종사"
               checked={b.heirTwoYearEngagement ?? false}
               onCheckedChange={(v) => onChange({ heirTwoYearEngagement: v || undefined })}
@@ -92,7 +94,7 @@ export function FbAdditionalBusinessRequirementFields({
           <ToggleCard
             tone="sky"
             size="sm"
-            title="신고기한까지 임원 취임 (§15③2호 다)"
+            title={`신고기한까지 임원 취임 (${familyBusinessRequirementNo("heirOfficer", deathDate)})`}
             checked={b.heirOfficerByFilingDeadline ?? false}
             onCheckedChange={(v) => onChange({ heirOfficerByFilingDeadline: v || undefined })}
           />
@@ -100,7 +102,7 @@ export function FbAdditionalBusinessRequirementFields({
             <ToggleCard
               tone="sky"
               size="sm"
-              title="신고기한부터 2년 이내 대표이사 취임 (§15③2호 라)"
+              title={`신고기한부터 2년 이내 대표이사 취임 (${familyBusinessRequirementNo("heirCeo", deathDate)})`}
               checked={b.heirCEOWithinTwoYears ?? false}
               onCheckedChange={(v) => onChange({ heirCEOWithinTwoYears: v || undefined })}
             />

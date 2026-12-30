@@ -41,6 +41,8 @@ import { smeAssetBasis } from "@/lib/tax-engine/deductions/family-business";
 import { PRIOR_YEAR_REVENUE_BASIS, averageRevenueBasis } from "@/lib/calc/family-business-reason-label";
 import {
 } from "@/lib/calc/resident-number";
+import { familyBusinessRequirementNo } from "@/lib/tax-engine/deductions/family-business-article-refs";
+import { usesPre2016FamilyBusinessNumbering } from "@/lib/tax-engine/deductions/family-business-article-refs";
 
 // ────────────────────────────────────────────────────
 // 단일 자산 — heirAllocations 합계 검증
@@ -86,11 +88,13 @@ export function validateFamilyBusinessDates(
     return "가업상속인 생년월일이 상속개시일보다 늦습니다. 날짜를 확인하세요.";
   }
   if (fb.heirEngagementStartDate && fb.heirEngagementStartDate > deathDate) {
-    return "가업종사 시작일이 상속개시일보다 늦습니다 (§15③2호나는 상속개시일 전 종사). 날짜를 확인하세요.";
+    return `가업종사 시작일이 상속개시일보다 늦습니다 (${familyBusinessRequirementNo("heirEngagement", deathDate, true)}는 상속개시일 전 종사). 날짜를 확인하세요.`;
   }
   // Phase 2 — 피상속인 요건 날짜 정합성 (상증령 §15③1호)
   if (fb.decedentShareAcquiredDate && fb.decedentShareAcquiredDate > deathDate) {
-    return "지분 취득일이 상속개시일보다 늦습니다 (§15③1호가는 10년 이상 계속 보유). 날짜를 확인하세요.";
+    return usesPre2016FamilyBusinessNumbering(deathDate)
+      ? "지분 취득일이 상속개시일보다 늦습니다 (구 상증령 §15③ 지분 보유 요건). 날짜를 확인하세요."
+      : "지분 취득일이 상속개시일보다 늦습니다 (§15③1호가는 10년 이상 계속 보유). 날짜를 확인하세요.";
   }
   if (fb.decedentCEOPeriods) {
     for (const p of fb.decedentCEOPeriods) {

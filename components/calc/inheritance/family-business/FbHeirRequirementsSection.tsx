@@ -31,6 +31,10 @@ import {
 import type { FamilyBusinessInheritanceInput } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { extendedFilingDeadlineIsoFrom } from "@/lib/tax-engine/inheritance-gift-filing-era";
 import { FbAutoCheckPreviewCard } from "./FbAutoCheckPreviewCard";
+import { familyBusinessRequirementNo } from "@/lib/tax-engine/deductions/family-business-article-refs";
+import { familyBusinessRequirementCitation } from "@/lib/tax-engine/deductions/family-business-article-refs";
+import { usesPre2016FamilyBusinessNumbering } from "@/lib/tax-engine/deductions/family-business-article-refs";
+import { familyBusinessOfficerItem } from "@/lib/tax-engine/deductions/family-business-article-refs";
 
 interface Props {
   familyBusiness: FamilyBusinessInheritanceInput;
@@ -132,7 +136,7 @@ export function FbHeirRequirementsSection({
           4
         </span>
         <p className="text-xs font-semibold text-sky-700 dark:text-sky-200">
-          상속인 요건 (상증령 §15③2호)
+          상속인 요건 ({familyBusinessRequirementCitation("heir", deathDate)})
         </p>
       </div>
 
@@ -145,11 +149,11 @@ export function FbHeirRequirementsSection({
 
       {/* 배우자 간주 토글 */}
       <ToggleCard
-        lawLinks="상증법"
+        lawLinks={usesPre2016FamilyBusinessNumbering(deathDate) ? undefined : "상증법"}
         tone="sky"
         size="sm"
-        title="상속인의 배우자가 가~라 요건 모두 충족 (간주)"
-        description="충족 시 상속인 본인의 4종 요건 평가 생략 (상증령 §15③2호 후단 간주)"
+        title={`상속인의 배우자가 ${familyBusinessOfficerItem(deathDate) === "다" ? "가~라" : "가·나·라"} 요건 모두 충족 (간주)`}
+        description={`충족 시 상속인 본인의 4종 요건 평가 생략 (${familyBusinessRequirementCitation("heir", deathDate)} ${usesPre2016FamilyBusinessNumbering(deathDate) ? "괄호" : "후단"} 간주)`}
         checked={fb.spouseFulfillsRequirements ?? false}
         onCheckedChange={(v) =>
           onChange({ spouseFulfillsRequirements: v ? true : undefined })
@@ -159,13 +163,13 @@ export function FbHeirRequirementsSection({
       {/* ── 가. 18세 이상 ── */}
       <div className="space-y-1.5">
         <p className="text-caption font-semibold text-sky-700 dark:text-sky-300">
-          가. 18세 이상 (상증령 §15③2호 가)
+          가. 18세 이상 ({familyBusinessRequirementCitation("heirAdult", deathDate)})
         </p>
         <FbAutoCheckPreviewCard
           autoMet={spouseFulfills ? true : autoAdult}
           override={spouseFulfills ? undefined : fb.heirIsAdultOverride}
           formula={spouseFulfills ? "배우자 간주 충족" : adultFormula}
-          lawLabel="§15③2호 가"
+          lawLabel={familyBusinessRequirementNo("heirAdult", deathDate)}
           testId="fb-preview-adult"
         />
         {!spouseFulfills && (
@@ -214,7 +218,7 @@ export function FbHeirRequirementsSection({
       {/* ── 나. 2년 이상 가업 종사 ── */}
       <div className="space-y-1.5">
         <p className="text-caption font-semibold text-sky-700 dark:text-sky-300">
-          나. 2년 이상 가업 종사 (상증령 §15③2호 나)
+          나. 2년 이상 가업 종사 ({familyBusinessRequirementCitation("heirEngagement", deathDate)})
         </p>
         {/* 65세(2016.2.5. 전 60세) 이전 사망 단서 토글 */}
         <ToggleCard
@@ -242,7 +246,7 @@ export function FbHeirRequirementsSection({
           autoMet={spouseFulfills ? true : autoEngagement}
           override={spouseFulfills ? undefined : fb.heirTwoYearEngagementOverride}
           formula={spouseFulfills ? "배우자 간주 충족" : engagementFormula}
-          lawLabel="§15③2호 나"
+          lawLabel={familyBusinessRequirementNo("heirEngagement", deathDate)}
           testId="fb-preview-engagement"
         />
         {!spouseFulfills && (
@@ -288,7 +292,7 @@ export function FbHeirRequirementsSection({
       {/* ── 다. 신고기한 임원취임 ── */}
       <div className="space-y-1.5">
         <p className="text-caption font-semibold text-sky-700 dark:text-sky-300">
-          다. 신고기한까지 임원 취임 (상증령 §15③2호 다)
+          {familyBusinessOfficerItem(deathDate)}. 신고기한까지 임원 취임 ({familyBusinessRequirementCitation("heirOfficer", deathDate)})
         </p>
         <div className="space-y-1">
           <label className="block text-micro font-medium text-sky-700 dark:text-sky-300">
@@ -303,7 +307,7 @@ export function FbHeirRequirementsSection({
           autoMet={spouseFulfills ? true : autoOfficer}
           override={spouseFulfills ? undefined : fb.heirOfficerByFilingDeadlineOverride}
           formula={spouseFulfills ? "배우자 간주 충족" : officerFormula}
-          lawLabel="§15③2호 다"
+          lawLabel={familyBusinessRequirementNo("heirOfficer", deathDate)}
           testId="fb-preview-officer"
         />
         {!spouseFulfills && (
@@ -349,7 +353,7 @@ export function FbHeirRequirementsSection({
       {/* ── 라. 2년내 대표이사 취임 ── */}
       <div className="space-y-1.5">
         <p className="text-caption font-semibold text-sky-700 dark:text-sky-300">
-          라. 신고기한 후 2년 이내 대표이사 취임 (상증령 §15③2호 라)
+          라. 신고기한 후 2년 이내 대표이사 취임 ({familyBusinessRequirementCitation("heirCeo", deathDate)})
         </p>
         <div className="space-y-1">
           <label className="block text-micro font-medium text-sky-700 dark:text-sky-300">
@@ -364,7 +368,7 @@ export function FbHeirRequirementsSection({
           autoMet={spouseFulfills ? true : autoCEO}
           override={spouseFulfills ? undefined : fb.heirCEOWithinTwoYearsOverride}
           formula={spouseFulfills ? "배우자 간주 충족" : ceoFormula}
-          lawLabel="§15③2호 라"
+          lawLabel={familyBusinessRequirementNo("heirCeo", deathDate)}
           testId="fb-preview-ceo"
         />
         {!spouseFulfills && (

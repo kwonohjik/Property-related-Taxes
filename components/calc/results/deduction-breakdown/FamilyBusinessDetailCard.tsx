@@ -18,9 +18,8 @@ import type {
 import type { Heir, HeirRelation } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { formatBillion, DetailTable, DetailRow, SubTotalRow, ExpandButton, PrintExpandable } from "./shared";
 import { familyBusinessCap } from "@/lib/tax-engine/deductions/family-business";
-
-/** 상증령 §15③2호의 「임원 취임」이 다목으로 갈라진 날(상속개시일). 그 전에는 다목이 삭제돼 「대표이사 취임」과 함께 라목이다 */
-const HEIR_OFFICER_ITEM_DA_FROM = "2024-02-29";
+import { usesPre2016FamilyBusinessNumbering } from "@/lib/tax-engine/deductions/family-business-article-refs";
+import { familyBusinessOfficerItem } from "@/lib/tax-engine/deductions/family-business-article-refs";
 
 /** 가업상속인명 resolve — id 직접노출 금지 (feedback_no_internal_id_in_result) */
 function resolveHeirName(heirId: string | undefined, heirs: Heir[] | undefined): string {
@@ -156,7 +155,7 @@ export function FamilyBusinessDetailCard({ detail, triggerLabel, triggerValue, h
           {detail.eligible && !detail.usedDirectInput && detail.multipleBusinessDetail && (
             <DetailTable>
               <div className="px-3 py-1 text-caption font-semibold text-muted-foreground bg-muted/30">
-                복수가업 순차공제 (상증령 §15④ · 상증칙 §5) — 총한도{" "}
+                복수가업 순차공제 ({usesPre2016FamilyBusinessNumbering(deathDate) ? "당시 조문 없음 — 확인 필요" : "상증령 §15④ · 상증칙 §5"}) — 총한도{" "}
                 {formatBillion(detail.multipleBusinessDetail.totalCap)}
               </div>
               {detail.multipleBusinessDetail.lineItems.map((li) => (
@@ -266,7 +265,7 @@ export function FamilyBusinessDetailCard({ detail, triggerLabel, triggerValue, h
           {/* 요건 자동판정 메타 (Phase 1 — resolvedRequirements) */}
           {detail.resolvedRequirements && (
             <div className="mx-4 mb-2 rounded-md border border-sky-200 bg-sky-50/40 dark:bg-sky-950/20 dark:border-sky-800 p-2 text-micro text-sky-800 dark:text-sky-300 space-y-1">
-              <p className="font-semibold">요건 자동판정 근거 (상증령 §15③2호)</p>
+              <p className="font-semibold">요건 자동판정 근거 ({usesPre2016FamilyBusinessNumbering(deathDate) ? "구 상증령 §15③·④" : "상증령 §15③2호"})</p>
               {/* 가업상속인명 (id 직접 노출 금지) */}
               {fbHeirIds.length > 0 && (
                 <p>가업상속인: {fbHeirIds.map((id) => resolveHeirName(id, heirs)).join(", ")}</p>
@@ -304,7 +303,7 @@ export function FamilyBusinessDetailCard({ detail, triggerLabel, triggerValue, h
                   </span>
                 </li>
                 <li>
-                  {deathDate && deathDate < HEIR_OFFICER_ITEM_DA_FROM ? "라" : "다"}. 임원취임:{" "}
+                  {familyBusinessOfficerItem(deathDate)}. 임원취임:{" "}
                   <span className={detail.resolvedRequirements.source.heirOfficerByFilingDeadline === "override" ? "text-amber-700 dark:text-amber-300 font-medium" : ""}>
                     {sourceLabel(detail.resolvedRequirements, "heirOfficerByFilingDeadline")}
                   </span>

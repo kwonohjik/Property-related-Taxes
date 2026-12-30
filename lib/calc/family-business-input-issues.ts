@@ -12,6 +12,7 @@ import { familyBusinessAssetShares, familyBusinessValuesFor, linkedAssetIds, res
 import { familyBusinessAssetValuation, needsFamilyBusinessLeasedValue } from "@/lib/tax-engine/deductions/family-business-value";
 import { statutoryHeirIds } from "@/lib/tax-engine/inheritance-legal-share";
 import type { EstateItem, Heir, InheritanceDeductionInput } from "@/lib/tax-engine/types/inheritance-gift.types";
+import { familyBusinessRequirementCitation } from "@/lib/tax-engine/deductions/family-business-article-refs";
 
 export interface FamilyBusinessInputIssue {
   /** deductionInput.familyBusiness 아래 경로 */
@@ -60,7 +61,7 @@ export function additionalBusinessSizeIssues(
       { path: ["additionalFamilyBusinesses", i, field], message: `${businessName(b, i)} — ${message}` },
     ];
     if (b.businessType === undefined)
-      return issue("businessType", "개인사업인지 법인인지 고르세요. 지분 요건은 법인 가업에만 적용합니다 (상증령 §15③1호).");
+      return issue("businessType", `개인사업인지 법인인지 고르세요. 지분 요건은 법인 가업에만 적용합니다 (${familyBusinessRequirementCitation("share", deathDate).replace(/ 가$/, "")}).`);
     if (b.enterpriseSize === undefined) {
       const basis = appliesScaleUpRequirement(deathDate) ? "상증법 §18②1" : enterpriseSizeBasis(deathDate);
       return issue("enterpriseSize", `기업 규모(중소기업·중견기업)를 고르세요. 규모 요건은 기업마다 판정합니다 (${basis}).`);
@@ -120,7 +121,7 @@ export function familyBusinessInputIssues(
   if ((di?.familyBusinessDirectAmount ?? 0) > 0) return out;
 
   if (statutoryHeirIds(heirs).size > 1 && resolveFamilyBusinessHeirId(heirs, fb.heirId) === undefined)
-    out.push({ path: ["heirId"], message: "가업상속인을 고르세요 — 공제는 가업상속인이 받은 가업재산에만 적용합니다 (상증령 §15③2호·⑤)." });
+    out.push({ path: ["heirId"], message: `가업상속인을 고르세요 — 공제는 가업상속인이 받은 가업재산에만 적용합니다 (${familyBusinessRequirementCitation("heir", deathDate)}·⑤).` });
 
   // 중견기업은 사람마다 몫이 있어야 200%를 판정한다 — 공동 가업상속인 몫(자산 카드) + 나머지(가업상속인) = 직접 입력한 가액
   const manualMain = di?.familyBusinessValue;

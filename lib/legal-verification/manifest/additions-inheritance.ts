@@ -771,4 +771,11 @@ export const INHERITANCE_ADDITIONS: VerificationRule[] = [
     keywords: ["피상속인이나 상속인이 외국에 주소를 둔 경우에는 제1항의 기간을 9개월로 한다"],
     keywordMode: "ALL",
   },
+  {
+    // 가업 중소기업 안내(FamilyBusinessEligibilitySection) — 2016·2017.2.6. 전 상속. 문언은 당시와 현행이 같다(2026-12-30 실독)
+    id: "INH.SME_CRITERIA_AMENDMENT_GRACE",
+    citation: "조특령 §2⑤",
+    keywords: ["제3조제1항제2호, 별표 1 및 별표 2의 개정으로", "그 다음 3개 과세연도까지 중소기업으로 본다"],
+    keywordMode: "ALL",
+  },
 ];

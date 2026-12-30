@@ -6,6 +6,7 @@ import { calcMultipleFamilyBusinessDeduction, hasMediumRevenueWordingGap } from 
 import { deductsFamilyBusinessSecuredDebt, familyBusinessLeasedValue } from "./family-business-value";
 import type { FamilyBusinessDeductionDetail } from "../types/inheritance-family-business.types";
 import type { Heir, InheritanceTaxInput } from "../types/inheritance-gift.types";
+import { usesPre2016FamilyBusinessNumbering } from "@/lib/tax-engine/deductions/family-business-article-refs";
 
 const RELATION: Record<Heir["relation"], string> = {
   spouse: "배우자",
@@ -131,7 +132,7 @@ export function familyBusinessNotices(
   }
   if (detail.resolvedRequirements?.ceoHalfDependsOnUnit) {
     out.push(
-      "피상속인의 대표이사 재직기간이 영위기간의 50% 이상인지를 달력(연·월)으로 세었습니다. 날수로 세면 결과가 반대로 나옵니다. 상증령 §15③1호나목1)의 단위를 직접 밝힌 해석례는 찾지 못했습니다(확인 필요).",
+      `피상속인의 대표이사 재직기간이 영위기간의 50% 이상인지를 달력(연·월)으로 세었습니다. 날수로 세면 결과가 반대로 나옵니다. ${usesPre2016FamilyBusinessNumbering(input.deathDate) ? "구 상증령 §15④1호가목" : "상증령 §15③1호나목1)"}의 단위를 직접 밝힌 해석례는 찾지 못했습니다(확인 필요).`,
     );
   }
 
