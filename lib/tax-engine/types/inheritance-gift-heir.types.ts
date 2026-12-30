@@ -108,6 +108,8 @@ export interface Heir {
    * 배우자·자녀·직계존속·형제자매의 포기는 `isHeir: false`다. 판정은 `isRenouncedHeir`.
    */
   renounced?: boolean;
+  /** 민법 §1000② 촌수 — 직계존속 1~3, 4촌 이내 방계(「기타」 상속인) 3·4. 그 밖의 관계는 읽지 않는다 */
+  kinshipDegree?: 1 | 2 | 3 | 4;
   /**
    * 수유자(relation "legatee")의 피상속인과의 관계 — 사전증여 증여재산공제(상증법 §53) 관계 도출용.
    * 세대생략 토글(isGenerationSkipBeneficiary)이 꺼진 수유자에게만 쓴다. 토글이 켜진 수유자는 피상속인의 직계비속

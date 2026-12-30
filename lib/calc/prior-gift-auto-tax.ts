@@ -33,6 +33,7 @@ import { giftPriorTaxCreditLimit } from "@/lib/tax-engine/inheritance-gift-credi
 import { parseISO } from "@/lib/tax-engine/utc-date";
 import { toGiftDeductionDonorRelation } from "@/lib/calc/prior-gift-deduction-perspective";
 import { isDoneeMinorAtGift } from "@/lib/calc/prior-gift-deduction-perspective";
+import { recordedGiftDeduction } from "@/lib/calc/prior-gift-tax-base-rule";
 import type {
   DonorRelation,
   Heir,
@@ -269,7 +270,9 @@ export function autoComputePriorGiftTaxInList(gifts: PriorGift[], index: number,
       giftDate: g.giftDate,
       giftAmount: g.giftAmount,
       donorRelation: rowDeductionRelation(g, heirs) ?? relation!,
-      ...(explicit ? { deductionCap: Math.max(0, g.giftAmount - g.giftTaxBase!), marriageBirth: g.marriageBirthDeduction } : {}),
+      ...(explicit
+        ? { deductionCap: recordedGiftDeduction({ ...g, giftTaxBase: g.giftTaxBase! }), marriageBirth: g.marriageBirthDeduction }
+        : {}),
     };
   });
   const resolved = relation ? resolveExplicitRowsMemo(donorRows) : undefined;

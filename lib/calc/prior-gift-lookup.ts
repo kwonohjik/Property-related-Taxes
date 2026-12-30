@@ -108,6 +108,12 @@ export interface PriorGiftCandidate {
    */
   marriageBirthDeduction?: number;
   /**
+   * 상속 모드 후보만 — 그 회차 감정평가수수료와, 행 과세표준을 구할 때 직전 ⑤에 이미 빠져 있던 직전 회차 수수료(0이면 비움).
+   * 일반 행 giftAppraisalFee·giftPriorAppraisalFee로 옮겨 §24 3호·§53 한도 소비에서 증여재산공제와 구분한다.
+   */
+  appraisalFee?: number;
+  priorAppraisalFee?: number;
+  /**
    * 증여 모드 후보만 — 그 회차에 실제로 공제된 §53의2 혼인·출산 공제(별지 제10호서식 부표 3 ⑨ 재차감용, `roundMarriageBirthDeduction(result)`).
    * 증여일 2024.1.1. 이후 직계존속 일반 회차에서만 채운다 — 0도 명시한다(공란은 ⑧·⑫가 차단하므로 「공제 없음」을 0으로 옮긴다).
    * 상속 모드 후보·특례 행·그 밖의 회차는 비운다.
@@ -547,6 +553,11 @@ export function candidateToPriorGift(
       // doneeId: Heir.id 참조 필요 — 사용자가 별도 매핑 (Phase 2 후속에서 입력 UI 동반)
     };
   }
+  // 과세표준이 가액까지 잘린 행은 가액 − 과세표준까지만(⑧ 「과세표준 + 수수료 > 가액」)
+  const takesFee = options.forInheritance && c.roundTaxBase !== undefined;
+  const gap = takesFee ? c.aggregationValue + (c.donorPaidTax ?? 0) - c.roundTaxBase! : 0;
+  const priorFee = takesFee ? Math.max(c.priorAppraisalFee ?? 0, -gap) : 0;
+  const appraisalFee = takesFee ? Math.min(c.appraisalFee ?? 0, gap + priorFee) : 0;
   return {
     giftDate: c.giftDate,
     isHeir: true, // 상속세 모드 미사용 시 무영향 (default)
@@ -565,6 +576,8 @@ export function candidateToPriorGift(
       : {}),
     // 상속: 그 회차에 적용된 §53의2 — 과세표준(roundTaxBase)에 이미 반영. 같은 수증자 다른 회차 1억 한도에서 뺀다(별건 ②)
     ...(options.forInheritance && c.marriageBirthDeduction ? { marriageBirthDeduction: c.marriageBirthDeduction } : {}),
+    ...(appraisalFee > 0 ? { giftAppraisalFee: appraisalFee } : {}),
+    ...(priorFee !== 0 ? { giftPriorAppraisalFee: priorFee } : {}),
     // 증여: 그 회차에 실제로 공제된 §53의2 — 이번 증여의 증여재산공제에 다시 뺀다(부표 3 ⑨). 0도 채운다(공란은 ⑧·⑫ 차단)
     ...(!options.forInheritance && c.roundMarriageBirthDeduction !== undefined
       ? { roundMarriageBirthDeduction: c.roundMarriageBirthDeduction }
@@ -627,6 +640,8 @@ export function candidateToPriorGifts(
       roundMarriageBirthDeduction: _rmb, // 부표 3 ⑨ 재차감도 일반 행 몫
       roundPriorTaxCredit: _rptc, // 그 회차 §58 납부세액공제도 일반 스트림 몫
       roundGiftTaxableValue: _rgtv, // 그 회차 과세가액도 일반 스트림 몫
+      giftAppraisalFee: _fee, // 감정평가수수료도 일반 스트림 몫(§24 3호는 특례 행을 보지 않는다)
+      giftPriorAppraisalFee: _priorFee,
       farmlandReductionApplied: _fra, // §71 감면 농지는 일반 행 몫
       farmlandReductionAmount: _fram,
       farmlandTaxablePortion: _ftp,

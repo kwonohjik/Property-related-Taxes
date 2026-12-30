@@ -46,6 +46,13 @@ export const COMMON_ADDITIONS: VerificationRule[] = [
     keywordMode: "ALL",
   },
   {
+    // inheritance-gift.ts INH.CIVIL_NEAREST_KIN — 직계존속·4촌 이내 방계의 촌수(2026.3.17. 시행본 실독 2026-12-31)
+    id: "CIVIL.NEAREST_KIN",
+    citation: "민법 §1000②",
+    keywords: ["상속의 순위", "최근친을 선순위로 하고 동친등의 상속인이 수인인 때에는 공동상속인이 된다"],
+    keywordMode: "ALL",
+  },
+  {
     // inheritance-gift.ts INH.CIVIL_SPOUSE_RANK — 후순위 배분 차단 안내(2026.3.17. 시행본 실독 2026-12-25)
     id: "CIVIL.SPOUSE_RANK",
     citation: "민법 §1003①",

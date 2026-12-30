@@ -18,7 +18,9 @@ import type {
   HeirRelation,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { useState } from "react";
-import { HeirEditor, changeHeirRelation, RelationButton } from "@/components/calc/HeirEditor";
+import { HeirEditor, changeHeirRelation } from "@/components/calc/HeirEditor";
+import { RelationButton } from "@/components/calc/inheritance/HeirRelationPicker";
+import { SpouseTakenReason } from "@/components/calc/inheritance/HeirRelationPicker";
 import { HeirTableView } from "@/components/calc/HeirTableView";
 import { HEIR_PERSON_RELATIONS } from "@/components/calc/inheritance/heir-relation-meta";
 import { generateSubstituteGroupId } from "@/lib/calc/substitute-group-id";
@@ -103,13 +105,22 @@ function KindButton({ kind, onPick }: KindButtonProps) {
  * 추가 흐름 2단계 — HEIR_PERSON_RELATIONS 4종(상속인 전용, other 제외).
  * RelationPickerGrid(SPECIAL_RELATIONS 포함) 재사용 금지.
  */
-function PersonRelationPicker({ onPick }: { onPick: (r: HeirRelation) => void }) {
+function PersonRelationPicker({
+  onPick,
+  spouseTaken,
+}: {
+  onPick: (r: HeirRelation) => void;
+  spouseTaken: boolean;
+}) {
   return (
-    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-      {HEIR_PERSON_RELATIONS.map((r) => (
-        <RelationButton key={r} relation={r} onAdd={onPick} />
-      ))}
-    </div>
+    <>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {HEIR_PERSON_RELATIONS.map((r) => (
+          <RelationButton key={r} relation={r} onAdd={onPick} disabled={r === "spouse" && spouseTaken} />
+        ))}
+      </div>
+      {spouseTaken && <SpouseTakenReason />}
+    </>
   );
 }
 
@@ -286,7 +297,7 @@ export function HeirComposition({ heirs, onChange, deathDate }: HeirCompositionP
               <p className="text-xs font-medium text-gray-600 dark:text-gray-400">
                 관계 선택 (2단계 — 상속인)
               </p>
-              <PersonRelationPicker onPick={handleAdd} />
+              <PersonRelationPicker onPick={handleAdd} spouseTaken={heirs.some((h) => h.relation === "spouse")} />
               <button
                 type="button"
                 onClick={() => {

@@ -11,6 +11,7 @@ import { familyBusinessYearsIssue } from "@/lib/calc/family-business-input-issue
 import { validateFamilyBusinessEnterpriseSize } from "@/lib/calc/inheritance-validate-items";
 import { usesPriorYearRevenue } from "@/lib/tax-engine/deductions/family-business";
 import { statutoryHeirIds } from "@/lib/tax-engine/inheritance-legal-share";
+import { kinshipDegreeMissingIssue } from "@/lib/tax-engine/inheritance-legal-share";
 import { duplicateCohabitantIssues } from "@/lib/calc/cohabitant-duplicate-heir-rule";
 import { duplicateHeirIssues } from "@/lib/calc/cohabitant-duplicate-heir-rule";
 import { substituteRankIssue } from "@/lib/calc/inheritance-validate-substitute";
@@ -37,6 +38,8 @@ import {
 } from "@/lib/calc/gift-required-inputs";
 import { giftDateBelowTaxFloor } from "@/lib/calc/gift-required-inputs";
 import { deathDateBelowTaxFloor } from "@/lib/calc/inheritance-required-inputs";
+import { extraSpouseIndex } from "@/lib/calc/inheritance-required-inputs";
+import { MULTIPLE_SPOUSE_MESSAGE } from "@/lib/calc/inheritance-required-inputs";
 import { PRE_2016_INHERITANCE_TAX_MESSAGE } from "@/lib/calc/inheritance-required-inputs";
 import { unrealDeathDateMessage } from "@/lib/calc/inheritance-required-inputs";
 import { familyBusinessAmendedClaim } from "@/lib/calc/inheritance-required-inputs";
@@ -209,9 +212,18 @@ interface InheritanceRequiredShape {
 
 /** 상속세 본체(`inheritanceTaxInputSchema`) superRefine 에서 호출 */
 export function refineInheritanceRequiredInputs(d: InheritanceRequiredShape, ctx: Ctx): void {
+  // 「배우자」 카드 2장 — ⑧·1단계 진행과 같은 술어. 공제 단계 사본(deductionInput.heirs)에만 있어도 막는다
+  const extraSpouse = extraSpouseIndex(d.heirs);
+  const extraDeductionSpouse = extraSpouseIndex(d.deductionInput.heirs);
+  if (extraSpouse >= 0) add(ctx, ["heirs", extraSpouse, "relation"], MULTIPLE_SPOUSE_MESSAGE);
+  else if (extraDeductionSpouse >= 0)
+    add(ctx, ["deductionInput", "heirs", extraDeductionSpouse, "relation"], MULTIPLE_SPOUSE_MESSAGE);
   // 대습 원래순위 빈칸·혼합 — ⑧·1단계 진행과 같은 술어. 뒤의 배분 검사보다 먼저 보고한다
   const rankIssue = substituteRankIssue(d.heirs);
   if (rankIssue) add(ctx, ["heirs"], rankIssue);
+  // 직계존속·4촌 이내 방계의 촌수 빈칸(민법 §1000②) — ⑧·1단계 진행과 같은 술어
+  const degreeIssue = kinshipDegreeMissingIssue(d.heirs);
+  if (degreeIssue) add(ctx, ["heirs"], degreeIssue);
   const unrealDeathDate = unrealDeathDateMessage(d.deathDate);
   if (unrealDeathDate) add(ctx, ["deathDate"], unrealDeathDate);
   if (deathDateBelowTaxFloor(d.deathDate)) add(ctx, ["deathDate"], PRE_2016_INHERITANCE_TAX_MESSAGE);
