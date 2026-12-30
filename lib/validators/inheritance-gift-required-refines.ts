@@ -465,7 +465,8 @@ export function refineGiftRequiredInputs(
   //   route처럼 §63④ 예금 미수이자를 채운 재산으로 본다(API 직접 호출)
   const engineItems = injectSavingsAccrualForItems(data.giftItems, data.giftDate, "giftDate");
   const usedPriors = priorGiftsNotUsed(engineItems, data.giftDate, data.donorPaysGiftTax, data.exemptions) ? [] : (data.priorGiftsWithin10Years as PriorGift[]);
-  const dropoutIssue = giftDropoutPriorDeductionIssue(data.giftDate, data.donor, usedPriors);
+  const substitute = data.donor === "grandparent" && data.isSubstituteGift;
+  const dropoutIssue = giftDropoutPriorDeductionIssue(data.giftDate, data.donor, usedPriors, substitute);
   if (dropoutIssue) add(ctx, ["priorGiftsWithin10Years"], dropoutIssue);
   // §58① 단서(부과제척기간 만료 회차) 계산 불가 조합 — ⑧ `gift-tax-form-validate.ts`(2·3단계·동시증여 추가 건)와 같은 술어
   const timeBarredIssue = giftPriorTimeBarredIssue(data.giftDate, data.donor, usedPriors);

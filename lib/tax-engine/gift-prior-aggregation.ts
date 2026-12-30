@@ -35,6 +35,7 @@ import {
   roundNetTaxesFor602,
   roundRowsOn,
   roundTaxableValueProblem,
+  sameDateDeceasedPriors,
 } from "./gift-prior-round-rules";
 import type { RoundNetTax } from "./gift-prior-round-rules";
 import { separateRoundsBefore, sumNetTaxes } from "./gift-prior-separate-rounds";
@@ -350,21 +351,25 @@ export function aggregatePriorGiftsForGift(
   // giftDate 내림차순: 첫 번째가 가장 최근
   matched.sort((a, b) => b.giftDate.localeCompare(a.giftDate));
 
-  // §47② 임계: 동일인 10년 이내 증여재산가액 합계가 1천만원 미만이면 가산하지 않음.
-  // 임계 미달 시 matched를 비워 totalAmount·§58 기납부세액공제(totalComputedTax·priorAddedTaxBase)·
+  // §47② 임계: 「해당 증여일 전」 동일인 10년 이내 증여재산가액 합계가 1천만원 미만이면 가산하지 않음.
+  // 임계 미달 시 앞선 날 행을 빼 totalAmount·§58 기납부세액공제(totalComputedTax·priorAddedTaxBase)·
   // §57 세대생략 한도 연계값을 일괄 무력화 (부분 잔존 시 §58에서 미가산분 세액이 공제되는 모순 방지).
-  const rawAggregatedTotal = matched.reduce(
+  // 같은 날 증여는 같은 과세가액(§47①)이라 임계에 넣지 않고 남긴다.
+  const earlierMatched = matched.filter((p) => p.giftDate !== giftDate);
+  const rawAggregatedTotal = earlierMatched.reduce(
     (s, p) => s + priorAggregatedValue(p),
     0,
   );
   let belowThresholdExcludedAmount = 0;
   if (rawAggregatedTotal < GIFT.AGGREGATION_THRESHOLD) {
-    if (matched.length > 0) {
+    if (earlierMatched.length > 0) {
       warnings.push(
         `동일인 10년 이내 사전증여 합계 ${rawAggregatedTotal.toLocaleString("ko-KR")}원 < 1천만원 → §47② 미달로 합산 제외 (기납부세액공제·세대생략 한도 연계값 무력화). 그 회차에서 받은 증여재산공제는 §53 후단 10년 한도에 들어가므로 「10년 내 기사용 공제」로 입력해야 합니다.`,
       );
       belowThresholdExcludedAmount = rawAggregatedTotal;
+      const sameDay = matched.filter((p) => p.giftDate === giftDate);
       matched.length = 0;
+      matched.push(...sameDay);
     }
   }
 
@@ -387,7 +392,8 @@ export function aggregatePriorGiftsForGift(
     timeBarredSubstituteNeedsMarginal =
       substitute !== undefined &&
       (collectDroppedSubPriors(priorGifts, substitute.giftDate, giftDate, currentDonor).length > 0 ||
-        collectDeceasedDroppedPriors(priorGifts, substitute.giftDate, giftDate, currentDonor).length > 0);
+        collectDeceasedDroppedPriors(priorGifts, substitute.giftDate, giftDate, currentDonor).length > 0 ||
+        sameDateDeceasedPriors(priorGifts, substitute.giftDate, giftDate, currentDonor).length > 0);
     warnings.push(
       `사전증여 ${matched[0].giftDate} — 증여세 부과제척기간 만료로 부과되지 아니한 회차라 그 세액은 납부세액공제에서 뺍니다. ` +
         `§47② 합산은 그대로 합니다 (${GIFT.PRIOR_TAX_CREDIT_PROVISO})`,
@@ -430,12 +436,19 @@ export function aggregatePriorGiftsForGift(
   let deceasedSurvivingPriorAmount = 0;
   let deceasedAggregationDenominator = 0;
   if (mostRecent) {
-    const deceasedDropped = collectDeceasedDroppedPriors(priorGifts, mostRecent.giftDate, giftDate, currentDonor);
+    // 같은 날 회차의 사망분은 탈락 뺄셈이 없을 때만 안분에 넣는다 — 겹치는 조합은 ⑧·⑫가 막는다(`giftPriorSameDateIssue`)
+    const deceasedDropped = [
+      ...collectDeceasedDroppedPriors(priorGifts, mostRecent.giftDate, giftDate, currentDonor),
+      ...(droppedSubPrior ? [] : sameDateDeceasedPriors(priorGifts, mostRecent.giftDate, giftDate, currentDonor)),
+    ];
     if (deceasedDropped.length > 0) {
       priorRoundHadDeceasedExclusion = true;
       // 서일46014-11750 분모는 "부·모 합산 gross 증여재산가액" — 분자(생존분)도 동일 gross 기준으로
       // 통일해야 안분비 정합 (생존자가 감면농지 회차일 때 ㉯ 치환으로 분자만 축소되는 비대칭 방지).
-      deceasedSurvivingPriorAmount = mostRecent.giftAmount; // 생존(모)분 gross 가액
+      // 생존(모)분 gross 가액 — 그 회차(같은 날) 생존 행 전부
+      deceasedSurvivingPriorAmount = matched
+        .filter((g) => g.giftDate === mostRecent.giftDate)
+        .reduce((s, g) => s + g.giftAmount, 0);
       const deceasedSum = deceasedDropped.reduce((s, g) => s + g.giftAmount, 0);
       deceasedAggregationDenominator = deceasedSurvivingPriorAmount + deceasedSum;
       deceasedMarginalComputedTax =

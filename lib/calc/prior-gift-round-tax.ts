@@ -77,6 +77,7 @@ import type { PriorAggregationResult } from "@/lib/tax-engine/gift-prior-aggrega
 import type { GiftDonorRelation } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { priorRowsForCurrentRound } from "@/lib/tax-engine/gift-prior-round-rules";
+import { giftPriorSameDateValueIssue } from "@/lib/calc/gift-prior-same-date-rule";
 
 /** 사용자 결정 1-2 */
 export const AGGREGATION_EXCLUDED_HISTORY_MESSAGE =
@@ -87,6 +88,12 @@ export const SEPARATE_ROUND_STALE_MESSAGE =
 /** 메인 판단 — 부·모 혼합 다층 */
 export const MIXED_PARENT_ROUNDS_HISTORY_MESSAGE =
   "여러 회차·다른 부모 증여가 함께 합산된 이력 — 피상속인 증여분 산출세액을 직접 입력하세요";
+/** 같은 날 행의 ⑤·⑦이 서로 달라 그 회차 값을 정할 수 없는 이력 */
+export const SAME_DATE_VALUES_HISTORY_MESSAGE =
+  "같은 날 사전증여 행의 과세표준·산출세액이 서로 다른 이력 — 직접 입력하거나 그 이력을 고쳐 다시 저장한 뒤 불러오세요";
+/** 상속 모드 — 그 이력의 증여일과 같은 날 다른 부모 증여가 함께 들었는데 가액 안분 조건이 아니다 */
+export const SAME_DATE_OTHER_PARENT_HISTORY_MESSAGE =
+  "같은 날 다른 증여가 함께 든 이력 — 피상속인 증여분 과세표준과 산출세액을 직접 입력하세요(옛 저장분은 다시 계산해 저장)";
 /** 메인 판단 — echo 누락 */
 export const ROUND_TAX_ECHO_MISSING_MESSAGE =
   "앞 회차 기납부세액공제 계산 결과가 없어 그 회차 산출세액을 구할 수 없습니다 — 그 이력을 다시 계산해 저장한 뒤 불러오세요";
@@ -148,9 +155,15 @@ export function resolveRoundComputedTax(
   if (!makesGeneralRow) return { kind: "ok", roundComputedTax: Math.max(0, computedTax), grandparentMixNotice: false };
 
   const donor = input.donor as GiftDonorRelation;
-  const agg = aggregatePriorGiftsForGift(historyPriorRows(input), input.giftDate as string, donor);
+  const priorRows = historyPriorRows(input);
+  const agg = aggregatePriorGiftsForGift(priorRows, input.giftDate as string, donor);
   const matched = agg.matchedPriorGifts;
 
+  // 앞 증여를 가산하지 않은 이력(§47② 단서 등)은 그 행 값을 쓰지 않았다
+  const usesPriorValues = mode === "inheritance" && !result.priorGiftsNotAggregated;
+  if (usesPriorValues && giftPriorSameDateValueIssue(input.giftDate as string, donor, priorRows, agg)) {
+    return { kind: "excluded", reason: "round_tax_base_unresolved", message: SAME_DATE_VALUES_HISTORY_MESSAGE };
+  }
   if (isStaleSeparateRoundCredit(agg, result)) {
     return { kind: "excluded", reason: "result_missing", message: SEPARATE_ROUND_STALE_MESSAGE };
   }
@@ -189,6 +202,12 @@ export function resolveRoundComputedTax(
   if (roundTaxBase === "farmland") {
     return { kind: "excluded", reason: "round_tax_base_unresolved", message: FARMLAND_PRIOR_ROUND_HISTORY_MESSAGE };
   }
+  // 다른 부모의 같은 날 증여 = 동시 증여 — 증여재산공제를 과세가액으로 안분한다(상증령 §46①2호)
+  const sameDayParent = otherParent.some((p) => p.giftDate === input.giftDate);
+  const sameDayTaxBase = sameDayParent ? apportionedSameDayTaxBase(result, aggregationValue, otherParent[0].giftAmount) : undefined;
+  if (sameDayParent && sameDayTaxBase === undefined) {
+    return { kind: "excluded", reason: "round_tax_base_unresolved", message: SAME_DATE_OTHER_PARENT_HISTORY_MESSAGE };
+  }
 
   if (group === "B") return { kind: "ok", roundComputedTax: basic, grandparentMixNotice: true, roundTaxBase };
   if (otherParent.length === 0) return { kind: "ok", roundComputedTax: basic, grandparentMixNotice: false, roundTaxBase };
@@ -201,8 +220,20 @@ export function resolveRoundComputedTax(
     roundComputedTax: Math.max(0, share),
     grandparentMixNotice: false,
     parentMixApportioned: true,
-    roundTaxBase,
+    roundTaxBase: sameDayTaxBase ?? roundTaxBase,
   };
+}
+
+/**
+ * 같은 날 부·모 증여의 피상속인분 과세표준 = 본인 가액 − floor(§53 공제 × 본인 / 합계). 저장된 결과의 합계·과세표준이
+ * 두 가액과 §53 공제만으로 맞지 않으면(다른 공제, 같은 날 행을 뺀 옛 저장분) undefined.
+ */
+function apportionedSameDayTaxBase(result: Record<string, unknown>, own: number, other: number): number | undefined {
+  const deduction = (result.deductionDetail as { relationDeduction?: unknown } | undefined)?.relationDeduction;
+  const total = own + other;
+  if (typeof deduction !== "number" || total <= 0) return undefined;
+  if (result.aggregatedGiftValue !== total || result.taxBase !== total - deduction) return undefined;
+  return Math.max(0, own - Number((BigInt(deduction) * BigInt(own)) / BigInt(total)));
 }
 
 /**

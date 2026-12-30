@@ -178,6 +178,26 @@ export function isReducedFarmlandRow(g: Pick<PriorGift, "farmlandReductionApplie
 }
 
 /**
+ * 그 날 회차에 함께 들었는데 그 뒤(이번 증여일 전) 증여자가 사망해 §47② 합산에서 빠지는 행. 특례·합산 대상 아닌 증여자·
+ * 사망한 타인은 제외. 일반 증여 회차면 §71 전액 감면 농지(㉯ 0)는 그 ⑦에 합산되지 않았다.
+ */
+export function sameDateDeceasedPriors(
+  priorGifts: readonly PriorGift[],
+  date: string,
+  giftDate: string,
+  currentDonor: GiftDonorRelation,
+): PriorGift[] {
+  const farmlandRound = isFarmlandRoundOn(priorGifts, date, giftDate, currentDonor);
+  return roundRowsOn(priorGifts, date, giftDate, currentDonor).filter(
+    (g) =>
+      g.donorDeceasedDate !== undefined &&
+      g.donorDeceasedDate >= date &&
+      g.donorDeceasedDate < giftDate &&
+      !(!farmlandRound && g.farmlandReductionApplied === true && g.farmlandTaxablePortion === 0),
+  );
+}
+
+/**
  * 그 증여일의 회차가 조특법 §71 감면 농지 회차인가(같은 날 행 중 하나라도). 농지 회차가 앞 감면 농지를 합산할 때는 농지가액
  * 전액을 더한다(법규재산-2314 「1차 증여분 농지가액을 합산하여 과세」 · 재재산-1454 ㉡ A+B) — 일반 증여 회차와 다르다.
  */

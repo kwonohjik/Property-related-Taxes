@@ -16,6 +16,7 @@ import { roundRowsOn } from "@/lib/tax-engine/gift-prior-round-rules";
 import { priorRowsForCurrentRound } from "@/lib/tax-engine/gift-prior-round-rules";
 import type { PriorAggregationResult } from "@/lib/tax-engine/gift-prior-aggregation";
 import { droppedRoundTaxableValueCheck } from "@/lib/calc/gift-dropped-round-taxable-value";
+import { giftPriorSameDateIssue } from "@/lib/calc/gift-prior-same-date-rule";
 import type { DropoutNeedsDirectInput } from "@/lib/tax-engine/gift-prior-aggregation";
 import type { GiftDonorRelation } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
@@ -475,14 +476,19 @@ function giftRoundMarriageBirthCumulativeIssue(form: GiftSubFormState, relation:
  *   - earlier_rows: 탈락 회차 ⑤에 든 더 이른 증여가 입력되지 않아 뺄셈과 602 중 어느 쪽인지 가릴 수 없다 — 그 행 입력을 요구한다.
  * 그 밖에 탈락 회차 역산 공제가 그 회차 §53 한도보다 작으면 「그 회차 증여세 과세가액」으로 빠진 증여를 찾는다
  * (`droppedRoundTaxableValueIssue` — 맨 끝).
+ * 같은 날 행의 ⑤·⑦·⑫ 정합은 맨 먼저 본다(`giftPriorSameDateIssue`).
+ * @param isSubstituteGift §57① 단서(대습 증여) — 할증을 계산하지 않아 ⑫를 읽지 않는다
  */
 export function giftDropoutPriorDeductionIssue(
   giftDate: string,
   donor: GiftDonorRelation | "" | undefined,
   priorGifts: readonly PriorGift[] | undefined,
+  isSubstituteGift?: boolean,
 ): string | undefined {
   if (!giftDate || !donor || !priorGifts?.length) return undefined;
   const agg = aggregatePriorGiftsForGift([...priorGifts], giftDate, donor);
+  const sameDate = giftPriorSameDateIssue(giftDate, donor, priorGifts, agg, isSubstituteGift);
+  if (sameDate) return sameDate;
   if (agg.undecidedRoundDates) {
     const date = agg.undecidedRoundDates[0];
     const problem = roundTaxableValueProblem(priorGifts, date, giftDate, donor);
@@ -496,9 +502,12 @@ export function giftDropoutPriorDeductionIssue(
   if (agg.dropoutPriorRoundDeduction === undefined) return undefined;
   const latest = agg.matchedPriorGifts[0];
   let deduction = agg.dropoutPriorRoundDeduction;
-  if (latest?.farmlandReductionApplied && latest.farmlandTaxablePortion != null) {
+  const latestFarmland = agg.matchedPriorGifts.filter(
+    (g) => g.giftDate === latest?.giftDate && g.farmlandReductionApplied && g.farmlandTaxablePortion != null,
+  );
+  if (latestFarmland.length > 0) {
     // 그 회차 ⑤는 농지 전액 기준 — 공제 역산·가산 행 몫도 감면부분 ㉮를 더한 전액 기준으로 본다
-    const exemptPortion = latest.giftAmount - latest.farmlandTaxablePortion;
+    const exemptPortion = latestFarmland.reduce((s, g) => s + g.giftAmount - g.farmlandTaxablePortion!, 0);
     deduction += exemptPortion;
     // 가산 행에 남은 공제 = 가산 행 전액 기준 합 − 직전 ⑤. 0 이하면 공제가 탈락 행에서 다 쓰여 엔진 값(가산 가액 합)이 그대로 맞다
     if (deduction >= 0 && agg.totalAmount + exemptPortion > (latest.giftTaxBase ?? 0)) {

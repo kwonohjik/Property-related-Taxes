@@ -60,7 +60,7 @@ export function GiftRowTaxBaseBlock({
           // 직접 입력 = 자동 채움 표시 해제(같은 값을 다시 입력해도 「확인함」으로 본다 — ⑧ 자동 채움 게이트)
           set({ giftTaxBase: amountOrUndefined(v), baseTaxPrefilled: undefined });
         }}
-        hint="그 회차 신고서·결정 내역의 과세표준입니다. 그 회차가 더 이전 증여를 합산했으면 합산 후 누적 금액이며, 그 회차분만의 금액이 아닙니다."
+        hint="그 회차 신고서·결정 내역의 과세표준입니다. 더 이전 증여를 합산했으면 합산 후 누적 금액입니다. 같은 날 행이 여럿이면 모든 행에 그 날 합계를 같게 입력합니다."
       />
       <CurrencyInput
         label="산출세액 ⑦"
@@ -70,7 +70,7 @@ export function GiftRowTaxBaseBlock({
           onBaseTouched();
           set({ computedTax: amountOrUndefined(v), baseTaxPrefilled: undefined });
         }}
-        hint="위 과세표준에 대한 산출세액입니다(세대생략 할증·세액공제 반영 전). 납부한 세액이 아닙니다."
+        hint="위 과세표준에 대한 산출세액입니다(세대생략 할증·세액공제 반영 전). 납부한 세액이 아닙니다. 같은 날 행이 여럿이면 모든 행에 그 날 합계를 같게 입력합니다."
       />
       {/* 겹쳐 쌓이지 않는 합산 회차·뒤 회차가 합산하지 않은 앞 회차에서만 — 엔진 Σ(⑦ − 이 값)(재산세과-602). 그 밖에는 엔진이 읽지 않는다(이력 행은 값만 실려 있음) */}
       {needsRoundPriorTaxCredit && (
@@ -150,7 +150,7 @@ export function GiftRowGenerationSkipBlock({ gift, set }: BlockProps) {
               : ""
           }
           onChange={(v) => set({ additionalGenerationSkipSurcharge: amountOrUndefined(v) })}
-          hint="신고서 ⑱ 값. §57 누적 기할증과세액 ⑨ 산정용."
+          hint="신고서 ⑱ 값. §57 누적 기할증과세액 ⑨ 산정용. 같은 날 행이 여럿이면 합계를 한 행에만 입력하고 나머지는 0."
         />
       )}
     </>
