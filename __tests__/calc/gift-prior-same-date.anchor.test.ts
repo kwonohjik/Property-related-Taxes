@@ -290,6 +290,19 @@ describe("사망한 증여자의 같은 날 증여 (서일46014-11750)", () => {
     expect(x.result.creditDetail.giftTaxCredit).toBe(26_666_666);
   });
 
+  it("사망한 증여자 행의 ⑤·⑦이 생존 행과 다르면 ⑧·⑫ 차단(행별 값)", () => {
+    // 생존 모 1억 행 몫(5,000만 / 500만) · 사망 부 2억 행 몫(1.5억 / 2,000만) — 생존 행 ⑦만 읽혀 안분이 한 번 더 걸린다
+    const rows = [
+      row("mother", D, 1 * EOK, 5000 * MAN, 500 * MAN),
+      row("father", D, 2 * EOK, 1.5 * EOK, 20 * EOK / 100, deceased),
+    ];
+    for (const list of [rows, [...rows].reverse()]) {
+      const { v8, z } = layers(form(list, "mother"));
+      expect(v8).toContain(SAME_VALUE);
+      expect(z.join()).toContain(SAME_VALUE);
+    }
+  });
+
   it("앞 날 사망분이 있을 때 안분 분자는 그 날 생존 행 전부다(행 순서 무관) — 14,550,000", () => {
     // 모 1억+2억+1억 − 5천만 = 3.5억 → 60,000,000 · 공제 ⑦ 60,000,000 × 3억/4억 = 45,000,000 · 15,000,000 × 97%
     const older = row("father", "2019-03-01", 1 * EOK, 5000 * MAN, 500 * MAN, deceased);
@@ -310,7 +323,7 @@ describe("사망한 증여자의 같은 날 증여 (서일46014-11750)", () => {
   });
 
   it("생존자 행이 자동 채움(그 행 단독)이면 ⑧ 차단", () => {
-    const rows = [autoRow("father", D, 1 * EOK, deceased), autoRow("mother", D, 2 * EOK)];
+    const rows = [autoRow("father", D, 1 * EOK, deceased), autoRow("mother", D, 1 * EOK)];
     expect(layers(form(rows, "mother")).v8).toContain(PER_ROW);
   });
 

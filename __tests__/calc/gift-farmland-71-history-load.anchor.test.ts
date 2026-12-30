@@ -14,7 +14,9 @@ import { describe, expect, it } from "vitest";
 import { INITIAL_FORM } from "@/components/calc/gift-tax-form-shared";
 import type { FormState } from "@/components/calc/gift-tax-form-shared";
 import { validateStep } from "@/components/calc/gift-tax-form-validate";
+import { propertySchema } from "@/lib/api/transfer-tax-schema";
 import { buildGiftTaxInput } from "@/lib/calc/gift-api";
+import { buildGiftBurdenedTransferBody } from "@/lib/calc/gift-burdened-transfer-api";
 import { withGiftSimultaneousResults } from "@/lib/calc/gift-simultaneous-total";
 import { candidateToPriorGifts } from "@/lib/calc/prior-gift-lookup";
 import { filterInheritancePriorGiftCandidates } from "@/lib/calc/prior-gift-lookup";
@@ -348,5 +350,81 @@ describe("사망한 증여자의 전액 감면 농지 — 일반 증여 회차�
     const dad: PriorGift = { giftDate: "2022-03-01", donor: "father", isHeir: true, giftAmount: 4 * EOK, giftTaxBase: 350_000_000, computedTax: 60_000_000, giftTaxPaid: 60_000_000 };
     const r = layers(form(NOW, [cash(1 * EOK)], [dad, mom], { priorUsedDeduction: "0" })).result;
     expect(r.creditDetail.giftTaxCredit).toBe(60_000_000);
+  });
+});
+
+describe("이번 증여가 감면 농지 + 부담부 자산 — 양도 route ⑫도 증여 ⑫와 같은 행을 본다", () => {
+  const apt = {
+    id: "apt", category: "real_estate_apartment", name: "아파트", standardPrice: 4 * EOK, marketValue: 5 * EOK,
+    leaseDeposit: 0, mortgageAmount: 3 * EOK, assumedDebtForGift: 3 * EOK, monthlyRent: 0,
+    burdenedGiftTransferTax: {
+      acquisitionDate: new Date("2015-01-01"), standardPriceAtAcquisition: 1 * EOK, acquisitionMethod: "converted",
+      isOneHousehold: false, householdHousingCount: 2, isRegulatedArea: false, wasRegulatedAtAcquisition: false, residencePeriodMonths: 0,
+    },
+  } as unknown as EstateItem;
+
+  it("증여 ⑫ 통과 = 양도 ⑫ 통과 · 앞 농지는 가액 전액(㉯ 없이)을 싣는다", () => {
+    const f = form(NOW, [farm(1 * EOK), apt], load([partialFarm()]), { priorUsedDeduction: "0" });
+    expect(layers(f).z).toEqual([]);
+    const body = buildGiftBurdenedTransferBody(apt, f);
+    const parsed = propertySchema.safeParse(JSON.parse(JSON.stringify(body)));
+    expect(parsed.success ? [] : parsed.error.issues.map((i) => i.message)).toEqual([]);
+    const [row] = (body.burdenedGiftInfo as { priorGiftsWithin10Years: PriorGift[] }).priorGiftsWithin10Years;
+    expect([row.giftAmount, row.farmlandTaxablePortion, row.farmlandReductionApplied]).toEqual([10 * EOK, undefined, true]);
+  });
+
+  it("이번 증여에 감면 농지가 없으면 과세부분 ㉯를 그대로 싣고 ⑫가 증여 화면과 같이 막는다", () => {
+    const f = form(NOW, [apt], load([partialFarm()]), { priorUsedDeduction: "0" });
+    const body = buildGiftBurdenedTransferBody(apt, f);
+    const parsed = propertySchema.safeParse(JSON.parse(JSON.stringify(body)));
+    expect(parsed.success ? "" : parsed.error.issues.map((i) => i.message).join()).toContain(MIXED_BASE);
+    expect(layers(f).v8).toContain(MIXED_BASE);
+  });
+});
+
+describe("직전 회차가 감면세액 0인 농지 증여(5년 한도 소진) — 앞 농지의 감면분이 남은 ⑤를 막는다", () => {
+  const exhausted = (): PriorGift[] => {
+    const p = partialFarm();
+    const pRows = candidates([p], "2022-05-10").flatMap((c) => candidateToPriorGifts(c));
+    const q = rec("Q", form("2022-05-10", [farm(1 * EOK)], pRows, { priorUsedDeduction: "0" }));
+    return load([p, q]);
+  };
+  const run = (rows: PriorGift[]) => layers(form(NOW, [cash(1 * EOK)], rows, { priorUsedDeduction: "0" }));
+
+  it("불러온 그대로는 ⑧·⑫ 차단 — 그 회차 행에는 농지 표시가 없다", () => {
+    const rows = exhausted();
+    expect(rows.map((r) => [r.giftDate, r.giftTaxBase, r.computedTax, r.farmlandReductionApplied])).toEqual([
+      ["2022-05-10", 1_050_000_000, 260_000_000, undefined],
+      ["2021-05-10", 950_000_000, 225_000_000, true],
+    ]);
+    const x = run(rows);
+    expect(x.v8).toContain(MIXED_BASE);
+    expect(x.z).toEqual([x.v8]);
+  });
+
+  it("그 회차 ⑤·⑦을 감면분을 뺀 값으로 고치면 29,100,000", () => {
+    const x = run(exhausted().map((r) => (r.giftDate === "2022-05-10" ? { ...r, giftTaxBase: 605_555_556, computedTax: 121_666_666 } : r)));
+    expect(x.v8).toBeNull();
+    expect(x.z).toEqual([]);
+    expect(x.result.finalTax).toBe(29_100_000);
+  });
+});
+
+describe("감면분을 뺀 ⑤인데 앞 회차가 합산한 더 이전 증여 행이 없으면 그 행 입력을 안내한다", () => {
+  it("2012 행 없이 ⑤ 654,743,084 → 차단 문구에 더 이전 증여 · 2012 행을 넣으면 통과", () => {
+    const older = rec("O", form("2012-03-01", [cash(1 * EOK)]));
+    const olderRows = candidates([older], "2021-05-10").flatMap((c) => candidateToPriorGifts(c));
+    const farmRound = rec("F", form("2021-05-10", [farm(10 * EOK)], olderRows));
+    const rows = candidates([older, farmRound])
+      .flatMap((c) => candidateToPriorGifts(c))
+      .map((r) => ({ ...r, giftTaxBase: 654_743_084, computedTax: 136_422_925 }));
+    expect(rows.map((r) => r.giftDate)).toEqual(["2021-05-10"]);
+    const run = (list: PriorGift[]) => layers(form(NOW, [cash(1 * EOK)], list, { priorUsedDeduction: "0" }));
+    const x = run(rows);
+    expect(x.v8).toContain("더 이전 증여(합산기간이 지난 회차 포함)를 사전증여 행으로 모두 입력하세요");
+    expect(x.z).toEqual([x.v8]);
+    const y = run([...rows, ...olderRows]);
+    expect(y.v8).toBeNull();
+    expect(y.z).toEqual([]);
   });
 });

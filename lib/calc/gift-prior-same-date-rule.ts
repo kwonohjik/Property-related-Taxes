@@ -61,7 +61,10 @@ export function giftPriorSameDateValueIssue(
   priorGifts: readonly PriorGift[],
   agg: PriorAggregationResult,
 ): string | undefined {
-  const date = mismatchedDate(rowsReadByCalc(agg, priorGifts, giftDate, donor));
+  // 가장 최근 회차의 같은 날 사망 증여자 행도 그 날 ⑦ 안분에 들어가므로 같은 합계 값이어야 한다
+  const latest = agg.matchedPriorGifts[0];
+  const deceased = latest ? sameDateDeceasedPriors(priorGifts, latest.giftDate, giftDate, donor) : [];
+  const date = mismatchedDate([...rowsReadByCalc(agg, priorGifts, giftDate, donor), ...deceased]);
   if (date === undefined) return undefined;
   return (
     `같은 증여일(${date})의 사전증여 행이 여럿인데 과세표준 ⑤·산출세액 ⑦이 서로 다릅니다. 모든 행에 그 날 신고서·결정 내역의 ` +

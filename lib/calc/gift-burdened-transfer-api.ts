@@ -33,6 +33,7 @@ import { deriveDonorRelation } from "@/lib/calc/prior-gift-donee-derive";
 import { resolveIsMinorDonee } from "@/lib/calc/gift-donee-minor";
 import { giftEngineItems } from "@/lib/calc/gift-api";
 import { priorGiftsNotUsed } from "@/lib/calc/gift-prior-not-used";
+import { priorRowsForCurrentRound } from "@/lib/tax-engine/gift-prior-round-rules";
 import { giftBurdenedValuationBasis } from "@/lib/calc/gift-burdened-valuation-basis";
 import { buildGiftBgPreDeemedPayload } from "@/lib/calc/gift-burdened-pre-deemed";
 import { giftBgEffectiveStdAtAcquisition } from "@/lib/calc/gift-burdened-pre-deemed";
@@ -205,8 +206,9 @@ export function buildGiftBurdenedTransferBody(
   // 전액 채무 인수(양도)이거나 나머지가 모두 비과세라 증여세 계산이 앞 증여를 쓰지 않으면 싣지 않는다 — 양도 route ⑫가 같은 행으로 막지 않게
   const engineItems = giftEngineItems({ giftItems: form.giftItems ?? [], stockItems: form.stockItems ?? [], giftDate: form.giftDate });
   const priorsUnused = priorGiftsNotUsed(engineItems, form.giftDate, form.donorPaysGiftTax, form.exemptionItems);
+  // 증여 ④·⑧·⑫와 같은 행 — 이번 증여에 §71 감면 농지가 있으면 앞 농지의 과세부분 ㉯를 뗀다(양도 ⑫만 막지 않게)
   const priorGiftsWithin10Years = !priorsUnused && form.priorGifts.some((p) => p.giftDate)
-    ? form.priorGifts
+    ? priorRowsForCurrentRound(form.priorGifts, form.giftItems, form.giftDate)
         // 조특법 §30의5·§30의6 특례 행은 §47② 일반 합산에 들지 않는다(엔진 `aggregatePriorGiftsForGift` — 특례 스트림 별도 합산).
         //   일반 행으로 실으면 양도 쪽 합산·R-6 판정이 증여 쪽과 갈린다(양도 ⑫만 막고 증여 화면엔 풀 칸이 없음 — 2026-12-22 리뷰)
         .filter((p) => p.giftDate && p.specialTreatmentType === undefined && isAggregationDonor(p, form.donor as GiftDonorRelation))
