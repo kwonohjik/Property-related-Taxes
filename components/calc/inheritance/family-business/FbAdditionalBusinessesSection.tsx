@@ -37,6 +37,7 @@ import type {
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { FbAdditionalBusinessScaleFields } from "./FbAdditionalBusinessScaleFields";
 import { FbAdditionalBusinessRequirementFields } from "./FbAdditionalBusinessRequirementFields";
+import { FbIncorporationAdditionalNotice } from "./FbIncorporationNotice";
 import { usesPre2016FamilyBusinessNumbering } from "@/lib/tax-engine/deductions/family-business-article-refs";
 
 export type AdditionalFamilyBusiness = NonNullable<FamilyBusinessInheritanceInput["additionalFamilyBusinesses"]>[number];
@@ -204,6 +205,8 @@ export function FbAdditionalBusinessesSection({
                   삭제
                 </button>
               </div>
+              {/* 영위 연수보다 앞 — 업종 구분을 고르기 전·직접 입력(한도가 영위 연수로 정해진다)에도 보인다 */}
+              {b.businessType !== "individual" && <FbIncorporationAdditionalNotice idx={idx} deathDate={deathDate} />}
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <label className="space-y-1">
                   <span className="block text-caption font-medium text-sky-700 dark:text-sky-300">
