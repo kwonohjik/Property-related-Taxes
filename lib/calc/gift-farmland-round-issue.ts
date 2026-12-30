@@ -8,6 +8,7 @@ import type { PriorAggregationResult } from "@/lib/tax-engine/gift-prior-aggrega
 import { isDropoutCandidateDonor } from "@/lib/tax-engine/gift-prior-round-rules";
 import { isReducedFarmlandRow } from "@/lib/tax-engine/gift-prior-round-rules";
 import { isWithinSec47Window } from "@/lib/tax-engine/gift-prior-round-rules";
+import { farmlandRoundDeduction } from "@/lib/tax-engine/gift-prior-round-rules";
 import { priorAggregatedValue } from "@/lib/tax-engine/gift-prior-round-rules";
 import { roundRowsOn } from "@/lib/tax-engine/gift-prior-round-rules";
 import { GIFT } from "@/lib/tax-engine/legal-codes";
@@ -72,6 +73,18 @@ export function mixedFarmlandRoundTaxBaseIssue(
       );
     }
   }
-  const roundSum = droppedRoundAggregatedRows(priorGifts, latest, giftDate, donor).reduce((s, g) => s + priorAggregatedValue(g), 0);
-  return (agg.farmlandRoundBasis?.giftTaxBase ?? latest.giftTaxBase ?? 0) > roundSum ? mixedFarmlandRoundTaxBaseMessage(latest.giftDate) : undefined;
+  const rows = droppedRoundAggregatedRows(priorGifts, latest, giftDate, donor);
+  const roundSum = rows.reduce((s, g) => s + priorAggregatedValue(g), 0);
+  if ((agg.farmlandRoundBasis?.giftTaxBase ?? latest.giftTaxBase ?? 0) > roundSum) return mixedFarmlandRoundTaxBaseMessage(latest.giftDate);
+  // 혼인·출산 공제를 다시 빼는 감면 농지 회차 — ⑤·⑦이 감면분을 뺀 값인지 확인되지 않으면 감면분 세액까지 공제된다
+  const marriageBirth = rows.reduce((s, g) => s + (g.roundMarriageBirthDeduction ?? 0), 0);
+  if (!sameDayFarmland || agg.farmlandRoundBasis || !(marriageBirth > 0)) return undefined;
+  const excluded = rows.reduce((s, g) => s + g.giftAmount, 0) - roundSum;
+  const alreadyExcluded = rows.reduce((s, g) => s + g.giftAmount, 0) - (latest.giftTaxBase ?? 0) ===
+    farmlandRoundDeduction(latest.giftDate, marriageBirth) + excluded;
+  return excluded > 0 && !alreadyExcluded
+    ? `가장 최근 사전증여 회차(${latest.giftDate})는 감면 농지와 혼인·출산 공제가 함께 있는데 과세표준 ⑤가 감면분을 뺀 값인지 ` +
+        "확인되지 않아 공제할 산출세액을 정할 수 없습니다. 감면분을 뺀 ⑤와 산출세액 ⑦을 입력하세요. 맞게 입력해도 막히면 " +
+        `계산을 지원하지 않는 조합입니다(확인 필요). (${GIFT.PRIOR_TAX_CREDIT} 납부세액공제)`
+    : undefined;
 }

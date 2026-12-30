@@ -146,32 +146,39 @@ type CurrentRoundRow = Pick<PriorGift, "giftDate" | "farmlandTaxablePortion"> &
       | "farmlandReductionApplied"
       | "farmlandReductionAmount"
       | "roundMarriageBirthDeduction"
+      | "wasGenerationSkip"
+      | "additionalGenerationSkipSurcharge"
     >
   >;
 
 const roundTax = (taxBase: number) => calcInheritanceGiftTax(taxBase, DEFAULT_INHERITANCE_GIFT_BRACKETS);
 
 /**
- * ⑤가 감면분을 빼기 전(신고서) 값일 수 있는가 — 가액 합 − ⑤(그 회차 증여재산공제)가 0 이상이고 공제 한도 안.
- * 감면분을 이미 뺀 ⑤는 가액 합과의 차이에 감면분까지 들어 한도를 넘고, 더 이전 증여 행이 빠졌으면 음수가 된다.
+ * §71 감면 농지 회차의 증여재산공제를 다 쓴 값 — 성년 직계비속 §53 한도(2014.1.1. 전 3천만, `resolveGiftDeductionRule`과 같은 값)
+ * + 그 회차 혼인·출산 공제. ⑤가 감면분을 빼기 전(신고서) 값이면 가액 합 − ⑤가 이 값과 꼭 같다. 범위가 아니라 일치로 보는 것은
+ * 앞 증여 행이 빠졌거나(차이가 줄어든다) 감면분을 이미 뺀 ⑤(차이가 감면분만큼 늘어난다)를 감면 전 값으로 읽지 않기 위해서다.
+ * 공제를 일부만 쓴 회차는 일치하지 않아 직접 입력으로 남는다.
  */
-function isBeforeExclusion(grossSum: number, taxBase: number, donor: PriorGift["donor"], marriageBirth: number): boolean {
-  const limit = (donor === "spouse" ? 600_000_000 : 50_000_000) + Math.min(marriageBirth, 100_000_000);
-  const deduction = grossSum - taxBase;
-  return deduction >= 0 && deduction <= limit;
+export function farmlandRoundDeduction(giftDate: string, marriageBirth: number): number {
+  return (giftDate < "2014-01-01" ? 30_000_000 : 50_000_000) + Math.min(marriageBirth, 100_000_000);
+}
+
+/** §71 영농자녀 증여 — 부·모 회차만 감면분을 자동으로 뺀다(세대생략 할증 회차는 감면 비율의 분모가 달라 제외) */
+function isParentRoundRow(g: Pick<CurrentRoundRow, "donor" | "wasGenerationSkip" | "additionalGenerationSkipSurcharge">): boolean {
+  return (g.donor === "father" || g.donor === "mother") && !g.wasGenerationSkip && !((g.additionalGenerationSkipSurcharge ?? 0) > 0);
 }
 
 /**
  * 감면 농지 단독 회차의 과세부분 ㉯가 비어 있으면 감면세액 비율로 채운다 — 감면받은 가액 = 가액 × 감면세액 ÷ 산출세액
  * (이력 불러오기 `readFarmlandReduction`과 같은 산식 · 사전-2024-법규재산-0291). ⑤·⑦이 감면분을 빼기 전(신고서) 값일 때만:
- * ⑦ = 세율(⑤)이고 가액 − ⑤(증여재산공제)가 공제 한도 안. 앞 회차를 합산한 회차는 ⑦이 농지분 산출세액이 아니라 채우지 않는다.
+ * ⑦ = 세율(⑤)이고 가액 − ⑤가 `farmlandRoundDeduction`과 같다. 앞 회차를 합산한 회차는 ⑦이 농지분 산출세액이 아니라 채우지 않는다.
  */
 function withFarmlandTaxablePortion<T extends CurrentRoundRow>(row: T, rows: readonly T[]): T {
   const { donor, giftAmount = 0, giftTaxBase = 0, computedTax = 0, farmlandReductionAmount: reduction = 0 } = row;
   if (row.farmlandTaxablePortion !== undefined || !row.farmlandReductionApplied) return row;
-  if (!donor || row.specialTreatmentType !== undefined) return row;
+  if (!donor || !isParentRoundRow(row) || row.specialTreatmentType !== undefined) return row;
   if (giftAmount <= 0 || reduction <= 0 || reduction > computedTax || computedTax !== roundTax(giftTaxBase)) return row;
-  if (!isBeforeExclusion(giftAmount, giftTaxBase, donor, row.roundMarriageBirthDeduction ?? 0)) return row;
+  if (giftAmount - giftTaxBase !== farmlandRoundDeduction(row.giftDate, row.roundMarriageBirthDeduction ?? 0)) return row;
   const date = parseISO(row.giftDate);
   const alone = !rows.some(
     (o) =>
@@ -219,8 +226,9 @@ export interface FarmlandRoundCreditBasis {
 /**
  * 가장 최근 합산 회차가 §71 감면 농지 회차면 그 회차 ⑤·⑦에서 감면분을 뺀다(조특법 §71⑦ 합산 배제 · §58). 그 회차의
  * 증여재산공제는 전부 과세부분에서 뺀 것으로 본다(사용자 결정 2026-12-30 · 직접 해석은 찾지 못함 — 확인 필요).
- * ⑤′ = ⑤ − 감면분, ⑦′ = 세율(⑤′). 다음이면 undefined(값을 그대로 두고 ⑧·⑫가 판정한다): 같은 날 행의 ⑤·⑦이 다름 ·
- * 세대생략 할증 회차 · ⑦ ≠ 세율(⑤) · 감면분이 ⑤보다 큼 · 이미 감면분을 뺀 ⑤·⑦.
+ * ⑤′ = ⑤ − 감면분, ⑦′ = 세율(⑤′). ⑤가 감면분을 빼기 전 값(`farmlandRoundDeduction` 일치)일 때만 뺀다. 다음이면
+ * undefined(값을 그대로 두고 ⑧·⑫가 판정한다): 부·모가 아닌 행·세대생략 회차 · 같은 날 행의 ⑤·⑦이 다름 · ⑦ ≠ 세율(⑤) ·
+ * 전액 감면 행(㉯ 0)에 혼인·출산 공제(그 공제는 다시 빼지 않는다) · 감면분이 ⑤보다 큼.
  * @param roundRows 그 회차에 합산된 행(같은 날 전액 감면 행 포함)
  */
 export function farmlandRoundCreditBasis(
@@ -228,24 +236,16 @@ export function farmlandRoundCreditBasis(
   roundDate: string,
 ): FarmlandRoundCreditBasis | undefined {
   const latestRows = roundRows.filter((g) => g.giftDate === roundDate);
-  if (!latestRows.some(isReducedFarmlandRow)) return undefined;
+  if (!latestRows.some(isReducedFarmlandRow) || !roundRows.every(isParentRoundRow)) return undefined;
+  if (roundRows.some((g) => g.farmlandTaxablePortion === 0 && (g.roundMarriageBirthDeduction ?? 0) > 0)) return undefined;
   const { giftTaxBase = 0, computedTax = 0 } = latestRows[0];
   if (latestRows.some((g) => (g.giftTaxBase ?? 0) !== giftTaxBase || (g.computedTax ?? 0) !== computedTax)) return undefined;
-  if (roundRows.some((g) => (g.additionalGenerationSkipSurcharge ?? 0) > 0)) return undefined;
   if (computedTax !== roundTax(giftTaxBase)) return undefined;
-  const roundSum = roundRows.reduce((s, g) => s + priorAggregatedValue(g), 0);
   const grossSum = roundRows.reduce((s, g) => s + g.giftAmount, 0);
-  const excludedValue = grossSum - roundSum;
+  const excludedValue = grossSum - roundRows.reduce((s, g) => s + priorAggregatedValue(g), 0);
   if (excludedValue <= 0 || excludedValue > giftTaxBase) return undefined;
   const marriageBirth = roundRows.reduce((s, g) => s + (g.roundMarriageBirthDeduction ?? 0), 0);
-  if (!isBeforeExclusion(grossSum, giftTaxBase, latestRows[0].donor, marriageBirth)) return undefined;
-  // 이미 감면분을 뺀 ⑤·⑦은 그대로 — 뺀 값이면 ⑤가 합산 가액 안이고 감면분이 가액×감면세액÷⑦과 맞지 않는다
-  const single = roundRows.length === 1 ? roundRows[0] : undefined;
-  const beforeExclusion =
-    giftTaxBase > roundSum ||
-    (!!single?.farmlandReductionAmount &&
-      Math.abs(excludedValue - safeMultiplyThenDivide(single.giftAmount, single.farmlandReductionAmount, computedTax)) <= 1);
-  if (!beforeExclusion) return undefined;
+  if (grossSum - giftTaxBase !== farmlandRoundDeduction(roundDate, marriageBirth)) return undefined;
   const base = giftTaxBase - excludedValue;
   return { giftDate: roundDate, excludedValue, giftTaxBase: base, computedTax: roundTax(base) };
 }

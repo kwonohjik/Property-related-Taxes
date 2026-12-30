@@ -23,6 +23,8 @@ import { candidateToPriorGifts } from "@/lib/calc/prior-gift-lookup";
 import { filterInheritancePriorGiftCandidates } from "@/lib/calc/prior-gift-lookup";
 import { filterPriorGiftCandidates } from "@/lib/calc/prior-gift-lookup";
 import type { CalculationRecord } from "@/lib/storage/types";
+import { resolveGiftDeductionRule } from "@/lib/tax-engine/deductions/gift-deductions";
+import { farmlandRoundDeduction } from "@/lib/tax-engine/gift-prior-round-rules";
 import { calcGiftTax } from "@/lib/tax-engine/gift-tax";
 import { giftTaxInputSchema } from "@/lib/validators/property-valuation-input";
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
@@ -311,6 +313,50 @@ describe("혼인·출산 공제가 있는 일부 감면 회차 — 그 회차 �
     expect(x.v8).toContain(MB_UNSUPPORTED);
     expect(x.v8).not.toContain("지워 주세요");
     expect(x.z.join()).toContain(MB_UNSUPPORTED);
+  });
+});
+
+describe("감면분은 ⑤가 「가액 − 증여재산공제」와 꼭 맞을 때만 뺀다", () => {
+  const run = (rows: PriorGift[], amount = 1 * EOK, date = NOW) =>
+    layers(form(date, [cash(amount)], rows, { priorUsedDeduction: "0", priorUsedMarriageBirthDeduction: "100000000" }));
+
+  it("앞 현금 5천만 행이 빠진 농지 회차(⑤ 10억 = 농지가액) → 차단", () => {
+    const x = run([
+      {
+        giftDate: "2021-05-10", donor: "father", isHeir: true, giftAmount: 10 * EOK, giftTaxBase: 1_000_000_000, computedTax: 240_000_000, giftTaxPaid: 0,
+        farmlandReductionApplied: true, farmlandReductionAmount: EOK, farmlandTaxablePortion: 583_333_334,
+      },
+    ]);
+    expect(x.v8).toContain(MIXED_BASE);
+    expect(x.z).toEqual([x.v8]);
+  });
+
+  // 2024 농지 3억(㉯ 2억·혼인 1억) + 현금 1억 = ⑤ 2.5억 → 감면분 1억을 뺀 ⑤ 1.5억 · ⑦ 2,000만
+  const two = (giftTaxBase: number, computedTax: number): PriorGift[] => {
+    const round = { giftDate: "2024-03-01", donor: "father" as const, isHeir: true, giftTaxBase, computedTax, giftTaxPaid: 0 };
+    return [
+      { ...round, giftAmount: 3 * EOK, farmlandReductionApplied: true, farmlandReductionAmount: 10_000_000, farmlandTaxablePortion: 2 * EOK, roundMarriageBirthDeduction: EOK },
+      { ...round, giftAmount: 1 * EOK, roundMarriageBirthDeduction: 0 },
+    ];
+  };
+
+  it("2행 회차 + 혼인 공제 — 감면분이 공제보다 작아도 뺀다 (불러온 값 = 뺀 값 = 271,600,000)", () => {
+    const loaded = run(two(250_000_000, 40_000_000), 10 * EOK, "2025-05-10");
+    const adjusted = run(two(150_000_000, 20_000_000), 10 * EOK, "2025-05-10");
+    expect([loaded.v8, adjusted.v8]).toEqual([null, null]);
+    expect([loaded.result.finalTax, adjusted.result.finalTax]).toEqual([271_600_000, 271_600_000]);
+  });
+
+  it("2행 회차 + 혼인 공제 — ⑤가 어느 쪽과도 맞지 않으면 차단", () => {
+    const x = run(two(280_000_000, 46_000_000), 10 * EOK, "2025-05-10");
+    expect(x.v8).toContain("감면분을 뺀 값인지 확인되지 않아");
+    expect(x.z).toEqual([x.v8]);
+  });
+
+  it("자동 계산이 쓰는 공제 한도는 §53 직계존속 성년 한도와 같다", () => {
+    for (const date of ["2007-01-01", "2013-12-31", "2014-01-01", "2025-05-10"]) {
+      expect(farmlandRoundDeduction(date, 0)).toBe(resolveGiftDeductionRule(date).limits.lineal_ascendant_adult);
+    }
   });
 });
 
