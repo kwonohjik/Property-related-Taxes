@@ -56,7 +56,11 @@ export function resolveMergeThenPresaleRight(
 
   const houses = input.houses ?? [];
   const sellingId = input.sellingHouseId ?? houses[0]?.id;
-  const others = houses.filter((h) => h.id !== sellingId);
+  // 주택 수에서 이미 빠진 행(조특법 제외 · 재고주택)은 합가 구성 판정(`mergeRosterOthers`)처럼 세지 않는다. 상속주택(§155②③)을 뺀 세대는
+  // 합가 · 분양권에 특례가 하나 더 겹치는 것이라 이 경로로 보지 않는다(세 특례 상한).
+  if ((input.inheritedHouseExclusionCount ?? 0) > 0) return undefined;
+  const excluded = new Set(input.knownHouseExclusionHouseIds ?? []);
+  const others = houses.filter((h) => h.id !== sellingId && !excluded.has(h.id));
   if (others.length !== 1) return undefined;
   const other = others[0];
   if (sellingAcquiredOnForMerge(input) > mergeDate || classifyMergeHouse(acquiredOnForMerge(other), mergeDate, other.mergeOrigin) !== "counterpart_side") {

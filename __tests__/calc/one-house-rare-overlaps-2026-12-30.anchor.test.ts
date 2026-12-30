@@ -195,6 +195,12 @@ describe("③ 합가(§156의2⑧⑨) — 합친 뒤 생긴 권리", () => {
     expect(r.exempt).toBe(true);
     expect(r.applied).toContain("155-4-parental-care-merge");
   });
+  it("주택 수에서 빠진 재고주택은 세지 않는다 — 상속주택까지 뺀 세대(세 특례)는 과세", async () => {
+    const base = care("2021-07-15");
+    const withRow = (row: Row) => judge({ ...base, houses: [...base.houses!, row] });
+    expect((await withRow(house("I", "2012-05-15", { isInventoryHouse: true, mergeOrigin: "seller_side" }))).exempt).toBe(true);
+    expect((await withRow(inherited("H", "2020-03-10"))).exempt).toBe(false);
+  });
   it("부정 짝 — 분양권 취득 3년 초과 · 직계존속 60세 미만이면 과세", async () => {
     expect((await judge(care("2021-07-15", { sold: "2024-09-15" }))).exempt).toBe(false);
     expect((await judge(care("2021-07-15", {}, "none"))).exempt).toBe(false);
