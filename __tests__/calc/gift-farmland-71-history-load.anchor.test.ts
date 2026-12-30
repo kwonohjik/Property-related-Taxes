@@ -428,3 +428,21 @@ describe("감면분을 뺀 ⑤인데 앞 회차가 합산한 더 이전 증여 �
     expect(y.z).toEqual([]);
   });
 });
+
+describe("직전 회차 ⑤에 증여자가 대신 낸 증여세가 들어 있으면 그 금액을 같은 날짜 행으로 안내한다", () => {
+  // 2022 현금 3억 회차 — 대납 가산 60,173,697 → ⑤ 360,173,697 · ⑦ ×20% − 1천만 = 62,034,739
+  const round = { giftDate: "2022-05-10", donor: "father" as const, isHeir: true, giftTaxBase: 360_173_697, computedTax: 62_034_739, giftTaxPaid: 0 };
+  const run = (rows: PriorGift[]) => layers(form(NOW, [cash(1 * EOK)], rows, { priorUsedDeduction: "0" }));
+
+  it("대납 행이 없으면 차단 문구에 대납 안내 · 같은 날짜 행을 넣으면 9,700,000", () => {
+    const rows: PriorGift[] = [{ ...round, giftAmount: 3 * EOK }, ...load([fullFarm()])];
+    const x = run(rows);
+    expect(x.v8).toContain("증여자가 대신 낸 증여세가 들어 있으면 그 금액을 같은 증여일의 사전증여 행");
+    expect(x.z).toEqual([x.v8]);
+    // 4억 6,017만 3,697 − 5천만 → 72,034,739 − §58 62,034,739 = 10,000,000 × 97%
+    const y = run([{ ...round, giftAmount: 60_173_697 }, ...rows]);
+    expect(y.v8).toBeNull();
+    expect(y.z).toEqual([]);
+    expect(y.result.finalTax).toBe(9_700_000);
+  });
+});
