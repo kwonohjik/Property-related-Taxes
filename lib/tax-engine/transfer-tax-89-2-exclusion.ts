@@ -405,11 +405,12 @@ function resolveArticle89Clause2Core(
    * D-41 · Q-17 (b) — **권리 2개 이상**은 주택 수·특수주택 선언과 무관하게 닫는다(사용자 결정 2026-12-31 — 종전 (a)는 특수주택
    * 미선언 2주택만 닫아, 문화유산·이농주택을 선언한 세대와 3주택 세대가 판정 보류 = 비과세로 남았다). 2주택 축 여섯 항
    * (§156의2⑦·⑩·⑪ · §156의3⑤·⑦·⑧)은 모두 「…각각 1개씩 소유하고 있는 1세대」라 권리가 둘 이상이면 성립할 수 없다.
-   * 상속 권리 1 + 상속 외 권리 1(⑦·⑤ 모양)은 아래 상속 권리 축이 따로 판정하므로 닫지 않는다.
+   * 상속 권리 1 + 상속 외 권리 1(⑦·⑤ 모양)도 2주택이면 같다 — ⑦·⑤ 역시 「일반주택·상속 권리·상속 외 권리 각각 1개」이고,
+   * 일시적 2주택을 겹치면 상속 권리를 없는 셈 쳐도 ① + §156의3② 중첩이 남는다(재산세제과-906 · 사용자 결정 2026-12-31).
    */
   const article7LikeRights =
     rights.filter(isHeirInheritedRight).length === 1 && rights.filter((r) => !isHeirInheritedRight(r)).length === 1;
-  const multiRightAxisClosed = rights.length >= 2 && !article7LikeRights;
+  const multiRightAxisClosed = rights.length >= 2;
   const twoHouseAxisClosed =
     input.householdHousingCount === 2 &&
     rights.length === 1 &&
@@ -510,7 +511,7 @@ function resolveArticle89Clause2Core(
    *
    * ⇒ 두 축이 모두 결론난 2권리 세대에는 적용될 예외가 **남지 않는다**.
    */
-  if (isTwoRightShape) {
+  if (isTwoRightShape || (isArticle7Shape && input.householdHousingCount >= 2)) {
     return {
       status: "excluded",
       exclusionLabel: ARTICLE_89_2_GENERAL_EXCLUSION_LABEL,
@@ -518,7 +519,7 @@ function resolveArticle89Clause2Core(
       exclusionReasons: [
         // P-0 — 「1주택과 1권리」를 전제한 항(③·④ 등)은 이 세대에 애초에 해당하지 않으므로 조문으로 가리키지 않는다.
         `조합원입주권·분양권을 ${rights.length}개 보유한 세대입니다 — 1주택과 권리 1개를 전제한 예외와 ` +
-          "특수주택·일반주택·권리를 각각 1개씩 소유한 세대의 예외(상속·문화유산·이농주택)는 해당하지 않고, 권리 2개 이상에 남는 예외(합가 전 보유 구성 · 상속받은 권리)에도 해당하지 않아 1세대1주택 비과세를 적용하지 않습니다.",
+          "특수주택·일반주택·권리를 각각 1개씩 소유한 세대의 예외(상속·문화유산·이농주택)는 해당하지 않고, 권리 2개 이상에 남는 예외(합가 전 보유 구성 · 일반주택 1채와 상속 권리·상속 외 권리)에도 해당하지 않아 1세대1주택 비과세를 적용하지 않습니다.",
       ],
     };
   }
