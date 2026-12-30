@@ -35,7 +35,7 @@ describe("법인전환 합산 안내", () => {
     expect(text(PERIOD)).toContain("재산세제과-725");
     expect(text(PERIOD)).toContain("서면-2015-상속증여-0611");
     expect(text(PERIOD)).toContain("사전-2016-법령해석재산-0600");
-    expect(text(PERIOD)).toContain("별지 제1호서식에도 인쇄");
+    expect(text(PERIOD)).toContain("별지 제1호서식의 「개업연월일」에도 개인사업 시작일");
     expect(text(SHARE)).toContain("서면-2017-법령해석재산-0561");
     expect(text(SHARE)).toContain("그날을 넣지");
     expect(text(PERIOD)).not.toContain(BEFORE_725);

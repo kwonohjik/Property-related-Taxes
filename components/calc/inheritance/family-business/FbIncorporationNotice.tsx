@@ -45,8 +45,8 @@ export function FbIncorporationPeriodNotice({ deathDate }: { deathDate?: string 
         </p>
         <p className="mt-1">{CLOSED_PARALLEL_CASE}</p>
         <p className="mt-1">
-          「개업연월일」은 별지 제1호서식에도 인쇄됩니다. 법인전환한 경우 서식에 어느 날짜를 적는지는 확인하지 못했으니
-          제출 전에 확인하세요(확인 필요).
+          별지 제1호서식의 「개업연월일」에도 개인사업 시작일을 적습니다. 위 「개업연월일」에 넣은 날짜가 서식에 그대로
+          인쇄됩니다.
         </p>
       </CollapsibleHintCard>
     </div>
