@@ -11,6 +11,9 @@
 
 import { computePriorGiftAddition } from "@/lib/tax-engine/gift-tax-filing-form-besshi10";
 import { safeMultiply } from "@/lib/tax-engine/tax-utils";
+import { priorAggregatedValue } from "@/lib/tax-engine/gift-prior-round-rules";
+import { farmlandAggregationExclusionLawRef } from "@/lib/tax-engine/gift-prior-round-rules";
+import type { PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { FilingFormRow } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { PropertyValuationResult } from "@/lib/tax-engine/types/inheritance-gift.types";
@@ -175,3 +178,21 @@ export function buppyo1UnitPriceDiffers(
   const unit = buppyo1UnitPrice(item, vr);
   return qty !== undefined && unit !== undefined && safeMultiply(qty, unit) !== vr.valuatedAmount;
 }
+
+/**
+ * A24 ⑦(= `priorAggregatedValue`, §47② 합산 금액)이 증여 당시 가액보다 작은 §71 감면 농지 행의 표 밖 주석 — 화면·PDF 공용.
+ * ⑦에 무엇을 적는지 말하는 작성방법은 없다. 계 ⑭·⑮와 본문 행 합을 맞추는 합산 금액을 적기로 했다(사용자 결정 2026-12-30).
+ * @param giftDate 금번 증여일 — 조특법 §71 합산 배제 항 번호가 갈린다
+ */
+export function buppyo1PriorExclusionNotes(priorGifts: readonly PriorGift[], giftDate: string | undefined): string[] {
+  const won = (n: number) => n.toLocaleString("ko-KR");
+  return priorGifts.flatMap((pg) => {
+    const value = priorAggregatedValue(pg);
+    if (value >= pg.giftAmount) return [];
+    return [
+      `A24 ${pg.giftDate} 증여분의 ⑦은 가액 ${won(pg.giftAmount)}원에서 감면분 ${won(pg.giftAmount - value)}원을 뺀 ` +
+        `합산 금액 ${won(value)}원입니다(${farmlandAggregationExclusionLawRef(giftDate ?? pg.giftDate)}).`,
+    ];
+  });
+}
+

@@ -95,3 +95,50 @@ describe("[NAV-A24] 부표 1 A24 ⑦ = 앞 회차 과세가액(인수 채무 차
     expect(a24[0].split("|")[8]).toBe("100,000,000");
   });
 });
+
+/**
+ * §71 감면 농지 사전증여 — A24 ⑦은 §47② 합산 금액(과세부분)이고, 증여 당시 가액과 감면분은 표 밖 주석에 남긴다
+ * (작성방법에 지시 없음 · 사용자 결정 2026-12-30). Pre-Do: A24 ⑦ 1,000,000,000 · ⑭ 487,179,488.
+ */
+describe("[FARM-A24] 감면 농지 사전증여 — 본문 A24 ⑦ = 합산 금액 · 표 밖 주석", () => {
+  const farm: PriorGift = {
+    giftDate: "2024-03-01", donor: "father", isHeir: true, giftAmount: 10 * EOK, giftTaxBase: 850_000_000, computedTax: 195_000_000, giftTaxPaid: 0,
+    farmlandReductionApplied: true, farmlandReductionAmount: EOK, farmlandTaxablePortion: 487_179_488,
+  };
+  const now = { ...form("2025-05-10", [{ ...cash, marketValue: EOK }], [farm]), priorUsedMarriageBirthDeduction: "100000000" } as FormState;
+  const res = calcGiftTax(buildGiftTaxInput(now));
+  const farmProps = {
+    valuationResults: res.valuationResults,
+    estateItems: now.giftItems,
+    grossGiftValue: res.grossGiftValue,
+    exemptAmount: res.exemptAmount,
+    aggregatedGiftValue: res.aggregatedGiftValue,
+    besshi10Rows: res.besshi10Rows,
+    priorGifts: [farm],
+    giftDate: "2025-05-10",
+    currentDonor: "father" as const,
+  };
+  const note = "가액 1,000,000,000원에서 감면분 512,820,512원을 뺀 합산 금액 487,179,488원";
+
+  it("화면: A24 ⑦ 487,179,488 · ⑮ 587,179,488(행 합과 같다) · 주석", () => {
+    render(<GiftTaxValuationFormTable {...farmProps} />);
+    expect(within(screen.getByTestId("row-data-2")).getByTestId("col-amount").textContent).toBe("487,179,488");
+    expect(screen.getByTestId("row-14-add").textContent).toBe("487,179,488");
+    expect(screen.getByTestId("row-15-sum").textContent).toBe("587,179,488");
+    expect(screen.getByTestId("buppyo1-prior-exclusion-note").textContent).toContain(note);
+    expect(screen.getByTestId("buppyo1-prior-exclusion-note").textContent).toContain("조특법 §71 ⑦");
+  });
+
+  it("PDF: 같은 ⑦과 각주", () => {
+    const page = <GiftValuationFormPdfPage {...farmProps} />;
+    const a24 = pdfRows(page).filter((x) => x.startsWith("A24|"));
+    expect(a24[0].split("|")[8]).toBe("487,179,488");
+    expect(JSON.stringify(GiftValuationFormPdfPage(farmProps), (k, v) => (k === "_owner" ? undefined : v))).toContain("512,820,512");
+  });
+
+  it("감면이 없는 행은 주석이 없다", () => {
+    render(<GiftTaxValuationFormTable {...props} />);
+    expect(screen.queryByTestId("buppyo1-prior-exclusion-note")).toBeNull();
+  });
+});
+
