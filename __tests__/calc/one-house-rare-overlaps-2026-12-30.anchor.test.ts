@@ -330,3 +330,17 @@ describe("권리 2개 이상 × 특수주택(Q-17 (b))", () => {
     }
   });
 });
+
+describe("상속 입주권 1 + 상속 외 분양권 1", () => {
+  const inherit = right("I", "2021-07-15", "2020-08-15", "original_house", {
+    isInherited: true, inheritedDate: "2021-07-15", decedentSameHouseholdAtInheritance: false, decedentHouseholdSeparate: true,
+  });
+  const presale: Row = { id: "p1", type: "presale_right", region: "non_capital", rightValue: "300000000", acquisitionDate: "2022-03-15" };
+  const facts = (houses: Row[]): Facts => ({ acquired: "2019-02-15", sold: "2023-05-15", houses, rights: [inherit, presale] });
+  it("일시적 2주택이어도 2주택이면 과세 — 보류로 비과세하지 않는다 · 1주택이면 §156의2⑦ 비과세", async () => {
+    const two = await judge(facts([house("B", "2021-03-15")]));
+    expect(two.exempt).toBe(false);
+    expect(two.undetermined.filter((id) => id.startsWith("89-2-open:"))).toEqual([]);
+    expect((await judge(facts([]))).exempt).toBe(true);
+  });
+});
