@@ -126,7 +126,7 @@ export interface Buppyo2ItemRow {
   quantityOrArea: number | null;
   unitPrice: number | null;
   valuatedAmount: number;
-  valuationMethodCode: string; // 01~08
+  valuationMethodCode: string; // 01~08, 추정상속 행은 ""
 }
 
 /** 계 (12행) */
@@ -354,13 +354,14 @@ export function buildBuppyo2Data(
     if (presumedAmount > 0) {
       itemRows.push({
         kindCode: "A13", // 상속개시 전 처분재산등 (§15 추정상속재산)
-        typeCode: "12", // 기타재산 (D-1 — 양식 뒷면 코드표 확인 전 placeholder)
+        // ⑩·⑯ 빈칸(부표 1과 같다) — 여러 구분을 합친 금액이라 재산종류·평가방법을 정할 수 없고, 추정상속 행의 코드를 정한 작성방법도 없다
+        typeCode: "",
         locationOrName: "추정상속재산",
         isOverseasAsset: false,
         quantityOrArea: null,
         unitPrice: null,
         valuatedAmount: presumedAmount,
-        valuationMethodCode: "08", // D-2 — 코드표 확인 전 placeholder
+        valuationMethodCode: "",
       });
     }
 
@@ -415,8 +416,11 @@ export function buildBuppyo2Data(
       : "⑥ 법정상속재산가액은 상속세 과세가액에 ⑤ 지분율을 곱한 금액입니다.",
     "⑦ 실제상속지분율은 ⑧ 실제상속재산가액을 상속인들의 ⑧ 합계로 나눈 비율입니다.",
     ...(usedLegalShareFallback ? ["협의분할 미입력 자산은 명세(나)에서 생략되며, 계 합계에는 법정상속분 기준으로 포함됩니다."] : []),
-    ...(sheets.some((d) => d.itemRows.some((r) => r.typeCode === ""))
+    ...(sheets.some((d) => d.itemRows.some((r) => r.typeCode === "" && r.kindCode !== "A13"))
       ? ["주택·상업용 건물의 ⑩ 재산종류코드는 구분(개별주택 04·공동주택 05·오피스텔·상업용건물 06·일반건물 07)을 입력받지 않아 비웠습니다. 인쇄 후 작성합니다."]
+      : []),
+    ...(sheets.some((d) => d.itemRows.some((r) => r.kindCode === "A13"))
+      ? ["추정상속재산 행의 ⑩ 재산종류코드와 ⑯ 평가기준코드는 비웠습니다. 인쇄 후 작성합니다."]
       : []),
   ];
   return sheets.map((d) => ({
