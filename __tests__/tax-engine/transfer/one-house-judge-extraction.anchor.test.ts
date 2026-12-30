@@ -129,6 +129,8 @@ const JUDGE_INPUT_KEYS = [
   "transferType",
   // 부담부증여 수증자의 세대 echo — §155④⑤ 의제 게이트(`donee-household.ts`)
   "doneeHousehold",
+  // §155⑳ 불성립 표식 — §156의2⑤ 대체주택 술어가 읽는다(엔진이 채운다 · STEP 0.96)
+  "rentalResidenceUnmet",
 ] as const;
 
 const _frozenKeyGuards: [

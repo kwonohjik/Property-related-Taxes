@@ -1964,6 +1964,11 @@ export interface TransferTaxInput {
    */
   rentalHousingException?: import("../transfer-tax/rental-housing-exception/types").RentalHousingExceptionInput;
   /**
+   * 엔진 내부 표식 — §155⑳ 장기임대주택을 선언했는데 ⑳이 불성립이다(호별·거주 요건 또는 세대 구성). STEP 0.96(`restoreRentalUnitsToHouseCount`)이
+   * 싣고 §156의2⑤ 대체주택 술어(`one-house/replacement-house.ts`)가 읽는다. API로 받지 않는다.
+   */
+  rentalResidenceUnmet?: boolean;
+  /**
    * 엔진 내부 표식 — §155④⑤ × ⑳ 합가 상대 쪽 임대 1채를 빼고 합가 의제로 판정한다(`one-house/merge-rental-carveout.ts`).
    * `withMergeRentalCarveout`만 싣는다. API로 받지 않는다. 임대가 명부 밖이면 `rentalRowId`가 없다.
    */

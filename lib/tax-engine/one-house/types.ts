@@ -102,6 +102,7 @@ export type OneHouseJudgeInput = Pick<
   | "doneeHousehold"
   // 혼인합가 1199(양쪽 2주택 이상) — 명부 밖 장기임대주택의 혼인 전 보유자(`rentalUnits[].mergeOrigin`)
   | "rentalHousingException"
+  | "rentalResidenceUnmet"
   | "replacementHouse"
   | "rightThreeYearException"
   | "mergedHouseholdFirstHouse"
@@ -237,6 +238,8 @@ export type OneHouseFacts = {
   doneeHousehold?: TransferTaxInput["doneeHousehold"];
   /** 혼인합가 1199 — 명부 밖 장기임대주택의 혼인 전 보유자(`merge-composition.ts` `marriageRentalSidesOf`). */
   rentalHousingException?: TransferTaxInput["rentalHousingException"];
+  /** ⚠️ 사용자 입력이 아니다 — §155⑳ 불성립 표식(STEP 0.96). */
+  rentalResidenceUnmet?: boolean;
   replacementHouse?: TransferTaxInput["replacementHouse"];
   rightThreeYearException?: TransferTaxInput["rightThreeYearException"];
   mergedHouseholdFirstHouse?: TransferTaxInput["mergedHouseholdFirstHouse"];

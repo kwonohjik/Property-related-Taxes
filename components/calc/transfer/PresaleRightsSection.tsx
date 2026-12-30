@@ -452,6 +452,11 @@ export function PresaleRightsSection({
                     checked={r.decedentOwnedHouseAtDeath ?? false}
                     onCheckedChange={(v) => update(r.id, { decedentOwnedHouseAtDeath: v })}
                     title="피상속인이 상속개시 당시 주택을 보유"
+                    description={
+                      r.type === "redevelopment_right"
+                        ? "상속받은 주택이 나중에 입주권으로 바뀐 경우에도 켜세요. 관리처분계획 인가일이 상속개시일 뒤면 상속주택 특례(시행령 §155②)로 판정합니다."
+                        : undefined
+                    }
                   />
                   <ToggleCard
                     variant="chip"

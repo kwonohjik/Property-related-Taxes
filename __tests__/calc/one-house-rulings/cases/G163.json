@@ -166,12 +166,10 @@
     },
     "expected": {
       "isExempt": false,
-      "undetermined": [
-        "89-2-merged-household-composition-undeclared"
-      ]
+      "undetermined": false
     },
     "bucket": "match",
-    "note": "match(음성 짝). 분양권 취득이 나중 취득 주택 취득 후 1년 미만이라 7572 경로가 서지 않는다 — 구성 미선택은 불성립 + 확인 필요(중립 고지), 과세."
+    "note": "match(음성 짝). 분양권 취득이 나중 취득 주택 취득 후 1년 미만이라 7572 경로가 서지 않고, 혼인 뒤 취득한 분양권이라 §156의2⑨도 적용하지 않는다(사전-2018-법령해석재산-0678) — 구성을 물을 자리가 없어 확인 필요 없이 과세."
   },
   {
     "id": "N-G163-blank-right-before-marriage",

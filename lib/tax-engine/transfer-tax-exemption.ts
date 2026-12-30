@@ -18,6 +18,8 @@ import { article89Clause2PostManagementNotice } from "./transfer-tax-89-2-conseq
 import { article89ExceptionApplied } from "./transfer-tax-89-2-consequences";
 import { meetsReplacementHouse, replacementNonHouseOriginUndetermined } from "./one-house/replacement-house";
 import { replacementSmallProjectUndetermined } from "./one-house/replacement-house";
+import { replacementHouseOverlapException, replacementSpecialHouseUndetermined } from "./one-house/replacement-house";
+import { replacementInventoryHouseUndetermined } from "./one-house/replacement-house";
 import { buildEraNoticeRelevance } from "./one-house/era-notice-relevance";
 import { returnToFarmPostManagementNotice } from "./one-house/rural-return-to-farm-facts";
 import { resolveHighValueHouseThreshold } from "./one-house/threshold";
@@ -242,6 +244,8 @@ export function checkExemption(
       ...mergePredecessorUndetermined(input, appliedExceptions, settled),
       ...replacementNonHouseOriginUndetermined(input, appliedExceptions, settled),
       ...replacementSmallProjectUndetermined(input, appliedExceptions, settled),
+      ...replacementSpecialHouseUndetermined(input, appliedExceptions, settled),
+      ...replacementInventoryHouseUndetermined(input, settled, (i) => verdictKey(i) !== "false|false"),
     ],
     unmetExceptions,
     // OH-22 — §154⑤ 단서 재기산 판정 echo(구간 안 1주택 · 이력 입력 시). 결과 카드·계산기 안내가 같은 문장을 쓴다.
@@ -374,6 +378,15 @@ function checkExemptionCore(
           legalBasis: TRANSFER.REPLACEMENT_HOUSE_156_2_5,
         },
       ];
+      // 농어촌주택·국가유산주택을 함께 보유한 세대(재산세제과-1470 · §156의2⑩⑪) — 겹친 특례도 근거로 싣는다.
+      const overlap = replacementHouseOverlapException(input);
+      if (overlap) exceptions.push(overlap);
+      const overlapLabel =
+        overlap === undefined
+          ? ""
+          : input.ruralHouse && overlap.id.startsWith("155-7-rural:")
+            ? ` · §155⑦${RURAL_HOUSE_LABEL[input.ruralHouse.kind]} 농어촌주택 제외`
+            : ` · ${shortArticle(TRANSFER.CULTURAL_HERITAGE_HOUSE)} 문화유산 주택 제외`;
       // 「소득세법 시행령」 §159의4 괄호 「제156조의2 … 에 따라 1세대 1주택으로 보는 주택을 포함」 — §156의2⑤ 대체주택은
       // 「1세대1주택으로 보아 제154조제1항을 적용」하는 주택이라 표2 대상 「1주택」에 든다. 신축주택 완성 후(⑤3호 3년 이내)
       // 세대 2주택으로 양도해도 이 echo로 장특 표2 게이트(`isOneHouseForTable2`)가 열린다(S08-4). 거주 2년 요건은 별개로 남는다.
@@ -382,7 +395,7 @@ function checkExemptionCore(
         return {
           isExempt: true,
           isPartialExempt: false,
-          exemptReason: `대체주택 특례 비과세 (${REPLACEMENT_HOUSE_SHORT})`,
+          exemptReason: `대체주택 특례 비과세 (${REPLACEMENT_HOUSE_SHORT}${overlapLabel})`,
           deemedOneHouseBy155: true,
           appliedExceptions: exceptions,
         };
@@ -390,7 +403,7 @@ function checkExemptionCore(
       return {
         isExempt: false,
         isPartialExempt: true,
-        exemptReason: `대체주택 특례 고가주택 (${REPLACEMENT_HOUSE_SHORT})`,
+        exemptReason: `대체주택 특례 고가주택 (${REPLACEMENT_HOUSE_SHORT}${overlapLabel})`,
         deemedOneHouseBy155: true,
         appliedExceptions: exceptions,
       };

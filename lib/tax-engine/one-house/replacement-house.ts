@@ -24,6 +24,15 @@
  * 명부가 없는 입력(계산기 스칼라)은 제외 뒤 주택 수 3 이상이면 막는다 — 대체주택 + 재개발 대상 주택 + 1채 이상 더 있다는 뜻이라
  * 어느 쪽이든 양도일 현재 3주택이다(2주택은 대상 주택이 입주권인지 일반주택인지 알 수 없어 막지 않는다).
  *
+ * **§155 특례 주택과의 겹침(2026-12-30)** — 아래 한 채는 「1주택」을 세는 데서 뺀다(취득 당시 · 양도일 현재 모두).
+ *   · §155⑦ 농어촌주택 — 기획재정부 재산세제과-1470(2024.12.30.) · 서면-2024-부동산-0186(신축주택 완성 뒤 양도)
+ *   · §155⑥1호 국가유산주택 · §155⑦2호 이농주택 — §156의2⑩·⑪이 「제3항 내지 제5항의 규정을 적용한다」(입주권 상태)
+ *   · §155② 상속주택 — §156의2⑦. 후단의 「상속개시 당시 보유한 주택」 한정은 ③·④만 걸린다. 완성 뒤는 재산세과-2969
+ *   국가유산주택 · 상속개시 뒤 취득한 대체주택의 **완성 뒤** 양도는 직접 해석이 없어 적용하고 확인 필요를 알린다
+ *   (`replacementSpecialHouseUndetermined`). 특례가 둘 이상 더 겹치면 빼지 않는다(특례 3중첩 — 사전-2024-법규재산-0709).
+ * **§155⑳ 장기임대주택** — 두 특례의 요건을 모두 갖춰야 한다(서면-2015-부동산-22331 · 서면-2018-부동산-3778 ·
+ *   사전-2022-법규재산-0399). ⑳이 불성립이면(`rentalResidenceUnmet`) ⑤도 성립하지 않는다.
+ *
  * 🔑 판정 메뉴·계산기의 비과세 분기(`checkExemption` E-5)와 §89② 배제의 예외(`resolveArticle89Clause2`)가
  *    **같은 술어**를 쓴다. 종전에는 §89②가 선언만 보고 예외를 인정해, E-5 요건이 깨지면 입주권이 주택 수에서
  *    빠진 채 일반 1주택 비과세가 났다(M6 — 평가셋 N-G125).
@@ -32,6 +41,9 @@ import { isWithinDeadline } from "../civil-period";
 import { resolve1562DeadlineYears } from "../data/article-156-2-completion-era";
 import { SMALL_HOUSING_PROJECTS_INTRODUCED, SMALL_HOUSING_PROJECTS_RIGHT_START } from "../data/article-156-2-completion-era";
 import { isHeirInheritedHouse, isHeirInheritedRight } from "../transfer-inheritance-exclusion";
+import { isSecondClausePoolHouse, passesHouseholdGate, passesRankingGate } from "../transfer-inheritance-exclusion";
+import { culturalHeritageFactFailures } from "../transfer-tax-special-house-gates";
+import { qualifiesRuralHouse, RURAL_HOUSE_LABEL } from "../transfer-tax-exemption-special-houses";
 import { TRANSFER } from "../legal-codes";
 import { acquiredOnForMerge } from "./merge-composition";
 import type { TransferTaxInput } from "../types/transfer.types";
@@ -42,7 +54,18 @@ export type ReplacementHouseInput = Pick<
   "acquisitionDate" | "transferDate" | "replacementHouse" | "houses" | "presaleRights" | "sellingHouseId"
 > &
   // 양도일 현재 구성(S01-1) — 엔진 경로는 항상 채우고, 명부·주택 수가 없는 부분 입력은 막지 않는다.
-  Partial<Pick<TransferTaxInput, "householdHousingCount" | "knownHouseExclusionHouseIds">>;
+  Partial<
+    Pick<
+      TransferTaxInput,
+      | "householdHousingCount"
+      | "knownHouseExclusionHouseIds"
+      | "inheritedHouseExclusionCount"
+      | "ruralHouse"
+      | "culturalHeritageHouse"
+      | "culturalHeritageHouseId"
+      | "rentalResidenceUnmet"
+    >
+  >;
 
 type RosterHouse = NonNullable<ReplacementHouseInput["houses"]>[number];
 
@@ -52,12 +75,47 @@ type RosterHouse = NonNullable<ReplacementHouseInput["houses"]>[number];
  */
 const acquiredOn: (h: RosterHouse) => Date = acquiredOnForMerge;
 
-/** 대체주택 취득 당시 세대가 보유한 재개발·재건축 대상(명부 주택 + 조합원입주권) 수 — 상속주택 제외 */
+/** ⑤와 겹쳐 「1주택」에서 빼는 §155 특례 주택 한 채. `rowId`가 없으면 명부 행에 연결되지 않은 선언이다. */
+export type ReplacementSpecialHouse = { kind: "cultural_heritage" | "rural" | "inherited"; rowId?: string };
+
+/**
+ * ⑤와 겹쳐 인정하는 §155 특례 주택 — 정확히 한 채일 때만(머리 주석 「§155 특례 주택과의 겹침」).
+ * 주택 수에서 이미 빠진 상속주택(§155②③)이 있으면 그것이 겹치는 특례 하나라, 다른 특례 주택은 더 빼지 않는다.
+ */
+export function replacementHouseSpecialHouse(input: ReplacementHouseInput): ReplacementSpecialHouse | undefined {
+  if ((input.inheritedHouseExclusionCount ?? 0) > 0) return undefined;
+  const found: ReplacementSpecialHouse[] = [];
+  if (input.culturalHeritageHouse === true && culturalHeritageFactFailures(input).length === 0) {
+    found.push({ kind: "cultural_heritage", ...(input.culturalHeritageHouseId ? { rowId: input.culturalHeritageHouseId } : {}) });
+  }
+  // 요건은 ⑦ 단독과 같은 술어로 본다 — 「각각 1개씩」은 대체주택·재건축 대상을 뺀 2주택 기준이다.
+  if (input.ruralHouse && qualifiesRuralHouse({ ...input, householdHousingCount: 2 })) {
+    found.push({ kind: "rural", ...(input.ruralHouse.houseId ? { rowId: input.ruralHouse.houseId } : {}) });
+  }
+  // §156의2⑦1호 상속주택 — 대체주택을 상속개시 뒤에 취득해 §155②로는 빠지지 않은 행. 농어촌주택으로도 선언한 행은 한 번만 센다.
+  const excluded = new Set(input.knownHouseExclusionHouseIds ?? []);
+  for (const h of input.houses ?? []) {
+    if (h.id === input.sellingHouseId || excluded.has(h.id) || found.some((f) => f.rowId === h.id)) continue;
+    if (isHeirInheritedHouse(h) && isSecondClausePoolHouse(h) && passesHouseholdGate(h) && passesRankingGate(h)) {
+      found.push({ kind: "inherited", rowId: h.id });
+    }
+  }
+  return found.length === 1 ? found[0] : undefined;
+}
+
+/** 대체주택 취득 당시 보유한 명부 주택 중 재개발·재건축 대상으로 세는 행 — 상속주택과 겹쳐 인정한 특례 주택은 뺀다 */
+export function replacementHouseTargetRows(input: ReplacementHouseInput): RosterHouse[] {
+  const acq = input.acquisitionDate.getTime();
+  const special = replacementHouseSpecialHouse(input)?.rowId;
+  return (input.houses ?? []).filter(
+    (h) => h.id !== input.sellingHouseId && h.id !== special && !isHeirInheritedHouse(h) && acquiredOn(h).getTime() < acq,
+  );
+}
+
+/** 대체주택 취득 당시 세대가 보유한 재개발·재건축 대상(명부 주택 + 조합원입주권) 수 — 상속주택 · 겹쳐 인정한 특례 주택 제외 */
 export function replacementHouseHeldUnits(input: ReplacementHouseInput): number {
   const acq = input.acquisitionDate.getTime();
-  const houses = (input.houses ?? []).filter(
-    (h) => h.id !== input.sellingHouseId && !isHeirInheritedHouse(h) && acquiredOn(h).getTime() < acq,
-  ).length;
+  const houses = replacementHouseTargetRows(input).length;
   const rights = (input.presaleRights ?? []).filter(
     (r) => r.type === "redevelopment_right" && r.acquisitionDate.getTime() < acq,
   ).length;
@@ -75,6 +133,8 @@ export function replacementHouseHeldAfterAcquisitionUnits(input: ReplacementHous
   const acq = input.acquisitionDate.getTime();
   const transfer = input.transferDate.getTime();
   const excluded = new Set(input.knownHouseExclusionHouseIds ?? []);
+  const special = replacementHouseSpecialHouse(input)?.rowId;
+  if (special) excluded.add(special);
   const heldAfter = (d: Date) => d.getTime() >= acq && d.getTime() < transfer;
   const houses = (input.houses ?? []).filter(
     (h) =>
@@ -201,10 +261,81 @@ export function replacementSmallProjectUndetermined(
   ];
 }
 
+/** ⑤로 비과세가 섰을 때 「적용된 특례」에 함께 싣는 겹친 특례 — id는 그 특례 단독 경로와 같다. */
+export function replacementHouseOverlapException(input: ReplacementHouseInput): OneHouseAppliedException | undefined {
+  const special = replacementHouseSpecialHouse(input);
+  if (special?.kind === "cultural_heritage") {
+    return { id: "155-6-1ho-cultural-heritage", label: "문화유산 주택", legalBasis: TRANSFER.CULTURAL_HERITAGE_HOUSE };
+  }
+  if (special?.kind === "rural" && input.ruralHouse) {
+    const kind = input.ruralHouse.kind;
+    return { id: `155-7-rural:${kind}`, label: `농어촌주택 (${RURAL_HOUSE_LABEL[kind]})`, legalBasis: `${TRANSFER.TEMPORARY_TWO_HOUSE}⑦` };
+  }
+  return undefined;
+}
+
+export const REPLACEMENT_SPECIAL_HOUSE_COMPLETED_ID = "156-2-5-special-house-completed-unverified";
+
+/**
+ * 신축주택이 **완성된 뒤** 대체주택을 양도했고 국가유산주택·상속주택을 빼야 비과세인 경우 — 조문(§156의2⑦·⑩)은 조합원입주권을 보유한 세대를
+ * 말하고, 완성 뒤를 인정한 회신은 농어촌주택(0186)과 상속주택의 2008년 회신(2969)뿐이다. 결론은 두고 확인 필요만 알린다.
+ */
+export function replacementSpecialHouseUndetermined(
+  input: ReplacementHouseInput,
+  appliedExceptions: readonly OneHouseAppliedException[],
+  settled: boolean,
+): OneHouseUndetermined[] {
+  if (!settled || !appliedExceptions.some((e) => e.id === "156-2-5-replacement-house")) return [];
+  const special = replacementHouseSpecialHouse(input);
+  if (!special || special.kind === "rural") return [];
+  const targetIsRight = (input.presaleRights ?? []).some(
+    (r) => r.type === "redevelopment_right" && r.acquisitionDate.getTime() < input.acquisitionDate.getTime(),
+  );
+  if (targetIsRight) return [];
+  const name = special.kind === "cultural_heritage" ? "국가유산주택" : "대체주택보다 먼저 상속받은 주택";
+  const clause = special.kind === "cultural_heritage" ? "⑩" : "⑦";
+  return [
+    {
+      id: REPLACEMENT_SPECIAL_HOUSE_COMPLETED_ID,
+      reason:
+        `${name}을 주택 수에서 빼고 대체주택 특례(${TRANSFER.REPLACEMENT_HOUSE_156_2_5})를 적용했습니다. 재개발·재건축 주택이 완성되기 전이면 ` +
+        `${TRANSFER.RIGHT_ONE_HOUSE_SPECIAL}${clause}이 정하지만, 완성된 뒤에 대체주택을 양도한 경우를 현행 규정으로 직접 다룬 해석은 확인하지 못했습니다 — 확인이 필요합니다.`,
+    },
+  ];
+}
+
+export const REPLACEMENT_INVENTORY_HOUSE_ID = "156-2-5-inventory-house-unverified";
+
+/**
+ * 재고주택(집행기준 89-154-5)만 아니면 ⑤가 섰을 세대 — 재고주택은 1세대1주택 비과세의 주택 수에서 빼지만, ⑤의 「1주택을 소유한 1세대」에도
+ * 빼는지 다룬 해석이 없다. 과세 결론은 두고 결론을 가를 때만 확인 필요를 알린다(사용자 결정 2026-12-30).
+ */
+export function replacementInventoryHouseUndetermined<T extends ReplacementHouseInput>(
+  input: T,
+  settled: boolean,
+  /** 재고주택 행을 뺀 입력이면 비과세·부분 비과세인가 — `checkExemption`의 반사실 판정(미등기 등 다른 사유의 과세에는 알리지 않는다) */
+  wouldPass: (without: T) => boolean,
+): OneHouseUndetermined[] {
+  if (settled || !input.replacementHouse) return [];
+  const without = (input.houses ?? []).filter((h) => h.isInventoryHouse !== true || h.id === input.sellingHouseId);
+  if (without.length === (input.houses ?? []).length) return [];
+  if (meetsReplacementHouse(input) || !meetsReplacementHouse({ ...input, houses: without }) || !wouldPass({ ...input, houses: without })) return [];
+  return [
+    {
+      id: REPLACEMENT_INVENTORY_HOUSE_ID,
+      reason:
+        `재고주택을 보유한 세대라 대체주택 특례(${TRANSFER.REPLACEMENT_HOUSE_156_2_5})를 적용하지 않았습니다. 재고주택은 1세대1주택 비과세 판정의 주택 수에서 빼지만, ` +
+        "대체주택 특례의 「1주택을 소유한 1세대」를 판정할 때도 빼는지 다룬 해석은 확인하지 못했습니다 — 확인이 필요합니다.",
+    },
+  ];
+}
+
 /** §156의2⑤ 요건을 모두 갖췄는가 — 선언이 없으면 false */
 export function meetsReplacementHouse(input: ReplacementHouseInput): boolean {
   const rh = input.replacementHouse;
   if (!rh) return false;
+  // §155⑳ 장기임대주택을 보유했는데 ⑳이 불성립이면 두 특례를 함께 갖추지 못했다(22331 · 3778 · 0399).
+  if (input.rentalResidenceUnmet === true) return false;
   const meetsAcquisition =
     input.acquisitionDate >= rh.businessApprovalDate && Math.floor(rh.replacementResidenceMonths / 12) >= 1;
   // 3호 「완성되기 전 또는 완성된 후 N년 이내」 — 전단은 완성 전 양도 **선언**이면 완성일 비교가 없다(S15-4). 완성일도 선언도 없으면 불성립.
@@ -214,14 +345,15 @@ export function meetsReplacementHouse(input: ReplacementHouseInput): boolean {
       (input.transferDate < rh.completionDate ||
         isWithinDeadline(rh.completionDate, resolve1562DeadlineYears(input.transferDate), input.transferDate)));
   // 명부가 없는 입력(계산기 — 주택 수만 입력)은 0이다. 2개 이상이 **보일 때만** 막는다.
-  // S01-1 — 양도일 현재 구성: 대체주택 뒤 취득분이 있거나 제외 뒤 주택 수가 3 이상이면 막는다.
+  // S01-1 — 양도일 현재 구성: 대체주택 뒤 취득분이 있거나 제외 뒤 주택 수가 3 이상이면 막는다. 겹쳐 인정한 특례 주택은 그 수에 들어 있어 한 채를 더 준다.
+  const maxCount = replacementHouseSpecialHouse(input) ? 3 : 2;
   return (
     meetsAcquisition &&
     meetsTransferTiming &&
     rh.willResideNewHouse === true &&
     replacementHouseHeldUnits(input) <= 1 &&
     replacementHouseHeldAfterAcquisitionUnits(input) === 0 &&
-    (input.householdHousingCount ?? 0) < 3 &&
+    (input.householdHousingCount ?? 0) <= maxCount &&
     replacementHouseOriginBlock(input) === undefined
   );
 }

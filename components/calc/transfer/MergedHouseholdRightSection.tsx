@@ -109,7 +109,8 @@ export function MergedHouseholdRightSection({ form, onChange }: Props) {
       <p className="text-xs leading-relaxed text-violet-900 dark:text-violet-200">
         합가 후 <b>{mergeYears} 이내에 먼저 양도하는 주택</b>이 아래 어느 하나에 해당하면 1세대1주택으로
         봅니다. 이 예외는 <b>1주택과 2조합원입주권</b>처럼 권리가 둘인 세대도 조문이 명문으로
-        열거합니다.
+        열거합니다. 합친 날 <b>뒤에 취득한</b> 입주권·분양권이 있거나, 합친 뒤에 주택 1채가 입주권 2개로 바뀌었으면
+        적용하지 않습니다.
       </p>
 
       {ownsMergeDateInputs && (

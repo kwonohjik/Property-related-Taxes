@@ -78,7 +78,7 @@ import type { TransferTaxInput } from "./types/transfer.types";
 import { ARTICLE_89_2_GENERAL_EXCLUSION_LABEL } from "./transfer-tax-89-2-right-timing-core";
 import type { PresaleRight } from "./types/multi-house-surcharge.types";
 import { isWithinDeadline } from "./civil-period";
-import { TRANSFER } from "./legal-codes";
+import { INHERITED_HOUSE, TRANSFER } from "./legal-codes";
 import { meetsReplacementHouse, replacementHouseOriginBlock } from "./one-house/replacement-house";
 import { resolveRedevelopmentRightTiming } from "./one-house/original-member-right";
 import {
@@ -91,12 +91,13 @@ import {
   waivesPriorHouseOneYearGap,
   type ResidenceReqInput,
 } from "./transfer-tax-exemption-requirements";
-import { resolveMarriageThenPresaleRight, resolveMergedHouseholdVerdict } from "./transfer-tax-89-2-merged-household";
+import { resolveMergeThenPresaleRight, resolveMergedHouseholdVerdict } from "./transfer-tax-89-2-merged-household";
 import {
   hasInheritedHouseOtherThanSelling,
   inheritedHousesHeldVerdict,
   coInheritedMinorityReadingNote,
   qualifyInheritedRight,
+  wasHouseAtInheritance,
   withClause2TraceNotes,
   type Article89Clause2Trace,
 } from "./transfer-tax-89-2-inherited-right";
@@ -238,6 +239,8 @@ export type Article89Clause2Input = Pick<
   | "parentalCareMerge"
   | "ruralHouse"
   | "replacementHouse"
+  | "rentalResidenceUnmet"
+  | "inheritedHouseExclusionCount"
   | "rightThreeYearException"
   | "inheritedRightChoiceWhenBothHeld"
   | "generalHouseGiftedFromDecedentWithin2yr"
@@ -354,7 +357,7 @@ function resolveArticle89Clause2Core(
    * ⑧은 「이를 1세대1주택으로 **보아** 제154조제1항을 적용한다」 = **직접 의제**다 ⇒ 충족하면
    * 타이밍(③④) 판정 없이 그 자체로 예외가 성립한다.
    */
-  const mergeVerdict = resolveMergedHouseholdVerdict(input);
+  const mergeVerdict = resolveMergedHouseholdVerdict(input, rights);
   if (mergeVerdict.status === "met") {
     // 분양권만 있는 세대는 §156의3⑥이 ⑧·⑨에 위임한다 — 그 경유를 `viaArticle`로 밝힌다(준용 표기 규약).
     const presaleOnly = rights.every((r) => r.type === "presale_right");
@@ -374,9 +377,9 @@ function resolveArticle89Clause2Core(
   // 구성 미선언 — 불성립 + 확인 필요(결정 #7). 최종 결과가 배제일 때만 래퍼가 `undeclaredMergeArticles`로 옮긴다.
   if (mergeVerdict.status === "undeclared") trace.mergeUndeclared = mergeVerdict.articles;
 
-  // 혼인 후 분양권 취득(서면-2021-부동산-7572) — 합가 전 보유 구성 선언과 무관하게 명부 날짜로 판정한다(결정 #7 하위 1).
-  const marriageThenPresale = resolveMarriageThenPresaleRight(input, rights);
-  if (marriageThenPresale) return marriageThenPresale;
+  // 합친 뒤 분양권 취득(혼인 서면-2021-부동산-7572 · 동거봉양 서면-2021-부동산-5364) — 합가 전 보유 구성 선언과 무관하게 명부 날짜로 판정한다(결정 #7 하위 1).
+  const mergeThenPresale = resolveMergeThenPresaleRight(input, rights);
+  if (mergeThenPresale) return mergeThenPresale;
 
   /**
    * 2주택 축 — §156의2⑦·⑩·⑪ · §156의3⑤·⑦·⑧ (Phase 5).
@@ -390,7 +393,8 @@ function resolveArticle89Clause2Core(
    * 두 사실 모두 명부 행에 선언 칸이 있으므로 미선언은 사실의 표시이고(위 「있는데 선언하지 않았다 ⇒ 미해당
    * 확정」과 같은 규약), 상속받은 주택(⑦1호)은 §155②③ 제외가 count를 먼저 줄여 여기 오지 않는다.
    * 일시적 2주택(§155①)과 §156의2③·§156의3②의 중첩은 국세청이 부인했다(해석례 평가셋 `E011-era`·`E011-era-2`).
-   * 3주택 이상은 「각각 1개씩」을 벗어나 입력 경로가 없으므로 종전대로 판정 불가로 둔다.
+   * 3주택 이상 + 권리 1개는 여섯 항이 모두 「각각 1개씩」이라 특수주택을 선언했어도 성립할 수 없다 — 배제로 닫는다(사용자 결정 2026-12-30).
+   * 권리가 2개 이상인 3주택은 종전 결정(Q-17 (a))대로 판정 보류다.
    * 🔑 농어촌주택을 **선언했는데** ⑪(이농)이 아닌 경우(상속·귀농)는 닫지 않는다 — 결정 범위가 「선언 없음」이다.
    */
   // NH-12 · V-14 — 이미 주택 수에서 빠진 행의 선언은 「선언 없음」과 같다(위 `resolveTwoHouseSpecialArticle`이 쓰지 않은 선언).
@@ -411,7 +415,8 @@ function resolveArticle89Clause2Core(
     twoHouseVia === undefined &&
     !heritageDeclared &&
     !ruralDeclared;
-  if (input.householdHousingCount >= 2 && twoHouseVia === undefined && !twoHouseAxisClosed) {
+  const threeHouseAxisClosed = input.householdHousingCount >= 3 && rights.length === 1;
+  if (input.householdHousingCount >= 2 && twoHouseVia === undefined && !twoHouseAxisClosed && !threeHouseAxisClosed) {
     open.push(...openArticlesForTwoHouseAxis(input));
   }
 
@@ -429,12 +434,18 @@ function resolveArticle89Clause2Core(
   // 신축주택 갈래(상속개시 당시 보유한 권리로 완공된 신축주택)는 ⑥·④ 모양(상속 권리 + 일반주택)에서만 인정한다 —
   // ⑦·⑤ 후단(상속 외 권리 동반)에는 그 문구가 없다(결정 #8 조건).
   const newBuildAllowed = otherRights.length === 0;
+  // 상속받은 **주택**이 상속 뒤 입주권으로 바뀐 권리(§155② — 재산세과-1723). 상속 외 권리가 함께 있으면 종전 규칙(⑦)대로 본다.
+  const inheritedAsHouse = inheritedRights.length > 0 && newBuildAllowed && inheritedRights.every(wasHouseAtInheritance);
+  const inheritedSplit = inheritedAsHouse && inheritedRights.length >= 2;
+  if (inheritedSplit) trace.inheritedHouseSplit = inheritedRights.length;
   const inheritedVerdict =
     inheritedRights.length === 1
       ? qualifyInheritedRight(inheritedRights[0], input, newBuildAllowed, trace)
       : inheritedRights.length === 0
         ? "not_inherited"
-        : "undetermined"; // 상속 권리 2개 이상 — 조문이 「1개」를 전제한다
+        : inheritedSplit
+          ? "disqualified" // 상속주택 1채가 입주권 2개로 — 상속주택 특례 배제(서면-2022-법규재산-4203)
+          : "undetermined"; // 상속 권리 2개 이상 — 조문이 「1개」를 전제한다
   /** ⑦·⑤가 담당하는 조합인가 — 「상속 1 + 상속 외 1」. */
   const isArticle7Shape =
     inheritedVerdict === "qualified" && inheritedRights.length === 1 && otherRights.length === 1;
@@ -510,6 +521,17 @@ function resolveArticle89Clause2Core(
       ],
     };
   }
+  if (threeHouseAxisClosed) {
+    return {
+      status: "excluded",
+      exclusionLabel: ARTICLE_89_2_GENERAL_EXCLUSION_LABEL,
+      exclusionBasis: TRANSFER.RIGHT_HOLDING_EXCLUSION,
+      exclusionReasons: [
+        `주택 ${input.householdHousingCount}채와 조합원입주권·분양권을 함께 보유한 세대입니다 — 상속·문화유산·이농주택을 이용한 예외는 특수주택·일반주택·권리를 ` +
+          "각각 1개씩 소유한 세대에만 적용되므로 1세대1주택 비과세를 적용하지 않습니다.",
+      ],
+    };
+  }
   if (twoHouseAxisClosed) {
     return {
       status: "excluded",
@@ -538,8 +560,9 @@ function resolveArticle89Clause2Core(
   if (inheritedVerdict === "qualified" && otherRights.length === 0) {
     return {
       status: "exception_met",
-      exception:
-        inheritedRights[0].type === "redevelopment_right"
+      exception: inheritedAsHouse
+        ? INHERITED_HOUSE.EXEMPTION_SOLE_BASIS
+        : inheritedRights[0].type === "redevelopment_right"
           ? "소득세법 시행령 §156의2 ⑥"
           : "소득세법 시행령 §156의3 ④",
     };

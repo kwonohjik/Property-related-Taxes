@@ -327,21 +327,25 @@ describe("⭐ §156의2⑦1호 후단 — 상속받은 **주택** 갈래", () =>
 describe("U-1 잔여 — 닫히지 않은 2주택 조합은 그대로 판정 불가다", () => {
   /**
    * E011(2026-10-06 사용자 결정 A) — 특수주택(문화유산·이농) 선언이 **없는** 2주택 + 1권리는 남는 예외가 없어
-   * **배제 확정**이다. 종전 「판정 불가」 단언은 지우지 않고 3주택 짝(아래)으로 옮겼다 — 그 갈래는 여전히 열려 있다.
+   * **배제 확정**이다. 3주택 + 권리 1개도 2026-12-30 사용자 결정으로 닫았다(여섯 항이 모두 「각각 1개씩」).
+   * 권리가 2개 이상인 3주택만 종전 결정(Q-17 (a))대로 열려 있다.
    */
   it("특수주택 선언이 없는 2주택 + 권리 → 배제 확정(E011)", () => {
     expect(verdict(twoHouse()).status).toBe("excluded");
   });
 
-  it("특수주택 선언이 없는 3주택 + 권리 → ⑦·⑩·⑪ 안내(판정 불가 유지)", () => {
-    const v = verdict(twoHouse({ householdHousingCount: 3 }));
+  it("3주택 + 권리 2개 → ⑦·⑩·⑪ 안내(판정 불가 유지)", () => {
+    const v = verdict(twoHouse({ householdHousingCount: 3, presaleRights: [right(), right({ id: "r2" })] }));
     expect(v.status).toBe("undetermined");
     expect(v.openArticles).toContain("소득세법 시행령 §156의2 ⑦·⑩·⑪");
     expect(v.openArticles).toContain("소득세법 시행령 §156의3 ⑤·⑦·⑧");
   });
 
-  it("3주택 이상은 「각각 1개씩」을 벗어나 여전히 판정 불가다", () => {
-    const v = verdict(twoHouse({ householdHousingCount: 3, culturalHeritageHouse: true }));
-    expect(v.status).toBe("undetermined");
+  it("3주택 + 권리 1개는 특수주택을 선언했어도 배제 확정이다(「각각 1개씩」)", () => {
+    for (const over of [{}, { culturalHeritageHouse: true }]) {
+      const v = verdict(twoHouse({ householdHousingCount: 3, ...over }));
+      expect(v.status).toBe("excluded");
+      expect(v.exclusionReasons?.join("")).toContain("각각 1개씩");
+    }
   });
 });
