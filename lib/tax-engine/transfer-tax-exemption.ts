@@ -19,7 +19,7 @@ import { article89ExceptionApplied } from "./transfer-tax-89-2-consequences";
 import { meetsReplacementHouse, replacementNonHouseOriginUndetermined } from "./one-house/replacement-house";
 import { replacementSmallProjectUndetermined } from "./one-house/replacement-house";
 import { replacementHouseOverlapException, replacementSpecialHouseUndetermined } from "./one-house/replacement-house";
-import { replacementInventoryHouseUndetermined } from "./one-house/replacement-house";
+import { replacementInheritedBothPoolsUndetermined, replacementInventoryHouseUndetermined } from "./one-house/replacement-house";
 import { buildEraNoticeRelevance } from "./one-house/era-notice-relevance";
 import { returnToFarmPostManagementNotice } from "./one-house/rural-return-to-farm-facts";
 import { resolveHighValueHouseThreshold } from "./one-house/threshold";
@@ -245,6 +245,7 @@ export function checkExemption(
       ...replacementNonHouseOriginUndetermined(input, appliedExceptions, settled),
       ...replacementSmallProjectUndetermined(input, appliedExceptions, settled),
       ...replacementSpecialHouseUndetermined(input, appliedExceptions, settled),
+      ...replacementInheritedBothPoolsUndetermined(input, settled, (i) => verdictKey(i) !== "false|false"),
       ...replacementInventoryHouseUndetermined(input, settled, (i) => verdictKey(i) !== "false|false"),
     ],
     unmetExceptions,

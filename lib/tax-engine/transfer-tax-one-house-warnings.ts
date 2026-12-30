@@ -12,7 +12,7 @@
  */
 import { REPLACEMENT_NON_HOUSE_ORIGIN_ID } from "./one-house/replacement-house";
 import { REPLACEMENT_SMALL_PROJECT_ERA_ID } from "./one-house/replacement-house";
-import { REPLACEMENT_INVENTORY_HOUSE_ID, REPLACEMENT_SPECIAL_HOUSE_COMPLETED_ID } from "./one-house/replacement-house";
+import { REPLACEMENT_INHERITED_BOTH_POOLS_ID, REPLACEMENT_INVENTORY_HOUSE_ID, REPLACEMENT_SPECIAL_HOUSE_COMPLETED_ID } from "./one-house/replacement-house";
 import { rental4hoDeemedPathNotice } from "./one-house/rental-registration-4ho";
 import { mergeRentalCarveoutMissingNotice, mergeRentalCarveoutNotice, mergeRentalCarveoutUnmetNotice } from "./one-house/merge-rental-carveout";
 import type { OneHouseSpecialRulesData } from "./schemas/rate-table.schema";
@@ -113,6 +113,7 @@ export function oneHouseJudgmentWarnings(
       u.id === REPLACEMENT_SMALL_PROJECT_ERA_ID ||
       u.id === REPLACEMENT_SPECIAL_HOUSE_COMPLETED_ID ||
       u.id === REPLACEMENT_INVENTORY_HOUSE_ID ||
+      u.id === REPLACEMENT_INHERITED_BOTH_POOLS_ID ||
       u.id === INHERITED_SPECIAL_OVERLAP_UNVERIFIED_ID // §155②③ 상속 제외 뒤 ⑥·⑦·⑧ 2중첩(#16)
     ) {
       warnings.push(u.reason);

@@ -30,6 +30,7 @@
  *   · §155② 상속주택 — §156의2⑦. 후단의 「상속개시 당시 보유한 주택」 한정은 ③·④만 걸린다. 완성 뒤는 재산세과-2969
  *   국가유산주택 · 상속개시 뒤 취득한 대체주택의 **완성 뒤** 양도는 직접 해석이 없어 적용하고 확인 필요를 알린다
  *   (`replacementSpecialHouseUndetermined`). 특례가 둘 이상 더 겹치면 빼지 않는다(특례 3중첩 — 사전-2024-법규재산-0709).
+ *   상속주택 ② + 소수지분 ③이 함께여도 3중첩이라 ⑤를 적용하지 않는다(`replacementHouseInheritedBothPools`). 하나만이면 적용(0647 · 0427).
  * **§155⑳ 장기임대주택** — 두 특례의 요건을 모두 갖춰야 한다(서면-2015-부동산-22331 · 서면-2018-부동산-3778 ·
  *   사전-2022-법규재산-0399). ⑳이 불성립이면(`rentalResidenceUnmet`) ⑤도 성립하지 않는다.
  *
@@ -43,7 +44,7 @@ import { SMALL_HOUSING_PROJECTS_INTRODUCED, SMALL_HOUSING_PROJECTS_RIGHT_START }
 import { isHeirInheritedHouse, isHeirInheritedRight } from "../transfer-inheritance-exclusion";
 import { isSecondClausePoolHouse, passesHouseholdGate, passesRankingGate } from "../transfer-inheritance-exclusion";
 import { culturalHeritageFactFailures } from "../transfer-tax-special-house-gates";
-import { qualifiesRuralHouse, RURAL_HOUSE_LABEL } from "../transfer-tax-exemption-special-houses";
+import { inheritedBothPoolsExcluded, qualifiesRuralHouse, RURAL_HOUSE_LABEL } from "../transfer-tax-exemption-special-houses";
 import { TRANSFER } from "../legal-codes";
 import { acquiredOnForMerge } from "./merge-composition";
 import type { TransferTaxInput } from "../types/transfer.types";
@@ -330,8 +331,21 @@ export function replacementInventoryHouseUndetermined<T extends ReplacementHouse
   ];
 }
 
-/** §156의2⑤ 요건을 모두 갖췄는가 — 선언이 없으면 false */
-export function meetsReplacementHouse(input: ReplacementHouseInput): boolean {
+/**
+ * ⑤ + §155② 상속주택 + §155③ 공동상속 소수지분 = 세 특례(사용자 결정 2026-12-30 — 「세 특례 불허 + 확인 필요」).
+ * ②는 `inheritedHouseExclusionCount`로 빠지기도 하고(상속개시가 대체주택 취득 뒤) §156의2⑦로 ⑤ 안에서 세지 않기도 해서,
+ * 제외 수만 보면 상속 시점·양도 단계에 따라 결론이 갈린다 — 명부의 두 풀을 직접 본다.
+ */
+export function replacementHouseInheritedBothPools(input: ReplacementHouseInput): boolean {
+  if (inheritedBothPoolsExcluded(input)) return true;
+  const rows = (input.houses ?? []).filter(
+    (h) => h.id !== input.sellingHouseId && isHeirInheritedHouse(h) && passesHouseholdGate(h) && passesRankingGate(h),
+  );
+  return rows.some((h) => isSecondClausePoolHouse(h)) && rows.some((h) => !isSecondClausePoolHouse(h));
+}
+
+/** 세대 구성(주택 수)을 뺀 ⑤ 자체 요건 — 인가 후 취득·1년 거주·양도 시기·이사 예정·취득 경위·⑳ */
+function meetsReplacementOwnRequirements(input: ReplacementHouseInput): boolean {
   const rh = input.replacementHouse;
   if (!rh) return false;
   // §155⑳ 장기임대주택을 보유했는데 ⑳이 불성립이면 두 특례를 함께 갖추지 못했다(22331 · 3778 · 0399).
@@ -344,16 +358,57 @@ export function meetsReplacementHouse(input: ReplacementHouseInput): boolean {
     (rh.completionDate !== undefined &&
       (input.transferDate < rh.completionDate ||
         isWithinDeadline(rh.completionDate, resolve1562DeadlineYears(input.transferDate), input.transferDate)));
+  return (
+    meetsAcquisition && meetsTransferTiming && rh.willResideNewHouse === true && replacementHouseOriginBlock(input) === undefined
+  );
+}
+
+/** §156의2⑤ 요건을 모두 갖췄는가 — 선언이 없으면 false */
+export function meetsReplacementHouse(input: ReplacementHouseInput): boolean {
   // 명부가 없는 입력(계산기 — 주택 수만 입력)은 0이다. 2개 이상이 **보일 때만** 막는다.
   // S01-1 — 양도일 현재 구성: 대체주택 뒤 취득분이 있거나 제외 뒤 주택 수가 3 이상이면 막는다. 겹쳐 인정한 특례 주택은 그 수에 들어 있어 한 채를 더 준다.
   const maxCount = replacementHouseSpecialHouse(input) ? 3 : 2;
   return (
-    meetsAcquisition &&
-    meetsTransferTiming &&
-    rh.willResideNewHouse === true &&
+    meetsReplacementOwnRequirements(input) &&
+    !replacementHouseInheritedBothPools(input) &&
     replacementHouseHeldUnits(input) <= 1 &&
     replacementHouseHeldAfterAcquisitionUnits(input) === 0 &&
-    (input.householdHousingCount ?? 0) <= maxCount &&
-    replacementHouseOriginBlock(input) === undefined
+    (input.householdHousingCount ?? 0) <= maxCount
   );
+}
+
+export const REPLACEMENT_INHERITED_BOTH_POOLS_ID = "156-2-5-inherited-both-pools";
+
+/**
+ * 공동상속 소수지분(③)이 없었으면 비과세였을 세대 — 직접 해석이 없는 세 특례 불허라, 결론을 가를 때만 확인 필요를 알린다.
+ * 반사실은 「② 하나만 겹친 세대」다: ③ 행을 빼고, 그 행이 주택 수에 남아 있던 만큼만 주택 수를 줄인다.
+ */
+export function replacementInheritedBothPoolsUndetermined<T extends ReplacementHouseInput>(
+  input: T,
+  settled: boolean,
+  wouldPass: (without: T) => boolean,
+): OneHouseUndetermined[] {
+  if (settled || !input.replacementHouse || !replacementHouseInheritedBothPools(input)) return [];
+  const minority = new Set(
+    (input.houses ?? []).filter((h) => h.id !== input.sellingHouseId && isHeirInheritedHouse(h) && !isSecondClausePoolHouse(h)).map((h) => h.id),
+  );
+  const excluded = input.knownHouseExclusionHouseIds ?? [];
+  const excludedMinority = excluded.filter((id) => minority.has(id)).length;
+  const without: T = {
+    ...input,
+    houses: (input.houses ?? []).filter((h) => !minority.has(h.id)),
+    knownHouseExclusionHouseIds: excluded.filter((id) => !minority.has(id)),
+    inheritedHouseExclusionCount: Math.max((input.inheritedHouseExclusionCount ?? 0) - excludedMinority, 0),
+    householdHousingCount:
+      input.householdHousingCount === undefined ? undefined : input.householdHousingCount - (minority.size - excludedMinority),
+  };
+  if (!meetsReplacementHouse(without) || !wouldPass(without)) return [];
+  return [
+    {
+      id: REPLACEMENT_INHERITED_BOTH_POOLS_ID,
+      reason:
+        `상속주택(§155②)과 공동상속주택 소수지분(§155③)을 함께 보유해 대체주택 특례(${TRANSFER.REPLACEMENT_HOUSE_156_2_5})를 적용하지 않았습니다. ` +
+        "세 특례가 겹치는 경우를 인정한 해석은 확인되지 않고, 상속주택 두 가지와 일시적 2주택을 겹친 경우는 불허 회신(사전-2023-법규재산-0209)이 있습니다 — 확인이 필요합니다.",
+    },
+  ];
 }
