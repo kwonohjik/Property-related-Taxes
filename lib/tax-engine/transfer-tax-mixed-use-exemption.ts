@@ -501,6 +501,7 @@ export function judgeMixedUseOneHouseExemption(
         householdHousingCount,
         // §89② 단서 특수주택(이농·국가유산)에 이미 주택 수에서 빠진 행을 다시 쓰지 않는다(NH-12 · V-14). 비과세 축만 재고주택 행을 더한다(R1).
         knownHouseExclusionHouseIds: knownIds,
+        inheritedHouseExclusionCount: inheritedExcludedCount,
       },
       presaleRightStartDate,
     );

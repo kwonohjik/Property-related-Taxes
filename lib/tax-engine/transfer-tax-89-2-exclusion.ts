@@ -240,6 +240,7 @@ export type Article89Clause2Input = Pick<
   | "ruralHouse"
   | "replacementHouse"
   | "rentalResidenceUnmet"
+  | "temporaryTwoHouse"
   | "inheritedHouseExclusionCount"
   | "rightThreeYearException"
   | "inheritedRightChoiceWhenBothHeld"

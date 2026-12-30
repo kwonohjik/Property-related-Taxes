@@ -70,3 +70,15 @@ test("[RO-3] 상속받은 주택이 입주권으로 바뀐 세대 — 화면에�
   await judge(page);
   await expect(page.getByTestId("one-house-verdict")).toHaveText("비과세");
 });
+
+test("[RO-4] 일시적 2주택자와 입주권 보유자의 혼인 — 「주택 2채(일시적 2주택)」를 고르면 비과세(5519)", async ({ page }) => {
+  await seed(page, {
+    transferDate: "2024-06-15", marriageDate: "2023-03-15", isFirstTransferredInMerge: true,
+    houses: [house("B", "2021-12-15", { mergeOrigin: "seller_side" })],
+    presaleRights: [right("C", "2020-08-15", "2019-08-15", "successor")],
+  }, "2017-04-15");
+  await page.getByText("주택 2채(일시적 2주택)를 갖고 있었다", { exact: false }).first().click();
+  await judge(page);
+  await expect(page.getByTestId("one-house-verdict")).toHaveText("비과세");
+  await expect(page.getByTestId("one-house-judgment-result")).toContainText("일시적 2주택");
+});

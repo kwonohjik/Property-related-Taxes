@@ -63,6 +63,9 @@ describe("④ FLAT → 유니온 조립", () => {
     expect(throughZod(form({ mergedHouseholdFirstHouseKind: "right_only" }))).toEqual({
       kind: "right_only",
     });
+    expect(throughZod(form({ mergedHouseholdFirstHouseKind: "temporary_two_house" }))).toEqual({
+      kind: "temporary_two_house",
+    });
   });
 
   it("⭐ 가목은 **두 요건**을 함께 싣는다 — 하나로 뭉치면 조문이 틀린다", () => {

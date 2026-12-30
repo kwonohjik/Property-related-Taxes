@@ -64,6 +64,7 @@ const MERGED_KIND: Record<string, string> = {
   succeeded_right: "승계조합원 입주권",
   presale_right: "분양권",
   right_only: "권리만",
+  temporary_two_house: "일시적 2주택",
   none: "해당 없음",
 };
 const INHERITED_CHOICE: Record<string, string> = {

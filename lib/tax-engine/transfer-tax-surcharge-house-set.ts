@@ -152,7 +152,7 @@ function deemedOnExclusions(
   const clause2 = resolveArticle89Clause2(
     // 주택 수에서 이미 빠진 행은 §89② 단서의 특수주택(이농주택·국가유산주택)으로 다시 쓰지 않는다 — 비과세와 같은 대조(NH-12 · V-14).
     // 🔴 중과 쪽은 재고주택 id를 뺀 목록(`…ExInventory`) — 재고는 중과 주택 수에 산입한다(R1). SR1225-45 두 번째 판정은 비과세와 같은 목록
-    { ...judgedInput, householdHousingCount: count, knownHouseExclusionHouseIds: excludedIds },
+    { ...judgedInput, householdHousingCount: count, knownHouseExclusionHouseIds: excludedIds, inheritedHouseExclusionCount: inheritedExcluded },
     presaleRightStartDate(parsedRates),
   );
   if (clause2BlocksSurchargeDeeming(clause2)) return undefined;

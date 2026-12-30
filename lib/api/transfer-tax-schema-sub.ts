@@ -182,6 +182,7 @@ export const mergedHouseholdFirstHouseSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("succeeded_right"), ownedBeforeRight: z.boolean() }),
   z.object({ kind: z.literal("presale_right"), ownedBeforeRight: z.boolean() }),
   z.object({ kind: z.literal("right_only") }),
+  z.object({ kind: z.literal("temporary_two_house") }),
   z.object({ kind: z.literal("none") }),
 ]);
 

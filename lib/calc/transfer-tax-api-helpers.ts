@@ -582,6 +582,7 @@ export function buildMergedHouseholdFirstHousePayload(form: TransferFormData): o
     "succeeded_right",
     "presale_right",
     "right_only",
+    "temporary_two_house",
     "none",
   ] as const;
   if (!(DECLARED as readonly string[]).includes(kind)) return {};
