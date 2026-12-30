@@ -317,3 +317,16 @@ describe("⑤ 기존주택 원조합원 입주권 × 상속·이농·국가유�
     expect(r.reasons).toContain("각각 1개씩");
   });
 });
+
+describe("권리 2개 이상 × 특수주택(Q-17 (b))", () => {
+  const R = (id: string, acquisitionDate: string): Row => ({ id, type: "presale_right", region: "non_capital", rightValue: "300000000", acquisitionDate });
+  it("국가유산·이농주택을 선언해도 과세 + 사유 — 보류로 비과세하지 않는다", async () => {
+    const B = house("B", "2021-12-15");
+    for (const houses of [[heritage("H", "2000-02-11")], [B, heritage("H", "2000-02-11")], [B, farmExit("F", "2000-02-11")]]) {
+      const r = await judge({ acquired: "2017-04-15", sold: "2024-06-15", houses, rights: [R("p1", "2022-03-15"), R("p2", "2022-05-15")] });
+      expect(r.exempt).toBe(false);
+      expect(r.undetermined.filter((id) => id.startsWith("89-2-open:"))).toEqual([]);
+      expect(r.warnings).toContain("각각 1개씩");
+    }
+  });
+});
