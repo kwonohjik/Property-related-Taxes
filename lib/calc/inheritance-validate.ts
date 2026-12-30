@@ -27,6 +27,7 @@ import { inheritancePriorGiftsSpecialDoneeError } from "./special-treatment-rela
 import { inheritancePriorGiftsLegateeKinshipError } from "./prior-gift-legatee-kinship-rule";
 import { inheritanceManualPriorGiftsError } from "./prior-gift-manual-row-rule";
 import { priorGiftsSpecialDirectTaxError } from "./prior-gift-auto-tax";
+import { priorGiftsOtherParentError } from "./prior-gift-other-parent";
 import { priorGiftsDateError } from "./prior-gift-date-rule";
 import { inheritancePriorGiftsTaxBaseError } from "./prior-gift-tax-base-rule";
 import { FAMILY_BUSINESS_MULTI_DONEE_MESSAGE } from "./inheritance-required-inputs";
@@ -385,6 +386,11 @@ export function validateInheritanceTaxInput(
     priorGiftsSpecialDirectTaxError(input.preGiftsWithin10Years) ??
     priorGiftsSpecialDirectTaxError(input.creditInput?.priorGifts);
   if (specialDirectErr) return specialDirectErr;
+  // 다른 부모 증여 칸은 증여일·가액을 함께 — 한쪽만 있으면 자동 기납부가 조용히 단건값으로 남는다
+  const otherParentErr =
+    priorGiftsOtherParentError(input.preGiftsWithin10Years) ??
+    priorGiftsOtherParentError(input.creditInput?.priorGifts);
+  if (otherParentErr) return otherParentErr;
   // 사전증여 행 과세표준 > 증여재산가액(앞 회차 합산 ⑤ 오입력 — 서면4팀-916) — ⑫와 같은 술어·문구(두 목록, RO2612 별건 3 결정 3-2)
   const taxBaseErr =
     inheritancePriorGiftsTaxBaseError(input.preGiftsWithin10Years) ??
