@@ -7,7 +7,27 @@ import { isUnlistedStockAiEnabled } from "@/lib/unlisted-stock-ai/access-guard";
  * 「주식 평가」 하위 메뉴 — PDF로 비상장주식 자동 입력(개발 서버 전용 · D-1). 기능과 같은 게이트로만 그린다 —
  * 배포 화면·E2E 레이아웃(`home-menu-layout` 1280×720)은 그대로다.
  */
-const STOCK_PDF_SUB = { parentHref: "/tools/stock-valuation?new=1", href: "/tools/stock-valuation?new=1&pdf=1", title: "PDF로 비상장주식 자동 입력" } as const;
+const STOCK_PDF_SUB = {
+  parentHref: "/tools/stock-valuation?new=1",
+  href: "/tools/stock-valuation?new=1&pdf=1",
+  label: "PDF 자동 입력",
+  title: "PDF로 비상장주식 자동 입력",
+  cardTestId: "home-stock-valuation-card",
+  linkTestId: "home-stock-pdf-import",
+} as const;
+
+/**
+ * 「증여세」 하위 메뉴 — 공익법인 출연재산 사후관리(상증법 §48②) 추징 증여세 계산기.
+ * 메뉴 16칸이 lg 4열 4행을 꽉 채워 17번째 카드를 두면 한 행이 늘어난다(`home-menu-layout` 1280×720) — 카드 안 보조 링크로 둔다.
+ */
+const PUBLIC_INTEREST_SUB = {
+  parentHref: "/calc/gift-tax",
+  href: "/calc/public-interest-postmgmt",
+  label: "공익법인 추징",
+  title: "공익법인 출연재산 사후관리 추징 계산",
+  cardTestId: "home-gift-tax-card",
+  linkTestId: "home-public-interest-postmgmt",
+} as const;
 
 type Tone =
   | "sky"
@@ -197,7 +217,7 @@ const MENU = [
 }>;
 
 export default function HomePage() {
-  const stockPdfEnabled = isUnlistedStockAiEnabled();
+  const subs = isUnlistedStockAiEnabled() ? [PUBLIC_INTEREST_SUB, STOCK_PDF_SUB] : [PUBLIC_INTEREST_SUB];
   return (
     <main className="flex flex-1 flex-col items-center px-4 py-8 sm:py-10">
       <div className="flex w-full max-w-5xl flex-1 flex-col">
@@ -218,7 +238,7 @@ export default function HomePage() {
         <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-3 lg:grid-cols-4">
           {MENU.map((item) => {
             const tone = TONE_STYLE[item.tone];
-            const sub = stockPdfEnabled && item.href === STOCK_PDF_SUB.parentHref ? STOCK_PDF_SUB : null;
+            const sub = subs.find((s) => s.parentHref === item.href);
             const card = (
               <Link
                 key={item.href}
@@ -246,15 +266,15 @@ export default function HomePage() {
             // 링크 안에 링크를 둘 수 없어 카드 위에 겹쳐 둔다. lg(4열)는 머리 줄 오른쪽 빈 곳 — 카드 높이가 그대로라 1280×720 한 화면 제약을 지킨다.
             // 그보다 좁으면 제목과 겹치므로 카드 아래쪽(카드 링크가 pb로 자리를 비운다 — 이 폭에는 한 화면 제약이 없다)
             return (
-              <div key={item.href} className="relative" data-testid="home-stock-valuation-card">
+              <div key={item.href} className="relative" data-testid={sub.cardTestId}>
                 {card}
                 <Link
                   href={sub.href}
-                  data-testid="home-stock-pdf-import"
+                  data-testid={sub.linkTestId}
                   title={sub.title}
                   className={`absolute bottom-3 left-4 rounded-md px-2 py-1 text-xs font-medium sm:left-5 lg:bottom-auto lg:left-auto lg:right-4 lg:top-4 ${tone.chip} hover:underline`}
                 >
-                  PDF 자동 입력
+                  {sub.label}
                 </Link>
               </div>
             );
