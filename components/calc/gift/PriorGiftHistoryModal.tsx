@@ -286,7 +286,18 @@ function CandidateCard({
       {candidate.farmland && (
         <div data-testid="prior-gift-candidate-farmland" className="text-caption text-amber-700 dark:text-amber-300">
           <p>{`• §71 감면 농지 회차 · 감면세액 ${formatKRW(candidate.farmland.reductionAmount)}원`}</p>
-          {candidate.farmland.taxablePortion > 0 && <p>• 이번 증여에 감면 농지가 없으면 ⑤·⑦을 감면분 뺀 값으로 고치세요</p>}
+          {/* ⑧·⑫와 같은 조합 — 고쳐도 계산되지 않는 회차는 고치라고 하지 않는다 */}
+          {candidate.farmland.taxablePortion > 0 &&
+            ((candidate.roundMarriageBirthDeduction ?? 0) > 0 ? (
+              <p>• 이번 증여에 감면 농지가 없으면 이 회차의 혼인·출산 공제 때문에 계산을 지원하지 않습니다(확인 필요)</p>
+            ) : (
+              <>
+                <p>• 이번 증여에 감면 농지가 없으면 ⑤·⑦을 감면분 뺀 값으로 고치세요</p>
+                {candidate.hasInnerPriorGifts && (
+                  <p>• 다만 합산된 앞 증여의 증여자가 이번 증여일 전에 사망했거나, 합산기간이 지난 앞 증여에도 감면 농지가 있으면 계산을 지원하지 않습니다(확인 필요)</p>
+                )}
+              </>
+            ))}
         </div>
       )}
       {candidate.staleFarmlandRound && (

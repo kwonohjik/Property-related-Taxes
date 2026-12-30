@@ -91,9 +91,13 @@ export const MIXED_PARENT_ROUNDS_HISTORY_MESSAGE =
 /** 같은 날 행의 ⑤·⑦이 서로 달라 그 회차 값을 정할 수 없는 이력 */
 export const SAME_DATE_VALUES_HISTORY_MESSAGE =
   "같은 날 사전증여 행의 과세표준·산출세액이 서로 다른 이력 — 직접 입력하거나 그 이력을 고쳐 다시 저장한 뒤 불러오세요";
-/** 상속 모드 — 그 이력의 증여일과 같은 날 다른 부모 증여가 함께 들었는데 가액 안분 조건이 아니다 */
+/** 상속 모드 — 같은 날 다른 부모 증여가 함께 든 옛 저장분(합산 가액이 두 가액 합이 아니거나 공제 echo 없음) */
 export const SAME_DATE_OTHER_PARENT_HISTORY_MESSAGE =
   "같은 날 다른 증여가 함께 든 이력 — 피상속인 증여분 과세표준과 산출세액을 직접 입력하세요(옛 저장분은 다시 계산해 저장)";
+/** 같은 사유, 증여재산공제만으로 과세표준이 나오지 않아 안분할 수 없는 이력 — 다시 저장해도 같으므로 직접 입력만 안내 */
+export const SAME_DATE_OTHER_DEDUCTION_HISTORY_MESSAGE =
+  "같은 날 다른 증여가 함께 들고 증여재산공제 말고 다른 공제(혼인·출산·감정평가수수료 등)나 과세최저한이 적용된 이력 — " +
+  "피상속인 증여분 과세표준과 산출세액을 직접 입력하세요";
 /** 메인 판단 — echo 누락 */
 export const ROUND_TAX_ECHO_MISSING_MESSAGE =
   "앞 회차 기납부세액공제 계산 결과가 없어 그 회차 산출세액을 구할 수 없습니다 — 그 이력을 다시 계산해 저장한 뒤 불러오세요";
@@ -205,8 +209,9 @@ export function resolveRoundComputedTax(
   // 다른 부모의 같은 날 증여 = 동시 증여 — 증여재산공제를 과세가액으로 안분한다(상증령 §46①2호)
   const sameDayParent = otherParent.some((p) => p.giftDate === input.giftDate);
   const sameDayTaxBase = sameDayParent ? apportionedSameDayTaxBase(result, aggregationValue, otherParent[0].giftAmount) : undefined;
-  if (sameDayParent && sameDayTaxBase === undefined) {
-    return { kind: "excluded", reason: "round_tax_base_unresolved", message: SAME_DATE_OTHER_PARENT_HISTORY_MESSAGE };
+  if (typeof sameDayTaxBase === "string") {
+    const message = sameDayTaxBase === "stale" ? SAME_DATE_OTHER_PARENT_HISTORY_MESSAGE : SAME_DATE_OTHER_DEDUCTION_HISTORY_MESSAGE;
+    return { kind: "excluded", reason: "round_tax_base_unresolved", message };
   }
 
   if (group === "B") return { kind: "ok", roundComputedTax: basic, grandparentMixNotice: true, roundTaxBase };
@@ -225,14 +230,18 @@ export function resolveRoundComputedTax(
 }
 
 /**
- * 같은 날 부·모 증여의 피상속인분 과세표준 = 본인 가액 − floor(§53 공제 × 본인 / 합계). 저장된 결과의 합계·과세표준이
- * 두 가액과 §53 공제만으로 맞지 않으면(다른 공제, 같은 날 행을 뺀 옛 저장분) undefined.
+ * 같은 날 부·모 증여의 피상속인분 과세표준 = 본인 가액 − floor(§53 공제 × 본인 / 합계). 저장된 결과의 합계가 두 가액 합이
+ * 아니거나 공제 echo가 없으면 "stale"(같은 날 행을 뺀 옛 저장분), 과세표준이 합계 − §53 공제가 아니면 "other_deductions".
  */
-function apportionedSameDayTaxBase(result: Record<string, unknown>, own: number, other: number): number | undefined {
+function apportionedSameDayTaxBase(
+  result: Record<string, unknown>,
+  own: number,
+  other: number,
+): number | "stale" | "other_deductions" {
   const deduction = (result.deductionDetail as { relationDeduction?: unknown } | undefined)?.relationDeduction;
   const total = own + other;
-  if (typeof deduction !== "number" || total <= 0) return undefined;
-  if (result.aggregatedGiftValue !== total || result.taxBase !== total - deduction) return undefined;
+  if (typeof deduction !== "number" || total <= 0 || result.aggregatedGiftValue !== total) return "stale";
+  if (result.taxBase !== total - deduction) return "other_deductions";
   return Math.max(0, own - Number((BigInt(deduction) * BigInt(own)) / BigInt(total)));
 }
 

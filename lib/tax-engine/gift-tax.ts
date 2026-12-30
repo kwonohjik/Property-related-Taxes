@@ -214,6 +214,7 @@ export function calcGiftTax(
       : nothingTaxableReason(ordinaryGiftItems, (_, i) => valuationResults[i].valuatedAmount, exemptAmount),
     exemptLaws,
     lawRef: GIFT_LAW.AGGREGATION_EXCLUDED_PROVISO,
+    priorUsedDeduction: input.deductionInput.priorUsedDeduction,
   });
   allBreakdown.push(...priorAggregation.breakdown);
   allWarnings.push(...priorAggregation.warnings);

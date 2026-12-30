@@ -29,6 +29,9 @@ const EOK = 100_000_000;
 const NOW = "2023-05-10";
 const MIXED_BASE = "감면분을 뺀 ⑤와 산출세액 ⑦을 입력하세요";
 const USED_DEDUCTION = "전액 감면 농지 회차에서 새로 공제받은 증여재산공제";
+const DECEASED_UNSUPPORTED = "증여자가 이번 증여일 전에 사망한 증여가 함께 합산돼";
+const DROPPED_UNSUPPORTED = "합산기간이 지난 앞 회차에도 감면 농지가 있어";
+const MB_UNSUPPORTED = "이 조합은 계산을 지원하지 않습니다(확인 필요). 실제로 공제받은 혼인·출산 공제액은";
 
 const cash = (v: number, id = "cash"): EstateItem => ({ id, category: "cash", name: "현금", marketValue: v }) as EstateItem;
 const farm = (v: number, id = "farm"): EstateItem =>
@@ -179,6 +182,93 @@ describe("과세표준 ⑤에 감면분이 남은 회차 — ⑧·⑫ 차단, �
     expect(v8).toBeNull();
     expect(z).toEqual([]);
     expect(result.finalTax).toBe(33_950_000);
+  });
+});
+
+describe("직전 농지 회차에 탈락 회차·사망 증여자 회차가 섞여도 감면분이 남은 ⑤는 막는다", () => {
+  /** 이번 2023-05-10 — 앞 회차 현금(2012, 10년 밖) → 2021 농지 10억(앞 회차 합산) → 모달에서 불러온 두 행 */
+  const dropoutRows = (olderCash: number): PriorGift[] => {
+    const older = rec("O", form("2012-03-01", [cash(olderCash)]));
+    const olderRows = candidates([older], "2021-05-10").flatMap((c) => candidateToPriorGifts(c));
+    const farmRound = rec("F", form("2021-05-10", [farm(10 * EOK)], olderRows));
+    // 2012 증여는 이번 합산기간 밖이라 후보에 없다 — 직접 입력(모달 안내)
+    return [...candidates([older, farmRound]).flatMap((c) => candidateToPriorGifts(c)), ...olderRows];
+  };
+  const fix = (rows: PriorGift[], giftTaxBase: number, computedTax: number) =>
+    rows.map((r) => (r.giftDate === "2021-05-10" && r.donor === "father" ? { ...r, giftTaxBase, computedTax } : r));
+  const run = (rows: PriorGift[], amount: number) => layers(form(NOW, [cash(amount)], rows, { priorUsedDeduction: "0" }));
+  const expectBlocked = (x: ReturnType<typeof layers>, needle: string) => {
+    expect(x.v8).toContain(needle);
+    expect(x.z).toEqual([x.v8]);
+  };
+
+  it("탈락 회차 5억 — 불러온 그대로는 차단 · 뺀 ⑤·⑦은 4,509,760,953", () => {
+    const rows = dropoutRows(5 * EOK);
+    expect(rows.map((r) => [r.giftDate, r.giftTaxBase, r.computedTax, r.farmlandTaxablePortion])).toEqual([
+      ["2021-05-10", 1_450_000_000, 420_000_000, 702_380_953],
+      ["2012-03-01", 470_000_000, 84_000_000, undefined], // 2012 성년 자녀 공제 3천만
+    ]);
+    expectBlocked(run(rows, 100 * EOK), MIXED_BASE);
+    // ⑤ 14.5억 − (10억 − 702,380,953) = 1,152,380,953 · ⑦ = ×40% − 1.6억 = 300,952,381
+    const x = run(fix(rows, 1_152_380_953, 300_952_381), 100 * EOK);
+    expect(x.v8).toBeNull();
+    expect(x.z).toEqual([]);
+    // 10,652,380,953 → 4,866,190,476 · ⑭ = 300,952,381 − 84,000,000 = 216,952,381 → 4,649,238,095 − 139,477,142
+    expect(x.result.finalTax).toBe(4_509_760_953);
+  });
+
+  it("탈락 회차 1억 — 불러온 그대로는 차단 · 뺀 ⑤·⑦은 「공제를 나눌 수 없다」로 다시 막지 않는다", () => {
+    const rows = dropoutRows(1 * EOK);
+    expectBlocked(run(rows, 100 * EOK), MIXED_BASE);
+    const fixed = fix(rows, 654_743_084, 136_422_925);
+    // 1억: ⑦ 136,422,925 · §58② 한도 126,004,874 → 10,418,051 × 97%
+    const small = run(fixed, 1 * EOK);
+    expect(small.v8).toBeNull();
+    expect(small.z).toEqual([]);
+    expect(small.result.finalTax).toBe(10_105_510);
+    // 100억: 4,817,371,542 − (136,422,925 − 7,000,000) = 4,687,948,617 − 140,638,458
+    const big = run(fixed, 100 * EOK);
+    expect(big.v8).toBeNull();
+    expect(big.result.finalTax).toBe(4_547_310_159);
+  });
+
+  it("합산기간이 지난 앞 회차도 감면 농지면 ⑤를 고쳐도 지원하지 않는다", () => {
+    const rows: PriorGift[] = [
+      {
+        giftDate: "2021-05-10", donor: "father", isHeir: true, giftAmount: 10 * EOK, giftTaxBase: 1_100_000_000, computedTax: 280_000_000, giftTaxPaid: 0,
+        farmlandReductionApplied: true, farmlandReductionAmount: 80_000_000, farmlandTaxablePortion: 6 * EOK,
+      },
+      {
+        giftDate: "2012-03-01", donor: "father", isHeir: true, giftAmount: 2 * EOK, giftTaxBase: 150_000_000, computedTax: 20_000_000, giftTaxPaid: 0,
+        farmlandReductionApplied: true, farmlandReductionAmount: 20_000_000, farmlandTaxablePortion: 0,
+      },
+    ];
+    expectBlocked(run(rows, 1 * EOK), DROPPED_UNSUPPORTED);
+    expectBlocked(run(fix(rows, 550_000_000, 105_000_000), 1 * EOK), DROPPED_UNSUPPORTED);
+  });
+
+  it("직전 농지 회차에 그 뒤 사망한 모의 증여가 합산돼 있으면 ⑤를 고쳐도 지원하지 않는다(감면분 제외 × 사망 안분)", () => {
+    const mom = rec("MOM", form("2019-03-01", [cash(5 * EOK)], [], { donor: "mother" }));
+    const momRows = candidates([mom], "2021-05-10").flatMap((c) => candidateToPriorGifts(c));
+    const farmRound = rec("F", form("2021-05-10", [farm(10 * EOK)], momRows, { priorUsedDeduction: "0" }));
+    const rows = candidates([mom, farmRound])
+      .flatMap((c) => candidateToPriorGifts(c))
+      .map((r) => (r.donor === "mother" ? { ...r, donorDeceasedDate: "2022-01-01" } : r));
+    expectBlocked(run(rows, 10 * EOK), DECEASED_UNSUPPORTED);
+    expectBlocked(run(fix(rows, 1_155_882_353, 302_352_941), 10 * EOK), DECEASED_UNSUPPORTED);
+  });
+});
+
+describe("혼인·출산 공제가 있는 일부 감면 회차 — 지원하지 않음(0으로 바꾸라고 안내하지 않는다)", () => {
+  it("⑧·⑫ 문구", () => {
+    const history = rec("W", form("2024-05-10", [farm(10 * EOK)], [], { marriageExemption: "100000000" }));
+    const rows = filterPriorGiftCandidates([history], "2025-05-10", null, [], "father").candidates.flatMap((c) => candidateToPriorGifts(c));
+    expect(rows[0].roundMarriageBirthDeduction).toBe(EOK);
+    const { v8, z } = layers(form("2025-05-10", [cash(1 * EOK)], rows, { priorUsedDeduction: "0", priorUsedMarriageBirthDeduction: "100000000" }));
+    expect(v8).toContain(MB_UNSUPPORTED);
+    expect(v8).not.toContain("지워 주세요");
+    expect(z.join()).toContain(MB_UNSUPPORTED);
+    expect(z.join()).not.toContain("지워 주세요");
   });
 });
 

@@ -257,6 +257,24 @@ describe("§47② 1천만원 — 앞선 날 증여만 합친다", () => {
   });
 });
 
+describe("같은 날 행의 공제는 자동 계산 — 「10년 내 기사용 공제」에 남은 값은 막지 않고 알린다", () => {
+  const NOTICE = "같은 날 사전증여 행의 증여재산공제는 이번 계산에 함께 들어 있습니다";
+  const run = (used: string, rows: PriorGift[] = [row("mother", NOW, 500 * MAN, 0, 0)]) =>
+    layers(form(rows, "father", { giftItems: [cash(2 * EOK)], priorUsedDeduction: used }));
+
+  it("500만 입력 — 차단 없이 21,340,000(과세표준 1.6억) · 주의 사항에 안내", () => {
+    // 2.05억 − (5천만 − 500만) = 1.6억 → 22,000,000 × 97%
+    const x = run("5000000");
+    expectPass(x, 21_340_000);
+    expect(x.result.warnings.join()).toContain(NOTICE);
+  });
+
+  it("0이면 안내 없음 · 같은 날 행이 없으면 안내 없음", () => {
+    expect(run("0").result.warnings.join()).not.toContain(NOTICE);
+    expect(run("5000000", [row("mother", "2024-06-01", 500 * MAN, 0, 0)]).result.warnings.join()).not.toContain(NOTICE);
+  });
+});
+
 describe("사망한 증여자의 같은 날 증여 (서일46014-11750)", () => {
   const D = "2022-03-01";
   const deceased = { donorDeceasedDate: "2023-01-01" };
@@ -335,7 +353,7 @@ describe("조특법 §71 — 과세부분 ㉯ 0 행이 같은 날 행일 때", (
     // 감면분 포함: 1억 + 4억 + 1억 − 5천만 = 5.5억 → 105,000,000 · 제외: 2억 − 5천만 = 1.5억 → 20,000,000
     const cashWith = row("father", D, 1 * EOK, 5.5 * EOK, 105 * EOK / 100);
     expect(layers(at([older(), fullFarm({ giftTaxBase: 5.5 * EOK, computedTax: 105 * EOK / 100 }), cashWith])).v8).toContain(
-      "사전증여 가액 합계보다 큽니다",
+      "감면분을 뺀 ⑤와 산출세액 ⑦",
     );
     const cashOnly = row("father", D, 1 * EOK, 1.5 * EOK, 20 * EOK / 100);
     const x = layers(at([older(), fullFarm(), cashOnly]));
@@ -343,16 +361,18 @@ describe("조특법 §71 — 과세부분 ㉯ 0 행이 같은 날 행일 때", (
     expect(x.z).toEqual([]);
   });
 
-  it("같은 날 일부 감면 두 행 = 한 행으로 합친 것과 같다(감면분을 그 날 행 전부에서 더한다)", () => {
-    const partial = (amount: number) =>
-      row("father", D, amount, 5.5 * EOK, 105 * EOK / 100, {
+  it("같은 날 일부 감면 두 행 = 한 행으로 합친 것과 같다(감면분을 뺀 ⑤·⑦ · 감면분이 남은 ⑤는 차단)", () => {
+    const partial = (amount: number, giftTaxBase: number, computedTax: number) =>
+      row("father", D, amount, giftTaxBase, computedTax, {
         farmlandReductionApplied: true,
         farmlandReductionAmount: 1000 * MAN,
         farmlandTaxablePortion: amount / 2,
       });
-    // 합산 2.5억 + 1억 − 5천만 = 3억 → 50,000,000 · §58② 한도 50,000,000 × 2.5/3 = 41,666,666 → 8,333,334 × 97%
-    for (const rows of [[partial(5 * EOK)], [partial(2 * EOK), partial(3 * EOK)], [partial(3 * EOK), partial(2 * EOK)]]) {
-      expectPass(layers(at([older(), ...rows])), 8_083_334);
+    // 지난 회차 1억 + 그 날 ㉯ 2.5억 − 5천만 = 3억 → 50,000,000 · §58② 한도 50,000,000 × 2.5/3 = 41,666,666 → 8,333,334 × 97%
+    for (const amounts of [[5 * EOK], [2 * EOK, 3 * EOK], [3 * EOK, 2 * EOK]]) {
+      const full = amounts.map((a) => partial(a, 5.5 * EOK, 105 * EOK / 100));
+      expect(layers(at([older(), ...full])).v8).toContain("감면분을 뺀 ⑤와 산출세액 ⑦");
+      expectPass(layers(at([older(), ...amounts.map((a) => partial(a, 3 * EOK, 50 * EOK / 100))])), 8_083_334);
     }
   });
 });
@@ -414,5 +434,23 @@ describe("상속 이력 불러오기 — 같은 날 행이 든 증여 이력", (
   it("같은 날 다른 부모 행이 둘이면 직접 입력", () => {
     const m = row("mother", NOW, 1 * EOK, 5000 * MAN, 500 * MAN);
     expect(resolve([m, m]).kind).toBe("excluded");
+  });
+
+  it("증여재산공제 외의 공제로 나눌 수 없는 이력은 직접 입력만 안내하고, 옛 저장분만 다시 저장을 안내한다", () => {
+    const mom = row("mother", NOW, 3 * EOK, 2.5 * EOK, 40 * EOK / 100);
+    const f = form([mom], "father", { giftItems: [cash(2 * EOK)] });
+    const input = JSON.parse(JSON.stringify(f));
+    const messageOf = (result: unknown) => {
+      const out = resolveRoundComputedTax(input, JSON.parse(JSON.stringify(result)), "inheritance", true, 2 * EOK);
+      return out.kind === "excluded" ? out.message : "ok";
+    };
+    // 혼인 공제 1억 — 5억 − 5천만 − 1억 = 3.5억. 현재 버전 결과라 다시 저장해도 같다
+    const married = calcGiftTax(buildGiftTaxInput({ ...f, marriageExemption: "100000000" }));
+    expect([married.aggregatedGiftValue, married.taxBase]).toEqual([5 * EOK, 3.5 * EOK]);
+    expect(messageOf(married)).toContain("직접 입력하세요");
+    expect(messageOf(married)).not.toContain("다시 계산해 저장");
+    // 같은 날 행을 합산하지 않고 저장한 옛 결과 — 합산 가액이 두 가액 합이 아니다
+    const stale = { ...calcGiftTax(buildGiftTaxInput(f)), aggregatedGiftValue: 2 * EOK, taxBase: 1.5 * EOK };
+    expect(messageOf(stale)).toContain("다시 계산해 저장");
   });
 });

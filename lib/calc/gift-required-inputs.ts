@@ -13,6 +13,9 @@ import { aggregatePriorGiftsForGift } from "@/lib/tax-engine/gift-prior-aggregat
 import { roundTaxableValueProblem } from "@/lib/tax-engine/gift-prior-round-rules";
 import { isReducedFarmlandRow } from "@/lib/tax-engine/gift-prior-round-rules";
 import { roundRowsOn } from "@/lib/tax-engine/gift-prior-round-rules";
+import { priorAggregatedValue } from "@/lib/tax-engine/gift-prior-round-rules";
+import { collectDroppedSubPriors } from "@/lib/tax-engine/gift-prior-aggregation";
+import { droppedRoundAggregatedRows } from "@/lib/tax-engine/gift-prior-aggregation";
 import { priorRowsForCurrentRound } from "@/lib/tax-engine/gift-prior-round-rules";
 import type { PriorAggregationResult } from "@/lib/tax-engine/gift-prior-aggregation";
 import { droppedRoundTaxableValueCheck } from "@/lib/calc/gift-dropped-round-taxable-value";
@@ -292,8 +295,10 @@ export const MIXED_FARMLAND_ROUND_TAX_BASE_MESSAGE =
   "그 회차 과세표준 ⑤에 감면받은 농지분이 들어 있습니다. 감면분을 뺀 ⑤와 산출세액 ⑦을 입력하세요(감면·과세 혼합 회차의 §58 공제액에 대한 직접 해석은 찾지 못함 — 확인 필요)";
 
 /**
- * 가장 최근 합산 회차에 §71 감면받은 농지(㉯ < 가액)가 있고 그 회차 ⑤가 합산 가액 합보다 크면 ⑤에 감면분이 남아 있다 —
- * 그대로 두면 §58 공제가 가산하지 않는 감면분 세액까지 뺀다. ⑤·⑦은 나누지 않고 직접 입력을 요구한다.
+ * 가장 최근 합산 회차에 §71 감면받은 농지(㉯ < 가액)가 있고 그 회차 ⑤가 그 회차 합산 행(탈락 회차·그 뒤 사망한 증여자 행 포함)의
+ * 가액 합(농지는 ㉯)보다 크면 ⑤에 감면분이 남아 있다 — 그대로 두면 §58 공제가 가산하지 않는 감면분 세액까지 뺀다. ⑤·⑦은 나누지
+ * 않고 직접 입력을 요구한다. 아래 두 조합은 ⑤·⑦을 고쳐도 겹치는 산식을 정할 근거가 없어 막는다(확인 필요): 그 회차에 합산된
+ * 증여자가 이번 증여일 전 사망(감면분 제외 × 서일46014-11750 비율) · 합산기간이 지난 앞 회차에도 감면 농지(그 ⑦까지 뺄셈).
  * 같은 날 행은 원 목록에서 본다(전액 감면 행은 합산 목록에 없다). 이번 증여가 감면 농지면 호출처가 ㉯를 떼고 넘긴다.
  * 한계(확인 필요): 감면분이 그 회차 공제 이하이면 ⑤가 합을 넘지 않아 가려내지 못한다. 증여자 대납 가산으로 ⑤가 커진 회차도 걸린다.
  */
@@ -303,10 +308,23 @@ function mixedFarmlandRoundTaxBaseIssue(
   giftDate: string,
   donor: GiftDonorRelation,
 ): string | undefined {
-  if (agg.priorRoundHadDropout || agg.priorRoundHadDeceasedExclusion) return undefined;
   const latest = agg.matchedPriorGifts[0];
   if (!latest || !roundRowsOn(priorGifts, latest.giftDate, giftDate, donor).some(isReducedFarmlandRow)) return undefined;
-  return (latest.giftTaxBase ?? 0) > agg.totalAmount ? MIXED_FARMLAND_ROUND_TAX_BASE_MESSAGE : undefined;
+  if ((latest.computedTax ?? 0) > 0) {
+    const overlap = agg.priorRoundHadDeceasedExclusion
+      ? "증여자가 이번 증여일 전에 사망한 증여가 함께 합산돼 있어"
+      : collectDroppedSubPriors(priorGifts, latest.giftDate, giftDate, donor).some(isReducedFarmlandRow)
+        ? "이번 합산기간이 지난 앞 회차에도 감면 농지가 있어"
+        : undefined;
+    if (overlap) {
+      return (
+        `가장 최근 사전증여 회차(${latest.giftDate})에 감면받은 농지가 있고 ${overlap} 공제할 산출세액을 정할 수 없습니다. ` +
+        `이 조합은 계산을 지원하지 않습니다(확인 필요). (${GIFT.PRIOR_TAX_CREDIT} 납부세액공제)`
+      );
+    }
+  }
+  const roundSum = droppedRoundAggregatedRows(priorGifts, latest, giftDate, donor).reduce((s, g) => s + priorAggregatedValue(g), 0);
+  return (latest.giftTaxBase ?? 0) > roundSum ? MIXED_FARMLAND_ROUND_TAX_BASE_MESSAGE : undefined;
 }
 
 /**
@@ -465,9 +483,9 @@ function giftRoundMarriageBirthCumulativeIssue(form: GiftSubFormState, relation:
  * (법규과-2208 을설 · 엔진 `resolveEffectivePriorAggregation`)에 쓰는 직전 회차 공제를 입력만으로 구할 수 없는 경우의 문구.
  * 엔진 echo(`dropoutPriorRoundDeduction`·`matchedPriorGifts[0]`)를 그대로 읽는다(단일 소스). ⑧(2·3단계)·⑫ 공용.
  *   - 직전 회차 공제(역산) = 직전 회차 합산기간 입력 가액 합 − 직전 회차 ⑤ < 0: ⑤에 든 회차가 빠졌거나 ⑤를 잘못 옮겼다.
- *   - 직전 회차가 조특법 §71 감면 농지 회차(과세부분 ㉯만 합산): 그 회차 ⑤는 농지 전액으로 계산됐는데 이번 합산에는 ㉯만 들어가,
- *     가산 행에 공제가 남으면(가산 행 전액 기준 합 > 직전 ⑤) 그 몫이 ㉯에 얼마인지 나눌 근거가 없다(자동 안분 금지).
- *     공제가 탈락 행에서 다 쓰이면 나눌 일이 없어 통과(엔진 값 = 가산 가액 합). 공제 부호도 ㉮를 더한 전액 기준으로 본다.
+ *   - 직전 회차가 조특법 §71 감면 농지 회차: ⑤·⑦에 감면분이 남아 있으면 막는다(`mixedFarmlandRoundTaxBaseIssue` — 탈락·사망
+ *     보정 앞). 감면분이 그 회차 공제보다 작아 거기서 가려지지 않는 전액 기준 ⑤는, 가산 행에 공제가 남으면(가산 행 전액 기준 합 >
+ *     직전 ⑤) 그 몫이 ㉯에 얼마인지 나눌 근거가 없어 막는다(자동 안분 금지).
  * §58① ⑭ 뺄셈(직전 회차 ⑦ − 탈락 회차 ⑦ — 대법원 97누13146 · 재산세과-421)의 전제가 깨진 경우도 여기서 막는다
  * (엔진 `dropoutNeedsDirectInput` — 입력 오류 문구 다음에 본다):
  *   - farmland_partial: 직전 회차가 일반 증여 회차인데 탈락 회차에 §71 감면 농지(㉯ < 가액)가 있다 — 계산 미지원.
@@ -505,9 +523,12 @@ export function giftDropoutPriorDeductionIssue(
   const latestFarmland = agg.matchedPriorGifts.filter(
     (g) => g.giftDate === latest?.giftDate && g.farmlandReductionApplied && g.farmlandTaxablePortion != null,
   );
-  if (latestFarmland.length > 0) {
-    // 그 회차 ⑤는 농지 전액 기준 — 공제 역산·가산 행 몫도 감면부분 ㉮를 더한 전액 기준으로 본다
-    const exemptPortion = latestFarmland.reduce((s, g) => s + g.giftAmount - g.farmlandTaxablePortion!, 0);
+  const exemptPortion = latestFarmland.reduce((s, g) => s + g.giftAmount - g.farmlandTaxablePortion!, 0);
+  // ⑤가 농지 전액 기준일 수 있을 때(감면부분 ㉮를 더한 공제가 그 회차 §53 한도 안)만 전액 기준으로 본다 — 한도를 넘으면
+  //   ⑤는 감면분을 뺀 값이라 ㉮를 더하면 없는 공제가 생긴다
+  const limit = latest ? resolveGiftDeductionRule(latest.giftDate).limits[deriveDonorRelation(donor, false)] : 0;
+  if (latestFarmland.length > 0 && deduction + exemptPortion <= limit) {
+    // 전액 기준 ⑤ — 공제 역산·가산 행 몫도 감면부분 ㉮를 더해 본다
     deduction += exemptPortion;
     // 가산 행에 남은 공제 = 가산 행 전액 기준 합 − 직전 ⑤. 0 이하면 공제가 탈락 행에서 다 쓰여 엔진 값(가산 가액 합)이 그대로 맞다
     if (deduction >= 0 && agg.totalAmount + exemptPortion > (latest.giftTaxBase ?? 0)) {

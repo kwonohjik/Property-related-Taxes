@@ -105,8 +105,8 @@ export function roundMarriageBirthRowIssue(p: RoundRow, currentHasReducedFarmlan
   }
   if (p.farmlandReductionApplied && !currentHasReducedFarmland && p.farmlandTaxablePortion !== 0) {
     return (
-      "조특법 §71 감면 농지 회차는 과세부분만 합산되어, 그 회차의 혼인·출산 공제를 이번 증여에서 다시 뺄 몫을 나눌 근거가 없어 " +
-      "계산을 지원하지 않습니다(확인 필요). 입력한 혼인·출산 공제액을 지워 주세요."
+      "조특법 §71 감면 농지 회차는 과세부분만 합산되어, 그 회차의 혼인·출산 공제를 이번 증여에서 다시 뺄 몫을 나눌 근거가 없습니다. " +
+      "이 조합은 계산을 지원하지 않습니다(확인 필요). 실제로 공제받은 혼인·출산 공제액은 0으로 바꾸지 마세요."
     );
   }
   return undefined;
