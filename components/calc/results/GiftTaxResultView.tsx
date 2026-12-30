@@ -127,6 +127,7 @@ interface Props {
       | "financial"
       | "deposit"
       | "other";
+    valuationMethodCode?: string;
     propertyName?: string;
     propertyLocation?: string;
   }>;
@@ -509,6 +510,7 @@ export function GiftTaxResultView({
                 farmlandReductionApplied: pg.farmlandReductionApplied,
                 farmlandTaxablePortion: pg.farmlandTaxablePortion,
                 propertyCategory: pg.propertyCategory,
+                valuationMethodCode: pg.valuationMethodCode,
                 propertyName: pg.propertyName,
                 propertyLocation: pg.propertyLocation,
               }))}
@@ -545,6 +547,7 @@ export function GiftTaxResultView({
                 farmlandReductionApplied: pg.farmlandReductionApplied,
                 farmlandTaxablePortion: pg.farmlandTaxablePortion,
                 propertyCategory: pg.propertyCategory,
+                valuationMethodCode: pg.valuationMethodCode,
                 propertyName: pg.propertyName,
                 propertyLocation: pg.propertyLocation,
               }))}

@@ -29,6 +29,7 @@ import {
   buppyo1PropertyClassCode,
   buppyo1QuantityOrArea,
   buppyo1PriorExclusionNotes,
+  priorGiftValuationMethodCode,
   buppyo1UnitPrice,
   buppyo1UnitPriceDiffers,
 } from "@/lib/calc/gift-valuation-besshi";
@@ -311,7 +312,7 @@ export function GiftValuationFormPdfPage({
     "",
     "",
     fmt(priorAggregatedValue(pg)),
-    "08",
+    priorGiftValuationMethodCode(pg),
   ]);
 
   const emptyCells: string[] = ["", "", "[ ]여 [ ]부", "", "", "", "", "", "", ""];

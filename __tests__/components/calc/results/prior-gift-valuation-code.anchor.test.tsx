@@ -1,0 +1,91 @@
+/**
+ * 사전증여 행의 평가기준코드 — 증여 부표 1 ⑧ · 상속 부표 2 ⑯ (2026-12-30)
+ *
+ * 코드 01~08 표(별지 제10호서식 부표 1 작성방법 7 · 별지 제9호서식 부표 2 작성방법 10)의 06은 「현금 등 가액」, 08은
+ * 「기준시가 등 보충적 평가」다. 국세청 작성사례의 현금 가산 행은 06. 가산 행만 따로 정한 작성방법은 없다.
+ * Pre-Do(수정 전 origin/master 5f4969142): 사전증여 행은 현금·아파트 시가 모두 08 고정.
+ */
+import { afterEach, describe, expect, it } from "vitest";
+import { cleanup, render, screen, within } from "@testing-library/react";
+
+import { INITIAL_FORM } from "@/components/calc/gift-tax-form-shared";
+import type { FormState } from "@/components/calc/gift-tax-form-shared";
+import { GiftTaxValuationFormTable } from "@/components/calc/results/GiftTaxValuationFormTable";
+import { priorGiftValuationMethodCode } from "@/lib/calc/gift-valuation-besshi";
+import { buildGiftTaxInput } from "@/lib/calc/gift-api";
+import { candidateToPriorGifts, filterPriorGiftCandidates } from "@/lib/calc/prior-gift-lookup";
+import { buildBuppyo2Data } from "@/lib/calc/besshi-buppyo-2-data";
+import { calcInheritanceTax } from "@/lib/tax-engine/inheritance-tax";
+import {
+  EXAMPLE_ESTATE_ITEMS,
+  EXAMPLE_HEIRS,
+  EXAMPLE_INPUT,
+  EXAMPLE_PRIOR_GIFTS,
+} from "../../../tax-engine/inheritance/fixtures/comprehensive-case-pdf.fixture";
+import type { CalculationRecord } from "@/lib/storage/types";
+import { calcGiftTax } from "@/lib/tax-engine/gift-tax";
+import type { EstateItem, PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
+
+afterEach(cleanup);
+
+const EOK = 100_000_000;
+const form = (date: string, items: EstateItem[], priors: PriorGift[] = []): FormState =>
+  ({ ...INITIAL_FORM, giftDate: date, donor: "father", donorRelation: "lineal_ascendant_adult", giftItems: items, priorGifts: priors }) as FormState;
+const cash = { id: "c", category: "cash", name: "현금", marketValue: 2 * EOK } as EstateItem;
+const aptMarket = { id: "a", category: "real_estate_apartment", name: "아파트", marketValue: 3 * EOK } as EstateItem;
+const landStandard = { id: "l", category: "real_estate_land", name: "토지", standardPrice: 3 * EOK } as EstateItem;
+
+function historyRow(items: EstateItem[]): PriorGift {
+  const past = form("2016-01-01", items);
+  const record = {
+    id: "H", taxType: "gift", clientId: null, createdAt: "2026-01-01T00:00:00Z", title: "H",
+    inputData: JSON.parse(JSON.stringify(past)),
+    resultData: JSON.parse(JSON.stringify(calcGiftTax(buildGiftTaxInput(past)))),
+  } as unknown as CalculationRecord;
+  return candidateToPriorGifts(filterPriorGiftCandidates([record], "2020-01-01", null, [], "father").candidates[0])[0];
+}
+
+describe("사전증여 행 평가기준코드", () => {
+  it("이력에서 불러온 행은 당초 증여의 코드 — 현금 06 · 시가 01 · 기준시가 08", () => {
+    expect([[cash], [aptMarket], [landStandard]].map((items) => priorGiftValuationMethodCode(historyRow(items)))).toEqual(["06", "01", "08"]);
+  });
+
+  it("코드가 섞인 이력은 담지 않는다 — 행 종류(첫 재산)로만 정한다", () => {
+    const row = historyRow([aptMarket, landStandard]);
+    expect(row.valuationMethodCode).toBeUndefined();
+    expect(priorGiftValuationMethodCode(row)).toBe("08");
+  });
+
+  it("직접 입력 행 — 현금 06 · 그 밖은 08(평가방법 칸이 없다)", () => {
+    expect(priorGiftValuationMethodCode({ propertyCategory: "cash" })).toBe("06");
+    expect(priorGiftValuationMethodCode({ propertyCategory: "real_estate_apartment" })).toBe("08");
+    expect(priorGiftValuationMethodCode({})).toBe("08");
+  });
+
+  it("부표 1 화면: 불러온 시가 아파트 행 ⑧ = 01", () => {
+    const rows = [historyRow([aptMarket])];
+    const res = calcGiftTax(buildGiftTaxInput(form("2020-01-01", [cash], rows)));
+    render(
+      <GiftTaxValuationFormTable
+        valuationResults={res.valuationResults}
+        estateItems={[cash]}
+        grossGiftValue={res.grossGiftValue}
+        exemptAmount={res.exemptAmount}
+        aggregatedGiftValue={res.aggregatedGiftValue}
+        besshi10Rows={res.besshi10Rows}
+        priorGifts={rows}
+        giftDate="2020-01-01"
+        currentDonor="father"
+      />,
+    );
+    expect(within(screen.getByTestId("row-data-2")).getByTestId("col-valuation-method").textContent).toBe("01");
+  });
+
+  it("상속 부표 2의 사전증여 행 ⑯도 같은 값", () => {
+    const priors = EXAMPLE_PRIOR_GIFTS.map((g) => ({ ...g, propertyCategory: undefined, valuationMethodCode: "02" }));
+    const data = buildBuppyo2Data(calcInheritanceTax(EXAMPLE_INPUT), EXAMPLE_HEIRS, EXAMPLE_ESTATE_ITEMS, priors);
+    const codes = data.flatMap((d) => d.itemRows.filter((r) => r.kindCode.startsWith("A2")).map((r) => r.valuationMethodCode));
+    expect(codes.length).toBeGreaterThan(0);
+    expect(new Set(codes)).toEqual(new Set(["02"]));
+  });
+});

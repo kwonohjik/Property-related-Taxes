@@ -168,6 +168,9 @@ export interface PriorGiftCandidate {
   // 신고서 부표 1 표시 메타 (2026-05-20) — 자동 채움 prefill용
   /** 출처 EstateItem.category → PriorGift.propertyCategory 자동 prefill */
   propertyCategory?: GiftPriorPropertyCategory;
+  /** 일반 재산·조특법 특례 재산의 평가기준코드 → PriorGift.valuationMethodCode */
+  valuationMethodCode?: string;
+  specialValuationMethodCode?: string;
   /** 출처 EstateItem.name → PriorGift.propertyName 자동 prefill */
   propertyName?: string;
   /** 상속 모드 — 재산 종류가 둘 이상이라 자산 종류를 비워 둔다(카드 안내 — 물납 요건·한도가 자산 종류를 읽는다) */
@@ -468,7 +471,7 @@ export function filterPriorGiftCandidates(
         : {}),
       createdAt: record.createdAt,
       title: record.title,
-      ...readHistoryProperty(input),
+      ...readHistoryProperty(input, result),
       ...(specialHistory.kind === "special"
         ? { special: { ...specialHistory.special, ordinaryOutsideWindow } }
         : {}),
@@ -538,6 +541,7 @@ export function candidateToPriorGift(
       corporateGiftComputedTax: autoComputePriorGiftTax(giftAmount, undefined, c.giftDate),
       sourceCalculationId: c.calculationId,
       propertyCategory: c.propertyCategory,
+      valuationMethodCode: c.valuationMethodCode,
       propertyName: c.propertyName,
       // donor / doneeRelation: 자연인 enum이므로 corporate 모드에서 미설정
       // doneeId: Heir.id 참조 필요 — 사용자가 별도 매핑 (Phase 2 후속에서 입력 UI 동반)
@@ -584,6 +588,7 @@ export function candidateToPriorGift(
     sourceCalculationId: c.calculationId,
     // 부표 1 표시 메타 (자동 prefill) — 사용자 수정 시 hasUserEditedFields가 sourceCalculationId 제거
     propertyCategory: c.propertyCategory,
+    valuationMethodCode: c.valuationMethodCode,
     propertyName: c.propertyName,
     // propertyLocation은 EstateItem에 소재지 필드가 없어 자동 prefill 불가 — 사용자 명시 입력
     // doneeId / beneficiaryType / corporateGiftComputedTax: 이력 추론 불가 → 미설정
@@ -631,6 +636,7 @@ export function candidateToPriorGifts(
       ...common,
       giftAmount: s.currentValue,
       specialTreatmentType: s.type,
+      valuationMethodCode: c.specialValuationMethodCode,
       ...(options.forInheritance && s.roundTaxBase !== undefined ? { giftTaxBase: s.roundTaxBase } : {}),
       ...(s.familyBusinessYears !== undefined ? { familyBusinessYears: s.familyBusinessYears } : {}),
       ...(s.startupNewHiresAtLeast10 ? { startupNewHiresAtLeast10: true } : {}),

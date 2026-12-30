@@ -132,6 +132,10 @@ export function PriorGiftInput({
         ...(mode === "inheritance" ? corporateHistoryUnlinkSource(prev, updated) : {}),
       };
     }
+    // 당초 평가방법 코드는 그 재산·가액·증여일의 것이다 — 바꾸면 버린다(이력 링크를 푼 뒤에도)
+    if (prev.propertyCategory !== updated.propertyCategory || prev.giftAmount !== updated.giftAmount || prev.giftDate !== updated.giftDate) {
+      updated = { ...updated, valuationMethodCode: undefined };
+    }
     next[index] = updated;
     commit(next);
   };

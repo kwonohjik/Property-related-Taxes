@@ -42,6 +42,7 @@ import {
   buppyo1UnitPrice,
   buppyo1UnitPriceDiffers,
   buppyo1PriorExclusionNotes,
+  priorGiftValuationMethodCode,
 } from "@/lib/calc/gift-valuation-besshi";
 
 // ============================================================
@@ -105,7 +106,7 @@ export interface GiftTaxValuationFormTableProps {
 
   /**
    * 사전증여 합산 — 본문 행 ①=A24(거주자)로 별도 분리 표시 (§47②).
-   * PriorGift는 자산 평가 정보 부재 — Phase 2에서는 ②=12(기타재산) / ⑧=08(보충적 평가) 기본값.
+   * ②는 propertyCategory, ⑧은 `priorGiftValuationMethodCode`.
    */
   priorGifts?: PriorGift[];
   /**
@@ -366,7 +367,7 @@ export function GiftTaxValuationFormTable({
                     {formatKRW(priorAggregatedValue(pg))}
                   </td>
                   <td className={CELL_CENTER} data-testid="col-valuation-method">
-                    08
+                    {priorGiftValuationMethodCode(pg)}
                   </td>
                 </tr>
               );

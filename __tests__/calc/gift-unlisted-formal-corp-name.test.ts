@@ -102,7 +102,7 @@ describe("S5 — 정식평가 비상장 자산명 = 법인명", () => {
   });
 
   it("이력에서 불러오는 앞 증여의 재산명도 법인명이다(부표 1)", () => {
-    expect(readHistoryProperty({ stockItems: [formal("㈜비상장")] })).toEqual({
+    expect(readHistoryProperty({ stockItems: [formal("㈜비상장")] }, {})).toEqual({
       propertyCategory: "unlisted_stock",
       propertyName: "㈜비상장",
     });
