@@ -429,8 +429,8 @@ export function aggregatePriorGiftsForGift(
 
   // 증여자 사망 합산제외 — 곱셈 안분 marginal (서일46014-11750)
   //   사망으로 §47② 합산에서 빠진 prior가 직전회차(matched[0])에 함께 합산됐던 경우,
-  //   ⑧ = 직전회차 ⑦ × 생존(모)분 가액 / (생존분 + 사망제외분) gross 가액.
-  //   분모 = 부·모 합산 증여재산가액(gross) — 서일46014-11750 동결. R-6 뺄셈과 별개(STEP 6.5 배타).
+  //   ⑧ = 직전회차 ⑦ × 그 회차에 합산된 생존(모)분 가액 전부 / 그 회차에 합산된 부·모 가액 전부.
+  //   「모의 증여재산에 상당하는 세액」(서일46014-11750) — 가장 최근 날짜로 한정하지 않는다. R-6 뺄셈과 별개(STEP 6.5 배타).
   //   C4a 가드: 직전회차 본인이 사망자면 matched에서 제외돼 mostRecent 부재 → 분기 미진입.
   let priorRoundHadDeceasedExclusion = false;
   let deceasedMarginalComputedTax = totalComputedTax;
@@ -444,14 +444,26 @@ export function aggregatePriorGiftsForGift(
     ];
     if (deceasedDropped.length > 0) {
       priorRoundHadDeceasedExclusion = true;
-      // 서일46014-11750 분모는 "부·모 합산 gross 증여재산가액" — 분자(생존분)도 동일 gross 기준으로
-      // 통일해야 안분비 정합 (생존자가 감면농지 회차일 때 ㉯ 치환으로 분자만 축소되는 비대칭 방지).
-      // 생존(모)분 gross 가액 — 그 회차(같은 날) 생존 행 전부
-      deceasedSurvivingPriorAmount = matched
-        .filter((g) => g.giftDate === mostRecent.giftDate)
-        .reduce((s, g) => s + g.giftAmount, 0);
-      const deceasedSum = deceasedDropped.reduce((s, g) => s + g.giftAmount, 0);
-      deceasedAggregationDenominator = deceasedSurvivingPriorAmount + deceasedSum;
+      // 그 회차 ⑦에 든 금액: 그 회차 증여일 행은 가액 그대로, 더 이른 행은 일반 증여 회차면 §71 과세부분 ㉯(농지 회차면 전액)
+      const farmlandRound = isFarmlandRoundOn(priorGifts, mostRecent.giftDate, giftDate, currentDonor);
+      const sumInRound = (rows: readonly PriorGift[]) =>
+        rows.reduce((s, g) => s + (g.giftDate === mostRecent.giftDate || farmlandRound ? g.giftAmount : priorAggregatedValue(g)), 0);
+      // matched의 더 이른 행은 그 회차 합산기간 안이다 — 그 회차가 앞 증여를 합산했을 때만 그 ⑦에 있다
+      const aggregatedEarlier = roundAggregatedEarlier(priorGifts, mostRecent.giftDate, giftDate, currentDonor);
+      const survivors = matched.filter((g) => g.giftDate === mostRecent.giftDate || aggregatedEarlier);
+      // 합산기간이 지나 이번에 가산하지 않는 생존분도 그 ⑦에는 있다 — 분모에만 넣는다
+      const droppedSurvivors = collectDroppedSubPriors(priorGifts, mostRecent.giftDate, giftDate, currentDonor).filter(
+        (g) => !deceasedDropped.includes(g) && !(g.donorDeceasedDate !== undefined && g.donorDeceasedDate < mostRecent.giftDate),
+      );
+      deceasedSurvivingPriorAmount = sumInRound(survivors);
+      deceasedAggregationDenominator = deceasedSurvivingPriorAmount + sumInRound(deceasedDropped) + sumInRound(droppedSurvivors);
+      if (droppedSurvivors.length > 0 || survivors.some((g) => g.giftDate !== mostRecent.giftDate)) {
+        warnings.push(
+          `증여자 사망 합산제외 — 가장 최근 회차(${mostRecent.giftDate}) 산출세액을 그 회차에 합산된 증여재산가액 비율로 나눠 ` +
+            "생존 증여자의 증여 전부에 해당하는 금액을 공제 대상으로 했습니다(서일46014-11750). 생존 증여자의 앞 증여가 " +
+            "2건 이상이거나 합산기간이 지난 증여가 섞인 사안을 직접 다룬 해석은 찾지 못했습니다 — 확인 필요.",
+        );
+      }
       deceasedMarginalComputedTax =
         deceasedAggregationDenominator > 0
           ? safeMultiplyThenDivide(

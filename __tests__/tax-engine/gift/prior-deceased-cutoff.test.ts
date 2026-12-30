@@ -272,3 +272,60 @@ describe("사례4 1·2차 — 부친 2012 · 모친 2021 (1차 공제는 2012년
     expect(r3.finalTax).toBe(85_470_001);
   });
 });
+
+// ════════════════════════════════════════════════════════
+// 생존 증여자의 앞 증여가 가장 최근 회차 외에도 있는 경우 —
+// 「모의 증여재산에 상당하는 세액」(서일46014-11750)은 가장 최근 날짜로 한정하지 않는다
+// ════════════════════════════════════════════════════════
+describe("증여자 사망 안분 — 분자는 가장 최근 회차에 합산된 생존분 전부", () => {
+  const EOK = 100_000_000;
+  const round = (
+    giftDate: string,
+    donor: "father" | "mother",
+    giftAmount: number,
+    giftTaxBase: number,
+    computedTax: number,
+    extra: Partial<PriorGift> = {},
+  ): PriorGift => ({
+    giftDate, donor, isHeir: true, giftAmount, giftTaxBase, computedTax, giftTaxPaid: 0,
+    ...(donor === "mother" ? { donorDeceasedDate: "2022-12-01" } : {}),
+    ...extra,
+  });
+  const run = (priors: PriorGift[]) => calcGiftTax(parentGift("2023-05-10", "father", EOK, priors));
+  const mother = round("2019-05-10", "mother", 5 * EOK, 450_000_000, 80_000_000);
+
+  it("모 5억(사망) · 부 10억 · 부 1억 → ⑭ 4.6억 × 11억/16억", () => {
+    const r = run([mother, round("2021-05-10", "father", 10 * EOK, 1_450_000_000, 420_000_000), round("2022-05-10", "father", EOK, 1_550_000_000, 460_000_000)]);
+    const d = r.priorGiftCreditDetail!;
+    expect([d.deceasedMarginalBaseTax, d.deceasedMarginalNumerator, d.deceasedMarginalDenominator, d.priorComputedTax]).toEqual([
+      460_000_000, 11 * EOK, 16 * EOK, 316_250_000,
+    ]);
+    expect(r.finalTax).toBe(24_250_001);
+    expect(r.warnings.join()).toContain("확인 필요");
+  });
+
+  it("생존분이 1건이면 종전 값 · 확인 필요 안내 없음", () => {
+    const r = run([mother, round("2021-05-10", "father", 10 * EOK, 1_450_000_000, 420_000_000)]);
+    expect(r.finalTax).toBe(22_927_274);
+    expect(r.warnings.join()).not.toContain("비율로 나눠");
+  });
+
+  it("합산기간이 지난 생존분은 분모에만 넣는다 → 11억/19억", () => {
+    const r = run([
+      round("2012-05-10", "father", 3 * EOK, 250_000_000, 40_000_000),
+      mother,
+      round("2020-05-10", "father", 10 * EOK, 1_750_000_000, 540_000_000),
+      round("2022-05-10", "father", EOK, 1_850_000_000, 580_000_000),
+    ]);
+    const d = r.priorGiftCreditDetail!;
+    expect([d.deceasedMarginalNumerator, d.deceasedMarginalDenominator]).toEqual([11 * EOK, 19 * EOK]);
+    expect(r.finalTax).toBe(24_250_001);
+  });
+
+  it("앞 날짜의 감면 농지는 그 회차가 합산한 과세부분 ㉯로 센다 → 5억/10억", () => {
+    const farm = { farmlandReductionApplied: true, farmlandReductionAmount: EOK, farmlandTaxablePortion: 4 * EOK };
+    const r = run([mother, round("2021-05-10", "father", 10 * EOK, 950_000_000, 225_000_000, farm), round("2022-05-10", "father", EOK, 950_000_000, 225_000_000)]);
+    const d = r.priorGiftCreditDetail!;
+    expect([d.deceasedMarginalNumerator, d.deceasedMarginalDenominator, d.priorComputedTax]).toEqual([5 * EOK, 10 * EOK, 112_500_000]);
+  });
+});

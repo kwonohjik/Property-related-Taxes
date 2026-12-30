@@ -105,6 +105,7 @@ export function priorGiftCreditEcho(priorAggregation: PriorAggregationResult): {
   deceasedExclusion?: true;
   deceasedMarginalNumerator?: number;
   deceasedMarginalDenominator?: number;
+  deceasedMarginalBaseTax?: number;
   timeBarredLatestRoundDate?: string;
   roundNetTaxes?: RoundNetTax[];
   roundNetTaxesBelowThreshold?: true;
@@ -114,6 +115,7 @@ export function priorGiftCreditEcho(priorAggregation: PriorAggregationResult): {
     deceasedExclusion: deceased || undefined,
     deceasedMarginalNumerator: deceased ? priorAggregation.deceasedSurvivingPriorAmount : undefined,
     deceasedMarginalDenominator: deceased ? priorAggregation.deceasedAggregationDenominator : undefined,
+    deceasedMarginalBaseTax: deceased ? priorAggregation.totalComputedTax : undefined,
     timeBarredLatestRoundDate: priorAggregation.timeBarredLatestRoundDate,
     ...(priorAggregation.nestedChainRoundNetTaxes && priorAggregation.timeBarredCreditComputedTax === undefined
       ? { roundNetTaxes: priorAggregation.nestedChainRoundNetTaxes }
