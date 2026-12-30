@@ -35,14 +35,15 @@ const cash = { id: "c", category: "cash", name: "현금", marketValue: 2 * EOK }
 const aptMarket = { id: "a", category: "real_estate_apartment", name: "아파트", marketValue: 3 * EOK } as EstateItem;
 const landStandard = { id: "l", category: "real_estate_land", name: "토지", standardPrice: 3 * EOK } as EstateItem;
 
-function historyRow(items: EstateItem[]): PriorGift {
-  const past = form("2016-01-01", items);
+function historyRow(items: EstateItem[], extra: Partial<FormState> = {}): PriorGift {
+  const past = { ...form("2016-01-01", items), ...extra } as FormState;
   const record = {
     id: "H", taxType: "gift", clientId: null, createdAt: "2026-01-01T00:00:00Z", title: "H",
     inputData: JSON.parse(JSON.stringify(past)),
     resultData: JSON.parse(JSON.stringify(calcGiftTax(buildGiftTaxInput(past)))),
   } as unknown as CalculationRecord;
-  return candidateToPriorGifts(filterPriorGiftCandidates([record], "2020-01-01", null, [], "father").candidates[0])[0];
+  const rows = candidateToPriorGifts(filterPriorGiftCandidates([record], "2020-01-01", null, [], "father").candidates[0]);
+  return rows.find((r) => !r.specialTreatmentType)!;
 }
 
 describe("사전증여 행 평가기준코드", () => {
@@ -50,10 +51,16 @@ describe("사전증여 행 평가기준코드", () => {
     expect([[cash], [aptMarket], [landStandard]].map((items) => priorGiftValuationMethodCode(historyRow(items)))).toEqual(["06", "01", "08"]);
   });
 
-  it("코드가 섞인 이력은 담지 않는다 — 행 종류(첫 재산)로만 정한다", () => {
-    const row = historyRow([aptMarket, landStandard]);
-    expect(row.valuationMethodCode).toBeUndefined();
-    expect(priorGiftValuationMethodCode(row)).toBe("08");
+  it("재산마다 코드가 다른 이력은 08 — 첫 재산이 현금이어도", () => {
+    expect([[aptMarket, landStandard], [cash, aptMarket]].map((items) => priorGiftValuationMethodCode(historyRow(items)))).toEqual(["08", "08"]);
+  });
+
+  it("특례 이력의 일반 행은 일반 재산의 코드 — 행 종류가 특례 현금이어도 06이 아니다", () => {
+    const row = historyRow(
+      [{ ...cash, marketValue: 10 * EOK, isSpecialTreatmentAsset: true } as EstateItem, { ...aptMarket, isSpecialTreatmentAsset: false } as EstateItem],
+      { specialTreatment: "startup", specialTreatmentDoneeAge: "30", specialTreatmentDonorAge: "65", startupInvestmentCompleted: true } as Partial<FormState>,
+    );
+    expect([row.propertyCategory, priorGiftValuationMethodCode(row)]).toEqual(["cash", "01"]);
   });
 
   it("직접 입력 행 — 현금 06 · 그 밖은 08(평가방법 칸이 없다)", () => {

@@ -313,7 +313,7 @@ type HistoryItem = { id?: string; category?: string; name?: string } | undefined
 const historyItems = (input: Record<string, unknown>): HistoryItem[] =>
   [input.giftItems, input.stockItems].flatMap((v) => (Array.isArray(v) ? (v as HistoryItem[]) : []));
 
-/** 그 재산들의 평가기준코드가 하나로 정해질 때만 그 값 — 섞였거나 평가결과가 없는 재산(현금 제외)이 있으면 비운다 */
+/** 그 재산들의 평가기준코드 — 하나면 그 값, 섞였으면 08. 재산이 없거나 평가결과가 모두 없으면(현금 제외) 비운다 */
 function historyValuationMethodCode(items: HistoryItem[], result: Record<string, unknown>): string | undefined {
   const results = Array.isArray(result.valuationResults) ? (result.valuationResults as PropertyValuationResult[]) : [];
   const codes = new Set(
@@ -322,7 +322,7 @@ function historyValuationMethodCode(items: HistoryItem[], result: Record<string,
       return item && (vr || item.category === "cash") ? toEstateItemValuationMethodCode(item as EstateItem, vr) : undefined;
     }),
   );
-  return codes.size === 1 ? [...codes][0] : undefined;
+  return codes.size > 1 ? "08" : [...codes][0];
 }
 
 /**

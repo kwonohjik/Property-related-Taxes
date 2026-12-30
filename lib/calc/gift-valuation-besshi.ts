@@ -197,12 +197,12 @@ export function buppyo1PriorExclusionNotes(priorGifts: readonly PriorGift[], gif
 }
 
 /**
- * 사전증여 행의 평가기준코드 — 증여 부표 1 ⑧ · 상속 부표 2 ⑯ 공용. 현금은 06(「현금 등 가액」), 이력에서 불러온 행은
- * 당초 증여 때의 코드, 그 밖(직접 입력한 비현금·옛 저장분)은 08. 가산 행을 따로 정한 작성방법은 없다(코드 01~08 표 하나 ·
+ * 사전증여 행의 평가기준코드 — 증여 부표 1 ⑧ · 상속 부표 2 ⑯ 공용. 이력에서 불러온 행은 당초 증여 때의 코드,
+ * 직접 입력·옛 저장분은 현금이면 06(「현금 등 가액」) 아니면 08. 가산 행을 따로 정한 작성방법은 없다(코드 01~08 표 하나 ·
  * 국세청 작성사례의 현금 가산 행 06). 직접 입력 행의 08은 평가방법을 알 수 없어 둔 값이다 — 확인 필요.
  */
 export function priorGiftValuationMethodCode(pg: Pick<PriorGift, "propertyCategory" | "valuationMethodCode">): string {
-  if (pg.propertyCategory === "cash") return "06";
-  return pg.valuationMethodCode ?? "08";
+  // 저장 코드가 먼저다 — 행의 재산 종류는 이력의 첫 재산(특례 재산 포함) 것이라 그 행의 재산과 다를 수 있다
+  return pg.valuationMethodCode ?? (pg.propertyCategory === "cash" ? "06" : "08");
 }
 
