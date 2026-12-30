@@ -286,6 +286,7 @@ export interface TransferFormData extends ForeignRealEstateFormSlice {
     | "succeeded_right" // ⑧4호나목(⑨3호나목)
     | "presale_right"   // ⑧4호다목(⑨3호다목)
     | "right_only"      // ⑧5호(⑨4호)
+    | "temporary_two_house" // 일시적 2주택자 + 상대방 권리 1개(5519 · 1263)
     | "none";
   /** ⑧4호가목 「사업시행계획 인가일 이후 취득」 — 자기선언 */
   mergedHouseholdAcquiredAfterApproval: boolean;

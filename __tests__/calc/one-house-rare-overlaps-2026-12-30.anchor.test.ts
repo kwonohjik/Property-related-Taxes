@@ -215,6 +215,44 @@ describe("③ 합가(§156의2⑧⑨) — 합친 뒤 생긴 권리", () => {
     expect(r.exempt).toBe(false);
     expect(r.reasons).toContain("사전-2025-법규재산-0418");
   });
+  it("동거봉양 합가 뒤 입주권 취득 · 3년 안 → 과세 + 확인 필요(혼인과 같다)", async () => {
+    const r = await judge(care("", { rights: [right("C", "2021-07-15", "2020-08-15", "successor")] }));
+    expect(r.exempt).toBe(false);
+    expect(r.undetermined.some((id) => id.startsWith("89-2-confirm:"))).toBe(true);
+  });
+
+  /** A 양도(2017-04-15 취득) · 신규 주택 B(2021-12-15) · 상대방 권리 C · 2023-03-15 합침 */
+  const temporary = (over: Partial<Facts> = {}, merge: Row = marriage("2023-03-15", "temporary_two_house"), b: Row = {}): Facts => ({
+    acquired: "2017-04-15", sold: "2024-06-15", top: merge,
+    houses: [house("B", "2021-12-15", { mergeOrigin: "seller_side", ...b })],
+    rights: [{ id: "C", type: "presale_right", region: "non_capital", rightValue: "500000000", acquisitionDate: "2021-08-15" }], ...over,
+  });
+  it("서면-2022-부동산-5519 — 일시적 2주택자와 분양권 보유자의 혼인, 신규 주택 취득 3년 안 → 비과세", async () => {
+    const r = await judge(temporary());
+    expect(r.exempt).toBe(true);
+    expect(r.applied).toContain("155-1-temporary-two-house");
+  });
+  it("서면-2018-부동산-1263형 — 동거봉양 · 배우자 쪽 입주권도 같다", async () => {
+    const care1263: Row = { parentalCareMergeDate: "2023-03-15", parentalCareParentAge: "over_60", isFirstTransferredInMerge: true, mergedHouseholdFirstHouseKind: "temporary_two_house" };
+    expect((await judge(temporary({ rights: [right("C", "2020-08-15", "2019-08-15", "successor")] }, care1263))).exempt).toBe(true);
+  });
+  it("부정 짝 — 신규 주택 취득 3년 초과 · 합친 뒤 산 분양권은 과세", async () => {
+    expect((await judge(temporary({ sold: "2025-06-15" }))).exempt).toBe(false);
+    const late = temporary({ rights: [{ id: "C", type: "presale_right", region: "non_capital", rightValue: "500000000", acquisitionDate: "2023-08-15" }] });
+    expect((await judge(late)).exempt).toBe(false);
+  });
+  it("부정 짝 — 다른 주택이 상대방 것 · 합친 뒤 취득한 것이면 선언과 어긋나 과세 + 사유", async () => {
+    for (const b of [{ mergeOrigin: "counterpart_side" }, { acquisitionDate: "2023-09-15" }]) {
+      const r = await judge(temporary({}, undefined, b));
+      expect(r.exempt).toBe(false);
+      expect(r.reasons).toContain("서면-2022-부동산-5519");
+    }
+  });
+  it("부정 짝 — 권리 2개 · 상속주택까지 겹친 세대는 과세", async () => {
+    const base = temporary();
+    expect((await judge({ ...base, rights: [...base.rights!, { ...base.rights![0], id: "C2" }] })).exempt).toBe(false);
+    expect((await judge({ ...base, houses: [...base.houses!, inherited("H", "2020-03-10")] })).exempt).toBe(false);
+  });
   it("혼인 뒤 입주권을 취득한 2주택 세대 · 3년 안 → 과세 + 확인 필요(분양권 회신만 있음)", async () => {
     const r = await judge(base("house_only", { houses: [house("C", "2013-02-15", { mergeOrigin: "counterpart_side" })], rights: [right("B", "2023-08-15", "2020-08-15", "successor")] }));
     expect(r.exempt).toBe(false);

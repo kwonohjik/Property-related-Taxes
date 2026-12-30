@@ -234,6 +234,8 @@ export const ARTICLE_89_2_FACT_KEYS = [
   "culturalHeritageHouseId",
   "houses",
   "sellingHouseId",
+  // 일시적 2주택자 + 상대방 권리 1개 합가(5519) — 신규 주택이 명부의 그 행인지 대조한다
+  "temporaryTwoHouse",
 ] as const satisfies readonly (keyof Article89Clause2Input)[];
 
 export type Article89Clause2FactKey = (typeof ARTICLE_89_2_FACT_KEYS)[number];

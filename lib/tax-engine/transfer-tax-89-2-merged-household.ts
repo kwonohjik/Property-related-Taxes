@@ -1,5 +1,5 @@
 /**
- * §89② 배제의 **합가(동거봉양·혼인) 축** — 「소득세법 시행령」 §156의2⑧·⑨ (분양권은 §156의3⑥) + 혼인 후 분양권 취득(7572).
+ * §89② 배제의 **합가(동거봉양·혼인) 축** — 「소득세법 시행령」 §156의2⑧·⑨ (분양권은 §156의3⑥) + 합친 뒤 분양권 취득(7572 · 5364).
  *
  * `transfer-tax-89-2-exclusion.ts`가 915줄로 파일 크기 정책(트리거 800)을 넘어 분리했다(2026-10-11, 결정 #7·#9로 늘어난 몫).
  * 부모는 이 파일의 함수를 부르고, 이 파일은 부모를 **타입으로만** 참조한다(런타임 순환 없음).
@@ -146,7 +146,7 @@ function rightsNotFromMerge(rights: readonly PresaleRight[], mergeDate: Date, cl
  * 합친 뒤 **조합원입주권**을 취득해 3년 안에 합가 전 주택을 양도한 2주택 세대 — 같은 모양의 분양권 회신(서면-2021-부동산-7572 · 5364)은 비과세지만
  * 입주권을 다룬 해석은 확인하지 못했다. 과세로 두고 확인 필요를 남긴다.
  */
-function rightAfterMarriconfirmNotesNote(input: Article89Clause2Input, rights: readonly PresaleRight[]): string | undefined {
+function rightAfterMergeConfirmNote(input: Article89Clause2Input, rights: readonly PresaleRight[]): string | undefined {
   const [right] = rights;
   if (rights.length !== 1 || right.type !== "redevelopment_right" || input.householdHousingCount !== 2) return undefined;
   if (input.marriageMerge?.marriageDate && input.parentalCareMerge?.mergeDate) return undefined;
@@ -154,6 +154,37 @@ function rightAfterMarriconfirmNotesNote(input: Article89Clause2Input, rights: r
   return (
     "혼인·동거봉양 합가로 2주택이 된 뒤 분양권을 취득한 세대는 분양권 취득일부터 3년 안에 합가 전 주택을 양도하면 비과세한다는 회신이 있습니다" +
     "(서면-2021-부동산-7572 · 서면-2021-부동산-5364). 조합원입주권을 취득한 경우를 다룬 해석은 확인하지 못해 적용하지 않았습니다(확인 필요)."
+  );
+}
+
+/**
+ * **일시적 2주택자**가 권리 1개만 가진 사람과 합친 세대 — 서면-2022-부동산-5519(부동산납세과-751, 2023.3.20. · 혼인 · 분양권) ·
+ * 서면-2018-부동산-1263(2019.1.25. · 동거봉양 · 입주권): 신규 주택을 취득한 날부터 §155① 허용기간 안에 종전주택을 양도하면 비과세한다.
+ *
+ * 선언(`temporary_two_house`)은 「그 권리가 상대방의 것」이라는 사실만 받는다. 양도자 쪽이 합치기 전에 신규 주택 1채를 가졌는지는 명부로 확인하고,
+ * 기간·보유·거주는 본체 판정(§155① · §154①)이 본다. 상대방이 주택까지 가졌으면 3주택이라 여기 오지 않는다(0418).
+ * @returns 요건을 갖추면 `undefined`, 아니면 불성립 사유
+ */
+function temporaryTwoHouseMergeFailure(input: Article89Clause2Input, rights: readonly PresaleRight[], mergeDate: Date): string | undefined {
+  const sellingId = input.sellingHouseId ?? input.houses?.[0]?.id;
+  const excluded = new Set(input.knownHouseExclusionHouseIds ?? []);
+  const others = (input.houses ?? []).filter((h) => h.id !== sellingId && !excluded.has(h.id));
+  const newHouseDate = input.temporaryTwoHouse?.newAcquisitionDate.getTime();
+  const [newHouse] = others;
+  const holds =
+    rights.length === 1 &&
+    !isHeirInheritedRight(rights[0]) &&
+    // 상속주택(§155②③)까지 뺀 세대는 특례가 하나 더 겹친다(세 특례 상한)
+    (input.inheritedHouseExclusionCount ?? 0) === 0 &&
+    others.length === 1 &&
+    sellingAcquiredOnForMerge(input) <= mergeDate &&
+    classifyMergeHouse(acquiredOnForMerge(newHouse), mergeDate, newHouse.mergeOrigin) === "seller_side" &&
+    newHouseDate !== undefined &&
+    (newHouseDate === newHouse.acquisitionDate.getTime() || newHouseDate === acquiredOnForMerge(newHouse).getTime());
+  if (holds) return undefined;
+  return (
+    "합가 전 보유 구성을 「주택 2채(일시적 2주택)」로 골랐지만 적용하지 않았습니다 — 합치기 전에 양도자 쪽이 종전 주택과 신규 주택 1채를 갖고 있었고, " +
+    "상대방이 가진 조합원입주권·분양권 1개와 합쳐 2주택과 권리 1개가 된 세대여야 합니다(서면-2022-부동산-5519 · 서면-2018-부동산-1263)."
   );
 }
 
@@ -213,7 +244,7 @@ export function resolveMergedHouseholdVerdict(
     const notFromMerge = rightsNotFromMerge(rights, axis.date, axis.clause);
     if (notFromMerge) {
       exclusionReasons.push(notFromMerge);
-      const confirm = axis.clause === "⑨" ? rightAfterMarriconfirmNotesNote(input, rights) : undefined;
+      const confirm = rightAfterMergeConfirmNote(input, rights);
       if (confirm) confirmNotes.push(confirm);
       return false;
     }
@@ -233,6 +264,16 @@ export function resolveMergedHouseholdVerdict(
       status: "undeclared",
       articles: alive.map(({ clause }) => `소득세법 시행령 §156의2 ${clause}`),
     };
+  }
+
+  if (declared.kind === "temporary_two_house") {
+    const failures: string[] = [];
+    for (const { date, clause } of alive) {
+      const failure = temporaryTwoHouseMergeFailure(input, rights, date);
+      if (!failure) return { status: "met", exception: `소득세법 시행령 §156의2 ${clause}` };
+      failures.push(failure);
+    }
+    return { status: "unmet", exclusionReasons: [...new Set(failures)] };
   }
 
   for (const { date, clause } of alive) {
@@ -262,7 +303,7 @@ export function resolveMergedHouseholdVerdict(
  * **이후에 취득하는** 주택」이다. 한 조건으로 묶을 수 없다.
  */
 function matchMergedHouseholdClause(
-  declared: MergedHouseholdFirstHouse,
+  declared: Exclude<MergedHouseholdFirstHouse, { kind: "temporary_two_house" }>,
   p: { mergeDate: Date; houseAcquisitionDate: Date; completionDate: Date; isParentalCare: boolean },
 ): string | undefined {
   /** ⑧ 기준 호 번호 → ⑨는 하나 당겨진다. */

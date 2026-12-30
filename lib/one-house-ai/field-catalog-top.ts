@@ -370,6 +370,7 @@ export const ONE_HOUSE_FIELD_CATALOG_TOP = [
       { value: "succeeded_right", label: "주택 + 조합원입주권 — 그 입주권을 매매 등으로 승계취득했다" },
       { value: "presale_right", label: "주택 + 분양권을 갖고 있었다" },
       { value: "right_only", label: "조합원입주권·분양권만 갖고 있었다" },
+      { value: "temporary_two_house", label: "주택 2채(일시적 2주택)를 갖고 있었다 — 입주권·분양권은 상대방의 것이다" },
       { value: "none", label: "어느 것에도 해당하지 않는다" },
     ],
     label: "합가 전 보유 구성 — 이 주택을 소유하던 사람 기준",
