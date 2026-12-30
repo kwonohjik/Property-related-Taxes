@@ -1,6 +1,7 @@
 /**
  * 증여세 사전증여 §47② 합산 결과 타입 — `gift-prior-aggregation.ts`에서 분리(파일 크기 정책, 2026-12-22). 그쪽이 같은 이름으로 다시 내보낸다.
  */
+import type { FarmlandRoundCreditBasis } from "../gift-prior-round-rules";
 import type { CalculationStep } from "./inheritance-gift.types";
 import type { PriorGift } from "./inheritance-prior-gift.types";
 
@@ -180,6 +181,8 @@ export interface PriorAggregationResult {
    * §53 후단 10년 한도에 들어가므로 ⑧이 「10년 내 기사용 공제」를 요구한다.
    */
   fullyReducedFarmlandPriorGifts: PriorGift[];
+  /** 가장 최근 회차가 §71 감면 농지 회차라 §58의 ⑤·⑦에서 감면분을 뺀 경우 (echo) */
+  farmlandRoundBasis?: FarmlandRoundCreditBasis;
   breakdown: CalculationStep[];
   /** 다른 그룹 priorGifts 무시 안내 등 */
   warnings: string[];

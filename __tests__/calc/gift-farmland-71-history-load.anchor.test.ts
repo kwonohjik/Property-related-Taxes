@@ -4,7 +4,8 @@
  * 조특법 §71⑦(2022.12.31. 이전 증여는 ⑥): 감면받은 농지등은 §47② 합산하는 증여재산가액에 포함하지 않는다.
  * 일부만 감면받은 농지의 감면받은 가액 = 농지가액 × 감면세액 ÷ 산출세액(재재산-521, 사전-2024-법규재산-0291).
  * 이번 증여에도 감면 농지가 있으면 앞 농지가액 전액을 합산한다(재재산-1454 · 법규재산-2314).
- * 혼합 회차의 §58 공제액에 대한 직접 해석은 찾지 못해 ⑤·⑦을 자동으로 나누지 않는다(확인 필요).
+ * 감면 농지 회차의 §58 기준 ⑤·⑦은 감면분을 빼고 계산한다 — 증여재산공제는 전부 과세부분에서 뺀 것으로 본다
+ * (사용자 결정 2026-12-30 · 직접 해석은 찾지 못함, 확인 필요).
  *
  * 수정 전: 불러온 행에 감면 표시·과세부분 ㉯가 없어 감면받은 농지를 전액 합산했다.
  * 이력은 화면이 저장하는 모양(inputData = 증여세 폼, resultData = 엔진 결과) 그대로 만든다. 공통: 부 → 성년 자녀.
@@ -29,6 +30,7 @@ import type { PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 const EOK = 100_000_000;
 const NOW = "2023-05-10";
+const AUTO_NOTE = "뺀 과세표준";
 const MIXED_BASE = "감면분을 뺀 ⑤와 산출세액 ⑦을 입력하세요";
 const USED_DEDUCTION = "전액 감면 농지 회차에서 새로 공제받은 증여재산공제";
 const DECEASED_UNSUPPORTED = "증여자가 이번 증여일 전에 사망한 증여가 함께 합산돼";
@@ -149,23 +151,36 @@ describe("이번 증여 — 불러온 행 그대로 계산", () => {
   });
 });
 
-describe("과세표준 ⑤에 감면분이 남은 회차 — ⑧·⑫ 차단, ⑤·⑦을 고치면 계산", () => {
-  const blocked = (rows: PriorGift[]) => {
-    const { v8, z } = layers(form(NOW, [cash(1 * EOK)], rows, { priorUsedDeduction: "0" }));
-    expect(v8).toContain(MIXED_BASE);
-    expect(z).toEqual([v8]);
+describe("감면 농지 회차 — 불러온 행 그대로 감면분을 빼고 §58 계산", () => {
+  const auto = (rows: PriorGift[]) => {
+    const x = layers(form(NOW, [cash(1 * EOK)], rows, { priorUsedDeduction: "0" }));
+    expect(x.v8).toBeNull();
+    expect(x.z).toEqual([]);
+    expect(x.result.warnings.join()).toContain(AUTO_NOTE);
+    return x.result;
   };
 
-  it("T6 일부 감면 10억 이력 + 이번 현금 1억 → 차단", () => blocked(load([partialFarm()])));
+  it("T6 일부 감면 10억 이력 + 이번 현금 1억 → 결정세액 29,100,000", () => {
+    // ⑤ 9.5억 − 444,444,444 = 505,555,556 · ⑦ 91,666,666 (직접 고친 값과 같다)
+    const r = auto(load([partialFarm()]));
+    expect(r.creditDetail.giftTaxCredit).toBe(91_666_666);
+    expect(r.finalTax).toBe(29_100_000);
+  });
 
-  it("T7 혼합 이력 + 이번 현금 1억 → 차단", () => blocked(load([mixedFarm()])));
+  it("T7 혼합 이력(농지 2억 전액 감면 + 현금 8억) + 이번 현금 1억 → 29,100,000", () => {
+    // ⑤ 9.5억 − 2억 = 7.5억 · ⑦ 165,000,000 · 8.5억 → 195,000,000 − 165,000,000 = 30,000,000 × 97%
+    const r = auto(load([mixedFarm()]));
+    expect(r.creditDetail.giftTaxCredit).toBe(165_000_000);
+    expect(r.finalTax).toBe(29_100_000);
+  });
 
-  it("혼합 회차를 농지(㉯ 0)·현금 두 행으로 나눠 넣어도 차단", () => {
+  it("혼합 회차를 농지(㉯ 0)·현금 두 행으로 나눠 넣어도 29,100,000", () => {
     const round = { giftDate: "2021-05-10", donor: "father" as const, isHeir: true, giftTaxBase: 950_000_000, computedTax: 225_000_000, giftTaxPaid: 0 };
-    blocked([
+    const r = auto([
       { ...round, giftAmount: 2 * EOK, farmlandReductionApplied: true, farmlandReductionAmount: 45_000_000, farmlandTaxablePortion: 0 },
       { ...round, giftAmount: 8 * EOK },
     ]);
+    expect(r.finalTax).toBe(29_100_000);
   });
 
   it("⑤·⑦을 감면분을 뺀 값으로 고치면 통과 — 결정세액 29,100,000", () => {
@@ -261,16 +276,41 @@ describe("직전 농지 회차에 탈락 회차·사망 증여자 회차가 섞�
   });
 });
 
-describe("혼인·출산 공제가 있는 일부 감면 회차 — 지원하지 않음(0으로 바꾸라고 안내하지 않는다)", () => {
-  it("⑧·⑫ 문구", () => {
+describe("혼인·출산 공제가 있는 일부 감면 회차 — 그 회차 공제는 전부 과세부분에서 뺀 것으로 본다", () => {
+  const next = (rows: PriorGift[]) =>
+    layers(form("2025-05-10", [cash(1 * EOK)], rows, { priorUsedDeduction: "0", priorUsedMarriageBirthDeduction: "100000000" }));
+  // 직접 입력 — 과세부분 ㉯는 비워 둔다
+  const direct = (giftAmount: number, giftTaxBase: number, computedTax: number): PriorGift => ({
+    giftDate: "2024-05-10", donor: "father", isHeir: true, giftAmount, giftTaxBase, computedTax, giftTaxPaid: 0,
+    roundMarriageBirthDeduction: EOK, farmlandReductionApplied: true, farmlandReductionAmount: EOK,
+  });
+
+  // 487,179,488 + 1억 − (5천만 + 1억) = 437,179,488 → 77,435,897 − 57,435,897 = 20,000,000 × 97%
+  it("이력 불러오기 → 19,400,000", () => {
     const history = rec("W", form("2024-05-10", [farm(10 * EOK)], [], { marriageExemption: "100000000" }));
     const rows = filterPriorGiftCandidates([history], "2025-05-10", null, [], "father").candidates.flatMap((c) => candidateToPriorGifts(c));
-    expect(rows[0].roundMarriageBirthDeduction).toBe(EOK);
-    const { v8, z } = layers(form("2025-05-10", [cash(1 * EOK)], rows, { priorUsedDeduction: "0", priorUsedMarriageBirthDeduction: "100000000" }));
-    expect(v8).toContain(MB_UNSUPPORTED);
-    expect(v8).not.toContain("지워 주세요");
-    expect(z.join()).toContain(MB_UNSUPPORTED);
-    expect(z.join()).not.toContain("지워 주세요");
+    const x = next(rows);
+    expect([x.v8, x.z]).toEqual([null, []]);
+    expect([x.result.taxBase, x.result.creditDetail.giftTaxCredit, x.result.finalTax]).toEqual([437_179_488, 57_435_897, 19_400_000]);
+  });
+
+  it("직접 입력(㉯ 빈칸) → 감면세액 비율로 과세부분을 정해 19,400,000", () => {
+    const x = next([direct(10 * EOK, 850_000_000, 195_000_000)]);
+    expect([x.v8, x.z]).toEqual([null, []]);
+    expect(x.result.finalTax).toBe(19_400_000);
+  });
+
+  it("감면분을 이미 뺀 ⑤·⑦을 넣어도 두 번 빼지 않는다", () => {
+    const x = next([{ ...direct(10 * EOK, 337_179_488, 57_435_897), farmlandTaxablePortion: 487_179_488 }]);
+    expect([x.v8, x.result.finalTax]).toEqual([null, 19_400_000]);
+  });
+
+  it("과세부분이 그 회차 공제보다 작으면 ⑧·⑫ 차단 (0으로 바꾸라고 안내하지 않는다)", () => {
+    // 7억 → ㉯ 33,333,334 < 1.5억
+    const x = next([direct(7 * EOK, 550_000_000, 105_000_000)]);
+    expect(x.v8).toContain(MB_UNSUPPORTED);
+    expect(x.v8).not.toContain("지워 주세요");
+    expect(x.z.join()).toContain(MB_UNSUPPORTED);
   });
 });
 
@@ -373,12 +413,14 @@ describe("이번 증여가 감면 농지 + 부담부 자산 — 양도 route ⑫
     expect([row.giftAmount, row.farmlandTaxablePortion, row.farmlandReductionApplied]).toEqual([10 * EOK, undefined, true]);
   });
 
-  it("이번 증여에 감면 농지가 없으면 과세부분 ㉯를 그대로 싣고 ⑫가 증여 화면과 같이 막는다", () => {
+  it("이번 증여에 감면 농지가 없으면 과세부분 ㉯를 그대로 싣고 두 ⑫가 같이 통과한다", () => {
     const f = form(NOW, [apt], load([partialFarm()]), { priorUsedDeduction: "0" });
     const body = buildGiftBurdenedTransferBody(apt, f);
     const parsed = propertySchema.safeParse(JSON.parse(JSON.stringify(body)));
-    expect(parsed.success ? "" : parsed.error.issues.map((i) => i.message).join()).toContain(MIXED_BASE);
-    expect(layers(f).v8).toContain(MIXED_BASE);
+    expect(parsed.success ? [] : parsed.error.issues.map((i) => i.message)).toEqual([]);
+    expect(layers(f).z).toEqual([]);
+    const [row] = (body.burdenedGiftInfo as { priorGiftsWithin10Years: PriorGift[] }).priorGiftsWithin10Years;
+    expect([row.farmlandTaxablePortion, row.giftTaxBase, row.computedTax]).toEqual([555_555_556, 950_000_000, 225_000_000]);
   });
 });
 

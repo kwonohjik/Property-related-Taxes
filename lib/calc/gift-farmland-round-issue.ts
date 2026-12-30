@@ -27,7 +27,8 @@ function mixedFarmlandRoundTaxBaseMessage(roundDate: string): string {
 /**
  * 가장 최근 합산 회차의 합산 행에 §71 감면받은 농지(㉯ < 가액)가 있고 그 회차 ⑤가 그 회차 합산 행(탈락 회차·그 뒤 사망한 증여자
  * 행 포함)의 가액 합(농지는 ㉯)보다 크면 ⑤에 감면분이 남아 있다 — 그대로 두면 §58 공제가 가산하지 않는 감면분 세액까지 뺀다.
- * ⑤·⑦은 나누지 않고 직접 입력을 요구한다. 감면 농지는 같은 날 행뿐 아니라 앞 날 행도 본다 — 그 회차가 감면세액 0인 농지 증여
+ * 감면 농지 회차는 엔진이 감면분을 뺀다(`agg.farmlandRoundBasis`) — 여기 걸리는 것은 엔진이 빼지 못한 경우다(직접 입력 요구).
+ * 감면 농지는 같은 날 행뿐 아니라 앞 날 행도 본다 — 그 회차가 감면세액 0인 농지 증여
  * (5년 한도 소진)면 그 회차 행에 농지 표시가 없는데 앞 농지가액 전액이 ⑤에 들어 있다.
  * 같은 날 감면 농지 회차의 아래 두 조합은 ⑤·⑦을 고쳐도 겹치는 산식을 정할 근거가 없어 막는다(확인 필요): 그 회차에 합산된
  * 증여자가 이번 증여일 전 사망(감면분 제외 × 서일46014-11750 비율) · 합산기간이 지난 앞 회차에도 감면 농지(그 ⑦까지 뺄셈).
@@ -72,5 +73,5 @@ export function mixedFarmlandRoundTaxBaseIssue(
     }
   }
   const roundSum = droppedRoundAggregatedRows(priorGifts, latest, giftDate, donor).reduce((s, g) => s + priorAggregatedValue(g), 0);
-  return (latest.giftTaxBase ?? 0) > roundSum ? mixedFarmlandRoundTaxBaseMessage(latest.giftDate) : undefined;
+  return (agg.farmlandRoundBasis?.giftTaxBase ?? latest.giftTaxBase ?? 0) > roundSum ? mixedFarmlandRoundTaxBaseMessage(latest.giftDate) : undefined;
 }

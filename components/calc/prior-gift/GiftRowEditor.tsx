@@ -105,6 +105,8 @@ export interface GiftRowEditorProps {
   currentGiftDate?: string;
   /** 증여세 모드 — 이번 증여가 §71 감면 농지(혼인·출산 칸 안내가 ⑧과 같은 판정) */
   currentFarmland?: boolean;
+  /** 증여세 모드 — ㉯를 비운 감면 농지 단독 회차에서 계산에 쓰는 과세부분(`priorRowsForCurrentRound`) */
+  derivedFarmlandPortion?: number;
   /** 증여세 모드 — 이 행이 겹쳐 쌓이지 않는 합산(재산세과-602)의 합산 회차: 「그 회차 납부세액공제」 칸을 연다 */
   needsRoundPriorTaxCredit?: boolean;
   /** 증여세 모드 — 이 행이 역산 공제가 한도보다 작은 탈락 회차: 「그 회차 증여세 과세가액」 칸을 연다 */
@@ -128,6 +130,7 @@ export function GiftRowEditor({
   currentDonor,
   currentGiftDate,
   currentFarmland = false,
+  derivedFarmlandPortion,
   needsRoundPriorTaxCredit = false,
   needsRoundGiftTaxableValue = false,
   currentDeathDate,
@@ -597,6 +600,7 @@ export function GiftRowEditor({
       {showGiftPhaseA && (
         <GiftRowRoundMarriageBirthBlock
           gift={gift}
+          derivedFarmlandPortion={derivedFarmlandPortion}
           set={(patch) => set({ ...patch, ...computeBaseTaxPatch({ ...gift, ...patch }) })}
           currentDonor={currentDonor}
           currentGiftDate={currentGiftDate}
@@ -610,6 +614,7 @@ export function GiftRowEditor({
       {showGiftPhaseA && !gift.specialTreatmentType && (
         <GiftRowTaxBaseBlock
           gift={gift}
+          derivedFarmlandPortion={derivedFarmlandPortion}
           set={set}
           onBaseTouched={() => setUserTouchedBaseTax(true)}
           needsRoundPriorTaxCredit={needsRoundPriorTaxCredit}

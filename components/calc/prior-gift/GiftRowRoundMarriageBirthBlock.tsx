@@ -30,6 +30,7 @@ interface Props {
   nomineeAggregation?: boolean;
   /** 이번 증여가 §71 감면 농지 — 앞 감면 농지를 전액 합산한다 */
   currentFarmland?: boolean;
+  derivedFarmlandPortion?: number;
 }
 
 export function GiftRowRoundMarriageBirthBlock({
@@ -39,11 +40,15 @@ export function GiftRowRoundMarriageBirthBlock({
   currentGiftDate,
   nomineeAggregation = false,
   currentFarmland = false,
+  derivedFarmlandPortion,
 }: Props) {
   if (nomineeAggregation || !roundMarriageBirthApplicableRow(gift)) return null;
 
   const required = roundMarriageBirthRequired(gift, currentDonor, currentGiftDate ?? "", false);
-  const issue = roundMarriageBirthRowIssue(gift, currentFarmland);
+  const issue = roundMarriageBirthRowIssue(
+    { ...gift, farmlandTaxablePortion: gift.farmlandTaxablePortion ?? derivedFarmlandPortion },
+    currentFarmland,
+  );
 
   return (
     <div data-testid="gift-prior-round-marriage-birth-block">
