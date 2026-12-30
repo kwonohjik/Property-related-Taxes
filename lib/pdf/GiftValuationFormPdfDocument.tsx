@@ -28,9 +28,11 @@ import {
   buppyo1CurrentGiftResults,
   buppyo1PropertyClassCode,
   buppyo1QuantityOrArea,
+  buppyo1PriorExclusionNotes,
   buppyo1UnitPrice,
   buppyo1UnitPriceDiffers,
 } from "@/lib/calc/gift-valuation-besshi";
+import { priorAggregatedValue } from "@/lib/tax-engine/gift-prior-round-rules";
 import { VALUATION } from "@/lib/tax-engine/legal-codes";
 import type {
   EstateItem,
@@ -308,7 +310,7 @@ export function GiftValuationFormPdfPage({
     "",
     "",
     "",
-    fmt(pg.giftAmount),
+    fmt(priorAggregatedValue(pg)),
     "08",
   ]);
 
@@ -359,6 +361,11 @@ export function GiftValuationFormPdfPage({
           반영되어 있어 ⑤ 수량 × ⑥ 단가와 다릅니다.
         </Text>
       )}
+      {buppyo1PriorExclusionNotes(priorGifts, giftDate).map((note) => (
+        <Text key={note} style={t.footnote}>
+          ※ {note}
+        </Text>
+      ))}
       {familyBusinessNonBusinessPortion > 0 && (
         <Text style={t.footnote}>
           ※ 가업승계 사업무관자산 비율분 {fmt(familyBusinessNonBusinessPortion)}원은 이 부표 1에 적지 않습니다 — 별지
