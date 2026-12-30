@@ -408,8 +408,6 @@ function resolveArticle89Clause2Core(
    * 상속 권리 1 + 상속 외 권리 1(⑦·⑤ 모양)도 2주택이면 같다 — ⑦·⑤ 역시 「일반주택·상속 권리·상속 외 권리 각각 1개」이고,
    * 일시적 2주택을 겹치면 상속 권리를 없는 셈 쳐도 ① + §156의3② 중첩이 남는다(재산세제과-906 · 사용자 결정 2026-12-31).
    */
-  const article7LikeRights =
-    rights.filter(isHeirInheritedRight).length === 1 && rights.filter((r) => !isHeirInheritedRight(r)).length === 1;
   const multiRightAxisClosed = rights.length >= 2;
   const twoHouseAxisClosed =
     input.householdHousingCount === 2 &&
@@ -534,7 +532,17 @@ function resolveArticle89Clause2Core(
       ],
     };
   }
-  if (twoHouseAxisClosed) {
+  // §156의2⑥ · §156의3④ 상속 권리 + 일반주택 의제는 §155①과 겹쳐 적용한다(서면-2022-부동산-1955 — 분양권은 같은 문형이라 함께 연다).
+  // 여기서 닫지 않고 아래 ⑥·④로 보낸다 — 기간은 본체 §155①이 본다. 상속주택을 이미 뺀 세대는 세 특례라 닫는다(사전-2023-법규재산-0209).
+  // 회신은 일시적 2주택만 다룬다 — 합가·혼인 세대로는 넓히지 않는다.
+  const inheritedRightDeemed =
+    inheritedVerdict === "qualified" &&
+    otherRights.length === 0 &&
+    (input.inheritedHouseExclusionCount ?? 0) === 0 &&
+    input.temporaryTwoHouse !== undefined &&
+    !input.marriageMerge &&
+    !input.parentalCareMerge;
+  if (twoHouseAxisClosed && !inheritedRightDeemed) {
     return {
       status: "excluded",
       exclusionLabel: ARTICLE_89_2_GENERAL_EXCLUSION_LABEL,
