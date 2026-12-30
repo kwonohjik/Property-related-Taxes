@@ -375,6 +375,12 @@ export interface BurdenedGiftInfo {
   houseRosterInputUnavailable?: boolean;
 
   /**
+   * 수증자가 증여자와 같은 세대인가 — `true` 같은 세대 · `false` 별도세대 · 미입력 = 모름. 관계가 배우자면 이 값과 무관하게 같은 세대로 본다.
+   * 같은 세대이거나 모르면 §155①·②·④⑤ 의제를 적용하지 않는다(`one-house/donee-household.ts`).
+   */
+  doneeSameHousehold?: boolean;
+
+  /**
    * **겸용주택 전용** — 인수 채무의 «주택 / 상가» 귀속 선언 (원). 겸용에서 **필수**(기본값 없음), 그 밖의 자산에서는 ⑫가 거부한다.
    *
    * 국세청 부동산거래관리과-119(2010.01.22.): 「…증여가액 중 그 채무액에 상당하는 부분이 주택 또는 상가에 대한 부분으로 구분이 분명한

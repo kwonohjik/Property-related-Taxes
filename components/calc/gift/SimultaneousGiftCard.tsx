@@ -239,6 +239,7 @@ export function SimultaneousGiftCard({
           onChange={(items) => onChange({ giftItems: items })}
           mode="gift"
           valuationDate={mainGiftDate || undefined}
+          burdenedTransferContext={{ scope: "extra", doneeIsSpouse: sub.donor === "spouse" }}
           hideHeader
           addPanelOpen={giftAddOpen}
           onAddPanelOpenChange={setGiftAddOpen}

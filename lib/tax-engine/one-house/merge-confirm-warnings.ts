@@ -17,6 +17,7 @@ import {
   type MergeDeemingReqInput,
 } from "./merge-deeming";
 import { parentalCareAgeVerdict } from "./parental-care-age";
+import { doneeHouseholdBlocksDeeming } from "./donee-household";
 
 /**
  * 증여세 마법사 3주택 합가 고지 문구 — 비과세뿐 아니라 다주택 중과 배제도 판정하지 않았음을 함께 적는다.
@@ -78,7 +79,8 @@ export function mergeConfirmWarnings(
   input: MergeDeemingReqInput & Pick<TransferTaxInput, "isOneHousehold">,
   meetsHoldingResidence: boolean,
 ): string[] {
-  if (!meetsHoldingResidence) return [];
+  // 수증자가 같은 세대(또는 모름)면 구성을 알아도 합가 의제가 서지 않는다(`donee-household.ts`)
+  if (!meetsHoldingResidence || doneeHouseholdBlocksDeeming(input.doneeHousehold)) return [];
   const out: string[] = [];
   if (
     input.noMergeRosterInputPath === true &&

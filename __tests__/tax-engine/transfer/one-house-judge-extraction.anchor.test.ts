@@ -127,6 +127,8 @@ const JUDGE_INPUT_KEYS = [
   "landRequirementResidenceMonths",
   "landSameHousehold",
   "transferType",
+  // 부담부증여 수증자의 세대 echo — §155④⑤ 의제 게이트(`donee-household.ts`)
+  "doneeHousehold",
 ] as const;
 
 const _frozenKeyGuards: [

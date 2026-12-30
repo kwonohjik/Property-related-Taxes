@@ -341,7 +341,7 @@ export function resolveInheritedHouseExclusionFromInput(
     | "acquisitionDate"
     | "transferDate"
   > &
-    Partial<Pick<TransferTaxInput, "redevelopment">>,
+    Partial<Pick<TransferTaxInput, "redevelopment" | "doneeHousehold">>,
   /** 조특법으로 이미 주택 수에서 빠진 행 id — `resolveInheritedHouseExclusion`의 `specialActHouseIds`. */
   specialActHouseIds?: ReadonlySet<string>,
 ): InheritedHouseExclusionResult {
@@ -368,6 +368,8 @@ export function resolveInheritedHouseExclusionFromInput(
     input.houses,
     resolveInheritedSellingHouseId(input),
     // OH-12c — 소급 2년 내 증여주택 제외는 2018-02-13 이후 증여분부터(제28637호 부칙 제16조).
+    // 부담부증여 수증자가 같은 세대(또는 모름)면 ② 풀을 비운다(부동산거래관리과-1505 · `donee-household.ts`) — 같은 인자가 ② 풀만 비운다. ③은 직접 해석이 없어 그대로 둔다.
+    input.doneeHousehold === "same" || input.doneeHousehold === "unknown" ||
     isDecedentGiftExclusionApplicable({
       gifted: input.generalHouseGiftedFromDecedentWithin2yr,
       giftDate: input.generalHouseGiftDate,

@@ -87,7 +87,7 @@ const mixed = (over: Obj): Obj => ({
   mixedAcqHousingPrice: "400000000", mixedAcqCommercialBuildingPrice: "60000000", mixedAcqLandPricePerSqm: "1000000", ...over,
 });
 const BURDENED: Obj = {
-  transferType: "burdened_gift", bgDonorRelation: "lineal_descendant", bgValuationMode: "sangjeungbeop_market", bgMarketValueAtTransfer: "2000000000",
+  transferType: "burdened_gift", bgDonorRelation: "lineal_descendant", bgDoneeSameHousehold: "no", bgValuationMode: "sangjeungbeop_market", bgMarketValueAtTransfer: "2000000000",
   bgAcquisitionMethod: "actual", bgActualAcquisitionTotal: "500000000", bgLendingDepositTotal: "0", bgMortgageDebtAmount: "800000000",
 };
 const land = (): Obj => ({

@@ -26,6 +26,7 @@ import { isWithinDeadline } from "../civil-period";
 import { TEMP_TWO_HOUSE_PROVISO_REASONS } from "../legal-codes";
 import { resolveMergeExemptionYears } from "../data/merge-exemption-era";
 import { marriageRentalSidesOf, resolveDoubleMergeComposition, resolveMergeComposition } from "./merge-composition";
+import { doneeHouseholdBlocksDeeming } from "./donee-household";
 import { parentalCareAgeVerdict, PARENTAL_CARE_AGE_CONFIRM_NOTICE } from "./parental-care-age";
 import type { TransferTaxInput, TemporaryTwoHouseDelayReason } from "../types/transfer.types";
 import { judgeNewHouseOrigin, type NewHouseOriginVerdict } from "./new-house-origin";
@@ -86,6 +87,7 @@ export type MergeDeemingReqInput = Pick<
   | "knownHouseExclusionHouseIds"
   | "noMergeRosterInputPath"
   | "rentalHousingException"
+  | "doneeHousehold"
 >;
 
 /** §155⑱ 각 호 라벨 (exemptReason 표시용) — 내부 id 노출 금지 원칙에 따라 한국어로 환원 */
@@ -296,6 +298,8 @@ function matchMergeGateAndComposition(
   skipParentAgeGate = false,
 ): { kind: "marriage" | "parental_care"; mergeDate: Date; composition: ReturnType<typeof resolveMergeComposition> } | undefined {
   if (input.isFirstTransferredInMerge !== true) return undefined;
+  // 부담부증여 수증자가 같은 세대(또는 모름)면 합가 의제가 서지 않는다 — 재산세과-150 · 부동산거래관리과-38
+  if (doneeHouseholdBlocksDeeming(input.doneeHousehold)) return undefined;
   const axis = resolveTwoHouseMergeAxis(input);
   if (!axis) return undefined;
   const { kind, mergeDate } = axis;
@@ -522,6 +526,7 @@ export function matchDoubleMergeApartFromWindow(
   if (!order) return undefined;
   if (!doubleMergeHouseCountHolds(input)) return undefined;
   if (input.isFirstTransferredInMerge !== true) return undefined;
+  if (doneeHouseholdBlocksDeeming(input.doneeHousehold)) return undefined; // 단일 합가와 같은 게이트
   if (input.transferDate < order.secondDate || sellingAcquiredOnForMerge(input) > order.firstDate) return undefined;
   // 이중 합가에는 동거봉양 합가가 반드시 들어 있다 — 직계존속 연령 요건(결정 #9).
   if (parentalCareAgeVerdict(input.parentalCareMerge?.parentAge, "155_4", input.transferDate) !== "met") return undefined;

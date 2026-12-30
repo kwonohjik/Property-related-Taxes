@@ -130,6 +130,7 @@ export function EstateBodyRealEstate({
   showCollateralDeductToggle,
   hasCohabitantChild = false,
   hasOtherBurdenedGiftTransfer = false,
+  burdenedTransferContext,
   rentalSplitPeerLabels = [],
   mode = "inheritance",
 }: VariantBodyProps) {
@@ -271,6 +272,7 @@ export function EstateBodyRealEstate({
           hasOtherBurdenedGiftTransfer={hasOtherBurdenedGiftTransfer}
           jibun={addrValue.jibun}
           transferDate={valuationDate}
+          context={burdenedTransferContext}
         />
       )}
     </div>

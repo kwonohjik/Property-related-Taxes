@@ -25,6 +25,7 @@
  * 이 행들과 다르고, 「적용된 특례」·「선언했으나 적용되지 않은 특례」 카드가 따로 말한다.
  */
 import { sellingAcquiredOnForMerge } from "./merge-composition";
+import { doneeHouseholdBlocksDeeming } from "./donee-household";
 import { NEW_HOUSE_ORIGIN_LABEL, temporaryTwoHouseOrderReason } from "./new-house-origin";
 import { deadlineEndFrom, deadlineEndNote, isAfterPeriod, isOnOrBeforeDay, isWithinDeadline } from "../civil-period";
 import { resolveMergeExemptionYears } from "../data/merge-exemption-era";
@@ -156,7 +157,8 @@ export function buildRequirementReview(
   //   (§155①도 함께 성립 가능한 2주택은 위 분기가 먼저 잡는다 — 그쪽이 법이 가리키는 다음 경로다.)
   //   명부 없는 화면의 2주택 + 두 합가일은 축을 고르지 않는다(D-83) — 검토표 대신 확인 필요 고지(`NO_ROSTER_TWO_MERGE_DATES_NOTICE`)가 말한다.
   const axisResolvable = input.householdHousingCount === 3 || resolveTwoHouseMergeAxis(input) !== undefined;
-  if (!settled && mergeDeclared && axisResolvable && (input.householdHousingCount === 2 || input.householdHousingCount === 3)) {
+  //   부담부증여 수증자가 같은 세대(또는 모름)면 합가 요건이 원인이 아니다 — 결과 고지(`doneeHouseholdNotices`)가 말한다.
+  if (!settled && mergeDeclared && !doneeHouseholdBlocksDeeming(input.doneeHousehold) && axisResolvable && (input.householdHousingCount === 2 || input.householdHousingCount === 3)) {
     return { scheme: "155-4-5-merge", items: mergeItems(input, rule, twoHouseRule, judgmentBaseDate) };
   }
 

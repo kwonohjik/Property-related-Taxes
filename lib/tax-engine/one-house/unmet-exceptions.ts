@@ -5,6 +5,7 @@
  * 동작 변경 없음. 기존 import 경로(`./one-house/pending`)는 `pending.ts`의 재수출로 보존한다.
  */
 import { sellingAcquiredOnForMerge } from "./merge-composition";
+import { doneeHouseholdBlocksDeeming } from "./donee-household";
 import {
   MARRIAGE_BOTH_SIDES_MULTI_HOUSE_BASIS,
   marriageRentalSidesOf,
@@ -120,6 +121,8 @@ function collectMergeUnmet(
 ): OneHouseUnmetException[] {
   const rule = oneHouseRules.one_house_exemption;
   const unmet: OneHouseUnmetException[] = [];
+  // 부담부증여 수증자가 같은 세대(또는 모름)라 막힌 합가 — 사유는 결과 고지(`doneeHouseholdNotices`)가 말한다. 합가 자체의 요건은 원인이 아니다.
+  if (doneeHouseholdBlocksDeeming(input.doneeHousehold)) return unmet;
 
   /**
    * §155④⑤ — 정본(`matchMergeWindow`)이 고른 합가 축으로 안내한다. 입력이 아예 없으면 **선언하지 않은 특례**이므로 아무것도 내지 않는다.

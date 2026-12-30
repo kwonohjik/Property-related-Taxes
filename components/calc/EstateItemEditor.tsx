@@ -11,6 +11,7 @@
  * 헤더 타이틀부(카테고리+번호)는 hideTitle=true로 숨김 — DialogTitle과 중복 제거(ui.design §5.3).
  */
 
+import type { BurdenedTransferContext } from "@/components/calc/inheritance/estate-card/variants/types";
 import { ArtworkFields } from "@/components/calc/inheritance/ArtworkFields";
 import { useMemo, useState } from "react";
 import { EstateItemHeader } from "@/components/calc/inheritance/estate-card/EstateItemHeader";
@@ -97,6 +98,8 @@ export interface EstateItemEditorProps {
   valuationDate?: string;
   /** 같은 마법사 내 다른 자산 중 burdenedGiftTransferTax가 이미 ON인 자산 존재 여부 */
   hasOtherBurdenedGiftTransfer?: boolean;
+  /** 부담부증여 양도소득세 카드가 놓인 증여 건(gift 모드) */
+  burdenedTransferContext?: BurdenedTransferContext;
   /** 같은 필지의 상대 카드(토지 ↔ 건물) 카테고리 라벨 — 월 임대료 §50⑧1호 안분 안내용 */
   rentalSplitPeerLabels?: string[];
 }
@@ -110,6 +113,7 @@ export function EstateItemEditor({
   heirs,
   valuationDate,
   hasOtherBurdenedGiftTransfer,
+  burdenedTransferContext,
   rentalSplitPeerLabels,
 }: EstateItemEditorProps) {
   const cat = item.category as SupportedCategory;
@@ -193,6 +197,7 @@ export function EstateItemEditor({
           showCollateralDeductToggle={showCollateralDeductToggle}
           hasCohabitantChild={hasCohabitantChild}
           hasOtherBurdenedGiftTransfer={hasOtherBurdenedGiftTransfer}
+          burdenedTransferContext={burdenedTransferContext}
           rentalSplitPeerLabels={rentalSplitPeerLabels}
           mode={mode}
         />

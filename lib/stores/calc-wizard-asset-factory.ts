@@ -607,6 +607,7 @@ export function makeDefaultAsset(index: number = 1): AssetForm {
     bgCoDonorPresumedAcquisitionTotal: "",
     // Phase 3: 증여세 통합 입력
     bgDonorRelation: "",
+    bgDoneeSameHousehold: "",
     bgIsMinorDonee: false,
     bgIsGenerationSkip: false,
     bgIsFiledOnTime: true,

@@ -1342,6 +1342,11 @@ export interface TransferTaxInput {
    * 계산기(부담부증여 모드 포함)·판정 메뉴·표식 없는 API 직접 호출·겸용주택은 세우지 않는다.
    */
   noMergeRosterInputPath?: boolean;
+  /**
+   * ⚠️ 공개 입력이 아니라 echo다 — 부담부증여 수증자의 세대(`one-house/donee-household.ts` `applyDoneeHousehold`가 싣는다).
+   * `same`·`unknown`이면 §155①·②·④⑤ 의제가 서지 않는다. 겸용 파트 카드는 `burdenedGiftInfo`를 지우므로 route가 이 값을 직접 싣는다.
+   */
+  doneeHousehold?: import("../one-house/donee-household").DoneeHousehold;
   /** 다주택 중과 한시 유예 조건부 판정 (소령 §167의3 한시 배제 2022.5.10~2026.5.9). houses + 유예 윈도우 활성 시 mhInput.gracePeriod로 전달(STEP 0.5). */
   gracePeriod?: MultiHouseGracePeriodInput;
   /**

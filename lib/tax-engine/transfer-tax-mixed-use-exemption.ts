@@ -293,6 +293,7 @@ export function judgeMixedUseOneHouseExemption(
             sellingHouseId: asset.multiHouse?.sellingHouseId,
             acquisitionDate: asset.buildingAcquisitionDate,
             transferDate,
+            doneeHousehold: asset.doneeHousehold,
           },
           // 단건(`resolveExemptionHouseCountExclusions`)과 같다 — 조특법으로 이미 뺀 행은 상속주택 제외 후보에서 뺀다(NH-13).
           new Set(collectKnownHouseExclusionIds({ hceApplied: hceAppliedForMerge, specialEntries: specialEntriesForMerge })),

@@ -244,6 +244,7 @@ function mergePrimaryBasicAll(a: AssetForm, primary: AssetForm): AssetForm {
     ...mixedBgShareObjectFieldsOf(primary),
     bgValuationMode: primary.bgValuationMode,
     bgDonorRelation: primary.bgDonorRelation,
+    bgDoneeSameHousehold: primary.bgDoneeSameHousehold,
     bgLendingDepositTotal: primary.bgLendingDepositTotal,
     bgMortgageDebtAmount: primary.bgMortgageDebtAmount,
     bgAnnualRentTotal: primary.bgAnnualRentTotal,

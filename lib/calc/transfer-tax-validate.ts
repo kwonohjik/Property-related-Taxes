@@ -47,6 +47,7 @@ import { buildFractionalShareNblRecord } from "./non-business-land-request";
 import { receiveOnlyTransferDateOf } from "./redev-field-scope";
 import { priorReductionYearIssues } from "./prior-reduction-year";
 import { validateStep2Reductions } from "./transfer-tax-validate-reductions";
+import { bgDoneeHouseholdError } from "./transfer-bg-donee-household-validate";
 import { collectStep1Issues } from "./transfer-tax-validate-step1";
 import { validateNblDetailedJudgment } from "./transfer-tax-validate-nbl";
 import { stateHistoryFloorDate } from "./transfer-tax-validate-nbl-state-history";
@@ -484,7 +485,10 @@ function collectStepIssuesRaw(step: number, form: TransferFormData): ValidationI
         continue;
       }
       const message = fractionalModeWithoutBundle ? fractionalModeShareIssue(form.assets[i], i) : validateAssetEntry(entry, i, form, { skipNblDetailed: i === 0 });
+      const doneeIssue = message || (i > 0 && fullFractional) ? null : bgDoneeHouseholdError(form, entry, `자산 ${i + 1}`);
       if (message) issues.push({ step, assetIndex: i, message });
+      // 부담부증여 받는 사람의 세대 — 세대 사실(보유 상황 단계)이 있어야 판정된다. 지분 분할은 자산 1의 답을 쓴다.
+      else if (doneeIssue) issues.push({ step, assetIndex: i, field: "bgDoneeSameHousehold", message: doneeIssue });
       // 축 B 상속 · 증여 지분 × 지분 토글 꺼짐 — 자산 1의 취득가액으로 계산되지 않게 토글을 요구한다(Q-42 a)
       else if (fullFractional && i > 0 && primaryAsset) {
         const mismatch = bgShareCauseMismatchMessage(form.assets[i], entry, primaryAsset, `자산 ${i + 1}`);

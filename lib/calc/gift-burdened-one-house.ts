@@ -33,6 +33,7 @@ import { isRegulatedByBjdCode } from "@/lib/tax-engine/data/regulated-areas";
 import { isRetroSurchargeReliefPeriod, isSurchargeReliefPeriod } from "@/lib/tax-engine/data/multi-house-surcharge-rate-history";
 import { effectiveWasRegulatedAtAcquisition } from "@/lib/calc/effective-regulated-at-acquisition";
 import { toOptionalDate } from "@/lib/api/date-coerce";
+import { judgeRegulatedArea, type RegulatedAreaResult } from "@/lib/regulated-area";
 import { buildFinalHouseRestartPayload } from "@/lib/calc/final-house-restart";
 import { buildExemptionProvisoPayload } from "@/lib/calc/exemption-proviso-payload";
 import { toEngineOneHouseExemptionProviso, type OneHouseExemptionProvisoApiPayload } from "@/lib/api/exemption-proviso-coerce";
@@ -69,6 +70,22 @@ function ymd(v: Date | string | undefined): string {
 export function giftBurdenedRegionCode(item: Pick<EstateItem, "estateAddress">): string | undefined {
   const pnu = item.estateAddress?.pnu;
   return pnu && pnu.length >= 10 ? pnu.slice(0, 10) : undefined;
+}
+
+/**
+ * 법정동코드가 없는 소재지(직접 입력한 주소) — 있으면 조정대상지역을 주소 문자열로 판정한다. 양도세 계산기 ④의
+ * `calcStoredRegulatedFlags`와 같은 규칙(도로명 → 지번 순 · 코드가 있으면 코드 판정)이고 같은 판정 함수(`judgeRegulatedArea`)를 쓴다.
+ */
+export function giftBurdenedAddressText(item: Pick<EstateItem, "estateAddress">): string | undefined {
+  if (giftBurdenedRegionCode(item)) return undefined;
+  const text = item.estateAddress?.road || item.estateAddress?.jibun || "";
+  return text.trim().length >= 2 ? text : undefined;
+}
+
+/** 주소 문자열 판정 — 날짜나 주소가 없으면 `undefined`(판정하지 않았다). */
+export function giftBurdenedJudgeByText(address: string | undefined, date: Date | string | undefined): RegulatedAreaResult | undefined {
+  const d = ymd(date);
+  return address && d ? judgeRegulatedArea({ address }, d) : undefined;
 }
 
 /**
@@ -112,12 +129,14 @@ export function giftBurdenedRegulatedByAddress(
 export function giftBurdenedEffectiveWasRegulatedAtAcquisition(
   bgt: Pick<BurdenedGiftTransferTaxInput, "acquisitionDate" | "regionInDesignatedDistrict" | "wasRegulatedAtAcquisition">,
   regionCode: string | undefined,
+  /** 직접 입력한 주소(`giftBurdenedAddressText`) — 토글을 만지지 않았으면 이 주소로 판정한다 */
+  addressText?: string,
 ): boolean {
   return effectiveWasRegulatedAtAcquisition({
     regionCode,
     regionInDesignatedDistrict: bgt.regionInDesignatedDistrict,
     judgmentDate: ymd(bgt.acquisitionDate),
-    stored: bgt.wasRegulatedAtAcquisition,
+    stored: bgt.wasRegulatedAtAcquisition ?? giftBurdenedJudgeByText(addressText, bgt.acquisitionDate)?.isRegulated,
   });
 }
 
@@ -146,7 +165,7 @@ export function giftBurdenedDistrictResetPatch(
  * **사용자가 직접 만진 토글은 덮어쓰지 않는다**. (양도세 계산기는 2026-10-11 결정 #5(G7-6)로 주소가 있으면 토글을 숨기고 주소
  * 판정만 쓴다 — 이 화면은 그 정렬(옵션 C)을 별도 결정으로 미뤘다.) 계산기의 「만짐」 표지(`isRegulatedAreaTouched`)는 여기서는 저장값의 유무다 —
  * ⑤는 토글을 만지면 `true`/`false`를 그대로 저장하고, 안 만졌으면 저장값이 없다(`undefined`).
- * 주소가 없으면 저장값(없으면 아님)이다 — 종전 동작 그대로.
+ * 법정동코드 없이 주소만 직접 입력했으면 안 만진 토글은 주소 문자열로 판정한다(계산기와 같다). 주소도 없으면 저장값(없으면 아님)이다.
  *
  * 이 값은 엔진의 중과(§104⑦ — 양도 주택 명부가 없는 경로의 폴백)·단기세율·§155①2호 폴백 판정에 쓰인다.
  */
@@ -154,9 +173,15 @@ export function giftBurdenedEffectiveIsRegulatedArea(
   bgt: Pick<BurdenedGiftTransferTaxInput, "isRegulatedArea" | "regionInDesignatedDistrict">,
   regionCode: string | undefined,
   giftDate: string | undefined,
+  /** 직접 입력한 주소(`giftBurdenedAddressText`) — 법정동코드가 없을 때만 있다 */
+  addressText?: string,
 ): boolean {
   if (bgt.isRegulatedArea !== undefined) return bgt.isRegulatedArea === true;
-  return giftBurdenedRegulatedByAddress(regionCode, undefined, giftDate, bgt.regionInDesignatedDistrict).atGift ?? false;
+  return (
+    giftBurdenedRegulatedByAddress(regionCode, undefined, giftDate, bgt.regionInDesignatedDistrict).atGift ??
+    giftBurdenedJudgeByText(addressText, giftDate)?.isRegulated ??
+    false
+  );
 }
 
 /**
@@ -167,13 +192,14 @@ export function giftBurdenedSurchargeReliefInScope(
   bgt: Pick<BurdenedGiftTransferTaxInput, "isRegulatedArea" | "regionInDesignatedDistrict" | "householdHousingCount" | "householdRightCount">,
   regionCode: string | undefined,
   giftDate: string | undefined,
+  addressText?: string,
 ): boolean {
   const gift = toOptionalDate(giftDate);
   return (
     !!gift &&
     isSurchargeReliefPeriod(gift) &&
     (bgt.householdHousingCount ?? 1) + (bgt.householdRightCount ?? 0) >= 2 &&
-    giftBurdenedEffectiveIsRegulatedArea(bgt, regionCode, giftDate)
+    giftBurdenedEffectiveIsRegulatedArea(bgt, regionCode, giftDate, addressText)
   );
 }
 
@@ -437,6 +463,7 @@ export function giftBurdenedThreeHouseMergeNoticeNeeded(
   bgt: BurdenedGiftTransferTaxInput,
   transferDate: string | undefined,
   regionCode: string | undefined,
+  addressText?: string,
 ): boolean {
   if (bgt.isOneHousehold !== true || (bgt.householdHousingCount ?? 1) !== 3) return false;
   const transfer = toOptionalDate(transferDate);
@@ -451,7 +478,7 @@ export function giftBurdenedThreeHouseMergeNoticeNeeded(
     isFirstTransferredInMerge: bgt.isFirstTransferredInMerge === true,
     acquisitionDate: acquisition,
     transferDate: transfer,
-  }) && giftBurdenedMeetsHoldingResidence(bgt, transferDate, regionCode, acquisition, transfer);
+  }) && giftBurdenedMeetsHoldingResidence(bgt, transferDate, regionCode, addressText, acquisition, transfer);
 }
 
 /**
@@ -461,6 +488,7 @@ function giftBurdenedMeetsHoldingResidence(
   bgt: BurdenedGiftTransferTaxInput,
   giftDate: string | undefined,
   regionCode: string | undefined,
+  addressText: string | undefined,
   acquisitionDate: Date,
   transferDate: Date,
 ): boolean {
@@ -478,7 +506,7 @@ function giftBurdenedMeetsHoldingResidence(
       transferDate,
       householdHousingCount: 3,
       residencePeriodMonths: bgt.residencePeriodMonths ?? 0,
-      wasRegulatedAtAcquisition: bgt.wasRegulatedAtAcquisition ?? false,
+      wasRegulatedAtAcquisition: giftBurdenedEffectiveWasRegulatedAtAcquisition(bgt, regionCode, addressText),
       regionCode,
       regionInDesignatedDistrict: regionCode ? bgt.regionInDesignatedDistrict : undefined,
       acquisitionCause: inherited.acquisitionCause as "inheritance" | undefined,

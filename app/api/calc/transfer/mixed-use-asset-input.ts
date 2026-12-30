@@ -342,6 +342,7 @@ export function buildMixedUseAssetInput(s: MixedUseAssetInputSources): MixedUseA
     // 엔진 내부 전용(§163⑨ 자산 합계 비교가 후보로 다시 계산할 때만 켠다 — `mixed-use-sec163-9-compare.ts`). 요청으로는 받지 않는다.
     inheritedValuesAsIs: undefined,
     bgPreDeemedConverted: undefined,
+    doneeHousehold: undefined, // 엔진 진입부가 `burdenedGift`(수증자 관계·같은 세대 답)에서 싣는다 — `one-house/donee-household.ts`
     assumeLocalCrisisSurcharge: undefined, // SR1225-58 — 엔진 진입부가 지방소득세 병기 계산에서만 켠다
     partialUsageChange: s.mixedUse.partialUsageChange
       ? {

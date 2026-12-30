@@ -475,6 +475,7 @@ test("[BT-E2E-7] 일시적 2주택 §155①2호 새 입력 → 요청 본문 tem
   const count = dialog.getByTestId("bg-transfer-house-count");
   await count.fill("2");
   await expect(count).toHaveValue("2");
+  await dialog.getByTestId("donee-same-household").getByText("별도세대", { exact: true }).click();
 
   // 블록의 두 DateInput — FieldCard 라벨에서 연·월·일 칸을 가진 가장 가까운 조상으로 스코프한다
   //   (「월」 이름의 textbox가 다이얼로그에 더 있어 nth 순번은 어긋난다 — 실측).
@@ -548,6 +549,7 @@ test("[BT-E2E-7b] 신규 주택 취득 경위 질문 → 요청 본문 newHouseO
   const count = dialog.getByTestId("bg-transfer-house-count");
   await count.fill("2");
   await expect(count).toHaveValue("2");
+  await dialog.getByTestId("donee-same-household").getByText("별도세대", { exact: true }).click();
 
   // 신규 주택 취득일을 넣기 전에는 질문이 없다 — 객체(`temporaryTwoHouse`)가 생긴 뒤에 뜬다
   await expect(dialog.getByTestId("declared-new-house-origin")).toHaveCount(0);

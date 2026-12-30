@@ -10,6 +10,7 @@
 
 // ⚠️ `transfer-tax-api-helpers`가 이 파일을 import하므로 **원 위치에서 직접** 가져온다
 //    (helpers 경유 re-export를 쓰면 순환 import가 된다).
+import { bgDoneeSameHouseholdPayload } from "@/lib/calc/transfer-bg-donee-household";
 import { bgHouseSplitInfoPatch } from "./bg-house-split";
 import { bgExcessSameDayStdPatch } from "./housing-excess-split";
 import { bgOwnerSplitInfoPatch } from "./bg-owner-split-info";
@@ -101,6 +102,8 @@ export interface BurdenedGiftInfoPayload {
     | "lineal_ascendant_minor"
     | "lineal_descendant"
     | "other_relative";
+  /** 받는 사람이 증여자와 같은 세대인가 — 배우자·미선택이면 싣지 않는다 */
+  doneeSameHousehold?: boolean;
   isMinorDonee?: boolean;
   isGenerationSkip?: boolean;
   isFiledOnTime?: boolean;
@@ -347,6 +350,8 @@ export function buildBurdenedGiftInfo(
     carryoverDonorBasis: bgAnyCarryover(primary) ? buildCarryoverDonorBasis(primary) : undefined,
     // Phase 3: 증여세 통합 입력 (빈 문자열·미선택 시 undefined로 → 엔진 default 사용)
     donorRelation: primary.bgDonorRelation ? primary.bgDonorRelation : undefined,
+    // 받는 사람이 증여자와 같은 세대인가 — §155①·②·④⑤ 의제 판정(엔진 `one-house/donee-household.ts`)
+    ...bgDoneeSameHouseholdPayload(primary),
     isMinorDonee: primary.bgIsMinorDonee || undefined,
     isGenerationSkip: primary.bgIsGenerationSkip || undefined,
     isFiledOnTime: primary.bgIsFiledOnTime === false ? false : undefined,

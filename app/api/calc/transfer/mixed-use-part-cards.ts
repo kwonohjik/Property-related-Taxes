@@ -46,6 +46,7 @@
  *
  * 설계문서: `docs/02-design/features/transfer-bundled-subengine-hosting.design.md` §10
  */
+import { doneeHouseholdOf } from "@/lib/tax-engine/one-house/donee-household";
 import { EXCESS_LAND_INCLUDED_IDS } from "@/lib/tax-engine/transfer-reductions/excess-land-scope";
 import type { TaxRatesMap } from "@/lib/db/tax-rates";
 import type { TransferTaxItemInput } from "@/lib/tax-engine/types/transfer-aggregate.types";
@@ -289,6 +290,8 @@ export function buildMixedUsePartCards(
      */
     burdenedGiftInfo: undefined,
     transferType: undefined,
+    /** 위에서 `burdenedGiftInfo`를 지우므로 수증자 세대만 따로 싣는다 — 카드도 겸용 엔진과 같이 §155①·②·④⑤ 의제를 막는다. */
+    doneeHousehold: mixedAsset.burdenedGift ? doneeHouseholdOf(mixedAsset.burdenedGift) : undefined,
     /**
      * · **가업상속공제 의제취득가액**(`familyBusinessInheritance` · §97의2④): 겸용 엔진 미지원(범위 밖)이다. 남기면 카드마다 STEP 0.42가
      *   자산 전체 의제취득가액으로 취득가액을 덮는다(2026-11-11 실측: 주 자산 묶음 +19,410,112 · 지분 60/40 −55,078,862). ④·⑧은 화면 잔재를

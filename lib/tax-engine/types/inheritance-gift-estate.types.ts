@@ -1567,6 +1567,12 @@ export interface BurdenedGiftTransferTaxInput {
    */
   /** 증여자의 당초 취득 원인 — "inheritance"일 때만 ④가 싣는다 */
   acquisitionCause?: "purchase" | "inheritance";
+  /** 증여자가 이 자산을 증여받아 취득했는가 — 이월과세(§97의2) 대상이면 ⑧이 막는다(`gift-burdened-received-by-gift.ts`). ④는 싣지 않는다. */
+  receivedByGift?: boolean;
+  /** 위 증여를 한 사람 — 배우자 · 직계존비속 · 그 밖. */
+  receivedGiftFrom?: "spouse" | "lineal" | "other";
+  /** 받는 사람(수증자)이 증여자와 같은 세대인가 — 미선택 = 모름. 배우자면 묻지 않는다(`gift-burdened-donee-household.ts`). */
+  doneeSameHousehold?: boolean;
   /** 피상속인 취득일 (YYYY-MM-DD) — 「소득세법」 §104②1호 세율 보유기간 기산 */
   decedentAcquisitionDate?: string;
   /*
