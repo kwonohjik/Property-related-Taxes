@@ -174,13 +174,13 @@ describe("부표 1 — 합계 등식(섞인 사례)", () => {
     expect(cash).toMatchObject({ typeCode: "01", locationOrName: "현금", valuationMethodCode: "06" });
   });
 
-  it("추정상속·사전증여 행 — 코드 A13 / A21·A22, ⑧ 빈칸", () => {
+  it("추정상속·사전증여 행 — 코드 A13 / A21·A22 · ⑧은 추정상속 빈칸, 사전증여는 부표 2와 같은 값", () => {
     const presumed = data.rows.find((r) => r.source === "presumed")!;
     expect(presumed).toMatchObject({ kindCode: "A13", typeCode: "", locationOrName: "현금·예금·유가증권 인출·처분액", valuationMethodCode: "" });
     const gifts = data.rows.filter((r) => r.source === "gift");
     expect(gifts.map((r) => [r.kindCode, r.typeCode, r.valuationMethodCode])).toEqual([
-      ["A21", "01", ""],
-      ["A22", "12", ""],
+      ["A21", "01", "06"],
+      ["A22", "12", "08"],
     ]);
   });
 
@@ -284,6 +284,15 @@ describe("부표 1 — A8 부표2와 같은 값(전부 협의분할 · 수증자
     expect([total((t) => t.priorGift13), total((t) => t.priorGift30_5), total((t) => t.priorGift30_6)])
       .toEqual([data.b["26"], data.b["27"], data.b["28"]]);
     expect(data.b["28"]).toBe(1_000_000_000);
+  });
+
+  it("사전증여 행 ⑧ = 부표2 ⑯ — 고른 코드도 두 부표에 같이 적는다", () => {
+    const chosen = [gift({ doneeId: "c", giftAmount: 200_000_000, propertyCategory: "real_estate_apartment", valuationMethodCode: "02" })];
+    const r = run({ estateItems, priorGifts: chosen });
+    const bp2Gift = buildBuppyo2Data(r.result, r.heirs, estateItems, chosen, [], r.deathDate)
+      .flatMap((h) => h.itemRows)
+      .filter((row) => row.kindCode.startsWith("A2"));
+    expect([r.data.rows.find((row) => row.source === "gift")!.valuationMethodCode, ...bp2Gift.map((row) => row.valuationMethodCode)]).toEqual(["02", "02"]);
   });
 });
 

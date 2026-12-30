@@ -6,6 +6,7 @@
  * 설계: docs/02-design/features/inheritance-buppyo-1-5.ui.design.md §1.1 · §1.2 · §2
  * 서식: 시행규칙 별지 제9호서식 부표 1 <개정 2025. 3. 21.>
  */
+import { priorGiftValuationMethodCode } from "@/lib/calc/gift-valuation-besshi";
 import {
   estateLocationOrName,
   priorGiftLocationOrName,
@@ -220,6 +221,8 @@ export function buildBuppyo1Data(p: BuildBuppyo1Params): Buppyo1Data | null {
     typeCode: toPriorGiftPropertyTypeCode(g),
     locationOrName: priorGiftLocationOrName(g),
     valuatedAmount: g.giftAmount,
+    // ⑧ — 작성방법 6은 가산 증여재산 행을 빼지 않는다(국세청 작성사례의 현금 가산 행 06). 부표 2 ⑯과 같은 값
+    valuationMethodCode: priorGiftValuationMethodCode(g),
   }));
   const rows = [...propertyRows, ...presumedRows, ...giftRows];
 

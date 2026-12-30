@@ -115,10 +115,10 @@ export function GiftRowBesshiSection({ gift, set, index, forInheritance }: GiftR
         </div>
       )}
 
-      {/* 평가기준코드 — 증여 부표 1 ⑧ · 상속 부표 2 ⑯ */}
+      {/* 평가기준코드 — 증여·상속 부표 1 ⑧ · 상속 부표 2 ⑯ */}
       <div className="space-y-1">
         <label className="block text-xs font-medium text-sky-700 dark:text-sky-300" htmlFor={`valuationMethodCode-${index}`}>
-          평가방법 — {forInheritance ? "부표 2 ⑯" : "⑧"} 평가기준코드
+          평가방법 — {forInheritance ? "부표 1 ⑧ · 부표 2 ⑯" : "⑧"} 평가기준코드
         </label>
         <select
           id={`valuationMethodCode-${index}`}
