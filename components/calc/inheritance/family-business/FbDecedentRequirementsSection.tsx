@@ -36,6 +36,7 @@ import {
 } from "@/lib/tax-engine/deductions/family-business";
 import type { FamilyBusinessInheritanceInput } from "@/lib/tax-engine/types/inheritance-family-business.types";
 import { FbAutoCheckPreviewCard } from "./FbAutoCheckPreviewCard";
+import { FbIncorporationShareNotice } from "./FbIncorporationNotice";
 import { familyBusinessRequirementNo } from "@/lib/tax-engine/deductions/family-business-article-refs";
 import { familyBusinessRequirementCitation } from "@/lib/tax-engine/deductions/family-business-article-refs";
 import { usesPre2016FamilyBusinessNumbering } from "@/lib/tax-engine/deductions/family-business-article-refs";
@@ -183,6 +184,8 @@ export function FbDecedentRequirementsSection({
             placeholder={`${threshold}% 이상 입력`}
           />
         </div>
+
+        <FbIncorporationShareNotice deathDate={deathDate} />
 
         {/* 보유시작일 */}
         <div className="space-y-1">

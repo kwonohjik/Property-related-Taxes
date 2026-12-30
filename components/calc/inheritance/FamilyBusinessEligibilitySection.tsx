@@ -67,6 +67,7 @@ import { FbMediumGuardFields } from "./family-business/FbMediumGuardFields";
 import { FamilyBusinessHeirSelector } from "./family-business/FamilyBusinessHeirSelector";
 import { FbHeirRequirementsSection } from "./family-business/FbHeirRequirementsSection";
 import { FbDecedentRequirementsSection } from "./family-business/FbDecedentRequirementsSection";
+import { FbIncorporationPeriodNotice } from "./family-business/FbIncorporationNotice";
 import { FbAdditionalBusinessesSection } from "./family-business/FbAdditionalBusinessesSection";
 import { familyBusinessRequirementNo } from "@/lib/tax-engine/deductions/family-business-article-refs";
 import { familyBusinessRequirementCitation } from "@/lib/tax-engine/deductions/family-business-article-refs";
@@ -321,6 +322,8 @@ export function FamilyBusinessEligibilitySection({
               // 법인은 재직구간으로 판정한다 — 개인사업에서 켠 대표자 토글이 남아 충족으로 굳지 않게 끈다
               onChange={(v) => update({ businessType: v, ...(v === "corporate" ? { decedentCEORequirementMet: false } : {}) })}
             />
+
+            {isCorporate && <FbIncorporationPeriodNotice deathDate={deathDate} />}
 
             {/* 개업연월일 — 영위연수 제안값·대표자 재직 50% 판정에 쓴다 (별지 제1호서식에도 적는다) */}
             <div className="space-y-1" data-testid="fb-opening-date">
