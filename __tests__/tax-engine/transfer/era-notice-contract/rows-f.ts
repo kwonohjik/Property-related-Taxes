@@ -9,7 +9,7 @@ import type { PipelineCell, PipelineContractRow } from "./contract-pipeline";
 import { INHERITED_PRESALE_RIGHT_SEPARATE_HOUSEHOLD_ID, INHERITED_SPECIAL_OVERLAP_UNVERIFIED_ID, MERGE_PREDECESSOR_UNVERIFIED_ID, REVERSE_DOUBLE_MERGE_UNVERIFIED_ID } from "@/lib/tax-engine/one-house/pending";
 import { REPLACEMENT_SMALL_PROJECT_ERA_ID } from "@/lib/tax-engine/one-house/replacement-house";
 import { REPLACEMENT_NON_HOUSE_ORIGIN_ID } from "@/lib/tax-engine/one-house/replacement-house";
-import { REPLACEMENT_INVENTORY_HOUSE_ID, REPLACEMENT_SPECIAL_HOUSE_COMPLETED_ID } from "@/lib/tax-engine/one-house/replacement-house";
+import { REPLACEMENT_INHERITED_BOTH_POOLS_ID, REPLACEMENT_INVENTORY_HOUSE_ID, REPLACEMENT_SPECIAL_HOUSE_COMPLETED_ID } from "@/lib/tax-engine/one-house/replacement-house";
 import { SAME_DAY_RIGHT_UNVERIFIED_ID } from "@/lib/tax-engine/one-house/same-day-right";
 import { DEMOLISHED_BEFORE_BALANCE_UNVERIFIED_ID } from "@/lib/tax-engine/data/demolished-before-balance-era";
 import { MERGE_RENTAL_CARVEOUT_MISSING_ID, MERGE_RENTAL_CARVEOUT_NOTICE_ID } from "@/lib/tax-engine/one-house/merge-rental-carveout";
@@ -139,6 +139,18 @@ const replacementCompleted = (a: Record<string, unknown>): PipelineCell => ({
 });
 const REPLACEMENT_HERITAGE = replacementCompleted({ oneHouseCulturalHeritage: true });
 const REPLACEMENT_INVENTORY = replacementCompleted({ isInventoryHouse: true });
+/** 상속주택 ② + 공동상속 소수지분 ③ — 대체주택 취득 전 상속(② 행은 §156의2⑦ 겹침, ③ 행은 주택 수 제외) */
+const bothPools = replacementCompleted({ isInherited: true, inheritedDate: "2015-02-11", decedentSameHouseholdAtInheritance: false, decedentHouseholdSeparate: true });
+const REPLACEMENT_BOTH_POOLS: PipelineCell = {
+  ...bothPools,
+  form: {
+    ...bothPools.form,
+    houses: [
+      ...(bothPools.form as unknown as { houses: object[] }).houses,
+      { id: "X", region: "non_capital", acquisitionDate: "2015-03-11", acquisitionOrigin: "general", isInherited: true, isCoInherited: true, inheritedDate: "2015-03-11", decedentSameHouseholdAtInheritance: false, decedentHouseholdSeparate: true },
+    ],
+  } as unknown as Form,
+};
 
 /** 별도세대 상속주택(§155② 제외) + 부득이한 사유 수도권 밖 주택(§155⑧ · 평가셋 E162) — 상속 제외 뒤 ⑧로 비과세 */
 const OVERLAP: PipelineCell = {
@@ -301,6 +313,11 @@ export const ROWS_F: PipelineContractRow[] = [
     id: REPLACEMENT_INVENTORY_HOUSE_ID,
     decides: REPLACEMENT_INVENTORY, decidesWhy: "재고주택을 「1주택」에 세어 대체주택 특례 불성립 — 빼면 비과세",
     silent: unregistered(REPLACEMENT_INVENTORY), silentWhy: "미등기 — 재고주택을 빼도 과세",
+  },
+  {
+    id: REPLACEMENT_INHERITED_BOTH_POOLS_ID,
+    decides: REPLACEMENT_BOTH_POOLS, decidesWhy: "상속주택 ② + 소수지분 ③이 겹쳐 대체주택 특례 불성립 — ③이 없으면 비과세",
+    silent: unregistered(REPLACEMENT_BOTH_POOLS), silentWhy: "미등기 — ③이 없어도 과세",
   },
   {
     id: INHERITED_SPECIAL_OVERLAP_UNVERIFIED_ID,

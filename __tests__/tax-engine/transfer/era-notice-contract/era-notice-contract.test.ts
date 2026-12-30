@@ -32,7 +32,7 @@ import { ROWS_D } from "./rows-d";
 import { ROWS_E } from "./rows-e";
 import { ROWS_F } from "./rows-f";
 import { REPLACEMENT_SMALL_PROJECT_ERA_ID } from "@/lib/tax-engine/one-house/replacement-house";
-import { REPLACEMENT_INVENTORY_HOUSE_ID, REPLACEMENT_SPECIAL_HOUSE_COMPLETED_ID } from "@/lib/tax-engine/one-house/replacement-house";
+import { REPLACEMENT_INHERITED_BOTH_POOLS_ID, REPLACEMENT_INVENTORY_HOUSE_ID, REPLACEMENT_SPECIAL_HOUSE_COMPLETED_ID } from "@/lib/tax-engine/one-house/replacement-house";
 import { REPLACEMENT_NON_HOUSE_ORIGIN_ID } from "@/lib/tax-engine/one-house/replacement-house";
 import * as Pending from "@/lib/tax-engine/one-house/pending";
 import * as SameDay from "@/lib/tax-engine/one-house/same-day-right";
@@ -78,6 +78,7 @@ const CHECK_EXEMPTION_KEYS: Record<string, string[]> = {
   replacementSmallProjectUndetermined: [REPLACEMENT_SMALL_PROJECT_ERA_ID],
   replacementSpecialHouseUndetermined: [REPLACEMENT_SPECIAL_HOUSE_COMPLETED_ID],
   replacementInventoryHouseUndetermined: [REPLACEMENT_INVENTORY_HOUSE_ID],
+  replacementInheritedBothPoolsUndetermined: [REPLACEMENT_INHERITED_BOTH_POOLS_ID],
   inheritedSpecialOverlapUndetermined: [Pending.INHERITED_SPECIAL_OVERLAP_UNVERIFIED_ID],
 };
 /** 판정 route 파이프라인 — 판정 뒤 단계(`apply…Verdict(`) · 직접 싣는 id 상수(`id: …_ID`) · 같은 날 권리 재판정. */

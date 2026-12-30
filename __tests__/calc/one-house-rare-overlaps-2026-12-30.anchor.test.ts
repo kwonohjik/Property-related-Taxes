@@ -122,6 +122,18 @@ describe("① 대체주택(§156의2⑤) × §155 특례 주택", () => {
     expect((await judge({ ...two, houses: [...two.houses!, farmExit("F", "1999-04-15")] })).exempt).toBe(false);
     expect((await judge(completed({ ...farmExit("A", "1999-04-15"), ruralOwnerResidenceYears: "3" }))).exempt).toBe(false);
   });
+  it("상속주택(②) + 소수지분(③)이 함께면 상속 시점·양도 단계와 무관하게 과세 + 확인 필요", async () => {
+    for (const d of ["2015-02-11", "2022-02-11"]) {
+      for (const base of [completed(), beforeCompletion()]) {
+        const both = [inherited("S", d), inherited("X", "2015-03-11", { isCoInherited: true })];
+        const r = await judge({ ...base, houses: [...base.houses!, ...both] });
+        expect(r.exempt).toBe(false);
+        expect(r.undetermined).toContain("156-2-5-inherited-both-pools");
+        expect(r.warnings).toContain("사전-2023-법규재산-0209");
+        for (const one of both) expect((await judge({ ...base, houses: [...base.houses!, one] })).exempt).toBe(true);
+      }
+    }
+  });
   it("부정 짝 — 소수지분 상속주택까지 겹치면(3중첩) 과세", async () => {
     const base = beforeCompletion(heritage("A", "2000-02-11"));
     const r = await judge({ ...base, houses: [...base.houses!, inherited("X", "2015-02-11", { isCoInherited: true })] });
