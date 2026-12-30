@@ -39,6 +39,9 @@ describe("부표 3의2 화면·PDF", () => {
     expect(screen.getByTestId("bp32-box-5").textContent).toContain("2,000,000,000");
     expect(screen.getByTestId("bp32-box-12").textContent).toContain("3/5");
     expect(screen.getByTestId("bp32-box-5").closest("div.hidden")!.className).toContain("print:block");
+    // 좁은 화면 — 표는 가로 스크롤 안 · 주석은 흰 서식 종이 밖(다크에서 흰 바탕에 밝은 글자가 되지 않게)
+    expect(screen.getByTestId("bp32-box-5").closest('[data-testid="hsc-scroll"]')).not.toBeNull();
+    expect(screen.getByTestId("bp32-notes").closest(".print-new-page-after-selection")).toBeNull();
   });
 
   it("PDF — A4 세로 1쪽에 ⑭·⑮ 금액까지 들어간다", async () => {

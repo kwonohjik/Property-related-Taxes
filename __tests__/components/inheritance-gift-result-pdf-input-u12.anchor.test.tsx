@@ -189,7 +189,7 @@ describe("U-12 상속세 — 결과뷰 PDF 호출에 inputData가 실린다", ()
 
   it("(D) 부표3 채무 명세 행·별지5호 피상속인 성명 — inputData로 실린다(수정 전 빈칸)", async () => {
     renderView(estateItems, { decedentName: "홍길동" });
-    const args = await clickPdf("부표3·별지5호·별지1호 (채무·공과·장례·영농·가업)");
+    const args = await clickPdf("부표3·별지5호·별지1호·별지6호의2 (채무·공과·장례·영농·가업·동거주택, 별지6호의2는 PDF 제외)");
     const debtName = EXAMPLE_DEBT_ITEMS[0].name;
     expect(collectText(inhDoc(args, undefined))).not.toContain(debtName);
     const text = collectText(inhDoc(args, args.inputData));

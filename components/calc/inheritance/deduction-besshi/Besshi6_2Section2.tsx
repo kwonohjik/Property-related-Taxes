@@ -6,7 +6,8 @@
  *
  * 동거주택 현황 테이블 (4행):
  *  행1: 동거주택(rowspan4) | 소재지(span3) | 빈(span15)
- *  행2: 취득일(span3) | 빈(span2) | ①동거기간(span3) | 빈(span4) | ②평가가액(span4) | 빈(span2)
+ *  행2: 취득일(span3) | 빈(span2) | ①동거기간(span3) | 빈(span4) | ②평가가액(span3) | 빈(span3)
+ *        (② 라벨·값은 4·2 → 3·3 폭 배분만 바꿨다 — 2열 값 칸은 인쇄에서 9자리 이상 금액이 표를 넘었다)
  *  행3: ③10년이상(span7, rowspan2) | [√]해당(span11)
  *  행4: [√]해당안됨(span2) | ④예외유형(span7) | 빈(span2)  → + ③ rowspan2 점유
  *
@@ -105,16 +106,16 @@ export function Besshi6_2Section2({ data }: Props) {
             >
               {data.cohabitPeriod ?? ""}
             </td>
-            {/* ②평가가액 라벨: col14-17=span4 */}
-            <th className={H} colSpan={4}>
+            {/* ②평가가액 라벨: col14-16=span3 */}
+            <th className={H} colSpan={3}>
               ② 평가가액
               <br />
               <span className="font-normal">(주택가액-담보채무액)</span>
             </th>
-            {/* ②평가가액 값: col18-19=span2 */}
+            {/* ②평가가액 값: col17-19=span3 */}
             <td
               className={A}
-              colSpan={2}
+              colSpan={3}
               data-testid="cohabit-besshi-eval-value"
             >
               {data.evaluatedValue != null ? formatKRW(data.evaluatedValue) : ""}

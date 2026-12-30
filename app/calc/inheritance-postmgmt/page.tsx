@@ -113,6 +113,10 @@ function sanitizeDateParam(raw: string | null): string {
   return raw && /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : "";
 }
 
+// 인쇄 — 고르지 않은 라디오 카드와 꺼진 토글은 뺀다(공용 컴포넌트는 고치지 않는다)
+const PRINT_CHOSEN_ONLY =
+  "print:[&_[data-slot=radio-card-group]:has([data-checked])>label:not([data-checked])]:hidden print:[&_[data-slot=toggle-card]:not([data-checked])]:hidden";
+
 export default function FarmingPostMgmtPage() {
   return (
     <Suspense fallback={<div className="p-4 text-sm text-muted-foreground">로딩 중…</div>}>
@@ -260,7 +264,7 @@ function FarmingPostMgmtPageInner() {
   };
 
   return (
-    <div className="max-w-3xl mx-auto p-4 space-y-6">
+    <div className={`max-w-3xl mx-auto p-4 space-y-6 ${PRINT_CHOSEN_ONLY}`}>
       <header className="space-y-2">
         <h1 className="text-2xl font-bold">영농상속공제 사후관리 시뮬레이터</h1>
         <p className="text-sm text-muted-foreground">
@@ -463,7 +467,7 @@ function FarmingPostMgmtPageInner() {
         type="button"
         onClick={handleCalculate}
         disabled={!canCalculate}
-        className="w-full"
+        className="w-full print:hidden"
       >
         추징세액 계산
       </Button>

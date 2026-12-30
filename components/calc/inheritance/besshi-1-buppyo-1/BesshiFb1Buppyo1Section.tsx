@@ -13,6 +13,7 @@ import type { EstateItem, InheritanceTaxResult } from "@/lib/tax-engine/types/in
 import type { FamilyBusinessInheritanceInput } from "@/lib/tax-engine/types/inheritance-family-business.types";
 import { ExpandToggleButton } from "@/components/calc/results/shared/ExpandToggleButton";
 import { FilingAnnotationList } from "@/components/calc/results/shared/FilingAnnotationList";
+import { FormPaperScroll } from "../shared/FormPaperScroll";
 import { BFB1, bfb1Blocks, type Bfb1Cell } from "./besshi-1-buppyo-1-table";
 
 const Fb1Buppyo1PdfDownloadButton = dynamic(
@@ -63,39 +64,41 @@ export function BesshiFb1Buppyo1Section({
       </div>
       <div className={`px-4 pb-4 print:p-0 ${open ? "block" : "hidden print:block"}`}>
         <div className="print-new-page-after-selection bg-white p-3 text-black dark:bg-white print:p-0">
-          <p className="text-micro">{BFB1.subtitle}</p>
-          <h4 className="my-1 text-center text-base font-bold">{BFB1.title}</h4>
-          {bfb1Blocks(data).map((block) => (
-            <div key={block.title} className="mt-2">
-              <p className="mb-1 text-caption font-bold">{block.title}</p>
-              <div role="table" className="border-l border-t border-black text-caption">
-                {block.rows.map((r) => (
-                  <div key={r.key} role="row" data-testid={`fbb1-${r.key}`} className="flex">
-                    {r.cells.map((c, i) => (
-                      <div
-                        key={i}
-                        role="cell"
-                        style={{ width: `${c.w}%` }}
-                        className={`flex items-center border-b border-r border-black px-2 py-1 print:py-0 ${CELL[c.kind]}`}
-                      >
-                        {c.text}
-                      </div>
-                    ))}
-                  </div>
-                ))}
+          <FormPaperScroll>
+            <p className="text-micro">{BFB1.subtitle}</p>
+            <h4 className="my-1 text-left text-base font-bold sm:text-center print:text-center">{BFB1.title}</h4>
+            {bfb1Blocks(data).map((block) => (
+              <div key={block.title} className="mt-2">
+                <p className="mb-1 text-caption font-bold">{block.title}</p>
+                <div role="table" className="border-l border-t border-black text-caption">
+                  {block.rows.map((r) => (
+                    <div key={r.key} role="row" data-testid={`fbb1-${r.key}`} className="flex">
+                      {r.cells.map((c, i) => (
+                        <div
+                          key={i}
+                          role="cell"
+                          style={{ width: `${c.w}%` }}
+                          className={`flex items-center border-b border-r border-black px-2 py-1 print:py-0 ${CELL[c.kind]}`}
+                        >
+                          {c.text}
+                        </div>
+                      ))}
+                    </div>
+                  ))}
+                </div>
               </div>
-            </div>
-          ))}
-          <div className="mt-2 border-y border-black py-1 text-micro">
-            <p className="font-bold">{BFB1.attachLabel}</p>
-            {BFB1.attach.map((line) => (
-              <p key={line}>{line}</p>
             ))}
-          </div>
-          <p className="mt-1 text-right text-micro">{BFB1.footer}</p>
-          <div className="mt-2">
-            <FilingAnnotationList lines={data.notes} testId="fbb1-notes" />
-          </div>
+            <div className="mt-2 border-y border-black py-1 text-micro">
+              <p className="font-bold">{BFB1.attachLabel}</p>
+              {BFB1.attach.map((line) => (
+                <p key={line}>{line}</p>
+              ))}
+            </div>
+            <p className="mt-1 text-right text-micro">{BFB1.footer}</p>
+          </FormPaperScroll>
+        </div>
+        <div className="mt-2">
+          <FilingAnnotationList lines={data.notes} testId="fbb1-notes" />
         </div>
       </div>
     </section>

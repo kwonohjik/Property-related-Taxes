@@ -15,6 +15,7 @@ import type {
 } from "@/lib/tax-engine/types/inheritance-farming.types";
 import type { Heir } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { heirShortLabel } from "./HeirAllocationInput";
+import { HEIR_RELATION_LABELS } from "./heir-relation-meta";
 import { HeirAssessmentCard } from "./HeirAssessmentCard";
 import { farmingIncomeArticle } from "@/lib/tax-engine/data/farming-income-article";
 
@@ -180,7 +181,7 @@ export function FarmingHeirQualificationSection({
                 tone="violet"
                 size="sm"
                 title={heirShortLabel(h)}
-                description={`관계: ${h.relation}`}
+                description={`관계: ${HEIR_RELATION_LABELS[h.relation]}`}
                 checked={checked}
                 onCheckedChange={(v) => {
                   const current = visibleQualifiedIds ?? [];

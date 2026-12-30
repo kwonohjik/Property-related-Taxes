@@ -29,6 +29,17 @@ export function SpouseDeductionDetailCard({ detail, triggerLabel, triggerValue }
     split.spouseEstateValue - split.spouseDebtDeducted - split.spouseExemptDeducted + (undivided?.spouseShare ?? 0) < 0;
   const typedOnly =
     detail?.typedActualAmount !== undefined && !detail.actualAmountTable && !detail.defaultActualAmountTable;
+  // 산식 문장에는 30억 한도를 적용하기 전 값을 쓴다 — *Capped를 쓰면 위 표와 다른 금액이 된다
+  const legalShare = detail?.legalShareTable?.legalShare ?? detail?.legalShareCapped ?? 0;
+  const actualAmount =
+    detail?.actualAmountTable?.actualAmount ??
+    detail?.defaultActualAmountTable?.actualAmount ??
+    detail?.typedActualAmount ??
+    detail?.actualAmountCapped ??
+    0;
+  // 법정상속분 표가 없으면 한도 적용 전 값이 detail에 없어, 한도에 걸린 값임을 적는다
+  const cappedNote =
+    detail && !detail.legalShareTable && detail.legalShareCapped === detail.capAmount ? " (30억 한도 적용)" : "";
 
   return (
     <>
@@ -110,7 +121,7 @@ export function SpouseDeductionDetailCard({ detail, triggerLabel, triggerValue }
           {/* legalShareTable 없는 단순 케이스 */}
           {!detail.legalShareTable && (
             <DetailRow
-              label="배우자 법정상속분 (단순 케이스)"
+              label={`배우자 법정상속분 (단순 케이스)${cappedNote}`}
               value={formatKRW(detail.legalShareCapped)}
             />
           )}
@@ -231,8 +242,8 @@ export function SpouseDeductionDetailCard({ detail, triggerLabel, triggerValue }
           {/* 「가장 작은 금액 → 5억 최소보장」 산식 */}
           <div className="px-3 py-2 text-caption text-muted-foreground bg-muted/10">
             {detail.actualAmountTable || detail.defaultActualAmountTable || typedOnly
-              ? `법정상속분 ${formatKRW(detail.legalShareCapped)} · 실제상속액 ${formatKRW(detail.actualAmountCapped)} · 30억원 중 가장 작은 금액과 5억원 중 큰 금액`
-              : `법정상속분 ${formatKRW(detail.legalShareCapped)}과 30억원 중 작은 금액, 그것과 5억원 중 큰 금액`}
+              ? `법정상속분 ${formatKRW(legalShare)}${cappedNote} · 실제상속액 ${formatKRW(actualAmount)} · 30억원 중 가장 작은 금액과 5억원 중 큰 금액`
+              : `법정상속분 ${formatKRW(legalShare)}${cappedNote}과 30억원 중 작은 금액, 그것과 5억원 중 큰 금액`}
             {detail.floorApplied && (
               <span className="text-amber-700 dark:text-amber-300 ml-1">→ 5억 최소보장 적용 (§19④)</span>
             )}

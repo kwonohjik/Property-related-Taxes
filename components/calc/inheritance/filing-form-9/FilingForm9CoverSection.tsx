@@ -81,8 +81,8 @@ interface Props {
   installmentFilingAmount?: number;
 }
 
-const HEAD = "border border-black p-1.5 bg-gray-100 dark:bg-gray-800 text-caption font-medium align-middle";
-const VAL = "border border-black p-1.5 text-caption font-mono align-middle";
+const HEAD = "border border-black dark:border-slate-600 p-1.5 bg-gray-100 dark:bg-gray-800 text-caption font-medium align-middle";
+const VAL = "border border-black dark:border-slate-600 p-1.5 text-caption font-mono align-middle";
 
 export function FilingForm9CoverSection({
   result,
@@ -108,7 +108,7 @@ export function FilingForm9CoverSection({
     <section
       data-testid="ff9-cover-section"
       aria-labelledby="ff9-title"
-      className="rounded-2xl border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-950/40 print:border-black print:bg-white"
+      className="rounded-2xl border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-950/40 print-new-page-after-selection print:border-black print:bg-white"
     >
       <div className="flex items-center justify-between gap-2 px-4 py-3">
         <h3 id="ff9-title" className="text-sm font-medium text-slate-900 dark:text-slate-100">
@@ -243,7 +243,7 @@ export function FilingForm9CoverSection({
 
           {/* 계산 표 좌/우 (공용 BesshiColumn — ff9- testid 동결).
               인쇄 폭은 md(768px)보다 좁을 수 있어 600px부터 2단 — 그보다 좁은 A5는 2단이면 글자가 세로로 꺾여 1단이다 */}
-          <div className="grid grid-cols-1 border border-black md:grid-cols-2 print:min-[600px]:grid-cols-2">
+          <div className="grid grid-cols-1 border border-black dark:border-slate-600 md:grid-cols-2 print:min-[600px]:grid-cols-2">
             <BesshiColumn rows={data.leftRows} testIdPrefix="ff9-" />
             <BesshiColumn rows={data.rightRows} testIdPrefix="ff9-" />
           </div>
@@ -257,8 +257,8 @@ export function FilingForm9CoverSection({
           </div>
 
           {/* 하단 제출서류 / 담당공무원 / 수수료 */}
-          <div className="mt-3 border border-black text-micro">
-            <div className="flex border-b border-black">
+          <div className="mt-3 border border-black dark:border-slate-600 text-micro">
+            <div className="flex border-b border-black dark:border-slate-600">
               <div className={`${HEAD} w-32 shrink-0`}>{FF9_SUBMISSION_TITLE}</div>
               <div className="p-1.5">
                 <ul className="space-y-0.5">
@@ -282,7 +282,7 @@ export function FilingForm9CoverSection({
           </div>
 
           {/* 행정정보 공동이용 동의서 */}
-          <div className="mt-2 border border-black p-2 text-micro">
+          <div className="mt-2 border border-black dark:border-slate-600 p-2 text-micro">
             <p className="text-center font-semibold">{FF9_CONSENT_TITLE}</p>
             <p className="mt-1 text-slate-700 dark:text-slate-300">{FF9_CONSENT_TEXT}</p>
             <p className="mt-1 text-right">{FF9_CONSENT_SIGNATURE_LINE}</p>

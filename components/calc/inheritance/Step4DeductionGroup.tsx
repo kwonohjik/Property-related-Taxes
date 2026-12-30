@@ -117,7 +117,7 @@ export function Step4DeductionGroup({
         )}
       >
         <span className="flex items-center gap-2 min-w-0">
-          <span className={cn("text-sm font-semibold truncate", t.title)}>{title}</span>
+          <span className={cn("text-sm font-semibold min-w-0 break-keep", t.title)}>{title}</span>
           {hasData && (
             <span
               className={cn(

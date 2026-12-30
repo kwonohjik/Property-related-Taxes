@@ -3,6 +3,7 @@
 /** 부표 1 「나. 상속세 과세가액 계산」 — ⑩~㉙. 인쇄에서는 표를 한 쪽에 둔다 */
 
 import type { Buppyo1Data } from "@/lib/calc/besshi-buppyo-1-data";
+import { HorizontalScrollContainer } from "@/components/calc/shared/HorizontalScrollContainer";
 import { BP1, BP1_NA_GROUPS, BP1_NA_LAST, BP1_NA_WIDTHS as W, bp1Amount } from "./besshi-buppyo-1-table";
 
 const BASE = "border border-black px-1.5 py-0.5 text-micro leading-tight align-middle print:py-0";
@@ -11,7 +12,7 @@ const AMOUNT = `${BASE} text-right font-mono tabular-nums whitespace-nowrap`;
 
 export function Buppyo1NaTable({ data }: { data: Buppyo1Data }) {
   return (
-    <div className="overflow-x-auto print:overflow-visible">
+    <HorizontalScrollContainer scrollbarClassName="md:hidden" hint={null} contentPadding="p-0">
       <table className="w-full min-w-[560px] max-w-3xl table-fixed border-collapse print:min-w-0 print:break-inside-avoid" aria-label={BP1.na}>
         <colgroup>
           <col style={{ width: `${W.group}%` }} />
@@ -43,6 +44,6 @@ export function Buppyo1NaTable({ data }: { data: Buppyo1Data }) {
           </tr>
         </tbody>
       </table>
-    </div>
+    </HorizontalScrollContainer>
   );
 }

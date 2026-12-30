@@ -144,7 +144,7 @@ export function HeirAllocationSummaryTable({
         );
       })()}
 
-      <HorizontalScrollContainer>
+      <HorizontalScrollContainer fadeClassName="bg-linear-to-l from-white to-transparent dark:from-violet-950">
         <table
           role="table"
           data-testid="heir-allocation-summary-table"
@@ -154,7 +154,7 @@ export function HeirAllocationSummaryTable({
             <tr className="bg-violet-100 dark:bg-violet-900/60">
               <th
                 scope="col"
-                className="sticky left-0 z-10 bg-violet-100 dark:bg-violet-900/60 px-3 py-2 text-left text-violet-900 dark:text-violet-100 font-semibold"
+                className="sticky left-0 z-10 bg-violet-100 dark:bg-[color-mix(in_oklab,var(--color-violet-900)_60%,color-mix(in_oklab,var(--color-violet-950)_60%,var(--color-slate-950)))] px-3 py-2 text-left text-violet-900 dark:text-violet-100 font-semibold"
               >
                 구분
               </th>
@@ -196,16 +196,19 @@ export function HeirAllocationSummaryTable({
                 <th
                   scope="row"
                   className={[
-                    "sticky left-0 bg-violet-50 dark:bg-violet-950/60 px-3 py-1.5 text-left text-violet-900 dark:text-violet-100 whitespace-nowrap",
+                    "sticky left-0 bg-violet-50 dark:bg-[color-mix(in_oklab,var(--color-violet-950)_60%,var(--color-slate-950))] px-3 py-1.5 text-left text-violet-900 dark:text-violet-100",
                     row.isGroupChild ? "pl-7" : "",
                   ].join(" ")}
                 >
-                  {row.rowNo && (
-                    <span className="mr-1 font-semibold text-violet-700 dark:text-violet-300">
-                      {row.rowNo}
-                    </span>
-                  )}
-                  {row.label}
+                  {/* 좁은 화면에서는 고정 열 폭을 묶어 금액 열이 보이게 한다 */}
+                  <div className="w-32 whitespace-normal break-keep sm:w-auto sm:whitespace-nowrap">
+                    {row.rowNo && (
+                      <span className="mr-1 font-semibold text-violet-700 dark:text-violet-300">
+                        {row.rowNo}
+                      </span>
+                    )}
+                    {row.label}
+                  </div>
                 </th>
                 <td
                   className="px-3 py-1.5 font-mono tabular-nums whitespace-nowrap"

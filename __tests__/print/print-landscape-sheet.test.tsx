@@ -266,6 +266,26 @@ describe("증여 부표1·상속 부표2 나·운용소득 표 — 가로 쪽 ·
   });
 });
 
+describe("상속 별지 서식 — 쪽 나눔", () => {
+  const base = "components/calc/inheritance/";
+
+  it("부표2 — 카드 머리글·테두리는 인쇄에서 뺀다(가로 시트 앞 빈 세로 쪽 방지)", () => {
+    const s = src(`${base}besshi-buppyo-2/BesshiBuppyo2Section.tsx`);
+    expect(s).toContain("print:border-none");
+    expect(s).toContain("px-4 py-3 print:hidden");
+    expect(s).toContain("hidden px-4 pb-4 print:block print:p-0");
+  });
+
+  it("별지9호·부표3·별지5호·1호·6호의2 — 새 쪽에서 시작한다", () => {
+    for (const rel of ["filing-form-9/FilingForm9CoverSection.tsx", "deduction-besshi/DeductionBesshiFormsSection.tsx"]) {
+      expect(src(base + rel), rel).toContain("print-new-page-after-selection");
+    }
+    for (const name of ["Besshi5FormTable", "Besshi1FormTable", "Besshi6_2FormTable"]) {
+      expect(src(`${base}deduction-besshi/${name}.tsx`), name).toContain("print:break-before-page");
+    }
+  });
+});
+
 describe("app/globals.css — named page · 선택자 범위", () => {
   const css = src("app/globals.css");
   const printBlock = css.slice(css.indexOf("@media print {"));

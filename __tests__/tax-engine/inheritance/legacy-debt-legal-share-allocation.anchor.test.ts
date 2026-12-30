@@ -185,6 +185,10 @@ describe("B 채무 2억 · 자산 20억 협의분할 안 함 · 배우자 + 자�
     expect(buildBuppyo2Data(split, heirs, splitItems, []).every((d) => !d.usedLegalShareFallback)).toBe(true);
     const unsplitItems = [unsplit("e", 2_000_000_000)];
     expect(buildBuppyo2Data(legacy, heirs, unsplitItems, []).every((d) => d.usedLegalShareFallback)).toBe(true);
+    // 화면·PDF 공용 「신고서 항목 주석」에 싣는다
+    const hasNote = (d: { notes: string[] }) => d.notes.some((n) => n.includes("명세(나)에서 생략"));
+    expect(buildBuppyo2Data(legacy, heirs, unsplitItems, []).every(hasNote)).toBe(true);
+    expect(buildBuppyo2Data(split, heirs, splitItems, []).some(hasNote)).toBe(false);
   });
 });
 

@@ -11,6 +11,7 @@ import type { Besshi1Buppyo2Data } from "@/lib/calc/besshi-1-buppyo-2-data";
 import { ExpandToggleButton } from "@/components/calc/results/shared/ExpandToggleButton";
 import { FilingAnnotationList } from "@/components/calc/results/shared/FilingAnnotationList";
 import { Blocks } from "../besshi-11/Besshi11Sheets";
+import { FormPaperScroll } from "../shared/FormPaperScroll";
 import { BFB2, bfb2Blocks } from "./besshi-1-buppyo-2-table";
 
 const Fb1Buppyo2PdfDownloadButton = dynamic(
@@ -39,11 +40,13 @@ export function BesshiFb1Buppyo2Section({ data, deathDate }: { data: Besshi1Bupp
       </div>
       <div className={`px-4 pb-4 print:p-0 ${open ? "block" : "hidden print:block"}`}>
         <div className="print-new-page-after-selection bg-white p-3 text-black dark:bg-white print:p-0" data-testid="fbb2-sheet">
-          <p className="text-micro">{BFB2.subtitle}</p>
-          <h4 className="my-1 text-center text-base font-bold">{BFB2.title}</h4>
-          <p className="text-right text-micro">{BFB2.unit}</p>
-          <Blocks blocks={bfb2Blocks(data)} prefix="fbb2" />
-          <p className="mt-1 text-right text-micro">{BFB2.footer}</p>
+          <FormPaperScroll>
+            <p className="text-micro">{BFB2.subtitle}</p>
+            <h4 className="my-1 text-left text-base font-bold sm:text-center print:text-center">{BFB2.title}</h4>
+            <p className="text-right text-micro">{BFB2.unit}</p>
+            <Blocks blocks={bfb2Blocks(data)} prefix="fbb2" />
+            <p className="mt-1 text-right text-micro">{BFB2.footer}</p>
+          </FormPaperScroll>
         </div>
         <div className="mt-2">
           <FilingAnnotationList lines={data.notes} testId="fbb2-notes" />

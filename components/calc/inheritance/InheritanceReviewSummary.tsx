@@ -227,7 +227,7 @@ export function InheritanceReviewSummary({
       )}
 
       <p className="text-micro text-gray-600 dark:text-gray-400">
-        ⓘ 입력 내용을 확인한 뒤 아래 ‘계산하기’를 누르세요. 금액 합계는 좌측 요약에서 확인할 수 있습니다.
+        ⓘ 입력 내용을 확인한 뒤 아래 ‘계산하기’를 누르세요. 금액 합계는 <span className="lg:hidden">상단 요약</span><span className="hidden lg:inline">좌측 요약</span>에서 확인할 수 있습니다.
       </p>
     </div>
   );

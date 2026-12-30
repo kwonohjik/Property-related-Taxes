@@ -104,9 +104,9 @@ export function DeductionBesshiFormsSection({
   return (
     <section
       data-testid="besshi-forms-root"
-      className="rounded-2xl border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-950/40 print:border-black print:bg-white"
+      className="rounded-2xl border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-950/40 print-new-page-after-selection print:border-none print:bg-white"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 print:hidden">
         <h3 className="text-sm font-medium text-slate-900 dark:text-slate-100">
           채무·공과금·장례비·상속공제 명세 (부표3·별지5호·별지1호{b6_2 ? "·별지6호의2" : ""})
         </h3>
@@ -116,7 +116,7 @@ export function DeductionBesshiFormsSection({
         </div>
       </div>
 
-      <div className={open ? "block space-y-4 px-4 pb-4" : "hidden space-y-4 px-4 pb-4 print:block"}>
+      <div className={open ? "block space-y-4 px-4 pb-4 print:p-0" : "hidden space-y-4 px-4 pb-4 print:block print:p-0"}>
         <Buppyo3FormTable data={bp3} />
         {b5 ? <Besshi5FormTable data={b5} /> : null}
         <FormNotes title="별지5호" notes={b5?.notes} testId="b5-notes" />

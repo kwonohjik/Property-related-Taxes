@@ -404,7 +404,7 @@ function CreditRow({ label, amount, lawRef, highlight, formula }: CreditRowProps
           )}
         </div>
         <span
-          className={`font-mono text-sm ${
+          className={`shrink-0 whitespace-nowrap font-mono tabular-nums text-sm ${
             highlight
               ? "text-emerald-700 dark:text-emerald-300"
               : "text-blue-700 dark:text-blue-400"

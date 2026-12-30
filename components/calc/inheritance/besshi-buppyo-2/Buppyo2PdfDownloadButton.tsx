@@ -50,7 +50,7 @@ export function Buppyo2PdfDownloadButton({
     <PDFDownloadLink
       document={document}
       fileName={filename}
-      className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 no-underline transition-colors hover:bg-slate-100 print:hidden"
+      className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 no-underline transition-colors hover:bg-slate-100 dark:border-slate-700 dark:bg-gray-900 dark:text-slate-300 dark:hover:bg-slate-800 print:hidden"
       data-testid="buppyo2-pdf-btn"
     >
       {({ loading, error, url }) =>

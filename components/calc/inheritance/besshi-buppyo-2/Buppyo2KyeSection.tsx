@@ -14,12 +14,12 @@ const NBSP = " ";
 const fmt = (n: number) => n.toLocaleString("ko-KR");
 
 const KEY =
-  "border border-black p-1 bg-gray-100 dark:bg-gray-800 text-caption font-semibold text-center align-middle";
+  "border border-black dark:border-slate-600 p-1 bg-gray-100 dark:bg-gray-800 text-caption font-semibold text-center align-middle";
 const GRP =
-  "border border-black p-1 bg-gray-50 dark:bg-gray-900 text-micro text-center align-middle";
-const LBL = "border border-black p-1 text-caption text-left align-middle";
+  "border border-black dark:border-slate-600 p-1 bg-gray-50 dark:bg-gray-900 text-micro text-center align-middle";
+const LBL = "border border-black dark:border-slate-600 p-1 text-caption text-left align-middle print:py-0";
 const AMT =
-  "border border-black p-1 text-caption text-right font-mono tabular-nums whitespace-nowrap align-middle";
+  "border border-black dark:border-slate-600 p-1 text-caption text-right font-mono tabular-nums whitespace-nowrap align-middle print:py-0";
 
 
 // 그룹 레이아웃 사전 계산: 그룹 시작 idx → {라벨·rowSpan}, 그룹 멤버 idx Set
