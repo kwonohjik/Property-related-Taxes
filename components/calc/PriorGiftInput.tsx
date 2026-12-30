@@ -37,6 +37,9 @@ import type {
   Heir,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { DecedentGender } from "@/lib/calc/prior-gift-lookup";
+import { hasReducedFarmlandItem } from "@/lib/tax-engine/gift-prior-round-rules";
+import { priorRowsForCurrentRound } from "@/lib/tax-engine/gift-prior-round-rules";
+import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 // 헬퍼 re-export — 외부 모듈이 hasCorporatePriorGift / makeEmptyGift 등에 의존할 가능성에 대비
 export {
@@ -73,6 +76,8 @@ export interface PriorGiftInputProps {
    * 행의 ⑤·⑦ 자동 추정(§53 공제를 뺀 현행 세율 단건값)을 끈다.
    */
   nomineeAggregation?: boolean;
+  /** 증여세 모드 — 이번 증여재산. §71 감면 농지가 있으면 앞 감면 농지를 전액 합산한다(⑧·⑫·엔진과 같은 판정) */
+  currentGiftItems?: EstateItem[];
   /**
    * 상속세 모드 — 피상속인 성별(1단계 주민등록번호에서 도출, RO2612 별건 4). 이력 조회는 반대편 부모 이력을 제외 목록으로
    * 옮기고, 표는 이미 들어간 반대편 부모 행에 안내를 띄운다. 없으면 둘 다 하지 않는다.
@@ -93,6 +98,7 @@ export function PriorGiftInput({
   currentDeathDate,
   allowCorporateImport,
   nomineeAggregation = false,
+  currentGiftItems,
   decedentGender,
   nonResidentDecedent = false,
 }: PriorGiftInputProps) {
@@ -159,8 +165,11 @@ export function PriorGiftInput({
   //   「그 회차 증여세 과세가액」 칸을 여는 증여일 — 가장 최근 회차(§47② 임계를 입력 행만으로 못 정할 때)·역산 공제 < 한도인 탈락 회차
   //   (⑧·⑫와 같은 판정 `r6PriorInputDates` — 양도세 부담부증여·초과배당 화면과 같다)
   const priorInputDates = useMemo(
-    () => (mode === "gift" ? r6PriorInputDates(currentGiftDate, currentDonor || undefined, gifts) : undefined),
-    [mode, gifts, currentGiftDate, currentDonor],
+    () =>
+      mode === "gift"
+        ? r6PriorInputDates(currentGiftDate, currentDonor || undefined, priorRowsForCurrentRound(gifts, currentGiftItems, currentGiftDate ?? ""))
+        : undefined,
+    [mode, gifts, currentGiftDate, currentDonor, currentGiftItems],
   );
 
   const windowYears = mode === "inheritance" ? "10년 / 비상속인 5년" : "10년";
@@ -294,6 +303,7 @@ export function PriorGiftInput({
                 nomineeAggregation={mode === "gift" && nomineeAggregation}
                 currentDonor={mode === "gift" ? currentDonor : undefined}
                 currentGiftDate={currentGiftDate}
+                currentFarmland={mode === "gift" && hasReducedFarmlandItem(currentGiftItems)}
                 needsRoundPriorTaxCredit={priorInputDates?.roundCreditDates.includes(selectedGift.giftDate) === true}
                 needsRoundGiftTaxableValue={
                   priorInputDates?.taxableValueDates.includes(selectedGift.giftDate) === true &&

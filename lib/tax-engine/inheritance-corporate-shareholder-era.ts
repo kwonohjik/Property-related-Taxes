@@ -11,6 +11,7 @@
  */
 
 import { isForProfitCorporate } from "./inheritance-gift-common";
+import { statutoryHeirIds } from "./inheritance-legal-share";
 import { EXEMPTION, INH } from "./legal-codes";
 import type { Heir, ShareholderInfo } from "./types/inheritance-gift.types";
 
@@ -158,6 +159,36 @@ export function corporateShareholderEraIssue(
         `상속인의 배우자·직계비속의 배우자는 2026.1.1. 이후 상속개시분부터 지분상당액을 납부합니다. ` +
         `상속개시일 ${dotDate(deathDate!)}에는 상속인과 그 직계비속만 납부의무자이니(${era.law}) 이 주주를 지우세요.`,
     };
+  }
+  return null;
+}
+
+/**
+ * 주주 ⑦ 「입력된 상속인」으로 연결할 수 있는 사람 — 상증법 §2 4호의 상속인(`statutoryHeirIds`: 상속포기자·대습상속인·
+ *   자녀 전원의 포기로 상속인이 된 손자녀 포함, 뒤 순위 친족 제외). 화면 선택지와 ⑧·단계 진행·⑫가 같은 술어를 쓴다.
+ */
+export function corporateShareholderHeirCandidates<T extends Heir>(heirs: readonly T[]): T[] {
+  const ids = statutoryHeirIds(heirs);
+  return heirs.filter((h) => h.relation !== "corporate" && ids.has(h.id));
+}
+
+/**
+ * 「상속인」으로 연결(heirRef)했는데 상속인이 아니거나 목록에 없는 첫 주주. 다른 구분(직계비속 등)의 수기 입력은 보지 않는다.
+ *   비영리로 바꾼 법인은 보지 않는다(주주 칸이 화면에 없어 고칠 수 없다 — 시기 술어와 같다).
+ */
+export function corporateShareholderHeirLinkIssue(heirs: readonly Heir[]): CorporateShareholderEraIssue | null {
+  const candidates = new Set(corporateShareholderHeirCandidates(heirs).map((h) => h.id));
+  for (const [heirIndex, heir] of heirs.entries()) {
+    if (!isForProfitCorporate(heir)) continue;
+    const shareholders = heir.shareholders ?? [];
+    const shareholderIndex = shareholders.findIndex((s) => s.relation === "heir" && s.heirRef && !candidates.has(s.heirRef));
+    if (shareholderIndex < 0) continue;
+    const sh = shareholders[shareholderIndex];
+    const where = `「${heir.name?.trim() || "영리법인"}」의 ${shareholderIndex + 1}번째 주주`;
+    const what = heirs.some((h) => h.id === sh.heirRef)
+      ? `${where} 「${sh.name?.trim() || "성명 없음"}」은(는) 이 상속의 상속인이 아닙니다(상증법 §2 4호·민법 §1000).`
+      : `${where}에 연결한 상속인이 상속인 목록에 없습니다.`;
+    return { heirIndex, shareholderIndex, message: `${what} ⑦ 구분을 다시 고르거나 이 주주를 삭제하세요.` };
   }
   return null;
 }

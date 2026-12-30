@@ -6,6 +6,7 @@ import { isBefore, parseISO, subYears } from "./utc-date";
 import { GIFT } from "./legal-codes";
 import { EXEMPTION } from "./legal-codes";
 import type { GiftDonorRelation, DonorGroup, PriorGift } from "./types/inheritance-gift.types";
+import type { EstateItem } from "./types/inheritance-gift.types";
 import type { RoundNetTax } from "./types/gift-prior-aggregation.types";
 
 export type { RoundNetTax } from "./types/gift-prior-aggregation.types";
@@ -120,6 +121,36 @@ export function priorAggregatedValue(p: PriorGift): number {
     : p.giftAmount;
 }
 
+type FarmlandItem = Pick<EstateItem, "category" | "isFarmlandGiftReduction">;
+
+/** 이번 증여(또는 그 이력의 증여) 재산에 조특법 §71 감면 농지가 있는가 — `deriveFarmlandReduction`의 대상 자산 술어 */
+export function hasReducedFarmlandItem(items: unknown): boolean {
+  return (
+    Array.isArray(items) &&
+    (items as FarmlandItem[]).some((i) => i?.category === "real_estate_land" && !!i.isFarmlandGiftReduction)
+  );
+}
+
+/**
+ * 이번 증여가 감면 농지이면 앞 감면 농지는 가액 전액을 합산한다(재재산-1454 · 법규재산-2314 「1차·2차 농지가액을 각각 가산」) —
+ * 앞 행의 과세부분 ㉯를 쓰지 않는다. §47② 합산기간이 지난 행은 그대로 둔다: 그 행은 직전 회차(그때의 증여) 판정에만 쓰이고,
+ * 직전 회차가 일반 증여였으면 ㉯가 있어야 그 회차에 합산되지 않았음을 알 수 있다.
+ * 감면 표시는 남긴다(§71 5년 한도 누계·농지 회차 판정). ⑧·⑫·엔진·결과 표시가 같이 쓴다.
+ */
+export function priorRowsForCurrentRound<T extends Pick<PriorGift, "giftDate" | "farmlandTaxablePortion">>(
+  priorGifts: readonly T[],
+  currentItems: unknown,
+  giftDate: string,
+): T[] {
+  if (!hasReducedFarmlandItem(currentItems)) return [...priorGifts];
+  const current = parseISO(giftDate);
+  return priorGifts.map((p) =>
+    p.farmlandTaxablePortion !== undefined && isWithinSec47Window(p.giftDate, current)
+      ? { ...p, farmlandTaxablePortion: undefined }
+      : p,
+  );
+}
+
 // ============================================================
 // §47② 합산기간
 // ============================================================
@@ -144,6 +175,26 @@ export function isDropoutCandidateDonor(g: PriorGift, giftDate: string, currentD
 /** 조특법 §71 감면 농지 회차 가운데 과세부분 ㉯가 가액보다 작은 것(전액 감면 ㉯ 0 포함) */
 export function isReducedFarmlandRow(g: Pick<PriorGift, "farmlandReductionApplied" | "farmlandTaxablePortion" | "giftAmount">): boolean {
   return g.farmlandReductionApplied === true && g.farmlandTaxablePortion != null && g.farmlandTaxablePortion < g.giftAmount;
+}
+
+/**
+ * 그 날 회차에 함께 들었는데 그 뒤(이번 증여일 전) 증여자가 사망해 §47② 합산에서 빠지는 행. 특례·합산 대상 아닌 증여자·
+ * 사망한 타인은 제외. 일반 증여 회차면 §71 전액 감면 농지(㉯ 0)는 그 ⑦에 합산되지 않았다.
+ */
+export function sameDateDeceasedPriors(
+  priorGifts: readonly PriorGift[],
+  date: string,
+  giftDate: string,
+  currentDonor: GiftDonorRelation,
+): PriorGift[] {
+  const farmlandRound = isFarmlandRoundOn(priorGifts, date, giftDate, currentDonor);
+  return roundRowsOn(priorGifts, date, giftDate, currentDonor).filter(
+    (g) =>
+      g.donorDeceasedDate !== undefined &&
+      g.donorDeceasedDate >= date &&
+      g.donorDeceasedDate < giftDate &&
+      !(!farmlandRound && g.farmlandReductionApplied === true && g.farmlandTaxablePortion === 0),
+  );
 }
 
 /**

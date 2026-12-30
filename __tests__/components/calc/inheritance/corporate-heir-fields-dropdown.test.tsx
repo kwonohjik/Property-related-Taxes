@@ -406,3 +406,37 @@ describe("C-7: 상속개시일별 ⑦ 선택지", () => {
     expect(screen.queryByText(OUT_OF_ERA)).toBeNull();
   });
 });
+
+// ─────────────────────────────────────────────────────────────────────────────
+// N-16: 저장된 연결이 선택지에 없으면 첫 선택지를 보여 주지 않는다 · 상속인인 손자녀는 선택지에 있다
+// ─────────────────────────────────────────────────────────────────────────────
+describe("저장된 heirRef 표시 — 선택지와 저장값이 어긋나지 않는다", () => {
+  const sibling: Heir = { id: "heir-sib-001", relation: "sibling", name: "홍길순" };
+  const linkedTo = (heirRef: string, name: string) => makeCorporateWithShareholder({ heirRef, relation: "heir", name, shareRatio: 0.4 });
+  const select = () => screen.getByRole("group", { name: "기타 관계" }).closest("select") as HTMLSelectElement;
+
+  it("자녀가 있는데 형제자매에게 연결된 저장값 — 「상속인 아님」으로 남기고 안내", () => {
+    render(<CorporateHeirFields heir={linkedTo(sibling.id, "홍길순")} set={vi.fn()} allHeirs={[childHeir, sibling]} />);
+    expect(select().value).toBe(`heir:${sibling.id}`);
+    const option = screen.getByRole("option", { name: "홍길순 (형제자매) — 상속인 아님" }) as HTMLOptionElement;
+    expect(option.disabled).toBe(true);
+    expect(screen.getByText(/이 상속의 상속인이 아닙니다 — ⑦을 다시 선택/)).toBeTruthy();
+  });
+
+  it("삭제한 상속인에게 연결된 저장값 — 「연결한 상속인 없음」", () => {
+    render(<CorporateHeirFields heir={linkedTo("gone", "홍길순")} set={vi.fn()} allHeirs={[childHeir]} />);
+    expect(select().value).toBe("heir:gone");
+    expect((screen.getByRole("option", { name: "— 연결한 상속인 없음 —" }) as HTMLOptionElement).disabled).toBe(true);
+    expect(screen.getByText(/상속인 \(미연결\)/)).toBeTruthy();
+  });
+
+  it("자녀 전원 포기 후 상속인이 된 손자녀(수유자 카드)는 선택지에 있다", () => {
+    const renounced: Heir = { ...childHeir, isHeir: false };
+    const grandchild: Heir = { id: "heir-gc-001", relation: "legatee", name: "홍손자", isGenerationSkipBeneficiary: true };
+    render(<CorporateHeirFields heir={linkedTo(grandchild.id, "홍손자")} set={vi.fn()} allHeirs={[renounced, grandchild]} />);
+    expect(select().value).toBe(`heir:${grandchild.id}`);
+    const option = screen.getByRole("option", { name: "홍손자 (수유자)" }) as HTMLOptionElement;
+    expect(option.disabled).toBe(false);
+    expect(screen.queryByText(/상속인이 아닙니다/)).toBeNull();
+  });
+});

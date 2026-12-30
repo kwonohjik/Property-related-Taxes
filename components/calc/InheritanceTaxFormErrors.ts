@@ -43,6 +43,7 @@ import { emptyEstateIssue } from "@/lib/tax-engine/presumed-inheritance";
 import { section22FormIssues } from "@/lib/calc/financial-deduction-form";
 import { passbookEchoIssue, presumedEraIssue, presumedItemIssue } from "@/lib/tax-engine/presumed-inheritance";
 import { corporateShareholderEraIssue } from "@/lib/tax-engine/inheritance-corporate-shareholder-era";
+import { corporateShareholderHeirLinkIssue } from "@/lib/tax-engine/inheritance-corporate-shareholder-era";
 import { corporateShareholderInputIssue } from "@/lib/calc/corporate-shareholder-input-issue";
 import { parseAmount } from "@/components/calc/inputs/CurrencyInput";
 import { validateUnlistedStockV2 } from "@/lib/calc/inheritance-validate";
@@ -291,8 +292,11 @@ export function collectStepErrors(step: number, form: FormState): string[] {
     if (duplicateCohabitant) errors.push(duplicateCohabitant.message);
     // 영리법인 주주의 납부의무자 범위(상속개시일별) — 주주 칸이 이 단계의 상속인 편집 모달에 있다. 최종 ⑧·⑫와 같은 술어
     const shareholderEraErr = corporateShareholderEraIssue(form.heirs, form.deathDate || undefined);
-    // 주주 성명 빈칸·지분율 합 100% 초과 — 같은 모달의 주주 칸. 최종 ⑧과 같은 술어·순서
-    const shareholderErr = shareholderEraErr?.message ?? corporateShareholderInputIssue(form.heirs);
+    // 주주 성명 빈칸·지분율 합 100% 초과·상속인이 아닌 연결 — 같은 모달의 주주 칸. 최종 ⑧과 같은 술어·순서
+    const shareholderErr =
+      shareholderEraErr?.message ??
+      corporateShareholderInputIssue(form.heirs) ??
+      corporateShareholderHeirLinkIssue(form.heirs)?.message;
     if (shareholderErr) errors.push(shareholderErr);
     // 사전증여 수증자인 수유자의 피상속인과의 관계(§53) — 칸이 이 단계 수유자 카드에 있다. 최종 ⑧과 같은 술어
     const kinshipErr = inheritancePriorGiftsLegateeKinshipError(form.priorGifts, form.heirs);

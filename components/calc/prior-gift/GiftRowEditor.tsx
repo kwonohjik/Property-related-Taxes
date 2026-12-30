@@ -102,6 +102,8 @@ export interface GiftRowEditorProps {
   /** 증여세 모드 — 이번 증여자·증여일. «같은 사람인가» 질문의 노출 조건 */
   currentDonor?: GiftDonorRelation;
   currentGiftDate?: string;
+  /** 증여세 모드 — 이번 증여가 §71 감면 농지(혼인·출산 칸 안내가 ⑧과 같은 판정) */
+  currentFarmland?: boolean;
   /** 증여세 모드 — 이 행이 겹쳐 쌓이지 않는 합산(재산세과-602)의 합산 회차: 「그 회차 납부세액공제」 칸을 연다 */
   needsRoundPriorTaxCredit?: boolean;
   /** 증여세 모드 — 이 행이 역산 공제가 한도보다 작은 탈락 회차: 「그 회차 증여세 과세가액」 칸을 연다 */
@@ -124,6 +126,7 @@ export function GiftRowEditor({
   nomineeAggregation = false,
   currentDonor,
   currentGiftDate,
+  currentFarmland = false,
   needsRoundPriorTaxCredit = false,
   needsRoundGiftTaxableValue = false,
   currentDeathDate,
@@ -252,10 +255,17 @@ export function GiftRowEditor({
     };
     const crossesCorporate = (corePatch.beneficiaryType === "corporate") !== isCorporate;
     if (crossesCorporate) setUserTouchedTax(false);
+    // §53 관계가 달라지면 링크 없는 행의 과세표준은 옛 관계 기준이다 — 관계를 직접 고치는 경로와 같이 되돌린다(K4-1).
+    // 이력 행은 과세표준·세액이 이력의 한 짝이라 지킨다(결정 1-1). 법인 ↔ 일반 전환은 그 짝이 쓰이지 않으므로 되돌린다.
+    // 관계 미입력 수유자·비영리법인은 법인과 똑같이 §53 관계가 없어, 전환은 관계 비교와 따로 본다.
+    const keepsHistoryPair = historyTaxLocked && !crossesCorporate;
+    const relationMoved = corePatch.doneeRelation !== gift.doneeRelation || crossesCorporate;
+    const baseReset = relationMoved && !keepsHistoryPair ? staleTaxBaseReset : {};
     set({
       ...corePatch,
       ...marriageBirthCleanup(corePatch.doneeRelation),
-      ...computeTaxPatch({ ...gift, ...corePatch }, crossesCorporate),
+      ...baseReset,
+      ...computeTaxPatch({ ...gift, ...baseReset, ...corePatch }, crossesCorporate),
     });
   }
 
@@ -590,6 +600,7 @@ export function GiftRowEditor({
           currentDonor={currentDonor}
           currentGiftDate={currentGiftDate}
           nomineeAggregation={nomineeAggregation}
+          currentFarmland={currentFarmland}
         />
       )}
 

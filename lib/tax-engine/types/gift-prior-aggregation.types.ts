@@ -175,6 +175,11 @@ export interface PriorAggregationResult {
    * 합산에도 §53 후단 10년 공제 한도에도 들어가지 않는다 (법률 제5582호 부칙 ④는 §53①의 합산기간도 포함).
    */
   fiveYearExpired: PriorGift[];
+  /**
+   * 조특법 §71 전액 감면 농지(과세부분 ㉯ 0)라 합산에서 빠진 회차 (echo). 그 회차에서 새로 공제받은 증여재산공제는
+   * §53 후단 10년 한도에 들어가므로 ⑧이 「10년 내 기사용 공제」를 요구한다.
+   */
+  fullyReducedFarmlandPriorGifts: PriorGift[];
   breakdown: CalculationStep[];
   /** 다른 그룹 priorGifts 무시 안내 등 */
   warnings: string[];

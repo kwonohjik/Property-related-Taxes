@@ -309,6 +309,7 @@ export function calcGiftTaxTwoStream(
       partition.specialItems.length > 0 ? specialNoPriorAdditionCitation(input.giftDate) : "",
       aggExclItems.length > 0 ? GIFT_LAW.AGGREGATION_EXCLUDED_PROVISO : "",
     ].filter(Boolean).join(" · "),
+    priorUsedDeduction: input.deductionInput.priorUsedDeduction,
   });
   allBreakdown.push(...priorAggregation.breakdown);
   allWarnings.push(...priorAggregation.warnings);

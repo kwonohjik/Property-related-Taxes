@@ -48,6 +48,8 @@ import { makesGeneralRow } from "@/lib/calc/prior-gift-lookup-record";
 import { resultBeforeSpecificCorpLimit } from "@/lib/calc/prior-gift-lookup-record";
 import { hasSimultaneousGiftForms } from "@/lib/calc/prior-gift-lookup-record";
 import { readHistoryProperty } from "@/lib/calc/prior-gift-lookup-record";
+import { readFarmlandReduction } from "@/lib/calc/prior-gift-lookup-record";
+import { hasStaleFarmlandPriorRow } from "@/lib/calc/prior-gift-lookup-record";
 import { LEGACY_SPECIAL_HISTORY_MESSAGE } from "@/lib/calc/prior-gift-lookup-record";
 import { readAggregationValue } from "@/lib/calc/prior-gift-lookup-record";
 import { readDonorPaidTax } from "@/lib/calc/prior-gift-lookup-record";
@@ -144,6 +146,13 @@ export interface PriorGiftCandidate {
   /** inputData.isGenerationSkip */
   wasGenerationSkip: boolean;
   /** inputData.priorGifts.length > 0 — UI 배지용 메타 (앞 회차 이력도 각각 불러오라는 모드별 안내) */
+  /**
+   * 증여 모드 — 그 회차에 조특법 §71 감면세액이 있는 농지. reductionAmount = 감면세액, taxablePortion = 합산 가액 중
+   * 감면받지 않은 부분 ㉯(농지가액 × 감면세액 ÷ 농지분 산출세액을 뺀 값 — 재재산-521, 전액 감면이면 0). 채무 있는 농지는 확인 필요.
+   */
+  farmland?: { reductionAmount: number; taxablePortion: number };
+  /** 증여 모드 — 앞 감면 농지를 지금과 다른 합산 가액으로 계산해 저장한 이력(`hasStaleFarmlandPriorRow`) — 카드 안내 */
+  staleFarmlandRound?: boolean;
   hasInnerPriorGifts: boolean;
   /**
    * 증여 모드만 — 그 이력 입력의 앞 회차 가운데 이번 합산기간 밖이라 목록에 없는 R-6 탈락 회차 전부의 증여일(엔진
@@ -403,6 +412,10 @@ export function filterPriorGiftCandidates(
         ? (donorRelationRaw as DonorRelation)
         : undefined;
 
+    const farmland = makesGeneralRow(result, specialHistory, ordinaryOutsideWindow)
+      ? readFarmlandReduction(input, result, aggregationValue)
+      : undefined;
+
     const priorGifts = input.priorGifts;
     const hasInnerPriorGifts = Array.isArray(priorGifts) && priorGifts.length > 0;
     const droppedSubPriors =
@@ -446,6 +459,10 @@ export function filterPriorGiftCandidates(
         ? { roundMarriageBirthDeduction: roundMarriageBirthDeduction(result) }
         : {}),
       hasInnerPriorGifts,
+      ...(farmland
+        ? { farmland: { reductionAmount: farmland.reductionAmount, taxablePortion: aggregationValue - farmland.excludedValue } }
+        : {}),
+      ...(hasStaleFarmlandPriorRow(input, records) ? { staleFarmlandRound: true } : {}),
       ...(droppedSubPriors.length > 0
         ? { droppedSubPriorDates: [...new Set(droppedSubPriors.map((g) => g.giftDate))].sort() }
         : {}),
@@ -549,6 +566,14 @@ export function candidateToPriorGift(
       ? { roundMarriageBirthDeduction: c.roundMarriageBirthDeduction }
       : {}),
     donor: c.donor,
+    // 증여: 조특법 §71 감면 농지 회차 — 감면 표시·감면세액(5년 1억 누계)·과세부분 ㉯(§47② 합산 가액, 전액 감면이면 0)
+    ...(!options.forInheritance && c.farmland
+      ? {
+          farmlandReductionApplied: true,
+          farmlandReductionAmount: c.farmland.reductionAmount,
+          farmlandTaxablePortion: c.farmland.taxablePortion,
+        }
+      : {}),
     computedTax: c.computedTax, // ⑦
     // 증여: 그 회차 납부세액공제 — 겹쳐 쌓이지 않는 합산 ⑭ = Σ(⑦ − 이 값)(재산세과-602)에서만 엔진이 읽는다
     ...(!options.forInheritance && c.roundPriorTaxCredit !== undefined ? { roundPriorTaxCredit: c.roundPriorTaxCredit } : {}),
@@ -597,6 +622,9 @@ export function candidateToPriorGifts(
       roundMarriageBirthDeduction: _rmb, // 부표 3 ⑨ 재차감도 일반 행 몫
       roundPriorTaxCredit: _rptc, // 그 회차 §58 납부세액공제도 일반 스트림 몫
       roundGiftTaxableValue: _rgtv, // 그 회차 과세가액도 일반 스트림 몫
+      farmlandReductionApplied: _fra, // §71 감면 농지는 일반 행 몫
+      farmlandReductionAmount: _fram,
+      farmlandTaxablePortion: _ftp,
       ...common
     } = general;
     rows.push({

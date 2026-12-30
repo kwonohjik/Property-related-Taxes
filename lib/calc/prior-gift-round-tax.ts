@@ -76,6 +76,8 @@ import { priorAggregatedValue } from "@/lib/tax-engine/gift-prior-aggregation";
 import type { PriorAggregationResult } from "@/lib/tax-engine/gift-prior-aggregation";
 import type { GiftDonorRelation } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
+import { priorRowsForCurrentRound } from "@/lib/tax-engine/gift-prior-round-rules";
+import { giftPriorSameDateValueIssue } from "@/lib/calc/gift-prior-same-date-rule";
 
 /** 사용자 결정 1-2 */
 export const AGGREGATION_EXCLUDED_HISTORY_MESSAGE =
@@ -86,6 +88,16 @@ export const SEPARATE_ROUND_STALE_MESSAGE =
 /** 메인 판단 — 부·모 혼합 다층 */
 export const MIXED_PARENT_ROUNDS_HISTORY_MESSAGE =
   "여러 회차·다른 부모 증여가 함께 합산된 이력 — 피상속인 증여분 산출세액을 직접 입력하세요";
+/** 같은 날 행의 ⑤·⑦이 서로 달라 그 회차 값을 정할 수 없는 이력 */
+export const SAME_DATE_VALUES_HISTORY_MESSAGE =
+  "같은 날 사전증여 행의 과세표준·산출세액이 서로 다른 이력 — 직접 입력하거나 그 이력을 고쳐 다시 저장한 뒤 불러오세요";
+/** 상속 모드 — 같은 날 다른 부모 증여가 함께 든 옛 저장분(합산 가액이 두 가액 합이 아니거나 공제 echo 없음) */
+export const SAME_DATE_OTHER_PARENT_HISTORY_MESSAGE =
+  "같은 날 다른 증여가 함께 든 이력 — 피상속인 증여분 과세표준과 산출세액을 직접 입력하세요(옛 저장분은 다시 계산해 저장)";
+/** 같은 사유, 증여재산공제만으로 과세표준이 나오지 않아 안분할 수 없는 이력 — 다시 저장해도 같으므로 직접 입력만 안내 */
+export const SAME_DATE_OTHER_DEDUCTION_HISTORY_MESSAGE =
+  "같은 날 다른 증여가 함께 들고 증여재산공제 말고 다른 공제(혼인·출산·감정평가수수료 등)나 과세최저한이 적용된 이력 — " +
+  "피상속인 증여분 과세표준과 산출세액을 직접 입력하세요";
 /** 메인 판단 — echo 누락 */
 export const ROUND_TAX_ECHO_MISSING_MESSAGE =
   "앞 회차 기납부세액공제 계산 결과가 없어 그 회차 산출세액을 구할 수 없습니다 — 그 이력을 다시 계산해 저장한 뒤 불러오세요";
@@ -147,9 +159,15 @@ export function resolveRoundComputedTax(
   if (!makesGeneralRow) return { kind: "ok", roundComputedTax: Math.max(0, computedTax), grandparentMixNotice: false };
 
   const donor = input.donor as GiftDonorRelation;
-  const agg = aggregatePriorGiftsForGift(innerPriorRows(input), input.giftDate as string, donor);
+  const priorRows = historyPriorRows(input);
+  const agg = aggregatePriorGiftsForGift(priorRows, input.giftDate as string, donor);
   const matched = agg.matchedPriorGifts;
 
+  // 앞 증여를 가산하지 않은 이력(§47② 단서 등)은 그 행 값을 쓰지 않았다
+  const usesPriorValues = mode === "inheritance" && !result.priorGiftsNotAggregated;
+  if (usesPriorValues && giftPriorSameDateValueIssue(input.giftDate as string, donor, priorRows, agg)) {
+    return { kind: "excluded", reason: "round_tax_base_unresolved", message: SAME_DATE_VALUES_HISTORY_MESSAGE };
+  }
   if (isStaleSeparateRoundCredit(agg, result)) {
     return { kind: "excluded", reason: "result_missing", message: SEPARATE_ROUND_STALE_MESSAGE };
   }
@@ -188,6 +206,13 @@ export function resolveRoundComputedTax(
   if (roundTaxBase === "farmland") {
     return { kind: "excluded", reason: "round_tax_base_unresolved", message: FARMLAND_PRIOR_ROUND_HISTORY_MESSAGE };
   }
+  // 다른 부모의 같은 날 증여 = 동시 증여 — 증여재산공제를 과세가액으로 안분한다(상증령 §46①2호)
+  const sameDayParent = otherParent.some((p) => p.giftDate === input.giftDate);
+  const sameDayTaxBase = sameDayParent ? apportionedSameDayTaxBase(result, aggregationValue, otherParent[0].giftAmount) : undefined;
+  if (typeof sameDayTaxBase === "string") {
+    const message = sameDayTaxBase === "stale" ? SAME_DATE_OTHER_PARENT_HISTORY_MESSAGE : SAME_DATE_OTHER_DEDUCTION_HISTORY_MESSAGE;
+    return { kind: "excluded", reason: "round_tax_base_unresolved", message };
+  }
 
   if (group === "B") return { kind: "ok", roundComputedTax: basic, grandparentMixNotice: true, roundTaxBase };
   if (otherParent.length === 0) return { kind: "ok", roundComputedTax: basic, grandparentMixNotice: false, roundTaxBase };
@@ -200,8 +225,24 @@ export function resolveRoundComputedTax(
     roundComputedTax: Math.max(0, share),
     grandparentMixNotice: false,
     parentMixApportioned: true,
-    roundTaxBase,
+    roundTaxBase: sameDayTaxBase ?? roundTaxBase,
   };
+}
+
+/**
+ * 같은 날 부·모 증여의 피상속인분 과세표준 = 본인 가액 − floor(§53 공제 × 본인 / 합계). 저장된 결과의 합계가 두 가액 합이
+ * 아니거나 공제 echo가 없으면 "stale"(같은 날 행을 뺀 옛 저장분), 과세표준이 합계 − §53 공제가 아니면 "other_deductions".
+ */
+function apportionedSameDayTaxBase(
+  result: Record<string, unknown>,
+  own: number,
+  other: number,
+): number | "stale" | "other_deductions" {
+  const deduction = (result.deductionDetail as { relationDeduction?: unknown } | undefined)?.relationDeduction;
+  const total = own + other;
+  if (typeof deduction !== "number" || total <= 0 || result.aggregatedGiftValue !== total) return "stale";
+  if (result.taxBase !== total - deduction) return "other_deductions";
+  return Math.max(0, own - Number((BigInt(deduction) * BigInt(own)) / BigInt(total)));
 }
 
 /**
@@ -228,7 +269,8 @@ function inheritanceRoundTaxBase(
   const dropped = agg.priorRoundHadDropout ? agg.droppedSubPrior : undefined;
   if (typeof prev.giftTaxBase !== "number" || (dropped && typeof dropped.giftTaxBase !== "number")) return "echo_missing";
   const rows = dropped ? [...agg.matchedPriorGifts, dropped] : agg.matchedPriorGifts;
-  if (rows.some((p) => priorAggregatedValue(p) !== p.giftAmount)) return "farmland";
+  // 전액 감면 농지(㉯ 0) 행은 합산 목록에서 빠지지만 그 회차 이력은 종전과 같이 직접 입력을 요청한다
+  if (agg.fullyReducedFarmlandPriorGifts.length > 0 || rows.some((p) => priorAggregatedValue(p) !== p.giftAmount)) return "farmland";
 
   // 사용자 재결정(2026-12-10): drop-out에서 앞 회차가 당시 공제를 못 받은 경우도 뺄셈 — 상속 엔진 자동 도출(derivePriorGiftTaxBase)과
   // 같은 값(직접 입력과 이력 불러오기 결과 일치) · 서면4팀-916(공제 미적용=가액 그대로)과 같다. 법규과-2208 을설과는 다름(파일 헤더).
@@ -256,6 +298,11 @@ export function innerPriorRows(input: Record<string, unknown>): PriorGift[] {
   );
 }
 
+/** 이력 계산이 §47② 합산에 쓴 행 — 그 이력의 증여가 §71 감면 농지였으면 앞 농지 전액 합산(엔진 `calcGiftTax`와 같은 함수) */
+export function historyPriorRows(input: Record<string, unknown>): PriorGift[] {
+  return priorRowsForCurrentRound(innerPriorRows(input), input.giftItems, input.giftDate as string);
+}
+
 /**
  * 상속 모드 — 이 부·모 이력 회차를 뒤의 다른 부모 증여 이력이 §47② 합산했는가(재산세과-1658 사실관계 — 위 헤더).
  * 뒤 회차 이력 입력의 앞 회차 행 가운데 엔진 `aggregatePriorGiftsForGift`가 합산한 행이 이 이력(sourceCalculationId, 또는
@@ -280,7 +327,7 @@ export function isAggregatedByLaterOtherParent(
     // 합산할 재산이 없어 엔진이 앞 증여를 가산하지 않은 이력(§47② 단서 등)
     const raw = other.resultData as { priorGiftsNotAggregated?: boolean; result?: { priorGiftsNotAggregated?: boolean } } | undefined;
     if ((raw?.result ?? raw)?.priorGiftsNotAggregated) return false;
-    return aggregatePriorGiftsForGift(innerPriorRows(o), o.giftDate, oDonor).matchedPriorGifts.some(
+    return aggregatePriorGiftsForGift(historyPriorRows(o), o.giftDate, oDonor).matchedPriorGifts.some(
       (p) =>
         p.sourceCalculationId === record.id ||
         (p.donor === donor &&

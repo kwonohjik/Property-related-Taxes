@@ -78,6 +78,7 @@ import { inheritancePriorSpecialDoneeIssue } from "@/lib/calc/special-treatment-
 import { inheritancePriorGiftLegateeKinshipIssue } from "@/lib/calc/prior-gift-legatee-kinship-rule";
 import { inheritanceManualPriorGiftIssuesAt } from "@/lib/calc/prior-gift-manual-row-rule";
 import { corporateShareholderEraIssue } from "@/lib/tax-engine/inheritance-corporate-shareholder-era";
+import { corporateShareholderHeirLinkIssue } from "@/lib/tax-engine/inheritance-corporate-shareholder-era";
 import { giftPriorSpecialDonorIssue } from "@/lib/calc/special-treatment-relation-rule";
 import { specialPriorGiftDirectTaxIssue } from "@/lib/calc/prior-gift-auto-tax";
 import { priorGiftDateIssue } from "@/lib/calc/prior-gift-date-rule";
@@ -103,6 +104,8 @@ import type {
 import { casualtyLossIssues } from "@/lib/calc/casualty-loss-input-issues";
 import { section22ConflictIssues } from "@/lib/tax-engine/section22-major-shareholder-conflict";
 import { injectSavingsAccrualForItems } from "@/lib/api/savings-accrual-route-inject";
+import { hasReducedFarmlandItem } from "@/lib/tax-engine/gift-prior-round-rules";
+import { priorRowsForCurrentRound } from "@/lib/tax-engine/gift-prior-round-rules";
 
 type Ctx = z.RefinementCtx;
 type Path = (string | number)[];
@@ -261,6 +264,9 @@ export function refineInheritanceRequiredInputs(d: InheritanceRequiredShape, ctx
   //   (deductionInput.heirs에도 같은 상속인이 실리지만 엔진은 상위 heirs의 주주만 읽는다)
   const sh = corporateShareholderEraIssue(d.heirs, d.deathDate);
   if (sh) add(ctx, ["heirs", sh.heirIndex, "shareholders", sh.shareholderIndex, "relation"], sh.message);
+  // 「입력된 상속인」 연결은 상속인이어야 한다 — ⑧과 같은 술어
+  const link = corporateShareholderHeirLinkIssue(d.heirs as Heir[]);
+  if (link) add(ctx, ["heirs", link.heirIndex, "shareholders", link.shareholderIndex, "heirRef"], link.message);
   // #6 생년월일 — 엔진은 상위 `heirs`(세대생략 미성년·사전증여 미성년)와 `deductionInput.heirs`
   // (인적공제 §20①)를 각각 읽는다. ④는 두 곳에 같은 상속인을 싣는다.
   const birth = "자연인 상속인은 생년월일(또는 생년월일을 도출할 주민등록번호)이 필요합니다 (상속세 및 증여세법 §20①2호~4호 만 나이)";
@@ -419,6 +425,9 @@ export function refineGiftRequiredInputs(
   ctx: Ctx,
   exclusionPriors: ReadonlyArray<SpecialExclusionPrior> = data.priorGiftsWithin10Years,
 ): void {
+  // 이번 증여가 §71 감면 농지면 앞 감면 농지는 전액 합산 — 엔진·⑧과 같은 행으로 판정(행 순서는 그대로라 오류 경로도 같다)
+  const currentFarmland = hasReducedFarmlandItem(data.giftItems);
+  data = { ...data, priorGiftsWithin10Years: priorRowsForCurrentRound(data.priorGiftsWithin10Years, data.giftItems, data.giftDate) };
   refineGiftDateEraInputs(data, ctx);
   refineStockPremiumEra(data.giftItems, data.giftDate, "giftItems", ctx);
   refineStockAppraisal(data.giftItems, data.giftDate, "giftItems", ctx);
@@ -430,7 +439,7 @@ export function refineGiftRequiredInputs(
     for (const f of missingPriorRoundInputs(p, data.donor, data.giftDate, isNomineeGeneralStreamFiling(data.giftItems, data.giftDate)))
       add(ctx, ["priorGiftsWithin10Years", i, f], PRIOR_MESSAGES[f]);
     // 그 회차 혼인·출산 공제액 > 0 인데 쓸 수 없는 행(2024.1.1. 전·비직계존속·특례·§71 감면농지) — ⑧ priorGiftRowsError와 같은 술어
-    const roundMbIssue = roundMarriageBirthRowIssue(p);
+    const roundMbIssue = roundMarriageBirthRowIssue(p, currentFarmland);
     if (roundMbIssue) add(ctx, ["priorGiftsWithin10Years", i, "roundMarriageBirthDeduction"], roundMbIssue);
     // 조특법 §30의5①·§30의6① 특례 증여자 요건 — 행의 donor로 판정(공용 priorGiftSchema 금지 · ⑧ priorGiftRowsError와 같은 술어)
     const specialDonor = giftPriorSpecialDonorIssue(p);
@@ -456,7 +465,8 @@ export function refineGiftRequiredInputs(
   //   route처럼 §63④ 예금 미수이자를 채운 재산으로 본다(API 직접 호출)
   const engineItems = injectSavingsAccrualForItems(data.giftItems, data.giftDate, "giftDate");
   const usedPriors = priorGiftsNotUsed(engineItems, data.giftDate, data.donorPaysGiftTax, data.exemptions) ? [] : (data.priorGiftsWithin10Years as PriorGift[]);
-  const dropoutIssue = giftDropoutPriorDeductionIssue(data.giftDate, data.donor, usedPriors);
+  const substitute = data.donor === "grandparent" && data.isSubstituteGift;
+  const dropoutIssue = giftDropoutPriorDeductionIssue(data.giftDate, data.donor, usedPriors, substitute);
   if (dropoutIssue) add(ctx, ["priorGiftsWithin10Years"], dropoutIssue);
   // §58① 단서(부과제척기간 만료 회차) 계산 불가 조합 — ⑧ `gift-tax-form-validate.ts`(2·3단계·동시증여 추가 건)와 같은 술어
   const timeBarredIssue = giftPriorTimeBarredIssue(data.giftDate, data.donor, usedPriors);

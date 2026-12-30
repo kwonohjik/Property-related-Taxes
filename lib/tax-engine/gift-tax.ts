@@ -81,6 +81,8 @@ import { isNomineeGeneralStreamFiling } from "./gift-nominee-trust-era";
 import { nomineeNoDeduction } from "./gift-nominee-trust-era";
 import { nomineeIgnoredInputWarnings } from "./gift-nominee-trust-era";
 import { buildNomineeAggregationDetail } from "./gift-nominee-trust-era";
+import { hasReducedFarmlandItem } from "./gift-prior-round-rules";
+import { priorRowsForCurrentRound } from "./gift-prior-round-rules";
 
 // 대납 gross-up 엔진 re-export (분리 파일 — 800줄 정책)
 export { calcGiftTaxWithDonorPaidTax } from "./gift-tax-grossup";
@@ -102,6 +104,14 @@ export function calcGiftTax(
   if (feeEra) {
     const adjusted = calcGiftTax(feeEra.input, options);
     return { ...adjusted, warnings: [...adjusted.warnings, ...feeEra.notices] };
+  }
+
+  // 이번 증여가 §71 감면 농지면 앞 감면 농지는 전액 합산 — 앞 행의 과세부분 ㉯를 뗀다(⑧·⑫와 같은 함수)
+  if (hasReducedFarmlandItem(input.giftItems)) {
+    input = {
+      ...input,
+      priorGiftsWithin10Years: priorRowsForCurrentRound(input.priorGiftsWithin10Years, input.giftItems, input.giftDate),
+    };
   }
 
   // ─────────────────────────────────────────────
@@ -204,6 +214,7 @@ export function calcGiftTax(
       : nothingTaxableReason(ordinaryGiftItems, (_, i) => valuationResults[i].valuatedAmount, exemptAmount),
     exemptLaws,
     lawRef: GIFT_LAW.AGGREGATION_EXCLUDED_PROVISO,
+    priorUsedDeduction: input.deductionInput.priorUsedDeduction,
   });
   allBreakdown.push(...priorAggregation.breakdown);
   allWarnings.push(...priorAggregation.warnings);

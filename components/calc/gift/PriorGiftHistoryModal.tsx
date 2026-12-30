@@ -282,6 +282,30 @@ function CandidateCard({
         </p>
       )}
 
+      {/* 조특법 §71 감면 농지 회차(증여 모드) — 행에 감면 표시·감면세액·과세부분 ㉯를 옮긴다. ⑤·⑦은 이력 값 그대로 */}
+      {candidate.farmland && (
+        <div data-testid="prior-gift-candidate-farmland" className="text-caption text-amber-700 dark:text-amber-300">
+          <p>{`• §71 감면 농지 회차 · 감면세액 ${formatKRW(candidate.farmland.reductionAmount)}원`}</p>
+          {/* ⑧·⑫와 같은 조합 — 고쳐도 계산되지 않는 회차는 고치라고 하지 않는다 */}
+          {candidate.farmland.taxablePortion > 0 &&
+            ((candidate.roundMarriageBirthDeduction ?? 0) > 0 ? (
+              <p>• 이번 증여에 감면 농지가 없으면 이 회차의 혼인·출산 공제 때문에 계산을 지원하지 않습니다(확인 필요)</p>
+            ) : (
+              <>
+                <p>• 이번 증여에 감면 농지가 없으면 ⑤·⑦을 감면분 뺀 값으로 고치세요</p>
+                {candidate.hasInnerPriorGifts && (
+                  <p>• 다만 합산된 앞 증여의 증여자가 이번 증여일 전에 사망했거나, 합산기간이 지난 앞 증여에도 감면 농지가 있으면 계산을 지원하지 않습니다(확인 필요)</p>
+                )}
+              </>
+            ))}
+        </div>
+      )}
+      {candidate.staleFarmlandRound && (
+        <p data-testid="prior-gift-candidate-stale-farmland" className="text-caption text-amber-700 dark:text-amber-300">
+          • 앞 감면 농지를 지금과 다른 가액으로 합산해 계산한 이력입니다 — 다시 계산해 저장한 뒤 불러오세요
+        </p>
+      )}
+
       {/* 금액 그리드 — 금액 칸은 고정폭·우측정렬(amount-column-align) */}
       <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
         {/* 첫 줄 = 일반 행 증여재산가액으로 옮기는 값(순액 = 그 회차 과세가액 중 이번 회차분, RO2612 남은 별건 2 — 사용자 결정 K2-1).

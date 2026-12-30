@@ -41,6 +41,24 @@ export function nothingTaxableReason<T extends Pick<EstateItem, "assumedDebtForG
   return exemptAmount > 0 && exemptAmount >= remaining ? "exempt" : undefined;
 }
 
+/**
+ * 합산된 앞 증여가 같은 날 행뿐이면(앞선 날 1천만원 미달분도 없음) 그 행의 공제는 이번 계산이 자동으로 한다. 「10년 내 기사용 공제」에
+ * 값이 있으면 같은 공제가 두 번 빠질 수 있어 알린다 — 다른 증여분일 수 있어 막지 않는다.
+ */
+function withSameDateUsedDeductionNotice(
+  aggregation: PriorAggregationResult,
+  giftDate: string,
+  priorUsedDeduction: number | undefined,
+): PriorAggregationResult {
+  const { matchedPriorGifts, belowThresholdExcludedAmount } = aggregation;
+  if (!((priorUsedDeduction ?? 0) > 0) || matchedPriorGifts.length === 0 || belowThresholdExcludedAmount > 0) return aggregation;
+  if (matchedPriorGifts.some((g) => g.giftDate !== giftDate)) return aggregation;
+  const notice =
+    "같은 날 사전증여 행의 증여재산공제는 이번 계산에 함께 들어 있습니다. 「10년 내 기사용 공제」에 그 같은 날 증여분의 공제액이 " +
+    "들어 있으면 그 금액을 빼고 다시 계산하세요 (상증법 §53 후단).";
+  return { ...aggregation, warnings: [...aggregation.warnings, notice] };
+}
+
 export function aggregatePriorGiftsForOrdinaryStream(p: {
   priorGifts: PriorGift[];
   giftDate: string;
@@ -55,10 +73,14 @@ export function aggregatePriorGiftsForOrdinaryStream(p: {
   exemptLaws: readonly string[];
   /** 일반 증여재산이 없을 때 가산하지 않는 근거 조문 */
   lawRef: string;
+  /** 「10년 내 기사용 공제」 입력 — 같은 날 행의 공제를 여기에도 넣었을 수 있어 알린다 */
+  priorUsedDeduction: number | undefined;
 }): { aggregation: PriorAggregationResult; skipped: boolean } {
   const aggregation = aggregatePriorGiftsForGift(p.priorGifts, p.giftDate, p.donor);
   const count = aggregation.matchedPriorGifts.length;
-  if (count === 0 || p.donorPaidTaxAddition > 0 || (p.hasCurrentGift && !p.nothingTaxable)) return { aggregation, skipped: false };
+  if (count === 0 || p.donorPaidTaxAddition > 0 || (p.hasCurrentGift && !p.nothingTaxable)) {
+    return { aggregation: withSameDateUsedDeductionNotice(aggregation, p.giftDate, p.priorUsedDeduction), skipped: false };
+  }
   const reason = {
     debt: { text: "인수한 채무가 증여재산가액 이상이라 이번에 증여받은 재산이 없어", lawRef: GIFT.ASSUMED_DEBT_IS_TRANSFER },
     exempt: { text: "이번 일반 증여재산에서 인수한 채무와 비과세·과세가액 불산입 금액을 빼면 과세할 금액이 없어", lawRef: p.exemptLaws.join(" · ") },

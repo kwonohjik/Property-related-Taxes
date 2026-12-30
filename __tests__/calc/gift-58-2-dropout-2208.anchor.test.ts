@@ -356,6 +356,9 @@ describe("[D2208-5] 직전 회차 공제를 입력만으로 구할 수 없으면
     const latestFarm = formOf(CDS);
     latestFarm.priorGifts = latestFarm.priorGifts.map((p) => (p.giftDate === "2016-01-01" ? { ...p, ...farm } : p));
     expectBlocked(latestFarm, "조특법 §71 감면 농지 회차");
+    // 감면분(1억 − ㉯ 6천만)을 뺀 ⑤ 40,000,000 — 전액 기준일 수 없어 ㉮를 다시 더하지 않는다 → 가산 과세표준 40,000,000
+    const fixed = { ...latestFarm, priorGifts: latestFarm.priorGifts.map((p) => (p.giftDate === "2016-01-01" ? { ...p, giftTaxBase: 40 * M, computedTax: 4 * M } : p)) };
+    expect(run(fixed).priorGiftCreditDetail?.priorAddedTaxBase).toBe(40 * M);
 
     // 773: 2014 행(직전 회차 아님)이 ㉯ 회차여도 직전 회차(2019) 합산에도 ㉯로 들어갔으므로 공제 역산이 맞는다
     const earlierFarm = formOf(C773);
@@ -366,12 +369,11 @@ describe("[D2208-5] 직전 회차 공제를 입력만으로 구할 수 없으면
   });
 
   /**
-   * 리뷰 반영(2026-12-11) — 직전 회차가 §71 농지 회차여도 그 회차 공제가 탈락 행에서 다 쓰이면 ㉮·㉯를 나눌 일이 없다.
-   * 그 회차 ⑤는 농지 전액 기준(gift-farmland-reduction.ts — 정상 §47②·§56 파이프라인 안 산출세액 감면)이라
-   * 가산 행에 남은 공제 = 가산 행 전액 기준 합(㉯ 대신 농지 giftAmount) − 직전 ⑤. 0 이하면 가산 과세표준 = 가산 가액 합(㉯).
-   * Pre-Do(수정 전 6ce4b2906): P1·경계 통과 사례가 ⑧ 2·3단계·⑫ 모두 「조특법 §71 감면 농지 회차」로 막혔다.
+   * 2026-12-30 반전 — 종전(2026-12-11)에는 직전 §71 농지 회차의 공제가 탈락 행에서 다 쓰이면 ⑤·⑦(농지 전액 기준)을 그대로 통과시켰다.
+   * ⑤_prior(§58② 분자)는 ㉯가 되지만 ⑭(직전 ⑦ − 탈락 ⑦)에는 감면분 세액이 남아 §58①로 다시 공제됐다(P1: ⑭ 33,000,000 ·
+   * 뺀 값 9,000,000). 탈락 회차가 있어도 감면분을 뺀 ⑤·⑦을 요구한다(감면 농지 불러오기 검토 2026-12-30).
    */
-  it("직전 회차 §71 농지 회차 · 공제가 탈락 행에서 다 쓰임(P1) → 통과 · 가산 과세표준 = ㉯ 80,000,000", () => {
+  it("직전 회차 §71 농지 회차 · 탈락 회차 있음(P1) — 감면분이 남은 ⑤는 차단 · 뺀 ⑤·⑦은 통과(가산 과세표준 ㉯ 80,000,000)", () => {
     const farm = { farmlandReductionApplied: true, farmlandTaxablePortion: 80 * M, farmlandReductionAmount: 1 * M };
     const p1: Case = {
       donor: "father", cur: { d: "2024-06-01", v: 100 * M },
@@ -380,20 +382,20 @@ describe("[D2208-5] 직전 회차 공제를 입력만으로 구할 수 없으면
         { d: "2016-01-01", g: 200 * M, tb: 250 * M, tax: 40 * M },
       ],
     };
-    const withFarm = (tb: number): FormState => {
-      const f = formOf(p1, p1.rows.map((r) => (r.d === "2016-01-01" ? { ...r, tb } : r)));
+    const withFarm = (tb: number, tax = 40 * M): FormState => {
+      const f = formOf(p1, p1.rows.map((r) => (r.d === "2016-01-01" ? { ...r, tb, tax } : r)));
       f.priorGifts = f.priorGifts.map((p) => (p.giftDate === "2016-01-01" ? { ...p, ...farm } : p));
       return f;
     };
-    // 직전 회차 공제(전액 기준) = 1억 + 2억 − 2.5억 = 5천만 ≤ 탈락 1억 → 가산 행 공제 0
-    const r = run(withFarm(250 * M));
+    expectBlocked(withFarm(250 * M), "감면분을 뺀 ⑤와 산출세액 ⑦을 입력하세요");
+    // ⑤ 250,000,000 − (2억 − ㉯ 8천만) = 130,000,000 · ⑦ 16,000,000 → 과세표준 130,000,000 · 산출 16,000,000
+    //   ⑭ = 16,000,000 − 7,000,000 = 9,000,000(§58② 한도 9,846,153 안) → 7,000,000 × 97%
+    const r = run(withFarm(130 * M, 16 * M));
     expect(r.priorGiftCreditDetail?.priorAddedTaxBase).toBe(80 * M);
-    expect(r.finalTax).toBe(5_969_232);
-    // 경계: 직전 ⑤ = 가산 행 전액 기준 합 2억(공제 1억 = 탈락 1억) → 통과 · ⑤ 1억9,999만9,999원이면 1원이 가산 행에 → 차단
-    expect(run(withFarm(200 * M)).priorGiftCreditDetail?.priorAddedTaxBase).toBe(80 * M);
-    expectBlocked(withFarm(200 * M - 1), "조특법 §71 감면 농지 회차");
-    // 전액 기준으로도 ⑤ > 합산 가액(3억) → 음수 공제 문구
-    expectBlocked(withFarm(300 * M + 1), "그 회차 합산기간 안 사전증여 가액 합계보다 큽니다");
+    expect(r.finalTax).toBe(6_790_000);
+    // 경계: 직전 ⑤ = 탈락 1억 + ㉯ 8천만이면 통과 · 1원 넘으면 차단
+    expect(run(withFarm(180 * M)).priorGiftCreditDetail?.priorAddedTaxBase).toBe(80 * M);
+    expectBlocked(withFarm(180 * M + 1), "감면분을 뺀 ⑤와 산출세액 ⑦을 입력하세요");
   });
 
   /**

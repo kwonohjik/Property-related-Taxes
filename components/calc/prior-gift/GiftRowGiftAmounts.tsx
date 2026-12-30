@@ -60,7 +60,7 @@ export function GiftRowTaxBaseBlock({
           // 직접 입력 = 자동 채움 표시 해제(같은 값을 다시 입력해도 「확인함」으로 본다 — ⑧ 자동 채움 게이트)
           set({ giftTaxBase: amountOrUndefined(v), baseTaxPrefilled: undefined });
         }}
-        hint="그 회차 신고서·결정 내역의 과세표준입니다. 그 회차가 더 이전 증여를 합산했으면 합산 후 누적 금액이며, 그 회차분만의 금액이 아닙니다."
+        hint="그 회차 신고서·결정 내역의 과세표준입니다. 더 이전 증여를 합산했으면 합산 후 누적 금액입니다. 같은 날 행이 여럿이면 모든 행에 그 날 합계를 같게 입력합니다."
       />
       <CurrencyInput
         label="산출세액 ⑦"
@@ -70,7 +70,7 @@ export function GiftRowTaxBaseBlock({
           onBaseTouched();
           set({ computedTax: amountOrUndefined(v), baseTaxPrefilled: undefined });
         }}
-        hint="위 과세표준에 대한 산출세액입니다(세대생략 할증·세액공제 반영 전). 납부한 세액이 아닙니다."
+        hint="위 과세표준에 대한 산출세액입니다(세대생략 할증·세액공제 반영 전). 납부한 세액이 아닙니다. 같은 날 행이 여럿이면 모든 행에 그 날 합계를 같게 입력합니다."
       />
       {/* 겹쳐 쌓이지 않는 합산 회차·뒤 회차가 합산하지 않은 앞 회차에서만 — 엔진 Σ(⑦ − 이 값)(재산세과-602). 그 밖에는 엔진이 읽지 않는다(이력 행은 값만 실려 있음) */}
       {needsRoundPriorTaxCredit && (
@@ -120,9 +120,9 @@ export function GiftRowTaxBaseBlock({
         {/* 조특법 §71 합산 배제(이번 증여일 2022.12.31.까지 ⑥ · 2023.1.1.부터 ⑦) 과세부분 ㉯ — 설정 시 §47② 합산에 전액 대신 이 값 사용 (3차+ 증여, 감면농지 prior) */}
         <CurrencyInput
           label="과세부분 농지가액 ㉯ (선택 — 조특법 §71 합산용)"
-          value={gift.farmlandTaxablePortion ? String(gift.farmlandTaxablePortion) : ""}
-          onChange={(v) => set({ farmlandTaxablePortion: parseAmount(v) || undefined })}
-          hint="조특법 §71⑦(이번 증여가 2022.12.31. 이전이면 ⑥) — 이 감면농지를 동일인 합산할 때 감면부분 제외, 과세부분(초과분)만 합산. 결과 화면 ㉯(감면한도 초과분) 값을 입력. 미입력 시 전액 합산."
+          value={gift.farmlandTaxablePortion != null ? String(gift.farmlandTaxablePortion) : ""}
+          onChange={(v) => set({ farmlandTaxablePortion: amountOrUndefined(v) })}
+          hint="조특법 §71⑦(이번 증여가 2022년 이전이면 ⑥) — 감면받은 농지분을 뺀 합산 가액. 전액 감면 회차는 0, 비우면 전액 합산. 이번 증여에도 감면 농지가 있으면 앞 농지는 전액 합산."
         />
       </ToggleCard>
     </>
@@ -150,7 +150,7 @@ export function GiftRowGenerationSkipBlock({ gift, set }: BlockProps) {
               : ""
           }
           onChange={(v) => set({ additionalGenerationSkipSurcharge: amountOrUndefined(v) })}
-          hint="신고서 ⑱ 값. §57 누적 기할증과세액 ⑨ 산정용."
+          hint="신고서 ⑱ 값. §57 누적 기할증과세액 ⑨ 산정용. 같은 날 행이 여럿이면 합계를 한 행에만 입력하고 나머지는 0."
         />
       )}
     </>
