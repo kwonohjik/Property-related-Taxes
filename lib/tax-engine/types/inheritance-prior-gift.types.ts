@@ -130,6 +130,12 @@ export interface PriorGift {
    */
   marriageBirthDeduction?: number;
   /**
+   * 상속세 모드 — 이 회차와 §47② 합산하는 다른 부모(피상속인의 배우자) 증여의 증여일·가액.
+   * 기납부 증여세 자동값에만 쓴다(`lib/calc/prior-gift-other-parent.ts`) — 상속재산에 가산하지 않고 엔진에 보내지 않는다.
+   */
+  otherParentGiftDate?: string;
+  otherParentGiftAmount?: number;
+  /**
    * 증여세 모드 전용 — 그 회차 증여에서 실제로 공제받은 §53의2 혼인·출산 증여재산공제액(혼인+출산 합친 값).
    * 별지 제10호서식 부표 3 ⑨ 「10년 이내에 이미 공제받은 금액」 — 이번 증여의 증여재산공제(⑯ = ⑨ + ⑭)에 다시 빼는 값이다.
    * 상속세 모드의 `marriageBirthDeduction`(상속 §13 가산 이중차감 방지)과 의미가 달라 재사용하지 않는다.

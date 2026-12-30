@@ -63,6 +63,7 @@ import { GiftRowBesshiSection } from "@/components/calc/prior-gift/GiftRowBesshi
 import { GiftRowSpecialTypeCard } from "@/components/calc/prior-gift/GiftRowSpecialTypeCard";
 import type { PriorGiftSpecialTypeOption } from "@/components/calc/prior-gift/GiftRowSpecialTypeCard";
 import { GiftRowDoneeSelect } from "@/components/calc/prior-gift/GiftRowDoneeSelect";
+import { GiftRowOtherParentBlock } from "@/components/calc/prior-gift/GiftRowOtherParentBlock";
 import { GiftRowInheritanceTaxField } from "@/components/calc/prior-gift/GiftRowInheritanceTaxField";
 import { GiftRowPre1999Notice } from "@/components/calc/prior-gift/GiftRowGiftAmounts";
 import { GiftRowDateNotice } from "@/components/calc/prior-gift/GiftRowDateNotice";
@@ -658,6 +659,15 @@ export function GiftRowEditor({
       {/* §53의2 공제는 그 회차 증여세(§28① 「증여 당시의 그 증여재산에 대한 증여세산출세액」)를 바꾼다 — 같은 onChange에서 자동 기납부 재계산 */}
       {showIsHeir && (
         <GiftRowMarriageBirthBlock gift={gift} set={(patch) => set({ ...patch, ...computeTaxPatch({ ...gift, ...patch }) })} />
+      )}
+
+      {!showGiftPhaseA && (
+        <GiftRowOtherParentBlock
+          gift={gift}
+          index={index}
+          siblings={siblings}
+          set={(patch) => set({ ...patch, ...computeTaxPatch({ ...gift, ...patch }) })}
+        />
       )}
 
       {/* 세액 입력란 — 자동계산(수정 가능). 영리법인은 §3의2② 산출세액 상당액, 그 외는 기납부 증여세(§28 증여세액공제용).

@@ -21,6 +21,7 @@
  */
 
 import { priorGiftDoneeKey } from "@/lib/tax-engine/inheritance-prior-gift-donee-key";
+import { otherParentAggregationDate } from "@/lib/calc/prior-gift-other-parent";
 import { sequentialRelationDeductions } from "@/lib/tax-engine/deductions/gift-deductions";
 import { resolveExplicitRows } from "@/lib/tax-engine/deductions/prior-gift-window-caps";
 import { explicitRowsInMixedSameDateGroups } from "@/lib/tax-engine/deductions/prior-gift-window-caps";
@@ -216,6 +217,14 @@ export function autoComputePriorGiftTaxInList(gifts: PriorGift[], index: number,
   if (target.specialTreatmentType && target.beneficiaryType !== "corporate") return specialPriorGiftTaxAt(gifts, index);
   // §53의2 혼인·출산 공제 — 엔진 행 과세표준과 같은 캡(수증자별 합산 1억)으로 목록 전체에서 정한다
   const mbs = marriageBirthDeductionsOf(gifts);
+  // 다른 부모 증여와 합산한 회차 — 합산 산출세액 중 피상속인 증여가액 비율분(재산세과-1658·재산세과-81)
+  const combinedDate = otherParentAggregationDate(gifts, index);
+  if (combinedDate) {
+    const amount = target.giftAmount ?? 0;
+    const combined = amount + (target.otherParentGiftAmount ?? 0);
+    const base = estimateTaxBase(combined, rowDeductionRelation(target, heirs), combinedDate, mbs[index]);
+    return safeMultiplyThenDivide(estimateTax(base, combinedDate), amount, combined);
+  }
   // 한계(2026-12-15 3차 검증 F3): 앞 회차가 없는 단건은 과세표준 명시 행도 규칙값으로 추정한다(이력 행 가액을 고치면 규칙값으로 다시
   // 계산하는 종전 결정) — 합산 경로는 명시 행을 상한으로 소비하므로, 설명되지 않는 같은 날 명시 행 묶음에서는 「첫 행」이 입력 순서에
   // 따라 바뀌어 행별 값이 갈릴 수 있다.
