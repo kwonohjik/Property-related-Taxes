@@ -6,10 +6,12 @@
  * Pre-Do(수정 전 origin/master 5f4969142): 사전증여 행은 현금·아파트 시가 모두 08 고정.
  */
 import { afterEach, describe, expect, it } from "vitest";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 
 import { INITIAL_FORM } from "@/components/calc/gift-tax-form-shared";
 import type { FormState } from "@/components/calc/gift-tax-form-shared";
+import { GiftRowBesshiSection } from "@/components/calc/prior-gift/GiftRowBesshiSection";
+import { dropStaleValuationMethodCode } from "@/components/calc/prior-gift/meta";
 import { GiftTaxValuationFormTable } from "@/components/calc/results/GiftTaxValuationFormTable";
 import { priorGiftValuationMethodCode } from "@/lib/calc/gift-valuation-besshi";
 import { buildGiftTaxInput } from "@/lib/calc/gift-api";
@@ -94,5 +96,26 @@ describe("사전증여 행 평가기준코드", () => {
     const codes = data.flatMap((d) => d.itemRows.filter((r) => r.kindCode.startsWith("A2")).map((r) => r.valuationMethodCode));
     expect(codes.length).toBeGreaterThan(0);
     expect(new Set(codes)).toEqual(new Set(["02"]));
+  });
+
+  it("입력 화면에서 고른 코드는 「직접 고름」 표시와 함께 담는다 — 「선택」으로 되돌리면 둘 다 지운다", () => {
+    const patches: Partial<PriorGift>[] = [];
+    const row: PriorGift = { giftDate: "2021-01-01", giftAmount: 3 * EOK, isHeir: false, giftTaxPaid: 0, valuationMethodCode: "08" };
+    render(<GiftRowBesshiSection gift={row} set={(p) => patches.push(p)} index={0} />);
+    const select = screen.getByTestId("prior-gift-valuation-method");
+    fireEvent.change(select, { target: { value: "02" } });
+    fireEvent.change(select, { target: { value: "" } });
+    expect(patches).toEqual([
+      { valuationMethodCode: "02", valuationMethodCodeByUser: true },
+      { valuationMethodCode: undefined, valuationMethodCodeByUser: undefined },
+    ]);
+  });
+
+  it("가액·증여일을 고치면 옮긴 코드만 버린다 · 자산 종류를 바꾸면 고른 코드도 버린다", () => {
+    const base: PriorGift = { giftDate: "2021-01-01", giftAmount: 3 * EOK, isHeir: false, giftTaxPaid: 0, propertyCategory: "real_estate_apartment", valuationMethodCode: "02" };
+    const byUser: PriorGift = { ...base, valuationMethodCodeByUser: true };
+    const code = (prev: PriorGift, patch: Partial<PriorGift>) => dropStaleValuationMethodCode(prev, { ...prev, ...patch }).valuationMethodCode;
+    expect([code(base, { giftAmount: EOK }), code(base, { giftDate: "2022-01-01" }), code(base, { propertyName: "x" })]).toEqual([undefined, undefined, "02"]);
+    expect([code(byUser, { giftAmount: EOK }), code(byUser, { giftDate: "2022-01-01" }), code(byUser, { propertyCategory: "cash" })]).toEqual(["02", "02", undefined]);
   });
 });

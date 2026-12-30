@@ -55,6 +55,17 @@ export function hasUserEditedFields(prev: PriorGift, next: PriorGift): boolean {
 }
 
 /**
+ * 평가기준코드는 그 재산의 평가방법이다 — 자산 종류를 바꾸면 버린다. 이력에서 옮긴 코드는 가액·증여일을 고쳐도 버리고
+ * (그 회차 값이 아니게 된다), 직접 고른 코드는 남긴다.
+ */
+export function dropStaleValuationMethodCode(prev: PriorGift, next: PriorGift): PriorGift {
+  const stale =
+    prev.propertyCategory !== next.propertyCategory ||
+    (!next.valuationMethodCodeByUser && (prev.giftAmount !== next.giftAmount || prev.giftDate !== next.giftDate));
+  return stale ? { ...next, valuationMethodCode: undefined, valuationMethodCodeByUser: undefined } : next;
+}
+
+/**
  * 사전증여 행 「증여재산가액」 칸 hint (증여·상속 공통) — 합산(§47②)·가산(§13)하는 값은 그 회차 증여세 과세가액 중 이번 회차분이다
  * (상증법 §47① 과세가액 = 증여재산가액 − 수증자 인수 채무 · 조심2016서3286). 이력 불러오기도 같은 값을 옮긴다(RO2612 남은 별건 2,
  * 메인 판단 K2). 라벨 「증여재산가액」은 유지한다(E2E 셀렉터).
