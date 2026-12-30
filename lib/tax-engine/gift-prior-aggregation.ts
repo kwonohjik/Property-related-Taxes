@@ -21,6 +21,7 @@ import { safeMultiplyThenDivide } from "./tax-utils";
 import type { GiftDonorRelation, PriorGift, CalculationStep } from "./types/inheritance-gift.types";
 import {
   farmlandAggregationExclusionLawRef,
+  farmlandRoundCreditBasis,
   getDonorGroup,
   isAggregationDonor,
   isDeceasedOtherPerson,
@@ -595,8 +596,23 @@ export function aggregatePriorGiftsForGift(
     (date) => roundTaxableValueProblem(priorGifts, date, giftDate, currentDonor) !== undefined,
   );
 
+  // 가장 최근 회차가 §71 감면 농지 회차면 §58에 쓰는 ⑤·⑦에서 감면분을 뺀다. 탈락·사망·만료·따로 합산 회차가 겹치면
+  //   빼는 순서를 정할 근거가 없어 입력값 그대로 둔다(⑧·⑫가 판정)
+  const farmlandRoundBasis =
+    mostRecent && !priorRoundHadDropout && !priorRoundHadDeceasedExclusion && mostRecent.giftTaxTimeBarred !== true && !separateRounds
+      ? farmlandRoundCreditBasis(droppedRoundAggregatedRows(priorGifts, mostRecent, giftDate, currentDonor), mostRecent.giftDate)
+      : undefined;
+  if (farmlandRoundBasis) {
+    warnings.push(
+      `사전증여 ${farmlandRoundBasis.giftDate} 감면 농지 회차 — 감면받은 가액 ${farmlandRoundBasis.excludedValue.toLocaleString("ko-KR")}원을 ` +
+        `뺀 과세표준 ${farmlandRoundBasis.giftTaxBase.toLocaleString("ko-KR")}원·산출세액 ${farmlandRoundBasis.computedTax.toLocaleString("ko-KR")}원으로 ` +
+        `납부세액공제를 계산했습니다(그 회차 증여재산공제는 과세부분에서 뺀 것으로 봄 — 직접 해석은 찾지 못함, 확인 필요)`,
+    );
+  }
+
   return {
     matchedPriorGifts: matched,
+    ...(farmlandRoundBasis ? { farmlandRoundBasis } : {}),
     ...(roundThresholdValueDate ? { roundThresholdValueDate } : {}),
     ...(extraThresholdValueDates.length > 0 ? { extraThresholdValueDates } : {}),
     ...(undecidedRoundDates.length > 0 ? { undecidedRoundDates } : {}),
@@ -605,7 +621,7 @@ export function aggregatePriorGiftsForGift(
     ...(separateRoundCreditMissing ? { separateRoundCreditMissing } : {}),
     totalAmount,
     totalTaxPaid,
-    totalComputedTax,
+    totalComputedTax: farmlandRoundBasis?.computedTax ?? totalComputedTax,
     ...(timeBarredCreditComputedTax !== undefined
       ? {
           timeBarredCreditComputedTax,
@@ -620,12 +636,12 @@ export function aggregatePriorGiftsForGift(
     ...(nestedChainRoundNetTaxes ? { nestedChainRoundNetTaxes } : {}),
     dropoutPriorAddedTaxBase,
     dropoutPriorRoundDeduction,
-    marginalPriorComputedTax,
+    marginalPriorComputedTax: farmlandRoundBasis?.computedTax ?? marginalPriorComputedTax,
     priorRoundHadDeceasedExclusion,
     deceasedMarginalComputedTax,
     deceasedSurvivingPriorAmount,
     deceasedAggregationDenominator,
-    priorAddedTaxBase,
+    priorAddedTaxBase: farmlandRoundBasis?.giftTaxBase ?? priorAddedTaxBase,
     totalAdditionalSurcharge,
     nonParentLinealAmount,
     nonParentLinealPre2016Amount,

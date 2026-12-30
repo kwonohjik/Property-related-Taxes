@@ -46,7 +46,13 @@ export function GiftRowTaxBaseBlock({
   onBaseTouched,
   needsRoundPriorTaxCredit,
   needsRoundGiftTaxableValue,
-}: BlockProps & { onBaseTouched: () => void; needsRoundPriorTaxCredit: boolean; needsRoundGiftTaxableValue: boolean }) {
+  derivedFarmlandPortion,
+}: BlockProps & {
+  onBaseTouched: () => void;
+  needsRoundPriorTaxCredit: boolean;
+  needsRoundGiftTaxableValue: boolean;
+  derivedFarmlandPortion?: number;
+}) {
   return (
     <>
       {/* ⑤·⑦ — 증여재산가액 흐름에 연속 배치(카드 래퍼 없음) */}
@@ -122,7 +128,13 @@ export function GiftRowTaxBaseBlock({
           label="과세부분 농지가액 ㉯ (선택 — 조특법 §71 합산용)"
           value={gift.farmlandTaxablePortion != null ? String(gift.farmlandTaxablePortion) : ""}
           onChange={(v) => set({ farmlandTaxablePortion: amountOrUndefined(v) })}
-          hint="조특법 §71⑦(이번 증여가 2022년 이전이면 ⑥) — 감면받은 농지분을 뺀 합산 가액. 전액 감면 회차는 0, 비우면 전액 합산. 이번 증여에도 감면 농지가 있으면 앞 농지는 전액 합산."
+          hint={
+            "조특법 §71⑦(이번 증여가 2022년 이전이면 ⑥) — 감면받은 농지분을 뺀 합산 가액. 전액 감면 회차는 0. " +
+            (derivedFarmlandPortion !== undefined
+              ? `비워 두면 감면세액 비율로 계산한 ${derivedFarmlandPortion.toLocaleString("ko-KR")}원을 씁니다. `
+              : "비우면 전액 합산(감면 농지만 받은 단독 회차는 감면세액 비율로 계산). ") +
+            "이번 증여에도 감면 농지가 있으면 앞 농지는 전액 합산."
+          }
         />
       </ToggleCard>
     </>

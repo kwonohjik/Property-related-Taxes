@@ -106,13 +106,11 @@ export function calcGiftTax(
     return { ...adjusted, warnings: [...adjusted.warnings, ...feeEra.notices] };
   }
 
-  // 이번 증여가 §71 감면 농지면 앞 감면 농지는 전액 합산 — 앞 행의 과세부분 ㉯를 뗀다(⑧·⑫와 같은 함수)
-  if (hasReducedFarmlandItem(input.giftItems)) {
-    input = {
-      ...input,
-      priorGiftsWithin10Years: priorRowsForCurrentRound(input.priorGiftsWithin10Years, input.giftItems, input.giftDate),
-    };
-  }
+  // 이번 증여가 §71 감면 농지면 앞 감면 농지는 전액 합산(㉯를 뗌), 아니면 비어 있는 ㉯를 채운다(⑧·⑫와 같은 함수)
+  input = {
+    ...input,
+    priorGiftsWithin10Years: priorRowsForCurrentRound(input.priorGiftsWithin10Years, input.giftItems, input.giftDate),
+  };
 
   // ─────────────────────────────────────────────
   // STEP 0: 조특법 특례 2-스트림 분기

@@ -304,6 +304,11 @@ export function PriorGiftInput({
                 currentDonor={mode === "gift" ? currentDonor : undefined}
                 currentGiftDate={currentGiftDate}
                 currentFarmland={mode === "gift" && hasReducedFarmlandItem(currentGiftItems)}
+                derivedFarmlandPortion={
+                  mode === "gift" && selectedGift.farmlandTaxablePortion === undefined
+                    ? priorRowsForCurrentRound(gifts, currentGiftItems, currentGiftDate ?? "")[selectedIndex]?.farmlandTaxablePortion
+                    : undefined
+                }
                 needsRoundPriorTaxCredit={priorInputDates?.roundCreditDates.includes(selectedGift.giftDate) === true}
                 needsRoundGiftTaxableValue={
                   priorInputDates?.taxableValueDates.includes(selectedGift.giftDate) === true &&
