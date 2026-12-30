@@ -506,8 +506,8 @@ export function GiftTaxValuationFormTable({
       {priorExclusionNotes.length > 0 && (
         <div className="mt-2" data-testid="buppyo1-prior-exclusion-note">
           <ToneCard tone="sky" title="감면 농지 사전증여의 ⑦은 합산 금액입니다">
-            {priorExclusionNotes.map((note) => (
-              <p key={note} className="text-xs">
+            {priorExclusionNotes.map((note, i) => (
+              <p key={i} className="text-xs">
                 {note}
               </p>
             ))}

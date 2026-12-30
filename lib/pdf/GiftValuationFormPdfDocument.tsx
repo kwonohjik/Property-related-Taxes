@@ -361,8 +361,8 @@ export function GiftValuationFormPdfPage({
           반영되어 있어 ⑤ 수량 × ⑥ 단가와 다릅니다.
         </Text>
       )}
-      {buppyo1PriorExclusionNotes(priorGifts, giftDate).map((note) => (
-        <Text key={note} style={t.footnote}>
+      {buppyo1PriorExclusionNotes(priorGifts, giftDate).map((note, i) => (
+        <Text key={i} style={t.footnote}>
           ※ {note}
         </Text>
       ))}
