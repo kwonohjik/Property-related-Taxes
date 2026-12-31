@@ -525,6 +525,13 @@ export const ONE_HOUSE_FIELD_CATALOG_TOP = [
     when: "provisoReason = rental_5yr_residence",
   },
   {
+    path: "provisoRentalLeaseStartDate",
+    kind: "date",
+    label: "임차일",
+    hint: "건설·공공매입임대주택을 임차한 날. 위 거주 개월을 적으면 함께 필요하다 — 개월 수는 임차일부터 양도일까지 안이어야 한다.",
+    when: "provisoReason = rental_5yr_residence",
+  },
+  {
     path: "provisoPreContractNoHouse",
     kind: "boolean",
     label: "계약금 지급일 현재 1세대 무주택",

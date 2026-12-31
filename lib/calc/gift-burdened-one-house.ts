@@ -247,6 +247,7 @@ export function giftBurdenedOneHouseSlice(
     provisoExpropriationDate: bgt.provisoExpropriationDate ?? "",
     provisoBusinessApprovalDate: bgt.provisoBusinessApprovalDate ?? "",
     provisoRentalLeaseResidenceMonths: bgt.provisoRentalLeaseResidenceMonths ?? "",
+    provisoRentalLeaseStartDate: bgt.provisoRentalLeaseStartDate ?? "",
     provisoPreContractNoHouse: bgt.provisoPreContractNoHouse === true,
     proviso4hoBusinessRegDate: bgt.proviso4hoBusinessRegDate ?? "",
     proviso4hoRentalRegDate: bgt.proviso4hoRentalRegDate ?? "",

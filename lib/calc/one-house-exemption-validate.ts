@@ -552,6 +552,7 @@ export function validateStep2(form: OneHouseJudgmentFormData, menu: JudgmentMenu
     departureOnlyHouse: form.provisoDepartureOnlyHouse,
     transferDate: form.transferDate,
     expropriationDate: form.provisoExpropriationDate,
+    rentalLeaseStartDate: form.provisoRentalLeaseStartDate,
     rentalLeaseResidenceMonths: form.provisoRentalLeaseResidenceMonths,
     preContractNoHouse: form.provisoPreContractNoHouse,
     rental4ho: form,

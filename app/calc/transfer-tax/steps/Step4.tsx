@@ -503,6 +503,7 @@ export function Step4({ form, onChange }: { form: TransferFormData; onChange: (d
                 provisoExpropriationDate={householdView.provisoExpropriationDate}
                 provisoBusinessApprovalDate={householdView.provisoBusinessApprovalDate}
                 provisoRentalLeaseResidenceMonths={householdView.provisoRentalLeaseResidenceMonths}
+                provisoRentalLeaseStartDate={householdView.provisoRentalLeaseStartDate}
                 provisoPreContractNoHouse={householdView.provisoPreContractNoHouse}
                 rental4ho={householdView}
                 mode={proviso.mode}

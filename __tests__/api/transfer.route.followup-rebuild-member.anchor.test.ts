@@ -120,7 +120,7 @@ describe("원조합원 늘어난 부수토지 — 확인 필요", () => {
   const PROVISOS: [string, J][] = [
     ["해외이주", { provisoReason: "overseas_migration", provisoDepartureDate: "2022-06-01", provisoDepartureOnlyHouse: "yes" }],
     ["수용", { provisoReason: "expropriation", provisoBusinessApprovalDate: "2023-01-01", provisoExpropriationDate: "2023-03-01" }],
-    ["임대 5년 거주", { provisoReason: "rental_5yr_residence", provisoRentalLeaseResidenceMonths: "72" }],
+    ["임대 5년 거주", { provisoReason: "rental_5yr_residence", provisoRentalLeaseResidenceMonths: "72", provisoRentalLeaseStartDate: "2000-01-01" }],
   ];
   it.each(PROVISOS)("대조 — §154① 단서(%s)로 보유기간 제한을 받지 않으면 말하지 않는다", async (_n, proviso) => {
     const r = await go(plain(MEMBER, { form: { isRegulatedArea: false, ...proviso } }));

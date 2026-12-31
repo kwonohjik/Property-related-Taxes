@@ -295,6 +295,7 @@ export function burdenedGiftTransferError(form: FormState): string | null {
         departureOnlyHouse: oneHouse.provisoDepartureOnlyHouse,
         transferDate: oneHouse.transferDate,
         expropriationDate: oneHouse.provisoExpropriationDate,
+        rentalLeaseStartDate: oneHouse.provisoRentalLeaseStartDate,
         rentalLeaseResidenceMonths: oneHouse.provisoRentalLeaseResidenceMonths,
         preContractNoHouse: oneHouse.provisoPreContractNoHouse,
         rental4ho: oneHouse,

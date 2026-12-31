@@ -177,7 +177,8 @@ export function buildResidenceReqInput(
             : {}),
           // 2호 나·다목 「출국일 현재 1주택」 — ④와 같은 조각(빠지면 「예」라고 답해도 단서가 불성립으로 읽힌다 · S12-5 [C])
           ...departureOnlyHousePayload(effectiveReason, form.provisoDepartureOnlyHouse),
-          ...rentalLeaseResidencePayload(effectiveReason, form.provisoRentalLeaseResidenceMonths),
+          ...rentalLeaseResidencePayload(effectiveReason, form.provisoRentalLeaseResidenceMonths, form.provisoRentalLeaseStartDate),
+          rentalLeaseStartDate: toOptionalDate(form.provisoRentalLeaseStartDate),
           // OH-38 — Step4 거주요건 안내도 ④·⑭와 같은 조립·같은 변환(단일 진실)
           ...(effectiveReason === "rental_registration_4ho"
             ? { rentalRegistration4ho: toEngineRental4ho(buildRental4hoPayload(form)) }

@@ -33,6 +33,7 @@ export function collectExemptionProvisoErrors(p: {
   expropriationDate?: string;
   /** 1호 임차일부터 세대전원 거주 개월(선택) — ④와 같은 파서 */
   rentalLeaseResidenceMonths?: string;
+  rentalLeaseStartDate?: string;
   preContractNoHouse?: boolean;
   /** 4호 입력 — 호출부는 폼을 그대로 넘긴다(칸별 노출 범위는 leaf가 정한다) */
   rental4ho?: Partial<Rental4hoFormSlice>;
@@ -69,6 +70,9 @@ export function collectExemptionProvisoErrors(p: {
     parseRentalLeaseResidenceMonths(p.rentalLeaseResidenceMonths) === undefined
   ) {
     errors.push(fieldError("provisoRentalLeaseResidenceMonths", "§154① 단서(임대주택 거주 5년): 임차일부터 거주한 개월 수를 0 이상의 숫자로 입력하세요."));
+  }
+  if (p.reason === "rental_5yr_residence" && p.rentalLeaseResidenceMonths?.trim() && !p.rentalLeaseStartDate) {
+    errors.push(fieldError("provisoRentalLeaseStartDate", "§154① 단서(임대주택 거주 5년): 임차일을 입력하세요. 거주 개월은 임차일부터 양도일까지의 기간 안이어야 합니다."));
   }
   if (p.reason === "pre_designation_contract" && !p.preContractNoHouse) {
     errors.push(fieldError("provisoPreContractNoHouse", "§154① 단서(조정 공고 전 계약): 계약금 지급일 현재 무주택 여부를 확인하세요."));

@@ -394,6 +394,7 @@ export function collectStep1Issues(form: TransferFormData): ValidationIssue[] {
     departureOnlyHouse: form.provisoDepartureOnlyHouse,
     transferDate: form.transferDate,
     expropriationDate: form.provisoExpropriationDate,
+    rentalLeaseStartDate: form.provisoRentalLeaseStartDate,
     rentalLeaseResidenceMonths: form.provisoRentalLeaseResidenceMonths,
     preContractNoHouse: form.provisoPreContractNoHouse,
     rental4ho: form,

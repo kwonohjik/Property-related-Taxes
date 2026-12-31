@@ -337,6 +337,7 @@ export function Step2({ form, onChange, menu = "one_house" }: Props) {
               provisoExpropriationDate={form.provisoExpropriationDate}
               provisoBusinessApprovalDate={form.provisoBusinessApprovalDate}
               provisoRentalLeaseResidenceMonths={form.provisoRentalLeaseResidenceMonths}
+              provisoRentalLeaseStartDate={form.provisoRentalLeaseStartDate}
               provisoPreContractNoHouse={form.provisoPreContractNoHouse}
               rental4ho={form}
               mode={proviso.mode}

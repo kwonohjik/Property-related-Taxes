@@ -14,7 +14,7 @@
  *   E-4: §154① 보유·거주 요건 (§155⑥⑦⑧ 특수주택 술어는 `transfer-tax-exemption-special-houses.ts` — 2026-11-20 분리 · 재수출)
  */
 
-import { format } from "./utc-date";
+import { differenceInMonths, format } from "./utc-date";
 import { isWithinDeadline } from "./civil-period";
 import { calculateHoldingPeriod, CONVERSION_EXEMPTION_CUTOFF } from "./tax-utils";
 import { EXEMPTION_PROVISO_CONST } from "./legal-codes";
@@ -42,7 +42,7 @@ import { selfRebuildAggregation } from "./one-house/self-rebuild-aggregation";
 import { excludeNonResidentHoldingPeriod } from "./one-house/non-resident-holding";
 import { requiredOneHouseHoldingYears } from "./one-house/non-resident-holding";
 import {
-  CAPITAL_NEWTOWN_RESIDENCE_YEARS,
+  resolveCapitalNewTownResidenceYears,
   capitalNewTownLocation,
   isCapitalNewTownResidenceEra,
   type CapitalNewTownLocation,
@@ -187,7 +187,12 @@ export function resolveExemptionProviso(
     case "rental_5yr_residence": {
       // 1호: 「임차일부터 양도일까지의 기간 중 세대전원이 거주한 기간이 5년 이상」 — 취득 전 임차 거주 포함.
       //   전용 입력이 없으면 본문 거주기간(취득일 기산 — 이 기간 이하)으로 본다.
-      const leaseMonths = p.rentalLeaseResidenceMonths;
+      // 1호 — 전용 개월은 임차일~양도일 안일 때만 쓴다(임차일 미상·초과면 본문 거주기간 — 모름 = 혜택 불성립).
+      const leaseMonths =
+        p.rentalLeaseStartDate && p.rentalLeaseResidenceMonths !== undefined &&
+        p.rentalLeaseResidenceMonths <= differenceInMonths(input.transferDate, p.rentalLeaseStartDate) + 1
+          ? p.rentalLeaseResidenceMonths
+          : undefined;
       const years = leaseMonths !== undefined ? Math.floor(leaseMonths / 12) : residenceYears;
       return years >= C.RENTAL_RESIDENCE_YEARS ? "both" : null;
     }
@@ -368,14 +373,15 @@ export function describeOneHouseResidenceRequirement(
   //   (`data/one-house-holding-residence-era.ts`). 신도시가 있는 시·구 · 주소 미입력은 요건을 적용한다
   //   (모르는 사실은 혜택 불성립 — 판정 보류 고지는 `era-undetermined.ts`).
   if (proviso !== "both" && proviso !== "residence_only" && isCapitalNewTownResidenceEra(input.transferDate)) {
+    const eraYears = resolveCapitalNewTownResidenceYears(input.transferDate);
     const capitalNewTown = capitalNewTownLocation(input.regionCode);
     const eraBasis: OneHouseResidenceBasis =
       capitalNewTown === "out"
         ? "not_capital_newtown"
-        : residenceYears >= CAPITAL_NEWTOWN_RESIDENCE_YEARS
+        : residenceYears >= eraYears
           ? "met"
           : "unmet";
-    return { basis: eraBasis, wasRegulated, residenceMonths, requiredYears: CAPITAL_NEWTOWN_RESIDENCE_YEARS, capitalNewTown };
+    return { basis: eraBasis, wasRegulated, residenceMonths, requiredYears: eraYears, capitalNewTown };
   }
   const requiredYears = rule.regulatedAreaMinResidenceYears;
   // #12 — 입주권 전환 완료일 현재 조정대상지역이 아니었는가(명부의 지정 효력일). 주소(법정동코드)가 없으면 판정할 수 없다 → 예외 불성립.

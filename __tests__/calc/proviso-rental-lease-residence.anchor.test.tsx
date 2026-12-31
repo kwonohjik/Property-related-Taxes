@@ -43,7 +43,7 @@ describe("L-1 엔진", () => {
       residencePeriodMonths: residenceMonths,
       oneHouseExemptionProviso: {
         reason: "rental_5yr_residence",
-        ...(lease !== undefined ? { rentalLeaseResidenceMonths: lease } : {}),
+        ...(lease !== undefined ? { rentalLeaseResidenceMonths: lease, rentalLeaseStartDate: D("2000-01-01") } : {}),
       },
     } as never);
   it("전용 값 60개월 경계", () => {
@@ -58,7 +58,7 @@ describe("L-1 엔진", () => {
 
 describe("L-2 ④", () => {
   it("계산기 공용 조립 — 1호일 때만 · 빈 값 미전송", () => {
-    const form = { ...createDefaultTransferFormData(), provisoRentalLeaseResidenceMonths: "71" };
+    const form = { ...createDefaultTransferFormData(), provisoRentalLeaseResidenceMonths: "71", provisoRentalLeaseStartDate: "2000-01-01" };
     const rental = buildExemptionProvisoPayload({ ...form, provisoReason: "rental_5yr_residence" }, "one_house") as {
       oneHouseExemptionProviso: Record<string, unknown>;
     };
@@ -78,7 +78,7 @@ describe("L-2 ④", () => {
       ...createInitialOneHouseJudgmentForm(),
       transferDate: "2007-03-15",
       provisoReason: "rental_5yr_residence" as const,
-      provisoRentalLeaseResidenceMonths: "71",
+      provisoRentalLeaseResidenceMonths: "71", provisoRentalLeaseStartDate: "2000-01-01",
     };
     f.assets = [{ ...f.assets[0], assetKind: "housing", acquisitionDate: "2006-03-14" }];
     const body = buildOneHouseExemptionApiBody(f) as { oneHouseExemptionProviso?: Record<string, unknown> };
@@ -86,13 +86,14 @@ describe("L-2 ④", () => {
     const multi = buildPropertyPayload(f) as { oneHouseExemptionProviso?: Record<string, unknown> };
     expect(multi.oneHouseExemptionProviso?.rentalLeaseResidenceMonths).toBe(71);
     // 증여세 부담부증여 양도분 — 같은 카드·같은 조립을 쓰는 슬라이스가 값을 넘긴다
-    const gift = giftBurdenedOneHouseSlice({ provisoReason: "rental_5yr_residence", provisoRentalLeaseResidenceMonths: "71" } as never, "2007-03-15");
+    const gift = giftBurdenedOneHouseSlice({ provisoReason: "rental_5yr_residence", provisoRentalLeaseResidenceMonths: "71", provisoRentalLeaseStartDate: "2000-01-01" } as never, "2007-03-15");
     expect(gift.provisoRentalLeaseResidenceMonths).toBe("71");
   });
 });
 
 describe("L-3 ⑧", () => {
-  const errs = (v: string) => collectExemptionProvisoErrors({ reason: "rental_5yr_residence", rentalLeaseResidenceMonths: v });
+  const errs = (v: string) =>
+    collectExemptionProvisoErrors({ reason: "rental_5yr_residence", rentalLeaseResidenceMonths: v, rentalLeaseStartDate: "2000-01-01" });
   it("숫자가 아니면 오류 · 비우면 통과", () => {
     expect(errs("abc").join()).toMatch(/임차일부터 거주한 개월/);
     expect(errs("")).toEqual([]);
@@ -106,6 +107,7 @@ describe("L-4 ⑤", () => {
     provisoExpropriationDate: "",
     provisoBusinessApprovalDate: "",
     provisoRentalLeaseResidenceMonths: "",
+    provisoRentalLeaseStartDate: "",
     provisoPreContractNoHouse: false,
     provisoDepartureOnlyHouse: "" as const,
     rental4ho: {},
@@ -134,7 +136,7 @@ describe("L-5 클라이언트 일시적 2주택 판정", () => {
       residencePeriodMonths: "12",
     };
     const waived = (lease?: string) => {
-      const v = judgeTempTwoHouseFromForm({ ...base, ...(lease !== undefined ? { provisoRentalLeaseResidenceMonths: lease } : {}) });
+      const v = judgeTempTwoHouseFromForm({ ...base, ...(lease !== undefined ? { provisoRentalLeaseResidenceMonths: lease, provisoRentalLeaseStartDate: "2000-01-01" } : {}) });
       return v.status === "pending" ? undefined : v.oneYearWaived;
     };
     expect(waived("71")).toBe(true);
@@ -146,7 +148,7 @@ describe("L-5 클라이언트 일시적 2주택 판정", () => {
       transferDate: "2007-03-15",
       isOneHousehold: true,
       provisoReason: "rental_5yr_residence" as const,
-      provisoRentalLeaseResidenceMonths: "71",
+      provisoRentalLeaseResidenceMonths: "71", provisoRentalLeaseStartDate: "2000-01-01",
       houses: [{ id: "n", acquisitionDate: "2006-09-01", region: "capital" }],
     } as never as ReturnType<typeof createInitialOneHouseJudgmentForm>;
     f.assets = [{ ...f.assets[0], assetKind: "housing", acquisitionDate: "2006-03-14" }];
@@ -156,7 +158,7 @@ describe("L-5 클라이언트 일시적 2주택 판정", () => {
       ...createDefaultTransferFormData(),
       transferDate: "2007-03-15",
       provisoReason: "rental_5yr_residence" as const,
-      provisoRentalLeaseResidenceMonths: "71",
+      provisoRentalLeaseResidenceMonths: "71", provisoRentalLeaseStartDate: "2000-01-01",
     };
     calc.assets = [{ ...calc.assets[0], assetKind: "housing", acquisitionDate: "2006-03-14" }];
     expect(buildResidenceReqInput(calc).oneHouseExemptionProviso?.rentalLeaseResidenceMonths).toBe(71);
