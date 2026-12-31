@@ -28,6 +28,7 @@ import {
 } from "@/components/calc/inheritance/deduction-besshi/deduction-besshi-constants";
 import { BP3_COMBINED_DEBT_NOTE } from "@/components/calc/inheritance/deduction-besshi/deduction-besshi-constants";
 import { B6_2 } from "@/components/calc/inheritance/deduction-besshi/deduction-besshi-constants";
+import { B6_2_FOOT } from "@/components/calc/inheritance/deduction-besshi/deduction-besshi-constants";
 import { B6_2_EXCEPTION_TYPES } from "@/components/calc/inheritance/deduction-besshi/deduction-besshi-constants";
 
 registerFonts();
@@ -595,6 +596,27 @@ function Besshi6_2Page({ d }: { d: Besshi6_2Data }) {
         <Text style={{ fontSize: 8, textAlign: "right", marginTop: 6 }}>
           년     월     일     신고인 (서명 또는 인)  세무서장 귀하
         </Text>
+      </View>
+      <View wrap={false} style={{ marginTop: 8 }}>
+        <View style={b1Wrap}>
+          {/* 「수수료 없음」은 두 행을 합친 한 칸(원문) */}
+          <View style={b1RowS}>
+            <View style={{ width: "88%" }}>
+              <View style={b1RowS}>
+                <Cell w="20.45%" kind="head">{"신청(신고)인\n제출서류"}</Cell>
+                <Cell w="79.55%" kind="val">{B6_2_FOOT.attach.join("\n")}</Cell>
+              </View>
+              <View style={b1RowS}>
+                <Cell w="20.45%" kind="head">{"담당공무원\n확인사항"}</Cell>
+                <Cell w="79.55%" kind="val">{B6_2_FOOT.official.join("\n")}</Cell>
+              </View>
+            </View>
+            <Cell w="12%" kind="head">{B6_2_FOOT.fee}</Cell>
+          </View>
+        </View>
+        <Text style={{ fontSize: 8, fontWeight: 700, textAlign: "center", marginTop: 4 }}>{B6_2_FOOT.consentTitle}</Text>
+        <Text style={{ fontSize: 7, marginTop: 2 }}>{B6_2_FOOT.consent}</Text>
+        <Text style={{ fontSize: 8, textAlign: "right", marginTop: 6 }}>{B6_2_FOOT.consentSign}</Text>
       </View>
       <BesshiNotes notes={d.notes} />
       <Text style={s.footer}>{B6_2.subtitle} · 인쇄 후 식별정보 수기 작성</Text>
