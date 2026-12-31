@@ -52,3 +52,26 @@ export function mixedUseExemptBasis(args: {
   const p = args.decisiveProviso;
   return p ? `${base} · ${p.label} — ${p.legalBasis}` : base;
 }
+
+/** §155 의제 판정 결과 → 일반 경로 판정의 적용 특례 id(`one-house/deemed-verdict.ts`). 근거 고지 leaf가 이 id를 읽는다. */
+export function deemedAppliedIds(basis: DeemedOneHouseBasis | undefined): string[] {
+  const temp = "155-1-temporary-two-house";
+  const marriage = "155-5-marriage-merge";
+  const parental = "155-4-parental-care-merge";
+  switch (basis) {
+    case "temporary_two_house":
+      return [temp];
+    case "marriage_merge":
+      return [marriage];
+    case "parental_care_merge":
+      return [parental];
+    case "marriage_merge_overlap":
+      return [marriage, temp];
+    case "parental_care_merge_overlap":
+      return [parental, temp];
+    case "double_merge":
+      return [marriage, parental];
+    default:
+      return [];
+  }
+}
