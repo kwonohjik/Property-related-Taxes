@@ -55,7 +55,7 @@ function resolveDoneeDisplay(
     const matched = (heirs ?? []).find((h) => h.id === gift.doneeId);
     // 1. doneeId 지정 + 매칭 Heir 존재
     if (gift.doneeId && matched) {
-      const type = deriveBeneficiaryTypeFromHeir(matched);
+      const type = deriveBeneficiaryTypeFromHeir(matched, heirs ?? []);
       return {
         label: donorSummaryLabel(matched) + (matched.name ? ` (${matched.name})` : ""),
         sub: type === "heir" ? "상속인 · 10년 합산" : "비상속인 · 5년 합산",

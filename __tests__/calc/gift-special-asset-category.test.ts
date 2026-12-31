@@ -21,6 +21,7 @@ import {
 import { giftTaxInputSchema } from "@/lib/validators/property-valuation-input";
 import {
   isSpecialTreatmentEligibleCategory,
+  specialTreatmentBlockReason,
 } from "@/lib/tax-engine/gift-special-stream";
 import type {
   AssetCategory,
@@ -179,5 +180,51 @@ describe("Zod superRefine ⑩ — 특례 귀속 카테고리 차단 (validateSte
         parsed.error.issues.some((i) => i.message.includes("주식")),
       ).toBe(true);
     }
+  });
+});
+
+describe("특정법인 이익(상증법 §45의5)은 창업자금 특례에 귀속할 수 없다 — 사용자 결정 2026-12-26 · 조특령 §27의5②", () => {
+  const corp = (tag?: boolean) =>
+    ({ ...item("corp", "other", tag), deemedGiftTaxCap: { limitAmount: 189_000_000, basis: { deemedGiftValue: 1_000_000_000, giftDeduction: 50_000_000 } } }) as EstateItem;
+  const both = (items: EstateItem[]) => {
+    const parsed = giftTaxInputSchema.safeParse(zodInput(items, "startup"));
+    const zod = parsed.success ? [] : parsed.error.issues.map((i) => i.message);
+    return { step: validateStep(STEP3, form(items, "startup")), zod };
+  };
+
+  it("1건이면 자동 귀속이라 막는다 — ⑧·⑩ 같은 문구", () => {
+    const { step, zod } = both([corp()]);
+    expect(step).toContain("특례 귀속 불가 재산 1개 — 특정법인과의 거래를 통한 이익(상증법 §45의5)");
+    expect(step).toContain("(조특령 §27의5②)");
+    expect(zod).toContain(step);
+  });
+
+  it("여러 건이면 특례로 고른 경우만 막고, 일반으로 두면 통과한다", () => {
+    const picked = both([item("cash", "cash", true), corp(true)]);
+    expect(picked.step).toContain("특정법인과의 거래를 통한 이익");
+    expect(picked.zod).toContain(picked.step);
+    const ordinary = both([item("cash", "cash", true), corp(false)]);
+    expect(ordinary).toEqual({ step: null, zod: [] });
+  });
+
+  it("합산배제증여재산을 빼고 1건이면 엔진이 자동 귀속하므로 일반으로 두었어도 막는다", () => {
+    const excluded = { ...item("ex", "cash", false), isAggregationExcludedGift: true, aggregationExcludedClass: "deemed_profit" } as EstateItem;
+    const { step, zod } = both([corp(false), excluded]);
+    expect(step).toContain("특정법인과의 거래를 통한 이익");
+    expect(zod).toContain(step);
+  });
+
+  it("가업승계에는 창업자금 조문을 적지 않는다", () => {
+    const stock = { ...corp(), category: "unlisted_stock" } as EstateItem;
+    expect(specialTreatmentBlockReason(stock, "family_business")).toContain("조특법 §30의6①");
+    expect(specialTreatmentBlockReason(stock, "family_business")).not.toContain("창업자금");
+  });
+
+  it("종류가 다른 부적격 재산이 섞이면 까닭을 모두 적는다", () => {
+    const { step, zod } = both([item("land", "real_estate_land", true), corp(true)]);
+    expect(step).toContain("특례 귀속 불가 재산 2개");
+    expect(step).toContain("소득세법 §94①");
+    expect(step).toContain("특정법인과의 거래를 통한 이익");
+    expect(zod).toContain(step);
   });
 });

@@ -1,0 +1,25 @@
+import { it, vi, beforeEach, afterEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => ({ ...(await o<typeof import("@/lib/db/tax-rates")>()), preloadTaxRates: vi.fn() }));
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+afterEach(() => vi.unstubAllGlobals());
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { mk, row, multi, multiGate, log, reset, cs, addAsset, runSingle, singleGate, land } from "./__probe_G3_lib";
+const F = "sec99.txt";
+const W = (d: any) => JSON.stringify((d?.warnings ?? []).map((w: string) => w.slice(0, 240)));
+it("§99의3·§99 + 중과", async () => {
+  reset(F);
+  const n = { surchargeReliefHouse: "no" };
+  const R993 = (td: string, o: any = {}, fo: any = {}) => mk("n", "2003-06-10", td, "900000000", "300000000", [row("b", "2016-05-10"), row("c", "2013-01-10")], { ...fo }, { ...n, reductions: [{ type: "new_house_99_3", ...o }] });
+  const B = (td: string, fo: any = {}) => mk("b", "2016-05-10", td, "900000000", "500000000", [row("c", "2013-01-10"), row("d", "2012-01-10")], fo, n);
+  for (const o of [{}, { newHouse99_3: true }]) { const f = R993("2026-06-10", o); const s: any = await runSingle(f); log(F, `단건 §99의3 gate=${singleGate(f) ?? "OK"} ${s.status} ${s.status !== 200 ? JSON.stringify(s.json).slice(0, 700) : `calc=${s.r.calculatedTax} s=${s.r.surchargeRate} red=${s.r.reductionAmount} type=${s.r.reductionTypeApplied} ex=${JSON.stringify(s.r.multiHouseSurchargeDetail?.exclusionReasons)} W=${W(s.r)}`}`); }
+  // 차손 통산 × 감면 자산: 중과 주택 차손 + 자경 감면 토지 + 중과 주택 차익
+  const LOSS = mk("l", "2018-05-10", "2026-04-10", "500000000", "800000000", [row("b", "2016-05-10"), row("c", "2013-01-10")], {}, n);
+  const LOSS2 = mk("l", "2018-05-10", "2026-05-20", "500000000", "800000000", [row("b", "2016-05-10"), row("c", "2013-01-10")], {}, n);
+  const FARM = land("f", "2010-01-10", "2026-07-10", "600000000", "100000000", {}, { regionCode: "4711010100", reductions: [{ type: "self_farming", farmingYears: "10" }] });
+  for (const [l, fs] of [["유예 차손+자경+중과", [LOSS, FARM, B("2026-09-10")]], ["중과 차손+자경+중과", [LOSS2, FARM, B("2026-09-10")]], ["중과 차손+자경+중과(역)", [B("2026-09-10"), FARM, LOSS2]], ["중과 차손+자경", [LOSS2, FARM]]] as any[]) { const g = multiGate(fs); const m = await multi(fs); log(F, `=== ${l} gate=${(g.notReady ?? "OK").slice(0, 200).replace(/\n/g, " ")}/${g.block ?? "OK"} ${m.status} ${m.err ? JSON.stringify(m.err).slice(0, 400) : ""}\n    ${cs(m.data, true)}`); }
+  // 함께 양도: 중과 주택 차손 + 자경 토지 / 중과 주택 + 상속 토지(차손)
+  const f = addAsset(mk("a", "2014-05-10", "2026-06-10", "900000000", "400000000", [row("c", "2013-01-10"), row("d", "2012-01-10")], {}, n), { assetKind: "land", landNature: "independent", acquisitionDate: "2010-01-10", actualSalePrice: "300000000", fixedAcquisitionPrice: "500000000", addressJibun: "토지", regionCode: "4711010100" });
+  const s: any = await runSingle(f); log(F, `함께 중과주택+토지차손 gate=${singleGate(f) ?? "OK"} ${s.status} ${cs(s.json?.data?.aggregated, true)}`);
+});

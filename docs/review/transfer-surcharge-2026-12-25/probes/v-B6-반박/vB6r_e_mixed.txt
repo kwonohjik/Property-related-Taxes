@@ -1,0 +1,195 @@
+{
+ "2026-11-12 주택 yes 신고 yes 5000000000": {
+  "taxBase": 3942756800,
+  "tax": 1783330725,
+  "taxByBasicRate": 1708300560,
+  "indepClause1": 1708300560,
+  "rateBasis": "clause2",
+  "addon": 0.05,
+  "clause2Terms": [
+   {
+    "kinds": [
+     "housing"
+    ],
+    "taxBase": 2819403327,
+    "tax": 1343761663,
+    "addon": 0.05,
+    "applied": "surcharge"
+   },
+   {
+    "kinds": [
+     "commercial_land",
+     "commercial_building"
+    ],
+    "taxBase": 1123353473,
+    "tax": 439569062,
+    "applied": "progressive"
+   }
+  ],
+  "partRateClauses": [
+   {
+    "kind": "housing",
+    "rateClause": "104-7-1",
+    "surchargeReliefRate": 0.05
+   },
+   {
+    "kind": "commercial_land",
+    "rateClause": "104-1-1"
+   },
+   {
+    "kind": "commercial_building",
+    "rateClause": "104-1-1"
+   }
+  ],
+  "housing": {
+   "inc": 2821903327
+  },
+  "notices": [
+   "surcharge_relief_applied: 2026.5.10.~12.31.에 양도한 주택도 대통령령으로 정하는 주택이고 2027.1.1. 이후 예정신고 또는 확정신고를 하면 다주택 중과 가산율이 2주택 5%p·3주택 이상 10%p입니다(소득세법 법률 제22151호 부칙 제14조 ②). 두 요건에 모두 해당한다고 답해 이 가산율로 계산했습니다. 대상 주택을 정하는 시행령은 아직 공포되지 않았으므로 신"
+  ]
+ },
+ "2027-03-01 주택 yes 신고 - 5000000000": {
+  "taxBase": 3942756800,
+  "tax": 1783330725,
+  "taxByBasicRate": 1708300560,
+  "indepClause1": 1708300560,
+  "rateBasis": "clause2",
+  "addon": 0.05,
+  "clause2Terms": [
+   {
+    "kinds": [
+     "housing"
+    ],
+    "taxBase": 2819403327,
+    "tax": 1343761663,
+    "addon": 0.05,
+    "applied": "surcharge"
+   },
+   {
+    "kinds": [
+     "commercial_land",
+     "commercial_building"
+    ],
+    "taxBase": 1123353473,
+    "tax": 439569062,
+    "applied": "progressive"
+   }
+  ],
+  "partRateClauses": [
+   {
+    "kind": "housing",
+    "rateClause": "104-7-1",
+    "surchargeReliefRate": 0.05
+   },
+   {
+    "kind": "commercial_land",
+    "rateClause": "104-1-1"
+   },
+   {
+    "kind": "commercial_building",
+    "rateClause": "104-1-1"
+   }
+  ],
+  "housing": {
+   "inc": 2821903327
+  },
+  "notices": [
+   "surcharge_relief_applied: 보유기간 등을 고려하여 대통령령으로 정하는 주택은 2027년 양도분의 다주택 중과 가산율이 2주택 5%p·3주택 이상 10%p입니다. 완화 대상 주택이라고 답해 이 가산율로 계산했습니다. 대상 주택을 정하는 시행령은 아직 공포되지 않았으므로 신고 전에 확인하세요. 장기보유특별공제는 완화 대상이어도 적용하지 않습니다. 개인지방소득세에는 이 완화가 없어 종전 "
+  ]
+ },
+ "2027-03-01 주택 no 신고 - 5000000000": {
+  "taxBase": 3942756800,
+  "tax": 2206241224,
+  "taxByBasicRate": 1708300560,
+  "indepClause1": 1708300560,
+  "rateBasis": "clause2",
+  "addon": 0.2,
+  "clause2Terms": [
+   {
+    "kinds": [
+     "housing"
+    ],
+    "taxBase": 2819403327,
+    "tax": 1766672162,
+    "addon": 0.2,
+    "applied": "surcharge"
+   },
+   {
+    "kinds": [
+     "commercial_land",
+     "commercial_building"
+    ],
+    "taxBase": 1123353473,
+    "tax": 439569062,
+    "applied": "progressive"
+   }
+  ],
+  "partRateClauses": [
+   {
+    "kind": "housing",
+    "rateClause": "104-7-1"
+   },
+   {
+    "kind": "commercial_land",
+    "rateClause": "104-1-1"
+   },
+   {
+    "kind": "commercial_building",
+    "rateClause": "104-1-1"
+   }
+  ],
+  "housing": {
+   "inc": 2821903327
+  },
+  "notices": []
+ },
+ "2026-11-12 주택 yes 신고 yes 2500000000": {
+  "taxBase": 1651724474,
+  "tax": 687819985,
+  "taxByBasicRate": 677336013,
+  "indepClause1": 677336013,
+  "rateBasis": "clause2",
+  "addon": 0.05,
+  "clause2Terms": [
+   {
+    "kinds": [
+     "housing"
+    ],
+    "taxBase": 1190101971,
+    "tax": 529110984,
+    "addon": 0.05,
+    "applied": "surcharge"
+   },
+   {
+    "kinds": [
+     "commercial_land",
+     "commercial_building"
+    ],
+    "taxBase": 461622503,
+    "tax": 158709001,
+    "applied": "progressive"
+   }
+  ],
+  "partRateClauses": [
+   {
+    "kind": "housing",
+    "rateClause": "104-7-1",
+    "surchargeReliefRate": 0.05
+   },
+   {
+    "kind": "commercial_land",
+    "rateClause": "104-1-1"
+   },
+   {
+    "kind": "commercial_building",
+    "rateClause": "104-1-1"
+   }
+  ],
+  "housing": {
+   "inc": 1192601971
+  },
+  "notices": [
+   "surcharge_relief_applied: 2026.5.10.~12.31.에 양도한 주택도 대통령령으로 정하는 주택이고 2027.1.1. 이후 예정신고 또는 확정신고를 하면 다주택 중과 가산율이 2주택 5%p·3주택 이상 10%p입니다(소득세법 법률 제22151호 부칙 제14조 ②). 두 요건에 모두 해당한다고 답해 이 가산율로 계산했습니다. 대상 주택을 정하는 시행령은 아직 공포되지 않았으므로 신"
+  ]
+ }
+}

@@ -5,6 +5,9 @@
  */
 
 import { INH, TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
+import { EXEMPTION } from "@/lib/tax-engine/legal-codes";
+import { netShareClause } from "@/lib/tax-engine/inheritance-allocation-net-share";
+import { reportedFilingLawRef } from "@/lib/tax-engine/credits/inheritance-filing-credit";
 import { fmt, type SummaryTableData } from "@/lib/calc/heir-allocation-summary";
 import { specialCreditCitation } from "@/lib/tax-engine/special-treatment-citation";
 
@@ -37,12 +40,33 @@ export function buildAllocationNotices(data: SummaryTableData, finalTax: number)
         text: `일부 상속인은 안분 몫이 ⑬을 넘거나 ⑬이 이미 0원 이하라 안분받지 못해, 그 몫 ${fmt(data.otherCreditRedistributed)}원을 나머지 납세의무자에게 같은 비율로 다시 안분했습니다.`,
       });
     }
+    if (data.otherCreditZeroShare > 0) {
+      out.push({
+        key: "other-credit-zero-share-note",
+        text: `비율대로 나누고 남은 ${fmt(data.otherCreditZeroShare)}원은 과세표준상당액이 0원이라 비율이 없는 사람에게 남아 있던 ⑬(세대생략 할증)에서 뺐습니다 — 이 배부 방식을 정한 규정과 해석례는 찾지 못했습니다(확인 필요).`,
+      });
+    }
   }
 
-  if (data.priorGiftOverflowTotal > 0) {
+  const donorOverflow = data.priorGiftOverflowTotal - data.unlistedSpecialCredit;
+  if (donorOverflow > 0) {
     out.push({
       key: "prior-gift-overflow-note",
-      text: `조특법 특례 증여세액(${specialCreditCitation(data.deathDate)}) 중 수증 상속인의 ⑪ + *4를 넘는 ${fmt(data.priorGiftOverflowTotal)}원은 다른 납세의무자에게 납부비율로 배부해 ⑬에서 뺐습니다 — 이 배부 방식은 확인 필요입니다.`,
+      text: `조특법 특례 증여세액(${specialCreditCitation(data.deathDate)}) 중 수증 상속인의 ⑪ + *4를 넘는 ${fmt(donorOverflow)}원은 다른 납세의무자에게 납부비율로 배부해 ⑬에서 뺐습니다 — 이 배부 방식은 확인 필요입니다.`,
+    });
+  }
+
+  if (data.unlistedSpecialCredit > 0) {
+    out.push({
+      key: "unlisted-special-credit-note",
+      text: `수증자를 고르지 않은 조특법 특례 증여의 증여세액(${specialCreditCitation(data.deathDate)}) ${fmt(data.unlistedSpecialCredit)}원은 표에 받은 사람의 열이 없어, 납세의무자에게 납부비율로 나눠 ⑬에서 뺐습니다(「특례 증여세 초과분 재배부」 행) — 이 배부 방식은 확인 필요입니다.`,
+    });
+  }
+
+  if (data.overDistributedTotal > 0) {
+    out.push({
+      key: "over-distributed-adjustment-note",
+      text: `상속인별 ⑪ 합계가 배부할 산출세액보다 커서, 상한 때문에 외국납부·단기재상속세액공제를 줄인 금액 안에서 ${fmt(data.overDistributedTotal)}원을 납부비율로 ⑬에서 빼 ⑮ 합계를 결정세액 쪽으로 맞췄습니다. 이 금액은 세액공제가 아니며, 이런 구성의 배부 방법을 정한 규정과 해석례는 찾지 못했습니다(확인 필요).`,
     });
   }
 
@@ -61,18 +85,73 @@ export function buildAllocationNotices(data: SummaryTableData, finalTax: number)
     });
   }
 
-  if (data.aggregateDebtTotal > 0) {
+  if (data.filingCreditReportedPortion) {
+    const { base, total } = data.filingCreditReportedPortion;
+    out.push({
+      key: "filing-credit-reported-note",
+      text: `과소신고라 신고세액공제는 신고한 과세표준에 대한 세액에만 적용했습니다(${reportedFilingLawRef(data.deathDate)}). ⑭의 신고분 비율은 신고한 과세표준에 대한 세액 ${base.toLocaleString("ko-KR")}원 ÷ 결정된 세액 전체의 신고세액공제 기준 ${total.toLocaleString("ko-KR")}원이고, 모든 상속인에게 같은 비율을 썼습니다 — 신고분을 상속인별로 나누는 방법을 정한 규정·해석례는 찾지 못했습니다(확인 필요).`,
+    });
+  }
+
+  if (data.debtsByReceivedTotal > 0) {
+    out.push({
+      key: "debts-by-received-note",
+      text: `법정상속인이 없어 부담할 사람을 정하지 않은 채무·공과금·장례비 ${fmt(data.debtsByReceivedTotal)}원은 받은 재산의 비율로 나눴습니다. 공과금은 국세는 ${INH.NATIONAL_TAX_SUCCESSION_SHARE}, 지방세는 ${INH.LOCAL_TAX_SUCCESSION_SHARE}가 수유자를 포함해 받은 재산의 비율로 정하는데, 그 재산가액은 부채 등을 뺀 금액이라 이 배분과 다를 수 있습니다(확인 필요). 채무·장례비를 수유자끼리 나누는 방법을 정한 규정과 해석례는 찾지 못했습니다(확인 필요). 채무 협의분할 입력으로 항목별 부담을 지정하면 그대로 나눕니다.`,
+    });
+  }
+
+  if (data.aggregateDebtTotal > 0 && data.debtsByReceivedTotal === 0) {
     out.push({
       key: "aggregate-debt-legal-share-note",
       text: `공과금·채무를 합산 입력한 ${fmt(data.aggregateDebtTotal)}원은 법정상속분(${INH.CIVIL_LEGAL_SHARE} · 대법원 97다8809)으로 상속인별로 나눴습니다. 합산 입력에 공과금이 섞여 있으면 그 몫은 국세는 ${INH.NATIONAL_TAX_SUCCESSION_SHARE}, 지방세는 ${INH.LOCAL_TAX_SUCCESSION_SHARE}의 비율(협의분할 상속분·수유자 등이 있으면 받은 재산 비율)과 다를 수 있습니다(확인 필요). 채무 협의분할 입력으로 공과금·채무를 항목별로 넣고 상속인별 부담을 지정하면 그대로 나눕니다.`,
     });
   }
 
-  if (data.negativeIndirectNumerator !== null) {
+  if (data.negativeNetShares.length > 0) {
+    const who = data.negativeNetShares.map((x) => `${x.label} ${fmt(x.amount)}원`).join(" · ");
+    const total =
+      data.negativeNetShares.length > 1
+        ? `, 합계 ${fmt(data.negativeNetShares.reduce((s, x) => s + x.amount, 0))}원`
+        : "";
+    const shared = data.negativeNetShareDistributed
+      ? ` 넘는 금액은 나머지 사람${data.negativeNetShareToCorporate ? "(영리법인 유증 포함)" : ""}에게 받은 순재산의 비율로 나눠 ⑥ 간접배부를 계산했습니다.`
+      : "";
+    const clause = netShareClause(data.deathDate);
+    const basis = clause
+      ? ""
+      : `${EXEMPTION.TAXPAYER_RATIO_PRE2001}은 각자가 받았거나 받을 재산의 비율에 따라 납부한다고만 정하고, `;
     out.push({
-      key: "negative-indirect-note",
-      text: `가산 증여재산의 과세표준이 상속세 과세표준보다 커서(${INH.TAXPAYER_SHARE_RATIO}1호 가목 ${fmt(data.negativeIndirectNumerator)}원) 상속인별 배분이 비정상(음수 과세표준상당액·⑪ 등)일 수 있습니다 — 법문에 음수 처리 규정이 없어 문언대로 계산했습니다. ${INH.TAXPAYER_SHARE_RATIO} 적용 방식은 확인 필요입니다.`,
+      key: "negative-net-share-note",
+      text: `채무·공과금·장례비 등 분담이 받은 재산(사전증여 제외)보다 큰 사람의 몫(${clause ? `${clause} — ` : ""}상속인별 과세가액 상당액에서 가산한 증여재산을 뺀 금액)은 0원으로 봤습니다 — 넘는 금액: ${who}${total}.${shared} ④·*1·*2 상속인별 금액은 넘는 금액을 빼기 전이라 상속인별 합이 합계와 다릅니다. ${basis}받은 순재산이 음수일 때를 정한 규정과 직접 해석례를 찾지 못했습니다(확인 필요).`,
     });
+  }
+
+  if (data.negativeIndirectNumerator !== null) {
+    const cause = `가산 증여재산의 과세표준이 상속세 과세표준보다 커서(${INH.TAXPAYER_SHARE_RATIO}1호 가목 ${fmt(data.negativeIndirectNumerator)}원)`;
+    if (data.clampedTaxBaseShares.length > 0) {
+      const who = data.clampedTaxBaseShares.map((x) => x.label).join(" · ");
+      const over = data.clampedTaxBaseShares.reduce((s, x) => s + x.amount, 0);
+      // 산출세액 배부 분모 ≤ 0(unallocatableComputedTax)이면 나눌 비율이 없어 0 처리만 했다
+      const shared =
+        data.unallocatableComputedTax === null
+          ? `0원으로 보고, 넘는 금액 ${fmt(over)}원은 나머지 사람의 과세표준상당액 비율로 나눠 뺐습니다. 증여세액공제 한도의 비율은 100%를 넘지 않게 했습니다. 이 처리로 상속인별 증여세액공제 한도가 달라지므로 증여세액공제 합계가 음수를 그대로 둔 계산과 다를 수 있습니다.`
+          : "0원으로 보았습니다.";
+      out.push({
+        key: "negative-indirect-redistributed-note",
+        text: `${cause} 과세표준상당액이 음수가 되는 사람(${who})은 ${shared} 법문에 음수 처리 규정이 없고 직접 해석례를 찾지 못했습니다(확인 필요).`,
+      });
+    } else {
+      const mixed = data.negativeIndirectMixedSpecial
+        ? " 조특법 특례 증여가 있으면 일반 증여가 함께 있어도 문언대로 계산합니다."
+        : "";
+      const kept = data.negativeShareKeptLiteral
+        ? " 음수를 0원으로 보고 나누면 결정세액이 커지므로 그 처리를 하지 않았습니다."
+        : "";
+      out.push({
+        key: "negative-indirect-note",
+        text: `${cause} 상속인별 배분이 비정상(음수 과세표준상당액·⑪ 등)일 수 있습니다 — 법문에 음수 처리 규정이 없어 문언대로 계산했습니다.${mixed}${kept} ${INH.TAXPAYER_SHARE_RATIO} 적용 방식은 확인 필요입니다.`,
+      });
+    }
   }
 
   if (data.zeroTaxBaseGiftTaxBase !== null) {
@@ -97,12 +176,17 @@ export function buildAllocationNotices(data: SummaryTableData, finalTax: number)
   }
 
   if (data.specialCreditNonRefundable > 0) {
-    const basis = data.specialCreditBasisAdjusted
-      ? " 다만 이 금액은 상속세 산출세액에 세대생략 할증을 더하고 일반 증여세액공제를 먼저 뺀 나머지와 비교한 차액입니다 — 이 비교 기준은 법문에 직접 정해져 있지 않아 확인 필요입니다."
+    const basis = data.specialCreditBasis
+      ? ` 다만 이 금액은 ${data.specialCreditBasis}와 비교한 차액입니다 — 이 비교 기준은 법문에 직접 정해져 있지 않아 확인 필요입니다.`
       : "";
+    const inRows = data.specialCreditNonRefundableInRows;
+    const place =
+      inRows > 0
+        ? `이 중 ${fmt(inRows)}원은 상속인별 표에 특례 증여세 공제로 들어 있어 ⑮ 합계가 결정세액과 다를 수 있습니다(확인 필요).`
+        : "이 금액은 ⑬~⑮ 합계에 들어가지 않습니다.";
     out.push({
       key: "special-credit-non-refundable-note",
-      text: `조특법 특례 증여세액(창업자금·가업승계) 중 ${fmt(data.specialCreditNonRefundable)}원은 공제할 상속세가 남지 않아 공제하지 않았습니다 — 특례 증여세액 공제 규정(${specialCreditCitation(data.deathDate, "후단")})은 「공제할 증여세액이 상속세 산출세액보다 많은 경우 그 차액에 상당하는 증여세액은 환급하지 아니한다」고 정합니다. 이 금액은 ⑬~⑮ 합계에 들어가지 않습니다.${basis}`,
+      text: `조특법 특례 증여세액(창업자금·가업승계) 중 ${fmt(data.specialCreditNonRefundable)}원은 공제할 상속세 산출세액이 남지 않아 공제하지 않았습니다${data.specialCreditKeepsSurcharge ? "(세대생략 할증에서는 빼지 않습니다)" : ""} — 특례 증여세액 공제 규정(${specialCreditCitation(data.deathDate, "후단")})은 「공제할 증여세액이 상속세 산출세액보다 많은 경우 그 차액에 상당하는 증여세액은 환급하지 아니한다」고 정합니다. ${place}${basis}`,
     });
   }
 
@@ -111,7 +195,7 @@ export function buildAllocationNotices(data: SummaryTableData, finalTax: number)
       data.hasOtherCreditEcho
         ? {
             key: "unallocated-remainder-note",
-            text: `납세의무자 ⑬을 모두 0원으로 만들고도 ${fmt(data.unallocatedCreditTotal)}원이 남아 배부하지 못했습니다 — 이 금액은 ⑬~⑮ 합계에 들어가지 않습니다(확인 필요).`,
+            text: `상속인별로 뺄 수 있는 세액에서 모두 빼고도 ${fmt(data.unallocatedCreditTotal)}원이 남아 배부하지 못했습니다 — 이 금액은 ⑬~⑮ 합계에 들어가지 않습니다(확인 필요).`,
           }
         : {
             key: "unallocated-credit-note",

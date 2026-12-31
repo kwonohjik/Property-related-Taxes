@@ -176,6 +176,7 @@ export function HouseholdFactsSection({
                   confirmed={householdView.householdNoPresaleRightsConfirmed}
                   onConfirmedChange={(v) => householdOnChange({ householdNoPresaleRightsConfirmed: v })}
                   transferDate={householdView.transferDate}
+                  askRightValue // SR1225-43
                 />
               )}
             </div>

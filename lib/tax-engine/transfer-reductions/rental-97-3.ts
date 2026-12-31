@@ -449,10 +449,25 @@ export function evaluateRental973(input: Rental97EvaluationInput): Rental97Resul
   const effectiveRentalStartDate = decedentStart ?? deemedStart;
   let rentalGainRatio = 1;
   let rentalGainFraction: RentalGainFraction | undefined;
-  if (prorationEra !== "whole_gain" && effectiveRentalStartDate && input.acquisitionDate) {
+  // 토지·건물 분리 자산 — 보유 시작은 두 취득일 중 이른 날이다. 건물 취득일만 보면 「토지 매입 → 신축 즉시 임대」에서 비율이 1이 되어
+  // 임대 전 토지 양도차익까지 임대기간 분이 된다.
+  const acqTimes = [input.acquisitionDate, input.landAcquisitionDate].flatMap((d) => (d ? [d.getTime()] : []));
+  const [firstAcq, lastAcq] = [Math.min(...acqTimes), Math.max(...acqTimes)];
+  const partDatesDiffer = input.acquisitionDate !== undefined && firstAcq !== lastAcq;
+  const startTime = effectiveRentalStartDate?.getTime();
+  if (prorationEra !== "whole_gain" && partDatesDiffer && startTime !== undefined && startTime > firstAcq && startTime < lastAcq) {
+    // 한쪽 파트를 취득하기 전에 임대를 개시했다 — C(개시일 기준시가)에 아직 취득하지 않은 파트가 들어 산식이 성립하지 않는다.
+    reasons.push({
+      code: "RENTAL_START_BETWEEN_PART_ACQUISITIONS",
+      message:
+        "임대개시일이 토지 취득일과 건물 취득일 사이라 임대기간 분 양도차익 안분(조특령 §97의3⑤)의 개시일 기준시가를 정할 수 없습니다 — " +
+        "이 경우의 안분 방법을 정한 규정·해석례를 찾지 못해 특례를 적용하지 않은 금액으로 계산했습니다. 확인이 필요합니다.",
+      legalBasis: "조특령 §97의3⑤",
+    });
+  } else if (prorationEra !== "whole_gain" && effectiveRentalStartDate && input.acquisitionDate) {
     const fraction = calcRentalGainFraction({
       rentalStartDate: effectiveRentalStartDate,
-      acquisitionDate: input.acquisitionDate,
+      acquisitionDate: new Date(firstAcq),
       // 조특령 §97의3⑤ — 분자의 감수 C = 실제 임대기간 **개시일**의 기준시가
       numeratorBase: "rental_start",
       rentalContinuesToTransfer: input.rentalContinuesToTransfer !== false,
@@ -468,7 +483,8 @@ export function evaluateRental973(input: Rental97EvaluationInput): Rental97Resul
           ? "양도 전에 임대를 종료해 임대기간 분 양도차익 안분(조특령 §97의3⑤)이 필요하지만 취득시·임대 종료시·양도시 기준시가가 모두 입력되지 않았습니다. " +
             "피상속인 임대기간을 합산하면 임대기간 개시일이 취득일(상속개시일) 전이라 개시일 기준시가 대신 취득시 기준시가를 씁니다. 자동 안분은 수행하지 않습니다."
           : "임대개시일(임대사업자 등록일·세무서 사업자등록일·실제 임대일 중 늦은 날)이 취득일보다 늦거나 양도 전에 임대를 종료해 " +
-            "임대기간 분 양도차익 안분(조특령 §97의3⑤)이 필요하지만 취득시·임대개시시·양도시 기준시가가 모두 입력되지 않았습니다. 자동 안분은 수행하지 않습니다.",
+            "임대기간 분 양도차익 안분(조특령 §97의3⑤)이 필요하지만 취득시·임대개시시·양도시 기준시가가 모두 입력되지 않았습니다. 자동 안분은 수행하지 않습니다." +
+            (partDatesDiffer ? " 토지·건물 취득일이 다르면 취득시 기준시가는 감면 카드에 각 취득일 기준시가의 합계로 입력합니다." : ""),
         legalBasis: "조특령 §97의3⑤",
       });
     } else {
@@ -497,6 +513,7 @@ export function evaluateRental973(input: Rental97EvaluationInput): Rental97Resul
     rentalGainFraction,
     eligibleRentalYears,
     prorationEra,
+    ...(partDatesDiffer && rentalGainRatio < 1 ? { splitProrationAssumed: true } : {}),
     ...(rentalPeriod973 ? { rentalPeriod973 } : {}),
     ...(autoCancelDeemed973 ? { autoCancelDeemed973 } : {}),
     ...(conversion?.deemedStartDate

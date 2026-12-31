@@ -32,7 +32,9 @@ import type { InstallmentSplitResult } from "./credits/installment-split";
 import {
   calcInheritanceGiftFilingPenalty,
   calcInheritanceGiftLatePayment,
+  inheritanceGiftPenaltyNotices,
 } from "./inheritance-gift-penalty";
+import type { FilingPenaltyEra } from "./inheritance-gift-penalty-era";
 import type {
   InheritanceGiftLatePaymentResult,
   InheritanceGiftPenaltyInput,
@@ -245,6 +247,8 @@ export interface GiftPenaltyAssessment {
   latePaymentResult?: InheritanceGiftLatePaymentResult;
   /** 병존일 때만 — 스트림별 몫 */
   shares?: GiftPenaltyStreamShare[];
+  /** 가산세 확인 필요 고지 — 두 엔진 경로가 결과 경고에 싣는다 */
+  notices: string[];
   /** 분납(합계 기준 — 병존이면 명의신탁 몫 제외) */
   installmentSplit: InstallmentSplitResult;
   /** (52) 분납 합계 = 합계 기준 분납 + 명의신탁 몫 분납 */
@@ -271,6 +275,8 @@ export function assessGiftPenaltyAndSplit(args: {
   taxes: GiftStreamTaxes;
   combinedFinalTax: number;
   input: GiftStreamGateFacts;
+  /** 일반 스트림의 2015.6.30. 이전분 가산세 산정 재료 — 일반 스트림만 있을 때 쓴다 */
+  ordinaryEraTaxes?: FilingPenaltyEra["taxes"];
 }): GiftPenaltyAssessment {
   const { taxes, combinedFinalTax, input } = args;
   const fp: InheritanceGiftPenaltyInput = input.filingPenalty
@@ -290,7 +296,11 @@ export function assessGiftPenaltyAndSplit(args: {
     });
 
   if (!coexisting) {
-    const filingResult = calcInheritanceGiftFilingPenalty(combinedFinalTax, fp);
+    const filingResult = calcInheritanceGiftFilingPenalty(combinedFinalTax, fp, {
+      baseDate: input.giftDate,
+      taxKind: "gift",
+      ...(keys[0] === "ordinary" ? { taxes: args.ordinaryEraTaxes } : {}),
+    });
     const latePaymentResult = calcInheritanceGiftLatePayment(fp);
     const installmentSplit = splitOf(combinedFinalTax);
     return {
@@ -300,6 +310,7 @@ export function assessGiftPenaltyAndSplit(args: {
       totalPenalty: filingResult.filingPenalty + latePaymentResult.penalty,
       filingResult,
       latePaymentResult,
+      notices: inheritanceGiftPenaltyNotices(filingResult, latePaymentResult),
       installmentSplit,
       cashDeferred: installmentSplit.splitAmount,
     };
@@ -312,7 +323,7 @@ export function assessGiftPenaltyAndSplit(args: {
   const nomineeTax = taxes.nominee_trust;
   const shares: GiftPenaltyStreamShare[] = keys.map((key) => {
     const finalTax = taxes[key] as number;
-    const filing = calcInheritanceGiftFilingPenalty(finalTax, fp);
+    const filing = calcInheritanceGiftFilingPenalty(finalTax, fp, { baseDate: input.giftDate, taxKind: "gift" });
     return {
       key,
       label: GIFT_PENALTY_STREAM_LABELS[key],
@@ -340,6 +351,8 @@ export function assessGiftPenaltyAndSplit(args: {
     filingPenalty,
     latePaymentPenalty: 0,
     totalPenalty: filingPenalty,
+    // 서식별 고지는 같은 신고일에서 나온 같은 문구다 — 한 번만
+    notices: [...new Set(shares.flatMap((x) => inheritanceGiftPenaltyNotices(x.filingPenaltyDetail, undefined)))],
     shares,
     installmentSplit: mainSplit,
     cashDeferred,

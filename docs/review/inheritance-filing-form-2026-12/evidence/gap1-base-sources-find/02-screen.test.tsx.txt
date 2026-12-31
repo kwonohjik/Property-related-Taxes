@@ -1,0 +1,80 @@
+import { afterEach, beforeEach, describe, it, vi } from "vitest";
+import { useState } from "react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), back: vi.fn() }), usePathname: () => "/", useSearchParams: () => new URLSearchParams() }));
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(false) }));
+vi.mock("@react-pdf/renderer", async (orig) => ({ ...(await orig<object>()), PDFDownloadLink: () => null }));
+import { CHILD, SPOUSE, calc, cash, cells, gotoStep, installFetch, land, mount, sent, stepError } from "./harness";
+import { Step1, Step3 } from "@/components/calc/inheritance/steps";
+import { INITIAL_FORM } from "@/components/calc/inheritance/shared";
+/* eslint-disable @typescript-eslint/no-explicit-any */
+beforeEach(() => { installFetch(); sessionStorage.clear(); });
+afterEach(cleanup);
+const ctx = (t: string, re: RegExp, n = 40) => [...t.matchAll(re)].map((m) => t.slice(Math.max(0, m.index! - n), m.index! + m[0].length + n).replace(/\s+/g, " "));
+const base = { deathDate: "2026-03-05", decedentName: "홍길동", decedentResidentNumber: "400505-1234567" };
+const G = { id: "g", relation: "legatee", name: "손자", birthDate: "1998-01-01", residentNumber: "980101-1111111", gender: "male", isGenerationSkipBeneficiary: true };
+
+describe("화면 문구", () => {
+  it("비거주자 1~4단계 화면", async () => {
+    mount({ ...base, decedentType: "non_resident", heirs: [SPOUSE, CHILD] as never, estateItems: [land(4e9)], priorGifts: [{ giftDate: "2022-05-01", giftAmount: 5e8, giftTaxPaid: 8e7, doneeId: "c", isHeir: true, beneficiaryType: "heir", doneeRelation: "lineal_descendant" }] as never });
+    for (const s of [/피상속인|기본/, /상속재산/, /비과세|채무/, /사전증여/, /공제·세액공제/]) {
+      try { await gotoStep(s); } catch (e) { console.log(String(s), String(e)); continue; }
+      const t = document.body.textContent ?? "";
+      console.log(`[비거주자 ${s}] 국내=${JSON.stringify(ctx(t, /국내/g))} 국외=${JSON.stringify(ctx(t, /국외|외국/g))} 비거주자=${JSON.stringify(ctx(t, /비거주자/g))} 모두입력=${JSON.stringify(ctx(t, /모두 입력하세요/g))}`);
+    }
+  }, 60000);
+  it("비거주자 결과 화면", async () => {
+    await calc({ ...base, decedentType: "non_resident", heirs: [SPOUSE, CHILD] as never, estateItems: [land(4e9), { id: "us", category: "real_estate_apartment", name: "미국 주택", marketValue: 1e9 } as never], priorGifts: [{ giftDate: "2022-05-01", giftAmount: 5e8, giftTaxPaid: 8e7, doneeId: "c", isHeir: true, beneficiaryType: "heir", doneeRelation: "lineal_descendant" }] as never });
+    const t = document.body.textContent ?? "";
+    console.log("오류", stepError(), "⑱", cells()["⑱"], "㊶", cells()["㊶"]);
+    console.log("결과 국내:", JSON.stringify(ctx(t, /국내/g)), "\n국외:", JSON.stringify(ctx(t, /국외/g)), "\n비거주자:", JSON.stringify(ctx(t, /비거주자/g)), "\n주의 사항:", document.querySelector("[data-testid='inheritance-warnings']")?.textContent ?? "없음");
+    console.log("항목 주석:", ctx(t, /신고서 항목 주석/g, 700).slice(0, 1));
+  }, 60000);
+  it("보험금 자산 카드 + 추가 패널", () => {
+    function App() {
+      const [f, setF] = useState<any>({ ...INITIAL_FORM, ...base, heirs: [SPOUSE, CHILD], estateItems: [{ id: "ins", category: "cash", name: "사망보험금", marketValue: 1e9, deemedCategory: "insurance" }] });
+      return <Step1 form={f} set={(p: any) => setF((x: any) => ({ ...x, ...p }))} />;
+    }
+    render(<App />);
+    fireEvent.click(screen.getByTestId("estate-add-header-estate"));
+    fireEvent.click(screen.getAllByText("보험금 (§8)")[0]);
+    let t = document.body.textContent ?? "";
+    console.log("추가 패널 보험 문구:", JSON.stringify(ctx(t, /§8/g, 60)));
+    const row = screen.getAllByText(/사망보험금/)[0]; fireEvent.click(row);
+    t = document.body.textContent ?? "";
+    console.log("카드 편집창 보험:", JSON.stringify(ctx(t, /보험/g, 50)), "| 보험료:", JSON.stringify(ctx(t, /보험료|납입|부담한/g, 50)));
+    for (const b of screen.getAllByRole("button")) if (/세부|펼치기|고급|간주/.test(b.textContent ?? "")) { try { fireEvent.click(b); } catch { /* 무시 */ } }
+    t = document.body.textContent ?? "";
+    console.log("펼친 뒤 보험:", JSON.stringify([...new Set(ctx(t, /보험/g, 60))]), "| 보험료:", JSON.stringify(ctx(t, /보험료|납입|부담한/g, 50)), "| §4:", JSON.stringify(ctx(t, /상증령 §4/g)));
+  });
+  it("사전증여 직접 입력 창", () => {
+    function App() {
+      const [f, setF] = useState<any>({ ...INITIAL_FORM, ...base, decedentType: "non_resident", heirs: [SPOUSE, CHILD] });
+      return <Step3 form={f} set={(p: any) => setF((x: any) => ({ ...x, ...p }))} />;
+    }
+    render(<App />);
+    fireEvent.click(screen.getByText(/사전증여 추가/));
+    fireEvent.change(screen.getByTestId("gift-donee-select"), { target: { value: "c" } });
+    const t = document.body.textContent ?? "";
+    console.log("합산배제:", JSON.stringify(ctx(t, /합산배제|§13③|명의신탁|전환사채|상장/g)), "| 불산입:", JSON.stringify(ctx(t, /불산입/g, 80)), "| 납부유예:", JSON.stringify(ctx(t, /납부유예|30의7/g)), "| 국내:", JSON.stringify(ctx(t, /국내/g)), "| 특례 선택지:", JSON.stringify(ctx(t, /창업자금 §30의5/g)));
+  });
+  it("세대생략 수유자 — 1단계 문구와 자녀 있음·비움 결과", async () => {
+    mount({ ...base, heirs: [CHILD, G] as never, estateItems: [cash(2e9)] });
+    let t = document.body.textContent ?? "";
+    console.log("1단계 법정상속분:", JSON.stringify(ctx(t, /법정상속분/g, 80)));
+    cleanup(); sessionStorage.clear();
+    await calc({ ...base, heirs: [CHILD, G] as never, estateItems: [cash(2e9)] });
+    t = document.body.textContent ?? "";
+    console.log("자녀+손자 비움: 오류", stepError(), "㉔", cells()["㉔"], "㊶", cells()["㊶"], "| 세대생략 문맥:", JSON.stringify(ctx(t, /세대생략|§27/g, 60).slice(0, 12)), "| 미입력:", JSON.stringify(ctx(t, /협의분할 미입력|미입력/g, 80)));
+  }, 60000);
+  it("세대생략 수유자만·비움 결과", async () => {
+    await calc({ ...base, heirs: [G] as never, estateItems: [cash(2e9)] });
+    const t = document.body.textContent ?? "";
+    console.log("손자만 비움: 오류", stepError(), "HTTP", sent[0]?.status, "①", cells()["①"], "⑲", cells()["⑲"], "㉔", cells()["㉔"], "㊶", cells()["㊶"], "| 세대생략:", JSON.stringify(ctx(t, /세대생략|§27/g, 60).slice(0, 12)), "| 미입력:", JSON.stringify(ctx(t, /협의분할|법정상속분/g, 80)), "| 주의:", document.querySelector("[data-testid='inheritance-warnings']")?.textContent ?? "없음");
+  }, 60000);
+  it("배우자 배분 0", async () => {
+    await calc({ ...base, heirs: [SPOUSE, CHILD] as never, estateItems: [land(5e9, { heirAllocations: [{ heirId: "c", amount: 5e9 }] })] });
+    const t = document.body.textContent ?? "";
+    console.log("배우자 0: ①", cells()["①"], "②", cells()["②"], "⑤", cells()["⑤"], "㊶", cells()["㊶"], "| 신고인 문맥:", JSON.stringify(ctx(t, /대표상속인|실제 신고인|신고인/g, 50)));
+  }, 60000);
+});

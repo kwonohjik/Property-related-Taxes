@@ -1,0 +1,39 @@
+import { it, vi, beforeEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/db/tax-rates")>()), preloadTaxRates: vi.fn() }));
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { MIXED, PLOT, form, issues, call, one, agg, allWarn, logger, type J } from "./__probe_vB9r_lib";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+const log = logger("b_red");
+const deepWarn = (x: J) => { const out: string[] = []; const walk = (v: J, k: string) => { if (!v || typeof v !== "object") return; if (Array.isArray(v)) { if (/warning|notice/i.test(k)) v.forEach((s) => typeof s === "string" && out.push(s)); v.forEach((e) => walk(e, k)); return; } for (const kk of Object.keys(v)) walk(v[kk], kk); }; walk(x.data, ""); return [...new Set(out)]; };
+it("C3-01 현실 금액(위기취득 아님) 9호 + 전체 warnings 탐색", async () => {
+  // 양도 2.6억·취득 1.1억(2016), 건물 전체 기준시가 9,800만 = 6,300만 + 상가건물 1,100만 + 24만×100㎡
+  const a = { acquisitionDate: "2016-09-05", fixedAcquisitionPrice: "110000000", actualSalePrice: "260000000", mixedTransferHousingPrice: "63000000", mixedTransferCommercialBuildingPrice: "11000000", mixedTransferLandPricePerSqm: "240000", mixedAcqHousingPrice: "40000000", mixedAcqCommercialBuildingPrice: "8000000", mixedAcqLandPricePerSqm: "150000" };
+  const se = { sellingHouseExclusion: { redevelopmentZoneAnswer: "no" } };
+  const s = form({ assets: [MIXED(a)], f: se }); const rs = await call(s); log(`[single] iss=${JSON.stringify(issues(s))} ${one(rs)}`);
+  const b = form({ assets: [MIXED(a), PLOT(2)], f: se }); const rb = await call(b); log(`[+land] iss=${JSON.stringify(issues(b))} ${agg(rb)}\n  deepWarn(기준시가|소형|1억|미입력)=${JSON.stringify(deepWarn(rb).filter((w) => /기준시가|소형|1억|미입력/.test(w)).map((w) => w.slice(0, 220)))}\n  dataKeys=${Object.keys(rb.data)} aggKeys=${Object.keys(rb.data.aggregated ?? {})}`);
+  const sh = form({ assets: [MIXED({ ...a, ownershipNumerator: "1", ownershipDenominator: "2" }), { ...MIXED({ ...a, ownershipNumerator: "1", ownershipDenominator: "2" }), assetId: "asset-b" }], f: { ...se, contractTotalPrice: "260000000" } }); const rsh = await call(sh);
+  log(`[share 1/2+1/2] iss=${JSON.stringify(issues(sh))} ${agg(rsh)}\n  deepWarn=${JSON.stringify(deepWarn(rsh).filter((w) => /기준시가|소형|1억|미입력/.test(w)).map((w) => w.slice(0, 220)))}`);
+}, 50000);
+it("C3-01 1호 — 청주(가액기준) 2022-04-01", async () => {
+  const cj = { addressJibun: "충청북도 청주시 상당구 용암동 1", regionCode: "4311111300", mixedIsMetropolitanArea: false, acquisitionDate: "2016-09-05" };
+  for (const [lab, x] of [["whole 2.8eok", { mixedTransferHousingPrice: "200000000", mixedTransferCommercialBuildingPrice: "30000000", mixedTransferLandPricePerSqm: "500000" }], ["whole 3.3eok", { mixedTransferHousingPrice: "250000000", mixedTransferCommercialBuildingPrice: "30000000", mixedTransferLandPricePerSqm: "500000" }]] as [string, J][]) {
+    const f = { transferDate: "2022-04-01" };
+    const s = form({ assets: [MIXED({ ...cj, ...x })], f }); const rs = await call(s); log(`[1ho ${lab} single] iss=${JSON.stringify(issues(s))} ${one(rs)} W=${JSON.stringify(allWarn(rs).filter((w) => /기준시가|3억/.test(w)).map((w) => w.slice(0, 200)))}`);
+    const b = form({ assets: [MIXED({ ...cj, ...x }), PLOT(2)], f }); const rb = await call(b); log(`[1ho ${lab} +land] iss=${JSON.stringify(issues(b))} ${agg(rb)}\n  deepWarn=${JSON.stringify(deepWarn(rb).filter((w) => /기준시가|3억|미입력/.test(w)).map((w) => w.slice(0, 220)))}`);
+  }
+}, 50000);
+it("C3-02 §99의3 — 용인 2003-05 계약, 건물 전체 14억", async () => {
+  const red = { type: "new_99_3", contractDate993: "2003-05-10", acquisitionType993: "from_builder", firstContract993: "yes", region993: "outside_speculation", standardPriceAtAcquisition993: "150000000", standardPriceAt5Years: "260000000", standardPriceAtTransfer993: "500000000", exclusiveAreaSqm993: "84", isRecontractExcluded993: false, recontractUnavoidableCause993: false, isRedevelopedNewHouse993: false, previousHouseStdPrice993: "", isResident993: true, isHousingConstructionBusiness993: false, hasOccupancyAtContract: false };
+  const base = { addressJibun: "경기도 용인시 수지구 풍덕천동 1", regionCode: "4146510100", acquisitionDate: "2004-02-10" };
+  for (const [lab, ar] of [["house>shop", {}], ["house<=shop", { residentialFloorArea: "90", nonResidentialFloorArea: "180" }]] as [string, J][]) for (const sale of ["1150000000", "1400000000", "2200000000"]) for (const withRed of [true, false]) {
+    const a = MIXED({ ...base, ...ar, actualSalePrice: sale, reductions: withRed ? [red] : [] });
+    const s = form({ assets: [a] }); const rs = await call(s);
+    log(`[${lab} ${sale} red=${withRed} single] iss=${JSON.stringify(issues(s))} ${one(rs)} housingT=${rs.r?.apportionment?.housingTransferPrice} W=${JSON.stringify(allWarn(rs).filter((w) => /고가|99의3|감면/.test(w)).map((w) => w.slice(0, 150)))}`);
+    const b = form({ assets: [a, PLOT(2)] }); const rb = await call(b);
+    log(`[${lab} ${sale} red=${withRed} +land] iss=${JSON.stringify(issues(b))} ${agg(rb)}\n  deepWarn=${JSON.stringify(deepWarn(rb).filter((w) => /고가/.test(w)).map((w) => w.slice(0, 160)))}`);
+    if (!(withRed && sale === "1400000000")) continue;
+    const sh = form({ assets: [{ ...a, ownershipNumerator: "3", ownershipDenominator: "4" }, { ...a, ownershipNumerator: "1", ownershipDenominator: "4", assetId: "asset-b" }], f: { contractTotalPrice: sale } }); const rsh = await call(sh);
+    log(`[${lab} ${sale} share 3/4+1/4] iss=${JSON.stringify(issues(sh))} ${agg(rsh)}`);
+  }
+}, 55000);

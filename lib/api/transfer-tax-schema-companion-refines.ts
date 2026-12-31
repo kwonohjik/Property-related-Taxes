@@ -21,6 +21,12 @@ import { refineGbValuationPresent } from "./transfer-tax-schema-required-refines
 import { bgActualAcquisitionMissing } from "./transfer-tax-schema-collateral-win";
 import { appurtenantCardsZoneMessage } from "@/lib/calc/appurtenant-card-zone-pending";
 import { appurtenantCardsZoneShortfall } from "@/lib/calc/appurtenant-card-zone-pending";
+import { appurtenantCardsFootprintMissing } from "@/lib/calc/appurtenant-card-zone-pending";
+import { appurtenantCardsFootprintMessage } from "@/lib/calc/appurtenant-card-zone-pending";
+import { landFirstHouseAppurtenantMessage } from "@/lib/calc/reverse-appurtenant-house";
+import { landFirstHouseAppurtenantWire } from "./reverse-appurtenant-wire";
+import { mixedUseAppurtenantCardWire } from "./reverse-appurtenant-wire";
+import { mixedUseAppurtenantCardMessage } from "@/lib/calc/reverse-appurtenant-house";
 
 type CompanionAsset = z.infer<typeof companionAssetSchema>;
 
@@ -439,7 +445,8 @@ export function refineAppurtenantCardsZone(
   companions: ReadonlyArray<{ assetKind?: string; landNature?: string; areaM2?: number }>,
   ctx: z.RefinementCtx,
 ): void {
-  if (data.propertyType !== "housing" || data.appurtenantLandZone !== undefined || data.isUrbanArea !== undefined) return;
+  // SR1225-28 — 재개발 완공 아파트도 주택 카드다
+  if ((data.propertyType !== "housing" && data.propertyType !== "redevelopment_apt") || data.appurtenantLandZone !== undefined || data.isUrbanArea !== undefined) return;
   const shortfall = appurtenantCardsZoneShortfall({
     footprintM2: data.buildingFootprintArea ?? 0,
     houseLandAreaM2: data.selfOwns !== "building_only" ? data.acquisitionArea : undefined,
@@ -449,4 +456,43 @@ export function refineAppurtenantCardsZone(
     ),
   });
   if (shortfall) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["appurtenantLandZone"], message: appurtenantCardsZoneMessage("", shortfall) });
+}
+
+/**
+ * SR1225-05 ⑫ — 주 자산 주택 + 함께 양도 부수토지 카드인데 건물 정착면적이 없으면 거부한다. ⑧ `appurtenantCardsFootprintError`와 같은 술어
+ * (`appurtenantCardsFootprintMissing`). 비면 route가 짝 주택 정보를 만들지 않아 카드가 1세대1주택 단위·중과 판정에서 조용히 빠진다.
+ */
+export function refineAppurtenantCardsFootprint(
+  data: { propertyType?: string; buildingFootprintArea?: number },
+  companions: ReadonlyArray<{ assetKind?: string; landNature?: string }>,
+  ctx: z.RefinementCtx,
+): void {
+  if (data.propertyType !== "housing" && data.propertyType !== "redevelopment_apt") return; // SR1225-28 — 재개발 완공 아파트 포함
+  const missing = appurtenantCardsFootprintMissing({
+    footprintM2: data.buildingFootprintArea ?? 0,
+    appurtenantCardCount: companions.filter((c) => c.assetKind === "land" && c.landNature === "appurtenant_to_housing").length,
+  });
+  if (missing) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["buildingFootprintArea"], message: appurtenantCardsFootprintMessage("") });
+}
+
+/** SR1225-05 추가 결정 7 ⑫ — 주택 + 부수토지 묶음에서 토지가 첫 자산이면 거부한다(⑧ `landFirstHouseAppurtenantBundle`과 같은 구성 · G1 역방향 제외). */
+export function refineLandFirstHouseAppurtenant(
+  data: { propertyType?: string; landNature?: string; buildingFootprintArea?: number },
+  companions: ReadonlyArray<{ assetKind?: string; landNature?: string; acquisitionDate?: unknown; buildingFootprintArea?: number }>,
+  ctx: z.RefinementCtx,
+): void {
+  if (landFirstHouseAppurtenantWire(data, companions)) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["landNature"], message: landFirstHouseAppurtenantMessage("") });
+  }
+}
+
+/** SR1225-28 ⑫(Q-14) — 겸용주택 + 따로 넣은 주택부수토지는 거부한다(⑧ `mixedUseAppurtenantCardBundle`과 같은 구성). */
+export function refineMixedUseAppurtenantCard(
+  data: { propertyType?: string; landNature?: string },
+  companions: ReadonlyArray<{ assetKind?: string; landNature?: string }>,
+  ctx: z.RefinementCtx,
+): void {
+  if (mixedUseAppurtenantCardWire(data, companions)) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["landNature"], message: mixedUseAppurtenantCardMessage("") });
+  }
 }

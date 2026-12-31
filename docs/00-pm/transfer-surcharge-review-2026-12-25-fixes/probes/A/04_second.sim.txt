@@ -1,0 +1,165 @@
+
+## SR-44 분양권 2024-01-01 → 완공 2026-06-01
+   ⑧ [] | ["rentalHousingException.phrp154_10Answer:장기임대주택 특례(소득세법 시행령 §154⑩): 이 주택을 임대주택으로 등록했거나 어린이집으로 운영한 적이 있고, 보유하는 동안 다른 거주주택을 §155⑳의 요건을 갖춘 상태로 양도한 적이 있는지("]
+   계산기 n=2 t=multi_house_2 app=undefined sus=false cr=- xr=[] exc=["p:low_price_local_300"] ex=false calc=1037435000 tot=1141178500
+      W:주택 c: 취득 전 보유한 동일 시·군·구 주택이 있어 인구감소지역 세컨드홈 특례를 적용하지 않습니다(소령 §167의3①12 다·라목 2호).
+   메뉴 n=2 t=multi_house_2 app=true sus=false xr=[] exc=["p:low_price_local_300"]
+
+## SR-44 승계 입주권 2024-01-01
+   ⑧ [] | ["rentalHousingException.phrp154_10Answer:장기임대주택 특례(소득세법 시행령 §154⑩): 이 주택을 임대주택으로 등록했거나 어린이집으로 운영한 적이 있고, 보유하는 동안 다른 거주주택을 §155⑳의 요건을 갖춘 상태로 양도한 적이 있는지("]
+   계산기 n=2 t=multi_house_2 app=undefined sus=false cr=- xr=[] exc=["p:low_price_local_300"] ex=false calc=1037435000 tot=1141178500
+      W:주택 c: 취득 전 보유한 동일 시·군·구 주택이 있어 인구감소지역 세컨드홈 특례를 적용하지 않습니다(소령 §167의3①12 다·라목 2호).
+   메뉴 n=2 t=multi_house_2 app=true sus=false xr=[] exc=["p:low_price_local_300"]
+
+## SR-44 원조합원 기존주택 2010-01-01
+   ⑧ [] | ["rentalHousingException.phrp154_10Answer:장기임대주택 특례(소득세법 시행령 §154⑩): 이 주택을 임대주택으로 등록했거나 어린이집으로 운영한 적이 있고, 보유하는 동안 다른 거주주택을 §155⑳의 요건을 갖춘 상태로 양도한 적이 있는지("]
+   계산기 n=2 t=multi_house_2 app=undefined sus=false cr=- xr=[] exc=["p:low_price_local_300"] ex=false calc=1037435000 tot=1141178500
+      W:조특법 §71의2①(인구감소지역주택을 소유주택이 아닌 것으로 봄) 후보가 있으나 적용하지 않았습니다 — 인구감소지역주택을 취득할 당시 1채(또는 1개)만 보유했는지 모르거나 답하지 않았습니다. 인구감소지역주택을 증여로 취득했는지 모르거나 답하지 않았습니다. 다른 주택 수 제외·일시적 2주택 등 다른 특례와 겹쳐야만 1세대1주택이 되는 경우에 이 특례를 함께 적용할 수 있는지 밝힌 국세청 해석(2026.6.11
+      W:주택 c: 취득 전 보유한 동일 시·군·구 주택이 있어 인구감소지역 세컨드홈 특례를 적용하지 않습니다(소령 §167의3①12 다·라목 2호).
+   메뉴 n=2 t=multi_house_2 app=true sus=false xr=[] exc=["p:low_price_local_300"]
+
+## SR-44 분양권 취득일이 후보 뒤(2026-04-01)
+   ⑧ [] | ["rentalHousingException.phrp154_10Answer:장기임대주택 특례(소득세법 시행령 §154⑩): 이 주택을 임대주택으로 등록했거나 어린이집으로 운영한 적이 있고, 보유하는 동안 다른 거주주택을 §155⑳의 요건을 갖춘 상태로 양도한 적이 있는지("]
+   계산기 n=1 t=undefined app=undefined sus=false cr=- xr=[] exc=["c:population_decline_second_home","p:low_price_local_300"] ex=false calc=529635000 tot=582598500
+      W:
+   메뉴 n=1 t=none app=false sus=false xr=[] exc=["c:population_decline_second_home","p:low_price_local_300"]
+
+## SR-44 대조 일반 취득 2024-01-01
+   ⑧ [] | ["rentalHousingException.phrp154_10Answer:장기임대주택 특례(소득세법 시행령 §154⑩): 이 주택을 임대주택으로 등록했거나 어린이집으로 운영한 적이 있고, 보유하는 동안 다른 거주주택을 §155⑳의 요건을 갖춘 상태로 양도한 적이 있는지("]
+   계산기 n=2 t=multi_house_2 app=undefined sus=false cr=- xr=[] exc=["p:low_price_local_300"] ex=false calc=1037435000 tot=1141178500
+      W:주택 c: 취득 전 보유한 동일 시·군·구 주택이 있어 인구감소지역 세컨드홈 특례를 적용하지 않습니다(소령 §167의3①12 다·라목 2호).
+   메뉴 n=2 t=multi_house_2 app=true sus=false xr=[] exc=["p:low_price_local_300"]
+
+## SR-44 경위 모름
+   ⑧ [] | ["rentalHousingException.phrp154_10Answer:장기임대주택 특례(소득세법 시행령 §154⑩): 이 주택을 임대주택으로 등록했거나 어린이집으로 운영한 적이 있고, 보유하는 동안 다른 거주주택을 §155⑳의 요건을 갖춘 상태로 양도한 적이 있는지("]
+   계산기 n=1 t=undefined app=undefined sus=false cr=- xr=[] exc=["c:population_decline_second_home","p:low_price_local_300"] ex=false calc=529635000 tot=582598500
+      W:주택 c: SR44 권리 취득일 미확인 — 확인 필요
+   메뉴 n=1 t=none app=false sus=false xr=[] exc=["c:population_decline_second_home","p:low_price_local_300"]
+
+## SR-44 일반 취득 2026-06-01
+   ⑧ [] | ["rentalHousingException.phrp154_10Answer:장기임대주택 특례(소득세법 시행령 §154⑩): 이 주택을 임대주택으로 등록했거나 어린이집으로 운영한 적이 있고, 보유하는 동안 다른 거주주택을 §155⑳의 요건을 갖춘 상태로 양도한 적이 있는지("]
+   계산기 n=1 t=undefined app=undefined sus=false cr=- xr=[] exc=["c:population_decline_second_home","p:low_price_local_300"] ex=false calc=529635000 tot=582598500
+      W:
+   메뉴 n=1 t=none app=false sus=false xr=[] exc=["c:population_decline_second_home","p:low_price_local_300"]
+
+## SR-98 같은 날
+   ⑧ [] | ["rentalHousingException.phrp154_10Answer:장기임대주택 특례(소득세법 시행령 §154⑩): 이 주택을 임대주택으로 등록했거나 어린이집으로 운영한 적이 있고, 보유하는 동안 다른 거주주택을 §155⑳의 요건을 갖춘 상태로 양도한 적이 있는지("]
+   계산기 n=3 t=multi_house_3plus app=undefined sus=false cr=- xr=[] exc=[] ex=false calc=1207185000 tot=1327903500
+      W:주택 c: SR98 같은 날 취득 — 취득 전 보유 여부 확인 필요
+      W:주택 p: SR98 같은 날 취득 — 취득 전 보유 여부 확인 필요
+   메뉴 n=3 t=multi_house_3plus app=true sus=false xr=[] exc=[]
+
+## SR-98 다음 날
+   ⑧ [] | ["rentalHousingException.phrp154_10Answer:장기임대주택 특례(소득세법 시행령 §154⑩): 이 주택을 임대주택으로 등록했거나 어린이집으로 운영한 적이 있고, 보유하는 동안 다른 거주주택을 §155⑳의 요건을 갖춘 상태로 양도한 적이 있는지("]
+   계산기 n=2 t=multi_house_2 app=undefined sus=false cr=- xr=[] exc=["c:population_decline_second_home"] ex=false calc=1037435000 tot=1141178500
+      W:주택 p: 취득 전 보유한 동일 시·군·구 주택이 있어 인구감소지역 세컨드홈 특례를 적용하지 않습니다(소령 §167의3①12 다·라목 2호).
+   메뉴 n=2 t=multi_house_2 app=true sus=false xr=[] exc=["c:population_decline_second_home"]
+
+## SR-137 주소 둘 다
+   ⑧ [] | ["rentalHousingException.phrp154_10Answer:장기임대주택 특례(소득세법 시행령 §154⑩): 이 주택을 임대주택으로 등록했거나 어린이집으로 운영한 적이 있고, 보유하는 동안 다른 거주주택을 §155⑳의 요건을 갖춘 상태로 양도한 적이 있는지("]
+   계산기 n=3 t=multi_house_3plus app=undefined sus=false cr=- xr=[] exc=[] ex=false calc=1207185000 tot=1327903500
+      W:주택 c: 취득 전 보유한 동일 시·군·구 주택이 있어 인구감소지역 세컨드홈 특례를 적용하지 않습니다(소령 §167의3①12 다·라목 2호).
+   메뉴 n=3 t=multi_house_3plus app=true sus=false xr=[] exc=[]
+
+## SR-137 후보 주소 없음
+   ⑧ [] | ["rentalHousingException.phrp154_10Answer:장기임대주택 특례(소득세법 시행령 §154⑩): 이 주택을 임대주택으로 등록했거나 어린이집으로 운영한 적이 있고, 보유하는 동안 다른 거주주택을 §155⑳의 요건을 갖춘 상태로 양도한 적이 있는지("]
+   계산기 n=3 t=multi_house_3plus app=undefined sus=false cr=- xr=[] exc=[] ex=false calc=1207185000 tot=1327903500
+      W:주택 c: SR137 비교할 주소가 없어 특례 미적용 — 확인 필요
+   메뉴 n=3 t=multi_house_3plus app=true sus=false xr=[] exc=[]
+
+## SR-137 비교 주택 주소 없음(가액기준)
+   ⑧ [] | ["rentalHousingException.phrp154_10Answer:장기임대주택 특례(소득세법 시행령 §154⑩): 이 주택을 임대주택으로 등록했거나 어린이집으로 운영한 적이 있고, 보유하는 동안 다른 거주주택을 §155⑳의 요건을 갖춘 상태로 양도한 적이 있는지("]
+   계산기 n=3 t=multi_house_3plus app=undefined sus=false cr=- xr=[] exc=[] ex=false calc=1207185000 tot=1327903500
+      W:주택 c: SR137 비교할 주소가 없어 특례 미적용 — 확인 필요
+   메뉴 n=3 t=multi_house_3plus app=true sus=false xr=[] exc=[]
+
+## SR-137 비교 주택 주소 없음(지역기준)
+   ⑧ [] | ["rentalHousingException.phrp154_10Answer:장기임대주택 특례(소득세법 시행령 §154⑩): 이 주택을 임대주택으로 등록했거나 어린이집으로 운영한 적이 있고, 보유하는 동안 다른 거주주택을 §155⑳의 요건을 갖춘 상태로 양도한 적이 있는지("]
+   계산기 n=2 t=multi_house_2 app=undefined sus=false cr=- xr=[] exc=["c:population_decline_second_home"] ex=false calc=1037435000 tot=1141178500
+      W:
+   메뉴 n=2 t=multi_house_2 app=true sus=false xr=[] exc=["c:population_decline_second_home"]
+
+## SR-137 비교 주택 1.9억·주소 없음
+   ⑧ [] | ["rentalHousingException.phrp154_10Answer:장기임대주택 특례(소득세법 시행령 §154⑩): 이 주택을 임대주택으로 등록했거나 어린이집으로 운영한 적이 있고, 보유하는 동안 다른 거주주택을 §155⑳의 요건을 갖춘 상태로 양도한 적이 있는지("]
+   계산기 n=2 t=multi_house_2 app=undefined sus=false cr=- xr=[] exc=["p:low_price_non_capital"] ex=false calc=1037435000 tot=1141178500
+      W:주택 c: SR137 비교할 주소가 없어 특례 미적용 — 확인 필요
+   메뉴 n=2 t=multi_house_2 app=true sus=false xr=[] exc=["p:low_price_non_capital"]
+
+## SR-137 비교 주택 1.9억·주소 있음
+   ⑧ [] | ["rentalHousingException.phrp154_10Answer:장기임대주택 특례(소득세법 시행령 §154⑩): 이 주택을 임대주택으로 등록했거나 어린이집으로 운영한 적이 있고, 보유하는 동안 다른 거주주택을 §155⑳의 요건을 갖춘 상태로 양도한 적이 있는지("]
+   계산기 n=2 t=multi_house_2 app=undefined sus=false cr=- xr=[] exc=["p:low_price_local_300"] ex=false calc=1037435000 tot=1141178500
+      W:주택 c: 취득 전 보유한 동일 시·군·구 주택이 있어 인구감소지역 세컨드홈 특례를 적용하지 않습니다(소령 §167의3①12 다·라목 2호).
+   메뉴 n=2 t=multi_house_2 app=true sus=false xr=[] exc=["p:low_price_local_300"]
+
+## SR-137 후보만(비교 없음)·후보 주소 없음
+   ⑧ [] | ["rentalHousingException.phrp154_10Answer:장기임대주택 특례(소득세법 시행령 §154⑩): 이 주택을 임대주택으로 등록했거나 어린이집으로 운영한 적이 있고, 보유하는 동안 다른 거주주택을 §155⑳의 요건을 갖춘 상태로 양도한 적이 있는지("]
+   계산기 n=1 t=undefined app=undefined sus=false cr=- xr=[] exc=["c:population_decline_second_home"] ex=false calc=185778000 tot=204355800
+      W:
+   메뉴 n=1 t=none app=false sus=false xr=[] exc=["c:population_decline_second_home"]
+
+## SR-137 권리 주소 없음(그 외 지방)
+   ⑧ [] | ["rentalHousingException.phrp154_10Answer:장기임대주택 특례(소득세법 시행령 §154⑩): 이 주택을 임대주택으로 등록했거나 어린이집으로 운영한 적이 있고, 보유하는 동안 다른 거주주택을 §155⑳의 요건을 갖춘 상태로 양도한 적이 있는지("]
+   계산기 n=3 t=multi_house_3plus app=undefined sus=false cr=- xr=[] exc=[] ex=false calc=1207185000 tot=1327903500
+      W:「소득세법」 §89② 배제를 적용했습니다 — 주택 2채와 조합원입주권·분양권을 함께 보유한 세대입니다 — 2주택 축의 예외(문화유산·이농·상속주택 준용)를 선언한 주택이 없고, 일시적 2주택(§155①)과 주택·권리 특례를 겹쳐 적용하지 않는다는 해석(기획재정부 재산세제과-906)에 따라 1세대1주택 비과세를 적용하지 않습니다.
+      W:주택 c: SR137 비교할 주소가 없어 특례 미적용 — 확인 필요
+   메뉴 n=3 t=multi_house_3plus app=true sus=false xr=[] exc=[]
+
+## SR-46 영도 토글만
+   ⑧ [] | ["rentalHousingException.phrp154_10Answer:장기임대주택 특례(소득세법 시행령 §154⑩): 이 주택을 임대주택으로 등록했거나 어린이집으로 운영한 적이 있고, 보유하는 동안 다른 거주주택을 §155⑳의 요건을 갖춘 상태로 양도한 적이 있는지("]
+   계산기 n=3 t=multi_house_3plus app=undefined sus=false cr=- xr=[] exc=[] ex=false calc=466260000 tot=512886000
+      W:
+   메뉴 n=3 t=multi_house_3plus app=true sus=false xr=[] exc=[]
+
+## SR-46 영도 손대지 않음
+   ⑧ [] | ["rentalHousingException.phrp154_10Answer:장기임대주택 특례(소득세법 시행령 §154⑩): 이 주택을 임대주택으로 등록했거나 어린이집으로 운영한 적이 있고, 보유하는 동안 다른 거주주택을 §155⑳의 요건을 갖춘 상태로 양도한 적이 있는지("]
+   계산기 n=3 t=multi_house_3plus app=undefined sus=false cr=- xr=[] exc=[] ex=false calc=466260000 tot=512886000
+      W:
+   메뉴 n=3 t=multi_house_3plus app=true sus=false xr=[] exc=[]
+
+## SR-46 영도 다목 선택
+   ⑧ [] | ["rentalHousingException.phrp154_10Answer:장기임대주택 특례(소득세법 시행령 §154⑩): 이 주택을 임대주택으로 등록했거나 어린이집으로 운영한 적이 있고, 보유하는 동안 다른 거주주택을 §155⑳의 요건을 갖춘 상태로 양도한 적이 있는지("]
+   계산기 n=3 t=multi_house_3plus app=undefined sus=false cr=- xr=[] exc=[] ex=false calc=466260000 tot=512886000
+      W:
+   메뉴 n=3 t=multi_house_3plus app=true sus=false xr=[] exc=[]
+
+## SR-46 구미(지정 없음) 토글만
+   ⑧ [] | ["rentalHousingException.phrp154_10Answer:장기임대주택 특례(소득세법 시행령 §154⑩): 이 주택을 임대주택으로 등록했거나 어린이집으로 운영한 적이 있고, 보유하는 동안 다른 거주주택을 §155⑳의 요건을 갖춘 상태로 양도한 적이 있는지("]
+   계산기 n=3 t=multi_house_3plus app=undefined sus=false cr=- xr=[] exc=[] ex=false calc=466260000 tot=512886000
+      W:주택 c: SR46 지역 유형 미확인 — 확인 필요
+   메뉴 n=3 t=multi_house_3plus app=true sus=false xr=[] exc=[]
+
+## SR-46 구미 토글+라목
+   ⑧ [] | ["rentalHousingException.phrp154_10Answer:장기임대주택 특례(소득세법 시행령 §154⑩): 이 주택을 임대주택으로 등록했거나 어린이집으로 운영한 적이 있고, 보유하는 동안 다른 거주주택을 §155⑳의 요건을 갖춘 상태로 양도한 적이 있는지("]
+   계산기 n=2 t=multi_house_2 app=undefined sus=false cr=- xr=[] exc=["c:population_decline_second_home"] ex=false calc=396510000 tot=436161000
+      W:
+   메뉴 n=2 t=multi_house_2 app=true sus=false xr=[] exc=["c:population_decline_second_home"]
+
+## SR-105 삼척 6억 손대지 않음
+   ⑧ [] | ["rentalHousingException.phrp154_10Answer:장기임대주택 특례(소득세법 시행령 §154⑩): 이 주택을 임대주택으로 등록했거나 어린이집으로 운영한 적이 있고, 보유하는 동안 다른 거주주택을 §155⑳의 요건을 갖춘 상태로 양도한 적이 있는지("]
+   계산기 n=2 t=multi_house_2 app=undefined sus=false cr=- xr=[] exc=["c:population_decline_second_home"] ex=false calc=582510000 tot=640761000
+      W:
+   메뉴 n=2 t=multi_house_2 app=true sus=false xr=[] exc=["c:population_decline_second_home"]
+
+## SR-105 삼척 6억 라목만 선택
+   ⑧ [] | ["rentalHousingException.phrp154_10Answer:장기임대주택 특례(소득세법 시행령 §154⑩): 이 주택을 임대주택으로 등록했거나 어린이집으로 운영한 적이 있고, 보유하는 동안 다른 거주주택을 §155⑳의 요건을 갖춘 상태로 양도한 적이 있는지("]
+   계산기 n=2 t=multi_house_2 app=undefined sus=false cr=- xr=[] exc=["c:population_decline_second_home"] ex=false calc=582510000 tot=640761000
+      W:
+   메뉴 n=2 t=multi_house_2 app=true sus=false xr=[] exc=["c:population_decline_second_home"]
+
+## SR-105 삼척 6억 토글+라목
+   ⑧ [] | ["rentalHousingException.phrp154_10Answer:장기임대주택 특례(소득세법 시행령 §154⑩): 이 주택을 임대주택으로 등록했거나 어린이집으로 운영한 적이 있고, 보유하는 동안 다른 거주주택을 §155⑳의 요건을 갖춘 상태로 양도한 적이 있는지("]
+   계산기 n=2 t=multi_house_2 app=undefined sus=false cr=- xr=[] exc=["c:population_decline_second_home"] ex=false calc=582510000 tot=640761000
+      W:
+   메뉴 n=2 t=multi_house_2 app=true sus=false xr=[] exc=["c:population_decline_second_home"]
+
+## SR-105 통영 6억 다목만 선택
+   ⑧ [] | ["rentalHousingException.phrp154_10Answer:장기임대주택 특례(소득세법 시행령 §154⑩): 이 주택을 임대주택으로 등록했거나 어린이집으로 운영한 적이 있고, 보유하는 동안 다른 거주주택을 §155⑳의 요건을 갖춘 상태로 양도한 적이 있는지("]
+   계산기 n=3 t=multi_house_3plus app=undefined sus=false cr=- xr=[] exc=[] ex=false calc=682260000 tot=750486000
+      W:
+   메뉴 n=3 t=multi_house_3plus app=true sus=false xr=[] exc=[]
+
+## SR-105 통영 6억 토글+다목
+   ⑧ [] | ["rentalHousingException.phrp154_10Answer:장기임대주택 특례(소득세법 시행령 §154⑩): 이 주택을 임대주택으로 등록했거나 어린이집으로 운영한 적이 있고, 보유하는 동안 다른 거주주택을 §155⑳의 요건을 갖춘 상태로 양도한 적이 있는지("]
+   계산기 n=3 t=multi_house_3plus app=undefined sus=false cr=- xr=[] exc=[] ex=false calc=682260000 tot=750486000
+      W:
+   메뉴 n=3 t=multi_house_3plus app=true sus=false xr=[] exc=[]

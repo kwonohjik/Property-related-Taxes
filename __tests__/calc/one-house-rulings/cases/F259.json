@@ -17,6 +17,7 @@
       "contractTotalPrice": "200000000",
       "provisoReason": "rental_5yr_residence",
       "provisoRentalLeaseResidenceMonths": "71",
+      "provisoRentalLeaseStartDate": "2001-04-06",
       "asset": {
         "assetKind": "housing",
         "acquisitionDate": "2006-03-14",

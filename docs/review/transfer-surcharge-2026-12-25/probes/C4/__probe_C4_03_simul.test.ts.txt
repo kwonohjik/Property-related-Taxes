@@ -1,0 +1,23 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => { const a = await o<typeof import("@/lib/db/tax-rates")>(); return { ...a, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => a.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<typeof import("@/lib/api/rate-limit")>()), checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { writeFileSync } from "node:fs";
+import { APT, LAND, OUT, brief, form, run, type J } from "./__probe_C4_lib";
+const SIM: J = { ...APT, redevSettlementDirection: "receive", redevSettlementAmount: "200000000", redevReceiveOnlyMode: "no", redevCompletionDate: "2020-06-01", redevOneHouseAtSettlementSale: "no", standardPriceAtTransfer: "900000000" };
+const splitOf = (r: J) => { const s = r.redevelopmentDetail ?? r.redevelopmentSplit ?? {}; return JSON.stringify(Object.fromEntries(Object.entries(s).filter(([k]) => /settle|gain|lthd/i.test(k)))).slice(0, 700); };
+it("simul", async () => {
+  const out: string[] = [];
+  for (const n of [0, 1, 2]) for (const [ss, td] of [["2026-07-01", "2026-07-01"], ["2026-03-02", "2026-07-01"], ["2025-03-02", "2026-07-01"], ["2022-04-01", "2022-06-01"], ["2022-06-01", "2022-06-01"]]) {
+    const o = await run(form(td, { ...SIM, redevSettlementSaleDate: ss }, n));
+    out.push(`동시신고 주택${n + 1} 청산금양도일${ss} 신축양도일${td} :: ${brief(o, 200)} 키${Object.keys(o.r).filter((k) => /redev/i.test(k))} ${splitOf(o.r)}`);
+    // 같은 청산금만 단독신고
+    const s = await run(form(ss, { ...SIM, redevReceiveOnlyMode: "yes", redevSettlementSaleDate: ss }, n));
+    out.push(`   단독 ${ss} 주택${n + 1} :: ${brief(s, 120)}`);
+  }
+  // E: 2028년 위기 취득
+  for (const td of ["2027-03-01", "2028-03-01"]) for (const [nm, a] of [["일반주택2010", { acquisitionDate: "2010-03-01" }], ["완공APT2010", { ...APT, acquisitionDate: "2010-03-01", redevCompletionDate: "2020-06-01" }], ["완공APT2005", { ...APT, redevCompletionDate: "2020-06-01" }], ["토지출자준공2010", { ...LAND, acquisitionDate: "2003-03-01", redevApprovalDate: "2006-06-01", redevApprovalLawBasis: "urban_renovation_art_48", redevCompletionDate: "2010-06-01" }]] as [string, J][]) {
+    const o = await run(form(td, a, 1));
+    out.push(`E ${nm} ${td} :: ${brief(o, 200)} 고지전체${JSON.stringify((o.r.lawChangeNotices ?? []).map((x: J) => [x.id, x.title]))} echo${JSON.stringify(o.r.surchargeEcho ?? "-")} body승인${o.body.redevelopment?.approvalLawBasis}`);
+  }
+  writeFileSync(`${OUT}/03.txt`, out.join("\n"));
+}, 60000);

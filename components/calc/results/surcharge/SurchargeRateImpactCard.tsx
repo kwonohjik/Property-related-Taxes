@@ -7,7 +7,9 @@
 import type { SurchargeRateImpact } from "@/app/api/calc/multi-house-surcharge-judgment/surcharge-judgment-payload";
 import { SURCHARGE_TYPE_LABEL } from "./surcharge-labels";
 import { crisisOriginLine } from "./CrisisOriginBarLine";
-import { LTHD_EXCLUSION_LABEL } from "@/lib/tax-engine/legal-codes/transfer-house";
+import { isLthdExclusionClause4Era } from "@/lib/tax-engine/legal-codes/transfer-house";
+import { lthdExclusionLabel } from "@/lib/tax-engine/legal-codes/transfer-house";
+import { TRANSFER_AMENDMENT_2027 } from "@/lib/tax-engine/legal-codes/transfer-amendment-2027";
 import { SURCHARGE_TRANSITION } from "@/lib/tax-engine/legal-codes/surcharge-transition";
 import { TRANSFER } from "@/lib/tax-engine/legal-codes/transfer";
 
@@ -38,7 +40,7 @@ export function SurchargeRateImpactCard({
   transferDate,
 }: {
   rateImpact: SurchargeRateImpact;
-  /** 중과 판정 기준일(양도일, YYYY-MM-DD — 응답 `transferDate`) — 한시 유예 근거 줄의 목 표기를 양도일 연혁에 맞춘다 */
+  /** 중과 판정 기준일(양도일, YYYY-MM-DD — 응답 `transferDate`) — 한시 유예 근거 줄의 목 표기와 장기보유특별공제 배제 근거를 양도일 연혁에 맞춘다 */
   transferDate?: string;
   /** 양도 예정 주택이 5호(조특법 감면주택)·3호(감면 임대주택) 선언으로 중과에서 빠졌다 — 특례세율·감면은 이 판정 밖이다(리뷰 US-70) */
   incentiveHouseDeclared?: boolean;
@@ -58,9 +60,9 @@ export function SurchargeRateImpactCard({
       <dt className="text-muted-foreground">장기보유특별공제</dt>
       <dd data-testid="surcharge-rate-lthd">
         {rateImpact.isUnregistered
-          ? LTHD_EXCLUSION_LABEL.unregistered
+          ? lthdExclusionLabel("unregistered", transferDate)
           : rateImpact.lthdExcluded
-            ? "적용하지 않습니다(소득세법 §95② — 중과 대상 주택)"
+            ? `적용하지 않습니다(${isLthdExclusionClause4Era(transferDate) ? TRANSFER_AMENDMENT_2027.LTHD_EXCLUSION_SURCHARGE : "소득세법 §95②"} — 중과 대상 주택)` // SR1225-63
             : "일반 요건대로 적용합니다"}
       </dd>
       {/* 취득 경위 배제(집행기준 104-0-9·10) — 세율 가산이 실제로 걸릴 때만. 근거 충돌·확인 필요 안내문은 판정 응답 `warnings`에 있다 */}

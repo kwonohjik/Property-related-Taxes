@@ -1,0 +1,11 @@
+import { it } from "vitest";
+import { mk, run, issues, sum, line, logger, HOUSE, MIX, BGM, GN, type J } from "./__probe_G1_lib";
+const log = logger("13_rights");
+const R = (id: string, o: J = {}): J => ({ id, type: "redevelopment_right", memberOrigin: "original_house", acquisitionDate: "2017-01-10", region: "capital", regionCriteria: "REGION", regionCode: GN, rightValue: "900000000", ...o });
+const INH = { isInherited: true, inheritedDate: "2017-01-10", decedentHousehold: "separate", decedentSameHouseholdAtInheritance: false, decedentHouseholdSeparate: true };
+it("권리 1개 ↔ 2개", async () => {
+  for (const [n, o] of [["매매 원조합원", {}], ["매매 승계", { memberOrigin: "successor" }], ["분양권", { type: "presale_right", memberOrigin: undefined, acquisitionDate: "2021-06-01" }], ["상속(단독)", INH], ["공동상속 소수", { ...INH, isCoInherited: true }], ["공동상속 최대", { ...INH, isCoInherited: true, isLargestShareHeir: true, isMainCoInheritor: true }]] as [string, J][]) for (const k of [1, 2, 3]) for (const [p, a] of [["주택", HOUSE()], ["주택 거주5년", HOUSE({ residencePeriodMonthsAsset: "60" })], ["겸용", MIX()]] as [string, J][]) {
+    const f = mk({ asset: a, houses: [], rights: Array.from({ length: k }, (_, i) => R("r" + i, o)), td: "2026-12-01" }); const x = await run(f); const s = sum(x);
+    log(`${n} ${k}개 ${p} iss=${JSON.stringify(issues(f).map((t) => t.slice(0, 80)))} tax=${s.tax} n=${s.n} +${s.add} ltd=${s.ltdH} partial=${x.r?.isPartialExempt ?? x.r?.housingPart?.isPartialExempt} ex=${s.exempt} ${s.err ?? ""} W=${JSON.stringify((s.w ?? []).map((w: string) => w.slice(0, 170)))}`);
+  }
+}, 60000);

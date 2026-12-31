@@ -1,0 +1,23 @@
+/** G2 probe 2 — 주소 문자열 경로(checkRegulatedArea) ↔ 법정동코드 경로 전수 대조. 코드 경로는 probe 1에서 공고 원문과 일치 확인. */
+import { readFileSync, writeFileSync } from "node:fs";
+import { expect, it } from "vitest";
+import { checkRegulatedArea, checkRegulatedAreaByCode } from "@/lib/regulated-area";
+
+const CODES = process.env.G2_CODES ?? "<scratchpad>/G2/code/full.tsv";
+const OUT = "<scratchpad>/G2/address-out.txt";
+const DATES = ["2017-08-02", "2017-08-03", "2018-08-28", "2018-12-31", "2019-11-08", "2020-02-21", "2020-06-19", "2020-11-20", "2020-12-18", "2021-08-30", "2022-07-05", "2022-09-26", "2022-11-14", "2023-01-05", "2025-10-16", "2026-07-01", "2026-12-25"];
+it("주소 vs 코드", () => {
+  const rows = readFileSync(CODES, "utf8").split("\n").slice(1).map((l) => l.split("\t")).filter((r) => r.length >= 3 && r[2].startsWith("존재") && !/00000$/.test(r[0]));
+  const g = new Map<string, Set<string>>();
+  let n = 0;
+  for (const [code, name] of rows) for (const d of DATES) {
+    n++;
+    const c = checkRegulatedAreaByCode(code, d), a = checkRegulatedArea(`${name} 1-1`, d);
+    if (c.isRegulated === a.isRegulated) continue;
+    const sgg = name.split(" ").slice(0, /구$/.test(name.split(" ")[2] ?? "") ? 3 : 2).join(" ");
+    const k = `${sgg}|코드=${c.isRegulated}/${c.confidence}|주소=${a.isRegulated}/${a.confidence}|${a.basis.slice(0, 70)}`;
+    (g.get(k) ?? g.set(k, new Set()).get(k)!).add(d);
+  }
+  writeFileSync(OUT, `n=${n} groups=${g.size}\n` + [...g].map(([k, v]) => `${k} @ ${[...v].join(",")}`).join("\n"));
+  expect(n).toBeGreaterThan(1000);
+}, 60000);

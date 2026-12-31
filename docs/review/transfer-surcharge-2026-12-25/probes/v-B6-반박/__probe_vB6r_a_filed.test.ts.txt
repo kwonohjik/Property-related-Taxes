@@ -1,0 +1,27 @@
+import { it, vi, expect } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => { const a = await o<typeof import("@/lib/db/tax-rates")>(); return { ...a, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => a.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<typeof import("@/lib/api/rate-limit")>()), shouldBypassRateLimit: () => true }));
+import { POST as SINGLE } from "@/app/api/calc/transfer/route";
+import { buildTransferTaxRequestBody } from "@/lib/calc/transfer-tax-api";
+import { cform, post, pick, issues, out, prog, type J } from "./__probe_vB6r_lib";
+const run = async (f: J) => { const body = buildTransferTaxRequestBody(f) as J; const { status, json } = await post(SINGLE, body); return status === 200 ? { ...pick(json.data), sent: { filed: body.filedFrom2027, house: body.surchargeReliefHouse, filingDate: body.filingDate }, warn: (json.data.result?.warnings ?? []).filter((w: string) => /신고|완화|2027/.test(w)) } : { status, err: JSON.stringify(json).slice(0, 400) }; };
+it("N1-01 신고일 × 신고 시기 답", async () => {
+  const o: J = {};
+  for (const td of ["2026-11-12", "2026-07-08"]) for (const fd of ["", "2027-01-15", "2027-05-10", "2027-03-10", "2026-12-28"]) for (const fl of ["yes", "no", "unknown", ""]) {
+    const f = cform({ transferDate: td, filingDate: fd, filedFrom2027: fl }, [{ surchargeReliefHouse: "yes" }]);
+    const r = await run(f);
+    o[`양도 ${td} 신고일 ${fd || "-"} 답 ${fl || "-"}`] = { calc: r.calc, tot: r.tot, ref: r.ref, ids: (r.notices ?? []).map((n: J) => n.id), sent: r.sent, issues: issues(f).filter((x) => /filed|신고/.test(x)), warn: r.warn, err: r.err };
+  }
+  o.indep = { base: 1200000000 - 700000000 - 2500000, a20: prog(497500000, 0.2), a05: prog(497500000, 0.05) };
+  out("a_filed", o); expect(1).toBe(1);
+}, 60000);
+it("N1-05·07 보유 2년 미만", async () => {
+  const o: J = {};
+  for (const [td, fl, acq] of [["2027-06-01", "", "2025-12-01"], ["2026-11-12", "yes", "2025-05-20"], ["2026-11-12", "", "2025-05-20"], ["2027-06-01", "", "2026-08-01"]]) for (const others of [1, 2]) for (const a of ["yes", "no", "unknown", ""]) {
+    const f = cform({ transferDate: td, filedFrom2027: fl }, [{ surchargeReliefHouse: a, acquisitionDate: acq }], others);
+    const r = await run(f);
+    o[`양도 ${td} 취득 ${acq} 주택 ${others + 1} 신고 ${fl || "-"} 답 ${a || "-"}`] = { calc: r.calc, det: r.det, tot: r.tot, ref: r.ref, sr: r.sr, st: r.st, notices: r.notices, issues: issues(f).length, err: r.err };
+  }
+  o.indep = { base: 497500000, short60: Math.floor(497500000 * 0.6), short70: Math.floor(497500000 * 0.7), a10: prog(497500000, 0.1), a30: prog(497500000, 0.3), a05: prog(497500000, 0.05), a20: prog(497500000, 0.2) };
+  out("a_short", o);
+}, 60000);

@@ -234,10 +234,10 @@ describe("MS-16 양도 주택 원조합원 블록 (P-03-b · MHS2612-MS-16)", ()
     expect(result.multiHouseSurchargeEvaluation.holdingStart).toMatchObject({ kind: "original_member_house", provision: "12의2" });
   });
 
-  it("[M16-6c] 1주택 본문(비과세 메뉴)에는 양도 행 새 키가 없다", () => {
+  it("[M16-6c] 1주택 본문(비과세 메뉴)도 양도 행의 기존주택 취득일을 싣는다 — §156의2·§156의3의 종전주택 취득일", () => {
     const asset = { acquisitionDate: "2024-01-15", sellingHouseRebuildKind: "original_member_house", sellingHouseExistingAcquisitionDate: "2010-05-01" };
     const oneHouse = buildOneHouseExemptionApiBody(form([B, C], {}, asset)) as unknown as { houses?: Record<string, unknown>[] };
-    expect(JSON.stringify(oneHouse.houses ?? [])).not.toContain("originalMemberHouseAcquisitionDate");
+    expect(oneHouse.houses?.find((h) => h.id === "selling")).toMatchObject({ originalMemberHouseAcquisitionDate: "2010-05-01" });
   });
 });
 
@@ -285,12 +285,24 @@ describe("O-37 주택 출자 원조합원 위기 취득 판정일 (P-03-c · MHS
     expect(w3Of(r.warnings)).toHaveLength(1);
   });
 
-  it("[M37-3] 같은 사실의 자가 재건축 행 — 위기 취득 불변(괄호·연장 대상 아님) · W3 0줄", async () => {
+  // SR1225-144 (결정 Q-52) — 뒤집었다: 자가 재건축도 헐기 전 종전주택 취득일(2010-05-01)로 위기 취득을 판정한다(수정 전: 가산 · echo 없음).
+  //   W3(원조합원 문장)는 여전히 0줄이고 자가 재건축 고지가 대신 1줄이다. 한시 유예 기산은 완공일 그대로다.
+  it("[M37-3] 같은 사실의 자가 재건축 행 — 위기 취득 판정일 = 종전주택 취득일(SR1225-144) · W3 0줄 · 자가 재건축 고지 1줄", async () => {
     const r = rowOf(await judge(form([memberRow({ acquisitionOrigin: "self_rebuild" }), C], { transferDate: "2026-12-01" })), "B").result;
-    expect(r.surchargeApplicable).toBe(true);
-    expect(r.rateSurchargeStatutoryExcluded).toBeFalsy();
-    expect(r.crisisAcquisition).toBeUndefined();
+    expect(r.surchargeApplicable).toBe(false);
+    expect(r.rateSurchargeStatutoryExcluded).toBe(true);
+    expect(r.crisisAcquisition).toMatchObject({ kind: "self_rebuild_house", date: "2010-05-01", rowAcquisitionDate: "2024-01-15", excluded: true });
     expect(w3Of(r.warnings)).toEqual([]);
+    expect(r.warnings.filter((w) => w.includes("헐기 전 종전주택 취득일로 위기 취득 특례를 판정했습니다"))).toHaveLength(1);
+  });
+
+  it("[F2-144-3] SR1225-144 자가 재건축 보유 행 종전 2004-02-01 · 완공 2011-06-01 → 가산(원조합원 행과 같다)", async () => {
+    const row = (origin: string) => memberRow({ acquisitionOrigin: origin, rightAcquisitionDate: "2004-02-01", acquisitionDate: "2011-06-01" });
+    const self = rowOf(await judge(form([row("self_rebuild"), C], { transferDate: "2026-12-01" })), "B").result;
+    const member = rowOf(await judge(form([row("original_member_house"), C], { transferDate: "2026-12-01" })), "B").result;
+    expect(self.surchargeApplicable).toBe(true);
+    expect(self.rateSurchargeStatutoryExcluded).toBeFalsy();
+    expect(self.surchargeApplicable).toBe(member.surchargeApplicable);
   });
 
   it("[M37-4] 모델 1(취득일 = 기존주택 취득일) — 위기 취득 불변 · W3 0줄 · echo 없음 · 설명문 ⑤ 원조합원 문장 없음", async () => {

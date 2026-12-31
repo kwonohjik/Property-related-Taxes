@@ -22,6 +22,7 @@ import {
   SIMULATION_USAGE_CHANGED_TEXT,
   SIMULATION_NON_RESIDENT_TEXT,
   SIMULATION_NOT_PURCHASE_HOUSING_TEXT,
+  SIMULATION_PRE_DEEMED_TEXT,
   SIMULATION_REDEV_MEMBER_NOTICE,
   SIMULATION_UNREGISTERED_NOTICE,
   surchargeSimulationUnsupportedReason,
@@ -38,6 +39,7 @@ const SERVER_UNSUPPORTED_TEXT: Record<Extract<SurchargeSimulation, { status: "un
   non_resident: SIMULATION_NON_RESIDENT_TEXT,
   demolished_before_balance: SIMULATION_DEMOLISHED_TEXT,
   usage_changed_before_balance: SIMULATION_USAGE_CHANGED_TEXT,
+  pre_deemed_purchase: SIMULATION_PRE_DEEMED_TEXT,
 };
 
 type Props = {

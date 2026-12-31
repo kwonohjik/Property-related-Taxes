@@ -5,7 +5,7 @@
  * |---|---|
  * | 표 | 고지 id마다 결론을 가르는 셀 → 고지 · 결론 불변 셀 → 침묵 · 계산기 경고도 같은 문장 |
  * | 완전성 ① | 계산기 경고 목록 `ERA_UNDETERMINED_IDS`의 id마다 표 행이 하나 |
- * | 완전성 ② | 수집기 두 파일(`era-undetermined*.ts`)이 직접 내는 id ⊆ `ERA_UNDETERMINED_IDS`(빠지면 계산기 경고에서 사라진다 — 사용자 결정 2026-11-21) |
+ * | 완전성 ② | 수집기 두 파일(`era-undetermined*.ts`)과 그 파일이 `out.push(...)`로 펼치는 함수의 모듈이 내는 id ⊆ `ERA_UNDETERMINED_IDS`(빠지면 계산기 경고에서 사라진다 — 사용자 결정 2026-11-21) |
  * | 완전성 ③ | 수집기 `collectUndetermined`(`pending.ts`)가 직접 내는 id(접두 묶음 `…:*`)와 부르는 하위 수집기가 전부 표에 있다(2026-11-23 표 밖 고지 편입 — 묶음 E) |
  * | 완전성 ④ | `checkExemption`의 `undetermined` 배열에 덧붙는 함수 · 판정 route 파이프라인이 판정 뒤에 붙이는 단계가 내는 id도 전부 표에 있다(같은 날 표 확장 — 묶음 F) |
  *
@@ -21,6 +21,9 @@ import * as RuralFacts from "@/lib/tax-engine/one-house/rural-return-to-farm-fac
 import * as NewHouseOrigin from "@/lib/tax-engine/one-house/new-house-origin";
 import * as PopDecline from "@/lib/tax-engine/transfer-reductions/population-decline-71-2";
 import * as TempTwoHouseEra from "@/lib/tax-engine/one-house/era-undetermined-temp-two-house";
+import * as SelfRebuild from "@/lib/tax-engine/one-house/self-rebuild-aggregation";
+import * as GiftNotice from "@/lib/tax-engine/one-house/gift-household-notice";
+import * as Hwaseong from "@/lib/tax-engine/one-house/hwaseong-announcement-window";
 import { calcWarnings, judgeCell, undeterminedIds, type EraContractRow } from "./contract";
 import { ROWS_A } from "./rows-a";
 import { ROWS_B } from "./rows-b";
@@ -28,6 +31,9 @@ import { ROWS_C } from "./rows-c";
 import { ROWS_D } from "./rows-d";
 import { ROWS_E } from "./rows-e";
 import { ROWS_F } from "./rows-f";
+import { REPLACEMENT_SMALL_PROJECT_ERA_ID } from "@/lib/tax-engine/one-house/replacement-house";
+import { REPLACEMENT_INHERITED_BOTH_POOLS_ID, REPLACEMENT_INVENTORY_HOUSE_ID, REPLACEMENT_SPECIAL_HOUSE_COMPLETED_ID } from "@/lib/tax-engine/one-house/replacement-house";
+import { REPLACEMENT_NON_HOUSE_ORIGIN_ID } from "@/lib/tax-engine/one-house/replacement-house";
 import * as Pending from "@/lib/tax-engine/one-house/pending";
 import * as SameDay from "@/lib/tax-engine/one-house/same-day-right";
 import * as Demolished from "@/lib/tax-engine/data/demolished-before-balance-era";
@@ -67,6 +73,12 @@ const CHECK_EXEMPTION_KEYS: Record<string, string[]> = {
   article89ReadingNotesUndetermined: ["89-2-reading:*"],
   inheritedPresaleRightSeparateHouseholdUndetermined: [Pending.INHERITED_PRESALE_RIGHT_SEPARATE_HOUSEHOLD_ID],
   reverseDoubleMergeUndetermined: [Pending.REVERSE_DOUBLE_MERGE_UNVERIFIED_ID],
+  mergePredecessorUndetermined: [Pending.MERGE_PREDECESSOR_UNVERIFIED_ID],
+  replacementNonHouseOriginUndetermined: [REPLACEMENT_NON_HOUSE_ORIGIN_ID],
+  replacementSmallProjectUndetermined: [REPLACEMENT_SMALL_PROJECT_ERA_ID],
+  replacementSpecialHouseUndetermined: [REPLACEMENT_SPECIAL_HOUSE_COMPLETED_ID],
+  replacementInventoryHouseUndetermined: [REPLACEMENT_INVENTORY_HOUSE_ID],
+  replacementInheritedBothPoolsUndetermined: [REPLACEMENT_INHERITED_BOTH_POOLS_ID],
   inheritedSpecialOverlapUndetermined: [Pending.INHERITED_SPECIAL_OVERLAP_UNVERIFIED_ID],
 };
 /** 판정 route 파이프라인 — 판정 뒤 단계(`apply…Verdict(`) · 직접 싣는 id 상수(`id: …_ID`) · 같은 날 권리 재판정. */
@@ -161,11 +173,20 @@ describe("I-26 완전성", () => {
     expect([...callees].sort()).toEqual(["collectEraUndetermined", "designatedDistrictUndeclared"]);
   });
 
-  it("② 수집기 두 파일이 직접 내는 id ⊆ ERA_UNDETERMINED_IDS", () => {
+  it("② 수집기 두 파일과 펼치는 하위 모듈이 내는 id ⊆ ERA_UNDETERMINED_IDS", () => {
     // 수집기가 import해 쓰는 id 상수의 모듈 — 새 모듈의 상수를 쓰면 아래가 「unresolved」로 실패해 여기에 더하게 한다
-    const consts = { ...EraModule, ...TempTwoHouseEra, ...RuralFacts, ...NewHouseOrigin, ...PopDecline } as unknown as Record<string, unknown>;
+    const consts = { ...EraModule, ...TempTwoHouseEra, ...RuralFacts, ...NewHouseOrigin, ...PopDecline, ...SelfRebuild, ...GiftNotice, ...Hwaseong } as unknown as Record<string, unknown>;
     const found = new Set<string>();
-    for (const f of ["lib/tax-engine/one-house/era-undetermined.ts", "lib/tax-engine/one-house/era-undetermined-temp-two-house.ts"]) {
+    const collectors = ["lib/tax-engine/one-house/era-undetermined.ts", "lib/tax-engine/one-house/era-undetermined-temp-two-house.ts"];
+    const spread = collectors.flatMap((f) => {
+      const src = fs.readFileSync(f, "utf8");
+      return [...src.matchAll(/out\.push\(\.\.\.(\w+)\(/g)].map((m) => {
+        const from = src.match(new RegExp(`import\\s*\\{[^}]*\\b${m[1]}\\b[^}]*\\}\\s*from\\s*"\\./([\\w-]+)"`));
+        return from ? `lib/tax-engine/one-house/${from[1]}.ts` : `<unresolved ${m[1]}>`;
+      });
+    });
+    expect(spread).toContain("lib/tax-engine/one-house/self-rebuild-aggregation.ts");
+    for (const f of new Set([...collectors, ...spread])) {
       const src = fs.readFileSync(f, "utf8");
       for (const m of src.matchAll(/\bid:\s*"([^"]+)"/g)) found.add(m[1]);
       for (const m of src.matchAll(/\bid:\s*([A-Z][A-Z0-9_]+)\b/g)) {

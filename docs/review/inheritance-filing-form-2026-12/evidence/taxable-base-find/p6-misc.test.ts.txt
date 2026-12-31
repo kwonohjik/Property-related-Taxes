@@ -1,0 +1,43 @@
+import { describe, it, vi } from "vitest";
+import { NextRequest } from "next/server";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { POST } from "@/app/api/calc/inheritance/route";
+import { buildFilingForm9Data } from "@/lib/calc/filing-form-9-data";
+import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
+const heirs = [
+  { id: "s", relation: "spouse", name: "배우자", birthDate: "1950-01-01" },
+  { id: "c", relation: "child", name: "자녀", birthDate: "1970-01-01" },
+];
+async function run(label: string, over: Record<string, unknown>) {
+  const body = {
+    decedentType: "resident", deathDate: "2026-03-05", estateItems: [{ id: "e1", category: "cash", name: "현금", marketValue: 5e9 }],
+    funeralExpense: 0, funeralIncludesBongan: false, debts: 0, preGiftsWithin10Years: [], heirs, deductionInput: { heirs }, creditInput: { isFiledOnTime: true, priorGifts: over.preGiftsWithin10Years ?? [] }, ...over,
+  };
+  const v8 = validateInheritanceTaxInput(body as never);
+  const res = await POST(new NextRequest("http://localhost/api/calc/inheritance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
+  const json = await res.json();
+  if (res.status !== 200) { console.log(label, "⑧:", v8, "HTTP", res.status, JSON.stringify(json).slice(0, 300)); return; }
+  const r = json.result, v = buildFilingForm9Data(r, heirs as never, body.deathDate as string).values as Record<string, unknown>;
+  console.log(label, "⑧:", v8, "| 재산", r.grossEstateValue, "비과세", r.exemptAmount, "§14", r.deductedBeforeAggregation, "넘는금액", r.debtExcessDisregarded, "⑱", v["⑱"], "㉑", v["㉑"], "㉓", v["㉓"], "㊲", v["㊲"], "warn", JSON.stringify(r.warnings));
+}
+const lease = (deposit: number, mortgage: number) => [{ id: "e1", category: "cash", name: "현금", marketValue: 4e9 }, { id: "b", category: "real_estate_building", name: "상가", marketValue: 1e9, leaseDeposit: deposit, mortgageAmount: mortgage, deductSecuredClaimAsDebt: true }];
+describe("probe", () => {
+  it("비거주자 임대보증금 시기", async () => {
+    for (const d of ["2003-06-01", "2004-01-01", "2026-03-05"]) await run(`비거주 ${d} 임대보증금 3억`, { decedentType: "non_resident", deathDate: d, estateItems: lease(3e8, 0) });
+  });
+  it("공익법인 출연 부동산의 담보채무", async () => {
+    await run("출연 10억 전액 + 담보채무 4억", { estateItems: lease(0, 4e8), exemptions: [{ ruleId: "inh_public_interest", claimedAmount: 1e9 }] });
+    await run("출연 6억(채무 차감) + 담보채무 4억", { estateItems: lease(0, 4e8), exemptions: [{ ruleId: "inh_public_interest", claimedAmount: 6e8 }] });
+  });
+  it("2022 지정문화재 + 다른 비과세", async () => {
+    const est = [{ id: "e1", category: "cash", name: "현금", marketValue: 2e9 }, { id: "k", category: "other", name: "국보", marketValue: 5e8, culturalHeritageType: "designated" }];
+    for (const d of ["2022-12-31", "2023-01-01"]) await run(`${d} 지정문화재 5억`, { deathDate: d, estateItems: est, exemptions: [{ ruleId: "inh_state_bequest", claimedAmount: 1e8 }] });
+  });
+  it("비과세 금액 — 사용자 문구 대조용 (국가유증 / 이재구호)", async () => {
+    await run("재산 2억·장례비·비과세 2억(0 하한)", { estateItems: [{ id: "e1", category: "cash", name: "현금", marketValue: 2e8 }], exemptions: [{ ruleId: "inh_state_bequest", claimedAmount: 2e8 }] });
+  });
+});

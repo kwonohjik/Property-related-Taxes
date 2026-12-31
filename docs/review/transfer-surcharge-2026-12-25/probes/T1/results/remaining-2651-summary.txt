@@ -1,0 +1,4 @@
+MUT=AX(A08+A10),HX(H12+H13),A38,A40,A43,P03,P14,T05,G07,G10,X06,X14,S01,S04,S05,B02,B03,B07,B08,B33,L04,R09,J06,J09,J12,J13,J18,H01-H05,V16,E02,F01,F17,Z15 를 함께 켜고 실행
+chunk 1 files 884 tests 11138 failed 0
+chunk 2 files 884 tests 11512 failed 0
+chunk 3 files 883 tests 11695 failed 0

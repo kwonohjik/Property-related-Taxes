@@ -1,0 +1,45 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+// 반박 담당 자체 시료 (발견 담당 시료와 금액·구성 다름)
+import { NextRequest } from "next/server";
+import { POST } from "@/app/api/calc/inheritance/route";
+
+export const SP = { id: "w", relation: "spouse", name: "한배우", birthDate: "1955-06-01", residentNumber: "550601-2000000", isHeir: true };
+export const K1 = { id: "k1", relation: "child", name: "정일남", birthDate: "1978-02-03", residentNumber: "780203-1000000", isHeir: true };
+export const K2 = { id: "k2", relation: "child", name: "鄭二女", birthDate: "1981-09-09", residentNumber: "810909-2000000", isHeir: true };
+export const K3 = { id: "k3", relation: "child", name: "정삼남", birthDate: "1984-12-25", residentNumber: "841225-1000000", isHeir: true };
+export const LG = { id: "lg", relation: "legatee", name: "오수유", birthDate: "1969-04-04", residentNumber: "690404-1000000", isHeir: false };
+export const OT = { id: "ot", relation: "other", name: "기타인", birthDate: "1969-04-04", isHeir: false };
+export const land = (id: string, v: number, a?: [string, number][]) => ({ id, category: "real_estate_land", name: id, marketValue: v, ...(a ? { heirAllocations: a.map(([heirId, amount]) => ({ heirId, amount })) } : {}) });
+export const cash = (id: string, v: number, a?: [string, number][]) => ({ id, category: "cash", name: id, marketValue: v, ...(a ? { heirAllocations: a.map(([heirId, amount]) => ({ heirId, amount })) } : {}) });
+export const mk = (deathDate: string, heirs: any[], estateItems: any[], over: any = {}) => ({
+  decedentType: "resident", deathDate, estateItems, funeralExpense: 0, funeralIncludesBongan: false, debts: 0,
+  preGiftsWithin10Years: [], heirs, ...over,
+  deductionInput: { heirs, deathDate, ...(over.deductionInput ?? {}) }, creditInput: { isFiledOnTime: true, ...(over.creditInput ?? {}) },
+});
+export const IDV = { decedentName: "정망인", decedentResidentNumber: "400505-1000000", decedentAddress: { road: "부산광역시 해운대구 센텀중앙로 55", detail: "7층", jibun: "", building: "", lng: "", lat: "" } };
+export interface S { name: string; body: any; view: any }
+export const SAMPLES: S[] = [
+  { name: "R1-배우자자녀3-분납희망2억", body: mk("2026-05-18", [SP, K1, K2, K3], [land("임야", 4_200_000_000), cash("예금", 830_000_000)]),
+    view: { ...IDV, splitPaymentEnabled: true, splitPaymentAmount: "200000000" } },
+  { name: "R2-자녀1수유자1-문화유산-기한후", body: mk("2026-01-12", [K1, LG], [
+      land("대지", 2_700_000_000, [["k1", 2_700_000_000]]), cash("유증예금", 600_000_000, [["lg", 600_000_000]]),
+      { ...land("지정문화유산", 500_000_000, [["k1", 500_000_000]]), category: "other", culturalHeritageType: "designated" } ],
+      { creditInput: { isFiledOnTime: false }, deductionInput: { legateeAmountNonHeir: 600_000_000 },
+        filingPenalty: { filingStatus: "late", statutoryDeadline: "2026-07-31", actualFilingDate: "2026-09-10", unpaidTax: 300_000_000, paymentDeadline: "2026-07-31", actualPaymentDate: "2026-09-10" } }),
+    view: { ...IDV, splitPaymentEnabled: true, splitPaymentAmount: "" } },
+  { name: "R3-물납희망4억-분납", body: mk("2026-05-18", [K1, K2], [land("전답", 3_600_000_000)]),
+    view: { ...IDV, paymentInKindEnabled: true, paymentInKindIneligibleAmount: "", paymentInKindRequestedAmount: "400000000", splitPaymentEnabled: true, splitPaymentAmount: "150000000" } },
+  { name: "R4-연부연납", body: mk("2026-05-18", [SP, K1, K2], [land("임야", 6_100_000_000)]),
+    view: { ...IDV, installmentEnabled: true, installmentYears: "10", splitPaymentEnabled: true, splitPaymentAmount: "100000000" } },
+  { name: "R5-비거주자", body: mk("2026-05-18", [K1, K2], [land("임야", 2_300_000_000)], { decedentType: "non_resident" }),
+    view: { ...IDV, decedentType: "non_resident", splitPaymentEnabled: true, splitPaymentAmount: "" } },
+  // 배부표 없는 구성
+  { name: "N1-수유자만", body: mk("2026-05-18", [LG], [land("임야", 2_400_000_000, [["lg", 2_400_000_000]])], { deductionInput: { legateeAmountNonHeir: 2_400_000_000 } }), view: { ...IDV } },
+  { name: "N2-수유자만-유증배분없음", body: mk("2026-05-18", [LG], [land("임야", 2_400_000_000)]), view: { ...IDV } },
+  { name: "N3-기타만", body: mk("2026-05-18", [OT], [land("임야", 2_400_000_000)]), view: { ...IDV } },
+  { name: "N4-자녀2전원포기+수유자", body: mk("2026-05-18", [{ ...K1, isHeir: false }, { ...K2, isHeir: false }, LG], [land("임야", 2_400_000_000, [["lg", 2_400_000_000]])]), view: { ...IDV } },
+];
+export async function route(body: any): Promise<{ status: number; json: any }> {
+  const res = await POST(new NextRequest("http://localhost/api/calc/inheritance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
+  return { status: res.status, json: await res.json() };
+}

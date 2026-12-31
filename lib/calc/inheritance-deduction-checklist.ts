@@ -68,6 +68,9 @@ export interface ChecklistFormSlice {
   buildingFootprintArea: string;
   ancillaryLandRegion: string;
   ancillaryLandStdPrice: string;
+  ancillaryBuildingStdPrice: string;
+  cohabitSecuredDebt: string;
+  cohabitLeaseDeposit: string;
   farmingAssetValue: string;
   farming?: unknown; // FarmingInheritanceInput | undefined
   // 수동 항목 종속 필드
@@ -82,6 +85,7 @@ export interface ChecklistFormSlice {
   casualtyLossEnabled: boolean;
   appraisalRealEstateFee: string;
   appraisalUnlistedFee: string;
+  appraisalUnlistedMoreFees?: string[];
   appraisalTangibleFee: string;
   foreignTaxPaid: string;
   foreignInheritanceTaxBase: string;
@@ -91,6 +95,8 @@ export interface ChecklistFormSlice {
   shortTermReinheritAssetValue: string;
   shortTermReinheritPriorEstateValue: string;
   shortTermReinheritPriorTaxEquivalent: string;
+  shortTermReinheritPriorTaxableValue?: string;
+  shortTermReinheritExtraPriors?: readonly unknown[];
   shortTermReinheritYears: string;
   // 체크리스트 override
   deductionChecklistOverrides: Partial<Record<DeductionChecklistKey, boolean>>;
@@ -121,7 +127,10 @@ export function autoItemHasValue(form: ChecklistFormSlice, key: AutoChecklistKey
         hasStr(form.ancillaryLandArea) ||
         hasStr(form.buildingFootprintArea) ||
         hasStr(form.ancillaryLandRegion) ||
-        hasStr(form.ancillaryLandStdPrice)
+        hasStr(form.ancillaryLandStdPrice) ||
+        hasStr(form.ancillaryBuildingStdPrice) ||
+        hasStr(form.cohabitSecuredDebt) ||
+        hasStr(form.cohabitLeaseDeposit)
       );
     case "farming":
       return hasStr(form.farmingAssetValue) || form.farming != null;
@@ -156,6 +165,7 @@ export function manualItemHasValue(form: ChecklistFormSlice, key: ManualChecklis
       return (
         hasStr(form.appraisalRealEstateFee) ||
         hasStr(form.appraisalUnlistedFee) ||
+        (form.appraisalUnlistedMoreFees ?? []).some(hasStr) ||
         hasStr(form.appraisalTangibleFee)
       );
     case "foreignTax":
@@ -163,11 +173,13 @@ export function manualItemHasValue(form: ChecklistFormSlice, key: ManualChecklis
     case "shortTermReinherit":
       return (
         (form.shortTermReinheritAssets?.length ?? 0) > 0 ||
+        (form.shortTermReinheritExtraPriors?.length ?? 0) > 0 ||
         hasStr(form.shortTermReinheritPriorDeathDate) ||
         hasStr(form.shortTermReinheritTaxPaid) ||
         hasStr(form.shortTermReinheritAssetValue) ||
         hasStr(form.shortTermReinheritPriorEstateValue) ||
         hasStr(form.shortTermReinheritPriorTaxEquivalent) ||
+        hasStr(form.shortTermReinheritPriorTaxableValue ?? "") ||
         hasStr(form.shortTermReinheritYears)
       );
   }
@@ -201,6 +213,17 @@ export function isAutoItemVisible(
  */
 export function isAppraisalFeeChipVisible(form: ChecklistFormSlice, deathDate: string): boolean {
   return !isBeforeAppraisalFeeDeductionEra(deathDate) || manualItemHasValue(form, "appraisalFee");
+}
+
+/**
+ * 외국납부세액공제 칩·입력 노출 — 피상속인이 비거주자면 상증법 §29가 적용되지 않는다(「거주자의 사망으로」).
+ * 입력값이 남아 있을 때만 노출한다(선택을 해제하거나 지울 수 있게 — isAppraisalFeeChipVisible과 같은 규칙).
+ */
+export function isForeignTaxChipVisible(
+  form: ChecklistFormSlice,
+  decedentType: "resident" | "non_resident",
+): boolean {
+  return decedentType !== "non_resident" || manualItemHasValue(form, "foreignTax");
 }
 
 /**

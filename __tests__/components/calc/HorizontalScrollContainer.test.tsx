@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, act, cleanup } from "@testing-library/react";
 import { HorizontalScrollContainer } from "@/components/calc/shared/HorizontalScrollContainer";
+import { StatementTable } from "@/components/calc/stock-transfer/statement-table/StatementTable";
 
 /**
  * HorizontalScrollContainer anchor — 가짜 스크롤바 / 화살표 / 트랙 클릭 / print:hidden
@@ -152,5 +153,50 @@ describe("HorizontalScrollContainer — 가짜 스크롤바", () => {
       </HorizontalScrollContainer>,
     );
     expect(screen.getByTestId("hsc-fake-scrollbar").className).toContain("print:hidden");
+  });
+});
+
+describe("HorizontalScrollContainer — 우측 fade 색", () => {
+  function renderScrollable(fadeColor?: string) {
+    render(
+      <HorizontalScrollContainer fadeColor={fadeColor}>
+        <div>wide</div>
+      </HorizontalScrollContainer>,
+    );
+    const scrollEl = screen.getByTestId("hsc-scroll");
+    setScrollGeometry(scrollEl, { scrollWidth: 1000, clientWidth: 400, scrollLeft: 0 });
+    act(() => {
+      fireEvent.scroll(scrollEl);
+    });
+    return screen.getByTestId("hsc-fade");
+  }
+
+  it("fadeColor를 넘기지 않으면 다크 짝이 있는 클래스로 그린다", () => {
+    const fade = renderScrollable();
+    expect(fade.className).toContain("dark:from-slate-950");
+    expect(fade.getAttribute("style")).toBeNull();
+  });
+
+  it("fadeColor를 넘기면 그 색을 인라인으로 그린다", () => {
+    const fade = renderScrollable("#fafafa");
+    expect(fade.className).not.toContain("from-");
+    expect(fade.getAttribute("style")).toContain("linear-gradient");
+  });
+
+  it("주식 계산서 표(StatementTable) — 라이트 #fafafa(neutral-50) 그대로, 다크는 표 바탕색", () => {
+    render(
+      <StatementTable cols={[]} hasGroupColumn={false} caption="표" testIdPrefix="st">
+        {null}
+      </StatementTable>,
+    );
+    const scrollEl = screen.getByTestId("hsc-scroll");
+    setScrollGeometry(scrollEl, { scrollWidth: 640, clientWidth: 320, scrollLeft: 0 });
+    act(() => {
+      fireEvent.scroll(scrollEl);
+    });
+    const fade = screen.getByTestId("hsc-fade");
+    expect(fade.className).toContain("from-neutral-50");
+    expect(fade.className).toContain("dark:from-gray-900");
+    expect(fade.getAttribute("style")).toBeNull();
   });
 });

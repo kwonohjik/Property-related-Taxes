@@ -254,7 +254,7 @@ export function MixedUseAssetMajorStdPrice({
                     label="실제 필요경비 — 자본적지출·양도비 (선택)"
                     value={asset.mixedHousingInheritedExpense}
                     onChange={(v) => onChange({ mixedHousingInheritedExpense: v })}
-                    hint={expenseHint ?? "상속(실가 의제) 취득은 개산공제(§163⑥, 취득시 기준시가×3%)를 적용하지 않습니다. 자본적지출·양도비가 있으면 입력하세요"}
+                    hint={expenseHint ?? "상속(실가 의제) 취득은 개산공제(§163⑥)를 적용하지 않습니다. 자본적지출·양도비가 있으면 입력하세요"}
                   />
                 </div>
               )}
@@ -279,7 +279,7 @@ export function MixedUseAssetMajorStdPrice({
                     label="실제 필요경비 — 자본적지출·양도비 (선택)"
                     value={asset.mixedHousingGiftExpense}
                     onChange={(v) => onChange({ mixedHousingGiftExpense: v })}
-                    hint={expenseHint ?? "증여(실가 의제) 취득은 개산공제(§163⑥, 취득시 기준시가×3%)를 적용하지 않습니다. 자본적지출·양도비가 있으면 입력하세요"}
+                    hint={expenseHint ?? "증여(실가 의제) 취득은 개산공제(§163⑥)를 적용하지 않습니다. 자본적지출·양도비가 있으면 입력하세요"}
                   />
                 </div>
               )}
@@ -453,7 +453,7 @@ export function MixedUseAssetMajorStdPrice({
                   label="실제 필요경비 — 자본적지출·양도비 (선택)"
                   value={asset.mixedCommercialInheritedExpense}
                   onChange={(v) => onChange({ mixedCommercialInheritedExpense: v })}
-                  hint={expenseHint ?? "상속(실가 의제) 취득은 개산공제(§163⑥, 취득시 기준시가×3%)를 적용하지 않습니다. 자본적지출·양도비가 있으면 입력하세요"}
+                  hint={expenseHint ?? "상속(실가 의제) 취득은 개산공제(§163⑥)를 적용하지 않습니다. 자본적지출·양도비가 있으면 입력하세요"}
                 />
               </div>
             )}
@@ -479,7 +479,7 @@ export function MixedUseAssetMajorStdPrice({
                   label="실제 필요경비 — 자본적지출·양도비 (선택)"
                   value={asset.mixedCommercialGiftExpense}
                   onChange={(v) => onChange({ mixedCommercialGiftExpense: v })}
-                  hint={expenseHint ?? "증여(실가 의제) 취득은 개산공제(§163⑥, 취득시 기준시가×3%)를 적용하지 않습니다. 자본적지출·양도비가 있으면 입력하세요"}
+                  hint={expenseHint ?? "증여(실가 의제) 취득은 개산공제(§163⑥)를 적용하지 않습니다. 자본적지출·양도비가 있으면 입력하세요"}
                 />
               </div>
             )}

@@ -1,0 +1,21 @@
+import sys,json,re,urllib.request,urllib.parse,html,time
+def fetch(i):
+    data=urllib.parse.urlencode({"actionId":"ASIQTB002PR01","paramData":json.dumps({"dcmDVO":{"ntstDcmId":i}})}).encode()
+    req=urllib.request.Request("https://taxlaw.nts.go.kr/action.do",data=data,headers={"User-Agent":"Mozilla/5.0","Content-Type":"application/x-www-form-urlencoded; charset=UTF-8"})
+    for k in range(3):
+        try:
+            return json.loads(urllib.request.urlopen(req,timeout=20).read().decode())
+        except Exception as e:
+            err=e; time.sleep(2)
+    return {"err":str(err)}
+def clean(h):
+    h=re.sub(r'<br\s*/?>','\n',h or '');h=re.sub(r'</(p|div|tr|li)>','\n',h);h=re.sub(r'<[^>]+>','',h);h=html.unescape(h)
+    return re.sub(r'\n\s*\n+','\n',re.sub(r'[ \t\xa0]+',' ',h)).strip()
+for i in sys.argv[1:]:
+    r=fetch(i)
+    if 'err' in r: print(i,'ERR',r['err']);continue
+    d=r.get('data',{}).get('ASIQTB002PR01',{}); v=d.get('dcmDVO') or {}
+    out=f"== {i} {v.get('ntstDcmDscmCntn')} | {v.get('ntstDcmTtl')} | {v.get('ntstDcmRgtDt')}\n[요지] {clean(v.get('ntstDcmGistCntn'))}\n[회신] {clean(v.get('ntstDcmCntn'))}\n"
+    for h in d.get('dcmHwpEditorDVOList') or []:
+        out+="[본문] "+clean(h.get('dcmFleByte'))+"\n"
+    open(i+'.txt','w').write(out); print(i, len(out))

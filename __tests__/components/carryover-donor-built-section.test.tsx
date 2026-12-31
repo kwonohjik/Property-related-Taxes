@@ -107,14 +107,22 @@ describe("증축 · 일체 주택 칸", () => {
     expect(screen.queryByTestId("donor-built-ext-area")).toBeNull();
   });
 
-  it("일체 주택에는 건물분 입력 + 양도가액 구분 섹션이 있고, 비주택 건물에는 없다 (긍정 짝)", () => {
+  // 계획서 donor-built-114-2-penalty-land-base PR-2(사용자 결정 2026-12-24 Q-1 a · Q-4 a): 「건물(토지 제외)」 신축도 기준시가 = 토지분 + 건물분이라 같은 섹션을 받는다.
+  //   종전 단언 「비주택 건물 신축에는 없다」 → 「건물 증축에는 없다」(Q-6 a — 증축은 증축 부분 기준).
+  it("일체 주택·건물(토지 제외) 신축에는 건물분 입력 + 양도가액 구분 섹션이 있고, 건물 증축에는 없다 (긍정 짝)", () => {
     mount(asset({}, { donorBuilt: true, donorBuiltType: "new" }));
     expect(screen.getByTestId("donor-built-housing")).toBeTruthy();
     expect(screen.getByTestId("donor-built-land-area")).toBeTruthy();
     expect(screen.getByTestId("donor-built-building-std")).toBeTruthy();
     expect(screen.getByTestId("sale-split-mode")).toBeTruthy(); // 기존 LandBuildingSaleSplitSection 재마운트(Q-6 b)
+    expect(screen.queryByTestId("donor-built-building-note")).toBeNull();
     cleanup();
     mount(asset({ assetKind: "building" }, { donorBuilt: true, donorBuiltType: "new" }));
+    expect(screen.getByTestId("donor-built-housing")).toBeTruthy();
+    expect(screen.getByTestId("donor-built-building-note")).toBeTruthy();
+    expect(screen.getByTestId("sale-split-mode")).toBeTruthy();
+    cleanup();
+    mount(asset({ assetKind: "building" }, { donorBuilt: true, donorBuiltType: "extension" }));
     expect(screen.queryByTestId("donor-built-housing")).toBeNull();
     expect(screen.queryByTestId("sale-split-mode")).toBeNull();
   });

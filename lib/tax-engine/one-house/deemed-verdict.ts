@@ -18,6 +18,7 @@ import {
   resolveMergeDeeming,
   resolveMergeOverlapDeeming,
   RURAL_HOUSE_LABEL,
+  twoHouseSpecialCountHolds,
   UNAVOIDABLE_REASON_LABEL,
 } from "../transfer-tax-exemption-requirements";
 import { decisiveProvisoException } from "./decisive-proviso";
@@ -199,12 +200,15 @@ export function checkDeemedOneHouseVerdict(
    * ⚠️ `deemedOneHouseBy155`는 **§159의4 표2 대상 축**이고, 같은 조가 §155의2를 명시 포함한다.
    *    중과 배제(§167의10①15호)는 「제155조 또는 조세특례제한법」만 열거하므로 **켜지 않는다** —
    *    그 축은 `resolveDeemedOneHouseBy155`가 따로 판정하며 여기서 건드리지 않는다.
+   * ⚠️ 주택 수 게이트는 §155①④⑤⑥⑦⑧과 같은 `twoHouseSpecialCountHolds`다 — 상속주택 제외 ②③이 둘 다 걸리면 세 특례라 불성립 + 확인 필요
+   *    (S01-2 상한 · 사용자 결정 2026-12-29). §155의2②를 정면으로 다룬 해석은 확인하지 못했다. 종전에는 이 분기만 `=== 2`라
+   *    같은 세대가 §155④로는 과세, §155의2②로는 비과세였다.
    */
   {
     const mortgage = input.longTermMortgageHouse;
     if (
       mortgage?.parentalCareMerge === true &&
-      input.householdHousingCount === 2 &&
+      twoHouseSpecialCountHolds(input) &&
       input.isFirstTransferredInMerge === true &&
       qualifiesLongTermMortgageContract(input) &&
       meetsOneHouseHoldingResidence(input, rule, qualifiesLongTermMortgageResidenceExemption(input))

@@ -1,0 +1,21 @@
+import { it, vi, expect } from "vitest";
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), useSearchParams: () => new URLSearchParams(), usePathname: () => "/calc/transfer-tax" }));
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => { const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>(); return { ...actual, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => actual.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { mk, run, other, right, singleView, log, around, type J } from "./__probe_U1_lib";
+const old = (n: number) => Array.from({ length: n }, (_, i) => other(`h${i + 1}`, { acquisitionDate: "2012-01-01" }));
+const D = ["2018-03-31", "2018-04-01", "2021-05-31", "2021-06-01", "2022-05-09", "2022-05-10", "2026-05-09", "2026-05-10", "2027-12-31", "2028-01-01", "2028-12-31", "2029-01-01"];
+const one = async (k: string, o: J) => {
+  const f = mk(o); const s = await run(f); const r = s.r;
+  if (s.err) return log("##", k, s.err.slice(0, 200));
+  const t = singleView(s, f);
+  const code = [...t.matchAll(/1-\d\d/g)].map((m) => m[0]);
+  log("##", k, JSON.stringify({ tax: r.calculatedTax, rate: r.appliedRate, st: r.surchargeType, add: r.surchargeRate, rel: r.surchargeReliefRate, stc: r.surchargeShortTermClause, sus: r.isSurchargeSuspended, ex: r.lthdExclusionReason }), "코드", [...new Set(code)].join(","), "배너", around(t, /중과세 적용 —|중과세 유예 기간/, 22).join(" / "), "판정", around(t, /중과세 판정 상세/, 14).join("/"));
+};
+it("경계", async () => {
+  for (const d of D) for (const n of [1, 2]) await one(`${d} ${n + 1}주택`, { houses: old(n), form: { transferDate: d }, asset: { acquisitionDate: "2010-01-01".replace("2010", "2013"), surchargeReliefHouse: "no", ...(d >= "2026-05-10" ? { surchargeReliefHouse: "yes" } : {}) } });
+  for (const p of ["99999999", "100000000", "100000001"]) await one(`1억 경계 ${p}`, { n: 1, asset: { standardPriceAtTransfer: p }, form: { sellingHouseExclusion: { redevelopmentZoneAnswer: "no" } } });
+  for (const d of ["2021-05-31", "2021-06-01"]) for (const acq of ["2020-08-01", "2019-12-01"]) await one(`단기 ${d} 취득 ${acq} 주택1+권리1`, { houses: [], rights: [right("r1", { acquisitionDate: "2016-06-01" })], asset: { acquisitionDate: acq, fixedAcquisitionPrice: "900000000" }, form: { transferDate: d } });
+  await one("유예 창 보유 1~2년", { n: 2, asset: { acquisitionDate: "2024-08-01", fixedAcquisitionPrice: "200000000" }, form: { transferDate: "2026-05-09" } });
+  expect(1).toBe(1);
+}, 60000);

@@ -250,6 +250,11 @@ export function reductionPeriodEnd(deadline: Date, months: number): Date {
   return deadlineEnd(periodEndFromMonths(deadline, months)).end;
 }
 
+/** 가산세 감면 「법정신고기한이 지난 후 `weeks`주일 이내」의 마지막 날 — 기한 다음날부터 7일(민법 §157·§160), 공휴일이면 그 익일(§161). */
+export function reductionPeriodEndWeeks(deadline: Date, weeks: number): Date {
+  return deadlineEnd(new Date(dayKey(deadline) + weeks * 7 * DAY_MS)).end;
+}
+
 /** 「`event`한 날부터 `years`년 이내」의 말일(민법 §161 반영) */
 export function deadlineEndFrom(event: Date, years: number): DeadlineEnd {
   return deadlineEnd(periodEndFrom(event, years));

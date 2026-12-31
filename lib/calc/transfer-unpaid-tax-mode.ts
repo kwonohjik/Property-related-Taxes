@@ -19,6 +19,14 @@ export function effectiveUnpaidTaxMode(
   return parseAmount(form.unpaidTax ?? "0") > 0 ? "manual" : "auto";
 }
 
+/**
+ * 화면이 결정세액으로 미납세액을 채울 때(「가산세 계산하기」 · 기납부세액 칸)의 산정 방식. 기납부가 없으면 결정세액 전액이 미납이라 「자동」이다 —
+ * 「직접 입력」으로 실으면 엔진이 지방소득세 미납분을 지방 결정세액이 아니라 그 금액의 10%로 본다. 기납부가 있으면 뺀 금액(완납이면 0)을 「직접 입력」으로 싣는다.
+ */
+export function filledUnpaidTaxMode(priorPaidTax: string | undefined): UnpaidTaxMode {
+  return parseAmount(priorPaidTax ?? "0") > 0 ? "manual" : "auto";
+}
+
 /** ④ `delayedPaymentDetails`의 미납세액 2키 — auto면 값을 싣지 않는다(0). 단건·다건 공용. */
 export function unpaidTaxPayload(
   form: Pick<TransferFormData, "unpaidTaxMode" | "unpaidTax">,

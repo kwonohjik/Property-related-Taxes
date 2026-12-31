@@ -1,0 +1,23 @@
+/** @vitest-environment jsdom */
+import { it, afterAll, afterEach } from "vitest";
+import { writeFileSync } from "node:fs";
+import { render, screen, cleanup } from "@testing-library/react";
+import { HousesListSection } from "@/app/calc/transfer-tax/steps/step4-sections/HousesListSection";
+import { calc, row, GURI, GANGNAM, type J } from "./__probe_E1_harness";
+const OUT: string[] = [];
+afterEach(cleanup);
+afterAll(() => writeFileSync("docs/review/transfer-surcharge-2026-12-25/probes/E1_10.out.txt.tmp", OUT.join("\n")));
+const probe = (n: string, f: J) => {
+  render(<HousesListSection form={f} onChange={() => {}} />);
+  const t = document.body.textContent ?? "";
+  OUT.push(`[${n}] 11호토글=${!!screen.queryByTestId("pre-designation-sale-deposit-toggle")} 공고안내=${screen.queryByTestId("pre-designation-announcement")?.textContent ?? "-"} 나다목=${/나·다목/.test(t)} 부담부증여언급=${/부담부/.test(t)} 특수관계=${/특수관계/.test(t)} 82요건=${/사업주체/.test(t)}`);
+  const i = t.indexOf("나·다목");
+  OUT.push(`   …${t.slice(Math.max(0, i - 60), i + 700)}`);
+  cleanup();
+};
+it("렌더", () => {
+  const BG = { transferType: "burdened_gift", bgDonorRelation: "lineal_descendant" };
+  probe("BG 구리", calc({ td: "2026-07-20", asset: { ...BG, regionCode: GURI } }));
+  probe("BG 강남", calc({ td: "2026-07-20", asset: { ...BG, regionCode: GANGNAM } }));
+  probe("매매 구리 다목 입력", calc({ td: "2026-07-20", asset: { regionCode: GURI }, form: { gracePeriod: { contractDate: "2026-04-20", isLandPermitTarget: false, depositReceiptConfirmed: true } } }));
+});

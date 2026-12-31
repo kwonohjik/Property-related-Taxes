@@ -1,0 +1,64 @@
+import { describe, it } from "vitest";
+import { mk, judge, head, calc, chead, logger, errs, GN, SC, GM, BUSAN, ASAN } from "./__probe_M1_lib";
+import { surchargeSimulationUnsupportedReason } from "@/lib/calc/surcharge-simulation-input";
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const log = logger("bound");
+describe("bound", () => {
+  it("law table", { timeout: 55000 }, async () => {
+    const T: [string, any, string][] = [
+      ["유예 말일 2026-05-09 · 2년(2024-05-10 취득)", mk("2026-05-09", { acquisitionDate: "2024-05-10" }, [{}]), "초일산입 2년 충족 → 유예"],
+      ["유예 말일 · 2024-05-11 취득", mk("2026-05-09", { acquisitionDate: "2024-05-11" }, [{}]), "2년 미만 → 중과"],
+      ["2026-05-10 양도", mk("2026-05-10", {}, [{}]), "중과"],
+      ["2022-05-09 양도", mk("2022-05-09", {}, [{}]), "중과(유예 전)"],
+      ["2022-05-10 양도", mk("2022-05-10", {}, [{}]), "유예"],
+      ["다목 계약 2026-05-09 · 강남 4개월 2026-09-09", mk("2026-09-09", {}, [{}], { gracePeriod: { contractDate: "2026-05-09", isLandPermitTarget: false, permitGranted: false, depositReceiptConfirmed: true } }), "유예"],
+      ["다목 강남 2026-09-10", mk("2026-09-10", {}, [{}], { gracePeriod: { contractDate: "2026-05-09", isLandPermitTarget: false, permitGranted: false, depositReceiptConfirmed: true } }), "중과"],
+      ["다목 계약 2026-05-10", mk("2026-06-10", {}, [{}], { gracePeriod: { contractDate: "2026-05-10", isLandPermitTarget: false, permitGranted: false, depositReceiptConfirmed: true } }), "중과"],
+      ["다목 광명(표 지역 6개월) 2026-11-09", mk("2026-11-09", { regionCode: GM }, [{}], { gracePeriod: { contractDate: "2026-05-09", isLandPermitTarget: false, permitGranted: false, depositReceiptConfirmed: true } }), "유예"],
+      ["다목 광명 2026-11-10", mk("2026-11-10", { regionCode: GM }, [{}], { gracePeriod: { contractDate: "2026-05-09", isLandPermitTarget: false, permitGranted: false, depositReceiptConfirmed: true } }), "중과"],
+      ["나목 강남 신청 5-09·허가·계약 5-20 · 9-09", mk("2026-09-09", {}, [{}], { gracePeriod: { contractDate: "2026-05-20", isLandPermitTarget: true, permitApplicationDate: "2026-05-09", permitGranted: true, depositReceiptConfirmed: true } }), "유예"],
+      ["나목 강남 9-10", mk("2026-09-10", {}, [{}], { gracePeriod: { contractDate: "2026-05-20", isLandPermitTarget: true, permitApplicationDate: "2026-05-09", permitGranted: true, depositReceiptConfirmed: true } }), "중과"],
+      ["나목 신청 5-10", mk("2026-06-20", {}, [{}], { gracePeriod: { contractDate: "2026-05-20", isLandPermitTarget: true, permitApplicationDate: "2026-05-10", permitGranted: true, depositReceiptConfirmed: true } }), "중과"],
+      ["나목 계약 4-01(이전 계약) 강남 8-01", mk("2026-08-01", {}, [{}], { gracePeriod: { contractDate: "2026-04-01", isLandPermitTarget: true, permitApplicationDate: "2026-03-20", permitGranted: true, depositReceiptConfirmed: true } }), "유예(4개월째 날)"],
+      ["나목 계약 4-01 강남 8-02", mk("2026-08-02", {}, [{}], { gracePeriod: { contractDate: "2026-04-01", isLandPermitTarget: true, permitApplicationDate: "2026-03-20", permitGranted: true, depositReceiptConfirmed: true } }), "중과"],
+      ["1호: 아산 3억 정확", mk("2026-07-01", {}, [{ regionCode: ASAN, region: "non_capital", officialPrice: "300000000" }]), "불산입 → 1주택"],
+      ["1호: 아산 3억+1", mk("2026-07-01", {}, [{ regionCode: ASAN, region: "non_capital", officialPrice: "300000001" }]), "2주택 중과"],
+      ["9호: 양도 1억 정확", mk("2026-07-01", { standardPriceAtTransfer: "100000000" }, [{}], { sellingHouseExclusion: { redevelopmentZoneAnswer: "no" } }), "배제"],
+      ["9호: 1억+1", mk("2026-07-01", { standardPriceAtTransfer: "100000001" }, [{}]), "중과"],
+      ["9호: 1억·정비구역", mk("2026-07-01", { standardPriceAtTransfer: "100000000" }, [{}], { sellingHouseExclusion: { redevelopmentZoneAnswer: "yes" } }), "중과"],
+      ["9호: 1억·모름", mk("2026-07-01", { standardPriceAtTransfer: "100000000" }, [{}], { sellingHouseExclusion: { redevelopmentZoneAnswer: "unknown" } }), "중과+확인필요"],
+      ["9호는 3주택엔 없음", mk("2026-07-01", { standardPriceAtTransfer: "100000000" }, [{}, {}], { sellingHouseExclusion: { redevelopmentZoneAnswer: "no" } }), "3주택 중과"],
+      ["12호 가목 다른 주택 60㎡·6억·2024-06 준공취득", mk("2026-07-01", {}, [{ acquisitionDate: "2024-06-01", acquisitionPrice: "600000000", exclusiveArea: "60", completionDate: "2024-05-01", isUnsoldNewHouse: false, isApartment: false }]), "확인: 불산입 여부"],
+      ["11호 공고일(과천 2020?) 양도 계약 전", mk("2026-07-01", { regionCode: "4117110100" }, [{}], { sellingHouseExclusion: { saleDepositReceived: true, saleContractDate: "2025-10-14" } }), "공고일 이전 계약 → 배제"],
+      ["위기취득 2009-03-15", mk("2026-07-01", { acquisitionDate: "2009-03-15" }, [{}]), "중과"],
+      ["위기취득 2009-03-16", mk("2026-07-01", { acquisitionDate: "2009-03-16" }, [{}]), "세율만 배제"],
+      ["위기취득 2012-12-31", mk("2026-07-01", { acquisitionDate: "2012-12-31" }, [{}]), "세율만 배제"],
+      ["위기취득 2013-01-01", mk("2026-07-01", { acquisitionDate: "2013-01-01" }, [{}]), "중과"],
+      ["2018-03-31 양도", mk("2018-03-31", {}, [{}]), "중과 전"],
+      ["2018-04-01 양도", mk("2018-04-01", {}, [{}]), "2주택 +10%p"],
+      ["2021-05-31 양도", mk("2021-05-31", {}, [{}, {}]), "3주택 +20%p"],
+      ["2021-06-01 양도", mk("2021-06-01", {}, [{}, {}]), "3주택 +30%p"],
+      ["분양권 2020-12-31 취득", mk("2026-07-01", {}, [], { presaleRights: [{ id: "r1", type: "presale_right", region: "capital", regionCode: SC, acquisitionDate: "2020-12-31", officialPrice: "" }] }), "1주택"],
+      ["분양권 2021-01-01 취득", mk("2026-07-01", {}, [], { presaleRights: [{ id: "r1", type: "presale_right", region: "capital", regionCode: SC, acquisitionDate: "2021-01-01", officialPrice: "" }] }), "1+1 중과"],
+      ["부산(비조정)", mk("2026-07-01", { regionCode: BUSAN }, [{}]), "비조정"],
+      ["1세대1주택", mk("2026-07-01", {}, []), "1주택"],
+      ["1세대 아님", mk("2026-07-01", {}, [{}], { isOneHousehold: false }), "결정 Q-4"],
+      ["비거주자", mk("2026-07-01", {}, [{}], { transferorNonResident: true, nonResidentPeriod: "whole" }), "비거주자"],
+      ["미등기", mk("2026-07-01", {}, [{}], { isUnregistered: true }), "70%"],
+    ];
+    for (const [k, f, exp] of T) {
+      const d = await judge(f); const c = await calc(f);
+      log(k, "| 기대:", exp, "|", head(d), "addon", d.rateImpact?.addonRate, "lthdX", d.rateImpact?.lthdExcluded, "errs", errs(f), "| calc", c.status, chead(c.result), c.result?.surchargeRate, "| checks", (d.headline?.narrative?.checks ?? []).map((x: string) => x.slice(0, 140)), "short", d.rateImpact?.shortTermNote?.slice(0, 80));
+    }
+    // 단기 문구 ↔ ⑤ 막힘
+    const S: [string, any][] = [
+      ["증여(기타) 9개월", mk("2026-11-02", { acquisitionDate: "2026-01-05", acquisitionCause: "gift", donorAcquisitionDate: "2015-06-01", giftDonorRelation: "other", giftSameHousehold: "no" }, [{}])],
+      ["상속 9개월(피상속인 2025-06)", mk("2026-11-02", { acquisitionDate: "2026-01-05", acquisitionCause: "inheritance", decedentAcquisitionDate: "2025-06-01", sellingInheritedSameHousehold: "no" }, [{}])],
+      ["비거주자 매매 9개월", mk("2026-11-02", { acquisitionDate: "2026-01-05" }, [{}], { transferorNonResident: true, nonResidentPeriod: "whole" })],
+      ["매매 9개월", mk("2026-11-02", { acquisitionDate: "2026-01-05" }, [{}])],
+    ];
+    for (const [k, f] of S) { const d = await judge(f); log("SHORT", k, head(d), "note", d.rateImpact?.shortTermNote, "errs", errs(f), "⑤", surchargeSimulationUnsupportedReason(f)); }
+    for (const td of ["2027-12-31", "2028-01-01", "2029-01-01"]) { const d = await judge(mk(td, {}, [{}])); log("LTHD", td, d.rateImpact?.lthdExcluded, JSON.stringify(d.headline?.narrative).match(/§95[^"]{0,60}/g)); }
+    void GN;
+  });
+});

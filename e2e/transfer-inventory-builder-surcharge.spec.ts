@@ -97,13 +97,13 @@ test.describe("재고주택 사업 유형 — 주택신축판매업자 재고의
     const dealerBody = await calc(page);
     expect(dealerBody.householdHousingCount).toBe(3);
     // 판정 카드가 떠 있어야 아래 단언이 유효하다(미렌더 시 침묵 통과 방지) — `calc`가 카드 노출까지 기다린다.
-    await expect(page.getByText("중과세 적용 — 3주택+ (+30%)").first()).toBeVisible();
+    await expect(page.getByText("중과세 적용 — 3주택+ (+30%p)").first()).toBeVisible();
     await expect(page.getByText("중과 산정 주택 수(조합원입주권·분양권 포함)").first()).toBeVisible();
 
     await seed(page, [seoul("h1"), seoul("hx", { isInventoryHouse: true, inventoryBusinessKind: "new_house_builder" })]);
     const builderBody = await calc(page);
     expect(builderBody.householdHousingCount).toBe(2);
-    await expect(page.getByText("중과세 적용 — 2주택 (+20%)").first()).toBeVisible();
-    await expect(page.getByText("중과세 적용 — 3주택+ (+30%)")).toHaveCount(0);
+    await expect(page.getByText("중과세 적용 — 2주택 (+20%p)").first()).toBeVisible();
+    await expect(page.getByText("중과세 적용 — 3주택+ (+30%p)")).toHaveCount(0); // SR1225-135 — 옛 「(+30%)」 표기로 두면 늘 0건이라 아무것도 검사하지 않는다
   });
 });

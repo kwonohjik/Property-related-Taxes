@@ -1,0 +1,42 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => { const a = await o<typeof import("@/lib/db/tax-rates")>(); return { ...a, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => a.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<typeof import("@/lib/api/rate-limit")>()), checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { writeFileSync } from "node:fs";
+import { RH_ANSWERED_NO } from "./calc/_helpers/phrp-154-10-answer";
+import { runMulti } from "./calc/_helpers/single-multi-route-parity";
+import { calc, calcIssues, row, right, GURI } from "./__probe_planF_e1h";
+import { APT, LAND, SUCC, OUT, brief, form, run, type J } from "./__probe_planF_lib";
+const out: string[] = [];
+const flush = () => writeFileSync(`${OUT}/07.txt`, out.join("\n"));
+it("93", async () => {
+  const BG = { transferType: "burdened_gift", bgDonorRelation: "lineal_descendant", bgValuationMode: "sangjeungbeop_market", bgMarketValueAtTransfer: "1000000000", bgAcquisitionMethod: "actual", bgActualAcquisitionTotal: "500000000", bgLendingDepositTotal: "0", bgMortgageDebtAmount: "400000000", rentalHousingException: RH_ANSWERED_NO };
+  const PD = { sellingHouseExclusion: { saleDepositReceived: true, saleContractDate: "2026-06-20" } };
+  const GP = { gracePeriod: { contractDate: "2026-04-20", isLandPermitTarget: false, depositReceiptConfirmed: true } };
+  for (const [n, f, h, r] of [["구리 11호 없음", {}, [row("g")], 0], ["구리 11호", PD, [row("g")], 0], ["구리 11호 3주택", PD, [row("g"), row("g2")], 0], ["구리 11호 1+권리1", PD, [], 1], ["강남 다목 없음", {}, [row("g")], 0], ["강남 다목", GP, [row("g")], 0]] as [string, J, J[], number][]) {
+    const F = calc({ td: "2026-07-20", houses: h, rights: Array.from({ length: r }, (_, i) => right(`r${i}`)), form: f, asset: { ...BG, ...(n.includes("구리") ? { regionCode: GURI } : {}) } }) as J;
+    const o = await run(F);
+    out.push(`## 93 BG ${n} iss=${JSON.stringify(calcIssues(F))} sent=${JSON.stringify({ c: o.body.houses?.[0]?.contractDate, gp: o.body.gracePeriod ?? null })}\n   ${brief(o, 120)}`);
+  }
+  // 매매 대조
+  const S = await run(calc({ td: "2026-07-20", houses: [row("g")], form: PD, asset: { regionCode: GURI } }) as J); out.push(`## 93 매매 구리 11호\n   ${brief(S, 120)}`);
+  flush();
+}, 60000);
+it("91", async () => {
+  const BG: J = { transferType: "burdened_gift", bgDonorRelation: "lineal_descendant", bgValuationMode: "sangjeungbeop_market", bgMarketValueAtTransfer: "1500000000", bgAcquisitionMethod: "actual", bgActualAcquisitionTotal: "400000000", bgLendingDepositTotal: "0", bgMortgageDebtAmount: "600000000", rentalHousingException: RH_ANSWERED_NO };
+  const SS: J = { ...SUCC, redevSettlementAmount: "0", redevSettlementDirection: "", acquisitionDate: "2018-03-01", redevCompletionDate: "2020-03-01", bgActualAcquisitionTotal: "600000000" };
+  for (const [nm, td, a] of [["주택", "2026-03-02", BG], ["주택 목 신설 전", "2025-06-02", BG], ["APT 주택출자", "2026-03-02", { ...APT, ...BG }], ["APT 토지출자", "2026-03-02", { ...LAND, ...BG, redevCompletionDate: "2020-03-01" }], ["APT 승계", "2026-03-02", { ...BG, ...SS }]] as [string, string, J][]) {
+    const o = await run(form(td, a, 1)); out.push(`## 91 ${nm} ${td}\n   ${brief(o, 230)}`);
+  }
+  flush();
+}, 60000);
+it("33 합산", async () => {
+  const RCV: J = { ...APT, redevSettlementDirection: "receive", redevSettlementAmount: "200000000" };
+  const solo = form("2026-03-02", { ...RCV, redevReceiveOnlyMode: "yes", redevSettlementSaleDate: "2026-03-02" }, 1) as J;
+  const apt = form("2026-07-01", { ...RCV, redevReceiveOnlyMode: "no", redevSettlementSaleDate: "2025-03-02" }, 1) as J;
+  const simul = form("2026-07-01", { ...RCV, redevReceiveOnlyMode: "no", redevSettlementSaleDate: "2026-03-02" }, 1) as J;
+  for (const [n, fs] of [["청산금 단독(03-02) + 신축분만(다른 해 고시일로 대신)", [solo, apt]], ["동시신고 한 건", [simul]], ["토지출자 단독 + 신축분만", [{ ...solo, transferDate: "2026-07-01", assets: [{ ...solo.assets[0], ...LAND, redevSettlementDirection: "receive", redevSettlementAmount: "200000000", redevReceiveOnlyMode: "yes", redevSettlementSaleDate: "2026-07-01", redevCompletionDate: "2020-03-01" }] }]]] as [string, J[]][]) {
+    const m = await runMulti(fs); const d = (m.json.data ?? {}) as J;
+    out.push(`## 33 ${n} st${m.status} 산출${d.calculatedTax} 결정${d.determinedTax} 총${m.totalTax} 방식${d.comparedTaxApplied} ${m.status !== 200 ? JSON.stringify(m.json).slice(0, 300) : ""} props=${JSON.stringify(m.props.map((p: J) => ({ g: p.transferGain, l: p.longTermHoldingDeduction, r: p.appliedRate, s: p.surchargeRate, sus: p.isSurchargeSuspended })))}`);
+  }
+  flush();
+}, 60000);

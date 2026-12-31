@@ -65,7 +65,7 @@ export function TaxRow({
   amount: number;
   highlight?: boolean;
   sub?: boolean;
-  note?: string;
+  note?: React.ReactNode;
   badge?: string;
   /** 있으면 badge 옆에 LawArticleModal(조문 클릭 팝업) 렌더. badge 텍스트는 그대로 보존. */
   legalBasis?: string;

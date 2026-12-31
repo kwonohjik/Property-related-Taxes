@@ -5,10 +5,8 @@
  *
  * CohabitRequirementBlock 내부에서 사용.
  * - 3-state Optional 패턴: undefined(미사용) / [](활성 빈) / [...](데이터)
- * - 각 행: 유형 Select(6종) + 시작일 DateInput + 종료일 DateInput + 삭제(rose)
- * - 행별 효과 배지: 제외(−) rose / 산입(+) emerald / 불인정 amber
- * - overseas_grad 선택 시 경고, medical 선택 시 1년 이상 hint
- * - reconstruction_lease 선택 시 산입 안내
+ * - 각 행: 유형 Select + 시작일·종료일 + 삭제(rose) · 요양은 질병 요건 질문(3-state)
+ * - 행별 효과 배지: 제외(−) rose / 산입(+) emerald / 동거 단절 amber — 효과는 엔진 `cohabitReasonEffect`
  *
  * 800줄 정책: CohabitRequirementBlock에서 분리.
  */
@@ -16,49 +14,32 @@
 import { DateInput } from "@/components/ui/date-input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
+import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
+import { COHABIT_EFFECT_LABEL } from "@/lib/calc/cohabit-reason-labels";
+import { COHABIT_REASON_BASIS } from "@/lib/calc/cohabit-reason-labels";
+import { COHABIT_REASON_NAME } from "@/lib/calc/cohabit-reason-labels";
+import { cohabitReasonEffect } from "@/lib/tax-engine/deductions/inheritance-cohabit-helpers";
+import { INH } from "@/lib/tax-engine/legal-codes";
+import type { CohabitReasonBreakdown } from "@/lib/tax-engine/types/inheritance-deduction-detail.types";
 import type { CohabitReason, CohabitReasonType } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 // ============================================================
 // 상수
 // ============================================================
 
-export const COHABIT_REASON_LABEL: Record<CohabitReasonType, string> = {
-  conscription: "징집·소집 (병역법 §20①1호)",
-  schooling: "취학 — 고교·국내대학 (시행규칙 §9의2①1호)",
-  work: "근무상 형편 (시행규칙 §9의2①2호)",
-  medical: "질병 요양 1년 이상 (시행규칙 §9의2①3호)",
-  reconstruction_lease: "재건축 전세 — 동거기간 산입 (재산-248)",
-  overseas_grad: "국외 대학원 — 불인정 (재조세-434)",
-};
-
-/** 행별 법적 효과 */
-const REASON_EFFECT: Record<CohabitReasonType, "excluded" | "included" | "not_recognized"> = {
-  conscription: "excluded",
-  schooling: "excluded",
-  work: "excluded",
-  medical: "excluded",
-  reconstruction_lease: "included",
-  overseas_grad: "not_recognized",
-};
-
 /** 효과별 배지 스타일 (정적 매핑 — dynamic class JIT purge 방지) */
-const EFFECT_BADGE: Record<"excluded" | "included" | "not_recognized", { label: string; cls: string }> = {
-  excluded: {
-    label: "제외(−)",
-    cls: "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-900/30 dark:text-rose-300 dark:border-rose-700",
-  },
-  included: {
-    label: "산입(+)",
-    cls: "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-300 dark:border-emerald-700",
-  },
-  not_recognized: {
-    label: "불인정",
-    cls: "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-900/30 dark:text-amber-300 dark:border-amber-700",
-  },
+const EFFECT_BADGE: Record<CohabitReasonBreakdown["effect"], string> = {
+  excluded:
+    "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-900/30 dark:text-rose-300 dark:border-rose-700",
+  included:
+    "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-300 dark:border-emerald-700",
+  not_recognized:
+    "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-900/30 dark:text-amber-300 dark:border-amber-700",
 };
 
 const REASON_TYPES: CohabitReasonType[] = [
   "conscription",
+  "mobilization",
   "schooling",
   "work",
   "medical",
@@ -92,8 +73,8 @@ interface ReasonRowProps {
 }
 
 function ReasonRow({ reason, index, onUpdate, onRemove }: ReasonRowProps) {
-  const effect = REASON_EFFECT[reason.type];
-  const badge = EFFECT_BADGE[effect];
+  const effect = cohabitReasonEffect(reason);
+  const unanswered = reason.type === "medical" && reason.needsOverOneYearTreatment === undefined;
 
   return (
     <div
@@ -106,10 +87,10 @@ function ReasonRow({ reason, index, onUpdate, onRemove }: ReasonRowProps) {
           {index + 1}
         </span>
         <span
-          className={`text-micro font-semibold px-1.5 py-0.5 rounded border ${badge.cls}`}
+          className={`text-micro font-semibold px-1.5 py-0.5 rounded border ${EFFECT_BADGE[effect]}`}
           data-testid={`cohabit-reason-effect-badge-${index}`}
         >
-          {badge.label}
+          {unanswered ? "질병 요건 답 필요" : COHABIT_EFFECT_LABEL[effect]}
         </span>
         <button
           type="button"
@@ -129,7 +110,7 @@ function ReasonRow({ reason, index, onUpdate, onRemove }: ReasonRowProps) {
         </label>
         <Select
           value={reason.type}
-          onValueChange={(v) => onUpdate({ type: v as CohabitReasonType })}
+          onValueChange={(v) => onUpdate({ type: v as CohabitReasonType, needsOverOneYearTreatment: undefined })}
         >
           <SelectTrigger
             className="h-8 text-xs"
@@ -140,7 +121,7 @@ function ReasonRow({ reason, index, onUpdate, onRemove }: ReasonRowProps) {
           <SelectContent>
             {REASON_TYPES.map((t) => (
               <SelectItem key={t} value={t} className="text-xs">
-                {COHABIT_REASON_LABEL[t]}
+                {COHABIT_REASON_NAME[t]} — {COHABIT_REASON_BASIS[t]}
               </SelectItem>
             ))}
           </SelectContent>
@@ -151,7 +132,7 @@ function ReasonRow({ reason, index, onUpdate, onRemove }: ReasonRowProps) {
       <div className="grid grid-cols-2 gap-2">
         <div className="space-y-0.5">
           <label className="block text-micro font-medium text-gray-600 dark:text-gray-400">
-            사유 시작일
+            따로 살기 시작한 날
           </label>
           <DateInput
             value={reason.startDate}
@@ -161,7 +142,7 @@ function ReasonRow({ reason, index, onUpdate, onRemove }: ReasonRowProps) {
         </div>
         <div className="space-y-0.5">
           <label className="block text-micro font-medium text-gray-600 dark:text-gray-400">
-            사유 종료일
+            다시 함께 산 날
           </label>
           <DateInput
             value={reason.endDate}
@@ -177,19 +158,41 @@ function ReasonRow({ reason, index, onUpdate, onRemove }: ReasonRowProps) {
           className="rounded border border-amber-200 bg-amber-50 dark:border-amber-700 dark:bg-amber-900/20 px-2 py-1.5 text-micro text-amber-700 dark:text-amber-300"
           data-testid={`cohabit-reason-overseas-warning-${index}`}
         >
-          국외 대학원은 부득이한 사유에 해당하지 않습니다(재조세-434). 이 기간은 동거 계속성이
-          단절될 수 있어 전체 공제 요건에 영향을 줄 수 있습니다. 세무사와 확인하십시오.
+          국외 학교 취학은 부득이한 사유에 해당하지 않습니다({INH.COHABIT_REASON_RULE} 1호 · 사전-2024-법규재산-0419). 동거가
+          끊긴 것으로 보고 다시 함께 산 날부터 10년을 셉니다. 국내 대학원은 「취학」을 고르세요.
         </div>
       )}
       {reason.type === "medical" && (
-        <div className="rounded border border-violet-100 bg-violet-50/60 dark:border-violet-700 dark:bg-violet-900/20 px-2 py-1 text-micro text-violet-700 dark:text-violet-400">
-          질병 요양은 1년(365일) 이상인 경우에만 인정됩니다(시행규칙 §9의2①3호).
+        <div className="space-y-1" data-testid={`cohabit-reason-medical-${index}`}>
+          <p className="text-micro font-medium text-violet-700 dark:text-violet-300">
+            1년 이상의 치료나 요양이 필요한 질병인가요? ({INH.COHABIT_REASON_RULE} 3호 — 떨어져 산 기간이 아니라 질병의 요건입니다)
+          </p>
+          <RadioCardGroup
+            name={`cohabit-reason-medical-${index}`}
+            tone="violet"
+            layout="inline"
+            value={reason.needsOverOneYearTreatment === undefined ? "" : reason.needsOverOneYearTreatment ? "yes" : "no"}
+            onChange={(v) => onUpdate({ needsOverOneYearTreatment: v === "yes" })}
+            options={[
+              { value: "yes", label: "예 — 떨어져 산 날만 뺍니다" },
+              { value: "no", label: "아니오 — 동거가 끊긴 것으로 봅니다" },
+            ]}
+          />
+        </div>
+      )}
+      {reason.type === "mobilization" && (
+        <div
+          className="rounded border border-amber-200 bg-amber-50 dark:border-amber-700 dark:bg-amber-900/20 px-2 py-1.5 text-micro text-amber-700 dark:text-amber-300"
+          data-testid={`cohabit-reason-mobilization-note-${index}`}
+        >
+          시행령({INH.COHABIT_REASON_CONSCRIPTION})에는 「징집」만 적혀 있습니다. 징집과 같게 계산하고 결과에 확인 필요를 표시합니다.
+          집에서 출퇴근했으면 함께 산 기간이므로 넣지 마세요.
         </div>
       )}
       {reason.type === "reconstruction_lease" && (
         <div className="rounded border border-emerald-200 bg-emerald-50/60 dark:border-emerald-700 dark:bg-emerald-900/20 px-2 py-1 text-micro text-emerald-700 dark:text-emerald-300">
-          재건축 기간 전세 거주는 동거기간에 산입합니다(국세청 재산-248). 단, 해석례이므로
-          세무사 확인을 권장합니다.
+          재건축 기간 전세로 함께 산 기간은 동거기간에 넣습니다(재산세과-248, 2012.7.4.). 그 뒤 다시 확인한 회신은 찾지
+          못했습니다(확인 필요). 따로 살았으면 이 사유가 아닙니다.
         </div>
       )}
     </div>

@@ -24,6 +24,7 @@
  *   전처리 단계의 계산근거가 결과에서 조용히 사라진다.
  */
 
+import { houseJudgmentView } from "./house-judgment-view";
 import { calculatePre1990LandValuation } from "./pre-1990-land-valuation";
 import type { Pre1990LandValuationResult } from "./pre-1990-land-valuation";
 import {
@@ -48,6 +49,10 @@ import {
 import { pickRateBasisFacts } from "./transfer-rate-holding-basis";
 import { runBurdenedGiftStep } from "./transfer-tax-burdened-gift-step";
 import { resolveSurchargeExclusionByReduction } from "./transfer-reductions/income-deduction-router";
+import { expropriation5hoStatus } from "./surcharge-expropriation-5ho";
+import { reductionAcquisitionDatesOf } from "./public-expropriation-reduction";
+import { withAdoptedAcquisitionDates } from "./public-expropriation-reduction";
+import { expropriationLandAcquisitionDate } from "./public-expropriation-reduction";
 import { withSurchargeExclusionRegime } from "./transfer-reductions/income-deduction-router";
 import { buildSurchargeExclusionStep } from "./transfer-reductions/income-deduction-router";
 import { isFallbackSurchargeCandidate } from "./transfer-tax-surcharge-predicate";
@@ -200,6 +205,7 @@ export function runPreCalculationSteps(
     // §114조의2 증여자 신축·증축(건물 파트) — 적용/미적용 안내를 경고 목록에도 싣는다(입력이 없으면 undefined)
     const splitDonorBuiltNotice = donorBuiltPenaltyNotice(splitCarryoverResult.detail.building?.donorBuiltPenalty);
     if (splitDonorBuiltNotice) warnings.push(splitDonorBuiltNotice);
+    warnings.push(...(splitCarryoverResult.warnings ?? []));
   }
   // STEP 0.475: 배우자등 이월과세 §97조의2 (carryoverTaxation 없으면 skip, 재귀 시 자동 skip)
   let carryoverDetail: CarryoverTaxationDetail | undefined;
@@ -225,7 +231,7 @@ export function runPreCalculationSteps(
       // §114조의2 증여자 신축·증축 — 적용/미적용 안내를 경고 목록에도 싣는다(입력이 없으면 undefined)
       const donorBuiltNotice = donorBuiltPenaltyNotice(carryoverResult.detail.donorBuiltPenalty);
       if (donorBuiltNotice) warnings.push(donorBuiltNotice);
-      // D-53 — B 계산의 증여 세대 고지가 §97의2②2호 판단을 가르는 A 채택 비과세(이월과세 전용 문장)
+      // ②1호(수용) 판정의 확인 필요 고지 · D-53 — B 계산의 증여 세대 고지가 §97의2②2호 판단을 가르는 A 채택 비과세(이월과세 전용 문장)
       for (const w of carryoverResult.inheritedWarnings ?? []) if (!warnings.includes(w)) warnings.push(w);
       steps.push({
         label: "배우자등 이월과세 판정",
@@ -342,7 +348,9 @@ export function runSurchargeAndLandSteps(
   nonBusinessLandJudgment: ReturnType<typeof runNonBusinessLandStep>["nonBusinessLandJudgment"];
   effectiveInput: TransferTaxInput;
 } {
-  // STEP 0.45: 차감형 감면주택(§99의3·§99·§98의8) 중과 배제 선판정 — 소령 §167의3①5호·§167의10①2호.
+  // §77 감면주택 판정(5호)의 취득일 — STEP 8 감면 계산과 같다. 이월과세를 적용한 계산이면 증여자 취득일이다(§77⑨).
+  const dates77 = withAdoptedAcquisitionDates(input, workingInput);
+  // STEP 0.45: 차감형 감면주택(§99의3·§99·§98의8)·§77 수용 감면주택 중과 배제 선판정 — 소령 §167의3①5호·§167의10①2호.
   // 적격 시 양도 주택에 isTaxSpecialExemption 주입 → 기존 중과 엔진 경로로 배제 (D-11 자동화).
   //
   // 입력은 원본 `input` 기준 — STEP 4.6 본판정(resolveIncomeDeduction(input, ...))과 동일하게 맞춘다.
@@ -352,7 +360,7 @@ export function runSurchargeAndLandSteps(
   // 증여자 취득일(carryover.ts donorAcquisitionDate)로 감면을 판정하면 선판정·본판정이 어긋난다 (리뷰 M-2).
   const surchargeExclusionByReduction = resolveSurchargeExclusionByReduction(input.reductions, {
     transferDate: input.transferDate,
-    acquisitionDate: input.acquisitionDate,
+    acquisitionDate: input.reductionHouseAcquisitionDate ?? input.acquisitionDate,
     assetContractDate: input.assetContractDate,
     transferPrice: input.transferPrice,
     // 고가주택·소유자 분리 판정은 STEP 4.6 본판정(`runIncomeAndBaseSteps`)과 같은 값을 넘긴다 — 감면은 불성립인데 중과만 배제되는 어긋남 방지 (NH-10 · NH-08).
@@ -375,22 +383,33 @@ export function runSurchargeAndLandSteps(
       : undefined,
     // 조특법 §129② — 미등기면 STEP 4.6이 감면을 막는다. 같은 게이트로 «감면되는 주택»도 아니다 (NH-58).
     isUnregistered: input.isUnregistered,
+    // SR1225-60 — §77 세액감면. 취득일(`dates77`)·미등기·겹친 감면 선택은 STEP 8 감면 계산과 같은 값·같은 함수로 본다.
+    expropriation5ho: expropriation5hoStatus(input.reductions, {
+      transferDate: input.transferDate,
+      acquisitionDates: [reductionAcquisitionDatesOf(dates77).section77, expropriationLandAcquisitionDate(dates77)],
+      // 물건 전체 가액(`totalPropertyTransferPrice`)이 있으면 그 값과 견준다 — `ownershipRatio`가 없는 본문(API 직접 호출)도 같다.
+      //   1세대1주택 단위 카드만 그 칸이 주택 + 부수토지 합계액으로 덮여 있어(`applyOneHouseUnitPrice`) 카드 자신의 양도가액을 쓴다.
+      enteredTransferPrice: input.transferPriceApportioned
+        ? undefined
+        : input.oneHouseUnitPriced ? input.transferPrice : (input.totalPropertyTransferPrice ?? input.transferPrice),
+      isUnregistered: input.isUnregistered,
+    }),
   });
 
+  // 겸용 토지 파트 카드의 §154①·§155 선판정(중과 배제)도 주택의 취득일로 본다(`house-judgment-view.ts`).
   const multiHouseSurchargeResult = runMultiHouseSurchargeStep(
-    workingInput,
+    houseJudgmentView(workingInput),
     parsedRates,
     steps,
     surchargeExclusionByReduction,
     hceGeneralHouseAcquisitionDate,
   );
-  // MHS2612-MS-20 — 재개발 W1·W2·W3·W3′은 재개발 결과에 중과 카드가 없어 호출부 `warnings`(결과 `warnings`)로 싣는다(일반 경로는 닿지 않는다).
+  // MHS2612-MS-20 · SR1225-38 — 재개발 중과 판정의 확인 필요 경고는 재개발 결과에 중과 카드가 없어 호출부 `warnings`(결과 `warnings`)로 싣는다(일반 경로는 닿지 않는다).
   if (warnings && workingInput.propertyType === "redevelopment_apt") {
-    warnings.push(
-      ...redevCalcSurchargeNotices(workingInput, multiHouseSurchargeResult, (alt) =>
-        runMultiHouseSurchargeStep(alt, parsedRates, [], surchargeExclusionByReduction, hceGeneralHouseAcquisitionDate),
-      ),
+    const notices = redevCalcSurchargeNotices(workingInput, multiHouseSurchargeResult, (alt) =>
+      runMultiHouseSurchargeStep(alt, parsedRates, [], surchargeExclusionByReduction, hceGeneralHouseAcquisitionDate),
     );
+    for (const n of notices) if (!warnings.includes(n)) warnings.push(n);
   }
 
   /**
@@ -406,8 +425,8 @@ export function runSurchargeAndLandSteps(
     steps.push(buildSurchargeExclusionStep(withSurchargeExclusionRegime(
       surchargeExclusionByReduction,
       {
-        countedRightCount: noRosterCountedRightCount(workingInput.presaleRights),
-        effectiveHouseCount: workingInput.householdHousingCount + noRosterCountedRightCount(workingInput.presaleRights),
+        countedRightCount: noRosterCountedRightCount(workingInput.presaleRights, workingInput.undatedRightCount), // SR1225-36
+        effectiveHouseCount: workingInput.householdHousingCount + noRosterCountedRightCount(workingInput.presaleRights, workingInput.undatedRightCount),
       },
     )));
   }

@@ -304,13 +304,14 @@ describe("#12·#36 — 일체과세 배지가 §167의5 3/5/10배를 쓴다", ()
    * route 실측(신축 2025-06-01 · 양도 2026-02-16 · 정착 100㎡ · 부수토지 카드 250㎡): building·commercial_building 주 자산 → 토지 행 104-1-1(일체과세 아님) ·
    * housing·presale_right 주 자산 → 104-1-3 «부수토지 일체과세 70%». 수정 전 배지는 여섯 종류 모두 켜졌다.
    */
-  it("🔑 H-12: 주 자산이 신축 건물·상가·겸용주택·재개발(조합원 아파트)이면 배지가 꺼진다 — 주택·분양권은 켜진다", () => {
+  // SR1225-28 — 재개발 완공 아파트 주 자산도 일반 주택과 같이 route가 일체과세한다(bundled-route) — 배지가 켜진다(종전 꺼짐).
+  it("🔑 H-12: 주 자산이 신축 건물·상가·겸용주택이면 배지가 꺼진다 — 주택·분양권·재개발 완공 아파트는 켜진다", () => {
     const badge = (over: Partial<AssetForm>) =>
       renderHook(() => useUnifiedRateBadge(landA("250"), primary(over), "2025-06-01")).result.current;
     expect(badge({ assetKind: "building" })).toBe(false);
     expect(badge({ assetKind: "commercial_building" })).toBe(false);
     expect(badge({ isMixedUseHouse: true })).toBe(false);
-    expect(badge({ assetKind: "redevelopment_apt", redevSubject: "apt" })).toBe(false);
+    expect(badge({ assetKind: "redevelopment_apt", redevSubject: "apt" })).toBe(true);
     expect(badge({})).toBe(true);
     expect(badge({ assetKind: "presale_right" })).toBe(true);
     // ④ propertyType과 같은 leaf다 — 겸용주택은 "mixed-use-house"로 실린다

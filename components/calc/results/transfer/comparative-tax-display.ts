@@ -91,6 +91,22 @@ export function closedFormReproduces(taxBase: number, rate: number, progressiveD
 }
 
 /**
+ * 중과는 「과세표준 × 기본세율」과 「과세표준 × 가산율」을 따로 절사한다(`transfer-tax-rate-calc.ts`) — 합친 세율 한 번의 곱은 1원 클 수 있다.
+ * 닫힌 산식이 산출세액을 재현하지 못하고 두 항이 재현하면 그 기본세율을 돌려준다(산식을 두 항으로 적는 신호).
+ */
+export function splitSurchargeBaseRate(
+  taxBase: number,
+  appliedRate: number,
+  surchargeRate: number | undefined,
+  progressiveDeduction: number,
+  calculatedTax: number,
+): number | undefined {
+  if (!surchargeRate || closedFormReproduces(taxBase, appliedRate, progressiveDeduction, calculatedTax)) return undefined;
+  const baseRate = appliedRate - surchargeRate;
+  return applyRate(taxBase, baseRate) - progressiveDeduction + applyRate(taxBase, surchargeRate) === calculatedTax ? baseRate : undefined;
+}
+
+/**
  * 합산 신고서 합계 열 ⑨ 세율 — 세율군이 하나이고 그 세율이 산출세액을 재현할 때만 값이 있다.
  * 자산별 **단독** 세율(`PerPropertyBreakdown.appliedRate`)은 쓰지 않는다 — 단독 35%·35%인 두 자산의 합산 세율은 38%일 수 있다.
  */

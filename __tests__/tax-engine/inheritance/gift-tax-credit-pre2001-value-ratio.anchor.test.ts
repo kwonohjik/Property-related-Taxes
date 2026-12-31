@@ -38,7 +38,8 @@ function run(deathDate: string, gifts: PriorGift[], heirs: Heir[], cash: number)
     funeralExpense: 0,
     funeralIncludesBongan: false,
     debts: 0,
-    deductionInput: { heirs, deathDate },
+    // 배우자공제 = 한도액으로 고정(30억 = 상한) — 이 시료가 검증하는 것은 배우자 실제 상속액 기본값이 아니다
+    deductionInput: { heirs, spouseActualAmount: 3_000_000_000, deathDate },
     creditInput: { priorGifts: gifts, isFiledOnTime: true },
   } as unknown as InheritanceTaxInput);
 }
@@ -274,18 +275,19 @@ describe("§28② 후단 — 세대생략 수유자(손자) 수증: 할증 몫 =
     decedentType: "resident", deathDate: "1999-06-01",
     estateItems: [item("a", "sp", 3e9), item("b", "ch", 2e9), item("c", "gs", 1e9)],
     funeralExpense: 0, funeralIncludesBongan: false, debts: 0, preGiftsWithin10Years: [G], heirs,
-    deductionInput: { heirs, deathDate: "1999-06-01" }, creditInput: { priorGifts: [G], isFiledOnTime: true },
+    // 배우자공제 = 한도액으로 고정(30억 = 상한) — 이 시료가 검증하는 것은 배우자 실제 상속액 기본값이 아니다
+    deductionInput: { heirs, spouseActualAmount: 3_000_000_000, deathDate: "1999-06-01" }, creditInput: { priorGifts: [G], isFiledOnTime: true },
   } as unknown as InheritanceTaxInput);
 
-  it("손자 ⑫b 230,078,628 = 176,983,560 + 53,095,068 · Σ⑮ = 결정세액", () => {
+  it("손자 ⑫b 203,531,094 = 176,983,560 + 26,547,534 · Σ⑮ = 결정세액", () => {
     const p = r.heirAllocationResult!.perHeir.gs;
     expect(r.computedTax).toBe(1_238_000_000);
-    expect(p.generationSkipSurcharge).toBe(106_190_135);
+    expect(p.generationSkipSurcharge).toBe(53_095_067);
     expect(p.taxableValueShare).toBe(2_000_000_000);
     expect(r.heirAllocationResult!.giftCreditValueRatio?.heirsEstateValue).toBe(6_995_000_000);
-    expect(p.priorGiftCreditLimit).toBe(176_983_560 + 53_095_068);
-    expect(p.priorGiftCredit).toBe(230_078_628);
-    expect(r.creditDetail!.giftTaxCredit).toBe(230_078_628);
+    expect(p.priorGiftCreditLimit).toBe(176_983_560 + 26_547_534);
+    expect(p.priorGiftCredit).toBe(203_531_094);
+    expect(r.creditDetail!.giftTaxCredit).toBe(203_531_094);
     expect(sumFinal(r)).toBe(r.finalTax);
   });
 });
@@ -316,7 +318,8 @@ describe("§28② 후단 한도 ≤ 각자가 납부할 상속세액 — 채무�
       estateItems: [item("a", "sp", estate.sp), item("b", "ch", estate.ch)],
       heirs, preGiftsWithin10Years: gifts, funeralExpense: 0, funeralIncludesBongan: false, debts: 0,
       debtItems: [{ id: "d1", category: "debt", name: "채무", amount: debt, heirAllocations: [{ heirId: "sp", amount: debt / 2 }, { heirId: "ch", amount: debt / 2 }] }],
-      deductionInput: { heirs, deathDate: "1999-06-01" }, creditInput: { priorGifts: gifts, isFiledOnTime: true },
+      // 배우자공제 = 한도액으로 고정(30억 = 상한) — 이 시료가 검증하는 것은 배우자 실제 상속액 기본값이 아니다
+      deductionInput: { heirs, spouseActualAmount: 3_000_000_000, deathDate: "1999-06-01" }, creditInput: { priorGifts: gifts, isFiledOnTime: true },
     } as unknown as InheritanceTaxInput);
 
   it("장남 ⑫b = ⑪ + 할증 263,685,201 · ⑫c 263,685,201 · ⑮ ≥ 0 · Σ⑮ = 결정세액 0", () => {
@@ -331,7 +334,9 @@ describe("§28② 후단 한도 ≤ 각자가 납부할 상속세액 — 채무�
     expect(p.finalTax).toBe(0);
     // 며느리 ⑩b(전단) = floor(358,000,000 × 10억 ÷ 12.95억) = 276,447,876 — 비율 1 미만이라 그대로
     expect(a.perHeir.dl.nonHeirGiftCreditLimit).toBe(276_447_876);
-    expect(r.creditDetail!.giftTaxCredit).toBe(263_685_201 + 276_447_876);
+    // 요약 §28은 산출세액까지만(§28① 「상속세산출세액에서 공제」 — 별지9호 리뷰 N-18). 상속인별 합 540,133,077은 배부표의 값
+    expect(r.creditDetail!.giftTaxCredit).toBe(358_000_000);
+    expect(r.creditDetail!.foreignTaxCredit).toBe(0);
     expect(r.finalTax).toBe(0);
     expect(sumFinal(r)).toBe(r.finalTax);
   });

@@ -1,0 +1,34 @@
+import { it, vi, beforeEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => ({ ...(await o<typeof import("@/lib/db/tax-rates")>()), preloadTaxRates: vi.fn() }));
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<typeof import("@/lib/api/rate-limit")>()), shouldBypassRateLimit: () => true }));
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { POST as SINGLE } from "@/app/api/calc/transfer/route";
+import { POST as MULTI } from "@/app/api/calc/transfer/multi/route";
+import { buildTransferTaxRequestBody } from "@/lib/calc/transfer-tax-api";
+import { buildPropertyPayload } from "@/lib/calc/multi-transfer-tax-api";
+import { withIdentityHousingBuildingStdOnForm } from "./tax-engine/_helpers/mixed-use-identity-std-form";
+import { cform, post, issues, out, prog, type J } from "./__probe_vB6r_lib";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+const MIX = { isMixedUseHouse: true, useEstimatedAcquisition: false, residentialFloorArea: "160", nonResidentialFloorArea: "90", buildingFootprintArea: "110", mixedUseTotalLandArea: "220", mixedZoneType: "general_residential", mixedTransferHousingPrice: "450000000", mixedTransferCommercialBuildingPrice: "90000000", mixedTransferLandPricePerSqm: "1900000", mixedAcqHousingPrice: "300000000", mixedAcqCommercialBuildingPrice: "70000000", mixedAcqLandPricePerSqm: "1400000", mixedCommercialBaseArea: "90", mixedCommercialLocalStdPrice: "80000000" };
+it("다건 1호 채택", async () => {
+  const o: J = {};
+  const prop = (id: string, top: J, a: J) => { const f = cform(top, [a], 2); return { p: { ...buildPropertyPayload(f), propertyId: id, propertyLabel: id }, is: issues(f).filter((i) => !i.includes("addressJibun")) }; };
+  for (const landSale of ["1000000000", "1300000000", "1800000000"]) for (const bRel of ["no", ""]) {
+    const A = prop("A", { transferDate: "2027-03-10" }, { surchargeReliefHouse: "yes", actualSalePrice: "900000000", fixedAcquisitionPrice: "600000000" });
+    const B = prop("B", { transferDate: "2027-06-15" }, { surchargeReliefHouse: bRel, actualSalePrice: "610000000", fixedAcquisitionPrice: "600000000", addressJibun: "서울특별시 송파구 잠실동 77" });
+    const L = prop("L", { transferDate: "2027-09-01", householdHousingCount: "3" }, { assetKind: "land", landNature: "standalone", actualSalePrice: landSale, fixedAcquisitionPrice: "650000000", acquisitionDate: "2023-05-01", acquisitionArea: "150", transferArea: "150", standardPriceAtTransfer: "500000000" });
+    const { status, json } = await post(MULTI, { taxYear: 2027, annualBasicDeductionUsed: 0, basicDeductionAllocation: "EARLIEST_TRANSFER", properties: [A.p, B.p, L.p] });
+    const d = json?.data;
+    o[`토지 ${landSale} B=${bRel || "-"}`] = status !== 200 ? { status, err: JSON.stringify(json).slice(0, 500) } : { is: [A.is, B.is, L.is], calc: d.calculatedTax, gen: d.calculatedTaxByGeneral, grp: d.calculatedTaxByGroups, comp: d.comparedTaxApplied, ref: d.surchargeReliefReference, w: (d.warnings ?? []).filter((x: string) => /따로 계산/.test(x)).map((x: string) => x.slice(0, 120)), notices: (d.lawChangeNotices ?? []).concat(...(d.properties ?? []).map((p: J) => p.lawChangeNotices ?? [])).filter((n: J) => /surcharge/.test(n.id)).map((n: J) => `${n.id}: ${n.text.slice(0, 170)}`) };
+  }
+  out("e_multi", o);
+}, 60000);
+it("겸용 1호·2호", async () => {
+  const o: J = {};
+  for (const [td, rel, fl, sale] of [["2026-11-12", "yes", "yes", "5000000000"], ["2027-03-01", "yes", "", "5000000000"], ["2027-03-01", "no", "", "5000000000"], ["2026-11-12", "yes", "yes", "2500000000"]]) {
+    const f = withIdentityHousingBuildingStdOnForm(cform({ transferDate: td, filedFrom2027: fl, contractTotalPrice: sale }, [{ ...MIX, standardPriceAtTransfer: "900000000", surchargeReliefHouse: rel, actualSalePrice: sale, acquisitionDate: "2014-03-03" }]) as J) as J;
+    const { status, json } = await post(SINGLE, buildTransferTaxRequestBody(f)); const r = json?.data?.result ?? json?.data; const t = r?.total ?? {};
+    o[`${td} 주택 ${rel} 신고 ${fl || "-"} ${sale}`] = status !== 200 ? { status, err: JSON.stringify(json).slice(0, 300) } : { taxBase: t.taxBase, tax: t.transferTax, taxByBasicRate: t.taxByBasicRate, indepClause1: prog(t.taxBase), rateBasis: t.rateBasis, addon: t.surchargeAddon, clause2Terms: t.clause2Terms, partRateClauses: t.partRateClauses, housing: { tb: r.housingPart?.taxBase, inc: r.housingPart?.incomeAmount ?? r.housingPart?.transferIncome }, notices: (r.lawChangeNotices ?? []).filter((n: J) => /surcharge/.test(n.id)).map((n: J) => `${n.id}: ${n.text.slice(0, 200)}`) };
+  }
+  out("e_mixed", o);
+}, 60000);

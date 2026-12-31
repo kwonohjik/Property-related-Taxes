@@ -1,0 +1,52 @@
+/** 월 「0」 날짜·사전증여 행·기간 안내 — 실제 화면 이벤트 */
+import { describe, it, vi } from "vitest";
+vi.mock("next/dynamic", () => ({ default: () => () => null }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: () => {}, replace: () => {}, back: () => {} }),
+  usePathname: () => "/",
+  useSearchParams: () => new URLSearchParams(),
+}));
+vi.mock("@/lib/storage/use-auto-save-calculation", async (orig) => ({
+  ...(await orig<typeof import("@/lib/storage/use-auto-save-calculation")>()),
+  useAutoSaveCalculation: () => ({ savedId: null, status: "idle" }),
+}));
+vi.mock("@/components/calc/results/InheritanceTaxResultView", () => ({ InheritanceTaxResultView: () => <div data-testid="probe-result" /> }));
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { screen, fireEvent, within } from "@testing-library/react";
+import { baseForm, runForm, show } from "./harness";
+const type = (el: HTMLElement, v: string) => fireEvent.change(el, { target: { value: v } });
+const group = () => screen.getByTestId("step4-group-credit");
+const gift = (x: any) => ({ giftDate: "2020-01-01", isHeir: true, giftAmount: 300_000_000, giftTaxPaid: 40_000_000, doneeId: "h1", doneeRelation: "lineal_descendant", beneficiaryType: "heir", priorGiftTaxSource: "auto", ...x });
+const agg = (r: any) => console.log("  과세가액", r.json?.result?.taxableEstateValue, "사전증여", r.json?.result?.priorGiftAggregated, "과표", r.json?.result?.taxBase, "배부 ⑫", JSON.stringify(Object.values(r.json?.result?.heirAllocationResult?.perHeir ?? {}).map((h: any) => ({ g: h.giftTaxCredit, f: h.finalTax }))), "body 동일?", JSON.stringify(r.body?.creditInput?.priorGifts) === JSON.stringify(r.body?.preGiftsWithin10Years));
+
+describe("P5", () => {
+  it("월 0 안내 문구", async () => {
+    await runForm(baseForm(), { beforeCalc: () => {
+      fireEvent.click(screen.getByRole("button", { name: /단기재상속공제 §30/ }));
+      const l = screen.getByText("1차(전의) 상속개시일"); let n: HTMLElement | null = l; while (n && !n.querySelector('[aria-label="연도"]')) n = n.parentElement;
+      const b = within(n!); type(b.getByLabelText("연도"), "2020"); type(b.getByLabelText("월"), "0"); type(b.getByLabelText("일"), "5");
+      const t = group().textContent!; console.log("월 0 안내:", t.slice(t.lastIndexOf("경과 구간"), t.lastIndexOf("경과 구간") + 60), "| 월 칸 표시:", (b.getByLabelText("월") as HTMLInputElement).value);
+      type(b.getByLabelText("연도"), "2026"); type(b.getByLabelText("월"), "06"); type(b.getByLabelText("일"), "01");
+      const t2 = group().textContent!; console.log("역전 안내:", t2.slice(t2.lastIndexOf("경과 구간"), t2.lastIndexOf("경과 구간") + 60));
+    } });
+  }, 30_000);
+  const rows: [string, any, any?][] = [
+    ["사전증여 정상", gift({})],
+    ["사전증여 10년 밖(2012)", gift({ giftDate: "2012-01-01" })],
+    ["사전증여 월 0 (2012-00-05)", gift({ giftDate: "2012-00-05" })],
+    ["기납부 0(칸을 비움)", gift({ giftTaxPaid: 0 })],
+    ["제척기간 만료 표지", gift({ giftTaxTimeBarred: true })],
+    ["특례 창업자금 예전 자동값", gift({ specialTreatmentType: "startup", giftAmount: 1_000_000_000, giftTaxPaid: 40_000_000 })],
+  ];
+  it.each(rows)("%s", async (label, g) => { const r = await runForm(baseForm({ priorGifts: [g] } as any)); show(label, r); agg(r); console.log("  body gift", JSON.stringify(r.body?.creditInput?.priorGifts?.[0])); }, 30_000);
+  it("같은 날(2차=1차)·10년 경계", async () => {
+    for (const d of ["2024-06-01", "2014-06-01", "2014-05-31"]) {
+      const r = await runForm(baseForm({ shortTermReinheritPriorDeathDate: d, shortTermReinheritTaxPaid: "200000000", shortTermReinheritPriorEstateValue: "4000000000", shortTermReinheritAssets: [{ name: "a", value: "4000000000" }] } as any));
+      console.log(d, "30 =", r.json?.result?.creditDetail?.shortTermReinheritCredit, r.error);
+    }
+  }, 30_000);
+});

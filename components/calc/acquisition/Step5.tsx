@@ -3,8 +3,10 @@
 import { useMemo } from "react";
 import { DecimalInput } from "@/components/calc/inputs/DecimalInput";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
+import { CurrencyInput } from "@/components/calc/inputs/CurrencyInput";
 import { TaxHelp } from "@/components/calc/inputs/TaxHelp";
 import { formAcquisitionDate } from "@/lib/calc/acquisition-form-date";
+import { formNeedsGiftWholeValue } from "@/lib/calc/acquisition-gift-std-fields";
 import { resolveFirstHomeRegime } from "@/lib/tax-engine/acquisition-first-home-era";
 import { isFirstHomeSmallTierInForce } from "@/lib/tax-engine/acquisition-first-home-era";
 import { acquisitionTimingToday } from "@/lib/tax-engine/acquisition-timing";
@@ -266,7 +268,7 @@ export function Step5({
         <ToggleCard
           tone="violet"
           title="지분 취득 (공유지분)"
-          description="전체 소유권이 아닌 지분 취득 시 — 주택 매매 세율(1~3%)과 생애최초·출산·양육·민간임대 감면의 가액 요건은 전체 주택 가액(지분 가액을 지분율로 나눈 값)으로 판정 (§11①8호 후단 · 조세심판원 2025지2487) · 1세대 판정에 영향 (§28의4④)"
+          description="지분만 취득할 때 — 주택 매매·부담부증여 채무분 세율과 생애최초·출산·양육·민간임대 감면의 가액 요건은 전체 주택 가액(지분 가액을 지분율로 나눈 값)으로 판정 (§11①8호 후단 · 조심 2025지2487) · 1세대 판정에 영향 (§28의4④)"
           checked={parseFloat(form.acquisitionOwnershipShare) < 1}
           onCheckedChange={(v) => set("acquisitionOwnershipShare", v ? "0.5" : "1")}
         >
@@ -279,6 +281,15 @@ export function Step5({
               unit=""
             />
           </div>
+          {formNeedsGiftWholeValue(form) && (
+            <CurrencyInput
+              label="전체 주택 시가표준액"
+              hint="조정대상지역 지분 증여의 중과 판정에 필요합니다 — 지분분이 아닌 주택 전체 금액"
+              value={form.wholeHouseStandardValue}
+              onChange={(v) => set("wholeHouseStandardValue", v)}
+              data-testid="gift-share-whole-standard"
+            />
+          )}
           <ToggleCard
             tone="violet"
             size="sm"

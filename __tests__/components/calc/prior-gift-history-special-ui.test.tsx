@@ -671,7 +671,7 @@ describe("[HSU-I] PriorGiftInput 상속 모드 — 불러오기·수증자 선�
     expect(lastRows(onChange)[0]).toMatchObject({ giftAmount: 2 * EOK, giftTaxPaid: 20_000_000 });
   });
 
-  it("일반 이력 — 영리법인 수증자를 고르면 기납부 0·⑩a 산출세액 상당액 자동(50,000,000) — ⑧ 「giftTaxPaid는 0」 막힘 없음", async () => {
+  it("일반 이력 — 영리법인 수증자를 고르면 기납부 0·⑩a 산출세액 상당액 자동(50,000,000) — ⑧ 「기납부 증여세는 0원」 막힘 없음", async () => {
     listMock.mockResolvedValue([hG]);
     const onChange = vi.fn();
     render(<InheritanceHarness onChange={onChange} />);

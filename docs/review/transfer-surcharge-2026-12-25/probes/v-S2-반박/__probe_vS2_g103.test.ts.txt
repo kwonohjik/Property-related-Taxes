@@ -1,0 +1,19 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => { const a = await o<typeof import("@/lib/db/tax-rates")>(); return { ...a, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => a.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<object>()), checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { mk, run, issues, line, logger, other, MIX, HOUSE, LAND, BG, BGM, APT, card, RHE_OFF, SP, type J } from "./__probe_vS2_g1lib";
+const log = logger("g103");
+const P: [string, (o: J) => J[]][] = [["주택", (o) => [HOUSE(o)]], ["겸용", (o) => [MIX(o)]], ["주택BG", (o) => [HOUSE({ ...BG(), ...o })]], ["겸용BG", (o) => [MIX({ ...BGM(), ...o })]], ["겸용+토지", (o) => [MIX(o), LAND()]], ["재개발", (o) => [APT(o)]]];
+const W = /임대|1세대/;
+it("1세대 아님 × 카드 임대 호", async () => {
+  for (const [nm, k, hs] of [["카드1·명부0", 1, []], ["카드2·명부0", 2, []], ["카드1·명부 일반1", 1, [other("h2")]]] as [string, number, J[]][]) {
+    log("\n== " + nm);
+    for (const [p, a] of P) { const f = mk({ assets: a(card(k)), houses: hs, form: { isOneHousehold: false } }); const x = await run(f);
+      log(`${p} ⑧=${JSON.stringify(issues(f)).slice(0, 300)} rheSent=${JSON.stringify(x.body?.rentalHousingException?.rentalUnits?.length ?? x.body?.properties?.[0]?.rentalHousingException?.rentalUnits?.length ?? x.body?.assets?.[0]?.rentalHousingException?.rentalUnits?.length ?? "?")}\n     ` + line(x, W)); }
+  }
+  log("\n== 대조: 임대주택을 명부 행으로(카드 끔) · 1세대 아님");
+  const rr = other("rent", { acquisitionDate: "2022-03-10", officialPrice: "310000000" });
+  for (const [p, a] of P) { const f = mk({ assets: a({}), houses: [rr], form: { isOneHousehold: false } }); log(`${p} ⑧=${JSON.stringify(issues(f)).slice(0, 200)}\n     ` + line(await run(f), W)); }
+  log("\n== 대조: 1세대 = 예 · 카드1·명부0(R1 갈래)");
+  for (const [p, a] of P.slice(0, 2)) { const f = mk({ assets: a(card(1)), houses: [] }); log(`${p} ⑧=${JSON.stringify(issues(f)).slice(0, 200)}\n     ` + line(await run(f), W)); }
+}, 60000);

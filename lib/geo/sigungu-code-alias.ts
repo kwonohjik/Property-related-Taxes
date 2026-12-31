@@ -67,6 +67,21 @@ export const JEONNAM_GWANGJU_ALIASES: readonly SigunguAlias[] = Object.freeze([
 ]);
 
 /**
+ * 전남광주통합특별시의 **자치구** 5개 (종전 광주광역시 자치구). 시·군(목포·여수·순천·나주·광양 + 군 17)은 들지 않는다.
+ *
+ * 「전남광주통합특별시 설치를 위한 특별법」 §11⑩ — 광역시와 도에 적용되는 규정이 다르면 자치구 관할구역에는 광역시, 시·군 관할구역에는 도에
+ * 적용되는 법령을 적용한다(단서에 따라 소관 기관이 소득세법 시행령에 대해 달리 정한 것은 찾지 못했다 — 확인 필요).
+ * 다주택 중과 지역기준(`multi-house-surcharge-region-criteria.ts`)과 인구감소지역의 광역시 단서(`population-decline-areas.ts`)가 함께 쓴다(SR1225-47).
+ */
+export const INTEGRATED_GWANGJU_DISTRICT_CODES: ReadonlySet<string> = new Set([
+  "12210", // 동구
+  "12240", // 서구
+  "12270", // 남구
+  "12300", // 북구
+  "12330", // 광산구
+]);
+
+/**
  * 전북특별자치도 전환(시행 2024-01-18) 별칭 — 구 전라북도 `45xxx` → `52xxx`.
  *
  * 「전북특별자치도 설치 및 글로벌생명경제도시 조성을 위한 특별법」으로 시·도 코드가 바뀌었다.

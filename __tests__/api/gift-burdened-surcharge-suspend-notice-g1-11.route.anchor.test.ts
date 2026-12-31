@@ -45,7 +45,8 @@ describe("G1-11 부담부증여 × 다주택 중과 — 유예 고지는 유예 
       expect(r.isSurchargeSuspended).toBe(true);
       const notice = ws(r).find((w) => w.includes("한시 배제를 적용했습니다"));
       expect(notice).toBeTruthy();
-      expect(notice).toContain("제167조의10 제1항 제12호의2 가목");
+      // 목은 2026.2.27. 신설 — 그 전 양도에는 호만 적는다(SR1225-91)
+      expect(notice).toContain(d >= "2026-02-27" ? "소득세법 시행령 §167의10①12의2 가목" : "소득세법 시행령 §167의10①12의2에 따라");
       expect(notice).not.toMatch(/Phase 2|비스코프|별도 PR/);
     });
   }

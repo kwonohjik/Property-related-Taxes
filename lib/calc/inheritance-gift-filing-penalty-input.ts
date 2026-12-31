@@ -42,6 +42,12 @@ export interface FilingPenaltyFormFields {
   originalFiledTax: string;
   /** §47의3④1호 적용제외 사유 — 있으면 과소신고가산세 0 */
   underReportExclusion: UnderReportExclusion | "";
+  /** 적용제외 사유에 해당하는 과소신고 납부세액(§47의3④) — 빈 칸이면 전부. 상속 폼에만 있다 */
+  underReportExclusionAmount?: string;
+  /** 수정신고일 — §48②1호 감면 (과소신고에서만). 상속 폼에만 있다 */
+  amendedFilingDate?: string;
+  /** 「경정할 것을 미리 알고」 수정신고 — §48②1호 괄호 배제. 상속 폼에만 있다 */
+  amendmentNotified?: boolean;
   /** 부정행위 유형 — §47의2①1호 40%(역외 60%) · §47의3①1호 가목 (🔴 B2) */
   penaltyReason: PenaltyReason;
   /** 부정행위로 인한 과소신고분 — §47의3①1호 가목 base. 빈 칸이면 전액 부정 (🔴 B2) */
@@ -70,14 +76,17 @@ export interface FilingPenaltyFormFields {
  * ⚠️ 금액·기한을 **파생하지 않는다** — 상증법 §70①은 연부연납·납부유예·물납 신청분을
  *    자진납부 대상에서 빼고 §70② 분납은 기한이 2개월 뒤다. 결정세액에서 유도하면 과대가 된다.
  */
-function latePaymentPart(fields: FilingPenaltyFormFields): Partial<InheritanceGiftPenaltyInput> {
+function latePaymentPart(
+  status: InheritanceGiftFilingStatus,
+  fields: FilingPenaltyFormFields,
+): Partial<InheritanceGiftPenaltyInput> {
   if (!fields.applyLatePaymentPenalty) return {};
   return {
     ...(fields.unpaidTax.trim() ? { unpaidTax: parseAmount(fields.unpaidTax) } : {}),
     ...(fields.paymentDeadline ? { paymentDeadline: fields.paymentDeadline } : {}),
     ...(fields.actualPaymentDate ? { actualPaymentDate: fields.actualPaymentDate } : {}),
-    // §47의4③6호는 「법정신고기한까지 **납부**한 자」가 요건이라 정기신고에서만 성립한다.
-    ...(fields.paidOnTimeThenRevalued ? { paidOnTimeThenRevalued: true } : {}),
+    // §47의4③6호는 「신고한 자가 … 법정신고기한까지 납부한 경우」가 요건이라 정기신고에서만 성립한다.
+    ...(status === "on_time" && fields.paidOnTimeThenRevalued ? { paidOnTimeThenRevalued: true } : {}),
   };
 }
 
@@ -125,7 +134,7 @@ export function validateLatePaymentFields(
  * @param status 폼 3-state (상속은 `isFiledOnTime`+`isUnfiled` 조합에서 호출부가 파생)
  * @param fields 하위 입력 4칸
  * @param statutoryDeadline 법정신고기한 `YYYY-MM-DD` — 상속 §67①·§67④ / 증여 §68①.
- *        `late`에서만 쓰인다. 없으면 감면 구간 판정이 서지 않아 감면율 0이 된다.
+ *        `late`(§48②2호)와 수정신고일을 적은 `on_time`(§48②1호)에서 쓰인다. 없으면 감면율 0이 된다.
  */
 export function buildFilingPenaltyInput(
   status: InheritanceGiftFilingStatus,
@@ -136,7 +145,7 @@ export function buildFilingPenaltyInput(
     // 과소신고가 아니면 §47의3 축은 없다. 다만 **납부지연(§47의4)은 독립**이라
     // 정기·정확 신고여도 납부가 늦으면 붙는다 — 그 축만 있으면 그것만 보낸다.
     if (!fields.isUnderReported) {
-      const late = latePaymentPart(fields);
+      const late = latePaymentPart(status, fields);
       return Object.keys(late).length > 0
         ? { filingPenalty: { filingStatus: "on_time", ...late } }
         : {};
@@ -154,6 +163,17 @@ export function buildFilingPenaltyInput(
         ...(fields.underReportExclusion
           ? { underReportExclusion: fields.underReportExclusion }
           : {}),
+        // 금액은 사유를 골랐을 때만 — 빈 칸(= 전부 해당)은 키를 넣지 않는다
+        ...(fields.underReportExclusion && fields.underReportExclusionAmount?.trim()
+          ? { underReportExclusionAmount: parseAmount(fields.underReportExclusionAmount) }
+          : {}),
+        ...(fields.amendedFilingDate
+          ? {
+              amendedFilingDate: fields.amendedFilingDate,
+              ...(statutoryDeadline ? { statutoryDeadline } : {}),
+              ...(fields.amendmentNotified ? { priorAssessmentNotified: true } : {}),
+            }
+          : {}),
         // 🔴 B2 — 부정행위 축. `normal` 은 엔진 기본값이라 키를 넣지 않는다.
         ...(fields.penaltyReason !== "normal"
           ? { penaltyReason: fields.penaltyReason }
@@ -170,7 +190,7 @@ export function buildFilingPenaltyInput(
         fields.corporateAdjustmentByFraud
           ? { corporateAdjustmentByFraud: true }
           : {}),
-        ...latePaymentPart(fields),
+        ...latePaymentPart(status, fields),
       },
     };
   }
@@ -188,7 +208,7 @@ export function buildFilingPenaltyInput(
         ...(fields.penaltyReason !== "normal"
           ? { penaltyReason: fields.penaltyReason }
           : {}),
-        ...latePaymentPart(fields),
+        ...latePaymentPart(status, fields),
       },
     };
   }
@@ -199,7 +219,7 @@ export function buildFilingPenaltyInput(
       filingStatus: "none",
       // 🔴 B2 — §47의2①1호 부정 40%·역외 60%. 무신고에는 가목·나목 분해가 없다.
       ...(fields.penaltyReason !== "normal" ? { penaltyReason: fields.penaltyReason } : {}),
-      ...latePaymentPart(fields),
+      ...latePaymentPart(status, fields),
     },
   };
 }

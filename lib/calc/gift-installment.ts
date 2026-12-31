@@ -18,6 +18,8 @@ export interface GiftInstallmentSlice {
   giftDate: string;
   /** §68① 단서(§45의3·§45의5) 법정신고기한 — 있으면 증여일 대신 이 기한 */
   statutoryDeadline?: string;
+  /** 기한 후 신고("late")면 분납이 없다 */
+  filingStatus?: string;
   specialTreatment: string;
   /** §71②2호가 15년은 특례 「적격」일 때만 — 요건 사실(④와 같은 변환 `buildSpecialTreatmentFacts`) */
   startupInvestmentCompleted?: boolean;
@@ -80,13 +82,18 @@ export function giftInstallmentFamilyBusinessSpecial(
  * 국세기본법 §5① 연장은 `giftMaxYears`가 반영한다(결과 카드·엔진과 같은 판정).
  */
 export function giftInstallmentMaxYearsFor(
-  slice: Pick<GiftInstallmentSlice, "statutoryDeadline"> & SpecialSlice,
+  slice: Pick<GiftInstallmentSlice, "statutoryDeadline"> &
+    Partial<Pick<GiftInstallmentSlice, "installmentPermitDate">> &
+    SpecialSlice,
   exclusionPriors: ReadonlyArray<SpecialExclusionPrior>,
 ): number {
   const filing = giftInstallmentFilingDeadline(slice);
   return giftMaxYears(
     filing ? parseISO(filing) : localTodayAsUtc(),
     giftInstallmentFamilyBusinessSpecial(slice, exclusionPriors),
+    slice.installmentPermitDate && isRealIsoDate(slice.installmentPermitDate)
+      ? parseISO(slice.installmentPermitDate)
+      : undefined,
   );
 }
 
@@ -95,11 +102,13 @@ export function giftInstallmentError(
   slice: GiftInstallmentSlice,
   exclusionPriors: ReadonlyArray<SpecialExclusionPrior>,
 ): string | null {
-  if (slice.splitPaymentEnabled && slice.installmentEnabled) {
+  // 기한 후 신고는 분납이 없어 남은 분납 토글을 보지 않는다(⑤와 같은 판정)
+  const splitRequested = slice.splitPaymentEnabled && slice.filingStatus !== "late";
+  if (splitRequested && slice.installmentEnabled) {
     return "연부연납(§71)과 분납(§70②)은 동시에 신청할 수 없습니다. 하나만 선택하세요.";
   }
   // 분납 신설(2001.1.1.) 전 신고기한분 — 분납 카드·엔진 cashDeferred와 같은 술어
-  if (slice.splitPaymentEnabled && isSplitPaymentBeforeEnactment(giftInstallmentFilingDeadline(slice))) {
+  if (splitRequested && isSplitPaymentBeforeEnactment(giftInstallmentFilingDeadline(slice))) {
     return "분납(§70②)은 2001. 1. 1. 전 신고기한분에는 제도가 없어 신청할 수 없습니다 — 분납 신청을 끄세요.";
   }
   if (!slice.installmentEnabled) return null;

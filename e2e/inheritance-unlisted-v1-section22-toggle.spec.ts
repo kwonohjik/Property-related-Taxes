@@ -51,7 +51,7 @@ test.describe("S-3: 비상장주식 V1(간편) §22② 최대주주 토글 (F-1)
     await gotoStep0AndFillDeathDate(page, "2026", "5", "15");
     await openUnlistedV1SimpleCard(page);
 
-    const guide = page.getByText(/\[적용\] 버튼으로 반영/);
+    const guide = page.getByText(/제안값에서 이 주식을 뺐습니다/);
     await expect(guide).toHaveCount(0);
   });
 
@@ -64,7 +64,7 @@ test.describe("S-3: 비상장주식 V1(간편) §22② 최대주주 토글 (F-1)
     await page.getByText("최대주주에 해당", { exact: true }).click();
 
     // ON: 펼침 안내 표시
-    await expect(page.getByText(/\[적용\] 버튼으로 반영/).first()).toBeVisible();
+    await expect(page.getByText(/제안값에서 이 주식을 뺐습니다/).first()).toBeVisible();
   });
 
   test("S-3-d: 정식(V2)으로 모드 전환 시 EstateCommonAttributes 토글 비노출 + V2 토글 존재", async ({

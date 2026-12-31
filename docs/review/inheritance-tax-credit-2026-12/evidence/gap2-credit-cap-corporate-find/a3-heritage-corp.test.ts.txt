@@ -1,0 +1,14 @@
+import { it } from "vitest";
+import { go, base, money, land, son, dau, gk, corp, D26, corpGift, startup, ST } from "./_h";
+const nat = { id: "co", relation: "legatee", name: "지인", isHeir: false, birthDate: "1970-01-01" };
+const H = { culturalHeritageType: "designated" };
+it("문화유산을 영리법인에 유증 — 면제 + 징수유예", async () => {
+  const mk = (h: any, her: any) => [money("c1", 2_000_000_000, { s: 2_000_000_000 }), land("L", 2_000_000_000, { co: 2_000_000_000 }, her)];
+  await go("법인·문화유산", base({ death: D26, heirs: [son, corp], items: mk(corp, H) }), { per: true });
+  await go("법인·일반토지", base({ death: D26, heirs: [son, corp], items: mk(corp, {}) }), { per: true });
+  await go("자연인·문화유산", base({ death: D26, heirs: [son, nat], items: mk(nat, H) }), { per: true });
+  await go("법인·문화유산 무신고", base({ death: D26, heirs: [son, corp], items: mk(corp, H), filed: false, extra: { filingPenalty: { filingStatus: "non_filed", isFraudulent: false } } }), { per: true });
+});
+it("문화유산은 아들, 현금은 법인", async () => {
+  await go("대조", base({ death: D26, heirs: [son, corp], items: [land("L", 2_000_000_000, { s: 2_000_000_000 }, H), money("c1", 2_000_000_000, { co: 2_000_000_000 })] }), { per: true });
+});

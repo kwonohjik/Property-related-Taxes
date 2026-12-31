@@ -212,7 +212,7 @@ describe("[AR-W] 창 경계 — 앞 회차가 이번 합산기간 밖이면 카�
     expect(candidates[0].droppedSubPriorDates).toEqual(["2013-03-01"]);
   });
 
-  it("E — 안내대로 R1을 직접 입력하면 R-6이 걸려 45,590,000 · ⑧·⑫ 통과 (모달 R2만 38,800,000)", () => {
+  it("E — 안내대로 R1을 직접 입력하면 R-6이 걸려 46,560,000 · ⑧·⑫ 통과 (모달 R2만 38,800,000)", () => {
     const r2only = giftRows(recsE, cur, ["R2"]);
     expect(giftFinal(gen(cur, 3 * EOK, r2only))).toBe(38_800_000);
     const d1 = resultOf(E1);
@@ -222,13 +222,11 @@ describe("[AR-W] 창 경계 — 앞 회차가 이번 합산기간 밖이면 카�
     };
     const form = gen(cur, 3 * EOK, [...r2only, r1manual]);
     const r = calcGiftTax(buildGiftTaxInput(form));
-    // ⑭ = 40,000,000 − 7,000,000 = 33,000,000 · ⑤_prior 200,000,000(R2 공제 5천만원을 탈락 R1이 다 받아 R2 가액 그대로) ·
-    // 한도 80,000,000 × 2억/4.5억 = 35,555,555 → 공제 33,000,000 → (80,000,000 − 33,000,000) × 97%.
-    // 기대값 교체(2026-12-11): 종전 ⑤_prior 안분 180,000,000 · 한도 32,000,000 · 46,560,000 — 421·366·교재와 다름 —
-    // 법규과-2208(2026.8.25.) 을설로 대체(사용자 결정 2026-12-11).
+    // ⑭ = 40,000,000 − 7,000,000 = 33,000,000 · ⑤_prior 180,000,000(R2 2억 − R1 때보다 늘어난 공제 2천만) ·
+    // 한도 80,000,000 × 1.8억/4.5억 = 32,000,000 → 48,000,000 × 97% (서일46014-10913 전단, 사용자 결정 2026-12-31).
     expect(r.priorGiftCreditDetail?.priorComputedTax).toBe(33_000_000);
-    expect(r.priorGiftCreditDetail?.priorAddedTaxBase).toBe(200_000_000);
-    expect(r.finalTax).toBe(45_590_000);
+    expect(r.priorGiftCreditDetail?.priorAddedTaxBase).toBe(180_000_000);
+    expect(r.finalTax).toBe(46_560_000);
     for (let s = 0; s <= 5; s++) expect(validateStep(s, form)).toBeNull();
     expect(giftTaxInputSchema.safeParse(JSON.parse(JSON.stringify(buildGiftTaxInput(form)))).success).toBe(true);
   });
@@ -325,7 +323,7 @@ describe("[AR-W2] 창 경계 — 탈락 회차가 둘이면 카드 메타에 둘
     const both = gen(cur, 3 * EOK, [...w3, manual(W1, "2013-03-01"), manual(W0, "2012-01-01")]);
     for (let s = 0; s <= 5; s++) expect(validateStep(s, both)).toBeNull();
     expect(giftTaxInputSchema.safeParse(JSON.parse(JSON.stringify(buildGiftTaxInput(both)))).success).toBe(true);
-    // 직전 회차 공제 = (1억 + 1억 + 2억) − 3.5억 = 5천만원 → 탈락 행이 다 받아 W3 가액 그대로 ⑤_prior 2억
-    expect(calcGiftTax(buildGiftTaxInput(both)).priorGiftCreditDetail?.priorAddedTaxBase).toBe(200_000_000);
+    // 직전 회차 공제 = (1억 + 1억 + 2억) − 3.5억 = 5천만원 → W1 때 공제 3천만보다 늘어난 2천만은 W3에 적용 → ⑤_prior 1.8억
+    expect(calcGiftTax(buildGiftTaxInput(both)).priorGiftCreditDetail?.priorAddedTaxBase).toBe(180_000_000);
   });
 });

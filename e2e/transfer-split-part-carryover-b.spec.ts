@@ -218,8 +218,8 @@ test.describe("P4 B — 건물만 이월과세 + 토지 매매", () => {
   test("P5 1세대1주택 — 건물 증여 1년(증여자 2015 취득): 이월과세를 적용해야 비로소 비과세 → §97의2②2호로 건물 미적용 · 결과 카드 사유", async ({ page }) => {
     test.setTimeout(180_000);
     const gift = { ...CARRYOVER, giftRegistryDate: "2024-06-15" };
-    // 주소(강남구)가 취득 당시 조정대상지역이라 거주 2년이 필요하다 — 거주 36개월(직접 입력). 「취득 당시」는 증여일(2024)로 판정한다(P5-Q5).
-    await seedWizard(page, seed([bAsset({ carryover: gift, residencePeriodMonthsAsset: "36" })], { isOneHousehold: true, householdHousingCount: "1" }));
+    // 증여 뒤 1년뿐이라 거주도 12개월이 상한이다(거주는 증여 등기접수일부터) — 거주요건이 없는 비조정 주소를 쓴다. 「취득 당시」는 증여일(2024)로 판정한다(P5-Q5).
+    await seedWizard(page, seed([bAsset({ carryover: gift, addressJibun: "제주특별자치도 제주시 테스트동 1-1", regionCode: "5011010100", residencePeriodMonthsAsset: "12" })], { isOneHousehold: true, householdHousingCount: "1" }));
     const respP = page.waitForResponse((r) => r.url().includes("/api/calc/transfer") && r.request().method() === "POST");
     const body = await calculate(page);
     expect(body.isOneHousehold).toBe(true);

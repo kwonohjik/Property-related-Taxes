@@ -241,8 +241,7 @@ describe("[G3-O] IG-048 — 생년월일이 이미 있으면 칸을 다시 묻�
     render(
       <FamilyBusinessHeirSelector
         heirs={[HEIR_WITH_BD]}
-        heirId={undefined}
-        heirBirthDate={undefined}
+        familyBusiness={{ heirId: undefined } as never}
         deathDate="2026-01-01"
         onChange={vi.fn()}
       />,
@@ -254,8 +253,7 @@ describe("[G3-O] IG-048 — 생년월일이 이미 있으면 칸을 다시 묻�
     render(
       <FamilyBusinessHeirSelector
         heirs={[HEIR_NO_BD]}
-        heirId={undefined}
-        heirBirthDate={undefined}
+        familyBusiness={{ heirId: undefined } as never}
         deathDate="2026-01-01"
         onChange={vi.fn()}
       />,
@@ -267,8 +265,7 @@ describe("[G3-O] IG-048 — 생년월일이 이미 있으면 칸을 다시 묻�
     render(
       <FamilyBusinessHeirSelector
         heirs={[HEIR_WITH_BD, { ...HEIR_NO_BD, id: "h2", name: "차남" } as Heir]}
-        heirId="h1"
-        heirBirthDate={undefined}
+        familyBusiness={{ heirId: "h1" } as never}
         deathDate="2026-01-01"
         onChange={vi.fn()}
       />,

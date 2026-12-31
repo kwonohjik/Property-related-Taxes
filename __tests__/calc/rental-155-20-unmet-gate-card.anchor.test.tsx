@@ -85,6 +85,7 @@ function form(formOver: Record<string, unknown> = {}, price = "800000000", fixed
         isApartment: false,
         acquisitionOrigin: "general",
         isLongTermRental: true,
+        rentalType: "A", rentalStartOfficialPrice: "200000000", // SR1225-12 — 유형 필수(결과 불변 유형)
       } as never),
     ],
     assetOver: {

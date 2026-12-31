@@ -19,6 +19,9 @@ import { gbBgGiftTaxNumerator } from "./gb-bg-gift-tax-return";
 import { bgCarryoverForm } from "./bg-carryover-parts";
 import type { CarryoverTaxationForm } from "@/lib/stores/calc-wizard-asset-carryover";
 import { isRedevCarryoverDonorBasis } from "./redev-carryover-acq-mode";
+import { landContributedOriginalApt } from "./redev-field-scope";
+import { carryoverExpropriationFact } from "./carryover-expropriation-fact";
+import { isUsageConversionActive } from "@/lib/stores/calc-wizard-asset-usage-conversion";
 
 /**
  * buildCarryoverPayload 반환 타입.
@@ -92,7 +95,11 @@ export function buildCarryoverPayload(
   /** 공유 지분 비율 (단독 소유는 1.0). 호출부가 `getOwnershipRatio`로 이미 산출해 둔 값. */
   ownershipRatio: number,
   /** 함께 양도 둘째 이후 자산 — 범위 술어(`carryoverPurchasedPartScope`)가 파트 이월과세 잔재를 꺼진 것으로 읽는다. */
-  opts?: { isNonPrimary?: boolean },
+  opts?: {
+    isNonPrimary?: boolean;
+    /** 축 B 지분 카드 — 첫 카드의 사업인정고시일(`axisBShareNoticeDate`) */
+    shareNoticeDate?: string;
+  },
 ): CarryoverPayloadResult | undefined {
   const c = carryoverEventForm(asset);
   if (!c) return undefined;
@@ -127,6 +134,7 @@ export function buildCarryoverPayload(
       ? { useEstimatedAcquisition: true }
       : {};
 
+  const expropriation = carryoverExpropriationFact(asset, opts?.shareNoticeDate);
   const carryoverTaxation = {
     giftRegistryDate: c.giftRegistryDate,
     donorAcquisitionDate: c.donorAcquisitionDate,
@@ -162,6 +170,8 @@ export function buildCarryoverPayload(
     // 결정 #33·#34·#38-2 — 증여자와 계속 같은 세대 사실. 묻는 조건은 ⑤·⑧과 같은 술어(`carryoverHouseholdFactVisible`)다:
     //   증여자가 사망하지 않은 주택이면 관계(배우자·직계존비속·그 외)와 무관하게 묻는다. 아니면 stale 값을 싣지 않는다(미답 "" = 미전송 = 미확인).
     ...carryoverHouseholdPayload(asset),
+    // §97의2②1호 — 엔진이 고시일과 증여 등기접수일로 자동 판정한다. 아래 선택값은 옛 이력에만 있고 고시일이 없을 때만 쓰인다.
+    ...(expropriation ? { expropriation } : {}),
     exclusionDeclared: {
       expropriationWithin2Years: c.exclusionDeclared.expropriationWithin2Years || undefined,
       // D45 · Q-3 — 옛 이력의 선언만(③이 옮긴 값). 새 폼에는 세우는 UI가 없다.
@@ -231,6 +241,14 @@ export function carryoverHouseholdFactVisible(
   //   (엔진은 건물 파트 사건 사실로 `giftHouseholdBasis`를 만든다). 사건 서브폼이 `carryover`라 앵커·값이 자산 단위와 같다.
   //   A(토지만 — 호스트가 매매·신축)는 이 술어의 호출 맥락이 아니다(건물은 본인 취득 — P5-Q3). ⑤ 위젯·⑧ 필수·④ 전송이 이 술어 하나를 읽는다.
   return !!c && isOneHouseExemptionAsset(asset.assetKind) && !c.donorDeceased;
+}
+
+/**
+ * 배우자 이월과세가 적용되면 증여 전 거주를 표2 거주기간별 공제율에도 더하는 자산인가 — 칸 도움말·⑧ 문구가 읽는다(엔진 `countsFromSpouseAcquisition`과 같은 범위).
+ * 주택으로 보유한 기간이 증여 뒤에 시작하는 자산(비주택을 주택으로 용도변경 · 토지만 출자한 원조합원의 완공주택 · 승계조합원)은 더하지 않는다.
+ */
+export function spousePriorResidenceCountsInRate(asset: AssetForm): boolean {
+  return asset.carryover?.donorRelation === "spouse" && !isUsageConversionActive(asset) && !landContributedOriginalApt(asset) && asset.redevIsSuccessorMember !== "yes";
 }
 
 /**

@@ -1,0 +1,32 @@
+import { it, vi, beforeEach, afterEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => ({ ...(await o<typeof import("@/lib/db/tax-rates")>()), preloadTaxRates: vi.fn() }));
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+afterEach(() => vi.unstubAllGlobals());
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { mk, row, multi, log, reset, cs, runSingle, addAsset, singleGate } from "./__probe_planC_lib2";
+const F = "02.txt";
+const red = (cash: string, bond: string, n: string) => [{ type: "public_expropriation", expropriationCash: cash, expropriationBond: bond, expropriationBondHoldingYears: "none", expropriationApprovalDate: n }];
+const H = (acq: string, td: string, declared: boolean, notice: string, rel: any = {}, houses?: any[]) => mk("a", acq, td, "900000000", "400000000", houses ?? [row("b", "2016-05-10"), row("c", "2012-01-10")], { ...(declared ? { sellingHouseExclusion: { isTaxSpecialExemption: true } } : {}) }, { transferCause: "public_expropriation", expropriationNoticeDate: notice, reductions: red("900000000", "0", notice), ...rel });
+const show = async (l: string, f: any) => { const s: any = await runSingle(f); const r = s.r ?? {}; log(F, `${l} gate=${singleGate(f) ?? "OK"} st=${s.status} 총 ${r.totalTax} 산출 ${r.calculatedTax} s=${r.surchargeRate} lthd=${r.longTermHoldingDeduction} 감면 ${r.reductionAmount} 배제=${JSON.stringify((r.multiHouseSurchargeDetail?.exclusionReasons ?? []).map((e: any) => e.type + ":" + String(e.detail).slice(0, 80)))} W=${JSON.stringify((r.warnings ?? []).concat(r.multiHouseSurchargeDetail?.warnings ?? []).map((w: string) => w.slice(0, 240)))}`); };
+it("SR-60", async () => {
+  reset(F); log(F, "== SR-60");
+  const rel = { surchargeReliefHouse: "no" };
+  for (const dec of [false, true]) {
+    await show(`3주택 2021-02-16 선언=${dec}`, H("2014-05-10", "2021-02-16", dec, "2019-01-02"));
+    await show(`3주택 2021-02-17 선언=${dec}`, H("2014-05-10", "2021-02-17", dec, "2019-01-02"));
+    await show(`3주택 2021-07-10 선언=${dec}`, H("2014-05-10", "2021-07-10", dec, "2020-01-02"));
+    await show(`3주택 2026-06-10 선언=${dec}`, H("2014-05-10", "2026-06-10", dec, "2025-01-02", rel));
+    await show(`2주택 2026-06-10 선언=${dec}`, H("2014-05-10", "2026-06-10", dec, "2025-01-02", rel, [row("b", "2012-05-10")]));
+    await show(`3주택 2026-06-10 부적격(고시 2015-06-01 = 취득 뒤 2년 미만) 선언=${dec}`, H("2014-05-10", "2026-06-10", dec, "2015-06-01", rel));
+    await show(`3주택 2026-06-10 현금+대토 혼합 선언=${dec}`, H("2014-05-10", "2026-06-10", dec, "2025-01-02", { ...rel, reductions: [...red("500000000", "0", "2025-01-02"), { type: "replacement_land_compensation", replacementLandCompensation: "400000000" }] }));
+    const m: any = await multi([H("2014-05-10", "2026-06-10", dec, "2025-01-02", rel), mk("b", "2016-05-10", "2026-09-10", "900000000", "500000000", [row("c", "2012-01-10")], {}, rel)]);
+    log(F, `다건 선언=${dec} st=${m.status} ${cs(m.data, false)}`);
+    const f = addAsset(H("2014-05-10", "2026-06-10", dec, "2025-01-02", rel), { assetKind: "land", landNature: "standalone", acquisitionDate: "2010-01-10", actualSalePrice: "500000000", fixedAcquisitionPrice: "200000000", addressJibun: "토지", regionCode: "4711010100" }); const s: any = await runSingle(f);
+    log(F, `함께 선언=${dec} st=${s.status} ${cs(s.json?.data?.aggregated, false)}`);
+  }
+  log(F, "== SR-142·128");
+  for (const dec of [false, true]) await show(`§77 부적격 2주택 2026-08-12(고시 2024-05-20·취득 2023-01-09) 선언=${dec}`, H("2023-01-09", "2026-08-12", dec, "2024-05-20", rel, [row("b", "2011-02-14")]));
+  await show("§77 입력 없음 · 2021-02-10 양도 · 5호 선언", mk("a", "2014-05-10", "2021-02-10", "900000000", "400000000", [row("b", "2016-05-10"), row("c", "2012-01-10")], { sellingHouseExclusion: { isTaxSpecialExemption: true } }));
+}, 60000);

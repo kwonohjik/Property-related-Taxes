@@ -1,0 +1,31 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { it, vi, afterEach } from "vitest";
+import React from "react";
+import fs from "node:fs";
+import path from "node:path";
+import { render, cleanup, screen, fireEvent, within } from "@testing-library/react";
+vi.mock("@/components/calc/inheritance/filing-form-9/FilingForm9PdfDownloadButton", () => ({ FilingForm9PdfDownloadButton: () => <button className="print:hidden">PDF</button> }));
+vi.mock("@react-pdf/renderer", async (o) => ({ ...(await o<any>()), PDFDownloadLink: () => null }));
+import { InheritanceTaxResultView } from "@/components/calc/results/InheritanceTaxResultView";
+afterEach(cleanup);
+const OUT = path.resolve(__dirname, "out");
+it("인쇄용 HTML", async () => {
+  for (const name of ["A-기본·분납", "B-유증·징수유예·기한후·납부지연"]) {
+    const { body, view, result } = JSON.parse(fs.readFileSync(path.join(OUT, `${name}.json`), "utf8"));
+    for (const mode of ["9호만", "전체", "선택0"]) {
+      const { container } = render(<InheritanceTaxResultView result={result} onReset={() => {}} onBack={() => {}} heirs={body.heirs} estateItems={body.estateItems} priorGifts={[]} deathDate={body.deathDate} {...view} />);
+      const panel = within(screen.getByTestId("print-selection-panel"));
+      if (mode === "9호만") fireEvent.click(panel.getByRole("checkbox", { name: "별지 제9호서식 (앞쪽)" }));
+      if (mode === "전체") fireEvent.click(panel.getByRole("button", { name: "전체 선택" }));
+      await new Promise((r) => setTimeout(r, 300));
+      const html = `<!doctype html><html lang="ko" class="h-full antialiased"><head><meta charset="utf-8"><link rel="stylesheet" href="app.css"><style>
+@font-face{font-family:Pret;src:url(../../../../app/fonts/PretendardVariable.woff2);font-weight:100 900}
+:root{--font-pretendard:Pret;--font-geist-mono:Menlo}</style></head><body class="min-h-full flex flex-col">
+<header data-site-header class="sticky top-0 z-50 w-full border-b">앱 머리글</header>
+<div class="flex flex-1 flex-col"><div class="flex-1"><div class="mx-auto max-w-5xl px-4 py-8"><div class="mb-6"><h1 class="text-2xl font-bold">상속세 계산기</h1><p class="mt-1 text-sm text-muted-foreground">상속재산 평가 → 각종 공제 → 세액공제까지 자동 계산 (상증법 §11~§30)</p></div>
+<div class="space-y-4"><div class="flex justify-end"><button class="print:hidden">저장</button></div>${container.innerHTML}<div class="flex justify-end"><button class="print:hidden">저장</button></div></div></div></div></div></body></html>`;
+      fs.writeFileSync(path.join(OUT, `${name[0]}-${mode}.html`), html);
+      cleanup();
+    }
+  }
+}, 60_000);

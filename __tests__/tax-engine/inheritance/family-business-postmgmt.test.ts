@@ -27,11 +27,14 @@ import type {
   FamilyBusinessPostMgmtInput,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
 
+/** §24 한도에 걸리지 않는 당초 신고 — 산입액이 과세표준에 그대로 더해진다(`base` = 당초 과세표준) */
+const uncapped = (base: number) => ({ taxableEstateValue: base, rawTotalDeduction: 0, deductionLimit: base, appraisalFee: 0 });
+
 function baseInput(over: Partial<FamilyBusinessPostMgmtInput> = {}): FamilyBusinessPostMgmtInput {
   return {
     appliedDeduction: 10_000_000_000, // 100억
     // 재계산 base 50억 (>30억 → 최고구간 50%). 공제액 전액 추징 시 marginal = 공제액 × 0.5. C-2.
-    baseTaxableAmount: 5_000_000_000,
+    originalReturn: uncapped(5_000_000_000),
     deathDate: "2025-07-01",
     filingDeadline: "2026-01-31",
     ofzExemptionActive: false,
@@ -86,10 +89,10 @@ describe("PHF-OFZ — OFZ 사후관리 면제", () => {
     expect(r.perViolationDetail[0].exemptionReason).toBe("ofz_exemption");
   });
 
-  it("PHF-OFZ-2: ofz + industry_change → 면제", () => {
+  it("PHF-OFZ-2: ofz + industry_change(별표 업종 확인) → 면제", () => {
     const r = calcFamilyBusinessPostMgmt(baseInput({
       ofzExemptionActive: true,
-      violations: [{ date: "2026-06-01", type: "business_cessation", cessationSubType: "industry_change" }],
+      violations: [{ date: "2026-06-01", type: "business_cessation", cessationSubType: "industry_change", ofzListedIndustryConfirmed: true }],
     }));
     expect(r.perViolationDetail[0].exempted).toBe(true);
     expect(r.perViolationDetail[0].exemptionReason).toBe("ofz_exemption");
@@ -107,7 +110,8 @@ describe("PHF-OFZ — OFZ 사후관리 면제", () => {
   it("PHF-OFZ-4: ofz + asset_disposal → 면제 불성립", () => {
     const r = calcFamilyBusinessPostMgmt(baseInput({
       ofzExemptionActive: true,
-      violations: [{ date: "2026-06-01", type: "asset_disposal", disposedAssetValue: 5_000_000_000, totalBusinessAssetValue: 10_000_000_000 }],
+      violations: [{ date: "2026-06-01", type: "asset_disposal", disposedAssetValue: 5_000_000_000 }],
+      totalBusinessAssetValue: 10_000_000_000,
     }));
     expect(r.perViolationDetail[0].exempted).toBe(false);
   });
@@ -119,8 +123,9 @@ describe("PHF-OFZ — OFZ 사후관리 면제", () => {
 describe("PHF-JUSTIFY — 정당사유", () => {
   it("PHF-JUSTIFY-1: asset_disposal + expropriation → 면제", () => {
     const r = calcFamilyBusinessPostMgmt(baseInput({
-      violations: [{ date: "2026-06-01", type: "asset_disposal", disposedAssetValue: 5_000_000_000, totalBusinessAssetValue: 10_000_000_000 }],
-      justifiableReasons: [{ violationRef: 0, reasonCode: "expropriation" }],
+      violations: [{ date: "2026-06-01", type: "asset_disposal", disposedAssetValue: 5_000_000_000 }],
+      totalBusinessAssetValue: 10_000_000_000,
+      justifiableReasons: [{ violationRef: 0, reasonCode: "expropriation", provisoMet: true }],
     }));
     expect(r.perViolationDetail[0].exempted).toBe(true);
     expect(r.perViolationDetail[0].exemptionReason).toBe("expropriation");
@@ -130,34 +135,31 @@ describe("PHF-JUSTIFY — 정당사유", () => {
   it("우선순위: 5년 초과는 정당사유보다 우선(outside_five_year_period)", () => {
     const r = calcFamilyBusinessPostMgmt(baseInput({
       deathDate: "2026-01-01",
-      violations: [{ date: "2032-01-01", type: "asset_disposal", disposedAssetValue: 5_000_000_000, totalBusinessAssetValue: 10_000_000_000 }],
-      justifiableReasons: [{ violationRef: 0, reasonCode: "expropriation" }],
+      violations: [{ date: "2032-01-01", type: "asset_disposal", disposedAssetValue: 5_000_000_000 }],
+      totalBusinessAssetValue: 10_000_000_000,
+      justifiableReasons: [{ violationRef: 0, reasonCode: "expropriation", provisoMet: true }],
     }));
     expect(r.perViolationDetail[0].exemptionReason).toBe("outside_five_year_period");
   });
 });
 
 // ============================================================
-// PHF-MULTI — 재차 부과 §15⑩ 단서 (종전 처분 자산 제외)
+// PHF-MULTI — 재차 부과 §15⑩ 후단 (종전 처분 자산 제외 · 분모는 상속개시일 현재 가액 고정)
 // ============================================================
-describe("PHF-MULTI — 재차 부과 §15⑩ 단서", () => {
-  it("PHF-MULTI-1: priorDisposedExcluded가 분자·분모에서 차감되어 추징 감소", () => {
-    // priorDisposedExcluded 20억: ratio=(60억-20억)/(100억-20억)=40/80=0.5 → 산입액 50억 → 증가분 50억×50%=25억
+describe("PHF-MULTI — 재차 부과 §15⑩ 후단", () => {
+  it("PHF-MULTI-1: 종전 부과분 20억 + 이번 40억 → 이번 처분분만 산입", () => {
+    // 산입액 = 100억 × 40/100 = 40억 → 증가분 40억×50% = 20억
     const withPrior = calcFamilyBusinessPostMgmt(baseInput({
-      violations: [{
-        date: "2026-06-01", type: "asset_disposal",
-        disposedAssetValue: 6_000_000_000, totalBusinessAssetValue: 10_000_000_000,
-        priorDisposedExcluded: 2_000_000_000,
-      }],
+      violations: [{ date: "2026-06-01", type: "asset_disposal", disposedAssetValue: 4_000_000_000 }],
+      totalBusinessAssetValue: 10_000_000_000,
+      priorAssessedDisposalValue: 2_000_000_000,
     }));
-    expect(withPrior.totalRecapture).toBe(2_500_000_000);
+    expect(withPrior.totalRecapture).toBe(2_000_000_000);
 
-    // 단서 미적용: ratio=60/100=0.6 → 산입액 60억 → 증가분 60억×50%=30억
+    // 종전 부과 없이 60억: 산입액 60억 → 증가분 30억
     const noPrior = calcFamilyBusinessPostMgmt(baseInput({
-      violations: [{
-        date: "2026-06-01", type: "asset_disposal",
-        disposedAssetValue: 6_000_000_000, totalBusinessAssetValue: 10_000_000_000,
-      }],
+      violations: [{ date: "2026-06-01", type: "asset_disposal", disposedAssetValue: 6_000_000_000 }],
+      totalBusinessAssetValue: 10_000_000_000,
     }));
     expect(noPrior.totalRecapture).toBe(3_000_000_000);
   });
@@ -216,7 +218,7 @@ describe("FB-C2 — 과세가액 산입 재계산 (§18의2⑤)", () => {
   it("FB-C2-REPRO: 공제 300억·base 300억 + 지분감소 → 추징 150억(재계산 증가분) (버그 300억 아님)", () => {
     const r = calcFamilyBusinessPostMgmt({
       appliedDeduction: 30_000_000_000,
-      baseTaxableAmount: 30_000_000_000,
+      originalReturn: uncapped(30_000_000_000),
       deathDate: "2025-01-01",
       filingDeadline: "2025-07-31",
       ofzExemptionActive: false,
@@ -235,7 +237,8 @@ describe("FB-C2 — 과세가액 산입 재계산 (§18의2⑤)", () => {
   it("FB-C2-MARGINAL-LOW: base 0 + 공제 5억 → 추징 9천만(≠산입액 5억, 누진 마진 의존)", () => {
     const r = calcFamilyBusinessPostMgmt({
       appliedDeduction: 500_000_000,
-      baseTaxableAmount: 0,
+      // 당초 과세표준 0 = 공제가 과세가액을 다 덮은 신고(한도액 5억 > 0)
+      originalReturn: { taxableEstateValue: 500_000_000, rawTotalDeduction: 500_000_000, deductionLimit: 500_000_000, appraisalFee: 0 },
       deathDate: "2025-01-01",
       filingDeadline: "2025-07-31",
       ofzExemptionActive: false,

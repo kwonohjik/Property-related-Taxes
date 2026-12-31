@@ -51,4 +51,20 @@ describe("§77 카드 — 파트별 판정 줄 (5B)", () => {
     const { queryByTestId } = render(<PublicExpropriationDetailCard detail={detail} calculatedTax={base.calculatedTax} taxBase={base.taxBase} />);
     expect(queryByTestId("expropriation-part-wise")).toBeNull();
   });
+
+  it("다필지 — 필지 이름으로 적고, 감면 필지가 두 호에 걸치면 호마다 산식을 적는다", () => {
+    const clause = { calculatedTax: 30_000_000, taxBase: 105_000_000, basicDeduction: 0 };
+    const detail = calculatePublicExpropriationReduction({
+      ...base,
+      parts: { parcels: { eligibleIncome: 105_000_000, eligibleKeys: ["land#필지 1", "non_business_land#필지 3"], eligibleName: "필지 1·3", excludedName: "필지 2",
+        clauseBasis: { ...clause, clauses: [{ calculatedTax: 10_000_000, taxBase: 50_000_000, basicDeduction: 0, income: 50_000_000 }, { calculatedTax: 20_000_000, taxBase: 55_000_000, basicDeduction: 0, income: 55_000_000 }] } } },
+    });
+    expect(detail.rawReductionAmount).toBe(1_500_000 + 3_000_000);
+    const { getByTestId, getAllByTestId } = render(<PublicExpropriationDetailCard detail={detail} calculatedTax={base.calculatedTax} taxBase={base.taxBase} />);
+    const t = getByTestId("expropriation-part-wise").textContent ?? "";
+    expect(t).toContain("필지별 판정");
+    expect(t).toContain("감면대상 필지 1·3 양도소득금액 105,000,000");
+    expect(t).toContain("감면 제외 필지 2 200,000,000");
+    expect(getAllByTestId("expropriation-clause-row")).toHaveLength(2);
+  });
 });

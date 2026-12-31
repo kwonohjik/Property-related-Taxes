@@ -11,17 +11,19 @@ import {
   BESSHI_P2_ASSET_ROWS,
   BESSHI_P2_LIABILITY_ROWS,
   BESSHI_P2_RESERVE_ROWS,
+  BESSHI_P2_ADJUSTMENT_ROWS,
+  besshiAdjustmentGroups,
+  besshiNetAssetRowRef,
   BESSHI_P4_SECTION5,
   sumNetAssetRows,
 } from "@/components/calc/inheritance/unlisted-stock-v2/besshi/besshi-form-constants";
 import {
   resolveBesshiEvaluationDelta,
-  withResolvedEvaluationDelta,
 } from "@/lib/tax-engine/property-valuation/evaluation-delta";
+import { withResolvedNetAssetRows } from "@/lib/tax-engine/property-valuation/net-asset-adjustment-rows";
 import type { CrossHoldingDeltaSource } from "@/lib/tax-engine/property-valuation/evaluation-delta";
 import {
   resolveCorpTaxReserved,
-  withResolvedCorpTaxReserved,
   type CorpTaxReservedResolution,
 } from "@/lib/tax-engine/property-valuation/corp-tax-reserved";
 import { bookFloorAppliedNote } from "@/lib/calc/book-floor-display";
@@ -48,12 +50,12 @@ export function Page2NetAsset({
   // ② 평가차액: 행 단위 입력 시 resolveEvaluationDelta 보정값으로 치환 (raw 직접 사용 시 행 모드 stale)
   //   + 10% 초과 보유주식 주입액(엔진 STEP 6과 같은 ②, U-13) — 화면 Page2NetAssetTable과 같다.
   //   + ③ 유보금액 행 단위 입력이면 「포함」 행 합(PR-0c) — 화면 Page2NetAssetTable과 같다.
-  const eff = withResolvedCorpTaxReserved(withResolvedEvaluationDelta(raw, crossHolding, evaluationDate));
+  const eff = withResolvedNetAssetRows(raw, crossHolding, evaluationDate);
   const reserve = resolveCorpTaxReserved(raw);
   // 화면·엔진(`net-asset-calc`)과 동일 부호 — ⑮(otherProvision)은 가산 (§17의2 3호 가)
   const assetSubtotal = sumNetAssetRows(BESSHI_P2_ASSET_ROWS, eff);
   const liabilitySubtotal = sumNetAssetRows(BESSHI_P2_LIABILITY_ROWS, eff);
-  // 「다」는 사실값 — §55① 후단 0원 하한은 영업권 합산 뒤 「마」에 건다(§55③ · Q-1). 화면 Page2NetAssetTable과 같다.
+  // 「다」는 사실값 — §55① 전단 0원 하한은 영업권 합산 뒤 「마」에 건다(§55③ · Q-1). 화면 Page2NetAssetTable과 같다.
   const preGoodwill = assetSubtotal - liabilitySubtotal;
   const zeroFloored = preGoodwill + goodwillFinal < 0;
 
@@ -75,7 +77,7 @@ export function Page2NetAsset({
           cellNum={r.cellNum}
           label={r.label}
           amount={eff[r.field]}
-          refText={r.field === "corpTaxReservedAmount" && reserve.source === "rows" ? BESSHI_P2_RESERVE_ROWS.ref : r.ref}
+          refText={besshiNetAssetRowRef(r, raw)}
         />
       ))}
       <P2Row cellNum="⑧" label={BESSHI_P2_SECTION4.assetSubtotalFormula} amount={assetSubtotal} variant="emphasized" />
@@ -89,7 +91,7 @@ export function Page2NetAsset({
         // 보험준비금(cellNum="*")은 값이 0이면 PDF 행 생략 (비보험사 불필요 행 방지)
         if (r.cellNum === "*" && amount === 0) return null;
         return (
-          <P2Row key={`${r.cellNum}-${r.field}`} cellNum={r.cellNum} label={r.label} amount={amount} refText={r.ref} />
+          <P2Row key={`${r.cellNum}-${r.field}`} cellNum={r.cellNum} label={r.label} amount={amount} refText={besshiNetAssetRowRef(r, raw)} />
         );
       })}
       <P2Row cellNum="⑲" label={BESSHI_P2_SECTION4.liabilitySubtotalFormula(eff)} amount={liabilitySubtotal} variant="emphasized" />
@@ -99,6 +101,7 @@ export function Page2NetAsset({
       <P2Row cellNum="라" label={BESSHI_P2_SECTION4.goodwillLabel} amount={goodwillFinal} refText={BESSHI_P2_SECTION4.goodwillRef} />
       <P2Row cellNum="마" label={BESSHI_P2_SECTION4.netAssetLabel} amount={netAssetTotal} refText={zeroFloored ? BESSHI_P2_SECTION4.netAssetZeroFloorRef : undefined} variant="final" />
       {reserve.source === "rows" && <ReserveRowsPdf reserve={reserve} />}
+      <AdjustmentRowsPdf raw={raw} />
     </Page>
   );
 }
@@ -274,8 +277,9 @@ function ReserveRowsPdf({ reserve }: { reserve: CorpTaxReservedResolution }) {
     </View>
   );
   return (
-    <View style={{ marginTop: 10 }} wrap={false}>
-      <Text style={s.p4GuideTitle}>{R.title}</Text>
+    // 표 전체에 wrap={false}를 걸면 행이 많을 때 한 쪽에 눌려 글자가 겹친다 — 행 단위로만 묶는다
+    <View style={{ marginTop: 10 }}>
+      <Text style={s.p4GuideTitle} minPresenceAhead={40}>{R.title}</Text>
       {row([...R.columns], "head", "head")}
       {reserve.rows.map((r, i) =>
         row(
@@ -291,6 +295,38 @@ function ReserveRowsPdf({ reserve }: { reserve: CorpTaxReservedResolution }) {
       {row([R.totalLabel, renderDelta(reserve.rowsTotal), "", ""], "total", "total")}
       {row([R.excludedLabel, renderDelta(reserve.excludedTotal), "", ""], "excluded")}
       {row([R.amountLabel, "", "", renderDelta(reserve.amount)], "amount", "final")}
+    </View>
+  );
+}
+
+/** ⑤~⑰ 행 명세 (별지 서식 외 부속). 화면 `AdjustmentRowsSpecTable`과 같은 열·문구. 행이 많으면 쪽을 넘긴다 */
+function AdjustmentRowsPdf({ raw }: { raw: UnlistedNetAssetCalculation }) {
+  const groups = besshiAdjustmentGroups(raw);
+  if (groups.length === 0) return null;
+  const R = BESSHI_P2_ADJUSTMENT_ROWS;
+  const row = (cells: readonly string[], key: string, variant?: "head" | "total") => (
+    <View
+      key={key}
+      style={variant === "head" ? [s.tableRow, s.groupRow] : variant === "total" ? [s.tableRow, s.emphasized] : s.tableRow}
+      wrap={false}
+    >
+      <Text style={{ ...s.cellLabel, flex: 0, width: 24 }}>{cells[0]}</Text>
+      <Text style={s.cellLabel}>{cells[1]}</Text>
+      <Text style={{ ...s.cellAmount, width: 90 }}>{cells[2]}</Text>
+      <Text style={{ ...s.cellAmount, width: 90 }}>{cells[3]}</Text>
+      <Text style={{ ...s.cellAmount, width: 90 }}>{cells[4]}</Text>
+    </View>
+  );
+  return (
+    <View style={{ marginTop: 10 }}>
+      <Text style={s.p4GuideTitle} minPresenceAhead={40}>{R.title}</Text>
+      {row(R.columns, "head", "head")}
+      {groups.flatMap((g) => [
+        ...g.rows.map((r) =>
+          row([g.cellNum, r.accountName, fmt(r.amount), r.excludedAmount ? fmt(r.excludedAmount) : "", fmt(r.counted)], r.rowId),
+        ),
+        row([g.cellNum, `${g.name} ${R.totalLabel}`, "", "", fmt(g.total)], `${g.cell}-total`, "total"),
+      ])}
     </View>
   );
 }

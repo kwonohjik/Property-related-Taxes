@@ -24,6 +24,7 @@ test("[BG-V8] 세대 2주택 + 혼인일 → 단서 카드 있음 · 3주택으�
   const count = dialog.getByTestId("bg-transfer-house-count");
   await count.fill("2");
   await expect(count).toHaveValue("2");
+  await dialog.getByTestId("donee-same-household").getByText("별도세대", { exact: true }).click();
   await fillDateAndVerify(page, { year: "2020", month: "1", day: "1" }, { scope: dialog.getByTestId("merge-date-marriage") });
   await dialog.getByText("세대 내 먼저 양도하는 주택", { exact: true }).click();
   await expect(dialog.getByTestId("proviso-reason-rental_4ho")).toBeVisible();

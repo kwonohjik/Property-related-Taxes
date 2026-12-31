@@ -1,0 +1,20 @@
+import { it } from "vitest";
+import * as fontkit from "fontkit";
+import path from "node:path";
+import fs from "node:fs";
+it("글리프 보유", () => {
+  const D = path.resolve(__dirname, "fonts");
+  const fonts = ["NanumGothic-Regular.ttf", "NanumGothic-Bold.ttf", "IBMPlexSansKR-Regular.ttf", "NotoSansKR-Regular.otf"].map((f) => [f, (fontkit as any).openSync(path.join(D, f))] as const);
+  const src = ["lib/calc/filing-form-9-data.ts", "components/calc/inheritance/filing-form-9/filing-form-9-constants.ts", "lib/pdf/InheritanceFilingForm9PdfDocument.tsx", "lib/pdf/inheritance-summary-rows.ts", "lib/calc/result-headline-tax.ts"].map((f) => fs.readFileSync(path.resolve(__dirname, "../../..", f), "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "")).join("");
+  const chars = [...new Set([...src, ..."㈜㉾ㆍ·−—※①②⑴ⅠⅡ金李①〇㎡"])].filter((c) => c.charCodeAt(0) > 0x7e);
+  const rows: string[] = [];
+  for (const c of chars) {
+    const has = fonts.map(([, f]) => f.hasGlyphForCodePoint(c.codePointAt(0)!));
+    if (!has[0] || !has[1]) rows.push(`${c} U+${c.codePointAt(0)!.toString(16)} NG=${has[0]} NGB=${has[1]} IBM=${has[2]} NOTO=${has[3]}`);
+  }
+  console.log(rows.join("\n"));
+  const enc: string[] = [];
+  for (let u = 0x3251; u <= 0x325f; u++) enc.push(String.fromCodePoint(u));
+  for (let u = 0x32b1; u <= 0x32bf; u++) enc.push(String.fromCodePoint(u));
+  console.log(enc.map((c) => c + fonts.map(([, f]) => (f.hasGlyphForCodePoint(c.codePointAt(0)!) ? "O" : "x")).join("")).join(" "));
+});

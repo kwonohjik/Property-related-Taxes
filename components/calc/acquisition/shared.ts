@@ -9,6 +9,7 @@
 
 import { validateAcquisitionCrossFields } from "@/lib/calc/acquisition-tax-validate";
 import { isOnerousCause } from "@/lib/calc/acquisition-cause-group";
+import { nonRealtyKindIssue } from "@/lib/tax-engine/acquisition-non-realty-rate";
 import type { DeemedProviso } from "@/lib/tax-engine/acquisition-deemed-proviso";
 import type { SelfCultivationLandKind } from "@/lib/tax-engine/types/acquisition.types";
 import type { RentalReductionPath, RentalUnitKind } from "@/lib/tax-engine/types/acquisition-rental.types";
@@ -37,7 +38,7 @@ export const PROPERTY_TYPE_LABELS: [string, string][] = [
   ["aircraft", "항공기"],
   ["vessel", "선박"],
   ["mining_right", "광업권"],
-  ["fishing_right", "어업권"],
+  ["fishing_right", "어업권·양식업권"],
   ["membership", "회원권 (골프·승마·콘도 등)"],
   ["standing_tree", "입목"],
 ];
@@ -206,6 +207,28 @@ export const STEPS = [
   "감면 확인",
 ];
 
+/** 3단계 「수도권 소재」를 묻는가 — 주택(중과·감면), 그 밖은 민간임대사업자 분양 경로의 취득가액 한도(§31의3②) */
+export function isMetroRegionAsked(form: Pick<FormState, "propertyType" | "acquisitionCause">): boolean {
+  return form.propertyType === "housing" || rentalReductionPath(form) === "presale";
+}
+
+/**
+ * 거치는 단계(0-based) — 화면 표시·이동·검증의 단일 소스.
+ * 주택이 아니면 「주택 현황」은 없고, 3단계는 물을 것(수도권 · 배우자·직계 부담부증여 관계)이 있을 때만 있다.
+ */
+export function visibleStepIndices(form: Pick<FormState, "propertyType" | "acquisitionCause">): number[] {
+  if (isDeemedAcquisitionCause(form.acquisitionCause)) return [0, 1];
+  const all = STEPS.map((_, i) => i);
+  if (form.propertyType === "housing") return all;
+  const asksStep3 = isMetroRegionAsked(form) || form.acquisitionCause === "burdened_gift";
+  return all.filter((i) => i !== 2 && (i !== 3 || asksStep3));
+}
+
+export function stepLabel(form: Pick<FormState, "propertyType" | "acquisitionCause">, step: number): string {
+  if (isDeemedAcquisitionCause(form.acquisitionCause)) return ["취득 정보", "간주취득 상세"][step];
+  return step === 3 && form.propertyType !== "housing" ? "지역·관계" : STEPS[step];
+}
+
 // ============================================================
 // 유효성 검사
 // ============================================================
@@ -214,6 +237,8 @@ export function validateStep(step: number, form: FormState): string | null {
   if (step === 0) {
     if (!form.propertyType) return "물건 유형을 선택하세요.";
     if (!form.acquisitionCause) return "취득 원인을 선택하세요.";
+    const kindIssue = nonRealtyKindIssue(form);
+    if (kindIssue) return kindIssue;
     // 간주취득은 취득가액 없음 — skip
     if (!isDeemedAcquisitionCause(form.acquisitionCause)) {
       const isOnerous = isOnerousCause(form.acquisitionCause);

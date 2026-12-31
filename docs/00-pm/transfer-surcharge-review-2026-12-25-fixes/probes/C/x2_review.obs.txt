@@ -1,0 +1,4 @@
+나목 그대로: status=not_deemed exempt=false
+유형만 가목: status=auto_deemed exempt=false
+가목 + 5% 충족 + 임대개시 5억: exempt=true
+나목 · 말소 없음(말소 전까지 등록으로 볼 때): exempt=true

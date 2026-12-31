@@ -1,0 +1,40 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {}, replace: () => {}, back: () => {}, refresh: () => {} }), usePathname: () => "/calc/inheritance-tax", useSearchParams: () => new URLSearchParams() }));
+vi.mock("@react-pdf/renderer", async (orig) => ({ ...(await orig() as object), PDFDownloadLink: () => null }));
+import { mkForm, calcFrom, seedForm } from "./_dom";
+import { inheritancePaymentInKindAssessment } from "@/lib/calc/inheritance-split-payment";
+const W = (n: number) => (n ?? 0).toLocaleString("en-US");
+const H = (i: number, name: string): any => ({ id: `heir-176000000000${i}`, relation: "child", name, birthDate: "1970-01-01", residentNumber: "700101-1234567" });
+const cardText = () => { const h = [...document.querySelectorAll("h4")].find((x) => x.textContent?.includes("물납 안내")); return h?.closest("div.rounded-xl")?.textContent ?? "(물납 카드 없음)"; };
+it("물납 요건·한도의 신청 시기", async () => {
+  for (const [d, land, cash, applied] of [
+    ["2013-03-10", 3_000_000_000, 2_000_000_000, "2013-09-30"],
+    ["2015-03-10", 3_000_000_000, 2_000_000_000, "2015-09-30"],
+    ["2015-06-10", 3_000_000_000, 2_000_000_000, "2015-12-31"],
+    ["2016-06-10", 3_000_000_000, 1_000_000_000, "2016-12-31"],
+    ["2017-09-10", 3_000_000_000, 1_000_000_000, "2018-03-31"],
+    ["2024-03-10", 3_000_000_000, 1_000_000_000, "2024-09-30"],
+  ] as [string, number, number, string][]) {
+    let step = "";
+    const items: any[] = [
+      { id: "prop-1", category: "real_estate_land", name: "토지", marketValue: land },
+      { id: "prop-2", category: "cash", name: "현금", marketValue: cash },
+    ];
+    const c = await calcFrom(seedForm(mkForm({ deathDate: d, heirs: [H(1, "가")], estateItems: items, paymentInKindEnabled: true })), () => { step = document.body.textContent ?? ""; });
+    const r = c.json?.result;
+    console.log("\n==", d, "신청(신고기한)", applied, "오류", c.error, "HTTP", c.status, "결정", W(r?.finalTax), "금융", W(cash));
+    if (!r) continue;
+    const a = inheritancePaymentInKindAssessment(r, items, 0);
+    console.log("  앱 요건", a.eligible, JSON.stringify([a.requirement.meetsOverHalf, a.requirement.meetsTaxOver20M, a.requirement.meetsTaxOverFinancial]), "한도①", W(a.limit1), "한도②", W(a.limit2), "허용", W(a.allowedLimit));
+    const l1 = Math.floor((r.finalTax * land) / (land + cash));
+    const ok = land * 2 > land + cash && r.finalTax > (applied < "2014-01-01" ? 1e7 : 2e7) && (applied < "2016-01-01" || r.finalTax > cash);
+    console.log("  당시 법문 요건", ok, "허용", W(!ok ? 0 : applied < "2018-04-01" ? l1 : Math.min(l1, r.finalTax - cash)));
+    console.log("  화면:", cardText().slice(0, 420));
+    if (d === "2015-03-10") { const i = step.indexOf("물납 신청 (상증법"); console.log("  입력:", step.slice(i, i + 420)); }
+  }
+}, 180000);

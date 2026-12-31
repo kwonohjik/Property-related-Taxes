@@ -1,0 +1,21 @@
+import { it, vi, beforeEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => ({ ...(await o<typeof import("@/lib/db/tax-rates")>()), preloadTaxRates: vi.fn() }));
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<typeof import("@/lib/api/rate-limit")>()), shouldBypassRateLimit: () => true }));
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { classifyPopulationDeclineArea } from "@/lib/tax-engine/data/population-decline-areas";
+import { jform, row, calcForm, menu, single, multi, mixed, key, out, type J } from "./__probe_X1_lib";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+it("pop", async () => {
+  const L: string[] = [];
+  const P: [string, string, string][] = [["서초", "1165010100", "capital"], ["부산 사하", "2638010100", "non_capital"], ["대구 달서", "2729010100", "non_capital"], ["성남 분당", "4113510100", "capital"], ["청주 흥덕(미지정)", "4311310100", "non_capital"], ["삼척(감소)", "5123010100", "non_capital"], ["통영(관심→10.20 감소)", "4822010100", "non_capital"]];
+  const S: [string, J][] = [["손대지 않음", {}], ["토글 켬만", { isPopulationDeclineArea: true }], ["라디오 라목만", { populationAreaType: "interest" }], ["라디오 다목만", { populationAreaType: "decline" }], ["켬+라목", { isPopulationDeclineArea: true, populationAreaType: "interest" }], ["켬+다목", { isPopulationDeclineArea: true, populationAreaType: "decline" }], ["끔", { isPopulationDeclineArea: false }]];
+  for (const [pn, code, region] of P) for (const price of ["300000000", "600000000"]) {
+    L.push(`\n== ${pn} 취득 2026-03-01 기준시가 ${price} auto=${classifyPopulationDeclineArea(code, "2026-03-01").kind}`);
+    for (const [sn, s] of S) {
+      const f = jform({}, {}, [row("a", { regionCode: code, region, acquisitionDate: "2026-03-01", officialPrice: "700000000", acquisitionOfficialPrice: price, ...s }), row("b")]);
+      const cf = calcForm(f); const m = await menu(f), c = await single(cf), u = await multi(cf), x = await mixed(cf);
+      L.push(`${sn}: M ${key(m)} ${m.tax} ⑧${m.ve.length} | S ${key(c)} add=${c.add} ${c.tax} ⑧${c.is.length} | D ${key(u)} | X ${key(x)} | 본문 area=${c.body?.houses?.[1]?.isPopulationDeclineArea} type=${c.body?.houses?.[1]?.populationAreaType} 고지=${(c.warn ?? []).filter((w: string) => /인구/.test(w)).join("|").slice(0,120)} ${m.err ?? ""}`);
+    }
+  }
+  out("popdecl3", L.join("\n"));
+}, 200000);

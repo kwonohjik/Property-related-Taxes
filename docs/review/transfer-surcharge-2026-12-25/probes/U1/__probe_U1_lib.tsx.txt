@@ -1,0 +1,72 @@
+/** U1 리뷰 probe 공용 — 화면 폼 → ④ → ⑫ → ⑭ route → 엔진 → 결과 뷰·PDF 글자 */
+import type { ReactElement } from "react";
+import { NextRequest } from "next/server";
+import { render, cleanup, fireEvent } from "@testing-library/react";
+import { POST as SINGLE } from "@/app/api/calc/transfer/route";
+import { buildTransferTaxRequestBody } from "@/lib/calc/transfer-tax-api";
+import { collectStepIssues } from "@/lib/calc/transfer-tax-validate";
+import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
+import { createDefaultTransferFormData, type TransferFormData } from "@/lib/stores/calc-wizard-store";
+import { createHouseEntry } from "@/lib/stores/house-entry-factory";
+import { TransferTaxResultView } from "@/components/calc/results/TransferTaxResultView";
+import { BundledAllocationCard, aggregateToFilingResult } from "@/components/calc/results/BundledAllocationCard";
+import { MixedUseResultCard } from "@/components/calc/results/mixed-use/MixedUseResultCard";
+import { MultiTransferTaxResultView } from "@/components/calc/results/MultiTransferTaxResultView";
+import { ResultPdfDocument } from "@/lib/pdf/ResultPdfDocument";
+import { runMulti } from "./calc/_helpers/single-multi-route-parity";
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type J = any;
+export const GANGNAM = "1168010600";
+export const log = (...a: unknown[]) => process.stdout.write(a.join(" ") + "\n");
+export const other = (id: string, o: J = {}) => ({ ...createHouseEntry(id), acquisitionOrigin: "general", acquisitionDate: "2016-03-01", officialPrice: "900000000", region: "capital", regionCode: GANGNAM, ...o });
+export const right = (id: string, o: J = {}) => ({ id, type: "redevelopment_right", acquisitionDate: "2021-06-01", region: "capital", ...o });
+export const asset = (i: number, o: J = {}) => ({ ...makeDefaultAsset(i), assetKind: "housing", acquisitionCause: "purchase", acquisitionDate: "2014-01-01", fixedAcquisitionPrice: "500000000", actualSalePrice: "1000000000", addressJibun: "서울특별시 강남구 역삼동 1", regionCode: GANGNAM, residenceInputMode: "direct", residencePeriodMonthsAsset: "0", surchargeReliefHouse: "no", ...o });
+export function mk(o: { n?: number; houses?: J[]; rights?: J[]; asset?: J; assets?: J[]; form?: J } = {}): TransferFormData {
+  const houses = o.houses ?? Array.from({ length: o.n ?? 1 }, (_, i) => other(`h${i + 1}`));
+  const rights = o.rights ?? [];
+  return { ...createDefaultTransferFormData(), transferDate: "2026-09-18", contractTotalPrice: "1000000000", isOneHousehold: true, householdHousingCount: String(houses.length + 1), isRegulatedArea: true, houses, presaleRights: rights,
+    householdNoOtherHousesConfirmed: houses.length === 0, householdNoPresaleRightsConfirmed: rights.length === 0, bundledSaleMode: "actual", ...(o.form ?? {}), assets: o.assets ?? [asset(1, o.asset ?? {})] } as unknown as TransferFormData;
+}
+export const issues = (f: TransferFormData) => [0, 1, 2, 3].flatMap((s) => { try { return collectStepIssues(s, f).map((i: J) => `${s}:${i.field}:${String(i.message).slice(0, 90)}`); } catch (e) { return [`${s}:ERR:${String(e).slice(0, 80)}`]; } });
+export async function run(f: TransferFormData, patch: J = {}): Promise<J> {
+  const body = { ...(buildTransferTaxRequestBody(f) as J), ...patch };
+  const res = await SINGLE(new NextRequest("http://localhost/api/calc/transfer", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
+  const json = (await res.json()) as J;
+  if (res.status !== 200) return { status: res.status, err: JSON.stringify(json).slice(0, 500), body };
+  return { status: 200, body, mode: json.data.mode, data: json.data, r: json.data.result ?? json.data.aggregated };
+}
+const noop = () => {};
+/** 접힌 곳까지 모두 편 글자 */
+export function viewText(el: ReactElement, open = true): string {
+  const { container } = render(el);
+  if (open) for (let k = 0; k < 4; k++) container.querySelectorAll('button[aria-expanded="false"]').forEach((b) => fireEvent.click(b));
+  const blocks: string[] = [];
+  container.querySelectorAll("p,li,td,th,span,div,h2,h3,h4,button,summary,dt,dd").forEach((n) => { if (n.children.length === 0 && n.textContent?.trim()) blocks.push(n.textContent.trim()); });
+  const t = container.textContent ?? "";
+  cleanup();
+  return t;
+}
+export const singleView = (x: J, f: TransferFormData, open = true) => viewText(<TransferTaxResultView result={x.r} formData={f} onReset={noop} onBack={noop} />, open);
+export const bundledView = (x: J, f: TransferFormData, open = true) => viewText(<BundledAllocationCard apportionment={x.data.apportionment} aggregated={x.data.aggregated} formData={f} ownershipMap={new Map()} onBack={noop} onReset={noop} />, open);
+export const mixedView = (x: J, f: TransferFormData, open = true) => viewText(<MixedUseResultCard breakdown={x.r} formData={f} />, open);
+export async function multi(forms: TransferFormData[]) {
+  const m = await runMulti(forms);
+  return { status: m.status, r: (m.json as J).data, err: m.status === 200 ? undefined : JSON.stringify(m.json).slice(0, 500), forms };
+}
+export const multiView = (m: J, open = true) => viewText(<MultiTransferTaxResultView result={m.r} taxYear={Number(m.forms[0].transferDate.slice(0, 4))} properties={m.forms.map((form: J, i: number) => ({ propertyId: `p${i + 1}`, propertyLabel: `p${i + 1}`, form, completionPercent: 100 }))} />, open);
+export function collect(node: unknown, out: string[] = []): string[] {
+  if (node === null || node === undefined || typeof node === "boolean") return out;
+  if (typeof node === "string" || typeof node === "number") { out.push(String(node)); return out; }
+  if (Array.isArray(node)) { for (const c of node) collect(c, out); return out; }
+  const el = node as ReactElement<{ children?: unknown }> & { type?: unknown };
+  if (typeof el.type === "function") { try { collect((el.type as (p: unknown) => unknown)(el.props), out); } catch { /* 렌더 불가 */ } return out; }
+  collect((el.props ?? {}).children, out);
+  return out;
+}
+export { aggregateToFilingResult, ResultPdfDocument };
+/** 중과 관련 조각만 — 키워드 앞뒤 n자 */
+export function around(t: string, re: RegExp, n = 60): string[] {
+  const out: string[] = []; let last = -1;
+  for (const m of t.matchAll(new RegExp(re.source, "g"))) { const s = Math.max(0, m.index! - n); if (s < last) continue; const e = Math.min(t.length, m.index! + m[0].length + n); out.push(t.slice(s, e)); last = e; }
+  return out;
+}

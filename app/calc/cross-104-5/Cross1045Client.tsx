@@ -13,7 +13,6 @@
  * 🔒 이 화면은 **산출세액까지만** 낸다(§4.5 U-3) — 감면·지방소득세·가산세는 내지 않는다.
  */
 
-import { longResidenceExcessOf } from "@/lib/calc/cross-104-5-history";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -29,9 +28,16 @@ import {
   buildOtherAssetCandidates,
   crossableYears,
   detectBasicDeductionOverlap,
+  generalBasicDeductionOf,
+  resolveOutsideBasicDeduction,
+  savedBasicDeductionUsed,
   BASIC_DEDUCTION_LIMIT,
-  type CrossCandidate,
 } from "@/lib/calc/cross-104-5-history";
+import { CandidatePicker } from "./CandidatePicker";
+import { OutsideBasicDeductionCard } from "./OutsideBasicDeductionCard";
+import { AllocationResultCard } from "./AllocationResultCard";
+import { Row } from "./Row";
+import { parseAmount } from "@/lib/calc/number-parse";
 import { callCross1045API, type CrossCalcResponse } from "@/lib/calc/cross-104-5-api";
 import { crossLawChangeNotices } from "@/lib/calc/cross-104-5-api";
 import { CalculationWarningsCard } from "@/components/calc/results/shared/CalculationWarningsCard";
@@ -57,115 +63,6 @@ interface Recalced {
   /** 원본 이력의 §104⑤2호 세액 — 값이 달라졌는지 비교한다(X-5) */
   previousClause2Tax: number | null;
   raw: Record<string, unknown>;
-}
-
-/** 이력 1건의 표시 이름 */
-function labelOf(rec: CalculationRecord): string {
-  const t = typeof rec.title === "string" && rec.title.trim() ? rec.title : "(제목 없음)";
-  const d = new Date(rec.createdAt);
-  const stamp = Number.isNaN(d.getTime())
-    ? ""
-    : ` · ${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, "0")}.${String(d.getDate()).padStart(2, "0")}`;
-  return `${t}${stamp}`;
-}
-
-function CandidatePicker({
-  title,
-  candidates,
-  selectedId,
-  onSelect,
-  emptyHint,
-  recalcState,
-  onRecalc,
-  canRecalc,
-}: {
-  title: string;
-  candidates: CrossCandidate[];
-  selectedId: string | null;
-  onSelect: (id: string) => void;
-  emptyHint: string;
-  /** recordId → 재계산 상태 */
-  recalcState: Record<string, "idle" | "loading" | "done" | { error: string }>;
-  onRecalc: (id: string) => void;
-  /** 이 이력을 다시 계산할 수 있는가 — 불가하면 사유 */
-  canRecalc: (c: CrossCandidate) => { ok: true } | { ok: false; reason: string };
-}) {
-  if (candidates.length === 0) {
-    return (
-      <ToneCard tone="slate" title={title}>
-        <p className="text-sm text-muted-foreground">{emptyHint}</p>
-      </ToneCard>
-    );
-  }
-  return (
-    <ToneCard tone="slate" title={title}>
-      <div className="space-y-2">
-        {candidates.map((c) => {
-          const state = recalcState[c.record.id] ?? "idle";
-          const recalcedOk = state === "done";
-          // 이력에 호별 값이 없어도 **재계산하면** 쓸 수 있다(C-3d).
-          const usable = c.extract.ok || recalcedOk;
-          const recalcable = !c.extract.ok && !recalcedOk ? canRecalc(c) : null;
-          return (
-            <div
-              key={c.record.id}
-              className={`rounded-md border p-2 text-sm ${
-                usable ? "hover:bg-muted/50" : "opacity-60"
-              } ${selectedId === c.record.id ? "border-primary bg-primary/5" : ""}`}
-            >
-              <label className={`flex items-start gap-2 ${usable ? "cursor-pointer" : ""}`}>
-                <input
-                  type="radio"
-                  className="mt-1"
-                  name={title}
-                  disabled={!usable}
-                  checked={selectedId === c.record.id}
-                  onChange={() => onSelect(c.record.id)}
-                />
-                <span className="flex-1">
-                  <span className="block">
-                    {labelOf(c.record)}
-                    {recalcedOk && (
-                      <span className="ml-2 rounded bg-emerald-100 px-1.5 py-0.5 text-micro font-semibold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
-                        다시 계산함
-                      </span>
-                    )}
-                  </span>
-                  {!usable && (
-                    <span className="mt-1 block text-caption text-amber-700 dark:text-amber-400">
-                      {c.extract.ok ? "" : c.extract.reason}
-                    </span>
-                  )}
-                  {typeof state === "object" && (
-                    <span className="mt-1 block text-caption text-rose-700 dark:text-rose-400">
-                      {state.error}
-                    </span>
-                  )}
-                </span>
-              </label>
-              {/* 호별 값이 없는 이력 → 저장된 입력으로 다시 계산해 쓸 수 있게 한다(C-3d-3) */}
-              {recalcable && (
-                <div className="mt-1 pl-6">
-                  {recalcable.ok ? (
-                    <Button
-                      variant="outline"
-                      size="xs"
-                      disabled={state === "loading"}
-                      onClick={() => onRecalc(c.record.id)}
-                    >
-                      {state === "loading" ? "다시 계산 중…" : "다시 계산"}
-                    </Button>
-                  ) : (
-                    <p className="text-caption text-muted-foreground">{recalcable.reason}</p>
-                  )}
-                </div>
-              )}
-            </div>
-          );
-        })}
-      </div>
-    </ToneCard>
-  );
 }
 
 export default function Cross1045Client() {
@@ -219,22 +116,40 @@ export default function Cross1045Client() {
   const oaSide: CrossSide | null =
     recalcedOa?.recordId === oaId ? recalcedOa.side : oaPick?.extract.ok ? oaPick.extract.side : null;
 
-  /** §103① 기본공제 중복(R-2) — 감지 */
-  const overlap = useMemo(() => {
+  /** 두 계산의 일반 기본공제와, 저장된 기사용 칸으로 가른 「두 계산 밖에서 이미 쓴 금액」 */
+  const basic = useMemo(() => {
     if (!rePick || !oaPick) return null;
-    const re = (recalcedRe?.recordId === reId ? recalcedRe.raw : rePick.record.resultData) ?? {};
-    const oa = (recalcedOa?.recordId === oaId ? recalcedOa.raw : oaPick.record.resultData) ?? {};
-    const pick = (v: Record<string, unknown>) => {
-      const inner = (v.aggregated ?? v) as Record<string, unknown>;
-      if (typeof inner.basicDeduction !== "number") return 0;
-      // 장기거주주택 초과분(§103① 단서)은 그 주택에서만 빼는 금액이라 기타자산과 나눠 쓰는 250만원이 아니다.
-      return inner.basicDeduction - longResidenceExcessOf(inner);
-    };
-    return detectBasicDeductionOverlap({
-      realEstateBasicDeduction: pick(re as Record<string, unknown>),
-      otherAssetBasicDeduction: pick(oa as Record<string, unknown>),
+    const re = generalBasicDeductionOf(recalcedRe?.recordId === reId ? recalcedRe.raw : rePick.record.resultData);
+    const oa = generalBasicDeductionOf(recalcedOa?.recordId === oaId ? recalcedOa.raw : oaPick.record.resultData);
+    const outside = resolveOutsideBasicDeduction({
+      saved: savedBasicDeductionUsed(rePick.record, oaPick.record),
+      realEstateGeneral: re,
+      otherAssetGeneral: oa,
     });
+    return { re, oa, outside };
   }, [rePick, oaPick, recalcedRe, recalcedOa, reId, oaId]);
+
+  /** 사용자가 고친 「밖에서 쓴 금액」 — 고른 두 이력에만 붙는다(다른 조합을 고르면 그 조합의 저장값으로 채운다) */
+  const [outsideEdit, setOutsideEdit] = useState<{ pair: string; value: string } | null>(null);
+  const pair = `${reId}:${oaId}`;
+  const outsideValue =
+    outsideEdit?.pair === pair ? outsideEdit.value : basic?.outside.consistent ? String(basic.outside.used) : "";
+  const outsideAmount = outsideValue === "" ? null : parseAmount(outsideValue);
+  /** 통산·배분은 이 값이 정해져야 돈다 */
+  const outsideReady = outsideAmount !== null && outsideAmount <= BASIC_DEDUCTION_LIMIT;
+
+  /** §103① 기본공제 중복(R-2) — 감지 */
+  const overlap = useMemo(
+    () =>
+      basic && outsideReady
+        ? detectBasicDeductionOverlap({
+            realEstateBasicDeduction: basic.re,
+            otherAssetBasicDeduction: basic.oa,
+            outsideUsed: outsideAmount ?? 0,
+          })
+        : null,
+    [basic, outsideAmount, outsideReady],
+  );
 
   /**
    * 🔴 **크로스 §102② 차손 감지** — 「통산할 것이 있는가」를 계산 «전에» 알린다.
@@ -346,7 +261,7 @@ export default function Cross1045Client() {
 
   /** 기본공제 배분 2안을 계산해 유리한 쪽 채택(C-3d-2) */
   const runAllocation = useCallback(async () => {
-    if (!rePick || !oaPick || year === null) return;
+    if (!rePick || !oaPick || year === null || outsideAmount === null || !outsideReady) return;
     setLoading(true);
     setError(null);
     setResult(null);
@@ -356,6 +271,7 @@ export default function Cross1045Client() {
         realEstateRecord: rePick.record,
         otherAssetRecord: oaPick.record,
         taxYear: year,
+        outsideUsed: outsideAmount,
       });
       // ⚠️ 재계산으로 감면이 드러나면 크로스를 내지 않는다(X-3).
       if ((outcome.best.realEstate.reductionAmount ?? 0) > 0) {
@@ -374,7 +290,7 @@ export default function Cross1045Client() {
     } finally {
       setLoading(false);
     }
-  }, [rePick, oaPick, year]);
+  }, [rePick, oaPick, year, outsideAmount, outsideReady]);
 
   if (records === null) {
     return <div className="p-6 text-sm text-muted-foreground">이력을 불러오는 중…</div>;
@@ -504,7 +420,7 @@ export default function Cross1045Client() {
                 <Button
                   variant="outline"
                   size="sm"
-                  disabled={loading}
+                  disabled={loading || !outsideReady}
                   data-testid="cross-loss-offset-run"
                   onClick={runAllocation}
                 >
@@ -556,15 +472,31 @@ export default function Cross1045Client() {
             </ToneCard>
           )}
 
+          {basic && (
+            <OutsideBasicDeductionCard
+              outside={basic.outside}
+              value={outsideValue}
+              disabled={loading}
+              onChange={(value) => {
+                setOutsideEdit({ pair, value });
+                if (allocation) {
+                  setAllocation(null);
+                  setResult(null);
+                }
+              }}
+            />
+          )}
+
           {overlap?.exceeded && (
             <ToneCard tone="amber" title="양도소득 기본공제가 중복 적용되어 있습니다">
               <p className="text-sm">
                 부동산과 기타자산은{" "}
                 <LawArticleModal legalBasis="소득세법 §103 ①" label="§103①1호" /> 상 <strong>같은
                 그룹</strong>이라 기본공제 <strong>{won(BASIC_DEDUCTION_LIMIT)}원</strong>은 합쳐서
-                연 1회입니다. 그런데 두 계산이 합계{" "}
-                <strong>{won(overlap.total)}원</strong>을 적용해{" "}
-                <strong>{won(overlap.excess)}원</strong>이 초과되었습니다.
+                연 1회입니다. 그런데 두 계산의 공제액
+                {(outsideAmount ?? 0) > 0 ? "과 두 계산 밖에서 이미 쓴 금액" : ""}을 합치면{" "}
+                <strong>{won(overlap.total)}원</strong>으로{" "}
+                <strong>{won(overlap.excess)}원</strong>이 초과됩니다.
               </p>
               <p className="text-caption text-muted-foreground">
                 아래 「합산 계산」은 저장된 값을 그대로 쓰므로 이 중복이 남습니다. 기본공제를 한쪽에
@@ -579,40 +511,7 @@ export default function Cross1045Client() {
             </ToneCard>
           )}
 
-          {allocation && (
-            <ToneCard tone="emerald" title="기본공제를 다시 배분했습니다">
-              <p className="text-sm">
-                기본공제 {won(BASIC_DEDUCTION_LIMIT)}원을{" "}
-                <strong>
-                  {allocation.best.side === "real_estate" ? "부동산" : "기타자산"} 쪽에 전액
-                </strong>{" "}
-                적용한 경우가 유리해 그 결과를 아래에 표시합니다.
-              </p>
-              {allocation.candidates.length > 1 && (
-                <dl className="rounded-lg bg-emerald-100/60 px-3 py-2 text-sm dark:bg-emerald-950/40">
-                  {allocation.candidates.map((c) => (
-                    <Row
-                      key={c.side}
-                      label={`${c.side === "real_estate" ? "부동산" : "기타자산"}에 전액`}
-                      value={won(c.cross.calculatedTax)}
-                      strong={c.side === allocation.best.side}
-                    />
-                  ))}
-                </dl>
-              )}
-              {allocation.failures.length > 0 && (
-                <p className="text-caption text-amber-700 dark:text-amber-400">
-                  {allocation.failures
-                    .map((f) => `${f.side === "real_estate" ? "부동산" : "기타자산"}에 전액 적용한 배분안은 계산하지 못했습니다 — ${f.reason}`)
-                    .join(" / ")}
-                </p>
-              )}
-              <p className="text-caption text-muted-foreground">
-                각 계산기에 저장된 값과 다를 수 있습니다 — 기본공제를 두 계산에 걸쳐 다시
-                배분했기 때문입니다. <strong>원래 이력은 그대로 두었습니다.</strong>
-              </p>
-            </ToneCard>
-          )}
+          {allocation && <AllocationResultCard allocation={allocation} />}
 
           {(recalcedRe?.recordId === reId && recalcedRe.previousClause2Tax !== null &&
             recalcedRe.previousClause2Tax !== recalcedRe.side.clause2Tax) && (
@@ -667,15 +566,6 @@ export default function Cross1045Client() {
           )}
         </>
       )}
-    </div>
-  );
-}
-
-function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
-  return (
-    <div className={`flex justify-between gap-3 ${strong ? "font-semibold" : ""}`}>
-      <dt className={strong ? "" : "text-muted-foreground"}>{label}</dt>
-      <dd className="font-mono tabular-nums">{value}</dd>
     </div>
   );
 }

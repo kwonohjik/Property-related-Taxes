@@ -14,7 +14,7 @@
 // 계획 인가일 전 6개월부터 준공일 후 6개월까지 계속하여 임대한 것으로 본다」로 재개발 아파트가
 // §97의3 대상임을 **전제**한다.
 //
-// ⚠️ **겸용주택·§155⑳ 두 경로는 세액 반영을 아직 하지 않는다.** 이 anchor가 고정하는 것은
+// ⚠️ **§155⑳ 경로는 세액에 반영하지 않는다**(겸용은 2026-12-25부터 주택부분에 적용). 이 anchor가 고정하는 것은
 // **침묵이 사라졌다**(경고가 남는다)는 사실이다.
 //
 // ## CB-05 — 겸용 경로가 `calcReductions` 15번 인자(시한 기준일)를 빠뜨렸다
@@ -66,24 +66,15 @@ function mixed(over: Partial<MixedUseAssetInput> = {}) {
   );
 }
 
-describe("CB-02 겸용주택 — LTHD 특례 미반영 고지", () => {
-  it("CB-02-M1: §97의3 선택 시 경고가 남는다 (종전 침묵)", () => {
-    const r = mixed({ reductions: [RENTAL_97_3] as MixedUseAssetInput["reductions"] });
-    expect(
-      r.warnings.some((w) => w.includes("장기보유특별공제 특례") && w.includes("§97의3")),
-    ).toBe(true);
-  });
+describe("CB-02 겸용주택 — LTHD 특례", () => {
+  // §97의3·§97의4·§98의2 모두 2026-12-25부터 주택부분에 적용한다(`mixed-use-rental-97-3-lthd` · `mixed-use-unsold-98-2-lthd` anchor) — 미반영 고지가 없다.
+  const NOT_APPLIED = "장기보유특별공제 특례 — 조특법";
 
-  it("CB-02-M2 대조군: 미선택이면 경고가 없다 (구별력)", () => {
-    expect(mixed().warnings.some((w) => w.includes("장기보유특별공제 특례"))).toBe(false);
-  });
-
-  it("CB-02-M3: 차감형 고지와 «별개» 문구다 (두 축이 섞이지 않는다)", () => {
-    const r = mixed({ reductions: [RENTAL_97_3] as MixedUseAssetInput["reductions"] });
-    const lthd = r.warnings.filter((w) => w.includes("장기보유특별공제 특례"));
-    const deferred = r.warnings.filter((w) => w.includes("소득금액 차감형"));
-    expect(lthd).toHaveLength(1);
-    expect(deferred).toHaveLength(0);
+  it("CB-02-M1: 세 조문 모두 「미반영」 고지가 없다", () => {
+    for (const r of [RENTAL_97_3, { type: "rental_97_4" }, { type: "unsold_98_2" }]) {
+      const w = mixed({ reductions: [r] as unknown as MixedUseAssetInput["reductions"] }).warnings;
+      expect(w.some((x) => x.includes(NOT_APPLIED) || x.includes("소득금액 차감형")), r.type).toBe(false);
+    }
   });
 });
 

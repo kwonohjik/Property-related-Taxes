@@ -78,7 +78,7 @@ describe("C-5 판정 메뉴 §155① 카드 — ④와 같은 유효 단서 사�
       assets: [{ ...makeDefaultAsset(1), assetKind: "housing", acquisitionCause: "purchase", acquisitionDate: "2015-01-01" }],
       houses,
       provisoReason: "rental_5yr_residence",
-      provisoRentalLeaseResidenceMonths: "60",
+      provisoRentalLeaseResidenceMonths: "60", provisoRentalLeaseStartDate: "2000-01-01",
     }) as unknown as OneHouseJudgmentFormData;
 
   it("3주택(단서 카드 맥락 없음 — ④가 사유를 버림) → 카드도 1년 요건을 면제하지 않는다", () => {

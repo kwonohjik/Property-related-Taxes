@@ -85,8 +85,8 @@ function describe(p: JudgmentProvenance, menu: FormSlice["sourceJudgmentMenu"]):
       <>
         판정 메뉴에서 넘겨받은 사실로 계산했습니다. 계산기는 판정 결과를 복사하지 않고{" "}
         <b>같은 계산 방식으로 다시 판정</b>하므로, 이 화면에서 양도일·양도가액·보유 주택 목록을 바꾸면 판정도 그에
-        맞게 바뀝니다. 아래 「넘겨받을 당시 판정 결과」는 그 변경을 반영하지 않습니다 — 지금 결론은 이 화면의
-        계산 결과를 보세요.
+        맞게 바뀝니다. 아래 「넘겨받을 당시 판정 결과」는 그 변경을 반영하지 않습니다
+        {p.record?.menuOnlyFacts.length ? "." : " — 지금 결론은 이 화면의 계산 결과를 보세요."}
       </>
     ),
   };
@@ -148,7 +148,11 @@ export function OneHouseJudgmentProvenanceLine({
   const menu = form?.sourceJudgmentMenu;
   const { tone, body } = describe(prov, menu);
   const rec = prov.record;
-  const differs = rec ? calcVerdictDiffers(rec.verdictLabel, calcExemption) : undefined;
+  // N-18 — 원본이 바뀌었으면 `rec`의 결론은 넘겨받은 결론이 아니다. 라벨을 가르고 대조하지 않는다(카드 본문이 다시 넘기기를 안내한다).
+  const sourceChanged = prov.state === "source_changed";
+  // 비거주자 등 판정 메뉴에만 있는 사실 — 계산기는 이 사실을 모르므로 계산기 결론을 「지금 결론」이라 하지 않는다. 원본이 바뀌었으면 넘길 때의 사실이 아니다.
+  const menuOnlyFacts = rec && !sourceChanged ? rec.menuOnlyFacts : [];
+  const differs = rec && !sourceChanged ? calcVerdictDiffers(rec.verdictLabel, calcExemption) : undefined;
   const title = label
     ? `출처 — ${label}`
     : menu === "surcharge"
@@ -158,7 +162,7 @@ export function OneHouseJudgmentProvenanceLine({
         : "출처 — 판정 메뉴에서 넘겨받은 사실";
   return (
     <div data-testid="one-house-judgment-provenance">
-      <ToneCard tone={differs ? "amber" : tone} title={title}>
+      <ToneCard tone={differs || menuOnlyFacts.length > 0 ? "amber" : tone} title={title}>
         <p className="text-sm leading-relaxed">{body}</p>
         {/*
           🔑 원본 record를 못 찾았으면 **판정 내용을 말하지 않는다.** 없는 값을 자리표시자로
@@ -168,7 +172,7 @@ export function OneHouseJudgmentProvenanceLine({
           <p className="text-caption text-muted-foreground">
             판정 대상 양도(예정)일 <b className="font-mono tabular-nums">{rec.judgedFor}</b>
             {/* D-31 최소안 — 계산기에서 고쳐 결론이 바뀌어도 이 값은 원본 record의 결론이다(대조 배지는 PR-13b). */}
-            {" · 넘겨받을 당시 판정 결과 "}
+            {sourceChanged ? " · 바뀐 뒤 원본 판정 결과 " : " · 넘겨받을 당시 판정 결과 "}
             <b data-testid="provenance-verdict">{rec.verdictLabel}</b>
             {" · 저장 "}
             <span className="font-mono tabular-nums">{kstDateOfIso(rec.updatedAt)}</span>{" "}
@@ -176,11 +180,20 @@ export function OneHouseJudgmentProvenanceLine({
             <OpenSourceJudgmentLink />
           </p>
         )}
+        {/* 넘어오지 않는 사실이 있으면 결론이 같아도 알린다 — 장기보유특별공제·세율에도 닿을 수 있다 */}
+        {menuOnlyFacts.length > 0 && (
+          <p className="text-sm" data-testid="provenance-menu-only-facts">
+            <b>계산에 반영되지 않은 사실</b> — 판정 메뉴에서 넣은 「{menuOnlyFacts.join("」·「")}」은(는) 계산기로 넘어오지 않습니다. 이 계산은 그 사실이
+            없는 것으로 보고 한 것이니 세액은 따로 확인하세요.
+          </p>
+        )}
         {/* PR-13b(계획서 OH-18 「판정 결과와 다름」) — 넘긴 뒤 계산기에서 명부·양도일 등을 고쳐 결론이 바뀐 경우 */}
         {differs && (
           <p className="text-sm" data-testid="provenance-verdict-differs">
-            <b>판정 결과와 다름</b> — 이 화면의 계산 결론이 넘겨받을 당시 판정 결과(「{rec?.verdictLabel}」)와 다릅니다. 넘긴 뒤 바뀐
-            입력(양도일·보유 주택 목록 등) 때문일 수 있습니다. 계산기 결론이 지금 입력의 결론입니다.
+            <b>판정 결과와 다름</b> — 이 화면의 계산 결론이 넘겨받을 당시 판정 결과(「{rec?.verdictLabel}」)와 다릅니다.{" "}
+            {menuOnlyFacts.length > 0
+              ? "위 사실이 빠졌거나 넘긴 뒤 바뀐 입력(양도일·보유 주택 목록 등) 때문일 수 있습니다."
+              : "넘긴 뒤 바뀐 입력(양도일·보유 주택 목록 등) 때문일 수 있습니다. 계산기 결론이 지금 입력의 결론입니다."}
           </p>
         )}
       </ToneCard>

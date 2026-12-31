@@ -1,0 +1,38 @@
+import { cleanup, fireEvent, render } from "@testing-library/react";
+import { it, vi } from "vitest";
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }), usePathname: () => "/calc/transfer-tax", useSearchParams: () => new URLSearchParams() }));
+vi.mock("@/lib/db/tax-rates", async (o) => { const a = await o<typeof import("@/lib/db/tax-rates")>(); return { ...a, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => a.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { TransferTaxResultView } from "@/components/calc/results/TransferTaxResultView";
+import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
+import { HOUSE, mk, run, issues, brief, logger, SEOCHO, type J } from "./__probe_v-B7-반박_lib";
+const log = logger("c_view");
+const view = (x: J, f: J, open: boolean) => { const { container } = render(<TransferTaxResultView result={x.r} formData={f} onReset={() => {}} onBack={() => {}} />); if (open) for (let k = 0; k < 4; k++) container.querySelectorAll('button[aria-expanded="false"]').forEach((b) => fireEvent.click(b)); else container.querySelectorAll(".hidden").forEach((n) => n.remove()); const badges = [...container.querySelectorAll("a,button,span")].map((n) => n.textContent ?? "").filter((t) => /§104/.test(t) && t.length < 40); const t = (container.textContent ?? "").replace(/\s+/g, " "); cleanup(); return { t, badges: [...new Set(badges)] }; };
+const around = (t: string, re: RegExp, n = 70) => { const out: string[] = []; let last = -1; for (const m of t.matchAll(new RegExp(re.source, "g"))) { const s = Math.max(0, m.index! - n); if (s < last) continue; const e = Math.min(t.length, m.index! + m[0].length + n); out.push(t.slice(s, e)); last = e; } return out; };
+const APT: J = { assetKind: "redevelopment_apt", redevSubject: "apt", redevApprovalLawBasis: "urban_renovation_art_74", redevOriginalAssetType: "housing", redevSettlementDirection: "pay", redevSettlementAmount: "80000000", redevRightsValue: "700000000", redevIsSuccessorMember: "no", redevActualAcquisitionPrice: "350000000", fixedAcquisitionPrice: "", standardPriceAtTransfer: "800000000" };
+const LAND = (o: J = {}): J => ({ ...makeDefaultAsset(1), assetKind: "land", acquisitionCause: "purchase", acquisitionDate: "2013-11-08", fixedAcquisitionPrice: "150000000", actualSalePrice: "620000000", addressJibun: "서울특별시 서초구 방배동 9", regionCode: SEOCHO, acquisitionArea: "180", transferArea: "180", landNature: "standalone", isNonBusinessLand: true, standardPricePerSqmAtTransfer: "2000000", ...o });
+const ALL: [string, J][] = [
+  ["U1-06 3주택 1년8개월 차익 6.4억(중과 승)", { n: 2, asset: HOUSE(1, { acquisitionDate: "2025-02-03", fixedAcquisitionPrice: "260000000", actualSalePrice: "900000000", surchargeReliefHouse: "no" }), form: { transferDate: "2026-10-12" } }],
+  ["U1-06b 2주택 1년8개월 차익 6.4억", { n: 1, asset: HOUSE(1, { acquisitionDate: "2025-02-03", fixedAcquisitionPrice: "260000000", actualSalePrice: "900000000", surchargeReliefHouse: "no" }), form: { transferDate: "2026-10-12" } }],
+  ["U1-11 3주택 1년8개월 차익 0.6억(단기 승)", { n: 2, asset: HOUSE(1, { acquisitionDate: "2025-02-03", fixedAcquisitionPrice: "840000000", actualSalePrice: "900000000", surchargeReliefHouse: "no" }), form: { transferDate: "2026-10-12" } }],
+  ["U1-13 3주택 장기(2015 취득)", { n: 2, asset: HOUSE(1, { surchargeReliefHouse: "no" }), form: { transferDate: "2026-10-12" } }],
+  ["U1-07가 비사업용 나대지 단건", { houses: [], asset: LAND(), form: { transferDate: "2026-10-12", isRegulatedArea: false } }],
+  ["U1-07나 재개발 완공APT 원조합원 3주택", { n: 2, asset: HOUSE(1, { ...APT, acquisitionDate: "2006-05-10", redevApprovalDate: "2016-09-01", redevCompletionDate: "2020-03-20", actualSalePrice: "1300000000" }), form: { transferDate: "2026-10-12" } }],
+  ["C4-07 토지 출자 준공 2011(위기취득) 2주택 2028-04-11", { n: 1, asset: HOUSE(1, { ...APT, redevOriginalAssetType: "land", acquisitionDate: "2004-08-12", redevApprovalDate: "2008-02-01", redevCompletionDate: "2011-05-16", actualSalePrice: "1300000000" }), form: { transferDate: "2028-04-11" } }],
+  ["C4-07 대조 일반 주택 2011-05-16 취득 2주택 2028-04-11", { n: 1, asset: HOUSE(1, { acquisitionDate: "2011-05-16", fixedAcquisitionPrice: "430000000", actualSalePrice: "1300000000" }), form: { transferDate: "2028-04-11" } }],
+  ["C4-07 대조2 일반 주택 2015 취득(위기 아님) 2주택 2028-04-11", { n: 1, asset: HOUSE(1, { actualSalePrice: "1300000000" }), form: { transferDate: "2028-04-11" } }],
+  ["C4-07 대조3 재개발 원조합원 주택 출자 준공 2020(위기 아님) 2주택 2028-04-11", { n: 1, asset: HOUSE(1, { ...APT, acquisitionDate: "2006-05-10", redevApprovalDate: "2016-09-01", redevCompletionDate: "2020-03-20", actualSalePrice: "1300000000" }), form: { transferDate: "2028-04-11" } }],
+];
+const CASES = ALL.filter(([n]) => !process.env.ONLY || n.includes(process.env.ONLY));
+it("c 결과 화면 문구", async () => {
+  for (const [nm, o] of CASES) {
+    const f = mk(o); const x = await run(f);
+    if (x.err) { log(`\n#### ${nm}\n ⑧${JSON.stringify(issues(f))}\n ${brief(x)}`); continue; }
+    const r = x.r;
+    log(`\n#### ${nm}\n ⑧${JSON.stringify(issues(f))}\n ${brief(x)}\n 산출세액 step=${JSON.stringify((r.steps ?? []).filter((s: J) => /산출세액/.test(s.label)).map((s: J) => [s.label, s.formula, s.legalBasis, s.amount]))}\n 고지 id=${JSON.stringify((r.lawChangeNotices ?? []).map((n: J) => n.id))} surchargeEcho=${JSON.stringify(r.surchargeEcho ?? null)} lthdEx=${r.lthdExclusionReason}`);
+    const closed = view(x, f, false), open = view(x, f, true);
+    log(` 배지(§104)=${JSON.stringify(open.badges)}`);
+    around(open.t, /특례세율|중과세 적용|\+중과|중과 \d+%p|후단|단기세율|장기거주|중과세율 배제/).slice(0, 14).forEach((s) => log("  [펼침] " + s));
+    log(`  [접힘] 특례세율=${(closed.t.match(/특례세율 적용/g) ?? []).length} 장기거주=${(closed.t.match(/장기거주/g) ?? []).length} 후단=${(closed.t.match(/후단/g) ?? []).length} 중과세 적용=${JSON.stringify(around(closed.t, /중과세 적용/, 40).slice(0, 2))}`);
+  }
+}, 58000);

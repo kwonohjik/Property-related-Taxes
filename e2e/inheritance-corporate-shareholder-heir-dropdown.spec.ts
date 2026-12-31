@@ -9,7 +9,7 @@
  *   - addShareholder 기본값: 첫 자연인 상속인 자동 연결 (§3-4)
  *   - 기타 관계(상속인의 배우자 등) 선택 → ⑧⑨ 수동 입력 활성
  *
- * 법령: 상증법 §3의2② (mst 276123) — 납세의무자 4종 한정.
+ * 법령: 상증법 §3의2② — 납부의무자 4종 한정은 2026.1.1. 이후 상속개시분(법률 제21219호 부칙 §2). 그 전은 상속인과 그 직계비속만.
  *
  * 시나리오:
  *   CH-1: 자녀(김철수) + 법인 → 부표5 주주 추가 → 자동연결·⑧ 자동채움·read-only·⑦ 입력상속인 그룹
@@ -19,10 +19,10 @@
 import { test, expect, type Page } from "@playwright/test";
 import { addHeir, closeHeirEditModal } from "./_helpers/tax-flow";
 
-/** Step0: 상속개시일 2024-06-10 + 자녀(이름 김철수) + 영리법인 */
+/** Step0: 상속개시일 2026-06-10 + 자녀(이름 김철수) + 영리법인 */
 async function gotoStep0WithChildAndCorporate(page: Page) {
   await page.goto("/calc/inheritance-tax");
-  await page.getByLabel("연도").first().fill("2024");
+  await page.getByLabel("연도").first().fill("2026");
   await page.getByLabel("월").first().fill("6");
   await page.getByLabel("일").first().fill("10");
 

@@ -4,6 +4,8 @@
  * `pending.ts`(800줄 hard cap)에서 순수 이동했다(2026-09-29 — 판정 기준일·요건 검토 작업의 선행 분리).
  * 동작 변경 없음. 기존 import 경로(`./one-house/pending`)는 `pending.ts`의 재수출로 보존한다.
  */
+import { sellingAcquiredOnForMerge } from "./merge-composition";
+import { doneeHouseholdBlocksDeeming } from "./donee-household";
 import {
   MARRIAGE_BOTH_SIDES_MULTI_HOUSE_BASIS,
   marriageRentalSidesOf,
@@ -12,10 +14,10 @@ import {
 } from "./merge-composition";
 import { doubleMergeOrderOf, mergeAxisHouses, mergeDeemingHouseCountHolds, resolveTwoHouseMergeAxis } from "./merge-deeming";
 import { TRANSFER, shortArticle } from "../legal-codes";
-import { passesHouseholdGate } from "../transfer-inheritance-exclusion";
 import type { OneHouseSpecialRulesData } from "../schemas/rate-table.schema";
 import {
   inheritedBothPoolsExcluded,
+  LONG_TERM_MORTGAGE_EFFECTIVE_DATE,
   meetsOneHouseHoldingResidence,
   qualifiesLongTermMortgageContract,
   qualifiesLongTermMortgageResidenceExemption,
@@ -40,8 +42,12 @@ import {
   parentalCareAgeUnmetReason,
   parentalCareAgeVerdict,
 } from "./parental-care-age";
-import { checkReturnToFarmFacts } from "./rural-return-to-farm-facts";
-import { declaredRowAlreadyExcluded } from "../declared-row-excluded";
+import {
+  ruralHouseFactFailures,
+  unavoidableHouseFactFailures,
+  culturalHeritageFactFailures,
+  type RuralHouseFailure,
+} from "../transfer-tax-special-house-gates";
 import { deadlineHoldingUnmetReason } from "./deadline-holding";
 import { baseRequirementPhrase } from "./base-requirement-phrase";
 import { overlappedTemporaryTwoHouseTimingReasons } from "./unmet-deadline-reasons";
@@ -115,6 +121,8 @@ function collectMergeUnmet(
 ): OneHouseUnmetException[] {
   const rule = oneHouseRules.one_house_exemption;
   const unmet: OneHouseUnmetException[] = [];
+  // 부담부증여 수증자가 같은 세대(또는 모름)라 막힌 합가 — 사유는 결과 고지(`doneeHouseholdNotices`)가 말한다. 합가 자체의 요건은 원인이 아니다.
+  if (doneeHouseholdBlocksDeeming(input.doneeHousehold)) return unmet;
 
   /**
    * §155④⑤ — 정본(`matchMergeWindow`)이 고른 합가 축으로 안내한다. 입력이 아예 없으면 **선언하지 않은 특례**이므로 아무것도 내지 않는다.
@@ -153,9 +161,9 @@ function collectMergeUnmet(
       `양도일(${fmtDate(input.transferDate)})이 ${mergeLabel}(${fmtDate(mergeDate)})보다 빠릅니다 — 합가로 2주택이 되기 전의 양도입니다.`,
     );
   }
-  if (input.acquisitionDate > mergeDate) {
+  if (sellingAcquiredOnForMerge(input) > mergeDate) {
     reasons.push(
-      `양도 주택을 ${mergeLabel}(${fmtDate(mergeDate)}) 이후인 ${fmtDate(input.acquisitionDate)}에 취득했습니다 — 이 특례는 합가 당시 이미 보유하던 주택에 적용됩니다.`,
+      `양도 주택을 ${mergeLabel}(${fmtDate(mergeDate)}) 이후인 ${fmtDate(sellingAcquiredOnForMerge(input))}에 취득했습니다 — 이 특례는 합가 당시 이미 보유하던 주택에 적용됩니다.`,
     );
   }
 
@@ -313,7 +321,7 @@ function pushBaseRequirementReason(
   if (reasons.length > 0) return;
   if (meetsOneHouseHoldingResidence(input, rule)) return;
   // 연수·거주 기준은 양도일 연혁이다(X2-3) — 같은 화면의 요건 검토표와 같은 leaf를 읽는다.
-  reasons.push(`${baseRequirementPhrase(input.transferDate, rule)} 요건을 충족하지 않습니다.`);
+  reasons.push(`${baseRequirementPhrase(input, rule)} 요건을 충족하지 않습니다.`);
 }
 
 /**
@@ -323,7 +331,7 @@ function pushBaseRequirementReason(
  */
 function inheritedBothPoolsCapReason(what: string): string {
   return (
-    `상속주택 2채(단독상속 §155② · 공동상속 소수지분 §155③)를 주택 수에서 뺀 뒤에도 2주택이 남았습니다 — 상속주택 특례 두 가지와 ${what}이(가) ` +
+    `상속주택 2채(단독상속 §155② · 공동상속 소수지분 §155③)를 주택 수에서 뺀 뒤에도 2주택이 남았습니다 — 상속주택 특례 두 가지에 ${what}까지 ` +
     "겹친 세 특례를 인정한 해석이 확인되지 않고 불허 회신(사전-2023-법규재산-0209)이 있어 적용하지 않습니다(확인 필요)."
   );
 }
@@ -339,17 +347,30 @@ function pushInheritedBothPoolsCapReason(reasons: string[], input: OneHouseJudge
  * §155① 일시적 2주택 — 상속주택 2채 제외로 세 특례가 겹쳐 적용되지 않은 사유.
  *
  * 🔑 §155① 기간 요건 사유는 `pending`(처분기한)·`collectEraUndetermined`가 말한다 — 여기는 **세 특례 상한**과
- *    ⑦ 농어촌 중첩 3주택(D3)의 기간 탈락만 낸다(2주택은 검토표가 같은 사유를 낸다).
+ *    ⑦ 농어촌 중첩 3주택(D3)의 기간 탈락 · 겹침 특례 없는 3주택 이상만 낸다(2주택은 검토표가 같은 사유를 낸다).
  *    선언하지 않은 특례(`temporaryTwoHouse` 없음)는 말하지 않는다.
  */
 /** §155① 종전·신규 취득 선후 불충족(D-1) — 1년 요건 면제 사유가 있어도 불성립이라 따로 싣는다 */
 export const TEMP_TWO_HOUSE_ORDER_UNMET_ID = "155-1-acquisition-order";
+/** §155의2② 장기저당담보주택 동거봉양 합가 */
+export const LONG_TERM_MORTGAGE_MERGE_UNMET_ID = "155-2-2-long-term-mortgage-merge";
 /** 계산기 결과 경고로 옮기는 미충족 특례 — 판정 메뉴 「적용되지 않은 특례」와 같은 사유를 계산기·부담부증여 결과에도 낸다 */
 export const CALC_WARNING_UNMET_IDS: ReadonlySet<string> = new Set([
   RENTAL_4HO_UNMET_ID,
   TEMP_TWO_HOUSE_ORDER_UNMET_ID,
   REPLACEMENT_HOUSE_ORIGIN_UNMET_ID,
 ]);
+
+function declaresOverlapSpecial(input: OneHouseJudgeInput): boolean {
+  return !!(
+    input.marriageMerge?.marriageDate ||
+    input.parentalCareMerge?.mergeDate ||
+    input.culturalHeritageHouse ||
+    input.ruralHouse ||
+    input.unavoidableOutsideCapitalHouse ||
+    input.longTermMortgageHouse?.parentalCareMerge
+  );
+}
 
 function collectTemporaryTwoHouseUnmet(
   input: OneHouseJudgeInput,
@@ -390,9 +411,16 @@ function collectTemporaryTwoHouseUnmet(
       ...overlappedTemporaryTwoHouseTimingReasons(
         { ...input, temporaryTwoHouse: input.temporaryTwoHouse },
         twoHouseRule,
-        "문화유산 주택(§155⑥)과 겹쳐 3주택이 된 경우에도 이 기한 안에 양도해야 합니다(상속증여세과-212).",
+        "문화유산 주택(§155⑥1호)과 겹쳐 3주택이 된 경우에도 이 기한 안에 양도해야 합니다(상속증여세과-212).",
         true, // 선후 사유는 아래 순서 항목이 낸다(D-70)
       ),
+    );
+  }
+  // 3주택 이상인데 겹침을 인정하는 특례(합가·⑥⑦⑧·§155의2②)를 하나도 선언하지 않았다 — 종전에는 과세만 나오고 사유가 없었다.
+  //   선언했으면 그 특례 카드가 주택 수 사유를 말하므로 되풀이하지 않는다.
+  if (reasons.length === 0 && input.householdHousingCount > 2 && !declaresOverlapSpecial(input)) {
+    reasons.push(
+      `세대 주택 수가 ${input.householdHousingCount}채입니다 — 일시적 2주택 특례는 종전주택과 신규주택 2주택인 세대가 종전주택을 양도하는 경우에 적용됩니다.`,
     );
   }
   const order: OneHouseUnmetException[] = orderReason
@@ -437,10 +465,12 @@ function collectLongTermMortgageMergeUnmet(
 ): OneHouseUnmetException[] {
   const m = input.longTermMortgageHouse;
   if (m?.parentalCareMerge !== true) return []; // 선언하지 않은 특례는 말하지 않는다
+  const count = input.householdHousingCount;
+  // 1채면 2주택 의제가 필요 없고 §154①이 바로 적용된다 — 「1채라서」는 틀린 사유다. 원인은 요건 검토표가 말한다(합가 축 S07-8과 같은 규칙).
+  if (count <= 1) return [];
 
   const reasons: string[] = [];
-  const count = input.householdHousingCount;
-  if (count !== undefined && count !== 2) {
+  if (count !== 2) {
     reasons.push(
       `세대 주택 수가 ${count}채입니다 — 이 특례는 담보주택을 보유한 직계존속과 동거봉양 합가로 1세대가 2주택이 된 경우에만 적용됩니다.`,
     );
@@ -450,7 +480,13 @@ function collectLongTermMortgageMergeUnmet(
       "합가 후 세대에서 먼저 양도하는 주택으로 선언하지 않았습니다 — 이 특례는 「먼저 양도하는 주택」에만 적용됩니다(§155의2②). 확인 필요: 먼저 양도하는 주택이면 선언하세요.",
     );
   }
-  if (m.transferredBeforeMaturity) {
+  pushInheritedBothPoolsCapReason(reasons, input, "장기저당담보주택 동거봉양 합가 특례(§155의2②)");
+  if (input.transferDate < LONG_TERM_MORTGAGE_EFFECTIVE_DATE) {
+    // 시행 전 양도 — 계약 요건을 갖췄어도 적용되지 않는다. 「계약 요건 미충족」으로 말하지 않는다.
+    reasons.push(
+      `이 특례는 ${fmtDate(LONG_TERM_MORTGAGE_EFFECTIVE_DATE)} 이후 양도분부터 적용됩니다(대통령령 제18705호 부칙 제11조) — 양도일(${fmtDate(input.transferDate)})이 그 전입니다.`,
+    );
+  } else if (m.transferredBeforeMaturity) {
     reasons.push("장기저당담보주택을 계약기간 만료 이전에 양도합니다 — §155의2③에 따라 ①·②를 적용하지 않습니다.");
   } else if (!qualifiesLongTermMortgageContract(input)) {
     reasons.push(
@@ -465,12 +501,15 @@ function collectLongTermMortgageMergeUnmet(
     reasons.push(
       `${shortArticle(TRANSFER.ONE_HOUSE_REQUIREMENT)}① 보유 2년(취득 당시 조정대상지역이면 거주 2년 — 양도 주택이 담보주택이면 거주기간은 면제) 요건을 충족하지 않습니다.`,
     );
+    if (!input.oneHouseExemptionProviso) {
+      reasons.push("부득이한 사유·수용 등 면제 사유가 있으면 「§154① 단서 — 보유·거주 요건 면제 사유」에서 고르세요.");
+    }
   }
   if (reasons.length === 0) return [];
 
   return [
     {
-      id: "155-2-2-long-term-mortgage-merge",
+      id: LONG_TERM_MORTGAGE_MERGE_UNMET_ID,
       label: "장기저당담보주택 동거봉양 합가",
       legalBasis: TRANSFER.LONG_TERM_MORTGAGE_MERGE,
       reasons,
@@ -490,15 +529,9 @@ function pushTwoHouseCountReason(
   );
 }
 
-/**
- * 선언한 ⑥⑦⑧ 특례 주택 행이 **이미 다른 제외로 주택 수에서 빠진** 경우의 사유(2026-11 리뷰 D-23) — 정본(`declaredRowAlreadyExcluded`)은
- * 그 행을 「각각 1개씩」의 상대방으로 다시 쓰지 않아 불성립인데, 종전에는 사유가 0건이었다.
- */
-function pushAlreadyExcludedRowReason(reasons: string[], input: OneHouseJudgeInput, houseId: string | undefined, what: string): void {
-  if (!declaredRowAlreadyExcluded(input, houseId)) return;
-  reasons.push(
-    `${what}으로 선언한 주택이 이미 다른 특례(상속주택·조특법 감면주택 등)로 세대 주택 수에서 빠져 있어, 같은 주택을 이 특례의 상대방으로 다시 쓰지 않습니다 — 한 주택은 한 번만 반영합니다.`,
-  );
+/** 선언한 ⑥⑦⑧ 특례 주택 행이 **이미 다른 제외로 주택 수에서 빠진** 경우의 사유(2026-11 리뷰 D-23) — 종전에는 사유가 0건이었다. */
+function alreadyExcludedReason(what: string): string {
+  return `${what}으로 선언한 주택이 이미 다른 특례(상속주택·조특법 감면주택 등)로 세대 주택 수에서 빠져 있어, 같은 주택을 이 특례의 상대방으로 다시 쓰지 않습니다 — 한 주택은 한 번만 반영합니다.`;
 }
 
 /**
@@ -519,8 +552,9 @@ function collectUnavoidableUnmet(
   const u = input.unavoidableOutsideCapitalHouse;
   if (!u) return []; // 선언하지 않은 특례는 말하지 않는다
 
+  const failures = unavoidableHouseFactFailures(input, u); // 정본(`qualifiesUnavoidableOutsideCapital`)과 같은 목록
   const reasons: string[] = [];
-  pushAlreadyExcludedRowReason(reasons, input, u.houseId, "부득이한 사유로 취득한 수도권 밖 주택");
+  if (failures.some((f) => f.code === "already_excluded")) reasons.push(alreadyExcludedReason("부득이한 사유로 취득한 수도권 밖 주택"));
   // Q-18 (b) — ⑧ 부득이 주택 + 일반주택 + 신규 주택 3주택(일시적 2주택과 겹침)은 과세를 유지하되 「2주택에만 적용」으로 단정하지 않는다.
   //   ⑥·⑦은 겹침을 인정한 해석(상속증여세과-212 · 서면4팀-3617·-977)이 있지만 ⑧+①은 인정·부인 모두 정면 해석이 없다.
   if (input.householdHousingCount === 3 && input.temporaryTwoHouse) {
@@ -532,13 +566,22 @@ function collectUnavoidableUnmet(
     pushTwoHouseCountReason(reasons, input.householdHousingCount, "부득이한 사유로 취득한 수도권 밖 주택");
   }
   pushInheritedBothPoolsCapReason(reasons, input, "수도권 밖 부득이한 사유 주택 특례(§155⑧)");
-  pushBaseRequirementReason(reasons, input, oneHouseRules.one_house_exemption);
-  // 해소일도 「양도일 현재 미해소」도 고르지 않은 빈 값은 「모름」이다 — 혜택 불성립 + 확인 필요(#31 · 직접 호출 방어, ⑧·⑫가 먼저 막는다).
-  if (!u.resolvedDate && u.unresolvedAtTransfer !== true) {
-    reasons.push(
-      "부득이한 사유가 해소된 날을 입력하거나 「사유가 양도일 현재 해소되지 않음」을 선택하지 않아 적용하지 않았습니다(확인 필요).",
-    );
+  for (const f of failures) {
+    switch (f.code) {
+      case "already_excluded":
+        break; // 위에서 주택 수 사유보다 앞에 실었다
+      case "in_capital":
+        reasons.push("표시한 주택이 수도권(서울·인천·경기)에 있어 「수도권 밖」 요건을 충족하지 않습니다.");
+        break;
+      case "location_unknown":
+        reasons.push("표시한 주택의 소재지가 없어 「수도권 밖」 요건을 확인할 수 없어 적용하지 않았습니다 — 그 주택의 주소를 검색해 입력하세요.");
+        break;
+      case "resolution_unknown":
+        reasons.push("부득이한 사유가 해소된 날을 입력하거나 「사유가 양도일 현재 해소되지 않음」을 선택하지 않아 적용하지 않았습니다(확인 필요).");
+        break;
+    }
   }
+  pushBaseRequirementReason(reasons, input, oneHouseRules.one_house_exemption);
   // 다른 사유가 없는데 3년 기한이 지났다면 `pending`이 기한을 안내한다 — 단 기한일 기준 보유 2년이 모자라 안내를 못 냈으면 그 이유를 말한다(S07-4).
   if (reasons.length === 0 && u.resolvedDate && unavoidableResolvedDeadlineApplies(u.resolvedDate) && twoHouseSpecialCountHolds(input)) {
     const dl = deadlineEndFrom(u.resolvedDate, UNAVOIDABLE_OUTSIDE_CAPITAL_YEARS);
@@ -562,10 +605,8 @@ function collectUnavoidableUnmet(
 /**
  * §155⑥1호 문화유산 주택 — 불성립 사유.
  *
- * 🔑 **정본에 별도 술어가 없다.** `checkExemptionCore`(E-3.6)가 세 조건을 인라인 연언으로 쓴다:
- *    `householdHousingCount === 2 && culturalHeritageHouse === true && meetsOneHouseHoldingResidence`.
- *    2·3호가 삭제돼 요건이 boolean 하나뿐이라 술어를 따로 두지 않은 것이다 — 그래서 여기서도
- *    술어를 **새로 만들지 않고** 남은 두 조건만 옮긴다(두 번째 조건은 선언 자체라 사유가 아니다).
+ * 🔑 정본은 `qualifiesCulturalHeritageHouse` && §154① — 2·3호가 삭제돼 요건은 선언 boolean 하나다.
+ *    선언 자체는 사유가 아니므로 주택 수·이미 빠진 행·보유거주만 말한다.
  */
 function collectCulturalHeritageUnmet(
   input: OneHouseJudgeInput,
@@ -574,13 +615,13 @@ function collectCulturalHeritageUnmet(
   if (input.culturalHeritageHouse !== true) return []; // 선언하지 않은 특례는 말하지 않는다
 
   const reasons: string[] = [];
-  pushAlreadyExcludedRowReason(reasons, input, input.culturalHeritageHouseId, "문화유산 주택");
+  if (culturalHeritageFactFailures(input).length > 0) reasons.push(alreadyExcludedReason("문화유산 주택"));
   // D3(D-02) — ⑥이 §155①과 겹친 3주택은 엔진이 성립시키는 주택 수다(`heritageTemporaryTwoHouseOverlapCountHolds`). 「2주택에만 적용」은 틀린 사유다.
   //   신규 주택(일시적 2주택 사실)이 없는 3주택은 겹침 모양이 아니라 그 사유가 맞다.
   if (!(heritageTemporaryTwoHouseOverlapCountHolds(input) && input.temporaryTwoHouse)) {
     pushTwoHouseCountReason(reasons, input.householdHousingCount, "문화유산 주택");
   }
-  pushInheritedBothPoolsCapReason(reasons, input, "문화유산 주택 특례(§155⑥)");
+  pushInheritedBothPoolsCapReason(reasons, input, "문화유산 주택 특례(§155⑥1호)");
   pushBaseRequirementReason(reasons, input, oneHouseRules.one_house_exemption);
   if (reasons.length === 0) return [];
 
@@ -595,7 +636,7 @@ function collectCulturalHeritageUnmet(
 }
 
 /**
- * §155⑦ 농어촌주택 — 불성립 사유. 각 항은 `qualifiesRuralHouse`의 탈락 지점과 **1:1**이다.
+ * §155⑦ 농어촌주택 — 불성립 사유. 요건 탈락은 `ruralHouseFactFailures`(정본과 같은 목록)를 문장으로 옮긴다.
  *
  * 🔑 3호(귀농)의 「취득일부터 5년 이내 양도」 초과는 `collectPendingConditions`가 날짜와 함께
  *    안내한다(`155-7-3ho-return-to-farm`) — 여기서 중복해 말하지 않는다. 단 기한일 기준 §154① 보유 2년이 모자라
@@ -609,7 +650,8 @@ function collectRuralUnmet(
   if (!r) return []; // 선언하지 않은 특례는 말하지 않는다
 
   const reasons: string[] = [];
-  pushAlreadyExcludedRowReason(reasons, input, r.houseId, "농어촌주택");
+  const failures = ruralHouseFactFailures(input, r); // 정본(`qualifiesRuralHouseApartFromDeadline`)과 같은 목록
+  if (failures.some((f) => f.code === "already_excluded")) reasons.push(alreadyExcludedReason("농어촌주택"));
   // D3 — ⑦이 §155①과 겹친 3주택은 엔진이 성립시키는 주택 수다(`ruralTemporaryTwoHouseOverlapCountHolds`). 「2주택에만 적용」은 틀린 사유다.
   //   귀농 5년 기한만 넘긴 3주택도 같다 — 탈락 원인은 기한이고, 그 기한은 2주택처럼 pending이 날짜와 함께 안내한다(D-07).
   //   신규 주택(일시적 2주택 사실)이 없는 3주택은 겹침 모양이 아니라 그 사유가 맞다 — ⑥과 같은 조건(I-03 격자가 찾은 무사유 과세).
@@ -618,71 +660,37 @@ function collectRuralUnmet(
   }
   pushInheritedBothPoolsCapReason(reasons, input, "농어촌주택 특례(§155⑦)");
 
-  if (!r.isOutsideCapitalEupMyeon) {
-    reasons.push(
-      "농어촌주택이 수도권 밖의 읍(도시지역 제외)·면에 있다는 요건을 충족하지 않습니다 — 유형(상속·이농·귀농)과 무관한 공통 요건입니다.",
-    );
-  }
-
-  switch (r.kind) {
-    case "inherited":
-      if ((r.decedentResidenceYears ?? 0) < RURAL_HOUSE_RESIDENCE_YEARS) {
-        reasons.push(
-          `1호 상속 농어촌주택은 피상속인이 취득 후 ${RURAL_HOUSE_RESIDENCE_YEARS}년 이상 거주해야 하는데 입력값이 ${r.decedentResidenceYears ?? 0}년입니다.`,
-        );
-      }
-      // D7 — 단서 괄호가 제7항제1호에도 걸린다. 같은 게이트(`passesHouseholdGate`)를 쓴다.
-      if (!passesHouseholdGate(r)) {
-        reasons.push(
-          "상속개시 당시 피상속인과 동일세대였습니다 — 동거봉양 합가 전부터 보유하던 주택이 아니면 1호의 「상속받은 주택」으로 보지 않습니다(§155② 단서 괄호 「이하 제3항, 제7항제1호 … 에서 같다」).",
-        );
-      }
-      break;
-    case "farm_exit":
-      if ((r.ownerResidenceYears ?? 0) < RURAL_HOUSE_RESIDENCE_YEARS) {
-        reasons.push(
-          `2호 이농주택은 이농인이 취득일 후 ${RURAL_HOUSE_RESIDENCE_YEARS}년 이상 거주해야 하는데 입력값이 ${r.ownerResidenceYears ?? 0}년입니다.`,
-        );
-      }
-      if (r.returnedToFarmExitHouse === true) {
-        reasons.push(
-          "이농한 뒤 이 주택으로 다시 귀농했습니다 — 이 경우 2호 이농주택 특례를 적용하지 않는다는 회신이 있습니다(부동산납세과-67 · 부적용 사유는 회신에 밝혀져 있지 않음).",
-        );
-      }
-      break;
-    case "return_to_farm":
-      if (r.returnedToFarmExitHouse === true) {
-        reasons.push(
-          "당초 5년 이상 거주하다 이농했던 주택으로 다시 귀농했습니다 — 영농 목적으로 취득한 3호 귀농주택으로 보지 않습니다(재산세과-1504 · 부동산납세과-67).",
-        );
-      }
-      if (r.isHighPriceAtAcquisition === true) {
-        reasons.push("3호 귀농주택이 취득 당시 고가주택이었습니다 — 귀농주택으로 인정되지 않습니다(§155⑩2호).");
-      }
-      if (r.landAreaSqm === undefined) {
-        // ⚠️ 정본은 미입력을 `Infinity`로 보아 **탈락**시킨다(⑩3호). 미충족이라 단정하지 않고
-        //    「확인할 수 없다」고 밝힌다 — 화면 경로는 항상 숫자를 싣는다(`one-house-row-facts.ts`).
-        reasons.push("3호 귀농주택의 대지면적을 입력하지 않아 660㎡ 이내 요건을 확인할 수 없습니다(§155⑩3호).");
-      } else if (r.landAreaSqm > RURAL_RETURN_TO_FARM_MAX_LAND_SQM) {
-        reasons.push(
-          `3호 귀농주택의 대지면적 ${r.landAreaSqm}㎡가 상한 ${RURAL_RETURN_TO_FARM_MAX_LAND_SQM}㎡를 초과합니다(§155⑩3호).`,
-        );
-      }
-      if (r.wholeHouseholdMoved !== true) {
-        reasons.push("3호 귀농주택으로 세대전원이 이사해 거주한다고 선언하지 않았습니다(§155⑩5호).");
-      }
-      {
-        // ⑩4호(영농·영어 목적) · ⑪(귀농 후 최초 1개) · 귀농 전 취득 일반주택 — 확정 불충족과 「모름」·미응답을 함께 밝힌다(결정 #44).
-        const farm = checkReturnToFarmFacts(r, input.transferDate);
-        reasons.push(...farm.failed, ...farm.unconfirmed);
-      }
-      if (!r.acquisitionDate) {
-        reasons.push(
-          "3호 귀농주택의 취득일을 입력하지 않아 「취득일부터 5년 이내 일반주택 양도」 요건(§155⑦ 단서)을 확인할 수 없습니다.",
-        );
-      }
-      break;
-  }
+  const reasonOf = (f: Exclude<RuralHouseFailure, { code: "already_excluded" }>): string => {
+    switch (f.code) {
+      case "not_outside_capital_eupmyeon":
+        return "농어촌주택이 수도권 밖의 읍(도시지역 제외)·면에 있다는 요건을 충족하지 않습니다 — 유형(상속·이농·귀농)과 무관한 공통 요건입니다.";
+      case "decedent_residence":
+        return `1호 상속 농어촌주택은 피상속인이 취득 후 ${RURAL_HOUSE_RESIDENCE_YEARS}년 이상 거주해야 하는데 입력값이 ${r.decedentResidenceYears ?? 0}년입니다.`;
+      // D7 — 단서 괄호가 제7항제1호에도 걸린다.
+      case "household_gate":
+        return "상속개시 당시 피상속인과 동일세대였습니다 — 동거봉양 합가 전부터 보유하던 주택이 아니면 1호의 「상속받은 주택」으로 보지 않습니다(§155② 단서 괄호 「이하 제3항, 제7항제1호 … 에서 같다」).";
+      case "owner_residence":
+        return `2호 이농주택은 이농인이 취득일 후 ${RURAL_HOUSE_RESIDENCE_YEARS}년 이상 거주해야 하는데 입력값이 ${r.ownerResidenceYears ?? 0}년입니다.`;
+      case "returned_to_exit_house":
+        return r.kind === "farm_exit"
+          ? "이농한 뒤 이 주택으로 다시 귀농했습니다 — 이 경우 2호 이농주택 특례를 적용하지 않는다는 회신이 있습니다(부동산납세과-67 · 부적용 사유는 회신에 밝혀져 있지 않음)."
+          : "당초 5년 이상 거주하다 이농했던 주택으로 다시 귀농했습니다 — 영농 목적으로 취득한 3호 귀농주택으로 보지 않습니다(재산세과-1504 · 부동산납세과-67).";
+      case "high_price":
+        return "3호 귀농주택이 취득 당시 고가주택이었습니다 — 귀농주택으로 인정되지 않습니다(§155⑩2호).";
+      // ⚠️ 미입력은 미충족이라 단정하지 않고 「확인할 수 없다」고 밝힌다 — 화면 경로는 항상 숫자를 싣는다(`one-house-row-facts.ts`).
+      case "land_area_missing":
+        return "3호 귀농주택의 대지면적을 입력하지 않아 660㎡ 이내 요건을 확인할 수 없습니다(§155⑩3호).";
+      case "land_area_over":
+        return `3호 귀농주택의 대지면적 ${r.landAreaSqm}㎡가 상한 ${RURAL_RETURN_TO_FARM_MAX_LAND_SQM}㎡를 초과합니다(§155⑩3호).`;
+      case "not_whole_household":
+        return "3호 귀농주택으로 세대전원이 이사해 거주한다고 선언하지 않았습니다(§155⑩5호).";
+      case "farm_fact":
+        return f.message;
+      case "acquisition_date_missing":
+        return "3호 귀농주택의 취득일을 입력하지 않아 「취득일부터 5년 이내 일반주택 양도」 요건(§155⑦ 단서)을 확인할 수 없습니다.";
+    }
+  };
+  reasons.push(...failures.flatMap((f) => (f.code === "already_excluded" ? [] : [reasonOf(f)])));
 
   pushBaseRequirementReason(reasons, input, oneHouseRules.one_house_exemption);
   // 3호 5년 기한 — 위 ⑧과 같다(S07-4). 다른 사유가 없을 때만, 기한 안내(`pending`)가 못 나간 이유를 말한다.

@@ -1,0 +1,50 @@
+
+## 재고+일시적2 taxable=200000000
+   ⑧ []
+   계산기 n=3 t=multi_house_3plus app=undefined sus=false cr=- xr=[] exc=[] ex=false calc=114360000 tot=125796000
+      W:
+   메뉴 n=3 t=multi_house_3plus app=true sus=false xr=[] exc=[]
+
+## 일시적2만 taxable=200000000
+   ⑧ []
+   계산기 n=2 t=undefined app=undefined sus=false cr=- xr=[temporary_two_house] exc=[] ex=false calc=12840000 tot=14124000
+      W:
+   메뉴 n=2 t=none app=false sus=false xr=[temporary_two_house] exc=[]
+
+## 재고+상속(별도) taxable=200000000
+   ⑧ []
+   계산기 n=3 t=multi_house_3plus app=undefined sus=false cr=- xr=[] exc=[] ex=false calc=114360000 tot=125796000
+      W:
+   메뉴 n=3 t=multi_house_3plus app=true sus=false xr=[] exc=[]
+
+## 상속만 taxable=200000000
+   ⑧ []
+   계산기 n=2 t=undefined app=undefined sus=false cr=- xr=[inherited_general_house] exc=[] ex=false calc=12840000 tot=14124000
+      W:
+   메뉴 n=2 t=none app=false sus=false xr=[inherited_general_house] exc=[]
+
+## 재고만 taxable=200000000
+   ⑧ []
+   계산기 n=2 t=multi_house_2 app=undefined sus=false cr=- xr=[] exc=[] ex=false calc=94610000 tot=104071000
+      W:
+   메뉴 n=2 t=multi_house_2 app=true sus=false xr=[] exc=[]
+
+## 1980-03-01 reason=null build={"acquisitionPrice":50000000,"expenses":0}
+   ⑧ []
+   계산기 n=2 t=multi_house_2 app=undefined sus=false cr=- xr=[] exc=[] ex=false calc=874935000 tot=962428500
+   메뉴 {"status":"computed","withSurcharge":{"isExempt":false,"transferGain":1450000000,"longTermHoldingDeduction":0,"longTermHoldingRate":0,"basicDeduction":2500000,"taxBase":1447500000,"appliedRate":0.65,"surchargeRate":0.2,"calculatedTax":874935000,"reductionAmount":0,"localIncomeTax":87493500,"totalTax":962428500},"withoutSurcharge":{"isExempt":false,"transferGain":1450000000,"longTermHoldingDeduction":435000000,"longTermHoldingRate":0.3,"basicDeduction":2500000,"taxBase":1012500000,"appliedRate":0.45,"surchargeRate":null,"calculatedTax":389685000,"reductionAmount":0,"localIncomeTax":38968500,"totalTax":428653500},"difference":533775000,"lawChangeNotices":[{"id":"surcharge_relief","tag":"확인 필요"
+
+## 1984-12-31 reason=null build={"acquisitionPrice":50000000,"expenses":0}
+   ⑧ []
+   계산기 n=2 t=multi_house_2 app=undefined sus=false cr=- xr=[] exc=[] ex=false calc=874935000 tot=962428500
+   메뉴 {"status":"computed","withSurcharge":{"isExempt":false,"transferGain":1450000000,"longTermHoldingDeduction":0,"longTermHoldingRate":0,"basicDeduction":2500000,"taxBase":1447500000,"appliedRate":0.65,"surchargeRate":0.2,"calculatedTax":874935000,"reductionAmount":0,"localIncomeTax":87493500,"totalTax":962428500},"withoutSurcharge":{"isExempt":false,"transferGain":1450000000,"longTermHoldingDeduction":435000000,"longTermHoldingRate":0.3,"basicDeduction":2500000,"taxBase":1012500000,"appliedRate":0.45,"surchargeRate":null,"calculatedTax":389685000,"reductionAmount":0,"localIncomeTax":38968500,"totalTax":428653500},"difference":533775000,"lawChangeNotices":[{"id":"surcharge_relief","tag":"확인 필요"
+
+## 1985-01-01 reason=null build={"acquisitionPrice":50000000,"expenses":0}
+   ⑧ ["preDeemedOriginalAcquisitionDate:자산: 실제 취득일을 입력하세요 — 1985.1.1. 전에 매수했으면 취득가액을 소득세법 시행령 §176조의2 ④에 따라 비교합니다(취득일 칸은 의제취득일 1985.1.1.로 둡니다)."]
+   계산기 n=2 t=multi_house_2 app=undefined sus=false cr=- xr=[] exc=[] ex=false calc=874935000 tot=962428500
+   메뉴 {"status":"computed","withSurcharge":{"isExempt":false,"transferGain":1450000000,"longTermHoldingDeduction":0,"longTermHoldingRate":0,"basicDeduction":2500000,"taxBase":1447500000,"appliedRate":0.65,"surchargeRate":0.2,"calculatedTax":874935000,"reductionAmount":0,"localIncomeTax":87493500,"totalTax":962428500},"withoutSurcharge":{"isExempt":false,"transferGain":1450000000,"longTermHoldingDeduction":435000000,"longTermHoldingRate":0.3,"basicDeduction":2500000,"taxBase":1012500000,"appliedRate":0.45,"surchargeRate":null,"calculatedTax":389685000,"reductionAmount":0,"localIncomeTax":38968500,"totalTax":428653500},"difference":533775000,"lawChangeNotices":[{"id":"surcharge_relief","tag":"확인 필요"
+
+## 1990-03-01 reason=null build={"acquisitionPrice":50000000,"expenses":0}
+   ⑧ []
+   계산기 n=2 t=multi_house_2 app=undefined sus=false cr=- xr=[] exc=[] ex=false calc=874935000 tot=962428500
+   메뉴 {"status":"computed","withSurcharge":{"isExempt":false,"transferGain":1450000000,"longTermHoldingDeduction":0,"longTermHoldingRate":0,"basicDeduction":2500000,"taxBase":1447500000,"appliedRate":0.65,"surchargeRate":0.2,"calculatedTax":874935000,"reductionAmount":0,"localIncomeTax":87493500,"totalTax":962428500},"withoutSurcharge":{"isExempt":false,"transferGain":1450000000,"longTermHoldingDeduction":435000000,"longTermHoldingRate":0.3,"basicDeduction":2500000,"taxBase":1012500000,"appliedRate":0.45,"surchargeRate":null,"calculatedTax":389685000,"reductionAmount":0,"localIncomeTax":38968500,"totalTax":428653500},"difference":533775000,"lawChangeNotices":[{"id":"surcharge_relief","tag":"확인 필요"

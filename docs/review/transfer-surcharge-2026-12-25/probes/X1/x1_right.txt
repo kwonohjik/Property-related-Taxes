@@ -1,0 +1,51 @@
+{
+ "입주권 원조합원 2채": {
+  "k": "n2 multi_house_2 sus0 rs0 []",
+  "add": null,
+  "tax": 663778500,
+  "is": [
+   "0:redevActualAcquisitionPrice:자산: 실가 모드 — 인가전 분 종전 주택 취득가액(실거래가)을 입력하세요. 취득가액 확인 불가 시 환산취득가 토글을 ON으로 전환하세요. (§166①1호)"
+  ],
+  "ltd": 10000000,
+  "appl": true,
+  "warn": [],
+  "reg": true,
+  "houses": [
+   "selling",
+   "a"
+  ]
+ },
+ "입주권 승계 2채": {
+  "k": "n2 multi_house_2 sus0 rs0 []",
+  "add": null,
+  "tax": 663778500,
+  "is": [
+   "0:redevActualAcquisitionPrice:자산: 실가 모드 — 인가전 분 종전 주택 취득가액(실거래가)을 입력하세요. 취득가액 확인 불가 시 환산취득가 토글을 ON으로 전환하세요. (§166①1호)"
+  ],
+  "ltd": 10000000,
+  "appl": true,
+  "warn": [],
+  "reg": true,
+  "houses": [
+   "selling",
+   "a"
+  ]
+ },
+ "입주권 3채": {
+  "k": "n3 multi_house_3plus sus0 rs0 []",
+  "add": null,
+  "tax": 663778500,
+  "is": [
+   "0:redevActualAcquisitionPrice:자산: 실가 모드 — 인가전 분 종전 주택 취득가액(실거래가)을 입력하세요. 취득가액 확인 불가 시 환산취득가 토글을 ON으로 전환하세요. (§166①1호)"
+  ],
+  "ltd": 10000000,
+  "appl": true,
+  "warn": [],
+  "reg": true,
+  "houses": [
+   "selling",
+   "a",
+   "b"
+  ]
+ }
+}

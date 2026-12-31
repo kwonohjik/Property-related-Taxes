@@ -136,7 +136,7 @@ export function EstateChipInlineExpand({
           <FarmingCategorySection item={item} onUpdate={onUpdate} deathDate={deathDate} />
         )}
         {expandedKey === "family-business" && (
-          <FamilyBusinessCategorySection item={item} onUpdate={onUpdate} />
+          <FamilyBusinessCategorySection item={item} onUpdate={onUpdate} deathDate={deathDate} />
         )}
       </div>
     </div>

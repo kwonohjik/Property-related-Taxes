@@ -33,6 +33,7 @@ import { selfCultivationShareText } from "./acquisition-self-cultivation-reducti
 import { reductionWholeHouseValue } from "./acquisition-reduction-whole-value";
 import type { ReductionCandidate, SelectArgs, StackedSelection } from "./acquisition-reduction-select";
 import type { StackedReduction } from "./types/acquisition-replacement.types";
+import { wholeHouseShare } from "./acquisition-reduction-whole-value";
 
 const won = (n: number) => n.toLocaleString("ko-KR");
 
@@ -150,7 +151,7 @@ export function applyStackedReduction(a: {
     ruralSpecialTaxBase: remaining.ruralSpecialTaxBase,
     // 종전 ① 1.5억 면제 구간 — 단독 경로와 같이 공유지분은 주택 전체 가액(조세심판원 2025지2487 · 후속 리뷰 X-04)
     firstHome: best.type === "first_home" && args.firstHomeInfo?.regime
-      ? { regime: args.firstHomeInfo.regime, acquisitionValue: reductionWholeHouseValue(args.taxBase, args.input.acquisitionOwnershipShare), maxReductionAmount: args.firstHomeInfo.maxReductionAmount }
+      ? { regime: args.firstHomeInfo.regime, acquisitionValue: reductionWholeHouseValue(args.taxBase, wholeHouseShare(args.input)), maxReductionAmount: args.firstHomeInfo.maxReductionAmount }
       : undefined,
   });
   warnings.push(...st.warnings, primary.stackedWarning);

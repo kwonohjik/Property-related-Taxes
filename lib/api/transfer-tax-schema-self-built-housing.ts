@@ -7,7 +7,8 @@
  * 이월과세 증여자 신축의 `donorBuiltHousingShape`(`transfer-tax-schema-donor-built.ts`)를 그대로 가져와 칸을 **선택**으로 풀고 `buildingAppraisalValue` 를 더했다 —
  * 환산은 토지·건물 기준시가 5칸이, 감정은 건물 감정가액 한 칸(또는 비례 안분용 3칸)이 필요해 방식별 필수 여부는 방식을 아는 엔진(`assertSelfBuiltHousingInput`)이 판정한다.
  *
- * 받아서 닿을 수 없는 조합(비주택·본인 신축 아님·매매 외 취득·분리·PHD·증축·부담부증여·겸용)은 `.strict()` + {@link refineSelfBuiltHousing} 로 **400** — 받고 무시하지 않는다.
+ * 「건물(토지 제외)」(부담부증여 아님)도 받는다 — 부수토지를 함께 양도하면 기준시가가 토지분 + 건물분이다(계획서 docs/00-pm/donor-built-114-2-penalty-land-base.plan.md PR-1 · Q-1 a).
+ * 받아서 닿을 수 없는 조합(주택·건물 외 자산·본인 신축 아님·매매 외 취득·분리·PHD·증축·부담부증여·겸용)은 `.strict()` + {@link refineSelfBuiltHousing} 로 **400** — 받고 무시하지 않는다.
  * 게이트(5년·시행일·방식)가 닫힌 조합은 허용한다(숨은 stale 값에 거짓 요구를 하지 않는다 — ④가 미전송).
  */
 import { z } from "zod";
@@ -25,6 +26,8 @@ export const selfBuiltHousingShape = donorBuiltHousingShape
 export interface SelfBuiltHousingFacts {
   /** 이 자산이 «일체 주택»인가 — 단건·다건 `propertyType==="housing"`, 컴패니언 `assetKind==="housing"` */
   isHousing: boolean;
+  /** 이 자산이 부담부증여 아닌 «건물(토지 제외)»인가 — 단건·다건 `propertyType==="building"` ∧ `transferType!=="burdened_gift"`, 컴패니언 `assetKind==="building"` ∧ `burdenedGiftInfo` 없음 */
+  isBuilding: boolean;
   isSelfBuilt?: boolean;
   acquisitionCause?: string;
   /** 겸용주택 서브객체 */
@@ -45,7 +48,7 @@ export function refineSelfBuiltHousing(
 ): void {
   if (!has) return;
   const issue = (message: string) => ctx.addIssue({ code: z.ZodIssueCode.custom, path, message });
-  if (!f.isHousing) issue("일체 주택의 건물분 가산세 입력은 주택에만 보낼 수 있습니다 — 건물 단독은 전체가 건물분이라 필요 없습니다");
+  if (!f.isHousing && !f.isBuilding) issue("건물분 가산세 입력은 일체 주택·건물(토지 제외)에만 보낼 수 있습니다 — 부담부증여 건물은 받지 않습니다");
   // 부담부증여도 받는다 — §159 스텝의 건물 자리는 일체 주택이면 주택 전체(토지 포함)라 이 입력으로 건물분을 나눈다(V-7 · `bg-housing-114-2-building-base.plan.md`).
   if (f.acquisitionCause !== undefined && f.acquisitionCause !== "purchase")
     issue("이 입력은 본인이 신축해 매매로 취득한 주택에만 적용됩니다 — 이월과세·상속·증여는 취득 경위가 다릅니다");

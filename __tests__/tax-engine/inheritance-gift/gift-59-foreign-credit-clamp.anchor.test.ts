@@ -4,8 +4,8 @@
  * 근거: 상증법 §59 「증여세산출세액에서 공제」 → 상증령 §48(§21① 준용).
  *   한도 = 증여세산출세액(할증 제외) × (해당 외국의 법령에 따른 과세표준 ÷ 증여세 과세표준).
  *   분모는 §53·§54·감정평가수수료를 뺀 증여세 과세표준(엔진 taxBase), 분자는 외국 법령상 과세표준(입력값 그대로).
- * 실제 공제는 별지 제10호 공제 순서(㊷ 기납부 → ㊸ 외국납부)상 남은 세액 = 산출세액(할증 포함) − §58 공제를 넘지 않는다
- *   (상속 calcInheritanceTaxCredits remainingTax와 같은 패턴).
+ * 실제 공제는 별지 제10호 공제 순서(㊷ 기납부 → ㊸ 외국납부)상 남은 산출세액(할증 제외) − §58 공제를 넘지 않는다
+ *   (상속 §29와 같은 기준 — 사용자 결정 2026-12-28 Q-2. 종전에는 할증에서도 뺐다).
  * 사용자 결정(2026-12-19): 특례분(2-스트림)·합산배제분이 따로 계산되면 공제는 지금처럼 일반분에서만 하고 확인 필요 안내.
  *
  * 공통 사실: 증여 2025-03-10 · 부 → 성년 자녀(공제 5천만) · 기한 내 신고(§69 3%).
@@ -92,14 +92,15 @@ describe("FX-CLAMP 외국납부세액공제는 남은 산출세액을 넘지 않
     expect(r.finalTax).toBe(0);
   });
 
-  it("세대생략: 할증 포함 산출세액(44,200,000)까지만 — 한도 계산은 할증 제외 34,000,000 기준", () => {
+  it("세대생략: 할증을 뺀 산출세액 34,000,000까지만 — 할증 10,200,000은 남는다(종전 공제 44,200,000 · 결정 0)", () => {
     const r = gift([bld(300_000_000, loss(30_000_000))], { ...foreign(50_000_000, 300_000_000), donor: "grandparent", isGenerationSkip: true });
     expect(r.computedTax).toBe(34_000_000);
     expect(r.generationSkipSurcharge).toBe(10_200_000);
     expect(limitStep(r)?.amount).toBe(46_363_636);
-    expect(r.creditDetail.foreignTaxCredit).toBe(44_200_000);
-    expect(row(r, "㊸")!.amount).toBeLessThanOrEqual(row(r, "㊳")!.amount);
-    expect(r.finalTax).toBe(0);
+    expect(r.creditDetail.foreignTaxCredit).toBe(34_000_000);
+    expect(row(r, "㊸")!.amount).toBe(34_000_000);
+    expect(r.finalTax).toBe(9_894_000); // 10,200,000 − 3% 306,000
+    expect(r.breakdown.some((b) => b.label === "외국납부세액공제 — 산출세액(세대생략 할증 제외)까지만 공제")).toBe(true);
   });
 
   it("§58 기납부세액공제 뒤 남은 세액 기준: 산출세액 34,000,000 − §58 10,000,000 = 24,000,000까지만", () => {

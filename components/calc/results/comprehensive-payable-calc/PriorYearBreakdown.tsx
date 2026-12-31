@@ -10,6 +10,8 @@
 import type { ComprehensiveTaxResult } from "@/lib/tax-engine/types/comprehensive.types";
 import { getHousingStandardRateBracket } from "@/lib/tax-engine/property-tax";
 import { PROPERTY } from "@/lib/tax-engine/legal-codes";
+import { DeductionRatio, hasDeductionRatio } from "@/components/calc/results/comprehensive-result/HousingDeduction2027";
+import { isAmountCapped } from "@/components/calc/results/comprehensive-result/OneHouseCredit2027";
 import { won, eok, pct, StepLine, Bullet } from "./payable-calc-helpers";
 
 // ⑤-나 직전연도 상당액 전체 분해 (자동모드 전용)
@@ -29,6 +31,11 @@ export function PriorYearBreakdown({
   const priorEffAv = dt.effectiveAssessedValue ?? dt.assessedValue;
   // ⓒ 세액공제는 1세대1주택 세액공제 적용(공제율 > 0) 시에만 — 3주택 등은 ② = ⓐ − ⓑ
   const priorHasCredit = dt.oneHouseDeductionRate > 0;
+  // 직전연도 2027 이후 — 납세의무 기준·거주별 공제·세액공제 금액 한도 echo (그 전에는 없음)
+  const d27 = dt.housingDeduction2027;
+  const below = d27?.exceedsThreshold === false;
+  const credit = dt.oneHouseDeduction;
+  const capped = credit !== undefined && isAmountCapped(credit);
 
   return (
     <>
@@ -108,10 +115,21 @@ export function PriorYearBreakdown({
         amount={dt.calculatedTax}
         indent={3}
       />
-      <Bullet indent={4}>
+      {below && (
+        <Bullet indent={4} testId="payable-prior-below-threshold">
+          공시가격 합산액 {won(d27.thresholdValue)}이 납세의무 기준 {won(d27.threshold ?? 0)} 이하 — 직전연도 종합부동산세
+          납세의무 없음(§7①)
+        </Bullet>
+      )}
+      {!below && hasDeductionRatio(d27) && (
+        <Bullet indent={4}>
+          기본공제 : <DeductionRatio detail={d27} /> = {won(dt.basicDeduction)}
+        </Bullet>
+      )}
+      {!below && <Bullet indent={4}>
         종합부동산세 과세표준 : ({eok(priorEffAv)} − {eok(dt.basicDeduction)}) ×{" "}
         {pct(dt.fairMarketRatio)}(공정시장가액비율) = {eok(dt.taxBase)}
-      </Bullet>
+      </Bullet>}
       <Bullet indent={4}>
         종합부동산세액 : {eok(dt.taxBase)} × {pct(dt.appliedRate)}
         {(dt.progressiveDeduction ?? 0) > 0
@@ -149,14 +167,19 @@ export function PriorYearBreakdown({
             badge="ⓒ"
             badgeShape="circle"
             label="세액공제액"
-            formula={`[(ⓐ − ⓑ) × ${pct(dt.oneHouseDeductionRate)}]`}
+            formula={`[(ⓐ − ⓑ) × ${pct(dt.oneHouseDeductionRate)}${capped ? ` · 한도 ${won(credit?.amountCap ?? 0)}` : ""}]`}
             amount={dt.oneHouseDeductionAmount}
             indent={3}
           />
           <Bullet indent={4}>
-            {won(dt.oneHouseDeductionAmount)}[= ({won(dt.calculatedTax)} − {won(dt.creditAmount)}) ×{" "}
+            {won(credit?.amountBeforeCap ?? dt.oneHouseDeductionAmount)}[= ({won(dt.calculatedTax)} − {won(dt.creditAmount)}) ×{" "}
             {pct(dt.oneHouseDeductionRate)}]
           </Bullet>
+          {capped && (
+            <Bullet indent={4} testId="payable-prior-credit-cap">
+              공제액 한도 (§9⑤ 단서) : {won(credit?.amountBeforeCap ?? 0)} → {won(dt.oneHouseDeductionAmount)}
+            </Bullet>
+          )}
         </>
       )}
     </>

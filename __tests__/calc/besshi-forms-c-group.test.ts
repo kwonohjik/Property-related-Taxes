@@ -148,7 +148,7 @@ describe("별지6호의2 상속인별 지분 — 공제요건을 충족하는 �
     expect(data.deductionAmount).toBe(Math.min(data.deductionBase!, data.cap));
   });
   it("① 요건 충족 상속인 1명의 동거기간 · 신청인 = 첫 번째 요건 충족 상속인", () => {
-    expect(data.cohabitPeriod).toBe("14년 이상");
+    expect(data.cohabitPeriod).toBe("14년 2개월"); // 작성방법 1 예시 「10년 5개월」
     expect(data.applicantName).toBe("아들A");
   });
 });
@@ -202,7 +202,8 @@ describe("별지6호의2 ⑥⑧ — 요건 미충족 상속인", () => {
     ]);
   });
 
-  it("BV-2 직접 입력 3억 · 아들(6년) 단독 선언 → 공제 0 · ⑥ 아니오 · ⑧ 0 · ⑩ 공란", () => {
+  // 종전에는 공제 0인 신고서를 만들어 ⑧ 0 · ⑩ 공란을 고정했다. 공제를 받으려는 신고인이 내는 서식이라 만들지 않는다(N-121)
+  it("BV-2 직접 입력 3억 · 아들(6년) 단독 선언 → 공제 0이라 신고서를 만들지 않는다", () => {
     const s1: Heir = { id: "s1", relation: "child", name: "아들", birthDate: "1980-01-01", isCohabitant: true, cohabitStartDate: "2018-01-01" };
     const sp: Heir = { id: "sp", relation: "spouse", name: "배우자", birthDate: "1955-01-01" };
     const heirs = [sp, s1];
@@ -212,12 +213,7 @@ describe("별지6호의2 ⑥⑧ — 요건 미충족 상속인", () => {
       { cohabitDirectAmount: 300_000_000 },
     );
     expect(r.deductionDetail?.cohabitDeductionDetail?.exclusionReason).toBe("under_ten_years");
-    const data = buildBesshi6_2Data(r, heirs, "피상속인", undefined, "2024-03-01")!;
-    expect(data.heirRows.map((x) => [x.name, x.meetsCohabitYears, x.qualifiedShare])).toEqual([
-      ["아들", false, 0],
-    ]);
-    expect(data.totalQualifiedShare).toBeUndefined();
-    expect(data.deductionBase).toBeUndefined();
+    expect(buildBesshi6_2Data(r, heirs, "피상속인", undefined, "2024-03-01")).toBeNull();
   });
 
   it("BV-3 직접 입력 3억 · 관계 비대상 수유자만 동거 선언(세대생략 해제 뒤 남은 선언) → 공제 3억 · 그 수유자 행 없음", () => {
@@ -233,5 +229,7 @@ describe("별지6호의2 ⑥⑧ — 요건 미충족 상속인", () => {
     const data = buildBesshi6_2Data(r, heirs, "피상속인", undefined, "2024-03-01")!;
     expect(data.heirRows.some((x) => x.name === "수유자")).toBe(false);
     expect(data.deductionAmount).toBe(300_000_000);
+    // 직접 입력은 평가액을 모른다 — ②와 ⑩에 공제액을 옮겨 적지 않는다(N-54)
+    expect([data.evaluatedValue, data.deductionBase]).toEqual([undefined, undefined]);
   });
 });

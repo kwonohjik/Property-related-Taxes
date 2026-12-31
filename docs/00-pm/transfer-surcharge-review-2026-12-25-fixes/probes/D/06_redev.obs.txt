@@ -1,0 +1,37 @@
+== SR-28
+[재개발+부수토지 n0 현재] ⑧=[]
+   agg tax=380826000 loc=38082600 :: primary[g600000000 l175200000 r0.4 +undefined - sus-] asset-1798179838408-2[g750000000 l180000000 r0.42 +undefined - sus-]
+      W:
+[재개발+부수토지 n0 «단위+중과 echo 주입=기대»] ⑧=[]
+   agg tax=374274000 loc=37427400 :: primary[g900000000 l262800000 r0.42 +undefined - sus-] asset-1798179838408-2[g750000000 l108000000 r0.4 +undefined - sus-]
+      W:[자산 2] 함께 양도한 부수토지 카드 — 이 토지(2014-03-15 취득)가 짝 주택(2005-03-01부터 보유)보다 늦게 취득돼, 주택부수토지로서의 보유기간을 짝 주택이 아니라 카드 취득일부터로 보아 장기보유
+   redevelopment_apt:house,land:appurtenant_land
+[재개발+부수토지 n1 현재] ⑧=[]
+   agg tax=1110895000 loc=111089500 :: primary[g1500000000 l0 r0.65 +0.2 - sus-] asset-1798179838408-2[g750000000 l180000000 r0.42 +undefined - sus-]
+[재개발+부수토지 n1 «단위+중과 echo 주입=기대»] ⑧=[]
+   agg tax=1394935000 loc=139493500 :: primary[g1500000000 l0 r0.65 +0.2 - sus-] asset-1798179838408-2[g750000000 l0 r0.62 +0.2 - sus-]
+   redevelopment_apt:house,land:appurtenant_land
+[재개발+부수토지 n2 현재] ⑧=[]
+   agg tax=1260645000 loc=126064500 :: primary[g1500000000 l0 r0.75 +0.3 - sus-] asset-1798179838408-2[g750000000 l180000000 r0.42 +undefined - sus-]
+[재개발+부수토지 n2 «단위+중과 echo 주입=기대»] ⑧=[]
+   agg tax=1619685000 loc=161968500 :: primary[g1500000000 l0 r0.75 +0.3 - sus-] asset-1798179838408-2[g750000000 l0 r0.72 +0.3 - sus-]
+   redevelopment_apt:house,land:appurtenant_land
+[일반 주택+부수토지 n0] ⑧=[]
+   agg tax=394635000 loc=39463500 :: primary[g1500000000 l216000000 r0.42 +undefined - sus-] asset-1798179838408-2[g750000000 l108000000 r0.4 +undefined - sus-]
+[일반 주택+부수토지 n1] ⑧=[]
+   agg tax=1394935000 loc=139493500 :: primary[g1500000000 l0 r0.65 +0.2 - sus-] asset-1798179838408-2[g750000000 l0 r0.62 +0.2 - sus-]
+[일반 주택+부수토지 n2] ⑧=[]
+   agg tax=1619685000 loc=161968500 :: primary[g1500000000 l0 r0.75 +0.3 - sus-] asset-1798179838408-2[g750000000 l0 r0.72 +0.3 - sus-]
+
+== SR-77
+   ④ 본문 giftDonorHouseholdAtGift=undefined
+[명부 없음 same] ⑧=["0:giftDonorRelation:자산: 증여자와의 관계를 선택하세요."]
+   mixed n=2 undefined app=undefined sus=undefined cr=- bar=- xr=[] +0.2 ltd=0 tax=632871637 loc=63287163 ref=496525326
+   ④ 본문 giftDonorHouseholdAtGift=undefined
+[명부 없음 separate] ⑧=["0:giftDonorRelation:자산: 증여자와의 관계를 선택하세요."]
+   mixed n=2 undefined app=undefined sus=undefined cr=- bar=- xr=[] +undefined ltd=0 tax=490684180 loc=49068418
+
+== SR-73
+[전주 2주택] ⑧=[]
+   mixed n=2 multi_house_2 app=true sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=833494630 loc=83349463
+   ["일시적 2주택 비과세 특례(소득세법 시행령 §155①)를 적용하지 않았습니다 — 신규주택 취득일부터 3년 이내 종전주택 양도 미충족(신규주택 취득일 2016-03","상가 부수토지(160㎡)가 건축물 바닥면적 기준(상가 몫 160.33㎡ × 배율 = 480.99㎡) 이내라 사업용으로 보았습니다(「지방세법 시행령」 제101조 제"]

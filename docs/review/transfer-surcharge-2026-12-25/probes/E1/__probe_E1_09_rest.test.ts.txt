@@ -1,0 +1,33 @@
+import { describe, it, afterAll } from "vitest";
+import { writeFileSync } from "node:fs";
+import { calc, menu, runCalc, runMenu, sb, sm, calcIssues, smi, row, right, type J } from "./__probe_E1_harness";
+const OUT: string[] = [];
+afterAll(() => writeFileSync("docs/review/transfer-surcharge-2026-12-25/probes/E1_09.out.txt.tmp", OUT.join("\n")));
+const INH = { acquisitionCause: "inheritance", inheritanceDate: "2022-09-18", acquisitionDate: "2022-09-18", decedentAcquisitionDate: "2000-01-01", publishedValueAtInheritance: "500000000", fixedAcquisitionPrice: "500000000" };
+const JJ = "4511110100";
+type C = [string, J[], J[], J, J?, string?];
+const CASES: C[] = [
+  ["상속 5년내 동일세대(합가 아님)", [row("g"), row("g2")], [], { ...INH, decedentSameHouseholdBeforeInheritance: true, decedentCohabitationHoldingStartDate: "2000-01-01" }],
+  ["상속 5년내 별도세대", [row("g"), row("g2")], [], { ...INH, decedentSameHouseholdBeforeInheritance: false }],
+  ["상속 5년내 1+2", [], [right("r1"), right("r2")], { ...INH, decedentSameHouseholdBeforeInheritance: false }],
+  // 1호 자신 — 전주 완산 2021 조정
+  ["1호 자신 3억", [row("g"), row("g2")], [], { regionCode: JJ, standardPriceAtTransfer: "300000000" }, {}, "2021-08-01"],
+  ["1호 자신 3억+1", [row("g"), row("g2")], [], { regionCode: JJ, standardPriceAtTransfer: "300000001" }, {}, "2021-08-01"],
+  ["1호 자신 1+1", [], [right("r1", { acquisitionDate: "2021-02-01" })], { regionCode: JJ, standardPriceAtTransfer: "300000000" }, {}, "2021-08-01"],
+  // 비거주자 (메뉴만)
+  ["비거주 5호 자신", [row("g")], [], {}, { transferorNonResident: true, sellingHouseExclusion: { isTaxSpecialExemption: true } }],
+  ["비거주 3호 자신", [row("g")], [], {}, { transferorNonResident: true, sellingHouseExclusion: { isTaxIncentiveRental: true, rentalPeriodYears: "6", exclusiveArea: "59", nationalSizeConfirmed: true } }],
+  ["거주 5호 자신", [row("g")], [], {}, { sellingHouseExclusion: { isTaxSpecialExemption: true } }],
+  // 여러 배제 겹침: 8호+5호
+  ["5호+8호", [row("g"), row("g2")], [], { acquisitionDate: "2025-01-10" }, { sellingHouseExclusion: { isTaxSpecialExemption: true, isMortgageExecution: true } }],
+];
+describe("E1-09", () => {
+  it("나머지", async () => {
+    for (const [n, h, r, asset, form, td] of CASES) {
+      const f = calc({ td: td ?? "2026-09-18", houses: h, rights: r, asset, form });
+      OUT.push(`[계 ${n}] iss=${JSON.stringify(calcIssues(f))} ${sb(await runCalc(f))}`);
+      const mf = menu({ td: td ?? "2026-09-18", houses: h, rights: r, asset, form });
+      OUT.push(`[메 ${n}] iss=${smi(mf)} ${sm(await runMenu(mf))}`);
+    }
+  });
+});

@@ -16,7 +16,9 @@ import { validateSaleStdAndAppraisal } from "./transfer-tax-validate-split-sale-
 import { fieldError } from "./transfer-tax-validate-field";
 import { selfBuiltLandStdAtTransfer } from "./transfer-tax-api-self-built-housing";
 
-const HEAD = "본인 신축 일체 주택은 건물분만 가산세 대상입니다(소득세법 §114조의2①)";
+const HOUSING_HEAD = "본인 신축 일체 주택은 건물분만 가산세 대상입니다(소득세법 §114조의2①)";
+/** 「건물(토지 제외)」 — 부분 칸은 ③이 그리고 F-2 ⑧(`buildingStdTwoPartsError`)이 환산에서 먼저 요구한다. 감정 + 구분 표시 없음은 여기서 요구한다 */
+const BUILDING_HEAD = "본인 신축 건물(토지와 함께 양도)은 건물분만 가산세 대상입니다(소득세법 §114조의2①)";
 
 export function validateSelfBuiltHousing(
   asset: AssetForm,
@@ -26,6 +28,8 @@ export function validateSelfBuiltHousing(
 ): string | null {
   const scope = selfBuiltHousingScope(asset, { transferDate: formTransferDate, isNonPrimary: ctx.isNonPrimaryAsset });
   if (!scope) return null;
+  const building = asset.assetKind === "building";
+  const HEAD = building ? BUILDING_HEAD : HOUSING_HEAD;
 
   if (scope.directAppraisal) {
     const direct = parseAmount(asset.selfBuiltBuildingAppraisal);
@@ -45,7 +49,7 @@ export function validateSelfBuiltHousing(
     if (!(parseAmount(asset.standardPricePerSqmAtAcq) > 0))
       return fieldError(
         "standardPricePerSqmAtAcq",
-        `${label}: ${HEAD} — 취득 당시 토지의 ㎡당 개별공시지가를 입력하세요 (주택공시가격을 토지분·건물분으로 나누는 데 필요합니다).`,
+        `${label}: ${HEAD} — 취득 당시 토지의 ㎡당 개별공시지가를 입력하세요 (${building ? "감정가액을 토지분·건물분으로 나누는" : "주택공시가격을 토지분·건물분으로 나누는"} 데 필요합니다).`,
       );
     if (!(parseDecimal(asset.acquisitionArea) > 0))
       return fieldError("acquisitionArea", `${label}: 토지 면적(㎡)을 입력하세요 — 취득 당시 토지 기준시가 = ㎡당 개별공시지가 × 면적.`);

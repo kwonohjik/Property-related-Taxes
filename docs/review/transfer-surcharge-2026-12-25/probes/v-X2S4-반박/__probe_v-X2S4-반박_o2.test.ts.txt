@@ -1,0 +1,47 @@
+import fs from "node:fs";
+import { it, vi, beforeEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>();
+  return { ...actual, preloadTaxRates: vi.fn() };
+});
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { house, row, show, settings, OUT, type J } from "./__probe_v-X2S4-반박_lib";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+import { CARRYOVER_DEFAULTS } from "@/lib/stores/calc-wizard-asset-carryover";
+import { collectMultiRosterIssues } from "@/lib/calc/multi-roster-parity";
+import { notReadyPropertiesMessage } from "@/lib/calc/multi-transfer-tax-validate";
+import { collectStepIssues } from "@/lib/calc/transfer-tax-validate";
+import { buildMultiBody } from "./calc/_helpers/single-multi-route-parity";
+const F = "o2.txt"; fs.writeFileSync(OUT + F, "");
+// 새 시료: X = 송파 주택, 배우자에게서 2022-08-17 증여등기(증여계약 2022-08-01), 증여자 취득 2005-06-14 4억, 양도 11억. Y = 서초 주택 2018-04-09 매매 6억 → 9.5억.
+const GIFT = "2022-08-17";
+const CO = { ...CARRYOVER_DEFAULTS, giftRegistryDate: GIFT, donorAcquisitionDate: "2005-06-14", donorAcquisitionPrice: "400000000", useEstimatedAcquisition: false, giftTaxAmount: "30000000", giftDateValuation: "800000000", donorRelation: "spouse", donorSameHousehold: "no" };
+const RES = { residencePeriodMonthsAsset: "30" };
+const XA = { regionCode: "1171010100", addressJibun: "서울특별시 송파구 잠실동 X" };
+const co = (td: string, hs: J[], stale: string, m = "30") => house("X", stale, td, "1100000000", "", hs, { residencePeriodMonths: m }, { ...RES, residencePeriodMonthsAsset: m, ...XA, acquisitionCause: "carryover_gift", carryover: CO });
+const Y = (hs: J[], td: string) => house("Y", "2018-04-09", td, "950000000", "600000000", hs, { residencePeriodMonths: "30" }, RES);
+const rX = () => row("X", GIFT, { regionCode: "1171010100", addressJibun: "서울특별시 송파구 잠실동 X" });
+const rY = () => row("Y", "2018-04-09");
+async function run(label: string, forms: J[]) {
+  const s = settings(forms); const { o } = await show(F, label, forms); const b = (await buildMultiBody(forms)) as J;
+  fs.appendFileSync(OUT + F, `   >> ④ acquisitionDate=${JSON.stringify(b.properties?.map((p: J) => p.acquisitionDate))} 대조이슈=${JSON.stringify(collectMultiRosterIssues(s.properties).map((i) => [i.kind, i.propertyId, i.blocking, i.message.slice(0, 130)]))} 준비=${notReadyPropertiesMessage(s.properties)?.slice(0, 120) ?? "OK"} 총=${o.total}\n`);
+}
+const STALES = [["잔재 없음", ""], ["잔재=등기접수일", GIFT], ["잔재=증여계약일 2022-08-01", "2022-08-01"], ["잔재=증여자 취득일 2005-06-14", "2005-06-14"], ["잔재 2025-03-01", "2025-03-01"]] as const;
+it("s", async () => {
+  for (const [n, st] of STALES) {
+    await run(`p1 ${n} · Y 먼저(2026-07-08), Y 명부에 X(${GIFT}) 바르게 기재 → X 2026-11-12`, [Y([rX()], "2026-07-08"), co("2026-11-12", [], st)]);
+    await run(`p2 ${n} · Y 명부 비움(「없음」 확인)`, [Y([], "2026-07-08"), co("2026-11-12", [], st)]);
+    await run(`q1 ${n} · X 먼저(2026-07-08), Y(2026-11-12) 명부에 이미 판 X 남음`, [co("2026-07-08", [rY()], st), Y([rX()], "2026-11-12")]);
+  }
+  await run("q2 대조 · X 먼저, Y 명부에서 X 뺌", [co("2026-07-08", [rY()], ""), Y([], "2026-11-12")]);
+  await run("p3 대조 · 매매 X · Y 명부 비움", [Y([], "2026-07-08"), house("X", GIFT, "2026-11-12", "1100000000", "800000000", [], { residencePeriodMonths: "30" }, { ...RES, ...XA })]);
+  await run("q3 대조 · 매매 X 먼저 · Y 명부에 X 남음", [house("X", GIFT, "2026-07-08", "1100000000", "800000000", [rY()], { residencePeriodMonths: "30" }, { ...RES, ...XA }), Y([rX()], "2026-11-12")]);
+}, 60000);
+it("⑧ 거주기간", () => {
+  for (const [n, st] of STALES) for (const m of ["30", "80"]) {
+    const f = co("2026-11-12", [], st, m) as J;
+    const iss = [0, 1, 2, 3, 4, 5].flatMap((s) => { try { return collectStepIssues(s, f).map((i: J) => `${s}:${i.field}:${String(i.message).slice(0, 160)}`); } catch { return []; } });
+    fs.appendFileSync(OUT + F, `[⑧ ${n} · 거주 ${m}개월 · 1주택] ${JSON.stringify(iss)}\n`);
+  }
+});

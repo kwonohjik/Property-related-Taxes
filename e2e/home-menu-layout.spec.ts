@@ -48,9 +48,31 @@ test.describe("홈 메뉴 레이아웃", () => {
     expect(box).not.toBeNull();
     expect(box!.y + box!.height).toBeLessThanOrEqual(720);
 
+    // 「증여세」 카드의 보조 링크(공익법인 사후관리)는 제목과 겹치지 않고 한 줄이다
+    const sub = page.getByTestId("home-public-interest-postmgmt");
+    const subBox = (await sub.boundingBox())!;
+    const titleRight = await page
+      .getByRole("heading", { name: "증여세", exact: true })
+      .evaluate((el) => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        return range.getBoundingClientRect().right;
+      });
+    expect(subBox.x).toBeGreaterThanOrEqual(titleRight);
+    expect(subBox.height).toBeLessThan(30);
+
     await page.screenshot({
       path: "e2e/_artifacts/home-menu-redesign.png",
       fullPage: false,
     });
+  });
+
+  test("「증여세」 카드의 공익법인 링크로 사후관리 계산기에 들어간다", async ({ page }) => {
+    await page.goto("/");
+    await page.getByTestId("home-public-interest-postmgmt").click();
+    await expect(page).toHaveURL(/\/calc\/public-interest-postmgmt$/);
+    await expect(
+      page.getByRole("heading", { name: "공익법인 출연재산 사후관리 시뮬레이터" }),
+    ).toBeVisible();
   });
 });

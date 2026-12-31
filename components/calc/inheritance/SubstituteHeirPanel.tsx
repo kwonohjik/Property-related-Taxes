@@ -6,19 +6,29 @@
  *
  * 3필드: substituteGroupId(그룹) · substituteForRelation(원래순위) · substituteRole(역할).
  * 설계: docs/02-design/features/inheritance-substitute-heir.ui.design.md
+ * 배우자 대습의 범위는 상속개시일을 따른다(§1003② 2026.3.17. 개정) — 문구·안내만, 저장 필드 없음.
  */
 
 import type { Heir } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
+import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { useMemo } from "react";
-import { generateSubstituteGroupId } from "@/lib/calc/substitute-group-id";
+import {
+  clearSubstitutePatch,
+  collectSubstituteGroups,
+  generateSubstituteGroupId,
+  isSubstituteSpouseDeathOnly,
+  substituteGroupLabel,
+} from "@/lib/calc/substitute-group-id";
 
 interface SubstituteHeirPanelProps {
   heir: Heir;
   index: number;
   /** 기존 대습 그룹 목록 도출용 (내부 id 미노출·파생 라벨) */
   allHeirs: Heir[];
+  /** 상속개시일 — 배우자 대습의 범위(§1003②)를 가른다 */
+  deathDate?: string;
   set: (patch: Partial<Heir>) => void;
 }
 
@@ -26,61 +36,29 @@ export function SubstituteHeirPanel({
   heir,
   index,
   allHeirs,
+  deathDate,
   set,
 }: SubstituteHeirPanelProps) {
-  const substituteGroups = useMemo(() => {
-    // forRelation은 Heir의 union을 그대로 유지한다 — `string`으로 넓히면 그룹 대표값을
-    // 다시 heir에 써넣을 때(IG-114) 타입이 맞지 않는다.
-    const seen = new Map<
-      string,
-      {
-        id: string;
-        forRelation?: Heir["substituteForRelation"];
-        ancestorName?: string;
-      }
-    >();
-    for (const h of allHeirs) {
-      if (!h.substituteGroupId) continue;
-      const prev = seen.get(h.substituteGroupId);
-      if (!prev) {
-        seen.set(h.substituteGroupId, {
-          id: h.substituteGroupId,
-          forRelation: h.substituteForRelation,
-          ancestorName: h.substituteAncestorName?.trim() || undefined,
-        });
-      } else if (!prev.ancestorName && h.substituteAncestorName?.trim()) {
-        // 그룹 대표 성명 보강 (멤버 중 먼저 입력된 피대습자 성명)
-        prev.ancestorName = h.substituteAncestorName.trim();
-      }
-    }
-    return Array.from(seen.values());
-  }, [allHeirs]);
-
-  const groupLabel = (
-    g: { forRelation?: string; ancestorName?: string },
-    idx: number,
-  ): string =>
-    g.ancestorName
-      ? `故 ${g.ancestorName} 갈음 (사망 ${g.forRelation === "sibling" ? "형제자매" : "자녀"})`
-      : `대습 그룹 #${idx + 1} · 사망 ${g.forRelation === "sibling" ? "형제자매" : "자녀"}`;
+  const substituteGroups = useMemo(() => collectSubstituteGroups(allHeirs), [allHeirs]);
+  const spouseDeathOnly = isSubstituteSpouseDeathOnly(deathDate);
+  const spouseLabel = "피대습자의 배우자 (며느리·사위·형수·매부, §1003②)";
 
   return (
     <ToggleCard
-      lawLinks="상증법"
+      lawLinks="민법"
       tone="rose"
       title="대습상속인 (민법 §1001·§1003②)"
-      description="사망·결격된 자녀·형제를 갈음하여 상속하는 손자녀·며느리·사위. ON 시 실제 상속인으로 법정상속분(§1010) 배분."
+      description={
+        spouseDeathOnly
+          ? "상속개시 전에 사망했거나 상속인이 되지 못한(결격·상속권 상실) 자녀·형제자매를 갈음하는 손자녀·조카, 또는 상속개시 전에 사망한 자녀·형제자매의 배우자. ON 시 실제 상속인으로 법정상속분(§1010) 배분."
+          : "사망·결격된 자녀·형제를 갈음하여 상속하는 손자녀·며느리·사위. ON 시 실제 상속인으로 법정상속분(§1010) 배분."
+      }
       checked={!!heir.substituteGroupId}
       onCheckedChange={(v) =>
         set(
           v
-            ? { substituteGroupId: generateSubstituteGroupId() }
-            : {
-                substituteGroupId: undefined,
-                substituteForRelation: undefined,
-                substituteRole: undefined,
-                substituteAncestorName: undefined,
-              },
+            ? { substituteGroupId: generateSubstituteGroupId(), renounced: undefined }
+            : clearSubstitutePatch(heir),
         )
       }
     >
@@ -160,7 +138,7 @@ export function SubstituteHeirPanel({
               options={[
                 ...substituteGroups.map((g, i) => ({
                   value: g.id,
-                  label: groupLabel(g, i),
+                  label: substituteGroupLabel(g, i),
                 })),
                 { value: "__new__", label: "+ 새 대습 그룹" },
               ]}
@@ -173,23 +151,34 @@ export function SubstituteHeirPanel({
               대습 그룹 내 역할 (§1010②)
             </p>
             <RadioCardGroup
-              lawLinks="상증법"
+              lawLinks="민법"
               name={`subst-role-${heir.id}`}
               tone="rose"
               layout="inline"
               value={heir.substituteRole ?? ""}
               onChange={(v) =>
-                set({ substituteRole: v as "spouse" | "descendant" })
+                // 피대습자의 배우자는 태아일 수 없다
+                set({ substituteRole: v as "spouse" | "descendant", ...(v === "spouse" ? { isFetus: undefined } : {}) })
               }
               options={[
-                {
-                  value: "spouse",
-                  label: "피대습자의 배우자 (며느리·사위·형수·매부, §1003②)",
-                },
+                { value: "spouse", label: spouseDeathOnly ? `사망한 ${spouseLabel}` : spouseLabel },
                 { value: "descendant", label: "피대습자의 직계비속 (손자녀·조카)" },
               ]}
             />
           </div>
+
+          {spouseDeathOnly && heir.substituteRole !== "descendant" && (
+            <div data-testid={`heir-substitute-spouse-death-only-${index}`}>
+              <ToneCard tone="amber">
+                <p className="text-xs">
+                  2026.3.17. 이후 개시된 상속에서 배우자는 피대습자가 상속개시 전에 사망한 경우에만 대습상속인입니다(민법 §1003②).
+                  피대습자가 상속결격(§1004)이거나 상속권 상실 선고(§1004의2)를 받은 경우 그 배우자는 대습상속인이 아닙니다 — 이
+                  카드의 「대습상속인」을 끄세요(「상속인 여부」가 켜져 있으면 함께 끄세요). 결격·상실된 사람의 직계비속은
+                  대습상속인입니다(§1001).
+                </p>
+              </ToneCard>
+            </div>
+          )}
         </div>
       )}
     </ToggleCard>

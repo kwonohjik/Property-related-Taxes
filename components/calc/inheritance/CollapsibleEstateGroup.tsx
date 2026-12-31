@@ -74,6 +74,8 @@ interface CollapsibleEstateGroupProps {
   count: number;
   /** 합계(원). 0이면 요약에서 금액 생략 */
   totalAmount: number;
+  /** 접힘 요약 뒤에 붙이는 안내 — 합계에서 빠진 항목이 있을 때 */
+  summaryNote?: string;
   defaultOpen?: boolean;
   children: ReactNode;
 }
@@ -87,6 +89,7 @@ export function CollapsibleEstateGroup({
   headerAction,
   count,
   totalAmount,
+  summaryNote,
   defaultOpen = true,
   children,
 }: CollapsibleEstateGroupProps) {
@@ -117,6 +120,7 @@ export function CollapsibleEstateGroup({
                 data-testid={`estate-group-summary-${groupKey}`}
               >
                 {count}건{amountText ? ` · ${amountText}` : ""}
+                {summaryNote ? ` · ${summaryNote}` : ""}
               </span>
             )}
           </div>

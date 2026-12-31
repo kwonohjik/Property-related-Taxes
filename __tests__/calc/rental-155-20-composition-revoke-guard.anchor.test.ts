@@ -82,7 +82,7 @@ const calc = (rhe: object | null, price = "1000000000") =>
       price,
       count: "3",
       houses: [
-        houseRow("r1", "2023-01-01", { ...NC, isLongTermRental: rhe !== null } as never),
+        houseRow("r1", "2023-01-01", { ...NC, isLongTermRental: rhe !== null, rentalType: "A", rentalStartOfficialPrice: "100000000" } as never),
         houseRow("h3", "2015-01-01", { ...NC, mergeOrigin: "counterpart_side" } as never),
       ],
       assetOver: rhe ? { rentalHousingException: rhe } : {},

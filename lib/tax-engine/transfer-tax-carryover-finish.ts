@@ -7,18 +7,36 @@
 import { calculateHoldingPeriod, computeLumpSumDeductionBase } from "./tax-utils";
 import { lthdDeemedFloor } from "./transfer-tax-lthd-start";
 import { lumpSumDeductionRatioOf } from "./tax-utils";
+import { computeEstimatedDeduction } from "./tax-utils";
+import { estimatedDeductionRate } from "./legal-codes";
 import { isBurdenedGiftCarryover } from "./transfer-tax-carryover-burdened-gift";
 import { buildInputB, ownerSplitPartEcho } from "./transfer-tax-carryover-inputs";
 import { giftHouseholdNotice } from "./one-house/gift-household-notice";
+import { spouseResidenceEchoOf } from "./one-house/spouse-carryover-residence";
 import { CARRYOVER_B_GIFT_HOUSEHOLD_REASON } from "./one-house/gift-household-notice";
 import { burdenedGiftPerAssetTotals, bgRedevFilingAcquisition } from "./burdened-gift-totals";
 import { redevFilingTotals } from "./redev-acquisition-inverse";
+import { appliedRental973Echo, redevRental973RateText } from "./redevelopment-rental973-display";
 import type { TaxRatesMap } from "@/lib/db/tax-rates";
 import type { TransferBurdenedGiftBreakdown } from "./types/transfer-burdened-gift.types";
 import type { TransferTaxInput, TransferTaxResult } from "./types/transfer.types";
 import type { SplitGainResult } from "./types/transfer-split-gain.types";
 import type { CarryoverTaxationDetail, CarryoverScenarioADetail, CarryoverScenarioBDetail } from "./types/transfer-carryover.types";
 import type { CalcCarryoverResult } from "./transfer-tax-carryover";
+
+type ScenarioTaxFields = Pick<TransferTaxResult, "longTermHoldingDeduction" | "longTermHoldingRate" | "taxBase" | "calculatedTax" | "rental97LthdDetail">;
+
+/** 비교 카드(A·B 공용)의 장기보유특별공제 → 과세표준 → 산출세액 행 — 그 시나리오 결과 그대로다(표시 전용). */
+function scenarioTaxEcho(r: ScenarioTaxFields) {
+  const rateText = redevRental973RateText(appliedRental973Echo(r.rental97LthdDetail, r.longTermHoldingDeduction));
+  return {
+    longTermHoldingDeduction: r.longTermHoldingDeduction,
+    longTermHoldingRate: r.longTermHoldingRate,
+    ...(rateText ? { longTermHoldingRateText: rateText } : {}),
+    taxBase: r.taxBase,
+    calculatedTax: r.calculatedTax,
+  };
+}
 
 /**
  * Step 5~7 공통 꼬리 — Scenario B 계산 · §97의2②3호 비교 · 반환.
@@ -37,6 +55,7 @@ export function finishScenarios(args: {
     longTermHoldingRate: number;
     taxBase: number;
     calculatedTax: number;
+    rental97LthdDetail?: TransferTaxResult["rental97LthdDetail"];
     isExempt?: boolean;
     isPartialExempt?: boolean;
     warnings?: string[];
@@ -54,7 +73,7 @@ export function finishScenarios(args: {
   giftTaxApportionment?: CarryoverScenarioADetail["giftTaxApportionment"];
   applicablePeriodYears: 5 | 10;
   inputAFinal: TransferTaxInput;
-  resultA: { determinedTax: number; transferGain: number; splitDetail?: SplitGainResult; redevelopmentDetail?: TransferTaxResult["redevelopmentDetail"] };
+  resultA: ScenarioTaxFields & { determinedTax: number; transferGain: number; splitDetail?: SplitGainResult; redevelopmentDetail?: TransferTaxResult["redevelopmentDetail"] };
   donorAcqPrice: number;
   /** `donorAcqPrice`가 §166 신고서 역산 값인가 — 카드 라벨 분기 전용. */
   acquisitionIsRedevelopmentFiling?: boolean;
@@ -88,6 +107,7 @@ export function finishScenarios(args: {
   const redevGiftApplied =
     !isBurdenedGiftCarryover(rawInput) && detailA?.carryoverGiftTaxApplied !== undefined ? detailA.carryoverGiftTaxApplied : undefined;
   const redevGiftCap = redevGiftApplied !== undefined ? detailA?.carryoverGiftTaxCap : undefined;
+  const spouseResidence = spouseResidenceEchoOf(inputAFinal, rawInput.selfOwns === "land_only" ? "land" : "building");
   const scenarioA: CarryoverScenarioADetail = {
     acquisitionPrice: redevFilingAcqA ?? donorAcqPrice,
     ...(args.acquisitionIsRedevelopmentFiling || redevFilingAcqA !== undefined
@@ -96,6 +116,7 @@ export function finishScenarios(args: {
       ? { acquisitionIsBurdenedGiftShare: true }
       : {}),
     holdingPeriodYears: holdingA.years,
+    ...(spouseResidence ? { spouseResidence } : {}),
     giftTaxAddedToExpense: redevGiftApplied ?? args.giftTaxAddedToExpense,
     giftTaxLimitApplied: redevGiftCap !== undefined ? args.giftTaxAddedToExpense > redevGiftCap : args.giftTaxLimitApplied,
     giftTaxLimitCap: redevGiftCap ?? args.giftTaxLimitCap,
@@ -110,10 +131,26 @@ export function finishScenarios(args: {
       echoStdAtAcq != null
         ? computeLumpSumDeductionBase(echoStdAtAcq, lumpSumDeductionRatioOf(rawInput))
         : undefined,
+    // 배율 분리 카드 — 엔진(`lumpSumDeductionOfCard`)은 한 필지 공제액을 이 카드 몫으로 나눴다. 명세서가 몫 산식을 그리도록 한 필지 값·면적을 남긴다.
+    ...(args.necessaryExpenseIsLumpDeduction && echoStdAtAcq != null && rawInput.areaSplitShare
+      ? {
+          lumpDeductionAreaSplit: {
+            wholeDeduction: computeEstimatedDeduction(
+              echoStdAtAcq,
+              estimatedDeductionRate(rawInput.isUnregistered, rawInput.propertyType),
+              lumpSumDeductionRatioOf(rawInput),
+            ),
+            cardAreaM2: rawInput.areaSplitShare.cardAreaM2,
+            totalAreaM2: rawInput.areaSplitShare.totalAreaM2,
+            part: rawInput.areaSplitShare.part,
+          },
+        }
+      : {}),
     estimatedStdPriceAtAcquisition: echoStdAtAcq,
     estimatedStdPriceAtTransfer: echoStdAtTransfer,
     transferGain: resultA.transferGain,
     ...ownerSplitPartEcho(rawInput, resultA.splitDetail),
+    ...scenarioTaxEcho(resultA),
     determinedTax: determinedTaxA,
   };
 
@@ -143,10 +180,7 @@ export function finishScenarios(args: {
     holdingPeriodYears: holdingB.years,
     transferGain: resultB.transferGain,
     ...ownerSplitPartEcho(rawInput, resultB.splitDetail),
-    longTermHoldingDeduction: resultB.longTermHoldingDeduction,
-    longTermHoldingRate: resultB.longTermHoldingRate,
-    taxBase: resultB.taxBase,
-    calculatedTax: resultB.calculatedTax,
+    ...scenarioTaxEcho(resultB),
     determinedTax: determinedTaxB,
   };
 

@@ -1,0 +1,22 @@
+단건 ⑳ no gate=OK st=200 partial=undefined exempt=false reason=undefined calc=17285000 s=undefined REF=undefined 
+다건 ⑳+중과 no gate={"notReady":null,"block":null,"notices":[]} 200 
+    calc=340470000 (2호=340470000 1호=213330000 groups) red=0 det=340470000 loc=34047000 rur=0 total=374517000
+    p1[multi_house_surcharge inc=500000000 base=497500000 r=0.7 s=0.3 bd=2500000 mh=3/undefined/undefined/]
+    p2[progressive inc=96000000 base=96000000 r=0.35 s=- bd=0 mh=2/undefined/undefined/long_term_rental_residence]
+    W: 
+    손계산 2호=340470000 1호=213330000 일치=true
+단건 ⑳ yes gate=OK st=200 partial=undefined exempt=false reason=undefined calc=17285000 s=undefined REF=undefined 
+다건 ⑳+중과 yes gate={"notReady":null,"block":null,"notices":[]} 200 
+    calc=240970000 (2호=240970000 1호=213330000 groups) red=0 det=240970000 loc=34047000 rur=0 total=275017000
+    p1[multi_house_surcharge inc=500000000 base=497500000 r=0.5 s=0.1 rel=0.1 bd=2500000 mh=3/undefined/undefined/]
+    p2[progressive inc=96000000 base=96000000 r=0.35 s=- bd=0 mh=2/undefined/undefined/long_term_rental_residence]
+    W: 
+    손계산 2호=240970000 1호=213330000 일치=true
+단건 ⑳ unknown gate=OK st=200 partial=undefined exempt=false reason=undefined calc=17285000 s=undefined REF=undefined 
+다건 ⑳+중과 unknown gate={"notReady":null,"block":null,"notices":[]} 200 
+    calc=340470000 (2호=340470000 1호=213330000 groups) red=0 det=340470000 loc=34047000 rur=0 total=374517000 REF={"determinedTax":240970000,"localIncomeTax":34047000,"totalTax":275017000}
+    p1[multi_house_surcharge inc=500000000 base=497500000 r=0.7 s=0.3 bd=2500000 mh=3/undefined/undefined/]
+    p2[progressive inc=96000000 base=96000000 r=0.35 s=- bd=0 mh=2/undefined/undefined/long_term_rental_residence]
+    W: 
+    손계산 2호=340470000 1호=213330000 일치=true
+한 호 감면 표기 gate={"notReady":null,"block":null,"notices":[]} [" 수용 (§77)조특법 §77 + 조특법 §133 ①해당 호 산출세액 (104-7-3)274,600,000합산 감면대상소득 (감면율 前)500,000,000","소득 (기본공제 차감·감면율 반영)50,000,000해당 호 과세표준 (104-7-3)500,000,000재계산 원시 감면27,460,000최종 감면세액27"]

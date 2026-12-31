@@ -1,0 +1,18 @@
+import { it } from "vitest";
+import { HOUSE, mk, run, issues, line, other, logger } from "./__probe_G2_lib";
+import { isRegulatedByBjdCode } from "@/lib/tax-engine/data/regulated-areas";
+it("마목·아목 918 — 지역 데이터와 선언이 어긋날 때", async () => {
+  const log = logger("918");
+  for (const [n, code, acq] of [["마포(취득일 조정)", "1144010100", "2019-03-01"], ["수원 팔달(공고 전 취득)", "4111513300", "2018-10-01"], ["강릉(지정 이력 없음)", "5115010100", "2019-03-01"]] as [string, string, string][]) {
+    log(`\n== ${n} 취득 ${acq} 판정=${JSON.stringify(isRegulatedByBjdCode(code, acq))}`);
+    const base = { regionCode: code, addressJibun: n, acquisitionDate: acq, fixedAcquisitionPrice: "300000000", actualSalePrice: "800000000", standardPriceAtTransfer: "500000000" };
+    const R = { isLongTermRental: true, isRegisteredRental: true, rentalType: "E", rentalRegistrationDate: "2019-04-01", rentalRegisteredDate: "2019-04-01", rentalStartDate: "2019-04-01", businessRegistrationDate: "2019-04-01", rentalStartOfficialPrice: "300000000", rentIncreaseUnder5Pct: true };
+    for (const [sn, s] of [["선언 안 함", {}], ["결격 켬", { isExcluded918Rule: true }], ["결격+증빙", { isExcluded918Rule: true, hasContractDepositProof: true }]] as [string, object][]) {
+      const f = mk({ asset: HOUSE({ ...base, longTermRentalDeclaration: undefined, sellingHouseRental: undefined }), td: "2030-06-10", houses: [other("h1", { acquisitionDate: "2016-03-01" })] });
+      // 보유 주택 행 = 임대, 양도 = 서울 일반주택(10호)
+      const g = mk({ asset: HOUSE({ regionCode: "1168010600", addressJibun: "강남", acquisitionDate: "2015-01-01" }), td: "2029-06-10", houses: [other("h2", { regionCode: code, region: code.startsWith("51") ? "non_capital" : "capital", acquisitionDate: acq, officialPrice: "500000000", ...R, ...s })] });
+      void f;
+      const x = await run(g); log(`보유행 임대 ${sn}: ${line(x)} iss=${JSON.stringify(issues(g))} W=${JSON.stringify((x.notices ?? []).map((q: string) => q.slice(0, 160)))}`);
+    }
+  }
+}, 60000);

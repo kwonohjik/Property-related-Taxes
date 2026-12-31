@@ -170,6 +170,8 @@ export interface CommercialBuildingValuationResult {
    * 단독소유면 기준시가와 같다.
    */
   lumpDeductionBase?: number;
+  /** §163⑥ 개산공제율 echo(미등기 0.003) — 산식 표시용. 옛 저장 결과에는 없다. */
+  lumpDeductionRate?: number;
 
   // ── 환산취득가 (소령 §176조의2②2호) ──
   /** 환산취득가 합계 = INT( 양도가액 × 취득당시기준시가 / 양도시호별총액 ) */

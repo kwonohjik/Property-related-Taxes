@@ -15,6 +15,7 @@
  */
 
 import { ACQUISITION, ACQUISITION_CONST } from "./legal-codes";
+import { ratePercentText } from "./acquisition-non-realty-rate";
 
 // ============================================================
 // 세율특례 타입 정의 (9종 enum)
@@ -110,6 +111,9 @@ const SPECIAL_RATE_LABEL: Record<SpecialRateType, string> = {
   timber:                "입목 취득(벌채용 원목)",
 };
 
+/** 세율 소수 5자리 정리 — 0.023 − 0.02 = 0.002999…처럼 부동소수 꼬리가 표시·세액 경계에 남지 않게 한다 */
+const roundRate5 = (rate: number) => Math.round(rate * 100_000) / 100_000;
+
 // ============================================================
 // 메인 함수: applySpecialRate
 // ============================================================
@@ -198,7 +202,7 @@ export function applySpecialRate(
     const baseSpecial = isOnerousHousing
       ? basicRate * 0.5
       : Math.max(0, basicRate - ACQUISITION_CONST.SPECIAL_RATE_REDUCTION);
-    const appliedRate = baseSpecial * multiplier;
+    const appliedRate = roundRate5(baseSpecial * multiplier);
 
     return {
       isApplied: true,
@@ -207,15 +211,15 @@ export function applySpecialRate(
       rateMode: "special_rate_with_metro",
       legalBasis: `${legalBasis} + ${ACQUISITION.SPECIAL_RATE_WITH_METRO_CORP}`,
       message: isOnerousHousing
-        ? `${label} + §13②(대도시 법인) 동시 적용: (${(basicRate * 100).toFixed(1)}% × 50%) × 3 = ${(appliedRate * 100).toFixed(4).replace(/\.?0+$/, "")}%`
-        : `${label} + §13②(대도시 법인) 동시 적용: (${(basicRate * 100).toFixed(1)}% - 2%) × 3 = ${(appliedRate * 100).toFixed(4).replace(/\.?0+$/, "")}%`,
+        ? `${label} + §13②(대도시 법인) 동시 적용: (${ratePercentText(basicRate)} × 50%) × 3 = ${(appliedRate * 100).toFixed(4).replace(/\.?0+$/, "")}%`
+        : `${label} + §13②(대도시 법인) 동시 적용: (${ratePercentText(basicRate)} - 2%) × 3 = ${(appliedRate * 100).toFixed(4).replace(/\.?0+$/, "")}%`,
     };
   }
 
   // 4. §15 단독 적용: 주택 §11①8 → 해당세율 × 50% / 그 외 → basicRate − 2% (최소 0%)
-  const appliedRate = isOnerousHousing
+  const appliedRate = roundRate5(isOnerousHousing
     ? basicRate * 0.5
-    : Math.max(0, basicRate - ACQUISITION_CONST.SPECIAL_RATE_REDUCTION);
+    : Math.max(0, basicRate - ACQUISITION_CONST.SPECIAL_RATE_REDUCTION));
 
   return {
     isApplied: true,
@@ -224,8 +228,8 @@ export function applySpecialRate(
     rateMode: "special_rate_solo",
     legalBasis,
     message: isOnerousHousing
-      ? `${label} (유상거래 주택 §11①8): ${(basicRate * 100).toFixed(1)}% × 50% = ${(appliedRate * 100).toFixed(4).replace(/\.?0+$/, "")}%`
-      : `${label}: ${(basicRate * 100).toFixed(1)}% - 2% = ${(appliedRate * 100).toFixed(4).replace(/\.?0+$/, "")}%`,
+      ? `${label} (유상거래 주택 §11①8): ${ratePercentText(basicRate)} × 50% = ${(appliedRate * 100).toFixed(4).replace(/\.?0+$/, "")}%`
+      : `${label}: ${ratePercentText(basicRate)} - 2% = ${(appliedRate * 100).toFixed(4).replace(/\.?0+$/, "")}%`,
   };
 }
 

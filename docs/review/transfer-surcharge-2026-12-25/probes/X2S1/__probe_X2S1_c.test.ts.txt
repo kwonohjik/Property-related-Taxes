@@ -1,0 +1,84 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => { const a = await o<typeof import("@/lib/db/tax-rates")>(); return { ...a, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => a.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<object>()), checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+/** X2S1 — v-S2-반박 공용 헬퍼 사본 — 계산기 폼 → ⑧ → ④ → ⑫ → ⑭ route / 판정 메뉴 폼 → ⑧ → ④ → route. 시료는 발견자와 다른 값으로 새로 만든다. */
+import { NextRequest } from "next/server";
+import { appendFileSync } from "node:fs";
+import { POST } from "@/app/api/calc/transfer/route";
+import { POST as MENU } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+import { buildTransferTaxRequestBody } from "@/lib/calc/transfer-tax-api";
+import { collectStepIssues } from "@/lib/calc/transfer-tax-validate";
+import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
+import { createDefaultTransferFormData } from "@/lib/stores/calc-wizard-store";
+import { createInitialOneHouseJudgmentForm } from "@/lib/stores/one-house-judgment-form.types";
+import { createHouseEntry } from "@/lib/stores/house-entry-factory";
+type J = any; // eslint-disable-line @typescript-eslint/no-explicit-any
+const SC = "1165010800"; // 서초구 서초동
+const GN = "1168010600";
+const DIR = "<scratchpad>/x2s1/out/";
+const logger = (name: string) => (s: string) => appendFileSync(DIR + name + ".txt", s + "\n");
+const row = (id: string, over: J = {}): J => ({ ...createHouseEntry(id), acquisitionOrigin: "general", acquisitionDate: "2004-06-15", officialPrice: "1100000000", region: "capital", regionCode: SC, ...over });
+const PRICE = "1800000000";
+const form = (td: string, houses: J[], top: J = {}, asset: J = {}): J => ({
+  ...createDefaultTransferFormData(), transferDate: td, contractTotalPrice: asset.actualSalePrice ?? PRICE, isOneHousehold: true, householdHousingCount: String(houses.length + 1),
+  isRegulatedArea: true, isRegulatedAreaTouched: true, wasRegulatedAtAcquisition: true, wasRegulatedAtAcquisitionTouched: true,
+  houses, householdNoPresaleRightsConfirmed: true, householdNoOtherHousesConfirmed: houses.length === 0, bundledSaleMode: "actual",
+  assets: [{ ...makeDefaultAsset(1), assetKind: "housing", acquisitionCause: "purchase", acquisitionDate: "2008-05-10", fixedAcquisitionPrice: "600000000", actualSalePrice: PRICE,
+    addressJibun: "서울특별시 서초구 서초동 10", regionCode: SC, residenceInputMode: "direct", residencePeriodMonthsAsset: "48", standardPriceAtTransfer: "1100000000", surchargeReliefHouse: "", ...asset }],
+  ...top,
+});
+async function run(f: J, mutBody?: (b: J) => void) {
+  const iss = [0, 1, 2, 3, 4].flatMap((s) => { try { return collectStepIssues(s, f).map((i: J) => `${s}:${i.field ?? "-"}:${String(i.message).slice(0, 140)}`); } catch (e) { return [`throw ${String(e).slice(0, 80)}`]; } });
+  let body: J; try { body = JSON.parse(JSON.stringify(buildTransferTaxRequestBody(f))); } catch (e) { return { iss, err: `④ throw ${String(e).slice(0, 160)}`, r: {}, body: {}, status: 0, j: {} } as J; }
+  mutBody?.(body);
+  const res = await POST(new NextRequest("http://localhost/api/calc/transfer", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
+  const j: J = await res.json();
+  return { iss, body, status: res.status, j, r: j.data?.result ?? j.data?.aggregated ?? {}, err: res.status !== 200 ? JSON.stringify(j.error ?? j).slice(0, 400) : undefined } as J;
+}
+const det = (r: J): J => r.multiHouseSurchargeDetail ?? r.multiHouseSurchargeEvaluation ?? r.multiHouseSurcharge ?? {};
+const menuForm = (td: string, houses: J[], top: J = {}, asset: J = {}): J => { const b = createInitialOneHouseJudgmentForm(); return {
+  ...b, transferDate: td, contractTotalPrice: asset.actualSalePrice ?? PRICE, isOneHousehold: true, houses, householdNoPresaleRightsConfirmed: true, ...top,
+  assets: [{ ...b.assets[0], assetKind: "housing", acquisitionCause: "purchase", acquisitionDate: "2008-05-10", regionCode: SC, addressJibun: "서울특별시 서초구 서초동 10", residenceInputMode: "direct", residencePeriodMonthsAsset: "48", standardPriceAtTransfer: "1100000000", ...asset }] }; };
+async function menu(f: J) {
+  const iss = validateAllSurchargeSteps(f).filter((e) => e.severity === "error").map((e) => `${e.field}:${e.message.slice(0, 120)}`);
+  const body = buildMultiHouseSurchargeApiBody(f);
+  const res = await MENU(new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
+  const j: J = await res.json();
+  return { iss, body, status: res.status, d: j.data, err: res.status !== 200 ? JSON.stringify(j.error ?? j).slice(0, 300) : undefined } as J;
+}
+/** 결과 한 줄 — 경고·고지는 자르지 않고 전부(고지 유무가 쟁점) */
+const sb = (o: J, w = 400) => { const r = o.r; const d = det(r); if (o.err) return `ERR st${o.status} ${o.err} ⑧[${o.iss.join(" | ")}]`;
+  const ws = [...new Set([...(r.warnings ?? []), ...(d.warnings ?? [])])].map((x: J) => String(x).slice(0, w));
+  return `${r.surchargeType ?? d.surchargeType ?? "-"}/+${r.surchargeRate ?? 0}/세율${r.appliedRate}/산출${r.calculatedTax}/장특${r.longTermHoldingDeduction}/비과세${r.isExempt}/사유[${String(r.exemptReason ?? "-")}] 수${d.effectiveHouseCount} 차감${JSON.stringify(d.marriageSubtractionStatus ?? "-")} 배제[${(d.exclusionReasons ?? []).map((e: J) => `${e.type}:${String(e.detail ?? "").slice(0, w)}`).join(" / ")}]\n      경고(${ws.length})${ws.map((x) => "\n        - " + x).join("")}\n      고지${JSON.stringify((r.lawChangeNotices ?? []).map((n: J) => n.id))} ⑧[${o.iss.join(" | ")}]`; };
+const mb = (o: J, w = 300) => { const h = o.d?.headline?.result ?? {}; if (o.err) return `메뉴ERR ${o.err}`; return `메뉴 ${h.surchargeType}/app${h.surchargeApplicable} 수${h.effectiveHouseCount} 배제[${(h.exclusionReasons ?? []).map((e: J) => `${e.type}:${String(e.detail ?? "").slice(0, w)}`)}] 경고${JSON.stringify((h.warnings ?? []).map((x: J) => String(x).slice(0, w)))} 알림${JSON.stringify((o.d?.notices ?? []).map((x: J) => String(x).slice(0, w)))} ⑧[${o.iss.map((x: string) => x.slice(0, 100)).join(" | ")}]`; };
+
+
+// ── 관찰 6 — §89② 비과세 배제 축 × 2022.1.1. 전 취득 소규모정비 지위 ──
+const log = logger("c");
+const base = { standardPriceAtTransfer: "1050000000", actualSalePrice: "1650000000", acquisitionDate: "2008-04-02", fixedAcquisitionPrice: "550000000", residencePeriodMonthsAsset: "60" };
+const right = (o: J = {}) => ({ id: "r1", type: "redevelopment_right", memberOrigin: "original_house", acquisitionDate: "2016-05-10", managementDisposalApprovalDate: "2021-12-01", region: "capital", regionCriteria: "REGION", regionCode: GN, rightValue: "800,000,000", ...o });
+const succ = (d: string) => right({ memberOrigin: "successor", acquisitionDate: d });
+const go = async (label: string, td: string, rights: J[], top: J = {}, asset: J = {}) => {
+  const f = form(td, [], { presaleRights: rights, householdNoPresaleRightsConfirmed: rights.length === 0, householdNoOtherHousesConfirmed: true, ...top }, { ...base, ...asset });
+  const o = await run(f); log(`■ ${label} @${td}\n   ` + sb(o, 600) + ` 총${o.r.totalTax}`);
+  log("   rights " + JSON.stringify(o.body.presaleRights ?? null).slice(0, 500));
+};
+it("관찰6", async () => {
+  const td = "2026-10-15";
+  for (const [n, a] of [["11억(전액 비과세 구간)", { actualSalePrice: "1100000000" }], ["16.5억", {}]] as [string, J][]) {
+    await go(`${n} 권리 없음(대조)`, td, [], {}, a);
+    await go(`${n} 원조합원 · 인가 2021-12-01`, td, [right()], {}, a);
+    await go(`${n} 원조합원 · 인가 2022-01-03`, td, [right({ managementDisposalApprovalDate: "2022-01-03" })], {}, a);
+    await go(`${n} 승계 2021-12-31`, td, [succ("2021-12-31")], {}, a);
+    await go(`${n} 승계 2024-03-04(3년 안 — §156의2③)`, td, [succ("2024-03-04")], {}, a);
+  }
+  const bs = { regionCode: "2638010100", addressJibun: "부산광역시 사하구 괴정동 1" };
+  const nonReg = { isRegulatedArea: false, wasRegulatedAtAcquisition: false };
+  await go("비조정(부산 사하) 11억 권리 없음", td, [], nonReg, { ...bs, actualSalePrice: "1100000000" });
+  await go("비조정(부산 사하) 11억 원조합원 인가 2021-12-01", td, [right()], nonReg, { ...bs, actualSalePrice: "1100000000" });
+});
+it("판정 메뉴·1주택 메뉴 안내", async () => {
+  const { RIGHT_TO_MOVE_IN_SCOPE_HINT } = await import("@/lib/calc/right-to-move-in-scope-hint"); log("hint " + RIGHT_TO_MOVE_IN_SCOPE_HINT);
+});

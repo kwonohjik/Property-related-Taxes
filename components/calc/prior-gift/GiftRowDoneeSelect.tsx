@@ -41,11 +41,12 @@ export function GiftRowDoneeSelect({
         className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <option value="">선택 안 함 (수증자에게 직접 배부하지 않음)</option>
-        {heirs.map((h) => (
+        {/* 태아는 수증자가 될 수 없다 — 이미 고른 값은 바꿀 수 있게 남긴다(⑧·⑫가 막는다) */}
+        {heirs.filter((h) => !h.isFetus || h.id === gift.doneeId).map((h) => (
           <option key={h.id} value={h.id}>
             {donorSummaryLabel(h)}
             {h.name ? ` (${h.name})` : ""}
-            {h.relation !== "corporate" && !deriveIsHeirFromHeir(h)
+            {h.relation !== "corporate" && !deriveIsHeirFromHeir(h, heirs)
               ? " — 비상속인"
               : ""}
           </option>
@@ -61,7 +62,7 @@ export function GiftRowDoneeSelect({
           {donorSummaryLabel(matchedHeir)}
           {matchedHeir.name ? ` (${matchedHeir.name})` : ""}
           {" · "}
-          {deriveBeneficiaryTypeFromHeir(matchedHeir) === "heir"
+          {deriveBeneficiaryTypeFromHeir(matchedHeir, heirs) === "heir"
             ? "상속인 · §13①1호 10년 합산"
             : "비상속인 · §13①2호 5년 합산"}
         </div>

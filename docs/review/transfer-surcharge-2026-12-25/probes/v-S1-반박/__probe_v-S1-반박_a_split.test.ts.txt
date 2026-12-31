@@ -1,0 +1,20 @@
+import { it } from "vitest";
+import { mk, run, issues, sum, line, logger, HOUSE, LAND, type J } from "./__probe_v-S1-반박_lib";
+const log = logger("a_split");
+it("G1-01 재측정 — 자체 시료", async () => {
+  // 발견자 시료(16억+4억) + 자체 시료(12억+3억, 서초 other)
+  const cases: [string, J, J, number, string][] = [];
+  for (const td of ["2026-05-09", "2026-06-10", "2027-06-10"]) for (const n of [0, 1, 2]) {
+    cases.push([`F 빈칸 n${n} ${td}`, { actualSalePrice: "1600000000", fixedAcquisitionPrice: "400000000" }, { actualSalePrice: "400000000", fixedAcquisitionPrice: "100000000" }, n, td]);
+    cases.push([`F 정착100 n${n} ${td}`, { actualSalePrice: "1600000000", fixedAcquisitionPrice: "400000000", buildingFootprintArea: "100", isUrbanArea: true }, { actualSalePrice: "400000000", fixedAcquisitionPrice: "100000000" }, n, td]);
+  }
+  cases.push(["own 빈칸 n1", { actualSalePrice: "1200000000", fixedAcquisitionPrice: "300000000", acquisitionDate: "2012-07-02" }, { actualSalePrice: "300000000", fixedAcquisitionPrice: "90000000", acquisitionDate: "2012-07-02", acquisitionArea: "80", transferArea: "80" }, 1, "2026-08-20"]);
+  cases.push(["own 정착60 n1", { actualSalePrice: "1200000000", fixedAcquisitionPrice: "300000000", acquisitionDate: "2012-07-02", buildingFootprintArea: "60", isUrbanArea: true }, { actualSalePrice: "300000000", fixedAcquisitionPrice: "90000000", acquisitionDate: "2012-07-02", acquisitionArea: "80", transferArea: "80" }, 1, "2026-08-20"]);
+  for (const [nm, h, l, n, td] of cases) {
+    const f = mk({ assets: [HOUSE(h), LAND({ landNature: "appurtenant", assetId: "asset-L", ...l })], td, n });
+    const x = await run(f); const s = sum(x);
+    log(`## ${nm} iss=${JSON.stringify(issues(f))}\n   fp=${x.body?.buildingFootprintArea} urb=${x.body?.isUrbanArea} comp=${JSON.stringify(x.body?.companionAssets?.map((c: J) => ({ ln: c.landNature, ar: c.areaM2, k: c.assetKind })))}\n   ${line(s, 400)}`);
+  }
+  // 한 장 대조
+  for (const n of [0, 1, 2]) { const f = mk({ assets: [HOUSE({ actualSalePrice: "2000000000", fixedAcquisitionPrice: "500000000" })], n }); const x = await run(f); log(`## 한장 n${n} ${line(sum(x), 200)}`); }
+}, 60000);

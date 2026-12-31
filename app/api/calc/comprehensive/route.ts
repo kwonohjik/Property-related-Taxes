@@ -124,12 +124,16 @@ function toEngineInput(
       // ⑭ §8④ 의제 유형 (요건 필드 newHouseAcquisitionDate·inheritanceOpenDate·inheritanceShareRatio는
       //    UI·Zod 검증 전용 — 엔진 input에 없으므로 매핑하지 않음)
       section8para4Type: p.section8para4Type ?? "none",
+      // ⑭ 조특법 의제 주택 취득일 (YYYY-MM-DD 문자열 비교 — Date 변환 불요)
+      specialActAcquisitionDate: p.specialActAcquisitionDate,
       // ⑭ 세율 주택 수 제외 유형 (령 §4의3③3호 다목·바목) — 요건 필드(rateCount*)는 Zod 검증 전용, 매핑하지 않음
       rateCountExclusionType: p.rateCountExclusionType ?? "none",
       // ⑭ T-09 pass-through: 지자체 조례 재산세 감면율 (Zod optional → 엔진 optional)
       reductionRate: p.reductionRate,
       // ⑭ pass-through: 공유지분율 (Zod optional → 엔진 optional, 미입력=단독100%)
       ownershipRatio: p.ownershipRatio,
+      // ⑭ pass-through: 거주 여부 (2027 귀속부터 — enum)
+      residenceStatus: p.residenceStatus,
       // ⑭ pass-through: 건물·부속토지 시가표준액 안분 (사례6 — enum·숫자, Date 변환 불요)
       appurtenantSplit: p.appurtenantSplit,
       // ⑭ pass-through: 재산세 부과세액 직접입력 (사례7·8·9 — 숫자, Date 변환 불요)
@@ -153,7 +157,10 @@ function toEngineInput(
     corpHoldsQualifyingRentalHousingOnly: schema.corpHoldsQualifyingRentalHousingOnly,
     corpMeetsSocialEnterpriseRequirements: schema.corpMeetsSocialEnterpriseRequirements,
     isJointOwnershipSpecialCase: schema.isJointOwnershipSpecialCase,
+    jointApplicantRatio: schema.jointApplicantRatio,
+    isSpouseJointSeparate: schema.isSpouseJointSeparate,
     isOneHouseOwner: schema.isOneHouseOwner,
+    oneHouseResidenceYears: schema.oneHouseResidenceYears,
     birthDate: schema.birthDate ? parseDate(schema.birthDate) : undefined,
     acquisitionDate: schema.acquisitionDate
       ? parseDate(schema.acquisitionDate)
@@ -189,6 +196,9 @@ function toEngineInput(
             schema.previousYearAuto.priorSection8Para4Value,
           // ⑭ pass-through: 직전 건물·부속토지 시가표준액 안분 (사례6 — 당해와 독립)
           appurtenantSplit: schema.previousYearAuto.appurtenantSplit,
+          // ⑭ pass-through: 직전연도 거주 여부·거주기간 (2028 귀속부터)
+          priorHouseResident: schema.previousYearAuto.priorHouseResident,
+          residenceYears: schema.previousYearAuto.residenceYears,
         }
       : undefined,
     isMultiHouseInAdjustedArea: schema.isMultiHouseInAdjustedArea,

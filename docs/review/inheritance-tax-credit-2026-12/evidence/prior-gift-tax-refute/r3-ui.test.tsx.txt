@@ -1,0 +1,86 @@
+import { it, vi, afterEach } from "vitest";
+import { render, screen, cleanup, fireEvent, within } from "@testing-library/react";
+import { useState } from "react";
+const listMock = vi.fn();
+vi.mock("@/lib/storage/calculation-repository", () => ({ calculationRepository: { list: (...a: unknown[]) => listMock(...a) } }));
+import { PriorGiftInput } from "@/components/calc/PriorGiftInput";
+import { autoComputePriorGiftTaxInList as auto, normalizeInheritancePriorGifts } from "@/lib/calc/prior-gift-auto-tax";
+import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
+import { calcGiftTax } from "@/lib/tax-engine/gift-tax";
+import { calcGiftTaxWithDonorPaidTax } from "@/lib/tax-engine/gift-tax-grossup";
+import { C1, C2, UK, engine, giftRecord, inhBody, item } from "./rh";
+afterEach(cleanup);
+let cur: any[] = [];
+function Rig({ initial, heirs = [C1, C2], death = "2026-03-01" }: any) {
+  const [g, s] = useState<any[]>(initial); cur = g;
+  return <PriorGiftInput gifts={g} onChange={(x) => { cur = x; s(x); }} mode="inheritance" heirs={heirs} currentDeathDate={death} />;
+}
+const openRow = async (i: number) => { fireEvent.click(screen.getByTestId(`prior-gift-table-row-${i}`)); return (await screen.findByTestId("prior-gift-edit-dialog")) as HTMLElement; };
+const hr = (d: string, v: number, extra: object = {}): any => ({ giftDate: d, isHeir: true, doneeId: "k1", beneficiaryType: "heir", doneeRelation: "lineal_descendant", giftAmount: v, giftTaxPaid: 0, priorGiftTaxSource: "auto", ...extra });
+const fresh = (rows: any[]) => { const o = rows.map((x) => ({ ...x })); o.map((_, i) => i).sort((a, b) => o[a].giftDate.localeCompare(o[b].giftDate) || a - b).forEach((i) => { if (o[i].priorGiftTaxSource === "auto") o[i].giftTaxPaid = auto(o, i, [C1, C2]); }); return o; };
+const snap = () => JSON.stringify(cur.map((g) => [g.giftDate, g.giftAmount, g.giftTaxPaid, g.priorGiftTaxSource]));
+
+it("R03 — 증여일 월/일을 고쳐 순서를 뒤집기", async () => {
+  for (const [axis, val, label] of [["월", "11", "①월 2→11"], ["일", "25", "(대조) ①일 10→25 순서 불변"]] as const) {
+    const init = fresh([hr("2017-02-10", 4 * UK), hr("2017-08-20", 1 * UK)]);
+    render(<Rig initial={init} />);
+    const d = await openRow(0);
+    const el = within(d).getAllByLabelText(axis)[0];
+    for (let k = 1; k <= val.length; k++) fireEvent.change(el, { target: { value: val.slice(0, k) } });
+    const exp = fresh(cur);
+    console.log(`[R03 ${label}] 처음 ${JSON.stringify(init.map((g) => g.giftTaxPaid))} 화면 ${snap()} | 전체 재계산 기대 ${JSON.stringify(exp.map((g) => g.giftTaxPaid))}`);
+    console.log(`[R03 ${label}] 화면 결정 ${engine(cur, { heirs: [C1, C2] }).결정} 공제 ${engine(cur, { heirs: [C1, C2] }).증여공제} | 기대 결정 ${engine(exp, { heirs: [C1, C2] }).결정} 공제 ${engine(exp, { heirs: [C1, C2] }).증여공제} | ⑧ ${validateInheritanceTaxInput(inhBody(cur, { heirs: [C1, C2] }))}`);
+    console.log(`[R03 ${label}] ④ 정제 뒤 ${JSON.stringify(normalizeInheritancePriorGifts(cur).map((g) => g.giftTaxPaid))} 자동 안내 ${/자동계산/.test(d.textContent!)}`);
+    // 대화상자를 닫고 다시 열기만 하면 고쳐지는가
+    fireEvent.keyDown(d, { key: "Escape" });
+    console.log(`[R03 ${label}] 닫은 뒤 ${snap()}`);
+    cleanup();
+  }
+  // 반대 방향: ② 월 8→1 (② 가 앞으로)
+  const init = fresh([hr("2017-02-10", 4 * UK), hr("2017-08-20", 1 * UK)]);
+  render(<Rig initial={init} />);
+  const d = await openRow(1);
+  fireEvent.change(within(d).getAllByLabelText("월")[0], { target: { value: "1" } });
+  console.log(`[R03 반대방향 ②월 8→1] 화면 ${snap()} 기대 ${JSON.stringify(fresh(cur).map((g) => g.giftTaxPaid))}`);
+});
+
+it("R04/R07/R08/R09 — 편집창 문구와 직접 입력 과세표준", async () => {
+  render(<Rig initial={fresh([hr("2018-10-05", 4 * UK)])} />);
+  const d = await openRow(0);
+  const t0 = d.textContent!;
+  console.log(`[R07] 라벨 '기납부 증여세' ${/기납부 증여세 \(자동·수정 가능\)/.test(t0)} | 산출세액 ${/산출세액/.test(t0)} | 신고세액공제 ${/신고세액공제/.test(t0)} | 할증 ${/할증/.test(t0)} | 납부 ${(t0.match(/[^.]{0,30}납부한[^.]{0,30}/g) ?? []).join(" / ")}`);
+  console.log(`[R07] 세액 칸 hint: ${t0.match(/§28 증여세액공제 계산[^🧮]*/)?.[0]}`);
+  console.log(`[R08] 다른 부모·직계존속의 배우자 언급 ${/다른 부모|부·모|직계존속의 배우자|배우자를 포함/.test(t0)} | '피상속인에게서 받은 앞 증여' ${/피상속인에게서 받은 앞 증여/.test(t0)} | 과표 자동 안내 ${t0.match(/ⓘ §53[^.]*\.[^.]*\./)?.[0]}`);
+  fireEvent.click(within(d).getByText("직접 입력 (그 회차 과세표준)"));
+  fireEvent.change(within(d).getByLabelText(/증여 과세표준/), { target: { value: "200,000,000" } });
+  const t1 = d.textContent!;
+  console.log(`[R04] 과표 2억 직접 입력 뒤 행 ${JSON.stringify({ b: cur[0].giftTaxBase, m: cur[0].priorGiftTaxBaseInputMode, t: cur[0].giftTaxPaid, s: cur[0].priorGiftTaxSource })} | 칸 값 ${(within(d).getByLabelText(/^기납부 증여세/) as HTMLInputElement).value} | 안내: ${t1.match(/🧮[^🧮]{0,160}/)?.[0]}`);
+  console.log(`[R04] 과표 칸 hint: ${t1.match(/증여 과세표준[^ⓘ🧮]{0,400}/)?.[0]}`);
+  fireEvent.change(within(d).getByLabelText(/증여 과세표준/), { target: { value: "0" } });
+  console.log(`[R09] 0 입력 뒤 giftTaxBase ${JSON.stringify(cur[0].giftTaxBase)} mode ${cur[0].priorGiftTaxBaseInputMode} 칸 '${(within(d).getByLabelText(/증여 과세표준/) as HTMLInputElement).value}' ⑧ ${validateInheritanceTaxInput(inhBody(cur, { heirs: [C1, C2] }))}`);
+});
+
+it("R05 — 1996 증여일 편집창 안내", async () => {
+  const H = { ...C1, birthDate: "1960-02-02", residentNumber: "6002021234567" };
+  render(<Rig heirs={[H]} death="2001-07-01" initial={[hr("1996-09-10", 0)]} />);
+  const d = await openRow(0);
+  fireEvent.change(within(d).getByLabelText(/증여재산가액/), { target: { value: "400,000,000" } });
+  const t = d.textContent!;
+  console.log(`[R05] 행 ${snap()} | 세율·2000·종전 언급: ${(t.match(/[^.]{0,40}(2000\.1\.1|종전 세율|구 상속세법|당시 세율)[^.]{0,40}/g) ?? []).join(" / ") || "없음"} | 자동 안내 ${t.match(/🧮[^🧮]{0,80}/)?.[0]}`);
+});
+
+it("R01/R02 — 이력 모달 카드·편집창 문구", async () => {
+  const land = { id: "f", category: "real_estate_land", name: "논", marketValue: 4 * UK, isFarmlandGiftReduction: true };
+  const f = giftRecord("농지-이력", { giftDate: "2021-05-10", donor: "mother", giftItems: [land] }, calcGiftTax).record;
+  const p = giftRecord("대납-이력", { giftDate: "2019-09-02", donor: "father", giftItems: [item(3 * UK)], donorPaysGiftTax: true, donorHasJointLiability: false }, calcGiftTaxWithDonorPaidTax).record;
+  listMock.mockResolvedValue([f, p]);
+  render(<Rig initial={[]} heirs={[C1]} />);
+  fireEvent.click(screen.getByText(/이력에서 조회/));
+  for (const id of ["농지-이력", "대납-이력"]) { const c = await screen.findByTestId(`prior-gift-candidate-${id}`); console.log(`[R01/02 카드 ${id}] ${c.textContent}`); }
+  const modalText = document.body.textContent!;
+  console.log(`[R01/02] 모달 전체에 농지·감면 ${/농지|감면/.test(modalText)} 대납 ${/대납/.test(modalText)}`);
+  fireEvent.click(within(await screen.findByTestId("prior-gift-candidate-농지-이력")).getByText(/이 회차 선택/));
+  const d = await screen.findByTestId("prior-gift-edit-dialog");
+  fireEvent.change(within(d).getByTestId("gift-donee-select"), { target: { value: "k1" } });
+  console.log(`[R01] 화면 경유 행 ${JSON.stringify({ a: cur[0].giftAmount, b: cur[0].giftTaxBase, t: cur[0].giftTaxPaid, src: cur[0].sourceCalculationId })} 편집창 농지·감면 언급 ${/농지|감면|§71/.test(d.textContent!)} | ⑧ ${validateInheritanceTaxInput(inhBody(cur))} 결정 ${engine(cur).결정} vs 없음 ${engine([]).결정}`);
+});

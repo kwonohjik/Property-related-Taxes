@@ -133,8 +133,7 @@ test("[REPL-c] 증여로 바꾸면 카드가 사라지고 body에 대체취득 �
   await fillFirstDate(page, "2025", "06", "10");
   await next(page); // 0 → 1
   await fillAndVerify(page.getByPlaceholder("없으면 신고가액으로 과세"), "300000000");
-  await next(page); // 1 → 3
-  await next(page); // 3 → 4
+  await next(page); // 1 → 4 (건축물 증여는 3단계에 물을 것이 없다)
   await next(page); // 4 → 5
   await expect(page.getByText("토지수용 등 대체취득 취득세 면제 신청")).toHaveCount(0);
 

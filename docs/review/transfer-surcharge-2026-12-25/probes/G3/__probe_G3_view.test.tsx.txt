@@ -1,0 +1,35 @@
+import { it, vi, beforeEach, afterEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => ({ ...(await o<typeof import("@/lib/db/tax-rates")>()), preloadTaxRates: vi.fn() }));
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+afterEach(() => vi.unstubAllGlobals());
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { render, cleanup } from "@testing-library/react";
+import { mk, row, right, multi, multiGate, log, reset, settings, addAsset, runSingle, singleGate } from "./__probe_G3_lib";
+import { MultiTransferTaxResultView } from "@/components/calc/results/MultiTransferTaxResultView";
+import { BundledAllocationCard } from "@/components/calc/results/BundledAllocationCard";
+const F = "view.txt";
+const EXP = (sale: string, notice: string) => ({ transferCause: "public_expropriation", expropriationNoticeDate: notice, reductions: [{ type: "public_expropriation", expropriationCash: sale, expropriationBond: "0", expropriationBondHoldingYears: "none", expropriationApprovalDate: notice }] });
+const grab = (t: string, res: RegExp[]) => res.map((r) => (t.match(r) ?? []).slice(0, 4).map((x) => x.replace(/\s+/g, " ")));
+it("화면 표시", async () => {
+  reset(F);
+  const R = [row("b", "2016-05-10"), row("c", "2013-01-10")];
+  const cases: [string, any[]][] = [
+    ["2018-03-31 시행 전 + 4.10.", [mk("a", "2014-05-10", "2018-03-31", "900000000", "400000000", R), mk("b", "2016-05-10", "2018-04-10", "900000000", "500000000", [row("c", "2013-01-10"), row("d", "2012-01-10")])]],
+    ["2020 수용 중과 + 중과", [mk("a", "2014-05-10", "2020-08-10", "900000000", "400000000", R, {}, EXP("900000000", "2018-01-02")), mk("b", "2016-05-10", "2020-09-10", "900000000", "500000000", [row("c", "2013-01-10"), row("d", "2012-01-10")])]],
+    ["2020 수용 중과(권리 세대) + 토지 수용", [mk("a", "2014-05-10", "2020-08-10", "900000000", "400000000", [row("b", "2016-05-10")], { presaleRights: [right("r1", "2021-01-02", { type: "redevelopment_right", memberOrigin: "successor", acquisitionDate: "2019-01-02" })], householdNoPresaleRightsConfirmed: false }, EXP("900000000", "2018-01-02")), mk("l", "2010-05-10", "2020-09-10", "900000000", "500000000", [], {}, { assetKind: "land", regionCode: "4711010100", ...EXP("900000000", "2018-01-02") })]],
+  ];
+  for (const [l, forms] of cases) {
+    const g = multiGate(forms); const m = await multi(forms);
+    if (!m.data) { log(F, `=== ${l} ${m.status} ${JSON.stringify(m.err)}`); continue; }
+    const s = settings(forms);
+    const { container } = render(<MultiTransferTaxResultView result={m.data} properties={s.properties} onBackToSettings={() => {}} onReset={() => {}} {...({} as any)} />);
+    const t = container.textContent ?? "";
+    log(F, `=== ${l} gate=${JSON.stringify(g).slice(0, 200)} labels=${JSON.stringify(m.data.reductionBreakdown?.map((e: any) => (e.clauseRows ?? []).map((r: any) => r.clauseLabel)))} rg=${JSON.stringify(m.data.properties.map((p: any) => [p.propertyId, p.rateGroup, p.appliedRate, p.surchargeRate]))}\n  중과배지=${(t.match(/다주택 중과/g) ?? []).length} ${JSON.stringify(grab(t, [/.{0,60}세율군별 산출세액.{0,260}/g, /.{0,20}104-\d-\d.{0,40}/g, /.{0,20}(right|relief|presale):.{0,40}/g]))}`);
+    cleanup();
+  }
+  const b = addAsset(mk("a", "2014-05-10", "2020-08-10", "900000000", "400000000", R, {}, EXP("900000000", "2018-01-02")), { assetKind: "land", landNature: "standalone", acquisitionDate: "2010-01-10", actualSalePrice: "500000000", fixedAcquisitionPrice: "200000000", addressJibun: "토지", regionCode: "4711010100" });
+  const s: any = await runSingle(b); const d = s.json?.data;
+  if (d?.aggregated) { const { container } = render(<BundledAllocationCard apportionment={d.apportionment} aggregated={d.aggregated} formData={b} onBack={() => {}} onReset={() => {}} {...({} as any)} />); const t = container.textContent ?? ""; log(F, `함께 gate=${singleGate(b)} ${JSON.stringify(grab(t, [/.{0,30}104-\d-\d.{0,60}/g, /.{0,30}multi_house.{0,40}/g]))}`); } else log(F, `함께 ${s.status} ${JSON.stringify(s.json).slice(0, 300)}`);
+});

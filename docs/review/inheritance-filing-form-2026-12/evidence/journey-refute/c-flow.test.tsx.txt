@@ -1,0 +1,97 @@
+import { afterEach, beforeEach, describe, it, vi } from "vitest";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), back: vi.fn() }), usePathname: () => "/", useSearchParams: () => new URLSearchParams() }));
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(false) }));
+vi.mock("@react-pdf/renderer", async (orig) => ({ ...(await orig<object>()), PDFDownloadLink: () => null }));
+import { amt, calls, err, ff9, hasForm, hold, open, person, plot, pressCalc, run, settled, step, wire } from "./rh";
+import { calculationRepository } from "@/lib/storage/calculation-repository";
+import { resumeCalculationRecord } from "@/lib/calc/history-resume-entry";
+import { InheritanceTaxForm } from "@/components/calc/InheritanceTaxForm";
+beforeEach(() => { wire(); sessionStorage.clear(); });
+afterEach(cleanup);
+const H = [person("w", "spouse", "정아내", { gender: "female", birthDate: "1955-03-03", residentNumber: "550303-2000000" }), person("s", "child", "한아들", { birthDate: "1982-02-02", residentNumber: "820202-1000000" })];
+const D = { deathDate: "2026-02-10", decedentName: "한망인", decedentResidentNumber: "390909-1000000", heirs: H as never, estateItems: [plot("p", 3.2e9)] };
+const KEYS = ["①", "②", "⑤", "⑧", "⑨", "⑩", "⑪", "⑬", "⑱", "⑲", "㉑", "㉓", "㉔", "㉘", "㉞", "㊲", "㊴", "㊵", "㊶", "㊸", "㊹"];
+const brief = (c: Record<string, string>) => KEYS.map((k) => `${k}${["①", "②", "⑤", "⑧", "⑨", "⑩", "⑪", "⑬"].includes(k) ? c[k] : amt(c, k)}`).join(" ");
+const waitRec = () => waitFor(async () => { const r = await calculationRepository.list({ taxType: "inheritance" }); if (!r.length) throw new Error("대기"); return r; }, { timeout: 8000 });
+
+describe("흐름", () => {
+  it("F1 경쟁: 응답 전에 1단계에서 성명·거주구분 변경", async () => {
+    let release: () => void = () => {};
+    hold.p = new Promise<void>((r) => { release = r; });
+    open(D);
+    await step("공제·세액공제");
+    await pressCalc();
+    await waitFor(() => { if (!calls.length) throw new Error("대기"); }, { timeout: 20000 });
+    const calcBtn = screen.queryByRole("button", { name: /계산 중/ }) as HTMLButtonElement | null;
+    console.log("F1 계산 버튼 상태:", calcBtn?.textContent, "disabled=", calcBtn?.disabled);
+    await step("피상속인·상속인");
+    const nameBox = screen.getByDisplayValue("한망인") as HTMLInputElement;
+    console.log("F1 성명 칸 disabled=", nameBox.disabled);
+    await act(async () => { fireEvent.change(nameBox, { target: { value: "오다른" } }); });
+    await act(async () => { fireEvent.click(screen.getByRole("radio", { name: /비거주자/ })); });
+    await act(async () => { release(); });
+    await settled();
+    const c = ff9();
+    console.log("F1 보낸 본문 decedentType:", calls[0].body.decedentType, "요청 수:", calls.length, "| 서식:", brief(c));
+    console.log("F1 주석 기한:", c["filing-annotations"]?.match(/신고기한 [\d-]+/)?.[0]);
+    const recs = await waitRec().catch(() => []);
+    console.log("F1 이력:", recs.length, "입력", recs[0]?.inputData?.decedentType, recs[0]?.inputData?.decedentName, "결과", (recs[0]?.resultData as any)?.decedentType, (recs[0]?.resultData as any)?.finalTax);
+    await calculationRepository.clearAll();
+  }, 90000);
+
+  it("F2 정상: 결과 뒤 1단계로 → 서식 사라짐 → 비거주자로 바꿔 재계산", async () => {
+    await run(D);
+    console.log("F2 첫 결과:", brief(ff9()));
+    const chips = document.querySelector("[data-testid='result-edit-steps']");
+    const b = [...(chips?.querySelectorAll("button") ?? [])].find((x) => (x.textContent ?? "").includes("피상속인"));
+    await act(async () => { fireEvent.click(b!); });
+    console.log("F2 수정 진입 직후 서식 있음:", hasForm(), "ff9 칸 수:", Object.keys(ff9()).length);
+    await act(async () => { fireEvent.click(screen.getByRole("radio", { name: /비거주자/ })); });
+    console.log("F2 변경 직후 서식 있음:", hasForm());
+    await step("공제·세액공제");
+    await pressCalc();
+    await waitFor(() => { if (!hasForm() && !err()) throw new Error("대기"); }, { timeout: 25000 });
+    console.log("F2 재계산:", err(), brief(ff9()), "보낸", calls[calls.length - 1].body.decedentType);
+    await calculationRepository.clearAll();
+  }, 90000);
+
+  it("F3 이력 왕복: 저장 → resume → 재계산", async () => {
+    const form = {
+      ...D,
+      decedentAddress: { road: "부산광역시 해운대구 센텀로 9", detail: "7층", jibun: "", building: "", lng: "", lat: "" },
+      heirs: [...H, person("g", "legatee", "한손녀", { gender: "female", birthDate: "2012-05-05", residentNumber: "120505-4000000", isGenerationSkipBeneficiary: true })] as never,
+      estateItems: [plot("p", 3.2e9), plot("q", 9e8, [{ heirId: "g", amount: 9e8 }])],
+      debtItems: [{ id: "d1", category: "financial", name: "농협", amount: 1.5e8 }] as never,
+      isFiledOnTime: false, isUnfiled: false, lateFilingDate: "2026-09-15",
+      splitPaymentEnabled: true, paymentInKindEnabled: true, paymentInKindRequestedAmount: "70,000,000",
+    };
+    await run(form);
+    console.log("F3 오류:", err());
+    const before = ff9();
+    console.log("F3 before:", brief(before));
+    const recs = await waitRec();
+    cleanup();
+    await resumeCalculationRecord(recs[0], { push: () => {} } as never);
+    render(<InheritanceTaxForm />);
+    await step("공제·세액공제");
+    await pressCalc();
+    await waitFor(() => { if (!hasForm() && !err()) throw new Error("대기"); }, { timeout: 25000 });
+    const after = ff9();
+    console.log("F3 after :", brief(after));
+    console.log("F3 다른 칸:", JSON.stringify(Object.keys({ ...before, ...after }).filter((k) => before[k] !== after[k])), "본문 동일:", JSON.stringify(calls[0].body) === JSON.stringify(calls[1].body), "요청 수", calls.length);
+    await calculationRepository.clearAll();
+  }, 120000);
+
+  it("F4 과소신고(당초 1억)·물납 5천만+분납 최대", async () => {
+    await run({ ...D, isUnderReported: true, originalFiledTax: "100,000,000" });
+    console.log("F4a 과소:", err(), brief(ff9()), JSON.stringify(calls[0].body.filingPenalty));
+    cleanup(); wire();
+    await run({ ...D, splitPaymentEnabled: true, paymentInKindEnabled: true, paymentInKindRequestedAmount: "50,000,000" });
+    console.log("F4b 물납:", err(), brief(ff9()));
+    cleanup(); wire();
+    await run({ ...D, heirs: [{ id: "k", relation: "corporate", name: "가나상사㈜" }] as never, estateItems: [plot("p", 2.4e9, [{ heirId: "k", amount: 2.4e9 }])] });
+    const c = ff9();
+    console.log("F4c 영리법인만:", err(), "서식", hasForm(), brief(c), "㉟", amt(c, "㉟"), "㊱", amt(c, "㊱"), "finalTax", calls[0].json?.result?.finalTax);
+  }, 120000);
+});

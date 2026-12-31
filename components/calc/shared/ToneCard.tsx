@@ -48,7 +48,8 @@ export function ToneCard({
         <div className="flex items-center gap-2">
           {sectionNum !== undefined && (
             <span
-              className={`flex h-5 w-5 items-center justify-center rounded-full text-micro font-bold select-none ${badgeCls}`}
+              // 3자 이상(「§71의2」·「§53의2」)은 20px 원을 넘어 줄이 겹친다 — 가로로 늘린다. 1~2자 배지의 마크업은 그대로 둔다.
+              className={`flex h-5 ${String(sectionNum).length > 2 ? "min-w-5 shrink-0 whitespace-nowrap px-0.5" : "w-5"} items-center justify-center rounded-full text-micro font-bold select-none ${badgeCls}`}
             >
               {sectionNum}
             </span>

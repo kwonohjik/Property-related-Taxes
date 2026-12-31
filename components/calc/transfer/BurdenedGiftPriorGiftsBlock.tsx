@@ -92,6 +92,7 @@ export function BurdenedGiftPriorGiftsBlock({ asset, onChange, transferDate }: P
               엉뚱한 곳에서 찾는다(`feedback_blocked_message_is_not_missing_input_path`). */}
         미입력 시 <strong>계산이 차단됩니다</strong>. 행이 필요 없으면 삭제하세요.
         10년이 지났어도 그 뒤 회차가 합산한 증여(그 회차 과세표준에 들어 있는 증여)는 지우지 마세요 — 납부세액공제 계산에 씁니다.
+        다만 인수한 채무가 증여가액 이상이면(여러 물건을 함께 증여하면 전체 합계로 비교) 증여받은 재산이 없어 여기 입력한 사전증여를 검사하지도 쓰지도 않습니다({GIFT.ASSUMED_DEBT_IS_TRANSFER}).
       </p>
 
       {rows.length === 0 ? (
@@ -202,7 +203,7 @@ export function BurdenedGiftPriorGiftsBlock({ asset, onChange, transferDate }: P
                     onChange={(v) => updateRow(idx, { roundGiftTaxableValue: v })}
                   />
                   <p className="mt-0.5 text-caption text-violet-700 dark:text-violet-300">
-                    그 회차 신고서·결정 내역의 증여세 과세가액(앞 회차 가산액 포함)입니다. 증여자가 대납한 증여세를 더했다면 그 금액은 빼고 입력하세요.
+                    그 회차 신고서·결정 내역의 증여세 과세가액(앞 회차 가산액 포함)입니다. 증여자가 대신 낸 증여세가 더해져 있으면 그대로 입력하고, 증여재산가액에도 그 금액을 더해 입력하세요.
                   </p>
                 </div>
               )}

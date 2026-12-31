@@ -12,6 +12,7 @@
  * ⚠️ `transfer-tax-exemption-holding.ts`가 이 파일을 import한다 — 이 파일은 그쪽을 import하지 않는다(순환 금지).
  */
 import { calculateHoldingPeriod } from "../tax-utils";
+import { resolveOneHouseMinHoldingYears } from "../data/one-house-holding-residence-era";
 import type { TransferTaxInput } from "../types/transfer.types";
 
 /** §154⑧2호 「3년 이상 계속 보유」 */
@@ -31,18 +32,30 @@ export function nonResidentThreeYearReadingsDiverge(
   return calculateHoldingPeriod(from, p.endDate).years < SECTION_154_8_2_HOLDING_YEARS;
 }
 
+/** §154⑧2호로 비거주 기간을 통산받는 주택인가 — 통산(기산일)과 보유요건 3년(§154① 괄호)이 같은 술어를 쓴다. */
+function isNonResidentPeriodAggregated(input: Pick<TransferTaxInput, "nonResidentHoldingPeriod" | "acquisitionDate">): boolean {
+  const p = input.nonResidentHoldingPeriod;
+  return p?.residedAtConversion === true && calculateHoldingPeriod(input.acquisitionDate, p.endDate).years >= SECTION_154_8_2_HOLDING_YEARS;
+}
+
+export type HoldingYearsInput = Pick<TransferTaxInput, "nonResidentHoldingPeriod" | "acquisitionDate" | "transferDate">;
+
+/**
+ * §154① 보유요건 연수 — 「2년(제8항제2호에 해당하는 거주자의 주택인 경우는 3년)」. 양도일 연혁 위에 ⑧2호 3년을 얹는다.
+ * 통산이 서면 총보유는 3년 이상이지만, 주택 외 용도 기간 제외·재기산을 거치면 3년에 못 미칠 수 있다.
+ */
+export function requiredOneHouseHoldingYears(input: HoldingYearsInput, ruleYears: number): number {
+  const years = resolveOneHouseMinHoldingYears(input.transferDate, ruleYears);
+  return isNonResidentPeriodAggregated(input) ? Math.max(SECTION_154_8_2_HOLDING_YEARS, years) : years;
+}
+
 export function excludeNonResidentHoldingPeriod(
   input: Pick<TransferTaxInput, "nonResidentHoldingPeriod" | "acquisitionDate">,
   baseStart: Date,
 ): Date {
   const p = input.nonResidentHoldingPeriod;
   if (!p) return baseStart;
-  if (
-    p.residedAtConversion === true &&
-    calculateHoldingPeriod(input.acquisitionDate, p.endDate).years >= SECTION_154_8_2_HOLDING_YEARS
-  ) {
-    return baseStart;
-  }
+  if (isNonResidentPeriodAggregated(input)) return baseStart;
   const from = p.startDate && p.startDate > baseStart ? p.startDate : baseStart;
   if (p.endDate <= from) return baseStart;
   return new Date(baseStart.getTime() + (p.endDate.getTime() - from.getTime()));

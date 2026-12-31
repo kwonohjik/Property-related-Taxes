@@ -1,0 +1,43 @@
+import { NextRequest } from "next/server";
+import { POST } from "@/app/api/calc/inheritance/route";
+import { buildFilingForm9Data } from "@/lib/calc/filing-form-9-data";
+import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
+import { inheritanceResidualWarnings } from "@/lib/calc/inheritance-result-warnings";
+import { autoComputePriorGiftTax } from "@/lib/calc/prior-gift-auto-tax";
+/* eslint-disable @typescript-eslint/no-explicit-any */
+export const SP = { id: "sp", relation: "spouse", name: "배우자", birthDate: "1950-01-01", gender: "female" };
+export const C1 = { id: "c1", relation: "child", name: "자녀1", birthDate: "1978-07-01" };
+export const C2 = { id: "c2", relation: "child", name: "자녀2", birthDate: "1981-02-01" };
+export const GS = (over: any = {}) => ({ id: "g1", relation: "legatee", name: "손자", birthDate: "1998-01-01", isGenerationSkipBeneficiary: true, ...over });
+export const it0 = (id: string, category: string, amt: number, to?: Record<string, number>, extra: any = {}) => ({
+  id, category, name: id, marketValue: amt,
+  ...(to ? { heirAllocations: Object.entries(to).map(([heirId, amount]) => ({ heirId, amount })) } : {}), ...extra,
+});
+export const giftTo = (doneeId: string, giftDate: string, giftAmount: number, over: any = {}) => ({
+  giftDate, giftAmount, giftTaxPaid: autoComputePriorGiftTax(giftAmount, "lineal_descendant", giftDate), doneeId, isHeir: true, beneficiaryType: "heir", doneeRelation: "lineal_descendant", ...over,
+});
+export async function run(label: string, over: any, heirs: any[] = [SP, C1, C2]) {
+  const { ded, credit, ...rest } = over;
+  const gifts = rest.preGiftsWithin10Years ?? [];
+  const body: any = {
+    decedentType: "resident", deathDate: "2026-03-05", estateItems: [], preGiftsWithin10Years: gifts, heirs,
+    funeralExpense: 0, funeralIncludesBongan: false, debts: 0,
+    deductionInput: { heirs, ...(ded ?? {}) }, creditInput: { isFiledOnTime: true, priorGifts: gifts, ...(credit ?? {}) }, ...rest,
+  };
+  let fe8: unknown;
+  try { fe8 = validateInheritanceTaxInput(body as never); } catch (e) { fe8 = "throw:" + String(e).slice(0, 160); }
+  const res = await POST(new NextRequest("http://localhost/api/calc/inheritance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
+  const json: any = await res.json();
+  if (res.status !== 200) { console.log(`[${label}] ⑧=${fe8 ?? "통과"} HTTP ${res.status} ${JSON.stringify(json).slice(0, 700)}`); return null; }
+  const r = json.result;
+  const d = buildFilingForm9Data(r, heirs as never, body.deathDate);
+  const v = d.values as Record<string, number>;
+  const per = r.heirAllocationResult?.perHeir ?? {};
+  console.log(`[${label}] ⑧=${fe8 ?? "통과"} HTTP 200\n  ` +
+    ["⑱", "⑲", "㉑", "㉓", "㉔", "㉕", "㉘", "㉚", "㉛", "㉞", "㉟", "㊲", "㊶"].map((k) => `${k}=${v[k]?.toLocaleString()}`).join(" ") +
+    `\n  finalTax=${r.finalTax.toLocaleString()} gross=${r.grossEstateValue.toLocaleString()} gift=${r.priorGiftAggregated?.toLocaleString()} | ①=${d.declarant?.name} ⑤=${d.declarant?.relationLabel}` +
+    `\n  배부=${heirs.map((h: any) => `${h.name}:납세${per[h.id]?.isTaxPayer}/재산${per[h.id]?.estateShare ?? "?"}/세액${per[h.id]?.finalTax}`).join(", ")} fallback=${r.heirAllocationResult?.usedLegalShareFallback}` +
+    (r.generationSkipDetail ? `\n  §27=${JSON.stringify(r.generationSkipDetail)}` : "") +
+    `\n  주의 사항=${JSON.stringify(inheritanceResidualWarnings(r))}`);
+  return { r, v, d, body };
+}

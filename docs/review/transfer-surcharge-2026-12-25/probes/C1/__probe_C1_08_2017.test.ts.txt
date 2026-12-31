@@ -1,0 +1,16 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>();
+  return { ...actual, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => actual.loadFallbackTransferRates(d)) };
+});
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { mk, run, issues, BUSAN, GANGNAM } from "./__probe_C1_harness";
+const log = (...a: unknown[]) => process.stdout.write(a.join(" ") + "\n");
+it("2017", async () => {
+  for (const [rn, rc] of [["강남", GANGNAM], ["부산해운대", BUSAN]] as const)
+  for (const n of [1, 2, 3]) for (const d of ["2017-08-02", "2017-08-03", "2017-12-31", "2018-01-01", "2018-03-31", "2018-04-01"]) {
+    const f = mk({ n, asset: { regionCode: rc }, form: { transferDate: d } });
+    const x = await run(f);
+    log(`[2017] ${rn} n+1=${n + 1} ${d} tax=${x.r?.calculatedTax ?? JSON.stringify(x.err).slice(0, 200)} rate=${x.r?.appliedRate} sur=${x.r?.surchargeRate} type=${x.r?.surchargeType} lthd=${x.r?.longTermHoldingDeduction} warn=${JSON.stringify((x.r?.warnings ?? []).map((w: unknown) => String(typeof w === "string" ? w : JSON.stringify(w)).slice(0, 160)))} iss=${JSON.stringify(issues(f)).slice(0, 200)}`);
+  }
+}, 60000);

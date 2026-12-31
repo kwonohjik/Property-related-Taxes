@@ -32,9 +32,10 @@ export function findIssueTarget(issue: ValidationIssue): HTMLElement | null {
 }
 
 function focusTarget(target: HTMLElement) {
-  // center — 하단 sticky 오류 목록에 입력칸이 가리지 않도록
-  target.scrollIntoView({ behavior: "smooth", block: "center" });
   const focusEl = target.matches(FOCUSABLE) ? target : target.querySelector<HTMLElement>(FOCUSABLE);
+  // center — 하단 sticky 오류 목록에 입력칸이 가리지 않도록. `data-field` 루트가 화면보다 크면(켜진 토글 카드) 커서가 간 요소가
+  // 화면 밖으로 밀리므로 그 요소를 가운데에 둔다.
+  (focusEl ?? target).scrollIntoView({ behavior: "smooth", block: "center" });
   focusEl?.focus({ preventScroll: true });
 }
 

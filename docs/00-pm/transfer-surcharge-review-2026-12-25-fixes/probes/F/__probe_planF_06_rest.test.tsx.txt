@@ -1,0 +1,63 @@
+import { it, vi, afterEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => { const a = await o<typeof import("@/lib/db/tax-rates")>(); return { ...a, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => a.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<typeof import("@/lib/api/rate-limit")>()), checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }), usePathname: () => "/", useSearchParams: () => new URLSearchParams() }));
+vi.mock("@/components/ui/law-article-modal", () => ({ LawArticleModal: ({ label }: { label: string }) => <span>{label}</span> }));
+import { writeFileSync } from "node:fs";
+import { NextRequest } from "next/server";
+import { render, cleanup, screen } from "@testing-library/react";
+import { TransferTaxResultView } from "@/components/calc/results/TransferTaxResultView";
+import { MultiHouseSurchargeResultView } from "@/components/calc/results/MultiHouseSurchargeResultView";
+import { POST as JUDGE } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { createInitialOneHouseJudgmentForm } from "@/lib/stores/one-house-judgment-form.types";
+import { makeHouse } from "./calc/one-house-rulings/harness";
+import { APT, LAND, OUT, brief, form, run, type J } from "./__probe_planF_lib";
+afterEach(cleanup);
+const out: string[] = [];
+const flush = () => writeFileSync(`${OUT}/06.txt`, out.join("\n"));
+const go = async (nm: string, f: J, w = 200, mut?: (b: J) => void) => { const o = await run(f, mut); out.push(`## ${nm}\n   ${brief(o, w)} 총${o.r.totalTax} lcn${JSON.stringify((o.r.lawChangeNotices ?? []).map((n: J) => String(n.title ?? n.text ?? n.id).slice(0, 80)))}`); return o; };
+it("51", async () => {
+  const S = (l: string, b: string): J => ({ hasSeperateLandAcquisitionDate: true, landAcquisitionDate: l, acquisitionDate: b, landSplitMode: "actual", landTransferPrice: "600000000", buildingTransferPrice: "400000000", landAcquisitionPrice: "300000000", buildingAcquisitionPrice: "200000000", landDirectExpenses: "0", buildingDirectExpenses: "0", acquisitionArea: "100", transferArea: "100", actualSalePrice: "1000000000", fixedAcquisitionPrice: "500000000", standardPriceAtTransfer: "900000000", standardPricePerSqmAtTransfer: "6000000", buildingStandardPriceAtTransfer: "300000000" });
+  const P = { contractTotalPrice: "1000000000", wasRegulatedAtAcquisition: false };
+  for (const [n, l, b] of [["가 토지2010-05-01 건물2005-01-01", "2010-05-01", "2005-01-01"], ["나 토지2014-05-01 건물2010-05-01", "2014-05-01", "2010-05-01"], ["둘 다 밖 2005/2014", "2005-01-01", "2014-05-01"]] as const)
+    for (const c of [1, 2]) await go(`51 ${n} ${c + 1}주택`, form("2026-06-01", S(l, b), c, P));
+  flush();
+});
+it("138·89", async () => {
+  const RCV: J = { redevSettlementDirection: "receive", redevSettlementAmount: "240000000", redevReceiveOnlyMode: "yes", redevSettlementSaleDate: "2026-07-20", standardPriceAtTransfer: "880000000", redevRightsValue: "1000000000" };
+  await go("138 토지출자 단독 1주택", form("2026-07-20", { ...LAND, ...RCV }, 0));
+  await go("138 body nbl=true 1주택", form("2026-07-20", { ...LAND, ...RCV }, 0), 200, (b) => { b.isNonBusinessLand = true; });
+  await go("89 토지출자 준공2010-06-01 2028-03-04 2주택", form("2028-03-04", { ...LAND, redevApprovalDate: "2008-01-01", redevCompletionDate: "2010-06-01" }, 1));
+  await go("89 주택출자 종전2010 2028-03-01 2주택", form("2028-03-01", { ...APT, acquisitionDate: "2010-04-15" }, 1));
+  await go("89 일반주택 2010 2028-03-01 2주택", form("2028-03-01", { acquisitionDate: "2010-04-15" }, 1));
+  flush();
+});
+it("37 render", async () => {
+  const RIGHT: J = { ...APT, assetKind: "right_to_move_in", redevSubject: "right" };
+  const SR: J = { ...APT, assetKind: "right_to_move_in", redevSubject: "right", isSuccessorRightToMoveIn: true, redevSettlementAmount: "0", successorRightAcqPrice: "600000000", fixedAcquisitionPrice: "600000000", acquisitionDate: "2018-03-01" };
+  const V: [string, string, number, J][] = [["원조합원 입주권 2026-03 3주택", "2026-03-04", 2, RIGHT], ["승계 입주권 2026-03", "2026-03-04", 2, SR], ["승계 입주권 2026-07", "2026-07-04", 2, SR], ["분양권 2026-03", "2026-03-04", 2, { assetKind: "presale_right", acquisitionDate: "2022-01-01" }], ["분양권 2026-07", "2026-07-04", 2, { assetKind: "presale_right", acquisitionDate: "2022-01-01" }], ["토지출자 단독 2026-07", "2026-07-04", 1, { ...LAND, redevSettlementDirection: "receive", redevSettlementAmount: "200000000", redevReceiveOnlyMode: "yes", redevSettlementSaleDate: "2026-07-04" }]];
+  for (const [nm, td, n, a] of V) {
+    const f = form(td, a, n); const o = await run(f); let text = "";
+    if (o.status === 200) { const { container } = render(<TransferTaxResultView result={o.r} formData={f} onReset={() => {}} onBack={() => {}} />); container.querySelectorAll("button[aria-expanded=false]").forEach((b) => (b as HTMLElement).click()); text = (container.textContent ?? "").replace(/\s+/g, " "); cleanup(); }
+    const ctx = [...text.matchAll(/.{30}(유예 기간 적용|중과세 적용 —|판정 상세|중과세율 배제).{120}/g)].map((m) => m[0]);
+    out.push(`## 37 ${nm} :: ${brief(o, 60)} 총${o.r.totalTax}\n   ${ctx.join("\n   ")}`);
+  }
+  flush();
+});
+it("56 render", async () => {
+  const mk = (sellAcq: string, over: J): J => { const f = createInitialOneHouseJudgmentForm() as J; return { ...f, isOneHousehold: true, transferDate: "2026-11-02", contractTotalPrice: "900000000", assets: [{ ...f.assets[0], assetKind: "housing", acquisitionDate: sellAcq, regionCode: "1168010100", standardPriceAtTransfer: "700000000", residenceInputMode: "direct", residencePeriods: [] }], houses: [makeHouse("a", { regionCode: "1165010100", officialPrice: "800000000", acquisitionDate: "2011-06-01", acquisitionOrigin: "general", ...over } as never)], presaleRights: [] }; };
+  const cases: [string, J][] = [["일반", mk("2005-01-01", {})], ["상가·토지 인가2008-05-01", mk("2005-01-01", { acquisitionOrigin: "original_member_non_house", rightAcquisitionDate: "2008-05-01" })], ["상가·토지 인가빈칸", mk("2005-01-01", { acquisitionOrigin: "original_member_non_house", rightAcquisitionDate: "" })], ["상가·토지 인가2010-05-01", mk("2005-01-01", { acquisitionOrigin: "original_member_non_house", rightAcquisitionDate: "2010-05-01" })], ["상속 동일세대 2011", mk("2005-01-01", { isInherited: true, inheritedDate: "2011-06-01", decedentSameHouseholdAtInheritance: true, inheritedDecedentSameHousehold: "yes" })], ["자가재건축 종전2004 완공2011", mk("2005-01-01", { acquisitionOrigin: "self_rebuild", predecessorHouseAcquisitionDate: "2004-02-01" })]];
+  for (const [n, f] of cases) {
+    const body = buildMultiHouseSurchargeApiBody(f) as J;
+    const res = await JUDGE(new NextRequest("http://localhost/x", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }));
+    const j = (await res.json()) as J; const d = j.data;
+    if (!d) { out.push(`## 56 ${n} st${res.status} ${JSON.stringify(j).slice(0, 300)}`); continue; }
+    const { container } = render(<MultiHouseSurchargeResultView result={d} formHouses={f.houses} formRights={f.presaleRights} sellingStdPrice="700000000" />);
+    const text = container.textContent ?? "";
+    const row = JSON.stringify(body).match(/\{[^{}]*"id":"a"[^{}]*\}/)?.[0] ?? Object.keys(body).join(",");
+    out.push(`## 56 ${n} st${res.status} cell=${screen.queryByTestId("surcharge-cell-ifSold-a")?.textContent} bar=${JSON.stringify(d.rows?.houses?.[1]?.result?.crisisOriginBar)} W=${JSON.stringify((d.rows?.houses?.[1]?.result?.warnings ?? []).map((w: string) => w.slice(0, 200)))} 표에번호=${text.includes("104-0-")} 상가문구=${text.includes("상가를 출자")} 행body=${row.slice(0, 500)}`);
+    cleanup();
+  }
+  flush();
+});

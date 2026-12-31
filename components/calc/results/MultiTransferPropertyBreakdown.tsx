@@ -40,6 +40,7 @@ import { isPhdApartment } from "@/components/calc/results/transfer/phd-housing-t
 import { nblExclusionBadgeText } from "@/components/calc/results/transfer/nbl-surcharge-exclusion-label";
 import { bgOwnedPartOfResult } from "@/lib/calc/bg-owner-split-result";
 import { applyRate } from "@/lib/tax-engine/tax-utils";
+import { splitSurchargeBaseRate } from "@/components/calc/results/transfer/comparative-tax-display";
 import { localIncomeTaxDetailEcho, localIncomeTaxOf, resolveLocalIncomeTax } from "@/lib/tax-engine/transfer-local-income-tax";
 import { rhPartialBasis } from "@/components/calc/results/transfer/DetailedStatementRhPartialFormulas";
 import { filingNontaxableIncomeOf } from "@/components/calc/results/transfer/DetailedStatementRhPartialFormulas";
@@ -47,6 +48,7 @@ import { filingTaxableGainOf } from "@/components/calc/results/transfer/Detailed
 import { findStepByLabel } from "@/components/calc/results/transfer/DetailedStatementLeaf";
 import { nontaxableIncomeLabel } from "@/lib/tax-engine/transfer-tax/rental-housing-exception/display-labels";
 import { reductionEligibleIncome } from "@/components/calc/results/transfer/reduction-eligible-income";
+import { reductionPartWiseOf } from "@/lib/tax-engine/reduction-part-wise";
 import type { RentalHousingExceptionResult } from "@/lib/tax-engine/transfer-tax/rental-housing-exception/types";
 import { Article89ExceptionBasisLine } from "@/components/calc/results/shared/Article89ExceptionBasisLine";
 import { LandExclusionExemptBasisCard } from "@/components/calc/results/shared/LandExclusionExemptBasisCard";
@@ -162,12 +164,13 @@ export function breakdownToFilingResult(b: PerPropertyBreakdown): TransferTaxRes
     // 영 §167의2② 반영 후 B — 자산별 신고서 ⑲가 합계 카드와 같은 수를 보이게(Q-3).
     // §155⑳ 부분과세 자산은 ⑲를 합산 신고서 자산 열과 같은 함수·인자(`income` 기준 · `FilingFormTableAggregateHelpers`)로 미리 정해 넘긴다.
     //   단건 `isRH` 분기도 이제 과세대상 양도소득금액(= 위 `taxableGain` = `income`)을 쓰므로 §77·§77의3은 미리 정하지 않아도 같은 값이다.
-    //   남겨 두는 이유는 §77의2 대토보상 — 이 어댑터는 `replacementLandDetail`을 싣지 않아 단건 분기에 맡기면 대토분 echo 대신 `reducibleIncome`으로 떨어진다.
     eligibleIncomeAfterLoss: rhBasis
-      ? reductionEligibleIncome(b.reductionType, b.income, b.reducibleIncome ?? 0, b.replacementLandDetail?.eligibleTransferIncome, b.eligibleIncomeAfterLoss, b.publicExpropriationDetail?.partWise?.eligibleIncome)
+      ? reductionEligibleIncome(b.reductionType, b.income, b.reducibleIncome ?? 0, b.replacementLandDetail?.eligibleTransferIncome, b.eligibleIncomeAfterLoss, reductionPartWiseOf(b.reductionType, b)?.eligibleIncome)
       : b.eligibleIncomeAfterLoss,
-    // §77 5B 파트별 감면 echo — 자산별 신고서 ⑲가 감면대상 파트 소득만 싣게(R-c11-01). 표시 전용(세액 불변).
+    // 일부만 감면대상인 자산의 echo — 자산별 신고서 ⑲가 감면대상 파트·필지 소득만 싣게(R-c11-01). 표시 전용(세액 불변).
     publicExpropriationDetail: b.publicExpropriationDetail,
+    replacementLandDetail: b.replacementLandDetail,
+    gbDesignatedLandDetail: b.gbDesignatedLandDetail,
     /**
      * 🔴 종전에는 이 필드를 싣지 않았다. 신고서 ⑲ 「세액감면대상금액」은
      *   `reductionEligibleIncome(reductionTypeApplied, …)`으로 갈리는데(§77·§77의3은
@@ -337,11 +340,12 @@ export function PropertyBreakdownAccordion({
   const incomeBase = hasProration ? taxableGain : breakdown.transferGain;
 
   // 자산별 산출세액·결정세액(참고) — 엔진이 다건 컨텍스트로 미리 계산한 값 사용.
-  // 자산이 1건일 때 합산 산출세액과 일치. 누진 세율을 쓰는 군(일반 누진·비사업용 중과)에 같은 군 자산이 2건 이상이면 `comparedTaxApplied`와 무관하게(소득세법 §104⑤ 2호 호별 합산) 자산별 합 ≠ 합산 산출세액이라 "(참고)" 표기.
+  // 자산이 1건일 때 합산 산출세액과 일치. §104⑤2호를 채택한 신고에서 누진 세율을 쓰는 군에 같은 군 자산이 2건 이상이면 자산별 합 ≠ 합산 산출세액이라 "(참고)" 표기(1호를 채택한 신고는 1호 산출세액의 몫이라 합이 같다).
   // 옛 데이터·HMR 부분 적용 등 누락 시 fallback은 `resolveRefCalculatedTax`가 담당(단일 소스).
   // 🔴 중과는 `appliedRate`에 이미 들어 있다 — 더하면 이중 계상이다(위 `resolveRefCalculatedTax` 주석).
   const effectiveRate = breakdown.appliedRate ?? 0;
   const refCalculatedTax = resolveRefCalculatedTax(breakdown);
+  const splitBaseRate = splitSurchargeBaseRate(breakdown.taxBaseShare, effectiveRate, breakdown.surchargeRate, breakdown.progressiveDeduction, refCalculatedTax);
   const refDeterminedTax =
     typeof breakdown.refDeterminedTax === "number"
       ? breakdown.refDeterminedTax
@@ -520,7 +524,9 @@ export function PropertyBreakdownAccordion({
                   label="산출세액 (참고)"
                   formula={
                     breakdown.refCalculatedTaxNote ??
-                    (breakdown.progressiveDeduction > 0
+                    (splitBaseRate !== undefined
+                      ? `(과세표준 기여분 ${formatKRW(breakdown.taxBaseShare)} × 기본세율 ${(splitBaseRate * 100).toFixed(0)}% − 누진공제 ${formatKRW(breakdown.progressiveDeduction)}) + 과세표준 기여분 ${formatKRW(breakdown.taxBaseShare)} × 중과 가산 ${((breakdown.surchargeRate ?? 0) * 100).toFixed(0)}%`
+                      : breakdown.progressiveDeduction > 0
                       ? `과세표준 기여분 ${formatKRW(breakdown.taxBaseShare)} × 세율 ${(effectiveRate * 100).toFixed(0)}%${breakdown.surchargeRate ? ` (중과 ${(breakdown.surchargeRate * 100).toFixed(0)}%p 포함)` : ""} − 누진공제 ${formatKRW(breakdown.progressiveDeduction)}`
                       : `과세표준 기여분 ${formatKRW(breakdown.taxBaseShare)} × 세율 ${(effectiveRate * 100).toFixed(0)}%`)
                   }
@@ -624,6 +630,8 @@ export function PropertyBreakdownAccordion({
             phdApartment={isPhdApartment(property?.form?.assets?.[0])}
             nblCarryoverDeemed={nblCarryoverDeemedBeforeGift(property?.form?.assets?.[0])}
             {...(bgOwnedPartOfResult(breakdown) ? { bgOwnerSplit: true } : {})}
+            houses={property?.form?.houses}
+            transferDate={property?.form?.transferDate}
           />
           {/* 부담부증여 §159·증여세 명세 — 단건(`SingleDetailCards`)과 같은 카드. 연간 합산은 자산마다 다른 증여라 자산 행에 그린다(트랙 BG · Q-3 a).
               경고 배너는 합산 결과 화면이 한 번 그리므로 넘기지 않는다. */}

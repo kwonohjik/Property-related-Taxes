@@ -20,7 +20,11 @@ import type {
   PriorGift,
   ExemptionCheckedItem,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
+import { isNonResidentExcludedDebt } from "@/lib/tax-engine/inheritance-tax-estate-steps";
 import { evaluateExemptions } from "@/lib/tax-engine/exemption-evaluator";
+import { relatedStockBusinessYearIssue } from "@/lib/calc/inheritance-validate-exemption";
+import { inheritanceFilingAddressOf } from "@/lib/calc/inheritance-gift-filing-deadline";
+import type { ForeignAddressHeirAnswer } from "@/lib/calc/inheritance-gift-filing-deadline";
 import { isLegacyNonTaxableCulturalHeritage } from "@/lib/tax-engine/inheritance-legacy-cultural-nontaxable";
 import { evaluatePresumedItem } from "@/lib/tax-engine/presumed-inheritance";
 import { computeInheritanceTaxableValue } from "@/lib/tax-engine/inheritance-debt-excess";
@@ -31,7 +35,6 @@ import {
   sumCollateralDebt,
 } from "@/lib/tax-engine/inheritance-collateral-debt";
 import {
-  FUNERAL_MIN,
   calcFuneralExpenseDeduction,
   isWithin13Cutoff,
 } from "@/lib/tax-engine/inheritance-gift-common";
@@ -72,6 +75,9 @@ export interface InheritanceSummaryFormInput {
    * 비어 있으면 기간을 가릴 수 없어 입력된 사전증여를 모두 합산한다(엔진은 계산 시 상속개시일을 필수로 받는다).
    */
   deathDate?: string;
+  /** 거주 구분·외국 주소 상속인 — 신고기한(§67④)이 §16② 주식 한도 비율의 시기를 가른다. 미전달은 거주자 */
+  decedentType?: "resident" | "non_resident";
+  foreignAddressHeir?: ForeignAddressHeirAnswer;
 }
 
 export interface InheritanceSummary {
@@ -85,6 +91,8 @@ export interface InheritanceSummary {
   estimatedTax: number | null;
   // ─── 보조 메타 (사이드바 fine-print용) ───
   presumedAdded: number; // §15 가산 합계
+  /** §15 항목 중 1년 이내분 확인 금액이 비어 합계에서 빠진 것이 있는지 */
+  presumedNeedsInput: boolean;
   totalDebts: number; // 채무·공과 합계 (장례 한도 적용 전)
   funeralApplied: number; // 장례 한도 적용 후 금액
   priorGiftTotal: number; // 사전증여 가산가액 (§13 합산 기간 안만)
@@ -94,6 +102,8 @@ export interface InheritanceSummary {
    * 사이드바 "− 비과세·불산입" 행 표시용 (> 0일 때만 노출)
    */
   exemptEstimate: number;
+  /** 공익법인 출연 주식의 사업연도 답·유형이 확정 전이라 불산입을 합계에서 뺀 항목이 있는지 (§16②) */
+  exemptNeedsInput: boolean;
   /**
    * §13① 채무 등 중 상속재산을 넘어 없는 것으로 본 금액(2000.1.1. 이후 개시분) — 사이드바 「+ 넘는 금액」 행.
    * result 도착 후: result.debtExcessDisregarded / 미도착: 과세가액 추정과 같은 헬퍼 값
@@ -143,6 +153,11 @@ export function sumPresumedItems(items: PresumedInheritanceItem[], deathDate?: s
   return items.reduce((s, it) => s + evaluatePresumedItem(it, deathDate).addedAmount, 0);
 }
 
+/** 1년 이내분 확인 금액이 비어 합계에서 빠진 추정상속재산이 있는지 */
+export function hasPresumedNeedsInput(items: PresumedInheritanceItem[], deathDate?: string): boolean {
+  return items.some((it) => evaluatePresumedItem(it, deathDate).outcome === "needs_split");
+}
+
 // ────────────────────────────────────────────────────
 // 메인 selector
 // ────────────────────────────────────────────────────
@@ -161,9 +176,13 @@ export function computeInheritanceSummary(
   // ── 추정상속재산 §15 가산 ──
   const presumedAdded = sumPresumedItems(form.presumedItems, form.deathDate || undefined);
 
+  const presumedNeedsInput = hasPresumedNeedsInput(form.presumedItems, form.deathDate || undefined);
+
   // ── 채무·공과·장례 ──
   let totalDebts = 0;
   let funeralApplied = 0;
+  // §14② 비거주자 — 엔진 STEP 3과 같이 장례비·합계 칸 금액·장부채무가 아닌 무담보 채무는 빼지 않는다
+  const nonResident = form.decedentType === "non_resident";
   if (form.debtItems && form.debtItems.length > 0) {
     // 신규 debtItems 경로 — 카테고리별 합산 + 장례 한도
     let funeralMeal = 0;
@@ -172,33 +191,35 @@ export function computeInheritanceSummary(
       if (di.category === "funeral") {
         if (di.isBongan) funeralBongan += di.amount;
         else funeralMeal += di.amount;
-      } else {
+      } else if (!(nonResident && isNonResidentExcludedDebt(di))) {
         totalDebts += di.amount;
       }
     }
     // 상증령 §9②: 식대 clamp[500만,1천만] + 봉안 min(실제,500만). 엔진과 동일 단일진실 헬퍼.
-    funeralApplied = calcFuneralExpenseDeduction(funeralMeal, funeralBongan).deduction;
+    funeralApplied = calcFuneralExpenseDeduction(funeralMeal, funeralBongan, form.deathDate || undefined).deduction;
   } else {
     // legacy/simple 경로 — funeralBonganExpense 있으면 §9②분리, 없으면 boolean compat
     totalDebts = parseAmountRaw(form.debts);
     const funeralRaw = parseAmountRaw(form.funeralExpense);
-    if (form.funeralBonganExpense !== undefined && form.funeralBonganExpense !== "") {
-      // 신규 분리 경로: §9②1호 clamp[500만,1천만] + §9②2호 min(실제,500만)
-      const mealApplied = Math.min(Math.max(funeralRaw, FUNERAL_MIN), 10_000_000);
-      const bonganRaw = parseAmountRaw(form.funeralBonganExpense);
-      const bonganApplied = Math.min(Math.max(bonganRaw, 0), 5_000_000);
-      funeralApplied = mealApplied + bonganApplied;
-    } else {
-      // legacy boolean 경로
-      const funeralMaxLimit = form.funeralIncludesBongan ? 15_000_000 : 10_000_000;
-      funeralApplied = Math.max(Math.min(funeralRaw, funeralMaxLimit), FUNERAL_MIN);
-    }
+    // 엔진 STEP 3과 같은 헬퍼 — 봉안비를 적었으면 §9② 분리 경로, 아니면 legacy boolean 경로
+    funeralApplied = calcFuneralExpenseDeduction(
+      funeralRaw,
+      form.funeralBonganExpense !== undefined && form.funeralBonganExpense !== ""
+        ? parseAmountRaw(form.funeralBonganExpense)
+        : form.funeralIncludesBongan,
+      form.deathDate || undefined,
+    ).deduction;
+    if (nonResident) totalDebts = 0;
   }
+  if (nonResident) funeralApplied = 0;
 
   // ── B6: 파생 담보채무 합산 (§14 자동공제) — 사이드바 totalDebts 포함 (설계 §3-4) ──
   // estateItems에서 deductSecuredClaimAsDebt===true 항목을 파생. store 쓰기 없음(derive only).
   const collateralDebtTotal = sumCollateralDebt(
-    deriveCollateralDebts(form.estateItems),
+    deriveCollateralDebts(form.estateItems, {
+      decedentType: form.decedentType,
+      deathDate: form.deathDate || undefined,
+    }),
   );
   totalDebts += collateralDebtTotal;
 
@@ -221,10 +242,21 @@ export function computeInheritanceSummary(
     form.estateItems.filter((it) => isLegacyNonTaxableCulturalHeritage(it, deathDate || undefined)),
     form.valuationDate,
   );
+  const opening = {
+    deathDate,
+    ...inheritanceFilingAddressOf({
+      deathDate: deathDate ?? "",
+      decedentType: form.decedentType ?? "resident",
+      foreignAddressHeir: form.foreignAddressHeir ?? "",
+    }),
+  };
+  // §16② 사업연도 답이 없어 한도를 계산할 수 없는 항목은 빼지 않는다(계산 가능한 항목만)
+  const computable = items.filter((it) => !relatedStockBusinessYearIssue(it, opening));
+  const exemptNeedsInput = result?.exemptAmount == null && computable.length < items.length;
   const exemptEstimate =
     result?.exemptAmount ??
-    ((items.length > 0
-      ? evaluateExemptions(items, totalEstate, "inheritance").totalExemptAmount
+    ((computable.length > 0
+      ? evaluateExemptions(computable, totalEstate, "inheritance", undefined, opening).totalExemptAmount
       : 0) + legacyCulturalEstimate);
 
   // ── 상속세 과세가액 ──
@@ -261,10 +293,12 @@ export function computeInheritanceSummary(
     taxBase,
     estimatedTax,
     presumedAdded,
+    presumedNeedsInput,
     totalDebts,
     funeralApplied,
     priorGiftTotal,
     exemptEstimate,
+    exemptNeedsInput,
     debtExcessDisregarded,
   };
 }

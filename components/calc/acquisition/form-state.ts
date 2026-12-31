@@ -121,6 +121,16 @@ export interface FormState extends VeteranCalamityFormFields, LocalReductionForm
   acquiredBy: string;
   /** 시행령 §22 비영리사업자 해당 — 상속 외 무상취득 2.8%(§11①2호 단서). 비영리법인 선택 시만 표시·전송 */
   isNonprofitBusinessOperator: boolean;
+  /** 법인 합병·분할에 따른 취득(§11⑤) */
+  isMergerOrDivision: boolean;
+  /** 차량·기계장비·선박·항공기 종류(지방세법 §12①) — 물건 유형과 맞는 값만 표시·전송 */
+  nonRealtyKind: string;
+  /** 차량·기계장비 — 시가표준액보다 적은 신고가액을 인정하는 사유(영 §18의3①). "" = 해당 없음 */
+  vehiclePriceException: string;
+  /** 자동차 상속 — 사용할 수 없는 차량의 비과세 사유(§9⑦). "" = 해당 없음 */
+  inheritedVehicleExempt: string;
+  vehicleDeregistrationDate: string;
+  hasOverseasHeir: boolean;
   reportedPrice: string;
   marketValue: string;
   standardValue: string;
@@ -183,8 +193,19 @@ export interface FormState extends VeteranCalamityFormFields, LocalReductionForm
   // ─── [P1] 부담부증여·무상취득 관계 ───
   /** 무상취득 단서·부담부증여 §7⑫ 단서 — 수증자 관점 증여자 신분 (단일 소스) */
   giftorRelation: string; // "spouse" | "lineal_ascendant" | "lineal_ascendant_spouse" | "lineal_descendant" | "lineal_descendant_step" | "other" | ""
+  /** 배우자·직계존비속 부담부증여 — 취득자 본인의 소득·재산으로 인수한 채무를 갚을 수 있음이 증명되는지 (지법 §7⑪4호) */
+  giftDebtRepaymentProven: boolean;
   /** 증여자가 1세대 1주택자인지 */
   giftorIs1HHHolder: boolean;
+
+  /** 매매 — 매도인이 배우자·직계존비속인지(지법 §7⑪ 증여 간주). "" = 해당 없음 */
+  saleSellerRelation: string; // "spouse" | "lineal_ascendant" | "lineal_descendant" | ""
+  /** 배우자·직계존비속 매매 — 지급이 증명되는 금액(지법 §7⑪4호). 비우면 전체 증여 */
+  saleProvenPayment: string;
+  /** 주택의 부속토지만 취득 — 저가 거래 차액을 전체 주택으로 환산(영 §11의3·§18의2) */
+  isHouseLandOnly: boolean;
+  /** 부속토지만 — 신축·증축한 주택의 건물 소유자(배우자·직계 포함)가 취득(§11④) */
+  isHouseLandBuildingOwner: boolean;
 
   // ─── [P1 v3] §13의2④ 조정지역 지정 전 계약 보호 ───
   /** 계약일이 조정지역 지정고시일 이전인지 */
@@ -504,6 +525,12 @@ export const INITIAL_FORM: FormState = {
   acquisitionCause: "purchase",
   acquiredBy: "individual",
   isNonprofitBusinessOperator: false,
+  isMergerOrDivision: false,
+  nonRealtyKind: "",
+  vehiclePriceException: "",
+  inheritedVehicleExempt: "",
+  vehicleDeregistrationDate: "",
+  hasOverseasHeir: false,
   reportedPrice: "",
   marketValue: "",
   standardValue: "",
@@ -547,7 +574,12 @@ export const INITIAL_FORM: FormState = {
 
   // P1 부담부증여·무상취득
   giftorRelation: "",
+  giftDebtRepaymentProven: false,
   giftorIs1HHHolder: false,
+  saleSellerRelation: "",
+  saleProvenPayment: "",
+  isHouseLandOnly: false,
+  isHouseLandBuildingOwner: false,
 
   // P1 §13의2④
   contractDateBeforeRegulation: false,

@@ -1,0 +1,27 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => { const a = await o<typeof import("@/lib/db/tax-rates")>(); return { ...a, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => a.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<typeof import("@/lib/api/rate-limit")>()), checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import fs from "node:fs"; import path from "node:path";
+import { buildCaseForm } from "./calc/one-house-rulings/harness";
+import { calcForm, menu, single, multi, mixed, key, same as eq, out, GANGNAM } from "./__probe_X1_lib";
+const DIR = path.join(__dirname, "calc/one-house-rulings/cases");
+const cases = fs.readdirSync(DIR).filter((f) => f.endsWith(".json")).sort().flatMap((f) => { const p = JSON.parse(fs.readFileSync(path.join(DIR, f), "utf8")); return Array.isArray(p) ? p : [p]; }).filter((c: any) => c.form);
+for (const variant of ["g20"]) it(variant, async () => {
+  const lines: string[] = []; let same = 0; const st: Record<string, number> = {}; const dist: Record<string, number> = {};
+  for (const c of cases as any[]) {
+    vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date(`${c.today}T03:00:00Z`));
+    try {
+      const f: any = buildCaseForm(c);
+      if (f.assets[0].assetKind !== "housing") { st.nonHousing = (st.nonHousing ?? 0) + 1; continue; }
+      if (variant === "g20") f.contractTotalPrice = "2000000000"; if (variant !== "asis") f.assets[0] = { ...f.assets[0], regionCode: GANGNAM, standardPriceAtTransfer: f.assets[0].standardPriceAtTransfer || "700000000" };
+      const m = await menu(f); const cf = calcForm(f);
+      if (m.raw?.scope?.status === "out" || m.raw?.scope?.inScope === false || m.n === undefined) { const k = `menuOut:${JSON.stringify(m.raw?.scope ?? m.err ?? "").slice(0, 80)}`; st[k] = (st[k] ?? 0) + 1; continue; }
+      const s = await single(cf), mu = await multi(cf);
+      const mx = cf.transferDate >= "2022-01-01" ? await mixed(cf) : undefined;
+      const ks = [m, s, mu, ...(mx ? [mx] : [])].map(key); dist[ks[0]] = (dist[ks[0]] ?? 0) + 1;
+      if ([m, s, mu, mx].some((x) => x && x.st !== 200)) st[`400:${ks.join("/").slice(0,60)}`] = (st[`400:${ks.join("/").slice(0,60)}`] ?? 0) + 1; const lt = s.st === 200 && mu.st === 200 && (s.tax !== mu.tax || (m.tax !== undefined && m.tax !== s.tax && f.assets[0].acquisitionCause === "purchase") || s.ltd !== mu.ltd || s.add !== mu.add); if (eq([m, s, mu, ...(mx ? [mx] : [])]) && !lt) { same++; continue; }
+      lines.push([c.id, c.form?.transferDate, `ve${m.ve.length} is${s.is?.length} menuTax${m.tax} sTax${s.tax} mTax${mu.tax} mxTax${mx?.tax} ex${m.ex}/${s.ex}/${mx?.ex} add${m.add}/${s.add}/${mx?.add} ltd${m.ltd}/${s.ltd}/${mx?.ltd}`, ...ks, m.ve[0] ?? "", s.err ?? "", mu.err ?? "", mx?.err ?? ""].join(" | "));
+    } catch (e) { lines.push(`${c.id} THROW ${String(e).slice(0, 200)}`); } finally { vi.useRealTimers(); }
+  }
+  out(`rulings_${variant}`, [`total ${cases.length} same ${same}`, JSON.stringify(st, null, 1), JSON.stringify(dist, null, 1), ...lines].join("\n"));
+}, 300000);

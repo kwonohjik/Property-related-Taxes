@@ -14,7 +14,7 @@ import { judgeAppurtenantLandExcess } from "@/lib/tax-engine/appurtenant-land-ex
 import { refineGbValuationRequired } from "./transfer-tax-schema-required-refines-gb";
 import { preDeemedPurchaseSchema } from "./transfer-tax-schema-pre-deemed-purchase";
 import { partNeedsOwnAcqStd } from "@/lib/calc/transfer-tax-split-acq-mode";
-import { carryoverExclusionShape, carryoverGiftEventShape, carryoverHouseholdStartIssues } from "./transfer-tax-schema-split-carryover";
+import { carryoverExclusionShape, carryoverExpropriationShape, carryoverGiftEventShape, carryoverHouseholdStartIssues } from "./transfer-tax-schema-split-carryover";
 import {
   donorBuiltRejectedKey,
   donorBuiltShape,
@@ -75,6 +75,8 @@ export const carryoverTaxationEngineShape = z.object({
   donorHouseholdHoldingStartDate: z.string().date().optional(),
   /** 결정 #38-7 — 증여 전 동일세대 거주 개월(단건 인라인 shape과 parity) */
   donorPriorHouseholdResidenceMonths: z.number().int().nonnegative().optional(),
+  /** 지분 분할 — 위 개월은 첫 카드의 거주 구간에서 센 일부이고 칸은 비어 있다(④ `sharePriorResidenceMonths`). 미답으로 고지한다(단건 인라인 shape과 parity) */
+  donorPriorHouseholdResidencePartial: z.boolean().optional(),
   /** 결정 #38-6 — 증여 뒤 이혼했다가 같은 배우자와 재결합(단건 인라인 shape과 parity) */
   donorRejoinedAfterDivorce: z.boolean().optional(),
   /**
@@ -91,6 +93,7 @@ export const carryoverTaxationEngineShape = z.object({
   donorStandardPriceAtAcquisition: z.number().int().nonnegative().optional(),
   /** 증여자가 신축·증축한 건물(§114조의2) — 단건 인라인 shape과 parity. 컴패니언이 쓰고, GB 건물 파트(`buildingCarryoverTaxation`)도 받는다(PR-5a). GB 토지 파트(`landCarryoverTaxation`)는 아래에서 거부한다 */
   donorBuilt: donorBuiltShape.optional(),
+  expropriation: carryoverExpropriationShape.optional(),
   exclusionDeclared: carryoverExclusionShape.optional(),
 }).superRefine(refineCarryoverHouseholdStart).superRefine(refineDonorBuiltInCarryover);
 

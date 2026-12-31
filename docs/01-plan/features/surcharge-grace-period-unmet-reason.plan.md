@@ -114,6 +114,9 @@ Q-1 (a) 채택 시 엔진 **결과 타입**은 바꾸지 않는다 — 함수 �
 | G-15 | 나 | 4-17 | ✓ | 4-25 | ✓ | false | `["region"]` — 소재지 `4146310100`(용인 기흥, 2026-07-01 지정 — `transitionExemptionMonths` = `null` 실측) |
 | G-16 | 가목 | 양도일 2026-05-09 | — | — | — | true | 없음(가목 우선) |
 
+> **2026-12-26 변경(SR1225-49 · 결정 Q-28)** — 표 밖 조정대상지역도 4개월이 됐다. G-15는 계약 4-25 + 4개월 = 8-25 < 양도 9-18이라
+> `["deadline"]`로 바뀌고, `["region"]`은 소재지 코드가 없을 때만 나온다(G-17로 새로 고정).
+
 **회귀 단언**: G-1~G-16 전부에서 `suspended`·`basis`·`deadline`이 변경 전 함수 결과와 같다 — 구현 전 현행 함수로 기대값을 먼저 캡처한다(Pre-Do anchor).
 
 ## 5. 작업 순서
@@ -132,7 +135,7 @@ Q-1 (a) 채택 시 엔진 **결과 타입**은 바꾸지 않는다 — 함수 �
 | ID | 내용 | 상태 |
 |---|---|---|
 | V-1 | G-7·G-14 기한 계산값(민법 §161 주말 익일) | 실측 완료 — 둘 다 `2026-08-03`, `suspended:false`. G-9 기한 `2026-11-09`(절대기한), `suspended:true` |
-| V-2 | G-15 소재지 코드가 `transitionExemptionMonths` → `null`인지 | 실측 완료 — `null` |
+| V-2 | G-15 소재지 코드가 `transitionExemptionMonths` → `null`인지 | 실측 완료 — `null` (2026-12-26 SR1225-49 뒤 `4`) |
 | V-3 | `nh99-l25-carryover-preview.ui.test.tsx:28`이 `includes`로 판정 — 목록 추가 후에도 「unmet」 분류 유지되는지 | 실측 완료 — 구현 후 통과 |
 | V-4 | 기존 E2E `e2e/transfer-surcharge-transition.spec.ts` | 「미충족」 문구 미참조 — grep 실측 완료 |
 

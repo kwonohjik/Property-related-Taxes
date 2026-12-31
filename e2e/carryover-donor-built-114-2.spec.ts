@@ -3,7 +3,8 @@
  *
  * 계획서: docs/00-pm/carryover-donor-built-114-2.plan.md
  * 시드 수치는 엔진 anchor와 같다 — 증여자 신축 2022-01-10 · 증여 2024-05-01 · 양도 2026-03-01 · 양도가 10억 · 증여자 환산(취득시 2억/양도시 4억).
- *   · 비주택 건물 A 채택: 가산세 25,000,000 (환산 5억 × 5%)
+ *   · 건물(토지 제외) A 채택: 건물분만 — base 150,000,000 · 가산세 7,500,000 (증여자 취득 당시 토지분 1.4억 + 건물분 6천만 · 양도 당시 토지분 2.4억 + 건물분 1.6억)
+ *     계획서 docs/00-pm/donor-built-114-2-penalty-land-base.plan.md PR-2(사용자 결정 2026-12-24) — 종전 「비주택 건물: 환산 5억 전체 · 가산세 25,000,000」에서 바뀜
  *   · 일체 주택 A 채택: 건물분만 — base 187,500,000 · 가산세 9,375,000 (취득시 건물분 75,000,000 · 양도시 건물분 160,000,000 · 건물분 양도가액 400,000,000)
  *   · ②3호 B 채택: 가산세 0 + 중립 안내
  *
@@ -42,6 +43,15 @@ const HOUSING_INPUTS = {
   donorBuiltBuildingStdAtAcq: "60000000",
 };
 
+/** 「건물(토지 제외)」 신축의 건물분 입력(PR-2 · Q-4 a) — 토지분 1.4억 + 건물분 6천만 = 증여자 취득 당시 기준시가 2억 */
+const BUILDING_INPUTS = {
+  donorBuiltLandPricePerSqm: "1400000",
+  donorBuiltLandArea: "100",
+  donorBuiltBuildingStdAtAcq: "60000000",
+};
+/** 양도 당시 토지분 2.4억(㎡당 240만 × 100㎡) + 건물분 1.6억 — ③ 증여자 신축 카드 (나) 칸 */
+const BUILDING_TRANSFER_PARTS = { acquisitionArea: "100", transferArea: "100", standardPricePerSqmAtTransfer: "2400000", buildingStandardPriceAtTransfer: "160000000" };
+
 const asset = (kind: "housing" | "building", co: Over = {}, over: Over = {}): Over => ({
   ...makeDefaultAsset(1),
   ...DIRECT_RESIDENCE,
@@ -52,8 +62,8 @@ const asset = (kind: "housing" | "building", co: Over = {}, over: Over = {}): Ov
   acquisitionDate: "",
   actualSalePrice: "1000000000",
   saleSplitMode: "apportioned",
-  ...(kind === "housing" ? { landStandardPriceAtTransfer: "240000000", buildingStandardPriceAtTransfer: "160000000" } : {}),
-  carryover: { ...CARRYOVER, ...(kind === "housing" ? HOUSING_INPUTS : {}), ...co },
+  ...(kind === "housing" ? { landStandardPriceAtTransfer: "240000000", buildingStandardPriceAtTransfer: "160000000" } : BUILDING_TRANSFER_PARTS),
+  carryover: { ...CARRYOVER, ...(kind === "housing" ? HOUSING_INPUTS : BUILDING_INPUTS), ...co },
   ...over,
 });
 
@@ -118,14 +128,42 @@ test.describe("이월과세 × 증여자 신축·증축 §114조의2", () => {
     expect(await stmtText(page, "가산세액")).toContain("증여자 신축·증축 환산취득가액 가산세 9,375,000");
   });
 
-  test("DB-E2 비주택 건물 A 채택: 환산취득가액 전체가 기준액 · 가산세 25,000,000", async ({ page }) => {
+  // PR-2: 종전 「비주택 건물 — 환산취득가액 전체 500,000,000 · 가산세 25,000,000」 → 건물분 150,000,000 · 7,500,000
+  test("DB-E2 건물(토지 제외) A 채택: body 의 donorBuilt.housing · 건물분 기준 · 신고서 가산세 7,500,000", async ({ page }) => {
     test.setTimeout(180_000);
     await seedWizard(page, seed([asset("building", DONOR_BUILT_NEW)]));
     const body = (await calculate(page)) as Wire;
-    expect(body.carryoverTaxation?.donorBuilt).toEqual({ buildingType: "new", constructionDate: "2022-01-10" });
-    await expect(page.getByTestId("donor-built-penalty-card").first()).toContainText("가산세 기준액 = 증여자 환산취득가액 500,000,000 (건물)");
-    await expect(page.getByTestId("donor-built-penalty-line").first()).toHaveText("가산세 25,000,000 = 500,000,000 × 5%");
-    expect(num((await formRow(page, "가산세액"))[1])).toBe(25_000_000);
+    expect(body.carryoverTaxation?.donorBuilt).toEqual({
+      buildingType: "new",
+      constructionDate: "2022-01-10",
+      housing: {
+        landPricePerSqmAtAcquisition: 1_400_000,
+        landArea: 100,
+        buildingStdPriceAtAcquisition: 60_000_000,
+        landStdPriceAtTransfer: 240_000_000,
+        buildingStdPriceAtTransfer: 160_000_000,
+      },
+    });
+    const card = page.getByTestId("donor-built-penalty-card").first();
+    await expect(card).toContainText("건물분 환산취득가액 150,000,000 = 건물분 양도가액 400,000,000 ×");
+    await expect(card).not.toContainText("주택공시가격");
+    await expect(page.getByTestId("donor-built-penalty-line").first()).toHaveText("가산세 7,500,000 = 150,000,000 × 5%");
+    await expect(page.getByTestId("donor-built-notice").first()).toContainText("토지와 함께 같은 날 취득한 건물에서 부수토지를 가산세 기준에서 빼는 것");
+    expect(num((await formRow(page, "가산세액"))[1])).toBe(7_500_000);
+  });
+
+  test("DB-E8 건물(토지 제외) 입력 화면: 증여자 취득 당시 구분 칸·양도 당시 두 칸 각 1개 · ⑧ 합계 불일치는 건물 기준시가 칸으로 이동", async ({ page }) => {
+    test.setTimeout(180_000);
+    await seedWizard(page, seed([asset("building", { ...DONOR_BUILT_NEW, donorBuiltBuildingStdAtAcq: "70000000" })]));
+    await expandAssetSection(page, 3);
+    await expect(page.getByTestId("donor-built-building-note")).toBeVisible();
+    for (const key of ["carryover.donorBuiltLandPricePerSqm", "carryover.donorBuiltLandArea", "carryover.donorBuiltBuildingStdAtAcq", "standardPricePerSqmAtTransfer", "buildingStandardPriceAtTransfer"]) {
+      await expect(page.locator(`[data-field="${key}"]`), key).toHaveCount(1);
+    }
+    await page.getByRole("button", { name: "다음", exact: true }).click();
+    await expect
+      .poll(() => page.evaluate(() => !!(document.activeElement as HTMLElement | null)?.closest('[data-field="carryover.donorBuiltBuildingStdAtAcq"]')))
+      .toBe(true);
   });
 
   test("DB-E3 ②3호 B 채택: 가산세 없음 + 중립 안내 (「더했다」류 문구 없음)", async ({ page }) => {
@@ -162,8 +200,9 @@ test.describe("이월과세 × 증여자 신축·증축 §114조의2", () => {
     await dateScope.locator('input[type="text"][aria-label="일"]').first().fill(d);
     expect(await readStore(page)).toMatchObject({ donorBuilt: true, donorBuiltType: "new", donorBuiltDate: "2022-01-10" });
     const body = (await calculate(page)) as Wire;
-    expect(body.carryoverTaxation?.donorBuilt).toEqual({ buildingType: "new", constructionDate: "2022-01-10" });
-    await expect(page.getByTestId("donor-built-penalty-line").first()).toHaveText("가산세 25,000,000 = 500,000,000 × 5%");
+    // PR-2: 건물(토지 제외) 신축은 건물분 입력(시드 값)을 함께 싣고 건물분이 기준이다(종전 housing 없음 · 25,000,000)
+    expect(body.carryoverTaxation?.donorBuilt).toMatchObject({ buildingType: "new", constructionDate: "2022-01-10", housing: { buildingStdPriceAtAcquisition: 60_000_000 } });
+    await expect(page.getByTestId("donor-built-penalty-line").first()).toHaveText("가산세 7,500,000 = 150,000,000 × 5%");
   });
 
   test("DB-E5 ⑧ 차단: 토글 ON 인데 신축일이 비면 «다음» 이 막히고 그 칸으로 이동한다", async ({ page }) => {

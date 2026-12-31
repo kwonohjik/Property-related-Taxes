@@ -23,7 +23,8 @@
  * §164⑨은 *"법 §99①1호 가목부터 라목까지의 규정에 따른 가액**에서 차감**"*이므로
  * §164⑧ 환산이 **끝난 값**에서 보상액 차액을 뺀다. 그 계산은
  * `transfer-tax-expropriation-valuation.ts`가 `input.standardPriceAtTransfer`를 읽어 수행하므로
- * STEP 0.47이 그보다 앞서는 것으로 순서가 성립한다.
+ * STEP 0.47이 그보다 앞서는 것으로 순서가 성립한다. 1호 ㎡당 트랙(토지)은 총액을 읽지 않으므로
+ * 표지 `stdPriceAtTransferBySec164_8`을 함께 싣는다(V-18 — 종전에는 §164⑧ 값이 지워졌다).
  *
  * 순환 의존 방지: 이 파일은 `transfer-tax.ts`를 import하지 않는다.
  *
@@ -143,7 +144,7 @@ export function runSameAdjustmentPeriodStep(
       ` ÷ 조정월수 ${adjustmentMonths} = ${converted.value.toLocaleString("ko-KR")}`;
 
   return {
-    updatedInput: { ...input, standardPriceAtTransfer: converted.value },
+    updatedInput: { ...input, standardPriceAtTransfer: converted.value, stdPriceAtTransferBySec164_8: true },
     step: {
       label: `동일조정기간 양도당시 기준시가 환산 (§80①1호${clauseLabel})`,
       formula: formulaText,

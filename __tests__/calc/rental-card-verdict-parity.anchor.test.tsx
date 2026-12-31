@@ -61,7 +61,7 @@ function form(formOver: Record<string, unknown> = {}, assetOver: Record<string, 
     ...(roster
       ? {
           count: "2",
-          houses: [houseRow("rt", "2015-01-01", { region: "non_capital", regionCode: "4682025021", officialPrice: "250000000", isApartment: false, acquisitionOrigin: "general", isLongTermRental: true } as never)],
+          houses: [houseRow("rt", "2015-01-01", { region: "non_capital", regionCode: "4682025021", officialPrice: "250000000", isApartment: false, acquisitionOrigin: "general", isLongTermRental: true, rentalType: "A", rentalStartOfficialPrice: "250000000" } as never)],
         }
       : {}),
     assetOver: {
@@ -114,8 +114,8 @@ const CASES: [string, ReturnType<typeof form>, { exempt: boolean; text?: RegExp 
     { exempt: false }],
   ["M4 §154① 단서 3호 · 보유 1년 6개월 · 명부 임대 행", form({ provisoReason: "unavoidable" }, {}, true), { exempt: true, text: /보유기간 — §154① 단서 사유가 성립해 적용하지 않음/ }],
   // 리뷰 게이트 재현(2026-11-03) — 사유만 고르고 성립하지 않으면(1호 임차 거주 12개월 < 5년) 엔진은 과세 → 카드도 ✗. 성립(72개월)이면 ✓.
-  ["M4n 짝 · §154① 단서 1호 불성립(임차 거주 12개월) · 명부 임대 행", form({ provisoReason: "rental_5yr_residence", provisoRentalLeaseResidenceMonths: "12" }, {}, true), { exempt: false }],
-  ["M4p §154① 단서 1호 성립(임차 거주 72개월) · 명부 임대 행", form({ provisoReason: "rental_5yr_residence", provisoRentalLeaseResidenceMonths: "72" }, {}, true),
+  ["M4n 짝 · §154① 단서 1호 불성립(임차 거주 12개월) · 명부 임대 행", form({ provisoReason: "rental_5yr_residence", provisoRentalLeaseResidenceMonths: "12", provisoRentalLeaseStartDate: "2000-01-01" }, {}, true), { exempt: false }],
+  ["M4p §154① 단서 1호 성립(임차 거주 72개월) · 명부 임대 행", form({ provisoReason: "rental_5yr_residence", provisoRentalLeaseResidenceMonths: "72", provisoRentalLeaseStartDate: "2000-01-01" }, {}, true),
     { exempt: true, text: /보유기간 — §154① 단서 사유가 성립해 적용하지 않음/ }],
   ["D1 짝 · 매매 · 본인 거주 0 · 명부 임대 행", form({ ...LATER, residencePeriodMonths: "0" }, { ...NO_GIFT, acquisitionDate: "2021-01-04", residencePeriodMonthsAsset: "0" }, true), { exempt: false }],
   ["E3 짝 · §154⑩ 단독 · 보유 1년 9개월", form({ transferDate: "2020-03-01", filingDate: "2020-05-31", residencePeriodMonths: "13" },

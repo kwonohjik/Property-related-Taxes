@@ -5,27 +5,29 @@
  * 정책: [[feedback_browser_verify_with_playwright]]
  *
  *  OD-1: "기타"(토글 OFF=기본) 수증자 → §13①2호 비상속인 5년 배지 (며느리 케이스)
- *  OD-2: "기타"(토글 ON) 수증자 → §13①1호 상속인 10년 배지 (4순위 방계)
+ *  OD-2: "기타"(토글 ON) 수증자 · 선순위 없음 → §13①1호 상속인 10년 배지 (4순위 방계)
+ *  OD-2b: 같은 토글 ON이어도 배우자가 있으면 배우자 단독상속(민법 §1003①)이라 비상속인 5년 + 안내
  *  OD-3: 사전증여 편집 모달에 "증여가액" 요약 부재 (이슈 2)
  */
 
 import { test, expect, type Page } from "@playwright/test";
 import { addHeir, addLandAsset } from "./_helpers/tax-flow";
 
-/** Step0(배우자+기타) → 기타 토글 조작 → Step3 사전증여 → 기타 수증자 선택. 편집 모달 locator 반환 */
-async function gotoStep3WithOtherDonee(page: Page, asHeir: boolean) {
+/** Step0([배우자+]기타) → 기타 토글 조작 → Step3 사전증여 → 기타 수증자 선택. 편집 모달 locator 반환 */
+async function gotoStep3WithOtherDonee(page: Page, asHeir: boolean, withSpouse = true) {
   await page.goto("/calc/inheritance-tax");
   await page.getByLabel("연도").first().fill("2024");
   await page.getByLabel("월").first().fill("6");
   await page.getByLabel("일").first().fill("10");
 
-  await addHeir(page, "heir", "spouse");
+  if (withSpouse) await addHeir(page, "heir", "spouse");
   // 기타(며느리) — 모달 유지하여 "상속인 여부" 토글 조작
   await addHeir(page, "other", undefined, { keepModalOpen: true });
   const heirDialog = page.getByRole("dialog", { name: "상속인 편집" });
   const toggle = heirDialog.getByText("상속인 여부");
   await expect(toggle).toBeVisible(); // 기본 OFF(비상속인)
-  if (asHeir) await toggle.click(); // ON → 상속인
+  if (asHeir) await toggle.click(); // ON → 상속인(선순위가 없을 때)
+  await expect(heirDialog.getByText(/선순위 상속인.*상속인으로 계산하지 않습니다/)).toHaveCount(asHeir && withSpouse ? 1 : 0);
   await heirDialog.getByRole("button", { name: "닫기" }).click();
   await expect(heirDialog).toBeHidden();
 
@@ -43,8 +45,8 @@ async function gotoStep3WithOtherDonee(page: Page, asHeir: boolean) {
   await giftDialog.getByRole("textbox", { name: "월" }).fill("1");
   await giftDialog.getByRole("textbox", { name: "일" }).fill("1");
   await giftDialog.getByPlaceholder("금액 입력").first().fill("250000000");
-  // 수증자 옵션: [선택안함, 배우자, 기타] → 기타 = index 2
-  await giftDialog.getByTestId("gift-donee-select").selectOption({ index: 2 });
+  // 수증자 옵션: [선택안함, (배우자,) 기타] → 기타 = 마지막
+  await giftDialog.getByTestId("gift-donee-select").selectOption({ index: withSpouse ? 2 : 1 });
   return giftDialog;
 }
 
@@ -57,11 +59,19 @@ test.describe("기타 수증자 상속인 분류", () => {
     );
   });
 
-  test("OD-2: 기타(토글 ON) → 상속인 §13①1호 10년 배지", async ({ page }) => {
+  test("OD-2: 기타(토글 ON) · 선순위 없음 → 상속인 §13①1호 10년 배지", async ({ page }) => {
+    test.setTimeout(90_000);
+    const d = await gotoStep3WithOtherDonee(page, true, false);
+    await expect(d.getByTestId("gift-donee-summary")).toContainText(
+      "상속인 · §13①1호 10년 합산",
+    );
+  });
+
+  test("OD-2b: 기타(토글 ON) · 배우자 있음 → 비상속인 §13①2호 5년 배지", async ({ page }) => {
     test.setTimeout(90_000);
     const d = await gotoStep3WithOtherDonee(page, true);
     await expect(d.getByTestId("gift-donee-summary")).toContainText(
-      "상속인 · §13①1호 10년 합산",
+      "비상속인 · §13①2호 5년 합산",
     );
   });
 

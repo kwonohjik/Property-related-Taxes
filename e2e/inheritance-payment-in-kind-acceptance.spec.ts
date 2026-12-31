@@ -51,7 +51,7 @@ test("PIK-SEC-E2E-1: 수납가액 — 30% 이상 하락 + 사유 해당 → 79,2
 
   await page.getByRole("switch", { name: /유가증권 수납가액 계산/ }).click();
   await page.getByText("갑사 주식 (102,000주)").click();
-  const dateBox = page.getByTestId("pik-sec-application-date");
+  const dateBox = page.getByTestId("pik-application-date");
   await dateBox.getByLabel("연도").fill("2025");
   await dateBox.getByLabel("월").fill("3");
   await dateBox.getByLabel("일").fill("10");
@@ -109,7 +109,7 @@ test("PIK-SEC-E2E-2: 수납가액 — 상속개시 후 유상증자 2회(재산�
   await row1.getByLabel("신주 1주당 주금납입액").fill("10000");
   await page.getByTestId("pik-cc-current-shares").fill("214200");
 
-  const dateBox = page.getByTestId("pik-sec-application-date");
+  const dateBox = page.getByTestId("pik-application-date");
   await dateBox.getByLabel("연도").fill("2025");
   await dateBox.getByLabel("월").fill("3");
   await dateBox.getByLabel("일").fill("10");

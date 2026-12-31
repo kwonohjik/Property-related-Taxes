@@ -1,0 +1,60 @@
+import { vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { NextRequest } from "next/server";
+import { POST } from "@/app/api/calc/inheritance/route";
+import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
+import { buildFilingForm9Data, inheritanceForm9TotalPayable } from "@/lib/calc/filing-form-9-data";
+import { buildSummaryTable } from "@/lib/calc/heir-allocation-summary";
+import { buildAllocationNotices } from "@/lib/calc/heir-allocation-notices";
+import { inheritanceResidualWarnings } from "@/lib/calc/inheritance-result-warnings";
+
+export const W = (v: number | undefined | null) => (v === undefined || v === null ? "∅" : v.toLocaleString("en-US"));
+export async function route(input: any) {
+  const v8 = validateInheritanceTaxInput(input);
+  const res = await POST(new NextRequest("http://localhost/api/calc/inheritance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) }));
+  const j = await res.json();
+  return { v8, status: res.status, r: res.status === 200 ? j.result : undefined, err: res.status === 200 ? undefined : j };
+}
+export async function go(tag: string, input: any, opt: { form?: boolean; notices?: boolean; per?: boolean } = {}) {
+  const { v8, status, r, err } = await route(input);
+  if (!r) { console.log(`[${tag}] ⑧=${v8} status=${status} ${JSON.stringify(err).slice(0, 500)}`); return undefined as any; }
+  const c = r.creditDetail ?? {};
+  const per = Object.values(r.heirAllocationResult?.perHeir ?? {}) as any[];
+  const payers = per.filter((p) => p.isTaxPayer !== false);
+  console.log(`[${tag}] ⑧=${v8 ?? "통과"} 과세가액=${W(r.taxableEstateValue)} 과표=${W(r.taxBase)} 산출=${W(r.computedTax)} 할증=${W(r.generationSkipSurcharge)} 법인§28=${W(r.corporateExemption?.priorGiftCreditAmount ?? 0)} 유증면제=${W((r.corporateExemption?.amount ?? 0) - (r.corporateExemption?.priorGiftCreditAmount ?? 0))} §28=${W(c.giftTaxCredit)} 특례=${W(c.specialTreatmentCredit)} 비환급=${W(c.specialTreatmentNonRefundable)} §29=${W(c.foreignTaxCredit)} §30=${W(c.shortTermReinheritCredit)}(한도 ${W(c.shortTermReinheritDetail?.limit)}) §74=${W(r.culturalHeritageDeferredTax)} §69기준=${W(c.filingCreditBase)} §69=${W(c.filingCredit)} 결정=${W(r.finalTax)} Σ⑮=${W(payers.reduce((s, p) => s + p.finalTax, 0))} Σ⑭=${W(payers.reduce((s, p) => s + p.filingCredit, 0))}`);
+  if (opt.per) for (const p of per) console.log(`    · ${p.heirId} ⑥=${W(p.taxBaseShare)} ⑪=${W(p.computedTaxShare)} 할증=${W(p.generationSkipSurcharge)} ⑫c=${W(p.priorGiftCredit)} 안분=${W(p.otherCreditShare)} 유예몫=${W(p.culturalDeferralShare)} ⑬=${W(p.preFilingCreditTax)} ⑭=${W(p.filingCredit)} ⑮=${W(p.finalTax)} 유증면제=${W(p.corporateBequestExemption)}`);
+  if (opt.form !== false) {
+    const v = buildFilingForm9Data(r, input.heirs, input.deathDate).values;
+    console.log(`    별지9호 ㉕=${W(v["㉕"])} ㉗=${W(v["㉗"])} ㉘=${W(v["㉘"])} (㉚ ${W(v["㉚"])} ㉛ ${W(v["㉛"])} ㉜ ${W(v["㉜"])} ㉝ ${W(v["㉝"])} ㉞ ${W(v["㉞"])} ㉟ ${W(v["㉟"])}) ㊱=${W(v["㊱"])} ㊲=${W(v["㊲"])} ㊶=${W(v["㊶"])} | ㉕+㉖−㉗−㉘+㊱=${W(v["㉕"] - v["㉗"] - v["㉘"] + v["㊱"])} totalPayable=${W(inheritanceForm9TotalPayable(r))}`);
+  }
+  if (opt.notices !== false) {
+    for (const n of buildAllocationNotices(buildSummaryTable(r, input.heirs), r.finalTax)) console.log(`    고지[${n.key}] ${n.text}`);
+    for (const w of inheritanceResidualWarnings(r)) console.log(`    경고 ${w}`);
+  }
+  return r;
+}
+export function base(o: { death: string; heirs: any[]; items: any[]; gifts?: any[]; credit?: any; resident?: boolean; ded?: any; extra?: any; filed?: boolean }) {
+  const gifts = o.gifts ?? [];
+  return {
+    decedentType: o.resident === false ? "non_resident" : "resident", deathDate: o.death, estateItems: o.items,
+    funeralExpense: 0, funeralIncludesBongan: false, debts: 0, preGiftsWithin10Years: gifts, heirs: o.heirs,
+    deductionInput: { heirs: o.heirs, deathDate: o.death, ...(o.ded ?? {}) },
+    creditInput: { priorGifts: gifts, isFiledOnTime: o.filed ?? true, ...(o.credit ?? {}) }, ...(o.extra ?? {}),
+  } as any;
+}
+export const money = (id: string, v: number, alloc?: Record<string, number>, extra: any = {}) => ({ id, category: "cash", name: id, marketValue: v, ...extra, ...(alloc ? { heirAllocations: Object.entries(alloc).map(([heirId, amount]) => ({ heirId, amount })) } : {}) });
+export const land = (id: string, v: number, alloc?: Record<string, number>, extra: any = {}) => ({ id, category: "real_estate_land", name: id, marketValue: v, ...extra, ...(alloc ? { heirAllocations: Object.entries(alloc).map(([heirId, amount]) => ({ heirId, amount })) } : {}) });
+export const son = { id: "s", relation: "child", name: "아들", birthDate: "1968-05-05" };
+export const dau = { id: "d", relation: "child", name: "딸", birthDate: "1971-05-05" };
+export const gk = { id: "g", relation: "legatee", name: "손녀", birthDate: "1999-02-02", isHeir: false, isGenerationSkipBeneficiary: true };
+export const corp = { id: "co", relation: "corporate", name: "㈜갑", isForProfit: true, isHeir: false };
+export const dil = { id: "il", relation: "other", name: "사위", isHeir: false, birthDate: "1970-01-01" };
+export const D26 = "2026-05-01";
+export const corpGift = (amt: number, tax: number, date = "2023-09-01") => ({ giftDate: date, isHeir: false, beneficiaryType: "corporate", doneeId: "co", giftAmount: amt, giftTaxPaid: 0, corporateGiftComputedTax: tax });
+export const dilGift = (amt: number, tax: number, date = "2023-09-01") => ({ giftDate: date, isHeir: false, beneficiaryType: "legatee", doneeId: "il", doneeRelation: "other_relative", giftAmount: amt, giftTaxPaid: tax });
+export const startup = (amt: number, tax: number) => ({ giftDate: "2015-03-02", isHeir: true, doneeId: "s", giftAmount: amt, giftTaxPaid: tax, specialTreatmentType: "startup" });
+export const ST = (paid: number, prior = "2025-10-01") => ({ shortTermReinheritPriorDeathDate: prior, shortTermReinheritTaxPaid: paid, shortTermReinheritAssets: [{ name: "토지", priorValue: 3_000_000_000 }], shortTermReinheritPriorEstateValue: 3_000_000_000 });

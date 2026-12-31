@@ -26,6 +26,7 @@ import {
 } from "./transfer-tax";
 import { lossOffsetRateKey } from "./loss-offset-rate-key";
 import { splitPartsForLossOffset } from "./transfer-tax-split-part-seeds";
+import { splitPartKeyOf } from "./transfer-tax-split-part-key";
 import { rentalExcessPartDetail, rentalLaterLandPartDetail } from "./transfer-tax-rental-housing-nbl-split";
 import type { SplitGainResult } from "./types/transfer-split-gain.types";
 import type { AssetRecord } from "./transfer-tax-aggregate-helpers";
@@ -48,6 +49,8 @@ import {
   resolveOneHouseUnit,
   resolveUnitExcessShares,
   isUnitExcessSignMixed,
+  unitExcess915NotApplied,
+  UNIT_EXCESS_915_NOT_APPLIED_NOTICE,
   toHouseVerdict,
 } from "./transfer-tax-one-house-unit";
 import { highValueExcessRulingNoticeText } from "./transfer-tax-appurtenant-land";
@@ -65,6 +68,7 @@ import { ratesForTransferDate, type RatesByTransferDate } from "./transfer-tax-i
 import { separateLandCardReductionNotice } from "./transfer-reductions/new-housing-appurtenant-land-2x";
 import { incomeDeductionReducibleOf, incomeDeductionSourceIdOf, housingTaxReductionIdOf } from "./transfer-tax-aggregate-pickers";
 import { landOnlyRateInput } from "./land-only-owner-household";
+import { nblNetShareFields } from "./transfer-tax-lthd-nbl-part";
 import { lthdAfterSameRateParts, sameGbPieceKey, type SameRateGain } from "./lthd-same-piece";
 // transfer-tax-penalty 직접 호출 없음 — 자산별 가산세는 단건 엔진이 처리, aggregate는 합산만 수행.
 
@@ -209,7 +213,7 @@ export function buildAssetRecords(
     // NBL2611-V5-G1 — 파트별 장특이 갈린 자산은 «장특 차감 후» 비사업용 파트 몫을 그대로 싣는다(자산 `income`이 장특 차감 후 값이다 — 면적 비율로 다시 나누면 파트 소득이 어긋난다).
     const nblNetShare = result.nblPartLthd?.netShare;
     // 원시 플래그(정밀 판정 없음)로 부분 비사업용을 넣은 자산은 `nblOverrideBase`가 없다 — 그래도 몫은 싣는다(단건 STEP 7과 같은 입력).
-    const nblOverride = nblNetShare ? { ...nblOverrideBase, nonBusinessLandPartShare: nblNetShare } : nblOverrideBase;
+    const nblOverride = nblNetShare ? { ...nblOverrideBase, ...nblNetShareFields(nblNetShare) } : nblOverrideBase;
     /**
      * 배우자등 이월과세(§97의2) — **채택된 시나리오의 §104② 기산 사실**로 item을 교정.
      *
@@ -229,7 +233,8 @@ export function buildAssetRecords(
      *
      * ⚠️ 사실을 그대로 덮어쓸 뿐 「어느 세율군인가」를 넘기지 않는다(엔진 헬퍼는 사실만 받는다).
      */
-    const rateBasisOverride = result.carryoverTaxationDetail?.adoptedRateBasis;
+    // 토지·건물 파트 이월과세는 파트별 취득일·원인을 `splitDetail`에 싣는다(자산 단위와 상호배제) — 안 덮으면 증여일로 단기세율이 붙는다.
+    const rateBasisOverride = result.carryoverTaxationDetail?.adoptedRateBasis ?? result.splitDetail?.carryoverRateBasis;
     /**
      * 토지만 본인 — 단건 STEP 7과 같은 세율 판정 입력(`landOnlyRateInput`)을 따른다: 같은 세대는 `max(토지, 주택)`(토지가 나중일 때만 토지 취득일 —
      * 계획서 `land-only-lthd-rate-basis.plan.md` Q-2 a), 다른 세대는 토지 취득일 + 비주택 세율(Q-3 a · 서면법규과-944).
@@ -328,6 +333,9 @@ export function buildAssetRecords(
         if (!warnings.includes(loss)) warnings.push(loss);
       }
     }
+    // SR1225-139 — 반대 경우: 몫을 주지 못한 것이 주택 카드에 토지 · 건물 구분이 없어서다(세액 그대로 · 고지만).
+    if (unitExcess915NotApplied(unitItems, unit, perAsset.map((pa) => pa.result), shares) && !warnings.includes(UNIT_EXCESS_915_NOT_APPLIED_NOTICE))
+      warnings.push(UNIT_EXCESS_915_NOT_APPLIED_NOTICE);
     if (isUnitExcessSignMixed(unitItems, unit, perAsset.map((pa) => pa.result))) {
       const mixed =
         "고가주택 단위의 부수토지에 양도차익과 양도차손이 섞여 있어, 기획재정부 재산세제과-915(2011.10.27.) 회신 방식의 «전체 부수토지»에는 " +
@@ -357,6 +365,7 @@ export function buildAssetRecords(
       ...resolveRateFacts(pa, parseRatesFromMap(pa.rates)),
       propertyType: pa.correctedItem.propertyType,
       propertyId: pa.item.propertyId,
+      transferDate: pa.correctedSingleInput.transferDate, // SR1225-30
     }),
   }));
 
@@ -416,17 +425,21 @@ function lossPartsOf(
     parseRatesFromMap(pa.rates),
     pa.result.multiHouseSurchargeEvaluation,
     income,
+    pa.result.parcelRateParts,
   );
   if (!parts || parts.reduce((s, p) => s + p.income, 0) !== income) return undefined;
   return parts.map((p) => ({
-    kind: p.kind,
+    // 필지별 파트는 이름(「필지 1」)이 종류를 대신한다 — 통산 표가 그대로 보인다.
+    kind: p.label ?? p.kind,
+    ...(p.label ? { key: splitPartKeyOf(p) } : {}),
     income: p.income,
     rateKey: lossOffsetRateKey({
       rateClause: p.rateClause,
       appliedRate: p.appliedRate,
       propertyType: p.propertyType,
-      propertyId: `${pa.item.propertyId}#${p.kind}`,
+      propertyId: `${pa.item.propertyId}#${splitPartKeyOf(p)}`,
       surchargeReliefRate: p.surchargeReliefRate,
+      transferDate: pa.correctedSingleInput.transferDate, // SR1225-30
     }),
   }));
 }

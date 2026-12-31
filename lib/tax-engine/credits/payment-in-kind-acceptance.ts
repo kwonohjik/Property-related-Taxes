@@ -189,14 +189,16 @@ export function calcSecuritiesAcceptance(
     }
   }
 
-  // 물납할 주식 수 = 신청세액 ÷ 1주당 수납가액(= 수납가액 ÷ 주식 수), 1주 미만 버림, 보유 주식 수 상한
+  // 이 종목으로 낼 세액 — 비상장주식이면 §73④ 한도까지
+  const payableTax = Math.min(requestedTax, input.payableByStock ?? requestedTax);
+  // 물납할 주식 수 = 이 종목으로 낼 세액 ÷ 1주당 수납가액(= 수납가액 ÷ 주식 수), 1주 미만 버림, 보유 주식 수 상한
   const sharesToPay =
     acceptanceTotalValue > 0
-      ? Math.min(effShares, safeMultiplyThenDivide(requestedTax, effShares, acceptanceTotalValue))
+      ? Math.min(effShares, safeMultiplyThenDivide(payableTax, effShares, acceptanceTotalValue))
       : 0;
   const paidValue =
     effShares > 0 ? safeMultiplyThenDivide(acceptanceTotalValue, sharesToPay, effShares) : 0;
-  const remainingTax = Math.max(0, requestedTax - paidValue);
+  const remainingTax = Math.max(0, payableTax - paidValue);
 
   if (remainingTax > 0) {
     warnings.push(

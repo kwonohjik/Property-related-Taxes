@@ -1,0 +1,27 @@
+import { describe, it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { route, bodyOf, cells, dump, KID, landOf, depositOf, f } from "./_rf";
+import { calcInstallmentSchedule } from "@/lib/tax-engine/credits/installment-schedule";
+import { parseISO } from "@/lib/tax-engine/utc-date";
+const D = "2026-05-12";
+describe("clean samples", () => {
+  it("저당 금융채무 → 한도②", async () => {
+    for (const [tag, extra] of [
+      ["저당 3억 금융회사", { mortgageAmount: 3e8, deductSecuredClaimAsDebt: true, securedClaimIsFinancialDebt: true }],
+      ["저당 3억 금융회사 아님", { mortgageAmount: 3e8, deductSecuredClaimAsDebt: true, securedClaimIsFinancialDebt: false }],
+    ] as const) {
+      const items = [landOf("t", 4e9, "k", extra as never), depositOf("d", 4e8)];
+      try { const r = await route(bodyOf(D, items)); dump(tag, r, cells(r, items, [KID], D, { pik: true })); console.log("   collateral", JSON.stringify(r.collateralDebtDetail)); } catch (e) { console.log(tag, "ERR", (e as Error).message); }
+    }
+  });
+  it("연부연납 회분 1천만원 단서·경계", () => {
+    for (const [t, y] of [[20_000_000, 5], [20_000_001, 5], [20_000_019, 1], [20_000_020, 1], [23_000_000, 5], [30_000_001, 5], [30_000_030, 5], [66_000_000, 10], [580_060_000, 4]] as const) {
+      const s = calcInstallmentSchedule({ finalTax: t, eventDate: parseISO(D), filingDeadline: parseISO("2026-11-30"), requestedYears: y, today: parseISO("2026-12-25") } as never);
+      console.log(`  세액 ${f(t)} 희망 ${y}년 → eligible ${s.eligible} 적용 ${s.appliedYears}년 단축 ${s.autoShortened} 회분 [${s.rows.map((r) => f(r.principal)).join(", ")}] 가산 [${s.rows.map((r) => f(r.surcharge)).join(", ")}] 합 ${f(s.totalPrincipal)} 사유 ${s.unsupportedReason ?? ""} notes ${JSON.stringify(s.notes.filter((n) => /1천만|단축|줄/.test(n)))}`);
+    }
+  });
+});

@@ -1,0 +1,91 @@
+import { describe, it, vi, afterEach } from "vitest";
+import { render, cleanup } from "@testing-library/react";
+import { isValidElement, type ReactElement, type ReactNode } from "react";
+import { NextRequest } from "next/server";
+
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+vi.mock("@/lib/pdf/generate-result-pdf", () => ({ generateResultPdf: vi.fn(async () => {}) }));
+vi.mock("next/dynamic", () => ({ default: () => () => null }));
+
+import { POST } from "@/app/api/calc/inheritance/route";
+import { InheritanceTaxResultView } from "@/components/calc/results/InheritanceTaxResultView";
+import { FilingForm9PdfPage } from "@/lib/pdf/InheritanceFilingForm9PdfDocument";
+import { buildFilingForm9Data } from "@/lib/calc/filing-form-9-data";
+import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
+import { buildFilingPenaltyInput } from "@/lib/calc/inheritance-gift-filing-penalty-input";
+import { getInheritanceFilingDueDates } from "@/lib/calc/inheritance-gift-filing-deadline";
+import { resolveInheritanceFilingStatus, INITIAL_FORM } from "@/components/calc/inheritance/shared";
+
+afterEach(cleanup);
+function collectText(node: ReactNode, acc: string[] = []): string[] {
+  if (node == null || typeof node === "boolean") return acc;
+  if (typeof node === "string" || typeof node === "number") { acc.push(String(node)); return acc; }
+  if (Array.isArray(node)) { node.forEach((n) => collectText(n, acc)); return acc; }
+  if (isValidElement(node)) {
+    const el = node as ReactElement<{ children?: ReactNode }>;
+    if (typeof el.type === "function") return collectText((el.type as (p: unknown) => ReactNode)(el.props), acc);
+    collectText(el.props.children, acc);
+  }
+  return acc;
+}
+
+const SP = { id: "sp", relation: "spouse", name: "배우자김", residentNumber: "500101-2000000", birthDate: "1950-01-01" };
+const C1 = { id: "c1", relation: "child", name: "자녀일", residentNumber: "800101-1000000", birthDate: "1980-01-01" };
+const LEG = { id: "lg", relation: "legatee", name: "수유자박", legateeKinship: "none", residentNumber: "700101-1000000", birthDate: "1970-01-01" };
+
+type Over = { deathDate?: string; decedentType?: "resident" | "non_resident"; form?: Record<string, unknown>; heirs?: unknown[]; alloc?: [string, number][] };
+async function go(name: string, o: Over) {
+  const deathDate = o.deathDate ?? "2026-03-05";
+  const decedentType = o.decedentType ?? "resident";
+  const form = { ...INITIAL_FORM, deathDate, decedentType, ...(o.form ?? {}) };
+  const heirs = o.heirs ?? [SP, C1];
+  const alloc = o.alloc ?? [["sp", 3e9], ["c1", 2e9]];
+  const estateItems = [{ id: "e1", category: "cash", name: "현금", marketValue: alloc.reduce((a, [, b]) => a + b, 0), heirAllocations: alloc.map(([heirId, amount]) => ({ heirId, amount })) }];
+  const status = resolveInheritanceFilingStatus(form as never);
+  const body = {
+    decedentType, deathDate, estateItems, funeralExpense: 0, funeralIncludesBongan: false, debts: 0,
+    preGiftsWithin10Years: [], heirs, deductionInput: { heirs, isUnfiled: form.isUnfiled || undefined }, creditInput: { isFiledOnTime: form.isFiledOnTime, priorGifts: [] },
+    ...buildFilingPenaltyInput(status, form as never, getInheritanceFilingDueDates(deathDate, decedentType).filing || undefined),
+  };
+  const v = validateInheritanceTaxInput(body as never);
+  const res = await POST(new NextRequest("http://localhost/api/calc/inheritance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
+  const json = await res.json();
+  console.log(`\n===== [${name}] 신고상태=${status} ⑧=${v ?? "통과"} route=${res.status}`);
+  if (res.status !== 200) { console.log(JSON.stringify(json).slice(0, 500)); return; }
+  const result = json.result;
+  const { container, queryByTestId, queryByLabelText } = render(
+    <InheritanceTaxResultView result={result} onReset={() => {}} onBack={() => {}} heirs={heirs as never} estateItems={estateItems as never} deathDate={deathDate} decedentType={decedentType} decedentName="홍피상" decedentResidentNumber="400101-1000000" />,
+  );
+  const sec = queryByTestId("ff9-cover-section");
+  console.log("별지9호 화면 섹션:", !!sec, "/ 선택출력 항목:", !!queryByLabelText("별지 제9호서식 (앞쪽)"), "/ finalTax", result.finalTax, "result.decedentType", result.decedentType);
+  if (!sec) return;
+  console.log("머리:", sec.querySelector("header")?.textContent);
+  for (const c of ["①", "②", "⑤", "⑦", "⑩", "⑫", "⑬", "㊴", "㊵", "㊶", "㊷", "㊸", "㊹", "㊺"]) console.log(`  ${c}`, queryByTestId(`ff9-${c}`)?.textContent);
+  console.log("표 머리(좌/우):", [...sec.querySelectorAll("thead tr")].map((t) => [...t.querySelectorAll("th")].map((x) => x.textContent).join("|")).join(" // "));
+  console.log("서명란:", [...sec.querySelectorAll("p.text-right")].map((p) => JSON.stringify(p.textContent)).join(" / "));
+  console.log("주석:", queryByTestId("ff9-filing-annotations")?.textContent);
+  const d = buildFilingForm9Data(result, heirs as never, deathDate, "홍피상", "400101-1000000");
+  const pdf = collectText(<FilingForm9PdfPage data={d} />);
+  const t = pdf.join("|");
+  console.log("PDF 머리:", pdf.slice(0, 3).join(" | "), "\nPDF ⑩:", pdf[pdf.findIndex((x) => x.startsWith("⑩")) + 1], "\nPDF 서명:", pdf.filter((x, i) => x.includes("(서명 또는 인)") || /^\d{4}-\d\d-\d\d/.test(x) && i > 60));
+  const face = sec.textContent ?? "";
+  for (const k of ["관리번호", "수수료 없음", "납부ㆍ신청 일자", "납부·신청 일자", "(자 택)", "(휴대전화)", "(사무실)", "피상속인의 (", "신청인 (서명", "년 월 일", "신청(신고)인 제출서류", "세무서장 귀하"]) {
+    const n = (s: string) => s.split(k).length - 1;
+    console.log(`   문구 「${k}」 화면서식=${n(face)} PDF=${n(t)}`);
+  }
+  void container;
+}
+
+describe("서식 앞쪽", () => {
+  it("R0 기한내·거주자", async () => { await go("R0", {}); });
+  it("R1 비거주자", async () => { await go("R1", { decedentType: "non_resident" }); });
+  it("R2 기한후신고 2026-11-20", async () => { await go("R2", { form: { isFiledOnTime: false, lateFilingDate: "2026-11-20" } }); });
+  it("R3 과소신고(당초 신고세액 1억)", async () => { await go("R3", { form: { isUnderReported: true, originalFiledTax: "100,000,000" } }); });
+  it("R4 무신고", async () => { await go("R4", { form: { isFiledOnTime: false, isUnfiled: true } }); });
+  it("R5 기한이 토요일(4월 개시)", async () => { await go("R5", { deathDate: "2026-04-10" }); });
+  it("R6 수유자만", async () => { await go("R6", { heirs: [LEG], alloc: [["lg", 5e9]] }); });
+});

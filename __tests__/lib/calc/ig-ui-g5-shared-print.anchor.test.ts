@@ -78,7 +78,7 @@ const read = (p: string) => readFileSync(p, "utf-8");
 
 describe("IG-071 · IG-148 — 접힘이 언마운트가 아니다 (소스 구조)", () => {
   it("S-8: 재산 평가 내역 — `{showValuation && (` 대신 hidden print:block", () => {
-    const src = read("components/calc/results/InheritanceTaxResultView.tsx");
+    const src = read("components/calc/results/inheritance/InheritanceValuationDetailCard.tsx");
     expect(src).not.toMatch(/\{showValuation && \(/);
     expect(src).toMatch(/showValuation \? "" : "hidden print:block"/);
   });

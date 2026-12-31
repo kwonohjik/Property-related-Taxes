@@ -1,0 +1,38 @@
+// @vitest-environment jsdom
+import { it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true),
+}));
+import { createElement, useState } from "react";
+import { render, screen, fireEvent, cleanup } from "@testing-library/react";
+import { Step4 } from "@/components/calc/inheritance/Step4Deductions";
+import { INITIAL_FORM, resolveInheritanceFilingStatus } from "@/components/calc/inheritance/shared";
+import type { FormState } from "@/components/calc/inheritance/shared";
+import { validateLatePaymentFields } from "@/lib/calc/inheritance-gift-filing-penalty-input";
+import { body, run } from "./_h";
+const S = { value: 0, reason: "", breakdown: [], isApplicable: false };
+const AUTOS = { spouse: S, netFin: S, cohabit: { ...S, securedDebt: 0 }, farming: S, legatee: S };
+let cur: FormState;
+function Harness({ init }: { init: Partial<FormState> }) {
+  const [form, setForm] = useState<FormState>({ ...INITIAL_FORM, ...init } as FormState);
+  cur = form;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return createElement(Step4 as any, { form, set: (d: Partial<FormState>) => setForm((f) => ({ ...f, ...d })), autos: AUTOS });
+}
+const pick = (f: FormState) => ({ st: resolveInheritanceFilingStatus(f), late: f.applyLatePaymentPenalty, unpaid: f.unpaidTax, dl: f.paymentDeadline, pay: f.actualPaymentDate, rev: f.paidOnTimeThenRevalued, under: f.isUnderReported, excl: f.underReportExclusion, reason: f.penaltyReason });
+it("신고 상태 전환 뒤 남는 값", async () => {
+  render(createElement(Harness, { init: { deathDate: "2024-03-15", applyLatePaymentPenalty: true, unpaidTax: "838000000", paymentDeadline: "2024-09-30", actualPaymentDate: "2025-09-30" } }));
+  console.log("1 정기신고", pick(cur));
+  fireEvent.click(screen.getByText("기한 내 신고·납부 후 평가로 경정"));
+  console.log("2 6호 칩 켬", pick(cur), "칩 보임", !!screen.queryByText("기한 내 신고·납부 후 평가로 경정"));
+  for (const [label, st, fp] of [["무신고", "none", {}], ["기한후신고 (국세기본법 §45의3)", "late", { lateFilingDate: "2025-09-30" }]] as const) {
+    fireEvent.click(screen.getByText(label));
+    console.log("3 전환", label, pick(cur), "칩 보임", !!screen.queryByText("기한 내 신고·납부 후 평가로 경정"), "폼 검증", validateLatePaymentFields(cur));
+    for (const rev of [cur.paidOnTimeThenRevalued, false]) {
+      const x = await run(body({ deathDate: "2024-03-15", status: st, fp: { ...cur, ...fp, paidOnTimeThenRevalued: rev } as never }));
+      console.log("   rev=", rev, x.status, x.v, "결정", x.r?.finalTax, "신고불성실", x.r?.underreportPenalty, "납부지연", x.r?.latePaymentPenalty, x.r?.latePaymentPenaltyDetail?.exclusionApplied, "일수", x.r?.latePaymentPenaltyDetail?.elapsedDays, "총", x.r?.totalPayableWithPenalty);
+    }
+  }
+  cleanup();
+});

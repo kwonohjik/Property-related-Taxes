@@ -1,8 +1,18 @@
 /**
  * 증여세 사전증여 §47② 합산 결과 타입 — `gift-prior-aggregation.ts`에서 분리(파일 크기 정책, 2026-12-22). 그쪽이 같은 이름으로 다시 내보낸다.
  */
+import type { FarmlandRoundCreditBasis } from "../gift-prior-round-rules";
 import type { CalculationStep } from "./inheritance-gift.types";
 import type { PriorGift } from "./inheritance-prior-gift.types";
+
+/** 회차 하나의 ⑦과 그 회차 납부세액공제 — 순세액 = 산출세액 − 납부세액공제(재산세과-602) */
+export interface RoundNetTax {
+  giftDate: string;
+  computedTax: number;
+  priorTaxCredit: number;
+  /** 그 날 회차에 이번 증여일 전 사망한 증여자의 같은 날 증여가 있다 — 순세액은 netTax(생존분 가액 / 합산 가액) */
+  share?: { living: number; total: number; netTax: number };
+}
 
 /**
  * farmland_partial: 탈락 회차에 §71 감면 농지(㉯ < 가액) — 계산 미지원(`dropoutPremiseBroken`).
@@ -65,14 +75,47 @@ export interface PriorAggregationResult {
   nestedChainRoundDates?: string[];
   /**
    * 가장 최근 합산 회차의 §47② 1천만 임계를 입력 행만으로 정할 수 없고(그 회차 합산기간 안 앞 행 가액 합 < 1천만) 그 판정이 세액에
-   * 닿는 경우(탈락 후보 ⑦ > 0 · 사망 안분 후보) 그 회차 증여일 — 「그 회차 증여세 과세가액」 칸 노출·⑧·⑫ 요구. 값이 있으면 그 값으로 판정한다.
+   * 닿는 경우(탈락 후보 ⑦ > 0 · 사망 안분 후보 · 함께 가산하는 앞 회차 ⑦ > 0) 그 회차 증여일 — 「그 회차 증여세 과세가액」 칸 노출·⑧·⑫ 요구. 값이 있으면 그 값으로 판정한다.
    */
   roundThresholdValueDate?: string;
+  /**
+   * 같은 이유로 「그 회차 증여세 과세가액」이 필요한 나머지 회차 — 만료 회차 대신 쓰는 회차 · 탈락 회차(그 회차가 더 이른 탈락 회차를
+   * 합산했는지). 값이 있어도 판정에 쓰므로 계속 싣는다.
+   */
+  extraThresholdValueDates?: string[];
+  /** 위 두 필드의 회차 가운데 과세가액을 쓸 수 없는 회차(`roundTaxableValueProblem`) — 있으면 ⑭가 확정되지 않았다(⑧·⑫ 차단) */
+  undecidedRoundDates?: string[];
+  /**
+   * 뒤 회차가 §47② 1천만원 미달로 합산하지 않은 앞 회차(`gift-prior-separate-rounds.ts`)가 있을 때만 싣는다.
+   *   - added: 이번에 가산하는 앞 회차. ⑭ = 가장 최근 회차 ⑦ + Σ(⑦ − 그 회차 납부세액공제), §58② 분자에 taxBase를 더한다.
+   *   - dropped: 탈락 회차가 합산하지 않은 더 이른 탈락 회차. ⑭에서 뺄 금액 = 탈락 회차 ⑦ + netTax.
+   *   - creditRounds: 결과 카드용 — 공제한 회차별 내역(가장 최근 회차 포함, 증여일 오름차순). added가 있을 때만.
+   */
+  separateRounds?: {
+    added: { netTax: number; taxBase: number };
+    dropped: { netTax: number; taxBase: number };
+    creditRounds?: RoundNetTax[];
+  };
+  /** 사망 증여자분을 나눠야 하는데 그 회차에 §71 감면 농지가 있는 증여일 — ⑧·⑫ 차단 */
+  deceasedShareFarmlandDates?: string[];
+  /** 뺄셈·602 합계가 앞 회차 ⑦을 사망 증여자분 비율로 나눈 증여일 — 이력 불러오기(저장분 검사 · 상속세 직접 입력) */
+  deceasedShareRoundDates?: string[];
+  /** 직전 회차 전에 사망한 증여자의 행만 있어 뺄셈에서 제외한 증여일 — 이력 저장분 검사 */
+  deceasedOmittedRoundDates?: string[];
+  /** 뺄셈에서 빼는 탈락 회차 ⑦의 생존분 */
+  droppedRoundShare?: { living: number; total: number; netTax: number };
+  /** 탈락 회차 ⑤에 든 가액 중 가장 최근 회차가 합산하지 않은 것 — 그 회차 전 사망 증여자분 · 그 회차 합산기간 밖 */
+  droppedRoundNotInLatest?: { deceased: number; outsideWindow: number };
+  /** 따로 과세된 회차 중 「그 회차 납부세액공제」 칸을 여는 증여일(⑦ > 0) */
+  separateRoundCreditDates?: string[];
+  /** 위 칸이 비었거나 같은 날 행끼리 다르거나 ⑦보다 크다 — ⑧·⑫ 차단 */
+  separateRoundCreditMissing?: boolean;
   /** 위 경우 「그 회차 납부세액공제」가 다 맞게 들어왔으면 회차별 내역 — marginalPriorComputedTax = Σ(⑦ − 납부세액공제) */
-  nestedChainRoundNetTaxes?: { giftDate: string; computedTax: number; priorTaxCredit: number }[];
+  nestedChainRoundNetTaxes?: RoundNetTax[];
   /**
    * drop-out(사망 합산제외 없음) 시 §58② 「가산한 증여재산의 과세표준」(법규과-2208 을설) — 금번 ⑤ 상한 전 값.
-   * = 직전 회차 ⑤ − max(0, 탈락 행 가액 합 − 직전 회차 공제). `resolveEffectivePriorAggregation`이 min(금번 ⑤, max(0, ·)).
+   * 가산 행에 공제가 적용되지 않았으면 `dropoutUnappliedDeductionCap` 안분이 대신한다.
+   * = 가산 가액 합 − 가산 행에 적용된 직전 회차 공제. `resolveEffectivePriorAggregation`이 min(금번 ⑤, max(0, ·)).
    * 해당 없으면 undefined.
    */
   dropoutPriorAddedTaxBase?: number;
@@ -83,10 +126,16 @@ export interface PriorAggregationResult {
    */
   dropoutPriorRoundDeduction?: number;
   /**
+   * drop-out에서 가산 행에 증여재산공제가 적용되지 않은 경우만 — 금번 공제 안분액의 상한(= 직전 회차 공제, 상속증여세과-366).
+   * 있으면 §58② 분자 = 가산 가액 합 − min(이 값, 금번 공제 × 가산 가액 / (가산 가액 + 금번 가액))(서일46014-10913 후단).
+   */
+  dropoutUnappliedDeductionCap?: number;
+  /**
    * drop-out 시 가산재산 산출세액 ⑭ = matched[0].computedTax − 탈락한 직전 사전증여 computedTax.
    * 직전회차 전체값(totalComputedTax)이 아닌 그 회차의 순증 산출세액 (§58 ⑭ 정합).
    * 겹쳐 쌓이지 않는 합산이면 Σ(합산 회차 ⑦ − 그 회차 납부세액공제)(재산세과-602 — `nestedChainRoundNetTaxes`).
-   * drop-out 없으면 totalComputedTax와 동일.
+   * 뒤 회차가 합산하지 않은 앞 회차가 있으면 그 세액을 더하거나(가산 회차) 뺀다(탈락 회차) — `separateRounds`.
+   * 둘 다 없으면 totalComputedTax와 동일.
    */
   marginalPriorComputedTax: number;
   /**
@@ -96,16 +145,17 @@ export interface PriorAggregationResult {
    */
   priorRoundHadDeceasedExclusion: boolean;
   /**
-   * 사망 안분 시 가산재산 산출세액 ⑧ = 직전회차 ⑦ × 생존(모)분 가액 / (생존분 + 사망제외분) gross.
+   * 사망 안분 시 가산재산 산출세액 ⑧ = 직전회차 ⑦ × 그 회차에 합산된 생존분 가액 / 그 회차에 합산된 부·모 가액 전부.
+   * 그 회차가 합산하지 않은 앞 회차가 있으면 그 순세액(`separateRounds.added.netTax`)을 더한다.
    * 사망 제외 없으면 totalComputedTax와 동일.
    */
   deceasedMarginalComputedTax: number;
-  /** 사망 안분 분자 = 생존 증여자(모)분 증여재산가액 (결과 echo). */
+  /** 사망 안분 분자 = 그 회차에 합산된 생존 증여자(모)분 증여재산가액 전부 (결과 echo). */
   deceasedSurvivingPriorAmount: number;
-  /** 사망 안분 분모 = 부·모 합산 증여재산가액(gross) (결과 echo). */
+  /** 사망 안분 분모 = 그 회차에 합산된 부·모 증여재산가액 (사망분·합산기간이 지난 생존분 포함, 결과 echo). */
   deceasedAggregationDenominator: number;
   /**
-   * 가장 최근 합산 회차의 ⑤ = giftTaxBase (§58·§57 한도 산식 분자).
+   * 가장 최근 합산 회차의 ⑤ = giftTaxBase (§58·§57 한도 산식 분자 — 합산하지 않은 앞 회차 몫은 `separateRounds.added.taxBase`).
    * 합산 대상 없으면 0.
    */
   priorAddedTaxBase: number;
@@ -145,6 +195,13 @@ export interface PriorAggregationResult {
    * 합산에도 §53 후단 10년 공제 한도에도 들어가지 않는다 (법률 제5582호 부칙 ④는 §53①의 합산기간도 포함).
    */
   fiveYearExpired: PriorGift[];
+  /**
+   * 조특법 §71 전액 감면 농지(과세부분 ㉯ 0)라 합산에서 빠진 회차 (echo). 그 회차에서 새로 공제받은 증여재산공제는
+   * §53 후단 10년 한도에 들어가므로 ⑧이 「10년 내 기사용 공제」를 요구한다.
+   */
+  fullyReducedFarmlandPriorGifts: PriorGift[];
+  /** 가장 최근 회차가 §71 감면 농지 회차라 §58의 ⑤·⑦에서 감면분을 뺀 경우 (echo) */
+  farmlandRoundBasis?: FarmlandRoundCreditBasis;
   breakdown: CalculationStep[];
   /** 다른 그룹 priorGifts 무시 안내 등 */
   warnings: string[];

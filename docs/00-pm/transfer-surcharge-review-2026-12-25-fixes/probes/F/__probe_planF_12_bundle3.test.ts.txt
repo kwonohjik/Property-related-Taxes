@@ -1,0 +1,26 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => { const a = await o<typeof import("@/lib/db/tax-rates")>(); return { ...a, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => a.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<typeof import("@/lib/api/rate-limit")>()), checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { writeFileSync } from "node:fs";
+import { APT, LAND, G, OUT, form, run, type J } from "./__probe_planF_lib";
+it("묶음 — 토지 출자 단독 · 위기취득 재개발 APT", async () => {
+  const out: string[] = [];
+  const land = (a0: J) => ({ ...a0, assetKind: "land", acquisitionDate: "2014-01-01", fixedAcquisitionPrice: "50000000", actualSalePrice: "100000000", acquisitionArea: "100", transferArea: "100", landNature: "standalone", standardPricePerSqmAtTransfer: "500000", standardPriceAtTransfer: "", addressJibun: "서울특별시 강남구 역삼동 9", regionCode: G });
+  const mk = (first: J, price: number, n: number, over: J = {}) => {
+    const f = form("2026-07-01", {}, n, { contractTotalPrice: String(price + 100000000), filingDate: "2026-07-31", ...over }) as J;
+    const a0 = f.assets[0];
+    f.assets = [{ ...a0, ...first, actualSalePrice: String(price) }, land(a0)].map((a, i) => ({ ...a, assetId: `A${i + 1}` }));
+    return f;
+  };
+  const ro = { redevSettlementDirection: "receive", redevSettlementAmount: "200000000", redevReceiveOnlyMode: "yes", redevSettlementSaleDate: "2026-06-02" };
+  for (const [n, f] of [
+    ["토지출자 단독+토지 2주택", mk({ ...LAND, ...ro }, 200000000, 1)],
+    ["토지출자 단독+토지 1주택", mk({ ...LAND, ...ro }, 200000000, 0)],
+    ["완공APT 종전2010-04-15 3주택+토지", mk({ ...APT, acquisitionDate: "2010-04-15" }, 1500000000, 2)],
+    ["일반주택 2010-04-15 3주택+토지", mk({ acquisitionDate: "2010-04-15", fixedAcquisitionPrice: "400000000", acquisitionCause: "purchase" }, 1500000000, 2)],
+  ] as [string, J][]) {
+    const o = await run(f); const g = o.j?.data?.aggregated ?? o.r;
+    out.push(`## ${n} st${o.status} 산출${g?.calculatedTax} 총${g?.totalTax} 방식${g?.comparedTaxApplied} ${o.err ?? ""} iss=${JSON.stringify(o.iss)} props=${JSON.stringify((g?.properties ?? []).map((p: J) => ({ g: p.transferGain, l: p.longTermHoldingDeduction, r: p.appliedRate, s: p.surchargeRate, grp: p.rateGroup, ex: p.rateSurchargeStatutoryExcluded })))} groups=${JSON.stringify(g?.groupTaxes ?? g?.groups ?? null)?.slice(0, 500)}`);
+  }
+  writeFileSync(`${OUT}/12.txt`, out.join("\n"));
+}, 60000);

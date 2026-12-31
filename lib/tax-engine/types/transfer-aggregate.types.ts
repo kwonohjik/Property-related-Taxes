@@ -221,6 +221,8 @@ export interface PerPropertyBreakdown
    * 소득세법 §91② 범위 밖 고지(`shouldShowFalseContractPriceNotice`)가 「비과세 또는 감면받았거나 받을 세액」 보유 여부를 읽는다.
    */
   isPartialExempt?: boolean;
+  /** [echo] 전액 비과세 대상인데 정상 경로로 계산한 자산(`TransferTaxResult.isExemptCore`) — 판정 결과 대조를 건너뛴다(D-31 · 표시 전용). */
+  isExemptCore?: true;
   /**
    * [echo] §155⑳ 장기임대주택 보유자 거주주택 특례 경로를 탄 자산 — 표시 전용(세액 불변).
    * 이 경로의 `longTermHoldingDeduction`은 **전체 양도차익**(12억 안분 전) 기준이라 일반 경로(과세분 기준)와 기준이 다르다.
@@ -236,7 +238,7 @@ export interface PerPropertyBreakdown
   /** [echo] §89② 예외 표시 줄 — 자산 결과(`TransferTaxResult.article89ExceptionApplied`)를 그대로 싣는다(표시 전용). */
   article89ExceptionApplied?: { label: string; legalBasis: string[] };
   /** [echo] 부수토지 비과세 제외가 적용된 1세대1주택 전액 비과세 대상 — 자산 결과(`TransferTaxResult.housingLandExemptExclusion`)를 그대로 싣는다(표시 전용). */
-  housingLandExemptExclusion?: { excessLand: boolean; laterLand: boolean; landOnly?: true; extensionLand?: true };
+  housingLandExemptExclusion?: { excessLand: boolean; laterLand: boolean; laterLandCause?: "residence"; laterLandRejudgedFrom?: "gift" | "inheritance"; landOnly?: true; extensionLand?: true };
   /**
    * 양도가액 — **표시 전용**. 일반 자산은 입력값(`singleInput.transferPrice`), 토지·건물 분리 자산은 **소유 파트의 양도가 합**이다
    * (소유자 분리 `selfOwns ≠ both`에서 비소유 파트의 일괄 총액이 섞이지 않는다 — `summarizeSplitGain`).
@@ -306,7 +308,13 @@ export interface PerPropertyBreakdown
   longResidenceBasicDeduction?: number;
   /** 그룹 과세표준 중 본 자산 기여분 */
   taxBaseShare: number;
-  /** 자산별 적용 세율 (단건 엔진 결과) — 자산별 산출세액 재계산용 */
+  /**
+   * 자산별 적용 세율 — 통산·기본공제 뒤 합산 재계산이 그 자산에 적용한 값(과세표준 0이면 단건 값 — 단건의 가산이 재계산에서 빠진 자산은 재계산 값).
+   * `progressiveDeduction`·`surchargeRate`·`rateClause`와 그 표지들도 같다.
+   * 같은 호 합산의 승자가 단독 승자와 갈린 버킷의 자산은 합산 승자이고, `refCalculatedTax`는 버킷 산출세액의 과세표준 비율 몫이다.
+   * §104⑤1호(전체 누진)를 채택한 신고는 비과세·100분의 20 특례·차손 자산을 뺀 전부가 1호의 세율·누진공제·호이고,
+   * `refCalculatedTax`는 1호 산출세액의 과세표준 비율 몫이다(열의 합 = 신고 산출세액).
+   */
   appliedRate: number;
   /** 자산별 누진 차감액 */
   progressiveDeduction: number;
@@ -336,7 +344,7 @@ export interface PerPropertyBreakdown
    * 자산별 산출세액 (다건 컨텍스트, 참고).
    * = max(0, floor(taxBaseShare × appliedRate) - progressiveDeduction)
    *   (`appliedRate`가 이미 중과 포함 실효세율이다 — `surchargeRate`를 더하면 이중 계상. 2026-09-02 정정)
-   * 자산이 1건일 때 합산 산출세액과 일치. 누진 세율을 쓰는 군(일반 누진·비사업용 중과)에 같은 군 자산이 2건 이상이면 합산값과 차이(`comparedTaxApplied`와 무관 · 소득세법 §104⑤ 2호 호별 합산, 고정 세율군은 해당 없음).
+   * 자산이 1건일 때 합산 산출세액과 일치. 2호를 채택한 신고에서 누진 세율을 쓰는 군(일반 누진·비사업용 중과)에 같은 군 자산이 2건 이상이면 합산값과 차이(소득세법 §104⑤ 2호 호별 합산, 고정 세율군은 해당 없음). 1호를 채택한 신고는 1호 산출세액의 과세표준 비율 몫이다.
    */
   refCalculatedTax: number;
   /**
@@ -377,6 +385,10 @@ export interface PerPropertyBreakdown
     commercialEstimatedAcquisition?: number;
     /** 〃 개산공제 총액. */
     commercialEstimatedDeduction?: number;
+    /** `estimatedBase`가 감정가액·매매사례가액인 자산의 방식. 환산이면 없다(옛 결과에도 없다 — 환산으로 읽힌다). */
+    presumedMethod?: "appraisal" | "salesCase";
+    /** 추계 본문이라 차감하지 않은 자본적지출 + 양도비(지분·총 양도비 배분 반영). 0·단서·분리 자산이면 없다. */
+    notDeductedExpense?: number;
     /** 장특 보유분 sub-step 금액 — 있으면 UI 재안분 금지. */
     lthdHoldingPart?: number;
     /** 장특 거주분 sub-step 금액 — **존재 자체가 표2 적용 신호**다. */
@@ -593,7 +605,7 @@ export interface LossOffsetRow {
    * 차손을 준 쪽이 토지·건물 분리 자산의 **파트**이면 그 파트 — 「[a 건물] → [b]」. 자산 한 행이면 없다.
    * 토지·건물은 §102② 통산에서 각각의 자산이다(조세심판원 국심2007중3718) — 건물 차손이 다른 자산의 같은 세율 소득부터 공제된다(영 §167의2①).
    */
-  fromPart?: "land" | "building" | "non_business_land";
+  fromPart?: "land" | "building" | "non_business_land" | import("../transfer-tax-parcel-rate-parts").ParcelPartLabel;
   toPropertyId: string;
   amount: number;
   scope: "same_group" | "other_group";

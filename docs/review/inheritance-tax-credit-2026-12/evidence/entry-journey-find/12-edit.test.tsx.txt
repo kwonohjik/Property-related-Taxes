@@ -1,0 +1,33 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {}, replace: () => {}, back: () => {}, refresh: () => {} }), usePathname: () => "/calc/inheritance-tax", useSearchParams: () => new URLSearchParams() }));
+vi.mock("@react-pdf/renderer", async (orig) => ({ ...(await orig() as object), PDFDownloadLink: () => null }));
+import { mkForm, calcFrom, seedForm } from "./_dom";
+import { pruneOrphanHeirReferences } from "@/components/calc/inheritance/shared";
+const H = (i: number, relation: string, name: string, x: object = {}): any => ({ id: `heir-176000000000${i}`, relation, name, birthDate: "1970-01-01", residentNumber: "700101-1234567", ...x });
+const A = H(1, "child", "가"), B = H(2, "child", "나");
+const C = { id: "heir-1760000000004", relation: "corporate", name: "법인", isHeir: false, isForProfit: true, businessNumber: "123-45-67890" } as any;
+const IN = H(5, "other", "며느리", { isHeir: false });
+const cash = (v: number): any => ({ id: "prop-1760000000005", category: "cash", name: "현금", marketValue: v });
+const gA = { giftDate: "2021-05-01", isHeir: true, beneficiaryType: "heir", doneeId: A.id, doneeRelation: "lineal_descendant", giftAmount: 800_000_000, giftTaxPaid: 165_000_000, priorGiftTaxSource: "auto" };
+const gC = { giftDate: "2023-06-01", isHeir: false, beneficiaryType: "corporate", doneeId: C.id, doneeRelation: "none", giftAmount: 700_000_000, giftTaxPaid: 0, corporateGiftComputedTax: 150_000_000, priorGiftTaxSource: "auto" };
+const pick = (r: any) => r && ({ TV: r.taxableEstateValue, CT: r.computedTax, corp: r.corporateExemption?.amount, g28: r.creditDetail.giftTaxCredit, f69: r.creditDetail.filingCredit, FT: r.finalTax, warn: r.warnings });
+it("상속인 편집 뒤", async () => {
+  const f = mkForm({ deathDate: "2026-03-10", heirs: [A, B, C, IN], estateItems: [cash(5e9)], priorGifts: [gA, gC] });
+  const go = async (t: string, form: any) => { const c = await calcFrom(seedForm(form)); console.log(t, "|", c.error, JSON.stringify(pick(c.json?.result)), "| gifts→", JSON.stringify(c.body?.creditInput?.priorGifts?.map((g: any) => ({ d: g.doneeId?.slice(-1), h: g.isHeir, b: g.beneficiaryType, r: g.doneeRelation, t: g.giftTaxPaid, c: g.corporateGiftComputedTax, tb: g.giftTaxBase })))); };
+  const edit = (heirs: any[]) => pruneOrphanHeirReferences({ ...f, heirs }, f.heirs);
+  await go("원본", f);
+  await go("가 삭제", edit([B, C, IN]));
+  await go("법인 삭제", edit([A, B, IN]));
+  await go("가 상속포기", edit([{ ...A, isHeir: false }, B, C, IN]));
+  await go("가 → 수유자", edit([{ ...A, relation: "legatee", isHeir: false }, B, C, IN]));
+  await go("가 → 수유자(관계 없음)", edit([{ ...A, relation: "legatee", isHeir: false, legateeKinship: "none" }, B, C, IN]));
+  await go("법인 → 비영리", edit([A, B, { ...C, isForProfit: false }, IN]));
+  await go("증여 전부 삭제", { ...f, priorGifts: [] });
+  await go("증여일 → 10년 밖", { ...f, priorGifts: [{ ...gA, giftDate: "2016-03-09" }, gC] });
+  await go("사망일만 뒤로(증여 창 밖)", { ...f, deathDate: "2031-06-01" });
+}, 120000);

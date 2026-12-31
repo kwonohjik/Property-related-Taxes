@@ -7,8 +7,8 @@
 import { describe, expect, it } from "vitest";
 import { inheritancePre2000GiftsOver30B } from "@/lib/calc/pre-2000-gift-rate-transition";
 import { giftPre2000GiftsOver30B } from "@/lib/calc/pre-2000-gift-rate-transition";
-import { PRE_2000_GIFTS_OVER_30B_MESSAGE } from "@/lib/calc/pre-2000-gift-rate-transition";
 import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
+import { PRE_2016_INHERITANCE_TAX_MESSAGE } from "@/lib/calc/inheritance-required-inputs";
 import type { InheritanceTaxInput } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
 
@@ -43,14 +43,14 @@ describe("상속 — 2000.1.1. 이후 상속개시", () => {
     expect(inheritancePre2000GiftsOver30B("2010-06-01", [heirGift("1999-03-01", 3_100_000_000)])).toBe(false);
   });
 
-  it("TR-4 ⑧ validateInheritanceTaxInput가 같은 메시지로 막는다", () => {
+  it("TR-4 ⑧ — 2016.1.1. 전 상속개시는 하한 문구가 먼저 나온다", () => {
     const input = {
       deathDate: "2005-06-01",
       estateItems: [],
       // 1998.12.31. 이전 증여분은 종전 5년(법률 제5582호 부칙 ④)이라 2005 상속에서 1998-03-01은 합산기간 밖 — 1999년 회차 둘로 30억 초과
       preGiftsWithin10Years: [heirGift("1999-03-01", 2_000_000_000), heirGift("1999-06-01", 1_500_000_000)],
     } as unknown as InheritanceTaxInput;
-    expect(validateInheritanceTaxInput(input)).toBe(PRE_2000_GIFTS_OVER_30B_MESSAGE);
+    expect(validateInheritanceTaxInput(input)).toBe(PRE_2016_INHERITANCE_TAX_MESSAGE);
   });
 });
 

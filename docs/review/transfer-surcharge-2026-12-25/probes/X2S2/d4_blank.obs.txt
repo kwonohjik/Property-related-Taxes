@@ -1,0 +1,15 @@
+## 11+5 정착 빈칸 n0 ⑧=[]
+   agg tax=94660000 loc=9466000 :: primary[g0 l0 r0 +undefined - sus- 비과세] asset-1798173122999-2[g400000000 l96000000 r0.4 +undefined - sus-]
+      W:
+## 11+5 정착 100 n0 ⑧=[]
+   agg tax=65750000 loc=6575000 :: primary[g800000000 l48000000 r0.38 +undefined - sus-] asset-1798173123004-2[g400000000 l24000000 r0.24 +undefined - sus-]
+      W:
+## 한 장 16 n0 ⑧=[]
+   single n=undefined undefined app=undefined sus=false cr=- bar=- xr=[] +undefined ltd=72000000 tax=65750000 loc=6575000
+      W:
+## 8+3 정착 빈칸 n0 ⑧=[]
+   agg tax=36885000 loc=3688500 :: primary[g0 l0 r0 +undefined - sus- 비과세] asset-1798173123017-2[g200000000 l48000000 r0.38 +undefined - sus-]
+      W:
+## 8+3 정착 100 n0 ⑧=[]
+   agg tax=0 loc=0 :: primary[g0 l0 r0 +undefined - sus- 비과세] asset-1798173123023-2[g0 l0 r0 +undefined - sus- 비과세]
+      W:

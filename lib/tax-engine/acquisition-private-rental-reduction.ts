@@ -14,6 +14,7 @@ import { isLuxuryReductionExcluded } from "./acquisition-surcharge/luxury";
 import { applyRate } from "./tax-utils";
 import { reductionWholeHouseValue, reductionWholeHouseValueNotice } from "./acquisition-reduction-whole-value";
 import { addDays, addMonths, format, parseISO } from "./utc-date";
+import { wholeHouseShare } from "./acquisition-reduction-whole-value";
 import type {
   PrivateRentalDetail,
   RentalReductionInput,
@@ -153,9 +154,9 @@ export function assessPrivateRentalReduction(args: PrivateRentalArgs): PrivateRe
     if (regime.priceCapApplies && kind !== "dormitory") {
       const metro = input.isMetropolitanRegion;
       // 공유지분은 주택 전체 가액으로 판정(조세심판원 2025지2487 유추 · Q-2)
-      const wholeValue = reductionWholeHouseValue(taxBase, input.acquisitionOwnershipShare);
+      const wholeValue = reductionWholeHouseValue(taxBase, wholeHouseShare(input));
       const shareNotice = reductionWholeHouseValueNotice({
-        reductionName: "민간임대사업자 감면", legalBasis: `${ACQUISITION_RENTAL.SECTION_31_3}②`, shareValue: taxBase, share: input.acquisitionOwnershipShare, byAnalogy: true,
+        reductionName: "민간임대사업자 감면", legalBasis: `${ACQUISITION_RENTAL.SECTION_31_3}②`, shareValue: taxBase, share: wholeHouseShare(input), byAnalogy: true,
       });
       if (shareNotice) warnings.push(shareNotice);
       if (wholeValue > C.PRICE_CAP) {

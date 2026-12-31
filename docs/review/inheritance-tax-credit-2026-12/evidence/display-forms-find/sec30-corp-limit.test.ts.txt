@@ -1,0 +1,22 @@
+import { it } from "vitest";
+import { calcInheritanceTax, C1, GS, CORP, mkInput } from "./_gen";
+import { calcInheritanceTaxCredits } from "@/lib/tax-engine/inheritance-gift-tax-credit";
+const f = (n: number | undefined) => (n ?? 0).toLocaleString("ko-KR");
+it("§30③ 한도에서 영리법인 사전증여 §28 공제를 빼지 않는다 — 시기·할증 격자", () => {
+  const items = (a: number, b: number) => [
+    { id: "a", category: "cash", name: "현금1", marketValue: a, heirAllocations: [{ heirId: "c1", amount: a }] },
+    ...(b > 0 ? [{ id: "b", category: "cash", name: "현금2", marketValue: b, heirAllocations: [{ heirId: "gs", amount: b }] }] : []),
+  ] as never;
+  for (const [death, prior, giftDate] of [["2026-05-01", "2025-06-15", "2024-02-01"], ["2018-05-01", "2017-06-15", "2016-02-01"]] as const)
+    for (const skip of [true, false]) for (const paid of [2_000_000_000, 900_000_000, 500_000_000]) {
+      const heirs = skip ? [C1, GS, CORP] : [C1, CORP];
+      const corpGift = { giftDate, isHeir: false, beneficiaryType: "corporate", doneeId: "corp", giftAmount: 1_000_000_000, giftTaxBase: 1_000_000_000, giftTaxPaid: 0, corporateGiftComputedTax: 240_000_000 } as never;
+      const r = calcInheritanceTax(mkInput({ deathDate: death, heirs, items: skip ? items(1_500_000_000, 1_000_000_000) : items(2_500_000_000, 0), gifts: [corpGift], credit: { shortTermReinheritPriorDeathDate: prior, shortTermReinheritTaxPaid: paid, shortTermReinheritPriorEstateValue: 4_000_000_000, shortTermReinheritAssets: [{ name: "현금", priorValue: 4_000_000_000 }], ...(death < "2020" ? { shortTermReinheritPriorTaxEquivalent: 0 } : {}) } }));
+      const c = r.creditDetail; const C = r.computedTax, S = r.generationSkipSurcharge, K = r.corporateExemption!.priorGiftCreditAmount!;
+      const raw = c.shortTermReinheritDetail!.creditAmount;
+      const st = Math.min(raw, Math.max(0, C - c.giftTaxCredit - K - c.foreignTaxCredit));
+      const base = C + S - K - st; const fil = Math.round(base * (c.filingCreditRate ?? 0));
+      console.log(`${death} 할증=${skip} 전의세액=${f(paid)} | 산출 ${f(C)} 할증 ${f(S)} 영리법인§28 ${f(K)} | §30 실제 ${f(c.shortTermReinheritCredit)} 기대 ${f(st)} | 결정 실제 ${f(r.finalTax)} 기대 ${f(base - fil)} | 차이 ${f(base - fil - r.finalTax)}`);
+    }
+  void calcInheritanceTaxCredits;
+});

@@ -1,0 +1,70 @@
+== SR-04 (강남 2015-03-15 5억 · 거주 60 · 2026-06-15 양도 · 승계입주권 2022-03-15 → 완공 2025-09-15 · 3년 경과 예외 선언)
+[일반주택 1500000000 선언] ⑧=[]
+   single n=2 undefined app=undefined sus=false cr=- bar=- xr=[temporary_two_house] +undefined ltd=120000000 tax=12840000 loc=1284000
+      W:
+[겸용 1500000000 선언] ⑧=[]
+   mixed n=2 multi_house_2 app=true sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=452877984 loc=45287798 ref=354099097
+      W:일시적 2주택 비과세 특례(소득세법 시행령 §155①)를 적용하지 않았습니다 — 신규주택의 취득 경위가 일시적 2주택 요건에 맞음 미충족(경위 승계취득한 조합원입주권으로 완공된 주택, 권리 취득일(
+      W:상가 부수토지(160㎡)가 건축물 바닥면적 기준(상가 몫 160.33㎡ × 배율 = 480.99㎡) 이내라 사업용으로 보았습니다(「지방세법 시행령」 제101조 제1항 제2호·제2항). 겸용 건물의 
+[겸용+토지 1500000000 선언] ⑧=[]
+   agg tax=79581919 loc=7958191 :: mu-house-land[g0 l0 r0 +undefined - sus- 비과세 xr:temporary_two_house] mu-house-bld[g0 l0 r0 +undefined - sus- 비과세 xr:temporary_two_house] mu-comm-land[g264410365 l58170280 r0.38 +undefined - sus-] mu-comm-bld[g74563723 l16404019 r0.24 +undefined - sus-] asset-1798178817016-2[g0 l0 r0.06 +undefined - sus-]
+[겸용 1500000000 선언 «주입=수정 후»] ⑧=[]
+   mixed n=2 none app=false sus=false cr=- bar=- xr=[temporary_two_house] +undefined ltd=0 tax=79581919 loc=7958191
+[겸용+토지 1500000000 선언 «주입=수정 후»] ⑧=[]
+   agg tax=79581919 loc=7958191 :: mu-house-land[g0 l0 r0 +undefined - sus- 비과세 xr:temporary_two_house] mu-house-bld[g0 l0 r0 +undefined - sus- 비과세 xr:temporary_two_house] mu-comm-land[g264410365 l58170280 r0.38 +undefined - sus-] mu-comm-bld[g74563723 l16404019 r0.24 +undefined - sus-] asset-1798178817051-2[g0 l0 r0.06 +undefined - sus-]
+[일반주택 1500000000 미선언] ⑧=[]
+   single n=2 multi_house_2 app=undefined sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=582510000 loc=58251000 ref=432885000
+      W:권리 취득일(2022.3.15.)부터 3년이 지났는데 3년 경과 예외(소득세법 시행령 §156의2 ④·소득세법 시행규칙 §75 ①)를 선언하지 않아 일시적 2주택(소득세법 시행령 §155①)을 적용
+[겸용 1500000000 미선언] ⑧=[]
+   mixed n=2 multi_house_2 app=true sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=452877984 loc=45287798 ref=354099097
+      W:일시적 2주택 비과세 특례(소득세법 시행령 §155①)를 적용하지 않았습니다 — 신규주택의 취득 경위가 일시적 2주택 요건에 맞음 미충족(경위 승계취득한 조합원입주권으로 완공된 주택, 권리 취득일(
+      W:상가 부수토지(160㎡)가 건축물 바닥면적 기준(상가 몫 160.33㎡ × 배율 = 480.99㎡) 이내라 사업용으로 보았습니다(「지방세법 시행령」 제101조 제1항 제2호·제2항). 겸용 건물의 
+[겸용+토지 1500000000 미선언] ⑧=[]
+   agg tax=452877984 loc=45287798 :: mu-house-land[g363564252 l0 r0.6 +0.2 - sus-] mu-house-bld[g297461660 l0 r0.58 +0.2 - sus-] mu-comm-land[g264410365 l58170280 r0.38 +undefined - sus-] mu-comm-bld[g74563723 l16404019 r0.24 +undefined - sus-] asset-1798178817077-2[g0 l0 r0.06 +undefined - sus-]
+[일반주택 1200000000 선언] ⑧=[]
+   single n=2 undefined app=undefined sus=false cr=- bar=- xr=[temporary_two_house] +undefined ltd=0 tax=0 loc=0 비과세
+[겸용 1200000000 선언] ⑧=[]
+   mixed n=2 multi_house_2 app=true sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=301062876 loc=30106287 ref=235231745
+[겸용+토지 1200000000 선언] ⑧=[]
+   agg tax=48970116 loc=4897011 :: mu-house-land[g0 l0 r0 +undefined - sus- 비과세 xr:temporary_two_house] mu-house-bld[g0 l0 r0 +undefined - sus- 비과세 xr:temporary_two_house] mu-comm-land[g185721841 l40858805 r0.35 +undefined - sus-] mu-comm-bld[g49973559 l10994182 r0.15 +undefined - sus-] asset-1798178817206-2[g0 l0 r0.06 +undefined - sus-]
+[겸용 1200000000 선언 «주입=수정 후»] ⑧=[]
+   mixed n=2 none app=false sus=false cr=- bar=- xr=[temporary_two_house] +undefined ltd=0 tax=0 loc=0 비과세
+[겸용+토지 1200000000 선언 «주입=수정 후»] ⑧=[]
+   agg tax=0 loc=0 :: mu-house-land[g0 l0 r0 +undefined - sus- 비과세 xr:temporary_two_house] mu-house-bld[g0 l0 r0 +undefined - sus- 비과세 xr:temporary_two_house] mu-comm-land[g0 l0 r0 +undefined - sus- 비과세 xr:temporary_two_house] mu-comm-bld[g0 l0 r0 +undefined - sus- 비과세 xr:temporary_two_house] asset-1798178817231-2[g0 l0 r0.06 +undefined - sus-]
+[일반주택 800000000 선언] ⑧=[]
+   single n=2 undefined app=undefined sus=false cr=- bar=- xr=[temporary_two_house] +undefined ltd=0 tax=0 loc=0 비과세
+[겸용 800000000 선언] ⑧=[]
+   mixed n=2 multi_house_2 app=true sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=108359337 loc=10835933 ref=84917996
+[겸용+토지 800000000 선언] ⑧=[]
+   agg tax=11983818 loc=1198381 :: mu-house-land[g0 l0 r0 +undefined - sus- 비과세 xr:temporary_two_house] mu-house-bld[g0 l0 r0 +undefined - sus- 비과세 xr:temporary_two_house] mu-comm-land[g80803808 l17776837 r0.24 +undefined - sus-] mu-comm-bld[g17186674 l3781068 r0.06 +undefined - sus-] asset-1798178817247-2[g0 l0 r0.06 +undefined - sus-]
+[겸용 800000000 선언 «주입=수정 후»] ⑧=[]
+   mixed n=2 none app=false sus=false cr=- bar=- xr=[temporary_two_house] +undefined ltd=0 tax=0 loc=0 비과세
+[겸용+토지 800000000 선언 «주입=수정 후»] ⑧=[]
+   agg tax=0 loc=0 :: mu-house-land[g0 l0 r0 +undefined - sus- 비과세 xr:temporary_two_house] mu-house-bld[g0 l0 r0 +undefined - sus- 비과세 xr:temporary_two_house] mu-comm-land[g0 l0 r0 +undefined - sus- 비과세 xr:temporary_two_house] mu-comm-bld[g0 l0 r0 +undefined - sus- 비과세 xr:temporary_two_house] asset-1798178817261-2[g0 l0 r0.06 +undefined - sus-]
+[일반주택 2000000000 선언] ⑧=[]
+   single n=2 undefined app=undefined sus=false cr=- bar=- xr=[temporary_two_house] +undefined ltd=360000000 tax=70310000 loc=7031000
+[겸용 2000000000 선언] ⑧=[]
+   mixed n=2 multi_house_2 app=true sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=709149586 loc=70914958 ref=561190372
+[겸용+토지 2000000000 선언] ⑧=[]
+   agg tax=145973802 loc=14597380 :: mu-house-land[g543892120 l27738497 r0.15 +undefined - sus- xr:temporary_two_house] mu-house-bld[g445002644 l22695134 r0.15 +undefined - sus- xr:temporary_two_house] mu-comm-land[g395557906 l87022739 r0.4 +undefined - sus-] mu-comm-bld[g115547330 l25420412 r0.35 +undefined - sus-] asset-1798178817280-2[g0 l0 r0.06 +undefined - sus-]
+[겸용 2000000000 선언 «주입=수정 후»] ⑧=[]
+   mixed n=2 none app=false sus=false cr=- bar=- xr=[temporary_two_house] +undefined ltd=50433631 tax=145973802 loc=14597380
+[겸용+토지 2000000000 선언 «주입=수정 후»] ⑧=[]
+   agg tax=145973802 loc=14597380 :: mu-house-land[g543892120 l27738497 r0.15 +undefined - sus- xr:temporary_two_house] mu-house-bld[g445002644 l22695134 r0.15 +undefined - sus- xr:temporary_two_house] mu-comm-land[g395557906 l87022739 r0.4 +undefined - sus-] mu-comm-bld[g115547330 l25420412 r0.35 +undefined - sus-] asset-1798178817340-2[g0 l0 r0.06 +undefined - sus-]
+
+== SR-24 (첫 자산 일반 주택 + 두 번째 2010-06-01 증여 취득)
+[둘째 일반] ⑧=["0:undefined:같은 날 양도하는 주택이 2채 함께양도로 묶여 있습니다. 2개 이상의 주택을 같은 날 양도하면 거주자가 선택하는 순서대로 양도한 것으로 보는데(소득세법 시행령 §154⑨), 함께양도에서는 그 순서를 입력할 수 없어 비과세·중과 판정이 어긋납니다. 연간 합산(다건) 계산"]
+   agg tax=446620000 loc=44662000 :: primary[g500000000 l0 r0.6 +0.2 - sus-] asset-2b[g500000000 l0 r0.4 +undefined - sus-]
+   crisis=[["primary",null],["asset-2b",true]] 고지=1
+[둘째 겸용] ⑧=["0:undefined:같은 날 양도하는 주택이 2채 함께양도로 묶여 있습니다. 2개 이상의 주택을 같은 날 양도하면 거주자가 선택하는 순서대로 양도한 것으로 보는데(소득세법 시행령 §154⑨), 함께양도에서는 그 순서를 입력할 수 없어 비과세·중과 판정이 어긋납니다. 주택마다 단건으로 계산"]
+   agg tax=383708524 loc=38370852 :: primary[g500000000 l0 r0.6 +0.2 - sus-] mu-house-land[g140655737 l0 r0.35 +undefined - sus-] mu-house-bld[g115081967 l0 r0.35 +undefined - sus-] mu-comm-land[g102295082 l30688524 r0.24 +undefined - sus-] mu-comm-bld[g21967214 l6590164 r0.15 +undefined - sus-]
+   crisis=[["primary",null],["mu-house-land#asset-2b",true],["mu-house-bld#asset-2b",true],["mu-comm-land#asset-2b",null],["mu-comm-bld#asset-2b",null]] 고지=0
+
+== SR-26 (12호 — 양도 주택 소형 신축)
+exports=sellingRedevZoneFactInScope,sellingSmallNewHousePayloadInScope,sellingRedevZonePayload,sellingHouseApartmentFact,sellingHouseApartmentAskedHere,sellingSmallNewHousePayload,sellingFactsQuestionScope,sellingRedevZoneQuestionInScope,sellingSmallNewHouseCheckInScope,sellingSmallNewHouseSectionVisible,smallHouseZoneBasis,collectSellingSmallHouseFactsIssues
+일반 scope=[["sellingRedevZoneFactInScope",false],["sellingSmallNewHousePayloadInScope",false],["sellingFactsQuestionScope","ERR"],["sellingRedevZoneQuestionInScope",false],["sellingSmallNewHouseCheckInScope","ERR"],["sellingSmallNewHouseSectionVisible","ERR"]]
+[일반] ⑧=[]
+   single n=2 multi_house_2 app=undefined sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=272560000 loc=27256000 ref=197935000
+겸용 scope=[["sellingRedevZoneFactInScope",false],["sellingSmallNewHousePayloadInScope",false],["sellingFactsQuestionScope","ERR"],["sellingRedevZoneQuestionInScope",false],["sellingSmallNewHouseCheckInScope",false],["sellingSmallNewHouseSectionVisible",false]]
+[겸용] ⑧=[]
+   mixed n=2 multi_house_2 app=true sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=215914551 loc=21591455 ref=173060000

@@ -59,6 +59,7 @@ export interface GiftCreditFormSlice {
   priorUsedDeduction: string;
   appraisalRealEstateFee: string;
   appraisalUnlistedFee: string;
+  appraisalUnlistedMoreFees?: string[];
   appraisalTangibleFee: string;
   foreignTaxPaid: string;
   specialTreatment: string;
@@ -103,6 +104,7 @@ export function creditItemHasValue(
       return (
         hasText(slice.appraisalRealEstateFee) ||
         hasText(slice.appraisalUnlistedFee) ||
+        (slice.appraisalUnlistedMoreFees ?? []).some(hasText) ||
         hasText(slice.appraisalTangibleFee)
       );
     case "foreignTax":

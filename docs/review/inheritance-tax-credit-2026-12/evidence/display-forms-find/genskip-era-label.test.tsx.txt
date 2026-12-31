@@ -1,0 +1,18 @@
+import { it, afterEach } from "vitest";
+import { render, cleanup } from "@testing-library/react";
+import { AllocationBreakdownSection } from "@/components/calc/results/allocation-breakdown/AllocationBreakdownSection";
+import { InheritanceTaxSummaryCard } from "@/components/calc/results/inheritance/InheritanceTaxSummaryCard";
+import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
+import { calcInheritanceTax, C1, GS, mkInput } from "./_gen";
+afterEach(cleanup);
+it("2015 개시 미성년 손자 30억", () => {
+  const g = { ...GS, birthDate: "2005-01-01" };
+  const input = mkInput({ deathDate: "2015-06-01", heirs: [C1, g], items: [{ id: "a", category: "cash", name: "현금", marketValue: 6e9, heirAllocations: [{ heirId: "c1", amount: 3e9 }, { heirId: "gs", amount: 3e9 }] }] as never });
+  const r = calcInheritanceTax(input);
+  console.log("⑧", validateInheritanceTaxInput(input), "산출", r.computedTax, "할증", r.generationSkipSurcharge, JSON.stringify(r.generationSkipDetail?.rows));
+  const a = render(<AllocationBreakdownSection result={r} heirs={[C1, g]} />);
+  const t = (a.container.textContent ?? "").replace(/\s+/g, " ");
+  console.log(t.slice(t.indexOf("⑧ 세대생략"), t.indexOf("⑧ 세대생략") + 420)); a.unmount();
+  const b = render(<InheritanceTaxSummaryCard result={r} />);
+  const u = (b.container.textContent ?? "").replace(/\s+/g, " "); console.log(u.slice(u.indexOf("세대생략"), u.indexOf("세대생략") + 60));
+});

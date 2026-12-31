@@ -1,0 +1,21 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true),
+}));
+import { body, run, child } from "./_h";
+const W = (n: number) => (n ?? 0).toLocaleString("en-US");
+it("다목 단서(부정행위 제외) — 2023.1.1. 전 상속개시", async () => {
+  for (const d of ["2015-07-01", "2021-05-10", "2022-12-31", "2023-01-01", "2024-05-10"]) for (const reason of ["normal", "fraudulent"] as const) {
+    const orig = await run(body({ deathDate: d, cash: 2e9 }));
+    const x = await run(body({ deathDate: d, cash: 3e9, fp: { isUnderReported: true, originalFiledTax: String(orig.r.finalTax), underReportExclusion: "supplementary_valuation", penaltyReason: reason } }));
+    const exp = d < "2023-01-01" || reason === "normal" ? 0 : Math.floor((x.r.finalTax - orig.r.finalTax) * 0.4);
+    console.log("다목", d, reason, x.status, x.v ?? "⑧통과", "결정", W(x.r.finalTax), "당초", W(orig.r.finalTax), "앱", W(x.r.underreportPenalty), "기대", W(exp), "단서로 배제", x.r.filingPenaltyDetail?.exclusionOverriddenByFraud ?? "-", "총", W(x.r.totalPayableWithPenalty));
+  }
+});
+it("§47의4③6호 — 2021.1.1. 이후 결정·경정분부터 (부칙 17650호 §5①)", async () => {
+  for (const [d, dl, paid] of [["2018-06-10", "2018-12-31", "2020-06-30"], ["2020-06-10", "2020-12-31", "2021-12-31"]]) for (const on of [false, true]) {
+    const x = await run(body({ deathDate: d, cash: 3e9, fp: { applyLatePaymentPenalty: true, unpaidTax: "100000000", paymentDeadline: dl, actualPaymentDate: paid, paidOnTimeThenRevalued: on } }));
+    console.log("6호", d, dl, "→", paid, on, x.status, "앱", W(x.r?.latePaymentPenalty), x.r?.latePaymentPenaltyDetail?.exclusionApplied ?? "-", "경고", JSON.stringify(x.r?.warnings ?? []));
+  }
+});

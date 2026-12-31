@@ -87,7 +87,7 @@ const calc = (o: {
       price: o.price ?? "1000000000",
       count: "3",
       houses: [
-        houseRow("r1", o.rentalAcq ?? "2023-01-01", { ...NC, isLongTermRental: true, ...(o.rentalOrigin ? { mergeOrigin: o.rentalOrigin } : {}) } as never),
+        houseRow("r1", o.rentalAcq ?? "2023-01-01", { ...NC, isLongTermRental: true, rentalType: "A", rentalStartOfficialPrice: "300000000", ...(o.rentalOrigin ? { mergeOrigin: o.rentalOrigin } : {}) } as never),
         houseRow("h3", o.otherAcq ?? "2015-01-01", { ...NC, ...(o.otherOrigin ? { mergeOrigin: o.otherOrigin } : {}) } as never),
       ],
       assetOver: { rentalHousingException: o.rhe ?? A() },
@@ -191,7 +191,7 @@ describe("판정 메뉴 — 같은 사실의 ⑳ 카드", () => {
         marriageDate: "2022-01-01",
         isFirstTransferredInMerge: true,
         houses: [
-          { id: "r1", region: "capital", acquisitionDate: "2023-01-01", officialPrice: "250000000", isLongTermRental: true, isApartment: false, acquisitionOrigin: "general" },
+          { id: "r1", region: "capital", acquisitionDate: "2023-01-01", officialPrice: "250000000", isLongTermRental: true, rentalType: "A", rentalStartOfficialPrice: "250000000", isApartment: false, acquisitionOrigin: "general" },
           { id: "h3", region: "capital", acquisitionDate: "2015-01-01", officialPrice: "300000000", isApartment: false, acquisitionOrigin: "general", mergeOrigin: "counterpart_side" },
         ],
         asset: {

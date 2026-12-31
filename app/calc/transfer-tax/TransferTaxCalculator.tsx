@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { useResetOnNewParam } from "@/lib/hooks/use-reset-on-new-param";
 import { useCalcWizardStore } from "@/lib/stores/calc-wizard-store";
+import { buyerPaidTaxOn } from "@/lib/stores/calc-wizard-asset-buyer-paid-tax";
 import { useMultiTransferStore, multiStoreHasUserWork } from "@/lib/stores/multi-transfer-tax-store";
 import { StepIndicator } from "@/components/calc/StepIndicator";
 import { WizardSidebar, type WizardSidebarStep } from "@/components/calc/shared/WizardSidebar";
@@ -49,6 +50,7 @@ import { ForeignSidebarSummary } from "./ForeignSidebarSummary";
 import { patchInvalidatesDeterminedTax } from "./transfer-penalty-invalidation";
 import { TransferSidebarSummary } from "./TransferSidebarSummary";
 import { backupSingleToMulti, continueToMulti, runPenaltyCalc } from "./transfer-calc-actions";
+import { filledUnpaidTaxMode } from "@/lib/calc/transfer-unpaid-tax-mode";
 
 // ============================================================
 // 메인 컴포넌트
@@ -82,8 +84,8 @@ export default function TransferTaxCalculator({
   // seq는 패널 key — 새 실패마다 접힘 상태를 펼침으로 되돌린다.
   const [failed, setFailed] = useState<{ step: number; seq: number } | null>(null);
   const issues = useMemo(
-    () => (failed ? collectWizardStepIssues(failed.step, formData, filingUnitCorrection) : []),
-    [failed, formData, filingUnitCorrection],
+    () => (failed ? collectWizardStepIssues(failed.step, formData, filingUnitCorrection, isEmbeddedInMulti) : []),
+    [failed, formData, filingUnitCorrection, isEmbeddedInMulti],
   );
   // 자산 카드 인라인 배너 — 오류가 있는 **모든** 자산 카드에 그 카드의 첫 오류(계획서 D-5).
   //   배너가 걸린 카드는 섹션이 전부 펼쳐져(`CompanionAssetCard` forceOpenAll) 입력칸으로 갈 수 있다.
@@ -263,7 +265,7 @@ export default function TransferTaxCalculator({
   }
 
   function handleNext() {
-    const list = collectWizardStepIssues(currentStep, formData, filingUnitCorrection);
+    const list = collectWizardStepIssues(currentStep, formData, filingUnitCorrection, isEmbeddedInMulti);
     if (list.length > 0) { failWithIssues(currentStep, list); return; }
     clearError();
     setStep(currentStep + 1);
@@ -287,7 +289,7 @@ export default function TransferTaxCalculator({
   // 실패하면 첫 실패 step으로 옮겨 오류를 띄우고 false.
   function passesAllSteps(): boolean {
     for (let s = 0; s < totalSteps; s++) {
-      const list = collectWizardStepIssues(s, formData, filingUnitCorrection);
+      const list = collectWizardStepIssues(s, formData, filingUnitCorrection, isEmbeddedInMulti);
       if (list.length > 0) {
         setStep(s); // 검증 실패 step으로 자동 이동 (사용자가 어디서 누락됐는지 즉시 인지)
         failWithIssues(s, list); // 오류 목록 + 자동 스크롤
@@ -317,8 +319,13 @@ export default function TransferTaxCalculator({
       //    두고(계산 전) 단건에서 「세금 계산하기」를 한 번 누르면 그 3건이 경고·확인 없이
       //    전부 사라졌다. 백업의 편의가 사용자 실입력보다 우선할 수는 없다.
       //    ⇒ **비어 있거나, 지금 이 세션이 만든 백업일 때만** 덮어쓴다.
-      if (!isEmbeddedInMulti && !isForeign && !multiHasUserWork()) {
+      // 매수자 부담 양도소득세 합산은 다건이 받지 않는다 — 옮기면 다건 계산이 막힌다.
+      if (!isEmbeddedInMulti && !isForeign && !buyerPaidTaxOn(formData) && !multiHasUserWork()) {
         autoBackupPropertyIdRef.current = backupSingleToMulti(formData);
+      } else if (!isEmbeddedInMulti && autoBackupPropertyIdRef.current && buyerPaidTaxOn(formData) && !multiHasUserWork()) {
+        // 켜기 전 계산이 남긴 자동 백업 — 두면 다건 화면이 매매대금만으로 계산한다. 사용자 입력이 있으면 건드리지 않는다.
+        useMultiTransferStore.getState().reset();
+        autoBackupPropertyIdRef.current = null;
       }
 
       // 이력 저장은 로컬 IndexedDB(useAutoSaveCalculation)에서 처리 — 서버 저장 제거(로컬 일원화)
@@ -340,11 +347,11 @@ export default function TransferTaxCalculator({
     try {
       await runPenaltyCalc(formData, {
         setDeterminedTax: setCalcDeterminedTax,
-        // PEN-C — 산출값은 직접 입력 모드로 저장(완납 0이 자동으로 읽히지 않게)
-        setUnpaidTax: (v) => updateFormData({ unpaidTax: v, unpaidTaxMode: "manual" }),
+        // PEN-C — 완납 0이 자동으로 읽히지 않게 산정 방식도 함께 저장한다(기납부가 없으면 자동)
+        setUnpaidTax: (v) => updateFormData({ unpaidTax: v, unpaidTaxMode: filledUnpaidTaxMode(formData.priorPaidTax) }),
         setPenaltyResult,
         setError,
-      });
+      }, { embeddedInMulti: isEmbeddedInMulti });
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : "가산세 계산 중 오류가 발생했습니다.");
     } finally {
@@ -393,7 +400,7 @@ export default function TransferTaxCalculator({
       getLatestAssets={() => useCalcWizardStore.getState().formData.assets}
     />,
     <Step4 key={1} form={formData} onChange={updateFormAndInvalidate} />,
-    <Step5 key={2} form={formData} onChange={updateFormAndInvalidate} />,
+    <Step5 key={2} form={formData} onChange={updateFormAndInvalidate} embeddedInMulti={isEmbeddedInMulti} />,
     <Step6 key={3} form={formData} onChange={updateFormAndInvalidate} determinedTax={calcDeterminedTax} filingUnitCorrection={filingUnitCorrection} />,
   ];
   const stepComponents = stepComponentsAll;
@@ -404,11 +411,11 @@ export default function TransferTaxCalculator({
   const stepStatuses = useMemo<StepStatus[]>(
     () =>
       STEPS.map((_, i) => {
-        const hasError = collectWizardStepIssues(i, formData, filingUnitCorrection).length > 0;
+        const hasError = collectWizardStepIssues(i, formData, filingUnitCorrection, isEmbeddedInMulti).length > 0;
         if (hasError) return i < currentStep ? "attention" : "neutral";
         return i <= currentStep ? "complete" : "neutral";
       }),
-    [formData, currentStep, filingUnitCorrection, STEPS],
+    [formData, currentStep, filingUnitCorrection, isEmbeddedInMulti, STEPS],
   );
 
   // 비차단 경고 (미래 양도일 등) — handleNext/handleSubmit를 막지 않는 amber 배너. 차단 흐름과 독립.
@@ -500,7 +507,7 @@ export default function TransferTaxCalculator({
                 setStep(0);
                 clearError();
               }}
-              showMultiTransferButton={!isEmbeddedInMulti}
+              showMultiTransferButton={!isEmbeddedInMulti && !buyerPaidTaxOn(formData)}
               onContinueToMulti={handleContinueToMulti}
               formData={formData}
             />
@@ -624,6 +631,7 @@ export default function TransferTaxCalculator({
                     <span>신고불성실가산세</span>
                     <span className="font-mono tabular-nums whitespace-nowrap text-destructive">{penaltyResult.filingPenalty.filingPenalty.toLocaleString("ko-KR")}</span>
                   </div>
+                  {penaltyResult.filingPenalty.lateFilingNotice && <p className="text-xs text-muted-foreground">{penaltyResult.filingPenalty.lateFilingNotice}</p>}
                 </div>
               )}
               {penaltyResult.delayedPaymentPenalty && (
@@ -645,6 +653,8 @@ export default function TransferTaxCalculator({
                     <span>지연납부가산세</span>
                     <span className="font-mono tabular-nums whitespace-nowrap text-destructive">{penaltyResult.delayedPaymentPenalty.delayedPaymentPenalty.toLocaleString("ko-KR")}</span>
                   </div>
+                  {/* 납부일을 적었으면 납부일 칸이 이미 알린다 */}
+                  {!formData.actualPaymentDate && penaltyResult.delayedPaymentPenalty.notice && <p className="text-xs text-muted-foreground">{penaltyResult.delayedPaymentPenalty.notice}</p>}
                 </div>
               )}
               <div className="flex justify-between border-t border-border pt-2 text-base font-bold">

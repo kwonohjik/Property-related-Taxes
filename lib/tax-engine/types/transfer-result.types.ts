@@ -145,7 +145,7 @@ export interface TransferTaxResult {
    * 정상 경로를 타지만 부수토지 제외 없이 전액 과세된다. `landOnly`는 토지만 본인 소유(건물분은 본인 신고분이 아니다)다 — 토지만 본인 × G-3처럼
    * 비과세로 남는 몫이 없으면 싣지 않는다. 결과 화면의 비과세 사유 카드(`LandExclusionExemptBasisCard`)만 읽는다. 세액 계산에는 미사용.
    */
-  housingLandExemptExclusion?: { excessLand: boolean; laterLand: boolean; landOnly?: true; extensionLand?: true };
+  housingLandExemptExclusion?: { excessLand: boolean; laterLand: boolean; laterLandCause?: "residence"; laterLandRejudgedFrom?: "gift" | "inheritance"; landOnly?: true; extensionLand?: true };
   /** 비과세 사유 */
   exemptReason?: string;
   /**
@@ -175,6 +175,8 @@ export interface TransferTaxResult {
     sale?: import("../related-party-price-adjustment").RelatedPartyPriceAdjustment;
     purchase?: import("../related-party-price-adjustment").RelatedPartyPriceAdjustment;
   };
+  /** [echo] 매수자 부담 양도소득세 합산 — route가 양도가액을 바꾼 내역. 엔진은 읽지 않는다(표시용). */
+  buyerPaidTaxAddition?: import("../transfer-buyer-paid-tax").BuyerPaidTaxAddition;
   /** 양도차익 */
   transferGain: number;
   /**
@@ -198,7 +200,7 @@ export interface TransferTaxResult {
    * 감정가액·매매사례가액 모드는 비율 산식이 아니므로 미부착.
    */
   estimatedStdPriceAtAcquisition?: number;
-  /** [echo] 환산취득가 산정에 쓰인 양도시 기준시가. 결과 산식 표시 전용. */
+  /** [echo] 환산취득가 산정에 **실제로** 쓰인 양도시 기준시가(영 §164⑨ 특례면 낮춘 분모 — `appliedConversionStdPrice`). 결과 산식 표시 전용. */
   estimatedStdPriceAtTransfer?: number;
   /** 엔진이 실제 차감한 필요경비 합계 (자본적지출+양도비, swap 적용 후). 신고서 양식 분리 표시용 */
   expenses?: number;
@@ -268,7 +270,7 @@ export interface TransferTaxResult {
   /** 기본공제 */
   basicDeduction: number;
   /** 장기거주 1세대1주택 기본공제(§103① 단서) 판정 — 대상이 될 수 있는 주택에만. `amount`는 250만원을 넘겨 뺀 금액(`basicDeduction`에 들어 있다) */
-  longResidenceDeduction?: import("../long-residence-basic-deduction").LongResidenceVerdict & { amount?: number };
+  longResidenceDeduction?: import("../long-residence-basic-deduction").LongResidenceOutcome;
   /** 과세표준 (소득세법 §92 — 원 단위) */
   taxBase: number;
   /** 적용 세율 */
@@ -520,6 +522,11 @@ export interface TransferTaxResult {
    */
   multiHouseSurchargeEvaluation?: MultiHouseSurchargeResult;
   /**
+   * SR1225-130 — 이 자산이 중과 판정 근거를 싣는 자산인가(`showsSurchargeJudgment` echo · 세액 불변). 결과 PDF의 판정 근거 줄이 읽는다.
+   * 위 원본 echo는 조합원입주권 · 분양권 양도와 토지만 출자한 원조합원의 청산금 단독신고에도 남고(다건 재계산용), 재개발 완공 주택 결과에는 표시용 상세가 없어 둘 다 게이트가 못 된다.
+   */
+  surchargeJudgmentShown?: boolean;
+  /**
    * 비사업용 토지 판정 상세 결과 (nonBusinessLandDetails 제공 시만 포함)
    * UI에서 사업용/비사업용 판정 근거 표시용
    */
@@ -622,6 +629,8 @@ export interface TransferTaxResult {
   preDeemedPurchaseDetail?: PreDeemedPurchaseDetail;
   /** 다필지 계산 상세 결과 (parcels 제공 시만 포함) */
   parcelDetails?: ParcelResult[];
+  /** 필지마다 세율 판정이 갈린 다필지 자산의 세율 파트 — 다건 집계가 같은 파트로 세율·기본공제·차손을 다시 정한다. 갈리지 않으면 없다. */
+  parcelRateParts?: import("../transfer-tax-parcel-rate-parts").ParcelRatePart[];
   /** 토지/건물 분리 계산 상세 (landAcquisitionDate 제공 시) — 각 양도차익·장특 내역 표시용 */
   splitDetail?: SplitGainResult;
   /** 개별주택가격 미공시 취득 환산 상세 (preHousingDisclosure 제공 시) — 안분비율·산식 표시용 */
@@ -764,6 +773,7 @@ export type TransferValuationDetailSource = Pick<
   | "nblSurchargeExcludedBy"
   | "multiHouseSurchargeDetail"
   | "multiHouseSurchargeEvaluation"
+  | "surchargeJudgmentShown"
   | "lthdExclusionReason"
   | "expropriationValuationDetail"
   | "housingExpropriationValuationDetail"
@@ -777,4 +787,5 @@ export type TransferValuationDetailSource = Pick<
   | "preDeemedPurchaseDetail"
   | "pre1990LandValuationDetail"
   | "selfBuiltHousingPenalty"
+  | "parcelDetails"
 >;

@@ -70,6 +70,8 @@ interface BlockProps {
    * **필수**다(⑧ `giftHouseholdFactErrors`). 세대 통산의 기산 하한이고 엔진이 그 값 없이는 세대 사실을 반영하지 못한다.
    */
   donorDateRequiredForHousehold?: boolean;
+  /** 부수토지 카드의 동일세대 질문에 「예」 — 증여자 취득일부터 거주요건을 판정해 필수다(`LandHouseholdField`) */
+  donorDateRequiredForLandHousehold?: boolean;
   /** 증여 신고가액 칸 바로 아래에 붙는 「취득세 등 부대비용」 칸(`InheritanceIncidentalCostField`) — 신고가액 칸이 보일 때만 그린다 */
   incidentalCostSlot?: ReactNode;
 }
@@ -96,6 +98,8 @@ export function CompanionAcqGiftBlock(props: BlockProps) {
           <p className="text-caption text-muted-foreground">
             {props.donorDateRequiredForHousehold ? (
               <>필수 — 아래 증여자와의 세대 관계(1세대1주택 비과세 판정)에 씁니다. </>
+            ) : props.donorDateRequiredForLandHousehold ? (
+              <>필수 — 같은 세대면 이 날부터 토지분 거주요건을 판정합니다. </>
             ) : (
               <>선택 입력 — </>
             )}

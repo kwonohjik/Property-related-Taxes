@@ -1,0 +1,48 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => { const a = await o<typeof import("@/lib/db/tax-rates")>(); return { ...a, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => a.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<object>()), checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { form, run, sb, mb, gen, det, log, menuForm, menu, type J } from "./__probe_G4_lib";
+const show = (o: J) => { const r = o.r, d = det(r); return `${sb(o, 230)} | 비과세사유 ${String(r.exemptReason ?? "-").slice(0, 160)} 차감${JSON.stringify(d.marriageSubtractionStatus ?? "-").slice(0, 200)} 의제${o.r.oneHouseVerdict ?? "-"}`; };
+const go = async (label: string, td: string, hs: J[], top: J = {}, asset: J = {}, m = true) => { log(`${label} @${td} :: ` + show(await run(form(td, hs, top, asset)))); if (m) log("    " + mb(await menu(menuForm(td, hs, top, asset)), 200)); };
+const own: J = { residencePeriodMonthsAsset: "60" };
+const mar = (d: string, o: J = {}): J => ({ marriageDate: d, marriageNewAcquisition: "no", isFirstTransferredInMerge: true, ...o });
+const care = (d: string): J => ({ parentalCareMergeDate: d, parentalCareParentAge: "over_60", isFirstTransferredInMerge: true });
+const Z = (o: J = {}) => gen("sp", { acquisitionDate: "2010-03-02", mergeOrigin: "counterpart_side", spouseHeldAtTransfer: "yes", ...o });
+it("구 5호 × ⑨ 차감 — 동거봉양 먼저", async () => {
+  log("== 구 5호 × ⑨ 차감");
+  const P = gen("pa", { acquisitionDate: "2008-03-02", mergeOrigin: "counterpart_side", spouseHeldAtTransfer: "no" });
+  for (const td of ["2020-12-31", "2021-05-31", "2022-05-09"]) {
+    await go("동거봉양만(본인1+부모1)", td, [P], care("2018-03-02"), own);
+    await go("동거봉양 → 혼인 2019-03-02(본인1+부모1+배우자1)", td, [P, Z({ mergeOrigin: "second_merge_side" })], { ...care("2018-03-02"), ...mar("2019-03-02") }, own);
+    await go("동거봉양 → 혼인 · 거주 0(§154① 미충족)", td, [P, Z({ mergeOrigin: "second_merge_side" })], { ...care("2018-03-02"), ...mar("2019-03-02") }, { residencePeriodMonthsAsset: "0", acquisitionDate: "2018-01-10" });
+  }
+  await go("동거봉양 → 혼인(본인1+부모1+배우자2)", "2021-05-31", [P, Z({ mergeOrigin: "second_merge_side" }), gen("sp2", { acquisitionDate: "2011-03-02", mergeOrigin: "second_merge_side", spouseHeldAtTransfer: "yes" })], { ...care("2018-03-02"), ...mar("2019-03-02") }, own);
+  await go("대조: 혼인 → 동거봉양", "2021-05-31", [gen("pa", { acquisitionDate: "2008-03-02", mergeOrigin: "second_merge_side", spouseHeldAtTransfer: "no" }), Z()], { ...care("2019-03-02"), ...mar("2018-03-02") }, own);
+});
+it("⑨ 차감 × §155①⑤ 중첩", async () => {
+  log("== ⑨ 차감 × 일시적 2주택 + 혼인");
+  const Y = (d: string) => gen("y", { acquisitionDate: d, mergeOrigin: "seller_side", spouseHeldAtTransfer: "no", acquisitionOrigin: "general" });
+  await go("X+Y(2024-12)+혼인 2025-06+Z", "2026-07-20", [Y("2024-12-02"), Z()], mar("2025-06-01"), own);
+  await go("X+Y(2020-12)+혼인 2021-01+Z", "2021-05-31", [Y("2020-12-02"), Z()], mar("2021-01-05"), own);
+  await go("X+Y(2020-12)+혼인 2021-01+Z", "2021-02-10", [Y("2020-12-02"), Z()], mar("2021-01-05"), own);
+  await go("대조: 혼인 없음 X+Y(2020-12)", "2021-05-31", [gen("y", { acquisitionDate: "2020-12-02" })], {}, own);
+  await go("혼인 뒤 Y 취득", "2026-07-20", [Y("2025-10-02"), Z()], mar("2025-06-01", { marriageNewAcquisition: "yes" }), own);
+});
+it("⑨ 차감 × §155②⑤ 상속+혼인", async () => {
+  log("== ⑨ 차감 × 상속주택 + 혼인");
+  const W = gen("w", { isInherited: true, inheritedDate: "2012-01-02", acquisitionDate: "2012-01-02", decedentHouseholdSeparate: true, decedentHousehold: "separate", isSelectedInheritedHouse: true, mergeOrigin: "seller_side", spouseHeldAtTransfer: "no" });
+  await go("X+상속W+혼인 2023-06+Z", "2026-07-20", [W, Z()], mar("2023-06-01"), own);
+  await go("X+상속W+혼인 2018-06+Z", "2021-05-31", [W, Z()], mar("2018-06-01"), own);
+  await go("대조: X+상속W", "2026-07-20", [W], {}, own);
+  await go("대조: 응답 no", "2026-07-20", [W, Z({ spouseHeldAtTransfer: "no" })], mar("2023-06-01"), own);
+});
+it("상속 토지로 취득한 신축주택 — 비과세까지", async () => {
+  log("== 4c 보강");
+  const row = (o: J = {}) => gen("h1", { isInherited: true, inheritedDate: "2022-08-02", decedentHouseholdSeparate: true, decedentHousehold: "separate", isSelectedInheritedHouse: true, acquisitionOrigin: "original_member_non_house", rightAcquisitionDate: "2023-01-02", acquisitionDate: "2025-06-01", ...o });
+  const cheap = { contractTotalPrice: "1100000000" }; const ca = { ...own, actualSalePrice: "1100000000" };
+  await go("11억 · 상속 토지 신축", "2026-07-20", [row()], cheap, ca);
+  await go("11억 · 같은 행 상속 끔", "2026-07-20", [row({ isInherited: false, inheritedDate: undefined, decedentHouseholdSeparate: undefined, isSelectedInheritedHouse: undefined })], cheap, ca);
+  await go("15억 · 같은 행 상속 끔", "2026-07-20", [row({ isInherited: false, inheritedDate: undefined, decedentHouseholdSeparate: undefined, isSelectedInheritedHouse: undefined })], {}, {});
+  await go("15억 거주 0 취득 2015 · 상속 토지 신축", "2026-07-20", [row()], {}, { acquisitionDate: "2018-01-10", residencePeriodMonthsAsset: "0" });
+  await go("일반 상속 5년 경과(양도 주택 상속 2021-07-01) + 상가 출자", "2026-07-20", [gen("h1")], {}, { acquisitionCause: "inheritance", acquisitionDate: "2021-07-01", inheritanceDate: "2021-07-01", decedentAcquisitionDate: "2000-01-01", fixedAcquisitionPrice: "", publishedValueAtInheritance: "600000000", sellingHouseRebuildKind: "original_member_non_house", sellingHouseApprovalDate: "2023-01-02" });
+});

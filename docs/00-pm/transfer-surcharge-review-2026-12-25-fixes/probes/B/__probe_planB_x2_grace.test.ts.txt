@@ -1,0 +1,70 @@
+/** 교차 검토 — B2 SR-49 수정 뒤 값 모의(표 밖 세 지역을 4개월 집합에 런타임으로 더한다 · 소스 불변) · SR-115 현행 ⑧ */
+import fs from "node:fs";
+import { it } from "vitest";
+import { NextRequest } from "next/server";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { POST } from "@/app/api/calc/transfer/route";
+import { buildTransferTaxRequestBody } from "@/lib/calc/transfer-tax-api";
+import { collectStepIssues } from "@/lib/calc/transfer-tax-validate";
+import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
+import { createDefaultTransferFormData, type TransferFormData } from "@/lib/stores/calc-wizard-store";
+import { createHouseEntry } from "@/lib/stores/house-entry-factory";
+import { SURCHARGE_TRANSITION_FOUR_MONTH_SGG } from "@/lib/tax-engine/legal-codes/surcharge-transition";
+import { transitionExemptionMonths, checkGracePeriodExemption } from "@/lib/tax-engine/multi-house-surcharge-exclusion";
+import { collectGracePeriodIssues } from "@/lib/calc/transfer-tax-validate-surcharge-axis";
+
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type J = any;
+const P = `${process.env.PLANB_OUT}/x2_grace.obs.txt`; fs.writeFileSync(P, "");
+const log = (s: string) => fs.appendFileSync(P, s + "\n");
+const other = (id: string, o: J = {}): J => ({ ...createHouseEntry(id), acquisitionOrigin: "general", acquisitionDate: "2016-03-01", officialPrice: "900000000", region: "capital", regionCode: "1165010100", ...o });
+const HOUSE = (o: J = {}): J => ({ ...makeDefaultAsset(1), acquisitionCause: "purchase", acquisitionDate: "2014-03-15", residenceInputMode: "direct", residencePeriods: [], residencePeriodMonthsAsset: "0", surchargeReliefHouse: "", assetKind: "housing", fixedAcquisitionPrice: "300000000", actualSalePrice: "800000000", addressJibun: "", standardPriceAtTransfer: "500000000", ...o });
+function mk(o: { asset: J; houses?: J[]; td: string; form?: J }): TransferFormData {
+  const houses = o.houses ?? [];
+  return { ...createDefaultTransferFormData(), transferDate: o.td, filingDate: "", contractTotalPrice: String(o.asset.actualSalePrice), isOneHousehold: true, isRegulatedArea: false, isRegulatedAreaTouched: false, wasRegulatedAtAcquisition: false, wasRegulatedAtAcquisitionTouched: false,
+    householdHousingCount: String(houses.length + 1), houses, presaleRights: [], householdNoOtherHousesConfirmed: houses.length === 0, householdNoPresaleRightsConfirmed: true, bundledSaleMode: "actual", ...(o.form ?? {}), assets: [o.asset] } as unknown as TransferFormData;
+}
+const issues = (f: TransferFormData): string[] => [0, 1, 2, 3].flatMap((s) => { try { return collectStepIssues(s, f).map((i: J) => `${s}:${i.field}`); } catch (e) { return [`${s}:ERR:${String(e).slice(0, 80)}`]; } });
+async function run(f: TransferFormData): Promise<J> {
+  let body: J; try { body = JSON.parse(JSON.stringify(buildTransferTaxRequestBody(f))) as J; } catch (e) { return { err: "④ " + String(e).slice(0, 200) }; }
+  const res = await POST(new NextRequest("http://localhost/api/calc/transfer", { method: "POST", headers: { "Content-Type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" }, body: JSON.stringify(body) }));
+  const json = (await res.json()) as J;
+  if (res.status !== 200) return { err: `${res.status} ${JSON.stringify(json).slice(0, 300)}` };
+  const r = json.data.result ?? json.data; const d = r.multiHouseSurchargeDetail ?? r.multiHouseSurchargeEvaluation;
+  return { r, d, notices: [...new Set([...(r.warnings ?? []), ...(d?.warnings ?? [])])] as string[] };
+}
+const line = (x: J, re?: RegExp): string => x.err ? "ERR " + x.err : `reg=${x.d?.isRegulatedAtTransfer} n=${x.d?.effectiveHouseCount} xr=[${(x.d?.exclusionReasons ?? []).map((e: J) => e.type)}] rateX=${x.d?.rateSurchargeStatutoryExcluded} +${x.r.surchargeRate} rate=${x.r.appliedRate} ltd=${x.r.longTermHoldingDeduction} exempt=${x.r.isExempt} 과표=${x.r.taxBase} 산출=${x.r.calculatedTax} 합계=${x.r.totalTax}${re ? ` W=${JSON.stringify(x.notices.filter((w: string) => re.test(w)).map((w: string) => w.slice(0, 150)))}` : ""}`;
+
+
+const GN = { regionCode: "1168010600", addressJibun: "서울특별시 강남구 역삼동 1", acquisitionDate: "2014-01-01", fixedAcquisitionPrice: "500000000", actualSalePrice: "1000000000", standardPriceAtTransfer: "700000000" };
+const da = (o: J = {}) => ({ contractDate: "2026-04-20", isLandPermitTarget: false, permitApplicationDate: undefined, permitGranted: false, depositReceiptConfirmed: true, ...o });
+const na = (o: J = {}) => ({ contractDate: "2026-07-20", isLandPermitTarget: true, permitApplicationDate: "2026-05-08", permitGranted: true, depositReceiptConfirmed: true, ...o });
+const show = async (name: string, a: J, td: string, form: J = {}, houses = [other("h1")]) => { const f = mk({ asset: HOUSE({ ...GN, ...a }), houses, td, form }); const x = await run(f); log(`${name}: ${line(x, /유예|경과조치/)} sus=${x.r?.isSurchargeSuspended}/${x.r?.surchargeSuspensionBasis}/${String(x.r?.surchargeSuspensionDeadline).slice(0, 10)} iss=${JSON.stringify(issues(f))}`); return x; };
+const AREAS: [string, string, string][] = [["기흥", "4146310100", "경기도 용인시 기흥구 구갈동 1"], ["구리", "4131010100", "경기도 구리시 갈매동 1"], ["동탄구", "4159710100", "경기도 화성시 동탄구 능동 1"]];
+it("SR-49 수정 뒤 모의", async () => {
+  log(`전: 41463=${transitionExemptionMonths("4146310100")} 41310=${transitionExemptionMonths("4131010100")} 41597=${transitionExemptionMonths("4159710100")} 부산 26110=${transitionExemptionMonths("2611010100")}`);
+  for (const s of ["41463", "41310", "41597", "26110"]) (SURCHARGE_TRANSITION_FOUR_MONTH_SGG as Set<string>).add(s);
+  log(`뒤(모의): 41463=${transitionExemptionMonths("4146310100")} 부산=${transitionExemptionMonths("2611010100")}`);
+  for (const [n, c, ad] of AREAS) {
+    const A = { regionCode: c, addressJibun: ad };
+    await show(`${n} 다목 계약 04-20 양도 08-10`, A, "2026-08-10", { gracePeriod: da() });
+    await show(`${n} 다목 08-20`, A, "2026-08-20", { gracePeriod: da() });
+    await show(`${n} 다목 08-21`, A, "2026-08-21", { gracePeriod: da() });
+    await show(`${n} 나목 신청 05-08 계약 07-20 양도 08-31`, A, "2026-08-31", { gracePeriod: na() });
+    await show(`${n} 나목 09-09`, A, "2026-09-09", { gracePeriod: na() });
+    await show(`${n} 나목 09-10`, A, "2026-09-10", { gracePeriod: na() });
+  }
+  await show("기흥 3주택 다목 08-10", { regionCode: "4146310100", addressJibun: AREAS[0][2] }, "2026-08-10", { gracePeriod: da() }, [other("h1"), other("h2")]);
+  await show("기흥 다목 보유 2년 미만(2025-03-01 취득) 08-10", { regionCode: "4146310100", addressJibun: AREAS[0][2], acquisitionDate: "2025-03-01" }, "2026-08-10", { gracePeriod: da() });
+  await show("부산 중구(비조정) 다목 08-10", { regionCode: "2611010100", addressJibun: "부산광역시 중구 영주동 1" }, "2026-08-10", { gracePeriod: da() });
+  const g = checkGracePeriodExemption(new Date("2026-08-10"), { contractDate: new Date("2026-04-20"), isLandPermitTarget: false, permitGranted: false, depositReceiptConfirmed: true } as J, "2611010100");
+  log(`부산 미리보기 함수(모의 뒤): suspended=${g.suspended} deadline=${g.deadline?.toISOString().slice(0, 10)} unmet=${JSON.stringify(g.unmet ?? [])}`);
+}, 110000);
+it("SR-115 현행 ⑧", () => {
+  for (const [n, gp] of [["토글만 켬", { contractDate: "", isLandPermitTarget: undefined, permitGranted: false, depositReceiptConfirmed: false }], ["대상 아님·계약일 없음", { contractDate: "", isLandPermitTarget: false, permitGranted: false, depositReceiptConfirmed: false }]] as [string, J][]) {
+    const f = mk({ asset: HOUSE(GN), houses: [other("h1")], td: "2026-08-10", form: { gracePeriod: gp } });
+    let out: string; try { out = JSON.stringify((collectGracePeriodIssues as J)(f)); } catch (e) { out = "ERR " + String(e).slice(0, 120); }
+    log(`SR115 ${n}: axis=${out.slice(0, 400)} | step=${JSON.stringify([0, 1, 2, 3].flatMap((s) => collectStepIssues(s, f).filter((i: J) => /grace/i.test(String(i.field))).map((i: J) => `${s}:${i.field}:${i.message}`)))}`);
+  }
+});

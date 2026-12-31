@@ -1,0 +1,25 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => { const a = await o<typeof import("@/lib/db/tax-rates")>(); return { ...a, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => a.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<object>()), checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { form, run, sb, mb, row, logger, menuForm, menu, type J } from "./__probe_vS2_lib";
+const log = logger("g401");
+const go = async (label: string, td: string, hs: J[], top: J = {}, asset: J = {}, m = true) => { const o = await run(form(td, hs, top, asset)); log(`■ ${label} @${td}\n   ` + sb(o)); log("   body.marriage " + JSON.stringify({ mm: o.body.marriageMerge, dm: o.body.marriageDate, houses: (o.body.houses ?? []).map((h: J) => ({ id: h.id, sp: h.spouseHeldAtTransfer, mo: h.mergeOrigin, inh: h.isInherited })) }).slice(0, 500)); if (m) log("   " + mb(await menu(menuForm(td, hs, top, asset)))); };
+const mar = (d: string, o: J = {}): J => ({ marriageDate: d, marriageNewAcquisition: "no", isFirstTransferredInMerge: true, ...o });
+const Z = (o: J = {}) => row("sp", { acquisitionDate: "2011-09-05", mergeOrigin: "counterpart_side", spouseHeldAtTransfer: "yes", ...o });
+const W = (o: J = {}) => row("w", { isInherited: true, inheritedDate: "2013-04-10", acquisitionDate: "2013-04-10", decedentHouseholdSeparate: true, decedentHousehold: "separate", isSelectedInheritedHouse: true, mergeOrigin: "seller_side", spouseHeldAtTransfer: "no", ...o });
+const Y = (d: string, o: J = {}) => row("y", { acquisitionDate: d, mergeOrigin: "seller_side", spouseHeldAtTransfer: "no", ...o });
+it("A X+상속W+혼인+Z", async () => {
+  log("== A");
+  for (const a of ["yes", "no", "unknown"]) await go(`배우자 보유 ${a}`, "2026-08-12", [W(), Z({ spouseHeldAtTransfer: a })], mar("2024-02-10"));
+  await go("혼인 없음 X+W", "2026-08-12", [W()], {});
+  await go("혼인 5년 경과(2020-01-15)", "2026-08-12", [W(), Z()], mar("2020-01-15"));
+  await go("12억 이하(11.5억) 전액 비과세인가", "2026-08-12", [W(), Z()], mar("2024-02-10"), { actualSalePrice: "1150000000" }, false);
+  await go("의제 없는 대조: 본인 2채(일반 Y 2015) + 배우자 Z", "2026-08-12", [Y("2015-03-03"), Z()], mar("2024-02-10"));
+  await go("§154① 미충족(거주 0 · 2018 취득) X+W+Z", "2026-08-12", [W(), Z()], mar("2024-02-10"), { acquisitionDate: "2018-02-01", residencePeriodMonthsAsset: "0" });
+});
+it("B X+Y+혼인+Z (일시적 2주택 중첩)", async () => {
+  log("== B");
+  await go("yes", "2026-08-12", [Y("2025-01-06"), Z()], mar("2025-07-01"));
+  await go("no", "2026-08-12", [Y("2025-01-06"), Z({ spouseHeldAtTransfer: "no" })], mar("2025-07-01"));
+  await go("대조 X+Y", "2026-08-12", [Y("2025-01-06", { mergeOrigin: undefined, spouseHeldAtTransfer: undefined })], {});
+});

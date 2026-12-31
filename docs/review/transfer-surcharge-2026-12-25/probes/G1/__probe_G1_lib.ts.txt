@@ -1,0 +1,84 @@
+/** G1 probe 공용 — 화면 폼 → ⑧ → ④ → ⑫ → ⑭ route → 엔진. 같은 «사실»을 일반 주택·겸용·부담부증여·함께 양도·지분 분할·재개발에 태워 대조한다. */
+import fs from "node:fs";
+import { NextRequest } from "next/server";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { POST } from "@/app/api/calc/transfer/route";
+import { buildTransferTaxRequestBody } from "@/lib/calc/transfer-tax-api";
+import { collectStepIssues } from "@/lib/calc/transfer-tax-validate";
+import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
+import { createDefaultTransferFormData, type TransferFormData } from "@/lib/stores/calc-wizard-store";
+import { createHouseEntry } from "@/lib/stores/house-entry-factory";
+import { withIdentityHousingBuildingStdOnForm } from "./tax-engine/_helpers/mixed-use-identity-std-form";
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type J = any;
+export const GN = "1168010600", SC = "1165010100";
+export const other = (id: string, o: J = {}): J => ({ ...createHouseEntry(id), acquisitionOrigin: "general", acquisitionDate: "2016-03-01", officialPrice: "900000000", region: "capital", regionCode: SC, ...o });
+const COMMON = { acquisitionCause: "purchase", acquisitionDate: "2014-03-15", regionCode: GN, residenceInputMode: "direct", residencePeriods: [], residencePeriodMonthsAsset: "0", surchargeReliefHouse: "" };
+/** 겸용 — 주거 200 > 상가 100, 배율 초과 없음(대지 380 · 정착 150) */
+export const MIX = (o: J = {}): J => ({
+  ...makeDefaultAsset(1), ...COMMON, assetKind: "housing", isMixedUseHouse: true, addressJibun: "서울특별시 강남구 역삼동 1-1",
+  useEstimatedAcquisition: false, fixedAcquisitionPrice: "500000000",
+  residentialFloorArea: "200", nonResidentialFloorArea: "100", buildingFootprintArea: "150", mixedUseTotalLandArea: "380", mixedResidentialLandAreaOverride: "220", mixedCommercialLandAreaOverride: "160",
+  mixedZoneType: "general_residential", mixedIsMetropolitanArea: true, mixedTransferHousingPrice: "800000000", mixedTransferCommercialBuildingPrice: "100000000", mixedTransferLandPricePerSqm: "2000000",
+  mixedAcqHousingPrice: "400000000", mixedAcqCommercialBuildingPrice: "60000000", mixedAcqLandPricePerSqm: "1000000", actualSalePrice: "2000000000", ...o });
+/** 겸용 — 배율 초과 있음(대지 900 · 정착 150) */
+export const MIXN = (o: J = {}): J => MIX({ mixedUseTotalLandArea: "900", mixedResidentialLandAreaOverride: "600", mixedCommercialLandAreaOverride: "300", ...o });
+export const HOUSE = (o: J = {}): J => ({ ...makeDefaultAsset(1), ...COMMON, assetKind: "housing", fixedAcquisitionPrice: "500000000", actualSalePrice: "2000000000", addressJibun: "서울특별시 강남구 역삼동 1", standardPriceAtTransfer: "900000000", ...o });
+export const LAND = (o: J = {}): J => ({ ...makeDefaultAsset(2), ...COMMON, assetKind: "land", fixedAcquisitionPrice: "100000000", actualSalePrice: "100000000", addressJibun: "서울특별시 강남구 역삼동 9", acquisitionArea: "100", transferArea: "100", landNature: "standalone", standardPricePerSqmAtTransfer: "1000000", ...o });
+/** 부담부증여 — 시가 20억 · 채무 8억(전부 주택 귀속) · 실가 취득 5억 */
+export const BG = (o: J = {}): J => ({ transferType: "burdened_gift", bgDonorRelation: "lineal_descendant", bgValuationMode: "sangjeungbeop_market", bgMarketValueAtTransfer: "2000000000", bgAcquisitionMethod: "actual", bgActualAcquisitionTotal: "500000000", bgLendingDepositTotal: "0", bgMortgageDebtAmount: "800000000", ...o });
+export const BGM = (o: J = {}): J => BG({ bgHousingAppraisalDeclared: "none", bgMortgageAttribution: "unallocated", ...o });
+/** 재개발 완공APT(원조합원 · 주택 출자) */
+export const APT = (o: J = {}): J => ({ ...HOUSE(), assetKind: "redevelopment_apt", redevSubject: "apt", acquisitionDate: "2005-03-01", fixedAcquisitionPrice: "", redevApprovalLawBasis: "urban_renovation_art_74", redevApprovalDate: "2017-06-01", redevOriginalAssetType: "housing", redevSettlementDirection: "pay", redevSettlementAmount: "100000000", redevRightsValue: "900000000", redevIsSuccessorMember: "no", redevActualAcquisitionPrice: "400000000", redevNewHouseCompletionDate: "2020-06-01", ...o });
+export function mk(o: { asset?: J; assets?: J[]; n?: number; houses?: J[]; rights?: J[]; form?: J; td?: string } = {}): TransferFormData {
+  const houses = o.houses ?? Array.from({ length: o.n ?? 1 }, (_, i) => other(`h${i + 1}`));
+  const rights = o.rights ?? [];
+  const assets = o.assets ?? [o.asset ?? MIX()];
+  const f = {
+    ...createDefaultTransferFormData(), transferDate: o.td ?? "2026-06-10", filingDate: "", contractTotalPrice: String(assets.reduce((s: number, a: J) => s + Number(a.actualSalePrice || 0), 0)),
+    isOneHousehold: true, isRegulatedArea: true, isRegulatedAreaTouched: true, wasRegulatedAtAcquisition: false, wasRegulatedAtAcquisitionTouched: true,
+    householdHousingCount: String(houses.length + 1), houses, presaleRights: rights, householdNoOtherHousesConfirmed: houses.length === 0, householdNoPresaleRightsConfirmed: rights.length === 0,
+    bundledSaleMode: "actual", ...(o.form ?? {}), assets,
+  } as unknown as TransferFormData;
+  return withIdentityHousingBuildingStdOnForm(f);
+}
+export const issues = (f: TransferFormData): string[] => [0, 1, 2, 3].flatMap((s) => { try { return collectStepIssues(s, f).map((i: J) => `${s}:${i.field}:${String(i.message).slice(0, 150)}`); } catch (e) { return [`${s}:ERR:${String(e).slice(0, 100)}`]; } });
+export async function run(f: TransferFormData, patch: (b: J) => void = () => {}): Promise<J> {
+  let body: J; try { body = JSON.parse(JSON.stringify(buildTransferTaxRequestBody(f))) as J; } catch (e) { return { status: 0, err: "④ " + String(e).slice(0, 200), body: {} }; }
+  patch(body);
+  const res = await POST(new NextRequest("http://localhost/api/calc/transfer", { method: "POST", headers: { "Content-Type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" }, body: JSON.stringify(body) }));
+  const json = (await res.json()) as J;
+  if (res.status !== 200) return { status: res.status, err: JSON.stringify(json).slice(0, 400), body };
+  return { status: 200, body, mode: json.data.mode, r: json.data.result ?? json.data.aggregated ?? json.data, data: json.data };
+}
+/** 모드와 무관한 요약 — 중과 유형 · 주택 수 · 배제 사유 · 가산율 · 장특(주택) · 산출세액 · 지방소득세 · 경고 */
+export function sum(x: J): J {
+  if (x.err) return { err: `${x.status} ${x.err}` };
+  const r = x.r;
+  if (r.total && r.housingPart) {
+    const m = r.multiHouseSurcharge, t = r.total;
+    return { mode: "mixed", n: m?.effectiveHouseCount ?? r.surchargeLthdExclusion?.houseCount, type: m?.surchargeType, app: m?.surchargeApplicable, sus: m?.isSurchargeSuspended, crisis: m?.rateSurchargeStatutoryExcluded, bar: m?.crisisOriginBar?.reason ?? m?.crisisOriginBar, xr: (m?.exclusionReasons ?? []).map((e: J) => e.type), add: t.surchargeAddon, ltdH: r.housingPart.longTermDeductionAmount, ltdN: r.nonBusinessLandPart?.longTermDeductionAmount, nblGain: r.nonBusinessLandPart?.transferGain, nblAdd: r.nonBusinessLandPart?.additionalRate, tax: t.transferTax, loc: t.localTax, exempt: r.housingPart.isExempt, w: [...new Set([...(r.warnings ?? []), ...(m?.warnings ?? [])])], notices: (r.lawChangeNotices ?? []).map((n: J) => n.id), ref: r.surchargeReliefReference?.determinedTax, parts: t.rateParts ?? t.partTaxes };
+  }
+  const a = x.data.aggregated;
+  if (a) return { mode: "agg", tax: a.calculatedTax, det: a.determinedTax, loc: a.localIncomeTax, w: a.warnings ?? [], notices: (a.lawChangeNotices ?? []).map((n: J) => n.id), cards: (a.properties ?? []).map((p: J) => ({ id: p.propertyId, ex: p.isExempt, gain: p.transferGain, ltd: p.longTermHoldingDeduction, rate: p.appliedRate, add: p.surchargeRate, st: p.surchargeType, sus: p.isSurchargeSuspended, d: p.multiHouseSurchargeDetail?.effectiveHouseCount, xr: (p.multiHouseSurchargeDetail?.exclusionReasons ?? []).map((e: J) => e.type) })) };
+  const d = r.multiHouseSurchargeDetail ?? r.multiHouseSurchargeEvaluation;
+  return { mode: "single", n: d?.effectiveHouseCount, type: d?.surchargeType ?? r.surchargeType, app: d?.surchargeApplicable, sus: r.isSurchargeSuspended, crisis: d?.rateSurchargeStatutoryExcluded, bar: d?.crisisOriginBar?.reason ?? d?.crisisOriginBar, xr: (d?.exclusionReasons ?? []).map((e: J) => e.type), add: r.surchargeRate, rate: r.appliedRate, ltdH: r.longTermHoldingDeduction, tax: r.calculatedTax, loc: r.localIncomeTax, exempt: r.isExempt, w: [...new Set([...(r.warnings ?? []), ...(d?.warnings ?? [])])], notices: (r.lawChangeNotices ?? []).map((n: J) => n.id), ref: r.surchargeReliefReference?.determinedTax };
+}
+export const line = (s: J, wl = 0): string => {
+  if (s.err) return "ERR " + s.err;
+  if (s.mode === "agg") return `agg tax=${s.tax} loc=${s.loc} :: ${s.cards.map((c: J) => `${String(c.id).split("#")[0]}[g${c.gain} l${c.ltd} r${c.rate} +${c.add} ${c.st ?? "-"} sus${c.sus ?? "-"}${c.ex ? " 비과세" : ""}${c.xr.length ? " xr:" + c.xr : ""}]`).join(" ")}${wl ? "\n      W:" + s.w.map((w: string) => w.slice(0, wl)).join("\n      W:") : ""}`;
+  return `${s.mode} n=${s.n} ${s.type} app=${s.app} sus=${s.sus} cr=${s.crisis ?? "-"} bar=${JSON.stringify(s.bar) ?? "-"} xr=[${s.xr}] +${s.add} ltd=${s.ltdH}${s.nblGain !== undefined ? ` nbl[g${s.nblGain} l${s.ltdN} +${s.nblAdd}]` : ""} tax=${s.tax} loc=${s.loc}${s.exempt ? " 비과세" : ""}${s.ref ? " ref=" + s.ref : ""}${wl ? "\n      W:" + s.w.map((w: string) => w.slice(0, wl)).join("\n      W:") : ""}`;
+};
+const OUT = "<scratchpad>/g1/";
+export const logger = (name: string) => { const p = OUT + name + ".txt"; fs.writeFileSync(p, ""); return (s: string) => fs.appendFileSync(p, s + "\n"); };
+/** 같은 사실(fact)을 여러 경로에 태운다 — 일반 주택(기준)·겸용·주택BG·겸용BG·겸용 주+토지·토지 주+겸용·겸용 지분 60/40·주택 지분 60/40 */
+export const PATHS: [string, (o: J) => J[]][] = [
+  ["주택", (o) => [HOUSE(o)]],
+  ["겸용", (o) => [MIX(o)]],
+  ["주택BG", (o) => [HOUSE({ ...BG(), ...o })]],
+  ["겸용BG", (o) => [MIX({ ...BGM(), ...o })]],
+  ["겸용+토지", (o) => [MIX(o), LAND()]],
+  ["토지+겸용", (o) => [{ ...LAND(), assetId: "asset-land1" }, MIX({ ...o, assetId: "asset-mix2" })]],
+  ["주택+토지", (o) => [HOUSE(o), LAND()]],
+  ["겸용지분", (o) => [MIX({ ...o, ownershipNumerator: "60", ownershipDenominator: "100", actualSalePrice: "1200000000" }), MIX({ ...o, ownershipNumerator: "40", ownershipDenominator: "100", actualSalePrice: "800000000", assetId: "asset-2b" })]],
+];

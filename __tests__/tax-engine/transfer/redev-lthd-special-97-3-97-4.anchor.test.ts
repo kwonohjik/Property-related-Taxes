@@ -114,6 +114,18 @@ describe("재개발 × §97의3 — 임대분 70% 대체", () => {
     ).toBe(true);
   });
 
+  it("R973-5b: 단계 산식의 특례율 = 실제 적용 율 — 10년 이상 70% · 2022.12.31. 이전 등록 8년 이상 50%", () => {
+    const LABEL = "장기보유특별공제 특례 — 장기일반민간임대주택 (조특법 §97의3①)";
+    const years8 = redev({
+      reductions: [
+        { ...RENTAL_97_3_ELIGIBLE, registrationDate: D("2017-03-01"), rentalStartDate: D("2017-03-01"), taxRegistrationDate: D("2017-03-01") },
+      ] as unknown as TransferTaxInput["reductions"],
+    });
+    expect((years8.rental97LthdDetail as { overrideRate?: number }).overrideRate).toBe(0.5);
+    expect(years8.steps.find((s) => s.label === LABEL)?.formula).toMatch(/^임대기간분 양도차익 × 50% \+ 비임대분/);
+    expect(with973.steps.find((s) => s.label === LABEL)?.formula).toMatch(/^임대기간분 양도차익 × 70% \+ 비임대분/);
+  });
+
   it("R973-6: 🔑 요건 미충족(임대 10년 미만)은 공제를 바꾸지 않는다 (구별력)", () => {
     const short = redev({
       reductions: [

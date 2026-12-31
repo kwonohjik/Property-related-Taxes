@@ -1,0 +1,13 @@
+import { chromium } from "node_modules/playwright/index.mjs";
+const ids = process.argv.slice(2);
+const b = await chromium.launch();
+for (const id of ids) {
+  const page = await b.newPage({ userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36" });
+  try {
+    await page.goto("https://taxlaw.nts.go.kr/qt/USEQTA002P.do?ntstDcmId=" + id, { waitUntil: "networkidle", timeout: 40000 });
+    const t = await page.locator("body").innerText();
+    console.log("=====", id, "\n", t.slice(0, 6000));
+  } catch (e) { console.log("=====", id, "ERR", String(e).slice(0, 300)); }
+  await page.close();
+}
+await b.close();

@@ -1,0 +1,33 @@
+import { afterEach, beforeEach, describe, it, vi } from "vitest";
+import { cleanup } from "@testing-library/react";
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), back: vi.fn() }), usePathname: () => "/", useSearchParams: () => new URLSearchParams() }));
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(false) }));
+vi.mock("@react-pdf/renderer", async (orig) => ({ ...(await orig<object>()), PDFDownloadLink: () => null }));
+import { CHILD, SPOUSE, calc, cells, installFetch, land, signLine, stepError } from "./harness";
+import { collectStepErrors } from "@/components/calc/InheritanceTaxFormErrors";
+import { INITIAL_FORM } from "@/components/calc/inheritance/shared";
+beforeEach(() => { installFetch(); sessionStorage.clear(); });
+afterEach(cleanup);
+const base = { deathDate: "2026-03-05", decedentName: "홍길동", decedentResidentNumber: "400505-1234567", heirs: [SPOUSE, CHILD] as never, estateItems: [land(5e9)] };
+const run = async (n: string, over: Record<string, unknown>) => {
+  const f = { ...INITIAL_FORM, ...base, ...over } as never;
+  const pre = [0, 1, 2, 3].flatMap((s) => collectStepErrors(s, f).map((e) => `${s + 1}단계:${e}`));
+  await calc({ ...base, ...over } as never);
+  const c = cells(); const v = (k: string) => c[k]?.match(/(—|[\d,]+%?)$/)?.[0];
+  console.log(`## ${n}\n  1~4단계 오류: ${JSON.stringify(pre)}\n  마지막 단계 직행 결과: ${stepError() ? "차단 " + stepError()!.slice(0, 160) : `통과 ⑱${v("⑱")} ㊶${v("㊶")} ㊸${v("㊸")} ㊹${v("㊹")} ⑨${c["⑨"]}`} 서명 ${signLine()[0]}`);
+};
+describe("단계 건너뛰기 — 1~4단계 오류가 최종 ⑧·⑫에서도 막히는가", () => {
+  it("채무 이름 없음", () => run("채무 이름 없음", { debtItems: [{ id: "d", category: "financial", name: "", amount: 1e8 }] }), 60000);
+  it("채무 금액 0", () => run("채무 금액 0", { debtItems: [{ id: "d", category: "financial", name: "은행", amount: 0 }] }), 60000);
+  it("채무 협의분할 ON 빈 목록", () => run("협의분할 ON 빈 목록", { debtItems: [] }), 60000);
+  it("채무 분할 합계 불일치", () => run("분할 합계 불일치", { debtItems: [{ id: "d", category: "financial", name: "은행", amount: 1e8, heirAllocations: [{ heirId: "s", amount: 1 }] }] }), 60000);
+  it("상속재산 0건", () => run("재산 0건", { estateItems: [] }), 60000);
+  it("상속개시일 없음", () => run("개시일 없음", { deathDate: "" }), 60000);
+  it("피상속인 주민번호 앞자리만", () => run("주민번호 앞자리만", { decedentResidentNumber: "400505" }), 60000);
+  it("기한 후 신고일 빈칸", () => run("기한 후 신고일 빈칸", { isFiledOnTime: false }), 60000);
+  it("기한 안 날짜로 기한 후 신고(8개월째 — 상속인 외국 주소면 9개월)", () => run("8개월째 신고", { isFiledOnTime: false, lateFilingDate: "2026-11-20" }), 60000);
+  it("무신고", () => run("무신고", { isFiledOnTime: false, isUnfiled: true }), 60000);
+  it("분납+연부연납 동시(옛 이력)", () => run("분납+연부연납", { installmentEnabled: true, splitPaymentEnabled: true }), 60000);
+  it("분납 희망액 초과", () => run("분납 초과", { splitPaymentEnabled: true, splitPaymentAmount: "300,000,000" }), 60000);
+  it("기한말일이 토요일(2025-11 사망→2026-05-31 일)", () => run("기한 일요일", { deathDate: "2025-11-10" }), 60000);
+});

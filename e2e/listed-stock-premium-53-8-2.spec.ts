@@ -37,6 +37,8 @@ async function fillBaseAndMajorShareholder(page: Page, avg: number, shares: numb
   await page.getByText("대기업", { exact: true }).click();
   // 배제 사유 select → §53⑧2호(all_sold_within_6m)
   await page.locator("select").last().selectOption("all_sold_within_6m");
+  // 최대주주로 답했으므로 금융재산공제의 최대주주 여부도 골라야 계산된다 (상증법 §22②)
+  await page.getByTestId(/^section22-question-/).getByRole("radio", { name: /^해당 금융재산/ }).click();
 }
 
 /** 2호 보조입력: 전부매각·§49①1호·매매계약일·상속 */

@@ -96,25 +96,33 @@ describe("판매 블록 — 건물(토지 제외) 안분 키", () => {
   });
 
   // V-10(계획서 building-std-carryover-c-donor-built-key Q-1 a) — 이월과세 증여자 신축 건물(토지 제외)도 두 칸. 수정 전: 종전 위젯(0 · 0 · 2).
-  it("D8 이월과세 증여자 신축 건물 — 주·두 번째 자산 모두 두 칸 · 총액 직접 칸 없음 (V-10)", () => {
-    const built = asset({
-      acquisitionCause: "carryover_gift",
-      carryover: { ...makeDefaultAsset(1).carryover, useEstimatedAcquisition: true, estimationMode: "general", donorBuilt: true, donorBuiltType: "new", donorBuiltDate: "2022-01-10" },
-    } as Partial<AssetForm>);
+  // PR-2(계획서 donor-built-114-2-penalty-land-base · Q-1 a · Q-4 a): 증여자 신축(신축 · 토글 ON) 건물의 두 칸은 ③ 증여자 신축 카드 (나)가 그린다 —
+  //   판매 블록은 읽기 전용 합계 + 안내만(종전 두 칸 1 · 1 → 0 · 0). 토글을 끄면(또는 증축이면) 두 칸이 다시 여기 있다.
+  it("D8 이월과세 증여자 신축 건물 — 주·두 번째 자산 모두 읽기 전용 합계 + 안내 · 입력 칸 없음 · 총액 직접 칸 없음 (PR-2)", () => {
+    const co = { ...makeDefaultAsset(1).carryover, useEstimatedAcquisition: true, estimationMode: "general", donorBuilt: true, donorBuiltType: "new", donorBuiltDate: "2022-01-10" };
+    const built = asset({ acquisitionCause: "carryover_gift", carryover: co } as Partial<AssetForm>);
     for (const isNonPrimary of [false, true]) {
       const { container } = mount(built, isNonPrimary);
-      expect(screen.queryAllByTestId("sale-land-std-transfer-persqm").length).toBe(1);
-      expect(screen.queryAllByTestId("split-building-std-transfer").length).toBe(1);
+      expect(screen.queryAllByTestId("sale-land-std-transfer-persqm").length).toBe(0);
+      expect(screen.queryAllByTestId("split-building-std-transfer").length).toBe(0);
+      expect(screen.getByTestId("sale-std-parts-donor-built").textContent).toContain("증여자가 신축·증축한 건물");
       expect(container.querySelectorAll('[data-field="standardPriceAtTransfer"]').length).toBe(0);
+      cleanup();
+    }
+    for (const off of [{ donorBuilt: false }, { donorBuiltType: "extension" }]) {
+      mount(asset({ acquisitionCause: "carryover_gift", carryover: { ...co, ...off } } as Partial<AssetForm>));
+      expect([screen.queryAllByTestId("sale-land-std-transfer-persqm").length, screen.queryAllByTestId("split-building-std-transfer").length]).toEqual([1, 1]);
+      expect(screen.queryByTestId("sale-std-parts-donor-built")).toBeNull();
       cleanup();
     }
   });
 
   // 리뷰 후속 — 매매·환산에서 이월과세로 바꾼 뒤 남은 자산 단위 환산 플래그(끌 라디오 없음)가 있어도 두 칸. 수정 전: 종전 위젯(0 · 0 · 2).
+  // PR-2: 증여자 신축 토글을 끈 이월과세 건물로 쟀다(종전 시료는 토글 ON · 신축 — 그 두 칸은 이제 ③ 증여자 신축 카드가 그린다 · D8)
   it("D9 이월과세 건물 + 자산 단위 환산 플래그 잔재 — 주·두 번째 자산 모두 두 칸", () => {
     const residue = asset({
       acquisitionCause: "carryover_gift", useEstimatedAcquisition: true,
-      carryover: { ...makeDefaultAsset(1).carryover, useEstimatedAcquisition: true, estimationMode: "general", donorBuilt: true, donorBuiltType: "new", donorBuiltDate: "2022-01-10" },
+      carryover: { ...makeDefaultAsset(1).carryover, useEstimatedAcquisition: true, estimationMode: "general", donorBuilt: false },
     } as Partial<AssetForm>);
     for (const isNonPrimary of [false, true]) {
       const { container } = mount(residue, isNonPrimary);

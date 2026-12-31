@@ -1,0 +1,24 @@
+import "./_m";
+import { it } from "vitest";
+import { go, base, money, W } from "./_r";
+import { isInstallmentEligible, inheritanceGeneralMaxYears } from "@/lib/tax-engine/credits/installment-schedule";
+import * as pik from "@/lib/tax-engine/credits/payment-in-kind";
+import { checkCorporateGiftRule } from "@/lib/calc/prior-gift-corporate-rule";
+import { validatePriorGift } from "@/lib/calc/inheritance-validate-items";
+
+const son = { id: "s", relation: "child", name: "아들", birthDate: "1968-05-05" };
+it("F09 연부연납·물납 기준", async () => {
+  for (const t of [10_000_001, 15_000_000, 20_000_000, 20_000_001]) console.log(`isInstallmentEligible(${W(t)}) = ${isInstallmentEligible(t)}`);
+  for (const d of ["2006-03-03", "2007-12-31", "2008-01-01", "2021-12-31", "2022-01-01"]) console.log(`inheritanceGeneralMaxYears(${d}) = ${inheritanceGeneralMaxYears(new Date(d))}`);
+  console.log("payment-in-kind exports:", Object.keys(pik).join(","), "MIN", pik.PAYMENT_IN_KIND_MIN_TAX);
+});
+it("F10 문구", () => {
+  const g: any = { giftDate: "2024-02-02", isHeir: false, beneficiaryType: "corporate", giftAmount: 300_000_000, giftTaxPaid: 0, corporateGiftComputedTax: 40_000_000 };
+  console.log("rule:", checkCorporateGiftRule(g)); console.log("⑧ validatePriorGift:", validatePriorGift(g));
+  console.log("자연인 대조:", validatePriorGift({ giftDate: "2024-02-02", isHeir: true, giftAmount: 300_000_000, giftTaxPaid: 0 } as any));
+});
+it("F07 전원 포기 + 수유자", async () => {
+  const l1 = { id: "l1", relation: "legatee", name: "갑", birthDate: "1980-01-01", isHeir: false, legateeKinship: "none" };
+  const x = await go("F07 자녀(포기 isHeir=false) + 수유자", base({ death: "2025-05-06", heirs: [{ ...son, isHeir: false }, l1], items: [money("c1", 2_000_000_000, { l1: 2_000_000_000 })] }));
+  if (x.r) console.log("   경고:", (x.r.warnings ?? []).join(" / ").slice(0, 400));
+});

@@ -1,0 +1,2 @@
+상속5년내 카드만 단건{st200 총504361000 유형multi_house_2} 다건{st200 총504361000 유형undefined 가산0.2} 
+상속5년내 명부1행 단건{st200 총306735000 유형undefined} 다건{st200 총306735000 유형undefined 가산undefined} 

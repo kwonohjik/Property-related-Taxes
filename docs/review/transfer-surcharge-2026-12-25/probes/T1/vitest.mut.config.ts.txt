@@ -1,0 +1,35 @@
+import fs from "fs";
+import base from "./vitest.config";
+
+const id = process.env.MUT ?? "";
+const S = process.env.MUTDIR!;
+type M = { id: string; file: string; find: string; replace: string };
+const all: M[] = JSON.parse(fs.readFileSync(`${S}/mutants.json`, "utf8"));
+const ms = id ? all.filter((m) => m.id === id) : [];
+if (id && ms.length === 0) throw new Error(`mutant ${id} 없음`);
+const plugin = {
+  name: "t1-mut",
+  enforce: "pre" as const,
+  configureVitest(ctx: any) {
+    ctx.experimental_defineCacheKeyGenerator(({ id }: { id: string }) => (ms.some((m) => id.split('?')[0].endsWith('/' + m.file)) ? false : ''));
+  },
+  transform(code: string, fid: string) {
+    const f = fid.split("?")[0];
+    let out = code;
+    for (const m of ms) {
+      if (!f.endsWith("/" + m.file)) continue;
+      const n = out.split(m.find).length - 1;
+      if (n !== 1) {
+        fs.appendFileSync(`${S}/out/${id}.marker`, `BAD ${n}\n`);
+        throw new Error(`mutant ${m.id}: find ${n}회`);
+      }
+      out = out.replace(m.find, () => m.replace);
+      fs.appendFileSync(`${S}/out/${id}.marker`, "OK\n");
+    }
+    return out === code ? undefined : out;
+  },
+};
+const c = base as { test: { projects: { plugins?: unknown[] }[] } };
+c.test.projects = c.test.projects.map((p) => ({ ...p, plugins: [plugin, ...(p.plugins ?? [])] }));
+(c.test as any).experimental = { fsModuleCache: true, fsModuleCachePath: `${S}/cache` };
+export default c as never;

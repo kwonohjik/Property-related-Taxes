@@ -1,0 +1,17 @@
+import { it } from "vitest";
+import { render } from "@testing-library/react";
+import { BesshiBuppyo2Section } from "@/components/calc/inheritance/besshi-buppyo-2";
+import { buildBuppyo2Data } from "@/lib/calc/besshi-buppyo-2-data";
+import { Buppyo2Pages } from "@/lib/pdf/InheritanceBuppyo2PdfDocument";
+import { calcInheritanceTax } from "@/lib/tax-engine/inheritance-tax";
+import { EXAMPLE_HEIRS, EXAMPLE_INPUT, EXAMPLE_ESTATE_ITEMS } from "@/__tests__/tax-engine/inheritance/fixtures/comprehensive-case-pdf.fixture";
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const texts = (n: any): string => (n == null || typeof n === "boolean" ? "" : typeof n === "string" || typeof n === "number" ? String(n) : Array.isArray(n) ? n.map(texts).join("") : typeof n.type === "function" ? texts(n.type(n.props)) : texts(n.props?.children));
+it("부표2 — 협의분할 미입력 자산 안내(화면 대 PDF), 엔진 직접 호출", () => {
+  const items = EXAMPLE_ESTATE_ITEMS.map((x) => ({ ...x, heirAllocations: undefined })) as any;
+  const r = calcInheritanceTax({ ...EXAMPLE_INPUT, estateItems: items });
+  const { container } = render(<BesshiBuppyo2Section result={r} heirs={EXAMPLE_HEIRS} estateItems={items} priorGifts={EXAMPLE_INPUT.preGiftsWithin10Years as any} deathDate="2023-03-05" />);
+  const d = buildBuppyo2Data(r, EXAMPLE_HEIRS, items, EXAMPLE_INPUT.preGiftsWithin10Years as any, [], "2023-03-05");
+  console.log("미입력 플래그", d[0].usedLegalShareFallback, "⑰", d.map((x) => x.sectionTotal.grossEstateValue), "명세 계", d.map((x) => x.itemRowsTotal), "㉘", d.map((x) => x.sectionTotal.total));
+  console.log("화면 안내 있음:", /미입력|법정상속분/.test((container.textContent ?? "").replace(/법정상속(지분율|재산가액)/g, "")), "| PDF 안내 있음:", /협의분할 미입력 자산은 명세/.test(texts(Buppyo2Pages({ data: d }))));
+});

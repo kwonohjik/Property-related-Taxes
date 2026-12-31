@@ -1,0 +1,25 @@
+/** 계획 B probe 03 — SR-50: 주택공시가격 연도 칸 경고(채운 연도 ↔ 양도일 현재 공시 연도). 고치기 전 관측 기록. */
+import fs from "node:fs";
+import { it } from "vitest";
+import { render, cleanup } from "@testing-library/react";
+import { HousePriceYearLookup, resolveLookupYear } from "@/components/calc/transfer/HousePriceYearLookup";
+import { createHouseEntry } from "@/lib/stores/house-entry-factory";
+const p = `${process.env.PLANB_OUT}/03_year.obs.txt`;
+fs.writeFileSync(p, "");
+const log = (s: string) => fs.appendFileSync(p, s + "\n");
+const CASES: [string, string, boolean][] = [
+  ["2022", "2026-09-18", true], // 앞 연도 — 지금 경고 없음(결함)
+  ["2025", "2026-09-18", true],
+  ["2026", "2026-09-18", true], // 같은 연도 — 경고 없음이 맞다
+  ["2026", "2022-09-18", true], // 뒤 연도 — 지금도 경고 있음
+  ["2025", "2026-04-29", true], // 4/30 공시 전 양도 — 기본 연도 2025, 경고 없음이 맞다
+  ["2022", "2026-09-18", false], // 직접 입력한 값 — 경고 대상 아님
+];
+it("SR-50", () => {
+  for (const [y, td, filled] of CASES) {
+    const h = { ...createHouseEntry("h1"), officialPrice: "290000000", officialPriceYear: y, addressLookupFilled: filled, addressPnu: "4211010100100010000", regionCode: "4211010100", region: "non_capital" as const, acquisitionDate: "2016-03-01" };
+    const { container, queryByTestId } = render(<HousePriceYearLookup house={h as never} transferDate={td} onUpdate={() => {}} />);
+    log(`연도=${y} 양도=${td} 조회로채움=${filled} 기본연도=${resolveLookupYear(td)} 경고=${queryByTestId("house-price-notice-after-transfer")?.textContent ?? "없음"} | 화면=${(container.textContent ?? "").replace(/\s+/g, " ").slice(0, 160)}`);
+    cleanup();
+  }
+});

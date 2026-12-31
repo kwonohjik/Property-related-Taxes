@@ -1,0 +1,82 @@
+import { describe, it, afterAll } from "vitest";
+import { writeFileSync } from "node:fs";
+import { calc, menu, runCalc, runMenu, sb, sm, calcIssues, smi, row, right, type J } from "./__probe_E1_harness";
+const OUT: string[] = [];
+afterAll(() => writeFileSync("docs/review/transfer-surcharge-2026-12-25/probes/E1_04.out.txt.tmp", OUT.join("\n")));
+const TD = "2026-09-18";
+type C = [string, J, J[], J, string?];
+const se = (o: J) => ({ sellingHouseExclusion: o });
+const G = [row("g")];
+const G2 = [row("g"), row("g2")];
+const CASES: C[] = [
+  // 9호 양도 당시 1억 경계 (2주택)
+  ["9호 1억·zone no", se({ redevelopmentZoneAnswer: "no" }), G, { standardPriceAtTransfer: "100000000" }],
+  ["9호 1억+1·no", se({ redevelopmentZoneAnswer: "no" }), G, { standardPriceAtTransfer: "100000001" }],
+  ["9호 1억·yes", se({ redevelopmentZoneAnswer: "yes" }), G, { standardPriceAtTransfer: "100000000" }],
+  ["9호 1억·unknown", se({ redevelopmentZoneAnswer: "unknown" }), G, { standardPriceAtTransfer: "100000000" }],
+  ["9호 1억·미답", {}, G, { standardPriceAtTransfer: "100000000" }],
+  ["9호 1억·no 3주택", se({ redevelopmentZoneAnswer: "no" }), G2, { standardPriceAtTransfer: "100000000" }],
+  ["9호 1억·no 1+1", se({ redevelopmentZoneAnswer: "no" }), [], { standardPriceAtTransfer: "100000000", __r: 1 }],
+  // 3호
+  ["3호 3억·1년·해소 2023-09-18", se({ isUnavoidableReason: true, unavoidableResidenceYears: "1", unavoidableReasonResolvedDate: "2023-09-18", acquisitionOfficialPrice: "300000000" }), G, {}],
+  ["3호 해소 2023-09-17", se({ isUnavoidableReason: true, unavoidableResidenceYears: "1", unavoidableReasonResolvedDate: "2023-09-17", acquisitionOfficialPrice: "300000000" }), G, {}],
+  ["3호 3억+1", se({ isUnavoidableReason: true, unavoidableResidenceYears: "1", unavoidableReasonResolvedDate: "2024-09-18", acquisitionOfficialPrice: "300000001" }), G, {}],
+  ["3호 거주0.9", se({ isUnavoidableReason: true, unavoidableResidenceYears: "0.9", unavoidableReasonResolvedDate: "2024-09-18", acquisitionOfficialPrice: "300000000" }), G, {}],
+  ["3호 미해소", se({ isUnavoidableReason: true, unavoidableResidenceYears: "2", unavoidableReasonUnresolved: true, acquisitionOfficialPrice: "300000000" }), G, {}],
+  ["3호 3주택", se({ isUnavoidableReason: true, unavoidableResidenceYears: "2", unavoidableReasonUnresolved: true, acquisitionOfficialPrice: "300000000" }), G2, {}],
+  // 7호 소송
+  ["7호 진행중", se({ isLitigationHousing: true, litigationPending: true }), G, {}],
+  ["7호 확정 2023-09-18", se({ isLitigationHousing: true, litigationAcquisitionDate: "2023-09-18" }), G, {}],
+  ["7호 확정 2023-09-17", se({ isLitigationHousing: true, litigationAcquisitionDate: "2023-09-17" }), G, {}],
+  ["7호 3주택", se({ isLitigationHousing: true, litigationPending: true }), G2, {}],
+  ["7호 진행중 1+1", se({ isLitigationHousing: true, litigationPending: true }), [], { __r: 1 }],
+  // 8호 저당권 (양도 주택 취득일)
+  ["8호 취득 2023-09-18", se({ isMortgageExecution: true }), G, { acquisitionDate: "2023-09-18" }],
+  ["8호 취득 2023-09-17", se({ isMortgageExecution: true }), G, { acquisitionDate: "2023-09-17" }],
+  ["8호 취득 2023-09-18 3주택", se({ isMortgageExecution: true }), G2, { acquisitionDate: "2023-09-18" }],
+  // 4호
+  ["4호 10", se({ isEmployeeHousing: true, freeProvisionYears: "10" }), G2, {}],
+  ["4호 9.9", se({ isEmployeeHousing: true, freeProvisionYears: "9.9" }), G2, {}],
+  // 5·6호
+  ["5호", se({ isTaxSpecialExemption: true }), G2, {}],
+  ["6호", se({ isCulturalHeritage: true }), G2, {}],
+  // 8의2
+  ["8의2 5년·사용중", se({ isDayCareCenter: true, dayCareOperationYears: "5", dayCareInUse: true }), G2, {}],
+  ["8의2 4.9년·사용중", se({ isDayCareCenter: true, dayCareOperationYears: "4.9", dayCareInUse: true }), G2, {}],
+  ["8의2 종료 2026-03-18", se({ isDayCareCenter: true, dayCareOperationYears: "5", dayCareEndDate: "2026-03-18" }), G2, {}],
+  ["8의2 종료 2026-03-17", se({ isDayCareCenter: true, dayCareOperationYears: "5", dayCareEndDate: "2026-03-17" }), G2, {}],
+  ["8의2 5년·사용중 1+1", se({ isDayCareCenter: true, dayCareOperationYears: "5", dayCareInUse: true }), [], { __r: 1 }],
+  ["8의2 5년·사용중 1+2", se({ isDayCareCenter: true, dayCareOperationYears: "5", dayCareInUse: true }), [], { __r: 2 }],
+  // 11호 역삼동 = 서울 2017-08-03 지정(강남). 구리로 당일/익일
+  ["11호 구리 7/1", se({ saleDepositReceived: true, saleContractDate: "2026-07-01" }), G2, { regionCode: "4131010100" }],
+  ["11호 구리 7/2", se({ saleDepositReceived: true, saleContractDate: "2026-07-02" }), G2, { regionCode: "4131010100" }],
+  ["11호 구리 7/1 1+1", se({ saleDepositReceived: true, saleContractDate: "2026-07-01" }), [], { regionCode: "4131010100", __r: 1 }],
+  ["11호 구리 7/1 1+2", se({ saleDepositReceived: true, saleContractDate: "2026-07-01" }), [], { regionCode: "4131010100", __r: 2 }],
+  // 가목 유예 종료 경계 — 보유 2년
+  ["12의2 5/9", {}, G2, {}, "2026-05-09"],
+  ["12의2 5/10", {}, G2, {}, "2026-05-10"],
+  ["12의2 보유 2024-05-09→2026-05-08", {}, G2, { acquisitionDate: "2024-05-09" }, "2026-05-08"],
+  ["12의2 보유 2024-05-09→2026-05-07", {}, G2, { acquisitionDate: "2024-05-09" }, "2026-05-07"],
+  ["12의2 개시 2022-05-09", {}, [row("g", { acquisitionDate: "2016-03-01" }), row("g2")], {}, "2022-05-09"],
+  ["12의2 개시 2022-05-10", {}, [row("g"), row("g2")], {}, "2022-05-10"],
+  // 구 12호 10년 보유
+  ["구12호 2019-12-16", {}, G2, { acquisitionDate: "2009-06-01" }, "2019-12-16"],
+  ["구12호 2019-12-17", {}, G2, { acquisitionDate: "2009-06-01" }, "2019-12-17"],
+  ["구12호 2020-06-30", {}, G2, { acquisitionDate: "2009-06-01" }, "2020-06-30"],
+  ["구12호 2020-07-01", {}, G2, { acquisitionDate: "2009-06-01" }, "2020-07-01"],
+  ["구12호 10년 전날", {}, G2, { acquisitionDate: "2010-06-02" }, "2020-05-31"],
+  ["구12호 10년 당일", {}, G2, { acquisitionDate: "2010-06-01" }, "2020-05-31"],
+];
+describe("E1-04", () => {
+  it("양도 주택 자신 경계", async () => {
+    for (const [n, form, h, a, td] of CASES) {
+      const { __r, ...asset } = a;
+      const rights = Array.from({ length: __r ?? 0 }, (_, i) => right(`r${i + 1}`));
+      const f = calc({ td: td ?? TD, houses: h, rights, asset, form });
+      const x = await runCalc(f);
+      OUT.push(`[계 ${n}] iss=${JSON.stringify(calcIssues(f))} ${sb(x)}`);
+      const mf = menu({ td: td ?? TD, houses: h, rights, asset, form });
+      OUT.push(`[메 ${n}] iss=${smi(mf)} ${sm(await runMenu(mf))}`);
+    }
+  });
+});

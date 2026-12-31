@@ -1,0 +1,31 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>();
+  return { ...actual, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => actual.loadFallbackTransferRates(d)) };
+});
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { mk, run, brief, issues, right, type J } from "./__probe_C1_harness";
+const log = (...a: unknown[]) => process.stdout.write(a.join(" ") + "\n");
+const g = (o: J = {}) => ({ contractDate: "2026-04-20", isLandPermitTarget: false, permitApplicationDate: undefined, permitGranted: false, depositReceiptConfirmed: true, ...o });
+const GH = { regionCode: "4146310100", addressJibun: "경기도 용인시 기흥구 구갈동 1" };
+const show = async (name: string, f: J) => {
+  const x = await run(f); const d = x.r?.multiHouseSurchargeDetail ?? x.r?.multiHouseSurchargeEvaluation;
+  log(`[G ${name}]`, brief(x), "ISS", JSON.stringify(issues(f)), "BODYgp", JSON.stringify(x.body.gracePeriod), "W", JSON.stringify(d?.warnings ?? x.r?.warnings), "BASIS", x.r?.surchargeSuspensionBasis ?? d?.surchargeSuspensionBasis);
+};
+it("giheung", async () => {
+  await show("기흥 no input", mk({ asset: GH, form: { transferDate: "2026-08-10" } }));
+  await show("기흥 다목만", mk({ asset: GH, form: { transferDate: "2026-08-10", gracePeriod: g() } }));
+  await show("기흥 11호만", mk({ asset: GH, form: { transferDate: "2026-08-10", sellingHouseExclusion: { ...(mk().sellingHouseExclusion as J), saleDepositReceived: true, saleContractDate: "2026-04-20" } } }));
+  await show("기흥 11호 7-1 계약", mk({ asset: GH, form: { transferDate: "2026-08-10", sellingHouseExclusion: { ...(mk().sellingHouseExclusion as J), saleDepositReceived: true, saleContractDate: "2026-07-01" } } }));
+  await show("기흥 11호 7-2 계약", mk({ asset: GH, form: { transferDate: "2026-08-10", sellingHouseExclusion: { ...(mk().sellingHouseExclusion as J), saleDepositReceived: true, saleContractDate: "2026-07-02" } } }));
+});
+it("gangnam", async () => {
+  await show("강남 다목 8-20", mk({ form: { transferDate: "2026-08-20", gracePeriod: g() } }));
+  await show("강남 다목 8-21", mk({ form: { transferDate: "2026-08-21", gracePeriod: g() } }));
+  await show("강남 나목 5-10뒤 계약 9-9", mk({ form: { transferDate: "2026-09-09", gracePeriod: g({ isLandPermitTarget: true, contractDate: "2026-06-01", permitApplicationDate: "2026-05-09", permitGranted: true }) } }));
+  await show("강남 나목 5-10뒤 계약 9-10", mk({ form: { transferDate: "2026-09-10", gracePeriod: g({ isLandPermitTarget: true, contractDate: "2026-06-01", permitApplicationDate: "2026-05-09", permitGranted: true }) } }));
+  await show("강남 다목 보유2년미만", mk({ asset: { acquisitionDate: "2024-09-01" }, form: { transferDate: "2026-08-20", gracePeriod: g() } }));
+  await show("강남 다목 권리만", mk({ n: 0, rights: [right("r1", { memberOrigin: "successor" })], form: { transferDate: "2026-08-20", gracePeriod: g() } }));
+  await show("마포 다목 6개월 10-19", mk({ asset: { regionCode: "1144010100" }, form: { transferDate: "2026-10-19", gracePeriod: g() } }));
+  await show("마포 다목 6개월 10-21", mk({ asset: { regionCode: "1144010100" }, form: { transferDate: "2026-10-21", gracePeriod: g() } }));
+});

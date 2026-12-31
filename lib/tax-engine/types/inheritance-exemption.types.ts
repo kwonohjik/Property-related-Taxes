@@ -6,6 +6,7 @@
  */
 
 import type { CalculationStep, HeirAllocation } from "./inheritance-gift.types";
+import type { PublicInterestType, RelatedStockBusinessYear } from "../public-interest-stock-limit";
 
 /**
  * 체크리스트 기반 비과세 항목 (ExemptionChecklist 컴포넌트 출력)
@@ -15,7 +16,7 @@ export interface ExemptionCheckedItem {
   ruleId: string;
   /** 해당 항목의 자산 가액 또는 금액 */
   claimedAmount: number;
-  /** 장애인 신탁(§52의2③): 생존 중 평생 합산 기사용 불산입액 (5억 한도에서 차감) */
+  /** 장애인 신탁(§52의2③): 생존 중 그동안 증여받아 신탁한 재산가액 + 타익신탁 원본 합계 — 한도를 넘어 과세된 금액도 포함한다(부칙 제7조). 한도에서 뺀다 */
   priorDisabledTrustUsed?: number;
   /**
    * 공익법인 특수관계법인 주식 초과분 금액 (§16 ②) — **수동 입력 fallback**.
@@ -31,13 +32,15 @@ export interface ExemptionCheckedItem {
    * 공익법인 유형 — §16②2호 한도 비율 결정.
    *   general(본문 10%) · charity_no_voting(가목 20%, 의결권 미행사+자선·장학·사회복지)
    *   · mutual_investment_restricted(나목 5%, 상호출자제한 특수관계) · art48_11_unmet(다목 5%, §48⑪ 미충족)
+   *   · legacy_*(2020.12.31. 이전에 개시한 사업연도 — 5%·성실 10%·성실 20%)
    * 입력 시 아래 주식수 필드로 초과분 자동계산(computeRelatedStockExcess).
    */
-  publicInterestType?:
-    | "general"
-    | "charity_no_voting"
-    | "mutual_investment_restricted"
-    | "art48_11_unmet";
+  publicInterestType?: PublicInterestType;
+  /**
+   * 주식을 출연받은 공익법인의 사업연도가 2021.1.1. 전에 시작했는지 (법률 제17654호 부칙 §3·§5).
+   * 상속개시일·신고기한으로 비율이 확정되지 않는 구간에서만 묻고 읽는다. 기본값 없음 — 미선택이면 계산 차단.
+   */
+  relatedStockBusinessYear?: RelatedStockBusinessYear;
   /** 출연 주식수 (§16② 한도 자동계산) */
   relatedStockDonatedShares?: number;
   /** 발행주식총수등 — 자기주식·자기출자지분 제외 (§16② 한도 분모) */

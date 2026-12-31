@@ -1,0 +1,41 @@
+import { it, vi, afterEach } from "vitest";
+import { render, screen, cleanup, fireEvent, within } from "@testing-library/react";
+import { useState } from "react";
+vi.mock("@/lib/storage/calculation-repository", () => ({ calculationRepository: { list: async () => [] } }));
+import { PriorGiftInput } from "@/components/calc/PriorGiftInput";
+import { autoComputePriorGiftTaxInList as auto, refreshAggregatedPriorGiftTaxes } from "@/lib/calc/prior-gift-auto-tax";
+import { C1, C2, UK, rate } from "./rh";
+afterEach(cleanup);
+let cur: any[] = [];
+function Rig({ initial }: any) { const [g, s] = useState<any[]>(initial); cur = g; return <PriorGiftInput gifts={g} onChange={(x) => { cur = x; s(x); }} mode="inheritance" heirs={[C1, C2]} currentDeathDate="2026-03-01" />; }
+const openRow = async (i: number) => { fireEvent.click(screen.getByTestId(`prior-gift-table-row-${i}`)); return (await screen.findByTestId("prior-gift-edit-dialog")) as HTMLElement; };
+const hr = (d: string, v: number): any => ({ giftDate: d, isHeir: true, doneeId: "k1", beneficiaryType: "heir", doneeRelation: "lineal_descendant", giftAmount: v, giftTaxPaid: 0, priorGiftTaxSource: "auto" });
+const fresh = (rows: any[]) => { const o = rows.map((x) => ({ ...x })); o.map((_, i) => i).sort((a, b) => o[a].giftDate.localeCompare(o[b].giftDate) || a - b).forEach((i) => { o[i].giftTaxPaid = auto(o, i, [C1, C2]); }); return o; };
+const taxes = () => JSON.stringify(cur.map((g) => [g.giftDate, g.giftAmount, g.giftTaxPaid]));
+
+it("C4 — 앞 회차 가액 수정·삭제 뒤 뒤 회차", async () => {
+  render(<Rig initial={fresh([hr("2018-03-03", 2 * UK), hr("2020-03-03", 3 * UK), hr("2022-03-03", 1 * UK)])} />);
+  console.log(`[C4] 처음 ${taxes()} 손계산 ${[rate(1.5 * UK), rate(4.5 * UK) - rate(1.5 * UK), rate(5.5 * UK) - rate(4.5 * UK)]}`);
+  let d = await openRow(0);
+  fireEvent.change(within(d).getByLabelText(/증여재산가액/), { target: { value: "600,000,000" } });
+  const t1 = rate(5.5 * UK), t2 = rate(8.5 * UK) - t1, t3 = rate(9.5 * UK) - rate(8.5 * UK);
+  console.log(`[C4] ① 6억으로 수정 ${taxes()} 손계산 ${[t1, t2, t3]}`);
+  // 삭제는 PriorGiftInput.handleRemove가 부르는 목록 갱신 함수로 직접 확인(삭제 버튼 셀렉터 미확보)
+  cur = refreshAggregatedPriorGiftTaxes(cur, cur.filter((_, i) => i !== 0), [C1, C2]);
+  console.log(`[C4] ① 삭제 뒤 ${taxes()} 손계산 ${[rate(2.5 * UK), rate(3.5 * UK) - rate(2.5 * UK)]}`);
+});
+
+it("C5 — 연도 다시 입력으로 순서 뒤집기", async () => {
+  render(<Rig initial={fresh([hr("2017-02-10", 4 * UK), hr("2017-08-20", 1 * UK)])} />);
+  const d = await openRow(0);
+  const el = within(d).getAllByLabelText("연도")[0];
+  for (const v of ["2", "20", "201", "2019"]) fireEvent.change(el, { target: { value: v } });
+  console.log(`[C5] 화면 ${taxes()} 기대 ${JSON.stringify(fresh(cur).map((g) => g.giftTaxPaid))}`);
+  // 연도 끝자리만 바꾸는 편집(2017 → 2018: 한 글자 지우고 8) — 중간값이 유효 날짜가 아닌 경로
+  cleanup();
+  render(<Rig initial={fresh([hr("2017-02-10", 4 * UK), hr("2017-08-20", 1 * UK)])} />);
+  const d2 = await openRow(0);
+  const el2 = within(d2).getAllByLabelText("연도")[0];
+  for (const v of ["201", "2018"]) { fireEvent.change(el2, { target: { value: v } }); console.log(`[C5b]  키 ${v} → ${taxes()}`); }
+  console.log(`[C5b] 화면 ${taxes()} 기대 ${JSON.stringify(fresh(cur).map((g) => g.giftTaxPaid))}`);
+});

@@ -64,6 +64,8 @@ interface ExemptionCheckInput {
   isTrustReturn?: boolean;
   /** 임시건축물 (1년 내 철거 예정) 여부 */
   isTemporaryBuilding?: boolean;
+  /** 사용할 수 없는 차량의 상속(§9⑦) — `judgeInheritedVehicleExempt` 판정 */
+  isUnusableInheritedVehicle?: boolean;
 }
 
 /**
@@ -107,6 +109,11 @@ export function checkExemption(input: ExemptionCheckInput): {
       exemptionType: "temporary_building",
       legalBasis: ACQUISITION.NON_TAXABLE,
     };
+  }
+
+  // ④ 사용할 수 없는 차량의 상속 (§9⑦)
+  if (input.isUnusableInheritedVehicle) {
+    return { isExempt: true, exemptionType: "inherited_vehicle", legalBasis: ACQUISITION.NON_TAXABLE };
   }
 
   return { isExempt: false, legalBasis: ACQUISITION.NON_TAXABLE };

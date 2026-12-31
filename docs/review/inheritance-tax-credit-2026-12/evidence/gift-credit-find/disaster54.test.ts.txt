@@ -1,0 +1,12 @@
+import { it } from "vitest";
+import { run, dump, G, SP, CH, CH2, cash } from "./helpers";
+const p = (t: string, r: ReturnType<typeof run>) => console.log(t, JSON.stringify(dump(r)));
+// 장남 2018 증여 10억, 그 회차 §54 재해손실공제 2억 → 증여세 과세표준 7.5억
+it("D54: 자동 과세표준 + §54 수동 칸 vs 과세표준 직접 입력", () => {
+  for (const tax of [165_000_000, 300_000_000]) for (const [name, items] of [["상속재산 차남 10억", [cash("a", "ch2", 1e9)]], ["상속재산 차남 5.05억", [cash("a", "ch2", 505_000_000)]], ["장남 3억·차남 20억", [cash("a", "ch", 3e8), cash("b", "ch2", 2e9)]]] as const) {
+    const auto = [G({ doneeId: "ch", doneeRelation: "lineal_descendant", giftDate: "2018-01-01", giftAmount: 1e9, giftTaxPaid: tax })];
+    const man = [G({ doneeId: "ch", doneeRelation: "lineal_descendant", giftDate: "2018-01-01", giftAmount: 1e9, giftTaxBase: 750_000_000, giftTaxPaid: tax })];
+    p(`증여세 ${tax} ${name} 자동+§54칸`, run([CH, CH2], [...items], auto, { ded: { disasterLossDeduction: 200_000_000 } }));
+    p(`증여세 ${tax} ${name} 과표직접   `, run([CH, CH2], [...items], man));
+  }
+});

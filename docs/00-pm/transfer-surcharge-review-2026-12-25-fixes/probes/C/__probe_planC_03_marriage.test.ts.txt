@@ -1,0 +1,38 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => { const a = await o<typeof import("@/lib/db/tax-rates")>(); return { ...a, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => a.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<object>()), checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { form, run, obs, gen, log, det, menuForm, menu, mb, type J } from "./__probe_planC_lib";
+const own: J = { residencePeriodMonthsAsset: "60" };
+const mar = (d: string, o: J = {}): J => ({ marriageDate: d, marriageNewAcquisition: "no", isFirstTransferredInMerge: true, ...o });
+const care = (d: string): J => ({ parentalCareMergeDate: d, parentalCareParentAge: "over_60", isFirstTransferredInMerge: true });
+const Z = (o: J = {}) => gen("sp", { acquisitionDate: "2010-03-02", mergeOrigin: "counterpart_side", spouseHeldAtTransfer: "yes", ...o });
+const W = (o: J = {}) => gen("w", { isInherited: true, inheritedDate: "2012-01-02", acquisitionDate: "2012-01-02", decedentHouseholdSeparate: true, decedentHousehold: "separate", isSelectedInheritedHouse: true, mergeOrigin: "seller_side", spouseHeldAtTransfer: "no", ...o });
+const Y = (d: string, o: J = {}) => gen("y", { acquisitionDate: d, mergeOrigin: "seller_side", spouseHeldAtTransfer: "no", ...o });
+const go = async (l: string, want: number | undefined, td: string, hs: J[], top: J = {}, asset: J = own) => { const o = await run(form(td, hs, top, asset)); obs(l + "@" + td, o, want); log("    차감 " + JSON.stringify(det(o.r).marriageSubtractionStatus ?? "-").slice(0, 160) + " deemed=" + JSON.stringify(o.r.oneHouseVerdict ?? "-").slice(0, 80) + " 메뉴 " + mb(await menu(menuForm(td, hs, top, asset)), 120).slice(0, 260)); };
+it("SR-61", async () => {
+  log("== SR-61 · 2023.2.28. 이후");
+  await go("61-1 X+상속W+혼인2023-06+Z 예 ", 14_760_000, "2026-07-20", [W(), Z()], mar("2023-06-01"));
+  await go("61-1b 같은 명부 · 응답 아니오 ", undefined, "2026-07-20", [W(), Z({ spouseHeldAtTransfer: "no" })], mar("2023-06-01"));
+  await go("61-1c 대조 X+상속W ", 14_760_000, "2026-07-20", [W()]);
+  await go("61-2 X+Y(2024-12)+혼인2025-06+Z 예 ", 14_760_000, "2026-07-20", [Y("2024-12-02"), Z()], mar("2025-06-01"));
+  await go("61-2b 응답 아니오 ", undefined, "2026-07-20", [Y("2024-12-02"), Z({ spouseHeldAtTransfer: "no" })], mar("2025-06-01"));
+  await go("61-3 본인2(의제 없음 · Y 2008) + 배우자1 예 ", undefined, "2026-07-20", [Y("2008-03-02"), Z()], mar("2023-06-01"));
+  await go("61-4 §154① 미충족(보유 1년) X 2025-08-01 + W + Z 예 ", undefined, "2026-07-20", [W(), Z()], mar("2023-06-01"), { acquisitionDate: "2025-08-01", residencePeriodMonthsAsset: "0" });
+  const P = gen("pa", { acquisitionDate: "2008-03-02", mergeOrigin: "counterpart_side", spouseHeldAtTransfer: "no" });
+  await go("61-5 이중 합가(동거봉양 → 혼인) 예 ", undefined, "2026-07-20", [P, Z({ mergeOrigin: "second_merge_side" })], { ...care("2022-03-02"), ...mar("2024-03-02") });
+  await go("61-6 이중 합가 §154① 미충족 ", undefined, "2026-07-20", [P, Z({ mergeOrigin: "second_merge_side" })], { ...care("2022-03-02"), ...mar("2024-03-02") }, { acquisitionDate: "2025-08-01", residencePeriodMonthsAsset: "0" });
+  log("== SR-61 · 2023.2.28. 전");
+  for (const td of ["2021-02-10", "2021-02-17", "2021-05-31", "2022-05-09"]) await go("61-7 X+상속W+혼인2018-06+Z 예 ", undefined, td, [W(), Z()], mar("2018-06-01"));
+  for (const td of ["2021-02-17", "2021-05-31", "2022-05-09"]) await go("61-7b X+상속W+혼인+Z 아니오 ", undefined, td, [W(), Z({ spouseHeldAtTransfer: "no" })], mar("2018-06-01"));
+  for (const td of ["2021-02-10", "2021-05-31"]) await go("61-7c 대조 X+상속W ", undefined, td, [W()]);
+  for (const td of ["2021-05-31"]) await go("61-8 X+Y(2020-12)+혼인2021-01+Z 예 ", undefined, td, [Y("2020-12-02"), Z()], mar("2021-01-05"));
+}, 60000);
+it("SR-129", async () => {
+  log("== SR-129 구 5호 × 차감");
+  const P = gen("pa", { acquisitionDate: "2008-03-02", mergeOrigin: "counterpart_side", spouseHeldAtTransfer: "no" });
+  for (const td of ["2020-12-31", "2021-02-16", "2021-02-17", "2021-05-31", "2022-05-09"]) {
+    await go("129-1 본인1+부모1(동거봉양 2018-03) ", undefined, td, [P], care("2018-03-02"));
+    await go("129-2 동거봉양 2018-03 → 혼인 2019-03 · 예 ", undefined, td, [P, Z({ mergeOrigin: "second_merge_side" })], { ...care("2018-03-02"), ...mar("2019-03-02") });
+    await go("129-3 같은 명부 · 아니오 ", undefined, td, [P, Z({ mergeOrigin: "second_merge_side", spouseHeldAtTransfer: "no" })], { ...care("2018-03-02"), ...mar("2019-03-02") });
+  }
+}, 60000);

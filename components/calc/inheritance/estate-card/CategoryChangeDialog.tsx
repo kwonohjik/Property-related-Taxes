@@ -145,6 +145,11 @@ export function CategoryChangeDialog({
                   {" "}단, 영농자녀 농지 증여세 감면 신청은 토지에서만 할 수 있어 해제됩니다.
                 </span>
               )}
+              {item.isCohabitantHouse && newCategory !== "real_estate_apartment" && (
+                <span data-testid={`category-change-cohabit-cleared-${item.id}`}>
+                  {" "}단, 동거주택 공제 대상 지정은 주택에서만 할 수 있어 해제됩니다.
+                </span>
+              )}
             </div>
           )}
 

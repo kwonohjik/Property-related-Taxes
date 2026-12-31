@@ -57,6 +57,8 @@ interface Props {
   acquisitionCause?: string;
   /** G-7 — 조합원입주권 양도(자동말소 뒤 인가로 입주권이 된 경우만 · 서면-2023-법규재산-2731). 안분 D 라벨이 인가일 기준시가로 바뀐다(Q-6 a) */
   isRightToMoveIn?: boolean;
+  /** 토지·건물을 모두 소유하고 취득일이 다른 주택의 토지 취득일(`rental973SplitLandDate`) — 안분 E 칸 안내 */
+  splitLandDate?: string;
 }
 
 function diffYearsMonths(from: string, to: string): string {
@@ -72,7 +74,7 @@ function diffYearsMonths(from: string, to: string): string {
   return months > 0 ? `${years}년 ${months}개월` : `${years}년`;
 }
 
-export function Rental973InputForm({ value, onChange, transferDate, acquisitionDate, assetContractDate, acquisitionCause, isRightToMoveIn = false }: Props) {
+export function Rental973InputForm({ value, onChange, transferDate, acquisitionDate, assetContractDate, acquisitionCause, isRightToMoveIn = false, splitLandDate }: Props) {
   const patchCommon = (patch: Partial<RentalCommonFormFields>) => {
     onChange(patch as Partial<Rental973Form>);
   };
@@ -388,6 +390,11 @@ export function Rental973InputForm({ value, onChange, transferDate, acquisitionD
         value={value}
         onChange={patchCommon}
         sectionOffset={3}
+        stdPriceAtAcquisitionHint={
+          splitLandDate
+            ? `토지 취득일(${splitLandDate})과 건물 취득일이 다릅니다 — 토지는 토지 취득일, 건물은 건물 취득일 기준시가의 합계를 입력하세요.`
+            : undefined
+        }
         {...(isRightToMoveIn ? { stdPriceAtTransferLabel: RENTAL_973_RIGHT_STD_PRICE_D_LABEL, stdPriceAtTransferHint: RENTAL_973_RIGHT_STD_PRICE_D_HINT } : {})}
         endExtra={
           <Rental973AutoCancelToggle

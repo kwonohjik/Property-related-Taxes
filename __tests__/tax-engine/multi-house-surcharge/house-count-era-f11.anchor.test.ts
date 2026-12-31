@@ -56,6 +56,7 @@ const UNSOLD_NEW = (acq: string) => ({
 const SECOND_HOME = (acq: string) => ({
   acquisitionDate: new Date(acq),
   isPopulationDeclineArea: true,
+  populationAreaType: "decline" as const, // SR1225-46 — 주소 없는 행은 유형을 골라야 한다(모르면 불성립 + 확인 필요)
   acquisitionOfficialPrice: 300_000_000, // MHS2612-MS-06 취득일 현재 기준시가(한도 판정 기준)
 });
 

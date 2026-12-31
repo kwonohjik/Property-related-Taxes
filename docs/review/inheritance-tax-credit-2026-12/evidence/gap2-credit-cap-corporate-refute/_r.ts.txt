@@ -1,0 +1,48 @@
+import { vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { NextRequest } from "next/server";
+import { POST } from "@/app/api/calc/inheritance/route";
+import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
+import { buildFilingForm9Data } from "@/lib/calc/filing-form-9-data";
+import { buildSummaryTable } from "@/lib/calc/heir-allocation-summary";
+import { buildAllocationNotices } from "@/lib/calc/heir-allocation-notices";
+import { inheritanceResidualWarnings } from "@/lib/calc/inheritance-result-warnings";
+export const F = (v: any) => (v === undefined || v === null ? "∅" : Number(v).toLocaleString("en-US"));
+export async function run(tag: string, input: any, per = false) {
+  const v8 = validateInheritanceTaxInput(input);
+  const res = await POST(new NextRequest("http://localhost/api/calc/inheritance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) }));
+  const j = await res.json();
+  if (res.status !== 200) { console.log(`[${tag}] ⑧=${v8} status=${res.status} ${JSON.stringify(j).slice(0, 400)}`); return undefined as any; }
+  const r = j.result; const c = r.creditDetail ?? {};
+  const ph = Object.values(r.heirAllocationResult?.perHeir ?? {}) as any[];
+  const pay = ph.filter((p) => p.isTaxPayer !== false);
+  const corpPG = r.corporateExemption?.priorGiftCreditAmount ?? 0;
+  const beq = (r.corporateExemption?.amount ?? 0) - corpPG;
+  const v = buildFilingForm9Data(r, input.heirs, input.deathDate).values;
+  const out = { v8, tax: r.computedTax, sur: r.generationSkipSurcharge ?? 0, corpPG, beq, g28: c.giftTaxCredit, sp: c.specialTreatmentCredit, nr: c.specialTreatmentNonRefundable, f29: c.foreignTaxCredit, s30: c.shortTermReinheritCredit, d74: r.culturalHeritageDeferredTax ?? 0, fc: c.filingCredit, fin: r.finalTax, s15: pay.reduce((s, p) => s + p.finalTax, 0), s14: pay.reduce((s, p) => s + p.filingCredit, 0), pen: r.underreportPenalty, v, r };
+  console.log(`[${tag}] ⑧=${v8 ?? "통과"} 과표=${F(r.taxBase)} 산출=${F(out.tax)} 할증=${F(out.sur)} 법인§28=${F(corpPG)} 유증면제=${F(beq)} §28=${F(out.g28)} 특례=${F(out.sp)} 비환급=${F(out.nr)} §29=${F(out.f29)} §30=${F(out.s30)} §74=${F(out.d74)} §69=${F(out.fc)} 결정=${F(out.fin)} Σ⑮=${F(out.s15)} Σ⑭=${F(out.s14)} 가산세=${F(out.pen)}`);
+  console.log(`    ㉕=${F(v["㉕"])} ㉗=${F(v["㉗"])} ㉘=${F(v["㉘"])} ㉚=${F(v["㉚"])} ㉛=${F(v["㉛"])} ㉜=${F(v["㉜"])} ㉝=${F(v["㉝"])} ㉞=${F(v["㉞"])} ㉟=${F(v["㉟"])} ㊱=${F(v["㊱"])} ㊲=${F(v["㊲"])} ㊶=${F(v["㊶"])}`);
+  if (per) for (const p of ph) console.log(`    · ${p.heirId} payer=${p.isTaxPayer} ⑥=${F(p.taxBaseShare)} ⑪=${F(p.computedTaxShare)} 할증=${F(p.generationSkipSurcharge)} ⑫c=${F(p.priorGiftCredit)} 안분=${F(p.otherCreditShare)} ⑬=${F(p.preFilingCreditTax)} ⑭=${F(p.filingCredit)} ⑮=${F(p.finalTax)} 면제=${F(p.corporateBequestExemption)}`);
+  for (const n of buildAllocationNotices(buildSummaryTable(r, input.heirs), r.finalTax)) console.log(`    고지[${n.key}] ${n.text.slice(0, 230)}`);
+  for (const w of inheritanceResidualWarnings(r)) console.log(`    경고 ${String(w).slice(0, 200)}`);
+  return out;
+}
+export function mk(o: { death?: string; heirs: any[]; items: any[]; gifts?: any[]; credit?: any; ded?: any; extra?: any; filed?: boolean }) {
+  const death = o.death ?? "2026-08-03"; const gifts = o.gifts ?? [];
+  return { decedentType: "resident", deathDate: death, estateItems: o.items, funeralExpense: 0, funeralIncludesBongan: false, debts: 0, preGiftsWithin10Years: gifts, heirs: o.heirs,
+    deductionInput: { heirs: o.heirs, deathDate: death, ...(o.ded ?? {}) }, creditInput: { priorGifts: gifts, isFiledOnTime: o.filed ?? true, ...(o.credit ?? {}) }, ...(o.extra ?? {}) } as any;
+}
+export const it2 = (cat: string) => (id: string, v: number, alloc: Record<string, number>, extra: any = {}) => ({ id, category: cat, name: id, marketValue: v, ...extra, heirAllocations: Object.entries(alloc).map(([heirId, amount]) => ({ heirId, amount })) });
+export const cash = it2("cash"); export const land = it2("real_estate_land");
+export const A = { id: "a", relation: "child", name: "장남", birthDate: "1965-03-03" };
+export const B = { id: "b", relation: "child", name: "차녀", birthDate: "1969-07-07" };
+export const G = { id: "g", relation: "legatee", name: "손자", birthDate: "1997-04-04", isHeir: false, isGenerationSkipBeneficiary: true };
+export const C = { id: "c", relation: "corporate", name: "㈜병", isForProfit: true, isHeir: false };
+export const N = { id: "c", relation: "legatee", name: "친구", isHeir: false, birthDate: "1966-01-01" };
+export const SIL = { id: "x", relation: "other", name: "사위", isHeir: false, birthDate: "1970-01-01" };
+export const cg = (amt: number, tax: number, date = "2022-11-01", id = "c") => ({ giftDate: date, isHeir: false, beneficiaryType: "corporate", doneeId: id, giftAmount: amt, giftTaxPaid: 0, corporateGiftComputedTax: tax });
+export const reinh = (paid: number, v = 2_400_000_000) => ({ shortTermReinheritPriorDeathDate: "2026-01-05", shortTermReinheritTaxPaid: paid, shortTermReinheritAssets: [{ name: "예금", priorValue: v }], shortTermReinheritPriorEstateValue: v });

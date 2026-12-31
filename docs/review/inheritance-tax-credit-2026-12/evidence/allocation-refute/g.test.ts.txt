@@ -1,0 +1,33 @@
+import { describe, it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(false) }));
+import { go, H, dep, G, dump, type Case } from "./rh";
+import { buildSummaryTable } from "@/lib/calc/heir-allocation-summary";
+import { buildAllocationNotices } from "@/lib/calc/heir-allocation-notices";
+import { buildFilingForm9Data } from "@/lib/calc/filing-form-9-data";
+void buildFilingForm9Data;
+const run = async (t: string, c: Case) => { const { r, err } = await go(c); if (err) { console.log(`\n## ${t}\n 차단 ${err}`); return undefined; } dump(t, r!);
+  if (r!.heirAllocationResult) console.log("  notices:", buildAllocationNotices(buildSummaryTable(r!, c.heirs), r!.finalTax).map((n) => n.key + " :: " + n.text.slice(0, 110)));
+  return r!; };
+const A = H("a", "child"), B = H("b", "child");
+describe("R04b", () => {
+  it("§28 + §29(비율<1)로 a ⑬ 0, gs 할증만 남음", async () => {
+    const GS = H("gs", "legatee", { isHeir: false, isGenerationSkipBeneficiary: true, birthDate: "1998-01-01" });
+    const base: Case = { death: "2025-09-09", heirs: [A, GS], items: [dep("예금", 30e8, { a: 30e8 }), dep("예금2", 3e8, { gs: 3e8 })],
+      gifts: [G({ giftAmount: 6e8, giftTaxPaid: 1.05e8, doneeId: "a" })],
+      debtItems: [{ id: "d", category: "financial", name: "대출", amount: 3e8, heirAllocations: [{ heirId: "gs", amount: 3e8 }] }, { id: "f", category: "funeral", name: "장례비", amount: 5e6, heirAllocations: [{ heirId: "a", amount: 5e6 }] }] };
+    await run("§29 15억/국외 30억", { ...base, credit: { foreignTaxPaid: 15e8, foreignInheritanceTaxBase: 30e8 } });
+    await run("§29 작음 1억/국외 30억(대조: 넘치지 않음)", { ...base, credit: { foreignTaxPaid: 1e8, foreignInheritanceTaxBase: 30e8 } });
+  });
+});
+describe("R05b", () => {
+  it("2014 개시 과세가액 5억 이하", async () => {
+    const GS = H("gs", "legatee", { isHeir: false, isGenerationSkipBeneficiary: true, birthDate: "1990-01-01" });
+    const SPO = H("sp", "spouse", { gender: "female", birthDate: "1950-01-01" });
+    const mkc = (death: string, gd: string, heirs = [GS, A, SPO]): Case => ({ death, heirs, items: [dep("예금", 1.5e8, { gs: 2e7, sp: 1.3e8 })], gifts: [G({ giftDate: gd, giftAmount: 3e8, giftTaxPaid: 4e7, doneeId: "gs", isHeir: false, beneficiaryType: "legatee" })] });
+    const r = await run("2014-10-10", mkc("2014-10-10", "2012-02-02"));
+    console.log("  creditDetail", JSON.stringify({ g: r!.creditDetail!.giftTaxCredit, f: r!.creditDetail!.foreignTaxCredit, s: r!.creditDetail!.shortTermReinheritCredit, t: r!.creditDetail!.totalCredit, fil: r!.creditDetail!.filingCredit }));
+    await run("2016-10-10 대조", mkc("2016-10-10", "2014-02-02"));
+    await run("2014 할증 없는 수유자", mkc("2014-10-10", "2012-02-02", [H("gs", "legatee", { isHeir: false, legateeKinship: "none" }), A, SPO]));
+    await run("2014 자녀 a에게 증여(상속인)", { death: "2014-10-10", heirs: [A, B], items: [dep("예금", 1.5e8, { b: 1.5e8 })], gifts: [G({ giftDate: "2012-02-02", giftAmount: 3e8, giftTaxPaid: 4e7, doneeId: "a" })] });
+  });
+});

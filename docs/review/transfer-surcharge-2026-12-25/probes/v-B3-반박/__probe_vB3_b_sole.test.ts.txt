@@ -1,0 +1,62 @@
+import { describe, it } from "vitest";
+import { calcForm, menuForm, runCalc, runMenu, cb, mb, right, row, mkLog, GUMI, type J } from "./__probe_vB3_lib";
+import { isGroupExcludable } from "@/lib/tax-engine/multi-house-surcharge-group-exclusion";
+import { resolveLowPriceLocalHouse, isLowPriceLocalHouseUndecidable } from "@/lib/tax-engine/multi-house-surcharge-count";
+const log = mkLog("b");
+const pres = (id: string, o: J = {}) => right(id, { type: "presale_right", memberOrigin: undefined, acquisitionDate: "2023-02-14", ...o });
+const local = (id: string, o: J = {}) => row(id, { region: "non_capital", regionCode: GUMI, officialPrice: "240000000", ...o });
+const daycare = (id: string) => row(id, { isDayCareCenter: true, dayCareOperationYears: "7", dayCareInUse: true });
+const small = (id: string, o: J = {}) => row(id, { acquisitionDate: "2025-04-11", completionDate: "2024-08-01", exclusiveArea: "49", acquisitionPrice: "450000000", officialPrice: "330000000", isApartment: false, ...o });
+async function both(n: string, o: J, mut?: (b: J) => void) {
+  log(`[계산기 ${n}] ${cb(await runCalc(calcForm(o), mut), 260)}`);
+  log(`[메뉴 ${n}] ${mb(await runMenu(menuForm(o), mut), 260)}`);
+}
+describe("vB3-b", () => {
+  it("E1-03", async () => {
+    log("== E1-03");
+    await both("주택1+지방저가1+권리2", { houses: [local("lo")], rights: [pres("r1"), pres("r2")] });
+    await both("주택1+어린이집1+권리2", { houses: [daycare("d")], rights: [pres("r1"), pres("r2")] });
+    await both("주택1+권리2", { rights: [pres("r1"), pres("r2")] });
+    await both("주택1+지방저가1+권리1", { houses: [local("lo")], rights: [pres("r1")] });
+    await both("주택1+지방저가1", { houses: [local("lo")] });
+    await both("주택1+12호신축1+권리2", { houses: [small("s")], rights: [pres("r1"), pres("r2")] });
+    await both("주택1+지방저가1+어린이집1+권리2", { houses: [local("lo"), daycare("d")], rights: [pres("r1"), pres("r2")] });
+  }, 60000);
+  it("E1-06", async () => {
+    log("== E1-06");
+    await both("주택1+신축+어린이집", { houses: [small("s"), daycare("d")] });
+    await both("주택1+신축+일반1", { houses: [small("s"), row("g")] });
+    await both("주택1+어린이집", { houses: [daycare("d")] });
+    await both("주택1+신축", { houses: [small("s")] });
+    await both("주택1+지방저가+어린이집(1호 대조)", { houses: [local("lo"), daycare("d")] });
+  }, 60000);
+  it("E1-11", async () => {
+    log("== E1-11");
+    const h: J = { id: "x", regionCriteria: "VALUE", officialPrice: 0, acquisitionDate: new Date("2017-05-10"), region: "non_capital" };
+    const rules: J = { lowPriceThreshold: { local: 300_000_000, non_capital: 300_000_000 } };
+    log(`엔진 leaf 0원: isGroupExcludable=${isGroupExcludable(h, new Date("2026-10-20"))} resolveLowPriceLocalHouse=${JSON.stringify(resolveLowPriceLocalHouse(h, rules))} undecidable=${isLowPriceLocalHouseUndecidable(h)}`);
+    const zero = (b: J) => { for (const x of (b.property ?? b).houses ?? []) if (x.id?.startsWith("lo")) { x.officialPrice = 0; delete x.transferOfficialPrice; } };
+    const dump = (b: J) => log("   본문 houses=" + JSON.stringify(((b.property ?? b).houses ?? []).map((x: J) => ({ id: x.id, op: x.officialPrice, top: x.transferOfficialPrice, rc: x.regionCriteria, code: x.regionCode }))));
+    await both("직접 0원: 주택1+구미(0)", { houses: [local("lo1")] }, (b) => { zero(b); dump(b); });
+    await both("직접 0원: 주택1+구미(0)+구미(0)", { houses: [local("lo1"), local("lo2")] }, zero);
+    await both("폼 '0': 주택1+구미+구미", { houses: [local("lo1", { officialPrice: "0" }), local("lo2", { officialPrice: "0" })] });
+    await both("3억+1 대조: 주택1+구미+구미", { houses: [local("lo1", { officialPrice: "300000001" }), local("lo2", { officialPrice: "300000001" })] });
+  }, 60000);
+  it("C1-07", async () => {
+    log("== C1-07");
+    await both("창 안 2026-05-09 2주택 기준시가 빈칸", { td: "2026-05-09", houses: [row("g")], asset: { standardPriceAtTransfer: "" } });
+    await both("창 안 2026-05-09 2주택 기준시가 11억", { td: "2026-05-09", houses: [row("g")] });
+    await both("창 밖 2026-10-20 2주택 기준시가 빈칸", { houses: [row("g")], asset: { standardPriceAtTransfer: "" } });
+    await both("창 안 2026-05-09 2주택 기준시가 9천만", { td: "2026-05-09", houses: [row("g")], asset: { standardPriceAtTransfer: "90000000" }, top: {} });
+  }, 60000);
+  it("C1-08", async () => {
+    log("== C1-08");
+    const cheap = { standardPriceAtTransfer: "90000000" };
+    const se = (ans?: string) => { const d: J = calcForm().sellingHouseExclusion ?? {}; return { sellingHouseExclusion: { ...d, redevelopmentZoneAnswer: ans } }; };
+    for (const ans of [undefined, "unknown", "yes", "no"]) {
+      await both(`3주택(일반2) 9천만 zone=${ans}`, { houses: [row("g1"), row("g2")], asset: cheap, top: se(ans) });
+      await both(`원시3·유효2(일반1+구미저가1) 9천만 zone=${ans}`, { houses: [row("g1"), local("lo")], asset: cheap, top: se(ans) });
+    }
+    await both(`2주택 9천만 zone=undefined`, { houses: [row("g1")], asset: cheap, top: se(undefined) });
+  }, 60000);
+});

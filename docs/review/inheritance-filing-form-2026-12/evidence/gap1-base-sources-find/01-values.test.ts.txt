@@ -1,0 +1,55 @@
+import { describe, it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { SP, C1, C2, GS, it0, giftTo, run } from "./_g";
+
+describe("(가) 비거주자", () => {
+  const NR = { decedentType: "non_resident" };
+  it("국내 40억 + 국외 주택 10억", async () => { await run("가-1 국외 포함", { ...NR, estateItems: [it0("국내 토지", "real_estate_land", 4e9), it0("미국 주택", "real_estate_apartment", 1e9)] }); });
+  it("국내 40억만", async () => { await run("가-1 기대", { ...NR, estateItems: [it0("국내 토지", "real_estate_land", 4e9)] }); });
+  it("국내 40억 + 국외 예금 증여 5억", async () => { await run("가-2 국외 증여 포함", { ...NR, estateItems: [it0("국내 토지", "real_estate_land", 4e9)], preGiftsWithin10Years: [giftTo("c1", "2022-05-01", 5e8)] }); });
+  it("둘 다", async () => { await run("가-3 둘 다", { ...NR, estateItems: [it0("국내 토지", "real_estate_land", 4e9), it0("미국 주택", "real_estate_apartment", 1e9)], preGiftsWithin10Years: [giftTo("c1", "2022-05-01", 5e8)] }); });
+  it("거주자 대조", async () => { await run("가-대조 거주자", { estateItems: [it0("국내 토지", "real_estate_land", 4e9), it0("미국 주택", "real_estate_apartment", 1e9)] }); });
+  it("외국납부세액 — 비거주자", async () => { await run("가-4 §29 입력", { ...NR, estateItems: [it0("국내 토지", "real_estate_land", 4e9), it0("미국 주택", "real_estate_apartment", 1e9)], credit: { foreignTaxPaid: 2e8, foreignInheritanceTaxBase: 1e9 } }); });
+});
+describe("(나) 보험금", () => {
+  it("지급 보험금 10억 전액", async () => { await run("나-1 전액", { estateItems: [it0("토지", "real_estate_land", 4e9), it0("사망보험금", "cash", 1e9, undefined, { deemedCategory: "insurance" })] }); });
+  it("부담비율 60% 6억", async () => { await run("나-1 기대", { estateItems: [it0("토지", "real_estate_land", 4e9), it0("사망보험금", "cash", 6e8, undefined, { deemedCategory: "insurance" })] }); });
+  it("financial 카테고리", async () => { await run("나-2 예금 종류", { estateItems: [it0("토지", "real_estate_land", 4e9), it0("사망보험금", "financial", 1e9, undefined, { deemedCategory: "insurance" })] }); });
+});
+describe("(다) §13③ 재산을 직접 입력", () => {
+  const base = { estateItems: [it0("토지", "real_estate_land", 5e9)] };
+  it("증여 없음(기대)", async () => { await run("다-1 기대", base); });
+  it("상장이익 §41의3 5억을 일반 증여로", async () => { await run("다-1 실제", { ...base, preGiftsWithin10Years: [giftTo("c1", "2022-05-01", 5e8)] }); });
+  it("기납부 0(비과세·불산입)", async () => { await run("다-2 기납부 0", { ...base, preGiftsWithin10Years: [giftTo("c1", "2022-05-01", 5e8, { giftTaxPaid: 0 })] }); });
+});
+describe("(라) §30의7", () => {
+  const H = [SP, C1, C2];
+  for (const [n, g, dd] of [
+    ["일반 증여 2023-03-02 → 2033-03-01 개시(10년 안)", "2023-03-02", "2033-03-01"],
+    ["일반 증여 2023-03-02 → 2033-03-03 개시(10년 밖)", "2023-03-02", "2033-03-03"],
+    ["일반 증여 2023-03-02 → 2026-03-05 개시", "2023-03-02", "2026-03-05"],
+  ] as const) it(n, async () => { await run("라 " + n, { deathDate: dd, estateItems: [it0("토지", "real_estate_land", 5e9)], preGiftsWithin10Years: [giftTo("c1", g, 3e9)] }, H); });
+  it("가업승계 §30의6 선택(대조) 10년 밖", async () => { await run("라 특례 선택", { deathDate: "2033-03-03", estateItems: [it0("토지", "real_estate_land", 5e9)], preGiftsWithin10Years: [giftTo("c1", "2023-03-02", 3e9, { specialTreatmentType: "family_business", giftTaxPaid: 2e8 })] }, H); });
+});
+describe("(마) 세대생략 수유자 + 협의분할 비움", () => {
+  it("자녀 + 손자, 전부 비움", async () => { await run("마-1 자녀 있음·비움", { estateItems: [it0("현금", "cash", 2e9)] }, [C1, GS()]); });
+  it("자녀 + 손자, 손자 10억 배정", async () => { await run("마-1 손자 10억 배정", { estateItems: [it0("현금", "cash", 2e9, { c1: 1e9, g1: 1e9 })] }, [C1, GS()]); });
+  it("손자만, 비움", async () => { await run("마-2 손자만·비움", { estateItems: [it0("현금", "cash", 2e9)] }, [GS()]); });
+  it("손자만, 20억 배정", async () => { await run("마-2 손자 20억 배정", { estateItems: [it0("현금", "cash", 2e9, { g1: 2e9 })] }, [GS()]); });
+  it("손자 2명, 비움", async () => { await run("마-3 손자 2명·비움", { estateItems: [it0("현금", "cash", 2e9)] }, [GS(), GS({ id: "g2", name: "손녀" })]); });
+  it("손자 + 일반 수유자, 비움", async () => { await run("마-4 손자+이웃·비움", { estateItems: [it0("현금", "cash", 2e9)] }, [GS(), { id: "n", relation: "legatee", name: "이웃", birthDate: "1970-01-01", legateeKinship: "none" }]); });
+  it("손자만, 일부만 배정(현금 배정·토지 비움)", async () => { await run("마-5 손자만·토지 비움", { estateItems: [it0("현금", "cash", 5e8, { g1: 5e8 }), it0("토지", "real_estate_land", 1.5e9)] }, [GS()]); });
+  it("미성년 손자만 30억, 비움", async () => { await run("마-6 미성년 30억·비움", { estateItems: [it0("현금", "cash", 3e9)] }, [GS({ birthDate: "2012-01-01" })]); });
+});
+describe("(바) 배부세액 0원 신고인", () => {
+  it("배우자 0 · 자녀 50억", async () => { await run("바-1", { estateItems: [it0("토지", "real_estate_land", 5e9, { c1: 2.5e9, c2: 2.5e9 })] }); });
+  it("배우자 0 · 추정상속 있음(법정상속분)", async () => { await run("바-2 추정상속", { estateItems: [it0("토지", "real_estate_land", 5e9, { c1: 2.5e9, c2: 2.5e9 })], presumedItems: [{ id: "p", category: "deposit", amountWithin1Y: 5e8, amountWithin2Y: 0, verifiedUseAmount: 0 }] }); });
+  it("자녀1 0 · 자녀2 전부", async () => { await run("바-3 자녀1 0", { estateItems: [it0("토지", "real_estate_land", 5e9, { c2: 5e9 })] }, [C1, C2]); });
+  it("배우자 0 + 배우자 사전증여 11년 전", async () => { await run("바-4 배우자 기간 밖 증여", { estateItems: [it0("토지", "real_estate_land", 5e9, { c1: 5e9 })], preGiftsWithin10Years: [{ giftDate: "2015-01-01", giftAmount: 7e8, giftTaxPaid: 1e7, doneeId: "sp", isHeir: true, beneficiaryType: "heir", doneeRelation: "spouse" }] }, [SP, C1]); });
+  it("상속포기 자녀(isHeir=false) + 부", async () => { await run("바-5 포기 자녀", { estateItems: [it0("토지", "real_estate_land", 5e9, { f: 5e9 })] }, [{ ...C1, isHeir: false }, { id: "f", relation: "lineal_ascendant", name: "부", birthDate: "1940-01-01" }]); });
+  it("배우자 0 + 자녀 — 수유자 전부", async () => { await run("바-6 상속인 모두 0·수유자 전부", { estateItems: [it0("토지", "real_estate_land", 5e9, { n: 5e9 })] }, [SP, C1, { id: "n", relation: "legatee", name: "이웃", birthDate: "1970-01-01", legateeKinship: "none" }]); });
+});

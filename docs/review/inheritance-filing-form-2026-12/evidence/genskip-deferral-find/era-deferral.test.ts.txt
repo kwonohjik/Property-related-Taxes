@@ -1,0 +1,59 @@
+import { describe, it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { C, G, S, cash, land, mk, run } from "./_h";
+const minor = { ...G, birthDate: "2015-01-01" };
+const her = (id: string, amount: number, type: string, who: string) => ({ ...cash(id, amount, [[who, amount]]), category: "other", culturalHeritageType: type });
+
+describe("40% 시기·경계", () => {
+  it("E1 2015-12-31 vs 2016-01-01 미성년 21억", async () => {
+    for (const d of ["2015-12-31", "2016-01-01"]) await run("E1 " + d, mk(d, [C, { ...minor, birthDate: "2005-01-01" }], [cash("e1", 4.1e9, [["c", 2e9], ["g", 2.1e9]])]));
+  });
+  it("E2 20억 정확히 / 20억+1", async () => {
+    for (const a of [2e9, 2e9 + 1]) await run("E2 " + a, mk("2026-03-05", [C, minor], [cash("e1", 2e9 + a, [["c", 2e9], ["g", a]])]));
+  });
+  it("E3 19세 생일 당일·전날", async () => {
+    for (const b of ["2007-03-05", "2007-03-06"]) await run("E3 출생 " + b, mk("2026-03-05", [C, { ...minor, birthDate: b }], [cash("e1", 4.1e9, [["c", 2e9], ["g", 2.1e9]])]));
+  });
+  it("E4 2016 사망 미성년 유증 19억 + 사전증여 2억 / 2017", async () => {
+    for (const d of ["2016-06-01", "2017-06-01"]) {
+      const gifts = [{ giftDate: "2015-03-01", giftAmount: 2e8, giftTaxPaid: 2.6e7, doneeId: "g", isHeir: false, beneficiaryType: "legatee", doneeRelation: "lineal_descendant", doneeWasMinorAtGift: true }];
+      await run("E4 " + d, mk(d, [C, { ...minor, birthDate: "2005-01-01" }], [cash("e1", 3.9e9, [["c", 2e9], ["g", 1.9e9]])], { preGiftsWithin10Years: gifts }));
+    }
+  });
+  it("E5 대습(손자 카드 대습 ON) · 기타+대습 패널", async () => {
+    await run("E5a", mk("2026-03-05", [C, { ...G, isSubstituteInheritance: true }], [cash("e1", 3e9, [["c", 2e9], ["g", 1e9]])]));
+    await run("E5b", mk("2026-03-05", [C, { id: "o", relation: "other", name: "대습손자", birthDate: "2000-01-01", substituteGroupId: "x1", substituteForRelation: "child", substituteRole: "descendant" }], [cash("e1", 3e9)]));
+  });
+  it("E6 자녀 전원 상속포기 — 손자녀가 상속인", async () => {
+    const e = [cash("e1", 3e9)];
+    await run("E6 관계=자녀", mk("2026-03-05", [{ id: "x", relation: "child", name: "손자", birthDate: "2000-01-01" }], e, { ded: { heirWaiverAmount: 3e9 } }));
+    await run("E6 관계=기타+상속인", mk("2026-03-05", [{ id: "x", relation: "other", name: "손자", birthDate: "2000-01-01", isHeir: true }], e, { ded: { heirWaiverAmount: 3e9 } }));
+    await run("E6 관계=수유자+할증", mk("2026-03-05", [G], [cash("e1", 3e9, [["g", 3e9]])], { ded: { heirWaiverAmount: 3e9 } }));
+    await run("E6 관계=수유자+할증 배분 미입력", mk("2026-03-05", [G], e, { ded: { heirWaiverAmount: 3e9 } }));
+  });
+});
+describe("㉗ 징수유예", () => {
+  it("H1 4종 × 시행일", async () => {
+    for (const d of ["2022-12-31", "2023-01-01", "2024-03-21", "2024-03-22"]) for (const t of ["heritage_data", "museum", "designated", "natural_monument"])
+      await run(`H1 ${d} ${t}`, mk(d, [C], [land("e1", 3e9, [["c", 3e9]]), her("e2", 1e9, t, "c")]));
+  });
+  it("H2 2002 사망 1호", async () => { await run("H2", mk("2002-06-01", [C], [land("e1", 3e9, [["c", 3e9]]), her("e2", 1e9, "heritage_data", "c")])); });
+  it("H3 ㉗ > ㉕−㉘", async () => {
+    const gifts = [{ giftDate: "2020-03-01", giftAmount: 2e9, giftTaxPaid: 6e8, giftTaxBase: 1.95e9, doneeId: "c", isHeir: true, beneficiaryType: "heir", doneeRelation: "lineal_descendant" }];
+    await run("H3", mk("2026-03-05", [C], [her("e2", 3e9, "designated", "c")], { preGiftsWithin10Years: gifts }));
+    await run("H3 가산세", mk("2026-03-05", [C], [her("e2", 3e9, "designated", "c")], { preGiftsWithin10Years: gifts, credit: { isFiledOnTime: false }, filingPenalty: { filingStatus: "none" } }));
+  });
+  it("H4 박물관자료를 공익법인 출연(§16 불산입)과 함께", async () => {
+    await run("H4", mk("2026-03-05", [C], [land("e1", 3e9, [["c", 3e9]]), her("e2", 1e9, "museum", "c")], { exemptions: [{ ruleId: "inh_public_interest", claimedAmount: 1e9, heirAllocations: [{ heirId: "c", amount: 1e9 }] }] }));
+  });
+  it("H5 손자 문화유산 전부 · 비율>1 · 할증", async () => {
+    await run("H5", mk("2026-03-05", [C, G], [her("e2", 3e9, "designated", "g")], { debtItems: [{ id: "d", name: "d", category: "financial", amount: 1e9, heirAllocations: [{ heirId: "g", amount: 1e9 }] }] }));
+  });
+  it("H6 배우자+자녀+손자 혼합", async () => {
+    await run("H6", mk("2026-03-05", [S, C, G], [land("e1", 5e9, [["s", 2e9], ["c", 3e9]]), her("e2", 1e9, "designated", "g")]));
+  });
+});

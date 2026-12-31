@@ -9,6 +9,7 @@
 import { appurtenantCardHoldingStart } from "./appurtenant-card-holding-start";
 import { resolveShortTermRate } from "./data/short-term-rate-history";
 import { TRANSFER_AMENDMENT_2027 } from "./legal-codes/transfer-amendment-2027";
+import { isLthdExclusionClause4Era } from "./legal-codes/transfer-lthd-exclusion";
 import { MULTI_HOUSE_SURCHARGE_START_DATE } from "./data/multi-house-surcharge-rate-history";
 import type { SurchargeApplication } from "./transfer-tax-surcharge-predicate";
 import type { TransferTaxInput } from "./types/transfer.types";
@@ -17,6 +18,10 @@ const NOTICE_HEAD =
   "함께 양도한 부수토지 카드 — 짝 주택이 다주택 중과(「소득세법」 §104⑦) 대상이라 「주택(이에 딸린 토지를 포함한다)」인 이 부수토지에도 ";
 /** §95② 본문 괄호 원문 — «제104조제3항에 따른 미등기양도자산과 같은 조 제7항 각 호에 따른 자산은 제외한다» */
 const NOTICE_LTHD = "장기보유특별공제는 배제했습니다(§95② 본문 괄호 「같은 조 제7항 각 호에 따른 자산」 제외 — §104⑦ 각 호 자산).";
+/** SR1225-63 — 2028.1.1. 이후 양도는 배제 근거가 §95④ 2호이고 주택(부수토지 포함)의 공제 이름은 「장기거주 소득공제」다 */
+const NOTICE_LTHD_CLAUSE4 = `장기거주 소득공제는 배제했습니다(${TRANSFER_AMENDMENT_2027.LTHD_EXCLUSION_SURCHARGE} — §104⑦ 각 호 자산).`;
+const byLthdEra = (notice: string, transferDate: Date): string =>
+  isLthdExclusionClause4Era(transferDate) ? notice.replace(NOTICE_LTHD, NOTICE_LTHD_CLAUSE4) : notice;
 /** §104①2·3호 괄호의 주택 — «주택(이에 딸린 토지로서 대통령령으로 정하는 토지를 포함한다…)» */
 const NOTICE_LAND_AS_HOUSING = "부수토지도 주택(이에 딸린 토지로서 대통령령으로 정하는 토지를 포함한다)이므로";
 
@@ -40,6 +45,10 @@ export const APPURTENANT_CARD_SURCHARGE_LTHD_ONLY_NOTICE =
  * 2018.4.1. 전 양도분에는 호출부가 고지하지 않는다(§104⑦ 시행 전 — `appurtenantCardSurchargeNotice`).
  */
 export function appurtenantCardSurchargeNoticeText(transferDate: Date, reliefApplied = false): string {
+  return byLthdEra(noticeByRatePeriod(transferDate, reliefApplied), transferDate);
+}
+
+function noticeByRatePeriod(transferDate: Date, reliefApplied: boolean): string {
   const under12 = resolveShortTermRate(transferDate, 0, "housing_or_right").rate;
   const under24 = resolveShortTermRate(transferDate, 12, "housing_or_right").rate;
   // 2027.1.1. 이후 양도 — 완화 가산율은 §104⑧, 단기 비교는 ⑦ 후단에서 ⑨로 옮겨 갔다(법률 제22151호).
@@ -89,5 +98,5 @@ export function appurtenantCardSurchargeRateInput(input: TransferTaxInput): Tran
 export function appurtenantCardSurchargeNotice(input: CardArg): string | undefined {
   const h = appurtenantCardHouseSurcharge(input);
   if (h?.isSurchargeApplied !== true || input.transferDate < new Date(MULTI_HOUSE_SURCHARGE_START_DATE)) return undefined;
-  return h.isRateSurchargeApplied ? appurtenantCardSurchargeNoticeText(input.transferDate, h.reliefHouse === "yes") : APPURTENANT_CARD_SURCHARGE_LTHD_ONLY_NOTICE;
+  return h.isRateSurchargeApplied ? appurtenantCardSurchargeNoticeText(input.transferDate, h.reliefHouse === "yes") : byLthdEra(APPURTENANT_CARD_SURCHARGE_LTHD_ONLY_NOTICE, input.transferDate);
 }

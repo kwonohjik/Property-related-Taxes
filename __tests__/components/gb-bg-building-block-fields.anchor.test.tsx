@@ -39,7 +39,7 @@ describe("Q-1 a 건물 블록의 증여 사건 칸 — 토지도 이월과세인
     expect(fields(".giftRegistryDate")).toHaveLength(1);
     expect(fields(".giftTaxCalculated")).toEqual(["carryover.giftTaxCalculated"]);
     expect(fields(".giftTaxBase")).toEqual(["carryover.giftTaxBase"]);
-    expect(count("이월과세 적용배제 선언 (해당 시 선택)")).toBe(1);
+    expect(count("이월과세 적용배제")).toBe(1);
     expect(fields(".donorAcquisitionDate")).toEqual(["carryover.donorAcquisitionDate", "buildingCarryover.donorAcquisitionDate"]);
     expect(fields(".giftDateValuation")).toEqual(["carryover.giftDateValuation", "buildingCarryover.giftDateValuation"]);
   });
@@ -48,13 +48,13 @@ describe("Q-1 a 건물 블록의 증여 사건 칸 — 토지도 이월과세인
     draw(asset({ acquisitionCause: "purchase" }));
     expect(fields(".giftRegistryDate")).toHaveLength(1);
     expect(fields(".giftTaxCalculated")).toEqual(["buildingCarryover.giftTaxCalculated"]);
-    expect(count("이월과세 적용배제 선언 (해당 시 선택)")).toBe(1);
+    expect(count("이월과세 적용배제")).toBe(1);
   });
 
   it("일반 양도 둘 다 → 종전대로 두 블록 모두(V-1 범위 밖)", () => {
     draw(asset({ transferType: "general" }));
     expect(fields(".giftTaxCalculated")).toEqual(["carryover.giftTaxCalculated", "buildingCarryover.giftTaxCalculated"]);
-    expect(count("이월과세 적용배제 선언 (해당 시 선택)")).toBe(2);
+    expect(count("이월과세 적용배제")).toBe(2);
   });
 });
 

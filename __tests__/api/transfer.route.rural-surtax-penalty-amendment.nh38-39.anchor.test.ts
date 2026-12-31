@@ -81,47 +81,47 @@ const late99 = (d: Record<string, unknown> = {}) => ({
 });
 
 describe("NH-38 단건 route — 농특세 미납분 납부지연가산세(소득세분과 별도 줄)", () => {
-  it("§99 자동(전액 미납): 농특세 13,238,000 × 364일 × 0.022% = 1,060,099 → totalTax 116,564,589 → 117,624,688", async () => {
+  it("§99 자동(전액 미납): 농특세 13,238,000 × 365일 × 0.022% = 1,063,011 → totalTax 116,581,061 → 117,644,072", async () => {
     const r = await result(late99());
     expect(r.determinedTax).toBe(74_870_000);
     expect(r.ruralSurtax).toBe(13_238_000);
     // 소득세분 가산세는 그대로(무신고·과소신고가산세는 농특세에 붙지 않는다 — §47의2①·§47의3① 괄호)
     expect(r.penaltyDetail.filingPenalty.filingPenalty).toBe(14_974_000);
     expect(r.penaltyDetail.delayedPaymentPenalty.unpaidTax).toBe(74_870_000);
-    expect(r.penaltyDetail.delayedPaymentPenalty.delayedPaymentPenalty).toBe(5_995_589);
+    expect(r.penaltyDetail.delayedPaymentPenalty.delayedPaymentPenalty).toBe(6_012_061);
     expect(r.ruralSurtaxDelayedPenalty).toMatchObject({
-      ruralSurtax: 13_238_000, paidRuralSurtax: 0, unpaidRuralSurtax: 13_238_000, penalty: 1_060_099,
+      ruralSurtax: 13_238_000, paidRuralSurtax: 0, unpaidRuralSurtax: 13_238_000, penalty: 1_063_011,
     });
     // US-29 — 지방소득세 가산세 1,998,130 별도 가산(손계산):
     //  무신고 지방 base 74,870,000 × 10% = 7,487,000 × 20% = 1,497,400 (기한 후 날짜 입력 없음 → 감면 없음)
     //  납부지연 지방 미납 7,487,000 · 지방 법정납부기한 2024-10-31 + 2개월 = 2024-12-31(화) · 2025-01-01 ~ 2025-10-31 = 304일
     //   → 7,487,000 × 304 × 22 / 100,000 = 500,730.56 → 500,730
     expect(r.localIncomePenalty.total).toBe(1_998_130);
-    expect(r.totalTax).toBe(117_624_688 + 1_998_130);
+    expect(r.totalTax).toBe(117_644_072 + 1_998_130);
     // 지방소득세 base에 넣지 않는다
     expect(r.localIncomeTax).toBe(7_487_000);
     const step = r.steps.find((s: { label: string }) => s.label.startsWith("농어촌특별세 납부지연가산세"));
-    expect(step?.amount).toBe(1_060_099);
-    expect(step?.formula).toContain("미납 농어촌특별세 13,238,000 × 364일");
+    expect(step?.amount).toBe(1_063_011);
+    expect(step?.formula).toContain("미납 농어촌특별세 13,238,000 × 365일");
   });
 
   it("기납부 농특세: 일부 납부 → 미납분만 · 전액 납부 → 키 없음(종전 totalTax)", async () => {
     const part = await result(late99({ paidRuralSurtax: 3_238_000 }));
     expect(part.ruralSurtaxDelayedPenalty.unpaidRuralSurtax).toBe(10_000_000);
-    expect(part.ruralSurtaxDelayedPenalty.penalty).toBe(800_800); // 10,000,000 × 364 × 0.022%
-    expect(part.totalTax).toBe(116_564_589 + 800_800 + 1_998_130); // US-29 — 지방 가산세는 농특세 기납부와 무관
+    expect(part.ruralSurtaxDelayedPenalty.penalty).toBe(803_000); // 10,000,000 × 365 × 0.022%
+    expect(part.totalTax).toBe(116_581_061 + 803_000 + 1_998_130); // US-29 — 지방 가산세는 농특세 기납부와 무관
     const full = await result(late99({ paidRuralSurtax: 13_238_000 }));
     expect(full.ruralSurtaxDelayedPenalty).toBeUndefined();
-    expect(full.totalTax).toBe(116_564_589 + 1_998_130);
+    expect(full.totalTax).toBe(116_581_061 + 1_998_130);
   });
 
   it("소득세 직접 입력 0(완납)이어도 농특세는 기납부 농특세로 따로 판단한다(세목 간 상계 안 함)", async () => {
     const r = await result(late99({ unpaidTax: 0, unpaidTaxMode: "manual" }));
     expect(r.penaltyDetail.delayedPaymentPenalty.delayedPaymentPenalty).toBe(0);
-    expect(r.ruralSurtaxDelayedPenalty.penalty).toBe(1_060_099);
+    expect(r.ruralSurtaxDelayedPenalty.penalty).toBe(1_063_011);
   });
 
-  it("§99의3 단건(리뷰 S2 픽스처): 농특세 9,056,666 × 364일 → 725,257", async () => {
+  it("§99의3 단건(리뷰 S2 픽스처): 농특세 9,056,666 × 365일 → 727,250", async () => {
     const r = await result({
       ...BASE99, transferPrice: 800_000_000, acquisitionDate: "2003-09-01", transferDate: "2022-08-01",
       reductions: [{
@@ -133,7 +133,7 @@ describe("NH-38 단건 route — 농특세 미납분 납부지연가산세(소�
       delayedPaymentDetails: { unpaidTax: 0, unpaidTaxMode: "auto", paymentDeadline: "2022-10-31", actualPaymentDate: "2023-10-31" },
     });
     expect(r.ruralSurtax).toBe(9_056_666);
-    expect(r.ruralSurtaxDelayedPenalty.penalty).toBe(725_257);
+    expect(r.ruralSurtaxDelayedPenalty.penalty).toBe(727_250);
   });
 
   it("⑫ 음수 기납부 농특세는 400", async () => {
@@ -186,7 +186,7 @@ describe("NH-38 형제 경로", () => {
       propertyLabel: "p993",
     }) as never;
 
-  it("합산 신고서 단위(리뷰 D1 픽스처): 농특세 7,843,200 × 364일 → 628,083", () => {
+  it("합산 신고서 단위(리뷰 D1 픽스처): 농특세 7,843,200 × 365일 → 629,808", () => {
     const delayed = { unpaidTax: 0, unpaidTaxMode: "auto" as const, paymentDeadline: D("2022-10-31"), actualPaymentDate: D("2023-10-31") };
     const plain = calculateTransferTaxAggregate({ taxYear: 2022, annualBasicDeductionUsed: 0, properties: [house()] } as never, rates);
     const agg = calculateTransferTaxAggregate(
@@ -194,14 +194,14 @@ describe("NH-38 형제 경로", () => {
       rates,
     );
     expect(agg.ruralSurtax).toBe(7_843_200);
-    expect(agg.filingUnitRuralSurtaxDelayedPenalty?.penalty).toBe(628_083);
-    expect(agg.ruralSurtaxDelayedPenalty).toBe(628_083);
+    expect(agg.filingUnitRuralSurtaxDelayedPenalty?.penalty).toBe(629_808);
+    expect(agg.ruralSurtaxDelayedPenalty).toBe(629_808);
     // US-29 — 지방소득세 납부지연가산세(신고서 단위): 지방 법정납부기한 2022-10-31 + 2개월 = 2022-12-31(토) → 2023-01-02(월),
     //  2023-01-03 ~ 2023-10-31 = 302일 × 10만분의 22, 지방 미납 = 결정세액 × 10%
     const localDelayed = Math.floor((Math.floor(agg.determinedTax / 10) * 302 * 22) / 100_000);
     expect(agg.filingUnitLocalIncomePenalty?.delayed).toMatchObject({ days: 302, localDeadline: "2023-01-02" });
     expect(agg.localIncomePenalty).toBe(localDelayed);
-    expect(agg.totalTax).toBe(plain.totalTax + agg.penaltyTax + 628_083 + localDelayed);
+    expect(agg.totalTax).toBe(plain.totalTax + agg.penaltyTax + 629_808 + localDelayed);
   });
 
   it("다건 자산별: route가 주입한 예정신고 농특세(ruralSurtaxForPenalty)가 base · 합계가 totalTax에 들어간다", () => {
@@ -214,10 +214,10 @@ describe("NH-38 형제 경로", () => {
     } as never;
     const plain = calculateTransferTaxAggregate({ taxYear: 2022, annualBasicDeductionUsed: 0, properties: [house()] } as never, rates);
     const agg = calculateTransferTaxAggregate({ taxYear: 2022, annualBasicDeductionUsed: 0, properties: [withDelayed] } as never, rates);
-    // 10,000,000 × 364일 × 0.022% = 800,800
-    expect(agg.properties[0].ruralSurtaxDelayedPenalty?.penalty).toBe(800_800);
-    expect(agg.ruralSurtaxDelayedPenalty).toBe(800_800);
-    expect(agg.totalTax).toBe(plain.totalTax + agg.penaltyTax + 800_800);
+    // 10,000,000 × 365일 × 0.022% = 803,000
+    expect(agg.properties[0].ruralSurtaxDelayedPenalty?.penalty).toBe(803_000);
+    expect(agg.ruralSurtaxDelayedPenalty).toBe(803_000);
+    expect(agg.totalTax).toBe(plain.totalTax + agg.penaltyTax + 803_000);
   });
 });
 
@@ -246,32 +246,32 @@ describe("NH-39 route — 농특세 정정 별도 줄(양도소득세와 상계 
     expect(a.steps.map((s: { label: string }) => s.label)).toContain("농어촌특별세 추가 납부");
   });
 
-  it("C4 수정신고(8.5억 → 9억 · 당초 농특세 12,034,000): 소득세 9,016,123 그대로 + 농특세 1,204,000 + 납부지연 72,047", async () => {
+  it("C4 수정신고(8.5억 → 9억 · 당초 농특세 12,034,000): 소득세 9,017,878 그대로 + 농특세 1,204,000 + 납부지연 72,312", async () => {
     const r = await result({
       ...BASE99, reductions: [R99(160_000_000)],
       amendment: { ...AMEND, originalDeterminedTax: 66_890_000, originalRuralSurtax: 12_034_000 },
     });
     const a = r.amendmentDetail;
-    // 법정신고기한 2025-05-31(토) → 국세기본법 §5① 6/2(월) — 납부지연 2025-06-03 ~ 2026-03-01 = 272일
-    expect(a.totalPayable).toBe(9_016_123);
+    // 법정신고기한 2025-05-31(토) → 국세기본법 §5① 6/2(월) — 납부지연 2025-06-03 ~ 2026-03-02(납부일 포함) = 273일
+    expect(a.totalPayable).toBe(9_017_878);
     expect(a.ruralSurtax).toEqual({
       originalRuralSurtax: 12_034_000, amendedRuralSurtax: 13_238_000, additionalRuralSurtax: 1_204_000,
-      latePaymentPenalty: 72_047, refundRuralSurtax: 0, totalPayable: 1_276_047,
+      latePaymentPenalty: 72_312, refundRuralSurtax: 0, totalPayable: 1_276_312,
     });
     // 과소신고가산세는 농특세에 붙지 않는다(§47의3① 괄호) — 0원 고지 줄
     const excluded = a.steps.find((s: { label: string }) => s.label.startsWith("농어촌특별세 과소신고가산세"));
     expect(excluded?.amount).toBe(0);
   });
 
-  it("C6 수정신고(5년 시점 기준시가 2억 → 1.6억): 농특세 과납 8,437,000 환급 줄 · 소득세 납부지연 2,524,350 현행 유지(심판례 노선 미채택)", async () => {
+  it("C6 수정신고(5년 시점 기준시가 2억 → 1.6억): 농특세 과납 8,437,000 환급 줄 · 소득세 납부지연 2,533,631 현행 유지(심판례 노선 미채택)", async () => {
     const r = await result({
       ...BASE99, reductions: [R99(160_000_000)],
       amendment: { ...AMEND, originalDeterminedTax: 32_685_000, originalRuralSurtax: 21_675_000 },
     });
     const a = r.amendmentDetail;
-    // 42,185,000 × 272일(기한 5/31 토 → §5① 6/2) × 0.022% = 2,524,350
-    expect(a.latePaymentPenalty).toBe(2_524_350);
-    expect(a.totalPayable).toBe(47_662_300); // 납부지연 −18,561(2일분)만 달라진다
+    // 42,185,000 × 273일(기한 5/31 토 → §5① 6/2) × 0.022% = 2,533,631
+    expect(a.latePaymentPenalty).toBe(2_533_631);
+    expect(a.totalPayable).toBe(47_671_581);
     expect(a.ruralSurtax).toMatchObject({ additionalRuralSurtax: 0, refundRuralSurtax: 8_437_000, totalPayable: 0 });
   });
 

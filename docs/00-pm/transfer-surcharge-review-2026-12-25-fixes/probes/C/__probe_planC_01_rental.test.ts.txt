@@ -1,0 +1,104 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => { const a = await o<typeof import("@/lib/db/tax-rates")>(); return { ...a, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => a.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<object>()), checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { form, run, obs, gen, rental, ltr, log, G, type J } from "./__probe_planC_lib";
+import { makeDefaultRentalUnit } from "@/lib/stores/calc-wizard-asset-factory";
+const TD = "2026-12-01";
+const EX = 286_410_000, M2 = 647_435_000, M3 = 757_185_000;
+const two = (f: (id: string) => J) => [f("h1"), f("h2")];
+const go = async (l: string, want: number | undefined, hs: J[], td = TD, top: J = {}, asset: J = {}) => obs(l, await run(form(td, hs, top, asset)), want);
+const own = (o: J): J => ({ sellingHouseExclusion: { longTermRental: o } });
+const g2 = [gen("h1"), gen("h2")];
+const u: J = { isApartment: true, isUrbanLifeHousingApartment: true };
+it("SR-01 도시형", async () => {
+  log("== SR-01");
+  await go("01-1 마 도시형 2021-11-01 다른 2채", EX, two((id) => rental(id, "E", "2021-11-01", u)));
+  await go("01-2 마 도시형 2021-03-16", EX, two((id) => rental(id, "E", "2021-03-16", u)));
+  await go("01-3 마 도시형 2021-03-15", M3, two((id) => rental(id, "E", "2021-03-15", u)));
+  await go("01-4 마 도시형 2020-07-20", M3, two((id) => rental(id, "E", "2020-07-20", u)));
+  await go("01-5 마 일반 아파트 2021-11-01", M3, two((id) => rental(id, "E", "2021-11-01", { isApartment: true })));
+  await go("01-6 아 도시형 2025-07-01", EX, two((id) => rental(id, "H", "2025-07-01", { ...u, rentalStartOfficialPrice: "350000000" })));
+  await go("01-7 자 도시형 2025-07-01", EX, two((id) => rental(id, "I", "2025-07-01", { ...u, rentalStartOfficialPrice: "350000000", hasMinimum2Units: true, rentalLandArea: "100", rentalTotalFloorArea: "80" })));
+  await go("01-8 아 일반 아파트 2025-07-01", M3, two((id) => rental(id, "H", "2025-07-01", { isApartment: true, rentalStartOfficialPrice: "350000000" })));
+});
+const S: J = { saMokBaseArticle: "가", rentalCancellationDate: "2026-06-01", hasHalfDutyPeriodMet: true, isSoldWithin1YearOfCancellation: true, isApartment: true };
+it("SR-02 사목", async () => {
+  log("== SR-02");
+  await go("02-1 다른 2채 사목 말소 2026-06-01", M3, two((id) => rental(id, "G", "2017-01-01", S)));
+  await go("02-2 다른 1채 사목(2주택)", M2, [rental("h1", "G", "2017-01-01", S)]);
+  await go("02-3 대조 가목+자진말소", M3, two((id) => rental(id, "A", "2017-01-01", { isApartment: true, rentalCancelledDate: "2026-06-01", rentalCancellationReason: "voluntary" })));
+  for (const [c, w] of [["2026-06-01", EX], ["2025-12-01", EX], ["2025-11-30", M3], ["2021-01-01", M3], ["2026-12-01", EX], ["2026-12-02", M3], ["2027-06-01", M3]] as [string, number][])
+    await go("02-4 양도 주택 사목 말소 " + c, w, g2, TD, own(ltr("G", "2017-01-01", { ...S, rentalCancellationDate: c })));
+  await go("02-5 양도 주택 사목 · 1년 이내 칸 끔 말소 2026-06-01", EX, g2, TD, own(ltr("G", "2017-01-01", { ...S, isSoldWithin1YearOfCancellation: false })));
+});
+it("SR-12·13·14", async () => {
+  log("== SR-12");
+  await go("12-1 다른 2채 유형 미선택", undefined, two((id) => rental(id, "", "2021-01-01", { rentalType: undefined, rentalStartOfficialPrice: "900000000", rentIncreaseUnder5Pct: false, isApartment: true })));
+  await go("12-2 양도 주택 유형 미선택", undefined, g2, TD, own(ltr(undefined as never, "2021-01-01", { rentalStartOfficialPrice: "", rentIncreaseUnder5Pct: false, isApartment: true })));
+  log("== SR-13");
+  await go("13-1 마 2018-01~2020-01 종료", EX, two((id) => rental(id, "E", "2018-01-01", { rentalEndDate: "2020-01-01" })));
+  await go("13-2 3호 2010-01~2012-01 종료", EX, two((id) => gen(id, { isTaxIncentiveRental: true, isNationalSizeHousing: true, isTaxIncentiveRentalPurchase: false, rentalStartDate: "2010-01-01", rentalEndDate: "2012-01-01" })));
+  log("== SR-14");
+  for (const [d, w] of [["2026-11-30", EX], ["2026-12-01", undefined], ["2026-12-02", M3], ["2027-06-01", M3]] as [string, number | undefined][]) await go("14-1 마 등록·개시 " + d, w, two((id) => rental(id, "E", d)));
+  await go("14-2 사업자등록만 뒤", M3, two((id) => rental(id, "E", "2022-01-01", { businessRegistrationDate: "2027-06-01" })));
+  await go("14-3 지자체 등록일만 뒤", M3, two((id) => rental(id, "E", "2022-01-01", { rentalRegisteredDate: "2027-06-01" })));
+  await go("14-4 임대개시일만 뒤", M3, two((id) => rental(id, "E", "2022-01-01", { rentalStartDate: "2027-06-01" })));
+  await go("14-5 3호 개시일이 양도일 뒤", M3, two((id) => gen(id, { isTaxIncentiveRental: true, isNationalSizeHousing: true, rentalStartDate: "2027-06-01" })));
+});
+it("SR-16·17·18·19·20", async () => {
+  const B = { rentIncreaseUnder5Pct: false, acquisitionOfficialPrice: "200000000", isNationalSizeHousing: true, hasMinimum2Units: true, rentalCancelledDate: "2020-08-18", rentalCancellationReason: "auto" };
+  log("== SR-16");
+  await go("16-1 다른 2채 나목 자동말소", M3, two((id) => rental(id, "B", "2003-01-01", B)));
+  await go("16-2 대조 가목 자동말소", EX, two((id) => rental(id, "A", "2003-01-01", { rentalCancelledDate: "2020-08-18", rentalCancellationReason: "auto" })));
+  await go("16-3 양도 주택 나목 자동말소", M3, g2, TD, own(ltr("B", "2003-01-01", B)));
+  log("== SR-17");
+  const T3: J = { isTaxIncentiveRental: true, isNationalSizeHousing: true, isApartment: true, isTaxIncentiveRentalPurchase: true, taxIncentiveRentalRegistrationType: "long_term_general", isUrbanLifeHousingApartment: false, taxIncentiveRentalAptDeadlineExtension: { status: "none" } };
+  for (const td of ["2027-12-31", "2028-01-03"]) for (const s of ["2015-01-01", "2024-06-01"]) await go(`17 3호 아파트 개시 ${s} 양도 ${td}`, td === "2027-12-31" ? undefined : undefined, two((id) => gen(id, { ...T3, rentalStartDate: s })), td);
+  await go("17-5 연장 사실 미답 개시 2024-06-01", undefined, two((id) => gen(id, { ...T3, rentalStartDate: "2024-06-01", taxIncentiveRentalAptDeadlineExtension: undefined })), "2028-01-03");
+  log("== SR-18");
+  const auto = (d: string, o: J = {}) => ({ rentalCancelledDate: d, rentalCancellationReason: "auto", ...o });
+  await go("18-1 다른 2채 마 비아파트 2021-01-01 자동말소 2022-01-01", undefined, two((id) => rental(id, "E", "2021-01-01", auto("2022-01-01"))));
+  await go("18-2 양도 주택 마 비아파트 2021-06-01 자동말소 2026-06-01", undefined, g2, TD, own(ltr("E", "2021-06-01", auto("2026-06-01"))));
+  await go("18-3 다른 2채 마 아파트 2012-06-01 자동말소 2020-08-18(대조)", EX, two((id) => rental(id, "E", "2012-06-01", auto("2020-08-18", { isApartment: true }))));
+  await go("18-4 다른 2채 가 비아파트 단기 2016-06-01 자동말소 2020-08-18(대조)", EX, two((id) => rental(id, "A", "2016-06-01", auto("2020-08-18"))));
+  log("== SR-19");
+  await go("19-1 양도 주택 사목 · 자동말소일 2021-06-01", M3, g2, TD, own(ltr("G", "2017-06-01", { saMokBaseArticle: "가", rentalCancellationDate: "2021-06-01", hasHalfDutyPeriodMet: true, isSoldWithin1YearOfCancellation: false })));
+  await go("19-2 양도 주택 가목 + 자동말소 2021-06-01", EX, g2, TD, own(ltr("A", "2017-06-01", auto("2021-06-01"))));
+  log("== SR-20");
+  await go("20-1 양도 주택 마 재등록 2020-09-15(2016 단기 자동말소 뒤)", M3, g2, TD, own(ltr("E", "2020-09-15")));
+  await go("20-2 양도 주택 가 2016-06-01 + 자동말소 2020-08-18", EX, g2, TD, own(ltr("A", "2016-06-01", auto("2020-08-18"))));
+});
+it("SR-21·64·66·69·70·141", async () => {
+  log("== SR-21");
+  const one = (t: string, s: string, o: J = {}) => [rental("h1", t, s, { acquisitionDate: "2015-03-02", isApartment: true, ...o })];
+  for (const td of ["2020-07-31", "2020-10-06", "2020-10-07"]) { await go("21-1 마 아파트 신청 2020-07-20 @" + td, undefined, one("E", "2020-07-20"), td); await go("21-1 대조 비아파트 @" + td, undefined, one("E", "2020-07-20", { isApartment: false }), td); }
+  for (const td of ["2020-10-06", "2020-10-07"]) await go("21-2 마 단기→장기 변경 @" + td, undefined, one("E", "2018-01-20", { isApartment: false, isExcludedShortToLongChange: true }), td);
+  const D: J = { region: "non_capital", regionCode: "4711110100", acquisitionOfficialPrice: "200000000", firstSaleContractDate: "2009-01-10", rentalLandArea: "100", rentalTotalFloorArea: "80", hasMinimum5UnitsInCity: true, isApartment: true };
+  log("== SR-64");
+  await go("64-1 라 아파트 신청 2020-08-01 · 칩 off", M3, two((id) => rental(id, "D", "2020-08-01", D)));
+  await go("64-2 라 아파트 신청 2020-08-01 · 칩 on", M3, two((id) => rental(id, "D", "2020-08-01", { ...D, isExcludedAfter20200711Apt: true })));
+  await go("64-3 라 비아파트 2010 · 단기→장기 변경 잔존값 true", undefined, two((id) => rental(id, "D", "2010-01-01", { ...D, isApartment: false, isExcludedShortToLongChange: true })));
+  log("== SR-66");
+  await go("66-1 마 임대개시 공시 0", undefined, two((id) => rental(id, "E", "2018-01-01", { rentalStartOfficialPrice: "0" })));
+  await go("66-2 나 취득 공시 0", undefined, two((id) => rental(id, "B", "2003-01-01", { acquisitionOfficialPrice: "0", isNationalSizeHousing: true, hasMinimum2Units: true })));
+  log("== SR-69");
+  for (const td of ["2020-08-17", "2020-08-18", "2020-10-06", "2020-10-07"]) await go("69 다른 주택 가 2016-06-01 자동말소 2020-08-18 @" + td, undefined, one("A", "2016-06-01", { rentalCancelledDate: "2020-08-18", rentalCancellationReason: "auto" }), td);
+  log("== SR-141");
+  for (const t of ["B", "A"]) await go(`141 다른 2채 ${t}목 2002-11-20 · 자동 2007-11-20`, undefined, two((id) => rental(id, t, "2002-11-20", { acquisitionOfficialPrice: "160000000", rentalStartOfficialPrice: "240000000", isNationalSizeHousing: true, hasMinimum2Units: true, rentalCancelledDate: "2007-11-20", rentalCancellationReason: "auto" })));
+});
+it("⑳ 카드", async () => {
+  log("== ⑳ 카드 (SR-01·14·18·21)");
+  const reg = (d: string) => ({ businessRegistrationDate: d, rentalRegistrationDate: d, rentalRegisteredDate: d });
+  const unit = (id: string, o: J = {}): J => ({ ...makeDefaultRentalUnit(), unitId: id, regionCode: G, ...reg("2021-11-01"), standardPriceAtRentalStart: "500000000", rentalInputMode: "direct", rentalMonths: "61", requirementsConfirmed: true, ...o });
+  const card = (l: string, o: J, res: string, td: string, n = 2, acq = "2020-01-02") => (async () => {
+    const x = await run(form(td, [], { householdHousingCount: "1", householdNoOtherHousesConfirmed: true }, { residencePeriodMonthsAsset: res, acquisitionDate: acq, rentalHousingException: { ...(form(td, []).assets[0].rentalHousingException), applyException: true, scenario: "A", priorRentalExemptionHistory: "none", rentalUnits: Array.from({ length: n }, (_, i) => unit("u" + i, o)) } }));
+    obs(`${l} ⑳=${x.r.rentalHousingExceptionDetail?.applied}`, x);
+  })();
+  await card("카드 마 비아파트 거주48", {}, "48", TD);
+  await card("카드 마 도시형 거주48", u, "48", TD);
+  await card("카드 등록 2027-01-01 거주0", { ...reg("2027-01-01"), rentalMonths: "0" }, "0", TD);
+  await card("카드 마 비아파트 장기 자동말소 거주0", { ...reg("2018-06-01"), rentalMonths: "36", rentalAutoTermination: true, registrationCancellationDate: "2021-06-01", terminatedRegistrationType: "long_term_general", terminationReason: "auto" }, "0", "2026-05-20");
+  await card("카드 마 비아파트 장기 말소 없음(대조) 거주0", { ...reg("2018-06-01"), rentalMonths: "94" }, "0", "2026-05-20");
+  await card("카드 가 비아파트 단기 자동말소 거주0", { ...reg("2017-06-01"), rentalMonths: "48", rentalAutoTermination: true, registrationCancellationDate: "2021-06-01", terminatedRegistrationType: "short_term", terminationReason: "auto" }, "0", "2026-05-20");
+  for (const td of ["2020-10-06", "2020-10-07"]) { await card("카드 마 아파트 7-20 @" + td, { ...reg("2020-07-20"), rentalMonths: "1", isApartment: true }, "60", td, 1, "2010-01-04"); await card("카드 마 비아파트 7-20 @" + td, { ...reg("2020-07-20"), rentalMonths: "1" }, "60", td, 1, "2010-01-04"); }
+});

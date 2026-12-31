@@ -1,0 +1,61 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => { const a = await o<typeof import("@/lib/db/tax-rates")>(); return { ...a, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => a.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<object>()), checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+/** C4 probe 공용 — 폼 → ⑧ → ④ → ⑫ → route → 엔진(시드 세율 fallback). mock은 각 파일에서 선언한다. */
+import { NextRequest } from "next/server";
+import { POST } from "@/app/api/calc/transfer/route";
+import { buildTransferTaxRequestBody } from "@/lib/calc/transfer-tax-api";
+import { collectStepIssues } from "@/lib/calc/transfer-tax-validate";
+import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
+import { createDefaultTransferFormData } from "@/lib/stores/calc-wizard-store";
+import { createHouseEntry } from "@/lib/stores/house-entry-factory";
+type J = any; // eslint-disable-line @typescript-eslint/no-explicit-any
+const G = "1168010600";
+const OUT = "<scratchpad>/x2s1/out";
+const rows = (n: number, over: J = {}) =>
+  Array.from({ length: n }, (_, i) => ({ ...createHouseEntry(`h${i + 1}`), acquisitionOrigin: "general", acquisitionDate: "2003-03-01", officialPrice: "900000000", region: "capital", regionCode: G, ...over }));
+const form = (td: string, asset: J, n: number, top: J = {}): J => ({
+  ...createDefaultTransferFormData(), transferDate: td, contractTotalPrice: "1500000000", isOneHousehold: true, householdHousingCount: String(n + 1),
+  isRegulatedArea: true, isRegulatedAreaTouched: true, wasRegulatedAtAcquisition: true, wasRegulatedAtAcquisitionTouched: true,
+  houses: rows(n), householdNoPresaleRightsConfirmed: true, householdNoOtherHousesConfirmed: n === 0, bundledSaleMode: "actual",
+  assets: [{ ...makeDefaultAsset(1), assetKind: "housing", acquisitionCause: "purchase", acquisitionDate: "2005-01-01", fixedAcquisitionPrice: "400000000", actualSalePrice: "1500000000",
+    addressJibun: "서울특별시 강남구 역삼동 1", regionCode: G, residenceInputMode: "direct", residencePeriodMonthsAsset: "0", standardPriceAtTransfer: "900000000", surchargeReliefHouse: "", ...asset }],
+  ...top,
+});
+/** 완공APT — 종전 2005 · 인가 2017-06-01 · 납부 1억 · 권리가액 9억 */
+const APT: J = { assetKind: "redevelopment_apt", redevSubject: "apt", acquisitionDate: "2005-03-01", fixedAcquisitionPrice: "", redevApprovalLawBasis: "urban_renovation_art_74", redevApprovalDate: "2017-06-01", redevOriginalAssetType: "housing",
+  redevSettlementDirection: "pay", redevSettlementAmount: "100000000", redevRightsValue: "900000000", redevIsSuccessorMember: "no", redevActualAcquisitionPrice: "400000000" };
+const SUCC: J = { ...APT, redevIsSuccessorMember: "yes", fixedAcquisitionPrice: "600000000", redevActualAcquisitionPrice: "", redevRightsValue: "" };
+const LAND: J = { ...APT, redevOriginalAssetType: "land" };
+async function run(f: J, mutBody?: (b: J) => void) {
+  const iss = [0, 1, 2, 3, 4].flatMap((s) => { try { return collectStepIssues(s, f).map((i: J) => `${s}:${i.field}:${String(i.message).slice(0, 110)}`); } catch (e) { return [`throw ${String(e).slice(0, 80)}`]; } });
+  let body: J; try { body = buildTransferTaxRequestBody(f); } catch (e) { return { iss, err: `④ throw ${String(e).slice(0, 120)}`, r: {}, body: {}, status: 0, j: {} } as J; }
+  mutBody?.(body);
+  const res = await POST(new NextRequest("http://localhost/api/calc/transfer", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
+  const j: J = await res.json();
+  return { iss, body, status: res.status, j, r: j.data?.result ?? j.data?.aggregated ?? {}, err: res.status !== 200 ? JSON.stringify(j.error).slice(0, 260) : undefined } as J;
+}
+const brief = (o: J, warnLen = 80) => { const r = o.r; const d = r.multiHouseSurchargeDetail ?? r.multiHouseSurchargeEvaluation ?? {}; const n = r.lawChangeNotices ?? [];
+  return [`st${o.status}`, `세율${r.appliedRate}`, `가산${r.surchargeRate}`, `호${r.rateClause}/${r.surchargeShortTermClause ?? "-"}`, `유형${r.surchargeType ?? "-"}`, `유예${r.isSurchargeSuspended}`, `장특${r.longTermHoldingDeduction}`, `산출${r.calculatedTax}`, `비과세${r.isExempt}`,
+    `세율배제${r.rateSurchargeStatutoryExcluded ?? "-"}`, `판정[적용${d.surchargeApplicable} 수${d.effectiveHouseCount} 권리${d.countedRightCount ?? "-"} 배제${(d.exclusionReasons ?? []).map((e: J) => e.type)} 기산${JSON.stringify(d.holdingStart ?? "-").slice(0, 160)} 위기${JSON.stringify(d.crisisAcquisition ?? "-").slice(0, 200)}]`,
+    `고지[${n.map((x: J) => x.id)}]`, `병기${r.surchargeReliefReference?.determinedTax ?? "-"}`, `경고${JSON.stringify([...(r.warnings ?? []), ...(d.warnings ?? [])].map((w: string) => w.slice(0, warnLen)))}`, `⑧${o.iss.join("|")}`, o.err ?? ""].join(" "); };
+
+// ── 관찰 7 — 토지 출자 원조합원 청산금 × 비사업용 토지 ──
+const { appendFileSync } = await import("node:fs");
+const log = (s: string) => appendFileSync(OUT + "/d.txt", s + "\n");
+const RCV: J = { redevSettlementDirection: "receive", redevSettlementAmount: "240000000", redevReceiveOnlyMode: "yes", redevSettlementSaleDate: "2026-07-20", standardPriceAtTransfer: "880000000", redevRightsValue: "1000000000" };
+const go = async (label: string, a: J, n: number, mut?: (b: J) => void, td = "2026-07-20") => {
+  const o = await run(form(td, { ...a, redevSettlementSaleDate: td }, n), mut);
+  log(`■ ${label} 주택${n + 1} @${td}\n   ${brief(o, 400)}\n   body nbl=${JSON.stringify(o.body.isNonBusinessLand)} details=${JSON.stringify(o.body.nonBusinessLandDetails ?? null)} pt=${o.body.propertyType} redev=${JSON.stringify(o.body.redevelopment ?? null).slice(0, 420)} 총${o.r.totalTax}`);
+};
+it("관찰7", async () => {
+  for (const n of [0, 1, 2]) await go("토지 출자 · 수령 단독", { ...LAND, ...RCV }, n);
+  await go("토지 출자 · 수령 단독 · 폼 isNonBusinessLand=true(낡은 값)", { ...LAND, ...RCV, isNonBusinessLand: true }, 0);
+  await go("토지 출자 · 수령 단독 · body에 직접 true", { ...LAND, ...RCV }, 0, (b) => { b.isNonBusinessLand = true; });
+  await go("토지 출자 · 수령 단독 · body에 직접 true", { ...LAND, ...RCV }, 1, (b) => { b.isNonBusinessLand = true; });
+  await go("주택 출자 · 수령 단독(대조)", { ...APT, ...RCV }, 1);
+  // 같은 청산금분을 일반 토지 자산으로 신고할 때(대조 — 비사업용 축이 열려 있는 경로)
+  const land: J = { assetKind: "land", acquisitionDate: "2005-03-01", fixedAcquisitionPrice: "96000000", actualSalePrice: "240000000", standardPriceAtTransfer: "", landNature: "general", acquisitionArea: "50", transferArea: "50" };
+  await go("일반 토지 자산 · 사업용", land, 1);
+  await go("일반 토지 자산 · 비사업용", { ...land, isNonBusinessLand: true }, 1);
+});

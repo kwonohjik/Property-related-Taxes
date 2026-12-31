@@ -41,7 +41,8 @@ export function Besshi6_2Section3({ data }: Props) {
         {/* ⑩ 공제대상액: 라벨span11 + 값span8 */}
         <tr>
           <th className={H} colSpan={11}>
-            ⑩ 동거주택 공제대상액 (② 평가가액 × ⑨ 요건충족지분)
+            ⑩ 동거주택 공제대상액 (② 평가가액 × ⑨ 요건충족지분
+            {data.deductionRatePercent ? ` × 공제율 ${data.deductionRatePercent}%` : ""})
           </th>
           <td className={A} colSpan={8} data-testid="cohabit-besshi-deduction-base">
             {data.deductionBase != null ? formatKRW(data.deductionBase) : ""}

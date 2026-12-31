@@ -16,6 +16,7 @@ import { isExprValuationEligibleAssetKind } from "@/lib/tax-engine/expropriation
 import { CompanionSaleModeBlock, saleModeBlockShowsStdPrice, toPropertyKind, type BundledSaleMode } from "../CompanionSaleModeBlock";
 import { SellingStdPriceField } from "../SellingStdPriceField";
 import { RelatedPartySalePriceSection } from "../RelatedPartySalePriceSection";
+import { BuyerPaidTaxSection } from "../BuyerPaidTaxSection";
 import {
   sellingStdPriceInScope,
   sellingStdPriceInputElsewhere,
@@ -207,6 +208,9 @@ export function AssetSectionTransfer({
           isNonPrimary={isPrimary === false}
         />
       )}
+
+      {/* 매수자 부담 양도소득세 합산 — 매매대금을 정한 직후. 첫 자산만 · 범위 밖이면 이유 한 줄 */}
+      <BuyerPaidTaxSection asset={asset} onChange={onChange} isPrimary={isPrimary !== false} />
 
       {/* 특수관계인 가격 조정(§96③) — 양도가액을 정한 직후(계산 순서). 첫 자산만 · 범위 밖이면 이유 한 줄 */}
       <RelatedPartySalePriceSection asset={asset} onChange={onChange} isPrimary={isPrimary !== false} />

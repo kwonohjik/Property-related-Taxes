@@ -1,0 +1,58 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { POST } from "@/app/api/calc/inheritance/route";
+import { calcGiftTax } from "@/lib/tax-engine/gift-tax";
+import { autoComputePriorGiftTaxInList as auto, refreshAggregatedPriorGiftTaxes } from "@/lib/calc/prior-gift-auto-tax";
+import { A, EOK, inhInput, post, run } from "./h";
+const MAN = 10_000;
+const child = (giftDate: string, giftAmount: number, extra: any = {}): any => ({ giftDate, giftAmount, giftTaxPaid: 0, isHeir: true, beneficiaryType: "heir", doneeId: "a", doneeRelation: "lineal_descendant", priorGiftTaxSource: "auto", ...extra });
+const fill = (g: any[], heirs: any[] = [A]) => { const out = [...g]; out.map((_, i) => i).sort((a, b) => out[a].giftDate.localeCompare(out[b].giftDate)).forEach((i) => { const t = auto(out, i, heirs); out[i] = out[i].beneficiaryType === "corporate" ? { ...out[i], corporateGiftComputedTax: t } : { ...out[i], giftTaxPaid: t }; }); return out; };
+const R = async (label: string, g: any[], o: any = {}) => { const x = run(g, o); const p = await post(POST, inhInput(g, o)); console.log(label, JSON.stringify(g.map((q) => [q.giftDate, q.giftAmount, q.giftTaxPaid, q.corporateGiftComputedTax])), JSON.stringify(x.s), "route", p.status, p.json.result?.finalTax ?? JSON.stringify(p.json).slice(0, 200)); return x; };
+
+it("T. §47② 1천만원 미만", async () => {
+  // 비친족(친구) 수유자/수동 행
+  const N = (d: string, v: number, e: any = {}) => ({ giftDate: d, giftAmount: v, giftTaxPaid: 0, isHeir: false, beneficiaryType: "legatee", doneeRelation: "none", manualDoneeName: "지인", ...e });
+  const g = fill([N("2021-03-01", 900 * MAN), N("2022-03-01", 10 * EOK)]);
+  await R("비친족 900만+10억 자동", g);
+  await R("비친족 900만+10억 기대(비합산)", [g[0], { ...g[1], giftTaxPaid: 240_000_000 }]);
+  const corp = { id: "c", name: "법인", relation: "corporate", isForProfit: true } as any;
+  const C = (d: string, v: number) => ({ giftDate: d, giftAmount: v, giftTaxPaid: 0, isHeir: false, beneficiaryType: "corporate", doneeId: "c" });
+  const gc = fill([C("2021-03-01", 900 * MAN), C("2022-03-01", 10 * EOK)], [A, corp]);
+  await R("영리법인 900만+10억 자동", gc, { heirs: [A, corp] });
+  await R("영리법인 기대(비합산)", [gc[0], { ...gc[1], corporateGiftComputedTax: 240_000_000 }], { heirs: [A, corp] });
+  // 증여세 엔진으로 같은 사안
+  const e = calcGiftTax({ giftDate: "2022-03-01", donorRelation: "none", donor: "other", giftItems: [{ id: "x", category: "cash", name: "x", marketValue: 10 * EOK }], priorGiftsWithin10Years: [{ giftDate: "2021-03-01", giftAmount: 900 * MAN, donor: "other", sameDonorAsCurrent: true, giftTaxPaid: 900_000, giftTaxBase: 900 * MAN, computedTax: 900_000, isHeir: false }], isGenerationSkip: false, isMinorDonee: false, deductionInput: { donorRelation: "none" }, creditInput: { isFiledOnTime: true } } as any);
+  console.log("증여세 엔진 ⑦", e.computedTax, "§58", e.creditDetail.giftTaxCredit, e.warnings);
+});
+
+it("P. 2000 전 증여 — 세율·공제 연혁", async () => {
+  // 1996.6.1. 성년 자녀 2억, 상속개시 2001.5.1. (1998.12.31. 이전 증여분 5년)
+  const g = fill([child("1996-06-01", 2 * EOK)]);
+  await R("1996 2억 자동", g, { death: "2001-05-01" });
+  await R("1996 2억 구 상속세법 §31의2(42,500,000)", [{ ...g[0], giftTaxPaid: 42_500_000 }], { death: "2001-05-01" });
+  const sp: any = { id: "s", name: "배우자", relation: "spouse", residentNumber: "5001012234567", birthDate: "1950-01-01" };
+  const gs = fill([{ ...child("1996-06-01", 5 * EOK), doneeId: "s", doneeRelation: "spouse" }], [A, sp]);
+  await R("1996 배우자 5억 자동", gs, { death: "2001-05-01", heirs: [A, sp] });
+  // 1998 40억, 상속개시 1999.6.1.
+  const g2 = fill([child("1998-06-01", 40 * EOK)]);
+  await R("1998 40억 자동(현행 50%)", g2, { death: "1999-06-01", estate: 100 * EOK });
+  await R("1998 40억 종전 세율 1,428,000,000", [{ ...g2[0], giftTaxPaid: 1_428_000_000 }], { death: "1999-06-01", estate: 100 * EOK });
+});
+
+it("M. 직접 입력 과세표준 × 자동 기납부", async () => {
+  // 5억 증여, §54 재해손실공제 1.5억 → 과세표준 3억 → 산출세액 5천만
+  const base = fill([child("2020-03-01", 5 * EOK)]);
+  const typed = [{ ...base[0], priorGiftTaxBaseInputMode: "manual", giftTaxBase: 3 * EOK }];
+  await R("직접 입력 과표 3억, 기납부 자동 그대로", typed);
+  console.log("다시 계산(auto)", auto(typed, 0, [A]), "refresh", JSON.stringify(refreshAggregatedPriorGiftTaxes(typed, typed, [A]).map((x) => x.giftTaxPaid)));
+  await R("기대 5천만", [{ ...typed[0], giftTaxPaid: 50_000_000 }]);
+  // 2건: 뒤 회차 직접 입력
+  const two = fill([child("2018-03-01", 1 * EOK), child("2021-03-01", 5 * EOK)]);
+  const t2 = [two[0], { ...two[1], priorGiftTaxBaseInputMode: "manual", giftTaxBase: 3.5 * EOK }];
+  console.log("2건 자동", two.map((x) => x.giftTaxPaid), "2회차 과표 3.5억 직접입력 뒤 재계산", auto(t2, 1, [A]));
+  const ref = refreshAggregatedPriorGiftTaxes(t2, [{ ...t2[0], propertyName: "메모" }, t2[1]], [A]);
+  console.log("1회차 재산명만 고침 → 2회차", ref.map((x) => x.giftTaxPaid));
+});

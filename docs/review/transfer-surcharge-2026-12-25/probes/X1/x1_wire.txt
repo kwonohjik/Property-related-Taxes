@@ -1,0 +1,125 @@
+
+===== fat
+M n2 none sus0 rs0 [long_term_rental_house]  
+S n2 none sus0 rs0 [long_term_rental_house]  
+U n2 none sus0 rs0 [long_term_rental_house]  
+X n2 none sus0 rs0 [long_term_rental_house]  
+  strip house selling: 
+  strip house a: 
+  strip house b: 
+  strip right p: 
+  strip right q: 
+  폼→④ 없음 a: acquisitionOrigin,decedentHouseholdSeparate,isInheritedRental,rentIncreaseContractDate,employeeHousingEndDate,oneHouseCulturalHeritage,inventoryBusinessKind
+  폼→④ 없음 b: acquisitionOrigin,decedentHouseholdSeparate,isInheritedRental,rentIncreaseContractDate,employeeHousingEndDate,oneHouseCulturalHeritage,inventoryBusinessKind
+  engineInput S≠M: 
+  engineInput S≠U: 
+  engineInput S≠X: houses.0.acquisitionPrice(600000000→undefined) ; houses.0.exclusiveArea(59.5→undefined) ; houses.0.completionDate(2024-02-01→undefined) ; houses.0.isRedevelopmentZone(false→undefined) ; houses.0.redevelopmentZoneUnknown(undefined→true) ; houses.0.transferOfficialPrice(undefined→760000000) ; isRegulatedArea(undefined→true) ; deemedRestsOnInheritedExclusion(undefined→false)
+S engine input keys: [{"id":"selling","region":"capital","regionCode":"1168010100","acquisitionDate":"2015-01-01T00:00:00.000Z","officialPrice":90000000,"isInherited":false,"isLongTermRental":true,"isApartment":false,"isOfficetel":false,"isUnsoldHousing":false,"acquisitionPrice":600000000,"exclusiveArea":59.5,"completionDate":"2024-02-01T00:00:00.000Z","isRegisteredRental":true,"rentalRegistrationDate":"2016-02-01T00:00:00.000Z","rentalRegisteredDate":"2016-02-02T00:00:00.000Z","businessRegistrationDate":"2016-02-03T00:00:00.000Z","rentalStartDate":"2016-02-04T00:00:00.000Z","rentalEndDate":"2026-02-04T00:00:00.000Z","decedentRentalMonths":12,"rentalCancelledDate":"2024-02-03T00:00:00.000Z","rentalCancellationReason":"auto","rentalType":"A","rentIncreaseUnder5Pct":true,"isNationalSizeHousing":true,"hasMinimum2Units":true,"hasMinimum5UnitsInCity":true,"landArea":100,"totalFloorArea":90,"isConvertedToSale":false,"firstSaleContractDate":"2009-01-01T00:00:00.000Z","acquisitionOfficialPrice":123000000,"rentalStartOfficialPrice":210000000,"hasHalfDutyPeriodMet":true,"isSoldWithin1YearOfCancellation":true,"rentalCancellationDate":"2024-02-04T00:00:00.000Z","saMokBaseArticle":"가","isExcluded918Rule":true,"isExcludedAfter20200711Apt":true,"isExcludedShortToLongChange":true,"hasContractDepositProof":true,"isTaxIncentiveRental":true,"isTaxIncentiveRentalPurchase":true,"isUnavoidableReason":true,"unavoidableResidenceYears":2,"unavoidableReasonResolvedDate":"2025-05-01T00:00:00.000Z","isLitigationHousing":true,"litigationAcquisitionDate":"2025-01-02T00:00:00.000Z","isRedevelopmentZone":false,"isMortgageExecution":true,"isEmployeeHousing":true,"freeProvisionYears":11,"isTaxSpecialExemption":true,"isCulturalHeritage":true,"isDayCareCenter":true,"dayCareOperationYears":6,"dayCareEndDate":"2026-03-01T00:00:00.000Z","contractDate":"2026-01-02T00:00:00.000Z","saleDepositReceived":true},{"id":"a","region":"capital","regionCode":"1165010100","inDesignatedDistrict":false,"acquisitionDate":"2016-01-01T00:00:00.000Z","officialPrice":900000000,"isInherited":true,"isLongTermRental":true,"isApartment":true,"isOfficetel":true,"isUnsoldHousing":true,"isInventoryHouse":true,"acquisitionPrice":600000000,"exclusiveArea":59.5,"isUnsoldNewHouse":true,"completionDate":"2024-02-01T00:00:00.000Z","isSpouseOwned":false,"spouseHeldAtTransfer":"unknown","mergeOrigin":"counterpart_side","inheritedDate":"2024-01-01T00:00:00.000Z","isCoInherited":true,"isLargestCoInheritedShareholder":false,"decedentSameHouseholdAtInheritance":false,"isRankingDisqualifiedInheritedHouse":false,"isRegisteredRental":true,"rentalRegistrationDate":"2016-02-01T00:00:00.000Z","rentalRegisteredDate":"2016-02-02T00:00:00.000Z","businessRegistrationDate":"2016-02-03T00:00:00.000Z","rentalStartDate":"2016-02-04T00:00:00.000Z","rentalEndDate":"2026-02-04T00:00:00.000Z","decedentRentalMonths":12,"rentalCancelledDate":"2024-02-03T00:00:00.000Z","rentalCancellationReason":"auto","rentalType":"A","rentIncreaseUnder5Pct":true,"isNationalSizeHousing":true,"hasMinimum2Units":true,"hasMinimum5UnitsInCity":true,"landArea":100,"totalFloorArea":90,"isConvertedToSale":false,"firstSaleContractDate":"2009-01-01T00:00:00.000Z","acquisitionOfficialPrice":200000000,"rentalStartOfficialPrice":210000000,"hasHalfDutyPeriodMet":true,"isSoldWithin1YearOfCancellation":true,"rentalCancellationDate":"2024-02-04T00:00:00.000Z","saMokBaseArticle":"가","isExcluded918Rule":true,"isExcludedAfter20200711Apt":true,"isExcludedShortToLongChange":true,"hasContractDepositProof":true,"isTaxIncentiveRental":true,"isTaxIncentiveRentalPurchase":true,"isUrbanLifeHousingApartment":true,"isUnavoidableReason":true,"unavoidableResidenceYears":1,"unavoidableReasonResolvedDate":"2025-01-01T00:00:00.000Z","isLitigationHousing":true,"litigationAcquisitionDate":"2025-01-02T00:00:00.000Z","isRedevelopmentZone":true,"isPopulationDeclineArea":true,"populationAreaType":"decline","popDeclSoleAtAcquisition":"yes","popDeclAcquiredByGift":"no","popDeclDonorHousehold":"separate","popDeclPriorRight":"no","isMortgageExecution":true,"isEmployeeHousing":true,"freeProvisionYears":11,"isCulturalHeritage":true,"isDayCareCenter":true,"dayCareOperationYears":6,"dayCareEndDate":"2026-03-01T00:00:00.000Z"},{"id":"b","region":"non_capital","regionCode":"4711110100","inDesignatedDistrict":false,"acquisitionDate":"2017-01-01T00:00:00.000Z","officialPrice":900000000,"isInherited":true,"isLongTermRental":true,"isApartment":true,"isOfficetel":true,"isUnsoldHousing":true,"acquisitionPrice":600000000,"exclusiveArea":59.5,"isUnsoldNewHouse":true,"completionDate":"2024-02-01T00:00:00.000Z","isSpouseOwned":false,"spouseHeldAtTransfer":"unknown","mergeOrigin":"seller_side","inheritedDate":"2024-01-01T00:00:00.000Z","isCoInherited":true,"isLargestCoInheritedShareholder":false,"decedentSameHouseholdAtInheritance":false,"isRankingDisqualifiedInheritedHouse":false,"isRegisteredRental":true,"rentalRegistrationDate":"2016-02-01T00:00:00.000Z","rentalRegisteredDate":"2016-02-02T00:00:00.000Z","businessRegistrationDate":"2016-02-03T00:00:00.000Z","rentalStartDate":"2016-02-04T00:00:00.000Z","rentalEndDate":"2026-02-04T00:00:00.000Z","decedentRentalMonths":12,"rentalCancelledDate":"2024-02-03T00:00:00.000Z","rentalCancellationReason":"auto","rentalType":"A","rentIncreaseUnder5Pct":true,"isNationalSizeHousing":true,"hasMinimum2Units":true,"hasMinimum5UnitsInCity":true,"landArea":100,"totalFloorArea":90,"isConvertedToSale":false,"firstSaleContractDate":"2009-01-01T00:00:00.000Z","acquisitionOfficialPrice":200000000,"rentalStartOfficialPrice":210000000,"hasHalfDutyPeriodMet":true,"isSoldWithin1YearOfCancellation":true,"rentalCancellationDate":"2024-02-04T00:00:00.000Z","saMokBaseArticle":"가","isExcluded918Rule":true,"isExcludedAfter20200711Apt":true,"isExcludedShortToLongChange":true,"hasContractDepositProof":true,"isTaxIncentiveRental":true,"isTaxIncentiveRentalPurchase":true,"isUrbanLifeHousingApartment":true,"isUnavoidableReason":true,"unavoidableResidenceYears":1,"unavoidableReasonResolvedDate":"2025-01-01T00:00:00.000Z","isLitigationHousing":true,"litigationAcquisitionDate":"2025-01-02T00:00:00.000Z","isRedevelopmentZone":true,"isPopulationDeclineArea":true,"populationAreaType":"decline","popDeclSoleAtAcquisition":"yes","popDeclAcquiredByGift":"no","popDeclDonorHousehold":"separate","popDeclPriorRight":"no","isMortgageExecution":true,"isEmployeeHousing":true,"freeProvisionYears":11,"isCulturalHeritage":true,"isDayCareCenter":true,"dayCareOperationYears":6,"dayCareEndDate":"2026-03-01T00:00:00.000Z"}]
+
+===== fat-단순행
+M n2 multi_house_2 sus0 rs0 []  
+S n2 multi_house_2 sus0 rs0 []  
+U n2 multi_house_2 sus0 rs0 []  
+X n2 multi_house_2 sus0 rs0 []  
+  strip house selling: 
+  strip house a: 
+  폼→④ 없음 a: acquisitionOrigin
+  engineInput S≠M: 
+  engineInput S≠U: 
+  engineInput S≠X: houses.0.redevelopmentZoneUnknown(undefined→true) ; houses.0.transferOfficialPrice(undefined→760000000) ; isRegulatedArea(undefined→true) ; deemedRestsOnInheritedExclusion(undefined→false)
+
+===== 원조합원 행
+M n2 multi_house_2 sus0 rs0 []  
+S n2 multi_house_2 sus0 rs0 []  
+U n2 multi_house_2 sus0 rs0 []  
+X n2 multi_house_2 sus0 rs0 []  
+  strip house selling: 
+  strip house a: 
+  폼→④ 없음 a: acquisitionOrigin,rightAcquisitionDate,rightApprovalDate
+  engineInput S≠M: 
+  engineInput S≠U: houses.1.originalMemberHouseAcquisitionDate(2010-01-01→undefined)
+  engineInput S≠X: houses.0.redevelopmentZoneUnknown(undefined→true) ; houses.0.transferOfficialPrice(undefined→760000000) ; isRegulatedArea(undefined→true) ; deemedRestsOnInheritedExclusion(undefined→false)
+
+===== 승계 행
+M n2 multi_house_2 sus0 rs0 []  
+S n2 multi_house_2 sus0 rs0 []  
+U n2 multi_house_2 sus0 rs0 []  
+X n2 multi_house_2 sus0 rs0 []  
+  strip house selling: 
+  strip house a: 
+  폼→④ 없음 a: acquisitionOrigin,rightAcquisitionDate
+  engineInput S≠M: 
+  engineInput S≠U: 
+  engineInput S≠X: houses.0.redevelopmentZoneUnknown(undefined→true) ; houses.0.transferOfficialPrice(undefined→760000000) ; isRegulatedArea(undefined→true) ; deemedRestsOnInheritedExclusion(undefined→false)
+
+===== 상가 원조합원 행
+M n2 multi_house_2 sus0 rs0 []  
+S n2 multi_house_2 sus0 rs0 []  
+U n2 multi_house_2 sus0 rs0 []  
+X n2 multi_house_2 sus0 rs0 []  
+  strip house selling: 
+  strip house a: 
+  폼→④ 없음 a: acquisitionOrigin,rightAcquisitionDate,rightApprovalDate
+  engineInput S≠M: 
+  engineInput S≠U: houses.1.originalMemberNonHouse(true→undefined)
+  engineInput S≠X: houses.0.redevelopmentZoneUnknown(undefined→true) ; houses.0.transferOfficialPrice(undefined→760000000) ; isRegulatedArea(undefined→true) ; deemedRestsOnInheritedExclusion(undefined→false)
+
+===== 자가재건 행
+M n2 multi_house_2 sus0 rs0 []  
+S n2 multi_house_2 sus0 rs0 []  
+U n2 multi_house_2 sus0 rs0 []  
+X n2 multi_house_2 sus0 rs0 []  
+  strip house selling: 
+  strip house a: 
+  폼→④ 없음 a: acquisitionOrigin,rightAcquisitionDate
+  engineInput S≠M: 
+  engineInput S≠U: 
+  engineInput S≠X: houses.0.redevelopmentZoneUnknown(undefined→true) ; houses.0.transferOfficialPrice(undefined→760000000) ; isRegulatedArea(undefined→true) ; deemedRestsOnInheritedExclusion(undefined→false)
+
+===== 양도 원조합원
+M n2 multi_house_2 sus0 rs1 []  
+S n2 multi_house_2 sus0 rs1 []  
+U n2 multi_house_2 sus0 rs1 []  
+X n2 multi_house_2 sus0 rs1 []  
+  strip house selling: 
+  strip house a: 
+  폼→④ 없음 a: acquisitionOrigin
+  engineInput S≠M: 
+  engineInput S≠U: 
+  engineInput S≠X: houses.0.redevelopmentZoneUnknown(undefined→true) ; houses.0.transferOfficialPrice(undefined→760000000) ; isRegulatedArea(undefined→true) ; deemedRestsOnInheritedExclusion(undefined→false)
+
+===== 양도 상가원조합원
+M n2 multi_house_2 sus0 rs0 []  
+S n2 multi_house_2 sus0 rs0 []  
+U n2 multi_house_2 sus0 rs0 []  
+X n2 multi_house_2 sus0 rs0 []  
+  strip house selling: 
+  strip house a: 
+  폼→④ 없음 a: acquisitionOrigin
+  engineInput S≠M: 
+  engineInput S≠U: 
+  engineInput S≠X: houses.0.redevelopmentZoneUnknown(undefined→true) ; houses.0.transferOfficialPrice(undefined→760000000) ; isRegulatedArea(undefined→true) ; deemedRestsOnInheritedExclusion(undefined→false)
+
+===== 동거봉양
+M n2 none sus0 rs0 [parental_care_merge]  
+S n2 none sus0 rs0 [parental_care_merge]  
+U n2 none sus0 rs0 [parental_care_merge]  
+X n2 none sus0 rs0 [parental_care_merge]  
+  strip house selling: 
+  strip house a: 
+  폼→④ 없음 a: acquisitionOrigin
+  engineInput S≠M: 
+  engineInput S≠U: 
+  engineInput S≠X: houses.0.redevelopmentZoneUnknown(undefined→true) ; houses.0.transferOfficialPrice(undefined→760000000) ; isRegulatedArea(undefined→true) ; deemedRestsOnInheritedExclusion(undefined→false)
+
+===== 먼저양도 행
+M n2 multi_house_2 sus0 rs0 []  
+S n2 multi_house_2 sus0 rs0 []  
+U n2 multi_house_2 sus0 rs0 []  
+X n2 multi_house_2 sus0 rs0 []  
+  strip house selling: 
+  strip house a: 
+  폼→④ 없음 a: acquisitionOrigin
+  engineInput S≠M: 
+  engineInput S≠U: 
+  engineInput S≠X: houses.0.redevelopmentZoneUnknown(undefined→true) ; houses.0.transferOfficialPrice(undefined→760000000) ; isRegulatedArea(undefined→true) ; deemedRestsOnInheritedExclusion(undefined→false)

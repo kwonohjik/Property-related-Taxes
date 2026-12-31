@@ -1,0 +1,91 @@
+import { it, afterEach } from "vitest";
+import { render, cleanup } from "@testing-library/react";
+import { calcInheritanceTax } from "@/lib/tax-engine/inheritance-tax";
+import { buildFilingForm9Data } from "@/lib/calc/filing-form-9-data";
+import { buildSummaryTable } from "@/lib/calc/heir-allocation-summary";
+import { InheritanceTaxResultView } from "@/components/calc/results/InheritanceTaxResultView";
+import { TaxCreditBreakdownCard } from "@/components/calc/TaxCreditBreakdownCard";
+import type { PriorGift, Heir } from "@/lib/tax-engine/types/inheritance-gift.types";
+import { SON, DAU, WIFE, GKID, CO, cash, inp, f } from "./rh";
+afterEach(cleanup);
+const rateOf = (d: string) => (d < "2017-01-01" ? 0.1 : d < "2018-01-01" ? 0.07 : d < "2019-01-01" ? 0.05 : 0.03);
+
+it("격자 — 서식·집계표·요약 등식", () => {
+  const deaths = ["2008-04-04", "2016-12-31", "2017-01-01", "2017-12-31", "2018-01-01", "2018-12-31", "2019-01-01", "2023-02-02", "2026-06-06"];
+  const comps: { heirs: Heir[]; alloc: Record<string, number> }[] = [
+    { heirs: [SON], alloc: { son: 3_300_000_000 } },
+    { heirs: [WIFE, SON, DAU], alloc: { wife: 900_000_000, son: 1_700_000_000, dau: 1_100_000_000 } },
+    { heirs: [SON, GKID], alloc: { son: 2_100_000_000, gk: 1_300_000_000 } },
+    { heirs: [WIFE, SON, GKID, CO], alloc: { wife: 700_000_000, son: 1_900_000_000, gk: 600_000_000, co: 500_000_000 } },
+  ];
+  const stat = { n: 0, clamp: 0, e28: 0, e30box: 0, e3132: 0, s14: 0, s14w: 0, s15: 0, s15w: 0, neg: 0, base: 0, fc: 0, sum: 0, over: 0 };
+  const ex: string[] = [];
+  for (const death of deaths) for (const [ci, comp] of comps.entries()) for (const gk of [0, 1, 2, 3]) for (const fk of [0, 1, 2]) for (const sk of [0, 1, 2]) for (const onTime of [true, false]) {
+    const y = Number(death.slice(0, 4));
+    const gifts: PriorGift[] = [];
+    if (gk === 1) gifts.push({ giftDate: `${y - 3}-05-05`, isHeir: true, beneficiaryType: "heir", doneeId: "son", giftAmount: 900_000_000, giftTaxBase: 850_000_000, giftTaxPaid: 195_000_000, priorGiftTaxBaseInputMode: "manual" } as unknown as PriorGift);
+    if (gk === 2) { const d = comp.heirs.find((h) => h.id !== "son" && h.id !== "co") ?? SON; gifts.push({ giftDate: `${y - 2}-05-05`, isHeir: d.isHeir !== false, beneficiaryType: d.isHeir === false ? "legatee" : "heir", doneeId: d.id, giftAmount: 1_200_000_000, giftTaxBase: 600_000_000, giftTaxPaid: 120_000_000, priorGiftTaxBaseInputMode: "manual" } as unknown as PriorGift); }
+    if (gk === 3 && y >= 2010) gifts.push({ giftDate: `${y - 4}-05-05`, isHeir: true, beneficiaryType: "heir", doneeId: "son", giftAmount: 2_000_000_000, giftTaxBase: 1_500_000_000, giftTaxPaid: 150_000_000, specialTreatmentType: "family_business", priorGiftTaxBaseInputMode: "manual" } as unknown as PriorGift);
+    const credit: Record<string, unknown> = {};
+    if (fk === 1) { credit.foreignTaxPaid = 80_000_000; credit.foreignInheritanceTaxBase = 400_000_000; }
+    if (fk === 2) { credit.foreignTaxPaid = 5_000_000_000; credit.foreignInheritanceTaxBase = 2_000_000_000; }
+    if (sk > 0 && y >= 2003) { Object.assign(credit, { shortTermReinheritPriorDeathDate: `${y - 3}-01-01`, shortTermReinheritTaxPaid: sk === 1 ? 300_000_000 : 6_000_000_000, shortTermReinheritPriorEstateValue: 3_000_000_000, shortTermReinheritAssets: [{ name: "가", priorValue: 700_000_000 }, { name: "나", priorValue: 333_333_333 }] }); if (death < "2020-01-01") credit.shortTermReinheritPriorTaxEquivalent = 77_777_777; }
+    const input = inp({ death, heirs: comp.heirs, items: cash(comp.alloc), gifts, credit, onTime });
+    let r; try { r = calcInheritanceTax(input); } catch (e) { ex.push(`THROW ${death} c${ci} g${gk} f${fk} s${sk}: ${(e as Error).message.slice(0, 80)}`); continue; }
+    stat.n++;
+    const c = r.creditDetail; const tag = `${death} c${ci} g${gk} f${fk} s${sk} on=${onTime}`;
+    const corp = r.corporateExemption?.amount ?? 0; const corpPrior = r.corporateExemption?.priorGiftCreditAmount ?? 0;
+    const v = buildFilingForm9Data(r, input.heirs, input.deathDate).values as Record<string, number | undefined>;
+    const n = (k: string) => v[k] ?? 0;
+    const note = (k: keyof typeof stat, msg: string) => { stat[k]++; if (ex.length < 40) ex.push(`${k} ${tag}: ${msg}`); };
+    if ([c.giftTaxCredit, c.specialTreatmentCredit, c.foreignTaxCredit, c.shortTermReinheritCredit, c.filingCredit, r.finalTax].some((x) => x < 0)) note("neg", `§28 ${c.giftTaxCredit} §29 ${c.foreignTaxCredit} §30 ${c.shortTermReinheritCredit}`);
+    const raw = r.computedTax + r.generationSkipSurcharge - corp - r.totalTaxCredit;
+    if (raw < 0) stat.clamp++;
+    else if (n("㉕") - n("㉘") !== r.finalTax) note("sum", `㉕−㉘ ${f(n("㉕") - n("㉘"))} ≠ 결정 ${f(r.finalTax)}`);
+    if (c.foreignTaxCredit + c.giftTaxCredit + c.specialTreatmentCredit > r.computedTax && r.generationSkipSurcharge > 0) stat.over++;
+    if (n("㉚") !== c.giftTaxCredit + corpPrior) note("e28", `㉚ ${f(n("㉚"))} ≠ §28 ${f(c.giftTaxCredit)} + 법인 ${f(corpPrior)}`);
+    if (n("㉛") !== c.specialTreatmentCredit || n("㉜") !== c.foreignTaxCredit) note("e3132", `㉛${n("㉛")} ㉜${n("㉜")}`);
+    if (n("㉝") !== c.shortTermReinheritCredit || n("㉞") !== c.filingCredit || n("㉟") !== corp - corpPrior) note("e30box", `㉝${n("㉝")} ㉞${n("㉞")} ㉟${n("㉟")} vs ${c.shortTermReinheritCredit} ${c.filingCredit} ${corp - corpPrior}`);
+    const expBase = Math.max(0, r.computedTax + r.generationSkipSurcharge - c.giftTaxCredit - c.specialTreatmentCredit - c.foreignTaxCredit - c.shortTermReinheritCredit - corp);
+    if ((c.filingCreditBase ?? expBase) !== expBase) note("base", `기준 ${f(c.filingCreditBase)} ≠ ${f(expBase)}`);
+    const expFc = onTime ? Math.round(expBase * rateOf(death)) : 0;
+    if (Math.abs(c.filingCredit - expFc) > 1) note("fc", `§69 ${f(c.filingCredit)} ≠ ${f(expFc)} (율 ${rateOf(death)})`);
+    if (r.heirAllocationResult) {
+      const t = buildSummaryTable(r, input.heirs);
+      const tot = (id: string) => t.rows.find((q) => q.rowId === id)?.total ?? 0;
+      const warned = (r.warnings ?? []).some((w: string) => /배부표|⑮|⑭/.test(w));
+      if (tot("row-14-filingCredit") !== c.filingCredit) { warned ? stat.s14w++ : note("s14", `Σ⑭ ${tot("row-14-filingCredit")} ≠ ${c.filingCredit}`); }
+      if (tot("row-15-finalTax") !== r.finalTax) { warned ? stat.s15w++ : note("s15", `Σ⑮ ${tot("row-15-finalTax")} ≠ ${r.finalTax} warnings=${JSON.stringify(r.warnings).slice(0, 200)}`); }
+    }
+  }
+  console.log("격자 통계", JSON.stringify(stat)); ex.forEach((e) => console.log("  ", e));
+}, 120000);
+
+it("신고세액공제율 경계 — 화면 라벨", () => {
+  for (const death of ["2016-12-31", "2017-01-01", "2017-12-31", "2018-01-01", "2018-12-31", "2019-01-01"]) {
+    const input = inp({ death, heirs: [SON, DAU], items: cash({ son: 2_000_000_000, dau: 1_000_000_000 }) });
+    const r = calcInheritanceTax(input);
+    const { container, unmount } = render(<InheritanceTaxResultView result={r} onReset={() => {}} onBack={() => {}} heirs={input.heirs} estateItems={input.estateItems} priorGifts={[]} deathDate={death} />);
+    const t = (container.textContent ?? "").replace(/\s+/g, " ");
+    const m = [...t.matchAll(/신고세액공제 \((?:⑬ × )?(\d+)%\)/g)].map((x) => x[0]);
+    console.log(death, "율", r.creditDetail.filingCreditRate, "§69", f(r.creditDetail.filingCredit), "산출", f(r.computedTax), "기대", f(Math.round(r.computedTax * rateOf(death))), JSON.stringify([...new Set(m)]));
+    unmount();
+  }
+});
+
+it("F04 보강 — 가산세 입력이 있으면 무신고 사실이 화면에 보이는가", () => {
+  const input = inp({ death: "2025-08-20", heirs: [WIFE, SON, DAU], items: cash({ wife: 800_000_000, son: 1_600_000_000, dau: 1_600_000_000 }), onTime: false, extra: { filingPenalty: { filingStatus: "none", statutoryDeadline: "2026-02-28" } } });
+  const r = calcInheritanceTax(input);
+  const { container } = render(<InheritanceTaxResultView result={r} onReset={() => {}} onBack={() => {}} heirs={input.heirs} estateItems={input.estateItems} priorGifts={[]} deathDate={input.deathDate} />);
+  const t = (container.textContent ?? "").replace(/\s+/g, " ");
+  console.log("가산세", JSON.stringify(r.filingPenaltyDetail ?? null).slice(0, 300), "총", r.totalPayableWithPenalty);
+  for (const k of ["무신고", "가산세", "미신고", "법정신고기한"]) { let i = -1; let c = 0; while ((i = t.indexOf(k, i + 1)) >= 0 && c++ < 3) console.log(`  「${k}」…`, t.slice(Math.max(0, i - 50), i + 70)); }
+});
+
+it("카드 산식 — 영리법인 면제가 있을 때 §69 기준 등식 글자", () => {
+  const g = { giftDate: "2022-05-01", isHeir: false, beneficiaryType: "corporate", doneeId: "co", giftAmount: 700_000_000, giftTaxBase: 700_000_000, giftTaxPaid: 0, corporateGiftComputedTax: 150_000_000 } as unknown as PriorGift;
+  const input = inp({ death: "2024-03-10", heirs: [SON, GKID, CO], items: cash({ son: 2_000_000_000, gk: 800_000_000 }), gifts: [g], credit: { shortTermReinheritPriorDeathDate: "2023-09-01", shortTermReinheritTaxPaid: 3_000_000_000, shortTermReinheritPriorEstateValue: 5_000_000_000, shortTermReinheritAssets: [{ name: "빌딩", priorValue: 5_000_000_000 }] } });
+  const r = calcInheritanceTax(input); const c = r.creditDetail;
+  const { container } = render(<TaxCreditBreakdownCard credit={c} taxBeforeCredit={c.totalComputedTaxWithSurcharge ?? r.computedTax} computedTax={r.computedTax} corporateExemption={r.corporateExemption?.amount ?? 0} culturalDeferral={0} isInheritance />);
+  console.log("F01 카드:", (container.textContent ?? "").replace(/\s+/g, " ").slice(0, 1500));
+});

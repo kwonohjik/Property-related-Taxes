@@ -9,14 +9,18 @@
  */
 import { describe, it, expect } from "vitest";
 import {
-  deriveIsHeirFromHeir,
-  deriveBeneficiaryTypeFromHeir,
+  deriveIsHeirFromHeir as deriveIsHeir,
+  deriveBeneficiaryTypeFromHeir as deriveBeneficiaryType,
 } from "@/lib/calc/prior-gift-donee-derive";
 import { changeHeirRelation } from "@/components/calc/HeirEditor";
 import { calcInheritanceDeductions } from "@/lib/tax-engine/deductions/inheritance-deductions";
 import { computeLegalShares } from "@/lib/tax-engine/inheritance-legal-share";
 import type { Heir } from "@/lib/tax-engine/types/inheritance-gift.types";
 
+
+/** 상속인 목록을 따로 주지 않으면 그 사람 혼자인 목록으로 본다 */
+const deriveIsHeirFromHeir = (h: Heir, heirs: Heir[] = [h]) => deriveIsHeir(h, heirs);
+const deriveBeneficiaryTypeFromHeir = (h: Heir, heirs: Heir[] = [h]) => deriveBeneficiaryType(h, heirs);
 describe("Pre-Do A-1: derive 데이터 모델 (green 증거)", () => {
   it("기타 + isHeir=false → 비상속인(legatee) 5년", () => {
     const h: Heir = { id: "h1", relation: "other", isHeir: false };
@@ -66,7 +70,8 @@ describe("A-8: §21② 배우자단독 판정 — 비상속인 '기타'(isHeir=f
     expect(r.lumpSumComparisonDetail?.spouseSoleHeirExclusion).toBe(true);
     expect(r.lumpSumComparisonDetail?.selectedMethod).toBe("itemized");
   });
-  it("배우자 + 기타(isHeir 미설정 4순위 방계) → 배우자단독 아님 (회귀 0 — 추론 상속인)", () => {
+  // 종전 기대값은 「배우자단독 아님」 — 배우자는 1·2순위와만 공동상속하고 없으면 단독이다(민법 §1003①, N-09)
+  it("배우자 + 기타(isHeir 미설정 4순위 방계) → 배우자단독", () => {
     const r = calcInheritanceDeductions(
       {
         heirs: [
@@ -78,7 +83,7 @@ describe("A-8: §21② 배우자단독 판정 — 비상속인 '기타'(isHeir=f
       TAXABLE,
       0,
     );
-    expect(r.lumpSumComparisonDetail?.spouseSoleHeirExclusion).toBe(false);
+    expect(r.lumpSumComparisonDetail?.spouseSoleHeirExclusion).toBe(true);
   });
 
   it("C-1: 배우자 + 대습상속인 며느리(substituteGroupId + isHeir:false) → 배우자단독 아님 → 일괄공제 유지", () => {

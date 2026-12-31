@@ -1,0 +1,35 @@
+import { it } from "vitest";
+import { body, child, corpCard, plot, route, show, w } from "./rh";
+let seed = 20261225;
+const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+const pick = (lo: number, hi: number, step = 10_000_000) => lo + Math.floor(rnd() * ((hi - lo) / step + 1)) * step;
+it("C1 차이 분류", async () => {
+  const lines: string[] = []; let shown = 0; let bigNoNeg = 0, spur1 = 0, spurBig = 0;
+  for (let i = 0; i < 120; i++) {
+    const sp = { id: "s", relation: "spouse", name: "배우자", birthDate: "1955-01-01" };
+    const a = pick(200_000_000, 2_500_000_000), b = pick(100_000_000, 1_500_000_000), c = pick(0, 1_000_000_000), z = pick(100_000_000, 1_800_000_000);
+    const items = [plot("A", a, [["s", a]]), plot("B", b, [["k1", b]]), ...(c ? [plot("C", c, [["k2", c]])] : []), plot("Z", z, [["z", z]])];
+    const over = { debts: pick(0, 300_000_000), funeralExpense: pick(0, 15_000_000, 1_000_000) };
+    const death = ["2018-05-05", "2021-07-07", "2026-08-01"][i % 3];
+    const x = await route(body(death, [sp, child("k1"), child("k2"), corpCard("z")], items, [], over));
+    const y = await route(body(death, [sp, child("k1"), child("k2"), { id: "z", relation: "legatee", name: "지인", birthDate: "1975-01-01", legateeKinship: "none" }], items, [], over));
+    if (x.status !== 200 || y.status !== 200) continue;
+    const ax = x.r.heirAllocationResult.perHeir, ay = y.r.heirAllocationResult.perHeir;
+    let d = 0;
+    for (const id of ["s", "k1", "k2"]) d = Math.max(d, Math.abs((ax[id]?.computedTaxShare ?? 0) - (ay[id]?.computedTaxShare ?? 0)));
+    d = Math.max(d, Math.abs((ax.z.corporateBequestExemption ?? 0) - ay.z.computedTaxShare));
+    const cut = x.r.heirAllocationResult.corporateBequestOverflowCapped ?? 0;
+    const netOf = (p: any) => (p?.directEstateAmount ?? 0) + (p?.presumedAmount ?? 0) - (p?.debtShare ?? 0) - (p?.excludedFromTaxation ?? 0);
+    const nets = ["s", "k1", "k2"].map((id) => netOf(ax[id]));
+    const neg = nets.some((v) => v < 0);
+    const hasWarn = (x.r.warnings ?? []).some((m: string) => m.includes("과세가액 상당액이 음수"));
+    if (hasWarn && !neg) { if (cut <= 2) spur1++; else spurBig++; }
+    if (d > 2 && !neg) bigNoNeg++;
+    if (d > 2 || (hasWarn && !neg && cut > 2)) {
+      lines.push(`#${i} ${death} A${w(a)} B${w(b)} C${w(c)} Z${w(z)} 채무${w(over.debts)} 장례${w(over.funeralExpense)} | 차이 ${w(d)} cut ${w(cut)} 음수상속인 ${neg} 순액 ${nets.map(w).join("/")} | 법인: 갑들 ⑪ ${["s", "k1", "k2"].map((id) => w(ax[id]?.computedTaxShare)).join("/")} z ${w(ax.z.corporateBequestExemption)} | 수유자: ${["s", "k1", "k2", "z"].map((id) => w(ay[id]?.computedTaxShare)).join("/")}`);
+      if (shown++ < 1) { show("법인", x); show("수유자", y); }
+    }
+  }
+  console.log(lines.join("\n"));
+  console.log(`차이>2원인데 음수 상속인 없음 ${bigNoNeg} · 음수 없는 경고: cut≤2원 ${spur1} · cut>2원 ${spurBig}`);
+});

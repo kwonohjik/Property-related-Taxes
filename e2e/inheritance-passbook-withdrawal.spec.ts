@@ -2,7 +2,7 @@
  * E2E: 통장 거래내역 업로드 → 추정상속재산 (상증령 §11①2호)
  * 교재 사례 3(사망 2023.4.1. · 백만원): 출금 3,240 − (입금 2,370 − 별도 조성 570) = 1,440 → 산입 1,240
  */
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Browser, type Page } from "@playwright/test";
 import * as XLSX from "xlsx";
 import { addHeir, fillAndVerify, fillDateAndVerify, nextSteps } from "./_helpers/tax-flow";
 import { TEXTBOOK_ROWS } from "../__tests__/lib/bank-statement/textbook-table.fixture";
@@ -135,11 +135,83 @@ test.describe("통장 거래내역 → 추정상속재산", () => {
     await expect(page.getByTestId("passbook-dialog")).toBeHidden();
     await expect(within1Y).toHaveValue((net + 500_000_000).toLocaleString("ko-KR"));
 
+    // 유가증권 처분 명세는 통장을 다시 적용해도 그대로 남아 따로 더해진다
+    await editor.getByTestId("presumed-row-add").click();
+    await editor.getByLabel("1번째 행 재산명").fill("주식");
+    const received = editor.getByTestId("presumed-row-date-0");
+    await received.getByLabel("연도").fill("2022");
+    await received.getByLabel("월", { exact: true }).fill("12");
+    await received.getByLabel("일", { exact: true }).fill("10");
+    await editor.getByTestId("presumed-row-amount-0").fill("120000000");
+    await page.getByTestId("passbook-open").click();
+    await expect(page.getByTestId("passbook-rows-kept")).toContainText("유가증권 처분 명세 1건은 바꾸지 않고 그대로 둡니다");
+    await expect(page.getByTestId("passbook-apply-mode")).toHaveCount(0);
+    if ((await confirm.getAttribute("aria-checked")) !== "true") await confirm.click();
+    await page.getByTestId("passbook-apply").click();
+    await expect(page.getByTestId("passbook-dialog")).toBeHidden();
+    await expect(within1Y).toHaveValue((net + 500_000_000).toLocaleString("ko-KR"));
+    await expect(editor.getByTestId("presumed-row-period-0")).toHaveText("1년 이내");
+    await expect(editor.getByTestId("presumed-period-totals")).toContainText(`1년 이내 ${(net + 620_000_000).toLocaleString("ko-KR")}`);
+
     await page.getByRole("dialog").getByRole("button", { name: "닫기" }).click();
     await page.getByRole("button", { name: "이전", exact: true }).click();
     await fillDateAndVerify(page, { year: "2023", month: "5", day: "1" });
     await page.getByRole("button", { name: /^다음/ }).click();
     await page.getByRole("button", { name: /^다음/ }).click();
     await expect(page.getByTestId("inheritance-step-error")).toContainText("상속개시일 2023-04-01 기준으로 계산한 금액");
+  });
+
+  /** 글자 정보 없이 사진만 들어 있는 PDF */
+  async function scannedPdf(browser: Browser): Promise<Buffer> {
+    const p = await browser.newPage({ viewport: { width: 600, height: 400 } });
+    await p.setContent("<h1>통장 사본</h1><p>2022-04-30 출금 700</p>");
+    const png = (await p.screenshot()).toString("base64");
+    await p.setContent(`<img src="data:image/png;base64,${png}">`);
+    const pdf = await p.pdf();
+    await p.close();
+    return pdf;
+  }
+
+  test("PB-5: 스캔 PDF — 「AI로 읽기」를 눌러야 전송하고, 읽은 줄로 계산하며, 엑셀로 받아 고쳐 올릴 수 있다", async ({ page, browser }) => {
+    test.setTimeout(120_000);
+    const row = (date: string, withdrawal: string, deposit: string, balance: string) => ({ date, time: "", memo: "", withdrawal, deposit, balance });
+    const rows = [row("2022-04-30", "700,000,000", "", "300,000,000"), row("2022-05-14", "", "200,000,000", "600,000,000")];
+    let posts = 0;
+    await page.route("**/api/passbook-ai/read", async (route) => {
+      if (route.request().method() === "GET") return route.fulfill({ json: { enabled: true } });
+      posts++;
+      const data = { pageCount: 2, pages: [{ page: 1, tables: [{ account: "123-45", unit: "원", rows }] }], failedPages: [2] };
+      await route.fulfill({ contentType: "application/x-ndjson", body: `${JSON.stringify({ type: "progress", done: 1, total: 2 })}\n${JSON.stringify({ type: "result", data })}\n` });
+    });
+    await openPassbook(page);
+    await upload(page, "스캔.pdf", await scannedPdf(browser));
+    await expect(page.getByTestId("passbook-scans")).toContainText("구독 사용량이 차감");
+    expect(posts).toBe(0);
+    await page.getByTestId("passbook-scan-read").click();
+    await expect(netRow(page)).toContainText("500,000,000");
+    await expect(page.getByTestId("passbook-scans")).toHaveCount(0);
+    const warnings = page.getByTestId("passbook-warnings");
+    await expect(warnings).toContainText("2쪽을 읽지 못해");
+    await expect(warnings).toContainText("계산 500,000,000원, 파일 600,000,000원"); // 잔액 검산이 잘못 읽은 줄을 잡는다
+
+    // 엑셀로 받아 300으로 고쳐 다시 올린다
+    const download = page.waitForEvent("download");
+    await page.getByTestId("passbook-scan-download").click();
+    const book = XLSX.readFile(await (await download).path());
+    const cells = XLSX.utils.sheet_to_json<string[]>(book.Sheets[book.SheetNames[0]], { header: 1, defval: "" });
+    expect(cells[2].slice(0, 6)).toEqual(["2022-05-14", "", "", "", "200,000,000", "600,000,000"]);
+    cells[2][4] = "300,000,000";
+    await page.getByRole("button", { name: "스캔 123-45 빼기" }).click();
+    await upload(page, "고친 통장.xlsx", xlsxBuffer(cells));
+    await expect(netRow(page)).toContainText("400,000,000");
+    await expect(page.getByTestId("passbook-accounts")).toContainText("잔액 검산 일치");
+  });
+
+  test("PB-6: AI를 쓸 수 없는 환경이면 스캔 PDF는 이유를 알리고 거절한다", async ({ page, browser }) => {
+    await page.route("**/api/passbook-ai/read", (route) => route.fulfill({ json: { enabled: false } }));
+    await openPassbook(page);
+    await upload(page, "스캔.pdf", await scannedPdf(browser));
+    await expect(page.getByTestId("passbook-errors")).toContainText("스캔 PDF라 읽을 수 없습니다");
+    await expect(page.getByTestId("passbook-scans")).toHaveCount(0);
   });
 });

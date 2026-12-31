@@ -1,0 +1,27 @@
+import { it, vi, beforeEach, afterEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => ({ ...(await o<typeof import("@/lib/db/tax-rates")>()), preloadTaxRates: vi.fn() }));
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+afterEach(() => vi.unstubAllGlobals());
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { mk, row, land, multi, multiGate, log, reset, cs, runSingle, addAsset, singleGate } from "./__probe_G3_lib";
+const F = "h77.txt";
+const strs = (o: any, path = "", out: string[] = []): string[] => { if (typeof o === "string") { if (/104-7-|multi_house|right:|relief:|prog:/.test(o) && !/rateClause|candidateClauses|surchargeType|rateGroup|\.group|Key/.test(path)) out.push(`${path}=${o.slice(0, 300)}`); } else if (o && typeof o === "object") for (const [k, v] of Object.entries(o)) strs(v, `${path}.${k}`, out); return out; };
+const H = (acq: string, td: string, declared: boolean, notice = "2019-01-02", rel: any = {}, houses?: any[]) => mk("a", acq, td, "900000000", "400000000", houses ?? [row("b", "2016-05-10"), row("c", "2012-01-10")], { ...(declared ? { sellingHouseExclusion: { isTaxSpecialExemption: true } } : {}) }, { transferCause: "public_expropriation", expropriationNoticeDate: notice, reductions: [{ type: "public_expropriation", expropriationCash: "900000000", expropriationBond: "0", expropriationBondHoldingYears: "none", expropriationApprovalDate: notice }], ...rel });
+it("§77 주택 × 5호", async () => {
+  reset(F);
+  for (const [td, n, rel] of [["2021-02-16", "2019-01-02", {}], ["2021-03-10", "2019-01-02", {}], ["2021-07-10", "2020-01-02", {}], ["2026-06-10", "2025-01-02", { surchargeReliefHouse: "no" }]] as any[]) for (const dec of [false, true]) {
+    const f = H("2014-05-10", td, dec, n, rel); const s: any = await runSingle(f);
+    log(F, `단건 ${td} 선언=${dec} gate=${singleGate(f) ?? "OK"} st=${s.status} calc=${s.r.calculatedTax} r=${s.r.appliedRate} s=${s.r.surchargeRate} lthd=${s.r.longTermHoldingDeduction} red=${s.r.reductionAmount} total=${s.r.totalTax} ex=${JSON.stringify((s.r.multiHouseSurchargeDetail?.exclusionReasons ?? []).map((e: any) => e.type))} W=${JSON.stringify((s.r.warnings ?? []).map((w: string) => w.slice(0, 200)))} strs=${JSON.stringify(strs(s.r))}`);
+  }
+  for (const dec of [false, true]) {
+    const forms = [H("2014-05-10", "2026-06-10", dec, "2025-01-02", { surchargeReliefHouse: "no" }), mk("b", "2016-05-10", "2026-09-10", "900000000", "500000000", [row("c", "2012-01-10")], {}, { surchargeReliefHouse: "no" })];
+    const m = await multi(forms); log(F, `다건 선언=${dec} gate=${JSON.stringify(multiGate(forms))} ${m.status} ${cs(m.data, true)} strs=${JSON.stringify(strs(m.data))}`);
+  }
+  // 2주택 세대
+  for (const dec of [false, true]) { const f = H("2014-05-10", "2026-06-10", dec, "2025-01-02", { surchargeReliefHouse: "no" }, [row("b", "2012-05-10")]); const s: any = await runSingle(f); log(F, `단건 2주택 선언=${dec} gate=${singleGate(f) ?? "OK"} calc=${s.r.calculatedTax} r=${s.r.appliedRate} s=${s.r.surchargeRate} red=${s.r.reductionAmount} total=${s.r.totalTax} W=${JSON.stringify((s.r.warnings ?? []).map((w: string) => w.slice(0, 200)))}`); }
+  // 함께 양도: 수용주택 + 토지
+  for (const dec of [false, true]) { const f = addAsset(H("2014-05-10", "2026-06-10", dec, "2025-01-02", { surchargeReliefHouse: "no" }), { assetKind: "land", landNature: "standalone", acquisitionDate: "2010-01-10", actualSalePrice: "500000000", fixedAcquisitionPrice: "200000000", addressJibun: "토지", regionCode: "4711010100" }); const s: any = await runSingle(f); const a = s.json?.data?.aggregated; log(F, `함께 선언=${dec} gate=${singleGate(f) ?? "OK"} st=${s.status} ${cs(a, true)} strs=${JSON.stringify(strs(a))} ${s.status !== 200 ? JSON.stringify(s.json).slice(0, 300) : ""}`); }
+  void land;
+});

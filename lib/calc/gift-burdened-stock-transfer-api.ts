@@ -16,6 +16,7 @@ import { computeEffectiveValuation } from "@/lib/calc/estate-item-valuation";
 import { extractShares } from "@/lib/calc/stock-valuation-tool";
 import { resolveUnlistedDisplayMode } from "@/lib/tax-engine/valuation/resolve-estate-item-value";
 import { getFilingDeadline } from "@/lib/calc/filing-deadline";
+import { resolveActiveUnlistedValuation } from "@/lib/calc/unlisted-valuation-mode";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // § 4. 주식 부담부증여 body 구성 (순수 함수)
@@ -139,7 +140,7 @@ export function buildGiftStockBurdenedTransferBody(
   const filingDate = computeStockPreliminaryFilingDueDate(transferDate);
 
   // 주식 종목명 (결과 표시용)
-  const stockName = item.name?.trim() || "주식(부담부증여)";
+  const stockName = resolveActiveUnlistedValuation(item).name?.trim() || "주식(부담부증여)";
 
   // ─── 기본값 (부담부증여에 무관한 필드들) ───
   const body: Record<string, unknown> = {

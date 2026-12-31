@@ -243,7 +243,8 @@ describe("RS-3 다건 합산 — ⑭ multi/route.ts 매핑", () => {
 
 describe("RS-4 ⑫ 거부 — 받아 놓고 무시하지 않는다 (400)", () => {
   it.each([
-    ["비주택 건물", () => ({ ...SINGLE, propertyType: "building", selfBuiltHousing: SB })],
+    // 2026-12-24 PR-1(docs/00-pm/donor-built-114-2-penalty-land-base.plan.md)부터 「건물(토지 제외)」은 받는다(200 — `transfer.route.self-built-building-base.anchor.test.ts` B10) → 주택·건물 외 자산(토지)로 바꿨다
+    ["주택·건물 외 자산(토지)", () => ({ ...SINGLE, propertyType: "land", selfBuiltHousing: SB })],
     ["본인 신축 아님", () => ({ ...SINGLE, isSelfBuilt: false, selfBuiltHousing: SB })],
     ["취득원인이 이월과세", () => ({ ...SINGLE, acquisitionCause: "carryover_gift", selfBuiltHousing: SB })],
     ["취득원인이 상속", () => ({ ...SINGLE, acquisitionCause: "inheritance", selfBuiltHousing: SB })],
@@ -301,9 +302,9 @@ describe("RS-4 ⑫ 거부 — 받아 놓고 무시하지 않는다 (400)", () =>
     }
   });
 
-  it("다건 합산도 같은 거부 규칙을 탄다 (비주택)", async () => {
+  it("다건 합산도 같은 거부 규칙을 탄다 (주택·건물 외 — 건물은 PR-1부터 받는다)", async () => {
     const r = await post(
-      { taxYear: 2026, annualBasicDeductionUsed: 0, properties: [{ propertyId: "a", propertyLabel: "a", ...SINGLE, propertyType: "building", selfBuiltHousing: SB }] },
+      { taxYear: 2026, annualBasicDeductionUsed: 0, properties: [{ propertyId: "a", propertyLabel: "a", ...SINGLE, propertyType: "land", selfBuiltHousing: SB }] },
       MULTI,
       "http://localhost/api/calc/transfer/multi",
     );

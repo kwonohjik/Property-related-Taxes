@@ -14,11 +14,12 @@
  *   E-4: §154① 보유·거주 요건 (§155⑥⑦⑧ 특수주택 술어는 `transfer-tax-exemption-special-houses.ts` — 2026-11-20 분리 · 재수출)
  */
 
-import { format } from "./utc-date";
+import { differenceInMonths, format } from "./utc-date";
 import { isWithinDeadline } from "./civil-period";
 import { calculateHoldingPeriod, CONVERSION_EXEMPTION_CUTOFF } from "./tax-utils";
 import { EXEMPTION_PROVISO_CONST } from "./legal-codes";
 import { isRegulatedByBjdCode } from "./data/regulated-areas";
+import { OVERSEAS_DEPARTURE_ONE_HOUSE_TRANSFER_START } from "./data/overseas-departure-one-house-era";
 import { qualifiesWinWinRental } from "./transfer-tax-exemption-residence-waivers";
 import { resolveRental4hoRegistration } from "./one-house/rental-registration-4ho";
 import { applyFinalOneHouseRestart, capResidenceMonthsAtRestart, resolveFinalOneHouseRestart } from "./one-house/final-house-restart";
@@ -37,12 +38,13 @@ export {
   resolveExemptionRequirementResidenceMonths,
 } from "./one-house/residence-months";
 import { excludeNonHousingUseHoldingPeriod } from "./one-house/non-housing-use-holding";
+import { selfRebuildAggregation } from "./one-house/self-rebuild-aggregation";
 import { excludeNonResidentHoldingPeriod } from "./one-house/non-resident-holding";
+import { requiredOneHouseHoldingYears } from "./one-house/non-resident-holding";
 import {
-  CAPITAL_NEWTOWN_RESIDENCE_YEARS,
+  resolveCapitalNewTownResidenceYears,
   capitalNewTownLocation,
   isCapitalNewTownResidenceEra,
-  resolveOneHouseMinHoldingYears,
   type CapitalNewTownLocation,
 } from "./data/one-house-holding-residence-era";
 import type { TransferTaxInput } from "./types/transfer.types";
@@ -73,6 +75,8 @@ export type ResidenceReqInput = Pick<
   | "decedentCohabitationResidenceMonths"
   // M4 — 동일세대 상속이면 거주요건의 「취득 당시」도 동일세대 보유 개시일로 옮긴다.
   | "decedentCohabitationHoldingStartDate"
+  // §154⑧1호 자가 재건축 — 보유·거주 통산과 거주요건 기준일(`one-house/self-rebuild-aggregation.ts`)
+  | "selfRebuiltHouse"
   // §154⑤ 단서 — 비주택을 주택으로 용도변경한 경우 보유기간을 주거용 사용일부터 기산한다.
   | "nonHousingToHousingConversion"
   // §155의3① — 상생임대주택은 §154①·§155⑳1호·§159의4의 **거주기간 제한을 받지 않는다**.
@@ -124,7 +128,7 @@ export const PROVISO_LABEL: Record<
 };
 
 /** §154①2호 나·다목 「출국일 현재 1주택을 보유하고 있는 경우로서」 — 대통령령 제20618호(2008.2.22.) 시행 후 양도분 */
-const OVERSEAS_HELD_AT_DEPARTURE_TRANSFER_START = new Date("2008-02-22");
+const OVERSEAS_HELD_AT_DEPARTURE_TRANSFER_START = new Date(OVERSEAS_DEPARTURE_ONE_HOUSE_TRANSFER_START);
 
 /**
  * §154① 단서 각호 — 보유·거주 요건 면제 범위 판정 (소득세법 시행령 §154 ① 단서).
@@ -183,7 +187,12 @@ export function resolveExemptionProviso(
     case "rental_5yr_residence": {
       // 1호: 「임차일부터 양도일까지의 기간 중 세대전원이 거주한 기간이 5년 이상」 — 취득 전 임차 거주 포함.
       //   전용 입력이 없으면 본문 거주기간(취득일 기산 — 이 기간 이하)으로 본다.
-      const leaseMonths = p.rentalLeaseResidenceMonths;
+      // 1호 — 전용 개월은 임차일~양도일 안일 때만 쓴다(임차일 미상·초과면 본문 거주기간 — 모름 = 혜택 불성립).
+      const leaseMonths =
+        p.rentalLeaseStartDate && p.rentalLeaseResidenceMonths !== undefined &&
+        p.rentalLeaseResidenceMonths <= differenceInMonths(input.transferDate, p.rentalLeaseStartDate) + 1
+          ? p.rentalLeaseResidenceMonths
+          : undefined;
       const years = leaseMonths !== undefined ? Math.floor(leaseMonths / 12) : residenceYears;
       return years >= C.RENTAL_RESIDENCE_YEARS ? "both" : null;
     }
@@ -231,7 +240,8 @@ export function resolveResidenceJudgmentPlan(input: ResidenceReqInput): { dates:
     const g = resolveGiftResidenceDates(input.giftHouseholdBasis);
     return { dates: g.judgmentDates, mode: g.mode };
   }
-  return { dates: [input.acquisitionDate], mode: "any" };
+  // §154⑧1호 — 통산하면 「취득 당시」도 헐기 전 주택 취득일(사용자 결정 2026-12-28 · 직접 해석 없음 → 확인 필요 고지)
+  return { dates: [selfRebuildAggregation(input)?.residenceReferenceDate ?? input.acquisitionDate], mode: "any" };
 }
 
 
@@ -275,6 +285,7 @@ export function resolveResidenceTransitionDate(input: ResidenceReqInput): Date {
     input.residenceTransitionAcquisitionDate ??
     sameHouseholdInheritanceHoldingStart(input) ??
     (input.giftHouseholdBasis ? resolveGiftResidenceDates(input.giftHouseholdBasis).transitionDate : undefined) ??
+    selfRebuildAggregation(input)?.residenceReferenceDate ??
     input.acquisitionDate
   );
 }
@@ -362,14 +373,15 @@ export function describeOneHouseResidenceRequirement(
   //   (`data/one-house-holding-residence-era.ts`). 신도시가 있는 시·구 · 주소 미입력은 요건을 적용한다
   //   (모르는 사실은 혜택 불성립 — 판정 보류 고지는 `era-undetermined.ts`).
   if (proviso !== "both" && proviso !== "residence_only" && isCapitalNewTownResidenceEra(input.transferDate)) {
+    const eraYears = resolveCapitalNewTownResidenceYears(input.transferDate);
     const capitalNewTown = capitalNewTownLocation(input.regionCode);
     const eraBasis: OneHouseResidenceBasis =
       capitalNewTown === "out"
         ? "not_capital_newtown"
-        : residenceYears >= CAPITAL_NEWTOWN_RESIDENCE_YEARS
+        : residenceYears >= eraYears
           ? "met"
           : "unmet";
-    return { basis: eraBasis, wasRegulated, residenceMonths, requiredYears: CAPITAL_NEWTOWN_RESIDENCE_YEARS, capitalNewTown };
+    return { basis: eraBasis, wasRegulated, residenceMonths, requiredYears: eraYears, capitalNewTown };
   }
   const requiredYears = rule.regulatedAreaMinResidenceYears;
   // #12 — 입주권 전환 완료일 현재 조정대상지역이 아니었는가(명부의 지정 효력일). 주소(법정동코드)가 없으면 판정할 수 없다 → 예외 불성립.
@@ -432,10 +444,8 @@ export function meetsOneHouseResidenceRequirement(
  */
 export function resolveExemptionHoldingStartDate(input: ExemptionReqInput): Date {
   // §154⑤ 단서(2021-01-01~2022-05-09 양도) 최종 1주택 재기산은 아래 기산일보다 늦으면 그날부터(OH-22).
-  return applyFinalOneHouseRestart(
-    input,
-    excludeNonHousingUseHoldingPeriod(input, excludeNonResidentHoldingPeriod(input, resolveBaseHoldingStartDate(input))),
-  );
+  const base = resolveBaseHoldingStartDate(input);
+  return applyFinalOneHouseRestart(input, excludeNonHousingUseHoldingPeriod(input, excludeNonResidentHoldingPeriod(input, base), base));
 }
 
 /**
@@ -468,6 +478,7 @@ export function resolveBaseHoldingStartDate(input: ExemptionReqInput): Date {
   return (
     sameHouseholdInheritanceHoldingStart(input) ??
     giftHouseholdHoldingStart(input.giftHouseholdBasis) ??
+    selfRebuildAggregation(input)?.holdingStart ??
     input.acquisitionDate
   );
 }
@@ -495,15 +506,20 @@ export function describeOneHouseHoldingRequirement(
   provisoWaives: boolean;
   /** §154⑤ 단서 처분 이력 미답 + 순수 1주택 — 재기산된 것으로 보아 `met`이 거짓이다(결정 #36). 기산일·연수는 그대로. */
   restartUnanswered: boolean;
+  /** 자가 재건축 통산 — `startDate`가 공사기간을 뺀 합성 날짜일 때의 헐기 전 주택 취득일(표시는 이 날짜 + 「공사기간 제외」) */
+  selfRebuildFrom?: Date;
 } {
   const startDate = resolveExemptionHoldingStartDate(input);
   const holding = calculateHoldingPeriod(startDate, input.transferDate);
   // M2 — 2012-06-29 전 양도분은 보유 3년(`data/one-house-holding-residence-era.ts`)
-  const requiredYears = resolveOneHouseMinHoldingYears(input.transferDate, rule.minHoldingYears);
+  const requiredYears = requiredOneHouseHoldingYears(input, rule.minHoldingYears); // ⑧2호 거주자는 3년(§154① 괄호)
   // 결정 #36 — 이 구간 재기산은 언제나 보유 2년 미달로 이어진다(재기산일 ≥ 2021-01-01 · 양도일 ≤ 2022-05-09). 이력을 답하지
   //   않은 순수 1주택 세대는 모르는 사실이라 재기산된 것으로 본다 — 단서 1~3호 면제(`provisoWaives`)는 호출부가 따로 본다.
   const restartUnanswered = resolveFinalOneHouseRestart(input).status === "unanswered_plain";
+  // 원조합원은 기산일이 헐기 전 취득일 그대로라 합성 날짜가 아니다. 재기산 등으로 기산일이 더 늦으면 `startDate`는 실제 날짜다.
+  const rebuild = input.selfRebuiltHouse?.originalMember ? undefined : selfRebuildAggregation(input);
   return {
+    ...(rebuild && rebuild.holdingStart.getTime() === startDate.getTime() ? { selfRebuildFrom: rebuild.previousAcquisitionDate } : {}),
     startDate,
     years: holding.years,
     months: holding.months,

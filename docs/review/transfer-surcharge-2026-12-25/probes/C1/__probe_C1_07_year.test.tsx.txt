@@ -1,0 +1,13 @@
+import { it } from "vitest";
+import { render, cleanup } from "@testing-library/react";
+import { HousePriceYearLookup } from "@/components/calc/transfer/HousePriceYearLookup";
+import { createHouseEntry } from "@/lib/stores/house-entry-factory";
+const log = (...a: unknown[]) => process.stdout.write(a.join(" ") + "\n");
+it("year", () => {
+  for (const [y, td] of [["2022", "2026-09-18"], ["2026", "2026-09-18"], ["2026", "2022-09-18"]]) {
+    const h = { ...createHouseEntry("h1"), officialPrice: "290000000", officialPriceYear: y, addressLookupFilled: true, addressPnu: "4211010100100010000", regionCode: "4211010100", region: "non_capital" as const, acquisitionDate: "2016-03-01" };
+    const { container } = render(<HousePriceYearLookup house={h as never} transferDate={td} onUpdate={() => {}} />);
+    log(`[YEAR filled=${y} transfer=${td}]`, container.textContent);
+    cleanup();
+  }
+});

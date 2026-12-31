@@ -1,0 +1,29 @@
+import { go, base, money, dump, W, rdiv } from "./_h";
+import { it } from "vitest";
+import { valueRatioLimit } from "@/lib/tax-engine/inheritance-gift-credit-value-ratio";
+const son = { id: "s", relation: "child", name: "자녀", birthDate: "1968-05-05" };
+const dau = { id: "d", relation: "child", name: "딸", birthDate: "1971-05-05" };
+const dil = { id: "x", relation: "other", name: "며느리", birthDate: "1970-05-05", isHeir: false };
+it("D 비상속인 증여 6억 — 상증령 §2의2①2호 분모", async () => {
+  for (const death of ["2002-06-01", "2004-06-01", "2004-12-31", "2005-01-01", "2005-06-01"]) {
+    const x = await go(base({ death, heirs: [son, dau, dil], items: [money("c1", 2_505_000_000, { s: 1_505_000_000, d: 1_000_000_000 })], gifts: [{ giftDate: "2000-08-01", isHeir: false, doneeId: "x", giftAmount: 600_000_000, giftTaxPaid: 118_500_000 }] }));
+    dump(`D ${death}`, x);
+    if (!x.r) continue;
+    const a = x.r.heirAllocationResult;
+    const lit = x.r.taxBase - 600_000_000; // 2001~2004 문언 그대로(재산가액 차감)
+    const r = (id: string, den: number) => rdiv(BigInt(a.distributableTax) * BigInt(a.perHeir[id].taxBaseShare), BigInt(den));
+    console.log(`   과표=${W(x.r.taxBase)} 엔진 분모=${W(a.computedTaxShareDenominator)} 문언 분모=${W(lit)} | 문언 ⑪ s=${W(r("s", lit))} d=${W(r("d", lit))} 합=${W(r("s", lit) + r("d", lit))} vs 배부대상=${W(a.distributableTax)} | Σ⑥=${W(a.perHeir.s.taxBaseShare + a.perHeir.d.taxBaseShare)}`);
+  }
+});
+it("V 가목·직접배부 — 증여 과세표준(재산세과-403) vs 증여재산가액(조심2008중0906), 2004 개시", async () => {
+  const x = await go(base({ death: "2004-01-07", heirs: [son, dau], items: [money("c1", 2_005_000_000, { s: 0, d: 2_005_000_000 })], gifts: [{ giftDate: "2000-01-26", isHeir: true, doneeId: "s", giftAmount: 300_000_000, giftTaxPaid: 44_000_000 }] }));
+  dump("V", x);
+  if (x.r) {
+    const a = x.r.heirAllocationResult; const B = x.r.taxBase; const T = x.r.computedTax;
+    const s2 = 300_000_000;
+    console.log("   가액 배분이면 s ⑪=", W(rdiv(BigInt(T) * BigInt(s2), BigInt(B))), "과세표준 배분 s ⑪=", W(a.perHeir.s.computedTaxShare));
+  }
+});
+it("T 국심2001서0104 원문 산식 재현 — 전단 한도 = 산출세액 × 증여재산 ÷ 상속세과세가액", () => {
+  console.log("T", W(valueRatioLimit(962_254_643, 802_869_600, 2_805_636_609)), "원문 275,361,747");
+});

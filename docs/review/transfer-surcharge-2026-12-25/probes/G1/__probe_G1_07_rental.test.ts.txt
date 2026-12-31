@@ -1,0 +1,35 @@
+import { it } from "vitest";
+import { mk, run, issues, sum, logger, PATHS, HOUSE, LAND, APT, MIX, other, GN, type J } from "./__probe_G1_lib";
+const log = logger("07_rental");
+const gen = (id: string, o: J = {}): J => other(id, { acquisitionDate: "2003-03-01", regionCode: GN, ...o });
+const E: J = { isLongTermRental: true, isRegisteredRental: true, rentalStartOfficialPrice: "500000000", rentIncreaseUnder5Pct: true };
+const ren = (id: string, t: string, s: string, o: J = {}): J => gen(id, { ...E, rentalType: t, businessRegistrationDate: s, rentalRegistrationDate: s, rentalRegisteredDate: s, rentalStartDate: s, ...o });
+const right = (id: string, o: J = {}): J => ({ id, type: "redevelopment_right", memberOrigin: "original_house", acquisitionDate: "2017-01-10", region: "capital", regionCriteria: "REGION", regionCode: GN, rightValue: "900000000", isInherited: true, inheritedDate: "2017-01-10", decedentHousehold: "separate", decedentSameHouseholdAtInheritance: false, decedentHouseholdSeparate: true, ...o });
+const P: [string, (o: J) => J[]][] = [
+  ...PATHS, ["재개발", (o) => [APT(o)]], ["토지만(같은세대)", (o) => [HOUSE({ selfOwns: "land_only", buildingOwnerSameHousehold: true, ...o })]],
+  ["부수토지카드", (o) => [LAND({ landNature: "appurtenant_to_housing", actualSalePrice: "2000000000", fixedAcquisitionPrice: "500000000", buildingFootprintArea: "100", ...o })]],
+  ["겸용(상가>주택)", (o) => [MIX({ residentialFloorArea: "100", nonResidentialFloorArea: "200", mixedResidentialLandAreaOverride: "126.67", mixedCommercialLandAreaOverride: "253.33", ...o })]],
+];
+const S: J = { saMokBaseArticle: "가", rentalCancellationDate: "2026-06-01", hasHalfDutyPeriodMet: true, isSoldWithin1YearOfCancellation: true, isApartment: true };
+const two = (f: (id: string) => J) => [f("h1"), f("h2")];
+it("임대 2호·권리 소수지분 결함의 경로별 값", async () => {
+  const C: [string, J[], J[]][] = [
+    ["기준 일반 3주택", two((i) => gen(i)), []],
+    ["C5-01 마 도시형 아파트", two((i) => ren(i, "E", "2021-11-01", { isApartment: true, isUrbanLifeHousingApartment: true })), []],
+    ["C5-02 유형 미선택", two((i) => ren(i, "", "2021-01-01", { rentalType: undefined, rentalStartOfficialPrice: "900000000", rentIncreaseUnder5Pct: false, isApartment: true })), []],
+    ["C5-03 사목", two((i) => ren(i, "G", "2017-01-01", S)), []],
+    ["C5-04 종료 2020-01-01", two((i) => ren(i, "E", "2018-01-01", { rentalEndDate: "2020-01-01" })), []],
+    ["C5-05 등록 2027-06-01", two((i) => ren(i, "E", "2027-06-01")), []],
+    ["C5-09 나 자동말소", two((i) => ren(i, "B", "2003-01-01", { isNationalSizeHousing: true, acquisitionOfficialPrice: "200000000", hasMinimum2Units: true, rentalCancelledDate: "2020-08-18", rentalCancellationReason: "auto" })), []],
+    ["C5-11 마 비아파트 자동말소", two((i) => ren(i, "E", "2021-01-01", { rentalCancelledDate: "2022-01-01", rentalCancellationReason: "auto" })), []],
+    ["정상 마 비아파트", two((i) => ren(i, "E", "2021-11-01")), []],
+    ["E2-01 소수지분 입주권 1", [], [right("r1", { isCoInherited: true })]],
+    ["E2-01 소수지분 입주권 2", [], [right("r1", { isCoInherited: true }), right("r2", { isCoInherited: true })]],
+    ["권리 0 주택 0", [], []],
+  ];
+  for (const [n, h, r] of C) { log(`\n== ${n}`); for (const [p, a] of P) {
+    const f = mk({ assets: a({}), houses: h, rights: r, td: "2026-12-01" }); const x = await run(f); const s = sum(x);
+    const cards = (s.cards ?? []).filter((c: J) => !/comm|asset-|asset-land/.test(c.id) && c.gain !== 0);
+    log(`${p.padEnd(9)} n=${s.n ?? cards.map((c: J) => c.d)} 가산=${s.add ?? cards.map((c: J) => c.add)} xr=${JSON.stringify(s.xr ?? cards.map((c: J) => c.xr))} 비과세=${s.exempt ?? cards.map((c: J) => c.ex)} tax=${s.tax} loc=${s.loc} ${s.err ?? ""} iss=${JSON.stringify(issues(f).map((t) => t.slice(0, 110)))}`);
+  } }
+}, 60000);

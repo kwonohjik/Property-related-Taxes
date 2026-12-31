@@ -19,6 +19,7 @@ test("[UOE-1] §155⑳ 불성립 + 임대주택이 일시적 2주택 신규 주�
         officialPrice: "100000000",
         isInherited: false,
         isLongTermRental: true,
+        rentalType: "A", rentalStartOfficialPrice: "100000000", // SR1225-12 — 유형 필수(결과 불변 유형)
         isApartment: false,
         isOfficetel: false,
         isUnsoldHousing: false,
@@ -81,6 +82,7 @@ test("[UOE-3] §155⑳ 불성립 B + 임대주택이 일시적 2주택 신규 �
         officialPrice: "100000000",
         isInherited: false,
         isLongTermRental: true,
+        rentalType: "A", rentalStartOfficialPrice: "100000000", // SR1225-12 — 유형 필수(결과 불변 유형)
         isApartment: false,
         isOfficetel: false,
         isUnsoldHousing: false,

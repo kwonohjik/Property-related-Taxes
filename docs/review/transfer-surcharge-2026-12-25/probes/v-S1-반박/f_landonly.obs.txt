@@ -1,0 +1,4 @@
+## 같은세대 n1 iss=[] single n=2 multi_house_2 app=undefined sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=663685000 loc=66368500 ref=495310000
+## 다른세대 n1 iss=[] single n=2 undefined app=undefined sus=false cr=- bar=- xr=[] +undefined ltd=270000000 tax=322110000 loc=32211000
+## 같은세대 n2 iss=[] single n=3 multi_house_3plus app=undefined sus=false cr=- bar=- xr=[] +0.3 ltd=0 tax=775935000 loc=77593500 ref=551435000
+## 다른세대 n2 iss=[] single n=3 undefined app=undefined sus=false cr=- bar=- xr=[] +undefined ltd=270000000 tax=322110000 loc=32211000

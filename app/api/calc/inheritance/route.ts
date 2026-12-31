@@ -74,6 +74,7 @@ export async function POST(req: NextRequest) {
   const parsedData = parsed.data;
   const input: InheritanceTaxInput = {
     decedentType: parsedData.decedentType,
+    foreignAddressHeir: parsedData.foreignAddressHeir,
     deathDate: parsedData.deathDate,
     // §63④ auto 예금 미수이자 — ④와 같은 leaf·평가기준일(상속개시일)로 주입(API 직접 호출도 같은 값)
     estateItems: injectSavingsAccrualForItems(

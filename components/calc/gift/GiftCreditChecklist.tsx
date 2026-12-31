@@ -30,6 +30,7 @@ import { DateInput } from "@/components/ui/date-input";
 import { AppraisalFeeSection } from "@/components/calc/deductions/AppraisalFeeSection";
 import { GiftInstallmentSection } from "@/components/calc/gift/GiftInstallmentSection";
 import { GiftSpecialTreatmentSection } from "@/components/calc/gift/GiftSpecialTreatmentSection";
+import { GiftUnderReportedFields } from "@/components/calc/gift/GiftUnderReportedFields";
 import { giftFormSpecialExclusionPriors } from "@/lib/calc/gift-special-treatment-facts";
 import type { SpecialExclusionPrior } from "@/lib/tax-engine/gift-special-exclusion-gate";
 import { resolveValuationMethod } from "@/lib/tax-engine/property-valuation";
@@ -45,6 +46,12 @@ import { SpouseBefore2003Field, MarriageBirthBlock } from "@/components/calc/gif
 import { priorUsedClauseHint } from "@/lib/calc/gift-deduction-era-notes";
 import { deriveDonorRelation } from "@/lib/calc/prior-gift-donee-derive";
 import { resolveIsMinorDonee } from "@/lib/calc/gift-donee-minor";
+import {
+  LATE_FILING_NOTIFIED_DESCRIPTION,
+  LATE_FILING_PAYMENT_REQUIRED_NOTICE,
+  LATE_FILING_REDUCTION_SUMMARY,
+  lateFilingReductionRequiresPayment,
+} from "@/lib/tax-engine/late-filing-reduction";
 import { filingCreditPercent } from "@/lib/tax-engine/credits/filing-credit";
 import { jointLiabilityExemptMixed, jointLiabilityStatutorilyExempt } from "@/lib/calc/gift-joint-liability-exempt";
 
@@ -229,11 +236,15 @@ export function GiftCreditChecklist({
               ...(status !== "on_time"
                 ? {
                     isUnderReported: false,
+                    reportedTaxBase: "",
+                    reportedPriorTaxCredit: "",
                     originalFiledTax: "",
                     underReportExclusion: "" as const,
                     // 🔴 B2 — 과소신고 전용 두 칸도 함께 비운다(화면에서 사라진 값 = 대상 밖)
                     fraudulentPortion: "",
                     corporateAdjustmentByFraud: false,
+                    // §47의4③6호는 정기신고에서만 성립한다 — 토글이 함께 사라진다
+                    paidOnTimeThenRevalued: false,
                   }
                 : {}),
             });
@@ -248,7 +259,7 @@ export function GiftCreditChecklist({
               value: "late",
               label: "기한후신고 (국세기본법 §45의3)",
               description:
-                "법정기한 경과 후 신고 — 신고세액공제 미적용 · 무신고가산세 20% (국세기본법 §47의2①2호), 신고 시기에 따라 §48②2호 감면(2020.1.1. 이후 신고분 1개월 50% · 3개월 30% · 6개월 20% · 그 전 신고분은 종전 표)",
+                `법정기한 경과 후 신고 — 신고세액공제 미적용 · 무신고가산세 20% (국세기본법 §47의2①2호), ${LATE_FILING_REDUCTION_SUMMARY}`,
             },
             {
               value: "none",
@@ -265,6 +276,7 @@ export function GiftCreditChecklist({
             <FieldCard
               label="기한후신고일"
               hint="법정신고기한(증여일이 속한 달의 말일 + 3개월)이 지난 후 언제 신고했는지 — 감면율이 갈립니다"
+              warning={lateFilingReductionRequiresPayment(form.lateFilingDate) && LATE_FILING_PAYMENT_REQUIRED_NOTICE}
             >
               <DateInput
                 value={form.lateFilingDate}
@@ -275,7 +287,7 @@ export function GiftCreditChecklist({
               tone="rose"
               variant="chip"
               title="결정할 것을 미리 알고 신고"
-              description="관할 세무서가 결정할 것을 미리 알고 기한후신고서를 제출한 경우 §48②2호 감면이 배제됩니다"
+              description={LATE_FILING_NOTIFIED_DESCRIPTION}
               checked={form.priorAssessmentNotified}
               onCheckedChange={(v) => set({ priorAssessmentNotified: v })}
             />
@@ -283,65 +295,7 @@ export function GiftCreditChecklist({
         )}
 
         {/* ── 정기신고 — 과소신고(§47의3) 축 ──────────────────────── */}
-        {form.filingStatus === "on_time" && (
-          <ToggleCard
-            tone="rose"
-            title="과소신고 (국세기본법 §47의3)"
-            description="신고는 했으나 납부할 세액을 적게 신고한 경우 — 과소신고납부세액의 10%"
-            checked={form.isUnderReported}
-            onCheckedChange={(v) =>
-              set({
-                isUnderReported: v,
-                ...(!v
-                  ? {
-                      originalFiledTax: "",
-                      underReportExclusion: "" as const,
-                      fraudulentPortion: "",
-                      corporateAdjustmentByFraud: false,
-                    }
-                  : {}),
-              })
-            }
-          >
-            <div className="space-y-2">
-              <CurrencyInput
-                label="당초 신고세액"
-                value={form.originalFiledTax}
-                onChange={(v) => set({ originalFiledTax: v })}
-                hint="최초 신고한 납부세액 — 「과소신고한 납부세액」은 결정세액에서 이 금액을 뺀 값입니다 (국세기본법 §47의3①)"
-              />
-              <FieldCard
-                label="적용제외 사유 (국세기본법 §47의3④1호)"
-                hint="상속·증여에만 있는 제외 사유입니다. 해당하면 과소신고가산세를 적용하지 않습니다."
-              >
-                <select
-                  value={form.underReportExclusion}
-                  onChange={(e) =>
-                    set({
-                      underReportExclusion: e.target
-                        .value as FormState["underReportExclusion"],
-                    })
-                  }
-                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <option value="">해당 없음</option>
-                  <option value="ownership_dispute">
-                    가. 소유권 소송 등으로 증여재산이 확정되지 않았던 경우
-                  </option>
-                  <option value="deduction_error">
-                    나. 상증법 §18~§24·§53·§53의2·§54 공제 적용 착오
-                  </option>
-                  <option value="supplementary_valuation">
-                    다. 상증법 §60②③·§66 보충적 평가액으로 과세표준 결정
-                  </option>
-                  <option value="corporate_adjustment">
-                    라. 법인세 경정에 따른 §45의3~§45의5 증여의제이익 변경
-                  </option>
-                </select>
-              </FieldCard>
-            </div>
-          </ToggleCard>
-        )}
+        {form.filingStatus === "on_time" && <GiftUnderReportedFields form={form} set={set} />}
 
         {/*
           🔴 B2 — 부정행위 축(§47의2①1호 · §47의3①1호 가목·나목).
@@ -540,6 +494,7 @@ export function GiftCreditChecklist({
       {items.some((i) => i.key === "appraisalFee") && active("appraisalFee") && (
         <AppraisalFeeSection
           taxType="gift"
+          giftDate={form.giftDate}
           value={form}
           onChange={set}
           hasAppraisalAsset={[...form.giftItems, ...form.stockItems].some(
@@ -577,10 +532,14 @@ export function GiftCreditChecklist({
           tone="sky"
           title="분납 신청 (상증법 §70②)"
           description="결정세액 1천만원 초과 시 신고기한 경과 후 2개월 이내 분할납부. 1천만~2천만은 1천만 초과분, 2천만 초과는 50% 이하를 분납할 수 있습니다."
-          checked={form.splitPaymentEnabled}
+          checked={form.splitPaymentEnabled && form.filingStatus !== "late"}
           onCheckedChange={(v) => set({ splitPaymentEnabled: v })}
-          disabled={form.installmentEnabled}
-          disabledReason="연부연납(§71) 신청 중에는 분납을 신청할 수 없습니다 (§70② 단서)."
+          disabled={form.installmentEnabled || form.filingStatus === "late"}
+          disabledReason={
+            form.filingStatus === "late"
+              ? "기한 후 신고는 분납을 적용하지 않고 전액을 바로 납부합니다(§70②)."
+              : "연부연납(§71) 신청 중에는 분납을 신청할 수 없습니다 (§70② 단서)."
+          }
         >
           <div className="space-y-3 pt-1">
             <FieldCard

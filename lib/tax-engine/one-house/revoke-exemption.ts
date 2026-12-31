@@ -1,10 +1,14 @@
 import { FINAL_ONE_HOUSE_RESTART_UNVERIFIED_ID } from "./era-undetermined";
 import { deriveLegalBasis } from "./legal-basis";
-import { REVERSE_DOUBLE_MERGE_UNVERIFIED_ID } from "./pending";
+import { SELF_REBUILD_DEMOLITION_MISSING_ID } from "./self-rebuild-aggregation";
+import { SELF_REBUILD_REFERENCE_DATE_ID } from "./self-rebuild-aggregation";
+import { MERGE_PREDECESSOR_UNVERIFIED_ID, REVERSE_DOUBLE_MERGE_UNVERIFIED_ID } from "./pending";
+import { REPLACEMENT_NON_HOUSE_ORIGIN_ID } from "./replacement-house";
+import { REPLACEMENT_SMALL_PROJECT_ERA_ID } from "./replacement-house";
+import { REPLACEMENT_SPECIAL_HOUSE_COMPLETED_ID } from "./replacement-house";
 import { INHERITED_SPECIAL_OVERLAP_UNVERIFIED_ID } from "./overlap-notice";
 import type { OneHouseJudgment } from "./types";
 import { NEW_HOUSE_ORIGIN_UNCOLLECTED_ID, NEW_HOUSE_PRESALE_HOLDING_ID } from "./new-house-origin";
-import { RURAL_FARMLAND_990_ERA_ID } from "./rural-return-to-farm-facts";
 import { PRE2010_PARENTAL_CARE_EXCEPTION_ID, REINHERITANCE_REFERENCE_DATE_ID } from "./era-undetermined";
 import { TRANSITION_2002_UNVERIFIED_ID } from "./era-undetermined-temp-two-house";
 
@@ -15,16 +19,22 @@ import { TRANSITION_2002_UNVERIFIED_ID } from "./era-undetermined-temp-two-house
 const SETTLED_PREMISE_UNDETERMINED_IDS: ReadonlySet<string> = new Set([
   FINAL_ONE_HOUSE_RESTART_UNVERIFIED_ID,
   REVERSE_DOUBLE_MERGE_UNVERIFIED_ID,
+  MERGE_PREDECESSOR_UNVERIFIED_ID,
+  REPLACEMENT_NON_HOUSE_ORIGIN_ID,
+  REPLACEMENT_SMALL_PROJECT_ERA_ID,
+  REPLACEMENT_SPECIAL_HOUSE_COMPLETED_ID,
   INHERITED_SPECIAL_OVERLAP_UNVERIFIED_ID,
   // 2026-11 리뷰 D-37 — 결정 #43·#44 고지도 `settled`로 게이트한다(`era-undetermined.ts`). 빠져 있어 비거주자·멸실 회수 뒤에도 남았다.
   NEW_HOUSE_PRESALE_HOLDING_ID,
   NEW_HOUSE_ORIGIN_UNCOLLECTED_ID,
-  RURAL_FARMLAND_990_ERA_ID,
   // D-69 — 재상속 기준일·2010.2.18. 전 동거봉양 예외 고지(이제 `settled` 게이트)
   REINHERITANCE_REFERENCE_DATE_ID,
   PRE2010_PARENTAL_CARE_EXCEPTION_ID,
   // 2026-11 리뷰 I-26 — 2002 부칙 경과조치 고지(이제 `settled` 게이트)
   TRANSITION_2002_UNVERIFIED_ID,
+  // §154⑧1호 자가 재건축 — 비과세를 거두면 통산 사실·기준일은 결론을 가르지 못한다
+  SELF_REBUILD_DEMOLITION_MISSING_ID,
+  SELF_REBUILD_REFERENCE_DATE_ID,
 ]);
 
 /**

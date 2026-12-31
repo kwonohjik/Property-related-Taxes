@@ -1,0 +1,10 @@
+import { it } from "vitest";
+import { autoComputePriorGiftTaxInList as auto, refreshAggregatedPriorGiftTaxes as refresh, normalizeInheritancePriorGifts } from "@/lib/calc/prior-gift-auto-tax";
+import { A, B, EOK } from "./h";
+it("어긋난 뒤 다른 행 수정·④ 정제", () => {
+  const r = (d: string, v: number, t: number): any => ({ giftDate: d, isHeir: true, doneeId: "a", beneficiaryType: "heir", doneeRelation: "lineal_descendant", giftAmount: v, giftTaxPaid: t, priorGiftTaxSource: "auto" });
+  const st = [r("2016-09-11", 3 * EOK, 53_333_334), r("2016-06-15", 2 * EOK, 20_000_000)];
+  console.log("④ 정제 뒤", normalizeInheritancePriorGifts(st).map((g) => g.giftTaxPaid));
+  console.log("②행 재산명만 수정", refresh(st, [st[0], { ...st[1], propertyName: "메모" }], [A, B]).map((g) => g.giftTaxPaid));
+  console.log("같은 행 다시 계산", auto(st, 0, [A, B]));
+});

@@ -59,7 +59,7 @@ export function SourceDataSummarySection({
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center justify-between rounded-t-lg bg-sky-50 px-4 py-3 text-left hover:bg-sky-100 dark:bg-sky-950/40"
+        className="flex w-full items-center justify-between rounded-t-lg bg-sky-50 px-4 py-3 text-left hover:bg-sky-100 dark:bg-sky-950/40 print:break-inside-avoid print:break-after-avoid"
         aria-expanded={open}
       >
         <span className="flex items-center gap-2 text-sm font-semibold text-sky-900 dark:text-sky-200">

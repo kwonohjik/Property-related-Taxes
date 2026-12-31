@@ -1,0 +1,23 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { describe, it } from "vitest";
+import { calcForm, calcIssues, runCalc, cs, logger } from "./__probe_v-B1-반박_lib";
+const log = logger("f_bound" + (process.env.MUT_IDS ? "_mut" : ""));
+const SE = (o: any) => ({ sellingHouseExclusion: { isUnavoidableReason: true, unavoidableReasonUnresolved: true, ...o } });
+describe("bound", () => {
+  it("경계", async () => {
+    for (const [k, td, form] of [
+      ["나목 신청5-09", "2026-09-09", { gracePeriod: { contractDate: "2026-06-02", isLandPermitTarget: true, permitApplicationDate: "2026-05-09", permitGranted: true, depositReceiptConfirmed: true } }],
+      ["나목 신청5-10", "2026-09-09", { gracePeriod: { contractDate: "2026-06-02", isLandPermitTarget: true, permitApplicationDate: "2026-05-10", permitGranted: true, depositReceiptConfirmed: true } }],
+      ["다목 계약5-09", "2026-08-21", { gracePeriod: { contractDate: "2026-05-09", isLandPermitTarget: false, permitGranted: false, depositReceiptConfirmed: true } }],
+      ["다목 계약5-10", "2026-08-21", { gracePeriod: { contractDate: "2026-05-10", isLandPermitTarget: false, permitGranted: false, depositReceiptConfirmed: true } }],
+      ["3호 3억 거주2년", "2026-08-21", SE({ unavoidableResidenceYears: "2", acquisitionOfficialPrice: "300000000" })],
+      ["3호 3억1원 거주2년", "2026-08-21", SE({ unavoidableResidenceYears: "2", acquisitionOfficialPrice: "300000001" })],
+      ["3호 2억 거주1년", "2026-08-21", SE({ unavoidableResidenceYears: "1", acquisitionOfficialPrice: "200000000" })],
+      ["3호 2억 거주0.9년", "2026-08-21", SE({ unavoidableResidenceYears: "0.9", acquisitionOfficialPrice: "200000000" })],
+    ] as [string, string, any][]) {
+      const f = calcForm({ td, form });
+      const x = await runCalc(f);
+      log(`[${k}] iss=${JSON.stringify(calcIssues(f))} ${cs(x).replace(/RW=.*/, "")}`);
+    }
+  });
+});

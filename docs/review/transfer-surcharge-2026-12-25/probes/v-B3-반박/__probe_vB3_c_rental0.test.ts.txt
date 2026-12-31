@@ -1,0 +1,25 @@
+import { describe, it } from "vitest";
+import { calcForm, menuForm, runCalc, runMenu, cb, mb, row, mkLog, type J } from "./__probe_vB3_lib";
+const log = mkLog("c");
+const ltr = (o: J = {}) => ({ isLongTermRental: true, isRegisteredRental: true, rentalType: "A", rentalStartOfficialPrice: "450000000", rentIncreaseUnder5Pct: true,
+  businessRegistrationDate: "2016-09-01", rentalRegistrationDate: "2016-09-01", rentalRegisteredDate: "2016-09-01", rentalStartDate: "2016-09-01", ...o });
+describe("vB3-c C5-15", () => {
+  it("양도 주택 장기임대 가목 공시가격", async () => {
+    for (const p of ["450000000", "600000001", "0", ""]) {
+      const o = { houses: [row("g1"), row("g2")], top: { sellingHouseExclusion: { ...(calcForm().sellingHouseExclusion ?? {}), longTermRental: ltr({ rentalStartOfficialPrice: p }) } } };
+      const c = await runCalc(calcForm(o));
+      log(`[계산기 양도주택 가목 공시='${p}'] 전송=${JSON.stringify(c.body.houses?.find((h: J) => h.rentalType)?.rentalStartOfficialPrice ?? c.body.sellingHouseExclusion?.longTermRental ?? JSON.stringify(Object.keys(c.body)).slice(0, 0))} ${cb(c, 200)}`);
+      const m = await runMenu(menuForm(o));
+      log(`[메뉴 양도주택 가목 공시='${p}'] ${mb(m, 200)}`);
+    }
+  }, 60000);
+  it("보유 주택 행 장기임대 가목 공시가격", async () => {
+    for (const p of ["450000000", "600000001", "0", ""]) {
+      const o = { houses: [row("r1", ltr({ rentalStartOfficialPrice: p }))] };
+      const c = await runCalc(calcForm(o));
+      log(`[계산기 보유행 가목 공시='${p}'] 전송=${JSON.stringify((c.body.houses ?? []).map((h: J) => [h.id, h.rentalStartOfficialPrice]))} ${cb(c, 200)}`);
+      const m = await runMenu(menuForm(o));
+      log(`[메뉴 보유행 가목 공시='${p}'] ${mb(m, 200)}`);
+    }
+  }, 60000);
+});

@@ -31,8 +31,40 @@ export interface ShortTermReinheritPerAsset {
   credit: number;
 }
 
+/**
+ * 두 번째부터의 1차 상속 한 건 — 서로 다른 상속에서 받은 재산이 각각 다시 상속될 때(상증령 §22 재산별 구분 ·
+ * 사전-2025-법규재산-0416). 첫 번째는 `shortTermReinherit*` 평면 필드다.
+ */
+export interface ShortTermReinheritPrior {
+  priorDeathDate?: string;
+  /** 전의 상속세 산출세액 */
+  taxPaid?: number;
+  /** 전의 상속재산가액 — 비우면 그 상속은 전부 재상속 */
+  priorEstateValue?: number;
+  /** 전의 상속세 상당액 (구 §30③ · 2003~2019 개시분) */
+  priorTaxEquivalent?: number;
+  /** 전의 상속세 과세가액 — 결과 산식을 §30②1호 두 단계로 보일 때만 쓴다(약분되므로 공제액에는 영향 없음) */
+  priorTaxableValue?: number;
+  assets?: ShortTermReinheritAsset[];
+}
+
+/** 결과 echo — 1차 상속 한 건의 계산 */
+export interface ShortTermReinheritPriorDetail {
+  priorDeathDate?: string;
+  band: number;
+  creditRate: number;
+  priorComputedTax: number;
+  priorEstateValue: number;
+  priorTaxableValue?: number;
+  perAsset: ShortTermReinheritPerAsset[];
+  pre2020Deduction?: { grossValue: number; priorTaxEquivalent: number; netValue: number };
+  creditAmount: number;
+}
+
 /** 상속세 세액공제 입력 */
 export interface InheritanceTaxCreditInput {
+  /** 단기재상속 — 두 번째부터의 1차 상속 */
+  shortTermReinheritExtraPriors?: ShortTermReinheritPrior[];
   /** 증여세액공제 (§28) — 사전증여별 납부세액 (PriorGift에서 자동 계산) */
   priorGifts?: PriorGift[];
   /** 외국납부세액 (§29) — 외국 법령에 따라 부과된 상속세액 (한도 비교 대상 ②) */
@@ -61,7 +93,7 @@ export interface InheritanceTaxCreditInput {
    */
   shortTermReinheritTaxPaid?: number;
   /**
-   * 단기재상속 — 전의 상속재산가액 = 1차 **총상속재산(채무공제 전)** (§30②1호 분모).
+   * 단기재상속 — 전의 상속재산가액 = 1차 **총상속재산(채무공제 전)** + 1차에 가산한 상속인·수유자의 사전증여재산(§30① 괄호) (§30②1호 분모).
    * 과세가액 아님. 미입력/0 시 전부재상속(분수=1) fallback.
    */
   shortTermReinheritPriorEstateValue?: number;
@@ -71,6 +103,8 @@ export interface InheritanceTaxCreditInput {
    * 그 시기에 §30을 적용하면 필수(0 허용) — validate가 요구.
    */
   shortTermReinheritPriorTaxEquivalent?: number;
+  /** 단기재상속 — 전의 상속세 과세가액. 결과 산식 표시용(선택) — §30②1호에서 약분된다 */
+  shortTermReinheritPriorTaxableValue?: number;
   /**
    * @deprecated shortTermReinheritPriorDeathDate + deathDate 자동 banding 권장.
    * priorDeathDate 부재 시 수동 band(공제율 구간 정수) fallback.
@@ -83,6 +117,35 @@ export interface InheritanceTaxCreditInput {
   shortTermReinheritAssetValue?: number;
   /** 법정신고기한 내 신고 여부 (§69 3% 공제) */
   isFiledOnTime: boolean;
+  /**
+   * 신고기한 내 신고한 과세표준 (§69 · 상증령 §65의2) — 정기신고 + 과소신고(filingPenalty.isUnderReported)일 때만 읽고 그때는 필수(⑧·⑫).
+   * 평가 차이·공제 누락으로 많이 신고한 금액은 뺀 금액이고, 수정신고한 금액은 넣지 않는다.
+   */
+  reportedTaxBase?: number;
+}
+
+/** §69 신고분 산식 echo — 과소신고일 때만 (credits/inheritance-filing-credit.ts · credits/gift-filing-credit.ts) */
+export interface FilingCreditReportedDetail {
+  /** 신고기한 내 신고한 과세표준 */
+  reportedTaxBase: number;
+  /** 결정 과세표준 */
+  taxBase: number;
+  /** 결정 산출세액(할증 포함 — 증여세는 앞 증여 할증을 빼기 전) × 신고한 과세표준 ÷ 결정 과세표준 */
+  reportedComputedTax: number;
+  /** 증여세 — 산출세액 ⑦ + 앞 증여 할증을 빼기 전 할증 ⑧ (할증이 있을 때만) */
+  wholeComputedTax?: number;
+  /** 증여세 — 신고분에서 뺀 앞 증여 할증 (할증이 있을 때만) */
+  priorSurchargeCredit?: number;
+  /** 신고분에서 뺀 증여세액공제 (§28) · 증여세는 기납부세액공제 (§58) */
+  giftTaxCredit: number;
+  /** 신고분에서 뺀 조특법 특례 증여세 공제 */
+  specialTreatmentCredit: number;
+  /** 신고분에서 뺀 영리법인 공제·면제 */
+  corporateExemption: number;
+  /** 신고분 기준 — 이 금액 × 율 = 신고세액공제 */
+  base: number;
+  /** 결정 전체 기준(filingCreditBase)을 넘어 그 금액으로 줄였을 때, 줄이기 전 금액 */
+  uncappedBase?: number;
 }
 
 /** 증여세 세액공제 입력 */
@@ -98,6 +161,13 @@ export interface GiftTaxCreditInput {
   foreignGiftTaxBase?: number;
   /** 법정신고기한 내 신고 여부 (§69 3% 공제) */
   isFiledOnTime: boolean;
+  /**
+   * 신고기한 내 신고한 과세표준 (§69② · 상증령 §65의2) — 정기신고 + 과소신고(filingPenalty.isUnderReported)면 필수(⑧·⑩). 신고세액공제가 없는 특례분만의 신고는 묻지 않는다.
+   * 많이 신고한 금액과 조특법 특례로 신청한 금액은 뺀다.
+   */
+  reportedTaxBase?: number;
+  /** 신고서에서 뺀 기납부세액 — 앞 증여 가운데 일부만 신고서에 합산했을 때만 필수(⑧·⑩) */
+  reportedPriorTaxCredit?: number;
   /** 조특법 과세특례 선택 (창업자금 §30의5 / 가업승계 §30의6) */
   specialTreatment?: "startup" | "family_business";
   /** 창업자금: 창업법인 설립 후 2년 이내 투자 완료 여부 */
@@ -132,10 +202,23 @@ export interface TaxCreditResult {
   filingCredit: number;         // §69
   specialTreatmentCredit: number;   // 조특법 §30의5·§30의6
   /**
-   * 조특법 특례 증여세(공제 대상분) 중 남은 상속세(산출세액 + 할증 − 일반 §28 공제)보다 많아 공제하지 않은 금액 —
+   * 조특법 특례 증여세(공제 대상분) 중 남은 산출세액(taxCreditCap)보다 많아 공제하지 않은 금액 —
    * §30의5⑩ 후단(2022.12.31.까지 개시분 ⑨ 후단) 「환급하지 아니한다」. 상속 전용 · 0이면 생략.
    */
   specialTreatmentNonRefundable?: number;
+  /**
+   * 특례 증여세 공제의 상한 = max(0, 산출세액(세대생략 할증 제외) − 증여세액공제 − 영리법인 사전증여분 §28 공제). 상속 전용.
+   * §29·§30은 여기서 영리법인 면제분(`creditLimitCorporateExemption`)을 더 뺀다.
+   * 없으면 2026-12-28 전에 저장된 이력이다(그때는 할증을 더하고 영리법인분을 빼지 않은 잔액까지 공제했다).
+   */
+  taxCreditCap?: number;
+  /** §29·§30 중 위 상한(§30은 §30③ 한도) 때문에 공제하지 않은 금액 합 — 상속인별 배부용. 상속 전용 · 0이면 생략 */
+  creditCutByCap?: number;
+  /**
+   * 영리법인 면제분(유증 면제·사전증여분 공제 초과액)을 §29·§30 한도에서 빼서 공제가 줄었을 때 그 면제분 (Q-8).
+   * 사전증여분 §28 공제는 넣지 않는다. 상속 전용 · 줄지 않았으면 생략.
+   */
+  creditLimitCorporateExemption?: number;
   /** 구 상증법 §41의2② 초과배당 소득세 상당액 공제 (증여세 · 2020.12.31. 이전 배당) */
   excessDividendIncomeTaxCredit?: number;
   /** 위 공제를 하지 않았거나 과세 대상이 아닌 사유 */
@@ -156,6 +239,8 @@ export interface TaxCreditResult {
    * 이 차감 전에 저장된 옛 이력에는 없다 — 표시 측은 이 값이 있을 때만 「− 징수유예」 항을 그린다.
    */
   filingCreditCulturalDeferral?: number;
+  /** 과소신고 — 신고분 기준 산식. 있으면 신고세액공제 = 이 base × 율이고 filingCreditBase는 결정 전체 기준이다 */
+  filingCreditReported?: FilingCreditReportedDetail;
   /**
    * §69 적용 신고세액공제율 (연도별, 상속개시일/증여일 기준).
    * 결과카드·신고서 양식 율 표시용 echo. 미전달 이력 호환: 표시 측 `?? 0.03` fallback.
@@ -180,7 +265,7 @@ export interface TaxCreditResult {
   /**
    * §29 외국납부세액공제 산식 표시용 echo (상증령 §21① 점유비 한도 적용 시 — inheritance).
    * `creditLimit` = 한도① = floor(computedTax × 국외과표 ÷ 전체과표),
-   * `creditAmount` = 잔액 클램핑 후 최종 공제액. gift(§59)·미적용 시 undefined.
+   * `creditAmount` = 남은 산출세액(taxCreditCap − 특례)까지 줄인 최종 공제액. gift(§59)·미적용 시 undefined.
    */
   foreignCreditDetail?: {
     /** 한도식의 상속세산출세액 — §26 정의어(§27 세대생략 할증 제외). 이 기준 전에 저장된 이력은 할증 포함 값이다. */
@@ -204,6 +289,8 @@ export interface TaxCreditResult {
     priorComputedTax: number;
     /** 전의 상속재산가액(채무공제 전, echo) */
     priorEstateValue: number;
+    /** 전의 상속세 과세가액(echo, 입력한 경우) */
+    priorTaxableValue?: number;
     /** 재산별 표 (legacy lump = 1행) */
     perAsset: ShortTermReinheritPerAsset[];
     /** 구 §30③ 차감 내역 (2차 상속개시일 2003.1.1.~2019.12.31.) */
@@ -215,11 +302,24 @@ export interface TaxCreditResult {
     /** Σ per-asset.credit (§30③ 한도 적용 전) */
     creditAmount: number;
     /**
-     * 실제로 쓴 상한 = 상속세 산출세액(§26, 세대생략 할증 제외) − 증여세액공제(§28·조특 특례) − 외국납부세액공제(§29), 0 하한.
+     * 상한이 영리법인 사전증여분 증여세액공제(§28)만큼 줄어든 경우 그 금액 — 상한 = 산출세액(할증 제외) − 증여세액공제
+     * − 이 금액 − 외국납부세액공제. 그 밖에는 없다(아래 limit의 산식).
+     */
+    corporatePriorGiftCredit?: number;
+    /** 상한이 영리법인 면제분(유증 면제·사전증여분 공제 초과액)만큼 줄어든 경우 그 금액 — 위 상한 산식에서 더 뺀다(Q-8) */
+    corporateExemptedTax?: number;
+    /**
+     * 실제로 쓴 상한 = 상속세 산출세액(§26, 세대생략 할증 제외) − 증여세액공제(§28·조특 특례) − 외국납부세액공제(§29)
+     * − 영리법인 면제분(`corporateExemptedTax`), 0 하한.
      * 이 기준 전에 저장된 이력은 할증 포함 잔액이다(그때는 computedTax 없음).
      */
     limit: number;
     /** 상한 계산에 쓴 상속세 산출세액(§26) — 있으면 할증 제외 기준으로 계산한 결과다(옛 이력 구분용 echo). */
     computedTax?: number;
+    /**
+     * 1차 상속이 둘 이상일 때의 건별 계산(첫 건 포함). 있으면 `creditAmount`는 합계이고 위의 band·세율·재산표는 첫 건 값이다.
+     * 한 건이면 없다.
+     */
+    priors?: ShortTermReinheritPriorDetail[];
   };
 }

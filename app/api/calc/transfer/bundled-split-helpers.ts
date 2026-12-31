@@ -35,7 +35,7 @@ import { withAllocatedCommonExpense } from "./engine-input";
 import { toEngineParcels } from "./route-parcels";
 import { withMixedUseCommonExpense } from "./engine-input";
 import { buildGbCompanionItems } from "./general-building-part-cards";
-import { buildMixedUseCompanionItems } from "./mixed-use-part-cards";
+import { buildMixedUseCompanionItems } from "./mixed-use-companion-items";
 import { mapReductionsToEngine } from "./route-reductions-mapper";
 import { resolveCompanionSplit, splitCompanionIntoTwo } from "./bundled-companion-split";
 import type {
@@ -49,6 +49,8 @@ import {
   calculateHoldingPeriod,
 } from "@/lib/tax-engine/tax-utils";
 import { toDate, toOptionalDate } from "@/lib/api/date-coerce";
+import { toEngineLandSameHousehold } from "@/lib/api/transfer-tax-schema-land-household";
+import { toEngineSelfRebuiltHouse } from "@/lib/api/transfer-tax-schema-self-rebuild";
 import { toEngineCarryoverTaxation } from "@/lib/api/carryover-engine-input";
 import { toEngineSec163_9Inputs } from "./route-inherited-acquisition";
 import { buildNblEngineInput } from "@/lib/calc/non-business-land-request";
@@ -242,8 +244,12 @@ export function buildCompanionEngineInputs(
     landDonorAcquisitionDate: toOptionalDate(c.landDonorAcquisitionDate),
     // ⑭ 역방향 — 토지를 건물보다 나중에 취득한 주택의 토지 보유기간 중 거주 개월(구간 입력). 게이트·상한은 엔진 진입 leaf(`transfer-land-holding-residence.ts`)가 막는다.
     landHoldingResidenceMonths: c.landHoldingResidenceMonths,
+    // ⑭ 토지 취득일 기준 조정대상지역 여부 — 그 자산의 소재지 사실이라 주 자산 값으로 대신하지 않는다
+    landWasRegulatedAtAcquisition: c.landWasRegulatedAtAcquisition,
+    landSameHousehold: toEngineLandSameHousehold(c.landSameHousehold), // 그 토지의 사실 — 주 자산 값으로 대신하지 않는다
     selfOwns: c.selfOwns,
     buildingOwnerSameHousehold: c.buildingOwnerSameHousehold,
+    landOnlyBuildingSoldTogether: c.landOnlyBuildingSoldTogether, // SR1225-140
     buildingOwnerHouseholdMerged: c.buildingOwnerHouseholdMerged,
     buildingOwnerHouseholdMergeDate: toOptionalDate(c.buildingOwnerHouseholdMergeDate),
     landAcqMode: c.landAcqMode,
@@ -394,12 +400,18 @@ export function buildCompanionEngineInputs(
     housingCompensationTotal: c.housingCompensationTotal,
     housingCompensationBasisTotal: c.housingCompensationBasisTotal,
     householdHousingCount: ctx.primaryEngineInput.householdHousingCount,
+    rosterOnPrimaryAsset: ctx.primaryEngineInput.rosterOnPrimaryAsset, // SR1225-79 — 명부 없는 중과 고지 문구 전용(세액 불변)
     // ⑭ 세대 단위 — 위 타입 주석 참조(R-5). 이 줄이 없으면 컴패니언 주택이 §89②·§104⑦을 면한다.
     presaleRights: ctx.primaryEngineInput.presaleRights,
     rightThreeYearException: ctx.primaryEngineInput.rightThreeYearException,
     // ⑭ 축 B 입주권 카드 — §89①4호 판정 사실(위 타입 주석). 입주권이 아니면 싣지 않는다.
     ...(c.redevelopment?.subject === "right" && ctx.primaryEngineInput.oneRightHouseholdFacts
       ? ctx.primaryEngineInput.oneRightHouseholdFacts
+      : {}),
+    // ⑭ 겸용 컴패니언 자기 법정동코드(SR1225-136) — 서브엔진·파트 카드가 단건 겸용처럼 당초 주택분(취득일)·바꾼 부분(용도변경일)을 날짜마다 판정한다.
+    //   다른 종류에는 싣지 않는다(불리언 두 값만 — `regulated-companion-house-address.plan.md` §9). 축 B 지분은 바로 아래 `shareHouseFacts`(주 자산 코드)가 이긴다.
+    ...(c.assetKind === "mixed_use_house" && c.regionCode
+      ? { regionCode: c.regionCode, regionInDesignatedDistrict: c.regionInDesignatedDistrict }
       : {}),
     // ⑭ 축 B 주택 지분 — 위 타입 주석. 토지·입주권 지분에는 싣지 않는다.
     ...(isShareHouse
@@ -425,6 +437,7 @@ export function buildCompanionEngineInputs(
       (c.landNature === "appurtenant_to_housing"
         ? ctx.primaryEngineInput.residencePeriodMonths
         : 0),
+    selfRebuiltHouse: toEngineSelfRebuiltHouse(c.selfRebuiltHouse), // ⑭ §154⑧1호 — 함께 양도 주택이 세대 기준 자산일 때
     // 물건 단위 사실 — ④가 이 컴패니언의 소재지로 판정해 보냈으면 그 값, 없으면(소재지 미입력·옛 호출) 주 자산 값.
     isRegulatedArea: c.isRegulatedArea ?? ctx.primaryEngineInput.isRegulatedArea,
     wasRegulatedAtAcquisition: c.wasRegulatedAtAcquisition ?? ctx.primaryEngineInput.wasRegulatedAtAcquisition,
@@ -516,7 +529,7 @@ export function buildCompanionEngineInputs(
   /**
    * ⑭ **겸용주택 컴패니언 — 1건이 파트 카드 4~5장으로 펼쳐진다.**
    *
-   * 조립과 확장은 `mixed-use-part-cards.ts`가 한다(응집도 · 800줄 정책). 여기서는 진입만 판정한다.
+   * 조립과 확장은 `mixed-use-companion-items.ts` · `mixed-use-part-cards.ts`가 한다(응집도 · 800줄 정책). 여기서는 진입만 판정한다.
    *
    * ⚠️ `mixedUse`가 없으면 이 분기가 안 타고 평범한 주택으로 계산된다 — ⑩ refine이 막는다.
    */
@@ -531,6 +544,9 @@ export function buildCompanionEngineInputs(
       isAxisB: ctx.isAxisB,
       onMixedBgDetail: ctx.onMixedBgDetail,
       onNblNotices: ctx.onMixedNblNotices,
+      onMixedSkippedDeduction: ctx.onMixedSkippedDeduction,
+      onMixedSellingStd: ctx.onMixedSellingStd,
+      householdFacts: ctx.mixedHouseholdFacts,
       rentalResidence: ctx.primaryEngineInput.onShareMixedRentalNotices
         ? { input: { ...companionEngine, annualBasicDeductionUsed: 0 }, onNotices: ctx.primaryEngineInput.onShareMixedRentalNotices } // 판정 함수는 기본공제를 읽지 않는다
         : undefined,

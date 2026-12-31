@@ -1,0 +1,64 @@
+import { NextRequest } from "next/server";
+import { POST } from "@/app/api/calc/inheritance/route";
+import { buildFilingForm9Data, inheritanceForm9TotalPayable } from "@/lib/calc/filing-form-9-data";
+import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
+import { autoComputePriorGiftTaxInList } from "@/lib/calc/prior-gift-auto-tax";
+import type { InheritanceTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+export async function calc(input: any) {
+  const v = validateInheritanceTaxInput(input);
+  const res = await POST(new NextRequest("http://localhost/api/calc/inheritance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) }));
+  const json = await res.json();
+  if (res.status !== 200) return { v, status: res.status, json } as const;
+  const result = json.result as InheritanceTaxResult;
+  const d = result.heirAllocationResult ? buildFilingForm9Data(result, input.heirs, input.deathDate) : undefined;
+  return { v, status: 200, json, result, d } as const;
+}
+export const kid = (id: string, y = 1980) => ({ id, relation: "child", name: id, birthDate: `${y}-04-04` });
+export const spouse = { id: "sp", relation: "spouse", name: "배우자", birthDate: "1952-04-04" };
+export const corp = (sh?: any) => ({ id: "corp", relation: "corporate", name: "법인", ...(sh ? { shareholders: sh } : {}) });
+export const cash = (id: string, v: number, to?: Record<string, number>, ex: object = {}) => ({ id, category: "cash", name: id, marketValue: v, ...(to ? { heirAllocations: Object.entries(to).map(([heirId, amount]) => ({ heirId, amount })) } : {}), ...ex });
+export const mk = (o: any) => {
+  const i: any = { decedentType: "resident", deathDate: "2026-04-20", funeralExpense: 0, funeralIncludesBongan: false, debts: 0, preGiftsWithin10Years: [], ...o };
+  const g = i.preGiftsWithin10Years.map((z: any) => ({ ...z }));
+  g.map((_: any, k: number) => k).sort((a: number, b: number) => (g[a].giftDate < g[b].giftDate ? -1 : 1)).forEach((k: number) => {
+    const t = autoComputePriorGiftTaxInList(g, k, i.heirs);
+    if (g[k].beneficiaryType === "corporate") g[k].corporateGiftComputedTax ??= t;
+    else if (g[k].giftTaxPaid === -1) g[k].giftTaxPaid = t;
+  });
+  i.preGiftsWithin10Years = g;
+  i.deductionInput = { ...(i.deductionInput ?? {}), heirs: i.heirs };
+  i.creditInput = { isFiledOnTime: true, ...(i.creditInput ?? {}), priorGifts: g };
+  return i;
+};
+export const hg = (id: string, date: string, amt: number, ex: object = {}) => ({ giftDate: date, giftAmount: amt, giftTaxPaid: -1, doneeId: id, isHeir: true, beneficiaryType: "heir", doneeRelation: "lineal_descendant", ...ex });
+export const cg = (date: string, amt: number) => ({ giftDate: date, giftAmount: amt, giftTaxPaid: 0, doneeId: "corp", isHeir: false, beneficiaryType: "corporate" });
+export const fmt = (x: Record<string, number>) => Object.entries(x).filter(([, v]) => v !== 0).map(([k, v]) => `${k}${v.toLocaleString()}`).join(" ");
+export const disp = (d: any) => [...d.leftRows, ...d.rightRows].filter((r: any) => r.number).map((r: any) => `${r.number}:${r.display === "dash" ? "—" : r.display === "rate" ? r.formula : r.amount.toLocaleString()}`).join(" ");
+export function eqs(result: InheritanceTaxResult, d: any) {
+  const x = d.values as Record<string, number>; const e: string[] = [];
+  const raw = x["⑱"] - x["⑲"] - x["⑳"];
+  if (x["㉑"] !== (result.belowTaxBaseMinimum ? 0 : Math.max(0, raw))) e.push(`E21 ${x["㉑"]} raw ${raw}`);
+  if (x["㉕"] !== x["㉓"] + x["㉔"]) e.push("E25");
+  if (x["㉙"] !== x["㉚"] + x["㉛"]) e.push("E29");
+  if (x["㉘"] !== x["㉙"] + x["㉜"] + x["㉝"] + x["㉞"] + x["㉟"]) e.push("E28");
+  const formula37 = Math.max(0, x["㉕"] + x["㉖"] - x["㉗"] - x["㉘"]) + x["㊱"];
+  if (x["㊲"] !== formula37) e.push(`E37 ${x["㊲"]} vs ${formula37} d ${x["㊲"] - formula37}${x["㉘"] > x["㉕"] ? " (㉘>㉕)" : ""}`);
+  if (x["㉘"] > x["㉕"]) e.push(`G28>25 by ${x["㉘"] - x["㉕"]}`);
+  else if (x["㉕"] - x["㉘"] !== result.finalTax) e.push(`EFIN ${x["㉕"] - x["㉘"]} vs ${result.finalTax}`);
+  if (x["㊶"] !== x["㊲"] - x["㊳"] + x["㊴"] + x["㊵"]) e.push("E41");
+  if (x["㊶"] !== inheritanceForm9TotalPayable(result)) e.push("E41fn");
+  const sp = Object.values(result.heirAllocationResult?.perHeir ?? {}).reduce((s, p: any) => s + (p.priorGiftSpecialCredit ?? 0), 0);
+  if (x["㉛"] !== sp) e.push(`SP31 ㉛${x["㉛"]} vs Σ배부특례 ${sp}`);
+  const g28 = result.creditDetail.giftTaxCredit + (result.corporateExemption?.priorGiftCreditAmount ?? 0);
+  if (x["㉚"] !== g28) e.push(`G30 ㉚${x["㉚"]} vs 요약 ${g28}`);
+  for (const [k, n] of Object.entries(x)) { if (!Number.isFinite(n)) e.push(`NaN ${k}`); else if (n < 0) e.push(`NEG ${k} ${n}`); else if (k !== "㉒" && !Number.isInteger(n)) e.push(`FRAC ${k}`); }
+  for (const r of [...d.leftRows, ...d.rightRows]) if (r.display === "dash" && r.amount !== 0) e.push(`DASH≠0 ${r.number}`);
+  return e;
+}
+export const mock = () => ({
+  checkRateLimit: () => ({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: () => "127.0.0.1",
+  shouldBypassRateLimit: () => false,
+});

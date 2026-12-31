@@ -1,0 +1,12 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+// 반박용: 배부표 없는 구성이 화면 단계 검사(0~4)를 통과하는가
+import { it } from "vitest";
+import { collectStepErrors } from "@/components/calc/InheritanceTaxFormErrors";
+import { INITIAL_FORM } from "@/components/calc/inheritance/shared";
+import { SAMPLES } from "./_s";
+it("단계 검사", () => {
+  for (const s of SAMPLES.filter((x) => x.name.startsWith("N"))) {
+    const f: any = { ...INITIAL_FORM, deathDate: s.body.deathDate, heirs: s.body.heirs, estateItems: s.body.estateItems };
+    console.log(s.name, [0, 1, 2, 3, 4].map((i) => `${i}:${JSON.stringify(collectStepErrors(i, f))}`).join(" "));
+  }
+});

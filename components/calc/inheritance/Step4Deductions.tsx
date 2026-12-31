@@ -23,8 +23,17 @@
  *  - CasualtyLossSection은 casualtyLossEnabled 단일 진실 — 체크리스트 칩 = 동일 필드 토글
  */
 
+import { formatFarmingLimit } from "@/lib/tax-engine/data/farming-deduction-limit";
+import { inheritanceDeductionArticles } from "@/lib/tax-engine/data/inheritance-deduction-article";
+import { shortArticle } from "@/lib/tax-engine/data/inheritance-deduction-article";
+import { articleModalBasis } from "@/lib/tax-engine/data/inheritance-deduction-article";
+import { filingCreditPercent } from "@/lib/tax-engine/credits/filing-credit";
+import { LUMP_SUM_LATE_FILING_MAX_FROM } from "@/lib/tax-engine/deductions/inheritance-deduction-items";
+import { isLumpSumFixedByLateFiling } from "@/lib/tax-engine/deductions/inheritance-deduction-items";
+import { isSpouseSoleHeir } from "@/lib/tax-engine/inheritance-legal-share";
 import { useMemo, useState } from "react";
 import { FarmingEligibilitySection } from "./FarmingEligibilitySection";
+import { needsFarmingWholeReceiptConfirm } from "@/lib/calc/farming-asset-eligibility";
 import { CurrencyInput, parseAmount } from "@/components/calc/inputs/CurrencyInput";
 import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
@@ -35,12 +44,15 @@ import { LatePaymentPenaltyFields } from "@/components/calc/shared/LatePaymentPe
 import { INHERITANCE_UNPAID_TAX_HINT } from "@/components/calc/shared/LatePaymentPenaltyFields";
 import { AutoSuggestBadge } from "./AutoSuggestBadge";
 import { FamilyBusinessEligibilitySection } from "./FamilyBusinessEligibilitySection";
+import { FamilyBusinessDirectInputs } from "./FamilyBusinessDirectInputs";
 import { InstallmentInputSection } from "./InstallmentInputSection";
 import { PaymentInKindInputSection } from "./PaymentInKindInputSection";
 import { ShortTermReinheritSection } from "./ShortTermReinheritSection";
+import { ForeignTaxCreditSection } from "./ForeignTaxCreditSection";
+import { UnderReportedFilingFields } from "./UnderReportedFilingFields";
 import { AppraisalFeeSection } from "@/components/calc/deductions/AppraisalFeeSection";
 import { resolveValuationMethod } from "@/lib/tax-engine/property-valuation";
-import { CohabitAncillaryLandBlock } from "./CohabitAncillaryLandBlock";
+import { CohabitDeductionFields } from "./CohabitDeductionFields";
 import { Step4DeductionGroup } from "./Step4DeductionGroup";
 import { CasualtyLossSection } from "./CasualtyLossSection";
 import { InheritanceReviewSummary } from "./InheritanceReviewSummary";
@@ -49,6 +61,7 @@ import { specialAggregationCitation } from "@/lib/tax-engine/special-treatment-c
 import { Step4DeductionChecklist } from "./Step4DeductionChecklist";
 import { isManualItemActive } from "@/lib/calc/inheritance-deduction-checklist";
 import { isAppraisalFeeChipVisible } from "@/lib/calc/inheritance-deduction-checklist";
+import { isForeignTaxChipVisible } from "@/lib/calc/inheritance-deduction-checklist";
 import { priorGiftDisasterLossDoubleCountWarning } from "@/lib/calc/prior-gift-disaster-loss-rule";
 import { PRIOR_GIFT_DISASTER_LOSS_HINT } from "@/lib/calc/prior-gift-disaster-loss-rule";
 import { PRIOR_GIFT_DEDUCTION_TOTAL_DISASTER_HINT } from "@/lib/calc/prior-gift-disaster-loss-rule";
@@ -60,10 +73,20 @@ import type { Step4Autos } from "./steps";
 // autoFillValue — steps.tsx와 동일 (DRY 불가 — 순환 import 회피)
 // ────────────────────────────────────────────────────
 import type { DeductionSuggestion } from "@/lib/calc/inheritance-deduction-suggest";
-import { Frac } from "@/components/calc/results/shared/FormulaParts";
+import { isTypedNetFinancialOther } from "@/lib/calc/financial-deduction-form";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
-import { isBeforeForeignCreditTaxBaseRatio } from "@/lib/tax-engine/credits/foreign-tax-credit";
-import { FOREIGN_CREDIT_PRE_TAX_BASE_RATIO_NOTICE } from "@/lib/tax-engine/credits/foreign-tax-credit";
+import { familyBusinessAmendedEra } from "@/lib/calc/inheritance-required-inputs";
+import { FAMILY_BUSINESS_AMENDED_MESSAGE } from "@/lib/calc/inheritance-required-inputs";
+import { FAMILY_BUSINESS_AMENDED_UNFILLED_MESSAGE } from "@/lib/calc/inheritance-required-inputs";
+import { familyBusinessAmendedClaim } from "@/lib/calc/inheritance-required-inputs";
+import { foreignAddressHeirCondition } from "@/lib/calc/inheritance-gift-filing-deadline";
+import { inheritanceFilingAddressOf } from "@/lib/calc/inheritance-gift-filing-deadline";
+import {
+  LATE_FILING_NOTIFIED_DESCRIPTION,
+  LATE_FILING_PAYMENT_REQUIRED_NOTICE,
+  LATE_FILING_REDUCTION_SUMMARY,
+  lateFilingReductionRequiresPayment,
+} from "@/lib/tax-engine/late-filing-reduction";
 
 function autoFillValue(raw: string, s: DeductionSuggestion): string {
   if (raw !== "") return raw;
@@ -73,6 +96,20 @@ function autoFillValue(raw: string, s: DeductionSuggestion): string {
 // ────────────────────────────────────────────────────
 // 빈 그룹 안내문 컴포넌트
 // ────────────────────────────────────────────────────
+
+/** 기한후신고 선택지의 일괄공제 안내 — 2020.1.1. 전 신고는 §21① 단서(엔진과 같은 술어) */
+function lateFilingLumpSumNote(lateFilingDate: string, deathDate: string): string {
+  if (isLumpSumFixedByLateFiling(lateFilingDate)) return "일괄공제 5억 고정 (§21① 단서)";
+  if (!lateFilingDate && deathDate && deathDate < LUMP_SUM_LATE_FILING_MAX_FROM)
+    return "2019년까지 신고하면 일괄공제 5억 고정";
+  return "일괄공제 max 적용 (단서 미해당)";
+}
+
+/** 일괄공제가 없는 사건의 안내 — 비거주자(§18 기초공제만)·배우자 단독상속(§21②). 해당 없으면 null */
+function noLumpSumNote(form: FormState): string | null {
+  if (form.decedentType === "non_resident") return "일괄공제 없음 (비거주자는 기초공제만)";
+  return isSpouseSoleHeir(form.heirs) ? "일괄공제 없음 (배우자 단독상속 §21②)" : null;
+}
 
 function EmptyGroupNotice() {
   return (
@@ -96,6 +133,20 @@ export function Step4({
   autos: Step4Autos;
 }) {
   const hasSpouse = form.heirs.some((h) => h.relation === "spouse");
+  const articles = inheritanceDeductionArticles(form.deathDate);
+  const noLumpSum = noLumpSumNote(form);
+  /** 2027.7.1. 이후 상속의 거주자 — 가업상속공제 칸 대신 차단 고지 */
+  const familyBusinessAmended =
+    familyBusinessAmendedEra(form.deathDate) && form.decedentType !== "non_resident";
+  /** 고지 문구는 실제 차단 술어(⑧·⑫·진행 게이트)를 따른다 — 금액·요건 입력이 없으면 막히지 않는다 */
+  const familyBusinessBlocked = familyBusinessAmendedClaim(form.deathDate, form.decedentType, {
+    familyBusinessDirectAmount: parseAmount(form.familyBusinessDirectAmount),
+    familyBusinessValue: parseAmount(form.familyBusinessValue),
+    familyBusiness: form.familyBusiness,
+  });
+  /** 자동값과 다른 금액을 직접 넣었으면 자동값의 가정 안내는 계산과 상관없다 */
+  const spouseTypedOther =
+    form.spouseActualAmount !== "" && parseAmount(form.spouseActualAmount) !== autos.spouse.value;
 
   /** 영농 요건 입력이 보는 자산 — 재산 카드 + 주식 카드 (autoAllItems 와 같은 모집단) */
   const farmingAllItems = useMemo(
@@ -108,12 +159,12 @@ export function Step4({
   const autoDetected = useMemo(
     () => ({
       spouse: hasSpouse,
-      financial: autos.netFin.isApplicable,
+      financial: autos.netFin.value > 0,
       cohabit: autos.cohabit.isApplicable,
       farming: autos.farming.isApplicable,
     }),
      
-    [hasSpouse, autos.netFin.isApplicable, autos.cohabit.isApplicable, autos.farming.isApplicable],
+    [hasSpouse, autos.netFin.value, autos.cohabit.isApplicable, autos.farming.isApplicable],
   );
 
   // ── isManualItemActive 파생 ──
@@ -126,7 +177,7 @@ export function Step4({
       disasterAdjust: isManualItemActive(form, "disasterAdjust"),
       casualtyLoss: isManualItemActive(form, "casualtyLoss"),
       appraisalFee: isManualItemActive(form, "appraisalFee") && isAppraisalFeeChipVisible(form, form.deathDate),
-      foreignTax: isManualItemActive(form, "foreignTax"),
+      foreignTax: isManualItemActive(form, "foreignTax") && isForeignTaxChipVisible(form, form.decedentType),
       shortTermReinherit: isManualItemActive(form, "shortTermReinherit"),
     }),
      
@@ -143,6 +194,7 @@ export function Step4({
       form.netFinancialAssets,
       form.cohabitHouseStdPrice,
       form.cohabitDirectAmount,
+      form.cohabitLeaseDeposit,
       form.ancillaryLandArea,
       form.farmingAssetValue,
       form.familyBusinessValue,
@@ -156,12 +208,14 @@ export function Step4({
       form.disasterLossDeduction,
       form.appraisalRealEstateFee,
       form.appraisalUnlistedFee,
+      ...(form.appraisalUnlistedMoreFees ?? []),
       form.appraisalTangibleFee,
     ].some(has) || form.casualtyLossEnabled;
   const groupCreditData =
     form.isUnfiled ||
     !form.isFiledOnTime ||
     form.shortTermReinheritAssets.length > 0 ||
+    form.shortTermReinheritExtraPriors.length > 0 ||
     [
       form.foreignTaxPaid,
       form.foreignInheritanceTaxBase,
@@ -170,6 +224,7 @@ export function Step4({
       form.shortTermReinheritAssetValue,
       form.shortTermReinheritPriorEstateValue,
       form.shortTermReinheritPriorTaxEquivalent,
+      form.shortTermReinheritPriorTaxableValue,
       form.shortTermReinheritYears,
     ].some(has);
   const groupPaymentData =
@@ -229,6 +284,7 @@ export function Step4({
         set={set}
         autoDetected={autoDetected}
         legateeAutoAmount={autos.legatee.value}
+        heirWaiverAutoAmount={autos.heirWaiver}
         onAutoChipClick={() => {
           // 자동 항목 칩 클릭 → 그룹 A(deduction) 펼침
           // ★ onClick 핸들러 내 직접 set — useEffect 미러링 금지
@@ -278,11 +334,11 @@ export function Step4({
                   label="배우자 실제 상속액 (§19 · 최소 5억·최대 30억)"
                   value={autoFillValue(form.spouseActualAmount, autos.spouse)}
                   onChange={(v) => set({ spouseActualAmount: v })}
-                  hint="협의분할 입력 시 배우자 배분액에서 자동 도출. 실제 상속액이 법정상속분보다 적을 때만 직접 입력."
+                  hint="비우면 협의분할에서 배우자가 받은 재산 − 맡은 공과금·채무 − 비과세로 계산합니다. 받은 사람을 고르지 않은 것은 법정상속분으로 나눕니다(추정상속재산·사전증여 제외)."
                 />
                 <LawArticleModal legalBasis="상속세및증여세법 §19" label="§19 배우자 상속공제" />
                 <AutoSuggestBadge
-                  suggestion={autos.spouse}
+                  suggestion={spouseTypedOther ? { ...autos.spouse, notes: undefined } : autos.spouse}
                   currentValue={form.spouseActualAmount}
                   onApply={(v) => set({ spouseActualAmount: v })}
                   label="배우자 실제 상속액"
@@ -300,62 +356,65 @@ export function Step4({
                 />
                 <LawArticleModal legalBasis="상속세및증여세법 §22" label="§22 금융재산 상속공제" />
                 <AutoSuggestBadge
-                  suggestion={autos.netFin}
+                  suggestion={
+                    isTypedNetFinancialOther(form.netFinancialAssets, autos.netFin.value)
+                      ? { ...autos.netFin, notes: undefined }
+                      : autos.netFin
+                  }
                   currentValue={form.netFinancialAssets}
                   onApply={(v) => set({ netFinancialAssets: v })}
                   label="순 금융재산"
+                  // 비거주자는 §22·§18의3 공제가 없어 「계산에 전달됩니다」를 알릴 것이 없다
+                  warnWhenNoSource={form.decedentType !== "non_resident"}
                 />
             </div>
 
             {/* 동거주택 §23의2 — 항상 노출 */}
-            <>
-              <div className="space-y-2">
-                <CurrencyInput
-                  label="상속주택가액 (§23의2 · 공제 최대 6억)"
-                  value={autoFillValue(form.cohabitHouseStdPrice, autos.cohabit)}
-                  onChange={(v) => set({ cohabitHouseStdPrice: v })}
-                  hint="자산 카드에서 주택을 '동거주택'으로 체크하면 그 주택의 상속재산 평가액(시가 → 기준시가 순)이 자동 도출됩니다. 공시가 100%(2020.1.1.~)·이전 80%, 담보채무 차감."
-                  placeholder="자산 카드 동거주택 체크 또는 직접 입력"
-                />
-                <LawArticleModal legalBasis="상속세및증여세법 §23의2" label="§23의2 동거주택 상속공제" />
-                <AutoSuggestBadge
-                  suggestion={autos.cohabit}
-                  currentValue={form.cohabitHouseStdPrice}
-                  onApply={(v) => set({ cohabitHouseStdPrice: v })}
-                  label="상속주택가액"
-                />
-              </div>
-              <CurrencyInput
-                label="동거주택공제 직접 입력 (공제 최대 6억)"
-                value={form.cohabitDirectAmount}
-                onChange={(v) => set({ cohabitDirectAmount: v })}
-                hint="요건 판정 생략 모드 — 입력값 그대로 적용. 상속주택가액 입력보다 우선."
-              />
-              {/* G4 §23의2① 주택부수토지 면적한도 차감 */}
-              <CohabitAncillaryLandBlock
-                ancillaryLandArea={form.ancillaryLandArea}
-                buildingFootprintArea={form.buildingFootprintArea}
-                ancillaryLandRegion={form.ancillaryLandRegion}
-                ancillaryLandStdPrice={form.ancillaryLandStdPrice}
-                onChange={(patch) => set(patch)}
-              />
-            </>
+            <CohabitDeductionFields form={form} set={set} auto={autos.cohabit} />
 
             {/* 영농 §18의3 — 항상 노출 */}
             <div className="space-y-2">
               <CurrencyInput
-                label="영농상속재산가액 (§18의3 · 공제 최대 30억)"
+                label={`영농상속재산가액 (${shortArticle(articles.farming)} · 공제 최대 ${formatFarmingLimit(form.deathDate)})`}
                 value={autoFillValue(form.farmingAssetValue, autos.farming)}
                 onChange={(v) => set({ farmingAssetValue: v })}
                 hint="자산 카드에서 농지·초지·어선 등으로 분류하면 자동 도출(시행령 §16⑤)."
               />
-              <LawArticleModal legalBasis="상속세및증여세법 §18의3" label="§18의3 영농상속공제" />
+              <LawArticleModal legalBasis={articleModalBasis(articles.farming)} label={`${shortArticle(articles.farming)} 영농상속공제`} />
               <AutoSuggestBadge
                 suggestion={autos.farming}
                 currentValue={form.farmingAssetValue}
                 onApply={(v) => set({ farmingAssetValue: v })}
                 label="영농상속재산가액"
+                warnWhenNoSource={form.decedentType !== "non_resident"}
               />
+              {/* 넣을 자산이 0건이면 제안 배지가 없다 — 빠진 사유는 여기서 보인다 */}
+              {!autos.farming.isApplicable && autos.farming.notes && (
+                <ul data-testid="farming-excluded-notes" className="text-micro text-amber-700 dark:text-amber-300 space-y-0.5">
+                  {autos.farming.notes.map((n) => (
+                    <li key={n}>{n}</li>
+                  ))}
+                </ul>
+              )}
+              {/* 2016.2.5. 전 + 분류 자산의 평가액 합계를 넘는 금액 — 누가 받았는지 알 수 없어 확인해야 공제한다(엔진과 같은 술어) */}
+              {form.decedentType !== "non_resident" &&
+                needsFarmingWholeReceiptConfirm(
+                  farmingAllItems,
+                  form.farming?.type,
+                  form.deathDate,
+                  // 요청에 싣는 값과 같다 — 칸을 비우면 자동값
+                  form.farmingAssetValue === "" ? autos.farming.value : parseAmount(form.farmingAssetValue),
+                ) && (
+                  <div data-testid="farming-whole-receipt-confirm">
+                    <ToggleCard
+                      tone="amber"
+                      title="영농상속재산 전부를 영농에 종사하는 상속인이 받았습니다"
+                      description="2016.2.5. 전 상속의 요건입니다(구 상증령 §16①, 법인 영농 주식은 1명). 영농상속재산가액이 공제 요건을 갖춘 영농 분류 재산의 평가액 합계보다 커서 확인이 필요합니다. 끄면 공제 0원."
+                      checked={form.farmingWholeReceiptConfirmed ?? false}
+                      onCheckedChange={(v) => set({ farmingWholeReceiptConfirmed: v })}
+                    />
+                  </div>
+                )}
               {/* 요건 입력(§18의3 + 시행령 §16) — 2026-09-11 배선 복구.
                   왜 사라져 있었는지는 FarmingEligibilitySection 파일 상단에 있다. */}
               <FarmingEligibilitySection
@@ -376,59 +435,37 @@ export function Step4({
               <div className="space-y-3 border-t border-amber-100 dark:border-amber-900 pt-3">
                 <div className="flex flex-wrap items-center gap-2">
                   <h4 className="text-sm font-semibold text-amber-800 dark:text-amber-200">
-                    가업상속공제 (§18의2)
+                    가업상속공제 ({shortArticle(articles.familyBusiness)})
                   </h4>
-                  <LawArticleModal legalBasis="상속세및증여세법 §18의2" label="§18의2" />
+                  <LawArticleModal legalBasis={articleModalBasis(articles.familyBusiness)} label={shortArticle(articles.familyBusiness)} />
                 </div>
 
-                <FamilyBusinessEligibilitySection
-                  familyBusiness={form.familyBusiness}
-                  onChange={(v) => set({ familyBusiness: v })}
-                  deathDate={form.deathDate}
-                  heirs={form.heirs}
-                  mainBusinessValue={parseAmount(form.familyBusinessValue)}
-                />
+                {familyBusinessAmended ? (
+                  // 개정 §18의2 미반영 — 종전 한도의 미리보기·금액 칸을 내지 않는다. 입력값은 지우지 않는다(항목을 끄면 보내지 않는다)
+                  <div data-testid="family-business-amended-block">
+                    <ToneCard tone="rose">
+                      <p className="text-xs">
+                        {familyBusinessBlocked ? FAMILY_BUSINESS_AMENDED_MESSAGE : FAMILY_BUSINESS_AMENDED_UNFILLED_MESSAGE}
+                      </p>
+                    </ToneCard>
+                  </div>
+                ) : (
+                  <>
+                    <FamilyBusinessEligibilitySection
+                      familyBusiness={form.familyBusiness}
+                      onChange={(v) => set({ familyBusiness: v })}
+                      deathDate={form.deathDate}
+                      foreignAddressHeir={inheritanceFilingAddressOf(form).foreignAddressHeir}
+                      heirs={form.heirs}
+                      estateItems={farmingAllItems}
+                      decedentType={form.decedentType}
+                      usesDirectAmount={parseAmount(form.familyBusinessDirectAmount) > 0}
+                      manualBusinessValue={parseAmount(form.familyBusinessValue) || undefined}
+                    />
 
-                <div className="space-y-2">
-                  <CurrencyInput
-                    label="가업상속재산가액 (요건 미입력 시 직접 입력)"
-                    value={form.familyBusinessValue}
-                    onChange={(v) => set({ familyBusinessValue: v })}
-                    hint="요건 판정 모드 미사용 시 가업재산가액 직접 입력 — 중소·중견기업 가업 (최대 600억)"
-                  />
-                  {parseAmount(form.familyBusinessValue) > 0 && !form.familyBusiness && (
-                    <div className="space-y-1">
-                      <label className="block text-xs font-medium text-gray-600 dark:text-gray-400">
-                        가업 영위 기간 (년) — 요건 미입력 방식
-                      </label>
-                      <input
-                        type="text"
-                        inputMode="numeric"
-                        value={form.familyBusinessYears}
-                        onChange={(e) =>
-                          set({ familyBusinessYears: e.target.value.replace(/\D/g, "") })
-                        }
-                        placeholder="영위 기간 입력 (년)"
-                        className="w-32 rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      />
-                    </div>
-                  )}
-                </div>
-
-                <div className="rounded-md border border-violet-200 bg-violet-50/60 dark:bg-violet-950/20 dark:border-violet-800 p-3 space-y-2">
-                  <p className="text-xs font-semibold text-violet-800 dark:text-violet-200">
-                    직접 입력 모드
-                  </p>
-                  <p className="text-micro text-violet-700 dark:text-violet-300">
-                    요건 판정 생략 — 입력값 그대로 적용 (한도 600억 유지). 위 가업재산가액 입력보다 우선.
-                  </p>
-                  <CurrencyInput
-                    label="가업상속공제 직접 입력액 (원)"
-                    value={form.familyBusinessDirectAmount}
-                    onChange={(v) => set({ familyBusinessDirectAmount: v })}
-                    hint="법정 요건 생략 — 직접 확인하고 입력하는 경우만 사용"
-                  />
-                </div>
+                    <FamilyBusinessDirectInputs form={form} set={set} />
+                  </>
+                )}
               </div>
             )}
           </>
@@ -457,7 +494,7 @@ export function Step4({
                 label="상속외자 유증 금액 (§19·§24 분자 차감)"
                 value={form.legateeAmountNonHeir}
                 onChange={(v) => set({ legateeAmountNonHeir: v })}
-                hint="상속인이 아닌 자(수유자 손자녀·기타)에게 유증한 재산가액"
+                hint="상속인이 아닌 사람이 유증받은 재산에서 그 사람이 맡은 채무·공과금과 비과세·불산입 재산을 뺀 금액. 비우면 협의분할에서 자동 계산합니다"
               />
             )}
 
@@ -467,7 +504,7 @@ export function Step4({
                 label="상속포기 후순위 상속 금액 (§24 2호 분자 차감)"
                 value={form.heirWaiverAmount}
                 onChange={(v) => set({ heirWaiverAmount: v })}
-                hint="선순위 상속인의 상속포기로 다음 순위 상속인이 상속받은 재산가액. 대습상속(선순위 사망·결격)은 제외 — 상속포기 시에만 입력"
+                hint="앞 순위의 상속포기로 다음 순위가 상속받은 재산가액(대습상속 제외). 비우면 1단계 「상속포기」로 자동 계산합니다. 손자녀가 받았으면 1단계에 수유자로 넣고 「세대생략 할증 대상」을 켜세요"
               />
             )}
 
@@ -477,7 +514,7 @@ export function Step4({
                 label="사전증여 증여재산공제 합계 (§24 분자 차감)"
                 value={form.priorGiftDeductionTotal}
                 onChange={(v) => set({ priorGiftDeductionTotal: v })}
-                hint={`사전증여마다 그 증여일의 한도로 적용받은 증여재산공제의 합. 창업자금·가업승계 특례 증여에서 공제한 금액은 넣지 않습니다 — 특례 증여는 §24 3호에서 가산한 증여재산으로 보지 않아 가액과 공제가 함께 빠집니다(${specialAggregationCitation(form.deathDate)}). ${PRIOR_GIFT_DEDUCTION_TOTAL_DISASTER_HINT}`}
+                hint={`사전증여마다 그 증여일의 한도로 적용받은 증여재산공제의 합. 창업자금·가업승계 특례 증여에서 공제한 금액은 넣지 않습니다 — 특례 증여는 §24 3호에서 가산한 증여재산으로 보지 않아 가액과 공제가 함께 빠집니다(${specialAggregationCitation(form.deathDate)}). 감정평가수수료 공제액은 넣지 않습니다(증여재산공제가 아닙니다). ${PRIOR_GIFT_DEDUCTION_TOTAL_DISASTER_HINT}`}
               />
             )}
 
@@ -561,11 +598,17 @@ export function Step4({
                 ...(v !== "on_time"
                   ? {
                       isUnderReported: false,
+                      reportedTaxBase: "",
                       originalFiledTax: "",
                       underReportExclusion: "" as const,
+                      underReportExclusionAmount: "",
+                      amendedFilingDate: "",
+                      amendmentNotified: false,
                       // 🔴 B2 — 과소신고 전용 두 칸도 함께 비운다(화면에서 사라진 값 = 대상 밖)
                       fraudulentPortion: "",
                       corporateAdjustmentByFraud: false,
+                      // §47의4③6호는 정기신고에서만 성립한다 — 토글이 함께 사라진다
+                      paidOnTimeThenRevalued: false,
                     }
                   : {}),
               };
@@ -578,19 +621,21 @@ export function Step4({
                 value: "on_time",
                 label: "법정기한 내 신고 (정기신고)",
                 description:
-                  "상속개시일이 속하는 달의 말일부터 6개월 이내 신고 (§67① — 비거주자 9개월 §67④) — 신고세액공제 3% 적용 · 일괄공제는 「기초공제 + 인적공제」와 5억원 중 큰 금액",
+                  `상속개시일이 속하는 달의 말일부터 6개월 이내 신고 (§67① — 피상속인이 비거주자이거나 ${foreignAddressHeirCondition(form.deathDate)} 9개월 §67④) — 신고세액공제${form.deathDate ? ` ${filingCreditPercent(form.deathDate)}%` : ""} 적용 · ${noLumpSum ?? "일괄공제는 「기초공제 + 인적공제」와 5억원 중 큰 금액"}`,
               },
               {
                 value: "late",
                 label: "기한후신고 (국세기본법 §45의3)",
+                lawRefs: [{ label: "§45의3", legalBasis: "국세기본법 §45의3" }, { label: "§47의2①", legalBasis: "국세기본법 §47의2①" }, { label: "§48②", legalBasis: "국세기본법 §48②" }],
                 description:
-                  "법정기한 경과 후 신고 — 신고세액공제 미적용 · 일괄공제 max 적용 (단서 미해당) · 무신고가산세 20% (국세기본법 §47의2①2호), 신고 시기에 따라 §48②2호 감면(2020.1.1. 이후 신고분 1개월 50% · 3개월 30% · 6개월 20% · 그 전 신고분은 종전 표)",
+                  `법정기한 경과 후 신고 — 신고세액공제 미적용 · ${noLumpSum ?? lateFilingLumpSumNote(form.lateFilingDate, form.deathDate)} · 무신고가산세 20% (국세기본법 §47의2①2호), ${LATE_FILING_REDUCTION_SUMMARY}`,
               },
               {
                 value: "none",
                 label: "무신고",
+                lawRefs: [{ label: "§21①", legalBasis: "상속세및증여세법 §21①" }, { label: "§47의2①", legalBasis: "국세기본법 §47의2①" }, { label: "§48②", legalBasis: "국세기본법 §48②" }],
                 description:
-                  "정기·기한후신고 모두 없음 — 신고세액공제 미적용 · 일괄공제 5억 고정 (§21① 단서) · 무신고가산세 20% (국세기본법 §47의2①2호). 기한후신고가 아니므로 §48②2호 감면 대상이 아닙니다.",
+                  `정기·기한후신고 모두 없음 — 신고세액공제 미적용 · ${noLumpSum ?? "일괄공제 5억 고정 (§21① 단서)"} · 무신고가산세 20% (국세기본법 §47의2①2호). 기한후신고가 아니므로 §48②2호 감면 대상이 아닙니다.`,
               },
             ]}
           />
@@ -600,7 +645,8 @@ export function Step4({
             <div className="space-y-2">
               <FieldCard
                 label="기한후신고일"
-                hint="법정신고기한(상속개시일이 속한 달의 말일 + 6개월, 비거주자 9개월)이 지난 후 언제 신고했는지 — 감면율이 갈립니다"
+                hint={`법정신고기한(상속개시일이 속한 달의 말일 + 6개월, 피상속인이 비거주자이거나 ${foreignAddressHeirCondition(form.deathDate)} 9개월)이 지난 후 언제 신고했는지 — 감면율이 갈립니다`}
+                warning={lateFilingReductionRequiresPayment(form.lateFilingDate) && LATE_FILING_PAYMENT_REQUIRED_NOTICE}
               >
                 <DateInput
                   value={form.lateFilingDate}
@@ -611,72 +657,16 @@ export function Step4({
                 tone="rose"
                 variant="chip"
                 title="결정할 것을 미리 알고 신고"
-                description="관할 세무서가 결정할 것을 미리 알고 기한후신고서를 제출한 경우 §48②2호 감면이 배제됩니다"
+                description={LATE_FILING_NOTIFIED_DESCRIPTION}
                 checked={form.priorAssessmentNotified}
                 onCheckedChange={(v) => set({ priorAssessmentNotified: v })}
               />
             </div>
           )}
 
-          {/* ── 정기신고 — 과소신고(§47의3) 축 ──────────────────────── */}
+          {/* ── 정기신고 — 과소신고(§69 신고분 · §47의3) 축 ──────────────────────── */}
           {resolveInheritanceFilingStatus(form) === "on_time" && (
-            <ToggleCard
-              tone="rose"
-              title="과소신고 (국세기본법 §47의3)"
-              description="신고는 했으나 납부할 세액을 적게 신고한 경우 — 과소신고납부세액의 10%"
-              checked={form.isUnderReported}
-              onCheckedChange={(v) =>
-                set({
-                  isUnderReported: v,
-                  ...(!v
-                    ? {
-                        originalFiledTax: "",
-                        underReportExclusion: "" as const,
-                        fraudulentPortion: "",
-                        corporateAdjustmentByFraud: false,
-                      }
-                    : {}),
-                })
-              }
-            >
-              <div className="space-y-2">
-                <CurrencyInput
-                  label="당초 신고세액"
-                  value={form.originalFiledTax}
-                  onChange={(v) => set({ originalFiledTax: v })}
-                  hint="최초 신고한 납부세액(문화유산 등 징수유예세액을 뺀 금액) — 「과소신고한 납부세액」은 결정세액에서 징수유예세액(상증법 §70①1호)을 빼고 영리법인 면제분 납부세액(별지9호 ㊱)을 더한 뒤 이 금액을 뺀 값입니다 (국세기본법 §47의3①)"
-                />
-                <FieldCard
-                  label="적용제외 사유 (국세기본법 §47의3④1호)"
-                  hint="상속·증여에만 있는 제외 사유입니다. 해당하면 과소신고가산세를 적용하지 않습니다."
-                >
-                  <select
-                    value={form.underReportExclusion}
-                    onChange={(e) =>
-                      set({
-                        underReportExclusion: e.target
-                          .value as FormState["underReportExclusion"],
-                      })
-                    }
-                    className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    <option value="">해당 없음</option>
-                    <option value="ownership_dispute">
-                      가. 소유권 소송 등으로 상속재산이 확정되지 않았던 경우
-                    </option>
-                    <option value="deduction_error">
-                      나. 상증법 §18~§24·§53·§53의2·§54 공제 적용 착오
-                    </option>
-                    <option value="supplementary_valuation">
-                      다. 상증법 §60②③·§66 보충적 평가액으로 과세표준 결정
-                    </option>
-                    <option value="corporate_adjustment">
-                      라. 법인세 경정에 따른 §45의3~§45의5 증여의제이익 변경
-                    </option>
-                  </select>
-                </FieldCard>
-              </div>
-            </ToggleCard>
+            <UnderReportedFilingFields form={form} set={set} />
           )}
 
           {/*
@@ -713,46 +703,7 @@ export function Step4({
 
         {/* 외국납부세액공제 §29 — 수동 항목 */}
         {manualActive.foreignTax && (
-          <div className="rounded-lg border border-violet-200 bg-violet-50/40 p-3 space-y-3 dark:bg-violet-950/40">
-            <div className="flex flex-wrap items-center gap-2">
-              <p className="text-xs font-semibold text-violet-700 dark:text-violet-300">외국납부세액공제 (§29)</p>
-              <LawArticleModal legalBasis="상속세및증여세법 §29" label="§29" />
-            </div>
-            <p className="text-xs text-gray-600 dark:text-gray-400">
-              해외 소재 상속재산에 외국 법령에 따라 부과된 상속세를 공제합니다. 한도는 산출세액 ×{" "}
-              <Frac top="국외 상속재산 과세표준" bottom="상속세 과세표준" />
-              으로 계산됩니다 (상증령 §21①).
-            </p>
-            {isBeforeForeignCreditTaxBaseRatio(form.deathDate) && (
-              <ToneCard tone="amber" className="py-2">
-                <p data-testid="foreign-credit-pre-1997-notice" className="text-xs">
-                  {FOREIGN_CREDIT_PRE_TAX_BASE_RATIO_NOTICE}
-                </p>
-              </ToneCard>
-            )}
-            <FieldCard
-              label="외국에서 납부한 상속세액"
-              hint="외국 법령에 따라 부과된 상속세액 (한도 비교 대상)."
-            >
-              <CurrencyInput
-                label="외국에서 납부한 상속세액"
-                hideLabel
-                value={form.foreignTaxPaid}
-                onChange={(v) => set({ foreignTaxPaid: v })}
-              />
-            </FieldCard>
-            <FieldCard
-              label="국외 상속재산 과세표준"
-              hint="외국에서 상속세가 부과된 상속재산의 과세표준 (한도식 분자) — 해당 외국의 법령에 따른 상속세 과세표준(상증령 §21① 괄호)이며, 국내 상속공제를 뺀 값이 아닙니다. 미입력 시 외국납부세액공제가 적용되지 않습니다. 전체 상속세 과세표준(분모)은 자동 계산됩니다."
-            >
-              <CurrencyInput
-                label="국외 상속재산 과세표준"
-                hideLabel
-                value={form.foreignInheritanceTaxBase}
-                onChange={(v) => set({ foreignInheritanceTaxBase: v })}
-              />
-            </FieldCard>
-          </div>
+          <ForeignTaxCreditSection form={form} set={set} />
         )}
 
         {/* 단기재상속공제 §30 — 수동 항목 */}
@@ -763,7 +714,9 @@ export function Step4({
         {/* 수동 항목 모두 미체크 시 안내 */}
         {groupCManualVisibleCount === 0 && (
           <p className="text-caption text-gray-600 dark:text-gray-400">
-            외국납부세액공제·단기재상속공제가 해당하면 위 체크리스트에서 선택하세요.
+            {isForeignTaxChipVisible(form, form.decedentType)
+              ? "외국납부세액공제·단기재상속공제가 해당하면 위 체크리스트에서 선택하세요."
+              : "단기재상속공제가 해당하면 위 체크리스트에서 선택하세요. 외국납부세액공제는 거주자가 사망한 경우에만 적용합니다(상증법 §29)."}
           </p>
         )}
       </Step4DeductionGroup>

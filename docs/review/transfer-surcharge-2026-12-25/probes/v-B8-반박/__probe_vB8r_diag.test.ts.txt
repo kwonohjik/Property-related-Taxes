@@ -1,0 +1,18 @@
+import { it, vi, beforeEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>();
+  return { ...actual, preloadTaxRates: vi.fn() };
+});
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { house, row } from "./__probe_vB8r_lib";
+import { runSingle } from "./calc/_helpers/single-multi-route-parity";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+it("diag", async () => {
+  const f = house("P", "2012-03-02", "2021-04-15", "1200000000", "700000000", [row("Q", "2011-05-06"), row("R", "2013-07-08"), row("S", "2010-09-10")]);
+  const r = await runSingle(f);
+  const b = r.body as any;
+  console.log(JSON.stringify({ houses: b.houses, sellingHouseId: b.sellingHouseId, cnt: b.householdHousingCount, reg: b.isRegulatedArea, rc: b.regionCode }, null, 0));
+  const x = r.r as any;
+  console.log(JSON.stringify({ ev: x.multiHouseSurchargeEvaluation ?? x.multiHouseSurchargeDetail, st: x.surchargeType, warnings: x.warnings }).slice(0, 3000));
+});

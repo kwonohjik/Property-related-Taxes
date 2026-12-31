@@ -1,0 +1,30 @@
+import { it, vi, expect } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => { const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>(); return { ...actual, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => actual.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true), RATE_LIMIT_BYPASS_HEADER: "x-b" }));
+import { NextRequest } from "next/server";
+import { POST as MULTI } from "@/app/api/calc/transfer/multi/route";
+import { callMultiTransferTaxAPI } from "@/lib/calc/multi-transfer-tax-api";
+import { form, ids, out, prog, type Answer, type J } from "./__probe_N1_lib";
+const best = (parts: [number, number][]) => Math.min(...parts.map((_, k) => parts.reduce((s, [g, a], i) => s + prog(g - (i === k ? 2_500_000 : 0), a), 0)));
+it("다건 차손 통산 — 완화 답이 섞인 경우", async () => {
+  const o: J = {};
+  vi.stubGlobal("fetch", vi.fn(async (_u: string, init?: RequestInit) => MULTI(new NextRequest("http://localhost/api/calc/transfer/multi", { method: "POST", headers: { "Content-Type": "application/json" }, body: String(init?.body) }))));
+  const run = async (year: number, list: [number, Answer, string?][], others = 1) => {
+    const props = list.map(([gain, a, filed], i) => ({ propertyId: `P${i}`, propertyLabel: `P${i}`, completionPercent: 100, form: form([a], { transferDate: `${year}-${year === 2026 ? "0" + (6 + i) : "0" + (2 + i)}-15`, filedFrom2027: filed ?? "", contractTotalPrice: String(800_000_000 + gain) }, { actualSalePrice: String(800_000_000 + gain), fixedAcquisitionPrice: "800000000" }, others) })) as J[];
+    const r = (await callMultiTransferTaxAPI({ taxYear: year, annualBasicDeductionUsed: "0", basicDeductionAllocation: "MAX_BENEFIT", amendmentMode: false, properties: props } as J, props)) as J;
+    return { calc: r.calculatedTax, g: r.calculatedTaxByGroups, gen: r.calculatedTaxByGeneral, comp: r.comparedTaxApplied, loc: r.localIncomeTax, off: r.properties.map((p: J) => [p.income, p.lossOffsetFromSameGroup, p.lossOffsetFromOtherGroup]), ref: r.surchargeReliefReference, ids: ids(r), w: (r.warnings ?? []).filter((x: string) => /2027|가산율/.test(x)).map((x: string) => x.slice(0, 260)) };
+  };
+  const M = 1_000_000;
+  const L = async (name: string, exp: number, p: Promise<J>) => { const r = await p; o[name] = { exp, ok: r.calc === exp, ...r }; };
+  await L("2027 yes -100 · yes 400 · no 500", best([[300 * M, .05], [500 * M, .2]]), run(2027, [[-100 * M, "yes"], [400 * M, "yes"], [500 * M, "no"]]));
+  await L("2027 no -100 · yes 400 · no 500", best([[400 * M, .05], [400 * M, .2]]), run(2027, [[-100 * M, "no"], [400 * M, "yes"], [500 * M, "no"]]));
+  await L("2027 yes -100 · no 500", best([[400 * M, .2]]), run(2027, [[-100 * M, "yes"], [500 * M, "no"]]));
+  await L("2027 yes -500 · yes 400 · no 500 (잔여 100은 다른 세율로)", best([[400 * M, .2]]), run(2027, [[-500 * M, "yes"], [400 * M, "yes"], [500 * M, "no"]]));
+  await L("2028 yes -100 · yes 400 · no 500", best([[300 * M, .1], [500 * M, .2]]), run(2028, [[-100 * M, "yes"], [400 * M, "yes"], [500 * M, "no"]]));
+  await L("2027 3주택 yes -100 · yes 400 · no 500", best([[300 * M, .1], [500 * M, .3]]), run(2027, [[-100 * M, "yes"], [400 * M, "yes"], [500 * M, "no"]], 2));
+  await L("2027 모름 -100 · 모름 400 · no 500 (병기=yes)", best([[800 * M, .2]]), run(2027, [[-100 * M, ""], [400 * M, ""], [500 * M, "no"]]));
+  await L("2026 신고시기 yes/no 혼재", best([[400 * M, .05], [500 * M, .2]]), run(2026, [[400 * M, "yes", "yes"], [500 * M, "yes", "no"]]));
+  await L("2026 신고시기 yes/모름", best([[400 * M, .05], [500 * M, .2]]), run(2026, [[400 * M, "yes", "yes"], [500 * M, "yes", ""]]));
+  await L("2026 신고시기 모두 yes", best([[900 * M, .05]]), run(2026, [[400 * M, "yes", "yes"], [500 * M, "yes", "yes"]]));
+  vi.unstubAllGlobals(); out("loss", o); expect(1).toBe(1);
+}, 60000);

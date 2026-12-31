@@ -39,6 +39,8 @@ export interface SelfBuiltHousingInput {
 
 /** 결과 echo — `selfBuiltHousingPenalty`. 이 축이 가산세 base 를 정했을 때만 실린다(표시부는 값을 재계산하지 않고 읽는다). */
 export interface SelfBuiltHousingPenaltyEcho {
+  /** 「건물(토지 제외)」(부수토지를 함께 양도 — 기준시가 = 토지분 + 건물분)일 때만 `"building"`. 일체 주택이면 키가 없다(표시 문구가 갈린다) */
+  propertyKind?: "building";
   buildingType: "new";
   /** 신축일(YYYY-MM-DD) */
   constructionDate: string;
@@ -67,8 +69,10 @@ export interface SelfBuiltHousingPenaltyEcho {
       kind: "expropriation" | "auction";
       /** 특례 전 양도 당시 주택공시가격 H_T */
       standardHousing: number;
-      /** 1호 compensation·basis / 2호 auction — 비교한 후보 */
+      /** 1호 compensation·basis / 2호 auction — 비교한 후보(총액). 「건물(토지 제외)」 1호는 비어 있고 `landPerSqm` 이 대신한다 */
       candidates: { compensation?: number; basis?: number; auction?: number };
+      /** 「건물(토지 제외)」 × 1호 — 토지분만 낮추는 ㎡당 후보와 적용값(원/㎡). 건물분은 줄이지 않는다(V-16) */
+      landPerSqm?: { standard: number; compensation: number; basis: number; chosen: number };
     };
   };
   /** 환산 — base = multiplicand × numerator ÷ denominator */

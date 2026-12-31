@@ -12,6 +12,7 @@
 import type { VerificationRule } from "./verifier-types";
 import { TRANSFER_ADDITIONS } from "./manifest/additions-transfer";
 import { TRANSFER_DECREE_ADDITIONS } from "./manifest/additions-transfer-decree";
+import { TRANSFER_DECREE_OVERSEAS_ADDITIONS } from "./manifest/additions-transfer-decree-overseas";
 import { TRANSFER_DECREE_UNSOLD98_ADDITIONS } from "./manifest/additions-transfer-decree-unsold98";
 import { TRANSFER_GIFT_RESALE_101_ADDITIONS } from "./manifest/additions-transfer-gift-resale-101";
 import { TRANSFER_RELATED_PRICE_ADDITIONS } from "./manifest/additions-transfer-related-price";
@@ -27,12 +28,16 @@ import { TRANSFER_FARMLAND_REORG_ADDITIONS } from "./manifest/additions-transfer
 import { TRANSFER_INHERITANCE_INCIDENTAL_ADDITIONS } from "./manifest/additions-transfer-inheritance-incidental";
 import { INHERITANCE_ADDITIONS } from "./manifest/additions-inheritance";
 import { INHERITANCE_DECREE_ADDITIONS } from "./manifest/additions-inheritance-decree";
+import { INHERITANCE_POSTMGMT_ADDITIONS } from "./manifest/additions-inheritance-postmgmt";
 import { LOCAL_ADDITIONS } from "./manifest/additions-local";
 import { LOCAL_DECREE_ADDITIONS } from "./manifest/additions-local-decree";
 import { LOCAL_VETERAN_CALAMITY_ADDITIONS } from "./manifest/additions-local-veteran-calamity";
+import { LOCAL_MERGER_ADDITIONS } from "./manifest/additions-local-merger";
+import { LOCAL_HOUSE_LAND_ADDITIONS } from "./manifest/additions-local-house-land";
 import { LOCAL_RULE_ADDITIONS } from "./manifest/additions-local-rule";
 import { LOCAL_REGIONAL_HOUSING_ADDITIONS } from "./manifest/additions-local-regional-housing";
 import { LOCAL_BUSINESS_ADDITIONS } from "./manifest/additions-local-business";
+import { LOCAL_NON_REALTY_ADDITIONS } from "./manifest/additions-local-non-realty";
 import { COMPREHENSIVE_ADDITIONS } from "./manifest/additions-comprehensive";
 import { COMMON_ADDITIONS } from "./manifest/additions-common";
 
@@ -196,6 +201,45 @@ const BASE_MANIFEST: VerificationRule[] = [
     forbiddenKeywords: ["영농"],
   },
   {
+    id: "INH.FARMING_FAMILY_EXCLUSION",
+    citation: "상증법 §18의4",
+    keywords: ["동일한 상속재산에 대하여 동시에 적용하지 아니한다"],
+  },
+  // §18의2⑧ 괄호 — 조세포탈·회계부정 행위 기간(영농 §18의3에도 적용). 영농 사후관리 행위일 판정이 인용. MST 276123 본문(2026-12-26 확인).
+  {
+    id: "INH.FRAUD_ACT_WINDOW",
+    citation: "상증법 §18의2",
+    keywords: ["상속개시일 전 10년 이내 또는 상속개시일부터 5년 이내의 기간 중의 행위로 한정한다", "이하 제18조의3에서 같다"],
+    keywordMode: "ALL",
+  },
+  // 법률 제22150호(2026.12.22.) 공포본 — 시행(2027.1.1.·2027.7.1.) 전이라 announced. 키워드는 MST 292827 본문(2026-12-26 확인).
+  // 시행되면 basis·announcedMst를 지운다(2027.7.1.부터는 위 「600억」 규칙도 함께 고친다).
+  {
+    id: "INH.FAMILY_BUSINESS_AMENDMENT_2027",
+    citation: "상증법 §18의2",
+    basis: "announced",
+    announcedMst: "292827",
+    keywords: ["피상속인이 20년 이상 계속하여 경영하였을 것", "1,000억원", "상속개시일부터 10년"],
+    keywordMode: "ALL",
+  },
+  {
+    id: "INH.FAMILY_BUSINESS_CGT_CREDIT_AMENDMENT_2027",
+    citation: "상증법 §18의2⑩",
+    basis: "announced",
+    announcedMst: "292827",
+    keywords: ["「소득세법」 제17조제5항제2호 및 제97조의2제4항에 따라 납부하였거나 납부할 소득세"],
+    keywordMode: "ALL",
+  },
+  // 위 ⑩이 가리키는 조문 — 법률 제22151호 공포본(2027.1.1. 시행). 키워드는 MST 292829 본문(2026-12-26 확인). 시행되면 basis·announcedMst를 지운다.
+  {
+    id: "INH.FAMILY_BUSINESS_CGT_INCOME_TAX_17_5_2",
+    citation: "소득세법 §17 ⑤ 2호",
+    basis: "announced",
+    announcedMst: "292829",
+    keywords: ["적용된 주식 또는 출자지분의 경우: 제97조의2제4항에 따라 계산한 금액"],
+    keywordMode: "ALL",
+  },
+  {
     id: "INH.SPOUSE_DEDUCTION",
     citation: "상증법 §19",
     keywords: ["배우자", "30억원", "5억원", "배우자상속재산분할기한"],
@@ -348,6 +392,7 @@ export const VERIFICATION_MANIFEST: VerificationRule[] = [
   ...BASE_MANIFEST,
   ...TRANSFER_ADDITIONS,
   ...TRANSFER_DECREE_ADDITIONS,
+  ...TRANSFER_DECREE_OVERSEAS_ADDITIONS,
   ...TRANSFER_DECREE_SURCHARGE_ADDITIONS,
   ...TRANSFER_DECREE_NBL_HO_ADDITIONS,
   ...TRANSFER_DECREE_UNSOLD98_ADDITIONS,
@@ -363,12 +408,16 @@ export const VERIFICATION_MANIFEST: VerificationRule[] = [
   ...TRANSFER_INHERITANCE_INCIDENTAL_ADDITIONS,
   ...INHERITANCE_ADDITIONS,
   ...INHERITANCE_DECREE_ADDITIONS,
+  ...INHERITANCE_POSTMGMT_ADDITIONS,
   ...LOCAL_ADDITIONS,
   ...LOCAL_DECREE_ADDITIONS,
   ...LOCAL_VETERAN_CALAMITY_ADDITIONS,
+  ...LOCAL_MERGER_ADDITIONS,
+  ...LOCAL_HOUSE_LAND_ADDITIONS,
   ...LOCAL_RULE_ADDITIONS,
   ...LOCAL_REGIONAL_HOUSING_ADDITIONS,
   ...LOCAL_BUSINESS_ADDITIONS,
+  ...LOCAL_NON_REALTY_ADDITIONS,
   ...COMPREHENSIVE_ADDITIONS,
   ...COMMON_ADDITIONS,
 ];

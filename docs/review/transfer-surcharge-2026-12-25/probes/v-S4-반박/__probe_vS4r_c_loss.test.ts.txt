@@ -1,0 +1,21 @@
+import { it, vi, beforeEach, afterEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => ({ ...(await o<typeof import("@/lib/db/tax-rates")>()), preloadTaxRates: vi.fn() }));
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+afterEach(() => vi.unstubAllGlobals());
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { mk, row, land, multi, multiGate, log, reset, cs } from "./__probe_vS4r_lib3";
+const F = "c_loss.txt";
+const SP = "1171010100";
+const RS = () => [row("x", "2015-07-01", { regionCode: SP }), row("y", "2010-02-01", { regionCode: SP }), row("z", "2009-02-01", { regionCode: SP })];
+const A = (reg: boolean, td = "2018-03-20") => mk("s", "2013-04-10", td, "1100000000", "500000000", RS(), reg ? {} : { isRegulatedArea: false }, { regionCode: reg ? SP : "4711010100" });
+const LOSS = () => land("l", "2009-05-10", "2018-05-10", "400000000", "700000000", {}, { regionCode: "4711010100" });
+const SMALL = () => land("m", "2009-05-10", "2018-07-10", "300000000", "250000000", {}, { regionCode: "4711010100" });
+const C = () => mk("x", "2015-07-01", "2018-06-20", "900000000", "600000000", [row("y", "2010-02-01", { regionCode: SP }), row("z", "2009-02-01", { regionCode: SP })], {}, { regionCode: SP });
+it("G3-04 차손 통산", async () => {
+  reset(F);
+  for (const [l, forms] of [["시행 전 주택(송파·조정 표시) + 차손 토지 + 소액 토지 + 6월 중과 주택", [A(true), LOSS(), SMALL(), C()]], ["대조: 시행 전 주택 비조정 코드", [A(false), LOSS(), SMALL(), C()]], ["3건: 시행 전 주택(송파) + 차손 토지 + 중과 주택", [A(true), LOSS(), C()]], ["3건 대조", [A(false), LOSS(), C()]]] as [string, any[]][]) {
+    const m = await multi(forms); log(F, `=== ${l} gate=${JSON.stringify(multiGate(forms)).slice(0, 300)} ${m.status} ${m.err ? JSON.stringify(m.err).slice(0, 300) : ""}\n  ${cs(m.data)}\n  body.p1={isRegulatedArea:${JSON.stringify((await import("./__probe_vS4r_lib3")).multiBody ? "" : "")}}`);
+  }
+});

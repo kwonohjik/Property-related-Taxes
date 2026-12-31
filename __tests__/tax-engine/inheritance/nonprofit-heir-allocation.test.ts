@@ -96,7 +96,7 @@ describe("[비영리법인 협의분할] per-heir 과세 게이팅", () => {
     expect(np.finalTax).toBe(310_400_000);
   });
 
-  it("A-3: 영리법인 동일 시나리오 → finalTax=0 · 유증분은 §3의2② 면제로 (회귀)", () => {
+  it("A-3: 영리법인 동일 시나리오 → finalTax=0 · 유증분은 §3의2① 면제로 (회귀)", () => {
     const r = run(forprofit);
     const fp = r.perHeir["fp1"];
     expect(fp.finalTax).toBe(0);

@@ -1,0 +1,36 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => { const a = await o<typeof import("@/lib/db/tax-rates")>(); return { ...a, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => a.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<typeof import("@/lib/api/rate-limit")>()), checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { writeFileSync } from "node:fs";
+import { APT, LAND, OUT, brief, form, run, type J } from "./__probe_C4_lib";
+const INH = (d: string, dec: string, same: boolean): J => ({ acquisitionCause: "inheritance", acquisitionDate: d, inheritanceDate: d, decedentAcquisitionDate: dec, fixedAcquisitionPrice: "400000000", publishedValueAtInheritance: "400000000", inheritanceValuationMode: "direct", decedentSameHouseholdBeforeInheritance: same, ...(same ? { decedentCohabitationHoldingStartDate: dec, decedentCohabitationResidenceMonths: "0" } : {}) });
+const GIFT = (d: string, hh: string): J => ({ acquisitionCause: "gift", acquisitionDate: d, donorAcquisitionDate: "2000-01-01", fixedAcquisitionPrice: "400000000", giftSameHousehold: hh === "same" ? "yes" : "no", donorSameHousehold: hh === "same" ? "yes" : "no", giftDonorHouseholdAtGift: hh });
+const C20 = { redevCompletionDate: "2020-06-01" };
+const cases: [string, string, J][] = [
+  ["일반 상속2010 동일세대", "2026-07-01", INH("2010-06-01", "1995-01-01", true)],
+  ["일반 상속2010 별도세대", "2026-07-01", INH("2010-06-01", "1995-01-01", false)],
+  ["일반 증여2010 동일", "2026-07-01", GIFT("2010-06-01", "same")],
+  ["APT주택출자 상속2010동일", "2026-07-01", { ...APT, ...C20, ...INH("2010-06-01", "1995-01-01", true) }],
+  ["APT주택출자 상속2010별도", "2026-07-01", { ...APT, ...C20, ...INH("2010-06-01", "1995-01-01", false) }],
+  ["APT주택출자 증여2010동일", "2026-07-01", { ...APT, ...C20, ...GIFT("2010-06-01", "same") }],
+  ["APT주택출자 증여2010별도", "2026-07-01", { ...APT, ...C20, ...GIFT("2010-06-01", "separate") }],
+  ["APT주택출자 매매2010", "2026-07-01", { ...APT, ...C20, acquisitionDate: "2010-06-01" }],
+  ["APT토지출자 상속2005동일 준공2011", "2026-07-01", { ...LAND, ...INH("2005-06-01", "1995-01-01", true), redevApprovalDate: "2008-06-01", redevCompletionDate: "2011-06-01" }],
+  ["APT토지출자 증여2005동일 준공2011", "2026-07-01", { ...LAND, ...GIFT("2005-06-01", "same"), redevApprovalDate: "2008-06-01", redevCompletionDate: "2011-06-01" }],
+  ["APT토지출자 매매2005 준공2011", "2026-07-01", { ...LAND, redevApprovalDate: "2008-06-01", redevCompletionDate: "2011-06-01" }],
+  ["APT토지출자 매매2005 준공2009-03-15", "2026-07-01", { ...LAND, redevApprovalDate: "2006-06-01", redevCompletionDate: "2009-03-15" }],
+  ["APT토지출자 매매2005 준공2009-03-16", "2026-07-01", { ...LAND, redevApprovalDate: "2006-06-01", redevCompletionDate: "2009-03-16" }],
+  ["APT토지출자 매매2005 준공2012-12-31", "2026-07-01", { ...LAND, redevApprovalDate: "2006-06-01", redevCompletionDate: "2012-12-31" }],
+  ["APT토지출자 매매2005 준공2013-01-01", "2026-07-01", { ...LAND, redevApprovalDate: "2006-06-01", redevCompletionDate: "2013-01-01" }],
+  ["APT상속2021-07-02 5년내", "2026-07-01", { ...APT, ...INH("2021-07-02", "1995-01-01", false), redevApprovalDate: "2022-06-01", redevCompletionDate: "2025-06-01" }],
+  ["APT상속2021-07-02 5년경과", "2026-07-03", { ...APT, ...INH("2021-07-02", "1995-01-01", false), redevApprovalDate: "2022-06-01", redevCompletionDate: "2025-06-01" }],
+  ["APT상속2021-07-02 동일세대", "2026-07-01", { ...APT, ...INH("2021-07-02", "1995-01-01", true), redevApprovalDate: "2022-06-01", redevCompletionDate: "2025-06-01" }],
+];
+it("redevorigin", async () => {
+  const out: string[] = [];
+  for (const [nm, td, a] of cases) {
+    const o = await run(form(td, a, 1));
+    out.push(`${nm} ${td} :: ${brief(o, 330)} 행${JSON.stringify({ a: o.body.houses?.[0]?.acquisitionDate, om: o.body.houses?.[0]?.originalMemberHouseAcquisitionDate, inh: o.body.houses?.[0]?.isInherited })} bar${JSON.stringify((o.r.multiHouseSurchargeEvaluation ?? {}).crisisOriginBar ?? "-")}`);
+  }
+  writeFileSync(`${OUT}/06.txt`, out.join("\n"));
+}, 60000);

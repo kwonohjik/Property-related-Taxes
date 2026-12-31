@@ -157,6 +157,8 @@ function humanizeFieldPath(path: string): string {
     longResidenceFacts: "장기거주 1세대1주택 기본공제 요건",
     isNonBusinessLand: "비사업용 토지",
     reductions: "감면",
+    priorReductionUsage: "감면 이력",
+    year: "연도",
     taxYear: "과세연도",
     annualBasicDeductionUsed: "연간 기사용 기본공제",
     basicDeductionAllocation: "기본공제 배분",

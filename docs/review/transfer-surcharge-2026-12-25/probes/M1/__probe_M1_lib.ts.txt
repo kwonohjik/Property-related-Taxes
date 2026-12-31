@@ -1,0 +1,60 @@
+import { NextRequest } from "next/server";
+import { appendFileSync, writeFileSync } from "node:fs";
+import { POST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { POST as POST_T } from "@/app/api/calc/transfer/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { toSurchargeSimulationPayload } from "@/lib/calc/surcharge-simulation-input";
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+import { swapSellingHouse } from "@/lib/calc/swap-selling-house";
+import { toTransferFormPatch } from "@/lib/calc/one-house-judgment-handoff";
+import { createDefaultTransferFormData } from "@/lib/stores/calc-wizard-store";
+import { callTransferTaxAPI } from "@/lib/calc/transfer-tax-api";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import { buildCaseForm, type RulingCase } from "./calc/one-house-rulings/harness";
+/* eslint-disable @typescript-eslint/no-explicit-any */
+export const GN = "1168010100", SC = "1165010100", GM = "4121010100", BUSAN = "2611010100", GH = "2871025000", ASAN = "4420010100";
+export const DIR = "docs/review/transfer-surcharge-2026-12-25/probes/M1/";
+export function logger(name: string) {
+  const f = DIR + name + ".obs.txt"; writeFileSync(f, "");
+  return (...a: unknown[]) => appendFileSync(f, a.map((x) => (typeof x === "string" ? x : JSON.stringify(x))).join(" ") + "\n");
+}
+export function mk(td: string, asset: any, houses: any[], top: any = {}): OneHouseJudgmentFormData {
+  return buildCaseForm({ id: "m1", docNo: "", docDate: "", basis: "current", today: "2026-12-25", summary: "", bucket: "match",
+    form: { transferDate: td, contractTotalPrice: "1500000000", isOneHousehold: true, ...top,
+      asset: { assetKind: "housing", acquisitionCause: "purchase", acquisitionDate: "2015-01-01", regionCode: GN, standardPriceAtTransfer: "900000000", residenceInputMode: "direct", residencePeriodMonthsAsset: "0", ...asset },
+      houses: houses.map((h, i) => ({ id: "h" + (i + 1), region: "capital", regionCode: SC, officialPrice: "900000000", acquisitionDate: "2014-01-01", acquisitionOrigin: "general", ...h })) },
+  } as unknown as RulingCase);
+}
+export async function post(handler: any, url: string, body: unknown) {
+  const res = await handler(new NextRequest("http://localhost" + url, { method: "POST", headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" }, body: JSON.stringify(body) }));
+  return { status: res.status as number, json: (await res.json()) as any };
+}
+export const errs = (f: OneHouseJudgmentFormData) => validateAllSurchargeSteps(f).filter((e) => e.severity === "error").map((e) => `${e.field}: ${e.message}`);
+export async function judge(f: OneHouseJudgmentFormData, sim?: { acquisitionPrice: string; expenses: string }) {
+  const r = await post(POST, "/api/calc/multi-house-surcharge-judgment", { ...buildMultiHouseSurchargeApiBody(f), ...(sim ? { simulation: toSurchargeSimulationPayload(sim, f) } : {}) });
+  if (r.status !== 200) return { error: r.json?.error, status: r.status } as any;
+  return r.json.data;
+}
+export const head = (d: any) => d?.headline ? { n: d.headline.result.effectiveHouseCount, type: d.headline.result.surchargeType, stage: d.headline.decisionStage, sus: !!d.headline.result.isSurchargeSuspended, app: d.headline.result.surchargeApplicable, crisis: !!d.headline.result.rateSurchargeStatutoryExcluded, r: d.headline.result.exclusionReasons.map((e: any) => e.type) } : { scope: d?.scope, err: d?.error };
+export const rowOf = (d: any, id: string) => { const r = d?.rows?.houses.find((x: any) => x.houseId === id); return r ? { type: r.result.surchargeType, stage: r.stage, sus: !!r.result.isSurchargeSuspended, crisis: !!r.result.rateSurchargeStatutoryExcluded, r: r.result.exclusionReasons.map((e: any) => e.type), sens: (r.sensitivity ?? []).map((s: any) => s.id), w: r.result.warnings?.length ?? 0, n: r.result.effectiveHouseCount } : null; };
+export function swap(f: OneHouseJudgmentFormData, id: string) {
+  const r = swapSellingHouse(f, id);
+  return { ...r, merged: { ...f, ...r.form } as OneHouseJudgmentFormData };
+}
+export async function calcBody(f: OneHouseJudgmentFormData, over: any = {}) {
+  const patch = toTransferFormPatch(f, undefined, undefined, "surcharge");
+  const tf = { ...createDefaultTransferFormData(), ...patch } as any;
+  tf.assets = tf.assets.map((a: any, i: number) => (i === 0 ? { ...a, fixedAcquisitionPrice: "500000000", addressJibun: "서울 강남구 역삼동 1", ...over } : a));
+  let body: any; const g = globalThis.fetch;
+  globalThis.fetch = (async (_u: any, init: any) => { body = JSON.parse(String(init.body)); return { ok: true, json: async () => ({ data: { mode: "single", result: {} } }) } as any; }) as any;
+  try { await callTransferTaxAPI(tf); } catch { /* body only */ }
+  globalThis.fetch = g;
+  return { body, tf };
+}
+export async function calc(f: OneHouseJudgmentFormData, over: any = {}) {
+  const { body } = await calcBody(f, over);
+  const r = await post(POST_T, "/api/calc/transfer", body);
+  return { status: r.status, err: r.json?.error, result: r.json?.data?.result ?? r.json?.data };
+}
+export const chead = (r: any) => { const e = r?.multiHouseSurchargeEvaluation; return e ? { n: e.effectiveHouseCount, type: e.surchargeType, sus: !!e.isSurchargeSuspended, crisis: !!e.rateSurchargeStatutoryExcluded, r: e.exclusionReasons.map((x: any) => x.type) } : null; };

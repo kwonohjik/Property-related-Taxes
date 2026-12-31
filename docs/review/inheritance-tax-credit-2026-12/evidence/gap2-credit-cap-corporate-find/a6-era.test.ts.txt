@@ -1,0 +1,11 @@
+import { it } from "vitest";
+import { go, base, money, land, son, gk, corp, corpGift, D26 } from "./_h";
+it("② 표본 — 상속개시일별", async () => {
+  for (const [d, g] of [["2005-06-01", "2003-01-05"], ["2015-06-01", "2013-01-05"], ["2018-06-01", "2016-01-05"], ["2026-05-01", "2023-09-01"]]) {
+    await go(d, base({ death: d, heirs: [son, gk, corp], items: [money("c1", 2_500_000_000, { s: 1_500_000_000, g: 1_000_000_000 })], gifts: [corpGift(1_000_000_000, 240_000_000, g)], credit: { foreignTaxPaid: 2_000_000_000, foreignInheritanceTaxBase: 2_400_000_000 } }), { notices: false });
+  }
+});
+it("문화유산 유증 — 상속개시일별(1호)", async () => {
+  for (const d of ["2015-06-01", "2022-06-01", "2023-06-01"]) for (const h of ["heritage_data", undefined])
+    await go(`${d} ${h ?? "일반"}`, base({ death: d, heirs: [son, corp], items: [money("c1", 3_000_000_000, { s: 3_000_000_000 }), land("L", 500_000_000, { co: 500_000_000 }, h ? { culturalHeritageType: h } : {})] }), { notices: false });
+});

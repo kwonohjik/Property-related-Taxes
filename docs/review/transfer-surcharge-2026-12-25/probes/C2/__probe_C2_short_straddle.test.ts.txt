@@ -1,0 +1,71 @@
+import fs from "node:fs";
+import { it, vi, beforeEach, afterEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>();
+  return { ...actual, preloadTaxRates: vi.fn() };
+});
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(true),
+}));
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { createDefaultTransferFormData } from "@/lib/stores/calc-wizard-store";
+import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
+import type { HouseEntry } from "@/lib/stores/calc-wizard-asset-nbl";
+import type { MultiTransferFormData } from "@/lib/stores/multi-transfer-tax-store";
+import { runMulti, runSingle } from "./calc/_helpers/single-multi-route-parity";
+import { validateMultiSettings } from "@/lib/calc/multi-transfer-tax-validate";
+
+const GANGNAM = "1168010100";
+const row = (id: string, acq: string, over: Partial<HouseEntry> = {}): HouseEntry => ({
+  id, region: "capital", regionCode: GANGNAM, acquisitionDate: acq, officialPrice: "900000000", isInherited: false, isLongTermRental: false,
+  isApartment: true, isOfficetel: false, isUnsoldHousing: false, addressJibun: `주소 ${id}`, ...over }) as HouseEntry;
+function mk(id: string, acq: string, td: string, sale: string, cost: string, houses: HouseEntry[], over: Partial<TransferFormData> = {}, asset: Record<string, unknown> = {}): TransferFormData {
+  const f = createDefaultTransferFormData();
+  Object.assign(f, { transferDate: td, isOneHousehold: true, contractTotalPrice: sale, householdNoPresaleRightsConfirmed: true,
+    householdNoOtherHousesConfirmed: houses.length === 0, residencePeriodMonths: "0", houses, householdHousingCount: String(houses.length + 1),
+    isRegulatedArea: true, wasRegulatedAtAcquisition: false, ...over });
+  Object.assign(f.assets[0], { assetKind: "housing", acquisitionCause: "purchase", acquisitionDate: acq, actualSalePrice: sale,
+    fixedAcquisitionPrice: cost, addressJibun: `주소 ${id}`, regionCode: GANGNAM, residenceInputMode: "direct", residencePeriods: [], residencePeriodMonthsAsset: "0", ...asset });
+  return f;
+}
+beforeEach(() => { vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+afterEach(() => vi.unstubAllGlobals());
+const settings = (forms: TransferFormData[]) => ({ taxYear: Number(forms[0].transferDate.slice(0, 4)), annualBasicDeductionUsed: "0", basicDeductionAllocation: "EARLIEST_TRANSFER",
+  properties: forms.map((form, i) => ({ propertyId: `p${i + 1}`, propertyLabel: `주택${i + 1}`, form, completionPercent: 100 })) }) as unknown as MultiTransferFormData;
+async function show(label: string, forms: TransferFormData[]) {
+  const v = validateMultiSettings(settings(forms));
+  const m = await runMulti(forms);
+  const d = (m.json.data ?? {}) as Record<string, unknown>;
+  const s = [] as unknown[];
+  for (const f of forms) { const r = await runSingle(f); s.push([r.r.calculatedTax, r.r.taxBase, r.r.surchargeType, r.r.appliedRate, r.r.surchargeRate]); }
+  fs.appendFileSync("<scratchpad>/c2_out2.txt", JSON.stringify({ label, validate: v, status: m.status, total: m.totalTax, calc: d.calculatedTax, g: d.calculatedTaxByGroups, gen: d.calculatedTaxByGeneral, method: d.comparedTaxApplied, local: d.localIncomeTax,
+    props: m.props.map((p) => [p.propertyId, p.rateGroup, p.taxBaseShare, p.incomeAfterOffset, p.appliedRate, p.refCalculatedTax ?? p.calculatedTaxShare]), single: s, warnings: (d.warnings as string[] | undefined)?.map((w) => w.slice(0, 160)) }) + "\n");
+  return m;
+}
+
+const F = "<scratchpad>/c2_out2.txt";
+const NR = { isRegulatedArea: false };
+const rZ = () => row("Z","2016-01-01");
+it("단기 straddle ①3호 5월 40% / 7월 70%", async () => {
+  fs.writeFileSync(F, "");
+  const x = mk("X","2021-01-10","2021-05-20","900000000","500000000",[rZ(), row("Y","2020-12-01")], NR);
+  const y = mk("Y","2020-12-01","2021-07-20","800000000","500000000",[rZ()], NR);
+  await show("s fwd",[x,y]); await show("s rev",[y,x]);
+});
+it("단기 1~2년: 5월 기본 / 7월 60%", async () => {
+  const x = mk("X","2019-12-10","2021-05-20","900000000","500000000",[rZ(), row("Y","2020-01-01")], NR);
+  const y = mk("Y","2020-01-01","2021-07-20","800000000","500000000",[rZ()], NR);
+  await show("l fwd",[x,y]); await show("l rev",[y,x]);
+});
+it("단기+중과 straddle ⑦3호 & ①3호", async () => {
+  const x = mk("X","2021-01-10","2021-05-20","900000000","500000000",[rZ(), row("W","2016-02-01"), row("Y","2020-12-01")]);
+  const y = mk("Y","2020-12-01","2021-07-20","800000000","500000000",[rZ(), row("W","2016-02-01")]);
+  await show("sm fwd",[x,y]); await show("sm rev",[y,x]);
+});
+it("단기+중과 1~2년 straddle ⑦3호", async () => {
+  const x = mk("X","2019-12-10","2021-05-20","900000000","500000000",[rZ(), row("W","2016-02-01"), row("Y","2020-01-01")]);
+  const y = mk("Y","2020-01-01","2021-07-20","800000000","500000000",[rZ(), row("W","2016-02-01")]);
+  await show("lm fwd",[x,y]); await show("lm rev",[y,x]);
+});

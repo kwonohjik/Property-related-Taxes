@@ -1,0 +1,31 @@
+import { describe, it, afterAll } from "vitest";
+import { writeFileSync } from "node:fs";
+import { calc, menu, runCalc, runMenu, sb, sm, calcIssues, smi, row, right, GANGNEUNG, type J } from "./__probe_E1_harness";
+const OUT: string[] = [];
+afterAll(() => writeFileSync("docs/review/transfer-surcharge-2026-12-25/probes/E1_02.out.txt.tmp", OUT.join("\n")));
+const local = (id: string, o: J = {}) => row(id, { region: "non_capital", regionCode: GANGNEUNG, officialPrice: "250000000", ...o });
+const daycare = (id: string) => row(id, { isDayCareCenter: true, dayCareOperationYears: "6", dayCareInUse: true });
+const mort = (id: string) => row(id, { isMortgageExecution: true, acquisitionDate: "2025-01-01" });
+const CASES: [string, J[], J[]][] = [
+  ["주택1+권리2", [], [right("r1"), right("r2", { acquisitionDate: "2023-01-01" })]],
+  ["주택1+권리3", [], [right("r1"), right("r2"), right("r3")]],
+  ["주택1+지방저가1+권리2", [local("lo")], [right("r1"), right("r2")]],
+  ["주택1+지방저가1+권리1", [local("lo")], [right("r1")]],
+  ["주택1+어린이집1+권리1", [daycare("d")], [right("r1")]],
+  ["주택1+어린이집1+권리2", [daycare("d")], [right("r1"), right("r2")]],
+  ["주택1+저당권1+일반1+권리1", [mort("m"), row("g")], [right("r1")]],
+  ["주택1+어린이집1+저당권1", [daycare("d"), mort("m")], []],
+  ["주택1+어린이집1", [daycare("d")], []],
+  ["주택1+일반1", [row("g")], []],
+  ["주택1+일반1+권리1", [row("g")], [right("r1")]],
+];
+describe("E1-02", () => {
+  it("유일 일반주택", async () => {
+    for (const [n, h, r] of CASES) {
+      const f = calc({ td: "2026-09-18", houses: h, rights: r });
+      OUT.push(`[계산기 ${n}] iss=${JSON.stringify(calcIssues(f))} ${sb(await runCalc(f))}`);
+      const mf = menu({ td: "2026-09-18", houses: h, rights: r });
+      OUT.push(`[메뉴 ${n}] iss=${smi(mf)} ${sm(await runMenu(mf))}`);
+    }
+  });
+});

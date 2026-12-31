@@ -394,6 +394,12 @@ export interface RedevelopmentInfo {
   oneHouseAtSettlementSale?: boolean;
 
   /**
+   * 완공APT + 청산금 수령 **동시신고**에서 청산금분을 빼고 신축주택분만 계산한다(SR1225-33 — 「따로 계산」 답).
+   * 판정: `aptSettlementExclusion` (`transfer-tax-redevelopment-settlement.ts`). 청산금분은 단독신고(`receiveOnlyMode`)로 따로 계산한다.
+   */
+  settlementSeparate?: boolean;
+
+  /**
    * 인가일 기준 종전주택 보유 월수 (C-1 안전장치 a — 자동 검증용).
    *
    * 사례 36 §89①4호 가목 1세대1입주권 비과세 카드에서 입력.
@@ -584,6 +590,27 @@ export interface RedevelopmentBranchDetail {
    * 결과 카드의 「적용 표」 라벨이 읽는다(거주분 유무로만 표를 가르면 단일축 표2가 표1로 보인다).
    */
   lthdHoldingOnlyTable2?: true;
+  /**
+   * 조특법 §97의3 특례를 적용한 분기의 두 항 분해(표시용) — `lthdRate`는 특례율과 일반 공제율을 섞은 값이라 산식에 쓰지 않는다.
+   * `lthd = rentalDeduction + nonRentalDeduction` · `rentalGain + nonRentalGain = lthdBaseGain ?? gain`. 특례 미적용이거나 임대분 차익이 0원이면 undefined.
+   */
+  rental973Lthd?: {
+    /** 임대기간 분 양도차익 (조특령 §97의3⑤) */
+    rentalGain: number;
+    nonRentalGain: number;
+    /** 특례율 0.7 · 0.5 */
+    overrideRate: number;
+    /** 비임대분에 적용한 그 분기의 §95② 공제율 */
+    baseRate: number;
+    rentalDeduction: number;
+    nonRentalDeduction: number;
+    /** `baseRate` 중 거주기간별 공제율(표2) — 없으면 undefined. 분기 `lthdResidencePart = nonRentalGain × 이 율` */
+    baseResidenceRate?: number;
+    /** `baseRate`의 산정 근거(특례 전 `lthdRateBasis`) */
+    baseRateBasis?: string;
+    /** `baseRate`가 표2 공제율인가 */
+    baseTable2?: true;
+  };
 
   // ── 신고서 양식 표시용 부착 필드 (재개발 3분할 표 렌더링) ──
 
@@ -705,10 +732,13 @@ export interface RedevelopmentResult {
 
   /**
    * 완공APT + 청산금 수령 동시신고에서 청산금분 양도일(소유권이전 고시일 다음날)이 신축주택 양도일과
-   * **다른 해**라 청산금분을 이 계산에서 뺐다 — `settlement` 분기는 0이다(`isAptSettlementOtherYear`).
+   * **다른 해**이거나 「따로 계산」을 골라 청산금분을 이 계산에서 뺐다 — `settlement` 분기는 0이다(`aptSettlementExclusion`).
    * 표시 계층은 청산금 분 열을 숨긴다.
    */
   settlementOtherYearExcluded?: true;
+
+  /** 위 제외의 사유가 같은 해의 「따로 계산」 답이다(SR1225-33) */
+  settlementSeparateExcluded?: true;
 
   /**
    * 청산금 수령 단독 신고 × 환산의 「소득세법」 §97②2호 단서 비교(지분 반영 · 안분 전 금액).
@@ -774,11 +804,6 @@ export interface RedevelopmentResult {
     holdingDaysFromCompletion: number;
     /** 단기세율 적용 여부 (보유 < 24개월) */
     shortTermRateApplied: boolean;
-    /** 결과 카드 표시용 세율 라벨 */
-    rateLabel:
-      | "1년 미만 70% (§104①3호 주택 본문)"
-      | "1년 이상 2년 미만 60% (§104①2호 주택)"
-      | "기본누진세율 (§55·§104①1호)";
     /** 취득가액 산정 방식 — 매매 승계만 추계 3종(계획서 redev-successor-apt-estimate Q-1 a) */
     acquisitionMethod?: "actual" | "appraisal" | "salesCase" | "converted";
     /** 추계 — 개산공제(§163⑥ · 사용승인일 당시 기준시가 × 율 · 지분 축소 후) */
@@ -789,6 +814,8 @@ export interface RedevelopmentResult {
     standardPriceAtAcquisition?: number;
     /** 환산 — §97②2호 단서 비교(가목 환산+개산공제 vs 나목 자본적지출·양도비 등) */
     necessaryExpenseSwap?: { estimatedSide: number; directSide: number; chosen: "estimated" | "direct" };
+    /** [echo · 표시 전용] 추계 본문이라 개산공제로 갈음되어 차감하지 않은 자본적지출·양도비 등. 단서 채택·0이면 없다 */
+    notDeductedExpense?: number;
     /** 감정가액·환산 · 사용승인일부터 5년 이내 — 일반 신축이면 §114의2 가산세 대상. 승계조합원에는 적용하지 않고 고지만 한다(Q-2 a) */
     penalty114_2Unapplied?: boolean;
     /**
@@ -796,6 +823,8 @@ export interface RedevelopmentResult {
      * 부담부증여 카드는 이 값으로 필요경비 줄을 그린다(계획서 remaining-4-measurements §F.4).
      */
     burdenedGiftExpense?: {
+      /** 승계 분기가 읽은 §159 산정방식 — 표시 문구가 기준시가와 환산을 가른다 */
+      method?: "converted" | "standard_price";
       /** §159 안분 취득가액(택일 전) */
       value: number;
       /** 개산공제(택일 전) */
@@ -943,6 +972,12 @@ export interface RedevelopmentResult {
    * 대응 관계: subject="right"의 `oneRightExemptionApplied`(§89①**4호**)와 mutually exclusive.
    */
   aptOneHouseExemptionApplied?: boolean;
+
+  /**
+   * 배우자 이월과세를 적용해 기존건물분 거주에 증여 전 거주를 더한 경우(사전-2022-법규재산-0523) — 표시용.
+   * `months` = 더한 개월 · `existingMonths` = 기존건물분 공제율에 쓴 거주 전체(종전 + 신축 + 더한 개월).
+   */
+  carriedResidence?: { months: number; existingMonths: number };
 
   /**
    * LTHD 분기별 거주월수 귀속 (디버그·결과카드 표시용).

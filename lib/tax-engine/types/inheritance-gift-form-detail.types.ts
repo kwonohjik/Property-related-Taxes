@@ -5,6 +5,14 @@
  * 전부 원시 필드만 사용(외부 타입 의존 없음). barrel이 100% re-export → 기존 import 경로 무변경.
  */
 
+/** 회차 하나의 ⑦ − 그 회차 납부세액공제. share = 같은 날 사망 증여자분이 있어 생존분 가액 비율만 반영(`RoundNetTax`와 같은 모양) */
+export interface RoundNetTaxRow {
+  giftDate: string;
+  computedTax: number;
+  priorTaxCredit: number;
+  share?: { living: number; total: number; netTax: number };
+}
+
 // ============================================================
 // 증여자 관계 (§47② 동일인 그룹화 + §57 적용 판정)
 // ============================================================
@@ -80,7 +88,7 @@ export interface GenerationSkipSurchargeDetail {
 // ============================================================
 
 export interface PriorGiftCreditDetail {
-  /** ⑭ 가산 증여재산의 산출세액 = 가장 최근 합산 회차의 ⑦ */
+  /** ⑭ 가산 증여재산의 산출세액 = 가장 최근 합산 회차의 ⑦(그 회차가 합산하지 않은 앞 회차가 있으면 그 세액을 더한 값) */
   priorComputedTax: number;
   /** ⑤_prior = 가장 최근 합산 회차의 합산과세표준 */
   priorAddedTaxBase: number;
@@ -93,10 +101,17 @@ export interface PriorGiftCreditDetail {
   // 증여자 사망 합산제외 echo (서일46014-11750) — 결과카드에서 사례4(뺄셈)와 구분 표기용
   /** 사망 안분 적용 여부. true면 ⑭은 곱셈 안분(아래 분자/분모), false/undefined면 일반·뺄셈 */
   deceasedExclusion?: boolean;
-  /** 사망 안분 분자 = 생존 증여자(모)분 증여재산가액 */
+  /** 사망 안분 분자 = 가장 최근 회차에 합산된 생존 증여자분 증여재산가액 */
   deceasedMarginalNumerator?: number;
-  /** 사망 안분 분모 = 부·모 합산 증여재산가액(gross) */
+  /** 사망 안분 분모 = 그 회차에 합산된 부·모 증여재산가액 */
   deceasedMarginalDenominator?: number;
+  /** 사망 안분에 곱한 값 = 가장 최근 회차 ⑦ */
+  deceasedMarginalBaseTax?: number;
+  /**
+   * 사망 안분 회차가 §47② 1천만원 미달로 합산하지 않은 앞 회차 — ⑭ = proratedTax(가장 최근 회차 ⑦의 안분액) +
+   * Σ rounds(⑦ − 그 회차 납부세액공제). 있으면 roundNetTaxes는 싣지 않는다.
+   */
+  deceasedSeparate?: { proratedTax: number; rounds: RoundNetTaxRow[] };
   /**
    * 2001.1.1. 전 증여분 — 구 §58② 재산가액 비율 한도의 분자·분모 echo(그때 ⑮ = ⑦ × priorAddedValue / aggregatedValue).
    * 그 밖의 시기는 undefined(⑮ = ⑦ × ⑤_prior / ⑤).
@@ -111,7 +126,9 @@ export interface PriorGiftCreditDetail {
    * 겹쳐 쌓이지 않는 합산(R-6 nested) — ⑭ = Σ(합산 회차 ⑦ − 그 회차 납부세액공제)(재산세과-602)의 회차별 내역(증여일 오름차순).
    * 해당 없으면 undefined(gift-prior-aggregation.ts `nestedChainRoundNetTaxes`).
    */
-  roundNetTaxes?: { giftDate: string; computedTax: number; priorTaxCredit: number }[];
+  roundNetTaxes?: RoundNetTaxRow[];
+  /** roundNetTaxes를 실은 이유가 「가장 최근 회차가 §47② 1천만원 미달로 앞 회차를 합산하지 않음」 — 카드 문구 구분용 */
+  roundNetTaxesBelowThreshold?: true;
 }
 
 // ============================================================
@@ -127,21 +144,29 @@ export interface InheritanceGenerationSkipHeirRow {
   heirId: string;
   /** 표시용 이름 (내부 id 노출 금지) */
   heirName?: string;
-  /** 분자 = 직접 유증·상속분 + §13 cutoff 내 사전증여 */
+  /** 분자 = 유증·상속분(비과세·불산입 제외) + 상속인이면 추정상속재산 (사전증여 제외) */
   numerator: number;
-  /** 분자 중 §13 cutoff 내 사전증여분(증여재산가액) — 결과 화면 「확인 필요」 표기 조건(서면4팀-1447과 다름, 사용자 결정 2026-12-16) */
+  /** 분자에 넣지 않은 §13 cutoff 내 사전증여(서면4팀-1447 회신 2) — 40% 판정(20억원)에만 더한다 */
   priorGiftPart?: number;
+  /** 분자에서 뺀 비과세·과세가액 불산입 재산 — 0이면 생략 */
+  exemptPart?: number;
+  /** 분자에 넣은 추정상속재산(상속인만) — 0이면 생략 */
+  presumedPart?: number;
+  /** 분자에서 뺀, 그 사람이 맡은 공과금·장례비·채무 (numerator는 뺀 뒤 금액) */
+  burdenPart?: number;
   /** 할증율 0.30 / 0.40 */
   rate: number;
   /** 미성년 여부 (resolveMinorBeneficiary 도출) */
   isMinor: boolean;
-  /** floor(computedTax × numerator × rate / denominator) — 개별 단일 floor */
+  /** floor(computedTax × numerator × rate / (cappedDenominator ?? denominator)) — 개별 단일 floor */
   surcharge: number;
   /**
    * §27 단서 대습상속 배제 행 — true 시 rate=0·surcharge=0.
    * 결과 카드(GenerationSkipFormulaRows)가 "0%" 대신 "대습상속 §27 단서 배제" 전용 표시로 분기.
    */
   excludedBySubstitution?: boolean;
+  /** 상속받은 재산이 없어 할증하지 않는 행(재산세과-149) — true 시 rate=0·surcharge=0. */
+  noInheritedProperty?: boolean;
 }
 
 /**
@@ -152,6 +177,8 @@ export interface InheritanceGenerationSkipHeirRow {
 export interface InheritanceGenerationSkipDetail {
   /** adjustedDenominator = taxableEstateValue − nonHeirNonLegateeGifts */
   denominator: number;
+  /** 분자 합이 denominator보다 클 때 실제로 나눈 금액(= 분자 합 — 비율의 합 1). 넘지 않으면 생략 */
+  cappedDenominator?: number;
   /** 분모에서 뺀 「상속인·수유자가 아닌 자가 받은」 사전증여(영리법인 + 수증자 미선택 비상속인 행) — 0이면 생략 */
   excludedGifts?: number;
   /** 산출세액 (할증 전) */
@@ -191,6 +218,8 @@ export interface FilingFormRow {
    */
   note?: string;
   lawRef?: string;
+  /** 별지 제9호서식 납부방법의 「납부ㆍ신청 일자」 열 — 머리글 행은 열 이름, ㊷~㊺ 행은 빈 문자열(손으로 적는 칸) */
+  dateCell?: string;
   /** 별지 제10호서식 2-column grid 배치 (구 buildFilingFormRows는 undefined → UI 단일 컬럼 fallback) */
   column?: "left" | "right";
 }

@@ -19,6 +19,10 @@ import type { SpecialExclusionPrior } from "@/lib/tax-engine/gift-special-exclus
 import { priorGiftDateIssue } from "@/lib/calc/prior-gift-date-rule";
 import { roundMarriageBirthRowIssue } from "@/lib/calc/gift-round-marriage-birth";
 import { ROUND_MARRIAGE_BIRTH_MISSING_MESSAGE } from "@/lib/calc/gift-round-marriage-birth";
+import { fullyReducedFarmlandPriorNeedsUsedDeduction } from "@/lib/calc/gift-required-inputs";
+import { FULLY_REDUCED_FARMLAND_USED_DEDUCTION_MESSAGE } from "@/lib/calc/gift-required-inputs";
+import { hasReducedFarmlandItem } from "@/lib/tax-engine/gift-prior-round-rules";
+import { priorRowsForCurrentRound } from "@/lib/tax-engine/gift-prior-round-rules";
 
 /**
  * 사전증여 회차별 필수 입력·값 범위. 문제가 없으면 null.
@@ -31,6 +35,8 @@ export function priorGiftRowsError(form: GiftSubFormState, exclusionPriors: Read
   // **존재**만 요구한다(공제 범위 안 회차는 실제 0 — 종전 `> 0`은 그 회차를 화면에서 막았다).
   // D2: 조특법 특례(§30의5/6) 회차는 §47 합산 제외 → §47 카드 미노출 → ⑤·⑦ 검증 면제(술어 안).
   const nomineeGeneral = isNomineeGeneralStreamFiling([...form.giftItems, ...form.stockItems], form.giftDate);
+  // 비어 있는 ㉯는 엔진·⑫와 같이 채워서 본다
+  const currentRows = priorRowsForCurrentRound(form.priorGifts, form.giftItems, form.giftDate);
   for (let i = 0; i < form.priorGifts.length; i++) {
     const p = form.priorGifts[i];
     // 증여일 공란·이번 증여일보다 뒤(상증법 §47② 「해당 증여일 전」 — 같은 날은 허용) — ⑫ refineGiftRequiredInputs와 같은 술어·문구
@@ -81,7 +87,7 @@ export function priorGiftRowsError(form: GiftSubFormState, exclusionPriors: Read
     if (missing.includes("roundMarriageBirthDeduction")) {
       return `사전증여 ${i + 1}: ${ROUND_MARRIAGE_BIRTH_MISSING_MESSAGE}`;
     }
-    const roundMbIssue = roundMarriageBirthRowIssue(p);
+    const roundMbIssue = roundMarriageBirthRowIssue(currentRows[i], hasReducedFarmlandItem(form.giftItems));
     if (roundMbIssue) return `사전증여 ${i + 1}: ${roundMbIssue}`;
   }
   return null;
@@ -92,9 +98,10 @@ export function priorGiftRowsError(form: GiftSubFormState, exclusionPriors: Read
  */
 export function priorUsedDeductionError(form: GiftSubFormState): string | null {
   // 일반 스트림 명의신탁은 증여재산공제가 없어(§55①1호) 아래 §53 후단 「10년 내 기사용 공제」를 요구하지 않는다.
+  // 이번 증여가 감면 농지면 앞 감면 농지도 전액 합산한다 — 엔진과 같은 행으로 판정한다.
   const priorGiftsFor53 = isNomineeGeneralStreamFiling([...form.giftItems, ...form.stockItems], form.giftDate)
     ? []
-    : form.priorGifts;
+    : priorRowsForCurrentRound(form.priorGifts, form.giftItems, form.giftDate);
 
   // 상증법 §53 후단 — §47② 미달로 합산에서 빠진 동일인 회차의 공제는 10년 한도에 들어간다.
   //   공란이면 엔진이 한도 전액을 다시 공제한다(조용한 과소과세) → 차단. 「0」 입력은 통과.
@@ -137,5 +144,13 @@ export function priorUsedDeductionError(form: GiftSubFormState): string | null {
       "10년 공제 한도에 들어갑니다. 「10년 내 기사용 공제」에 그 회차에서 공제받은 금액을 입력하세요(없었으면 0). (상증법 §53 후단)"
     );
   }
+  // 조특법 §71 전액 감면 농지 회차(㉯ 0)는 합산에서 빠지지만 그때 공제받은 금액은 10년 한도에 들어간다.
+  const fullyReducedAmount = fullyReducedFarmlandPriorNeedsUsedDeduction(
+    priorGiftsFor53,
+    form.giftDate,
+    form.donor ?? "",
+    form.priorUsedDeduction,
+  );
+  if (fullyReducedAmount > 0) return FULLY_REDUCED_FARMLAND_USED_DEDUCTION_MESSAGE;
   return null;
 }

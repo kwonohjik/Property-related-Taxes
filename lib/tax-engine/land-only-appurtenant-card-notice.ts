@@ -7,7 +7,7 @@
 import { calculateHoldingPeriod } from "./tax-utils";
 import { LAND_ONLY_OTHER_HOUSEHOLD_RATE_NOTICE } from "./land-only-owner-household";
 import { LAND_ONLY_REPEATED_MERGE_NOTE } from "./land-only-owner-household";
-import { resolveExemptionRequirementResidenceMonths } from "./one-house/residence-months";
+import { resolveTable2SubjectBaseResidenceMonths } from "./one-house/residence-months";
 import { meetsTable2ResidenceRequirement } from "./transfer-tax-exemption-residence-waivers";
 import type { TransferTaxInput } from "./types/transfer.types";
 
@@ -19,7 +19,7 @@ export const LAND_ONLY_OTHER_HOUSEHOLD_APPURTENANT_CARD_NOTICE =
 export function landOnlyOtherHouseholdAppurtenantCardNotice(input: TransferTaxInput): string | undefined {
   const v = input.appurtenantHouseVerdict;
   if (input.oneHouseUnitRole !== "appurtenant_land" || v?.houseTable2Subject !== false || v.oneHouseForTable2 !== true) return undefined;
-  const residenceYears = Math.floor(resolveExemptionRequirementResidenceMonths(input) / 12);
+  const residenceYears = Math.floor(resolveTable2SubjectBaseResidenceMonths(input) / 12);
   return meetsTable2ResidenceRequirement(input, residenceYears) ? LAND_ONLY_OTHER_HOUSEHOLD_APPURTENANT_CARD_NOTICE : undefined;
 }
 

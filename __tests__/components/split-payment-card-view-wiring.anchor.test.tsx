@@ -47,7 +47,7 @@ const wire = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 const amountOf = (testId: string) => parseAmount(screen.getByTestId(testId).textContent ?? "");
 
 describe("GiftTaxResultView — 분납 카드 1차 납부 = 별지10호 (53)", () => {
-  it("[VIEW-GIFT] 정기신고 + 납부지연 + 분납: 1차 납부 109,581,142 = (53)", () => {
+  it("[VIEW-GIFT] 정기신고 + 납부지연 + 분납: 1차 납부 109,605,150 = (53)", () => {
     const r: GiftTaxResult = calcGiftTax({
       giftDate: "2025-01-01",
       donorRelation: "lineal_descendant",
@@ -67,8 +67,8 @@ describe("GiftTaxResultView — 분납 카드 1차 납부 = 별지10호 (53)", (
       applyInstallmentSplit: true,
     } as GiftTaxInput);
     const row53 = r.besshi10Rows.find((x) => x.number === "(53)")!.amount;
-    expect(row53).toBe(109_581_142);
-    expect(r.totalPayableWithPenalty).toBe(218_706_142);
+    expect(row53).toBe(109_605_150);
+    expect(r.totalPayableWithPenalty).toBe(218_730_150);
 
     render(
       <GiftTaxResultView
@@ -81,7 +81,7 @@ describe("GiftTaxResultView — 분납 카드 1차 납부 = 별지10호 (53)", (
       />,
     );
     expect(screen.getByTestId("split-payment-first").textContent).toBe(formatKRW(row53));
-    expect(screen.getByTestId("split-payment-penalty").textContent).toBe(formatKRW(456_142));
+    expect(screen.getByTestId("split-payment-penalty").textContent).toBe(formatKRW(480_150));
   });
 });
 

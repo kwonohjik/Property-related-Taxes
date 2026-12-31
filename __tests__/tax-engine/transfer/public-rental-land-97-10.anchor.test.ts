@@ -129,3 +129,36 @@ describe("다건 합산 — 같은 해 두 토지에 다른 규정", () => {
     }
   });
 });
+
+describe("취득일이 다른 필지(또는 한 필지의 부분)가 세율의 두 호에 걸친 토지를 다른 자산과 함께 양도 — 호별 산정과 합산 사유", () => {
+  const SPAN = "서로 다른 세율의 호에 걸쳐";
+  const parcel = (id: string, acquisitionDate: string, acquisitionPrice: number) =>
+    ({ id, acquisitionDate: D(acquisitionDate), acquisitionMethod: "actual" as const, acquisitionPrice, acquisitionArea: 150, transferArea: 150, expenses: 0 });
+  /** 16억 — 2010년 취득 필지(8억/3억 · 기본세율)와 2026-11-15 취득 필지(8억/5억 · 1년 미만 50%) */
+  const parcels = (reductions: TransferTaxInput["reductions"]) =>
+    land("2027-09-10", {}, { transferPrice: 1_600_000_000, acquisitionPrice: 0, acquisitionDate: D("2010-03-01"), parcels: [parcel("1", "2010-03-01", 300_000_000), parcel("2", "2026-11-15", 500_000_000)], reductions });
+  const other = land("2027-09-10", {}, { transferPrice: 450_000_000, acquisitionPrice: 250_000_000, acquisitionDate: D("2014-02-02"), reductions: [] });
+  const filed = (first: TransferTaxInput) =>
+    calculateTransferTaxAggregate(
+      { taxYear: 2027, annualBasicDeductionUsed: 0, properties: [first, other].map((x, i) => ({ ...x, propertyId: `a${i}`, propertyLabel: `a${i}` })) } as unknown as AggregateTransferInput,
+      loadFallbackTransferRates(D("2027-09-10")),
+    );
+  const spanOf = (r: ReturnType<typeof filed>) => r.warnings.filter((w) => w.includes(SPAN));
+
+  // 1호 172,260,000 × 52,500,000 ÷ 495,500,000 = 18,251,564 · 3호 150,000,000 × 45,000,000 ÷ 300,000,000 = 22,500,000 (T27-35)
+  it("§97의10 — 필지마다 호별로 산정해 합산 안내가 없다", () => {
+    const r = filed(parcels([{ type: "public_rental_land", buyerQualified: "yes" }]));
+    expect(spanOf(r)).toEqual([]);
+    expect([r.reductionBreakdown![0].clauseBasis, r.reductionAmount]).toEqual(["per_clause", 40_751_564]);
+  });
+  it("대조 — 현금과 채권이 섞인 §77은 종전 이유를 적는다", () => {
+    // 한 필지의 절반이 비사업용 토지 — 요건은 모두 채웠고 보상 구성만 부분마다 알 수 없다
+    const half = land("2027-09-10", {}, {
+      isNonBusinessLand: true, nonBusinessLandAreaRatio: 0.5,
+      reductions: [{ type: "public_expropriation", cashCompensation: 1_000_000_000, bondCompensation: 1_000_000_000, businessApprovalDate: D("2025-02-01") }],
+    });
+    const [w, ...rest] = spanOf(filed(half));
+    expect(rest).toEqual([]);
+    expect(w).toContain("현금·채권 보상이 섞였거나 일부만 감면되어");
+  });
+});

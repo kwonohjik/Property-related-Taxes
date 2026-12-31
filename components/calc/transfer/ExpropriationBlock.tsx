@@ -5,10 +5,12 @@ import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { ExpropriationNoticeDateGuide } from "./ExpropriationNoticeDateGuide";
 import { normalizeBuildingCauseInputs } from "@/lib/calc/transfer-land-part-cause";
+import { isFractionalRatioStr } from "@/lib/calc/transfer-tax-api-asset-basics";
 import { preDeemedExprFacts } from "@/lib/calc/expropriation-pre-deemed-facts";
 import { isPreDeemedPerSqmStdInputActive } from "@/lib/calc/transfer-tax-validate-expropriation";
 import { companionSplitLandRemedy } from "@/lib/calc/transfer-tax-validate-expropriation";
 import { isExprPerSqmShown } from "@/lib/calc/transfer-tax-validate-expropriation";
+import { exprUsesEstimated } from "@/lib/calc/transfer-tax-validate-expropriation";
 import { LandPriceLookupField } from "@/components/calc/inputs/LandPriceLookupField";
 import { parseDecimal } from "@/lib/calc/number-parse";
 import { multiplyByArea, round2 } from "@/lib/tax-engine/area-utils";
@@ -33,6 +35,7 @@ import {
  * 보상액 → 자동 파생 (현금/채권 onChange 시 canonical 필드에 직접 write, useEffect 미사용):
  *  - 양도가액(actualSalePrice) = 현금 + 채권 보상 (수용 양도가액 = 보상총액). 수정 가능.
  *  - ㎡당 보상가액(compensationPerSqm) = (현금+채권) ÷ 양도면적 (소득령 §164⑨ 1호 후보②). 수정 가능.
+ *    건물(토지 제외)·일반건물은 채우지 않는다 — 보상금에 건물분이 섞여 있고 앱이 토지분을 추정하지 않는다(V-16 Q-3 a).
  *  직전 자동값과 현재 필드값이 같을 때만 갱신 → 사용자 수정값은 보존(clobber 방지, dual-truth 없음).
  *
  * 설계: docs/02-design/features/transfer-public-expropriation-unified.ui.design.md
@@ -70,10 +73,12 @@ export function ExpropriationBlock({
   const splitActive = !!normalizeBuildingCauseInputs(asset).hasSeperateLandAcquisitionDate;
   const preDeemed = preDeemedExprFacts(asset, transferDate, splitActive);
   const dateOk = !asset.parcelMode && !!transferDate && transferDate >= EXPR_VALUATION_MIN_DATE;
-  const exprDateOk = dateOk && (asset.useEstimatedAcquisition || preDeemed.preDeemedConversion);
+  // 환산 사실 — ⑧ 어댑터와 같은 함수(이월과세·신축의 잔재 플래그는 ④가 무시하므로 읽지 않는다).
+  const useEst = exprUsesEstimated(asset);
+  const exprDateOk = dateOk && (useEst || preDeemed.preDeemedConversion);
   // ③ 후보의 원/㎡ 트랙 — ① 양도시 ㎡당 기준시가·면적을 이 블록에서 받는다(⑧과 같은 판정).
   const perSqmStdInput = isPreDeemedPerSqmStdInputActive(asset, transferDate);
-  const splitLandDateOk = dateOk && (asset.useEstimatedAcquisition || preDeemed.preDeemedSplitLand);
+  const splitLandDateOk = dateOk && (useEst || preDeemed.preDeemedSplitLand);
   // 건물 split(토지·건물 취득일 분리) — `calcSplitGain` 경로라 단건 per-sqm 특례가 우회된다.
   // 이 경우 per-sqm 칸을 노출하면 입력해도 엔진이 안 읽는 **침묵 무시** → 토지분 총액 블록으로 전환(P6/D6).
   // stale 분리 입력은 「분리 없음」(④·⑧과 같은 정규화 사본 `normalizeBuildingCauseInputs`) — 아니면 칸이 숨어 ⑫가 요구하는 원/㎡를 못 넣는다.
@@ -123,8 +128,14 @@ export function ExpropriationBlock({
         : parseAmount(asset.standardPricePerSqmAtTransfer || "");
   const compPerSqm = parseAmount(asset.compensationPerSqm || "");
   const basisPerSqm = parseAmount(asset.compensationBasisStdPrice || "");
+  // 건물(토지 제외)·일반건물 — 3후보가 모두 토지 값이다(시행규칙 §80⑧). 특례는 토지분만 낮추고 건물분은 그대로 더한다.
+  const isBuildingOnly = asset.assetKind === "building";
+  const compIsLandPart = isBuildingOnly || asset.assetKind === "general_building";
+  const buildingStd = isBuildingOnly ? parseAmount(asset.buildingStandardPriceAtTransfer || "") : 0;
   const allThreePresent = stdPerSqm > 0 && compPerSqm > 0 && basisPerSqm > 0;
   const minPerSqm = allThreePresent ? Math.min(stdPerSqm, compPerSqm, basisPerSqm) : 0;
+  // 토지 × §164⑧ 환산 — ①(환산 전 공시지가) 대신 환산한 총액과 비교한다(엔진 `withSec164_8Base` · V-18). 환산액은 계산 단계에서 정해져 여기서는 비교 대상만 알린다.
+  const sec164_8On = asset.assetKind === "land" && asset.sapEnabled === true;
 
   function updateExpr(patch: Partial<ExprReduction>) {
     onChange({
@@ -145,8 +156,8 @@ export function ExpropriationBlock({
     if (curSale === "" || parseAmount(curSale) === oldTotal) {
       patch.actualSalePrice = newTotal > 0 ? String(newTotal) : "";
     }
-    // #2 ㎡당 보상가액 = (현금+채권) ÷ 양도면적 (면적 있을 때만 — #3 후보②)
-    const area = parseFloat(asset.transferArea || "0");
+    // #2 ㎡당 보상가액 = (현금+채권) ÷ 양도면적 (면적 있을 때만 — #3 후보②). 토지분만 받는 자산은 보상금에 건물분이 섞여 채우지 않는다.
+    const area = compIsLandPart ? 0 : parseFloat(asset.transferArea || "0");
     if (area > 0) {
       const oldPerSqm = oldTotal > 0 ? Math.round(oldTotal / area) : 0;
       const curPerSqm = asset.compensationPerSqm || "";
@@ -170,6 +181,11 @@ export function ExpropriationBlock({
     });
   }
 
+  // 지분 모드의 보상액은 지분 몫이 아니라 물건 전체 값이다(⑤ 감면 칸과 같은 기준 — SR1225-60).
+  const fullBasisHint = isFractionalRatioStr(asset.ownershipNumerator, asset.ownershipDenominator)
+    ? " · 지분 몫이 아니라 물건 전체(100%) 보상액을 입력하세요"
+    : "";
+
   return (
     <div className="space-y-4 rounded-lg border border-rose-200 bg-rose-50/50 p-3 dark:border-rose-900/50 dark:bg-rose-950/20">
       <div className="grid grid-cols-1 gap-3 md:grid-cols-3 md:items-start">
@@ -182,7 +198,7 @@ export function ExpropriationBlock({
             data-field="expropriationNoticeDate"
           />
           <p className="text-xs text-muted-foreground">
-            §168의14③3호(사업용 의제)·§77 감면 판정에 공용. 취득·양도 시점과 대비해 자동 판정됩니다.
+            §168의14③3호(사업용 의제)·§77 감면·이월과세 배제(§97조의2 ② 1호) 판정에 공용. 취득·양도 시점과 대비해 자동 판정됩니다.
           </p>
         </div>
 
@@ -190,14 +206,14 @@ export function ExpropriationBlock({
           label="현금보상액"
           value={expr?.expropriationCash ?? "0"}
           onChange={(v) => setCompensationField("expropriationCash", v)}
-          hint="§77 감면 대상 현금보상 금액 (원) — 양도가액에 자동 반영"
+          hint={`§77 감면 대상 현금보상 금액 (원) — 양도가액에 자동 반영${fullBasisHint}`}
           data-testid="expr-cash"
         />
         <CurrencyInput
           label="채권보상액"
           value={expr?.expropriationBond ?? "0"}
           onChange={(v) => setCompensationField("expropriationBond", v)}
-          hint="채권으로 받는 보상 금액 (원) — 양도가액에 자동 반영"
+          hint={`채권으로 받는 보상 금액 (원) — 양도가액에 자동 반영${fullBasisHint}`}
           data-testid="expr-bond"
         />
       </div>
@@ -253,8 +269,18 @@ export function ExpropriationBlock({
             환산 양도당시 기준시가 특례 (소득령 §164⑨ 1호)
           </p>
           <p className="text-caption leading-relaxed text-amber-700 dark:text-amber-400">
-            수용(2009.02.04 이후) 토지를 환산취득가액으로 계산 시, 양도시 기준시가는
-            다음 <b>세 가지 중 가장 작은 금액</b>(원/㎡)이 적용됩니다.
+            {isBuildingOnly ? (
+              <>
+                수용(2009.02.04 이후) 건물을 환산취득가액으로 계산 시, 양도시 기준시가의 <b>토지분</b>에
+                다음 <b>세 가지 중 가장 작은 금액</b>(원/㎡)이 적용됩니다. <b>건물분</b>은 보상 기초 기준시가가
+                없어(시행규칙 §80⑧) 줄이지 않고 그대로 더합니다.
+              </>
+            ) : (
+              <>
+                수용(2009.02.04 이후) 토지를 환산취득가액으로 계산 시, 양도시 기준시가는
+                다음 <b>세 가지 중 가장 작은 금액</b>(원/㎡)이 적용됩니다.
+              </>
+            )}
           </p>
 
           <div className="grid grid-cols-1 gap-3 md:grid-cols-3 md:items-start">
@@ -295,12 +321,16 @@ export function ExpropriationBlock({
             )}
 
             <CurrencyInput
-              label="② 보상가액"
+              label={isBuildingOnly ? "② 토지분 보상가액" : "② 보상가액"}
               data-field="compensationPerSqm"
               value={asset.compensationPerSqm}
               onChange={(v) => onChange({ compensationPerSqm: v })}
               hideUnit
-              hint="「현금+채권」을 양도면적으로 나눠 자동 산정 (수정 가능, 원/㎡)"
+              hint={
+                compIsLandPart
+                  ? "보상금 중 토지분을 토지 면적으로 나눈 금액 (원/㎡) — 건물 보상금은 빼고 입력하세요"
+                  : "「현금+채권」을 양도면적으로 나눠 자동 산정 (수정 가능, 원/㎡)"
+              }
             />
             <CurrencyInput
               label="③ 보상산정 기초 기준시가"
@@ -312,10 +342,22 @@ export function ExpropriationBlock({
             />
           </div>
 
-          {allThreePresent && (
+          {allThreePresent && sec164_8On && (
+            <p className="text-xs font-semibold text-amber-800 dark:text-amber-300">
+              → 「동일조정기간 양도당시 기준시가 환산」을 켰습니다. 환산이 적용되면 ① 대신 시행령 §164⑧로 환산한 총액을 ②·③ × 면적과 비교해 가장 작은 금액을 적용합니다.
+            </p>
+          )}
+          {allThreePresent && !sec164_8On && (
             <p className="text-xs font-semibold text-amber-800 dark:text-amber-300">
               → 적용 양도시 기준시가 ={" "}
+              {isBuildingOnly && "토지분 "}
               <span className="font-mono tabular-nums">{minPerSqm.toLocaleString("ko-KR")}</span> 원/㎡ (셋 중 최소)
+              {buildingStd > 0 && (
+                <>
+                  {" "}× 토지 면적 + 건물분{" "}
+                  <span className="font-mono tabular-nums">{buildingStd.toLocaleString("ko-KR")}</span> 원
+                </>
+              )}
             </p>
           )}
         </div>

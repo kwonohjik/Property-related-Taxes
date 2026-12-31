@@ -1,0 +1,70 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => { const a = await o<typeof import("@/lib/db/tax-rates")>(); return { ...a, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => a.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<typeof import("@/lib/api/rate-limit")>()), checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { writeFileSync } from "node:fs";
+import { houseRow, redevAptForm, allIssues } from "./_helpers/redev-one-house-route";
+import { runSingle } from "./_helpers/single-multi-route-parity";
+type J = any;
+const SEOCHO = "1165010100";
+const rows = (n: number) => Array.from({ length: n }, (_, i) => houseRow(`r${i}`, `200${4 + i}-02-01`, { region: "capital", regionCode: SEOCHO, officialPrice: "700000000" } as never));
+const TD = "2026-07-15";
+// 일반 주택 자산
+const H = (asset: J, n = 1, roster = true) => redevAptForm({ kind: "housing", houses: roster ? rows(n) : [], count: String(n + 1), price: "1200000000",
+  assetOver: { addressJibun: "서울특별시 강남구 대치동 10", regionCode: "1168010600", fixedAcquisitionPrice: "350000000", standardPriceAtTransfer: "800000000", residenceInputMode: "direct", residencePeriods: [], residencePeriodMonthsAsset: "0", ...asset },
+  formOver: { transferDate: TD, filingDate: "2026-09-30", isRegulatedArea: true, isRegulatedAreaTouched: true, householdNoPresaleRightsConfirmed: true, householdNoOtherHousesConfirmed: false } as J });
+// 재개발 APT 자산
+const A = (asset: J, n = 2, roster = true) => redevAptForm({ houses: roster ? rows(n) : [], count: String(n + 1), price: "1200000000",
+  assetOver: { addressJibun: "서울특별시 강남구 대치동 10", regionCode: "1168010600", acquisitionDate: "2004-04-01", redevApprovalDate: "2008-09-01", redevCompletionDate: "2012-03-02", residenceInputMode: "direct", residencePeriods: [], residencePeriodMonthsAsset: "0", ...asset },
+  formOver: { transferDate: TD, filingDate: "2026-09-30", isRegulatedArea: true, isRegulatedAreaTouched: true, householdNoPresaleRightsConfirmed: true, householdNoOtherHousesConfirmed: false } as J });
+const gift = (d: string, o: J = {}) => ({ acquisitionCause: "gift", fixedAcquisitionPrice: "350000000", acquisitionDate: d, landAcquisitionDate: d, donorAcquisitionDate: "1994-05-01", giftDonorRelation: "spouse", giftSameHousehold: "yes", giftHouseholdHoldingStartDate: "1997-01-01", ...o });
+const inh = (d: string, same: boolean) => ({ acquisitionCause: "inheritance", fixedAcquisitionPrice: "", inheritanceValuationMode: "auto", inheritanceAssetKind: "house_individual", publishedValueAtInheritance: "350000000", inheritanceStartDate: d, acquisitionDate: d, decedentAcquisitionDate: "1994-05-01", decedentSameHouseholdBeforeInheritance: same, ...(same ? { decedentCohabitationHoldingStartDate: "1997-01-01" } : {}) });
+const OM = (d: string) => ({ sellingHouseRebuildKind: "original_member_house", sellingHouseExistingAcquisitionDate: d });
+const land = { redevOriginalAssetType: "land" };
+const succ = { redevIsSuccessorMember: "yes", redevOriginalAssetType: "housing", redevSettlementDirection: "", redevSettlementAmount: "0", fixedAcquisitionPrice: "450000000" };
+const SG = { redevSuccessorGiftSameHousehold: "yes", redevSuccessorGiftDonorHouseMember: "yes", redevSuccessorGiftHouseholdStartDate: "1997-01-01" };
+const cases: [string, J][] = [
+  // N3-02 — 주택 자산
+  ["N302 H 매매2011 일반", H({ acquisitionDate: "2011-03-10", landAcquisitionDate: "2011-03-10" })],
+  ["N302 H 증여2011 계속동일 일반취득", H(gift("2011-03-10"))],
+  ["N302 H 증여2011 계속동일 원조합원(기존=증여일)", H({ ...gift("2011-03-10"), ...OM("2011-03-10") })],
+  ["N302 H 증여2011 아니오+당시same 원조합원", H({ ...gift("2011-03-10", { giftSameHousehold: "no", giftDonorHouseholdAtGift: "same" }), ...OM("2011-03-10") })],
+  ["N302 H 증여2011 아니오+미답 원조합원", H({ ...gift("2011-03-10", { giftSameHousehold: "no" }), ...OM("2011-03-10") })],
+  ["N302 H 증여2011 아니오+미답 일반", H({ ...gift("2011-03-10", { giftSameHousehold: "no" }) })],
+  ["N302 H 증여2011 계속동일 자가재건축", H({ ...gift("2011-03-10"), sellingHouseRebuildKind: "self_rebuild", sellingHouseExistingAcquisitionDate: "2011-03-10" })],
+  ["N302 H 상속2011 동일 일반", H(inh("2011-03-10", true))],
+  ["N302 H 상속2011 동일 원조합원", H({ ...inh("2011-03-10", true), ...OM("2011-03-10") })],
+  ["N302 H 상속2011 별도 원조합원", H({ ...inh("2011-03-10", false), ...OM("2011-03-10") })],
+  // N3-03 — 재개발 APT 주택 출자 원조합원 증여
+  ["N303 A 주택출자 매매2011", A({ acquisitionDate: "2011-03-10", redevApprovalDate: "2015-05-01", redevCompletionDate: "2018-05-01" })],
+  ["N303 A 주택출자 증여2011 계속동일 예", A({ ...gift("2011-03-10"), redevApprovalDate: "2015-05-01", redevCompletionDate: "2018-05-01" })],
+  ["N303 A 주택출자 증여2011 아니오(미답)", A({ ...gift("2011-03-10", { giftSameHousehold: "no" }), redevApprovalDate: "2015-05-01", redevCompletionDate: "2018-05-01" })],
+  ["N303 A 주택출자 증여2011 아니오+same강제", A({ ...gift("2011-03-10", { giftSameHousehold: "no", giftDonorHouseholdAtGift: "same" }), redevApprovalDate: "2015-05-01", redevCompletionDate: "2018-05-01" })],
+  // N3-05 — 승계조합원 입주권 증여
+  ["N305 A 승계 매매2010-04", A({ ...succ, acquisitionDate: "2010-04-05" })],
+  ["N305 A 승계 증여2010-04 계속동일예", A({ ...succ, ...gift("2010-04-05", SG) })],
+  ["N305 A 승계 증여2010-04 계속동일예 무명부", A({ ...succ, ...gift("2010-04-05", SG) }, 2, false)],
+  ["N305 A 승계 상속2010-04 동일", A({ ...succ, ...inh("2010-04-05", true), fixedAcquisitionPrice: "450000000" })],
+  ["N305 A 승계 상속2010-04 별도", A({ ...succ, ...inh("2010-04-05", false), fixedAcquisitionPrice: "450000000" })],
+  // N3-04 — 창 이전 상속 + 창 안 준공
+  ["N304 A 토지출자 매매2004", A({ ...land })],
+  ["N304 A 토지출자 상속2004 동일", A({ ...land, ...inh("2004-04-01", true), fixedAcquisitionPrice: "450000000" })],
+  ["N304 A 토지출자 상속2004 별도", A({ ...land, ...inh("2004-04-01", false), fixedAcquisitionPrice: "450000000" })],
+  ["N304 A 토지출자 증여2004 계속동일", A({ ...land, ...gift("2004-04-01") })],
+  ["N304 A 승계 매매2008-10", A({ ...succ, acquisitionDate: "2008-10-01" })],
+  ["N304 A 승계 상속2008-10 동일", A({ ...succ, ...inh("2008-10-01", true), fixedAcquisitionPrice: "450000000" })],
+  ["N304 A 승계 상속2008-10 별도", A({ ...succ, ...inh("2008-10-01", false), fixedAcquisitionPrice: "450000000" })],
+  ["N304 A 승계 증여2008-10 계속동일", A({ ...succ, ...gift("2008-10-01", SG) })],
+];
+it("n3", async () => {
+  const out: string[] = [];
+  for (const [n, f] of cases) {
+    const iss = allIssues(f).map((i) => `${i.step}:${i.field}:${i.message.slice(0, 70)}`);
+    const r = await runSingle(f); const ev = (r.r.multiHouseSurchargeEvaluation ?? r.r.multiHouseSurchargeDetail) as J;
+    const sel = (r.body?.houses as J[] | undefined)?.find((h) => h.id === "selling" || h.isSelling) ?? (r.body?.houses as J[] | undefined)?.find((h) => h.id === (r.body as J).sellingHouseId);
+    const W = JSON.stringify(r.r).match(/104-0-\d+|종전주택 취득일로 판정|같은 세대원\([^)]*\)/g) ?? [];
+    out.push([n, `st${r.status}`, `총${r.totalTax}`, `rate${(r.r as J).appliedRate}`, `가산${(r.r as J).surchargeRate}`, `세율배제${ev?.rateSurchargeStatutoryExcluded ?? (r.r as J).rateSurchargeStatutoryExcluded}`, `bar${JSON.stringify(ev?.crisisOriginBar ?? (r.r as J).crisisOriginBar ?? null)}`, `crisis${JSON.stringify(ev?.crisisAcquisition ?? null)}`,
+      `행{inh:${sel?.isInherited},dec:${sel?.decedentSameHouseholdAtInheritance},g:${sel?.giftDonorHouseholdAtGift},acq:${sel?.acquisitionDate},om:${sel?.originalMemberHouseAcquisitionDate}}`, `본문{c:${(r.body as J)?.giftSameHouseholdContinuous},g:${(r.body as J)?.giftDonorHouseholdAtGift},houses:${(r.body?.houses as J[] | undefined)?.length}}`,
+      `문구${JSON.stringify([...new Set(W)])}`, `⑧${iss.join("|")}`, r.status !== 200 ? JSON.stringify(r.json).slice(0, 250) : ""].join(" "));
+  }
+  writeFileSync(process.env.VB4_OUT + "/n3.txt", out.join("\n"));
+}, 60000);

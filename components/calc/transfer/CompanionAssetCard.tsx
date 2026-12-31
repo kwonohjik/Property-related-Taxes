@@ -102,6 +102,8 @@ interface Props {
   errorMessage?: string;
   /** 자산 분할 모드 (Step1 단일 소스) — ③ 토글 B로 전달 */
   splitMode: AssetSplitMode;
+  /** SR1225-28 — 첫 자산이고 함께 양도 주택부수토지 카드가 있다(재개발 완공 아파트의 정착면적·소재지 구분 칸을 연다) */
+  hasAppurtenantCard?: boolean;
   /** 토글 B(지분분할) on/off 핸들러 — Step1 정의 */
   onFractionalToggle: (yes: boolean) => void;
   /** 형제 자산 존재(assets.length>1) — 토글 B OFF Dialog 조건 */
@@ -150,6 +152,7 @@ export function CompanionAssetCard({
   rentalResidenceFacts,
   errorMessage,
   splitMode,
+  hasAppurtenantCard,
   onFractionalToggle,
   hasSiblings,
   gbFractionalShares,
@@ -422,6 +425,7 @@ export function CompanionAssetCard({
             onFormChange={onFormChange}
             isFirst={index === 0}
             splitMode={splitMode}
+            hasAppurtenantCard={hasAppurtenantCard}
           />
         </AssetSection>
       )}

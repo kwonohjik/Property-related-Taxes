@@ -46,7 +46,8 @@ describe("InheritanceTaxForm — buildInput과 결과 화면이 같은 정제본
   const src = readFileSync(join(process.cwd(), "components/calc/InheritanceTaxForm.tsx"), "utf8");
 
   it("④ buildInput — preGiftsWithin10Years·creditInput.priorGifts가 정제본", () => {
-    expect(src).toMatch(/const normalizedPriorGifts = normalizeInheritancePriorGifts\(form\.priorGifts\);/);
+    // 과소신고가 아니면 「신고 때 빠뜨린 사전증여」 표시만 뗀다(priorGiftsForFiling) — 나머지는 정제본 그대로
+    expect(src).toMatch(/const normalizedPriorGifts = priorGiftsForFiling\(filingStatus, form\.isUnderReported, normalizeInheritancePriorGifts\(form\.priorGifts\)\);/);
     expect(src).toMatch(/priorGifts: normalizedPriorGifts,/);
     expect(src).toMatch(/preGiftsWithin10Years: normalizedPriorGifts,/);
   });

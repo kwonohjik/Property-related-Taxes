@@ -3,9 +3,9 @@
  * calc-wizard-asset.ts 800줄 정책에 따라 분리 (2026-05-04).
  */
 
-/** 이월과세 적용배제 선언 서브객체 */
+/** 이월과세 적용배제 선언 서브객체 — ② 1호·2호는 자동 판정이라 옛 이력의 값만 있다 */
 export interface CarryoverExclusionDeclared {
-  /** §97조의2 ② 1호 — 사업인정고시일 2년 이전 증여 토지·건물의 협의매수·수용 */
+  /** §97조의2 ② 1호(사업인정고시일 2년 이전 증여 자산의 협의매수·수용) — 옛 이력의 선택값. 새 폼에는 세우는 칸이 없다. 수용인데 고시일이 없을 때만 엔진이 읽는다. */
   expropriationWithin2Years: boolean;
   /**
    * **레거시** — 저장 당시 직접 선언한 §97조의2 ② 2호 (D45 · Q-3).
@@ -130,7 +130,7 @@ export interface CarryoverTaxationForm {
   donorHouseholdHoldingStartDate: string;
   /**
    * 증여 전 증여자와 같은 세대로 이 주택에 거주한 기간(개월) (결정 #38-7) — `donorSameHousehold === "yes"`일 때만 묻는다. `""` = 미답(통산 없이 판정, 거주했다면
-   * 결론이 달라질 때만 확인 필요) · `"0"` = 거주한 적 없음. §154① 비과세 거주요건과 표2 대상 판정(거주 2년)에 통산한다(공제율에는 통산하지 않는다).
+   * 결론이 달라질 때만 확인 필요) · `"0"` = 거주한 적 없음. §154① 비과세 거주요건과 표2 대상 판정(거주 2년)에 통산한다. 표2 거주기간별 공제율에는 배우자 증여에 이월과세가 적용될 때만 더한다(사전-2022-법규재산-0523).
    */
   donorPriorHouseholdResidenceMonths: string;
   // ── 증여자가 신축·증축한 건물(소득세법 §114조의2) — 환산취득가액일 때만 묻는다(`donor-built-scope.ts`) ──
@@ -146,6 +146,9 @@ export interface CarryoverTaxationForm {
   donorBuiltExtensionStdPrice: string;
   /** 일체 주택 건물분 — 증여자 취득 당시 ㎡당 개별공시지가 (원/㎡) */
   donorBuiltLandPricePerSqm: string;
+  /** 토지 · 일반 기준시가 환산 — 취득시·양도시 ㎡당 개별공시지가. 화면 전용(총액 칸을 채운다 · ④ 미전송). */
+  donorStandardPricePerSqmAtAcquisition: string;
+  donorStandardPricePerSqmAtTransfer: string;
   /** 일체 주택 건물분 — 토지 면적 (㎡) */
   donorBuiltLandArea: string;
   /** 일체 주택 건물분 — 증여자 취득 당시 건물 기준시가 (원, 국세청 고시 산식) */
@@ -184,6 +187,8 @@ export const CARRYOVER_DEFAULTS: CarryoverTaxationForm = {
   donorBuiltExtensionArea: "",
   donorBuiltExtensionStdPrice: "",
   donorBuiltLandPricePerSqm: "",
+  donorStandardPricePerSqmAtAcquisition: "",
+  donorStandardPricePerSqmAtTransfer: "",
   donorBuiltLandArea: "",
   donorBuiltBuildingStdAtAcq: "",
   exclusionDeclared: {
@@ -264,6 +269,8 @@ export function normalizeCarryoverForm(rawInput: unknown): CarryoverTaxationForm
     donorBuiltExtensionArea: typeof raw.donorBuiltExtensionArea === "string" ? raw.donorBuiltExtensionArea : "",
     donorBuiltExtensionStdPrice: typeof raw.donorBuiltExtensionStdPrice === "string" ? raw.donorBuiltExtensionStdPrice : "",
     donorBuiltLandPricePerSqm: typeof raw.donorBuiltLandPricePerSqm === "string" ? raw.donorBuiltLandPricePerSqm : "",
+    donorStandardPricePerSqmAtAcquisition: typeof raw.donorStandardPricePerSqmAtAcquisition === "string" ? raw.donorStandardPricePerSqmAtAcquisition : "",
+    donorStandardPricePerSqmAtTransfer: typeof raw.donorStandardPricePerSqmAtTransfer === "string" ? raw.donorStandardPricePerSqmAtTransfer : "",
     donorBuiltLandArea: typeof raw.donorBuiltLandArea === "string" ? raw.donorBuiltLandArea : "",
     donorBuiltBuildingStdAtAcq: typeof raw.donorBuiltBuildingStdAtAcq === "string" ? raw.donorBuiltBuildingStdAtAcq : "",
     exclusionDeclared: {

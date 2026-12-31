@@ -17,6 +17,7 @@ import {
   resolveFormFinancialAssetValue, // §22 base (IB-1)
 } from "@/lib/calc/financial-deduction-resolver";
 import { COLLATERAL_FINANCIAL_DEBT_ROW_LABEL } from "@/lib/tax-engine/inheritance-tax-financial-rows";
+import { typedNetFinancialNote } from "@/lib/tax-engine/deductions/financial-deduction-notices";
 import { deriveCollateralDebts } from "@/lib/tax-engine/inheritance-collateral-debt";
 import { DetailTable, DetailRow, SubTotalRow, ExpandButton, PrintExpandable } from "./shared";
 
@@ -125,6 +126,11 @@ export function FinancialDeductionDetailCard({
                 label="순금융재산"
                 value={formatKRW(detail.netFinancial)}
               />
+              {detail.itemizedNetFinancial !== undefined && (
+                <p className="px-3 py-1 text-caption text-muted-foreground" data-testid="typed-net-financial-note">
+                  ⓘ {typedNetFinancialNote(detail.itemizedNetFinancial)}
+                </p>
+              )}
 
               {/* 공제 산식 */}
               <div className="px-3 py-1 text-caption font-semibold text-muted-foreground bg-muted/30">

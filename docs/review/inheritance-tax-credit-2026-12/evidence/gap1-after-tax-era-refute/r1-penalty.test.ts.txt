@@ -1,0 +1,92 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true),
+}));
+import { NextRequest } from "next/server";
+import { POST } from "@/app/api/calc/inheritance/route";
+import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
+import { calculateDelayedPaymentPenalty } from "@/lib/tax-engine/transfer-tax-penalty";
+const W = (n: number) => (n ?? 0).toLocaleString("en-US");
+const kid = (id: string) => ({ id, relation: "child", name: id, birthDate: "1975-05-05" });
+type P = Record<string, unknown>;
+function mk(o: { death: string; cash: number; heirs?: object[]; pen?: P; credit?: P; gifts?: object[]; unfiled?: boolean; onTime?: boolean }) {
+  const heirs = o.heirs ?? [kid("a"), kid("b"), kid("c")];
+  const gifts = o.gifts ?? [];
+  return {
+    decedentType: "resident", deathDate: o.death,
+    estateItems: [{ id: "x1", category: "cash", name: "예금", marketValue: o.cash }],
+    preGiftsWithin10Years: gifts, heirs,
+    deductionInput: { heirs, ...(o.unfiled ? { isUnfiled: true } : {}) },
+    creditInput: { isFiledOnTime: o.onTime ?? !o.unfiled, ...(gifts.length ? { priorGifts: gifts } : {}), ...(o.credit ?? {}) },
+    ...(o.pen ? { filingPenalty: o.pen } : {}),
+  };
+}
+async function go(b: object) {
+  const v = validateInheritanceTaxInput(b as never);
+  const res = await POST(new NextRequest("http://localhost/api/calc/inheritance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) }));
+  const j = await res.json();
+  return { v, s: res.status, r: j.result, j };
+}
+const dn = (s: string) => Date.parse(s) / 864e5;
+
+it("F01 납부지연 일수 (Route + 공용 함수)", async () => {
+  for (const [death, dl, paid, tax] of [
+    ["2022-12-05", "2023-06-30", "2023-07-01", 500_000_000], // 금요일 기한, 1일 지연
+    ["2022-12-05", "2023-06-30", "2023-07-31", 500_000_000], // 31일
+    ["2023-08-20", "2024-02-29", "2025-02-28", 500_000_000], // 365일
+    ["2025-11-11", "2026-06-01", "2026-06-30", 500_000_000], // 구법 마지막 날 29일
+    ["2025-11-11", "2026-06-01", "2026-07-01", 500_000_000], // 신법 첫날
+  ] as [string, string, string, number][]) {
+    const x = await go(mk({ death, cash: 5e9, pen: { filingStatus: "on_time", unpaidTax: tax, paymentDeadline: dl, actualPaymentDate: paid } }));
+    const inc = dn(paid) - dn(dl); // 기한 다음날~납부일(포함)
+    const d = calculateDelayedPaymentPenalty({ unpaidTax: tax, paymentDeadline: new Date(dl), actualPaymentDate: new Date(paid) });
+    console.log("F01", dl, "→", paid, "HTTP", x.s, "⑧", x.v ?? "통과", "| Route 일수", x.r?.latePaymentPenaltyDetail?.elapsedDays, W(x.r?.latePaymentPenalty), "| 공용함수", d.elapsedDays, W(d.delayedPaymentPenalty), "| 납부일 포함 일수", inc, W(Math.floor((tax * inc * 22) / 100000)), "| 경고", (x.r?.warnings ?? []).filter((w: string) => w.includes("납부지연")).length);
+  }
+});
+
+const g28 = (death: string) => { const y = Number(death.slice(0, 4)); return [{ giftDate: `${y - 3}-09-01`, giftAmount: 1_030_000_000, giftTaxPaid: 240_000_000, giftTaxBase: 1_000_000_000, isHeir: true, doneeId: "a", beneficiaryType: "heir", doneeName: "a" }]; };
+const f29 = { foreignTaxPaid: 150_000_000, foreignInheritanceTaxBase: 800_000_000 };
+it("F02·F04 무신고 기준 금액 — 개시일별 (Route)", async () => {
+  for (const death of ["2006-06-15", "2009-03-20", "2012-01-15", "2014-04-08", "2015-06-30", "2015-07-01", "2020-04-08"])
+    for (const [lab, gifts, credit] of [["없음", [], {}], ["§29", [], f29], ["§28", g28(death), {}]] as [string, object[], P][])
+      for (const reason of ["normal", "fraudulent", "offshore_fraud"]) {
+        if (lab !== "없음" && reason === "offshore_fraud") continue;
+        const x = await go(mk({ death, cash: 4e9, gifts, credit, unfiled: true, pen: { filingStatus: "none", penaltyReason: reason } }));
+        if (x.s !== 200) { console.log("F02", death, lab, reason, "HTTP", x.s, x.v, JSON.stringify(x.j).slice(0, 200)); continue; }
+        const r = x.r, c = r.creditDetail, gross = r.computedTax + (r.generationSkipSurcharge ?? 0);
+        console.log("F02", death, lab, reason, "⑧", x.v ?? "통과", "산출+할증", W(gross), "§28", W(c.giftTaxCredit), "§29", W(c.foreignTaxCredit), "결정", W(r.finalTax), "| 앱 가산세", W(r.underreportPenalty), "율", r.filingPenaltyDetail?.penaltyRate, "| 산출×20%", W(Math.floor(gross * 0.2)), "(산출−§28)×20%", W(Math.floor((gross - c.giftTaxCredit) * 0.2)), "산출×40%", W(Math.floor(gross * 0.4)), "경고수", r.warnings?.length ?? 0, (r.warnings ?? []).filter((w: string) => /가산세|시행|당시/.test(w)).map((w: string) => w.slice(0, 50)));
+      }
+}, 120000);
+
+it("F03 과소신고 — 과세표준 비율식 대 세액 차이 (Route)", async () => {
+  for (const death of ["2010-10-10", "2014-04-08", "2015-07-01"])
+    for (const withGift of [false, true]) for (const reason of ["normal", "fraudulent"]) {
+      const gifts = withGift ? g28(death) : [];
+      // 당초 신고: 예금 25억, 결정: 예금 40억
+      const filed = await go(mk({ death, cash: 2.5e9, gifts }));
+      const x = await go(mk({ death, cash: 4e9, gifts, pen: { filingStatus: "on_time", isUnderReported: true, originalFiledTax: filed.r.finalTax + filed.r.creditDetail.filingCredit, penaltyReason: reason } }));
+      const r = x.r, gross = r.computedTax, g = r.creditDetail.giftTaxCredit;
+      const ratioBase = Number((BigInt(gross) * BigInt(r.taxBase - filed.r.taxBase)) / BigInt(r.taxBase));
+      const expN = Math.floor((ratioBase - g) * 0.1), expF = Math.floor(ratioBase * 0.4);
+      console.log("F03", death, withGift ? "§28" : "없음", reason, "HTTP", x.s, "⑧", x.v ?? "통과", "과표 신고/결정", W(filed.r.taxBase), W(r.taxBase), "산출", W(gross), "§28", W(g), "당초신고세액(공제전)", W(filed.r.finalTax + filed.r.creditDetail.filingCredit), "| 앱", W(r.underreportPenalty), "기준", W(r.filingPenaltyDetail?.penaltyBase), "| 2012~2015.6 비율식 일반", W(expN), "부정", W(expF));
+    }
+}, 120000);
+
+it("F05 2004.1.1. 전 납부기한 (Route)", async () => {
+  for (const [death, dl, paid] of [["1999-02-10", "1999-08-10", "2001-08-10"], ["2002-03-05", "2002-09-05", "2003-03-05"], ["2002-03-05", "2002-09-05", "2007-09-05"]]) {
+    const x = await go(mk({ death, cash: 5e9, pen: { filingStatus: "on_time", unpaidTax: 200_000_000, paymentDeadline: dl, actualPaymentDate: paid } }));
+    console.log("F05", death, dl, "→", paid, "HTTP", x.s, "⑧", x.v ?? "통과", "앱", x.r?.latePaymentPenaltyDetail?.elapsedDays, W(x.r?.latePaymentPenalty), "| 10%", W(20_000_000), "한도20%", W(40_000_000), "경고", (x.r?.warnings ?? []).filter((w: string) => /납부지연|가산세/.test(w)).length, x.s !== 200 ? JSON.stringify(x.j).slice(0, 200) : "");
+  }
+});
+
+it("F06 보충적 평가 적용제외 × 부정행위 / F07 평가 경정 제외 (Route)", async () => {
+  for (const death of ["2019-09-09", "2022-12-31", "2023-01-01"]) for (const reason of ["normal", "fraudulent"]) {
+    const x = await go(mk({ death, cash: 6e9, heirs: [kid("a")], pen: { filingStatus: "on_time", isUnderReported: true, originalFiledTax: 300_000_000, underReportExclusion: "supplementary_valuation", penaltyReason: reason } }));
+    console.log("F06", death, reason, "HTTP", x.s, "⑧", x.v ?? "통과", "결정", W(x.r?.finalTax), "앱 가산세", W(x.r?.underreportPenalty), "적용제외", x.r?.filingPenaltyDetail?.exclusionApplied, "불성립", x.r?.filingPenaltyDetail?.exclusionOverriddenByFraud, "경고", (x.r?.warnings ?? []).filter((w: string) => /적용제외|2023/.test(w)).length);
+  }
+  for (const [death, dl, paid, on] of [["2017-03-03", "2017-10-02", "2019-10-02", true], ["2017-03-03", "2017-10-02", "2019-10-02", false], ["2021-03-03", "2021-09-30", "2022-09-30", true]] as [string, string, string, boolean][]) {
+    const x = await go(mk({ death, cash: 6e9, pen: { filingStatus: "on_time", unpaidTax: 150_000_000, paymentDeadline: dl, actualPaymentDate: paid, paidOnTimeThenRevalued: on } }));
+    console.log("F07", death, dl, "→", paid, "평가경정 토글", on, "HTTP", x.s, "⑧", x.v ?? "통과", "앱", W(x.r?.latePaymentPenalty), "제외", x.r?.latePaymentPenaltyDetail?.exclusionApplied, "경고", (x.r?.warnings ?? []).filter((w: string) => /2021|결정|경정/.test(w)).length);
+  }
+}, 60000);

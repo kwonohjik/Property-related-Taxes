@@ -10,6 +10,8 @@ import type { ApportionBasisKind, AppraisalRejectReason } from "../sale-split-ap
 import type { CarryoverExclusionReason } from "../transfer-tax-carryover-eligibility";
 import type { FilingUnitCarryoverComparison } from "../transfer-tax-aggregate-carryover-scope";
 import type { DonorBuiltPenaltyEcho } from "./transfer-carryover.types";
+import type { SpouseResidenceEcho } from "../one-house/spouse-carryover-residence";
+import type { TransferTaxInput } from "./transfer.types";
 
 /**
  * §164⑨ 1호 건물 split 토지분 산출근거 (총액 3후보) — Record(Map 금지, JSON 소실).
@@ -89,6 +91,8 @@ export interface SplitPartCarryoverEcho {
   exclusionReason?: CarryoverExclusionReason | "tax_comparison";
   /** 증여자의 취득일(YYYY-MM-DD) — 적용 시 장특·세율 기산일(§95④ 단서·§104②2호) */
   donorAcquisitionDate: string;
+  /** 배우자 증여 — 적용(A) 파트의 표2 거주기간별 공제율에 증여 전 거주를 더했을 때만(`CarryoverScenarioADetail.spouseResidence`와 같은 뜻) */
+  spouseResidence?: SpouseResidenceEcho;
   /**
    * 증여자의 취득 당시 금액(§97의2①1호) — 입력 그대로. **환산 입력(`estimated`)이면 없다**(가액을 받지 않는다 — 0으로 채우면 «취득가액 0»으로 읽힌다).
    */
@@ -137,6 +141,13 @@ export interface SplitPartCarryoverEstimatedEcho {
   /** 개산공제(분자 × 3%, 지분 반영) 산출액 — 적용(A) 파트만. swap이면 파트 `appraisalDeduction`은 0이지만 이 값은 비교에 쓰인 산출액이다 */
   lumpDeduction?: number;
 }
+
+/** 파트 이월과세 채택 시나리오의 취득 사실 — 원 입력과 달라지는 필드만 */
+export type SplitCarryoverRateBasis = Pick<
+  TransferTaxInput,
+  | "acquisitionCause" | "acquisitionDate" | "landAcquisitionDate" | "landAcquisitionCause"
+  | "landDecedentAcquisitionDate" | "landDonorAcquisitionDate" | "isSeparateAcquisition" | "actualAcquisitionDates"
+>;
 
 /** 파트 이월과세의 증여 사건 echo (`SplitGainResult.carryoverEvent`) */
 export interface SplitCarryoverEventEcho {
@@ -201,8 +212,17 @@ export interface SplitPartResult {
    */
   taxableGainAfterProration?: number;
   holdingYears: number;
+  /** §95② 공제율. 조특법 §97의3·§97의4를 적용한 파트도 **일반 공제율**이다 — 특례분은 `rental97Lthd`가 싣는다. */
   longTermRate: number;
   longTermDeduction: number;
+  /**
+   * [echo] 조특법 §97의3·§97의4를 이 파트에 적용한 내역(`transfer-tax-lthd-rental97-split.ts`) — 표시 전용. 적용하지 않았으면 없다.
+   * - `special`(§97의3): 공제액 = 임대기간 분 × `rate` + 그 밖의 양도차익 × `longTermRate`(= `nonRentalDeduction`)
+   * - `additional`(§97의4): 공제액 = 양도차익 × (`longTermRate` + `rate`)
+   */
+  rental97Lthd?:
+    | { kind: "special"; rate: number; rentalGain: number; nonRentalGain: number; nonRentalDeduction: number }
+    | { kind: "additional"; rate: number };
   /**
    * 장기보유특별공제의 **보유기간분·거주기간분 분해 echo**(표시 전용·세액 불변 — E-1). 소유 파트에만 채운다
    * (`selfOwns`로 제외된 파트·구 `resultData`는 `undefined`). 공제율은 `longTermRate`와 같은 **분수**(0.4 = 40%)
@@ -237,6 +257,11 @@ export interface SplitPartResult {
    * 표2로 계산되고(1세대1주택 대상 · 2021 이후 거주분 열이 있는 연혁) 통칙 95-0…1로 표1이 이긴 부수토지가 아니면 true다. 역방향이 걸리지 않으면(토지가 먼저·같은 날·소유자 분리) 없다.
    */
   holdingResidenceRateUsed?: boolean;
+  /**
+   * 조특법 §98의2①1호 — 이 파트의 장특을 표2 **보유기간별** 공제율로 계산했다(거주분 없음 · `longTermRate`가 그 공제율이다).
+   * 값은 공제율 문구용이다: 양도일 시행 표2의 연 공제율과 한도(정수 %).
+   */
+  unsold982Lthd?: { perYearPct: number; capPct: number };
   /**
    * 소득세법 기본통칙 95-0…1 적용 echo(표시 전용·세액은 `longTermRate`·`longTermDeduction`이 정본) — **토지 파트**이고
    * 1세대1주택 표2 대상이며 토지가 주택(건물)보다 보유기간이 오래된 경우에만 채운다. 표1(토지 전체 보유기간)과
@@ -343,6 +368,11 @@ export interface SplitNonBusinessLandPart {
    * 초과분은 비과세 범위(영 §154⑦)가 아니라서 여전히 이 파트로 떼어 과세하되, 세율 판정은 비사업용(+10%p)이 아니라 일반 토지다. 없으면 비사업용 토지.
    */
   deemedBusiness?: DeemedBusinessExcess;
+  /**
+   * 조특법 §99의2 감면대상기존주택의 5년 후 소득금액 차감에서 **감면 대상이 아닌** 이 파트의 소득(조특령 §99의2③·④ — 배율 5배·10배를 넘는 몫).
+   * 차감액을 파트에 나눌 때 이 소득에는 배분하지 않는다(`prepareSplitParts`). 차감을 적용한 결과에만 있다.
+   */
+  reductionExcludedIncome?: number;
 }
 
 /** 배율 초과분을 비사업용 토지로 보지 않은 사유 — `SplitNonBusinessLandPart.deemedBusiness` */
@@ -456,6 +486,10 @@ export interface SplitGainResult {
   nonBusinessLandPart?: SplitNonBusinessLandPart;
   /** G-3 나중 취득 부수토지분 — §155⑳ 특례 경로가 비과세에서 뗄 때만 (`SplitLaterLandPart`) */
   laterLandPart?: SplitLaterLandPart;
+  /** [echo] 주택보다 나중에 취득한 토지분(`land`)이 보유·거주요건 미달로 1세대1주택 비과세에서 빠졌다 — `applyHousingLandExclusions` */
+  laterLandExemptExcluded?: true;
+  /** [echo] 위 제외의 원인 — 둘 다면 `holding` */
+  laterLandExemptCause?: "holding" | "residence";
   /**
    * [echo] 증축으로 늘어난 한도 내 부수토지분 — 증축 후 보유요건 미달로 비과세에서 빠져 전액 과세된 몫(`applyHousingLandExclusions`).
    * `land.taxableGainAfterProration`에 이미 들어 있다(따로 더하지 않는다). 함께 양도 단위의 재산세제과-915 조각이 이 몫을 뺀다.
@@ -498,9 +532,16 @@ export interface SplitGainResult {
   acqSplitJudgment?: AcqSplitJudgmentDetail;
   /** 파트 이월과세의 증여 사건 echo — 파트 이월과세 입력이 있을 때만 */
   carryoverEvent?: SplitCarryoverEventEcho;
+  /** 파트 이월과세가 채택한 취득 사실 — 다건 세율 재계산 전용(자산 단위 `CarryoverTaxationDetail.adoptedRateBasis`의 파트 판) */
+  carryoverRateBasis?: SplitCarryoverRateBasis;
   note: string;
   /** 본인 신고 부분 — UI 결과 뷰 표시용 */
   selfOwns: "both" | "building_only" | "land_only";
+  /**
+   * SR1225-140 — 토지만 본인 주택에서 건물을 이번 계약으로 함께 양도하지 않았다(「아니오」 · `landOnlyBuildingNotSold`) — 표시 전용 echo.
+   * 결과 화면·PDF의 건물 열 머리글이 「타인 소유」 대신 「이번 양도 아님」을 쓴다(`splitNotOwnedHeaderNote` · 세액 불변).
+   */
+  landOnlyBuildingNotSold?: true;
   /**
    * 산출세액이 파트별 §104② 기산일로 **세율을 판정한 결과인가**(D1-3, 표시 전용) — `resolveSplitAwareTax`가 낸 값을
    * 실제 세액을 쓰는 호출부(단건 STEP 7 · 다건 `assetTaxOf`)가 싣는다. `false`면 게이트(결손·소유자 분리·세율 특칙 등)로

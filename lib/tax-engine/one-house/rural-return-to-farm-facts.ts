@@ -14,12 +14,12 @@
  * |---|---|---|
  * | 나목 | 귀농주택 **취득일** ≥ 2016-03-31 | 대통령령 제27074호 부칙 제1조 본문(공포일 시행) · 제2조(시행 전 취득분은 종전 규정) |
  * | 가·나목 배우자 | **양도일** ≥ 2019-02-12 | 대통령령 제29523호 부칙 제1조 본문(공포일 시행) · 제2조 제2항(시행 이후 양도분부터) |
+ * | 가목 농지 면적 | 귀농주택 **취득일** < 2007-02-28이면 990㎡ 이상 · 이후 1,000㎡ 이상 | 대통령령 제19890호 부칙 제21조(「이 영 시행 전에 취득한 귀농주택을 소유한 자에 관하여는 제155조제10항제4호가목의 개정규정에 불구하고 종전의 규정에 따른다」) |
  * | 다목 배우자 | **양도일** ≥ 2026-02-27 | 대통령령 제36129호 부칙 제1조 본문(공포일 시행) · 제8조(시행 이후 양도분부터) |
  * | ⑩1호 연고지 | 귀농주택 **취득일** < 2016-02-17이면 요건이 걸린다(입력 `hometownLocated`) | 대통령령 제26982호 부칙 제10조 · 제22조(시행 전 취득분은 종전 규정) |
  *
  * 2016-03-31 전에 취득한 귀농주택은 나목이 없던 때라 **종전 가목**(귀농일 현재 농지 소유 — 취득 선후 무관)으로 읽는다.
  * 나목을 고른 그 세대를 불성립으로 두면 종전 가목에 해당하던 세대를 과세하게 된다(원칙 2).
- * 농지 면적 기준이 990㎡로 적혀 있던 시기(2007-02-28 개정 전)는 적용례를 확인하지 못했다 — 게이트 없이 확인 필요만 낸다.
  */
 import { TRANSFER } from "../legal-codes";
 import type { TransferTaxInput } from "../types/transfer.types";
@@ -32,8 +32,8 @@ export const RURAL_FARMLAND_NA_ACQ_START = new Date("2016-03-31");
 export const RURAL_FARMLAND_SPOUSE_GA_NA_TRANSFER_START = new Date("2019-02-12");
 /** 다목(어업인)의 「또는 그 배우자」 — 양도일 기준. */
 export const RURAL_FARMLAND_SPOUSE_DA_TRANSFER_START = new Date("2026-02-27");
-/** 농지 면적이 990㎡로 적혀 있던 시기의 끝(⑩ 연혁 표기 2007.2.28.) — 적용례 미확인. */
-export const RURAL_FARMLAND_990_ERA_END = new Date("2007-02-28");
+/** 농지 면적 하한 990㎡ → 1,000㎡ — 귀농주택 취득일 기준(대통령령 제19890호 부칙 제21조). */
+export const RURAL_FARMLAND_1000_ACQ_START = new Date("2007-02-28");
 /**
  * 대통령령 제26982호(2016.2.17. 공포·시행) — ⑩1호(연고지) 삭제와 ⑦ 단서(5년 기한) 신설. 부칙 제10조·제22조로 둘 다 **귀농주택 취득일**이 축이다
  * (`RURAL_RETURN_TO_FARM_DEADLINE_ACQ_START`가 같은 날을 이 상수로 읽는다).
@@ -46,7 +46,6 @@ export function ruralHometownRequirementApplies(acquisitionDate: Date | undefine
 }
 
 export const RURAL_FARM_FACTS_UNCONFIRMED_ID = "155-7-3ho-farm-facts-unconfirmed";
-export const RURAL_FARMLAND_990_ERA_ID = "155-10-4-farmland-area-990-era-unverified";
 
 export interface ReturnToFarmFactsCheck {
   /** ⑩4호 · ⑪ · 귀농 전 취득 일반주택 요건을 모두 충족했는가 */
@@ -65,6 +64,11 @@ const ART = {
 };
 
 const dot = (d: Date) => `${d.getUTCFullYear()}.${d.getUTCMonth() + 1}.${d.getUTCDate()}.`;
+
+/** ⑩4호 농지 면적 하한 — 면적을 입력받지 않으므로 화면 문항과 불성립 사유가 이 값을 말한다. 취득일을 모르면 현행 1,000㎡. */
+export function ruralFarmlandMinAreaLabel(acquisitionDate: Date | undefined): "990㎡" | "1,000㎡" {
+  return acquisitionDate && acquisitionDate.getTime() < RURAL_FARMLAND_1000_ACQ_START.getTime() ? "990㎡" : "1,000㎡";
+}
 
 /** 나목을 고른 세대가 2016-03-31 전 취득이면 종전 가목으로 읽는다. */
 export function effectiveFarmlandBasis(r: Pick<RuralHouse, "farmlandBasis" | "acquisitionDate">) {
@@ -110,7 +114,7 @@ export function checkReturnToFarmFacts(
     );
   } else if (basis === "none") {
     failed.push(
-      `귀농주택이 ${ART.purpose}의 가·나·다목(1,000㎡ 이상 농지 소유자 또는 어업인 등)에 해당하지 않아 귀농주택으로 인정되지 않습니다.`,
+      `귀농주택이 ${ART.purpose}의 가·나·다목(${ruralFarmlandMinAreaLabel(r.acquisitionDate)} 이상 농지 소유자 또는 어업인 등)에 해당하지 않아 귀농주택으로 인정되지 않습니다.`,
     );
   } else if (r.farmlandHolder === "spouse") {
     const [start, label] =
@@ -169,22 +173,6 @@ export function withUnconfirmedFactsFavorable(r: RuralHouse): RuralHouse {
     generalHouseAcquiredBeforeReturn: r.generalHouseAcquiredBeforeReturn === "no" ? "no" : "yes",
     hometownLocated: r.hometownLocated === "no" ? "no" : "yes",
   };
-}
-
-/**
- * 농지 면적 990㎡ 표기 시기 확인 필요 — 가·나목이면서 귀농주택 취득일이 2007-02-28 전인 경우.
- * 1,000㎡로 바뀐 개정의 적용례를 확인하지 못했다 — 판정은 바꾸지 않고 알린다.
- */
-export function farmland990EraNotice(
-  r: Pick<RuralHouse, "farmlandBasis" | "acquisitionDate">,
-): string | null {
-  const basis = effectiveFarmlandBasis(r);
-  if ((basis !== "ga" && basis !== "na") || !r.acquisitionDate) return null;
-  if (r.acquisitionDate.getTime() >= RURAL_FARMLAND_990_ERA_END.getTime()) return null;
-  return (
-    `${ART.purpose}의 농지 면적 기준은 2007.2.28. 개정 전 시행령에 990㎡로 적혀 있었습니다. 개정의 적용례를 확인하지 못했으니 ` +
-    "소유 농지가 1,000㎡ 미만이면 직접 확인하세요(확인 필요)."
-  );
 }
 
 /**

@@ -16,6 +16,8 @@ import { formatDeductionLimit } from "@/lib/calc/gift-deduction-era-notes";
 import { hasGiftDate } from "@/lib/calc/gift-deduction-era-notes";
 import { resolveGiftDeductionRule } from "@/lib/tax-engine/deductions/gift-deductions";
 import { filingCreditPercent } from "@/lib/tax-engine/credits/filing-credit";
+import { bgDoneeHouseholdAsked } from "@/lib/calc/transfer-bg-donee-household";
+import { DoneeSameHouseholdField } from "./DoneeSameHouseholdField";
 import { DONOR_RELATION_OPTIONS } from "./burdened-gift-block-options";
 
 interface Props {
@@ -82,6 +84,15 @@ export function BurdenedGiftDonorTaxBlock({ asset, onChange, transferDate }: Pro
               }))}
             />
           </FieldCard>
+          {bgDoneeHouseholdAsked(asset) && asset.bgDonorRelation && (
+            <DoneeSameHouseholdField
+              name={asset.assetId ?? "primary"}
+              field="bgDoneeSameHousehold"
+              isSpouse={asset.bgDonorRelation === "spouse"}
+              value={asset.bgDoneeSameHousehold ?? ""}
+              onChange={(v) => onChange({ bgDoneeSameHousehold: v })}
+            />
+          )}
           {recheckNotice && (
             <div data-testid="bg-descendant-recheck">
               <ToneCard tone="amber">

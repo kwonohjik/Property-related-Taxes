@@ -108,12 +108,12 @@ describe("pending 합가 축 — 기한도 같은 연혁을 쓴다", () => {
 });
 
 describe("§156의2⑧⑨ — 입주권 합가 축", () => {
-  /** 1주택 + 1입주권(2019-01-01) · 3년 초과 · 「해당 없음」 명시 → ⑧⑨ 외에 남는 예외 없음 */
+  /** 1주택 + 1입주권(합가 전 취득 — 합친 뒤 취득한 권리는 ⑧⑨ 대상이 아니다) · 3년 초과 · 「해당 없음」 명시 → ⑧⑨ 외에 남는 예외 없음 */
   const base = (transfer: string, over: Partial<TransferTaxInput>) =>
     merge(transfer, {
       householdHousingCount: 1,
       presaleRights: [
-        { id: "r1", type: "redevelopment_right", acquisitionDate: d("2019-01-01"), region: "capital" },
+        { id: "r1", type: "redevelopment_right", acquisitionDate: d("2017-06-01"), region: "capital" },
       ],
       rightThreeYearException: { kind: "none" },
       mergedHouseholdFirstHouse: { kind: "house_only" },
@@ -131,7 +131,7 @@ describe("§156의2⑧⑨ — 입주권 합가 축", () => {
     const pre = base("2018-02-12", {
       ...m,
       presaleRights: [
-        { id: "r1", type: "redevelopment_right", acquisitionDate: d("2013-01-01"), region: "capital" },
+        { id: "r1", type: "redevelopment_right", acquisitionDate: d("2012-01-01"), region: "capital" },
       ],
     });
     const post = { ...pre, transferDate: d("2018-02-13") };

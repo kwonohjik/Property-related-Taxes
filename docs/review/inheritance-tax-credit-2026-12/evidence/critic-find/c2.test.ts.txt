@@ -1,0 +1,29 @@
+import "../entry-journey-refute/_m";
+import { it } from "vitest";
+import { go, base, money, W } from "../entry-journey-refute/_r";
+import { inheritancePayableBaseTax } from "@/lib/calc/inheritance-split-payment";
+import { buildFilingForm9Data } from "@/lib/calc/filing-form-9-data";
+const son = { id: "s", relation: "child", name: "아들", birthDate: "1968-05-05" };
+const dau = { id: "d", relation: "child", name: "딸", birthDate: "1971-05-05" };
+const corp = { id: "co", relation: "corporate", name: "㈜갑", isForProfit: true, isHeir: false };
+const gk = { id: "g", relation: "legatee", name: "손녀", birthDate: "1999-02-02", isHeir: false, isGenerationSkipBeneficiary: true };
+const per = (r: any) => { for (const [k, p] of Object.entries(r.heirAllocationResult?.perHeir ?? {}) as any) console.log("   ", k, "④", W(p.taxableValueShare ?? p.directEstateAmount), "⑪", W(p.computedTaxShare), "⑫c", W(p.priorGiftTaxCredit ?? p.giftTaxCredit), "⑮", W(p.finalTax)); };
+
+it("E 1997~2000 배부 비율: 증여공제가 큰 상속인", async () => {
+  for (const death of ["1999-06-01", "2000-06-01", "2001-06-01"]) {
+    const y = Number(death.slice(0, 4));
+    const x = await go(`E ${death}`, base({ death, heirs: [son, dau], items: [money("c1", 2_000_000_000, { s: 500_000_000, d: 1_500_000_000 })], gifts: [{ giftDate: `${y - 2}-01-05`, isHeir: true, doneeId: "s", giftAmount: 1_000_000_000, giftTaxPaid: 100_000_000 }] }));
+    if (x.r) per(x.r);
+  }
+});
+it("F 특례 비환급 고지 × 영리법인 사전증여", async () => {
+  const items = [money("c1", 500_000_000, { s: 200_000_000, g: 300_000_000 })];
+  const gS = { giftDate: "2015-03-02", isHeir: true, doneeId: "s", giftAmount: 3_000_000_000, giftTaxPaid: 1_400_000_000, specialTreatmentType: "startup" };
+  const gCorp = { giftDate: "2023-09-01", isHeir: false, beneficiaryType: "corporate", doneeId: "co", giftAmount: 1_000_000_000, giftTaxPaid: 0, corporateGiftComputedTax: 240_000_000 };
+  const x = await go("F", base({ death: "2026-05-01", heirs: [son, gk, corp], items, gifts: [gS, gCorp] }));
+  if (x.r) { console.log("   비환급", W(x.r.creditDetail.specialTreatmentNonRefundable), "경고", (x.r.warnings ?? []).join(" / ")); per(x.r); }
+});
+it("G 문화유산 징수유예 + §29 + 면제", async () => {
+  const x = await go("G", base({ death: "2026-05-01", heirs: [son, dau], items: [money("c1", 2_000_000_000)], credit: { foreignTaxPaid: 300_000_000, foreignInheritanceTaxBase: 900_000_000 } }));
+  if (x.r) console.log("   분납기준", W(inheritancePayableBaseTax(x.r)));
+});

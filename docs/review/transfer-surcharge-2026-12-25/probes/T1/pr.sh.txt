@@ -1,0 +1,5 @@
+#!/bin/bash
+# pr.sh <mutant|""> <cases>
+S=<scratchpad>/t1
+cd .claude/worktrees/wf_cf7d701b-9af-15
+MUT="$1" CASE="$2" MUTDIR=$S VITE_CONFIG_NATIVE_IGNORE_WARNING=true npx vitest run --config vitest.mut.config.ts ${3:-__tests__/__probe_T1_cases.test.ts} 2>&1 | grep -E '^\[|FAIL|Error|Tests ' 

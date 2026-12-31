@@ -1,0 +1,16 @@
+import { it } from "vitest";
+import { HOUSE, mk, run, issues, line, other, logger } from "./__probe_G2_lib";
+import { classifyRegionCriteriaDetail } from "@/lib/tax-engine/multi-house-surcharge-region-criteria";
+import { isRegulatedByBjdCode } from "@/lib/tax-engine/data/regulated-areas";
+it("옛 오포읍 — 2022-09-01 전 양도", async () => {
+  const log = logger("opo");
+  for (const c of ["4161011500", "4161025022", "4161025300", "4122012800", "4122033000"]) log(`${c} ${JSON.stringify(classifyRegionCriteriaDetail(c))} 2021-06-10 ${JSON.stringify(isRegulatedByBjdCode(c, "2021-06-10"))}`);
+  const SEOUL = { regionCode: "1168010600", acquisitionDate: "2014-01-01", fixedAcquisitionPrice: "500000000", actualSalePrice: "1200000000", addressJibun: "서울특별시 강남구 역삼동 1", standardPriceAtTransfer: "900000000" };
+  for (const td of ["2021-04-10", "2021-06-10", "2022-04-10"]) for (const [n, code] of [["신현동(현행 코드)", "4161011500"], ["오포읍 신현리(당시 코드)", "4161025022"], ["초월읍(대조)", "4161025321"]] as [string, string][]) {
+    const h = other("h2", { regionCode: code, region: "capital", acquisitionDate: "2016-05-01", officialPrice: "250000000" });
+    const f = mk({ asset: HOUSE(SEOUL), houses: [other("h1"), h], td }); const x = await run(f);
+    log(`[보유주택] ${td} ${n}: ${line(x)} 제외=${JSON.stringify(x.d?.excludedHouses?.map((e: { reason: string }) => e.reason))} iss=${JSON.stringify(issues(f))} W=${JSON.stringify((x.notices ?? []).map((s: string) => s.slice(0, 90)))}`);
+    const f2 = mk({ asset: HOUSE({ regionCode: code, addressJibun: "경기도 광주시 1", standardPriceAtTransfer: "250000000", fixedAcquisitionPrice: "200000000", actualSalePrice: "400000000" }), houses: [other("h1"), other("h3", { regionCode: "1168010600" })], td }); const y = await run(f2);
+    log(`[양도주택] ${td} ${n}: ${line(y)} iss=${JSON.stringify(issues(f2))} W=${JSON.stringify((y.notices ?? []).map((s: string) => s.slice(0, 90)))}`);
+  }
+}, 60000);

@@ -1,0 +1,16 @@
+import { it, vi, beforeEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => ({ ...(await o<typeof import("@/lib/db/tax-rates")>()), preloadTaxRates: vi.fn() }));
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { HOUSE, LAND, APT, mk, issues, run, sum, line, logger, type J } from "./__probe_planD_lib";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+const log = logger("07_order");
+const go = async (nm: string, f: J) => { const x = await run(f); log(`[${nm}] ⑧=${JSON.stringify(issues(f)).slice(0, 300)}\n   ${line(sum(x), 140)}`); };
+it("SR-05 순서 변형", async () => {
+  const H = (fp: string) => HOUSE({ actualSalePrice: "1600000000", fixedAcquisitionPrice: "400000000", buildingFootprintArea: fp, appurtenantLandZone: "metropolitan_residential", isUrbanArea: true, acquisitionArea: "200", transferArea: "200" });
+  const AL = LAND({ landNature: "appurtenant", actualSalePrice: "400000000", fixedAcquisitionPrice: "100000000", acquisitionArea: "50", transferArea: "50" });
+  const PL = LAND({ landNature: "non_appurtenant", actualSalePrice: "100000000", fixedAcquisitionPrice: "50000000", acquisitionArea: "50", transferArea: "50" });
+  for (const fp of ["", "100"]) await go(`일반토지 첫 자산 + 주택 + 부수토지 · 정착 «${fp}»`, mk({ assets: [PL, H(fp), AL], n: 1 }));
+  for (const fp of ["", "100"]) await go(`주택 + 일반토지 + 부수토지 · 정착 «${fp}»`, mk({ assets: [H(fp), PL, AL], n: 1 }));
+  for (const fp of ["", "100"]) await go(`주택(건물만 본인) + 부수토지 · 정착 «${fp}»`, mk({ assets: [{ ...H(fp), selfOwns: "building_only", landSplitMode: "separate", hasSeperateLandAcquisitionDate: true } as J, AL], n: 1 }));
+  for (const fp of ["", "150"]) await go(`재개발 완공APT + 부수토지 · 정착 «${fp}»`, mk({ assets: [APT({ buildingFootprintArea: fp, appurtenantLandZone: "metropolitan_residential", isUrbanArea: true, acquisitionArea: "100", transferArea: "100" }), AL], n: 1 }));
+}, 60000);

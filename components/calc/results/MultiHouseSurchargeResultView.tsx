@@ -25,6 +25,7 @@ import { DisclaimerBanner, JUDGMENT_DISCLAIMER } from "@/components/calc/shared/
 import { OneHouseContestedIssuesCard } from "./OneHouseContestedIssuesCard";
 import { OneHousePendingCard, OneHouseUndeterminedCard, type PendingItem } from "./OneHouseJudgmentFollowUpCards";
 import { JudgmentHandoffNotes } from "./JudgmentHandoffNotes";
+import { JUDGMENT_HOUSING_SCOPE_HINT } from "@/lib/calc/judgment-scope-hints";
 import { rowConclusionLabel } from "./surcharge/surcharge-labels";
 import { surchargeCardTone } from "./surcharge/surcharge-labels";
 import { OLD_CLAUSE_5_CARE_BENEFIT_NOTICE } from "@/lib/tax-engine/multi-house-surcharge-deemed-exclusion";
@@ -32,13 +33,15 @@ import { MULTI_HOUSE } from "@/lib/tax-engine/legal-codes/transfer-house";
 import { NBL } from "@/lib/tax-engine/legal-codes/transfer-nbl";
 
 const SCOPE_REASON_TEXT: Record<SurchargeJudgmentScopeReason, string> = {
-  before_2018_04_01: "2018년 4월 1일 전 양도는 다주택 중과(소득세법 §104⑦) 시행 전이라 판정하지 않습니다.",
+  // SR1225-112 — 그 전 양도에도 구 §104④ 지정지역 가산이 있었다(2017.8.3.~2018.3.31.). 판정하지 않으므로 확인 필요로 남긴다.
+  before_2018_04_01:
+    "2018년 4월 1일 전 양도는 다주택 중과(소득세법 §104⑦) 시행 전이라 판정하지 않습니다. 2017년 8월 3일~2018년 3월 31일 양도는 구 소득세법 §104④ 지정지역 가산(1세대 3주택 이상 주택 등) 여부를 확인하세요(확인 필요).",
   rules_not_loaded: "주택 수 산정 규칙을 불러오지 못해 판정하지 않았습니다. 잠시 뒤 다시 판정해 주세요.",
   non_housing_sale: "양도 대상이 조합원입주권·분양권입니다 — 다주택 중과는 주택을 양도할 때 적용하므로 중과 대상이 아닙니다.",
   no_house_roster: "보유 주택 정보가 없어 판정하지 않았습니다.",
   // MHS2612-MS-01
   demolished_before_balance: `매매특약에 따라 잔금청산 전에 주택을 멸실했고 매매계약이 2022.12.20. 이후라, 잔금청산일 현재 나대지를 양도한 것으로 봅니다(기획재정부 재산세제과-1543) — 주택을 양도할 때 적용하는 다주택 중과(${MULTI_HOUSE.SURCHARGE_RATE})는 판정하지 않습니다. 토지로서 비사업용 토지(${NBL.MAIN})인지는 이 화면이 판정하지 않으니 확인이 필요합니다.`,
-  usage_changed_before_balance: `매매특약에 따라 잔금청산 전에 주택을 주택 외 용도로 용도변경했고 매매계약이 2022.10.21.~2025.2.27.이라, 잔금청산일 현재 주택이 아닌 건물을 양도한 것으로 봅니다(기획재정부 재산세제과-1322) — 주택을 양도할 때 적용하는 다주택 중과(${MULTI_HOUSE.SURCHARGE_RATE})는 판정하지 않습니다.`,
+  usage_changed_before_balance: `매매특약에 따라 잔금청산 전에 주택을 주택 외 용도로 용도변경했고 매매계약이 2022.10.21. 이후라, 잔금청산일 현재 주택이 아닌 건물을 양도한 것으로 봅니다(기획재정부 재산세제과-1322) — 주택을 양도할 때 적용하는 다주택 중과(${MULTI_HOUSE.SURCHARGE_RATE})는 판정하지 않습니다.`,
 };
 
 const EXEMPT_OVERRIDES_SURCHARGE_LABEL = "비과세라 중과는 세액에 영향 없음";
@@ -179,6 +182,10 @@ export function MultiHouseSurchargeResultView({
           <JudgmentHandoffNotes testIdPrefix="surcharge-to-calculator" remainingInputs={remainingInputs} />
           <p className="text-sm text-muted-foreground" data-testid="surcharge-to-calculator-simulation-note">
             ⑤ 세부담 시뮬레이션에 넣은 취득가액·필요경비는 계산기로 넘어가지 않습니다 — 계산기에서 다시 입력하세요.
+          </p>
+          {/* D-56 — 1주택 결과뷰와 같은 범위 안내 */}
+          <p className="text-sm text-muted-foreground" data-testid="surcharge-to-calculator-scope-note">
+            {JUDGMENT_HOUSING_SCOPE_HINT}
           </p>
         </div>
       )}

@@ -1,5 +1,5 @@
 /**
- * 상속세 요약 ↔ 배부표 정합 (영리법인 면제 §3의2② · §69 신고세액공제)
+ * 상속세 요약 ↔ 배부표 정합 (영리법인 면제 §3의2① · §69 신고세액공제)
  *
  * docs/00-pm/inheritance-filing-credit-corporate-exemption.plan.md
  *
@@ -9,7 +9,7 @@
  *   (2026-12-09 이전에는 상속인별 반올림 합을 채택해 요약 §69가 총액 반올림과 ±1~2원 달랐다 — RO2612 별건 1).
  *
  * **가드 — 배부표 §69 기준 합이 요약 §69 기준과 일치할 때만** 배부표 Σ⑭를 채택한다.
- *   요약 §69 기준 = (산출세액 + 할증) − §28 − §29 − §30 − 영리법인 면제(§3의2②) − §74 징수유예(§69①1호)
+ *   요약 §69 기준 = (산출세액 + 할증) − §28 − §29 − §30 − 영리법인 면제(§3의2①) − §74 징수유예(§69①1호)
  *   배부표 §69 기준 = Σ (perHeir.preFilingCreditTax − culturalDeferralShare)
  *     (= 산출세액상당액 + 할증 − §28 − §29·§30 납부비율 안분 − 징수유예 상속인별 몫)
  *     §29·§30은 inheritance-allocation-other-credits.ts가 납세의무자 ⑬에서 빼므로 두 기준이 같다(2026-12-08 이전엔
@@ -83,4 +83,15 @@ export function reconcileSummaryWithAllocation(
     totalCredit: credit.giftTaxCredit + credit.specialTreatmentCredit + otherCredits + allocFilingCredit,
     finalTax: Math.max(0, finalTax - filingDelta),
   };
+}
+
+/** 재계산한 세액공제가 배부표에 들어가는 값을 바꿨는가 — 바꿨으면 배부를 다시 돌린다 */
+export function allocationCreditsChanged(prev: TaxCreditResult, next: TaxCreditResult): boolean {
+  return (
+    prev.foreignTaxCredit !== next.foreignTaxCredit ||
+    prev.shortTermReinheritCredit !== next.shortTermReinheritCredit ||
+    prev.creditCutByCap !== next.creditCutByCap ||
+    // 일반 §28이 후단 한도로 바뀌면 특례 비환급액도 바뀐다 — 배부 비환급 상한(specialTreatmentNonRefundable)을 최신 값으로
+    prev.specialTreatmentNonRefundable !== next.specialTreatmentNonRefundable
+  );
 }

@@ -34,6 +34,8 @@ import { hasPartialNonBusinessLand, partialNblIncome, partialNblRateInputs } fro
 import type { NblPartLthdDetail } from "./types/transfer-result.types";
 import type { TransferTaxInput } from "./types/transfer.types";
 import type { SplitGainResult } from "./types/transfer-split-gain.types";
+import { calcLongTermRate } from "./transfer-tax-mixed-use-inheritance";
+import { applyRate } from "./tax-utils";
 
 /** 두 파트의 장특 규칙이 갈리는가 — 부분 비사업용 + (2016.1.1. 전 양도 | 2016년 양도·2016.1.1. 이전 취득). */
 export function lthdRulesDifferByNblPart(input: TransferTaxInput): boolean {
@@ -48,7 +50,19 @@ export function lthdRulesDifferByNblPart(input: TransferTaxInput): boolean {
  * 소득을 나누는 몫이다. 파트별 장특이 없으면 입력을 그대로 둔다.
  */
 export function withNblPartNetShare(input: TransferTaxInput, detail: NblPartLthdDetail | undefined): TransferTaxInput {
-  return detail?.netShare ? { ...input, nonBusinessLandPartShare: detail.netShare } : input;
+  return detail?.netShare ? { ...input, ...nblNetShareFields(detail.netShare) } : input;
+}
+
+/**
+ * 몫을 세율 판정 입력 칸으로 — 몫이 전부면(다필지의 차손 필지가 그 밖의 파트 소득을 모두 없앤 경우) 나눌 파트가 없으므로 전량 비사업용으로 둔다.
+ * 다건 집계(`transfer-tax-aggregate-asset-records.ts`)가 같은 함수를 쓴다.
+ */
+export function nblNetShareFields(
+  share: NonNullable<NblPartLthdDetail["netShare"]>,
+): Pick<TransferTaxInput, "nonBusinessLandAreaRatio" | "nonBusinessLandPartShare"> {
+  return share.numerator >= share.denominator
+    ? { nonBusinessLandAreaRatio: 1, nonBusinessLandPartShare: undefined }
+    : { nonBusinessLandPartShare: share };
 }
 
 const pct = (rate: number): string => `${Number((rate * 100).toFixed(2))}%`;
@@ -107,4 +121,21 @@ export function calcLongTermHoldingDeductionByNblPart(
       formula,
     },
   };
+}
+
+/**
+ * 배율 초과 부수토지(비사업용 토지) 파트의 장기보유특별공제 — 「소득세법」 제95조 제2항 **표1**(일반). 파트 echo(`longTermRate`·`longTermDeduction`)를 채우고 공제액을 돌려준다.
+ * 1세대1주택 표2는 비과세 대상 주택·부수토지 전용이고, 배율 초과분은 §104의3①5호로 비사업용 토지이므로 대상이 아니다. 보유연수는 토지 본래 보유연수.
+ * SR1225-27 — 주택 split 분기와 L-1(다주택 중과 배제) 분기가 같은 leaf를 부른다. 초과분은 §104⑦ 자산이 아니라 중과 배제(§95② 괄호)가 닿지 않는다.
+ */
+export function applyExcessLandPartLthd(splitDetail: SplitGainResult | undefined, transferDate: Date): number {
+  const nb = splitDetail?.nonBusinessLandPart;
+  if (!nb) return 0;
+  const nbTaxableGain = nb.taxableGainAfterProration ?? nb.gain;
+  const nbRate = calcLongTermRate(nb.holdingYears, 0, false, false, transferDate); // 표1 — 정본 위임(3년 가드 내장)
+  const nbDed = applyRate(Math.max(nbTaxableGain, 0), nbRate);
+  nb.taxableGainAfterProration = nbTaxableGain;
+  nb.longTermRate = nbRate;
+  nb.longTermDeduction = nbDed;
+  return nbDed;
 }

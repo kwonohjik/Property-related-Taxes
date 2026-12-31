@@ -1,0 +1,67 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true),
+}));
+import { NextRequest } from "next/server";
+import { POST } from "@/app/api/calc/inheritance/route";
+import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
+import { calcInstallmentSchedule } from "@/lib/tax-engine/credits/installment-schedule";
+import { inheritancePaymentInKindAssessment, inheritancePayableBaseTax, inheritanceSplitPaymentResult, inheritanceInstallmentCardShown } from "@/lib/calc/inheritance-split-payment";
+import { buildFilingForm9Data } from "@/lib/calc/filing-form-9-data";
+const W = (n: number) => (n ?? 0).toLocaleString("en-US");
+const D = (s: string) => new Date(s);
+async function go(b: object) {
+  const v = validateInheritanceTaxInput(b as never);
+  const res = await POST(new NextRequest("http://localhost/api/calc/inheritance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) }));
+  const j = await res.json();
+  return { v, s: res.status, r: j.result, j };
+}
+
+it("F08·F09 가업상속 연부연납 — 개시일별 (calcInstallmentSchedule)", () => {
+  // 결정세액 90억, 가업 150억(공제 100억), 총상속 400억 → 가업 비율 37.5%, 가업분 = 90억 × 50/300 = 15억
+  for (const [ev, fd] of [["2021-12-31", "2022-06-30"], ["2022-01-01", "2022-07-31"], ["2022-09-15", "2023-03-31"], ["2022-12-31", "2023-06-30"], ["2023-01-01", "2023-07-31"], ["2015-05-05", "2015-11-30"]])
+    for (const mode of ["straight20", "grace10"] as const) {
+      const a = calcInstallmentSchedule({ finalTax: 9e9, eventDate: D(ev), filingDeadline: D(fd), requestedYears: 10, today: D("2026-12-25"), familyBusiness: { familyBusinessValue: 15e9, familyBusinessDeduction: 10e9, grossEstateValue: 40e9, mode } });
+      const fb = a.rows.filter((r) => r.segment === "family_business");
+      const pr = fb.filter((r) => r.principal > 0);
+      console.log("F08", ev, mode, "행", a.rows.length, "가업 원금회차", pr.length, "가업 첫 원금", pr[0] ? W(pr[0].principal) + " " + pr[0].dueDate.toISOString().slice(0, 10) : "-", "가업 마지막", fb.at(-1)?.dueDate.toISOString().slice(0, 10) ?? "-", "시기 관련 note", a.notes.filter((n) => /2022|2023|당시|종전/.test(n)).length, "| 사유", (a.unsupportedReason ?? "").slice(0, 150));
+    }
+});
+
+const kid = { id: "k", relation: "child", name: "k", birthDate: "1975-05-05" };
+it("F10 물납 요건·한도 — 개시일별 (Route → 물납 판정 단일 소스)", async () => {
+  for (const [death, land, cash] of [["2014-08-08", 4e9, 3e9], ["2015-10-10", 4e9, 3e9], ["2016-08-08", 4e9, 1e9], ["2017-11-11", 4e9, 1e9], ["2019-05-05", 4e9, 1e9]] as [string, number, number][]) {
+    const items = [{ id: "L", category: "real_estate_land", name: "토지", marketValue: land }, { id: "C", category: "cash", name: "예금", marketValue: cash }];
+    const b = { decedentType: "resident", deathDate: death, estateItems: items, preGiftsWithin10Years: [], heirs: [kid], deductionInput: { heirs: [kid] }, creditInput: { isFiledOnTime: true } };
+    const x = await go(b);
+    if (x.s !== 200) { console.log("F10", death, x.s, JSON.stringify(x.j).slice(0, 200)); continue; }
+    const p = inheritancePaymentInKindAssessment(x.r, items as never, 0);
+    const base = inheritancePayableBaseTax(x.r);
+    console.log("F10", death, "⑧", x.v ?? "통과", "납부세액", W(base), "| 앱 적격", p.eligible, JSON.stringify({ half: p.meetsOverHalf, m20: p.meetsTaxOver20M, fin: p.meetsTaxOverFinancial }), "한도", W(p.allowedLimit), "| 2016 전 신청: 금융요건 없음 · 2018.4.1. 전 신청 한도 = 납부세액×부동산/재산 =", W(Math.floor((base * land) / (land + cash))), "경고", JSON.stringify(p.warnings ?? []).slice(0, 120));
+  }
+}, 60000);
+
+it("F11 면제분 납부세액 ㊱과 분납·연부연납·물납 기준 (Route)", async () => {
+  const gap = { id: "gap", relation: "child", name: "갑", birthDate: "1970-01-01", isHeir: true };
+  const corp = { id: "co", relation: "corporate", name: "㈜병", isHeir: false, isForProfit: true, shareholders: [{ id: "gap", relation: "heir", heirRef: "gap", name: "갑", shareRatio: 0.8 }] };
+  const heirs = [gap, corp];
+  for (const amt of [2_000_000_000, 6_000_000_000]) {
+    const items = [{ id: "e1", category: "real_estate_land", name: "토지", marketValue: amt, heirAllocations: [{ heirId: "co", amount: amt }] }];
+    const b = { decedentType: "resident", deathDate: "2026-05-05", estateItems: items, funeralExpense: 0, funeralIncludesBongan: false, debts: 0, preGiftsWithin10Years: [], heirs, deductionInput: { heirs, deathDate: "2026-05-05", legateeAmountNonHeir: amt }, creditInput: { isFiledOnTime: true } };
+    const x = await go(b);
+    if (x.s !== 200) { console.log("F11", x.s, x.v, JSON.stringify(x.j).slice(0, 300)); continue; }
+    const v = buildFilingForm9Data(x.r, heirs as never, "2026-05-05").values as Record<string, number>;
+    const base = inheritancePayableBaseTax(x.r);
+    const sp = inheritanceSplitPaymentResult(base, { splitPaymentEnabled: true, installmentEnabled: false, splitPaymentAmount: "", deathDate: "2026-05-05", decedentType: "resident" } as never);
+    const pik = inheritancePaymentInKindAssessment(x.r, items as never, 0);
+    console.log("F11 유증", W(amt), "⑧", x.v ?? "통과", "결정", W(x.r.finalTax), "㊱", W(v["㊱"]), "㊲", W(v["㊲"]), "㊶", W(v["㊶"]), "| 납부방법 기준", W(base), "분납", JSON.stringify(sp && { eligible: (sp as never as { eligible: boolean }).eligible, limit: (sp as never as { allowedLimit: number }).allowedLimit }), "연부연납 카드", inheritanceInstallmentCardShown(x.r, true), "물납 2천만 요건", pik.meetsTaxOver20M, "| ㊱ 관련 경고", (x.r.warnings ?? []).filter((w: string) => /면제분|지분상당액/.test(w)).map((w: string) => w.slice(0, 60)));
+  }
+}, 60000);
+
+it("F04 보충 — 2002년 과소신고 율 (Route)", async () => {
+  const h = [kid];
+  const b = { decedentType: "resident", deathDate: "2002-07-07", estateItems: [{ id: "c", category: "cash", name: "예금", marketValue: 3e9 }], preGiftsWithin10Years: [], heirs: h, deductionInput: { heirs: h }, creditInput: { isFiledOnTime: true }, filingPenalty: { filingStatus: "on_time", isUnderReported: true, originalFiledTax: 200_000_000, penaltyReason: "normal" } };
+  const x = await go(b);
+  console.log("F04b 2002-07-07 과소신고 HTTP", x.s, "⑧", x.v ?? "통과", "결정", W(x.r?.finalTax), "앱 가산세", W(x.r?.underreportPenalty), "율", x.r?.filingPenaltyDetail?.penaltyRate, "경고", x.r?.warnings?.length ?? 0, x.s !== 200 ? JSON.stringify(x.j).slice(0, 200) : "");
+});

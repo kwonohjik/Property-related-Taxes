@@ -32,21 +32,24 @@ function labelMatchKind(
 
 /** 기존 FarmingDeductionDetailRow 인라인 컨텐츠 (펼침 없이 그대로 표시하는 레거시 인터페이스) */
 function FarmingDetailContent({ detail }: { detail: FarmingDeductionDetail }) {
-  if (!detail.evaluated) {
+  if (!detail.evaluated && detail.cappedDeduction > 0) {
     return (
       <div className="mx-4 my-2 rounded-md border border-violet-200 bg-violet-50 dark:bg-violet-950/20 dark:border-violet-800 p-2">
         <p className="text-caption text-violet-700 dark:text-violet-300">
           ⓘ 요건 미평가(요건 미입력 방식). Step4에서 영농상속공제 요건 입력을 활성화하면 자격을 자동 평가합니다.
+          {detail.appliedLimit !== undefined &&
+            detail.appliedAssetValue > detail.appliedLimit &&
+            ` 영농자산 ${formatKRW(detail.appliedAssetValue)} → 한도 ${detail.appliedLimit / 100_000_000}억 적용.`}
         </p>
       </div>
     );
   }
 
-  if (!detail.eligible && detail.appliedAssetValue > 0) {
+  if (!detail.eligible && detail.ineligibleReasons.length > 0) {
     return (
       <div className="mx-4 my-2 rounded-md border border-amber-300 bg-amber-50 dark:bg-amber-950/20 dark:border-amber-800 p-2 space-y-1">
         <p className="text-caption font-semibold text-amber-800 dark:text-amber-200">
-          입력 자산 {formatKRW(detail.appliedAssetValue)} — 자격 미충족으로 공제 적용 불가
+          {detail.appliedAssetValue > 0 && `입력 자산 ${formatKRW(detail.appliedAssetValue)} — `}자격 미충족으로 공제 적용 불가
         </p>
         <ul className="space-y-0.5 text-micro text-amber-700 dark:text-amber-300 list-disc pl-4">
           {detail.ineligibleReasons.map((r, i) => (
@@ -60,7 +63,7 @@ function FarmingDetailContent({ detail }: { detail: FarmingDeductionDetail }) {
   if (detail.cappedDeduction === 0) {
     return (
       <div className="mx-4 my-2 text-caption text-gray-600 dark:text-gray-400">
-        ⓘ {detail.eligible ? "영농 자산 미입력" : "자격 미충족 + 자산 미입력"}
+        ⓘ 영농상속재산가액 0원 — 영농 자산이 없거나 자격 충족 상속인이 받는 금액이 없습니다. 빠진 자산이 있으면 사유를 「주의 사항」에 적었습니다
       </div>
     );
   }
@@ -74,11 +77,11 @@ function FarmingDetailContent({ detail }: { detail: FarmingDeductionDetail }) {
         {` · 적용 한도 ${(limit / 100_000_000).toLocaleString("ko-KR")}억 (상속개시 연도 기준)`}
         {capped && ` → 한도 적용 ${formatKRW(detail.cappedDeduction)}`}
       </div>
-      {detail.qualifiedHeirCount !== undefined && detail.totalHeirCount !== undefined && (
+      {detail.qualifiedHeirCount !== undefined && (
         <div className="text-micro text-violet-700 dark:text-violet-300 bg-violet-50 dark:bg-violet-950/30 rounded p-2">
-          부록 A — 자격 충족 상속인{" "}
-          <span className="font-semibold">{detail.qualifiedHeirCount}명</span> / 전체{" "}
-          {detail.totalHeirCount}명 (시행령 §16⑤ 본문)
+          부록 A — {detail.totalHeirCount === undefined ? "직접 지정한 자격 상속인" : "자격 충족 상속인"}{" "}
+          <span className="font-semibold">{detail.qualifiedHeirCount}명</span>
+          {detail.totalHeirCount !== undefined && ` / 전체 ${detail.totalHeirCount}명`} (시행령 §16⑤ 본문)
         </div>
       )}
       {detail.residence && (
@@ -115,6 +118,8 @@ interface Props {
 
 export function FarmingDeductionDetailCard({ detail, triggerLabel, triggerValue }: Props) {
   const [open, setOpen] = useState(false);
+  // 자격 미충족이면 본문이 사유뿐이다 — 접지 않고 바로 보이며 펼침 버튼도 두지 않는다
+  const showsReasons = detail !== undefined && !detail.eligible && detail.ineligibleReasons.length > 0;
 
   return (
     <>
@@ -122,12 +127,16 @@ export function FarmingDeductionDetailCard({ detail, triggerLabel, triggerValue 
         <span className="text-sm">{triggerLabel}</span>
         <span className="flex items-center gap-1">
           <span className="font-mono text-sm">{triggerValue}</span>
-          {detail && <ExpandButton expanded={open} onClick={() => setOpen((v) => !v)} />}
+          {detail && !showsReasons && <ExpandButton expanded={open} onClick={() => setOpen((v) => !v)} />}
+          {/* 버튼을 뺀 행도 금액 열이 다른 행과 맞게 같은 폭을 남긴다 */}
+          {showsReasons && (
+            <span aria-hidden className="invisible ml-2 px-1.5 text-micro">▼</span>
+          )}
         </span>
       </div>
 
       {detail && (
-        <PrintExpandable open={open}>
+        <PrintExpandable open={open || showsReasons}>
           <FarmingDetailContent detail={detail} />
         </PrintExpandable>
       )}

@@ -1,0 +1,57 @@
+import { describe, it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { route, bodyOf, cells, dump, KID, landOf, depositOf, loanOf, unlistedOf, alloc } from "./_rf";
+const D = "2026-05-12";
+async function run(tag: string, items: unknown[], over: Record<string, unknown> = {}, heirs: unknown[] = [KID], death = D, o = { pik: true } as Parameters<typeof cells>[4]) {
+  try { const r = await route(bodyOf(death, items, heirs, over)); const c = cells(r, items, heirs, death, o); dump(tag, r, c); return { r, c }; }
+  catch (e) { console.log(`[${tag}] ERR ${(e as Error).message}`); }
+}
+describe("refute PIK", () => {
+  it("01 §73④", async () => {
+    await run("01a 비상장40억+대여금15억", [unlistedOf("u", 4e9), loanOf("l", 1.5e9)]);
+    await run("01b 비상장30억+토지3억+대여금20억", [unlistedOf("u", 3e9), landOf("t", 3e8), loanOf("l", 2e9)]);
+    await run("01c 비상장40억+대여금15억 희망 3억", [unlistedOf("u", 4e9), loanOf("l", 1.5e9)], {}, [KID], D, { pik: true, pikAmt: "300000000" });
+  });
+  it("02 상속인 사전증여 부동산", async () => {
+    const g = (cat: string) => ({ giftDate: "2021-09-10", isHeir: true, beneficiaryType: "heir", doneeId: "k", doneeRelation: "lineal_descendant", giftAmount: 8e8, giftTaxPaid: 1.5e8, giftTaxBase: 7.5e8, propertyCategory: cat });
+    await run("02a 토지4억+대여금5억, 사전증여 토지8억", [landOf("t", 4e8), loanOf("l", 5e8)], { preGiftsWithin10Years: [g("real_estate_land")] });
+    await run("02b 토지4억+대여금5억, 사전증여 없음", [landOf("t", 4e8), loanOf("l", 5e8)]);
+    await run("02c 토지16억+대여금2억, 사전증여 토지8억", [landOf("t", 1.6e9), loanOf("l", 2e8)], { preGiftsWithin10Years: [g("real_estate_land")] });
+  });
+  it("03 추정상속재산", async () => {
+    const p = { presumedItems: [{ id: "p1", category: "deposit", amountWithin1Y: 2e9, amountWithin2Y: 0, verifiedUseAmount: 0 }] };
+    const x = await run("03a 토지10억 + 추정(1년 20억)", [landOf("t", 1e9)], p);
+    console.log("   presumed echo", JSON.stringify(x?.r).match(/"presumed[A-Za-z]*":[0-9]+/g));
+    await run("03b 토지10억 단독", [landOf("t", 1e9)]);
+  });
+  it("04 거주주택+비상장", async () => {
+    const apt = (flag: boolean) => ({ id: "h", category: "real_estate_apartment", name: "아파트", marketValue: 3e9, heirAllocations: alloc(3e9), ...(flag ? { isHeirResidenceProperty: true } : {}) });
+    await run("04a 거주주택30억+비상장40억", [apt(true), unlistedOf("u", 4e9)]);
+    await run("04b 일반주택30억+비상장40억", [apt(false), unlistedOf("u", 4e9)]);
+    await run("04c 거주주택10억+비상장40억(주택<세액)", [{ ...apt(true), marketValue: 1e9, heirAllocations: alloc(1e9) }, unlistedOf("u", 4e9)]);
+  });
+  it("05 채무 행 금융회사 채무", async () => {
+    const debt = (flag: boolean) => ({ debtItems: [{ id: "b", category: "financial", name: "은행대출", amount: 4e8, isFinancialDebtForDeduction: flag, heirAllocations: alloc(4e8) }] });
+    const x = await run("05a 토지20억+예금5억, 채무행 금융 4억(§22 체크)", [landOf("t", 2e9), depositOf("d", 5e8)], debt(true));
+    console.log("   collateralDebtDetail", JSON.stringify(x?.r.collateralDebtDetail), "netFin", JSON.stringify(x?.r).match(/"netFinancial[A-Za-z]*":[0-9]+/g));
+    await run("05b 토지20억(저당 4억 금융)+예금5억", [landOf("t", 2e9, "k", { mortgageAmount: 4e8 }), depositOf("d", 5e8)]);
+    await run("05c 토지20억+예금5억, 채무 없음", [landOf("t", 2e9), depositOf("d", 5e8)]);
+  });
+  it("06 시기", async () => {
+    await run("06a 2015-07-20 토지10억+예금8억", [landOf("t", 1e9), depositOf("d", 8e8)], {}, [KID], "2015-07-20");
+    await run("06b 2013-02-10 토지6.3억", [landOf("t", 6.3e8)], {}, [KID], "2013-02-10");
+    await run("06c 2019-07-20 토지10억+예금8억", [landOf("t", 1e9), depositOf("d", 8e8)], {}, [KID], "2019-07-20");
+  });
+  it("12 수유자 사전증여", async () => {
+    const LEG = { id: "g", relation: "legatee", name: "수유자", isHeir: false, birthDate: "1982-03-03", legateeKinship: "none" };
+    const heirs = [KID, LEG];
+    const items = [landOf("t", 1.2e9), landOf("lt", 2e8, "g"), loanOf("l", 6e8)];
+    const gift = { giftDate: "2023-08-01", isHeir: false, beneficiaryType: "legatee", doneeId: "g", doneeRelation: "none", giftAmount: 1.2e9, giftTaxPaid: 3.2e8, giftTaxBase: 1.2e9, propertyCategory: "cash" };
+    await run("12a 수유자 사전증여 현금12억", items, { preGiftsWithin10Years: [gift], deductionInput: { heirs, deathDate: D, legateeAmountNonHeir: 2e8 } }, heirs);
+    await run("12b 사전증여 없음", items, { deductionInput: { heirs, deathDate: D, legateeAmountNonHeir: 2e8 } }, heirs);
+  });
+});

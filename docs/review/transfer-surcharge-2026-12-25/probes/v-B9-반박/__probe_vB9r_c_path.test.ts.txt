@@ -1,0 +1,17 @@
+import { it, vi, beforeEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/db/tax-rates")>()), preloadTaxRates: vi.fn() }));
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { MIXED, PLOT, form, call, logger, type J } from "./__probe_vB9r_lib";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+const log = logger("c_path");
+const paths = (x: J, re: RegExp) => { const out: string[] = []; const walk = (v: J, p: string) => { if (typeof v === "string") { if (re.test(v)) out.push(`${p} :: ${v.slice(0, 90)}`); return; } if (!v || typeof v !== "object") return; for (const k of Object.keys(v)) walk(v[k], `${p}.${k}`); }; walk(x, "data"); return out; };
+it("path", async () => {
+  const a = { acquisitionDate: "2016-09-05", fixedAcquisitionPrice: "110000000", actualSalePrice: "260000000", mixedTransferHousingPrice: "63000000", mixedTransferCommercialBuildingPrice: "11000000", mixedTransferLandPricePerSqm: "240000", mixedAcqHousingPrice: "40000000", mixedAcqCommercialBuildingPrice: "8000000", mixedAcqLandPricePerSqm: "150000" };
+  const se = { sellingHouseExclusion: { redevelopmentZoneAnswer: "no" } };
+  const rb = await call(form({ assets: [MIXED(a), PLOT(2)], f: se }));
+  log(paths(rb.data, /기준시가가 입력되지|소형주택|정비구역/).join("\n"));
+  log("agg.warnings=" + JSON.stringify(rb.data.aggregated.warnings));
+  const rs = await call(form({ assets: [MIXED(a)], f: se }));
+  log("--single\n" + paths(rs.data, /기준시가|정비구역/).join("\n"));
+});

@@ -1,0 +1,27 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => { const a = await o<typeof import("@/lib/db/tax-rates")>(); return { ...a, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => a.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<typeof import("@/lib/api/rate-limit")>()), checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { writeFileSync } from "node:fs";
+import { APT, LAND, OUT, brief, form, run, type J } from "./__probe_planF_lib";
+const RCV: J = { redevSettlementDirection: "receive", redevSettlementAmount: "200000000", redevReceiveOnlyMode: "yes", standardPriceAtTransfer: "900000000" };
+const SIM: J = { redevSettlementDirection: "receive", redevSettlementAmount: "200000000", redevReceiveOnlyMode: "no", redevCompletionDate: "2015-06-01", redevOneHouseAtSettlementSale: "no", standardPriceAtTransfer: "900000000" };
+it("x3", async () => {
+  const out: string[] = [];
+  const go = async (nm: string, f: J, w = 100) => { const o = await run(f); out.push(`## ${nm}\n   ${brief(o, w)}`); return o; };
+  const A = { ...APT, redevApprovalDate: "2012-06-01" };
+  // 가산율 인상 경계 2021-06-01
+  await go("B1 동시 청산금2021-05-20 신축2021-06-10 2주택", form("2021-06-10", { ...A, ...SIM, redevSettlementSaleDate: "2021-05-20" }, 1));
+  await go("B1 단독 2021-05-20 2주택", form("2021-05-20", { ...A, ...RCV, redevSettlementSaleDate: "2021-05-20" }, 1));
+  await go("B1 신축분만(청산금 2020) 2021-06-10", form("2021-06-10", { ...A, ...SIM, redevSettlementSaleDate: "2020-05-20" }, 1));
+  await go("B1 단독 2021-06-10 2주택(대조)", form("2021-06-10", { ...A, ...RCV, redevSettlementSaleDate: "2021-06-10" }, 1));
+  // 중과 시행 경계 2018-04-01
+  await go("B2 동시 청산금2018-03-20 신축2018-04-10 2주택", form("2018-04-10", { ...A, ...SIM, redevSettlementSaleDate: "2018-03-20" }, 1));
+  await go("B2 단독 2018-03-20 2주택", form("2018-03-20", { ...A, ...RCV, redevSettlementSaleDate: "2018-03-20" }, 1));
+  await go("B2 신축분만(청산금 2017) 2018-04-10", form("2018-04-10", { ...A, ...SIM, redevSettlementSaleDate: "2017-03-20" }, 1));
+  // 토지 출자 동시신고 — 유예 창 안 (차단 표의 '창 밖' 조건 대조)
+  await go("L1 토지출자 동시 2026-03-02/2026-04-01 2주택", form("2026-04-01", { ...LAND, ...SIM, redevCompletionDate: "2020-06-01", redevSettlementSaleDate: "2026-03-02" }, 1));
+  // 토지 출자 단독 명부 있음 — 2주택 (정밀 경로 확인)
+  const o = await run(form("2026-07-01", { ...LAND, ...RCV, redevSettlementSaleDate: "2026-07-01" }, 1));
+  out.push(`## L2 토지출자 단독 body.houses=${(o.body.houses ?? []).length} eval=${!!o.r.multiHouseSurchargeEvaluation} detail=${!!o.r.multiHouseSurchargeDetail} pt=${o.body.propertyType} 산출${o.r.calculatedTax}`);
+  writeFileSync(`${OUT}/x3.txt`, out.join("\n"));
+}, 60000);

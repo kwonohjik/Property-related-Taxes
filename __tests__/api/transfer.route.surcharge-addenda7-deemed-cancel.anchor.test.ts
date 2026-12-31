@@ -131,6 +131,7 @@ const ga = (o: Partial<HouseEntry> = {}) =>
     rentalStartDate: "2014-03-01",
     isExcluded918Rule: false,
     rentalCancellationReason: "auto",
+    terminatedRegistrationType: "short_term", // SR1225-18 — 가목 비아파트는 말소 전 등록 유형(단기)이어야 부칙 제5조① 대상
     ...o,
   });
 

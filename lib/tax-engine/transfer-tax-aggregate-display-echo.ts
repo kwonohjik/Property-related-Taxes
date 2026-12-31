@@ -5,6 +5,7 @@
  * 세액 경로(`taxableAfterReduction`·`groupTaxes`)는 읽지 않는다.
  */
 import type { TransferTaxInput, TransferTaxResult } from "./types/transfer.types";
+import type { PerPropertyBreakdown } from "./types/transfer-aggregate.types";
 import { summarizeSplitGain, sumSplitLthdAmounts } from "./transfer-tax-split-display";
 import { LTHD_HOLDING_STEP_LABEL, LTHD_RESIDENCE_STEP_LABEL } from "./transfer-tax-lthd-steps";
 import { redevFilingTotals } from "./redev-acquisition-inverse";
@@ -123,7 +124,13 @@ export function resolveDisplayAcquisitionAndExpense(r: {
    * (건물만 850,000,000 · 300,000,000 · 220,000,000 · B 채택 필요경비 −20,000,000 — 계획서 `carryover-phd-owner-split-residuals.plan.md` V-2).
    */
   const ownerSplit = (r.result.splitDetail?.selfOwns ?? "both") !== "both";
-  const adoptedCarryover = ownerSplit ? undefined : adoptedCarryoverAcquisitionPrice(r.result.carryoverTaxationDetail);
+  /**
+   * 재개발(§166)은 이월과세 자산도 아래 신고서 역산(`redevTotals`)이 정본이다 — 채택 시나리오의 결과가 곧 `r.result`다.
+   * 종전에는 시나리오 취득가액을 썼는데, 비교하지 않은 결과(증여 후 기간 경과 등)는 그 값이 청산금을 뺀 증여 평가액이라 필요경비가 청산금을 떠안았다
+   * (150,000,000 · 52,000,000 ↔ 단건 200,000,000 · 2,000,000). 비교를 거친 시나리오는 두 값이 같다. 부담부증여도 같다(150,000,000 · 0 ↔ 단건 120,000,000 · 1,200,000).
+   */
+  const redevOwn = r.result.redevelopmentDetail !== undefined;
+  const adoptedCarryover = ownerSplit || redevOwn ? undefined : adoptedCarryoverAcquisitionPrice(r.result.carryoverTaxationDetail);
   /**
    * 🔴 **재개발·재건축(§166) 자산은 단건 신고서와 같은 역산 leaf**(`redevFilingTotals`)를 쓴다 (2026-10-21).
    *
@@ -293,6 +300,65 @@ export function resolveLthdPartsEcho(result: TransferTaxResult): { holding?: num
     return { holding: result.longTermHoldingDeduction };
   }
   return {};
+}
+
+/** 재개발 자산이 추계 본문을 써서 차감하지 않은 자본적지출·양도비 등 — 승계조합원은 echo, 원조합원은 §97②2호 단서 비교의 나목. 없으면 `undefined`. */
+function redevNotDeductedExpense({ result, singleInput }: AssetEchoSource): number | undefined {
+  const d = result.redevelopmentDetail!;
+  if (d.successorMemberApplied === true) return d.successorMemberDetail?.notDeductedExpense;
+  const c = d.conversionProvisoComparison ?? d.receiveOnlyProvisoComparison;
+  if (c?.chosen !== "estimated" || !(c.directSide > 0)) return undefined;
+  // 부담부증여의 나목은 채무비율을 곱한 값이다 — 고지는 입력값으로 적는다.
+  return result.transferBurdenedGiftBreakdown ? redevEnteredExpense(singleInput) : c.directSide;
+}
+
+type AssetEchoSource = { result: TransferTaxResult; singleInput: TransferTaxInput };
+
+/** 재개발 자산에 입력한 인가 전·후 필요경비와 양도비의 합. */
+export function redevEnteredExpense(input: Pick<TransferTaxInput, "redevelopment" | "transferExpense">): number {
+  return (input.redevelopment?.preApprovalExpenses ?? 0) + (input.redevelopment?.postApprovalExpenses ?? 0) + (input.transferExpense ?? 0);
+}
+
+/**
+ * 감정가액·매매사례가액 추계인가 — `estimatedBase`는 세 추계가 같이 쓰는 칸이라 그것만으로는 환산과 구별되지 않는다.
+ * 환산 기준시가 echo가 있으면 엔진이 실제로 환산한 자산이다(의제취득일 전 상속·증여의 ③ 환산 채택 등 — 입력 산정방식과 다를 수 있다).
+ */
+function presumedMethodOf({ result, singleInput }: AssetEchoSource): "appraisal" | "salesCase" | undefined {
+  if (result.estimatedBase === undefined || result.estimatedStdPriceAtAcquisition !== undefined || singleInput.useEstimatedAcquisition) return undefined;
+  const m = singleInput.acquisitionMethod;
+  return m === "appraisal" || m === "salesCase" ? m : undefined;
+}
+
+/**
+ * 추계 본문(§97②2호)이라 개산공제로 갈음되어 차감하지 않은 자본적지출 + 양도비 — 지분·총 양도비 배분이 반영된 자산별 엔진 입력에서 읽는다.
+ * 단서 채택(차감됨)·토지·건물 분리(파트마다 다름)·부담부증여(§159 명세)는 싣지 않는다 — 단건 신고서도 이 고지가 없다.
+ * 재개발(§166)은 엔진이 추계·단서 비교에 쓴 값을 그대로 읽는다(`redevNotDeductedExpense`).
+ */
+function notDeductedExpenseOf(source: AssetEchoSource): number | undefined {
+  const { result, singleInput } = source;
+  if (result.redevelopmentDetail) return redevNotDeductedExpense(source);
+  const presumed = result.estimatedBase !== undefined || result.commercialBuildingValuationDetail !== undefined;
+  if (!presumed || result.swapApplied || result.splitDetail || result.transferBurdenedGiftBreakdown) return undefined;
+  const entered = (singleInput.capitalExpenditure ?? 0) + (singleInput.transferExpense ?? 0);
+  return entered > 0 ? entered : undefined;
+}
+
+/** **[표시 전용]** 합산 신고서·명세서가 단건과 같은 분기를 하도록 싣는 자산별 파생 입력(`PerPropertyBreakdown.filingDisplay`). */
+export function filingDisplayEcho(r: AssetEchoSource): NonNullable<PerPropertyBreakdown["filingDisplay"]> {
+  const lthd = resolveLthdPartsEcho(r.result);
+  const presumedMethod = presumedMethodOf(r);
+  const notDeductedExpense = notDeductedExpenseOf(r);
+  return {
+    estimatedBase: r.result.estimatedBase,
+    estimatedDeduction: r.result.estimatedDeduction,
+    swapApplied: r.result.swapApplied,
+    commercialEstimatedAcquisition: r.result.commercialBuildingValuationDetail?.estimatedAcquisitionTotal,
+    commercialEstimatedDeduction: r.result.commercialBuildingValuationDetail?.estimatedDeductionTotal,
+    lthdHoldingPart: lthd.holding,
+    lthdResidencePart: lthd.residence,
+    ...(presumedMethod ? { presumedMethod } : {}),
+    ...(notDeductedExpense ? { notDeductedExpense } : {}),
+  };
 }
 
 /** 용도변경으로 장특 기산일이 옮겨진 카드의 표시 echo — 판정은 엔진 기산일(`lthdStartDate`)을 그대로 읽는다(재판정 금지). */

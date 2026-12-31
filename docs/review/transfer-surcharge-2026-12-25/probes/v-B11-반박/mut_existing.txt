@@ -1,0 +1,25 @@
+  issueCount: 1,
+  issues: [
+    {
+      path: [Array],
+      message: '거주기간: 60개월이 취득일(2021-12-01)부터 양도일까지의 27개월을 넘습니다. 거주기간은 보유기간 중 거주만 산입됩니다 (소령 §154①·법 §95⑤). 취득 전 임차 거주는 제외하고 입력하세요.',
+      code: 'custom'
+    }
+  ]
+}
+stderr | __tests__/calc/one-house-regulated-area/original-member-right-notice-relevance-s32-4.anchor.test.ts > #32-4 계산기 격자 — 선언이 결과를 가르면 고지가 있다(키 범위 전제) > 양도일 5 × 양도 주택 취득일 4 × 조정 2 × 거주 2 × 인가일 2 — 갈리는데 고지 없는 조합 0건
+[transfer-tax route] zod validation failed {
+  issueCount: 1,
+  issues: [
+    {
+      path: [Array],
+      message: '거주기간: 60개월이 취득일(2021-12-01)부터 양도일까지의 27개월을 넘습니다. 거주기간은 보유기간 중 거주만 산입됩니다 (소령 §154①·법 §95⑤). 취득 전 임차 거주는 제외하고 입력하세요.',
+      code: 'custom'
+    }
+  ]
+}
+······
+ Test Files  27 passed (27)
+      Tests  633 passed (633)
+   Start at  12:19:36
+   Duration  17.09s (transform 63.18s, setup 865ms, import 114.79s, tests 10.84s, environment 5.60s)

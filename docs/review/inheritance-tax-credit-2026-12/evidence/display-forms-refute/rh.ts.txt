@@ -1,0 +1,16 @@
+import type { EstateItem, Heir, InheritanceTaxInput, PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
+export const SON: Heir = { id: "son", relation: "child", name: "아들", birthDate: "1970-04-04" };
+export const DAU: Heir = { id: "dau", relation: "child", name: "딸", birthDate: "1973-07-07" };
+export const WIFE: Heir = { id: "wife", relation: "spouse", name: "처", birthDate: "1948-02-02" };
+export const GKID: Heir = { id: "gk", relation: "legatee", name: "손녀", isHeir: false, isGenerationSkipBeneficiary: true, birthDate: "1995-09-09" };
+export const CO: Heir = { id: "co", relation: "corporate", name: "주식회사 갑", isHeir: false, isForProfit: true };
+export const cash = (alloc: Record<string, number>): EstateItem[] =>
+  [{ id: "x1", category: "cash", name: "예금", marketValue: Object.values(alloc).reduce((a, b) => a + b, 0), heirAllocations: Object.entries(alloc).map(([heirId, amount]) => ({ heirId, amount })) }] as unknown as EstateItem[];
+export function inp(o: { death: string; heirs: Heir[]; items: EstateItem[]; gifts?: PriorGift[]; credit?: Record<string, unknown>; onTime?: boolean; extra?: Record<string, unknown> }): InheritanceTaxInput {
+  return {
+    decedentType: "resident", deathDate: o.death, estateItems: o.items, funeralExpense: 0, funeralIncludesBongan: false, debts: 0,
+    preGiftsWithin10Years: o.gifts ?? [], heirs: o.heirs, deductionInput: { heirs: o.heirs },
+    creditInput: { priorGifts: o.gifts ?? [], isFiledOnTime: o.onTime ?? true, ...(o.credit ?? {}) }, ...(o.extra ?? {}),
+  } as unknown as InheritanceTaxInput;
+}
+export const f = (n: number | undefined) => (n ?? NaN).toLocaleString("ko-KR");

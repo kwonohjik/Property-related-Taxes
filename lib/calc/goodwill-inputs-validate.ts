@@ -11,6 +11,7 @@ import { resolveSection54_4_2ByBusinessStart } from "@/lib/tax-engine/property-v
 import { isSection54_4_2ByBusinessStart } from "@/lib/tax-engine/property-valuation/section-54-4-2-business-period";
 import { resolveGoodwillExclusionReason } from "@/lib/tax-engine/property-valuation/goodwill-section-55-3-2";
 import { resolveGoodwillProviso } from "@/lib/tax-engine/property-valuation/goodwill-section-55-3-2";
+import { netAssetOnlyReasonsOf } from "@/lib/tax-engine/property-valuation/net-asset-only-reasons";
 import { PRE2020_PROVISO_UNSUPPORTED_MESSAGE } from "@/lib/tax-engine/property-valuation/goodwill-section-55-3-2";
 import { toOptionalDate } from "@/lib/api/date-coerce";
 
@@ -25,6 +26,7 @@ export function personalPeriodAmountMissingMessage(index: number): string {
 
 export interface GoodwillInputsSubject {
   goodwillInputs?: UnlistedGoodwillInputs;
+  netAssetOnlyReasons?: UnlistedNetAssetOnlyReason[];
   netAssetOnlyReason?: UnlistedNetAssetOnlyReason;
   businessStartDate?: unknown;
 }
@@ -54,7 +56,7 @@ export function goodwillInputsIssue(
   );
   const proviso = resolveGoodwillProviso({
     inputs: g,
-    goodwillReason: resolveGoodwillExclusionReason(subject.netAssetOnlyReason, autoLt3y),
+    goodwillReason: resolveGoodwillExclusionReason(netAssetOnlyReasonsOf(subject), autoLt3y),
     evaluationDate: evalDate,
   });
   if (proviso.pre2020Unsupported) {

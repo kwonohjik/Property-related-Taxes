@@ -48,14 +48,10 @@ describe("부표 2 데이터 어댑터 (besshi-buppyo-2)", () => {
   it("NH-3: ⑦ 실제상속지분율 분모 = 상속인만 (Σ⑦=1)", () => {
     const sum = data.reduce((s, d) => s + d.sectionA.actualShareRatio, 0);
     expect(sum).toBeCloseTo(1, 6);
-    // 배우자 = grossInheritance ÷ Σ상속인 gross (손녀·법인 제외 → 분모↓)
-    const spouseGross = perHeir[HEIR_ID.spouse]?.grossInheritance ?? 0;
-    const heirGrossSum = data.reduce(
-      (s, d) => s + (perHeir[d.heirId]?.grossInheritance ?? 0),
-      0,
-    );
+    // 배우자 = ⑧ ÷ 상속인 ⑧의 합 (손녀·법인 제외)
+    const actualSum = data.reduce((s, d) => s + d.sectionA.actualShareAmount, 0);
     expect(byId(HEIR_ID.spouse).sectionA.actualShareRatio).toBeCloseTo(
-      spouseGross / heirGrossSum,
+      byId(HEIR_ID.spouse).sectionA.actualShareAmount / actualSum,
       6,
     );
   });
@@ -77,7 +73,7 @@ describe("부표 2 데이터 어댑터 (besshi-buppyo-2)", () => {
       expect(d.sectionTotal.total).toBe(d.sectionA.actualShareAmount);
     }
   });
-  it("B2-4: 실제상속지분율 = grossInheritance ÷ Σgross (합 ≈ 1)", () => {
+  it("B2-4: 실제상속지분율 합 ≈ 1", () => {
     const sum = data.reduce((s, d) => s + d.sectionA.actualShareRatio, 0);
     expect(sum).toBeCloseTo(1, 6);
   });
@@ -153,9 +149,9 @@ describe("부표 2 데이터 어댑터 (besshi-buppyo-2)", () => {
   });
 
   // ── AN-3 코드 단일출처 ──
-  it("B2-11: 평가기준코드 — 전부 공식 8종 {01..08}", () => {
+  it("B2-11: 평가기준코드 — 추정상속 행을 빼면 전부 공식 8종 {01..08}", () => {
     for (const d of data) {
-      for (const r of d.itemRows) {
+      for (const r of d.itemRows.filter((row) => row.kindCode !== "A13")) {
         expect(OFFICIAL_METHOD_CODES).toContain(r.valuationMethodCode);
       }
     }
@@ -167,6 +163,16 @@ describe("부표 2 데이터 어댑터 (besshi-buppyo-2)", () => {
     );
     expect(cashRow).toBeDefined();
     expect(cashRow!.valuationMethodCode).toBe("06");
+  });
+
+  it("B2-12b: 추정상속 행 ⑩·⑯ 빈칸 + 전용 주석 (주택 ⑩ 주석은 이 행 때문에 붙지 않는다)", () => {
+    const presumedRows = data.flatMap((d) => d.itemRows.filter((r) => r.kindCode === "A13"));
+    expect(presumedRows.length).toBeGreaterThan(0);
+    for (const r of presumedRows) expect([r.typeCode, r.valuationMethodCode]).toEqual(["", ""]);
+    const notes = data[0].notes.join("\n");
+    expect(notes).toContain("추정상속재산 행의 ⑩");
+    const hasOtherBlankType = data.some((d) => d.itemRows.some((r) => r.kindCode !== "A13" && r.typeCode === ""));
+    expect(notes.includes("주택·상업용 건물의 ⑩")).toBe(hasOtherBlankType);
   });
 
   // ── 비과세·과세불산입 세부 6항목 — fixture는 exemptions 미설정 → 전부 0 ──

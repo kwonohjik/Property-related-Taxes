@@ -1,0 +1,67 @@
+import { describe, it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { item, body, calc } from "./_r";
+/* eslint-disable @typescript-eslint/no-explicit-any */
+
+const sp = { id: "sp", relation: "spouse", name: "배우자", birthDate: "1948-03-03", gender: "female" };
+const kid = { id: "k1", relation: "child", name: "딸", birthDate: "1970-05-05" };
+const gs = (id: string, birth: string) => ({ id, relation: "legatee", name: id, birthDate: birth, isGenerationSkipBeneficiary: true });
+const heritage = (id: string, amt: number, type: string, who: string) => item(id, "other", amt, { [who]: amt }, { culturalHeritageType: type });
+
+describe("정상 표본 반례 찾기", () => {
+  it("S1 40% 시행일 — 미성년 25억, 2015-12-31 / 2016-01-01", async () => {
+    for (const d of ["2015-12-31", "2016-01-01"]) {
+      const x = await calc("S1 " + d, body(d, [kid, gs("m", "2008-04-04")], [item("a", "cash", 5e9, { k1: 2.5e9, m: 2.5e9 })]));
+      if (x) console.log("  기대 30%:", Math.floor((x.v["㉓"] * 3 * 2.5e9) / (x.v["⑱"] * 10)).toLocaleString(), " 40%:", Math.floor((x.v["㉓"] * 4 * 2.5e9) / (x.v["⑱"] * 10)).toLocaleString());
+    }
+  });
+  it("S2 성년 경계(2025-10-01 개시: 2006-10-01생=19세 성년, 2006-10-02생=미성년) · 20억 경계", async () => {
+    for (const b of ["2006-10-01", "2006-10-02"]) await calc("S2 출생 " + b, body("2025-10-01", [kid, gs("m", b)], [item("a", "cash", 5e9, { k1: 2.5e9, m: 2.5e9 })]));
+    for (const a of [2e9, 2e9 + 1]) await calc("S2 금액 " + a, body("2025-10-01", [kid, gs("m", "2010-01-01")], [item("a", "cash", 2.5e9 + a, { k1: 2.5e9, m: a })]));
+  });
+  it("S3 손자녀 2명(성년 4억 · 미성년 21억) + 배우자 5억 + 딸 10억 → 합계", async () => {
+    const x = await calc("S3", body("2025-10-01", [sp, kid, gs("g1", "1995-01-01"), gs("g2", "2012-01-01")], [item("a", "cash", 4e9, { sp: 5e8, k1: 1e9, g1: 4e8, g2: 2.1e9 })]));
+    if (x) {
+      const T = x.v["㉓"], Dn = x.v["⑱"];
+      const e1 = Math.floor((T * 3 * 4e8) / (Dn * 10)), e2 = Math.floor((T * 4 * 2.1e9) / (Dn * 10));
+      console.log("  기대", e1.toLocaleString(), "+", e2.toLocaleString(), "=", (e1 + e2).toLocaleString(), "실제 ㉔", x.v["㉔"].toLocaleString());
+    }
+  });
+  it("S4 §74 시기 경계 — 3호(designated) · 1호(heritage_data), 2022-12-31 / 2023-01-01", async () => {
+    for (const d of ["2022-12-31", "2023-01-01"]) for (const t of ["designated", "heritage_data"]) {
+      const x = await calc(`S4 ${d} ${t}`, body(d, [kid], [item("l", "real_estate_land", 2e9, { k1: 2e9 }), heritage("h", 5e8, t, "k1")]));
+      if (x) console.log("  기대 유예(과세가액 분모)=", Math.floor((x.v["㉓"] * 5e8) / x.v["⑱"]).toLocaleString());
+    }
+  });
+  it("S5 ㉗ > 결정세액 + ㊱ + 무신고 가산세 — 0 하한 위치", async () => {
+    const corp = { id: "co", relation: "corporate", name: "법인", isForProfit: true, businessRegistrationNumber: "1234567890",
+      shareholders: [{ id: "h1", name: "딸", relation: "heir", shareRatio: 0.6, heirRef: "k1" }] };
+    const gifts = [{ giftDate: "2021-03-01", giftAmount: 1.5e9, giftTaxPaid: 4e8, giftTaxBase: 1.45e9, doneeId: "k1", isHeir: true, beneficiaryType: "heir", doneeRelation: "lineal_descendant" }];
+    for (const [n, extra] of [["기한내", {}], ["무신고", { credit: { isFiledOnTime: false }, filingPenalty: { filingStatus: "none" } }]] as const) {
+      const x = await calc("S5 " + n, body("2025-10-01", [kid, corp], [heritage("h", 2e9, "designated", "k1"), item("c", "cash", 3e8, { co: 3e8 })], gifts, extra));
+      if (x) console.log("  검산 ㊲=max(0,finalTax−㉗)+㊱ →", (Math.max(0, x.r.finalTax - x.v["㉗"]) + x.v["㊱"]).toLocaleString(), " ㊶=㊲+㊴+㊵ →", (x.v["㊲"] + x.v["㊴"] + (x.v["㊵"] ?? 0)).toLocaleString(), "㊵=", x.v["㊵"]);
+    }
+  });
+  it("S6 분모 — 비상속인 카드·영리법인 사전증여 차감, 추정상속재산 포함", async () => {
+    const sil = { id: "si", relation: "other", name: "사위", birthDate: "1975-01-01", isHeir: false };
+    const corp = { id: "co", relation: "corporate", name: "법인", isForProfit: true };
+    const gifts = [
+      { giftDate: "2023-01-10", giftAmount: 1.5e8, giftTaxPaid: 1e7, doneeId: "si", isHeir: false, beneficiaryType: "legatee", doneeRelation: "other_relative" },
+      { giftDate: "2022-01-10", giftAmount: 2.5e8, giftTaxPaid: 0, doneeId: "co", isHeir: false, beneficiaryType: "corporate", corporateGiftComputedTax: 4e7 },
+      { giftDate: "2017-01-10", giftAmount: 3e8, giftTaxPaid: 4e7, doneeId: "k1", isHeir: true, beneficiaryType: "heir", doneeRelation: "lineal_descendant" },
+    ];
+    const x = await calc("S6", body("2025-10-01", [kid, gs("g1", "1995-01-01"), sil, corp], [item("a", "cash", 2.4e9, { k1: 1.6e9, g1: 8e8 })], gifts,
+      { presumedItems: [{ id: "p", category: "deposit", amountWithin1Y: 5e8, amountWithin2Y: 0, verifiedUseAmount: 0 }] }));
+    if (x) {
+      const den = x.v["⑱"] - 1.5e8 - 2.5e8;
+      console.log("  기대 분모", den.toLocaleString(), "기대 ㉔", Math.floor((x.v["㉓"] * 3 * 8e8) / (den * 10)).toLocaleString(), " ⑱ 기대 = 24억+추정(5억−1억)+7억−500만 =", (2.4e9 + 4e8 + 7e8 - 5e6).toLocaleString());
+    }
+  });
+  it("S7 세대생략 수유자 카드 + 협의분할 미입력(사전증여 없음)", async () => {
+    await calc("S7", body("2025-10-01", [kid, gs("g1", "1995-01-01")], [item("a", "cash", 2e9)]));
+  });
+});

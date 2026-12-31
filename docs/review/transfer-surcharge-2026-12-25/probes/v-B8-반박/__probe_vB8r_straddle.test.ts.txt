@@ -1,0 +1,32 @@
+import fs from "node:fs";
+import { it, vi, beforeEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>();
+  return { ...actual, preloadTaxRates: vi.fn() };
+});
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { house, land, row, show, OUT } from "./__probe_vB8r_lib";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+const F = "straddle.txt";
+it("init", () => fs.writeFileSync(OUT + F, ""));
+const rP = () => row("P", "2015-03-02"), rQ = () => row("Q", "2014-05-06"), rR = () => row("R", "2016-07-08"), rS = () => row("S", "2008-09-10");
+// P: 12억 − 7억(차익 5억) 2021-04-15, Q: 8억 − 5억(차익 3억) 2021-08-10 — 4주택 세대
+const P = (td = "2021-04-15") => house("P", "2015-03-02", td, "1200000000", "700000000", [rQ(), rR(), rS()]);
+const Q = (td = "2021-08-10") => house("Q", "2014-05-06", td, "800000000", "500000000", [rR(), rS()]);
+it("P→Q", async () => { await show(F, "P(4월)→Q(8월)", [P(), Q()], true); });
+it("Q→P", async () => { await show(F, "Q(8월)→P(4월)", [Q(), P()], true); });
+it("둘 다 6.1 전", async () => { await show(F, "둘 다 5월 이전", [P(), Q("2021-05-31")]); });
+it("둘 다 6.1 후", async () => { await show(F, "둘 다 6월 이후", [P("2021-06-01"), Q()]); });
+// 차손 축: P 차손(5억−7억) 4월(+20), Q 차익 8월(+30), 일반 토지 차익
+const Ploss = (hs = [rQ(), rR(), rS()]) => house("P", "2015-03-02", "2021-04-15", "500000000", "700000000", hs);
+it("차손 same clause", async () => {
+  await show(F, "P차손(4월,⑦3)+Q(8월,⑦3)+토지", [Ploss(), Q(), land("L", "2010-01-05", "2021-10-05", "900000000", "500000000")]);
+  await show(F, "Q+P차손+토지 (순서)", [Q(), Ploss(), land("L", "2010-01-05", "2021-10-05", "900000000", "500000000")]);
+  await show(F, "대조: P차손도 8월(둘다 +30)", [house("P", "2015-03-02", "2021-08-01", "500000000", "700000000", [rQ(), rR(), rS()]), Q(), land("L", "2010-01-05", "2021-10-05", "900000000", "500000000")]);
+});
+// C2-03: 4월 ⑦3(+20) 차손 + 8월 ⑦1(+20) 차익 + 토지
+it("차손 다른 호 같은 가산율", async () => {
+  await show(F, "P차손(4월,⑦3,+20)+Q(8월,⑦1,+20)+토지", [Ploss([rQ(), rR()]), house("Q", "2014-05-06", "2021-08-10", "800000000", "500000000", [rR()]), land("L", "2010-01-05", "2021-10-05", "900000000", "500000000")]);
+  await show(F, "2020 ⑦1(+10) 차손 + 비사토(+10) + 토지", [house("P", "2015-03-02", "2020-04-15", "500000000", "700000000", [rR()]), land("N", "2010-01-05", "2020-08-05", "900000000", "500000000", true), land("L", "2010-01-05", "2020-10-05", "900000000", "500000000")]);
+});

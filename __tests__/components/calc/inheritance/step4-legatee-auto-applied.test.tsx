@@ -1,6 +1,6 @@
 /**
  * Step4 「상속외자 유증 §19·§24」 칩 — 꺼져 있어도 협의분할 도출액이 자동 반영됨을 표시한다.
- * (§24①1호 강행규정 — 엔진 deriveLegateeAmountNonHeir. 칩은 직접 입력 덮어쓰기 전용)
+ * (§24①1호 강행규정 — 엔진 section24-bequest. 칩은 직접 입력 덮어쓰기 전용)
  */
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, cleanup } from "@testing-library/react";
@@ -10,13 +10,14 @@ import type { FormState } from "@/components/calc/inheritance/shared";
 
 afterEach(() => cleanup());
 
-function renderChecklist(legateeAutoAmount: number, overrides: Partial<FormState> = {}) {
+function renderChecklist(legateeAutoAmount: number, overrides: Partial<FormState> = {}, heirWaiverAutoAmount = 0) {
   render(
     <Step4DeductionChecklist
       form={{ ...INITIAL_FORM, ...overrides } as FormState}
       set={vi.fn()}
       autoDetected={{ spouse: false, financial: false, cohabit: false, farming: false }}
       legateeAutoAmount={legateeAutoAmount}
+      heirWaiverAutoAmount={heirWaiverAutoAmount}
     />,
   );
 }

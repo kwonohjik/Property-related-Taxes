@@ -1,0 +1,41 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => { const a = await o<typeof import("@/lib/db/tax-rates")>(); return { ...a, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => a.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<typeof import("@/lib/api/rate-limit")>()), checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { writeFileSync } from "node:fs";
+import { CARRYOVER_DEFAULTS } from "@/lib/stores/calc-wizard-asset-carryover";
+import { APT, LAND, OUT, brief, form, run, type J } from "./__probe_C4_lib";
+const CO = (g: string, d: string, over: J = {}): J => ({ acquisitionCause: "carryover_gift", acquisitionDate: "", fixedAcquisitionPrice: "", carryover: { ...CARRYOVER_DEFAULTS, giftRegistryDate: g, donorAcquisitionDate: d, donorAcquisitionPrice: "400000000", giftDateValuation: "1000000000", giftTaxAmount: "0", donorRelation: "lineal", donorSameHousehold: "no", ...over } });
+const INH = (d: string, dec: string, same: boolean): J => ({ acquisitionCause: "inheritance", acquisitionDate: d, inheritanceDate: d, decedentAcquisitionDate: dec, fixedAcquisitionPrice: "400000000", inheritanceValuationMode: "direct", decedentSameHouseholdBeforeInheritance: same });
+const GIFT = (d: string, hh: string): J => ({ acquisitionCause: "gift", acquisitionDate: d, fixedAcquisitionPrice: "400000000", donorSameHousehold: hh === "same" ? "yes" : "no", giftDonorHouseholdAtGift: hh });
+const cases: [string, string, J][] = [
+  ["이월 증여2022-06 증여자2010-06", "2026-07-01", CO("2022-06-01", "2010-06-01")],
+  ["이월 증여2022-06 증여자2010-06 동일세대", "2026-07-01", CO("2022-06-01", "2010-06-01", { donorSameHousehold: "yes", donorRelation: "lineal" })],
+  ["이월 증여2022-06 증여자2000", "2026-07-01", CO("2022-06-01", "2000-06-01")],
+  ["이월 증여2025-06 증여자2024-03-02 양도2026-03-01(2년 하루전)", "2026-03-01", CO("2025-06-01", "2024-03-02")],
+  ["이월 증여2025-06 증여자2024-03-01 양도2026-03-01", "2026-03-01", CO("2025-06-01", "2024-03-01")],
+  ["이월 증여2025-06 증여자2024-03-01 양도2026-02-28", "2026-02-28", CO("2025-06-01", "2024-03-01")],
+  ["상속2010 별도세대", "2026-07-01", INH("2010-06-01", "1995-01-01", false)],
+  ["상속2010 동일세대", "2026-07-01", INH("2010-06-01", "1995-01-01", true)],
+  ["상속2015 피상속인2010", "2026-07-01", INH("2015-06-01", "2010-06-01", false)],
+  ["상속2025 양도2026-03 피상속2000", "2026-03-01", INH("2025-01-10", "2000-06-01", false)],
+  ["상속2021-07-02 5년내 양도2026-07-02", "2026-07-02", INH("2021-07-02", "2000-06-01", false)],
+  ["상속2021-07-02 양도2026-07-03", "2026-07-03", INH("2021-07-02", "2000-06-01", false)],
+  ["증여2010 별도", "2026-07-01", GIFT("2010-06-01", "separate")],
+  ["증여2010 동일", "2026-07-01", GIFT("2010-06-01", "same")],
+  ["증여2010 모름", "2026-07-01", GIFT("2010-06-01", "unknown")],
+  ["완공APT 주택출자 증여2010동일 준공2020", "2026-07-01", { ...APT, ...GIFT("2010-06-01", "same"), fixedAcquisitionPrice: "", redevCompletionDate: "2020-06-01" }],
+  ["완공APT 주택출자 상속2010동일 준공2020", "2026-07-01", { ...APT, ...INH("2010-06-01", "1995-01-01", true), fixedAcquisitionPrice: "", redevCompletionDate: "2020-06-01" }],
+  ["완공APT 주택출자 상속2010별도 준공2020", "2026-07-01", { ...APT, ...INH("2010-06-01", "1995-01-01", false), fixedAcquisitionPrice: "", redevCompletionDate: "2020-06-01" }],
+  ["완공APT 주택출자 증여2010별도 준공2020", "2026-07-01", { ...APT, ...GIFT("2010-06-01", "separate"), fixedAcquisitionPrice: "", redevCompletionDate: "2020-06-01" }],
+  ["완공APT 상속2021-07-02 5년내", "2026-07-01", { ...APT, ...INH("2021-07-02", "1995-01-01", false), fixedAcquisitionPrice: "", redevApprovalDate: "2022-06-01", redevCompletionDate: "2025-06-01" }],
+];
+it("origin", async () => {
+  const out: string[] = [];
+  for (const [nm, td, a] of cases) {
+    const o = await run(form(td, a, 1));
+    const fb = await run(form(td, a, 1, { houses: [], householdNoOtherHousesConfirmed: false }));
+    const key = (x: J) => `${x.r.appliedRate}/${x.r.longTermHoldingDeduction}/${x.r.calculatedTax}`;
+    out.push(`${nm} ${td} :: ${key(o) === key(fb) ? "일치" : "★갈림 fallback " + key(fb)} ${brief(o, 260)} fbErr${fb.err ?? ""} 행취득${o.body.houses?.[0]?.acquisitionDate} bar${JSON.stringify((o.r.multiHouseSurchargeEvaluation ?? {}).crisisOriginBar ?? "-")}`);
+  }
+  writeFileSync(`${OUT}/05.txt`, out.join("\n"));
+}, 60000);

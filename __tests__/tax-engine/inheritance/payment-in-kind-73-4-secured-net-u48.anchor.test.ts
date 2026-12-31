@@ -37,7 +37,7 @@ const result = (collateral: DerivedCollateralDebt[]) =>
     valuationResults: [
       { estateItemId: "u", valuatedAmount: 1_000_000_000 },
       { estateItemId: "h", valuatedAmount: 800_000_000 },
-      { estateItemId: "l", valuatedAmount: 600_000_000 },
+      { estateItemId: "l", valuatedAmount: 400_000_000 }, // 납부세액 5억보다 적어야 비상장주식이 물납 재산에 든다(§74①2호나목)
     ],
     collateralDebtDetail: collateral,
   }) as unknown as Pick<InheritanceTaxResult, "valuationResults" | "collateralDebtDetail">;
@@ -48,7 +48,7 @@ const assess = (collateral: DerivedCollateralDebt[], lease = 0) => {
     assets,
     r: calcPaymentInKindAssessment({
       finalTax: 500_000_000,
-      grossEstateValue: 2_400_000_000,
+      grossEstateValue: 2_200_000_000,
       exemptAmount: 0,
       priorGiftToHeirTotal: 0,
       taxableEstateValue: 2_000_000_000,

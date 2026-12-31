@@ -125,11 +125,11 @@ describe("view-inheritance-04·05·06 — 영리법인 유증(교재 C-2)", () =
   it("05: 배부대상 등식 성립 + 영리법인 ⑪ 행 표시 (Σ⑪ = 배부대상)", () => {
     const a = c2.heirAllocationResult!;
     const s = txt(show(ComputedTaxDetailCard, { result: c2, heirs: c2Heirs }));
-    const m = s.match(/배부대상 산출세액 = ⑦ − 영리법인 사전증여 증여세액공제 ([\d,]+) ([\d,]+)/);
-    expect(m).not.toBeNull();
-    const ded = Number(m![1].replace(/,/g, ""));
-    expect(c2.computedTax - ded).toBe(a.distributableTax);
-    expect(s).toContain(`법인대한 ⑪ 산출세액 배부 (영리법인 유증분 — §3의2② 면제세액) ${a.perHeir.daehan.computedTaxShare.toLocaleString()}`);
+    // 유증만 받은 영리법인 — 배부대상에서 빼는 것이 없어 0원 항을 적지 않는다
+    expect(a.distributableTax).toBe(c2.computedTax);
+    expect(s).toContain(`배부대상 산출세액 = ⑦ ${a.distributableTax.toLocaleString()}`);
+    expect(s).not.toContain("영리법인 사전증여 증여세액공제");
+    expect(s).toContain(`법인대한 ⑪ 산출세액 배부 (영리법인 유증분 — §3의2① 면제세액) ${a.perHeir.daehan.computedTaxShare.toLocaleString()}`);
   });
 
   it("06: *3 행이 집계표 *3과 같은 값", () => {
@@ -341,8 +341,10 @@ describe("pdf-besshi-inheritance-11 — 부표2 선택 가능 술어 = 렌더 �
         deathDate: DEATH,
         installmentEnabled: false,
         paymentInKindEnabled: false,
-        paymentInKindIneligibleAmount: "",
+        paymentInKindIneligibleAmount: "", paymentInKindLaterIneligibleAmount: "",
         paymentInKindRequestedAmount: "",
+        paymentInKindApplicationDate: "",
+        lateFilingDate: "", isUnfiled: false,
       }),
     );
     expect(result.current.availablePrintIds.has("besshi-buppyo-2")).toBe(false);

@@ -1,0 +1,137 @@
+{
+  "label": "v-B7-반박",
+  "base": "255876089e877309df63c5a1c33f0d02737f3f1f",
+  "verdicts": [
+    {
+      "id": "N2-03",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reason": "반박 실패 — 다른 시료로 재현됐다. 화면 ④ 본문(당초 지방소득세 칸을 비우면 키 자체가 빠짐)으로 route까지 닿고 ⑧ 오류 0건, 결과 warnings 0건이다. 「결정세액을 치면 지방소득세 칸이 10%로 따라 채워져 빈 칸이 생기지 않는다」는 반론은 성립하지 않는다 — 연동(localFollows)은 지방소득세 칸에 이미 10% 값이 있을 때만 켜지므로 손으로 처음 입력하면 빈 칸이 그대로 간다. 칸 안내(「지방소득세가 소득세의 10%와 다른 양도에서는 참고값만」)는 정정 후 결과만 보고 판단해, 당초 신고가 완화였던 경우를 가리지 못한다. 지방세법에 완화가 없다는 전제는 2027.9.9. 시행본 원문으로 확인했다. 줄 이름이 「참고」이고 지자체 별도 신고 대상이며 이력에서 불러오면 채워지므로 medium 유지.",
+      "evidence": "docs/review/transfer-surcharge-2026-12-25/probes/v-B7-반박/a_amend.obs.txt (2015-04-20 취득 4.2억 → 9.6억, 서초 2주택, 2027-09-15 양도): 완화 예 결정 216,685,000·지방 29,731,000 / 완화 아니오 결정 297,310,000·지방 29,731,000. 수정신고(완화 아니오, 당초 216,685,000, 당초 지방 빈 칸) → 추가 지방 8,062,500, 지방 step 없음, 카드에 '확정할 수 없다' 접힌 채 false·펼쳐도 false. 당초 지방 29,731,000 입력 → 추가 지방 0. 경정청구(비조정 주택으로 정정, 당초 지방 빈 칸) → 환급 지방 7,946,500 「환급세액 79,465,000 × 10%」, 입력하면 16,009,000. lib/tax-engine/transfer-tax-amendment.ts:337 `if (original === undefined) return { kind: localBasisDelta === 0 ? \"ten_percent\" : \"unknown\" }` · components/calc/transfer/AmendmentBlock.tsx:30-32. 지방세법 §103의3⑩(시행 2027.9.9. MST 289387) 「제92조제1항에 따른 세율에 1천분의 20(제3호 또는 제4호에 해당하는 주택은 1천분의 30)을 더한 세율을 적용한다」 — 완화 항 없음.",
+      "correction": "기대값 계산의 전제(당초 지방소득세를 지방세법 세율로 신고했다)는 사용자가 실제로 그렇게 신고했을 때만 맞다. 당초를 국세의 10%로 신고했다면 현재 값(차액의 10%)이 맞으므로 「틀린다」가 아니라 「확정할 수 없는데 고지가 없다」가 정확한 서술이다.",
+      "decision": ""
+    },
+    {
+      "id": "N2-04",
+      "verdict": "confirmed",
+      "severity": "low",
+      "reason": "반박 실패 — 재현됐다. unknown 문구는 산출근거 step의 formula에만 실리고 카드 본문 줄은 라벨과 금액뿐이다. 결과 warnings에도 없다. 줄 이름에 「참고」가 붙어 있고 인쇄 때는 펼쳐지므로 low가 맞다.",
+      "evidence": "docs/review/transfer-surcharge-2026-12-25/probes/v-B7-반박/a_amend.obs.txt: 2026-10-27 양도 경정청구(2027 신고 예·완화 예, 당초 297,310,000, 당초 지방 빈 칸) → 환급 지방 8,062,500, '확정할 수 없다' 접힌 채 보임=false · 펼치면=true · '확인 필요' 접힌 채=false · warnings []. 당초 지방 29,731,000 입력 → 환급 0. components/calc/results/transfer/AmendmentResultCard.tsx:155-159·235-239(Row 라벨·금액만) · :176 `open ? … : \"… hidden print:block\"`.",
+      "correction": "",
+      "decision": ""
+    },
+    {
+      "id": "T1-04",
+      "verdict": "confirmed",
+      "severity": "low",
+      "reason": "반박 실패 — 뮤턴트(338행에서 `original === applyRate(…, 0.1)` 조건 제거)를 직접 걸어 정정·지방소득세를 다루는 기존 테스트 23파일(372건)을 돌렸는데 실패가 없었다. 현재 코드 값은 맞다(완화 → 비완화, 당초 지방 입력 시 추가 0). 전체 테스트는 돌리지 않았고 grep으로 고른 파일 범위다.",
+      "evidence": "docs/review/transfer-surcharge-2026-12-25/probes/v-B7-반박/mutation-run.obs.txt: L04 — Test Files 23 passed · Tests 372 passed · 변환 적용 표지 found 1. 대상 목록 docs/review/transfer-surcharge-2026-12-25/probes/v-B7-반박/mut_L04_test_files.txt(originalLocalDeterminedTax·additionalLocalIncomeTax·computeAmendment·amendmentDetail을 담은 파일). 기준 동작 docs/review/transfer-surcharge-2026-12-25/probes/v-B7-반박/a_amend.obs.txt 「당초 지방 = 완화 계산의 지방소득세」 추가 지방 0.",
+      "correction": "「관련 테스트 전부」가 아니라 선정 23파일 기준이다(발견자는 import 폐포 기준 9파일 실행).",
+      "decision": ""
+    },
+    {
+      "id": "T1-03",
+      "verdict": "confirmed",
+      "severity": "low",
+      "reason": "반박 실패 — 뮤턴트(332행 지방 쪽 `Math.max(localSurcharged, 단기세액)`을 `localSurcharged`로)를 걸어 겸용·지방소득세·중과를 다루는 기존 테스트 98파일(1,662건)을 돌렸는데 실패가 없었다. 내 시료에서는 뮤턴트가 지방소득세만 바꾼다. 현재 코드 값은 조문과 맞는다.",
+      "evidence": "docs/review/transfer-surcharge-2026-12-25/probes/v-B7-반박/d_mixed.obs.txt / d_mixed_mut_X14.obs.txt (겸용 12억 → 18억, 보유 18개월, 서초 2주택): 기준 국세 316,235,849·지방 31,623,584 → 뮤턴트 국세 동일·지방 29,029,584(2026-09-25 양도와 2027-06-18 완화 예 둘 다). 장기 보유 대조는 불변(40,219,264). docs/review/transfer-surcharge-2026-12-25/probes/v-B7-반박/mutation-run.obs.txt: X14 — Test Files 98 passed · Tests 1662 passed. 지방세법 §103의3⑩ 후단(시행 2027.9.9.) 「해당 주택 보유기간이 2년 미만인 경우에는 … 큰 세액을 양도소득에 대한 개인지방소득세 산출세액으로 한다」.",
+      "correction": "선정 98파일 기준이며 전체 실행은 아니다.",
+      "decision": ""
+    },
+    {
+      "id": "M1-06",
+      "verdict": "confirmed",
+      "severity": "low",
+      "reason": "반박 실패 — 카드 문구와 라벨 상수가 양도일과 무관한 고정 문자열임을 코드로 확인했고, 2028.1.1. 시행본에서 배제 근거가 §95④2호로 옮겨 가고 제도 이름이 바뀌는 것을 원문으로 확인했다. 세액 영향은 없다. 2028년 개정은 저장소가 「개정 미반영」 고지로 다루는 범위지만, 중과 대상 주택에는 그 고지가 뜨지 않도록 돼 있어(transfer-amendment-2027.ts:92) 옛 인용만 남는다. 아직 시행 전 법률이고 2028년 이후 양도 예정자에게만 보이므로 low.",
+      "evidence": "components/calc/results/surcharge/SurchargeRateImpactCard.tsx:63 `\"적용하지 않습니다(소득세법 §95② — 중과 대상 주택)\"` · lib/tax-engine/legal-codes/transfer-house.ts:749 `\"조정대상지역 다주택 중과 대상 — 장기보유특별공제 배제 (§95② 본문 괄호·§104⑦)\"`. 소득세법 §95(시행 2028.1.1., 공포 제22151호, MST 292829) 제목 「양도소득금액과 장기거주 소득공제액 및 장기보유 소득공제액」 · 「④ 다음 각 호에 해당하는 자산에 대해서는 제2항 및 제3항을 적용하지 아니한다. … 2. 제104조제7항 각 호에 따른 자산」. probe docs/review/transfer-surcharge-2026-12-25/probes/v-B7-반박/c_view_run1.obs.txt: 2028-04-11 양도 일반 주택 장특배제=multi_house_surcharge, 배지 「소득세법 §95② 본문 괄호 · §104⑦」.",
+      "correction": "판정 메뉴 route를 2028년 날짜로 직접 재지는 않았다(정적 확인 + 계산기 화면 실측). 시행예정 법률이라 그 사이 다시 개정될 수 있다.",
+      "decision": ""
+    },
+    {
+      "id": "C4-07",
+      "verdict": "confirmed",
+      "severity": "low",
+      "reason": "반박 실패 — 다른 시료로 재현됐다. 토지 출자 원조합원 완공 주택(준공 2011-05-16, 위기 취득)을 2028년에 양도하면 장특 배제 표시와 「장기거주 소득공제로 바뀝니다」 고지가 함께 나온다. 같은 날 취득한 일반 주택과 위기 취득이 아닌 재개발 주택에는 이 고지가 없다. 재개발 결과에 surchargeEcho가 실리지 않아 고지 게이트가 배제 사실을 읽지 못한다는 원인도 맞다. 세액 영향 없음.",
+      "evidence": "docs/review/transfer-surcharge-2026-12-25/probes/v-B7-반박/c_view_run1.obs.txt: 「C4-07 토지 출자 준공 2011 … 2028-04-11」 산출 328,410,000 · 세율 0.42 · 장특 0 · lthdEx=multi_house_surcharge · surchargeEcho=null · 고지 id=[\"long_residence_deduction\"] · 접힌 화면에 「장기거주」 1회. 대조: 일반 주택 2011-05-16 취득 328,410,000 · 세율배제=true · 고지 [] / 재개발 주택 출자 준공 2020 고지 [\"surcharge_relief\"]. lib/tax-engine/transfer-amendment-2027.ts:92 `if (r.surchargeEcho?.isSurchargeApplied === true || r.rateSurchargeStatutoryExcluded === true) return true;`. 소득세법 §95④2호(시행 2028.1.1.).",
+      "correction": "주택 출자(종전 2010 취득) 갈래는 따로 재지 않았다.",
+      "decision": ""
+    },
+    {
+      "id": "C3-06",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reason": "반박 실패 — 다른 시료(정착 80㎡·대지 400㎡·한도 240㎡·초과 160㎡)로 재현됐다. 한 자산으로 넣으면 초과분 파트의 세율 호는 104-1-8인데 공제율 0·공제 0원이고, 같은 사실을 주택 카드와 부수토지 카드로 나누면 초과분에 표1 26%를 공제한다. 중과가 없는 날짜(2026-05-06)에는 두 입력이 원 단위까지 같아 시료 모순이 아니다. ⑧ 0건, warnings 0건, 화면 칸(정착면적·용도지역)으로 닿는다. 사용자 확정 결정이나 의도된 설계라는 근거는 찾지 못했다 — 함께 양도 계획서는 초과분 카드를 「비사업용 토지 — 주택이 아니다」로 적고, V-8 anchor 주석은 이내분의 장특 0만 설명한다. 다만 심각도는 medium으로 낮춘다: 배율 초과는 건폐율이 1/3(수도권 주거지역) 아래인 단독주택에서만 생겨 조정대상지역 다주택과 겹치는 경우가 드물고, 어느 쪽이 맞는 세액인지는 §104⑦ 괄호 「이에 딸린 토지」에 초과분이 드는지에 달려 있어 정면 해석례 없이는 방향을 단정할 수 없다. 현재 조합(8호 세율 + 공제 0)이 어느 읽기로도 서지 않는다는 지적은 타당하다.",
+      "evidence": "docs/review/transfer-surcharge-2026-12-25/probes/v-B7-반박/b_excess.obs.txt (2013-07-10 취득 6억 → 14억, 서초, 기준시가 칸 입력): 2026-08-20 2주택 한 자산 산출 412,969,998 · 파트호 land/building 104-7-1 · non_business_land 104-1-8 · 초과분 gain 182,857,143 · rate 0 · ded 0 · warnings [] / 분리 입력 390,589,998 · 초과분 장특 47,542,857. 3주택 474,434,284 대 452,054,284. 2027-03-10 412,969,998 대 390,589,998. 2026-05-06(유예) 둘 다 218,370,000. lib/tax-engine/transfer-tax-lthd.ts:180-182(L-1 조기 반환이 split 분기 557-567보다 앞) · app/api/calc/transfer/bundled-companion-split.ts:316-339 · docs/02-design/features/bundled-appurtenant-card-multi-house-surcharge.plan.md:53 「배율 초과분 카드(비사업용 토지 — 주택이 아니다)」.",
+      "correction": "심각도 high → medium. 「정정 범위 2018.4.1.~2027.12.31.」의 끝은 원문으로 확인했다 — 2028.1.1. 시행 §95④3호가 비사업용 토지를 공제 대상에서 뺀다. 초과분을 제7항 자산으로 볼지에 관한 해석례는 이번에 조회하지 않았다(확인 필요).",
+      "decision": "배율 초과 부수토지를 (가) §104⑦ 「이에 딸린 토지」가 아닌 비사업용 토지로 보아 8호 세율 + 표1 공제(별도 카드·겸용 경로와 같게)로 맞출지, (나) 제7항 자산으로 보아 +20%p(3주택 +30%p) + 공제 0으로 맞출지. 해석례를 찾기 전에는 (가)로 맞추고 확인 필요를 붙이는 안이 저장소의 다른 두 경로와 일치한다."
+    },
+    {
+      "id": "U1-06",
+      "verdict": "confirmed",
+      "severity": "low",
+      "reason": "반박 실패 — 재현됐다. 3주택 보유 1년 8개월에서 중과세율(72%)이 채택됐는데 산출세액 산식 끝과 주석 줄이 「보유기간 2년 미만 특례세율 적용」이라고 적는다. 세액·세율·근거 호는 맞다.",
+      "evidence": "docs/review/transfer-surcharge-2026-12-25/probes/v-B7-반박/c_view_run1.obs.txt 「U1-06」(2025-02-03 취득 2.6억 → 2026-10-12 9억 양도): 산출 423,060,000 · 호 104-7-3 · step 「과세표준 637,500,000 × 세율 72% (+중과 30%) - 누진공제 35,940,000 (보유기간 2년 미만 특례세율 적용)」 · 화면에 「※ 보유기간 2년 미만 특례세율 적용」 2회. lib/tax-engine/transfer-tax-rate-calc.ts:671 `shortTermNote: redevBasisUsed ? undefined : shortTermNote`.",
+      "correction": "다건·함께 양도 신고서 주석과 2020년 시료는 따로 재지 않았다.",
+      "decision": ""
+    },
+    {
+      "id": "U1-07",
+      "verdict": "confirmed",
+      "severity": "low",
+      "reason": "반박 실패 — 두 갈래 모두 재현됐다. 산출세액 단계가 가산율 유무만 보고 근거를 고르므로 비사업용 토지(+10%p)에 §104⑦ 배지가 붙고, 재개발 경로는 별도 조립이라 중과인데 가산율 표시 없이 §104①이 붙는다. 세액은 맞다.",
+      "evidence": "docs/review/transfer-surcharge-2026-12-25/probes/v-B7-반박/c_view.obs.txt(비사업용 나대지 2013-11-08 취득): 산출 151,410,000 · 호 104-1-8 · step 「… × 세율 50% (+중과 10%) - 누진공제 25,940,000」 legalBasis 「소득세법 §104 ⑦」. docs/review/transfer-surcharge-2026-12-25/probes/v-B7-반박/c_view_run1.obs.txt 「U1-07나」(재개발 원조합원 3주택): 산출 588,660,000 · 호 104-7-3 · step 「과세표준 867,500,000 × 세율 72% - 누진공제 35,940,000」 legalBasis 「소득세법 §104 ①」. lib/tax-engine/transfer-tax-split-rate.ts:417 `legalBasis: taxResult.surchargeRate ? TRANSFER.SURCHARGE : TRANSFER.TAX_RATE` · lib/tax-engine/transfer-tax-redevelopment.ts:351.",
+      "correction": "시료 주의: 2009.3.16.~2012.12.31. 취득 토지는 비사업용 가산이 빠져 (가)가 재현되지 않는다(첫 실행 c_view_run1에서 관측).",
+      "decision": ""
+    },
+    {
+      "id": "U1-11",
+      "verdict": "confirmed",
+      "severity": "low",
+      "reason": "반박 실패 — 재현됐다. 3주택인데 단기세율 60%가 이긴 결과에는 「세율 60% (보유기간 2년 미만 특례세율 적용)」과 §104①뿐이고, 중과 배너도 「후단」 비교 설명도 없다. 엔진은 비교 사실(surchargeShortTermClause 104-7-3)을 갖고 있다. 세액·신고 코드는 맞으므로 개선 사항이다.",
+      "evidence": "docs/review/transfer-surcharge-2026-12-25/probes/v-B7-반박/c_view_run1.obs.txt 「U1-11」(8.4억 → 9억, 1년 8개월, 3주택): 산출 34,500,000 · 호 104-1-2/104-7-3 · 접힌 화면 「중과세 적용」 0건 · 「후단」 0건. 2주택 차익 6.4억(U1-06b)도 60% 단기 승 382,500,000에 같은 표시.",
+      "correction": "",
+      "decision": ""
+    },
+    {
+      "id": "U1-13",
+      "verdict": "confirmed",
+      "severity": "low",
+      "reason": "반박 실패 — 단건 배너 「(+30%)」·산식 「(+중과 30%)」을 렌더로, 다건·함께 양도의 「(중과 N%p 포함)」을 코드로 확인했다. 표기 통일 문제이고 세액과 무관하다. 함께 양도 카드는 2026-10 O-18에서 %p 표기로 바꾼 이력이 있어 단건만 남은 것이다.",
+      "evidence": "docs/review/transfer-surcharge-2026-12-25/probes/v-B7-반박/c_view_run1.obs.txt 「U1-13」: 「⚠️ 중과세 적용 — 3주택+ (+30%)」 · 「세율 72% (+중과 30%)」. components/calc/results/TransferTaxResultView.tsx:509 `(+{formatRate(result.surchargeRate ?? 0)})` · lib/tax-engine/transfer-tax-split-rate.ts:415 · components/calc/results/MultiTransferPropertyBreakdown.tsx:524 · BundledAllocationSubCards.tsx:285·298 「(중과 …%p 포함)」.",
+      "correction": "다건·함께 양도 쪽은 렌더하지 않고 코드로만 확인했다.",
+      "decision": ""
+    },
+    {
+      "id": "C4-04",
+      "verdict": "confirmed",
+      "severity": "low",
+      "reason": "절반만 반박된다. 재현은 된다 — 증여세 마법사에서 취득원인 상속(상속개시 2023-02-10, 별도세대)·주택 수 2로 보내면 +20%p 중과다. 그러나 「그 점을 짚지도 않는다」는 서술은 지나치다. 결과에 확인 필요 고지가 항상 붙고(카드 접힌 상태에서도 보임), 그 고지가 「2호(제167조의3제1항제2호부터 제8호까지 및 제8호의2 중 어느 하나에 해당하는 주택)」를 인용하며 「판정하지 않았습니다 — 양도소득세 계산기(부담부증여)에서 확인」으로 안내한다. 명부 없는 경로가 배제를 판정하지 않고 고지로 넘기는 것은 코드 주석이 밝힌 설계다(「fallback은 근사다 — 유예·배제·주택수 제외를 전부 반영하지 못한다」 · 결정 #25). 남는 것은 화면이 이미 받은 사실(취득원인·상속개시일)에 맞춰 7호를 이름으로 짚지 않는다는 개선 사항이라 low로 낮춘다. 7호는 §155② 요건(선순위 상속주택 등)도 필요해 이 화면 입력만으로 판정까지 하기는 어렵다.",
+      "evidence": "docs/review/transfer-surcharge-2026-12-25/probes/v-B7-반박/e_gift.obs.txt (서초 방배동 PNU, 기준시가 11억·채무 5억, 증여일 2026-08-11): 주택수 2 · 상속 2023-02-10 → 산출 202,332,727 · 세율 0.6 · 가산 0.2 · warnings 1건(위 고지 전문) · 카드 글자 「상속」 0회 · 「중과」 4회(접힌 채 4회). 상속 2019-02-10(5년 경과)도 같은 값. lib/tax-engine/transfer-tax-surcharge-predicate.ts:413-417·433-438(고지 문안) · :224-227 주석.",
+      "correction": "심각도 medium → low, 성격은 결함보다 개선. 「고지 없이 중과」가 아니라 「일반 고지는 있으나 이 입력에 맞춘 고지가 없다」. 양도세 계산기 부담부증여에서 같은 사실이 inherited_house_5years로 배제된다는 대조는 내가 다시 재지 않았다(확인 필요).",
+      "decision": ""
+    },
+    {
+      "id": "C4-05",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reason": "반박 실패 — 재현됐다. 주택 수 「1」이면 비과세 0원에 warnings 0건이고, 본문에 presaleRights·권리 없음 확인이 실리지 않으며, 입력 컴포넌트에 입주권·분양권이라는 글자가 없다. 2·3이면 고지가 붙지만 권리는 말하지 않는다. 2026-10-06 사용자 결정(분양권·입주권 목록이 비면 없음, 확인 게이트 제안 금지)은 목록 입력 칸이 있는 엔진 축에 관한 것이라 칸 자체가 없는 이 화면을 덮지 못한다. 같은 화면은 3주택 합가처럼 다루지 않는 범위를 호박색 카드로 알리는데(BurdenedGiftHousingFieldSet.tsx:488) 권리에는 그런 안내가 없다. 주택 1채와 권리를 가진 세대의 부담부증여라는 드문 조건이고 고지 없이 비과세로 나오므로 medium 유지.",
+      "evidence": "docs/review/transfer-surcharge-2026-12-25/probes/v-B7-반박/e_gift.obs.txt: 주택수 1 → 산출 0 · 비과세 true · warnings(0) · body presaleRights=null · noRightsConfirmed=undefined · 카드 「입주권」 0 「분양권」 0. 주택수 2 → 202,332,727(+0.2), 3 → 240,378,182(+0.3), 고지에 권리 언급 없음. components/calc/inheritance/estate-card/variants/BurdenedGiftHousingFieldSet.tsx:232-233 「세대 보유 주택 수 (증여자 기준)」 · 「증여자 세대가 보유한 주택 수. 비과세·중과 판정용.」 · 같은 파일 입주권|분양권 grep 0건.",
+      "correction": "제안 중 「권리 없음 확인」 칸은 2026-10-06 결정(§89②·§104⑦ 축에 확인 게이트를 넣지 않는다)과 부딪친다. 권리 수 입력 칸 신설이나 범위 고지는 그 결정과 부딪치지 않는다.",
+      "decision": "증여세 마법사 부담부증여에 (가) 조합원입주권·분양권 수 칸을 더해 엔진 presaleRights에 싣는다 (나) 칸은 두지 않고 칸 설명·결과 고지에 「조합원입주권·분양권은 반영하지 않았습니다 — 양도소득세 계산기에서 확인」만 넣는다 (다) 현행 유지. 2026-10-06 결정 취지(미입력 = 없음)를 이 화면까지 넓힐지 여부를 정해야 한다."
+    },
+    {
+      "id": "U1-12",
+      "verdict": "confirmed",
+      "severity": "low",
+      "reason": "반박 실패 — 재현됐다. 세대 3주택 중과(70%) 결과에서 엔진은 lthdExclusionReason=multi_house_surcharge를 주는데 카드는 공제 행을 빼고 산식에 「장기보유특별공제: 해당 없음」, 「산출세액 (세율 70%)」만 적는다. 중과 적용 사실 자체는 위쪽 확인 필요 고지에 나오므로 표시 개선이다.",
+      "evidence": "docs/review/transfer-surcharge-2026-12-25/probes/v-B7-반박/e_gift.obs.txt (취득 2013-06-05): 주택수 3 → 산출 240,378,182 · 세율 0.7 · 가산 0.3 · 장특배제 multi_house_surcharge · 카드 「장기보유특별공제: 해당 없음산출세액: 과세표준 × 70% − 누진공제 25,940,000」. 주택수 2 → 202,332,727 「× 60%」. components/calc/results/BurdenedTransferTaxResultCard.tsx:216(공제 > 0일 때만 행) · :401-405(「해당 없음」) · 파일 안 lthdExclusionReason·LTHD_EXCLUSION grep 0건.",
+      "correction": "시료 주의: 취득일이 2009.3.16.~2012.12.31.이면 세율 가산이 빠져 40%로 나온다(첫 실행 e_gift_run1_crisis_acq에서 관측).",
+      "decision": ""
+    }
+  ],
+  "extra": [
+    "확인 필요(이번 묶음 밖): 1세대1주택 고가주택에 배율 초과 부수토지가 있을 때 한 자산 입력과 초과분 별도 카드 입력의 산출세액이 갈린다 — 2026-08-20 양도, 다른 주택 0채: 한 자산 48,503,162(재산세제과-915 방식 경고) 대 분리 입력 55,320,939. 원인은 조사하지 않았다. docs/review/transfer-surcharge-2026-12-25/probes/v-B7-반박/b_excess.obs.txt",
+    "재현 시료 주의: 2009.3.16.~2012.12.31. 취득 자산은 부칙(2008.12.26.) 제14조로 다주택·비사업용 세율 가산이 빠진다. U1-07·U1-12·C4-04 시료를 이 기간에 두면 결함이 보이지 않는다(첫 실행에서 두 번 겪음).",
+    "뮤테이션 확인(T1-03·T1-04)은 grep으로 고른 98·23 파일만 돌렸다. 전체 테스트는 규칙상 돌리지 않았다."
+  ]
+}

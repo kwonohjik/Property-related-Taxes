@@ -1,0 +1,124 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { appendFileSync, writeFileSync } from "node:fs";
+import { run, check, fillTax } from "./lib";
+import type { Heir, PriorGift, InheritanceTaxInput, EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
+
+const SEED = Number(process.env.SEED ?? 1);
+const N = Number(process.env.N ?? 3000);
+const OUT = process.env.OUT!;
+let s = SEED * 7919 + 13;
+const rnd = () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+const pick = <T,>(a: T[]) => a[Math.floor(rnd() * a.length)];
+const p = (q: number) => rnd() < q;
+const amt = (lo: number, hi: number) => { const v = lo + rnd() * (hi - lo); return p(0.6) ? Math.round(v / 1e7) * 1e7 || 1e7 : Math.floor(v); };
+const minusY = (d: string, y: number, extra = 0) => { const [Y, M, D] = d.split("-").map(Number); return `${Y - y}-${String(M).padStart(2, "0")}-${String(Math.min(28, Math.max(1, D + extra))).padStart(2, "0")}`; };
+
+function gen(): InheritanceTaxInput {
+  const deathDate = pick(["1998-06-10", "2000-06-10", "2003-05-10", "2009-05-10", "2014-05-10", "2016-05-10", "2017-05-10", "2018-05-10", "2021-05-10", "2024-05-10", "2026-03-05", "2026-03-05", "2026-03-05"]);
+  const heirs: Heir[] = [];
+  const by = (y: number) => `${Number(deathDate.slice(0, 4)) - y}-02-02`;
+  if (p(0.6)) heirs.push({ id: "s", relation: "spouse", name: "배우자", birthDate: by(70) });
+  const nc = pick([0, 1, 1, 2, 3]);
+  for (let i = 0; i < nc; i++) heirs.push({ id: `c${i}`, relation: "child", name: `자녀${i}`, birthDate: by(45 - i), ...(p(0.1) ? { isHeir: false } : {}) });
+  if (nc === 0 && p(0.4)) heirs.push({ id: "a", relation: "lineal_ascendant", name: "모", birthDate: by(92) });
+  if (process.env.SUB && nc > 0 && p(0.5)) { heirs.push({ id: "sbw", relation: "other", name: "며느리대습", birthDate: by(44), isHeir: false, substituteGroupId: "g1", substituteForRelation: "child", substituteRole: "spouse" } as Heir); heirs.push({ id: "sbd", relation: "other", name: "손자대습", birthDate: by(18), substituteGroupId: "g1", substituteForRelation: "child", substituteRole: "descendant" } as Heir); }
+  if (p(0.15)) heirs.push({ id: "sib", relation: "sibling", name: "형제", birthDate: by(66) });
+  if (p(0.2)) heirs.push({ id: "dil", relation: "other", name: "며느리", birthDate: by(40), isHeir: false });
+  if (p(0.35)) heirs.push({ id: "g", relation: "legatee", name: "손자", birthDate: by(pick([10, 25])), isGenerationSkipBeneficiary: true });
+  if (p(0.2)) heirs.push({ id: "l", relation: "legatee", name: "수유자", birthDate: by(50), legateeKinship: "other_relative" });
+  if (p(0.35)) heirs.push({ id: "co", relation: "corporate", name: "영리법인", ...(p(0.6) ? { shareholders: [{ id: "sh1", name: "자녀0", relation: "heir", shareRatio: pick([0.3, 0.5, 1]) }] as never } : {}) });
+  if (p(0.1)) heirs.push({ id: "co2", relation: "corporate", name: "영리법인2" });
+  if (p(0.08)) heirs.push({ id: "npo", relation: "corporate", name: "재단", isForProfit: false });
+  if (heirs.length === 0) heirs.push({ id: "c0", relation: "child", name: "자녀0", birthDate: by(45) });
+  const recipients = heirs.map((h) => h.id);
+  const estateItems: EstateItem[] = [];
+  const ni = pick([1, 1, 2, 3]);
+  for (let i = 0; i < ni; i++) {
+    const v = amt(1e7, pick([3e8, 1e9, 6e9]));
+    const it = { id: `e${i}`, category: pick(["cash", "real_estate_land"]), name: `재산${i}`, marketValue: v } as EstateItem;
+    if (p(0.35)) { delete (it as { marketValue?: number }).marketValue; (it as { appraisedValue?: number }).appraisedValue = v; it.category = "real_estate_land"; }
+    if (p(0.55)) {
+      const k = [...recipients].sort(() => rnd() - 0.5).slice(0, 1 + Math.floor(rnd() * 3));
+      let left = v;
+      it.heirAllocations = k.map((id, j) => { const a = j === k.length - 1 ? left : Math.floor(left * rnd()); left -= a; return { heirId: id, amount: a }; }).filter((a) => a.amount > 0);
+    }
+    if (p(0.12) && it.category === "real_estate_land") (it as { culturalHeritageType?: string }).culturalHeritageType = pick(["heritage_data", "museum", "designated", "natural_monument"]);
+    estateItems.push(it);
+  }
+  let gifts: PriorGift[] = [];
+  const ng = pick([0, 1, 1, 2, 3, 4]);
+  for (let i = 0; i < ng; i++) {
+    const h = pick(heirs);
+    const isCorp = h.relation === "corporate" && h.isForProfit !== false;
+    const years = pick([1, 2, 4, 6, 8]);
+    const a = amt(5e6, pick([2e8, 1e9, 3e9]));
+    const rel = h.relation === "spouse" ? "spouse" : h.relation === "child" || h.id === "g" ? "lineal_descendant" : h.relation === "lineal_ascendant" ? "lineal_ascendant_adult" : h.relation === "corporate" ? undefined : "other_relative";
+    const g: PriorGift = {
+      giftDate: minusY(deathDate, years, i), giftAmount: a, giftTaxPaid: isCorp ? 0 : p(0.85) ? -1 : Math.floor(a * rnd() * 0.5),
+      doneeId: h.id, isHeir: !["legatee", "corporate", "other"].includes(h.relation) && h.id !== "sib",
+      beneficiaryType: isCorp ? "corporate" : ["legatee", "corporate", "other"].includes(h.relation) || h.id === "sib" ? "legatee" : "heir",
+      ...(rel ? { doneeRelation: rel as never } : {}),
+    };
+    if (p(0.12)) { delete g.doneeId; g.isHeir = false; g.beneficiaryType = "legatee"; g.manualDoneeName = `타인${i}`; g.doneeRelation = "none" as never; if (g.giftTaxPaid === 0) g.giftTaxPaid = -1; }
+    if (h.relation === "child" && g.doneeId && p(0.35)) g.specialTreatmentType = pick(["startup", "family_business"]);
+    if (p(0.07)) g.giftTaxTimeBarred = true;
+    gifts.push(g);
+  }
+  gifts = fillTax(gifts, heirs);
+  // 특례 + 수증자 미선택(상속인 아님) · 과세표준 직접 입력
+  if (deathDate >= "2009" && p(0.08)) gifts.push({ giftDate: minusY(deathDate, 3, 7), giftAmount: amt(5e8, 2e9), giftTaxPaid: amt(1e6, 1e8), priorGiftTaxSource: "manual", isHeir: false, beneficiaryType: "legatee", doneeRelation: "lineal_descendant", doneeWasMinorAtGift: false, specialTreatmentType: "startup" } as PriorGift);
+  for (const g of gifts) if (g.beneficiaryType !== "corporate" && p(0.1)) { g.priorGiftTaxBaseInputMode = "manual"; g.giftTaxBase = Math.floor(g.giftAmount * pick([1, 0.9, 0.5, 0])); }
+  const late = p(0.25);
+  const splitAlloc = (v: number) => { const k = [...recipients].sort(() => rnd() - 0.5).slice(0, 1 + Math.floor(rnd() * 2)); let left = v; return k.map((id, j) => { const a = j === k.length - 1 ? left : Math.floor(left * rnd()); left -= a; return { heirId: id, amount: a }; }).filter((a) => a.amount > 0); };
+  const debtItems = p(process.env.SUB ? 0.8 : 0.3) ? Array.from({ length: pick([1, 2]) }, (_, i) => { const a = amt(1e6, 8e8); return { id: `d${i}`, category: pick(["financial", "tax", "personal", "funeral"]), name: `채무${i}`, amount: a, ...(p(0.6) ? { heirAllocations: splitAlloc(a) } : {}) }; }) : undefined;
+  const presumedItems = deathDate >= "2001" && p(0.2) ? [{ id: "p0", category: pick(["real_estate", "deposit", "other_asset"]), amountWithin1Y: amt(1e8, 9e8), amountWithin2Y: 0, verifiedUseAmount: p(0.5) ? 0 : 5e7 }] : undefined;
+  const dl = `${Number(deathDate.slice(0, 4)) + 1}-06-30`;
+  const pr = rnd();
+  const filingPenalty = pr < 0.15 ? { filingStatus: "late", statutoryDeadline: dl, actualFilingDate: `${Number(deathDate.slice(0, 4)) + 1}-09-15` } : pr < 0.25 ? { filingStatus: "none" } : pr < 0.35 && !late ? { filingStatus: "on_time", isUnderReported: true, originalFiledTax: amt(0, 3e8) } : pr < 0.45 && !late ? { filingStatus: "on_time", unpaidTax: amt(1e6, 5e8), paymentDeadline: dl, actualPaymentDate: `${Number(deathDate.slice(0, 4)) + 2}-01-15` } : undefined;
+  const input = {
+    decedentType: p(0.07) ? "non_resident" : "resident",
+    deathDate, estateItems,
+    funeralExpense: p(0.5) ? amt(0, 2e7) : 0, funeralIncludesBongan: false,
+    debts: p(0.3) ? amt(1e6, 5e8) : 0,
+    preGiftsWithin10Years: gifts, heirs,
+    deductionInput: { heirs, ...(p(0.3) ? { spouseActualAmount: 0 } : {}) },
+    creditInput: {
+      priorGifts: gifts, isFiledOnTime: !late,
+      ...(p(0.2) ? { foreignTaxPaid: amt(1e6, 5e8), foreignInheritanceTaxBase: amt(1e7, 3e9) } : {}),
+      ...(p(0.2) ? { shortTermReinheritPriorDeathDate: minusY(deathDate, pick([1, 3, 6, 9]), 1), shortTermReinheritAssets: [{ name: "x", priorValue: amt(1e7, 1e9) }], shortTermReinheritTaxPaid: amt(1e6, 1e9), shortTermReinheritPriorEstateValue: amt(1e9, 4e9), ...(deathDate >= "2003" && deathDate < "2020" ? { shortTermReinheritPriorTaxEquivalent: p(0.5) ? 0 : 1e7 } : {}) } : {}),
+    },
+    ...(debtItems ? { debtItems, debts: 0, funeralExpense: 0 } : {}), ...(presumedItems ? { presumedItems } : {}), ...(filingPenalty ? { filingPenalty } : {}),
+    ...(p(0.3) ? { appraisalFee: { realEstateAppraisalFee: amt(1e6, 7e6) } } : {}),
+  } as unknown as InheritanceTaxInput;
+  return input;
+}
+
+it("fuzz", async () => {
+  writeFileSync(OUT, "");
+  const cnt = new Map<string, number>(); let ok = 0, vblock = 0, zblock = 0; const zreasons = new Map<string, number>(), vreasons = new Map<string, number>();
+  let shown = 0, noalloc = 0;
+  for (let i = 0; i < N; i++) {
+    const input = gen();
+    let r; try { r = await run(input); } catch (err) { appendFileSync(OUT, `THROW ${i} ${String(err)} ${JSON.stringify(input)}\n`); continue; }
+    if (r.v) { vblock++; const k = r.v.slice(0, 60); vreasons.set(k, (vreasons.get(k) ?? 0) + 1); }
+    if (r.status !== 200) { zblock++; const k = r.v ? "(v도 막음)" : JSON.stringify(r.json).slice(0, 300); zreasons.set(k, (zreasons.get(k) ?? 0) + 1); continue; }
+    if (r.v) continue;
+    if (!r.result!.heirAllocationResult) { noalloc++; continue; }
+    ok++;
+    const e = check(r.result!, r.d!);
+    for (const m of e) { const k = m.replace(/[-\d.,]+/g, "#"); cnt.set(k, (cnt.get(k) ?? 0) + 1); }
+    const w = r.result!.warnings.filter((q) => q.includes("배부표 ⑮"));
+    if (w.length) cnt.set("WARN 배부표⑮", (cnt.get("WARN 배부표⑮") ?? 0) + 1);
+    const hard = e.filter((m) => !m.startsWith("INFO")).filter((m) => !process.env.LOG || new RegExp(process.env.LOG).test(m)); if (process.env.LOG && !process.env.LOGW) w.length = 0;
+    if ((hard.length || w.length) && shown++ < 400) appendFileSync(OUT, `CASE ${i} ${JSON.stringify(e)} ${w.join("|")}\n  V ${JSON.stringify(r.d!.values)}\n  IN ${JSON.stringify(input)}\n`);
+  }
+  console.log(JSON.stringify({ ok, vblock, zblock, noalloc }));
+  console.log([...cnt].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${n}\t${k}`).join("\n"));
+  console.log("V", [...vreasons].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([k, n]) => `${n}\t${k}`).join("\n"));
+  console.log("Z", [...zreasons].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, n]) => `${n}\t${k}`).join("\n"));
+}, 600000);

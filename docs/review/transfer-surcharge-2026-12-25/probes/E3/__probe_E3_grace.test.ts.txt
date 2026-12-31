@@ -1,0 +1,50 @@
+import { it, vi, beforeEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => ({ ...(await o<typeof import("@/lib/db/tax-rates")>()), preloadTaxRates: vi.fn() }));
+import { writeFileSync } from "node:fs";
+import { preloadTaxRates } from "@/lib/db/tax-rates";
+import { form, menu, calc, mb, cb, type J } from "./__probe_E3_lib";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockResolvedValue(new Map()); });
+const DA = (o: J = {}) => ({ contractDate: "2026-04-20", isLandPermitTarget: false, depositReceiptConfirmed: true, ...o });
+const NA = (o: J = {}) => ({ contractDate: "2026-07-20", isLandPermitTarget: true, permitApplicationDate: "2026-05-08", permitGranted: true, depositReceiptConfirmed: true, ...o });
+const R: Record<string, [string, string]> = {
+  강남: ["1168010100", "서울특별시 강남구 역삼동 1-1"], 용산: ["1117010100", "서울특별시 용산구 후암동 1"], 마포: ["1144010100", "서울특별시 마포구 아현동 1"], 과천: ["4129010100", "경기도 과천시 관문동 1"], 수지: ["4146510100", "경기도 용인시 수지구 풍덕천동 1"],
+  구리: ["4131010100", "경기도 구리시 갈매동 1"], 기흥: ["4146310100", "경기도 용인시 기흥구 구갈동 1"], 동탄: ["4159710100", "경기도 화성시 동탄구 반송동 1"], 권선: ["4111310100", "경기도 수원시 권선구 세류동 1"],
+};
+it("grace", async () => {
+  const out: string[] = [];
+  const run = async (name: string, rg: string, td: string, gp?: J, asset: J = {}, ex?: J) => {
+    const f = form(1, td, { regionCode: R[rg][0], addressJibun: R[rg][1], ...asset }) as J;
+    if (gp) f.gracePeriod = gp;
+    if (ex) f.sellingHouseExclusion = { ...(f.sellingHouseExclusion ?? {}), ...ex };
+    const m = await menu(f); const c = await calc(f, undefined, R[rg][1]);
+    out.push(`${name} ¦ ${rg} ${td} ¦ 메뉴 ${mb(m)} ¦ 계산기 ${cb(c)} ¦ body.gp=${JSON.stringify((c.body as J)?.gracePeriod ?? null)}`);
+  };
+  for (const rg of ["구리", "기흥", "동탄"]) {
+    await run("입력없음", rg, "2026-07-15");
+    await run("6-30(지정전)", rg, "2026-06-30");
+    await run("다목 4-20계약", rg, "2026-07-15", DA());
+    await run("11호 4-20계약", rg, "2026-07-15", undefined, {}, { saleDepositReceived: true, saleContractDate: "2026-04-20" });
+    await run("11호 7-01계약", rg, "2026-08-15", undefined, {}, { saleDepositReceived: true, saleContractDate: "2026-07-01" });
+    await run("11호 7-02계약", rg, "2026-08-15", undefined, {}, { saleDepositReceived: true, saleContractDate: "2026-07-02" });
+    await run("나목 5-08신청 7-20계약", rg, "2026-08-31", NA());
+  }
+  await run("권선(비조정)", "권선", "2026-07-15");
+  for (const [rg, d] of [["강남", ["2026-08-20", "2026-08-21"]], ["용산", ["2026-08-20", "2026-08-21"]], ["마포", ["2026-10-20", "2026-10-21"]], ["과천", ["2026-10-20", "2026-10-21"]], ["수지", ["2026-10-20", "2026-10-21"]]] as [string, string[]][])
+    for (const td of d) await run("다목 4-20", rg, td, DA());
+  await run("다목 5-09계약", "강남", "2026-09-09", DA({ contractDate: "2026-05-09" }));
+  await run("다목 5-10계약", "강남", "2026-06-09", DA({ contractDate: "2026-05-10" }));
+  await run("다목 5-09계약", "마포", "2026-11-09", DA({ contractDate: "2026-05-09" }));
+  await run("나목 5-10이후계약", "강남", "2026-09-09", NA());
+  await run("나목 5-10이후계약", "강남", "2026-09-10", NA());
+  await run("나목 5-10이후계약", "마포", "2026-11-09", NA());
+  await run("나목 5-10이후계약", "마포", "2026-11-10", NA());
+  await run("나목 신청5-10", "강남", "2026-08-01", NA({ permitApplicationDate: "2026-05-10" }));
+  await run("나목 허가미수령", "강남", "2026-08-01", NA({ permitGranted: false }));
+  await run("나목 허가미응답", "강남", "2026-08-01", NA({ permitGranted: undefined }));
+  await run("다목 계약금미확인", "강남", "2026-08-01", DA({ depositReceiptConfirmed: false }));
+  await run("다목 대상미응답", "강남", "2026-08-01", DA({ isLandPermitTarget: undefined }));
+  // 보유 2년 경계
+  for (const [acq, td] of [["2023-05-09", "2025-05-08"], ["2023-05-09", "2025-05-09"], ["2023-05-10", "2025-05-09"]]) await run("가목 보유경계 취득" + acq, "강남", td, undefined, { acquisitionDate: acq });
+  for (const acq of ["2024-08-01", "2024-08-02"]) await run("다목 보유경계 취득" + acq, "강남", "2026-08-01", DA(), { acquisitionDate: acq });
+  writeFileSync(process.env.E3_OUT + "/grace.txt", out.join("\n"));
+}, 60000);

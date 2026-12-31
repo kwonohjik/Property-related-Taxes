@@ -1,0 +1,21 @@
+import fs from "fs";
+import base from "../vitest.config";
+const FIND = "inDesignatedDistrict: primary.regionCode ? primary.regionInDesignatedDistrict : undefined,";
+const FILE = "/lib/calc/transfer-tax-api-houses.ts";
+const MARK = "<scratchpad>/vb11/mut.marker";
+const plugin = {
+  name: "vb11r-mut",
+  enforce: "pre" as const,
+  transform(code: string, fid: string) {
+    const f = fid.split("?")[0];
+    if (!f.endsWith(FILE)) return undefined;
+    const n = code.split(FIND).length - 1;
+    fs.appendFileSync(MARK, `hit ${n}\n`);
+    if (n !== 1) throw new Error("find " + n);
+    return code.replace(FIND, "");
+  },
+};
+const c = base as any;
+c.test.projects = c.test.projects.map((p: any) => ({ ...p, plugins: [plugin, ...(p.plugins ?? [])] }));
+c.root = process.cwd();
+export default c as never;

@@ -2,6 +2,11 @@
  * InheritanceTaxForm shared types — 800줄 정책 분리용.
  */
 
+import type { InstallmentCollateralForm } from "@/lib/calc/collateral-form-data";
+import type { ShortTermReinheritPriorForm } from "@/lib/calc/short-term-reinherit-input";
+import type { CasualtyLossFormRow } from "@/lib/calc/casualty-loss-form";
+import type { ForeignAddressHeirAnswer } from "@/lib/calc/inheritance-gift-filing-deadline";
+import { pruneFamilyBusinessHeirs } from "@/lib/calc/family-business-heir-fields";
 import type {
   AncillaryLandRegion,
   EstateItem,
@@ -17,14 +22,21 @@ import type { ExemptionCheckedItem } from "@/lib/tax-engine/exemption-evaluator"
 import type { AppraisalFeeFormFields } from "@/lib/calc/appraisal-fee-form";
 import { INITIAL_APPRAISAL_FEE_FIELDS } from "@/lib/calc/appraisal-fee-form";
 import { priorGiftTaxSourceBeforeDoneeClear } from "@/lib/calc/prior-gift-auto-tax";
+import { refreshCorporateHistoryGiftTaxes } from "@/lib/calc/prior-gift-auto-tax";
 import { syncPriorGiftsToHeirs } from "@/lib/calc/prior-gift-heir-sync";
 import { withResidentNumberIdentity } from "@/lib/calc/heir-birth-date";
+import { parseAmount } from "@/lib/calc/number-parse";
 import type { AddressValue } from "@/components/ui/address-search";
 import type {
   InheritanceGiftFilingStatus,
   UnderReportExclusion,
 } from "@/lib/tax-engine/inheritance-gift-penalty";
 import { inheritanceGeneralMaxYears } from "@/lib/tax-engine/credits/installment-payment";
+import {
+  INITIAL_INSTALLMENT_FB_REQUIREMENTS,
+  type InstallmentFbBasis,
+  type InstallmentFbRequirementsForm,
+} from "@/lib/calc/inheritance-installment-family-business";
 import type { CapitalChangeKind } from "@/lib/tax-engine/types/inheritance-payment-in-kind.types";
 import { isRealIsoDate, localTodayAsUtc, parseISO } from "@/lib/tax-engine/utc-date";
 
@@ -53,6 +65,12 @@ export interface FormState extends AppraisalFeeFormFields {
   decedentName: string;
   decedentResidentNumber: string;
   decedentType: "resident" | "non_resident";
+  /**
+   * 외국에 주소를 둔 상속인 답 — "some" 한 명이라도 있음 · "all" 상속인 전원 · "" 없음(신고기한 9개월 §67④·별지9호 ⑦).
+   * 상속개시일이 2024.3.15. 전이면 「전원」을 묻는다. 물은 뜻을 함께 저장해, 날짜를 바꿔 질문이 달라지면 「한 명이라도」 답을 「전원」으로 쓰지 않는다.
+   * 계산에는 `inheritanceFilingAddressOf(form)`로 읽는다.
+   */
+  foreignAddressHeir: ForeignAddressHeirAnswer;
   deathDate: string;
   /** 피상속인 주소 (Vworld 검색). 선택 입력 — 미입력 시 undefined. 별지9호 ⑪칸에 표시. */
   decedentAddress?: AddressValue;
@@ -94,6 +112,8 @@ export interface FormState extends AppraisalFeeFormFields {
   netFinancialAssets: string;
   cohabitHouseStdPrice: string;
   farmingAssetValue: string;
+  /** 2016.2.5. 전 + 영농 분류 자산 없음 — 「전부를 영농 상속인이 받았다」 확인 칸. 옛 이력에는 없다(= 꺼짐) */
+  farmingWholeReceiptConfirmed: boolean;
   familyBusinessValue: string;
   familyBusinessYears: string;
   // Phase D·E
@@ -120,9 +140,11 @@ export interface FormState extends AppraisalFeeFormFields {
   // §23 재해손실공제 (신규, 2026-06-07) — 상속세 과세가액 직접 공제
   /** §23 재해손실공제 신청 여부 (토글 ON/OFF) */
   casualtyLossEnabled: boolean;
-  /** §23 재해손실재산가액 (원) */
+  /** §23 손실된 재산별 손실가액·보전가능금액 (별지 제6호서식 3.) */
+  casualtyLossItems: CasualtyLossFormRow[];
+  /** 옛 이력의 손실가액 — 재산을 고르지 않고 한 금액으로 저장했다. 재산을 고르면 그 행으로 옮기고 비운다 */
   casualtyLossValue: string;
-  /** §23 보전가능금액 (보험금·구상권) */
+  /** 옛 이력의 보전가능금액 */
   casualtyLossCompensated: string;
   /** §23 재난 종류 (상증령 §20①) */
   casualtyLossType: "fire" | "collapse" | "explosion" | "environmental" | "natural" | "other";
@@ -158,10 +180,18 @@ export interface FormState extends AppraisalFeeFormFields {
   priorAssessmentNotified: boolean;
   /** 과소신고 여부 — 정기신고에서만 의미 (§47의3) */
   isUnderReported: boolean;
+  /** 신고기한 안에 신고한 과세표준 — §69 신고세액공제의 신고분(상증령 §65의2). 과소신고에서만 의미 */
+  reportedTaxBase: string;
   /** 당초 신고세액 — §47의3① 「과소신고한 납부세액」 산정 base */
   originalFiledTax: string;
   /** §47의3④1호 적용제외 사유 — 있으면 과소신고가산세 0 */
   underReportExclusion: UnderReportExclusion | "";
+  /** §47의3④ 적용제외 사유에 해당하는 과소신고 납부세액 — 빈 칸이면 전부 */
+  underReportExclusionAmount: string;
+  /** 수정신고일 — §48②1호 과소신고가산세 감면. 빈 칸이면 감면 없음 */
+  amendedFilingDate: string;
+  /** 「경정할 것을 미리 알고」 수정신고 — §48②1호 괄호 배제 */
+  amendmentNotified: boolean;
   /**
    * 부정행위 유형 — 「국세기본법」 §47의2①1호(무신고 **40%**·역외거래 **60%**) ·
    * §47의3①1호 가목(과소신고 부정분). 🔴 G-07 B2.
@@ -211,12 +241,12 @@ export interface FormState extends AppraisalFeeFormFields {
   /** §30 전의 상속세 산출세액 (1차 전체, 결정세액 아님) */
   shortTermReinheritTaxPaid: string;
   /**
-   * §30②1호 legacy 단일 분자 — 재상속분의 재산가액.
-   * 미입력 시 엔진이 전부재상속(분수=1) fallback 처리 — 자동 안분 금지.
+   * §30②1호 legacy 단일 분자 — 재상속분의 재산가액. 화면에 칸이 없다 — 이력을 불러올 때 재산 목록으로 옮긴다
+   * (`migrateLegacyReinheritAssetValue`).
    */
   shortTermReinheritAssetValue: string;
   /**
-   * §30②1호 분모 — 전의 상속재산가액 = 1차 총상속재산(채무공제 전, 과세가액 아님).
+   * §30②1호 분모 — 전의 상속재산가액 = 1차 총상속재산(채무공제 전, 과세가액 아님) + 1차에 가산한 상속인·수유자의 사전증여재산(§30① 괄호).
    * 미입력 시 엔진이 전부재상속(분수=1) fallback 처리.
    */
   shortTermReinheritPriorEstateValue: string;
@@ -225,6 +255,10 @@ export interface FormState extends AppraisalFeeFormFields {
    * 0 허용(빈 문자열=미입력 → validate 차단).
    */
   shortTermReinheritPriorTaxEquivalent: string;
+  /** 전의 상속세 과세가액 — 결과 산식 표시용(선택) */
+  shortTermReinheritPriorTaxableValue: string;
+  /** §30 두 번째부터의 1차 상속(서로 다른 상속에서 받은 재산) — 첫 건은 위 평면 필드 */
+  shortTermReinheritExtraPriors: ShortTermReinheritPriorForm[];
 
   // 연부연납 (Step4 끝, 상증법 §71·§72) — 결정세액 미영향 투영 입력
   /** 연부연납 신청 여부 */
@@ -235,8 +269,16 @@ export interface FormState extends AppraisalFeeFormFields {
   installmentFamilyBusiness: boolean;
   /** 가업상속 납부방식: straight20(20년 균등) / grace10(10년 거치+10년) */
   installmentFbMode: "straight20" | "grace10";
+  /** 가업분 20년의 근거 — 가업상속공제를 받음 / 공제 없이 상증령 §68③ 요건 충족 */
+  installmentFbBasis: InstallmentFbBasis;
+  /** 기업상속재산가액(§68②·④) — 공제액 직접 입력·§68③ 근거일 때. 빈칸 = 가업상속재산가액 칸 → 표시 자산 합 */
+  installmentFbBusinessValue: string;
+  /** 상증령 §68③ 요건 입력 (근거가 요건일 때만 쓴다) */
+  installmentFbRequirements: InstallmentFbRequirementsForm;
   /** 미래 회차 가산율(연 %, 기본 3.1) — 과거 회차는 고시 연혁율 자동 (§69) */
   installmentFutureRate: string;
+  /** 연부연납 담보 — 납세담보제공서 표시 전용 (옛 저장본에는 없다) */
+  installmentCollateral?: InstallmentCollateralForm;
   /** 연부연납 허가일(YYYY-MM-DD, 선택) — 회차 1.. 납부기한 = 허가일부터 매년(§71②). 빈 값이면 신고기한 */
   installmentPermitDate: string;
   /** 2020.2.11. 전 신청분 — 개정 §69(납부일 현재) 적용 선택 (영 제30391호 부칙 제12조 단서) */
@@ -253,8 +295,10 @@ export interface FormState extends AppraisalFeeFormFields {
   // 물납 (Step4 끝, 상증법 §73) — 연부연납과 병행 가능. 결정세액 미영향 투영 입력.
   /** 물납 신청 여부 */
   paymentInKindEnabled: boolean;
-  /** 관리·처분 부적당 제외액 (원, §71·§73③) */
+  /** 처음부터 관리·처분이 부적당한 재산 (원, §71) */
   paymentInKindIneligibleAmount: string;
+  /** 상속 뒤에 부적당해진 재산 (원, §73③) */
+  paymentInKindLaterIneligibleAmount: string;
   /** 희망 물납액 (원, 빈 문자열 허용 — 미입력 시 허용한도 안내) */
   paymentInKindRequestedAmount: string;
   /** 유가증권 수납가액 계산(상증령 §75①3호) 여부 — 결과 카드에 하락 판정·물납할 주식 수 표시 */
@@ -293,12 +337,13 @@ export interface FormState extends AppraisalFeeFormFields {
    * ancillaryLandArea·buildingFootprintArea와 함께 전부 또는 전무 입력.
    */
   ancillaryLandRegion: AncillaryLandRegion | "";
-  /**
-   * 주택부수토지 공시가격 (토지분, 원). §23의2① 초과분 차감의 기준가액 — CurrencyInput.
-   * 개별주택가격은 건물+토지 일체이므로 초과분은 이 토지분에서만 차감(건물분 보존).
-   * ancillaryLandArea·buildingFootprintArea·ancillaryLandRegion과 함께 전부 또는 전무 입력.
-   */
+  /** 부수토지·건물 기준시가 (원) — 주택 평가액 중 토지 몫을 정하는 비율. 위 세 칸과 함께 전부 또는 전무 입력 */
   ancillaryLandStdPrice: string;
+  ancillaryBuildingStdPrice: string;
+  /** §23의2① 담보된 피상속인의 채무액 — 빈칸 = 동거주택 카드의 담보채권액, 0 = 빼지 않음(타인 채무) */
+  cohabitSecuredDebt: string;
+  /** 담보된 채무로 보아 뺄 동거주택 임대보증금·전세금 — 빈칸 = 빼지 않음(카드 값 자동 반영 없음), 0 = 확인했고 뺄 것 없음 */
+  cohabitLeaseDeposit: string;
 }
 
 export type FormSet = (p: Partial<FormState>) => void;
@@ -307,6 +352,7 @@ export const INITIAL_FORM: FormState = {
   decedentName: "",
   decedentResidentNumber: "",
   decedentType: "resident",
+  foreignAddressHeir: "",
   deathDate: "",
   decedentAddress: undefined,
   estateItems: [],
@@ -325,6 +371,7 @@ export const INITIAL_FORM: FormState = {
   netFinancialAssets: "",
   cohabitHouseStdPrice: "",
   farmingAssetValue: "",
+  farmingWholeReceiptConfirmed: false,
   familyBusinessValue: "",
   familyBusinessYears: "",
   familyBusinessDirectAmount: "",
@@ -336,6 +383,7 @@ export const INITIAL_FORM: FormState = {
   deductionChecklistOverrides: {},
   // §23 재해손실공제 초기값
   casualtyLossEnabled: false,
+  casualtyLossItems: [],
   casualtyLossValue: "",
   casualtyLossCompensated: "",
   casualtyLossType: "fire",
@@ -350,8 +398,12 @@ export const INITIAL_FORM: FormState = {
   lateFilingDate: "",
   priorAssessmentNotified: false,
   isUnderReported: false,
+  reportedTaxBase: "",
   originalFiledTax: "",
   underReportExclusion: "",
+  underReportExclusionAmount: "",
+  amendedFilingDate: "",
+  amendmentNotified: false,
   penaltyReason: "normal",
   fraudulentPortion: "",
   corporateAdjustmentByFraud: false,
@@ -369,12 +421,17 @@ export const INITIAL_FORM: FormState = {
   shortTermReinheritAssetValue: "",
   shortTermReinheritPriorEstateValue: "",
   shortTermReinheritPriorTaxEquivalent: "",
+  shortTermReinheritPriorTaxableValue: "",
+  shortTermReinheritExtraPriors: [],
 
   // 연부연납 기본값 (§71·§72)
   installmentEnabled: false,
   installmentYears: "5",
   installmentFamilyBusiness: false,
   installmentFbMode: "straight20",
+  installmentFbBasis: "deduction",
+  installmentFbBusinessValue: "",
+  installmentFbRequirements: INITIAL_INSTALLMENT_FB_REQUIREMENTS,
   installmentFutureRate: "3.1",
   installmentPermitDate: "",
   installmentElect2020: false,
@@ -385,6 +442,7 @@ export const INITIAL_FORM: FormState = {
   // 물납 기본값 (§73)
   paymentInKindEnabled: false,
   paymentInKindIneligibleAmount: "",
+  paymentInKindLaterIneligibleAmount: "",
   paymentInKindRequestedAmount: "",
   paymentInKindSecEnabled: false,
   paymentInKindSecItemId: "",
@@ -400,6 +458,9 @@ export const INITIAL_FORM: FormState = {
   buildingFootprintArea: "",
   ancillaryLandRegion: "",
   ancillaryLandStdPrice: "",
+  ancillaryBuildingStdPrice: "",
+  cohabitSecuredDebt: "",
+  cohabitLeaseDeposit: "",
   ...INITIAL_APPRAISAL_FEE_FIELDS,
 };
 
@@ -471,12 +532,31 @@ export function healHeirBirthDatesFromResidentNumber<T extends { heirs?: Heir[] 
 }
 
 /**
+ * 재산 목록이 생기기 전(2026-06-04 전) 이력의 단기재상속 「재상속분 재산가액」 한 칸을 재산 목록으로 옮긴다 — 화면에 칸이 없어 보이지
+ * 않은 채 계산에 쓰였다(세액공제 리뷰 N-23). 엔진은 이 값을 목록 1건과 같게 계산하므로 세액은 같다. 목록에 가액이 있으면 엔진이 목록만
+ * 쓰므로 옛 값은 지운다.
+ */
+function migrateLegacyReinheritAssetValue(form: Partial<FormState>): Partial<FormState> {
+  const legacy = form.shortTermReinheritAssetValue;
+  if (!legacy || parseAmount(legacy) <= 0) return form;
+  const rows = form.shortTermReinheritAssets ?? [];
+  const listed = rows.some((a) => parseAmount(a.value) > 0);
+  return {
+    ...form,
+    shortTermReinheritAssets: listed ? rows : [...rows, { name: "", value: legacy }],
+    shortTermReinheritAssetValue: "",
+  };
+}
+
+/**
  * 이력 「수정」 복원의 마지막 단계 — 생년월일 healing 뒤 고아 참조 정리. healing으로 생년월일이 채워진 상속인은 사전증여 자동
  * 기납부를 다시 계산한다(prevHeirs = healing 전 상속인).
  */
 export function applyRestoredInheritanceForm(prev: FormState, restored: Partial<FormState>): FormState {
-  const healed = healHeirBirthDatesFromResidentNumber(restored);
-  return pruneOrphanHeirReferences({ ...prev, ...healed }, restored.heirs);
+  const healed = migrateLegacyReinheritAssetValue(healHeirBirthDatesFromResidentNumber(restored));
+  const form = pruneOrphanHeirReferences({ ...prev, ...healed }, restored.heirs);
+  // 같은 영리법인 이력 행을 단건값으로 저장한 이력 — ⑩a를 합산값으로(세액공제 리뷰 N-36). 다른 행은 복원한 값 그대로 둔다
+  return { ...form, priorGifts: refreshCorporateHistoryGiftTaxes(form.priorGifts) };
 }
 
 /** @param prevHeirs 바뀌기 전 상속인(상속인 편집 경로) — 생년월일만 바뀌어도 사전증여 자동 기납부를 다시 계산한다(`syncPriorGiftsToHeirs`) */
@@ -496,6 +576,8 @@ export function pruneOrphanHeirReferences(form: FormState, prevHeirs?: FormState
   const stockItems = form.stockItems.map(pruneAllocs);
   const presumedItems = form.presumedItems.map(pruneAllocs);
   const debtItems = form.debtItems?.map(pruneAllocs);
+  const exemptionItems = form.exemptionItems.map(pruneAllocs);
+  const familyBusiness = pruneFamilyBusinessHeirs(form.familyBusiness, form.heirs, prevHeirs);
 
   // 지우는 순간(지우기 전 목록 기준) 표지 없는 옛 저장분 자동값에 auto 표지 — 값은 그대로 둔다(사용자 결정 M-1·M-2, RO2612 별건 M).
   const prunedGifts = form.priorGifts.map((g, i) =>
@@ -531,6 +613,8 @@ export function pruneOrphanHeirReferences(form: FormState, prevHeirs?: FormState
     stockItems,
     presumedItems,
     debtItems,
+    exemptionItems,
+    familyBusiness,
     priorGifts,
     farming,
   };

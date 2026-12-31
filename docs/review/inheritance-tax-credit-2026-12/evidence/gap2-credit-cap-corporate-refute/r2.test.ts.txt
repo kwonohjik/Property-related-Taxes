@@ -1,0 +1,37 @@
+import { it } from "vitest";
+import { run, mk, cash, land, A, B, G, C, N, SIL, cg, reinh, F } from "./_r";
+const C2 = { ...C, id: "c2", name: "㈜정" };
+const W = { id: "w", relation: "spouse", name: "처", birthDate: "1944-02-02" };
+it("S1 분모 0", async () => {
+  const g = [cg(400_000_000, 70_000_000), cg(600_000_000, 120_000_000, "2021-03-03", "c2")];
+  await run("S1 분모0", mk({ heirs: [A, B, C, C2], items: [cash("m", 500_000_000, { a: 300_000_000, b: 200_000_000 })], gifts: g }), true);
+  await run("S1 분모 양수", mk({ heirs: [A, B, C, C2], items: [cash("m", 700_000_000, { a: 400_000_000, b: 300_000_000 })], gifts: g }), true);
+});
+it("S2 3중 이상 겹침 — 손계산 대조", async () => {
+  const sonGift = { giftDate: "2021-04-01", isHeir: true, doneeId: "a", giftAmount: 400_000_000, giftTaxPaid: 60_000_000 };
+  const items = [cash("m", 2_000_000_000, { a: 1_500_000_000, g: 500_000_000 }), land("L", 600_000_000, { c: 600_000_000 })];
+  const o = await run("S2 유증+상속인§28+§29", mk({ heirs: [A, G, C], items, gifts: [sonGift], credit: { foreignTaxPaid: 100_000_000, foreignInheritanceTaxBase: 500_000_000 } }), true);
+  // 손계산: 과세가액 30억 − 장례 500만 = 29.95억, 과표 24.95억, 산출 2.4억 + 40% × 14.95억 = 838,000,000
+  const tax = 240_000_000 + Math.floor(0.4 * 1_495_000_000);
+  const lim28 = Math.floor((tax * 350_000_000) / 2_495_000_000); const e28 = Math.min(60_000_000, lim28);
+  const lim29 = Math.floor((tax * 500_000_000) / 2_495_000_000); const e29 = Math.min(100_000_000, lim29);
+  const base69 = tax + o.sur - e28 - e29 - o.beq; const e69 = Math.round(base69 * 0.03);
+  console.log(`    손계산 산출=${F(tax)} §28=${F(e28)}(한도 ${F(lim28)}) §29=${F(e29)}(한도 ${F(lim29)}) §69=${F(e69)} 결정=${F(base69 - e69)} | 엔진 ${F(o.tax)} ${F(o.g28)} ${F(o.f29)} ${F(o.fc)} ${F(o.fin)}`);
+  const o2 = await run("S2b 법인§28+사위§28+§30+§74", mk({ heirs: [A, B, C, SIL], items: [cash("m", 1_800_000_000, { a: 1_000_000_000, b: 800_000_000 }), land("L", 400_000_000, { b: 400_000_000 }, { culturalHeritageType: "designated" })],
+    gifts: [cg(500_000_000, 90_000_000), { giftDate: "2023-02-01", isHeir: false, beneficiaryType: "legatee", doneeId: "x", doneeRelation: "other_relative", giftAmount: 300_000_000, giftTaxPaid: 48_000_000 }], credit: reinh(200_000_000) }), true);
+  // 과세가액 22억+5억+3억 − 500만 = 29.95억, 과표 24.95억, 산출 838,000,000. 법인§28=min(9천만, 838M×5억/24.95억). 사위 과표 2.9억(1천만 공제): min(4,800만, 838M×2.9억/24.95억)
+  const cL = Math.floor((838_000_000 * 500_000_000) / 2_495_000_000), xL = Math.floor((838_000_000 * 290_000_000) / 2_495_000_000);
+  const eC = Math.min(90_000_000, cL), eX = Math.min(48_000_000, xL);
+  const d74 = Math.floor((838_000_000 * 400_000_000) / 2_995_000_000);
+  const s30 = Math.min(200_000_000, 838_000_000 - eX); // 1년 이내 100%
+  const b69 = 838_000_000 - eC - eX - s30 - d74; const f69 = Math.round((838_000_000 - eC - eX - s30 - d74) * 0.03);
+  console.log(`    손계산 법인§28=${F(eC)}(한도 ${F(cL)}) 사위§28=${F(eX)}(한도 ${F(xL)}) §74=${F(d74)} §30=${F(s30)} §69=${F(f69)} 결정=${F(838_000_000 - eC - eX - s30 - f69)} | 엔진 ${F(o2.corpPG)} ${F(o2.g28)} ${F(o2.d74)} ${F(o2.s30)} ${F(o2.fc)} ${F(o2.fin)}`);
+});
+it("S3 특례 + 배우자공제 + 법인/사위 (배부 음수 없는 시료)", async () => {
+  const st = { giftDate: "2019-03-04", isHeir: true, doneeId: "a", giftAmount: 3_000_000_000, giftTaxPaid: 250_000_000, specialTreatmentType: "startup" };
+  for (const cashW of [2_500_000_000, 600_000_000]) {
+    const items = [cash("m", cashW + 200_000_000, { w: cashW, g: 200_000_000 })];
+    await run(`S3 법인 처${cashW / 1e8}억`, mk({ heirs: [W, A, G, C], items, gifts: [st, cg(300_000_000, 50_000_000, "2024-02-01")] }), true);
+    await run(`S3 사위 처${cashW / 1e8}억`, mk({ heirs: [W, A, G, SIL], items, gifts: [st, { giftDate: "2024-02-01", isHeir: false, beneficiaryType: "legatee", doneeId: "x", doneeRelation: "other_relative", giftAmount: 300_000_000, giftTaxPaid: 50_000_000 }] }), true);
+  }
+});

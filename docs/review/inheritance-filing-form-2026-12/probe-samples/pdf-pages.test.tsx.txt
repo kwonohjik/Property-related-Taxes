@@ -1,0 +1,15 @@
+import { it } from "vitest";
+import { renderToBuffer } from "@react-pdf/renderer";
+import { registerLocalTestFonts } from "@/__tests__/_helpers/pdf-local-fonts";
+import { calcInheritanceTax } from "@/lib/tax-engine/inheritance-tax";
+import { buildFilingForm9Data } from "@/lib/calc/filing-form-9-data";
+import { InheritanceFilingForm9PdfDocument } from "@/lib/pdf/InheritanceFilingForm9PdfDocument";
+import { EXAMPLE_HEIRS, EXAMPLE_INPUT } from "@/__tests__/tax-engine/inheritance/fixtures/comprehensive-case-pdf.fixture";
+
+it("별지9호 PDF 렌더·쪽수", async () => {
+  registerLocalTestFonts();
+  const data = buildFilingForm9Data(calcInheritanceTax(EXAMPLE_INPUT), EXAMPLE_HEIRS, "2023-03-05");
+  const buf = await renderToBuffer(<InheritanceFilingForm9PdfDocument data={data} />);
+  const pages = (buf.toString("latin1").match(/\/Type\s*\/Page[^s]/g) ?? []).length;
+  console.log("bytes", buf.length, "pages", pages);
+});

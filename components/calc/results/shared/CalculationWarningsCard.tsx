@@ -15,7 +15,7 @@
  * 문구·색은 단건 카드와 같아야 사용자가 같은 것으로 읽는다 ⇒ 여기가 단일 소스다.
  */
 
-import { amendment2027Lines } from "@/lib/tax-engine/data/amendment-2027-notice";
+import { calculationWarningLines } from "@/lib/calc/transfer-result-warnings";
 import type { Amendment2027Notice } from "@/lib/tax-engine/data/amendment-2027-notice";
 
 type Props = {
@@ -27,7 +27,7 @@ type Props = {
 };
 
 export function CalculationWarningsCard({ warnings, lawChangeNotices, className }: Props) {
-  const lines = [...amendment2027Lines(lawChangeNotices), ...(warnings ?? [])];
+  const lines = calculationWarningLines(warnings, lawChangeNotices);
   if (lines.length === 0) return null;
   return (
     <div

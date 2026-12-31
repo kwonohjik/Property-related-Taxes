@@ -37,7 +37,7 @@ const unit = () => ({
 const A_RHE = (o: object = {}) => ({ ...RH0, applyException: true, scenario: "A", rentalUnits: [unit()], priorRentalExemptionHistory: "none", ...o }) as AssetForm["rentalHousingException"];
 const row = (id: string, o: object) =>
   houseRow(id, "2018-09-27", { region: "non_capital", regionCode: NC, officialPrice: "100000000", isApartment: false, acquisitionOrigin: "general", ...o } as never);
-const MERGE = [row("a", { mergeOrigin: "counterpart_side" }), row("b", { mergeOrigin: "counterpart_side", isLongTermRental: true })];
+const MERGE = [row("a", { mergeOrigin: "counterpart_side" }), row("b", { mergeOrigin: "counterpart_side", isLongTermRental: true, rentalType: "A", rentalStartOfficialPrice: "300000000" })];
 const PARENTAL = { parentalCareMergeDate: "2023-06-28", parentalCareParentAge: "over_60", isFirstTransferredInMerge: true };
 const R0 = { residenceInputMode: "direct", residencePeriodMonthsAsset: "0", residencePeriods: [] };
 
@@ -47,7 +47,7 @@ type Build = (rhe: AssetForm["rentalHousingException"]) => TransferFormData;
 const UNMET = /주택 수에서 빼고 소득세법 시행령 §155④로 판정했지만, 양도 주택이 「소득세법 시행령」 §154① (.+) 요건을 충족하지 못해 비과세되지 않습니다/;
 const SURCHARGE = /중과 판정의 주택 수는 따로 세어 3주택으로 보고 중과세율을 적용했습니다/;
 const APPLIED = /주택 수에서 빼고 소득세법 시행령 §155④를 적용했습니다/;
-const MERGE5 = [row("a", { mergeOrigin: "counterpart_side", officialPrice: "500000000" }), row("b", { mergeOrigin: "counterpart_side", isLongTermRental: true, officialPrice: "500000000" })];
+const MERGE5 = [row("a", { mergeOrigin: "counterpart_side", officialPrice: "500000000" }), row("b", { mergeOrigin: "counterpart_side", isLongTermRental: true, rentalType: "A", rentalStartOfficialPrice: "500000000", officialPrice: "500000000" })];
 const e1 = (region: string, houses: unknown[], acq: string): Build => (rhe) =>
   redevAptForm({
     kind: "housing", price: "1000000000", count: String(houses.length + 1), houses: houses as never,

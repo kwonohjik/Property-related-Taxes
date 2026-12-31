@@ -5,7 +5,8 @@
  * comprehensive.types.ts가 import + re-export하여 기존 import 경로 무변경
  * (`from "./types/comprehensive.types"`로 계속 접근 가능 — corporate.types와 동일 패턴).
  */
-import type { AppurtenantSplitInput } from "./comprehensive.types";
+import type { AppurtenantSplitInput, OneHouseDeductionResult } from "./comprehensive.types";
+import type { HousingDeduction2027Detail } from "./comprehensive-residence.types";
 
 export interface PreviousYearAutoInput {
   assessedValue: number;        // 직전연도 공시가격 합산 (합산배제 후, 원)
@@ -63,6 +64,13 @@ export interface PreviousYearAutoInput {
    *   안분비율이 다름(당해 0.8 ≠ 직전 0.75). ownershipRatio(공유지분, 연도 불변)와 구분.
    */
   appurtenantSplit?: AppurtenantSplitInput;
+  /**
+   * 직전연도 과세기준일 현재 거주했는가 — priorHouseValues와 인덱스 정합. 직전연도가 2027 이후일 때만 쓴다(법 §8①②).
+   * 미입력 = 비거주.
+   */
+  priorHouseResident?: boolean[];
+  /** 직전연도 과세기준일까지 해당 주택에 거주한 만 연수 (법 §9⑧ — 직전연도 2027 이후 · 직전연도 1세대1주택자) */
+  residenceYears?: number;
 }
 
 /**
@@ -113,5 +121,9 @@ export interface PreviousYearEquivalentResult {
     propertyTaxBaseAmount?: number;   // 직전연도 재산세 과세표준 (교재 ⑤나 "= 8.4억" — assessedValue × FMR)
     effectiveAssessedValue?: number;  // ②ⓐⓑ 라벨용 — 주택별 감면후 공시 합(종부세 과표·총표준세율재산세 기준)
     propertyTaxBreakdown?: PriorPropertyTaxLine[]; // ① 주택별 산출 내역 (산출근거 표시용 echo)
+    /** 직전연도 2027 이후 — 납세의무 기준·거주별 공제 echo */
+    housingDeduction2027?: HousingDeduction2027Detail;
+    /** 직전연도 2027 이후 — 기간 공제 근거·금액 한도 echo */
+    oneHouseDeduction?: OneHouseDeductionResult;
   };
 }

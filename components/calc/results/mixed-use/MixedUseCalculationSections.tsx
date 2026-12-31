@@ -15,14 +15,18 @@
  *    함께 쓰기 때문이다. 핸들러만 내려받는다.
  *
  * 합산 세액 + 감면 산출근거 카드는 `MixedUseTotalTaxSection.tsx`로 한 번 더 분리했다(2026-09-30, 762줄).
+ * 주택부분 고가주택 판정 · 12억 초과 안분 행은 `MixedUseHighValueRows.tsx`로 옮겼다(2026-12-26, 784줄 — SR1225-136 행을 더하기 전에).
  */
 
+import { formatLumpRate } from "@/components/calc/results/transfer/split-acq-text";
 import type { MixedUseGainBreakdown } from "@/lib/tax-engine/types/transfer-mixed-use.types";
 import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
-import { MIXED_USE } from "@/lib/tax-engine/legal-codes/transfer-mixed-use";
-import { LTHD_EXCLUSION_LABEL } from "@/lib/tax-engine/legal-codes/transfer-house";
+import { lthdExclusionLabel } from "@/lib/tax-engine/legal-codes/transfer-house";
+import { isLthdExclusionClause4Era } from "@/lib/tax-engine/legal-codes/transfer-lthd-exclusion";
+import { TRANSFER_AMENDMENT_2027 } from "@/lib/tax-engine/legal-codes/transfer-amendment-2027";
 import { mixedPartLthdRates } from "@/lib/tax-engine/transfer-tax-mixed-use-inheritance";
 import { mixedPartLthdRateText } from "@/lib/tax-engine/transfer-tax-mixed-use-inheritance";
+import { mixedPartLthdExpr } from "@/lib/tax-engine/transfer-tax-mixed-use-inheritance";
 import { AmendmentResultCard } from "@/components/calc/results/transfer/AmendmentResultCard";
 import { MixedUseExpropriationValuationCard } from "@/components/calc/results/mixed-use/MixedUseExpropriationValuationCard";
 import { MixedSec163_9ComparisonCard } from "@/components/calc/results/mixed-use/MixedSec163_9ComparisonCard";
@@ -31,11 +35,10 @@ import { MixedUseNblSection } from "@/components/calc/results/mixed-use/MixedUse
 import { MixedUseTotalTaxSection } from "@/components/calc/results/mixed-use/MixedUseTotalTaxSection";
 import { MixedUseHousingStdSplit } from "@/components/calc/results/mixed-use/MixedUseHousingStdSplit";
 import { MixedUseOneHouseExemptRow } from "@/components/calc/results/mixed-use/MixedUseOneHouseExemptRow";
-import { MixedUseExtensionExemptRow } from "@/components/calc/results/mixed-use/MixedUseExtensionLandRows";
-import { MixedUseExtensionProratedFormula } from "@/components/calc/results/mixed-use/MixedUseExtensionLandRows";
+import { usageChangeLthdDisplay } from "@/components/calc/results/mixed-use/MixedUseUsageChangeRows";
 import { MixedUseLimitExcessRow, MixedUseUnitCarveRow } from "@/components/calc/results/mixed-use/MixedUseUnitCarveRow";
 import { MixedUseExtensionCommercialRow } from "@/components/calc/results/mixed-use/MixedUseExtensionLandRows";
-import { MixedUseExtensionBelowThresholdFormula } from "@/components/calc/results/mixed-use/MixedUseExtensionLandRows";
+import { MixedUseHousingTaxableRow } from "@/components/calc/results/mixed-use/MixedUseHousingTaxableRow";
 import { acqApportionFormula } from "@/components/calc/results/mixed-use/MixedUseAcqApportionFormula";
 import {
   MixedUseApportionSection,
@@ -72,6 +75,7 @@ import {
 } from "@/components/calc/results/mixed-use/MixedUseResultCardParts";
 import { withMixedIncidentalNote } from "./mixed-use-incidental-text";
 import { incidentalLabel } from "./mixed-use-incidental-text";
+import { mixedUseConversionDenominator } from "@/components/calc/results/transfer/conversion-denominator-label";
 
 interface Props {
   breakdown: MixedUseGainBreakdown;
@@ -81,6 +85,8 @@ interface Props {
   toggleSection: (id: string) => void;
   allSectionsOpen: boolean;
   setAllSections: (value: boolean) => void;
+  /** 본문 끝에 덧붙일 카드 — 「계산 내역」 인쇄 구역은 하나여야 한다(SR1225-25 다주택 중과 판정) */
+  footer?: React.ReactNode;
 }
 
 export function MixedUseCalculationSections({
@@ -91,6 +97,7 @@ export function MixedUseCalculationSections({
   toggleSection,
   allSectionsOpen,
   setAllSections,
+  footer,
 }: Props) {
   const { apportionment: a, housingPart: h, commercialPart: c, nonBusinessLandPart: nb, total: t, surchargeLthdExclusion } = breakdown;
   // 겸용 × 부담부증여 — 이 값의 존재로 분기한다. 양도가액이 «양도로 보는 채무액»이라 일반 겸용 문구가 맞지 않는다.
@@ -123,6 +130,9 @@ export function MixedUseCalculationSections({
   const nonDeemedAcqTerm = isAppraisalSalesAcq ? "취득가액" : "환산취득가액";
   // 새 안분(계약서 구분·감정가액) + 환산 — 엔진이 토지·건물 파트별로 환산한다(Q-8). 그 경우만 산식을 바꾼다(M-2).
   const perPartConversion = breakdown.saleSplit && !isDeemedAcq && !isAppraisalSalesAcq ? breakdown.saleSplit : undefined;
+  // 환산 산식의 분모 — 공익수용이면 낮춘 값(V-17). 양도가액 안분 행은 원래 기준시가 그대로다.
+  const housingDen = mixedUseConversionDenominator("housing", a.housingStandardPrice, breakdown.expropriationDetail);
+  const commercialDen = mixedUseConversionDenominator("commercial", a.commercialStandardPrice, breakdown.expropriationDetail);
 
   /** §163⑨ 의제 취득가액 문구 — 주택분·상가분 공용. 평가 기준일은 증여 취득이면 증여일(R-c02-05). */
   const deemedAcqBase = (d: NonNullable<typeof h.inheritedAcquisitionDetail>, phdMax: boolean) => {
@@ -172,7 +182,7 @@ export function MixedUseCalculationSections({
                             (h.acqHousingStandardPrice ?? 0) > 0 ? "" : " (미공시)"
                           }`
                     }
-                    bottom={`양도시 개별주택공시가격 ${fmtPlain(a.housingStandardPrice)}`}
+                    bottom={`양도시 개별주택공시가격${housingDen.suffix} ${fmtPlain(housingDen.denominator)}`}
                   />
                 </FLine>
               );
@@ -373,7 +383,7 @@ export function MixedUseCalculationSections({
               ? separatePartGainFormula(sep, "housingLand", h.landTransferPrice, h.landAcqPrice, h.landAppraisalDed, h.landStdPriceAtAcq)
               : isDeemedAcq
               ? `양도가액 ${fmtPlain(h.landTransferPrice)} - 취득가액 ${fmtPlain(h.landAcqPrice)}`
-              : `양도가액 ${fmtPlain(h.landTransferPrice)} - ${nonDeemedAcqTerm} ${fmtPlain(h.landAcqPrice)} - 개산공제 ${fmtPlain(h.landAppraisalDed)} (취득시 토지분 기준시가 ${h.landStdPriceAtAcq != null ? fmtPlain(h.landStdPriceAtAcq) + " " : ""}× 3%)`
+              : `양도가액 ${fmtPlain(h.landTransferPrice)} - ${nonDeemedAcqTerm} ${fmtPlain(h.landAcqPrice)} - 개산공제 ${fmtPlain(h.landAppraisalDed)} (취득시 토지분 기준시가 ${h.landStdPriceAtAcq != null ? fmtPlain(h.landStdPriceAtAcq) + " " : ""}× ${formatLumpRate(breakdown.lumpDeductionRate ?? 0.03)})`
           }
         />
         <Row
@@ -389,7 +399,7 @@ export function MixedUseCalculationSections({
               ? h.buildingAppraisalDed > 0
                 ? `양도가액 ${fmtPlain(h.buildingTransferPrice)} - 취득가액 ${fmtPlain(h.buildingAcqPrice)} - 실제 필요경비 ${fmtPlain(h.buildingAppraisalDed)}`
                 : `양도가액 ${fmtPlain(h.buildingTransferPrice)} - 취득가액 ${fmtPlain(h.buildingAcqPrice)}`
-              : `양도가액 ${fmtPlain(h.buildingTransferPrice)} - ${nonDeemedAcqTerm} ${fmtPlain(h.buildingAcqPrice)} - 개산공제 ${fmtPlain(h.buildingAppraisalDed)} (취득시 건물분 기준시가 ${h.buildingStdPriceAtAcq != null ? fmtPlain(h.buildingStdPriceAtAcq) + " " : ""}× 3%)`
+              : `양도가액 ${fmtPlain(h.buildingTransferPrice)} - ${nonDeemedAcqTerm} ${fmtPlain(h.buildingAcqPrice)} - 개산공제 ${fmtPlain(h.buildingAppraisalDed)} (취득시 건물분 기준시가 ${h.buildingStdPriceAtAcq != null ? fmtPlain(h.buildingStdPriceAtAcq) + " " : ""}× ${formatLumpRate(breakdown.lumpDeductionRate ?? 0.03)})`
           }
         />
         <DivRow />
@@ -399,112 +409,7 @@ export function MixedUseCalculationSections({
             · 12억 초과 안분 — 분모는 엔진 echo `highValueBase`(공유지분이면 물건 전체 주택분, 영 §156①).
             · L-10 — 판정 분모가 다르면 엔진 echo `highValueJudgmentBase`(건물 전체, 영 §156②)를 따로 그린다.
         */}
-        {!bgHousingOn ? (
-          <Row label="고가주택 판정: 해당 없음 (주택분 양도 없음)" value="-" />
-        ) : h.isExempt && h.laterLandExemptExcluded ? (
-          // #2141 — 나중에 취득한 부수토지가 보유요건(영 §154①) 미만이면 토지분은 비과세 대상이 아니다. 건물분만 비과세.
-          <Row
-            label="12억 이하 → 건물분 비과세 · 나중에 취득한 부수토지분 과세"
-            value={fmt(h.proratedTaxableGain)}
-            formula={`부수토지 양도차익 ${fmtPlain(h.landTransferGain)}${
-              h.nonBusinessTransferredGain > 0
-                ? ` - 비사업용 이전분 ${fmtPlain(h.nonBusinessTransferredGain)}`
-                : ""
-            } — 주택보다 나중에 취득해 보유기간이 보유요건(소득세법 시행령 §154①)에 못 미치므로 비과세에서 제외`}
-          />
-        ) : h.isExempt && h.extensionLandPart ? (
-          <MixedUseExtensionExemptRow h={h} />
-        ) : h.isExempt ? (
-          <Row label="12억 이하 → 전액 비과세" value="0" />
-        ) : breakdown.calculationRoute.highValueRule === "non_one_house_full_taxation" ? (
-          <Row
-            label="1세대1주택 비과세 미적용 → 과세대상 양도차익 (전액)"
-            value={fmt(h.proratedTaxableGain)}
-            formula={`주택 양도차익 ${fmtPlain(h.transferGain)}${
-              h.nonBusinessTransferredGain > 0
-                ? ` - 비사업용 이전분 ${fmtPlain(h.nonBusinessTransferredGain)}`
-                : ""
-            } — 비과세 요건 미충족이라 12억 초과분 안분을 하지 않습니다`}
-          />
-        ) : (
-          (() => {
-            const base = h.highValueBase ?? a.housingTransferPrice;
-            const baseLabel =
-              a.wholeHousingTransferPrice !== undefined ? "물건 전체 주택분 양도가액" : "주택 양도가액";
-            // L-10 — 판정(건물 전체, 영 §156②)과 산식(주택 부분, 영 §160① 괄호)의 분모가 다르면 판정 행을 먼저 그린다.
-            const judged = h.highValueJudgmentBase;
-            return (
-              <>
-                {judged !== undefined && (
-                  <Row
-                    label="고가주택 판정 — 건물 전체 실지거래가액"
-                    value={fmt(judged)}
-                    formula={`주택 연면적 > 주택 외 연면적 → 주택 외 부분 포함 12억 초과 → 고가주택 (${MIXED_USE.HIGH_VALUE_WHOLE_BUILDING})`}
-                  />
-                )}
-                <Row
-                  label="12억 초과 안분 후 과세대상 양도차익"
-                  value={fmt(h.proratedTaxableGain)}
-                  formula={
-                    base <= 1_200_000_000 && h.laterLandExemptExcluded ? (
-                      // R-c02-03 후속 — L-10(건물 전체로 고가 · 주택분 ≤ 12억)이어도 나중 토지분은 전액 과세(엔진 landProratio = 1), 건물분은 0.
-                      `부수토지 양도차익 ${fmtPlain(h.landTransferGain - h.nonBusinessTransferredGain)} 전액${
-                        h.nonBusinessTransferredGain > 0 ? ` (비사업용 이전분 ${fmtPlain(h.nonBusinessTransferredGain)} 제외)` : ""
-                      } + 건물분 ${fmtPlain(h.buildingTransferGain)} × 0 (${baseLabel} ${fmtPlain(base)} ≤ 12억 → 건물분 12억 초과분 없음 — ${MIXED_USE.HIGH_VALUE_FORMULA_HOUSING_ONLY})`
-                    ) : base <= 1_200_000_000 && h.extensionLandPart ? (
-                      // RO2612 r2-transfer-new-06 — L-10 + 증축: 증축 증가분은 보유요건 미달로 전액 과세(엔진), 나머지 주택분은 12억 초과분이 없어 0.
-                      <MixedUseExtensionBelowThresholdFormula
-                        h={h}
-                        note={`${baseLabel} ${fmtPlain(base)} ≤ 12억 → 12억 초과분 없음 — ${MIXED_USE.HIGH_VALUE_FORMULA_HOUSING_ONLY}`}
-                      />
-                    ) : base <= 1_200_000_000 ? (
-                      `${baseLabel} ${fmtPlain(base)} ≤ 12억 → 12억 초과분 없음 — 산식은 주택 부분만 (${MIXED_USE.HIGH_VALUE_FORMULA_HOUSING_ONLY})`
-                    ) : h.laterLandExemptExcluded ? (
-                      // R-c02-03 — 나중에 취득한 부수토지분은 보유요건 미달로 안분하지 않고 전액 과세, 건물분만 안분(엔진 landProratio = 1).
-                      <FLine>
-                        부수토지 양도차익 {fmtPlain(h.landTransferGain - h.nonBusinessTransferredGain)} 전액
-                        {h.nonBusinessTransferredGain > 0 ? ` (비사업용 이전분 ${fmtPlain(h.nonBusinessTransferredGain)} 제외)` : ""}
-                        {" "}+ 건물분 {fmtPlain(h.buildingTransferGain)} ×{" "}
-                        <Frac top={`${baseLabel} ${fmtPlain(base)} - 12억`} bottom={`${baseLabel} ${fmtPlain(base)}`} />
-                      </FLine>
-                    ) : h.extensionLandPart ? (
-                      <MixedUseExtensionProratedFormula h={h} />
-                    ) : h.highValueExcessRuling ? (
-                      // 재산세제과-915(2011.10.27.) 회신 방식 — 엔진 echo를 그대로 읽는다(안분 후 값에서 초과분을 한 번만 뺀다).
-                      <FLine>
-                        기준면적 이내 토지분 [전체 부수토지 양도차익 {fmtPlain(h.highValueExcessRuling.wholeLandGain)} ×{" "}
-                        <Frac
-                          top={`${baseLabel} ${fmtPlain(base)} - 12억`}
-                          bottom={`${baseLabel} ${fmtPlain(base)}`}
-                        />
-                        {" "}= {fmtPlain(h.highValueExcessRuling.wholeLandProrated)} - 비사업용 이전분 {fmtPlain(h.nonBusinessTransferredGain)}
-                        {h.highValueExcessRuling.wholeLandProrated - h.nonBusinessTransferredGain < 0 ? " (음수여서 0)" : ""}
-                        {" "}= {fmtPlain(h.highValueExcessRuling.landTaxableGain)}] + 건물분 {fmtPlain(h.buildingTransferGain)} ×{" "}
-                        <Frac
-                          top={`${baseLabel} ${fmtPlain(base)} - 12억`}
-                          bottom={`${baseLabel} ${fmtPlain(base)}`}
-                        />
-                        {" "}(기획재정부 재산세제과-915, 2011.10.27. 회신 방식)
-                      </FLine>
-                    ) : (
-                      <FLine>
-                        (주택 양도차익 {fmtPlain(h.transferGain)}
-                        {h.nonBusinessTransferredGain > 0
-                          ? ` - 비사업용 이전분 ${fmtPlain(h.nonBusinessTransferredGain)}`
-                          : ""}
-                        ) ×{" "}
-                        <Frac
-                          top={`${baseLabel} ${fmtPlain(base)} - 12억`}
-                          bottom={`${baseLabel} ${fmtPlain(base)}`}
-                        />
-                      </FLine>
-                    )
-                  }
-                />
-              </>
-            );
-          })()
-        )}
+        <MixedUseHousingTaxableRow breakdown={breakdown} bgHousingOn={bgHousingOn} />
         {!bgHousingOn ? null : (() => {
           /**
            * §95② 본문 괄호 — §104⑦ 각 호(다주택 중과) 해당 주택은 장기보유특별공제 배제.
@@ -518,11 +423,15 @@ export function MixedUseCalculationSections({
           // 토지·건물 공제율이 다르면 대표 율(건물 기준) 하나 대신 파트별 표·율과 산식을 적는다(상세명세서·계산 단계와 같은 판정).
           const rates = mixedPartLthdRates(h);
           const app = h.appurtenantLthd;
+          // SR1225-136(D2-V9) — 바꾼 부분(표1)이 있으면 당초 주택분과 따로 적는다
+          const chg = excl || unregistered ? undefined : usageChangeLthdDisplay(h, fmtPct, formData?.transferDate);
           return (
             <Row
               label={
                 excl || unregistered
                   ? "장기보유공제 (배제)"
+                  : chg
+                  ? chg.label
                   : rates
                     ? `장기보유공제 (${mixedPartLthdRateText(rates, fmtPct)})`
                     : `장기보유공제 (표${h.longTermDeductionTable}, ${fmtPct(h.longTermDeductionRate)})`
@@ -530,15 +439,23 @@ export function MixedUseCalculationSections({
               value={`△ ${fmt(h.longTermDeductionAmount)}`}
               formula={
                 unregistered
-                  ? LTHD_EXCLUSION_LABEL.unregistered
+                  ? lthdExclusionLabel("unregistered", formData?.transferDate)
                   : excl
-                  ? `조정대상지역 ${excl.houseCount}주택 중과 대상 주택 — 장기보유특별공제 배제 (소득세법 §95② 본문 괄호·§104⑦)` +
+                  ? `조정대상지역 ${excl.houseCount}주택 중과 대상 주택 — ` +
+                    // SR1225-63 — 2028.1.1. 이후 양도는 §95④ 2호 · 주택분의 공제 이름은 「장기거주 소득공제」
+                    (isLthdExclusionClause4Era(formData?.transferDate)
+                      ? `장기거주 소득공제 배제 (${TRANSFER_AMENDMENT_2027.LTHD_EXCLUSION_SURCHARGE}·§104⑦)`
+                      : "장기보유특별공제 배제 (소득세법 §95② 본문 괄호·§104⑦)") +
                     (excl.fromFallback
                       ? " ※ 다른 보유 주택 목록 미입력 — 「세대 보유 주택 수」로 판정한 근사입니다."
                       : "")
+                  : chg
+                  ? chg.formula
                   : rates
-                    ? `토지분 ${fmtPlain(rates.land.echo.taxableGain)} × ${fmtPct(rates.land.echo.longTermRate)} = ${fmtPlain(rates.land.echo.longTermDeduction)}` +
-                      ` + 건물분 ${fmtPlain(rates.building.echo.taxableGain)} × ${fmtPct(rates.building.echo.longTermRate)} = ${fmtPlain(rates.building.echo.longTermDeduction)}` +
+                    ? (rates.land.echo.rental97Lthd || rates.building.echo.rental97Lthd
+                        ? `토지분 ${mixedPartLthdExpr(rates.land.echo)} + 건물분 ${mixedPartLthdExpr(rates.building.echo)} (조특법 ${rates.land.echo.rental97Lthd?.kind === "additional" || rates.building.echo.rental97Lthd?.kind === "additional" ? "§97의4" : "§97의3"} 특례)`
+                        : `토지분 ${fmtPlain(rates.land.echo.taxableGain)} × ${fmtPct(rates.land.echo.longTermRate)} = ${fmtPlain(rates.land.echo.longTermDeduction)}` +
+                          ` + 건물분 ${fmtPlain(rates.building.echo.taxableGain)} × ${fmtPct(rates.building.echo.longTermRate)} = ${fmtPlain(rates.building.echo.longTermDeduction)}${rates.building.unsold982 ? " (조특법 §98의2①1호 특례)" : rates.land.unsold982 ? " (토지분 조특법 §98의2①1호 특례)" : ""}`) +
                       (app?.table1Applied
                         ? ` — 토지분은 주택보다 먼저 취득해 표1·표2 중 큰 공제율(${app.basis.source === "circular" ? "소득세법 기본통칙 95-0…1" : "과세관청 해석 재산세과-4375(2008.12.24.)"})`
                         : "")
@@ -599,7 +516,7 @@ export function MixedUseCalculationSections({
                   §97: 상가 양도가액 {fmtPlain(a.commercialTransferPrice)} ×{" "}
                   <Frac
                     top={`취득시 상가부분 기준시가 ${fmtPlain(c.acqStandardTotal)}`}
-                    bottom={`양도시 상가부분 기준시가 ${fmtPlain(a.commercialStandardPrice)}`}
+                    bottom={`양도시 상가부분 기준시가${commercialDen.suffix} ${fmtPlain(commercialDen.denominator)}`}
                   />
                 </FLine>
               )
@@ -631,7 +548,7 @@ export function MixedUseCalculationSections({
                   §97: 상가 양도가액 {fmtPlain(a.commercialTransferPrice)} ×{" "}
                   <Frac
                     top={`취득시 상가부분 기준시가 ${fmtPlain(c.acqStandardTotal)}`}
-                    bottom={`양도시 상가부분 기준시가 ${fmtPlain(a.commercialStandardPrice)}`}
+                    bottom={`양도시 상가부분 기준시가${commercialDen.suffix} ${fmtPlain(commercialDen.denominator)}`}
                   />
                 </FLine>
               );
@@ -662,7 +579,7 @@ export function MixedUseCalculationSections({
               ? separatePartGainFormula(sep, "commercialLand", c.landTransferPrice, c.landAcqPrice, c.landAppraisalDed, c.landStdPriceAtAcq)
               : isDeemedAcq
               ? `양도가액 ${fmtPlain(c.landTransferPrice)} - 취득가액 ${fmtPlain(c.landAcqPrice)}`
-              : `양도가액 ${fmtPlain(c.landTransferPrice)} - ${nonDeemedAcqTerm} ${fmtPlain(c.landAcqPrice)} - 개산공제 ${fmtPlain(c.landAppraisalDed)} (취득시 토지 기준시가 ${c.landStdPriceAtAcq != null ? fmtPlain(c.landStdPriceAtAcq) + " " : ""}× 3%)`
+              : `양도가액 ${fmtPlain(c.landTransferPrice)} - ${nonDeemedAcqTerm} ${fmtPlain(c.landAcqPrice)} - 개산공제 ${fmtPlain(c.landAppraisalDed)} (취득시 토지 기준시가 ${c.landStdPriceAtAcq != null ? fmtPlain(c.landStdPriceAtAcq) + " " : ""}× ${formatLumpRate(breakdown.lumpDeductionRate ?? 0.03)})`
           }
         />
         <Row
@@ -678,7 +595,7 @@ export function MixedUseCalculationSections({
               ? c.buildingAppraisalDed > 0
                 ? `양도가액 ${fmtPlain(c.buildingTransferPrice)} - 취득가액 ${fmtPlain(c.buildingAcqPrice)} - 실제 필요경비 ${fmtPlain(c.buildingAppraisalDed)}`
                 : `양도가액 ${fmtPlain(c.buildingTransferPrice)} - 취득가액 ${fmtPlain(c.buildingAcqPrice)}`
-              : `양도가액 ${fmtPlain(c.buildingTransferPrice)} - ${nonDeemedAcqTerm} ${fmtPlain(c.buildingAcqPrice)} - 개산공제 ${fmtPlain(c.buildingAppraisalDed)} (취득시 건물 기준시가 ${c.buildingStdPriceAtAcq != null ? fmtPlain(c.buildingStdPriceAtAcq) + " " : ""}× 3%)`
+              : `양도가액 ${fmtPlain(c.buildingTransferPrice)} - ${nonDeemedAcqTerm} ${fmtPlain(c.buildingAcqPrice)} - 개산공제 ${fmtPlain(c.buildingAppraisalDed)} (취득시 건물 기준시가 ${c.buildingStdPriceAtAcq != null ? fmtPlain(c.buildingStdPriceAtAcq) + " " : ""}× ${formatLumpRate(breakdown.lumpDeductionRate ?? 0.03)})`
           }
         />
         {breakdown.buildingExtras && <MixedBuildingExtrasNote extras={breakdown.buildingExtras} />}
@@ -687,16 +604,20 @@ export function MixedUseCalculationSections({
         {!bgCommercialOn ? (
           bg && <MixedBgNotTransferred side="commercial" />
         ) : c.deemedHouseBy154_3Main && c.limitExcessTaxableLandGain !== undefined ? (
-          <MixedUseLimitExcessRow c={c} laterLandExcluded={h.laterLandExemptExcluded} site={nb?.commercialSite} />
+          <MixedUseLimitExcessRow c={c} laterLandExcluded={h.laterLandExemptExcluded} laterLandCause={h.laterLandExclusionCause} site={nb?.commercialSite} />
         ) : c.deemedHouseBy154_3Main && h.laterLandExemptExcluded ? (
-          // #2141 — 주택으로 본 상가 부분도 나중에 취득한 토지분은 보유요건 미달로 과세(건물분은 비과세). 장특은 보유 미달로 0.
+          // #2141 — 주택으로 본 상가 부분도 나중에 취득한 토지분은 보유·거주요건 미달로 과세(건물분은 비과세). 장특은 보유요건 미달이면 0, 거주요건 미달이면 상가 토지 공제액.
           <Row
             label="주택으로 봄 → 건물분 비과세 · 나중에 취득한 토지분 과세"
             value={fmt(c.incomeAmount)}
             highlight
-            formula={`주택 연면적이 주택 외 연면적보다 커 건물 전부를 주택으로 봅니다(소득세법 시행령 §154③ 본문). 토지는 주택보다 나중에 취득해 보유요건(같은 영 §154①)에 못 미치므로 상가 토지분 양도차익 ${fmtPlain(c.landTransferGain)}${
+            formula={`주택 연면적이 주택 외 연면적보다 커 건물 전부를 주택으로 봅니다(소득세법 시행령 §154③ 본문). 토지는 ${
+              h.laterLandExclusionCause === "residence" ? "주택보다 나중에 조정대상지역에서 취득해 거주요건" : "주택보다 나중에 취득해 보유요건"
+            }(같은 영 §154①)에 못 미치므로 상가 토지분 양도차익 ${fmtPlain(c.landTransferGain)}${
               nb ? "(배율 초과분은 ④ 비사업용토지로 이전)" : ""
-            }을 과세합니다 — 세율은 상가 토지 그대로`}
+            }을 과세합니다${
+              c.longTermDeductionAmount > 0 ? ` · 장기보유특별공제 ${fmtPlain(c.longTermDeductionAmount)} 차감` : ""
+            } — 세율은 상가 토지 그대로`}
           />
         ) : c.deemedHouseBy154_3Main && c.extensionLandGain !== undefined ? (
           <MixedUseExtensionCommercialRow c={c} ext={h.extensionLandPart} commercialNbGain={nb?.commercialLandTransferredGain} />
@@ -728,7 +649,7 @@ export function MixedUseCalculationSections({
                   value={`△ ${fmt(c.longTermDeductionAmount)}`}
                   formula={
                     unregistered
-                      ? LTHD_EXCLUSION_LABEL.unregistered
+                      ? lthdExclusionLabel("unregistered", formData?.transferDate)
                       : rates
                       ? `토지분 ${fmtPlain(rates.land.echo.taxableGain)} × ${fmtPct(rates.land.echo.longTermRate)}${yrs(rates.land.echo.holdingYears)} = ${fmtPlain(rates.land.echo.longTermDeduction)}` +
                         ` + 건물분 ${fmtPlain(rates.building.echo.taxableGain)} × ${fmtPct(rates.building.echo.longTermRate)}${yrs(rates.building.echo.holdingYears)} = ${fmtPlain(rates.building.echo.longTermDeduction)}`
@@ -768,6 +689,7 @@ export function MixedUseCalculationSections({
         open={openSections.total}
         onToggle={() => toggleSection("total")}
       />
+      {footer}
       </PrintSection>
   );
 }

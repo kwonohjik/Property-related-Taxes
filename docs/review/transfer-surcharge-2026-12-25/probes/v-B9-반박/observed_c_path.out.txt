@@ -1,0 +1,14 @@
+data.aggregated.properties.0.multiHouseSurchargeDetail.warnings.0 :: 양도 주택의 양도 당시 기준시가가 입력되지 않아 1억원 이하 중과배제(소득세법 시행령 §167의10①9호) 해당 여부를 판정하지 못했습니다
+data.aggregated.properties.0.multiHouseSurchargeEvaluation.warnings.0 :: 양도 주택의 양도 당시 기준시가가 입력되지 않아 1억원 이하 중과배제(소득세법 시행령 §167의10①9호) 해당 여부를 판정하지 못했습니다
+data.aggregated.properties.1.multiHouseSurchargeDetail.warnings.0 :: 양도 주택의 양도 당시 기준시가가 입력되지 않아 1억원 이하 중과배제(소득세법 시행령 §167의10①9호) 해당 여부를 판정하지 못했습니다
+data.aggregated.properties.1.multiHouseSurchargeEvaluation.warnings.0 :: 양도 주택의 양도 당시 기준시가가 입력되지 않아 1억원 이하 중과배제(소득세법 시행령 §167의10①9호) 해당 여부를 판정하지 못했습니다
+data.aggregated.properties.2.multiHouseSurchargeDetail.warnings.0 :: 양도 주택의 양도 당시 기준시가가 입력되지 않아 1억원 이하 중과배제(소득세법 시행령 §167의10①9호) 해당 여부를 판정하지 못했습니다
+data.aggregated.properties.2.multiHouseSurchargeEvaluation.warnings.0 :: 양도 주택의 양도 당시 기준시가가 입력되지 않아 1억원 이하 중과배제(소득세법 시행령 §167의10①9호) 해당 여부를 판정하지 못했습니다
+data.aggregated.properties.3.multiHouseSurchargeDetail.warnings.0 :: 양도 주택의 양도 당시 기준시가가 입력되지 않아 1억원 이하 중과배제(소득세법 시행령 §167의10①9호) 해당 여부를 판정하지 못했습니다
+data.aggregated.properties.3.multiHouseSurchargeEvaluation.warnings.0 :: 양도 주택의 양도 당시 기준시가가 입력되지 않아 1억원 이하 중과배제(소득세법 시행령 §167의10①9호) 해당 여부를 판정하지 못했습니다
+agg.warnings=[]
+--single
+data.result.steps.0.values.1.label :: 양도시 상가부분 기준시가 합계
+data.result.steps.2.values.0.label :: 취득시 상가부분 기준시가 합계
+data.result.warnings.0 :: 다주택 중과 배제 — 양도 당시 기준시가 98,000,000원(1억 이하) — 2주택 중과배제 (소득세법 시행령 §167의10①9호) · 겸용주택 — 주택 연면적
+data.result.multiHouseSurcharge.exclusionReasons.0.detail :: 양도 당시 기준시가 98,000,000원(1억 이하) — 2주택 중과배제 (소득세법 시행령 §167의10①9호) · 겸용주택 — 주택 연면적이 주택 외 부분보다 

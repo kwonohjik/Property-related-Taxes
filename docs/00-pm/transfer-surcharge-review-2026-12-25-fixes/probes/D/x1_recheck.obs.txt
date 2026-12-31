@@ -1,0 +1,95 @@
+== SR-03
+[단건 1150000000] ⑧=[]
+   mixed n=2 none app=false sus=false cr=- bar=- xr=[tax_special_exemption] +undefined ltd=129455314 tax=114785014 loc=11478501
+   주택분=754098360
+[토지함께 1150000000] ⑧=[]
+   agg tax=114785014 loc=11478501 :: mu-house-land[g237334744 l71200423 r0.35 +undefined - sus- xr:tax_special_exemption] mu-house-bld[g194182971 l58254891 r0.35 +undefined - sus- xr:tax_special_exemption] mu-comm-land[g172607086 l51782125 r0.35 +undefined - sus-] mu-comm-bld[g45875199 l13762559 r0.15 +undefined - sus-] asset-N-2[g0 l0 r0.06 +undefined - sus-]
+[단건 감면 없음 1150000000] ⑧=[]
+   mixed n=2 multi_house_2 app=true sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=269646917 loc=26964691 ref=208481232
+[단건 1400000000] ⑧=[]
+   mixed n=2 multi_house_2 app=true sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=392760057 loc=39276005 ref=303817236
+   주택분=918032786
+[토지함께 1400000000] ⑧=[]
+   agg tax=169484467 loc=16948446 :: mu-house-land[g327498678 l98249603 r0.38 +undefined - sus- xr:tax_special_exemption] mu-house-bld[g267953463 l80386038 r0.35 +undefined - sus- xr:tax_special_exemption] mu-comm-land[g238180857 l71454257 r0.38 +undefined - sus-] mu-comm-bld[g66367002 l19910100 r0.15 +undefined - sus-] asset-N-2[g0 l0 r0.06 +undefined - sus-]
+[단건 감면 없음 1400000000] ⑧=[]
+   mixed n=2 multi_house_2 app=true sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=392760057 loc=39276005 ref=303817236
+[단건 2200000000] ⑧=[]
+   mixed n=2 multi_house_2 app=true sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=796910653 loc=79691065 ref=629279307
+   주택분=1442622950
+[토지함께 2200000000] ⑧=[]
+   agg tax=796910653 loc=79691065 :: mu-house-land[g616023268 l0 r0.62 +0.2 - sus-] mu-house-bld[g504019037 l0 r0.62 +0.2 - sus-] mu-comm-land[g448016922 l134405076 r0.4 +undefined - sus-] mu-comm-bld[g131940773 l39582231 r0.35 +undefined - sus-] asset-N-2[g0 l0 r0.06 +undefined - sus-]
+[단건 감면 없음 2200000000] ⑧=[]
+   mixed n=2 multi_house_2 app=true sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=796910653 loc=79691065 ref=629279307
+
+== SR-04
+[일반주택 1000000000] ⑧=[]
+   single n=2 undefined app=undefined sus=false cr=- bar=- xr=[temporary_two_house] +undefined ltd=0 tax=0 loc=0 비과세
+[겸용 1000000000] ⑧=[]
+   mixed n=2 multi_house_2 app=true sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=203730257 loc=20373025 ref=159712565
+      W:일시적 2주택 비과세 특례(소득세법 시행령 §155①)를 적용하지 않았습니다 — 신규주택의 취득 경위가 일시적 2주택 요건에 맞음 미충족(경위 승계취득한 조합원입
+      W:상가 부수토지(160㎡)가 건축물 바닥면적 기준(상가 몫 160.33㎡ × 배율 = 480.99㎡) 이내라 사업용으로 보았습니다(「지방세법 시행령」 제101조 제
+[겸용+토지 1000000000] ⑧=[]
+   agg tax=30401023 loc=3040102 :: mu-house-land[g0 l0 r0 +undefined - sus- 비과세 xr:temporary_two_house] mu-house-bld[g0 l0 r0 +undefined - sus- 비과세 xr:temporary_two_house] mu-comm-land[g133262824 l26652564 r0.35 +undefined - sus-] mu-comm-bld[g33580117 l6716023 r0.15 +undefined - sus-] asset-N-2[g0 l0 r0.06 +undefined - sus-]
+[일반주택 1800000000] ⑧=[]
+   single n=2 undefined app=undefined sus=false cr=- bar=- xr=[temporary_two_house] +undefined ltd=242666666 tax=51563333 loc=5156333
+[겸용 1800000000] ⑧=[]
+   mixed n=2 multi_house_2 app=true sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=609894165 loc=60989416 ref=481607082
+      W:일시적 2주택 비과세 특례(소득세법 시행령 §155①)를 적용하지 않았습니다 — 신규주택의 취득 경위가 일시적 2주택 요건에 맞음 미충족(경위 승계취득한 조합원입
+      W:상가 부수토지(160㎡)가 건축물 바닥면적 기준(상가 몫 160.33㎡ × 배율 = 480.99㎡) 이내라 사업용으로 보았습니다(「지방세법 시행령」 제101조 제
+[겸용+토지 1800000000] ⑧=[]
+   agg tax=114580888 loc=11458088 :: mu-house-land[g0 l0 r0 +undefined - sus- 비과세 xr:temporary_two_house] mu-house-bld[g0 l0 r0 +undefined - sus- 비과세 xr:temporary_two_house] mu-comm-land[g343098890 l68619778 r0.38 +undefined - sus-] mu-comm-bld[g99153887 l19830777 r0.24 +undefined - sus-] asset-N-2[g0 l0 r0.06 +undefined - sus-]
+
+== SR-05
+[한 장 15/4 n0] ⑧=[]
+   single n=undefined undefined app=undefined sus=false cr=- bar=- xr=[] +undefined ltd=52800000 tax=42646000 loc=4264600
+[정착 빈칸 n0] ⑧=[]
+   agg tax=36885000 loc=3688500 :: primary[g0 l0 r0 +undefined - sus- 비과세] asset-L[g200000000 l48000000 r0.38 +undefined - sus-]
+      W:
+[정착 80 n0] ⑧=[]
+   agg tax=42646000 loc=4264600 :: primary[g900000000 l43200000 r0.35 +undefined - sus-] asset-L[g200000000 l9600000 r0.15 +undefined - sus-]
+[한 장 15/4 n1] ⑧=[]
+   single n=2 multi_house_2 app=undefined sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=647435000 loc=64743500 ref=482810000
+[정착 빈칸 n1] ⑧=[]
+   agg tax=558330000 loc=55833000 :: primary[g900000000 l0 r0.62 +0.2 - sus-] asset-L[g200000000 l48000000 r0.38 +undefined - sus-]
+[정착 80 n1] ⑧=[]
+   agg tax=647435000 loc=64743500 :: primary[g900000000 l0 r0.62 +0.2 - sus-] asset-L[g200000000 l0 r0.58 +0.2 - sus-]
+[한 장 15/4 n2] ⑧=[]
+   single n=3 multi_house_3plus app=undefined sus=false cr=- bar=- xr=[] +0.3 ltd=0 tax=757185000 loc=75718500 ref=537685000
+[정착 빈칸 n2] ⑧=[]
+   agg tax=648080000 loc=64808000 :: primary[g900000000 l0 r0.72 +0.3 - sus-] asset-L[g200000000 l48000000 r0.38 +undefined - sus-]
+[정착 80 n2] ⑧=[]
+   agg tax=757185000 loc=75718500 :: primary[g900000000 l0 r0.72 +0.3 - sus-] asset-L[g200000000 l0 r0.68 +0.3 - sus-]
+
+== SR-136
+[1주택 전부 상가 → 2026-03-02] ⑧=[]
+   mixed n=undefined undefined app=undefined sus=undefined cr=- bar=- xr=[] +undefined ltd=0 tax=0 loc=0 비과세
+      W:주택 연면적(200㎡)이 주택 외 연면적(100㎡)보다 커 건물 전부를 주택으로 봅니다(소득세법 시행령 §154③ 본문) — 전체 실지거래가액이 고가주택 기준 이하라 상가 부분까지 1세대1주택 비과세입니다(§156②
+   body.partialUsageChange={"direction":"commercial_to_house","usageChangeDate":"2026-03-02"}
+[대조: 1세대 아님] ⑧=[]
+   mixed n=undefined undefined app=undefined sus=undefined cr=- bar=- xr=[] +undefined ltd=84861814 tax=80054521 loc=8005452
+[대조: buildingAcquisitionDate를 용도변경일로(결론만)] ⑧=[]
+   mixed n=undefined undefined app=undefined sus=undefined cr=- bar=- xr=[] +undefined ltd=46673998 tax=210507909 loc=21050790
+      W:건물 보유기간 0년 6개월 · 거주기간 1년 미만 · 취득 당시 조정대상지역 미해당 — 1세대1주택 비과세 요건(보유 2년, 조정대상지역 취득 시 거주 2년, 소득세법 시행령 §154①) 미충족으로 주택분도 과세됩니
+      W:상가 부수토지(160㎡)가 건축물 바닥면적 기준(상가 몫 160.33㎡ × 배율 = 480.99㎡) 이내라 사업용으로 보았습니다(「지방세법 시행령」 제101조 제1항 제2호·제2항). 겸용 건물의 상가 몫 바닥면적은
+[용도변경 2023-03-02(2년 경과 · 회귀)] ⑧=[]
+   mixed n=undefined undefined app=undefined sus=undefined cr=- bar=- xr=[] +undefined ltd=0 tax=0 loc=0 비과세
+[용도변경일 빈칸] ⑧=[]
+   mixed n=undefined undefined app=undefined sus=undefined cr=- bar=- xr=[] +undefined ltd=0 tax=0 loc=0 비과세
+
+== SR-140
+[토지만 본인 n0] ⑧=[]
+   single n=undefined undefined app=undefined sus=false cr=- bar=- xr=[] +undefined ltd=0 tax=0 loc=0 비과세
+      W:
+   body land/bld price=900000000/undefined std=600000000/200000000 split={"deemedUnclear":true,"declared":{"land":900000000,"building":0},"apportioned":{"land":675000000,"building":225000000},"basisKind":"std_price","applied":{"land":675000000,"building":225000000},"landDeviationBp":3333,"buildingDeviationBp":10000,"landOver":true, gain=0
+[대조: 일반 주택 9/3.5 n0] ⑧=[]
+   single n=undefined undefined app=undefined sus=false cr=- bar=- xr=[] +undefined ltd=0 tax=0 loc=0 비과세
+[대조: 일반 토지 9/3.5 n0] ⑧=[]
+   single n=undefined undefined app=undefined sus=false cr=- bar=- xr=[] +undefined ltd=132000000 tax=140260000 loc=14026000
+[토지만 본인 n1] ⑧=[]
+   single n=2 multi_house_2 app=undefined sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=167560000 loc=16756000 ref=119185000
+      W:일시적 2주택 비과세 특례(소득세법 시행령 §155①)를 적용하지 않았습니다 — 신규주택 취득일부터 3년 이내 종전주택 양도 미충족(신규주택 취득일 2016-03-01, 처분기한 
+   body land/bld price=900000000/undefined std=600000000/200000000 split={"deemedUnclear":true,"declared":{"land":900000000,"building":0},"apportioned":{"land":675000000,"building":225000000},"basisKind":"std_price","applied":{"land":675000000,"building":225000000},"landDeviationBp":3333,"buildingDeviationBp":10000,"landOver":true, gain=325000000
+[대조: 일반 주택 9/3.5 n1] ⑧=[]
+   single n=2 multi_house_2 app=undefined sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=303510000 loc=30351000 ref=221385000
+[대조: 일반 토지 9/3.5 n1] ⑧=[]
+   single n=undefined undefined app=undefined sus=false cr=- bar=- xr=[] +undefined ltd=132000000 tax=140260000 loc=14026000

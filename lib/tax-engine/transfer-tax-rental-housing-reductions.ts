@@ -6,7 +6,7 @@
 import { TRANSFER_RENTAL_HOUSING } from "./legal-codes/transfer";
 import type { TransferTaxInput, CalculationStep } from "./types/transfer.types";
 import { calcReductions } from "./transfer-tax-rate-calc";
-import { expropriationAcquisitionDate } from "./public-expropriation-reduction";
+import { reductionAcquisitionDatesOf } from "./public-expropriation-reduction";
 import { applyReductionStatutoryCap } from "./transfer-tax-reduction-cap";
 import { resolveTaxCreditRuralSurtax } from "./transfer-tax-rural-surtax";
 import { ALL_INCOME_DEDUCTION_IDS } from "./transfer-reductions/income-deduction-router";
@@ -121,7 +121,7 @@ export function applyRentalHousingReductions(args: {
     effectiveInput.assetContractDate,
     effectiveInput.isUnregistered,
     undefined, // 5B 파트별 판정 — 이 경로는 범위 밖
-    expropriationAcquisitionDate(effectiveInput), // §77⑨·§77의3③ — 상속 = 피상속인 취득일
+    reductionAcquisitionDatesOf(effectiveInput), // §77⑨·§77의3③ — 상속 = 피상속인 · 이월과세 적용 = 증여자 취득일(§77만)
     effectiveInput.nonHeirBequest, // 수유자 — §69 피상속인 경작기간 미합산 · §77 불성립 고지
     /**
      * §97의5 — 감면은 임대**주택**의 「임대기간 중 발생한 양도소득」에 한정된다. `totalTaxableIncome`에는

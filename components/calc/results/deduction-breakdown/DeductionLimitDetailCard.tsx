@@ -122,7 +122,11 @@ function DeductionLimitContent({
             />
           )}
           <DetailRow
-            label="사전증여 순 차감액"
+            label={
+              detail.priorGiftSkippedByProviso
+                ? "사전증여 순 차감액 — 과세가액이 5억원 이하라 빼지 않습니다 (§24 단서)"
+                : "사전증여 순 차감액"
+            }
             value={`− ${formatKRW(detail.netPriorGiftDeducted)}`}
             indent
             muted

@@ -187,7 +187,7 @@ export function ContributionFields({ form, set }: Props) {
 
       {/* 상장 단서 — 신주수 직후(공모 제외가 그 신주수에 걸린다). UI 순서 = 로직 순서 */}
       <ToggleCard
-        lawLinks="상증법"
+        lawLinks="상증령"
         tone="emerald"
         checked={form.conIsListed}
         onCheckedChange={(v) => set({ conIsListed: v })}

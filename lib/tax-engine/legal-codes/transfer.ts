@@ -18,6 +18,7 @@ export * from "./transfer-one-house";
 export * from "./transfer-inventory-house";
 export * from "./transfer-gift-resale-101";
 export * from "./related-party-price";
+export * from "./buyer-paid-tax";
 import { ONE_HOUSEHOLD_DEF_CITATION } from "./transfer-house";
 
 // ============================================================
@@ -352,6 +353,10 @@ export const TRANSFER = {
    * 법제처 조회 2026-11-10 · 리뷰 후속 R 3항). 2013.8.27. 개정이 증권시장 정의를 §5①로 신설하며 종전 §5①을 §5②로 옮겼다. 산식은 같다.
    */
   RURAL_SURTAX_DEDUCTION_BEFORE_2013_08_27: "농어촌특별세법 §5①1호·③, 농어촌특별세법 시행령 §5①",
+
+  // ── 양도가액 ──
+  /** 소득세법 §96 ① — 양도가액은 양도 당시 양도자와 양수자 간의 실지거래가액에 따른다 */
+  TRANSFER_PRICE:                "소득세법 §96 ①",
 
   // ── 일괄양도 안분 ──
   /** 소득세법 시행령 §166 ⑥ — 한 계약으로 토지·건물 등 여러 자산을 일괄 양도시 기준시가 비율 안분 */

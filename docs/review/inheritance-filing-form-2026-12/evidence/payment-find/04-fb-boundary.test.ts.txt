@@ -1,0 +1,58 @@
+import { describe, it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { calc, base, land, CHILD, n } from "./lib";
+import { calcInstallmentSplit } from "@/lib/tax-engine/credits/installment-split";
+import { calcInstallmentSchedule } from "@/lib/tax-engine/credits/installment-schedule";
+import { inheritancePayableBaseTax, inheritanceSplitPaymentFilingAmount } from "@/lib/calc/inheritance-split-payment";
+import { validateInheritanceSplitPaymentLimit } from "@/lib/calc/inheritance-validate";
+import { getInheritanceFilingDueDates, displayDueDate } from "@/lib/calc/inheritance-gift-filing-deadline";
+import { parseISO } from "@/lib/tax-engine/utc-date";
+const D = "2026-03-05";
+const heirs = [CHILD];
+const al = (v: number) => [{ heirId: "c", amount: v }];
+const unl = (v: number) => ({
+  id: "u", category: "unlisted_stock", name: "가업주식", heirAllocations: al(v), isFamilyBusinessAsset: true, familyBusinessCategory: "corporate_stock",
+  unlistedStockData: { totalShares: 100_000, ownedShares: 100_000, weightedNetIncome: v * 0.1, netAssetValue: v, capitalizationRate: 0.1 },
+});
+const gift = (amt: number) => ({ giftDate: "2020-05-01", isHeir: true, beneficiaryType: "heir", doneeId: "c", doneeRelation: "lineal_descendant", giftAmount: amt, giftTaxPaid: 1.5e9, giftTaxBase: amt - 5e7, propertyCategory: "real_estate_land" });
+describe("probe fb/boundary", () => {
+  it("분납 경계", () => {
+    for (const v of [10_000_000, 10_000_001, 19_999_999, 20_000_000, 20_000_001, 20_000_002, 20_000_003]) {
+      const r = calcInstallmentSplit({ payableTax: v, applyInstallmentSplit: true });
+      console.log(n(v), "eligible", r.eligible, "2차", n(r.secondPayment), "1차", n(r.firstPayment), "합", r.firstPayment + r.secondPayment === v);
+    }
+    for (const a of ["", "0", "1"]) console.log("희망액", JSON.stringify(a), "㊹", n(inheritanceSplitPaymentFilingAmount(812_860_000, { installmentEnabled: false, splitPaymentEnabled: true, splitPaymentAmount: a })), "⑧", validateInheritanceSplitPaymentLimit({ finalTax: 812_860_000 } as never, { installmentEnabled: false, splitPaymentEnabled: true, splitPaymentAmount: a }));
+  });
+  it("기한", () => {
+    for (const d of ["2026-03-05", "2026-02-10", "2025-08-20", "2025-06-15", "2024-02-29", "2024-08-05", "2008-12-20", "2000-06-10", "2023-12-01"])
+      for (const t of ["resident", "non_resident"] as const) { const x = getInheritanceFilingDueDates(d, t); console.log(d, t, x.filing, "→", x.installment, "|", displayDueDate(x.filing), "|", x.installment ? displayDueDate(x.installment) : ""); }
+  });
+  it("가업 연부연납 안분", async () => {
+    const items = [unl(5e10), land("t", 1e10)];
+    for (const [t, g] of [["사전증여 없음", []], ["사전증여 40억", [gift(4e9)]]] as const) {
+      try {
+        const r = await calc(base({ estateItems: items, heirs, preGiftsWithin10Years: g, deductionInput: { heirs, deathDate: D, familyBusinessValue: 5e10, familyBusinessYears: 10 } }));
+        const det = r.deductionDetail as unknown as Record<string, unknown>;
+        const fbv = (det.familyBusinessDetail as { finalValue?: number } | undefined)?.finalValue ?? 0;
+        const ded = Number(det.familyBusinessDeduction ?? 0);
+        const T = inheritancePayableBaseTax(r);
+        const run = (gross: number, mode: "straight20" | "grace10") => calcInstallmentSchedule({ finalTax: T, eventDate: parseISO(D), filingDeadline: parseISO("2026-09-30"), requestedYears: 10, today: parseISO("2026-12-25"),
+          familyBusiness: { familyBusinessValue: fbv, familyBusinessDeduction: ded, grossEstateValue: gross, mode } });
+        console.log(`\n[${t}] 결정세액 ${n(T)} gross ${n(r.grossEstateValue)} 증여 ${n(r.priorGiftAggregated)} fbValue ${n(fbv)} 공제 ${n(ded)}`);
+        for (const mode of ["straight20", "grace10"] as const) for (const [l, gross] of [["현행", r.grossEstateValue], ["증여포함", r.grossEstateValue + r.priorGiftAggregated]] as const) {
+          const s = run(gross, mode);
+          const fb = s.rows.filter((x) => x.segment === "family_business").reduce((a, x) => a + x.principal, 0);
+          console.log(`  ${mode} ${l}: 가업분 ${n(fb)} 일반분 ${n(T - fb)} 즉납 ${n(s.totalPrincipal - s.deferredTotal)} 가산금 ${n(s.totalSurcharge)}`);
+        }
+      } catch (e) { console.log(t, "ERR", (e as Error).message); }
+    }
+    // 가업상속공제가 전액(공제 = 가액)인 흔한 경우
+    const s = calcInstallmentSchedule({ finalTax: 1e9, eventDate: parseISO(D), filingDeadline: parseISO("2026-09-30"), requestedYears: 5, today: parseISO("2026-12-25"),
+      familyBusiness: { familyBusinessValue: 2e9, familyBusinessDeduction: 2e9, grossEstateValue: 5e9, mode: "straight20" } });
+    console.log("\n전액공제 notes:", s.notes[0], "| 분모 =", n(5e9 - 2e9));
+  });
+});

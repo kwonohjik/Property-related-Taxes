@@ -1,5 +1,5 @@
 /**
- * ANCHOR-CORP-1~5 — 영리법인 사전증여 합산 + §3의2② 면제 회귀 보호.
+ * ANCHOR-CORP-1~5 — 영리법인 사전증여 합산 + §3의2① 면제 회귀 보호.
  *
  * 계획서: docs/00-pm/inheritance-corporate-prior-gift-ui.plan.md §5
  * 디자인: docs/02-design/features/inheritance-corporate-prior-gift-ui.ui.design.md §1
@@ -52,7 +52,7 @@ function buildInput(overrides: Partial<InheritanceTaxInput> = {}): InheritanceTa
   };
 }
 
-describe("ANCHOR-CORP — 영리법인 사전증여 합산 + §3의2② 면제", () => {
+describe("ANCHOR-CORP — 영리법인 사전증여 합산 + §3의2① 면제", () => {
   it("ANCHOR-CORP-1: 4년 전 영리법인 5억 증여 → 과세가액 가산 + 면제 발동", () => {
     const corpGift: PriorGift = {
       giftDate: "2022-05-21",
@@ -80,7 +80,7 @@ describe("ANCHOR-CORP — 영리법인 사전증여 합산 + §3의2② 면제",
     const result = calcInheritanceTax(buildInput({ preGiftsWithin10Years: [corpGift] }));
     // §13①2호 5년 도과 — priorGiftAggregated 합산 제외
     expect(result.priorGiftAggregated).toBe(0);
-    // STEP 10 cutoff 통합 (commit TBD) — 도과 영리법인은 §3의2② 면제도 미발동
+    // STEP 10 cutoff 통합 (commit TBD) — 도과 영리법인은 §3의2① 면제도 미발동
     expect(result.corporateExemption?.amount ?? 0).toBe(0);
   });
 
@@ -197,7 +197,7 @@ describe("ANCHOR-CORP — 영리법인 사전증여 합산 + §3의2② 면제",
     ).toBe(false);
   });
 
-  it("ANCHOR-CORP-CUTOFF-4: 5년 도과 영리법인 — §3의2② 면제 발동 차단", () => {
+  it("ANCHOR-CORP-CUTOFF-4: 5년 도과 영리법인 — §3의2① 면제 발동 차단", () => {
     const corpGiftOverdue: PriorGift = {
       giftDate: "2020-05-20", // 5년 + 1일 도과
       giftAmount: 500_000_000,
@@ -228,7 +228,7 @@ describe("ANCHOR-CORP — 영리법인 사전증여 합산 + §3의2② 면제",
       corporateGiftComputedTax: 80_000_000,
       doneeId: "donee1",
     });
-    expect(err).toContain("isHeir=false여야 합니다");
+    expect(err).toContain("영리법인은 상속인이 아닌 수증자입니다");
   });
 
   it("ANCHOR-CORP-V2: corporate + giftTaxPaid>0 차단 (§4의2③ 비과세)", () => {
@@ -241,7 +241,7 @@ describe("ANCHOR-CORP — 영리법인 사전증여 합산 + §3의2② 면제",
       corporateGiftComputedTax: 80_000_000,
       doneeId: "donee1",
     });
-    expect(err).toContain("giftTaxPaid는 0이어야 합니다");
+    expect(err).toContain("기납부 증여세는 0원이어야 합니다");
   });
 
   it("ANCHOR-CORP-V3: corporate + 산출세액=0 차단 (기존 정책)", () => {
@@ -254,7 +254,7 @@ describe("ANCHOR-CORP — 영리법인 사전증여 합산 + §3의2② 면제",
       corporateGiftComputedTax: 0,
       doneeId: "donee1",
     });
-    expect(err).toContain("corporateGiftComputedTax");
+    expect(err).toContain("「⑩a 상속인외 증여세 산출세액」을 입력하세요");
   });
 
   it("ANCHOR-CORP-V4: 자연인 사전증여 — validate 통과 (회귀 보호)", () => {
@@ -268,7 +268,7 @@ describe("ANCHOR-CORP — 영리법인 사전증여 합산 + §3의2② 면제",
     expect(err).toBeNull();
   });
 
-  it("ANCHOR-CORP-6: 자연인 + 영리법인 혼합 (C7) — §28 공제와 §3의2② 면제 동시 발동", () => {
+  it("ANCHOR-CORP-6: 자연인 + 영리법인 혼합 (C7) — §28 공제와 §3의2① 면제 동시 발동", () => {
     const priorGifts: PriorGift[] = [
       {
         giftDate: "2022-05-21",
@@ -386,7 +386,7 @@ describe("ANCHOR-CORP-10A — 영리법인 배부 표 ⑩a 단일 진실 (이미
 //   → API 직접 호출 / 비로그인 경로에서 corporate 필수요건 우회 가능 (silent 과대 과세)
 // 수정 후: checkCorporateGiftRule 단일 헬퍼로 ⑧/⑨ 동일 차단
 //
-// 법령 근거: §13①2호(상속인 아닌 자) · §4의2③(법인세 부과 시 증여세 미부과) · §3의2②(면제 한도)
+// 법령 근거: §13①2호(상속인 아닌 자) · §4의2③(법인세 부과 시 증여세 미부과) · §3의2①(면제 한도)
 // ============================================================
 
 describe("ANCHOR-ZOD-CORP — priorGiftSchema superRefine (H-4)", () => {
@@ -405,7 +405,7 @@ describe("ANCHOR-ZOD-CORP — priorGiftSchema superRefine (H-4)", () => {
     expect(result.success).toBe(false);
     if (!result.success) {
       const msgs = result.error.issues.map((i) => i.message).join(" ");
-      expect(msgs).toContain("corporateGiftComputedTax");
+      expect(msgs).toContain("「⑩a 상속인외 증여세 산출세액」을 입력하세요");
     }
   });
 
@@ -422,7 +422,7 @@ describe("ANCHOR-ZOD-CORP — priorGiftSchema superRefine (H-4)", () => {
     expect(result.success).toBe(false);
     if (!result.success) {
       const msgs = result.error.issues.map((i) => i.message).join(" ");
-      expect(msgs).toContain("isHeir=false여야 합니다");
+      expect(msgs).toContain("영리법인은 상속인이 아닌 수증자입니다");
     }
   });
 
@@ -439,11 +439,11 @@ describe("ANCHOR-ZOD-CORP — priorGiftSchema superRefine (H-4)", () => {
     expect(result.success).toBe(false);
     if (!result.success) {
       const msgs = result.error.issues.map((i) => i.message).join(" ");
-      expect(msgs).toContain("giftTaxPaid는 0이어야 합니다");
+      expect(msgs).toContain("기납부 증여세는 0원이어야 합니다");
     }
   });
 
-  it("ZOD-CORP-4: corporate + doneeId 없음 → success=false (§3의2② 면제 배부)", () => {
+  it("ZOD-CORP-4: corporate + doneeId 없음 → success=false (§3의2① 면제 배부)", () => {
     const result = priorGiftSchema.safeParse({
       giftDate: "2022-01-01",
       isHeir: false,
@@ -456,7 +456,7 @@ describe("ANCHOR-ZOD-CORP — priorGiftSchema superRefine (H-4)", () => {
     expect(result.success).toBe(false);
     if (!result.success) {
       const msgs = result.error.issues.map((i) => i.message).join(" ");
-      expect(msgs).toContain("doneeId");
+      expect(msgs).toContain("수증자를 선택하세요");
     }
   });
 
@@ -508,7 +508,7 @@ describe("ANCHOR-ZOD-CORP — priorGiftSchema superRefine (H-4)", () => {
     // client validate(⑧)
     const clientErr = validatePriorGift(badGift);
     expect(clientErr).not.toBeNull();
-    expect(clientErr).toContain("corporateGiftComputedTax");
+    expect(clientErr).toContain("「⑩a 상속인외 증여세 산출세액」을 입력하세요");
 
     // Zod superRefine(⑨)
     const zodResult = priorGiftSchema.safeParse(badGift);
@@ -516,7 +516,7 @@ describe("ANCHOR-ZOD-CORP — priorGiftSchema superRefine (H-4)", () => {
     if (!zodResult.success) {
       const zodMsg = zodResult.error.issues.map((i) => i.message).join(" ");
       // 동일 메시지 패턴으로 거부
-      expect(zodMsg).toContain("corporateGiftComputedTax");
+      expect(zodMsg).toContain("「⑩a 상속인외 증여세 산출세액」을 입력하세요");
     }
   });
 });

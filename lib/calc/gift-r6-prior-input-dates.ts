@@ -9,13 +9,15 @@ import type { GiftDonorRelation } from "@/lib/tax-engine/types/inheritance-gift.
 import type { PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 export interface R6PriorInputDates {
-  /** 「그 회차 납부세액공제」 칸을 여는 합산 회차 증여일 */
+  /** 「그 회차 납부세액공제」 칸을 여는 증여일 — 겹쳐 쌓이지 않는 합산의 합산 회차 · 뒤 회차가 1천만원 미달로 합산하지 않은 앞 회차 */
   roundCreditDates: string[];
   /**
    * 「그 회차 증여세 과세가액」 칸을 여는 증여일 — 가장 최근 회차(§47② 임계를 입력 행만으로 정할 수 없을 때 — 값이 있어도 판정에 쓰이므로
-   * 계속 연다)·역산 공제가 한도보다 작은 탈락 회차. 판정 순서대로(가장 최근 회차 먼저)
+   * 계속 연다)·만료 회차 대신 쓰는 회차·더 이른 탈락 회차를 합산했는지 정할 수 없는 탈락 회차·역산 공제가 한도보다 작은 탈락 회차. 판정 순서대로(가장 최근 회차 먼저)
    */
   taxableValueDates: string[];
+  /** 지금 문구가 고치라고 하는 「그 회차 증여세 과세가액」 회차 — 오류 칸 이동용(엔진 `undecidedRoundDates` 첫 회차) */
+  unresolvedValueDate?: string;
 }
 
 export function r6PriorInputDates(
@@ -27,7 +29,10 @@ export function r6PriorInputDates(
   const agg = aggregatePriorGiftsForGift([...priorGifts], giftDate, donor);
   const droppedDate = droppedRoundTaxableValueCheck(giftDate, donor, priorGifts)?.droppedDate;
   return {
-    roundCreditDates: agg.nestedChainRoundDates ?? [],
-    taxableValueDates: [agg.roundThresholdValueDate, droppedDate].filter((d): d is string => d !== undefined),
+    roundCreditDates: [...new Set([...(agg.nestedChainRoundDates ?? []), ...(agg.separateRoundCreditDates ?? [])])],
+    taxableValueDates: [
+      ...new Set([agg.roundThresholdValueDate, ...(agg.extraThresholdValueDates ?? []), droppedDate].filter((d): d is string => d !== undefined)),
+    ],
+    ...(agg.undecidedRoundDates ? { unresolvedValueDate: agg.undecidedRoundDates[0] } : {}),
   };
 }

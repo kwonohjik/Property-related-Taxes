@@ -1,0 +1,32 @@
+/** 겸용 · 매수자 부담 · 판정 메뉴 시뮬레이션 · 다건 요약 카드 표시 */
+import { writeFileSync } from "node:fs";
+import { cleanup, render } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => { const a = await o<typeof import("@/lib/db/tax-rates")>(); return { ...a, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => a.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { form, single, multi, type J } from "./__probe_N2_harness";
+import { MultiTransferTaxSummaryCard } from "@/components/calc/results/MultiTransferTaxSummaryCard";
+import { MultiTransferTaxResultView } from "@/components/calc/results/MultiTransferTaxResultView";
+afterEach(cleanup);
+const out: string[] = [];
+const grab = (t: string) => [...t.matchAll(/.{0,60}(지방소득세|지방세).{0,90}/g)].map((m) => m[0]);
+describe("N2-06", () => {
+  it("매수자 부담 × 완화", async () => {
+    for (const a of ["yes", "no"]) {
+      const f = form([{ surchargeReliefHouse: a, buyerPaysTransferTax: true, buyerPaidTaxScope: "with_surtaxes" }], { buyerPaysTransferTax: true, buyerPaidTaxScope: "with_surtaxes" });
+      try { const d = await single(f); const r = d.result; out.push(`매수자 부담 ${a}: 국세 ${r.determinedTax} 지방 ${r.localIncomeTax} echo ${JSON.stringify(Object.fromEntries(Object.entries({ ...r, ...d }).filter(([k]) => /buyerPaid/i.test(k)))).slice(0, 700)}`); } catch (e) { out.push(`매수자 부담 ${a}: ${String(e).slice(0, 300)}`); }
+    }
+  });
+  it("다건 결과 화면 표시", async () => {
+    const fs = [form([{ surchargeReliefHouse: "yes" }]), form([{ surchargeReliefHouse: "yes", actualSalePrice: "700000000" }], { contractTotalPrice: "700000000" })];
+    const m: J = await multi(2027, fs);
+    const properties = fs.map((f, i) => ({ propertyId: `p${i + 1}`, propertyLabel: `p${i + 1}`, form: f }));
+    out.push(`다건 국세 ${m.determinedTax} 지방 ${m.localIncomeTax} detail ${JSON.stringify(m.localIncomeTaxDetail)}`);
+    const V = MultiTransferTaxResultView as unknown as (p: J) => J; const C = MultiTransferTaxSummaryCard as unknown as (p: J) => J;
+    try { const { container } = render(<V result={m} properties={properties} taxYear={2027} />); out.push("VIEW " + grab(container.textContent ?? "").join("\n  ")); } catch (e) { out.push("VIEW ERR " + String(e).slice(0, 300)); }
+    cleanup();
+    try { const { container } = render(<C result={m} properties={properties} taxYear={2027} />); out.push("CARD " + grab(container.textContent ?? "").join("\n  ")); } catch (e) { out.push("CARD ERR " + String(e).slice(0, 300)); }
+    writeFileSync("<scratchpad>/N2_06.txt", out.join("\n"));
+    expect(1).toBe(1);
+  }, 60000);
+});

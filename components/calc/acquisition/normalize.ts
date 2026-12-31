@@ -26,6 +26,12 @@ export interface LegacyFormState {
   acquisitionCause?: string;
   acquiredBy?: string;
   isNonprofitBusinessOperator?: boolean;
+  isMergerOrDivision?: boolean;
+  nonRealtyKind?: string;
+  vehiclePriceException?: string;
+  inheritedVehicleExempt?: string;
+  vehicleDeregistrationDate?: string;
+  hasOverseasHeir?: boolean;
   reportedPrice?: string;
   marketValue?: string;
   standardValue?: string;
@@ -112,6 +118,12 @@ export function normalizeAcquisitionForm(
     isNonprofitBusinessOperator: typeof legacy.isNonprofitBusinessOperator === "boolean"
       ? legacy.isNonprofitBusinessOperator
       : INITIAL_FORM.isNonprofitBusinessOperator,
+    isMergerOrDivision: typeof legacy.isMergerOrDivision === "boolean" ? legacy.isMergerOrDivision : INITIAL_FORM.isMergerOrDivision,
+    nonRealtyKind: typeof legacy.nonRealtyKind === "string" ? legacy.nonRealtyKind : INITIAL_FORM.nonRealtyKind,
+    vehiclePriceException: typeof legacy.vehiclePriceException === "string" ? legacy.vehiclePriceException : INITIAL_FORM.vehiclePriceException,
+    inheritedVehicleExempt: typeof legacy.inheritedVehicleExempt === "string" ? legacy.inheritedVehicleExempt : INITIAL_FORM.inheritedVehicleExempt,
+    vehicleDeregistrationDate: typeof legacy.vehicleDeregistrationDate === "string" ? legacy.vehicleDeregistrationDate : INITIAL_FORM.vehicleDeregistrationDate,
+    hasOverseasHeir: typeof legacy.hasOverseasHeir === "boolean" ? legacy.hasOverseasHeir : INITIAL_FORM.hasOverseasHeir,
     reportedPrice: (legacy.reportedPrice as string) ?? INITIAL_FORM.reportedPrice,
     marketValue: (legacy.marketValue as string) ?? INITIAL_FORM.marketValue,
     standardValue: (legacy.standardValue as string) ?? INITIAL_FORM.standardValue,
@@ -183,9 +195,14 @@ export function normalizeAcquisitionForm(
       : INITIAL_FORM.isMetropolitanRegion,
 
     giftorRelation: (legacy.giftorRelation as string) ?? INITIAL_FORM.giftorRelation,
+    giftDebtRepaymentProven: legacy.giftDebtRepaymentProven === true,
     giftorIs1HHHolder: typeof legacy.giftorIs1HHHolder === "boolean"
       ? (legacy.giftorIs1HHHolder as boolean)
       : INITIAL_FORM.giftorIs1HHHolder,
+    saleSellerRelation: (legacy.saleSellerRelation as string) ?? INITIAL_FORM.saleSellerRelation,
+    saleProvenPayment: (legacy.saleProvenPayment as string) ?? INITIAL_FORM.saleProvenPayment,
+    isHouseLandOnly: legacy.isHouseLandOnly === true,
+    isHouseLandBuildingOwner: legacy.isHouseLandBuildingOwner === true,
 
     contractDateBeforeRegulation: typeof legacy.contractDateBeforeRegulation === "boolean"
       ? (legacy.contractDateBeforeRegulation as boolean)

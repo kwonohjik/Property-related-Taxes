@@ -14,12 +14,13 @@ import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { cn } from "@/lib/utils";
 import { reductionTypeLabelOf } from "@/lib/tax-engine/transfer-reduction-type-labels";
 import { reductionEligibleIncome } from "./transfer/reduction-eligible-income";
+import { reductionPartWiseOf } from "@/lib/tax-engine/reduction-part-wise";
 import { RATED_REDUCIBLE_INCOME_LABEL } from "./transfer/reduction-eligible-income";
 import type { AggregateTransferResult } from "@/lib/tax-engine/transfer-tax-aggregate";
 import type { PropertyItem } from "@/lib/stores/multi-transfer-tax-store";
 import { MultiTransferTaxSummaryCard } from "./MultiTransferTaxSummaryCard";
 import { CalculationWarningsCard } from "./shared/CalculationWarningsCard";
-import { mergeGbExcessConfirmNotices } from "@/lib/tax-engine/nbl-confirm-notices";
+import { transferResultWarnings } from "@/lib/calc/transfer-result-warnings";
 import { buildAggregateMeta } from "./transfer/build-aggregate-meta";
 import { MultiTransferFilingFormSection } from "@/components/calc/results/transfer/MultiTransferFilingFormSection";
 import { DetailedCalculationStatementCard } from "@/components/calc/results/transfer/DetailedCalculationStatementCard";
@@ -29,7 +30,9 @@ import { aggregateToFilingResult } from "@/components/calc/results/BundledAlloca
 import { OneHouseJudgmentProvenanceLine } from "@/components/calc/results/transfer/OneHouseJudgmentProvenanceLine";
 import { SameDayOrderLine } from "@/components/calc/results/transfer/SameDayOrderLine";
 import { RegulatedAreaAssumptionLine } from "@/components/calc/results/transfer/RegulatedAreaAssumptionLine";
+import { FiledFrom2027AnswerLine } from "@/components/calc/results/transfer/FiledFrom2027AnswerLine";
 import { regulatedAssumptionPdfGroups } from "@/lib/calc/regulated-area-assumption-text";
+import { filedFrom2027PdfNotes } from "@/lib/calc/surcharge-relief-scope";
 import { hasJudgmentProvenance } from "@/lib/calc/one-house-judgment-provenance";
 import { FalseContractPriceNoticeForItems } from "@/components/calc/results/shared/FalseContractPriceNotice";
 import { PrintSelectionPanel } from "@/components/calc/results/PrintSelectionPanel";
@@ -45,6 +48,7 @@ import {
 import { MultiGbAssetGroup } from "@/components/calc/results/MultiGbAssetGroup";
 import { groupMultiResultRows } from "@/components/calc/results/transfer/multi-result-groups";
 import { multiFormPropertyIdOf } from "@/components/calc/results/transfer/multi-result-groups";
+import { surchargeDecisionPdfLines } from "@/lib/pdf/surcharge-decision-pdf-lines";
 import { lossOffsetGiverText } from "@/lib/tax-engine/transfer-tax-split-display";
 import { TRANSFER } from "@/lib/tax-engine/legal-codes";
 import { PrintSection } from "@/components/calc/results/shared/PrintSection";
@@ -301,7 +305,7 @@ function ReductionRecalculationSection({
                                 p.reducibleIncome ?? 0,
                                 p.replacementLandDetail?.eligibleTransferIncome,
                                 p.eligibleIncomeAfterLoss,
-                                p.publicExpropriationDetail?.partWise?.eligibleIncome,
+                                reductionPartWiseOf(p.reductionType, p)?.eligibleIncome,
                               ).toLocaleString("ko-KR")}
                             </td>
                             <td className="text-right font-mono tabular-nums whitespace-nowrap font-medium">
@@ -486,6 +490,11 @@ export function MultiTransferTaxResultView({
           }),
           // 화면의 건별 「조정대상지역 판정 — 확인 필요」 줄과 같은 leaf — PDF에도 항상 싣는다.
           regulatedAreaAssumptions: regulatedAssumptionPdfGroups(properties.map((p) => ({ form: p.form, label: p.propertyLabel }))),
+          filedFrom2027Notes: filedFrom2027PdfNotes(properties.map((p) => ({ form: p.form, label: p.propertyLabel }))),
+          // SR1225-130 — 건별 다주택 중과 판정 근거(「계산 상세 주석」 · 자산 라벨을 붙인다)
+          filingNoteLines: result.properties.flatMap((p) =>
+            surchargeDecisionPdfLines(p, properties.find((x) => x.propertyId === multiFormPropertyIdOf(p.propertyId))?.form?.transferDate).map((l) => `[${p.propertyLabel}] ${l}`),
+          ),
         },
         filenamePrefix: "양도소득세_계산결과",
       },
@@ -496,8 +505,8 @@ export function MultiTransferTaxResultView({
   return (
     <div className="space-y-4">
       {/* 자산별 경고 — 집계 엔진이 단건 warnings를 자산 라벨과 함께 모은다(R-5). */}
-      {/* NBL2611-V10-BX06·V2-C2 — 일반건물 배율 초과분 고지(문구 단일 소스 `nbl-confirm-notices.ts`). */}
-      <CalculationWarningsCard lawChangeNotices={result.lawChangeNotices} warnings={[...new Set([...result.warnings, ...mergeGbExcessConfirmNotices(Object.values(result.generalBuildingDetailsByAsset ?? {}))])]} />
+      {/* 일반건물 배율 초과분 고지까지 — PDF 경고 절과 같은 목록(`transferResultWarnings`). */}
+      <CalculationWarningsCard lawChangeNotices={result.lawChangeNotices} warnings={transferResultWarnings(result)} />
 
       {/*
         출처 (P5-b-1) — **건마다 따로** 띄운다.
@@ -514,6 +523,7 @@ export function MultiTransferTaxResultView({
             key={p.propertyId}
             form={p.form}
             label={p.propertyLabel}
+            calcExemption={result.properties.find((r) => r.propertyId === p.propertyId)}
           />
         ))}
 
@@ -525,6 +535,10 @@ export function MultiTransferTaxResultView({
       {/* 조정대상지역을 주소 문자열로만 판정한 건 — 건마다(계획서 regulated-area-assumption-notice). 항상 인쇄되는 근거 고지다. */}
       {properties.map((p) => (
         <RegulatedAreaAssumptionLine key={`regulated-${p.propertyId}`} form={p.form} label={p.propertyLabel} />
+      ))}
+      {/* SR1225-120 — 신고 시기 「아니오」 × 2027년 기한 안 신고일(확인 필요 고지만) */}
+      {properties.map((p) => (
+        <FiledFrom2027AnswerLine key={`filed2027-${p.propertyId}`} form={p.form} label={p.propertyLabel} />
       ))}
 
       {/* 출력 항목 선택 패널 (선택 항목만 인쇄·PDF) */}

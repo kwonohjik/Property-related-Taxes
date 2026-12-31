@@ -24,6 +24,9 @@
  */
 import type { AcquiredHouseExclusionCode } from "../acquisition-surcharge/acquired-house-exclusion";
 import type { DeemedProviso } from "../acquisition-deemed-proviso";
+import type { NonRealtyKind } from "../acquisition-non-realty-rate";
+import type { VehiclePriceException } from "../acquisition-vehicle-tax-base";
+import type { InheritedVehicleExempt } from "../acquisition-inherited-vehicle-exempt";
 import type { FirstHomeRegime } from "../acquisition-first-home-era";
 import type { PrivateRentalDetail, RentalReductionInput } from "./acquisition-rental.types";
 import type { ReplacementDetail } from "./acquisition-replacement.types";
@@ -87,12 +90,12 @@ export type PropertyObjectType =
   | "land"           // 토지 (주택 외)
   | "land_farmland"  // 농지 (전·답·과수원 — 상속세율 2.3% 특례)
   | "building"       // 건물 (비주거용)
-  | "vehicle"        // 차량 (자동차관리법상 자동차·건설기계)
-  | "machinery"      // 기계장비 (건설기계관리법 미등록)
+  | "vehicle"        // 차량 (§12①2호 — 종류는 nonRealtyKind)
+  | "machinery"      // 기계장비 (§12①3호 — 종류는 nonRealtyKind)
   | "aircraft"       // 항공기
   | "vessel"         // 선박
   | "mining_right"   // 광업권
-  | "fishing_right"  // 어업권
+  | "fishing_right"  // 어업권·양식업권
   | "membership"     // 회원권 (골프·승마·콘도·종합체육·요트)
   | "standing_tree"; // 입목 (立木)
 
@@ -164,7 +167,8 @@ export type TaxRateType =
 export type AcquisitionExemptionType =
   | "government_acquisition"  // 국가·지방자치단체 등 취득 (§9①)
   | "trust_return"            // 신탁의 종료로 위탁자 반환 (§9③2호)
-  | "temporary_building";     // 임시건축물 (§9⑤)
+  | "temporary_building"      // 임시건축물 (§9⑤)
+  | "inherited_vehicle";      // 사용할 수 없는 차량의 상속 (§9⑦)
 
 // ============================================================
 // 입력 타입
@@ -328,6 +332,20 @@ export interface AcquisitionTaxInput extends RentalReductionInput, ReplacementRe
    * `acquiredBy === "nonprofit"`일 때만 반영한다(`isNonprofitBusinessOperatorInput`).
    */
   isNonprofitBusinessOperator?: boolean;
+  /** 차량·기계장비·선박·항공기의 종류(§12①1~4호 세율 구분) — 이 물건들은 간주취득이 아니면 필수 */
+  nonRealtyKind?: NonRealtyKind;
+  /** 차량·기계장비 유상취득 — 신고가액이 시가표준액보다 적어도 사실상취득가격으로 하는 사유(영 §18의3①). 미입력 = 해당 없음. 경매·공매는 취득 원인으로 판정 */
+  vehiclePriceException?: VehiclePriceException;
+  /** 자동차 상속 — 사용할 수 없는 차량의 비과세 사유(§9⑦). 미입력 = 해당 없음 */
+  inheritedVehicleExempt?: InheritedVehicleExempt;
+  /** 말소등록일(YYYY-MM-DD) — 상속 뒤 폐차(§9⑦2호)의 기한 판정 */
+  vehicleDeregistrationDate?: string;
+  /** 외국에 주소를 둔 상속인이 있음 — §9⑦2호 말소등록 기한 9개월 */
+  hasOverseasHeir?: boolean;
+  /** 주택의 부속토지만 취득 — 저가 거래 차액을 전체 주택으로 환산(영 §11의3·§18의2, 2026.6.1. 이후). standardValue(부속토지)·wholeHouseStandardValue(전체 주택) 필수. 증여는 §13의2② 3억원 판정이 갈릴 때 전체 주택 값 필수(영 §28의6①) */
+  isHouseLandOnly?: boolean;
+  /** 부속토지만 취득 — 신축·증축한 주택의 건물 소유자(배우자·직계존비속 포함)가 취득(§11④) */
+  isHouseLandBuildingOwner?: boolean;
   /** 특수관계인 여부 (지방세기본법 §2④ 기준) */
   isRelatedParty?: boolean;
 
@@ -417,6 +435,12 @@ export interface AcquisitionTaxInput extends RentalReductionInput, ReplacementRe
     | "lineal_descendant"       // 다목 1: 직계비속 (자녀·손자녀)
     | "lineal_descendant_step"  // 다목 2: 의붓자녀 (혼인 중 배우자의 직계비속)
     | "other";
+  /** 배우자·직계존비속 부담부증여 — 취득자 본인의 소득·재산(증여받는 부동산 제외)으로 인수한 채무를 갚을 수 있음이 증명되는지 (지법 §7⑪4호). true면 채무 부분은 유상 */
+  giftDebtRepaymentProven?: boolean;
+  /** 매매 — 매도인이 배우자·직계존비속인 경우(지법 §7⑪ 증여 간주). 미입력 = 해당 없음 */
+  saleSellerRelation?: "spouse" | "lineal_ascendant" | "lineal_descendant";
+  /** 배우자·직계존비속 매매 — 대가를 지급한 사실이 증명되는 금액(원 · 지법 §7⑪4호). 미입력·0이면 전체 증여 */
+  saleProvenPayment?: number;
   /** [P1-3 v3] 증여자가 무상취득 직전 1세대 1주택자인지 (무상취득 단서 적용 필수) */
   giftorIs1HHHolder?: boolean;
 
@@ -471,6 +495,8 @@ export interface AcquisitionTaxInput extends RentalReductionInput, ReplacementRe
 
   // ─── [P2] 세율특례 §15① ───
   /** [P2-1] 세율특례 사유 (7종) — §15① 적용 시 basicRate - 2% */
+  /** 법인 합병·분할에 따른 취득(§11⑤) — `acquisition-merger-division.ts` */
+  isMergerOrDivision?: boolean;
   specialRateType?:
     | "redemption" | "inheritance_one_house" | "corp_merger"
     | "co_ownership_split" | "building_relocation" | "divorce_division"
@@ -616,6 +642,8 @@ export interface TaxBaseResult {
     onerousTaxBase?: number;     // 부담부증여 유상 과세표준
     gratuitousTaxBase?: number;  // 부담부증여 무상 과세표준
   };
+  /** 계산 과정 「과세표준」 단계의 산식 문구 — 없으면 method로 정한다 */
+  formulaNote?: string;
   warnings: string[];
   legalBasis: string;
 }
@@ -710,6 +738,8 @@ export interface AcquisitionTaxResult {
   acquisitionValue: number;      // 실제 적용 취득가액
   /** 지분 취득 주택의 세율 판정 가액 — 전체 주택의 취득당시가액(지분 가액을 지분율로 나눈 값, 지방세법 §11①8호 후단). 지분 취득이 아니면 undefined */
   housingShareRateBasis?: number;
+  /** 위 가액이 지분 환산이 아니라 부속토지만 취득의 환산이다(표시 문구) */
+  isHouseLandRateBasis?: boolean;
 
   // ─── 과세표준 ───
   taxBase: number;               // 최종 과세표준 (원 단위 — 취득세 과세표준 절사 규정 없음)
@@ -924,6 +954,8 @@ export interface AcquisitionTaxResult {
 
   // ─── 부담부증여 분리 ───
   burdenedGiftBreakdown?: BurdenedGiftBreakdown;
+  /** 배우자·직계존비속 매매(지법 §7⑪)의 처리 — 전체 증여 / 유상·증여 분리(`burdenedGiftBreakdown`에 부분별 세액) / 전체 유상 */
+  familySaleOutcome?: "gift" | "split" | "onerous";
   /**
    * echo — §13의2 대신 종전 규정으로 계산한 이유. `before_enforcement` 2020.8.12. 전 취득(법률 제17473호
    * 부칙 제2조) · `addenda_6` 2020.7.10. 이전 매매계약(같은 법 부칙 제6조). 현행 체계면 undefined.

@@ -1,0 +1,16 @@
+import { it } from "vitest";
+import { mk, run, issues, sum, line, logger, HOUSE, MIX, other, type J } from "./__probe_X2S2_lib";
+const log = logger("f_lo.obs");
+const LO = (o: J = {}): J => HOUSE({ selfOwns: "land_only", buildingOwnerSameHousehold: true, buildingOwnerHouseholdMerged: false, hasSeperateLandAcquisitionDate: true, landAcqMode: "actual", buildingAcqMode: "actual", landAcquisitionPrice: "400000000", buildingAcquisitionPrice: "", saleSplitMode: "actual", landTransferPrice: "1000000000", buildingTransferPrice: "", actualSalePrice: "1000000000", fixedAcquisitionPrice: "400000000", landStandardPriceAtTransfer: "675000000", buildingStandardPriceAtTransfer: "225000000", landAcquisitionDate: "2014-03-15", acquisitionArea: "200", transferArea: "200", buildingFootprintArea: "100", isUrbanArea: true, appurtenantLandZone: "metropolitan_residential", standardPriceAtAcquisition: "400000000", standardPriceAtTransfer: "900000000", standardPricePerSqmAtAcquisition: "1000000", standardPricePerSqmAtTransfer: "3000000", ...o });
+it("토지만 본인 — 건물은 팔지 않음", async () => {
+  const go = async (nm: string, a: J, n: number, td = "2026-06-10") => { const f = mk({ asset: a, houses: Array.from({ length: n }, (_, i) => other(`h${i}`)), td }); const x = await run(f); const s = sum(x);
+    log(`## ${nm} n${n} ⑧=${JSON.stringify(issues(f))}\n   ${line(s, 300)}\n   사유=${x.r?.exemptReason ?? "-"} 장특율=${x.r?.longTermHoldingRate}`); };
+  await go("건물 양도가 빈칸", LO(), 0); await go("건물 양도가 0", LO({ buildingTransferPrice: "0", buildingAcquisitionPrice: "0" }), 0); await go("건물 양도가 빈칸", LO(), 1);
+  await go("건물 양도가 0 · 20억", LO({ actualSalePrice: "2000000000", landTransferPrice: "2000000000", buildingTransferPrice: "0", buildingAcquisitionPrice: "0", residencePeriodMonthsAsset: "120" }), 0);
+  await go("건물 함께 7.5+2.5", LO({ landTransferPrice: "750000000", buildingTransferPrice: "250000000", landAcquisitionPrice: "300000000", buildingAcquisitionPrice: "100000000" }), 0);
+}, 60000);
+it("관찰 2 — 단건 경고 전문", async () => {
+  const RED: J = { type: "new_99_3", contractDate993: "2003-05-10", acquisitionType993: "from_builder", firstContract993: "yes", region993: "outside_speculation", standardPriceAtAcquisition993: "150000000", standardPriceAt5Years: "260000000", standardPriceAtTransfer993: "500000000", exclusiveAreaSqm993: "84", isRecontractExcluded993: false, recontractUnavoidableCause993: false, isRedevelopedNewHouse993: false, previousHouseStdPrice993: "", isResident993: true, isHousingConstructionBusiness993: false, hasOccupancyAtContract: false };
+  const Y = { regionCode: "4146510100", addressJibun: "경기도 용인시 수지구 풍덕천동 1", acquisitionDate: "2004-02-10", fixedAcquisitionPrice: "400000000" };
+  for (const sale of ["1150000000", "1400000000"]) { const f = mk({ asset: MIX({ ...Y, actualSalePrice: sale, reductions: [RED] }), n: 1, td: "2026-08-20" }); const x = await run(f); const hits: string[] = []; const walk = (v: J) => { if (typeof v === "string") { if (/99조의3|§99의3|고가주택/.test(v)) hits.push(v.slice(0, 260)); } else if (v && typeof v === "object") Object.values(v).forEach(walk); }; walk(x.data); log(`## 단건 ${sale} 응답 문자열\n   ${[...new Set(hits)].join("\n   ")}`); }
+}, 60000);

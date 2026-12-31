@@ -1,0 +1,14 @@
+import { it } from "vitest";
+import { go, base, money, son, gk, corp, dil, D26, ST } from "./_h";
+// 영리법인 대신 같은 재산을 자연인 수유자(세대생략 아님)가 받으면 — 상속인 ⑮가 달라지는지
+const nat = { id: "co", relation: "legatee", name: "지인", isHeir: false, birthDate: "1970-01-01" };
+const items = [money("c1", 3_000_000_000, { s: 1_000_000_000, g: 500_000_000, co: 1_500_000_000 })];
+for (const [t, c] of [["없음", {}], ["§30 2억", ST(200_000_000)], ["§30 4억", ST(400_000_000)], ["§30 6억", ST(600_000_000)], ["§30 10억", ST(1_000_000_000)], ["§29 6억", { foreignTaxPaid: 600_000_000, foreignInheritanceTaxBase: 2_400_000_000 }]] as const) {
+  it(t, async () => {
+    for (const [n, h] of [["법인", corp], ["자연인 수유자", nat]] as const) {
+      const r = await go(`${t} ${n}`, base({ death: D26, heirs: [son, gk, h], items, credit: c }), { form: false, notices: false });
+      const p = r.heirAllocationResult.perHeir;
+      console.log(`    아들 ⑮=${p.s.finalTax.toLocaleString()} 손녀 ⑮=${p.g.finalTax.toLocaleString()} 둘 합=${(p.s.finalTax + p.g.finalTax).toLocaleString()} ${n} 몫 ⑪=${p.co.computedTaxShare.toLocaleString()} ⑬=${p.co.preFilingCreditTax.toLocaleString()} ⑮=${p.co.finalTax.toLocaleString()}`);
+    }
+  });
+}

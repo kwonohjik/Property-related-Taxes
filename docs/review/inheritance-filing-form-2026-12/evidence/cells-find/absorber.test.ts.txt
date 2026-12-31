@@ -1,0 +1,28 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { run, check, fillTax } from "./lib";
+import type { Heir, PriorGift, InheritanceTaxInput } from "@/lib/tax-engine/types/inheritance-gift.types";
+const S = { id: "s", relation: "spouse", name: "배우자", birthDate: "1950-01-01" } as Heir;
+const C = (i: number) => ({ id: `c${i}`, relation: "child", name: `자녀${i}`, birthDate: `198${i}-01-01` }) as Heir;
+const heirs = [S, C(0), C(1)];
+function mk(debt: number, g: number, debtTo: Record<string, number>, late = false): InheritanceTaxInput {
+  const gifts = fillTax([{ giftDate: "2022-03-01", giftAmount: g, giftTaxPaid: -1, doneeId: "c0", isHeir: true, beneficiaryType: "heir", doneeRelation: "lineal_descendant" } as PriorGift], heirs);
+  return { decedentType: "resident", deathDate: "2026-03-05", funeralExpense: 0, funeralIncludesBongan: false, debts: 0, heirs,
+    estateItems: [{ id: "a", category: "real_estate_land", name: "a", marketValue: 4e9, heirAllocations: [{ heirId: "c0", amount: 4e9 }] }, { id: "b", category: "real_estate_land", name: "b", marketValue: 3e9, heirAllocations: [{ heirId: "c1", amount: 3e9 }] }],
+    debtItems: [{ id: "d", category: "financial", name: "은행채무", amount: debt, heirAllocations: Object.entries(debtTo).map(([heirId, amount]) => ({ heirId, amount })) }],
+    preGiftsWithin10Years: gifts, deductionInput: { heirs, spouseActualAmount: 0 }, creditInput: { isFiledOnTime: !late, priorGifts: gifts } } as unknown as InheritanceTaxInput;
+}
+it("채무 배분에 따른 ㉚·㊲", async () => {
+  for (const [debt, g] of [[4.5e9, 3e8], [4.8e9, 3e8], [5e9, 3e8], [5.2e9, 3e8], [5.5e9, 3e8], [5.5e9, 5e8], [5e9, 1e9], [5.8e9, 1e9], [6e9, 1e9]] as const) {
+    for (const [nm, to] of [["배우자 전액 인수", { s: debt }], ["자녀0·1 인수(4:3)", { c0: Math.round((debt * 4) / 7), c1: debt - Math.round((debt * 4) / 7) }]] as const) {
+      const r = await run(mk(debt, g, to as Record<string, number>));
+      if (!r.d) { console.log(nm, r.v, JSON.stringify(r.json).slice(0, 200)); continue; }
+      const v = r.d.values; const ph = r.result!.heirAllocationResult!.perHeir;
+      console.log(`채무 ${debt / 1e8}억 증여 ${g / 1e8}억 ${nm} ⑧=${r.v} ⑱${v["⑱"].toLocaleString()} ㉓${v["㉓"].toLocaleString()} ㉚${v["㉚"].toLocaleString()} ㉘${v["㉘"].toLocaleString()} ㊲${v["㊲"].toLocaleString()} ㉕−㉘=${(v["㉕"] - v["㉘"]).toLocaleString()} 요약㉚=${r.result!.creditDetail.giftTaxCredit.toLocaleString()} c0⑥=${ph.c0.taxBaseShare.toLocaleString()} ${JSON.stringify(check(r.result!, r.d))} 경고 ${r.result!.warnings.map((w) => w.slice(0, 90)).join("/")}`);
+    }
+  }
+});

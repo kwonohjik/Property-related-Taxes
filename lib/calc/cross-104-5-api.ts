@@ -7,6 +7,7 @@
 import type { CrossSide } from "./cross-104-5-adapter";
 import type { Cross1045Result } from "@/lib/tax-engine/comparative-104-5-cross";
 import type { Amendment2027Notice } from "@/lib/tax-engine/data/amendment-2027-notice";
+import { REFERENCE_LEAD } from "@/lib/tax-engine/transfer-surcharge-relief";
 
 export interface CrossCalcResponse extends Cross1045Result {
   input: {
@@ -34,7 +35,12 @@ export function crossLawChangeNotices(
 ): Amendment2027Notice[] {
   const own = cross.lawChangeNotices ?? [];
   const re = realEstateResult as { lawChangeNotices?: Amendment2027Notice[]; aggregated?: { lawChangeNotices?: Amendment2027Notice[] } } | null | undefined;
-  const fromRealEstate = (re?.aggregated ?? re)?.lawChangeNotices ?? [];
+  // SR1225-81 — 부동산 결과의 §104⑧ 완화 병기 금액은 부동산 신고만 다시 계산한 값이다. 합산을 완화 조건으로 다시 계산하지 않으므로 문장으로 구분한다.
+  const fromRealEstate = ((re?.aggregated ?? re)?.lawChangeNotices ?? []).map((n) =>
+    n.id === "surcharge_relief" && n.text.includes(REFERENCE_LEAD)
+      ? { ...n, text: n.text.replace(REFERENCE_LEAD, `${REFERENCE_LEAD} 편입한 부동산 신고만 다시 계산한 금액으로`) }
+      : n,
+  );
   return [...own, ...fromRealEstate.filter((n) => !own.some((o) => o.id === n.id))];
 }
 

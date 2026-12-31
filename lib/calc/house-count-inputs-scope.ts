@@ -23,19 +23,49 @@
  */
 import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
 import { isHousingLike, usesHouseCountRoster } from "@/lib/calc/housing-like-asset";
+import { legacyOutsideCapitalUndated } from "@/lib/calc/legacy-outside-capital";
 import { householdFactsAssetOf } from "@/lib/calc/household-facts-asset";
 import { housingPlusRightsAtTransfer } from "@/lib/calc/household-house-count";
+import { cardRentalSurchargeHouseCount } from "@/lib/calc/card-rental-house-count";
+import { buildPresaleRightsPayload } from "@/lib/calc/presale-rights-payload";
+import { mapPresaleRightsToEngine } from "@/lib/api/transfer-route-multi-house";
+import { canDeclareRentalHousingException } from "@/lib/calc/rental-housing-exception-scope";
+import { asksBuildingOwnerHousehold } from "@/lib/calc/self-owns-scope";
+import type { PresaleRight } from "@/lib/tax-engine/types/multi-house-surcharge.types";
+import type { SoleHouseFacts } from "@/lib/tax-engine/long-residence-basic-deduction";
 
 /**
  * MHS2612-N1 — 양도 주택 자체 배제 섹션 4종 게이트의 「주택 + 양도일 현재 보유 권리 수」.
  * 주택 1 + 조합원입주권·분양권 1은 영 §167의11①2호, 합 3 이상은 §167의4③2호가 같은 배제 호를 준용한다.
  * 기준 자산은 세대 기준 자산(`householdFactsAssetOf`) — 한시 유예 게이트(`gracePeriodInScope`)와 같은 술어다.
+ * SR1225-10 — §155⑳ 카드의 임대 호도 중과 주택 수에 든다. 카드만 적은 세대가 1로 세어져 네 섹션이 모두 닫혔다.
  */
 export function housingPlusRightsOfForm(
-  form: Pick<TransferFormData, "householdHousingCount" | "presaleRights" | "transferDate" | "assets" | "assetSplitMode">,
+  form: Pick<TransferFormData, "householdHousingCount" | "presaleRights" | "transferDate" | "assets" | "assetSplitMode" | "houses">,
 ): number {
   const primary = householdFactsAssetOf(form.assets, form.assetSplitMode);
-  return housingPlusRightsAtTransfer(form, primary?.assetKind);
+  return housingPlusRightsAtTransfer(form, primary?.assetKind) + cardRentalSurchargeHouseCount(form);
+}
+
+/**
+ * 양도일 현재 보유한 분양권 · 조합원입주권을 엔진 입력으로 옮긴 것(④ payload · ⑭ 매퍼 그대로) — «실제 1주택»을 엔진과 같은 술어(`isHouseCountedRight`)로 볼 때 쓴다.
+ * 위 `housingPlusRightsOfForm`은 질문을 넓게 여는 수라 주택 수에 들어가지 않는 권리(2021.1.1. 전 취득 분양권)까지 센다.
+ */
+export function heldRightsForEngine(form: Pick<TransferFormData, "presaleRights" | "transferDate" | "assets" | "assetSplitMode">): PresaleRight[] {
+  const kind = householdFactsAssetOf(form.assets, form.assetSplitMode)?.assetKind;
+  if (!kind) return [];
+  // 와이어 payload는 enum 칸을 string으로 넓게 들고 있다(⑫가 검증) — 매퍼 입력 타입으로 단언한다.
+  const payload = buildPresaleRightsPayload(kind, form.presaleRights ?? []) as Parameters<typeof mapPresaleRightsToEngine>[0];
+  return mapPresaleRightsToEngine(payload, form.transferDate) ?? [];
+}
+
+/** 엔진 `isNotSoleHouse`가 읽는 자산 카드의 사실 — 노출 술어는 ④와 같다(§155⑳ 선언은 첫 자산의 것만 엔진에 닿는다). */
+export function soleHouseFactsOfCard(form: Pick<TransferFormData, "assets">, assetIndex: number): SoleHouseFacts {
+  const asset = form.assets[assetIndex];
+  return {
+    ...(canDeclareRentalHousingException(asset.assetKind, assetIndex) ? { rentalHousingException: asset.rentalHousingException } : {}),
+    ...(asksBuildingOwnerHousehold(asset) ? { selfOwns: "land_only", buildingOwnerSameHousehold: asset.buildingOwnerSameHousehold } : {}),
+  };
 }
 
 /** 주택수 판정 입력에 **이미 담긴 데이터**가 있는가 — 있으면 지울 화면도 있어야 한다. */
@@ -67,7 +97,7 @@ export function houseCountInputsVisible(
   form: TransferFormData,
   primaryKind: string | undefined,
 ): boolean {
-  if (houseCountInputsHaveData(form)) return true;
+  if (houseCountInputsHaveData(form) || legacyOutsideCapitalUndated(form, primaryKind)) return true;
   const count = parseInt(form.householdHousingCount || "1", 10);
   if (isHousingLike(primaryKind ?? "") && count >= 2) return true;
   return usesHouseCountRoster(primaryKind);
@@ -98,6 +128,8 @@ export function houseCountInputsVisible(
  */
 export function houseRosterRendered(form: TransferFormData, primaryKind: string | undefined): boolean {
   if ((form.houses?.length ?? 0) > 0 || (form.specialHouseExclusions?.length ?? 0) > 0) return true;
+  // ⑧이 막는 옛 세대 단위 §155⑧ 값의 삭제 안내가 이 목록(`HousesListSection`)에 있다 — 분양권 양도 · 세대 1채에서도 연다.
+  if (legacyOutsideCapitalUndated(form, primaryKind)) return true;
   if (usesHouseCountRoster(primaryKind)) return true;
   return isHousingLike(primaryKind ?? "") && parseInt(form.householdHousingCount || "1", 10) >= 2;
 }

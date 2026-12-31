@@ -2,7 +2,7 @@
  * 상속세·증여세 비과세·과세가액 불산입 룰 정의
  * (상속: 상증법 §12·§16·§17 / 증여: §46 비과세·§52의2 장애인신탁 불산입)
  *
- * 상속세 비과세·과세가액 불산입 8종:
+ * 상속세 비과세·과세가액 불산입 10종:
  *   1. 국가·지자체·공공단체 유증 재산 (§12 1호, 상증령 §8①)
  *   2. 금양임야 (§12 3호 — 민법 §1008의3·상증령 §8③1호) — 면적 한도
  *   3. 묘토 (§12 3호 — 상증령 §8③2호) — 면적 한도
@@ -11,6 +11,8 @@
  *   6. 공익신탁 출연 재산 (§17 과세가액 불산입)
  *   7. 이재구호금품·치료비 (§12 6호 — 상증령 §8⑤)
  *   8. 정당 유증 재산 (§12 4호)
+ *   9. 근로복지기금 등 유증 재산 (§12 5호 — 상증령 §8④)
+ *  10. 상속인이 신고기한까지 국가 등에 증여한 재산 (§12 7호)
  *
  *   ※ 문화유산은 §12 비과세 대상 아님 (구 §12 2호 삭제) — 상증법 §74 징수유예로 처리
  *
@@ -22,7 +24,7 @@
  *   5. 이재구호금품 (§46 2호)
  *   6. 국가유공자 보훈급여 (§46 6호)
  *   7. 공익신탁 이익 (§46 1호)
- *   8. 장애인 신탁 (§52의2) — 5억 한도 (생존 중 평생 합산)
+ *   8. 장애인 신탁 (§52의2) — 5억 한도 (생존 중 평생 합산 · 2027.1.1. 이후 증여분 10억)
  */
 
 import { EXEMPTION } from "./legal-codes";
@@ -78,7 +80,7 @@ export interface ExemptionRule {
 }
 
 // ============================================================
-// 상속세 비과세 룰 8종
+// 상속세 비과세 룰 10종
 // ============================================================
 
 export const INHERITANCE_EXEMPTION_RULES: ExemptionRule[] = [
@@ -87,12 +89,12 @@ export const INHERITANCE_EXEMPTION_RULES: ExemptionRule[] = [
     category: "inheritance",
     name: "국가·지자체 유증 재산",
     lawRef: EXEMPTION.INH_NONTAXABLE, // §12 1호 (상증령 §8①)
-    description: "유언으로 국가·지방자치단체·법정기부금 단체에 귀속되는 재산",
+    description: "국가·지방자치단체 또는 공공단체(지방자치단체조합, 공공도서관·공공박물관 등)에 유증(사망으로 효력이 생기는 증여 포함)한 재산 (§12 1호·상증령 §8①)",
     limitType: "unlimited",
     riskLevel: "low",
     riskNote: "유증 조건부(반환 가능)이면 과세로 전환",
     requirements: [
-      "유언으로 국가·지자체·공공기관에 귀속",
+      "국가·지방자치단체·공공단체에 유증(사망으로 효력이 생기는 증여 포함)",
       "귀속이 확정된 재산",
     ],
     exclusions: [
@@ -162,18 +164,19 @@ export const INHERITANCE_EXEMPTION_RULES: ExemptionRule[] = [
     //   인용하고 있었다. 상속재산 출연은 §16①(상속세 과세가액 불산입)이며, 상수 자체는
     //   `INH_PUBLIC_CONTRIBUTION`으로 이미 정의돼 있었으나 이 rule만 갈아끼우지 않은 상태였다.
     lawRef: EXEMPTION.INH_PUBLIC_CONTRIBUTION,
-    description: "공익법인(사회복지·학교·의료법인 등)에 출연한 재산 (§16 과세가액 불산입)",
+    description: "피상속인이나 상속인이 공익법인등(사회복지·학교·의료법인 등)에 상속세 신고기한까지 출연한 재산 (§16 과세가액 불산입)",
     taxTreatment: "not_included",
     limitType: "unlimited",
     riskLevel: "high",
-    riskNote: "특수관계법인 주식 5% 초과 보유 시 초과분 과세; 3년 내 공익 외 사용 시 추징 (§48)",
+    riskNote: "특수관계법인 주식이 §16②2호의 유형별 한도를 넘으면 초과분 과세; 3년 내 공익 외 사용 시 추징 (§48)",
     requirements: [
-      "공익법인(§16 ①에 열거)에 출연",
+      "공익법인등(대통령령으로 정하는 공익 사업을 하는 자)에 출연",
+      "상속세 신고기한까지 출연 (부득이한 사유가 있으면 그 사유가 없어진 날이 속하는 달의 말일부터 6개월)",
       "출연 재산이 공익 목적에 사용",
-      "특수관계법인 주식 보유 비율 5%(성실공익법인 10%) 이내",
+      "특수관계법인 주식 보유 비율이 §16②2호의 유형별 한도 이내",
     ],
     exclusions: [
-      "특수관계법인 주식 5% 초과 보유 부분",
+      "§16②2호의 유형별 한도를 넘는 특수관계법인 주식",
       "공익 외 목적 사용 시",
       "3년 이내 공익 사용 의무 미이행 시",
     ],
@@ -205,25 +208,51 @@ export const INHERITANCE_EXEMPTION_RULES: ExemptionRule[] = [
     category: "inheritance",
     name: "이재구호금품·치료비",
     lawRef: EXEMPTION.INH_NONTAXABLE,
-    description: "재해 피해자 구호금품 및 장애인이 직접 사용하는 치료비성 재산",
+    description: "사회통념상 인정되는 이재구호금품·치료비와 불우한 자를 돕기 위하여 유증한 재산 (§12 6호·상증령 §8⑤)",
     limitType: "social_norm",
     riskLevel: "low",
-    requirements: [
-      "재해 피해 사실 확인",
-      "실제 치료비 또는 구호 목적으로 사용",
-    ],
-    exclusions: ["치료 외 목적에 전용된 금액"],
+    requirements: ["사회통념상 인정되는 이재구호금품·치료비이거나, 불우한 자를 돕기 위하여 유증한 재산"],
+    exclusions: ["사회통념상 인정되는 범위를 넘는 이재구호금품·치료비"],
   },
   {
     id: "inh_political_party",
     category: "inheritance",
     name: "정당 유증 재산",
     lawRef: EXEMPTION.INH_NONTAXABLE,
-    description: "정치자금법상 정당에 유증된 재산 (§12 4호)",
+    description: "「정당법」에 따른 정당에 유증(사망으로 효력이 생기는 증여 포함)한 재산 (§12 4호)",
     limitType: "unlimited",
     riskLevel: "none",
-    requirements: ["정치자금법상 적법한 정당에 유증"],
+    requirements: ["「정당법」에 따른 정당에 유증"],
     exclusions: ["정당 외 정치단체 유증"],
+  },
+  {
+    id: "inh_welfare_fund_bequest",
+    category: "inheritance",
+    name: "근로복지기금 등 유증 재산",
+    lawRef: EXEMPTION.INH_NONTAXABLE, // §12 5호 (상증령 §8④)
+    description: "사내근로복지기금·우리사주조합·근로복지진흥기금·공동근로복지기금에 유증(사망으로 효력이 생기는 증여 포함)한 재산 (§12 5호·상증령 §8④)",
+    limitType: "unlimited",
+    riskLevel: "none",
+    requirements: [
+      "「근로복지기본법」에 따른 사내근로복지기금, 우리사주조합, 근로복지진흥기금 또는 공동근로복지기금에 유증",
+      "공동근로복지기금은 2019.2.12. 이후 상속개시분부터",
+    ],
+    exclusions: ["위에 적지 않은 단체에 유증한 재산"],
+  },
+  {
+    id: "inh_state_donation",
+    category: "inheritance",
+    name: "상속인이 국가 등에 증여한 재산",
+    lawRef: EXEMPTION.INH_NONTAXABLE, // §12 7호
+    description: "상속인이 상속재산 중 상속세 신고기한까지 국가·지방자치단체 또는 공공단체에 증여한 재산 (§12 7호)",
+    limitType: "unlimited",
+    riskLevel: "none",
+    requirements: [
+      "상속인이 상속재산을 증여",
+      "상속세 신고기한까지 증여",
+      "받는 곳이 국가·지방자치단체 또는 공공단체(상증령 §8①)",
+    ],
+    exclusions: ["신고기한이 지난 뒤 증여한 재산", "상속인이 아닌 사람이 증여한 재산"],
   },
 ];
 
@@ -231,8 +260,16 @@ export const INHERITANCE_EXEMPTION_RULES: ExemptionRule[] = [
 // 증여세 비과세 룰 8종
 // ============================================================
 
-/** 장애인 신탁 과세가액 불산입 한도 (§52의2③): 5억원 (생존 중 평생 합산) */
+/** 장애인 신탁 과세가액 불산입 한도 (§52의2③): 5억원 (생존 중 평생 합산) — 2026.12.31. 이전 증여분 */
 export const DISABLED_TRUST_LIMIT = 500_000_000;
+
+/**
+ * 증여일의 §52의2③ 한도 — 2027.1.1. 이후 증여받거나 타익신탁을 설정하는 경우부터 10억원(법률 제22150호 부칙 제7조).
+ * 시행 전에 증여받은 재산가액도 합산하므로 이미 쓴 금액은 한도가 바뀌어도 그대로 뺀다. 증여일을 모르면 종전 한도다.
+ */
+export function disabledTrustLimitAt(giftDate: string | undefined): number {
+  return giftDate !== undefined && giftDate >= "2027-01-01" ? 1_000_000_000 : DISABLED_TRUST_LIMIT;
+}
 
 export const GIFT_EXEMPTION_RULES: ExemptionRule[] = [
   {
@@ -363,12 +400,12 @@ export const GIFT_EXEMPTION_RULES: ExemptionRule[] = [
     limitType: "fixed",
     limitAmount: DISABLED_TRUST_LIMIT,
     riskLevel: "high",
-    riskNote: "신탁 해지 시 남은 원금 즉시 증여세 과세 (§52의2④); 5억 초과분 일반 과세",
+    riskNote: "신탁 해지 시 남은 원금 즉시 증여세 과세 (§52의2④); 한도 초과분 일반 과세",
     requirements: [
       "수증자가 장애인복지법 또는 국가유공자법상 장애인",
       "증여재산을 신탁업자에게 신탁",
       "수익자 = 장애인 본인",
-      "생존 중(평생) 합산 5억원 이내 (§52의2③)",
+      "생존 중(평생) 합산 5억원 이내 — 2027.1.1. 이후 증여분은 10억원 (§52의2③)",
     ],
     exclusions: [
       "신탁 해지 후 잔존 원금",
@@ -409,4 +446,13 @@ export function getHighRiskRules(): ExemptionRule[] {
 /** 룰의 과세상 취급 (미지정 시 "non_taxable"로 간주) */
 export function getExemptionTreatment(rule: ExemptionRule): ExemptionTreatment {
   return rule.taxTreatment ?? "non_taxable";
+}
+
+/** §8③ 단서의 시기 — 상속개시일이 없으면 현행(한도 적용) */
+export function isGraveGroupCapEra(deathDate: string | undefined): boolean {
+  return !(deathDate && deathDate < EXEMPTION.GRAVE_GROUP_LIMIT_FROM);
+}
+
+export function isRitualLimitEra(deathDate: string | undefined): boolean {
+  return !(deathDate && deathDate < EXEMPTION.RITUAL_LIMIT_FROM);
 }

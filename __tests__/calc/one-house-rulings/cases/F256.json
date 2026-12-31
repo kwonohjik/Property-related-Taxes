@@ -12,6 +12,7 @@
       "contractTotalPrice": "500000000",
       "provisoReason": "rental_5yr_residence",
       "provisoRentalLeaseResidenceMonths": "61",
+      "provisoRentalLeaseStartDate": "2005-01-15",
       "asset": {
         "assetKind": "housing",
         "acquisitionDate": "2008-03-15",
@@ -42,6 +43,7 @@
       "contractTotalPrice": "500000000",
       "provisoReason": "rental_5yr_residence",
       "provisoRentalLeaseResidenceMonths": "59",
+      "provisoRentalLeaseStartDate": "2005-01-15",
       "asset": {
         "assetKind": "housing",
         "acquisitionDate": "2008-03-15",
@@ -71,6 +73,7 @@
       "contractTotalPrice": "1000000000",
       "provisoReason": "rental_5yr_residence",
       "provisoRentalLeaseResidenceMonths": "61",
+      "provisoRentalLeaseStartDate": "2005-01-15",
       "asset": {
         "assetKind": "housing",
         "acquisitionDate": "2008-03-15",

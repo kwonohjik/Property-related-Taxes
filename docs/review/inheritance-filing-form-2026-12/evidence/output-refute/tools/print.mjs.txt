@@ -1,0 +1,29 @@
+// 반박용: 정적 HTML → Chromium 인쇄 PDF → 낱말 상자끼리 겹침 수 측정 (낱말 지정 없이 전수)
+import { chromium } from "@playwright/test"; import path from "node:path"; import fs from "node:fs"; import { execFileSync } from "node:child_process";
+const O = path.resolve(process.argv[2]); const mono = process.argv[3] ?? "geist"; const variant = process.argv[4] ?? "asis"; const filter = process.argv[5] ?? "";
+const GM = path.resolve("node_modules/next/dist/next-devtools/server/font/geist-mono-latin.woff2");
+const b = await chromium.launch(); console.log("chromium", b.version(), "mono", mono, "variant", variant);
+for (const h of fs.readdirSync(O).filter((x) => x.endsWith(".html") && !x.startsWith("_") && x.includes(filter))) {
+  let html = fs.readFileSync(path.join(O, h), "utf8");
+  html = html.replace("__MONO__", mono === "geist" ? "GM, monospace" : mono).replace("</style>", `@font-face{font-family:GM;src:url(file://${GM})}</style>`);
+  if (variant === "block") html = html.replace("</style>", `@media print{[data-testid=ff9-cover-section] .grid{display:block!important}}</style>`);
+  if (variant === "open") html = html; // 아래에서 펼침
+  const tmp = path.join(O, "_" + h); fs.writeFileSync(tmp, html);
+  const p = await b.newPage({ viewport: { width: 1280, height: 900 } });
+  await p.goto("file://" + tmp); await p.evaluate(() => document.fonts.ready);
+  const fam = await p.evaluate(() => { const td = document.querySelector("[data-testid='ff9-㉟'] td:last-child"); return td ? getComputedStyle(td).fontFamily + " / loaded=" + document.fonts.check("12px GM") : "?"; });
+  const tag = `${h.replace(".html", "")}.${mono}.${variant}`;
+  const f = path.join(O, tag + ".pdf"); await p.pdf({ path: f, preferCSSPageSize: true, format: "A4", printBackground: true });
+  const x = execFileSync("/opt/homebrew/bin/pdftotext", ["-bbox", f, "-"]).toString();
+  let pg = 0; const w = [];
+  for (const l of x.split("\n")) { if (l.includes("<page ")) pg++; const m = l.match(/xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="([\d.]+)">(.*)<\/word>/); if (m) w.push({ pg, x0: +m[1], y0: +m[2], x1: +m[3], y1: +m[4], t: m[5] }); }
+  // 전수 겹침: 같은 쪽에서 두 낱말 상자의 교집합이 가로 2pt·세로 3pt 이상
+  const ov = [];
+  for (let i = 0; i < w.length; i++) for (let j = i + 1; j < w.length; j++) { const a = w[i], c = w[j]; if (a.pg !== c.pg) continue;
+    const ix = Math.min(a.x1, c.x1) - Math.max(a.x0, c.x0), iy = Math.min(a.y1, c.y1) - Math.max(a.y0, c.y0); if (ix > 2 && iy > 3) ov.push(`p${a.pg} 「${a.t}」(y${a.y0.toFixed(0)}~${a.y1.toFixed(0)}) × 「${c.t}」(y${c.y0.toFixed(0)}~${c.y1.toFixed(0)})`); }
+  const where = (t) => w.filter((v) => v.t.includes(t)).map((v) => `p${v.pg}y${v.y0.toFixed(0)}`).join(",");
+  console.log(`\n${tag}: 총 ${pg}쪽 · 글꼴 ${fam}\n  ⑱(상속세과세가액) ${where("상속세과세가액")} · ㉟(밖의) ${where("밖의")} · ㊺(신고납부) ${where("신고납부")} · 확인문구(제67조) ${where("제67조")}\n  낱말 겹침 ${ov.length}건${ov.length ? ":\n   " + ov.slice(0, 12).join("\n   ") : ""}`);
+  execFileSync("/opt/homebrew/bin/pdftoppm", ["-r", "70", "-png", f, path.join(O, tag)]);
+  await p.close();
+}
+await b.close();

@@ -1,0 +1,39 @@
+import { describe, it } from "vitest";
+import { render, fireEvent, screen } from "@testing-library/react";
+import { useState } from "react";
+import { HeirComposition } from "@/components/calc/HeirComposition";
+import { PriorGiftInput } from "@/components/calc/PriorGiftInput";
+import { Step2 } from "@/components/calc/inheritance/steps";
+import { INITIAL_FORM } from "@/components/calc/inheritance/shared";
+import type { Heir, PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
+
+describe("probe", () => {
+  it("형제자매 카드 추가 → 사전증여 수증자 선택 → isHeir", () => {
+    let heirsNow: Heir[] = [];
+    let giftsNow: PriorGift[] = [];
+    function App() {
+      const [heirs, setHeirs] = useState<Heir[]>([{ id: "c", relation: "child", name: "자녀", birthDate: "1970-01-01" } as Heir]);
+      const [gifts, setGifts] = useState<PriorGift[]>([]);
+      heirsNow = heirs; giftsNow = gifts;
+      return (<><HeirComposition heirs={heirs} onChange={setHeirs} deathDate="2026-03-05" /><PriorGiftInput gifts={gifts} onChange={setGifts} mode="inheritance" heirs={heirs} currentDeathDate="2026-03-05" /></>);
+    }
+    render(<App />);
+    fireEvent.click(screen.getByText("+ 상속인 추가"));
+    fireEvent.click(screen.getByText("상속인", { selector: "button span" }));
+    fireEvent.click(screen.getByText("형제자매", { selector: "button span" }));
+    console.log("상속인 목록", JSON.stringify(heirsNow));
+    const dlg = document.body.textContent ?? "";
+    console.log("일치 문맥:", JSON.stringify([...dlg.matchAll(/.{0,60}(선순위|비상속인).{0,60}/g)].map((m) => m[0]))); console.log("편집창 상속인 여부 토글 표시:", dlg.includes("상속인 여부"), "선순위·5년 안내:", /선순위|비상속인/.test(dlg));
+    fireEvent.click(screen.getAllByText("닫기")[0]);
+    fireEvent.click(screen.getByText(/사전증여 추가/));
+    const sel = screen.getByTestId("gift-donee-select") as HTMLSelectElement;
+    fireEvent.change(sel, { target: { value: heirsNow[1].id } });
+    console.log("사전증여 행", JSON.stringify(giftsNow[0]));
+    console.log("수증자 요약:", screen.getByTestId("gift-donee-summary").textContent);
+  });
+  it("비거주자 2단계 화면 문구", () => {
+    const { container } = render(<Step2 form={{ ...INITIAL_FORM, decedentType: "non_resident" } as never} set={() => {}} />);
+    const t = container.textContent ?? "";
+    console.log("비거주자 안내 있음:", /비거주자|§14②/.test(t), "| 라벨:", t.match(/공과금 \+ 채무 합계[^가-힣]{0,20}/)?.[0]);
+  });
+});

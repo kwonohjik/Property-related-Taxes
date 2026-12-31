@@ -1,0 +1,66 @@
+/** 상속세 폼을 이력 복원 경로(sessionStorage)로 띄우고 fetch를 실제 Route POST로 잇는 probe 하네스 */
+import "fake-indexeddb/auto";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { NextRequest } from "next/server";
+import { POST } from "@/app/api/calc/inheritance/route";
+import { InheritanceTaxForm } from "@/components/calc/InheritanceTaxForm";
+import { INITIAL_FORM, type FormState } from "@/components/calc/inheritance/shared";
+
+export const sent: { body: Record<string, unknown>; status: number; json: Record<string, unknown> }[] = [];
+export let gate: { wait: Promise<void> | null } = { wait: null };
+
+export function installFetch() {
+  sent.length = 0;
+  globalThis.fetch = (async (url: unknown, init?: { body?: string }) => {
+    if (!String(url).includes("/api/calc/inheritance")) return new Response("{}", { status: 404 });
+    const res = await POST(new NextRequest("http://localhost/api/calc/inheritance", { method: "POST", headers: { "Content-Type": "application/json" }, body: init!.body! }));
+    const json = (await res.json()) as Record<string, unknown>;
+    sent.push({ body: JSON.parse(init!.body!), status: res.status, json });
+    if (gate.wait) await gate.wait;
+    return new Response(JSON.stringify(json), { status: res.status, headers: { "Content-Type": "application/json" } });
+  }) as typeof fetch;
+  Element.prototype.scrollIntoView = () => {};
+}
+
+export const mk = (over: Partial<FormState>): FormState => ({ ...INITIAL_FORM, ...over });
+
+export function mount(form: Partial<FormState>) {
+  sessionStorage.setItem("inheritanceTaxResumeInput", JSON.stringify(form));
+  return render(<InheritanceTaxForm />);
+}
+
+export async function gotoStep(label: string | RegExp) {
+  const b = screen.getAllByRole("button").find((x) => (typeof label === "string" ? (x.getAttribute("aria-label") ?? x.textContent ?? "").includes(label) : label.test(x.getAttribute("aria-label") ?? x.textContent ?? "")));
+  if (!b) throw new Error(`단계 버튼 없음: ${label}`);
+  await act(async () => { fireEvent.click(b); });
+}
+
+export async function clickCalc() {
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: /^계산하기$/ })); });
+}
+
+export async function calc(form: Partial<FormState>) {
+  const r = mount(form);
+  await gotoStep("공제·세액공제");
+  await clickCalc();
+  await waitFor(() => { if (!document.querySelector("[data-testid='ff9-cover-section'],[data-testid='inheritance-step-error'],[data-testid='result-edit-steps']")) throw new Error("대기"); }, { timeout: 20000 });
+  return r;
+}
+
+export function cells(): Record<string, string> {
+  const out: Record<string, string> = {};
+  document.querySelectorAll("[data-testid^='ff9-']").forEach((e) => {
+    const id = e.getAttribute("data-testid")!.slice(4);
+    if (id === "cover-section" || id.startsWith("pdf")) return;
+    out[id] = (e.textContent ?? "").replace(/\s+/g, " ").trim();
+  });
+  return out;
+}
+export const stepError = () => document.querySelector("[data-testid='inheritance-step-error']")?.textContent ?? null;
+export const signLine = () => [...document.querySelectorAll("p")].map((p) => p.textContent ?? "").filter((t) => t.includes("신고인 (서명 또는 인)"));
+export const kindLine = () => [...document.querySelectorAll("p")].map((p) => p.textContent ?? "").filter((t) => t.includes("기한 내 신고") && t.includes("수정신고"));
+
+export const SPOUSE = { id: "s", relation: "spouse", name: "김배우", residentNumber: "500101-2222222", birthDate: "1950-01-01", gender: "female" } as const;
+export const CHILD = { id: "c", relation: "child", name: "이자녀", residentNumber: "800101-1111111", birthDate: "1980-01-01", gender: "male" } as const;
+export const cash = (amt: number, extra: Record<string, unknown> = {}) => ({ id: "e1", category: "cash", name: "현금", marketValue: amt, ...extra }) as never;
+export const land = (amt: number, extra: Record<string, unknown> = {}) => ({ id: "l1", category: "real_estate_land", name: "토지", marketValue: amt, ...extra }) as never;

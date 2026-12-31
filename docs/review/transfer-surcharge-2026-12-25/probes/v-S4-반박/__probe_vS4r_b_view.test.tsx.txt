@@ -1,0 +1,36 @@
+import { it, vi, beforeEach, afterEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => ({ ...(await o<typeof import("@/lib/db/tax-rates")>()), preloadTaxRates: vi.fn() }));
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+afterEach(() => vi.unstubAllGlobals());
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { render, cleanup } from "@testing-library/react";
+import { mk, row, land, multi, multiGate, log, reset, settings, cs } from "./__probe_vS4r_lib3";
+import { MultiTransferTaxResultView } from "@/components/calc/results/MultiTransferTaxResultView";
+const F = "b_view.txt";
+const SP = "1171010100";
+const EXP = (sale: string, notice: string) => ({ transferCause: "public_expropriation", expropriationNoticeDate: notice, reductions: [{ type: "public_expropriation", expropriationCash: sale, expropriationBond: "0", expropriationBondHoldingYears: "none", expropriationApprovalDate: notice }] });
+const show = async (l: string, forms: any[]) => {
+  const g = multiGate(forms); const m = await multi(forms);
+  if (!m.data) { log(F, `=== ${l} ${m.status} ${JSON.stringify(m.err).slice(0, 400)}`); return; }
+  const { container } = render(<MultiTransferTaxResultView result={m.data} properties={settings(forms).properties} onBackToSettings={() => {}} onReset={() => {}} {...({} as any)} />);
+  const t = (container.textContent ?? "").replace(/\s+/g, " ");
+  log(F, `=== ${l} gate=${JSON.stringify(g).slice(0, 200)}\n  ${cs(m.data)}\n  labels=${JSON.stringify(m.data.reductionBreakdown?.map((e: any) => (e.clauseRows ?? []).map((r: any) => r.clauseLabel)))} eval=${JSON.stringify(m.data.properties.map((p: any) => [p.propertyId, p.rateGroup, p.appliedRate, p.surchargeRate, p.multiHouseSurchargeDetail?.surchargeType, p.multiHouseSurchargeDetail?.surchargeApplicable]))}\n  내부코드=${JSON.stringify(t.match(/.{0,30}104-\d-\d.{0,30}/g))}\n  방법B=${JSON.stringify((t.match(/세율군별 산출세액 \(방법 B\).{0,200}/) ?? [])[0])}\n  배지수(다주택 중과)=${(t.match(/다주택 중과/g) ?? []).length} 일반누진=${(t.match(/일반 누진/g) ?? []).length}`);
+  cleanup();
+};
+it("G3-03 · G3-04 화면", async () => {
+  reset(F);
+  // G3-03: 2019 수용(§77) 중과 주택 + 일반 토지
+  await show("G3-03 2019 수용 중과 주택 + 토지", [mk("s", "2013-04-10", "2019-06-10", "1100000000", "500000000", [row("x", "2015-07-01", { regionCode: SP }), row("y", "2010-02-01", { regionCode: SP })], {}, { regionCode: SP, ...EXP("1100000000", "2017-04-03") }), land("l", "2009-05-10", "2019-10-10", "700000000", "400000000", {}, { regionCode: "4711010100" })]);
+  await show("G3-03b 2019 수용 중과 주택 + 수용 토지(호 둘)", [mk("s", "2013-04-10", "2019-06-10", "1100000000", "500000000", [row("x", "2015-07-01", { regionCode: SP }), row("y", "2010-02-01", { regionCode: SP })], {}, { regionCode: SP, ...EXP("1100000000", "2017-04-03") }), land("l", "2009-05-10", "2019-10-10", "700000000", "400000000", {}, { regionCode: "4711010100", ...EXP("700000000", "2017-04-03") })]);
+  // G3-04: 2018-03-20 양도(시행 전) 3주택 + 2018-05 토지
+  const A = (code: string, hs: any[]) => mk("s", "2013-04-10", "2018-03-20", "1100000000", "500000000", hs, {}, { regionCode: code });
+  const L = () => land("l", "2009-05-10", "2018-05-10", "700000000", "400000000", {}, { regionCode: "4711010100" });
+  await show("G3-04 시행 전 3주택(송파) + 토지", [A(SP, [row("x", "2015-07-01", { regionCode: SP }), row("y", "2010-02-01", { regionCode: SP })]), L()]);
+  await show("G3-04 대조 시행 전 3주택(명부 같음·양도주택만 비조정 처리)", [mk("s", "2013-04-10", "2018-03-20", "1100000000", "500000000", [row("x", "2015-07-01", { regionCode: SP }), row("y", "2010-02-01", { regionCode: SP })], { isRegulatedArea: false }, { regionCode: "4711010100" }), L()]);
+  // 세액 영향 탐색: 시행 전 주택 + 일반 토지 + 2018-06 중과 주택
+  const C = () => mk("x", "2015-07-01", "2018-06-20", "900000000", "600000000", [row("y", "2010-02-01", { regionCode: SP }), row("z", "2009-02-01", { regionCode: SP })], {}, { regionCode: SP });
+  await show("G3-04x 시행 전 주택(송파) + 토지 + 6월 중과 주택", [A(SP, [row("x", "2015-07-01", { regionCode: SP }), row("y", "2010-02-01", { regionCode: SP }), row("z", "2009-02-01", { regionCode: SP })]), L(), C()]);
+  await show("G3-04x 대조(시행 전 주택을 비조정 코드로) + 토지 + 6월 중과 주택", [mk("s", "2013-04-10", "2018-03-20", "1100000000", "500000000", [row("x", "2015-07-01", { regionCode: SP }), row("y", "2010-02-01", { regionCode: SP }), row("z", "2009-02-01", { regionCode: SP })], { isRegulatedArea: false }, { regionCode: "4711010100" }), L(), C()]);
+});

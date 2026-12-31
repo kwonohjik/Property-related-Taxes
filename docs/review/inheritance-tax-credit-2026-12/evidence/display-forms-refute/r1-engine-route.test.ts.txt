@@ -1,0 +1,54 @@
+import { it, vi } from "vitest";
+import { NextRequest } from "next/server";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { POST } from "@/app/api/calc/inheritance/route";
+import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
+import { buildFilingForm9Data } from "@/lib/calc/filing-form-9-data";
+import { buildSummaryTable } from "@/lib/calc/heir-allocation-summary";
+import type { InheritanceTaxInput, InheritanceTaxResult, PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
+import { SON, DAU, WIFE, GKID, CO, cash, inp, f } from "./rh";
+
+async function run(tag: string, input: InheritanceTaxInput) {
+  const v = validateInheritanceTaxInput(input);
+  const res = await POST(new NextRequest("http://localhost/api/calc/inheritance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) }));
+  const j = await res.json();
+  if (res.status !== 200) { console.log("=====", tag, "⑧", v, "status", res.status, JSON.stringify(j).slice(0, 500)); return undefined; }
+  const r = j.result as InheritanceTaxResult; const c = r.creditDetail;
+  console.log(`===== ${tag} | ⑧ ${v} | 200\n  과표 ${f(r.taxBase)} 산출 ${f(r.computedTax)} 할증 ${f(r.generationSkipSurcharge)} 법인 ${f(r.corporateExemption?.amount ?? 0)}(사전 ${f(r.corporateExemption?.priorGiftCreditAmount ?? 0)}) §28 ${f(c.giftTaxCredit)} 특례 ${f(c.specialTreatmentCredit)} §29 ${f(c.foreignTaxCredit)} §30 ${f(c.shortTermReinheritCredit)}(raw ${f(c.shortTermReinheritDetail?.creditAmount ?? 0)} limit ${f(c.shortTermReinheritDetail?.limit ?? 0)}) §69 ${f(c.filingCredit)} 기준 ${f(c.filingCreditBase)} 합계 ${f(r.totalTaxCredit)} 결정 ${f(r.finalTax)}`);
+  const n = buildFilingForm9Data(r, input.heirs, input.deathDate).values as Record<string, number | undefined>;
+  console.log("  별지9호", Object.entries(n).filter(([k]) => "㉓㉔㉕㉖㉗㉘㉙㉚㉛㉜㉝㉞㉟㊱㊲".includes(k)).map(([k, x]) => `${k}${f(x ?? 0)}`).join(" "));
+  const t = buildSummaryTable(r, input.heirs);
+  for (const row of t.rows.filter((q) => /row-1[2345]/.test(q.rowId))) console.log("  ", row.rowNo, row.label, "합계", row.total, JSON.stringify(row.perHeir));
+  console.log("  warnings", r.warnings);
+  return r;
+}
+const S30 = (paid: number) => ({ shortTermReinheritPriorDeathDate: "2023-09-01", shortTermReinheritTaxPaid: paid, shortTermReinheritPriorEstateValue: 5_000_000_000, shortTermReinheritAssets: [{ name: "빌딩", priorValue: 5_000_000_000 }] });
+const corpG = (date: string): PriorGift => ({ giftDate: date, isHeir: false, beneficiaryType: "corporate", doneeId: "co", giftAmount: 700_000_000, giftTaxBase: 700_000_000, giftTaxPaid: 0, corporateGiftComputedTax: 150_000_000 } as unknown as PriorGift);
+
+it("F01 §30 한도 × 영리법인 사전증여", async () => {
+  // 2024-03-10 개시. 아들 20억, 손녀(세대생략 수유자) 8억, 법인 사전증여 2022-05-01 7억(산출세액 상당 1.5억). §30: 1차 2023-09-01, 전의 산출 30억, 전의 재산 50억, 재상속 50억.
+  const a = await run("F01-a 법인+손녀+§30", inp({ death: "2024-03-10", heirs: [SON, GKID, CO], items: cash({ son: 2_000_000_000, gk: 800_000_000 }), gifts: [corpG("2022-05-01")], credit: S30(3_000_000_000) }));
+  if (a) {
+    const K = a.corporateExemption?.priorGiftCreditAmount ?? 0; const C = a.computedTax; const S = a.generationSkipSurcharge;
+    const lim = C - K; const base = C + S - K - lim; const fc = Math.round(base * 0.03);
+    console.log(`  [내 기대] §30 한도 ${f(lim)} · §69 기준 ${f(base)} · §69 ${f(fc)} · 결정 ${f(base - fc)} | 실제 결정 ${f(a.finalTax)} 차이 ${f(base - fc - a.finalTax)}`);
+  }
+  await run("F01-b 대조: 법인 대신 딸에게 같은 증여(자연인 §28)", inp({ death: "2024-03-10", heirs: [SON, DAU, GKID], items: cash({ son: 2_000_000_000, gk: 800_000_000 }), gifts: [{ giftDate: "2022-05-01", isHeir: true, beneficiaryType: "heir", doneeId: "dau", giftAmount: 700_000_000, giftTaxBase: 650_000_000, giftTaxPaid: 135_000_000, priorGiftTaxBaseInputMode: "manual" } as unknown as PriorGift], credit: S30(3_000_000_000) }));
+  await run("F01-c 할증 없음(법인+§30)", inp({ death: "2024-03-10", heirs: [SON, CO], items: cash({ son: 2_800_000_000 }), gifts: [corpG("2022-05-01")], credit: S30(3_000_000_000) }));
+  await run("F01-d §30 작음(한도 미달)", inp({ death: "2024-03-10", heirs: [SON, GKID, CO], items: cash({ son: 2_000_000_000, gk: 800_000_000 }), gifts: [corpG("2022-05-01")], credit: S30(100_000_000) }));
+}, 60000);
+
+it("F02 §29 > 산출세액(할증 포함 잔액)", async () => {
+  const b = await run("F02-a 처·아들·손녀, 국외과표 > 국내과표", inp({ death: "2025-08-20", heirs: [WIFE, SON, GKID], items: cash({ wife: 1_000_000_000, son: 2_000_000_000, gk: 1_500_000_000 }), credit: { foreignTaxPaid: 2_000_000_000, foreignInheritanceTaxBase: 4_400_000_000 } }));
+  if (b) { const base = b.generationSkipSurcharge; const fc = Math.round(base * 0.03); console.log(`  [내 기대] §29 ≤ 산출 ${f(b.computedTax)} → 결정 ${f(base - fc)} | 실제 ${f(b.finalTax)}`); }
+  await run("F02-b 대조: 같은 구성 §30 과다", inp({ death: "2025-08-20", heirs: [WIFE, SON, GKID], items: cash({ wife: 1_000_000_000, son: 2_000_000_000, gk: 1_500_000_000 }), credit: { shortTermReinheritPriorDeathDate: "2025-01-05", shortTermReinheritTaxPaid: 3_000_000_000, shortTermReinheritPriorEstateValue: 4_500_000_000, shortTermReinheritAssets: [{ name: "예금", priorValue: 4_500_000_000 }] } }));
+  await run("F02-c 비율 정확히 1 (국외과표=국내과표는 아래 출력의 과표로 2차 실행)", inp({ death: "2025-08-20", heirs: [WIFE, SON, GKID], items: cash({ wife: 1_000_000_000, son: 2_000_000_000, gk: 1_500_000_000 }), credit: { foreignTaxPaid: 2_000_000_000, foreignInheritanceTaxBase: 1 } }));
+}, 60000);
+
+it("F04 기한후 무신고 — 0원", async () => {
+  await run("F04 처·아들·딸 기한후", inp({ death: "2025-08-20", heirs: [WIFE, SON, DAU], items: cash({ wife: 800_000_000, son: 1_600_000_000, dau: 1_600_000_000 }), onTime: false, extra: { filingPenalty: { filingStatus: "none" } } }));
+}, 60000);

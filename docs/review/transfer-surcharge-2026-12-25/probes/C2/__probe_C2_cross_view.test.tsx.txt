@@ -1,0 +1,10 @@
+import fs from "node:fs";
+import { it, expect } from "vitest";
+import { render } from "@testing-library/react";
+import { CrossResult } from "@/app/calc/cross-104-5/Cross1045Client";
+it("크로스 결과 화면이 부동산만의 완화 병기를 싣는다", () => {
+  const { cross, re } = JSON.parse(fs.readFileSync("<scratchpad>/c2_cross.json", "utf8"));
+  const { container } = render(<CrossResult result={cross} realEstateResult={re} />);
+  fs.writeFileSync("<scratchpad>/c2_cross_view.txt", container.textContent ?? "");
+  expect(container.textContent).toContain("완화 대상으로 계산하면");
+});

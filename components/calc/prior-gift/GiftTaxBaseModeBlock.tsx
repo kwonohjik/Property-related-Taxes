@@ -42,6 +42,8 @@ export function GiftTaxBaseModeBlock({
   // ⑧·⑫ 과세표준 > 증여재산가액 차단 문구가 보이지 않는 값을 가리키지 않게 하고, 「자동 도출」을 눌러 지울 수 있게 한다
   // (표시 fallback — store에 쓰지 않음 · RO2612 별건 3 결정 3-2)
   const mode = gift.priorGiftTaxBaseInputMode ?? (gift.giftTaxBase != null ? "manual" : "auto");
+  // 이력 불러오기만 만드는 음수 직전 수수료 = 탈락 회차 수수료
+  const droppedFee = Math.max(0, -(gift.giftPriorAppraisalFee ?? 0));
   const isSpecial = gift.specialTreatmentType !== undefined;
 
   return (
@@ -81,14 +83,16 @@ export function GiftTaxBaseModeBlock({
       {mode === "manual" && (
         <CurrencyInput
           label="증여 과세표준"
-          value={
-            gift.giftTaxBase != null && gift.giftTaxBase > 0
-              ? String(gift.giftTaxBase)
-              : ""
-          }
+          // 빈칸만 미입력(undefined) — 「0」은 0으로 보존한다(재해손실공제 등으로 과세표준이 0원인 회차, 세액공제 리뷰 N-56)
+          value={gift.giftTaxBase != null ? String(gift.giftTaxBase) : ""}
           // 모드를 함께 확정한다 — 표시 fallback(위)만으로 「직접 입력」인 행에서 칸을 비우면 칸이 사라지지 않게(사용자 입력 이벤트에서 쓰기)
+          // 음수 직전 수수료(탈락 회차)는 입력 칸이 없는 이력 과세표준의 부속값이라 과세표준을 직접 고치면 함께 지운다
           onChange={(v) =>
-            set({ priorGiftTaxBaseInputMode: "manual", giftTaxBase: parseAmount(v) || undefined })
+            set({
+              priorGiftTaxBaseInputMode: "manual",
+              giftTaxBase: v.trim() === "" ? undefined : parseAmount(v),
+              ...(droppedFee > 0 ? { giftPriorAppraisalFee: undefined } : {}),
+            })
           }
           hint={
             isBeforeMarriageBirthEra(gift.giftDate)
@@ -98,10 +102,38 @@ export function GiftTaxBaseModeBlock({
         />
       )}
 
+      {/* 특례 증여는 §24 3호 대상이 아니라 칸을 두지 않는다. 자동 도출은 §53 규칙에서 공제를 직접 구한다 */}
+      {mode === "manual" && !isSpecial && (
+        <CurrencyInput
+          label="감정평가수수료 공제액 (선택)"
+          data-testid="prior-gift-appraisal-fee"
+          value={gift.giftAppraisalFee != null ? String(gift.giftAppraisalFee) : ""}
+          onChange={(v) => set({ giftAppraisalFee: v.trim() === "" ? undefined : parseAmount(v) })}
+          hint="그 회차 증여세 과세표준에서 뺀 감정평가수수료(상증법 §55①·시행령 §46의2)입니다. 증여재산공제가 아니어서 §24 3호 차감액에 넣지 않습니다. 없으면 비워두세요."
+        />
+      )}
+
+      {mode === "manual" && !isSpecial && droppedFee === 0 && (
+        <CurrencyInput
+          label="직전 회차 감정평가수수료 (선택)"
+          data-testid="prior-gift-prior-appraisal-fee"
+          value={gift.giftPriorAppraisalFee != null ? String(gift.giftPriorAppraisalFee) : ""}
+          onChange={(v) => set({ giftPriorAppraisalFee: v.trim() === "" ? undefined : parseAmount(v) })}
+          hint="앞 회차를 합산해 신고한 증여만 입력합니다. 직전 회차 과세표준에서 뺐던 감정평가수수료입니다."
+        />
+      )}
+      {mode === "manual" && !isSpecial && droppedFee > 0 && (
+        <p data-testid="prior-gift-dropped-appraisal-fee" className="text-caption text-emerald-700 dark:text-emerald-400">
+          ⓘ 10년이 지나 합산에서 빠진 회차의 감정평가수수료 {droppedFee.toLocaleString("ko-KR")}원도 증여재산공제에서 제외합니다.
+        </p>
+      )}
+
       {/* auto 선택 시 안내 */}
       {mode === "auto" && !isSpecial && (
         <p className="text-caption text-emerald-700 dark:text-emerald-400">
-          ⓘ §53 관계공제(수증자 관점)를 적용해 과세표준을 자동 도출합니다. 증여세 신고서가 있으면 직접 입력을 선택하세요.
+          ⓘ §53 관계공제(수증자 관점)를 적용해 과세표준을 자동 도출합니다. 증여세 신고서가 있으면 직접 입력을 선택하세요. 증여세 재해손실공제(§54)는
+          자동 도출에 반영되지 않으니, 받았으면 직접 입력을 선택하고 아래 세액 칸도 신고서의 산출세액으로 고치세요. 감정평가수수료를 공제받았으면
+          직접 입력을 선택하세요.
         </p>
       )}
       {mode === "auto" && isSpecial && (

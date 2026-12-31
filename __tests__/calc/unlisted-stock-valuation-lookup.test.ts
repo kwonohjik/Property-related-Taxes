@@ -261,10 +261,11 @@ describe("[H-10~H-15] candidateToUnlistedStockInput", () => {
     expect(partial.netAssetValueRaw?.evaluationDeltaRows?.[0].accountName).toBe("토지");
   });
 
-  it("H-13: netAssetOnlyReason 보존", () => {
+  it("H-13: §54④ 사유 보존 — 옛 단일 값은 배열로 옮긴다", () => {
     const c = makeCandidate({ netAssetOnlyReason: "liquidation" });
     const partial = candidateToUnlistedStockInput(c);
-    expect(partial.netAssetOnlyReason).toBe("liquidation");
+    expect(partial.netAssetOnlyReasons).toEqual(["liquidation"]);
+    expect(partial.netAssetOnlyReason).toBeUndefined();
   });
 
   it("H-14: 보험사업 3필드 (PR-M) 보존", () => {

@@ -1,0 +1,61 @@
+import { describe, it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { calc, base, land, pay, CHILD, n } from "./lib";
+const D = "2026-03-05";
+const heirs = [CHILD];
+const al = (v: number) => [{ heirId: "c", amount: v }];
+const unl = (v: number) => ({
+  id: "u", category: "unlisted_stock", name: "비상장", heirAllocations: al(v),
+  unlistedStockData: { totalShares: 100_000, ownedShares: 100_000, weightedNetIncome: v * 0.1, netAssetValue: v, capitalizationRate: 0.1 },
+});
+const rcv = (v: number) => ({ id: "rcv", category: "receivable", name: "대여금", receivableMode: "simple", receivablePrincipal: v, heirAllocations: al(v) });
+const cashI = (v: number) => ({ id: "f", category: "financial", name: "예금", marketValue: v, heirAllocations: al(v) });
+const show = (t: string, p: ReturnType<typeof pay>, r: Awaited<ReturnType<typeof calc>>) => {
+  const a = p.assess;
+  console.log(`\n[${t}] val ${r.valuationResults.map((v) => `${v.estateItemId}=${n(v.valuatedAmount)}`).join(" ")} 과세가액 ${n(r.taxableEstateValue)} gross ${n(r.grossEstateValue)} giftHeir ${n(r.priorGiftToHeirTotal)}`);
+  console.log(`   결정세액 ${n(r.finalTax)} ㊶${n(p.v["㊶"])} ㊸${p.b43.display}/${n(p.b43.amount)} ㊹${p.b44.display}/${n(p.b44.amount)}`);
+  console.log(`   eligible=${a.eligible} 분자 ${n(a.requirement.realEstateSecuritiesValue)} half ${n(a.requirement.halfThreshold)} 금융 ${n(a.requirement.financialValue)} base ${n(a.estateBase)} L1 ${n(a.limit1)} L2 ${n(a.limit2)} allowed ${n(a.allowedLimit)} 캡 ${n(a.unlistedStockCap)} warn=${JSON.stringify(a.warnings.map((w) => w.slice(0, 60)))}`);
+};
+async function go(t: string, items: unknown[], over: Record<string, unknown> = {}, o: Parameters<typeof pay>[4] = { pik: true }) {
+  try {
+    const r = await calc(base({ estateItems: items, heirs, ...over }));
+    show(t, pay(r, items, heirs, D, o), r);
+    return r;
+  } catch (e) { console.log(`[${t}] ERR`, (e as Error).message); }
+}
+const gift = (cat: string, amt = 1e9) => ({ giftDate: "2020-05-01", isHeir: true, beneficiaryType: "heir", doneeId: "c", doneeRelation: "lineal_descendant", giftAmount: amt, giftTaxPaid: 2.18e8, giftTaxBase: amt - 5e7, propertyCategory: cat });
+
+describe("probe PIK", () => {
+  it("S4 §73④", async () => {
+    await go("S4a 비상장70+대여금30", [unl(7e9), rcv(3e9)]);
+    await go("S4b 비상장50+부동산5+대여금30", [unl(5e9), land("t", 5e8), rcv(3e9)]);
+    await go("S4c 비상장60+예금20", [unl(6e9), cashI(2e9)]);
+  });
+  it("S5 사전증여", async () => {
+    await go("S5a 토지5+대여금6, 사전증여 토지10", [land("t", 5e8), rcv(6e8)], { preGiftsWithin10Years: [gift("real_estate_land")] });
+    await go("S5b 토지5+대여금6, 사전증여 현금10", [land("t", 5e8), rcv(6e8)], { preGiftsWithin10Years: [gift("cash")] });
+    await go("S5c 토지20+대여금3, 사전증여 토지10", [land("t", 2e9), rcv(3e8)], { preGiftsWithin10Years: [gift("real_estate_land")] });
+  });
+  it("S6 거주주택", async () => {
+    const h = (flag: boolean) => ({ id: "h", category: "real_estate_apartment", name: "거주주택", marketValue: 4.5e9, ...(flag ? { isHeirResidenceProperty: true } : {}), heirAllocations: al(4.5e9) });
+    await go("S6a 거주주택45+비상장50", [h(true), unl(5e9)]);
+    await go("S6b 거주주택45+비상장50+대여금2", [h(true), unl(4e9), rcv(3e9)]);
+    await go("S6c 일반주택45+비상장50+대여금2", [h(false), unl(4e9), rcv(3e9)]);
+  });
+  it("S7 추정상속재산", async () => {
+    await go("S7a 토지20", [land("t", 2e9)], { presumedItems: [{ id: "p", category: "deposit", amountWithin1Y: 3e9, amountWithin2Y: 3e9, verifiedUseAmount: 0 }] });
+  });
+  it("S8 수동 금융채무", async () => {
+    const debt = (flag: boolean) => ({ debtItems: [{ id: "b", category: "financial", name: "은행 신용대출", amount: 5e8, isFinancialDebtForDeduction: flag, heirAllocations: al(5e8) }] });
+    const r = await go("S8a 토지30+예금6, 은행 신용대출 5억", [land("t", 3e9), cashI(6e8)], debt(true));
+    console.log("deduction fin", JSON.stringify(r?.deductionDetail).match(/"[a-zA-Z]*inancial[a-zA-Z]*":[^,{[]+/g));
+    await go("S8b 토지30(저당 5억)+예금6", [land("t", 3e9, "c", { mortgageAmount: 5e8 }), cashI(6e8)]);
+  });
+  it("S9 분납 경계", async () => {
+    for (const v of [5e8]) await go(`S9 ${v}`, [land("t", v)]);
+  });
+});

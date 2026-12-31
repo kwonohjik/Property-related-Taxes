@@ -1,0 +1,52 @@
+import { NextRequest } from "next/server";
+import { POST } from "@/app/api/calc/inheritance/route";
+import { buildFilingForm9Data } from "@/lib/calc/filing-form-9-data";
+import {
+  inheritancePayableBaseTax,
+  inheritancePaymentInKindAssessment,
+  inheritancePaymentInKindFilingAmount,
+  inheritanceSplitPaymentFilingAmount,
+} from "@/lib/calc/inheritance-split-payment";
+import type { EstateItem, Heir, InheritanceTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
+
+export async function route(body: Record<string, unknown>): Promise<InheritanceTaxResult> {
+  const res = await POST(
+    new NextRequest("http://localhost/api/calc/inheritance", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+    }),
+  );
+  const json = await res.json();
+  if (res.status !== 200) throw new Error(`${res.status} ${JSON.stringify(json).slice(0, 900)}`);
+  return json.result as InheritanceTaxResult;
+}
+export const KID = { id: "k", relation: "child", name: "자녀", birthDate: "1975-06-01", isHeir: true };
+export const alloc = (v: number, h = "k") => [{ heirId: h, amount: v }];
+export const landOf = (id: string, v: number, h = "k", extra: Record<string, unknown> = {}) => ({ id, category: "real_estate_land", name: id, marketValue: v, heirAllocations: alloc(v, h), ...extra });
+export const depositOf = (id: string, v: number, h = "k") => ({ id, category: "financial", name: id, marketValue: v, heirAllocations: alloc(v, h) });
+export const loanOf = (id: string, v: number, h = "k") => ({ id, category: "receivable", name: id, receivableMode: "simple", receivablePrincipal: v, heirAllocations: alloc(v, h) });
+export const unlistedOf = (id: string, v: number, h = "k") => ({
+  id, category: "unlisted_stock", name: id, heirAllocations: alloc(v, h),
+  unlistedStockData: { totalShares: 50_000, ownedShares: 50_000, weightedNetIncome: v * 0.1, netAssetValue: v, capitalizationRate: 0.1 },
+});
+export function bodyOf(death: string, items: unknown[], heirs: unknown[] = [KID], over: Record<string, unknown> = {}) {
+  return { decedentType: "resident", deathDate: death, preGiftsWithin10Years: [], heirs, estateItems: items,
+    deductionInput: { heirs, deathDate: death }, creditInput: { isFiledOnTime: true }, ...over };
+}
+export interface PayOpt { inst?: boolean; split?: boolean; splitAmt?: string; pik?: boolean; pikAmt?: string }
+export function cells(r: InheritanceTaxResult, items: unknown[], heirs: unknown[], death: string, o: PayOpt = {}) {
+  const its = items as EstateItem[];
+  const b43 = inheritancePaymentInKindFilingAmount(r, its, { paymentInKindEnabled: !!o.pik, paymentInKindIneligibleAmount: "", paymentInKindRequestedAmount: o.pikAmt ?? "" });
+  const splitBase = inheritancePayableBaseTax(r, { paymentInKindRequested: b43 });
+  const b44 = inheritanceSplitPaymentFilingAmount(splitBase, { installmentEnabled: !!o.inst, splitPaymentEnabled: !!o.split, splitPaymentAmount: o.splitAmt ?? "", deathDate: death });
+  const d = buildFilingForm9Data(r, heirs as Heir[], death, undefined, undefined, b44, b43);
+  const a = inheritancePaymentInKindAssessment(r, its, 0, o.pikAmt ? Number(o.pikAmt) : undefined);
+  const row = (n: string) => { const x = d.rightRows.find((y) => y.number === n)!; return x.display === "dash" ? "—" : x.amount.toLocaleString("ko-KR"); };
+  return { d, a, b43, b44, splitBase, row };
+}
+export const f = (x: number | undefined | null) => (x == null ? "∅" : x.toLocaleString("ko-KR"));
+export function dump(tag: string, r: InheritanceTaxResult, c: ReturnType<typeof cells>) {
+  const a = c.a;
+  console.log(`\n[${tag}] 평가 ${r.valuationResults.map((v) => `${v.estateItemId}=${f(v.valuatedAmount)}`).join(" ")} | gross ${f(r.grossEstateValue)} 과세가액 ${f(r.taxableEstateValue)} giftHeir ${f(r.priorGiftToHeirTotal)} giftAgg ${f(r.priorGiftAggregated as never)} 결정세액 ${f(r.finalTax)}`);
+  console.log(`   ㊶ ${f(c.d.values["㊶"])} ㊷ ${c.row("㊷")} ㊸ ${c.row("㊸")} ㊹ ${c.row("㊹")} ㊺ ${c.row("㊺")}`);
+  console.log(`   eligible ${a.eligible} 분자 ${f(a.requirement.realEstateSecuritiesValue)} 1/2 ${f(a.requirement.halfThreshold)} 금융 ${f(a.requirement.financialValue)} 분모 ${f(a.estateBase)} L1 ${f(a.limit1)} L2 ${f(a.limit2)} 허용 ${f(a.allowedLimit)} §73④ ${f(a.unlistedStockCap)}`);
+}

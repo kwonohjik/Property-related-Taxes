@@ -11,11 +11,13 @@ import { z } from "zod";
 
 export const familyBusinessInheritanceInputSchema = z.object({
   businessType: z.enum(["individual", "corporate"]),
-  operatingYears: z.number().int().nonnegative(),
+  operatingYears: z.number().int("가업 영위 연수는 만 연수(정수)로 입력하세요.").nonnegative(),
   deathDate: z.string().optional(),
   enterpriseSize: z.enum(["sme", "medium"]),
   averageRevenue3Y: z.number().nonnegative().optional(),
+  priorYearRevenue: z.number().nonnegative().optional(),
   totalAssets: z.number().nonnegative().optional(),
+  scaleUpFromSmeConfirmed: z.boolean().optional(),
   isEligibleIndustry: z.boolean(),
   decedentMajorShareholdingMet: z.boolean().optional(),
   isListedOnExchange: z.boolean().optional(),
@@ -32,9 +34,24 @@ export const familyBusinessInheritanceInputSchema = z.object({
   additionalFamilyBusinesses: z
     .array(
       z.object({
-        operatingYears: z.number().int().nonnegative(),
+        operatingYears: z.number().int("추가 가업의 영위 연수는 만 연수(정수)로 입력하세요.").nonnegative(),
         businessValue: z.number().nonnegative(),
+        estateItemIds: z.array(z.string()).optional(),
         label: z.string().optional(),
+        businessType: z.enum(["individual", "corporate"]).optional(),
+        isEligibleIndustry: z.boolean().optional(),
+        decedentMajorShareholdingMet: z.boolean().optional(),
+        decedentCEORequirementMet: z.boolean().optional(),
+        heirTwoYearEngagement: z.boolean().optional(),
+        heirOfficerByFilingDeadline: z.boolean().optional(),
+        heirCEOWithinTwoYears: z.boolean().optional(),
+        enterpriseSize: z.enum(["sme", "medium"]).optional(),
+        scaleUpFromSmeConfirmed: z.boolean().optional(),
+        totalAssets: z.number().nonnegative().optional(),
+        averageRevenue3Y: z.number().nonnegative().optional(),
+        priorYearRevenue: z.number().nonnegative().optional(),
+        isInOpportunityDevelopmentZone: z.boolean().optional(),
+        ofzWorkforceRatio50PlusMet: z.boolean().optional(),
       }),
     )
     .optional(),
@@ -46,6 +63,7 @@ export const familyBusinessInheritanceInputSchema = z.object({
   hasTaxFraudConviction: z.boolean().optional(),
   // ⑫ 요건 자동판정 기초데이터 (Phase 1, 2026-06-02) — 미추가 시 z.object 침묵 strip → 엔진 미도달
   heirId: z.string().optional(),
+  coHeirIds: z.array(z.string()).optional(),
   heirBirthDate: z.string().optional(),
   heirEngagementStartDate: z.string().optional(),
   heirCEOAppointDate: z.string().optional(),
@@ -71,8 +89,7 @@ export const familyBusinessInheritanceInputSchema = z.object({
 }).superRefine((fb, ctx) => {
   // 기업 규모 요건 — ⑧ `validateFamilyBusinessEnterpriseSize`와 같은 조건(2026-09-30).
   // 비우면 엔진이 0으로 읽어(`family-business.ts`) 규모 요건이 조용히 충족됐다.
+  // 중견의 매출 칸은 상속개시일에 따라 달라 `refineInheritanceRequiredInputs`가 본다(여기서는 최상위 deathDate를 못 본다).
   if (fb.enterpriseSize === "sme" && fb.totalAssets == null)
-    ctx.addIssue({ code: "custom", path: ["totalAssets"], message: "중소기업은 자산총액이 필요합니다 (상증령 §15①3호 — 5천억원 미만)" });
-  if (fb.enterpriseSize === "medium" && fb.averageRevenue3Y == null)
-    ctx.addIssue({ code: "custom", path: ["averageRevenue3Y"], message: "중견기업은 직전 3년 평균 매출액이 필요합니다 (상증령 §15②3호)" });
+    ctx.addIssue({ code: "custom", path: ["totalAssets"], message: "중소기업은 자산총액이 필요합니다 (상증령 §15① — 5천억원 미만)" });
 });

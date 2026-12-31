@@ -14,7 +14,7 @@ const ROW = { region: "non_capital", regionCode: "4682025021", officialPrice: "1
 test("[CRE-1] ⑳ 성립 + §98 감면주택 행(Q-4 (c)) · 임대주택 2007 취득 — ⑳ 비과세 · 겹침 「확인 필요」 없음", async ({ page }) => {
   await gotoTransferHoldingsStep(page, {
     houses: [
-      { ...ROW, id: "r1", acquisitionDate: "2007-01-01", isLongTermRental: true },
+      { ...ROW, id: "r1", acquisitionDate: "2007-01-01", isLongTermRental: true, rentalType: "A", rentalStartOfficialPrice: "300000000" },
       {
         ...ROW,
         id: "h3",

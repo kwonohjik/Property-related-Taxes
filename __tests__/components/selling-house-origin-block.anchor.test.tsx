@@ -48,11 +48,13 @@ describe("SellingHouseOriginBlock", () => {
     expect(hint).toContain("헐기 전 종전주택 취득일을 넣는 것이 원칙");
     expect(hint).toContain("다주택 중과 한시 유예 보유기간 기산에 쓰입니다");
   });
-  it("W-4 원조합원 · 계산기 — 「재개발/재건축 APT」 유도와 한시 유예 보유기간 기산에만", () => {
+  it("W-4 원조합원 · 계산기 — 「재개발/재건축 APT」 유도 · 한시 유예 보유기간 기산 · 위기 취득 특례 판정", () => {
     render(<SellingHouseOriginBlock asset={{ sellingHouseRebuildKind: "original_member_house" }} onUpdate={vi.fn()} />);
     const hint = screen.getByTestId("selling-house-origin-hint").textContent ?? "";
     expect(hint).toContain("「재개발/재건축 APT」");
-    expect(hint).toContain("한시 유예 보유기간 기산에만 쓰입니다");
+    // 브라우저 확인(F2) — 원조합원 행은 이 날짜(종전주택 취득일)로 위기 취득 특례를 판정한다(sr1225-f2-self-rebuild-crisis 대조 시료: 종전 2004 · 완공 2011 → 중과)
+    expect(hint).toContain("다주택 중과 한시 유예 보유기간 기산과 위기 취득 특례(2009.3.16.~2012.12.31. 취득) 판정에 쓰입니다");
+    expect(hint).not.toContain("기산에만");
     expect(hint).not.toContain("넣는 것이 원칙");
   });
   it("W-5 자가 재건축 — 두 화면 공통, 한시 유예 보유기간은 완공일부터(확인 필요)", () => {
@@ -61,6 +63,13 @@ describe("SellingHouseOriginBlock", () => {
       expect(screen.getByTestId("selling-house-origin-hint").textContent).toContain("완공일부터 셉니다(확인 필요)");
       unmount();
     }
+  });
+  it.each(["self_rebuild", "original_member_house"] as const)("W-9 1주택 판정 메뉴 · %s — 중과 · 위기 취득 쓰임새를 말하지 않고, 권리가 있으면 두 특례를 말한다", (kind) => {
+    render(<SellingHouseOriginBlock judgmentMenu hideSurchargeInputs noHouseRows hasRights asset={{ sellingHouseRebuildKind: kind }} onUpdate={vi.fn()} />);
+    const text = screen.getByTestId("selling-house-origin-intro").parentElement?.textContent ?? "";
+    expect(text).not.toContain("위기 취득");
+    expect(text).not.toContain("중과");
+    expect(screen.getByTestId("selling-house-origin-hint").textContent).toContain("종전주택 취득일에도 이 날짜를 씁니다");
   });
   it("W-6 선택지 값 — 계산기는 상가 출자 갈래를 열고 1주택 판정 메뉴는 연다고 하지 않는다", () => {
     const { container, unmount } = render(<SellingHouseOriginBlock asset={{}} onUpdate={vi.fn()} />);

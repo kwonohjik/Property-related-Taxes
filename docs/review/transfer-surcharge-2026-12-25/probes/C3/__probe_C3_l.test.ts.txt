@@ -1,0 +1,27 @@
+import { it, vi, beforeEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/db/tax-rates")>()), preloadTaxRates: vi.fn() }));
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { MIX, HOUSE, LAND, mk, issues, run, mixBrief, aggBrief, brief, logger, other, type J } from "./__probe_C3_lib";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+const log = logger("c3_l");
+void LAND; void mixBrief;
+const FIVE = { standardPriceAtAcq: "300000000", standardPricePerSqmAtAcq: "400000", buildingStandardPriceAtAcq: "150000000", standardPricePerSqmAtTransfer: "800000", buildingStandardPriceAtTransfer: "400000000", standardPriceAtTransfer: "800000000" };
+const H = (o: J = {}) => HOUSE(1, { acquisitionDate: "2014-01-04", fixedAcquisitionPrice: "500000000", actualSalePrice: "1000000000", buildingFootprintArea: "100", appurtenantLandZone: "metropolitan_residential", isUrbanArea: true, areaScenario: "same", acquisitionArea: "500", transferArea: "500", ...FIVE, ...o });
+const CARD = (o: J = {}) => LAND(2, { acquisitionDate: "2014-01-04", landNature: "appurtenant", acquisitionArea: "200", transferArea: "200", actualSalePrice: "200000000", fixedAcquisitionPrice: "114285714", standardPriceAtTransfer: "160000000", standardPricePerSqmAtTransfer: "800000", ...o });
+const roster = (n: number) => Array.from({ length: n }, (_, i) => other(`h${i}`, { acquisitionDate: "2013-05-01" }));
+it("L 일반 주택 배율 초과분 장특 — 한 자산 vs 초과분만 별도 카드", async () => {
+  for (const [td, cnt, reg] of [["2026-05-01", 1, true], ["2026-05-09", 1, true], ["2026-05-10", 1, true], ["2026-06-10", 0, true], ["2026-06-10", 1, true], ["2026-06-10", 2, true], ["2026-06-10", 1, false], ["2019-06-01", 1, true], ["2022-03-01", 1, true], ["2027-06-10", 1, true], ["2028-06-10", 1, true]] as [string, number, boolean][]) {
+    const f = { transferDate: td, filedFrom2027: "yes", isRegulatedArea: reg };
+    const a = { surchargeReliefHouse: "no", ...(reg ? {} : { regionCode: "4111710100", addressJibun: "경기도 수원시 영통구 매탄동 1" }) };
+    const c = reg ? {} : { regionCode: "4111710100", addressJibun: "경기도 수원시 영통구 매탄동 2" };
+    const s = mk({ asset: H(a), houses: roster(cnt), form: f }); const rs = await run(s);
+    log(`[S ${td} +${cnt} reg=${reg}] ${JSON.stringify(issues(s))} ${brief(rs)} clauses=${JSON.stringify(rs.r?.splitPartRateClauses)} L=${JSON.stringify(rs.r?.splitDetail?.land ?? null)?.slice(0, 160)} nb=${JSON.stringify(rs.r?.splitDetail?.nonBusinessLandPart ?? null)?.slice(0, 420)} W=${JSON.stringify((rs.r?.warnings ?? []).map((w: string) => w.slice(0, 120)))}`);
+    const b = mk({ assets: [H({ ...a, acquisitionArea: "300", transferArea: "300", actualSalePrice: "800000000", fixedAcquisitionPrice: "385714286" }), CARD(c)], houses: roster(cnt), form: f }); const rb = await run(b);
+    log(`[B ${td} +${cnt} reg=${reg}] ${JSON.stringify(issues(b))} ${aggBrief(rb)}`);
+  }
+}, 55000);
+it("L2 부수토지 카드 배율 초과(이내분 + 초과분)", async () => {
+  const b = mk({ assets: [H({ acquisitionArea: "200", transferArea: "200", actualSalePrice: "700000000", fixedAcquisitionPrice: "328571429" }), CARD({ acquisitionArea: "300", transferArea: "300", actualSalePrice: "300000000", fixedAcquisitionPrice: "171428571", standardPriceAtTransfer: "240000000" })], houses: roster(1) });
+  log(`[B2] ${JSON.stringify(issues(b))} ${aggBrief(await run(b))}`);
+}, 50000);

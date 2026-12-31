@@ -1,0 +1,97 @@
+import { describe, it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(false) }));
+import { go, H, dep, G, type Case, type R } from "./rh";
+let seed = 20261225;
+const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+const pick = <T,>(a: T[]) => a[Math.floor(rnd() * a.length)];
+const amt = (lo: number, hi: number, unit = 1e6) => Math.round((lo + rnd() * (hi - lo)) / unit) * unit;
+function gen(): Case {
+  const death = pick(["2015-04-04", "2017-07-07", "2018-08-08", "2021-02-02", "2024-11-11", "2026-06-06"]);
+  const heirs = [] as ReturnType<typeof H>[];
+  if (rnd() < 0.5) heirs.push(H("sp", "spouse", { birthDate: "1952-05-05", gender: "female" }));
+  const nk = 1 + Math.floor(rnd() * 3);
+  for (let i = 0; i < nk; i++) heirs.push(H(`k${i}`, "child", { birthDate: `197${i}-04-04` }));
+  if (rnd() < 0.3) heirs.push(H("fr", "legatee", { isHeir: false, legateeKinship: "none", birthDate: "1965-01-01" }));
+  if (rnd() < 0.3) heirs.push(H("gs", "legatee", { isHeir: false, isGenerationSkipBeneficiary: true, birthDate: "1996-01-01" }));
+  if (rnd() < 0.15) heirs.push(H("co", "corporate", { isHeir: false, isForProfit: true, birthDate: undefined }));
+  const ids = heirs.map((h) => h.id);
+  const items = [];
+  const ni = 1 + Math.floor(rnd() * 3);
+  for (let i = 0; i < ni; i++) {
+    const v = amt(1e8, 25e8);
+    const rec = ids.filter(() => rnd() < 0.6); if (rec.length === 0) rec.push(pick(ids));
+    const a: Record<string, number> = {}; let left = v;
+    rec.forEach((id, j) => { const x = j === rec.length - 1 ? left : Math.min(left, amt(0, left)); a[id] = x; left -= x; });
+    items.push(dep(`i${i}`, v, a));
+  }
+  const gifts = [];
+  const ng = Math.floor(rnd() * 3);
+  const dy = Number(death.slice(0, 4));
+  for (let i = 0; i < ng; i++) {
+    const d = pick(ids.filter((x) => x !== "co"));
+    const ga = amt(3e7, 12e8);
+    const isHeir = d === "sp" || d.startsWith("k");
+    gifts.push(G({ giftDate: `${dy - 1 - Math.floor(rnd() * (isHeir ? 8 : 3))}-03-03`, giftAmount: ga, giftTaxPaid: rnd() < 0.3 ? 0 : amt(0, ga * 0.3, 1e4), doneeId: d, isHeir, beneficiaryType: isHeir ? "heir" : "legatee", doneeRelation: d === "sp" ? "spouse" : isHeir || d === "gs" ? "lineal_descendant" : "other" }));
+  }
+  const c: Case = { death, heirs, items, gifts, filed: rnd() < 0.8 };
+  if (rnd() < 0.5) c.debts = amt(0, 8e8);
+  if (rnd() < 0.3) { const fb = amt(1e8, 20e8); c.credit = { foreignTaxPaid: amt(1e6, 6e8), foreignInheritanceTaxBase: fb }; }
+  return c;
+}
+const pay = (r: R) => Object.values(r.heirAllocationResult!.perHeir).filter((h) => h.isTaxPayer !== false);
+const flags = (r: R): string[] => {
+  const a = r.heirAllocationResult!; const f: string[] = [];
+  for (const h of pay(r)) {
+    if (h.taxableValueShare === 0 && h.debtShare > h.directEstateAmount + h.priorGiftAmount + (h.presumedAmount ?? 0)) f.push("NEGNET");
+    if (h.indirectTaxBaseShare < 0) f.push("NEGIND");
+    if (h.taxBaseShare <= 0 && h.generationSkipSurcharge > 0) f.push("ZEROSUR");
+    if (h.preFilingCreditTax < 0) f.push("NEG13");
+  }
+  if (a.indirectNumerator < 0) f.push("NUM<0"); if (a.indirectNumerator === 0) f.push("NUM0");
+  if ((a.indirectDistributionBase ?? 0) <= 0) f.push("DEN<=0"); if (a.computedTaxShareDenominator <= 0) f.push("CDEN<=0");
+  return [...new Set(f)];
+};
+describe("fuzz", () => {
+  it("등식·음수·순서", async () => {
+    const N = 6000; let ok = 0, blocked = 0, noAlloc = 0;
+    const stat: Record<string, number> = {}; const bump = (k: string) => (stat[k] = (stat[k] ?? 0) + 1);
+    const shown: Record<string, number> = {};
+    const show = (k: string, c: Case, extra: string) => { shown[k] = (shown[k] ?? 0) + 1; if (shown[k] <= 3) console.log(`\n[${k}] ${extra}\n ${JSON.stringify(c)}`); };
+    for (let n = 0; n < N; n++) {
+      const c = gen(); const { r, err } = await go(c);
+      if (err) { blocked++; if (blocked <= 3) console.log("차단 예", err.slice(0, 160)); continue; }
+      ok++;
+      const cd = r!.creditDetail!;
+      const dy = Number(c.death.slice(0, 4));
+      for (const k of ["giftTaxCredit", "foreignTaxCredit", "shortTermReinheritCredit", "filingCredit", "specialTreatmentCredit"] as const)
+        if (cd[k] < 0) { bump(`NEG_${k}_${dy >= 2016 ? "post2016" : "pre2016"}`); if (dy >= 2016) show("NEGCREDIT_POST2016", c, `${k}=${cd[k]}`); }
+      if (r!.finalTax < 0) { bump("NEG_FINAL"); show("NEG_FINAL", c, String(r!.finalTax)); }
+      if (!r!.heirAllocationResult) { noAlloc++; continue; }
+      const f = flags(r!);
+      const s15 = pay(r!).reduce((s, h) => s + h.finalTax, 0) - r!.finalTax;
+      const s14 = pay(r!).reduce((s, h) => s + h.filingCredit, 0) - cd.filingCredit;
+      const clean = f.length === 0;
+      if (s15 !== 0) { bump(clean ? "I15_CLEAN" : "I15_flag:" + f.join("+")); if (clean) show("I15_CLEAN", c, `d=${s15} warn=${JSON.stringify(r!.warnings)}`); }
+      if (s14 !== 0) { bump(clean ? "I14_CLEAN" : "I14_flagged"); if (clean) show("I14_CLEAN", c, `d=${s14}`); }
+      // 요약 §28 = Σ일반 ⑫c + Σ⑩c
+      const per = Object.values(r!.heirAllocationResult.perHeir);
+      const g28 = pay(r!).reduce((s, h) => s + h.priorGiftCredit - (h.priorGiftSpecialCredit ?? 0), 0) + per.reduce((s, h) => s + (h.nonHeirGiftCredit ?? 0), 0);
+      if (g28 !== cd.giftTaxCredit) { bump(clean ? "G28_CLEAN" : "G28_flagged"); if (clean) show("G28_CLEAN", c, `Σ=${g28} 요약=${cd.giftTaxCredit}`); }
+      const o = pay(r!).reduce((s, h) => s + (h.otherCreditShare ?? 0), 0) + (r!.heirAllocationResult.otherCreditUnallocated ?? 0);
+      if (o !== cd.foreignTaxCredit + cd.shortTermReinheritCredit) { bump(clean ? "O29_CLEAN" : "O29_flagged"); if (clean) show("O29_CLEAN", c, `Σ=${o} 요약=${cd.foreignTaxCredit}`); }
+      for (const h of pay(r!)) if (h.finalTax < 0 && clean) { bump("NEG15_CLEAN"); show("NEG15_CLEAN", c, h.heirId); }
+      // 순서
+      if (n % 3 === 0) {
+        const c2 = { ...c, heirs: [...c.heirs].reverse(), items: [...c.items].reverse(), gifts: [...(c.gifts ?? [])].reverse() };
+        const r2 = (await go(c2)).r;
+        if (r2?.heirAllocationResult) {
+          const dF = Math.abs(r2.finalTax - r!.finalTax);
+          let dH = 0; for (const h of per) dH = Math.max(dH, Math.abs(h.finalTax - r2.heirAllocationResult.perHeir[h.heirId].finalTax));
+          if (dF > 3) { bump("PERM_FINAL>3"); show("PERM_FINAL", c, `d=${dF}`); }
+          if (dH > 5) { bump(clean ? "PERM_HEIR>5_CLEAN" : "PERM_HEIR>5_flag:" + f.join("+")); if (clean) show("PERM_HEIR_CLEAN", c, `d=${dH}`); }
+        }
+      }
+    }
+    console.log("\n총", N, "통과", ok, "차단", blocked, "배부표 없음", noAlloc, "\n", stat);
+  }, 380000);
+});

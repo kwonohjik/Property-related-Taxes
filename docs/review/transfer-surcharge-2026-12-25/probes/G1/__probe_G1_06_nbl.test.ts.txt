@@ -1,0 +1,19 @@
+import { it } from "vitest";
+import { mk, run, issues, sum, line, logger, MIXN, HOUSE, LAND, BGM, other, type J } from "./__probe_G1_lib";
+const log = logger("06_nbl");
+const HX = (o: J = {}): J => HOUSE({ acquisitionArea: "900", transferArea: "900", buildingFootprintArea: "150", isUrbanArea: true, ...o });
+const P: [string, (o: J) => J[]][] = [
+  ["겸용N", (o) => [MIXN(o)]], ["겸용N-BG", (o) => [MIXN({ ...BGM(), ...o })]], ["겸용N-BG주택귀속", (o) => [MIXN({ ...BGM({ bgMortgageAttribution: "housing" }), ...o })]],
+  ["겸용N+토지", (o) => [MIXN(o), LAND()]], ["토지+겸용N", (o) => [{ ...LAND(), assetId: "asset-land1" }, MIXN({ ...o, assetId: "asset-mix2" })]],
+  ["겸용N지분", (o) => [MIXN({ ...o, ownershipNumerator: "60", ownershipDenominator: "100", actualSalePrice: "1200000000" }), MIXN({ ...o, ownershipNumerator: "40", ownershipDenominator: "100", actualSalePrice: "800000000", assetId: "asset-2b" })]],
+];
+it("배율 초과 × 완화 × 연도", async () => {
+  for (const [td, r, ff] of [["2026-06-10", "yes", "yes"], ["2026-06-10", "yes", "no"], ["2027-06-10", "yes", ""], ["2027-06-10", "no", ""], ["2028-06-10", "yes", ""], ["2028-06-10", "no", ""], ["2029-06-10", "", ""]] as string[][]) for (const n of [1, 2]) {
+    log(`\n== ${td} 완화=${r} 2027신고=${ff} 타주택=${n}`);
+    for (const [p, a] of P) { const f = mk({ assets: a({ surchargeReliefHouse: r }), td, houses: Array.from({ length: n }, (_, i) => other("h" + i)), form: { filedFrom2027: ff } }); const x = await run(f); const s = sum(x);
+      const nb = (s.cards ?? []).filter((c: J) => /nbl/.test(c.id)).map((c: J) => `nbl[g${c.gain} l${c.ltd} r${c.rate} +${c.add}]`).join("");
+      const agg = x.data?.aggregated;
+      log(`${p.padEnd(9)} ${JSON.stringify(issues(f).map((t) => t.slice(0, 80)))} tax=${s.tax ?? s.err} loc=${s.loc} add=${s.add ?? (s.cards ?? []).filter((c: J) => /house/.test(c.id)).map((c: J) => c.add)} ${s.nblGain !== undefined ? `nbl[g${s.nblGain} l${s.ltdN} +${s.nblAdd}]` : nb} 고지=${JSON.stringify(s.notices)} ${JSON.stringify((x.r?.total?.partRateClauses ?? []))} 방식=${agg?.calculatedTaxByGeneral ?? agg?.comparedTaxApplied ?? x.r?.total?.comparisonMethod ?? ""}`);
+    }
+  }
+}, 60000);

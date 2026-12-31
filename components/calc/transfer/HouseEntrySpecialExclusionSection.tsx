@@ -33,12 +33,14 @@ interface Props {
 
 /**
  * 「인구감소지역 소재 주택」 토글 안내 — 이 답은 중과 주택 수(소령 §167의3①12호 다·라목)와 조특법 §71의2 인구감소지역주택 판정에 **함께** 쓰인다
- * (엔진 `isPopulationDeclineArea ?? 자동판정`). 종전 문구 「중과 주택 수 전용 — §71의2는 자동 판정」은 반대로 안내해 끄도록 유도했다(D-50 (a)).
+ * (두 엔진이 같은 술어 `populationDeclineLocationOf`). 종전 문구 「중과 주택 수 전용 — §71의2는 자동 판정」은 반대로 안내해 끄도록 유도했다(D-50 (a)).
+ * SR1225-105 (추가 결정 2 · 결정 16) — 법정동 코드가 있으면 고시(취득일 현재 목록)가 정한다: 목록 밖 주소이면 켠 답은 어느 판정에도 쓰이지 않고,
+ * 끈 답은 두 판정 모두 따른다. 코드가 없으면 켠 답과 지역 유형 라디오대로 판정한다(유형을 고르지 않으면 중과 쪽은 불성립 + 확인 필요 — SR1225-46).
  */
 const POP_DECLINE_TOGGLE_DESCRIPTION =
-  `주소를 입력하면 자동으로 정해집니다 — 사실과 다를 때만 바꾸세요. 이 답은 다주택 중과 주택 수(${MULTI_HOUSE.SECOND_HOME_DEPOPULATION})와 ` +
-  `1세대1주택 비과세의 인구감소지역주택 특례(${TRANSFER.POP_DECLINE_HOUSE_71_2})에 함께 쓰이며, 끄면 두 판정 모두 인구감소지역이 아닌 것으로 봅니다. ` +
-  "수도권(접경지역 제외)·광역시 자치구는 켜도 대상이 아닙니다. 중과 주택 수 제외는 2026.1.1. 이후 취득·가액 한도 이하·취득 전 보유주택과 다른 시·군·구일 때입니다(등록 요건 없음).";
+  `이 답은 다주택 중과 주택 수(${MULTI_HOUSE.SECOND_HOME_DEPOPULATION})와 1세대1주택 비과세의 인구감소지역주택 특례(${TRANSFER.POP_DECLINE_HOUSE_71_2})에 함께 쓰이며, ` +
+  "끄면 두 판정 모두 인구감소지역이 아닌 것으로 봅니다. 주소 검색으로 소재지를 고르면 취득일 현재 고시 목록으로 정해지고, 목록에 없는 주소이면 켠 답은 두 판정 어디에도 쓰이지 않습니다. " +
+  "주소가 없으면 이 답과 아래 지역 유형대로 판정합니다. 수도권(접경지역 제외)·광역시 자치구는 켜도 대상이 아닙니다. 중과 주택 수 제외는 2026.1.1. 이후 취득·가액 한도 이하·취득 전 보유주택과 다른 시·군·구일 때입니다(등록 요건 없음).";
 
 export function HouseEntrySpecialExclusionSection({ house, onUpdate, popDeclineBlockShown = false }: Props) {
   /**
@@ -245,7 +247,7 @@ export function HouseEntrySpecialExclusionSection({ house, onUpdate, popDeclineB
       <ToggleCard
         variant="card"
         tone="rose"
-        // 표시 fallback = 엔진(`house.isPopulationDeclineArea ?? autoKind !== null`)과 같은 술어 — store에 쓰지 않는다.
+        // 표시 fallback(답이 없으면 주소 자동 판정) — store에 쓰지 않는다. 판정은 코드가 있으면 고시 목록이 정한다(SR1225-105 · 결정 16 — 위 안내).
         checked={house.isPopulationDeclineArea ?? autoPopulationAreaKind != null}
         onCheckedChange={(v) =>
           onUpdate({
@@ -260,26 +262,28 @@ export function HouseEntrySpecialExclusionSection({ house, onUpdate, popDeclineB
           <div className="space-y-1">
             <label className="block text-caption text-muted-foreground font-medium">지역 유형 (가액 한도)</label>
             {/*
-              🔴 **표시 fallback을 엔진과 맞춘다** (2026-09-07 UI 리뷰).
-                 ④(`transfer-tax-api-houses.ts:117`)는 `populationAreaType`을 **fallback 없이**
-                 그대로 보내고, 엔진(`multi-house-surcharge-count.ts:478`)은
-                 `house.populationAreaType ?? autoKind ?? undefined`로 `regionCode` 자동판정을
-                 끼워 넣는다. 그런데 화면만 `?? "interest"`(4억)라, 소재지가 실제
-                 **인구감소지역(다목·9억)** 인데 사용자가 라디오를 건드리지 않은 경우
-                 **화면은 4억 한도라 말하고 엔진은 9억으로 계산**했다.
-                 자동판정 결과를 표시 fallback으로 쓴다(3중 패턴 — store에 쓰지 않는다).
+              SR1225-105 — 주소 자동 판정(고시 · 취득일 현재 목록)이 있으면 엔진은 그 유형을 쓴다(결정 Q-45 (가)) — 라디오는 읽기 전용으로
+                 고시 판정을 보인다. 자동 판정이 없으면 고른 값만 보인다 — 고르지 않으면 아무것도 고른 것처럼 보이지 않는다(종전 표시 fallback
+                 `?? "interest"`는 store에 없는 값이었다). 표시 전용 — store에 쓰지 않는다.
             */}
             <RadioCardGroup
               name={`house-pop-area-${house.id}`}
               layout="inline"
               tone="rose"
-              value={house.populationAreaType ?? autoPopulationAreaKind ?? "interest"}
+              value={autoPopulationAreaKind ?? house.populationAreaType ?? ""}
               onChange={(v) => onUpdate({ populationAreaType: v as "decline" | "interest" })}
               options={[
-                { value: "decline", label: "인구감소지역(다목·9억)" },
-                { value: "interest", label: "인구감소관심지역(라목·4억)" },
+                { value: "decline", label: "인구감소지역(다목·9억)", disabled: !!autoPopulationAreaKind },
+                { value: "interest", label: "인구감소관심지역(라목·4억)", disabled: !!autoPopulationAreaKind },
               ]}
             />
+            {house.regionCode && (
+              <p className="text-caption text-muted-foreground" data-testid={`house-pop-area-by-address-${house.id}`}>
+                {autoPopulationAreaKind
+                  ? "주소로 정한 고시상 유형입니다 — 바꿀 수 없습니다."
+                  : `주소로는 취득일 현재 인구감소지역·관심지역 목록에 없어 켠 답을 다주택 중과 주택 수 제외와 인구감소지역주택 특례(${TRANSFER.POP_DECLINE_HOUSE_71_2}) 판정에 쓰지 않습니다.`}
+              </p>
+            )}
           </div>
           {/* MHS2612-MS-06 — 다·라목 가액 한도는 「해당 주택 취득일 현재」 기준시가다(양도일 공시가격이 아니다). 2026.1.1. 전 취득은 다·라목 밖이라 묻지 않는다. */}
           {(!house.acquisitionDate || house.acquisitionDate >= SECOND_HOME_ACQ_FROM_YMD) &&

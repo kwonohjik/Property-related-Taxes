@@ -1,0 +1,46 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>();
+  return { ...actual, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => actual.loadFallbackTransferRates(d)) };
+});
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { mk, run, brief, issues, other, right, BUSAN, type J } from "./__probe_C1_harness";
+const log = (...a: unknown[]) => process.stdout.write(a.join(" ") + "\n");
+const show = async (name: string, f: J, patch: J = {}) => {
+  const x = await run(f, patch); const d = x.r?.multiHouseSurchargeDetail ?? x.r?.multiHouseSurchargeEvaluation;
+  log(`[C ${name}]`, brief(x), `gain=${x.r?.transferGain}/${x.r?.taxableGain}`, "ISS", JSON.stringify(issues(f)), "W", JSON.stringify([...(d?.warnings ?? []), ...(x.r?.warnings ?? [])]).slice(0, 700), "LAW", JSON.stringify((x.r?.lawChangeNotices ?? []).map((n: J) => String(n.message ?? n).slice(0, 60))));
+};
+const price = (p: string, a = "500000000") => ({ actualSalePrice: p, fixedAcquisitionPrice: a });
+it("high price temp two house", async () => {
+  // 종전주택 2014 취득, 신규주택 2024-06 취득 → 3년내
+  const newH = other("h1", { acquisitionDate: "2024-06-01" });
+  for (const p of ["1200000000", "1200000001", "2000000000"]) for (const d of ["2026-05-09", "2026-09-18"])
+    await show(`일시2주택 ${p} ${d}`, mk({ houses: [newH], asset: { ...price(p), residencePeriodMonthsAsset: "60" }, form: { transferDate: d, contractTotalPrice: p } }));
+  await show(`일시2주택 거주0 취득당시조정(2018취득)`, mk({ houses: [newH], asset: { ...price("2000000000"), acquisitionDate: "2018-10-01" }, form: { contractTotalPrice: "2000000000" } }));
+  await show(`일시2주택 3년초과 하루`, mk({ houses: [other("h1", { acquisitionDate: "2023-09-17" })], asset: { ...price("2000000000"), residencePeriodMonthsAsset: "60" }, form: { contractTotalPrice: "2000000000" } }));
+  await show(`일시2주택 3년 만료일`, mk({ houses: [other("h1", { acquisitionDate: "2023-09-18" })], asset: { ...price("2000000000"), residencePeriodMonthsAsset: "60" }, form: { contractTotalPrice: "2000000000" } }));
+  await show(`1세대아님 일시`, mk({ houses: [newH], asset: { ...price("2000000000"), residencePeriodMonthsAsset: "60" }, form: { contractTotalPrice: "2000000000", isOneHousehold: false } }));
+});
+it("unregistered / loss / relief answers", async () => {
+  await show("미등기 3주택 10억 차익", mk({ n: 2, asset: price("1500000000"), form: { contractTotalPrice: "1500000000", isUnregistered: true } }));
+  await show("미등기 3주택 25억 차익", mk({ n: 2, asset: price("3000000000"), form: { contractTotalPrice: "3000000000", isUnregistered: true } }));
+  await show("등기 3주택 25억 차익", mk({ n: 2, asset: price("3000000000"), form: { contractTotalPrice: "3000000000" } }));
+  await show("차손 3주택", mk({ n: 2, asset: price("400000000"), form: { contractTotalPrice: "400000000" } }));
+  await show("차익0 3주택", mk({ n: 2, asset: price("500000000"), form: { contractTotalPrice: "500000000" } }));
+  for (const h of ["", "yes", "no", "unknown"]) for (const q of ["", "yes", "no", "unknown"])
+    await show(`2026-09 house=${h} filed=${q}`, mk({ asset: { surchargeReliefHouse: h }, form: { filedFrom2027: q } }));
+  await show(`2027 yes 단기1.5년`, mk({ asset: { surchargeReliefHouse: "yes", acquisitionDate: "2025-10-01" }, form: { transferDate: "2027-03-01" } }));
+  await show(`2028 yes 3주택`, mk({ n: 2, asset: { surchargeReliefHouse: "yes" }, form: { transferDate: "2028-03-01" } }));
+});
+it("price 9호", async () => {
+  for (const z of ["", "yes", "no", "unknown"]) for (const s of ["100000000", "100000001"])
+    await show(`9호 std=${s} zone=${z}`, mk({ asset: { standardPriceAtTransfer: s }, form: { sellingHouseExclusion: { ...(mk().sellingHouseExclusion as J), redevelopmentZoneAnswer: z || undefined } } }));
+  await show(`9호 3주택`, mk({ n: 2, asset: { standardPriceAtTransfer: "100000000" } }));
+  await show(`다른주택이 1억이하 수도권`, mk({ houses: [other("h1", { officialPrice: "100000000" })] }));
+  await show(`부산비조정 토글 Y`, mk({ asset: { regionCode: BUSAN } , form: { isRegulatedArea: true } }));
+  await show(`강남 토글 N`, mk({ form: { isRegulatedArea: false } }));
+  await show(`regionCode 없음 토글 Y`, mk({ asset: { regionCode: "" } , form: { isRegulatedArea: true } }));
+  await show(`regionCode 없음 토글 N`, mk({ asset: { regionCode: "" } , form: { isRegulatedArea: false } }));
+  await show(`명부0+권리0+주택수2`, mk({ n: 0, form: { householdHousingCount: "2" } }));
+  await show(`명부0+권리0+주택수2+확인끔`, mk({ n: 0, form: { householdHousingCount: "2", householdNoOtherHousesConfirmed: false } }));
+});

@@ -1,0 +1,53 @@
+import { it, vi, beforeEach, afterEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/db/tax-rates")>()), preloadTaxRates: vi.fn() }));
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { runSingle } from "./calc/_helpers/single-multi-route-parity";
+import { swapSellingHouse } from "@/lib/calc/swap-selling-house";
+import { mk, row, land, show, out, prog, type J } from "./__probe_planE_lib";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+afterEach(() => vi.unstubAllGlobals());
+const F = "05_low.txt";
+const big = () => [row("X", "2013-01-01"), row("Y", "2015-01-01"), row("Z", "2016-01-01")];
+const yes = { surchargeReliefHouse: "yes" }, no = { surchargeReliefHouse: "no" };
+const H = (id: string, acq: string, td: string, sale: string, cost: string, a: J = {}, f: J = {}, h = big()) => mk(id, acq, td, sale, cost, h, f, a);
+const SPLIT = { hasSeperateLandAcquisitionDate: true, landAcquisitionDate: "2004-03-01", landAcqMode: "actual", buildingAcqMode: "actual", landAcquisitionPrice: "300000000", buildingAcquisitionPrice: "200000000", landSplitMode: "actual", landTransferPrice: "600000000", buildingTransferPrice: "400000000", standardPricePerSqmAtTransfer: "3000000", buildingStandardPriceAtTransfer: "200000000", acquisitionArea: "100", transferArea: "100" };
+it("SR-84", async () => {
+  await show(F, "84 3/31 + 4/10", [H("A", "2010-01-01", "2018-03-31", "1000000000", "500000000"), H("B", "2013-05-01", "2018-04-10", "900000000", "500000000")]);
+  await show(F, "84 역순", [H("B", "2013-05-01", "2018-04-10", "900000000", "500000000"), H("A", "2010-01-01", "2018-03-31", "1000000000", "500000000")]);
+  await show(F, "84 3/31 둘", [H("A", "2010-01-01", "2018-03-31", "1000000000", "500000000"), H("B", "2013-05-01", "2018-03-30", "900000000", "500000000")]);
+}, 60000);
+it("SR-86", async () => {
+  for (const [td, h] of [["2018-12-31", 1], ["2019-01-01", 1], ["2019-06-15", 1], ["2019-06-15", 2], ["2019-12-31", 1], ["2020-01-01", 1]] as [string, number][]) {
+    const acq = td < "2019-02-01" ? "2018-05-01" : td < "2019-12-01" ? "2018-11-01" : "2019-05-01";
+    const hs = () => big().slice(0, h);
+    await show(F, `86 ${td} ${h + 1}주택 3억+1억`, [H("A", acq, td, "600000000", "300000000", {}, {}, hs()), H("B", acq, td, "400000000", "300000000", {}, {}, hs())]);
+  }
+  out(F, { 손계산: "자산별 큰 세액 — 기본공제 A", two: [Math.max(prog("2018", 297_500_000, 10), 297_500_000 * 0.4), Math.max(prog("2018", 100_000_000, 10), 40_000_000)], three: [Math.max(prog("2018", 297_500_000, 20), 119_000_000), Math.max(prog("2018", 100_000_000, 20), 40_000_000)] });
+}, 60000);
+it("SR-85 · 87", async () => {
+  await show(F, "85 1호 채택", [H("A", "2014-01-01", "2027-05-20", "800000000", "500000000", yes), H("B", "2014-01-01", "2027-06-20", "510000000", "500000000", no), land("L", "2027-07-20", "900000000", "600000000")]);
+  await show(F, "87가 단기 예+아니오", [H("A", "2026-01-10", "2027-05-20", "2900000000", "900000000", yes), H("B", "2026-02-10", "2027-07-20", "2900000000", "900000000", no)]);
+  await show(F, "87가 역순", [H("B", "2026-02-10", "2027-05-20", "2900000000", "900000000", no), H("A", "2026-01-10", "2027-07-20", "2900000000", "900000000", yes)]);
+  await show(F, "87나 분리(토지 단기) 예 + 단독 아니오", [H("A", "2014-01-01", "2027-05-20", "1000000000", "500000000", { ...yes, ...SPLIT, landAcquisitionDate: "2026-02-01" }), H("B", "2014-01-01", "2027-06-20", "900000000", "500000000", no)]);
+  await show(F, "87나 역순", [H("B", "2014-01-01", "2027-05-20", "900000000", "500000000", no), H("A", "2014-01-01", "2027-06-20", "1000000000", "500000000", { ...yes, ...SPLIT, landAcquisitionDate: "2026-02-01" })]);
+  await show(F, "87다 분리 완화 차손", [H("A", "2014-01-01", "2027-05-20", "1000000000", "1300000000", { ...yes, ...SPLIT, landAcquisitionPrice: "800000000", buildingAcquisitionPrice: "500000000" }), H("B", "2014-01-01", "2027-06-20", "900000000", "500000000", no), H("C", "2014-01-01", "2027-07-20", "900000000", "500000000", yes)]);
+}, 60000);
+it("SR-82", async () => {
+  const P = () => mk("P", "2022-05-10", "2026-07-10", "700000000", "500000000", [row("A", "2014-05-10"), row("C", "2013-01-10")], {}, { assetKind: "presale_right", ...no });
+  const r = { id: "p", type: "presale_right", acquisitionDate: "2022-05-10", region: "capital", regionCode: "1168010100" };
+  const A = (rights: J[], hs = [row("C", "2013-01-10")]) => mk("A", "2014-05-10", "2026-09-10", "900000000", "400000000", hs, { presaleRights: rights, householdNoPresaleRightsConfirmed: rights.length === 0 }, no);
+  await show(F, "82 잔존 분양권", [P(), A([r])]);
+  await show(F, "82 뺀 것", [P(), A([])]);
+}, 60000);
+it("SR-122 · 123 · 121", async () => {
+  const one = async (label: string, f: J) => { const s = await runSingle(f); const d = s.r as J; out(F, { label, status: s.status, err: s.status === 200 ? undefined : JSON.stringify(s.json).slice(0, 300), calc: d.calculatedTax, det: d.determinedTax, local: d.localIncomeTax, total: d.totalTax, ref: d.surchargeReliefReference, notices: (d.lawChangeNotices ?? []).map((n: J) => [n.id, n.legalBasis, n.text]) }); };
+  await one("122 단기 1년6개월 3주택 소급", H("A", "2025-05-12", "2026-11-30", "1000000000", "500000000", yes, { filedFrom2027: "yes" }, big().slice(0, 2)));
+  out(F, { 완화만: prog("2023", 497_500_000, 10), 단기: 497_500_000 * 0.6 });
+  await one("123 2년+ 2주택 소급", H("A", "2014-01-01", "2026-11-30", "1000000000", "500000000", yes, { filedFrom2027: "yes" }, big().slice(0, 1)));
+}, 60000);
+it("SR-124", () => {
+  const f = H("A", "2014-01-01", "2026-11-30", "1000000000", "500000000", yes, { filedFrom2027: "yes" }, big().slice(0, 1));
+  const r = (swapSellingHouse as J)(f, "X"); const g = (r.form ?? r) as J;
+  out(F, { label: "124 swap", filed: g.filedFrom2027, td: g.transferDate, cleared: r.cleared ?? r.clearedLabels ?? Object.keys(r) });
+});

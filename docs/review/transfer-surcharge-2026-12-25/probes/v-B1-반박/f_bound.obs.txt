@@ -1,0 +1,8 @@
+[나목 신청5-09] iss=[] tot=137566000 calc=125060000 add=0 relief=- st= lthd=120000000 sus=true/basis=na/clause=소득세법 시행령 §167의10①12의2 n=2 xr= W=[] 
+[나목 신청5-10] iss=[] tot=299816000 calc=272560000 add=0.2 relief=- st=multi_house_2 lthd=0 sus=false/basis=-/clause=- n=2 xr= W=[] 
+[다목 계약5-09] iss=[] tot=137566000 calc=125060000 add=0 relief=- st= lthd=120000000 sus=true/basis=da/clause=소득세법 시행령 §167의10①12의2 n=2 xr= W=[] 
+[다목 계약5-10] iss=[] tot=299816000 calc=272560000 add=0.2 relief=- st=multi_house_2 lthd=0 sus=false/basis=-/clause=- n=2 xr= W=[] 
+[3호 3억 거주2년] iss=[] tot=137566000 calc=125060000 add=0 relief=- st= lthd=120000000 sus=false/basis=-/clause=- n=2 xr=unavoidable_reason_two_house|취학·근무상 형편·질병 요양 등 부득이한 사유로 취득한 주택 (취득 당시 기준시가 3억 이하·1년 이상 거주) — 양도하는 주택이 해당 · 2주택 중과배제 (소득세법 시행령 §167의10①3호) W=[] 
+[3호 3억1원 거주2년] iss=[] tot=299816000 calc=272560000 add=0.2 relief=- st=multi_house_2 lthd=0 sus=false/basis=-/clause=- n=2 xr= W=[] 
+[3호 2억 거주1년] iss=[] tot=137566000 calc=125060000 add=0 relief=- st= lthd=120000000 sus=false/basis=-/clause=- n=2 xr=unavoidable_reason_two_house|취학·근무상 형편·질병 요양 등 부득이한 사유로 취득한 주택 (취득 당시 기준시가 3억 이하·1년 이상 거주) — 양도하는 주택이 해당 · 2주택 중과배제 (소득세법 시행령 §167의10①3호) W=[] 
+[3호 2억 거주0.9년] iss=[] tot=299816000 calc=272560000 add=0.2 relief=- st=multi_house_2 lthd=0 sus=false/basis=-/clause=- n=2 xr= W=[] 

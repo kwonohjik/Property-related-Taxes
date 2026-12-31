@@ -1,0 +1,10 @@
+삼척 손대지 않음: 라디오 2개 인구감소지역(다목·9억):true / 인구감소관심지역(라목·4억):false
+   클릭 「인구감소지역(다목·9억)」 → onUpdate []
+   클릭 「인구감소관심지역(라목·4억)」 → onUpdate [[{"populationAreaType":"interest"}]]
+통영 손대지 않음: 라디오 2개 인구감소지역(다목·9억):false / 인구감소관심지역(라목·4억):true
+   클릭 「인구감소지역(다목·9억)」 → onUpdate [[{"populationAreaType":"decline"}]]
+   클릭 「인구감소관심지역(라목·4억)」 → onUpdate []
+서초 토글 켬: 라디오 2개 인구감소지역(다목·9억):false / 인구감소관심지역(라목·4억):true
+   클릭 「인구감소지역(다목·9억)」 → onUpdate [[{"populationAreaType":"decline"}]]
+   클릭 「인구감소관심지역(라목·4억)」 → onUpdate []
+서초 손대지 않음: 라디오 0개 

@@ -24,6 +24,8 @@ import { applyRatio } from "@/lib/tax-engine/tax-utils";
 import { buildDonorBuiltGbPayload, type GbDonorBuiltPayload } from "./transfer-tax-api-donor-built-gb";
 import { carryoverAssumedDebt } from "./carryover-gift-assumed-debt";
 import { gbCarryoverEventSource } from "./carryover-gift-event-source";
+import { carryoverExpropriationFact } from "./carryover-expropriation-fact";
+import type { CarryoverExpropriationWire } from "./carryover-expropriation-fact";
 
 /** 빈 문자열·0을 `undefined`로 — payload에 0을 실으면 「입력했다」와 구별되지 않는다. */
 const amountOrUndefined = (s: string | undefined): number | undefined => {
@@ -59,6 +61,8 @@ export interface GbCarryoverEngineShapedPayload {
   donorStandardPriceAtAcquisition: number | undefined;
   /** 증여자 신축·증축(§114조의2, PR-5a) — 건물 파트에만 싣는다. */
   donorBuilt?: GbDonorBuiltPayload;
+  /** §97의2②1호 자동 판정의 사실 — 양도원인이 수용·협의매수일 때만. 증여 사건·물건의 사실이라 두 파트가 같다. */
+  expropriation?: CarryoverExpropriationWire;
   exclusionDeclared?: {
     expropriationWithin2Years: boolean | undefined;
     legacyOneHouseExemptionDeclared: boolean | undefined;
@@ -73,6 +77,7 @@ export interface GbCarryoverGiftEventPayload {
   giftTaxBase: number;
   donorRelation: string | undefined;
   donorDeceased: boolean | undefined;
+  expropriation?: CarryoverExpropriationWire;
   exclusionDeclared?: GbCarryoverEngineShapedPayload["exclusionDeclared"];
 }
 
@@ -115,7 +120,8 @@ function buildEngineShaped(
    * 건물 파트도 토지 쪽 값을 따라야 한다 — 건물 폼에는 이 입력이 없어서
    * 그대로 두면 건물만 배제되지 않는다.
    */
-  relationSource: CarryoverTaxationForm | undefined = c,
+  relationSource: CarryoverTaxationForm | undefined,
+  expropriation: CarryoverExpropriationWire | undefined,
   donorBuilt?: GbDonorBuiltPayload,
 ): GbCarryoverEngineShapedPayload | undefined {
   if (!c?.giftRegistryDate || !c.donorAcquisitionDate) return undefined;
@@ -136,6 +142,7 @@ function buildEngineShaped(
       ? amountOrUndefined(c.donorStandardPriceAtAcquisition)
       : undefined,
     ...(donorBuilt ? { donorBuilt } : {}),
+    ...(expropriation ? { expropriation } : {}),
     ...(c.exclusionDeclared
       ? {
           exclusionDeclared: {
@@ -219,6 +226,7 @@ const ENGINE_SHAPED_SCALE: Record<keyof GbCarryoverEngineShapedPayload, boolean>
   giftDateValuation: true,
   donorStandardPriceAtAcquisition: false, // 🔴 기준시가 — 위 2번
   donorBuilt: false, // 위 PART_SCALE 과 같다
+  expropriation: false, // 날짜
   exclusionDeclared: false,
 };
 
@@ -234,6 +242,7 @@ const GIFT_EVENT_SCALE: Record<keyof GbCarryoverGiftEventPayload, boolean> = {
   giftTaxBase: false,
   donorRelation: false,
   donorDeceased: false,
+  expropriation: false, // 날짜
   exclusionDeclared: false,
 };
 
@@ -353,11 +362,12 @@ export function buildGbCarryoverPayload(asset: AssetForm): GbCarryoverPayload {
    */
   // 증여자 신축·증축(§114조의2) — 건물 파트에만 싣는다(D4 건물분만). 게이트는 ⑤·⑧과 같은 술어.
   const donorBuilt = buildDonorBuiltGbPayload(asset);
+  const expropriation = carryoverExpropriationFact(asset);
   if (!gbCarryoverUsesPartShape(c)) {
     return {
-      ...(landIsCarryover ? { landCarryoverTaxation: buildEngineShaped(c) } : {}),
+      ...(landIsCarryover ? { landCarryoverTaxation: buildEngineShaped(c, c, expropriation) } : {}),
       ...(buildingIsCarryover
-        ? { buildingCarryoverTaxation: buildEngineShaped(asset.buildingCarryover ?? c, c, donorBuilt) }
+        ? { buildingCarryoverTaxation: buildEngineShaped(asset.buildingCarryover ?? c, c, expropriation, donorBuilt) }
         : {}),
     };
   }
@@ -370,6 +380,7 @@ export function buildGbCarryoverPayload(asset: AssetForm): GbCarryoverPayload {
       // §97의2① 관계요건 — 사건-수준이 정본. route가 토지·건물 두 파트에 복사한다.
       donorRelation: c.donorRelation || undefined,
       donorDeceased: c.donorDeceased || undefined,
+      ...(expropriation ? { expropriation } : {}),
       ...(c.exclusionDeclared
         ? {
             exclusionDeclared: {

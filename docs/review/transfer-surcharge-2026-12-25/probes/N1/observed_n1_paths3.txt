@@ -1,0 +1,574 @@
+{
+ "승계 완공APT 2027-06-01 yes": {
+  "ask": [
+   0
+  ],
+  "sent": "yes",
+  "single": {
+   "mode": "single",
+   "calc": 197935000,
+   "det": 197935000,
+   "loc": 27256000,
+   "tot": 225191000,
+   "pen": 0,
+   "ids": [
+    "surcharge_relief_applied"
+   ],
+   "sr": 0.05,
+   "srr": 0.05
+  },
+  "multi": {
+   "__status": 400,
+   "__err": "{\"error\":{\"code\":\"INVALID_INPUT\",\"message\":\"입력값이 올바르지 않습니다\",\"fieldErrors\":{\"properties.0.propertyType\":[\"재개발·재건축(시행령 §166)은 단건 계산기에서만 지원됩니다.\"]}}}"
+  },
+  "issues": []
+ },
+ "승계 완공APT 2027-06-01 no": {
+  "ask": [
+   0
+  ],
+  "sent": "no",
+  "single": {
+   "mode": "single",
+   "calc": 272560000,
+   "det": 272560000,
+   "loc": 27256000,
+   "tot": 299816000,
+   "pen": 0,
+   "ids": [],
+   "sr": 0.2
+  },
+  "multi": {
+   "__status": 400,
+   "__err": "{\"error\":{\"code\":\"INVALID_INPUT\",\"message\":\"입력값이 올바르지 않습니다\",\"fieldErrors\":{\"properties.0.propertyType\":[\"재개발·재건축(시행령 §166)은 단건 계산기에서만 지원됩니다.\"]}}}"
+  }
+ },
+ "승계 완공APT 2027-06-01 -": {
+  "ask": [
+   0
+  ],
+  "single": {
+   "mode": "single",
+   "calc": 272560000,
+   "det": 272560000,
+   "loc": 27256000,
+   "tot": 299816000,
+   "pen": 0,
+   "ref": {
+    "determinedTax": 197935000,
+    "localIncomeTax": 27256000,
+    "totalTax": 225191000
+   },
+   "ids": [
+    "surcharge_relief"
+   ],
+   "sr": 0.2
+  },
+  "multi": {
+   "__status": 400,
+   "__err": "{\"error\":{\"code\":\"INVALID_INPUT\",\"message\":\"입력값이 올바르지 않습니다\",\"fieldErrors\":{\"properties.0.propertyType\":[\"재개발·재건축(시행령 §166)은 단건 계산기에서만 지원됩니다.\"]}}}"
+  }
+ },
+ "승계 완공APT 2026-11-30 yes": {
+  "ask": [
+   0
+  ],
+  "sent": "yes",
+  "single": {
+   "mode": "single",
+   "calc": 197935000,
+   "det": 197935000,
+   "loc": 27256000,
+   "tot": 225191000,
+   "pen": 0,
+   "ids": [
+    "surcharge_relief_applied"
+   ],
+   "sr": 0.05,
+   "srr": 0.05
+  },
+  "multi": {
+   "__status": 400,
+   "__err": "{\"error\":{\"code\":\"INVALID_INPUT\",\"message\":\"입력값이 올바르지 않습니다\",\"fieldErrors\":{\"properties.0.propertyType\":[\"재개발·재건축(시행령 §166)은 단건 계산기에서만 지원됩니다.\"]}}}"
+  },
+  "issues": []
+ },
+ "승계 완공APT 2026-11-30 no": {
+  "ask": [
+   0
+  ],
+  "sent": "no",
+  "single": {
+   "mode": "single",
+   "calc": 272560000,
+   "det": 272560000,
+   "loc": 27256000,
+   "tot": 299816000,
+   "pen": 0,
+   "ids": [],
+   "sr": 0.2
+  },
+  "multi": {
+   "__status": 400,
+   "__err": "{\"error\":{\"code\":\"INVALID_INPUT\",\"message\":\"입력값이 올바르지 않습니다\",\"fieldErrors\":{\"properties.0.propertyType\":[\"재개발·재건축(시행령 §166)은 단건 계산기에서만 지원됩니다.\"]}}}"
+  }
+ },
+ "승계 완공APT 2026-11-30 -": {
+  "ask": [
+   0
+  ],
+  "single": {
+   "mode": "single",
+   "calc": 272560000,
+   "det": 272560000,
+   "loc": 27256000,
+   "tot": 299816000,
+   "pen": 0,
+   "ref": {
+    "determinedTax": 197935000,
+    "localIncomeTax": 27256000,
+    "totalTax": 225191000
+   },
+   "ids": [
+    "surcharge_relief"
+   ],
+   "sr": 0.2
+  },
+  "multi": {
+   "__status": 400,
+   "__err": "{\"error\":{\"code\":\"INVALID_INPUT\",\"message\":\"입력값이 올바르지 않습니다\",\"fieldErrors\":{\"properties.0.propertyType\":[\"재개발·재건축(시행령 §166)은 단건 계산기에서만 지원됩니다.\"]}}}"
+  }
+ },
+ "원조합원 완공APT 2027-06-01 yes": {
+  "ask": [
+   0
+  ],
+  "sent": "yes",
+  "single": {
+   "mode": "single",
+   "calc": 432885000,
+   "det": 432885000,
+   "loc": 58251000,
+   "tot": 491136000,
+   "pen": 0,
+   "ids": [
+    "surcharge_relief_applied"
+   ],
+   "sr": 0.05,
+   "srr": 0.05
+  },
+  "multi": {
+   "__status": 400,
+   "__err": "{\"error\":{\"code\":\"INVALID_INPUT\",\"message\":\"입력값이 올바르지 않습니다\",\"fieldErrors\":{\"properties.0.propertyType\":[\"재개발·재건축(시행령 §166)은 단건 계산기에서만 지원됩니다.\"]}}}"
+  },
+  "issues": [
+   "0:redevActualAcquisitionPrice:자산: 실가 모드 — 인가전 분 종전 주택 취득가액(실거래가)을 입력하세요. 취득가액 확인 불가 시 환산취득가 토글을 ON으로 전환하세요. (§166①1호)"
+  ]
+ },
+ "원조합원 완공APT 2027-06-01 no": {
+  "ask": [
+   0
+  ],
+  "sent": "no",
+  "single": {
+   "mode": "single",
+   "calc": 582510000,
+   "det": 582510000,
+   "loc": 58251000,
+   "tot": 640761000,
+   "pen": 0,
+   "ids": [],
+   "sr": 0.2
+  },
+  "multi": {
+   "__status": 400,
+   "__err": "{\"error\":{\"code\":\"INVALID_INPUT\",\"message\":\"입력값이 올바르지 않습니다\",\"fieldErrors\":{\"properties.0.propertyType\":[\"재개발·재건축(시행령 §166)은 단건 계산기에서만 지원됩니다.\"]}}}"
+  }
+ },
+ "원조합원 완공APT 2027-06-01 -": {
+  "ask": [
+   0
+  ],
+  "single": {
+   "mode": "single",
+   "calc": 582510000,
+   "det": 582510000,
+   "loc": 58251000,
+   "tot": 640761000,
+   "pen": 0,
+   "ref": {
+    "determinedTax": 432885000,
+    "localIncomeTax": 58251000,
+    "totalTax": 491136000
+   },
+   "ids": [
+    "surcharge_relief"
+   ],
+   "sr": 0.2
+  },
+  "multi": {
+   "__status": 400,
+   "__err": "{\"error\":{\"code\":\"INVALID_INPUT\",\"message\":\"입력값이 올바르지 않습니다\",\"fieldErrors\":{\"properties.0.propertyType\":[\"재개발·재건축(시행령 §166)은 단건 계산기에서만 지원됩니다.\"]}}}"
+  }
+ },
+ "원조합원 완공APT 2026-11-30 yes": {
+  "ask": [
+   0
+  ],
+  "sent": "yes",
+  "single": {
+   "mode": "single",
+   "calc": 432885000,
+   "det": 432885000,
+   "loc": 58251000,
+   "tot": 491136000,
+   "pen": 0,
+   "ids": [
+    "surcharge_relief_applied"
+   ],
+   "sr": 0.05,
+   "srr": 0.05
+  },
+  "multi": {
+   "__status": 400,
+   "__err": "{\"error\":{\"code\":\"INVALID_INPUT\",\"message\":\"입력값이 올바르지 않습니다\",\"fieldErrors\":{\"properties.0.propertyType\":[\"재개발·재건축(시행령 §166)은 단건 계산기에서만 지원됩니다.\"]}}}"
+  },
+  "issues": [
+   "0:redevActualAcquisitionPrice:자산: 실가 모드 — 인가전 분 종전 주택 취득가액(실거래가)을 입력하세요. 취득가액 확인 불가 시 환산취득가 토글을 ON으로 전환하세요. (§166①1호)"
+  ]
+ },
+ "원조합원 완공APT 2026-11-30 no": {
+  "ask": [
+   0
+  ],
+  "sent": "no",
+  "single": {
+   "mode": "single",
+   "calc": 582510000,
+   "det": 582510000,
+   "loc": 58251000,
+   "tot": 640761000,
+   "pen": 0,
+   "ids": [],
+   "sr": 0.2
+  },
+  "multi": {
+   "__status": 400,
+   "__err": "{\"error\":{\"code\":\"INVALID_INPUT\",\"message\":\"입력값이 올바르지 않습니다\",\"fieldErrors\":{\"properties.0.propertyType\":[\"재개발·재건축(시행령 §166)은 단건 계산기에서만 지원됩니다.\"]}}}"
+  }
+ },
+ "원조합원 완공APT 2026-11-30 -": {
+  "ask": [
+   0
+  ],
+  "single": {
+   "mode": "single",
+   "calc": 582510000,
+   "det": 582510000,
+   "loc": 58251000,
+   "tot": 640761000,
+   "pen": 0,
+   "ref": {
+    "determinedTax": 432885000,
+    "localIncomeTax": 58251000,
+    "totalTax": 491136000
+   },
+   "ids": [
+    "surcharge_relief"
+   ],
+   "sr": 0.2
+  },
+  "multi": {
+   "__status": 400,
+   "__err": "{\"error\":{\"code\":\"INVALID_INPUT\",\"message\":\"입력값이 올바르지 않습니다\",\"fieldErrors\":{\"properties.0.propertyType\":[\"재개발·재건축(시행령 §166)은 단건 계산기에서만 지원됩니다.\"]}}}"
+  }
+ },
+ "부담부증여 2027-06-01 yes": {
+  "ask": [
+   0
+  ],
+  "sent": "yes",
+  "single": {
+   "mode": "single",
+   "calc": 64985000,
+   "det": 64985000,
+   "loc": 9461000,
+   "tot": 74446000,
+   "pen": 0,
+   "ids": [
+    "surcharge_relief_applied"
+   ],
+   "sr": 0.05,
+   "srr": 0.05,
+   "echo": "yes"
+  },
+  "multi": {
+   "mode": "",
+   "calc": 64985000,
+   "det": 64985000,
+   "loc": 9461000,
+   "tot": 74446000,
+   "pen": 0,
+   "ids": [
+    "surcharge_relief_applied"
+   ],
+   "comp": "groups"
+  },
+  "issues": []
+ },
+ "부담부증여 2027-06-01 no": {
+  "ask": [
+   0
+  ],
+  "sent": "no",
+  "single": {
+   "mode": "single",
+   "calc": 94610000,
+   "det": 94610000,
+   "loc": 9461000,
+   "tot": 104071000,
+   "pen": 0,
+   "ids": [],
+   "sr": 0.2,
+   "echo": "no"
+  },
+  "multi": {
+   "mode": "",
+   "calc": 94610000,
+   "det": 94610000,
+   "loc": 9461000,
+   "tot": 104071000,
+   "pen": 0,
+   "ids": [],
+   "comp": "groups"
+  }
+ },
+ "부담부증여 2027-06-01 -": {
+  "ask": [
+   0
+  ],
+  "single": {
+   "mode": "single",
+   "calc": 94610000,
+   "det": 94610000,
+   "loc": 9461000,
+   "tot": 104071000,
+   "pen": 0,
+   "ref": {
+    "determinedTax": 64985000,
+    "localIncomeTax": 9461000,
+    "totalTax": 74446000
+   },
+   "ids": [
+    "surcharge_relief"
+   ],
+   "sr": 0.2,
+   "echo": "unknown"
+  },
+  "multi": {
+   "mode": "",
+   "calc": 94610000,
+   "det": 94610000,
+   "loc": 9461000,
+   "tot": 104071000,
+   "pen": 0,
+   "ref": {
+    "determinedTax": 64985000,
+    "localIncomeTax": 9461000,
+    "totalTax": 74446000
+   },
+   "ids": [
+    "surcharge_relief"
+   ],
+   "comp": "groups"
+  }
+ },
+ "부담부증여 2026-11-30 yes": {
+  "ask": [
+   0
+  ],
+  "sent": "yes",
+  "single": {
+   "mode": "single",
+   "calc": 64985000,
+   "det": 64985000,
+   "loc": 9461000,
+   "tot": 74446000,
+   "pen": 0,
+   "ids": [
+    "surcharge_relief_applied"
+   ],
+   "sr": 0.05,
+   "srr": 0.05,
+   "echo": "yes"
+  },
+  "multi": {
+   "mode": "",
+   "calc": 64985000,
+   "det": 64985000,
+   "loc": 9461000,
+   "tot": 74446000,
+   "pen": 0,
+   "ids": [
+    "surcharge_relief_applied"
+   ],
+   "comp": "groups"
+  },
+  "issues": []
+ },
+ "부담부증여 2026-11-30 no": {
+  "ask": [
+   0
+  ],
+  "sent": "no",
+  "single": {
+   "mode": "single",
+   "calc": 94610000,
+   "det": 94610000,
+   "loc": 9461000,
+   "tot": 104071000,
+   "pen": 0,
+   "ids": [],
+   "sr": 0.2,
+   "echo": "no"
+  },
+  "multi": {
+   "mode": "",
+   "calc": 94610000,
+   "det": 94610000,
+   "loc": 9461000,
+   "tot": 104071000,
+   "pen": 0,
+   "ids": [],
+   "comp": "groups"
+  }
+ },
+ "부담부증여 2026-11-30 -": {
+  "ask": [
+   0
+  ],
+  "single": {
+   "mode": "single",
+   "calc": 94610000,
+   "det": 94610000,
+   "loc": 9461000,
+   "tot": 104071000,
+   "pen": 0,
+   "ref": {
+    "determinedTax": 64985000,
+    "localIncomeTax": 9461000,
+    "totalTax": 74446000
+   },
+   "ids": [
+    "surcharge_relief"
+   ],
+   "sr": 0.2,
+   "echo": "unknown"
+  },
+  "multi": {
+   "mode": "",
+   "calc": 94610000,
+   "det": 94610000,
+   "loc": 9461000,
+   "tot": 104071000,
+   "pen": 0,
+   "ref": {
+    "determinedTax": 64985000,
+    "localIncomeTax": 9461000,
+    "totalTax": 74446000
+   },
+   "ids": [
+    "surcharge_relief"
+   ],
+   "comp": "groups"
+  }
+ },
+ "이월과세 2027-06-01 yes": {
+  "ask": [
+   0
+  ],
+  "sent": "yes",
+  "single": {
+   "__status": 400,
+   "__err": "{\"error\":{\"code\":\"INVALID_INPUT\",\"message\":\"입력값이 올바르지 않습니다\",\"fieldErrors\":{\"acquisitionDate\":[\"Invalid ISO date\"],\"houses.0.acquisitionDate\":[\"Invalid ISO date\"],\"carryoverTaxation\":[\"이월과세(증여) 자산은 증여 정보(carryoverTaxation)가 필요합니다 (소득세법 §97의2)\"]}}}"
+  },
+  "multi": {
+   "__status": 400,
+   "__err": "{\"error\":{\"code\":\"INVALID_INPUT\",\"message\":\"입력값이 올바르지 않습니다\",\"fieldErrors\":{\"properties.0.acquisitionDate\":[\"Invalid ISO date\"],\"properties.0.houses.0.acquisitionDate\":[\"Invalid ISO date\"],\"properties.0.carryoverTaxation\":[\"이월과세(증여) 자산은 증여 정보(carryoverTaxation)가 필요합니다 (소득세법 §97의2)\"]}}}"
+  },
+  "issues": [
+   "0:carryover.giftRegistryDate:자산: 증여 등기접수일을 입력하세요."
+  ]
+ },
+ "이월과세 2027-06-01 no": {
+  "ask": [
+   0
+  ],
+  "sent": "no",
+  "single": {
+   "__status": 400,
+   "__err": "{\"error\":{\"code\":\"INVALID_INPUT\",\"message\":\"입력값이 올바르지 않습니다\",\"fieldErrors\":{\"acquisitionDate\":[\"Invalid ISO date\"],\"houses.0.acquisitionDate\":[\"Invalid ISO date\"],\"carryoverTaxation\":[\"이월과세(증여) 자산은 증여 정보(carryoverTaxation)가 필요합니다 (소득세법 §97의2)\"]}}}"
+  },
+  "multi": {
+   "__status": 400,
+   "__err": "{\"error\":{\"code\":\"INVALID_INPUT\",\"message\":\"입력값이 올바르지 않습니다\",\"fieldErrors\":{\"properties.0.acquisitionDate\":[\"Invalid ISO date\"],\"properties.0.houses.0.acquisitionDate\":[\"Invalid ISO date\"],\"properties.0.carryoverTaxation\":[\"이월과세(증여) 자산은 증여 정보(carryoverTaxation)가 필요합니다 (소득세법 §97의2)\"]}}}"
+  }
+ },
+ "이월과세 2027-06-01 -": {
+  "ask": [
+   0
+  ],
+  "single": {
+   "__status": 400,
+   "__err": "{\"error\":{\"code\":\"INVALID_INPUT\",\"message\":\"입력값이 올바르지 않습니다\",\"fieldErrors\":{\"acquisitionDate\":[\"Invalid ISO date\"],\"houses.0.acquisitionDate\":[\"Invalid ISO date\"],\"carryoverTaxation\":[\"이월과세(증여) 자산은 증여 정보(carryoverTaxation)가 필요합니다 (소득세법 §97의2)\"]}}}"
+  },
+  "multi": {
+   "__status": 400,
+   "__err": "{\"error\":{\"code\":\"INVALID_INPUT\",\"message\":\"입력값이 올바르지 않습니다\",\"fieldErrors\":{\"properties.0.acquisitionDate\":[\"Invalid ISO date\"],\"properties.0.houses.0.acquisitionDate\":[\"Invalid ISO date\"],\"properties.0.carryoverTaxation\":[\"이월과세(증여) 자산은 증여 정보(carryoverTaxation)가 필요합니다 (소득세법 §97의2)\"]}}}"
+  }
+ },
+ "이월과세 2026-11-30 yes": {
+  "ask": [
+   0
+  ],
+  "sent": "yes",
+  "single": {
+   "__status": 400,
+   "__err": "{\"error\":{\"code\":\"INVALID_INPUT\",\"message\":\"입력값이 올바르지 않습니다\",\"fieldErrors\":{\"acquisitionDate\":[\"Invalid ISO date\"],\"houses.0.acquisitionDate\":[\"Invalid ISO date\"],\"carryoverTaxation\":[\"이월과세(증여) 자산은 증여 정보(carryoverTaxation)가 필요합니다 (소득세법 §97의2)\"]}}}"
+  },
+  "multi": {
+   "__status": 400,
+   "__err": "{\"error\":{\"code\":\"INVALID_INPUT\",\"message\":\"입력값이 올바르지 않습니다\",\"fieldErrors\":{\"properties.0.acquisitionDate\":[\"Invalid ISO date\"],\"properties.0.houses.0.acquisitionDate\":[\"Invalid ISO date\"],\"properties.0.carryoverTaxation\":[\"이월과세(증여) 자산은 증여 정보(carryoverTaxation)가 필요합니다 (소득세법 §97의2)\"]}}}"
+  },
+  "issues": [
+   "0:carryover.giftRegistryDate:자산: 증여 등기접수일을 입력하세요."
+  ]
+ },
+ "이월과세 2026-11-30 no": {
+  "ask": [
+   0
+  ],
+  "sent": "no",
+  "single": {
+   "__status": 400,
+   "__err": "{\"error\":{\"code\":\"INVALID_INPUT\",\"message\":\"입력값이 올바르지 않습니다\",\"fieldErrors\":{\"acquisitionDate\":[\"Invalid ISO date\"],\"houses.0.acquisitionDate\":[\"Invalid ISO date\"],\"carryoverTaxation\":[\"이월과세(증여) 자산은 증여 정보(carryoverTaxation)가 필요합니다 (소득세법 §97의2)\"]}}}"
+  },
+  "multi": {
+   "__status": 400,
+   "__err": "{\"error\":{\"code\":\"INVALID_INPUT\",\"message\":\"입력값이 올바르지 않습니다\",\"fieldErrors\":{\"properties.0.acquisitionDate\":[\"Invalid ISO date\"],\"properties.0.houses.0.acquisitionDate\":[\"Invalid ISO date\"],\"properties.0.carryoverTaxation\":[\"이월과세(증여) 자산은 증여 정보(carryoverTaxation)가 필요합니다 (소득세법 §97의2)\"]}}}"
+  }
+ },
+ "이월과세 2026-11-30 -": {
+  "ask": [
+   0
+  ],
+  "single": {
+   "__status": 400,
+   "__err": "{\"error\":{\"code\":\"INVALID_INPUT\",\"message\":\"입력값이 올바르지 않습니다\",\"fieldErrors\":{\"acquisitionDate\":[\"Invalid ISO date\"],\"houses.0.acquisitionDate\":[\"Invalid ISO date\"],\"carryoverTaxation\":[\"이월과세(증여) 자산은 증여 정보(carryoverTaxation)가 필요합니다 (소득세법 §97의2)\"]}}}"
+  },
+  "multi": {
+   "__status": 400,
+   "__err": "{\"error\":{\"code\":\"INVALID_INPUT\",\"message\":\"입력값이 올바르지 않습니다\",\"fieldErrors\":{\"properties.0.acquisitionDate\":[\"Invalid ISO date\"],\"properties.0.houses.0.acquisitionDate\":[\"Invalid ISO date\"],\"properties.0.carryoverTaxation\":[\"이월과세(증여) 자산은 증여 정보(carryoverTaxation)가 필요합니다 (소득세법 §97의2)\"]}}}"
+  }
+ }
+}

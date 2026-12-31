@@ -1,0 +1,46 @@
+import { go, base, money, W, rdiv } from "./_h";
+import { it } from "vitest";
+const sp = { id: "w", relation: "spouse", name: "처", birthDate: "1940-05-05" };
+const son = { id: "s", relation: "child", name: "자녀", birthDate: "1968-05-05" };
+const dau = { id: "d", relation: "child", name: "딸", birthDate: "1971-05-05" };
+const dil = { id: "x", relation: "other", name: "며느리", birthDate: "1970-05-05", isHeir: false };
+let seed = 20261225;
+const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+const pick = (n: number, lo: number, hi: number) => Math.floor(lo + rnd() * (hi - lo)) * n;
+/** 1997~1999 증여세 산출(10·20·30·40·45%) */
+const gt = (b: number) => (b <= 0 ? 0 : b <= 1e8 ? b * 0.1 : b <= 5e8 ? b * 0.2 - 1e7 : b <= 1e9 ? b * 0.3 - 6e7 : b <= 5e9 ? b * 0.4 - 1.6e8 : b * 0.45 - 4.1e8);
+it("1999·2000 개시 무작위 — 엔진(재산가액 비율) vs 재재산46014-138·247(과세표준 비율)", async () => {
+  let n = 0, same = 0, more = 0, less = 0, blocked = 0, badSum = 0, maxLess = 0, maxMore = 0; let exL = "", exM = "";
+  for (let i = 0; i < 1500; i++) {
+    const heirs = rnd() < 0.5 ? [sp, son, dau, dil] : [son, dau, dil];
+    const hs = heirs.filter((h) => h.id !== "x");
+    const alloc: Record<string, number> = {}; let total = 0;
+    for (const h of hs) { const v = pick(10_000_000, 5, 300); alloc[h.id] = v; total += v; }
+    const gifts: any[] = [];
+    for (const id of ["s", "d", "x"]) if (rnd() < 0.5) {
+      const amt = pick(10_000_000, 5, 150); const ded = id === "x" ? 5_000_000 : 30_000_000;
+      gifts.push({ giftDate: "1998-02-02", isHeir: id !== "x", doneeId: id, giftAmount: amt, giftTaxPaid: gt(amt - ded) });
+    }
+    if (!gifts.length) continue;
+    const death = rnd() < 0.5 ? "1999-06-01" : "2000-12-31";
+    const x = await go(base({ death, heirs, items: [money("c1", total, alloc)], gifts }));
+    if (!x.r || x.v8) { blocked++; continue; }
+    const r = x.r, a = r.heirAllocationResult; if (!a || r.taxBase <= 0) continue;
+    n++;
+    const per = Object.values(a.perHeir) as any[];
+    const sum15 = per.filter((p) => p.isTaxPayer).reduce((s, p) => s + p.finalTax, 0);
+    if (Math.abs(sum15 - r.finalTax) > 0) badSum++;
+    const gx = gifts.filter((g) => g.doneeId === "x");
+    const bx = a.perHeir.x?.directTaxBaseShare ?? 0;
+    const nonHeir = gx.length ? Math.min(gx[0].giftTaxPaid, Math.floor(r.computedTax * bx / r.taxBase)) : 0;
+    const D = r.computedTax - nonHeir, B = r.taxBase - bx;
+    let credit = nonHeir;
+    for (const g of gifts) if (g.doneeId !== "x") credit += Math.min(g.giftTaxPaid, rdiv(BigInt(D) * BigInt(a.perHeir[g.doneeId].directTaxBaseShare), BigInt(B)));
+    const d = credit - r.creditDetail.giftTaxCredit; // + = 회신 공제가 더 큼
+    if (Math.abs(d) <= 3) same++;
+    else if (d > 0) { less++; if (d > maxLess) { maxLess = d; exL = JSON.stringify({ death, alloc, gifts: gifts.map((g) => [g.doneeId, g.giftAmount, g.giftTaxPaid]), 엔진: r.creditDetail.giftTaxCredit, 회신: credit }); } }
+    else { more++; if (-d > maxMore) { maxMore = -d; exM = JSON.stringify({ death, alloc, gifts: gifts.map((g) => [g.doneeId, g.giftAmount, g.giftTaxPaid]), 엔진: r.creditDetail.giftTaxCredit, 회신: credit }); } }
+  }
+  console.log(`표본 ${n} · 같음 ${same} · 엔진 공제 < 회신 ${less}(최대 ${W(maxLess)}) · 엔진 공제 > 회신 ${more}(최대 ${W(maxMore)}) · 차단 ${blocked} · Σ⑮≠결정 ${badSum}`);
+  console.log("  작은 쪽 예", exL); console.log("  큰 쪽 예", exM);
+}, 120_000);

@@ -1,0 +1,28 @@
+import { it, vi, beforeEach, afterEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => ({ ...(await o<typeof import("@/lib/db/tax-rates")>()), preloadTaxRates: vi.fn() }));
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+afterEach(() => vi.unstubAllGlobals());
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { mk, row, multi, multiGate, log, reset, cs, settings } from "./__probe_G3_lib";
+const F = "prior.txt";
+const A = (td: string, rel: any, fo: any = {}) => mk("a", "2014-05-10", td, "900000000", "400000000", [row("b", "2016-05-10"), row("c", "2013-01-10")], fo, rel);
+const B = (td: string, rel: any, fo: any = {}) => mk("b", "2016-05-10", td, "900000000", "500000000", [row("c", "2013-01-10"), row("d", "2012-01-10")], fo, rel);
+const pick = (d: any) => d ? JSON.stringify({ det: d.determinedTax, loc: d.localIncomeTax, total: d.totalTax, settle: [d.settlementAdditionalPayable, d.settlementRefund, d.settlementLocalPayable, d.settlementLocalRefund, d.settlementTotalDue], amend: d.amendmentDetail && Object.fromEntries(Object.entries(d.amendmentDetail).filter(([k]) => !/step/i.test(k))), prelim: d.preliminaryFiling ?? d.preliminaryFilings, keys: Object.keys(d).filter((k) => /settle|amend|prior|prelim|refund|penalt/i.test(k)) }).slice(0, 2600) : "no";
+it("기납부·수정·경정", async () => {
+  reset(F);
+  const y = { surchargeReliefHouse: "yes" }, n = { surchargeReliefHouse: "no" }, u = { surchargeReliefHouse: "unknown" };
+  const run = async (label: string, forms: any[], over: any) => { const g = multiGate(forms, over); const m = await multi(forms, over); log(F, `=== ${label} | gate=${(g.notReady ?? "OK").replace(/\n/g, " ")} / ${g.block ?? "OK"} | ${m.status} ${m.err ? JSON.stringify(m.err).slice(0, 400) : ""}\n ${cs(m.data)}\n ${pick(m.data)}\n W=${JSON.stringify((m.data?.warnings ?? []).map((w: string) => w.slice(0, 220)))}`); return m.data; };
+  // 1. 기납부 수동 입력
+  await run("기납부 수동 (no,no)", [A("2026-06-10", n), B("2026-09-10", n)], { priorPaidTax: "322310000", priorPaidTaxEdited: true, priorPaidLocalTax: "32231000", priorPaidLocalTaxEdited: true });
+  await run("기납부 수동 (yes,yes 완화)", [A("2026-06-10", y, { filedFrom2027: "yes" }), B("2026-09-10", y, { filedFrom2027: "yes" })], { priorPaidTax: "322310000", priorPaidTaxEdited: true, priorPaidLocalTax: "32231000", priorPaidLocalTaxEdited: true });
+  await run("기납부 수동 (모름)", [A("2026-06-10", u, { filedFrom2027: "yes" }), B("2026-09-10", u, { filedFrom2027: "yes" })], { priorPaidTax: "322310000", priorPaidTaxEdited: true, priorPaidLocalTax: "32231000", priorPaidLocalTaxEdited: true });
+  await run("기납부 2021 걸침", [A("2021-05-20", {}), B("2021-07-10", {})], { priorPaidTax: "273100000", priorPaidTaxEdited: true, priorPaidLocalTax: "27310000", priorPaidLocalTaxEdited: true });
+  // 2. 수정신고
+  const am = { amendmentMode: true, correctionKind: "amend", originalDeterminedTax: "300000000", originalLocalDeterminedTax: "30000000", applyUnderReportingPenalty: true, underReportingReason: "normal", amendedFilingDate: "2027-09-01", statutoryFilingDeadline: "2027-05-31", underReductionMode: "auto_48_2", priorAssessmentNotified: false, applyLatePaymentPenalty: false, amendedPaymentDate: "", posteriorEventDate: "", originalRuralSurtax: "", originalPaymentDate: "" };
+  void settings;
+  for (const [l, a] of [["no", n], ["yes", y], ["모름", u]] as any[]) await run(`수정신고 완화=${l}`, [A("2026-06-10", a, { filedFrom2027: l === "no" ? "no" : "yes" }), B("2026-09-10", a, { filedFrom2027: l === "no" ? "no" : "yes" })], am);
+  await run("경정청구 완화=yes", [A("2026-06-10", y, { filedFrom2027: "yes" }), B("2026-09-10", y, { filedFrom2027: "yes" })], { ...am, correctionKind: "refund_claim", originalDeterminedTax: "600000000", originalLocalDeterminedTax: "60000000", claimReasonType: "ordinary" });
+  await run("경정청구 완화=모름", [A("2026-06-10", u, { filedFrom2027: "yes" }), B("2026-09-10", u, { filedFrom2027: "yes" })], { ...am, correctionKind: "refund_claim", originalDeterminedTax: "600000000", originalLocalDeterminedTax: "60000000", claimReasonType: "ordinary" });
+});

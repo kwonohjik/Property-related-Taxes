@@ -13,6 +13,7 @@
 
 import type { GiftDonorRelation } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { aggregatePriorGiftsForGift } from "@/lib/tax-engine/gift-prior-aggregation";
+import { priorAggregatedValue } from "@/lib/tax-engine/gift-prior-round-rules";
 import type {
   EstateItem,
   FilingFormRow,
@@ -40,6 +41,8 @@ import {
   buppyo1QuantityOrArea,
   buppyo1UnitPrice,
   buppyo1UnitPriceDiffers,
+  buppyo1PriorExclusionNotes,
+  priorGiftValuationMethodCode,
 } from "@/lib/calc/gift-valuation-besshi";
 
 // ============================================================
@@ -103,7 +106,7 @@ export interface GiftTaxValuationFormTableProps {
 
   /**
    * 사전증여 합산 — 본문 행 ①=A24(거주자)로 별도 분리 표시 (§47②).
-   * PriorGift는 자산 평가 정보 부재 — Phase 2에서는 ②=12(기타재산) / ⑧=08(보충적 평가) 기본값.
+   * ②는 propertyCategory, ⑧은 `priorGiftValuationMethodCode`.
    */
   priorGifts?: PriorGift[];
   /**
@@ -187,6 +190,8 @@ export function GiftTaxValuationFormTable({
     giftDate && currentDonor
       ? aggregatePriorGiftsForGift(priorGifts, giftDate, currentDonor).matchedPriorGifts
       : priorGifts;
+
+  const priorExclusionNotes = buppyo1PriorExclusionNotes(aggregatedPriorGifts, giftDate);
 
   const itemMap = new Map(estateItems.map((it) => [it.id, it]));
   const dataRowCount = currentGiftResults.length + aggregatedPriorGifts.length;
@@ -359,10 +364,10 @@ export function GiftTaxValuationFormTable({
                     &nbsp;
                   </td>
                   <td className={CELL_AMOUNT} data-testid="col-amount">
-                    {formatKRW(pg.giftAmount)}
+                    {formatKRW(priorAggregatedValue(pg))}
                   </td>
                   <td className={CELL_CENTER} data-testid="col-valuation-method">
-                    08
+                    {priorGiftValuationMethodCode(pg)}
                   </td>
                 </tr>
               );
@@ -496,6 +501,17 @@ export function GiftTaxValuationFormTable({
               할증({VALUATION.LISTED_STOCK_PREMIUM})이나 증자 신주 배당차액 차감({VALUATION.CAPITAL_INCREASE_UNLISTED})이
               반영되어 있어 ⑤ 수량 × ⑥ 단가와 다릅니다.
             </p>
+          </ToneCard>
+        </div>
+      )}
+      {priorExclusionNotes.length > 0 && (
+        <div className="mt-2" data-testid="buppyo1-prior-exclusion-note">
+          <ToneCard tone="sky" title="감면 농지 사전증여의 ⑦은 합산 금액입니다">
+            {priorExclusionNotes.map((note, i) => (
+              <p key={i} className="text-xs">
+                {note}
+              </p>
+            ))}
           </ToneCard>
         </div>
       )}

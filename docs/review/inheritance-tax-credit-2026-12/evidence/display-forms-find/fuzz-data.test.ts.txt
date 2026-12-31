@@ -1,0 +1,48 @@
+import { it, expect } from "vitest";
+import { scenario, calcInheritanceTax } from "./_gen";
+import { buildSummaryTable } from "@/lib/calc/heir-allocation-summary";
+import { buildFilingForm9Data } from "@/lib/calc/filing-form-9-data";
+import { buildInheritanceSummaryRows } from "@/lib/pdf/inheritance-summary-rows";
+
+it("fuzz — 별지9호 ↔ 요약 ↔ 집계표", () => {
+  const bad: Record<string, string[]> = {};
+  const push = (k: string, m: string) => { (bad[k] ??= []).push(m); };
+  let n = 0;
+  for (let seed = 1; seed <= 3000; seed++) {
+    const s = scenario(seed);
+    let r;
+    try { r = calcInheritanceTax(s.input); } catch (e) { push("throw", `${s.tag} ${(e as Error).message}`); continue; }
+    if (!r.heirAllocationResult) { push("noalloc", s.tag); continue; }
+    n++;
+    const f = buildFilingForm9Data(r, s.heirs, s.input.deathDate);
+    const v = f.values;
+    const c = r.creditDetail;
+    const corpP = r.corporateExemption?.priorGiftCreditAmount ?? 0;
+    const corpB = (r.corporateExemption?.amount ?? 0) - corpP;
+    if (v["㉕"] - v["㉘"] !== r.finalTax) push("㉘≠㉕−결정세액", `${s.tag} 차이 ${v["㉕"] - v["㉘"] - r.finalTax} final=${r.finalTax} warn=${r.warnings.length}`);
+    if (v["㉚"] !== c.giftTaxCredit + corpP) push("㉚≠§28 요약", `${s.tag} ${v["㉚"]} vs ${c.giftTaxCredit + corpP}`);
+    if (v["㉟"] !== corpB) push("㉟≠유증면제", `${s.tag} ${v["㉟"]} vs ${corpB}`);
+    const t = buildSummaryTable(r, s.heirs);
+    const row = (id: string) => t.rows.find((x) => x.rowId === id);
+    if ((row("row-14-filingCredit")?.total ?? 0) !== c.filingCredit) push("⑭≠㉞", `${s.tag} ${row("row-14-filingCredit")?.total} vs ${c.filingCredit}`);
+    if ((row("row-15-finalTax")?.total ?? 0) !== r.finalTax) push("⑮≠결정세액", `${s.tag} ${row("row-15-finalTax")?.total} vs ${r.finalTax} w=${r.warnings.join("|").slice(0, 200)}`);
+    for (const x of t.rows) {
+      if (x.total === null || x.rowId === "row-s5-burdenRatio") continue;
+      const cells = Object.values(x.perHeir).filter((q): q is number => q !== null);
+      if (cells.length === 0) continue;
+      const sum = cells.reduce((a, b) => a + b, 0);
+      if (sum !== x.total) push(`행합 ${x.rowId}`, `${s.tag} Σ${sum} vs ${x.total}`);
+    }
+    // 과세 요약 행 산술
+    const rows = buildInheritanceSummaryRows(r);
+    const ci = rows.findIndex((q) => q.label.startsWith("산출세액"));
+    const di = rows.findIndex((q) => q.label === "결정세액");
+    const calc = rows.slice(ci, di).reduce((a, q) => a + (q.sign === "-" ? -q.amount : q.amount), 0);
+    if (calc !== r.finalTax) push("요약행 산술", `${s.tag} ${calc} vs ${r.finalTax}`);
+    if (c.totalCredit !== c.giftTaxCredit + c.foreignTaxCredit + c.shortTermReinheritCredit + c.filingCredit + c.specialTreatmentCredit) push("totalCredit", s.tag);
+    for (const [k, val] of Object.entries(v)) if (val < 0) push(`음수칸 ${k}`, `${s.tag} ${val}`);
+  }
+  console.log("n", n);
+  for (const [k, a] of Object.entries(bad)) { console.log(`## ${k}: ${a.length}`); a.slice(0, 5).forEach((m) => console.log("   ", m)); }
+  expect(true).toBe(true);
+}, 120000);

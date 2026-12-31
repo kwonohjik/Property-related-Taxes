@@ -22,8 +22,11 @@ import type {
   PriorGift,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { FamilyBusinessInheritanceInput } from "@/lib/tax-engine/types/inheritance-family-business.types";
+import type { FarmingInheritanceInput } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { AddressValue } from "@/components/ui/address-search";
 import type { LegacyFuneralDebtInput } from "@/lib/calc/inheritance-legacy-funeral-debt";
+import type { CollateralFormData } from "@/lib/calc/collateral-form-data";
+import type { Besshi11Data } from "@/lib/calc/besshi-11-installment-data";
 import { extractRelevantBuildingStdSnapshots } from "@/lib/storage/use-auto-save-calculation";
 
 export function buildInheritancePdfInputData(p: {
@@ -34,13 +37,25 @@ export function buildInheritancePdfInputData(p: {
   exemptions?: ExemptionCheckedItem[];
   deathDate?: string;
   familyBusinessInput?: FamilyBusinessInheritanceInput;
+  /** 별지2호 영농 요건 입력 — 화면 서식과 같은 값 */
+  farmingInput?: FarmingInheritanceInput;
   /** 별지9호 ⑧⑨⑪·별지5호·별지1호 피상속인 인적사항 — 화면 서식과 같은 값(키는 폼 이름) */
   decedentName?: string;
   decedentResidentNumber?: string;
   decedentAddress?: AddressValue;
   /** 별지9호 ㊹ 분납액·㊸ 물납액 — 결과뷰가 화면 서식에 넘기는 확정값(연부연납 ON이면 분납 없음) */
   splitPaymentFilingAmount?: number;
+  /** 별지9호 ㊹를 비운 이유(기한 후 신고) */
+  splitPaymentNote?: string;
   paymentInKindFilingAmount?: number;
+  /** 별지9호 ㊷ 연부연납 신청세액 */
+  installmentFilingAmount?: number;
+  /** 납세담보제공서 — 화면 서식과 같은 값 */
+  collateralForm?: CollateralFormData;
+  /** 별지 제11호서식 — 화면 서식과 같은 값 */
+  installmentApplication?: Besshi11Data | null;
+  /** ㊸ 계산 상세 주석 (비상장주식 한도) */
+  paymentInKindNote?: string;
   /** 부표3 기본 입력 모드(협의분할 OFF) 장례비·「공과금+채무」 — 화면 서식과 같은 값 */
   legacyFuneralDebt?: LegacyFuneralDebtInput;
 }): Record<string, unknown> {
@@ -52,11 +67,17 @@ export function buildInheritancePdfInputData(p: {
     exemptions: p.exemptions,
     deathDate: p.deathDate,
     familyBusiness: p.familyBusinessInput,
+    farming: p.farmingInput,
     decedentName: p.decedentName,
     decedentResidentNumber: p.decedentResidentNumber,
     decedentAddress: p.decedentAddress,
     splitPaymentFilingAmount: p.splitPaymentFilingAmount,
+    splitPaymentNote: p.splitPaymentNote,
     paymentInKindFilingAmount: p.paymentInKindFilingAmount,
+    installmentFilingAmount: p.installmentFilingAmount,
+    paymentInKindNote: p.paymentInKindNote,
+    installmentApplication: p.installmentApplication,
+    collateralForm: p.collateralForm,
     legacyFuneralDebt: p.legacyFuneralDebt,
     buildingStdSnapshots: extractRelevantBuildingStdSnapshots({ estateItems: p.estateItems }),
   };
@@ -68,8 +89,11 @@ export function buildGiftPdfInputData(p: {
   giftDate?: string;
   /** 현 증여자 — 부표1 A24 행을 §47② 합산 회차로 좁히는 판정 입력(화면과 같다). 키는 폼 이름 `donor`. */
   mainDonor?: GiftDonorRelation;
+  /** 별지 제6호서식 동시증여 건별 재산 — 키는 폼 이름 */
+  simultaneousEstateItems?: EstateItem[][];
 }): Record<string, unknown> {
   return {
+    simultaneousGiftForms: p.simultaneousEstateItems?.map((items) => ({ giftItems: items })),
     giftItems: p.estateItems,
     priorGifts: p.priorGifts,
     giftDate: p.giftDate,

@@ -1,0 +1,27 @@
+import { describe, it, vi } from "vitest";
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), back: vi.fn() }), usePathname: () => "/", useSearchParams: () => new URLSearchParams() }));
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(false) }));
+vi.mock("@react-pdf/renderer", async (orig) => ({ ...(await orig<object>()), PDFDownloadLink: () => null }));
+import { fbLand, genLand, go } from "./rig";
+describe("가산율", () => {
+  it("02 재시료", async () => {
+    await go("02r 가업 304억(12년)·일반 16억 균등", { deathDate: "2026-05-10", estateItems: [fbLand(3.04e10), genLand(1.6e9)], familyBusinessValue: "30400000000", familyBusinessYears: "12", installmentFamilyBusiness: true });
+    await go("06A 토지 658,092,840", { deathDate: "2026-05-10", estateItems: [genLand(658_092_840)], installmentYears: "5" });
+  }, 300000);
+  it("07 허가일 2020.2.11. 전", async () => {
+    await go("07 개시 2019-09-20 허가 2020-02-03", { deathDate: "2019-09-20", estateItems: [genLand(2.5e9)], installmentYears: "5", installmentPermitDate: "2020-02-03" });
+    await go("07x 대조: 개시 2019-07-20(신고기한 2020-01-31), 허가일 없음", { deathDate: "2019-07-20", estateItems: [genLand(2.5e9)], installmentYears: "5" });
+  }, 300000);
+  it("08 §69② 배제 선택", async () => {
+    const b = { deathDate: "2022-04-05", estateItems: [genLand(2.5e9)], installmentYears: "5", installmentPermitDate: "2023-03-10" };
+    await go("08 허가 2023-03-10 배제 OFF", b);
+    await go("08 허가 2023-03-10 배제 ON", { ...b, installmentOptOut2023: true });
+    await go("08r 개시 2022-08-20(신고기한 2023-02-28) 허가 2023-02-15", { deathDate: "2022-08-20", estateItems: [genLand(2.5e9)], installmentYears: "5", installmentPermitDate: "2023-02-15" });
+    await go("08r 같은 입력 + 저장값 배제 ON", { deathDate: "2022-08-20", estateItems: [genLand(2.5e9)], installmentYears: "5", installmentPermitDate: "2023-02-15", installmentOptOut2023: true });
+  }, 300000);
+  it("10 미래 가산율 0", async () => {
+    await go("10 가산율 0", { deathDate: "2026-05-10", estateItems: [genLand(2.5e9)], installmentYears: "5", installmentFutureRate: "0" });
+    await go("10 가산율 3.1", { deathDate: "2026-05-10", estateItems: [genLand(2.5e9)], installmentYears: "5", installmentFutureRate: "3.1" });
+    await go("10 가산율 0.5", { deathDate: "2026-05-10", estateItems: [genLand(2.5e9)], installmentYears: "5", installmentFutureRate: "0.5" });
+  }, 300000);
+});

@@ -90,7 +90,7 @@ describe("G-43 겸용주택 가산세 산출근거", () => {
     expect(result.penaltyDetail!.delayedPaymentPenalty).not.toBeNull();
   });
 
-  it("MP-3: 산출근거가 조문대로다 — 무신고 20% · 산정일수는 납부일 전날까지", () => {
+  it("MP-3: 산출근거가 조문대로다 — 무신고 20% · 산정일수는 납부일까지(2024년 납부)", () => {
     const { breakdown } = run(true);
     const d = breakdown.total.penaltyDetail!;
 
@@ -100,9 +100,9 @@ describe("G-43 겸용주택 가산세 산출근거", () => {
     expect(fp.penaltyBase).toBe(breakdown.total.determinedTax);
     expect(fp.filingPenalty).toBe(Math.floor(breakdown.total.determinedTax * 0.2));
 
-    // 국세기본법 §47의4①1호 — 기한 2024-08-31(토) → §5① 9/2(월) → 2024-09-03 ~ 2024-12-30 = 119일
+    // 국세기본법 §47의4①1호 — 기한 2024-08-31(토) → §5① 9/2(월) → 2024-09-03 ~ 2024-12-31 = 120일
     const dp = d.delayedPaymentPenalty!;
-    expect(dp.elapsedDays).toBe(119);
+    expect(dp.elapsedDays).toBe(120);
     expect(dp.unpaidTax).toBe(breakdown.total.determinedTax);
 
     // 표시 산식이 있어야 화면에 근거가 뜬다

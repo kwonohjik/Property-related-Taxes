@@ -1,0 +1,50 @@
+/** 사전증여 행 ⑧↔⑫ 격자(④ 정제 뒤) */
+import { describe, it } from "vitest";
+import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
+import { inheritanceTaxInputSchema } from "@/lib/validators/property-valuation-input";
+import { normalizeInheritancePriorGifts } from "@/lib/calc/prior-gift-auto-tax";
+import { calcInheritanceTax } from "@/lib/tax-engine/inheritance-tax";
+
+const H = { id: "h1", relation: "child", name: "자녀", birthDate: "1980-01-01" };
+const L = { id: "l1", relation: "legatee", name: "수유", birthDate: "1980-01-01", isHeir: false, legateeKinship: "other_relative" };
+const C = { id: "c1", relation: "corporate", name: "법인", isForProfit: true };
+const HS = [H, L, C];
+const body = (g: any[], deathDate = "2024-06-01") => ({
+  decedentType: "resident", deathDate, estateItems: [{ id: "e1", category: "cash", name: "현금", marketValue: 3e9 }],
+  preGiftsWithin10Years: g, heirs: HS, deductionInput: { heirs: HS }, creditInput: { isFiledOnTime: true, priorGifts: g },
+});
+describe("P4", () => {
+  it("격자", () => {
+    const donee: any[] = [
+      { doneeId: "h1", isHeir: true, beneficiaryType: "heir", doneeRelation: "lineal_descendant" },
+      { doneeId: "h1", beneficiaryType: "heir", doneeRelation: "lineal_descendant" },
+      { doneeId: "l1", isHeir: false, beneficiaryType: "legatee", doneeRelation: "other_relative" },
+      { doneeId: "c1", isHeir: false, beneficiaryType: "corporate" },
+      { isHeir: false, doneeRelation: "other_relative", manualDoneeName: "며느리" },
+      { isHeir: false, doneeRelation: "none" }, { isHeir: false }, { isHeir: true, doneeRelation: "lineal_descendant" }, { doneeId: "zz", isHeir: true },
+    ];
+    const dates = ["", "2022-01-01", "2024-06-01", "2024-07-01", "2012-01-01", "2022-00-05"];
+    const amt = [0, 3e8, 3e8 + 0.5]; const paid = [0, 4e7]; const base = [undefined, 0, 2.5e8, 4e8]; const mode = [undefined, "auto", "manual"];
+    const sp = [undefined, "startup", "family_business"]; const barred = [undefined, true]; const cg = [undefined, 1e8]; const mb = [undefined, 1e8];
+    let n = 0, same = 0; const o8: any = {}, o12: any = {};
+    for (const d of donee) for (const giftDate of dates) for (const giftAmount of amt) for (const giftTaxPaid of paid) for (const giftTaxBase of base) for (const m of mode) for (const s of sp) for (const b of barred) for (const c of cg) for (const mbd of mb) {
+      const g = JSON.parse(JSON.stringify({ ...d, giftDate, giftAmount, giftTaxPaid, giftTaxBase, priorGiftTaxBaseInputMode: m, specialTreatmentType: s, giftTaxTimeBarred: b, corporateGiftComputedTax: c, marriageBirthDeduction: mbd }));
+      let norm: any; try { norm = normalizeInheritancePriorGifts([g]); } catch (e) { o12["norm throw " + e] = (o12["norm throw " + e] ?? 0) + 1; continue; }
+      const inp: any = body(norm);
+      let v8: string | null; try { v8 = validateInheritanceTaxInput(inp); } catch (e) { v8 = "THROW " + e; }
+      const v12 = inheritanceTaxInputSchema.safeParse(JSON.parse(JSON.stringify(inp)));
+      n++;
+      if ((v8 === null) === v12.success) { same++; continue; }
+      if (v8 !== null) { const k = v8.replace(/[\d.,-]+/g, "#").slice(0, 80); (o8[k] ??= { n: 0, ex: JSON.stringify(g) }).n++; }
+      else if (!v12.success) { const i = v12.error.issues[0]; const k = i.path.slice(-1) + ": " + i.message.replace(/[\d.,-]+/g, "#").slice(0, 80); (o12[k] ??= { n: 0, ex: JSON.stringify(g) }).n++; }
+    }
+    console.log(`격자 ${n} 일치 ${same}\n⑧만 막음`, JSON.stringify(o8, null, 1), "\n⑫만 막음", JSON.stringify(o12, null, 1));
+  }, 120_000);
+  it("달력에 없는 날짜", () => {
+    for (const dd of ["2024-00-05", "2024-06-00"]) {
+      const inp: any = { ...body([]), deathDate: dd };
+      console.log(dd, "⑧", validateInheritanceTaxInput(inp), "⑫", inheritanceTaxInputSchema.safeParse(inp).success);
+      try { const r = calcInheritanceTax(inp); console.log("final", r.finalTax); } catch (e) { console.log("throw", String(e).slice(0, 120)); }
+    }
+  });
+});

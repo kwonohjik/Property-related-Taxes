@@ -1,0 +1,12 @@
+import { it } from "vitest";
+import { render, cleanup } from "@testing-library/react";
+import { MixedUseTotalTaxSection } from "@/components/calc/results/mixed-use/MixedUseTotalTaxSection";
+import { mk, run, issues, sum, line, logger, MIX, BGM, type J } from "./__probe_v-S1-반박_lib";
+const log = logger("d_bgcomm");
+it("G1-07", async () => {
+  for (const [q, at] of [["상가", { bgMortgageAttribution: "commercial", bgMortgageDebtAmount: "600000000" }], ["주택", { bgMortgageAttribution: "housing", bgMortgageDebtAmount: "600000000" }]] as [string, J][]) for (const n of [0, 1, 2]) {
+    const fm = mk({ asset: MIX({ ...BGM(at) }), td: "2026-07-15", n }); const x = await run(fm);
+    log(`## ${q} n${n} iss=${JSON.stringify(issues(fm))} ${line(sum(x))}\n   hGain=${x.r?.housingPart?.transferGain} hPrice=${x.r?.housingPart?.transferPrice} hBase=${JSON.stringify((x.r?.total?.rateParts ?? []).map((p: J) => [p.kind, p.taxBase ?? p.base, p.surchargeAddon]))} addon=${x.r?.total?.surchargeAddon} c2=${x.r?.total?.usesClause2} mh=${JSON.stringify(x.r?.multiHouseSurcharge && { t: x.r.multiHouseSurcharge.surchargeType, app: x.r.multiHouseSurcharge.surchargeApplicable })}`);
+    if (x.r) { const C = MixedUseTotalTaxSection as unknown as (p: J) => J; const { container } = render(<C result={x.r} breakdown={x.r} total={x.r.total} />); const t = container.textContent ?? ""; log("   화면: " + (t.match(/.{0,80}다주택 중과.{0,160}/)?.[0] ?? "다주택 중과 문구 없음")); cleanup(); }
+  }
+}, 60000);

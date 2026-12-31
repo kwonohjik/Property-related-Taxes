@@ -1,0 +1,28 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true),
+}));
+import { mk, go, kid, money } from "../filing-refute/rh";
+const L = (...a: unknown[]) => console.log(...a);
+const H = [kid("h1"), kid("h2")];
+// 재판정 CRD2612-filing-03: 발견 대표 시료(현금 20억·자녀 2·h1 사전증여 5.5억/과표 5억/증여세 9천만·무신고)를 시기별로.
+it("T03 무신고 · §28만", async () => {
+  for (const [death, gd] of [["2006-05-10", "2004-03-01"], ["2008-05-10", "2006-03-01"], ["2011-12-31", "2009-03-01"], ["2012-01-01", "2010-03-01"], ["2012-02-02", "2010-03-01"], ["2013-05-10", "2011-03-01"], ["2015-06-30", "2011-03-01"], ["2015-07-01", "2011-03-01"]] as const) {
+    const gifts = [{ giftDate: gd, giftAmount: 550_000_000, giftTaxPaid: 90_000_000, giftTaxBase: 500_000_000, isHeir: true, doneeId: "h1", beneficiaryType: "heir", doneeName: "h1" }];
+    const x = await go(mk({ death, items: [money("m", 2e9)], heirs: H, st: "none", gifts }));
+    if (x.code !== 200) { L("T03", death, x.code, x.v, JSON.stringify(x.j).slice(0, 300)); continue; }
+    const r = x.r;
+    L("T03", death, "⑧", x.v, "산출", r.computedTax, "할증", r.generationSkipSurcharge, "§28", r.creditDetail.giftTaxCredit, "결정", r.finalTax, "앱 base", r.filingPenaltyDetail?.penaltyBase, "앱 가산세", r.underreportPenalty,
+      "산출×20%", Math.floor((r.computedTax + r.generationSkipSurcharge) * 0.2), "(산출−§28)×20%", Math.floor((r.computedTax + r.generationSkipSurcharge - r.creditDetail.giftTaxCredit) * 0.2), "warn", JSON.stringify(r.warnings).slice(0, 300));
+  }
+});
+it("T03 과소신고 2013-05-10 / 2015-07-01", async () => {
+  for (const death of ["2013-05-10", "2015-07-01"]) {
+    const filed = await go(mk({ death, items: [money("m", 2e9)], heirs: H }));
+    const dec = await go(mk({ death, items: [money("m", 3e9)], heirs: H, fp: { isUnderReported: true, originalFiledTax: String(filed.r.finalTax) } }));
+    const under = dec.r.taxBase - filed.r.taxBase;
+    L("T03u", death, dec.code, "⑧", dec.v, "신고 과표", filed.r.taxBase, "신고세액", filed.r.finalTax, "결정 과표", dec.r.taxBase, "결정 산출", dec.r.computedTax, "결정세액", dec.r.finalTax, "앱 base", dec.r.filingPenaltyDetail?.penaltyBase, "앱 가산세", dec.r.underreportPenalty,
+      "구법 비례식", Math.floor(Math.floor(dec.r.computedTax * under / dec.r.taxBase) * 0.1), "warn", JSON.stringify(dec.r.warnings).slice(0, 300));
+  }
+});

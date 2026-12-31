@@ -184,6 +184,7 @@ describe("SW-11 MHS2612-MS-77 KEEP_FORM_KEYS 전수 단언(비트리거 전환)"
     isOneHousehold: true, transferDate: "2021-06-01", presaleRights: [{ id: "r1" }], marriageDate: "2019-01-01", marriageNewAcquisition: "yes",
     parentalCareMergeDate: "2018-01-01", parentalCareParentAge: "over_60", transferorNonResident: true, nonResidentPeriod: true,
     nonResidentStartDate: "2016-01-01", residentFromDate: "2018-01-01", legacyHouseCountPrecedence: true,
+    filedFrom2027: "yes", // SR1225-124 — 신고 시기는 신고 단위 사실이라 남긴다(Q-49)
   } satisfies Record<(typeof KEEP_FORM_KEYS)[number], unknown>;
   it("KEEP 키 전부 의미 있는 값 → 전환 뒤 그대로 · 「1세대1주택 특례 입력」 고지 없음", () => {
     expect(Object.keys(KEEP_SAMPLE).sort()).toEqual([...KEEP_FORM_KEYS].sort());
@@ -191,6 +192,18 @@ describe("SW-11 MHS2612-MS-77 KEEP_FORM_KEYS 전수 단언(비트리거 전환)"
     const { form: next, cleared } = swapSellingHouse(f, "h2");
     expect(KEEP_FORM_KEYS.filter((k) => JSON.stringify(next[k]) !== JSON.stringify((KEEP_SAMPLE as Record<string, unknown>)[k]))).toEqual([]);
     expect(cleared).not.toContain("1세대1주택 특례 입력");
+  });
+});
+
+describe("SR1225-124 신고 시기 답은 남기고 주택별 완화 답은 비운다(Q-49 · 계획서 E §3.4 E2-124)", () => {
+  it("filedFrom2027 「예」 · 양도 주택 완화 「예」 → 전환 뒤 신고 시기 「예」 · 완화 답 없음 · 비운 입력 고지에 신고 시기 묶음 없음", () => {
+    const f = form({ transferDate: "2026-11-30", filedFrom2027: "yes" } as Partial<OneHouseJudgmentFormData>);
+    f.assets[0] = { ...f.assets[0], surchargeReliefHouse: "yes" };
+    const { form: next, cleared } = swapSellingHouse(f, "h2");
+    expect(next.filedFrom2027).toBe("yes");
+    expect(next.assets[0].surchargeReliefHouse).not.toBe("yes");
+    // 고치기 전에는 신고 시기가 기본 묶음 「1세대1주택 특례 입력」으로 비워졌다고 고지됐다
+    expect(cleared).toEqual(["양도 주택의 그 밖의 입력", "예상 양도가액"]);
   });
 });
 

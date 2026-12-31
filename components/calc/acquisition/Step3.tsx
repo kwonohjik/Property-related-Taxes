@@ -1,5 +1,6 @@
 "use client";
 
+import { isFormFamilySale } from "@/lib/calc/acquisition-family-sale-fields";
 import { useState } from "react";
 import { DateInput } from "@/components/ui/date-input";
 import { CurrencyInput } from "@/components/calc/inputs/CurrencyInput";
@@ -8,12 +9,14 @@ import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { TaxHelp } from "@/components/calc/inputs/TaxHelp";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { isPre2026TempTwoHouseContractDate } from "@/lib/calc/acquisition-sale-contract-transition";
+import { burdenedGiftDebtProofApplies } from "@/lib/tax-engine/acquisition-burdened-family";
 import { resolveFormHouseCount } from "@/lib/calc/acquisition-tax-api";
 import { isHousingSaleContractAcquisition } from "@/lib/calc/acquisition-sale-contract-transition";
 import { effectiveSaleContractDate } from "@/lib/calc/acquisition-sale-contract-transition";
 import {
   infoBannerCls,
   warnBannerCls,
+  isMetroRegionAsked,
   type FormState,
 } from "./shared";
 
@@ -47,6 +50,8 @@ export function Step3({
   const isMultiHouse = houseCount >= 2;
   // 순수 무상취득(증여·기부) — §13의2① 다주택 중과·§28의2 1억 배제 대상이 아니다(부담부증여 유상분은 대상)
   const isPureGift = isGiftLike && form.acquisitionCause !== "burdened_gift";
+  // 배우자·직계존비속 매매(§7⑪) — 증여로 보는 부분은 무상취득 중과(§13의2②)를 판정한다
+  const isFamilySale = isFormFamilySale(form);
   // 전체 주택 시가표준액 카드 펼침 — 화면 전용 상태(값이 있으면 자동으로 펼친다)
   const [wholeStdOpen, setWholeStdOpen] = useState(false);
 
@@ -90,42 +95,36 @@ export function Step3({
 
   return (
     <div className="space-y-4">
-      {!isHousing && (
-        <div className={infoBannerCls}>
-          주택 이외 물건은 다주택 중과 조건이 적용되지 않습니다.
-          <br />
-          기본세율이 자동 적용됩니다. 사치성 재산 중과(§13⑤)만 해당될 수 있습니다.
-        </div>
-      )}
-
-      {/* 조정대상지역 */}
-      {/* [Phase 6] 자동 조회 버튼 — 소재지 지번 + 취득일 있을 때 활성 */}
-      {canAutoCheck && (
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            className="text-xs rounded border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/30 px-2 py-1 text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900/50 disabled:opacity-50"
-            onClick={handleAutoCheck}
-            disabled={autoCheckLoading}
-          >
-            {autoCheckLoading ? "조회 중..." : "조정대상지역 자동 조회"}
-          </button>
-          {autoCheckMsg && (
-            <span className="text-xs text-muted-foreground">{autoCheckMsg}</span>
+      {isHousing && (
+        <>
+          {/* 조정대상지역 */}
+          {/* [Phase 6] 자동 조회 버튼 — 소재지 지번 + 취득일 있을 때 활성 */}
+          {canAutoCheck && (
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                className="text-xs rounded border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/30 px-2 py-1 text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900/50 disabled:opacity-50"
+                onClick={handleAutoCheck}
+                disabled={autoCheckLoading}
+              >
+                {autoCheckLoading ? "조회 중..." : "조정대상지역 자동 조회"}
+              </button>
+              {autoCheckMsg && (
+                <span className="text-xs text-muted-foreground">{autoCheckMsg}</span>
+              )}
+            </div>
           )}
-        </div>
-      )}
-      <ToggleCard
-        tone="rose"
-        title="조정대상지역 내 주택"
-        description="국토교통부 고시 조정대상지역 소재 — 다주택 중과 여부 결정에 중요"
-        checked={form.isRegulatedArea}
-        onCheckedChange={(v) => { set("isRegulatedArea", v); setAutoCheckMsg(null); }}
-        trailing={
-          <TaxHelp
-            title="조정대상지역 — 지정 현황 및 변동 이력"
-            summary="국토교통부가 고시한 조정대상지역 소재 주택 취득 시 2주택 8%, 3주택+ 12% 중과."
-            details={`## 지정 현황 확인
+          <ToggleCard
+            tone="rose"
+            title="조정대상지역 내 주택"
+            description="국토교통부 고시 조정대상지역 소재 — 다주택 중과 여부 결정에 중요"
+            checked={form.isRegulatedArea}
+            onCheckedChange={(v) => { set("isRegulatedArea", v); setAutoCheckMsg(null); }}
+            trailing={
+              <TaxHelp
+                title="조정대상지역 — 지정 현황 및 변동 이력"
+                summary="국토교통부가 고시한 조정대상지역 소재 주택 취득 시 2주택 8%, 3주택+ 12% 중과."
+                details={`## 지정 현황 확인
 조정대상지역은 국토교통부 고시로 수시 지정·해제됩니다. 화면에 고정 목록을 두지 않습니다 —
 위 「조정대상지역 자동 조회」 버튼이나 국토교통부 고시로 **취득일 현재** 지정 여부를 확인하세요.
 
@@ -142,19 +141,27 @@ export function Step3({
 ## §13의2④ 지정 전 계약 보호
 조정지역 지정고시일 **이전에** 매매계약 + 계약금 납부 증빙 보유 시 비조정지역 취득으로 간주.
 이 경우 다주택 중과 미적용.`}
-            legalBasis={["지방세법 제13조의2", "지방세법시행령 제28조의5"]}
+                legalBasis={["지방세법 제13조의2", "지방세법시행령 제28조의5"]}
+              />
+            }
           />
-        }
-      />
+        </>
+      )}
 
       {/* 수도권 여부 */}
-      <ToggleCard
-        tone="rose"
-        title="수도권 소재"
-        description="수도권(서울·경기·인천) 소재 — 시가표준액 중과 배제 한도 1억 / 비수도권 2억 · 민간임대사업자 분양 감면(§31의3②)의 취득가액 한도 6억 / 3억 판정에도 사용"
-        checked={form.isMetropolitanRegion}
-        onCheckedChange={(v) => set("isMetropolitanRegion", v)}
-      />
+      {isMetroRegionAsked(form) && (
+        <ToggleCard
+          tone="rose"
+          title="수도권 소재"
+          description={
+            isHousing
+              ? "수도권(서울·경기·인천) 소재 — 시가표준액 중과 배제 한도 1억 / 비수도권 2억 · 민간임대사업자 분양 감면(§31의3②)의 취득가액 한도 6억 / 3억 판정에도 사용"
+              : "수도권(서울·경기·인천) 소재 — 민간임대사업자 분양 감면(§31의3②)의 취득가액 한도 6억 / 3억 판정에 사용"
+          }
+          checked={form.isMetropolitanRegion}
+          onCheckedChange={(v) => set("isMetropolitanRegion", v)}
+        />
+      )}
 
       {/* 다주택 중과 안내 */}
       {isHousing && isMultiHouse && isIndividual && (
@@ -174,7 +181,7 @@ export function Step3({
       )}
 
       {/* 시가표준액 1억/2억 이하 배제 · 증여 3억 중과 판정 — 전체 주택 시가표준액 (U2: 증여에도 노출, 토글로 열 수 있게) */}
-      {isHousing && (isMultiHouse || isGiftLike) && (
+      {isHousing && (isMultiHouse || isGiftLike || isFamilySale) && (
         <ToggleCard
           tone="rose"
           title={isMultiHouse && !isPureGift ? "시가표준액 1억/2억 이하 중과 배제" : "지분·부속토지 증여 — 전체 주택 시가표준액"}
@@ -384,14 +391,24 @@ export function Step3({
         </ToggleCard>
       )}
 
-      {/* 무상취득 단서 (증여) */}
-      {isGiftLike && (
+      {isHousing && isFamilySale && (
+        <ToggleCard
+          tone="rose"
+          title="매도인이 1세대 1주택자"
+          description="증여로 보는 부분의 무상취득 중과 배제 — 배우자·직계존비속인 매도인이 1세대 1주택자이면 제외 (시행령 §28의6②). 유상취득으로 인정되는 부분에는 영향이 없습니다"
+          checked={form.giftorIs1HHHolder}
+          onCheckedChange={(v) => set("giftorIs1HHHolder", v)}
+        />
+      )}
+
+      {/* 무상취득 단서 (증여). 주택이 아니면 부담부증여의 증여자 관계(§7⑪)만 묻는다 */}
+      {isGiftLike && (isHousing || form.acquisitionCause === "burdened_gift") && (
         <ToneCard
           tone="rose"
           sectionNum="★"
-          title="무상취득 중과 배제 단서"
+          title={isHousing ? "무상취득 중과 배제 단서" : "증여자 관계"}
           bodyClassName="space-y-3"
-          titleExtra={
+          titleExtra={isHousing &&
             <TaxHelp
               title="무상취득 중과 배제 단서 (시행령 §28의6②)"
               summary="조정지역 3억 이상 증여도 1세대 1주택자가 가족에게 증여 시 중과 배제 — 계부모·의붓자녀도 포함."
@@ -417,16 +434,18 @@ export function Step3({
             />
           }
         >
-          <p className="text-xs text-muted-foreground">
-            조정지역 시가표준액 3억 이상 증여도 아래 조건 충족 시 중과 배제 (시행령 §28의6②)
-          </p>
+          {isHousing && (
+            <p className="text-xs text-muted-foreground">
+              조정지역 시가표준액 3억 이상 증여도 아래 조건 충족 시 중과 배제 (시행령 §28의6②)
+            </p>
+          )}
 
           {/* 증여자 관계 */}
           <div>
             <p className="text-xs font-medium mb-1">수증자 관점 — 증여자의 신분</p>
             {form.acquisitionCause === "burdened_gift" && (
               <p className="text-xs text-muted-foreground mb-1">
-                부담부증여: 증여자가 배우자·직계존속·직계비속이면 인수한 채무 부분도 증여로 보아 전체를 무상취득으로 계산합니다 (지방세법 §7⑫ 단서·§7⑪). 계부모·의붓자녀는 해당하지 않습니다.
+                부담부증여: 증여자가 배우자·직계존속·직계비속이면 인수한 채무 부분도 증여로 보아 전체를 무상취득으로 계산합니다 (지방세법 §7⑫ 단서·§7⑪). 취득자의 채무 상환능력이 증명되면 채무 부분은 유상취득입니다 (§7⑪4호). 계부모·의붓자녀는 이 규정에 해당하지 않습니다.
               </p>
             )}
             <RadioCardGroup
@@ -442,19 +461,41 @@ export function Step3({
                 { value: "lineal_descendant", label: "직계비속 — 자녀·손자녀 (다목1)" },
                 { value: "lineal_descendant_step", label: "의붓자녀 — 혼인 중 배우자의 직계비속 (다목2)" },
                 { value: "other", label: "기타 (중과 배제 불가)" },
-              ]}
+              // 괄호의 호·목은 주택 중과 단서(영 §28의6②)의 것 — 주택이 아니면 붙이지 않는다
+              ].map((o) => (isHousing ? o : { ...o, label: o.label.replace(/ \([^)]*\)$/, "") }))}
             />
           </div>
 
+          {/* 배우자·직계존비속 부담부증여 — 채무 상환능력 증명 (§7⑪4호) */}
+          {burdenedGiftDebtProofApplies(form) && (
+            <div className="space-y-1" data-testid="burdened-debt-proof">
+              <ToggleCard
+                tone="rose"
+                size="sm"
+                title="취득자의 채무 상환능력이 증명됨"
+                description="취득자 본인의 소득이나 재산으로 인수한 채무 전부를 갚을 수 있음을 증명하는 경우 — 채무 부분을 유상취득으로 계산"
+                checked={form.giftDebtRepaymentProven}
+                onCheckedChange={(v) => set("giftDebtRepaymentProven", v)}
+              />
+              <ul className="text-xs text-muted-foreground list-disc pl-4 space-y-0.5">
+                <li>인정되는 자력(지방세법 §7⑪4호): 취득자의 소득, 소유재산을 처분·담보한 금액, 이미 상속세·증여세를 신고했거나 과세받은 상속·수증 재산, 그에 준하는 취득자의 재산</li>
+                <li>취득 시점을 기준으로 판단하며, 증여받는 부동산 자체와 그 부동산으로 앞으로 받을 임대보증금은 셈하지 않습니다 (대법원 2024두67238).</li>
+                <li>인정 여부는 지방자치단체가 판단합니다. 증명할 수 있는지 모르면 켜지 마세요 — 전체를 증여로 계산합니다.</li>
+              </ul>
+            </div>
+          )}
+
           {/* 증여자 1세대 1주택 여부 */}
-          <ToggleCard
-            tone="rose"
-            size="sm"
-            title="증여자가 1세대 1주택자"
-            description="무상취득 직전 시점에 증여자가 1세대 1주택자인 경우 단서 적용"
-            checked={form.giftorIs1HHHolder}
-            onCheckedChange={(v) => set("giftorIs1HHHolder", v)}
-          />
+          {isHousing && (
+            <ToggleCard
+              tone="rose"
+              size="sm"
+              title="증여자가 1세대 1주택자"
+              description="무상취득 직전 시점에 증여자가 1세대 1주택자인 경우 단서 적용"
+              checked={form.giftorIs1HHHolder}
+              onCheckedChange={(v) => set("giftorIs1HHHolder", v)}
+            />
+          )}
         </ToneCard>
       )}
 

@@ -1,0 +1,36 @@
+import { vi } from "vitest";
+import { NextRequest } from "next/server";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { POST } from "@/app/api/calc/inheritance/route";
+import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
+import { buildSummaryTable } from "@/lib/calc/heir-allocation-summary";
+import { buildAllocationNotices } from "@/lib/calc/heir-allocation-notices";
+
+export const W = { id: "w", name: "처", relation: "spouse", birthDate: "1955-03-03", gender: "female" };
+export const K1 = { id: "k1", name: "딸", relation: "child", birthDate: "1980-02-02", gender: "female" };
+export const K2 = { id: "k2", name: "아들", relation: "child", birthDate: "1983-04-04", gender: "male" };
+export const gift = (o: Record<string, unknown>) => ({ giftDate: "2021-07-01", isHeir: true, beneficiaryType: "heir", doneeRelation: "lineal_descendant", giftAmount: 0, giftTaxPaid: 0, ...o });
+export const money = (id: string, h: string, v: number) => ({ id, category: "cash", name: id, marketValue: v, heirAllocations: [{ heirId: h, amount: v }] });
+
+export async function route(tag: string, heirs: unknown[], estateItems: unknown[], gifts: unknown[], o: { deathDate?: string; extra?: object; ded?: object; credit?: object } = {}) {
+  const body = { decedentType: "resident", deathDate: o.deathDate ?? "2026-08-10", estateItems, preGiftsWithin10Years: gifts, heirs, funeralExpense: 0, debts: 0,
+    deductionInput: { heirs, ...(o.ded ?? {}) }, creditInput: { isFiledOnTime: true, priorGifts: gifts, ...(o.credit ?? {}) }, ...(o.extra ?? {}) };
+  const v = validateInheritanceTaxInput(body as never);
+  const res = await POST(new NextRequest("http://localhost/api/calc/inheritance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
+  const json = await res.json();
+  if (res.status !== 200) { console.log(tag, "⑧", v, res.status, JSON.stringify(json).slice(0, 600)); return undefined; }
+  const r = json.result; const c = r.creditDetail; const ph = r.heirAllocationResult?.perHeir ?? {};
+  const notes = buildAllocationNotices(buildSummaryTable(r, heirs as never), r.finalTax).map((n) => n.key);
+  const out = { v, taxable: r.taxableEstateValue, ded: r.totalDeduction, taxBase: r.taxBase, computed: r.computedTax, gift: c.giftTaxCredit, special: c.specialTreatmentCredit, nonRef: c.specialTreatmentNonRefundable,
+    foreign: c.foreignTaxCredit, short: c.shortTermReinheritCredit, filing: c.filingCredit, final: r.finalTax,
+    s15: Object.values(ph).filter((h: any) => h.isTaxPayer !== false).reduce((s: number, h: any) => s + h.finalTax, 0),
+    s14: Object.values(ph).reduce((s: number, h: any) => s + h.filingCredit, 0),
+    heirs: Object.fromEntries(Object.entries(ph).map(([k, h]: any) => [k, { base: h.taxBaseShare, t11: h.computedTaxShare, lim: h.priorGiftCreditLimit, c12: h.priorGiftCredit, t13: h.preFilingCreditTax, t15: h.finalTax }])),
+    notes, warns: r.warnings };
+  console.log(tag, JSON.stringify(out));
+  return { r, out, heirs };
+}

@@ -1,0 +1,28 @@
+import { describe, it, vi, afterEach } from "vitest";
+import { render, cleanup } from "@testing-library/react";
+import { Step2 } from "@/app/calc/one-house-exemption/steps/Step2";
+import { mk, SC, logger, judge, head } from "./__probe_M1_lib";
+vi.mock("@/components/ui/address-search", () => ({ AddressSearch: () => null }));
+afterEach(cleanup);
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const log = logger("cardui");
+const unit = (id: string, over: any = {}) => ({ unitId: id, businessRegistrationDate: "2019-03-01", rentalRegistrationDate: "2019-03-01", rentalRegisteredDate: "2019-03-01", rentalCategory: "long_general", rentalAcquisitionType: "purchase", isApartment: false, region: "seoul-metro", regionCode: SC, standardPriceAtRentalStart: "250000000", acquisitionOfficialPrice: "250000000", isNationalSizeHousing: true, hasMinimum2Units: false, rentalMonths: "88", requirementsConfirmed: true, isExcluded918Rule: true, hasContractDepositProof: false, ...over });
+const rhe = (units: any[]) => ({ rentalHousingException: { applyException: true, scenario: "A", priorRentalExemptionHistory: "none", rentalUnits: units } });
+const KEYS = [/저당권 실행/, /한시 유예|중과 유예|경과조치/, /매매계약 체결일/, /대통령령으로 정하는 주택/, /장기임대주택인 경우/, /소형 신축/, /정비구역/, /사원용/, /소송/, /공고 전 매매계약/, /감면 임대주택/];
+describe("card ui", () => {
+  it("step2", async () => {
+    const A: [string, any][] = [
+      ["카드1·명부0·2026-07-01", mk("2026-07-01", rhe([unit("u1")]), [])],
+      ["명부1·2026-07-01", mk("2026-07-01", {}, [{}])],
+      ["카드1·명부0·2027-07-01", mk("2027-07-01", rhe([unit("u1")]), [])],
+      ["명부1·2027-07-01", mk("2027-07-01", {}, [{}])],
+      ["카드1·명부0·2025-07-01(창 안)", mk("2025-07-01", rhe([unit("u1")]), [])],
+    ];
+    for (const [k, f] of A) {
+      const { container } = render(<Step2 form={f} onChange={() => {}} menu="surcharge" />);
+      const t = container.textContent ?? "";
+      log(k, KEYS.map((r) => `${r.source}=${r.test(t)}`).join(" | "), "len", t.length, head(await judge(f)));
+      cleanup();
+    }
+  });
+});

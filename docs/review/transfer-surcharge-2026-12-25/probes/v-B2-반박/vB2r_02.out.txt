@@ -1,0 +1,50 @@
+E1-07 같은 날 2채
+  M n3 multi_house_3plus app1 [] exH[] tax=832903500 ⑧0 warn=["주택 a: 취득 전 보유한 동일 시·군·구 주택이 있어 인구감소지역 세컨드홈 특례를 적용하지 않습니다(소령 §167의3①12 다·라목 2호).","주택 b: 취득 전 보유한 동일 시·군·구 주택이 있어 인구감소지역 세컨드홈 특례를 적용하지 않습니다(소령 §167의3①12 다·라목 2호)."]
+  S n3 multi_house_3plus app1 [] exH[] tax=832903500 ⑧0 warn=["주택 a: 취득 전 보유한 동일 시·군·구 주택이 있어 인구감소지역 세컨드홈 특례를 적용하지 않습니다(소령 §167의3①12 다·라목 2호).","주택 b: 취득 전 보유한 동일 시·군·구 주택이 있어 인구감소지역 세컨드홈 특례를 적용하지 않습니다(소령 §167의3①12 다·라목 2호)."]
+E1-07 하루 차 2채
+  M n2 multi_house_2 app1 [] exH[a:population_decline_second_home] tax=712178500 ⑧0 warn=["주택 b: 취득 전 보유한 동일 시·군·구 주택이 있어 인구감소지역 세컨드홈 특례를 적용하지 않습니다(소령 §167의3①12 다·라목 2호)."]
+  S n2 multi_house_2 app1 [] exH[a:population_decline_second_home] tax=712178500 ⑧0 warn=["주택 b: 취득 전 보유한 동일 시·군·구 주택이 있어 인구감소지역 세컨드홈 특례를 적용하지 않습니다(소령 §167의3①12 다·라목 2호)."]
+E1-07 1채만
+  M n1 none app0 [] exH[a:population_decline_second_home] tax=90438332 ⑧0 warn=[]
+  S n1 none app0 [] exH[a:population_decline_second_home] tax=90438332 ⑧0 warn=[]
+E1-07 다른 군(밀양) 같은 날
+  M n1 none app0 [] exH[a:population_decline_second_home,b:population_decline_second_home] tax=335379000 ⑧0 warn=[]
+  S n1 none app0 [] exH[a:population_decline_second_home,b:population_decline_second_home] tax=335379000 ⑧0 warn=[]
+E2-04 ② 분양권(2023-09-01)→완공
+  M n1 none app0 [] exH[sec:population_decline_second_home,b:low_price_local_300] tax=335379000 ⑧[] warn=[]
+  S n1 none app0 [] exH[sec:population_decline_second_home,b:low_price_local_300] tax=335379000 ⑧[] warn=[]
+  ④ b행: {"id":"b","region":"non_capital","regionCode":"4827010100","acquisitionDate":"2026-08-01","officialPrice":220000000,"isInherited":false,"isLongTermRental":false,"isApartment":false,"isOfficetel":false,"isUnsoldHousing":false,"isUnsoldNewHouse":false,"isSpouseOwned":false}
+  폼 b행 origin: [["presale","2023-09-01"]]
+E2-04 ② 승계입주권(2023-09-01)→완공
+  M n1 none app0 [] exH[sec:population_decline_second_home,b:low_price_local_300] tax=335379000 ⑧[] warn=[]
+  S n1 none app0 [] exH[sec:population_decline_second_home,b:low_price_local_300] tax=335379000 ⑧[] warn=[]
+  ④ b행: {"id":"b","region":"non_capital","regionCode":"4827010100","acquisitionDate":"2026-08-01","officialPrice":220000000,"isInherited":false,"isLongTermRental":false,"isApartment":false,"isOfficetel":false,"isUnsoldHousing":false,"isUnsoldNewHouse":false,"isSpouseOwned":false}
+  폼 b행 origin: [["successor_right","2023-09-01"]]
+E2-04 ② 원조합원 기존주택 2011→완공
+  M n1 none app0 [] exH[sec:population_decline_second_home,b:low_price_local_300] tax=335379000 ⑧[] warn=[]
+  S n1 none app0 [] exH[sec:population_decline_second_home,b:low_price_local_300] tax=335379000 ⑧[] warn=["조특법 §71의2①(인구감소지역주택을 소유주택이 아닌 것으로 봄) 후보가 있으나 적용하지 않았습니다 — 인구감소지역주택을 취득할 당시 1채(또는 1개)만 보유했는지 모르거나 답하지 않았습니다. 인구감소지역주택을 증여로 취득했는지 모르거나 답하지 않았습니다. 다른 주택 수 제외·일시적 2주택 등 다른 특례와 겹쳐야만 1세대1주택이 되는 경우에 이 특례를 함께 적용할 수 있는지 밝힌 국세청 해석(2026.6.11.)의 본문을 확인하지 못했습니다. 확인 필요 — 사실을 확인해 답을 고르면 다시 판정합니다."]
+  ④ b행: {"id":"b","region":"non_capital","regionCode":"4827010100","acquisitionDate":"2026-08-01","predecessorHouseAcquisitionDate":"2011-03-01","originalMemberHouseAcquisitionDate":"2011-03-01","officialPrice":220000000,"isInherited":false,"isLongTermRental":false,"isApartment":false,"isOfficetel":false,"isUnsoldHousing":false,"isUnsoldNewHouse":false,"isSpouseOwned":false}
+  폼 b행 origin: [["original_member_house","2011-03-01"]]
+E2-04 대조 ② 일반 2023-09-01 취득
+  M n2 multi_house_2 app1 [] exH[b:low_price_local_300] tax=712178500 ⑧[] warn=["주택 sec: 취득 전 보유한 동일 시·군·구 주택이 있어 인구감소지역 세컨드홈 특례를 적용하지 않습니다(소령 §167의3①12 다·라목 2호)."]
+  S n2 multi_house_2 app1 [] exH[b:low_price_local_300] tax=712178500 ⑧[] warn=["주택 sec: 취득 전 보유한 동일 시·군·구 주택이 있어 인구감소지역 세컨드홈 특례를 적용하지 않습니다(소령 §167의3①12 다·라목 2호)."]
+  ④ b행: {"id":"b","region":"non_capital","regionCode":"4827010100","acquisitionDate":"2023-09-01","officialPrice":220000000,"isInherited":false,"isLongTermRental":false,"isApartment":false,"isOfficetel":false,"isUnsoldHousing":false,"isUnsoldNewHouse":false,"isSpouseOwned":false}
+  폼 b행 origin: [["general",null]]
+E2-04 대조 ② 일반 2026-08-01 취득
+  M n1 none app0 [] exH[sec:population_decline_second_home,b:low_price_local_300] tax=335379000 ⑧[] warn=[]
+  S n1 none app0 [] exH[sec:population_decline_second_home,b:low_price_local_300] tax=335379000 ⑧[] warn=[]
+  ④ b행: {"id":"b","region":"non_capital","regionCode":"4827010100","acquisitionDate":"2026-08-01","officialPrice":220000000,"isInherited":false,"isLongTermRental":false,"isApartment":false,"isOfficetel":false,"isUnsoldHousing":false,"isUnsoldNewHouse":false,"isSpouseOwned":false}
+  폼 b행 origin: [["general",null]]
+E2-04 ② 5억 분양권→완공
+  M n2 multi_house_2 app1 [] exH[sec:population_decline_second_home] tax=712178500 ⑧[] warn=["주택 b: 취득 전 보유한 동일 시·군·구 주택이 있어 인구감소지역 세컨드홈 특례를 적용하지 않습니다(소령 §167의3①12 다·라목 2호)."]
+  S n2 multi_house_2 app1 [] exH[sec:population_decline_second_home] tax=712178500 ⑧[] warn=["주택 b: 취득 전 보유한 동일 시·군·구 주택이 있어 인구감소지역 세컨드홈 특례를 적용하지 않습니다(소령 §167의3①12 다·라목 2호)."]
+  ④ b행: {"id":"b","region":"non_capital","regionCode":"4827010100","acquisitionDate":"2026-08-01","officialPrice":500000000,"isInherited":false,"isLongTermRental":false,"isApartment":false,"isOfficetel":false,"isUnsoldHousing":false,"isUnsoldNewHouse":false,"isSpouseOwned":false}
+  폼 b행 origin: [["presale","2023-09-01"]]
+E2-04 대조 ② 5억 일반 2023
+  M n3 multi_house_3plus app1 [] exH[] tax=832903500 ⑧[] warn=["주택 sec: 취득 전 보유한 동일 시·군·구 주택이 있어 인구감소지역 세컨드홈 특례를 적용하지 않습니다(소령 §167의3①12 다·라목 2호)."]
+  S n3 multi_house_3plus app1 [] exH[] tax=832903500 ⑧[] warn=["주택 sec: 취득 전 보유한 동일 시·군·구 주택이 있어 인구감소지역 세컨드홈 특례를 적용하지 않습니다(소령 §167의3①12 다·라목 2호)."]
+  ④ b행: {"id":"b","region":"non_capital","regionCode":"4827010100","acquisitionDate":"2023-09-01","officialPrice":500000000,"isInherited":false,"isLongTermRental":false,"isApartment":false,"isOfficetel":false,"isUnsoldHousing":false,"isUnsoldNewHouse":false,"isSpouseOwned":false}
+  폼 b행 origin: [["general",null]]
+E2-04 대조 분양권 행 유지
+  M n2 multi_house_2 app1 [] exH[] tax=712178500 ⑧[] warn=["주택 sec: 취득 전 보유한 동일 시·군·구 주택이 있어 인구감소지역 세컨드홈 특례를 적용하지 않습니다(소령 §167의3①12 다·라목 2호)."]
+  S n2 multi_house_2 app1 [] exH[] tax=712178500 warn=["주택 sec: 취득 전 보유한 동일 시·군·구 주택이 있어 인구감소지역 세컨드홈 특례를 적용하지 않습니다(소령 §167의3①12 다·라목 2호).","「소득세법」 §89② 배제를 적용했습니다 — 주택 2채와 조합원입주권·분양권을 함께 보유한 세대입니다 — 2주택 축의 예외(문화유산·이농·상속주택 준용)를 선언한 주택이 없고, 일시적 2주택(§155①)과 주택·권리 특례를 겹쳐 적용하지 않는다는 해석(기획재정부 재산세제과-906)에 따라 1세대1주택 비과세를 적용하지 않습니다."]

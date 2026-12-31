@@ -1,0 +1,19 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { readFileSync, existsSync } from "node:fs";
+import { run, check } from "./lib";
+it("불일치 사례 재생 — 흡수 상속인 ⑥ ≤ 0인가", async () => {
+  for (const f of (process.env.FILES ?? "").split(",").filter((x) => x && existsSync(x))) {
+    for (const line of readFileSync(f, "utf8").split("\n").filter((l) => l.startsWith("  IN "))) {
+      const r = await run(JSON.parse(line.slice(5)));
+      const ph = Object.values(r.result!.heirAllocationResult!.perHeir);
+      const stale = ph.filter((p) => p.isTaxPayer && p.taxBaseShare <= 0 && p.priorGiftCredit > 0);
+      const gap = r.d!.values["㉚"] - r.result!.creditDetail.giftTaxCredit - (r.result!.corporateExemption?.priorGiftCreditAmount ?? 0);
+      console.log("재생", stale.map((p) => `${p.heirId} ⑥${p.taxBaseShare} ⑫c${p.priorGiftCredit}`).join(","), "차이", gap, stale.reduce((s, p) => s + p.priorGiftCredit, 0) === gap ? "설명됨" : "설명 안 됨", check(r.result!, r.d!).length);
+    }
+  }
+});

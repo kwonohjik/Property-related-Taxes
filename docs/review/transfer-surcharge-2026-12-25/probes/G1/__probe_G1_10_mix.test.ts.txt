@@ -1,0 +1,27 @@
+import { it } from "vitest";
+import { mk, run, issues, sum, line, logger, PATHS, other, APT, MIX, MIXN, HOUSE, LAND, BG, SC, type J } from "./__probe_G1_lib";
+import { makeDefaultAsset, makeDefaultRentalUnit } from "@/lib/stores/calc-wizard-asset-factory";
+const log = logger("10_mix");
+const RHE = makeDefaultAsset(1).rentalHousingException as J;
+const unit = (id: string, o: J = {}): J => ({ ...makeDefaultRentalUnit(), unitId: id, regionCode: SC, businessRegistrationDate: "2021-11-01", rentalRegistrationDate: "2021-11-01", rentalRegisteredDate: "2021-11-01", rentalCategory: "long_general", isApartment: false, standardPriceAtRentalStart: "250000000", rentalInputMode: "direct", rentalMonths: "54", requirementsConfirmed: true, isExcluded918Rule: true, ...o });
+const card = (n = 1): J => ({ rentalHousingException: { ...RHE, applyException: true, scenario: "A", priorRentalExemptionHistory: "none", rentalUnits: Array.from({ length: n }, (_, i) => unit("u" + i)) } });
+const P: typeof PATHS = [...PATHS, ["재개발", (o) => [APT({ ...o, acquisitionDate: "2005-03-01" })]]];
+const go = async (nm: string, f: J, wl = 0) => { const x = await run(f); const s = sum(x); log(`${nm} iss=${JSON.stringify(issues(f).map((t) => t.slice(0, 160))).slice(0, 330)}\n     ${line(s).slice(0, 640)}${wl ? "\n     W=" + JSON.stringify((s.w ?? []).map((w: string) => w.slice(0, wl))) : ""}`); };
+it("a 1세대 아님 × 카드 임대 호", async () => {
+  for (const [n, k, hs] of [["카드1 명부0", 1, []], ["카드2 명부0", 2, []], ["카드1 명부1", 1, [other("h2")]]] as [string, number, J[]][]) { log(`\n== a ${n}`); for (const [p, a] of P) {
+    const assets = a(card(k)).map((x: J, i: number) => (i > 0 && p !== "토지+겸용" ? { ...x, rentalHousingException: RHE } : x));
+    await go(p, mk({ assets, houses: hs, td: "2026-07-01", form: { isOneHousehold: false, householdHousingCount: String(hs.length + 1), householdNoOtherHousesConfirmed: hs.length === 0 } }), 90);
+  } }
+}, 60000);
+it("b 카드만 9호 — 함께·지분 고지", async () => {
+  log("\n== b"); const S = { standardPriceAtTransfer: "90000000", mixedTransferHousingPrice: "60000000", mixedTransferCommercialBuildingPrice: "10000000", mixedTransferLandPricePerSqm: "100000" };
+  for (const [p, a] of P) { const assets = a({ ...S, ...card(1) }).map((x: J, i: number) => (i > 0 && p !== "토지+겸용" ? { ...x, rentalHousingException: RHE } : x)); await go(p, mk({ assets, houses: [], td: "2026-07-01", form: { householdHousingCount: "1", householdNoOtherHousesConfirmed: true } }), 170); }
+}, 60000);
+it("c 부수토지 카드 × 짝(겸용·재개발·BG·지분)", async () => {
+  const L = (o: J = {}) => LAND({ landNature: "appurtenant", assetId: "asset-L", actualSalePrice: "1000000000", fixedAcquisitionPrice: "250000000", acquisitionArea: "50", transferArea: "50", ...o });
+  const fp = { buildingFootprintArea: "150", isUrbanArea: true };
+  for (const n of [0, 1, 2]) { log(`\n== c 타주택 ${n}`); for (const [nm, a] of [["주택(정착)", [HOUSE(fp), L()]], ["겸용", [MIX(), L()]], ["겸용N", [MIXN(), L()]], ["재개발", [APT(fp), L()]], ["재개발 정착없음", [APT(), L()]], ["주택BG", [HOUSE({ ...BG(), ...fp }), L()]]] as [string, J[]][]) await go(nm, mk({ assets: a, td: "2026-06-10", n }), 150); }
+}, 60000);
+it("d 유예 경계 · 11호 토지 먼저", async () => {
+  log("\n== d"); for (const d of ["2024-05-09", "2024-05-10", "2024-05-11"]) for (const [p, a] of P) if (/^(주택|겸용|겸용BG|겸용\+토지|토지\+겸용)$/.test(p)) await go(`${d} ${p}`, mk({ assets: a({ acquisitionDate: d }), td: "2026-05-09" }));
+}, 60000);

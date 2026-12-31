@@ -1,0 +1,13 @@
+{"f":"companion-house-regulated-own-address.spec.ts","name":"[RC-1] ★ 비1세대 · 주 자산 포항 + 컴패니언 마포 → 컴패니언 본문에 자기 소재지 값(양도 당시·","msg":"같은 날 양도하는 주택이 2채 함께양도로 묶여 있습니다. 2개 이상의 주"}
+{"f":"companion-split-fixed-acq.spec.ts","name":"두 번째 자산이 매매 별개 취득이어도 계산된다 — 요청에 자산 전체 취득가액 없이 파트 가액만","msg":"같은 날 양도하는 주택이 2채 함께양도로 묶여 있습니다. 2개 이상의 주"}
+{"f":"transfer-first-asset-removal.spec.ts","name":"T2: 첫 자산 삭제 → 보유 상황 상단 안내 카드 → 확인 해제(값은 그대로)","msg":"같은 날 양도하는 주택이 3채 함께양도로 묶여 있습니다. 2개 이상의 주"}
+{"f":"transfer-rental-155-20-primary-only.spec.ts","name":"[RP-E2E-1] 컴패니언 카드에는 §155⑳ 섹션이 없고 주 자산에는 있다","msg":"같은 날 양도하는 주택이 2채 함께양도로 묶여 있습니다. 2개 이상의 주"}
+{"f":"transfer-rental-155-20-primary-only.spec.ts","name":"[RP-E2E-2] 컴패니언에 stale 선언이 남아 있으면 안내가 뜬다","msg":"같은 날 양도하는 주택이 2채 함께양도로 묶여 있습니다. 2개 이상의 주"}
+{"f":"transfer-split-part-carryover-c.spec.ts","name":"컴패니언: 첫 자산의 N8 안내 + ⑧ 차단(앵커 = 토글), 둘째 이후 자산엔 토글 대신 N6 · 둘째를 ","msg":"같은 날 양도하는 주택이 2채 함께양도로 묶여 있습니다. 2개 이상의 주"}
+{"f":"transfer-validation-field-jump.spec.ts","name":"폼 전역 오류 클릭 → 다건은 「총 양도가액」 카드","msg":"같은 날 양도하는 주택이 2채 함께양도로 묶여 있습니다. 2개 이상의 주"}
+{"f":"transfer-validation-field-jump.spec.ts","name":"actualSalePrice","msg":"같은 날 양도하는 주택이 2채 함께양도로 묶여 있습니다. 2개 이상의 주"}
+{"f":"transfer-validation-field-jump.spec.ts","name":"standardPriceAtTransfer","msg":"같은 날 양도하는 주택이 2채 함께양도로 묶여 있습니다. 2개 이상의 주"}
+{"f":"transfer-validation-field-jump.spec.ts","name":"extensionAppraisalValue (컴패니언 × 감정가액 × 증축)","msg":"같은 날 양도하는 주택이 2채 함께양도로 묶여 있습니다. 2개 이상의 주"}
+{"f":"transfer-validation-field-jump.spec.ts","name":"bg: 인수 채무액 (함께 부담부증여)","msg":"같은 날 양도하는 주택이 2채 함께양도로 묶여 있습니다. 2개 이상의 주"}
+{"f":"transfer-validation-field-jump.spec.ts","name":"c: carryoverDonorSplit (함께 양도 자산이 있음)","msg":"같은 날 양도하는 주택이 2채 함께양도로 묶여 있습니다. 2개 이상의 주"}
+{"files":448,"seeds":2248,"noSeed":188,"failed":0,"failedList":[]}

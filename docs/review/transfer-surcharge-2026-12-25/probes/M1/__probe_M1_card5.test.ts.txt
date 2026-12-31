@@ -1,0 +1,28 @@
+import { describe, it } from "vitest";
+import { mk, SC, logger, judge, head, calcBody, post, chead, errs, GN } from "./__probe_M1_lib";
+import { allIssues } from "./calc/one-house-pr6b/_helpers";
+import { POST as POST_T } from "@/app/api/calc/transfer/route";
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const log = logger("card5");
+const unit = (id: string, over: any = {}) => ({ unitId: id, businessRegistrationDate: "2019-03-01", rentalRegistrationDate: "2019-03-01", rentalRegisteredDate: "2019-03-01", rentalCategory: "long_general", rentalAcquisitionType: "purchase", isApartment: false, region: "seoul-metro", regionCode: SC, standardPriceAtRentalStart: "250000000", acquisitionOfficialPrice: "250000000", isNationalSizeHousing: true, hasMinimum2Units: false, rentalMonths: "88", requirementsConfirmed: true, isExcluded918Rule: true, hasContractDepositProof: false, ...over });
+const rhe = (units: any[]) => ({ rentalHousingException: { applyException: true, scenario: "A", priorRentalExemptionHistory: "none", rentalUnits: units } });
+const U = [unit("u1")];
+describe("card5", () => {
+  it("9ho + variations + 임대유형(2호 성립) 대조", async () => {
+    const A: [string, any][] = [
+      ["9호 1억 · 카드 · 정비구역 물음 없음", mk("2026-07-01", { ...rhe(U), standardPriceAtTransfer: "90000000", residencePeriodMonthsAsset: "0" }, [])],
+      ["9호 1억 · 명부1 · 모름", mk("2026-07-01", { standardPriceAtTransfer: "90000000" }, [{ regionCode: SC, officialPrice: "250000000" }], { sellingHouseExclusion: { redevelopmentZoneAnswer: "unknown" } })],
+      ["상속 · 카드 2호(명부0)", mk("2026-07-01", { ...rhe([unit("u1"), unit("u2")]), acquisitionCause: "inheritance", acquisitionDate: "2023-06-01", decedentAcquisitionDate: "2010-01-01" }, [])],
+      ["상속 · 카드(9.13 전 취득 아님 표시 해제=2호 성립)", mk("2026-07-01", { ...rhe([unit("u1", { isExcluded918Rule: false })]), acquisitionCause: "inheritance", acquisitionDate: "2023-06-01", decedentAcquisitionDate: "2010-01-01" }, [])],
+      ["다목 경과조치 · 카드(2호 성립)", mk("2026-07-01", { ...rhe([unit("u1", { isExcluded918Rule: false })]) }, [], { gracePeriod: { contractDate: "2026-04-01", isLandPermitTarget: false, permitGranted: false, depositReceiptConfirmed: true } })],
+      ["거주 24개월 · ⑳ 성립 대조", mk("2026-07-01", { ...rhe([unit("u1", { isExcluded918Rule: false })]), residencePeriodMonthsAsset: "24" }, [])],
+      ["임대료 5% 초과로 ⑳ 불성립", mk("2026-07-01", { ...rhe([unit("u1", { requirementsConfirmed: false })]), residencePeriodMonthsAsset: "30" }, [])],
+    ];
+    for (const [k, f] of A) {
+      const d = await judge(f); const { body, tf } = await calcBody(f, { publishedValueAtInheritance: "500000000" });
+      const r = await post(POST_T, "/api/calc/transfer", body); const res = r.json?.data?.result;
+      log(k, "menu errs", errs(f), head(d), "checks", (d.headline?.narrative?.checks ?? []).map((x: string) => x.slice(0, 120)), "| calc", r.status, chead(res), res?.totalTax, "| ⑧", allIssues(tf).map((x) => x.slice(0, 110)), "warn", (res?.warnings ?? []).map((w: any) => String(w?.text ?? w).slice(0, 90)));
+    }
+    void GN;
+  });
+});

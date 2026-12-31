@@ -1,0 +1,84 @@
+import { afterEach, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { useState } from "react";
+const listMock = vi.fn();
+vi.mock("@/lib/storage/calculation-repository", () => ({ calculationRepository: { list: (...a: unknown[]) => listMock(...a) } }));
+import { A, B, C, EOK, cash, form, go, hist, row, show, W, inh } from "./g4h";
+import { PriorGiftInput } from "@/components/calc/PriorGiftInput";
+import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
+
+afterEach(cleanup);
+let cur: any[] = [];
+function H({ initial = [], heirs = [A, B], death = "2026-06-01", corp = false, gender }: any) {
+  const [g, s] = useState<any[]>(initial); cur = g;
+  return <PriorGiftInput gifts={g} onChange={(x) => { cur = x; s(x); }} mode="inheritance" heirs={heirs} currentDeathDate={death} allowCorporateImport={corp} decedentGender={gender} />;
+}
+const dlg = async () => (await screen.findByTestId("prior-gift-edit-dialog")) as HTMLElement;
+const close = () => { fireEvent.click(screen.getAllByText("닫기").at(-1)!); };
+async function load(id: string, asCorp = false) {
+  fireEvent.click(screen.getByText(/이력에서 조회/));
+  const c = await screen.findByTestId(`prior-gift-candidate-${id}`); const txt = c.textContent;
+  fireEvent.click(within(c).getByText(asCorp ? /🏢 영리법인/ : /이 회차 선택/)); return txt;
+}
+const pickD = async (id: string) => { const d = await dlg(); fireEvent.change(within(d).getByTestId("gift-donee-select"), { target: { value: id } }); return dlg(); };
+const per = (r: any) => { for (const [k, p] of Object.entries(r?.heirAllocationResult?.perHeir ?? {}) as any) console.log("    ", k, "⑥", W(p.taxBaseShare), "⑪", W(p.computedTaxShare), "⑮", W(p.finalTax)); };
+const su = (donor: string, date: string, v: number, extra: object = {}) => form(donor, date, v, { specialTreatment: "startup", startupInvestmentCompleted: true, specialTreatmentDoneeAge: "35", specialTreatmentDonorAge: "65", ...extra });
+
+it("V1. 부·모 동시증여를 앱 안내대로 한 건 — 재산세과-81 수치", async () => {
+  const two = { ...form("father", "2012-06-01", 0), giftItems: [cash("부 1억", 1 * EOK), cash("모 1.5억", 1.5 * EOK)] };
+  const { simultaneousGiftForms: _x, ...sub } = form("mother", "2012-06-01", 1.5 * EOK) as any;
+  const split = await hist("split", { ...form("father", "2012-06-01", 1 * EOK), simultaneousGiftForms: [sub] }); console.log("따로 입력 ⑧:", split.v8);
+  const h = await hist("fm", two); show("fm", h.r); console.log("합쳐 입력 ⑧:", h.v8);
+  listMock.mockResolvedValue([h.rec]);
+  render(<H death="2018-05-01" gender="male" />); console.log("카드:", await load("fm")); const d = await pickD("a"); console.log("편집창 모 언급:", /모친|다른 부모|부·모/.test(d.textContent!)); close();
+  console.log("행", row(cur[0]));
+  await go("이력 그대로", cur, { death: "2018-05-01" });
+  await go("재산세과-81 (1억·13.6백만·과표 0.88억)", [{ ...cur[0], giftAmount: 1 * EOK, giftTaxPaid: 13_600_000, giftTaxBase: 88_000_000 }], { death: "2018-05-01" });
+});
+it("V2. 특례 — 앞 회차가 다른 부모: 카드 안내", async () => {
+  const pm = { giftDate: "2018-06-01", isHeir: true, giftAmount: 5 * EOK, giftTaxPaid: 0, donor: "mother", specialTreatmentType: "startup", priorSpecialTaxPaid: 0 };
+  const m = await hist("모1", su("mother", "2018-06-01", 5 * EOK)); const f = await hist("부2", su("father", "2020-06-01", 5 * EOK, { priorGifts: [pm] })); console.log("⑧", f.v8, f.err);
+  listMock.mockResolvedValue([m.rec, f.rec]);
+  render(<H />); console.log("카드 부2:", await load("부2")); const d = await pickD("a");
+  console.log("편집창 과세표준 관련:", d.textContent!.match(/(특례 공제|과세표준)[^.]{0,120}/g)?.slice(0, 5));
+  close(); cleanup();
+  // 대조: 일반 증여 모 → 부
+  const pg = { giftDate: "2018-06-01", isHeir: true, giftAmount: 5 * EOK, giftTaxPaid: 0, donor: "mother", giftTaxBase: 4.5 * EOK, computedTax: 80_000_000 };
+  const f2 = await hist("부일반", form("father", "2020-06-01", 5 * EOK, { priorGifts: [pg] })); show("부일반", f2.r); console.log("⑧", f2.v8);
+  listMock.mockResolvedValue([f2.rec]); render(<H />); console.log("카드 일반:", await load("부일반"));
+  console.log("행", row(cur[0]));
+});
+it("V3. 특례 + 재해손실: 배부", async () => {
+  const loss = { giftDisasterLoss: { lossValue: 3 * EOK, disasterType: "fire", disasterDate: "2020-04-01" } };
+  const h = await hist("dls", su("father", "2020-03-01", 0, { giftItems: [cash("s", 10 * EOK, loss)] })); show("dls", h.r); console.log("⑧", h.v8);
+  listMock.mockResolvedValue([h.rec]); render(<H />); await load("dls"); await pickD("a"); close(); console.log("행", row(cur[0]));
+  const x = await go("재해 특례", cur, { heirs: [A, B] }); per(x.r);
+  const y = await go("과세표준 2억(신고서)", [{ ...cur[0], giftTaxBase: 2 * EOK }], { heirs: [A, B] }); per(y.r);
+});
+it("V4. 영리법인 — 가액 재입력하면 합산값", async () => {
+  const h1 = await hist("h1", form("other", "2022-03-10", 3 * EOK)); const h2 = await hist("h2", form("other", "2024-06-10", 4 * EOK));
+  listMock.mockResolvedValue([h1.rec, h2.rec]); render(<H heirs={[A, C]} corp />);
+  await load("h1", true); await pickD("co"); close(); await load("h2", true); const d = await pickD("co");
+  console.log("⑩a 안내문:", (within(d).getByLabelText(/⑩a/) as HTMLElement).closest(".space-y-1")?.textContent?.slice(0, 330));
+  fireEvent.change(within(d).getByLabelText(/증여재산가액/), { target: { value: "" } }); fireEvent.change(within(d).getByLabelText(/증여재산가액/), { target: { value: "400,000,000" } });
+  console.log("재입력 뒤", row(cur[1])); await go("재입력", cur, { heirs: [A, C] });
+});
+it("V5. 특례+일반 두 행 — 특례 행만 수증자 지정", async () => {
+  const h = await hist("ov", su("father", "2018-06-01", 40 * EOK)); listMock.mockResolvedValue([h.rec]); render(<H />); await load("ov"); await pickD("a"); close();
+  cur.forEach((g) => console.log("행", row(g))); console.log("⑧", validateInheritanceTaxInput(inh(cur, { heirs: [A, B] })));
+});
+it("V6. 증여일 수정 — 배부 영향", async () => {
+  const man = { giftDate: "2020-06-15", isHeir: true, doneeId: "a", beneficiaryType: "heir", doneeRelation: "lineal_descendant", giftAmount: 2 * EOK, giftTaxPaid: 20_000_000, priorGiftTaxSource: "auto" };
+  const h = await hist("x", form("father", "2020-03-11", 3 * EOK));
+  for (const how of ["월", "연도"] as const) {
+    listMock.mockResolvedValue([h.rec]); render(<H initial={[man]} death="2023-06-01" />); await load("x"); const d = await pickD("a");
+    if (how === "월") fireEvent.change(within(d).getAllByLabelText("월")[0], { target: { value: "9" } });
+    else { const el = within(d).getAllByLabelText("연도")[0]; for (const v of ["2", "20", "202", "2021"]) fireEvent.change(el, { target: { value: v } }); }
+    console.log(how, row(cur[1]));
+    for (const estate of [50 * EOK, 6 * EOK]) { const x = await go(`${how} ${estate / EOK}억`, cur, { heirs: [A, B], death: "2023-06-01", estate }); per(x.r); }
+    cleanup();
+  }
+  const ideal = (date: string) => [man, { giftDate: date, isHeir: true, doneeId: "a", beneficiaryType: "heir", doneeRelation: "lineal_descendant", giftAmount: 3 * EOK, giftTaxPaid: 60_000_000, priorGiftTaxSource: "auto" }];
+  for (const date of ["2020-09-11"]) for (const estate of [50 * EOK, 6 * EOK]) { const x = await go(`처음부터 직접 입력 ${date} ${estate / EOK}억`, ideal(date), { heirs: [A, B], death: "2023-06-01", estate }); per(x.r); }
+});
+

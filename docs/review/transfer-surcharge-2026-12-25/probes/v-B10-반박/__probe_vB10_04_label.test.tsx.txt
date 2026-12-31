@@ -1,0 +1,19 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => { const a = await o<typeof import("@/lib/db/tax-rates")>(); return { ...a, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => a.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<typeof import("@/lib/api/rate-limit")>()), checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }), usePathname: () => "/calc/transfer-tax", useSearchParams: () => new URLSearchParams() }));
+import { writeFileSync } from "node:fs";
+import { cleanup, fireEvent, render } from "@testing-library/react";
+import { TransferTaxResultView } from "@/components/calc/results/TransferTaxResultView";
+import { N, OUT, mkForm, run, type J } from "./__probe_vB10_lib";
+const noop = () => {};
+it("label", async () => {
+  const out: string[] = [];
+  for (const [nm, price, td] of [["화성시 봉담읍 2.2억", "220000000", "2021-09-01"], ["화성시 봉담읍 3억", "300000000", "2021-09-01"], ["화성시 봉담읍 3억1원", "300000001", "2021-09-01"], ["화성시 봉담읍 2.2억 2026-08", "220000000", "2026-08-20"]] as [string, string, string][]) {
+    const f = mkForm(td, { acquisitionDate: "2013-04-04", fixedAcquisitionPrice: "100000000", actualSalePrice: "350000000", addressJibun: "경기도 화성시 봉담읍 와우리 1", regionCode: "4159025321", standardPriceAtTransfer: price }, N(2), { contractTotalPrice: "350000000" });
+    const o = await run(f); const r = o.r; const d = r.multiHouseSurchargeDetail ?? {};
+    const { container } = render(<TransferTaxResultView result={r} formData={f} onReset={noop} onBack={noop} />); for (let k = 0; k < 3; k++) container.querySelectorAll('button[aria-expanded="false"]').forEach((b) => fireEvent.click(b)); const t = (container.textContent ?? "").replace(/\s+/g, " "); cleanup();
+    out.push(`## ${nm} ${td} st${o.status} 세율${r.appliedRate} 유형${r.surchargeType} 산출${r.calculatedTax} 조정${d.isRegulatedAtTransfer} 수${d.effectiveHouseCount} 배제${JSON.stringify(d.exclusionReasons)} 제외${JSON.stringify(d.excludedHouses)} ⑧[${o.iss.join("|")}]\n   화면: ${[...t.matchAll(/.{0,30}(지방|가액기준).{0,110}/g)].map((m) => m[0]).join("\n      · ")}`);
+  }
+  writeFileSync(`${OUT}/04.txt`, out.join("\n"));
+}, 60000);

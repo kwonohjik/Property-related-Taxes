@@ -1,0 +1,49 @@
+import fs from "node:fs";
+import { it, vi, beforeEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>();
+  return { ...actual, preloadTaxRates: vi.fn() };
+});
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { house, row, show, settings, OUT, SEOCHO, type J } from "./__probe_X2S4_lib";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+
+/** 관찰 1 — 함께 양도(묶음)에서 컴패니언 주택을 명부에 안 적은 경우 ↔ 적은 경우 ↔ 연간 합산 U/V 순서 */
+import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
+import { sameDayHousingBundleIssue } from "@/lib/calc/same-day-housing-bundle";
+import { collectStepIssues } from "@/lib/calc/transfer-tax-validate";
+import { runSingle } from "./calc/_helpers/single-multi-route-parity";
+const F = "o1_bundle.txt"; fs.writeFileSync(OUT + F, "");
+const HAEUNDAE = "2635010500", D = "2026-06-23";
+const comp = (n: number, id: string, acq: string, o: J = {}): J => ({ ...makeDefaultAsset(n), assetKind: "housing", acquisitionCause: "purchase", acquisitionDate: acq, actualSalePrice: "1200000000", fixedAcquisitionPrice: "600000000", addressJibun: `서울특별시 서초구 서초동 ${id}`, regionCode: SEOCHO, residenceInputMode: "direct", residencePeriods: [], residencePeriodMonthsAsset: "0", ...o });
+async function bundle(label: string, hs: J[], comps: J[], form: J = {}) {
+  const f = house("U", "2013-04-05", D, "700000000", "450000000", hs, { isOneHousehold: false, isRegulatedArea: false, ...form }, { regionCode: HAEUNDAE, addressJibun: "부산광역시 해운대구 우동 1" }) as J;
+  f.assets = [f.assets[0], ...comps];
+  Object.assign(f, { contractTotalPrice: String(f.assets.reduce((s: number, a: J) => s + Number(a.actualSalePrice), 0)), bundledSaleMode: "actual" });
+  const iss = [0, 1, 2, 3].flatMap((s) => { try { return collectStepIssues(s, f).map((i: J) => `${s}:${i.field}:${String(i.message).slice(0, 120)}`); } catch (e) { return [`${s}:ERR ${String(e).slice(0, 60)}`]; } });
+  const s = await runSingle(f); const d = (s.json.data ?? {}) as J; const agg = (d.aggregated ?? {}) as J; const b = s.body as J;
+  fs.appendFileSync(OUT + F, `[${label}] ⑧차단=${sameDayHousingBundleIssue(f)?.message.slice(0, 40) ?? "없음"} ⑧이슈=${JSON.stringify(iss)} status=${s.status} ${s.status === 200 ? "" : JSON.stringify(s.json).slice(0, 300)} body.주택수=${b.householdHousingCount} 명부=${JSON.stringify(b.houses?.map((h: J) => h.id))} 산출=${agg.calculatedTax} 총=${agg.totalTax}\n   ` +
+    (agg.properties ?? []).map((p: J) => `${p.propertyId}: ${p.rateGroup} ${p.surchargeType ?? "-"} +${p.surchargeRate ?? 0} 장특=${p.longTermHoldingDeduction}`).join("\n   ") + `\n   경고: ${JSON.stringify(agg.warnings ?? [])}\n   고지id: ${JSON.stringify((agg.lawChangeNotices ?? d.lawChangeNotices ?? []).map((n: J) => n.id))}\n`);
+}
+const rV = () => row("V", "2016-06-07"), W = () => row("W", "2014-01-02");
+const V = () => comp(2, "V", "2016-06-07");
+it("묶음", async () => {
+  await bundle("a1 명부 V+W(서초)", [rV(), W()], [V()]);
+  await bundle("a2 명부 W만(V 미기재)", [W()], [V()]);
+  await bundle("a3 명부 빔·「없음」 확인", [], [V()]);
+  await bundle("c1 3채 묶음 V·X(서초) · 명부 빔·「없음」 확인", [], [V(), comp(3, "X", "2015-02-03")]);
+  await bundle("c2 3채 묶음 V·X · 명부 V+X", [rV(), row("X", "2015-02-03")], [V(), comp(3, "X", "2015-02-03")]);
+  await bundle("c3 3채 묶음 V·X · 명부 X만", [row("X", "2015-02-03")], [V(), comp(3, "X", "2015-02-03")]);
+}, 60000);
+it("연간 합산 대조", async () => {
+  const U = (hs: J[]) => house("U", "2013-04-05", D, "700000000", "450000000", hs, { isOneHousehold: false, isRegulatedArea: false }, { regionCode: HAEUNDAE, addressJibun: "부산광역시 해운대구 우동 1" });
+  const H = (id: string, acq: string, hs: J[]) => house(id, acq, D, "1200000000", "600000000", hs, { isOneHousehold: false });
+  const rU = (o: J) => row("U", "2013-04-05", { regionCode: HAEUNDAE, region: "non_capital", addressJibun: "부산광역시 해운대구 우동 1", ...o });
+  const rX = (o: J) => row("X", "2015-02-03", o); const rVo = (o: J) => row("V", "2016-06-07", o);
+  const A = { soldSameDay: true, sameDayTransferOrder: "first" }, B = { soldSameDay: true, sameDayTransferOrder: "later" };
+  await show(F, "합산 U먼저 → V (W 보유)", [U([rVo(B), W()]), H("V", "2016-06-07", [rU(A), W()])]);
+  await show(F, "합산 V먼저 → U (W 보유)", [U([rVo(A), W()]), H("V", "2016-06-07", [rU(B), W()])]);
+  await show(F, "합산3 U→V→X", [U([rVo(B), rX(B)]), H("V", "2016-06-07", [rU(A), rX(B)]), H("X", "2015-02-03", [rU(A), rVo(A)])]);
+  await show(F, "합산3 V→X→U", [U([rVo(A), rX(A)]), H("V", "2016-06-07", [rU(B), rX(B)]), H("X", "2015-02-03", [rU(B), rVo(A)])]);
+}, 60000);

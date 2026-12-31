@@ -1,0 +1,122 @@
+=== 4호 2021-05-31/06-01 분양권 정순 | gate=OK / OK | 200 
+    calc=521050000 (2호=521050000 1호=341550000 groups) red=0 det=521050000 loc=52105000 rur=0 total=573155000
+    p1[multi_house_surcharge inc=500000000 base=497500000 r=0.6 s=0.2 bd=2500000 mh=4/undefined/undefined/]
+    p2[multi_house_surcharge inc=400000000 base=400000000 r=0.7 s=0.3 bd=0 mh=3/undefined/undefined/]
+=== 4호 2021-05-31/06-01 분양권 역순 | gate=OK / OK | 200 
+    calc=610800000 (2호=610800000 1호=341550000 groups) red=0 det=610800000 loc=61080000 rur=0 total=671880000
+    p1[multi_house_surcharge inc=400000000 base=400000000 r=0.7 s=0.3 bd=0 mh=3/undefined/undefined/]
+    p2[multi_house_surcharge inc=500000000 base=497500000 r=0.6 s=0.2 bd=2500000 mh=4/undefined/undefined/]
+    단건1 st=200 calc=273100000 r=0.6 s=0.2 loc=27310000 total=300410000
+    단건2 st=200 calc=252850000 r=0.7 s=0.3 loc=25285000 total=278135000
+=== 4호 2021-05-31/06-01 승계입주권 정순 | gate=OK / OK | 200 
+    calc=521050000 (2호=521050000 1호=341550000 groups) red=0 det=521050000 loc=52105000 rur=0 total=573155000
+    p1[multi_house_surcharge inc=500000000 base=497500000 r=0.6 s=0.2 bd=2500000 mh=4/undefined/undefined/]
+    p2[multi_house_surcharge inc=400000000 base=400000000 r=0.7 s=0.3 bd=0 mh=3/undefined/undefined/]
+=== 4호 2021-05-31/06-01 승계입주권 역순 | gate=OK / OK | 200 
+    calc=610800000 (2호=610800000 1호=341550000 groups) red=0 det=610800000 loc=61080000 rur=0 total=671880000
+    p1[multi_house_surcharge inc=400000000 base=400000000 r=0.7 s=0.3 bd=0 mh=3/undefined/undefined/]
+    p2[multi_house_surcharge inc=500000000 base=497500000 r=0.6 s=0.2 bd=2500000 mh=4/undefined/undefined/]
+    단건1 st=200 calc=273100000 r=0.6 s=0.2 loc=27310000 total=300410000
+    단건2 st=200 calc=252850000 r=0.7 s=0.3 loc=25285000 total=278135000
+=== 4호→2호 2021-05-31/06-01 정순 | gate=OK / OK | 200 
+    calc=273100000 (2호=273100000 1호=173600000 groups) red=0 det=273100000 loc=27310000 rur=0 total=300410000
+    p1[multi_house_surcharge inc=500000000 base=497500000 r=0.6 s=0.2 bd=2500000 mh=3/undefined/undefined/]
+    p2[progressive inc=0 base=0 r=0 s=- bd=0 EXEMPT mh=2/undefined/undefined/right_holding_one_house]
+=== 4호→2호 2021-05-31/06-01 역순 | gate=OK / OK | 200 
+    calc=273100000 (2호=273100000 1호=173600000 groups) red=0 det=273100000 loc=27310000 rur=0 total=300410000
+    p1[progressive inc=0 base=0 r=0 s=- bd=0 EXEMPT mh=2/undefined/undefined/right_holding_one_house]
+    p2[multi_house_surcharge inc=500000000 base=497500000 r=0.6 s=0.2 bd=2500000 mh=3/undefined/undefined/]
+    단건1 st=200 calc=273100000 r=0.6 s=0.2 loc=27310000 total=300410000
+    단건2 st=200 calc=0 r=0 s=undefined loc=0 total=0
+=== 4호(권리)→1호(권리 없음) 2021-07-01/08-01 정순 | gate=OK / OK | 200 
+    calc=537450000 (2호=537450000 1호=341550000 groups) red=0 det=537450000 loc=53745000 rur=0 total=591195000
+    p1[multi_house_surcharge inc=500000000 base=497500000 r=0.7 s=0.3 bd=2500000 mh=4/undefined/undefined/]
+    p2[multi_house_surcharge inc=400000000 base=400000000 r=0.6 s=0.2 bd=0 mh=2/undefined/undefined/]
+=== 4호(권리)→1호(권리 없음) 2021-07-01/08-01 역순 | gate=OK / OK | 200 
+    calc=537450000 (2호=537450000 1호=341550000 groups) red=0 det=537450000 loc=53745000 rur=0 total=591195000
+    p1[multi_house_surcharge inc=400000000 base=400000000 r=0.6 s=0.2 bd=0 mh=2/undefined/undefined/]
+    p2[multi_house_surcharge inc=500000000 base=497500000 r=0.7 s=0.3 bd=2500000 mh=4/undefined/undefined/]
+    단건1 st=200 calc=322850000 r=0.7 s=0.3 loc=32285000 total=355135000
+    단건2 st=200 calc=213100000 r=0.6 s=0.2 loc=21310000 total=234410000
+=== 4호(권리)→3호(권리 없음) 2021-07-01/08-01 정순 | gate=OK / OK | 200 
+    calc=577450000 (2호=577450000 1호=341550000 groups) red=0 det=577450000 loc=57745000 rur=0 total=635195000
+    p1[multi_house_surcharge inc=500000000 base=497500000 r=0.7 s=0.3 bd=2500000 mh=5/undefined/undefined/]
+    p2[multi_house_surcharge inc=400000000 base=400000000 r=0.7 s=0.3 bd=0 mh=3/undefined/undefined/]
+=== 4호(권리)→3호(권리 없음) 2021-07-01/08-01 역순 | gate=OK / OK | 200 
+    calc=577450000 (2호=577450000 1호=341550000 groups) red=0 det=577450000 loc=57745000 rur=0 total=635195000
+    p1[multi_house_surcharge inc=400000000 base=400000000 r=0.7 s=0.3 bd=0 mh=3/undefined/undefined/]
+    p2[multi_house_surcharge inc=500000000 base=497500000 r=0.7 s=0.3 bd=2500000 mh=5/undefined/undefined/]
+    단건1 st=200 calc=322850000 r=0.7 s=0.3 loc=32285000 total=355135000
+    단건2 st=200 calc=252850000 r=0.7 s=0.3 loc=25285000 total=278135000
+=== 2018-03-31/04-01 3호 정순 | gate=OK / OK | 200 
+    calc=346200000 (2호=346200000 1호=297450000 groups) red=0 det=346200000 loc=34620000 rur=0 total=380820000
+    p1[progressive inc=395000000 base=392500000 r=0.4 s=- bd=2500000]
+    p2[multi_house_surcharge inc=400000000 base=400000000 r=0.6 s=0.2 bd=0 mh=3/undefined/undefined/]
+=== 2018-03-31/04-01 3호 역순 | gate=OK / OK | 200 
+    calc=346200000 (2호=346200000 1호=297450000 groups) red=0 det=346200000 loc=34620000 rur=0 total=380820000
+    p1[multi_house_surcharge inc=400000000 base=400000000 r=0.6 s=0.2 bd=0 mh=3/undefined/undefined/]
+    p2[progressive inc=395000000 base=392500000 r=0.4 s=- bd=2500000]
+    단건1 st=200 calc=131600000 r=0.4 s=undefined loc=13160000 total=144760000
+    단건2 st=200 calc=213100000 r=0.6 s=0.2 loc=21310000 total=234410000
+=== 2018-03-31/04-01 4호 입주권 정순 | gate=OK / OK | 200 
+    calc=368200000 (2호=368200000 1호=320550000 groups) red=0 det=368200000 loc=36820000 rur=0 total=405020000
+    p1[multi_house_surcharge inc=450000000 base=447500000 r=0.4 s=- bd=2500000]
+    p2[short_term inc=400000000 base=400000000 r=0.6 s=0.2 bd=0 mh=3/undefined/undefined/]
+=== 2018-03-31/04-01 4호 입주권 역순 | gate=OK / OK | 200 
+    calc=368200000 (2호=368200000 1호=320550000 groups) red=0 det=368200000 loc=36820000 rur=0 total=405020000
+    p1[short_term inc=400000000 base=400000000 r=0.6 s=0.2 bd=0 mh=3/undefined/undefined/]
+    p2[multi_house_surcharge inc=450000000 base=447500000 r=0.4 s=- bd=2500000]
+    단건1 st=200 calc=153600000 r=0.4 s=undefined loc=15360000 total=168960000
+    단건2 st=200 calc=213100000 r=0.6 s=0.2 loc=21310000 total=234410000
+=== 2018-05-01/06-01 3호 (2019 전) 정순 | gate=OK / OK | 200 
+    calc=388200000 (2호=388200000 1호=341550000 groups) red=0 det=388200000 loc=38820000 rur=0 total=427020000
+    p1[progressive inc=500000000 base=497500000 r=0.4 s=- bd=2500000 mh=4/undefined/undefined/]
+    p2[multi_house_surcharge inc=400000000 base=400000000 r=0.6 s=0.2 bd=0 mh=3/undefined/undefined/]
+=== 2018-05-01/06-01 3호 (2019 전) 역순 | gate=OK / OK | 200 
+    calc=388200000 (2호=388200000 1호=341550000 groups) red=0 det=388200000 loc=38820000 rur=0 total=427020000
+    p1[multi_house_surcharge inc=400000000 base=400000000 r=0.6 s=0.2 bd=0 mh=3/undefined/undefined/]
+    p2[progressive inc=500000000 base=497500000 r=0.4 s=- bd=2500000 mh=4/undefined/undefined/]
+    단건1 st=200 calc=173600000 r=0.4 s=undefined loc=17360000 total=190960000
+    단건2 st=200 calc=213100000 r=0.6 s=0.2 loc=21310000 total=234410000
+=== 4호 2026-05-09/05-10 정순 | gate=OK / OK | 200 
+    calc=379120000 (2호=379120000 1호=290610000 groups) red=0 det=379120000 loc=37912000 rur=0 total=417032000
+    p1[progressive inc=380000000 base=377500000 r=0.4 s=- bd=2500000 mh=4/undefined/undefined/]
+    p2[multi_house_surcharge inc=400000000 base=400000000 r=0.7 s=0.3 bd=0 mh=3/undefined/undefined/]
+    W: 
+=== 4호 2026-05-09/05-10 역순 | gate=OK / OK | 200 
+    calc=379120000 (2호=379120000 1호=290610000 groups) red=0 det=379120000 loc=37912000 rur=0 total=417032000
+    p1[multi_house_surcharge inc=400000000 base=400000000 r=0.7 s=0.3 bd=0 mh=3/undefined/undefined/]
+    p2[progressive inc=380000000 base=377500000 r=0.4 s=- bd=2500000 mh=4/undefined/undefined/]
+    단건1 st=200 calc=125060000 r=0.4 s=undefined loc=12506000 total=137566000
+    단건2 st=200 calc=252310000 r=0.7 s=0.3 loc=25231000 total=277541000
+=== 4호 2026-05-11/05-12 no 정순 | gate=OK / OK | 200 
+    calc=610260000 (2호=610260000 1호=341010000 groups) red=0 det=610260000 loc=61026000 rur=0 total=671286000
+    p1[multi_house_surcharge inc=500000000 base=497500000 r=0.7 s=0.3 bd=2500000 mh=4/undefined/undefined/]
+    p2[multi_house_surcharge inc=400000000 base=400000000 r=0.7 s=0.3 bd=0 mh=3/undefined/undefined/]
+=== 4호 2026-05-11/05-12 no 역순 | gate=OK / OK | 200 
+    calc=610260000 (2호=610260000 1호=341010000 groups) red=0 det=610260000 loc=61026000 rur=0 total=671286000
+    p1[multi_house_surcharge inc=400000000 base=400000000 r=0.7 s=0.3 bd=0 mh=3/undefined/undefined/]
+    p2[multi_house_surcharge inc=500000000 base=497500000 r=0.7 s=0.3 bd=2500000 mh=4/undefined/undefined/]
+    단건1 st=200 calc=322310000 r=0.7 s=0.3 loc=32231000 total=354541000
+    단건2 st=200 calc=252310000 r=0.7 s=0.3 loc=25231000 total=277541000
+=== 4호 2026-05-11/05-12 yes+filed2027 정순 | gate=OK / OK | 200 
+    calc=430760000 (2호=430760000 1호=341010000 groups) red=0 det=430760000 loc=61026000 rur=0 total=491786000
+    p1[multi_house_surcharge inc=500000000 base=497500000 r=0.5 s=0.1 rel=0.1 bd=2500000 mh=4/undefined/undefined/]
+    p2[multi_house_surcharge inc=400000000 base=400000000 r=0.5 s=0.1 rel=0.1 bd=0 mh=3/undefined/undefined/]
+=== 4호 2026-05-11/05-12 yes+filed2027 역순 | gate=OK / OK | 200 
+    calc=430760000 (2호=430760000 1호=341010000 groups) red=0 det=430760000 loc=61026000 rur=0 total=491786000
+    p1[multi_house_surcharge inc=400000000 base=400000000 r=0.5 s=0.1 rel=0.1 bd=0 mh=3/undefined/undefined/]
+    p2[multi_house_surcharge inc=500000000 base=497500000 r=0.5 s=0.1 rel=0.1 bd=2500000 mh=4/undefined/undefined/]
+    단건1 st=200 calc=222810000 r=0.5 s=0.1 loc=32231000 total=255041000
+    단건2 st=200 calc=172810000 r=0.5 s=0.1 loc=25231000 total=198041000
+=== 4호 2026-05-11/05-12 모름 정순 | gate=OK / OK | 200 
+    calc=610260000 (2호=610260000 1호=341010000 groups) red=0 det=610260000 loc=61026000 rur=0 total=671286000 REF={"determinedTax":430760000,"localIncomeTax":61026000,"totalTax":491786000}
+    p1[multi_house_surcharge inc=500000000 base=497500000 r=0.7 s=0.3 bd=2500000 mh=4/undefined/undefined/]
+    p2[multi_house_surcharge inc=400000000 base=400000000 r=0.7 s=0.3 bd=0 mh=3/undefined/undefined/]
+    W: 
+=== 4호 2026-05-11/05-12 모름 역순 | gate=OK / OK | 200 
+    calc=610260000 (2호=610260000 1호=341010000 groups) red=0 det=610260000 loc=61026000 rur=0 total=671286000 REF={"determinedTax":430760000,"localIncomeTax":61026000,"totalTax":491786000}
+    p1[multi_house_surcharge inc=400000000 base=400000000 r=0.7 s=0.3 bd=0 mh=3/undefined/undefined/]
+    p2[multi_house_surcharge inc=500000000 base=497500000 r=0.7 s=0.3 bd=2500000 mh=4/undefined/undefined/]
+    단건1 st=200 calc=322310000 r=0.7 s=0.3 loc=32231000 total=354541000
+    단건2 st=200 calc=252310000 r=0.7 s=0.3 loc=25231000 total=277541000

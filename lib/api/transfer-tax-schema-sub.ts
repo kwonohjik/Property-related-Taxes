@@ -3,6 +3,7 @@ import { isLateFilingWithinDeadline } from "@/lib/tax-engine/late-filing-reducti
 import { lateFilingWithinDeadlineMessage } from "@/lib/tax-engine/late-filing-reduction";
 import { TRANSFER_WITHIN_DEADLINE_CHOICE } from "@/lib/tax-engine/late-filing-reduction";
 import { aptDeadlineExtensionSchema } from "./transfer-tax-schema-apt-deadline";
+import { TerminatedRegistrationTypeEnum } from "./transfer-tax-schema-rental-exception";
 import {
   unavoidableOutsideCapitalStatusConflict,
   unavoidableOutsideCapitalStatusIssue,
@@ -45,6 +46,8 @@ export const unavoidableOutsideCapitalHouseSchema = z.object({
   unresolvedAtTransfer: z.literal(true).optional(),
   /** 선언한 명부 행 id — 그 행이 이미 주택 수에서 빠졌으면 특례 상대방으로 쓰지 않는다(NH-12). 누락하면 침묵 strip. */
   houseId: z.string().optional(),
+  /** 선언 행의 법정동코드 — 「수도권 밖」 판정. 없으면 특례 불성립(누락하면 침묵 strip) */
+  regionCode: z.string().optional(),
 }).superRefine((u, ctx) => {
   // 해소일 ↔ 「양도일 현재 미해소」 택일 — 둘 다 없으면 「모름」이 엔진에서 불성립으로 조용히 바뀐다. ⑧ `unavoidableOutsideCapitalStatusIssue`의 거울.
   const issue = unavoidableOutsideCapitalStatusIssue({ resolvedDate: u.resolvedDate, unresolved: u.unresolvedAtTransfer === true })
@@ -179,6 +182,7 @@ export const mergedHouseholdFirstHouseSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("succeeded_right"), ownedBeforeRight: z.boolean() }),
   z.object({ kind: z.literal("presale_right"), ownedBeforeRight: z.boolean() }),
   z.object({ kind: z.literal("right_only") }),
+  z.object({ kind: z.literal("temporary_two_house") }),
   z.object({ kind: z.literal("none") }),
 ]);
 
@@ -223,6 +227,8 @@ export const houseSchema = z.object({
   region: z.enum(["capital", "non_capital"]),
   /** ⑫ 법정동코드 10자리 — sellingHouse에 제공 시 엔진 isRegulatedByBjdCode() 정밀 판정 */
   regionCode: z.string().length(10).optional(),
+  /** ⑫ SR1225-137 — `region`이 주소 없이 채운 기본값이다(양도 주택 행). 12호 다·라목 2)의 지역 구분 불일치 확정에 쓰지 않는다 */
+  regionAssumed: z.boolean().optional(),
   /** ⑫ 지정 지구 안인가(사용자 선언) — 소재 법정동이 「동 안 일부 지구만 조정대상지역」일 때만 의미 */
   inDesignatedDistrict: z.boolean().optional(),
   acquisitionDate: z.string().date(),
@@ -230,6 +236,8 @@ export const houseSchema = z.object({
   isInherited: z.boolean(),
   /** ⑫ 상속인이 아닌 사람이 유증·사인증여로 받은 행 — 1주택 상속 특례에서 상속주택으로 보지 않는다 */
   nonHeirBequest: z.boolean().optional(),
+  /** ⑫ SR1225-35 — 토지 · 상가를 상속받아 출자한 완공 주택(상속주택 특례 불해당) · 인가일 미입력이면 「모름」 */
+  inheritedAsNonHouse: z.enum(["yes", "unknown"]).optional(),
   isLongTermRental: z.boolean(),
   isApartment: z.boolean().default(false),
   isOfficetel: z.boolean().default(false),
@@ -243,9 +251,18 @@ export const houseSchema = z.object({
   completionDate: z.string().date().optional(),
   // ⑫ 결정 #43 — 기존주택의 연장인 행(원조합원 기존주택·자가 재건축)의 기존주택 취득일(취득 선후 판정용)
   predecessorHouseAcquisitionDate: z.string().date().optional(),
+  // ⑫ SR1225-44 — 권리로 취득한 행의 권리 취득일 · 권리 취득 여부·날짜 모름 표지(12호 다·라목 2) 괄호의 비교 기준)
+  supplyingRightAcquisitionDate: z.string().date().optional(),
+  acquiredViaRightUnconfirmed: z.boolean().optional(),
+  // ⑫ SR1225-44 (A3F-1) — 12호 비교 시작일을 세컨드홈 비교 전용 칸의 답에서만 읽는 행(종전 주택 취득일을 쓰지 않는다)
+  secondHomeCompareAnswerOnly: z.boolean().optional(),
   // ⑫ MHS2612-MS-16 — 정비사업조합 원조합원 신축주택 행의 기존건물 취득일(12의2·12호 괄호 기산) · 상가·토지 출자 원조합원 표지(확인 필요 고지만)
   originalMemberHouseAcquisitionDate: z.string().date().optional(),
+  // ⑫ SR1225-144 — 자가 재건축 행의 헐기 전 종전주택 취득일(위기 취득 특례 판정일 전용 · 기산은 바꾸지 않는다)
+  selfRebuildHouseAcquisitionDate: z.string().date().optional(),
   originalMemberNonHouse: z.boolean().optional(),
+  // ⑫ SR1225-56 — 보유 행 「상가·토지 등 출자」(상가로 확정되지 않음) 표지
+  originalMemberContributionUnspecified: z.boolean().optional(),
   // ⑫ 위기 취득 특례 취득 경위 배제(집행기준 104-0-9) — 상가·토지 출자 원조합원 행의 관리처분계획 인가일. 인가일 ≤ 2009-03-15이면 상가 소유가 그 이전임이 확정된다
   originalMemberApprovalDate: z.string().date().optional(),
   // ⑫ 위기 취득 특례 취득 경위 배제(집행기준 104-0-10) — 증여를 받은 당시 증여자와 같은 세대였는가(3상태). 키 없음 = 종전 판정 유지
@@ -293,6 +310,8 @@ export const houseSchema = z.object({
   rentalCancelledDate: z.string().date().optional(),
   /** 말소 사유 — 자동말소면 §167의3①2호 단서(임대기간요건 간주 충족) */
   rentalCancellationReason: z.enum(["auto", "voluntary", "after_duty"]).optional(),
+  /** SR1225-18 — 말소 전 민간임대주택 등록 유형(단서 · 사목의 법률 제17482호 부칙 제5조① 대상) · ⑳ 카드와 같은 enum */
+  terminatedRegistrationType: TerminatedRegistrationTypeEnum.optional(),
   /** S-4 증여자 세대 — 별도세대이고 말소일 ≤ 취득일이면 장기임대주택 아님 */
   rentalGiftDonorHousehold: z.enum(["same", "separate"]).optional(),
   // ── ⑨⑫ 장기임대 9유형 매트릭스 (가~자목) 18필드 ──
@@ -310,7 +329,6 @@ export const houseSchema = z.object({
   acquisitionOfficialPrice: z.number().int().nonnegative().optional(),
   rentalStartOfficialPrice: z.number().int().nonnegative().optional(),
   hasHalfDutyPeriodMet: z.boolean().optional(),
-  isSoldWithin1YearOfCancellation: z.boolean().optional(),
   rentalCancellationDate: z.string().date().optional(),
   saMokBaseArticle: z.enum(["가", "다", "라", "마"]).optional(),
   isExcluded918Rule: z.boolean().optional(),

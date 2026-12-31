@@ -10,7 +10,7 @@ import { checkGracePeriodExemption } from "@/lib/tax-engine/multi-house-surcharg
 
 const T = new Date("2026-09-18");
 const SEONGNAM = "4113110100";
-const YONGIN_GIHEUNG = "4146310100"; // 2026-07-01 지정 — 나·다목 대상 지역 아님
+const YONGIN_GIHEUNG = "4146310100"; // 2026-07-01 지정 — 나목4) 표 밖이라 4개월(SR1225-49 · 결정 Q-28)
 const D = (s: string) => new Date(s);
 
 const na = (o: { app?: string; permit?: boolean; contract?: string; deposit?: boolean }) => ({
@@ -26,7 +26,7 @@ const da = (o: { contract?: string; deposit?: boolean }) => ({
   depositReceiptConfirmed: o.deposit ?? true,
 });
 
-type Row = [id: string, gp: ReturnType<typeof na> | ReturnType<typeof da>, region: string, suspended: boolean, unmet: string[]];
+type Row = [id: string, gp: ReturnType<typeof na> | ReturnType<typeof da>, region: string | undefined, suspended: boolean, unmet: string[]];
 const ROWS: Row[] = [
   ["G-1 나 전부 충족", na({}), SEONGNAM, true, []],
   ["G-2 ★ 나 허가 수령 미확인(사용자 사례)", na({ permit: false }), SEONGNAM, false, ["na2_permit"]],
@@ -42,7 +42,9 @@ const ROWS: Row[] = [
   ["G-12 다 계약 2026-05-20", da({ contract: "2026-05-20" }), SEONGNAM, false, ["da1_contract_late"]],
   ["G-13 다 계약 늦음·계약금", da({ contract: "2026-05-20", deposit: false }), SEONGNAM, false, ["da1_contract_late", "deposit"]],
   ["G-14 다 기한 초과(계약 2026-02-01)", da({ contract: "2026-02-01" }), SEONGNAM, false, ["deadline"]],
-  ["G-15 나 전부 충족 · 소재지 대상 아님", na({}), YONGIN_GIHEUNG, false, ["region"]],
+  // SR1225-49 — 표 밖 지역은 4개월: 계약 04-25 → 기한 08-25 < 양도 09-18. 종전에는 「소재지 대상 아님」(region)이었다.
+  ["G-15 나 전부 충족 · 표 밖 지역(4개월) 기한 초과", na({}), YONGIN_GIHEUNG, false, ["deadline"]],
+  ["G-17 나 전부 충족 · 소재지 코드 없음 (SR1225-49 SR49-5)", na({}), undefined, false, ["region"]],
 ];
 
 describe("12의2 나·다목 — suspended 회귀(변경 전 실측값)", () => {

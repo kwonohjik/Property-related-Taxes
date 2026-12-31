@@ -4,15 +4,21 @@
  * 폼으로는 중과가 확정되지 않는다(각 호 배제 · 위기취득 등은 엔진이 가린다). 그래서 «걸릴 수 있는» 주택에 묻고, 엔진은 가산율이 실제로 걸린
  * 주택에서만 답을 읽는다. 답하지 않으면 모름이다 — 원칙 가산율로 계산하고 완화 시 세액을 병기하므로 ⑧은 막지 않는다.
  */
-import { amendment2027FormFacts } from "./amendment-2027-form-notices";
+import { amendment2027FormFacts } from "./amendment-2027-form-facts";
+import { householdFactsKindOfForm } from "./household-facts-asset";
+import { houseCountInputsVisible } from "./house-count-inputs-scope";
 import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
 import { toOptionalDate } from "@/lib/api/date-coerce";
 import { isPublicRentalLandRetroPeriod } from "@/lib/tax-engine/public-rental-land-reduction";
 import { extendedFilingDeadline, getFilingDeadline, isAllBurdenedGift } from "./filing-deadline";
 import { isRetroSurchargeReliefPeriod, isSurchargeReliefPeriod, type SurchargeReliefAnswer } from "@/lib/tax-engine/data/multi-house-surcharge-rate-history";
 
-/** 완화 대상인지 물어야 하는 자산 카드의 위치(`form.assets` 순서) */
+/**
+ * 완화 대상인지 물어야 하는 자산 카드의 위치(`form.assets` 순서). 질문은 주택 수 입력 섹션 안에 있다 — 섹션이 그려지지 않는 폼
+ * (분양권 첫 자산 · 주택 수 1 이하 · 목록 없음)에서는 묻지 않으므로 남은 답을 보내지도, 그 답으로 막지도 않는다.
+ */
 export function surchargeReliefAssetIndexes(form: TransferFormData): number[] {
+  if (!houseCountInputsVisible(form, householdFactsKindOfForm(form))) return [];
   return amendment2027FormFacts(form).flatMap(({ facts, surchargePossible }, i) =>
     surchargePossible && !facts.isUnregistered && isSurchargeReliefPeriod(facts.transferDate) ? [i] : [],
   );
@@ -74,12 +80,45 @@ export function publicRentalLandFiledIssue(form: TransferFormData, index: number
   return lateFilingIssue(form, "개정규정 감면율(15%)");
 }
 
-function lateFilingIssue(form: TransferFormData, what: string): { field: "filedFrom2027"; message: string } | undefined {
+/** 신고일이 예정신고기한 안이거나 2026년 귀속 확정신고 기간 안인가(기한이 공휴일이면 다음 날까지) */
+function isOnTimeFiling(form: TransferFormData): boolean {
   const preliminary = getFilingDeadline(form.transferDate, isAllBurdenedGift(form.assets));
-  const onTime =
+  return (
     (!!preliminary && form.filingDate <= extendedFilingDeadline(preliminary)) ||
-    (form.filingDate >= FINAL_RETURN_2026.from && form.filingDate <= extendedFilingDeadline(FINAL_RETURN_2026.until));
-  if (onTime) return undefined;
+    (form.filingDate >= FINAL_RETURN_2026.from && form.filingDate <= extendedFilingDeadline(FINAL_RETURN_2026.until))
+  );
+}
+
+/**
+ * SR1225-120(사용자 결정 Q-47) — 「아니오」인데 신고일이 2027.1.1. 이후 기한 안이면 결과에 확인 필요를 알린다(세액은 답을 따른다 · ⑧은 막지 않는다).
+ * 주택 답이 모두 「아니오」이면 신고 시기가 세액을 바꾸지 않는다. §97의10 토지는 종전 규정(10%)을 고른 경우를 뺀다.
+ */
+export function filedFrom2027NoAnswerNotice(form: TransferFormData): string | undefined {
+  if (form.filedFrom2027 !== "no" || form.amendmentMode || !form.filingDate || form.filingDate < "2027-01-01" || !isOnTimeFiling(form)) return undefined;
+  const house = asksFiledFrom2027(form) && !surchargeReliefAssetIndexes(form).every((i) => form.assets[i].surchargeReliefHouse === "no");
+  const land = form.assets.some(
+    (a, i) => asksFiledFrom2027ForLand(form, i) && !a.reductions?.some((r) => r.type === "public_rental_land" && r.prlRule === "prior"),
+  );
+  if (!house && !land) return undefined;
+  return (
+    `신고 시기를 「아니오」로 답했는데 신고일(${form.filingDate})은 2027.1.1. 이후이고 신고 기한 안입니다. ` +
+    "2027.1.1. 이후 예정신고 또는 확정신고를 하는 것이면 「예」로 답해야 합니다 — 확인 필요."
+  );
+}
+
+export const FILED_FROM_2027_ANSWER_TITLE = "신고 시기 답 — 확인 필요";
+
+/** PDF에 싣는 위 고지 — 건(다건은 건마다 label)별. 줄이 없는 건은 뺀다. */
+export type FiledFrom2027PdfNoteLine = { label?: string; text: string };
+export function filedFrom2027PdfNotes(items: { form: TransferFormData | null | undefined; label?: string }[]): FiledFrom2027PdfNoteLine[] {
+  return items.flatMap(({ form, label }) => {
+    const text = form ? filedFrom2027NoAnswerNotice(form) : undefined;
+    return text ? [{ label, text }] : [];
+  });
+}
+
+function lateFilingIssue(form: TransferFormData, what: string): { field: "filedFrom2027"; message: string } | undefined {
+  if (isOnTimeFiling(form)) return undefined;
   return {
     field: "filedFrom2027",
     message:

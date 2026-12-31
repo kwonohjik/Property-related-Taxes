@@ -73,3 +73,30 @@ describe("[NAC] 행 단위 평가차액 → ②·⑧ 보정 (스크린샷 회귀
     expect(screen.getAllByText("1,050,000,000원").length).toBeGreaterThanOrEqual(1);
   });
 });
+
+describe("[NAW] ⑮·⑰·보험·0원 하한 설명 — 이중 계상 안내", () => {
+  const text = (raw: Partial<UnlistedNetAssetCalculation> = {}) =>
+    render(<NetAssetCalculationTable netAssetValueRaw={{ ...EMPTY, ...raw }} onChange={() => {}} />).container.textContent ?? "";
+
+  it("NAW-1: ⑮는 ⑨에 없는 금액, ⑰은 확정분 제외·예치금 차감 전 금액을 안내한다", () => {
+    const t = text();
+    expect(t).toContain("재무상태표 부채(⑨)에 없는 금액");
+    expect(t).toContain("⑰에서 빼지 않았다면 넣지 않습니다");
+    expect(t).toContain("비용으로 확정된 충당금은 제외합니다");
+    expect(t).toContain("퇴직보험예치금·국민연금전환금을 빼기 전 금액");
+    expect(t).not.toContain("모든 법인 적용");
+  });
+
+  it("NAW-2: 보험 준비금은 ⑨에 없는 금액만 · 자본 적립분은 확인 필요", () => {
+    const t = text({ insuranceReservePolicy: 1 });
+    expect(t).toContain("재무상태표 부채(⑨)에 들어 있지 않은 금액만");
+    expect(screen.getByTestId("insurance-reserve-equity-notice").textContent).toContain("확인 필요");
+  });
+
+  it("NAW-3: 「다」 머리글은 영업권 합산 뒤 하한을 말하고 음수를 그대로 보여 준다", () => {
+    const t = text({ bsTotalLiabilities: 500 });
+    expect(t).toContain("영업권을 더한 뒤 0원 이하이면 0원 — §55① 전단");
+    expect(t).not.toContain("§55① 후단");
+    expect(t).toContain("-500원");
+  });
+});

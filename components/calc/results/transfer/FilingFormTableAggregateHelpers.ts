@@ -35,6 +35,8 @@ import {
   getAcqDateForCard,
 } from "./FilingFormTableHelpers";
 import { gbCarryoverAcqDateOverride, purchasedPartAcqDateOverride } from "./FilingFormTableDateHelpers";
+import { spouseResidenceNote, spouseResidenceOf } from "./spouse-residence-display";
+import { fillMixedLandCardResidenceCells } from "./FilingFormTableSplitResidence";
 import { fmtRatePct } from "./FilingFormTableRowDefs";
 import { FILING_CODE_ROW_LABEL } from "./FilingFormTableRowDefs";
 import { resolveBreakdownLthdFilingCode } from "./filing-form-codes";
@@ -43,6 +45,7 @@ import { ruralPenaltyRow } from "./FilingFormTableRowDefs";
 import { resolveFilingRateCode } from "./filing-rate-code";
 import { splitPartTotalRateCode } from "./FilingFormSplitRateCode";
 import { reductionEligibleIncome } from "./reduction-eligible-income";
+import { reductionPartWiseOf } from "@/lib/tax-engine/reduction-part-wise";
 import { sumReductionEligibleIncome } from "./reduction-eligible-income";
 import { selectPriorFiledIndices } from "@/lib/calc/multi-prior-filed";
 import { baseCardId } from "@/lib/tax-engine/general-building-share-id";
@@ -53,44 +56,14 @@ import { aggregateSingleRate } from "./comparative-tax-display";
 import { lthdConversionHoldingNote } from "./lthd-conversion-display";
 import { preDeemedAcqDateNote, preDeemedAcqPriceNote, preDeemedDetailOfCard } from "./pre-deemed-purchase-filing-note";
 import { purchasedPartParentIdOf } from "@/lib/tax-engine/general-building-share-id";
-import type { PerPropertyBreakdown } from "@/lib/tax-engine/types/transfer-aggregate.types";
+import { aggregateEstimatedDisplay } from "./aggregate-estimated-display";
+import { propertyLumpDeductionNote } from "./lump-deduction-note";
 import { summarizeSplitGain } from "@/lib/tax-engine/transfer-tax-split-display";
 import { splitAcqBasisFormula } from "@/lib/tax-engine/transfer-tax-split-display";
 import { splitAcqBasisView } from "@/lib/tax-engine/transfer-tax-split-display";
 import { gbResultDonorBuiltEchoes } from "@/lib/tax-engine/gb-result-donor-built-echoes";
 import { donorBuiltPenaltyFilingNote } from "@/lib/tax-engine/transfer-tax-carryover-donor-display";
 import { selfBuiltPenaltyFilingNote, selfBuiltResultEchoes } from "@/lib/tax-engine/transfer-tax-self-built-display";
-
-/**
- * 자산별 환산취득가 표시 소스 — 단건(`FilingFormTableHelpers`)의 `estimatedDisplay`와 **같은 규칙**.
- *
- * · §97②2호 **단서** swap이면 `null`(환산취득가를 차감하지 않으므로 역산이 정본이다)
- * · 본문 환산이면 `estimatedBase` / `estimatedDeduction`
- * · 상가 §164⑥은 엔진이 환산 결과를 실가처럼 주입하므로 플래그가 아니라 detail로 판정한다
- */
-function aggregateEstimatedDisplay(
-  p: PerPropertyBreakdown,
-): { base: number; deduction: number } | null {
-  const fd = p.filingDisplay;
-  if (!fd || fd.swapApplied) return null;
-  // 🔴 토지·건물 분리 자산(`splitDetail`)은 파트별 echo가 정본이다 — 취득가액·필요경비는 엔진이 소유 파트로 낸
-  //    `p.acquisitionPrice`·`p.necessaryExpense`(`summarizeSplitGain`)를 그대로 읽는다. `filingDisplay.estimatedBase`는 자산 단위
-  //    **레거시 환산 플래그**에서 파생된 값(양 파트 취득가 합 · 비소유 파트 포함)이라, 별개 취득 ON 전에 고른 자산 단위 환산이
-  //    stale로 남으면 파트 echo를 덮어 항등식을 깬다.
-  if (p.splitDetail) return null;
-  // §97③ 감가상각비 — echo(`estimatedBase`·상가 환산 총액)는 공제 **전** 값이라 취득가액 칸에는 공제 후 값을 싣는다.
-  const dep = p.depreciationAmount ?? 0;
-  if (fd.estimatedBase !== undefined) {
-    return { base: fd.estimatedBase - dep, deduction: fd.estimatedDeduction ?? 0 };
-  }
-  if (fd.commercialEstimatedAcquisition !== undefined) {
-    return {
-      base: fd.commercialEstimatedAcquisition - dep,
-      deduction: fd.commercialEstimatedDeduction ?? 0,
-    };
-  }
-  return null;
-}
 
 /** 신고서 코드 칸 행은 어느 열에든 값이 있을 때만 낸다(없으면 행 자체를 만들지 않는다 — 단건 `optionalRow`와 같은 정책). */
 function hasAnyValue(v: Record<string, Record<ColumnKey, number | string | null>>, key: string): boolean {
@@ -178,9 +151,12 @@ export function buildAggregateRows(
   const taxNotes: Record<string, string> = {};
   const taxedAssetCodes: Array<string | undefined> = [];
   const holdingNotes: Record<string, string> = {};
+  const residenceNotes: Record<string, string> = {};
   // 취득가액 행 주석: 영 §163⑨ 단서 1호·2호 채택값(D1-4·D2-4) — 단건 신고서(`FilingFormTableHelpers` split 분기)와 같은 leaf·같은 문구.
   //   종전엔 합산 신고서에만 없어 취득가액 칸이 평가액이 아닌 채택값인데 그 이유가 보이지 않았다(2026-10-11 #11).
   const acqNotes: Record<string, string> = {};
+  // 필요경비 행 고지: 추계 자산의 자본적지출·양도비는 개산공제로 갈음되어 빠지지 않는다 — 단건 신고서와 같은 문장.
+  const expRoseNotes: Record<string, string> = {};
   const acqDateNotes: Record<string, string> = {};
   /**
    * §102② 양도차손 통산 행 — 서식(별지 제84호 부표1)에는 이 행이 없어, 종전에는 「감면후 소득금액」
@@ -232,7 +208,9 @@ export function buildAggregateRows(
     const lastMoveOut = periods.length > 0
       ? (periods[periods.length - 1].moveOutDate || colTransferDate)
       : "";
-    const residenceMs = (() => {
+    const spouseResidence = spouseResidenceOf(p);
+    if (spouseResidence) residenceNotes[col] = spouseResidenceNote(spouseResidence);
+    const residenceMs = spouseResidence?.months ?? (() => {
       // interval 모드는 구간이 0개여도 0개월이다 — 숨은 개월 칸은 읽지 않는다(`deriveResidencePeriodMonths`와 같은 규칙, S12-2).
       if (a?.residenceInputMode === "interval") {
         // 의제취득일 전 취득 주택 — 1985.1.1. 전 거주는 빼고 센다(단건 `FilingFormTableHelpers`와 같은 규칙)
@@ -248,6 +226,9 @@ export function buildAggregateRows(
     setStr("moveOut", col, lastMoveOut ? fmtDate(lastMoveOut) : "-");
     setStr("moveIn", col, firstMoveIn ? fmtDate(firstMoveIn) : "-");
     setStr("residencePeriod", col, fmtPeriod(residenceMs));
+    fillMixedLandCardResidenceCells(col, a, p, residenceMs, colTransferDate, setStr, (row, c, note) => {
+      if (row === "residencePeriod") residenceNotes[c] = note;
+    });
 
     /**
      * 가격 — 실가 모드는 자본적지출이 필요경비 칸에 머문다(§97① 2호). 예외(swap·이월과세 A)만 취득가액 칸에 얹는다.
@@ -270,6 +251,8 @@ export function buildAggregateRows(
     setNum("transferPrice", col, p.transferPrice);
     setNum("acquisitionPrice", col, displayAcq);
     setNum("expenses", col, displayExp);
+    const lumpNote = propertyLumpDeductionNote(p);
+    if (lumpNote) expRoseNotes[col] = lumpNote;
 
     // 양도차익 / 비과세 / 과세대상 (자산별 역산)
     // 비과세 자산은 엔진 transferGain=0 → exemptGrossGain echo 사용 (전액 비과세 → 과세대상 0).
@@ -319,7 +302,7 @@ export function buildAggregateRows(
         p.reducibleIncome ?? 0,
         p.replacementLandDetail?.eligibleTransferIncome,
         p.eligibleIncomeAfterLoss,
-        p.publicExpropriationDetail?.partWise?.eligibleIncome,
+        reductionPartWiseOf(p.reductionType, p)?.eligibleIncome,
       ),
     );
     setNum("reductionTargetIncome2", col, p.incomeDeductionReducible ?? 0);
@@ -347,8 +330,8 @@ export function buildAggregateRows(
      * 자산별 세액 (참고) — **일반건물이 엔진 내부에서 쪼갠 파트 열에는 싣지 않는다**
      * (2026-08-12 사용자 지적).
      *
-     * `refCalculatedTax`는 「자산 단독 참고값」이고 `Σ ref ≠ 합계`는 누진 세율을 쓰는 군(일반 누진·비사업용 중과)에 같은 군 자산이 2건 이상이면
-     * 합산 과세표준이 한 누진표를 타서 생기는 것(`comparedTaxApplied`와 무관 · 소득세법 §104⑤ 2호 호별 합산, 고정 세율군은 해당 없음)이라 설계상 의도된 것이다(`transfer-tax-aggregate-helpers.ts` — ❌역안분 재제안 금지).
+     * §104⑤2호를 채택한 신고의 `refCalculatedTax`는 「자산 단독 참고값」이고 `Σ ref ≠ 합계`는 누진 세율을 쓰는 군(일반 누진·비사업용 중과)에 같은 군 자산이 2건 이상이면
+     * 합산 과세표준이 한 누진표를 타서 생기는 것(소득세법 §104⑤ 2호 호별 합산, 고정 세율군은 해당 없음 · 1호를 채택하면 1호 산출세액의 몫이라 합이 같다)이라 설계상 의도된 것이다(`transfer-tax-aggregate-helpers.ts` — ❌역안분 재제안 금지).
      * 다건 양도에서는 그 값이 **예정신고 단위**라 의미가 있으므로 그대로 둔다.
      *
      * 그러나 GB 일괄(토지·건물1·건물2)은 **한 자산이 쪼개진 계산 파트**다. 바로 위
@@ -511,7 +494,7 @@ export function buildAggregateRows(
   }
   setNum("calculatedTax", "total", aggregated.calculatedTax);
   /*
-   * 자산별 세액 칸은 자산 단독 누진 참고값(`refCalculatedTax`)이라 합이 합계와 다르다 — 값은 바꾸지 않는다(위 ❌역안분).
+   * §104⑤2호를 채택한 신고의 자산별 세액 칸은 자산 단독 누진 참고값(`refCalculatedTax`)이라 합이 합계와 다를 수 있다 — 값은 바꾸지 않는다(위 ❌역안분).
    * 종전의 「(참고)」 칸 표기·표 아래 안내(2026-11-09 결정 a)는 열 구조 설명이라 신고서에서 뺐다(2026-12-18 사용자 요청 —
    * 신고서 양식은 항목명·금액만). 상세명세서는 「산출세액(참고)」 표기를 그대로 쓴다.
    */
@@ -592,10 +575,10 @@ export function buildAggregateRows(
     ["holdingPeriod", "보유기간", Object.keys(holdingNotes).length > 0 ? { notes: holdingNotes } : undefined],
     ["moveOut", "퇴거일"],
     ["moveIn", "입주일"],
-    ["residencePeriod", "거주기간", { separatorAfter: true }],
+    ["residencePeriod", "거주기간", { separatorAfter: true, ...(Object.keys(residenceNotes).length > 0 ? { notes: residenceNotes } : {}) }],
     ["transferPrice", "양도가액"],
     ["acquisitionPrice", "취득가액", Object.keys(acqNotes).length > 0 ? { notes: acqNotes } : undefined],
-    ["expenses", "필요경비", { separatorAfter: true }],
+    ["expenses", "필요경비", { separatorAfter: true, ...(Object.keys(expRoseNotes).length > 0 ? { roseNotes: expRoseNotes } : {}) }],
     ["transferGain", "전체 양도차익"],
     ["exemptGain", "비과세 양도차익"],
     ["taxableGain", "과세대상 양도차익", { separatorAfter: true }],

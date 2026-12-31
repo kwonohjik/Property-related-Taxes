@@ -106,7 +106,7 @@ interface GbDesignatedLandResult {
 // ②항: 해제 게이트 선검사 — 미충족 시 즉시 0%
 if branch=="released" && (triggerDate - releasedDate) > (freeEconZone ? 5년 : 1년) → 0%
 if !residedFromAcqToTrigger → 0%                                 // 거주요건
-if acquisitionDate < designationDate            → 0.40 (1호)     // 지정일 이전 취득 우선
+if acquisitionDate <= designationDate           → 0.40 (1호)     // 지정일 이전(당일 포함 — 2026-12-25 정정) 취득 우선
 else if acquisitionDate <= (triggerDate − 20년)  → 0.25 (2호)     // 매수/고시일−20년 이전
 else                                             → 0            // 비적격
 if transferDate > 2028-12-31                     → 0 (sunset, 양도일 기준)

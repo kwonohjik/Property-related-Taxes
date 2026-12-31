@@ -1,0 +1,57 @@
+import fs from "node:fs";
+import { it, vi, beforeEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>();
+  return { ...actual, preloadTaxRates: vi.fn() };
+});
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { house, row, show, OUT, type J } from "./__probe_v-X2S4-반박_lib";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
+import { sameDayHousingBundleIssue } from "@/lib/calc/same-day-housing-bundle";
+import { collectStepIssues } from "@/lib/calc/transfer-tax-validate";
+import { calcEffectiveIsRegulatedAtTransfer } from "@/lib/calc/effective-regulated-at-acquisition";
+import { runSingle } from "./calc/_helpers/single-multi-route-parity";
+const F = "o1.txt"; fs.writeFileSync(OUT + F, "");
+// 새 시료: 주 자산 P = 인천 연수구 송도동(2026.9. 비조정) 6.5억/3.8억 2012 취득. 컴패니언 Q = 송파 잠실동 15억/8억 2017, R = 강남 대치동 18억/9억 2014. 양도 2026-09-10.
+const SONGDO = "2818510600", JAMSIL = "1171010100", DAECHI = "1168010600", D = "2026-09-10";
+const comp = (n: number, id: string, acq: string, code: string, addr: string, sale: string, cost: string, o: J = {}): J => ({ ...makeDefaultAsset(n), assetKind: "housing", acquisitionCause: "purchase", acquisitionDate: acq, actualSalePrice: sale, fixedAcquisitionPrice: cost, addressJibun: addr, regionCode: code, residenceInputMode: "direct", residencePeriods: [], residencePeriodMonthsAsset: "0", ...o });
+const Q = () => comp(2, "Q", "2017-03-08", JAMSIL, "서울특별시 송파구 잠실동 Q", "1500000000", "800000000");
+const R = () => comp(3, "R", "2014-10-02", DAECHI, "서울특별시 강남구 대치동 R", "1800000000", "900000000");
+const rQ = (o: J = {}) => row("Q", "2017-03-08", { regionCode: JAMSIL, addressJibun: "서울특별시 송파구 잠실동 Q", ...o });
+const rR = (o: J = {}) => row("R", "2014-10-02", { regionCode: DAECHI, addressJibun: "서울특별시 강남구 대치동 R", ...o });
+const rP = (o: J = {}) => row("P", "2012-05-11", { regionCode: SONGDO, addressJibun: "인천광역시 연수구 송도동 P", officialPrice: "450000000", ...o });
+const PA = { regionCode: SONGDO, addressJibun: "인천광역시 연수구 송도동 P" };
+async function bundle(label: string, hs: J[], comps: J[], form: J = {}, pAsset: J = PA, swapPrimary?: J) {
+  const f = house("P", "2012-05-11", D, "650000000", "380000000", hs, { isOneHousehold: false, isRegulatedArea: false, ...form }, pAsset) as J;
+  f.assets = swapPrimary ? [{ ...swapPrimary, assetId: f.assets[0].assetId }, { ...f.assets[0], assetId: "asset-swapped-2" }, ...comps] : [f.assets[0], ...comps];
+  Object.assign(f, { contractTotalPrice: String(f.assets.reduce((s: number, a: J) => s + Number(a.actualSalePrice), 0)), bundledSaleMode: "actual" });
+  const iss = [0, 1, 2, 3, 4, 5].flatMap((s) => { try { return collectStepIssues(s, f).map((i: J) => `${s}:${i.field}:${String(i.message).slice(0, 140)}`); } catch (e) { return [`${s}:ERR ${String(e).slice(0, 60)}`]; } });
+  const s = await runSingle(f); const d = (s.json.data ?? {}) as J; const agg = (d.aggregated ?? {}) as J; const b = s.body as J;
+  fs.appendFileSync(OUT + F, `[${label}] 실효조정=${calcEffectiveIsRegulatedAtTransfer(f)} ⑧차단=${sameDayHousingBundleIssue(f)?.message.slice(0, 60) ?? "없음"} ⑧이슈=${JSON.stringify(iss)} status=${s.status} ${s.status === 200 ? "" : JSON.stringify(s.json).slice(0, 300)} body.주택수=${b.householdHousingCount} 명부=${JSON.stringify(b.houses?.map((h: J) => h.id))} 산출=${agg.calculatedTax} 총=${agg.totalTax}\n   ` +
+    (agg.properties ?? []).map((p: J) => `${p.propertyId}: ${p.rateGroup} ${p.surchargeType ?? "-"} +${p.surchargeRate ?? 0} 장특=${p.longTermHoldingDeduction}`).join("\n   ") + `\n   경고수=${(agg.warnings ?? []).length} ${JSON.stringify((agg.warnings ?? []).map((w: string) => w.slice(0, 90)))}\n   고지id: ${JSON.stringify((agg.lawChangeNotices ?? d.lawChangeNotices ?? []).map((n: J) => n.id))} topWarn=${JSON.stringify((d.warnings ?? []).map((w: string) => String(w).slice(0, 90)))}\n`);
+}
+it("묶음", async () => {
+  await bundle("c1 3채 묶음(P 송도+Q 잠실+R 대치) · 1세대 끔 · 명부 빔+「없음」 확인", [], [Q(), R()]);
+  await bundle("c1x 같은데 「없음」 미확인", [], [Q(), R()], { householdNoOtherHousesConfirmed: false });
+  await bundle("c2 명부 Q+R", [rQ(), rR()], [Q(), R()]);
+  await bundle("c3 명부 R만", [rR()], [Q(), R()]);
+  await bundle("c4 1세대 켬 · 명부 빔+없음", [], [Q(), R()], { isOneHousehold: true });
+  await bundle("a3 2채 묶음(P+Q) 1세대 끔 명부 빔+없음", [], [Q()]);
+  await bundle("e1 주 자산을 Q(잠실)로 바꿈 · 1세대 끔 · 명부 빔+없음", [], [R()], { isRegulatedArea: true }, PA, { ...Q() });
+}, 60000);
+it("연간 합산 대조", async () => {
+  const P = (hs: J[]) => house("P", "2012-05-11", D, "650000000", "380000000", hs, { isOneHousehold: false, isRegulatedArea: false }, PA);
+  const H = (id: string, acq: string, code: string, addr: string, sale: string, cost: string, hs: J[]) => house(id, acq, D, sale, cost, hs, { isOneHousehold: false }, { regionCode: code, addressJibun: addr });
+  const HQ = (hs: J[]) => H("Q", "2017-03-08", JAMSIL, "서울특별시 송파구 잠실동 Q", "1500000000", "800000000", hs);
+  const HR = (hs: J[]) => H("R", "2014-10-02", DAECHI, "서울특별시 강남구 대치동 R", "1800000000", "900000000", hs);
+  const A = { soldSameDay: true, sameDayTransferOrder: "first" }, B = { soldSameDay: true, sameDayTransferOrder: "later" };
+  // 순서 6가지
+  const orders: [string, string[]][] = [["P→Q→R", ["P", "Q", "R"]], ["P→R→Q", ["P", "R", "Q"]], ["Q→P→R", ["Q", "P", "R"]], ["Q→R→P", ["Q", "R", "P"]], ["R→P→Q", ["R", "P", "Q"]], ["R→Q→P", ["R", "Q", "P"]]];
+  const rowOf: Record<string, (o: J) => J> = { P: rP, Q: rQ, R: rR };
+  for (const [n, ord] of orders) {
+    const hsFor = (self: string) => ord.filter((x) => x !== self).map((x) => rowOf[x](ord.indexOf(x) < ord.indexOf(self) ? A : B));
+    await show(F, `합산 ${n}`, [P(hsFor("P")), HQ(hsFor("Q")), HR(hsFor("R"))]);
+  }
+}, 60000);

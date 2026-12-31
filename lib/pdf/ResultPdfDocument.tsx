@@ -28,6 +28,7 @@ import { BuildingStdReportPdfPages } from "@/lib/pdf/BuildingStdReportPdfPages";
 import { buildBuildingStdReportsFromInput } from "@/lib/calc/building-std-pdf-data";
 import { resolveHeadlineTax } from "@/lib/calc/result-headline-tax";
 import { DEFAULT_HEADLINE_LABEL } from "@/lib/calc/result-headline-tax";
+import { amendmentLocalTaxRow } from "@/lib/calc/result-headline-tax";
 import type { HeadlineTax } from "@/lib/calc/result-headline-tax";
 import { multiTransferSettlementBreakdown } from "@/lib/calc/result-headline-tax";
 import { bequestCorporateExemptedPayable } from "@/lib/calc/filing-form-9-data";
@@ -99,6 +100,8 @@ function headlineSubLines(taxType: string, r: R, headline: HeadlineTax | undefin
     return [
       `당초 결정세액 ${fmt(d.originalDeterminedTax)}`,
       `${word} 결정세액 ${fmt(d.amendedDeterminedTax)}`,
+      // 지방소득세가 참고값이거나 국세와 방향이 다를 때 — 안내 문장은 「계산 상세 주석」이 싣는다.
+      ...(d.localIncomeTaxNote ? [`${amendmentLocalTaxRow(d).label} ${fmt(amendmentLocalTaxRow(d).amount)}`] : []),
       `참고 · ${word} 후 전체 세액${scope} ${fmt(r.totalTax)}`,
     ];
   }
@@ -165,11 +168,12 @@ function hasTransferBurdenedGift(r: R): boolean {
 // ─── 양도세 섹션 3종 — ResultPdfTransferSections.tsx로 분리 (800줄 정책) ───
 import { TransferSection, TransferMultiSection, RegulatedAssumptionPdfNote } from "./ResultPdfTransferSections";
 import { ForeignTransferSection } from "./ResultPdfForeignSections";
-import { LawChangePdfNotes } from "./sections/law-change-notes";
-import type { Amendment2027Notice } from "@/lib/tax-engine/data/amendment-2027-notice";
+import { TransferConfirmPdfNotes, transferPdfConfirmLines } from "./sections/transfer-confirm-notes";
 import type { RegulatedAssumptionPdfGroup } from "@/lib/calc/regulated-area-assumption-text";
 import type { FilingHeadPdfRow } from "@/components/calc/results/transfer/filing-head-pdf-rows";
 import { displayLocalDueDate } from "@/lib/calc/filing-deadline";
+import { FiledFrom2027PdfNote } from "./FiledFrom2027PdfNote";
+import type { FiledFrom2027PdfNoteLine } from "@/lib/calc/surcharge-relief-scope";
 
 
 function AcquisitionSection({ r, selectedSectionIds }: { r: R; selectedSectionIds?: string[] }) {
@@ -379,6 +383,13 @@ function PropertyCalcPdf({ r }: { r: R }) {
   );
 }
 
+/** 2027 귀속부터의 세액공제 금액 한도(종합부동산세법 §9⑤ 단서)가 걸렸으면 덧붙인다 */
+function oneHouseCreditCapNote(r: R): string {
+  const d = isRecord(r.oneHouseDeduction) ? r.oneHouseDeduction : undefined;
+  const cap = num(d?.amountCap);
+  return cap !== undefined && (num(d?.amountBeforeCap) ?? 0) > cap ? ` (한도 ${fmt(cap)} 적용)` : "";
+}
+
 function oneHouseDeductionAmount(r: R): number {
   return isRecord(r.oneHouseDeduction) ? num(r.oneHouseDeduction.deductionAmount) ?? 0 : 0;
 }
@@ -386,6 +397,20 @@ function oneHouseDeductionAmount(r: R): number {
 function ComprehensiveSection({ r, selectedSectionIds }: { r: R; selectedSectionIds?: string[] }) {
   // housing-tax 대표 노드 — 선택 필터 적용 시 미포함이면 null (주택분 계산표만, 토지분 PDF 없음, 검토 U1)
   if (selectedSectionIds !== undefined && !selectedSectionIds.includes("housing-tax")) return null;
+  // 2027~: 납세의무 기준 이하(§7①) — 공제·세율 행 대신 이유를 적는다(공제 후 금액이 남아도 과세하지 않는다)
+  const d27 = isRecord(r.housingDeduction2027) ? r.housingDeduction2027 : undefined;
+  if (d27 && d27.exceedsThreshold === false) {
+    return (
+      <>
+        <Text style={s.sectionTitle}>계산 내역 (주택분)</Text>
+        <View style={s.table}>
+          <View style={s.row}><Text style={s.lbl}>공시가격 합산액 (합산배제 주택 포함)</Text><Text style={s.val}>{fmt(d27.thresholdValue)}</Text></View>
+          <View style={s.row}><Text style={s.lbl}>납세의무 기준 (종합부동산세법 §7①)</Text><Text style={s.val}>{fmt(d27.threshold)}</Text></View>
+          <View style={s.rowLast}><Text style={s.lbl}>주택분 종합부동산세</Text><Text style={s.val}>납세의무 없음</Text></View>
+        </View>
+      </>
+    );
+  }
   return (
     <>
       <Text style={s.sectionTitle}>계산 내역 (주택분)</Text>
@@ -416,13 +441,19 @@ function ComprehensiveSection({ r, selectedSectionIds }: { r: R; selectedSection
           <View style={s.row}><Text style={s.lbl}>재산세 비율 안분 공제</Text><Text style={s.val}>{(num(r.propertyTaxCredit.creditAmount) ?? 0) > 0 ? `- ${fmt(r.propertyTaxCredit.creditAmount)}` : "0"}</Text></View>
         )}
         {oneHouseDeductionAmount(r) > 0 && (
-          <View style={s.row}><Text style={s.lbl}>1세대1주택 세액공제</Text><Text style={s.val}>- {fmt(oneHouseDeductionAmount(r))}</Text></View>
+          <View style={s.row}><Text style={s.lbl}>1세대1주택 세액공제{oneHouseCreditCapNote(r)}</Text><Text style={s.val}>- {fmt(oneHouseDeductionAmount(r))}</Text></View>
         )}
         {isRecord(r.taxCap) && (
           <View style={s.row}>
             <Text style={s.lbl}>세부담 상한 ({fmtRate(r.taxCap.capRate)} = {fmt(r.taxCap.capAmount)}, {bool(r.taxCap.isApplied) ? "상한 적용됨" : "상한 미도달"})</Text>
             <Text style={s.val}>{fmt(r.taxCap.cappedTax)}</Text>
           </View>
+        )}
+        {isRecord(r.jointComparison) && (
+          <>
+            <View style={s.row}><Text style={s.lbl}>공동명의 1주택 특례 세액 (종합부동산세법 §10의2②2호)</Text><Text style={s.val}>{fmt(r.jointComparison.specialTax)}</Text></View>
+            <View style={s.row}><Text style={s.lbl}>부부 각각 계산한 세액 합계 (같은 항 1호)</Text><Text style={s.val}>{fmt(r.jointComparison.separateTax)}</Text></View>
+          </>
         )}
         {num(r.determinedHousingTax) !== undefined && (
           <View style={s.rowBg}><Text style={s.lbl}>결정세액</Text><Text style={s.valAccent}>{fmt(r.determinedHousingTax)}</Text></View>
@@ -514,6 +545,36 @@ function InputSection({ taxType, inputData }: { taxType: string; inputData: R })
   );
 }
 
+// 계산 단계 표를 앞 행들과 마지막 행으로 나눌 때 맞닿는 변의 테두리·둥근 모서리를 없앤다.
+const STEPS_HEAD = { borderBottomWidth: 0, borderBottomLeftRadius: 0, borderBottomRightRadius: 0 };
+const STEPS_TAIL = { borderTopWidth: 0, borderTopLeftRadius: 0, borderTopRightRadius: 0 };
+
+function StepCells({ step }: { step: CalcStep }) {
+  return (
+    <>
+      <View style={s.stepInfo}>
+        <Text style={s.stepLabel}>{step.label}</Text>
+        <Text style={s.stepFormula}>{step.formula ?? step.note}</Text>
+        {(step.legalBasis ?? step.lawRef) && <Text style={s.stepLegal}>{step.legalBasis ?? step.lawRef}</Text>}
+      </View>
+      <Text style={s.stepAmount}>{fmt(step.amount)}</Text>
+    </>
+  );
+}
+
+function Disclaimer() {
+  return (
+    <View style={s.disclaimer}>
+      <Text style={s.disclaimerText}>
+        ※ 이 계산서는 참고용이며 법적 효력이 없습니다. 실제 납부세액은 과세관청 신고 또는 전문 세무사 상담을 통해 확인하시기 바랍니다.
+      </Text>
+      <Text style={[s.disclaimerText, { marginTop: 2 }]}>
+        ※ 세법 개정으로 인해 실제 세액과 다를 수 있습니다. 중요한 의사결정 전 반드시 전문가와 상의하시기 바랍니다.
+      </Text>
+    </View>
+  );
+}
+
 // ─── 메인 PDF 문서 ────────────────────────────────────────────────
 export function ResultPdfDocument({
   taxType,
@@ -533,6 +594,8 @@ export function ResultPdfDocument({
     : Array.isArray(r.steps) ? (r.steps as CalcStep[])
     : Array.isArray(r.breakdown) ? (r.breakdown as CalcStep[])
     : [];
+  // 양도세 「확인이 필요한 사항」 — 화면 카드와 같은 문장. 다른 PDF 줄(계산 상세 주석)은 이 문장을 되풀이하지 않는다.
+  const confirmLines = taxType === "transfer" || taxType === "transfer_multi" ? transferPdfConfirmLines(r) : [];
 
   return (
     <Document title={`${taxTypeLabel} 계산 결과`} author="KoreanTaxCalc">
@@ -570,17 +633,18 @@ export function ResultPdfDocument({
         {inputData && <InputSection taxType={taxType} inputData={inputData} />}
 
         {/* 세금 유형별 상세 섹션 */}
-        {taxType === "transfer" && <TransferSection r={r} selectedSectionIds={selectedSectionIds} phdApartment={inputData?.phdApartment === true} headRows={inputData?.filingHeadRows as FilingHeadPdfRow[] | undefined} codeRows={inputData?.filingCodeRows as FilingHeadPdfRow[] | undefined} filingNotes={Array.isArray(inputData?.filingNoteLines) ? (inputData.filingNoteLines as string[]) : undefined} />}
+        {taxType === "transfer" && <TransferSection r={r} selectedSectionIds={selectedSectionIds} phdApartment={inputData?.phdApartment === true} headRows={inputData?.filingHeadRows as FilingHeadPdfRow[] | undefined} codeRows={inputData?.filingCodeRows as FilingHeadPdfRow[] | undefined} filingNotes={Array.isArray(inputData?.filingNoteLines) ? (inputData.filingNoteLines as string[]) : undefined} confirmLines={confirmLines} />}
         {taxType === "transfer_foreign" && <ForeignTransferSection r={r} inputData={inputData} selectedSectionIds={selectedSectionIds} />}
-        {taxType === "transfer_multi" && <TransferMultiSection r={r} selectedSectionIds={selectedSectionIds} codeRows={inputData?.filingCodeRows as FilingHeadPdfRow[] | undefined} />}
+        {taxType === "transfer_multi" && <TransferMultiSection r={r} selectedSectionIds={selectedSectionIds} codeRows={inputData?.filingCodeRows as FilingHeadPdfRow[] | undefined} filingNotes={Array.isArray(inputData?.filingNoteLines) ? (inputData.filingNoteLines as string[]) : undefined} confirmLines={confirmLines} />}
         {/* 조정대상지역 주소 문자열 판정 가정 — 화면 줄처럼 항목 선택과 무관하게 싣는다(결과뷰가 같은 leaf로 만든 값). */}
         {(taxType === "transfer" || taxType === "transfer_multi") && (
           <RegulatedAssumptionPdfNote groups={inputData?.regulatedAreaAssumptions as RegulatedAssumptionPdfGroup[] | undefined} />
         )}
-        {/* 개정 미반영 고지 — 맨 위 금액 카드에도 걸리는 사항이라 항목 선택과 무관하게 싣는다. */}
         {(taxType === "transfer" || taxType === "transfer_multi") && (
-          <LawChangePdfNotes notices={r.lawChangeNotices as Amendment2027Notice[] | undefined} />
+          <FiledFrom2027PdfNote notes={inputData?.filedFrom2027Notes as FiledFrom2027PdfNoteLine[] | undefined} />
         )}
+        {/* 확인이 필요한 사항 — 맨 위 금액 카드에도 걸리는 사항이라 항목 선택과 무관하게 싣는다. */}
+        <TransferConfirmPdfNotes lines={confirmLines} />
         {taxType === "acquisition" && <AcquisitionSection r={r} selectedSectionIds={selectedSectionIds} />}
         {(taxType === "inheritance" || taxType === "gift") && <InheritanceGiftSection r={r} taxType={taxType} inputData={inputData} selectedSectionIds={selectedSectionIds} />}
         {/* §74 징수유예 확인 필요 고지 — 징수유예 차감·가산세가 맨 위 금액 카드·별지9호에도 찍히므로 항목 선택과 무관하게 싣는다(RO2612 별건 4). */}
@@ -597,34 +661,28 @@ export function ResultPdfDocument({
         {taxType === "property" && <PropertySection r={r} selectedSectionIds={selectedSectionIds} />}
         {taxType === "comprehensive_property" && <ComprehensiveSection r={r} selectedSectionIds={selectedSectionIds} />}
 
-        {/* 계산 단계 */}
+        {/* 계산 단계 — 행은 쪽 경계에서 가르지 않고, 마지막 행은 면책 고지와 묶어 고지만 남는 쪽을 막는다(그래서 표를 둘로 나눈다). */}
         {steps.length > 0 && (
           <>
-            <Text style={s.sectionTitle}>계산 단계</Text>
-            <View style={s.stepsTable}>
-              {steps.map((step, i) => (
-                <View key={i} style={i === steps.length - 1 ? s.stepRowLast : s.stepRow}>
-                  <View style={s.stepInfo}>
-                    <Text style={s.stepLabel}>{step.label}</Text>
-                    <Text style={s.stepFormula}>{step.formula ?? step.note}</Text>
-                    {(step.legalBasis ?? step.lawRef) && <Text style={s.stepLegal}>{step.legalBasis ?? step.lawRef}</Text>}
-                  </View>
-                  <Text style={s.stepAmount}>{fmt(step.amount)}</Text>
-                </View>
-              ))}
+            <Text style={s.sectionTitle} minPresenceAhead={40}>계산 단계</Text>
+            {steps.length > 1 && (
+              <View style={[s.stepsTable, STEPS_HEAD]}>
+                {steps.slice(0, -1).map((step, i) => (
+                  <View key={i} style={s.stepRow} wrap={false}><StepCells step={step} /></View>
+                ))}
+              </View>
+            )}
+            <View wrap={false}>
+              <View style={steps.length > 1 ? [s.stepsTable, STEPS_TAIL] : s.stepsTable}>
+                <View style={s.stepRowLast}><StepCells step={steps[steps.length - 1]} /></View>
+              </View>
+              <Disclaimer />
             </View>
           </>
         )}
 
-        {/* 면책 고지 */}
-        <View style={s.disclaimer}>
-          <Text style={s.disclaimerText}>
-            ※ 이 계산서는 참고용이며 법적 효력이 없습니다. 실제 납부세액은 과세관청 신고 또는 전문 세무사 상담을 통해 확인하시기 바랍니다.
-          </Text>
-          <Text style={[s.disclaimerText, { marginTop: 2 }]}>
-            ※ 세법 개정으로 인해 실제 세액과 다를 수 있습니다. 중요한 의사결정 전 반드시 전문가와 상의하시기 바랍니다.
-          </Text>
-        </View>
+        {/* 면책 고지 — 계산 단계가 있으면 위 묶음 안에서 그린다 */}
+        {steps.length === 0 && <Disclaimer />}
 
         <Text style={s.pageNumber} render={({ pageNumber, totalPages }) => `${pageNumber} / ${totalPages}`} fixed />
       </Page>

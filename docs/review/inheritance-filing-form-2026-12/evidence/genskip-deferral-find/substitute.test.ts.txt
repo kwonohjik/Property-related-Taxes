@@ -1,0 +1,21 @@
+import { describe, it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { deriveIsHeirFromHeir } from "@/lib/calc/prior-gift-donee-derive";
+import { C, G, S, cash, mk, run } from "./_h";
+const legSub = { ...G, name: "대습손자", isSubstituteInheritance: true };
+const othSub = { id: "g", relation: "other", name: "대습손자", birthDate: "1995-01-01", substituteGroupId: "x1", substituteForRelation: "child", substituteRole: "descendant" };
+describe("대습상속 두 경로", () => {
+  it("T1 7년 전 증여 3억 + 상속재산 30억(배우자10·자녀10·대습손자10)", async () => {
+    for (const [n, h] of [["수유자+대습", legSub], ["기타+대습 패널", othSub]] as const) {
+      const isHeir = deriveIsHeirFromHeir(h as never);
+      console.log(n, "deriveIsHeir =", isHeir);
+      const gifts = [{ giftDate: "2019-03-01", giftAmount: 3e8, giftTaxPaid: 5.2e7, doneeId: "g", isHeir, beneficiaryType: isHeir ? "heir" : "legatee", doneeRelation: "lineal_descendant" }];
+      await run("T1 " + n, mk("2026-03-05", [S, C, h], [cash("e1", 3e9, [["s", 1e9], ["c", 1e9], ["g", 1e9]])], { preGiftsWithin10Years: gifts }));
+      await run("T1-증여없음 " + n, mk("2026-03-05", [S, C, h], [cash("e1", 3e9, [["s", 1e9], ["c", 1e9], ["g", 1e9]])]));
+    }
+  });
+});

@@ -74,7 +74,8 @@ function run(rows: PriorGift[], land: number): Run {
     decedentType: "resident", deathDate: DEATH, estateItems: [{ id: "land", category: "real_estate_land", name: "토지", marketValue: land }],
     debtItems: [], funeralExpense: 0, funeralIncludesBongan: false, debts: 0, exemptions: [],
     preGiftsWithin10Years: gifts, heirs: HEIRS,
-    deductionInput: { heirs: HEIRS, netFinancialAssets: 0, cohabitHouseStdPrice: 0, farmingAssetValue: 0, familyBusinessValue: 0 },
+    // 배우자 실제 상속액 = 상속재산 전액(받을 수 있는 최대) — 공제는 법정상속분 한도로 정해진다. 검증 대상은 기본값이 아니다
+    deductionInput: { heirs: HEIRS, spouseActualAmount: land, netFinancialAssets: 0, cohabitHouseStdPrice: 0, farmingAssetValue: 0, familyBusinessValue: 0 },
     creditInput: { priorGifts: gifts, isFiledOnTime: true },
   })) as InheritanceTaxInput;
   const v8 = validateInheritanceTaxInput(input);
@@ -200,7 +201,7 @@ describe("[O-1] applySpecialPriorGiftTaxMigration — manual·이력 행은 바�
     // prior-gift-auto-tax에서 가져오는 것은 이 하나뿐이어야 한다.
     expect([...src.matchAll(/import \{([^}]*)\} from "@\/lib\/calc\/prior-gift-auto-tax"/g)].map((m) => m[1].trim())).toEqual(["applyCorporateGiftTaxBase"]);
     const form = readFileSync(join(process.cwd(), "components/calc/InheritanceTaxForm.tsx"), "utf8");
-    expect(form).toMatch(/const normalizedPriorGifts = normalizeInheritancePriorGifts\(form\.priorGifts\);/);
+    expect(form).toMatch(/const normalizedPriorGifts = priorGiftsForFiling\(filingStatus, form\.isUnderReported, normalizeInheritancePriorGifts\(form\.priorGifts\)\);/);
   });
 });
 
@@ -263,7 +264,8 @@ describe("[O-2] 직접 입력 사유 행 × 표지 × 예전 값 같음/다름 �
       decedentType: "resident", deathDate: DEATH, estateItems: [{ id: "land", category: "real_estate_land", name: "토지", marketValue: 20 * EOK }],
       debtItems: [], funeralExpense: 0, funeralIncludesBongan: false, debts: 0, exemptions: [],
       preGiftsWithin10Years: [{ ...row, specialTreatmentType: undefined }], heirs: HEIRS,
-      deductionInput: { heirs: HEIRS, netFinancialAssets: 0, cohabitHouseStdPrice: 0, farmingAssetValue: 0, familyBusinessValue: 0 },
+      // 배우자 실제 상속액 = 상속재산 전액(받을 수 있는 최대) — 공제는 법정상속분 한도로 정해진다. 검증 대상은 기본값이 아니다
+      deductionInput: { heirs: HEIRS, spouseActualAmount: 20 * EOK, netFinancialAssets: 0, cohabitHouseStdPrice: 0, farmingAssetValue: 0, familyBusinessValue: 0 },
       creditInput: { priorGifts: [{ ...row, specialTreatmentType: undefined }], isFiledOnTime: true },
     })));
     expect(z.success).toBe(true);

@@ -1,0 +1,34 @@
+total 464 same 207
+{
+ "nonHousing": 50,
+ "menuOut:{\"supported\":false,\"reason\":\"before_2018_04_01\"}": 190,
+ "400:n1 none sus0 rs0 []/n1 none sus0 rs0 []/n1 none sus0 rs0 []/": 1,
+ "menuOut:{\"supported\":false,\"reason\":\"demolished_before_balance\"}": 1,
+ "400:n2 none sus0 rs0 []/n2 none sus0 rs0 []/n2 none sus0 rs0 []/": 1,
+ "400:n1 none sus0 rs0 []/st400/st400/st400": 2
+}
+{
+ "n3 none sus0 rs0 []": 19,
+ "n2 none sus0 rs0 []": 87,
+ "n1 none sus0 rs0 []": 92,
+ "n2 none sus0 rs0 [temporary_two_house]": 19,
+ "n5 none sus0 rs0 []": 4,
+ "n6 none sus0 rs0 []": 1,
+ "n2 multi_house_2 sus0 rs0 []": 1
+}
+E166-current | 2026-03-20 | ve0 is0 sTax0 mTax0 | n3 none sus0 rs0 [] | n3 none sus0 rs0 [] | n3 none sus0 rs0 [] | noEval |  |  |  | 
+E175-current | 2026-03-20 | ve0 is0 sTax0 mTax0 | n2 none sus0 rs0 [] | n2 none sus0 rs0 [] | n2 none sus0 rs0 [] | noEval |  |  |  | 
+E177-era | 2022-06-15 | ve0 is0 sTax0 mTax0 | n3 none sus0 rs0 [] | n3 none sus0 rs0 [] | n3 none sus0 rs0 [] | noEval |  |  |  | 
+E177-current | 2026-03-15 | ve0 is0 sTax0 mTax0 | n3 none sus0 rs0 [] | n3 none sus0 rs0 [] | n3 none sus0 rs0 [] | noEval |  |  |  | 
+E178-current | 2026-03-20 | ve0 is0 sTax0 mTax0 | n3 none sus0 rs0 [] | n3 none sus0 rs0 [] | n3 none sus0 rs0 [] | noEval |  |  |  | 
+E180-era | 2023-03-15 | ve0 is0 sTax0 mTax0 | n2 none sus0 rs0 [] | n2 none sus0 rs0 [] | n2 none sus0 rs0 [] | noEval |  |  |  | 
+E182-era-pos | 2023-08-15 | ve0 is0 sTax0 mTax0 | n2 none sus0 rs0 [] | n2 none sus0 rs0 [] | n2 none sus0 rs0 [] | noEval |  |  |  | 
+E185-era | 2024-03-15 | ve0 is0 sTax0 mTax0 | n2 none sus0 rs0 [] | n2 none sus0 rs0 [] | n2 none sus0 rs0 [] | noEval |  |  |  | 
+E199-era-pos | 2022-06-15 | ve0 is0 sTax0 mTax0 | n2 none sus0 rs0 [] | n2 none sus0 rs0 [] | n2 none sus0 rs0 [] | noEval |  |  |  | 
+E203-current | 2026-04-15 | ve0 is0 sTax0 mTax0 | n2 none sus0 rs0 [] | n2 none sus0 rs0 [] | n2 none sus0 rs0 [] | noEval |  |  |  | 
+E204-current | 2026-03-15 | ve0 is0 sTax0 mTax0 | n2 none sus0 rs0 [] | n2 none sus0 rs0 [] | n2 none sus0 rs0 [] | noEval |  |  |  | 
+E208-current | 2026-03-15 | ve0 is0 sTax0 mTax0 | n2 none sus0 rs0 [] | n2 none sus0 rs0 [] | n2 none sus0 rs0 [] | noEval |  |  |  | 
+E209-current | 2026-03-15 | ve0 is0 sTax0 mTax0 | n2 none sus0 rs0 [] | n2 none sus0 rs0 [] | n2 none sus0 rs0 [] | noEval |  |  |  | 
+F068-current | 2026-06-15 | ve0 is0 sTax0 mTax0 | n5 none sus0 rs0 [] | n5 none sus0 rs0 [] | n5 none sus0 rs0 [] | noEval |  |  |  | 
+F069-current | 2026-05-20 | ve0 is0 sTax0 mTax0 | n6 none sus0 rs0 [] | n6 none sus0 rs0 [] | n6 none sus0 rs0 [] | noEval |  |  |  | 
+F070-current | 2026-05-20 | ve0 is0 sTax0 mTax0 | n2 none sus0 rs0 [] | n2 none sus0 rs0 [] | n2 none sus0 rs0 [] | noEval |  |  |  | 

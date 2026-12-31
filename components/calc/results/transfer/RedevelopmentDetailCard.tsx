@@ -19,13 +19,18 @@
 
 import type { RedevelopmentResult } from "@/lib/tax-engine/types/transfer-redevelopment.types";
 import { SuccessorEstimateFormula } from "./RedevSuccessorEstimateFormula";
+import { SuccessorRateLine } from "./RedevSuccessorRate";
+import { SuccessorShortTermNote } from "./RedevSuccessorRate";
+import type { SuccessorRateEcho } from "./RedevSuccessorRate";
 import type { LthdExclusionReason } from "@/lib/tax-engine/legal-codes/transfer";
-import { LTHD_EXCLUSION_LABEL } from "@/lib/tax-engine/legal-codes/transfer";
+import { isLthdExclusionClause4Era } from "@/lib/tax-engine/legal-codes/transfer-lthd-exclusion";
+import { lthdExclusionLabel } from "@/lib/tax-engine/legal-codes/transfer-lthd-exclusion";
+import { TRANSFER_AMENDMENT_2027 } from "@/lib/tax-engine/legal-codes/transfer-amendment-2027";
 import { REDEVELOPMENT } from "@/lib/tax-engine/legal-codes/transfer-house";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { Frac, FLine } from "@/components/calc/results/shared/FormulaParts";
 import { formatHighValueThresholdLabel } from "@/lib/tax-engine/one-house/threshold";
-import { Row, fmt, fmtPct } from "./RedevDetailRow";
+import { Rental973Rows, Row, branchRateText, fmt, fmtPct } from "./RedevDetailRow";
 import { RedevSec164_8ProvisoDetail } from "./RedevSec164_8ProvisoDetail";
 import { RedevRightReceiveBlocks } from "./RedevRightReceiveBlocks";
 
@@ -51,12 +56,16 @@ interface Props {
    * 라벨은 `LTHD_EXCLUSION_LABEL` 단일 소스(일반 경로 상세명세서와 같은 문구).
    */
   lthdExclusionReason?: LthdExclusionReason;
+  /** SR1225-63 — 배제 문구의 연혁(2028.1.1. 이후 §95④) */
+  transferDate?: string;
+  /** 승계조합원 카드의 적용 세율 — 결과가 실제로 쓴 세율 · 호(SR1225-39) */
+  successorRate?: SuccessorRateEcho;
 }
 
 /** 개월 수 → 「N년 M개월」 (단위 없는 숫자가 연수인지 월수인지 모호해지는 것을 막는다) */
 const fmtMonths = (m: number) => `${Math.floor(m / 12)}년 ${m % 12}개월`;
 
-export function RedevelopmentDetailCard({ detail, subject = "apt", settlementDirection = "pay", lthdExclusionReason }: Props) {
+export function RedevelopmentDetailCard({ detail, subject = "apt", settlementDirection = "pay", lthdExclusionReason, successorRate, transferDate }: Props) {
   const { preApproval, postApprovalExistingHouse, settlement, total, salePriceTotal, valuationMeta, estimatedLumpDeduction, highValueAllocation, lthdResidenceAttribution, successorMemberApplied, successorMemberDetail, oneRightExemptionApplied, oneRightHighValueApplied, aptOneHouseExemptionApplied } = detail;
 
   // subject="right": 입주권 양도 분기 (사례 36)
@@ -168,10 +177,10 @@ export function RedevelopmentDetailCard({ detail, subject = "apt", settlementDir
       {lthdExclusionReason && (
         <div className="rounded-md bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-800 p-3 text-caption text-amber-900 dark:text-amber-200 space-y-1">
           <div className="flex items-center gap-2">
-            <span className="rounded-full bg-amber-200 px-2 py-0.5 text-micro font-bold text-amber-800">§95② 본문 괄호</span>
+            <span className="rounded-full bg-amber-200 px-2 py-0.5 text-micro font-bold text-amber-800">{isLthdExclusionClause4Era(transferDate) ? TRANSFER_AMENDMENT_2027.LTHD_EXCLUSION : "§95② 본문 괄호"}</span>
             <span className="font-semibold">장기보유특별공제 배제</span>
           </div>
-          <p>{LTHD_EXCLUSION_LABEL[lthdExclusionReason]}</p>
+          <p>{lthdExclusionLabel(lthdExclusionReason, transferDate)}</p>
           <p className="text-amber-800 dark:text-amber-200">
             아래 세 분기(인가전 분 · 인가후 기존건물분 · 청산금 분)의 공제율이 모두 0%로 표시되는 것은
             이 배제 때문입니다. 보유기간이 짧아서가 아닙니다.
@@ -282,7 +291,7 @@ export function RedevelopmentDetailCard({ detail, subject = "apt", settlementDir
             <div>
               · 보유일수(개략): <span className="font-mono font-semibold">{successorMemberDetail.holdingDaysFromCompletion}일</span>
             </div>
-            <div>· 적용 세율: <span className="font-semibold">{successorMemberDetail.rateLabel}</span></div>
+            <SuccessorRateLine rate={successorRate} />
           </div>
           <div className="space-y-0.5 pt-1 border-t border-rose-200">
             <div className="font-semibold">단순 차감 산식 (§166 안분 우회)</div>
@@ -299,8 +308,7 @@ export function RedevelopmentDetailCard({ detail, subject = "apt", settlementDir
           </div>
           <div className="pt-1 text-caption text-rose-700 dark:text-rose-300">
             ※ 근거: 사전-2019-법령해석재산-0649 (2020.02.11.) + 소득세법 시행령 §162①4호 (자가건설 의제 — 사용승인서 교부일)
-            <br />
-            ※ 단기세율 분기: 소득세법 §104①3호 (주택 1년 미만 70%) — 입주권 양도가 아닌 신축APT(주택) 양도이므로 주택 단기세율 본문 적용.
+            <SuccessorShortTermNote rate={successorRate} />
           </div>
         </div>
       )}
@@ -535,9 +543,10 @@ export function RedevelopmentDetailCard({ detail, subject = "apt", settlementDir
           )}
           <Row label="양도차익" value={preApproval.gain} highlight />
           <p className="pt-1 border-t border-violet-100 text-micro text-violet-700 dark:text-violet-400">
-            장기보유공제 ({Math.floor(preApproval.holdingMonths / 12)}년 {preApproval.holdingMonths % 12}개월, {fmtPct(preApproval.lthdRate)})
+            장기보유공제 ({Math.floor(preApproval.holdingMonths / 12)}년 {preApproval.holdingMonths % 12}개월, {branchRateText(preApproval)})
           </p>
           {preApproval.lthdRateBasis && <p className="text-micro text-violet-700 dark:text-violet-400">{preApproval.lthdRateBasis}</p>}
+          <Rental973Rows branch={preApproval} />
           <Row label="장기보유특별공제" value={preApproval.lthd} />
         </div>
         )}
@@ -566,14 +575,15 @@ export function RedevelopmentDetailCard({ detail, subject = "apt", settlementDir
           )}
           <Row label="양도차익" value={postApprovalExistingHouse.gain} highlight />
           <p className="pt-1 border-t border-violet-100 text-micro text-violet-700 dark:text-violet-400">
-            장기보유공제 ({Math.floor(postApprovalExistingHouse.holdingMonths / 12)}년 {postApprovalExistingHouse.holdingMonths % 12}개월, {fmtPct(postApprovalExistingHouse.lthdRate)})
+            장기보유공제 ({Math.floor(postApprovalExistingHouse.holdingMonths / 12)}년 {postApprovalExistingHouse.holdingMonths % 12}개월, {branchRateText(postApprovalExistingHouse)})
           </p>
           {postApprovalExistingHouse.lthdRateBasis && <p className="text-micro text-violet-700 dark:text-violet-400">{postApprovalExistingHouse.lthdRateBasis}</p>}
+          <Rental973Rows branch={postApprovalExistingHouse} />
           <Row label="장기보유특별공제" value={postApprovalExistingHouse.lthd} />
         </div>
         )}
 
-        {/* 청산금 분 — 청산금분 양도일이 다른 해면 이 계산에 없다(엔진 `settlementOtherYearExcluded` · 경고 문구가 알린다) */}
+        {/* 청산금 분 — 청산금분 양도일이 다른 해이거나 따로 계산하면 이 계산에 없다(엔진 `settlementOtherYearExcluded` · 경고 문구가 알린다) */}
         {!detail.settlementOtherYearExcluded && (
         <div className="rounded-md bg-white dark:bg-gray-900 border border-violet-200 p-3 space-y-1.5">
           <p className="text-caption font-semibold text-violet-700 dark:text-violet-300">
@@ -666,8 +676,9 @@ export function RedevelopmentDetailCard({ detail, subject = "apt", settlementDir
             <>
               <Row label="양도차익" value={settlement.gain} highlight />
               <p className="pt-1 border-t border-violet-100 text-micro text-violet-700 dark:text-violet-400">
-                장기보유공제 ({Math.floor(settlement.holdingMonths / 12)}년 {settlement.holdingMonths % 12}개월, {fmtPct(settlement.lthdRate)})
+                장기보유공제 ({Math.floor(settlement.holdingMonths / 12)}년 {settlement.holdingMonths % 12}개월, {branchRateText(settlement)})
               </p>
+              <Rental973Rows branch={settlement} />
               <Row label="장기보유특별공제" value={settlement.lthd} />
             </>
           )}

@@ -1,0 +1,36 @@
+## 이월 채무X 유예(증여2025) 2026-03-01 mode=single
+   st200 세율0.6 가산undefined 호104-1-2/104-7-1 유형- 유예false 장특0 산출298500000 비과세false 세율배제- 판정[적용undefined 수2 권리- 배제 기산"-" 위기"-"] 고지[] 병기- 경고[] ⑧ 
+## 이월 채무O 유예(증여2025) 2026-03-01 mode=bundled
+   st200 세율undefined 가산undefined 호undefined/- 유형- 유예undefined 장특undefined 산출298500000 비과세undefined 세율배제- 판정[적용undefined 수undefined 권리- 배제 기산"-" 위기"-"] 고지[] 병기- 경고[] ⑧ 
+   {"t":298500000,"d":298500000,"w":[],"p":[{"id":"primary","lb":"주 자산(주택)","r":0.6,"g":500000000,"l":0,"rg":"short_term","ex":[]}]}
+## 이월 채무O 유예(증여2023) 2026-03-01 mode=bundled
+   st200 세율undefined 가산undefined 호undefined/- 유형- 유예undefined 장특undefined 산출236010000 비과세undefined 세율배제- 판정[적용undefined 수undefined 권리- 배제 기산"-" 위기"-"] 고지[] 병기- 경고[] ⑧ 
+   {"t":236010000,"d":236010000,"w":[],"p":[{"id":"primary","lb":"주 자산(주택)(증여분)","r":0.4,"g":660000000,"l":198000000,"rg":"progressive","ex":[]},{"id":"primary__purchased","lb":"주 자산(주택)(매입분)","r":0.38,"g":200000000,"l":12000000,"rg":"progressive","ex":[]}]}
+## 이월 채무X 유예후 2026-07-01 mode=single
+   st200 세율0.65 가산0.2 호104-7-1/- 유형multi_house_2 유예false 장특0 산출647435000 비과세false 세율배제- 판정[적용undefined 수2 권리- 배제 기산"-" 위기"-"] 고지[surcharge_relief] 병기482810000 경고[] ⑧ 
+## 이월 채무O 유예후 2026-07-01 mode=bundled
+   st200 세율undefined 가산undefined 호undefined/- 유형- 유예undefined 장특undefined 산출495710000 비과세undefined 세율배제- 판정[적용undefined 수undefined 권리- 배제 기산"-" 위기"-"] 고지[surcharge_relief] 병기367085000 경고[] ⑧ 
+   {"t":495710000,"d":495710000,"w":[],"n":["surcharge_relief"],"rf":367085000,"p":[{"id":"primary","lb":"주 자산(주택)(증여분)","r":0.62,"sr":0.2,"g":660000000,"l":0,"rg":"multi_house_surcharge","ex":[]},{"id":"primary__purchased","lb":"주 자산(주택)(매입분)","r":0.58,"sr":0.2,"g":200000000,"l":0,"rg":"multi_house_surcharge","ex":[]}]}
+## 이월 채무O 유예후 3주택 2026-07-01 mode=bundled
+   st200 세율undefined 가산undefined 호undefined/- 유형- 유예undefined 장특undefined 산출581460000 비과세undefined 세율배제- 판정[적용undefined 수undefined 권리- 배제 기산"-" 위기"-"] 고지[surcharge_relief] 병기409960000 경고[] ⑧ 
+   {"t":581460000,"d":581460000,"w":[],"n":["surcharge_relief"],"rf":409960000,"p":[{"id":"primary","lb":"주 자산(주택)(증여분)","r":0.72,"sr":0.3,"g":660000000,"l":0,"rg":"multi_house_surcharge","ex":[]},{"id":"primary__purchased","lb":"주 자산(주택)(매입분)","r":0.68,"sr":0.3,"g":200000000,"l":0,"rg":"multi_house_surcharge","ex":[]}]}
+## 이월 채무O 2027 예 2027-03-01 mode=bundled
+   st200 세율undefined 가산undefined 호undefined/- 유형- 유예undefined 장특undefined 산출367085000 비과세undefined 세율배제- 판정[적용undefined 수undefined 권리- 배제 기산"-" 위기"-"] 고지[surcharge_relief_applied] 병기- 경고[] ⑧ 
+   {"t":367085000,"d":367085000,"w":[],"n":["surcharge_relief_applied"],"p":[{"id":"primary","lb":"주 자산(주택)(증여분)","r":0.47,"sr":0.05,"g":660000000,"l":0,"rg":"multi_house_surcharge","ex":[]},{"id":"primary__purchased","lb":"주 자산(주택)(매입분)","r":0.43,"sr":0.05,"g":200000000,"l":0,"rg":"multi_house_surcharge","ex":[]}]}
+## 이월 채무O 2027 모름 2027-03-01 mode=bundled
+   st200 세율undefined 가산undefined 호undefined/- 유형- 유예undefined 장특undefined 산출495710000 비과세undefined 세율배제- 판정[적용undefined 수undefined 권리- 배제 기산"-" 위기"-"] 고지[surcharge_relief] 병기367085000 경고[] ⑧ 
+   {"t":495710000,"d":495710000,"w":[],"n":["surcharge_relief"],"rf":367085000,"p":[{"id":"primary","lb":"주 자산(주택)(증여분)","r":0.62,"sr":0.2,"g":660000000,"l":0,"rg":"multi_house_surcharge","ex":[]},{"id":"primary__purchased","lb":"주 자산(주택)(매입분)","r":0.58,"sr":0.2,"g":200000000,"l":0,"rg":"multi_house_surcharge","ex":[]}]}
+## 재개발APT 주택출자 이월 유예(증여2025) 2026-03-01 mode=single
+   st200 세율0.42 가산undefined 호104-1-1/- 유형- 유예true 장특285000000 산출263310000 비과세false 세율배제- 판정[적용false 수2 권리- 배제 기산{"kind":"carryover_donor","startDate":"2005-01-01T00:00:00.000Z","rowAcquisitionDate":"2025-01-02T00:00:00.000Z","provision":"12의2"} 위기"-"] 고지[] 병기- 경고[] ⑧ 
+## 재개발APT 주택출자 이월 유예후 2026-07-01 mode=single
+   st200 세율0.6 가산0.2 호104-7-1/- 유형multi_house_2 유예false 장특0 산출212560000 비과세false 세율배제- 판정[적용true 수2 권리- 배제 기산"-" 위기"-"] 고지[surcharge_relief] 병기152935000 경고[] ⑧ 
+## 승계 준공2024-03-03 2026-03-01 mode=single
+   st200 세율0.6 가산undefined 호104-1-2/104-7-1 유형- 유예false 장특0 산출538500000 비과세false 세율배제- 판정[적용true 수2 권리- 배제 기산{"kind":"redev_successor_completion","startDate":"2024-03-03T00:00:00.000Z","rowAcquisitionDate":"2018-03-01T00:00:00.000Z","provision":"12의2"} 위기{"kind":"redev_successor_completion","date":"2024-03-03","rowAcquisitionDate":"2018-03-01","rowAcquisitionInWindow":false,"excluded":false}] 고지[] 병기- 경고[] ⑧ 
+## 토지출자 준공2024-03-03 2026-03-01 mode=single
+   st200 세율0.6 가산undefined 호104-1-2/104-7-1 유형- 유예false 장특0 산출598500000 비과세false 세율배제- 판정[적용true 수2 권리- 배제 기산{"kind":"redev_land_completion","startDate":"2024-03-03T00:00:00.000Z","rowAcquisitionDate":"2005-03-01T00:00:00.000Z","provision":"12의2"} 위기{"kind":"redev_land_completion","date":"2024-03-03","rowAcquisitionDate":"2005-03-01","rowAcquisitionInWindow":false,"excluded":false}] 고지[] 병기- 경고["토지만 출자해 준공일부터 셌습니다. 상가 등 건물을 함께 출자했다면 그 건물 취득일부터 셀 수 있어 다주택 중과 결론이 달라질 수 있습니다 — 확인이 필요합니다.","토지만 출자해 준공일부터 셌습니다. 상가 등 건물을 함께 출자했다면 그 건물 취득일부터 셀 수 있어 다주택 중과 결론이 달라질 수 있습니다 — 확인이 필요합니다."] ⑧ 
+## 토지출자+세대원건물 준공2024-03-03 2026-03-01 mode=single
+   st200 세율0.6 가산undefined 호104-1-2/- 유형- 유예false 장특293000000 산출422700000 비과세false 세율배제- 판정[적용false 수2 권리- 배제 기산{"kind":"redev_land_household_building","startDate":"2005-03-01T00:00:00.000Z","rowAcquisitionDate":"2005-03-01T00:00:00.000Z","provision":"12의2"} 위기{"kind":"redev_land_completion","date":"2024-03-03","rowAcquisitionDate":"2005-03-01","rowAcquisitionInWindow":false,"excluded":false}] 고지[] 병기- 경고["세대원이 출자한 건물의 취득일부터 세었습니다(세대 단위로 괄호를 적용). 이 해석은 정면 해석이 없어, 준공일부터 세면 다주택 중과 결론이 달라집니다 — 확인이 필요합니다.","세대원이 출자한 건물의 취득일부터 세었습니다(세대 단위로 괄호를 적용). 이 해석은 정면 해석이 없어, 준공일부터 세면 다주택 중과 결론이 달라집니다 — 확인이 필요합니다."] ⑧ 
+## 주택출자 준공2024-03-03 2026-03-01 mode=single
+   st200 세율0.42 가산undefined 호104-1-1/- 유형- 유예true 장특293000000 산출259950000 비과세false 세율배제- 판정[적용false 수2 권리- 배제 기산"-" 위기"-"] 고지[] 병기- 경고[] ⑧ 
+## 일반 취득2024-03-03 2026-03-01 mode=single
+   st200 세율0.6 가산undefined 호104-1-2/104-7-1 유형- 유예false 장특0 산출658500000 비과세false 세율배제- 판정[적용undefined 수2 권리- 배제 기산"-" 위기"-"] 고지[] 병기- 경고[] ⑧ 

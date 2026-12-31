@@ -1,0 +1,34 @@
+/** §30②2호 「N년 이내」 — 국세기본법 §4 → 민법 §157·§160②③ 그대로 만든 기준과 대조 (band.test.ts의 응당일 기준과 별개) */
+import { describe, it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { deriveShortTermReinheritBand } from "@/lib/tax-engine/credits/short-term-reinheritance";
+import { mk, run, line } from "./route";
+const DAY = 86400000;
+const add = (s: string, k: number) => new Date(Date.parse(s + "T00:00:00Z") + k * DAY).toISOString().slice(0, 10);
+/** 기산일 = 사망일 다음날(§157). 만료일 = N년 뒤 기산일 해당일의 전일(§160②), 해당일이 없으면 그 달 말일(§160③) */
+const expiry = (p: string, n: number) => {
+  const start = add(p, 1); const [y, m, d] = start.split("-").map(Number);
+  const last = new Date(Date.UTC(y + n, m, 0)).getUTCDate();
+  if (d > last) return `${y + n}-${String(m).padStart(2, "0")}-${String(last).padStart(2, "0")}`;
+  return add(`${y + n}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`, -1);
+};
+describe("민법 기준", () => {
+  it("전수 1993~2025", () => {
+    const bad: string[] = []; let n = 0;
+    for (let p = "1993-01-01"; p <= "2025-12-31"; p = add(p, 1)) for (let k = 1; k <= 10; k++) for (const off of [-1, 0, 1, 2]) {
+      const c = add(expiry(p, k), off); let ref = 11; for (let i = 1; i <= 10; i++) if (c <= expiry(p, i)) { ref = i; break; }
+      const got = Math.min(11, Math.max(1, deriveShortTermReinheritBand(p, c))); n++;
+      if (got !== ref) bad.push(`${p}→${c} 엔진 ${got} 민법 ${ref}`);
+    }
+    console.log("pairs", n, "불일치", new Set(bad).size, [...new Set(bad)].slice(0, 12));
+  }, 60_000);
+  it("2023-02-28 → 2024-02-29", async () => {
+    const c = (d: string) => ({ shortTermReinheritPriorDeathDate: d, shortTermReinheritTaxPaid: 440_000_000, shortTermReinheritPriorEstateValue: 3e9, shortTermReinheritAssets: [{ name: "x", priorValue: 1.2e9 }] });
+    line("2023-02-28→2024-02-29", await run(mk("2024-02-29", c("2023-02-28"))));
+    line("2023-02-28→2024-02-28", await run(mk("2024-02-28", c("2023-02-28"))));
+    line("2014-02-28→2024-02-29(10년)", await run(mk("2024-02-29", c("2014-02-28"))));
+  });
+});

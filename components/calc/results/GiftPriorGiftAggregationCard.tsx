@@ -38,19 +38,24 @@ export function GiftPriorGiftAggregationCard({
   priorGifts,
   giftDate,
   mainDonor,
+  notAggregated = false,
 }: {
   priorGifts: ResultPriorGift[];
   giftDate?: string;
   mainDonor?: GiftDonorRelation;
+  /** 엔진 echo `priorGiftsNotAggregated` — 이번 증여에 합산할 재산이 없음 */
+  notAggregated?: boolean;
 }) {
   const rows: PriorGift[] = priorGifts.map((pg) => ({ ...pg, isHeir: false, giftTaxPaid: 0 }));
   const agg = giftDate && mainDonor ? aggregatePriorGiftsForGift(rows, giftDate, mainDonor) : null;
 
   // 합산 제외 사유 — 엔진 판정 결과 집합에서 읽는다(판정 재구현 금지)
   const excludedReason = (p: PriorGift): string | null => {
+    if (agg?.matchedPriorGifts.includes(p) && notAggregated) return "이번 증여에 합산할 재산 없음 · 합산 제외";
     if (!agg || agg.matchedPriorGifts.includes(p)) return null;
     if (p.specialTreatmentType !== undefined) return "조특법 특례 · 일반 합산 제외";
     if (agg.otherGroupPriorGifts.includes(p)) return "다른 증여자 · 합산 제외";
+    if (agg.fullyReducedFarmlandPriorGifts.includes(p)) return "§71 전액 감면 농지 · 합산 제외";
     if (agg.deceasedExcludedPriorGifts.includes(p)) return "증여자 사망 · 합산 제외";
     if (agg.fiveYearExpired.includes(p)) return "1999.1.1. 전 증여 5년 경과 · 합산 제외";
     if (!p.donor) return "증여자 미입력 · 합산 제외";

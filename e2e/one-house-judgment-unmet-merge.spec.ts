@@ -1,5 +1,5 @@
 /**
- * 판정 메뉴 — **「선언했으나 적용되지 않은 특례」 안내** E2E (2026-09-22 제보 사례).
+ * 판정 메뉴 — **「적용되지 않은 특례」 안내** E2E (2026-09-22 제보 사례).
  *
  * ## 제보
  *
@@ -100,7 +100,7 @@ async function gotoResult(page: Page, over: Record<string, unknown> = {}) {
   await expect(page.getByTestId("one-house-judgment-result")).toBeVisible();
 }
 
-test.describe("판정 결과 — 선언했으나 적용되지 않은 특례", () => {
+test.describe("판정 결과 — 적용되지 않은 특례", () => {
   test("UME2E-1 제보 사례 — 과세와 함께 합가 불성립 사유를 화면에 낸다", async ({ page }) => {
     await gotoResult(page);
 
@@ -108,7 +108,7 @@ test.describe("판정 결과 — 선언했으나 적용되지 않은 특례", ()
 
     const card = page.getByTestId("one-house-unmet-155-5-marriage-merge");
     await expect(card).toBeVisible();
-    await expect(page.getByText("선언했으나 적용되지 않은 특례")).toBeVisible();
+    await expect(page.getByText("적용되지 않은 특례", { exact: true })).toBeVisible();
     await expect(card).toContainText("혼인 합가 — 요건 미충족");
 
     // ① 합가 후 취득 — 두 날짜가 문장에 함께 있어야 사용자가 대조할 수 있다
@@ -154,6 +154,6 @@ test.describe("판정 결과 — 선언했으나 적용되지 않은 특례", ()
 
     await expect(page.getByTestId("one-house-verdict")).toHaveText("비과세");
     await expect(page.getByTestId("one-house-unmet-155-5-marriage-merge")).toHaveCount(0);
-    await expect(page.getByText("선언했으나 적용되지 않은 특례")).toHaveCount(0);
+    await expect(page.getByText("적용되지 않은 특례", { exact: true })).toHaveCount(0);
   });
 });

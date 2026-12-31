@@ -72,7 +72,7 @@ const REVERSE_LAND_ONLY = {
 };
 
 
-const MERGE = (d?: string) => ({ selfOwns: "land_only", buildingOwnerSameHousehold: true, ...(d ? { buildingOwnerHouseholdMerged: true, buildingOwnerHouseholdMergeDate: d } : { buildingOwnerHouseholdMerged: false }) });
+const MERGE = (d?: string) => ({ selfOwns: "land_only", buildingOwnerSameHousehold: true, landOnlyBuildingSoldTogether: true, ...(d ? { buildingOwnerHouseholdMerged: true, buildingOwnerHouseholdMergeDate: d } : { buildingOwnerHouseholdMerged: false }) });
 const oneLand = { acquisitionArea: 100, transferArea: 100, companionAssets: [landCompanion("c1", 100)] };
 const SAM_REV = (d?: string) => ({ ...MERGE(d), ...REVERSE_LAND_ONLY });
 
@@ -195,7 +195,7 @@ describe("표시·고지 — 합가일이 값에 닿을 때만(AN-7 · AN-8)", (
     expect(cardNotices(await agg(forward(MERGE("2020-01-01")))).length).toBe(1);
   });
   it("AN-8 부정 짝 — 합가 없음 · 합가일이 짝 주택보다 이른 날 · 소유자 같음 · 다른 세대에는 없다", async () => {
-    for (const own of [MERGE(), MERGE("2012-01-01"), {}, { selfOwns: "land_only", buildingOwnerSameHousehold: false }]) {
+    for (const own of [MERGE(), MERGE("2012-01-01"), {}, { selfOwns: "land_only", buildingOwnerSameHousehold: false, landOnlyBuildingSoldTogether: true }]) {
       expect(cardNotices(await agg(forward({ ...own, ...oneLand }))), JSON.stringify(own)).toEqual([]);
     }
   });

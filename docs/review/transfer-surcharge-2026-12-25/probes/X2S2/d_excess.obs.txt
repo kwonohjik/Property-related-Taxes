@@ -1,0 +1,75 @@
+## 한 자산 n0 2026-08-20 ⑧=[]
+   single n=undefined non_business_land app=undefined sus=false cr=- bar=- xr=[] +0.1 ltd=60277550 tax=48503162 loc=4850316
+      W:고가주택에 배율 초과 부수토지가 함께 있어 기획재정부 재산세제과-915(2011.10.27.) 회신 방식으로 계산했습니다 — 배율 초과분의 양도차익은 12억 안분 없이 전액 과세하고, 기준면적 이내 토지분은 전체 부수토지 양도차익의 12억 안분값에서 초과분 양도차익을 뺀 금액(음수면 0), 건물분은 12억 안분값입니다. 이 방식의 근거는 법령이 아니라 기획재정부의 법령해석 회신이며, 같은 회신이 인용한 소득세법 기본통칙 95-1(고가주택의 양도차익 계산)에 따라
+   {"land":{"g":457142858,"d":0},"bld":{"g":342857142,"d":12734693},"nbl":{"limitArea":240,"excessArea":160,"appliedMultiplier":3,"gain":182857143,"taxableGainAfterProration":182857143,"holdingYears":13,"longTermRate":0.26,"longTermDeduction":47542857}}
+   lthdEx=- 호=[{"kind":"land","rateClause":"104-1-1","taxed":false},{"kind":"building","rateClause":"104-1-1","taxed":true},{"kind":"non_business_land","rateClause":"104-1-8","taxed":true}] notices=[] 초과총액=[]
+## 분리 카드 n0 2026-08-20 ⑧=[]
+   agg tax=55320939 loc=5532093 :: primary[g617142857 l22922448 r0.24 +undefined - sus-] asset-1798173122877-2__excess[g182857143 l47542857 r0.45 +0.1 - sus-]
+      W:
+   
+   lthdEx=- 호=undefined notices=[] 초과총액=[{"id":"primary","inc":65240817},{"id":"asset-1798173122877-2__excess","inc":135314286}]
+## 분리 카드 + 주택 토지·건물 분리 n0 2026-08-20 ⑧=[]
+   agg tax=48503162 loc=4850316 :: primary[g617142857 l12734693 r0.15 +undefined - sus-] asset-1798173122903-2__excess[g182857143 l47542857 r0.45 +0.1 - sus-]
+      W:고가주택에 배율 초과 부수토지가 함께 있어 기획재정부 재산세제과-915(2011.10.27.) 회신 방식으로 계산했습니다 — 배율 초과분의 양도차익은 12억 안분 없이 전액 과세하고, 기준면적 이내 토지분은 전체 부수토지 양도차익의 12억 안분값에서 초과분 양도차익을 뺀 금액(음수면 0), 건물분은 12억 안분값입니다. 이 방식의 근거는 법령이 아니라 기획재정부의 법령해석 회신이며, 같은 회신이 인용한 소득세법 기본통칙 95-1(고가주택의 양도차익 계산)에 따라
+   
+   lthdEx=- 호=undefined notices=[] 초과총액=[{"id":"primary","inc":36244898},{"id":"asset-1798173122903-2__excess","inc":135314286}]
+## 한 자산 n1 2026-08-20 ⑧=[]
+   single n=2 multi_house_2 app=undefined sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=412969998 loc=41296999
+      W:일시적 2주택 비과세 특례(소득세법 시행령 §155①)를 적용하지 않았습니다 — 신규주택 취득일부터 3년 이내 종전주택 양도 미충족(신규주택 취득일 2016-03-01, 처분기한 2019-03-04, 양도(예정)일 2026-08-20) — 역상 말일 2019-03-01이 토요일·공휴일이라 기한이 2019-03-04까지 늘어났습니다(국세기본법 §4 → 민법 §161).
+   {"land":{"g":457142858,"d":0},"bld":{"g":342857142,"d":0},"nbl":{"limitArea":240,"excessArea":160,"appliedMultiplier":3,"gain":182857143,"taxableGainAfterProration":182857143,"holdingYears":13,"longTermRate":0,"longTermDeduction":0}}
+   lthdEx=multi_house_surcharge 호=[{"kind":"land","rateClause":"104-7-1","taxed":true},{"kind":"building","rateClause":"104-7-1","taxed":true},{"kind":"non_business_land","rateClause":"104-1-8","taxed":true}] notices=[] 초과총액=[]
+## 분리 카드 n1 2026-08-20 ⑧=[]
+   agg tax=390589998 loc=39058999 :: primary[g617142857 l0 r0.62 +0.2 - sus-] asset-1798173122929-2__excess[g182857143 l47542857 r0.45 +0.1 - sus-]
+      W:[주 자산(주택)] 일시적 2주택 비과세 특례(소득세법 시행령 §155①)를 적용하지 않았습니다 — 신규주택 취득일부터 3년 이내 종전주택 양도 미충족(신규주택 취득일 2016-03-01, 처분기한 2019-03-04, 양도(예정)일 2026-08-20) — 역상 말일 2019-03-01이 토요일·공휴일이라 기한이 2019-03-04까지 늘어났습니다(국세기본법 §4 → 민법 §161).
+   
+   lthdEx=- 호=undefined notices=[] 초과총액=[{"id":"primary","ex":"multi_house_surcharge","inc":617142857},{"id":"asset-1798173122929-2__excess","inc":135314286}]
+## 한 자산 n2 2026-08-20 ⑧=[]
+   single n=3 multi_house_3plus app=undefined sus=false cr=- bar=- xr=[] +0.3 ltd=0 tax=474434284 loc=47443428
+      W:
+   {"land":{"g":457142858,"d":0},"bld":{"g":342857142,"d":0},"nbl":{"limitArea":240,"excessArea":160,"appliedMultiplier":3,"gain":182857143,"taxableGainAfterProration":182857143,"holdingYears":13,"longTermRate":0,"longTermDeduction":0}}
+   lthdEx=multi_house_surcharge 호=[{"kind":"land","rateClause":"104-7-3","taxed":true},{"kind":"building","rateClause":"104-7-3","taxed":true},{"kind":"non_business_land","rateClause":"104-1-8","taxed":true}] notices=[] 초과총액=[]
+## 분리 카드 n2 2026-08-20 ⑧=[]
+   agg tax=452054284 loc=45205428 :: primary[g617142857 l0 r0.72 +0.3 - sus-] asset-1798173122941-2__excess[g182857143 l47542857 r0.45 +0.1 - sus-]
+      W:
+   
+   lthdEx=- 호=undefined notices=[] 초과총액=[{"id":"primary","ex":"multi_house_surcharge","inc":617142857},{"id":"asset-1798173122941-2__excess","inc":135314286}]
+## 한 자산 n0 2028-01-15 ⑧=[]
+   single n=undefined non_business_land app=undefined sus=false cr=- bar=- xr=[] +0.1 ltd=64914285 tax=46710509 loc=4671050
+      W:고가주택에 배율 초과 부수토지가 함께 있어 기획재정부 재산세제과-915(2011.10.27.) 회신 방식으로 계산했습니다 — 배율 초과분의 양도차익은 12억 안분 없이 전액 과세하고, 기준면적 이내 토지분은 전체 부수토지 양도차익의 12억 안분값에서 초과분 양도차익을 뺀 금액(음수면 0), 건물분은 12억 안분값입니다. 이 방식의 근거는 법령이 아니라 기획재정부의 법령해석 회신이며, 같은 회신이 인용한 소득세법 기본통칙 95-1(고가주택의 양도차익 계산)에 따라
+   {"land":{"g":457142858,"d":0},"bld":{"g":342857142,"d":13714285},"nbl":{"limitArea":240,"excessArea":160,"appliedMultiplier":3,"gain":182857143,"taxableGainAfterProration":182857143,"holdingYears":14,"longTermRate":0.28,"longTermDeduction":51200000}}
+   lthdEx=- 호=[{"kind":"land","rateClause":"104-1-1","taxed":false},{"kind":"building","rateClause":"104-1-1","taxed":true},{"kind":"non_business_land","rateClause":"104-1-8","taxed":true}] notices=["long_residence_deduction","non_business_land"] 초과총액=[]
+## 분리 카드 n0 2028-01-15 ⑧=[]
+   agg tax=53261183 loc=5326118 :: primary[g617142857 l24685714 r0.24 +undefined - sus-] asset-1798173122951-2__excess[g182857143 l51200000 r0.45 +0.1 - sus-]
+      W:
+   
+   lthdEx=- 호=undefined notices=["long_residence_deduction","non_business_land"] 초과총액=[{"id":"primary","inc":63477551},{"id":"asset-1798173122951-2__excess","inc":131657143}]
+## 한 자산 n1 2028-01-15 ⑧=[]
+   single n=2 multi_house_2 app=undefined sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=412969998 loc=41296999
+      W:일시적 2주택 비과세 특례(소득세법 시행령 §155①)를 적용하지 않았습니다 — 신규주택 취득일부터 3년 이내 종전주택 양도 미충족(신규주택 취득일 2016-03-01, 처분기한 2019-03-04, 양도(예정)일 2028-01-15) — 역상 말일 2019-03-01이 토요일·공휴일이라 기한이 2019-03-04까지 늘어났습니다(국세기본법 §4 → 민법 §161).
+   {"land":{"g":457142858,"d":0},"bld":{"g":342857142,"d":0},"nbl":{"limitArea":240,"excessArea":160,"appliedMultiplier":3,"gain":182857143,"taxableGainAfterProration":182857143,"holdingYears":14,"longTermRate":0,"longTermDeduction":0}}
+   lthdEx=multi_house_surcharge 호=[{"kind":"land","rateClause":"104-7-1","taxed":true},{"kind":"building","rateClause":"104-7-1","taxed":true},{"kind":"non_business_land","rateClause":"104-1-8","taxed":true}] notices=["non_business_land"] 초과총액=[]
+## 분리 카드 n1 2028-01-15 ⑧=[]
+   agg tax=388944284 loc=38894428 :: primary[g617142857 l0 r0.62 +0.2 - sus-] asset-1798173122961-2__excess[g182857143 l51200000 r0.45 +0.1 - sus-]
+      W:[주 자산(주택)] 일시적 2주택 비과세 특례(소득세법 시행령 §155①)를 적용하지 않았습니다 — 신규주택 취득일부터 3년 이내 종전주택 양도 미충족(신규주택 취득일 2016-03-01, 처분기한 2019-03-04, 양도(예정)일 2028-01-15) — 역상 말일 2019-03-01이 토요일·공휴일이라 기한이 2019-03-04까지 늘어났습니다(국세기본법 §4 → 민법 §161).
+   
+   lthdEx=- 호=undefined notices=["non_business_land"] 초과총액=[{"id":"primary","ex":"multi_house_surcharge","inc":617142857},{"id":"asset-1798173122961-2__excess","inc":131657143}]
+## 한 자산 n0 2027-12-20 ⑧=[]
+   single n=undefined non_business_land app=undefined sus=false cr=- bar=- xr=[] +0.1 ltd=64914285 tax=46710509 loc=4671050
+      W:고가주택에 배율 초과 부수토지가 함께 있어 기획재정부 재산세제과-915(2011.10.27.) 회신 방식으로 계산했습니다 — 배율 초과분의 양도차익은 12억 안분 없이 전액 과세하고, 기준면적 이내 토지분은 전체 부수토지 양도차익의 12억 안분값에서 초과분 양도차익을 뺀 금액(음수면 0), 건물분은 12억 안분값입니다. 이 방식의 근거는 법령이 아니라 기획재정부의 법령해석 회신이며, 같은 회신이 인용한 소득세법 기본통칙 95-1(고가주택의 양도차익 계산)에 따라
+   {"land":{"g":457142858,"d":0},"bld":{"g":342857142,"d":13714285},"nbl":{"limitArea":240,"excessArea":160,"appliedMultiplier":3,"gain":182857143,"taxableGainAfterProration":182857143,"holdingYears":14,"longTermRate":0.28,"longTermDeduction":51200000}}
+   lthdEx=- 호=[{"kind":"land","rateClause":"104-1-1","taxed":false},{"kind":"building","rateClause":"104-1-1","taxed":true},{"kind":"non_business_land","rateClause":"104-1-8","taxed":true}] notices=[] 초과총액=[]
+## 분리 카드 n0 2027-12-20 ⑧=[]
+   agg tax=53261183 loc=5326118 :: primary[g617142857 l24685714 r0.24 +undefined - sus-] asset-1798173122972-2__excess[g182857143 l51200000 r0.45 +0.1 - sus-]
+      W:
+   
+   lthdEx=- 호=undefined notices=[] 초과총액=[{"id":"primary","inc":63477551},{"id":"asset-1798173122972-2__excess","inc":131657143}]
+## 한 자산 n1 2027-12-20 ⑧=[]
+   single n=2 multi_house_2 app=undefined sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=412969998 loc=41296999
+      W:일시적 2주택 비과세 특례(소득세법 시행령 §155①)를 적용하지 않았습니다 — 신규주택 취득일부터 3년 이내 종전주택 양도 미충족(신규주택 취득일 2016-03-01, 처분기한 2019-03-04, 양도(예정)일 2027-12-20) — 역상 말일 2019-03-01이 토요일·공휴일이라 기한이 2019-03-04까지 늘어났습니다(국세기본법 §4 → 민법 §161).
+   {"land":{"g":457142858,"d":0},"bld":{"g":342857142,"d":0},"nbl":{"limitArea":240,"excessArea":160,"appliedMultiplier":3,"gain":182857143,"taxableGainAfterProration":182857143,"holdingYears":14,"longTermRate":0,"longTermDeduction":0}}
+   lthdEx=multi_house_surcharge 호=[{"kind":"land","rateClause":"104-7-1","taxed":true},{"kind":"building","rateClause":"104-7-1","taxed":true},{"kind":"non_business_land","rateClause":"104-1-8","taxed":true}] notices=[] 초과총액=[]
+## 분리 카드 n1 2027-12-20 ⑧=[]
+   agg tax=388944284 loc=38894428 :: primary[g617142857 l0 r0.62 +0.2 - sus-] asset-1798173122987-2__excess[g182857143 l51200000 r0.45 +0.1 - sus-]
+      W:[주 자산(주택)] 일시적 2주택 비과세 특례(소득세법 시행령 §155①)를 적용하지 않았습니다 — 신규주택 취득일부터 3년 이내 종전주택 양도 미충족(신규주택 취득일 2016-03-01, 처분기한 2019-03-04, 양도(예정)일 2027-12-20) — 역상 말일 2019-03-01이 토요일·공휴일이라 기한이 2019-03-04까지 늘어났습니다(국세기본법 §4 → 민법 §161).
+   
+   lthdEx=- 호=undefined notices=[] 초과총액=[{"id":"primary","ex":"multi_house_surcharge","inc":617142857},{"id":"asset-1798173122987-2__excess","inc":131657143}]

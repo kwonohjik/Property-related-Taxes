@@ -46,6 +46,9 @@ import { useRecordCount } from "@/components/calc/shared/save-handler-builders";
 import { SaveButton } from "@/components/calc/shared/SaveButton";
 import { SaveToast, type SaveToastMessage } from "@/components/calc/shared/SaveToast";
 import { useProfessionalStore } from "@/lib/stores/professional-store";
+import { validateJointRatio, validatePriorResidence, validateResidence, validateResidenceYears } from "@/lib/calc/comprehensive-residence";
+import { PriorResidenceYearsField } from "@/components/calc/comprehensive/PriorResidenceFields";
+import { getComprehensiveParams } from "@/lib/tax-engine/data/comprehensive-historical";
 import { Step1Basic } from "./Step1Basic";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { RecaptureEntryCard } from "@/components/calc/comprehensive-recapture/RecaptureCalculatorLink";
@@ -193,6 +196,7 @@ function Step2Properties() {
                 checked={formData.previousYearAutoIsOneHouse}
                 onCheckedChange={(v) => updateFormData({ previousYearAutoIsOneHouse: v })}
               />
+              <PriorResidenceYearsField formData={formData} onChange={updateFormData} />
               <div className="rounded-md bg-sky-50/40 border border-sky-200 px-3 py-2 text-xs text-sky-700 dark:text-sky-300 dark:bg-sky-950/40">
                 <p>
                   각 주택의 직전연도 공시가격은 아래 주택 행을 열어 &lsquo;세부담 상한&rsquo; 섹션에
@@ -302,6 +306,9 @@ function Step3Exclusion() {
 function Step4Land() {
   const { formData, updateFormData, addSeparateLand, removeSeparateLand, updateSeparateLand } =
     useComprehensiveWizardStore();
+  const landTopRatePct = Math.round(
+    getComprehensiveParams(parseInt(formData.assessmentYear) || new Date().getFullYear()).landAggregateTopBracket.rate * 100,
+  );
 
   return (
     <div className="space-y-6">
@@ -309,7 +316,7 @@ function Step4Land() {
       <ToggleCard
         tone="sky"
         title="종합합산 토지 보유 (§11)"
-        description="나대지·잡종지 등 — 기본공제 5억원, 세율 1%~3%"
+        description={`나대지·잡종지 등 — 기본공제 5억원, 세율 1%~${landTopRatePct}%`}
         checked={formData.hasAggregateLand}
         onCheckedChange={(v) => updateFormData({ hasAggregateLand: v })}
       >
@@ -504,6 +511,13 @@ export default function ComprehensiveTaxPage() {
   async function handleNext() {
     setError(null);
 
+    // 1단계 → 다음: 특례 신청인 지분율·거주기간 (⑧ — 2027 귀속부터 1세대 1주택자·부부 특례)
+    const yearsError = validateJointRatio(formData) ?? validateResidenceYears(formData);
+    if (yearsError) {
+      setError(yearsError);
+      return;
+    }
+
     // 2단계(주택 목록) → 다음: 세부담상한 auto 모드 직전공시 전 주택 필수 (⑧ — 혼재 침묵누락 차단)
     if (currentStep === 1) {
       // 빈 주택 칸 (⑧ — 일부만 비면 0원 주택이 주택 수에 들어감. 다른 검증의 「N채」 안내보다 먼저)
@@ -516,6 +530,12 @@ export default function ComprehensiveTaxPage() {
       const oneHouseError = validateOneHouseConsistency(formData);
       if (oneHouseError) {
         setError(oneHouseError);
+        return;
+      }
+      // 거주 여부·부부 각자 납부 (⑧ — 2027 귀속부터. Zod superRefine과 같은 판정)
+      const residenceError = validateResidence(formData);
+      if (residenceError) {
+        setError(residenceError);
         return;
       }
       // §8④2~4호 의제 요건 (⑧ — 령 §4의2: 기간·지분·공시가격·소재지. Zod superRefine과 같은 판정)
@@ -533,6 +553,12 @@ export default function ComprehensiveTaxPage() {
       const priorError = validatePriorAssessedValue(formData);
       if (priorError) {
         setError(priorError);
+        return;
+      }
+      // 직전연도 거주 여부·거주기간 (⑧ — 2028 귀속부터. Zod superRefine과 같은 판정)
+      const priorResidenceError = validatePriorResidence(formData);
+      if (priorResidenceError) {
+        setError(priorResidenceError);
         return;
       }
       // 주택 세부담상한 경과조치 직전 연도 재산세 (⑧ — 값이 있으면 0 이상 정수. 빈칸은 막지 않음)
@@ -572,6 +598,13 @@ export default function ComprehensiveTaxPage() {
       return;
     }
 
+    // 거주 여부 재검증 (⑧ — 1단계 과세연도·각자 납부, 3단계 합산배제를 나중에 바꾼 경로 방어)
+    const residenceRecheck = validateResidence(formData);
+    if (residenceRecheck) {
+      setError(residenceRecheck);
+      return;
+    }
+
     // §8④2~4호 의제 요건 재검증 (⑧ — 1단계 과세연도를 나중에 바꾼 경로 방어)
     const s84RequirementError = validateSection8para4Requirements(formData);
     if (s84RequirementError) {
@@ -602,6 +635,11 @@ export default function ComprehensiveTaxPage() {
     const priorRecheck = validatePriorAssessedValue(formData);
     if (priorRecheck) {
       setError(priorRecheck);
+      return;
+    }
+    const priorResidenceRecheck = validatePriorResidence(formData);
+    if (priorResidenceRecheck) {
+      setError(priorResidenceRecheck);
       return;
     }
     const transitionalRecheck = validateHousingTransitionalCap(formData);

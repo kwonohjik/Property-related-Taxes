@@ -1,0 +1,78 @@
+import { appendFileSync } from "node:fs";
+const OUTF = "<scratchpad>/F/02_origin.txt";
+import { describe, it, vi, beforeEach } from "vitest";
+import { makeMockRates } from "./tax-engine/_helpers/mock-rates";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>();
+  return { ...actual, preloadTaxRates: vi.fn() };
+});
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { preloadTaxRates } from "@/lib/db/tax-rates";
+import type { TransferFormData } from "@/lib/stores/calc-wizard-form.types";
+import { houseRow, redevAptForm, allIssues } from "./calc/_helpers/redev-one-house-route";
+import { runSingle } from "./calc/_helpers/single-multi-route-parity";
+
+beforeEach(() => { vi.mocked(preloadTaxRates).mockResolvedValue(makeMockRates()); });
+
+function form(assetOver: Record<string, unknown>, roster = true): TransferFormData {
+  return redevAptForm({
+    houses: roster ? [houseRow("a", "2003-01-01"), houseRow("b", "2004-01-01")] : [],
+    count: "3", price: "900000000",
+    assetOver: {
+      addressJibun: "서울특별시 강남구 역삼동 1-1", acquisitionDate: "2005-01-01",
+      redevApprovalDate: "2008-05-01", redevCompletionDate: "2011-06-01", redevSettlementDirection: "pay", ...assetOver,
+    },
+    formOver: { transferDate: "2026-06-01", filingDate: "2026-08-31", isRegulatedArea: true, householdNoOtherHousesConfirmed: false },
+  });
+}
+const land = { redevOriginalAssetType: "land" };
+const succ = { redevIsSuccessorMember: "yes", redevOriginalAssetType: "housing", redevSettlementDirection: "", redevSettlementAmount: "0", fixedAcquisitionPrice: "400000000" };
+const inh = (d: string, same: boolean) => ({ acquisitionCause: "inheritance", fixedAcquisitionPrice: "400000000", inheritanceValuationMode: "auto", inheritanceAssetKind: "house_individual", publishedValueAtInheritance: "400000000", inheritanceStartDate: d,  acquisitionDate: d, decedentAcquisitionDate: "1995-01-01", decedentSameHouseholdBeforeInheritance: same });
+const gift = (d: string, o: Record<string, unknown> = {}) => ({ acquisitionCause: "gift", fixedAcquisitionPrice: "400000000", acquisitionDate: d, donorAcquisitionDate: "1995-01-01", giftDonorRelation: "spouse", giftSameHousehold: "yes", giftHouseholdHoldingStartDate: "1996-01-01", ...o });
+const cases: [string, Record<string, unknown>, boolean][] = [
+  ["land purchase 2005", { ...land }, true],
+  ["land inh 2005 same", { ...land, ...inh("2005-01-01", true) }, true],
+  ["land inh 2005 sep", { ...land, ...inh("2005-01-01", false) }, true],
+  ["land inh 2005 same NOROSTER", { ...land, ...inh("2005-01-01", true) }, false],
+  ["land gift 2005 same", { ...land, ...gift("2005-01-01") }, true],
+  ["land gift 2005 same NOROSTER", { ...land, ...gift("2005-01-01") }, false],
+  ["succ purchase 2008-08", { ...succ, acquisitionDate: "2008-08-01" }, true],
+  ["succ inh 2008-08 same", { ...succ, ...inh("2008-08-01", true) }, true],
+  ["succ inh 2008-08 sep", { ...succ, ...inh("2008-08-01", false) }, true],
+  ["succ inh 2010-02 same", { ...succ, ...inh("2010-02-27", true) }, true],
+  ["succ inh 2010-02 same NOROSTER", { ...succ, ...inh("2010-02-27", true) }, false],
+  ["succ gift 2010-02 same(yes)", { ...succ, ...gift("2010-02-27", { redevSuccessorGiftSameHousehold: "yes", redevSuccessorGiftDonorHouseMember: "yes", redevSuccessorGiftHouseholdStartDate: "1996-01-01" }) }, true],
+  ["succ gift 2010-02 same(yes) NOROSTER", { ...succ, ...gift("2010-02-27", { redevSuccessorGiftSameHousehold: "yes", redevSuccessorGiftDonorHouseMember: "yes", redevSuccessorGiftHouseholdStartDate: "1996-01-01" }) }, false],
+  ["succ gift 2008-08 same(yes)", { ...succ, ...gift("2008-08-01", { redevSuccessorGiftSameHousehold: "yes", redevSuccessorGiftDonorHouseMember: "yes", redevSuccessorGiftHouseholdStartDate: "1996-01-01" }) }, true],
+  ["house gift 2010 same", { ...gift("2010-02-01"), redevApprovalDate: "2016-06-01", redevCompletionDate: "2019-06-01" }, true],
+  ["house gift 2010 same NOROSTER", { ...gift("2010-02-01"), redevApprovalDate: "2016-06-01", redevCompletionDate: "2019-06-01" }, false],
+  ["house gift 2010 NO/unanswered", { ...gift("2010-02-01", { giftSameHousehold: "no" }), redevApprovalDate: "2016-06-01", redevCompletionDate: "2019-06-01" }, true],
+  ["house inh 2010 sep", { ...inh("2010-02-01", false), redevApprovalDate: "2016-06-01", redevCompletionDate: "2019-06-01" }, true],
+  ["house inh 2010 same", { ...inh("2010-02-01", true), redevApprovalDate: "2016-06-01", redevCompletionDate: "2019-06-01" }, true],
+  ["house inh 2010 same NOROSTER", { ...inh("2010-02-01", true), redevApprovalDate: "2016-06-01", redevCompletionDate: "2019-06-01" }, false],
+  ["house purchase 2010", { acquisitionDate: "2010-02-01", redevApprovalDate: "2016-06-01", redevCompletionDate: "2019-06-01" }, true],
+  ["house purchase 2010 NOROSTER", { acquisitionDate: "2010-02-01", redevApprovalDate: "2016-06-01", redevCompletionDate: "2019-06-01" }, false],
+];
+describe("probe N3 redev origin", () => {
+  it("matrix", async () => {
+    for (const [n, a, ro] of cases) {
+      const f = form(a, ro);
+      const iss = allIssues(f).map((i) => i.message.slice(0, 90));
+      const r = await runSingle(f);
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const ev = r.r.multiHouseSurchargeEvaluation as any;
+      const sel = (r.body?.houses as Record<string, unknown>[] | undefined)?.find((h) => h.id === "selling");
+      appendFileSync(OUTF, "\n" + JSON.stringify({ n, status: r.status, err: r.status !== 200 ? JSON.stringify(r.json).slice(0, 300) : undefined, tax: r.totalTax, ev: ev && { t: ev.surchargeType, app: ev.surchargeApplicable, stat: ev.rateSurchargeStatutoryExcluded, bar: ev.crisisOriginBar, crisis: ev.crisisAcquisition },
+        top: { bar: r.r.crisisOriginBar, stat: r.r.rateSurchargeStatutoryExcluded, st: r.r.surchargeType, rate: r.r.appliedRate, sr: r.r.surchargeRate },
+        warnTop: ((r.r.warnings as string[]) ?? []).filter((w) => /104-0-|위기 취득|2009-03-16/.test(w)).map((w) => w.slice(0, 80)),
+        warnEv: (ev?.warnings ?? []).filter((w: string) => /104-0-|위기 취득/.test(w)).map((w: string) => w.slice(0, 80)),
+        sel: sel && { inh: sel.isInherited, dec: sel.decedentSameHouseholdAtInheritance, g: sel.giftDonorHouseholdAtGift, acq: sel.acquisitionDate },
+        bodyGift: { c: r.body?.giftSameHouseholdContinuous, g: r.body?.giftDonorHouseholdAtGift },
+        iss }));
+    }
+  }, 60_000);
+});

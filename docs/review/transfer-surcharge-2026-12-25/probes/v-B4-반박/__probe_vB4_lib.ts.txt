@@ -1,0 +1,30 @@
+import { NextRequest } from "next/server";
+import { POST as SINGLE } from "@/app/api/calc/transfer/route";
+import { buildTransferTaxRequestBody } from "@/lib/calc/transfer-tax-api";
+import { collectStepIssues } from "@/lib/calc/transfer-tax-validate";
+import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
+import { createDefaultTransferFormData } from "@/lib/stores/calc-wizard-store";
+import { createHouseEntry } from "@/lib/stores/house-entry-factory";
+export type J = any;
+export const G = "1168010600";
+export const mkForm = (td: string, asset: J, n: number, top: J = {}): J => ({
+  ...createDefaultTransferFormData(), transferDate: td, contractTotalPrice: "1000000000", isOneHousehold: true, householdHousingCount: String(n + 1), isRegulatedArea: true,
+  houses: Array.from({ length: n }, (_, i) => ({ ...createHouseEntry(`h${i + 1}`), acquisitionOrigin: "general", acquisitionDate: "2006-03-01", officialPrice: "900000000", region: "capital", regionCode: G })),
+  householdNoPresaleRightsConfirmed: true, bundledSaleMode: "actual",
+  assets: [{ ...makeDefaultAsset(1), assetKind: "housing", acquisitionCause: "purchase", acquisitionDate: "2005-01-01", fixedAcquisitionPrice: "500000000", actualSalePrice: "1000000000", addressJibun: "서울특별시 강남구 역삼동 1", regionCode: G, residenceInputMode: "direct", residencePeriodMonthsAsset: "0", surchargeReliefHouse: "", ...asset }],
+  ...top,
+});
+export const issuesOf = (f: J): string[] => [0, 1, 2, 3, 4].flatMap((s) => { try { return collectStepIssues(s, f).map((i: J) => `${s}:${i.field}:${String(i.message).slice(0, 100)}`); } catch (e) { return [`ERR${s}:${String(e).slice(0, 80)}`]; } });
+export async function postBody(body: J): Promise<J> {
+  const res = await SINGLE(new NextRequest("http://localhost/api/calc/transfer", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
+  const j: J = await res.json();
+  return { status: res.status, r: j.data?.result ?? {}, err: j.error, raw: j };
+}
+export async function run(f: J): Promise<J> {
+  const iss = issuesOf(f);
+  const body: J = buildTransferTaxRequestBody(f);
+  const o = await postBody(body);
+  return { ...o, iss, body };
+}
+export const line = (o: J): string => { const r = o.r; const d = r.multiHouseSurchargeDetail ?? {};
+  return [`st${o.status}`, `산출${r.calculatedTax}`, `결정${r.determinedTax}`, `총${r.totalTax}`, `가산${r.surchargeRate}`, `유형${r.surchargeType}`, `장특${r.longTermHoldingDeduction}`, `세율배제${r.rateSurchargeStatutoryExcluded}`, `bar${JSON.stringify(r.crisisOriginBar ?? d.crisisOriginBar ?? null)}`, `crisis${JSON.stringify(d.crisisAcquisition ?? r.crisisAcquisition ?? null)}`, `파트${JSON.stringify((r.splitPartRateClauses ?? []).map((p: J) => [p.kind, p.rateClause]))}`, `사유[${(d.exclusionReasons ?? []).map((e: J) => e.type)}]`, `houses${o.body?.houses?.length ?? "없음"}`, `경고${JSON.stringify([...(r.warnings ?? []), ...(d.warnings ?? [])].map((w: string) => w.slice(0, 80)))}`, `⑧${o.iss.join("|")}`, o.status !== 200 ? JSON.stringify(o.err).slice(0, 300) : ""].join(" "); };

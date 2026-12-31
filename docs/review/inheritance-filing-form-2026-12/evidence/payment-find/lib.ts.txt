@@ -1,0 +1,61 @@
+import { NextRequest } from "next/server";
+import { POST } from "@/app/api/calc/inheritance/route";
+import { buildFilingForm9Data } from "@/lib/calc/filing-form-9-data";
+import {
+  inheritancePayableBaseTax,
+  inheritancePaymentInKindAssessment,
+  inheritancePaymentInKindFilingAmount,
+  inheritanceSplitPaymentFilingAmount,
+} from "@/lib/calc/inheritance-split-payment";
+import type { EstateItem, Heir, InheritanceTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
+
+export async function calc(body: Record<string, unknown>): Promise<InheritanceTaxResult> {
+  const res = await POST(
+    new NextRequest("http://localhost/api/calc/inheritance", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }),
+  );
+  const json = await res.json();
+  if (res.status !== 200) throw new Error(`${res.status} ${JSON.stringify(json).slice(0, 900)}`);
+  return json.result as InheritanceTaxResult;
+}
+
+export const land = (id: string, amt: number, heirId = "c", extra: Record<string, unknown> = {}) => ({
+  id, category: "real_estate_land", name: id, marketValue: amt, heirAllocations: [{ heirId, amount: amt }], ...extra,
+});
+export const fin = (id: string, amt: number, heirId = "c", extra: Record<string, unknown> = {}) => ({
+  id, category: "deposit", name: id, marketValue: amt, heirAllocations: [{ heirId, amount: amt }], ...extra,
+});
+export const CHILD = { id: "c", relation: "child", name: "자녀", birthDate: "1970-01-01", isHeir: true };
+
+export function base(over: Record<string, unknown> = {}) {
+  const heirs = (over.heirs as unknown[]) ?? [CHILD];
+  return {
+    decedentType: "resident", deathDate: "2026-03-05", preGiftsWithin10Years: [], heirs,
+    deductionInput: { heirs, deathDate: "2026-03-05" }, creditInput: { isFiledOnTime: true }, ...over,
+  };
+}
+
+export function pay(
+  r: InheritanceTaxResult, items: unknown[], heirs: unknown[], death: string,
+  o: { inst?: boolean; split?: boolean; splitAmt?: string; pik?: boolean; pikAmt?: string; inelig?: string } = {},
+) {
+  const its = items as EstateItem[];
+  const b43 = inheritancePaymentInKindFilingAmount(r, its, {
+    paymentInKindEnabled: !!o.pik, paymentInKindIneligibleAmount: o.inelig ?? "", paymentInKindRequestedAmount: o.pikAmt ?? "",
+  });
+  const splitBase = inheritancePayableBaseTax(r, { paymentInKindRequested: b43 });
+  const b44 = inheritanceSplitPaymentFilingAmount(splitBase, {
+    installmentEnabled: !!o.inst, splitPaymentEnabled: !!o.split, splitPaymentAmount: o.splitAmt ?? "", deathDate: death,
+  });
+  const d = buildFilingForm9Data(r, heirs as Heir[], death, undefined, undefined, b44, b43);
+  const assess = inheritancePaymentInKindAssessment(r, its, Number(o.inelig || 0), o.pikAmt ? Number(o.pikAmt) : undefined);
+  const rightAmt = (n: string) => d.rightRows.find((x) => x.number === n)!;
+  return {
+    v: d.values, b42: rightAmt("㊷"), b43: rightAmt("㊸"), b44: rightAmt("㊹"), b45: rightAmt("㊺"), splitBase, assess,
+    filing: d.filingDueDate, inst: d.installmentDueDate,
+  };
+}
+export const n = (x: number | undefined) => (x === undefined ? "undefined" : x.toLocaleString("ko-KR"));

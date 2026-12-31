@@ -149,6 +149,7 @@ test("[BT-E2E-15] §155⑯·⑱ → 요청 본문 temporaryTwoHouse.publicInstit
   const count = dialog.getByTestId("bg-transfer-house-count");
   await count.fill("2");
   await expect(count).toHaveValue("2");
+  await dialog.getByTestId("donee-same-household").getByText("별도세대", { exact: true }).click();
   const dateField = (label: string) =>
     dialog.getByText(label, { exact: true }).locator("xpath=ancestor::div[.//input[@aria-label='연도']][1]");
   const fillDate = async (label: string, y: string, m: string, d: string) => {
@@ -187,6 +188,7 @@ test("[BT-E2E-16] 혼인합가일 · 먼저 양도 → 요청 본문 marriageMer
   const count = dialog.getByTestId("bg-transfer-house-count");
   await count.fill("2");
   await expect(count).toHaveValue("2");
+  await dialog.getByTestId("donee-same-household").getByText("별도세대", { exact: true }).click();
 
   await fillDateAndVerify(page, { year: "2020", month: "01", day: "01" }, { scope: dialog.getByTestId("merge-date-marriage") });
   await dialog.getByRole("switch", { name: /세대 내 먼저 양도하는 주택/ }).click();

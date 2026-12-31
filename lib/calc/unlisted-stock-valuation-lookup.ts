@@ -18,6 +18,9 @@
  * KoreanLaw 영향: 없음 (UI 메타데이터만 — 엔진 산식 무영향)
  */
 
+import { netAssetOnlyReasonsOf } from "@/lib/tax-engine/property-valuation/net-asset-only-reasons";
+import { netAssetOnlyReasonsPatch } from "@/lib/tax-engine/property-valuation/net-asset-only-reasons";
+import { isNetAssetOnlySelected } from "@/lib/tax-engine/property-valuation/net-asset-only-reasons";
 import type {
   UnlistedStockValuationInput,
 } from "@/lib/tax-engine/types/unlisted-stock-valuation.types";
@@ -314,6 +317,9 @@ function restoreUnlistedStockInput(raw: UnlistedStockV2Lite): UnlistedStockValua
               raw.section22MajorShareholderMode === "auto"
             ? false
             : undefined,
+    netAssetOnlyReasons: Array.isArray(raw.netAssetOnlyReasons)
+      ? (raw.netAssetOnlyReasons as UnlistedStockValuationInput["netAssetOnlyReasons"])
+      : undefined,
     netAssetOnlyReason: raw.netAssetOnlyReason as UnlistedStockValuationInput["netAssetOnlyReason"],
     fiscalYears: fiscalYears as UnlistedStockValuationInput["fiscalYears"],
     capitalChanges: capitalChanges as UnlistedStockValuationInput["capitalChanges"],
@@ -508,7 +514,7 @@ export function filterUnlistedStockCandidates(
  *
  * Q1 B안 — 법인 정보만 prefill:
  *   ✅ 포함: corpName·representative·businessStartDate·faceValuePerShare·totalShares·
- *           isRealEstateHeavy·isSection22MajorShareholder·netAssetOnlyReason·
+ *           isRealEstateHeavy·isSection22MajorShareholder·netAssetOnlyReasons·
  *           fiscalYears·capitalChanges·netAssetValueRaw(17 + evaluationDeltaRows + corpTaxReservedRows + 보험 3 — 통째 복사)·
  *           isContinuousLossLastThreeYears·capitalizationRate·goodwillRate·goodwillInputs·companySize
  *   ❌ 제외: evaluationDate·ownedShares·isMaxShareholder·isMaxShareholderOver50 (사용자 입력 보존 — Q1·Q7 B안, 50% 초과는 평가기준일의 보유비율)
@@ -530,7 +536,8 @@ export function candidateToUnlistedStockInput(
     isSection22MajorShareholder: src.isSection22MajorShareholder,
 
     // §54④ 순자산 단독 평가 사유
-    netAssetOnlyReason: src.netAssetOnlyReason,
+    // 배열로 옮기고 옛 단일 값은 지운다 — 폼에 남은 값과 섞이지 않게
+    ...netAssetOnlyReasonsPatch(isNetAssetOnlySelected(src) ? netAssetOnlyReasonsOf(src) : undefined),
 
     // 3년 사업연도·자본금변동·재무상태표 (PR-N evaluationDeltaRows + PR-M 보험 3필드 포함)
     fiscalYears: src.fiscalYears,

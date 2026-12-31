@@ -1,0 +1,66 @@
+/** C3 probe 공용 — 화면 폼 → ⑧ → ④ → ⑫ → ⑭ route → 엔진 (겸용·분리취득·비사업용) */
+import fs from "node:fs";
+import { NextRequest } from "next/server";
+import { POST } from "@/app/api/calc/transfer/route";
+import { buildTransferTaxRequestBody } from "@/lib/calc/transfer-tax-api";
+import { collectStepIssues } from "@/lib/calc/transfer-tax-validate";
+import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
+import { createDefaultTransferFormData, type TransferFormData } from "@/lib/stores/calc-wizard-store";
+import { createHouseEntry } from "@/lib/stores/house-entry-factory";
+import { withIdentityHousingBuildingStdOnForm } from "./tax-engine/_helpers/mixed-use-identity-std-form";
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type J = any;
+export const GANGNAM = "1168010600";
+export const SEOCHO = "1165010100";
+export const other = (id: string, o: J = {}) => ({ ...createHouseEntry(id), acquisitionOrigin: "general", acquisitionDate: "2016-03-01", officialPrice: "900000000", region: "capital", regionCode: SEOCHO, ...o });
+export const MIX = (o: J = {}): J => ({
+  ...makeDefaultAsset(1), assetKind: "housing", isMixedUseHouse: true, addressJibun: "서울특별시 강남구 역삼동 1-1", regionCode: GANGNAM, acquisitionCause: "purchase",
+  acquisitionDate: "2014-03-15", useEstimatedAcquisition: false, fixedAcquisitionPrice: "500000000",
+  residentialFloorArea: "200", nonResidentialFloorArea: "100", buildingFootprintArea: "150", mixedUseTotalLandArea: "380", mixedResidentialLandAreaOverride: "220", mixedCommercialLandAreaOverride: "160",
+  mixedZoneType: "general_residential", mixedIsMetropolitanArea: true, mixedTransferHousingPrice: "800000000", mixedTransferCommercialBuildingPrice: "100000000", mixedTransferLandPricePerSqm: "2000000",
+  mixedAcqHousingPrice: "400000000", mixedAcqCommercialBuildingPrice: "60000000", mixedAcqLandPricePerSqm: "1000000", actualSalePrice: "2000000000", residenceInputMode: "direct", residencePeriods: [], residencePeriodMonthsAsset: "0", ...o });
+export const HOUSE = (i: number, o: J = {}): J => ({
+  ...makeDefaultAsset(i), assetKind: "housing", acquisitionCause: "purchase", acquisitionDate: "2014-01-01", fixedAcquisitionPrice: "500000000", actualSalePrice: "1000000000",
+  addressJibun: "서울특별시 강남구 역삼동 1", regionCode: GANGNAM, residenceInputMode: "direct", residencePeriods: [], residencePeriodMonthsAsset: "0", ...o });
+export const LAND = (i: number, o: J = {}): J => ({
+  ...makeDefaultAsset(i), assetKind: "land", acquisitionCause: "purchase", acquisitionDate: "2014-01-01", fixedAcquisitionPrice: "100000000", actualSalePrice: "200000000",
+  addressJibun: "서울특별시 강남구 역삼동 9", regionCode: GANGNAM, acquisitionArea: "100", transferArea: "100", landNature: "standalone", standardPricePerSqmAtTransfer: "1000000", ...o });
+export function mk(o: { asset?: J; assets?: J[]; n?: number; houses?: J[]; rights?: J[]; form?: J } = {}): TransferFormData {
+  const houses = o.houses ?? Array.from({ length: o.n ?? 1 }, (_, i) => other(`h${i + 1}`));
+  const rights = o.rights ?? [];
+  const assets = o.assets ?? [o.asset ?? MIX()];
+  const f = {
+    ...createDefaultTransferFormData(), transferDate: "2026-06-10", filingDate: "", contractTotalPrice: String(assets.reduce((s: number, a: J) => s + Number(a.actualSalePrice || 0), 0)),
+    isOneHousehold: true, isRegulatedArea: true, isRegulatedAreaTouched: true, wasRegulatedAtAcquisition: false, wasRegulatedAtAcquisitionTouched: true,
+    householdHousingCount: String(houses.length + 1), houses, presaleRights: rights, householdNoOtherHousesConfirmed: houses.length === 0, householdNoPresaleRightsConfirmed: rights.length === 0,
+    bundledSaleMode: "actual", ...(o.form ?? {}), assets,
+  } as unknown as TransferFormData;
+  return withIdentityHousingBuildingStdOnForm(f);
+}
+export const issues = (f: TransferFormData) => [0, 1, 2, 3].flatMap((s) => { try { return collectStepIssues(s, f).map((i: J) => `${s}:${i.field}:${String(i.message).slice(0, 110)}`); } catch (e) { return [`${s}:ERR:${String(e).slice(0, 100)}`]; } });
+export async function run(f: TransferFormData, patch: (b: J) => void = () => {}): Promise<J> {
+  const body = JSON.parse(JSON.stringify(buildTransferTaxRequestBody(f))) as J;
+  patch(body);
+  const res = await POST(new NextRequest("http://localhost/api/calc/transfer", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
+  const json = (await res.json()) as J;
+  if (res.status !== 200) return { status: res.status, err: JSON.stringify(json).slice(0, 500), body };
+  return { status: 200, body, mode: json.data.mode, r: json.data.result ?? json.data.aggregated ?? json.data, data: json.data };
+}
+export const mixBrief = (x: J) => {
+  if (x.err) return `ERR ${x.status} ${x.err}`;
+  const r = x.r, t = r.total ?? {}, m = r.multiHouseSurcharge;
+  return `mode=${x.mode} tax=${t.transferTax} det=${t.determinedTax} loc=${t.localTax} tot=${t.totalPayable} add=${t.surchargeAddon} ltdH=${r.housingPart?.longTermDeductionAmount}@${r.housingPart?.longTermDeductionRate} ltdC=${r.commercialPart?.longTermDeductionAmount} nbl=${r.nonBusinessLandPart?.transferGain}/${r.nonBusinessLandPart?.longTermDeductionAmount}/${r.nonBusinessLandPart?.additionalRate} | n=${m?.effectiveHouseCount} t=${m?.surchargeType} app=${m?.surchargeApplicable} sus=${m?.isSurchargeSuspended} stat=${m?.rateSurchargeStatutoryExcluded} xr=${(m?.exclusionReasons ?? []).map((e: J) => e.type).join(",")} exLthd=${JSON.stringify(r.surchargeLthdExclusion ?? null)}`;
+};
+export const aggBrief = (x: J) => {
+  if (x.err) return `ERR ${x.status} ${x.err}`;
+  const a = x.data.aggregated ?? x.r;
+  return [`mode=${x.mode} calc=${a.calculatedTax} det=${a.determinedTax} loc=${a.localIncomeTax} tot=${a.totalTax} method=${a.comparedTaxApplied}`,
+    ...(a.properties ?? []).map((p: J) => `   ${p.propertyId} ex=${p.isExempt} rg=${p.rateGroup} gain=${p.transferGain} ltd=${p.longTermHoldingDeduction} inc=${p.income ?? p.transferIncome} rate=${p.appliedRate} add=${p.surchargeRate} st=${p.surchargeType} sus=${p.isSurchargeSuspended}`)].join("\n");
+};
+export const brief = (x: J) => {
+  if (x.err) return `ERR ${x.status} ${x.err}`;
+  const r = x.r, d = r.multiHouseSurchargeDetail ?? r.multiHouseSurchargeEvaluation;
+  return `mode=${x.mode} tax=${r.calculatedTax} loc=${r.localIncomeTax} tot=${r.totalTax} rate=${r.appliedRate} add=${r.surchargeRate} st=${r.surchargeType} ltd=${r.longTermHoldingDeduction}@${r.longTermHoldingRate} sus=${r.isSurchargeSuspended} n=${d?.effectiveHouseCount} t=${d?.surchargeType} app=${d?.surchargeApplicable} stat=${d?.rateSurchargeStatutoryExcluded} xr=${(d?.exclusionReasons ?? []).map((e: J) => e.type).join(",")}`;
+};
+const OUT = "<scratchpad>/";
+export const logger = (name: string) => { const p = OUT + name + ".txt"; fs.writeFileSync(p, ""); return (s: string) => fs.appendFileSync(p, s + "\n"); };

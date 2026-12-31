@@ -1,0 +1,31 @@
+import { it } from "vitest";
+import { mk, run, issues, sum, line, logger, HOUSE, LAND, MIX, MIXN, other, type J } from "./__probe_X2S2_lib";
+const log = logger("e_mix.obs");
+// 관찰 2 — §99의3 겸용(주거200 > 상가100), 용인 수지 2003-05 최초계약
+const RED: J = { type: "new_99_3", contractDate993: "2003-05-10", acquisitionType993: "from_builder", firstContract993: "yes", region993: "outside_speculation", standardPriceAtAcquisition993: "150000000", standardPriceAt5Years: "260000000", standardPriceAtTransfer993: "500000000", exclusiveAreaSqm993: "84", isRecontractExcluded993: false, recontractUnavoidableCause993: false, isRedevelopedNewHouse993: false, previousHouseStdPrice993: "", isResident993: true, isHousingConstructionBusiness993: false, hasOccupancyAtContract: false };
+const Y = { regionCode: "4146510100", addressJibun: "경기도 용인시 수지구 풍덕천동 1", acquisitionDate: "2004-02-10", fixedAcquisitionPrice: "400000000" };
+it("관찰 2", async () => {
+  const go = async (nm: string, assets: J[], n: number, form: J = {}) => { const f = mk({ assets, houses: Array.from({ length: n }, (_, i) => other(`h${i}`)), td: "2026-08-20", form }); const x = await run(f); const s = sum(x);
+    log(`## ${nm} n${n} ⑧=${JSON.stringify(issues(f))}\n   ${line(s, 200)}\n   주택분양도가=${x.r?.apportionment?.housingTransferPrice} 감면공제=${x.r?.housingPart?.reductionIncomeDeduction ?? x.r?.incomeDeduction?.amount ?? "-"} det=${x.r?.total?.determinedTax ?? x.data?.aggregated?.determinedTax} 고가경고=${JSON.stringify([...(x.r?.warnings ?? []), ...(x.data?.aggregated?.warnings ?? [])].filter((w: string) => /고가주택/.test(w) && /99/.test(w)).map((w: string) => w.slice(0, 160)))}`); };
+  for (const sale of ["1150000000", "1400000000", "1500000000", "2200000000"]) for (const n of [0, 1]) await go(`§99의3 단건 ${sale}`, [MIX({ ...Y, actualSalePrice: sale, reductions: [RED] })], n);
+  for (const n of [1]) for (const sale of ["1400000000", "1500000000"]) await go(`§99의3 +토지 ${sale}`, [MIX({ ...Y, actualSalePrice: sale, reductions: [RED] }), LAND()], n);
+  await go(`§99의3 단건 1400000000 주거≤상가`, [MIX({ ...Y, actualSalePrice: "1400000000", residentialFloorArea: "140", nonResidentialFloorArea: "160", reductions: [RED] })], 1);
+  await go(`감면 없음 1400000000`, [MIX({ ...Y, actualSalePrice: "1400000000" })], 1);
+}, 60000);
+it("관찰 5·6 겸용", async () => {
+  const log2 = logger("e2_mixn.obs");
+  for (const td of ["2026-08-20", "2027-12-20", "2028-01-15"]) for (const n of [0, 1, 2]) { const f = mk({ asset: MIXN({ surchargeReliefHouse: "no" }), houses: Array.from({ length: n }, (_, i) => other(`h${i}`)), td, form: { filedFrom2027: "yes" } }); const x = await run(f); const s = sum(x);
+    log2(`## 겸용 배율초과 n${n} ${td} ⑧=${JSON.stringify(issues(f))}\n   ${line(s, 160)}\n   초과분=${JSON.stringify(x.r?.nonBusinessLandPart)} notices=${JSON.stringify(s.notices)}`); }
+}, 60000);
+it("관찰 7", async () => {
+  const log3 = logger("e3_landonly.obs");
+  const L = (o: J = {}): J => ({ ...LAND({ landNature: "appurtenant", actualSalePrice: "1000000000", fixedAcquisitionPrice: "400000000", acquisitionArea: "90", transferArea: "90", ...o }), assetId: "asset-1" });
+  const LO = (o: J = {}): J => HOUSE({ selfOwns: "land_only", buildingOwnerSameHousehold: true, buildingOwnerHouseholdMerged: false, hasSeperateLandAcquisitionDate: true, landAcqMode: "actual", buildingAcqMode: "actual", landAcquisitionPrice: "300000000", buildingAcquisitionPrice: "100000000", saleSplitMode: "actual", landTransferPrice: "750000000", buildingTransferPrice: "250000000", actualSalePrice: "1000000000", fixedAcquisitionPrice: "400000000", landStandardPriceAtTransfer: "675000000", buildingStandardPriceAtTransfer: "225000000", landAcquisitionDate: "2014-03-15", acquisitionArea: "200", transferArea: "200", buildingFootprintArea: "100", isUrbanArea: true, appurtenantLandZone: "metropolitan_residential", standardPriceAtAcquisition: "400000000", standardPriceAtTransfer: "900000000", standardPricePerSqmAtAcquisition: "1000000", standardPricePerSqmAtTransfer: "3000000", ...o });
+  const go = async (nm: string, a: J, n: number, td = "2026-06-10", form: J = {}) => { const f = mk({ asset: a, houses: Array.from({ length: n }, (_, i) => other(`h${i}`)), td, form }); const x = await run(f); const s = sum(x);
+    log3(`## ${nm} n${n} ${td} ⑧=${JSON.stringify(issues(f))}\n   ${line(s, 420)}\n   과세양도차익=${x.r?.taxableGain ?? x.r?.transferGain} 장특율=${x.r?.longTermHoldingRate} 호=${x.r?.rateClause} 비과세사유=${x.r?.exemptReason ?? "-"} body.landNature=${x.body?.landNature} selfOwns=${x.body?.selfOwns}`); };
+  for (const n of [0, 1]) { await go("토지 자산·부수토지", L(), n); await go("토지 자산·나대지", L({ landNature: "standalone" }), n); }
+  await go("토지 자산·부수토지 거주 120개월", L({ residencePeriodMonthsAsset: "120" }), 0);
+  await go("토지 자산·부수토지 보유 1.5년", L({ acquisitionDate: "2024-12-10" }), 0); await go("토지 자산·나대지 보유 1.5년", L({ acquisitionDate: "2024-12-10", landNature: "standalone" }), 0);
+  await go("토지 자산·부수토지 보유 0.5년", L({ acquisitionDate: "2025-12-10" }), 0);
+  await go("주택 자산·토지만 본인·같은 세대", LO(), 0); await go("주택 자산·토지만 본인·다른 세대", LO({ buildingOwnerSameHousehold: false, buildingOwnerHouseholdMerged: undefined }), 0);
+}, 60000);

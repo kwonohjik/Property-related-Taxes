@@ -1,0 +1,33 @@
+import { it, vi, expect } from "vitest";
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), useSearchParams: () => new URLSearchParams(), usePathname: () => "/calc/transfer-tax" }));
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => { const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>(); return { ...actual, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => actual.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { mk, run, asset, issues, multi, multiView, singleView, bundledView, log, around, collect, ResultPdfDocument, other, type J } from "./__probe_U1_lib";
+const KW = /중과|§104 ?⑧|완화|유예/;
+const pdf = (tt: string, r: J) => collect((ResultPdfDocument as J)({ taxType: tt, taxTypeLabel: "양도소득세", createdAt: "2026-12-25", resultData: JSON.parse(JSON.stringify(r)) })).join("|");
+const APT: J = { assetKind: "redevelopment_apt", acquisitionDate: "2014-04-15", redevSubject: "apt", redevApprovalLawBasis: "urban_renovation_art_74", redevOriginalAssetType: "housing", redevApprovalDate: "2016-02-20", redevIsSuccessorMember: "no", redevCompletionDate: "2022-12-02", redevSettlementDirection: "pay", redevSettlementAmount: "0", redevPreApprovalExpenses: "0", redevPostApprovalExpenses: "0", standardPriceAtTransfer: "600000000", fixedAcquisitionPrice: "", redevActualAcquisitionPrice: "500000000", redevApprovedValuation: "600000000", redevRightsValue: "600000000", redevPriorHouseResidenceMonths: "0", redevNewHouseResidenceMonths: "0" };
+const pick = (r: J) => JSON.stringify({ tax: r.calculatedTax, rate: r.appliedRate, st: r.surchargeType, add: r.surchargeRate, rel: r.surchargeReliefRate, ex: r.lthdExclusionReason, crisis: r.multiHouseSurchargeEvaluation?.rateSurchargeStatutoryExcluded, law: (r.lawChangeNotices ?? []).length, note: r.shortTermNote });
+it("완화·위기·차손", async () => {
+  const C: Record<string, J> = {
+    "완화 2027 yes": { n: 2, form: { transferDate: "2027-06-01" }, asset: { surchargeReliefHouse: "yes" } },
+    "완화 2027 모름": { n: 2, form: { transferDate: "2027-06-01" }, asset: { surchargeReliefHouse: "unknown" } },
+    "완화 2027 no": { n: 2, form: { transferDate: "2027-06-01" }, asset: { surchargeReliefHouse: "no" } },
+    "위기취득 2010": { n: 2, asset: { acquisitionDate: "2010-06-01" } },
+    "차손": { n: 2, asset: { acquisitionDate: "2015-06-01", fixedAcquisitionPrice: "1200000000" } },
+  };
+  for (const [k, o] of Object.entries(C)) {
+    const f = mk(o); const s = await run(f);
+    log("\n#### 단건", k, "⑧", issues(f).join("|").slice(0, 200), s.err ?? pick(s.r));
+    if (!s.err) { around(singleView(s, f), KW, 55).slice(0, 14).forEach((x) => log("  -", x)); log("  PDF:", around(pdf("transfer", s.r), KW, 40).slice(0, 8).join(" // ").slice(0, 700)); }
+    const m = await multi([f]);
+    log("  [다건]", m.err ?? JSON.stringify({ tax: m.r.calculatedTax, w: (m.r.warnings ?? []).length, law: (m.r.lawChangeNotices ?? []).length }));
+    if (!m.err) { around(multiView(m), KW, 55).slice(0, 14).forEach((x) => log("   *", x)); log("   PDF:", around(pdf("transfer_multi", m.r), KW, 40).slice(0, 8).join(" // ").slice(0, 700)); }
+  }
+  for (const [k, o] of Object.entries({ "재개발 완화 2027": { n: 2, form: { transferDate: "2027-06-01" }, asset: { ...APT, surchargeReliefHouse: "yes" } }, "재개발 위기취득": { n: 2, asset: { ...APT, acquisitionDate: "2010-04-15" } } } as Record<string, J>)) {
+    const f = mk(o); const s = await run(f); log("\n####", k, "⑧", issues(f).join("|").slice(0, 200), s.err ?? pick(s.r)); if (!s.err) around(singleView(s, f), KW, 55).slice(0, 16).forEach((x) => log("  -", x));
+  }
+  const bf = mk({ n: 2, form: { transferDate: "2027-06-01", contractTotalPrice: "1500000000" }, assets: [asset(1, { surchargeReliefHouse: "yes" }), asset(2, { assetKind: "land", landNature: "standalone", acquisitionDate: "2015-01-01", fixedAcquisitionPrice: "300000000", actualSalePrice: "500000000" })] });
+  const b = await run(bf); log("\n#### 함께 완화 2027 ⑧", issues(bf).join("|").slice(0, 200), b.err ?? JSON.stringify({ mode: b.mode, tax: b.r.calculatedTax, w: b.r.warnings, law: b.r.lawChangeNotices }).slice(0, 700));
+  if (!b.err) around(bundledView(b, bf), KW, 55).slice(0, 16).forEach((x) => log("  -", x));
+  void other; expect(1).toBe(1);
+}, 60000);

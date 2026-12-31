@@ -1,0 +1,28 @@
+// @vitest-environment jsdom
+import fs from "node:fs";
+import { afterEach, it, vi } from "vitest";
+import { cleanup, render, fireEvent } from "@testing-library/react";
+import { CompanionAcquisitionCauseSection } from "@/components/calc/transfer/CompanionAcquisitionCauseSection";
+import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
+import { primaryAcquisitionDateOf } from "@/lib/calc/transfer-tax-api-carryover";
+afterEach(cleanup);
+const OUT = "<scratchpad>/vX2S4R/obs/o2ui.txt"; fs.writeFileSync(OUT, "");
+it("취득원인 매매→이월과세 patch", () => {
+  let asset: any = { ...makeDefaultAsset(1), assetKind: "housing", acquisitionCause: "purchase", acquisitionDate: "2022-08-01", fixedAcquisitionPrice: "800000000" };
+  const patches: any[] = [];
+  const onChange = (p: any) => { patches.push(p); asset = { ...asset, ...p }; };
+  const r = render(<CompanionAcquisitionCauseSection asset={asset} onChange={onChange} transferDate="2026-11-12" isNewConstruction={false} />);
+  const radios = Array.from(r.container.querySelectorAll('input[type="radio"]')) as HTMLInputElement[];
+  fs.appendFileSync(OUT, `라디오 값들=${JSON.stringify(radios.map((x) => x.value))}\n`);
+  const target = radios.find((x) => x.value === "carryover_gift");
+  if (target) fireEvent.click(target); else { const el = Array.from(r.container.querySelectorAll("label,button")).find((e) => (e.textContent ?? "").includes("이월과세")); fs.appendFileSync(OUT, `fallback el=${el?.tagName}\n`); if (el) fireEvent.click(el); }
+  fs.appendFileSync(OUT, `patch=${JSON.stringify(patches)}\n전환 뒤 asset.acquisitionCause=${asset.acquisitionCause} acquisitionDate(원시)=${asset.acquisitionDate}\n`);
+  cleanup();
+  const r2 = render(<CompanionAcquisitionCauseSection asset={asset} onChange={onChange} transferDate="2026-11-12" isNewConstruction={false} />);
+  const inputs = Array.from(r2.container.querySelectorAll("input")) as HTMLInputElement[];
+  fs.appendFileSync(OUT, `이월과세 카드 input 중 값이 2022-08-01(또는 2022/08/01 조각)인 것=${JSON.stringify(inputs.filter((i) => /2022/.test(i.value)).map((i) => [i.id, i.name, i.value]))}\n data-field 목록=${JSON.stringify(Array.from(r2.container.querySelectorAll("[data-field]")).map((e) => e.getAttribute("data-field")))}\n`);
+  // 등기접수일을 넣은 뒤
+  const before = patches.length;
+  asset = { ...asset, carryover: { ...(asset.carryover ?? {}), giftRegistryDate: "2022-08-17" } };
+  fs.appendFileSync(OUT, `등기접수일 2022-08-17 입력 뒤: 원시 acquisitionDate=${asset.acquisitionDate} ④ leaf primaryAcquisitionDateOf=${primaryAcquisitionDateOf(asset)} (patch 수 ${before})\n`);
+});

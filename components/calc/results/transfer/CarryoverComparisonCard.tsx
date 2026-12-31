@@ -225,7 +225,7 @@ function ScenarioBContent({ b, determinedTax, adopted, isComparisonExclusion, fi
  * | `family_business` | **사용자 선언** | `exclusionDeclared.isFamilyBusinessInheritedAsset` (:73) |
  * | `relation_invalid` | 엔진 자동 | `isCarryoverRelationExcluded(관계·사망·증여일)` (:76) |
  * | `period_exceeded` | 엔진 자동 | `transferDate > 증여일 + 적용기간` (:79) |
- * | `expropriation` | **사용자 선언** | `exclusionDeclared.expropriationWithin2Years` (:82) |
+ * | `expropriation` | **echo로 구분** | `expropriationExclusionSource` — 날짜로 자동 판정 / 고시일이 없어 저장 당시 선택값. echo가 없는 옛 결과는 사용자 선언 |
  * | `one_house_exemption` | **echo로 구분** | `oneHouseExclusionSource` — 저장 당시 선언(레거시) / 엔진 자동(D-8) |
  * | `tax_comparison` | 엔진 자동 | §97의2②3호 비교 (`:539`) — 배너 대상이 아니다 |
  *
@@ -250,11 +250,15 @@ interface Props {
   detail: CarryoverTaxationDetail;
 }
 
-/** `one_house_exemption` 출처 — echo가 있으면 그것으로, 없으면(옛 결과) 둘 다 적는다. */
+/** 자동 판정과 저장 당시 선택이 갈리는 사유(②1호·②2호)의 출처 — echo가 있으면 그것으로, 없으면(옛 결과) 표의 값이다. */
 function exclusionSourceLabel(detail: CarryoverTaxationDetail): string {
   if (detail.exclusionReason === "one_house_exemption") {
     if (detail.oneHouseExclusionSource === "legacy_declaration") return "저장 당시 사용자 선언";
     if (detail.oneHouseExclusionSource === "auto") return "자동 판정";
+  }
+  if (detail.exclusionReason === "expropriation") {
+    if (detail.expropriationExclusionSource === "legacy_declaration") return "저장 당시 사용자 선택";
+    if (detail.expropriationExclusionSource === "auto") return "자동 판정";
   }
   return (detail.exclusionReason && EXCLUSION_REASON_SOURCE[detail.exclusionReason]) ?? "판정 결과";
 }
@@ -308,6 +312,9 @@ export function CarryoverComparisonCard({ detail }: Props) {
             <p className="text-amber-700 mt-0.5 dark:text-amber-300">
               저장 당시 선언 기준으로 계산했습니다 — 입력 화면에서 「자동 판정으로 전환」하면 입력한 사실로 다시 판정합니다.
             </p>
+          )}
+          {detail.expropriationExclusionSource === "legacy_declaration" && (
+            <p className="text-amber-700 mt-0.5 dark:text-amber-300">사업인정고시일이 없어 저장 당시 선택으로 판정했습니다 — 고시일을 입력하세요 · 확인 필요</p>
           )}
           <p className="text-amber-700 mt-1 dark:text-amber-400">→ 일반 양도소득세 계산 적용</p>
         </div>

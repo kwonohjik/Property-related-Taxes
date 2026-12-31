@@ -1,0 +1,29 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => { const a = await o<typeof import("@/lib/db/tax-rates")>(); return { ...a, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => a.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<typeof import("@/lib/api/rate-limit")>()), checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { writeFileSync } from "node:fs";
+import { APT, LAND, SUCC, OUT, brief, form, run, type J } from "./__probe_C4_lib";
+const S: J = { ...SUCC, redevSettlementAmount: "0", acquisitionDate: "2018-03-01" };
+const V: [string, string, J][] = [];
+// 12의2 보유 2년 경계 — 기산일별
+for (const c of ["2024-02-29", "2024-03-01", "2024-03-02"]) {
+  V.push([`승계 준공${c}`, "2026-03-01", { ...S, redevCompletionDate: c }]);
+  V.push([`토지출자 준공${c}`, "2026-03-01", { ...LAND, redevCompletionDate: c }]);
+  V.push([`토지출자+세대원건물2005 준공${c}`, "2026-03-01", { ...LAND, redevCompletionDate: c, redevHouseholdBuildingContributed: "yes", redevHouseholdBuildingAcquisitionDate: "2005-03-01", redevHouseholdBuildingResidenceMonths: "0" }]);
+  V.push([`주택출자 준공${c}`, "2026-03-01", { ...APT, redevCompletionDate: c }]);
+  V.push([`일반주택 취득${c}`, "2026-03-01", { acquisitionDate: c }]);
+}
+// 준공일 빈 값
+V.push(["승계 준공 빈값", "2026-07-01", S], ["토지출자 준공 빈값", "2026-07-01", LAND], ["주택출자 준공 빈값", "2026-07-01", APT]);
+V.push(["승계 준공 양도 뒤", "2026-07-01", { ...S, redevCompletionDate: "2026-07-02" }], ["토지출자 준공 양도 뒤", "2026-07-01", { ...LAND, redevCompletionDate: "2026-07-02" }]);
+// 구 12호 (2019.12.17~2020.6.30, 보유 10년)
+for (const [td, acq] of [["2020-06-30", "2010-06-30"], ["2020-06-30", "2010-07-01"], ["2020-06-29", "2010-07-01"], ["2020-07-01", "2005-01-01"], ["2019-12-16", "2005-01-01"], ["2019-12-17", "2005-01-01"]] as const) {
+  V.push([`일반 취득${acq}`, td, { acquisitionDate: acq }]);
+  V.push([`주택출자 종전${acq} 준공2015`, td, { ...APT, acquisitionDate: acq, redevApprovalDate: "2013-06-01", redevCompletionDate: "2015-06-01" }]);
+  V.push([`토지출자 토지${acq} 준공2015`, td, { ...LAND, acquisitionDate: acq, redevApprovalDate: "2013-06-01", redevCompletionDate: "2015-06-01" }]);
+}
+it("edges", async () => {
+  const out: string[] = [];
+  for (const [nm, td, a] of V) out.push(`## ${nm} ${td}\n   ${brief(await run(form(td, a, 1)), 170)}`);
+  writeFileSync(`${OUT}/09.txt`, out.join("\n"));
+}, 60000);

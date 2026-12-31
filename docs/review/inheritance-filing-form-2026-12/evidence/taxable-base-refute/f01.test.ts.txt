@@ -1,0 +1,32 @@
+import { describe, it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { run, SP, K1, K2 } from "./h";
+import { deriveIsHeirFromHeir, deriveBeneficiaryTypeFromHeir, deriveDoneeRelationFromHeir } from "@/lib/calc/prior-gift-donee-derive";
+import { syncPriorGiftsToHeirs } from "@/lib/calc/prior-gift-heir-sync";
+import { computeLegalShares } from "@/lib/tax-engine/inheritance-legal-share";
+
+const SIS = { id: "sis", relation: "sibling", name: "누나", birthDate: "1949-01-01" };
+const MOM = { id: "mom", relation: "lineal_ascendant", name: "모", birthDate: "1930-01-01" };
+function cardRow(h: never, giftDate: string, amt: number, tax: number) {
+  return { giftDate, giftAmount: amt, giftTaxPaid: tax, doneeId: (h as { id: string }).id, isHeir: deriveIsHeirFromHeir(h), beneficiaryType: deriveBeneficiaryTypeFromHeir(h), doneeRelation: deriveDoneeRelationFromHeir(h) };
+}
+describe("F01", () => {
+  it("형제·직계존속 카드", async () => {
+    for (const [h, heirs] of [[SIS, [SP, K1, K2, SIS]], [MOM, [SP, K1, K2, MOM]], [SIS, [SP, SIS]], [SIS, [SIS]]] as const) {
+      const row = cardRow(h as never, "2018-12-01", 3e8, 0);
+      const synced = syncPriorGiftsToHeirs([row as never], heirs as never);
+      console.log(h.name, heirs.map((x) => x.relation).join("+"), "derive isHeir", row.isHeir, row.beneficiaryType, row.doneeRelation, "sync same", synced[0] === (row as never), "shares", JSON.stringify(computeLegalShares(heirs as never).shares.map((s) => s.heirId)));
+      const a = await run(`카드 ${h.name}`, { preGiftsWithin10Years: [row] }, heirs as never);
+      const b = await run(`수동 비상속인 ${h.name}`, { preGiftsWithin10Years: [{ ...row, doneeId: undefined, manualDoneeName: h.name, isHeir: false, beneficiaryType: "legatee" }] }, heirs as never);
+      const none = await run(`증여 없음 ${h.name}`, {}, heirs as never);
+      if (a) console.log("  payer", JSON.stringify(a.r.heirAllocation?.rows?.map((x: { heirId: string; isTaxPayer?: boolean }) => [x.heirId, x.isTaxPayer]) ?? Object.keys(a.r).filter((k) => /alloc/i.test(k))));
+      if (a && b && none) console.log("  ⑱ 카드/수동/없음", a.d.values?.c18 ?? a.r.taxableEstateValue, b.r.taxableEstateValue, none.r.taxableEstateValue, "final", a.r.finalTax, b.r.finalTax, none.r.finalTax);
+    }
+    // 5년 안 증여는 어느 쪽이든 가산
+    await run("형제 카드 5년 안", { preGiftsWithin10Years: [cardRow(SIS as never, "2021-01-01", 3e8, 0)] }, [SP, K1, K2, SIS]);
+  });
+});

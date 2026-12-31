@@ -286,6 +286,7 @@ export interface TransferFormData extends ForeignRealEstateFormSlice {
     | "succeeded_right" // ⑧4호나목(⑨3호나목)
     | "presale_right"   // ⑧4호다목(⑨3호다목)
     | "right_only"      // ⑧5호(⑨4호)
+    | "temporary_two_house" // 일시적 2주택자 + 상대방 권리 1개(5519 · 1263)
     | "none";
   /** ⑧4호가목 「사업시행계획 인가일 이후 취득」 — 자기선언 */
   mergedHouseholdAcquiredAfterApproval: boolean;
@@ -351,6 +352,8 @@ export interface TransferFormData extends ForeignRealEstateFormSlice {
   provisoBusinessApprovalDate: string;
   /** §154①1호 — 임차일부터 양도일까지 세대전원 거주 개월(취득 전 임차 포함). 빈 값이면 본문 거주기간으로 판정 */
   provisoRentalLeaseResidenceMonths: string;
+  /** 1호 임차일(YYYY-MM-DD) — 위 개월의 상한 */
+  provisoRentalLeaseStartDate: string;
   provisoPreContractNoHouse: boolean;
   /**
    * §154① 단서 삭제 전 4호(임대사업자 등록) — `provisoReason === "rental_registration_4ho"`일 때만 쓴다(OH-38).

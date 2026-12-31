@@ -6,6 +6,10 @@
  */
 import { toDate } from "@/lib/api/date-coerce";
 import { isUsageChangedBalanceDateContract } from "@/lib/tax-engine/data/usage-changed-before-balance-era";
+import { isUsageChangedContractDateRuleContract } from "@/lib/tax-engine/data/usage-changed-before-balance-era";
+import { USAGE_CHANGED_BALANCE_DATE_RULE_START } from "@/lib/tax-engine/data/usage-changed-before-balance-era";
+import { TRANSFER } from "@/lib/tax-engine/legal-codes/transfer";
+import { MULTI_HOUSE } from "@/lib/tax-engine/legal-codes";
 import { judgmentSaleIsHousing, type OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
 import type { JudgmentMenu } from "./judgment-menu-flags";
 
@@ -34,14 +38,26 @@ export function buildUsageChangedPayload(form: Form) {
     : {};
 }
 
-/** 매매계약일이 양도일 현황 판정 구간인가(2022-10-21 ~ 2025-02-27) — ⑧ 경고·⑤ 시뮬레이션이 읽는다. */
-export function judgmentUsageChangedStatusRuleApplies(form: Form): boolean {
-  return (
-    judgmentUsageChangedDeclared(form) &&
-    !!form.usageChangedBeforeBalanceContractDate &&
-    isUsageChangedBalanceDateContract(toDate(form.usageChangedBeforeBalanceContractDate, "usageChangedBeforeBalanceContractDate"))
-  );
+/**
+ * 매매계약일이 양도일 현황 판정 구간인가 — ⑧ 경고·⑤ 시뮬레이션이 읽는다.
+ * 1세대1주택: 2022-10-21 ~ 2025-02-27. SR1225-08 (결정 Q-6) — 다주택 중과 판정 메뉴: 2022-10-21 이후 전부(엔진 `isUsageChangedNonHouseSaleForSurcharge`와 같은 선).
+ */
+export function judgmentUsageChangedStatusRuleApplies(form: Form, menu: JudgmentMenu = "one_house"): boolean {
+  if (!judgmentUsageChangedDeclared(form) || !form.usageChangedBeforeBalanceContractDate) return false;
+  const contract = toDate(form.usageChangedBeforeBalanceContractDate, "usageChangedBeforeBalanceContractDate");
+  return menu === "surcharge" ? contract.getTime() >= USAGE_CHANGED_BALANCE_DATE_RULE_START.getTime() : isUsageChangedBalanceDateContract(contract);
 }
+
+/**
+ * SR1225-08 — 2025.2.28. 이후 계약: 1세대1주택 비과세와 장기보유특별공제 표2는 매매계약일 현황(주택)으로, 다주택 중과는 양도일 현황으로 판정한다.
+ * 다주택 중과 판정 결과(route)와 ⑧ 안내가 쓴다.
+ */
+export const USAGE_CHANGED_SURCHARGE_NO_RULING_NOTICE =
+  `2025.2.28. 이후 계약은 1세대 1주택 비과세(${TRANSFER.ONE_HOUSE_REQUIREMENT}① 괄호)와 장기보유특별공제 표2(${TRANSFER.LONG_TERM_DEDUCTION_TABLE2_DECREE})를 매매계약일 현황으로 판정하지만, ` +
+  `다주택 중과(${MULTI_HOUSE.SURCHARGE_RATE})에는 그런 규정이 없어 양도일(잔금청산일) 현황으로 판정했습니다(기획재정부 재산세제과-1322). 정면으로 정한 해석례를 찾지 못했습니다 — 확인이 필요합니다.`;
+
+const CALCULATOR_TWO_STANDARDS_HINT =
+  "양도세 계산기 한 번으로는 두 기준을 함께 계산할 수 없습니다 — 1세대 1주택 비과세와 장기보유특별공제 표2는 매매계약일 현황으로, 다주택 중과는 양도일 현황으로 판정합니다. 확인이 필요합니다";
 
 type Issue = { field: string; message: string; severity: "error" | "warning" };
 
@@ -75,12 +91,16 @@ export function usageChangedFieldIssues(form: Form, menu: JudgmentMenu = "one_ho
       message: "매매계약일이 양도일(잔금청산일)보다 뒤입니다.",
     }];
   }
-  if (!judgmentUsageChangedStatusRuleApplies(form)) return [];
+  if (!judgmentUsageChangedStatusRuleApplies(form, menu)) return [];
   if (menu === "surcharge") {
+    // SR1225-08 — 2025.2.28. 이후 계약은 계산기에 「상업용건물·오피스텔」로 넣으면 비과세 · 표2가 빠지고 주택으로 넣으면 중과가 붙는다
+    const contractDateRule = isUsageChangedContractDateRuleContract(toDate(date, "usageChangedBeforeBalanceContractDate"));
     return [{
       field: "usageChangedBeforeBalance",
       severity: "warning",
-      message: `잔금 전 용도변경 특약(2022.10.21.~2025.2.27. 계약)이면 이 판정은 양도 대상을 주택이 아닌 건물로 보아 다주택 중과를 판정하지 않습니다 — 양도세 계산기로 넘기면 주택으로 다시 판정되니, ${CALCULATOR_INPUT_HINT}.`,
+      message: contractDateRule
+        ? `잔금 전 용도변경 특약(2022.10.21. 이후 계약)이면 이 판정은 양도 대상을 주택이 아닌 건물로 보아 다주택 중과를 판정하지 않습니다. ${CALCULATOR_TWO_STANDARDS_HINT}.`
+        : `잔금 전 용도변경 특약(2022.10.21. 이후 계약)이면 이 판정은 양도 대상을 주택이 아닌 건물로 보아 다주택 중과를 판정하지 않습니다 — 양도세 계산기로 넘기면 주택으로 다시 판정되니, ${CALCULATOR_INPUT_HINT}.`,
     }];
   }
   return [{

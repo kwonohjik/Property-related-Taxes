@@ -44,7 +44,7 @@ const exclFees = (r: GiftTaxResult) =>
 
 describe("일반 + 합산배제 — 2·3호는 일반 스트림에서 한 번만", () => {
   it("2호 800만: 결정세액 157,722,000 + 48,500,000 = 206,222,000 · 합산배제 쪽 수수료 행 없음", () => {
-    const r = calcGiftTax(input([ORD, NOM], { unlistedStockAppraisalFee: 8_000_000 }));
+    const r = calcGiftTax(input([ORD, NOM], { unlistedStockAppraisalFees: [8_000_000] }));
     expect(r.appraisalFeeDeduction).toBe(8_000_000);
     expect(exclFees(r)).toEqual([]);
     expect(r.aggregationExcludedDetail?.finalTax).toBe(48_500_000);
@@ -58,7 +58,7 @@ describe("일반 + 합산배제 — 2·3호는 일반 스트림에서 한 번만
   });
 
   it("짝: 일반 단독 2호 800만 = 157,722,000 (회귀 없음)", () => {
-    expect(calcGiftTax(input([ORD], { unlistedStockAppraisalFee: 8_000_000 })).finalTax).toBe(157_722_000);
+    expect(calcGiftTax(input([ORD], { unlistedStockAppraisalFees: [8_000_000] })).finalTax).toBe(157_722_000);
   });
 });
 
@@ -66,14 +66,14 @@ const CASH = (v: number) => ({ id: "n", category: "other", name: "일반", marke
 
 describe("일반 과세가액이 흡수하지 못한 2·3호는 합산배제로 넘긴다", () => {
   it("일반 3천만(공제 이하) + 명의신탁 3억 · 2호 800만 → 전부 넘김: 46,948,000 · 일반 공제 0", () => {
-    const r = calcGiftTax(input([CASH(30_000_000), NOM], { unlistedStockAppraisalFee: 8_000_000 }));
+    const r = calcGiftTax(input([CASH(30_000_000), NOM], { unlistedStockAppraisalFees: [8_000_000] }));
     expect(r.appraisalFeeDeduction ?? 0).toBe(0);
     expect(exclFees(r)).toEqual([-8_000_000]);
     expect(r.finalTax).toBe(46_948_000);
   });
 
   it("일반 5,400만 + 명의신탁 3억 · 2호 800만 → 일반 3,500,001 흡수(과세표준 499,999 → 0) · 넘김 4,499,999: 47,627,000", () => {
-    const r = calcGiftTax(input([CASH(54_000_000), NOM], { unlistedStockAppraisalFee: 8_000_000 }));
+    const r = calcGiftTax(input([CASH(54_000_000), NOM], { unlistedStockAppraisalFees: [8_000_000] }));
     expect(r.appraisalFeeDeduction).toBe(3_500_001);
     expect(exclFees(r)).toEqual([-4_499_999]);
     expect(r.aggregationExcludedDetail?.finalTax).toBe(47_627_000);
@@ -81,14 +81,14 @@ describe("일반 과세가액이 흡수하지 못한 2·3호는 합산배제로 
   });
 
   it("과세최저한(50만) — 일반 5,030만(공제 후 30만, 어차피 과세표준 0) + 명의신탁 3억 · 2호 800만 → 전부 넘김 46,948,000", () => {
-    const r = calcGiftTax(input([CASH(50_300_000), NOM], { unlistedStockAppraisalFee: 8_000_000 }));
+    const r = calcGiftTax(input([CASH(50_300_000), NOM], { unlistedStockAppraisalFees: [8_000_000] }));
     expect(r.appraisalFeeDeduction ?? 0).toBe(0);
     expect(exclFees(r)).toEqual([-8_000_000]);
     expect(r.finalTax).toBe(46_948_000);
   });
 
   it("과세최저한 경계 — 일반 5,100만(공제 후 100만): 일반은 500,001원만 흡수(과세표준 499,999 → 0), 7,499,999원 넘김", () => {
-    const r = calcGiftTax(input([CASH(51_000_000), NOM], { unlistedStockAppraisalFee: 8_000_000 }));
+    const r = calcGiftTax(input([CASH(51_000_000), NOM], { unlistedStockAppraisalFees: [8_000_000] }));
     expect(r.appraisalFeeDeduction).toBe(500_001);
     expect(exclFees(r)).toEqual([-7_499_999]);
   });
@@ -96,13 +96,13 @@ describe("일반 과세가액이 흡수하지 못한 2·3호는 합산배제로 
   it("1호는 넘기지 않고 흡수 여력에서 먼저 뺀다 — 일반 5,400만(감정가) · 1호 300만 + 2호 800만 + 명의신탁 3억", () => {
     // 공제 후 400만 − 1호 300만 = 100만 → 2호는 100만 − 50만 + 1 = 500,001원 흡수 → 일반 합계 3,500,001 · 넘김 7,499,999
     const APPR = { ...CASH(54_000_000), valuationMethod: "appraisal", appraisalValue: 54_000_000 };
-    const r = calcGiftTax(input([APPR, NOM], { realEstateAppraisalFee: 3_000_000, unlistedStockAppraisalFee: 8_000_000 }));
+    const r = calcGiftTax(input([APPR, NOM], { realEstateAppraisalFee: 3_000_000, unlistedStockAppraisalFees: [8_000_000] }));
     expect(r.appraisalFeeDeduction).toBe(3_500_001);
     expect(exclFees(r)).toEqual([-7_499_999]);
   });
 
   it("짝: 합산배제가 없으면 넘기지 않는다 — 일반 3천만 단독 · 2호 800만 → 공제 표시 800만 · 넘김 행 없음", () => {
-    const r = calcGiftTax(input([CASH(30_000_000)], { unlistedStockAppraisalFee: 8_000_000 }));
+    const r = calcGiftTax(input([CASH(30_000_000)], { unlistedStockAppraisalFees: [8_000_000] }));
     expect(r.appraisalFeeDeduction).toBe(8_000_000);
     expect(r.appraisalFeeDetail?.breakdown.some((b) => b.label.includes("합산배제"))).toBe(false);
     expect(r.finalTax).toBe(0);
@@ -117,7 +117,7 @@ describe("일반 과세가액이 흡수하지 못한 2·3호는 합산배제로 
 
 describe("합산배제만 — 2·3호는 합산배제 스트림이 공제", () => {
   it("명의신탁 3억 · 2호 800만 = 46,948,000 · 일반 스트림 수수료 0", () => {
-    const r = calcGiftTax(input([NOM], { unlistedStockAppraisalFee: 8_000_000 }));
+    const r = calcGiftTax(input([NOM], { unlistedStockAppraisalFees: [8_000_000] }));
     expect(exclFees(r)).toEqual([-8_000_000]);
     expect(r.appraisalFeeDeduction ?? 0).toBe(0);
     expect(r.finalTax).toBe(46_948_000);
@@ -127,7 +127,7 @@ describe("합산배제만 — 2·3호는 합산배제 스트림이 공제", () =
 describe("일반 스트림에 이번 증여재산이 없으면 사전증여 합산액이 있어도 합산배제가 맡는다", () => {
   it("명의신탁 3억 + 같은 증여자 사전증여 2억(일반 스트림 합산) · 2호 800만 → 46,948,000 · 일반 공제 0", () => {
     const inp = {
-      ...input([NOM], { unlistedStockAppraisalFee: 8_000_000 }),
+      ...input([NOM], { unlistedStockAppraisalFees: [8_000_000] }),
       priorGiftsWithin10Years: [{
         giftDate: "2022-01-01", donor: "father", isHeir: true,
         giftAmount: 200_000_000, giftTaxBase: 150_000_000, giftTaxPaid: 20_000_000, computedTax: 20_000_000,
@@ -143,7 +143,7 @@ describe("일반 스트림에 이번 증여재산이 없으면 사전증여 합�
 describe("가산세·분납용 명의신탁 몫 분리도 같은 배분 (splitAggregationExcludedTaxes)", () => {
   it("합산배제만(명의신탁 3억 + 일반 합산배제 1억) · 2호 800만 → 명의신탁 몫 = 명의신탁 단독 2호 공제 46,948,000", () => {
     const OTHER = { id: "g", category: "other", name: "합산배제", marketValue: 100_000_000, isAggregationExcludedGift: true, aggregationExcludedClass: "general" };
-    const inp = input([NOM, OTHER], { unlistedStockAppraisalFee: 8_000_000 });
+    const inp = input([NOM, OTHER], { unlistedStockAppraisalFees: [8_000_000] });
     const items = inp.giftItems;
     const stream = calcAggregationExcludedStream(items, inp, DEFAULT_INHERITANCE_GIFT_BRACKETS, false, "all");
     const split = splitAggregationExcludedTaxes(items, stream, inp, DEFAULT_INHERITANCE_GIFT_BRACKETS, false, "all");
@@ -177,7 +177,7 @@ describe("조특법 특례 2-스트림 경로(gift-tax-two-stream.ts)도 같은 
 
   it("2호 800만: 일반 스트림만 공제 · 합산배제 48,500,000 그대로", () => {
     const without = calcGiftTax(form());
-    const r = calcGiftTax(form({ unlistedStockAppraisalFee: 8_000_000 }));
+    const r = calcGiftTax(form({ unlistedStockAppraisalFees: [8_000_000] }));
     expect(r.appraisalFeeDeduction).toBe(8_000_000);
     expect(exclFees(r)).toEqual([]);
     expect(r.aggregationExcludedDetail?.finalTax).toBe(48_500_000);

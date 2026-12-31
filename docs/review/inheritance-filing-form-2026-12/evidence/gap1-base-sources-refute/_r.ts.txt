@@ -1,0 +1,29 @@
+import { NextRequest } from "next/server";
+import { POST } from "@/app/api/calc/inheritance/route";
+import { buildFilingForm9Data } from "@/lib/calc/filing-form-9-data";
+import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
+import { inheritanceResidualWarnings } from "@/lib/calc/inheritance-result-warnings";
+/* eslint-disable @typescript-eslint/no-explicit-any */
+export const W = { id: "w", relation: "spouse", name: "처", birthDate: "1955-04-04", gender: "female" };
+export const A = { id: "a", relation: "child", name: "장남", birthDate: "1980-05-05" };
+export const B = { id: "b", relation: "child", name: "차녀", birthDate: "1983-06-06" };
+export const GC = (o: any = {}) => ({ id: "gc", relation: "legatee", name: "손녀", birthDate: "2000-02-02", isGenerationSkipBeneficiary: true, ...o });
+export const asset = (id: string, category: string, amt: number, alloc?: Record<string, number>, extra: any = {}) => ({ id, category, name: id, marketValue: amt, ...(alloc ? { heirAllocations: Object.entries(alloc).map(([heirId, amount]) => ({ heirId, amount })) } : {}), ...extra });
+export const gift = (doneeId: string, giftDate: string, giftAmount: number, giftTaxPaid: number, o: any = {}) => ({ giftDate, giftAmount, giftTaxPaid, doneeId, isHeir: true, beneficiaryType: "heir", doneeRelation: "lineal_descendant", ...o });
+export async function go(label: string, heirs: any[], over: any) {
+  const gifts = over.preGiftsWithin10Years ?? [];
+  const body: any = { decedentType: "resident", deathDate: "2025-11-10", estateItems: [], preGiftsWithin10Years: gifts, heirs, funeralExpense: 0, funeralIncludesBongan: false, debts: 0, deductionInput: { heirs }, creditInput: { isFiledOnTime: true, priorGifts: gifts }, ...over };
+  let fe8: unknown; try { fe8 = validateInheritanceTaxInput(body as never); } catch (e) { fe8 = "throw:" + String(e).slice(0, 200); }
+  const res = await POST(new NextRequest("http://localhost/api/calc/inheritance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
+  const json: any = await res.json();
+  if (res.status !== 200) { console.log(`[${label}] ⑧=${JSON.stringify(fe8) ?? "통과"} HTTP ${res.status} ${JSON.stringify(json).slice(0, 600)}`); return null; }
+  const r = json.result; const d = buildFilingForm9Data(r, heirs as never, body.deathDate); const v = d.values as Record<string, number>;
+  const per = r.heirAllocationResult?.perHeir ?? {};
+  const eq = { "㉑=⑱−⑲−⑳": v["㉑"] === Math.max(0, v["⑱"] - v["⑲"] - (v["⑳"] ?? 0)), "㉕=㉓+㉔": v["㉕"] === v["㉓"] + v["㉔"], "㉕−㉘=finalTax": v["㉕"] - v["㉘"] === r.finalTax };
+  console.log(`[${label}] ⑧=${fe8 == null ? "통과" : JSON.stringify(fe8)} HTTP 200\n  ` + ["⑱", "⑲", "㉑", "㉒", "㉓", "㉔", "㉕", "㉘", "㉚", "㉞", "㊲", "㊶"].map((k) => `${k}=${typeof v[k] === "number" ? v[k].toLocaleString() : v[k]}`).join(" ") +
+    `\n  등식=${JSON.stringify(eq)} ①=${d.declarant?.name}/⑤=${d.declarant?.relationLabel} fallback=${r.heirAllocationResult?.usedLegalShareFallback}` +
+    `\n  배부=${heirs.map((h: any) => `${h.name}:납세${per[h.id]?.isTaxPayer}/세액${per[h.id]?.finalTax?.toLocaleString()}`).join(", ")}` +
+    (r.generationSkipDetail ? `\n  §27=${JSON.stringify(r.generationSkipDetail).slice(0, 500)}` : "") +
+    `\n  주의=${JSON.stringify(inheritanceResidualWarnings(r))} 엔진warnings=${JSON.stringify((r.warnings ?? []).filter((w: string) => /국내|국외|비거주|보험|합산배제|수유자|세대생략|법정상속/.test(w)))}`);
+  return { r, v, d };
+}

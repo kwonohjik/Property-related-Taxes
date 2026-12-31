@@ -25,6 +25,7 @@ import { priorFamilyBusinessYearsHint } from "@/lib/calc/special-treatment-era-r
 import { priorStartupNewHiresApplies } from "@/lib/calc/special-treatment-era-rule";
 import { priorStartupNewHiresHint } from "@/lib/calc/special-treatment-era-rule";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
+import { priorGiftTaxFieldValue } from "@/components/calc/prior-gift/meta";
 
 export type PriorGiftSpecialTypeOption = "none" | "startup" | "family_business";
 
@@ -124,13 +125,13 @@ export function GiftRowSpecialTypeCard({
               ? (gift.priorSpecialTaxPaid && gift.priorSpecialTaxPaid > 0
                   ? String(gift.priorSpecialTaxPaid)
                   : "")
-              : (displayGiftTaxPaid > 0 ? String(displayGiftTaxPaid) : "")
+              : priorGiftTaxFieldValue(gift, displayGiftTaxPaid)
           }
           onChange={onSpecialTaxChange}
           hint={
             showGiftPhaseA
               ? `과거 특례분을 합산할 때 그 회차에 낸 특례 증여세 — 합산한 특례 산출세액에서 뺍니다(${GIFT.PRIOR_TAX_CREDIT} 납부세액공제 — ${GIFT.PRIOR_TAX_CREDIT_LIMIT_FORMULA} 한도 안, 음수면 0).`
-              : `${specialCreditCitation(deathDate)} — 증여 당시 납부한 창업자금·가업승계 증여세액 (안분 없이 상속세 산출세액에서 직접 전액 공제, 초과환급 없음). 기납부 증여세 란에서 입력한 값과 동일합니다.`
+              : `${specialCreditCitation(deathDate)} — 증여 당시의 창업자금·가업승계 증여세 산출세액 (안분 없이 남은 상속세 산출세액까지 공제, 초과환급 없음). 기납부 증여세 란에서 입력한 값과 동일합니다.`
           }
         />
       )}

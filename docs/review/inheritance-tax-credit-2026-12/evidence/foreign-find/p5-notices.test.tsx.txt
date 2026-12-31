@@ -1,0 +1,36 @@
+/** @vitest-environment jsdom — probe: 영리법인 면제+§29 초과 시 고지 · PDF 단계 문구 · 할증 경계 (리뷰 전용) */
+import { describe, it, expect } from "vitest";
+import { calcInheritanceTax } from "@/lib/tax-engine/inheritance-tax";
+import { buildSummaryTable } from "@/lib/calc/heir-allocation-summary";
+import { buildAllocationNotices } from "@/lib/calc/heir-allocation-notices";
+import { buildFilingForm9Data } from "@/lib/calc/filing-form-9-data";
+import type { InheritanceTaxInput, Heir } from "@/lib/tax-engine/types/inheritance-gift.types";
+const f = (n: number | undefined) => (n ?? 0).toLocaleString("ko-KR");
+const C1 = { id: "c", relation: "child", name: "자녀", birthDate: "1980-01-01", isHeir: true } as Heir;
+const K = { id: "k", relation: "corporate", name: "법인", isForProfit: true } as unknown as Heir;
+const G = { id: "g", relation: "legatee", name: "손자", birthDate: "1998-01-01", isHeir: false, isGenerationSkipBeneficiary: true } as unknown as Heir;
+const run = (heirs: Heir[], items: unknown[], credit: object, gifts: unknown[] = []) => calcInheritanceTax({ decedentType: "resident", deathDate: "2026-03-10", funeralExpense: 0, funeralIncludesBongan: false, debts: 0, estateItems: items, preGiftsWithin10Years: gifts, heirs, deductionInput: { heirs }, creditInput: { priorGifts: gifts, isFiledOnTime: true, ...credit } } as unknown as InheritanceTaxInput);
+describe("p5", () => {
+  it("영리법인 유증 + §29", () => {
+    const r = run([C1, K], [
+      { id: "a", category: "cash", name: "예금", marketValue: 2e9, heirAllocations: [{ heirId: "c", amount: 2e9 }] },
+      { id: "b", category: "cash", name: "해외예금", marketValue: 2e9, heirAllocations: [{ heirId: "k", amount: 2e9 }] }],
+      { foreignTaxPaid: 8e8, foreignInheritanceTaxBase: 2e9 });
+    const v = buildFilingForm9Data(r, [C1, K], "2026-03-10").values!;
+    console.log("산출", f(r.computedTax), "면제", f(r.corporateExemption?.amount), "§29", f(r.creditDetail.foreignTaxCredit), "결정", f(r.finalTax), "㉕", f(v["㉕"]), "㉘", f(v["㉘"]));
+    buildAllocationNotices(buildSummaryTable(r, [C1, K]), r.finalTax).forEach((n) => console.log("  고지", n.key, "|", n.text));
+  });
+  it("할증 — §28 공제 뒤 한도 안(비율 ≤ 1)에서도 잠식", () => {
+    const items = [
+      { id: "a", category: "real_estate_land", name: "토지", marketValue: 3e9, heirAllocations: [{ heirId: "c", amount: 3e9 }] },
+      { id: "b", category: "cash", name: "현금", marketValue: 1e9, heirAllocations: [{ heirId: "g", amount: 1e9 }] }];
+    const gifts = [{ giftDate: "2022-01-01", isHeir: true, doneeId: "c", beneficiaryType: "heir", giftAmount: 5e8, giftTaxPaid: 8e7 }];
+    for (const fb of [2.5e9, 3.8e9, 3.995e9]) {
+      const r = run([C1, G], items, { foreignTaxPaid: 2e9, foreignInheritanceTaxBase: fb }, gifts);
+      const c = r.creditDetail;
+      const capped = Math.min(c.foreignCreditDetail!.creditLimit, 2e9, r.computedTax - c.giftTaxCredit);
+      console.log("외국과표", f(fb), "과표", f(r.taxBase), "산출", f(r.computedTax), "할증", f(r.generationSkipSurcharge), "§28", f(c.giftTaxCredit), "한도", f(c.foreignCreditDetail!.creditLimit), "§29 실제", f(c.foreignTaxCredit), "산출−§28 상한이면", f(capped), "결정", f(r.finalTax));
+    }
+  });
+  it("비거주자 외국세액 시기별", () => { expect(1).toBe(1); });
+});

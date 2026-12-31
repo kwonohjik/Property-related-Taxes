@@ -35,6 +35,7 @@ async function seedJudgment(page: Page, houses: Record<string, unknown>[]) {
     houses,
     provisoReason: "rental_5yr_residence",
     provisoRentalLeaseResidenceMonths: "60",
+    provisoRentalLeaseStartDate: "2010-01-01",
   });
 }
 

@@ -14,6 +14,7 @@
 import { CURRENT_LAW_REVISION_LEVEL } from "@/lib/tax-engine/data/amendment-2027-notice";
 import { rentalPhrpPriceFieldErrors } from "@/lib/api/rental-phrp-price-guard";
 import { rentalResidenceNoRosterFieldErrors } from "@/lib/api/rental-residence-roster-guard";
+import { rentalTypeRequiredFieldErrors } from "@/lib/api/rental-type-required-guard";
 import { NextRequest, NextResponse } from "next/server";
 import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
 import { rateDateKey, type RatesByTransferDate } from "@/lib/tax-engine/transfer-tax-item-rates";
@@ -42,6 +43,7 @@ import { attachGbCarryoverUnits } from "../bundled-gb-carryover-units";
 import { attachGbDonorBuiltEchoes } from "../bundled-gb-carryover-units";
 import { calculateTransferTax } from "@/lib/tax-engine/transfer-tax";
 import { resolveUnpaidTax } from "@/lib/tax-engine/transfer-tax-unpaid-tax";
+import { withPaidTaxKept } from "@/lib/tax-engine/transfer-tax-unpaid-tax";
 import { assumeSurchargeRelief, hasUnansweredSurchargeRelief, withSurchargeReliefReference } from "@/lib/tax-engine/transfer-surcharge-relief";
 import { ratesForTransferDate } from "@/lib/tax-engine/transfer-tax-item-rates";
 import { anySameDayRightChangesConclusion, SAME_DAY_RIGHT_NOTICE } from "@/lib/tax-engine/one-house/same-day-right";
@@ -112,6 +114,14 @@ export async function POST(request: NextRequest) {
     if (phrpPriceErrors) {
       return NextResponse.json(
         { error: { code: TaxErrorCode.INVALID_INPUT, message: "입력값이 올바르지 않습니다", fieldErrors: phrpPriceErrors } },
+        { status: 400 },
+      );
+    }
+    // SR1225-12 — 장기임대 선언 행의 유형 필수(단건 route와 같은 가드 · 자산마다)
+    const rentalTypeErrors = rentalTypeRequiredFieldErrors(p.houses, p.transferDate, `properties.${i}.houses`);
+    if (rentalTypeErrors) {
+      return NextResponse.json(
+        { error: { code: TaxErrorCode.INVALID_INPUT, message: "입력값이 올바르지 않습니다", fieldErrors: rentalTypeErrors } },
         { status: 400 },
       );
     }
@@ -224,10 +234,12 @@ export async function POST(request: NextRequest) {
     // 일반건물 부담부증여 × 이월과세(§97의2) — 카드 세트 A·B를 집계 외부 비교 단위로 등록한다(함께 부담부증여 묶음·단건 지분 경로와 같은 함수).
     //   연간 합산은 확정신고 1건이라 ②3호 비교가 그 해 전체 결정세액으로 한다 — 다른 자산의 이월과세(단건 엔진 단위)와 한 번의 순차 고정점.
     const gbCarryoverUnits = toGbCarryoverUnits(gbExpansion.carryoverDrafts, gbExpansion.properties, (c) => c);
+    const hasPenalty = engineInput.properties.some((p) => p.filingPenaltyDetails || p.delayedPaymentDetails);
     // 자산별 가산세 2-pass — 자산별 단건 엔진 호출 시 결정세액을 사전 계산해 주입.
     // 1차: 가산세 미주입 상태로 자산별 결정세액 산출.
-    const computeFiling = (filing: AggregateTransferInput) => {
-      const { result: baseResult, chosen } = calculateTransferTaxAggregateWithUnits(filing, rates, ratesByTransferDate, gbCarryoverUnits);
+    const computeFiling = (filing: AggregateTransferInput, units: typeof gbCarryoverUnits) => {
+      // 가산세가 있으면 병기 비교는 아래에서 가산세까지 바꾼 신고 전체로 한 번만 한다.
+      const { result: baseResult, chosen } = calculateTransferTaxAggregateWithUnits(filing, rates, ratesByTransferDate, units, !hasPenalty);
       // 가산세 기준(예정신고 세액)도 이 신고가 채택한 감면으로 계산한다(조특법 §127⑦).
       const preliminaryInputs = filing.properties.map((p, i) => copyReductionChoice(p, chosen[i])) as unknown as TransferTaxInput[];
 
@@ -252,17 +264,18 @@ export async function POST(request: NextRequest) {
         // 일반건물 1건 = 예정신고 1건 — 카드 묶음을 한 번에 계산한다(`multi-gb-expansion.ts`).
         // 이월과세 × 채무 인수분 자산은 카드 1장짜리 신고 단위 집계로(단건 `carryover-debt-route.ts`와 같은 계산 · 단건 엔진은 채무 키에서 멈춘다).
         [
-          ...gbPreliminaryUnits(gbExpansion.cardUnits, data.taxYear, rates, ratesByTransferDate, gbCarryoverUnits),
+          ...gbPreliminaryUnits(gbExpansion.cardUnits, data.taxYear, rates, ratesByTransferDate, units),
           // 일반건물 카드(채무가 파트 카드에 실린다)는 위 물건 단위가 이미 계산한다 — 카드 하나만 따로 세면 그 물건의 신고가 쪼개진다.
           ...carryoverDebtPreliminaryUnits(preliminaryInputs, data.taxYear, rates, ratesByTransferDate, new Set(gbExpansion.cardUnits.flat())),
         ],
       );
 
       // 자산별 결정세액·미납세액 주입 후 2차 계산 (가산세 자산별 합산 반영).
+      const filingTaxes = filing.properties.map((_, idx) => preliminary.get(idx)?.determinedTax ?? baseResult.properties[idx]?.determinedTax ?? 0);
       const enrichedProperties = filing.properties.map((p, idx) => {
         const pre = preliminary.get(idx);
         const breakdown = baseResult.properties[idx];
-        const determinedTax = pre?.determinedTax ?? breakdown?.determinedTax ?? 0;
+        const determinedTax = filingTaxes[idx];
         const reductionAmount = pre?.reductionAmount ?? breakdown?.reductionAmount ?? 0;
         const enriched: TransferTaxItemInput = { ...p };
         if (p.filingPenaltyDetails) {
@@ -286,21 +299,27 @@ export async function POST(request: NextRequest) {
 
       const finalInput: AggregateTransferInput = { ...filing, properties: enrichedProperties };
       // A 카드도 같은 자리 B 카드의 가산세 입력(첫 카드에만 · 예정신고 세액 주입 뒤)을 받는다 — 채택 시나리오와 무관하게 같은 가산세 입력으로 비교한다.
-      const finalUnits = gbCarryoverUnits.map((u) => ({
+      const finalUnits = units.map((u) => ({
         ...u,
         cardsA: u.cardsA.map((c, i) => {
           const b = enrichedProperties[u.start + i];
           return { ...c, filingPenaltyDetails: b.filingPenaltyDetails, delayedPaymentDetails: b.delayedPaymentDetails };
         }),
       }));
-      return { finalInput, finalUnits, calc: calculateTransferTaxAggregateWithUnits(finalInput, rates, ratesByTransferDate, finalUnits) };
+      return { finalInput, finalUnits, filingTaxes, calc: calculateTransferTaxAggregateWithUnits(finalInput, rates, ratesByTransferDate, finalUnits, !hasPenalty) };
     };
-    const { finalInput, finalUnits, calc } = computeFiling(engineInput);
-    // 완화 대상인지 모르는 중과 주택의 병기 세액(§104⑧) — 자산별 가산세 기준(예정신고 세액)도 «완화 대상»으로 다시 구한다.
-    const hasPenalty = engineInput.properties.some((p) => p.filingPenaltyDetails || p.delayedPaymentDetails);
+    const { finalInput, finalUnits, filingTaxes, calc } = computeFiling(engineInput, gbCarryoverUnits);
+    // 완화 대상인지 모르는 중과 주택의 병기 세액(§104⑧) — 자산별 가산세 기준(예정신고 세액)도 «완화 대상»으로 다시 구한다(이미 낸 세액은 그대로).
+    // 답한 자산도 낸 세액을 고정한다 — 앞서 양도한 주택의 완화로 감면 한도(조특법 §133)가 풀리면 그 자산의 예정신고 세액이 달라진다.
     if (hasPenalty && hasUnansweredSurchargeRelief(calc.result)) {
-      const alt = computeFiling({ ...engineInput, properties: engineInput.properties.map(assumeSurchargeRelief) }).calc.result;
-      calc.result = withSurchargeReliefReference(calc.result, alt);
+      const assumed = engineInput.properties.map((p, idx) => {
+        const relieved = assumeSurchargeRelief(p);
+        return withPaidTaxKept(relieved, filingTaxes[idx], relieved === p);
+      });
+      // 이월과세 비교의 A 카드도 같은 가정으로 바꾼다 — 채택된 카드의 감면이 병기에 쓰인다.
+      const assumedUnits = gbCarryoverUnits.map((u) => ({ ...u, cardsA: u.cardsA.map(assumeSurchargeRelief) }));
+      const alt = computeFiling({ ...engineInput, properties: assumed }, assumedUnits).calc.result;
+      calc.result = withSurchargeReliefReference(calc.result, alt, [...engineInput.properties, ...gbCarryoverUnits.flatMap((u) => u.cardsA)]); // SR1225-121
     }
     const result = calc.result;
     // 양도일과 같은 날 취득한 권리를 보유로 세면 어느 자산의 결론이 달라질 때만 확인 필요를 싣는다(코드 리뷰 결정 #1) — 단건과 같은 고지.

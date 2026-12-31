@@ -1,0 +1,78 @@
+/** @vitest-environment jsdom — probe: 화면 전체 경로(폼 → ⑧ → ④ → Route → 결과) §29 도달·고지 (리뷰 전용) */
+import "fake-indexeddb/auto";
+import { describe, it, expect, vi, afterEach } from "vitest";
+import { render, screen, fireEvent, waitFor, cleanup } from "@testing-library/react";
+import { NextRequest } from "next/server";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+vi.mock("@/lib/pdf/generate-result-pdf", () => ({ generateResultPdf: vi.fn(async () => {}) }));
+vi.mock("next/dynamic", () => ({ default: () => () => null }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: () => {}, replace: () => {}, back: () => {} }),
+  usePathname: () => "/", useSearchParams: () => new URLSearchParams(),
+}));
+import { InheritanceTaxForm } from "@/components/calc/InheritanceTaxForm";
+import { POST } from "@/app/api/calc/inheritance/route";
+import { INITIAL_FORM } from "@/components/calc/inheritance/shared";
+afterEach(cleanup);
+
+const CH = { id: "c", relation: "child", name: "자녀", birthDate: "1980-01-01", isHeir: true };
+const G = { id: "g", relation: "legatee", name: "손자", birthDate: "1998-01-01", isHeir: false, isGenerationSkipBeneficiary: true };
+const base = {
+  ...INITIAL_FORM, decedentName: "갑", deathDate: "2026-03-10", heirs: [CH],
+  estateItems: [{ id: "a", category: "real_estate_land", name: "토지", marketValue: 2_000_000_000 }],
+};
+async function go(tag: string, x: Record<string, unknown>) {
+  let cap: { body?: any; json?: any; status?: number } = {};
+  vi.stubGlobal("fetch", vi.fn(async (u: string, init: any) => {
+    if (!String(u).includes("/api/calc/inheritance")) return { ok: false, status: 404, json: async () => ({}) } as any;
+    const res = await POST(new NextRequest("http://localhost/api/calc/inheritance", { method: "POST", headers: { "Content-Type": "application/json" }, body: init.body }));
+    cap = { body: JSON.parse(init.body), status: res.status, json: await res.json() };
+    return { ok: res.ok, status: res.status, json: async () => cap.json } as any;
+  }));
+  Element.prototype.scrollIntoView = (() => {}) as any;
+  (window as any).scrollTo = () => {};
+  sessionStorage.setItem("inheritanceTaxResumeInput", JSON.stringify({ ...base, ...x }));
+  render(<InheritanceTaxForm />);
+  fireEvent.click(screen.getByRole("button", { name: /^공제·세액공제 단계로 이동/ }));
+  await waitFor(() => screen.getByTestId("inheritance-review-summary"));
+  const step4 = document.body.textContent ?? "";
+  const review = screen.getByTestId("inheritance-review-summary").textContent ?? "";
+  const i = step4.indexOf("해외 소재 상속재산에");
+  console.log(`\n[${tag}] 입력칸: ${i >= 0 ? step4.slice(i, i + 420) : "없음"}`);
+  console.log(`[${tag}] 거주자 언급(§29 블록 ±): ${/거주자의 사망|거주자만|비거주자.*외국납부|외국납부.*비거주자/.test(step4)}`);
+  console.log(`[${tag}] 입력 요약: ${review.slice(review.indexOf("세액공제") - 5, review.indexOf("세액공제") + 90)}`);
+  fireEvent.click(screen.getByRole("button", { name: "계산하기" }));
+  await waitFor(() => { if (!screen.queryByTestId("inheritance-step-error") && screen.queryByTestId("inheritance-review-summary")) throw new Error("wait"); }, { timeout: 15000 });
+  const err = screen.queryByTestId("inheritance-step-error")?.textContent ?? null;
+  const t = document.body.textContent ?? "";
+  const k = t.indexOf("세액공제 내역");
+  console.log(`[${tag}] err=${err} status=${cap.status} sent=${JSON.stringify({ t: cap.body?.decedentType, f: cap.body?.creditInput?.foreignTaxPaid, b: cap.body?.creditInput?.foreignInheritanceTaxBase })} §29=${cap.json?.result?.creditDetail?.foreignTaxCredit} §28=${cap.json?.result?.creditDetail?.giftTaxCredit} 결정=${cap.json?.result?.finalTax} warnings=${JSON.stringify(cap.json?.result?.warnings)}`);
+  console.log(`[${tag}] 세액공제 카드: ${k >= 0 ? t.slice(k, k + 700) : "카드 없음"}`);
+  console.log(`[${tag}] 결과 화면 「외국납부」 등장 횟수: ${(t.match(/외국납부/g) ?? []).length} · 「과세표준을 입력」류: ${/국외 상속재산 과세표준.{0,20}(입력|비어)/.test(t)}`);
+  cleanup();
+  return cap;
+}
+describe("form", () => {
+  it("비거주자", async () => { await go("NR", { decedentType: "non_resident", foreignTaxPaid: "300,000,000", foreignInheritanceTaxBase: "1,000,000,000" }); expect(1).toBe(1); }, 60000);
+  it("외국세만 · 기한내", async () => { await go("ONLY-ontime", { foreignTaxPaid: "300,000,000" }); }, 60000);
+  it("외국세만 · 무신고", async () => { await go("ONLY-unfiled", { foreignTaxPaid: "300,000,000", isFiledOnTime: false, isUnfiled: true }); }, 60000);
+  it("비율>1 · §28 없음", async () => { await go("RATIO", { foreignTaxPaid: "800,000,000", foreignInheritanceTaxBase: "2,000,000,000" }); }, 60000);
+  it("비율>1 · 할증", async () => {
+    await go("RATIO-SKIP", { heirs: [CH, G], foreignTaxPaid: "2,000,000,000", foreignInheritanceTaxBase: "4,000,000,000",
+      estateItems: [
+        { id: "a", category: "real_estate_land", name: "토지", marketValue: 3_000_000_000, heirAllocations: [{ heirId: "c", amount: 3_000_000_000 }] },
+        { id: "b", category: "cash", name: "현금", marketValue: 1_000_000_000, heirAllocations: [{ heirId: "g", amount: 1_000_000_000 }] },
+      ] });
+  }, 60000);
+  it("외국 입력 없음 · §28 > 산출", async () => {
+    await go("NEG", {
+      estateItems: [{ id: "a", category: "real_estate_land", name: "토지", appraisedValue: 450_000_000, valuationMethod: "appraisal" }],
+      appraisalRealEstateFee: "5,000,000",
+      priorGifts: [{ giftDate: "2022-01-01", isHeir: true, doneeId: "c", beneficiaryType: "heir", donor: "father", giftAmount: 1_000_000_000, giftTaxPaid: 225_000_000 }],
+    });
+  }, 60000);
+});

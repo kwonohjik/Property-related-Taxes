@@ -12,9 +12,10 @@
  *    (`setIncomeAndBasicDeductionItems`)로 이동 (793줄 → 800줄 정책 분리, 2026-11-08 · 동작 변경 없음).
  */
 
+import { redevLabelContext } from "./DetailedStatementRedevOverrides";
 import { redevInverseTransferPrice } from "@/lib/tax-engine/burdened-gift-totals";
 import { relatedPartyPriceViews } from "@/lib/tax-engine/related-party-price-display";
-import { relatedPartySaleDisplayPrice } from "@/lib/tax-engine/related-party-price-display";
+import { buyerPaidTaxBasis, buyerPaidTaxFormula, saleDisplayPrice } from "@/lib/tax-engine/transfer-buyer-paid-tax-display";
 import { multiFormAssetOf } from "./multi-result-groups";
 import type { ReactNode } from "react";
 import { parseAmount } from "@/components/calc/inputs/CurrencyInput";
@@ -117,6 +118,7 @@ import { nontaxableIncomeLabel } from "@/lib/tax-engine/transfer-tax/rental-hous
 import { filingExemptGainOf } from "./DetailedStatementRhPartialFormulas";
 import { filingTaxableGainOf } from "./DetailedStatementRhPartialFormulas";
 import { companionRightStatementText } from "./companion-right-exemption-facts";
+import { spouseResidenceOf } from "./spouse-residence-display";
 export { findStepByLabel, buildPerAssetWithFormula };
 
 
@@ -149,8 +151,8 @@ export function buildStatementItems(
     // 신고서 표와 같은 규칙 — 폼 계약금액은 100% 기준이라 지분 단건은 지분분으로 표시한다
     // 특수관계인 가격 조정(소득세법 §96③)이 적용됐으면 조정 후 양도가액 — 신고서 표와 같은 leaf
     transferPriceOverride ??
-      relatedPartySaleDisplayPrice(
-        result.relatedPartyPriceAdjustment,
+      saleDisplayPrice(
+        result,
         applyRatio(parseAmount(formData?.contractTotalPrice), ownershipRatioOfAsset(asset ?? formData?.assets[0])),
       ),
     formData?.transferDate ?? "",
@@ -214,7 +216,9 @@ export function buildStatementItems(
     ? bgMixed.transferPrice
     : redevInverseTransferPrice(result, receiveOnly.transferPrice);
 
-  const residenceMs = residenceMonthsOfAsset(primary, transferDate);
+  // 배우자 이월과세를 적용했으면 증여 전 거주를 더한 값(엔진 echo) — 공제율과 같은 거주기간을 적는다.
+  const spouseResidence = spouseResidenceOf(result);
+  const residenceMs = spouseResidence?.months ?? residenceMonthsOfAsset(primary, transferDate);
   // ── 1단계: 일자·기간 (DetailedStatementDateItems.ts) ─────────────
   setDateAndResidenceItems(items, {
     preDeemed: isAggregate ? undefined : result.preDeemedPurchaseDetail,
@@ -224,6 +228,7 @@ export function buildStatementItems(
     primary,
     transferDate,
     residenceMs,
+    priorResidenceMonths: spouseResidence?.priorMonths,
     acquisitionDateLabel,
     acquisitionDateOverride,
     transferDateOf,
@@ -235,8 +240,10 @@ export function buildStatementItems(
    * 1번 자산의 거주 개월수를 그대로 썼다 — 거주 사실이 없는 토지·상가에까지 「거주 기간분」이
    * 배정되고, 반대 배치에서는 실제 거주한 자산의 거주분이 0으로 눌렸다.
    */
-  const residenceMsOf = (pid: string) =>
-    residenceMonthsOfAsset(assetOf(pid), transferDateOf(pid));
+  const residenceMsOf = (pid: string) => {
+    const p = properties.find((x) => x.propertyId === pid);
+    return (p && spouseResidenceOf(p)?.months) ?? residenceMonthsOfAsset(assetOf(pid), transferDateOf(pid));
+  };
 
 
   // ── 2단계: 양도차익 산정 ─────────────────────────────────────
@@ -283,6 +290,13 @@ export function buildStatementItems(
   const rpViews = isAggregate ? [] : relatedPartyPriceViews(result.relatedPartyPriceAdjustment).filter((v) => v.applied);
   const rpSaleView = rpViews.find((v) => v.side === "sale");
   const rpPurchaseView = rpViews.find((v) => v.side === "purchase");
+  // 양도가액이 거래대가와 다른 근거 — 매수자 부담세액 합산 또는 가격 조정(양도측은 함께 쓸 수 없다)
+  const buyerPaid = isAggregate ? undefined : result.buyerPaidTaxAddition;
+  const saleBasis = buyerPaid
+    ? { formula: buyerPaidTaxFormula(buyerPaid), law: buyerPaidTaxBasis(buyerPaid) }
+    : rpSaleView?.formula
+      ? { formula: rpSaleView.formula, law: rpSaleView.law }
+      : undefined;
   items.set("transferPrice", {
     label: "양도가액",
     ...(transferNote ? { note: transferNote } : {}),
@@ -297,14 +311,16 @@ export function buildStatementItems(
           : "자산별 양도가액 합계 — §166⑥ 안분(토지·건물·증축건물 기준시가 비율) 후"
         : ownerSplitTransfer
           ? `본인 소유 파트 양도가 — ${ownerSplitTransfer.parts.map((p) => `${p.label} ${p.transferPrice.toLocaleString("ko-KR")}`).join(" + ")} (일괄양도가액 ${totalTransferPrice.toLocaleString("ko-KR")} 중${ownerSplitApportioned ? ` · ${TRANSFER.BUNDLED_APPORTIONMENT}` : ""})`
-          : rpSaleView?.formula
-            ? `${rpSaleView.formula} — ${rpSaleView.law}`
+          : saleBasis
+            ? `${saleBasis.formula} — ${saleBasis.law}`
             : "사용자 입력 (실제 매매계약서상 거래금액)",
     legalBasis: burdenedGift || bgMixed
       ? "소득세법 시행령 §159·§166"
-      : !isAggregate && !ownerSplitTransfer && rpSaleView?.formula && rpSaleView.law
-        ? rpSaleView.law
-        : "소득세법 시행령 §166",
+      : !isAggregate && !ownerSplitTransfer && saleBasis?.law
+        ? saleBasis.law
+        : isAggregate || ownerSplitTransfer
+          ? "소득세법 시행령 §166"
+          : TRANSFER.TRANSFER_PRICE,
     perAsset: isAggregate
       ? buildPerAssetWithFormula(
           properties,
@@ -605,6 +621,7 @@ export function buildStatementItems(
     residenceMsOf,
     acqDateOf,
     transferDateOf,
+    redevContextOf: (pid) => redevLabelContext(assetOf(pid)),
   });
 
   // ── 4단계: 양도소득금액·기본공제 ────────────────────────────

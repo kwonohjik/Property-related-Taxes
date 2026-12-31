@@ -68,7 +68,9 @@ test.describe("§23의2 동거주택공제 시기구분 한도", () => {
     await calcWithCohabitHouse(page, "2018");
 
     await expect(page.getByText("5억 최고한도")).toBeVisible();
-    await expect(page.getByText("공제율 80%")).toBeVisible();
+    await expect(page.getByText("공제율 80%", { exact: true })).toBeVisible();
+    // 별지 제6호의2 ⑩에는 율을 곱한 금액이 들어간다 — 서식 밖 항목 주석이 알린다
+    await expect(page.getByTestId("b6-2-notes")).toContainText("공제율 80%를 곱한 금액");
     // 트리거 값 = 공제액 5억
     await expect(
       page.getByText("동거주택 공제 (§23의2)").locator("..").getByText("500,000,000"),

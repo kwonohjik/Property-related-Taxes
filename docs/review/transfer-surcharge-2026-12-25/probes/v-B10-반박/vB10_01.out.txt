@@ -1,0 +1,155 @@
+## C4-01a 동시 청산금2026-02-10 | 양도2026-08-20 다른주택1
+   st200/single 세율0.65 가산0.2 호104-7-1 유형multi_house_2 유예false 장특0(multi_house_surcharge) 산출679935000 결정679935000 비과세false 세율배제- 판정[적용true 수2 유예false 배제[] 제외주택[]] 
+     경고["일시적 2주택 비과세 특례(소득세법 시행령 §155①)를 적용하지 않았습니다 — 신규주택 취득일부터 3년 이내 종전주택 양도 미충족(신규주택 취득일 2011-11-11, 처분기한 2014-11-11, 양도(예정)일 2026-08-20)."] 
+     판정경고[] 
+     ⑧[] 
+   분할 {"preApproval":{"gain":406250000,"lthd":0,"lthdRate":0,"lthdHoldingPart":0,"lthdResidencePart":0},"postApprovalExistingHouse":{"gain":650000000,"lthd":0,"lthdRate":0,"lthdHoldingPart":0,"lthdResidencePart":0},"settlement":{"gain":93750000,"lthd":0,"lthdRate":0,"lthdHoldingPart":0,"lthdResidencePart":0},"total":{"gain":1150000000,"lthd":0,"taxableIncome":1150000000},"settlementSeparateConsideration":150000000,"valuationMeta":{}}
+   전송 redev={"subject":"apt","approvalLawBasis":"urban_renovation_art_74","approvalDate":"2018-04-02","rightsValue":800000000,"settlementDirection":"receive","settlementAmount":150000000,"settlementSaleDate":"2026-02-10","preApprovalExpenses":0,"originalAssetType":"housing","receiveOnlyMode":false,"oneHouseAtSettlementSale":false,"isSuccessorMember":false,"completionDate":"2021-09-01"}
+## C4-01a 단독 청산금2026-02-10 | 양도2026-02-10 다른주택1
+   st200/single 세율0.24 가산undefined 호104-1-1 유형- 유예true 장특28125000(-) 산출9390000 결정9390000 비과세false 세율배제- 판정[적용false 수2 유예true 배제[] 제외주택[]] 
+     경고[] 
+     판정경고[] 
+     ⑧[] 
+   분할 {"preApproval":{"gain":0,"lthd":0,"lthdRate":0.3,"lthdHoldingPart":0,"lthdResidencePart":0},"postApprovalExistingHouse":{"gain":0,"lthd":0,"lthdRate":0.3,"lthdHoldingPart":0,"lthdResidencePart":0},"settlement":{"gain":93750000,"lthd":28125000,"lthdRate":0.3,"lthdHoldingPart":28125000,"lthdResidencePart":0},"total":{"gain":93750000,"lthd":28125000,"taxableIncome":65625000},"valuationMeta":{}}
+   전송 redev={"subject":"apt","approvalLawBasis":"urban_renovation_art_74","approvalDate":"2018-04-02","rightsValue":800000000,"settlementDirection":"receive","settlementAmount":150000000,"settlementSaleDate":"2026-02-10","preApprovalExpenses":0,"originalAssetType":"housing","receiveOnlyMode":true,"isSuccessorMember":false}
+## C4-01a 동시 청산금=신축 2026-08-20 | 양도2026-08-20 다른주택1
+   st200/single 세율0.65 가산0.2 호104-7-1 유형multi_house_2 유예false 장특0(multi_house_surcharge) 산출679935000 결정679935000 비과세false 세율배제- 판정[적용true 수2 유예false 배제[] 제외주택[]] 
+     경고["일시적 2주택 비과세 특례(소득세법 시행령 §155①)를 적용하지 않았습니다 — 신규주택 취득일부터 3년 이내 종전주택 양도 미충족(신규주택 취득일 2011-11-11, 처분기한 2014-11-11, 양도(예정)일 2026-08-20)."] 
+     판정경고[] 
+     ⑧[] 
+   분할 {"preApproval":{"gain":406250000,"lthd":0,"lthdRate":0,"lthdHoldingPart":0,"lthdResidencePart":0},"postApprovalExistingHouse":{"gain":650000000,"lthd":0,"lthdRate":0,"lthdHoldingPart":0,"lthdResidencePart":0},"settlement":{"gain":93750000,"lthd":0,"lthdRate":0,"lthdHoldingPart":0,"lthdResidencePart":0},"total":{"gain":1150000000,"lthd":0,"taxableIncome":1150000000},"settlementSeparateConsideration":150000000,"valuationMeta":{}}
+   전송 redev={"subject":"apt","approvalLawBasis":"urban_renovation_art_74","approvalDate":"2018-04-02","rightsValue":800000000,"settlementDirection":"receive","settlementAmount":150000000,"settlementSaleDate":"2026-08-20","preApprovalExpenses":0,"originalAssetType":"housing","receiveOnlyMode":false,"oneHouseAtSettlementSale":false,"isSuccessorMember":false,"completionDate":"2021-09-01"}
+## C4-01a 단독 청산금2026-08-20 | 양도2026-08-20 다른주택1
+   st200/single 세율0.55 가산0.2 호104-7-1 유형multi_house_2 유예false 장특0(multi_house_surcharge) 산출34747500 결정34747500 비과세false 세율배제- 판정[적용true 수2 유예false 배제[] 제외주택[]] 
+     경고[] 
+     판정경고[] 
+     ⑧[] 
+   분할 {"preApproval":{"gain":0,"lthd":0,"lthdRate":0,"lthdHoldingPart":0,"lthdResidencePart":0},"postApprovalExistingHouse":{"gain":0,"lthd":0,"lthdRate":0,"lthdHoldingPart":0,"lthdResidencePart":0},"settlement":{"gain":93750000,"lthd":0,"lthdRate":0,"lthdHoldingPart":0,"lthdResidencePart":0},"total":{"gain":93750000,"lthd":0,"taxableIncome":93750000},"valuationMeta":{}}
+   전송 redev={"subject":"apt","approvalLawBasis":"urban_renovation_art_74","approvalDate":"2018-04-02","rightsValue":800000000,"settlementDirection":"receive","settlementAmount":150000000,"settlementSaleDate":"2026-08-20","preApprovalExpenses":0,"originalAssetType":"housing","receiveOnlyMode":true,"isSuccessorMember":false}
+## C4-01a 청산금 없음(납부) 신축만 | 양도2026-08-20 다른주택1
+   st200/single 세율0.62 가산0.2 호104-7-1 유형multi_house_2 유예false 장특0(multi_house_surcharge) 산출551510000 결정551510000 비과세false 세율배제- 판정[적용true 수2 유예false 배제[] 제외주택[]] 
+     경고["일시적 2주택 비과세 특례(소득세법 시행령 §155①)를 적용하지 않았습니다 — 신규주택 취득일부터 3년 이내 종전주택 양도 미충족(신규주택 취득일 2011-11-11, 처분기한 2014-11-11, 양도(예정)일 2026-08-20)."] 
+     판정경고[] 
+     ⑧[] 
+   분할 {"preApproval":{"gain":500000000,"lthd":0,"lthdRate":0,"lthdHoldingPart":0,"lthdResidencePart":0},"postApprovalExistingHouse":{"gain":423529411,"lthd":0,"lthdRate":0,"lthdHoldingPart":0,"lthdResidencePart":0},"settlement":{"gain":26470589,"lthd":0,"lthdRate":0,"lthdHoldingPart":0,"lthdResidencePart":0},"total":{"gain":950000000,"lthd":0,"taxableIncome":950000000},"valuationMeta":{}}
+   전송 redev={"subject":"apt","approvalLawBasis":"urban_renovation_art_74","approvalDate":"2018-04-02","rightsValue":800000000,"settlementDirection":"pay","settlementAmount":50000000,"preApprovalExpenses":0,"originalAssetType":"housing","isSuccessorMember":false,"completionDate":"2021-09-01"}
+## C4-01b 동시 청산금2022-03-10 신축2022-09-15 | 양도2022-09-15 다른주택1
+   st200/single 세율0.42 가산undefined 호104-1-1 유형- 유예true 장특320125000(-) 산출312097500 결정312097500 비과세false 세율배제- 판정[적용false 수2 유예true 배제[] 제외주택[]] 
+     경고["일시적 2주택 비과세 특례(소득세법 시행령 §155①)를 적용하지 않았습니다 — 신규주택 취득일부터 3년 이내 종전주택 양도 미충족(신규주택 취득일 2011-11-11, 처분기한 2014-11-11, 양도(예정)일 2022-09-15)."] 
+     판정경고[] 
+     ⑧[] 
+   분할 {"preApproval":{"gain":406250000,"lthd":113750000,"lthdRate":0.28,"lthdHoldingPart":113750000,"lthdResidencePart":0},"postApprovalExistingHouse":{"gain":650000000,"lthd":182000000,"lthdRate":0.28,"lthdHoldingPart":182000000,"lthdResidencePart":0},"settlement":{"gain":93750000,"lthd":24375000,"lthdRate":0.26,"lthdHoldingPart":24375000,"lthdResidencePart":0},"total":{"gain":1150000000,"lthd":320125000,"taxableIncome":829875000},"settlementSeparateConsideration":150000000,"valuationMeta":{}}
+   전송 redev={"subject":"apt","approvalLawBasis":"urban_renovation_art_74","approvalDate":"2018-04-02","rightsValue":800000000,"settlementDirection":"receive","settlementAmount":150000000,"settlementSaleDate":"2022-03-10","preApprovalExpenses":0,"originalAssetType":"housing","receiveOnlyMode":false,"oneHouseAtSettlementSale":false,"isSuccessorMember":false,"completionDate":"2020-02-03"}
+## C4-01b 단독 청산금2022-03-10 | 양도2022-03-10 다른주택1
+   st200/single 세율0.55 가산0.2 호104-7-1 유형multi_house_2 유예false 장특0(multi_house_surcharge) 산출35287500 결정35287500 비과세false 세율배제- 판정[적용true 수2 유예false 배제[] 제외주택[]] 
+     경고[] 
+     판정경고[] 
+     ⑧[] 
+   분할 {"preApproval":{"gain":0,"lthd":0,"lthdRate":0,"lthdHoldingPart":0,"lthdResidencePart":0},"postApprovalExistingHouse":{"gain":0,"lthd":0,"lthdRate":0,"lthdHoldingPart":0,"lthdResidencePart":0},"settlement":{"gain":93750000,"lthd":0,"lthdRate":0,"lthdHoldingPart":0,"lthdResidencePart":0},"total":{"gain":93750000,"lthd":0,"taxableIncome":93750000},"valuationMeta":{}}
+   전송 redev={"subject":"apt","approvalLawBasis":"urban_renovation_art_74","approvalDate":"2018-04-02","rightsValue":800000000,"settlementDirection":"receive","settlementAmount":150000000,"settlementSaleDate":"2022-03-10","preApprovalExpenses":0,"originalAssetType":"housing","receiveOnlyMode":true,"isSuccessorMember":false}
+## C4-01c 동시 청산금2026-06-15(당시 2주택=no) 신축 1주택 | 양도2026-09-10 다른주택0
+   st200/single 세율0.35 가산undefined 호104-1-1 유형- 유예false 장특52500000(-) 산출26560000 결정26560000 비과세false 세율배제- 판정[적용undefined 수undefined 유예undefined 배제[] 제외주택[]] 
+     경고[] 
+     판정경고[] 
+     ⑧[] 
+   분할 {"preApproval":{"gain":31250000,"lthd":9375000,"lthdRate":0.3,"lthdHoldingPart":9375000,"lthdResidencePart":0,"gainBeforeAllocation":406250000,"nontaxableGain":375000000},"postApprovalExistingHouse":{"gain":50000000,"lthd":15000000,"lthdRate":0.3,"lthdHoldingPart":15000000,"lthdResidencePart":0,"gainBeforeAllocation":650000000,"nontaxableGain":600000000},"settlement":{"gain":93750000,"lthd":28125000,"lthdRate":0.3,"lthdHoldingPart":28125000,"lthdResidencePart":0},"total":{"gain":175000000,"lthd"
+   전송 redev={"subject":"apt","approvalLawBasis":"urban_renovation_art_74","approvalDate":"2018-04-02","rightsValue":800000000,"settlementDirection":"receive","settlementAmount":150000000,"settlementSaleDate":"2026-06-15","preApprovalExpenses":0,"originalAssetType":"housing","receiveOnlyMode":false,"oneHouseAtSettlementSale":false,"isSuccessorMember":false,"completionDate":"2021-09-01"}
+## C4-01c 단독 2026-06-15 2주택 | 양도2026-06-15 다른주택1
+   st200/single 세율0.55 가산0.2 호104-7-1 유형multi_house_2 유예false 장특0(multi_house_surcharge) 산출34747500 결정34747500 비과세false 세율배제- 판정[적용true 수2 유예false 배제[] 제외주택[]] 
+     경고[] 
+     판정경고[] 
+     ⑧[] 
+   분할 {"preApproval":{"gain":0,"lthd":0,"lthdRate":0,"lthdHoldingPart":0,"lthdResidencePart":0},"postApprovalExistingHouse":{"gain":0,"lthd":0,"lthdRate":0,"lthdHoldingPart":0,"lthdResidencePart":0},"settlement":{"gain":93750000,"lthd":0,"lthdRate":0,"lthdHoldingPart":0,"lthdResidencePart":0},"total":{"gain":93750000,"lthd":0,"taxableIncome":93750000},"valuationMeta":{}}
+   전송 redev={"subject":"apt","approvalLawBasis":"urban_renovation_art_74","approvalDate":"2018-04-02","rightsValue":800000000,"settlementDirection":"receive","settlementAmount":150000000,"settlementSaleDate":"2026-06-15","preApprovalExpenses":0,"originalAssetType":"housing","receiveOnlyMode":true,"isSuccessorMember":false}
+## C4-01d 동시 청산금2025-11-10(다른 해) | 양도2026-08-20 다른주택1
+   st200/single 세율0.65 가산0.2 호104-7-1 유형multi_house_2 유예false 장특0(multi_house_surcharge) 산출618997500 결정618997500 비과세false 세율배제- 판정[적용true 수2 유예false 배제[] 제외주택[]] 
+     경고["일시적 2주택 비과세 특례(소득세법 시행령 §155①)를 적용하지 않았습니다 — 신규주택 취득일부터 3년 이내 종전주택 양도 미충족(신규주택 취득일 2011-11-11, 처분기한 2014-11-11, 양도(예정)일 2026-08-20).","지급받은 청산금 150,000,000에 대한 양도소득세는 이 계산에 들어 있지 않습니다. 청산금은 종전 부동산 일부를 판 것으로 보아(법규재산2012-358) 양도시기가 소유권이전 고시일의 다음날(2025-11-10 · 양도소득세 집행기준 98-162-14)이고, 그 날이 신축주택 양도일과 다른 해이므로 그 해에 따로 신고합니다. 청산금 분만 계산하려면 「청산금 수령분 단독 신고」를 켜세요."] 
+     판정경고[] 
+     ⑧[] 
+   분할 {"preApproval":{"gain":406250000,"lthd":0,"lthdRate":0,"lthdHoldingPart":0,"lthdResidencePart":0},"postApprovalExistingHouse":{"gain":650000000,"lthd":0,"lthdRate":0,"lthdHoldingPart":0,"lthdResidencePart":0},"settlement":{"gain":0,"lthd":0,"lthdRate":0,"lthdHoldingPart":0,"lthdResidencePart":0},"total":{"gain":1056250000,"lthd":0,"taxableIncome":1056250000},"settlementOtherYearExcluded":true,"valuationMeta":{}}
+   전송 redev={"subject":"apt","approvalLawBasis":"urban_renovation_art_74","approvalDate":"2018-04-02","rightsValue":800000000,"settlementDirection":"receive","settlementAmount":150000000,"settlementSaleDate":"2025-11-10","preApprovalExpenses":0,"originalAssetType":"housing","receiveOnlyMode":false,"oneHouseAtSettlementSale":false,"isSuccessorMember":false,"completionDate":"2021-09-01"}
+## C4-02 토지출자 단독수령 | 양도2026-08-20 다른주택0
+   st200/single 세율0.24 가산undefined 호104-1-1 유형- 유예false 장특28125000(-) 산출9390000 결정9390000 비과세false 세율배제- 판정[적용undefined 수undefined 유예undefined 배제[] 제외주택[]] 
+     경고[] 
+     판정경고[] 
+     ⑧[] 
+   분할 {"preApproval":{"gain":0,"lthd":0,"lthdRate":0.3,"lthdHoldingPart":0,"lthdResidencePart":0},"postApprovalExistingHouse":{"gain":0,"lthd":0,"lthdRate":0.3,"lthdHoldingPart":0,"lthdResidencePart":0},"settlement":{"gain":93750000,"lthd":28125000,"lthdRate":0.3,"lthdHoldingPart":28125000,"lthdResidencePart":0},"total":{"gain":93750000,"lthd":28125000,"taxableIncome":65625000},"valuationMeta":{}}
+   전송 redev={"subject":"apt","approvalLawBasis":"urban_renovation_art_74","approvalDate":"2018-04-02","rightsValue":800000000,"settlementDirection":"receive","settlementAmount":150000000,"settlementSaleDate":"2026-08-20","preApprovalExpenses":0,"originalAssetType":"land","receiveOnlyMode":true,"isSuccessorMember":false}
+## C4-02 토지출자 단독수령 | 양도2026-08-20 다른주택1
+   st200/single 세율0.55 가산0.2 호104-7-1 유형multi_house_2 유예false 장특0(multi_house_surcharge) 산출34747500 결정34747500 비과세false 세율배제- 판정[적용true 수2 유예false 배제[] 제외주택[]] 
+     경고[] 
+     판정경고[] 
+     ⑧[] 
+   분할 {"preApproval":{"gain":0,"lthd":0,"lthdRate":0,"lthdHoldingPart":0,"lthdResidencePart":0},"postApprovalExistingHouse":{"gain":0,"lthd":0,"lthdRate":0,"lthdHoldingPart":0,"lthdResidencePart":0},"settlement":{"gain":93750000,"lthd":0,"lthdRate":0,"lthdHoldingPart":0,"lthdResidencePart":0},"total":{"gain":93750000,"lthd":0,"taxableIncome":93750000},"valuationMeta":{}}
+   전송 redev={"subject":"apt","approvalLawBasis":"urban_renovation_art_74","approvalDate":"2018-04-02","rightsValue":800000000,"settlementDirection":"receive","settlementAmount":150000000,"settlementSaleDate":"2026-08-20","preApprovalExpenses":0,"originalAssetType":"land","receiveOnlyMode":true,"isSuccessorMember":false}
+## C4-02 토지출자 단독수령 | 양도2026-08-20 다른주택2
+   st200/single 세율0.65 가산0.3 호104-7-3 유형multi_house_3plus 유예false 장특0(multi_house_surcharge) 산출43872500 결정43872500 비과세false 세율배제- 판정[적용true 수3 유예false 배제[] 제외주택[]] 
+     경고[] 
+     판정경고[] 
+     ⑧[] 
+   분할 {"preApproval":{"gain":0,"lthd":0,"lthdRate":0,"lthdHoldingPart":0,"lthdResidencePart":0},"postApprovalExistingHouse":{"gain":0,"lthd":0,"lthdRate":0,"lthdHoldingPart":0,"lthdResidencePart":0},"settlement":{"gain":93750000,"lthd":0,"lthdRate":0,"lthdHoldingPart":0,"lthdResidencePart":0},"total":{"gain":93750000,"lthd":0,"taxableIncome":93750000},"valuationMeta":{}}
+   전송 redev={"subject":"apt","approvalLawBasis":"urban_renovation_art_74","approvalDate":"2018-04-02","rightsValue":800000000,"settlementDirection":"receive","settlementAmount":150000000,"settlementSaleDate":"2026-08-20","preApprovalExpenses":0,"originalAssetType":"land","receiveOnlyMode":true,"isSuccessorMember":false}
+## C4-02 토지출자 동시 | 양도2026-08-20 다른주택1
+   st200/single 세율0.65 가산0.2 호104-7-1 유형multi_house_2 유예false 장특0(multi_house_surcharge) 산출679935000 결정679935000 비과세false 세율배제- 판정[적용true 수2 유예false 배제[] 제외주택[]] 
+     경고[] 
+     판정경고[] 
+     ⑧[] 
+   분할 {"preApproval":{"gain":406250000,"lthd":0,"lthdRate":0,"lthdHoldingPart":0,"lthdResidencePart":0},"postApprovalExistingHouse":{"gain":650000000,"lthd":0,"lthdRate":0,"lthdHoldingPart":0,"lthdResidencePart":0},"settlement":{"gain":93750000,"lthd":0,"lthdRate":0,"lthdHoldingPart":0,"lthdResidencePart":0},"total":{"gain":1150000000,"lthd":0,"taxableIncome":1150000000},"settlementSeparateConsideration":150000000,"valuationMeta":{}}
+   전송 redev={"subject":"apt","approvalLawBasis":"urban_renovation_art_74","approvalDate":"2018-04-02","rightsValue":800000000,"settlementDirection":"receive","settlementAmount":150000000,"settlementSaleDate":"2026-08-20","preApprovalExpenses":0,"originalAssetType":"land","receiveOnlyMode":false,"oneHouseAtSettlementSale":false,"isSuccessorMember":false,"completionDate":"2021-09-01"}
+## C4-08 주택출자2010 단독수령 | 양도2026-08-20 다른주택1
+   st200/single 세율0.35 가산undefined 호104-1-1 유형- 유예false 장특0(multi_house_surcharge) 산출16497500 결정16497500 비과세false 세율배제- 판정[적용false 수2 유예false 배제[] 제외주택[]] 
+     경고["주택을 출자한 원조합원 신축주택이라 위기 취득 특례(2009.3.16.~2012.12.31. 취득)를 종전주택 취득일로 판정했습니다. 준공일(사용승인일)이 입력되지 않아 준공일로 보면 결론이 달라지는지 확인하지 못했습니다 — 확인이 필요합니다."] 
+     판정경고[] 
+     ⑧[] 
+   분할 {"preApproval":{"gain":0,"lthd":0,"lthdRate":0,"lthdHoldingPart":0,"lthdResidencePart":0},"postApprovalExistingHouse":{"gain":0,"lthd":0,"lthdRate":0,"lthdHoldingPart":0,"lthdResidencePart":0},"settlement":{"gain":93750000,"lthd":0,"lthdRate":0,"lthdHoldingPart":0,"lthdResidencePart":0},"total":{"gain":93750000,"lthd":0,"taxableIncome":93750000},"valuationMeta":{}}
+   전송 redev={"subject":"apt","approvalLawBasis":"urban_renovation_art_74","approvalDate":"2018-04-02","rightsValue":800000000,"settlementDirection":"receive","settlementAmount":150000000,"settlementSaleDate":"2026-08-20","preApprovalExpenses":0,"originalAssetType":"housing","receiveOnlyMode":true,"isSuccessorMember":false}
+## C4-08 주택출자2008 단독수령(준공 비움) | 양도2026-08-20 다른주택1
+   st200/single 세율0.55 가산0.2 호104-7-1 유형multi_house_2 유예false 장특0(multi_house_surcharge) 산출34747500 결정34747500 비과세false 세율배제- 판정[적용true 수2 유예false 배제[] 제외주택[]] 
+     경고[] 
+     판정경고[] 
+     ⑧[] 
+   분할 {"preApproval":{"gain":0,"lthd":0,"lthdRate":0,"lthdHoldingPart":0,"lthdResidencePart":0},"postApprovalExistingHouse":{"gain":0,"lthd":0,"lthdRate":0,"lthdHoldingPart":0,"lthdResidencePart":0},"settlement":{"gain":93750000,"lthd":0,"lthdRate":0,"lthdHoldingPart":0,"lthdResidencePart":0},"total":{"gain":93750000,"lthd":0,"taxableIncome":93750000},"valuationMeta":{}}
+   전송 redev={"subject":"apt","approvalLawBasis":"urban_renovation_art_74","approvalDate":"2018-04-02","rightsValue":800000000,"settlementDirection":"receive","settlementAmount":150000000,"settlementSaleDate":"2026-08-20","preApprovalExpenses":0,"originalAssetType":"housing","receiveOnlyMode":true,"isSuccessorMember":false}
+## C4-08 주택출자2010 단독수령(준공 입력) | 양도2026-08-20 다른주택1
+   st200/single 세율0.35 가산undefined 호104-1-1 유형- 유예false 장특0(multi_house_surcharge) 산출16497500 결정16497500 비과세false 세율배제- 판정[적용false 수2 유예false 배제[] 제외주택[]] 
+     경고["주택을 출자한 원조합원 신축주택이라 위기 취득 특례(2009.3.16.~2012.12.31. 취득)를 종전주택 취득일로 판정했습니다. 준공일(사용승인일)이 입력되지 않아 준공일로 보면 결론이 달라지는지 확인하지 못했습니다 — 확인이 필요합니다."] 
+     판정경고[] 
+     ⑧[] 
+   분할 {"preApproval":{"gain":0,"lthd":0,"lthdRate":0,"lthdHoldingPart":0,"lthdResidencePart":0},"postApprovalExistingHouse":{"gain":0,"lthd":0,"lthdRate":0,"lthdHoldingPart":0,"lthdResidencePart":0},"settlement":{"gain":93750000,"lthd":0,"lthdRate":0,"lthdHoldingPart":0,"lthdResidencePart":0},"total":{"gain":93750000,"lthd":0,"taxableIncome":93750000},"valuationMeta":{}}
+   전송 redev={"subject":"apt","approvalLawBasis":"urban_renovation_art_74","approvalDate":"2018-04-02","rightsValue":800000000,"settlementDirection":"receive","settlementAmount":150000000,"settlementSaleDate":"2026-08-20","preApprovalExpenses":0,"originalAssetType":"housing","receiveOnlyMode":true,"isSuccessorMember":false}
+## C4-03 토지출자 상속2021-12-01 | 양도2026-09-10 다른주택1
+   st200/single 세율0.42 가산undefined 호104-1-1 유형- 유예false 장특59470587(-) 산출253032353 결정253032353 비과세false 세율배제- 판정[적용false 수2 유예false 배제["inherited_house_5years"] 제외주택[]] 
+     경고[] 
+     판정경고[] 
+     ⑧[] 
+   분할 {"preApproval":{"gain":300000000,"lthd":24000000,"lthdRate":0.08,"lthdHoldingPart":24000000,"lthdResidencePart":0},"postApprovalExistingHouse":{"gain":423529411,"lthd":33882352,"lthdRate":0.08,"lthdHoldingPart":33882352,"lthdResidencePart":0},"settlement":{"gain":26470589,"lthd":1588235,"lthdRate":0.06,"lthdHoldingPart":1588235,"lthdResidencePart":0},"total":{"gain":750000000,"lthd":59470587,"taxableIncome":690529413},"valuationMeta":{}}
+   전송 redev={"subject":"apt","approvalLawBasis":"urban_renovation_art_74","approvalDate":"2022-10-04","rightsValue":800000000,"settlementDirection":"pay","settlementAmount":50000000,"preApprovalExpenses":0,"originalAssetType":"land","isSuccessorMember":false,"completionDate":"2024-05-02"}
+   양도행 {"id":"selling","region":"capital","regionCode":"1165010800","acquisitionDate":"2021-12-01","officialPrice":800000000,"isInherited":true,"inheritedDate":"2021-12-01","decedentSameHouseholdAtInheritance":false,"isLongTermRental":false,"isApartment":false,"isOfficetel":false,"isUnsoldHousing":false}
+## C4-03 토지출자 매매2021-12-01 | 양도2026-09-10 다른주택1
+   st200/single 세율0.62 가산0.2 호104-7-1 유형multi_house_2 유예false 장특0(multi_house_surcharge) 산출427510000 결정427510000 비과세false 세율배제- 판정[적용true 수2 유예false 배제[] 제외주택[]] 
+     경고[] 
+     판정경고[] 
+     ⑧[] 
+   분할 {"preApproval":{"gain":300000000,"lthd":0,"lthdRate":0,"lthdHoldingPart":0,"lthdResidencePart":0},"postApprovalExistingHouse":{"gain":423529411,"lthd":0,"lthdRate":0,"lthdHoldingPart":0,"lthdResidencePart":0},"settlement":{"gain":26470589,"lthd":0,"lthdRate":0,"lthdHoldingPart":0,"lthdResidencePart":0},"total":{"gain":750000000,"lthd":0,"taxableIncome":750000000},"valuationMeta":{}}
+   전송 redev={"subject":"apt","approvalLawBasis":"urban_renovation_art_74","approvalDate":"2022-10-04","rightsValue":800000000,"settlementDirection":"pay","settlementAmount":50000000,"preApprovalExpenses":0,"originalAssetType":"land","isSuccessorMember":false,"completionDate":"2024-05-02"}
+## C4-03 토지출자 상속2021-09-09(5년 경과) | 양도2026-09-10 다른주택1
+   st200/single 세율0.62 가산0.2 호104-7-1 유형multi_house_2 유예false 장특0(multi_house_surcharge) 산출427510000 결정427510000 비과세false 세율배제- 판정[적용true 수2 유예false 배제[] 제외주택[]] 
+     경고[] 
+     판정경고[] 
+     ⑧[] 
+   분할 {"preApproval":{"gain":300000000,"lthd":0,"lthdRate":0,"lthdHoldingPart":0,"lthdResidencePart":0},"postApprovalExistingHouse":{"gain":423529411,"lthd":0,"lthdRate":0,"lthdHoldingPart":0,"lthdResidencePart":0},"settlement":{"gain":26470589,"lthd":0,"lthdRate":0,"lthdHoldingPart":0,"lthdResidencePart":0},"total":{"gain":750000000,"lthd":0,"taxableIncome":750000000},"valuationMeta":{}}
+   전송 redev={"subject":"apt","approvalLawBasis":"urban_renovation_art_74","approvalDate":"2022-10-04","rightsValue":800000000,"settlementDirection":"pay","settlementAmount":50000000,"preApprovalExpenses":0,"originalAssetType":"land","isSuccessorMember":false,"completionDate":"2024-05-02"}
+## C4-03 주택출자 상속2021-12-01 | 양도2026-09-10 다른주택1
+   st200/single 세율0.42 가산undefined 호104-1-1 유형- 유예false 장특59470587(-) 산출253032353 결정253032353 비과세false 세율배제- 판정[적용false 수2 유예false 배제["inherited_house_5years"] 제외주택[]] 
+     경고[] 
+     판정경고[] 
+     ⑧[] 
+   분할 {"preApproval":{"gain":300000000,"lthd":24000000,"lthdRate":0.08,"lthdHoldingPart":24000000,"lthdResidencePart":0},"postApprovalExistingHouse":{"gain":423529411,"lthd":33882352,"lthdRate":0.08,"lthdHoldingPart":33882352,"lthdResidencePart":0},"settlement":{"gain":26470589,"lthd":1588235,"lthdRate":0.06,"lthdHoldingPart":1588235,"lthdResidencePart":0},"total":{"gain":750000000,"lthd":59470587,"taxableIncome":690529413},"valuationMeta":{}}
+   전송 redev={"subject":"apt","approvalLawBasis":"urban_renovation_art_74","approvalDate":"2022-10-04","rightsValue":800000000,"settlementDirection":"pay","settlementAmount":50000000,"preApprovalExpenses":0,"originalAssetType":"housing","isSuccessorMember":false,"completionDate":"2024-05-02"}
+## C4-03 승계 상속2023-01-05 | 양도2026-09-10 다른주택1
+   st200/single 세율0.42 가산undefined 호104-1-1 유형- 유예false 장특0(-) 산출299010000 결정299010000 비과세false 세율배제- 판정[적용false 수2 유예false 배제["inherited_house_5years"] 제외주택[]] 
+     경고[] 
+     판정경고[] 
+     ⑧[] 
+   분할 {"preApproval":{"gain":0,"lthd":0,"lthdRate":0,"lthdHoldingPart":0,"lthdResidencePart":0},"postApprovalExistingHouse":{"gain":800000000,"lthd":0,"lthdRate":0,"lthdHoldingPart":0,"lthdResidencePart":0},"settlement":{"gain":0,"lthd":0,"lthdRate":0,"lthdHoldingPart":0,"lthdResidencePart":0},"total":{"gain":800000000,"lthd":0,"taxableIncome":800000000},"valuationMeta":{},"successorMemberDetail":{}}
+   전송 redev={"subject":"apt","approvalLawBasis":"urban_renovation_art_74","approvalDate":"2020-03-02","rightsValue":0,"settlementDirection":"pay","settlementAmount":0,"preApprovalExpenses":0,"originalAssetType":"housing","isSuccessorMember":true,"completionDate":"2024-05-02"}

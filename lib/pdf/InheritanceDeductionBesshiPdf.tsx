@@ -1,14 +1,20 @@
 "use client";
 
 /**
- * InheritanceDeductionBesshiPdf — 부표3·별지5호·별지1호 react-pdf Document (서식별 Page).
- * 화면과 동일 어댑터 결과(bp3·b5·b1) 소비 → dual-truth 0. 폰트 per-glyph fallback.
+ * InheritanceDeductionBesshiPdf — 부표3·별지5호·별지1호·별지2호·별지6호의2 react-pdf Document (서식별 Page).
+ * 화면과 동일 어댑터 결과(bp3·b5·b1·b2·b6_2) 소비 → dual-truth 0. 폰트 per-glyph fallback.
+ * 별지2호 Page는 `Besshi2FarmingPage`에 있다.
  */
 
 import React from "react";
 import { Document, Page, View, Text } from "@react-pdf/renderer";
 import { registerFonts } from "./fonts";
 import { s, C } from "./besshi-pdf-styles";
+import { breakLongWord } from "./besshi-pdf-format";
+import { Besshi2Page } from "./Besshi2FarmingPage";
+import type { Besshi2Data } from "@/lib/calc/besshi-2-farming-data";
+import type { Besshi6_2Data } from "@/lib/calc/cohabit-besshi-data";
+import { besshi6_2ShareText } from "@/lib/calc/cohabit-besshi-data";
 import type { Buppyo3Data, Besshi5Data, Besshi1Data } from "@/lib/calc/deduction-besshi-data";
 import {
   BP3,
@@ -21,17 +27,28 @@ import {
   BP3_DEDUCTION_ROWS,
 } from "@/components/calc/inheritance/deduction-besshi/deduction-besshi-constants";
 import { BP3_COMBINED_DEBT_NOTE } from "@/components/calc/inheritance/deduction-besshi/deduction-besshi-constants";
+import { B6_2 } from "@/components/calc/inheritance/deduction-besshi/deduction-besshi-constants";
+import { B6_2_FOOT } from "@/components/calc/inheritance/deduction-besshi/deduction-besshi-constants";
+import { B6_2_EXCEPTION_TYPES } from "@/components/calc/inheritance/deduction-besshi/deduction-besshi-constants";
 
 registerFonts();
 
 const f = (n: number): string => n.toLocaleString("ko-KR");
+
+/** 부표 3 가. 채무 ①(16%)·③(14%) 칸 안쪽 폭(pt) — 긴 종류·상호가 옆 칸을 덮지 않게 */
+const BP3_KIND_PT = 80;
+const BP3_NAME_PT = 70;
+/** 별지5 「상호」(16%) 칸 안쪽 폭(pt) */
+const B5_NAME_PT = 80;
 
 function Buppyo3Page({ d }: { d: Buppyo3Data }) {
   const DE = BP3_COLS.debt;
   const UT = BP3_COLS.utility;
   const FU = BP3_COLS.funeral;
   const DD = BP3_COLS.deduction;
-  const sum = (arr: readonly string[]) => `${arr.slice(0, -1).reduce((a, w) => a + parseFloat(w), 0)}%`;
+  const total = (arr: readonly string[]) => `${arr.reduce((a, w) => a + parseFloat(w), 0)}%`;
+  const share = (w: string, group: readonly string[]) => `${(parseFloat(w) / parseFloat(total(group))) * 100}%`;
+  const sum = (arr: readonly string[]) => total(arr.slice(0, -1));
   return (
     <Page size="A4" style={s.page}>
       {/* 채무가 많아 다음 쪽으로 넘어가면 그 쪽 머리에 서식명·「(계속)」을 반복한다(첫 쪽은 아래 제목이 있다 — r2-print-layout-08) */}
@@ -46,16 +63,30 @@ function Buppyo3Page({ d }: { d: Buppyo3Data }) {
       {/* 가. 채무 */}
       <Text style={b1SectionTitle}>가. 채무</Text>
       <View style={b1Wrap}>
+        {/* 머리 2단 — ② 차입기간 · 채권자 묶음(별지 제9호서식 부표 3) */}
         <View style={b1RowS}>
-          <Cell w={DE[0]} kind="head">① 채무종류</Cell><Cell w={DE[1]} kind="head">발생연월일</Cell>
-          <Cell w={DE[2]} kind="head">종료(예정)연월일</Cell><Cell w={DE[3]} kind="head">③ 성명(상호)</Cell>
-          <Cell w={DE[4]} kind="head">주민(사업자)번호</Cell><Cell w={DE[5]} kind="head">⑤ 주소(소재지)</Cell>
+          <Cell w={DE[0]} kind="head">① 채무종류</Cell>
+          <View style={{ width: total(DE.slice(1, 3)) }}>
+            <Cell w="100%" kind="head">② 차입기간</Cell>
+            <View style={b1HeadRow}>
+              <Cell w={share(DE[1], DE.slice(1, 3))} kind="head">발생연월일</Cell>
+              <Cell w={share(DE[2], DE.slice(1, 3))} kind="head">종료(예정)연월일</Cell>
+            </View>
+          </View>
+          <View style={{ width: total(DE.slice(3, 6)) }}>
+            <Cell w="100%" kind="head">채권자</Cell>
+            <View style={b1HeadRow}>
+              <Cell w={share(DE[3], DE.slice(3, 6))} kind="head">③ 성명(상호)</Cell>
+              <Cell w={share(DE[4], DE.slice(3, 6))} kind="head">{"④ 주민등록번호\n(사업자등록번호)"}</Cell>
+              <Cell w={share(DE[5], DE.slice(3, 6))} kind="head">⑤ 주소(소재지)</Cell>
+            </View>
+          </View>
           <Cell w={DE[6]} kind="head">⑥ 금액</Cell>
         </View>
         {d.debtRows.map((r, i) => (
           <View key={`d${i}`} style={b1RowS}>
-            <Cell w={DE[0]} kind="val">{r.kindLabel}</Cell><Cell w={DE[1]} kind="val">{r.incurredDate ?? " "}</Cell>
-            <Cell w={DE[2]} kind="val"> </Cell><Cell w={DE[3]} kind="val"> </Cell>
+            <Cell w={DE[0]} kind="val" breakAt={BP3_KIND_PT}>{r.kindLabel}</Cell><Cell w={DE[1]} kind="val">{r.incurredDate ?? " "}</Cell>
+            <Cell w={DE[2]} kind="val"> </Cell><Cell w={DE[3]} kind="val" breakAt={BP3_NAME_PT}>{r.creditorName ?? " "}</Cell>
             <Cell w={DE[4]} kind="val"> </Cell><Cell w={DE[5]} kind="val">{r.creditorAddress ?? " "}</Cell>
             <Cell w={DE[6]} kind="amt">{f(r.amount)}</Cell>
           </View>
@@ -76,7 +107,7 @@ function Buppyo3Page({ d }: { d: Buppyo3Data }) {
         </View>
         {d.utilityRows.map((r, i) => (
           <View key={`u${i}`} style={b1RowS}>
-            <Cell w={UT[0]} kind="val">{r.detailName ?? " "}</Cell><Cell w={UT[1]} kind="val"> </Cell>
+            <Cell w={UT[0]} kind="val">{r.code ?? " "}</Cell><Cell w={UT[1]} kind="val"> </Cell>
             <Cell w={UT[2]} kind="val"> </Cell><Cell w={UT[3]} kind="amt">{f(r.amount)}</Cell>
           </View>
         ))}
@@ -87,8 +118,15 @@ function Buppyo3Page({ d }: { d: Buppyo3Data }) {
       {/* 다. 장례비용 */}
       <Text style={b1SectionTitle}>다. 장례비용</Text>
       <View style={b1Wrap}>
+        {/* 머리 2단 — 지급처 묶음(별지 제9호서식 부표 3) */}
         <View style={b1RowS}>
-          <Cell w={FU[0]} kind="head">⑬ 주민(사업자)번호</Cell><Cell w={FU[1]} kind="head">⑭ 성명(상호)</Cell>
+          <View style={{ width: total(FU.slice(0, 2)) }}>
+            <Cell w="100%" kind="head">지급처</Cell>
+            <View style={b1HeadRow}>
+              <Cell w={share(FU[0], FU.slice(0, 2))} kind="head">{"⑬ 주민등록번호\n(사업자등록번호)"}</Cell>
+              <Cell w={share(FU[1], FU.slice(0, 2))} kind="head">⑭ 성명(상호)</Cell>
+            </View>
+          </View>
           <Cell w={FU[2]} kind="head">⑮ 지급내역</Cell><Cell w={FU[3]} kind="head">⑯ 금액</Cell>
         </View>
         {d.funeralRows.map((r, i) => (
@@ -107,7 +145,7 @@ function Buppyo3Page({ d }: { d: Buppyo3Data }) {
       <View style={b1Wrap}>
         {BP3_DEDUCTION_ROWS.map((row) => {
           const v = d.deduction[row.key] as number | null;
-          const txt = row.key === "total" ? f(d.deduction.total) : dval(v);
+          const txt = row.key === "total" ? f(d.deduction.total) : dval(v, row.key === "ceiling");
           const grp = "group" in row ? (row as { group?: string }).group : undefined;
           return (
             <View key={row.key} style={b1RowS}>
@@ -125,7 +163,7 @@ function Buppyo3Page({ d }: { d: Buppyo3Data }) {
 
 // 별지5호 금융재산/금융채무 명세 (6열) — 화면 FinancialTable 1:1
 function B5FinancialTable({ rows, totalLabel, total }: {
-  rows: { kindLabel: string; amount: number }[];
+  rows: { kindLabel: string; institution?: string; amount: number }[];
   totalLabel: string;
   total: number;
 }) {
@@ -141,12 +179,25 @@ function B5FinancialTable({ rows, totalLabel, total }: {
       {rows.map((r, i) => (
         <View key={`fr${i}`} style={b1RowS}>
           <Cell w={FN[0]} kind="val">{r.kindLabel}</Cell><Cell w={FN[1]} kind="val"> </Cell>
-          <Cell w={FN[2]} kind="val"> </Cell><Cell w={FN[3]} kind="val"> </Cell>
+          <Cell w={FN[2]} kind="val" breakAt={B5_NAME_PT}>{r.institution ?? " "}</Cell><Cell w={FN[3]} kind="val"> </Cell>
           <Cell w={FN[4]} kind="val"> </Cell><Cell w={FN[5]} kind="amt">{f(r.amount)}</Cell>
         </View>
       ))}
       <PadRows count={Math.max(0, B5.rows - rows.length)} widths={FN} amtIdx={[5]} />
       <View style={b1RowS}><Cell w={sum} kind="head">{totalLabel}</Cell><Cell w={FN[5]} kind="amt">{f(total)}</Cell></View>
+    </View>
+  );
+}
+
+/** 신고서 항목 주석 — 화면 FormNotes와 같은 문구 */
+function BesshiNotes({ notes }: { notes?: string[] }) {
+  if (!notes?.length) return null;
+  return (
+    <View style={{ marginTop: 6 }}>
+      <Text style={{ fontSize: 7, color: "#374151" }}>신고서 항목 주석</Text>
+      {notes.map((n) => (
+        <Text key={n} style={{ fontSize: 7, color: "#374151", marginTop: 1 }}>{n}</Text>
+      ))}
     </View>
   );
 }
@@ -203,6 +254,7 @@ function Besshi5Page({ d }: { d: Besshi5Data }) {
           </View>
         ))}
       </View>
+      <BesshiNotes notes={d.notes} />
       <Text style={s.footer}>{B5.subtitle} · 인쇄 후 식별정보 수기 작성</Text>
     </Page>
   );
@@ -218,6 +270,8 @@ const b1Wrap = {
   marginBottom: 6,
 };
 const b1RowS = { flexDirection: "row" as const };
+// 묶음 머리 아랫단 — 긴 제목이 두 줄이 되면 칸 높이를 함께 늘린다
+const b1HeadRow = { flexDirection: "row" as const, flexGrow: 1 };
 const b1CellBase = {
   padding: 2,
   fontSize: 7,
@@ -233,9 +287,19 @@ const b1SectionTitle = { fontSize: 9, fontWeight: 700 as const, marginTop: 6, ma
 
 const b1SubLabel = { fontSize: 8, color: "#374151", marginTop: 4, marginBottom: 2 };
 
-function Cell({ w, kind, children }: { w: string; kind: "head" | "val" | "amt"; children?: React.ReactNode }) {
+function Cell({ w, kind, breakAt, children }: {
+  w: string;
+  kind: "head" | "val" | "amt";
+  /** 칸 안쪽 폭(pt) — 주면 칸보다 긴 낱말(긴 성명·분수)을 칸 안에서 줄바꿈한다 */
+  breakAt?: number;
+  children?: React.ReactNode;
+}) {
   const base = kind === "head" ? b1Head : kind === "amt" ? b1Amt : b1Val;
-  return <Text style={{ ...base, width: w }}>{children}</Text>;
+  return (
+    <Text style={{ ...base, width: w }} hyphenationCallback={breakAt ? breakLongWord(breakAt, base.fontSize) : undefined}>
+      {children}
+    </Text>
+  );
 }
 function b1chk(label: string, on: boolean | undefined): string {
   return `${on ? "[√]" : "[ ]"} ${label}`;
@@ -380,42 +444,230 @@ function Besshi1Page({ d }: { d: Besshi1Data }) {
           ※ 적용 한도: {f(d.appliedCap)} (영위기간 기준)
         </Text>
       ) : null}
+      <BesshiNotes notes={d.notes} />
       <Text style={s.footer}>{B1.subtitle} · 인쇄 후 식별정보 수기 작성</Text>
     </Page>
   );
 }
 
-/** 부표3·별지5호·별지1호 Page 배열 — 통합 결과 PDF에서 재사용 */
+// 별지6호의2 — react-pdf에는 rowSpan이 없어 「왼쪽 묶음 칸 + 오른쪽 열(View)」로 만든다. 오른쪽 열 안의 %는 그 열 기준이다.
+function B62Band({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <View style={b1RowS}>
+      <Cell w="8%" kind="head">{label}</Cell>
+      <View style={{ width: "92%" }}>{children}</View>
+    </View>
+  );
+}
+
+/** ⑤·⑧·⑨ 분수 칸 안쪽 폭(pt) — 약분되지 않는 긴 분수를 칸 안에서 줄바꿈한다 */
+const B62_SHARE_PT = 55;
+/** 상속인 성명 칸 안쪽 폭(pt) */
+const B62_NAME_PT = 70;
+/** 상속인 표 열 폭 — 성명·주민번호·⑤·⑥·⑦·⑧ (오른쪽 열 기준) */
+const B62_HEIR = ["15%", "18%", "12%", "12%", "31%", "12%"] as const;
+
+function Besshi6_2Page({ d }: { d: Besshi6_2Data }) {
+  const money = (v: number | undefined) => (v != null ? f(v) : " ");
+  const person = (name: string | undefined, residentNumber: string | undefined) => (
+    <View style={b1RowS}>
+      <Cell w="14%" kind="head">성명</Cell><Cell w="24%" kind="val" breakAt={110}>{name ?? " "}</Cell>
+      <Cell w="22%" kind="head">주민등록번호</Cell><Cell w="40%" kind="val">{residentNumber ?? " "}</Cell>
+    </View>
+  );
+  const wide = (label: string, value: string | undefined) => (
+    <View style={b1RowS}>
+      <Cell w="14%" kind="head">{label}</Cell><Cell w="86%" kind="val">{value ?? " "}</Cell>
+    </View>
+  );
+  const [NM, RN, SH, TEN, HOME, QS] = B62_HEIR;
+  const heirRow = (key: string, cells: string[]) => (
+    <View key={key} style={b1RowS} wrap={false}>
+      <Cell w={NM} kind="val" breakAt={B62_NAME_PT}>{cells[0]}</Cell>
+      <Cell w={RN} kind="val">{cells[1]}</Cell>
+      <Cell w={SH} kind="amt" breakAt={B62_SHARE_PT}>{cells[2]}</Cell>
+      <Cell w={TEN} kind="val">{cells[3]}</Cell>
+      <Cell w={HOME} kind="val"> </Cell>
+      <Cell w={QS} kind="amt" breakAt={B62_SHARE_PT}>{cells[4]}</Cell>
+    </View>
+  );
+
+  return (
+    <Page size="A4" style={s.page}>
+      <Text style={{ fontSize: 8, color: "#6b7280", marginBottom: 2 }}>{B6_2.subtitle}</Text>
+      <Text style={s.title}>{B6_2.title}</Text>
+      <Text style={{ fontSize: 7, color: "#6b7280", marginBottom: 4 }}>※ 뒤쪽의 작성방법을 읽고 작성하시기 바랍니다.</Text>
+
+      <Text style={b1SectionTitle}>1. 신고자</Text>
+      <View style={b1Wrap}>
+        <B62Band label="피상속인">
+          {person(d.decedentName, d.decedentResidentNumber)}
+          {wide("상속개시일", d.deathDate)}
+        </B62Band>
+        <B62Band label={"신청인\n(상속인)"}>
+          {person(d.applicantName, d.applicantResidentNumber)}
+          {wide("주소", undefined)}
+        </B62Band>
+      </View>
+
+      <Text style={b1SectionTitle}>2. 동거주택 현황</Text>
+      <View style={b1Wrap}>
+        <B62Band label="동거주택">
+          {wide("소재지", d.address)}
+          <View style={b1RowS}>
+            <Cell w="12%" kind="head">취득일</Cell>
+            <Cell w="12%" kind="val">{d.acquisitionDate ?? " "}</Cell>
+            <Cell w="22%" kind="head">{"① 동거기간\n(상속인이 미성년자인 기간은 제외)"}</Cell>
+            <Cell w="16%" kind="val">{d.cohabitPeriod ?? " "}</Cell>
+            <Cell w="22%" kind="head">{"② 평가가액\n(주택가액-담보채무액)"}</Cell>
+            <Cell w="16%" kind="amt">{money(d.evaluatedValue)}</Cell>
+          </View>
+          <View style={b1RowS}>
+            <Cell w="40%" kind="head">③ 상속개시일부터 소급하여 10년 이상 계속 1세대 1주택 여부</Cell>
+            <View style={{ width: "60%" }}>
+              <Cell w="100%" kind="val">{b1chk("해당", d.isSingleHousehold)}</Cell>
+              <View style={b1RowS}>
+                <Cell w="28%" kind="val">{b1chk("해당안됨", d.isSingleHousehold === false)}</Cell>
+                <Cell w="52%" kind="val">④ 예외유형</Cell>
+                <Cell w="20%" kind="val"> </Cell>
+              </View>
+            </View>
+          </View>
+        </B62Band>
+      </View>
+      <Text style={{ fontSize: 7, color: "#374151", marginTop: -4, marginBottom: 4 }}>
+        {`④ 예외유형: ${B6_2_EXCEPTION_TYPES.join(" / ")}`}
+      </Text>
+
+      <View style={b1Wrap}>
+        <B62Band label="상속인">
+          <View style={b1RowS}>
+            <Cell w={NM} kind="head">성명</Cell>
+            <Cell w={RN} kind="head">주민등록번호</Cell>
+            <Cell w={SH} kind="head">⑤ 동거주택지분</Cell>
+            <View style={{ width: `${parseFloat(TEN) + parseFloat(HOME)}%` }}>
+              <Cell w="100%" kind="head">요건충족 여부</Cell>
+              <View style={b1HeadRow}>
+                <Cell w={`${(parseFloat(TEN) / (parseFloat(TEN) + parseFloat(HOME))) * 100}%`} kind="head">⑥ 10년 이상 동거</Cell>
+                <Cell w={`${(parseFloat(HOME) / (parseFloat(TEN) + parseFloat(HOME))) * 100}%`} kind="head">
+                  {"⑦ 무주택자\n(피상속인과 공동으로 1세대 1주택을 보유한 자 포함)"}
+                </Cell>
+              </View>
+            </View>
+            <Cell w={QS} kind="head">{"⑧ 요건충족\n지분"}</Cell>
+          </View>
+          {d.heirRows.map((r, i) =>
+            heirRow(`h${i}`, [
+              r.name,
+              r.residentNumber ?? " ",
+              besshi6_2ShareText(r.cohabitShareLabel, r.cohabitShare) || " ",
+              r.meetsCohabitYears === undefined ? " " : r.meetsCohabitYears ? "○" : "×",
+              besshi6_2ShareText(r.qualifiedShareLabel, r.qualifiedShare) || " ",
+            ]),
+          )}
+          {Array.from({ length: Math.max(0, B6_2.minHeirRows - d.heirRows.length) }, (_, i) =>
+            heirRow(`b62-pad-${i}`, [" ", " ", " ", " ", " "]),
+          )}
+          <View style={b1RowS}>
+            <Cell w={`${100 - parseFloat(QS)}%`} kind="head">⑨ 계</Cell>
+            <Cell w={QS} kind="amt" breakAt={B62_SHARE_PT}>
+              {besshi6_2ShareText(d.totalQualifiedShareLabel, d.totalQualifiedShare) || " "}
+            </Cell>
+          </View>
+        </B62Band>
+      </View>
+
+      {/* 제목·표를 한 덩어리로 다음 쪽에 넘긴다 */}
+      <View wrap={false}>
+        <Text style={b1SectionTitle}>3. 동거주택 상속공제</Text>
+        <View style={b1Wrap}>
+          <View style={b1RowS}>
+            <Cell w="58%" kind="head">
+              {`⑩ 동거주택 공제대상액 (② 평가가액 × ⑨ 요건충족지분${d.deductionRatePercent ? ` × 공제율 ${d.deductionRatePercent}%` : ""})`}
+            </Cell>
+            <Cell w="42%" kind="amt">{money(d.deductionBase)}</Cell>
+          </View>
+          <View style={b1RowS}>
+            <Cell w="10%" kind="head">{"동거주택\n상속공제"}</Cell>
+            <View style={{ width: "90%" }}>
+              <View style={b1RowS}>
+                <Cell w="53.33%" kind="head">⑪ 한도금액</Cell><Cell w="46.67%" kind="amt">{f(d.cap)}</Cell>
+              </View>
+              <View style={b1RowS}>
+                <Cell w="53.33%" kind="head">⑫ 동거주택상속공제액 (⑩과 ⑪ 중 적은 금액)</Cell>
+                <Cell w="46.67%" kind="amt">{money(d.deductionAmount)}</Cell>
+              </View>
+            </View>
+          </View>
+        </View>
+      </View>
+
+      <View wrap={false} style={{ marginTop: 6 }}>
+        <Text style={{ fontSize: 8 }}>
+          「상속세 및 증여세법」 제23조의2 및 같은 법 시행령 제20조의2에 따라 동거주택상속공제신고서를 제출합니다.
+        </Text>
+        <Text style={{ fontSize: 8, textAlign: "right", marginTop: 6 }}>
+          년     월     일     신고인 (서명 또는 인)  세무서장 귀하
+        </Text>
+      </View>
+      <View wrap={false} style={{ marginTop: 8 }}>
+        <View style={b1Wrap}>
+          {/* 「수수료 없음」은 두 행을 합친 한 칸(원문) */}
+          <View style={b1RowS}>
+            <View style={{ width: "88%" }}>
+              <View style={b1RowS}>
+                <Cell w="20.45%" kind="head">{"신청(신고)인\n제출서류"}</Cell>
+                <Cell w="79.55%" kind="val">{B6_2_FOOT.attach.join("\n")}</Cell>
+              </View>
+              <View style={b1RowS}>
+                <Cell w="20.45%" kind="head">{"담당공무원\n확인사항"}</Cell>
+                <Cell w="79.55%" kind="val">{B6_2_FOOT.official.join("\n")}</Cell>
+              </View>
+            </View>
+            <Cell w="12%" kind="head">{B6_2_FOOT.fee}</Cell>
+          </View>
+        </View>
+        <Text style={{ fontSize: 8, fontWeight: 700, textAlign: "center", marginTop: 4 }}>{B6_2_FOOT.consentTitle}</Text>
+        <Text style={{ fontSize: 7, marginTop: 2 }}>{B6_2_FOOT.consent}</Text>
+        <Text style={{ fontSize: 8, textAlign: "right", marginTop: 6 }}>{B6_2_FOOT.consentSign}</Text>
+      </View>
+      <BesshiNotes notes={d.notes} />
+      <Text style={s.footer}>{B6_2.subtitle} · 인쇄 후 식별정보 수기 작성</Text>
+    </Page>
+  );
+}
+
+/** 부표3·별지5호·별지1호·별지2호·별지6호의2 Page 배열 — 통합 결과 PDF에서 재사용(화면 서식 순서) */
 export function DeductionBesshiPages({
   bp3,
   b5,
   b1,
-}: {
-  bp3: Buppyo3Data;
-  b5: Besshi5Data | null;
-  b1: Besshi1Data | null;
-}) {
+  b2,
+  b6_2,
+}: DeductionBesshiData) {
   return (
     <>
       <Buppyo3Page d={bp3} />
       {b5 ? <Besshi5Page d={b5} /> : null}
       {b1 ? <Besshi1Page d={b1} /> : null}
+      {b2 ? <Besshi2Page d={b2} /> : null}
+      {b6_2 ? <Besshi6_2Page d={b6_2} /> : null}
     </>
   );
 }
 
-export function InheritanceDeductionBesshiPdf({
-  bp3,
-  b5,
-  b1,
-}: {
+export interface DeductionBesshiData {
   bp3: Buppyo3Data;
   b5: Besshi5Data | null;
   b1: Besshi1Data | null;
-}) {
+  b2: Besshi2Data | null;
+  b6_2: Besshi6_2Data | null;
+}
+
+export function InheritanceDeductionBesshiPdf(props: DeductionBesshiData) {
   return (
     <Document>
-      <DeductionBesshiPages bp3={bp3} b5={b5} b1={b1} />
+      <DeductionBesshiPages {...props} />
     </Document>
   );
 }

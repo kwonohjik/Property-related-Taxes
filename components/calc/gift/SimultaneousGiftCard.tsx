@@ -239,6 +239,7 @@ export function SimultaneousGiftCard({
           onChange={(items) => onChange({ giftItems: items })}
           mode="gift"
           valuationDate={mainGiftDate || undefined}
+          burdenedTransferContext={{ scope: "extra", doneeIsSpouse: sub.donor === "spouse" }}
           hideHeader
           addPanelOpen={giftAddOpen}
           onAddPanelOpenChange={setGiftAddOpen}
@@ -295,6 +296,7 @@ export function SimultaneousGiftCard({
           <div className="space-y-4 rounded-lg border border-gray-200 bg-white/60 p-3 dark:border-gray-700 dark:bg-gray-900/30">
             <ExemptionChecklist
               category="gift"
+              giftDate={mainGiftDate || undefined}
               value={sub.exemptionItems}
               onChange={(items) => onChange({ exemptionItems: items })}
             />
@@ -305,6 +307,7 @@ export function SimultaneousGiftCard({
                 mode="gift"
                 currentGiftDate={mainGiftDate}
                 currentDonor={sub.donor || undefined}
+                currentGiftItems={sub.giftItems}
               />
             </div>
           </div>

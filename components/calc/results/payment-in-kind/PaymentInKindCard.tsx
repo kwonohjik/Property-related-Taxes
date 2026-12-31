@@ -20,6 +20,10 @@ import type {
 import { inheritancePayableBaseTax } from "@/lib/calc/inheritance-split-payment";
 import { inheritanceDeferralPayableNotice } from "@/lib/calc/inheritance-split-payment";
 import { inheritancePaymentInKindAssessment } from "@/lib/calc/inheritance-split-payment";
+import { classifyForPaymentInKind } from "@/lib/tax-engine/credits/payment-in-kind";
+import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
+import type { UnlistedStockLimit } from "@/lib/tax-engine/types/inheritance-payment-in-kind.types";
+import { inheritanceFilingMonths } from "@/lib/tax-engine/inheritance-gift-filing-era";
 import {
   PaymentInKindAcceptanceBlock,
   type PaymentInKindAcceptanceInputs,
@@ -30,12 +34,17 @@ export interface PaymentInKindCardProps {
   estateItems: EstateItem[];
   decedentType?: "resident" | "non_resident";
   enabled: boolean;
-  /** 관리·처분 부적당 제외액 (원) */
+  /** 처음부터 부적당한 재산(§71, 원) */
   ineligibleAmount: number;
+  laterIneligibleAmount: number;
   /** 희망 물납액 (원, 미입력 시 undefined) */
   requestedAmount?: number;
   /** 유가증권 수납가액 입력 (상증령 §75①3호) — enabled=false면 블록 없음 */
   acceptance?: PaymentInKindAcceptanceInputs;
+  /** 물납 신청일(없으면 기한 후 신고일·신고기한) — 요건·한도의 적용 시기. `inheritancePaymentInKindApplicationDate` */
+  applicationDate: string | undefined;
+  /** 상속개시일 — 비상장주식 물납 제한의 적용 시기 */
+  deathDate: string | undefined;
 }
 
 const cardWrap =
@@ -67,23 +76,44 @@ function ReqRow({
   );
 }
 
+/** §73④ 산식 풀어쓰기 — 0인 항은 적지 않는다 */
+function unlistedCapFormula(p: UnlistedStockLimit["capParts"]): string {
+  const minus = (label: string, n: number) => (n > 0 ? ` − ${label} ${formatKRW(n)}` : "");
+  const base =
+    `과세가액 ${formatKRW(p.taxableEstateValue)}${minus("비상장주식", p.unlistedStock)}` +
+    `${minus("사전증여 비상장주식", p.giftUnlistedStock)}${minus("상속인 거주주택", p.heirResidence)}`;
+  return `납부세액 ${formatKRW(p.finalTax)} − (${base})${minus("부적당 재산", p.excludedUnlisted)}, 0보다 작으면 0`;
+}
+
 export function PaymentInKindCard({
   result,
   estateItems,
   decedentType = "resident",
   enabled,
   ineligibleAmount,
+  laterIneligibleAmount,
   requestedAmount,
   acceptance,
+  applicationDate,
+  deathDate,
 }: PaymentInKindCardProps) {
   if (!enabled) return null;
 
   // 요건2·3·한도·§73④ 비상장 캡의 「납부세액」 = 결정세액 − §74 징수유예(상증법 §70①1호) — 별지9호 ㊸과 같은 판정 헬퍼
   const payable = inheritancePayableBaseTax(result);
   const hasDeferral = (result.culturalHeritageDeferredTax ?? 0) > 0;
-  const data = inheritancePaymentInKindAssessment(result, estateItems, ineligibleAmount, requestedAmount);
+  const data = inheritancePaymentInKindAssessment(result, estateItems, { fromStart: ineligibleAmount, later: laterIneligibleAmount }, requestedAmount, { applicationDate, deathDate });
   const r = data.requirement;
-  const filingMonths = decedentType === "non_resident" ? 9 : 6;
+  const filingMonths = inheritanceFilingMonths({ decedentType, foreignAddressHeir: result.foreignAddressHeir });
+  const unlistedLimit = data.unlistedLimit;
+  // 수납가액 블록 — 고른 종목이 비상장주식이면 §73④ 한도까지만, 물납 재산에 들지 않았으면 0원(미달 판정은 물납신청세액 전체)
+  const filingAmount = data.acceptedRequest ?? data.allowedLimit;
+  const acceptanceItem = acceptance?.enabled ? estateItems.find((i) => i.id === acceptance.itemId) : undefined;
+  const acceptanceUnlisted = acceptanceItem !== undefined && classifyForPaymentInKind(acceptanceItem) === "unlistedStock";
+  const acceptanceCap = !acceptanceUnlisted ? undefined : data.unlistedIncluded ? unlistedLimit?.unlistedCap : 0;
+  const payableNone = data.eligible && data.allowedLimit === 0;
+  const limitMarks = ["①", ...(data.limit2 !== null ? ["②"] : []), ...(unlistedLimit ? ["③"] : []), ...(data.cappedByPropertyValue ? ["④"] : []), ...(data.cappedByTax ? ["납부세액"] : [])];
+  const limitLabel = limitMarks.length === 1 ? "①" : `${limitMarks.length === 2 ? limitMarks.join("과 ") : limitMarks.join("·")} 중 작은 금액`;
 
   return (
     <div className={cardWrap}>
@@ -104,27 +134,29 @@ export function PaymentInKindCard({
           <ReqRow
             ok={r.meetsOverHalf}
             label="부동산·유가증권 > 상속재산 1/2"
-            detail={`${formatKRW(r.realEstateSecuritiesValue)} vs ${formatKRW(r.halfThreshold)} (요건1 §73①1호)`}
+            detail={`${formatKRW(r.realEstateSecuritiesValue)} vs ${formatKRW(r.halfThreshold)} (요건1 ${r.financialApplies ? "§73①1호" : "당시 §73①"}) — 상속재산가액 ${formatKRW(data.estateBase)}${data.giftTotal > 0 ? `(사전증여 ${formatKRW(data.giftTotal)} 포함)` : ""}의 1/2`}
           />
           <ReqRow
-            ok={r.meetsTaxOver20M}
-            label="납부세액 > 2천만원"
-            detail={`${formatKRW(payable)} (요건2 §73①2호)`}
+            ok={r.meetsMinTax}
+            label={`납부세액 > ${r.taxThreshold === 20_000_000 ? "2천만원" : "1천만원"}`}
+            detail={`${formatKRW(payable)} (요건2 ${r.financialApplies ? "§73①2호" : "당시 §73①"})`}
           />
-          <ReqRow
-            ok={r.meetsTaxOverFinancial}
-            label="납부세액 > 금융재산"
-            detail={`${formatKRW(payable)} vs ${formatKRW(r.financialValue)} (요건3 §73①3호)`}
-          />
+          {r.financialApplies && (
+            <ReqRow
+              ok={r.meetsTaxOverFinancial}
+              label="납부세액 > 금융재산"
+              detail={`${formatKRW(payable)} vs ${formatKRW(r.financialValue)} (요건3 §73①3호)`}
+            />
+          )}
           {hasDeferral && (
             <p className="text-caption text-gray-600 dark:text-gray-400" data-testid="payment-in-kind-deferral-notice">
               ※ {inheritanceDeferralPayableNotice("payment_in_kind")}
             </p>
           )}
           <p
-            className={`text-xs font-medium ${data.eligible ? "text-sky-700 dark:text-sky-300" : "text-rose-700 dark:text-rose-300"}`}
+            className={`text-xs font-medium ${data.eligible && !payableNone ? "text-sky-700 dark:text-sky-300" : "text-rose-700 dark:text-rose-300"}`}
           >
-            → {data.eligible ? "물납 신청 가능" : "물납 요건 미충족"}
+            → {!data.eligible ? "물납 요건 미충족" : payableNone ? "요건은 갖췄지만 물납할 수 있는 금액이 없음" : "물납 신청 가능"}
           </p>
         </div>
 
@@ -139,17 +171,41 @@ export function PaymentInKindCard({
                 <span>① 부동산·유가증권 안분세액</span>
                 <span className={amountCell}>{formatKRW(data.limit1)}</span>
               </div>
-              <div className="flex justify-between text-xs">
-                <span>② 납부세액 − 순금융 − 상장</span>
-                <span className={amountCell}>{formatKRW(data.limit2)}</span>
-              </div>
+              {data.limit2 !== null && (
+                <div className="flex justify-between text-xs">
+                  <span>② 납부세액 − 순금융 − 상장</span>
+                  <span className={amountCell}>{formatKRW(data.limit2)}</span>
+                </div>
+              )}
+              {unlistedLimit && (
+                <div className="flex justify-between text-xs" data-testid="payment-in-kind-unlisted-limit">
+                  <span>
+                    ③ 비상장주식이 아닌 물납 재산 {formatKRW(unlistedLimit.otherValue)} + 비상장주식 한도{" "}
+                    {formatKRW(unlistedLimit.unlistedCap)} (상증령 §73④)
+                  </span>
+                  <span className={amountCell}>{formatKRW(unlistedLimit.total)}</span>
+                </div>
+              )}
+              {unlistedLimit && (
+                <p className="text-caption text-gray-600 dark:text-gray-400">
+                  · 비상장주식 한도 = {unlistedCapFormula(unlistedLimit.capParts)}
+                </p>
+              )}
+              {data.cappedByTax && (
+                <div className="flex justify-between text-xs">
+                  <span>납부세액 — 물납은 납부세액 안에서만 합니다</span>
+                  <span className={amountCell}>{formatKRW(payable)}</span>
+                </div>
+              )}
+              {data.cappedByPropertyValue && (
+                <div className="flex justify-between text-xs" data-testid="payment-in-kind-property-cap">
+                  <span>④ 물납할 수 있는 재산의 가액 (상증령 §75①)</span>
+                  <span className={amountCell}>{formatKRW(data.allowedLimit)}</span>
+                </div>
+              )}
               <div className="flex justify-between text-xs font-semibold text-sky-700 dark:text-sky-300">
-                <span>▶ 허용한도 = ①과 ② 중 작은 금액</span>
+                <span>▶ 허용한도 = {limitLabel}</span>
                 <span className={amountCell} data-testid="payment-in-kind-allowed-limit">{formatKRW(data.allowedLimit)}</span>
-              </div>
-              <div className="flex justify-between text-caption text-gray-600 dark:text-gray-400">
-                <span>· 비상장주식 별도한도(상증령 §73④, 기준=과세가액)</span>
-                <span className={amountCell}>{formatKRW(data.unlistedStockCap)}</span>
               </div>
               {data.acceptedRequest != null && (
                 <div className="flex justify-between text-xs">
@@ -166,7 +222,9 @@ export function PaymentInKindCard({
                 <PaymentInKindAcceptanceBlock
                   result={result}
                   estateItems={estateItems}
-                  requestedTax={data.acceptedRequest ?? data.allowedLimit}
+                  requestedTax={filingAmount}
+                  payableByStock={acceptanceCap}
+                  payableByStockLaw={data.unlistedIncluded ? TAX_CREDIT.PAYMENT_IN_KIND_UNLISTED_CAP : TAX_CREDIT.PAYMENT_IN_KIND_UNLISTED_SHORTAGE}
                   requestedFromLimit={data.acceptedRequest == null}
                   inputs={acceptance}
                 />
@@ -198,7 +256,8 @@ export function PaymentInKindCard({
         {/* 경고·안내 */}
         <div className={`space-y-1 text-caption text-gray-600 dark:text-gray-400 ${divider}`}>
           <p>
-            ※ 물납 신청은 상속세 신고기한까지(상속개시월 말일 + {filingMonths}개월).
+            ※ 물납은 상속세 신고기한(상속개시월 말일 + {filingMonths}개월)까지 하는 신고와 함께 신청합니다. 수정신고·기한 후 신고를 하면 그 신고와 함께,
+            세액 결정통지를 받으면 납부고지서의 납부기한까지 신청할 수 있습니다({TAX_CREDIT.PAYMENT_IN_KIND_APPLICATION_TIMING}).
           </p>
           {data.warnings.map((w, i) => (
             <p key={i} className="text-amber-700 dark:text-amber-400">

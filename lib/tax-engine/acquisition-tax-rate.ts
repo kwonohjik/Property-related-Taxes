@@ -20,6 +20,7 @@ import { applyRate } from "./tax-utils";
 import { round2 } from "./area-utils";
 import { isPre16855MidBracket } from "./acquisition-housing-rate-era";
 import { isHousingShareBasisInForce } from "./acquisition-housing-rate-era";
+import { isEducationTaxObject, isLocalTaxCar, nonRealtyStandardRate } from "./acquisition-non-realty-rate";
 import type {
   TaxRateDecision,
   PropertyObjectType,
@@ -56,8 +57,9 @@ export function linearInterpolationRate(acquisitionValue: number): number {
  * 법문: 취득 지분의 취득당시가액 × 전체 주택의 시가표준액 ÷ 취득 지분의 시가표준액.
  * 취득 지분의 시가표준액을 전체 시가표준액 × 지분율로 보아(지분 비례) 취득 지분의 취득당시가액 ÷ 지분율로 구한다
  * — 사용자 결정 2026-11-28(교재 대조 T6). 세율 판정에만 쓰고 과세표준은 지분 가액 그대로다(§11②).
+ * 부담부증여는 채무액 부분(유상분)의 구간이 이 값이다 — 조심 2022지1413·2023지4991(지분 수증).
  *
- * @returns 지분 취득(0 < share < 1)인 주택 유상거래면 전체가액, 아니면 undefined
+ * @returns 지분 취득(0 < share < 1)인 주택 유상거래·부담부증여면 전체가액, 아니면 undefined
  */
 export function housingShareRateBasis(input: {
   propertyType: PropertyObjectType;
@@ -70,14 +72,17 @@ export function housingShareRateBasis(input: {
   const share = input.acquisitionOwnershipShare;
   if (input.propertyType !== "housing") return undefined;
   if (!isHousingShareBasisInForce(input.acquisitionDate)) return undefined;
-  if (!["purchase", "exchange", "auction", "in_kind_investment"].includes(input.acquisitionCause)) return undefined;
+  if (!["purchase", "exchange", "auction", "in_kind_investment", "burdened_gift"].includes(input.acquisitionCause)) return undefined;
   if (share === undefined || !(share > 0 && share < 1)) return undefined;
   return Math.floor(input.taxBase / share);
 }
 
 /** `housingShareRateBasis` 적용 안내 — 지분 비례 가정과 법문 계산식을 함께 알린다 */
-export function housingShareRateBasisWarning(basis: number, share: number): string {
-  return `지분 취득 주택 — 세율은 전체 주택의 취득당시가액 ${basis.toLocaleString("ko-KR")}원(지분 가액을 지분율 ${share}로 나눈 값)으로 판정하고 과세표준은 지분 가액입니다. 취득 지분의 시가표준액이 지분율에 비례하지 않으면 「취득 지분 가액에 전체 시가표준액을 곱하고 취득 지분 시가표준액으로 나눈 값」으로 다시 확인하세요 (지방세법 §11①8호 후단).`;
+export function housingShareRateBasisWarning(basis: number, share: number, acquisitionCause?: AcquisitionCause): string {
+  const burdened = acquisitionCause === "burdened_gift"
+    ? " 부담부증여는 이 값으로 채무액 부분(유상분)의 세율 구간을 정합니다(조세심판원 조심 2022지1413)."
+    : "";
+  return `지분 취득 주택 — 세율은 전체 주택의 취득당시가액 ${basis.toLocaleString("ko-KR")}원(지분 가액을 지분율 ${share}로 나눈 값)으로 판정하고 과세표준은 지분 가액입니다. 취득 지분의 시가표준액이 지분율에 비례하지 않으면 「취득 지분 가액에 전체 시가표준액을 곱하고 취득 지분 시가표준액으로 나눈 값」으로 다시 확인하세요 (지방세법 §11①8호 후단).${burdened}`;
 }
 
 /**
@@ -142,12 +147,18 @@ export function getBasicRate(
      * 판정은 `isNonprofitBusinessOperatorInput`.
      */
     nonprofitBusinessOperator?: boolean;
+    /** 차량·기계장비·선박·항공기의 종류(§12①1~4호) — 없으면 오류(`acquisition-non-realty-rate.ts`) */
+    nonRealtyKind?: string;
   }
 ): {
   rate: number;
   isLinearInterpolation: boolean;
   legalBasis: string;
 } {
+  // ── 부동산 외 취득 (§12①) — 아래 §11 부동산 세율을 쓰지 않는다. 간주취득은 아래 §15② ──
+  const nonRealty = nonRealtyStandardRate(propertyType, acquisitionCause, opts?.nonRealtyKind);
+  if (nonRealty) return { ...nonRealty, isLinearInterpolation: false };
+
   // ── 상속 ──
   if (acquisitionCause === "inheritance") {
     // 지방세법 §11①1: 상속으로 인한 부동산 취득 — 가. 농지 2.3% / 나. 농지 외의 것 2.8%
@@ -155,11 +166,7 @@ export function getBasicRate(
     const rate =
       propertyType === "land_farmland"
         ? 0.023  // 농지 상속(§11①1가): 2.3% — inheritance_farmland 원인과 동일 세율
-        : propertyType === "housing" ||
-            propertyType === "land" ||
-            propertyType === "building"
-          ? 0.028  // 농지 외 부동산 상속(§11①1나): 2.8% (주택·비농지 토지·건물)
-          : 0.04;  // 부동산 외(차량·선박 등)는 §12 등 별도 — 종전 처리 유지
+        : 0.028; // 농지 외 부동산 상속(§11①1나): 2.8% (주택·비농지 토지·건물)
     return { rate, isLinearInterpolation: false, legalBasis: ACQUISITION.BASIC_RATE };
   }
   if (acquisitionCause === "inheritance_farmland") {
@@ -233,19 +240,7 @@ export function getBasicRate(
     case "land_farmland":
       return { rate: 0.03, isLinearInterpolation: false, legalBasis: ACQUISITION.BASIC_RATE }; // 농지 3%
 
-    case "land":
-    case "building":
-    case "vehicle":
-    case "machinery":
-    case "aircraft":
-    case "vessel":
-    case "mining_right":
-    case "fishing_right":
-    case "membership":
-    case "standing_tree":
-      return { rate: 0.04, isLinearInterpolation: false, legalBasis: ACQUISITION.BASIC_RATE }; // 4%
-
-    default:
+    default: // 토지·건물 4% (부동산 외는 위 §12①에서 반환)
       return { rate: 0.04, isLinearInterpolation: false, legalBasis: ACQUISITION.BASIC_RATE };
   }
 }
@@ -266,6 +261,7 @@ interface RateDecisionInput {
   pre16855HousingRate?: boolean;
   /** §11①2호 단서 비영리사업자(시행령 §22) — `isNonprofitBusinessOperatorInput` */
   nonprofitBusinessOperator?: boolean;
+  nonRealtyKind?: string;
 }
 
 /**
@@ -293,7 +289,7 @@ export function decideTaxRate(input: RateDecisionInput): TaxRateDecision {
     propertyType,
     acquisitionCause,
     input.rateBasisValue ?? acquisitionValue,
-    { pre16855HousingRate: input.pre16855HousingRate, nonprofitBusinessOperator: input.nonprofitBusinessOperator }
+    { pre16855HousingRate: input.pre16855HousingRate, nonprofitBusinessOperator: input.nonprofitBusinessOperator, nonRealtyKind: input.nonRealtyKind }
   );
 
   return {
@@ -338,11 +334,15 @@ export interface AdditionalTaxInput {
   basicRate?: number;
   /** §15① 세율특례 적용 여부 — 본세가 특례세율로 줄어 있어 표준세율 본세를 따로 산출한다 */
   isSpecialRate?: boolean;
+  /** 표준세율이 §11①8호가 아닌 취득(공유물·합유물 분할 5호·6호, 법인 합병·분할 7호) — 주택이어도 8호 교육세 산식(본세 × 50%)이 아니라 본문 (표준세율 − 2%) × 20% */
+  isCoOwnershipSplit?: boolean;
   /**
    * 농특세 서민주택 판정 — `partial`(일부만 서민주택)일 때만 6호를 서민주택이 아닌 부분 과세표준에만 매긴다.
    * 그 밖(legacy·none·all·undefined)은 면적만 보는 `isNationalHousingScale` 그대로(계획서 §5.3 — 의미를 바꾸지 않는다)
    */
   natHousingScope?: NatHousingScope;
+  /** 차량·기계장비 종류 — 「지방세법」 §124 자동차면 농특세 비과세 · 지방교육세 없음 */
+  nonRealtyKind?: string;
 }
 
 export interface AdditionalTaxResult {
@@ -472,6 +472,8 @@ export function calcRuralSpecialTax(input: AdditionalTaxInput): number {
   if (input.natHousingScope?.mode === "partial") {
     return Math.floor(calcRuralSpecialTaxBase({ ...input, taxBase: input.natHousingScope.nonScaleTaxBase }) * ACQUISITION_CONST.RURAL_SURCHARGE_RATE);
   }
+  // 「지방세법」 §124 자동차의 취득세 — 농특세법 §4 10호의2
+  if (isLocalTaxCar(input.propertyType, input.nonRealtyKind)) return 0;
   // 주택 면제 기준 이하 — [P4-4] 읍·면 지역 100㎡
   if (isNationalHousingScale(input)) {
     return 0;
@@ -505,12 +507,14 @@ export function calcLocalEducationTax(input: AdditionalTaxInput): number {
   if (isDeemedAcquisition) {
     return 0;
   }
+  // §150 1호 — 차량(·§124 자동차인 기계장비)·입목·광업권·어업권·회원권은 지방교육세 납세의무가 없다
+  if (!isEducationTaxObject(propertyType, input.nonRealtyKind)) return 0;
 
   // [R3-05] 가목 §13②③⑥⑦(대도시 법인 5년내·본점+대도시 중복·사치성+대도시법인) 비주택:
   //   본문 계산방법(표준세율−2%)×20%로 산출한 지방교육세액 × 300% (§151①1가).
   //   ★ 법인 §11①8 주택은 §151①1가 단서로 나목(0.4%) — 단서가 없던 2020.8.12. 전 취득만 이 값으로 오고
   //   (`corpOnerousHousingEduType`), 그때 본문은 §11①8호 괄호(표준세율 본세 × 50% × 20%)다.
-  const isHousingOnerousCause =
+  const isHousingOnerousCause = !input.isCoOwnershipSplit &&
     propertyType === "housing" && ["purchase", "exchange", "auction", "in_kind_investment"].includes(acquisitionCause ?? "");
   if (surchargeType === "section13_gamok" && isHousingOnerousCause) {
     return Math.floor(applyRate(taxBase, basicRate) * 0.5 * ACQUISITION_CONST.EDU_RATE) * 3;
@@ -545,6 +549,7 @@ export function calcLocalEducationTax(input: AdditionalTaxInput): number {
   // [E-6] 종전 §11④2호 4주택 이상은 §11①8호가 아니다 → 아래 본문 (표준세율 − 2%) × 20%
   const isHousingOnerous =
     propertyType === "housing" &&
+    !input.isCoOwnershipSplit &&
     surchargeType !== "pre17473_four_house" &&
     ["purchase", "exchange", "auction", "in_kind_investment"].includes(acquisitionCause ?? "");
 
@@ -580,10 +585,11 @@ export function calcLocalEducationTaxSimple(taxBase: number): number {
 export function buildLocalEducationTaxFormula(
   surchargeType: AdditionalTaxInput["surchargeType"],
   propertyType: string,
-  acquisitionCause: string
+  acquisitionCause: string,
+  isCoOwnershipSplit = false
 ): string {
   const isHousingOnerousCause =
-    propertyType === "housing" &&
+    propertyType === "housing" && !isCoOwnershipSplit &&
     ["purchase", "exchange", "auction", "in_kind_investment"].includes(acquisitionCause);
   if (surchargeType === "section13_gamok" && isHousingOnerousCause)
     return `취득세 본세(표준세율) × 50% × 20% × 300% (§151①1가: 2020.8.12. 전 취득 — 법인 §11①8호 주택을 나목으로 보내는 단서는 ${ACQUISITION.SURCHARGE_17473_GENERAL_APPLICATION}에 따라 그 뒤 취득분부터)`;
@@ -625,7 +631,9 @@ export function calcTaxWithAdditional(
     isRuralRegion?: boolean;
     basicRate?: number;
     isSpecialRate?: boolean;
+    isCoOwnershipSplit?: boolean;
     natHousingScope?: NatHousingScope;
+    nonRealtyKind?: string;
   }
 ): AdditionalTaxResult {
   const input: AdditionalTaxInput = {
@@ -640,7 +648,9 @@ export function calcTaxWithAdditional(
     isRuralRegion: options?.isRuralRegion,
     basicRate: options?.basicRate,
     isSpecialRate: options?.isSpecialRate,
+    isCoOwnershipSplit: options?.isCoOwnershipSplit,
     natHousingScope: options?.natHousingScope,
+    nonRealtyKind: options?.nonRealtyKind,
   };
 
   const ruralSpecialTax = calcRuralSpecialTax(input);
@@ -680,6 +690,7 @@ export function calcBurdenedGiftTax(
     pre16855HousingRate?: boolean;
     /** 무상분 표준세율에 §11①2호 단서(비영리사업자 2.8%) — `isNonprofitBusinessOperatorInput` */
     nonprofitBusinessOperator?: boolean;
+    nonRealtyKind?: string;
   }
 ): {
   onerousTax: number;
@@ -697,6 +708,7 @@ export function calcBurdenedGiftTax(
   } else {
     const basic = getBasicRate(propertyType, "purchase", acquisitionValue, {
       pre16855HousingRate: surchargeRates?.pre16855HousingRate,
+      nonRealtyKind: surchargeRates?.nonRealtyKind,
     });
     onerousRate = basic.rate;
     if (basic.isLinearInterpolation) {
@@ -716,6 +728,7 @@ export function calcBurdenedGiftTax(
     surchargeRates?.gratuitousRate ??
     getBasicRate(propertyType, "gift", acquisitionValue, {
       nonprofitBusinessOperator: surchargeRates?.nonprofitBusinessOperator,
+      nonRealtyKind: surchargeRates?.nonRealtyKind,
     }).rate;
   const gratuitousTax = applyRate(gratuitousTaxBase, gratuitousRate);
 

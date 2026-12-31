@@ -26,6 +26,9 @@ import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import { CurrencyInput, parseAmount } from "@/components/calc/inputs/CurrencyInput";
 import { Frac } from "@/components/calc/results/shared/FormulaParts";
 import { computeLumpSumDeductionBase } from "@/lib/tax-engine/tax-utils";
+import { applyRate } from "@/lib/tax-engine/tax-utils";
+import { estimatedDeductionRate } from "@/lib/tax-engine/legal-codes/transfer-nbl";
+import { useAssetUnregistered } from "./use-asset-unregistered";
 import { getOwnershipRatio } from "@/lib/calc/transfer-tax-api-asset-basics";
 
 interface Props {
@@ -34,6 +37,8 @@ interface Props {
 }
 
 export function HousingContribEstimatedSection({ asset, onChange }: Props) {
+  const deductionRate = estimatedDeductionRate(useAssetUnregistered(asset));
+  const deductionPct = `${deductionRate * 100}%`;
   const ownershipRatio = getOwnershipRatio(asset);
   const rights = parseAmount(asset.redevRightsValue);
   const stdAtAcq = parseAmount(asset.redevHousingStdPriceAtAcq);
@@ -54,9 +59,9 @@ export function HousingContribEstimatedSection({ asset, onChange }: Props) {
     //    (`feedback_ui_engine_dual_truth_avoidance`). 환산취득가는 지분 스케일 대상이
     //    아니다 — 엔진 rationale도 권리가액 × PHD / PHD 그대로다.
     const lumpDeductionBase = computeLumpSumDeductionBase(stdAtAcq, ownershipRatio);
-    const estimatedDeduction = Math.floor(lumpDeductionBase * 0.03);
+    const estimatedDeduction = applyRate(lumpDeductionBase, deductionRate);
     return { convertedAcquisition, lumpDeductionBase, estimatedDeduction };
-  }, [rights, stdAtAcq, stdAtApproval, ownershipRatio]);
+  }, [rights, stdAtAcq, stdAtApproval, ownershipRatio, deductionRate]);
 
   return (
     <div className="rounded-lg border border-fuchsia-200 bg-fuchsia-50/40 p-3 space-y-2 dark:bg-fuchsia-950/40">
@@ -79,7 +84,7 @@ export function HousingContribEstimatedSection({ asset, onChange }: Props) {
           ※ 분자: 취득일 직전 최근 주택공시가격(공시일 기준) / 분모: 관리처분인가일 직전 최근 주택공시가격
         </p>
         <p className="mt-0.5 text-micro text-fuchsia-700 dark:text-fuchsia-300">
-          ※ 개산공제(§163⑥) = 취득당시 주택공시가격 × 3% — 자동 산출, 별도 입력 불필요
+          ※ 개산공제(§163⑥) = 취득당시 주택공시가격 × {deductionPct} — 자동 산출, 별도 입력 불필요
         </p>
       </div>
 
@@ -124,7 +129,7 @@ export function HousingContribEstimatedSection({ asset, onChange }: Props) {
                 산식이 자기 금액을 재현하지 못한다(`feedback_engine_result_display_drift`).
                 엔진 `valuationMeta.lumpDeductionBase`와 같은 규약. */}
           <p className="font-mono tabular-nums">
-            개산공제(§163⑥) = {preview.lumpDeductionBase.toLocaleString("ko-KR")} × 3%{" "}
+            개산공제(§163⑥) = {preview.lumpDeductionBase.toLocaleString("ko-KR")} × {deductionPct}{" "}
             = <span className="font-semibold">{preview.estimatedDeduction.toLocaleString("ko-KR")}</span>
           </p>
           {ownershipRatio < 1 && (

@@ -25,6 +25,7 @@
  * Design: docs/02-design/features/inheritance-unlisted-stock-valuation.engine.design.md
  */
 
+import { VALUATION } from "@/lib/tax-engine/legal-codes";
 import type {
   UnlistedStockValuationInput,
   UnlistedStockValuationResult,
@@ -63,6 +64,8 @@ import { section54_1FloorPercentLabel } from "./section-54-1-floor-era";
 import { maxShareholderPremiumEraNotices } from "./max-shareholder-premium-era";
 import { resolveSection54_4_2ByBusinessStart } from "./section-54-4-2-business-period";
 import { isSection54_4_2ByBusinessStart } from "./section-54-4-2-business-period";
+import { netAssetOnlyReasonsOf } from "./net-asset-only-reasons";
+import { isUnconditionalNetAssetOnlyReason } from "./net-asset-only-reasons";
 import { section54_4_2Notices } from "./section-54-4-2-business-period";
 import { computeUnlistedNetIncomeStage } from "./unlisted-net-income-stage";
 import { resolveGoodwillExclusionReason } from "./goodwill-section-55-3-2";
@@ -87,11 +90,13 @@ export function evaluateUnlistedStockV2(
   // U-10 — §54④2호(사업개시 전·사업개시 후 3년 미만)는 사업개시일로 판정한다(무조건 사유 · 휴업·폐업은 사용자 선택).
   const businessPeriod = resolveSection54_4_2ByBusinessStart(input.businessStartDate, input.evaluationDate);
   const autoLt3y = isSection54_4_2ByBusinessStart(businessPeriod);
-  const userReason = input.netAssetOnlyReason;
-  const netAssetOnlyUnconditional =
-    userReason === "liquidation" || userReason === "lt3y" || userReason === "remaining_3y" || autoLt3y;
-  // §55③ 배제 라벨 — 1호(청산·부동산 80%)는 사용자 사유, 그 밖에는 날짜로 성립한 2호가 앞선다
-  const goodwillReason = resolveGoodwillExclusionReason(userReason, autoLt3y);
+  // §54④ 사유는 겹칠 수 있다 — 1·2·6호가 하나라도 있으면 조건 없이 순자산가치, 3·5호만 있으면 단서 비교
+  const reasons = netAssetOnlyReasonsOf(input);
+  const unconditionalReasons = reasons.filter(isUnconditionalNetAssetOnlyReason).join("·");
+  const provisoReasons = reasons.filter((r) => !isUnconditionalNetAssetOnlyReason(r)).join("·");
+  const netAssetOnlyUnconditional = unconditionalReasons !== "" || autoLt3y;
+  // §55③ 배제 라벨 — 1호(청산·부동산 80%) → 2호(고른 사유·날짜로 성립) 순
+  const goodwillReason = resolveGoodwillExclusionReason(reasons, autoLt3y);
   // PR-0d — §55③2호 단서(2015.2.3.~) · §59② 괄호 개인사업 기간(2020.2.11.~)
   const goodwillProviso = resolveGoodwillProviso({
     inputs: input.goodwillInputs,
@@ -231,7 +236,7 @@ export function evaluateUnlistedStockV2(
   }
   if (goodwillProviso.pre2020Unsupported) warnings.push(PRE2020_PROVISO_UNSUPPORTED_MESSAGE);
 
-  // ③ = max(0, 다 + 라) — 상증령 §55① 후단 0원 하한은 §55③에 따라 영업권을 합산한 «뒤»에 건다(Q-1).
+  // ③ = max(0, 다 + 라) — 상증령 §55① 전단 0원 하한은 §55③에 따라 영업권을 합산한 «뒤»에 건다(Q-1).
   //   §55③ 단서 1~3호는 calcGoodwill이 goodwillFinal 0 → max(0, 다).
   const netAssetBeforeFloor = netAssetResult.netAssetBeforeGoodwill + goodwill.goodwillFinal;
   const netAssetZeroFloorApplied = netAssetBeforeFloor < 0;
@@ -257,7 +262,7 @@ export function evaluateUnlistedStockV2(
     //   - 평가기준일 2026.2.27. 전(단서 신설 전): 무조건 순자산 자기참조 X = floor(A/(N−t)) (부칙 <제36131호> 제11조 · U-03 형제)
     //   - 단서 시대: 가중평균 자기참조 X_w가 순자산가치보다 낮을 때만 순자산 자기참조.
     //     X_w < (A + t·X_w)/N ⇔ X_w < A/(N−t) — 비교 기준은 floor(A/(N−t)) 하나로 정해진다.
-    const provisoReason = userReason === "real_estate_80" || userReason === "stock_holding_80";
+    const provisoReason = provisoReasons !== "";
     const provisoEra = hasSection54_4Proviso(toOptionalDate(input.evaluationDate));
     const treasuryShares = input.treasuryStock.shares;
     const solve = (netAssetOnly: boolean) =>
@@ -277,13 +282,13 @@ export function evaluateUnlistedStockV2(
     if (preProvisoNetAssetOnly) {
       netAssetOnlyBasis = "pre_proviso";
       appliedRules.push(
-        `§54④ ${userReason} — 순자산 단독 자기참조 (평가기준일 2026.2.27. 전 · 단서 신설 전)`,
+        `§54④ ${provisoReasons} — 순자산 단독 자기참조 (평가기준일 2026.2.27. 전 · 단서 신설 전)`,
       );
     } else if (!netAssetOnlyUnconditional && provisoReason) {
       const srNetAsset = solve(true); // X = floor(A/(N−t))
       if (sr.weightedSelfRef < srNetAsset.finalPerShareValue) {
         appliedRules.push(
-          `§54④ ${userReason} 단서 발동 — 가중평균 자기참조(${sr.weightedSelfRef}) < 순자산 자기참조(${srNetAsset.finalPerShareValue})`,
+          `§54④ ${provisoReasons} 단서 발동 — 가중평균 자기참조(${sr.weightedSelfRef}) < 순자산 자기참조(${srNetAsset.finalPerShareValue})`,
         );
         provisoWeighted = sr.weightedSelfRef;
         netAssetOnlyBasis = "proviso_triggered";
@@ -317,14 +322,14 @@ export function evaluateUnlistedStockV2(
     };
   } else {
     // 미보유 + 소각·감자 공통 — 소각은 effectiveTotalShares=N−t 주입으로 ④·⑤가 차감 반영됨.
-    if (input.netAssetOnlyReason || autoLt3y) {
+    if (reasons.length > 0 || autoLt3y) {
       // 무조건 사유 (1·2·6호 · 사업개시일로 성립한 2호): 순자산 단독 — 3·5호 단서·연혁 분기보다 먼저
       if (netAssetOnlyUnconditional) {
         finalPerShareValue = netAssetPerShare;
         weightedAvgPerShare = 0; // 미적용 표시
         netAssetOnlyBasis = "unconditional";
-        if (userReason === "liquidation" || userReason === "lt3y" || userReason === "remaining_3y") {
-          appliedRules.push(`§54④ ${userReason} — 순자산 단독 (무조건)`);
+        if (unconditionalReasons) {
+          appliedRules.push(`§54④ ${unconditionalReasons} — 순자산 단독 (무조건)`);
         }
       } else if (!hasSection54_4Proviso(toOptionalDate(input.evaluationDate))) {
         // 3·5호 + 평가기준일 2026.2.27. 전: 단서 신설 전이라 무조건 순자산 단독 (부칙 <제36131호> 제11조 · U-03)
@@ -332,7 +337,7 @@ export function evaluateUnlistedStockV2(
         weightedAvgPerShare = 0; // 미적용 표시
         netAssetOnlyBasis = "pre_proviso";
         appliedRules.push(
-          `§54④ ${input.netAssetOnlyReason} — 순자산 단독 (평가기준일 2026.2.27. 전 · 단서 신설 전)`,
+          `§54④ ${provisoReasons} — 순자산 단독 (평가기준일 2026.2.27. 전 · 단서 신설 전)`,
         );
       } else {
         // 단서 사유 (3·5호): 가중평균 < 순자산일 때만
@@ -340,7 +345,7 @@ export function evaluateUnlistedStockV2(
           finalPerShareValue = netAssetPerShare;
           netAssetOnlyBasis = "proviso_triggered";
           appliedRules.push(
-            `§54④ ${input.netAssetOnlyReason} 단서 발동 — 가중평균(${weightedAvgPerShare}) < 순자산(${netAssetPerShare})`,
+            `§54④ ${provisoReasons} 단서 발동 — 가중평균(${weightedAvgPerShare}) < 순자산(${netAssetPerShare})`,
           );
         } else {
           const result = calcFinalPerShareValue(weightedAvgPerShare, netAssetFloor80);
@@ -448,7 +453,7 @@ export function evaluateUnlistedStockV2(
   // U-10 — 2호 자동 판정 근거·고지 (appliedRules·warnings)
   const businessPeriodNotices = section54_4_2Notices({
     period: businessPeriod,
-    userReason,
+    reasons,
     goodwillExcludedByLaw: goodwill.excludedByLaw,
     evaluationDate: toOptionalDate(input.evaluationDate),
   });
@@ -468,7 +473,7 @@ export function evaluateUnlistedStockV2(
     appliedRules.push("상증령 §59③ — 영업권 가중평균 순손익액도 추정이익 기준 적용");
   }
   if (netAssetZeroFloorApplied) {
-    warnings.push("영업권 포함 순자산가액이 0 이하 — §55① 후단 0 처리");
+    warnings.push(`영업권 포함 순자산가액이 0 이하 — ${VALUATION.UNLISTED_NET_ASSET_ZERO_FLOOR} 0 처리`);
   }
   if (weightedNegativeFloored) {
     warnings.push("1주당 최근 3년간 순손익액 가중평균액이 음수 — §56① 후단에 따라 0으로 처리");
@@ -514,9 +519,13 @@ export function evaluateUnlistedStockV2(
         premiumRate: clmPremium?.premiumRate ?? 0,
         premiumPerShare: clmPremium?.premiumPerShare,
       };
-      if (input.netAssetOnlyReason === "lt3y" || input.netAssetOnlyReason === "real_estate_80") {
+      const committeeReasons = [
+        ...(reasons.includes("lt3y") ? ["사업개시 3년 미만·휴·폐업"] : []),
+        ...(reasons.includes("real_estate_80") ? ["부동산 80% 이상"] : []),
+      ].join("·");
+      if (committeeReasons) {
         warnings.push(
-          `[평가심의위] 순자산 단독 평가 사유(${input.netAssetOnlyReason === "lt3y" ? "사업개시 3년 미만·휴·폐업" : "부동산 80% 이상"})가 있습니다 — 유사상장법인 비교평가 신청요건(평가심의위원회 운영규정 §18①2호·5호)을 확인하세요.`,
+          `[평가심의위] 순자산 단독 평가 사유(${committeeReasons})가 있습니다 — 유사상장법인 비교평가 신청요건(평가심의위원회 운영규정 §18①2호·5호)을 확인하세요.`,
         );
       }
     }

@@ -1,0 +1,6 @@
+A38  Test Files  10 passed (10)
+A38       Tests  235 passed (235)
+G07  Test Files  10 passed (10)
+G07       Tests  235 passed (235)
+G10  Test Files  10 passed (10)
+G10       Tests  235 passed (235)

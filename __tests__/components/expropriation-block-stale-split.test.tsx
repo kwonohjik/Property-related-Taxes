@@ -19,12 +19,12 @@ const building = (over: Partial<AssetForm>): AssetForm =>
 const mount = (a: AssetForm) => render(<ExpropriationBlock asset={a} onChange={() => {}} transferDate="2025-03-01" />);
 
 describe("수용 블록 — stale 분리 입력", () => {
-  it("상속 호스트 stale 분리 → ② 보상가액(원/㎡) 칸이 보인다", () => {
+  it("상속 호스트 stale 분리 → ② 토지분 보상가액(원/㎡) 칸이 보인다", () => {
     mount(building({ hasSeperateLandAcquisitionDate: true, landAcquisitionDate: "1980-01-01" }));
-    expect(screen.queryByText("② 보상가액")).not.toBeNull();
+    expect(screen.queryByText("② 토지분 보상가액")).not.toBeNull();
   });
   it("부정형 짝 — 매매 호스트의 진짜 분리는 종전대로 ㎡당 칸 대신 토지분 총액 블록", () => {
     mount(building({ acquisitionCause: "purchase", hasSeperateLandAcquisitionDate: true, landAcquisitionDate: "1980-01-01" }));
-    expect(screen.queryByText("② 보상가액")).toBeNull();
+    expect(screen.queryByText("② 토지분 보상가액")).toBeNull();
   });
 });

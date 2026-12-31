@@ -1,0 +1,153 @@
+== 관찰1
+■ 이중 합가(동거봉양 2021-09-01 → 혼인 2024-05-20) 배우자 보유 「yes」 @2026-10-15
+   -/+0/세율0.35/산출25685000/장특180000000/비과세false/사유[동거봉양 합가 후 혼인 합가 (§155④·⑤) 고가주택] 수2 차감{"state":"open","path":"house_only","subtractedHouseIds":["sp"],"subtractedRightIds":[]} 배제[parental_care_merge:동거봉양 합가일(2021-09-01) 10년 내 먼저 양도 · 혼인(2024-05-20) — 1세대1주택 의제(§155④·⑤ — 서면인터넷방문상담4팀-598의 순서를 바꿔 적용) — 중과 배제 (소득세법 시행령 §167의10①15호·§155④)]
+      경고(1)
+        - 동거봉양 합가 후 혼인으로 3주택이 된 세대를 1세대1주택으로 보아 판정했습니다(§155④·⑤). 이중 합가를 1세대1주택으로 본 해석(서면인터넷방문상담4팀-598)은 혼인 후 동거봉양 합가한 경우이고, 순서가 반대인 경우를 다룬 해석은 확인되지 않았으니 확인이 필요합니다.
+      고지[] ⑧[]
+   body.houses [{"id":"selling","inh":false,"acq":"2008-04-02"},{"id":"pa","sp":"no","mo":"counterpart_side","inh":false,"acq":"2007-11-20"},{"id":"sp","sp":"yes","mo":"second_merge_side","inh":false,"acq":"2012-08-14"}] tth null parental {"mergeDate":"2021-09-01","parentAge":"over_60"} marriage {"marriageDate":"2024-05-20","newAcquisitionSinceMarriage":"no"}
+   메뉴 none/appfalse 수2 배제[parental_care_merge:동거봉양 합가일(2021-09-01) 10년 내 먼저 양도 · 혼인(2024-05-20) — 1세대1주택 의제(§155④·⑤ — 서면인터넷방문상담4팀-598의 순서를 바꿔 적용) — 중과 배제 (소득세법 시행령 §167의10①15호·§155④)] 경고["동거봉양 합가 후 혼인으로 3주택이 된 세대를 1세대1주택으로 보아 판정했습니다(§155④·⑤). 이중 합가를 1세대1주택으로 본 해석(서면인터넷방문상담4팀-598)은 혼인 후 동거봉양 합가한 경우이고, 순서가 반대인 경우를 다룬 해석은 확인되지 않았으니 확인이 필요합니다."] 알림[] ⑧[rentalHousingException.phrp154_10Answer:장기임대주택 특례(소득세법 시행령 §154⑩): 이 주택을 임대주택으로 등록했거나 어린이집으로 운영한 적이 ]
+■ 이중 합가(동거봉양 2021-09-01 → 혼인 2024-05-20) 배우자 보유 「no」 @2026-10-15
+   -/+0/세율0.35/산출25685000/장특180000000/비과세false/사유[동거봉양 합가 후 혼인 합가 (§155④·⑤) 고가주택] 수3 차감{"state":"open","path":"house_only","subtractedHouseIds":[],"subtractedRightIds":[]} 배제[parental_care_merge:동거봉양 합가일(2021-09-01) 10년 내 먼저 양도 · 혼인(2024-05-20) — 1세대1주택 의제(§155④·⑤ — 서면인터넷방문상담4팀-598의 순서를 바꿔 적용) — 중과 배제 (소득세법 시행령 §167의3①13호)]
+      경고(1)
+        - 동거봉양 합가 후 혼인으로 3주택이 된 세대를 1세대1주택으로 보아 판정했습니다(§155④·⑤). 이중 합가를 1세대1주택으로 본 해석(서면인터넷방문상담4팀-598)은 혼인 후 동거봉양 합가한 경우이고, 순서가 반대인 경우를 다룬 해석은 확인되지 않았으니 확인이 필요합니다.
+      고지[] ⑧[]
+   body.houses [{"id":"selling","inh":false,"acq":"2008-04-02"},{"id":"pa","sp":"no","mo":"counterpart_side","inh":false,"acq":"2007-11-20"},{"id":"sp","sp":"no","mo":"second_merge_side","inh":false,"acq":"2012-08-14"}] tth null parental {"mergeDate":"2021-09-01","parentAge":"over_60"} marriage {"marriageDate":"2024-05-20","newAcquisitionSinceMarriage":"no"}
+   메뉴 none/appfalse 수3 배제[parental_care_merge:동거봉양 합가일(2021-09-01) 10년 내 먼저 양도 · 혼인(2024-05-20) — 1세대1주택 의제(§155④·⑤ — 서면인터넷방문상담4팀-598의 순서를 바꿔 적용) — 중과 배제 (소득세법 시행령 §167의3①13호)] 경고["동거봉양 합가 후 혼인으로 3주택이 된 세대를 1세대1주택으로 보아 판정했습니다(§155④·⑤). 이중 합가를 1세대1주택으로 본 해석(서면인터넷방문상담4팀-598)은 혼인 후 동거봉양 합가한 경우이고, 순서가 반대인 경우를 다룬 해석은 확인되지 않았으니 확인이 필요합니다."] 알림[] ⑧[rentalHousingException.phrp154_10Answer:장기임대주택 특례(소득세법 시행령 §154⑩): 이 주택을 임대주택으로 등록했거나 어린이집으로 운영한 적이 ]
+■ 이중 합가(동거봉양 2021-09-01 → 혼인 2024-05-20) 배우자 보유 「unknown」 @2026-10-15
+   -/+0/세율0.35/산출25685000/장특180000000/비과세false/사유[동거봉양 합가 후 혼인 합가 (§155④·⑤) 고가주택] 수3 차감{"state":"open","path":"house_only","subtractedHouseIds":[],"subtractedRightIds":[]} 배제[parental_care_merge:동거봉양 합가일(2021-09-01) 10년 내 먼저 양도 · 혼인(2024-05-20) — 1세대1주택 의제(§155④·⑤ — 서면인터넷방문상담4팀-598의 순서를 바꿔 적용) — 중과 배제 (소득세법 시행령 §167의3①13호)]
+      경고(1)
+        - 동거봉양 합가 후 혼인으로 3주택이 된 세대를 1세대1주택으로 보아 판정했습니다(§155④·⑤). 이중 합가를 1세대1주택으로 본 해석(서면인터넷방문상담4팀-598)은 혼인 후 동거봉양 합가한 경우이고, 순서가 반대인 경우를 다룬 해석은 확인되지 않았으니 확인이 필요합니다.
+      고지[] ⑧[]
+   body.houses [{"id":"selling","inh":false,"acq":"2008-04-02"},{"id":"pa","sp":"no","mo":"counterpart_side","inh":false,"acq":"2007-11-20"},{"id":"sp","sp":"unknown","mo":"second_merge_side","inh":false,"acq":"2012-08-14"}] tth null parental {"mergeDate":"2021-09-01","parentAge":"over_60"} marriage {"marriageDate":"2024-05-20","newAcquisitionSinceMarriage":"no"}
+   메뉴 none/appfalse 수3 배제[parental_care_merge:동거봉양 합가일(2021-09-01) 10년 내 먼저 양도 · 혼인(2024-05-20) — 1세대1주택 의제(§155④·⑤ — 서면인터넷방문상담4팀-598의 순서를 바꿔 적용) — 중과 배제 (소득세법 시행령 §167의3①13호)] 경고["동거봉양 합가 후 혼인으로 3주택이 된 세대를 1세대1주택으로 보아 판정했습니다(§155④·⑤). 이중 합가를 1세대1주택으로 본 해석(서면인터넷방문상담4팀-598)은 혼인 후 동거봉양 합가한 경우이고, 순서가 반대인 경우를 다룬 해석은 확인되지 않았으니 확인이 필요합니다."] 알림[] ⑧[rentalHousingException.phrp154_10Answer:장기임대주택 특례(소득세법 시행령 §154⑩): 이 주택을 임대주택으로 등록했거나 어린이집으로 운영한 적이 ]
+■ 이중 합가(동거봉양 2021-09-01 → 혼인 2024-05-20) 배우자 보유 「」 @2026-10-15
+   -/+0/세율0.35/산출25685000/장특180000000/비과세false/사유[동거봉양 합가 후 혼인 합가 (§155④·⑤) 고가주택] 수3 차감{"state":"open","path":"house_only","subtractedHouseIds":[],"subtractedRightIds":[]} 배제[parental_care_merge:동거봉양 합가일(2021-09-01) 10년 내 먼저 양도 · 혼인(2024-05-20) — 1세대1주택 의제(§155④·⑤ — 서면인터넷방문상담4팀-598의 순서를 바꿔 적용) — 중과 배제 (소득세법 시행령 §167의3①13호)]
+      경고(1)
+        - 동거봉양 합가 후 혼인으로 3주택이 된 세대를 1세대1주택으로 보아 판정했습니다(§155④·⑤). 이중 합가를 1세대1주택으로 본 해석(서면인터넷방문상담4팀-598)은 혼인 후 동거봉양 합가한 경우이고, 순서가 반대인 경우를 다룬 해석은 확인되지 않았으니 확인이 필요합니다.
+      고지[] ⑧[1:houses.1:보유 주택 2: 양도일 현재도 배우자 쪽이 이 주택을 보유하는지 고르세요 — 혼인한 날 현재 3주택 이상이고 혼인 5년 안 양도라면 소득세법 시행령 §167의3⑨에 따라 양도일 현재 배우자가 보유한 주택을 주택 수에서 뺍니다(모르면 「모름」을 고르세요]
+   body.houses [{"id":"selling","inh":false,"acq":"2008-04-02"},{"id":"pa","sp":"no","mo":"counterpart_side","inh":false,"acq":"2007-11-20"},{"id":"sp","mo":"second_merge_side","inh":false,"acq":"2012-08-14"}] tth null parental {"mergeDate":"2021-09-01","parentAge":"over_60"} marriage {"marriageDate":"2024-05-20","newAcquisitionSinceMarriage":"no"}
+   메뉴 none/appfalse 수3 배제[parental_care_merge:동거봉양 합가일(2021-09-01) 10년 내 먼저 양도 · 혼인(2024-05-20) — 1세대1주택 의제(§155④·⑤ — 서면인터넷방문상담4팀-598의 순서를 바꿔 적용) — 중과 배제 (소득세법 시행령 §167의3①13호)] 경고["동거봉양 합가 후 혼인으로 3주택이 된 세대를 1세대1주택으로 보아 판정했습니다(§155④·⑤). 이중 합가를 1세대1주택으로 본 해석(서면인터넷방문상담4팀-598)은 혼인 후 동거봉양 합가한 경우이고, 순서가 반대인 경우를 다룬 해석은 확인되지 않았으니 확인이 필요합니다."] 알림[] ⑧[rentalHousingException.phrp154_10Answer:장기임대주택 특례(소득세법 시행령 §154⑩): 이 주택을 임대주택으로 등록했거나 어린이집으로 운영한 적이  | houses.1.spouseHeldAtTransfer:보유 주택 2: 양도일 현재도 배우자 쪽이 이 주택을 보유하는지 고르세요 — 혼인한 날 현재 3주택 이상이고 혼인 5년 안 양]
+■ 이중 합가 12억 이하(11억) @2026-10-15
+   -/+0/세율0/산출0/장특0/비과세true/사유[동거봉양 합가 후 혼인 합가 (§155④·⑤) 1세대1주택 비과세] 수2 차감{"state":"open","path":"house_only","subtractedHouseIds":["sp"],"subtractedRightIds":[]} 배제[parental_care_merge:동거봉양 합가일(2021-09-01) 10년 내 먼저 양도 · 혼인(2024-05-20) — 1세대1주택 의제(§155④·⑤ — 서면인터넷방문상담4팀-598의 순서를 바꿔 적용) — 중과 배제 (소득세법 시행령 §167의10①15호·§155④)]
+      경고(1)
+        - 동거봉양 합가 후 혼인으로 3주택이 된 세대를 1세대1주택으로 보아 판정했습니다(§155④·⑤). 이중 합가를 1세대1주택으로 본 해석(서면인터넷방문상담4팀-598)은 혼인 후 동거봉양 합가한 경우이고, 순서가 반대인 경우를 다룬 해석은 확인되지 않았으니 확인이 필요합니다.
+      고지[] ⑧[]
+   body.houses [{"id":"selling","inh":false,"acq":"2008-04-02"},{"id":"pa","sp":"no","mo":"counterpart_side","inh":false,"acq":"2007-11-20"},{"id":"sp","sp":"yes","mo":"second_merge_side","inh":false,"acq":"2012-08-14"}] tth null parental {"mergeDate":"2021-09-01","parentAge":"over_60"} marriage {"marriageDate":"2024-05-20","newAcquisitionSinceMarriage":"no"}
+■ 이중 합가 · 거주 0·§154① 미충족(2019 취득) @2026-10-15
+   multi_house_2/+0.2/세율0.65/산출647435000/장특0/비과세false/사유[-] 수2 차감{"state":"open","path":"house_only","subtractedHouseIds":["sp"],"subtractedRightIds":[]} 배제[]
+      경고(2)
+        - 조정대상지역 1주택을 2019년 12월 16일 이전에(분양권 상태 포함) 임대하기 위해 사업자등록과 임대사업자 등록을 신청했다면, 삭제 전 소득세법 시행령 §154①4호(거주기간 제한 없음 — 등록 유지 중 임대의무기간 내 양도·임대료 5% 초과 증액은 제외)가 적용됩니다(대통령령 제30395호 부칙 제38조). 해당하면 §154① 단서에서 「4호 임대사업자 등록」을 선택하고 등록 사실을 입력하세요 — 입력하지 않아 이 경과조치는 판정하지 않았습니다.
+        - 혼인·동거봉양 이중 합가 비과세 특례(소득세법 시행령 §155④ · 소득세법 시행령 §155⑤)를 적용하지 않았습니다 — 양도주택 거주기간 2년 이상(취득 당시 조정대상지역인 경우) 미충족(취득 당시 조정대상지역 해당, 거주기간 0개월).
+      고지["surcharge_relief"] ⑧[]
+   body.houses [{"id":"selling","inh":false,"acq":"2019-03-11"},{"id":"pa","sp":"no","mo":"counterpart_side","inh":false,"acq":"2007-11-20"},{"id":"sp","sp":"yes","mo":"second_merge_side","inh":false,"acq":"2012-08-14"}] tth null parental {"mergeDate":"2021-09-01","parentAge":"over_60"} marriage {"marriageDate":"2024-05-20","newAcquisitionSinceMarriage":"no"}
+■ 혼인 단독 + 상속 W · 배우자 yes @2026-10-15
+   multi_house_2/+0.2/세율0.58/산출152610000/장특0/비과세false/사유[혼인 합가 (§155⑤) 고가주택] 수2 차감{"state":"open","path":"house_only","subtractedHouseIds":["sp"],"subtractedRightIds":[]} 배제[]
+      경고(0)
+      고지["surcharge_relief"] ⑧[]
+   body.houses [{"id":"selling","inh":false,"acq":"2008-04-02"},{"id":"w","sp":"no","mo":"seller_side","inh":true,"acq":"2014-05-09"},{"id":"sp","sp":"yes","mo":"counterpart_side","inh":false,"acq":"2012-08-14"}] tth null parental null marriage {"marriageDate":"2024-05-20","newAcquisitionSinceMarriage":"no"}
+   메뉴 multi_house_2/apptrue 수2 배제[] 경고[] 알림[] ⑧[rentalHousingException.phrp154_10Answer:장기임대주택 특례(소득세법 시행령 §154⑩): 이 주택을 임대주택으로 등록했거나 어린이집으로 운영한 적이 ]
+■ 혼인 단독 + 상속 W · 배우자 no @2026-10-15
+   -/+0/세율0.35/산출25685000/장특180000000/비과세false/사유[혼인 합가 (§155⑤) 고가주택] 수3 차감{"state":"open","path":"house_only","subtractedHouseIds":[],"subtractedRightIds":[]} 배제[marriage_merge:혼인일(2024-05-20) 10년 내 먼저 양도 — 1세대1주택 의제(§155⑤) — 중과 배제 (소득세법 시행령 §167의3①13호)]
+      경고(0)
+      고지[] ⑧[]
+   body.houses [{"id":"selling","inh":false,"acq":"2008-04-02"},{"id":"w","sp":"no","mo":"seller_side","inh":true,"acq":"2014-05-09"},{"id":"sp","sp":"no","mo":"counterpart_side","inh":false,"acq":"2012-08-14"}] tth null parental null marriage {"marriageDate":"2024-05-20","newAcquisitionSinceMarriage":"no"}
+■ §155①·⑤ 중첩 · 배우자 yes @2026-10-15
+   multi_house_2/+0.2/세율0.58/산출152610000/장특0/비과세false/사유[일시적 2주택·혼인 합가 중첩 (§155①·⑤) 고가주택] 수2 차감{"state":"open","path":"house_only","subtractedHouseIds":["sp"],"subtractedRightIds":[]} 배제[]
+      경고(1)
+        - 일시적 2주택(§155①)과 합가(§155④·⑤) 특례를 중첩 적용해 1세대1주택으로 보았습니다 — 국세청 사전-2025-법규재산-1240(동거봉양)·서면-2022-법규재산-5124(혼인) 및 기본통칙 89-155…2①. 중과 배제는 사전-2021-법령해석재산-1719이 「§154①의 요건을 모두 충족하면 §167의3①13호에 따라 중과세율을 적용하지 아니한다」고 회신한 구조를 따랐습니다(그 회신의 중첩 조합은 §155①+⑳). ①과 ④·⑤의 조합에서 중과 배제를 정면으로 판단한 해석·심판례는 확인되지 않았고, 4주택 이상은 적용 대상이 아닙니다.
+      고지["surcharge_relief"] ⑧[]
+   body.houses [{"id":"selling","inh":false,"acq":"2008-04-02"},{"id":"y","sp":"no","mo":"seller_side","inh":false,"acq":"2025-02-17"},{"id":"sp","sp":"yes","mo":"counterpart_side","inh":false,"acq":"2012-08-14"}] tth {"previousAcquisitionDate":"2008-04-02","newAcquisitionDate":"2025-02-17","newHouseRegionCode":"1165010800","newHouseRowId":"y","newHouseOrigin":{"kind":"general"}} parental null marriage {"marriageDate":"2025-08-01","newAcquisitionSinceMarriage":"no"}
+   메뉴 multi_house_2/apptrue 수2 배제[] 경고[] 알림[] ⑧[rentalHousingException.phrp154_10Answer:장기임대주택 특례(소득세법 시행령 §154⑩): 이 주택을 임대주택으로 등록했거나 어린이집으로 운영한 적이 ]
+■ §155①·⑤ 중첩 · 배우자 no @2026-10-15
+   -/+0/세율0.35/산출25685000/장특180000000/비과세false/사유[일시적 2주택·혼인 합가 중첩 (§155①·⑤) 고가주택] 수3 차감{"state":"open","path":"house_only","subtractedHouseIds":[],"subtractedRightIds":[]} 배제[marriage_merge:혼인일(2025-08-01) 10년 내 먼저 양도 + 일시적 2주택(§155①) 중첩 — 1세대1주택 의제 중과 배제 (소득세법 시행령 §167의3①13호)]
+      경고(1)
+        - 일시적 2주택(§155①)과 합가(§155④·⑤) 특례를 중첩 적용해 1세대1주택으로 보았습니다 — 국세청 사전-2025-법규재산-1240(동거봉양)·서면-2022-법규재산-5124(혼인) 및 기본통칙 89-155…2①. 중과 배제는 사전-2021-법령해석재산-1719이 「§154①의 요건을 모두 충족하면 §167의3①13호에 따라 중과세율을 적용하지 아니한다」고 회신한 구조를 따랐습니다(그 회신의 중첩 조합은 §155①+⑳). ①과 ④·⑤의 조합에서 중과 배제를 정면으로 판단한 해석·심판례는 확인되지 않았고, 4주택 이상은 적용 대상이 아닙니다.
+      고지[] ⑧[]
+   body.houses [{"id":"selling","inh":false,"acq":"2008-04-02"},{"id":"y","sp":"no","mo":"seller_side","inh":false,"acq":"2025-02-17"},{"id":"sp","sp":"no","mo":"counterpart_side","inh":false,"acq":"2012-08-14"}] tth {"previousAcquisitionDate":"2008-04-02","newAcquisitionDate":"2025-02-17","newHouseRegionCode":"1165010800","newHouseRowId":"y","newHouseOrigin":{"kind":"general"}} parental null marriage {"marriageDate":"2025-08-01","newAcquisitionSinceMarriage":"no"}
+■ 순서 반대(혼인 2022-03-02 → 동거봉양 2024-05-20) 배우자 yes @2026-10-15
+   -/+0/세율0.35/산출25685000/장특180000000/비과세false/사유[혼인 합가 후 동거봉양 합가 (§155⑤·④) 고가주택] 수3 차감{"state":"closed","path":"house_only","reasons":["marriage_date_count_under_3"],"marriageDateCount":2,"marriageFirstDoubleMerge":true} 배제[marriage_merge:혼인일(2022-03-02) 10년 내 먼저 양도 · 동거봉양 합가(2024-05-20) — 1세대1주택 의제(§155⑤·④ — 서면인터넷방문상담4팀-598) — 중과 배제 (소득세법 시행령 §167의3①13호)]
+      경고(0)
+      고지[] ⑧[]
+   body.houses [{"id":"selling","inh":false,"acq":"2008-04-02"},{"id":"pa","sp":"no","mo":"second_merge_side","inh":false,"acq":"2007-11-20"},{"id":"sp","sp":"yes","mo":"counterpart_side","inh":false,"acq":"2012-08-14"}] tth null parental {"mergeDate":"2024-05-20","parentAge":"over_60"} marriage {"marriageDate":"2022-03-02","newAcquisitionSinceMarriage":"no"}
+   메뉴 none/appfalse 수3 배제[marriage_merge:혼인일(2022-03-02) 10년 내 먼저 양도 · 동거봉양 합가(2024-05-20) — 1세대1주택 의제(§155⑤·④ — 서면인터넷방문상담4팀-598) — 중과 배제 (소득세법 시행령 §167의3①13호)] 경고[] 알림[] ⑧[rentalHousingException.phrp154_10Answer:장기임대주택 특례(소득세법 시행령 §154⑩): 이 주택을 임대주택으로 등록했거나 어린이집으로 운영한 적이 ]
+== 관찰2
+■ 본인 2채 + 배우자 1채 · yes @2026-10-15
+   multi_house_2/+0.2/세율0.65/산출647435000/장특0/비과세false/사유[-] 수2 차감{"state":"open","path":"house_only","subtractedHouseIds":["sp"],"subtractedRightIds":[]} 배제[]
+      경고(1)
+        - 혼인 합가 비과세 특례(소득세법 시행령 §155⑤)를 적용하지 않았습니다 — 혼인 전 각자 1주택을 보유하다가 혼인으로 1세대 2주택이 됨 미충족(세대 주택 수 3채) — 3주택은 일시적 2주택 특례(§155①)와 겹친 경우에만 인정됩니다 — 그 기간 요건을 충족하지 않습니다.
+      고지["surcharge_relief"] ⑧[]
+   body.houses [{"id":"selling","inh":false,"acq":"2008-04-02"},{"id":"m","sp":"no","mo":"seller_side","inh":false,"acq":"2015-06-30"},{"id":"sp","sp":"yes","mo":"counterpart_side","inh":false,"acq":"2012-08-14"}] tth {"previousAcquisitionDate":"2008-04-02","newAcquisitionDate":"2015-06-30","newHouseRegionCode":"1165010800","newHouseRowId":"m","newHouseOrigin":{"kind":"general"}} parental null marriage {"marriageDate":"2024-05-20","newAcquisitionSinceMarriage":"no"}
+   메뉴 multi_house_2/apptrue 수2 배제[] 경고[] 알림[] ⑧[rentalHousingException.phrp154_10Answer:장기임대주택 특례(소득세법 시행령 §154⑩): 이 주택을 임대주택으로 등록했거나 어린이집으로 운영한 적이 ]
+■ 본인 2채 + 배우자 1채 · no @2026-10-15
+   multi_house_3plus/+0.3/세율0.75/산출757185000/장특0/비과세false/사유[-] 수3 차감{"state":"open","path":"house_only","subtractedHouseIds":[],"subtractedRightIds":[]} 배제[]
+      경고(2)
+        - 혼인 합가 비과세 특례(소득세법 시행령 §155⑤)를 적용하지 않았습니다 — 혼인 전 각자 1주택을 보유하다가 혼인으로 1세대 2주택이 됨 미충족(세대 주택 수 3채) — 3주택은 일시적 2주택 특례(§155①)와 겹친 경우에만 인정됩니다 — 그 기간 요건을 충족하지 않습니다.
+        - 3주택 이상 세대의 혼인·동거봉양 합가 특례 — 일시적 2주택(§155①)과 겹쳐 1세대1주택 의제가 성립하는 경우에만 이 특례로 중과가 배제됩니다(소득세법 시행령 §167의3①13호). 이 계산에는 그 중첩이 성립하지 않았습니다. 혼인 5년 안 양도의 배우자 보유 주택 수 차감(소득세법 시행령 §167의3⑨)은 이 특례와 별개이며 「양도일 현재 배우자 쪽 보유」 응답을 따릅니다
+      고지["surcharge_relief"] ⑧[]
+   body.houses [{"id":"selling","inh":false,"acq":"2008-04-02"},{"id":"m","sp":"no","mo":"seller_side","inh":false,"acq":"2015-06-30"},{"id":"sp","sp":"no","mo":"counterpart_side","inh":false,"acq":"2012-08-14"}] tth {"previousAcquisitionDate":"2008-04-02","newAcquisitionDate":"2015-06-30","newHouseRegionCode":"1165010800","newHouseRowId":"m","newHouseOrigin":{"kind":"general"}} parental null marriage {"marriageDate":"2024-05-20","newAcquisitionSinceMarriage":"no"}
+   메뉴 multi_house_3plus/apptrue 수3 배제[] 경고["3주택 이상 세대의 혼인·동거봉양 합가 특례 — 일시적 2주택(§155①)과 겹쳐 1세대1주택 의제가 성립하는 경우에만 이 특례로 중과가 배제됩니다(소득세법 시행령 §167의3①13호). 이 계산에는 그 중첩이 성립하지 않았습니다. 혼인 5년 안 양도의 배우자 보유 주택 수 차감(소득세법 시행령 §167의3⑨)은 이 특례와 별개이며 「양도일 현재 배우자 쪽 보유」 응답을 따릅니다"] 알림[] ⑧[rentalHousingException.phrp154_10Answer:장기임대주택 특례(소득세법 시행령 §154⑩): 이 주택을 임대주택으로 등록했거나 어린이집으로 운영한 적이 ]
+■ 혼인 없음 본인 2채 @2026-10-15
+   multi_house_2/+0.2/세율0.65/산출647435000/장특0/비과세false/사유[-] 수2 차감"-" 배제[]
+      경고(1)
+        - 일시적 2주택 비과세 특례(소득세법 시행령 §155①)를 적용하지 않았습니다 — 신규주택 취득일부터 3년 이내 종전주택 양도 미충족(신규주택 취득일 2015-06-30, 처분기한 2018-07-02, 양도(예정)일 2026-10-15) — 역상 말일 2018-06-30이 토요일·공휴일이라 기한이 2018-07-02까지 늘어났습니다(국세기본법 §4 → 민법 §161).
+      고지["surcharge_relief"] ⑧[]
+   body.houses [{"id":"selling","inh":false,"acq":"2008-04-02"},{"id":"m","inh":false,"acq":"2015-06-30"}] tth {"previousAcquisitionDate":"2008-04-02","newAcquisitionDate":"2015-06-30","newHouseRegionCode":"1165010800","newHouseRowId":"m","newHouseOrigin":{"kind":"general"}} parental null marriage null
+   메뉴 multi_house_2/apptrue 수2 배제[] 경고[] 알림[] ⑧[rentalHousingException.phrp154_10Answer:장기임대주택 특례(소득세법 시행령 §154⑩): 이 주택을 임대주택으로 등록했거나 어린이집으로 운영한 적이 ]
+■ 본인 1채 + 배우자 2채 · yes(차감 뒤 1) @2026-10-15
+   -/+0/세율0.42/산출286410000/장특330000000/비과세false/사유[-] 수1 차감{"state":"open","path":"house_only","subtractedHouseIds":["sp","sp2"],"subtractedRightIds":[]} 배제[]
+      경고(1)
+        - 혼인 합가 비과세 특례(소득세법 시행령 §155⑤)를 적용하지 않았습니다 — 혼인 전 각자 1주택을 보유하다가 혼인으로 1세대 2주택이 됨 미충족(세대 주택 수 3채) — 3주택은 일시적 2주택 특례(§155①)와 겹친 경우에만 인정됩니다 — 그 기간 요건을 충족하지 않습니다.
+      고지[] ⑧[]
+   body.houses [{"id":"selling","inh":false,"acq":"2008-04-02"},{"id":"sp","sp":"yes","mo":"counterpart_side","inh":false,"acq":"2012-08-14"},{"id":"sp2","sp":"yes","mo":"counterpart_side","inh":false,"acq":"2016-08-14"}] tth {"previousAcquisitionDate":"2012-08-14","newAcquisitionDate":"2016-08-14","newHouseRegionCode":"1165010800","previousHouseIsRosterRow":true,"previousHouseRegionCode":"1165010800","newHouseRowId":"sp2","newHouseOrigin":{"kind":"general"}} parental null marriage {"marriageDate":"2024-05-20","newAcquisitionSinceMarriage":"no"}
+   detail keys ["effectiveHouseCount","rawHouseCount","excludedHouses","exclusionReasons","isRegulatedAtTransfer","warnings","excludedPresaleRights","marriageSubtractionStatus"]
+   legalBasis/steps [{"l":"장기보유특별공제","f":"0 — 조정대상지역 다주택 중과 대상 — 장기보유특별공제 배제 (§95② 본문 괄호·§104⑦)","b":"소득세법 §95 ②"},{"l":"산출세액","f":"과세표준 1,097,500,000 × 세율 65% (+중과 20%) - 누진공제 65,940,000","b":"소득세법 §104 ⑦"}]
+   notices [{"id":"surcharge_relief","tag":"확인 필요","label":"다주택 중과 가산율 한시 완화","text":"2026.5.10.~12.31.에 양도한 주택도 대통령령으로 정하는 주택이고 2027.1.1. 이후 예정신고 또는 확정신고를 하면 다주택 중과 가산율이 2주택 5%p·3주택 이상 10%p입니다(소득세법 법률 제22151호 부칙 제14조 ②). 대상 주택을 정하는 시행령이 아직 공포되지 않았고 두 요건을 모두 확인하지 못해, 원칙 가산율(2주택 20%p·3주택 이상 30%p)로 계산합니다. 완화 대상으로 계산하면 결정세액 482,810,000원, 지방소득세 64,743,500원, 총 납부세액 547,553,500원입니다.","legalBasis":"소득세법 §104 ⑧"}]
+   menu narrative {"stage":"surcharged","steps":[{"id":"regulated","title":"조정대상지역","verdict":"조정대상지역","sentences":["양도일(2026-10-15) 현재 양도 예정 주택의 소재지는 조정대상지역입니다."],"houseNotes":[],"basis":[],"sources":["2017-08-03 고시 — 서울특별시 서초구 지정"],"decisive":false},{"id":"criteria","title":"판정기준(지역기준·가액기준)","verdict":"지역기준","sentences":["소재지가 서울특별시라 지역기준이 적용됩니다.","지역기준 지역의 주택은 기준시가와 관계없이 주택 수에 산입하고 중과 판정 대상이 됩니다."],"houseNotes":[],"basis":["소득세법 시행령 §167의3①1호"],"sources":[],"decisive":false},{"id":"count","title":"중과 판정 주택 수","verdict":"2","sentences":["세대가 보유한 주택·조합원입주권·분양권 3개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 2입니다."],"houseNotes":[{"houseId":"sp","text":"혼인일(2024-05-20) 5년내 배우자 보유 주택 차감 (소득세법 시행령 §167의3⑨)"}],"basis":["소득세법 시행령 §167의3","소득세법 시행령 §167의3⑨"],"sources":[],"decisive":false},{"id":"exclusion","title":"중과 배제","verdict":"해당 없음","sentences":["검토한 중과 배제 사유 중 해당하는 것이 없습니다."],"houseNotes":[],"basis":[],"sources":[],"decisive":false},{"id":"suspension","title":"한시 유예·취득 시기 특례","verdict":"해당 없음","sentences":["다주택 중과 한시 유예(보유기간 2년 이상 · 2026-05-09까지 양도 또는 그날까지의 계약·허가 신청)에 해당하지 않습니다."],"houseNotes":[],"basis":["소득세법 시행령 §167의10①12의2 가목","소득세법 시행령 §167의10①12의2 나·다목"],"sources":[],"decisive":false},{"id":"conclusion","title":"결론","verdict":"2주택 중과(기본세율 +20%p)","sentences":["2주택 중과(기본세율 +20%p)를 적용합니다.","대통령령으로 정하는 주택을 2027.1.1. 이후 예정신고 또는 확정신고하면 가산율이 5%p입니다(소득세법 법률 제22151호 부칙 제14조 ②). 두 요건을 모두 확인하지 못해 원칙 가산율로 판정했습니다 — 시행령 미공포, 확인 필요."],"houseNotes":[],"basis":["소득세법 §104 ⑦","소득세법 §104 ⑧"],"sources":[],"decisive":true}],"checks":[]}
+== 관찰3
+■ 인가 2023-11-20 · 완공 2026-02-10 → 양도 2026-10-15(인가 3년 안) @2026-10-15
+   -/+0/세율0.35/산출25685000/장특180000000/비과세false/사유[일시적 2주택 고가주택] 수2 차감"-" 배제[temporary_two_house:일시적 2주택 1세대1주택 의제 — 종전주택 처분기한 이내 (소득세법 시행령 §167의10①15호·§155①)]
+      경고(0)
+      고지[] ⑧[]
+   body.houses [{"id":"selling","inh":false,"acq":"2008-04-02"},{"id":"n","inh":false,"acq":"2026-02-10","nonHouse":true}] tth {"previousAcquisitionDate":"2008-04-02","newAcquisitionDate":"2026-02-10","newHouseRegionCode":"1165010800","newHouseContractDate":"2023-11-20","newHouseRowId":"n","newHouseOrigin":{"kind":"original_member_non_house","rightAcquisitionDate":"2023-11-20"}} parental null marriage null
+   메뉴 none/appfalse 수2 배제[temporary_two_house:일시적 2주택 1세대1주택 의제 — 종전주택 처분기한 이내 (소득세법 시행령 §167의10①15호·§155①)] 경고[] 알림[] ⑧[rentalHousingException.phrp154_10Answer:장기임대주택 특례(소득세법 시행령 §154⑩): 이 주택을 임대주택으로 등록했거나 어린이집으로 운영한 적이 ]
+■ 인가 3년 되는 날 양도 2026-11-20 @2026-11-20
+   -/+0/세율0.35/산출25685000/장특180000000/비과세false/사유[일시적 2주택 고가주택] 수2 차감"-" 배제[temporary_two_house:일시적 2주택 1세대1주택 의제 — 종전주택 처분기한 이내 (소득세법 시행령 §167의10①15호·§155①)]
+      경고(0)
+      고지[] ⑧[]
+   body.houses [{"id":"selling","inh":false,"acq":"2008-04-02"},{"id":"n","inh":false,"acq":"2026-02-10","nonHouse":true}] tth {"previousAcquisitionDate":"2008-04-02","newAcquisitionDate":"2026-02-10","newHouseRegionCode":"1165010800","newHouseContractDate":"2023-11-20","newHouseRowId":"n","newHouseOrigin":{"kind":"original_member_non_house","rightAcquisitionDate":"2023-11-20"}} parental null marriage null
+■ 인가 3년 지난 다음 날 양도 2026-11-21(완공 3년 안) @2026-11-21
+   multi_house_2/+0.2/세율0.65/산출647435000/장특0/비과세false/사유[-] 수2 차감"-" 배제[]
+      경고(1)
+        - 권리 취득일(2023.11.20.)부터 3년이 지났는데 3년 경과 예외(소득세법 시행령 §156의2 ④·소득세법 시행규칙 §75 ①)를 선언하지 않아 일시적 2주택(소득세법 시행령 §155①)을 적용하지 않았습니다(확인 필요). 확인 필요 — 사실을 확인해 답을 고르면 다시 판정합니다.
+      고지["surcharge_relief"] ⑧[]
+   body.houses [{"id":"selling","inh":false,"acq":"2008-04-02"},{"id":"n","inh":false,"acq":"2026-02-10","nonHouse":true}] tth {"previousAcquisitionDate":"2008-04-02","newAcquisitionDate":"2026-02-10","newHouseRegionCode":"1165010800","newHouseContractDate":"2023-11-20","newHouseRowId":"n","newHouseOrigin":{"kind":"original_member_non_house","rightAcquisitionDate":"2023-11-20"}} parental null marriage null
+   메뉴 multi_house_2/apptrue 수2 배제[] 경고[] 알림[] ⑧[rentalHousingException.phrp154_10Answer:장기임대주택 특례(소득세법 시행령 §154⑩): 이 주택을 임대주택으로 등록했거나 어린이집으로 운영한 적이 ]
+■ 같은 날짜를 일반 취득으로: 취득 2026-02-10 · 양도 2026-11-21 @2026-11-21
+   -/+0/세율0.35/산출25685000/장특180000000/비과세false/사유[일시적 2주택 고가주택] 수2 차감"-" 배제[temporary_two_house:일시적 2주택 1세대1주택 의제 — 종전주택 처분기한 이내 (소득세법 시행령 §167의10①15호·§155①)]
+      경고(0)
+      고지[] ⑧[]
+   body.houses [{"id":"selling","inh":false,"acq":"2008-04-02"},{"id":"n","inh":false,"acq":"2026-02-10"}] tth {"previousAcquisitionDate":"2008-04-02","newAcquisitionDate":"2026-02-10","newHouseRegionCode":"1165010800","newHouseRowId":"n","newHouseOrigin":{"kind":"general"}} parental null marriage null
+■ 인가일 비움 · 양도 2026-10-15 @2026-10-15
+   multi_house_2/+0.2/세율0.65/산출647435000/장특0/비과세false/사유[-] 수2 차감"-" 배제[]
+      경고(1)
+        - 원조합원(상가·토지)으로 완공된 주택의 관리처분계획 인가일을 입력하지 않아 일시적 2주택(소득세법 시행령 §155①)을 적용하지 않았습니다. 확인 필요 — 사실을 확인해 답을 고르면 다시 판정합니다.
+      고지["surcharge_relief"] ⑧[1:houses.0:보유 주택 1: 권리 취득일(분양권 취득일·입주권 승계취득일·인가일·기존주택 취득일)을 입력하세요 — 모르면 경위를 「모름」으로 고르세요.]
+   body.houses [{"id":"selling","inh":false,"acq":"2008-04-02"},{"id":"n","inh":false,"acq":"2026-02-10","nonHouse":true}] tth {"previousAcquisitionDate":"2008-04-02","newAcquisitionDate":"2026-02-10","newHouseRegionCode":"1165010800","newHouseRowId":"n","newHouseOrigin":{"kind":"original_member_non_house"}} parental null marriage null
+■ 상가 원조합원 · 인가가 종전주택 취득보다 앞(인가 2007-01-10) @2026-10-15
+   multi_house_2/+0.2/세율0.65/산출647435000/장특0/비과세false/사유[-] 수2 차감"-" 배제[]
+      경고(1)
+        - 일시적 2주택 비과세 특례(소득세법 시행령 §155①)를 적용하지 않았습니다 — 신규주택의 취득 경위가 일시적 2주택 요건에 맞음 미충족(경위 원조합원(상가·토지)으로 완공된 주택, 권리 취득일(기존주택 연장은 기존주택 취득일) 2007-01-10, 종전주택 취득일 2008-04-02) — 원조합원(상가·토지)으로 완공된 주택의 권리를 종전주택 취득일(2008.4.2.)보다 앞선 2007.1.10.에 취득했습니다 — 권리를 종전주택보다 먼저 취득한 순차 사례는 일시적 2주택(소득세법 시행령 §155①)으로 보지 않는다는 해석이 있어 적용하지 않습니다(서면-2021-법규재산-6773 · 기획재정부 재산세제과-1181 · 서면-2021-부동산-2376).
+      고지["surcharge_relief"] ⑧[]
+   body.houses [{"id":"selling","inh":false,"acq":"2008-04-02"},{"id":"n","inh":false,"acq":"2026-02-10","nonHouse":true}] tth {"previousAcquisitionDate":"2008-04-02","newAcquisitionDate":"2026-02-10","newHouseRegionCode":"1165010800","newHouseContractDate":"2007-01-10","newHouseRowId":"n","newHouseOrigin":{"kind":"original_member_non_house","rightAcquisitionDate":"2007-01-10"}} parental null marriage null
+■ 토지 출자 인가 2021-12-20 · 완공 2025-03-10 · 3년 경과 예외 미선언 @2026-10-15
+   multi_house_2/+0.2/세율0.65/산출647435000/장특0/비과세false/사유[-] 수2 차감"-" 배제[]
+      경고(1)
+        - 권리 취득일(2021.12.20.)부터 3년이 지났는데 3년 경과 예외(소득세법 시행령 §156의2 ④·소득세법 시행규칙 §75 ①)를 선언하지 않아 일시적 2주택(소득세법 시행령 §155①)을 적용하지 않았습니다(확인 필요). 확인 필요 — 사실을 확인해 답을 고르면 다시 판정합니다.
+      고지["surcharge_relief"] ⑧[]
+   body.houses [{"id":"selling","inh":false,"acq":"2008-04-02"},{"id":"n","inh":false,"acq":"2025-03-10","nonHouse":true}] tth {"previousAcquisitionDate":"2008-04-02","newAcquisitionDate":"2025-03-10","newHouseRegionCode":"1165010800","newHouseContractDate":"2021-12-20","newHouseRowId":"n","newHouseOrigin":{"kind":"original_member_non_house","rightAcquisitionDate":"2021-12-20"}} parental null marriage null
+■ 토지 출자 인가 2021-12-20 · 완공 2025-03-10 · §156의2④ 선언(전입·1년 거주) @2026-10-15
+   -/+0/세율0.35/산출25685000/장특180000000/비과세false/사유[일시적 2주택 고가주택] 수2 차감"-" 배제[temporary_two_house:일시적 2주택 1세대1주택 의제 — 종전주택 처분기한 이내 (소득세법 시행령 §167의10①15호·§155①)]
+      경고(0)
+      고지[] ⑧[]
+   body.houses [{"id":"selling","inh":false,"acq":"2008-04-02"},{"id":"n","inh":false,"acq":"2025-03-10","nonHouse":true}] tth {"previousAcquisitionDate":"2008-04-02","newAcquisitionDate":"2025-03-10","newHouseRegionCode":"1165010800","newHouseContractDate":"2021-12-20","newHouseRowId":"n","newHouseOrigin":{"kind":"original_member_non_house","rightAcquisitionDate":"2021-12-20"}} parental null marriage null
+   메뉴 none/appfalse 수2 배제[temporary_two_house:일시적 2주택 1세대1주택 의제 — 종전주택 처분기한 이내 (소득세법 시행령 §167의10①15호·§155①)] 경고[] 알림[] ⑧[rentalHousingException.phrp154_10Answer:장기임대주택 특례(소득세법 시행령 §154⑩): 이 주택을 임대주택으로 등록했거나 어린이집으로 운영한 적이 ]

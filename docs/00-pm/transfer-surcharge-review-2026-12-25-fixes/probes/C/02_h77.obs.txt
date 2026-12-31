@@ -1,0 +1,31 @@
+== SR-60
+3주택 2021-02-16 선언=false gate=OK st=200 총 275831000 산출 273100000 s=0.2 lthd=0 감면 27310000 배제=[] W=[]
+3주택 2021-02-17 선언=false gate=OK st=200 총 275831000 산출 273100000 s=0.2 lthd=0 감면 27310000 배제=[] W=[]
+3주택 2021-07-10 선언=false gate=OK st=200 총 326078500 산출 322850000 s=0.3 lthd=0 감면 32285000 배제=[] W=[]
+3주택 2026-06-10 선언=false gate=OK st=200 총 311029150 산출 322310000 s=0.3 lthd=0 감면 48346500 배제=[] W=[]
+2주택 2026-06-10 선언=false gate=OK st=200 총 263020400 산출 272560000 s=0.2 lthd=0 감면 40884000 배제=[] W=["양도 주택의 양도 당시 기준시가가 입력되지 않아 1억원 이하 중과배제(소득세법 시행령 §167의10①9호) 해당 여부를 판정하지 못했습니다"]
+3주택 2026-06-10 부적격(고시 2015-06-01 = 취득 뒤 2년 미만) 선언=false gate=OK st=200 총 354541000 산출 322310000 s=0.3 lthd=0 감면 0 배제=[] W=[]
+3주택 2026-06-10 현금+대토 혼합 선언=false gate=OK st=400 총 undefined 산출 undefined s=undefined lthd=undefined 감면 undefined 배제=[] W=[]
+다건 선언=false st=200 calc=536620000 (2호=536620000 1호=341010000 groups) red=48609000 det=488011000 loc=48801100 rur=9721800 total=546533900
+    p1[multi_house_surcharge inc=500000000 base=500000000 r=0.7 s=0.3 bd=0 red=48609000 mh=3/undefined/undefined/]
+    p2[multi_house_surcharge inc=400000000 base=397500000 r=0.6 s=0.2 bd=2500000 mh=2/undefined/undefined/]
+함께 선언=false st=200 calc=382970000 (2호=382970000 1호=261210000 groups) red=48609000 det=334361000 loc=33436100 rur=9721800 total=377518900
+    primary[multi_house_surcharge inc=500000000 base=500000000 r=0.7 s=0.3 bd=0 red=48609000 mh=3/undefined/undefined/]
+    asset-1798178227921-2[progressive inc=210000000 base=207500000 r=0.38 s=- bd=2500000]
+3주택 2021-02-16 선언=true gate=OK st=200 총 151096000 산출 149600000 s=undefined lthd=60000000 감면 14960000 배제=["tax_special_exemption:조세특례제한법 특례 적용 주택 — 「조특법 감면주택」 선언으로 적용"] W=[]
+3주택 2021-02-17 선언=true gate=OK st=200 총 151096000 산출 149600000 s=undefined lthd=60000000 감면 14960000 배제=["tax_special_exemption:조세특례제한법 특례 적용 주택 — 「조특법 감면주택」 선언으로 적용"] W=[]
+3주택 2021-07-10 선언=true gate=OK st=200 총 147056000 산출 145600000 s=undefined lthd=70000000 감면 14560000 배제=["tax_special_exemption:조세특례제한법 특례 적용 주택 — 「조특법 감면주택」 선언으로 적용"] W=[]
+3주택 2026-06-10 선언=true gate=OK st=200 총 120682900 산출 125060000 s=undefined lthd=120000000 감면 18759000 배제=["tax_special_exemption:조세특례제한법 특례 적용 주택 — 「조특법 감면주택」 선언으로 적용"] W=[]
+2주택 2026-06-10 선언=true gate=OK st=200 총 120682900 산출 125060000 s=undefined lthd=120000000 감면 18759000 배제=["tax_special_exemption:조세특례제한법 특례 적용 주택 — 「조특법 감면주택」 선언으로 적용"] W=[]
+3주택 2026-06-10 부적격(고시 2015-06-01 = 취득 뒤 2년 미만) 선언=true gate=OK st=200 총 137566000 산출 125060000 s=undefined lthd=120000000 감면 0 배제=["tax_special_exemption:조세특례제한법 특례 적용 주택 — 「조특법 감면주택」 선언으로 적용"] W=[]
+3주택 2026-06-10 현금+대토 혼합 선언=true gate=OK st=400 총 undefined 산출 undefined s=undefined lthd=undefined 감면 undefined 배제=[] W=[]
+다건 선언=true st=200 calc=338620000 (2호=338620000 1호=290610000 groups) red=18909000 det=319711000 loc=31971100 rur=3781800 total=355463900
+    p1[progressive inc=380000000 base=380000000 r=0.4 s=- bd=0 red=18909000 mh=3/undefined/undefined/tax_special_exemption]
+    p2[multi_house_surcharge inc=400000000 base=397500000 r=0.6 s=0.2 bd=2500000 mh=2/undefined/undefined/]
+함께 선언=true st=200 calc=210810000 (2호=210810000 1호=210810000 none) red=20453055 det=190356945 loc=19035694 rur=4090611 total=213483250
+    primary[progressive inc=380000000 base=380000000 r=0.4 s=- bd=0 red=18909000 mh=3/undefined/undefined/tax_special_exemption]
+    asset-1798178228035-2[progressive inc=210000000 base=207500000 r=0.38 s=- bd=2500000]
+== SR-142·128
+§77 부적격 2주택 2026-08-12(고시 2024-05-20·취득 2023-01-09) 선언=false gate=OK st=200 총 299816000 산출 272560000 s=0.2 lthd=0 감면 0 배제=[] W=["양도 주택의 양도 당시 기준시가가 입력되지 않아 1억원 이하 중과배제(소득세법 시행령 §167의10①9호) 해당 여부를 판정하지 못했습니다"]
+§77 부적격 2주택 2026-08-12(고시 2024-05-20·취득 2023-01-09) 선언=true gate=OK st=200 총 177166000 산출 161060000 s=undefined lthd=30000000 감면 0 배제=["tax_special_exemption:조세특례제한법 특례 적용 주택 — 「조특법 감면주택」 선언으로 적용"] W=[]
+§77 입력 없음 · 2021-02-10 양도 · 5호 선언 gate=OK st=200 총 164560000 산출 149600000 s=undefined lthd=60000000 감면 0 배제=["tax_special_exemption:조세특례제한법 특례 적용 주택 — 「조특법 감면주택」 선언으로 적용"] W=[]

@@ -1,0 +1,162 @@
+
+== 2년 당일(2024-05-09 취득) · 양도 2026-05-09
+주택 iss=[]
+     single n=2 undefined app=undefined sus=true cr=- bar=- xr=[] +undefined ltd=0 tax=607935000 loc=60793500
+겸용 iss=[]
+     mixed n=2 multi_house_2 app=false sus=true cr=- bar=- xr=[] +undefined ltd=0 tax=607935000 loc=60793500
+주택BG iss=[]
+     single n=2 undefined app=undefined sus=true cr=- bar=- xr=[] +undefined ltd=0 tax=215010000 loc=21501000
+겸용BG iss=[]
+     mixed n=2 multi_house_2 app=false sus=true cr=- bar=- xr=[] +undefined ltd=0 tax=215010000 loc=21501000
+겸용+토지 iss=[]
+     agg tax=607935000 loc=60793500 :: mu-house-land[g543892120 l0 r0.42 +undefined - sus-] mu-house-bld[g445002644 l0 r0.4 +undefined - sus-] mu-comm-land[g395557906 l0 r0.4 +undefined - sus-] mu-comm-bld[g115547330 l0 r0.35 +undefined - sus-] asset-1798169780938-2[g0 l0 r0.06 +undefined - sus-]
+토지+겸용 iss=[]
+     agg tax=607935000 loc=60793500 :: primary[g0 l0 r0.06 +undefined - sus-] mu-house-land[g543892120 l0 r0.42 +undefined - sus-] mu-house-bld[g445002644 l0 r0.4 +undefined - sus-] mu-comm-land[g395557906 l0 r0.4 +undefined - sus-] mu-comm-bld[g115547330 l0 r0.35 +undefined - sus-]
+주택+토지 iss=[]
+     agg tax=607935000 loc=60793500 :: primary[g1500000000 l0 r0.45 +undefined - sus-] asset-1798169781009-2[g0 l0 r0.06 +undefined - sus-]
+겸용지분 iss=[]
+     agg tax=607935000 loc=60793500 :: mu-house-land[g326335272 l0 r0.4 +undefined - sus-] mu-house-bld[g267001586 l0 r0.38 +undefined - sus-] mu-comm-land[g237334745 l0 r0.38 +undefined - sus-] mu-comm-bld[g69328397 l0 r0.24 +undefined - sus-] mu-house-land[g217556848 l0 r0.38 +undefined - sus-] mu-house-bld[g178001057 l0 r0.38 +undefined - sus-] mu-comm-land[g158223163 l0 r0.38 +undefined - sus-] mu-comm-bld[g46218932 l0 r0.15 +undefined - sus-]
+
+== 2년 하루 전(2024-05-10 취득) · 양도 2026-05-09
+주택 iss=[]
+     single n=2 undefined app=undefined sus=true cr=- bar=- xr=[] +undefined ltd=0 tax=607935000 loc=60793500
+겸용 iss=[]
+     mixed n=2 multi_house_2 app=false sus=true cr=- bar=- xr=[] +undefined ltd=0 tax=607935000 loc=60793500
+주택BG iss=[]
+     single n=2 undefined app=undefined sus=true cr=- bar=- xr=[] +undefined ltd=0 tax=215010000 loc=21501000
+겸용BG iss=[]
+     mixed n=2 multi_house_2 app=false sus=true cr=- bar=- xr=[] +undefined ltd=0 tax=215010000 loc=21501000
+겸용+토지 iss=[]
+     agg tax=607935000 loc=60793500 :: mu-house-land[g543892120 l0 r0.42 +undefined - sus-] mu-house-bld[g445002644 l0 r0.4 +undefined - sus-] mu-comm-land[g395557906 l0 r0.4 +undefined - sus-] mu-comm-bld[g115547330 l0 r0.35 +undefined - sus-] asset-1798169781050-2[g0 l0 r0.06 +undefined - sus-]
+토지+겸용 iss=[]
+     agg tax=607935000 loc=60793500 :: primary[g0 l0 r0.06 +undefined - sus-] mu-house-land[g543892120 l0 r0.42 +undefined - sus-] mu-house-bld[g445002644 l0 r0.4 +undefined - sus-] mu-comm-land[g395557906 l0 r0.4 +undefined - sus-] mu-comm-bld[g115547330 l0 r0.35 +undefined - sus-]
+주택+토지 iss=[]
+     agg tax=607935000 loc=60793500 :: primary[g1500000000 l0 r0.45 +undefined - sus-] asset-1798169781091-2[g0 l0 r0.06 +undefined - sus-]
+겸용지분 iss=[]
+     agg tax=607935000 loc=60793500 :: mu-house-land[g326335272 l0 r0.4 +undefined - sus-] mu-house-bld[g267001586 l0 r0.38 +undefined - sus-] mu-comm-land[g237334745 l0 r0.38 +undefined - sus-] mu-comm-bld[g69328397 l0 r0.24 +undefined - sus-] mu-house-land[g217556848 l0 r0.38 +undefined - sus-] mu-house-bld[g178001057 l0 r0.38 +undefined - sus-] mu-comm-land[g158223163 l0 r0.38 +undefined - sus-] mu-comm-bld[g46218932 l0 r0.15 +undefined - sus-]
+
+== 건물 2014·토지 2024-05-10 · 양도 2026-05-09
+주택 iss=[]
+     single n=2 undefined app=undefined sus=true cr=- bar=- xr=[] +undefined ltd=360000000 tax=445935000 loc=44593500
+겸용 iss=["0:mixedAcqLandPricePerSqmAtBuildingAcq:자산: 건물 취득일(2014-03-15) 기준 주택부수토지 개별공시지가(원/㎡)를 입력하세요. 토지 취득일(2024-05-10)과 달라 토지 취득일 기준 공시지가로"]
+     ERR 400 {"error":{"code":"INVALID_INPUT","message":"입력값이 올바르지 않습니다","fieldErrors":{"mixedUse.acquisitionStandardPrice.landPricePerSqmAtBuildingAcq":["건물 취득일 기준 주택부수토지 개별공시지가(landPricePerSqmAtBuildingAcq)는 0보다 커야 합니다"]}}}
+주택BG iss=[]
+     single n=2 undefined app=undefined sus=true cr=- bar=- xr=[] +undefined ltd=144000000 tax=155460000 loc=15546000
+겸용BG iss=["0:mixedAcqLandPricePerSqmAtBuildingAcq:자산: 겸용주택 부담부증여: 건물 취득일 기준 주택부수토지 개별공시지가(토지·건물 취득일이 다릅니다)을(를) 입력하세요."]
+     ERR 400 {"error":{"code":"INVALID_INPUT","message":"입력값이 올바르지 않습니다","fieldErrors":{"mixedUse.acquisitionStandardPrice.landPricePerSqmAtBuildingAcq":["건물 취득일 기준 주택부수토지 개별공시지가(landPricePerSqmAtBuildingAcq)는 0보다 커야 합니다","겸용주택 부담부증여: 건물 취득일 기준 주택부수토지 개별공시지가(토지·건물 취득일이 다릅니다)을(를) 입력하세요."]}}}
+겸용+토지 iss=["0:mixedAcqLandPricePerSqmAtBuildingAcq:자산 1: 건물 취득일(2014-03-15) 기준 주택부수토지 개별공시지가(원/㎡)를 입력하세요. 토지 취득일(2024-05-10)과 달라 토지 취득일 기준 공시지"]
+     ERR 400 {"error":{"code":"INVALID_INPUT","message":"입력값이 올바르지 않습니다","fieldErrors":{"mixedUse.acquisitionStandardPrice.landPricePerSqmAtBuildingAcq":["건물 취득일 기준 주택부수토지 개별공시지가(landPricePerSqmAtBuildingAcq)는 0보다 커야 합니다"]}}}
+토지+겸용 iss=["0:mixedAcqLandPricePerSqmAtBuildingAcq:자산 2: 건물 취득일(2014-03-15) 기준 주택부수토지 개별공시지가(원/㎡)를 입력하세요. 토지 취득일(2024-05-10)과 달라 토지 취득일 기준 공시지"]
+     ERR 400 {"error":{"code":"INVALID_INPUT","message":"입력값이 올바르지 않습니다","fieldErrors":{"companionAssets.0.mixedUse.acquisitionStandardPrice.landPricePerSqmAtBuildingAcq":["건물 취득일 기준 주택부수토지 개별공시지가(landPricePerSqmAtBuildingAcq)는 0보다 커야 합니다"]}}}
+주택+토지 iss=[]
+     agg tax=445935000 loc=44593500 :: primary[g1500000000 l360000000 r0.45 +undefined - sus-] asset-1798169781133-2[g0 l0 r0.06 +undefined - sus-]
+겸용지분 iss=["0:mixedAcqLandPricePerSqmAtBuildingAcq:자산 1: 건물 취득일(2014-03-15) 기준 주택부수토지 개별공시지가(원/㎡)를 입력하세요. 토지 취득일(2024-05-10)과 달라 토지 취득일 기준 공시지","0:mixedAcqLandPricePerSqmAtBuildingAcq:자산 2: 건물 취득일(2014-03-15) 기준 주택부수토지 개별공시지가(원/㎡)를 입력하세요. 토지 취득일(2024-05-10)과 달라 토지 취득일 기준 공시지"]
+     ERR 400 {"error":{"code":"INVALID_INPUT","message":"입력값이 올바르지 않습니다","fieldErrors":{"companionAssets.0.mixedUse.acquisitionStandardPrice.landPricePerSqmAtBuildingAcq":["건물 취득일 기준 주택부수토지 개별공시지가(landPricePerSqmAtBuildingAcq)는 0보다 커야 합니다"],"mixedUse.acquisitionStandardPrice.landPricePerSqmAtBuildingAcq":["건물 취득일 기준 주택부수토지 개별공시지가(landPricePerSqmAtBuildingAcq)는 0보다 커야 합니다"]}}}
+
+== 건물 2024-05-10·토지 2014 · 양도 2026-05-09
+주택 iss=[]
+     single n=2 undefined app=undefined sus=true cr=- bar=- xr=[] +undefined ltd=0 tax=607935000 loc=60793500
+겸용 iss=["0:mixedAcqLandPricePerSqmAtBuildingAcq:자산: 건물 취득일(2024-05-10) 기준 주택부수토지 개별공시지가(원/㎡)를 입력하세요. 토지 취득일(2014-03-15)과 달라 토지 취득일 기준 공시지가로"]
+     ERR 400 {"error":{"code":"INVALID_INPUT","message":"입력값이 올바르지 않습니다","fieldErrors":{"mixedUse.acquisitionStandardPrice.landPricePerSqmAtBuildingAcq":["건물 취득일 기준 주택부수토지 개별공시지가(landPricePerSqmAtBuildingAcq)는 0보다 커야 합니다"]}}}
+주택BG iss=[]
+     single n=2 undefined app=undefined sus=true cr=- bar=- xr=[] +undefined ltd=0 tax=215010000 loc=21501000
+겸용BG iss=["0:mixedAcqLandPricePerSqmAtBuildingAcq:자산: 겸용주택 부담부증여: 건물 취득일 기준 주택부수토지 개별공시지가(토지·건물 취득일이 다릅니다)을(를) 입력하세요."]
+     ERR 400 {"error":{"code":"INVALID_INPUT","message":"입력값이 올바르지 않습니다","fieldErrors":{"mixedUse.acquisitionStandardPrice.landPricePerSqmAtBuildingAcq":["건물 취득일 기준 주택부수토지 개별공시지가(landPricePerSqmAtBuildingAcq)는 0보다 커야 합니다","겸용주택 부담부증여: 건물 취득일 기준 주택부수토지 개별공시지가(토지·건물 취득일이 다릅니다)을(를) 입력하세요."]}}}
+겸용+토지 iss=["0:mixedAcqLandPricePerSqmAtBuildingAcq:자산 1: 건물 취득일(2024-05-10) 기준 주택부수토지 개별공시지가(원/㎡)를 입력하세요. 토지 취득일(2014-03-15)과 달라 토지 취득일 기준 공시지"]
+     ERR 400 {"error":{"code":"INVALID_INPUT","message":"입력값이 올바르지 않습니다","fieldErrors":{"mixedUse.acquisitionStandardPrice.landPricePerSqmAtBuildingAcq":["건물 취득일 기준 주택부수토지 개별공시지가(landPricePerSqmAtBuildingAcq)는 0보다 커야 합니다"]}}}
+토지+겸용 iss=["0:mixedAcqLandPricePerSqmAtBuildingAcq:자산 2: 건물 취득일(2024-05-10) 기준 주택부수토지 개별공시지가(원/㎡)를 입력하세요. 토지 취득일(2014-03-15)과 달라 토지 취득일 기준 공시지"]
+     ERR 400 {"error":{"code":"INVALID_INPUT","message":"입력값이 올바르지 않습니다","fieldErrors":{"companionAssets.0.mixedUse.acquisitionStandardPrice.landPricePerSqmAtBuildingAcq":["건물 취득일 기준 주택부수토지 개별공시지가(landPricePerSqmAtBuildingAcq)는 0보다 커야 합니다"]}}}
+주택+토지 iss=[]
+     agg tax=607935000 loc=60793500 :: primary[g1500000000 l0 r0.45 +undefined - sus-] asset-1798169781155-2[g0 l0 r0.06 +undefined - sus-]
+겸용지분 iss=["0:mixedAcqLandPricePerSqmAtBuildingAcq:자산 1: 건물 취득일(2024-05-10) 기준 주택부수토지 개별공시지가(원/㎡)를 입력하세요. 토지 취득일(2014-03-15)과 달라 토지 취득일 기준 공시지","0:mixedAcqLandPricePerSqmAtBuildingAcq:자산 2: 건물 취득일(2024-05-10) 기준 주택부수토지 개별공시지가(원/㎡)를 입력하세요. 토지 취득일(2014-03-15)과 달라 토지 취득일 기준 공시지"]
+     ERR 400 {"error":{"code":"INVALID_INPUT","message":"입력값이 올바르지 않습니다","fieldErrors":{"companionAssets.0.mixedUse.acquisitionStandardPrice.landPricePerSqmAtBuildingAcq":["건물 취득일 기준 주택부수토지 개별공시지가(landPricePerSqmAtBuildingAcq)는 0보다 커야 합니다"],"mixedUse.acquisitionStandardPrice.landPricePerSqmAtBuildingAcq":["건물 취득일 기준 주택부수토지 개별공시지가(landPricePerSqmAtBuildingAcq)는 0보다 커야 합니다"]}}}
+
+== 상속 2024-05-10(5년 안) · 양도 2026-05-09
+주택 iss=[]
+     single n=2 undefined app=undefined sus=false cr=- bar=- xr=[inherited_house_5years] +undefined ltd=0 tax=607935000 loc=60793500
+겸용 iss=[]
+     mixed n=2 none app=false sus=false cr=- bar=- xr=[inherited_house_5years] +undefined ltd=0 tax=607935000 loc=60793500
+주택BG iss=[]
+     single n=2 undefined app=undefined sus=false cr=- bar=- xr=[inherited_house_5years] +undefined ltd=0 tax=215010000 loc=21501000
+겸용BG iss=[]
+     mixed n=2 none app=false sus=false cr=- bar=- xr=[inherited_house_5years] +undefined ltd=0 tax=215010001 loc=21501000
+겸용+토지 iss=[]
+     agg tax=607935000 loc=60793500 :: mu-house-land[g528811474 l0 r0.42 +undefined - sus- xr:inherited_house_5years] mu-house-bld[g432663935 l0 r0.4 +undefined - sus- xr:inherited_house_5years] mu-comm-land[g415499255 l0 r0.4 +undefined - sus- xr:inherited_house_5years] mu-comm-bld[g123025336 l0 r0.35 +undefined - sus- xr:inherited_house_5years] asset-1798169781177-2[g0 l0 r0.06 +undefined - sus-]
+토지+겸용 iss=[]
+     agg tax=607935000 loc=60793500 :: primary[g0 l0 r0.06 +undefined - sus- xr:inherited_house_5years] mu-house-land[g528811474 l0 r0.42 +undefined - sus- xr:inherited_house_5years] mu-house-bld[g432663935 l0 r0.4 +undefined - sus- xr:inherited_house_5years] mu-comm-land[g415499255 l0 r0.4 +undefined - sus- xr:inherited_house_5years] mu-comm-bld[g123025336 l0 r0.35 +undefined - sus- xr:inherited_house_5years]
+주택+토지 iss=[]
+     agg tax=607935000 loc=60793500 :: primary[g1500000000 l0 r0.45 +undefined - sus- xr:inherited_house_5years] asset-1798169781215-2[g0 l0 r0.06 +undefined - sus-]
+겸용지분 iss=[]
+     agg tax=607935000 loc=60793500 :: mu-house-land[g317286884 l0 r0.4 +undefined - sus- xr:inherited_house_5years] mu-house-bld[g259598361 l0 r0.38 +undefined - sus- xr:inherited_house_5years] mu-comm-land[g249299554 l0 r0.38 +undefined - sus- xr:inherited_house_5years] mu-comm-bld[g73815201 l0 r0.24 +undefined - sus- xr:inherited_house_5years] mu-house-land[g211524589 l0 r0.38 +undefined - sus- xr:inherited_house_5years] mu-house-bld[g173065574 l0 r0.38 +undefined - sus- xr:inherited_house_5years] mu-comm-land[g166199703 l0 r0.38 +undefined - sus- xr:inher
+
+== 동일세대 상속 2024-05-10 · 양도 2026-05-09
+주택 iss=[]
+     single n=2 undefined app=undefined sus=true cr=- bar=- xr=[] +undefined ltd=0 tax=607935000 loc=60793500
+겸용 iss=[]
+     mixed n=2 multi_house_2 app=false sus=true cr=- bar=- xr=[] +undefined ltd=0 tax=607935000 loc=60793500
+주택BG iss=[]
+     single n=2 undefined app=undefined sus=true cr=- bar=- xr=[] +undefined ltd=0 tax=215010000 loc=21501000
+겸용BG iss=[]
+     mixed n=2 multi_house_2 app=false sus=true cr=- bar=- xr=[] +undefined ltd=0 tax=215010001 loc=21501000
+겸용+토지 iss=[]
+     agg tax=607935000 loc=60793500 :: mu-house-land[g528811474 l0 r0.42 +undefined - sus-] mu-house-bld[g432663935 l0 r0.4 +undefined - sus-] mu-comm-land[g415499255 l0 r0.4 +undefined - sus-] mu-comm-bld[g123025336 l0 r0.35 +undefined - sus-] asset-1798169781247-2[g0 l0 r0.06 +undefined - sus-]
+토지+겸용 iss=[]
+     agg tax=607935000 loc=60793500 :: primary[g0 l0 r0.06 +undefined - sus-] mu-house-land[g528811474 l0 r0.42 +undefined - sus-] mu-house-bld[g432663935 l0 r0.4 +undefined - sus-] mu-comm-land[g415499255 l0 r0.4 +undefined - sus-] mu-comm-bld[g123025336 l0 r0.35 +undefined - sus-]
+주택+토지 iss=[]
+     agg tax=607935000 loc=60793500 :: primary[g1500000000 l0 r0.45 +undefined - sus-] asset-1798169781282-2[g0 l0 r0.06 +undefined - sus-]
+겸용지분 iss=[]
+     agg tax=607935000 loc=60793500 :: mu-house-land[g317286884 l0 r0.4 +undefined - sus-] mu-house-bld[g259598361 l0 r0.38 +undefined - sus-] mu-comm-land[g249299554 l0 r0.38 +undefined - sus-] mu-comm-bld[g73815201 l0 r0.24 +undefined - sus-] mu-house-land[g211524589 l0 r0.38 +undefined - sus-] mu-house-bld[g173065574 l0 r0.38 +undefined - sus-] mu-comm-land[g166199703 l0 r0.38 +undefined - sus-] mu-comm-bld[g49210134 l0 r0.15 +undefined - sus-]
+
+== 11호 강남 계약 2026-06-01 (공고일 뒤) · 양도 2026-07-20
+주택 iss=[]
+     single n=2 multi_house_2 app=undefined sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=907435000 loc=90743500 ref=682810000
+겸용 iss=[]
+     mixed n=2 multi_house_2 app=true sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=705060744 loc=70506074 ref=557101530
+주택BG iss=[]
+     single n=2 multi_house_2 app=undefined sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=334510000 loc=33451000 ref=244885000
+겸용BG iss=[]
+     mixed n=2 multi_house_2 app=true sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=248997620 loc=24899762 ref=194402238
+겸용+토지 iss=[]
+     agg tax=705060744 loc=70506074 :: mu-house-land[g543892120 l0 r0.62 +0.2 - sus-] mu-house-bld[g445002644 l0 r0.6 +0.2 - sus-] mu-comm-land[g395557906 l94933897 r0.4 +undefined - sus-] mu-comm-bld[g115547330 l27731359 r0.24 +undefined - sus-] asset-1798169781321-2[g0 l0 r0.06 +undefined - sus-]
+토지+겸용 iss=[]
+     agg tax=705060744 loc=70506074 :: primary[g0 l0 r0.06 +undefined - sus-] mu-house-land[g543892120 l0 r0.62 +0.2 - sus-] mu-house-bld[g445002644 l0 r0.6 +0.2 - sus-] mu-comm-land[g395557906 l94933897 r0.4 +undefined - sus-] mu-comm-bld[g115547330 l27731359 r0.24 +undefined - sus-]
+주택+토지 iss=[]
+     agg tax=907435000 loc=90743500 :: primary[g1500000000 l0 r0.65 +0.2 - sus-] asset-1798169781398-2[g0 l0 r0.06 +undefined - sus-]
+겸용지분 iss=[]
+     agg tax=705060744 loc=70506074 :: mu-house-land[g326335272 l0 r0.6 +0.2 - sus-] mu-house-bld[g267001586 l0 r0.58 +0.2 - sus-] mu-comm-land[g237334745 l56960338 r0.38 +undefined - sus-] mu-comm-bld[g69328397 l16638815 r0.24 +undefined - sus-] mu-house-land[g217556848 l0 r0.58 +0.2 - sus-] mu-house-bld[g178001057 l0 r0.58 +0.2 - sus-] mu-comm-land[g158223163 l37973559 r0.35 +undefined - sus-] mu-comm-bld[g46218932 l11092543 r0.15 +undefined - sus-]
+
+== 11호 기흥 계약 2026-06-20 · 양도 2026-07-20
+주택 iss=[]
+     single n=2 undefined app=undefined sus=false cr=- bar=- xr=[pre_designation_contract] +undefined ltd=360000000 tax=445935000 loc=44593500
+겸용 iss=[]
+     mixed n=2 none app=false sus=false cr=- bar=- xr=[pre_designation_contract] +undefined ltd=237334742 tax=445935000 loc=44593500
+주택BG iss=[]
+     single n=2 undefined app=undefined sus=false cr=- bar=- xr=[pre_designation_contract] +undefined ltd=144000000 tax=155460000 loc=15546000
+겸용BG iss=[]
+     mixed n=2 none app=false sus=false cr=- bar=- xr=[pre_designation_contract] +undefined ltd=94933896 tax=155460001 loc=15546000
+겸용+토지 iss=[]
+     agg tax=445935000 loc=44593500 :: mu-house-land[g543892120 l130534108 r0.4 +undefined - sus- xr:pre_designation_contract] mu-house-bld[g445002644 l106800634 r0.4 +undefined - sus- xr:pre_designation_contract] mu-comm-land[g395557906 l94933897 r0.4 +undefined - sus- xr:pre_designation_contract] mu-comm-bld[g115547330 l27731359 r0.24 +undefined - sus- xr:pre_designation_contract] asset-1798169781449-2[g0 l0 r0.06 +undefined - sus-]
+토지+겸용 iss=[]
+     agg tax=445935000 loc=44593500 :: primary[g0 l0 r0.06 +undefined - sus- xr:pre_designation_contract] mu-house-land[g543892120 l130534108 r0.4 +undefined - sus- xr:pre_designation_contract] mu-house-bld[g445002644 l106800634 r0.4 +undefined - sus- xr:pre_designation_contract] mu-comm-land[g395557906 l94933897 r0.4 +undefined - sus- xr:pre_designation_contract] mu-comm-bld[g115547330 l27731359 r0.24 +undefined - sus- xr:pre_designation_contract]
+주택+토지 iss=[]
+     agg tax=445935000 loc=44593500 :: primary[g1500000000 l360000000 r0.45 +undefined - sus- xr:pre_designation_contract] asset-1798169781485-2[g0 l0 r0.06 +undefined - sus-]
+겸용지분 iss=[]
+     agg tax=445935001 loc=44593500 :: mu-house-land[g326335272 l78320465 r0.38 +undefined - sus- xr:pre_designation_contract] mu-house-bld[g267001586 l64080380 r0.38 +undefined - sus- xr:pre_designation_contract] mu-comm-land[g237334745 l56960338 r0.38 +undefined - sus- xr:pre_designation_contract] mu-comm-bld[g69328397 l16638815 r0.24 +undefined - sus- xr:pre_designation_contract] mu-house-land[g217556848 l52213643 r0.38 +undefined - sus- xr:pre_designation_contract] mu-house-bld[g178001057 l42720253 r0.35 +undefined - sus- xr:pre_designation_contract] mu-c
+
+== 이월과세(직계존속) · 양도 2026-07-20
+주택 iss=["0:carryover.giftRegistryDate:자산: 증여 등기접수일을 입력하세요."]
+     ERR 400 {"error":{"code":"INVALID_INPUT","message":"입력값이 올바르지 않습니다","fieldErrors":{"acquisitionDate":["Invalid ISO date"],"houses.0.acquisitionDate":["Invalid ISO date"],"carryoverTaxation":["이월과세(증여) 자산은 증여 정보(carryoverTaxation)가 필요합니다 (소득세법 §97의2)"]}}}
+겸용 iss=["0:acquisitionCause:자산: 겸용주택 분리계산은 이월과세(증여) 취득을 지원하지 않습니다 — 이월과세 입력이 세액에 반영되지 않아 계산을 막습니다."]
+     ERR 400 {"error":{"code":"INVALID_INPUT","message":"입력값이 올바르지 않습니다","fieldErrors":{"acquisitionDate":["Invalid ISO date"],"houses.0.acquisitionDate":["Invalid ISO date"],"acquisitionCause":["겸용주택 분리계산은 이월과세(증여) 취득을 지원하지 않습니다 — 이월과세 입력이 세액에 반영되지 않아 계산을 막습니다."]}}}
+주택BG iss=["0:bgCoDonorActualAcquisitionTotal:자산: 이월과세가 적용되므로 「당초 증여자」(= 양도인에게 이 자산을 증여한 사람)의 실지취득가액(토지·건물 분리 또는 단일 총액)을(를) 입력하세요. 소득세법 제97조의2"]
+     ERR 400 {"error":{"code":"INVALID_INPUT","message":"입력값이 올바르지 않습니다","fieldErrors":{"acquisitionDate":["Invalid ISO date"],"houses.0.acquisitionDate":["Invalid ISO date"],"carryoverTaxation":["이월과세(증여) 자산은 증여 정보(carryoverTaxation)가 필요합니다 (소득세법 §97의2)"]}}}
+겸용BG iss=["0:acquisitionCause:자산: 겸용주택 부담부증여는 배우자등 이월과세(「소득세법」 제97조의2) 취득과 함께 계산할 수 없습니다."]
+     ERR 400 {"error":{"code":"INVALID_INPUT","message":"입력값이 올바르지 않습니다","fieldErrors":{"acquisitionDate":["Invalid ISO date"],"houses.0.acquisitionDate":["Invalid ISO date"],"acquisitionCause":["겸용주택 부담부증여는 배우자등 이월과세(「소득세법」 제97조의2) 취득과 함께 계산할 수 없습니다."]}}}
+겸용+토지 iss=["0:acquisitionCause:자산 1: 겸용주택 분리계산은 이월과세(증여) 취득을 지원하지 않습니다 — 이월과세 입력이 세액에 반영되지 않아 계산을 막습니다."]
+     ERR 400 {"error":{"code":"INVALID_INPUT","message":"입력값이 올바르지 않습니다","fieldErrors":{"acquisitionDate":["Invalid ISO date"],"houses.0.acquisitionDate":["Invalid ISO date"],"acquisitionCause":["겸용주택 분리계산은 이월과세(증여) 취득을 지원하지 않습니다 — 이월과세 입력이 세액에 반영되지 않아 계산을 막습니다."]}}}
+토지+겸용 iss=["0:acquisitionCause:자산 2: 겸용주택 분리계산은 이월과세(증여) 취득을 지원하지 않습니다 — 이월과세 입력이 세액에 반영되지 않아 계산을 막습니다."]
+     ERR 400 {"error":{"code":"INVALID_INPUT","message":"입력값이 올바르지 않습니다","fieldErrors":{"houses.0.acquisitionDate":["Invalid ISO date"],"companionAssets.0.acquisitionCause":["겸용주택 분리계산은 이월과세(증여) 취득을 지원하지 않습니다 — 이월과세 입력이 세액에 반영되지 않아 계산을 막습니다."],"companionAssets.0.carryoverTaxation":["이월과세(증여) 자산은 증여 정보(carryoverTaxation) 필수"],"companionAssets.0.acquisitionDate":["함께양도 자산은 취득일(상속개시일·사용승인일·증여 등기접수일 등)이 필요합니다"]}}}
+주택+토지 iss=["0:carryover.giftRegistryDate:자산 1: 증여 등기접수일을 입력하세요."]
+     ERR 400 {"error":{"code":"INVALID_INPUT","message":"입력값이 올바르지 않습니다","fieldErrors":{"acquisitionDate":["Invalid ISO date"],"houses.0.acquisitionDate":["Invalid ISO date"],"carryoverTaxation":["이월과세(증여) 자산은 증여 정보(carryoverTaxation)가 필요합니다 (소득세법 §97의2)"]}}}
+겸용지분 iss=["0:acquisitionCause:자산 1: 겸용주택 분리계산은 이월과세(증여) 취득을 지원하지 않습니다 — 이월과세 입력이 세액에 반영되지 않아 계산을 막습니다.","0:acquisitionCause:자산 2: 겸용주택 분리계산은 이월과세(증여) 취득을 지원하지 않습니다 — 이월과세 입력이 세액에 반영되지 않아 계산을 막습니다."]
+     ERR 400 {"error":{"code":"INVALID_INPUT","message":"입력값이 올바르지 않습니다","fieldErrors":{"acquisitionDate":["Invalid ISO date"],"houses.0.acquisitionDate":["Invalid ISO date"],"acquisitionCause":["겸용주택 분리계산은 이월과세(증여) 취득을 지원하지 않습니다 — 이월과세 입력이 세액에 반영되지 않아 계산을 막습니다."],"companionAssets.0.acquisitionCause":["겸용주택 분리계산은 이월과세(증여) 취득을 지원하지 않습니다 — 이월과세 입력이 세액에 반영되지 않아 계산을 막습니다."],"companionAssets.0.carryoverTaxation":["

@@ -1,0 +1,21 @@
+import { describe, it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { calc, base, land, pay, CHILD, n } from "./lib";
+const D = "2026-03-05";
+const LEG = { id: "l", relation: "legatee", name: "수유자", isHeir: false, birthDate: "1980-01-01", legateeKinship: "none" };
+describe("legatee", () => {
+  it("수유자 사전증여 분모", async () => {
+    const heirs = [CHILD, LEG];
+    const items = [land("t", 1.5e9), land("lt", 1e8, "l"), { id: "rcv", category: "receivable", name: "대여금", receivableMode: "simple", receivablePrincipal: 5e8, heirAllocations: [{ heirId: "c", amount: 5e8 }] }];
+    const g = { giftDate: "2023-05-01", isHeir: false, beneficiaryType: "legatee", doneeId: "l", doneeRelation: "none", giftAmount: 1.5e9, giftTaxPaid: 4.4e8, giftTaxBase: 1.5e9, propertyCategory: "cash" };
+    try {
+      const r = await calc(base({ estateItems: items, heirs, preGiftsWithin10Years: [g], deductionInput: { heirs, deathDate: D, legateeAmountNonHeir: 1e8 } }));
+      const p = pay(r, items, heirs, D, { pik: true }); const a = p.assess;
+      console.log(`결정세액 ${n(r.finalTax)} 가산 ${n(r.priorGiftAggregated)} toHeir ${n(r.priorGiftToHeirTotal)} base ${n(a.estateBase)} 분자 ${n(a.requirement.realEstateSecuritiesValue)} half ${n(a.requirement.halfThreshold)} L1 ${n(a.limit1)} ㊸ ${n(p.b43.amount)}`);
+    } catch (e) { console.log("ERR", (e as Error).message); }
+  });
+});

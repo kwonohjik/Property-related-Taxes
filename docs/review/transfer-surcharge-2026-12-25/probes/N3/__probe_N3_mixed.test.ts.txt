@@ -1,0 +1,58 @@
+import { describe, it, vi, beforeEach } from "vitest";
+import { makeMockRatesWithHouseEngine } from "../tax-engine/_helpers/mock-rates";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>();
+  return { ...actual, preloadTaxRates: vi.fn() };
+});
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { preloadTaxRates } from "@/lib/db/tax-rates";
+import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
+import { createDefaultTransferFormData, type TransferFormData, type AssetForm } from "@/lib/stores/calc-wizard-store";
+import { withIdentityHousingBuildingStdOnForm } from "../tax-engine/_helpers/mixed-use-identity-std-form";
+import { houseRow, allIssues } from "./_helpers/redev-one-house-route";
+import { runSingle } from "./_helpers/single-multi-route-parity";
+import { sellingRedevZoneFactInScope } from "@/lib/calc/selling-house-12ho-9ho";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockResolvedValue(makeMockRatesWithHouseEngine() as never); });
+const MIX = (o: Record<string, unknown> = {}) => ({
+  ...makeDefaultAsset(1), assetKind: "housing", isMixedUseHouse: true, addressJibun: "서울특별시 강남구 역삼동 1-1", regionCode: "1168010100", acquisitionCause: "purchase",
+  acquisitionDate: "2014-03-15", landAcquisitionDate: "2014-03-15", useEstimatedAcquisition: false, fixedAcquisitionPrice: "300000000",
+  residentialFloorArea: "200", nonResidentialFloorArea: "100", buildingFootprintArea: "150", mixedUseTotalLandArea: "380", mixedResidentialLandAreaOverride: "220", mixedCommercialLandAreaOverride: "160",
+  mixedZoneType: "general_residential", mixedTransferHousingPrice: "70000000", mixedTransferCommercialBuildingPrice: "14000000", mixedTransferLandPricePerSqm: "100000",
+  mixedAcqHousingPrice: "50000000", mixedAcqCommercialBuildingPrice: "10000000", mixedAcqLandPricePerSqm: "70000", actualSalePrice: "1000000000", residenceInputMode: "direct", residencePeriods: [], residencePeriodMonthsAsset: "0", ...o }) as unknown as AssetForm;
+const row = (id: string) => houseRow(id, "2012-01-01", { region: "capital", regionCode: "1165010100", officialPrice: "800000000" } as never);
+function form(a: AssetForm, zone: string | undefined, n = 1, o: Record<string, unknown> = {}): TransferFormData {
+  const f = { ...createDefaultTransferFormData(), assets: [a], transferDate: "2026-06-01", filingDate: "2026-08-31", contractTotalPrice: "1000000000", isOneHousehold: true, isRegulatedArea: true, isRegulatedAreaTouched: true,
+    wasRegulatedAtAcquisition: false, wasRegulatedAtAcquisitionTouched: true, presaleRights: [], householdNoPresaleRightsConfirmed: true, houses: Array.from({ length: n }, (_, i) => row("h" + i)), householdHousingCount: String(n + 1),
+    ...(zone ? { sellingHouseExclusion: { redevelopmentZoneAnswer: zone } } : {}), ...o } as unknown as TransferFormData;
+  return withIdentityHousingBuildingStdOnForm(f);
+}
+describe("N3 mixed", () => {
+  it("matrix", async () => {
+    const cases: [string, TransferFormData][] = [
+      ["whole 1eok no", form(MIX(), "no")],
+      ["whole 1eok yes", form(MIX(), "yes")],
+      ["whole 1eok unknown", form(MIX(), "unknown")],
+      ["whole 1eok unanswered", form(MIX(), undefined)],
+      ["whole 1eok+1", form(MIX({ mixedTransferCommercialBuildingPrice: "14000001" }), "no")],
+      ["equal area house 1eok, shop 9eok", form(MIX({ residentialFloorArea: "150", nonResidentialFloorArea: "150", mixedTransferHousingPrice: "100000000", mixedTransferCommercialBuildingPrice: "900000000" }), "no")],
+      ["equal area house 1eok+1", form(MIX({ residentialFloorArea: "150", nonResidentialFloorArea: "150", mixedTransferHousingPrice: "100000001", mixedTransferCommercialBuildingPrice: "900000000" }), "no")],
+      ["whole 1eok no 3houses", form(MIX(), "no", 2)],
+      ["whole 1eok+1 3houses", form(MIX({ mixedTransferCommercialBuildingPrice: "14000001" }), "no", 2)],
+      ["share 1/2 whole 1.4eok", form(MIX({ mixedTransferHousingPrice: "100000000", mixedTransferCommercialBuildingPrice: "24000000", ownershipNumerator: "1", ownershipDenominator: "2", ownershipRemainderThirdParty: "yes" }), "no")],
+      ["jeonju 2022-03 house2.9 whole3.5", form(MIX({ addressJibun: "전북특별자치도 전주시 완산구 효자동1가 1", regionCode: "5211113600", mixedTransferHousingPrice: "290000000", mixedTransferCommercialBuildingPrice: "44000000" }), undefined, 1, { transferDate: "2022-03-01", filingDate: "2022-05-31" })],
+      ["jeonju 2022-03 whole3.0", form(MIX({ addressJibun: "전북특별자치도 전주시 완산구 효자동1가 1", regionCode: "5211113600", mixedTransferHousingPrice: "240000000", mixedTransferCommercialBuildingPrice: "44000000" }), undefined, 1, { transferDate: "2022-03-01", filingDate: "2022-05-31" })],
+      ["jeonju 2022-03 house2.9 whole3.5 3h", form(MIX({ addressJibun: "전북특별자치도 전주시 완산구 효자동1가 1", regionCode: "5211113600", mixedTransferHousingPrice: "290000000", mixedTransferCommercialBuildingPrice: "44000000" }), undefined, 2, { transferDate: "2022-03-01", filingDate: "2022-05-31" })],
+    ];
+    for (const [n, f] of cases) {
+      const iss = allIssues(f).map((i) => i.message.slice(0, 90));
+      const o = await runSingle(f);
+      const r = o.r as any; const b = o.body as any;
+      const ev = r?.multiHouseSurcharge ?? r?.mixedUseBreakdown?.multiHouseSurcharge;
+      console.log(JSON.stringify({ n, status: o.status, err: o.status !== 200 ? JSON.stringify(o.json).slice(0, 300) : undefined, scope: sellingRedevZoneFactInScope(f.assets[0], f.transferDate), sel: (() => { const s = b?.houses?.find((h: any) => h.id === "selling") ?? b?.mixedUse?.multiHouse?.houses?.[0]; return s && { op: s.officialPrice, z: s.isRedevelopmentZone, zu: s.redevelopmentZoneUnknown }; })(), std: b?.mixedUse?.transferStandardPrice, tax: r?.total?.totalPayable ?? r?.total?.totalTax ?? r?.total?.determinedTax ?? r?.totalTax, app: ev?.surchargeApplicable, t: ev?.surchargeType, eff: ev?.effectiveHouseCount, ex: ev?.exclusionReasons?.map((x: any) => x.type + ":" + x.detail.slice(0, 160)), w: (r?.warnings ?? []).map((w: string) => w.slice(0, 130)), evw: (ev?.warnings ?? []).map((w: string) => w.slice(0, 110)), iss }));
+    }
+  }, 55_000);
+});

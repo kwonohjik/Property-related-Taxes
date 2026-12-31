@@ -1,0 +1,48 @@
+import { vi } from "vitest";
+import { NextRequest } from "next/server";
+import { INITIAL_FORM } from "@/components/calc/gift-tax-form-shared";
+import type { FormState } from "@/components/calc/gift-tax-form-shared";
+import { buildGiftTaxInput } from "@/lib/calc/gift-api";
+import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
+import { normalizeInheritancePriorGifts } from "@/lib/calc/prior-gift-auto-tax";
+import type { CalculationRecord } from "@/lib/storage/types";
+import { calcInheritanceTax } from "@/lib/tax-engine/inheritance-tax";
+
+export const EOK = 100_000_000;
+export const cash = (id: string, v: number, extra: object = {}): any => ({ id, category: "cash", name: id, marketValue: v, ...extra });
+export const A: any = { id: "a", name: "자녀A", relation: "child", residentNumber: "8001011234567", birthDate: "1980-01-01" };
+export const B: any = { id: "b", name: "자녀B", relation: "child", residentNumber: "8201011234567", birthDate: "1982-01-01" };
+export const gifted = (donor: any, date: string, v: number, extra: object = {}): FormState =>
+  ({ ...INITIAL_FORM, giftDate: date, donor, giftItems: [cash("c" + date, v)], ...extra }) as any;
+export function rec(id: string, form: FormState, calc: (i: any) => any): { rec: CalculationRecord; result: any } {
+  const result = calc(buildGiftTaxInput(form));
+  return {
+    result,
+    rec: { id, taxType: "gift", clientId: null, inputData: JSON.parse(JSON.stringify(form)), resultData: JSON.parse(JSON.stringify(result)), createdAt: "2026-01-01T00:00:00Z", title: id } as any,
+  };
+}
+export function inhInput(gifts: any[], o: { death?: string; estate?: number; heirs?: any[]; filed?: boolean } = {}): any {
+  const priors = normalizeInheritancePriorGifts(gifts);
+  const heirs = o.heirs ?? [A];
+  const death = o.death ?? "2025-06-01";
+  return {
+    decedentType: "resident", deathDate: death,
+    estateItems: [cash("estate", o.estate ?? 50 * EOK)], heirs,
+    preGiftsWithin10Years: priors, funeralExpense: 0, funeralIncludesBongan: false, debts: 0,
+    deductionInput: { heirs, deathDate: death }, creditInput: { priorGifts: priors, isFiledOnTime: o.filed ?? true },
+  };
+}
+export function run(gifts: any[], o: any = {}) {
+  const input = inhInput(gifts, o);
+  const v8 = validateInheritanceTaxInput(input);
+  const r = calcInheritanceTax(input);
+  const payers = Object.values(r.heirAllocationResult?.perHeir ?? {}) as any[];
+  return { v8, r, s: {
+    v8, 과세가액: r.taxableEstateValue, 과세표준: r.taxBase, 산출: r.computedTax, 증여공제: r.creditDetail.giftTaxCredit, 신고공제: r.creditDetail.filingCredit, 결정: r.finalTax,
+    합배부: payers.filter((p) => p.isTaxPayer).reduce((s, p) => s + p.finalTax, 0), warn: r.warnings } };
+}
+export async function post(POST: any, body: unknown) {
+  const res = await POST(new NextRequest("http://localhost/api/calc/inheritance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
+  return { status: res.status, json: await res.json() };
+}
+export const noop = vi;

@@ -26,6 +26,7 @@ import {
   giftInstallmentMaxYearsFor,
 } from "@/lib/calc/gift-installment";
 import { giftInstallmentFamilyBusinessSpecial } from "@/lib/calc/gift-installment";
+import { installmentElectionsFor } from "@/lib/calc/installment-elections";
 import type { SpecialExclusionPrior } from "@/lib/tax-engine/gift-special-exclusion-gate";
 
 export function GiftInstallmentSection({
@@ -40,10 +41,9 @@ export function GiftInstallmentSection({
 }) {
   const maxYears = giftInstallmentMaxYearsFor(form, exclusionPriors);
   const yearOptions = Array.from({ length: maxYears }, (_, i) => String(i + 1));
-  // 신청일(=신고기한)이 가산율 개정일 전이면 부칙 선택권이 생긴다 (상증령 §69 부칙)
+  // 신청일(신고기한, 허가일이 더 이르면 허가일)·허가일이 가산율 개정일 전이면 부칙 선택권이 생긴다 (상증령 §69 부칙)
   const filing = giftInstallmentFilingDeadline(form);
-  const appliedBefore2020 = filing !== "" && filing < "2020-02-11";
-  const permittedBefore2023 = filing !== "" && filing < "2023-02-28";
+  const elections = installmentElectionsFor(filing, form.installmentPermitDate);
   // 15년 상한과 같은 판정 — 신청할 수 있는 마지막 날(§5① 연장 신고기한)이 2024.1.1. 전이면 5년
   const specialPre2024 = giftInstallmentFamilyBusinessSpecial(form, exclusionPriors) && filing !== "" && maxYears < 15;
 
@@ -56,7 +56,7 @@ export function GiftInstallmentSection({
         description="결정세액 2천만원 초과 시 분할납부 — 허가일부터 5년(가업승계 과세특례 증여재산 15년, §71②2호). 결과 화면에 회차별 일정표(일자·원금·가산금·합계)가 표시됩니다."
         checked={form.installmentEnabled}
         onCheckedChange={(v) => set({ installmentEnabled: v })}
-        disabled={form.splitPaymentEnabled}
+        disabled={form.splitPaymentEnabled && form.filingStatus !== "late"}
         disabledReason="분납(§70②) 신청 중에는 연부연납을 신청할 수 없습니다 (§70② 단서)."
       >
         <div className="space-y-3 pt-1">
@@ -98,10 +98,9 @@ export function GiftInstallmentSection({
             </FieldCard>
           </div>
 
-          {/* 가산율 적용 방법 부칙 선택 — 신청일(=신고기한)이 개정일 전일 때만 */}
-          {appliedBefore2020 && (
+          {/* 가산율 적용 방법 부칙 선택 — 계산과 같은 날짜로 가른다 */}
+          {elections.elect2020Amendment && (
             <ToggleCard
-              lawLinks="상증법 시행령"
               tone="amber"
               size="sm"
               title="2020. 2. 11. 개정 가산율 적용 신청 (상증령 부칙 제12조)"
@@ -110,9 +109,9 @@ export function GiftInstallmentSection({
               onCheckedChange={(v) => set({ installmentElect2020: v })}
             />
           )}
-          {permittedBefore2023 && (!appliedBefore2020 || form.installmentElect2020) && (
+          {elections.optOut2023Split && (!elections.elect2020Amendment || form.installmentElect2020) && (
             <ToggleCard
-              lawLinks="상증법 시행령"
+              lawRefs={[{ label: "§69②", legalBasis: "상속세및증여세법 시행령 §69②" }]}
               tone="amber"
               size="sm"
               title="상증령 §69② 적용 안 함 선택 (부칙 제9조②)"

@@ -15,6 +15,7 @@ vi.mock("@/lib/api/rate-limit", () => ({
 import { preloadTaxRates } from "@/lib/db/tax-rates";
 import { runCalc, captureBody } from "./_helpers/redev-one-house-route";
 import { companionRegulatedFlags } from "@/lib/calc/effective-regulated-at-acquisition";
+import { sameDayHousingBundleIssue } from "@/lib/calc/same-day-housing-bundle";
 import { createDefaultTransferFormData } from "@/lib/stores/calc-wizard-store";
 import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
@@ -74,9 +75,10 @@ const MAPO_TAX = 336_060_000; // 중과 §104⑦
 const POHANG_TAX = 175_740_000; // 일반 누진 §104①1호
 
 describe("B-1~B-3 — 컴패니언 주택은 자기 소재지로 계산된다 (주 자산·컴패니언 위치와 무관)", () => {
-  it("B-1 ★ 비1세대 · 주 자산 포항 + 컴패니언 마포 — ⑧이 막지 못하던 경우: 컴패니언만 중과", async () => {
+  it("B-1 ★ 비1세대 · 주 자산 포항 + 컴패니언 마포 — SR1225-79(Q-40): 묶인 주택 중 하나라도 조정대상지역이면 ⑧이 막는다 · API 직접은 소재지대로(컴패니언만 중과)", async () => {
     const r = await props(form(house(1, POHANG), house(2, MAPO)));
-    expect(r.issues).toEqual([]);
+    expect(r.issues).toHaveLength(1);
+    expect(r.issues[0]).toContain("같은 날 양도하는 주택이 2채 함께양도로 묶여 있습니다");
     expect(r.props.map((p) => p.tax)).toEqual([POHANG_TAX, MAPO_TAX]);
     expect(r.props.map((p) => p.rate)).toEqual(["104-1-1", "104-7-1"]);
   });
@@ -91,6 +93,24 @@ describe("B-1~B-3 — 컴패니언 주택은 자기 소재지로 계산된다 (�
     const r = await props(form(house(1, POHANG), house(2, MAPO), true));
     expect(r.issues.length).toBeGreaterThan(0);
     expect(r.props.map((p) => p.tax)).toEqual([POHANG_TAX, MAPO_TAX]);
+  });
+});
+
+describe("SR1225-79 — 함께 양도 같은 날 주택 차단은 묶인 주택 전부의 소재지를 본다 (Q-40)", () => {
+  it("E1-79a 맞바꿔도 같은 결론 — 주 자산 마포 + 컴패니언 포항, 주 자산 포항 + 컴패니언 마포 모두 차단", () => {
+    expect(sameDayHousingBundleIssue(form(house(1, MAPO), house(2, POHANG)) as never)?.assetIndex).toBe(1);
+    expect(sameDayHousingBundleIssue(form(house(1, POHANG), house(2, MAPO)) as never)?.assetIndex).toBe(1);
+  });
+  it("E1-79b 긍정 짝 — 둘 다 비조정(비1세대)이면 막지 않는다 · 컴패니언 소재지가 없으면 주 자산 값만 본다", () => {
+    expect(sameDayHousingBundleIssue(form(house(1, POHANG), house(2, POHANG)) as never)).toBeNull();
+    expect(sameDayHousingBundleIssue(form(house(1, POHANG), house(2, "")) as never)).toBeNull();
+  });
+  it("E1-79c 직접 호출(⑧ 밖) — 첫 자산에 명부가 있으면 컴패니언 고지는 「목록이 입력되지 않아」가 아니라 「첫 자산에만 적용되어」로 시작한다", async () => {
+    const r = await runCalc(form(house(1, POHANG), house(2, MAPO)));
+    const warnings = ((r.json?.data?.aggregated?.warnings ?? []) as string[]).filter((w) => w.includes("중과를 적용했습니다"));
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain("다른 보유 주택 목록은 첫 자산에만 적용되어, 이 자산은 「세대 보유 주택 수」(2채)");
+    expect(warnings[0]).not.toContain("다른 보유 주택 목록이 입력되지 않아");
   });
 });
 

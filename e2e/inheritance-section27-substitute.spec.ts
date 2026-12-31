@@ -3,8 +3,7 @@
  *
  * 검증:
  *   - 수유자(legatee)에 §27 세대생략 토글 ON → "대습상속(민법 §1001)" 토글 노출.
- *   - 대습 토글 ON 후 계산 진행(크래시 없음).
- *   - §27 토글 OFF 시 대습 토글 숨김(stale 정리).
+ *   - 대습 토글 ON → 대습상속인(「기타」 + 대습상속인 패널)으로 바뀐다 — 별지 제9호 리뷰 N-30.
  *
  * Plan:  docs/00-pm/inheritance-section27-substitute-inheritance.plan.md
  * 정책: [[feedback_browser_verify_with_playwright]]
@@ -13,7 +12,7 @@ import { test, expect } from "@playwright/test";
 import { addHeir } from "./_helpers/tax-flow";
 
 test.describe("상속세 §27 단서 대습상속", () => {
-  test("SI-E2E: 수유자 세대생략 ON → 대습 토글 노출 → ON → 계산", async ({
+  test("SI-E2E: 수유자 세대생략 ON → 대습 토글 노출 → ON → 대습상속인으로 전환", async ({
     page,
   }) => {
     test.setTimeout(90_000);
@@ -39,11 +38,18 @@ test.describe("상속세 §27 단서 대습상속", () => {
     );
     await expect(substituteToggle).toBeVisible();
 
-    // 대습 ON
+    // 대습 ON → 수유자가 아니라 대습상속인으로 바뀐다(대습상속인 패널이 켜진 채 열린다)
     await substituteToggle.click();
-
-    // §27 토글 OFF → 대습 토글 숨김 (stale 정리)
-    await genSkipToggle.click();
     await expect(substituteToggle).toHaveCount(0);
+    await expect(genSkipToggle).toHaveCount(0);
+    const panel = page.getByTestId(/^heir-substitute-panel-/);
+    await expect(panel).toBeVisible();
+    await expect(panel.getByRole("radio", { name: /사망한 자녀 \(1순위\)/ })).toBeChecked();
+    await expect(panel.getByRole("radio", { name: /피대습자의 직계비속/ })).toBeChecked();
+
+    // 대습상속인을 끄면 세대생략 수유자로 되돌아온다
+    await page.getByRole("switch", { name: /대습상속인 \(민법 §1001/ }).click();
+    await expect(page.getByRole("switch", { name: /§27 세대생략 할증 대상/ })).toBeChecked();
+    await expect(substituteToggle).toBeVisible();
   });
 });

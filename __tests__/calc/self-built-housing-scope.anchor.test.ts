@@ -77,7 +77,8 @@ describe("범위 밖 → null (칸 없음 · 요구 없음 · 미전송)", () =>
     ["증축(Q-4)", { buildingType: "extension" as const }],
     ["신축·증축 구분 미선택", { buildingType: "" as const }],
     ["완공일 미입력", { constructionDate: "" }],
-    ["비주택(건물 단독)", { assetKind: "building" as const }],
+    // 2026-12-24 PR-1부터 「건물(토지 제외)」 양쪽 소유·같은 날은 범위 안(`self-built-building-scope-parity.anchor.test.ts`) — 건물만 소유(소유자 분리)는 여전히 밖
+    ["건물만 소유(소유자 분리)", { assetKind: "building" as const, selfOwns: "building_only" as const }],
     ["토지", { assetKind: "land" as const }],
     ["겸용주택", { isMixedUseHouse: true }],
     ["부담부증여", { transferType: "burdened_gift" as const }],

@@ -28,6 +28,7 @@ import {
 } from "./mixed-use-housing-std-split";
 import type { AssetForm } from "@/lib/stores/calc-wizard-store";
 import { fieldError } from "./transfer-tax-validate-field";
+import { commercialToHouseChangeDateIssue } from "./mixed-usage-change-date";
 import { isMixedUsePerPartAcq, mixedUsePhdEffective } from "./mixed-use-part-acq-split";
 import { validateMixedUsePartAcq } from "./transfer-tax-validate-mixed-use-part-acq";
 import { isMixedUseSplitTransfer } from "@/lib/tax-engine/data/mixed-use-split-era";
@@ -128,7 +129,10 @@ export function validateMixedUseAsset(
     // 엔진 throw 3종 사전 차단(계산기 500 대신 친절 메시지) — 실거래가·감정·매매사례 공통.
     // 실가/추계 안분은 취득시 단일 기준시가 비율이라 PHD(미공시 3-시점)·보유중용도변경(시점별 면적)·공익수용(환산 분모) 조합 미지원.
     if (asset.usePreHousingDisclosure) {
-      return `${label}: 겸용주택 ${basisLabel} + 개별주택가격 미공시(환산) 조합은 아직 지원하지 않습니다. 환산취득가 모드로 입력하세요.`;
+      return fieldError(
+        "usePreHousingDisclosure",
+        `${label}: 겸용주택 ${basisLabel} + 개별주택가격 미공시(환산) 조합은 아직 지원하지 않습니다. 「취득 당시 개별주택가격 미공시」를 끄거나 환산취득가 모드로 입력하세요.`,
+      );
     }
     if (asset.hasPartialUsageChange) {
       return `${label}: 겸용주택 ${basisLabel} + 보유 중 일부 용도변경 조합은 아직 지원하지 않습니다. 환산취득가 모드로 입력하세요.`;
@@ -258,6 +262,14 @@ export function validateMixedUseAsset(
         return fieldError("mixedAcqLandPricePerSqm", `${label}: 보유 중 일부 용도변경(주택→상가) — 취득시 개별공시지가(상가)를 입력하세요.`);
       }
     }
+    // SR1225-136 — 상가 → 주택은 비과세 보유기간 · §155① 순서를 이 날로 판정한다(⑫와 같은 leaf)
+    const c2hDateIssue = commercialToHouseChangeDateIssue({
+      direction: asset.partialChangeDirection,
+      usageChangeDate: asset.partialChangeDate,
+      acquisitionDate: asset.acquisitionDate,
+      transferDate: formTransferDate,
+    });
+    if (c2hDateIssue) return fieldError("partialChangeDate", `${label}: ${c2hDateIssue}`);
     // PHD ON + partialUsageChange ON 조합 시 용도변경일 필수
     // (Case A/B 분기 식별을 위해 firstDisclosureDate 와 비교 필요)
     if (asset.usePreHousingDisclosure) {

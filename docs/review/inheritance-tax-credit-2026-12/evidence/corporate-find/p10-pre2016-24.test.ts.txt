@@ -1,0 +1,8 @@
+import { it } from "vitest";
+import { GAP, corp, land, input, run, cgift, dump } from "./h";
+import type { Heir } from "@/lib/tax-engine/types/inheritance-gift.types";
+it("2015 이전 개시 · 과세가액 5억 이하 · 영리법인 증여", () => {
+  dump("Y1 2015-06-01 자녀 2.05억 + 법인 3억", run(input("2015-06-01", [GAP, corp("c1", [])], [land("e", 205_000_000, [{ heirId: "gap", amount: 205_000_000 }])], [cgift("c1", "2013-01-02", 3e8, 5e7)])));
+  const leg: Heir = { id: "lg", relation: "legatee", name: "수유자", birthDate: "1970-01-01", legateeKinship: "none" };
+  dump("Y2 2015-06-01 수유자 2.05억 + 법인 3억", run(input("2015-06-01", [GAP, leg, corp("c1", [])], [land("e", 205_000_000, [{ heirId: "lg", amount: 205_000_000 }])], [cgift("c1", "2013-01-02", 3e8, 5e7)])));
+});

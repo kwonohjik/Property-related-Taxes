@@ -1,0 +1,18 @@
+import { it } from "vitest";
+import { go, base, money, son, dau, corp, dil, corpGift, dilGift } from "./_h";
+// 가업승계 특례 주식 100억(과세표준 90억 · 증여세 9억) → 상속 때 가업상속공제 100억. 나머지 현금.
+const fb = { giftDate: "2023-05-02", isHeir: true, doneeId: "s", giftAmount: 10_000_000_000, giftTaxPaid: 900_000_000, specialTreatmentType: "family_business", familyBusinessYears: 32 };
+const st = { giftDate: "2018-03-02", isHeir: true, doneeId: "s", giftAmount: 3_000_000_000, giftTaxPaid: 250_000_000, specialTreatmentType: "startup" };
+it("가업승계 + 가업상속공제 + 법인/사위 증여", async () => {
+  for (const cash of [2_000_000_000, 1_000_000_000]) {
+    const items = [money("c1", cash, { s: cash / 2, d: cash / 2 })];
+    const ded = { familyBusinessDirectAmount: 10_000_000_000 };
+    await go(`현금 ${cash / 1e8}억 법인`, base({ death: "2026-05-01", heirs: [son, dau, corp], items, gifts: [fb, corpGift(200_000_000, 30_000_000, "2024-05-02")], ded }), { per: true });
+    await go(`현금 ${cash / 1e8}억 사위`, base({ death: "2026-05-01", heirs: [son, dau, dil], items, gifts: [fb, dilGift(210_000_000, 30_000_000, "2024-05-02")], ded }), { per: true });
+  }
+});
+it("창업자금 30억(2.5억) + 배우자공제 큰 경우 + 법인", async () => {
+  const sp = { id: "w", relation: "spouse", name: "처", birthDate: "1945-05-05" };
+  const items = [money("c1", 2_000_000_000, { w: 2_000_000_000 })];
+  await go(`법인`, base({ death: "2026-05-01", heirs: [sp, son, dau, corp], items, gifts: [st, corpGift(200_000_000, 30_000_000, "2024-05-02")] }), { per: true });
+});

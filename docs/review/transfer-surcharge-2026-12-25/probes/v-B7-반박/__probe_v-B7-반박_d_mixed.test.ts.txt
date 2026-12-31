@@ -1,0 +1,25 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => { const a = await o<typeof import("@/lib/db/tax-rates")>(); return { ...a, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => a.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
+import { mk, run, issues, logger, SEOCHO, type J } from "./__probe_v-B7-반박_lib";
+const log = logger("d_mixed" + (process.env.MUT_IDS ? "_mut_" + process.env.MUT_IDS : ""));
+// 겸용주택(주택 연면적 > 상가) 18억 양도 · 취득 12억 · 보유 1년 6개월 · 2주택
+const MIX = (o: J = {}): J => ({
+  ...makeDefaultAsset(1), assetKind: "housing", isMixedUseHouse: true, addressJibun: "서울특별시 서초구 방배동 55-1", regionCode: SEOCHO, acquisitionCause: "purchase",
+  acquisitionDate: "2025-03-03", useEstimatedAcquisition: false, fixedAcquisitionPrice: "1200000000",
+  residentialFloorArea: "180", nonResidentialFloorArea: "90", buildingFootprintArea: "120", mixedUseTotalLandArea: "300", mixedResidentialLandAreaOverride: "200", mixedCommercialLandAreaOverride: "100",
+  mixedZoneType: "general_residential", mixedIsMetropolitanArea: true, mixedTransferHousingPrice: "700000000", mixedTransferCommercialBuildingPrice: "120000000", mixedTransferLandPricePerSqm: "2400000",
+  mixedAcqHousingPrice: "600000000", mixedAcqCommercialBuildingPrice: "100000000", mixedAcqLandPricePerSqm: "2000000", actualSalePrice: "1800000000", residenceInputMode: "direct", residencePeriods: [], residencePeriodMonthsAsset: "0", surchargeReliefHouse: "", ...o });
+it("d 겸용 단기 2주택 지방소득세", async () => {
+  for (const [nm, a, form] of [
+    ["2026-09-25 양도(18개월)", {}, { transferDate: "2026-09-25" }],
+    ["2027-06-18 양도(18개월) 완화 예", { acquisitionDate: "2025-12-01", surchargeReliefHouse: "yes" }, { transferDate: "2027-06-18" }],
+    ["2026-09-25 양도 장기(2016 취득) 대조", { acquisitionDate: "2016-03-03", fixedAcquisitionPrice: "900000000" }, { transferDate: "2026-09-25" }],
+  ] as [string, J, J][]) {
+    const f = mk({ asset: MIX(a), form }); const x = await run(f);
+    if (x.err) { log(`[${nm}] ⑧${JSON.stringify(issues(f))} ERR ${x.err}`); continue; }
+    const r = x.r, t = r.total ?? {};
+    log(`[${nm}] ⑧${JSON.stringify(issues(f))} mode=${x.mode} 국세=${t.transferTax} 결정=${t.determinedTax} 지방=${t.localTax} 총=${t.totalPayable} 가산=${t.surchargeAddon} 주택과표=${r.housingPart?.taxBase ?? "-"} 항=${JSON.stringify((t.clause2Terms ?? []).map((c: J) => [c.kinds, c.taxBase, c.tax, c.addon, c.applied, c.shortTermRate]))} 지방=국세×10%? ${t.localTax === Math.floor(t.determinedTax / 10)}`);
+  }
+}, 58000);

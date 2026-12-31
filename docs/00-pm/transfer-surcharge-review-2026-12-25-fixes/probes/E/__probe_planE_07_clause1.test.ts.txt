@@ -1,0 +1,14 @@
+import { it, vi, beforeEach, afterEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/db/tax-rates")>()), preloadTaxRates: vi.fn() }));
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { mk, row, land, show, out, prog, type J } from "./__probe_planE_lib";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+afterEach(() => vi.unstubAllGlobals());
+const F = "07_clause1.txt";
+const h = () => [row("X", "2013-02-01")];
+const H = (id: string, td: string, sale: string, a: J) => mk(id, "2014-01-01", td, sale, "500000000", h(), {}, a);
+it("SR-85 1호 채택", async () => {
+  await show(F, "85 2주택 예 3억 + 아니오 1천만 + 토지 3억", [H("A", "2027-05-20", "800000000", { surchargeReliefHouse: "yes" }), H("B", "2027-06-20", "510000000", { surchargeReliefHouse: "no" }), land("L", "2027-07-20", "900000000", "600000000")]);
+  out(F, { 손계산_1호: prog("2023", 607_500_000), 손계산_2호: { A: prog("2023", 297_500_000, 5), B: prog("2023", 10_000_000, 20) } });
+}, 60000);

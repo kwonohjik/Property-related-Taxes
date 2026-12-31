@@ -1,0 +1,32 @@
+import { it, vi } from "vitest";
+import { NextRequest } from "next/server";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { POST } from "@/app/api/calc/inheritance/route";
+import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
+import { bequestCorporateExemptedPayable } from "@/lib/calc/filing-form-9-data";
+import { GAP, corp, land, input, SH4, won, cgift } from "./h";
+import type { Heir, InheritanceTaxInput } from "@/lib/tax-engine/types/inheritance-gift.types";
+async function both(tag: string, i: InheritanceTaxInput) {
+  const v = validateInheritanceTaxInput(i);
+  const res = await POST(new NextRequest("http://localhost/api/calc/inheritance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(i) }));
+  const j = await res.json(); const r = j.result;
+  console.log(tag, "| ⑧", v, "|", res.status, res.status === 200 ? `과표 ${won(r.taxBase)} 산출 ${won(r.computedTax)} 할증 ${won(r.generationSkipSurcharge)} 영리 ${won(r.corporateExemption?.amount)} §30 ${won(r.creditDetail.shortTermReinheritCredit)} 결정 ${won(r.finalTax)} ㊱ ${won(bequestCorporateExemptedPayable(r))}` : JSON.stringify(j.issues ?? j).slice(0, 300));
+  return r;
+}
+const gs: Heir = { id: "gs", relation: "legatee", name: "손자", birthDate: "1995-01-01", isGenerationSkipBeneficiary: true };
+it("route 확인", async () => {
+  await both("같은 법인 유증+증여", input("2026-06-01", [GAP, corp("c1", SH4)], [land("e1", 2e9, [{ heirId: "gap", amount: 2e9 }]), land("e2", 1e9, [{ heirId: "c1", amount: 1e9 }])], [cgift("c1", "2023-01-01", 5e8, 9e7)]));
+  const st = { shortTermReinheritPriorDeathDate: "2025-12-01", shortTermReinheritTaxPaid: 9e8, shortTermReinheritAssets: [{ name: "토지", priorValue: 1e9 }], shortTermReinheritPriorEstateValue: 1e9 };
+  const i = input("2026-06-01", [GAP, gs, corp("c", [])], [land("e1", 1e9, [{ heirId: "gap", amount: 1e9 }]), land("e2", 1e9, [{ heirId: "gs", amount: 1e9 }])], [cgift("c", "2023-01-01", 5e8, 9e7)]);
+  await both("§30+영리 §28+할증", { ...i, creditInput: { ...i.creditInput, ...st } } as never);
+  const st2 = { ...st, shortTermReinheritTaxPaid: 6e8 };
+  await both("§30 6억(한도 5.48억 초과)", { ...i, creditInput: { ...i.creditInput, ...st2 } } as never);
+  const st3 = { ...st, shortTermReinheritTaxPaid: 5e8 };
+  await both("§30 5억(한도 안)", { ...i, creditInput: { ...i.creditInput, ...st3 } } as never);
+  const leg: Heir = { id: "lg", relation: "legatee", name: "수유자", birthDate: "1970-01-01", legateeKinship: "none" };
+  await both("2015 §24 단서", input("2015-06-01", [GAP, leg, corp("c1", [])], [land("e", 205_000_000, [{ heirId: "lg", amount: 205_000_000 }])], [cgift("c1", "2013-01-02", 3e8, 5e7)]));
+  await both("2016 §24 단서(비교)", input("2016-06-01", [GAP, leg, corp("c1", [])], [land("e", 205_000_000, [{ heirId: "lg", amount: 205_000_000 }])], [cgift("c1", "2014-01-02", 3e8, 5e7)]));
+});

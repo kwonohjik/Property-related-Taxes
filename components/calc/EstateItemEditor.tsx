@@ -11,6 +11,8 @@
  * 헤더 타이틀부(카테고리+번호)는 hideTitle=true로 숨김 — DialogTitle과 중복 제거(ui.design §5.3).
  */
 
+import type { BurdenedTransferContext } from "@/components/calc/inheritance/estate-card/variants/types";
+import { ArtworkFields } from "@/components/calc/inheritance/ArtworkFields";
 import { useMemo, useState } from "react";
 import { EstateItemHeader } from "@/components/calc/inheritance/estate-card/EstateItemHeader";
 import { EstateChipInlineExpand } from "@/components/calc/inheritance/estate-card/EstateChipInlineExpand";
@@ -43,7 +45,7 @@ import {
 import { CorporateNonBusinessAssetsSection } from "@/components/calc/inheritance/CorporateNonBusinessAssetsSection";
 import { GiftDisasterLossSection } from "@/components/calc/gift/GiftDisasterLossSection";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
-import { isCohabitDeductionEligibleRelation } from "@/lib/tax-engine/deductions/inheritance-cohabit-helpers";
+import { isCohabitDeductionEligibleHeir } from "@/lib/tax-engine/deductions/inheritance-cohabit-helpers";
 import {
   CATEGORY_ICONS,
   CATEGORY_LABELS,
@@ -96,6 +98,8 @@ export interface EstateItemEditorProps {
   valuationDate?: string;
   /** 같은 마법사 내 다른 자산 중 burdenedGiftTransferTax가 이미 ON인 자산 존재 여부 */
   hasOtherBurdenedGiftTransfer?: boolean;
+  /** 부담부증여 양도소득세 카드가 놓인 증여 건(gift 모드) */
+  burdenedTransferContext?: BurdenedTransferContext;
   /** 같은 필지의 상대 카드(토지 ↔ 건물) 카테고리 라벨 — 월 임대료 §50⑧1호 안분 안내용 */
   rentalSplitPeerLabels?: string[];
 }
@@ -109,6 +113,7 @@ export function EstateItemEditor({
   heirs,
   valuationDate,
   hasOtherBurdenedGiftTransfer,
+  burdenedTransferContext,
   rentalSplitPeerLabels,
 }: EstateItemEditorProps) {
   const cat = item.category as SupportedCategory;
@@ -144,12 +149,12 @@ export function EstateItemEditor({
       cat === "real_estate_building") &&
     securedClaimTotal > 0;
 
-  // §23의2 동거주택 체크 활성 조건 — 공제 대상 관계(§23의2①1호 괄호: 직계비속·대습상속인이 된 그 배우자)이면서
-  //   동거를 선언한 상속인 존재 여부. 엔진 judgeCohabitHeir와 같은 관계 술어(HeirEditor 동거 토글 노출과도 같음).
+  // §23의2 동거주택 체크 활성 조건 — 공제 대상 상속인(§23의2①1호 괄호: 직계비속·대습상속인이 된 그 배우자)이면서
+  //   동거를 선언한 상속인 존재 여부. 엔진 judgeCohabitHeir와 같은 술어(HeirEditor 동거 토글 노출과도 같음).
   const hasCohabitantChild =
     mode === "inheritance" &&
     (heirs?.some(
-      (h) => h.isCohabitant === true && isCohabitDeductionEligibleRelation(h, valuationDate),
+      (h) => h.isCohabitant === true && isCohabitDeductionEligibleHeir(h, heirs, valuationDate),
     ) ?? false);
 
   // 칩 클릭 핸들러 — createChipClickHandler 공통 helper
@@ -192,9 +197,13 @@ export function EstateItemEditor({
           showCollateralDeductToggle={showCollateralDeductToggle}
           hasCohabitantChild={hasCohabitantChild}
           hasOtherBurdenedGiftTransfer={hasOtherBurdenedGiftTransfer}
+          burdenedTransferContext={burdenedTransferContext}
           rentalSplitPeerLabels={rentalSplitPeerLabels}
           mode={mode}
         />
+
+        {/* 서화·골동품 등 — 부표 8 (재산종류코드 14) */}
+        {mode === "inheritance" && cat === "other" && <ArtworkFields item={item} onUpdate={onUpdate} />}
 
         {/* 법인 사업무관자산 차감 (§15⑤2호 + §16⑤2호) */}
         {mode === "inheritance" && (

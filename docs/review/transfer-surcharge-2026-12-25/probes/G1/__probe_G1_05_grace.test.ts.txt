@@ -1,0 +1,22 @@
+import { it } from "vitest";
+import { mk, run, issues, sum, line, logger, PATHS, other, MIX, HOUSE, BGM, type J } from "./__probe_G1_lib";
+const log = logger("05_grace");
+const inh = (d: string, o: J = {}): J => ({ acquisitionCause: "inheritance", fixedAcquisitionPrice: "500000000", inheritanceValuationMode: "auto", inheritanceAssetKind: "house_individual", publishedValueAtInheritance: "500000000", inheritanceStartDate: d, acquisitionDate: d, decedentAcquisitionDate: "1995-01-01", decedentSameHouseholdBeforeInheritance: false, mixedHousingInheritedValueOverride: "350000000", mixedCommercialInheritedValueOverride: "150000000", ...o });
+const GIHEUNG = "4146310100";
+it("유예·11호·이월", async () => {
+  const F: [string, J, J, string, J[]?][] = [
+    ["2년 당일(2024-05-09 취득)", { acquisitionDate: "2024-05-09" }, {}, "2026-05-09"],
+    ["2년 하루 전(2024-05-10 취득)", { acquisitionDate: "2024-05-10" }, {}, "2026-05-09"],
+    ["건물 2014·토지 2024-05-10", { landAcquisitionDate: "2024-05-10" }, {}, "2026-05-09"],
+    ["건물 2024-05-10·토지 2014", { acquisitionDate: "2024-05-10", landAcquisitionDate: "2014-03-15" }, {}, "2026-05-09"],
+    ["상속 2024-05-10(5년 안)", inh("2024-05-10"), {}, "2026-05-09"],
+    ["동일세대 상속 2024-05-10", inh("2024-05-10", { decedentSameHouseholdBeforeInheritance: true, decedentCohabitationHoldingStartDate: "1996-01-01" }), {}, "2026-05-09"],
+    ["11호 강남 계약 2026-06-01 (공고일 뒤)", {}, { sellingHouseExclusion: { saleDepositReceived: true, saleContractDate: "2026-06-01" } }, "2026-07-20"],
+    ["11호 기흥 계약 2026-06-20", { regionCode: GIHEUNG, addressJibun: "경기도 용인시 기흥구 구갈동 1" }, { sellingHouseExclusion: { saleDepositReceived: true, saleContractDate: "2026-06-20" } }, "2026-07-20"],
+    ["이월과세(직계존속)", { acquisitionCause: "carryover_gift", acquisitionDate: "2023-06-01", giftDonorRelation: "lineal", donorAcquisitionDate: "2000-01-01", donorAcquisitionPrice: "100000000", giftTaxAmount: "0" }, {}, "2026-07-20"],
+  ];
+  for (const [n, o, form, td, h] of F) { log(`\n== ${n} · 양도 ${td}`); for (const [p, a] of PATHS) {
+    const f = mk({ assets: a(o), td, houses: h ?? [other("h1")], form }); const x = await run(f); const s = sum(x);
+    log(`${p} iss=${JSON.stringify(issues(f).map((t) => t.slice(0, 130))).slice(0, 330)}\n     ${line(s).slice(0, 560)}`);
+  } }
+}, 60000);

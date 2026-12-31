@@ -32,7 +32,7 @@ export function JudgmentHandoffNoticeCard({
     <ToneCard tone="sky" title="2주택 이상 비과세 특례는 판정 메뉴에서">
       <div data-testid="judgment-handoff-notice" className="space-y-2 text-sm">
         <p>
-          일시적 2주택(§155①)·문화유산주택(§155⑥)·농어촌주택(§155⑦)·공공기관 이전(§155⑯)·
+          일시적 2주택(§155①)·문화유산주택(§155⑥1호)·농어촌주택(§155⑦)·공공기관 이전(§155⑯)·
           대체주택(§156의2⑤)과 §154① 단서 사유는{" "}
           <Link
             href="/calc/one-house-exemption"

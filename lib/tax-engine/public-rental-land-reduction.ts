@@ -57,6 +57,8 @@ export interface PublicRentalLandResult {
   isEligible: boolean;
   /** 적용 규정 — 개정규정(15%) / 종전 규정(10%) */
   rule?: "amended" | "prior";
+  /** 개정규정을 고를 수 있는데(부칙 §59②) 고르지 않아 종전 규정으로 계산했다 */
+  amendedNotChosen?: true;
   reductionRate: 0 | 0.1 | 0.15;
   /** 양도소득금액 − 기본공제 (감면율 적용 전 — 표시용) */
   taxableIncome?: number;
@@ -88,7 +90,7 @@ function ineligible(reason: string): PublicRentalLandResult {
   };
 }
 
-function resolveRule(input: PublicRentalLandInput): { rule: "amended" | "prior"; warning?: string } {
+function resolveRule(input: PublicRentalLandInput): { rule: "amended" | "prior"; amendedNotChosen?: true; warning?: string } {
   if (input.transferDate.getTime() >= AMENDED_FROM) return { rule: "amended" };
   if (!isPublicRentalLandRetroPeriod(input.transferDate) || input.filedFrom2027 === "no") return { rule: "prior" };
   if (input.filedFrom2027 === "yes") {
@@ -96,6 +98,7 @@ function resolveRule(input: PublicRentalLandInput): { rule: "amended" | "prior";
     if (input.applyAmended === false) return { rule: "prior" };
     return {
       rule: "prior",
+      amendedNotChosen: true,
       warning: "2027.1.1. 이후 예정신고 또는 확정신고를 하면 개정규정(15%)을 선택할 수 있습니다(법률 제22152호 부칙 제59조 ②). 선택하지 않아 종전 규정(10%)으로 계산했습니다 — 확인 필요",
     };
   }
@@ -115,7 +118,7 @@ export function calculatePublicRentalLandReduction(input: PublicRentalLandInput)
     return ineligible("양수인이 공공주택사업자와 약정한 공공매입임대주택 건설사업자인지 확인하지 못해 감면하지 않았습니다 — 확인 필요");
   if (input.calculatedTax <= 0 || input.transferIncome <= 0 || input.taxBase <= 0) return ineligible("산출세액 또는 양도소득금액이 0 이하입니다");
 
-  const { rule, warning } = resolveRule(input);
+  const { rule, amendedNotChosen, warning } = resolveRule(input);
   const reductionRate = rule === "amended" ? 0.15 : 0.1;
   const taxableIncome = Math.max(0, input.transferIncome - Math.max(0, input.basicDeduction));
   const reducibleIncome = applyRate(taxableIncome, reductionRate);
@@ -130,6 +133,7 @@ export function calculatePublicRentalLandReduction(input: PublicRentalLandInput)
   return {
     isEligible: true,
     rule,
+    ...(amendedNotChosen ? { amendedNotChosen } : {}),
     reductionRate,
     taxableIncome,
     reducibleIncome,

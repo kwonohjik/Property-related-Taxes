@@ -1,0 +1,23 @@
+import { describe, it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { run } from "../taxable-base-refute/h";
+
+const kid = (d: string, a: number) => [{ giftDate: d, giftAmount: a, giftTaxPaid: 0, doneeId: "k1", isHeir: true, beneficiaryType: "heir", doneeRelation: "lineal_descendant" }];
+const est = [{ id: "a1", category: "cash", name: "예금", marketValue: 1e9 }];
+describe("T08", () => {
+  it("발견 시나리오 재현 + 고지 유무", async () => {
+    const base = { deathDate: "2026-03-05", estateItems: est, debts: 5e8, preGiftsWithin10Years: kid("2024-01-01", 2e9) };
+    for (const [label, ex] of [["불산입 8억", [{ ruleId: "inh_public_interest", claimedAmount: 8e8 }]], ["국가 유증 8억", [{ ruleId: "inh_state_bequest", claimedAmount: 8e8 }]], ["없음", []]] as const) {
+      const x = await run(label, { ...base, exemptions: ex });
+      if (x) {
+        console.log("  ⑱form", x.d && JSON.stringify(Object.entries(x.d as Record<string, unknown>).filter(([k]) => /18|21|23|37|taxable/i.test(k))));
+        console.log("  notes", JSON.stringify((x.r.breakdown ?? []).filter((b: { label: string }) => /넘는|과세가액|비과세|불산입/.test(b.label))));
+        console.log("  keys", Object.keys(x.r).filter((k) => /warn|notice|caution|note/i.test(k)).map((k) => [k, JSON.stringify(x.r[k])]));
+      }
+    }
+  });
+});

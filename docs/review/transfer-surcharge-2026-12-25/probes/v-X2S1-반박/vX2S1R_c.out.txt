@@ -1,0 +1,84 @@
+== 06
+■ 조정 11.5억 권리 없음
+   st200 -/+0/세율0/호-/산출0/총0/장특0/비과세true/사유[1세대1주택 비과세] 수undefined 차감"-" 제외[] 배제[]
+      경고(0)
+      고지[] ⑧(0)[]
+   rights null
+■ 조정 11.5억 원조합원 인가 2021-11-10
+   st200 multi_house_2/+0.2/세율0.62/호104-7-1/산출291110000/총320221000/장특0/비과세false/사유[-] 수2 차감"-" 제외[] 배제[]
+      경고(1)
+        - 「소득세법」 §89② 배제를 적용했습니다 — 기존주택 취득일부터 3년의 처분기한(2018.8.21.까지)을 넘겨 양도해 §155① 일시적 2주택에 해당하지 않습니다.
+      고지["surcharge_relief"] ⑧(0)[]
+   rights [{"id":"r1","type":"redevelopment_right","acquisitionDate":"2015-08-21","region":"capital","regionCriteria":"REGION","rightValue":700000000,"regionCode":"1144010100","managementDisposalApprovalDate":"2021-11-10","memberOrigin":"original_house"}]
+■ 조정 11.5억 원조합원 인가 2022-01-05
+   st200 multi_house_2/+0.2/세율0.62/호104-7-1/산출291110000/총320221000/장특0/비과세false/사유[-] 수2 차감"-" 제외[] 배제[]
+      경고(1)
+        - 「소득세법」 §89② 배제를 적용했습니다 — 기존주택 취득일부터 3년의 처분기한(2018.8.21.까지)을 넘겨 양도해 §155① 일시적 2주택에 해당하지 않습니다.
+      고지["surcharge_relief"] ⑧(0)[]
+   rights [{"id":"r1","type":"redevelopment_right","acquisitionDate":"2015-08-21","region":"capital","regionCriteria":"REGION","rightValue":700000000,"regionCode":"1144010100","managementDisposalApprovalDate":"2022-01-05","memberOrigin":"original_house"}]
+■ 조정 11.5억 승계 2021-12-30
+   st200 multi_house_2/+0.2/세율0.62/호104-7-1/산출291110000/총320221000/장특0/비과세false/사유[-] 수2 차감"-" 제외[] 배제[]
+      경고(1)
+        - 조합원입주권·분양권 취득일부터 3년이 지나 주택을 양도했고, 그 예외(소득세법 시행령 §156의2 ④ · 소득세법 시행규칙 §75 ①) 해당 여부를 선언하지 않아 「소득세법」 §89② 배제를 적용했습니다(확인 필요). 해당하면 1세대1주택 판정 메뉴의 「3년 경과 예외」에서 선언하세요.
+      고지["surcharge_relief"] ⑧(0)[]
+   rights [{"id":"r1","type":"redevelopment_right","acquisitionDate":"2021-12-30","region":"capital","regionCriteria":"REGION","rightValue":700000000,"regionCode":"1144010100","managementDisposalApprovalDate":"2021-11-10","memberOrigin":"successor"}]
+■ 조정 17.8억 권리 없음
+   st200 -/+0/세율0.35/호104-1-1/산출31310168/총34441184/장특241905617/비과세false/사유[1세대1주택 고가주택] 수undefined 차감"-" 제외[] 배제[]
+      경고(0)
+      고지[] ⑧(0)[]
+   rights null
+■ 조정 17.8억 원조합원 인가 2021-11-10
+   st200 multi_house_2/+0.2/세율0.65/호104-7-1/산출686435000/총755078500/장특0/비과세false/사유[-] 수2 차감"-" 제외[] 배제[]
+      경고(1)
+        - 「소득세법」 §89② 배제를 적용했습니다 — 기존주택 취득일부터 3년의 처분기한(2018.8.21.까지)을 넘겨 양도해 §155① 일시적 2주택에 해당하지 않습니다.
+      고지["surcharge_relief"] ⑧(0)[]
+   rights [{"id":"r1","type":"redevelopment_right","acquisitionDate":"2015-08-21","region":"capital","regionCriteria":"REGION","rightValue":700000000,"regionCode":"1144010100","managementDisposalApprovalDate":"2021-11-10","memberOrigin":"original_house"}]
+■ 비조정(대전 유성) 11.5억 권리 없음
+   st200 -/+0/세율0/호-/산출0/총0/장특0/비과세true/사유[1세대1주택 비과세] 수undefined 차감"-" 제외[] 배제[]
+      경고(0)
+      고지[] ⑧(0)[]
+   rights null
+■ 비조정(대전 유성) 11.5억 원조합원 인가 2021-11-10
+   st200 -/+0/세율0.38/호104-1-1/산출51614000/총56775400/장특339200000/비과세false/사유[-] 수2 차감"-" 제외[] 배제[]
+      경고(1)
+        - 「소득세법」 §89② 배제를 적용했습니다 — 기존주택 취득일부터 3년의 처분기한(2018.8.21.까지)을 넘겨 양도해 §155① 일시적 2주택에 해당하지 않습니다.
+      고지[] ⑧(0)[]
+   rights [{"id":"r1","type":"redevelopment_right","acquisitionDate":"2015-08-21","region":"capital","regionCriteria":"REGION","rightValue":700000000,"regionCode":"1144010100","managementDisposalApprovalDate":"2021-11-10","memberOrigin":"original_house"}]
+hint 재건축·재개발사업(도시정비법) 또는 자율주택정비·가로주택정비·소규모재건축·소규모재개발사업(소규모주택정비법)의 조합원으로서 관리처분계획인가·사업시행계획인가로 취득한 입주자 지위만 해당합니다(소득세법 §88 9호) — 주거환경개선사업 등 그 밖의 사업으로 받은 권리는 해당하지 않습니다.
+== 07
+■ 토지 출자 · 수령 단독 주택1 @2026-06-18
+   st200 -/+0/세율0.24/호104-1-1/산출15200000/총16720000/장특38500000/비과세false/사유[-] 수undefined 차감"-" 제외[] 배제[]
+      경고(0)
+      고지[] ⑧(0)[]
+   body nbl=false pt=redevelopment_apt redev={"subject":"apt","approvalLawBasis":"urban_renovation_art_74","approvalDate":"2018-04-12","rightsValue":900000000,"settlementDirection":"receive","settlementAmount":210000000,"settlementSaleDate":"2026-06-18","preApprovalExpenses":0,"originalAssetType":"land","receiveOnlyMode":true,"isSuccessorMembe
+   비사업용 언급 []
+■ 토지 출자 · 수령 단독 주택2 @2026-06-18
+   st200 multi_house_2/+0.2/세율0.55/호104-7-1/산출53768332/총59145165/장특0/비과세false/사유[-] 수2 차감"-" 제외[] 배제[]
+      경고(0)
+      고지["surcharge_relief"] ⑧(0)[]
+   body nbl=false pt=redevelopment_apt redev={"subject":"apt","approvalLawBasis":"urban_renovation_art_74","approvalDate":"2018-04-12","rightsValue":900000000,"settlementDirection":"receive","settlementAmount":210000000,"settlementSaleDate":"2026-06-18","preApprovalExpenses":0,"originalAssetType":"land","receiveOnlyMode":true,"isSuccessorMembe
+   비사업용 언급 []
+■ 토지 출자 · 수령 단독 주택3 @2026-06-18
+   st200 multi_house_3plus/+0.3/세율0.65/호104-7-3/산출66351666/총72986832/장특0/비과세false/사유[-] 수3 차감"-" 제외[] 배제[]
+      경고(0)
+      고지["surcharge_relief"] ⑧(0)[]
+   body nbl=false pt=redevelopment_apt redev={"subject":"apt","approvalLawBasis":"urban_renovation_art_74","approvalDate":"2018-04-12","rightsValue":900000000,"settlementDirection":"receive","settlementAmount":210000000,"settlementSaleDate":"2026-06-18","preApprovalExpenses":0,"originalAssetType":"land","receiveOnlyMode":true,"isSuccessorMembe
+   비사업용 언급 []
+■ 폼 isNonBusinessLand=true 주택1 @2026-06-18
+   st200 -/+0/세율0.24/호104-1-1/산출15200000/총16720000/장특38500000/비과세false/사유[-] 수undefined 차감"-" 제외[] 배제[]
+      경고(0)
+      고지[] ⑧(0)[]
+   body nbl=false pt=redevelopment_apt redev={"subject":"apt","approvalLawBasis":"urban_renovation_art_74","approvalDate":"2018-04-12","rightsValue":900000000,"settlementDirection":"receive","settlementAmount":210000000,"settlementSaleDate":"2026-06-18","preApprovalExpenses":0,"originalAssetType":"land","receiveOnlyMode":true,"isSuccessorMembe
+   비사업용 언급 []
+■ body 직접 true 주택1 @2026-06-18
+   st200 non_business_land/+0.1/세율0.34/호104-1-8/산출23933333/총26326666/장특38500000/비과세false/사유[-] 수undefined 차감"-" 제외[] 배제[]
+      경고(0)
+      고지[] ⑧(0)[]
+   body nbl=true pt=redevelopment_apt redev={"subject":"apt","approvalLawBasis":"urban_renovation_art_74","approvalDate":"2018-04-12","rightsValue":900000000,"settlementDirection":"receive","settlementAmount":210000000,"settlementSaleDate":"2026-06-18","preApprovalExpenses":0,"originalAssetType":"land","receiveOnlyMode":true,"isSuccessorMembe
+   비사업용 언급 []
+■ body 직접 true 주택2 @2026-06-18
+   st200 non_business_land/+0.1/세율0.45/호104-1-8/산출41184999/총45303498/장특0/비과세false/사유[-] 수2 차감"-" 제외[] 배제[]
+      경고(0)
+      고지[] ⑧(0)[]
+   body nbl=true pt=redevelopment_apt redev={"subject":"apt","approvalLawBasis":"urban_renovation_art_74","approvalDate":"2018-04-12","rightsValue":900000000,"settlementDirection":"receive","settlementAmount":210000000,"settlementSaleDate":"2026-06-18","preApprovalExpenses":0,"originalAssetType":"land","receiveOnlyMode":true,"isSuccessorMembe
+   비사업용 언급 []

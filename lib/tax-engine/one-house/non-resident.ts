@@ -17,6 +17,8 @@
  * 범위: 판정 메뉴만(사용자 결정 2026-10-08). 계산기는 이 입력을 보내지 않는다 — §95② 단서(장기보유특별공제 표2)도
  * 계산기 몫이라 다루지 않는다.
  */
+import { SELF_REBUILD_DEMOLITION_MISSING_ID } from "./self-rebuild-aggregation";
+import { SELF_REBUILD_REFERENCE_DATE_ID } from "./self-rebuild-aggregation";
 import { RESIDENCE_INTERVAL_CONSOLIDATION_ID } from "./era-undetermined";
 import { TRANSFER } from "../legal-codes/transfer";
 import { NON_RESIDENT_HOUSE_EXCLUSION_TRANSFER_START } from "../data/non-resident-exclusion-era";
@@ -41,6 +43,14 @@ const COUNTERFACTUAL_UNCONFIRMED_IDS: ReadonlySet<string> = new Set([
   POP_DECLINE_71_2_UNCONFIRMED_ID,
   // I-25 — 날수 이어 붙임 반사실이 비과세라는 고지는 비거주자로 거둔 판정에서 사실이 아니다
   RESIDENCE_INTERVAL_CONSOLIDATION_ID,
+  // N-15 — §154① 요건·단서 사실을 넣으면 비과세가 될 수 있다는 고지. §180의2① 단서(§154①2호 나·다목) 밖의 비거주자에게는 그 길이 닫혀 있다
+  "154-1-residence-deadline-unavailable",
+  "154-1-capital-newtown-location-unverified",
+  "154-1-4ho-rental-registration-unverified",
+  "154-1-expropriation-notice-date-unverified",
+  // §154⑧1호 — 통산 사실·기준일을 어떻게 읽어도 비거주자 과세다(거둔 판정의 회수는 `revoke-exemption.ts`)
+  SELF_REBUILD_DEMOLITION_MISSING_ID,
+  SELF_REBUILD_REFERENCE_DATE_ID,
 ]);
 
 const OVERSEAS_REASONS = new Set(["overseas_migration", "overseas_residence"]);

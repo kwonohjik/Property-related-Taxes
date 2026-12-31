@@ -124,7 +124,7 @@ export function isSecondFormulaRequirementViolated(
  *
  * 🔴 **「보유기간 월수」는 이 저장소에 두 축이 있다 — 혼용 금지**
  *  - **§80⑤ 축(절상)** = 본 함수. 기준시가 조정월수·§80① 보유월수 전용
- *  - **§95·§104 축(내림)** = `transfer-tax-aggregate-helpers.ts` `monthsBetween`
+ *  - **§95·§104 축(내림)** = `tax-utils.ts` `calculateHoldingPeriod`
  *    (장기보유특별공제·세율 판정의 보유기간). **손대지 않는다**
  *  - 상증 사업연도 환산 = `property-valuation/fiscal-year-annualize.ts`. 무관
  *

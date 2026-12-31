@@ -7,6 +7,7 @@
  * | # | 주장 |
  * |---|---|
  * | N-1 | B 성립 + 임대 포함 주택 수 2 + 조정 + 한시 배제 밖 → 중과 2주택 + 확인 필요 고지 + **장기보유특별공제 배제**(소득세법 §95② — 사용자 결정 2026-11-04 D-2) |
+ * | N-1d·e | 위기취득 창 안 — 2028.1.1. 이후 양도의 배제 고지 · 단계 근거는 §95④2호 · 2027.12.31.까지는 종전 문구 |
  * | N-1b | [짝] 한시 배제 기간(2024) 양도 → 중과 없음 → 장특 그대로 · 배제 고지 없음 |
  * | N-2 | 같은 입력이라도 중과가 안 붙으면(비조정 · 임대 제외 주택 수 1) 고지 없음 — 값은 입력 방식에 따라 갈린다(현행 · 결정 반영) |
  * | N-3 | 시나리오 A는 15호로 중과 배제 — 고지 없음 · B가 불성립이면 이 고지가 아니라 되돌림 고지 |
@@ -77,6 +78,26 @@ describe("#20 성립 B 중과 — 확인 필요 고지", () => {
     // MHS2612-MS-18 — 세율은 기본세율이라 「중과세율을 적용하는 주택」 문구 대신 위기 취득 상수를 쓴다(세액·장특 불변).
     expect(warns(r)).toContain(RENTAL_SURCHARGE_LTHD_EXCLUDED_CRISIS_ACQ_NOTICE);
     expect(warns(r)).not.toContain(RENTAL_SURCHARGE_LTHD_EXCLUDED_NOTICE);
+  });
+
+  it("N-1d 🔴 위기취득 창 안 · 2028.1.1. 이후 양도 — 배제 고지와 단계 근거가 함께 §95④2호 · 「장기거주 소득공제」다", async () => {
+    const r = await runCalc(form("2", true, "B", "30", "2028-06-01"));
+    expect(r.result.surchargeType).toBeUndefined();
+    expect(r.result.longTermHoldingDeduction).toBe(0);
+    const step = (r.result.steps as { label: string; formula: string; legalBasis?: string }[]).find((s) => s.label === "장기보유특별공제 배제 — 다주택 중과")!;
+    expect(step.legalBasis).toBe("소득세법 §95 ④2호");
+    expect(step.formula).toContain("장기거주 소득공제를 적용하지 않았습니다(소득세법 §95 ④2호 — ");
+    expect(step.formula).toContain("다주택 중과세율 대신 기본세율을 적용했지만");
+    expect(step.formula).not.toMatch(/§95 ?②|장기보유특별공제/);
+    expect(warns(r)).toContain(step.formula);
+    expect(warns(r)).not.toContain(RENTAL_SURCHARGE_LTHD_EXCLUDED_CRISIS_ACQ_NOTICE);
+  });
+
+  it("N-1e [짝] 위기취득 창 안 · 2027.12.31. 양도 — 문구와 근거가 종전 그대로다", async () => {
+    const r = await runCalc(form("2", true, "B", "30", "2027-12-31"));
+    const step = (r.result.steps as { label: string; formula: string; legalBasis?: string }[]).find((s) => s.label === "장기보유특별공제 배제 — 다주택 중과")!;
+    expect(step.formula).toBe(RENTAL_SURCHARGE_LTHD_EXCLUDED_CRISIS_ACQ_NOTICE);
+    expect(step.legalBasis).toBe("소득세법 §95②");
   });
 
   it("N-1b [짝] 한시 배제 기간(2024-06-01) 양도 → 중과 없음 → 장특 그대로 · 배제 고지 없음", async () => {

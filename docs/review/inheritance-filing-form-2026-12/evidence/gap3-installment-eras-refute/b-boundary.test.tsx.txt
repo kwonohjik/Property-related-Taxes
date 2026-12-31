@@ -1,0 +1,27 @@
+import { describe, it, vi } from "vitest";
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), back: vi.fn() }), usePathname: () => "/", useSearchParams: () => new URLSearchParams() }));
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(false) }));
+vi.mock("@react-pdf/renderer", async (orig) => ({ ...(await orig<object>()), PDFDownloadLink: () => null }));
+import { fbLand, genLand, go } from "./rig";
+const D0 = "2026-05-10";
+describe("경계·가업", () => {
+  it("06A 2천만원 바로 위", async () => {
+    for (const v of [658_092_810, 658_092_840, 658_092_860]) await go(`06A 토지 ${v} 5년`, { deathDate: D0, estateItems: [genLand(v)], installmentYears: "5" });
+  }, 300000);
+  it("02·06B 가업분", async () => {
+    await go("02 가업 310억(12년)·일반 20억 균등", { deathDate: D0, estateItems: [fbLand(3.1e10), genLand(2e9)], familyBusinessValue: "31000000000", familyBusinessYears: "12", installmentFamilyBusiness: true });
+    await go("02 같은 입력 거치", { deathDate: D0, estateItems: [fbLand(3.1e10), genLand(2e9)], familyBusinessValue: "31000000000", familyBusinessYears: "12", installmentFamilyBusiness: true, installmentFbMode: "grace10" });
+    await go("06B 가업 360억(12년)·일반 2,500만", { deathDate: D0, estateItems: [fbLand(3.6e10), genLand(2.5e7)], familyBusinessValue: "36000000000", familyBusinessYears: "12", installmentFamilyBusiness: true });
+  }, 300000);
+  it("03 직접 입력", async () => {
+    await go("03 가업 400억·일반 200억, 직접 250억", { deathDate: D0, estateItems: [fbLand(4e10), genLand(2e10)], familyBusinessDirectAmount: "25000000000", installmentFamilyBusiness: true });
+    await go("03b 가업가액 400억 + 직접 250억", { deathDate: D0, estateItems: [fbLand(4e10), genLand(2e10)], familyBusinessValue: "40000000000", familyBusinessYears: "12", familyBusinessDirectAmount: "25000000000", installmentFamilyBusiness: true });
+    await go("03c 비교: 가업가액 400억·12년(공제 300억)", { deathDate: D0, estateItems: [fbLand(4e10), genLand(2e10)], familyBusinessValue: "40000000000", familyBusinessYears: "12", installmentFamilyBusiness: true });
+  }, 300000);
+  it("04·05 공제 없음", async () => {
+    await go("04 가업 표시 20억·일반 20억, 공제 입력 없음, 토글 ON", { deathDate: D0, estateItems: [fbLand(2e9), genLand(2e9)], installmentFamilyBusiness: true });
+    await go("04x 대조: 토글 OFF", { deathDate: D0, estateItems: [fbLand(2e9), genLand(2e9)], installmentFamilyBusiness: false });
+    await go("05 가업가액 20억·3년", { deathDate: D0, estateItems: [fbLand(2e9), genLand(2e9)], familyBusinessValue: "2000000000", familyBusinessYears: "3", installmentFamilyBusiness: true });
+    await go("05b 가업가액 20억·영위기간 빈칸", { deathDate: D0, estateItems: [fbLand(2e9), genLand(2e9)], familyBusinessValue: "2000000000", installmentFamilyBusiness: true });
+  }, 300000);
+});

@@ -1,0 +1,46 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => { const a = await o<typeof import("@/lib/db/tax-rates")>(); return { ...a, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => a.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<typeof import("@/lib/api/rate-limit")>()), checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { writeFileSync } from "node:fs";
+import { APT, LAND, SUCC, OUT, brief, form, run, type J } from "./__probe_planF_lib";
+const RCV: J = { redevSettlementDirection: "receive", redevSettlementAmount: "200000000", redevReceiveOnlyMode: "yes", standardPriceAtTransfer: "900000000" };
+const SIM: J = { redevSettlementDirection: "receive", redevSettlementAmount: "200000000", redevReceiveOnlyMode: "no", redevCompletionDate: "2020-06-01", redevOneHouseAtSettlementSale: "no", standardPriceAtTransfer: "900000000" };
+it("redev", async () => {
+  const out: string[] = [];
+  const go = async (nm: string, f: J, w = 200, extra: (o: J) => string = () => "") => { const o = await run(f); out.push(`## ${nm}\n   ${brief(o, w)} 장특사유${o.r.lthdExclusionReason ?? "-"} ${extra(o)}`); return o; };
+  // SR-33
+  await go("33a 동시 청산금2026-03-02 신축2026-07-01 2주택", form("2026-07-01", { ...APT, ...SIM, redevSettlementSaleDate: "2026-03-02" }, 1));
+  await go("33b 단독 2026-03-02 2주택", form("2026-03-02", { ...APT, ...RCV, redevSettlementSaleDate: "2026-03-02" }, 1));
+  await go("33c 신축분만(청산금 다른해) 2주택", form("2026-07-01", { ...APT, ...SIM, redevSettlementSaleDate: "2025-03-02" }, 1));
+  await go("33d 동시 청산금2022-04-01 신축2022-06-01 2주택", form("2022-06-01", { ...APT, ...SIM, redevSettlementSaleDate: "2022-04-01" }, 1));
+  await go("33e 동시 청산금2026-06-02 신축2026-08-04 1주택", form("2026-08-04", { ...APT, ...SIM, redevSettlementSaleDate: "2026-06-02" }, 0));
+  await go("33f 동시 같은 창(2026-06-01/07-01) 2주택", form("2026-07-01", { ...APT, ...SIM, redevSettlementSaleDate: "2026-06-01" }, 1));
+  // SR-34/138
+  for (const n of [0, 1, 2]) await go(`34 토지출자 단독 2026-07-01 ${n + 1}주택`, form("2026-07-01", { ...LAND, ...RCV, redevSettlementSaleDate: "2026-07-01" }, n));
+  await go("34s 토지출자 동시 2026-07-01 2주택", form("2026-07-01", { ...LAND, ...SIM, redevSettlementSaleDate: "2026-07-01" }, 1));
+  await go("34s0 토지출자 신축분만 2주택", form("2026-07-01", { ...LAND, ...SIM, redevSettlementSaleDate: "2025-07-01" }, 1));
+  // SR-37 권리
+  const RIGHT: J = { ...APT, assetKind: "right_to_move_in", redevSubject: "right" };
+  await go("37a 원조합원 입주권 2026-03-04 3주택", form("2026-03-04", RIGHT, 2));
+  await go("37b 원조합원 입주권 2026-07-04 3주택", form("2026-07-04", RIGHT, 2));
+  await go("37c 승계 입주권 2026-03-04", form("2026-03-04", { ...SUCC, assetKind: "right_to_move_in", redevSubject: "right", acquisitionDate: "2018-03-01" }, 2));
+  await go("37d 분양권 2026-07-04", form("2026-07-04", { assetKind: "presale_right", acquisitionDate: "2021-03-01" }, 2));
+  // SR-38
+  await go("38a 완공APT 2주택 기준시가 미입력", form("2026-09-18", { ...APT, redevCompletionDate: "2020-06-01", standardPriceAtTransfer: "" }, 1), 220);
+  await go("38a' 일반주택 2주택 기준시가 미입력", form("2026-09-18", { standardPriceAtTransfer: "" }, 1), 220);
+  await go("38b 완공APT 2010 위기 3주택", form("2026-09-18", { ...APT, acquisitionDate: "2010-04-15", redevCompletionDate: "2020-06-01" }, 2), 220);
+  // SR-90
+  await go("90 주택출자2010 단독 2026-07-04 2주택", form("2026-07-04", { ...APT, ...RCV, acquisitionDate: "2010-03-01", redevSettlementSaleDate: "2026-07-04" }, 1), 260);
+  // SR-89
+  await go("89 토지출자 준공2010 2028-03-04 2주택", form("2028-03-04", { ...LAND, acquisitionDate: "2003-03-01", redevApprovalDate: "2006-06-01", redevApprovalLawBasis: "urban_renovation_art_48", redevCompletionDate: "2010-06-01" }, 1), 160, (o) => JSON.stringify((o.r.lawChangeNotices ?? []).map((x: J) => x.title)));
+  await go("89' 일반 2010 2028-03-04 2주택", form("2028-03-04", { acquisitionDate: "2010-06-01" }, 1), 160, (o) => JSON.stringify((o.r.lawChangeNotices ?? []).map((x: J) => x.title)));
+  // SR-39 승계
+  const lab = (o: J) => `rateLabel=${JSON.stringify(o.r.redevelopmentDetail?.successorMemberDetail?.rateLabel ?? o.r.redevelopmentDetail?.successorMemberDetail)}`.slice(0, 260);
+  await go("39가 승계 준공2022-12-02 2026-09-18 3주택", form("2026-09-18", { ...SUCC, acquisitionDate: "2018-03-01", redevCompletionDate: "2022-12-02" }, 2), 60, lab);
+  await go("39나 승계 준공2026-01-05 3주택", form("2026-09-18", { ...SUCC, acquisitionDate: "2018-03-01", redevCompletionDate: "2026-01-05" }, 2, {}), 60, lab);
+  await go("39다 승계 준공2020-01-05 2020-08-10 1주택", form("2020-08-10", { ...SUCC, acquisitionDate: "2018-03-01", redevCompletionDate: "2020-01-05" }, 0), 60, lab);
+  // SR-95
+  const o95 = await run(form("2026-09-18", { ...APT, redevCompletionDate: "2020-06-01" }, 2));
+  out.push(`## 95 steps: ${JSON.stringify((o95.r.steps ?? []).filter((s: J) => /multi_house|§95② 괄호/.test(JSON.stringify(s))))}`);
+  writeFileSync(`${OUT}/01.txt`, out.join("\n"));
+}, 60000);

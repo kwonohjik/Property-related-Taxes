@@ -118,7 +118,7 @@ describe("G-27 · G-44 종목 finalTax 항등식 — 가산세는 신고 단위�
     expect(agg.totalFinalTax).toBe(27_300_000);
   });
 
-  it("B4-27-2: 납부지연까지 얹어도 같다 (68,200원이 종목에 남지 않는다)", () => {
+  it("B4-27-2: 납부지연까지 얹어도 같다 (63,800원이 종목에 남지 않는다)", () => {
     const agg = calculateStockTransferTaxAggregate([
       fx(100_000_000, {
         filingViolation: "under_report",
@@ -130,7 +130,7 @@ describe("G-27 · G-44 종목 finalTax 항등식 — 가산세는 신고 단위�
     ]);
     expect(agg.items[0].finalTax).toBe(19_500_000);
     expect(agg.items[0].latePaymentPenalty).toBe(0);
-    expect(agg.totalLatePaymentPenalty).toBe(61_600); // 2024-08-31(토) → 국세기본법 §5① 9/2(월)까지 기한 → 9/3~9/30 28일
+    expect(agg.totalLatePaymentPenalty).toBe(63_800); // 2024-08-31(토) → 국세기본법 §5① 9/2(월)까지 기한 → 9/3~10/1 29일
   });
 
   /**
@@ -308,7 +308,7 @@ describe("G-35 10원 미만 절사 (국고금 관리법 §47①) — 절사를 *
     expect(r.underReportPenalty).not.toBe(raw);
   });
 
-  it("B4-35-2: 🔴 납부지연 — raw 76,049 → 절사 76,040", () => {
+  it("B4-35-2: 🔴 납부지연 — raw 78,765 → 절사 78,760", () => {
     const r = calculateStockTransferTax(
       dom({
         unpaidTax: 12_345_678,
@@ -316,10 +316,10 @@ describe("G-35 10원 미만 절사 (국고금 관리법 §47①) — 절사를 *
         actualPaymentDate: new Date("2024-10-01"),
       }),
     );
-    // 2024-08-31(토) → 국세기본법 §5① 9/2(월)까지 기한 → 9/3~9/30 28일 × 10만분의 22 (국세기본법 §47의4①1호 — 납부일 전날까지)
-    const raw = Math.floor((12_345_678 * 28 * 22) / 100_000); // 76,049
+    // 2024-08-31(토) → 국세기본법 §5① 9/2(월)까지 기한 → 9/3~10/1 29일 × 10만분의 22 (국세기본법 §47의4①1호 — 2024년 납부 = 납부일까지)
+    const raw = Math.floor((12_345_678 * 29 * 22) / 100_000); // 78,765
     expect(raw % 10).not.toBe(0);
-    expect(r.latePaymentPenalty).toBe(76_040);
+    expect(r.latePaymentPenalty).toBe(78_760);
     expect(r.latePaymentPenalty).not.toBe(raw);
   });
 

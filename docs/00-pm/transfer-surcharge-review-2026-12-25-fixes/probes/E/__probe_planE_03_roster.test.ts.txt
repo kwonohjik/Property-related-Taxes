@@ -1,0 +1,67 @@
+import { it, vi, beforeEach, afterEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/db/tax-rates")>()), preloadTaxRates: vi.fn() }));
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { runSingle } from "./calc/_helpers/single-multi-route-parity";
+import { collectStepIssues } from "@/lib/calc/transfer-tax-validate";
+import { sameDayHousingBundleIssue } from "@/lib/calc/same-day-housing-bundle";
+import { calcPropertyCompletion } from "@/lib/calc/multi-transfer-tax-validate";
+import { CARRYOVER_DEFAULTS } from "@/lib/stores/calc-wizard-asset-carryover";
+import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
+import { mk, row, show, out, GANGNAM, type J } from "./__probe_planE_lib";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+afterEach(() => vi.unstubAllGlobals());
+const F = "03_roster.txt";
+const issues = (f: J) => [0, 1, 2, 3].flatMap((s) => { try { return collectStepIssues(s, f); } catch { return []; } }).map((i: J) => `${i.field}:${String(i.message).slice(0, 90)}`);
+const CO = { ...CARRYOVER_DEFAULTS, giftRegistryDate: "2020-06-01", donorAcquisitionDate: "2005-01-01", donorAcquisitionPrice: "300000000", useEstimatedAcquisition: false, giftTaxAmount: "60000000", giftDateValuation: "600000000", donorRelation: "spouse", donorSameHousehold: "no" };
+const R = { residencePeriodMonths: "60" }, RA = { residencePeriodMonthsAsset: "60", surchargeReliefHouse: "no" };
+const co = (id: string, td: string, sale: string, h: J[], a: J = {}) => mk(id, "", td, sale, "", h, R, { ...RA, acquisitionCause: "carryover_gift", carryover: CO, ...a });
+const B = (h: J[]) => mk("B", "2015-01-01", "2026-09-10", "1000000000", "500000000", h, R, RA);
+it("SR-31 이월과세 건의 명부 대조", async () => {
+  await show(F, "31 대조 매매 A · 명부 비움", [mk("A", "2020-06-01", "2026-06-10", "1100000000", "600000000", [], R, RA), B([])]);
+  await show(F, "31 이월과세 A · 명부 비움", [co("A", "2026-06-10", "1100000000", []), B([])]);
+  await show(F, "31 이월과세 A · 명부 B", [co("A", "2026-06-10", "1100000000", [row("B", "2015-01-01")]), B([])]);
+  await show(F, "31 잔존 — B 명부에 이미 판 이월과세 A(2020-06-01)", [co("A", "2026-06-10", "1100000000", [row("B", "2015-01-01")]), B([row("A", "2020-06-01")])]);
+  await show(F, "31 전환 뒤 옛 취득일 2019-01-01 남음 · A 명부 비움", [co("A", "2026-06-10", "1100000000", [], { acquisitionDate: "2019-01-01" }), B([])]);
+  await show(F, "31 전환 뒤 옛 취득일 남음 · B 명부에 A(2020-06-01) 잔존", [co("A", "2026-06-10", "1100000000", [row("B", "2015-01-01")], { acquisitionDate: "2019-01-01" }), B([row("A", "2020-06-01")])]);
+  out(F, { 완성도: [calcPropertyCompletion(co("A", "2026-06-10", "1100000000", [])), calcPropertyCompletion(mk("A", "2020-06-01", "2026-06-10", "1100000000", "600000000", [], R, RA))] });
+}, 60000);
+const HAEUNDAE = "2635010500", SEOCHO = "1165010800";
+const comp = (n: number, id: string, acq: string, o: J = {}) => ({ ...makeDefaultAsset(n), assetKind: "housing", acquisitionCause: "purchase", acquisitionDate: acq, actualSalePrice: "1000000000", fixedAcquisitionPrice: "500000000", addressJibun: `주소 ${id}`, regionCode: GANGNAM, residenceInputMode: "direct", residencePeriods: [], residencePeriodMonthsAsset: "0", surchargeReliefHouse: "no", ...o });
+async function bundle(label: string, h: J[], comps: J[], over: J = {}, a0: J = {}) {
+  const f = mk("A", "2014-01-01", "2026-06-10", "600000000", "400000000", h, { isOneHousehold: false, isRegulatedArea: false, ...over }, { regionCode: HAEUNDAE, surchargeReliefHouse: "no", ...a0 }) as J;
+  f.assets = [f.assets[0], ...comps];
+  Object.assign(f, { contractTotalPrice: String(f.assets.reduce((s: number, x: J) => s + Number(x.actualSalePrice), 0)), bundledSaleMode: "actual" });
+  const s = await runSingle(f); const agg = ((s.json.data as J)?.aggregated ?? {}) as J;
+  out(F, { label, block: sameDayHousingBundleIssue(f)?.message.slice(0, 50) ?? null, v: issues(f), status: s.status, calc: agg.calculatedTax, total: agg.totalTax, reg: [s.body.isRegulatedArea, (s.body.companionAssets as J[] | undefined)?.map((c) => c.isRegulatedArea)], n: s.body.householdHousingCount,
+    props: (agg.properties ?? []).map((p: J) => [p.rateGroup, p.appliedRate, p.surchargeRate, p.longTermHoldingDeduction]), warn: (agg.warnings ?? []).map((w: string) => w.slice(0, 60)) });
+}
+it("SR-79 함께 양도", async () => {
+  const cB = () => comp(2, "B", "2015-01-01"), cX = () => comp(3, "X", "2016-02-03", { regionCode: SEOCHO });
+  const rB = () => row("B", "2015-01-01"), rC = () => row("C", "2016-01-01"), rX = () => row("X", "2016-02-03", { regionCode: SEOCHO });
+  await bundle("79 주 비조정 + 컴패니언 강남 · 명부 B·C", [rB(), rC()], [cB()]);
+  await bundle("79 주 비조정 + 컴패니언 2채 · 명부 비움", [], [cB(), cX()]);
+  await bundle("79 주 비조정 + 컴패니언 2채 · 명부 B·X", [rB(), rX()], [cB(), cX()]);
+  await bundle("79 대조 주 조정(강남) + 컴패니언 강남", [rB(), rC()], [cB()], { isRegulatedArea: true }, { regionCode: GANGNAM });
+  await bundle("79 대조 모두 비조정", [row("B", "2015-01-01", { regionCode: HAEUNDAE }), rC()], [comp(2, "B", "2015-01-01", { regionCode: HAEUNDAE })]);
+  await bundle("79 토지 주 자산 + 강남 주택 1채 컴패니언 · 명부 C(차단 대상 아님)", [rC()], [cB()], { isOneHousehold: true, isRegulatedArea: true }, { assetKind: "land", acquisitionArea: "100", transferArea: "100" });
+}, 60000);
+it("SR-79 대조 — 연간 합산 두 순서", async () => {
+  const Fi = { soldSameDay: true, sameDayTransferOrder: "first" }, La = { soldSameDay: true, sameDayTransferOrder: "later" };
+  const O = { isOneHousehold: false };
+  const A = (h: J[]) => mk("A", "2014-01-01", "2026-06-10", "600000000", "400000000", h, { ...O, isRegulatedArea: false }, { regionCode: HAEUNDAE, surchargeReliefHouse: "no" });
+  const B2 = (h: J[]) => mk("B", "2015-01-01", "2026-06-10", "1000000000", "500000000", h, O, { surchargeReliefHouse: "no" });
+  const rA = (o: J) => row("A", "2014-01-01", { regionCode: HAEUNDAE, region: "non_capital" as never, ...o }), rB = (o: J) => row("B", "2015-01-01", o), rC = () => row("C", "2016-01-01");
+  await show(F, "79 합산 A 먼저", [A([rB(La), rC()]), B2([rA(Fi), rC()])]);
+  await show(F, "79 합산 B 먼저", [A([rB(Fi), rC()]), B2([rA(La), rC()])]);
+}, 60000);
+it("SR-80 부분 모순", async () => {
+  const Fi = { soldSameDay: true, sameDayTransferOrder: "first" }, La = { soldSameDay: true, sameDayTransferOrder: "later" };
+  const D = "2026-06-10", N = { surchargeReliefHouse: "no" };
+  const rA = (o: J) => row("A", "2014-01-01", o), rB = (o: J) => row("B", "2015-01-01", o), rC = (o: J) => row("C", "2016-01-01", o);
+  const A = (h: J[]) => mk("A", "2014-01-01", D, "1000000000", "500000000", h, {}, N), B3 = (h: J[]) => mk("B", "2015-01-01", D, "900000000", "500000000", h, {}, N), C = (h: J[]) => mk("C", "2016-01-01", D, "800000000", "500000000", h, {}, N);
+  await show(F, "80 바름 [3,2,1]", [A([rB(La), rC(La)]), B3([rA(Fi), rC(La)]), C([rA(Fi), rB(Fi)])]);
+  await show(F, "80 [3,3,1]", [A([rB(La), rC(La)]), B3([rA(La), rC(La)]), C([rA(Fi), rB(Fi)])]);
+  await show(F, "80 [3,3,2]", [A([rB(La), rC(La)]), B3([rA(La), rC(La)]), C([rA(Fi), rB(La)])]);
+  await show(F, "80 [2,2,1]", [A([rB(Fi), rC(La)]), B3([rA(Fi), rC(La)]), C([rA(Fi), rB(Fi)])]);
+}, 60000);

@@ -1,0 +1,47 @@
+[c1 3채 묶음(P 송도+Q 잠실+R 대치) · 1세대 끔 · 명부 빔+「없음」 확인] 실효조정=false ⑧차단=없음 ⑧이슈=[] status=200  body.주택수=1 명부=undefined 산출=594615000 총=654076500
+   primary: progressive - +0 장특=75600000
+   asset-1798173868396-2: progressive - +0 장특=126000000
+   asset-1798173868397-3: progressive - +0 장특=198000000
+   경고수=0 []
+   고지id: [] topWarn=[]
+[c1x 같은데 「없음」 미확인] 실효조정=false ⑧차단=없음 ⑧이슈=["1:householdNoOtherHousesConfirmed:다른 보유 주택이 없는지 확인하세요."] status=200  body.주택수=1 명부=undefined 산출=594615000 총=654076500
+   primary: progressive - +0 장특=75600000
+   asset-1798173868503-2: progressive - +0 장특=126000000
+   asset-1798173868503-3: progressive - +0 장특=198000000
+   경고수=0 []
+   고지id: [] topWarn=[]
+[c2 명부 Q+R] 실효조정=false ⑧차단=없음 ⑧이슈=[] status=200  body.주택수=3 명부=["selling","Q","R"] 산출=1186117000 총=1304728700
+   primary: progressive - +0 장특=75600000
+   asset-1798173868529-2: multi_house_surcharge - +0.3 장특=0
+   asset-1798173868530-3: multi_house_surcharge - +0.3 장특=0
+   경고수=2 ["[자산 2] 다른 보유 주택 목록이 입력되지 않아 「세대 보유 주택 수」(3채)와 조정대상지역 여부만으로 1세대 3주택 이상 중과를 적용했습니다. 소득세법 시행령","[자산 3] 다른 보유 주택 목록이 입력되지 않아 「세대 보유 주택 수」(3채)와 조정대상지역 여부만으로 1세대 3주택 이상 중과를 적용했습니다. 소득세법 시행령"]
+   고지id: ["surcharge_relief"] topWarn=[]
+[c3 명부 R만] 실효조정=false ⑧차단=없음 ⑧이슈=[] status=200  body.주택수=2 명부=["selling","R"] 산출=1026367000 총=1129003700
+   primary: progressive - +0 장특=75600000
+   asset-1798173868577-2: multi_house_surcharge - +0.2 장특=0
+   asset-1798173868577-3: multi_house_surcharge - +0.2 장특=0
+   경고수=2 ["[자산 2] 다른 보유 주택 목록이 입력되지 않아 「세대 보유 주택 수」(2채)와 조정대상지역 여부만으로 1세대 2주택 중과를 적용했습니다. 소득세법 시행령 §1","[자산 3] 다른 보유 주택 목록이 입력되지 않아 「세대 보유 주택 수」(2채)와 조정대상지역 여부만으로 1세대 2주택 중과를 적용했습니다. 소득세법 시행령 §1"]
+   고지id: ["surcharge_relief"] topWarn=[]
+[c4 1세대 켬 · 명부 빔+없음] 실효조정=false ⑧차단=같은 날 양도하는 주택이 3채 함께양도로 묶여 있습니다. 2개 이상의 주택을 같은 날 양도하면 거주자가 선택 ⑧이슈=["0:undefined:같은 날 양도하는 주택이 3채 함께양도로 묶여 있습니다. 2개 이상의 주택을 같은 날 양도하면 거주자가 선택하는 순서대로 양도한 것으로 보는데(소득세법 시행령 §154⑨), 함께양도에서는 그 순서를 입력할 수 없어 비과세·중과 판정이 어긋납니다. 연간"] status=200  body.주택수=1 명부=undefined 산출=112580000 총=123838000
+   primary: progressive - +0 장특=0
+   asset-1798173868612-2: progressive - +0 장특=25200000
+   asset-1798173868612-3: progressive - +0 장특=66000000
+   경고수=0 []
+   고지id: [] topWarn=[]
+[a3 2채 묶음(P+Q) 1세대 끔 명부 빔+없음] 실효조정=false ⑧차단=없음 ⑧이슈=[] status=200  body.주택수=1 명부=undefined 산출=285738000 총=314311800
+   primary: progressive - +0 장특=75600000
+   asset-1798173868630-2: progressive - +0 장특=126000000
+   경고수=0 []
+   고지id: [] topWarn=[]
+[e1 주 자산을 Q(잠실)로 바꿈 · 1세대 끔 · 명부 빔+없음] 실효조정=true ⑧차단=같은 날 양도하는 주택이 3채 함께양도로 묶여 있습니다. 2개 이상의 주택을 같은 날 양도하면 거주자가 선택 ⑧이슈=["0:undefined:같은 날 양도하는 주택이 3채 함께양도로 묶여 있습니다. 2개 이상의 주택을 같은 날 양도하면 거주자가 선택하는 순서대로 양도한 것으로 보는데(소득세법 시행령 §154⑨), 함께양도에서는 그 순서를 입력할 수 없어 비과세·중과 판정이 어긋납니다. 연간"] status=200  body.주택수=1 명부=undefined 산출=594615000 총=654076500
+   primary: progressive - +0 장특=126000000
+   asset-swapped-2: progressive - +0 장특=75600000
+   asset-1798173868642-3: progressive - +0 장특=198000000
+   경고수=0 []
+   고지id: [] topWarn=[]
+{"label":"합산 P→Q→R","validate":null,"notReady":null,"status":200,"calc":737058000,"determined":737058000,"local":73705800,"total":810763800,"method":"groups","byGroups":737058000,"byGeneral":651315000,"loss":[],"props":[{"id":"p1","g":"progressive","inc":194400000,"same":0,"oth":0,"after":194400000,"base":194400000,"rate":0.38,"ex":false},{"id":"p2","g":"multi_house_surcharge","inc":700000000,"same":0,"oth":0,"after":700000000,"base":697500000,"rate":0.62,"add":0.2,"ex":false},{"id":"p3","g":"progressive","inc":702000000,"same":0,"oth":0,"after":702000000,"base":702000000,"rate":0.42,"ex":false}],"warnings":[],"notices":["surcharge_relief"],"single":[]}
+{"label":"합산 P→R→Q","validate":null,"notReady":null,"status":200,"calc":807298000,"determined":807298000,"local":80729800,"total":888027800,"method":"groups","byGroups":807298000,"byGeneral":683715000,"loss":[],"props":[{"id":"p1","g":"progressive","inc":194400000,"same":0,"oth":0,"after":194400000,"base":194400000,"rate":0.38,"ex":false},{"id":"p2","g":"progressive","inc":574000000,"same":0,"oth":0,"after":574000000,"base":574000000,"rate":0.42,"ex":false},{"id":"p3","g":"multi_house_surcharge","inc":900000000,"same":0,"oth":0,"after":900000000,"base":897500000,"rate":0.62,"add":0.2,"ex":false}],"warnings":[],"notices":["surcharge_relief"],"single":[]}
+{"label":"합산 Q→P→R","validate":null,"notReady":null,"status":200,"calc":806808000,"determined":806808000,"local":80680800,"total":887488800,"method":"groups","byGroups":806808000,"byGeneral":651315000,"loss":[],"props":[{"id":"p1","g":"progressive","inc":194400000,"same":0,"oth":0,"after":194400000,"base":194400000,"rate":0.38,"ex":false},{"id":"p2","g":"multi_house_surcharge","inc":700000000,"same":0,"oth":0,"after":700000000,"base":697500000,"rate":0.72,"add":0.3,"ex":false},{"id":"p3","g":"progressive","inc":702000000,"same":0,"oth":0,"after":702000000,"base":702000000,"rate":0.42,"ex":false}],"warnings":[],"notices":["surcharge_relief"],"single":[]}
+{"label":"합산 Q→R→P","validate":null,"notReady":null,"status":200,"calc":1042252000,"determined":1042252000,"local":104225200,"total":1146477200,"method":"groups","byGroups":1042252000,"byGeneral":740415000,"loss":[],"props":[{"id":"p1","g":"progressive","inc":194400000,"same":0,"oth":0,"after":194400000,"base":194400000,"rate":0.38,"ex":false},{"id":"p2","g":"multi_house_surcharge","inc":700000000,"same":0,"oth":0,"after":700000000,"base":697500000,"rate":0.72,"add":0.3,"ex":false},{"id":"p3","g":"multi_house_surcharge","inc":900000000,"same":0,"oth":0,"after":900000000,"base":900000000,"rate":0.62,"add":0.2,"ex":false}],"warnings":[],"notices":["surcharge_relief"],"single":[]}
+{"label":"합산 R→P→Q","validate":null,"notReady":null,"status":200,"calc":897048000,"determined":897048000,"local":89704800,"total":986752800,"method":"groups","byGroups":897048000,"byGeneral":683715000,"loss":[],"props":[{"id":"p1","g":"progressive","inc":194400000,"same":0,"oth":0,"after":194400000,"base":194400000,"rate":0.38,"ex":false},{"id":"p2","g":"progressive","inc":574000000,"same":0,"oth":0,"after":574000000,"base":574000000,"rate":0.42,"ex":false},{"id":"p3","g":"multi_house_surcharge","inc":900000000,"same":0,"oth":0,"after":900000000,"base":897500000,"rate":0.72,"add":0.3,"ex":false}],"warnings":[],"notices":["surcharge_relief"],"single":[]}
+{"label":"합산 R→Q→P","validate":null,"notReady":null,"status":200,"calc":1062252000,"determined":1062252000,"local":106225200,"total":1168477200,"method":"groups","byGroups":1062252000,"byGeneral":740415000,"loss":[],"props":[{"id":"p1","g":"progressive","inc":194400000,"same":0,"oth":0,"after":194400000,"base":194400000,"rate":0.38,"ex":false},{"id":"p2","g":"multi_house_surcharge","inc":700000000,"same":0,"oth":0,"after":700000000,"base":700000000,"rate":0.62,"add":0.2,"ex":false},{"id":"p3","g":"multi_house_surcharge","inc":900000000,"same":0,"oth":0,"after":900000000,"base":897500000,"rate":0.72,"add":0.3,"ex":false}],"warnings":[],"notices":["surcharge_relief"],"single":[]}

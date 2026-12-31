@@ -1,0 +1,75 @@
+import { it, vi, afterEach } from "vitest";
+vi.setConfig({ testTimeout: 60000 });
+import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+vi.mock("@react-pdf/renderer", async (orig) => ({ ...(await orig<object>()), PDFDownloadLink: () => null }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {}, replace: () => {}, back: () => {} }), useSearchParams: () => new URLSearchParams(), usePathname: () => "/calc/inheritance-tax" }));
+import { calc, cash, cells, CHILD, clickCalc, gotoStep, installFetch, kindLine, mk, mount, sent, signLine, SPOUSE, stepError } from "./harness";
+
+afterEach(() => { cleanup(); sessionStorage.clear(); });
+const base = (over: Record<string, unknown> = {}) => mk({ deathDate: "2025-03-05", heirs: [SPOUSE, CHILD] as never, estateItems: [cash(5e9)], ...over } as never);
+const ann = () => [...document.querySelectorAll("[data-testid='ff9-filing-annotations'] li, [data-testid='ff9-filing-annotations'] p")].map((e) => (e.textContent ?? "").trim());
+const click = async (el: Element | null | undefined) => { if (!el) throw new Error("없음"); await act(async () => { fireEvent.click(el); }); };
+const waitDone = () => waitFor(() => { if (!document.querySelector("[data-testid='ff9-cover-section'],[data-testid='inheritance-step-error']")) throw new Error("대기"); }, { timeout: 20000 });
+const pick = () => { const c = cells(); return JSON.stringify({ "㊲": c["㊲"], "㊴": c["㊴"], "㊵": c["㊵"], "㊶": c["㊶"], "㊺": c["㊺"], "⑦": c["⑦"], "⑬": c["⑬"] }); };
+
+it("U1 6호 토글 켠 뒤 기한후신고로 바꾸면 남는다", async () => {
+  installFetch();
+  mount(base({ applyLatePaymentPenalty: true, unpaidTax: "1000000000", paymentDeadline: "2025-09-30", actualPaymentDate: "2025-11-10" }));
+  await gotoStep("공제·세액공제");
+  const tgl = [...document.querySelectorAll("*")].filter((e) => e.children.length === 0 && (e.textContent ?? "").includes("기한 내 신고·납부 후 평가로 경정")).map((e) => e.closest("label,button,[role='switch'],[role='checkbox']") ?? e);
+  console.log("U1 토글 요소", tgl.map((e) => e.outerHTML.slice(0, 160)));
+  await click(tgl[0]);
+  const late = [...document.querySelectorAll("input[type='radio'][name='filing-status']")] as HTMLInputElement[];
+  console.log("U1 라디오", late.map((r) => `${r.value}:${r.checked}`));
+  await click(late.find((r) => r.value === "late"));
+  console.log("U1 전환 뒤 6호 토글 보이나", document.body.textContent!.includes("기한 내 신고·납부 후 평가로 경정"));
+  const setDate = async () => {
+    const lbl = [...document.querySelectorAll("*")].filter((e) => e.children.length === 0 && (e.textContent ?? "").trim() === "기한후신고일")[0];
+    let p: Element | null = lbl; while (p && p.querySelectorAll("input").length < 3) p = p.parentElement;
+    const ins = [...p!.querySelectorAll("input")].slice(0, 3) as HTMLInputElement[];
+    for (const [i, v] of ["2025", "10", "20"].entries()) await act(async () => { fireEvent.change(ins[i], { target: { value: v } }); fireEvent.blur(ins[i]); });
+  };
+  await setDate();
+  await clickCalc(); await waitDone();
+  console.log("U1 오류", stepError(), "보낸 값", JSON.stringify(sent.at(-1)?.body.filingPenalty));
+  console.log("U1 칸", pick());
+});
+it("U2 서식 머리·서명일·주석 — 상태 3가지", async () => {
+  for (const [n, o] of [
+    ["on_time", {}],
+    ["late", { isFiledOnTime: false, lateFilingDate: "2025-12-10" }],
+    ["none", { isFiledOnTime: false, isUnfiled: true }],
+    ["과소", { isUnderReported: true, originalFiledTax: "200000000" }],
+    ["on_time 일요일기한", { deathDate: "2026-07-10" }],
+  ] as const) {
+    installFetch();
+    await calc(base(o));
+    console.log("U2", n, "|", stepError(), "|", JSON.stringify(kindLine()), "|", JSON.stringify(signLine().map((x) => x.trim())), "|", pick(), "|", JSON.stringify(ann()));
+    cleanup(); sessionStorage.clear();
+  }
+});
+it("U3 5단계 신고 상태 카드 문구", async () => {
+  installFetch();
+  mount(base({ isUnderReported: true, originalFiledTax: "200000000", applyLatePaymentPenalty: true, unpaidTax: "1000", paymentDeadline: "2025-09-30" }));
+  await gotoStep("공제·세액공제");
+  const t = document.body.textContent ?? "";
+  for (const k of ["수정신고", "48②1호", "§48②1", "90%", "외국에 주소", "§67④", "비거주자 9개월", "평가심의위원회", "법정신고기한이 지난", "2015", "유언집행자"]) console.log("U3", k, t.includes(k));
+});
+it("U4 결과 화면 기한 표시 비교 (2026-07-10 사망 → 2027-01-31 일요일)", async () => {
+  installFetch();
+  await calc(base({ deathDate: "2026-07-10", splitPaymentEnabled: true }));
+  console.log("U4 상태", stepError(), signLine(), document.body.textContent!.length);
+  const t = (document.body.textContent ?? "").replace(/\s+/g, " ");
+  for (const d of ["2027-01-31", "2027-02-01", "2027. 1. 31", "2027. 2. 1", "2027.01.31", "2027.02.01"]) { let i = -1; while ((i = t.indexOf(d, i + 1)) >= 0) console.log("U4", d, "…", t.slice(Math.max(0, i - 70), i + 60)); }
+});
+it("U5 연부연납 켰을 때 신고기한 표시", async () => {
+  installFetch();
+  await calc(base({ deathDate: "2026-07-10", installmentEnabled: true, installmentYears: "5" }));
+  const t = (document.body.textContent ?? "").replace(/\s+/g, " ");
+  for (const d of ["2027-01-31", "2027-02-01", "2027. 1. 31", "2027. 2. 1", "2027.01.31", "2027.02.01"]) { let i = -1; while ((i = t.indexOf(d, i + 1)) >= 0) console.log("U5", d, "…", t.slice(Math.max(0, i - 70), i + 60)); }
+});

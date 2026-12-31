@@ -1,0 +1,75 @@
+import { vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+  RATE_LIMIT_BYPASS_HEADER: "x-bypass",
+}));
+import { NextRequest } from "next/server";
+import { POST as GIFT } from "@/app/api/calc/gift/route";
+import { POST as INH } from "@/app/api/calc/inheritance/route";
+import { INITIAL_FORM } from "@/components/calc/gift-tax-form-shared";
+import { validateStep } from "@/components/calc/gift-tax-form-validate";
+import { buildSimultaneousGiftInputs } from "@/lib/calc/gift-api";
+import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
+import { normalizeInheritancePriorGifts } from "@/lib/calc/prior-gift-auto-tax";
+import { refreshAggregatedPriorGiftTaxes } from "@/lib/calc/prior-gift-auto-tax";
+import { candidateToPriorGifts, filterInheritancePriorGiftCandidates } from "@/lib/calc/prior-gift-lookup";
+import { deriveBeneficiaryTypeFromHeir, deriveDoneeRelationFromHeir, deriveIsHeirFromHeir } from "@/lib/calc/prior-gift-donee-derive";
+
+export const EOK = 100_000_000;
+export const W = (v: any) => (typeof v === "number" ? v.toLocaleString("en-US") : v === undefined ? "∅" : String(v));
+export const cash = (id: string, v: number, extra: object = {}): any => ({ id, category: "cash", name: id, marketValue: v, ...extra });
+export const fbStock = (id: string, v: number, extra: object = {}): any => ({ id, category: "unlisted_stock", name: id, marketValue: v, unlistedStockData: { totalShares: 10_000, ownedShares: 10_000, netAssetValue: v }, corporateTotalAssets: v, ...extra });
+export const A: any = { id: "a", name: "자녀A", relation: "child", residentNumber: "8001011234567", birthDate: "1980-01-01" };
+export const B: any = { id: "b", name: "자녀B", relation: "child", residentNumber: "8201011234567", birthDate: "1982-01-01" };
+export const C: any = { id: "co", name: "㈜갑", relation: "corporate", isForProfit: true, isHeir: false, shareholders: [] };
+export const G: any = { id: "g", name: "손자", relation: "legatee", isHeir: false, birthDate: "2000-01-01", residentNumber: "0001013234567", isGenerationSkipBeneficiary: true };
+export const DIL: any = { id: "il", name: "사위", relation: "other", isHeir: false, birthDate: "1979-01-01", residentNumber: "7901011234567" };
+export const form = (donor: string, date: string, v: number, extra: object = {}): any => ({ ...INITIAL_FORM, giftDate: date, donor, giftItems: [cash("c" + date, v)], ...extra });
+
+export function v8gift(f: any): string | null { for (let s = 0; s <= 5; s++) { const e = validateStep(s, f); if (e) return `step${s}: ${e}`; } return null; }
+/** 운영 경로로 이력 생성. ⑧ 결과도 출력 */
+export async function hist(id: string, f: any): Promise<{ rec: any; r: any; v8: string | null; status: number; err?: any }> {
+  const v8 = v8gift(f);
+  const inputs = buildSimultaneousGiftInputs(f) as any[];
+  const body = inputs.length > 1 ? { ...inputs[0], simultaneousGiftForms: inputs.slice(1) } : inputs[0];
+  const res = await GIFT(new NextRequest("http://localhost/api/calc/gift", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
+  const j: any = await res.json();
+  const r = j.result;
+  return { v8, status: res.status, err: res.status === 200 ? undefined : JSON.stringify(j).slice(0, 500), r, rec: { id, taxType: "gift", clientId: null, inputData: JSON.parse(JSON.stringify(f)), resultData: r ? JSON.parse(JSON.stringify(r)) : {}, createdAt: "2026-01-01T00:00:00Z", title: id } };
+}
+export function show(tag: string, r: any) {
+  if (!r) return;
+  console.log(`[이력 ${tag}] 총액=${W(r.grossGiftValue)} 비과세=${W(r.exemptAmount)} 채무=${W(r.debtAssumed)} 순액=${W(r.netCurrentGiftValue)} 합산=${W(r.aggregatedGiftValue)} ⑤=${W(r.taxBase)} ⑦=${W(r.computedTax)} §58=${W(r.creditDetail?.giftTaxCredit)} 할증=${W(r.additionalGenerationSkipSurcharge)} 최종=${W(r.finalTax)} | 특례=${r.specialTreatmentType ?? "-"}/${r.specialTreatmentEligible} 한도안=${W(r.specialStreamEligibleValue)} 특례세=${W(r.specialStreamTax)} 재해=${W(r.disasterLossDeduction)}/${W(r.specialStreamDisasterLoss)}`);
+}
+/** 화면 handleDoneeSelect와 같은 patch(이력 잠금 — 세액 안 바꿈) */
+export const pick = (g: any, h: any) => ({ ...g, doneeId: h.id, manualDoneeName: undefined, isHeir: deriveIsHeirFromHeir(h), beneficiaryType: deriveBeneficiaryTypeFromHeir(h), doneeRelation: deriveDoneeRelationFromHeir(h) });
+export function importRows(recs: any[], death: string, o: { corp?: string[]; gender?: any } = {}) {
+  const { candidates, warnings } = filterInheritancePriorGiftCandidates(recs, death, [], o.gender);
+  const out = candidates.map((c) => ({ c, rows: candidateToPriorGifts(c, o.corp?.includes(c.calculationId) ? { asCorporate: true } : { forInheritance: true }) as any[] }));
+  return { out, candidates, warnings };
+}
+export function inh(rows: any[], o: any = {}): any {
+  const priors = normalizeInheritancePriorGifts(rows);
+  const heirs = o.heirs ?? [A];
+  const death = o.death ?? "2026-06-01";
+  return {
+    decedentType: "resident", deathDate: death, estateItems: o.items ?? [cash("estate", o.estate ?? 50 * EOK)], heirs,
+    preGiftsWithin10Years: priors, funeralExpense: 0, funeralIncludesBongan: false, debts: 0,
+    deductionInput: { heirs, deathDate: death }, creditInput: { priorGifts: priors, isFiledOnTime: o.filed ?? true },
+  };
+}
+export async function go(tag: string, rows: any[], o: any = {}) {
+  const input = inh(rows, o);
+  const v8 = validateInheritanceTaxInput(input);
+  const res = await INH(new NextRequest("http://localhost/api/calc/inheritance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) }));
+  const j: any = await res.json();
+  if (res.status !== 200) { console.log(`[${tag}] ⑧=${v8} status=${res.status} ${JSON.stringify(j).slice(0, 700)}`); return { v8, status: res.status, r: undefined as any }; }
+  const r = j.result; const c = r.creditDetail ?? {};
+  const payers = (Object.values(r.heirAllocationResult?.perHeir ?? {}) as any[]).filter((p) => p.isTaxPayer !== false);
+  console.log(`[${tag}] ⑧=${v8 ?? "통과"} 과세가액=${W(r.taxableEstateValue)} 공제=${W(r.totalDeduction)} 과표=${W(r.taxBase)} 산출=${W(r.computedTax)} 할증=${W(r.generationSkipSurcharge)} 법인=${W(r.corporateExemption?.amount)} §28=${W(c.giftTaxCredit)} 특례=${W(c.specialTreatmentCredit)} §69=${W(c.filingCredit)} 결정=${W(r.finalTax)} Σ⑮=${W(payers.reduce((s, p) => s + p.finalTax, 0))} 경고=${JSON.stringify(r.warnings ?? []).slice(0, o.warn ?? 0)}`);
+  return { v8, status: 200, r };
+}
+export const row = (g: any) => JSON.stringify(Object.fromEntries(Object.entries(g).filter(([, v]) => v !== undefined)));
+export const refresh = refreshAggregatedPriorGiftTaxes;

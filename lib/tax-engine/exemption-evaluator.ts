@@ -10,11 +10,14 @@ import {
   computeRelatedStockExcess,
   hasAutoRelatedStockInput,
 } from "./public-interest-stock-limit";
+import type { RelatedStockOpening } from "./public-interest-stock-limit";
 import { TaxCalculationError, TaxErrorCode } from "./tax-errors";
 import { safeMultiplyThenDivide } from "./tax-utils";
 import {
-  DISABLED_TRUST_LIMIT,
+  disabledTrustLimitAt,
   findExemptionRuleById,
+  isGraveGroupCapEra,
+  isRitualLimitEra,
   type ExemptionRule,
   type ExemptionCategory,
 } from "./exemption-rules";
@@ -37,6 +40,8 @@ export type { ExemptionCheckedItem, ExemptionItemResult };
 function evaluateSingleExemption(
   item: ExemptionCheckedItem,
   rule: ExemptionRule,
+  giftDate: string | undefined,
+  opening?: RelatedStockOpening,
 ): ExemptionItemResult {
   const base: Omit<ExemptionItemResult, "exemptAmount" | "taxableOverflow" | "breakdown" | "warnings"> = {
     ruleId: rule.id,
@@ -85,6 +90,11 @@ function evaluateSingleExemption(
 
   // === 족보·제구: 1천만원 한도 (상증령 §8③3호) — social_norm 일반 분기보다 앞 (R1-3 fallthrough 방지) ===
   if (rule.id === "inh_ritual_items") {
+    if (!isRitualLimitEra(opening?.deathDate)) {
+      exemptAmount = item.claimedAmount;
+      breakdown.push({ label: "족보·제구 비과세 (금액 한도 없음 — 2013.2.14. 이전 상속개시)", amount: exemptAmount, lawRef: EXEMPTION.GRAVE_RITUAL });
+      return { ...base, exemptAmount, taxableOverflow, breakdown, warnings };
+    }
     const limit = rule.limitAmount ?? EXEMPTION.RITUAL_AMOUNT_LIMIT;
     exemptAmount = Math.min(item.claimedAmount, limit);
     taxableOverflow = item.claimedAmount - exemptAmount;
@@ -107,7 +117,10 @@ function evaluateSingleExemption(
         priorHeld: item.relatedStockPriorHeld ?? 0,
         type: item.publicInterestType!,
         valuePerShare: item.relatedStockValuePerShare ?? 0,
+        opening,
+        businessYear: item.relatedStockBusinessYear,
       });
+      if (ex.notice) warnings.push(ex.notice);
       taxableOverflow = Math.min(item.claimedAmount, ex.excessStockAmount);
       exemptAmount = Math.max(0, item.claimedAmount - taxableOverflow);
       breakdown.push({ label: "공익법인 출연재산 불산입 (한도 이내)", amount: exemptAmount, lawRef: EXEMPTION.INH_PUBLIC_CONTRIBUTION });
@@ -146,22 +159,24 @@ function evaluateSingleExemption(
     return { ...base, exemptAmount, taxableOverflow, breakdown, warnings };
   }
 
-  // === 장애인 신탁: 5억 한도 (§52의2③ 생존 중 평생 합산) ===
+  // === 장애인 신탁: 증여일의 한도 (§52의2③ 생존 중 평생 합산) ===
   if (rule.id === "gift_disabled_trust") {
     const priorUsed = item.priorDisabledTrustUsed ?? 0;
-    const remaining = Math.max(0, DISABLED_TRUST_LIMIT - priorUsed);
+    const limit = disabledTrustLimitAt(giftDate);
+    const limitLabel = `${limit / 100_000_000}억`;
+    const remaining = Math.max(0, limit - priorUsed);
     exemptAmount = Math.min(item.claimedAmount, remaining);
     taxableOverflow = item.claimedAmount - exemptAmount;
 
     breakdown.push({
-      label: `장애인 신탁 한도 (5억 − 기사용 ${priorUsed.toLocaleString("ko-KR")} = 잔여 ${remaining.toLocaleString("ko-KR")})`,
+      label: `장애인 신탁 한도 (${limitLabel} − 기사용 ${priorUsed.toLocaleString("ko-KR")} = 잔여 ${remaining.toLocaleString("ko-KR")})`,
       amount: exemptAmount,
-      // 한도 근거는 본조가 아니라 §52의2③("…합산한 금액은 5억원을 한도로 한다")이다.
+      // 한도 근거는 본조가 아니라 §52의2③("…합산한 금액은 10억원을 한도로 한다" — 2026년까지 5억원)이다.
       lawRef: EXEMPTION.DISABLED_TRUST_LIMIT_REF,
     });
     if (taxableOverflow > 0) {
-      breakdown.push({ label: "5억 초과 — 일반 증여세 과세", amount: taxableOverflow });
-      warnings.push(`장애인 신탁 한도(5억) 초과 ${taxableOverflow.toLocaleString("ko-KR")}원은 일반 증여세 과세`);
+      breakdown.push({ label: `${limitLabel} 초과 — 일반 증여세 과세`, amount: taxableOverflow });
+      warnings.push(`장애인 신탁 한도(${limitLabel}) 초과 ${taxableOverflow.toLocaleString("ko-KR")}원은 일반 증여세 과세`);
     }
     warnings.push(`신탁 해지 시 잔존 원금 즉시 증여세 과세 (${EXEMPTION.DISABLED_TRUST_REVOKE})`);
     return { ...base, exemptAmount, taxableOverflow, breakdown, warnings };
@@ -268,6 +283,10 @@ export function evaluateExemptions(
    * 오적용을 차단(stale 저장 계산·직접 API 경로 포함). 미지정 시 가드 미적용(하위호환).
    */
   expectedCategory?: ExemptionCategory,
+  /** 증여일 — 시기별 한도(§52의2③)를 고른다. 증여세 호출부는 반드시 넘긴다. */
+  giftDate?: string,
+  /** 상속개시일·거주 구분 — §16② 주식 한도 비율의 시기. 상속세 호출부가 넘긴다 */
+  opening?: RelatedStockOpening,
 ): ExemptionResult & { itemResults: ExemptionItemResult[] } {
   const itemResults: ExemptionItemResult[] = [];
   const allWarnings: string[] = [];
@@ -290,7 +309,7 @@ export function evaluateExemptions(
       continue;
     }
 
-    const result = evaluateSingleExemption(item, rule);
+    const result = evaluateSingleExemption(item, rule, giftDate, opening);
     itemResults.push(result);
     allWarnings.push(...result.warnings);
     allLaws.add(rule.lawRef);
@@ -300,7 +319,8 @@ export function evaluateExemptions(
   // (§53의2는 비과세가 아닌 공제 항목 — GIFT_EXEMPTION_RULES에 없음)
 
   // 금양임야+묘토 합산 2억원 한도 (상증령 §8③ 단서) — cross-item 클램프
-  applyGraveGroupCap(itemResults);
+  //   2001.12.31. 이전 상속개시분에는 이 한도가 없다.
+  if (isGraveGroupCapEra(opening?.deathDate)) applyGraveGroupCap(itemResults);
 
   const totalExemptAmount = itemResults.reduce((s, r) => s + r.exemptAmount, 0);
 
@@ -332,6 +352,11 @@ export function evaluateExemptions(
     appliedLaws: Array.from(allLaws),
     itemResults,
   };
+}
+
+/** 실제로 빠진 금액이 있는 항목의 조문 — `appliedLaws`는 인정액 0원 항목도 담는다 */
+export function exemptionLawsOf(itemResults: readonly ExemptionItemResult[]): string[] {
+  return [...new Set(itemResults.filter((r) => r.exemptAmount > 0).flatMap((r) => findExemptionRuleById(r.ruleId)?.lawRef ?? []))];
 }
 
 // ============================================================

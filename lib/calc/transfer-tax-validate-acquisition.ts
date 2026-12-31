@@ -14,6 +14,8 @@ import { isParcelCarryoverUnsupported } from "./parcel-carryover-scope";
 import { PARCEL_CARRYOVER_UNSUPPORTED_MESSAGE } from "./parcel-carryover-scope";
 import { isParcelBurdenedGiftUnsupported } from "./parcel-burdened-gift-scope";
 import { PARCEL_BURDENED_GIFT_UNSUPPORTED_MESSAGE } from "./parcel-burdened-gift-scope";
+import { isParcelFamilyBusinessUnsupported } from "./parcel-family-business-scope";
+import { PARCEL_FAMILY_BUSINESS_UNSUPPORTED_MESSAGE } from "./parcel-family-business-scope";
 import { buildingStdTwoPartsError } from "./building-std-two-parts";
 import { buildingStdOwnerSplitTransferError } from "./building-std-two-parts";
 import { bundleTransferStdIsApportionKey } from "./bundled-sale-mode";
@@ -29,6 +31,8 @@ import { primaryAcquisitionDateOf } from "./transfer-tax-api-carryover";
 import { successorAptResidenceOverflow } from "./redev-field-scope";
 import { redevCompletionAfterTransferInScope } from "./redev-field-scope";
 import { REDEV_COMPLETION_AFTER_TRANSFER_MESSAGE } from "@/lib/tax-engine/one-house/redev-apt-judgment-input";
+import { redevApprovalAfterTransfer } from "./redev-original-member-order";
+import { REDEV_APPROVAL_AFTER_TRANSFER_MESSAGE } from "./redev-original-member-order";
 import { successorAptResidenceOverflowMessage } from "./redev-field-scope";
 import type { AssetForm, TransferFormData } from "@/lib/stores/calc-wizard-store";
 import { giftEstimatedModeError } from "./transfer-tax-validate-gift-163-9";
@@ -75,6 +79,7 @@ import { effectiveBuildingCauseMix } from "./transfer-land-part-cause";
 import { neutralizeCarryoverDonorSplitForCompanion } from "./transfer-land-part-cause";
 import { fieldError } from "./transfer-tax-validate-field";
 import { buildingOwnerHouseholdError } from "./self-owns-scope";
+import { buildingSoldTogetherError } from "./self-owns-scope";
 import { buildingOwnerMergeError } from "./self-owns-scope";
 import { HOUSE_FIRST_DISCLOSURE_KIND_REQUIRED_MESSAGE, houseFirstDisclosureIssue } from "./house-first-disclosure";
 import { commercialInheritanceFirstDisclosureIssue } from "./commercial-first-disclosure";
@@ -84,6 +89,7 @@ import { apartNtsPriceIssue, isApartSec163_9Asset } from "./apart-nts-price";
 import { HOUSE_FIRST_DISCLOSURE_RANGE_MESSAGE } from "@/lib/tax-engine/transfer-split-part-cause";
 import { bgIgnoresAssetAppraisalSalesCase } from "./bg-asset-acq-mode-scope";
 import { bgIgnoresCommercialEstimated } from "./bg-asset-acq-mode-scope";
+import { redevSettlementWindowIssueOfForm } from "./redev-settlement-window-form";
 import { validateParcelMode } from "./transfer-tax-validate-parcels";
 import {
   MIXED_USE_CARRYOVER_UNSUPPORTED_MESSAGE,
@@ -153,6 +159,8 @@ function validateAssetAcquisitionBranches(
 
   // 다필지 × 부담부증여는 지원하지 않는다 — 부담부증여 칸을 다 채운 뒤에 막히지 않게 전용 검증보다 앞에 둔다(⑫ `refineParcelNoBurdenedGift`와 같은 문구).
   if (isParcelBurdenedGiftUnsupported(asset)) return fieldError("transferType", `${label}: ${PARCEL_BURDENED_GIFT_UNSUPPORTED_MESSAGE}`);
+  // 다필지 × 가업상속공제(§97의2④)도 같은 자리 — 다필지 분기가 의제 취득가액을 읽지 않아 조용히 무시했다(⑫ `refineParcels`와 같은 문구).
+  if (isParcelFamilyBusinessUnsupported(asset)) return fieldError("acquisitionCause", `${label}: ${PARCEL_FAMILY_BUSINESS_UNSUPPORTED_MESSAGE}`);
 
   // ── 부담부증여 (소령 §159 + 증여세 통합 §53·§47②) — 별도 모듈로 분리 (800줄 정책, 2026-05-12) ──
   // 함께 양도 자산은 토글 C(주택·건물 토지·건물 취득일 다름)를 꺼진 것으로 읽는다 — ④·⑤와 같은 함수(2026-10-27 실측: 켜진 것으로 읽어 통과 → 서버 400).
@@ -310,8 +318,14 @@ function validateAssetAcquisitionBranches(
     // MHS2612-MS-20 (P-03-h) — 준공일 > 양도일: 준공 전 양도는 조합원입주권 양도다(⑫ 같은 술어·같은 문구 · 승계 분기의 조기 반환보다 앞).
     if (redevCompletionAfterTransferInScope(asset, formTransferDate))
       return fieldError("redevCompletionDate", `${label}: ${REDEV_COMPLETION_AFTER_TRANSFER_MESSAGE}`);
-    const redevError = validateRedevelopmentAsset(asset, label, isOneHousehold, typeToggleSection, isFractionalSplitAxis === true);
+    // 인가일 > 양도일 — 인가 전에는 조합원입주권이 없다(⑫ `refineRedevApprovalBeforeTransfer`와 같은 술어·같은 문구).
+    if (redevApprovalAfterTransfer(asset.redevApprovalDate, formTransferDate))
+      return fieldError("redevApprovalDate", `${label}: ${REDEV_APPROVAL_AFTER_TRANSFER_MESSAGE}`);
+    const redevError = validateRedevelopmentAsset(asset, label, isOneHousehold, typeToggleSection, isFractionalSplitAxis === true, isNonPrimaryAsset && isFractionalSplitAxis === true);
     if (redevError) return redevError;
+    // SR1225-33 — 청산금 양도일과 신축주택 양도일의 다주택 중과 결론이 갈리는 동시신고(⑫ 같은 술어 · 문구). 두 양도일의 필수 검사 뒤다.
+    const settlementWindow = form && redevSettlementWindowIssueOfForm(form, asset);
+    if (settlementWindow) return fieldError("redevSettlementSaleDate", `${label}: ${settlementWindow}`);
     // 재개발 × 이월과세(비부담부증여) — 이 분기는 `validateCarryoverAsset`를 타지 않으므로 증여 사건 칸(가업상속·날짜·관계·평가액 / 음수·채무·세대)을
     //   같은 leaf로 본다(⑫ `refineCarryoverTaxation`과 같은 규칙 · 계획서 `redev-carryover-validation-scope.plan.md` Q-2 a). 환산 방식·PHD·증여자 신축 칸은 재개발에 없다.
     const redevCarryover = asset.acquisitionCause === "carryover_gift" && asset.transferType !== "burdened_gift";
@@ -457,7 +471,7 @@ function validateAssetAcquisitionBranches(
       return fieldError("standardPriceAtAcq", `${label}: 취득 당시 기준시가를 입력하세요.`);
     // V-3′ — 이 분기는 분리 검증(아래 `validateSplitDirectInputs`) 전에 반환한다. ⑫는 막으므로 여기서도 건다.
     //   배율 판정 소재지 구분(V9)도 같다 — 토지만 본인은 #17 검사(소유자 같음 전용)가 받지 않는다.
-    return buildingOwnerHouseholdError(asset, label) ?? buildingOwnerMergeError(asset, label, formTransferDate) ?? appurtenantZoneRequiredError(asset, label);
+    return buildingOwnerHouseholdError(asset, label) ?? buildingSoldTogetherError(asset, label) ?? buildingOwnerMergeError(asset, label, formTransferDate) ?? appurtenantZoneRequiredError(asset, label);
   }
 
   // 1) 다필지 모드는 별도 검증

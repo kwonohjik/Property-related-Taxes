@@ -1,0 +1,13 @@
+npm warn Unknown project config "allow-remote". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v4.1.12 ~/workspace/wt-mhs-review
+
+
+ Test Files  3 passed (3)
+      Tests  143 passed (143)
+   Start at  09:23:34
+   Duration  24.86s (transform 47.70s, setup 0ms, import 69.83s, tests 1.10s, environment 0ms)
+

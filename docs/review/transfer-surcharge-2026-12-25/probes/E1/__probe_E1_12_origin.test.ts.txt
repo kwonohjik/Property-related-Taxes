@@ -1,0 +1,20 @@
+import { describe, it, afterAll } from "vitest";
+import { writeFileSync } from "node:fs";
+import { calc, runCalc, calcIssues, row, menu, runMenu, sm, smi, type J } from "./__probe_E1_harness";
+const OUT: string[] = [];
+afterAll(() => writeFileSync("docs/review/transfer-surcharge-2026-12-25/probes/E1/E1_12.out.txt", OUT.join("\n")));
+const K = { sellingHouseRebuildKind: "original_member_house", sellingHouseExistingAcquisitionDate: "2012-05-01" };
+const C: [string, J, J[], string][] = [
+  ["블록모델 완공2025-03 +기존2012", { acquisitionDate: "2025-03-01", ...K }, [row("g")], "2026-05-09"],
+  ["미선언 완공2025-03", { acquisitionDate: "2025-03-01" }, [row("g")], "2026-05-09"],
+  ["모델1 취득일=기존2012", { acquisitionDate: "2012-05-01", ...K }, [row("g")], "2026-05-09"],
+  ["블록모델 유예밖 2026-09-18", { acquisitionDate: "2025-03-01", ...K }, [row("g")], "2026-09-18"],
+  ["모델1 유예밖 2026-09-18", { acquisitionDate: "2012-05-01", ...K }, [row("g")], "2026-09-18"],
+];
+describe("E1-12", () => { it("origin", async () => { for (const [n, asset, h, td] of C) {
+  const f = calc({ td, houses: h, asset });
+  const x = await runCalc(f); const r = x.r ?? {};
+  OUT.push(`[계 ${n}] iss=${JSON.stringify(calcIssues(f))} err=${x.err ?? ""} hs=${JSON.stringify((x.body?.houses ?? []).map((q: J) => ({ a: q.acquisitionDate, o: q.originalMemberHouseAcquisitionDate })))} tot=${r.totalTax} rate=${r.appliedRate} add=${r.surchargeRate} lthd=${r.longTermHoldingDeduction} d=${JSON.stringify({ s: r.multiHouseSurchargeDetail?.isSurchargeSuspended, app: r.multiHouseSurchargeDetail?.surchargeApplicable, hs: r.multiHouseSurchargeDetail?.holdingStart })} note=${r.shortTermNote ?? ""} W=${JSON.stringify((r.warnings ?? []).map((w: string) => w.slice(0, 220)))}`);
+  const mf = menu({ td, houses: h, asset });
+  OUT.push(`[메 ${n}] iss=${smi(mf)} ${sm(await runMenu(mf))}`);
+} }); });

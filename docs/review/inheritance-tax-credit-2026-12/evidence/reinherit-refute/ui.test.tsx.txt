@@ -1,0 +1,92 @@
+/** 반박용 화면 probe — 실제 InheritanceTaxForm → 실제 Route. 시료: 2024.9.10. 개시·예금 40억·자녀 1 */
+import { describe, it, vi, afterEach } from "vitest";
+import { render, screen, fireEvent, waitFor, cleanup } from "@testing-library/react";
+import { NextRequest } from "next/server";
+vi.mock("next/dynamic", () => ({ default: () => () => null }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {}, replace: () => {}, back: () => {} }), usePathname: () => "/", useSearchParams: () => new URLSearchParams() }));
+vi.mock("@/lib/storage/use-auto-save-calculation", async (orig) => ({ ...(await orig<typeof import("@/lib/storage/use-auto-save-calculation")>()), useAutoSaveCalculation: () => ({ savedId: null, status: "idle" }) }));
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(false) }));
+import { InheritanceTaxForm } from "@/components/calc/InheritanceTaxForm";
+import { TaxCreditBreakdownCard } from "@/components/calc/TaxCreditBreakdownCard";
+import { POST } from "@/app/api/calc/inheritance/route";
+import { INITIAL_FORM } from "@/components/calc/inheritance/shared";
+/* eslint-disable @typescript-eslint/no-explicit-any */
+afterEach(cleanup);
+const K: any = { id: "k1", relation: "child", name: "장남", birthDate: "1975-03-03", residentNumber: "750303-1234567" };
+const seed = (x: any = {}): any => ({ ...INITIAL_FORM, deathDate: "2024-09-10", heirs: [K], estateItems: [{ id: "c1", category: "cash", name: "예금", marketValue: 4_000_000_000 }], ...x });
+
+async function open(form: any) {
+  const st: any = { body: null, json: null };
+  vi.stubGlobal("fetch", vi.fn(async (_u: string, init: any) => {
+    st.body = JSON.parse(init.body);
+    const res = await POST(new NextRequest("http://localhost/api/calc/inheritance", { method: "POST", headers: { "Content-Type": "application/json" }, body: init.body }));
+    st.json = await res.json();
+    return { ok: res.ok, status: res.status, json: async () => st.json } as any;
+  }));
+  Element.prototype.scrollIntoView = (() => {}) as any;
+  sessionStorage.setItem("inheritanceTaxResumeInput", JSON.stringify(form));
+  render(<InheritanceTaxForm />);
+  fireEvent.click(screen.getByRole("button", { name: /^공제·세액공제 단계로 이동/ }));
+  await waitFor(() => screen.getByTestId("inheritance-review-summary"));
+  return st;
+}
+const sectionText = () => { const p = document.body.textContent ?? ""; const i = p.indexOf("단기재상속공제 (§30)"); return i >= 0 ? p.slice(i, i + 700) : "(섹션 없음)"; };
+async function calc(label: string, st: any) {
+  const sec = sectionText();
+  const summary = (screen.getByTestId("inheritance-review-summary").textContent ?? "").slice(-200);
+  fireEvent.click(screen.getByRole("button", { name: "계산하기" }));
+  await waitFor(() => { if (!screen.queryByTestId("inheritance-step-error") && !st.json) throw new Error("wait"); }, { timeout: 8000 });
+  await new Promise((r) => setTimeout(r, 50));
+  const err = screen.queryByTestId("inheritance-step-error")?.textContent ?? null;
+  const c = st.json?.result?.creditDetail;
+  console.log(`\n### ${label}\n 섹션: ${sec}\n 요약: ${summary}\n 오류: ${err}\n creditInput: ${JSON.stringify(st.body?.creditInput)}\n §30=${c?.shortTermReinheritCredit} 결정=${st.json?.result?.finalTax} warnings(§30)=${JSON.stringify((st.json?.result?.warnings ?? []).filter((w: string) => /재상속/.test(w)))}`);
+  if (c) {
+    const full = document.body.textContent ?? "";
+    console.log(` 결과화면 「재상속」: ${[...full.matchAll(/재상속/g)].map((m) => full.slice(Math.max(0, m.index! - 30), m.index! + 50)).slice(0, 5).join(" | ") || "(없음)"}`);
+    cleanup();
+    const { container } = render(<TaxCreditBreakdownCard credit={c} taxBeforeCredit={st.json.result.computedTax} />);
+    for (const b of screen.queryAllByRole("button")) if (/단기재상속/.test(b.getAttribute("aria-label") ?? b.textContent ?? "")) fireEvent.click(b);
+    const t = container.textContent ?? ""; const k = t.indexOf("단기재상속");
+    console.log(` 카드: ${k >= 0 ? t.slice(k, k + 520) : "(단기재상속 행 없음)"}`);
+  }
+}
+const setAmt = (re: RegExp, v: string) => fireEvent.change(screen.getAllByLabelText(re).find((e) => e.tagName === "INPUT")!, { target: { value: v } });
+
+describe("01", () => {
+  it("a 조작: 산출세액만 + 행 추가(명칭만)", async () => {
+    const st = await open(seed({ shortTermReinheritPriorDeathDate: "2021-03-05" }));
+    setAmt(/전의 상속세 산출세액/, "300000000");
+    fireEvent.click(screen.getByRole("button", { name: "+ 재상속 재산 추가" }));
+    fireEvent.change(screen.getByPlaceholderText(/재산 명칭/), { target: { value: "임야 절반" } });
+    await calc("01a", st);
+  });
+  it("b 조작: 산출세액만, 행 없음", async () => {
+    const st = await open(seed({ shortTermReinheritPriorDeathDate: "2021-03-05" }));
+    setAmt(/전의 상속세 산출세액/, "300000000");
+    await calc("01b", st);
+  });
+  it("c 조작: 산출세액+분모, 행 명칭만 → 차단되는가", async () => {
+    const st = await open(seed({ shortTermReinheritPriorDeathDate: "2021-03-05" }));
+    setAmt(/전의 상속세 산출세액/, "300000000");
+    setAmt(/전의 상속재산가액/, "2500000000");
+    fireEvent.click(screen.getByRole("button", { name: "+ 재상속 재산 추가" }));
+    fireEvent.change(screen.getByPlaceholderText(/재산 명칭/), { target: { value: "임야 절반" } });
+    await calc("01c", st);
+  });
+  it("d 두 행 중 하나 빈칸", async () => {
+    const st = await open(seed({ shortTermReinheritPriorDeathDate: "2021-03-05", shortTermReinheritTaxPaid: "300,000,000", shortTermReinheritPriorEstateValue: "2,500,000,000", shortTermReinheritAssets: [{ name: "상가", value: "1,000,000,000" }, { name: "예금", value: "" }] }));
+    await calc("01d", st);
+  });
+});
+describe("05", () => {
+  it("a 날짜 없음", async () => { const st = await open(seed({ shortTermReinheritTaxPaid: "300,000,000", shortTermReinheritPriorEstateValue: "2,500,000,000", shortTermReinheritAssets: [{ name: "상가", value: "1,000,000,000" }] })); await calc("05a", st); });
+  it("b 구법 시기 날짜 없음", async () => { const st = await open(seed({ deathDate: "2017-09-10", shortTermReinheritTaxPaid: "300,000,000", shortTermReinheritPriorEstateValue: "2,500,000,000", shortTermReinheritAssets: [{ name: "상가", value: "1,000,000,000" }] })); await calc("05b", st); });
+  it("c 10년 초과", async () => { const st = await open(seed({ shortTermReinheritPriorDeathDate: "2014-09-09", shortTermReinheritTaxPaid: "300,000,000", shortTermReinheritPriorEstateValue: "2,500,000,000", shortTermReinheritAssets: [{ name: "상가", value: "1,000,000,000" }] })); await calc("05c", st); });
+});
+describe("06", () => {
+  it("a 옛 이력: 연수 3 + 단일 분자", async () => { const st = await open(seed({ shortTermReinheritYears: "3", shortTermReinheritTaxPaid: "300,000,000", shortTermReinheritPriorEstateValue: "2,500,000,000", shortTermReinheritAssetValue: "1,000,000,000" })); await calc("06a", st); });
+  it("b 옛 이력에 날짜를 넣고 새 재산 행 추가", async () => { const st = await open(seed({ shortTermReinheritPriorDeathDate: "2021-03-05", shortTermReinheritYears: "3", shortTermReinheritTaxPaid: "300,000,000", shortTermReinheritPriorEstateValue: "2,500,000,000", shortTermReinheritAssetValue: "1,000,000,000" })); await calc("06b", st); });
+});
+describe("08", () => {
+  it("같은 날", async () => { const st = await open(seed({ shortTermReinheritPriorDeathDate: "2024-09-10", shortTermReinheritTaxPaid: "300,000,000", shortTermReinheritPriorEstateValue: "2,500,000,000", shortTermReinheritAssets: [{ name: "상가", value: "1,000,000,000" }] })); await calc("08", st); });
+});

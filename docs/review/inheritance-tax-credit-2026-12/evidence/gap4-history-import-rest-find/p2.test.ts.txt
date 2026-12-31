@@ -1,0 +1,36 @@
+import { it } from "vitest";
+import { A, B, C, DIL, EOK, G, cash, fbStock, form, go, hist, importRows, pick, row, show, W, inh } from "./g4h";
+
+const su = (date: string, v: number, extra: object = {}) => form("father", date, v, { specialTreatment: "startup", startupInvestmentCompleted: true, specialTreatmentDoneeAge: "35", specialTreatmentDonorAge: "65", ...extra });
+const fb = (date: string, items: any[], extra: object = {}) => ({ ...form("father", date, 0), giftItems: items, specialTreatment: "family_business", familyBusinessYears: "30", specialTreatmentDoneeAge: "35", specialTreatmentDonorAge: "65", ...extra });
+async function flow(tag: string, fs: [string, any][], who: any, o: any = {}) {
+  const recs: any[] = [];
+  for (const [id, f] of fs) { const h = await hist(id, f); show(id, h.r); if (h.v8 || h.err) console.log("  이력 ⑧", h.v8, h.err); if (h.r) recs.push(h.rec); }
+  const { out, warnings } = importRows(recs, o.death ?? "2026-06-01", o); if (warnings.length) console.log("  제외", JSON.stringify(warnings));
+  const rows = out.flatMap((x) => x.rows).map((g) => pick(g, typeof who === "function" ? who(g) : who)); rows.forEach((g) => console.log("  행", row(g)));
+  return { rows, x: await go(tag, rows, { warn: 700, ...o }) };
+}
+
+it("재해손실 — 일반/특례", async () => {
+  const loss = { giftDisasterLoss: { lossValue: 1.5 * EOK, disasterType: "fire", disasterDate: "2020-04-01" } };
+  await flow("재해 일반 5억", [["dl", form("father", "2020-03-01", 0, { giftItems: [{ id: "L", category: "real_estate_building", name: "건물", marketValue: 5 * EOK, ...loss }] })]], A);
+  await flow("재해 특례 10억", [["dls", su("2020-03-01", 0, { giftItems: [cash("s", 10 * EOK, loss)] })]], A);
+});
+it("비과세 — 장애인신탁", async () => {
+  await flow("장애인신탁 7억", [["ex", form("father", "2020-03-01", 7 * EOK, { exemptions: [{ ruleId: "gift_disabled_trust", claimedAmount: 7 * EOK }] })]], A);
+  await flow("공익신탁 3억/5억", [["ex2", form("father", "2020-03-01", 5 * EOK, { exemptions: [{ ruleId: "gift_public_trust", claimedAmount: 3 * EOK }] })]], A);
+  await flow("창업 10억 + 일반 5억(신탁 3억)", [["ex3", su("2020-03-01", 0, { giftItems: [cash("s", 10 * EOK, { isSpecialTreatmentAsset: true }), cash("n", 5 * EOK, { isSpecialTreatmentAsset: false })], exemptions: [{ ruleId: "gift_public_trust", claimedAmount: 3 * EOK }] })]], A);
+});
+it("가업 — 채무·사업무관·2인·2023+", async () => {
+  await flow("가업 30억 채무 5억", [["fd", fb("2019-03-01", [fbStock("s", 30 * EOK, { assumedDebtForGift: 5 * EOK })])]], A);
+  await flow("가업 30억 사업무관 20%", [["fn", fb("2019-03-01", [fbStock("s", 30 * EOK, { nonBusinessAssets: 6 * EOK, corporateNonBusinessAssets: 6 * EOK })])]], A);
+  await flow("가업 2인", [["f1", fb("2021-03-01", [fbStock("s", 30 * EOK)])], ["f2", fb("2021-04-01", [fbStock("t", 20 * EOK)])]], (g: any) => (g.sourceCalculationId === "f1" ? A : B), { heirs: [A, B] });
+  await flow("가업 2024 100억", [["f24", fb("2024-03-01", [fbStock("s", 100 * EOK)], { familyBusinessYears: "12" })]], A);
+});
+it("비상속인 5년", async () => {
+  await flow("손자 2020(5년 밖)", [["g1", form("grandparent", "2020-03-01", 5 * EOK, { isGenerationSkip: true })]], G, { heirs: [A, G] });
+  await flow("손자 2022(5년 안)", [["g2", form("grandparent", "2022-03-01", 5 * EOK, { isGenerationSkip: true })]], G, { heirs: [A, G] });
+  await flow("손자 2회 2018·2022", [["g3", form("grandparent", "2018-03-01", 5 * EOK, { isGenerationSkip: true })]], G, { heirs: [A, G] });
+  await flow("사위 창업(특례) 2010", [["gs", su("2010-03-01", 10 * EOK)]], DIL, { heirs: [A, DIL] });
+});
+void C; void W; void inh;

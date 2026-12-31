@@ -1,0 +1,12 @@
+import { it } from "vitest";
+import { render } from "@testing-library/react";
+import { ShortTermReinheritSection } from "@/components/calc/inheritance/ShortTermReinheritSection";
+import { INITIAL_FORM } from "@/components/calc/inheritance/shared";
+import { deriveShortTermReinheritBand, getShortTermReinheritRate } from "@/lib/tax-engine/credits/short-term-reinheritance";
+import { isWithin13Cutoff } from "@/lib/tax-engine/inheritance-gift-common";
+it("band NaN", () => {
+  for (const d of ["2021-00-07", "2021-06-00", "2021-02-30"]) { const b = deriveShortTermReinheritBand(d, "2025-03-10"); console.log(d, "band", b, "rate", getShortTermReinheritRate(b)); }
+  const { container } = render(<ShortTermReinheritSection form={{ ...INITIAL_FORM, deathDate: "2025-03-10", shortTermReinheritPriorDeathDate: "2021-00-07" } as any} set={() => {}} />);
+  console.log("화면:", container.textContent?.match(/경과 구간 [^피]{0,60}/g));
+  for (const d of ["2013-00-07", "2013-01-07", "2013-06-00", "2016-00-01"]) console.log("§13", d, isWithin13Cutoff({ giftDate: d, isHeir: true, giftAmount: 1, giftTaxPaid: 0 } as any, "2025-03-10"));
+});

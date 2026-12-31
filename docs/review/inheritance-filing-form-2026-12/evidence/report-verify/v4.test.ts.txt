@@ -1,0 +1,25 @@
+/** cells-03(나) — 특례 증여세액 + 영리법인 유증 면제의 합이 ㉕를 넘는지 */
+import { describe, it, vi } from "vitest";
+import { NextRequest } from "next/server";
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(false) }));
+import { POST } from "@/app/api/calc/inheritance/route";
+import { buildFilingForm9Data } from "@/lib/calc/filing-form-9-data";
+import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
+const heirs = [
+  { id: "s", relation: "spouse", name: "배", birthDate: "1950-05-05" }, { id: "c", relation: "child", name: "자", birthDate: "1975-02-02" },
+  { id: "co", relation: "corporate", name: "법인", businessRegistrationNumber: "211-81-00001", isForProfit: true },
+];
+describe("V4", () => {
+  it("격자", async () => {
+    for (const [co, c, g] of [[3e8, 1e8, 9e8], [3e8, 2e8, 1.2e9], [2e8, 1e8, 1e9], [4e8, 5e7, 1.5e9]]) {
+      const tax = Math.max(0, (g - 5e8)) * 0.1;
+      const gifts = [{ id: "g", giftDate: "2022-03-01", doneeId: "c", isHeir: true, beneficiaryType: "heir", giftAmount: g, giftTaxPaid: tax, giftTaxBase: g - 5e8, donorRelation: "lineal_ascendant_adult", specialTreatmentType: "startup" }];
+      const b = { decedentType: "resident", deathDate: "2026-03-05", estateItems: [{ id: "a", category: "real_estate_land", name: "토지1", marketValue: co, heirAllocations: [{ heirId: "co", amount: co }] }, { id: "b", category: "real_estate_land", name: "토지2", marketValue: c, heirAllocations: [{ heirId: "c", amount: c }] }], funeralExpense: 0, funeralIncludesBongan: false, debts: 0, preGiftsWithin10Years: gifts, heirs, deductionInput: { heirs }, creditInput: { isFiledOnTime: true, priorGifts: gifts } };
+      const v8 = validateInheritanceTaxInput(b as never);
+      const res = await POST(new NextRequest("http://localhost/api/calc/inheritance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) }));
+      const j = await res.json(); if (res.status !== 200) { console.log("V4", res.status, JSON.stringify(j).slice(0, 200)); continue; }
+      const v = buildFilingForm9Data(j.result, heirs as never, b.deathDate).values;
+      console.log("V4 법인", co, "자녀", c, "특례", g, "세", tax, "⑧", v8, ["⑱", "⑲", "㉑", "㉕", "㉘", "㉛", "㉞", "㉟", "㊲"].map((k) => k + v[k]).join(" "), v["㉘"] > v["㉕"] ? "초과" : "");
+    }
+  });
+});

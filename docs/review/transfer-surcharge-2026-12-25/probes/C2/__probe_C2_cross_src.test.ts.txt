@@ -1,0 +1,62 @@
+import fs from "node:fs";
+import { it, vi, beforeEach, afterEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>();
+  return { ...actual, preloadTaxRates: vi.fn() };
+});
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(true),
+}));
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { createDefaultTransferFormData } from "@/lib/stores/calc-wizard-store";
+import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
+import type { HouseEntry } from "@/lib/stores/calc-wizard-asset-nbl";
+import type { MultiTransferFormData } from "@/lib/stores/multi-transfer-tax-store";
+import { runMulti } from "./calc/_helpers/single-multi-route-parity";
+import { validateMultiSettings, notReadyPropertiesMessage } from "@/lib/calc/multi-transfer-tax-validate";
+import { POST as CROSS } from "@/app/api/calc/cross-104-5/route";
+import { NextRequest } from "next/server";
+import { extractRealEstateSide } from "@/lib/calc/cross-104-5-adapter";
+import { collectMultiRosterIssues } from "@/lib/calc/multi-roster-parity";
+const F = "<scratchpad>/c2_cross_src.txt";
+const GANGNAM = "1168010100";
+const row = (id: string, acq: string, over: Partial<HouseEntry> = {}): HouseEntry => ({
+  id, region: "capital", regionCode: GANGNAM, acquisitionDate: acq, officialPrice: "900000000", isInherited: false, isLongTermRental: false,
+  isApartment: true, isOfficetel: false, isUnsoldHousing: false, addressJibun: `주소 ${id}`, ...over }) as HouseEntry;
+function mk(id: string, acq: string, td: string, sale: string, cost: string, houses: HouseEntry[], over: Partial<TransferFormData> = {}, asset: Record<string, unknown> = {}): TransferFormData {
+  const f = createDefaultTransferFormData();
+  Object.assign(f, { transferDate: td, isOneHousehold: true, contractTotalPrice: sale, householdNoPresaleRightsConfirmed: true,
+    householdNoOtherHousesConfirmed: houses.length === 0, residencePeriodMonths: "0", houses, householdHousingCount: String(houses.length + 1),
+    isRegulatedArea: true, wasRegulatedAtAcquisition: false, ...over });
+  Object.assign(f.assets[0], { assetKind: "housing", acquisitionCause: "purchase", acquisitionDate: acq, actualSalePrice: sale,
+    fixedAcquisitionPrice: cost, addressJibun: `주소 ${id}`, regionCode: GANGNAM, residenceInputMode: "direct", residencePeriods: [], residencePeriodMonthsAsset: "0", surchargeReliefHouse: "no", ...asset });
+  return f;
+}
+beforeEach(() => { vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+afterEach(() => vi.unstubAllGlobals());
+const settings = (forms: TransferFormData[]) => ({ taxYear: Number(forms[0].transferDate.slice(0, 4)), annualBasicDeductionUsed: "0", basicDeductionAllocation: "EARLIEST_TRANSFER",
+  properties: forms.map((form, i) => ({ propertyId: `p${i + 1}`, propertyLabel: `자산${i + 1}`, form, completionPercent: 100 })) }) as unknown as MultiTransferFormData;
+async function show(label: string, forms: TransferFormData[]) {
+  const s = settings(forms);
+  const m = await runMulti(forms);
+  const d = (m.json.data ?? {}) as Record<string, unknown>;
+  fs.appendFileSync(F, JSON.stringify({ label, validate: validateMultiSettings(s), notReady: notReadyPropertiesMessage(s.properties)?.slice(0, 200), issues: collectMultiRosterIssues(s.properties).map((i) => [i.kind, i.propertyId, i.blocking]),
+    status: m.status, err: m.status === 200 ? undefined : m.json, total: m.totalTax, calc: d.calculatedTax, g: d.calculatedTaxByGroups, gen: d.calculatedTaxByGeneral, method: d.comparedTaxApplied, bd: d.basicDeduction,
+    props: m.props.map((p) => [p.propertyId, p.isExempt, p.rateGroup, p.income ?? p.transferIncome, p.allocatedBasicDeduction ?? p.basicDeduction, p.taxBaseShare, p.appliedRate, p.surchargeRate, p.surchargeType]), warnings: (d.warnings as string[] | undefined)?.map((w) => w.slice(0, 200)) }) + "\n");
+}
+const rB = row("B", "2015-01-01"), rC = row("C", "2016-01-01"), rD = row("D", "2017-01-01");
+it("cross 재료", async () => {
+  fs.writeFileSync(F, "");
+  const forms = [mk("A", "2014-01-01", "2026-06-10", "1000000000", "500000000", [rB, rC, rD], {}, { surchargeReliefHouse: "yes" })];
+  await show("src", forms);
+  const m = await runMulti(forms);
+  const re = m.json.data as Record<string, unknown>;
+  const side = extractRealEstateSide(re);
+  if (!side.ok) throw new Error("recalc");
+  const other = { taxBase: 300000000, clause1TaxBase: 300000000, clause1Tax: 94060000, nblClauseTaxBase: 0, nblClauseTax: 0, clause2Tax: 94060000 };
+  const res = await CROSS(new NextRequest("http://l/api/calc/cross-104-5", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ taxYear: 2026, realEstate: side.side, otherAsset: other }) }));
+  const json = await res.json();
+  fs.writeFileSync("<scratchpad>/c2_cross.json", JSON.stringify({ status: res.status, cross: json.data, re }));
+});

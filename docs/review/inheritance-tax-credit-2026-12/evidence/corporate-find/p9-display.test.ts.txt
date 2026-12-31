@@ -1,0 +1,40 @@
+import { it } from "vitest";
+import { GAP, corp, land, input, run, cgift, won, SH4 } from "./h";
+import { buildFilingForm9Data } from "@/lib/calc/filing-form-9-data";
+import { buildSummaryTable } from "@/lib/calc/heir-allocation-summary";
+import type { Heir } from "@/lib/tax-engine/types/inheritance-gift.types";
+function form(tag: string, i: ReturnType<typeof input>) {
+  const r = run(i); const f = buildFilingForm9Data(r, i.heirs, i.deathDate); const v = f.values;
+  const n = (k: string) => v[k] ?? 0;
+  console.log(`\n## ${tag}`, ["㉓", "㉔", "㉕", "㉗", "㉘", "㉙", "㉚", "㉛", "㉜", "㉝", "㉞", "㉟", "㊱", "㊲", "㊴", "㊶"].map((k) => `${k}${won(n(k))}`).join(" "), "유증가액", won(f.corporateBequestValue));
+  console.log("  ㉕−㉘=결정?", n("㉕") - n("㉘"), r.finalTax, "㊲식", n("㉕") - n("㉗") - n("㉘") + n("㊱") === n("㊲"));
+  const s = buildSummaryTable(r, i.heirs);
+  for (const row of s.rows.filter((x) => /10|11|12|13|14|15/.test(x.rowId))) console.log("  ", row.rowId, "계", won(row.total), JSON.stringify(row.perHeir));
+}
+const D = "2026-06-01";
+const E = [land("e1", 2e9, [{ heirId: "gap", amount: 2e9 }]), land("e2", 1e9, [{ heirId: "c1", amount: 1e9 }])];
+it("신고서·배부표 정합", () => {
+  form("유증+증여 같은 법인", input(D, [GAP, corp("c1", SH4)], E, [cgift("c1", "2023-01-01", 5e8, 9e7)]));
+  form("유증 c1 + 증여 c2·c2", input(D, [GAP, corp("c1", SH4), corp("c2", SH4)], E, [cgift("c2", "2023-01-01", 3e8, 5e7), cgift("c2", "2024-01-01", 4e8, 1e8)]));
+  const i = input(D, [GAP, corp("c2", [])], [land("e1", 2e9, [{ heirId: "gap", amount: 2e9 }])], [cgift("c2", "2023-01-01", 5e8, 9e7)]);
+  form("§30 큰 공제", { ...i, creditInput: { ...i.creditInput, shortTermReinheritPriorDeathDate: "2025-12-01", shortTermReinheritTaxPaid: 9e8, shortTermReinheritAssets: [{ name: "토지", priorValue: 1e9 }], shortTermReinheritPriorEstateValue: 1e9 } } as never);
+});
+it("과세가액 5억 경계 · 시기", () => {
+  // 상속재산 2.05억(장례비 500만) + 증여 3억 = 과세가액 5억
+  for (const [d, base] of [["2015-12-31", 205_000_000], ["2016-01-01", 205_000_000], ["2016-01-01", 205_000_001]] as const) {
+    const leg: Heir = { id: "lg", relation: "legatee", name: "수유자", birthDate: "1970-01-01", legateeKinship: "none" };
+    const y = Number(d.slice(0, 4)) - 2;
+    const r = run(input(d, [GAP, leg, corp("c1", [])], [land("e", base, [{ heirId: "lg", amount: base }])], [cgift("c1", `${y}-01-02`, 3e8, 5e7)]));
+    console.log(d, base, "과세가액", won(r.taxableEstateValue), "과표", won(r.taxBase), "산출", won(r.computedTax), "영리 §28", won(r.corporateExemption?.priorGiftCreditAmount), "결정", won(r.finalTax));
+  }
+});
+it("5년 경계·만료", () => {
+  for (const gd of ["2021-05-31", "2021-06-01", "2021-06-02"]) {
+    const r = run(input(D, [GAP, corp("c1", [])], [land("e1", 2e9, [{ heirId: "gap", amount: 2e9 }])], [cgift("c1", gd, 5e8, 9e7)]));
+    console.log(gd, "과세가액", won(r.taxableEstateValue), "영리 §28", won(r.corporateExemption?.priorGiftCreditAmount));
+  }
+});
+it("영리법인만 수유자(상속인 0명)", () => {
+  const r = run(input(D, [corp("c1", SH4)], [land("e2", 1e9, [{ heirId: "c1", amount: 1e9 }])]));
+  console.log("상속인 없음: 산출", won(r.computedTax), "면제", won(r.corporateExemption?.amount), "결정", won(r.finalTax));
+});

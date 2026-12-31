@@ -1,0 +1,6 @@
+import json,sys,os
+S='<scratchpad>/t1';WT='.claude/worktrees/wf_cf7d701b-9af-15'
+m={x['id']:x for x in json.load(open(S+'/mutants.json'))}
+for i in sys.argv[1:]:
+    x=m[i]; p=WT+'/'+x['file']; s=open(p).read(); assert s.count(x['find'])==1,(i,s.count(x['find'])); open(p,'w').write(s.replace(x['find'],x['replace']))
+print('applied',len(sys.argv)-1)

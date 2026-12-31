@@ -1,0 +1,26 @@
+import { it, vi, beforeEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => ({ ...(await o<typeof import("@/lib/db/tax-rates")>()), preloadTaxRates: vi.fn() }));
+import { writeFileSync } from "node:fs";
+import { preloadTaxRates } from "@/lib/db/tax-rates";
+import { form, menu, calc, mb, cb, type J } from "./__probe_E3_lib";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockResolvedValue(new Map()); });
+it("short+crisis", async () => {
+  const out: string[] = [];
+  const run = async (name: string, n: number, td: string, asset: J = {}, tw?: (t: J) => void) => {
+    const f = form(n, td, asset); const m = await menu(f); const c = await calc(f, tw);
+    out.push(`${name} ¦ ${n + 1}주택 ${asset.acquisitionDate}~${td} ¦ 메뉴 ${mb(m)} ¦ 계산기 ${cb(c)}`);
+  };
+  // 이익 큰(4.9억)·작은(차익) 두 규모에서 단기 max
+  const small = (t: J) => { t.contractTotalPrice = "520000000"; if (t.assets[0].actualSalePrice) t.assets[0].actualSalePrice = "520000000"; };
+  for (const n of [1, 2]) for (const [acq, td] of [
+    ["2018-07-01", "2019-06-30"], ["2018-07-01", "2019-07-01"], ["2018-07-01", "2020-06-30"], ["2018-07-01", "2020-07-01"],
+    ["2020-06-01", "2021-05-31"], ["2020-06-02", "2021-06-01"], ["2020-06-01", "2021-06-01"], ["2019-06-02", "2021-06-01"], ["2019-06-01", "2021-06-01"],
+    ["2025-07-01", "2026-06-30"], ["2025-07-01", "2026-07-01"], ["2024-07-01", "2026-06-30"], ["2024-07-01", "2026-07-01"],
+    ["2026-02-01", "2027-01-31"], ["2025-02-01", "2027-01-31"], ["2025-01-31", "2027-01-31"]] as [string, string][]) {
+    await run("단기(차익4.9억)", n, td, { acquisitionDate: acq });
+    await run("단기(차익1천만)", n, td, { acquisitionDate: acq }, small);
+  }
+  for (const td of ["2020-02-01", "2023-06-01", "2026-06-01", "2027-06-01"]) for (const acq of ["2009-03-15", "2009-03-16", "2012-12-31", "2013-01-01"]) await run("위기취득", 2, td, { acquisitionDate: acq });
+  for (const [td, acq] of [["2026-06-01", "2010-01-01"], ["2026-06-01", "2005-01-01"], ["2025-06-01", "2005-01-01"]]) await run("미등기", 2, td, { acquisitionDate: acq, isUnregistered: true }, (t) => { t.isUnregistered = true; t.assets[0].isUnregistered = true; });
+  writeFileSync(process.env.E3_OUT + "/short.txt", out.join("\n"));
+}, 60000);

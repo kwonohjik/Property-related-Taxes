@@ -1,0 +1,83 @@
+import { it, vi } from "vitest";
+vi.setConfig({ testTimeout: 180000 });
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { run, pick } from "./h";
+/** 구 산식: 산출세액(㉓+㉔) × (B1−B0)/B1 − 기납부(증여세액공제 ㉚) 의 rate */
+const law = (T1: number, B1: number, B0: number, paid: number, num: number) =>
+  Number((BigInt(T1) * BigInt(B1 - B0) / BigInt(B1) - BigInt(paid)) * BigInt(num) / 100n);
+const E8 = 1e8;
+it("A 과소신고 — 과세표준 비율 산식 대 현행 산식", async () => {
+  for (const [dd, num] of [["2003-05-10", 20], ["2005-05-10", 10], ["2007-01-01", 10], ["2010-05-10", 10], ["2014-05-10", 10], ["2015-06-30", 10], ["2015-07-01", 10]] as const)
+    for (const [e0, e1] of [[43 * E8, 45 * E8], [7 * E8, 20 * E8], [15 * E8, 45 * E8]] as const) {
+      const a = await run(dd, e0, "on_time");
+      const b = await run(dd, e1, "on_time", { isUnderReported: true, originalFiledTax: String(a.v["㊲"]) });
+      const T1 = b.v["㉓"] + (b.v["㉔"] ?? 0);
+      const exp = law(T1, b.v["㉑"], a.v["㉑"], 0, num);
+      console.log("A", dd, `신고 ${e0 / E8}억→결정 ${e1 / E8}억`, "당초신고세액", a.v["㊲"], "B0", a.v["㉑"], "| 구산식", exp, "| 앱㊴", b.v["㊴"], "차이", b.v["㊴"] - exp, pick(b));
+    }
+});
+it("B 과소신고 + 단기재상속공제 (2014)", async () => {
+  const cr = { creditInput: { shortTermReinheritYears: 1, shortTermReinheritTaxPaid: 300_000_000, shortTermReinheritAssetValue: 1_000_000_000, shortTermReinheritPriorEstateValue: 2_000_000_000, shortTermReinheritPriorTaxEquivalent: 0 } };
+  for (const dd of ["2014-05-10", "2016-05-10"]) {
+    const a = await run(dd, 15 * E8, "on_time", {}, cr);
+    const b = await run(dd, 25 * E8, "on_time", { isUnderReported: true, originalFiledTax: String(a.v["㊲"]) }, cr);
+    console.log("B", dd, "당초", a.v["㊲"], "B0", a.v["㉑"], "구산식", law(b.v["㉓"], b.v["㉑"], a.v["㉑"], 0, 10), "앱", b.v["㊴"], pick(b));
+  }
+});
+it("C 과소신고 + 증여세액공제(기납부) (2014)", async () => {
+  const pg = { preGiftsWithin10Years: [{ id: "g1", doneeId: "c", giftDate: "2010-05-10", giftAmount: 1_000_000_000, giftTaxBase: 970_000_000, giftTaxPaid: 231_000_000, isHeir: true, beneficiaryType: "heir", doneeRelation: "lineal_descendant" }] };
+  for (const dd of ["2014-05-10"]) {
+    const a = await run(dd, 10 * E8, "on_time", {}, pg);
+    const b = await run(dd, 20 * E8, "on_time", { isUnderReported: true, originalFiledTax: String(a.v["㊲"]) }, pg);
+    console.log("C", dd, "당초", pick(a));
+    console.log("C", dd, "결정", pick(b), "구산식(기납부 차감)", law(b.v["㉓"], b.v["㉑"], a.v["㉑"], b.v["㉚"], 10), "구산식(차감 전)", law(b.v["㉓"], b.v["㉑"], a.v["㉑"], 0, 10));
+  }
+});
+it("D 과소신고 부정행위 (2014) — 과세표준 비율 40/10", async () => {
+  const dd = "2014-05-10";
+  const a = await run(dd, 15 * E8, "on_time");
+  const mid = await run(dd, 20 * E8, "on_time");
+  const b = await run(dd, 25 * E8, "on_time", { isUnderReported: true, originalFiledTax: String(a.v["㊲"]), penaltyReason: "fraudulent" });
+  const T1 = b.v["㉓"], B1 = b.v["㉑"];
+  console.log("D 전액부정", "구산식", law(T1, B1, a.v["㉑"], 0, 40), "앱", b.v["㊴"], pick(b), mid.v["㉑"]);
+});
+it("E 기한후신고 — 미리 알고 × 시기", async () => {
+  for (const [dd, fd] of [["2006-08-10", "2007-02-20"], ["2009-05-10", "2009-12-15"], ["2010-05-10", "2010-12-10"], ["2010-12-10", "2011-07-20"], ["2010-12-10", "2011-09-20"], ["2010-12-10", "2011-12-20"], ["2011-05-10", "2011-12-20"], ["2011-05-10", "2012-01-10"], ["2013-03-05", "2013-10-20"], ["2013-03-05", "2013-12-20"]] as const)
+    for (const n of [false, true]) {
+      const x = await run(dd, 20 * E8, "late", { lateFilingDate: fd, priorAssessmentNotified: n });
+      console.log("E", dd, "기한", x.due, "신고", fd, "미리알고", n, "감면율", x.fp?.reductionRate, "gross", x.fp?.grossPenalty, "㊴", x.v["㊴"], "㊶", x.v["㊶"], x.warn);
+    }
+});
+it("F 2012~2014 기한후신고 — 납부하지 않음", async () => {
+  const x0 = await run("2013-03-05", 20 * E8, "late", { lateFilingDate: "2013-10-20" });
+  const x = await run("2013-03-05", 20 * E8, "late", { lateFilingDate: "2013-10-20", applyLatePaymentPenalty: true, unpaidTax: String(x0.v["㊲"]), paymentDeadline: "2013-09-30", actualPaymentDate: "2014-09-30" });
+  console.log("F", pick(x));
+  const y = await run("2014-07-05", 20 * E8, "late", { lateFilingDate: "2015-02-10", applyLatePaymentPenalty: true, unpaidTax: String(x0.v["㊲"]), paymentDeadline: "2015-01-31", actualPaymentDate: "2015-09-30" });
+  console.log("F 2015신고(납부요건 삭제 뒤)", pick(y));
+});
+it("G 6호 토글 — 결정·경정 시점", async () => {
+  for (const [dd, dl, pay] of [["2018-03-10", "2018-09-30", "2020-06-30"], ["2019-03-10", "2019-09-30", "2020-12-31"], ["2019-03-10", "2019-09-30", "2021-03-31"], ["2010-03-10", "2010-09-30", "2013-06-30"]] as const)
+    for (const t of [false, true]) {
+      const x = await run(dd, 20 * E8, "on_time", { applyLatePaymentPenalty: true, unpaidTax: "100000000", paymentDeadline: dl, actualPaymentDate: pay, paidOnTimeThenRevalued: t });
+      console.log("G", dd, dl, pay, "6호", t, "㊵", x.v["㊵"], "㊶", x.v["㊶"], JSON.stringify(x.lp), x.warn);
+    }
+  const z = await run("2010-03-10", 20 * E8, "on_time", { isUnderReported: true, originalFiledTax: "100000000", underReportExclusion: "corporate_adjustment", applyLatePaymentPenalty: true, unpaidTax: "100000000", paymentDeadline: "2010-09-30", actualPaymentDate: "2013-06-30" });
+  console.log("G 4호 2013납부", z.v["㊴"], z.v["㊵"]);
+});
+it("H 이자율 경계", async () => {
+  for (const [dd, dl, pay] of [["2018-06-10", "2018-12-31", "2019-03-31"], ["2021-06-10", "2021-12-31", "2022-03-31"], ["2018-02-10", "2018-08-31", "2019-02-12"], ["2018-02-10", "2018-08-31", "2019-02-13"], ["2021-02-10", "2021-08-31", "2022-02-15"], ["2021-02-10", "2021-08-31", "2022-02-16"], ["2018-02-10", "2018-08-31", "2022-06-30"]] as const) {
+    const x = await run(dd, 20 * E8, "on_time", { applyLatePaymentPenalty: true, unpaidTax: "1000000000", paymentDeadline: dl, actualPaymentDate: pay });
+    console.log("H", dl, pay, x.v["㊵"], x.lp?.elapsedDays, JSON.stringify(x.lp?.breakdown?.map((b: { effectiveFrom: string; days: number; amount: number }) => [b.effectiveFrom, b.days, b.amount])));
+  }
+});
+it("I 2004 전 미납세액 — 10% + 20% 한도", async () => {
+  for (const [dd, dl, pays] of [["1998-05-10", "1998-11-10", ["1998-12-10", "2001-11-10"]], ["2001-05-10", "2001-11-10", ["2001-12-10", "2002-05-10", "2003-11-13", "2006-11-10"]], ["2003-05-10", "2003-11-10", ["2003-12-10", "2005-12-10"]], ["2003-08-10", "2004-02-10", ["2004-03-10", "2006-11-10"]]] as const)
+    for (const pay of pays) {
+      const x = await run(dd, 20 * E8, "on_time", { applyLatePaymentPenalty: true, unpaidTax: "100000000", paymentDeadline: dl, actualPaymentDate: pay });
+      console.log("I", dd, "기한", x.due, dl, "납부", pay, "㊵", x.v["㊵"], "일수", x.lp?.elapsedDays, x.warn);
+    }
+});
