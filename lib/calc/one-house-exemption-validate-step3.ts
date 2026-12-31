@@ -20,6 +20,7 @@ import { demolishedFieldIssues } from "./one-house-demolished";
 import { nonHousingUseFieldIssues } from "./one-house-non-housing-use";
 import { usageChangedFieldIssues } from "./one-house-usage-changed";
 import { validateUsageConversion } from "./transfer-tax-validate-usage-conversion";
+import { judgmentUsageConversionStart } from "./one-house-judgment-section-scope";
 // ⑤·⑧ 공용 노출 술어 — 계산기와 **같은 것**을 쓴다(두 벌이 되면 한쪽만 개정 반영된다).
 import { collectResidenceIntervalErrors } from "./residence-interval-validate";
 import { directResidenceMonthsOverflowError } from "./residence-interval-validate";
@@ -175,9 +176,12 @@ export function validateStep3(form: OneHouseJudgmentFormData, menu: JudgmentMenu
   ) {
     // 의제취득일 전 취득(매매·상속·증여)은 상한을 1985-01-01부터 — 구간 입력의 자르기와 같은 leaf(계획서 pre-deemed-inherit-gift-residence Q-3)
     const cap = preDeemedResidenceCapStart(primary.acquisitionDate ?? "", primary);
+    const conversionStart = judgmentUsageConversionStart(form);
+    const converted = !!conversionStart && conversionStart > cap.start;
     const overflow = directResidenceMonthsOverflowError({
       months: deriveResidencePeriodMonths(primary, form.transferDate, form.residencePeriodMonths),
-      acquisitionDate: cap.start,
+      acquisitionDate: converted ? conversionStart : cap.start,
+      startKind: converted ? "usage_conversion" : undefined,
       transferDate: form.transferDate,
       field: "residencePeriodMonthsAsset",
       giftPriorHint: giftPriorResidenceAsked(primary),
