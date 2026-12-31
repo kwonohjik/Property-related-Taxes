@@ -287,6 +287,28 @@ it.each([
   }
 });
 
+/** 한 주택을 지분 카드 두 장으로 적어도 §104⑤의 「둘 이상의 자산」이 아니다 — 동률 규칙이 중과를 빼 산출세액이 236,682,000원이 됐다. */
+it("중과 주택을 지분 카드로 나눠 적어도 한 장과 같다", async () => {
+  const other = { ...createHouseEntry("h0"), acquisitionOrigin: "general", acquisitionDate: "2013-04-01", officialPrice: "800000000", region: "capital", regionCode: "1168010600" };
+  const over = { householdHousingCount: "2", isRegulatedArea: true, houses: [other] };
+  const house = (extra: J) =>
+    bought(1_629_000_000, 977_400_000, { assetKind: "housing", addressJibun: "서울특별시 강남구 역삼동 31", regionCode: "1168010600", acquisitionDate: "1999-03-01", reductions: [PROVISO], ...extra });
+  const share = (n: string, sale: string) => house({ ownershipNumerator: n, ownershipDenominator: "100", actualSalePrice: sale });
+  const whole = await file([house({})], over);
+  const shares = await file([share("60", "977400000"), share("40", "651600000")], { ...over, assetSplitMode: "fractional", contractTotalPrice: "1629000000" });
+  for (const r of [whole, shares]) expect([r.calculatedTax, r.totalTax]).toEqual([366_502_000, 73_300_400]);
+});
+
+/** 국세에 낼 세액이 남는 동률(같은 기준선)에서는 지방을 가르지 않는다 — 국세의 감면액을 지방의 다른 쪽에서 빼 지방소득세가 0원이 됐다. */
+it("국세 결정세액이 남으면 지방소득세는 그 10%다", async () => {
+  const r = await file([
+    bought(7_626_201, 4_315_060, { reductions: [] }),
+    bought(34_394_433, 24_717_153, { reductions: [], addressJibun: "강원 원주시 4-4" }),
+    inheritedNbl(3_679_965, 1_132_335, INHERITED),
+  ]);
+  expect([r.determinedTax, r.localIncomeTax]).toEqual([457_858, 45_785]);
+});
+
 describe("truncatedFullCoverageWon", () => {
   const won = (numerators: number[], raws: number[], capped: number[] = raws) =>
     truncatedFullCoverageWon({

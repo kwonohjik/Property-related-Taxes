@@ -357,8 +357,9 @@ export function computeAggregateOnce(
   // 지방 기준 산출세액(국세 눈금) — 지방세법 §103의3⑥. 호 버킷 · 1호와 2호의 비교 · 감면 뒤 재선택까지 지방 세액으로 따로 한다.
   const lb = computeGroupsAndComparison(assetRecords, taxableAfterReduction, allocatedBasic, rates, partBasic, "local", longResidenceBasic, partExcess);
   const section114_2Penalties = assetRecords.map((r) => (r.result.isExempt ? 0 : r.result.penaltyTax ?? 0));
-  /** 국세가 `side` · 산출 `tax` · 감면 `reduction`일 때의 지방 1호 · 2호 선택과 지방소득세 */
-  const localFor = (side: "groups" | "general" | "none", tax: number, reduction: number) => {
+  /** 국세가 `side` · 산출 `tax` · 감면 `reduced`일 때의 지방 1호 · 2호 선택과 지방소득세 */
+  const localFor = (side: "groups" | "general" | "none", tax: number, reduced: { reductionAmount: number; floorResidueWon: number }) => {
+    const reduction = reduced.reductionAmount;
     const taxOf = (basis: number) =>
       resolveLocalIncomeTax({ localBasisTax: basis, determinedTax: Math.max(0, tax - reduction), reductionAmount: reduction, section114_2Penalties });
     const choice = choose104_5AfterReduction({
@@ -368,7 +369,8 @@ export function computeAggregateOnce(
       calculatedTax: lb.calculatedTax,
       comparedTaxApplied: lb.comparedTaxApplied,
       // 지방도 감면 후 동률이면 지방소득세가 적은 쪽이다. 세액까지 같으면 국세와 같은 쪽(0.5는 2차 기준) — 다르면 있지도 않은 「10%와 다름」이 남는다.
-      tieBurdenOf: (s) => taxOf(s === "groups" ? lb.calculatedTaxByGroups : lb.calculatedTaxByGeneral).localIncomeTax + (s === side ? 0 : 0.5),
+      // 국세에 낼 세액이 남으면 가르지 않는다 — 국세의 감면액을 지방의 다른 쪽 산출세액에서 빼게 되어 지방소득세가 사라진다.
+      tieBurdenOf: tax - reduction - reduced.floorResidueWon > 0 ? undefined : (s) => taxOf(s === "groups" ? lb.calculatedTaxByGroups : lb.calculatedTaxByGeneral).localIncomeTax + (s === side ? 0 : 0.5),
       perClause: {
         clauseTaxes: lb.clauseTaxes, assetClauseKeys: lb.assetClauseKeys, assetPartClauseKeys: lb.assetPartClauseKeys,
         assetPartBasic: lb.assetPartBasic, assetPartIncome: lb.assetPartIncome, allocatedBasic: general.allocatedBasic, longResidenceExcess: longResidenceBasic,
@@ -386,7 +388,7 @@ export function computeAggregateOnce(
       tieBurdenOf: (side, tax, reductions) =>
         computeAggregateTaxCreditRuralSurtax(assetRecords, allocateAggregateReductions(assetRecords, reductions.reductionBreakdown), []).surtax +
         (hasIncomeDeduction ? applyRate(Math.max(0, beforeTax - tax), 0.2) : 0) +
-        localFor(side, tax, reductions.reductionAmount).local.localIncomeTax,
+        localFor(side, tax, reductions).local.localIncomeTax,
       calculatedTaxByGroups,
       calculatedTaxByGeneral,
       calculatedTax: calculatedTaxBeforeReduction,
@@ -490,7 +492,7 @@ export function computeAggregateOnce(
   // §114조의2 건물 가산세분은 §103의9②(감정·환산취득가액의 1천분의 5)로 **자산별로 따로** 절사해 더한다
   // (단건 엔진 finalize와 같은 `localIncomeTaxOf`). 합친 뒤 10%를 자르면 끝수가 합쳐져 1원 어긋난다.
   // 신고불성실·납부지연 가산세(국세기본법 §47의2~5)는 §103의2 3호 열거에 없어 대상이 아니다.
-  const { choice: localChoice, local, savedByTie } = localFor(comparedTaxApplied, calculatedTax, reductionAmount);
+  const { choice: localChoice, local, savedByTie } = localFor(comparedTaxApplied, calculatedTax, { reductionAmount, floorResidueWon });
   if (savedByTie && !decidedByTieBurden) warnings.push(TOTAL_BURDEN_TIE_NOTICE);
   const localIncomeTax = local.localIncomeTax;
   if (local.detail) {

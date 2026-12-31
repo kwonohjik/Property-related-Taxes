@@ -501,9 +501,14 @@ export function choose104_5AfterReduction(args: {
   if (!isSec104_5ReductionParenthesisInForceForTaxYear(args.base.taxYear)) return keepPre;
   // 호가 하나여도 전액 감면이면 두 경로가 감면 후 같다 — 그때는 동률 규칙만 적용한다(자산 1건의 단건 계산과 같게).
   const tieOnly = args.perClause.clauseTaxes.size <= 1;
-  // 자산 하나뿐이고 파트도 없으면 §104⑤(둘 이상의 자산)가 아니다 — 단건처럼 비교하지 않는다(중과 주택 1채의 중과가 동률 규칙으로 빠지지 않는다).
-  const oneAsset = args.base.assetRecords.length === 1 && Object.keys(args.perClause.assetPartClauseKeys?.[0] ?? {}).length === 0;
-  if (tieOnly && (!args.tieBurdenOf || oneAsset)) return keepPre;
+  // 자산 하나(같은 물건의 지분 카드 여럿 포함)뿐이고 파트도 없으면 §104⑤(둘 이상의 자산)의 동률 규칙을 적용하지 않는다 —
+  // 중과 주택 1채의 중과가 빠지거나 카드를 나눠 적었다고 세액이 달라지면 안 된다.
+  const { assetRecords } = args.base;
+  const oneAsset =
+    (assetRecords.length === 1 || assetRecords.every((r) => r.item.soleSplitAcquisition === true)) &&
+    (args.perClause.assetPartClauseKeys ?? []).every((keys) => Object.keys(keys).length === 0);
+  const tieBurdenOf = oneAsset ? undefined : args.tieBurdenOf;
+  if (tieOnly && !tieBurdenOf) return keepPre;
   // 전액 감면의 절사 잔액은 비교에서 뺀다 — 정확히는 같은 두 경로를 잔액이 고르면 안 된다.
   const sideOf = (calculatedTax: number, perClause?: PerClauseContext) => {
     const r = aggregateReductions({ ...args.base, calculatedTax, perClause, steps: [], warnings: [] });
@@ -514,10 +519,10 @@ export function choose104_5AfterReduction(args: {
   // 감면 후 세액이 같으면 어느 쪽도 「더 큰 경우」가 아니다 — 부담이 작은 쪽, 그것도 같으면 감면 전 큰 쪽(transfer-tax-104-5-after-reduction.ts).
   // 부담에 결정세액은 넣지 않는다 — 비교에서 뺀 절사 잔액 1원이 다시 선택을 가르게 된다.
   let burdens: { groups: number; general: number } | undefined;
-  if (args.tieBurdenOf && groups.net === general.net && args.calculatedTaxByGroups !== args.calculatedTaxByGeneral) {
+  if (tieBurdenOf && groups.net === general.net && args.calculatedTaxByGroups !== args.calculatedTaxByGeneral) {
     burdens = {
-      groups: args.tieBurdenOf("groups", args.calculatedTaxByGroups, groups.reductions),
-      general: args.tieBurdenOf("general", args.calculatedTaxByGeneral, general.reductions),
+      groups: tieBurdenOf("groups", args.calculatedTaxByGroups, groups.reductions),
+      general: tieBurdenOf("general", args.calculatedTaxByGeneral, general.reductions),
     };
   }
   const toGeneral = pre.comparedTaxApplied !== "general" && ((!tieOnly && general.net > groups.net) || (!!burdens && burdens.general < burdens.groups));
