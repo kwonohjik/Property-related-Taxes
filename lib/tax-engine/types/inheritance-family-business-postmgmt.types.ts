@@ -197,6 +197,8 @@ export interface PostMgmtViolationDetail {
   addback?: number;
   /** 이자상당액 일수 — 부과한 행만 (부표 6 ㉙) */
   interestDays?: number;
+  /** 2017.1.1. 전 사유 — 이자상당액 규정이 없다 */
+  interestNotApplicable?: true;
   /** 행 안내 */
   note?: string;
 }
