@@ -79,6 +79,8 @@ export const baseSplitAcquisitionShape = {
    * 클라이언트가 `isSeparateAcquisition()`(lib/calc/transfer-tax-split-acq-mode.ts)으로 파생해 전송.
    */
   isSeparateAcquisition: z.boolean().optional(),
+  /** 사용자가 토지 취득일을 따로 넣었고 건물 취득일과 같은 날이다 — 헐고 다시 지은 주택의 나중 취득 토지 판정만 읽는다. */
+  landSameDayDeclared: z.boolean().optional(),
   /**
    * 공유지분율 (0<r≤1) — 필요경비 개산공제(§163⑥) base 축소 전용. ⑫ 침묵 stripping 방지.
    * 기준시가는 물건 전체 값을 유지하고 개산공제만 「지분 기준시가 × 3%」가 된다.

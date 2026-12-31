@@ -1630,6 +1630,8 @@ export interface TransferTaxInput {
    * 폼 전용 플래그(`hasSeperateLandAcquisitionDate`·`isMixedUseHouse`)가 필요해 엔진은 재판정할 수 없다.
    */
   isSeparateAcquisition?: boolean;
+  /** 사용자가 토지 취득일을 따로 넣었고 건물 취득일과 같은 날이다(`isSeparateAcquisition`은 false) — 헐고 다시 지은 주택의 나중 취득 토지 판정만 읽는다. */
+  landSameDayDeclared?: boolean;
   /**
    * 공유지분율 (0 < r ≤ 1, 기본 1) — **필요경비 개산공제(소득령 §163⑥) base 축소 전용**.
    *

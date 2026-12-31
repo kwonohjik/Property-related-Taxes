@@ -65,6 +65,7 @@ import {
 import { reducibleIncomeOf, bucketsOfRecord } from "./transfer-tax-aggregate-reduction-step";
 import { buildPropertyBreakdowns } from "./transfer-tax-aggregate-property-breakdown";
 import { lossOffsetRateBasisNotice } from "./transfer-tax-aggregate-loss-key-notice";
+import { withFilingReductionChoice } from "./transfer-reduction-choice";
 import { netLossOnReducibleUnit, reducibleAfterLossOf, reducibleShiftOf } from "./transfer-tax-aggregate-reducible-loss-share";
 
 import type { TaxRatesMap } from "@/lib/db/tax-rates";
@@ -72,6 +73,7 @@ import type { RatesByTransferDate } from "./transfer-tax-item-rates";
 // transfer-tax-penalty 직접 호출 없음 — 자산별 가산세는 단건 엔진이 처리, aggregate는 합산만 수행.
 
 import type {
+  TransferTaxItemInput,
   AggregateTransferInput,
   AggregateTransferResult,
 } from "./types/transfer-aggregate.types";
@@ -112,6 +114,8 @@ export function computeAggregateOnce(
   ratesByTransferDate: RatesByTransferDate | undefined,
   /** 차손 통산 고지의 내부 재계산만 준다 — 자산 행 순서대로 통산 키를 바꿔 신고 전체를 다시 계산한다. */
   lossKeys?: readonly Pick<AssetRecord, "lossOffsetRateKey" | "lossParts">[],
+  /** 감면을 고르기 전 카드 — 통산 순서를 바꾼 재계산은 §127⑦ 선택도 다시 한다(그 순서를 읽는 납세자가 고를 감면). */
+  beforeReductionChoice: readonly TransferTaxItemInput[] = input.properties,
 ): AggregateTransferResult {
   const warnings: string[] = [];
   const steps: CalculationStep[] = [];
@@ -570,7 +574,12 @@ export function computeAggregateOnce(
     : lossOffsetRateBasisNotice(assetRecords, assetApplied, { incomeAfterOffset, partIncomeAfterOffset }, input.crossLossOffsetExternal,
         comparedTaxApplied === "general"
           ? (alternative) => {
-              const alt = computeAggregateOnce(input, rates, carryoverOverrides, ratesByTransferDate, alternative);
+              const { result: alt } = withFilingReductionChoice(
+                beforeReductionChoice,
+                (cards) => computeAggregateOnce({ ...input, properties: [...cards] }, rates, carryoverOverrides, ratesByTransferDate, alternative),
+                (r) => r.determinedTax + r.localIncomeTax + r.ruralSurtax,
+                (r) => r.properties.map((p) => p.reductionType),
+              );
               return alt.calculatedTax !== calculatedTax || alt.determinedTax !== determinedTaxBeforePenalty || alt.totalTax !== totalTax;
             }
           : undefined);

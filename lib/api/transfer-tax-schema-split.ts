@@ -90,6 +90,8 @@ export const splitAcquisitionShape = {
   buildingAcqMode: z.enum(["actual", "estimated", "appraisal", "salesCase"]).optional(),
   /** 별개 취득 — 취득가액 축 **파트별 완결** 게이트. ④가 `isSeparateAcquisition()`으로 파생한다. */
   isSeparateAcquisition: z.boolean().optional(),
+  /** 사용자가 토지 취득일을 따로 넣었고 건물 취득일과 같은 날이다 — 헐고 다시 지은 주택의 나중 취득 토지 판정만 읽는다. */
+  landSameDayDeclared: z.boolean().optional(),
 
   // ─── 파트별 금액 ──────────────────────────────────────────────────
   landAcquisitionPrice: z.number().int().nonnegative().optional(),

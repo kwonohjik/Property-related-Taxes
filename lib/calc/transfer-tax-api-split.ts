@@ -268,6 +268,10 @@ export function buildSplitPayload(
     ...(isSplitActive
       ? { landAcqMode, buildingAcqMode, saleSplitMode, isSeparateAcquisition: separateAcquisition }
       : {}),
+    // 「토지 취득일이 다름」을 켜고 건물 취득일과 같은 날을 직접 넣었다 — fallback으로 같은 날이 실리는 경우와 구분한다(헐고 다시 지은 주택의 나중 취득 토지).
+    ...(isSplitActive && primary.hasSeperateLandAcquisitionDate && !!primary.landAcquisitionDate && primary.landAcquisitionDate === primary.acquisitionDate
+      ? { landSameDayDeclared: true }
+      : {}),
     // 건물분 취득시 기준시가(§99①1호 나목) — **별개 취득** 또는 **주택 비-별개 + 소유자 분리**에서만 전송한다.
     // · 별개 취득(자산 종류 무관, 2026-07-30): §163⑥2호가목은 "라목의 주택 **취득당시**의 라목 가액"을 요구하는데,
     //   토지를 먼저 취득하고 건물을 나중에 취득했다면 토지 취득 당시엔 주택이 없어 라목 결합 공시가 존재하지

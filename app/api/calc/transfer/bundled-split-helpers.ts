@@ -255,6 +255,7 @@ export function buildCompanionEngineInputs(
     landAcqMode: c.landAcqMode,
     buildingAcqMode: c.buildingAcqMode,
     isSeparateAcquisition: c.isSeparateAcquisition,
+    landSameDayDeclared: c.landSameDayDeclared,
     landAcquisitionPrice: c.landAcquisitionPrice,
     buildingAcquisitionPrice: c.buildingAcquisitionPrice,
     buildingIncidentalCost: c.buildingIncidentalCost,
