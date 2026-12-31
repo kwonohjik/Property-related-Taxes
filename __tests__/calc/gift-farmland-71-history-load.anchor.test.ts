@@ -240,11 +240,11 @@ describe("직전 농지 회차에 탈락 회차·사망 증여자 회차가 섞�
     const rows = dropoutRows(1 * EOK);
     expectBlocked(run(rows, 100 * EOK), MIXED_BASE);
     const fixed = fix(rows, 654_743_084, 136_422_925);
-    // 1억: ⑦ 136,422,925 · §58② 한도 126,004,874 → 10,418,051 × 97%
+    // 1억: ⑦ 136,422,925 · §58② 한도 121,837,654(앞 회차보다 늘어난 공제 2천만 차감) → 14,585,271 × 97%
     const small = run(fixed, 1 * EOK);
     expect(small.v8).toBeNull();
     expect(small.z).toEqual([]);
-    expect(small.result.finalTax).toBe(10_105_510);
+    expect(small.result.finalTax).toBe(14_147_713);
     // 100억: 4,817,371,542 − (136,422,925 − 7,000,000) = 4,687,948,617 − 140,638,458
     const big = run(fixed, 100 * EOK);
     expect(big.v8).toBeNull();

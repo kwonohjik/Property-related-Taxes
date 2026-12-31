@@ -1,20 +1,20 @@
 /**
- * 증여세 §58② drop-out — 「가산한 증여재산의 과세표준」 = 법규과-2208(2026.8.25.) 을설 (RO2612 남은 별건 1, 2026-12-11)
+ * 증여세 §58② drop-out — 「가산한 증여재산의 과세표준」 (서일46014-10913 · 법규과-2208 을설, 사용자 결정 2026-12-31)
  *
  * 상증법 §58②: 납부세액공제 한도 = 증여세산출세액 × 가산한 증여재산의 과세표준 / 해당 증여재산과 가산한 증여재산을 합친 과세표준.
  * 법규과-2208 회신(원문 KoreanLaw MCP nts 200000000000022895): 「…일부(3차 + 4차)만 합산과세 대상이 되는 경우 …
  * “가산한 증여재산의 과세표준”은 가산한 증여재산가액(3차 및 4차 증여재산가액의 합계액)에 적용된 증여재산공제액을 뺀 금액(을설)」.
  * 「적용된 증여재산공제액」은 직전 회차 신고 공제를 상증령 §46①1호(「최초의 증여세과세가액에서부터 순차로 공제」 — 회신 관련 법령)대로
- * 가장 이른 행(탈락 행 먼저)부터 배분한 몫(사용자 결정 K1 — 규칙 R2 × 정의 a). 산식:
- *   가산 과세표준 = min(이번 ⑤, max(0, 직전 ⑤ − max(0, 탈락 행 가액 합 − 직전 회차 공제)))
+ * 가장 이른 행(탈락 행 먼저)부터 배분한 몫. 직전 회차 공제가 탈락 회차 당시보다 늘었으면 그 몫도 가산 행에 적용된 공제다. 산식:
+ *   적용 — min(이번 ⑤, 가산 가액 − 적용된 공제)
+ *   미적용 — 가산 가액 − min(직전 회차 공제(366 한도), 이번 공제 × 가산 가액/(가산 가액 + 이번 가액)) (10913 후단 · 교재)
  *   직전 회차 공제 = 직전 회차 합산기간 입력 가액 합(탈락 행 + 가산 행) − 직전 ⑤ (음수면 ⑧·⑫ 차단)
  *
  * 사실관계는 국세청 회신 표(2208·재산세과-449·상속증여세과-773~776)와 서일46014-10913 계열(재산세과-421·상속증여세과-366)·
  * 교재 사례4·자체 사례(P·DS)를 운영 경로(폼 → buildGiftTaxInput(④) → validateStep(⑧) → Zod(⑫) → calcGiftTax)로 넣는다.
  * 탈락 회차는 직접 입력(모달 안내). 수치는 k12 probe(R2a) 재실측.
  *
- * 421·366·교재 사례4(PDF 92,264천원)는 10913식 안분 값과 다름 — 법규과-2208(2026.8.25.) 을설로 대체(사용자 결정 2026-12-11).
- * 2208·449(합계)·776은 해석례 값과 일치.
+ * 2208·449(합계)·776과 421·366·교재 사례4(PDF 92,264천원)가 모두 해석례·교재 값과 일치한다(2026-12-11 값 번복).
  *
  * Pre-Do(수정 전 b683a6686 실측): 776 58,200,000 · 2208 3차 1,604,999 · 775 87,300,000 · 421 45,360,000 · 366 29,209,246 ·
  * 774 2,263,334 · DS 705,455 · P 29,100,000 · 교재4 92,264,119 · 가산 과세표준 449 721,894,430 · 773 1,016,129,032 · 2208 5차 111,480,138.
@@ -202,7 +202,7 @@ describe("[D2208-1] 해석례와 일치 — 2208·449·776·773", () => {
    * 3차·4차 공제는 같은 사실관계를 운영 경로로 계산한 값을 옮긴다(3차 = 위 C2208_3 · 4차 = 2003·2011·2016 행으로 2018 계산).
    * Pre-Do(수정 전 9fe792696): ⑭ 0 · 결정세액 339,829,412.
    */
-  it("2208 5차: 2003 행 + 3차 1,523,000 · 4차 2,257,000 → ⑭ 734,000 + 5,850,900 = 6,584,900 · 한도 22,263,750 · 결정세액 333,442,059 · 가산 과세표준 81,079,000 불변", () => {
+  it("2208 5차: 2003 행 + 3차 473,668 · 4차 2,257,000 → ⑭ 1,783,332 + 5,850,900 = 7,634,232 · 한도 22,263,750 · 결정세액 332,424,207 · 가산 과세표준 81,079,000 불변", () => {
     const credit3 = run(formOf(C2208_3)).creditDetail.giftTaxCredit;
     const c4: Case = {
       donor: "father", cur: { d: "2018-11-02", v: 58_509 * K },
@@ -214,29 +214,29 @@ describe("[D2208-1] 해석례와 일치 — 2208·449·776·773", () => {
     };
     const r4 = run(formOf(c4));
     expect(r4.taxBase).toBe(81_079_000); // 회신 표 4차 과세표준
-    expect([credit3, r4.creditDetail.giftTaxCredit]).toEqual([1_523_000, 2_257_000]);
+    expect([credit3, r4.creditDetail.giftTaxCredit]).toEqual([473_668, 2_257_000]);
     const credits: Record<string, number> = { "2016-12-23": credit3, "2018-11-02": r4.creditDetail.giftTaxCredit };
     const form = formOf(C2208_5, [ROW_2003, ...C2208_5.rows]);
     form.priorGifts = form.priorGifts.map((p) => (credits[p.giftDate] !== undefined ? { ...p, roundPriorTaxCredit: credits[p.giftDate] } : p));
     const r = run(form);
     expect(r.taxBase).toBe(1_275_849_000);
     expect(r.priorGiftCreditDetail?.roundNetTaxes).toEqual([
-      { giftDate: "2016-12-23", computedTax: 2_257_000, priorTaxCredit: 1_523_000 },
+      { giftDate: "2016-12-23", computedTax: 2_257_000, priorTaxCredit: 473_668 },
       { giftDate: "2018-11-02", computedTax: 8_107_900, priorTaxCredit: 2_257_000 },
     ]);
-    expect(r.priorGiftCreditDetail?.priorComputedTax).toBe(6_584_900);
+    expect(r.priorGiftCreditDetail?.priorComputedTax).toBe(7_634_232);
     expect(r.priorGiftCreditDetail?.priorAddedTaxBase).toBe(81_079_000);
     expect(r.priorGiftCreditDetail?.creditLimit).toBe(22_263_750);
-    expect(r.creditDetail.giftTaxCredit).toBe(6_584_900);
-    expect(r.finalTax).toBe(333_442_059);
+    expect(r.creditDetail.giftTaxCredit).toBe(7_634_232);
+    expect(r.finalTax).toBe(332_424_207);
     expect(effectiveAddedBase(form, r)).toBe(81_079_000);
   });
 
-  it("2208 3차(2016): 탈락 1차가 공제 3천만원을 다 받아 2차 가액 그대로 15,230,000 · 결정세액 660,600 (수정 전 4,736,683 · 1,604,999)", () => {
+  it("2208 3차(2016): 탈락 1차가 공제 3천만원을 다 받음 → 이번 공제 5천만 안분 → 4,736,683 · 결정세액 1,604,999", () => {
     const r = run(formOf(C2208_3));
-    expect(r.priorGiftCreditDetail?.priorAddedTaxBase).toBe(15_230_000);
-    expect(r.priorGiftCreditDetail?.creditLimit).toBe(1_523_000);
-    expect(r.finalTax).toBe(660_600);
+    expect(r.priorGiftCreditDetail?.priorAddedTaxBase).toBe(4_736_683);
+    expect(r.priorGiftCreditDetail?.creditLimit).toBe(473_668);
+    expect(r.finalTax).toBe(1_604_999);
   });
 
   it("449: 가산 과세표준 383,064,000(4차 0 + 5차 383,064천 + 6차 0의 합계) · 결정세액 990,782,280 불변 (수정 전 721,894,430)", () => {
@@ -246,44 +246,44 @@ describe("[D2208-1] 해석례와 일치 — 2208·449·776·773", () => {
     expect(r.finalTax).toBe(990_782_280);
   });
 
-  it("773: 가산 과세표준 1,050,000,000 · 결정세액 161,990,000 불변(⑭ 273,000,000에 걸림)", () => {
+  it("773: 가산 과세표준 1,030,000,000(늘어난 공제 2천만 차감) · 결정세액 161,990,000 불변(⑭ 273,000,000에 걸림)", () => {
     const r = run(formOf(C773));
-    expect(r.priorGiftCreditDetail?.priorAddedTaxBase).toBe(1_050_000_000);
+    expect(r.priorGiftCreditDetail?.priorAddedTaxBase).toBe(1_030_000_000);
     expect(r.finalTax).toBe(161_990_000);
   });
 });
 
-describe("[D2208-2] 10913 계열·교재와 다른 값 — 법규과-2208 을설로 대체(사용자 결정 2026-12-11)", () => {
-  it("775: 600,000,000 · 한도 142,105,263 · 결정세액 80,407,895 (수정 전 570,000,000 · 87,300,000 = 775 을설 표 ㉡ — 미채택)", () => {
+describe("[D2208-2] 10913 계열·교재와 일치 (사용자 결정 2026-12-31)", () => {
+  it("775: 580,000,000(6억 − 2020 회차에 늘어난 공제 2천만) · 한도 137,368,421 · 결정세액 85,002,632 (회신에 금액 없음 — 확인 필요)", () => {
     const r = run(formOf(C775));
-    expect(r.priorGiftCreditDetail?.priorAddedTaxBase).toBe(600_000_000);
-    expect(r.priorGiftCreditDetail?.creditLimit).toBe(142_105_263);
-    expect(r.finalTax).toBe(80_407_895);
+    expect(r.priorGiftCreditDetail?.priorAddedTaxBase).toBe(580_000_000);
+    expect(r.priorGiftCreditDetail?.creditLimit).toBe(137_368_421);
+    expect(r.finalTax).toBe(85_002_632);
   });
 
-  it("421: 200,000,000 · 결정세액 43,429,788 (수정 전 188,000,000 · 45,360,000 — 421 갑설 안분과 다름)", () => {
+  it("421: 188,000,000 · 결정세액 45,360,000 (421 갑설 안분과 같음)", () => {
     const r = run(formOf(C421));
-    expect(r.priorGiftCreditDetail?.priorAddedTaxBase).toBe(200_000_000);
-    expect(r.finalTax).toBe(43_429_788);
+    expect(r.priorGiftCreditDetail?.priorAddedTaxBase).toBe(188_000_000);
+    expect(r.finalTax).toBe(45_360_000);
   });
 
-  it("366: 1,604,986,000 · 결정세액 16,410,768 (수정 전 29,209,246 — 366 안분+한도 19,959,042와도 다름)", () => {
+  it("366: 1,592,013,027(안분액을 2차 당시 공제 12,972,973으로 한도) · 결정세액 19,959,042", () => {
     const r = run(formOf(C366));
-    expect(r.priorGiftCreditDetail?.priorAddedTaxBase).toBe(1_604_986_000);
-    expect(r.finalTax).toBe(16_410_768);
+    expect(r.priorGiftCreditDetail?.priorAddedTaxBase).toBe(1_592_013_027);
+    expect(r.finalTax).toBe(19_959_042);
   });
 
-  it("교재 사례4: 600,000,000 · 결정세액 85,470,001 (교재 PDF 92,264천원과 다름)", () => {
+  it("교재 사례4: 570,588,235 · 결정세액 92,264,119 (교재 PDF 92,264천원과 같음)", () => {
     const r = run(formOf(CBOOK4));
-    expect(r.priorGiftCreditDetail?.priorAddedTaxBase).toBe(600_000_000);
-    expect(r.priorGiftCreditDetail?.creditLimit).toBe(142_886_597);
-    expect(r.finalTax).toBe(85_470_001);
+    expect(r.priorGiftCreditDetail?.priorAddedTaxBase).toBe(570_588_235);
+    expect(r.priorGiftCreditDetail?.creditLimit).toBe(135_882_352);
+    expect(r.finalTax).toBe(92_264_119);
   });
 
-  it("P: 200,000,000 · 결정세액 24,942,858 (수정 전 175,000,000 · 29,100,000)", () => {
+  it("P: 175,000,000 · 결정세액 29,100,000", () => {
     const r = run(formOf(CP));
-    expect(r.priorGiftCreditDetail?.priorAddedTaxBase).toBe(200_000_000);
-    expect(r.finalTax).toBe(24_942_858);
+    expect(r.priorGiftCreditDetail?.priorAddedTaxBase).toBe(175_000_000);
+    expect(r.finalTax).toBe(29_100_000);
   });
 });
 
@@ -373,7 +373,7 @@ describe("[D2208-5] 직전 회차 공제를 입력만으로 구할 수 없으면
    * ⑤_prior(§58② 분자)는 ㉯가 되지만 ⑭(직전 ⑦ − 탈락 ⑦)에는 감면분 세액이 남아 §58①로 다시 공제됐다(P1: ⑭ 33,000,000 ·
    * 뺀 값 9,000,000). 탈락 회차가 있어도 감면분을 뺀 ⑤·⑦을 요구한다(감면 농지 불러오기 검토 2026-12-30).
    */
-  it("직전 회차 §71 농지 회차 · 탈락 회차 있음(P1) — 감면분이 남은 ⑤는 차단 · 뺀 ⑤·⑦은 통과(가산 과세표준 ㉯ 80,000,000)", () => {
+  it("직전 회차 §71 농지 회차 · 탈락 회차 있음(P1) — 감면분이 남은 ⑤는 차단 · 뺀 ⑤·⑦은 통과(가산 과세표준 = ㉯ 80,000,000 − 늘어난 공제 20,000,000)", () => {
     const farm = { farmlandReductionApplied: true, farmlandTaxablePortion: 80 * M, farmlandReductionAmount: 1 * M };
     const p1: Case = {
       donor: "father", cur: { d: "2024-06-01", v: 100 * M },
@@ -389,10 +389,10 @@ describe("[D2208-5] 직전 회차 공제를 입력만으로 구할 수 없으면
     };
     expectBlocked(withFarm(250 * M), "감면분을 뺀 ⑤와 산출세액 ⑦을 입력하세요");
     // ⑤ 250,000,000 − (2억 − ㉯ 8천만) = 130,000,000 · ⑦ 16,000,000 → 과세표준 130,000,000 · 산출 16,000,000
-    //   ⑭ = 16,000,000 − 7,000,000 = 9,000,000(§58② 한도 9,846,153 안) → 7,000,000 × 97%
+    //   ⑭ = 16,000,000 − 7,000,000 = 9,000,000 → §58② 한도 16,000,000 × 6천만/1.3억 = 7,384,615 → 8,615,385 × 97%
     const r = run(withFarm(130 * M, 16 * M));
-    expect(r.priorGiftCreditDetail?.priorAddedTaxBase).toBe(80 * M);
-    expect(r.finalTax).toBe(6_790_000);
+    expect(r.priorGiftCreditDetail?.priorAddedTaxBase).toBe(60 * M);
+    expect(r.finalTax).toBe(8_356_924);
     // 경계: 직전 ⑤ = 탈락 1억 + ㉯ 8천만이면 통과 · 1원 넘으면 차단
     expect(run(withFarm(180 * M)).priorGiftCreditDetail?.priorAddedTaxBase).toBe(80 * M);
     expectBlocked(withFarm(180 * M + 1), "감면분을 뺀 ⑤와 산출세액 ⑦을 입력하세요");
@@ -431,5 +431,16 @@ describe("[D2208-5] 직전 회차 공제를 입력만으로 구할 수 없으면
     expect(agg.priorRoundHadDeceasedExclusion).toBe(true);
     expect(agg.dropoutPriorAddedTaxBase).toBeUndefined();
     expect(agg.dropoutPriorRoundDeduction).toBeUndefined();
+  });
+});
+
+describe("[D2208-6] 미적용 안분은 증여재산공제만 나눈다 (서일46014-10913 문언)", () => {
+  it("이번 감정평가수수료 500만은 안분하지 않는다 — 교재 사례4 가산 과세표준 570,588,235 불변", () => {
+    const base = buildGiftTaxInput(formOf(CBOOK4));
+    const agg = aggregatePriorGiftsForGift(base.priorGiftsWithin10Years, base.giftDate, base.donor);
+    const fee = 5 * M;
+    expect(resolveEffectivePriorAggregation(agg, 970 * M - fee, 420 * M, 0, fee).priorAddedTaxBase).toBe(570_588_235);
+    // 수수료를 넘기지 않으면 수수료까지 나눠 뺀 값이 된다
+    expect(resolveEffectivePriorAggregation(agg, 970 * M - fee, 420 * M).priorAddedTaxBase).toBe(567_647_058);
   });
 });

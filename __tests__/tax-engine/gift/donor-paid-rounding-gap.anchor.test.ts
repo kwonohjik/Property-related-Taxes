@@ -15,7 +15,7 @@ const INPUT = {
   giftDate: "2024-03-15", donor: "mother", donorRelation: "lineal_ascendant_adult",
   giftItems: [
     { id: "g", category: "real_estate_land", name: "농지", marketValue: 89_813_713, isFarmlandGiftReduction: true },
-    { id: "m", category: "cash", name: "현금", marketValue: 147_579_274 },
+    { id: "m", category: "cash", name: "현금", marketValue: 147_579_317 },
   ],
   priorGiftsWithin10Years: [
     prior("2013-03-15", 158_504_491, 108_504_491, 11_700_898, 0),
@@ -28,15 +28,15 @@ const INPUT = {
 const taxAt = (addition: number) => calcGiftTax({ ...INPUT, _donorPaidTaxAddition: addition }).finalTax;
 
 describe("대납 반복의 1원 진동", () => {
-  it("전제 — 24,269,477을 대납하면 결정세액이 24,269,478, 24,269,478을 대납하면 24,269,477이라 맞는 금액이 없다", () => {
-    expect([taxAt(24_269_477), taxAt(24_269_478)]).toEqual([24_269_478, 24_269_477]);
-    for (let d = 24_269_427; d <= 24_269_527; d++) expect(taxAt(d)).not.toBe(d);
+  it("전제 — 26,369,499을 대납하면 결정세액이 26,369,500, 26,369,500을 대납하면 26,369,499이라 맞는 금액이 없다", () => {
+    expect([taxAt(26_369_499), taxAt(26_369_500)]).toEqual([26_369_500, 26_369_499]);
+    for (let d = 26_369_449; d <= 26_369_549; d++) expect(taxAt(d)).not.toBe(d);
   });
 
   it("작은 쪽에서 멈추고 결정세액 = 대납액 + 수증자 납부액이 맞는다", () => {
     const r = calcGiftTaxWithDonorPaidTax(INPUT);
     const g = r.donorPaidTaxGrossUp!;
-    expect(g).toMatchObject({ donorPaidTax: 24_269_477, totalGiftTax: 24_269_478, doneePaidTax: 1, roundingGap: 1 });
+    expect(g).toMatchObject({ donorPaidTax: 26_369_499, totalGiftTax: 26_369_500, doneePaidTax: 1, roundingGap: 1 });
     expect(r.finalTax).toBe(g.totalGiftTax);
     expect(g.iterations).toBeLessThan(20); // 종전 100
     expect(g.grossedUpNetGift).toBe(g.originalNetGift + g.donorPaidTax);

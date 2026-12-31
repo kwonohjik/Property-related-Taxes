@@ -571,20 +571,29 @@ export function aggregatePriorGiftsForGift(
   const separateRoundCreditDates = [...new Set(requiredSeparate.flatMap((x) => x?.creditDates ?? []))].sort();
   const separateRoundCreditMissing = requiredSeparate.some((x) => x !== undefined && x.netTaxes === undefined);
 
-  // §58② drop-out 가산 과세표준 (법규과-2208 을설 · 사용자 결정 K1 2026-12-11) — 사망 안분 분기는 resolveEffectivePriorAggregation(금번 §54는 안분 base에서 제외, 2026-12-19)
-  //   직전 회차 신고 공제(역산)를 상증령 §46①1호(최초의 증여세과세가액부터 순차 공제)대로 탈락 행부터 배분하고,
-  //   가산 행에 실제로 적용된 몫만 뺀다: 직전 ⑤ − max(0, 탈락 행 가액 합 − 직전 회차 공제).
-  //   공제가 0 이상이면 대수적으로 min(직전 ⑤, 가산 행 가액 합)과 같다 — 탈락 행 가액은 공제 부호 판정에만 영향.
+  // §58② drop-out 가산 과세표준 — 가산 행에 적용된 공제를 뺀다(서일46014-10913 전단 · 법규과-2208 을설). 사망 안분 분기는 resolveEffectivePriorAggregation.
+  //   직전 회차 공제(역산) 가운데 가산 행 몫 = 탈락 행 가액을 넘는 부분(상증령 §46①1호 순차 공제)과, 탈락 회차 당시 공제보다
+  //   늘어난 부분(한도 인상 등 — 상속증여세과-774·775 사실관계) 중 큰 금액.
+  //   0이면 「적용되지 아니한 경우」(10913 후단 · 교재 재재산-610) — 금번 공제 안분은 resolveMarginalPriorAggregation.
   let dropoutPriorAddedTaxBase: number | undefined;
   let dropoutPriorRoundDeduction: number | undefined;
-  if (mostRecent && priorRoundHadDropout && !priorRoundHadDeceasedExclusion) {
+  let dropoutUnappliedDeductionCap: number | undefined;
+  if (mostRecent && droppedSubPrior && !priorRoundHadDeceasedExclusion) {
     const droppedSum = collectDroppedSubPriors(priorGifts, mostRecent.giftDate, giftDate, currentDonor).reduce(
       (s, p) => s + priorAggregatedValue(p),
       0,
     );
-    const prevTaxBase = mostRecent.giftTaxBase ?? 0;
-    dropoutPriorRoundDeduction = droppedSum + totalAmount - prevTaxBase;
-    dropoutPriorAddedTaxBase = prevTaxBase - Math.max(0, droppedSum - dropoutPriorRoundDeduction);
+    dropoutPriorRoundDeduction = droppedSum + totalAmount - (mostRecent.giftTaxBase ?? 0);
+    // 탈락 회차 당시 공제 — 그 회차가 합산하지 않은 더 이른 회차의 과세표준은 ⑤에 없으므로 함께 뺀다
+    const droppedRoundDeduction =
+      droppedSubPrior.giftTaxBase === undefined
+        ? droppedSum
+        : droppedRoundAggregatedSum(priorGifts, droppedSubPrior, giftDate, currentDonor) -
+          droppedSubPrior.giftTaxBase -
+          (separateRounds?.dropped.taxBase ?? 0);
+    const appliedToAdded = Math.max(0, dropoutPriorRoundDeduction - Math.min(droppedSum, Math.max(0, droppedRoundDeduction)));
+    dropoutPriorAddedTaxBase = totalAmount - appliedToAdded;
+    if (appliedToAdded === 0) dropoutUnappliedDeductionCap = Math.max(0, dropoutPriorRoundDeduction);
   }
 
   const totalAdditionalSurcharge = matched.reduce(
@@ -671,6 +680,7 @@ export function aggregatePriorGiftsForGift(
     ...(nestedChainRoundNetTaxes ? { nestedChainRoundNetTaxes } : {}),
     dropoutPriorAddedTaxBase,
     dropoutPriorRoundDeduction,
+    ...(dropoutUnappliedDeductionCap !== undefined ? { dropoutUnappliedDeductionCap } : {}),
     marginalPriorComputedTax: farmlandRoundBasis?.computedTax ?? marginalPriorComputedTax,
     priorRoundHadDeceasedExclusion,
     deceasedMarginalComputedTax,

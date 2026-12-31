@@ -361,6 +361,7 @@ export function calcGiftTax(
     taxBase,
     netCurrentGiftValue,
     disasterLossApplied,
+    appraisalFee.total,
   );
   allWarnings.push(...giftDisasterLossPriorPathNotices(priorAggregation, disasterLossApplied));
 

@@ -451,6 +451,7 @@ export function calcGiftTaxTwoStream(
     ordinaryTaxBase,
     ordinaryNetValue,
     ordinaryLossApplied,
+    appraisalFee.total,
   );
   allWarnings.push(...giftDisasterLossPriorPathNotices(priorAggregation, ordinaryLossApplied));
 

@@ -50,8 +50,8 @@
  *     · drop-out도 같은 뺄셈(앞 회차가 당시 공제를 못 받았어도 그 회차 신고에서 늘어난 공제만 반영) — 상속 엔진 자동 도출
  *       (`derivePriorGiftTaxBase`·`freedDeductionTaxBase`)과 같은 값, 서면4팀-916과 같은 결론(상속세 §28②).
  *       법규과-2208(2026.8.25.)과는 다르다 — 그 사실관계(3·4차 가산)에서 이 뺄셈은 3차 7,340천 + 4차 58,509천 = 65,849천원(k1 probe 실측)으로
- *       2208이 채택하지 않은 갑설 값이다(실측). 증여 §58② 엔진 `resolveEffectivePriorAggregation`은 2208 을설(직전 회차 공제를
- *       상증령 §46①1호로 탈락 행부터 순차 배분, 사용자 결정 K1 2026-12-11)로 바뀌었다 — 상속 쪽은 별도 조문(§28②)이라 그대로.
+ *       2208이 채택하지 않은 갑설 값이다(실측). 증여 §58② 엔진 `resolveEffectivePriorAggregation`은 적용된 공제 차감
+ *       (2208 을설)·미적용이면 금번 공제 안분(서일46014-10913, 사용자 결정 2026-12-31)이다 — 상속 쪽은 별도 조문(§28②)이라 그대로.
  *     · 상하한 min(행 가액 = 순액 aggregationValue, max(0, ·)) — 결정 J 3-1 문언(증여재산가액)에서 RO2612 남은 별건 2로 바뀜.
  *   제외(후보에서 빼고 사유 — 근거 없는 값을 만들지 않는다):
  *     · 직전 행(또는 drop-out 탈락 행) giftTaxBase가 숫자가 아닌 옛 이력 → result_missing.
@@ -292,7 +292,7 @@ function inheritanceRoundTaxBase(
 
   // 사용자 재결정(2026-12-10): drop-out에서 앞 회차가 당시 공제를 못 받은 경우도 뺄셈 — 상속 엔진 자동 도출(derivePriorGiftTaxBase)과
   // 같은 값(직접 입력과 이력 불러오기 결과 일치) · 서면4팀-916(공제 미적용=가액 그대로)과 같다. 법규과-2208 을설과는 다름(파일 헤더).
-  // 증여 §58② 엔진(resolveEffectivePriorAggregation)은 2208 을설 — 상속 §28②는 별도 조문이라 바꾸지 않는다(메인 판단 2026-12-11).
+  // 증여 §58② 엔진(resolveEffectivePriorAggregation)은 서일46014-10913·2208식 — 상속 §28②는 별도 조문이라 바꾸지 않는다(메인 판단 2026-12-11).
   // 뒤 회차가 1천만원 미달로 합산하지 않은 앞 회차 과세표준은 뒤 회차 ⑤에 없다 — 가산 회차는 더하고 탈락 회차는 뺀다
   const separateBase = (agg.separateRounds?.added.taxBase ?? 0) - (agg.separateRounds?.dropped.taxBase ?? 0);
   const baseOf = (row: PriorGift) => Math.max(0, (row.giftTaxBase ?? 0) - priorRowDonorPaidTax(row));
