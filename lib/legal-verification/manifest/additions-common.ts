@@ -305,12 +305,9 @@ export const COMMON_ADDITIONS: VerificationRule[] = [
   {
     /**
      * common.ts LATE_FILING_REDUCTION_48_2_2_TABLE_2027 — §48②2호가목 1주일 이내 75% (2027.1.1. 이후 기한 후 신고분, 2026.12.22. 개정 부칙 §6).
-     * 시행 전 선반영이라 공포본 대조다 — 2027.1.1. 이후 `basis`·`announcedMst`를 지워 enforced로 되돌린다.
      */
     id: "NTBL.LATE_FILING_REDUCTION_2027",
     citation: "국세기본법 §48",
-    basis: "announced",
-    announcedMst: NATIONAL_TAX_BASIC_ACT_22143,
     keywords: [
       "1주일 이내에 기한 후 신고를 한 경우: 해당 가산세액의 100분의 75에 상당하는 금액",
       "1주일 초과 1개월 이내에 기한 후 신고를 한 경우: 해당 가산세액의 100분의 50에 상당하는 금액",
@@ -318,11 +315,9 @@ export const COMMON_ADDITIONS: VerificationRule[] = [
     keywordMode: "ALL",
   },
   {
-    // late-payment-period.ts — 법정납부기한이 2027.1.1. 이후면 납부일까지(2026.12.22. 개정 부칙 §5①). 위와 같이 시행 뒤 enforced로 되돌린다.
+    // late-payment-period.ts — 법정납부기한이 2027.1.1. 이후면 납부일까지(2026.12.22. 개정 부칙 §5①).
     id: "NTBL.LATE_PAYMENT_PERIOD_2027",
     citation: "국세기본법 §47의4",
-    basis: "announced",
-    announcedMst: NATIONAL_TAX_BASIC_ACT_22143,
     keywords: [
       "법정납부기한의 다음 날부터 납부고지일의 전날(납부고지일 전에 납부한 경우에는 그 납부일)까지의 기간",
     ],

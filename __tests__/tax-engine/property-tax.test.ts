@@ -697,7 +697,7 @@ describe("calculatePropertyTax — 과세기준일 6/1 default (지방세법 §1
       objectType: "housing",
       publishedPrice: 100_000_000,
     });
-    const year = new Date().getUTCFullYear(); // 기본 과세기준일은 UTC 연도(`resolvePropertyTaxBaseDate`)
+    const year = new Date().getUTCFullYear(); // 엔진 기본 과세연도는 UTC 달력
     expect(result.targetDate).toBe(`${year}-06-01`);
   });
 
