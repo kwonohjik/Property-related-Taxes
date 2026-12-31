@@ -101,7 +101,7 @@ function Buppyo3Page({ d }: { d: Buppyo3Data }) {
         </View>
         {d.utilityRows.map((r, i) => (
           <View key={`u${i}`} style={b1RowS}>
-            <Cell w={UT[0]} kind="val">{r.detailName ?? " "}</Cell><Cell w={UT[1]} kind="val"> </Cell>
+            <Cell w={UT[0]} kind="val">{r.code ?? " "}</Cell><Cell w={UT[1]} kind="val"> </Cell>
             <Cell w={UT[2]} kind="val"> </Cell><Cell w={UT[3]} kind="amt">{f(r.amount)}</Cell>
           </View>
         ))}
