@@ -9,6 +9,8 @@
  */
 
 import { z } from "zod";
+import { SAME_HOUSE_SHARES_WITH_OTHER_ASSET_MESSAGE } from "@/lib/calc/same-day-housing-bundle";
+import { sameDayOrderMayDecide } from "@/lib/calc/same-day-transfer-order";
 import { carryoverDebtPiecesUnsupportedReason, DEBT_PIECES_REASON } from "@/lib/tax-engine/carryover-debt-pieces-scope";
 import type { companionAssetSchema } from "./transfer-tax-schema-sub";
 // 의제취득일(1985.1.1.) — ⑧과 같은 상수(단일 소스)
@@ -495,4 +497,41 @@ export function refineMixedUseAppurtenantCard(
   if (mixedUseAppurtenantCardWire(data, companions)) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["landNature"], message: mixedUseAppurtenantCardMessage("") });
   }
+}
+
+interface ShareCard {
+  propertyType?: string;
+  assetKind?: string;
+  ownershipRatio?: number;
+  totalPropertyTransferPrice?: number;
+  isRegulatedArea?: boolean;
+}
+
+const SHARE_HOUSE_KINDS = new Set(["housing", "redevelopment_apt", "mixed-use-house", "mixed_use_house"]);
+
+/**
+ * 같은 주택의 지분 카드 + 다른 자산의 함께 양도 — ⑧ `sameDayHousingBundleIssue`와 같은 차단. 컴패니언은 소재지를 싣지 않으므로
+ * «물건 전체 양도가액이 같고 지분 합이 100% 이하인 주택 지분 카드 둘 이상»으로 읽는다. ⑧이 막는 묶음(주택 카드 2장 이상 · 1세대 또는
+ * 조정대상지역)의 부분집합이라 화면에서 되던 입력을 새로 막지 않는다.
+ */
+export function refineSameHouseSharesWithOtherAsset(
+  data: ShareCard & { isOneHousehold?: boolean; fractionalSplitBundle?: boolean },
+  companions: readonly ShareCard[],
+  fullFractionalBundle: boolean,
+  ctx: z.RefinementCtx,
+): void {
+  if (fullFractionalBundle || companions.length === 0) return;
+  const cards: ShareCard[] = [data, ...companions];
+  if (!sameDayOrderMayDecide({ isOneHousehold: data.isOneHousehold, isRegulatedArea: cards.some((c) => c.isRegulatedArea === true) })) return;
+  const groups = new Map<number, { count: number; ratio: number }>();
+  for (const c of cards) {
+    const ratio = c.ownershipRatio ?? 1;
+    if (ratio >= 1 || c.totalPropertyTransferPrice === undefined || !SHARE_HOUSE_KINDS.has((c.assetKind ?? c.propertyType) || "")) continue;
+    const prev = groups.get(c.totalPropertyTransferPrice) ?? { count: 0, ratio: 0 };
+    groups.set(c.totalPropertyTransferPrice, { count: prev.count + 1, ratio: prev.ratio + ratio });
+  }
+  // 지분 묶음 밖의 자산이 있어야 한다 — 지분 카드만 있는 묶음은 지분 분할 판정(`fractionalSplitBundle`)이 정한다.
+  const shared = [...groups.values()].find((g) => g.count >= 2 && g.ratio <= 1 + 1e-9);
+  if (shared && cards.length > shared.count)
+    ctx.addIssue({ code: "custom", path: ["companionAssets"], message: SAME_HOUSE_SHARES_WITH_OTHER_ASSET_MESSAGE });
 }

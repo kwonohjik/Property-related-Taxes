@@ -36,6 +36,7 @@ export {
   commercialAppurtenantLandSchema,
 } from "./transfer-tax-building-schemas";
 export type { GeneralBuildingValuationSchemaInput } from "./transfer-tax-building-schemas";
+import { refineSameHouseSharesWithOtherAsset } from "./transfer-tax-schema-companion-refines";
 import { addCompanionAcquisitionCauseRefines } from "./transfer-tax-schema-companion-refines";
 import { refineAppurtenantCardsZone } from "./transfer-tax-schema-companion-refines";
 import { refineAppurtenantCardsFootprint } from "./transfer-tax-schema-companion-refines";
@@ -245,6 +246,7 @@ export const propertySchema = z
     const fullFractionalBundle =
       data.fractionalSplitBundle ??
       (primaryIsFractional && companions.every((c) => c.totalPropertyTransferPrice !== undefined));
+    refineSameHouseSharesWithOtherAsset(data, companions, fullFractionalBundle, ctx);
     companions.forEach((c, i) => {
       refineMixedSaleSplitSingleOnly(c.mixedUse ?? undefined, ctx, ["companionAssets", i, "mixedUse"]);
       refineMixedUsageChangeDate(c.mixedUse, data.transferDate, ctx, ["companionAssets", i, "mixedUse"], data.isOneHousehold); // SR1225-136
