@@ -113,12 +113,12 @@ function sameDateDeceasedIssue(
   );
 }
 
-/** 따로 과세된 회차의 같은 날 사망 증여자 행이 §71 감면 농지 — 생존분 가액 비율을 적용할 금액을 정할 근거가 없다 */
-function separateDeceasedFarmlandIssue(agg: PriorAggregationResult): string | undefined {
-  const date = agg.separateRoundDeceasedFarmlandDates?.[0];
+/** 앞 회차 ⑦에서 사망 증여자분을 나눠야 하는데 감면 농지가 있다 — 가액 비율을 적용할 금액을 정할 근거가 없다 */
+function deceasedShareFarmlandIssue(agg: PriorAggregationResult): string | undefined {
+  const date = agg.deceasedShareFarmlandDates?.[0];
   if (date === undefined) return undefined;
   return (
-    `따로 과세된 앞 회차(${date})에 이번 증여일 전에 사망한 증여자의 같은 날 증여가 있고 그 증여가 감면받은 농지라, ` +
+    `앞 사전증여 회차(${date})에 이번 합산에서 빠지는 사망한 증여자의 증여가 함께 있고 감면받은 농지가 들어 있어, ` +
     `공제할 산출세액을 정할 수 없습니다. 이 조합은 계산을 지원하지 않습니다. (${GIFT.PRIOR_TAX_CREDIT} 납부세액공제)`
   );
 }
@@ -135,7 +135,7 @@ export function giftPriorSameDateIssue(
     giftPriorSameDateValueIssue(giftDate, donor, priorGifts, agg) ??
     (getDonorGroup(donor) === "B" && !isSubstituteGift ? sameDateSurchargeIssue(agg) : undefined) ??
     sameDateDeceasedIssue(agg, priorGifts, giftDate, donor) ??
-    separateDeceasedFarmlandIssue(agg)
+    deceasedShareFarmlandIssue(agg)
   );
 }
 
