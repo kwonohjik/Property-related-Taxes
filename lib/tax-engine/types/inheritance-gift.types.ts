@@ -49,6 +49,7 @@ export type {
   PresumedLumpDetail,
   DebtCategory,
   DebtItem,
+  PublicChargeCode,
 } from "./inheritance-gift-estate.types";
 export type {
   CohabitReasonType,

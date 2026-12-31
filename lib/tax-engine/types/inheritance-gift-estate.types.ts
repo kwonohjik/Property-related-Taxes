@@ -1212,6 +1212,12 @@ export type DebtCategory =
   | "personal"       // 사적 채무
   | "funeral";       // 장례비
 
+/**
+ * 별지 제9호서식 부표 3 ⑧ 공과금종류코드 (뒤쪽 작성방법 3) —
+ * 01 국세 · 02 지방세 · 03 공공요금 · 04 과태료/범칙금 · 05 회비 · 06 기타
+ */
+export type PublicChargeCode = "01" | "02" | "03" | "04" | "05" | "06";
+
 export interface DebtItem {
   id: string;
   category: DebtCategory;
@@ -1220,6 +1226,8 @@ export interface DebtItem {
   amount: number;
   /** 장례비 봉안시설 사용료 여부 (true 시 한도 500만, false 시 한도 1,000만) */
   isBongan?: boolean;
+  /** 공과금 종류 — 부표 3 ⑧ 표시 전용(세액과 무관). 고르지 않으면 칸을 비운다 */
+  publicChargeCode?: PublicChargeCode;
   /** 협의분할 — 상속인별 변제 분배 */
   heirAllocations?: HeirAllocation[];
 

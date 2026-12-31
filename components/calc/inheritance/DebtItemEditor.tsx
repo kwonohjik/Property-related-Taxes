@@ -14,12 +14,14 @@
 import type {
   DebtItem,
   Heir,
+  PublicChargeCode,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { CurrencyInput, parseAmount } from "@/components/calc/inputs/CurrencyInput";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { DateInput } from "@/components/ui/date-input";
+import { UTILITY_TYPE_CODE_LABEL } from "@/lib/calc/deduction-besshi-data";
 import { HeirAllocationInput } from "./HeirAllocationInput";
 
 export interface DebtItemEditorProps {
@@ -52,6 +54,31 @@ export function DebtItemEditor({ item, heirs, onUpdate, nonResident = false }: D
           />
         </div>
       </div>
+
+      {/* 부표 3 ⑧ 공과금종류코드 — 명칭으로 추정하지 않고 고른 값만 싣는다 */}
+      {item.category === "tax" && (
+        <label className="block space-y-1">
+          <span className="block text-caption font-medium text-slate-600 dark:text-slate-400">
+            공과금 종류 (부표 3 ⑧ 코드)
+          </span>
+          <select
+            data-testid="debt-public-charge-code"
+            value={item.publicChargeCode ?? ""}
+            onChange={(e) =>
+              onUpdate({ publicChargeCode: (e.target.value || undefined) as PublicChargeCode | undefined })
+            }
+            className="w-full rounded-md border border-input bg-background px-2 py-1.5 text-sm"
+          >
+            <option value="">선택 안 함</option>
+            {UTILITY_TYPE_CODE_LABEL.map(({ code, label }) => (
+              <option key={code} value={code}>{`${code} ${label}`}</option>
+            ))}
+          </select>
+          <span className="block text-caption text-muted-foreground">
+            고르지 않으면 부표 3의 ⑧ 칸을 비워 둡니다. 세액에는 영향이 없습니다.
+          </span>
+        </label>
+      )}
 
       {/* 사적채무 증명 요건 — 빼는 요건(§14④·상증령 §10①2호)과 산입 요건(§15②·상증령 §11③)이 같은 서류 기준이라
           증명되지 않은 채무를 입력하지 않는 것이 「빼지 않고 산입」과 세액상 같다 → 별도 입력 칸 없이 안내만 둔다. */}

@@ -24,6 +24,7 @@ import type {
   EstateItem,
   AssetCategory,
   Heir,
+  PublicChargeCode,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
 import {
   resolveFinancialEligibility,
@@ -68,7 +69,7 @@ export const FAMILY_BUSINESS_CATEGORY_LABEL: Record<FamilyBusinessCategory, stri
   other: "기타",
 };
 
-/** 부표3 나.공과금 종류코드 (KoreanLaw 작성방법 §3 — 표시 전용; 소스 미수집) */
+/** 부표3 나.공과금 종류코드 (뒤쪽 작성방법 3) — 채무·공과 편집의 선택지와 ⑧ 칸의 단일 출처 */
 export const UTILITY_TYPE_CODE_LABEL = [
   { code: "01", label: "국세" },
   { code: "02", label: "지방세" },
@@ -76,7 +77,7 @@ export const UTILITY_TYPE_CODE_LABEL = [
   { code: "04", label: "과태료/범칙금" },
   { code: "05", label: "회비" },
   { code: "06", label: "기타" },
-] as const;
+] as const satisfies ReadonlyArray<{ code: PublicChargeCode; label: string }>;
 
 /** financialDeductionDetail.rows 금융채무 라벨 단일출처 (inheritance-tax.ts:457). 엔진 label 변경 시 동기화 */
 export const FINANCIAL_DEBT_ROW_LABEL = "금융채무";
@@ -101,10 +102,9 @@ export interface Buppyo3DebtRow {
   amount: number; // ⑥
 }
 export interface Buppyo3UtilityRow {
-  codeLabel?: string; // ⑧ 미수집
+  code?: PublicChargeCode; // ⑧ 고르지 않으면 빈칸
   year?: string; // ⑨
   quarter?: string; // ⑩
-  detailName?: string; // 보완 표시
   amount: number; // ⑪
 }
 export interface Buppyo3FuneralRow {
@@ -174,7 +174,7 @@ export function buildBuppyo3Data(
     }));
   const utilityRows: Buppyo3UtilityRow[] = items
     .filter((d) => d.category === "tax")
-    .map((d) => ({ detailName: d.name.trim() || undefined, amount: d.amount }));
+    .map((d) => ({ code: d.publicChargeCode, amount: d.amount }));
   // 장례비 §14③: 식대 1,000만 + 봉안 500만 한도 내 공제 인정액만 표시 (행별 한도 적용, 합계 = funeralDeduction)
   const funeralItems = items.filter((d) => d.category === "funeral");
   const cappedFuneralAmounts = capFuneralRowAmounts(

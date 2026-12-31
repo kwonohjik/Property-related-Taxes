@@ -100,7 +100,7 @@ export function Buppyo3FormTable({ data }: { data: Buppyo3Data }) {
           <tbody>
             {data.utilityRows.map((r, i) => (
               <tr key={`u-${i}`}>
-                <td className={VAL} data-testid={`bp3-나-row-${i}-code`}>{r.detailName ?? ""}</td>
+                <td className={VAL} data-testid={`bp3-나-row-${i}-code`}>{r.code ?? ""}</td>
                 <td className={VAL}>&nbsp;</td>
                 <td className={VAL}>&nbsp;</td>
                 <td className={AMT} data-testid={`bp3-나-row-${i}-amount`}>{formatKRW(r.amount)}</td>
