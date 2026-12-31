@@ -42,7 +42,7 @@ export function ReplotReductionFields({
       </p>
 
       <div className="space-y-1.5">
-        <label className="text-sm font-medium">환지처분확정일</label>
+        <label className="text-sm font-medium">환지처분 공고일</label>
         <DateInput
           data-field="replottingConfirmDate"
           value={asset.replottingConfirmDate}
@@ -152,7 +152,7 @@ export function ReplotIncreaseFields({
     onAddAsset({
       assetLabel: "증환지 증가분",
       assetKind: "land",
-      // 증가분 취득일 = 환지처분확정일 익일 (당초분은 원취득일이라 그대로 복사하지 않음)
+      // 증가분 취득일 = 환지처분 공고일 익일 (당초분은 원취득일이라 그대로 복사하지 않음)
       acquisitionDate: asset.replottingConfirmDate ? calcDayAfter(asset.replottingConfirmDate) : "",
       acquisitionArea: areaStr,
       transferArea: areaStr,
@@ -185,14 +185,14 @@ export function ReplotIncreaseFields({
   return (
     <div className="space-y-3 rounded-md border border-orange-200 bg-orange-50/40 p-3 dark:bg-orange-950/40">
       <p className="text-xs text-orange-800 dark:text-orange-200">
-        증환지: 권리면적 초과분은 환지처분확정일 익일에 별도 취득한 것으로 봅니다.
+        증환지: 권리면적 초과분은 환지처분 공고일 익일에 별도 취득한 것으로 봅니다.
         이 자산에는 <strong>원래 토지분</strong>만 입력하고,
         증가분 자산을 자동 추가하여 취득가액을 별도 입력하세요.
       </p>
 
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2 md:items-start">
         <div className="space-y-1.5">
-          <label className="text-sm font-medium">환지처분확정일</label>
+          <label className="text-sm font-medium">환지처분 공고일</label>
           <DateInput
             value={asset.replottingConfirmDate}
             onChange={(v) => onChange({ replottingConfirmDate: v })}

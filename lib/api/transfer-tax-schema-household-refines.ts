@@ -431,6 +431,7 @@ export function residenceMonthsOverflowIssue(d: ResidenceCapFacts & {
   residencePeriodMonths?: number;
   redevelopment?: unknown;
   nonHousingToHousingConversion?: unknown;
+  residenceIntervals?: unknown;
 }, opts?: {
   /**
    * 같은 주택의 지분 카드(축 B) — 거주 개월은 사용자가 넣은 값이 아니라 ④가 `laterShareResidenceMonths`로 센 값이라 그 기산일(이월과세는 증여자 취득일)을 따른다.
@@ -452,10 +453,13 @@ export function residenceMonthsOverflowIssue(d: ResidenceCapFacts & {
   // 칸이 실제 날짜(< 1985)인 매매·상속·증여는 의제취득일부터 — ⑧과 같은 leaf(계획서 pre-deemed-inherit-gift-residence Q-3).
   //   ⑫ 기산일(가장 이른 후보) ≤ ⑧ 기산일이므로 둘 다 1985-01-01로 늦춰도 「⑧ 통과 ⇒ ⑫ 통과」가 유지된다.
   const cap = preDeemedResidenceCapStart(start.start, { acquisitionDate: d.acquisitionDate, acquisitionCause: d.acquisitionCause });
+  // 비주택 → 주택 용도변경이면 개시일부터가 상한(⑧과 같은 기준). 구간 입력은 ④가 개시일 전을 잘라 보내므로 직접 입력(구간 없음)만 본다.
+  const conversionStart = (d.nonHousingToHousingConversion as { residentialUseStartDate?: string } | null | undefined)?.residentialUseStartDate;
+  const converted = !isMixedUse && !d.residenceIntervals && !!conversionStart && conversionStart > cap.start;
   const msg = directResidenceMonthsOverflowError({
     months: residenceMonths,
-    acquisitionDate: cap.start,
-    startKind: cap.deemed ? "acquisition" : startKind,
+    acquisitionDate: converted ? conversionStart : cap.start,
+    startKind: converted ? "usage_conversion" : cap.deemed ? "acquisition" : startKind,
     transferDate: d.transferDate,
     field: "residencePeriodMonthsAsset",
     giftPriorHint: gift ? gift.donorSameHouseholdContinuous === true : d.acquisitionCause === "gift",

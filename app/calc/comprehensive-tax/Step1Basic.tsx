@@ -107,7 +107,7 @@ const LEGACY_LISTED_CORP_BADGE = {
 // 연도별 세법 요약 힌트 카드
 // ============================================================
 
-function YearLawHintCard({ year, isCorporate }: { year: number; isCorporate: boolean }) {
+function YearLawHintCard({ year, isCorporate, isOneHouseOwner }: { year: number; isCorporate: boolean; isOneHouseOwner: boolean }) {
   const currentYear = new Date().getFullYear();
   const params = getComprehensiveParams(year);
   const hasMultiHouseCap = year < 2023;
@@ -178,7 +178,7 @@ function YearLawHintCard({ year, isCorporate }: { year: number; isCorporate: boo
             <LawArticleModal legalBasis="종합부동산세법 §10" label="§10" />)
           </p>
         )}
-        {housingAmendment2027Notices(year, { isCorporate }).map((notice) => (
+        {housingAmendment2027Notices(year, { isCorporate, isOneHouseSingle: isOneHouseOwner }).map((notice) => (
           <p key={notice}>{notice}</p>
         ))}
         {isHousingTransitionalCapYear(year) && (
@@ -278,7 +278,7 @@ export function Step1Basic() {
             ))}
           </SelectContent>
         </Select>
-        <YearLawHintCard year={selectedYear} isCorporate={isCorporate} />
+        <YearLawHintCard year={selectedYear} isCorporate={isCorporate} isOneHouseOwner={formData.isOneHouseOwner} />
         <p className="text-xs text-muted-foreground">
           과세기준일: {formData.assessmentYear}-06-01 (
           <LawArticleModal legalBasis="종합부동산세법 §3" label="§3" />)

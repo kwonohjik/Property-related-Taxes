@@ -304,6 +304,7 @@ export function calculateComprehensiveTax(
       ...housingAmendment2027Notices(input.assessmentYear, {
         isCorporate,
         usesPriorYearAuto: input.previousYearAuto !== undefined,
+        isOneHouseSingle: input.isOneHouseOwner && input.properties.length === 1,
       }),
     );
   }

@@ -31,7 +31,7 @@ const PARCEL_1: ParcelInput = {
 
 const PARCEL_2: ParcelInput = {
   id: "parcel-2",
-  acquisitionDate: new Date("2007-04-27"), // 환지확정일 익일 (2007-04-26 + 1)
+  acquisitionDate: new Date("2007-04-27"), // 환지처분 공고일 익일 (2007-04-26 + 1)
   acquisitionMethod: "actual",
   acquisitionArea: 32.2,
   transferArea: 32.2,
@@ -145,8 +145,8 @@ describe("MP-4b: 미등기 개산공제 (취득기준시가 × 3/1000)", () => {
   });
 });
 
-// ── MP-5: 환지확정일 익일 보정 ──
-describe("MP-5: 환지확정일 익일 취득일 의제", () => {
+// ── MP-5: 환지처분 공고일 익일 보정 ──
+describe("MP-5: 환지처분 공고일 익일 취득일 의제", () => {
   it("replottingConfirmDate + 1일이 effectiveAcquisitionDate가 된다", () => {
     const input: MultiParcelInput = {
       propertyType: "land",
