@@ -21,6 +21,7 @@ import { callTransferTaxAPI } from "@/lib/calc/transfer-tax-api";
 import { parcelEffectiveAcquisitionDate } from "@/lib/calc/transfer-tax-api-parcels";
 import { representativeParcelAcquisitionDate } from "@/lib/calc/transfer-tax-api-parcels";
 import { validateStep } from "@/lib/calc/transfer-tax-validate";
+import { parcelSchema } from "@/lib/api/transfer-tax-schema-parcel";
 import { createDefaultTransferFormData } from "@/lib/stores/calc-wizard-store";
 import { withTestAddress } from "@/__tests__/fixtures/transfer-test-address";
 
@@ -165,11 +166,35 @@ describe("[A15] ④ 자산-수준 취득일 — 첫 필지가 환지의제여도
 describe("[A15] ⑧ 확정 불가 조합은 이미 차단된다 (추가 fallback이 불필요한 근거)", () => {
   it("A15-8: 환지 ON + 확정일 없음 → 차단", () => {
     expect(validateStep(0, parcelForm([replotted({ replottingConfirmDate: "" })]))).toMatch(
-      /환지처분확정일/,
+      /환지처분 공고일/,
     );
   });
 
   it("A15-9: 환지 OFF + 취득일 없음 → 차단", () => {
     expect(validateStep(0, parcelForm([parcel({ acquisitionDate: "" })]))).toMatch(/취득일/);
+  });
+});
+
+/**
+ * §162①9호 — 익일 취득은 **늘거나 준 면적**에만. 감환지 후 남은 토지는 환지 전 토지의 취득일이라
+ * 「늘어난 면적」 토글과 감환지 면적은 함께 설 수 없다(켜면 필지 전체의 취득일이 뒤로 밀려 보유기간이 줄었다).
+ */
+describe("감환지 필지 × 「환지처분으로 늘어난 면적」", () => {
+  const reduction = { areaScenario: "reduction", entitlementArea: "651.7", allocatedArea: "595", priorLandArea: "773.25", transferArea: "595" };
+
+  it("⑧ 차단 / 토글을 끄고 환지 전 취득일을 넣으면 통과", () => {
+    expect(validateStep(0, parcelForm([replotted(reduction)]))).toMatch(/감환지 후 남은 토지의 취득일은 환지 전 토지의 취득일/);
+    expect(validateStep(0, parcelForm([parcel(reduction)]))).toBeNull();
+  });
+
+  it("⑫ 차단 — 감환지 3필드 + 익일 의제", () => {
+    const body = {
+      id: "p1", acquisitionDate: "2005-04-10", acquisitionMethod: "actual", acquisitionPrice: 1,
+      acquisitionArea: 706, transferArea: 595, useDayAfterReplotting: true, replottingConfirmDate: "2003-01-01",
+      entitlementArea: 651.7, allocatedArea: 595, priorLandArea: 773.25,
+    };
+    const paths = (o: object) => parcelSchema.safeParse(o).error?.issues.map((i) => i.path.join(".")) ?? [];
+    expect(paths(body)).toContain("useDayAfterReplotting");
+    expect(paths({ ...body, useDayAfterReplotting: false })).not.toContain("useDayAfterReplotting");
   });
 });

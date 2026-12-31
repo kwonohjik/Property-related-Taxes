@@ -30,7 +30,7 @@ test.describe("증환지 환산 모드 — 증가분 자동복사 (PR#473 Phase 
     await page.getByTestId("area-scenario-select").click();
     await page.getByRole("option", { name: /증환지/ }).click();
 
-    // 환지처분확정일
+    // 환지처분 공고일
     const confirmDate = page.getByTestId("replot-inc-confirm-date");
     await confirmDate.getByLabel("연도", { exact: true }).fill("2007");
     await confirmDate.getByLabel("월", { exact: true }).fill("04");

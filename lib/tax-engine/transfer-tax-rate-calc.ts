@@ -13,10 +13,7 @@
  *     ⚠️ **재수출하지 않는다** — 그쪽이 `calcTax`를 쓰므로 되받으면 순환이 된다.
  */
 
-import {
-  applyRate,
-  calculateHoldingPeriod,
-} from "./tax-utils";
+import { applyRate, calculateHoldingPeriod } from "./tax-utils";
 import {
   appurtenantCardFollowsSurchargeRate,
   appurtenantCardSurchargeRateInput,
@@ -59,6 +56,15 @@ import { UNSOLD_98_FLAT_RATE, UNSOLD_98_FLAT_RATE_LABEL } from "./transfer-reduc
 import { judgeNblRateDeferral } from "./data/nbl-rate-deferral-era";
 import type { NblSurchargeExclusionReason } from "./types/transfer-result.types";
 import { shortTermWinsOverSurchargeNote, surchargeWinsShortTermNote } from "./transfer-tax-surcharge-short-term-note";
+import {
+  computeBracketBreakdown,
+  compareWithClause1,
+  suppressedShortTermArticle,
+  presaleRightClause4UnmetNote,
+  presaleRightClause4TiedNote,
+  withClause1Candidate,
+  type CalcTaxResult,
+} from "./transfer-tax-rate-calc-clause1";
 // re-export — §114조의2 가산세 축은 별 파일로 옮겼으나 기존 import 경로를 유지한다.
 export { calculateBuildingPenalty, resolveExtensionPenaltyBase } from "./transfer-tax-building-penalty";
 
@@ -67,17 +73,9 @@ export { calculateBuildingPenalty, resolveExtensionPenaltyBase } from "./transfe
 // ============================================================
 
 
-// `calcTax`의 결과 타입 · 누진 계산 · §104① 후단 비교는 `transfer-tax-rate-common.ts`(800줄 정책 분리) — 종전 import 경로를 위해 재수출한다.
-export { type CalcTaxResult, computeBracketBreakdown, compareWithClause1 } from "./transfer-tax-rate-common";
-import {
-  compareWithClause1,
-  computeBracketBreakdown,
-  presaleRightClause4TiedNote,
-  presaleRightClause4UnmetNote,
-  suppressedShortTermArticle,
-  withClause1Candidate,
-  type CalcTaxResult,
-} from "./transfer-tax-rate-common";
+// §104① 후단 비교 · 결과 타입은 `transfer-tax-rate-calc-clause1.ts` — 기존 경로 유지를 위한 재수출.
+export { computeBracketBreakdown, compareWithClause1 } from "./transfer-tax-rate-calc-clause1";
+export type { CalcTaxResult } from "./transfer-tax-rate-calc-clause1";
 
 export function calcTax(
   taxBase: number,

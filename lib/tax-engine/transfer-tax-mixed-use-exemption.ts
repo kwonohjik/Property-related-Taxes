@@ -10,7 +10,6 @@
  *
  * `warnings`에 in-place push한다(호출부 배열 순서 유지).
  */
-import { requiredOneHouseHoldingYears } from "./one-house/non-resident-holding";
 import type { OneHouseSpecialRulesData } from "./schemas/rate-table.schema";
 import type { DeemedOneHouseBasis } from "./types/multi-house-surcharge.types";
 import { TRANSFER } from "./legal-codes";
@@ -19,27 +18,28 @@ import type { MixedUseAssetInput } from "./types/transfer-mixed-use.types";
 import { calculateHoldingPeriod } from "./tax-utils";
 import {
   expropriationProvisoLandCutoff,
+  isLaterAcquiredLandHeldTooShort,
   landCoveredByExpropriationProviso,
 } from "./transfer-tax-appurtenant-land";
 import { houseExtensionLandHeldTooShort } from "./house-extension-land";
 import { meetsOneHouseHoldingResidence, resolveDeemedOneHouseBy155 } from "./transfer-tax-exemption";
 import { resolveExemptionHoldingStartDate } from "./transfer-tax-exemption-holding";
+import { resolveResidenceJudgmentDate } from "./transfer-tax-exemption-holding";
 import {
+  LATER_LAND_DIRECT_MONTHS_NOTICE,
+  LATER_LAND_RESIDENCE_ANALOGY_NOTICE,
+  houseWaivesLandResidence,
+  laterLandResidenceStatus,
   type LaterLandExclusionCause,
 } from "./later-land-residence";
-import { resolveWasRegulatedAtAcquisition } from "./transfer-tax-exemption-holding";
-import {
-  giftHouseholdFactDecides,
-  giftHouseholdNotice,
-  giftPriorResidenceDecides,
-  giftPriorResidenceNotice,
-} from "./one-house/gift-household-notice";
+import { resolveMixedHouseCountExclusionDate } from "./one-house/gift-household-basis";
 import {
   qualifiesCulturalHeritageHouse,
   qualifiesRuralHouse,
   qualifiesUnavoidableOutsideCapital,
 } from "./transfer-tax-exemption";
 import {
+  new994MergeOrderOf,
   surcharge15HouseCount,
   verifiedSpecialAct15Exclusions,
   collectKnownHouseExclusionIds,
@@ -53,25 +53,14 @@ import { resolveInheritedSellingHouseId } from "./transfer-inheritance-exclusion
 import { rebuildInheritedGapNotice } from "./one-house/self-rebuild-aggregation";
 import { resolveInventoryHouseExclusion } from "./transfer-inventory-house-exclusion";
 import { resolvePopulationDecline71_2 } from "./transfer-reductions/population-decline-71-2";
+import { resolveHouseCountExclusion, resolveSpecialHouseExclusions } from "./transfer-reductions";
 import type { HouseCountExclusionDetail } from "./transfer-reductions/unsold-98-9";
 import { resolveArticle89Clause2, type Article89Clause2Result } from "./transfer-tax-89-2-exclusion";
 import { article89ExceptionApplied } from "./transfer-tax-89-2-consequences";
 import { buildMixedDeemedInput, withInventoryExcluded } from "./transfer-tax-mixed-use-deemed-input";
 import type { MixedDeemedOmittedKey } from "./transfer-tax-mixed-use-deemed-input";
 import type { DeemedOneHouseReqInput } from "./one-house/merge-deeming";
-import { mixedUseUnmetNotices } from "./transfer-tax-mixed-use-unmet-notices";
 import { mergeRentalCarveoutNotice } from "./one-house/merge-rental-carveout";
-import { mixedUseRequirementReviewNotice } from "./transfer-tax-mixed-use-unmet-notices";
-import { mixedUseResidenceYearsLabel } from "./transfer-tax-mixed-use-unmet-notices";
-import { decisiveProvisoException } from "./one-house/decisive-proviso";
-import { deemedPathProvisoNotices } from "./transfer-tax-one-house-warnings";
-import { rental4hoUndeterminedNotice } from "./one-house/era-undetermined";
-import { rental4hoFavorableProviso } from "./one-house/era-notice-relevance";
-import { deemedAppliedIds, mixedUseExemptBasis } from "./transfer-tax-mixed-use-exempt-basis";
-import { resolveMixedSpecialActHouseCount } from "./transfer-tax-mixed-use-house-count";
-import { resolveMixedLaterLandExclusion } from "./transfer-tax-mixed-use-later-land";
-import { isOldSurchargeClauseEra } from "./data/surcharge-old-clauses-era";
-import { article89Clause2Notices } from "./transfer-tax-89-2-consequences";
 import { resolveMixedUseSurchargeDeemed, type MixedUseSurchargeDeemed } from "./transfer-tax-mixed-use-surcharge-deemed";
 import { changedPartMeetsOneHouse, mixedConversionReqInput, mixedConversionTemporaryTwoHouse } from "./transfer-tax-mixed-use-usage-change";
 import { mixedUsageChangeNotices, mixedUsageChangeRegionUnknownNotice, resolveMixedUsageChange } from "./transfer-tax-mixed-use-usage-change";
@@ -80,6 +69,7 @@ import type {
   Unsold989Result,
   SpecialHouseExclusionResolution,
 } from "./transfer-reductions";
+import { deemedAppliedIds, pushMixedExemptionNotices } from "./transfer-tax-mixed-use-exemption-notices";
 
 export function judgeMixedUseOneHouseExemption(
   asset: MixedUseAssetInput,
@@ -203,10 +193,52 @@ export function judgeMixedUseOneHouseExemption(
   );
   // §91① — 미등기양도자산에는 **비과세 규정을 적용하지 아니한다**. 주택분 12억 비과세도 배제.
   const isUnregistered = asset.isUnregistered === true;
-  // §89①3호 주택 수 제외(조특법 — `transfer-tax-mixed-use-house-count.ts`). `let`인 값은 아래 §71의2 인구감소지역 제외가 더한다.
-  const specialAct = resolveMixedSpecialActHouseCount(asset, transferDate);
-  const { mixedNew994Detail, mixedUnsold989Detail, mixedHouseCountExclusionDetails, hceAppliedForMerge } = specialAct;
-  let { houseCountExclusionApplied, verifiedSpecial, mixedSpecialHouseExclusionDetail, specialEntriesForMerge } = specialAct;
+  /**
+   * §89①3호 **주택수 제외** — 겸용 경로만 이 축을 건너뛰고 있었다 (D4-02).
+   *
+   * §99의4①·§98의9①은 「그 주택을 해당 1세대의 소유주택이 **아닌 것으로 보아** 소득세법
+   * §89①3호를 적용한다」로 **양도자산의 종류를 제한하지 않는다** — 겸용주택 양도에도 적용된다.
+   * 보유 감면주택(§98의2④ 등)·상속주택(§155②③)도 같은 층위다.
+   *
+   * 판정은 일반 경로와 **같은 정본 함수**를 쓴다. 「판정을 쪼개지 않는다」 — 위 §154① 요건과
+   * 같은 규약이다. 주택 수가 미전달이면 종전 동작(호출부 판정을 그대로 신뢰)을 유지한다.
+   */
+  let houseCountExclusionApplied = 0;
+  // E-14a — 그중 15호·13호 포섭이 해석으로 확인된 조특법 제외(보유 감면주택·§99의4·§98의9 — 단건과 같은 leaf)
+  let verifiedSpecial: ReturnType<typeof verifiedSpecialAct15Exclusions> = {
+    specialActVerified15Count: 0,
+    specialActVerified15Basis: [],
+  };
+  let mixedNew994Detail: New994Result | undefined;
+  let mixedUnsold989Detail: Unsold989Result | undefined;
+  let mixedHouseCountExclusionDetails: HouseCountExclusionDetail[] | undefined;
+  let mixedSpecialHouseExclusionDetail: SpecialHouseExclusionResolution | undefined;
+  // PR-3(§155④⑤ 합가 전 구성 — `knownHouseExclusionHouseIds`)가 빼고 셀 행 id 재료 — houseId가
+  // 있는 적용 건만 아래 `collectKnownHouseExclusionIds`가 거른다.
+  let hceAppliedForMerge: HouseCountExclusionDetail[] = [];
+  let specialEntriesForMerge: SpecialHouseExclusionResolution["entries"] = [];
+  if (asset.householdHousingCountForExclusion !== undefined) {
+    const hce = resolveHouseCountExclusion(asset.reductions ?? [], {
+      // D4-05 — 단건(`resolveHceGeneralHouseAcquisitionDate`)과 같은 우선순위: 동일세대 상속 개시일 → 증여 세대 통산 → 건물 취득일(V-4).
+      generalHouseAcquisitionDate: resolveMixedHouseCountExclusionDate(asset),
+      transferDate,
+      // §99의4 D5 합가 맥락 — 일반 경로와 **같은 함수**(`new994MergeOrderOf`). 겸용 명부(`multiHouse.houses`)에도 `mergeOrigin`이 실린다.
+      mergeOrder: new994MergeOrderOf({
+        marriageMerge: asset.multiHouse?.marriageMerge,
+        parentalCareMerge: asset.multiHouse?.parentalCareMerge,
+        houses: asset.multiHouse?.houses,
+      }),
+    });
+    const special = resolveSpecialHouseExclusions(asset.specialHouseExclusions, transferDate);
+    mixedNew994Detail = hce.new994Detail;
+    mixedUnsold989Detail = hce.unsold989Detail;
+    mixedHouseCountExclusionDetails = hce.details.length > 0 ? hce.details : undefined;
+    mixedSpecialHouseExclusionDetail = special.entries.length > 0 ? special : undefined;
+    houseCountExclusionApplied = hce.appliedList.length + special.excludedCount;
+    verifiedSpecial = verifiedSpecialAct15Exclusions(special, hce.appliedList);
+    hceAppliedForMerge = hce.appliedList;
+    specialEntriesForMerge = special.entries;
+  }
   const isOneHouseholdForHouseCount = asset.multiHouse?.isOneHousehold ?? asset.isOneHousehold ?? false;
   /**
    * E-14d — §155②③ 상속주택 제외. 단건과 **같은 정본**(`resolveInheritedHouseExclusionFromInput`)에 명부·괄호 사실을
@@ -451,147 +483,33 @@ export function judgeMixedUseOneHouseExemption(
         })
       : undefined;
   if (rebuildGap) warnings.push(rebuildGap.reason);
-  /**
-   * 결정 #38 후속 — 증여받은 겸용주택의 세대 사실 확인 필요 고지. 단건(`collectEraUndetermined`)과 **같은 문구·같은 반사실 규칙**
-   * (`gift-household-notice.ts`)이고, 겸용 결과에는 판정 보류 칸이 없어 경고로 싣는다. 세대 사실만 바꾼 §154① 판정이 결론을 가를 때만
-   * 낸다 — 주택 수·미등기·§89② 배제로 이미 과세면 말하지 않는다(단건 게이트와 같은 방향).
-   */
-  const giftBasis = asset.giftHouseholdBasis;
-  const giftNotice = giftHouseholdNotice(giftBasis, "gift");
-  if (
-    giftBasis &&
-    giftNotice &&
-    isOneHouseholdForHouseCount &&
-    houseCountOk &&
-    !isUnregistered &&
-    !clause2Excluded &&
-    giftHouseholdFactDecides(giftBasis, String(meetsOneHouseRequirements), (b) =>
-      String(meetsOneHouseHoldingResidence({ ...exemptionReqInput, giftHouseholdBasis: b }, oneHouseSpecialRules.one_house_exemption)),
-    )
-  ) {
-    warnings.push(giftNotice.reason);
-  }
-  // 결정 #38-7 — 증여 전 동일세대 거주 개월 고지. 같은 문구·같은 반사실 규칙(`gift-household-notice.ts`). 개월을 바꾼 §154① 판정이 결론을 가를 때만.
-  const giftPriorNotice = giftPriorResidenceNotice(giftBasis);
-  if (
-    giftBasis &&
-    giftPriorNotice &&
-    isOneHouseholdForHouseCount &&
-    houseCountOk &&
-    !isUnregistered &&
-    !clause2Excluded &&
-    giftPriorResidenceDecides(giftBasis, String(meetsOneHouseRequirements), (b) =>
-      String(meetsOneHouseHoldingResidence({ ...exemptionReqInput, giftHouseholdBasis: b }, oneHouseSpecialRules.one_house_exemption)),
-    )
-  ) {
-    warnings.push(giftPriorNotice.reason);
-  }
-  // §155⑥⑦⑧ 의제가 비과세를 연 경우 — 겸용주택에 이 특례를 적용한 정면 해석례가 없어 사실대로 알린다(S08-3).
-  //   D2-T1 · D2-U1 — ⑥·⑦을 뺀 3주택의 §155①(D3)도 겸용주택을 그 항의 「일반주택」으로 본 것이라 같은 고지를 낸다.
-  if (((!houseCountOkWithoutSpecial155 && special155Basis !== undefined) || overlapExcludedClause) && isOneHouseExempt) {
-    warnings.push(
-      `겸용주택의 주택 부분을 「${overlapExcludedClause ? `${overlapExcludedClause}을 뺀 §155①` : special155Basis}」에 따라 1세대1주택으로 보아 영 §154①을 적용했습니다 — ` +
-        "같은 영 §154③이 겸용주택을 주택으로 보고 §155⑥·⑦·⑧의 「일반주택」에서 겸용주택을 빼는 문언은 없으나, " +
-        "겸용주택 양도에 이 특례를 정면으로 적용한 해석례는 확인하지 못했습니다 — 확인 필요",
-    );
-  }
-  warnings.push(
-    ...article89Clause2Notices(article89Clause2, isOneHouseExempt, transferDate, {
-      // 미선언·확인 필요 고지는 선언이 비과세를 바꿀 때만(G5-8). 겸용 경로는 중과 적용 여부가 이 시점에 없어 구 §167의11①1호 시대 양도는 그대로 둔다.
-      coreWouldPass: houseCountOk && meetsOneHouseRequirements && !isUnregistered,
-      surchargeDeclarationMatters: isOldSurchargeClauseEra(transferDate),
-    }),
-  );
-  // 4호 미충족 · §155① 취득 선후 — 일반 경로와 같은 문장·같은 게이트(1세대 · 비과세 아님 · 핵심 판정 불성립 — 단건 `coreWouldPass`).
-  if (exemptionDeemedInput.isOneHousehold && !isOneHouseExempt && !(houseCountOk && meetsOneHouseRequirements && !isUnregistered)) {
-    warnings.push(
-      ...mixedUseUnmetNotices(exemptionDeemedInput, oneHouseSpecialRules, {
-        transferDate,
-        oneHouseExemptionProviso: asset.oneHouseExemptionProviso,
-      }),
-    );
-  }
-  // 삭제 전 §154①4호 미선택 안내 — 일반 경로와 같은 함수·같은 조건. 1주택은 그대로 내고(Q-3 a), 일시적 2주택·합가는
-  //   4호가 성립한다고 채운 반사실 판정이 비과세일 때만 낸다(일반 경로 `rental4hoDecides`와 같은 반사실 입력 · G-5).
-  //   미등기는 일반 경로도 내지 않는다.
-  if (exemptionDeemedInput.isOneHousehold && !isUnregistered) {
-    const rental4hoNotice = rental4hoUndeterminedNotice(exemptionDeemedInput, oneHouseSpecialRules, isOneHouseExempt, {
-      rental4hoDecides: () => {
-        if (clause2Excluded) return false;
-        const proviso = rental4hoFavorableProviso(transferDate);
-        const deemedWith4ho = resolveDeemedOneHouseBy155({ ...exemptionDeemedInput, oneHouseExemptionProviso: proviso }, oneHouseSpecialRules);
-        return (
-          (houseCountOk || deemedWith4ho !== undefined) &&
-          meetsOneHouseHoldingResidence({ ...exemptionReqInput, oneHouseExemptionProviso: proviso }, oneHouseSpecialRules.one_house_exemption)
-        );
-      },
-    });
-    if (rental4hoNotice) warnings.push(rental4hoNotice.reason);
-  }
-  // 일시적 2주택 · 합가 의제가 깨져 주택 수 축이 서지 않으면 아래 자체 §154① 문장이 나가지 않는다 — 정본 요건 검토표의
-  //   미충족 행을 일반 계산기와 같은 문장으로 알린다(`mixed-use-unmet-reason-calc.plan.md` Q-1 a). 위 고지와 같은 사유는 뺀다.
-  //   주택 수 축이 서지 않으면 비과세(`isOneHouseExempt`)도 아니다 — 따로 묻지 않는다.
-  if (exemptionDeemedInput.isOneHousehold && !houseCountOk) {
-    const reviewNotice = mixedUseRequirementReviewNotice(exemptionDeemedInput, oneHouseSpecialRules, {
-      isUnregistered,
-      article89Clause2,
-    }, warnings);
-    if (reviewNotice) warnings.push(reviewNotice);
-  }
-  // §155 의제 경로의 §154① 단서(5호 · 삭제 전 4호) 회신 근거·확인 필요 — 일반 경로와 같은 문장을 경고로 싣는다(근거 이름은 아래 「근거:」 줄).
-  const decisiveProviso = isOneHouseExempt
-    ? decisiveProvisoException(exemptionReqInput, oneHouseSpecialRules.one_house_exemption)
-    : undefined;
-  // 비과세 근거 — 일반 경로 `exemptReason`에 해당하는 문구를 결과 「근거:」 줄로 싣는다(`mixed-use-exempt-basis-row.plan.md` Q-1 a).
-  //   1주택 단서 근거는 종전 경고 문장(#3380)에서 이 줄로 옮겼다(Q-2 a). §155 의제 경로의 회신 고지(아래)는 경고에 남긴다.
-  const exemptBasis = isOneHouseExempt
-    ? mixedUseExemptBasis({
-        deemedOneHouseBy155: exemptionDeemed155,
-        mergeFacts: exemptionDeemedInput,
-        rentalResidenceDeemed: rentalResidence?.deemed === true,
-        ruralOverlap: ruralOverlapDeemed,
-        ruralKind: declared?.ruralHouse?.kind,
-        heritageOverlap: heritageOverlapDeemed,
-        special155Basis: houseCountOkWithoutSpecial155 ? undefined : special155Basis,
-        decisiveProviso,
-      })
-    : undefined;
-  if (decisiveProviso) {
-    warnings.push(
-      ...deemedPathProvisoNotices([
-        decisiveProviso.id,
-        ...deemedAppliedIds(exemptionDeemed155),
-        ...(special155Basis !== undefined ? ["155-6-special-house"] : []),
-      ]),
-    );
-  }
-  // 배제 확정 — 단건은 판정 결과(`article89Clause2`)를 결과 카드가 보여 주지만 겸용 결과뷰에는 그 칸이 없다 ⇒ 경고로 사유를 싣는다.
-  if (clause2Excluded && houseCountOk && meetsOneHouseRequirements && !isUnregistered) {
-    warnings.push(
-      "세대가 주택과 조합원입주권·분양권을 함께 보유한 상태에서 겸용주택을 양도해 「소득세법」 §89②에 따라 " +
-        "1세대1주택 비과세(§89①3호)를 적용하지 않았습니다 — 시행령 §156의2·§156의3의 예외를 적용하지 않았습니다(해당 여부는 판정 메뉴에서 확인 필요). 주택분도 과세됩니다.",
-    );
-  }
-  if (houseCountOk && !meetsOneHouseRequirements) {
-    // 어느 요건이 걸렸는지 사용자가 판별할 수 있도록 세 축을 모두 싣는다(침묵 과세 방지).
-    const r = oneHouseSpecialRules.one_house_exemption;
-    const holdingLabel =
-      exemptionHoldingStart.getTime() === asset.buildingAcquisitionDate.getTime()
-        ? "건물 보유기간"
-        : usageChange && exemptionHoldingStart.getTime() === usageChange.date.getTime()
-          ? "상가를 주택으로 바꾼 날부터 보유기간" // SR1225-136
-          : "세대 통산 보유기간";
-    warnings.push(
-      `${holdingLabel} ` +
-        `${exemptionHolding.years}년 ${exemptionHolding.months}개월 · ` +
-        `거주기간 ${mixedUseResidenceYearsLabel(exemptionReqInput.residencePeriodMonths)} · ` +
-        // 판정(`meetsOneHouseResidenceRequirement`)과 같은 술어 — 법정동 코드 · 통산 기산일(§154⑧3호 · 증여 세대 통산) 기준.
-        //   종전 입력 플래그를 그대로 써서 직접 API에서 판정과 반대 문구가 나왔다(V-3 · 2026-11-11 실측).
-        `취득 당시 조정대상지역 ${resolveWasRegulatedAtAcquisition(exemptionReqInput) ? "해당" : "미해당"} — ` +
-        `1세대1주택 비과세 요건(보유 ${requiredOneHouseHoldingYears(exemptionReqInput, r.minHoldingYears)}년, 조정대상지역 취득 시 거주 ` +
-        `${r.regulatedAreaMinResidenceYears}년, 소득세법 시행령 §154①) 미충족으로 주택분도 과세됩니다.`,
-    );
-  }
+  // §89②·§155 고지 · 비과세 근거 문구 — `transfer-tax-mixed-use-exemption-notices.ts`(800줄 정책 분리).
+  const exemptBasis = pushMixedExemptionNotices({
+    asset,
+    transferDate,
+    oneHouseSpecialRules,
+    warnings,
+    exemptionReqInput,
+    exemptionHoldingStart,
+    exemptionHolding,
+    usageChange,
+    meetsOneHouseRequirements,
+    isUnregistered,
+    isOneHouseExempt,
+    houseCountOk,
+    houseCountOkWithoutSpecial155,
+    special155Basis,
+    overlapExcludedClause,
+    isOneHouseholdForHouseCount,
+    clause2Excluded,
+    article89Clause2,
+    exemptionDeemedInput,
+    exemptionDeemed155,
+    rentalResidence,
+    ruralOverlapDeemed,
+    heritageOverlapDeemed,
+    declared,
+  });
 
   // SR1225-136 — 일부가 이미 주택이던 건물은 바꾼 부분만 용도변경일부터 다시 판정한다(양도일과 무관 · 추가 결정 6). 못 미치면 그 부분을 뗀다(1405).
   //   취득 때도 주택이 더 컸던 건물은 떼지 않고 확인 필요만 알린다(추가 결정 4).
@@ -643,8 +561,44 @@ export function judgeMixedUseOneHouseExemption(
         : undefined,
   });
 
-  // 주택보다 나중에 취득한 부수토지의 보유·거주요건(`transfer-tax-mixed-use-later-land.ts`)
-  const { laterLandExclusionCause, laterLandNotices } = resolveMixedLaterLandExclusion(asset, transferDate, exemptionReqInput, isOneHouseExempt);
+  /**
+   * 분리취득 G-3(`isLaterAcquiredLandExemptExcluded`)과 같은 규칙 — 영 §154①의 보유기간은 「해당 주택」의 것이라 주택보다
+   * **나중에** 취득한 부수토지는 그 토지를 취득한 날부터 센다. 보유요건(양도일 연혁 2년·3년) 미만이면 그 토지분은
+   * 1세대1주택 비과세 대상이 아니다. 같은 항 단서 2호 가목(수용)이 덮는 토지(사업인정 고시일 전 취득 — 5A)는 그대로 비과세다.
+   * 종전 겸용 엔진은 보유요건을 건물 취득일 하나로만 판정해 나중 토지도 통째로 비과세했다.
+   */
+  const laterLandHoldingUnmet =
+    isOneHouseExempt &&
+    isLaterAcquiredLandHeldTooShort(asset.landAcquisitionDate, asset.buildingAcquisitionDate, transferDate) &&
+    !landCoveredByExpropriationProviso(asset.landAcquisitionDate, expropriationProvisoLandCutoff(exemptionReqInput));
+  // 거주요건 — 조정대상지역에서 나중에 산 토지는 그 토지 보유기간 중 2년 거주(`later-land-residence.ts`). 부담부증여는 G-3과 같이 대상 밖.
+  const laterLandResidence =
+    isOneHouseExempt && !asset.burdenedGift
+      ? laterLandResidenceStatus({
+          landAcquisitionDate: asset.landAcquisitionDate,
+          houseAcquisitionDate: asset.buildingAcquisitionDate,
+          houseJudgmentDate: resolveResidenceJudgmentDate(exemptionReqInput),
+          transferDate,
+          regionCode: asset.regionCode,
+          regionInDesignatedDistrict: asset.regionInDesignatedDistrict,
+          landWasRegulatedAtAcquisition: asset.landWasRegulatedAtAcquisition,
+          residencePeriodMonths: asset.residencePeriodYears * 12,
+          landHoldingResidenceMonths: asset.landHoldingResidencePeriodYears === undefined ? undefined : asset.landHoldingResidencePeriodYears * 12,
+          waived: houseWaivesLandResidence(exemptionReqInput, asset.landAcquisitionDate),
+        })
+      : "not_applicable";
+  const laterLandExclusionCause = laterLandHoldingUnmet ? "holding" : laterLandResidence === "unmet" ? "residence" : null;
+  const laterLandNotices =
+    laterLandExclusionCause === "holding"
+      ? [
+          "주택보다 나중에 취득한 부수토지는 그 토지를 취득한 날부터 보유기간을 계산해 보유요건(「소득세법 시행령」 제154조 제1항) " +
+            "미만이므로 그 토지분은 1세대1주택 비과세에서 제외했습니다.",
+        ]
+      : laterLandExclusionCause === "residence"
+        ? [LATER_LAND_RESIDENCE_ANALOGY_NOTICE]
+        : laterLandResidence === "met_by_direct_months"
+          ? [LATER_LAND_DIRECT_MONTHS_NOTICE]
+          : [];
   warnings.push(...laterLandNotices);
 
   // 증축 증가분(2단계) — 1단계 단독주택(`resolveHouseExtensionLandExclusion`)과 같은 기산·같은 단서.

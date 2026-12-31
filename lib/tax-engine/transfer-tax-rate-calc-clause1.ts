@@ -1,14 +1,16 @@
 /**
- * `calcTax` 공용 — 결과 타입 · 누진 산출세액 · §104① 후단 비교 · 분양권 고지 문구. `transfer-tax-rate-calc.ts`에서 분리(800줄 정책 · 로직 무변경).
- * ⚠️ 결과 화면(클라이언트)도 거친다 — `transfer-tax-helpers`는 타입만 가져온다.
+ * 세율 결정 결과 타입 · 누진 구간 분해 · §104① **후단** 비교(1호와 특례 호 중 큰 산출세액) · 4호 단서 안내 — `calcTax`의 leaf.
+ * `transfer-tax-rate-calc.ts`에서 분리(800줄 정책). 그 파일이 재수출하므로 기존 import 경로는 그대로다.
  */
+
 import { calculateProgressiveTax } from "./tax-utils";
-import { TRANSFER, TRANSFER_REDUCTION_ARTICLE } from "./legal-codes";
-import { clauseSet, type RateClause, type SpecialRateBasis } from "./transfer-tax-rate-clause";
 import type { ParsedRates } from "./transfer-tax-helpers";
 import type { ShortTermRateResolution } from "./data/short-term-rate-history";
 import type { TransferTaxInput } from "./types/transfer.types";
+import { type RateClause, type SpecialRateBasis, clauseSet } from "./transfer-tax-rate-clause";
+import { TRANSFER, TRANSFER_REDUCTION_ARTICLE } from "./legal-codes";
 import type { NblSurchargeExclusionReason } from "./types/transfer-result.types";
+
 export interface CalcTaxResult {
   calculatedTax: number;
   surchargeType?: string;

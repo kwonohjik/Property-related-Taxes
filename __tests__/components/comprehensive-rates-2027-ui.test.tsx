@@ -36,6 +36,13 @@ describe("1단계 연도 안내", () => {
     expect(t).toContain("한도 800만원");
     expect(t).not.toContain("아직 계산에 반영되지 않았습니다");
   });
+  it("1세대 1주택자를 켜면 재산세 60% 고지가 나온다 — 2027부터", () => {
+    expect(step1("2027", { isOneHouseOwner: true })).toContain("본칙 60%로 계산");
+    cleanup();
+    expect(step1("2027")).not.toContain("본칙 60%로 계산");
+    cleanup();
+    expect(step1("2026", { isOneHouseOwner: true })).not.toContain("본칙 60%로 계산");
+  });
   it("2028: 주택 수와 관계없는 세율", () => {
     const t = step1("2028");
     expect(t).toContain("주택 수와 관계없이 0.5%~5.0%");

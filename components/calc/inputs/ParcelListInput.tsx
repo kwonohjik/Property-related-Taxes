@@ -129,6 +129,8 @@ export function ParcelListInput({ parcels, totalTransferPrice, onChange, showExp
       patch.allocatedArea = "";
       patch.priorLandArea = "";
     } else if (next === "reduction") {
+      patch.useDayAfterReplotting = false;
+      patch.replottingConfirmDate = "";
       patch.useExchangeLandReduction = true;
       patch.acquisitionArea = "";
       patch.transferArea = "";
@@ -226,11 +228,13 @@ export function ParcelListInput({ parcels, totalTransferPrice, onChange, showExp
 
               {/* 취득일 */}
               <div className="space-y-1.5">
+                {/* 감환지 필지의 남은 토지는 환지 전 취득일(§162①9호 본문) — 켜진 옛 값이 있으면 끌 수 있게 남긴다. */}
+                {(scenario !== "reduction" || p.useDayAfterReplotting) && (
                 <ToggleCard
                   variant="chip"
                   tone="amber"
-                  title="환지처분확정일 익일을 취득일로 적용"
-                  description="소득령 §162①9호 단서"
+                  title="환지처분으로 늘어난 면적입니다"
+                  description="취득일 = 환지처분 공고가 있은 날의 다음날(소득령 §162①9호 단서). 원래 토지분은 필지를 따로 두고 환지 전 취득일을 넣으세요"
                   checked={p.useDayAfterReplotting}
                   onCheckedChange={(v) =>
                     update(i, {
@@ -239,9 +243,10 @@ export function ParcelListInput({ parcels, totalTransferPrice, onChange, showExp
                     })
                   }
                 />
+                )}
                 {p.useDayAfterReplotting ? (
                   <div className="space-y-1.5">
-                    <Label className="text-sm">환지처분확정일</Label>
+                    <Label className="text-sm">환지처분 공고일</Label>
                     <DateInput
                       data-field={`parcels.${i}.replottingConfirmDate`}
                       value={p.replottingConfirmDate}
@@ -407,7 +412,7 @@ export function ParcelListInput({ parcels, totalTransferPrice, onChange, showExp
                       if (ent > 0 && all > 0 && ent < all) {
                         return (
                           <p className="text-xs text-orange-700 dark:text-orange-300">
-                            ⚠ 증환지(권리 {ent}㎡ &lt; 교부 {all}㎡) — 증가면적은 별도 취득으로 분리 계산 필요
+                            ⚠ 증환지(권리 {ent}㎡ &lt; 교부 {all}㎡) — 필지를 나누고 늘어난 면적 필지에서 「환지처분으로 늘어난 면적」을 켜세요
                           </p>
                         );
                       }
