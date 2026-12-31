@@ -25,6 +25,7 @@ import type {
   AssetCategory,
   Heir,
   PublicChargeCode,
+  PersonalDebtKind,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
 import {
   resolveFinancialEligibility,
@@ -60,6 +61,21 @@ export const DEBT_CATEGORY_LABEL: Record<DebtCategory, string> = {
   funeral: "장례비",
 };
 
+/** 부표3 ① — 직접 입력한 사적채무의 종류. 채무 편집의 선택지와 ① 칸의 단일 출처 */
+export const PERSONAL_DEBT_KIND_LABEL: Record<PersonalDebtKind, string> = {
+  private_loan: "개인사채",
+  shop_lease: "상가 임대보증금",
+  house_lease: "주택 임대보증금",
+  other: "기타(직접 입력)",
+};
+
+/** 직접 입력 채무의 ① 채무종류 — 금융채무는 구분이 곧 종류, 사적채무는 고른 값만(명칭·구분 이름으로 채우지 않는다) */
+function enteredDebtKindLabel(d: DebtItem): string {
+  if (d.category === "financial") return DEBT_CATEGORY_LABEL.financial;
+  if (d.debtKind === "other") return d.debtKindText?.trim() ?? "";
+  return d.debtKind ? PERSONAL_DEBT_KIND_LABEL[d.debtKind] : "";
+}
+
 export const FAMILY_BUSINESS_CATEGORY_LABEL: Record<FamilyBusinessCategory, string> = {
   business_real_estate: "가업용 부동산",
   business_equipment: "기계장치·설비",
@@ -93,10 +109,10 @@ const sumAmount = (rows: { amount: number }[]): number =>
 // ============================================================
 
 export interface Buppyo3DebtRow {
-  kindLabel: string; // ① name 우선 || DEBT_CATEGORY_LABEL (담보채무는 「종류 (자산명)」)
+  kindLabel: string; // ① 채무의 종류 (담보채무는 「종류 (자산명)」)
   incurredDate?: string; // ② 발생연월일
   endDate?: string; // ② 종료(예정)연월일 — 미수집
-  creditorName?: string; // ③ 담보채무의 입력 채권자명 (직접 입력 채무는 「채권자·내용」 한 칸이라 비운다)
+  creditorName?: string; // ③ 직접 입력 채무의 「채권자 성명(상호)」 · 담보채무의 입력 채권자명
   creditorId?: string; // ④ 미수집
   creditorAddress?: string; // ⑤
   amount: number; // ⑥
@@ -165,13 +181,17 @@ export function buildBuppyo3Data(
 
   let debtRows: Buppyo3DebtRow[] = items
     .filter((d) => d.category === "financial" || d.category === "personal")
-    .map((d) => ({
-      kindLabel: d.name.trim() || DEBT_CATEGORY_LABEL[d.category],
-      incurredDate: d.incurredDate,
-      creditorName: d.creditorName,
-      creditorAddress: d.creditorAddress,
-      amount: d.amount,
-    }));
+    .map((d) => {
+      // 담보 자동도출 행은 name이 「종류 (자산명)」이고 채권자명을 따로 싣는다
+      const derived = collateralItems.includes(d);
+      return {
+        kindLabel: derived ? d.name : enteredDebtKindLabel(d),
+        incurredDate: d.incurredDate,
+        creditorName: derived ? d.creditorName : d.name.trim() || undefined,
+        creditorAddress: d.creditorAddress,
+        amount: d.amount,
+      };
+    });
   const utilityRows: Buppyo3UtilityRow[] = items
     .filter((d) => d.category === "tax")
     .map((d) => ({ code: d.publicChargeCode, amount: d.amount }));

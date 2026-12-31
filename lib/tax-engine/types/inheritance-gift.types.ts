@@ -50,6 +50,7 @@ export type {
   DebtCategory,
   DebtItem,
   PublicChargeCode,
+  PersonalDebtKind,
 } from "./inheritance-gift-estate.types";
 export type {
   CohabitReasonType,

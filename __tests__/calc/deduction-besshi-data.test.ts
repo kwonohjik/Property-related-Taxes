@@ -44,7 +44,9 @@ describe("buildBuppyo3Data — 부표3 (가·나·다·라)", () => {
     expect(d.funeralRows.length).toBe(2);
     expect(d.funeralTotal).toBe(15_000_000);
     expect(d.funeralRows[1].detail).toContain("봉안시설");
-    expect(d.debtRows[0].kindLabel).toBe("은행채무"); // R-5 name 우선
+    // ① 채무종류 · ③ 채권자(입력 명칭) — 작성방법 2 (2026-12-31 사용자 결정, 종전 「name 우선」 대체)
+    expect(d.debtRows[0].kindLabel).toBe("금융채무");
+    expect(d.debtRows[0].creditorName).toBe("은행채무");
     expect(d.debtRows[0].creditorAddress).toBe("강남구 역삼동");
   });
 
