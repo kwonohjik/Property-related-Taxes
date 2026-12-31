@@ -28,12 +28,12 @@ const calc = (i: TransferTaxInput) => calculateTransferTax(i, loadFallbackTransf
 const USED: Prior = [{ year: 2025, type: "self_farming", amount: 100_000_000 }, { year: 2026, type: "self_farming", amount: 100_000_000 }];
 
 describe("단건", () => {
-  it("자경 5년 한도를 다 썼으면 §97의10을 적용한다 — 총 421,642,275 (종전 480,628,500)", () => {
+  it("자경 5년 한도를 다 썼으면 §97의10을 적용한다 — 총 428,196,300 (종전 480,628,500)", () => {
     for (const rows of [[SELF, PRL], [PRL, SELF]]) {
       const r = calc(land(rows, {}, USED));
-      expect([r.reductionTypeApplied, r.reductionAmount, r.totalTax]).toEqual(["public_rental_land", 65_540_250, 421_642_275]);
+      expect([r.reductionTypeApplied, r.reductionAmount, r.totalTax]).toEqual(["public_rental_land", 65_540_250, 428_196_300]);
     }
-    expect(calc(land([PRL], {}, USED)).totalTax).toBe(421_642_275);
+    expect(calc(land([PRL], {}, USED)).totalTax).toBe(428_196_300);
   });
   it("농특세까지 더하면 §69가 작다 — 총 717,128,500 (종전 725,617,275)", () => {
     const big = { transferPrice: 3_600_000_000, acquisitionPrice: 1_000_000_000 };

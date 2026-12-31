@@ -162,7 +162,7 @@ describe("§69의 남은 한도가 작아 §77을 적용한 신고 — 한도 �
 
   it.each([70_000_000, 90_000_000])("단건 = 함께 양도 = 다건 — 2026년 기감면 %d", async (in2026) => {
     for (const r of await three(in2026)) {
-      expect([r.calculatedTax, r.reductionAmount, r.totalTax]).toEqual([405_435_000, 60_815_250, 379_081_725]);
+      expect([r.calculatedTax, r.reductionAmount, r.totalTax]).toEqual([405_435_000, 60_815_250, 385_163_250]);
       const own = (r.lawChangeNotices ?? []).filter((n: J) => n.id === ID);
       expect(own).toHaveLength(1);
       expect(own[0].text).toContain(SEVENTY_SEVEN);
@@ -172,7 +172,7 @@ describe("§69의 남은 한도가 작아 §77을 적용한 신고 — 한도 �
   it("감면 이력이 없어도 연 한도 1억원보다 §77이 크면 같다 — 40억/5억: 1,035,435,000 × 15% = 155,315,250", async () => {
     const f = form([land(4_000_000_000, 500_000_000, [FARM, E77(4_000_000_000)])]);
     for (const r of [(await single(f)).result, await multi([f])]) {
-      expect([r.calculatedTax, r.reductionAmount, r.totalTax]).toEqual([1_035_435_000, 155_315_250, 968_131_725]);
+      expect([r.calculatedTax, r.reductionAmount, r.totalTax]).toEqual([1_035_435_000, 155_315_250, 983_663_250]);
       expect(idsOf(r)).toContain(ID);
     }
   });

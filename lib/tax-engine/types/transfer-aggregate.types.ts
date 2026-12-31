@@ -426,6 +426,8 @@ export interface PerPropertyBreakdown
   refDeterminedTax: number;
   /** 자산별 참고 지방 기준 산출세액(국세 눈금) — 소득세와 가산율이 다른 자산만. 자산별 지방소득세 표시 전용 */
   refLocalBasisTax?: number;
+  /** 지방에서 빼는 감면액 — `reductionAggregated`보다 작을 때만(2027년 이후 양도) */
+  refLocalReducible?: number;
   /**
    * 건별 단독 감면액 (단건 엔진이 이미 중복배제 적용).
    * 합산 재계산 전의 값으로 비교·디버깅용.

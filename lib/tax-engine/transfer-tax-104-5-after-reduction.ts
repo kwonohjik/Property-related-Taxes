@@ -8,7 +8,7 @@
  */
 import { isSec104_5ReductionParenthesisInForceForTaxYear } from "./data/sec104-5-reduction-parenthesis-era";
 import { applyReductionStatutoryCap } from "./transfer-tax-reduction-cap";
-import { resolveLocalIncomeTax } from "./transfer-local-income-tax";
+import { localReducibleAmount, resolveLocalIncomeTax } from "./transfer-local-income-tax";
 import { resolveTaxCreditRuralSurtax } from "./transfer-tax-rural-surtax";
 import type { SplitPartRateContext, SplitPartRateResult } from "./transfer-tax-split-rate";
 import type { resolveSplitAwareTax } from "./transfer-tax-split-rate";
@@ -80,7 +80,8 @@ export function resolveFavorableTax<T extends ReturnType<typeof resolveSplitAwar
     const { reductionTypeApplied } = reductions;
     const reductionAmount = cappedReduction(input, reductions);
     const determinedTax = Math.max(0, tax.calculatedTax - reductionAmount);
-    const local = resolveLocalIncomeTax({ localBasisTax: tax.local.calculatedTax, determinedTax, reductionAmount, section114_2Penalties: [] }).localIncomeTax;
+    const local = resolveLocalIncomeTax({ localBasisTax: tax.local.calculatedTax, determinedTax, reductionAmount, section114_2Penalties: [],
+      localReducible: localReducibleAmount(input.transferDate, [{ type: reductionTypeApplied, amount: reductionAmount }], reductionAmount) }).localIncomeTax;
     const rural = reductionTypeApplied && reductionAmount > 0
       ? resolveTaxCreditRuralSurtax({ reductionTypeApplied, reductionAmount, isSelfCultivatedExpropriatedLand: input.isSelfCultivatedExpropriatedLand }).surtax
       : 0;

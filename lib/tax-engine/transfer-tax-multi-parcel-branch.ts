@@ -9,7 +9,7 @@
  */
 
 import { applyRate, truncateToWon } from "./tax-utils";
-import { localIncomeTaxDetailEcho, localIncomeTaxFormula, resolveLocalIncomeTax } from "./transfer-local-income-tax";
+import { localIncomeTaxDetailEcho, localIncomeTaxFormula, localReducibleAmount, resolveLocalIncomeTax } from "./transfer-local-income-tax";
 import type { MultiHouseSurchargeResult } from "./multi-house-surcharge";
 import type { ParsedRates } from "./transfer-tax-helpers";
 import { calcBasicDeduction } from "./transfer-tax-helpers";
@@ -336,6 +336,7 @@ export function handleMultiParcelBranch(
   // 지방세법 §103의9② 가산분은 결정세액과 따로 절사한다(`localIncomeTaxOf`).
   const mpLocal = resolveLocalIncomeTax({
     localBasisTax: mpTaxResult.local.calculatedTax, determinedTax: mpDeterminedTax, reductionAmount: mpCappedReduction, section114_2Penalties: [mpPenaltyTax],
+    localReducible: localReducibleAmount(input.transferDate, [{ type: mpReductionTypeApplied, amount: mpCappedReduction }], mpCappedReduction),
   });
   const mpLocalIncomeTax = mpLocal.localIncomeTax;
   // 이 경로는 지방소득세 단계를 싣지 않는다 — 소득세의 10%와 갈릴 때만 근거를 남긴다.

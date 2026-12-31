@@ -13,6 +13,7 @@
 import { TRANSFER } from "./legal-codes";
 import { isSec104_5ReductionParenthesisInForceForTaxYear } from "./data/sec104-5-reduction-parenthesis-era";
 import { reductionTypeLabelOf } from "./transfer-reduction-type-labels";
+import { localReducibleAmount } from "./transfer-local-income-tax";
 import { applyRate, safeMultiplyThenDivide } from "./tax-utils";
 import {
   applyAnnualLimits,
@@ -90,6 +91,7 @@ export interface AggregateReductionArgs {
 export interface AggregateReductionResult {
   reductionBreakdown: ReductionBreakdownEntry[];
   reductionAmount: number;
+  reductionParts: { type?: string; amount: number }[];
 }
 
 /** ① M-8 — 유형별 감면 재계산 + 조특법 §133 한도. */
@@ -449,7 +451,15 @@ export function aggregateReductions(args: AggregateReductionArgs): AggregateRedu
     legalBasis: TRANSFER.REDUCTION_ANNUAL_LIMIT,
   });
 
-  return { reductionBreakdown, reductionAmount };
+  // 지방소득세가 유형별로 가르는 데 읽는 국세 감면액 — 유형별 재계산분 + 레거시 단순합분.
+  const reductionParts = [
+    ...reductionBreakdown.map((b) => ({ type: b.type as string, amount: b.cappedAggregateReduction })),
+    ...assetRecords
+      .filter((r) => !r.result.isExempt && !(r.result.reductionTypeApplied && (r.result.reducibleIncome ?? 0) > 0))
+      .map((r) => ({ type: r.result.reductionTypeApplied, amount: r.result.reductionAmount ?? 0 })),
+  ];
+
+  return { reductionBreakdown, reductionAmount, reductionParts };
 }
 
 /**
@@ -469,6 +479,8 @@ export function choose104_5AfterReduction(args: {
   calculatedTax: number;
   comparedTaxApplied: "groups" | "general" | "none";
   perClause: PerClauseContext;
+  /** 지방 비교 — 지방에서 빼는 감면만 차감한다(`localReducibleAmount`). 국세 비교는 넘기지 않는다. */
+  localTransferDate?: Date;
 }): {
   calculatedTax: number;
   comparedTaxApplied: "groups" | "general" | "none";
@@ -485,9 +497,12 @@ export function choose104_5AfterReduction(args: {
   // 괄호는 2020.1.1. 양도분부터다(제16834호 부칙 제2조②) — 그 전 과세기간은 감면 전 MAX를 유지한다.
   if (!isSec104_5ReductionParenthesisInForceForTaxYear(args.base.taxYear)) return keepPre;
   if (args.perClause.clauseTaxes.size <= 1) return keepPre;
-  const reductionOf = (calculatedTax: number, perClause?: PerClauseContext) =>
-    aggregateReductions({ ...args.base, calculatedTax, perClause, steps: [], warnings: [] })
-      .reductionAmount;
+  const reductionOf = (calculatedTax: number, perClause?: PerClauseContext) => {
+    const r = aggregateReductions({ ...args.base, calculatedTax, perClause, steps: [], warnings: [] });
+    return args.localTransferDate
+      ? localReducibleAmount(args.localTransferDate, r.reductionParts, r.reductionAmount)
+      : r.reductionAmount;
+  };
   const netGroups = args.calculatedTaxByGroups - reductionOf(args.calculatedTaxByGroups, args.perClause);
   const netGeneral = args.calculatedTaxByGeneral - reductionOf(args.calculatedTaxByGeneral);
   if (pre.comparedTaxApplied !== "general" && netGeneral > netGroups) {

@@ -47,7 +47,7 @@ import type {
 } from "./types/transfer-mixed-use.types";
 import type { TaxBracket } from "./types";
 import { LOCAL_NON_BUSINESS_ADDON_RATE } from "./data/local-surcharge-rate-history";
-import { localIncomeTaxDetailEcho, resolveLocalIncomeTax } from "./transfer-local-income-tax";
+import { localIncomeTaxDetailEcho, localReducibleAmount, resolveLocalIncomeTax } from "./transfer-local-income-tax";
 import { MIXED_NBL_ADDITIONAL_RATE, type MixedNblRate } from "./transfer-tax-mixed-use-nbl-rate";
 
 export type { MixedUseRatePart };
@@ -254,7 +254,11 @@ export function buildTotalTax(
   // 지방소득세 base는 **결정세액**이다(지방세법 §103② 과세표준 × §103의3 세율 − §103의4 감면).
   // 국세기본법 §47의2~§47의4 가산세는 §103의2 3호 열거에 없어 대상이 아니다.
   // (겸용에는 §114조의2가 없으므로 §103의9② 가산분도 없다.)
-  const local = resolveLocalIncomeTax({ localBasisTax, determinedTax, reductionAmount: post.reductionAmount });
+  const local = resolveLocalIncomeTax({
+    localBasisTax, determinedTax, reductionAmount: post.reductionAmount,
+    // 감면은 `postTax`가 있어야 생긴다 — 없으면 0이다.
+    localReducible: postTax ? localReducibleAmount(postTax.transferDate, [{ type: post.reductionTypeApplied, amount: post.reductionAmount }], post.reductionAmount) : 0,
+  });
   const localTax = local.localIncomeTax;
 
   return {
@@ -544,7 +548,13 @@ function computeMixedUsePostTax(
   // US-29 — 지방소득세 가산세(지방세기본법 §53~§55)
   const localIncomePenalty = computeLocalIncomePenalty(input.filingPenaltyDetails, penalty, {
     delayed: input.delayedPaymentDetails,
-    own: { determinedTax, basisDelta: resolveLocalIncomeTax({ localBasisTax, determinedTax, reductionAmount }).basisDelta },
+    own: {
+      determinedTax,
+      basisDelta: resolveLocalIncomeTax({
+        localBasisTax, determinedTax, reductionAmount,
+        localReducible: localReducibleAmount(input.transferDate, [{ type: result.reductionTypeApplied, amount: reductionAmount }], reductionAmount),
+      }).basisDelta,
+    },
   });
 
   return {

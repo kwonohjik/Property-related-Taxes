@@ -43,7 +43,7 @@ import { taxBeforeIncomeDeduction } from "./transfer-tax-aggregate-rural-baselin
 import { computeSettlement } from "./transfer-tax-settlement";
 import { TRANSFER } from "./legal-codes";
 import { applyRate } from "./tax-utils";
-import { localIncomeTaxDetailEcho, localIncomeTaxFormula, resolveLocalIncomeTax } from "./transfer-local-income-tax";
+import { localIncomeTaxDetailEcho, localIncomeTaxFormula, localReducibleAmount, resolveLocalIncomeTax } from "./transfer-local-income-tax";
 import {
   validateInput,
   offsetLosses,
@@ -373,6 +373,7 @@ export function computeAggregateOnce(
   const lb = computeGroupsAndComparison(assetRecords, taxableAfterReduction, allocatedBasic, rates, partBasic, "local", longResidenceBasic, partExcess);
   const localChoice = choose104_5AfterReduction({
     base: m8Base,
+    localTransferDate: assetRecords[0].item.transferDate,
     calculatedTaxByGroups: lb.calculatedTaxByGroups,
     calculatedTaxByGeneral: lb.calculatedTaxByGeneral,
     calculatedTax: lb.calculatedTax,
@@ -410,7 +411,7 @@ export function computeAggregateOnce(
 
   // M-8: 감면 합산 — 유형별 비율 재계산 + 조특법 §133 한도. 상세는 reduction-step ① 참조.
   // F-9 · Q-2 — 「전체 누진」이 채택되면 산출세액이 한 덩어리라 호별로 나눌 A가 없다(합산 유지).
-  const { reductionBreakdown, reductionAmount } = aggregateReductions({
+  const { reductionBreakdown, reductionAmount, reductionParts } = aggregateReductions({
     ...m8Base,
     calculatedTax,
     perClause,
@@ -472,8 +473,10 @@ export function computeAggregateOnce(
   // §114조의2 건물 가산세분은 §103의9②(감정·환산취득가액의 1천분의 5)로 **자산별로 따로** 절사해 더한다
   // (단건 엔진 finalize와 같은 `localIncomeTaxOf`). 합친 뒤 10%를 자르면 끝수가 합쳐져 1원 어긋난다.
   // 신고불성실·납부지연 가산세(국세기본법 §47의2~5)는 §103의2 3호 열거에 없어 대상이 아니다.
+  const localReducible = localReducibleAmount(assetRecords[0].item.transferDate, reductionParts, reductionAmount);
   const local = resolveLocalIncomeTax({
     localBasisTax,
+    localReducible,
     determinedTax: determinedTaxBeforePenalty,
     reductionAmount,
     section114_2Penalties: assetRecords.map((r) => (r.result.isExempt ? 0 : r.result.penaltyTax ?? 0)),
@@ -482,7 +485,7 @@ export function computeAggregateOnce(
   if (local.detail) {
     steps.push({ label: "지방소득세", formula: localIncomeTaxFormula(local, determinedTaxBeforePenalty, perAssetBuildingPenalty), amount: localIncomeTax, legalBasis: TRANSFER.LOCAL_INCOME_TAX });
   }
-  if (local.detail && reductionAmount > 0) {
+  if (local.detail && reductionAmount > 0 && localReducible === reductionAmount) {
     warnings.push(
       "이 신고는 지방소득세 세율이 소득세의 10%와 다르고 감면도 있습니다. 지방소득세는 소득세 감면세액의 10%를 뺀 것으로 계산했습니다 — " +
         "합산 신고에서 세율이 갈릴 때 감면세액을 정하는 방법에 관한 해석례를 확인하지 못했습니다. 확인 필요.",
