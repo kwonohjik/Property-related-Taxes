@@ -4,7 +4,7 @@
  * GiftSelectedBesshiPages — 통합 결과 PDF(ResultPdfDocument)의 증여세 별지 선택 출력.
  *
  * selectedSectionIds(POST 선택 출력)에 따라 별지 Page를 조건부 렌더:
- *   filing-form-10(별지10호)·simultaneous-filing-10(동시증여 건 1..N 별지10호 + 수증자 합계)·filing-form-10-4(§45의4 사업기회)·filing-form-10-3(§45의3 일감몰아주기)·valuation-form(부표1)·listed/unlisted-stock-besshi(주식, 재사용).
+ *   filing-form-10(별지10호)·simultaneous-filing-10(동시증여 건 1..N 별지10호 + 수증자 합계)·filing-form-10-4(§45의4 사업기회)·filing-form-10-3(§45의3 일감몰아주기)·besshi-6-casualty(별지6호 재해손실)·valuation-form(부표1)·listed/unlisted-stock-besshi(주식, 재사용).
  * 데이터는 화면 결과뷰(GiftTaxResultView)와 동일 — besshi10Rows·valuationResults·estateItems 합성 → dual-truth 0.
  * 저장 input_data(=raw form)에서 화면과 동일 가공(estateItems = giftItems + stockItems).
  *
@@ -22,6 +22,8 @@ import { RcBesshiGiftPdfPages } from "./GiftRelatedCorpBesshiPdf";
 import { hasRcBesshiForm } from "@/lib/calc/gift-deemed-rc-form";
 import { GiftValuationFormPdfPage } from "./GiftValuationFormPdfDocument";
 import { ListedStockBesshiPages } from "./ListedStockBesshiPdfDocument";
+import { Besshi6CasualtyPages } from "./Besshi6CasualtyLossPdfDocument";
+import { buildGiftBesshi6Sheets } from "@/lib/calc/besshi-6-casualty-data";
 import { UnlistedStockBesshiPages } from "./UnlistedStockBesshiPdfDocument";
 import { resolveActiveUnlistedValuation } from "@/lib/calc/unlisted-valuation-mode";
 import { injectUnlistedV2EvaluationDate } from "@/lib/calc/unlisted-valuation-mode";
@@ -100,6 +102,18 @@ export function GiftSelectedBesshiPages({
     />
   );
 
+  // 별지 제6호서식 (§54 재해손실) — 화면 GiftCasualtyBesshiSections와 같은 빌더
+  const subForms = (inputData?.simultaneousGiftForms as { giftItems?: EstateItem[]; stockItems?: EstateItem[] }[] | undefined) ?? [];
+  const casualtySheets = want("besshi-6-casualty")
+    ? buildGiftBesshi6Sheets({
+        result: giftResult,
+        estateItems: estateItemsArr,
+        simultaneousResults,
+        simultaneousItems: subForms.map((sub) => [...(sub.giftItems ?? []), ...(sub.stockItems ?? [])]),
+        simultaneousLabels,
+      })
+    : [];
+
   // 부표1 (증여재산 및 평가명세서)
   const valForm = want("valuation-form") && valuationResults.length > 0;
 
@@ -154,6 +168,9 @@ export function GiftSelectedBesshiPages({
           {simTotal}
         </Page>
       )}
+      {casualtySheets.map((sheet) => (
+        <Besshi6CasualtyPages key={sheet.key} data={sheet.data} caseLabel={sheet.caseLabel} />
+      ))}
       {valForm && (
         <GiftValuationFormPdfPage
           valuationResults={valuationResults}

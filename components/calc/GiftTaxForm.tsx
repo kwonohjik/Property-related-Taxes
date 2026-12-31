@@ -404,6 +404,7 @@ export function GiftTaxForm() {
         simultaneousResults={simultaneousResults.length > 0 ? simultaneousResults : undefined}
         simultaneousResultLabels={simultaneousResultLabels.length > 0 ? simultaneousResultLabels : undefined}
         mainDonor={form.donor || undefined}
+        simultaneousEstateItems={form.simultaneousGiftForms?.map((sub) => [...sub.giftItems, ...sub.stockItems])}
       />
     );
   }

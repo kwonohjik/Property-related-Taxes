@@ -18,6 +18,7 @@ import { hasBuildingStdReport } from "@/components/calc/results/BuildingStdPrice
 import { hasGiftTwoStreamDetail } from "@/components/calc/results/GiftTwoStreamDetailSection";
 import { isOrdinaryGiftStreamEmpty } from "@/lib/calc/gift-ordinary-stream-empty";
 import { hasRcBesshiForm } from "@/lib/calc/gift-deemed-rc-form";
+import { hasGiftBesshi6 } from "@/lib/calc/besshi-6-casualty-data";
 
 export function buildGiftAvailablePrintIds({
   result,
@@ -60,6 +61,7 @@ export function buildGiftAvailablePrintIds({
   if (items.some((it) => it.businessOpportunityDetail?.form && !it.businessOpportunityDetail.settlement)) s.add("filing-form-10-4");
   // 렌더 가드(GiftTaxResultView의 rcItem)와 같은 술어 — 화면에 있는 서식만 인쇄 선택에 뜬다
   if (items.some(hasRcBesshiForm)) s.add("filing-form-10-3");
+  if ([result, ...(simultaneousResults ?? [])].some(hasGiftBesshi6)) s.add("besshi-6-casualty");
   if (result.aggregationExcludedDetail) s.add("aggregation-excluded");
   if (result.valuationResults.length > 0) s.add("valuation-form");
   if (hasBuildingStdReport({ estateItems: items })) s.add("building-std-report");

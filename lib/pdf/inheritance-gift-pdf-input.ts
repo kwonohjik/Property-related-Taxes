@@ -89,8 +89,11 @@ export function buildGiftPdfInputData(p: {
   giftDate?: string;
   /** 현 증여자 — 부표1 A24 행을 §47② 합산 회차로 좁히는 판정 입력(화면과 같다). 키는 폼 이름 `donor`. */
   mainDonor?: GiftDonorRelation;
+  /** 별지 제6호서식 동시증여 건별 재산 — 키는 폼 이름 */
+  simultaneousEstateItems?: EstateItem[][];
 }): Record<string, unknown> {
   return {
+    simultaneousGiftForms: p.simultaneousEstateItems?.map((items) => ({ giftItems: items })),
     giftItems: p.estateItems,
     priorGifts: p.priorGifts,
     giftDate: p.giftDate,

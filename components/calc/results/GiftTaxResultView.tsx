@@ -59,6 +59,7 @@ import { FarmlandReductionCard } from "@/components/calc/results/FarmlandReducti
 import { NomineeAggregationBasisCard } from "@/components/calc/results/NomineeAggregationBasisCard";
 import { GiftDeductionTransitionNote } from "@/components/calc/results/GiftDeductionTransitionNote";
 import { GiftDisasterLossDetailCard } from "@/components/calc/results/GiftDisasterLossDetailCard";
+import { GiftCasualtyBesshiSections } from "@/components/calc/results/GiftCasualtyBesshiSections";
 import { GiftTwoStreamDetailSection } from "@/components/calc/results/GiftTwoStreamDetailSection";
 import { hasGiftTwoStreamDetail } from "@/components/calc/results/GiftTwoStreamDetailSection";
 import { GiftCoreResultCard } from "@/components/calc/results/GiftCoreResultCard";
@@ -167,6 +168,8 @@ interface Props {
   simultaneousResultLabels?: string[];
   /** 건 0의 donor — 합계 카드 레이블용 */
   mainDonor?: GiftDonorRelation;
+  /** 추가 건별 증여재산 (`simultaneousResults`와 같은 순서) — 별지 제6호서식 재산종류·소재지 */
+  simultaneousEstateItems?: EstateItem[][];
 }
 
 export function GiftTaxResultView({
@@ -193,6 +196,7 @@ export function GiftTaxResultView({
   simultaneousResults,
   simultaneousResultLabels,
   mainDonor,
+  simultaneousEstateItems,
 }: Props) {
   const [showValuation, setShowValuation] = useState(false);
   const [pdfBusy, setPdfBusy] = useState(false);
@@ -259,7 +263,7 @@ export function GiftTaxResultView({
         // 동시증여 추가 건(건 1..N)은 별지 제10호서식·주의 사항·합계를 PDF에도 싣는다 — gift-besshi-pages·gift-warning-notes가 읽는다
         // (이력 자동 저장과 같은 모양 — GiftTaxForm)
         resultData: withGiftSimultaneousResults(result, simultaneousResults, simultaneousResultLabels),
-        inputData: buildGiftPdfInputData({ estateItems, priorGifts, giftDate, mainDonor }),
+        inputData: buildGiftPdfInputData({ estateItems, priorGifts, giftDate, mainDonor, simultaneousEstateItems }),
         selectedSectionIds: pdfSections,
         filename: `증여세_계산결과_${formatIsoStamp()}.pdf`,
       });
@@ -388,6 +392,17 @@ export function GiftTaxResultView({
         simultaneousResults={simultaneousResults}
         simultaneousResultLabels={simultaneousResultLabels}
         mainDonor={mainDonor}
+        selectedPrintIds={selectedPrintIds}
+      />
+
+      {/* 별지 제6호서식 재해손실 공제신고서 (§54) — 뺀 공제액이 있는 증여 건마다 */}
+      <GiftCasualtyBesshiSections
+        result={result}
+        estateItems={estateItems}
+        simultaneousResults={simultaneousResults}
+        simultaneousItems={simultaneousEstateItems}
+        simultaneousLabels={simultaneousResultLabels}
+        giftDate={giftDate}
         selectedPrintIds={selectedPrintIds}
       />
 

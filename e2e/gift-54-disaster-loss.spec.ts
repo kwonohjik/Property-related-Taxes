@@ -67,6 +67,8 @@ test.describe("증여세 §54 재해손실공제", () => {
     await expect(page.getByTestId("besshi10-0-㉛")).toContainText("30,000,000");
     await expect(page.getByTestId("gift-disaster-loss-detail-card")).toBeVisible();
     await expect(page.getByTestId("gift-disaster-loss-detail-total")).toHaveText("30,000,000");
+    // 별지 제6호서식 — 같은 공제액이 ④ 합계로 나간다
+    await expect(page.getByTestId("gift-b6c-case-0-total")).toContainText("30,000,000");
   });
 
   test("[E2E-G54-2] 재난 발생일이 신고기한(2025-06-30) 밖이면 「다음」에서 차단", async ({ page }) => {

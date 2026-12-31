@@ -52,7 +52,7 @@ export const B6_ATTACH_BLOCKS: Bfb1Block[] = [
 
 export function b6Blocks(d: Besshi6CasualtyData): Bfb1Block[] {
   // 「기타」는 서식에 칸이 없어 「자연재해 등」에 표시한다(주석은 어댑터)
-  const picked = d.disasterType === "other" ? "natural" : d.disasterType;
+  const picked = new Set<string>(d.disasterTypes.map((t) => (t === "other" ? "natural" : t)));
   return [
     {
       title: "1. 신고인",
@@ -76,7 +76,7 @@ export function b6Blocks(d: Besshi6CasualtyData): Bfb1Block[] {
           key: "disaster",
           cells: [
             head("재난의 종류", 18),
-            label(DISASTERS.map(([key, name]) => `[${picked === key ? "√" : " "}]${name}`).join(" "), 46),
+            label(DISASTERS.map(([key, name]) => `[${picked.has(key) ? "√" : " "}]${name}`).join(" "), 46),
             head("재난발생일", 14),
             label(d.disasterDate, 22),
           ],
