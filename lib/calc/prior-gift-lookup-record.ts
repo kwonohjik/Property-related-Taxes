@@ -272,6 +272,39 @@ export const LEGACY_UNPAID_TAX_PRIOR_ROUND_MESSAGE =
   "앞 회차 행에 증여자가 대신 낸 증여세가 빠진 채 계산한 이력입니다 — 그 이력의 사전증여 행을 삭제하고 앞 회차를 다시 불러와 " +
   "계산·저장한 뒤 불러오세요";
 
+/** 대납 회차의 감면 농지 ㉣에 대신 낸 증여세분 세액이 섞인 채 저장한 이력 — 문구 */
+export const LEGACY_DONOR_PAID_FARMLAND_MESSAGE =
+  "감면 농지의 증여세를 증여자가 대신 낸 이력을 예전 방식으로 저장해 감면받은 농지가액이 다를 수 있습니다 — " +
+  "다시 계산해 저장한 뒤 불러오세요";
+
+/** 그런 앞 회차의 값(㉯)으로 합산해 저장한 뒤 회차 이력 — 다시 계산만 해서는 행이 그대로라 풀리지 않는다 */
+export const LEGACY_DONOR_PAID_FARMLAND_PRIOR_MESSAGE =
+  "앞 회차(감면 농지·증여자 대납)를 예전 방식 값으로 합산해 계산한 이력입니다 — 앞 회차를 다시 계산해 저장하고, " +
+  "이 이력의 사전증여 행을 삭제해 다시 불러와 계산·저장한 뒤 불러오세요";
+
+/** 이 이력(또는 이 이력이 합산한 앞 회차)이 예전 ㉣으로 저장됐으면 그 문구. 이번 증여가 감면 농지면 앞 농지는 전액 합산이라 ㉯를 쓰지 않는다 */
+export function legacyDonorPaidFarmlandMessage(
+  input: Record<string, unknown>,
+  result: Record<string, unknown>,
+  records: ReadonlyArray<{ id: string; taxType: string; resultData?: unknown }>,
+): string | undefined {
+  if (hasLegacyDonorPaidFarmlandBase(result)) return LEGACY_DONOR_PAID_FARMLAND_MESSAGE;
+  if (hasReducedFarmlandItem(input.giftItems)) return undefined;
+  return someAggregatedSourceRow(input, records, (_rowAmount, source) => hasLegacyDonorPaidFarmlandBase(source))
+    ? LEGACY_DONOR_PAID_FARMLAND_PRIOR_MESSAGE
+    : undefined;
+}
+
+/**
+ * 감면이 5년 한도에 걸린 대납 회차인데 `donorPaidExcludedBase`가 없는가(도입 전 저장분) — 저장된 ㉣·㉮를 그대로 쓰면 뒤 회차
+ * 합산가액(㉯)이 달라진다. 한도 미달이던 회차는 값이 같아 남긴다.
+ */
+function hasLegacyDonorPaidFarmlandBase(result: Record<string, unknown>): boolean {
+  const d = result.farmlandReductionDetail as Partial<NonNullable<GiftTaxResult["farmlandReductionDetail"]>> | undefined;
+  if (!d || d.donorPaidExcludedBase !== undefined || readDonorPaidTax(result) <= 0) return false;
+  return (d.reductionAmount ?? 0) > 0 && (d.reductionAmount ?? 0) >= (d.reductionLimitRemaining ?? Infinity);
+}
+
 /** 대납액을 같은 증여일·증여자의 별도 행(출처 없음, 금액 = 대납액)으로 넣었는가 — 그 계산의 합산에는 대납액이 들어 있다 */
 export function hasSeparatePaidTaxRow(rows: ReadonlyArray<Partial<PriorGift>>, row: Partial<PriorGift>, paidTax: number): boolean {
   return rows.some(
