@@ -3,6 +3,7 @@
  *
  * 자동 합산(④ suggestFarmingAssetValue) · 자산 카드 배지(⑤) · 결과 고지(⑦ farmingNotices)가 함께 쓴다.
  */
+import { farmingDecreeText } from "@/lib/tax-engine/data/farming-decree-article";
 import type { EstateItem, Heir } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { FarmingInheritanceInput } from "@/lib/tax-engine/types/inheritance-farming.types";
 import { farmingItemAmounts } from "@/lib/calc/farming-item-amounts";
@@ -136,7 +137,7 @@ export function farmingExclusionNotes(
   if (unchecked > 0) notes.push(`'상속개시일 2년 전부터 영농 사용' 미충족 ${unchecked}건 제외 (§16⑤1호, 수동 설정)`);
   const village = of("village_fishery").length;
   if (village > 0) notes.push(`마을어업·협동양식업 면허 ${village}건 제외 (§16⑤1호마목)`);
-  return notes;
+  return notes.map((n) => farmingDecreeText(n, deathDate));
 }
 
 /**
@@ -157,7 +158,7 @@ export function farmingStockTwoYearNote(
         (limit !== undefined && i.farmingUseStartDate !== undefined && i.farmingUseStartDate > limit)),
   ).length;
   return count > 0
-    ? `법인 영농 주식에는 「2년 전부터 영농에 사용」 요건이 없어 ${count}건을 넣었습니다 (§16⑤2호). 빼려면 영농 분류를 해제하세요.`
+    ? farmingDecreeText(`법인 영농 주식에는 「2년 전부터 영농에 사용」 요건이 없어 ${count}건을 넣었습니다 (§16⑤2호). 빼려면 영농 분류를 해제하세요.`, deathDate)
     : null;
 }
 

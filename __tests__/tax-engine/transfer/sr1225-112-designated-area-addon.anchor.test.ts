@@ -5,6 +5,7 @@
 import { describe, it, expect } from "vitest";
 import { calculateTransferTax, type TransferTaxInput } from "@/lib/tax-engine/transfer-tax";
 import { calcMixedUseTransferTax } from "@/lib/tax-engine/transfer-tax-mixed-use";
+import { DESIGNATED_AREA_ADDON_2009_UNSUPPORTED_NOTICE } from "@/lib/tax-engine/transfer-tax-rate-era-notice";
 import { DESIGNATED_AREA_ADDON_UNSUPPORTED_NOTICE } from "@/lib/tax-engine/transfer-tax-rate-era-notice";
 import { baseTransferInput, makeMockRates } from "../_helpers/mock-rates";
 import { mixedUseCase14 } from "../_helpers/mixed-use-fixture";
@@ -64,5 +65,18 @@ describe("SR1225-112 지정지역 가산 미반영 고지 — 경로", () => {
   it("양도차손 결과에는 내지 않는다(주택 3 · 2017-12-31)", () => {
     expect(general({ transferPrice: 400_000_000 }).transferGain).toBeLessThan(0);
     expect(has(general({ transferPrice: 400_000_000 }))).toBe(0);
+  });
+});
+
+/** 구 §104④ 1·2호는 2012.12.31.까지 양도분에도 있었다(법률 제9672호 — 2009.3.16. 이후 양도분부터). 이 구간도 계산하지 않고 알린다. */
+describe("지정지역 가산 미반영 고지 — 2009.3.16.~2012.12.31.", () => {
+  const old = (r: { warnings?: string[] }) => (r.warnings ?? []).filter((w) => w === DESIGNATED_AREA_ADDON_2009_UNSUPPORTED_NOTICE).length;
+  const at = (transferDate: string, householdHousingCount = 3) =>
+    general({ transferDate: D(transferDate), acquisitionDate: D("2003-01-01"), householdHousingCount });
+
+  it("경계 — 2009.3.16. · 2012.12.31. 1건 / 2009.3.15. · 2013.1.1. 0건 · 2주택 0건", () => {
+    expect([old(at("2009-03-16")), old(at("2012-12-31"))]).toEqual([1, 1]);
+    expect([old(at("2009-03-15")), old(at("2013-01-01")), old(at("2011-06-01", 2))]).toEqual([0, 0, 0]);
+    expect(has(at("2011-06-01"))).toBe(0);
   });
 });

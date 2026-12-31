@@ -7,11 +7,12 @@
  * 2. 2009-01-01~2009-03-15 양도 + 1세대 3주택 이상 주택(또는 주택+조합원입주권 합 3 이상): 소득세법 §104⑥ 1호(2008.12.26. 신설, MST 91969)의
  *    45%는 지원하지 않는다(Q-30 (b)). 엔진은 기본세율(§55①)로 계산한다.
  * 3. 2017-08-03~2018-03-31 양도 + 같은 주택 수 조건: 구 소득세법 §104④ 1·2호 지정지역 가산(기본세율 + 10%p)은 지원하지 않는다
- *    (SR1225-112 · 결정 Q-46). 일반 경로는 여기서, 재개발 완공 아파트 · §155⑳ 특례 조기 반환은 `designatedAreaAddonNotice`를 직접 부른다.
+ *    (SR1225-112 · 결정 Q-46). 2009-03-16~2012-12-31 양도도 같은 가산이 있어 같은 방식으로 알린다. 일반 경로는 여기서, 재개발 완공 아파트 · §155⑳ 특례 조기 반환은 `designatedAreaAddonNotice`를 직접 부른다.
  */
 import { isTable1EraUnsupported, LTHD_TABLE1_UNSUPPORTED_NOTICE } from "./data/lthd-table1-era";
 import { TRANSFER } from "./legal-codes";
 import { OLD_DESIGNATED_AREA_HOUSE_ADDON } from "./legal-codes";
+import { OLD_DESIGNATED_AREA_HOUSE_ADDON_2009 } from "./legal-codes";
 import { format } from "./utc-date";
 
 /**
@@ -37,15 +38,22 @@ export const DESIGNATED_AREA_ADDON_UNSUPPORTED_NOTICE =
   `이 가산은 반영하지 않았습니다 — 지정지역 여부를 확인하세요(확인 필요). ` +
   `주택 수·입주권 수에서 빼는 주택(소득세법 시행령 §167의3·§167의4의 산입 제외)은 반영하지 않았습니다(확인 필요).`;
 
+export const DESIGNATED_AREA_ADDON_2009_UNSUPPORTED_NOTICE =
+  `2009년 3월 16일~2012년 12월 31일에 양도한 1세대 3주택 이상 주택(주택과 조합원입주권의 수 합이 3 이상인 경우 포함)이 지정지역에 있고 보유기간이 2년 이상이면 ` +
+  `구 ${OLD_DESIGNATED_AREA_HOUSE_ADDON_2009.CLAUSE}의 세율(기본세율 + 10%p)이 적용됩니다. ` +
+  `이 가산은 반영하지 않았습니다 — 양도일 현재 지정지역인지 확인하세요(확인 필요). ` +
+  `주택 수·입주권 수에서 빼는 주택(소득세법 시행령 §167의3·§167의4의 산입 제외)은 반영하지 않았습니다(확인 필요).`;
+
 /**
  * SR1225-112 — 구 §104④ 1·2호 지정지역 가산 미반영 고지. 호출부가 「세율이 쓰인 결과(전액 비과세 · 양도차손이 아님)」인지 가린다.
  * @param isHouse 양도 자산이 주택(재개발 완공 아파트 포함)인가 · @param houseAndRightCount 세대 주택 수 + 조합원입주권 수
  */
 export function designatedAreaAddonNotice(p: { transferDate: Date; isHouse: boolean; houseAndRightCount: number }): string | undefined {
   const ymd = format(p.transferDate, "yyyy-MM-dd");
-  return p.isHouse && p.houseAndRightCount >= 3 && ymd >= OLD_DESIGNATED_AREA_HOUSE_ADDON.FROM && ymd <= OLD_DESIGNATED_AREA_HOUSE_ADDON.TO
-    ? DESIGNATED_AREA_ADDON_UNSUPPORTED_NOTICE
-    : undefined;
+  if (!p.isHouse || p.houseAndRightCount < 3) return undefined;
+  const within = (w: { FROM: string; TO: string }) => ymd >= w.FROM && ymd <= w.TO;
+  if (within(OLD_DESIGNATED_AREA_HOUSE_ADDON)) return DESIGNATED_AREA_ADDON_UNSUPPORTED_NOTICE;
+  return within(OLD_DESIGNATED_AREA_HOUSE_ADDON_2009) ? DESIGNATED_AREA_ADDON_2009_UNSUPPORTED_NOTICE : undefined;
 }
 
 /** 세대 조합원입주권 수 — 분양권은 세지 않는다(구 §104④2호 · §104⑥1호 모두 조합원입주권만) */

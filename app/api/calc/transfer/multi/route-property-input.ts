@@ -143,6 +143,7 @@ export function toMultiEngineItem(
     landAcqMode: p.landAcqMode,
     buildingAcqMode: p.buildingAcqMode,
     isSeparateAcquisition: p.isSeparateAcquisition,
+    landSameDayDeclared: p.landSameDayDeclared,
     buildingStandardPriceAtAcquisition: p.buildingStandardPriceAtAcquisition,
     acqContractLandPrice: p.acqContractLandPrice,
     acqContractBuildingPrice: p.acqContractBuildingPrice,

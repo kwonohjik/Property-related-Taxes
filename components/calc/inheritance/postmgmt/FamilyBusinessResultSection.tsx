@@ -2,12 +2,15 @@
  * 가업 사후관리 추징 결과 — `app/calc/family-business-postmgmt/page.tsx`에서 분리.
  * 유형·면제 문구는 선택지를 가진 page가 함수로 넘긴다.
  */
+import { shortArticle } from "@/lib/tax-engine/data/inheritance-deduction-article";
+import { inheritanceDeductionArticles } from "@/lib/tax-engine/data/inheritance-deduction-article";
+import { familyBusinessReportArticle } from "@/lib/tax-engine/data/inheritance-deduction-article";
 import { useState } from "react";
 
 import { expandToggleClass, expandToggleLabel } from "@/components/calc/results/shared/ExpandToggleButton";
 import { Frac } from "@/components/calc/results/shared/FormulaParts";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
-import { RECAPTURE_ZERO_AMOUNT_FILING_NOTICE } from "@/lib/calc/postmgmt-original-return";
+import { familyRecaptureZeroAmountNotice } from "@/lib/calc/postmgmt-original-return";
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import {
   RecaptureRecalculationNotices,
@@ -30,7 +33,10 @@ export function FamilyBusinessResultSection({
   result,
   violationTypeLabel,
   exemptionText,
+  deathDate,
 }: {
+  /** 상속개시일 — 신고·양도세 공제 항 번호를 가른다 */
+  deathDate?: string;
   result: FamilyBusinessPostMgmtResult;
   violationTypeLabel: (type: FamilyBusinessViolationType) => string;
   exemptionText: (code: JustifiableReasonCode | undefined) => string;
@@ -47,6 +53,10 @@ export function FamilyBusinessResultSection({
     .map((d) => d.event.date)
     .sort();
   const earliestRecaptureDate = recaptureDates[0];
+  const reportArticle = familyBusinessReportArticle(deathDate, earliestRecaptureDate);
+  const cgtArticle = inheritanceDeductionArticles(deathDate).familyCgtCredit;
+  const isCurrentLaw = cgtArticle.startsWith("상증법");
+  const reportLabel = reportArticle ? shortArticle(reportArticle) : "당시 조문 없음·확인 필요";
   const distinctRecaptureDates = Array.from(new Set(recaptureDates));
   /** ②에 「고용 미달」 위반이 추징 대상으로 들어와 있는가 (③ 판정과의 모순 검출용). */
   const hasEmploymentDropRecapture = result.perViolationDetail.some(
@@ -78,7 +88,7 @@ export function FamilyBusinessResultSection({
             <p className="font-semibold font-mono tabular-nums text-amber-700 dark:text-amber-400">+ {formatKRW(result.totalInterest)}</p>
           </div>
           <div>
-            <p className="text-xs text-muted-foreground">양도세 환원 (§⑩)</p>
+            <p className="text-xs text-muted-foreground">양도세 환원 ({isCurrentLaw ? "§⑩" : shortArticle(cgtArticle)})</p>
             <p className="font-semibold font-mono tabular-nums text-emerald-700 dark:text-emerald-400">− {formatKRW(result.cgtCreditApplied)}</p>
           </div>
           <div>
@@ -91,7 +101,7 @@ export function FamilyBusinessResultSection({
       {result.noDeductionBenefit && <ZeroLimitNotice />}
       {result.totalRecapture === 0 && result.perViolationDetail.some((d) => !d.exempted) && (
         <ToneCard tone="amber">
-          <p className="text-xs" data-testid="fb-postmgmt-zero-amount-filing">{RECAPTURE_ZERO_AMOUNT_FILING_NOTICE}</p>
+          <p className="text-xs" data-testid="fb-postmgmt-zero-amount-filing">{familyRecaptureZeroAmountNotice(deathDate, earliestRecaptureDate)}</p>
         </ToneCard>
       )}
 
@@ -148,7 +158,7 @@ export function FamilyBusinessResultSection({
                 <th>유형</th>
                 <th className="whitespace-nowrap text-right">추징</th>
                 <th className="whitespace-nowrap text-right">이자</th>
-                <th>신고·납부 기한 (§⑨)</th>
+                <th>신고·납부 기한 ({isCurrentLaw ? "§⑨" : reportLabel})</th>
                 <th>면제</th>
               </tr>
             </thead>
@@ -211,7 +221,7 @@ export function FamilyBusinessResultSection({
             className="rounded-md border border-amber-300 bg-amber-50/60 dark:bg-amber-950/20 dark:border-amber-800 p-3 text-xs text-amber-800 dark:text-amber-300"
             data-testid="fb-postmgmt-deadline-banner"
           >
-            ⏰ <strong>신고·납부 기한 (§18의2⑨)</strong>: {amendment.amendmentDeadline}까지 (사유발생 월말 + 6개월)
+            ⏰ <strong>신고·납부 기한 ({reportLabel})</strong>: {amendment.amendmentDeadline}까지 (사유발생 월말 + 6개월)
             {distinctRecaptureDates.length > 1 && (
               <span className="mt-1 block font-normal" data-testid="fb-postmgmt-multi-deadline">
                 추징 대상 위반이 {distinctRecaptureDates.length}건이고 발생일이 서로 달라, 기한도 사건마다 따로 진행됩니다.

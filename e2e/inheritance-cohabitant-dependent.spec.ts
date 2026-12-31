@@ -143,7 +143,7 @@ test.describe("상속세 동거가족 인적공제 §20 P1", () => {
     await expect(page.getByTestId("cohabitant-editor-0")).not.toBeVisible();
   });
 
-  test("CD-3: 동거가족 장애 ON + 성별 미선택 → 계산 차단 (⑧ validation)", async ({
+  test("CD-3: 동거가족 장애 ON + 성별 미선택 → 1단계에서 차단", async ({
     page,
   }) => {
     test.setTimeout(90_000);
@@ -163,15 +163,10 @@ test.describe("상속세 동거가족 인적공제 §20 P1", () => {
     // 모달 닫기 (Dialog backdrop이 "다음" 클릭을 막지 않도록)
     await page.getByRole("button", { name: "닫기" }).click();
 
-    await page.getByRole("button", { name: /^다음/ }).click(); // Step0→1
-    await addLandAsset(page, { area: "300", unitPrice: "10000000" });
-    await nextSteps(page, 3); // 1→2→3→4
-    await page.getByRole("button", { name: /계산하기/ }).click();
+    await page.getByRole("button", { name: /^다음/ }).click(); // Step0에서 차단
 
-    // 검증 오류 + 결과 미표시 (차단)
     await expect(page.getByText(/성별을 입력하세요/)).toBeVisible({
       timeout: 5_000,
     });
-    await expect(page.getByRole("heading", { name: "상속세 과세 요약" })).not.toBeVisible();
   });
 });

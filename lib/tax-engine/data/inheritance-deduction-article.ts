@@ -16,6 +16,8 @@ export interface InheritanceDeductionArticles {
   mediumGuard: string;
   /** 가업 조세포탈·회계부정 공제 배제 — 부칙 §7②로 상속개시일과 무관하게 현행 */
   familyFraud: string;
+  /** 가업 상속 자산 양도 시 양도세 상당액 공제 */
+  familyCgtCredit: string;
   /** 영농상속공제 */
   farming: string;
   /** 영농상속공제 금액·한도 */
@@ -35,6 +37,7 @@ const CURRENT: InheritanceDeductionArticles = {
   familyDefinition: `${INH.FAMILY_BUSINESS_DEDUCTION}①`,
   mediumGuard: `${INH.FAMILY_BUSINESS_DEDUCTION}②`,
   familyFraud: `${INH.FAMILY_BUSINESS_DEDUCTION}⑧1호`,
+  familyCgtCredit: INH.FAMILY_BUSINESS_CGT_CREDIT,
   farming: INH.FARMING_DEDUCTION,
   farmingAmount: `${INH.FARMING_DEDUCTION}①`,
   dualExclusion: INH.FARMING_FAMILY_EXCLUSION,
@@ -52,6 +55,12 @@ export function inheritanceDeductionArticles(deathDate: string | undefined): Inh
     familyDefinition: INH.FAMILY_BUSINESS_DEDUCTION_PRE2023,
     mediumGuard: INH.FAMILY_BUSINESS_MEDIUM_GUARD_PRE2023,
     familyFraud: CURRENT.familyFraud,
+    familyCgtCredit:
+      deathDate < "2018-01-01"
+        ? INH.FAMILY_BUSINESS_CGT_CREDIT_PRE2018
+        : deathDate < "2020-01-01"
+          ? INH.FAMILY_BUSINESS_CGT_CREDIT_2018_2019
+          : INH.FAMILY_BUSINESS_CGT_CREDIT_2020_2022,
     farming: INH.FARMING_DEDUCTION_PRE2023,
     farmingAmount: INH.FARMING_DEDUCTION_PRE2023,
     dualExclusion: INH.FARMING_FAMILY_EXCLUSION_PRE2023,
@@ -69,6 +78,15 @@ export function inheritanceDeductionArticles(deathDate: string | undefined): Inh
 export function farmingReportArticle(deathDate: string | undefined, violationDate: string | undefined): string | undefined {
   if (deathDate && deathDate < "2018-01-01" && violationDate && violationDate < "2018-01-01") return undefined;
   return inheritanceDeductionArticles(deathDate).farmingReport;
+}
+
+/**
+ * 가업 사후관리 신고·납부 조항. 2023.1.1. 전 상속의 구 §18 신고 조항은 가업·영농이 같은 항이다.
+ * 부칙 §7②가 현행 §18의2⑤를 적용하는 상속에도 신고는 구 조항으로 적는다 — 해석례는 확인하지 못했다(확인 필요).
+ */
+export function familyBusinessReportArticle(deathDate: string | undefined, violationDate: string | undefined): string | undefined {
+  if (!deathDate || deathDate >= "2023-01-01") return `${INH.FAMILY_BUSINESS_DEDUCTION}⑨`;
+  return farmingReportArticle(deathDate, violationDate);
 }
 
 /** 영농·가업 분류를 동시에 켤 수 없는 근거 — 분류 카드의 비활성 사유 */

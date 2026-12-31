@@ -6,6 +6,7 @@
  * re-export: FarmingDeductionDetailRow 경로 보존 필요
  */
 
+import { farmingDecreeText } from "@/lib/tax-engine/data/farming-decree-article";
 import { useState } from "react";
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import type { FarmingDeductionDetail } from "@/lib/tax-engine/types/inheritance-farming.types";
@@ -31,7 +32,7 @@ function labelMatchKind(
 }
 
 /** 기존 FarmingDeductionDetailRow 인라인 컨텐츠 (펼침 없이 그대로 표시하는 레거시 인터페이스) */
-function FarmingDetailContent({ detail }: { detail: FarmingDeductionDetail }) {
+function FarmingDetailContent({ detail, deathDate }: { detail: FarmingDeductionDetail; deathDate?: string }) {
   if (!detail.evaluated && detail.cappedDeduction > 0) {
     return (
       <div className="mx-4 my-2 rounded-md border border-violet-200 bg-violet-50 dark:bg-violet-950/20 dark:border-violet-800 p-2">
@@ -81,7 +82,7 @@ function FarmingDetailContent({ detail }: { detail: FarmingDeductionDetail }) {
         <div className="text-micro text-violet-700 dark:text-violet-300 bg-violet-50 dark:bg-violet-950/30 rounded p-2">
           부록 A — {detail.totalHeirCount === undefined ? "직접 지정한 자격 상속인" : "자격 충족 상속인"}{" "}
           <span className="font-semibold">{detail.qualifiedHeirCount}명</span>
-          {detail.totalHeirCount !== undefined && ` / 전체 ${detail.totalHeirCount}명`} (시행령 §16⑤ 본문)
+          {detail.totalHeirCount !== undefined && ` / 전체 ${detail.totalHeirCount}명`} ({farmingDecreeText("시행령 §16⑤ 본문", deathDate)})
         </div>
       )}
       {detail.residence && (
@@ -90,7 +91,7 @@ function FarmingDetailContent({ detail }: { detail: FarmingDeductionDetail }) {
             <span>거주지: 사용자 명시 (자동 거주지 검증 미수행 — 좌표·코드 미입력)</span>
           ) : (
             <>
-              §16②1호나 거주지 자동 검증:
+              {farmingDecreeText("§16②1호나", deathDate)} 거주지 자동 검증:
               <span className="ml-1 font-semibold">
                 피상속인 {labelMatchKind(detail.residence.decedentMatchKind)}
               </span>{" "}
@@ -114,9 +115,11 @@ interface Props {
   detail?: FarmingDeductionDetail;
   triggerLabel: string;
   triggerValue: string;
+  /** 상속개시일 — 시행령 번호를 가른다 */
+  deathDate?: string;
 }
 
-export function FarmingDeductionDetailCard({ detail, triggerLabel, triggerValue }: Props) {
+export function FarmingDeductionDetailCard({ detail, triggerLabel, triggerValue, deathDate }: Props) {
   const [open, setOpen] = useState(false);
   // 자격 미충족이면 본문이 사유뿐이다 — 접지 않고 바로 보이며 펼침 버튼도 두지 않는다
   const showsReasons = detail !== undefined && !detail.eligible && detail.ineligibleReasons.length > 0;
@@ -137,7 +140,7 @@ export function FarmingDeductionDetailCard({ detail, triggerLabel, triggerValue 
 
       {detail && (
         <PrintExpandable open={open || showsReasons}>
-          <FarmingDetailContent detail={detail} />
+          <FarmingDetailContent detail={detail} deathDate={deathDate} />
         </PrintExpandable>
       )}
     </>
@@ -155,9 +158,11 @@ export function FarmingDeductionDetailCard({ detail, triggerLabel, triggerValue 
 
 export function FarmingDeductionDetailRowContent({
   detail,
+  deathDate,
 }: {
   detail?: FarmingDeductionDetail;
+  deathDate?: string;
 }) {
   if (!detail) return null;
-  return <FarmingDetailContent detail={detail} />;
+  return <FarmingDetailContent detail={detail} deathDate={deathDate} />;
 }

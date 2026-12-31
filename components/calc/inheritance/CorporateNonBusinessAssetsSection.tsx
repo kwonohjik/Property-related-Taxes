@@ -18,6 +18,7 @@
  *   - feedback_three_state_optional_mode_toggle (과다현금 자동산정 cashByYearEnd undefined/[]/[...])
  */
 
+import { farmingDecreeText } from "@/lib/tax-engine/data/farming-decree-article";
 import { resolveEstateItemValue } from "@/lib/tax-engine/valuation/resolve-estate-item-value";
 import { useMemo } from "react";
 
@@ -82,6 +83,7 @@ export function CorporateNonBusinessAssetsSection({
 
   const cashAuto = assets?.cashByYearEnd !== undefined;
   const exclude = exclusionApplicable(deathDate);
+  const stockBasis = farmingDecreeText("상증령 §16⑤2호", deathDate);
   const ratioPct = (getExcessCashRatioByDate(deathDate) * 100).toFixed(0);
 
   const preview = useMemo(() => {
@@ -122,7 +124,7 @@ export function CorporateNonBusinessAssetsSection({
         <p className="text-xs font-semibold text-amber-800 dark:text-amber-200">
           {isGift
             ? `가업자산상당액 — 법인 사업무관자산 차감 (${TAX_CREDIT.FAMILY_BUSINESS_ASSET_EQUIVALENT} → 상증령 §15⑤2호 준용)`
-            : "법인 사업무관자산 차감 (시행령 §15⑤2호 + §16⑤2호)"}
+            : farmingDecreeText("법인 사업무관자산 차감 (시행령 §15⑤2호 + §16⑤2호)", deathDate)}
         </p>
         <p className="text-micro text-amber-700 dark:text-amber-300">
           {isGift
@@ -134,7 +136,7 @@ export function CorporateNonBusinessAssetsSection({
             <LawArticleModal legalBasis="조세특례제한법 시행령 §27의6" label="조특령 §27의6⑩" />
           )}
           <LawArticleModal legalBasis="상증령 §15" label="상증령 §15⑤2호" />
-          {!isGift && <LawArticleModal legalBasis="상증령 §16" label="상증령 §16⑤2호" />}
+          {!isGift && <LawArticleModal legalBasis={stockBasis.startsWith("구 ") ? stockBasis : "상증령 §16"} label={stockBasis} />}
           <LawArticleModal legalBasis="소득세법 §104의3" label="소득세법 §104의3 비사업용토지" />
         </div>
       </div>

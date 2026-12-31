@@ -48,7 +48,8 @@ describe("R-c06-03 — §18의2⑩ 공제 명칭·차감 대상", () => {
   it("공제 명칭은 「양도소득세 상당액 공제」 — 「상속세 상당액 공제」로 부르지 않는다", () => {
     const { container } = render(<FamilyBusinessImputedComparisonCard detail={runEngine().familyBusinessDetail!} />);
     const text = container.textContent ?? "";
-    expect(text).toContain("§18의2⑩ 양도소득세 상당액 공제");
+    // 2014년 상속 — 당시 번호는 구 §18⑧
+    expect(text).toContain("구 §18⑧ 양도소득세 상당액 공제");
     expect(text).not.toContain("상속세 상당액 공제");
   });
 
@@ -66,5 +67,13 @@ describe("R-c06-03 — §18의2⑩ 공제 명칭·차감 대상", () => {
     const text = (container.textContent ?? "").replace(/\s+/g, " ");
     expect(text).toContain(`차액(${d.creditAmount.toLocaleString()})은 가업상속 사후관리로 상속세를 부과할 때 상속세 산출세액에서 공제됩니다`);
     expect(text).not.toContain("공제로 차감합니다");
+  });
+
+  it("매수 lot마다 상속개시일이 다르면 해당 시기의 번호를 모두 적는다", () => {
+    const d = runEngine().familyBusinessDetail!;
+    const lot = { shares: 1, appliedRate: 0.8, appliedRateBasis: d.appliedRateBasis, decedentAcquisitionPricePerShare: 1, decedentPart: 1, valuationPart: 1, capex: 0, buyCost: 1 };
+    const detail = { ...d, lots: [{ ...lot, inheritanceDate: "2021-05-01" }, { ...lot, inheritanceDate: "2024-01-01" }] };
+    const { container } = render(<FamilyBusinessImputedComparisonCard detail={detail as never} />);
+    expect(container.textContent).toContain("구 §18⑪·§18의2⑩ 양도소득세 상당액 공제");
   });
 });

@@ -26,7 +26,13 @@ export function validateParcelMode(primary: AssetForm, formTransferDate?: string
     if (!p.useDayAfterReplotting && !p.acquisitionDate)
       return fieldError(`parcels.${i}.acquisitionDate`, `${label}: 취득일을 선택하세요.`);
     if (p.useDayAfterReplotting && !p.replottingConfirmDate)
-      return fieldError(`parcels.${i}.replottingConfirmDate`, `${label}: 환지처분확정일을 선택하세요.`);
+      return fieldError(`parcels.${i}.replottingConfirmDate`, `${label}: 환지처분 공고일을 선택하세요.`);
+
+    if (scenario === "reduction" && p.useDayAfterReplotting)
+      return fieldError(
+        `parcels.${i}.replottingConfirmDate`,
+        `${label}: 감환지 후 남은 토지의 취득일은 환지 전 토지의 취득일입니다(「소득세법 시행령」 제162조제1항제9호). 「환지처분으로 늘어난 면적」을 끄고 환지 전 취득일을 입력하세요.`,
+      );
 
     if (scenario === "reduction") {
       if (!p.entitlementArea || parseFloat(p.entitlementArea) <= 0)

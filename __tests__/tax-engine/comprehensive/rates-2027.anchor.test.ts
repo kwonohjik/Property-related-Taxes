@@ -166,6 +166,22 @@ describe("아직 반영되지 않은 개정의 고지", () => {
     expect(n[0]).toContain("70%");
     expect(n[1]).toContain("거주 판정");
   });
+  it("1세대 1주택의 재산세 비율(본칙 60%)은 2027부터, 주택이 1채인 1세대 1주택자에게만 고지", () => {
+    const ratio = (i: ComprehensiveTaxInput) => calculateComprehensiveTax(i).warnings.filter((w) => w.includes("43~45%"));
+    const one = { isOneHouseOwner: true };
+    expect(ratio(houses(2026, [30 * EOK], one))).toEqual([]);
+    const n = ratio(houses(2027, [30 * EOK], one));
+    expect(n).toHaveLength(1);
+    expect(n[0]).toContain("지방세법 시행령 §109①2호 단서");
+    expect(n[0]).toContain("본칙 60%로 계산");
+    expect(n[0]).toContain("2027년분 특례가 정해지면");
+    // 고지와 실제 계산이 같은 비율인지: 30억 × 60% × 0.4% − 63만
+    expect(calculateComprehensiveTax(houses(2027, [30 * EOK], one)).totalPropertyTax).toBe(6_570_000);
+    expect(ratio(houses(2028, [30 * EOK], one))[0]).toContain("2028년분 특례가 정해지면");
+    expect(ratio(houses(2027, [30 * EOK]))).toEqual([]);
+    expect(ratio(houses(2027, [10 * EOK, 10 * EOK], one))).toEqual([]);
+    expect(ratio(houses(2027, [30 * EOK], { taxpayerType: "corporate", corporateHousingType: "general_corp" }))).toEqual([]);
+  });
   it("직전연도 자동 계산은 2028부터 고지", () => {
     const prior = { previousYearAuto: { assessedValue: 20 * EOK, isOneHouseOwner: false } };
     expect(notice(houses(2027, [20 * EOK], prior)).join()).not.toContain("직전연도(");

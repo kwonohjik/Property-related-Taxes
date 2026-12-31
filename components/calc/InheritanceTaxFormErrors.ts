@@ -4,6 +4,11 @@
  * `InheritanceTaxForm.tsx`에서 분리했다(800줄 정책). 그 파일은 폼 상태·렌더링을 맡고,
  * 여기는 필드 라벨·API 오류 포매팅·단계별 필수값 수집만 맡는다(순수 함수 · leaf).
  */
+import { validateSubstituteHeirs } from "@/lib/calc/inheritance-validate-substitute";
+import { heirIdentityIssue } from "@/lib/calc/inheritance-required-inputs";
+import { heirDisabledCohabitIssue } from "@/lib/calc/inheritance-required-inputs";
+import { cohabitantDisabledIssue } from "@/lib/calc/inheritance-required-inputs";
+import { withoutHiddenCohabitPeriods } from "@/lib/calc/inheritance-required-inputs";
 import { shortTermReinheritOrdinal } from "@/lib/tax-engine/credits/short-term-reinheritance";
 import { undividedWithoutHeirIssue } from "@/lib/tax-engine/inheritance-legal-share";
 import { kinshipDegreeMissingIssue } from "@/lib/tax-engine/inheritance-legal-share";
@@ -281,11 +286,18 @@ export function collectStepErrors(step: number, form: FormState): string[] {
     // 「배우자」 카드 2장 — 관계 변경·삭제가 이 단계에 있다. 최종 ⑧·⑫와 같은 술어
     if (extraSpouseIndex(form.heirs) >= 0) errors.push(MULTIPLE_SPOUSE_MESSAGE);
     // 대습 원래순위 빈칸·혼합 — 원래순위 칸이 이 단계 상속인 카드에 있다. 최종 ⑧·⑫와 같은 술어
-    const rankErr = substituteRankIssue(form.heirs);
+    const rankErr = substituteRankIssue(form.heirs) ?? validateSubstituteHeirs(form.heirs)[0];
     if (rankErr) errors.push(rankErr);
     // 직계존속·4촌 이내 방계의 촌수 빈칸 — 칸이 이 단계 상속인 카드에 있다. 최종 ⑧·⑫와 같은 술어
     const degreeErr = kinshipDegreeMissingIssue(form.heirs);
     if (degreeErr) errors.push(degreeErr);
+    // 주민등록번호·생년월일, 장애인 성별·기대여명, 동거하지 못한 기간 — 칸이 이 단계 카드에 있다. 최종 ⑧과 같은 술어
+    const identityErr = heirIdentityIssue(form.heirs);
+    if (identityErr) errors.push(identityErr);
+    const disabledErr = heirDisabledCohabitIssue(withoutHiddenCohabitPeriods(form.heirs, form.deathDate || undefined), form.deathDate);
+    if (disabledErr) errors.push(disabledErr);
+    const dependentDisabledErr = cohabitantDisabledIssue(form.cohabitantDependents, form.deathDate);
+    if (dependentDisabledErr) errors.push(dependentDisabledErr);
     // 동거가족 생년월일 — 칸이 이 단계 동거가족 카드에 있다. 최종 ⑧·⑫와 같은 술어
     const [dependentBirthIssue] = cohabitantBirthDateIssues(form.cohabitantDependents);
     if (dependentBirthIssue) errors.push(dependentBirthIssue.message);
@@ -479,6 +491,9 @@ export function collectStepErrors(step: number, form: FormState): string[] {
       for (const iss of inheritanceManualPriorGiftIssuesAt(form.priorGifts, i, form.deathDate || undefined, form.heirs))
         errors.push(`사전증여 ${i + 1}: ${iss.message}`);
     });
+    // 수증자인 수유자의 관계 — 수증자를 이 단계에서 고르므로 여기서도 알린다. 칸은 1단계 수유자 카드
+    const legateeKinshipErr = inheritancePriorGiftsLegateeKinshipError(form.priorGifts, form.heirs);
+    if (legateeKinshipErr) errors.push(legateeKinshipErr);
   }
   if (step === 4) {
     // 2016.2.5. 전 상속의 영농 상속인 미상 — 빈칸(자동값)이 주 경로라 ④와 같은 자동값을 채워 ⑧·⑫와 같은 술어로 본다

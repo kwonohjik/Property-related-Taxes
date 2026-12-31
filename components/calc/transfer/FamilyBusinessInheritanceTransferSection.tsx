@@ -21,6 +21,9 @@
  *   - 800줄 정책 준수 (~180줄)
  */
 
+import { articleModalBasis } from "@/lib/tax-engine/data/inheritance-deduction-article";
+import { shortArticle } from "@/lib/tax-engine/data/inheritance-deduction-article";
+import { inheritanceDeductionArticles } from "@/lib/tax-engine/data/inheritance-deduction-article";
 import { useState } from "react";
 import { CurrencyInput } from "@/components/calc/inputs/CurrencyInput";
 import { DecimalInput } from "@/components/calc/inputs/DecimalInput";
@@ -214,6 +217,7 @@ export function FamilyBusinessInheritanceTransferSection({ asset, onChange, tran
   const rateFrac = fb ? resolveFamilyBusinessRateFraction(fb.fbDeductionAppliedRate, fb.fbRateBasis) : null;
   /** 지분 모드 — 미리보기는 엔진과 같은 leaf로 줄인 지분분으로 계산한다(미리보기 = 엔진 = 결과 카드) */
   const shareMode = isFamilyBusinessShareMode(asset);
+  const articles = inheritanceDeductionArticles(fb?.inheritanceDate || undefined);
   const sharePct = shareMode ? familyBusinessSharePercentText(asset) : "";
   const scaledFb = fb && shareMode ? scaleFamilyBusinessInheritanceByShare(fb, getOwnershipRatio(asset)).fb : undefined;
   const previewFb: FamilyBusinessSlice | undefined =
@@ -264,7 +268,7 @@ export function FamilyBusinessInheritanceTransferSection({ asset, onChange, tran
             <LawArticleModal legalBasis="소득세법 §97의2 ④" label="§97의2④" />
             <LawArticleModal legalBasis="소득세법 시행령 §163의2 ③" label="시행령 §163의2③" />
             <LawArticleModal legalBasis="상속세및증여세법 §60" label="상증법 §60" />
-            <LawArticleModal legalBasis="상속세및증여세법 §18의2" label="상증법 §18의2" />
+            <LawArticleModal legalBasis={articleModalBasis(articles.familyBusiness)} label={articles.familyBusiness} />
           </div>
 
           {/* K10 — 상속세 이력에서 prefill */}
@@ -372,13 +376,13 @@ export function FamilyBusinessInheritanceTransferSection({ asset, onChange, tran
               <div className="mt-2 space-y-2">
                 <CurrencyInput
                   label="가업상속공제금액 (원)"
-                  hint={`상속세 과세가액에서 공제한 가업상속공제액(상증법 §18의2①)${shareMode ? " — 상속인 단위 금액이라 지분율을 곱하지 않습니다" : ""}`}
+                  hint={`상속세 과세가액에서 공제한 가업상속공제액(${articles.familyDefinition})${shareMode ? " — 상속인 단위 금액이라 지분율을 곱하지 않습니다" : ""}`}
                   value={String(fb.fbRateBasis.deductionAmount || "")}
                   onChange={(v) => patchBasis({ deductionAmount: parseInt(v.replace(/,/g, ""), 10) || 0 })}
                 />
                 <CurrencyInput
                   label="가업상속 재산가액 (원)"
-                  hint="상증법 §18의2① 각 호 외의 부분 전단에 따른 가업상속 재산가액"
+                  hint={`${articles.familyDefinition}${articles.familyDefinition.startsWith("구 ") ? "" : " 각 호 외의 부분 전단"}에 따른 가업상속 재산가액`}
                   value={String(fb.fbRateBasis.businessEstateValue || "")}
                   onChange={(v) => patchBasis({ businessEstateValue: parseInt(v.replace(/,/g, ""), 10) || 0 })}
                 />
@@ -503,7 +507,7 @@ export function FamilyBusinessInheritanceTransferSection({ asset, onChange, tran
             <p className="font-semibold">소법 §97의2④ 본문 강제 적용</p>
             <p className="mt-0.5">
               의제 취득가액이 일반 §97 취득가액과 달라도 반드시 적용됩니다.
-              의제 산식 결정세액이 일반 산식보다 높은 경우 그 차액은 가업상속 사후관리로 상속세를 부과할 때 상속세 산출세액에서 공제됩니다(§18의2⑩).
+              의제 산식 결정세액이 일반 산식보다 높은 경우 그 차액은 가업상속 사후관리로 상속세를 부과할 때 상속세 산출세액에서 공제됩니다({shortArticle(articles.familyCgtCredit)}).
             </p>
           </div>
           )}

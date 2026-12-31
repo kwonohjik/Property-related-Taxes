@@ -118,3 +118,30 @@ describe.each([
     expect(noticesOf(a)).toEqual([]);
   });
 });
+
+/**
+ * 통산 순서를 바꾼 재계산은 §127⑦ 감면 선택도 다시 한다. 감면이 겹치는 자산(§77 · §69)에서 채택한 감면을 고정하면, 바꾼 순서에서
+ * 다른 감면을 고를 때 생기는 세액 차이를 놓쳐 고지가 빠진다. 세액은 고지와 무관하게 그대로다.
+ */
+describe("함께 양도 — 바꾼 통산 순서에서 감면 선택이 달라지는 신고", () => {
+  /** [차익, 취득일, 비사업용, 감면이 겹치는가] */
+  const ROWS = [
+    [50_000_000, "2018-01-01", true, false],
+    [-300_000_000, "2023-01-01", true, false],
+    [300_000_000, "2025-06-01", true, true],
+    [1_000_000_000, "2023-01-01", false, true],
+  ] as const;
+
+  it("고지를 싣는다", async () => {
+    const assets = ROWS.map(([gain, acquisitionDate, nbl, overlapping], i) => ({
+      ...makeDefaultAsset(i + 1), assetKind: "land", acquisitionCause: "purchase", acquisitionDate, isNonBusinessLand: nbl,
+      isOneHousehold: false, actualSalePrice: String(SALE), fixedAcquisitionPrice: String(SALE - gain),
+      reductions: overlapping ? [E77, { type: "self_farming", farmingYears: "10" }] : [],
+    }) as AssetForm);
+    const res = await postTransfer(await captureBody(formOf(assets, SALE * ROWS.length)));
+    expect(res.status, JSON.stringify(res.json.error)).toBe(200);
+    const a = res.json.data.aggregated as Agg;
+    expect(summary(a)).toEqual(["general", 375_450_000, 275_450_000, 302_995_000]);
+    expect(noticesOf(a)).toHaveLength(1);
+  });
+});

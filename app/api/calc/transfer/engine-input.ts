@@ -422,6 +422,7 @@ export function buildTransferEngineInput(
     landAcqMode: data.landAcqMode,
     buildingAcqMode: data.buildingAcqMode,
     isSeparateAcquisition: data.isSeparateAcquisition,
+    landSameDayDeclared: data.landSameDayDeclared,
     // 개산공제(§163⑥) base 축소 — 기준시가는 raw, 엔진이 개산공제에서만 적용
     ownershipRatio: data.ownershipRatio,
     buildingStandardPriceAtAcquisition: data.buildingStandardPriceAtAcquisition,

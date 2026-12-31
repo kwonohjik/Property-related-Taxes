@@ -116,7 +116,7 @@ export const ACQ_FIELD_JUMP_CASES: FieldJumpCase[] = [
   // ── 다필지 ──
   { field: "parcels", step: 0, assetIndex: A, message: /^필지를 최소 1개 추가하세요/, form: parcels([]) },
   { field: "parcels.0.acquisitionDate", step: 0, assetIndex: A, message: /^필지 1: 취득일을 선택하세요/, form: parcels([parcel({ acquisitionDate: "" })]) },
-  { field: "parcels.0.replottingConfirmDate", step: 0, assetIndex: A, message: /^필지 1: 환지처분확정일을 선택하세요/, form: parcels([parcel({ useDayAfterReplotting: true })]) },
+  { field: "parcels.0.replottingConfirmDate", step: 0, assetIndex: A, message: /^필지 1: 환지처분 공고일을 선택하세요/, form: parcels([parcel({ useDayAfterReplotting: true })]) },
   { field: "parcels.0.entitlementArea", step: 0, assetIndex: A, message: /^필지 1: 권리면적을 입력하세요/, form: parcels([parcel({ areaScenario: "reduction", allocatedArea: "80", priorLandArea: "100" })]) },
   { field: "parcels.0.allocatedArea", step: 0, assetIndex: A, message: /^필지 1: 교부면적을 입력하세요/, form: parcels([parcel({ areaScenario: "reduction", entitlementArea: "100", priorLandArea: "100" })]) },
   { field: "parcels.0.priorLandArea", step: 0, assetIndex: A, message: /^필지 1: 종전토지면적을 입력하세요/, form: parcels([parcel({ areaScenario: "reduction", entitlementArea: "100", allocatedArea: "80" })]) },
@@ -268,7 +268,7 @@ export const ACQ_FIELD_JUMP_CASES: FieldJumpCase[] = [
     field: "partialAcqDistinct", step: 0, assetIndex: A, message: /^자산: 일부 양도 — 「양도분 취득가액이 구분되는가」/,
     form: land({ areaScenario: "partial", acquisitionArea: "100", transferArea: "50" }),
   },
-  { field: "replottingConfirmDate", step: 0, assetIndex: A, message: /^자산: 환지처분확정일을 입력하세요/, form: land({ areaScenario: "reduction" }) },
+  { field: "replottingConfirmDate", step: 0, assetIndex: A, message: /^자산: 환지처분 공고일을 입력하세요/, form: land({ areaScenario: "reduction" }) },
   { field: "entitlementArea", step: 0, assetIndex: A, message: /^자산: 환지 권리면적/, form: land({ areaScenario: "reduction", replottingConfirmDate: "2016-01-01" }) },
   {
     field: "allocatedArea", step: 0, assetIndex: A, message: /^자산: 환지 교부면적/,
@@ -282,7 +282,7 @@ export const ACQ_FIELD_JUMP_CASES: FieldJumpCase[] = [
     name: "entitlementArea (감환지 대소)", field: "entitlementArea", step: 0, assetIndex: A, message: /^자산: 감환지는 권리면적이/,
     form: land({ areaScenario: "reduction", replottingConfirmDate: "2016-01-01", entitlementArea: "80", allocatedArea: "100", priorLandArea: "100" }),
   },
-  { name: "replottingConfirmDate (증환지)", field: "replottingConfirmDate", step: 0, assetIndex: A, message: /^자산: 환지처분확정일을 입력하세요/, form: land({ areaScenario: "increase" }) },
+  { name: "replottingConfirmDate (증환지)", field: "replottingConfirmDate", step: 0, assetIndex: A, message: /^자산: 환지처분 공고일을 입력하세요/, form: land({ areaScenario: "increase" }) },
   {
     name: "acquisitionArea (증환지 종전토지)", field: "acquisitionArea", step: 0, assetIndex: A, message: /^자산: 종전토지 면적/,
     // 실거래가 모드 — ① 증환지 칸의 「종전토지 면적」(A1 해소 전에는 환산 모드 ③에만 있었다)
