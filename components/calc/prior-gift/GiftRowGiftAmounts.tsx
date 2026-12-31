@@ -95,7 +95,7 @@ export function GiftRowTaxBaseBlock({
           data-testid="gift-prior-round-taxable-value"
           value={gift.roundGiftTaxableValue != null ? String(gift.roundGiftTaxableValue) : ""}
           onChange={(v) => set({ roundGiftTaxableValue: amountOrUndefined(v) })}
-          hint="그 회차 신고서·결정 내역의 증여세 과세가액(앞 회차 가산액 포함)입니다. 증여자가 대납한 증여세를 과세가액에 더했다면 그 금액은 빼고 입력하세요."
+          hint="그 회차 신고서·결정 내역의 증여세 과세가액(앞 회차 가산액 포함)입니다. 증여자가 대신 낸 증여세가 더해져 있으면 그대로 입력하고, 증여재산가액에도 그 금액을 더해 입력하세요(감면 농지 행이면 과세부분 ㉯에도)."
         />
       )}
       {gift.baseTaxPrefilled && (
@@ -130,6 +130,7 @@ export function GiftRowTaxBaseBlock({
           onChange={(v) => set({ farmlandTaxablePortion: amountOrUndefined(v) })}
           hint={
             "조특법 §71⑦(이번 증여가 2022년 이전이면 ⑥) — 감면받은 농지분을 뺀 합산 가액. 전액 감면 회차는 0. " +
+            "증여자가 대신 낸 증여세는 감면 대상이 아니라 이 금액에도 더합니다 — 대신 낸 세금이 있는 회차는 비워 두지 마세요(비율 계산은 그 세금까지 나눕니다). " +
             (derivedFarmlandPortion !== undefined
               ? `비워 두면 감면세액 비율로 계산한 ${derivedFarmlandPortion.toLocaleString("ko-KR")}원을 씁니다. `
               : "비우면 전액 합산(감면 농지만 받은 단독 회차는 감면세액 비율로 계산). ") +

@@ -151,8 +151,8 @@ export type RoundTaxOutcome =
  * @param makesGeneralRow 이 이력이 일반(특례 아닌) 사전증여 행을 만드는가 — 증여재산가액 > 0이고 일반 부분이 합산기간 안
  * @param aggregationValue 그 회차 과세가액 중 이번 회차분(순액 — 일반 행 giftAmount, `readAggregationValue`). 상속 모드는 증여자가 대신 낸
  *   증여세를 더한 값 — 이력의 ⑤·⑦이 그 금액까지 과세한 값이라 과세표준 상한과 부·모 안분 분자를 맞춘다(세액공제 리뷰 N-30)
- * @param priorRowDonorPaidTax 상속 모드 — 앞 회차 행의 과세표준에는 들어 있고 행 가액(순액)에는 없는 대납 세액. 증여 모드 불러오기는
- *   대납분을 옮기지 않아 이 이력의 합산 ⑤에도 없으므로 앞 회차 몫에서 뺀다(빼지 않으면 이 회차 과세표준이 그만큼 작아진다)
+ * @param priorRowDonorPaidTax 상속 모드 — 앞 회차 행의 과세표준에는 들어 있고 행 가액(순액)에는 없는 대납 세액. 행 가액이 순액인 행
+ *   (직접 입력 — 이력 불러오기는 대납액을 더해 옮긴다)은 이 이력의 합산 ⑤에도 대납액이 없으므로 앞 회차 몫에서 뺀다
  */
 export function resolveRoundComputedTax(
   input: Record<string, unknown>,
@@ -334,13 +334,14 @@ export function historyPriorRows(input: Record<string, unknown>): PriorGift[] {
  * 상속 모드 — 이 부·모 이력 회차를 뒤의 다른 부모 증여 이력이 §47② 합산했는가(재산세과-1658 사실관계 — 위 헤더).
  * 뒤 회차 이력 입력의 앞 회차 행 가운데 엔진 `aggregatePriorGiftsForGift`가 합산한 행이 이 이력(sourceCalculationId, 또는
  * 증여자·증여일·행 가액 일치)인지 본다. 목록에 그 뒤 회차 이력이 없으면 알 수 없다(false).
- * 행 가액은 순액(이력 불러오기 현행) 또는 총액(RO2612 남은 별건 2 전에 저장된 뒤 회차 이력) — 둘 다 맞춘다.
+ * 행 가액은 순액 + 대납액(이력 불러오기 현행) · 순액(2026-12-31 전) · 총액(RO2612 남은 별건 2 전) — 모두 맞춘다.
  */
 export function isAggregatedByLaterOtherParent(
   record: { id: string; inputData?: unknown },
   records: ReadonlyArray<{ id: string; taxType: string; inputData?: unknown; resultData?: unknown }>,
   grossGiftValue: number,
   aggregationValue: number,
+  donorPaidTax = 0,
 ): boolean {
   const input = record.inputData as Record<string, unknown>;
   const donor = input.donor as GiftDonorRelation;
@@ -359,7 +360,7 @@ export function isAggregatedByLaterOtherParent(
         p.sourceCalculationId === record.id ||
         (p.donor === donor &&
           p.giftDate === giftDate &&
-          (p.giftAmount === aggregationValue || p.giftAmount === grossGiftValue)),
+          (p.giftAmount === aggregationValue + donorPaidTax || p.giftAmount === aggregationValue || p.giftAmount === grossGiftValue)),
     );
   });
 }

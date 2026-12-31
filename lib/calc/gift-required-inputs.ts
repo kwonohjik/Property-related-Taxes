@@ -521,7 +521,7 @@ function roundThresholdValueIssue(roundDate: string, isLatest: boolean): string 
   return (
     `${isLatest ? "가장 최근 회차" : "앞 회차"}(${roundDate})의 합산기간 안에 입력한 앞 증여 합계가 1천만원 미만이라, 그 회차가 앞 증여를 합산했는지(§47② 1천만원 이상) ` +
     "입력한 행만으로는 알 수 없습니다. 그 회차 행에 「그 회차 증여세 과세가액」을 신고서·결정 내역에서 옮겨 입력하세요(앞 회차 가산액 포함 · " +
-    `같은 날 행은 같은 값 · 증여자가 대납한 증여세는 뺀 금액). (${GIFT.PRIOR_TAX_CREDIT} 납부세액공제)`
+    `같은 날 행은 같은 값 · 증여자가 대신 낸 증여세는 증여재산가액(감면 농지는 과세부분 ㉯에도)과 같이 포함). (${GIFT.PRIOR_TAX_CREDIT} 납부세액공제)`
   );
 }
 
@@ -566,7 +566,7 @@ function droppedRoundTaxableValueIssue(
   return (
     `앞 회차(${check.droppedDate})의 증여세 과세가액 ${won(check.taxableValue ?? 0)}원이 그 회차 합산기간 안 사전증여 가액 합계 ` +
     `${won(check.rowsSum)}원보다 큽니다. 그 과세가액에 포함된 더 이른 증여를 이번 합산기간 밖이어도 사전증여 행으로 모두 입력하세요 ` +
-    "(증여자가 대납한 증여세를 과세가액에 더했다면 그 금액을 뺀 과세가액을 입력하세요). " +
+    "(과세가액에 증여자가 대신 낸 증여세가 들어 있으면 그 금액을 그 회차 행의 증여재산가액(감면 농지는 과세부분 ㉯에도)에 더하세요). " +
     `(${GIFT.PRIOR_TAX_CREDIT} 납부세액공제)`
   );
 }

@@ -128,15 +128,17 @@ describe("이력 후보 카드", () => {
     expect(c.getByTestId("prior-gift-candidate-special-round-tax-base").textContent).toContain("400,000,000원");
   });
 
-  it("N-30 · N-37 대납 세액을 더한 가액과 다른 부모 재산 안내 — 상속 모드에서만", async () => {
+  it("N-30 · N-37 대납 세액은 두 모드에서 더하고, 다른 부모 재산 안내는 상속 모드에서만", async () => {
     const c = await open("inheritance", donorPaid, "DP");
     expect(c.getByTestId("prior-gift-candidate-aggregation-value").textContent).toBe("348,138,958");
     expect(c.getByTestId("prior-gift-candidate-donor-paid-tax").textContent).toContain("증여자가 대신 낸 증여세 48,138,958원 포함");
     expect(c.getByTestId("prior-gift-candidate-mixed-donor").textContent).toContain("다른 부모가 준 재산이 함께 들어 있으면 선택하지 말고");
     cleanup();
     const g = await open("gift", donorPaid, "DP");
-    expect(g.getByTestId("prior-gift-candidate-aggregation-value").textContent).toBe("300,000,000");
-    expect(g.queryByTestId("prior-gift-candidate-donor-paid-tax")).toBeNull();
+    expect(g.getByTestId("prior-gift-candidate-aggregation-value").textContent).toBe("348,138,958");
+    const note = g.getByTestId("prior-gift-candidate-donor-paid-tax").textContent;
+    expect(note).toContain("합산합니다(상증법 §36①·§47②). 이번 증여일까지 대신 내지 않은 세금이면 불러오지 말고");
+    expect(note).not.toContain("상속재산");
     expect(g.queryByTestId("prior-gift-candidate-mixed-donor")).toBeNull();
   });
 });

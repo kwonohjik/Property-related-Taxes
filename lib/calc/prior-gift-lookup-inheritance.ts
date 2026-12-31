@@ -14,6 +14,7 @@ import type { CalculationRecord } from "@/lib/storage/types";
 import { farmlandInheritanceExclusionLawRef } from "@/lib/tax-engine/gift-prior-aggregation";
 import { resolveRoundComputedTax } from "@/lib/calc/prior-gift-round-tax";
 import { isAggregatedByLaterOtherParent } from "@/lib/calc/prior-gift-round-tax";
+import { innerPriorRows } from "@/lib/calc/prior-gift-round-tax";
 import type { PriorRoundBasis } from "@/lib/calc/prior-gift-round-tax";
 import { isValidDonor } from "@/lib/calc/prior-gift-lookup-record";
 import { readSpecialHistory } from "@/lib/calc/prior-gift-lookup-record";
@@ -29,6 +30,9 @@ import { readAggregationValue } from "@/lib/calc/prior-gift-lookup-record";
 import { readDonorPaidTax } from "@/lib/calc/prior-gift-lookup-record";
 import { readFarmlandReduction } from "@/lib/calc/prior-gift-lookup-record";
 import { hasLegacyGrossPriorRound } from "@/lib/calc/prior-gift-lookup-record";
+import { hasLegacyUnpaidTaxPriorRound } from "@/lib/calc/prior-gift-lookup-record";
+import { hasSeparatePaidTaxRow } from "@/lib/calc/prior-gift-lookup-record";
+import { LEGACY_UNPAID_TAX_PRIOR_ROUND_MESSAGE } from "@/lib/calc/prior-gift-lookup-record";
 import { LEGACY_GROSS_PRIOR_ROUND_MESSAGE } from "@/lib/calc/prior-gift-lookup-record";
 import type { LookupResult } from "@/lib/calc/prior-gift-lookup";
 import type { LookupWarning } from "@/lib/calc/prior-gift-lookup";
@@ -116,14 +120,18 @@ function addedRoundMessage(
     : `${head} — 조특법 §71로 증여세를 감면받은 농지가 들어 있습니다(${lawRef}). 가산할 금액은 ${won(remaining)}입니다. 행의 증여재산가액·과세표준·기납부 증여세를 확인하세요`;
 }
 
-/** 앞 회차 행이 가리키는 증여세 이력의 결과 — 순액이 행 가액과 같은 것만. 출처 표시가 없는 행은 증여자·증여일·순액이 같은 이력을 찾는다 */
+/**
+ * 앞 회차 행이 가리키는 증여세 이력의 결과 — 행 가액이 순액 또는 순액 + 대납액인 것만. 출처 표시가 없는 행은 증여자·증여일·가액이
+ * 같은 이력을 찾는다
+ */
 function priorRowHistoryResult(row: PriorGift, records: CalculationRecord[]): Record<string, unknown> | undefined {
   for (const r of records) {
     if (r.taxType !== "gift") continue;
     const input = r.inputData as Record<string, unknown> | undefined;
     const raw = r.resultData as Record<string, unknown> | undefined;
     const result = raw && typeof raw === "object" && "result" in raw ? (raw.result as Record<string, unknown>) : raw;
-    if (!result || readAggregationValue(result) !== row.giftAmount) continue;
+    const net = result && readAggregationValue(result);
+    if (!result || net === undefined || (row.giftAmount !== net && row.giftAmount !== net + readDonorPaidTax(result))) continue;
     if (r.id === row.sourceCalculationId || (!row.sourceCalculationId && input?.donor === row.donor && input?.giftDate === row.giftDate)) {
       return result;
     }
@@ -132,12 +140,14 @@ function priorRowHistoryResult(row: PriorGift, records: CalculationRecord[]): Re
 }
 
 /**
- * 앞 회차 행이 가리키는 이력에서 증여자가 대신 낸 증여세 — 행 가액이 그 이력의 순액(대납분을 뺀 값)일 때만. 가액에 대납분을 더해 직접
- * 고친 행은 이 이력의 합산 ⑤에도 들어 있어 0이다.
+ * 앞 회차 행이 가리키는 이력에서 증여자가 대신 낸 증여세 — 행 가액이 그 이력의 순액(대납분을 뺀 값)일 때만. 가액에 대납분이 든
+ * 행(이력 불러오기 현행·직접 더해 입력)과 대납액을 별도 행으로 넣은 이력은 합산 ⑤에도 들어 있어 0이다.
  */
-function priorRowDonorPaidTax(row: PriorGift, records: CalculationRecord[]): number {
+function priorRowDonorPaidTax(row: PriorGift, records: CalculationRecord[], rows: PriorGift[]): number {
   const result = priorRowHistoryResult(row, records);
-  return result ? readDonorPaidTax(result) : 0;
+  if (!result || readAggregationValue(result) !== row.giftAmount) return 0;
+  const paidTax = readDonorPaidTax(result);
+  return hasSeparatePaidTaxRow(rows, row, paidTax) ? 0 : paidTax;
 }
 
 /**
@@ -334,10 +344,18 @@ export function filterInheritancePriorGiftCandidates(
       });
       continue;
     }
+    if (generalRow && hasLegacyUnpaidTaxPriorRound(input, records)) {
+      warnings.push({
+        calculationId: record.id,
+        reason: "legacy_unpaid_tax_prior_round",
+        message: `${record.title}: ${LEGACY_UNPAID_TAX_PRIOR_ROUND_MESSAGE}`,
+      });
+      continue;
+    }
     const beforeLimit = resultBeforeSpecificCorpLimit(result);
     const computedTax = beforeLimit.computedTax as number;
     const roundTax = resolveRoundComputedTax(input, beforeLimit, "inheritance", generalRow, aggregationValue + donorPaidTax, (row) =>
-      priorRowDonorPaidTax(row, records),
+      priorRowDonorPaidTax(row, records, innerPriorRows(input)),
     );
     if (roundTax.kind === "excluded") {
       warnings.push({ calculationId: record.id, reason: roundTax.reason, message: `${record.title}: ${roundTax.message}` });
@@ -380,7 +398,7 @@ export function filterInheritancePriorGiftCandidates(
       roundComputedTax: roundTax.roundComputedTax,
       ...(roundTax.grandparentMixNotice ? { grandparentMixNotice: true } : {}),
       ...(roundTax.parentMixApportioned ? { parentMixApportioned: true } : {}),
-      ...(generalRow && isAggregatedByLaterOtherParent(record, records, result.grossGiftValue as number, aggregationValue) ? { laterParentMixNotice: true } : {}),
+      ...(generalRow && isAggregatedByLaterOtherParent(record, records, result.grossGiftValue as number, aggregationValue, donorPaidTax) ? { laterParentMixNotice: true } : {}),
       additionalGenerationSkipSurcharge:
         typeof result.additionalGenerationSkipSurcharge === "number"
           ? result.additionalGenerationSkipSurcharge
