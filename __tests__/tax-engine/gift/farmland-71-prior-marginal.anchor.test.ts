@@ -55,7 +55,7 @@ describe("§71 ㉠ = 가산재산 산출세액(⑭와 같은 보정)", () => {
     expect(r.finalTax).toBe(0);
   });
 
-  it("R-6 drop-out — 2016 회차 ⑦ 2천만(2013분 700만 포함) → ㉠ = 1,300만 · ㉣ 2,700만 · ⑭ 1,300만 · 결정세액 0", () => {
+  it("R-6 drop-out — 2016 회차 ⑦ 2천만(2013분 700만 포함) → ㉠ = 1,300만 · ㉣ 2,700만 · ⑭ 1,300만(한도 1,280만) · 결정세액 20만", () => {
     // 2013 현금 1억(⑦ 700만)은 금번 10년 밖 · 2016 회차(1억, 2013 합산 ⑤ 1.5억 ⑦ 2천만)만 가산
     const r = calcGiftTax(input([row("2013-03-01", 70_000_000, 7_000_000), row("2016-03-01", 150_000_000, 20_000_000)]));
     expect(r.computedTax).toBe(40_000_000);
@@ -63,8 +63,8 @@ describe("§71 ㉠ = 가산재산 산출세액(⑭와 같은 보정)", () => {
     expect(r.farmlandReductionDetail?.farmlandComputedTax).toBe(27_000_000);
     expect(r.farmlandReductionDetail?.reductionAmount).toBe(27_000_000);
     expect(r.priorGiftCreditDetail?.priorComputedTax).toBe(13_000_000);
-    expect(r.priorGiftCreditDetail?.priorPaidCredit).toBe(13_000_000);
-    expect(r.finalTax).toBe(0); // 보정 전 ㉠(2천만)이면 2013분 700만이 남았다
+    expect(r.priorGiftCreditDetail?.priorPaidCredit).toBe(12_800_000); // 한도 4천만 × (1억 − 늘어난 공제 2천만)/2.5억
+    expect(r.finalTax).toBe(200_000); // 보정 전 ㉠(2천만)이면 2013분 700만이 남았다
   });
 
   it("증여자 사망 안분 — 2018 모 회차 ⑦ 2천만(사망한 부 2016분 포함) → ㉠ = 2천만 × 1억/2억 = 1천만 · 결정세액 0", () => {

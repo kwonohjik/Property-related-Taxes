@@ -83,10 +83,10 @@ describe("탈락 회차 역산 공제 < 그 회차 한도 — 「그 회차 증�
     expect(r.finalTax).toBe(46_560_000);
   });
 
-  it("과세가액 = 입력 가액 1억(앞 회차 가산 없음 — 공제가 다른 증여에 쓰여 작았던 경우) → 통과 · 종전 뺄셈 ⑭ 1,050만 · 결정세액 48,015,000", () => {
+  it("과세가액 = 입력 가액 1억(앞 회차 가산 없음 — 공제가 다른 증여에 쓰여 작았던 경우) → 통과 · 뺄셈 ⑭ 1,050만 · 한도 9,428,571(가산 과세표준 5,500만) · 결정세액 49,054,287", () => {
     const r = run(formOf([r2014({ roundGiftTaxableValue: 100 * M }), R2018]));
     expect(r.priorGiftCreditDetail?.priorComputedTax).toBe(10_500_000);
-    expect(r.finalTax).toBe(48_015_000);
+    expect(r.finalTax).toBe(49_054_287);
   });
 
   it("같은 날 행끼리 과세가액이 다르면 다시 입력 요구", () => {

@@ -381,11 +381,11 @@ describe("조특법 §71 — 과세부분 ㉯ 0 행이 같은 날 행일 때", (
         farmlandReductionAmount: 1000 * MAN,
         farmlandTaxablePortion: amount / 2,
       });
-    // 지난 회차 1억 + 그 날 ㉯ 2.5억 − 5천만 = 3억 → 50,000,000 · §58② 한도 50,000,000 × 2.5/3 = 41,666,666 → 8,333,334 × 97%
+    // 지난 회차 1억 + 그 날 ㉯ 2.5억 − 5천만 = 3억 → 50,000,000 · 공제는 지난 회차가 다 받음 → 가산 과세표준 3억 × 2.5/3.5 · §58② 한도 35,714,285 → 14,285,715 × 97%
     for (const amounts of [[5 * EOK], [2 * EOK, 3 * EOK], [3 * EOK, 2 * EOK]]) {
       const full = amounts.map((a) => partial(a, 5.5 * EOK, 105 * EOK / 100));
       expect(layers(at([older(), ...full])).v8).toContain("감면분을 뺀 ⑤와 산출세액 ⑦");
-      expectPass(layers(at([older(), ...amounts.map((a) => partial(a, 3 * EOK, 50 * EOK / 100))])), 8_083_334);
+      expectPass(layers(at([older(), ...amounts.map((a) => partial(a, 3 * EOK, 50 * EOK / 100))])), 13_857_144);
     }
   });
 });

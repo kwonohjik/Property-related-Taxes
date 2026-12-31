@@ -440,7 +440,7 @@ function giftRoundMarriageBirthCumulativeIssue(form: GiftSubFormState, relation:
 
 /**
  * 증여세 §58② drop-out(직전 회차 합산에 들었다가 이번 합산기간이 지난 회차가 있음) — 「가산한 증여재산의 과세표준」
- * (법규과-2208 을설 · 엔진 `resolveEffectivePriorAggregation`)에 쓰는 직전 회차 공제를 입력만으로 구할 수 없는 경우의 문구.
+ * (서일46014-10913 · 법규과-2208 을설 · 엔진 `resolveEffectivePriorAggregation`)에 쓰는 직전 회차 공제를 입력만으로 구할 수 없는 경우의 문구.
  * 엔진 echo(`dropoutPriorRoundDeduction`·`matchedPriorGifts[0]`)를 그대로 읽는다(단일 소스). ⑧(2·3단계)·⑫ 공용.
  *   - 직전 회차 공제(역산) = 직전 회차 합산기간 입력 가액 합 − 직전 회차 ⑤ < 0: ⑤에 든 회차가 빠졌거나 ⑤를 잘못 옮겼다.
  *   - 직전 회차가 조특법 §71 감면 농지 회차: ⑤·⑦에 감면분이 남아 있으면 막는다(`mixedFarmlandRoundTaxBaseIssue` — 탈락·사망

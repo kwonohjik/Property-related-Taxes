@@ -106,7 +106,8 @@ export interface PriorAggregationResult {
   nestedChainRoundNetTaxes?: RoundNetTax[];
   /**
    * drop-out(사망 합산제외 없음) 시 §58② 「가산한 증여재산의 과세표준」(법규과-2208 을설) — 금번 ⑤ 상한 전 값.
-   * = 직전 회차 ⑤ − max(0, 탈락 행 가액 합 − 직전 회차 공제). `resolveEffectivePriorAggregation`이 min(금번 ⑤, max(0, ·)).
+   * 가산 행에 공제가 적용되지 않았으면 `dropoutUnappliedDeductionCap` 안분이 대신한다.
+   * = 가산 가액 합 − 가산 행에 적용된 직전 회차 공제. `resolveEffectivePriorAggregation`이 min(금번 ⑤, max(0, ·)).
    * 해당 없으면 undefined.
    */
   dropoutPriorAddedTaxBase?: number;
@@ -116,6 +117,11 @@ export interface PriorAggregationResult {
    * 회차면 그 회차 ⑤가 농지 전액 기준이라 감면부분 ㉮를 더해 판정). 해당 없으면 undefined.
    */
   dropoutPriorRoundDeduction?: number;
+  /**
+   * drop-out에서 가산 행에 증여재산공제가 적용되지 않은 경우만 — 금번 공제 안분액의 상한(= 직전 회차 공제, 상속증여세과-366).
+   * 있으면 §58② 분자 = 가산 가액 합 − min(이 값, 금번 공제 × 가산 가액 / (가산 가액 + 금번 가액))(서일46014-10913 후단).
+   */
+  dropoutUnappliedDeductionCap?: number;
   /**
    * drop-out 시 가산재산 산출세액 ⑭ = matched[0].computedTax − 탈락한 직전 사전증여 computedTax.
    * 직전회차 전체값(totalComputedTax)이 아닌 그 회차의 순증 산출세액 (§58 ⑭ 정합).
