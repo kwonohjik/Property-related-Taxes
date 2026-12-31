@@ -211,3 +211,38 @@ describe("불변 경로", () => {
     expect(r.warnings.join("\n")).toMatch(/= 4\.5% — 다른 중과 세율\(12%\)이 더 높아/);
   });
 });
+
+// 운영 예규 법13-5 2호는 §13②만 뺀다 — §13① 표시가 함께 있어도 §13②(§13⑥·§13⑦)는 빠지고 §13①·§13⑤는 남는다.
+describe("공유물분할 + §13① + §13② — 예규로 §13②만 제외", () => {
+  const split = { specialRateType: "co_ownership_split" } as const;
+  const golf = { isLuxuryProperty: true, luxuryType: "golf_course" } as const;
+
+  it("본점 + 대도시 → §13① 2.3% + 4%p = 6.3% · 63,000,000 + 6,000,000 + 600,000 = 69,600,000 (5년 이내를 끈 것과 같다)", () => {
+    const r = run({ ...split, isHeadquarterNewBuild: true });
+    expect(r.appliedRate).toBeCloseTo(0.063, 10);
+    expect(r.acquisitionTax).toBe(63_000_000);
+    expect(r.localEducationTax).toBe(600_000);
+    expect(r.totalTax).toBe(69_600_000);
+    expect(r.totalTax).toBe(run({ ...split, isHeadquarterNewBuild: true, isWithin5YearsOfEstablishment: false }).totalTax);
+    const w = r.warnings.join("\n");
+    expect(w).toMatch(/법13-5/);
+    expect(w).toMatch(/본점·주사무소 중과\(§13①\)만 남아 §13⑥/);
+  });
+  it.each([
+    ["본점 + 대도시", { isHeadquarterNewBuild: true }],
+    ["본점 + 대도시 + §13⑦ 직접 표시", { isHeadquarterNewBuild: true, isCorpMetroSurcharge: true }],
+    ["본점(5년 이내 아님) + §13⑦ 직접 표시", { isHeadquarterNewBuild: true, isWithin5YearsOfEstablishment: false, isCorpMetroSurcharge: true }],
+    ["공장 + §13⑦ 직접 표시", { isNonUrbanFactory: true, isCorpMetroSurcharge: true }],
+  ])("골프장 + %s → §13⑤ 10.3% · 113,600,000", (_label, extra) => {
+    const r = run({ ...split, ...golf, ...extra });
+    expect(r.appliedRate).toBeCloseTo(0.103, 10);
+    expect(r.totalTax).toBe(113_600_000);
+    const w = r.warnings.join("\n");
+    expect(w).toMatch(/법13-5/);
+    expect(w).toMatch(/§13⑦\(§13②와 §13⑤ 동시\)/);
+  });
+  it("공유물분할이 아니면 그대로 — 본점 + 대도시 12% · 골프장이면 §13⑦ 16%", () => {
+    expect(run({ isHeadquarterNewBuild: true }).appliedRate).toBeCloseTo(0.12, 10);
+    expect(run({ isHeadquarterNewBuild: true, ...golf }).appliedRate).toBeCloseTo(0.16, 10);
+  });
+});
