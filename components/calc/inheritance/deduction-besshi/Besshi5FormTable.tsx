@@ -34,7 +34,7 @@ function ColGroup({ widths }: { widths: readonly string[] }) {
 }
 
 function FinancialTable({ rows, totalLabel, total, totalTestId, rowPrefix }: {
-  rows: { kindLabel: string; amount: number }[];
+  rows: { kindLabel: string; institution?: string; amount: number }[];
   totalLabel: string;
   total: number;
   totalTestId: string;
@@ -58,7 +58,7 @@ function FinancialTable({ rows, totalLabel, total, totalTestId, rowPrefix }: {
           <tr key={`${rowPrefix}-${i}`}>
             <td className={VAL} data-testid={`${rowPrefix}-row-${i}-kind`}>{r.kindLabel}</td>
             <td className={VAL}>&nbsp;</td>
-            <td className={VAL}>&nbsp;</td>
+            <td className={VAL} data-testid={`${rowPrefix}-row-${i}-name`}>{r.institution ?? ""}</td>
             <td className={VAL}>&nbsp;</td>
             <td className={VAL}>&nbsp;</td>
             <td className={AMT} data-testid={`${rowPrefix}-row-${i}-amount`}>{formatKRW(r.amount)}</td>

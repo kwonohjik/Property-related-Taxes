@@ -34,6 +34,7 @@ import {
 } from "./financial-deduction-resolver";
 import { extractShares } from "@/lib/calc/stock-valuation-tool";
 import { sortHeirs } from "./heir-allocation-summary";
+import { resolveActiveUnlistedValuation } from "./unlisted-valuation-mode";
 import type {
   FamilyBusinessInheritanceInput,
   FamilyBusinessCategory,
@@ -316,7 +317,7 @@ export interface Besshi5Data {
   notes?: string[];
 }
 
-/** 금융재산 종류(종류 칸) 라벨 — name 우선, 없으면 엔진 집계 라벨과 동일 종류명 (보험금·상장주식·예금 등) */
+/** 별지5 「종류」 칸의 자산 category별 라벨 — 이름은 「상호」 칸에 적는다 */
 const FINANCIAL_ASSET_KIND_LABEL: Record<AssetCategory, string> = {
   real_estate_land: "토지",
   real_estate_building: "건물",
@@ -324,7 +325,7 @@ const FINANCIAL_ASSET_KIND_LABEL: Record<AssetCategory, string> = {
   listed_stock: "상장주식",
   unlisted_stock: "비상장주식",
   cash: "현금",
-  financial: "예금",
+  financial: "예금·적금 등",
   deposit: "전세보증금",
   superficies: "지상권",
   intangible_ip: "무체재산권",
@@ -336,10 +337,21 @@ const FINANCIAL_ASSET_KIND_LABEL: Record<AssetCategory, string> = {
   other: "기타금융",
 };
 
+/** 별지5 「종류」 — 자산 명칭이 아니라 재산의 구분(금융재산 종류는 편집 화면 선택값, 미선택 = 예금·적금 등) */
 function financialAssetKindLabel(item: EstateItem): string {
-  if (item.name?.trim()) return item.name.trim();
   if (item.deemedCategory === "insurance") return "보험금";
+  if (item.deemedCategory === "trust") return item.trustType === "cash_trust" ? "금전신탁" : "신탁재산";
+  if (item.deemedCategory === "retirement") return "퇴직금";
+  if (item.category === "financial" && item.financialKind === "collective_investment") return "집합투자증권";
   return FINANCIAL_ASSET_KIND_LABEL[item.category] ?? "금융재산";
+}
+
+/** 별지5 「상호」 — 자산 명칭(주식은 회사명 우선: 정식평가 법인명 → 평가조서 ① 법인명) */
+function financialAssetTradeName(item: EstateItem): string | undefined {
+  const isStock = item.category === "listed_stock" || item.category === "unlisted_stock";
+  // 간편평가에 남은 V2의 법인명은 걷고 읽는다
+  const corpName = resolveActiveUnlistedValuation(item).unlistedStockValuationV2?.corpName?.trim();
+  return (isStock ? corpName || item.companyName?.trim() : "") || item.name?.trim() || undefined;
 }
 
 /**
@@ -379,13 +391,15 @@ export function buildBesshi5Data(
       .filter(resolveFinancialEligibility)
       .map((item) => ({
         kindLabel: financialAssetKindLabel(item),
+        institution: financialAssetTradeName(item),
         amount: resolveFormFinancialAssetValue(item, deathDate), // §22 base와 같은 가액 (IB-1)
       }))
       .filter((r) => r.amount > 0);
     debtRows = (debtItems ?? [])
       .filter(resolveFinancialDebt)
       .map((d) => ({
-        kindLabel: d.name.trim() || "금융채무",
+        kindLabel: DEBT_CATEGORY_LABEL.financial,
+        institution: d.name.trim() || undefined, // 「채권자 성명(상호)」
         amount: d.amount,
       }));
     // §14 담보 금융저당분(§22 순금융 차감) — 엔진 fdd.rows에서 읽어 ② 채무에 반영(③ netFinancial과 정합).
