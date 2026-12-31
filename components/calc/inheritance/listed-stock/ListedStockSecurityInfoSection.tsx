@@ -58,7 +58,13 @@ export function ListedStockSecurityInfoSection({
           <InheritanceStockNameAutocomplete
             value={item.name}
             onSelect={(m) =>
-              set({ name: m.stockName, listedStockCode: m.stockCode })
+              set({
+                name: m.stockName,
+                listedStockCode: m.stockCode,
+                // 법인명(갑지 ①·별지5 「상호」)은 종목에 딸린 값 — 다른 종목코드를 고르면 지운다(자동조회가 다시 채운다).
+                // 종목명 글자만 고치는 것은 종목이 바뀐 것이 아니다.
+                ...(item.listedStockCode && item.listedStockCode !== m.stockCode ? { companyName: undefined } : {}),
+              })
             }
             onNameChange={(name) => set({ name })}
             placeholder="종목명 검색 또는 자동조회 시 자동 입력"

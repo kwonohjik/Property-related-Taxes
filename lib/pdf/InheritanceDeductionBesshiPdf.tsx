@@ -38,6 +38,8 @@ const f = (n: number): string => n.toLocaleString("ko-KR");
 /** 부표 3 가. 채무 ①(16%)·③(14%) 칸 안쪽 폭(pt) — 긴 종류·상호가 옆 칸을 덮지 않게 */
 const BP3_KIND_PT = 80;
 const BP3_NAME_PT = 70;
+/** 별지5 「상호」(16%) 칸 안쪽 폭(pt) */
+const B5_NAME_PT = 80;
 
 function Buppyo3Page({ d }: { d: Buppyo3Data }) {
   const DE = BP3_COLS.debt;
@@ -161,7 +163,7 @@ function Buppyo3Page({ d }: { d: Buppyo3Data }) {
 
 // 별지5호 금융재산/금융채무 명세 (6열) — 화면 FinancialTable 1:1
 function B5FinancialTable({ rows, totalLabel, total }: {
-  rows: { kindLabel: string; amount: number }[];
+  rows: { kindLabel: string; institution?: string; amount: number }[];
   totalLabel: string;
   total: number;
 }) {
@@ -177,7 +179,7 @@ function B5FinancialTable({ rows, totalLabel, total }: {
       {rows.map((r, i) => (
         <View key={`fr${i}`} style={b1RowS}>
           <Cell w={FN[0]} kind="val">{r.kindLabel}</Cell><Cell w={FN[1]} kind="val"> </Cell>
-          <Cell w={FN[2]} kind="val"> </Cell><Cell w={FN[3]} kind="val"> </Cell>
+          <Cell w={FN[2]} kind="val" breakAt={B5_NAME_PT}>{r.institution ?? " "}</Cell><Cell w={FN[3]} kind="val"> </Cell>
           <Cell w={FN[4]} kind="val"> </Cell><Cell w={FN[5]} kind="amt">{f(r.amount)}</Cell>
         </View>
       ))}

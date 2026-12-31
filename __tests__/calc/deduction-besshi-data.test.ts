@@ -349,11 +349,13 @@ describe("buildBesshi5Data — 별지5호 (금융재산공제)", () => {
     expect(b5!.decedentResidentNumber).toBe("400101-1234567");
     // 자산: 합계 1행이 아니라 입력 3건 그대로
     expect(b5!.assetRows.length).toBe(3);
-    expect(b5!.assetRows[0].kindLabel).toBe("신한은행 예금");
+    // 「종류」=구분 · 「상호」=자산 명칭/채권자 (2026-12-31 사용자 결정)
+    expect(b5!.assetRows[0].kindLabel).toBe("예금·적금 등");
+    expect(b5!.assetRows[0].institution).toBe("신한은행 예금");
     expect(b5!.assetRows[1].amount).toBe(900_000_000);
     // 채무: 합계 1행이 아니라 입력 2건 그대로
     expect(b5!.debtRows.length).toBe(2);
-    expect(b5!.debtRows.map((r) => r.kindLabel)).toEqual(["은행대출1", "은행대출2"]);
+    expect(b5!.debtRows.map((r) => [r.kindLabel, r.institution])).toEqual([["금융채무", "은행대출1"], ["금융채무", "은행대출2"]]);
     expect(b5!.debtTotal).toBe(1_145_000_000); // ② 합계는 동일
     // ③④⑤는 엔진 fdd 단일출처 유지
     expect(b5!.netFinancial).toBe(1_105_000_000);
