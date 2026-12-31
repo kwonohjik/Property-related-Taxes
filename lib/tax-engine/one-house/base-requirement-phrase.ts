@@ -16,17 +16,18 @@ import { shortArticle, TRANSFER } from "../legal-codes";
 import {
   CAPITAL_NEWTOWN_RESIDENCE_YEARS,
   isCapitalNewTownResidenceEra,
-  resolveOneHouseMinHoldingYears,
 } from "../data/one-house-holding-residence-era";
+import { requiredOneHouseHoldingYears, type HoldingYearsInput } from "./non-resident-holding";
 import type { OneHouseSpecialRulesData } from "../schemas/rate-table.schema";
 
 type OneHouseRule = OneHouseSpecialRulesData["one_house_exemption"];
 
 export function baseRequirementPhrase(
-  transferDate: Date,
+  input: HoldingYearsInput,
   rule: Pick<OneHouseRule, "minHoldingYears" | "regulatedAreaMinResidenceYears" | "prePolicyDate">,
 ): string {
-  const holdingYears = resolveOneHouseMinHoldingYears(transferDate, rule.minHoldingYears);
+  const { transferDate } = input;
+  const holdingYears = requiredOneHouseHoldingYears(input, rule.minHoldingYears);
   const residence = isCapitalNewTownResidenceEra(transferDate)
     ? `서울·과천·5개 신도시 주택이면 보유기간 중 거주 ${CAPITAL_NEWTOWN_RESIDENCE_YEARS}년`
     : transferDate >= new Date(rule.prePolicyDate)

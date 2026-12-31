@@ -283,11 +283,11 @@ function temporaryTwoHouseItems(
           //   양도일 현재도 못 채웠으면 보유·거주 행이 이미 미충족을 말한다 — 여기서 겹쳐 말하지 않는다.
           meetsTemporaryTwoHouseHoldingOnDeadline(input, rule, provisoRelaxesHolding, input.transferDate) &&
           !meetsTemporaryTwoHouseHoldingOnDeadline(input, rule, provisoRelaxesHolding, timing.deadline)
-          ? `처분기한(${fmt(timing.deadline)})에 양도했더라도 그 날에는 종전주택이 ${baseRequirementPhrase(timing.deadline, rule)} ` +
+          ? `처분기한(${fmt(timing.deadline)})에 양도했더라도 그 날에는 종전주택이 ${baseRequirementPhrase({ ...input, transferDate: timing.deadline }, rule)} ` +
             "요건을 충족하지 못해, 기한 안에 양도하는 것으로는 이 특례가 성립하지 않습니다."
           : reachableDeadlineNote(timing.deadline) +
             // D-05 — 말일 현재 거주가 하한으로 확인되지 않으면 pending과 같은 조건을 붙인다.
-            (residenceAtDeadlineUnconfirmed(input, rule, timing.deadline) ? ` ${residenceAtDeadlineNote(rule, timing.deadline)}` : ""),
+            (residenceAtDeadlineUnconfirmed(input, rule, timing.deadline) ? ` ${residenceAtDeadlineNote(input, rule, timing.deadline)}` : ""),
     );
   }
   if (timing.deadlineNote) deadlineNotes.push(timing.deadlineNote);

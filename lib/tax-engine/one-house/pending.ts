@@ -29,7 +29,7 @@ import { doubleMergeOrderOf, REVERSE_DOUBLE_MERGE_NOTICE } from "./merge-deeming
 import { INHERITED_SPECIAL_OVERLAP_NOTICE, INHERITED_SPECIAL_OVERLAP_UNVERIFIED_ID } from "./overlap-notice";
 
 export { INHERITED_SPECIAL_OVERLAP_UNVERIFIED_ID };
-import { resolveOneHouseMinHoldingYears } from "../data/one-house-holding-residence-era";
+import { requiredOneHouseHoldingYears } from "./non-resident-holding";
 import { deadlineEndFrom, deadlineFields, isWithinDeadline } from "../civil-period";
 import { TRANSFER } from "../legal-codes";
 import { calculateHoldingPeriod } from "../tax-utils";
@@ -96,7 +96,7 @@ export function meetsTemporaryTwoHousePrevHolding(
     input.transferDate,
   );
   // M2 — 2012-06-29 전 양도분은 보유 3년
-  return prevHolding.years >= resolveOneHouseMinHoldingYears(input.transferDate, rule.minHoldingYears);
+  return prevHolding.years >= requiredOneHouseHoldingYears(input, rule.minHoldingYears);
 }
 
 /**
@@ -137,7 +137,7 @@ function holdingIsTheOnlyUnmetRequirement(input: OneHouseJudgeInput, rule: OneHo
  */
 function holdingDeadline(input: OneHouseJudgeInput, rule: OneHouseRule): Date {
   const start = resolveExemptionHoldingStartDate(input);
-  const years = resolveOneHouseMinHoldingYears(input.transferDate, rule.minHoldingYears);
+  const years = requiredOneHouseHoldingYears(input, rule.minHoldingYears);
   const candidate = addDays(addYears(start, years), -1);
   return calculateHoldingPeriod(start, candidate).years >= years
     ? candidate

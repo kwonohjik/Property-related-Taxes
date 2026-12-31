@@ -63,6 +63,6 @@ describe("X2-3 구절 leaf — 양도일 구간", () => {
     ["2026-10-11", "§154① 보유 2년(취득 당시 조정대상지역이면 거주 2년)"],
   ])("%s → %s", (td, expected) => {
     // 구절 전체 일치 — 「보유 2년」이 「보유 2년(…)」에 부분 포함되는 함정을 피한다.
-    expect(baseRequirementPhrase(new Date(td), rule)).toBe(expected);
+    expect(baseRequirementPhrase({ transferDate: new Date(td), acquisitionDate: new Date("2000-01-01") }, rule)).toBe(expected);
   });
 });

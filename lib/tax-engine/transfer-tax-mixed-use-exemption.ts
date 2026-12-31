@@ -10,7 +10,7 @@
  *
  * `warnings`에 in-place push한다(호출부 배열 순서 유지).
  */
-import { resolveOneHouseMinHoldingYears } from "./data/one-house-holding-residence-era";
+import { requiredOneHouseHoldingYears } from "./one-house/non-resident-holding";
 import type { OneHouseSpecialRulesData } from "./schemas/rate-table.schema";
 import type { DeemedOneHouseBasis } from "./types/multi-house-surcharge.types";
 import { TRANSFER } from "./legal-codes";
@@ -660,7 +660,7 @@ export function judgeMixedUseOneHouseExemption(
         // 판정(`meetsOneHouseResidenceRequirement`)과 같은 술어 — 법정동 코드 · 통산 기산일(§154⑧3호 · 증여 세대 통산) 기준.
         //   종전 입력 플래그를 그대로 써서 직접 API에서 판정과 반대 문구가 나왔다(V-3 · 2026-11-11 실측).
         `취득 당시 조정대상지역 ${resolveWasRegulatedAtAcquisition(exemptionReqInput) ? "해당" : "미해당"} — ` +
-        `1세대1주택 비과세 요건(보유 ${resolveOneHouseMinHoldingYears(transferDate, r.minHoldingYears)}년, 조정대상지역 취득 시 거주 ` +
+        `1세대1주택 비과세 요건(보유 ${requiredOneHouseHoldingYears(exemptionReqInput, r.minHoldingYears)}년, 조정대상지역 취득 시 거주 ` +
         `${r.regulatedAreaMinResidenceYears}년, 소득세법 시행령 §154①) 미충족으로 주택분도 과세됩니다.`,
     );
   }
