@@ -321,7 +321,7 @@ function pushBaseRequirementReason(
   if (reasons.length > 0) return;
   if (meetsOneHouseHoldingResidence(input, rule)) return;
   // 연수·거주 기준은 양도일 연혁이다(X2-3) — 같은 화면의 요건 검토표와 같은 leaf를 읽는다.
-  reasons.push(`${baseRequirementPhrase(input.transferDate, rule)} 요건을 충족하지 않습니다.`);
+  reasons.push(`${baseRequirementPhrase(input, rule)} 요건을 충족하지 않습니다.`);
 }
 
 /**

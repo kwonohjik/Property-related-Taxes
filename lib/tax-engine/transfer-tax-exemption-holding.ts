@@ -40,11 +40,11 @@ export {
 import { excludeNonHousingUseHoldingPeriod } from "./one-house/non-housing-use-holding";
 import { selfRebuildAggregation } from "./one-house/self-rebuild-aggregation";
 import { excludeNonResidentHoldingPeriod } from "./one-house/non-resident-holding";
+import { requiredOneHouseHoldingYears } from "./one-house/non-resident-holding";
 import {
   CAPITAL_NEWTOWN_RESIDENCE_YEARS,
   capitalNewTownLocation,
   isCapitalNewTownResidenceEra,
-  resolveOneHouseMinHoldingYears,
   type CapitalNewTownLocation,
 } from "./data/one-house-holding-residence-era";
 import type { TransferTaxInput } from "./types/transfer.types";
@@ -506,7 +506,7 @@ export function describeOneHouseHoldingRequirement(
   const startDate = resolveExemptionHoldingStartDate(input);
   const holding = calculateHoldingPeriod(startDate, input.transferDate);
   // M2 — 2012-06-29 전 양도분은 보유 3년(`data/one-house-holding-residence-era.ts`)
-  const requiredYears = resolveOneHouseMinHoldingYears(input.transferDate, rule.minHoldingYears);
+  const requiredYears = requiredOneHouseHoldingYears(input, rule.minHoldingYears); // ⑧2호 거주자는 3년(§154① 괄호)
   // 결정 #36 — 이 구간 재기산은 언제나 보유 2년 미달로 이어진다(재기산일 ≥ 2021-01-01 · 양도일 ≤ 2022-05-09). 이력을 답하지
   //   않은 순수 1주택 세대는 모르는 사실이라 재기산된 것으로 본다 — 단서 1~3호 면제(`provisoWaives`)는 호출부가 따로 본다.
   const restartUnanswered = resolveFinalOneHouseRestart(input).status === "unanswered_plain";

@@ -64,9 +64,9 @@ export function residenceAtDeadlineUnconfirmed(input: ExemptionReqInput, rule: O
 }
 
 /** 위 경우 기한 안내에 붙이는 조건 — 「이 날까지 양도하면 비과세」를 무조건으로 약속하지 않는다(D-05). */
-export function residenceAtDeadlineNote(rule: OneHouseRule, deadlineEnd: Date): string {
+export function residenceAtDeadlineNote(input: ExemptionReqInput, rule: OneHouseRule, deadlineEnd: Date): string {
   return (
-    `이 날짜에 양도할 때 ${baseRequirementPhrase(deadlineEnd, rule)} 요건을 채웠어야 합니다 — 입력한 거주기간은 양도 예정일까지 센 값이라 ` +
+    `이 날짜에 양도할 때 ${baseRequirementPhrase({ ...input, transferDate: deadlineEnd }, rule)} 요건을 채웠어야 합니다 — 입력한 거주기간은 양도 예정일까지 센 값이라 ` +
     "이 날짜 현재 거주기간을 채웠는지는 확인할 수 없습니다(확인 필요)."
   );
 }
@@ -78,7 +78,7 @@ export function withResidenceAtDeadlineNote<T extends { deadline: Date; deadline
   rule: OneHouseRule,
 ): T {
   if (!residenceAtDeadlineUnconfirmed(input, rule, fields.deadline)) return fields;
-  const note = residenceAtDeadlineNote(rule, fields.deadline);
+  const note = residenceAtDeadlineNote(input, rule, fields.deadline);
   return { ...fields, deadlineNote: fields.deadlineNote ? `${fields.deadlineNote} ${note}` : note };
 }
 
@@ -98,7 +98,7 @@ export function deadlineHoldingUnmetReason(
   return (
     `${deadlineLabel}의 말일(${deadlineEnd.toISOString().slice(0, 10)})이 지난 뒤 양도했습니다. 그 말일에 양도했더라도 ` +
     // 그 말일에 양도한 것으로 판정했으므로 연혁도 말일 기준이다(X2-3).
-    `${baseRequirementPhrase(deadlineEnd, rule)} 요건을 충족하지 못해, ` +
+    `${baseRequirementPhrase({ ...input, transferDate: deadlineEnd }, rule)} 요건을 충족하지 못해, ` +
     "기한 안에 양도하는 것으로는 이 특례가 성립하지 않습니다."
   );
 }
