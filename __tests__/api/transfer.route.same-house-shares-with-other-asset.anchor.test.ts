@@ -10,6 +10,7 @@ vi.mock("@/lib/db/tax-rates", async (o) => ({ ...(await o<typeof import("@/lib/d
 import { loadFallbackTransferRates, preloadTaxRates } from "@/lib/db/tax-rates";
 import { collectStepIssues } from "@/lib/calc/transfer-tax-validate";
 import { SAME_HOUSE_SHARES_WITH_OTHER_ASSET_MESSAGE as MESSAGE } from "@/lib/calc/same-day-housing-bundle";
+import { SAME_HOUSE_SHARES_AS_BUNDLE_MESSAGE as BUNDLE_ONLY } from "@/lib/calc/same-day-housing-bundle";
 import { HOUSE, LAND, mkForm, run, shares, type J } from "./_helpers/sr1225-mixed-forms";
 
 beforeEach(() => {
@@ -32,7 +33,14 @@ describe("같은 주택의 지분 카드 + 토지", () => {
     await expect(run(f)).rejects.toThrow("같은 주택을 지분으로 나눠 입력한 자산");
   }, 60_000);
 
-  it("대조 — 토지를 빼면 지분 분할로 계산한다(1세대1주택 0원)", async () => {
+  // 토지를 지워도 「함께 양도」 모드는 남는다 — 「다른 자산을 빼면」으로는 풀리지 않아 다시 넣는 경로를 말한다.
+  it("토지를 지우고 지분 카드만 남은 함께 양도 — 지분별 취득으로 다시 넣으라고 말한다", () => {
+    const f = form(shares(house()), SALE, { assetSplitMode: "companion" });
+    expect(messages(f)).toContain(BUNDLE_ONLY);
+    expect(messages(f)).not.toContain(MESSAGE);
+  });
+
+  it("대조 — 지분 분할(지분별 취득)이면 계산한다(1세대1주택 0원)", async () => {
     const f = form(shares(house()), SALE);
     expect(messages(f)).toEqual([]);
     expect((await run(f)).tax).toBe(0);
