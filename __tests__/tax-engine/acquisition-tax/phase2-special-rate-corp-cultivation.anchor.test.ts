@@ -186,35 +186,35 @@ describe("[P2-Anchor #P2-2] 법인·공장 중과 §13① — assessCorpSurcharg
     expect(result.surchargeRate).toBeCloseTo(0.084, 5);
   });
 
-  it("#B2 비도시형 공장 건물 신축 → 6.8% (2.8% + 4%p) — phases.md 완료 기준", () => {
-    // 설계서: "비도시형 공장 건물 신축 → 6.8%"
+  it("#B2 과밀억제권역 공장 건물 신축 → §13⑥ 8.4% (2.8% × 3)", () => {
     const result = assessCorpSurcharge({
       basicRate: 0.028,
       acquiredBy: "corporation",
+      isMetropolitanCongestion: true,
       isNonUrbanFactory: true,
       factoryComponent: "building",
       propertyType: "building",
     });
     expect(result.isSurcharged).toBe(true);
-    expect(result.surchargeType).toBe("factory_building");
-    // 2.8% + 4%p = 6.8%
-    expect(result.surchargeRate).toBeCloseTo(0.068, 5);
+    expect(result.surchargeType).toBe("factory_metro_combined");
+    expect(result.surchargeRate).toBeCloseTo(0.084, 5);
     expect(result.excludesSpecialRate).toBe(true); // §13① 대상 → §15 배제
+    expect(result.section13_1Only?.surchargeType).toBe("factory_building");
+    expect(result.section13_1Only?.surchargeRate).toBeCloseTo(0.068, 5);
   });
 
-  it("#B3 비도시형 공장 토지 매매 → 8% (4% + 4%p) — phases.md 완료 기준", () => {
-    // 설계서: "비도시형 공장 토지 매매 → 8%"
-    const result = assessCorpSurcharge({
+  it("#B3 과밀억제권역 공장 토지 매매 → §13⑥ 12% (4% × 3) · 과밀억제권역이 아니면 중과 없음", () => {
+    const input = {
       basicRate: 0.04,
-      acquiredBy: "corporation",
+      acquiredBy: "corporation" as const,
       isNonUrbanFactory: true,
-      factoryComponent: "land",
-      propertyType: "land",
-    });
-    expect(result.isSurcharged).toBe(true);
-    expect(result.surchargeType).toBe("factory_land");
-    // 4% + 4%p = 8%
-    expect(result.surchargeRate).toBeCloseTo(0.08, 5);
+      factoryComponent: "land" as const,
+      propertyType: "land" as const,
+    };
+    const result = assessCorpSurcharge({ ...input, isMetropolitanCongestion: true });
+    expect(result.surchargeRate).toBeCloseTo(0.12, 5);
+    expect(result.section13_1Only?.surchargeType).toBe("factory_land");
+    expect(assessCorpSurcharge(input).isSurcharged).toBe(false);
   });
 
   it("#B4 본점 단독 (§13①만) → 표준세율 + 4%p", () => {
@@ -527,23 +527,24 @@ describe("[P2-Anchor #P2-통합] calcAcquisitionTax P2 모듈 통합", () => {
     expect(result.specialRateDetail?.appliedRate).toBeCloseTo(0.008, 5);
   });
 
-  it("#E2 비도시형 공장 건물 신축 → 6.8% 적용 확인", () => {
-    // 법인, 공장 건물 원시취득 2.8% + §13①2호 4%p = 6.8%
+  it("#E2 과밀억제권역 공장 건물 신축 → §13⑥ 8.4% 적용 확인", () => {
+    // 법인, 공장 건물 원시취득 2.8% × 3 (§13① + §13②2호 → §13⑥) = 8.4%
     const result = calcAcquisitionTax({
       propertyType: "building",
       acquisitionCause: "new_construction",
       constructionCost: 1_000_000_000,
       reportedPrice: 0,
       acquiredBy: "corporation",
+      isMetropolitanCongestion: true,
       isNonUrbanFactory: true,
       factoryComponent: "building",
       balancePaymentDate: "2026-04-01",
       usageApprovalDate: "2026-04-01",
     });
-    // 2.8% + 4%p = 6.8%
-    expect(result.appliedRate).toBeCloseTo(0.068, 5);
+    // 2.8% × 3 = 8.4%
+    expect(result.appliedRate).toBeCloseTo(0.084, 5);
     expect(result.corpSurchargeDetail).toBeDefined();
-    expect(result.corpSurchargeDetail?.surchargeType).toBe("factory_building");
+    expect(result.corpSurchargeDetail?.surchargeType).toBe("factory_metro_combined");
   });
 
   it("#E3 자경농지 매매 → 50% 감면 적용 확인", () => {

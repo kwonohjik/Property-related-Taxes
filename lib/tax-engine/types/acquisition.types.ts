@@ -474,7 +474,7 @@ export interface AcquisitionTaxInput extends RentalReductionInput, ReplacementRe
   isMetropolitanCongestion?: boolean;
   /** [P2-2] 본점·주사무소 신증축 용도 여부 (§13①1호) */
   isHeadquarterNewBuild?: boolean;
-  /** [P2-2] 비도시형 공장 신증설 여부 (§13①2호 — 산업단지 외) */
+  /** [P2-2] 공장 신설·증설 여부 (§13①·§13②2호) — 과밀억제권역일 때만 중과 */
   isNonUrbanFactory?: boolean;
   /** [P2-2] 비도시형 공장 구성요소 — 토지·건물 분리 (G22) */
   factoryComponent?: "land" | "building" | "combined";
