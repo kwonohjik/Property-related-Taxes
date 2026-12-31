@@ -189,13 +189,26 @@ function priorTaxBaseBlock(agg: PriorAggregationResult): NomineeGateBlock | unde
   if (agg.undecidedRoundDates) return undefined;
   // 뒤 회차가 1천만원 미달로 합산하지 않은 앞 회차 과세표준은 뒤 회차 ⑤에 없다 — 가산 회차는 더하고 탈락 회차는 뺀다
   const separateBase = (agg.separateRounds?.added.taxBase ?? 0) - (agg.separateRounds?.dropped.taxBase ?? 0);
-  const netBase = latest.giftTaxBase + separateBase - (dropped?.giftTaxBase ?? 0);
+  // 탈락 회차 ⑤ 가운데 직전 ⑤에 든 몫만 뺀다 — 사망 증여자분(재산-58)·직전 회차 합산기간 밖 증여는 직전 ⑤에 없다
+  const notInLatest = (agg.droppedRoundNotInLatest?.deceased ?? 0) + (agg.droppedRoundNotInLatest?.outsideWindow ?? 0);
+  // 뺄 몫이 탈락 ⑤보다 크면 그 회차 증여재산공제가 직전 회차의 합산 대상 증여에까지 걸렸다 — 맞는 ⑤는 합계보다 작아야 하므로
+  //   합계와 같게 적은 ⑤도 받지 않는다(0으로 잘라 비교하면 통과한다)
+  if (dropped && notInLatest > (dropped.giftTaxBase ?? 0)) {
+    return block(
+      "C4",
+      "priorGiftsWithin10Years",
+      "합산기간이 지난 회차의 증여재산공제가 가장 최근 회차의 합산 대상 증여에도 적용돼 있습니다. 증여재산공제를 적용받은 회차가 " +
+        "있는 명의신탁 합산 계산은 지원하지 않습니다(§55①1호 · §58).",
+    );
+  }
+  const netBase = latest.giftTaxBase + separateBase - ((dropped?.giftTaxBase ?? 0) - notInLatest);
   const deceasedAmount = deceased ? agg.deceasedAggregationDenominator - agg.deceasedSurvivingPriorAmount : 0;
   const explained = agg.totalAmount + deceasedAmount;
   if (explained === netBase) return undefined;
 
+  const droppedLabel = notInLatest > 0 ? "합산기간이 지난 회차의 ⑤ 중 가장 최근 회차에 든 금액" : "합산기간이 지난 회차의 ⑤";
   const baseLabel = dropped
-    ? "가장 최근 사전증여 회차의 과세표준 ⑤에서 합산기간이 지난 회차의 ⑤를 뺀 금액"
+    ? `가장 최근 사전증여 회차의 과세표준 ⑤에서 ${droppedLabel}을 뺀 금액`
     : "가장 최근 사전증여 회차의 과세표준 ⑤";
   const sumLabel = deceased ? "합산 대상·사망 제외 증여재산가액 합계" : "합산 대상 증여재산가액 합계";
   const head = `${baseLabel} ${netBase.toLocaleString("ko-KR")}원이 ${sumLabel} ${explained.toLocaleString("ko-KR")}원`;

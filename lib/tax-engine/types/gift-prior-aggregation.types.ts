@@ -104,6 +104,8 @@ export interface PriorAggregationResult {
   deceasedOmittedRoundDates?: string[];
   /** 뺄셈에서 빼는 탈락 회차 ⑦의 생존분 */
   droppedRoundShare?: { living: number; total: number; netTax: number };
+  /** 탈락 회차 ⑤에 든 가액 중 가장 최근 회차가 합산하지 않은 것 — 그 회차 전 사망 증여자분 · 그 회차 합산기간 밖 */
+  droppedRoundNotInLatest?: { deceased: number; outsideWindow: number };
   /** 따로 과세된 회차 중 「그 회차 납부세액공제」 칸을 여는 증여일(⑦ > 0) */
   separateRoundCreditDates?: string[];
   /** 위 칸이 비었거나 같은 날 행끼리 다르거나 ⑦보다 크다 — ⑧·⑫ 차단 */

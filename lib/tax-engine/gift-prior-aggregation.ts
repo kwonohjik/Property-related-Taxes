@@ -355,15 +355,25 @@ export function aggregatePriorGiftsForGift(
     mostRecent && !priorRoundHadDeceasedExclusion
       ? droppedSubPriorCandidates(priorGifts, mostRecent.giftDate, giftDate, currentDonor, true).map((g) => g.giftDate)
       : [];
-  if (mostRecent && droppedSubPrior && !priorRoundHadDeceasedExclusion && chainKind !== "nested") {
+  /** 탈락 회차 ⑤에 들어 있지만 가장 최근 회차가 합산하지 않은 가액 — 「직전 ⑤ − 탈락 ⑤」를 읽는 곳(명의신탁 판정·상속세 불러오기)이 뺀다 */
+  let droppedRoundNotInLatest: PriorAggregationResult["droppedRoundNotInLatest"];
+  if (mostRecent && droppedSubPrior && !priorRoundHadDeceasedExclusion) {
     const date = droppedSubPrior.giftDate;
-    const computedTax = droppedSubPrior.computedTax ?? 0;
     const aggregatedEarlier = roundAggregatedEarlierConfirmed(priorGifts, date, giftDate, currentDonor);
     const roundRows = droppedRoundAggregatedRows(priorGifts, droppedSubPrior, giftDate, currentDonor).filter(
       (g) => g.giftDate === date || aggregatedEarlier,
     );
     const gone = (g: PriorGift) => g.donorDeceasedDate !== undefined && g.donorDeceasedDate < mostRecent.giftDate;
-    droppedRoundShare = livingShareOf(roundRows.filter((g) => !gone(g)), roundRows.filter(gone), computedTax);
+    const latestDate = parseISO(mostRecent.giftDate);
+    const sum = (rows: readonly PriorGift[]) => rows.reduce((s, g) => s + priorAggregatedValue(g), 0);
+    const deceased = sum(roundRows.filter(gone));
+    const outsideWindow = sum(roundRows.filter((g) => !gone(g) && !isWithinSec47Window(g.giftDate, latestDate)));
+    if (deceased + outsideWindow > 0) droppedRoundNotInLatest = { deceased, outsideWindow };
+
+    const computedTax = droppedSubPrior.computedTax ?? 0;
+    // 겹쳐 쌓이지 않는 합산은 뺄셈이 아니라 회차별 합(위 602 분기)이다
+    droppedRoundShare =
+      chainKind === "nested" ? undefined : livingShareOf(roundRows.filter((g) => !gone(g)), roundRows.filter(gone), computedTax);
     if (droppedRoundShare) {
       marginalPriorComputedTax = Math.max(0, (mostRecent.computedTax ?? 0) - droppedRoundShare.netTax);
       if (roundValueCredited && computedTax > 0) {
@@ -528,6 +538,7 @@ export function aggregatePriorGiftsForGift(
     ...(deceasedShareFarmlandDates.length > 0 ? { deceasedShareFarmlandDates: [...new Set(deceasedShareFarmlandDates)].sort() } : {}),
     ...(omittedDates.length > 0 ? { deceasedOmittedRoundDates: [...new Set(omittedDates)].sort() } : {}),
     ...(droppedRoundShare ? { droppedRoundShare } : {}),
+    ...(droppedRoundNotInLatest ? { droppedRoundNotInLatest } : {}),
     ...(separateRoundCreditDates.length > 0 ? { separateRoundCreditDates } : {}),
     ...(separateRoundCreditMissing ? { separateRoundCreditMissing } : {}),
     totalAmount,

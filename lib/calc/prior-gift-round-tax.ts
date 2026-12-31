@@ -205,7 +205,10 @@ export function resolveRoundComputedTax(
     return { kind: "excluded", reason: "mixed_parent_rounds", message: MIXED_PARENT_ROUNDS_HISTORY_MESSAGE };
   }
   // 사용자 결정 3-3 — 같은 증여자 앞 회차가 사망한 다른 증여자분을 품은 다층(otherParent 0건이라 위 분기에 안 걸림)
-  if (agg.priorRoundHadDeceasedExclusion || agg.deceasedShareRoundDates) {
+  // 최근 회차가 만료면 비율 표지(deceasedShareRoundDates)가 없지만 탈락 ⑤에 사망자 몫이 있는 것은 같다. ⑤가 0이면 뺄 몫이 없다
+  const deceasedInDroppedBase =
+    (agg.droppedRoundNotInLatest?.deceased ?? 0) > 0 && (agg.droppedSubPrior?.giftTaxBase ?? 0) > 0;
+  if (agg.priorRoundHadDeceasedExclusion || agg.deceasedShareRoundDates || deceasedInDroppedBase) {
     const message = group === "A" ? DECEASED_PRIOR_ROUND_HISTORY_MESSAGE : DECEASED_PRIOR_ROUND_OTHER_DONOR_MESSAGE;
     return { kind: "excluded", reason: "round_tax_base_unresolved", message };
   }
@@ -299,7 +302,9 @@ function inheritanceRoundTaxBase(
   // 뒤 회차가 1천만원 미달로 합산하지 않은 앞 회차 과세표준은 뒤 회차 ⑤에 없다 — 가산 회차는 더하고 탈락 회차는 뺀다
   const separateBase = (agg.separateRounds?.added.taxBase ?? 0) - (agg.separateRounds?.dropped.taxBase ?? 0);
   const baseOf = (row: PriorGift) => Math.max(0, (row.giftTaxBase ?? 0) - priorRowDonorPaidTax(row));
-  const priorShare = baseOf(prev) + separateBase - (dropped ? baseOf(dropped) : 0);
+  // 탈락 ⑤에 든 직전 회차 합산기간 밖 증여는 직전 ⑤에 없다(겹쳐 쌓이지 않는 합산)
+  const droppedInPrev = dropped ? Math.max(0, baseOf(dropped) - (agg.droppedRoundNotInLatest?.outsideWindow ?? 0)) : 0;
+  const priorShare = baseOf(prev) + separateBase - droppedInPrev;
   const taxBase = clampRoundTaxBase(result, aggregationValue, priorShare);
   return { taxBase, capExcess: Math.max(0, (result.taxBase as number) - priorShare - aggregationValue) };
 }

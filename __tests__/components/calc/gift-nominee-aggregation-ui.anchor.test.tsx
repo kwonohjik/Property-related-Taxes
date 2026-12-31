@@ -327,3 +327,34 @@ describe("부표1 A24 — 부칙 ④로 빠진 1998 회차는 본문 행에 없�
     expect(body).not.toContain("1998-12-31");
   });
 });
+
+describe("[UA-10] 겹쳐 쌓이지 않는 합산 — 근거 카드는 회차별 합을 보여 준다", () => {
+  const mom = (giftDate: string, giftTaxBase: number, computedTax: number, extra: Partial<PriorGift>): PriorGift => ({
+    ...other(giftDate, 100_000_000, giftTaxBase, computedTax),
+    donor: "mother",
+    ...extra,
+  });
+  const result = calcGiftTax({
+    giftDate: "2018-06-01",
+    donorRelation: "lineal_ascendant_adult",
+    donor: "mother",
+    giftItems: [nominee(100_000_000)],
+    priorGiftsWithin10Years: [
+      mom("2003-03-01", 0, 0, { giftAmount: 20_000_000, roundPriorTaxCredit: 0 }),
+      mom("2008-03-01", 90_000_000, 9_000_000, { roundPriorTaxCredit: 0, roundGiftTaxableValue: 120_000_000 }),
+      mom("2013-12-01", 170_000_000, 24_000_000, { roundPriorTaxCredit: 9_000_000, roundGiftTaxableValue: 200_000_000 }),
+    ],
+    isGenerationSkip: false,
+    isMinorDonee: false,
+    deductionInput: { donorRelation: "lineal_ascendant_adult" },
+    creditInput: { isFiledOnTime: false },
+  });
+
+  it("「최근 − 지난」 뺄셈 식 대신 회차별 (산출세액 − 납부세액공제)", () => {
+    render(<NomineeAggregationBasisCard result={result} />);
+    const text = screen.getByTestId("nominee-basis-credit").textContent ?? "";
+    expect(text).not.toContain("합산기간이 지난 회차 산출세액");
+    expect(text).toContain("2013-12-01: 24,000,000");
+    expect(text).toContain("재산세과-602");
+  });
+});

@@ -102,7 +102,8 @@ export function NomineeAggregationBasisCard({ result }: { result: GiftTaxResult 
 
         {credit && (
           <Line testId="nominee-basis-credit">
-            {detail.droppedComputedTax !== undefined && (
+            {/* 겹쳐 쌓이지 않는 합산(재산세과-602)은 뺄셈이 아니라 회차별 합이다 */}
+            {detail.droppedComputedTax !== undefined && !credit.roundNetTaxes && (
               <>
                 <p>공제 대상 산출세액 = 가장 최근 회차 산출세액 − 합산기간이 지난 회차 산출세액</p>
                 <p>
@@ -111,7 +112,7 @@ export function NomineeAggregationBasisCard({ result }: { result: GiftTaxResult 
                 </p>
               </>
             )}
-            {credit.roundNetTaxesBelowThreshold && credit.roundNetTaxes && (
+            {credit.roundNetTaxes && (
               <>
                 <p>공제 대상 산출세액 = 회차마다 (그 회차 산출세액 − 그 회차 납부세액공제)의 합계</p>
                 {credit.roundNetTaxes.map((r) => (
@@ -129,7 +130,10 @@ export function NomineeAggregationBasisCard({ result }: { result: GiftTaxResult 
                   </p>
                 ))}
                 <p>
-                  = <Amt v={credit.priorComputedTax} /> (앞선 증여 합계 1천만원 미만이라 앞 회차를 합산하지 않은 회차 — §47② · §58①)
+                  = <Amt v={credit.priorComputedTax} />{" "}
+                  {credit.roundNetTaxesBelowThreshold
+                    ? "(앞선 증여 합계 1천만원 미만이라 앞 회차를 합산하지 않은 회차 — §47② · §58①)"
+                    : "(앞 회차가 더 이른 증여까지 합산해, 뺄셈 대신 회차별로 계산 — 재산세과-602)"}
                 </p>
               </>
             )}
