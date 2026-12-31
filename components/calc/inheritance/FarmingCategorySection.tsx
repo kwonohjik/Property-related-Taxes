@@ -26,10 +26,12 @@ import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import { twoYearsBefore } from "@/lib/calc/farming-asset-eligibility";
 import { farmingAssetExclusion } from "@/lib/calc/farming-asset-eligibility";
 import { isSaltFieldBeforeEra } from "@/lib/calc/farming-asset-eligibility";
-import { INH } from "@/lib/tax-engine/legal-codes";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { FARMING_AGRICULTURAL_BUILDING_NOTICE } from "@/lib/tax-engine/deductions/farming-notices";
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
+import { inheritanceDeductionArticles } from "@/lib/tax-engine/data/inheritance-deduction-article";
+import { shortArticle } from "@/lib/tax-engine/data/inheritance-deduction-article";
+import { dualExclusionNote } from "@/lib/tax-engine/data/inheritance-deduction-article";
 
 type FarmingCategory = NonNullable<EstateItem["farmingCategory"]>;
 
@@ -81,6 +83,7 @@ export function FarmingCategorySection({
   }
 
   const isActive = item.farmingCategory !== undefined;
+  const { farming: farmingArticle } = inheritanceDeductionArticles(deathDate);
 
   // 카테고리별 호환 가드
   const isStock =
@@ -115,7 +118,7 @@ export function FarmingCategorySection({
         lawLinks="상증법"
         tone="emerald"
         size="sm"
-        title="영농상속 재산 (§18의3 + 시행령 §16⑤)"
+        title={`영농상속 재산 (${shortArticle(farmingArticle)} + 시행령 §16⑤)`}
         description={
           isActive
             ? "활성화됨 — 영농 자산 분류를 선택하세요."
@@ -127,7 +130,7 @@ export function FarmingCategorySection({
         // 그 조합을 `asset_dual_category_conflict`로 차단한다 ⇒ 사전 신호 없이 계산 시점에야
         // 막히는 상태였다. 상대 분류가 켜져 있으면 사유와 함께 비활성화한다.
         disabled={!isActive && item.familyBusinessCategory != null}
-        disabledReason={`가업상속 재산으로 분류돼 있습니다 — 영농·가업 분류는 동시 선택할 수 없습니다 (${INH.FARMING_FAMILY_EXCLUSION} · 2022년까지의 상속은 §18② 단서).`}
+        disabledReason={`가업상속 재산으로 분류돼 있습니다 — 영농·가업 분류는 동시 선택할 수 없습니다 (${dualExclusionNote(deathDate)}).`}
         onCheckedChange={(v) => {
           if (v) {
             onUpdate({ ...item, farmingCategory: getDefaultFarmingCategory(item.category) });
@@ -142,7 +145,7 @@ export function FarmingCategorySection({
             영농 자산 분류
           </p>
           <div className="flex flex-wrap gap-1.5">
-            <LawArticleModal legalBasis="상증법 §18의3" label="§18의3 영농상속공제" />
+            <LawArticleModal legalBasis={farmingArticle} label={`${shortArticle(farmingArticle)} 영농상속공제`} />
             <LawArticleModal legalBasis="상증령 §16" label="상증령 §16 영농상속재산" />
           </div>
           <RadioCardGroup<FarmingCategory>

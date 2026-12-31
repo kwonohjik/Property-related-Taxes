@@ -48,7 +48,7 @@ describe("입력 화면", () => {
     expect(screen.getByText("직전 사업연도 매출액 (원)")).toBeTruthy();
     expect(screen.queryByText("직전 3개 과세기간 평균 매출액 (원)")).toBeNull();
     expect(screen.getByDisplayValue("200,000,000,000")).toBeTruthy();
-    expect(text()).toContain("상증법 §18②1·구 상증령 §15③");
+    expect(text()).toContain("구 상증법 §18②1호·구 상증령 §15③");
     expect(text()).not.toContain("§15②2·3호");
     section("2017-01-01", FB({ priorYearRevenue: 2000 * E, averageRevenue3Y: 4000 * E }));
     expect(screen.getByText("직전 3개 과세기간 평균 매출액 (원)")).toBeTruthy();

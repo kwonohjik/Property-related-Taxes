@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, act, cleanup } from "@testing-library/react";
 import { HorizontalScrollContainer } from "@/components/calc/shared/HorizontalScrollContainer";
+import { StatementTable } from "@/components/calc/stock-transfer/statement-table/StatementTable";
 
 /**
  * HorizontalScrollContainer anchor — 가짜 스크롤바 / 화살표 / 트랙 클릭 / print:hidden
@@ -180,5 +181,22 @@ describe("HorizontalScrollContainer — 우측 fade 색", () => {
     const fade = renderScrollable("#fafafa");
     expect(fade.className).not.toContain("from-");
     expect(fade.getAttribute("style")).toContain("linear-gradient");
+  });
+
+  it("주식 계산서 표(StatementTable) — 라이트 #fafafa(neutral-50) 그대로, 다크는 표 바탕색", () => {
+    render(
+      <StatementTable cols={[]} hasGroupColumn={false} caption="표" testIdPrefix="st">
+        {null}
+      </StatementTable>,
+    );
+    const scrollEl = screen.getByTestId("hsc-scroll");
+    setScrollGeometry(scrollEl, { scrollWidth: 640, clientWidth: 320, scrollLeft: 0 });
+    act(() => {
+      fireEvent.scroll(scrollEl);
+    });
+    const fade = screen.getByTestId("hsc-fade");
+    expect(fade.className).toContain("from-neutral-50");
+    expect(fade.className).toContain("dark:from-gray-900");
+    expect(fade.getAttribute("style")).toBeNull();
   });
 });

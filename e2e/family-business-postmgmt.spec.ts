@@ -97,9 +97,10 @@ test.describe("가업상속공제 사후관리 시뮬레이터", () => {
     await expect(select.locator('option:has-text("1호가.")')).toHaveCount(1);
     await expect(select.locator('option:has-text("3호가.")')).toHaveCount(0);
 
-    // 지분 감소(§⑤3호) → 3호 7건만
+    // 지분 감소(§⑤3호) → 3호 7건 + 법 §18의2⑤3호 단서(물납)
     await page.getByText("지분 감소", { exact: false }).first().click();
-    await expect(select.locator("option")).toHaveCount(8);
+    await expect(select.locator("option")).toHaveCount(9);
+    await expect(select.locator('option[value="payment_in_kind"]')).toHaveCount(1);
     await expect(select.locator('option:has-text("3호가.")')).toHaveCount(1);
     await expect(select.locator('option:has-text("1호가.")')).toHaveCount(0);
 

@@ -41,8 +41,8 @@ export interface FamilyBusinessPostMgmtMeta {
 }
 
 /**
- * §15⑧ 정당사유 18종 enum (계획 §2-2, P1 정정 17종 + L2 5년가드 = 18).
- * KoreanLaw MCP 검증 — 1호 가~사 7건 + 2호 가~다 3건 + 3호 가~사 7건 + OFZ + 5년외.
+ * §15⑧ 정당사유 enum (계획 §2-2) + 법 §18의2⑤3호 단서(물납).
+ * KoreanLaw MCP 검증 — 1호 가~사 7건 + 2호 가~다 3건 + 3호 가~사 7건 + 물납 + OFZ + 5년외.
  */
 export type JustifiableReasonCode =
   // §15⑧ 1호 가~사 (자산처분 위반 예외 7건)
@@ -65,6 +65,8 @@ export type JustifiableReasonCode =
   | "listing_dilution"          // 마. 상장요건 충족 감자
   | "uniform_capital_decrease"  // 바. 균등 감자
   | "court_decision"            // 사. 법원결정 무상감자·출자전환
+  // 법 §18의2⑤3호 단서 (지분 감소) — §73 물납. 상속인이 §22②의 최대주주·최대출자자일 것
+  | "payment_in_kind"
   // 자동 면제
   | "ofz_exemption"             // §15㉕ OFZ (§15⑪1·2호 한정)
   | "outside_five_year_period"  // L2 — 상속개시일 + 5년 초과 위반

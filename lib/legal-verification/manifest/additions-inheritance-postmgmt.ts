@@ -8,6 +8,16 @@
 import type { VerificationRule } from "../verifier-types";
 
 export const INHERITANCE_POSTMGMT_ADDITIONS: VerificationRule[] = [
+  // §18의2⑤3호 단서 — 물납으로 지분이 감소한 경우 추징 제외 (최대주주·최대출자자)
+  {
+    id: "INH.FAMILY_BUSINESS_SHARE_PIK_EXCLUSION",
+    citation: "상증법 §18의2⑤",
+    keywords: [
+      "제73조에 따라 물납(物納)하여 지분이 감소한 경우는 제외하되",
+      "제22조제2항에 따른 최대주주나 최대출자자에 해당하여야 한다",
+    ],
+    keywordMode: "ALL",
+  },
   // §18의2⑧2호 — 가업상속공제를 받은 후 상속인 조세포탈·회계부정 형 확정 추징
   {
     id: "INH.FAMILY_BUSINESS_FRAUD_RECAPTURE",

@@ -138,7 +138,7 @@ function recaptureUnit(b: PostMgmtBusinessInput, zeroLimit: boolean): RecaptureU
  * 가업상속공제 사후관리 추징 시뮬레이션 (계획 §3-2).
  *
  * 위반 사건은 **날짜순**으로 처리한다(앞 사건의 산입액이 뒤 사건의 남은 한도를 줄인다). 반환은 입력 순서.
- * 면제 우선순위: 5년 초과(조세포탈은 행위 기간 밖) → 정당사유(단서 확인) → OFZ(§15⑪1·2호, §15㉕).
+ * 면제 우선순위: 5년 초과(조세포탈은 행위 기간 밖) → 정당사유·물납 단서(요건 확인) → OFZ(§15⑪1·2호, §15㉕).
  * 자산처분(§⑤1호)은 누계가 40%에 이른 처분에서 누계분 전부를 산입하고, 그 뒤 처분은 증분만 산입한다.
  * 이자상당액은 §15⑯(⑧2호는 §15⑳). 양도세 환원 공제(§18의2⑩)는 합계 추징에서 차감(음수 0 가드).
  *
@@ -228,7 +228,10 @@ export function calcFamilyBusinessPostMgmt(
           none(reason.reasonCode);
           continue;
         }
-        note = "정당한 사유의 단서 요건 미확인 — 추징";
+        note =
+          reason.reasonCode === "payment_in_kind"
+            ? `${INH.FAMILY_BUSINESS_SHARE_PIK_EXCLUSION} 단서 요건 미확인 — 추징`
+            : "정당한 사유의 단서 요건 미확인 — 추징";
       }
       // (2) OFZ 자동 면제 (§15㉕ → §15⑪1호·2호 한정, 3호 휴/폐업 제외) — 2호는 별표 업종으로 바꾼 경우만
       if (

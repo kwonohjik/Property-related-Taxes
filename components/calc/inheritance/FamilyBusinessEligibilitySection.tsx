@@ -73,6 +73,9 @@ import { familyBusinessRequirementNo } from "@/lib/tax-engine/deductions/family-
 import { familyBusinessRequirementCitation } from "@/lib/tax-engine/deductions/family-business-article-refs";
 import { usesPre2016FamilyBusinessNumbering } from "@/lib/tax-engine/deductions/family-business-article-refs";
 import { familyBusinessDecreeName } from "@/lib/tax-engine/deductions/family-business-article-refs";
+import { inheritanceDeductionArticles } from "@/lib/tax-engine/data/inheritance-deduction-article";
+import { shortArticle } from "@/lib/tax-engine/data/inheritance-deduction-article";
+import { articleModalBasis } from "@/lib/tax-engine/data/inheritance-deduction-article";
 
 // 빈 FamilyBusinessInheritanceInput — ON 토글 시 초기화
 const EMPTY_FB: FamilyBusinessInheritanceInput = {
@@ -89,29 +92,24 @@ const EMPTY_FB: FamilyBusinessInheritanceInput = {
   postManagementAcknowledged: false,
 };
 
+/** 폐기 확인에서 보지 않는 키 — 유형·규모 선택과 계산 때 주입하는 값 */
+const DISCARD_IGNORED_KEYS: ReadonlySet<string> = new Set([
+  "businessType",
+  "enterpriseSize",
+  "deathDate",
+  "decedentType",
+  "heirIsStatutory",
+] satisfies (keyof FamilyBusinessInheritanceInput)[]);
+
+/** 사용자가 넣은 값이 하나도 없는가 — 칸을 나열하지 않고 키를 돌아 새 칸이 빠지지 않게 한다 */
 function isEmptyFb(f: FamilyBusinessInheritanceInput): boolean {
-  return (
-    f.operatingYears === 0 &&
-    !f.isEligibleIndustry &&
-    !f.decedentCEORequirementMet &&
-    !f.heirIsAdult &&
-    !f.heirTwoYearEngagement &&
-    !f.heirOfficerByFilingDeadline &&
-    !f.heirCEOWithinTwoYears &&
-    !f.unrelatedAssetsAcknowledged &&
-    !f.postManagementAcknowledged &&
-    !f.spouseFulfillsRequirements &&
-    !f.decedentMajorShareholdingMet &&
-    !f.isListedOnExchange &&
-    !f.decedentEarlyDeath &&
-    !f.hasTaxFraudConviction &&
-    f.totalAssets == null &&
-    f.averageRevenue3Y == null &&
-    f.priorYearRevenue == null &&
-    !f.scaleUpFromSmeConfirmed &&
-    f.heirOtherEstateValue == null &&
-    f.heirDebt == null
-  );
+  return Object.entries(f).every(([key, v]) => {
+    if (DISCARD_IGNORED_KEYS.has(key) || v === undefined || v === "") return true;
+    if (Array.isArray(v)) return v.length === 0;
+    // 체크 칸의 false는 빈 값이고, 수동 판정(…Override)의 false는 「미충족」이라고 답한 값이다
+    if (v === false) return !key.endsWith("Override");
+    return v === EMPTY_FB[key as keyof FamilyBusinessInheritanceInput];
+  });
 }
 
 /** 신고서 표시 정보 — 짧은 텍스트 입력 (계산 미사용) */
@@ -176,6 +174,8 @@ export function FamilyBusinessEligibilitySection({
 }: FamilyBusinessEligibilitySectionProps) {
   const filingMonths = inheritanceFilingMonths({ decedentType, foreignAddressHeir });
   const isActive = familyBusiness !== undefined;
+  const articles = inheritanceDeductionArticles(deathDate);
+  const fraudArticle = articles.familyFraud.replace(/1호$/, "");
   const [discardOpen, setDiscardOpen] = useState(false);
 
   // 영위연수 제안값 (useMemo — store 미러링 없음, 제안만)
@@ -261,7 +261,7 @@ export function FamilyBusinessEligibilitySection({
       <ToggleCard
         lawLinks="상증법"
         tone="amber"
-        title="가업상속공제 요건 입력 (§18의2 + 상증령 §15)"
+        title={`가업상속공제 요건 입력 (${shortArticle(articles.familyBusiness)} + 상증령 §15)`}
         description={
           isActive
             ? "활성화됨 — 아래 요건을 정확히 체크해야 공제가 적용됩니다."
@@ -272,7 +272,7 @@ export function FamilyBusinessEligibilitySection({
       />
 
       <div className="flex flex-wrap gap-1.5 px-1">
-        <LawArticleModal legalBasis="상증법 §18의2" label="§18의2 가업상속공제" />
+        <LawArticleModal legalBasis={articles.familyBusiness} label={`${shortArticle(articles.familyBusiness)} 가업상속공제`} />
         <LawArticleModal legalBasis="상증령 §15" label="상증령 §15 요건" />
       </div>
 
@@ -430,7 +430,7 @@ export function FamilyBusinessEligibilitySection({
             {isMedium && appliesScaleUpRequirement(deathDate) && (
               <ToggleCard
                 tone="sky"
-                title="규모의 확대 등으로 중소기업에 해당하지 아니하게 된 기업 (상증법 §18②1)"
+                title={`규모의 확대 등으로 중소기업에 해당하지 아니하게 된 기업 (${articles.familyBusiness})`}
                 description="2016년 상속의 중견기업에만 있는 요건입니다. 조특령 §2① 단서(자산총액 5천억원 이상)에 해당하거나 같은 항 1호의 중소기업기준을 넘은 기업입니다(재산세과-128). 끄면 이 가업의 공제는 0원입니다."
                 checked={familyBusiness.scaleUpFromSmeConfirmed ?? false}
                 onCheckedChange={(v) => update({ scaleUpFromSmeConfirmed: v || undefined })}
@@ -516,7 +516,7 @@ export function FamilyBusinessEligibilitySection({
           {/* ── 섹션⑤ 안내·동의 (amber) ── */}
 
           {/* 200% 가드 (중견기업 한정) */}
-          {anyMedium && appliesMediumOtherEstateLimit(deathDate) && <FbMediumGuardFields familyBusiness={familyBusiness} onChange={update} />}
+          {anyMedium && appliesMediumOtherEstateLimit(deathDate) && <FbMediumGuardFields familyBusiness={familyBusiness} deathDate={deathDate} onChange={update} />}
 
           {/* 사업무관자산 안내 (sky tone) — 설명은 접기, 자기확인 토글은 항상 노출 */}
           <div className="space-y-2">
@@ -590,10 +590,10 @@ export function FamilyBusinessEligibilitySection({
           {/* 조세포탈 (rose tone). 2020.1.1. 전 상속에는 배제 규정이 없어 칸을 숨긴다 */}
           {appliesFamilyBusinessTaxFraudRule(deathDate) && (
             <ToggleCard
-              lawRefs={[{ label: "§18의2⑧", legalBasis: "상속세및증여세법 §18의2⑧" }, { label: "§15⑲", legalBasis: "상속세및증여세법 시행령 §15⑲" }, { label: "§3①", legalBasis: "조세범처벌법 §3①" }, { label: "§39①", legalBasis: "외부감사법 §39①" }]}
+              lawRefs={[{ label: shortArticle(fraudArticle), legalBasis: articleModalBasis(fraudArticle) }, { label: "§15⑲", legalBasis: "상속세및증여세법 시행령 §15⑲" }, { label: "§3①", legalBasis: "조세범처벌법 §3①" }, { label: "§39①", legalBasis: "외부감사법 §39①" }]}
               tone="rose"
               size="sm"
-              title="조세포탈·회계부정 형 확정 (§18의2⑧1호) — 공제 배제"
+              title={`조세포탈·회계부정 형 확정 (${shortArticle(articles.familyFraud)}) — 공제 배제`}
               description="§15⑲1호 조세범처벌법 §3① 벌금 / 2호 외부감사법 §39①(자산 5% 이상). 상속개시일 전 10년 이내 또는 상속개시일부터 5년 이내의 행위만. 2020.1.1. 이후 상속개시분의 2020.1.1. 이후 행위부터."
               checked={familyBusiness.hasTaxFraudConviction ?? false}
               onCheckedChange={(v) => update({ hasTaxFraudConviction: v ? true : undefined })}

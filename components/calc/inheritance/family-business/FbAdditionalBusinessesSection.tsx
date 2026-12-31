@@ -39,6 +39,7 @@ import { FbAdditionalBusinessScaleFields } from "./FbAdditionalBusinessScaleFiel
 import { FbAdditionalBusinessRequirementFields } from "./FbAdditionalBusinessRequirementFields";
 import { FbIncorporationAdditionalNotice } from "./FbIncorporationNotice";
 import { usesPre2016FamilyBusinessNumbering } from "@/lib/tax-engine/deductions/family-business-article-refs";
+import { inheritanceDeductionArticles } from "@/lib/tax-engine/data/inheritance-deduction-article";
 
 export type AdditionalFamilyBusiness = NonNullable<FamilyBusinessInheritanceInput["additionalFamilyBusinesses"]>[number];
 
@@ -304,7 +305,7 @@ export function FbAdditionalBusinessesSection({
               )}
               {(b.businessValue > 0 || linkedOf(b).length > 0) && b.operatingYears > 0 && b.operatingYears < 10 && (
                 <p className="text-micro text-rose-700 dark:text-rose-400">
-                  ⚠️ 영위 10년 미만은 가업이 아닙니다 (상증법 §18의2① 가업 정의).
+                  ⚠️ 영위 10년 미만은 가업이 아닙니다 ({inheritanceDeductionArticles(deathDate).familyDefinition} 가업 정의).
                 </p>
               )}
             </div>

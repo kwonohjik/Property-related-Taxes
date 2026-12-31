@@ -7,6 +7,8 @@ import { deductsFamilyBusinessSecuredDebt, familyBusinessLeasedValue } from "./f
 import type { FamilyBusinessDeductionDetail } from "../types/inheritance-family-business.types";
 import type { Heir, InheritanceTaxInput } from "../types/inheritance-gift.types";
 import { usesPre2016FamilyBusinessNumbering } from "@/lib/tax-engine/deductions/family-business-article-refs";
+import { inheritanceDeductionArticles } from "../data/inheritance-deduction-article";
+import { INH } from "../legal-codes";
 
 const RELATION: Record<Heir["relation"], string> = {
   spouse: "배우자",
@@ -59,7 +61,7 @@ export function familyBusinessNotices(
   const anyMedium = detail.enterpriseSize === "medium" || !!fb?.additionalFamilyBusinesses?.some((b) => b.enterpriseSize === "medium");
   if (!detail.usedDirectInput && anyMedium && hasMediumRevenueWordingGap(input.deathDate)) {
     out.push(
-      "2017.1.1.~2.6. 상속 — 중견기업 매출 요건은 직전 3개 사업연도 평균 매출액(상증법 §18②1)으로 판정했습니다. 당시 시행 중이던 상증령은 직전 사업연도 매출액을 적고 있어 두 문언이 다릅니다(확인 필요).",
+      `2017.1.1.~2.6. 상속 — 중견기업 매출 요건은 직전 3개 사업연도 평균 매출액(${INH.FAMILY_BUSINESS_DEDUCTION_PRE2023})으로 판정했습니다. 당시 시행 중이던 상증령은 직전 사업연도 매출액을 적고 있어 두 문언이 다릅니다(확인 필요).`,
     );
   }
 
@@ -75,7 +77,7 @@ export function familyBusinessNotices(
   }
   for (const g of guards) {
     if (g.exceeded && detail.eligible && (g.mediumValue ?? g.familyBusinessValue) !== 0) {
-      out.push(`${nameOf(g.heirId)} — 가업상속재산 외의 상속재산이 부담 상속세의 200%를 넘어 이 상속인이 받은 ${detail.mixedSizeGuard ? "중견기업 " : ""}가업재산은 공제하지 않았습니다(상증법 §18의2②).`);
+      out.push(`${nameOf(g.heirId)} — 가업상속재산 외의 상속재산이 부담 상속세의 200%를 넘어 이 상속인이 받은 ${detail.mixedSizeGuard ? "중견기업 " : ""}가업재산은 공제하지 않았습니다(${inheritanceDeductionArticles(input.deathDate).mediumGuard}).`);
     }
     if (g.differsAfterGiftCredit) {
       out.push(

@@ -416,6 +416,32 @@ describe("buildBesshi1Data — 별지1호 (가업상속공제)", () => {
     );
     expect(b1!.isListed).toBe(true);
   });
+  it.each([
+    ["2026-06-01", "(상증법 §18의2②)"],
+    ["2022-06-01", "(구 상증법 §18③)"],
+  ])("200%를 넘어 뺀 가업의 주석은 조문 번호를 채워 적는다 (%s)", (deathDate, article) => {
+    const r = mkResult(
+      {
+        ...baseDeduction,
+        familyBusinessDeduction: 500_000_000,
+        familyBusinessDetail: {
+          deduction: 500_000_000, operatingYears: 25, appliedCap: 40_000_000_000, eligible: true,
+          excludedEstateItemIds: [], excludedBusinessKeys: [], excludedBusinesses: [],
+          multipleBusinessDetail: { lineItems: [{ businessKey: 1, value: 0 }] },
+        },
+      },
+      [{ estateItemId: "s1", valuatedAmount: 500_000_000 }],
+    );
+    const b1 = buildBesshi1Data(
+      r,
+      [{ id: "s1", category: "unlisted_stock", name: "M사 주식", familyBusinessCategory: "corporate_stock" }] as never,
+      { enterpriseSize: "medium", operatingYears: 25, additionalFamilyBusinesses: [{ name: "둘째기업", businessValue: 100_000_000 }] } as never,
+      undefined, undefined, undefined, deathDate,
+    );
+    const note = b1!.notes?.find((n) => n.includes("200%를 넘은"));
+    expect(note).toContain(article);
+    expect(note).not.toContain("${");
+  });
   it("E-12 가업 미적용(deduction=0) → null (렌더 가드)", () => {
     expect(buildBesshi1Data(mkResult({ ...baseDeduction, familyBusinessDetail: { deduction: 0 } }), [], undefined)).toBeNull();
   });

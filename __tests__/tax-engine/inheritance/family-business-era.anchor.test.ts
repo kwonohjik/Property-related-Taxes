@@ -120,7 +120,7 @@ describe("N-78 중견 매출 — 2016.12.31.까지 직전 사업연도, 2017.1.1
     const avg = { enterpriseSize: "medium" as const, averageRevenue3Y: 0 };
     const prior = { enterpriseSize: "medium" as const, priorYearRevenue: 0 };
     expect(validateFamilyBusinessEnterpriseSize(avg, "2016-12-31")).toContain("직전 사업연도 매출액");
-    expect(validateFamilyBusinessEnterpriseSize(avg, "2016-12-31")).toContain("상증법 §18②1·구 상증령 §15③");
+    expect(validateFamilyBusinessEnterpriseSize(avg, "2016-12-31")).toContain("구 상증법 §18②1호·구 상증령 §15③");
     expect(validateFamilyBusinessEnterpriseSize(prior, "2016-12-31")).toBeNull();
     expect(validateFamilyBusinessEnterpriseSize(prior, "2017-01-01")).toContain("직전 3년 평균 매출액");
     expect(validateFamilyBusinessEnterpriseSize(avg, "2017-01-01")).toBeNull();
@@ -145,7 +145,7 @@ describe("N-78 중견 매출 — 2016.12.31.까지 직전 사업연도, 2017.1.1
 
   it("사유 문구", () => {
     const label = (deathDate: string) => familyBusinessReasonLabel("enterprise_size_exceeded", { deathDate, isMedium: true });
-    expect(label("2016-12-31")).toBe("직전 사업연도 매출액이 3천억원 이상 (상증법 §18②1·구 상증령 §15③)");
+    expect(label("2016-12-31")).toBe("직전 사업연도 매출액이 3천억원 이상 (구 상증법 §18②1호·구 상증령 §15③)");
     expect(label("2017-01-01")).toContain("직전 3개 사업연도 평균 매출액");
   });
 

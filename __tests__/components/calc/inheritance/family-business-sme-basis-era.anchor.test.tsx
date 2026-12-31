@@ -28,13 +28,13 @@ describe("중소기업 규모 요건 근거", () => {
     expect(smeAssetBasis("2017-02-06")).toBe("상증령 §15①·조특령 §2① 단서");
     expect(smeAssetBasis("2017-02-07")).toBe("상증령 §15①3호");
     expect(smeAssetBasis(undefined)).toBe("상증령 §15①3호");
-    expect(enterpriseSizeBasis("2017-02-06")).toBe("상증법 §18②1·상증령 §15①");
+    expect(enterpriseSizeBasis("2017-02-06")).toBe("구 상증법 §18②1호·상증령 §15①");
     expect(enterpriseSizeBasis("2017-02-07")).toBe("상증령 §15①②");
   });
 
   it("2017.2.6. 이전 중견의 규모 근거는 중소기업 정의(§15①)가 아니다", () => {
-    expect(enterpriseSizeBasis("2016-06-01", "medium")).toBe("상증법 §18②1·구 상증령 §15③");
-    expect(enterpriseSizeBasis("2017-01-01", "medium")).toBe("상증법 §18②1");
+    expect(enterpriseSizeBasis("2016-06-01", "medium")).toBe("구 상증법 §18②1호·구 상증령 §15③");
+    expect(enterpriseSizeBasis("2017-01-01", "medium")).toBe("구 상증법 §18②1호");
     expect(enterpriseSizeBasis("2016-06-01", "sme")).toBe("상증령 §15①·조특령 §2① 단서");
     expect(enterpriseSizeBasis("2026-06-01", "medium")).toBe("상증령 §15①②");
   });

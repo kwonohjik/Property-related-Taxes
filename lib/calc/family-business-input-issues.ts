@@ -6,13 +6,13 @@ import { appliesMediumOtherEstateLimit, usesPriorYearRevenue } from "@/lib/tax-e
 import { appliesScaleUpRequirement, isUsedAdditionalBusiness } from "@/lib/tax-engine/deductions/family-business-scale-up";
 import { familyBusinessDirectYears } from "@/lib/tax-engine/deductions/family-business";
 import { enterpriseSizeBasis } from "@/lib/tax-engine/deductions/family-business";
-import { INH } from "@/lib/tax-engine/legal-codes/inheritance-gift";
 import { validateFamilyBusinessEnterpriseSize } from "@/lib/calc/inheritance-validate-items";
 import { familyBusinessAssetShares, familyBusinessValuesFor, linkedAssetIds, resolveFamilyBusinessHeirIds } from "@/lib/tax-engine/deductions/family-business-value";
 import { familyBusinessAssetValuation, needsFamilyBusinessLeasedValue } from "@/lib/tax-engine/deductions/family-business-value";
 import { statutoryHeirIds } from "@/lib/tax-engine/inheritance-legal-share";
 import type { EstateItem, Heir, InheritanceDeductionInput } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { familyBusinessRequirementCitation } from "@/lib/tax-engine/deductions/family-business-article-refs";
+import { inheritanceDeductionArticles } from "@/lib/tax-engine/data/inheritance-deduction-article";
 
 export interface FamilyBusinessInputIssue {
   /** deductionInput.familyBusiness 아래 경로 */
@@ -22,8 +22,8 @@ export interface FamilyBusinessInputIssue {
 
 const businessName = (b: { label?: string }, i: number) => b.label?.trim() || `추가 가업 ${i + 1}`;
 
-export const FAMILY_BUSINESS_YEARS_REQUIRED_MESSAGE =
-  `가업 경영 연수를 입력하세요 — 직접 입력한 금액에도 경영기간별 공제한도를 적용합니다 (${INH.FAMILY_BUSINESS_DEDUCTION}①).`;
+const yearsRequiredMessage = (deathDate: string | undefined) =>
+  `가업 경영 연수를 입력하세요 — 직접 입력한 금액에도 경영기간별 공제한도를 적용합니다 (${inheritanceDeductionArticles(deathDate).familyDefinition}).`;
 
 /**
  * 금액(공제액 또는 요건 객체 없이 가업상속재산가액)을 직접 입력했는데 경영 연수가 없다 — ⑧·⑫·4단계 진행이 함께 쓴다.
@@ -34,13 +34,14 @@ export function familyBusinessYearsIssue(
     | Pick<InheritanceDeductionInput, "familyBusiness" | "familyBusinessValue" | "familyBusinessYears" | "familyBusinessDirectAmount">
     | undefined,
   decedentType: string | undefined,
+  deathDate?: string,
 ): FamilyBusinessInputIssue | null {
   if (!di || decedentType === "non_resident") return null;
   const typed = (di.familyBusinessDirectAmount ?? 0) > 0 || (!di.familyBusiness && (di.familyBusinessValue ?? 0) > 0);
   if (!typed || familyBusinessDirectYears(di) !== undefined) return null;
   return {
     path: di.familyBusiness ? ["deductionInput", "familyBusiness", "operatingYears"] : ["deductionInput", "familyBusinessYears"],
-    message: FAMILY_BUSINESS_YEARS_REQUIRED_MESSAGE,
+    message: yearsRequiredMessage(deathDate),
   };
 }
 
@@ -63,7 +64,7 @@ export function additionalBusinessSizeIssues(
     if (b.businessType === undefined)
       return issue("businessType", `개인사업인지 법인인지 고르세요. 지분 요건은 법인 가업에만 적용합니다 (${familyBusinessRequirementCitation("share", deathDate).replace(/ 가$/, "")}).`);
     if (b.enterpriseSize === undefined) {
-      const basis = appliesScaleUpRequirement(deathDate) ? "상증법 §18②1" : enterpriseSizeBasis(deathDate);
+      const basis = appliesScaleUpRequirement(deathDate) ? inheritanceDeductionArticles(deathDate).familyBusiness : enterpriseSizeBasis(deathDate);
       return issue("enterpriseSize", `기업 규모(중소기업·중견기업)를 고르세요. 규모 요건은 기업마다 판정합니다 (${basis}).`);
     }
     const message = validateFamilyBusinessEnterpriseSize(b, deathDate);
@@ -151,7 +152,7 @@ export function familyBusinessInputIssues(
       out.push({ path: ["additionalFamilyBusinesses", i, "estateItemIds"], message: `${businessName(b, i)} — 같은 자산을 두 가업에 넣었습니다. 한 가업에서만 고르세요.` });
     links.forEach((id) => used.add(id));
     if ((links.length > 0 || b.businessValue > 0) && b.operatingYears < 10)
-      out.push({ path: ["additionalFamilyBusinesses", i, "operatingYears"], message: `${businessName(b, i)} — 영위 10년 미만은 가업이 아닙니다 (상증법 §18의2① 가업 정의). 영위연수를 확인하세요.` });
+      out.push({ path: ["additionalFamilyBusinesses", i, "operatingYears"], message: `${businessName(b, i)} — 영위 10년 미만은 가업이 아닙니다 (${inheritanceDeductionArticles(deathDate).familyDefinition} 가업 정의). 영위연수를 확인하세요.` });
     if (links.length === 0 && b.businessValue <= 0 && b.operatingYears >= 10)
       out.push({ path: ["additionalFamilyBusinesses", i, "estateItemIds"], message: `${businessName(b, i)} — 이 가업의 재산을 고르세요. (쓰지 않으면 추가 가업 항목을 삭제)` });
     // 주 가업은 분류한 자산을 모두 더한다 — 어느 카드가 이 가업의 것인지 모르면 같은 재산을 두 번 셀 수 있다

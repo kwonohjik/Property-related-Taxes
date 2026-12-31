@@ -150,7 +150,7 @@ export function EstateItemAdvancedPanel({
               {hiddenItems.includes("familyBusiness") && (
                 <div>
                   <HintBadge tone="amber">{getFamilyBusinessHint(cat)}</HintBadge>
-                  <FamilyBusinessCategorySection item={item} onUpdate={onUpdate} />
+                  <FamilyBusinessCategorySection item={item} onUpdate={onUpdate} deathDate={deathDate} />
                 </div>
               )}
             </div>

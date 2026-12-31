@@ -50,6 +50,22 @@ export function heirLacksBirthDateSource(
   return !(rrn && isCompleteResidentNumber(rrn) && parseResidentNumber(rrn));
 }
 
+/**
+ * 동거가족(상증령 §18①)의 생년월일이 없다 — ⑧·1단계 진행·⑫ 공용. 동거가족에는 주민등록번호 칸이 없어 생년월일이 유일한 원천이고,
+ * 없으면 엔진이 미성년자·연로자·장애인공제(§20①2호~4호, 기대여명 직접 입력 포함)를 조용히 건너뛴다. 태아는 대상 아님.
+ */
+export function cohabitantBirthDateIssues(
+  dependents: readonly Pick<CohabitantDependent, "name" | "birthDate" | "isFetus">[] | undefined,
+): { index: number; message: string }[] {
+  return (dependents ?? []).flatMap((d, index) => {
+    if (d.birthDate || d.isFetus) return [];
+    const name = d.name?.trim();
+    const who = `동거가족 ${index + 1}번${name ? ` 「${name}」` : ""}`;
+    const message = `${who}의 생년월일을 입력하세요. 미성년자·연로자·장애인공제의 나이를 셉니다 (${INH.PERSONAL_DEDUCTION}①2호~4호).`;
+    return [{ index, message }];
+  });
+}
+
 export const MULTIPLE_SPOUSE_MESSAGE =
   "「배우자」 카드가 2장 이상입니다. 피상속인의 배우자 1명만 「배우자」로 두고 나머지는 삭제하거나 1단계 「상속인 편집」의 「관계 변경」에서 실제 관계로 바꾸세요(이혼한 전 배우자·사실혼 상대는 「기타」 또는 「수유자」). 중혼으로 법률상 배우자가 2명인 상속은 이 계산기가 지원하지 않습니다.";
 

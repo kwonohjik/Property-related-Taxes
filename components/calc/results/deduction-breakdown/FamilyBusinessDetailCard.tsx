@@ -20,6 +20,8 @@ import { formatBillion, DetailTable, DetailRow, SubTotalRow, ExpandButton, Print
 import { familyBusinessCap } from "@/lib/tax-engine/deductions/family-business";
 import { usesPre2016FamilyBusinessNumbering } from "@/lib/tax-engine/deductions/family-business-article-refs";
 import { familyBusinessOfficerItem } from "@/lib/tax-engine/deductions/family-business-article-refs";
+import { inheritanceDeductionArticles } from "@/lib/tax-engine/data/inheritance-deduction-article";
+import { shortArticle } from "@/lib/tax-engine/data/inheritance-deduction-article";
 
 /** 가업상속인명 resolve — id 직접노출 금지 (feedback_no_internal_id_in_result) */
 function resolveHeirName(heirId: string | undefined, heirs: Heir[] | undefined): string {
@@ -177,7 +179,7 @@ export function FamilyBusinessDetailCard({ detail, triggerLabel, triggerValue, h
           {detail.eligible && !detail.usedDirectInput && !detail.multipleBusinessDetail && (
             <DetailTable>
               <div className="px-3 py-1 text-caption font-semibold text-muted-foreground bg-muted/30">
-                영위 연수별 한도 (§18의2 ①)
+                영위 연수별 한도 ({shortArticle(inheritanceDeductionArticles(deathDate).familyDefinition)})
               </div>
               {buildCapTable(deathDate).map((row) => (
                 <DetailRow
@@ -238,7 +240,7 @@ export function FamilyBusinessDetailCard({ detail, triggerLabel, triggerValue, h
           {/* 중견기업 200% 판정 — 가업상속인마다 (별지 제1호서식 부표 1 라.) */}
           {detail.mediumGuard && (
             <div className="mx-4 mb-2 rounded-md border border-sky-200 bg-sky-50/60 dark:bg-sky-950/20 dark:border-sky-800 p-2 text-micro text-sky-800 dark:text-sky-300">
-              <p className="font-semibold mb-1">§18의2② 200% 한도 (중견기업)</p>
+              <p className="font-semibold mb-1">{shortArticle(inheritanceDeductionArticles(deathDate).mediumGuard)} 200% 한도 (중견기업)</p>
               {(detail.mediumGuards ?? [detail.mediumGuard]).map((g, i) => (
                 <div key={g.heirId ?? i}>
                   {detail.mediumGuards && <p className="font-medium">{resolveHeirName(g.heirId, heirs)}</p>}

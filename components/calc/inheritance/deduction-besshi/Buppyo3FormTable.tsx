@@ -122,10 +122,13 @@ export function Buppyo3FormTable({ data }: { data: Buppyo3Data }) {
           <ColGroup widths={BP3_COLS.funeral} />
           <thead>
             <tr>
-              <th className={HEAD}>⑬ 주민(사업자)번호</th>
+              <th className={HEAD} colSpan={2}>지급처</th>
+              <th className={HEAD} rowSpan={2}>⑮ 지급내역</th>
+              <th className={HEAD} rowSpan={2}>⑯ 금액</th>
+            </tr>
+            <tr>
+              <th className={HEAD}>⑬ 주민등록번호<br />(사업자등록번호)</th>
               <th className={HEAD}>⑭ 성명(상호)</th>
-              <th className={HEAD}>⑮ 지급내역</th>
-              <th className={HEAD}>⑯ 금액</th>
             </tr>
           </thead>
           <tbody>

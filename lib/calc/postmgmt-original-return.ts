@@ -7,6 +7,8 @@
 import { parseAmount } from "@/lib/calc/number-parse";
 import type { OriginalReturnForRecapture } from "@/lib/tax-engine/types/inheritance-deduction-detail.types";
 import type { InheritanceTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
+import { farmingReportArticle } from "@/lib/tax-engine/data/inheritance-deduction-article";
+import { shortArticle } from "@/lib/tax-engine/data/inheritance-deduction-article";
 
 export interface OriginalReturnForm {
   taxableEstateValue: string;
@@ -32,8 +34,16 @@ export const RECAPTURE_ZERO_LIMIT_NOTICE =
   "당초 신고의 공제적용한도액이 0원이어서 이 공제로 줄어든 세액이 없습니다. 공제받은 금액이 없는 것으로 보아 추징세액을 0원으로 했습니다. 이 경우를 직접 다룬 해석례는 확인하지 못했습니다(확인 필요).";
 
 /** 다시 계산한 추징세액이 0원인 위반 — 신고 의무를 단정하지 않는다 */
-export const RECAPTURE_ZERO_AMOUNT_FILING_NOTICE =
-  "추징세액이 0원입니다. 사후관리 위반의 신고 조항인 상증법 §18의2⑨(영농은 §18의3⑦, 사유가 생긴 날이 속하는 달의 말일부터 6개월 이내)에는 추징세액이 0원인 경우를 따로 정한 문언이 없습니다. 0원인 경우에도 신고해야 하는지 직접 다룬 해석례는 확인하지 못했습니다(확인 필요).";
+const recaptureZeroAmountNotice = (farmingClause: string) =>
+  `추징세액이 0원입니다. 사후관리 위반의 신고 조항인 상증법 §18의2⑨(영농은 ${farmingClause}, 사유가 생긴 날이 속하는 달의 말일부터 6개월 이내)에는 추징세액이 0원인 경우를 따로 정한 문언이 없습니다. 0원인 경우에도 신고해야 하는지 직접 다룬 해석례는 확인하지 못했습니다(확인 필요).`;
+
+export const RECAPTURE_ZERO_AMOUNT_FILING_NOTICE = recaptureZeroAmountNotice("§18의3⑦");
+
+/** 영농 — 신고 조항 번호는 상속개시일·사유발생일로 고른다 */
+export function farmingRecaptureZeroAmountNotice(deathDate: string | undefined, violationDate?: string): string {
+  const farmingReport = farmingReportArticle(deathDate, violationDate);
+  return recaptureZeroAmountNotice(farmingReport ? shortArticle(farmingReport) : "당시 조문 없음·확인 필요");
+}
 
 /** 입력 화면에 0원 안내를 띄우는 조건 — 한도액을 0으로 입력했을 때(빈칸 제외) */
 export function isZeroLimitForm(form: OriginalReturnForm): boolean {

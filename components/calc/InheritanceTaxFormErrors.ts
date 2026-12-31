@@ -13,6 +13,7 @@ import { deathDateBelowTaxFloor } from "@/lib/calc/inheritance-required-inputs";
 import { extraSpouseIndex } from "@/lib/calc/inheritance-required-inputs";
 import { MULTIPLE_SPOUSE_MESSAGE } from "@/lib/calc/inheritance-required-inputs";
 import { fetusAndBirthDateIssues } from "@/lib/calc/inheritance-required-inputs";
+import { cohabitantBirthDateIssues } from "@/lib/calc/inheritance-required-inputs";
 import { duplicateCohabitantIssues } from "@/lib/calc/cohabitant-duplicate-heir-rule";
 import { duplicateHeirIssues } from "@/lib/calc/cohabitant-duplicate-heir-rule";
 import { PRE_2016_INHERITANCE_TAX_MESSAGE } from "@/lib/calc/inheritance-required-inputs";
@@ -285,6 +286,9 @@ export function collectStepErrors(step: number, form: FormState): string[] {
     // 직계존속·4촌 이내 방계의 촌수 빈칸 — 칸이 이 단계 상속인 카드에 있다. 최종 ⑧·⑫와 같은 술어
     const degreeErr = kinshipDegreeMissingIssue(form.heirs);
     if (degreeErr) errors.push(degreeErr);
+    // 동거가족 생년월일 — 칸이 이 단계 동거가족 카드에 있다. 최종 ⑧·⑫와 같은 술어
+    const [dependentBirthIssue] = cohabitantBirthDateIssues(form.cohabitantDependents);
+    if (dependentBirthIssue) errors.push(dependentBirthIssue.message);
     // 태아 표시 ↔ 생년월일 모순 · 태아 수증자 — 칸이 이 단계 상속인·동거가족 카드에 있다. 최종 ⑧·⑫와 같은 술어
     const [fetusIssue] = fetusAndBirthDateIssues({
       heirs: form.heirs,
@@ -546,7 +550,7 @@ export function collectStepErrors(step: number, form: FormState): string[] {
       errors.push(FAMILY_BUSINESS_AMENDED_MESSAGE);
     else {
       // 직접 입력한 금액의 경영 연수 — ⑧·⑫와 같은 술어
-      const fbYears = familyBusinessYearsIssue(familyBusinessSent, form.decedentType);
+      const fbYears = familyBusinessYearsIssue(familyBusinessSent, form.decedentType, form.deathDate);
       if (fbYears) errors.push(fbYears.message);
       // 추가 가업의 규모·매출 — ⑧·⑫와 같은 함수
       const fbItems = [...form.estateItems, ...form.stockItems];

@@ -105,6 +105,7 @@ import {
   calcFinancialDeduction,
   calcCohabitationDeduction,
 } from "./inheritance-deduction-items";
+import { inheritanceDeductionArticles } from "../data/inheritance-deduction-article";
 
 /**
  * 상속공제 전체 계산
@@ -440,6 +441,8 @@ export function calcInheritanceDeductions(
   const farmingDeduction = isNonResident ? 0 : farmingResult.deduction; // §18의3 거주자 전용
   const farmingDetail = farmingResult.detail;
 
+  const articles = inheritanceDeductionArticles(input.deathDate);
+
   // ⑧ 가업상속공제 (§18의2 + 상증령 §15, 2026-05-21 정밀화)
   //    분기 우선순위: Phase E directAmount > Phase B familyBusiness 객체 > legacy familyBusinessValue+Years
   const filingMonths = inheritanceFilingMonths({ decedentType: input.decedentType, foreignAddressHeir: input.foreignAddressHeir });
@@ -447,7 +450,7 @@ export function calcInheritanceDeductions(
     if (input.familyBusinessDirectAmount !== undefined && input.familyBusinessDirectAmount > 0) {
       return calcFamilyBusinessDeductionDirect(
         input.familyBusinessDirectAmount,
-        INH.FAMILY_BUSINESS_DEDUCTION,
+        articles.familyBusiness,
         familyBusinessDirectYears(input),
         input.deathDate,
       );
@@ -461,7 +464,7 @@ export function calcInheritanceDeductions(
         familyBusinessValueOverride: input.familyBusinessValue,
         heirs: input.heirs,
         mediumGuards: familyBusinessAux?.mediumGuards,
-        lawRef: INH.FAMILY_BUSINESS_DEDUCTION,
+        lawRef: articles.familyBusiness,
         resolvedMeta: {
           filingDeadline: resolved.filingDeadline,
           ...familyBusinessRequirementMeta(resolved),
@@ -474,7 +477,7 @@ export function calcInheritanceDeductions(
     return calcFamilyBusinessDeductionLegacy(
       input.familyBusinessValue ?? 0,
       input.familyBusinessYears,
-      INH.FAMILY_BUSINESS_DEDUCTION,
+      articles.familyBusiness,
       input.deathDate, // 개정연혁 한도 (계획서 §5-6) — 미입력 시 현행본
     );
   })();
@@ -587,8 +590,8 @@ export function calcInheritanceDeductions(
       INH.FINANCIAL_DEDUCTION,
       ...(casualtyLossDeduction > 0 ? [INH.DISASTER_DEDUCTION] : []),
       INH.COHABIT_DEDUCTION,
-      INH.FARMING_DEDUCTION,
-      INH.FAMILY_BUSINESS_DEDUCTION,
+      articles.farming,
+      articles.familyBusiness,
       INH.DEDUCTION_LIMIT,
     ],
     // E6 detail 노출

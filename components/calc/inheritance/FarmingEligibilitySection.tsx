@@ -69,6 +69,8 @@ import { AddressSearch, type AddressValue } from "@/components/ui/address-search
 import type { FarmingInheritanceInput } from "@/lib/tax-engine/types/inheritance-farming.types";
 import type { EstateItem, Heir } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { extractSigunguCodeFromPnu } from "@/lib/geo/pnu-sigungu";
+import { inheritanceDeductionArticles } from "@/lib/tax-engine/data/inheritance-deduction-article";
+import { shortArticle } from "@/lib/tax-engine/data/inheritance-deduction-article";
 
 /** AddressSearch onChange → LatLng + Address 동시 영속화 */
 function ResidenceAddressField({
@@ -275,7 +277,7 @@ export function FarmingEligibilitySection({
       <ToggleCard
         lawLinks="상증법"
         tone="violet"
-        title="영농상속공제 요건 입력 (§18의3 + 시행령 §16)"
+        title={`영농상속공제 요건 입력 (${shortArticle(inheritanceDeductionArticles(deathDate).farming)} + 시행령 §16)`}
         description={
           isActive
             ? "활성화됨 — 아래 요건을 정확히 체크해야 공제가 적용됩니다."

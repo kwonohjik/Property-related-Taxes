@@ -21,6 +21,7 @@ import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { Button } from "@/components/ui/button";
 import { calcInheritanceFilingDeadline } from "@/lib/tax-engine/deductions/family-business";
 import { NATIONAL_TAX_DEADLINE_SPECIAL_5 } from "@/lib/tax-engine/legal-codes/common";
+import { INH } from "@/lib/tax-engine/legal-codes/inheritance-gift";
 import { CURRENT_SURCHARGE_RATE } from "@/lib/tax-engine/data/installment-surcharge-rates";
 import { calcFamilyBusinessPostMgmt } from "@/lib/tax-engine/credits/family-business-postmgmt-orchestrator";
 import {
@@ -90,6 +91,7 @@ const CESSATION_SUBTYPE_OPTIONS: Array<{ value: CessationSubType; label: string;
  * §15⑧의 정당한 사유는 **호마다 대상 위반 유형이 다르다** — 1호는 법 §18의2⑤1호(자산처분),
  * 2호는 ⑤2호(가업 미종사), 3호는 ⑤3호(지분 감소)에만 적용된다. **⑤4호(고용 미달)에는
  * 정당한 사유 규정이 아예 없다**(상증령 §15⑧ 1~3호가 전부 — 2026-02-27 시행본 확인).
+ * 물납(`payment_in_kind`)은 §15⑧이 아니라 법 §18의2⑤3호 단서다 — 지분 감소에만 적용된다.
  *
  * 🔴 엔진은 이 대응을 대조하지 않는다 — `family-business-postmgmt-orchestrator.ts`의 위반
  * 루프는 `justifiableReasons`에 항목이 있으면 위반 유형을 보지 않고 `exempted: true`로 넘긴다.
@@ -121,6 +123,8 @@ const JUSTIFIABLE_REASON_OPTIONS: Array<{
   { value: "listing_dilution", label: "3호마. 상장요건 충족 감자", forViolation: "share_decrease" },
   { value: "uniform_capital_decrease", label: "3호바. 무상 균등 감자", forViolation: "share_decrease" },
   { value: "court_decision", label: "3호사. 법원결정 무상감자·출자전환", forViolation: "share_decrease" },
+  // 법 §18의2⑤3호 단서
+  { value: "payment_in_kind", label: `${INH.FAMILY_BUSINESS_SHARE_PIK_EXCLUSION} 단서. 상속받은 주식등 물납`, forViolation: "share_decrease" },
 ];
 
 /**
@@ -134,6 +138,7 @@ function exemptionText(code: JustifiableReasonCode | undefined): string {
   if (code === "fraud_act_before_2020") return "추징 없음 (2020.1.1. 전 행위는 적용 대상 아님 · 법률 제16846호 부칙 §4)";
   if (code === "outside_five_year_period") return "면제 (5년 사후관리기간 경과 · 상증법 §18의2⑤)";
   if (code === "ofz_exemption") return "면제 (기회발전특구 특례 · 상증령 §15㉕)";
+  if (code === "payment_in_kind") return `면제 (${INH.FAMILY_BUSINESS_SHARE_PIK_EXCLUSION} 단서 · 상속받은 주식등 물납)`;
   // 나머지 17종은 모두 JUSTIFIABLE_REASON_OPTIONS에 있다(사용자가 고른 §15⑧ 사유)
   return `면제 (정당한 사유 상증령 §15⑧ ${JUSTIFIABLE_REASON_OPTIONS.find((o) => o.value === code)?.label ?? ""})`;
 }
@@ -142,7 +147,7 @@ function violationTypeLabel(type: FamilyBusinessViolationType): string {
   return VIOLATION_TYPE_OPTIONS.find((o) => o.value === type)?.label ?? type;
 }
 
-/** 해당 위반 유형에서 고를 수 있는 §15⑧ 정당한 사유. ⑤4호(고용 미달)는 빈 배열이다. */
+/** 해당 위반 유형에서 고를 수 있는 §15⑧ 정당한 사유·법 단서. ⑤4호(고용 미달)는 빈 배열이다. */
 function justifiableReasonsFor(type: FamilyBusinessViolationType) {
   return JUSTIFIABLE_REASON_OPTIONS.filter((o) => o.forViolation === type);
 }
@@ -602,7 +607,11 @@ function FamilyBusinessPostMgmtPageInner() {
             )}
             {justifiableReasonsFor(v.type).length > 0 ? (
               <div className="space-y-1">
-                <label className="block text-xs font-medium text-gray-600 dark:text-gray-400">정당한 사유 (§15⑧, 선택 — 인정 시 추징 면제)</label>
+                <label className="block text-xs font-medium text-gray-600 dark:text-gray-400">
+                  {v.type === "share_decrease"
+                    ? "정당한 사유 (§15⑧) · 물납 (§18의2⑤3호 단서), 선택 — 인정 시 추징 면제"
+                    : "정당한 사유 (§15⑧, 선택 — 인정 시 추징 면제)"}
+                </label>
                 <select
                   data-testid={`justifiable-reason-${idx}`}
                   value={v.justifiableReasonCode}

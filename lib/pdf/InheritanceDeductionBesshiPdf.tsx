@@ -112,8 +112,15 @@ function Buppyo3Page({ d }: { d: Buppyo3Data }) {
       {/* 다. 장례비용 */}
       <Text style={b1SectionTitle}>다. 장례비용</Text>
       <View style={b1Wrap}>
+        {/* 머리 2단 — 지급처 묶음(별지 제9호서식 부표 3) */}
         <View style={b1RowS}>
-          <Cell w={FU[0]} kind="head">⑬ 주민(사업자)번호</Cell><Cell w={FU[1]} kind="head">⑭ 성명(상호)</Cell>
+          <View style={{ width: total(FU.slice(0, 2)) }}>
+            <Cell w="100%" kind="head">지급처</Cell>
+            <View style={b1HeadRow}>
+              <Cell w={share(FU[0], FU.slice(0, 2))} kind="head">{"⑬ 주민등록번호\n(사업자등록번호)"}</Cell>
+              <Cell w={share(FU[1], FU.slice(0, 2))} kind="head">⑭ 성명(상호)</Cell>
+            </View>
+          </View>
           <Cell w={FU[2]} kind="head">⑮ 지급내역</Cell><Cell w={FU[3]} kind="head">⑯ 금액</Cell>
         </View>
         {d.funeralRows.map((r, i) => (

@@ -35,6 +35,9 @@ import type {
   FarmingPostMgmtResult,
   FarmingPostMgmtViolation,
 } from "../types/inheritance-farming.types";
+import { inheritanceDeductionArticles } from "../data/inheritance-deduction-article";
+import { shortArticle } from "../data/inheritance-deduction-article";
+import { farmingReportArticle } from "../data/inheritance-deduction-article";
 
 // ============================================================
 // 정당사유 매칭 — §18의3④ 트랙에만 적용
@@ -142,12 +145,17 @@ const JUSTIFIED_REASON_LABEL: Record<FarmingPostMgmtJustifiedReason, string> = {
   other_similar: "재정경제부령 유사 사유 (§16⑥7호)",
 };
 
-const VIOLATION_LABEL: Record<FarmingPostMgmtViolation, string> = {
-  asset_disposed: "영농상속재산 처분 (§18의3④1호)",
-  farming_ceased: "영농 종사 중단 (§18의3④2호)",
-  tax_fraud_conviction: "조세포탈 형 확정 (§18의3⑥2호 + §15⑲1호)",
-  accounting_fraud: "회계부정 형 확정 (§18의3⑥2호 + §15⑲2호)",
-};
+/** 처분·종사중단의 조문은 상속개시일 시행본 — 조세포탈·회계부정은 2023.1.1. 이후 상속에만 있다 */
+function violationLabel(violation: FarmingPostMgmtViolation, inheritanceStartDate: string): string {
+  const articles = inheritanceDeductionArticles(inheritanceStartDate);
+  const labels: Record<FarmingPostMgmtViolation, string> = {
+    asset_disposed: `영농상속재산 처분 (${shortArticle(articles.farmingDisposal)})`,
+    farming_ceased: `영농 종사 중단 (${shortArticle(articles.farmingCeased)})`,
+    tax_fraud_conviction: "조세포탈 형 확정 (§18의3⑥2호 + §15⑲1호)",
+    accounting_fraud: "회계부정 형 확정 (§18의3⑥2호 + §15⑲2호)",
+  };
+  return labels[violation];
+}
 
 // ============================================================
 // 조세포탈·회계부정 — 행위일 대상 판정 (§18의3⑥ 트랙)
@@ -221,6 +229,9 @@ export function calcFarmingPostMgmt(
 ): FarmingPostMgmtResult {
   const safeOriginal = Math.max(0, originalDeduction);
   const reportDeadline = calcReportDeadline(input.violationDate);
+  const articles = inheritanceDeductionArticles(input.inheritanceStartDate);
+  const postMgmt = shortArticle(articles.farmingPostMgmt);
+  const reportArticle = farmingReportArticle(input.inheritanceStartDate, input.violationDate);
 
   // 일수 — 신고기한 다음날부터 위반일까지 (위반일 포함).
   //   differenceInDays(위반일, 신고기한)이 곧 그 일수 (신고기한 자체는 제외, 다음날=1일차).
@@ -248,13 +259,13 @@ export function calcFarmingPostMgmt(
       interestDays,
       breakdown: [
         {
-          label: `위반 사유: ${VIOLATION_LABEL[input.violation]}`,
+          label: `위반 사유: ${violationLabel(input.violation, input.inheritanceStartDate)}`,
           amount: 0,
         },
         {
           label: "사후관리기간(5년) 경과 — 추징 대상 아님",
           amount: 0,
-          note: `상속개시일 ${input.inheritanceStartDate} + 5년 < 위반일 ${input.violationDate} (상증법 §18의3④)`,
+          note: `상속개시일 ${input.inheritanceStartDate} + 5년 < 위반일 ${input.violationDate} (${articles.farmingPostMgmt})`,
         },
         { label: "추징세액", amount: 0 },
         { label: "이자상당액", amount: 0 },
@@ -277,7 +288,7 @@ export function calcFarmingPostMgmt(
         reportDeadline,
         interestDays,
         breakdown: [
-          { label: `위반 사유: ${VIOLATION_LABEL[input.violation]}`, amount: 0 },
+          { label: `위반 사유: ${violationLabel(input.violation, input.inheritanceStartDate)}`, amount: 0 },
           {
             label: "추징 대상 행위 아님",
             amount: 0,
@@ -304,7 +315,7 @@ export function calcFarmingPostMgmt(
       interestDays,
       breakdown: [
         {
-          label: `위반 사유: ${VIOLATION_LABEL[input.violation]}`,
+          label: `위반 사유: ${violationLabel(input.violation, input.inheritanceStartDate)}`,
           amount: 0,
         },
         {
@@ -329,7 +340,7 @@ export function calcFarmingPostMgmt(
       reportDeadline,
       interestDays,
       breakdown: [
-        { label: `위반 사유: ${VIOLATION_LABEL[input.violation]}`, amount: 0 },
+        { label: `위반 사유: ${violationLabel(input.violation, input.inheritanceStartDate)}`, amount: 0 },
         { label: "당초 공제적용한도액 0원 — 공제받은 금액 없음", amount: 0 },
         { label: "추징세액", amount: 0 },
         { label: "이자상당액", amount: 0 },
@@ -361,7 +372,7 @@ export function calcFarmingPostMgmt(
 
   const breakdown: CalculationStep[] = [
     {
-      label: `위반 사유: ${VIOLATION_LABEL[input.violation]}`,
+      label: `위반 사유: ${violationLabel(input.violation, input.inheritanceStartDate)}`,
       amount: 0,
     },
   ];
@@ -371,7 +382,7 @@ export function calcFarmingPostMgmt(
     breakdown.push({
       label: `정당사유 미적용 — §18의3⑥ 트랙 (조세포탈·회계부정)`,
       amount: 0,
-      note: "§16⑥ 정당사유는 §18의3④ 위반에만 적용",
+      note: `§16⑥ 정당사유는 ${postMgmt} 위반에만 적용`,
     });
   } else if (input.justifiedReason === "corporate_stock_disposal") {
     // 여기까지 왔으면 6호가 부적용이다 — 이유를 나눠 적는다
@@ -414,8 +425,8 @@ export function calcFarmingPostMgmt(
       label: fraudTrack
         ? `상속세 과세가액 산입액 (${INH.FARMING_FRAUD_RECAPTURE} — 공제금액 전액)`
         : isDisposal
-          ? "상속세 과세가액 산입액 (§18의3④ 전단·§16⑦ 100% × 처분 비율)"
-          : "상속세 과세가액 산입액 (§18의3④ 전단·§16⑦ 100%)",
+          ? `상속세 과세가액 산입액 (${postMgmt} 전단·§16⑦ 100% × 처분 비율)`
+          : `상속세 과세가액 산입액 (${postMgmt} 전단·§16⑦ 100%)`,
       amount: taxableAmountAddback,
       ...(isDisposal
         ? { note: "공제액 중 영농상속받은 재산가액에서 처분한 재산가액이 차지하는 비율만큼, 원 미만 절사 (상증칙 별지 제9호서식 부표 6 ㉖ · 기본통칙 18-0…3 ②2호)" }
@@ -448,7 +459,7 @@ export function calcFarmingPostMgmt(
     {
       label: "추징세액 = 상속세(다시 계산한 과세표준) − 상속세(당초 과세표준)",
       amount: recaptureAmount,
-      lawRef: fraudTrack ? INH.FARMING_FRAUD_RECAPTURE : INH.FARMING_POSTMGMT_RECAPTURE,
+      lawRef: fraudTrack ? INH.FARMING_FRAUD_RECAPTURE : articles.farmingPostMgmt,
     },
     {
       label: `이자상당액 산정 일수 (신고기한+1 ~ 위반일)`,
@@ -471,7 +482,7 @@ export function calcFarmingPostMgmt(
       amount: totalRecapture,
     },
     {
-      label: `신고기한 (§18의3⑦)`,
+      label: reportArticle ? `신고기한 (${shortArticle(reportArticle)})` : "신고기한",
       amount: 0,
       note: `${reportDeadline} (사유 발생 월 말일 + 6개월)`,
     },
