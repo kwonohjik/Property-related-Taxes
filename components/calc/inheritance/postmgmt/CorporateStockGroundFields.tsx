@@ -1,6 +1,7 @@
 "use client";
 
 /** 영농 사후관리 — 「법인주식 처분」이 상증령 §16⑥6호 가·나목 중 어느 경우인지 (최대주주 유지 토글은 페이지) */
+import { farmingDecreeText } from "@/lib/tax-engine/data/farming-decree-article";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import {
@@ -55,7 +56,10 @@ export function CorporateStockGroundFields({
   onGroundChange,
   provisoMet,
   onProvisoMetChange,
+  deathDate,
 }: {
+  /** 상속개시일 — 시행령 번호를 가른다 */
+  deathDate?: string;
   ground: FarmingCorporateStockDisposalGround | "";
   onGroundChange: (next: FarmingCorporateStockDisposalGround) => void;
   provisoMet: boolean;
@@ -63,7 +67,7 @@ export function CorporateStockGroundFields({
 }) {
   return (
     <>
-      <h3 className="text-xs font-semibold">어느 경우입니까 (§16⑥6호)</h3>
+      <h3 className="text-xs font-semibold">어느 경우입니까 ({farmingDecreeText("§16⑥6호", deathDate)})</h3>
       <RadioCardGroup<FarmingCorporateStockDisposalGround | "">
         name="corporateStockDisposalGround"
         layout="stack"

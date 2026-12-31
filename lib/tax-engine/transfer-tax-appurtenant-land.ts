@@ -213,7 +213,9 @@ function laterLandGate(input: TransferTaxInput): boolean {
   // 건물만 본인은 토지를 양도하지 않는다. 다른 세대 토지는 STEP 1이 비과세를 이미 거뒀다(V-3′).
   if (input.selfOwns === "building_only") return false;
   // 별개취득 입력이어야 `calcSplitGain`이 반드시 파트를 낸다(총액 경로로 흘러 null이 되지 않음).
-  if (input.isSeparateAcquisition !== true || !input.landAcquisitionDate) return false;
+  if (!input.landAcquisitionDate) return false;
+  // 헐고 다시 지은 주택 — 사용승인일과 같은 날을 직접 넣은 토지도 «헐기 전» 주택을 산 뒤의 토지다(사용자 결정). 그 밖의 주택은 같은 날이면 나중 취득이 아니다.
+  if (input.isSeparateAcquisition !== true && !(input.landSameDayDeclared === true && rebuildLandTerms(input))) return false;
   // 부담부증여(§159)는 12억 안분 분모가 자산 단위와 달라 파트별 안분 기준이 확정돼 있지 않다 — 대상에서 제외한다(계획서 §5.4 선결 과제).
   //
   // 지분 양도는 **제외하지 않는다**(S08-8). 종전에는 `totalPropertyTransferPrice !== undefined`(= 물건 전체 양도가액을 12억 분모로 싣는

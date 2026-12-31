@@ -138,6 +138,8 @@ export interface CorpSurchargeResult {
   isCorpMetroContext: boolean;
   /** §15① 단서 세율(특례 + §13② → 본문 계산 세율 × 300%)로 정해진 경우 — 계산 과정 표시용 */
   isSection15Proviso?: boolean;
+  /** §13⑥(본점+대도시)에서 §13②를 뺄 때의 §13① 단독 결과 — 공유물분할 운영 예규 처리에 쓴다 */
+  headquarterOnly?: CorpSurchargeResult;
 }
 
 /**
@@ -319,23 +321,13 @@ export function assessCorpSurcharge(input: CorpSurchargeInput): CorpSurchargeRes
       warnings,
       excludesSpecialRate: true, // §13① 포함 → §15 배제
       isCorpMetroContext: true,
+      headquarterOnly: headquarterNewBuildSurcharge(input.basicRate, warnings),
     };
   }
 
   // 7. §13①1호 단독: 본점·주사무소 신증축 (표준세율 + 4%p)
   if (isHeadquarterSurcharge) {
-    const surchargeRate = input.basicRate + ACQUISITION_CONST.HEADQUARTERS_SURCHARGE_EXTRA;
-    return {
-      isSurcharged: true,
-      surchargeRate,
-      surchargeType: "headquarters_new_build",
-      addRate: ACQUISITION_CONST.HEADQUARTERS_SURCHARGE_EXTRA,
-      reason: `과밀억제권역 내 본점·주사무소 신증축 — §13①1호 중과: ${(input.basicRate * 100).toFixed(1)}% + 4%p = ${(surchargeRate * 100).toFixed(1)}%`,
-      legalBasis: [ACQUISITION.HEADQUARTERS_SURCHARGE],
-      warnings,
-      excludesSpecialRate: true,
-      isCorpMetroContext: false,
-    };
+    return headquarterNewBuildSurcharge(input.basicRate, warnings);
   }
 
   // 8-0. §11①8호 주택(유상거래 주택)은 §13② 괄호에 따라 §13의2①1호 세율 → 여기서 중과하지 않고
@@ -388,6 +380,22 @@ export function assessCorpSurcharge(input: CorpSurchargeInput): CorpSurchargeRes
 // ============================================================
 // 내부 헬퍼
 // ============================================================
+
+/** §13① 본점·주사무소 신증축 단독 */
+function headquarterNewBuildSurcharge(basicRate: number, warnings: string[]): CorpSurchargeResult {
+  const surchargeRate = basicRate + ACQUISITION_CONST.HEADQUARTERS_SURCHARGE_EXTRA;
+  return {
+    isSurcharged: true,
+    surchargeRate,
+    surchargeType: "headquarters_new_build",
+    addRate: ACQUISITION_CONST.HEADQUARTERS_SURCHARGE_EXTRA,
+    reason: `과밀억제권역 내 본점·주사무소 신증축 — §13①1호 중과: ${(basicRate * 100).toFixed(1)}% + 4%p = ${(surchargeRate * 100).toFixed(1)}%`,
+    legalBasis: [ACQUISITION.HEADQUARTERS_SURCHARGE],
+    warnings,
+    excludesSpecialRate: true,
+    isCorpMetroContext: false,
+  };
+}
 
 function noSurcharge(
   reason: string,

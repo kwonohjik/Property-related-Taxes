@@ -55,6 +55,7 @@ import { readAggregationValue } from "@/lib/calc/prior-gift-lookup-record";
 import { readDonorPaidTax } from "@/lib/calc/prior-gift-lookup-record";
 import { hasLegacyGrossPriorRound } from "@/lib/calc/prior-gift-lookup-record";
 import { hasLegacyUnpaidTaxPriorRound } from "@/lib/calc/prior-gift-lookup-record";
+import { legacyDonorPaidFarmlandMessage } from "@/lib/calc/prior-gift-lookup-record";
 import { LEGACY_UNPAID_TAX_PRIOR_ROUND_MESSAGE } from "@/lib/calc/prior-gift-lookup-record";
 import { LEGACY_GROSS_PRIOR_ROUND_MESSAGE } from "@/lib/calc/prior-gift-lookup-record";
 
@@ -234,6 +235,7 @@ export type LookupWarningReason =
   /** 고치기 전 방식(앞 회차 부담부증여 이력을 총액으로 합산)으로 저장된 뒤 회차 이력(RO2612 남은 별건 2, 사용자 결정 K2-1) */
   | "legacy_gross_prior_round"
   | "legacy_unpaid_tax_prior_round"
+  | "legacy_donor_paid_farmland"
   /** 상속 모드 — 이력의 증여자 관계(부·모)가 피상속인 성별과 반대라 피상속인의 증여일 수 없다(RO2612 별건 4) */
   | "not_decedent_parent"
   /** 상속 모드 — 조특법 §71로 증여세를 감면받은 농지가 들어 있다(전액·일부·다른 재산과 섞인 이력 모두, 상속세액공제 리뷰 N-04) */
@@ -278,14 +280,17 @@ export interface LookupResult {
  *   들어갈 때만 걸리므로 이력 증여자가 이번 증여자와 같은 관계 그룹일 때만 판정한다. 없으면 그 이력의 증여자로 판정한다.
  */
 /** 이미 추가한 회차 — 대납액을 빼고 불러온 예전 행(2026-12-31 전)은 다시 불러오라고 알린다 */
-function addedGiftRoundMessage(record: CalculationRecord): string {
+function addedGiftRoundMessage(record: CalculationRecord, records: CalculationRecord[]): string {
   const base = "이미 사전증여 목록에 추가된 회차";
   const raw = record.resultData as Record<string, unknown> | undefined;
   const result = raw && typeof raw === "object" && "result" in raw ? (raw.result as Record<string, unknown>) : raw;
   const net = result && readAggregationValue(result);
   const paidTax = result ? readDonorPaidTax(result) : 0;
+  const input = record.inputData as Record<string, unknown> | undefined;
+  const giftDate = input?.giftDate;
+  const legacyFarmland = input && result ? legacyDonorPaidFarmlandMessage(input, result, records) : undefined;
+  if (legacyFarmland) return `${record.title}(증여일 ${giftDate}): ${base} — 추가해 둔 행을 삭제하고 다음을 따르세요. ${legacyFarmland}`;
   if (net === undefined || paidTax <= 0) return base;
-  const giftDate = (record.inputData as Record<string, unknown> | undefined)?.giftDate;
   const won = (n: number) => `${n.toLocaleString("ko-KR")}원`;
   return (
     `${record.title}(증여일 ${giftDate}): ${base} — 증여자가 대신 낸 증여세 ${won(paidTax)}도 가산합니다(상증법 §36①). ` +
@@ -313,7 +318,7 @@ export function filterPriorGiftCandidates(
       warnings.push({
         calculationId: record.id,
         reason: "excluded",
-        message: addedGiftRoundMessage(record),
+        message: addedGiftRoundMessage(record, records),
       });
       continue;
     }
@@ -428,6 +433,12 @@ export function filterPriorGiftCandidates(
         reason: "legacy_unpaid_tax_prior_round",
         message: `${record.title}: ${LEGACY_UNPAID_TAX_PRIOR_ROUND_MESSAGE}`,
       });
+      continue;
+    }
+
+    const legacyFarmland = legacyDonorPaidFarmlandMessage(input, result, records);
+    if (legacyFarmland) {
+      warnings.push({ calculationId: record.id, reason: "legacy_donor_paid_farmland", message: `${record.title}: ${legacyFarmland}` });
       continue;
     }
 

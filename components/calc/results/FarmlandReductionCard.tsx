@@ -29,6 +29,10 @@ export function FarmlandReductionCard({ detail, priorTaxCredit }: Props) {
   const aggregated = detail.aggregatedComputedTax;
   const prior = detail.priorComputedTax;
   const hasEcho = aggregated != null && prior != null;
+  // 대납 회차 — ㉣은 대신 낸 증여세를 더하지 않은 ㉡·㉠로 정한다. 차감세액은 실제 ㉡에서 뺀다
+  const excluded = detail.donorPaidExcludedBase;
+  const baseAggregated = excluded?.aggregatedComputedTax ?? aggregated;
+  const basePrior = excluded?.priorComputedTax ?? prior;
   // 농지 + 비농지 혼합 — ㉣를 금번 증여재산가액 비율로 안분한다(엔진 R-2)
   const totalGiftValue = detail.currentTotalGiftValue;
   const isMixed = totalGiftValue != null && detail.farmlandValue < totalGiftValue;
@@ -56,12 +60,12 @@ export function FarmlandReductionCard({ detail, priorTaxCredit }: Props) {
         {hasEcho && (
           <>
             <div className="flex items-center justify-between px-3 py-2">
-              <span>합산 산출세액 ㉡</span>
-              <span className="font-mono tabular-nums">{formatKRW(aggregated)}</span>
+              <span>합산 산출세액 ㉡{excluded ? " (대신 낸 증여세를 더하지 않음)" : ""}</span>
+              <span className="font-mono tabular-nums">{formatKRW(baseAggregated!)}</span>
             </div>
             <div className="flex items-center justify-between px-3 py-2">
               <span>− 가산 증여재산 산출세액 ㉠</span>
-              <span className="font-mono tabular-nums">{formatKRW(prior)}</span>
+              <span className="font-mono tabular-nums">{formatKRW(basePrior!)}</span>
             </div>
           </>
         )}
@@ -71,7 +75,7 @@ export function FarmlandReductionCard({ detail, priorTaxCredit }: Props) {
         </div>
         {hasEcho && isMixed && (
           <div className="flex items-center gap-1.5 flex-wrap px-3 text-xs text-emerald-700 dark:text-emerald-300">
-            <span>= (㉡ {formatKRW(aggregated)} − ㉠ {formatKRW(prior)}) ×</span>
+            <span>= (㉡ {formatKRW(baseAggregated!)} − ㉠ {formatKRW(basePrior!)}) ×</span>
             <Frac
               top={`농지가액 ${formatKRW(detail.farmlandValue)}`}
               bottom={`금번 증여재산가액 ${formatKRW(totalGiftValue)}`}
@@ -123,7 +127,11 @@ export function FarmlandReductionCard({ detail, priorTaxCredit }: Props) {
       {/* 차감세액(§69 전) */}
       {reducedTax != null && (
         <div className="flex items-center justify-between px-3 py-2 font-semibold bg-emerald-100/60 dark:bg-emerald-900/20 rounded-lg text-sm">
-          <span>차감세액 (㉡ − §58 기납부 − 농지 감면세액)</span>
+          <span>
+            {excluded
+              ? `차감세액 (대신 낸 증여세를 더한 합산 산출세액 ${formatKRW(aggregated!)} − §58 기납부 − 농지 감면세액)`
+              : "차감세액 (㉡ − §58 기납부 − 농지 감면세액)"}
+          </span>
           <span className="font-mono tabular-nums">{formatKRW(reducedTax)}</span>
         </div>
       )}

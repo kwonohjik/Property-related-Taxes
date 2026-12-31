@@ -107,6 +107,8 @@ export interface FamilyBusinessInheritanceTransferInput {
  * TransferTaxResult.familyBusinessDetail에 optional로 첨부
  */
 export interface FamilyBusinessCgtDetail {
+  /** 상속개시일 (YYYY-MM-DD) echo — 결과 카드가 당시 상증법 항 번호를 고른다(표시 전용) */
+  inheritanceDate?: string;
   /**
    * §97의2④ 의제 취득가액 (원)
    * = 피상속인 취득가 × 적용률 + 상속개시일 평가액 × (1 - 적용률)
@@ -201,6 +203,7 @@ export function buildFamilyBusinessCgtDetail(
   );
 
   return {
+    ...(fb.inheritanceDate ? { inheritanceDate: fb.inheritanceDate } : {}),
     imputedAcquisitionPrice,
     cgtUnderSection97_2_4: imputedCgt,
     cgtUnderSection97: regularCgt,

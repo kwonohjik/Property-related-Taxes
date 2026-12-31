@@ -59,6 +59,8 @@ export interface StockFamilyBusinessDetail extends FamilyBusinessCgtDetail {
  */
 export interface StockFamilyBusinessLotEcho {
   lotId?: string;
+  /** 상속개시일(= lot 취득일, YYYY-MM-DD) — 결과 화면의 조문 번호 분기용 */
+  inheritanceDate: string;
   /** 이 lot에서 매도에 배정된 주식수 */
   shares: number;
   appliedRate: number;

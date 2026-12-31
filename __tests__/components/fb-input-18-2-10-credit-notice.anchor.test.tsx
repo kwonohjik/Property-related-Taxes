@@ -40,7 +40,8 @@ function text() {
 describe("입력 섹션 §18의2⑩ 안내", () => {
   it("차액은 상속세 산출세액에서 공제된다고 밝힌다 (이 양도세에서 빼지 않음)", () => {
     const t = text();
-    expect(t).toContain("상속세 산출세액에서 공제됩니다(§18의2⑩)");
+    // 2016년 상속 — 당시 번호는 구 §18⑧
+    expect(t).toContain("상속세 산출세액에서 공제됩니다(구 §18⑧)");
     expect(t).not.toContain("§18의2⑩에 따라 차액을 공제합니다");
     expect(t).not.toContain("§18의2⑩ 공제 적용");
   });

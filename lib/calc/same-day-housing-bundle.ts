@@ -10,12 +10,41 @@
  */
 import { isOneHouseExemptionAsset } from "@/lib/calc/housing-like-asset";
 import { isFullFractionalBundle } from "@/lib/calc/transfer-tax-api-asset-basics";
+import { getOwnershipRatio } from "@/lib/calc/transfer-tax-api-asset-basics";
 import { validateMultiSupportedMode } from "@/lib/calc/multi-transfer-tax-validate";
 import { sameDayOrderMayDecide } from "@/lib/calc/same-day-transfer-order";
 import { calcEffectiveIsRegulatedAtTransfer, type RegulatedFlagsForm } from "@/lib/calc/effective-regulated-at-acquisition";
 import { companionRegulatedFlags } from "@/lib/calc/effective-regulated-at-acquisition";
 import { TRANSFER } from "@/lib/tax-engine/legal-codes";
 import type { AssetForm, TransferFormData } from "@/lib/stores/calc-wizard-store";
+
+/** 되는 경로 — 「함께 양도」를 끄고 지분별 취득으로 다시 넣는다(자산을 지우기만 해서는 「함께 양도」가 남는다). */
+const SHARE_SPLIT_REENTRY =
+  "「같은 날 다른 부동산도 함께 파셨나요?」를 끄고(추가한 자산은 지워집니다) 자산 카드의 「같은 물건을 지분(%)별로 나눠 취득했나요?」로 다시 입력하세요.";
+
+/** 같은 주택의 지분 카드 + 다른 자산 — 지분 분할(전 자산이 같은 물건의 지분)이 아니라 카드마다 주택 한 채로 센다. ⑧·⑫ 공용 문구. */
+export const SAME_HOUSE_SHARES_WITH_OTHER_ASSET_MESSAGE =
+  "같은 주택을 지분으로 나눠 입력한 자산이 다른 자산과 함께 묶여 있습니다. 지분 분할 계산은 모든 자산이 같은 물건의 지분일 때만 할 수 있고, " +
+  "지금 묶음에서는 지분마다 주택 한 채로 세게 됩니다. 이 조합의 계산은 아직 지원하지 않습니다(연간 합산도 주택의 지분 분할은 받지 않습니다). " +
+  `주택 지분만 계산하려면 ${SHARE_SPLIT_REENTRY} 다른 자산을 따로 계산해 더한 세액에는 기본공제·세율의 합산이 반영되지 않습니다 — 확인 필요.`;
+
+/** 다른 자산 없이 지분 카드만 「함께 양도」로 넣은 경우 */
+export const SAME_HOUSE_SHARES_AS_BUNDLE_MESSAGE =
+  `같은 주택의 지분을 「함께 양도」 자산으로 나눠 넣어 지분마다 주택 한 채로 세게 됩니다. ${SHARE_SPLIT_REENTRY}`;
+
+/** 같은 소재지의 지분 주택 카드 묶음(2장 이상 · 지분 합 100% 이하)의 장수 — 없으면 0. 소재지가 없으면 판정하지 않는다. */
+function sameAddressShareCount(housing: { asset: AssetForm }[]): number {
+  const sums = new Map<string, { count: number; ratio: number }>();
+  for (const { asset } of housing) {
+    const ratio = getOwnershipRatio(asset);
+    const street = (asset.addressJibun || asset.addressRoad || "").trim();
+    if (ratio >= 1 || !street) continue;
+    const key = [street, asset.addressDetail, asset.addressDong, asset.addressHo, asset.buildingName].map((v) => (v ?? "").trim()).join("|");
+    const prev = sums.get(key) ?? { count: 0, ratio: 0 };
+    sums.set(key, { count: prev.count + 1, ratio: prev.ratio + ratio });
+  }
+  return [...sums.values()].find((v) => v.count >= 2 && v.ratio <= 1 + 1e-9)?.count ?? 0;
+}
 
 /** 차단 사유 + 사유를 붙일 자산 인덱스(첫 번째 컴패니언 주택). 해당 없으면 null. */
 export function sameDayHousingBundleIssue(
@@ -34,6 +63,10 @@ export function sameDayHousingBundleIssue(
     calcEffectiveIsRegulatedAtTransfer(form) ||
     housing.some(({ asset, index }) => index > 0 && companionRegulatedFlags(asset, form.transferDate ?? "").isRegulatedArea === true);
   if (!sameDayOrderMayDecide({ isOneHousehold: form.isOneHousehold, isRegulatedArea: anyRegulated })) return null;
+  // 같은 주택의 지분이면 「주택 N채」·다건 안내가 맞지 않는다 — 다건은 주택 지분 분할을 받지 않는다.
+  const shareCount = sameAddressShareCount(housing);
+  if (shareCount > 0)
+    return { assetIndex: housing[1].index, message: shareCount === assets.length ? SAME_HOUSE_SHARES_AS_BUNDLE_MESSAGE : SAME_HOUSE_SHARES_WITH_OTHER_ASSET_MESSAGE };
 
   // 다건(연간 합산)이 받는 자산이면 「다건의 별도 양도 건」으로, 막는 자산(재개발 아파트·겸용주택·부담부증여·이월과세 등)이 섞이면 주택별 단건 + 칩으로 보낸다.
   const multiCan = (asset: AssetForm) =>

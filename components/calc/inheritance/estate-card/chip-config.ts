@@ -9,6 +9,7 @@
  * ([[feedback_tailwind_static_tone_mapping]]).
  */
 
+import { farmingDecreeText } from "@/lib/tax-engine/data/farming-decree-article";
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 import {
   resolveFinancialEligibility,
@@ -230,13 +231,13 @@ export function resolveChips({ item, mode, heirsCount, showMajorShareholderChip,
   if (visibility.farming === "default") {
     chips.push({
       key: "farming",
-      label: "영농 §16⑤",
+      label: farmingDecreeText("영농 §16⑤", valuationDate),
       mark: item.farmingCategory ? "on" : undefined,
       tone: "violet",
       isExpandable: true,
       isToggle: false,
       isActiveData: item.farmingCategory !== undefined,
-      tooltip: "영농상속 자산 분류 (§16⑤) — 클릭하여 분류 선택",
+      tooltip: farmingDecreeText("영농상속 자산 분류 (§16⑤) — 클릭하여 분류 선택", valuationDate),
     });
   }
 

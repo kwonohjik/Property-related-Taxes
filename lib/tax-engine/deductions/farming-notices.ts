@@ -15,6 +15,7 @@ import { resolveEffectiveQualifiedHeirIds } from "./inheritance-farming-deductio
 import type { FarmingInheritanceInput } from "../types/inheritance-farming.types";
 import type { ExemptionItemResult } from "../types/inheritance-exemption.types";
 import type { InheritanceDeductionResult, InheritanceTaxInput } from "../types/inheritance-gift.types";
+import { farmingDecreeText } from "../data/farming-decree-article";
 
 /** 소득을 보지 않은 상속인이 있는 경우 — 직접 해석례 없음 */
 export function farmingHeirIncomeExemptNotice(deathDate: string): string {
@@ -24,14 +25,18 @@ export function farmingHeirIncomeExemptNotice(deathDate: string): string {
 }
 
 /** 30km를 벗어난 필지 — 필지별로 거주 요건을 따지는지는 확인 필요라 알리기만 한다 */
-function outOfRangeNotice(residence: NonNullable<InheritanceDeductionResult["farmingDetail"]>["residence"]): string | null {
+function outOfRangeNotice(
+  residence: NonNullable<InheritanceDeductionResult["farmingDetail"]>["residence"],
+  deathDate: string,
+): string | null {
   const parties = [
     ["피상속인", residence?.decedentOutOfRange],
     ["상속인", residence?.heirOutOfRange],
   ] as const;
   const list = parties.flatMap(([who, assets]) => (assets ? [`${who}: ${formatOutOfRange(assets)}`] : []));
   if (list.length === 0) return null;
-  return `영농 거주 요건 확인 필요 — 거주지에서 직선거리 30km를 넘고 같은·연접 시·군·구로도 확인되지 않는 재산이 있습니다. ${list.join(" · ")}. 거주 요건(상증령 §16②1호나·③1호나)은 입력하신 답으로 계산했으며 세액은 바꾸지 않았습니다.`;
+  const basis = farmingDecreeText("상증령 §16②1호나·③1호나", deathDate);
+  return `영농 거주 요건 확인 필요 — 거주지에서 직선거리 30km를 넘고 같은·연접 시·군·구로도 확인되지 않는 재산이 있습니다. ${list.join(" · ")}. 거주 요건(${basis})은 입력하신 답으로 계산했으며 세액은 바꾸지 않았습니다.`;
 }
 
 /** 임야 — 재산세과-323 */
@@ -112,7 +117,7 @@ export function farmingNotices(
   const qualifiedIds = farming ? resolveEffectiveQualifiedHeirIds(farming, input.deathDate) : undefined;
   const whole = farmingWholeTransferCheck(classified, farming, input.deathDate, input.heirs, qualifiedIds);
   if (whole.notice) out.push(whole.notice);
-  const outOfRange = outOfRangeNotice(result.farmingDetail?.residence);
+  const outOfRange = outOfRangeNotice(result.farmingDetail?.residence, input.deathDate);
   if (outOfRange) out.push(outOfRange);
   const missing = farmingMissingAcquisitionNote(classified, farming?.type, input.deathDate);
   if (missing) out.push(missing);

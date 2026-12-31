@@ -6,6 +6,7 @@
  * `FarmingEligibilitySection`에서 분리(800줄 정책). 저장값은 `FarmingInheritanceInput`의 `heirAssessments`·`qualifiedHeirIds`.
  */
 
+import { farmingDecreeText } from "@/lib/tax-engine/data/farming-decree-article";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { deriveQualifiedHeirIds } from "@/lib/tax-engine/deductions/inheritance-deductions";
 import { farmingRequiresWholeTransfer } from "@/lib/calc/farming-asset-eligibility";
@@ -41,6 +42,7 @@ export function FarmingHeirQualificationSection({
   // 상속인을 지워 1명만 남아도 지정이 남아 있으면 보인다 — 숨기면 「자격자 0명」을 되돌릴 길이 없다
   const showAssessments = heirs.length > 1 || (heirs.length > 0 && farming.heirAssessments !== undefined);
   const showQualified = heirs.length > 1 || (heirs.length > 0 && farming.qualifiedHeirIds !== undefined);
+  const d = (s: string) => farmingDecreeText(s, deathDate);
   const wholeTransfer = farmingRequiresWholeTransfer(deathDate);
   const incomeArticle = farmingIncomeArticle(deathDate);
 
@@ -136,7 +138,7 @@ export function FarmingHeirQualificationSection({
           {farming.heirAssessments !== undefined ? (
             <>
               <p className="text-xs font-semibold text-violet-800 dark:text-violet-200">
-                자격자 직접 조정 — §16⑤ 본문
+                자격자 직접 조정 — {d("§16⑤ 본문")}
               </p>
               {visibleQualifiedIds?.length === 0 ? (
                 <ZeroQualifiedNotice restore="자동 도출 결과로" />
@@ -153,7 +155,7 @@ export function FarmingHeirQualificationSection({
           ) : (
             <>
               <p className="text-xs font-semibold text-violet-800 dark:text-violet-200">
-                자격 충족 상속인 선택 (§16⑤ 본문)
+                자격 충족 상속인 선택 ({d("§16⑤ 본문")})
               </p>
               {/* 🔴 IG-110: `undefined`(미선택)와 `[]`(전부 해제)는 화면상 모든 토글이 꺼진
                   «같은 모습»이지만 계산은 정반대다 — `undefined`는 전체 합산, `[]`는 자격자

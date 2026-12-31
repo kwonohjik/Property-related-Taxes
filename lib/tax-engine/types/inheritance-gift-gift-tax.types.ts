@@ -428,5 +428,7 @@ export interface GiftTaxResult extends TaxResultMeta {
     aggregatedComputedTax?: number;
     priorComputedTax?: number;
     currentTotalGiftValue?: number;
+    /** 대납 회차만 — 객체: ㉣을 대신 낸 증여세 없는 ㉡·㉠로 정했다 · null: 한도 미달이라 대납액 포함. 이 필드 도입 전 저장분엔 없음 */
+    donorPaidExcludedBase?: { aggregatedComputedTax: number; priorComputedTax: number } | null;
   } | null;
 }

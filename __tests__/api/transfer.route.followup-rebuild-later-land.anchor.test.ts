@@ -12,6 +12,11 @@ vi.mock("@/lib/db/tax-rates", async (o) => ({ ...(await o<typeof import("@/lib/d
 
 import { loadFallbackTransferRates, preloadTaxRates } from "@/lib/db/tax-rates";
 import { HOUSE, LAND, blockedFields, mkForm, run, type J } from "./_helpers/sr1225-mixed-forms";
+import { NextRequest } from "next/server";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { POST as MULTI } from "@/app/api/calc/transfer/multi/route";
+import { callMultiTransferTaxAPI } from "@/lib/calc/multi-transfer-tax-api";
+import type { MultiTransferFormData } from "@/lib/stores/multi-transfer-tax-store";
 
 beforeEach(() => {
   vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never);
@@ -51,7 +56,8 @@ async function go(f: ReturnType<typeof mkForm>) {
 
 describe("헐기 전 주택보다 나중에 취득한 부수토지 — 2년 보유요건", () => {
   // 토지 2021-09-01 · 2021-12-31: 공사 중 취득 — 주택부수토지 보유는 사용승인일부터(1년 4개월)
-  it.each(["2021-09-01", "2021-12-31"])("분리취득 단건 · 토지 %s — 일반 2012년 취득 주택과 같이 토지분 과세", async (land) => {
+  // 2022-01-01(사용승인일)도 사용자가 따로 넣은 날짜면 나중 취득 토지다 — 종전에는 하루 차이로 0원이 됐다.
+  it.each(["2021-09-01", "2021-12-31", "2022-01-01"])("분리취득 단건 · 토지 %s — 일반 2012년 취득 주택과 같이 토지분 과세", async (land) => {
     const rebuilt = await go(single(REBUILD, land));
     const general = await go(single(GENERAL_2012, land));
     expect(general.tax).toBeGreaterThan(0);
@@ -76,6 +82,25 @@ describe("헐기 전 주택보다 나중에 취득한 부수토지 — 2년 보�
   it("토지 보유에서도 공사기간을 뺀다", async () => {
     expect((await go(single(REBUILD, "2020-01-01"))).tax).toBeGreaterThan(0);
     expect((await go(single(REBUILD, "2019-01-01"))).tax).toBe(0);
+  }, 60_000);
+
+  it("분리취득 주 자산 · 함께 양도 — 토지 2022-01-01(사용승인일)도 토지분 과세", async () => {
+    const f = mkForm({
+      ...base,
+      assets: [
+        ...single(REBUILD, "2022-01-01").assets,
+        LAND({ landNature: "standalone", acquisitionDate: "2012-05-01" }),
+      ],
+    });
+    const tax = (await go(f)).tax;
+    expect(tax).toBeGreaterThan(0);
+    expect(tax).toBe((await go(single(REBUILD, "2022-01-01"))).tax);
+  }, 60_000);
+
+  it("대조 — 토지를 따로 넣지 않은 재건축 주택은 통산을 따른다(0)", async () => {
+    const f = single(REBUILD, "2022-01-01");
+    f.assets[0].hasSeperateLandAcquisitionDate = false;
+    expect((await go(f)).tax).toBe(0);
   }, 60_000);
 
   it("대조 — 헐기 전 주택 취득일 이전부터 가진 토지는 주택을 따른다(0)", async () => {
@@ -109,5 +134,31 @@ describe("나중 취득 토지의 거주요건(유추) — 세액은 그대로 �
     expect(rebuilt.warnings.filter((w) => w.includes(RESIDENCE_CHECK))).toHaveLength(1);
     // 헐기 전부터 가진 토지에는 말하지 않는다
     expect((await go(make(REBUILD, "2012-04-01"))).warnings.join("\n")).not.toContain(RESIDENCE_CHECK);
+  }, 60_000);
+});
+
+/** 연간 합산은 ④·⑭가 따로 있다 — 당일 취득 신호가 그 경로에도 닿는가. */
+describe("연간 합산 — 사용승인일과 같은 날 따로 산 부수토지", () => {
+  async function multiTax(f: ReturnType<typeof mkForm>): Promise<number> {
+    let body: unknown;
+    vi.stubGlobal("fetch", vi.fn(async (_u: string, init: RequestInit) => {
+      body = JSON.parse(String(init.body));
+      return { ok: true, json: async () => ({ data: {} }) } as Response;
+    }));
+    const mf = { taxYear: 2023, annualBasicDeductionUsed: "0", basicDeductionAllocation: "EARLIEST_TRANSFER" } as MultiTransferFormData;
+    await callMultiTransferTaxAPI(mf, [{ propertyId: "p1", propertyLabel: "자산 1", form: f, completionPercent: 100 }]).catch(() => undefined);
+    vi.unstubAllGlobals();
+    const res = await MULTI(new NextRequest("http://localhost/api/calc/transfer/multi", {
+      method: "POST", headers: { "Content-Type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" }, body: JSON.stringify(body),
+    }));
+    const json = (await res.json()) as J;
+    expect(res.status, JSON.stringify(json).slice(0, 400)).toBe(200);
+    return json.data.calculatedTax as number;
+  }
+
+  it("토지 2022-01-01 — 2021-12-31과 같은 세액", async () => {
+    const sameDay = await multiTax(single(REBUILD, "2022-01-01"));
+    expect(sameDay).toBeGreaterThan(0);
+    expect(sameDay).toBe(await multiTax(single(REBUILD, "2021-12-31")));
   }, 60_000);
 });

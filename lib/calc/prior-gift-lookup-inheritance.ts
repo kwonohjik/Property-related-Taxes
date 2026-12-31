@@ -32,6 +32,7 @@ import { readFarmlandReduction } from "@/lib/calc/prior-gift-lookup-record";
 import { hasLegacyGrossPriorRound } from "@/lib/calc/prior-gift-lookup-record";
 import { hasLegacyUnpaidTaxPriorRound } from "@/lib/calc/prior-gift-lookup-record";
 import { hasSeparatePaidTaxRow } from "@/lib/calc/prior-gift-lookup-record";
+import { legacyDonorPaidFarmlandMessage } from "@/lib/calc/prior-gift-lookup-record";
 import { LEGACY_UNPAID_TAX_PRIOR_ROUND_MESSAGE } from "@/lib/calc/prior-gift-lookup-record";
 import { LEGACY_GROSS_PRIOR_ROUND_MESSAGE } from "@/lib/calc/prior-gift-lookup-record";
 import type { LookupResult } from "@/lib/calc/prior-gift-lookup";
@@ -93,10 +94,14 @@ function addedRoundMessage(
   input: Record<string, unknown> | undefined,
   result: Record<string, unknown> | undefined,
   deathDate: string,
+  records: CalculationRecord[],
 ): string {
   const base = "이미 사전증여 목록에 추가된 회차";
   const aggregationValue = result && readAggregationValue(result);
   if (!input || !result || aggregationValue === undefined) return base;
+  // 예전 ㉣으로 구한 감면농지 가액을 안내하지 않는다
+  const legacyFarmland = legacyDonorPaidFarmlandMessage(input, result, records);
+  if (legacyFarmland) return `${title}(증여일 ${input.giftDate}): ${base} — 추가해 둔 행을 삭제하고 다음을 따르세요. ${legacyFarmland}`;
   const farmland = readFarmlandReduction(input, result, aggregationValue);
   const donorPaidTax = readDonorPaidTax(result);
   const head = `${title}(증여일 ${input.giftDate}): ${base}`;
@@ -214,7 +219,7 @@ export function filterInheritancePriorGiftCandidates(
       warnings.push({
         calculationId: record.id,
         reason: "excluded",
-        message: addedRoundMessage(record.title, input, result, deathDate),
+        message: addedRoundMessage(record.title, input, result, deathDate, records),
       });
       continue;
     }
@@ -298,6 +303,13 @@ export function filterInheritancePriorGiftCandidates(
         reason: "not_decedent_parent",
         message: `${record.title}: ${donorLabel} 증여 이력 — 이력의 증여자 관계(${donorLabel})가 피상속인 성별(주민등록번호상 ${genderLabel})과 맞지 않아 제외했습니다. 실제로 피상속인이 증여했다면 「직접 입력하기」로 넣으세요.${simultaneousNote}`,
       });
+      continue;
+    }
+
+    // 예전 ㉣으로 구한 감면농지 가액을 안내하지 않는다
+    const legacyFarmland = legacyDonorPaidFarmlandMessage(input, result, records);
+    if (legacyFarmland) {
+      warnings.push({ calculationId: record.id, reason: "legacy_donor_paid_farmland", message: `${record.title}: ${legacyFarmland}` });
       continue;
     }
 

@@ -9,6 +9,9 @@
  * 상속개시일부터 5년 이내 위반 시 추징·이자상당액·수정신고 기한을 시뮬레이션.
  */
 
+import { shortArticle } from "@/lib/tax-engine/data/inheritance-deduction-article";
+import { inheritanceDeductionArticles } from "@/lib/tax-engine/data/inheritance-deduction-article";
+import { familyBusinessReportArticle } from "@/lib/tax-engine/data/inheritance-deduction-article";
 import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
 
@@ -257,6 +260,11 @@ function FamilyBusinessPostMgmtPageInner() {
   const fromMain = !!searchParams.get("originalDeduction");
 
   // 신고기한 자동 채움 (deathDate 입력 시 §67 단일소스)
+  const articles = inheritanceDeductionArticles(deathDate.length === 10 ? deathDate : undefined);
+  const reportArticle = familyBusinessReportArticle(deathDate.length === 10 ? deathDate : undefined, undefined);
+  const clauseSummary = articles.familyCgtCredit.startsWith("상증법")
+    ? "·⑨·⑩"
+    : ` · ${[...new Set([reportArticle, articles.familyCgtCredit].filter(Boolean).map((a) => shortArticle(a!)))].join("·")}`;
   const autoFilingDeadline = deathDate.length === 10 ? calcInheritanceFilingDeadline(deathDate) : "";
   const effectiveFilingDeadline = manualFilingDeadline || autoFilingDeadline;
 
@@ -386,7 +394,7 @@ function FamilyBusinessPostMgmtPageInner() {
       <header className="space-y-2">
         <h1 className="text-2xl font-bold">가업상속공제 사후관리 시뮬레이터</h1>
         <p className="text-sm text-muted-foreground">
-          상증법 §18의2⑤·⑨·⑩ + 상증령 §15 추징·이자상당액·수정신고 기한 계산.
+          상증법 §18의2⑤{clauseSummary} + 상증령 §15 추징·이자상당액·수정신고 기한 계산.
           상속개시일부터 5년 이내 위반 시 사용.
         </p>
       </header>
@@ -407,12 +415,12 @@ function FamilyBusinessPostMgmtPageInner() {
               label="가업상속공제 적용액 (추징 원금)"
               value={appliedDeduction}
               onChange={setAppliedDeduction}
-              hint="원 상속 시 적용된 §18의2 공제액"
+              hint={`원 상속 시 적용된 ${shortArticle(articles.familyBusiness)} 공제액`}
             />
           )}
           <div className="space-y-1">
             <CurrencyInput
-              label="양도소득세 환원 공제 (§18의2⑩, 선택)"
+              label={`양도소득세 환원 공제 (${shortArticle(articles.familyCgtCredit)}, 선택)`}
               value={cgtCreditAmount}
               onChange={setCgtCreditAmount}
               hint="가업상속 자산 양도 시 양도세 상당액 (없으면 비워두세요)"
@@ -692,7 +700,7 @@ function FamilyBusinessPostMgmtPageInner() {
       {/* ④ 결과 */}
       {result && (
         <>
-          <FamilyBusinessResultSection result={result} violationTypeLabel={violationTypeLabel} exemptionText={exemptionText} />
+          <FamilyBusinessResultSection deathDate={deathDate} result={result} violationTypeLabel={violationTypeLabel} exemptionText={exemptionText} />
           <BesshiBuppyo6Section
             forms={buildBesshi6FromFamilyBusiness(result, {
               deathDate,

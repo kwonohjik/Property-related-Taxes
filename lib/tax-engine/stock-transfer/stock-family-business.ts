@@ -90,6 +90,7 @@ function planStockFamilyBusinessLots(input: StockTransferInput): StockFamilyBusi
 function lotDetailBase(s: StockFamilyBusinessLotSummary): DetailBase {
   const first = s.lots[0];
   return {
+    inheritanceDate: first.inheritanceDate,
     imputedAcquisitionPrice: s.buyCost,
     appliedRate: first.appliedRate,
     appliedRateBasis: first.appliedRateBasis,
@@ -142,6 +143,7 @@ export function planStockFamilyBusiness(input: StockTransferInput): StockFamilyB
     regularInput: stripped,
     warnings: [],
     detailBase: {
+      ...(input.acquisitionDate ? { inheritanceDate: input.acquisitionDate.toISOString().slice(0, 10) } : {}),
       imputedAcquisitionPrice,
       appliedRate: numerator / denominator,
       appliedRateBasis: fb.fbRateBasis,

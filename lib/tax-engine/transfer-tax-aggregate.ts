@@ -189,9 +189,10 @@ function aggregateWithUnits(
     const properties = [...engineProperties];
     for (const u of swapped) properties.splice(u.start, u.cardsA.length, ...u.cardsA);
     // §127⑦ — 겹치는 세액감면은 신고 전체 세액으로 고른다(한도를 자산들이 나눠 쓴다).
+    const cardsBeforeChoice = applyDebtUnits(properties, debtUnits, overrides);
     const { result, properties: chosen, partial } = withFilingReductionChoice(
-      applyDebtUnits(properties, debtUnits, overrides),
-      (cards) => computeAggregateOnce({ ...input, properties: [...cards] }, rates, engineOverrides, ratesByTransferDate),
+      cardsBeforeChoice,
+      (cards) => computeAggregateOnce({ ...input, properties: [...cards] }, rates, engineOverrides, ratesByTransferDate, undefined, cardsBeforeChoice),
       (r) => r.determinedTax + r.localIncomeTax + r.ruralSurtax,
       (r) => r.properties.map((p) => p.reductionType),
     );
