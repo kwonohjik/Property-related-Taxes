@@ -150,7 +150,7 @@ export const INHERITANCE_ADDITIONS: VerificationRule[] = [
   {
     id: "INH.NONTAX_GIFT",
     citation: "상증법 §46",
-    keywords: ["국가나 지방자치단체로부터 증여받은 재산", "사회통념상 인정되는 이재구호금품, 치료비, 피부양자의 생활비, 교육비", "증여세를 부과하지 아니한다"],
+    keywords: ["국가나 지방자치단체로부터 증여받은 재산", "사회통념상 인정되는 이재구호금품, 치료비, 피부양자의 생활비(교육비를 포함한다)", "증여세를 부과하지 아니한다"],
     keywordMode: "ALL",
   },
   {
@@ -182,9 +182,7 @@ export const INHERITANCE_ADDITIONS: VerificationRule[] = [
   {
     id: "INH.DISABLED_TRUST_EXCLUSION",
     citation: "상증법 §52의2",
-    // 공포본 대조 — 엔진 한도(`disabledTrustLimitAt`)가 2027.1.1. 시행 문언(법률 제22150호)을 앞서 반영했다. 시행 후 `basis`·`announcedMst`를 지운다.
-    basis: "announced",
-    announcedMst: "292827",
+    // 엔진 한도(`disabledTrustLimitAt`)는 2027.1.1. 시행 문언(법률 제22150호)이다.
     keywords: ["장애인", "신탁업자에게 신탁", "신탁의 이익 전부를 받는 수익자", "합산한 금액은 10억원을 한도"],
     keywordMode: "ALL",
   },
@@ -518,7 +516,7 @@ export const INHERITANCE_ADDITIONS: VerificationRule[] = [
     keywords: [
       "특정법인과의 거래를 통한 이익의 증여 의제",
       "지배주주 및 그 특수관계인과",
-      "주식보유비율이 100분의 30 이상인 법인",
+      "주식등 보유비율이 100분의 30 이상인 법인",
       "특정법인이 부담한 법인세 상당액을 차감",
     ],
     keywordMode: "ALL",
@@ -544,9 +542,9 @@ export const INHERITANCE_ADDITIONS: VerificationRule[] = [
     citation: "상증법 §45의4",
     keywords: [
       "특수관계법인으로부터 제공받은 사업기회로 발생한 이익의 증여 의제",
-      "주식보유비율이 100분의 30 이상인 법인",
+      "주식등 보유비율이 100분의 30 이상인 법인",
       "의 종료일에 그 수혜법인의 지배주주등이 다음 계산식에 따라 계산한 금액",
-      "지배주주등의 주식보유비율은 개시사업연도 종료일을 기준으로 적용한다",
+      "지배주주등의 주식등 보유비율은 개시사업연도 종료일을 기준으로 적용한다",
       "과세표준의 신고기한이 속하는 달의 말일부터 3개월이 되는 날로 한다",
     ],
     keywordMode: "ALL",

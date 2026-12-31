@@ -31,17 +31,13 @@ export const COMPREHENSIVE_ADDITIONS: VerificationRule[] = [
     // 법률 제22153호(2026.12.22. 공포, 2027.1.1. 시행) — 하한 60% → 70%. 토지는 시행령이 100%라 계산은 그대로다.
     keywords: ["5억원을 공제한 금액", "80억원을 공제한 금액", "100분의 70부터 100분의 100까지", "공정시장가액비율"],
     keywordMode: "ALL",
-    basis: "announced",
-    announcedMst: "292835",
   },
-  /** 2027 귀속 주택분 공정시장가액비율 70% — 시행 전 선반영(comprehensive-historical.ts 2027·2028 행) */
+  /** 2027 귀속 주택분 공정시장가액비율 70% — comprehensive-historical.ts 2027·2028 행 */
   {
     id: "COMPREHENSIVE.HOUSING_FAIR_MARKET_RATIO_2027",
     citation: "종합부동산세법 §8",
     keywords: ["100분의 70부터 100분의 100까지", "공정시장가액비율"],
     keywordMode: "ALL",
-    basis: "announced",
-    announcedMst: "292835",
   },
   /** 2027 귀속 납세의무 기준 — comprehensive-basic-deduction.ts */
   {
@@ -49,8 +45,6 @@ export const COMPREHENSIVE_ADDITIONS: VerificationRule[] = [
     citation: "종합부동산세법 §7",
     keywords: ["다음 각 호의 구분에 따른 금액을 초과하는 자", "14억원", "0원", "9억원"],
     keywordMode: "ALL",
-    basis: "announced",
-    announcedMst: "292835",
   },
   /** 2027 귀속 거주별 기본공제 — 4호 계산식(4억 + 5억 × 거주주택가액 ÷ 주택가액합계액)은 그림이라 키워드로 대조할 수 없다 */
   {
@@ -58,8 +52,6 @@ export const COMPREHENSIVE_ADDITIONS: VerificationRule[] = [
     citation: "종합부동산세법 §8",
     keywords: ["소유한 주택에 거주하는 자", "14억원", "12억원", "6억원", "공동명의 1주택", "총 4회를 초과할 수 없다"],
     keywordMode: "ALL",
-    basis: "announced",
-    announcedMst: "292835",
   },
   /** 2027 귀속 1세대 1주택 세액공제 — comprehensive-period-credit.ts */
   {
@@ -74,8 +66,6 @@ export const COMPREHENSIVE_ADDITIONS: VerificationRule[] = [
       "해당 연도 9월 16일부터 9월 30일까지",
     ],
     keywordMode: "ALL",
-    basis: "announced",
-    announcedMst: "292835",
   },
   /** 조특법 의제 2종의 세액공제 안분(§9⑦5·6호, 2027 귀속부터) — comprehensive-special-act-house.ts */
   {
@@ -83,8 +73,6 @@ export const COMPREHENSIVE_ADDITIONS: VerificationRule[] = [
     citation: "종합부동산세법 §9",
     keywords: ["인구감소지역등주택분에 해당하는 산출세액", "준공후미분양주택분에 해당하는 산출세액"],
     keywordMode: "ALL",
-    basis: "announced",
-    announcedMst: "292835",
   },
   /** 조특법 §71의2② — 1채 취득 · 취득기간 · 1세대 1주택자 의제 문언(§7①1호 인용은 2027.1.1. 이후 취득분) */
   {
@@ -96,8 +84,6 @@ export const COMPREHENSIVE_ADDITIONS: VerificationRule[] = [
       "해당 연도 9월 16일부터 9월 30일까지",
     ],
     keywordMode: "ALL",
-    basis: "announced",
-    announcedMst: "292831",
   },
   /** 조특법 §98의9② — 채수 제한 문구가 없다 */
   {
@@ -105,8 +91,6 @@ export const COMPREHENSIVE_ADDITIONS: VerificationRule[] = [
     citation: "조특법 §98의9",
     keywords: ["2024년 1월 10일부터 2027년 12월 31일까지의 기간 중에 준공후미분양주택을 취득한 경우", "제7조제1항제1호에 따른 1세대 1주택자로 본다"],
     keywordMode: "ALL",
-    basis: "announced",
-    announcedMst: "292831",
   },
   /** 조특령 §68의2 — 종부세는 취득일과 과세기준일 두 시점의 가액을 본다 */
   {
@@ -125,8 +109,6 @@ export const COMPREHENSIVE_ADDITIONS: VerificationRule[] = [
       "3천740만원", "1억1천240만원", "2억8천840만원", "1천분의 35", "1천분의 50",
     ],
     keywordMode: "ALL",
-    basis: "announced",
-    announcedMst: "292835",
   },
   {
     id: "COMPREHENSIVE.LAND_TAX_RATE_AND_AMOUNT",
