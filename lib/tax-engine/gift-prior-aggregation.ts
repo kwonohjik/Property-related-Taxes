@@ -465,7 +465,9 @@ export function aggregatePriorGiftsForGift(
       );
       deceasedSurvivingPriorAmount = sumInRound(survivors);
       deceasedAggregationDenominator = deceasedSurvivingPriorAmount + sumInRound(deceasedDropped) + sumInRound(droppedSurvivors);
-      if (droppedSurvivors.length > 0 || survivors.some((g) => g.giftDate !== mostRecent.giftDate)) {
+      // 가장 최근 회차가 만료면 그 ⑦을 공제하지 않아 안분도 쓰지 않는다
+      const prorationUsed = mostRecent.giftTaxTimeBarred !== true;
+      if (prorationUsed && (droppedSurvivors.length > 0 || survivors.some((g) => g.giftDate !== mostRecent.giftDate))) {
         warnings.push(
           `증여자 사망 합산제외 — 가장 최근 회차(${mostRecent.giftDate}) 산출세액을 그 회차에 합산된 증여재산가액 비율로 나눠 ` +
             "생존 증여자의 증여 전부에 해당하는 금액을 공제 대상으로 했습니다(서일46014-11750). 생존 증여자의 앞 증여가 " +
