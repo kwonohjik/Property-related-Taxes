@@ -31,7 +31,7 @@ export function NonHousingUseField({
       checked={form.nonHousingUse}
       onCheckedChange={(nonHousingUse) => onChange({ nonHousingUse })}
       title="보유 중 주택을 점포 등 주택 외 용도로 사용한 기간이 있습니다"
-      description="주택→점포→주택으로 용도변경했다면 비과세 보유기간은 주택으로 사용한 기간만 통산합니다(집행기준 89-154-24)."
+      description="주택→점포→주택으로 용도변경했다면 비과세 보유·거주기간은 주택으로 사용한 기간만 통산합니다(집행기준 89-154-24)."
       tone="violet"
       lawRefs={[{ legalBasis: "소득세법 시행령 §154⑤", label: "영 §154⑤" }]}
     >
@@ -68,6 +68,9 @@ export function NonHousingUseField({
               상속개시일·증여일 전이라도 동일세대 보유 시작일 뒤에 사용한 기간은 입력하세요 — 통산에서 뺍니다.
             </p>
           )}
+          <p className="text-micro text-muted-foreground" data-testid="one-house-non-housing-use-residence-note">
+            거주기간을 입주·퇴거일로 입력하면 이 기간의 거주는 빼고 셉니다. 개월 수로 입력할 때는 직접 빼고 입력하세요.
+          </p>
           <p className="text-micro text-muted-foreground">
             2024.2.29. 이후 양도는 시행령 §154⑤ 단서 문언(다시 주거용으로 사용한 날부터)과 달라, 결론이 갈리면 확인 필요로 알립니다.
           </p>

@@ -5,6 +5,7 @@
 import { sameHouseholdInheritanceHoldingStart } from "@/lib/tax-engine/one-house/same-household-inheritance-start";
 import { giftHouseholdHoldingStart } from "@/lib/tax-engine/one-house/gift-household-basis";
 import { toOptionalDate } from "@/lib/api/date-coerce";
+import { residenceMonthsOutside } from "@/lib/stores/calc-wizard-asset-residence";
 
 /**
  * 동일세대 상속(§154⑧3호)·증여 통산의 **세대 보유 시작일** — 통산이 서지 않으면 undefined. 성립 조건은 엔진 함수를 그대로 쓴다.
@@ -47,7 +48,7 @@ export function sameHouseholdHoldingStartOf(p: {
 }
 
 export interface NonHousingUseRuleIssue {
-  field: "startDate" | "endDate" | "both";
+  field: "startDate" | "endDate" | "both" | "residence";
   message: string;
 }
 
@@ -63,6 +64,8 @@ export function nonHousingUseRuleIssues(p: {
   hasNonHousingToHousingConversion: boolean;
   /** `sameHouseholdHoldingStartOf` — 있으면 취득일(상속개시일·증여일) 전 사용분도 받는다(결정 Q-6). */
   householdStartDate?: string;
+  /** 거주 개월(직접 입력·④ 본문) — 날짜가 없어 점포 기간을 자를 수 없으므로 주택으로 사용한 기간을 상한으로 막는다. */
+  residenceMonths?: number;
 }): NonHousingUseRuleIssue[] {
   const out: NonHousingUseRuleIssue[] = [];
   if (p.hasNonHousingToHousingConversion) {
@@ -86,6 +89,15 @@ export function nonHousingUseRuleIssues(p: {
       field: "endDate",
       message: "다시 주택으로 바꾼 날은 양도일보다 앞이어야 합니다 — 양도일 현재 주택 외 용도라면 양도 대상이 주택이 아닙니다.",
     });
+  }
+  if (out.length === 0 && p.residenceMonths !== undefined && p.acquisitionDate && p.transferDate) {
+    const max = residenceMonthsOutside(p.acquisitionDate, p.transferDate, p);
+    if (p.residenceMonths > max) {
+      out.push({
+        field: "residence",
+        message: `거주기간 ${p.residenceMonths}개월이 주택으로 사용한 기간 ${max}개월을 넘습니다 — 주택 외 용도로 사용한 기간의 거주는 빼고 입력하세요(집행기준 89-154-24).`,
+      });
+    }
   }
   return out;
 }

@@ -13,6 +13,7 @@ import { toTransferFormPatch } from "@/lib/calc/one-house-judgment-handoff";
 import { validateAllSteps } from "@/lib/calc/one-house-exemption-validate";
 import { createInitialOneHouseJudgmentForm } from "@/lib/stores/one-house-judgment-form.types";
 import { nonHousingUseRuleIssues } from "@/lib/calc/non-housing-use-rules";
+import { residenceMonthsOutside } from "@/lib/stores/calc-wizard-asset-residence";
 import { excludeNonHousingUseHoldingPeriod } from "@/lib/tax-engine/one-house/non-housing-use-holding";
 import { buildCaseForm, type RulingCase } from "./one-house-rulings/harness";
 import { POST as CALC_POST } from "@/app/api/calc/transfer/route";
@@ -209,4 +210,46 @@ describe("route — 계산기도 같은 ⑫ 규칙을 적용한다", () => {
     // 전환 입력 자체는 유효해야 한다 — 그 스키마 오류가 이 단언을 대신 채우지 않도록 필드 경로를 정확히 비교한다.
     expect(Object.keys(both.json.error.fieldErrors)).toEqual(["nonHousingUsePeriod"]);
   }, 60_000);
+});
+
+/**
+ * 집행기준 89-154-24 원문 — 「거주기간 및 보유기간 계산은 … 주택으로 사용한 기간을 통산」.
+ * 종전: 보유기간만 뺐다. 강남(조정) 2018.1.1. 취득 · 거주 2018.1.1.~2020.7.1.(30개월) 중 2019년 점포 → 실제 18개월인데 비과세였다.
+ */
+describe("거주기간도 주택으로 사용한 기간만 통산", () => {
+  const top = { nonHousingUse: true, nonHousingUseStartDate: "2019-01-01", nonHousingUseEndDate: "2020-01-01" };
+  const run = (o: { residence?: string; moveOut?: string; use?: boolean }) =>
+    judge({
+      acq: "2018-01-01",
+      transfer: "2024-06-01",
+      top: o.use === false ? {} : top,
+      residence: o.residence,
+      asset: o.moveOut ? { residenceInputMode: "interval", residencePeriods: [{ moveInDate: "2018-01-01", moveOutDate: o.moveOut }] } : {},
+    });
+
+  it("[NH-19] 구간 나눠 세기 — 앞 12개월 + 뒤 6개월, 기간 밖 구간은 그대로", () => {
+    const span = { startDate: "2019-01-01", endDate: "2020-01-01" };
+    expect(residenceMonthsOutside("2018-01-01", "2020-06-30", span)).toBe(18);
+    expect(residenceMonthsOutside("2018-01-01", "2018-12-31", span)).toBe(12);
+    expect(residenceMonthsOutside("2020-01-01", "2020-06-30", span)).toBe(6);
+    expect(residenceMonthsOutside("2019-03-01", "2019-09-30", span)).toBe(0);
+  });
+
+  it("[NH-20] 구간 입력 — 점포 기간의 거주를 빼면 2년 미만이라 과세 / 점포 기간 입력이 없으면 비과세", async () => {
+    expect((await run({ moveOut: "2020-07-01" })).isExempt).toBe(false);
+    expect((await run({ moveOut: "2020-07-01", use: false })).isExempt).toBe(true);
+    // 점포 앞 12 + 뒤 12 = 24개월 — 비과세
+    expect((await run({ moveOut: "2020-12-31" })).isExempt).toBe(true);
+  }, 60_000);
+
+  it("[NH-21] 직접 입력 — 주택으로 사용한 기간(65개월)을 넘으면 ⑧ 차단, 이내면 통과", async () => {
+    expect((await run({ residence: "66" })).validationErrors.some((e) => e.includes("주택으로 사용한 기간 65개월"))).toBe(true);
+    expect((await run({ residence: "65" })).validationErrors).toEqual([]);
+  }, 60_000);
+
+  it("[NH-22] ⑫ leaf — 같은 상한을 넘으면 residence 위반", () => {
+    const p = { startDate: "2019-01-01", endDate: "2020-01-01", acquisitionDate: "2018-01-01", transferDate: "2024-06-01", hasNonHousingToHousingConversion: false };
+    expect(nonHousingUseRuleIssues({ ...p, residenceMonths: 66 }).map((i) => i.field)).toEqual(["residence"]);
+    expect(nonHousingUseRuleIssues({ ...p, residenceMonths: 65 })).toEqual([]);
+  });
 });
