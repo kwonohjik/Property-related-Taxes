@@ -116,7 +116,16 @@ export function NomineeAggregationBasisCard({ result }: { result: GiftTaxResult 
                 <p>공제 대상 산출세액 = 회차마다 (그 회차 산출세액 − 그 회차 납부세액공제)의 합계</p>
                 {credit.roundNetTaxes.map((r) => (
                   <p key={r.giftDate}>
-                    {r.giftDate}: <Amt v={r.computedTax} /> − <Amt v={r.priorTaxCredit} />
+                    {r.giftDate}: {r.share && "("}
+                    <Amt v={r.computedTax} /> − <Amt v={r.priorTaxCredit} />
+                    {r.share && ")"}
+                    {r.share && (
+                      <>
+                        {" "}
+                        × <Frac top={<>생존분 <Amt v={r.share.living} /></>} bottom={<>합산 <Amt v={r.share.total} /></>} /> ={" "}
+                        <Amt v={r.share.netTax} />
+                      </>
+                    )}
                   </p>
                 ))}
                 <p>

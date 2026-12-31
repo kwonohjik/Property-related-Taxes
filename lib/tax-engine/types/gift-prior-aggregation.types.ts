@@ -10,6 +10,8 @@ export interface RoundNetTax {
   giftDate: string;
   computedTax: number;
   priorTaxCredit: number;
+  /** 그 날 회차에 이번 증여일 전 사망한 증여자의 같은 날 증여가 있다 — 순세액은 netTax(생존분 가액 / 합산 가액) */
+  share?: { living: number; total: number; netTax: number };
 }
 
 /**
@@ -94,6 +96,8 @@ export interface PriorAggregationResult {
     dropped: { netTax: number; taxBase: number };
     creditRounds?: RoundNetTax[];
   };
+  /** 따로 과세된 회차 중 같은 날 사망 증여자 행이 §71 감면 농지인 증여일 — ⑧·⑫ 차단 */
+  separateRoundDeceasedFarmlandDates?: string[];
   /** 따로 과세된 회차 중 「그 회차 납부세액공제」 칸을 여는 증여일(⑦ > 0) */
   separateRoundCreditDates?: string[];
   /** 위 칸이 비었거나 같은 날 행끼리 다르거나 ⑦보다 크다 — ⑧·⑫ 차단 */

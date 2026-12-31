@@ -5,6 +5,14 @@
  * 전부 원시 필드만 사용(외부 타입 의존 없음). barrel이 100% re-export → 기존 import 경로 무변경.
  */
 
+/** 회차 하나의 ⑦ − 그 회차 납부세액공제. share = 같은 날 사망 증여자분이 있어 생존분 가액 비율만 반영(`RoundNetTax`와 같은 모양) */
+export interface RoundNetTaxRow {
+  giftDate: string;
+  computedTax: number;
+  priorTaxCredit: number;
+  share?: { living: number; total: number; netTax: number };
+}
+
 // ============================================================
 // 증여자 관계 (§47② 동일인 그룹화 + §57 적용 판정)
 // ============================================================
@@ -103,7 +111,7 @@ export interface PriorGiftCreditDetail {
    * 사망 안분 회차가 §47② 1천만원 미달로 합산하지 않은 앞 회차 — ⑭ = proratedTax(가장 최근 회차 ⑦의 안분액) +
    * Σ rounds(⑦ − 그 회차 납부세액공제). 있으면 roundNetTaxes는 싣지 않는다.
    */
-  deceasedSeparate?: { proratedTax: number; rounds: { giftDate: string; computedTax: number; priorTaxCredit: number }[] };
+  deceasedSeparate?: { proratedTax: number; rounds: RoundNetTaxRow[] };
   /**
    * 2001.1.1. 전 증여분 — 구 §58② 재산가액 비율 한도의 분자·분모 echo(그때 ⑮ = ⑦ × priorAddedValue / aggregatedValue).
    * 그 밖의 시기는 undefined(⑮ = ⑦ × ⑤_prior / ⑤).
@@ -118,7 +126,7 @@ export interface PriorGiftCreditDetail {
    * 겹쳐 쌓이지 않는 합산(R-6 nested) — ⑭ = Σ(합산 회차 ⑦ − 그 회차 납부세액공제)(재산세과-602)의 회차별 내역(증여일 오름차순).
    * 해당 없으면 undefined(gift-prior-aggregation.ts `nestedChainRoundNetTaxes`).
    */
-  roundNetTaxes?: { giftDate: string; computedTax: number; priorTaxCredit: number }[];
+  roundNetTaxes?: RoundNetTaxRow[];
   /** roundNetTaxes를 실은 이유가 「가장 최근 회차가 §47② 1천만원 미달로 앞 회차를 합산하지 않음」 — 카드 문구 구분용 */
   roundNetTaxesBelowThreshold?: true;
 }

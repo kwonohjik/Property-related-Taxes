@@ -11,6 +11,7 @@ import { isAggregationDonor } from "@/lib/tax-engine/gift-prior-aggregation";
 import { needsSameDonorAnswer } from "@/lib/tax-engine/gift-prior-aggregation";
 import { aggregatePriorGiftsForGift } from "@/lib/tax-engine/gift-prior-aggregation";
 import { roundTaxableValueProblem } from "@/lib/tax-engine/gift-prior-round-rules";
+import { sameDateDeceasedPriors } from "@/lib/tax-engine/gift-prior-round-rules";
 import { priorRowsForCurrentRound } from "@/lib/tax-engine/gift-prior-round-rules";
 import { droppedRoundTaxableValueCheck } from "@/lib/calc/gift-dropped-round-taxable-value";
 import { giftPriorSameDateIssue } from "@/lib/calc/gift-prior-same-date-rule";
@@ -607,7 +608,7 @@ function dropoutCreditPremiseIssue(
  *   - 가장 최근 합산 회차가 만료라 대신 쓰는 앞 회차(만료 안 된 가장 최근 회차)의 ⑦에 이번 합산 밖 회차(합산기간이 지난 drop-out·
  *     금번 전 사망 증여자)가 들어 있음: 그 몫을 따로 정할 근거가 없다(자동 안분 금지 — 엔진 `timeBarredSubstituteNeedsMarginal`).
  *     합산 회차가 모두 만료면 공제할 ⑦이 없어(0) 막지 않는다.
- *   - 같은 증여일 합산 행끼리 만료 표시가 다름: 한 신고서·결정에 함께 든 회차라 일부만 만료일 수 없다
+ *   - 같은 증여일 행(합산 행과, 사망해 합산에서 빠지는 증여자의 행)끼리 만료 표시가 다름: 한 신고서·결정에 함께 든 회차라 일부만 만료일 수 없다
  *     (국기법 §26의2④3호 거짓·누락 부분만 15년인 경우는 행을 나눠 표시할 수 없어 계산하지 않는다).
  */
 export function giftPriorTimeBarredIssue(
@@ -624,10 +625,14 @@ export function giftPriorTimeBarredIssue(
     flags.add(g.giftTaxTimeBarred === true);
     byDate.set(g.giftDate, flags);
   }
+  // 같은 날 사망해 합산에서 빠지는 증여자의 행도 그 회차 신고·결정에 함께 들어 있다
+  for (const [date, flags] of byDate) {
+    for (const g of sameDateDeceasedPriors(priorGifts, date, giftDate, donor)) flags.add(g.giftTaxTimeBarred === true);
+  }
   const mixedDate = [...byDate.entries()].find(([, flags]) => flags.size > 1)?.[0];
   if (mixedDate) {
     return (
-      `같은 증여일(${mixedDate})에 합산되는 사전증여 행끼리 「증여세 부과제척기간 만료」 표시가 다릅니다. ` +
+      `같은 증여일(${mixedDate})의 사전증여 행끼리 「증여세 부과제척기간 만료」 표시가 다릅니다(사망해 합산에서 빠지는 증여자의 행 포함). ` +
       `같은 날 증여는 한 신고·결정에 함께 들어가므로 모두 같게 표시하세요. (${GIFT.PRIOR_TAX_CREDIT_PROVISO})`
     );
   }

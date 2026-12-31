@@ -26,10 +26,29 @@ import type {
 } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import { Frac } from "@/components/calc/results/shared/FormulaParts";
+import type { RoundNetTaxRow } from "@/lib/tax-engine/types/inheritance-gift-form-detail.types";
 
 // ============================================================
 // 금액 인라인 표시 — 라벨(한국어) + 값
 // ============================================================
+
+/** 회차 순세액 한 항 — 같은 날 사망 증여자분이 있으면 (산출세액 − 납부세액공제) × 생존분/합산 */
+function RoundNetTerm({ round }: { round: RoundNetTaxRow }) {
+  const { computedTax, priorTaxCredit, share } = round;
+  if (!share) {
+    return (
+      <>
+        <Amt val={computedTax} /> − <Amt val={priorTaxCredit} />
+      </>
+    );
+  }
+  return (
+    <span data-testid="gift-credit-round-living-share" className="flex flex-wrap items-baseline gap-x-1">
+      (<Amt val={computedTax} /> − <Amt val={priorTaxCredit} />) ×{" "}
+      <Frac top={<>생존분 <Amt val={share.living} /></>} bottom={<>합산 <Amt val={share.total} /></>} /> = <Amt val={share.netTax} />
+    </span>
+  );
+}
 
 function Amt({ val }: { val: number }) {
   return <span className="font-mono tabular-nums">{val.toLocaleString("ko-KR")}</span>;
@@ -83,7 +102,7 @@ function buildSection28Formula(
           <div>종전 증여재산 산출세액 = {roundNetTaxesBelowThreshold ? "회차마다" : "합산 회차마다"} (그 회차 산출세액 − 그 회차 납부세액공제)의 합계</div>
           {roundNetTaxes.map((r) => (
             <div key={r.giftDate} className="flex flex-wrap items-baseline gap-x-1">
-              {r.giftDate}: <Amt val={r.computedTax} /> − <Amt val={r.priorTaxCredit} />
+              {r.giftDate}: <RoundNetTerm round={r} />
             </div>
           ))}
           <div className="flex flex-wrap items-baseline gap-x-1">
@@ -128,7 +147,7 @@ function buildSection28Formula(
                   <div data-testid="gift-credit-deceased-separate">
                     {deceasedSeparate.rounds.map((r) => (
                       <div key={r.giftDate} className="flex flex-wrap items-baseline gap-x-1">
-                        + {r.giftDate}: <Amt val={r.computedTax} /> − <Amt val={r.priorTaxCredit} />
+                        + {r.giftDate}: <RoundNetTerm round={r} />
                       </div>
                     ))}
                     <div className="flex flex-wrap items-baseline gap-x-1">

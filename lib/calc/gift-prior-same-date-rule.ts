@@ -61,10 +61,10 @@ export function giftPriorSameDateValueIssue(
   priorGifts: readonly PriorGift[],
   agg: PriorAggregationResult,
 ): string | undefined {
-  // 가장 최근 회차의 같은 날 사망 증여자 행도 그 날 ⑦ 안분에 들어가므로 같은 합계 값이어야 한다
-  const latest = agg.matchedPriorGifts[0];
-  const deceased = latest ? sameDateDeceasedPriors(priorGifts, latest.giftDate, giftDate, donor) : [];
-  const date = mismatchedDate([...rowsReadByCalc(agg, priorGifts, giftDate, donor), ...deceased]);
+  // 계산에 읽는 날의 같은 날 사망 증여자 행도 그 날 ⑦ 안분에 들어가므로 같은 합계 값이어야 한다
+  const read = rowsReadByCalc(agg, priorGifts, giftDate, donor);
+  const deceased = [...new Set(read.map((r) => r.giftDate))].flatMap((d) => sameDateDeceasedPriors(priorGifts, d, giftDate, donor));
+  const date = mismatchedDate([...read, ...deceased]);
   if (date === undefined) return undefined;
   return (
     `같은 증여일(${date})의 사전증여 행이 여럿인데 과세표준 ⑤·산출세액 ⑦이 서로 다릅니다. 모든 행에 그 날 신고서·결정 내역의 ` +
@@ -113,6 +113,16 @@ function sameDateDeceasedIssue(
   );
 }
 
+/** 따로 과세된 회차의 같은 날 사망 증여자 행이 §71 감면 농지 — 생존분 가액 비율을 적용할 금액을 정할 근거가 없다 */
+function separateDeceasedFarmlandIssue(agg: PriorAggregationResult): string | undefined {
+  const date = agg.separateRoundDeceasedFarmlandDates?.[0];
+  if (date === undefined) return undefined;
+  return (
+    `따로 과세된 앞 회차(${date})에 이번 증여일 전에 사망한 증여자의 같은 날 증여가 있고 그 증여가 감면받은 농지라, ` +
+    `공제할 산출세액을 정할 수 없습니다. 이 조합은 계산을 지원하지 않습니다. (${GIFT.PRIOR_TAX_CREDIT} 납부세액공제)`
+  );
+}
+
 /** ⑧·⑫ — 같은 날 행 차단 문구(첫 위반). `agg` = 같은 인자의 `aggregatePriorGiftsForGift` */
 export function giftPriorSameDateIssue(
   giftDate: string,
@@ -124,7 +134,8 @@ export function giftPriorSameDateIssue(
   return (
     giftPriorSameDateValueIssue(giftDate, donor, priorGifts, agg) ??
     (getDonorGroup(donor) === "B" && !isSubstituteGift ? sameDateSurchargeIssue(agg) : undefined) ??
-    sameDateDeceasedIssue(agg, priorGifts, giftDate, donor)
+    sameDateDeceasedIssue(agg, priorGifts, giftDate, donor) ??
+    separateDeceasedFarmlandIssue(agg)
   );
 }
 
