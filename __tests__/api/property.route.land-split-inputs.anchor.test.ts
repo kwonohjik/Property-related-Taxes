@@ -153,7 +153,7 @@ describe("④ 변환 — 요구된 칸만 싣는다", () => {
 });
 
 describe("⑧↔⑫ parity 격자 — 합산 칸 요구 판정이 같다(UI 통과 ↔ 200 · UI 차단 ↔ 400 + 같은 문구)", () => {
-  const year = new Date().getFullYear();
+  const year = new Date().getUTCFullYear(); // 엔진 기본 과세연도는 UTC 달력
   const SCENARIOS: Array<{ name: string; form: Partial<FormState> }> = [
     { name: "직접 종합합산", form: { landTaxType: "comprehensive_aggregate", publishedPrice: "300,000,000" } },
     { name: "전량 별도합산", form: { saZoningDistrict: "commercial", saLandArea: "300", saBuildingFloorArea: "100", saBuildingPermit: "yes", publishedPrice: "300,000,000" } },
