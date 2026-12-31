@@ -183,3 +183,28 @@ describe("별지 6호의2 — 섹션 PDF 버튼", () => {
     expect(link.children({ loading: false, error: null, url: "blob:x" })).toBe("📄 별지(부표3·5호·1호) PDF");
   });
 });
+
+describe("별지 6호의2 앞쪽 하단 — 제출서류·행정정보 공동이용 동의서·신청인 서명", () => {
+  const WANTED = [
+    "1. 피상속인과 동거주택 상속인이 10년 이상 함께 동거한 사실을 알 수 있는 서류",
+    "1. 건물 등기사항증명서",
+    "2. 주민등록표등본",
+    "수수료 없음",
+    "행정정보 공동이용 동의서",
+    "「전자정부법」 제36조제1항",
+    "담당 공무원 확인사항 제2호",
+    "신청인 (서명 또는 인)",
+    "동의하지 아니하는 경우에는 신청인이 직접 관련 서류를 제출하여야 합니다.",
+  ];
+
+  it("T10 화면과 PDF에 모두 있다", () => {
+    const r = run();
+    const pdf = texts(pages(r)).join("|");
+    render(<Besshi6_2FormTable data={r.data!} />);
+    const onScreen = screen.getByTestId("b6-2-foot").textContent ?? "";
+    for (const s of WANTED) {
+      expect(onScreen, s).toContain(s);
+      expect(pdf, s).toContain(s);
+    }
+  });
+});
