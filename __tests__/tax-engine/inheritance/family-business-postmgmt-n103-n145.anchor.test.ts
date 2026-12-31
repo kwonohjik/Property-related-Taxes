@@ -242,17 +242,18 @@ describe("N-142 — 조세포탈·회계부정 형 확정 (§18의2⑧2호)", ()
     expect(r.perViolationDetail[1].note).toContain("앞 사건의 산입액을 뺀 나머지");
   });
 
-  it("2020~2022 상속 · 2020 이후 행위 → 계산 + 확인 필요", () => {
+  it("2020~2022 상속 · 2020 이후 행위 → 현행 §18의2⑧로 계산 (법률 제19195호 부칙 §7②)", () => {
     const r = calc([fraud("2020-06-01", "2024-06-01")], {
       deathDate: "2021-03-10",
       filingDeadline: "2021-09-30",
       pre2023AssessmentStatus: "none",
     });
     expect(pairs(r)).toEqual([[5_000_000_000, 414_041_095]]);
-    expect(r.confirmationNeeded?.join(" ")).toContain("종전 §18⑨");
+    expect(r.confirmationNeeded?.join(" ")).not.toContain("§18⑨");
+    expect(r.perViolationDetail[0].note).toBeUndefined();
   });
 
-  it("2020~2022 상속 · 5년 초과 7년 안의 행위 → 0 + 확인 필요", () => {
+  it("2020~2022 상속 · 5년 초과 7년 안의 행위 → 0 + 행에 부칙 근거 (종전 7년을 묻지 않는다)", () => {
     const r = calc([fraud("2027-03-11", "2028-06-01")], {
       deathDate: "2021-03-10",
       filingDeadline: "2021-09-30",
@@ -260,7 +261,23 @@ describe("N-142 — 조세포탈·회계부정 형 확정 (§18의2⑧2호)", ()
     });
     expect(r.perViolationDetail[0].exemptionReason).toBe("fraud_act_outside_window");
     expect(r.totalRecapture).toBe(0);
-    expect(r.confirmationNeeded?.join(" ")).toContain("종전 §18⑨");
+    expect(r.confirmationNeeded?.join(" ") ?? "").not.toContain("§18⑨");
+    expect(r.perViolationDetail[0].note).toContain("부칙 제7조②");
+  });
+
+  it("부칙 근거는 5년과 7년의 결과가 갈리는 행에만 — 경계", () => {
+    const pre2023 = (actDate: string) =>
+      calc([fraud(actDate, "2029-06-01")], {
+        deathDate: "2021-03-10",
+        filingDeadline: "2021-09-30",
+        pre2023AssessmentStatus: "none",
+      }).perViolationDetail[0].note;
+    expect(pre2023("2026-03-10")).toBeUndefined(); // 5년 당일 — 추징
+    expect(pre2023("2026-03-11")).toContain("부칙 제7조②");
+    expect(pre2023("2028-03-10")).toContain("부칙 제7조②"); // 7년 당일
+    expect(pre2023("2028-03-11")).toBeUndefined(); // 종전 7년으로도 밖
+    // 2023.1.1. 이후 상속에는 종전 규정 이야기가 없다
+    expect(calc([fraud("2029-03-11", "2030-06-01")]).perViolationDetail[0].note).toBeUndefined();
   });
 
   it("행위 기간 경계 — 상속개시일+5년 당일 포함, 다음날 제외", () => {

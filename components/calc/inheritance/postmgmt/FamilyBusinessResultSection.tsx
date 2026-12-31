@@ -146,8 +146,8 @@ export function FamilyBusinessResultSection({
               <tr className="text-muted-foreground text-left">
                 <th className="py-1">위반일</th>
                 <th>유형</th>
-                <th className="text-right">추징</th>
-                <th className="text-right">이자</th>
+                <th className="whitespace-nowrap text-right">추징</th>
+                <th className="whitespace-nowrap text-right">이자</th>
                 <th>신고·납부 기한 (§⑨)</th>
                 <th>면제</th>
               </tr>
@@ -155,7 +155,7 @@ export function FamilyBusinessResultSection({
             <tbody>
               {result.perViolationDetail.map((d, i) => (
                 <tr key={i} className="border-t border-border/50">
-                  <td className="py-1">{d.event.date}</td>
+                  <td className="whitespace-nowrap py-1">{d.event.date}</td>
                   <td>
                     {violationTypeLabel(d.event.type)}
                     {d.event.businessKey !== undefined && <span className="block">{familyBusinessUnitLabel(d.event.businessKey)}</span>}
@@ -165,7 +165,7 @@ export function FamilyBusinessResultSection({
                   <td className="font-mono tabular-nums" data-testid={`fb-postmgmt-deadline-${i}`}>
                     {d.exempted || result.noDeductionBenefit || !d.event.date ? "—" : familyBusinessAmendmentDeadline(d.event.date)}
                   </td>
-                  <td>
+                  <td className="break-keep">
                     {d.exempted
                       ? exemptionText(d.exemptionReason)
                       : result.noDeductionBenefit
