@@ -100,6 +100,7 @@ function judgmentResidence(form: OneHouseJudgmentFormData) {
     form.transferDate,
     form.residencePeriodMonths,
     judgmentUsageConversionStart(form),
+    buildNonHousingUsePayload(form).nonHousingUsePeriod,
   );
 }
 

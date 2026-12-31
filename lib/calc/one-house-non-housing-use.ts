@@ -5,6 +5,7 @@
  * 형제 축 `one-house-non-resident.ts`(비거주 기간)와 같은 구조다 — 비과세 보유기간에서 그 기간을 뺀다.
  */
 import { judgmentSaleIsHousing, type OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import { deriveResidencePeriodMonths } from "@/lib/stores/calc-wizard-asset-residence";
 import { judgmentNonResidentPeriodVisible } from "./one-house-non-resident";
 import { judgmentUsageConversionStart } from "./one-house-judgment-section-scope";
 import { nonHousingUseRuleIssues, sameHouseholdHoldingStartOf, type NonHousingUseRuleIssue } from "./non-housing-use-rules";
@@ -61,7 +62,9 @@ export function nonHousingUseFieldIssues(form: OneHouseJudgmentFormData): Issue[
   if (!start) issues.push({ field: "nonHousingUseStartDate", severity: "error", message: "주택 외 용도로 바꾼 날을 입력하세요." });
   if (!end) issues.push({ field: "nonHousingUseEndDate", severity: "error", message: "다시 주택으로 바꾼 날(주거용 사용 개시일)을 입력하세요." });
   if (!start || !end) return issues;
-  const fieldOf = (f: NonHousingUseRuleIssue["field"]) => (f === "startDate" ? "nonHousingUseStartDate" : f === "endDate" ? "nonHousingUseEndDate" : "nonHousingUse");
+  const fieldOf = (f: NonHousingUseRuleIssue["field"]) =>
+    ({ startDate: "nonHousingUseStartDate", endDate: "nonHousingUseEndDate", residence: "residencePeriodMonthsAsset", both: "nonHousingUse" })[f];
+  const primary = form.assets?.[0];
   const householdStartDate = judgmentHouseholdHoldingStart(form);
   for (const i of nonHousingUseRuleIssues({
     householdStartDate,
@@ -70,6 +73,11 @@ export function nonHousingUseFieldIssues(form: OneHouseJudgmentFormData): Issue[
     acquisitionDate: form.assets?.[0]?.acquisitionDate ?? "",
     transferDate: form.transferDate,
     hasNonHousingToHousingConversion: judgmentUsageConversionStart(form as OneHouseJudgmentFormData) !== undefined,
+    // 구간 입력은 ④가 점포 기간을 빼고 센다 — 상한 검사는 날짜가 없는 직접 입력만.
+    residenceMonths:
+      primary?.residenceInputMode === "direct"
+        ? deriveResidencePeriodMonths(primary, form.transferDate, form.residencePeriodMonths)
+        : undefined,
   })) {
     issues.push({ field: fieldOf(i.field), severity: "error", message: i.message });
   }
@@ -89,7 +97,7 @@ export function nonHousingUseFieldIssues(form: OneHouseJudgmentFormData): Issue[
     issues.push({
       field: "nonHousingUse",
       severity: "warning",
-      message: "주택 외 용도 사용 기간은 이 판정에만 반영됩니다 — 양도세 계산기로 넘기면 취득일부터 센 보유기간으로 다시 계산되니 결과를 따로 확인하세요.",
+      message: "주택 외 용도 사용 기간은 이 판정에만 반영됩니다 — 양도세 계산기로 넘기면 취득일부터 센 보유·거주기간으로 다시 계산되니 결과를 따로 확인하세요.",
     });
   }
   return issues;
