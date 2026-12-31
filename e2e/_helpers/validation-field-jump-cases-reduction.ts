@@ -357,13 +357,17 @@ const RENTAL_97_2 = table("rental_97_2", hybrid("rental_97_2"), r972Ok, {}, [
   { name: "신축임대 2호 이상", prop: "hasNewRentalPlus2Units", message: /^§97의2 적용: 신축임대주택 1호 이상을 포함한 2호/, patch: { hasNewRentalPlus2Units: null } },
   { name: "건설/매입 유형", prop: "rental972Type", message: /^§97의2 적용: 건설임대\(1호\)\/매입임대\(2호\) 유형/, patch: { rental972Type: "" } },
 ]);
-// 수도권 소재 아파트 여부는 양도일이 2030~2031년일 때만 필수 — 표의 공통 양도일로는 나오지 않아 양도일만 바꾼다.
-{
-  const [c] = table("rental_97_2", hybrid("rental_97_2"), r972Ok, {}, [
-    { name: "수도권 소재 아파트 여부", prop: "isCapitalAreaApartment972", message: /^§97의2 적용: 수도권에 소재하는 아파트인지/ },
+// 수도권 소재 아파트 여부는 양도일이 2030~2031년일 때만 필수 — 표의 공통 양도일로는 나오지 않아 양도일만 바꾼다(§97 본문·단서도 같은 칸).
+for (const [type, base, label, out] of [
+  ["rental_97_main", rMainOk, "§97 본문", RENTAL_97_MAIN],
+  ["rental_97_proviso", rProvisoOk, "§97 단서", RENTAL_97_PROVISO],
+  ["rental_97_2", r972Ok, "§97의2", RENTAL_97_2],
+] as const) {
+  const [c] = table(type, hybrid(type), base, {}, [
+    { name: "수도권 소재 아파트 여부", prop: "isCapitalAreaApartment", message: new RegExp(`^${label} 적용: 수도권에 소재하는 아파트인지`) },
   ]);
-  const base = c.form;
-  RENTAL_97_2.push({ ...c, form: () => ({ ...base(), transferDate: "2030-07-03", filingDate: "2030-09-30" }) });
+  const form = c.form;
+  out.push({ ...c, form: () => ({ ...form(), transferDate: "2030-07-03", filingDate: "2030-09-30" }) });
 }
 
 // ── 개별 감면(자경농지 · 수용 · 개발제한구역 · 대토보상) ───────────────────────

@@ -464,14 +464,14 @@ export const TRANSFER_ADDITIONS: VerificationRule[] = [
     citation: "조특법 §97",
     // ② 「임대주택은 그 거주자의 소유주택으로 보지 아니한다」 — 비과세 주택 수 제외(`RENTAL_HOUSE_COUNT_EXCLUSION`)
     // MHS2612-MS-25 「대통령령으로 정하는 거주자가」 — 비거주자 3호 닫기(`surcharge-non-resident.ts`)의 거주자 요건 근거
-    keywords: ["국민주택", "5년 이상 임대", "양도소득세의 100분의 50에 상당하는 세액을 감면", "그 거주자의 소유주택으로 보지 아니한다", "대통령령으로 정하는 거주자가"],
+    keywords: ["국민주택", "5년 이상 임대", "양도소득세의 100분의 50에 상당하는 세액을 감면", "그 거주자의 소유주택으로 보지 아니한다", "대통령령으로 정하는 거주자가", "2031년 12월 31일까지(수도권에 소재하는 아파트를 양도하는 경우에는 2029년 12월 31일까지)"],
     keywordMode: "ALL",
   },
   {
     id: "SPECIAL.NEW_BUILD_RENTAL_EXEMPT",
     citation: "조특법 §97의2",
     // ② 「제97조제2항부터 제4항까지의 규정을 준용한다」 — 비과세 주택 수 제외(`RENTAL_HOUSE_COUNT_EXCLUSION`)
-    // 2027.1.1. 시행본은 양도기한(2031.12.31. · 수도권 아파트 2029.12.31.)을 신설했다 — 엔진 기한 게이트는 `transfer-reductions/rental-97-2-sunset.ts`.
+    // 2027.1.1. 시행본은 양도기한(2031.12.31. · 수도권 아파트 2029.12.31.)을 신설했다 — 엔진 기한 게이트는 `transfer-reductions/capital-apartment-sale-deadline.ts`.
     keywords: ["신축임대주택", "5년 이상 임대한 주택", "양도소득세를 면제", "제97조제2항부터 제4항까지의 규정을 준용한다", "대통령령으로 정하는 거주자가", "2031년 12월 31일까지(수도권에 소재하는 아파트를 양도하는 경우에는 2029년 12월 31일까지)"],
     keywordMode: "ALL",
   },
@@ -496,7 +496,7 @@ export const TRANSFER_ADDITIONS: VerificationRule[] = [
   {
     id: "SPECIAL.UNSOLD_HOUSE_1995",
     citation: "조특법 §98",
-    keywords: ["미분양 국민주택", "5년 이상 보유ㆍ임대", "100분의 20으로 한다", "거주자가 대통령령으로 정하는 미분양 국민주택"],
+    keywords: ["미분양 국민주택", "5년 이상 보유ㆍ임대", "100분의 20으로 한다", "거주자가 대통령령으로 정하는 미분양 국민주택", "2031년 12월 31일까지(수도권에 소재하는 아파트를 양도하는 경우에는 2029년 12월 31일까지)"],
     keywordMode: "ALL",
   },
   {
@@ -514,7 +514,7 @@ export const TRANSFER_ADDITIONS: VerificationRule[] = [
   {
     id: "SPECIAL.NONRESIDENT_HOUSE_2009",
     citation: "조특법 §98의4",
-    keywords: ["국내사업장이 없는 비거주자", "양도소득세의 100분의 10에 상당하는 세액을 감면"],
+    keywords: ["국내사업장이 없는 비거주자", "양도소득세의 100분의 10에 상당하는 세액을 감면", "2028년 12월 31일까지 양도함으로써 발생하는 소득"],
     keywordMode: "ALL",
   },
   {

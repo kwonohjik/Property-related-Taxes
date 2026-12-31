@@ -178,6 +178,7 @@ function buildInput(r: RentalReductionVariant, ctx: Rental97EngineContext): Rent
         isMultiUnitHousing: r.isMultiUnitHousing,
         isUnoccupiedAt1986: r.isUnoccupiedAt1986,
         isUnoccupiedAtAcquisition: r.isUnoccupiedAtAcquisition,
+        isCapitalAreaApartment: r.isCapitalAreaApartment,
       };
     case "rental_97_2":
       return {
@@ -189,7 +190,7 @@ function buildInput(r: RentalReductionVariant, ctx: Rental97EngineContext): Rent
         // D9-01 — §97의2①1호 나목. ⚠️ 명시 매핑이라 적지 않으면 조용히 사라진다.
         isMultiUnitHousing972: r.isMultiUnitHousing972,
         isUnoccupiedAt19990820: r.isUnoccupiedAt19990820,
-        isCapitalAreaApartment972: r.isCapitalAreaApartment972,
+        isCapitalAreaApartment: r.isCapitalAreaApartment,
       };
   }
 }

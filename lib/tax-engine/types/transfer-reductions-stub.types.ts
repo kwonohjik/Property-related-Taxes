@@ -59,6 +59,8 @@ interface Rental97UnitCountFields {
   isUnoccupiedAt1986?: boolean;
   /** D1-07 — §97① 단서 나목 「취득 당시 입주된 사실이 없는 주택만 해당」 */
   isUnoccupiedAtAcquisition?: boolean;
+  /** §97① 양도기한 — 수도권 소재 아파트 여부 */
+  isCapitalAreaApartment?: boolean;
 }
 
 export type TransferReductionStub =
@@ -83,7 +85,7 @@ export type TransferReductionStub =
       isMultiUnitHousing972?: boolean;
       isUnoccupiedAt19990820?: boolean;
       /** §97의2① 양도기한 — 수도권 소재 아파트 여부 */
-      isCapitalAreaApartment972?: boolean;
+      isCapitalAreaApartment?: boolean;
     } & Rental97CommonFields)
   | ({ type: "rental_97_3";
       /** D2-07 — §97의3① 「민간건설임대주택」 한정 (2023.1.1 이후 등록분) */
@@ -268,6 +270,8 @@ export type TransferReductionStub =
       isUnsoldConfirmed98?: boolean;
       isNotRentalHousing98?: boolean;
       isFirstBuyerNoOccupancy98?: boolean;
+      /** §98①③ 양도기한 — 수도권 소재 아파트 여부 */
+      isCapitalAreaApartment?: boolean;
       rentedFor5Years98?: boolean; }
   // §98의2 — P4 본격 구현 (2026-06-12): 특칙 전용 본 필드
   | { type: "unsold_98_2";

@@ -1,7 +1,7 @@
 /**
  * §97의2① 양도기한 — 폼 → 계산 → 결과 (2027.1.1. 시행: 2031.12.31., 수도권 소재 아파트 2029.12.31.)
  *
- * worktree 실행: E2E_PORT=3972 npx playwright test e2e/transfer-rental-97-2-sunset.spec.ts
+ * worktree 실행: E2E_PORT=3972 npx playwright test e2e/transfer-capital-apartment-sale-deadline.spec.ts
  */
 import { test, expect, type Page } from "@playwright/test";
 import { gotoTransferHoldingsStep, otherHouse } from "./_helpers/transfer-seed";
@@ -28,13 +28,13 @@ async function run(page: Page, answer: "yes" | "no") {
   });
   await page.getByRole("button", { name: "감면·공제" }).first().click();
   await expandReductionCategory(page, /장기임대주택/);
-  await page.locator(`input[name="isCapitalAreaApartment972"][value="${answer}"]`).check({ force: true });
+  await page.locator(`input[name="isCapitalAreaApartment_rental_97_2"][value="${answer}"]`).check({ force: true });
   await page.getByRole("button", { name: "가산세" }).first().click();
   const rp = page.waitForResponse((r) => r.url().includes("/api/calc/transfer") && r.request().method() === "POST", { timeout: 30_000 });
   await page.getByRole("button", { name: /계산하기/ }).click();
   const resp = await rp;
   expect(resp.ok(), `계산 API 비정상 응답 ${resp.status()}`).toBe(true);
-  expect(resp.request().postData()).toContain(`"isCapitalAreaApartment972":${answer === "yes"}`);
+  expect(resp.request().postData()).toContain(`"isCapitalAreaApartment":${answer === "yes"}`);
   const body = (await resp.json()) as { data: { result: { rental97TaxDetail: { isEligible: boolean } } } };
   return body.data.result.rental97TaxDetail;
 }

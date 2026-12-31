@@ -13,6 +13,7 @@
  *   중과 배제 × (5호 비열거 — 다주택 중과 정상 적용). 농특세 = 감면세액 × 20%. 위임령 없음.
  */
 
+import { unsold984TransferGateReasons } from "./unsold-98-period-gates";
 import { TRANSFER_REDUCTION_ARTICLE } from "../legal-codes/transfer";
 import { UNSOLD_98_DECREE } from "../legal-codes/transfer-house";
 import { unsold982PeriodGateReasons } from "./unsold-98-period-gates";
@@ -283,7 +284,7 @@ export interface Unsold984Input {
 
 export function evaluateUnsold984(input: Unsold984Input): UnsoldHybridResult {
   const legalBasis = TRANSFER_REDUCTION_ARTICLE.UNSOLD_98_4;
-  const reasons: UnsoldHybridIneligibleReason[] = [];
+  const reasons: UnsoldHybridIneligibleReason[] = [...unsold984TransferGateReasons(input.transferDate)];
 
   if (input.isNonResidentNoPe !== true) {
     reasons.push({

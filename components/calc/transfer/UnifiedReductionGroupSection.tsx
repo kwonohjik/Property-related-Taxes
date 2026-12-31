@@ -378,6 +378,7 @@ export function GroupCategorySection({
                     <Rental97MainInputForm
                       value={rentalForm}
                       onChange={(patch) => onUpdateRentalVariant("rental_97_main", patch as Partial<RentalReductionFormVariant>)}
+                      transferDate={transferDate}
                     />
                   )}
                   {/* §97 단서 입력 폼 */}
@@ -385,6 +386,7 @@ export function GroupCategorySection({
                     <Rental97MainInputForm
                       value={rentalForm}
                       onChange={(patch) => onUpdateRentalVariant("rental_97_proviso", patch as Partial<RentalReductionFormVariant>)}
+                      transferDate={transferDate}
                     />
                   )}
                   {/* §97의2 입력 폼 */}
@@ -473,7 +475,7 @@ export function GroupCategorySection({
                     (() => {
                       const form98 = reductions.find((r) => r.type === "unsold_98");
                       return form98 && form98.type === "unsold_98" ? (
-                        <Unsold98InputForm value={form98} onChange={onUpdate98} />
+                        <Unsold98InputForm value={form98} onChange={onUpdate98} transferDate={transferDate} />
                       ) : null;
                     })()}
                   {/* P4 (2026-06-12): §98의2 / §98의4 입력 폼 */}
