@@ -39,7 +39,7 @@ export function unsold98SeriesIssue(args: {
     typeof r.isCapitalAreaApartment !== "boolean" &&
     capitalApartmentAnswerRequired(toOptionalDate(form.transferDate || undefined))
   )
-    return fail(fieldError("reduction.unsold_98.isCapitalAreaApartment", "§98 적용: 수도권에 소재하는 아파트인지 선택하세요 (조특법 §98①·③ 양도기한)."));
+    return fail(fieldError(`reduction.${r.type}.isCapitalAreaApartment`, "§98 적용: 수도권에 소재하는 아파트인지 선택하세요 (조특법 §98①·③ 양도기한)."));
   if (r.type === "unsold_98_2" && !r.contractDate982)
     return fail(fieldError("reduction.unsold_98_2.contractDate982", "§98의2 적용: 최초 매매계약일을 입력하세요 (취득기간은 취득일 또는 매매계약 + 계약금 납부 중 하나로 판정합니다 — 자산의 매매계약일 칸은 읽지 않습니다)."));
   if (r.type === "unsold_98_4" && !r.contractDate984)
