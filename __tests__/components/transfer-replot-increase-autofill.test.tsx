@@ -69,7 +69,7 @@ describe("증환지 증가분 자동복사 + 면적 정합 (Phase A+B)", () => {
     // 면적: 증가분 = 432 − 400 = 32
     expect(parseFloat(patch.acquisitionArea)).toBeCloseTo(32, 4);
     expect(parseFloat(patch.transferArea)).toBeCloseTo(32, 4);
-    // 취득일 = 환지처분확정일(2007-04-26) 익일 (증가분은 환지익일 자동)
+    // 취득일 = 환지처분 공고일(2007-04-26) 익일 (증가분은 환지익일 자동)
     expect(patch.acquisitionDate).toBe("2007-04-27");
     // Live fallback 마커 — 당초분 양도시 기준시가 파생 대상
     expect(patch.isReplotIncrement).toBe(true);

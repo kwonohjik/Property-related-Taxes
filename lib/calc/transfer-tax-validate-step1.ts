@@ -462,10 +462,12 @@ export function collectStep1Issues(form: TransferFormData): ValidationIssue[] {
     else {
       // 칸이 실제 날짜(< 1985)인 상속·증여·옛 매매 저장값은 상한을 의제취득일부터 센다(구간 입력의 자르기와 같은 기준 — 계획서 pre-deemed-inherit-gift-residence Q-3)
       const cap = preDeemedResidenceCapStart(residenceStart.start, primary);
+      // 비주택 → 주택 용도변경이면 개시일부터가 상한이다(⑫ `residenceMonthsOverflowIssue`와 같은 기준 · 구간 입력은 ④가 개시일 전을 자른다).
+      const converted = isUsageConversionActive(primary) && (primary.residentialUseStartDate ?? "") > cap.start;
       const overflow = directResidenceMonthsOverflowError({
         months,
-        acquisitionDate: cap.start,
-        startKind: cap.deemed ? "acquisition" : residenceStartKind,
+        acquisitionDate: converted ? primary.residentialUseStartDate : cap.start,
+        startKind: converted ? "usage_conversion" : cap.deemed ? "acquisition" : residenceStartKind,
         transferDate: form.transferDate,
         field: "residencePeriodMonthsAsset",
         giftPriorHint: calcGiftPriorResidenceAsked(primary),
