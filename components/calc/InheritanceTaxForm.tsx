@@ -559,6 +559,7 @@ export function InheritanceTaxForm() {
           deathDate={form.deathDate}
           presumedItems={form.presumedItems}
           familyBusinessInput={form.familyBusiness}
+          farmingInput={form.farming}
           decedentName={form.decedentName}
           decedentResidentNumber={form.decedentResidentNumber}
           decedentAddress={form.decedentAddress}

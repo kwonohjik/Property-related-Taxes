@@ -19,6 +19,7 @@
 
 import type { Besshi6_2Data } from "@/lib/calc/cohabit-besshi-data";
 import { PAPER_FOOTER, HANDWRITE_NOTE } from "./deduction-besshi-constants";
+import { B6_2 } from "./deduction-besshi-constants";
 import { FormPaperScroll } from "../shared/FormPaperScroll";
 import { Besshi6_2Section1 } from "./Besshi6_2Section1";
 import { Besshi6_2Section2 } from "./Besshi6_2Section2";
@@ -33,13 +34,11 @@ export function Besshi6_2FormTable({ data }: { data: Besshi6_2Data }) {
       <FormPaperScroll>
         {/* 서식 머리글 */}
         <div className="flex items-start justify-between mb-1">
-          <p className="text-micro text-gray-600">
-            [별지 제6호의2서식] &lt;개정 2020. 3. 13.&gt;
-          </p>
+          <p className="text-micro text-gray-600">{B6_2.subtitle}</p>
           <p className="text-micro text-gray-500">(앞쪽)</p>
         </div>
         <h3 className="my-1 text-left text-base font-bold sm:text-center print:text-center">
-          동거주택상속공제신고서
+          {B6_2.title}
         </h3>
         <p className="mb-2 text-micro text-gray-500">
           ※ 뒤쪽의 작성방법을 읽고 작성하시기 바랍니다.

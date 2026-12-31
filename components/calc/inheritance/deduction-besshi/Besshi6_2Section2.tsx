@@ -24,7 +24,9 @@
 
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import type { Besshi6_2Data } from "@/lib/calc/cohabit-besshi-data";
+import { besshi6_2ShareText } from "@/lib/calc/cohabit-besshi-data";
 import { B6_2_EXCEPTION_TYPES } from "./deduction-besshi-constants";
+import { B6_2 } from "./deduction-besshi-constants";
 
 const H =
   "border border-black p-1 bg-gray-100 text-micro font-medium text-center align-middle";
@@ -43,13 +45,9 @@ interface Props {
   data: Besshi6_2Data;
 }
 
-/** 지분 — 분수 표기가 있으면 그대로, 직접 입력 모드(동거 선언 1인 = 전부)는 % */
-const shareText = (label: string | undefined, share: number | undefined) =>
-  label ?? (share != null ? `${(share * 100).toFixed(0)}%` : "");
-
 export function Besshi6_2Section2({ data }: Props) {
-  // 공식 서식 4행 패딩 (현행 max(heirRows,3) → max(heirRows,4)로 통일)
-  const minRows = Math.max(data.heirRows.length, 4);
+  // 공식 서식 4행 패딩
+  const minRows = Math.max(data.heirRows.length, B6_2.minHeirRows);
   const padCount = Math.max(0, minRows - data.heirRows.length);
 
   return (
@@ -248,7 +246,7 @@ export function Besshi6_2Section2({ data }: Props) {
               </td>
               {/* ⑤지분: col7-8=span2 */}
               <td className={A} colSpan={2}>
-                {shareText(row.cohabitShareLabel, row.cohabitShare)}
+                {besshi6_2ShareText(row.cohabitShareLabel, row.cohabitShare)}
               </td>
               {/* ⑥10년이상동거: col9-10=span2 */}
               <td className={V + " text-center"} colSpan={2}>
@@ -264,7 +262,7 @@ export function Besshi6_2Section2({ data }: Props) {
               </td>
               {/* ⑧충족지분: col18-19=span2 */}
               <td className={A} colSpan={2}>
-                {shareText(row.qualifiedShareLabel, row.qualifiedShare)}
+                {besshi6_2ShareText(row.qualifiedShareLabel, row.qualifiedShare)}
               </td>
             </tr>
           ))}
@@ -291,7 +289,7 @@ export function Besshi6_2Section2({ data }: Props) {
               ⑨ 계
             </td>
             <td className={A} colSpan={2}>
-              {shareText(data.totalQualifiedShareLabel, data.totalQualifiedShare)}
+              {besshi6_2ShareText(data.totalQualifiedShareLabel, data.totalQualifiedShare)}
             </td>
           </tr>
         </tbody>

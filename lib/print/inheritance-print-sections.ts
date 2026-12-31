@@ -39,6 +39,7 @@ export type PrintSectionId =
   | "besshi-buppyo-1"
   | "besshi-buppyo-2"
   | "deduction-besshi"
+  | "besshi-6-casualty"
   | "besshi-1-buppyo-1"
   | "besshi-1-buppyo-2"
   | "besshi-buppyo-3-2"
@@ -80,9 +81,10 @@ export const INHERITANCE_PRINT_SECTIONS: PrintSectionGroup[] = [
       { id: "besshi-buppyo-2", label: "별지 제9호서식 부표2 (상속인별)", channel: SCREEN_PDF },
       {
         id: "deduction-besshi",
-        label: "부표3·별지5호·별지1호·별지6호의2 (채무·공과·장례·영농·가업·동거주택, 별지6호의2는 PDF 제외)",
+        label: "부표3·별지5호·별지1호·별지2호·별지6호의2 (채무·공과·장례·영농·가업·동거주택)",
         channel: SCREEN_PDF,
       },
+      { id: "besshi-6-casualty", label: "별지 제6호서식 (재해손실 공제신고서)", channel: SCREEN_PDF },
       { id: "besshi-1-buppyo-1", label: "별지 제1호서식 부표1 (가업상속재산명세서)", channel: SCREEN_PDF },
       { id: "besshi-1-buppyo-2", label: "별지 제1호서식 부표2 (가업용 자산 명세)", channel: SCREEN_PDF },
       { id: "besshi-buppyo-3-2", label: "별지 제9호서식 부표3의2 (배우자 상속공제)", channel: SCREEN_PDF },
