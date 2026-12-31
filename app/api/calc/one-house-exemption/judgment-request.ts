@@ -11,6 +11,7 @@ import type { z } from "zod";
 import { preloadTaxRates, loadFallbackTransferRates, type TaxRatesMap } from "@/lib/db/tax-rates";
 import { TaxCalculationError, TaxErrorCode } from "@/lib/tax-engine/tax-errors";
 import { isRelatedPartyPriceRequested } from "@/lib/calc/related-party-price-scope";
+import { isBuyerPaidTaxRequested } from "@/lib/calc/buyer-paid-tax-scope";
 import { toDate, toOptionalDate } from "@/lib/api/date-coerce";
 import { checkRateLimit, getClientIp, shouldBypassRateLimit } from "@/lib/api/rate-limit";
 import type { PropertySchemaInput } from "@/lib/api/transfer-tax-schema";
@@ -149,6 +150,12 @@ export function buildJudgmentEngineInput(data: PropertySchemaInput): {
   if (isRelatedPartyPriceRequested(data as unknown as Record<string, unknown>)) {
     throw new TaxCalculationError(TaxErrorCode.INVALID_INPUT, "판정 메뉴는 특수관계인 가격 조정(소득세법 §96③·시행령 §163⑩)을 받지 않습니다", {
       path: "rpSaleCounterparty",
+    });
+  }
+  // 매수자 부담 양도소득세 합산도 계산기 route만 한다 — 무시하면 매매대금으로 12억을 판정한다.
+  if (isBuyerPaidTaxRequested(data as unknown as Record<string, unknown>)) {
+    throw new TaxCalculationError(TaxErrorCode.INVALID_INPUT, "판정 메뉴는 매수자 부담 양도소득세 합산을 받지 않습니다 — 합산한 금액을 예상 양도가액에 입력하세요", {
+      path: "buyerPaysTransferTax",
     });
   }
   const transferDate = toDate(data.transferDate, "transferDate");

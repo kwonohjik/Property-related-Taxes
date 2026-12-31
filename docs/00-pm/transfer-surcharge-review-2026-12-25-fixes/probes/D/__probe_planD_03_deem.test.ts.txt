@@ -1,0 +1,43 @@
+import { it, vi, beforeEach } from "vitest";
+const inj = vi.hoisted(() => ({ v: undefined as unknown, seen: [] as unknown[] }));
+vi.mock("@/lib/db/tax-rates", async (o) => ({ ...(await o<typeof import("@/lib/db/tax-rates")>()), preloadTaxRates: vi.fn() }));
+vi.mock("@/lib/tax-engine/one-house/merge-deeming", async (o) => {
+  const a = await o<typeof import("@/lib/tax-engine/one-house/merge-deeming")>();
+  return { ...a, resolveDeemedOneHouseBy155: (...x: unknown[]) => { const i = x[0] as Record<string, unknown>; const p = inj.v && i.rightThreeYearException === undefined ? { ...i, rightThreeYearException: inj.v } : i; return (a.resolveDeemedOneHouseBy155 as (...y: unknown[]) => unknown)(p, ...x.slice(1)); } };
+});
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { MIX, HOUSE, LAND, mk, issues, run, sum, line, logger, other, type J } from "./__probe_planD_lib";
+beforeEach(() => { inj.v = undefined; vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+const log = logger("03_deem");
+const go = async (nm: string, f: J, wl = 0, extra = "") => { const x = await run(f); const s = sum(x); log(`[${nm}] ⑧=${JSON.stringify(issues(f))}\n   ${line(s, wl)}${extra}`); return x; };
+const EX = { rightThreeYearExceptionKind: "new_house", rightNewHouseCompletionDate: "2025-09-15", rightMovedInWithin3Years: true, rightResidedOneYearOrMore: true };
+const SUCC = [other("n1", { acquisitionOrigin: "successor_right", rightAcquisitionDate: "2022-03-15", acquisitionDate: "2025-09-15" })];
+it("SR-04", async () => {
+  log("== SR-04 (강남 2015-03-15 5억 · 거주 60 · 2026-06-15 양도 · 승계입주권 2022-03-15 → 완공 2025-09-15 · 3년 경과 예외 선언)");
+  const A = { acquisitionDate: "2015-03-15", residencePeriodMonthsAsset: "60" };
+  for (const p of ["1500000000", "1200000000", "800000000", "2000000000"]) for (const [lab, form] of [["선언", EX], ["미선언", {}]] as [string, J][]) {
+    if (lab === "미선언" && p !== "1500000000") continue;
+    const o = { ...A, actualSalePrice: p };
+    const h = await go(`일반주택 ${p} ${lab}`, mk({ asset: HOUSE(o), houses: SUCC, form, td: "2026-06-15" }), p === "1500000000" ? 110 : 0);
+    inj.v = undefined;
+    await go(`겸용 ${p} ${lab}`, mk({ asset: MIX(o), houses: SUCC, form, td: "2026-06-15" }), p === "1500000000" ? 110 : 0);
+    await go(`겸용+토지 ${p} ${lab}`, mk({ assets: [MIX(o), LAND()], houses: SUCC, form, td: "2026-06-15" }));
+    inj.v = h.body?.rightThreeYearException ? { ...h.body.rightThreeYearException, completionDate: new Date(Date.UTC(2025, 8, 15)) } : undefined;
+    if (inj.v) { await go(`겸용 ${p} ${lab} «주입=수정 후»`, mk({ asset: MIX(o), houses: SUCC, form, td: "2026-06-15" })); await go(`겸용+토지 ${p} ${lab} «주입=수정 후»`, mk({ assets: [MIX(o), LAND()], houses: SUCC, form, td: "2026-06-15" })); }
+    inj.v = undefined;
+  }
+}, 60000);
+it("SR-24", async () => {
+  log("\n== SR-24 (첫 자산 일반 주택 + 두 번째 2010-06-01 증여 취득)");
+  const g = { acquisitionCause: "gift", acquisitionDate: "2010-06-01", giftReportedValue: "500000000", inheritanceReportedValue: "500000000" };
+  for (const [lab, B] of [["일반", HOUSE], ["겸용", MIX]] as [string, (o: J) => J][]) {
+    const f = mk({ assets: [HOUSE({ actualSalePrice: "1000000000" }), B({ ...g, actualSalePrice: "1000000000", assetId: "asset-2b" })], n: 1 });
+    const x = await run(f); const s = sum(x); log(`[둘째 ${lab}] ⑧=${JSON.stringify(issues(f))}\n   ${line(s)}\n   crisis=${JSON.stringify((x.data?.aggregated?.properties ?? []).map((p: J) => [p.propertyId, p.rateSurchargeStatutoryExcluded]))} 고지=${(s.w ?? []).filter((w: string) => w.includes("묻는 칸이 없어")).length}`);
+  }
+}, 60000);
+it("SR-26", async () => {
+  log("\n== SR-26 (12호 — 양도 주택 소형 신축)");
+  const S12 = await import("@/lib/calc/selling-house-12ho-9ho");
+  log("exports=" + Object.keys(S12).join(","));
+  for (const [lab, B] of [["일반", HOUSE], ["겸용", MIX]] as [string, (o: J) => J][]) { const f = mk({ asset: B({ acquisitionDate: "2024-03-15", actualSalePrice: "1000000000" }), td: "2026-06-10" }); log(`${lab} scope=${JSON.stringify(Object.entries(S12).filter(([k, v]) => typeof v === "function" && /Scope|Visible/.test(k)).map(([k, v]) => { try { return [k, (v as J)(f)]; } catch (e) { return [k, "ERR"]; } }))}`); await go(`${lab}`, f); }
+}, 60000);

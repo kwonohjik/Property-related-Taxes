@@ -1,0 +1,23 @@
+import { it } from "vitest";
+import { render, screen, fireEvent, cleanup } from "@testing-library/react";
+import { CorporateHeirFields } from "@/components/calc/inheritance/CorporateHeirFields";
+import type { Heir } from "@/lib/tax-engine/types/inheritance-gift.types";
+const heirs: Heir[] = [
+  { id: "sib", relation: "sibling", name: "동생", birthDate: "1965-01-01" },
+  { id: "gap", relation: "child", name: "갑", birthDate: "1990-01-01" },
+  { id: "ren", relation: "child", name: "포기자녀", birthDate: "1991-01-01", isHeir: false },
+  { id: "dil", relation: "other", name: "며느리", birthDate: "1991-01-01", isHeir: false },
+];
+const c: Heir = { id: "c", relation: "corporate", name: "법인", isForProfit: true, shareholders: [{ id: "s1", relation: "heir", heirRef: "sib", name: "동생", shareRatio: 0.5 }] };
+it("⑦ 옵션 목록", () => {
+  render(<CorporateHeirFields heir={c} set={() => {}} allHeirs={[...heirs, c]} />);
+  console.log("options:", [...document.querySelectorAll("option")].map((o) => `${o.getAttribute("value")}|${o.textContent?.trim()}`).join(" / "));
+  console.log("시기 안내 문구:", /2014|2025|2026/.test(document.body.textContent ?? ""));
+});
+it("+ 주주 추가 기본 연결", () => {
+  cleanup();
+  let patch: unknown;
+  render(<CorporateHeirFields heir={{ ...c, shareholders: [] }} set={(p) => { patch = p; }} allHeirs={[...heirs, c]} />);
+  fireEvent.click(screen.getByRole("button", { name: /주주 추가/ }));
+  console.log("add:", JSON.stringify(patch));
+});

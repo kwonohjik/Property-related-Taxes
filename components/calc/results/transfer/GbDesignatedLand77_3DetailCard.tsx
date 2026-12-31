@@ -18,6 +18,7 @@ import { AGGREGATE_RATED_REDUCIBLE_INCOME_LABEL } from "@/components/calc/result
 import { AGGREGATE_BASIC_DEDUCTION_NOTE } from "@/components/calc/results/transfer/reduction-eligible-income";
 import { ReductionStatutoryCapRow } from "@/components/calc/results/transfer/ReductionStatutoryCapRow";
 import { ReductionDetailWarnings } from "@/components/calc/results/transfer/ReductionDetailWarnings";
+import { ClauseReductionRows, ParcelJudgementRow, hasClauseReduction } from "@/components/calc/results/transfer/ReductionPartWiseRows";
 import { TRANSFER } from "@/lib/tax-engine/legal-codes";
 
 /**
@@ -65,6 +66,7 @@ export function GbDesignatedLand77_3DetailCard({
       </div>
     );
   }
+  const tiers = d.partWise?.parcels?.tiers;
   return (
     <div className="mx-2 my-2 rounded-md border border-dashed border-primary/30 bg-primary/5 px-3 py-2 text-xs space-y-1.5">
       <div className="flex flex-wrap items-center gap-1.5">
@@ -74,17 +76,32 @@ export function GbDesignatedLand77_3DetailCard({
       </div>
       <div className="space-y-0.5">
         <p className="text-muted-foreground">
-          ① 적용 감면율{d.appliedClause ? ` (${appliedParagraphCitation(d.branch)} ${d.appliedClause})` : ""}
+          ① 적용 감면율{tiers ? ` (${appliedParagraphCitation(d.branch)})` : d.appliedClause ? ` (${appliedParagraphCitation(d.branch)} ${d.appliedClause})` : ""}
         </p>
-        <p>{(d.reductionRate * 100).toFixed(0)}%</p>
+        {tiers ? (
+          tiers.map((t) => <p key={t.rate}>{t.name} — {(t.rate * 100).toFixed(0)}% ({t.rate === 0.4 ? "1호" : "2호"})</p>)
+        ) : (
+          <p>{(d.reductionRate * 100).toFixed(0)}%</p>
+        )}
       </div>
+      {d.partWise && <ParcelJudgementRow partWise={d.partWise} criterion="개발제한구역 지정일 이전 취득 40% · 20년 이전 취득 25%" />}
       <div className="space-y-0.5">
         <p className="text-muted-foreground">
           {aggregatedContext
             ? <>② {AGGREGATE_RATED_REDUCIBLE_INCOME_LABEL} = 양도소득금액 × 감면율 (기본공제 전)</>
             : <>② {RATED_REDUCIBLE_INCOME_LABEL} = (양도소득금액 − 기본공제) × 감면율</>}
         </p>
-        {(() => {
+        {tiers ? (
+          <>
+            {tiers.map((t) => (
+              <p key={t.rate}>
+                {t.name} = {t.basicDeduction > 0 ? <>({formatKRW(t.income)} − {formatKRW(t.basicDeduction)})</> : formatKRW(t.income)} × {(t.rate * 100).toFixed(0)}%
+                {" = "}{formatKRW(t.reducibleIncome)}
+              </p>
+            ))}
+            {tiers.length > 1 && <p className="font-medium">합계 {formatKRW(d.reducibleIncome)}</p>}
+          </>
+        ) : (() => {
           // base = 양도소득금액 − 기본공제. 엔진 echo(taxableIncome) 우선, 없으면 단건 taxBase(= 과세표준) fallback.
           const base = d.taxableIncome ?? taxBase;
           return base !== undefined ? (
@@ -109,11 +126,17 @@ export function GbDesignatedLand77_3DetailCard({
       ) : (
         <>
           <div className="space-y-0.5 border-t border-primary/20 pt-1.5">
-            <p className="text-muted-foreground">③ 감면세액 = 산출세액 × <Frac top={RATED_REDUCIBLE_INCOME_LABEL} bottom="과세표준" /></p>
-            <p className="font-medium">
-              {formatKRW(calculatedTax ?? 0)} × <Frac top={formatKRW(d.reducibleIncome)} bottom={formatKRW(taxBase ?? 0)} />
-              {" = "}{formatKRW(d.rawReductionAmount)}
-            </p>
+            {hasClauseReduction(d.partWise) ? (
+              <ClauseReductionRows no="③" partWise={d.partWise} reducibleIncome={d.reducibleIncome} amount={d.rawReductionAmount} ratedLabel={RATED_REDUCIBLE_INCOME_LABEL} />
+            ) : (
+              <>
+                <p className="text-muted-foreground">③ 감면세액 = 산출세액 × <Frac top={RATED_REDUCIBLE_INCOME_LABEL} bottom="과세표준" /></p>
+                <p className="font-medium">
+                  {formatKRW(calculatedTax ?? 0)} × <Frac top={formatKRW(d.reducibleIncome)} bottom={formatKRW(taxBase ?? 0)} />
+                  {" = "}{formatKRW(d.rawReductionAmount)}
+                </p>
+              </>
+            )}
           </div>
           {d.cappedByAnnualLimit && (
             <div className="space-y-0.5">

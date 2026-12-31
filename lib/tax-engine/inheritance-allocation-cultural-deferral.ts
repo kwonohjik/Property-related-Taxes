@@ -38,6 +38,8 @@ export interface CulturalDeferralAllocationInput {
   deferredTax: number;
   /** 세대생략 할증 중 문화유산 몫 — 그 할증을 부담한 상속인에게 직접 귀속(사용자 결정 2026-12-09) */
   surchargeShares?: { heirId: string; share: number }[];
+  /** 과세가액에서 뺀 출연 재산과 겹쳐 유예 대상에서 뺀 상속인별 금액 */
+  deductedByHeir?: Map<string, number>;
   isFiledOnTime: boolean;
   /** §69 연도율(정수 퍼센트) */
   filingRatePct: number;
@@ -66,6 +68,7 @@ export function allocateCulturalDeferral(
     (it) => i.valuatedAmountById.get(it.id) ?? 0,
     i.legalShares,
   );
+  for (const [id, v] of i.deductedByHeir ?? []) received.set(id, (received.get(id) ?? 0) - v);
   const recipients = [...received.keys()].filter((id) => (received.get(id) ?? 0) > 0);
   const surchargeTotal = (i.surchargeShares ?? []).reduce((s, r) => s + r.share, 0);
   const baseTax = i.deferredTax - surchargeTotal;
@@ -86,6 +89,10 @@ export function allocateCulturalDeferral(
   const weight = new Map(payers.map((id) => [id, i.perHeir[id].taxBaseShare]));
   const re = distribute(overflow, payers, weight, (id) => capOf(id) - (share.get(id) ?? 0));
   for (const [id, v] of re.alloc) share.set(id, (share.get(id) ?? 0) + v);
+  //    그래도 남으면 과세표준상당액이 0원이라 비율이 없는 사람(세대생략 할증만 있는 수유자)의 남은 ⑬에서 — 요약 기준과 맞춘다
+  const left = new Map(payers.map((id) => [id, capOf(id) - (share.get(id) ?? 0)]));
+  const last = distribute(re.remaining, payers, left, (id) => left.get(id) ?? 0);
+  for (const [id, v] of last.alloc) share.set(id, (share.get(id) ?? 0) + v);
 
   // 3. ⑭·⑮ 재계산 — 몫이 있는 납세의무자만
   let total = 0;
@@ -100,5 +107,5 @@ export function allocateCulturalDeferral(
     h.finalTax = h.preFilingCreditTax - h.filingCredit;
     total += s;
   }
-  return { total, redistributed: overflow - re.remaining, unallocated: re.remaining };
+  return { total, redistributed: overflow - last.remaining, unallocated: last.remaining };
 }

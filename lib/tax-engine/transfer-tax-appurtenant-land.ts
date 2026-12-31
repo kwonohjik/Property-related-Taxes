@@ -20,9 +20,31 @@ import { areaTimes, judgeAreaLimit } from "./area-limit";
 import { round2 } from "./area-utils";
 import { appurtenantLandMultiplier, expropriationZoneBaseDateNotice } from "./appurtenant-land-rate";
 import { housingExcessDeemNotices, housingExcessDeemedBusiness } from "./appurtenant-excess-deeming";
-import { resolveOneHouseMinHoldingYears } from "./data/one-house-holding-residence-era";
-import { expropriationNoticeDateRequirementApplies } from "./data/one-house-154-1-proviso-era";
-import { resolveExemptionProviso, type ResidenceReqInput } from "./transfer-tax-exemption-holding";
+import { resolveResidenceJudgmentDate } from "./transfer-tax-exemption-holding";
+import {
+  LATER_LAND_DIRECT_MONTHS_NOTICE,
+  LATER_LAND_UNDATED_PRIOR_NOTICE,
+  evaluateLaterLandResidence,
+  householdBasisLabel,
+  laterLandHouseholdNotice,
+  laterLandResidenceAnalogyNotice,
+  priorHouseholdResidenceOf,
+  expropriationProvisoLandCutoff,
+  houseWaivesLandResidence,
+  landCoveredByExpropriationProviso,
+  landResidenceAcquisitionDate,
+  type LaterLandExclusionCause,
+  type LaterLandResidenceFacts,
+  type LaterLandResidenceResult,
+} from "./later-land-residence";
+export { expropriationProvisoLandCutoff, landCoveredByExpropriationProviso };
+import { NO_LAND_RESIDENCE, appurtenantCardResidence, appurtenantCardExclusionCause } from "./appurtenant-card-exclusion";
+import { appurtenantCardCoveredByExpropriationProviso, isLaterAcquiredLandHeldTooShort } from "./appurtenant-card-exclusion";
+import { appurtenantCardResidenceFacts, rebuildConstructionDecidesLandHolding } from "./appurtenant-card-exclusion";
+import { rebuildLaterLandNotice } from "./later-land-residence";
+import { rebuildLandHoldingStart, rebuildLandTerms } from "./one-house/self-rebuild-aggregation";
+export { appurtenantCardExclusionCause, appurtenantCardExemptExcluded, appurtenantCardHeldTooShort } from "./appurtenant-card-exclusion";
+export { appurtenantCardCoveredByExpropriationProviso, isLaterAcquiredLandHeldTooShort };
 import { resolveRateBasis, type RateBasisRule } from "./transfer-rate-holding-basis";
 import { aggregateLandRebuildPeriods, landRebuildApplies, type LandRebuildAggregation } from "./transfer-land-rebuild-rate";
 import { coerceOptionalDate } from "./tax-utils";
@@ -45,11 +67,6 @@ export {
 } from "./transfer-tax-appurtenant-land-notices";
 import type { TransferTaxInput, CalculationStep } from "./types/transfer.types";
 
-/**
- * 「소득세법」 시행령 제154조 제1항 1세대1주택 보유요건의 **현행 연수**(2년) — 양도일 연혁은 `resolveOneHouseMinHoldingYears`가 정한다
- * (2012-06-29 전 양도분은 3년 — 대통령령 제23887호 부칙 제2조). 이 값은 그 함수의 `ruleYears` 인자다.
- */
-const ONE_HOUSE_HOLDING_YEARS = 2;
 
 /**
  * 토지 파트의 §104② 세율 보유기간 기산일.
@@ -154,6 +171,7 @@ export function buildLandRateInput(input: TransferTaxInput, basisDate: Date): Tr
  *
  * `propertyType`을 토지로 두어 `calcTax`의 주택 단기세율(70%/60%) 분기에 걸리지 않게 하고, §104② 기산일은 주택 부수토지의 `max` 규칙이 아니라
  * 토지 본래 취득일(`basisDate`)이다. 자산 단위 면적안분 비율은 이미 초과분만 떼어낸 파트에 의미가 없다.
+ * 조특법 §98 시리즈의 기본세율 특칙(`suppressShortTermRate`)은 주택과 배율 이내 부수토지의 세율이라 이 파트에는 싣지 않는다(사용자 결정 2026-12-25 — 배율 초과분은 주택 부수토지가 아니다).
  * **단일 소스** — 일반 split(`computeSplitPartTax`)·§155⑳ 단건(`splitAppurtenantExcess`)·다건 §155⑳ 재계산이 같은 객체 형태를 써야 한다.
  */
 export function buildNblPartRateInput(input: TransferTaxInput, basisDate: Date, deemedBusiness = false): TransferTaxInput {
@@ -163,33 +181,39 @@ export function buildNblPartRateInput(input: TransferTaxInput, basisDate: Date, 
     // NBL2611-C4 — 수용 의제·유예로 비사업용이 아닌 초과분은 같은 토지 파트이되 중과(+10%p)가 없다.
     isNonBusinessLand: !deemedBusiness,
     nonBusinessLandAreaRatio: undefined,
+    suppressShortTermRate: undefined,
+    suppressShortTermRateBy: undefined,
   };
 }
 
 /**
- * G-3 비과세 축 — 주택 부수토지를 **나중에** 취득해 보유 2년(2012-06-29 전 양도분은 3년) 미만이면 그 토지분은
- * 1세대1주택 비과세를 적용하지 않는다(「소득세법」 시행령 제154조 제1항 보유요건 미충족).
- * 건물분과 요건 연수 이상 보유한 토지분만 비과세 대상이다(계획서 §5.4).
+ * G-3 비과세 축 — 주택 부수토지를 **나중에** 취득해 ① 보유 2년(2012-06-29 전 양도분은 3년) 미만이거나 ② 조정대상지역에서 사서 토지 보유기간 중
+ * 거주 2년 미만이면 그 토지분은 1세대1주택 비과세를 적용하지 않는다(「소득세법」 시행령 제154조 제1항 보유·거주요건 · `later-land-residence.ts`).
+ * 둘 다 걸리면 원인은 보유요건이다.
  *
  * `splitDetail` 없이 **입력만으로** 판정한다 — 전액 비과세 조기 반환(STEP 1a)을 막을지
  * 결정하는 시점에는 아직 양도차익이 계산되지 않았기 때문이다.
  */
-export function isLaterAcquiredLandExemptExcluded(input: TransferTaxInput): boolean {
-  return laterLandFailsHoldingRequirement(input) && !laterLandCoveredByExpropriationProviso(input);
+export function laterLandExclusionCause(input: TransferTaxInput): LaterLandExclusionCause | null {
+  if (laterLandFailsHoldingRequirement(input) && !laterLandCoveredByExpropriationProviso(input)) return "holding";
+  return laterLandResidenceOf(input).status === "unmet" ? "residence" : null;
 }
 
-/** G-3 입력 게이트 + 보유요건 미달 — 단서(5A) 반영 전. 비과세 제외와 5A 고지가 같은 게이트를 쓴다. */
-function laterLandFailsHoldingRequirement(input: TransferTaxInput): boolean {
+/** 거주 사유 제외가 증여자·피상속인 취득일부터 다시 센 결론이면 그 원인(결과 카드 echo · 표시 전용). */
+export const laterLandRejudgedFrom = (input: TransferTaxInput) => laterLandResidenceOf(input).rejudgedFrom;
+
+export function isLaterAcquiredLandExemptExcluded(input: TransferTaxInput): boolean {
+  return laterLandExclusionCause(input) !== null;
+}
+
+/** G-3 입력 게이트 — 보유·거주 두 사유가 같이 쓴다. */
+function laterLandGate(input: TransferTaxInput): boolean {
   if (input.propertyType !== "housing") return false;
   // 토지만 본인도 같다 — 같은 세대원이 각각 소유해도 그 토지를 「주택부수토지로서 보유」한 기간만 보유요건에 든다(재산46014-610).
   // 건물만 본인은 토지를 양도하지 않는다. 다른 세대 토지는 STEP 1이 비과세를 이미 거뒀다(V-3′).
   if (input.selfOwns === "building_only") return false;
   // 별개취득 입력이어야 `calcSplitGain`이 반드시 파트를 낸다(총액 경로로 흘러 null이 되지 않음).
-  if (input.isSeparateAcquisition !== true) return false;
-  const land = input.landAcquisitionDate;
-  if (!land) return false;
-  // 합가일이 토지 취득일보다 늦으면 그 날부터가 「주택부수토지로서 보유」한 기간이다(재산46014-610) — 토지가 먼저여도 합가가 늦으면 같은 제외가 걸린다.
-  if (!isLaterAcquiredLandHeldTooShort(laterOfMergeDate(land, landOnlyHouseholdMergeDate(input)), input.acquisitionDate, input.transferDate)) return false;
+  if (input.isSeparateAcquisition !== true || !input.landAcquisitionDate) return false;
   // 부담부증여(§159)는 12억 안분 분모가 자산 단위와 달라 파트별 안분 기준이 확정돼 있지 않다 — 대상에서 제외한다(계획서 §5.4 선결 과제).
   //
   // 지분 양도는 **제외하지 않는다**(S08-8). 종전에는 `totalPropertyTransferPrice !== undefined`(= 물건 전체 양도가액을 12억 분모로 싣는
@@ -197,33 +221,42 @@ function laterLandFailsHoldingRequirement(input: TransferTaxInput): boolean {
   // 껐다. 그러나 영 §154①의 보유요건은 공유 여부와 무관하고, 12억 초과 지분은 같은 영 §156①(물건 전체로 고가 판정)·§160①(보유기간이
   // 다른 부분은 합계액 대비 비율 안분)이 이미 정한 물건 전체 분모로 파트별 안분한다(`calcOneHouseProration`).
   if (input.burdenedGiftDenominator !== undefined) return false;
-  if (input.transferType === "burdened_gift" || input.acquisitionCause === "burdened_gift") return false;
-  return true;
+  return input.transferType !== "burdened_gift" && input.acquisitionCause !== "burdened_gift";
 }
 
-/**
- * 5A — 나중에 취득한 부수토지도 「소득세법 시행령」 제154조 제1항 단서 제2호 가목(수용)이 덮는가.
- *
- * 단서는 1~3호에 해당하면 「그 보유기간 및 거주기간의 제한을 받지 않」는다고 하고, 가목의 대상은
- * 「주택 및 그 부수토지(사업인정 고시일 전에 취득한 주택 및 그 부수토지에 한한다)」다. G-3의 근거가 같은 항의
- * 보유요건이므로, 가목이 성립하고 토지도 고시일 **전**(당일은 「전」이 아니다)에 취득했으면 토지분에 보유요건을 걸지 않는다.
- * 고시일 이후 취득한 토지는 괄호 밖이라 G-3 그대로다. 괄호가 없는 연혁 구간(2006.2.9. 전 양도·부칙 제30조① 경과)은
- * 주택 쪽 판정과 같은 leaf(`expropriationNoticeDateRequirementApplies`)가 정한다.
- * 나중에 취득한 부수토지에 이 단서를 적용한 정면 해석례는 확인하지 못했다(2026-10-11 사용자 결정 — 문언대로 + 확인 필요 고지).
- *
- * 반환: `undefined` 단서 불성립 · `null` 괄호 없는 연혁(취득일 무관) · `Date` 이 날(사업인정 고시일) 전에 취득한 토지만.
- * F-13 부수토지 카드는 짝 주택의 이 값을 `appurtenantHouseVerdict.expropriationLandCutoff`로 받는다.
- */
-export function expropriationProvisoLandCutoff(input: ResidenceReqInput): Date | null | undefined {
-  const p = input.oneHouseExemptionProviso;
-  if (p?.reason !== "expropriation" || resolveExemptionProviso(input) !== "both") return undefined;
-  if (!expropriationNoticeDateRequirementApplies(input)) return null;
-  return p.businessApprovalDate;
+/** 게이트 + 보유요건 미달 — 단서(5A) 반영 전. 비과세 제외와 5A 고지가 같은 게이트를 쓴다. */
+function laterLandFailsHoldingRequirement(input: TransferTaxInput): boolean {
+  if (!laterLandGate(input)) return false;
+  const land = input.landAcquisitionDate!;
+  // 합가일이 토지 취득일보다 늦으면 그 날부터가 「주택부수토지로서 보유」한 기간이다(재산46014-610) — 토지가 먼저여도 합가가 늦으면 같은 제외가 걸린다.
+  const start = laterOfMergeDate(land, landOnlyHouseholdMergeDate(input));
+  return isLaterAcquiredLandHeldTooShort(start, input.acquisitionDate, input.transferDate, rebuildLandTerms(input));
 }
 
-/** `expropriationProvisoLandCutoff`의 값으로 그 토지가 단서 안에 드는가 — 고시일 **전**(당일 제외) 취득분만. */
-export function landCoveredByExpropriationProviso(landAcquisitionDate: Date, cutoff: Date | null | undefined): boolean {
-  return cutoff === null || (cutoff !== undefined && landAcquisitionDate < cutoff);
+function laterLandResidenceFactsOf(input: TransferTaxInput): LaterLandResidenceFacts | null {
+  if (!laterLandGate(input) || !input.isOneHousehold) return null;
+  const land = input.landAcquisitionDate!;
+  return {
+    landAcquisitionDate: land,
+    landActualAcquisitionDate: input.actualAcquisitionDates?.land,
+    residenceAcquisitionDate: landResidenceAcquisitionDate(input),
+    houseAcquisitionDate: input.acquisitionDate,
+    houseJudgmentDate: resolveResidenceJudgmentDate(input),
+    transferDate: input.transferDate,
+    regionCode: input.regionCode,
+    regionInDesignatedDistrict: input.regionInDesignatedDistrict,
+    landWasRegulatedAtAcquisition: input.landWasRegulatedAtAcquisition,
+    residencePeriodMonths: input.residencePeriodMonths,
+    landHoldingResidenceMonths: input.landRequirementResidenceMonths ?? input.landHoldingResidenceMonths,
+    waived: houseWaivesLandResidence(input, land),
+    sameHousehold: input.landSameHousehold,
+    priorHousehold: priorHouseholdResidenceOf(input.giftHouseholdBasis),
+  };
+}
+
+function laterLandResidenceOf(input: TransferTaxInput): LaterLandResidenceResult {
+  const facts = laterLandResidenceFactsOf(input);
+  return facts ? evaluateLaterLandResidence(facts) : NO_LAND_RESIDENCE;
 }
 
 function laterLandCoveredByExpropriationProviso(input: TransferTaxInput): boolean {
@@ -294,19 +327,6 @@ export function houseExtensionLandNotice(input: TransferTaxInput, splitDetail: S
   );
 }
 
-/**
- * F-13 부수토지 카드 — 짝 주택보다 나중에 취득해 보유요건에 못 미치지만 짝 주택의 수용 단서가 덮는가.
- * `checkExemption` F-13 분기와 5A 고지가 같은 술어를 쓴다.
- */
-export function appurtenantCardCoveredByExpropriationProviso(
-  input: Pick<TransferTaxInput, "oneHouseUnitRole" | "appurtenantHouseVerdict" | "acquisitionDate" | "transferDate">,
-): boolean {
-  const v = input.appurtenantHouseVerdict;
-  if (input.oneHouseUnitRole !== "appurtenant_land" || !v) return false;
-  if (!appurtenantCardHeldTooShort(input)) return false;
-  return landCoveredByExpropriationProviso(input.acquisitionDate, v.expropriationLandCutoff);
-}
-
 /** 5A 고지(세액은 `isLaterAcquiredLandExemptExcluded`가 정한다) — 보유요건에 못 미친 나중 취득 부수토지를 수용 단서로 비과세했을 때. */
 function expropriationLaterLandNotice(input: TransferTaxInput, exemptApplies: boolean): string | null {
   if (!exemptApplies) return null;
@@ -321,19 +341,77 @@ function expropriationLaterLandNotice(input: TransferTaxInput, exemptApplies: bo
   );
 }
 
-/** 5A 고지 — 전액 비과세 조기 반환(STEP 1a) 경로용. 조기 반환은 비과세 확정 뒤라 `exemptApplies`가 참이다. */
+/**
+ * 거주요건 고지(세액 불변) — 거주 사유로 뺐으면 유추라는 사실, 직접 입력 개월로 충족시켰거나 동일세대라 거뒀으면 그 사실.
+ * 카드는 짝 주택이 비과세일 때만 말한다(카드 자신은 제외되면 과세라 `exemptApplies`로 가를 수 없다).
+ */
+function laterLandResidenceNotice(input: TransferTaxInput, exemptApplies: boolean): string | null {
+  const v = input.appurtenantHouseVerdict;
+  const isCard = input.oneHouseUnitRole === "appurtenant_land";
+  if (isCard ? !(v?.isExempt || v?.isPartialExempt) : !exemptApplies) return null;
+  const cause = isCard ? appurtenantCardExclusionCause(input) : laterLandExclusionCause(input);
+  const residence = isCard ? appurtenantCardResidence(input) : laterLandResidenceOf(input);
+  if (cause === "residence") return laterLandResidenceAnalogyNotice(residence.rejudgedFrom);
+  if (cause !== null) return null;
+  const status = residence.status;
+  const undated = residence.reliesOnUndatedPrior ? LATER_LAND_UNDATED_PRIOR_NOTICE : null;
+  if (status === "household_relieved" || status === "household_exempt") {
+    const relief = laterLandHouseholdNotice(status, input.landSameHousehold!.cause);
+    return undated ? `${relief}. ${undated}` : relief;
+  }
+  if (undated) return undated;
+  return status === "met_by_direct_months" ? LATER_LAND_DIRECT_MONTHS_NOTICE : null;
+}
+
+/** 헐고 다시 지은 주택 — 헐기 전 주택을 산 뒤의 부수토지 고지(`rebuildLaterLandNotice`). 카드는 짝 주택이 비과세일 때만. */
+function rebuildLandNoticeOf(input: TransferTaxInput, exemptApplies: boolean): string | null {
+  const v = input.appurtenantHouseVerdict;
+  if (input.oneHouseUnitRole === "appurtenant_land") {
+    if (!v || !(v.isExempt || v.isPartialExempt)) return null;
+    return rebuildLaterLandNotice({
+      rebuild: v.houseRebuildLand,
+      landDate: input.acquisitionDate,
+      completionDate: v.houseAcquisitionDate,
+      cause: appurtenantCardExclusionCause(input),
+      facts: appurtenantCardResidenceFacts(input),
+      constructionDecides: rebuildConstructionDecidesLandHolding(
+        input.acquisitionDate, laterOfMergeDate(input.acquisitionDate, v.houseMergeDate), v.houseAcquisitionDate, input.transferDate, v.houseRebuildLand,
+      ),
+    });
+  }
+  const land = input.landAcquisitionDate;
+  if (!exemptApplies || !land) return null;
+  const rebuild = rebuildLandTerms(input);
+  return rebuildLaterLandNotice({
+    rebuild,
+    landDate: land,
+    completionDate: input.acquisitionDate,
+    cause: laterLandExclusionCause(input),
+    facts: laterLandResidenceFactsOf(input),
+    constructionDecides: rebuildConstructionDecidesLandHolding(
+      land, laterOfMergeDate(land, landOnlyHouseholdMergeDate(input)), input.acquisitionDate, input.transferDate, rebuild,
+    ),
+  });
+}
+
+/** 전액 비과세 조기 반환(STEP 1a) 경로용 — 조기 반환은 비과세 확정 뒤라 `exemptApplies`가 참이다(5A 수용 · 직접 입력 거주). */
 export function expropriationLaterLandNotices(input: TransferTaxInput): string[] {
-  const n = expropriationLaterLandNotice(input, true);
+  const n = laterLandExemptNotice(input, undefined, true);
   return n ? [n] : [];
 }
 
-/** 나중 취득 부수토지 고지 — T-7(상속 토지 제외) 또는 5A(수용 단서로 비과세). 둘은 G-3 성립·불성립으로 갈려 동시에 나지 않는다. */
+/** 나중 취득 부수토지 고지 — T-7(상속 토지 제외) · 5A(수용 단서로 비과세) · 거주요건. 판정 결과로 갈려 동시에 나지 않는다. */
 export function laterLandExemptNotice(
   input: TransferTaxInput,
   splitDetail: SplitGainResult | undefined,
   exemptApplies: boolean,
 ): string | null {
-  return laterInheritedLandExemptNotice(input, splitDetail, exemptApplies) ?? expropriationLaterLandNotice(input, exemptApplies);
+  return (
+    laterInheritedLandExemptNotice(input, splitDetail, exemptApplies) ??
+    expropriationLaterLandNotice(input, exemptApplies) ??
+    rebuildLandNoticeOf(input, exemptApplies) ??
+    laterLandResidenceNotice(input, exemptApplies)
+  );
 }
 
 /**
@@ -351,44 +429,12 @@ export function laterInheritedLandExemptNotice(
 ): string | null {
   if (!exemptApplies || !splitDetail) return null;
   if (input.landAcquisitionCause !== "inheritance") return null;
-  if (!isLaterAcquiredLandExemptExcluded(input)) return null;
+  if (laterLandExclusionCause(input) !== "holding") return null;
   return (
     "주택보다 나중에 상속받은 부수토지는 상속개시일부터 보유기간을 계산해 보유요건(「소득세법 시행령」 제154조 제1항 — 양도일 연혁 2년·3년) 미만이므로 1세대1주택 비과세에서 제외했습니다. " +
     "피상속인의 보유기간 통산(「소득세법 시행령」 제154조 제8항 제3호)은 문언이 「상속받은 주택으로서 상속개시 당시 동일세대인 경우」라 " +
     "토지만 상속받은 경우에는 적용하지 않았습니다 — 확인 필요"
   );
-}
-
-/**
- * 부수토지로서의 보유기간 요건(영 §154① — 현행 2년, **양도일 2012-06-29 전은 3년**) — **주택보다 나중에 취득한 토지**만 걸린다.
- *
- * 부수토지는 주택이 있어야 성립하므로 「부수토지로서의 보유기간」은 주택·토지 취득일 중 **늦은 날**부터다
- * (토지를 먼저 취득했으면 주택 취득일 — 주택의 보유요건이 곧 이 요건이다). 단일 주택 입력(G-3)과
- * 컴패니언 부수토지 카드(F-13 — `checkExemption`)가 **이 한 함수**를 쓴다.
- *
- * 연수는 주택 본체의 §154① 보유요건과 **같은 연혁 leaf**(`resolveOneHouseMinHoldingYears`)가 정한다 — 종전에는 24개월 상수라
- * 주택 자체는 3년(2010-06-15 양도에 주택 2년 5개월 → 과세)인데 부수토지는 2년으로 비과세됐다(S02-5).
- */
-export function isLaterAcquiredLandHeldTooShort(
-  landAcquisitionDate: Date,
-  houseAcquisitionDate: Date,
-  transferDate: Date,
-): boolean {
-  if (landAcquisitionDate.getTime() <= houseAcquisitionDate.getTime()) return false;
-  const held = calculateHoldingPeriod(landAcquisitionDate, transferDate);
-  return held.years * 12 + held.months < resolveOneHouseMinHoldingYears(transferDate, ONE_HOUSE_HOLDING_YEARS) * 12;
-}
-
-/**
- * 부수토지 카드(F-13)의 보유요건 — 짝 주택 verdict의 취득일에 **합가일**을 더한다(합가 이전은 주택부수토지로서의 보유가 아니다 — 재산46014-610).
- * `checkExemption`의 부수토지 분기와 수용 단서 판정(`appurtenantCardCoveredByExpropriationProviso`)이 **이 한 함수**를 쓴다.
- */
-export function appurtenantCardHeldTooShort(
-  input: Pick<TransferTaxInput, "appurtenantHouseVerdict" | "acquisitionDate" | "transferDate">,
-): boolean {
-  const v = input.appurtenantHouseVerdict;
-  if (!v) return false;
-  return isLaterAcquiredLandHeldTooShort(laterOfMergeDate(input.acquisitionDate, v.houseMergeDate), v.houseAcquisitionDate, input.transferDate);
 }
 
 /**
@@ -406,7 +452,9 @@ function resolveAppurtenantZoneInputs(
   const selfOwns = input.selfOwns ?? "both";
   if (selfOwns === "building_only") return null;
   // 별개취득이 아니면 «같은 날 취득 주택의 초과분 분리 경로»(`housing-excess-split.ts` — 기준시가 안분 입력이 있는 매매 주택)만 연다(#17).
-  if (selfOwns === "both" && input.isSeparateAcquisition !== true && !housingExcessSplitAppliesToInput(input)) return null;
+  // 부담부증여는 `isSeparateAcquisition`을 받지 않는다(⑫) — §159가 토지·건물 파트를 만든 입력(`burdenedGiftSplitParts`: 취득일 다름)이면 연다.
+  if (selfOwns === "both" && input.isSeparateAcquisition !== true && !input.burdenedGiftSplitParts && !input.splitPartValuesGiven && !housingExcessSplitAppliesToInput(input)) return null;
+  // 파트별 이월과세(`splitPartValuesGiven`)는 두 파트 취득일이 같아도(둘 다 미적용 = 같은 날 증여) 파트 취득가액이 있어 연다.
   // 주 자산은 입력 키를, 함께 양도 주택 카드는 `companionHousingLand` 사실을 같은 지점에서 읽는다(#17-1).
   const facts = appurtenantLandFactsOfInput(input);
   if (facts.zone === undefined) return null;
@@ -479,12 +527,23 @@ export function resolveAppurtenantLandExcess(
  * `housingLandGain`은 비과세에서 빠져 전액 과세되는 토지분 양도차익(배율 초과분 제외)이다.
  */
 export function laterLandExclusionReason(input: TransferTaxInput, housingLandGain: number): string {
-  const held = calculateHoldingPeriod(input.landAcquisitionDate!, input.transferDate);
+  // 「12억」 리터럴 금지 — 고가주택 기준금액은 양도일 연혁(6억·9억·12억)이다.
+  const tail = `양도차익 ${housingLandGain.toLocaleString("ko-KR")}을 고가주택 안분 없이 전액 과세`;
+  if (laterLandExclusionCause(input) === "residence") {
+    const { months, rejudgedFrom } = laterLandResidenceOf(input);
+    const counted = rejudgedFrom ? `${householdBasisLabel(rejudgedFrom)} 거주` : "토지 보유기간 중 거주";
+    return (
+      `주택 취득 후 조정대상지역에서 취득한 부수토지(${counted} ${months}개월)는 「소득세법」 ` +
+      `시행령 제154조 제1항 거주요건 미충족으로 1세대1주택 비과세 대상이 아님 — ${tail}`
+    );
+  }
+  const rebuild = rebuildLandTerms(input);
+  const held = calculateHoldingPeriod(rebuildLandHoldingStart(input.landAcquisitionDate!, rebuild), input.transferDate);
+  // 헐고 다시 지은 주택 — 사용승인일까지 산 토지는 «헐기 전» 주택을 산 뒤의 토지다.
+  const house = rebuild && input.landAcquisitionDate! <= input.acquisitionDate ? "헐기 전 주택" : "주택";
   return (
-    `주택 취득 후 취득한 부수토지(보유 ${held.years}년 ${held.months}개월)는 「소득세법」 ` +
-    `시행령 제154조 제1항 보유요건 미충족으로 1세대1주택 비과세 대상이 아님 — ` +
-    // 「12억」 리터럴 금지 — 고가주택 기준금액은 양도일 연혁(6억·9억·12억)이다.
-    `양도차익 ${housingLandGain.toLocaleString("ko-KR")}을 고가주택 안분 없이 전액 과세`
+    `${house} 취득 후 취득한 부수토지(보유 ${held.years}년 ${held.months}개월)는 「소득세법」 ` +
+    `시행령 제154조 제1항 보유요건 미충족으로 1세대1주택 비과세 대상이 아님 — ${tail}`
   );
 }
 
@@ -531,7 +590,10 @@ export function applyHousingLandExclusions(args: {
   const { input, splitDetail, isExempt, isPartialExempt, prorate } = args;
   if (!splitDetail) return null;
   const excess = resolveAppurtenantLandExcess(input);
-  const laterLand = isLaterAcquiredLandExemptExcluded(input);
+  const cause = laterLandExclusionCause(input);
+  // 거주 사유는 비과세가 있는 주택에서만 거둘 것이 있다 — 3주택 등 비과세 대상이 아닌 주택에는 단계·사유를 만들지 않는다(세액 불변).
+  const laterCause = cause === "residence" && !(isExempt || isPartialExempt) ? null : cause;
+  const laterLand = laterCause !== null;
   // 증축 증가분 — 비과세 대상 주택일 때만 의미가 있고, G-3이 토지 전체를 이미 뺐으면 볼 것이 없다.
   const ext = laterLand || !(isExempt || isPartialExempt) ? null : resolveHouseExtensionLandExclusion(input);
   // 함께 양도 1세대1주택 단위의 다른 카드(배율 초과분 · 다른 부수토지 카드)가 있어 합산 엔진이 이 주택 카드 토지분의 몫을 실은 경우 — 자기 초과가 없어도 처리한다.
@@ -614,7 +676,13 @@ export function applyHousingLandExclusions(args: {
           : ""),
     );
   }
-  if (laterLand) reasons.push(laterLandExclusionReason(input, housingLandGain));
+  if (laterLand) {
+    reasons.push(laterLandExclusionReason(input, housingLandGain));
+    if (exemptApplies) {
+      splitDetail.laterLandExemptExcluded = true;
+      splitDetail.laterLandExemptCause = laterCause!;
+    }
+  }
   if (ext) {
     splitDetail.extensionLandPart = { addedArea: ext.addedArea, withinLimitArea: ext.withinLimitArea, gain: extGain };
     reasons.push(extensionLandExclusionReason(ext, extGain, input.transferDate));

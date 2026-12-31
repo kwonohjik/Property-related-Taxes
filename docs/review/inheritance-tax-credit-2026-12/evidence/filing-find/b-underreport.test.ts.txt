@@ -1,0 +1,30 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true),
+}));
+import { body, run, inv, child } from "./_h";
+it("과소신고 — 신고세액공제 기준", async () => {
+  for (const [d, pct] of [["2024-03-15", 3], ["2016-03-15", 10]] as const) {
+    for (const [filedCash, decidedCash] of [[2e9, 3e9], [5e8, 3e9], [2.9e9, 3e9]] as const) {
+      const filed = await run(body({ deathDate: d, cash: filedCash }));
+      const ft = filed.r.finalTax, fs = filed.r.computedTax, fc = filed.r.creditDetail.filingCredit;
+      const dec = await run(body({ deathDate: d, cash: decidedCash, fp: { isUnderReported: true, originalFiledTax: String(ft) } }));
+      const r = dec.r;
+      const expCredit = Math.floor((fs * pct) / 100 + 0.5);
+      const expFinal = r.computedTax - expCredit;
+      const expPen = Math.floor((expFinal - ft) * 0.1);
+      console.log(d, "신고 재산", filedCash, "결정 재산", decidedCash, "| 신고 과표", filed.r.taxBase, "산출", fs, "공제", fc, "신고세액", ft,
+        "| 결정 과표", r.taxBase, "산출", r.computedTax, "앱 공제", r.creditDetail.filingCredit, "기대 공제", expCredit,
+        "| 앱 결정세액", r.finalTax, "기대", expFinal, "| 앱 가산세", r.underreportPenalty, "base", r.filingPenaltyDetail?.penaltyBase, "기대", expPen,
+        "| 앱 총", r.totalPayableWithPenalty, "기대 총", expFinal + expPen, "차", expFinal + expPen - (r.totalPayableWithPenalty ?? r.finalTax), "v", dec.v, "warn", JSON.stringify(r.warnings));
+      // 적용제외 다목
+      const ex = await run(body({ deathDate: d, cash: decidedCash, fp: { isUnderReported: true, originalFiledTax: String(ft), underReportExclusion: "supplementary_valuation" } }));
+      console.log("   적용제외 다목: 앱 결정", ex.r.finalTax, "가산세", ex.r.underreportPenalty, "공제", ex.r.creditDetail.filingCredit);
+    }
+  }
+  const two = await run(body({ deathDate: "2024-03-15", cash: 3e9, heirs: [child("h1"), child("h2")], fp: { isUnderReported: true, originalFiledTax: "0" } }));
+  console.log("2인·당초 0원", two.r.finalTax, two.r.creditDetail.filingCredit, JSON.stringify(inv(two.r)), two.r.filingPenaltyDetail.penaltyBase);
+  const plain = await run(body({ deathDate: "2024-03-15", cash: 3e9 }));
+  console.log("과소신고 끔 결정", plain.r.finalTax, plain.r.creditDetail.filingCredit);
+});

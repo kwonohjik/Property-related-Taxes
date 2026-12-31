@@ -1,0 +1,68 @@
+import { it } from "vitest";
+import { GAP, corp, land, input, run, cgift, won, dump } from "./h";
+import type { Heir, PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
+let seed = 12345;
+const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+const ri = (a: number, b: number) => Math.floor(a + rnd() * (b - a + 1));
+const SP: Heir = { id: "sp", relation: "spouse", name: "배우자", birthDate: "1950-01-01" };
+const GS: Heir = { id: "gs", relation: "legatee", name: "손자", birthDate: "1995-01-01", isGenerationSkipBeneficiary: true };
+const floorDiv = (a: number, b: number, c: number) => Number((BigInt(a) * BigInt(b)) / BigInt(c));
+const giftTax = (x: number) => (x <= 1e8 ? Math.floor(x * 0.1) : x <= 5e8 ? Math.floor(x * 0.2) - 1e7 : x <= 1e9 ? Math.floor(x * 0.3) - 6e7 : x <= 3e9 ? Math.floor(x * 0.4) - 16e7 : Math.floor(x * 0.5) - 46e7);
+it("무작위 정합 — 유증·증여·둘 다·할증", () => {
+  let n = 0; const cnt: Record<string, number> = {}; const bad: string[] = []; const seen = { gift: 0, beq: 0, both: 0, two: 0, le5: 0, barred: 0, zero: 0 };
+  for (let k = 0; k < 3000; k++) {
+    const death = ["2012-05-01", "2015-06-01", "2016-06-01", "2018-06-01", "2024-06-01", "2026-06-01"][ri(0, 5)];
+    const y = Number(death.slice(0, 4));
+    const gsOn = rnd() < 0.3;
+    const heirs = [SP, GAP, ...(gsOn ? [GS] : []), corp("c1", []), corp("c2", [])];
+    const v = (m: number) => ri(0, m);
+    const parts: [string, number][] = [["sp", v(8e8)], ["gap", v(2e9)], ...(gsOn ? ([["gs", v(1e9)]] as [string, number][]) : []), ["c1", rnd() < 0.5 ? v(1.5e9) : 0], ["c2", rnd() < 0.3 ? v(8e8) : 0]];
+    const al = parts.filter(([, a]) => a > 0).map(([heirId, amount]) => ({ heirId, amount }));
+    if (!al.length) continue;
+    const items = al.map((a, i) => land("e" + i, a.amount, [a]));
+    const gifts: PriorGift[] = [];
+    for (const c of ["c1", "c2"]) for (let j = 0; j < 2; j++) if (rnd() < 0.35) { const amt = ri(1e7, 1e9); gifts.push(cgift(c, `${y - ri(1, 6)}-07-01`, amt, giftTax(amt), rnd() < 0.15 ? { giftTaxTimeBarred: true } : {})); }
+    if (rnd() < 0.3) { const amt = ri(1e8, 6e8); const tb = Math.max(0, amt - 5e7); gifts.push({ giftDate: `${y - 3}-02-01`, giftAmount: amt, giftTaxBase: tb, giftTaxPaid: giftTax(tb), isHeir: true, beneficiaryType: "heir", doneeId: "gap" } as PriorGift); }
+    const r = run(input(death, heirs, items, gifts, { creditInput: { isFiledOnTime: rnd() < 0.8, priorGifts: gifts } } as never));
+    n++;
+    const a = r.heirAllocationResult!; const ph = a.perHeir;
+    const payers = Object.values(ph).filter((p) => p.isTaxPayer !== false);
+    const fail = (m: string) => { const key = m.split(" ")[0] + (m.startsWith("Σ") ? (a.computedTaxShareDenominator <= 0 ? "(분모≤0)" : "(분모>0)") : ""); cnt[key] = (cnt[key] ?? 0) + 1; if (m.startsWith("Σ⑮") && !(r.warnings ?? []).some((w) => w.includes("원인 확인"))) cnt["경고없음"] = (cnt["경고없음"] ?? 0) + 1; if (bad.length < 12) bad.push(`k=${k} ${death} ${m}`); };
+    if (payers.reduce((s, p) => s + p.finalTax, 0) !== r.finalTax) fail(`Σ⑮ ${payers.reduce((s, p) => s + p.finalTax, 0)} ≠ ${r.finalTax} 산출 ${r.computedTax} warn ${(r.warnings ?? []).filter((w) => w.includes("원인 확인")).length}`);
+    if (payers.reduce((s, p) => s + p.filingCredit, 0) !== r.creditDetail.filingCredit) fail("Σ⑭");
+    const beq = Object.values(ph).reduce((s, p) => s + (p.corporateBequestExemption ?? 0), 0);
+    if ((r.corporateExemption?.amount ?? 0) !== (r.corporateExemption?.priorGiftCreditAmount ?? 0) + beq) fail("amount 합");
+    // 독립 계산: 법인별 §28
+    const cut = (g: PriorGift) => g.giftDate >= `${y - 5}${death.slice(4)}`;
+    const cg = gifts.filter((g) => g.beneficiaryType === "corporate" && cut(g));
+    let exp = 0; const excl = y >= 2016 && r.taxableEstateValue <= 5e8;
+    if (!excl && r.taxBase > 0) for (const c of ["c1", "c2"]) { const mine = cg.filter((g) => g.doneeId === c); if (!mine.length) continue; const tb = mine.reduce((s, g) => s + g.giftAmount, 0); const tx = mine.filter((g) => !g.giftTaxTimeBarred).reduce((s, g) => s + g.corporateGiftComputedTax!, 0); exp += Math.min(tx, floorDiv(r.computedTax, tb, r.taxBase)); }
+    if ((r.corporateExemption?.priorGiftCreditAmount ?? 0) !== exp) fail(`§28 ${r.corporateExemption?.priorGiftCreditAmount} ≠ ${exp}`);
+    if (r.finalTax < 0) fail("음수 결정");
+    if (exp > r.computedTax) fail(`§28 영리 ${exp} > 산출 ${r.computedTax}`);
+    if (cg.length) seen.gift++; if (beq) seen.beq++; if (cg.length && beq) seen.both++; if (new Set(cg.map((g) => g.doneeId)).size > 1) seen.two++; if (excl) seen.le5++; if (cg.some((g) => g.giftTaxTimeBarred)) seen.barred++; if (!r.taxBase) seen.zero++;
+  }
+  console.log("n", n, JSON.stringify(seen), "집계", JSON.stringify(cnt)); bad.forEach((b) => console.log(b));
+});
+it("유증만: 수유자가 법인이든 자연인이든 상속인 몫 같음", () => {
+  let diff = 0, m = 0, max = 0;
+  for (let k = 0; k < 500; k++) {
+    const g = ri(1e8, 3e9), b = ri(1e8, 2e9);
+    const items = [land("e1", g, [{ heirId: "gap", amount: g }]), land("e2", b, [{ heirId: "c1", amount: b }])];
+    const r1 = run(input("2026-06-01", [GAP, corp("c1", [])], items));
+    const r2 = run(input("2026-06-01", [GAP, { id: "c1", relation: "legatee", name: "x", birthDate: "1980-01-01", legateeKinship: "none" } as Heir], items));
+    const d = Math.abs(r1.heirAllocationResult!.perHeir.gap.computedTaxShare - r2.heirAllocationResult!.perHeir.gap.computedTaxShare);
+    m++; if (d) diff++; max = Math.max(max, d);
+  }
+  console.log("유증만 비교", m, "차이", diff, "최대", max);
+});
+it("유증+증여: 자연인 수유자 대비 상속인 ⑪", () => {
+  const items = [land("e1", 2e9, [{ heirId: "gap", amount: 2e9 }]), land("e2", 1e9, [{ heirId: "c1", amount: 1e9 }])];
+  const gs = { ...GS };
+  const items2 = [...items, land("e3", 5e8, [{ heirId: "gs", amount: 5e8 }])];
+  const r = run(input("2026-06-01", [GAP, gs, corp("c1", [{ id: "a", relation: "heir", heirRef: "gap", name: "갑", shareRatio: 1 }])], items2, [cgift("c1", "2023-01-01", 5e8, 9e7)]));
+  dump("영리 수유자 + 증여 + 할증", r);
+  const leg: Heir = { id: "c1", relation: "legatee", name: "x", birthDate: "1980-01-01", legateeKinship: "none" };
+  const g2 = { giftDate: "2023-01-01", giftAmount: 5e8, giftTaxBase: 5e8, giftTaxPaid: 9e7, isHeir: false, beneficiaryType: "legatee" as const, doneeId: "c1" };
+  dump("자연인 수유자 + 증여 + 할증", run(input("2026-06-01", [GAP, gs, leg], items2, [g2 as never])));
+});

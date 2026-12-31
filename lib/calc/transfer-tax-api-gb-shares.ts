@@ -15,6 +15,7 @@ import { fixedAcquisitionPriceRaw } from "./transfer-tax-api-companion-payload";
 import { parseAmount } from "@/lib/calc/number-parse";
 import { toEngineReductions } from "./transfer-tax-api-reductions";
 import { axisBShareNoticeDate } from "./axis-b-reduction-notice-date";
+import { withAxisBCompensation } from "./axis-b-compensation";
 import { buildBurdenedGiftInfo, type BurdenedGiftInfoPayload } from "./transfer-tax-api-burdened-gift";
 import { buildCarryoverPayload } from "./transfer-tax-api-carryover";
 import { carryoverEventForm } from "./transfer-tax-api-carryover";
@@ -276,7 +277,8 @@ export function buildGeneralBuildingShares(
     const asset = assets[i];
     const ratio = getOwnershipRatio(asset);
     // 물건-수준 병합 → GB payload 생성 → 지분율 스케일 (순서 고정)
-    const mergedBase = mergeGbPropertyLevel(asset, primary);
+    // 사업인정고시일은 병합 목록에 없다 — 이월과세 수용 배제(§97의2②1호)가 읽도록 첫 카드 값을 싣는다(감면 행은 아래 인자로 따로 받는다).
+    const mergedBase = { ...mergeGbPropertyLevel(asset, primary), expropriationNoticeDate: axisBShareNoticeDate(primary) };
     // 총 양도비를 선언 채널(`transferExpense`)로 옮기면 실가 경로가 옛 필요경비 칸(`expenses`)을 읽지 않는다(`effectiveExpenses = 선언 > 0 ? 선언 : legacy`) —
     // 그 자산의 옛 칸 직접분(저장 데이터 전용)을 같은 채널에 얹어 소실을 막는다. 옛 칸은 `expenses`로도 가지만 선언 채널이 있으면 읽히지 않아 이중계상이 없다.
     const merged =
@@ -304,7 +306,7 @@ export function buildGeneralBuildingShares(
       expenses: applyRatio(parseAmount(asset.directExpenses), ratio),
       // 자본적지출·양도비는 `valuation` 안에 있고 `applyShareScale`이 이미 × r 했다.
       valuation: scaled,
-      ...(i > 0 ? { reductions: toEngineReductions(asset.reductions ?? [], merged, axisBShareNoticeDate(primary)) } : {}),
+      ...(i > 0 ? { reductions: toEngineReductions(withAxisBCompensation(asset.reductions, primary), merged, axisBShareNoticeDate(primary)) } : {}),
       // 🔴 지분마다 싣는다 — 빠지면 route 5-0이 그 지분을 일반 양도로 계산한다(채무 전액이 양도차익, 취득가액 0). ⑫가 누락을 400으로 막는다.
       ...(isBurdenedGift ? { burdenedGiftInfo: buildBurdenedGiftInfo(merged, ratio, transferDate) } : {}),
       // 증여세 상당액은 지분마다 자기 입력값 그대로(Q-2 a) · 금액 3칸은 100% 기준 입력 × 지분율(최상위와 같은 leaf).

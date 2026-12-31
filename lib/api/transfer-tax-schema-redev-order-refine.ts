@@ -11,6 +11,8 @@
  */
 import { z } from "zod";
 import { redevOriginalMemberAcquiredAfterApproval } from "@/lib/calc/redev-original-member-order";
+import { redevApprovalAfterTransfer } from "@/lib/calc/redev-original-member-order";
+import { REDEV_APPROVAL_AFTER_TRANSFER_MESSAGE } from "@/lib/calc/redev-original-member-order";
 import { REDEVELOPMENT } from "@/lib/tax-engine/legal-codes/transfer-house";
 import { redevCompletionDateRequiredForHolding } from "@/lib/tax-engine/one-house/redev-apt-judgment-input";
 import { redevCompletionRequiredMessage } from "@/lib/tax-engine/one-house/redev-apt-judgment-input";
@@ -53,6 +55,26 @@ export function refineRedevOriginalMemberOrder(
     path: [...basePath, "redevelopment", "approvalDate"],
     message: `관리처분계획 인가일은 종전 부동산 취득일 이후일 수 없습니다 — 인가 뒤에 취득했으면 승계조합원(redevelopment.isSuccessorMember)으로 보내세요 (${REDEVELOPMENT.RIGHT_DEFINITION} · 사전-2019-법령해석재산-0649)`,
   });
+}
+
+/**
+ * 인가일 > 양도일 (주 자산 · 컴패니언 공용) — ⑧ `validateAssetAcquisition`·판정 메뉴 ⑧과 같은 술어·같은 문구.
+ * 판정 메뉴 상자(`oneRightExemptionFacts`)는 요건 선언이 켜졌을 때만 본다 — 선언을 끄면 인가일 칸이 화면에서 사라져 남은 값을 고칠 수 없다.
+ */
+export function refineRedevApprovalBeforeTransfer(
+  d: {
+    redevelopment?: { approvalDate?: string } | null;
+    oneRightExemptionFacts?: { eligibleAtApproval?: boolean; approvalDate?: string } | null;
+  },
+  ctx: z.RefinementCtx,
+  basePath: (string | number)[],
+  transferDate: string | undefined,
+): void {
+  const add = (box: string) =>
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: [...basePath, box, "approvalDate"], message: REDEV_APPROVAL_AFTER_TRANSFER_MESSAGE });
+  if (redevApprovalAfterTransfer(d.redevelopment?.approvalDate, transferDate)) add("redevelopment");
+  const facts = d.oneRightExemptionFacts;
+  if (facts?.eligibleAtApproval === true && redevApprovalAfterTransfer(facts.approvalDate, transferDate)) add("oneRightExemptionFacts");
 }
 
 /**

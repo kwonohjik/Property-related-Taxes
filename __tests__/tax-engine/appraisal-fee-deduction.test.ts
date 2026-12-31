@@ -37,20 +37,17 @@ describe("감정평가수수료 공제 — calcAppraisalFeeDeduction (AF-1~8)", 
     expect(r.warnings.some((w) => w.includes("§20의3②"))).toBe(true);
   });
 
-  it("[AF-4] 비상장 신용평가 1,500만(법인1·기관1) → 1천만 cap", () => {
-    const r = calcAppraisalFeeDeduction(
-      { unlistedStockAppraisalFee: 15_000_000, unlistedTargetCount: 1, unlistedAgencyCount: 1 },
-      INH,
-    );
+  it("[AF-4] 비상장 신용평가 1,500만(1조합) → 1천만 cap", () => {
+    const r = calcAppraisalFeeDeduction({ unlistedStockAppraisalFees: [15_000_000] }, INH);
     expect(r.total).toBe(10_000_000);
   });
 
-  it("[AF-5] 비상장 1,500만(법인2·기관1) → 한도 2천만 → 1,500만 전액", () => {
+  it("[AF-5] 2법인 × 2기관 — 한도는 조합마다 1천만(합계 4,500만 → 3,700만, 4,000만 아님)", () => {
     const r = calcAppraisalFeeDeduction(
-      { unlistedStockAppraisalFee: 15_000_000, unlistedTargetCount: 2, unlistedAgencyCount: 1 },
+      { unlistedStockAppraisalFees: [9_000_000, 8_000_000, 13_000_000, 15_000_000] },
       INH,
     );
-    expect(r.total).toBe(15_000_000);
+    expect(r.total).toBe(37_000_000);
   });
 
   it("[AF-6] 서화·골동품 700만 → 500만 cap", () => {
@@ -62,7 +59,7 @@ describe("감정평가수수료 공제 — calcAppraisalFeeDeduction (AF-1~8)", 
     const r = calcAppraisalFeeDeduction(
       {
         realEstateAppraisalFee: 5_000_000,
-        unlistedStockAppraisalFee: 10_000_000,
+        unlistedStockAppraisalFees: [10_000_000],
         tangibleAppraisalFee: 5_000_000,
       },
       INH,

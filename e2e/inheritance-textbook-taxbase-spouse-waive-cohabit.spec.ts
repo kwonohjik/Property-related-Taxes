@@ -165,8 +165,15 @@ test.describe("상속세 교재 사례(갑) — 배우자 상속포기·동거�
     // Step4: 배우자 상속포기 → 실제 상속액 0 (§19④ 5억). 금융재산·상속주택가액은 자동 채움을 그대로 쓴다.
     await page.getByRole("button", { name: /상속공제 — 배우자·금융재산/ }).click();
     const spouseActual = page.getByLabel(/^배우자 실제 상속액/);
-    await expect(spouseActual).toBeVisible();
-    await fillAndVerify(spouseActual, "0");
+    // 칸을 비워 두면 협의분할에서 정한 자동값이 보인다 — 사람처럼 클릭 → 전체 선택된 뒤 0을 친다.
+    //   fill은 포커스 때 콤마가 빠지는 리렌더보다 먼저 글자를 넣어 자동값 뒤에 0이 붙는다.
+    await expect(spouseActual).not.toHaveValue("");
+    await spouseActual.click();
+    await expect
+      .poll(() => spouseActual.evaluate((el: HTMLInputElement) => el.selectionEnd! - el.selectionStart! === el.value.length))
+      .toBe(true);
+    await page.keyboard.type("0");
+    await expect(spouseActual).toHaveValue("0");
     await expect(page.getByLabel(/^순 금융재산/)).toHaveValue("1,200,000,000");
     // 회귀 ②: 시가만 입력한 동거주택도 평가액 3억이 자동으로 채워진다(종전: 빈칸 → 공제 0)
     await expect(page.getByPlaceholder("자산 카드 동거주택 체크 또는 직접 입력")).toHaveValue("300,000,000");

@@ -29,7 +29,7 @@ const NA_OK = { ...NA, hasMinimum2Units: true };
 
 async function calcAndOpenCards(page: import("@playwright/test").Page, unit: Record<string, unknown>, formOver: Record<string, unknown> = {}) {
   await gotoTransferHoldingsStep(page, {
-    houses: [otherHouse("rt", "2003-05-01", { region: "capital", officialPrice: "200000000", isLongTermRental: true })],
+    houses: [otherHouse("rt", "2003-05-01", { region: "capital", officialPrice: "200000000", isLongTermRental: true, rentalType: "A", rentalStartOfficialPrice: "200000000" })],
     assetOver: {
       assetKind: "housing",
       acquisitionCause: "purchase",

@@ -1,0 +1,54 @@
+=== 기납부 수동 (no,no) | gate=OK / OK | 200 
+ calc=610260000 (2호=610260000 1호=341010000 groups) red=0 det=610260000 loc=61026000 rur=0 total=671286000
+    p1[multi_house_surcharge inc=500000000 base=497500000 r=0.7 s=0.3 bd=2500000 mh=3/undefined/undefined/]
+    p2[multi_house_surcharge inc=400000000 base=400000000 r=0.7 s=0.3 bd=0 mh=3/undefined/undefined/]
+ {"det":610260000,"loc":61026000,"total":671286000,"settle":[287950000,0,28795000,0,316745000],"keys":["priorPaidTax","priorPaidLocalTax","settlementAdditionalPayable","settlementRefund","settlementLocalPayable","settlementLocalRefund","settlementTotalDue","penaltyTax","buildingPenaltyTax"]}
+ W=[]
+=== 기납부 수동 (yes,yes 완화) | gate=OK / OK | 200 
+ calc=430760000 (2호=430760000 1호=341010000 groups) red=0 det=430760000 loc=61026000 rur=0 total=491786000
+    p1[multi_house_surcharge inc=500000000 base=497500000 r=0.5 s=0.1 rel=0.1 bd=2500000 mh=3/undefined/undefined/]
+    p2[multi_house_surcharge inc=400000000 base=400000000 r=0.5 s=0.1 rel=0.1 bd=0 mh=3/undefined/undefined/]
+ {"det":430760000,"loc":61026000,"total":491786000,"settle":[108450000,0,28795000,0,137245000],"keys":["priorPaidTax","priorPaidLocalTax","settlementAdditionalPayable","settlementRefund","settlementLocalPayable","settlementLocalRefund","settlementTotalDue","penaltyTax","buildingPenaltyTax"]}
+ W=[]
+=== 기납부 수동 (모름) | gate=OK / OK | 200 
+ calc=610260000 (2호=610260000 1호=341010000 groups) red=0 det=610260000 loc=61026000 rur=0 total=671286000 REF={"determinedTax":430760000,"localIncomeTax":61026000,"totalTax":491786000}
+    p1[multi_house_surcharge inc=500000000 base=497500000 r=0.7 s=0.3 bd=2500000 mh=3/undefined/undefined/]
+    p2[multi_house_surcharge inc=400000000 base=400000000 r=0.7 s=0.3 bd=0 mh=3/undefined/undefined/]
+ {"det":610260000,"loc":61026000,"total":671286000,"settle":[287950000,0,28795000,0,316745000],"keys":["priorPaidTax","priorPaidLocalTax","settlementAdditionalPayable","settlementRefund","settlementLocalPayable","settlementLocalRefund","settlementTotalDue","penaltyTax","buildingPenaltyTax"]}
+ W=[]
+=== 기납부 2021 걸침 | gate=OK / OK | 200 
+ calc=521050000 (2호=521050000 1호=341550000 groups) red=0 det=521050000 loc=52105000 rur=0 total=573155000
+    p1[multi_house_surcharge inc=500000000 base=497500000 r=0.6 s=0.2 bd=2500000 mh=3/undefined/undefined/]
+    p2[multi_house_surcharge inc=400000000 base=400000000 r=0.7 s=0.3 bd=0 mh=3/undefined/undefined/]
+ {"det":521050000,"loc":52105000,"total":573155000,"settle":[247950000,0,24795000,0,272745000],"keys":["priorPaidTax","priorPaidLocalTax","settlementAdditionalPayable","settlementRefund","settlementLocalPayable","settlementLocalRefund","settlementTotalDue","penaltyTax","buildingPenaltyTax"]}
+ W=[]
+=== 수정신고 완화=no | gate=OK / OK | 200 
+ calc=610260000 (2호=610260000 1호=341010000 groups) red=0 det=610260000 loc=61026000 rur=0 total=671286000
+    p1[multi_house_surcharge inc=500000000 base=497500000 r=0.7 s=0.3 bd=2500000 mh=3/undefined/undefined/]
+    p2[multi_house_surcharge inc=400000000 base=400000000 r=0.7 s=0.3 bd=0 mh=3/undefined/undefined/]
+ {"det":610260000,"loc":61026000,"total":671286000,"settle":[610260000,0,61026000,0,671286000],"amend":{"originalDeterminedTax":300000000,"amendedDeterminedTax":610260000,"additionalTax":310260000,"underReportingReductionRate":0.5,"underReportingPenalty":15513000,"latePaymentPenalty":0,"additionalLocalIncomeTax":31026000,"localIncomePenalty":{"filing":{"kind":"under_filing","base":31026000,"rate":0.1,"grossPenalty":3102600,"reductionRate":0.9,"reductionAmount":2792340,"reductionBasis":"지방세기본법 §57②1호가목","penalty":310260,"basis":"지방세기본법 §54 · 지방세기본법 §57②1호가목"},"total":310260,"localFinalDeadline":"2027-08-02","assumptions":["지방소득세를 국세와 같은 날 신고·납부한 것으로 보고 계산했습니다. 국세 신고를 지방소득세 신고로 보는 규정은 없습니다(지방자치단체가 보낸 납부서를 납부한 경우만 의제 — 지방세법 §103의5⑤·§103의7⑩). 확인 필요.","지방 법정신고·납부기한은 입력한 국세 기한이 2020년 3월 1일 이후면 그 기한에 2개월을 더한 날, 그 전이면 소득세 기한과 같은 날이며(지방세법 §103의5①·§103의7① — 2019.12.31. 개정, 2020.1.1. 시행), 어느 쪽이든 토·일·공휴일이면 다음 날로 미룹니다(지방세기본법 §24①). 국세 기한 연장(국세기본법 §5)을 입력에 반영했는지에 따라 일수가 달라질 수 있습니다. 확인 필요.","끝수는 원 미만 절사입니다. 지방세기본법 §59가 「국고금 관리법」 §47(10원 미만 끝수 불계산)을 준용하므로 지방자치단체 고지액과 10원 미만 차이가 날 수 있습니다. 확인 필요.","소득세법 §115 기장불성실가산세에 연동되는 지방세법 §103의8 가산세는 산정하지 않았습니다.","지방 법정기한이 2014년 1월 1일 전이면 구 지방세법상 소득세 부가세 체계(지방소득세 소득분)라 독립 가산세(지방세기본법 §53~§55)를 산정하지 않습니다. 확인 필요."]},"totalPayable":325773000},"keys":["priorPaidTax","priorPaidLocalTax","settlementAdditionalPayable","settlementRefund","settlementLocalPayable","settlementLocalRefund","settlementTotalDue","penaltyTax","buildingPenaltyTax","amendmentDetail"]}
+ W=[]
+=== 수정신고 완화=yes | gate=OK / OK | 200 
+ calc=430760000 (2호=430760000 1호=341010000 groups) red=0 det=430760000 loc=61026000 rur=0 total=491786000
+    p1[multi_house_surcharge inc=500000000 base=497500000 r=0.5 s=0.1 rel=0.1 bd=2500000 mh=3/undefined/undefined/]
+    p2[multi_house_surcharge inc=400000000 base=400000000 r=0.5 s=0.1 rel=0.1 bd=0 mh=3/undefined/undefined/]
+ {"det":430760000,"loc":61026000,"total":491786000,"settle":[430760000,0,61026000,0,491786000],"amend":{"originalDeterminedTax":300000000,"amendedDeterminedTax":430760000,"additionalTax":130760000,"underReportingReductionRate":0.5,"underReportingPenalty":6538000,"latePaymentPenalty":0,"additionalLocalIncomeTax":31026000,"localIncomePenalty":{"filing":{"kind":"under_filing","base":31026000,"rate":0.1,"grossPenalty":3102600,"reductionRate":0.9,"reductionAmount":2792340,"reductionBasis":"지방세기본법 §57②1호가목","penalty":310260,"basis":"지방세기본법 §54 · 지방세기본법 §57②1호가목"},"total":310260,"localFinalDeadline":"2027-08-02","assumptions":["지방소득세를 국세와 같은 날 신고·납부한 것으로 보고 계산했습니다. 국세 신고를 지방소득세 신고로 보는 규정은 없습니다(지방자치단체가 보낸 납부서를 납부한 경우만 의제 — 지방세법 §103의5⑤·§103의7⑩). 확인 필요.","지방 법정신고·납부기한은 입력한 국세 기한이 2020년 3월 1일 이후면 그 기한에 2개월을 더한 날, 그 전이면 소득세 기한과 같은 날이며(지방세법 §103의5①·§103의7① — 2019.12.31. 개정, 2020.1.1. 시행), 어느 쪽이든 토·일·공휴일이면 다음 날로 미룹니다(지방세기본법 §24①). 국세 기한 연장(국세기본법 §5)을 입력에 반영했는지에 따라 일수가 달라질 수 있습니다. 확인 필요.","끝수는 원 미만 절사입니다. 지방세기본법 §59가 「국고금 관리법」 §47(10원 미만 끝수 불계산)을 준용하므로 지방자치단체 고지액과 10원 미만 차이가 날 수 있습니다. 확인 필요.","소득세법 §115 기장불성실가산세에 연동되는 지방세법 §103의8 가산세는 산정하지 않았습니다.","지방 법정기한이 2014년 1월 1일 전이면 구 지방세법상 소득세 부가세 체계(지방소득세 소득분)라 독립 가산세(지방세기본법 §53~§55)를 산정하지 않습니다. 확인 필요."]},"totalPayable":137298000},"keys":["priorPaidTax","priorPaidLocalTax","settlementAdditionalPayable","settlementRefund","settlementLocalPayable","settlementLocalRefund","settlementTotalDue","penaltyTax","buildingPenaltyTax","amendmentDetail"]}
+ W=[]
+=== 수정신고 완화=모름 | gate=OK / OK | 200 
+ calc=610260000 (2호=610260000 1호=341010000 groups) red=0 det=610260000 loc=61026000 rur=0 total=671286000 REF={"determinedTax":430760000,"localIncomeTax":61026000,"totalTax":491786000}
+    p1[multi_house_surcharge inc=500000000 base=497500000 r=0.7 s=0.3 bd=2500000 mh=3/undefined/undefined/]
+    p2[multi_house_surcharge inc=400000000 base=400000000 r=0.7 s=0.3 bd=0 mh=3/undefined/undefined/]
+ {"det":610260000,"loc":61026000,"total":671286000,"settle":[610260000,0,61026000,0,671286000],"amend":{"originalDeterminedTax":300000000,"amendedDeterminedTax":610260000,"additionalTax":310260000,"underReportingReductionRate":0.5,"underReportingPenalty":15513000,"latePaymentPenalty":0,"additionalLocalIncomeTax":31026000,"localIncomePenalty":{"filing":{"kind":"under_filing","base":31026000,"rate":0.1,"grossPenalty":3102600,"reductionRate":0.9,"reductionAmount":2792340,"reductionBasis":"지방세기본법 §57②1호가목","penalty":310260,"basis":"지방세기본법 §54 · 지방세기본법 §57②1호가목"},"total":310260,"localFinalDeadline":"2027-08-02","assumptions":["지방소득세를 국세와 같은 날 신고·납부한 것으로 보고 계산했습니다. 국세 신고를 지방소득세 신고로 보는 규정은 없습니다(지방자치단체가 보낸 납부서를 납부한 경우만 의제 — 지방세법 §103의5⑤·§103의7⑩). 확인 필요.","지방 법정신고·납부기한은 입력한 국세 기한이 2020년 3월 1일 이후면 그 기한에 2개월을 더한 날, 그 전이면 소득세 기한과 같은 날이며(지방세법 §103의5①·§103의7① — 2019.12.31. 개정, 2020.1.1. 시행), 어느 쪽이든 토·일·공휴일이면 다음 날로 미룹니다(지방세기본법 §24①). 국세 기한 연장(국세기본법 §5)을 입력에 반영했는지에 따라 일수가 달라질 수 있습니다. 확인 필요.","끝수는 원 미만 절사입니다. 지방세기본법 §59가 「국고금 관리법」 §47(10원 미만 끝수 불계산)을 준용하므로 지방자치단체 고지액과 10원 미만 차이가 날 수 있습니다. 확인 필요.","소득세법 §115 기장불성실가산세에 연동되는 지방세법 §103의8 가산세는 산정하지 않았습니다.","지방 법정기한이 2014년 1월 1일 전이면 구 지방세법상 소득세 부가세 체계(지방소득세 소득분)라 독립 가산세(지방세기본법 §53~§55)를 산정하지 않습니다. 확인 필요."]},"totalPayable":325773000},"keys":["priorPaidTax","priorPaidLocalTax","settlementAdditionalPayable","settlementRefund","settlementLocalPayable","settlementLocalRefund","settlementTotalDue","penaltyTax","buildingPenaltyTax","amendmentDetail"]}
+ W=[]
+=== 경정청구 완화=yes | gate=OK / OK | 200 
+ calc=430760000 (2호=430760000 1호=341010000 groups) red=0 det=430760000 loc=61026000 rur=0 total=491786000
+    p1[multi_house_surcharge inc=500000000 base=497500000 r=0.5 s=0.1 rel=0.1 bd=2500000 mh=3/undefined/undefined/]
+    p2[multi_house_surcharge inc=400000000 base=400000000 r=0.5 s=0.1 rel=0.1 bd=0 mh=3/undefined/undefined/]
+ {"det":430760000,"loc":61026000,"total":491786000,"settle":[430760000,0,61026000,0,491786000],"amend":{"correctionKind":"refund_claim","originalDeterminedTax":600000000,"amendedDeterminedTax":430760000,"additionalTax":0,"underReportingReductionRate":0,"underReportingPenalty":0,"latePaymentPenalty":0,"additionalLocalIncomeTax":0,"totalPayable":0,"refundTax":169240000,"refundLocalIncomeTax":0,"claimReasonType":"ordinary","claimDeadline":"2032-05-31","isDeadlineExceeded":false},"keys":["priorPaidTax","priorPaidLocalTax","settlementAdditionalPayable","settlementRefund","settlementLocalPayable","settlementLocalRefund","settlementTotalDue","penaltyTax","buildingPenaltyTax","amendmentDetail"]}
+ W=[]
+=== 경정청구 완화=모름 | gate=OK / OK | 200 
+ calc=610260000 (2호=610260000 1호=341010000 groups) red=0 det=610260000 loc=61026000 rur=0 total=671286000 REF={"determinedTax":430760000,"localIncomeTax":61026000,"totalTax":491786000}
+    p1[multi_house_surcharge inc=500000000 base=497500000 r=0.7 s=0.3 bd=2500000 mh=3/undefined/undefined/]
+    p2[multi_house_surcharge inc=400000000 base=400000000 r=0.7 s=0.3 bd=0 mh=3/undefined/undefined/]
+ {"det":610260000,"loc":61026000,"total":671286000,"settle":[610260000,0,61026000,0,671286000],"amend":{"correctionKind":"refund_claim","originalDeterminedTax":600000000,"amendedDeterminedTax":610260000,"additionalTax":0,"underReportingReductionRate":0,"underReportingPenalty":0,"latePaymentPenalty":0,"additionalLocalIncomeTax":0,"totalPayable":0,"refundTax":0,"refundLocalIncomeTax":0,"claimReasonType":"ordinary","claimDeadline":"2032-05-31","isDeadlineExceeded":false},"keys":["priorPaidTax","priorPaidLocalTax","settlementAdditionalPayable","settlementRefund","settlementLocalPayable","settlementLocalRefund","settlementTotalDue","penaltyTax","buildingPenaltyTax","amendmentDetail"]}
+ W=[]

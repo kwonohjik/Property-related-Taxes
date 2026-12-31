@@ -175,10 +175,10 @@ describe("B-1 단건 명세서 인가 전 분 — 이월과세 A 채택이면 �
     expect(r.res.carryoverTaxationDetail.adoptedScenario).toBe("A");
     expect(rows[0]).toContain("§166③ — 권리가액 × 증여자 취득 당시 기준시가 / 관리처분 직전 기준시가");
   });
-  it("대조 — B 채택(증여자 300,000,000 · 299,010,000)은 종전 문구 · 매매 자산도 종전 문구", async () => {
+  it("대조 — B 채택(증여자 300,000,000 · 299,010,000)은 증여일 평가액(계획서 redev-statement-basis-label C) · 매매 자산은 종전 문구", async () => {
     const b = await acqRows({}, ACT("300000000"));
     expect(b.r.res.carryoverTaxationDetail.adoptedScenario).toBe("B");
-    expect(b.rows[0]).toContain("실제 취득가액 = 300,000,000 (실가 모드)");
+    expect(b.rows[0]).toContain("취득가액 = 300,000,000 (증여일 현재 평가액 — 이월과세를 적용하지 않은 계산");
     const p = await acqRows({ acquisitionCause: "purchase", acquisitionDate: "2012-01-01", carryover: undefined, useEstimatedAcquisition: true }, {});
     expect(p.rows[0]).toContain("(§166③ — 권리가액 × 취득 당시 기준시가");
     expect(p.rows[0]).not.toContain("증여자");

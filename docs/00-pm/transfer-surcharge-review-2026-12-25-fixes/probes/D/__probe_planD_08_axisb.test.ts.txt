@@ -1,0 +1,23 @@
+import { it, vi, beforeEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => ({ ...(await o<typeof import("@/lib/db/tax-rates")>()), preloadTaxRates: vi.fn() }));
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
+import { HOUSE, LAND, MIX, mk, issues, run, sum, line, logger, type J } from "./__probe_planD_lib";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+const log = logger("08_axisb");
+const go = async (nm: string, f: J) => { const x = await run(f); log(`[${nm}] ⑧=${JSON.stringify(issues(f)).slice(0, 700)}\n   ${line(sum(x), 160)}`); return x; };
+const LO = (o: J = {}): J => HOUSE({ selfOwns: "land_only", buildingOwnerSameHousehold: true, buildingOwnerHouseholdMerged: false, hasSeperateLandAcquisitionDate: true, landAcqMode: "actual", buildingAcqMode: "actual", landAcquisitionPrice: "250000000", buildingAcquisitionPrice: "", saleSplitMode: "actual", landTransferPrice: "1000000000", buildingTransferPrice: "", actualSalePrice: "1000000000", fixedAcquisitionPrice: "250000000", landStandardPriceAtTransfer: "675000000", buildingStandardPriceAtTransfer: "225000000", landAcquisitionDate: "2014-03-15", acquisitionArea: "90", transferArea: "90", buildingFootprintArea: "100", isUrbanArea: true, appurtenantLandZone: "metropolitan_residential", standardPriceAtAcquisition: "400000000", standardPriceAtTransfer: "900000000", standardPricePerSqmAtAcquisition: "1000000", standardPricePerSqmAtTransfer: "3000000", ...o });
+const L = LAND({ landNature: "appurtenant", actualSalePrice: "1000000000", fixedAcquisitionPrice: "250000000", acquisitionArea: "90", transferArea: "90" });
+const HALF = { ownershipNumerator: "50", ownershipDenominator: "100" };
+const second = (o: J = {}): J => { const s = makeDefaultAsset(2); return { ...s, acquisitionCause: "purchase", acquisitionDate: "2014-03-15", fixedAcquisitionPrice: "250000000", ...HALF, ...o }; };
+it("SR-29 축 B", async () => {
+  await go("축B 부수토지 50/50", mk({ assets: [{ ...L, ...HALF }, second()], n: 1, form: { assetSplitMode: "fractional", contractTotalPrice: "1000000000" } }));
+  await go("축B 주택 토지만 본인 50/50", mk({ assets: [{ ...LO(), ...HALF }, second({ landAcquisitionDate: "2014-03-15", hasSeperateLandAcquisitionDate: true, landAcqMode: "actual", buildingAcqMode: "actual", landAcquisitionPrice: "250000000", landStandardPriceAtTransfer: "675000000", buildingStandardPriceAtTransfer: "225000000", standardPricePerSqmAtTransfer: "3000000", standardPriceAtTransfer: "900000000", standardPricePerSqmAtAcquisition: "1000000", standardPriceAtAcquisition: "400000000" })], n: 1, form: { assetSplitMode: "fractional", contractTotalPrice: "1000000000" } }));
+  await go("단건 부수토지 50/100", mk({ assets: [{ ...L, ...HALF }], n: 1 }));
+  await go("단건 주택 토지만 본인 50/100", mk({ assets: [{ ...LO(), ...HALF }], n: 1 }));
+  await go("단건 주택 토지만 본인 100", mk({ assets: [LO()], n: 1 }));
+  const BLD: J = { ...makeDefaultAsset(1), assetKind: "building", acquisitionCause: "purchase", acquisitionDate: "2014-03-15", regionCode: "1168010600", addressJibun: "서울특별시 강남구 역삼동 3", actualSalePrice: "500000000", fixedAcquisitionPrice: "200000000", acquisitionArea: "100", transferArea: "100" };
+  await go("상가건물 + 부수토지 카드", mk({ assets: [BLD, L], n: 1 }));
+  await go("부수토지 + 일반토지", mk({ assets: [L, { ...L, assetId: "asset-X", landNature: "standalone" }], n: 1 }));
+  await go("겸용 + 부수토지", mk({ assets: [MIX(), { ...L, assetId: "asset-Y" }], n: 1 }));
+}, 60000);

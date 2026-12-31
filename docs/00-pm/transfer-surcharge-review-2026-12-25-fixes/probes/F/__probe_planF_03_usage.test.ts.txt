@@ -1,0 +1,49 @@
+import { appendFileSync } from "node:fs";
+const OUTF = "<scratchpad>/F/03_usage.txt";
+import { describe, it } from "vitest";
+import { NextRequest } from "next/server";
+import { buildCaseForm, type RulingCase } from "./calc/one-house-rulings/harness";
+import { POST as SURCHARGE_POST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { validateAllSteps } from "@/lib/calc/one-house-exemption-validate";
+import { surchargeSimulationUnsupportedReason } from "@/lib/calc/surcharge-simulation-input";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+
+const GANGNAM = "1168010100", SEOCHO = "1165010100";
+const s0 = (top: Record<string, unknown>, houses = 1) =>
+  buildCaseForm({
+    id: "uc", docNo: "", docDate: "", basis: "current", today: "2026-10-23", summary: "", bucket: "match",
+    form: {
+      transferDate: "2026-11-02", contractTotalPrice: "1500000000", isOneHousehold: true, ...top,
+      asset: { assetKind: "housing", acquisitionDate: "2015-01-01", regionCode: GANGNAM, standardPriceAtTransfer: "900000000", residencePeriodMonthsAsset: "60" },
+      houses: Array.from({ length: houses }, (_, i) => ({ id: `sc${i}`, regionCode: SEOCHO, officialPrice: "800000000", acquisitionDate: "2014-01-01" })),
+    },
+  } as unknown as RulingCase);
+const post = async (f: ReturnType<typeof s0>) => {
+  const res = await SURCHARGE_POST(new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", {
+    method: "POST", headers: { "Content-Type": "application/json", ...(RATE_LIMIT_BYPASS_HEADER ? { [RATE_LIMIT_BYPASS_HEADER]: "true" } : {}) },
+    body: JSON.stringify({ ...buildMultiHouseSurchargeApiBody(f), simulation: { acquisitionPrice: 500_000_000, expenses: 0 } }),
+  }));
+  const j = await res.json();
+  return { status: res.status, d: (j as any).data ?? j };
+};
+const uc = (c: string) => ({ usageChangedBeforeBalance: true, usageChangedBeforeBalanceContractDate: c });
+describe("N3 usage", () => {
+  it("matrix", async () => {
+    const cases: Array<[string, Record<string, unknown>, number]> = [
+      ["off 2h", {}, 1], ["off 3h", {}, 2],
+      ["2022-10-20 2h", uc("2022-10-20"), 1], ["2022-10-21 2h", uc("2022-10-21"), 1],
+      ["2025-02-27 2h", uc("2025-02-27"), 1], ["2025-02-28 2h", uc("2025-02-28"), 1],
+      ["2026-06-01 2h", uc("2026-06-01"), 1], ["2026-06-01 3h", uc("2026-06-01"), 2],
+    ];
+    for (const [n, t, h] of cases) {
+      const f = s0(t, h);
+      const { status, d } = await post(f);
+      const iss = validateAllSteps(f).filter((e) => /usageChanged/.test(e.field ?? "")).map((e) => `${e.severity}:${e.message}`);
+      const sim = d.simulation;
+      appendFileSync(OUTF, "\n" + JSON.stringify({ n, status, scope: d.scope, t: d.headline?.result?.surchargeType, app: d.headline?.result?.surchargeApplicable,
+        w: (d.headline?.result?.warnings ?? []).map((x: string) => x.slice(0, 90)), simKeys: sim ? Object.keys(sim) : null, sim: JSON.stringify(sim)?.slice(0, 700), unsup: surchargeSimulationUnsupportedReason(f), iss,
+        uc: /용도변경/.test(JSON.stringify(d)) }));
+    }
+  }, 55_000);
+});

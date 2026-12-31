@@ -1,0 +1,27 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => { const a = await o<typeof import("@/lib/db/tax-rates")>(); return { ...a, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => a.loadFallbackTransferRates(d)) }; });
+import { writeFileSync } from "node:fs";
+import { NextRequest } from "next/server";
+import { POST as JUDGE } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { createInitialOneHouseJudgmentForm } from "@/lib/stores/one-house-judgment-form.types";
+import { makeHouse } from "./calc/one-house-rulings/harness";
+import { OUT, type J } from "./__probe_planF_lib";
+it("판정 메뉴 행 — 자가 재건축·원조합원", async () => {
+  const out: string[] = [];
+  const mk = (sellAcq: string, over: J): J => { const f = createInitialOneHouseJudgmentForm() as J; return { ...f, isOneHousehold: true, transferDate: "2026-11-02", contractTotalPrice: "900000000", assets: [{ ...f.assets[0], assetKind: "housing", acquisitionDate: sellAcq, regionCode: "1168010100", standardPriceAtTransfer: "700000000", residenceInputMode: "direct", residencePeriods: [] }], houses: [makeHouse("a", { regionCode: "1165010100", officialPrice: "800000000", acquisitionDate: "2011-06-01", acquisitionOrigin: "general", ...over } as never)], presaleRights: [] }; };
+  const cases: [string, J][] = [
+    ["자가재건축 종전2004 완공2011", mk("2005-01-01", { acquisitionOrigin: "self_rebuild", rightAcquisitionDate: "2004-02-01" })],
+    ["원조합원주택 종전2004 완공2011", mk("2005-01-01", { acquisitionOrigin: "original_member_house", rightAcquisitionDate: "2004-02-01" })],
+    ["자가재건축 종전2010-05 완공2014", mk("2005-01-01", { acquisitionOrigin: "self_rebuild", rightAcquisitionDate: "2010-05-01", acquisitionDate: "2014-03-10" })],
+    ["원조합원주택 종전2010-05 완공2014", mk("2005-01-01", { acquisitionOrigin: "original_member_house", rightAcquisitionDate: "2010-05-01", acquisitionDate: "2014-03-10" })],
+  ];
+  for (const [n, f] of cases) {
+    const body = buildMultiHouseSurchargeApiBody(f as never) as J;
+    const res = await JUDGE(new NextRequest("http://localhost/x", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }));
+    const d = ((await res.json()) as J).data; const r = d?.rows?.houses?.[1]?.result;
+    const row = JSON.stringify(body).match(/\{[^{}]*"id":"a"[^{}]*\}/)?.[0] ?? "";
+    out.push(`## ${n} st${res.status} applicable=${r?.surchargeApplicable} 세율배제=${r?.rateSurchargeStatutoryExcluded} type=${r?.surchargeType} crisis=${JSON.stringify(r?.crisisAcquisition)} W=${JSON.stringify((r?.warnings ?? []).map((w: string) => w.slice(0, 90)))} pred=${row.match(/"predecessorHouseAcquisitionDate":"[^"]*"/)} orig=${row.match(/"originalMemberHouseAcquisitionDate":"[^"]*"/)}`);
+  }
+  writeFileSync(`${OUT}/11.txt`, out.join("\n"));
+}, 60000);

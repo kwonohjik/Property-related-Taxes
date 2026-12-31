@@ -1,0 +1,61 @@
+import fs from "node:fs";
+import { it, vi, beforeEach, afterEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>();
+  return { ...actual, preloadTaxRates: vi.fn() };
+});
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(true),
+}));
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { createDefaultTransferFormData } from "@/lib/stores/calc-wizard-store";
+import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
+import type { HouseEntry } from "@/lib/stores/calc-wizard-asset-nbl";
+import type { MultiTransferFormData } from "@/lib/stores/multi-transfer-tax-store";
+import { runMulti } from "./calc/_helpers/single-multi-route-parity";
+import { validateMultiSettings, notReadyPropertiesMessage } from "@/lib/calc/multi-transfer-tax-validate";
+const F = "<scratchpad>/c2_relief.txt";
+const GANGNAM = "1168010100";
+const row = (id: string, acq: string, over: Partial<HouseEntry> = {}): HouseEntry => ({
+  id, region: "capital", regionCode: GANGNAM, acquisitionDate: acq, officialPrice: "900000000", isInherited: false, isLongTermRental: false,
+  isApartment: true, isOfficetel: false, isUnsoldHousing: false, addressJibun: `주소 ${id}`, ...over }) as HouseEntry;
+function mk(id: string, acq: string, td: string, sale: string, cost: string, houses: HouseEntry[], over: Partial<TransferFormData> = {}, asset: Record<string, unknown> = {}): TransferFormData {
+  const f = createDefaultTransferFormData();
+  Object.assign(f, { transferDate: td, isOneHousehold: true, contractTotalPrice: sale, householdNoPresaleRightsConfirmed: true,
+    householdNoOtherHousesConfirmed: houses.length === 0, residencePeriodMonths: "0", houses, householdHousingCount: String(houses.length + 1),
+    isRegulatedArea: true, wasRegulatedAtAcquisition: false, ...over });
+  Object.assign(f.assets[0], { assetKind: "housing", acquisitionCause: "purchase", acquisitionDate: acq, actualSalePrice: sale,
+    fixedAcquisitionPrice: cost, addressJibun: `주소 ${id}`, regionCode: GANGNAM, residenceInputMode: "direct", residencePeriods: [], residencePeriodMonthsAsset: "0", ...asset });
+  return f;
+}
+const land = (id: string, td: string, sale: string, cost: string, nbl: boolean) =>
+  mk(id, "2015-01-01", td, sale, cost, [], { isRegulatedArea: false }, { assetKind: "land", isNonBusinessLand: nbl, acquisitionArea: "100", transferArea: "100" });
+beforeEach(() => { vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+afterEach(() => vi.unstubAllGlobals());
+const settings = (forms: TransferFormData[]) => ({ taxYear: Number(forms[0].transferDate.slice(0, 4)), annualBasicDeductionUsed: "0", basicDeductionAllocation: "EARLIEST_TRANSFER",
+  properties: forms.map((form, i) => ({ propertyId: `p${i + 1}`, propertyLabel: `자산${i + 1}`, form, completionPercent: 100 })) }) as unknown as MultiTransferFormData;
+async function show(label: string, forms: TransferFormData[]) {
+  const v = validateMultiSettings(settings(forms));
+  const m = await runMulti(forms);
+  const d = (m.json.data ?? {}) as Record<string, unknown>;
+  fs.appendFileSync(F, JSON.stringify({ label, validate: v, status: m.status, err: m.status === 200 ? undefined : m.json, total: m.totalTax, calc: d.calculatedTax, g: d.calculatedTaxByGroups, gen: d.calculatedTaxByGeneral, method: d.comparedTaxApplied,
+    loss: d.lossOffsetTable, bd: d.basicDeduction, local: d.localIncomeTax, props: m.props.map((p) => [p.propertyId, p.isExempt, p.rateGroup, p.income ?? p.transferIncome, p.lossOffsetFromSameGroup, p.lossOffsetFromOtherGroup, p.incomeAfterOffset, p.allocatedBasicDeduction ?? p.basicDeduction, p.taxBaseShare, p.appliedRate, p.surchargeRate, p.surchargeType]), ready: notReadyPropertiesMessage(settings(forms).properties), notices: d.notices ?? d.lawChangeNotices ?? d.surchargeReliefNotice, keys: Object.keys(d).filter((k) => /relief|notice/i.test(k)), warnings: (d.warnings as string[] | undefined)?.map((w) => w.slice(0, 400)) }) + "\n");
+}
+const rA = () => row("A", "2014-01-01"), rB = () => row("B", "2013-01-01"), rC = () => row("C", "2015-01-01"), rD = () => row("D", "2016-01-01");
+it("init", () => fs.writeFileSync(F, ""));
+const a = (td: string, ans: string) => mk("A", "2014-01-01", td, "1000000000", "500000000", [rB(), rC(), rD()], {}, { surchargeReliefHouse: ans });
+const b = (td: string, ans: string) => mk("B", "2013-01-01", td, "900000000", "500000000", [rC(), rD()], {}, { surchargeReliefHouse: ans });
+it("d1 2026 no/yes", async () => { await show("d1 no,yes", [a("2026-05-10", "no"), b("2026-07-20", "yes")]); await show("d1 rev", [b("2026-07-20", "yes"), a("2026-05-10", "no")]); });
+it("d2 yes/yes", async () => { await show("d2 yes,yes", [a("2026-05-10", "yes"), b("2026-07-20", "yes")]); });
+it("d3 no/unknown", async () => { await show("d3 no,unknown", [a("2026-05-10", "no"), b("2026-07-20", "unknown")]); await show("d3b unk,unk", [a("2026-05-10", "unknown"), b("2026-07-20", "unknown")]); });
+it("d4 유예 0509 + yes", async () => { await show("d4", [a("2026-05-09", ""), b("2026-07-20", "yes")]); });
+it("d5 2027 완화 3주택(+10) 차손 ↔ 비사업용토지(+10) 차익", async () => {
+  const al = mk("A", "2014-01-01", "2027-05-20", "500000000", "700000000", [rB(), rC(), rD()], {}, { surchargeReliefHouse: "yes" });
+  await show("d5", [al, land("N", "2027-07-10", "800000000", "400000000", true), land("L", "2027-09-10", "800000000", "400000000", false)]);
+});
+it("d6 2027 2년 미만 완화", async () => {
+  const x = mk("X", "2025-12-01", "2027-05-20", "900000000", "500000000", [rB(), rC(), rD()], {}, { surchargeReliefHouse: "yes" });
+  await show("d6 short", [x, b("2027-07-20", "yes")]);
+});

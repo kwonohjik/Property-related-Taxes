@@ -6,7 +6,7 @@
  * - D-58: 한 어절 주소(「분당구」·「강남구역삼동123」)는 파싱 실패로 「아님(low)」 — 결정 #60(모르면 조정대상지역으로 보고 확인 필요)과 반대.
  *
  * 고친 뒤: 그날 지정된 구가 있으면 지정 + 「구를 확인하세요」(medium — 결과 고지 대상), 없으면 미지정(high). 한 어절은 아는 시·도면 그 시·도 안
- * 지정 유무, 데이터 미수록 시·도면 직접 확인(low · 아님 — P-B), 모르는 어절이면 그날 지정된 곳이 있을 때 조정대상지역(low).
+ * 지정 유무, 지정된 적 없는 시·도면 아님(high), 모르는 어절이면 그날 지정된 곳이 있을 때 조정대상지역(low).
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { NextRequest } from "next/server";
@@ -52,9 +52,9 @@ describe("D-58 한 어절 주소", () => {
   it.each(["분당구", "강남구역삼동123", "강남구"])("%s → 지정 · low(확인 필요)", (a) => {
     expect(j(a, "2021-06-01")).toMatchObject({ isRegulated: true, confidence: "low" });
   });
-  it("아는 시·도 한 어절 — 시·도 전역 엔트리(서울)는 그 판정 · 미수록 시·도(제주)는 아님 + 직접 확인(P-B)", () => {
+  it("아는 시·도 한 어절 — 시·도 전역 엔트리(서울)는 그 판정 · 지정된 적 없는 시·도(제주)는 아님(high — SR1225-108)", () => {
     expect(j("서울특별시", "2021-06-01")).toMatchObject({ isRegulated: true, confidence: "high" });
-    expect(j("제주특별자치도", "2021-06-01")).toMatchObject({ isRegulated: false, confidence: "low" });
+    expect(j("제주특별자치도", "2021-06-01")).toMatchObject({ isRegulated: false, confidence: "high" });
   });
   it("수록 시·도인데 시군구가 없으면 그 시·도 안 지정 유무 — 경기도 2021 지정 있음 / 2024-06-01 경기도 지정 없음", () => {
     expect(j("경기도", "2021-06-01")).toMatchObject({ isRegulated: true, confidence: "low" });

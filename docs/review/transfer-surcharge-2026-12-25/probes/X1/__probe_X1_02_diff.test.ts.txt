@@ -1,0 +1,20 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => { const a = await o<typeof import("@/lib/db/tax-rates")>(); return { ...a, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => a.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<typeof import("@/lib/api/rate-limit")>()), checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import fs from "node:fs"; import path from "node:path";
+import { buildCaseForm } from "./calc/one-house-rulings/harness";
+import { calcForm, menu, single, multi, mixed, key, out, GANGNAM } from "./__probe_X1_lib";
+const DIR = path.join(__dirname, "calc/one-house-rulings/cases");
+const cases = fs.readdirSync(DIR).filter((f) => f.endsWith(".json")).sort().flatMap((f) => { const p = JSON.parse(fs.readFileSync(path.join(DIR, f), "utf8")); return Array.isArray(p) ? p : [p]; });
+it("diff", async () => {
+  const o: any = {};
+  for (const id of ["N-G105-completed-exception", "F059-current", "E166-current"]) for (const price of ["800000000", "2000000000"]) {
+    const c = cases.find((x: any) => x.id === id); vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date(`${c.today}T03:00:00Z`));
+    const f: any = buildCaseForm(c); f.contractTotalPrice = price; f.assets[0] = { ...f.assets[0], regionCode: GANGNAM, standardPriceAtTransfer: f.assets[0].standardPriceAtTransfer || "700000000" };
+    const cf = calcForm(f); const m = await menu(f), s = await single(cf), mx = await mixed(cf);
+    const S = (x: any) => ({ k: key(x), is: x.is, ex: x.ex, add: x.add, ltd: x.ltd, tax: x.tax, warn: (x.warn ?? []).map((w: string) => w.slice(0, 260)), err: x.err });
+    o[`${id} ${price}`] = { case: price === "800000000" ? c.form : undefined, menu: S(m), single: S(s), mixed: { ...S(mx), exempt: mx.raw?.housingPart?.isExempt, basis: mx.raw?.housingPart?.exemptBasis ?? mx.raw?.housingPart?.exemptReason, rr: mx.raw?.rentalResidence, steps: (mx.raw?.steps ?? []).map((q: any) => `${q.label}: ${String(q.formula).slice(0, 120)}`).slice(0, 12) }, mixedBody: price === "800000000" ? Object.fromEntries(Object.entries(mx.body).filter(([k]) => /right|temp|house|presale|89|rental/i.test(k))) : undefined };
+    vi.useRealTimers();
+  }
+  out("diff", o);
+}, 60000);

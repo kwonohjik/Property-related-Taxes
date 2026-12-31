@@ -17,6 +17,7 @@ import {
 } from "@/lib/tax-engine/deductions/family-business";
 import type { FamilyBusinessInheritanceInput } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { INH } from "@/lib/tax-engine/legal-codes";
+import { FB_ADDITIONAL_MET } from "@/__tests__/_helpers/fb-additional-met";
 
 const 억 = 100_000_000;
 
@@ -172,15 +173,14 @@ describe("FB-MULTI-PHASE2 — calcFamilyBusinessDeductionPhase2 복수가업 통
       operatingYears: 30,
       deathDate: "2024-01-01",
       additionalFamilyBusinesses: [
-        { operatingYears: 25, businessValue: 500 * 억, label: "B 제조법인" },
-        { operatingYears: 15, businessValue: 400 * 억, label: "C 도매" },
+        { ...FB_ADDITIONAL_MET, operatingYears: 25, businessValue: 500 * 억, label: "B 제조법인" },
+        { ...FB_ADDITIONAL_MET, operatingYears: 15, businessValue: 400 * 억, label: "C 도매" },
       ],
     });
     const r = calcFamilyBusinessDeductionPhase2({
       input: fb,
       estateItems: undefined,
       familyBusinessValueOverride: 100 * 억, // 주 가업 가액
-      taxIfNoFBD: 0,
       lawRef: INH.FAMILY_BUSINESS_DEDUCTION,
     });
     expect(r.detail.eligible).toBe(true);
@@ -200,13 +200,12 @@ describe("FB-MULTI-PHASE2 — calcFamilyBusinessDeductionPhase2 복수가업 통
   it("FB-MULTI-PHASE2-INELIGIBLE: 주 가업 자격 미충족(영위 5년) → 복수가업 무시, 공제 0", () => {
     const fb = buildPassingFB({
       operatingYears: 5, // 10년 미만 → 미충족
-      additionalFamilyBusinesses: [{ operatingYears: 30, businessValue: 500 * 억 }],
+      additionalFamilyBusinesses: [{ ...FB_ADDITIONAL_MET, operatingYears: 30, businessValue: 500 * 억 }],
     });
     const r = calcFamilyBusinessDeductionPhase2({
       input: fb,
       estateItems: undefined,
       familyBusinessValueOverride: 100 * 억,
-      taxIfNoFBD: 0,
       lawRef: INH.FAMILY_BUSINESS_DEDUCTION,
     });
     expect(r.detail.eligible).toBe(false);
@@ -220,7 +219,6 @@ describe("FB-MULTI-PHASE2 — calcFamilyBusinessDeductionPhase2 복수가업 통
       input: fb,
       estateItems: undefined,
       familyBusinessValueOverride: 100 * 억,
-      taxIfNoFBD: 0,
       lawRef: INH.FAMILY_BUSINESS_DEDUCTION,
     });
     expect(r.detail.multipleBusinessDetail).toBeUndefined();
@@ -238,7 +236,6 @@ describe("FB-MULTI-PHASE2 — calcFamilyBusinessDeductionPhase2 복수가업 통
       input: fb,
       estateItems: undefined,
       familyBusinessValueOverride: 100 * 억,
-      taxIfNoFBD: 0,
       lawRef: INH.FAMILY_BUSINESS_DEDUCTION,
     });
     expect(r.detail.multipleBusinessDetail).toBeUndefined();

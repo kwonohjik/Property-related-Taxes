@@ -1,0 +1,10 @@
+import { it } from "vitest";
+import { mk, run, issues, sum, line, logger, HOUSE, type J } from "./__probe_v-S1-반박_lib";
+const log = logger("f_landonly");
+const LO = (o: J = {}): J => HOUSE({ selfOwns: "land_only", buildingOwnerSameHousehold: true, buildingOwnerHouseholdMerged: false, hasSeperateLandAcquisitionDate: true, landAcqMode: "actual", buildingAcqMode: "actual", landAcquisitionPrice: "375000000", buildingAcquisitionPrice: "125000000", saleSplitMode: "actual", landTransferPrice: "1500000000", buildingTransferPrice: "500000000", landStandardPriceAtTransfer: "675000000", buildingStandardPriceAtTransfer: "225000000", landAcquisitionDate: "2014-03-15", acquisitionArea: "200", transferArea: "200", buildingFootprintArea: "100", isUrbanArea: true, appurtenantLandZone: "metropolitan_residential", standardPriceAtAcquisition: "400000000", standardPriceAtTransfer: "900000000", standardPricePerSqmAtAcquisition: "1000000", standardPricePerSqmAtTransfer: "3000000", ...o });
+it("G1-06 대체 경로", async () => {
+  for (const n of [1, 2]) for (const [p, a] of [["같은세대", LO()], ["다른세대", LO({ buildingOwnerSameHousehold: false, buildingOwnerHouseholdMerged: undefined })]] as [string, J][]) {
+    const f = mk({ asset: a, n, td: "2026-06-10" }); const x = await run(f);
+    log(`## ${p} n${n} iss=${JSON.stringify(issues(f))} ${line(sum(x)).slice(0, 400)}`);
+  }
+}, 60000);

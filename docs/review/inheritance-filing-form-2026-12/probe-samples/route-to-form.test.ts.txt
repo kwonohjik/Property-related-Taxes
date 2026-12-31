@@ -1,0 +1,45 @@
+import { describe, it, vi } from "vitest";
+import { NextRequest } from "next/server";
+
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+
+import { POST } from "@/app/api/calc/inheritance/route";
+import { buildFilingForm9Data } from "@/lib/calc/filing-form-9-data";
+
+const heirs = [
+  { id: "s", relation: "spouse", name: "배우자", birthDate: "1950-01-01" },
+  { id: "c", relation: "child", name: "자녀", birthDate: "1980-01-01" },
+];
+const body = {
+  decedentType: "resident",
+  deathDate: "2026-03-05",
+  estateItems: [{ id: "e1", category: "cash", name: "현금", marketValue: 5e9 }],
+  preGiftsWithin10Years: [],
+  heirs,
+  deductionInput: { heirs },
+  creditInput: { isFiledOnTime: true },
+};
+
+describe("probe", () => {
+  it("route → 별지9호 칸", async () => {
+    const res = await POST(
+      new NextRequest("http://localhost/api/calc/inheritance", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      }),
+    );
+    const json = await res.json();
+    if (res.status !== 200) {
+      console.log(res.status, JSON.stringify(json).slice(0, 800));
+      return;
+    }
+    const d = buildFilingForm9Data(json.result, heirs as never, body.deathDate);
+    console.log(JSON.stringify(d.values));
+    console.log("신고기한", d.filingDueDate, "분납기한", d.installmentDueDate);
+  });
+});

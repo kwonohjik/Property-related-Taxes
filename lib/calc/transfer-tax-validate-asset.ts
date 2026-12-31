@@ -48,13 +48,23 @@ import { validateSplitLandExprAsset } from "./transfer-tax-validate-expropriatio
 import { validateRentalHousingException } from "./transfer-tax-validate-rental-exception";
 import { validateDepreciation } from "./transfer-tax-validate-depreciation";
 import { validateRelatedPartyPrice } from "./transfer-tax-validate-related-party-price";
+import { validateBuyerPaidTax } from "./buyer-paid-tax-form";
+import { buildTransferTaxRequestBody } from "./transfer-tax-api";
+import { buyerPaidTaxOn } from "@/lib/stores/calc-wizard-asset-buyer-paid-tax";
 import { validateHousingExcessSplitInputs } from "./transfer-tax-validate-housing-excess";
 import { footprintExtensionError } from "./house-footprint-extension";
 import { appurtenantCardsZoneError } from "./transfer-tax-validate-housing-excess";
+import { appurtenantCardsFootprintError } from "./transfer-tax-validate-housing-excess";
 import { validateSeparateLandDateRequired } from "./separate-land-date-required";
 import type { TransferFormData, AssetForm } from "@/lib/stores/calc-wizard-store";
 import { isFullFractionalBundle } from "./transfer-tax-api-helpers";
 import { reverseAppurtenantHouseAssetId } from "./reverse-appurtenant-house";
+import { landFirstHouseAppurtenantBundle } from "./reverse-appurtenant-house";
+import { landFirstHouseAppurtenantMessage } from "./reverse-appurtenant-house";
+import { mixedUseAppurtenantCardBundle } from "./reverse-appurtenant-house";
+import { appurtenantLandWithoutHouseOrBuilding } from "./reverse-appurtenant-house";
+import { appurtenantLandWithoutHouseOrBuildingMessage } from "./reverse-appurtenant-house";
+import { mixedUseAppurtenantCardMessage } from "./reverse-appurtenant-house";
 import {
   ownershipRatioError,
   formatOwnershipPercent,
@@ -85,6 +95,7 @@ export function todayLocalISO(): string {
 export { validateAssetAcquisition } from "./transfer-tax-validate-acquisition";
 import { validateAssetAcquisition } from "./transfer-tax-validate-acquisition";
 import { sameHouseholdInheritanceOrderError } from "./same-household-inheritance-order";
+import { landHouseholdIssue } from "./transfer-later-land-household";
 import { primaryAcquisitionDateOf } from "./transfer-tax-api-carryover";
 import { decedentOrderBasisDate } from "./decedent-order-basis";
 import { effectiveBundledSaleMode } from "@/lib/calc/bundled-sale-mode";
@@ -284,6 +295,7 @@ export function validateAssetEntry(
       (other) =>
         other.assetId !== a.assetId &&
         (other.assetKind === "housing" ||
+          other.assetKind === "redevelopment_apt" || // SR1225-28 — 재개발 완공 아파트도 주택
           other.assetKind === "right_to_move_in" ||
           other.assetKind === "presale_right"),
     );
@@ -301,6 +313,16 @@ export function validateAssetEntry(
         "landNature",
         `${label}: 주택부수토지를 첫 자산으로 넣고 주택을 함께 양도하는 자산으로 넣으면 1세대1주택 판정에 필요한 세대·거주기간·조정대상지역 입력이 열리지 않아 계산할 수 없습니다. 주택을 첫 자산으로, 이 토지를 함께 양도하는 자산(주택부수토지)으로 입력하세요 — 배율 이내·초과 구분과 1세대1주택 합산 판정을 합니다(소득세법 §89①3호).`,
       );
+    }
+    // SR1225-29(Q-15) — 부수토지로 골랐는데 묶음에 주택도 건물도 없다(단독 · 같은 토지 지분 분할) — 주택 「본인 양도분은 토지뿐」 또는 「독립 나대지」로 안내(⑫ 짝 없음).
+    if (appurtenantLandWithoutHouseOrBuilding(a, form.assets, form.assetSplitMode)) return fieldError("landNature", appurtenantLandWithoutHouseOrBuildingMessage(label));
+    // SR1225-28(Q-14) — 겸용주택의 부수토지를 따로 넣은 묶음(겸용 + 부수토지 카드 · 부수토지 첫 자산 + 겸용)은 막는다(⑫ `mixedUseAppurtenantCardWire`).
+    if (a.landNature === "appurtenant" && mixedUseAppurtenantCardBundle(form.assets, form.assetSplitMode)) {
+      return fieldError("landNature", mixedUseAppurtenantCardMessage(label));
+    }
+    // SR1225-05 추가 결정 7 — 주택 + 부수토지를 함께 양도하는데 토지가 첫 자산(일반 토지 · 부수토지 + 주택 2건 등)이면 막는다.
+    if (index === 0 && landFirstHouseAppurtenantBundle(form.assets, form.assetSplitMode)) {
+      return fieldError("landNature", landFirstHouseAppurtenantMessage(label));
     }
     /**
      * US-34 — 조특법 §98 시리즈 감면주택의 부수토지를 별도 토지 카드로 나누면 토지분이 특례에서 빠진다(토지 카드에는 감면을 걸 수 없다 —
@@ -357,7 +379,7 @@ export function validateAssetEntry(
   // 보유 중 수평 증축 — ⑤ 칸 노출·④ 전송과 같은 술어(`footprintExtensionActive`). 분리 5칸(아래)보다 먼저 소재지·면적을 요구한다.
   const extensionError = footprintExtensionError(a, { transferDate: form.transferDate, isNonPrimary: index > 0 });
   if (extensionError) return fieldError(extensionError.field, `${label}: ${extensionError.message}`);
-  const housingExcessError = validateHousingExcessSplitInputs(a, label, form.transferDate, index > 0);
+  const housingExcessError = validateHousingExcessSplitInputs(a, label, form.transferDate, index > 0, form.assets.length > 1);
   if (housingExcessError) return housingExcessError;
 
   // NBL2611-C4 — 배율 초과분 유예기간 행(영 §168의14①) 필수 입력·역순 — NBL 섹션과 같은 helper(`graceRowIssue`). 입력이 보이는 자산(⑤ `housingExcessGraceApplies`)만 막는다.
@@ -366,6 +388,9 @@ export function validateAssetEntry(
 
   // NBL2611-V4-HS02 — 주 자산 주택 + 함께 양도 부수토지 카드: 카드 합계가 정착면적 × 3을 넘으면 소재지 구분 필수(⑫ `refineAppurtenantCardsZone`과 같은 술어).
   if (index === 0) {
+    // SR1225-05 — 부수토지 카드가 있으면 정착면적 필수(소재지 구분은 정착면적이 있어야 잰다). 「같은 물건 지분 분할」의 형제는 부수토지 카드가 아니다.
+    const footprintError = form.assetSplitMode !== "fractional" ? appurtenantCardsFootprintError(a, form.assets.slice(1), label) : null;
+    if (footprintError) return footprintError;
     const cardsZoneError = appurtenantCardsZoneError(a, form.assets.slice(1), label);
     if (cardsZoneError) return cardsZoneError;
   }
@@ -502,6 +527,9 @@ export function validateAssetEntry(
   if (index === 0) {
     const relatedPartyError = validateRelatedPartyPrice(form, label);
     if (relatedPartyError) return relatedPartyError;
+    // ⑧ 매수자 부담 양도소득세 합산 — 범위·미응답. ⑫·route와 같은 술어(`buyerPaidTaxIssue`)
+    const buyerPaidError = validateBuyerPaidTax(form, label, buildTransferTaxRequestBody);
+    if (buyerPaidError) return buyerPaidError;
   }
 
   // ⑧ 겸용주택 양도가액 안분 방식(계약서 구분·감정가액) — ⑤ `MixedUseSaleSplitSection`·④와 같은 범위 술어
@@ -546,7 +574,8 @@ export function validateAssetEntry(
     undefined,
     // §161 취득 뒤 하락했다가 회복한 입력을 12억 이하에서만 연다 — 물건 양도가액은 ④가 보내는 값과 같은 단건 계약 총액이다.
     // 함께양도 묶음·부담부증여는 12억 판정가가 엔진/route에서 정해져 ⑧이 모른다 → 미전달(열지 않는다).
-    form.assets.length === 1 && a.transferType !== "burdened_gift" && parseAmount(form.contractTotalPrice) > 0
+    // 매수자 부담세액을 더하면 매매대금이 판정가가 아니다 → 미전달.
+    form.assets.length === 1 && a.transferType !== "burdened_gift" && !buyerPaidTaxOn(form) && parseAmount(form.contractTotalPrice) > 0
       ? { transferPrice: parseAmount(form.contractTotalPrice) }
       : undefined,
     rf.provisoReason,
@@ -559,6 +588,10 @@ export function validateAssetEntry(
   // 날짜 순서 (취득-양도·상속·증여) — 실시간 인라인 경고와 단일 진실 공유
   const dateOrder = getAssetDateOrderIssue(a, form.transferDate);
   if (dateOrder) return fieldError(dateOrder.field, `${label}: ${dateOrder.message}`);
+
+  // ⑧ 증여·상속으로 받은 나중 부수토지의 동일세대 질문 — ⑤·④와 같은 술어.
+  const land = landHouseholdIssue(a, form);
+  if (land) return fieldError(land.field, `${label}: ${land.message}`);
 
   return null;
 }

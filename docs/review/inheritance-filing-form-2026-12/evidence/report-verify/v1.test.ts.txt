@@ -1,0 +1,40 @@
+/** 통합 보고서 담당의 재확인 probe — 약한 근거로 지목된 항목만 */
+import { describe, it, vi } from "vitest";
+import { NextRequest } from "next/server";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { POST } from "@/app/api/calc/inheritance/route";
+import { buildFilingForm9Data } from "@/lib/calc/filing-form-9-data";
+import { buildFilingPenaltyInput } from "@/lib/calc/inheritance-gift-filing-penalty-input";
+import { getInheritanceFilingDueDates, displayDueDate } from "@/lib/calc/inheritance-gift-filing-deadline";
+import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
+vi.setConfig({ testTimeout: 120000 });
+async function run(tag: string, b: Record<string, unknown>) {
+  let v8: unknown;
+  try { v8 = validateInheritanceTaxInput(b as never); } catch (e) { v8 = "throw " + String(e).slice(0, 100); }
+  const res = await POST(new NextRequest("http://localhost/api/calc/inheritance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) }));
+  const j = await res.json();
+  if (res.status !== 200) { console.log(tag, "⑧", v8, res.status, JSON.stringify(j).slice(0, 300)); return; }
+  const r = j.result; const d = buildFilingForm9Data(r, b.heirs as never, b.deathDate as string);
+  const v = d.values;
+  console.log(tag, "⑧", v8, "alloc", !!r.heirAllocationResult, "| credit.gift", r.creditDetail.giftTaxCredit, "final", r.finalTax,
+    "|", ["⑱","⑲","㉑","㉓","㉔","㉕","㉘","㉙","㉚","㉛","㉞","㉟","㊲","㊴","㊶"].map((k) => k + v[k]).join(" "), "| ㉕−㉘", v["㉕"] - v["㉘"], "| 기한", d.filingDueDate, displayDueDate(d.filingDueDate), "| ①", d.declarant?.name, "⑤", d.declarant?.relationLabel, "| red", r.filingPenaltyDetail?.reductionRate, "| warn", JSON.stringify(r.warnings ?? []).slice(0, 200));
+}
+const lg = { id: "lg", relation: "legatee", name: "수유자", legateeKinship: "none", birthDate: "1966-06-06" };
+const F0 = { lateFilingDate: "", priorAssessmentNotified: false, isUnderReported: false, originalFiledTax: "", underReportExclusion: "", penaltyReason: "normal", fraudulentPortion: "", corporateAdjustmentByFraud: false, applyLatePaymentPenalty: false, unpaidTax: "", paymentDeadline: "", actualPaymentDate: "", paidOnTimeThenRevalued: false };
+describe("verify", () => {
+  it("V1 배부표 없는 결과 + 수증자 미선택 수동 증여", async () => {
+    const gift = [{ id: "g1", giftDate: "2023-05-01", isHeir: false, beneficiaryType: "legatee", manualDoneeName: "제3자", doneeRelation: "none", giftAmount: 3e8, giftTaxPaid: 5e7, donorRelation: "other_relative" }];
+    for (const g of [[], gift]) await run(`V1 수유자 단독 30억 gifts=${g.length}`, { decedentType: "resident", deathDate: "2026-05-12", estateItems: [{ id: "e", category: "cash", name: "현금", marketValue: 3e9, heirAllocations: [{ heirId: "lg", amount: 3e9 }] }], funeralExpense: 0, funeralIncludesBongan: false, debts: 0, preGiftsWithin10Years: g, heirs: [lg], deductionInput: { heirs: [lg] }, creditInput: { isFiledOnTime: true, priorGifts: g } });
+  });
+  it("V2 1998-08-31 사망 · 1999-03-01(3·1절) 다음 날 신고", async () => {
+    const heirs = [{ id: "s", relation: "spouse", name: "배", birthDate: "1940-05-05" }, { id: "c", relation: "child", name: "자", birthDate: "1965-02-02" }];
+    for (const fd of ["1999-03-01", "1999-03-02", "1999-03-03"]) {
+      const fp = buildFilingPenaltyInput("late", { ...F0, lateFilingDate: fd } as never, getInheritanceFilingDueDates("1998-08-31", "resident").filing || undefined);
+      await run(`V2 기한후신고일 ${fd}`, { decedentType: "resident", deathDate: "1998-08-31", estateItems: [{ id: "e", category: "cash", name: "현금", marketValue: 3e9 }], preGiftsWithin10Years: [], heirs, deductionInput: { heirs }, creditInput: { isFiledOnTime: false }, ...fp });
+    }
+  });
+});

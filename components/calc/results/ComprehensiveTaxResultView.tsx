@@ -46,6 +46,21 @@ import {
   AggregationExclusionSection,
   hasAggregationExclusionContent,
 } from "@/components/calc/results/comprehensive-result/AggregationExclusionSection";
+import { JointComparisonRows } from "@/components/calc/results/comprehensive-result/JointComparison2027";
+import { section8Ref } from "@/lib/tax-engine/comprehensive-section8-number";
+import { SPECIAL_ACT_LABEL, deemedLegalBasis, deemedOneHouseRef } from "@/lib/tax-engine/comprehensive-special-act-house";
+import {
+  CreditAmountCapRow,
+  creditBadge,
+  periodCreditLabel,
+} from "@/components/calc/results/comprehensive-result/OneHouseCredit2027";
+import {
+  AlternativeOutcomes,
+  DeductionRatio,
+  hasDeductionRatio,
+  notSubjectReason,
+  residenceLabel,
+} from "@/components/calc/results/comprehensive-result/HousingDeduction2027";
 
 /** 신고서 서식 4종 leaf id (lib/print/comprehensive-print-sections) */
 const FILING_FORM_PRINT_IDS = [
@@ -54,6 +69,9 @@ const FILING_FORM_PRINT_IDS = [
   "filing-form-buppyo5",
   "filing-form-buppyo5sub",
 ] as const satisfies readonly ComprehensivePrintSectionId[];
+
+/** 귀속연도 — 조항 번호가 연도에 따라 다르다(comprehensive-section8-number.ts) */
+const yearOf = (result: ComprehensiveTaxResult) => parseInt(result.assessmentDate.slice(0, 4));
 
 // ============================================================
 // 주택분 과세표준 섹션
@@ -67,6 +85,9 @@ function HousingTaxBaseSection({
   const isCorporateSpecial = result.corporateHousingClass === "corporate_special";
   // 엔진 과세표준은 지분·감면 후 공시가격(effectiveIncludedAssessedValue)으로 낸다 — 화면 산식도 같은 값으로 (RO2612 view-04)
   const taxableAssessedValue = result.effectiveIncludedAssessedValue ?? result.includedAssessedValue;
+  // 2027~: 납세의무 기준 이하면 공제 후 금액이 남아도 과세하지 않는다 — 그 행을 그리지 않는다
+  const belowThreshold = result.housingDeduction2027?.exceedsThreshold === false;
+  const residence = residenceLabel(result.housingDeduction2027);
 
   return (
     <section className="space-y-2">
@@ -85,7 +106,7 @@ function HousingTaxBaseSection({
             label="기본공제"
             valueLabel="적용 없음"
             sub
-            badge="§8①2호"
+            badge={yearOf(result) >= 2027 ? "§8①3호나목" : "§8①2호"}
             legalBasis="종합부동산세법 §8"
           />
         ) : (
@@ -96,32 +117,42 @@ function HousingTaxBaseSection({
                 : result.isJointOwnershipApplied
                 ? "부부 공동명의 특례 (1세대1주택 의제)"
                 : result.section8para4Detail
-                ? "§8④ 1세대1주택자 의제"
+                ? `${deemedOneHouseRef(result.section8para4Detail.appliedTypes, yearOf(result))} 1세대1주택자 의제`
+                : result.housingDeduction2027?.kind === "joint_separate"
+                ? "부부 공동명의 각자 납부"
                 : "일반"
-            } ${formatKRW(result.basicDeduction)})`}
+            }${residence ? ` · ${residence}` : ""} ${formatKRW(result.basicDeduction)})`}
             amount={result.basicDeduction}
+            note={
+              hasDeductionRatio(result.housingDeduction2027) ? (
+                <DeductionRatio detail={result.housingDeduction2027} />
+              ) : undefined
+            }
             sub
           />
         )}
-        <TaxRow
-          label="공제 후 금액"
-          amount={Math.max(taxableAssessedValue - result.basicDeduction, 0)}
-          sub
-        />
-        <TaxRow
+        {!belowThreshold && (
+          <TaxRow
+            label="공제 후 금액"
+            amount={Math.max(taxableAssessedValue - result.basicDeduction, 0)}
+            sub
+          />
+        )}
+        {!belowThreshold && <TaxRow
           label={`공정시장가액비율 적용 (${formatRate(result.fairMarketRatio)})`}
           amount={result.taxBase}
           note="만원 미만 절사"
           highlight={result.isSubjectToHousingTax}
-        />
+        />}
       </div>
       {!result.isSubjectToHousingTax && (
         <div className="rounded-md bg-green-50 border border-green-200 p-3 dark:bg-green-950/40">
           <p className="text-sm text-green-800 font-medium dark:text-green-200">
-            ✓ 기본공제 이하 — 종합부동산세 납세의무 없음
+            ✓ {notSubjectReason(result)}
           </p>
         </div>
       )}
+      <AlternativeOutcomes outcomes={result.alternativeHousingOutcomes} />
     </section>
   );
 }
@@ -165,20 +196,23 @@ function HousingTaxSection({
         : `§9②2호 ${corpType ?? "공익법인등"} — §9①각호 세율`;
     if (result.isJointOwnershipApplied) return "§10의2 부부 공동명의 특례";
     if (result.section8para4Detail) {
+      const s84 = section8Ref(yearOf(result), "④");
       const TYPE_LABEL: Record<string, string> = {
-        appurtenant_land_only: "§8④1호 부속토지",
-        temporary_two_house: "§8④2호 일시적 2주택",
-        inherited_house: "§8④3호 상속주택",
-        regional_low_price: "§8④4호 지방 저가주택",
+        appurtenant_land_only: `${s84}1호 부속토지`,
+        temporary_two_house: `${s84}2호 일시적 2주택`,
+        inherited_house: `${s84}3호 상속주택`,
+        regional_low_price: `${s84}4호 지방 저가주택`,
+        ...SPECIAL_ACT_LABEL,
       };
       return result.section8para4Detail.appliedTypes
         .map((t) => TYPE_LABEL[t] ?? t)
         .join(" · ");
     }
     if (result.isMultiHouseRateApplied) {
-      return parseInt(result.assessmentDate.slice(0, 4)) <= 2022
+      const year = parseInt(result.assessmentDate.slice(0, 4));
+      return year <= 2022
         ? "다주택 중과세율 적용 (조정대상지역 2주택 또는 3주택 이상 — 구 §9①3호)"
-        : "3주택 이상 중과세율 적용 (§9①2호 — 12억 초과 구간)";
+        : `3주택 이상 중과세율 적용 (${year >= 2027 ? "§9①1호나목" : "§9①2호"} — 12억 초과 구간)`;
     }
     return undefined;
   }
@@ -192,7 +226,7 @@ function HousingTaxSection({
     if (result.corporateHousingClass === "corporate_public")
       return "종합부동산세법 §9";
     if (result.isJointOwnershipApplied) return "종합부동산세법 §10의2"; // 공동명의 1주택자 특례 (검증 2026-06-17)
-    if (result.section8para4Detail) return "종합부동산세법 §8";
+    if (result.section8para4Detail) return deemedLegalBasis(result.section8para4Detail.appliedTypes);
     if (result.isMultiHouseRateApplied)
       return parseInt(result.assessmentDate.slice(0, 4)) <= 2022
         ? undefined // 구 §9①3호 — 현행 삭제, 보류
@@ -250,7 +284,7 @@ function HousingTaxSection({
                 <span>{formatRate(oneHouseDeduction.seniorRate)}</span>
               </div>
               <div className="flex justify-between mt-0.5">
-                <span>장기보유 공제율</span>
+                <span>{periodCreditLabel(oneHouseDeduction.period)}</span>
                 <span>{formatRate(oneHouseDeduction.longTermRate)}</span>
               </div>
               <div className="flex justify-between mt-0.5 font-medium text-foreground">
@@ -272,15 +306,16 @@ function HousingTaxSection({
                       bottom={formatKRW(oneHouseDeduction.apportionmentRatio.totalAssessedValue)}
                     />
                   </span>
-                  <span>§9⑦⑨</span>
+                  <span>{oneHouseDeduction.period ? "§9⑦⑪" : "§9⑦⑨"}</span>
                 </div>
               )}
+              <CreditAmountCapRow deduction={oneHouseDeduction} />
             </div>
             <TaxRow
               label="1세대1주택 세액공제"
               amount={-oneHouseDeduction.deductionAmount}
               sub
-              badge={oneHouseDeduction.apportionmentRatio ? "§9⑤~⑨ (§8④ 안분)" : "§9⑤~⑨"}
+              badge={creditBadge(oneHouseDeduction)}
               legalBasis="종합부동산세법 §9"
             />
           </>
@@ -303,6 +338,8 @@ function HousingTaxSection({
             세부담 상한 미적용 (§10 단서 — §9②3호 세율 적용 법인 배제)
           </div>
         )}
+
+        {result.jointComparison && <JointComparisonRows comparison={result.jointComparison} />}
 
         {/* 결정세액 */}
         <TaxRow

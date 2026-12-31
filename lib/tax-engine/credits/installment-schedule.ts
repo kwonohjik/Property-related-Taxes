@@ -2,19 +2,27 @@
  * 상속세·증여세 연부연납 일정표 (상증법 §71·§72, 상증령 §68·§69)
  *
  * 신고기한 즉납 1회 + 매년 분할납부. 상속개시일(상속세)·신청일(증여세)로 기간 상한(§71②)을,
- * 신청일(=신고기한)로 가산금 가산율 적용 방법(상증령 §69·부칙)을 시기 구분한다.
+ * 가산금(§72·상증령 §69 가산율 시기 구분)은 `installment-surcharge.ts`.
  * 설계: docs/02-design/features/inheritance-installment-payment.design.md (§11 증여세)
  */
 
-import { addDays, addYears, differenceInCalendarDays } from "../utc-date";
+import { addYears } from "../utc-date";
 import { nationalTaxDeadlineEnd } from "../civil-period";
 import { safeMultiplyThenDivide } from "../tax-utils";
 import {
   CURRENT_SURCHARGE_RATE,
   SURCHARGE_TABLE_START,
   lookupSurchargePeriod,
-  surchargeRateBoundariesWithin,
 } from "../data/installment-surcharge-rates";
+import {
+  calcSurcharge,
+  installmentApplicationDate,
+  surchargeMethodFor,
+  surchargeMethodNotes,
+  type SurchargeElections,
+} from "./installment-surcharge";
+
+export type { SurchargeElections };
 
 // ============================================================
 // 연부연납 일정표 (상속세 — §71·§72·§68·§69) — 신규 엔진
@@ -36,23 +44,43 @@ const INHERITANCE_GENERAL_MAX_YEARS_PRE_2022 = 5;
 /** §71② 기간 연장 개정(법률 제18591호) 적용 시작 — 부칙 제2조: 시행(2022.1.1.) 이후 상속개시분부터 */
 const PERIOD_EXTENSION_START = Date.UTC(2022, 0, 1);
 
-/**
- * 상증령 §69 「연부연납 신청일 현재」 문언 신설(영 제26960호, 2016.2.5.) — 부칙 제2조·제8조: 시행 이후 상속개시분부터.
- * 그 전 상속개시분은 문언 없는 종전 §69(조심2017서2859 합동회의 「신청 당시」 vs 법원 「기간별」 — 사용자 결정: 합동회의).
- */
-const OLD_SURCHARGE_TEXT_END = Date.UTC(2016, 1, 5);
-
-/** 상증령 §69 개정(영 제30391호, 2020.2.11.) — 신청일 현재 → 각 회분 납부일 현재 (부칙 제12조: 이후 신청분부터) */
-const SURCHARGE_PAYMENT_DATE_RULE_START = Date.UTC(2020, 1, 11);
-
-/** 상증령 §69② 신설(영 제33278호, 2023.2.28.) — 율 변경 전 기간은 변경 전 율 (부칙 제9조①: 이후 납부분부터) */
-const SURCHARGE_SPLIT_RULE_START = Date.UTC(2023, 1, 28);
-
 /** 가업상속재산 최대 연부연납 기간 (§71②1가, 모드 A 균등) — 기존 FAMILY_BUSINESS_MAX_YEARS와 동일값, 명칭 충돌 회피 */
 const FB_INSTALLMENT_MAX_YEARS = 20;
 
 /** 가업상속 거치 기간 (모드 B, §71②1가 후단) */
 const FB_INSTALLMENT_GRACE_YEARS = 10;
+
+/** 가업상속 거치 후 납부 기간 (모드 B 「허가 후 10년이 되는 날부터 10년」) */
+const FB_INSTALLMENT_AFTER_GRACE_YEARS = 10;
+
+/**
+ * §71②1호가목 현행 기간(20년 · 10년 거치 10년) 적용 시작 — 법률 제19195호(2023.1.1. 시행) 부칙 제9조:
+ * 시행 전에 상속이 개시된 경우의 연부연납 기간은 종전 규정. 일반분 10년(2022.1.1.)과 시작일이 다르다.
+ */
+const FB_CURRENT_PERIOD_START = Date.UTC(2023, 0, 1);
+
+/** 종전 가업분 기간이 「2년 거치 5년」으로 바뀐 날 — 법률 제8828호 부칙 제8조(2008.1.1. 이후 상속개시분). 그 전 기간은 신청 시기로도 갈린다 */
+const FB_2008_PERIOD_START = Date.UTC(2008, 0, 1);
+
+/** 종전 가업분 기간이 「10년 또는 3년 거치 7년」으로 바뀐 날 — 법률 제15224호 부칙 제2조(2018.1.1. 이후 상속개시분) */
+const FB_2018_PERIOD_START = Date.UTC(2018, 0, 1);
+
+/**
+ * 가업상속재산분 일정표를 만들지 않는 사유 — 2023.1.1. 전 상속개시(기간·거치 구조가 다르고 그 구조는 구현하지 않는다).
+ * 현행 기간을 쓰는 상속개시분이면 undefined.
+ */
+export function familyBusinessInstallmentEraBlock(eventDate: Date): string | undefined {
+  const t = eventDate.getTime();
+  if (t >= FB_CURRENT_PERIOD_START) return undefined;
+  if (t < FB_2008_PERIOD_START) {
+    return "2008. 1. 1. 전에 상속이 개시된 가업상속재산분은 연부연납 기간이 현행(20년 또는 10년 거치 후 10년)과 다르고 신청 시기에 따라서도 갈립니다(당시 상증법 §71②). 이 일정표는 그 기간을 계산하지 않습니다 — 관할 세무서·세무사 확인이 필요합니다.";
+  }
+  const then =
+    t >= FB_2018_PERIOD_START
+      ? "허가일부터 10년 또는 허가 후 3년이 되는 날부터 7년, 가업상속재산 비율 50% 이상이면 20년 또는 5년이 되는 날부터 15년"
+      : "허가 후 2년이 되는 날부터 5년, 가업상속재산 비율 50% 이상이면 3년이 되는 날부터 12년";
+  return `2023. 1. 1. 전에 상속이 개시된 가업상속재산분은 연부연납 기간이 현행(20년 또는 10년 거치 후 10년)과 다릅니다(당시 상증법 §71②1호: ${then} — 법률 제19195호 부칙 제9조). 이 일정표는 그 기간을 계산하지 않습니다 — 관할 세무서·세무사 확인이 필요합니다.`;
+}
 
 /**
  * 연부연납 적격 판정 (§71①). 무거운 일정 계산 없이 적격만 판정 — 인쇄 게이트·요약용.
@@ -84,25 +112,14 @@ const GIFT_SPECIAL_TREATMENT_START = Date.UTC(2024, 0, 1);
  * 증여세 연부연납 기간 상한 (§71②2호). 2024.1.1. 이후 신고기한 내 신청한 §30의6 과세특례분 15년,
  * 그 밖에는 5년 (법률 제19932호 부칙 제5조 — 「신고기한 내에 연부연납을 신청하는 경우부터」).
  * `filingDeadline`은 달력상 신고기한이다. 신청할 수 있는 마지막 날은 국세기본법 §5①로 늘어난
- * 신고기한이라 그 날로 가른다(달력상 2023-12-31(일) → 2024-01-02 신청 가능 → 15년).
+ * 신고기한이라 그 날로 가른다(달력상 2023-12-31(일) → 2024-01-02 신청 가능 → 15년). 허가일이 더 이르면
+ * 그 전에 신청한 것이므로 허가일로 가른다.
  */
-export function giftMaxYears(filingDeadline: Date, specialTreatment: boolean): number {
-  const lastApplicationDate = nationalTaxDeadlineEnd(filingDeadline).end;
+export function giftMaxYears(filingDeadline: Date, specialTreatment: boolean, permitDate?: Date): number {
+  const lastApplicationDate = installmentApplicationDate(nationalTaxDeadlineEnd(filingDeadline).end, permitDate);
   return specialTreatment && lastApplicationDate.getTime() >= GIFT_SPECIAL_TREATMENT_START
     ? GIFT_SPECIAL_TREATMENT_MAX_YEARS
     : GIFT_GENERAL_MAX_YEARS;
-}
-
-/**
- * 가산율 적용 방법에 관한 부칙 선택권 (신청 시기에 따라 일부만 의미가 있다).
- * - elect2020Amendment: 2020.2.11. 전 신청자가 2020.2.11. 이후 납부분부터 개정 §69(납부일 현재)를 적용
- *   (영 제30391호 부칙 제12조 단서)
- * - optOut2023Split: 2023.2.28. 전 허가받은 자가 §69②(율 변경 전 기간은 변경 전 율)를 적용하지 않음
- *   (영 제33278호 부칙 제9조②·③)
- */
-export interface SurchargeElections {
-  elect2020Amendment?: boolean;
-  optOut2023Split?: boolean;
 }
 
 export type FamilyBusinessInstallmentMode = "straight20" | "grace10";
@@ -111,8 +128,11 @@ export interface InstallmentScheduleInput {
   /**
    * 연부연납 대상금액 (상속세·증여세 납부세액). 증여 = 결정세액, 상속 = 결정세액 − §74 징수유예
    * (호출부 inheritancePayableBaseTax — §71① 「납부세액」 정의는 명문 없음, 재산상속46014-1877 축 · 확인 필요)
+   * − 물납 신청액(§70①6호 — 일부는 물납, 나머지는 연부연납: 재삼01254-2105)
    */
   finalTax: number;
+  /** §71① 「납부세액 2천만원 초과」를 재는 금액 — 물납 신청액을 빼기 전 납부세액. 없으면 finalTax */
+  payableTax?: number;
   /** 세목 — 기본 상속세. 증여세는 §71②2호 기간(5년·§30의6 15년)을 쓰고 가업상속 분기는 없다 */
   taxKind?: "inheritance" | "gift";
   /** 증여세: 조특법 §30의6 과세특례를 적용받은 증여재산 (§71②2호가) */
@@ -138,11 +158,11 @@ export interface InstallmentScheduleInput {
   requestedYears: number;
   /** 가업상속재산 분기 (옵션, §68②) */
   familyBusiness?: {
-    /** 가업상속재산가액 (result.familyBusinessDeductionDetail.finalValue) */
+    /** 기업상속재산가액 (§68②·④) — 공제액이 아니라 공제 전 가액 */
     familyBusinessValue: number;
     /** 가업상속공제액 (result.familyBusinessDeduction) */
     familyBusinessDeduction: number;
-    /** 총상속재산가액 (result.grossEstateValue) */
+    /** 총 상속재산가액 — §13 가산 증여재산 포함(별지 제11호서식 부표 작성방법 7: grossEstateValue + priorGiftAggregated) */
     grossEstateValue: number;
     /** 납부방식: 20년 균등 / 10년 거치+10년 (확인필요①, 기본 straight20) */
     mode: FamilyBusinessInstallmentMode;
@@ -173,9 +193,11 @@ export interface InstallmentScheduleRow {
 export interface InstallmentScheduleResult {
   eligible: boolean;
   requestedYears: number;
-  /** 1천만원 단서로 자동 단축된 실제 일반분 기간 */
+  /** 1천만원 단서로 자동 단축된 실제 일반분 기간. 0 = 일반분이 없거나 나눌 수 없어 신고기한에 전액 */
   appliedYears: number;
   autoShortened: boolean;
+  /** 가업분 실제 기간(거치 포함). 0 = 나눌 수 없어 신고기한에 전액. 가업분이 없으면 undefined */
+  familyBusinessAppliedYears?: number;
   /** 연부연납 허가 총세액 = finalTax − 신고기한 즉납분 합계 */
   deferredTotal: number;
   /** 회차별 행 (연도 기준 세그먼트 합산) */
@@ -184,7 +206,7 @@ export interface InstallmentScheduleResult {
   totalSurcharge: number;
   grandTotal: number;
   notes: string[];
-  /** 일정표를 만들지 않는 사유 (예: 2022.1.1. 전 상속개시 가업상속재산분) — 있으면 rows는 빈 배열 */
+  /** 일정표를 만들지 않는 사유 (예: 2023.1.1. 전 상속개시 가업상속재산분) — 있으면 rows는 빈 배열 */
   unsupportedReason?: string;
 }
 
@@ -197,130 +219,6 @@ interface SegmentInstallment {
   base: number;
   /** 직전 납부기한(가산금 일수 기산점) */
   prevDue: Date;
-}
-
-/**
- * 회차별 가산율 적용 방법 (상증령 §69 시기 구분). 신청일·허가일은 신고기한으로 본다.
- * - application_date: 연부연납 신청일 현재 율 고정 — 2020.2.11. 전 신청
- *   (2016.2.5. 시행 §69 「신청일 현재」, 그 전 상속분은 조심2017서2859 합동회의 「신청 당시 이자율」)
- * - payment_date: 각 회분 납부일 현재 율 한 가지 — 2020.2.11. 시행 §69
- * - split: 기간 중 율이 바뀌면 바뀌기 전 기간은 이전 율 — 2023.2.28. 시행 §69②
- */
-type SurchargeMethod = "application_date" | "payment_date" | "split";
-
-function surchargeMethodFor(
-  applicationDate: Date,
-  permitDate: Date,
-  dueDate: Date,
-  elections: SurchargeElections,
-): SurchargeMethod {
-  const app = applicationDate.getTime();
-  const due = dueDate.getTime();
-  if (app < SURCHARGE_PAYMENT_DATE_RULE_START) {
-    // 부칙 제12조: 종전 신청분은 종전 규정. 단서 선택 시 2020.2.11. 이후 납부분부터 개정규정.
-    if (!elections.elect2020Amendment || due < SURCHARGE_PAYMENT_DATE_RULE_START) {
-      return "application_date";
-    }
-  }
-  if (due < SURCHARGE_SPLIT_RULE_START) return "payment_date";
-  // 부칙 제9조②: 2023.2.28. 전 허가받은 자는 §69② 적용 안 함을 선택할 수 있다.
-  if (permitDate.getTime() < SURCHARGE_SPLIT_RULE_START && elections.optOut2023Split) {
-    return "payment_date";
-  }
-  return "split";
-}
-
-/**
- * §72 가산금 — base × (prevDue 다음날 ~ curDue 일수) × 율 / 365.
- * - application_date: 신청일 현재 고시율 한 가지
- * - payment_date: 납부일(curDue) 현재 고시율 한 가지 (납부일이 today 이후면 미래 입력율)
- * - split: 가산율 변경일·today 경계로 나눠 안분. 변경일 당일부터 새 율(§69② 「변경 전의 기간」).
- *   과거 구간은 고시 연혁율, today 이후 구간은 미래 입력율.
- * - 직전 납부기한부터 만 1년 단위: 꽉 찬 1년은 그 해 실제 일수로, 남는 1년 미만 일수는 365로 나눈다
- *   (만 1년 = 연이율 그대로 — 윤년도 같다. 교재 9.(1) 사례 방식, 사용자 결정 2026-12-07)
- * - 10원 미만 끝수 버림 (국고금 관리법 §47①)
- */
-function calcSurcharge(
-  base: number,
-  prevDue: Date,
-  curDue: Date,
-  today: Date,
-  futureRate: number,
-  method: SurchargeMethod,
-  applicationDate: Date,
-): number {
-  if (base <= 0 || differenceInCalendarDays(curDue, prevDue) <= 0) return 0;
-
-  // 율 구간 (a, b] = a 다음날 ~ b, 각 구간의 율. perDay = 일 단위 고시 율(2011.4.11. 전).
-  const rateSegments: { a: Date; b: Date; rate: number; perDay?: boolean }[] = [];
-  const historical = (d: Date) => {
-    const p = lookupSurchargePeriod(d);
-    return { rate: p.rate, perDay: p.perDay === true };
-  };
-  if (method === "application_date") {
-    rateSegments.push({ a: prevDue, b: curDue, ...historical(applicationDate) });
-  } else if (method === "payment_date") {
-    rateSegments.push({
-      a: prevDue,
-      b: curDue,
-      ...(curDue.getTime() > today.getTime() ? { rate: futureRate } : historical(curDue)),
-    });
-  } else {
-    // 변경일 f의 전날까지가 변경 전 기간 → 경계점 = f − 1일
-    const points: Date[] = [
-      prevDue,
-      ...surchargeRateBoundariesWithin(prevDue, curDue).map((f) => addDays(f, -1)),
-      curDue,
-    ];
-    if (today.getTime() > prevDue.getTime() && today.getTime() < curDue.getTime()) {
-      points.push(today);
-    }
-    points.sort((x, y) => x.getTime() - y.getTime());
-    for (let i = 0; i < points.length - 1; i++) {
-      const a = points[i];
-      if (differenceInCalendarDays(points[i + 1], a) <= 0) continue;
-      // 구간 첫날(a 다음날) 기준 율: today 이후면 미래 입력율, 아니면 고시 연혁율
-      rateSegments.push({
-        a,
-        b: points[i + 1],
-        ...(a.getTime() >= today.getTime() ? { rate: futureRate } : historical(addDays(a, 1))),
-      });
-    }
-  }
-
-  // 만 1년 단위(역(曆), 민법 §160) 구간: 직전 납부기한부터 1년씩. 꽉 찬 1년은 그 해 실제 일수(365·366)로,
-  // 남는 1년 미만은 365로 나눈다 → 만 1년 = 연이율 그대로(윤년 포함). 교재 9.(1) 사례 4회 3,600,000 일치.
-  const yearChunks: { from: Date; to: Date; denom: number }[] = [];
-  for (let start = prevDue; start.getTime() < curDue.getTime(); ) {
-    const next = addYears(start, 1);
-    if (next.getTime() <= curDue.getTime()) {
-      yearChunks.push({ from: start, to: next, denom: differenceInCalendarDays(next, start) });
-      start = next;
-    } else {
-      yearChunks.push({ from: start, to: curDue, denom: 365 });
-      break;
-    }
-  }
-
-  // 정수 연산(BigInt): Σ base × 일수 × (율×1e6) × (LCM/분모) → 마지막에 LCM×1e6로 1회 절사.
-  // 분모 365·366의 최소공배수로 모아 부동소수 오차 회피([[feedback_safemul_decimal_apportion_precision]]).
-  const SCALE = 1_000_000n; // 율 정밀도 (0.018 → 18000)
-  const LCM = 365n * 366n; // 365 = 5·73, 366 = 2·3·61 → 서로소
-  const maxTime = (x: Date, y: Date) => (x.getTime() >= y.getTime() ? x : y);
-  const minTime = (x: Date, y: Date) => (x.getTime() <= y.getTime() ? x : y);
-  let accNumerator = 0n;
-  for (const seg of rateSegments) {
-    const ratePerScale = BigInt(Math.round(seg.rate * Number(SCALE)));
-    for (const chunk of yearChunks) {
-      const days = differenceInCalendarDays(minTime(seg.b, chunk.to), maxTime(seg.a, chunk.from));
-      if (days <= 0) continue;
-      // 일 단위 고시 율(rate = 일 율 × 365)은 윤년 꽉 찬 1년도 366일치 — 분모를 365로 고정
-      const denom = seg.perDay ? 365n : BigInt(chunk.denom);
-      accNumerator += BigInt(base) * BigInt(days) * ratePerScale * (LCM / denom);
-    }
-  }
-  // 국고금 관리법 §47①: 국고금 수입에서 10원 미만 끝수는 계산하지 않는다(회분별 가산금).
-  return Number((accNumerator / (LCM * SCALE) / 10n) * 10n);
 }
 
 /**
@@ -398,60 +296,45 @@ function buildSegment(
 }
 
 /**
- * 1천만원 단서(§71②) 충족 최대 일반분 기간 탐색.
- * 회분(segTax/(y+1)의 10원 미만 버림) > 1천만 인 최대 y ∈ [1, cap].
+ * 1천만원 단서(§71②)를 채우는 가장 긴 기간 — 일반분·가업분 공용.
+ * 회분(segTax/(y+1)의 10원 미만 버림) > 1천만 인 최대 y ∈ [1, cap]. 1년도 안 되면 0(신청할 수 있는 기간이 없다).
  */
 function resolveAppliedYears(segTax: number, requested: number, cap: number): number {
   const ceil = Math.min(Math.max(requested, 1), cap);
   for (let y = ceil; y >= 1; y--) {
     if (floorTo10(segTax / (y + 1)) > MIN_PER_INSTALLMENT) return y;
   }
-  return 1; // y=1에서도 미충족이면 1 반환(부적격 note는 호출부에서)
+  return 0;
 }
 
-/** 가산율 적용 방법 안내 문구 (신청 시기·부칙 선택에 따라) */
-function surchargeMethodNotes(
-  applicationDate: Date,
-  eventDate: Date,
-  elections: SurchargeElections,
-  isGift: boolean,
-): string[] {
-  const app = applicationDate.getTime();
-  const notes: string[] = [];
-  if (app >= SURCHARGE_SPLIT_RULE_START) {
-    notes.push(
-      "가산금은 각 회분 납부일 현재 가산율을 적용하되, 기간 중 가산율이 바뀌면 바뀌기 전 기간은 바뀌기 전 율로 계산했습니다(상증령 §69②).",
-    );
-    return notes;
-  }
-  notes.push("연부연납 신청일을 신고기한으로 보고 가산율 적용 방법을 정했습니다.");
-  if (app < SURCHARGE_PAYMENT_DATE_RULE_START && !elections.elect2020Amendment) {
-    notes.push(
-      eventDate.getTime() < OLD_SURCHARGE_TEXT_END
-        ? `2016. 2. 5. 전 ${isGift ? "증여" : "상속개시"} — 당시 상증령 §69에는 「신청일 현재」 문언이 없어, 조세심판원 합동회의(조심2017서2859)에 따라 모든 회차에 연부연납 신청일 현재 가산율을 적용했습니다. 법원은 같은 쟁점에서 기간 중 개정된 가산율을 기간별로 적용해야 한다고 판결했습니다(서울중앙지법 2018가단5121908 등, 국가 상고 대법원 2020다288184·2020다297805 심리불속행 기각) — 관할 세무서·세무사 확인이 필요합니다.`
-        : "2020. 2. 11. 전 신청 — 모든 회차에 연부연납 신청일 현재 가산율을 적용했습니다(2016. 2. 5. 시행 상증령 §69).",
-    );
-    // §69②는 「제1항에도 불구하고」 ①의 납부일 현재 가산율이 기간 중 바뀔 때 나누는 규정이다. 개정을 선택하지 않은
-    // 2020.2.11. 전 신청분은 ①이 아니라 종전 §69(신청일 현재 한 가지 율)를 따르므로 ②가 나눌 율이 없다.
-    // 2023 부칙 제9조①(「이 영 시행 이후 가산금을 납부하는 경우부터」)은 시기만 정한다.
-    notes.push(
-      "2023. 2. 28. 이후 납부분도 신청일 현재 가산율 하나로 계산했습니다 — 상증령 §69②는 제1항의 「각 회분 납부일 현재」 가산율이 기간 중 바뀔 때 나누는 규정인데, 2020. 2. 11. 개정을 선택하지 않은 신청분에는 그 제1항이 적용되지 않습니다(영 제30391호 부칙 제12조).",
-    );
-    return notes;
-  }
-  if (app < SURCHARGE_PAYMENT_DATE_RULE_START) {
-    notes.push(
-      "2020. 2. 11. 개정규정 적용을 선택 — 그날 이후 납부분부터 각 회분 납부일 현재 가산율을 적용했습니다(상증령 부칙 제30391호 제12조 단서).",
-    );
-  } else {
-    notes.push("2023. 2. 28. 전 납부분은 각 회분 납부일 현재 가산율을 적용했습니다(2020. 2. 11. 시행 상증령 §69).");
-  }
-  notes.push(
-    elections.optOut2023Split
-      ? "상증령 §69② 적용 안 함을 선택 — 2023. 2. 28. 이후 납부분도 납부일 현재 가산율 한 가지로 계산했습니다(상증령 부칙 제33278호 제9조②)."
-      : "2023. 2. 28. 이후 납부분은 기간 중 가산율이 바뀌면 바뀌기 전 기간에 바뀌기 전 율을 적용했습니다(상증령 §69②, 부칙 제33278호 제9조①).",
-  );
-  return notes;
+/** 재산별 요건 판정 고지 — 상증법 §71②1호 「재산별 구분에 따른 기간」·별지 제11호서식 작성방법 3·4가 근거, 직접 해석례 없음 */
+const PER_ASSET_THRESHOLD_NOTE =
+  " 각 회분 1천만원 초과 요건은 가업상속재산분과 일반분을 따로 보았습니다(별지 제11호서식 작성방법 3·4). 두 부분을 합한 회차 금액으로 보는지는 해석례가 없어 확인이 필요합니다.";
+
+const krw = (n: number) => `${n.toLocaleString("ko-KR")}원`;
+
+/** 2회로 나눈 금액이 끝수를 버리기 전에는 1천만원을 넘는 구간(20,000,001~20,000,019원)의 고지 */
+function roundingNote(segTax: number): string {
+  return segTax / 2 > MIN_PER_INSTALLMENT && floorTo10(segTax / 2) <= MIN_PER_INSTALLMENT
+    ? " 회분의 10원 미만 끝수를 첫 회분에 합치기 전 금액으로는 1천만원을 넘어, 어느 금액으로 재는지는 확인이 필요합니다."
+    : "";
+}
+
+/** 일정표 없음 + 사유 (신청 요건은 갖췄으나 계산하지 않거나 신청할 기간이 없는 경우) */
+function unsupported(requestedYears: number, reason: string): InstallmentScheduleResult {
+  return {
+    eligible: true,
+    requestedYears,
+    appliedYears: 0,
+    autoShortened: false,
+    deferredTotal: 0,
+    rows: [],
+    totalPrincipal: 0,
+    totalSurcharge: 0,
+    grandTotal: 0,
+    notes: [],
+    unsupportedReason: reason,
+  };
 }
 
 /**
@@ -470,12 +353,13 @@ export function calcInstallmentSchedule(
     today,
   } = input;
   const permitDate = input.permitDate ?? filingDeadline;
+  const applicationDate = installmentApplicationDate(filingDeadline, input.permitDate);
   const isGift = input.taxKind === "gift";
   // 가업상속재산 분기(§71②1호가·§68②)는 상속세 전용
   const familyBusiness = isGift ? undefined : input.familyBusiness;
 
   const notes: string[] = [];
-  const eligible = isInstallmentEligible(finalTax);
+  const eligible = isInstallmentEligible(input.payableTax ?? finalTax);
 
   if (!eligible) {
     return {
@@ -492,67 +376,36 @@ export function calcInstallmentSchedule(
     };
   }
 
-  // 2010.4.1. 전 신청분 — 가산율 연혁 표가 없다(그 전 고시율 미확보). 신청일 = 신고기한으로 본다.
-  if (filingDeadline.getTime() < SURCHARGE_TABLE_START) {
-    return {
-      eligible: true,
-      requestedYears,
-      appliedYears: 0,
-      autoShortened: false,
-      deferredTotal: 0,
-      rows: [],
-      totalPrincipal: 0,
-      totalSurcharge: 0,
-      grandTotal: 0,
-      notes: [],
-      unsupportedReason:
-        "연부연납 신청일(신고기한)이 2010. 4. 1. 전입니다. 그 전 신청분의 연부연납 가산율 연혁은 이 계산기에 없어 일정표를 계산하지 않습니다 — 관할 세무서·세무사 확인이 필요합니다.",
-    };
+  if (finalTax <= 0) {
+    return unsupported(requestedYears, "물납 신청액이 납부세액 전액이라 연부연납할 세액이 없습니다(상증법 §70①6호).");
   }
 
-  const isPre2022 = !isGift && eventDate.getTime() < PERIOD_EXTENSION_START;
+  // 2010.4.1. 전 신청분 — 가산율 연혁 표가 없다(그 전 고시율 미확보).
+  if (applicationDate.getTime() < SURCHARGE_TABLE_START) {
+    return unsupported(
+      requestedYears,
+      `${
+        applicationDate.getTime() < filingDeadline.getTime()
+          ? "허가일이 신고기한보다 빨라 허가일에 연부연납을 신청한 것으로 보는데, 그 날이 2010. 4. 1. 전입니다."
+          : "연부연납 신청일(신고기한)이 2010. 4. 1. 전입니다."
+      } 그 전 신청분의 연부연납 가산율 연혁은 이 계산기에 없어 일정표를 계산하지 않습니다 — 관할 세무서·세무사 확인이 필요합니다.`,
+    );
+  }
 
   if (
     isGift &&
     input.giftSpecialTreatment &&
     input.giftHasOrdinaryPortion &&
-    giftMaxYears(filingDeadline, true) === GIFT_SPECIAL_TREATMENT_MAX_YEARS
+    giftMaxYears(filingDeadline, true, input.permitDate) === GIFT_SPECIAL_TREATMENT_MAX_YEARS
   ) {
-    return {
-      eligible: true,
+    return unsupported(
       requestedYears,
-      appliedYears: 0,
-      autoShortened: false,
-      deferredTotal: 0,
-      rows: [],
-      totalPrincipal: 0,
-      totalSurcharge: 0,
-      grandTotal: 0,
-      notes: [],
-      unsupportedReason:
-        "가업승계 과세특례(조특법 §30의6)분과 일반 증여분이 함께 있습니다. 연부연납 기간이 특례분은 15년, 일반분은 5년으로 다른데(상증법 §71②2호), 두 부분의 연부연납 대상금액을 나누는 산식이 법령에 없어 이 일정표는 계산하지 않습니다 — 관할 세무서·세무사 확인이 필요합니다.",
-    };
+      "가업승계 과세특례(조특법 §30의6)분과 일반 증여분이 함께 있습니다. 연부연납 기간이 특례분은 15년, 일반분은 5년으로 다른데(상증법 §71②2호), 두 부분의 연부연납 대상금액을 나누는 산식이 법령에 없어 이 일정표는 계산하지 않습니다 — 관할 세무서·세무사 확인이 필요합니다.",
+    );
   }
 
-  // 2022.1.1. 전 상속개시 가업상속재산분은 기간·거치 구조가 다르다(2021.1.1. 시행 §71②1호:
-  // 10년 또는 3년 거치 후 7년, 가업상속재산 비율 50% 이상이면 20년 또는 5년 거치 후 15년).
-  // 그 구조를 모델링하지 않으므로 현행 20년 일정을 내지 않고 사유만 돌려준다.
-  if (familyBusiness && isPre2022) {
-    return {
-      eligible: true,
-      requestedYears,
-      appliedYears: 0,
-      autoShortened: false,
-      deferredTotal: 0,
-      rows: [],
-      totalPrincipal: 0,
-      totalSurcharge: 0,
-      grandTotal: 0,
-      notes: [],
-      unsupportedReason:
-        "2022. 1. 1. 전에 상속이 개시된 가업상속재산분은 연부연납 기간이 현행과 다릅니다(당시 상증법 §71②1호: 허가일부터 10년 또는 허가 후 3년이 되는 날부터 7년, 가업상속재산 비율 50% 이상이면 20년 또는 5년이 되는 날부터 15년). 이 일정표는 그 기간을 계산하지 않습니다 — 관할 세무서·세무사 확인이 필요합니다.",
-    };
-  }
+  const fbEraBlock = familyBusiness && familyBusinessInstallmentEraBlock(eventDate);
+  if (fbEraBlock) return unsupported(requestedYears, fbEraBlock);
 
   // ── 가업상속재산분 / 일반재산분 세액 안분 (§68②) ─────────────────
   let fbTax = 0;
@@ -560,20 +413,36 @@ export function calcInstallmentSchedule(
   if (familyBusiness) {
     const denom = familyBusiness.grossEstateValue - familyBusiness.familyBusinessDeduction;
     const numer = familyBusiness.familyBusinessValue - familyBusiness.familyBusinessDeduction;
-    if (denom > 0 && numer > 0) {
-      fbTax = safeMultiplyThenDivide(finalTax, numer, denom); // 곱 2^53 초과 시 BigInt(2026-12-14)
-      if (fbTax > finalTax) fbTax = finalTax;
-      generalTax = finalTax - fbTax;
-    } else {
+    if (numer === 0) {
       notes.push(
-        "가업상속 안분 분모(총상속재산가액−가업상속공제액)가 0 이하 — 일반 상속으로 계산",
+        "가업상속재산이 전액 공제되어 가업상속재산분 세액이 없습니다(상증령 §68② 기업상속재산가액 − 가업상속공제 금액 = 0) — 전액 일반 상속재산으로 계산했습니다.",
       );
+    } else if (denom <= 0 || numer < 0 || numer > denom) {
+      return unsupported(
+        requestedYears,
+        `${
+          numer < 0
+            ? `가업상속공제액 ${krw(familyBusiness.familyBusinessDeduction)}이 가업상속재산가액 ${krw(familyBusiness.familyBusinessValue)}보다 커서`
+            : `가업상속재산가액 ${krw(familyBusiness.familyBusinessValue)}이 총 상속재산가액 ${krw(familyBusiness.grossEstateValue)}보다 커서`
+        } 가업상속재산분 세액을 나눌 수 없습니다(상증령 §68②) — 가업상속재산가액을 확인하세요.`,
+      );
+    } else {
+      // §68② 산식의 「상속세 납부세액」은 물납을 빼기 전 금액이다(별지 제11호서식 부표 ⑧ = 별지 제9호서식의
+      // 「공제ㆍ면제 후 납부할 세액」). 물납 신청액은 일반분에서 먼저 빼고, 모자라면 가업분에서 뺀다(순서는 명문 없음).
+      const payable = input.payableTax ?? finalTax;
+      fbTax = Math.min(safeMultiplyThenDivide(payable, numer, denom), finalTax); // 곱 2^53 초과 시 BigInt(2026-12-14)
+      generalTax = finalTax - fbTax;
+      if (payable > finalTax) {
+        notes.push(
+          `가업상속재산분은 물납 신청액을 빼기 전 납부세액 ${krw(payable)}으로 나누고(별지 제11호서식 부표 ⑪), 물납 신청액은 일반분에서 먼저 뺐습니다. 물납 신청액을 어느 부분에서 빼는지 정한 규정이 없어 확인이 필요합니다.`,
+        );
+      }
     }
   }
 
   // ── 일반재산분: 1천만원 단서 자동 단축 ────────────────────────────
   const generalMaxYears = isGift
-    ? giftMaxYears(filingDeadline, input.giftSpecialTreatment === true)
+    ? giftMaxYears(filingDeadline, input.giftSpecialTreatment === true, input.permitDate)
     : inheritanceGeneralMaxYears(eventDate);
   if (isGift && input.giftSpecialTreatment && generalMaxYears < GIFT_SPECIAL_TREATMENT_MAX_YEARS) {
     notes.push(
@@ -585,47 +454,71 @@ export function calcInstallmentSchedule(
       `증여세 연부연납 기간은 허가일부터 ${generalMaxYears}년 이내(상증법 §71②2호)라 ${generalMaxYears}년으로 계산했습니다(희망 ${requestedYears}년).`,
     );
   }
-  if (isPre2022 && requestedYears > generalMaxYears) {
+  if (!isGift && generalMaxYears < INHERITANCE_GENERAL_MAX_YEARS && requestedYears > generalMaxYears) {
     notes.push(
       `2022. 1. 1. 전 상속개시 — 일반 상속재산 연부연납 기간은 허가일부터 ${generalMaxYears}년 이내(당시 상증법 §71②2호)라 ${generalMaxYears}년으로 계산했습니다(희망 ${requestedYears}년).`,
     );
   }
   const generalAppliedYears = resolveAppliedYears(generalTax, requestedYears, generalMaxYears);
-  const autoShortened = generalAppliedYears < Math.min(requestedYears, generalMaxYears);
+
+  // ── 가업상속재산분: 같은 단서를 채우는 가장 긴 기간 (「기간의 범위에서 … 신청한 기간」, §71②) ──
+  const fbGrace = familyBusiness?.mode === "grace10" ? FB_INSTALLMENT_GRACE_YEARS : 0;
+  const fbPayYearsCap = fbGrace > 0 ? FB_INSTALLMENT_AFTER_GRACE_YEARS : FB_INSTALLMENT_MAX_YEARS;
+  const fbPayYears = resolveAppliedYears(fbTax, fbPayYearsCap, fbPayYearsCap);
+
+  if (generalAppliedYears === 0 && fbPayYears === 0) {
+    const subject =
+      fbTax === 0
+        ? `연부연납 대상 ${krw(finalTax)}은`
+        : generalTax === 0
+          ? `가업상속재산분 ${krw(fbTax)}은`
+          : `가업상속재산분 ${krw(fbTax)}과 일반분 ${krw(generalTax)}은 각각`;
+    return unsupported(
+      requestedYears,
+      `${subject} 가장 적게(2회) 나눠도 각 회분이 1천만원을 넘지 않아 신청할 수 있는 연부연납 기간이 없습니다(상증법 §71② 단서).${
+        roundingNote(generalTax) || roundingNote(fbTax)
+      }${fbTax > 0 ? PER_ASSET_THRESHOLD_NOTE : ""}`,
+    );
+  }
+
+  const autoShortened = generalAppliedYears >= 1 && generalAppliedYears < Math.min(requestedYears, generalMaxYears);
   if (autoShortened) {
     notes.push(
       `§71② 단서(각 회분 분납세액 1천만원 초과)로 ${isGift ? "" : "일반분 "}연부연납 기간을 ${generalAppliedYears}년으로 단축(희망 ${requestedYears}년)`,
     );
   }
-  if (floorTo10(generalTax / 2) <= MIN_PER_INSTALLMENT) {
+  if (generalTax > 0 && generalAppliedYears === 0) {
     notes.push(
-      `${isGift ? "" : "일반분이 "}1회 분할(1년)에서도 회분 1천만원 초과 요건을 충족하지 못함 — 연부연납 실익 제한`,
+      `일반분 ${krw(generalTax)}은 가장 적게(2회) 나눠도 각 회분이 1천만원을 넘지 않아 신고기한에 전액 내는 것으로 계산했습니다(상증법 §71② 단서).${roundingNote(generalTax)}`,
     );
   }
 
-  // ── 세그먼트별 일정 생성 ──────────────────────────────────────────
-  const generalSeg = buildSegment(generalTax, generalAppliedYears, filingDeadline, permitDate, 0);
+  // ── 세그먼트별 일정 생성 (기간 0 = 신고기한에 전액) ─────────────────
+  const generalSeg =
+    generalTax > 0 ? buildSegment(generalTax, generalAppliedYears, filingDeadline, permitDate, 0) : [];
 
   let fbSeg: SegmentInstallment[] = [];
   if (fbTax > 0) {
-    const grace =
-      familyBusiness?.mode === "grace10" ? FB_INSTALLMENT_GRACE_YEARS : 0;
-    fbSeg = buildSegment(fbTax, FB_INSTALLMENT_MAX_YEARS, filingDeadline, permitDate, grace);
+    const grace = fbPayYears > 0 ? fbGrace : 0;
+    fbSeg = buildSegment(fbTax, grace + fbPayYears, filingDeadline, permitDate, grace);
     if (grace > 0) {
       notes.push(
         "가업상속 10년 거치 방식 — 거치기간(1~10년차) 가산금은 매년 이자 납부 기준으로 계상했습니다. §72 본문(처음 분할납부세액에 신고기한~첫 납부 일수 합산) 문리해석과 다를 수 있어 세무사 확인을 권장합니다.",
       );
     }
-    // §68① 단서: 매년 납부금액 1천만원 초과 요건은 각 호(일반분·가업분)별 적용.
-    // 가업분 1회 분할세액이 1천만원 이하이면 경고(가업분 기간은 법정 고정 — 자동 단축 안 함).
-    const fbPerInstallment = fbSeg
-      .map((s) => s.principal)
-      .filter((p) => p > 0)
-      .reduce((min, p) => Math.min(min, p), Number.POSITIVE_INFINITY);
-    if (Number.isFinite(fbPerInstallment) && fbPerInstallment <= MIN_PER_INSTALLMENT) {
+    if (fbPayYears === 0) {
       notes.push(
-        "가업상속분 1회 분할세액이 1천만원 이하 — §68① 단서(각 회분 1천만원 초과) 요건을 충족하지 못할 수 있습니다(세무사 확인 권장).",
+        `가업상속재산분 ${krw(fbTax)}은 가장 적게(2회) 나눠도 각 회분이 1천만원을 넘지 않아 신고기한에 전액 내는 것으로 계산했습니다(상증법 §71② 단서).${roundingNote(fbTax)}`,
       );
+    } else if (fbPayYears < fbPayYearsCap) {
+      notes.push(
+        `§71② 단서(각 회분 분납세액 1천만원 초과)로 가업상속재산분 기간을 ${
+          grace > 0 ? `10년 거치 후 ${fbPayYearsCap}년에서 ${fbPayYears}년` : `${fbPayYearsCap}년에서 ${fbPayYears}년`
+        }으로 단축했습니다.`,
+      );
+    }
+    if (fbPayYears < fbPayYearsCap || autoShortened || (generalTax > 0 && generalAppliedYears === 0)) {
+      notes.push(PER_ASSET_THRESHOLD_NOTE.trim());
     }
   }
 
@@ -651,8 +544,8 @@ export function calcInstallmentSchedule(
         seg.dueDate,
         today,
         futureSurchargeRate,
-        surchargeMethodFor(filingDeadline, permitDate, seg.dueDate, surchargeElections),
-        filingDeadline,
+        surchargeMethodFor(applicationDate, permitDate, seg.dueDate, surchargeElections),
+        applicationDate,
       );
     const gSur = g ? surchargeOf(g) : 0;
     const fSur = f ? surchargeOf(f) : 0;
@@ -705,8 +598,17 @@ export function calcInstallmentSchedule(
       ? "2회차부터 납부기한은 허가일부터 매년, 1회차 가산금은 신고기한 다음 날부터 계산했습니다(상증법 §71②·§72 1호)."
       : "허가일 미입력 — 신고기한에 허가(담보 제공 시 신청일 허가 의제, 상증법 §71① 후단)된 것으로 보고 납부기한을 정했습니다. 허가일이 늦으면 1회차 가산금이 늘어납니다.",
   );
-  notes.push(...surchargeMethodNotes(filingDeadline, eventDate, surchargeElections, isGift));
-  if (lookupSurchargePeriod(filingDeadline).unverified) {
+  notes.push(
+    ...surchargeMethodNotes(
+      applicationDate,
+      permitDate,
+      eventDate,
+      surchargeElections,
+      isGift,
+      applicationDate.getTime() < filingDeadline.getTime(),
+    ),
+  );
+  if (lookupSurchargePeriod(applicationDate).unverified) {
     notes.push(
       "확인 필요: 2010. 4. 1.~2011. 4. 10. 신청분 가산율 일 10만분의 11.8(연 약 4.3%)은 상속세 및 증여세법 집행기준 72-69-1 표의 값입니다. 당시 국세기본법 시행규칙 §13의2는 「기획재정부장관이 고시하는 이자율」로만 정하고 있고, 그 고시 원문은 확인하지 못했습니다.",
     );
@@ -723,6 +625,7 @@ export function calcInstallmentSchedule(
     requestedYears,
     appliedYears: generalAppliedYears,
     autoShortened,
+    ...(fbTax > 0 ? { familyBusinessAppliedYears: fbSeg[fbSeg.length - 1].installmentNo } : {}),
     deferredTotal,
     rows,
     totalPrincipal,

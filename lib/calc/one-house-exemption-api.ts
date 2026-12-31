@@ -23,6 +23,8 @@
  * 다만 `transferPrice`는 **양수 필수**이고 고가주택(12억 초과) 판정에 **실제로 쓰이므로**
  * 사용자에게 받는다(③ 예상 양도가액).
  */
+import { selfRebuiltHousePayload } from "./selling-house-origin-scope";
+import { residenceIntervalsPayload } from "./residence-intervals-payload";
 import { buildGiftHouseholdPayload, giftHouseholdFactErrors } from "@/lib/calc/gift-household-payload";
 import { judgmentSaleAssetView } from "./judgment-sale-asset-view";
 import { buildExemptionProvisoPayload } from "./exemption-proviso-payload";
@@ -37,6 +39,7 @@ import {
 import { parseAmount } from "@/lib/calc/number-parse";
 import { clampResidenceToHousingPeriod } from "@/lib/stores/calc-wizard-asset-residence";
 import { buildHousesPayload } from "./transfer-tax-api-houses";
+import { rosterOriginQuestionOpen } from "./roster-origin-question";
 import { buildPresaleRightsPayload } from "./presale-rights-payload";
 import { buildHouseholdSpecialPayload, buildParentalCareMergeFact } from "./transfer-tax-api-body-blocks";
 import { temporaryTwoHousePayloadOf } from "./transfer-tax-api-body-blocks";
@@ -76,7 +79,7 @@ import type { OneHouseExemptionResponse } from "@/app/api/calc/one-house-exempti
 import { usesRentalStartDate } from "@/lib/tax-engine/transfer-reductions/unsold-hybrid-p5";
 import { newHousingKindFieldsOf } from "@/lib/tax-engine/transfer-reductions/special-house-exclusion-kind";
 import { specialHouseInheritancePayload } from "./house-count-exclusion-rows";
-import { formatFieldErrors } from "./transfer-tax-error-format";
+import { formatJudgmentFieldErrors } from "./one-house-exemption-error-format";
 
 /**
  * 판정 메뉴의 **거주 개월 정본** — ④ 본문과 ⑤ 일시적 2주택 요건 카드가 함께 쓴다(OH-56).
@@ -97,6 +100,7 @@ function judgmentResidence(form: OneHouseJudgmentFormData) {
     form.transferDate,
     form.residencePeriodMonths,
     judgmentUsageConversionStart(form),
+    buildNonHousingUsePayload(form).nonHousingUsePeriod,
   );
 }
 
@@ -127,7 +131,12 @@ export function buildOneHouseExemptionApiBody(
     form.transferDate,
     // D-13 — 중과 메뉴와 공유하는 명부 행의 중과 전용 사실(3호 칩 · ⑪ 연장)은 이 메뉴에 칸이 없고 route도 읽지 않는다 — 싣지 않는다.
     // D-66 — 입주권 양도면 행의 §155 사실(⑤가 닫는 칸)을 싣지 않는다.
-    { omitSurchargeOnlyRowFacts: judgmentMenuFlags("one_house").hideSurchargeInputs, omitOneHouseFactRows: !judgmentSaleIsHousing(form) },
+    // SR1225-35 — 경위 질문이 열린 행만 「상가·토지 등 출자」 상속 사실(`inheritedAsNonHouse`)을 싣는다(⑤와 같은 술어 · 다른 행 사실은 위 옵션이 막는다).
+    {
+      omitSurchargeOnlyRowFacts: judgmentMenuFlags("one_house").hideSurchargeInputs,
+      omitOneHouseFactRows: !judgmentSaleIsHousing(form),
+      originQuestionOpen: (h) => rosterOriginQuestionOpen(form, h, true),
+    },
   );
   const presaleRightsPayload = buildPresaleRightsPayload(primary.assetKind, form.presaleRights);
 
@@ -214,8 +223,9 @@ export function buildOneHouseExemptionApiBody(
      *    전까지 드러나지 않는다(`feedback_fixture_default_masks_gate_defect`).
      */
     residencePeriodMonths: deriveJudgmentResidenceMonths(form),
+    ...selfRebuiltHousePayload(primary), // ④⑬ §154⑧1호
     // ④ I-07 — 구간 모드면 구간을 함께 싣는다(용도변경 전 거주는 위 개월과 같이 잘라 낸다 — 합이 개월과 같아야 엔진이 쓴다).
-    ...judgmentResidenceIntervalsPayload(form),
+    ...residenceIntervalsPayload(primary, judgmentUsageConversionStart(form)),
     householdHousingCount: houseCount,
     /**
      * §154⑤ 단서 비주택 → 주택 용도변경 — 계산기 ④(`transfer-tax-api.ts`)와 같은 모양. ⑫⑭·엔진은 이미 읽는다
@@ -389,10 +399,11 @@ export function buildOneHouseExemptionApiBody(
 export async function callOneHouseExemptionAPI(
   form: OneHouseJudgmentFormData,
 ): Promise<OneHouseExemptionResponse> {
+  const body = buildOneHouseExemptionApiBody(form);
   const res = await fetch("/api/calc/one-house-exemption", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(buildOneHouseExemptionApiBody(form)),
+    body: JSON.stringify(body),
   });
   const json = await res.json().catch(() => null);
   if (!res.ok) {
@@ -401,7 +412,7 @@ export async function callOneHouseExemptionAPI(
     // ⑫가 어느 칸 때문에 400을 냈는지 사용자 문구로 낸다(S09-1) — 계산기 ⑬(`transfer-tax-api.ts`)과 같다.
     //   message만 던지면 「입력값이 올바르지 않습니다」만 남아 고칠 칸을 알 수 없다.
     if (error?.fieldErrors && Object.keys(error.fieldErrors).length > 0) {
-      throw new Error(formatFieldErrors(error.fieldErrors, message));
+      throw new Error(formatJudgmentFieldErrors(form, body, error.fieldErrors, message));
     }
     throw new Error(message);
   }
@@ -450,19 +461,3 @@ function judgmentContestedTemporaryTwoHousePayload(
   if (gifted !== undefined) out.contestedGiftedInheritedTemporaryTwoHouse = gifted === null ? null : temporaryTwoHousePayloadOf(form, gifted);
   return out;
 }
-
-/**
- * I-07 — 판정 메뉴 거주 구간 → 본문 `residenceIntervals`. 전입·전출이 모두 있는 구간만, 주거용 사용 개시일(용도변경) 전은 잘라 낸다
- * (`clampResidenceToHousingPeriod`와 같은 규칙). 직접 입력 모드·구간 없음은 싣지 않는다.
- */
-function judgmentResidenceIntervalsPayload(form: OneHouseJudgmentFormData): { residenceIntervals?: { start: string; end: string }[] } {
-  const primary = form.assets[0];
-  if (!primary || primary.residenceInputMode !== "interval") return {};
-  const from = judgmentUsageConversionStart(form);
-  const intervals = primary.residencePeriods
-    .filter((p) => p.moveInDate && p.moveOutDate)
-    .map((p) => ({ start: from && p.moveInDate < from ? from : p.moveInDate, end: p.moveOutDate }))
-    .filter((iv) => iv.start <= iv.end);
-  return intervals.length > 0 ? { residenceIntervals: intervals } : {};
-}
-

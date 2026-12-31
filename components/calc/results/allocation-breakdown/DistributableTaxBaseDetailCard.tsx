@@ -3,7 +3,7 @@
 /**
  * ① 과세표준 배부대상 과세가액 (*1) — DistributableTaxBaseDetailCard
  * 산식: 상속세 과세가액 − Σ가산 증여재산 / 상속인별 = 과세가액상당액 − 사전증여가액 (영리법인 제외)
- * echo: summaryTable.distributableTaxBase · perHeir[h].taxableValueShare/priorGiftAmount
+ * echo: summaryTable.distributableTaxBase · perHeir[h].taxableValueShare/priorGiftAmount · negativeNetShareByHeir
  */
 
 import { useState } from "react";
@@ -11,6 +11,7 @@ import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import type { Heir, InheritanceTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { sortHeirs, labelOf } from "@/lib/calc/heir-allocation-summary";
 import { DetailTable, DetailRow, SubTotalRow, ExpandButton } from "../deduction-breakdown/shared";
+import { NegativeNetShareRow } from "./NegativeNetShareRow";
 
 export function DistributableTaxBaseDetailCard({
   result,
@@ -42,11 +43,13 @@ export function DistributableTaxBaseDetailCard({
             if (!p) return null;
             const v = p.taxableValueShare - p.priorGiftAmount;
             return (
-              <DetailRow
-                key={h.id}
-                label={`${labelOf(h.id, heirs)} = 과세가액상당액 ${formatKRW(p.taxableValueShare)} − 사전증여 ${formatKRW(p.priorGiftAmount)}`}
-                value={formatKRW(v)}
-              />
+              <div key={h.id}>
+                <DetailRow
+                  label={`${labelOf(h.id, heirs)} = 과세가액상당액 ${formatKRW(p.taxableValueShare)} − 사전증여 ${formatKRW(p.priorGiftAmount)}`}
+                  value={formatKRW(v)}
+                />
+                <NegativeNetShareRow result={result} heirId={h.id} />
+              </div>
             );
           })}
         </DetailTable>

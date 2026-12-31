@@ -12,7 +12,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { makeDefaultAsset } from "../lib/stores/calc-wizard-asset-factory";
 
 /** 토지 60% + 40%(취득일 동일) · 수용 per-sqm 트랙 · §77 감면(현금6:채권4) */
-function seedForm() {
+function seedForm(secondCompensation?: { cash: string; bond: string }) {
   const common = {
     assetKind: "land",
     landNature: "independent",
@@ -42,7 +42,12 @@ function seedForm() {
       formData: {
         assets: [
           { ...makeDefaultAsset(1), addressJibun: "서울 강남구 테스트동 1-1", ...common, ownershipNumerator: "60", ownershipDenominator: "100" },
-          { ...makeDefaultAsset(2), addressJibun: "서울 강남구 테스트동 1-1", ...common, ownershipNumerator: "40", ownershipDenominator: "100" },
+          {
+            ...makeDefaultAsset(2), addressJibun: "서울 강남구 테스트동 1-1", ...common, ownershipNumerator: "40", ownershipDenominator: "100",
+            ...(secondCompensation
+              ? { reductions: [{ ...common.reductions[0], expropriationCash: secondCompensation.cash, expropriationBond: secondCompensation.bond }] }
+              : {}),
+          },
         ],
         transferDate: "2024-06-01",
         filingDate: "2024-08-31",
@@ -59,12 +64,12 @@ function seedForm() {
   };
 }
 
-async function seedAndOpen(page: Page) {
+async function seedAndOpen(page: Page, secondCompensation?: { cash: string; bond: string }) {
   await page.goto("/calc/transfer-tax");
   await page.getByRole("heading", { name: "양도소득세 계산기" }).waitFor();
   await page.evaluate(
     (s) => sessionStorage.setItem("transfer-tax-wizard", JSON.stringify(s)),
-    seedForm(),
+    seedForm(secondCompensation),
   );
   await page.reload();
   await page.getByRole("heading", { name: "양도소득세 계산기" }).waitFor();
@@ -115,5 +120,32 @@ test.describe("축 B × 공익수용", () => {
     }
     await page.getByRole("button", { name: /계산하기/ }).click();
     await expect(page.getByText(/지분 분할 취득과 함께 계산할 수 없습니다/)).toHaveCount(0);
+  });
+
+  test("둘째 지분 카드의 §77 보상액은 첫 카드 값을 읽기 전용으로 쓴다(다른 값이 저장돼 있어도)", async ({ page }) => {
+    test.setTimeout(90_000);
+    await seedAndOpen(page, { cash: "240000000", bond: "160000000" });
+
+    await page.getByRole("button", { name: "보유 상황" }).first().click();
+    await page.getByRole("button", { name: "감면·공제" }).first().click();
+    const cash = page.getByTestId("expr-77-cash");
+    await expect(cash).toHaveCount(2);
+    await expect(cash.nth(0)).toBeEditable();
+    await expect(cash.nth(1)).toBeDisabled();
+    await expect(cash.nth(1)).toHaveValue("600,000,000");
+    await expect(page.getByTestId("expr-77-bond").nth(1)).toHaveValue("400,000,000");
+
+    await page.getByRole("button", { name: "가산세" }).first().click();
+    const calcResponse = page.waitForResponse(
+      (r) => r.url().includes("/api/calc/transfer") && r.request().method() === "POST",
+      { timeout: 30_000 },
+    );
+    await page.getByRole("button", { name: /계산하기/ }).click();
+    const resp = await calcResponse;
+    expect(resp.ok(), `계산 API 비정상 응답 ${resp.status()}`).toBe(true);
+    const sent = resp.request().postDataJSON() as {
+      companionAssets?: { reductions?: { cashCompensation?: number; bondCompensation?: number }[] }[];
+    };
+    expect(sent.companionAssets?.[0].reductions?.[0]).toMatchObject({ cashCompensation: 600_000_000, bondCompensation: 400_000_000 });
   });
 });

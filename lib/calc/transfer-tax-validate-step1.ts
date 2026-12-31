@@ -5,21 +5,29 @@
  * 감면 단계(`transfer-tax-validate-reductions.ts`)와 같은 방식 — 로직은 그대로 옮겼다.
  * 순서도 그대로다: push 순서가 곧 오류 목록 순서이고 `[0]`이 자동 이동 대상이다.
  */
+import { selfRebuildIssue } from "./selling-house-origin-scope";
 import { filedFrom2027Issue } from "./surcharge-relief-scope";
+import { selfRebuildPriorResidenceHintOpen } from "./selling-house-origin-scope";
 import { generalHouseRightAtInheritanceVisible } from "./inheritance-general-house-scope";
 import { parseAmount } from "@/lib/calc/number-parse";
 import { isHousingLike } from "@/lib/calc/housing-like-asset";
 import { memberOriginErrors } from "./right-member-origin-scope";
 import { originalMemberFactErrors } from "./right-member-origin-scope";
 import { inheritedPresaleRightFactErrors } from "./inherited-presale-right-facts";
+import { coInheritedRightShareErrors } from "./inherited-presale-right-facts";
+import { presaleRightValueErrors } from "./surcharge-price-criteria";
 import { effectiveProvisoReason } from "./transfer-tax-api-helpers";
 import { collectExemptionProvisoErrors } from "./exemption-proviso-validate";
 import { calcFinalHouseRestartInScope, collectFinalHouseRestartErrors } from "./final-house-restart";
 import { shareResidenceNeedsIntervals } from "./axis-b-share-residence";
+import { carryoverPrimaryHasEarlierShare } from "./axis-b-share-residence";
 import { collectResidenceIntervalErrors } from "./residence-interval-validate";
 import { calcGiftPriorResidenceAsked } from "./gift-household-payload";
 import { landPartResidenceAsked } from "./transfer-split-land-residence-scope";
 import { directResidenceMonthsOverflowError } from "./residence-interval-validate";
+import { commercialToHouseResidenceOverflowIssue } from "./mixed-usage-change-date";
+import { commercialToHouseIntervalIssues } from "./mixed-usage-change-date";
+import { isUsageConversionActive } from "@/lib/stores/calc-wizard-asset-usage-conversion";
 import { isOneHouseExemptionAsset, usesHouseCountRoster, requiresPresaleRightsConfirmation } from "./housing-like-asset";
 import { householdFactsFormView } from "./household-facts-view";
 import { calcProvisoMode } from "./transfer-tax-api-residence";
@@ -27,6 +35,7 @@ import { redevSplitResidenceSupersedesStep4, redevAptHoldingStartDate } from "./
 import { successorAptResidenceOverflow } from "./redev-field-scope";
 import { successorAptResidenceOverflowMessage } from "./redev-field-scope";
 import { residenceStartWithMerge } from "./self-owns-scope";
+import { primaryAcquisitionDateOf } from "./transfer-tax-api-carryover";
 import { deriveResidencePeriodMonths } from "@/lib/stores/calc-wizard-asset-residence";
 import { preDeemedResidenceStart } from "@/lib/stores/calc-wizard-asset-residence";
 import { preDeemedResidenceCapStart } from "@/lib/stores/calc-wizard-asset-residence";
@@ -50,10 +59,14 @@ import { deriveCalcTemporaryTwoHouse } from "./transfer-tax-api-body-blocks";
 import { eraFormWithOriginDates } from "./temporary-two-house-era-facts";
 import { temporaryTwoHouseEraIssues } from "./temporary-two-house-era-facts";
 import { sellingHouseOriginIssue } from "./selling-house-origin-scope";
+import { sellingOriginHouseRows } from "./card-rental-house-count";
 import { duplicateOwnedUnavoidableOutsideCapitalRows } from "./house-row-required-issues";
 import { housesOwnedAtTransfer } from "./household-house-count";
+import { rentalRosterCountIssue } from "./rental-roster-count-issue";
 import { houseRowSurchargeAxisIssue } from "./transfer-tax-validate-surcharge-axis";
 import { collectSellingHouseSurchargeIssues } from "./transfer-tax-validate-surcharge-axis";
+import { legacyOutsideCapitalUndated } from "./legacy-outside-capital";
+import { LEGACY_OUTSIDE_CAPITAL_MESSAGE } from "./legacy-outside-capital";
 import { collectSellingCoInheritedIssues } from "./selling-co-inherited";
 import { collectGracePeriodIssues } from "./transfer-tax-validate-surcharge-axis";
 import { collectSellingSmallHouseFactsIssues } from "./selling-house-12ho-9ho";
@@ -143,6 +156,9 @@ export function collectStep1Issues(form: TransferFormData): ValidationIssue[] {
   }
 
   const houses = form.houses ?? [];
+  // §155⑳ 카드 호 수를 넘는 「장기임대」 행 — 판정 메뉴 ⑧과 같은 leaf(N-07).
+  const rentalCount = rentalRosterCountIssue(form, form.assets?.[0]);
+  if (rentalCount) issues.push({ step, message: fieldError(`houses.${rentalCount.rowIndex}`, rentalCount.message) });
   // §155④⑤ 합가 전 소유 쪽 — 판정 메뉴와 같은 게이트·같은 분류(PR-2 2026-10-05).
   //   합가일이 없으면 undefined(묻지 않는다). 「모름」은 엔진에서 불성립이 되므로 차단한다
   //   (merge-composition-unknown-unfavorable.plan.md §3-3 · memory `feedback_unknown_fact_applies_unfavorably`).
@@ -195,11 +211,18 @@ export function collectStep1Issues(form: TransferFormData): ValidationIssue[] {
       ),
     });
   }
+  // 옛 세대 단위 §155⑧ 값에 해소일이 없으면 ⑫가 400 — ④와 같은 자산·술어로 먼저 잡는다(판정 메뉴 ⑧과 같은 leaf).
+  if (legacyOutsideCapitalUndated(householdView, householdView.assets?.[0]?.assetKind)) {
+    issues.push({ step, message: fieldError("unavoidableOutsideCapitalSpecial", LEGACY_OUTSIDE_CAPITAL_MESSAGE) });
+  }
   // §155⑧ 「각각 1개씩」 — 양도일 현재 보유 행 중 둘째 ⑧ 행부터 막는다(판정 메뉴 ⑧·⑫와 같은 leaf). 행의 「편집」으로 가서 끄면 풀린다.
   const uocDuplicateOf = new Map(
     duplicateOwnedUnavoidableOutsideCapitalRows(houses, form.transferDate, householdView.assets?.[0]?.assetKind).map((d) => [d.index, d.firstIndex]),
   );
   // MHS2612-MS-59 — 중과 축 ⑧은 양도일 현재 보유 행만(④ 엔진 명부·⑫와 같은 `housesOwnedAtTransfer`). 취득일·기준시가 필수는 그대로 모든 행에 건다.
+  // ④ `buildHousesPayload`가 명부를, `buildHouseholdSpecialPayload`가 행에서 도출한 §155⑥1호·⑦·⑧ 사실을 싣는 자산인가(같은 술어) —
+  //   아니면 행의 중과 축 · 사실 답은 본문에 없으므로 요구하지 않는다(⑧⊋⑫). 취득일·기준시가 필수는 그대로다.
+  const rosterSent = isHousingLike(householdFactsKindOfForm(form));
   const ownedRows = new Set(housesOwnedAtTransfer(houses, form.transferDate, householdView.assets?.[0]?.assetKind));
   for (let i = 0; i < houses.length; i++) {
     const h = houses[i];
@@ -211,6 +234,7 @@ export function collectStep1Issues(form: TransferFormData): ValidationIssue[] {
       // 공시가격이 결론에 쓰이는 행만 막는다(가액기준 지역·장기임대·§99의4⑤ — `calcHouseRowPriceRequired`). 수도권 일반 행은 비워도 된다.
       if (calcHouseRowPriceRequired(h, form) && (!h.officialPrice || parseAmount(h.officialPrice) <= 0))
         return fieldError(rowKey, `${label}: 기준시가(공시가격)를 입력하세요.`);
+      if (!rosterSent) return null;
       // 중과 축(상속 5년·장기임대·3호·⑪·부득이·4호·8호의2·3호/7호 기산·§155⑧) — 다주택 중과 판정 메뉴 ⑧과 같은 leaf.
       const surchargeIssue = ownedRows.has(h) ? houseRowSurchargeAxisIssue(h, label, form.transferDate, uocDuplicateOf.get(i)) : null;
       if (surchargeIssue) return fieldError(rowKey, surchargeIssue);
@@ -233,15 +257,21 @@ export function collectStep1Issues(form: TransferFormData): ValidationIssue[] {
   }
 
   // ⑧ 양도 주택이 기존주택의 연장이면 헐기 전 주택 취득일 필수 — ⑤ `HousesListSection`·④ `deriveCalcTemporaryTwoHouse`와 같은 leaf(결정 #43 하위 2).
-  const sellingOrigin = sellingHouseOriginIssue(householdView.assets?.[0], houses.length); // NH-14 후속 — 양도 주택 = 세대 기준 자산
+  const sellingOrigin = sellingHouseOriginIssue(householdView.assets?.[0], sellingOriginHouseRows(form)); // NH-14 후속 — 양도 주택 = 세대 기준 자산 · 카드 임대 호는 원래 폼으로 센다(SR1225-10)
   if (sellingOrigin) issues.push({ step, field: sellingOrigin.field as "sellingHouseExistingAcquisitionDate", message: sellingOrigin.message });
+  const rebuild = selfRebuildIssue(householdView.assets?.[0]); // §154⑧1호
+  if (rebuild) issues.push({ step, field: rebuild.field as "selfRebuildDemolitionDate", message: rebuild.message });
 
-  // ⑧ 양도 주택 자체 중과배제 특례·공고 전 매매계약 — 다주택 중과 판정 메뉴 ⑧과 같은 leaf.
-  for (const issue of collectSellingHouseSurchargeIssues(form)) issues.push({ step, ...issue });
-  // ⑧ MHS2612-COINH 양도 주택 공동상속 지위 3지선다 미답 — 판정 메뉴 ⑧과 같은 leaf.
-  for (const issue of collectSellingCoInheritedIssues(form)) issues.push({ step, ...issue });
-  // ⑧ MHS2612-MS-05 양도 주택 9호 단서 3상태·12호 가·나목 칸 — 판정 메뉴 ⑧과 같은 leaf(계산기는 한시배제 창 밖에서만 묻는다).
-  for (const issue of collectSellingSmallHouseFactsIssues(form, { judgmentMenu: false })) issues.push({ step, ...issue });
+  // 양도 주택 배제 사실(`sellingHouseExclusion`)은 ④가 명부의 양도 행에만 싣는다 — 주택 계열이 아닌 자산 양도(토지·건물·상업용·일반건물)에
+  //   남은 값은 본문에도 화면에도 없으므로 요구하지 않는다(`rosterSent`).
+  if (rosterSent) {
+    // ⑧ 양도 주택 자체 중과배제 특례·공고 전 매매계약 — 다주택 중과 판정 메뉴 ⑧과 같은 leaf.
+    for (const issue of collectSellingHouseSurchargeIssues(form)) issues.push({ step, ...issue });
+    // ⑧ MHS2612-COINH 양도 주택 공동상속 지위 3지선다 미답 — 판정 메뉴 ⑧과 같은 leaf.
+    for (const issue of collectSellingCoInheritedIssues(form)) issues.push({ step, ...issue });
+    // ⑧ MHS2612-MS-05 양도 주택 9호 단서 3상태·12호 가·나목 칸 — 판정 메뉴 ⑧과 같은 leaf(계산기는 한시배제 창 밖에서만 묻는다).
+    for (const issue of collectSellingSmallHouseFactsIssues(form, { judgmentMenu: false })) issues.push({ step, ...issue });
+  }
 
   // ⑧ OH-12c — 피상속인 증여분 선언이면 증여일 필수(2018-02-13 부칙 게이트). ⑤와 같은 게이트
   //    (`HouseCountExemptionInputs` — 명부에 상속주택이 있을 때만 토글·날짜 칸이 열린다).
@@ -287,6 +317,10 @@ export function collectStep1Issues(form: TransferFormData): ValidationIssue[] {
   }
   // 상속 분양권 피상속인 취득일 — ④가 싣는 행이면 늘(§89②·§104⑦ 공용 날짜 — 위 `isHousingLike` 목록과 같은 범위).
   for (const e of inheritedPresaleRightFactErrors(presaleRights)) issues.push({ step, ...e });
+  // SR1225-06 — 공동상속 권리의 상속지분 지위 미선택(판정 메뉴와 같은 leaf)
+  for (const e of coInheritedRightShareErrors(presaleRights)) issues.push({ step, ...e });
+  // SR1225-43 — 가액기준 지역 권리의 가액(0원 포함 미입력) — 다주택 중과 판정 메뉴 ⑧ · ⑫와 같은 술어
+  for (const e of presaleRightValueErrors(presaleRights, householdFactsKindOfForm(form), form.transferDate)) issues.push({ step, ...e });
 
   // ⑧ 다주택 중과 한시 유예(§167의3①12의2 나·다목) — 다주택 중과 판정 메뉴 ⑧과 같은 leaf.
   for (const issue of collectGracePeriodIssues(form)) issues.push({ step, ...issue });
@@ -360,6 +394,7 @@ export function collectStep1Issues(form: TransferFormData): ValidationIssue[] {
     departureOnlyHouse: form.provisoDepartureOnlyHouse,
     transferDate: form.transferDate,
     expropriationDate: form.provisoExpropriationDate,
+    rentalLeaseStartDate: form.provisoRentalLeaseStartDate,
     rentalLeaseResidenceMonths: form.provisoRentalLeaseResidenceMonths,
     preContractNoHouse: form.provisoPreContractNoHouse,
     rental4ho: form,
@@ -379,22 +414,35 @@ export function collectStep1Issues(form: TransferFormData): ValidationIssue[] {
   //    멸실 전 종전주택 거주가 통과한다(서면-2019-부동산-4508 「멸실 전 거주기간을 통산하지 아니함」).
   const primary = householdView.assets?.[0]; // NH-14 후속(F-1) — 거주기간 검증은 ② 섹션과 같은 세대 기준 자산
   // 토지만 본인 × 같은 세대 합가는 합가일 이후 거주만 통산(기준-2025-법규재산-0040) — 거주 산입 기준일이 합가일로 늦춰진다. 그 밖은 취득일 그대로.
-  const residenceStart = primary ? residenceStartWithMerge(redevAptHoldingStartDate(primary), primary) : undefined;
+  // 이월과세 카드에는 취득일 칸이 없다 — ④가 싣는 취득일(증여 등기접수일)로 본다. 배우자 증여의 그 전 거주는 별도 칸(「증여 전 동일세대 거주기간」)이 받는다.
+  const residenceStart = primary
+    ? residenceStartWithMerge(redevAptHoldingStartDate({ ...primary, acquisitionDate: primaryAcquisitionDateOf(primary) ?? "" }), primary)
+    : undefined;
+  const residenceStartKind =
+    primary?.acquisitionCause === "carryover_gift" && residenceStart?.kind === "acquisition" && residenceStart.start === primary.carryover?.giftRegistryDate
+      ? "carryover_gift"
+      : residenceStart?.kind;
+  const carryoverHints = {
+    earlierShareHint: carryoverPrimaryHasEarlierShare(form),
+    carryoverDonor: { donorRelation: primary?.carryover?.donorRelation, sameHousehold: primary?.carryover?.donorSameHousehold === "yes" && !primary.carryover.donorDeceased, usageConverted: isUsageConversionActive(primary) },
+  };
   // 의제취득일 전 취득 주택 — 칸 값(1985-01-01)이 아니라 실제 취득일 전 입주만 막는다. 1985.1.1. 전 거주는 ④·⑤가 같은 leaf로 잘라 센다
   // (`clampResidenceToHousingPeriod` · 계획서 `pre-deemed-residence-start.plan.md` 안 B).
   const preDeemedActualAcq = primary && residenceStart?.kind === "acquisition" && residenceStart.start === preDeemedResidenceStart(primary)
     ? primary.preDeemedOriginalAcquisitionDate
     : undefined;
+  const issuesBeforeResidence = issues.length;
   if (form.isOneHousehold && primary && residenceStart && isOneHouseExemptionAsset(primary.assetKind)
       && !redevSplitResidenceSupersedesStep4(primary)
       && primary.residenceInputMode === "interval") {
     for (const message of collectResidenceIntervalErrors({
       periods: primary.residencePeriods ?? [],
       acquisitionDate: preDeemedActualAcq ?? residenceStart.start,
-      startKind: residenceStart.kind,
+      startKind: residenceStartKind,
       transferDate: form.transferDate,
       giftPriorHint: calcGiftPriorResidenceAsked(primary),
       landPriorHint: landPartResidenceAsked(primary),
+      ...carryoverHints,
     }))
       issues.push({ step, message });
   }
@@ -417,15 +465,38 @@ export function collectStep1Issues(form: TransferFormData): ValidationIssue[] {
       const overflow = directResidenceMonthsOverflowError({
         months,
         acquisitionDate: cap.start,
-        startKind: cap.deemed ? "acquisition" : residenceStart.kind,
+        startKind: cap.deemed ? "acquisition" : residenceStartKind,
         transferDate: form.transferDate,
         field: "residencePeriodMonthsAsset",
         giftPriorHint: calcGiftPriorResidenceAsked(primary),
         landPriorHint: landPartResidenceAsked(primary),
+        rebuildPriorHint: selfRebuildPriorResidenceHintOpen(primary),
+        ...carryoverHints,
         preDeemed: !!preDeemedActualAcq || cap.deemed,
       });
       if (overflow) issues.push({ step, message: overflow });
     }
+  }
+  // SR1225-136 — 취득 때 전부 상가였던 겸용은 용도변경일~양도일이 상한이다(⑫ `refineMixedUsageChangeDate`와 같은 leaf · 두 입력 모드 모두 ④와 같은 개월).
+  //   위 일반 상한(취득일 기준)이 이미 막았으면 겹쳐 알리지 않는다.
+  //   구간 입력은 합계보다 먼저 구간마다 입주일을 본다 — 합계가 상한 이내여도 용도변경일 전 거주가 들어갈 수 있다(⑫는 날짜가 없어 ⑧만 막는다).
+  if (form.isOneHousehold && primary?.isMixedUseHouse === true && primary.hasPartialUsageChange && issues.length === issuesBeforeResidence) {
+    const c2h = {
+      direction: primary.partialChangeDirection,
+      usageChangeDate: primary.partialChangeDate,
+      acqResidentialArea: parseFloat(primary.partialChangeAcqResidentialArea) || 0,
+    };
+    const intervalIssues = primary.residenceInputMode === "interval"
+      ? commercialToHouseIntervalIssues({ ...c2h, periods: primary.residencePeriods ?? [] })
+      : [];
+    for (const { index, message } of intervalIssues) issues.push({ step, message: fieldError(`residencePeriods.${index}.moveInDate`, message) });
+    const c2hResidence = intervalIssues.length > 0 ? null : commercialToHouseResidenceOverflowIssue({
+      ...c2h,
+      transferDate: form.transferDate,
+      months: deriveResidencePeriodMonths(primary, form.transferDate, form.residencePeriodMonths),
+    });
+    if (c2hResidence)
+      issues.push({ step, message: fieldError(primary.residenceInputMode === "interval" ? "residencePeriods.0.moveInDate" : "residencePeriodMonthsAsset", c2hResidence) });
   }
   if (shareResidenceNeedsIntervals(form))
     issues.push({

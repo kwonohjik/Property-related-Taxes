@@ -3,6 +3,7 @@
  * 단건 ④(`transfer-tax-api.ts`)와 같은 leaf를 쓴다. 요청 조립·호출은 `multi-transfer-tax-api.ts`(800줄 정책 분리).
  */
 
+import { selfRebuiltHousePayload } from "./selling-house-origin-scope";
 import { longResidencePayload } from "@/lib/calc/long-residence-scope";
 import { surchargeReliefPayload } from "./surcharge-relief-scope";
 import { inheritedPresalePayload } from "./unsold-98-inherited-presale";
@@ -23,6 +24,7 @@ import { parseAmount } from "@/lib/calc/number-parse";
 import { withInScopeTransferExpenses } from "@/lib/calc/transfer-expense-in-scope";
 import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
 import { clampResidenceToHousingPeriod } from "@/lib/stores/calc-wizard-asset-residence";
+import { residenceIntervalsPayload } from "./residence-intervals-payload";
 import { isUsageConversionActive } from "@/lib/stores/calc-wizard-asset-usage-conversion";
 import {
   toEngineReductions,
@@ -44,6 +46,8 @@ import { buildLandStdAtAcquisitionPayload } from "@/lib/calc/transfer-tax-api-sp
 import { legacyExpenseMovesToParts } from "@/lib/calc/split-legacy-expense";
 import { buildLandPartCausePayload } from "@/lib/calc/transfer-tax-api-split";
 import { buildLandHoldingResidencePayload } from "@/lib/calc/transfer-land-holding-residence-scope";
+import { landRegulatedAtAcquisitionPayload } from "@/lib/calc/transfer-later-land-regulated";
+import { landHouseholdPayload } from "@/lib/calc/transfer-later-land-household";
 import { buildLandRebuildPayload } from "@/lib/calc/transfer-land-rebuild";
 import { buildExpropriationInput } from "@/lib/calc/transfer-tax-api-helpers";
 import { buildNewConstructionPayload } from "@/lib/calc/transfer-tax-api-body-blocks";
@@ -52,6 +56,8 @@ import { marriageMergeFact } from "@/lib/calc/transfer-tax-api-body-blocks";
 import { buildHouseholdSpecialPayload, buildLateFilingPayload, buildParentalCareMergeFact } from "@/lib/calc/transfer-tax-api-body-blocks";
 import { buildNonBusinessLandRaw } from "@/lib/calc/non-business-land-request";
 import { buildHousesPayload } from "@/lib/calc/transfer-tax-api-houses";
+import { rosterOriginQuestionOpen } from "@/lib/calc/roster-origin-question";
+import { cardRentalSurchargeHouseCount } from "@/lib/calc/card-rental-house-count";
 import { gracePeriodInScope } from "@/lib/calc/grace-period-scope";
 import { buildReplacementHousePayload } from "@/lib/calc/transfer-tax-api-helpers";
 import { calcReplacementHouseApplies } from "@/lib/calc/replacement-house-scope";
@@ -87,12 +93,14 @@ import { nblDesignatedAreaPayload } from "./nbl-designated-area";
 import { buildHouseFirstDisclosurePayload } from "./house-first-disclosure";
 import { deemedOneHouseContextDeclared, rentalResidenceContextDeclared } from "./deemed-one-house-context";
 import { withRedevCarryoverAcqMode } from "./redev-carryover-acq-mode";
+import { withoutUnusedBgPriorGifts } from "./transfer-bg-prior-not-used";
 import { primaryCarryoverTaxationPayload } from "./transfer-tax-api-carryover-primary";
 import { primaryAcquisitionDateOf } from "./transfer-tax-api-carryover";
 import { buildBurdenedGiftInfo } from "./transfer-tax-api-burdened-gift";
 import { buildGeneralBuildingShares } from "./transfer-tax-api-gb-shares";
 import { burdenedGiftAssumedDebtOf } from "./burdened-gift-assumed-debt";
 import { assetContractDateForCause } from "@/lib/tax-engine/transfer-reductions/asset-contract-date";
+import { visibleAssetAcqFlags } from "./asset-acq-mode-hidden";
 
 /** 값이 있을 때만 키를 싣는다 — undefined 키를 보내지 않는다(Zod optional · 단건 ④와 같은 형태). */
 function optionalKey<K extends string>(key: K, value: object | undefined): Partial<Record<K, object>> {
@@ -110,7 +118,7 @@ function optionalKey<K extends string>(key: K, value: object | undefined): Parti
  */
 export function buildPropertyPayload(formInput: TransferFormData, filingUnitAmendment = false) {
   // 화면에 보이는 양도비만 싣는다 — 단건 ④·⑥과 같은 leaf(O-9).
-  const form = withRedevCarryoverAcqMode(withInScopeTransferExpenses(formInput)); // 재개발 × 이월과세 산정 방식 — 단건 ④와 같은 사본
+  const form = withRedevCarryoverAcqMode(withInScopeTransferExpenses(withoutUnusedBgPriorGifts(formInput))); // 재개발 × 이월과세 산정 방식 — 단건 ④와 같은 사본
   const primary = form.assets?.[0];
   // 명부 행 ⑥의 §99의4·§98의9도 건별로 싣는다(단건과 같은 leaf). 감면주택 행은 아래 `specialHouseExclusions`(Q4).
   const reductions = toEngineReductions(primaryReductionsWithRows(form), primary ?? { acquisitionCause: "purchase" }, primary?.expropriationNoticeDate);
@@ -169,7 +177,11 @@ export function buildPropertyPayload(formInput: TransferFormData, filingUnitAmen
    *    명부만 봤다. 명부 행은 B1(OH-10)에서 이미 공유했다 — 이 한 층만 남아 있었다.
    */
   const housesPayload = primary
-    ? buildHousesPayload(primary, form.houses ?? [], form.presaleRights?.length ?? 0, form.sellingHouseExclusion, form.transferDate)
+    ? buildHousesPayload(primary, form.houses ?? [], form.presaleRights?.length ?? 0, form.sellingHouseExclusion, form.transferDate, {
+        cardRentalHouses: cardRentalSurchargeHouseCount(form), // SR1225-10 — 단건 ④와 같은 leaf
+        // SR1225-44 — ⑤ 경위 질문이 열린 행의 원조합원 · 권리 취득 사실. 단건 ④(`transfer-tax-api-household.ts`)와 같은 술어 — 넘기지 않으면 다건에만 빠진다
+        originQuestionOpen: (h) => rosterOriginQuestionOpen(form, h, false),
+      })
     : undefined;
 
   // 취득가 산정방식은 자산-수준 플래그에서 도출 (단건 callTransferTaxAPI와 동일 규칙).
@@ -177,9 +189,11 @@ export function buildPropertyPayload(formInput: TransferFormData, filingUnitAmen
   // D2(건물 상속·증여 + 토지 매매) — 자산 단위 추계 플래그는 무시한다: 건물은 평가액(실가), 토지 방식은 파트 모드가 정한다(단건 ④·⑧과 같은 술어).
   //   P4 B(건물만 이월과세 + 토지 매매)도 같다 — 단건 `transfer-tax-api-primary-context.ts` `d2Mix`와 같은 식(계획서 multi-carryover-estimated §3 · Q-2 a).
   const d2Mix = !!primary && (!!effectiveBuildingCauseMix(primary) || partCarryover(primary).building);
-  const isSalesCase = !d2Mix && primary?.isSalesCaseAcquisition === true;
-  const isAppraisal = !d2Mix && !isSalesCase && primary?.isAppraisalAcquisition === true;
-  const isEstimated = !d2Mix && !isSalesCase && !isAppraisal && (primary?.useEstimatedAcquisition ?? false);
+  //   이월과세(증여)·신축(자가건축)의 남은 플래그는 읽지 않는다 — 단건 `acqEstimatedLeaf`와 같은 leaf(계획서 carryover-actual-stale-estimated-flag Q-4 a).
+  const visible = primary ? visibleAssetAcqFlags(primary) : { useEst: false, appraisal: false, salesCase: false };
+  const isSalesCase = !d2Mix && visible.salesCase;
+  const isAppraisal = !d2Mix && !isSalesCase && visible.appraisal;
+  const isEstimated = !d2Mix && !isSalesCase && !isAppraisal && visible.useEst;
   const acquisitionCause = primary?.acquisitionCause ?? "purchase";
   // 이월과세 「증여자 취득가액 모름 · 일반 기준시가 환산」 — 단건 ④(`transfer-tax-api.ts` `isCarryoverGeneral`)와 같은 술어. 최상위 환산 플래그·기준시가 2키를
   //   증여자 값으로 싣는다. 종전 다건 ④에는 이 갈래가 없어 ⑧ 통과 · ⑫ 400(자산 플래그 꺼짐) 또는 숨은 자산 환산 잔재로 계산했다(계획서 multi-carryover-estimated §1).
@@ -400,6 +414,11 @@ export function buildPropertyPayload(formInput: TransferFormData, filingUnitAmen
           buildingAcquisitionDate: primaryAcquisitionDateOf(primary),
         })
       : {}),
+    // ④ 나중에 취득한 부수토지의 거주요건 — 단건 ④와 같은 leaf
+    ...(primary && splitPayload
+      ? landRegulatedAtAcquisitionPayload(primary, { landDate: splitPayload.landAcquisitionDate, houseDate: primaryAcquisitionDateOf(primary) }, form.regionCode)
+      : {}),
+    ...(primary ? landHouseholdPayload(primary, form, primary) : {}), // ④ 나중 부수토지의 동일세대 사실 — 단건과 같은 leaf
     // 구주택 멸실·신축 통산(해석 (5)) — 단건 ④와 같은 leaf.
     ...(primary ? buildLandRebuildPayload(primary) : {}),
     // 주택별 개별주택가격 최초공시일 — 영 §163⑨ 단서 2호 구간의 끝(자산 단위·D2-4·D1-H 공용). 바꾸지 않았으면 싣지 않는다
@@ -420,6 +439,7 @@ export function buildPropertyPayload(formInput: TransferFormData, filingUnitAmen
     householdRightCount: resolveHouseholdRightCount(primaryKind, form.presaleRights, form.transferDate),
     // 거주기간 — 단건과 **같은 leaf**(§95⑤2호 주택 보유기간 클램프 포함, 위 주석 참조)
     residencePeriodMonths: residence.months,
+    ...residenceIntervalsPayload(primary, usageConversionOn ? primary?.residentialUseStartDate : undefined), // ④⑬ 거주 구간(단건과 같은 leaf)
     // 결정 #5(G7-6) 하위 1 — 단건(`transfer-tax-api.ts`)과 같은 leaf: 주소가 있으면 저장된 토글 대신 주소 판정값.
     isRegulatedArea: calcEffectiveIsRegulatedAtTransfer(form),
     // 증여 세대 사실은 위 `buildCalcGiftHouseholdPayload`가 싣는 것과 같은 범위(첫 자산)로 읽는다 — 범위 없이 내면 코드 경로에서 엔진과 값이 갈렸다
@@ -456,6 +476,7 @@ export function buildPropertyPayload(formInput: TransferFormData, filingUnitAmen
       acquisitionCause === "inheritance"
         ? primary?.decedentSameHouseholdBeforeInheritance
         : undefined,
+    ...selfRebuiltHousePayload(primary), // ④⑬ §154⑧1호
     decedentCohabitationHoldingStartDate:
       acquisitionCause === "inheritance" && primary?.decedentCohabitationHoldingStartDate
         ? primary.decedentCohabitationHoldingStartDate

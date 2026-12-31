@@ -29,8 +29,14 @@ export const priorGiftSchema = z
     giftAmount: z.number().nonnegative(),
     giftTaxPaid: z.number().nonnegative(),
     giftTaxBase: z.number().nonnegative().optional(),
+    // 그 회차 과세표준에서 뺀 감정평가수수료(상속 모드) — 동기화 지점 ⑫(빠지면 침묵 strip → §24 3호가 수수료를 공제로 읽는다)
+    giftAppraisalFee: z.number().nonnegative().optional(),
+    // 음수 = 이력 불러오기에서 10년 밖으로 탈락한 회차의 수수료가 더 큰 경우
+    giftPriorAppraisalFee: z.number().optional(),
     // §28① 단서 전단 — 증여세 부과제척기간 만료(국기법 §26의2④⑤) → 상속세 증여세액공제 제외
     giftTaxTimeBarred: z.boolean().optional(),
+    // 상속세 과소신고 — 신고서에 들어 있던 증여세 과세표준(§69 신고분). ⑫ 동기화 지점(빠지면 침묵 strip). 증여 route에서는 엔진이 읽지 않는다
+    filedGiftTaxBase: z.number().nonnegative().optional(),
     doneeRelation: z
       .enum([
         "spouse",
@@ -64,7 +70,7 @@ export const priorGiftSchema = z
     // 상속 모드 세액 칸 출처 표지(UI 메타) — 엔진 무시. ⑧·⑫ 공용 `isLegacyGeneralAutoTax`가 manual을 예전 자동값으로 보지 않으므로
     // ⑫도 이 값을 봐야 ⑧과 갈리지 않는다(빠지면 ⑧ 통과·⑫ 400 — RO2612 별건 O 사용자 결정 O-2).
     priorGiftTaxSource: z.enum(["auto", "manual"]).optional(),
-    // 신고서 부표 1 표시 메타 (2026-05-20) — 엔진 무관
+    // 신고서 부표 1 표시 메타 (2026-05-20) — propertyCategory는 비상장주식 물납 한도(상증령 §73④)도 읽는다
     // PR 3 (2026-05-22): real_estate_individual_house · officetel · acquisition_right 신규 + isAttachedLandToBuilding
     propertyCategory: z
       .enum([
@@ -132,7 +138,7 @@ export const priorGiftSchema = z
   .superRefine((data, ctx) => {
     // 영리법인 사전증여 필수요건 (동기화 지점 ⑨)
     // 공유 헬퍼 checkCorporateGiftRule 단일진실 — client validatePriorGift(⑧)와 동일 규칙
-    // 법령 근거: §13①2호(상속인 아닌 자) · §4의2③(법인세 부과 시 증여세 미부과) · §3의2②(면제 한도)
+    // 법령 근거: §13①2호(상속인 아닌 자) · §4의2③(법인세 부과 시 증여세 미부과) · §3의2①(면제 한도)
     const corpError = checkCorporateGiftRule(data);
     if (corpError !== null) {
       ctx.addIssue({

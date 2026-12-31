@@ -1,0 +1,58 @@
+import { it, vi, expect } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => { const a = await o<typeof import("@/lib/db/tax-rates")>(); return { ...a, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => a.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<typeof import("@/lib/api/rate-limit")>()), shouldBypassRateLimit: () => true }));
+import { POST as SINGLE } from "@/app/api/calc/transfer/route";
+import { buildTransferTaxRequestBody } from "@/lib/calc/transfer-tax-api";
+import { crossLawChangeNotices } from "@/lib/calc/cross-104-5-api";
+import { swapSellingHouse } from "@/lib/calc/swap-selling-house";
+import { buildCaseForm } from "./calc/one-house-rulings/harness";
+import { cform, post, issues, out, GANGNAM, SEOCHO, type J } from "./__probe_vB6r_lib";
+const call = async (f: J) => { const body = buildTransferTaxRequestBody(f) as J; const { status, json } = await post(SINGLE, body); return { status, body, data: json.data, err: status === 200 ? undefined : JSON.stringify(json).slice(0, 500) }; };
+it("N1-04 §97의10 토지와 병기", async () => {
+  const o: J = {};
+  const PRL = { type: "public_rental_land", prlQualified: "yes", prlRule: "amended" };
+  for (const [rel, filed] of [["yes", "yes"], ["", ""], ["yes", ""], ["", "yes"], ["yes", "unknown"], ["no", ""], ["no", "yes"]]) {
+    const f = cform({ transferDate: "2026-11-12", filedFrom2027: filed, householdHousingCount: "2" }, [{ surchargeReliefHouse: rel }, { assetKind: "land", landNature: "standalone", actualSalePrice: "1800000000", fixedAcquisitionPrice: "500000000", acquisitionDate: "2006-03-02", acquisitionArea: "120", transferArea: "120", reductions: [PRL] }]);
+    const r = await call(f); const a = r.data?.aggregated ?? r.data?.result;
+    o[`주택 ${rel || "-"} 신고 ${filed || "-"}`] = { err: r.err, issues: issues(f), calc: a?.calculatedTax, red: a?.reductionAmount, det: a?.determinedTax, loc: a?.localIncomeTax, tot: a?.totalTax, ref: a?.surchargeReliefReference,
+      notices: (a?.lawChangeNotices ?? []).map((n: J) => `${n.id}: ${n.text.slice(0, 330)}`), w: (a?.warnings ?? []).filter((x: string) => /97의10|2027|신고/.test(x)).map((x: string) => x.slice(0, 260)),
+      sentFiled: [r.body?.filedFrom2027, ...(r.body?.companionAssets ?? []).map((c: J) => c.filedFrom2027)] };
+  }
+  out("b_prl", o); expect(1).toBe(1);
+}, 60000);
+it("N1-03 1호 채택 × 분리 계산 고지", async () => {
+  const o: J = {};
+  const f = cform({ transferDate: "2027-04-20" }, [
+    { surchargeReliefHouse: "yes", actualSalePrice: "900000000", fixedAcquisitionPrice: "600000000" },
+    { surchargeReliefHouse: "no", actualSalePrice: "610000000", fixedAcquisitionPrice: "600000000" },
+    { assetKind: "land", landNature: "standalone", actualSalePrice: "1000000000", fixedAcquisitionPrice: "650000000", acquisitionDate: "2023-05-01", acquisitionArea: "150", transferArea: "150", standardPriceAtTransfer: "500000000" },
+  ]);
+  const r = await call(f); const a = r.data?.aggregated;
+  o.multi = { err: r.err, issues: issues(f), calc: a?.calculatedTax, gen: a?.calculatedTaxByGeneral, grp: a?.calculatedTaxByGroups, comp: a?.comparedTaxApplied, w: (a?.warnings ?? []).filter((x: string) => /따로 계산|가산율/.test(x)), notices: (a?.lawChangeNotices ?? []).map((n: J) => `${n.id}: ${n.text.slice(0, 260)}`) };
+  // 대조: 2호가 이기는 구성(토지 제외)
+  const g = cform({ transferDate: "2027-04-20" }, [
+    { surchargeReliefHouse: "yes", actualSalePrice: "900000000", fixedAcquisitionPrice: "600000000" },
+    { surchargeReliefHouse: "no", actualSalePrice: "900000000", fixedAcquisitionPrice: "600000000" },
+  ]);
+  const r2 = await call(g); const a2 = r2.data?.aggregated;
+  o.ctrl = { err: r2.err, calc: a2?.calculatedTax, gen: a2?.calculatedTaxByGeneral, grp: a2?.calculatedTaxByGroups, comp: a2?.comparedTaxApplied, w: (a2?.warnings ?? []).filter((x: string) => /따로 계산/.test(x)).length };
+  out("b_c1", o);
+}, 60000);
+it("C2-07 크로스 합산 고지", async () => {
+  const o: J = {};
+  for (const [rel, filed] of [["yes", ""], ["", ""], ["yes", "yes"]]) {
+    const f = cform({ transferDate: "2026-06-10", filedFrom2027: filed }, [{ surchargeReliefHouse: rel }], 3);
+    const r = await call(f); const res = r.data?.result ?? r.data;
+    o[`주택 ${rel || "-"} 신고 ${filed || "-"}`] = { err: r.err, calc: res?.calculatedTax, tot: res?.totalTax, ref: res?.surchargeReliefReference, cross: crossLawChangeNotices({}, r.data?.result ? r.data.result : r.data).map((n: J) => `${n.id}|${n.label}|${n.text}`), crossFromWrapper: crossLawChangeNotices({}, r.data).length, keys: Object.keys(r.data ?? {}).slice(0, 8) };
+  }
+  out("b_cross", o);
+}, 60000);
+it("N1-08 양도 주택 전환", () => {
+  const o: J = {};
+  const mk = (filed: string, rel: string): J => {
+    const x = { ...buildCaseForm({ id: "b6s", docNo: "", docDate: "", basis: "current", today: "2026-12-25", summary: "", bucket: "match", form: { transferDate: "2026-11-12", contractTotalPrice: "1200000000", isOneHousehold: true, asset: { assetKind: "housing", acquisitionDate: "2015-02-10", regionCode: GANGNAM, standardPriceAtTransfer: "700000000" }, houses: [{ id: "k1", regionCode: SEOCHO, officialPrice: "650000000", acquisitionDate: "2017-04-03" }] } } as unknown as J), filedFrom2027: filed } as J;
+    x.assets = x.assets.map((y: J) => ({ ...y, surchargeReliefHouse: rel })); return x;
+  };
+  for (const [f, r] of [["", ""], ["yes", ""], ["no", ""], ["unknown", ""], ["", "yes"], ["yes", "yes"]]) { const x = mk(f, r); const s = swapSellingHouse(x, x.houses[0].id) as J; o[`filed=${f || "-"} house=${r || "-"}`] = { cleared: s.cleared, reAnswer: s.reAnswer, notices: s.notices, filedAfter: s.form.filedFrom2027, houseAfter: s.form.assets[0].surchargeReliefHouse, transferDateAfter: s.form.transferDate }; }
+  out("b_swap", o);
+});

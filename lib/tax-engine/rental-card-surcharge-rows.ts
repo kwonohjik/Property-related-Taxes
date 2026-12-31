@@ -24,6 +24,8 @@
 import type { HouseInfo, RentalHousingType } from "./types/multi-house-surcharge.types";
 import type { RentalUnitInput } from "./transfer-tax/rental-housing-exception/types";
 import { registrationBasis } from "./transfer-tax/rental-housing-exception/derive";
+import { dayOf } from "./transfer-tax/rental-housing-exception/termination-window";
+import { registeredDateOf } from "./rental-article/registered-date";
 import {
   classifyRegionCriteriaByCode,
   isLongTermRentalDutyPeriodPending,
@@ -39,8 +41,10 @@ export function rentalUnitLowPriceFacts(
 ): { criteria: "REGION" | "VALUE"; price: number; known: boolean } {
   const code = unit.regionCode && unit.regionCode.length >= 10 ? unit.regionCode : undefined;
   if (code && classifyRegionCriteriaByCode(code) === "REGION") return { criteria: "REGION", price: 0, known: true };
-  if (code && unit.officialPriceAtTransfer != null) {
-    return { criteria: "VALUE", price: unit.officialPriceAtTransfer, known: true };
+  // SR1225-102 — 0원은 미입력과 같이 「모름」이다(3억 이하로 읽지 않는다). 화면은 0을 보내지 않아 직접 API 호출에서만 갈린다.
+  const price = unit.officialPriceAtTransfer ?? 0;
+  if (code && price > 0) {
+    return { criteria: "VALUE", price, known: true };
   }
   /**
    * 코드가 있고 가액기준인데 기준시가가 없거나, 코드 없이 비수도권이면 1호 해당 여부를 모른다.
@@ -71,6 +75,16 @@ function candidateRentalTypes(unit: RentalUnitInput): RentalHousingType[] {
   }
 }
 
+/**
+ * SR1225-14 — 본인 사업자등록일 · 지자체 등록일(없으면 신청일)이 양도일 **뒤**인가(양도일 당일은 인정 — ⑳ D10과 같은 비교).
+ * 증여 승계 호는 행에 증여자 등록일을 싣기 때문에(`registrationBasis`) 엔진 술어가 본인 날짜를 볼 수 없어 카드 원본에서 따로 본다.
+ */
+function isOwnRegistrationAfterTransfer(unit: RentalUnitInput, transferDate: Date): boolean {
+  return [unit.businessRegistrationDate, registeredDateOf(unit.rentalRegisteredDate, unit.rentalRegistrationDate)].some(
+    (d) => !!d && !Number.isNaN(d.getTime()) && dayOf(d) > dayOf(transferDate),
+  );
+}
+
 function rowFor(unit: RentalUnitInput, index: number, transferDate: Date, rentalType: RentalHousingType): HouseInfo {
   const capital = unit.region === "seoul-metro";
   const lowPrice = rentalUnitLowPriceFacts(unit);
@@ -90,7 +104,7 @@ function rowFor(unit: RentalUnitInput, index: number, transferDate: Date, rental
     isApartment: unit.isApartment,
     isUrbanLifeHousingApartment: unit.isUrbanLifeHousingApartment, // 2호 양도기한 게이트 — ⑳ 판정과 같은 사실
     isLongTermRental: true,
-    isRegisteredRental: true,
+    isRegisteredRental: !isOwnRegistrationAfterTransfer(unit, transferDate), // SR1225-14 — 양도일 뒤 본인 등록은 2호가 아니다
     rentalType,
     businessRegistrationDate: basis.businessRegistrationDate,
     rentalRegistrationDate: basis.rentalRegistrationDate,
@@ -114,6 +128,7 @@ function rowFor(unit: RentalUnitInput, index: number, transferDate: Date, rental
           rentalCancelledDate: unit.registrationCancellationDate ?? transferDate,
           rentalCancellationReason: unit.terminationReason,
           preAddendaDemolished: unit.preAddendaDemolished, // V-10 — 2020.8.18. 전 멸실 답(⑳과 같은 사실)
+          terminatedRegistrationType: unit.terminatedRegistrationType, // SR1225-18 — 단서 대상(부칙 제5조①)은 ⑳과 같은 사실로 가른다
         }
       : {}),
   };

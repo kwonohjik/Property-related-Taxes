@@ -25,6 +25,7 @@ import { HOUSE_REGION_MANUAL_HINT } from "@/lib/calc/house-region";
 import { TaxIncentiveRentalFields } from "@/components/calc/transfer/TaxIncentiveRentalFields";
 import { DesignatedDistrictQuestion } from "@/components/calc/transfer/DesignatedDistrictQuestion";
 import type { HouseEntry } from "@/lib/stores/calc-wizard-store";
+import { MULTI_HOUSE } from "@/lib/tax-engine/legal-codes/transfer-house";
 
 interface Props {
   house: HouseEntry;
@@ -257,8 +258,9 @@ export function HouseEntryBasicInfoSection({
               onCheckedChange={(v) => onUpdate({ isUnsoldHousing: v })}
               // F-11 — 소령 §167의3①5호(조특법 §77·§98의2·§98의3·§98의5~8·§99·§99의2·§99의3). 주택 수에는
               // 산입하고 중과 대상에서만 뺀다. 종전 「(미분양·신축)」은 §77을 빠뜨렸다.
+              // SR1225-128 — §77은 2021.2.17. 시행본에서 5호에 들어왔다
               title="조특법 감면주택(5호)"
-              description="조특법 §77·§98의2·§98의3·§98의5~§98의8·§99·§99의2·§99의3 감면 주택 (소령 §167의3①5호)"
+              description="조특법 §77(2021.2.17. 이후 양도분부터)·§98의2·§98의3·§98의5~§98의8·§99·§99의2·§99의3 감면 주택 (소령 §167의3①5호)"
             />
           )}
           {taxIncentiveRentalEnabled && (
@@ -318,6 +320,13 @@ export function HouseEntryBasicInfoSection({
             신축·준공후미분양 특례 판정에는 취득가액·전용면적 입력이 필요합니다. 미입력 시 특례가 적용되지 않습니다.
           </p>
         )}
+
+      {/* SR1225-41 (결정 Q-21 (다)) — 12호 가·나목 요건 중 화면이 묻지 않는 것(시행규칙 §82①·②). 양도 주택 칸과 같은 안내 */}
+      {!hideSurchargeInputs && (house.isUnsoldNewHouse || !!house.completionDate) && (
+        <p className="text-caption text-muted-foreground" data-testid={`house-small-new-house-rule-notice-${house.id}`}>
+          {MULTI_HOUSE.SMALL_NEW_HOUSE_RULE_REQUIREMENTS}의 요건(사업주체·분양사업자(그로부터 공사대금으로 주택을 받은 시공자 포함)로부터 최초 매매계약, 그 전 입주 사실 없음, 준공 후 미분양주택 확인)은 이 화면에서 묻지 않습니다 — 갖췄는지 확인하세요
+        </p>
+      )}
 
     </ToneCard>
   );

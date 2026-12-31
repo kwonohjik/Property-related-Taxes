@@ -8,8 +8,10 @@ import { parseAmount } from "./number-parse";
 import { judgmentDemolishedStatusRuleApplies } from "./one-house-demolished";
 import { judgmentUsageChangedStatusRuleApplies } from "./one-house-usage-changed";
 import { judgmentSimulationOwnershipRatio } from "./judgment-ownership-share";
+import { DEEMED_ACQUISITION_DATE } from "./transfer-163-9-base-date";
 import { TRANSFER } from "@/lib/tax-engine/legal-codes/transfer";
 import { REDEVELOPMENT } from "@/lib/tax-engine/legal-codes/transfer-redevelopment";
+import { NON_RESIDENT_EXCLUSION_TEXT } from "@/lib/tax-engine/data/non-resident-exclusion-era";
 import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
 
 export interface SurchargeSimulationInputForm {
@@ -34,22 +36,23 @@ export function hasSimulationInput(input: SurchargeSimulationInputForm): boolean
 export const SIMULATION_NOT_PURCHASE_HOUSING_TEXT =
   "상속·증여로 취득한 주택은 취득가액과 보유기간을 정하는 방식이 달라 이 화면에서 계산하지 않습니다 — 양도세 계산기에서 확인하세요.";
 
-/**
- * MHS2612-MS-17 — 비거주자: 표2 배제는 비거주자 전부(「소득세법」 §121② 단서가 §95② 표 외의 부분 단서를 배제), 비과세 배제는 §180의2① 단서(나·다목)에 해당하지 않을 때만이다.
- * 계산기 엔진은 거주자 기준으로 계산하므로 이 화면도 세액을 비교하지 않는다.
- */
+/** MHS2612-MS-17 — 비거주자: 계산기 엔진은 거주자 기준으로 계산하므로 이 화면도 세액을 비교하지 않는다. 배제 범위는 `NON_RESIDENT_EXCLUSION_TEXT`(엔진 data)가 정본이다. */
 export const SIMULATION_NON_RESIDENT_TEXT =
-  `양도일 현재 비거주자는 장기보유특별공제 표2(1세대1주택)를 적용받지 못합니다(${TRANSFER.NON_RESIDENT_EXEMPTION_EXCLUSION} 단서). ` +
-  `해외이주나 1년 이상 국외거주(취학·근무)로 세대전원이 출국해 출국일 현재 1주택을 출국일부터 2년 안에 양도하는 경우(${TRANSFER.NON_RESIDENT_EXEMPTION_EXCLUSION_DECREE})에 해당하지 않으면 1세대1주택 비과세도 적용받지 못합니다. ` +
+  NON_RESIDENT_EXCLUSION_TEXT +
   "이 화면은 거주자 기준으로 계산하므로 세액을 비교하지 않습니다 — 양도세 계산기도 비거주자 기준으로는 계산하지 않으니 세액은 따로 확인하세요.";
 
 /** MHS2612-MS-17 — 잔금 전 멸실 특약(2022.12.20. 이후 계약)은 양도 대상을 토지로 본다. */
 export const SIMULATION_DEMOLISHED_TEXT =
   "잔금 전 멸실 특약(2022.12.20. 이후 계약)은 양도 대상을 토지로 보아 주택 세액을 비교하지 않습니다 — 양도세 계산기에서 양도 대상을 「단순토지」로 입력해 확인하세요(비사업용 토지 여부는 확인 필요).";
 
-/** 잔금 전 용도변경 특약(2022.10.21.~2025.2.27. 계약)은 양도일 현재 주택이 아닌 건물의 양도로 본다(재산세제과-1322). */
+/** 잔금 전 용도변경 특약(2022.10.21. 이후 계약)은 다주택 중과 판정에서 양도일 현재 주택이 아닌 건물의 양도로 본다(재산세제과-1322 · SR1225-08 — 계약 시기별 계산기 안내). */
 export const SIMULATION_USAGE_CHANGED_TEXT =
-  "잔금 전 용도변경 특약(2022.10.21.~2025.2.27. 계약)은 양도 대상을 주택이 아닌 건물로 보아 주택 세액을 비교하지 않습니다 — 양도세 계산기에서 양도 대상을 「상업용건물·오피스텔」로 입력해 확인하세요.";
+  "잔금 전 용도변경 특약(2022.10.21. 이후 계약)은 양도 대상을 주택이 아닌 건물로 보아 주택 세액을 비교하지 않습니다 — 2022.10.21.~2025.2.27. 계약은 양도세 계산기에서 양도 대상을 「상업용건물·오피스텔」로 입력해 확인하세요. " +
+  "2025.2.28. 이후 계약은 1세대 1주택 비과세와 장기보유특별공제 표2를 매매계약일 현황(주택)으로, 다주택 중과를 양도일 현황으로 판정해 계산기 한 번으로는 두 기준을 함께 계산할 수 없습니다(확인 필요).";
+
+/** SR1225-11 — 의제취득일(1985.1.1.) 전 매수: ⑤에는 취득가액 한 칸뿐이라 의제취득일 현재 가액과 비교하지 못한다. */
+export const SIMULATION_PRE_DEEMED_TEXT =
+  `1985.1.1. 전에 산 주택은 취득가액을 1985.1.1. 현재 가액으로 따로 정합니다(${TRANSFER.PRE_DEEMED_PURCHASE_MAX}). 이 화면은 그 계산을 하지 않으니 양도세 계산기에서 확인하세요.`;
 
 /**
  * MHS2612-MS-27 — ⑤ 입력 카드의 고정 안내(O-23 안 A: 판정 폼에 원조합원 표식 칸을 두지 않는다).
@@ -75,10 +78,11 @@ export function surchargeSimulationUnsupportedReason(form: OneHouseJudgmentFormD
   if (primary.acquisitionCause !== "purchase") {
     return SIMULATION_NOT_PURCHASE_HOUSING_TEXT;
   }
-  // MHS2612-MS-17 — 서버(`surcharge-simulation.ts`)와 같은 순서: 주택 아님 → 상속·증여 → 비거주자 → 멸실 → 용도변경
+  // MHS2612-MS-17 — 서버(`surcharge-simulation.ts`)와 같은 순서: 주택 아님 → 상속·증여 → 비거주자 → 멸실 → 용도변경 → 의제취득일 전(SR1225-11)
   if (form.transferorNonResident === true) return SIMULATION_NON_RESIDENT_TEXT;
   if (judgmentDemolishedStatusRuleApplies(form)) return SIMULATION_DEMOLISHED_TEXT;
-  if (judgmentUsageChangedStatusRuleApplies(form)) return SIMULATION_USAGE_CHANGED_TEXT;
+  if (judgmentUsageChangedStatusRuleApplies(form, "surcharge")) return SIMULATION_USAGE_CHANGED_TEXT; // SR1225-08 — 중과 메뉴 술어
+  if (primary.acquisitionDate && primary.acquisitionDate < DEEMED_ACQUISITION_DATE) return SIMULATION_PRE_DEEMED_TEXT;
   return null;
 }
 

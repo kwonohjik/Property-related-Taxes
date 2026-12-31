@@ -1,0 +1,16 @@
+/** 보충 — ① 관찰 4 대조(§99의2 부적격 + 5호 선언이면 고지가 나온다) ② 관찰 7 짝(화성 지정 시작 열흘 고지의 같은 게이트) ③ 관찰 2(바목) */
+import { it } from "vitest";
+import { calc, calcForm, cl, logger, other, R, strs, type J } from "./__probe_X2S3_lib";
+import { getReductionDefault } from "@/components/calc/transfer/UnifiedReductionPanel-defaults";
+const log = logger("05_extra");
+it("보충", async () => {
+  const dec = { sellingHouseExclusion: { isTaxSpecialExemption: true } };
+  const hs = [other("h1", { acquisitionDate: "2011-02-14" }), other("h2", { acquisitionDate: "2015-11-30", regionCode: R.gwanak })];
+  const r992 = { ...getReductionDefault("unsold_99_2"), contractDate992: "2013-06-10", acquisitionPrice992: "640000000", exclusiveAreaSqm992: "114", meetsHouseTypeRequirement992: true, isNotRecontract992: true, hasConfirmationSeal992: false, standardPriceAtAcquisition992: "400000000", standardPriceAt5Years992: "500000000", standardPriceAtTransfer992: "820000000" } as J;
+  for (const f of [{}, dec] as J[]) { const x = await calc(calcForm({ td: "2021-06-10", price: "1100000000", asset: { regionCode: R.seocho, fixedAcquisitionPrice: "640000000", acquisitionDate: "2013-09-10", standardPriceAtAcq: "400000000", reductions: [r992] }, houses: hs, form: f })); log(`[§99의2 부적격 · 선언=${!!f.sellingHouseExclusion}] ${cl(x, 420, /감면주택|선언/)}`); }
+  // 화성 — 41590 봉담읍 외 동 지역: 2020-06-22 양도
+  for (const acq of ["2008-10-15", "2010-10-15", "2014-10-15"]) { const o = { td: "2020-07-06", price: "920000000", asset: { regionCode: "4159510100", addressJibun: "경기도 화성시 병점구 진안동 20", acquisitionDate: acq, fixedAcquisitionPrice: "410000000", standardPriceAtTransfer: "560000000" }, houses: [other("h1")] };
+    for (const td of ["2020-06-24", "2020-07-06"]) { const x = await calc(calcForm({ ...o, td })); log(`[화성 ${td} · 취득 ${acq}] reg=${x.d.isRegulatedAtTransfer} rateExcluded=${x.d.rateSurchargeStatutoryExcluded} ${cl(x, 260, /화성/)} 화성 문구=${strs(x.r, /정정공고|제2020-877호/).length}건`); } }
+  const F = { isLongTermRental: true, isRegisteredRental: true, rentalType: "F", rentalStartOfficialPrice: "240000000", rentIncreaseUnder5Pct: true, rentalLandArea: "120", rentalTotalFloorArea: "80", hasMinimum2Units: true, businessRegistrationDate: "2012-03-05", rentalRegistrationDate: "2012-03-05", rentalRegisteredDate: "2012-03-05", rentalStartDate: "2012-03-05", isApartment: false, rentalCancelledDate: "2020-03-05", rentalCancellationReason: "auto" };
+  const x = await calc(calcForm({ td: "2026-08-12", houses: ["r1", "r2"].map((id) => other(id, { acquisitionDate: "2011-12-02", officialPrice: "390000000", ...F })) })); log(`[바목 2호 · 자동말소 입력 2020-03-05] ${cl(x, 260, /말소/)}`);
+}, 60000);

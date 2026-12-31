@@ -1,0 +1,41 @@
+// 법령검증 probe (gap3-installment-eras-law) — 엔진 직접 호출. 손계산 대조용 출력만.
+import { describe, it } from "vitest";
+import { calcInstallmentSchedule } from "@/lib/tax-engine/credits/installment-schedule";
+
+const D = (s: string) => new Date(s + "T00:00:00Z");
+const show = (label: string, r: ReturnType<typeof calcInstallmentSchedule>) => {
+  console.log("==", label, r.unsupportedReason ? "UNSUPPORTED: " + r.unsupportedReason : "");
+  for (const x of r.rows) console.log(x.installmentNo, x.dueDate.toISOString().slice(0, 10), x.segment, x.principal, x.surcharge);
+  console.log("notes:", r.notes.join(" | "));
+};
+describe("gap3 law", () => {
+  it("grace10", () => {
+    show("grace10 fb only 22억", calcInstallmentSchedule({
+      finalTax: 2_200_000_000, eventDate: D("2026-03-05"), filingDeadline: D("2026-09-30"), requestedYears: 10,
+      familyBusiness: { familyBusinessValue: 100, familyBusinessDeduction: 0, grossEstateValue: 100, mode: "grace10" },
+      today: D("2026-12-25"),
+    }));
+  });
+  it("2020 boundary", () => {
+    show("filing 2020-01-31", calcInstallmentSchedule({ finalTax: 600_000_000, eventDate: D("2019-07-15"), filingDeadline: D("2020-01-31"), requestedYears: 5, today: D("2026-12-25") }));
+    show("filing 2020-01-31 elect", calcInstallmentSchedule({ finalTax: 600_000_000, eventDate: D("2019-07-15"), filingDeadline: D("2020-01-31"), requestedYears: 5, today: D("2026-12-25"), surchargeElections: { elect2020Amendment: true } }));
+    show("filing 2020-02-29", calcInstallmentSchedule({ finalTax: 600_000_000, eventDate: D("2019-08-15"), filingDeadline: D("2020-02-29"), requestedYears: 5, today: D("2026-12-25") }));
+  });
+  it("2016 boundary", () => {
+    show("death 2016-02-04", calcInstallmentSchedule({ finalTax: 600_000_000, eventDate: D("2016-02-04"), filingDeadline: D("2016-08-31"), requestedYears: 5, today: D("2026-12-25") }));
+    show("death 2016-02-05", calcInstallmentSchedule({ finalTax: 600_000_000, eventDate: D("2016-02-05"), filingDeadline: D("2016-08-31"), requestedYears: 5, today: D("2026-12-25") }));
+  });
+  it("2023 boundary", () => {
+    show("filing 2023-01-31", calcInstallmentSchedule({ finalTax: 600_000_000, eventDate: D("2022-07-15"), filingDeadline: D("2023-01-31"), requestedYears: 5, today: D("2026-12-25") }));
+    show("filing 2023-01-31 optout", calcInstallmentSchedule({ finalTax: 600_000_000, eventDate: D("2022-07-15"), filingDeadline: D("2023-01-31"), requestedYears: 5, today: D("2026-12-25"), surchargeElections: { optOut2023Split: true } }));
+    show("filing 2023-02-28", calcInstallmentSchedule({ finalTax: 600_000_000, eventDate: D("2022-08-15"), filingDeadline: D("2023-02-28"), requestedYears: 5, today: D("2026-12-25") }));
+  });
+  it("era fb", () => {
+    for (const d of ["2021-12-31", "2022-01-01", "2022-12-31", "2023-01-01"]) {
+      const r = calcInstallmentSchedule({ finalTax: 38_108_875_000, eventDate: D(d), filingDeadline: D("2023-06-30"), requestedYears: 10,
+        familyBusiness: { familyBusinessValue: 40_000_000_000, familyBusinessDeduction: 20_000_000_000, grossEstateValue: 100_000_000_000, mode: "straight20" }, today: D("2026-12-25") });
+      const fb = r.rows.filter((x) => x.segment === "family_business");
+      console.log("era", d, r.unsupportedReason ? "BLOCKED" : `fbRows=${fb.length} fb0=${fb[0]?.principal} fb1=${fb[1]?.principal} last=${fb[fb.length - 1]?.dueDate.toISOString().slice(0, 10)}`);
+    }
+  });
+});

@@ -14,6 +14,7 @@
  * Plan: docs/00-pm/inheritance-unlisted-stock-besshi-pdf-export.plan.md
  * 법령: 상증법 §63 + 상증령 §54·§55·§56·§59 + 상증규 §17·§17의2·§17의3·§19
  */
+import { netAssetOnlyReasonsOf } from "@/lib/tax-engine/property-valuation/net-asset-only-reasons";
 import {
   Document,
   Page,
@@ -133,7 +134,7 @@ function Page1Cover({ input, result, taxKind }: { input: UnlistedStockValuationI
             <Text style={reasonCheck}>
               {row.deleted
                 ? "—"
-                : input.netAssetOnlyReason === row.reason ||
+                : (row.reason && netAssetOnlyReasonsOf(input).includes(row.reason)) ||
                     (row.reason === "lt3y" && !!result?.section54_4_2ByBusinessStart) // U-10 사업개시일 기준 2호
                   ? "[v]"
                   : "[ ]"}

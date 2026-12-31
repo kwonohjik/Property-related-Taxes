@@ -1,0 +1,40 @@
+## [부산 1주택] c2h 2026-01-10 n0 2026-06-10 ⑧=[]
+   mixed n=undefined undefined app=undefined sus=undefined cr=- bar=- xr=[] +undefined ltd=0 tax=0 loc=0 비과세
+      W:주택 연면적(200㎡)이 주택 외 연면적(100㎡)보다 커 건물 전부를 주택으로 봅니다(소득세법 시행령 §154③ 본문) — 전체 실지거래가액이 고가주택 기준 이하라 상가 부분까지 1세대1주택 비과세입니다(§156②). 배율 초과 부수토지만 비사업용 토지로 과세합니다.
+   exBasis=1세대1주택 표=1 율=0.24 hGain=448030603 cGain=-31232786 hInc=0 total=0
+## [부산 1주택·비과세 없음 대조] 1세대 아님 n0 2026-06-10 ⑧=[]
+   mixed n=undefined undefined app=undefined sus=undefined cr=- bar=- xr=[] +undefined ltd=107527344 tax=93507759 loc=9350775
+      W:상가 부수토지(160㎡)가 건축물 바닥면적 기준(상가 몫 160.33㎡ × 배율 = 480.99㎡) 이내라 사업용으로 보았습니다(「지방세법 시행령」 제101조 제1항 제2호·제2항). 겸용 건물의 상가 몫 바닥면적은 입력하신 건물 전체 바닥면적을 연면적 비율로 나눈 값입니다(「소득세법 시행령」 제168조의11 제6항 제1호) — 이 방식을 직접 다룬 해석례는 확인하지 못했습니다(확인 필요). 양도일 현재의 건축물·용도지역 상태가 소유기간 내내 같았다고 보고 계산
+   exBasis=- 표=1 율=0.24 hGain=448030603 cGain=-31232786 hInc=340503259 total=102858534
+## [강남 일시적2] c2h 2026-01-10 n1 2026-06-10 ⑧=[]
+   mixed n=2 none app=false sus=false cr=- bar=- xr=[temporary_two_house] +undefined ltd=0 tax=0 loc=0 비과세
+      W:주택 연면적(200㎡)이 주택 외 연면적(100㎡)보다 커 건물 전부를 주택으로 봅니다(소득세법 시행령 §154③ 본문) — 전체 실지거래가액이 고가주택 기준 이하라 상가 부분까지 1세대1주택 비과세입니다(§156②). 배율 초과 부수토지만 비사업용 토지로 과세합니다.
+   exBasis=일시적 2주택 (§155①) 표=1 율=0.24 hGain=448030603 cGain=-31232786 hInc=0 total=0
+## [강남 2주택·일시적2 아님 대조] n1 2026-06-10 ⑧=[]
+   mixed n=2 multi_house_2 app=true sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=217704448 loc=21770444 ref=156793336
+      W:상가 부수토지(160㎡)가 건축물 바닥면적 기준(상가 몫 160.33㎡ × 배율 = 480.99㎡) 이내라 사업용으로 보았습니다(「지방세법 시행령」 제101조 제1항 제2호·제2항). 겸용 건물의 상가 몫 바닥면적은 입력하신 건물 전체 바닥면적을 연면적 비율로 나눈 값입니다(「소득세법 시행령」 제168조의11 제6항 제1호) — 이 방식을 직접 다룬 해석례는 확인하지 못했습니다(확인 필요). 양도일 현재의 건축물·용도지역 상태가 소유기간 내내 같았다고 보고 계산
+   exBasis=- 표=1 율=0 hGain=448030603 cGain=-31232786 hInc=448030603 total=239474892
+## [강남 일시적2] c2h 2026-01-10 유예안 5-9 n1 2026-05-09 ⑧=[]
+   mixed n=2 none app=false sus=false cr=- bar=- xr=[temporary_two_house] +undefined ltd=0 tax=0 loc=0 비과세
+      W:주택 연면적(200㎡)이 주택 외 연면적(100㎡)보다 커 건물 전부를 주택으로 봅니다(소득세법 시행령 §154③ 본문) — 전체 실지거래가액이 고가주택 기준 이하라 상가 부분까지 1세대1주택 비과세입니다(§156②). 배율 초과 부수토지만 비사업용 토지로 과세합니다.
+   exBasis=일시적 2주택 (§155①) 표=1 율=0.24 hGain=448030603 cGain=-31232786 hInc=0 total=0
+## [강남 일시적2] c2h 2027-06 n1 2027-06-10 ⑧=[]
+   mixed n=2 none app=false sus=false cr=- bar=- xr=[temporary_two_house] +undefined ltd=0 tax=0 loc=0 비과세
+      W:주택 연면적(200㎡)이 주택 외 연면적(100㎡)보다 커 건물 전부를 주택으로 봅니다(소득세법 시행령 §154③ 본문) — 전체 실지거래가액이 고가주택 기준 이하라 상가 부분까지 1세대1주택 비과세입니다(§156②). 배율 초과 부수토지만 비사업용 토지로 과세합니다.
+   exBasis=일시적 2주택 (§155①) 표=1 율=0.26 hGain=448030603 cGain=-31232786 hInc=0 total=0
+## [부산 1주택] 취득시 주택100·상가200 n0 2026-06-10 ⑧=[]
+   mixed n=undefined undefined app=undefined sus=undefined cr=- bar=- xr=[] +undefined ltd=0 tax=0 loc=0 비과세
+      W:주택 연면적(200㎡)이 주택 외 연면적(100㎡)보다 커 건물 전부를 주택으로 봅니다(소득세법 시행령 §154③ 본문) — 전체 실지거래가액이 고가주택 기준 이하라 상가 부분까지 1세대1주택 비과세입니다(§156②). 배율 초과 부수토지만 비사업용 토지로 과세합니다.
+   exBasis=1세대1주택 표=1 율=0.24 hGain=448030603 cGain=86777969 hInc=0 total=0
+## [부산 1주택] c2h + 토지 함께 n0 2026-06-10 ⑧=[]
+   agg tax=0 loc=0 :: mu-house-land[g0 l0 r0 +undefined - sus- 비과세] mu-house-bld[g0 l0 r0 +undefined - sus- 비과세] mu-comm-land[g0 l0 r0 +undefined - sus- 비과세] mu-comm-bld[g0 l0 r0 +undefined - sus- 비과세] asset-1798173008686-2[g0 l0 r0.06 +undefined - sus-]
+      W:
+   exBasis=- 표=- 율=undefined hGain=undefined cGain=undefined hInc=undefined total=undefined
+## [강남 일시적2] c2h + 토지 함께 n1 2026-06-10 ⑧=[]
+   agg tax=0 loc=0 :: mu-house-land[g0 l0 r0 +undefined - sus- 비과세 xr:temporary_two_house] mu-house-bld[g0 l0 r0 +undefined - sus- 비과세 xr:temporary_two_house] mu-comm-land[g0 l0 r0 +undefined - sus- 비과세 xr:temporary_two_house] mu-comm-bld[g0 l0 r0 +undefined - sus- 비과세 xr:temporary_two_house] asset-1798173008706-2[g0 l0 r0.06 +undefined - sus-]
+      W:
+   exBasis=- 표=- 율=undefined hGain=undefined cGain=undefined hInc=undefined total=undefined
+## [부산 고가] c2h 2023-01-10 거주30 n0 2026-06-10 ⑧=[]
+   mixed n=undefined undefined app=undefined sus=undefined cr=- bar=- xr=[] +undefined ltd=231585425 tax=41935145 loc=4193514
+      W:상가 부수토지(160㎡)가 건축물 바닥면적 기준(상가 몫 160.33㎡ × 배율 = 480.99㎡) 이내라 사업용으로 보았습니다(「지방세법 시행령」 제101조 제1항 제2호·제2항). 겸용 건물의 상가 몫 바닥면적은 입력하신 건물 전체 바닥면적을 연면적 비율로 나눈 값입니다(「소득세법 시행령」 제168조의11 제6항 제1호) — 이 방식을 직접 다룬 해석례는 확인하지 못했습니다(확인 필요). 양도일 현재의 건축물·용도지역 상태가 소유기간 내내 같았다고 보고 계산
+   exBasis=1세대1주택 표=2 율=0.48000000000000004 hGain=1237101641 cGain=-62380327 hInc=250884214 total=46128659

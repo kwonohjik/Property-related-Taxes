@@ -86,7 +86,7 @@ const ACTUAL_EXP = "자산별 자본적지출·양도비 합계";
 const CASES: [string, Record<string, unknown>, string, string][] = [
   ["기준시가", STD, "자산별 취득가액 합계 — 취득시 기준시가 × 채무비율 (시행령 §159①1호)", LUMP],
   ["시가 + 환산", { ...MARKET, bgAcquisitionMethod: "converted" }, "자산별 환산취득가 합계", LUMP],
-  ["시가 + 감정가액", { ...MARKET, bgAcquisitionMethod: "appraisal", bgPresumedAcquisitionLand: "200,000,000", bgPresumedAcquisitionBuilding: "300,000,000" }, "자산별 취득가액 합계 (산정방식: 감정가액", "자산별 필요경비 합계 (환산취득가·감정가액"],
+  ["시가 + 감정가액", { ...MARKET, bgAcquisitionMethod: "appraisal", bgPresumedAcquisitionLand: "200,000,000", bgPresumedAcquisitionBuilding: "300,000,000" }, "자산별 감정가액 합계 — 시행령 §163⑫·§176의2③2호", "자산별 필요경비 합계 (환산취득가·감정가액"],
   // 아래 둘은 종전 문구가 맞다 — 실지, 그리고 §97②2호 단서로 자본적지출·양도비를 고른 환산(개산공제 미적용)
   ["시가 + 실지", { ...MARKET, bgAcquisitionMethod: "actual", bgActualAcquisitionLand: "150,000,000", bgActualAcquisitionBuilding: "150,000,000" }, "자산별 실지거래가액 합계", ACTUAL_EXP],
   ["시가 + 환산 · 단서(자본적지출) 채택", { ...MARKET, bgAcquisitionMethod: "converted", capitalExpenditure: "900,000,000", directExpenses: "900,000,000" }, "자산별 실지거래가액 합계", ACTUAL_EXP],

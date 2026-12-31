@@ -13,6 +13,7 @@
  * §48②3호라목은 「**제2호에도 불구하고**」로 시작한다. 예정신고기한까지 예정신고를 하지
  * 않았고 **확정신고기한까지** 기한 후 신고를 했다면 경과기간과 무관하게 **일률 50%**이고,
  * 2호의 체감표(50/30/20)는 배제된다. 그래서 확정신고기한을 넘긴 뒤에야 2호로 내려온다.
+ * 2027.1.1. 시행 2호가목(1주일 이내 75%)도 라목 문언이 그대로라 배제된다 — 이 경우만 감면율이 라목보다 높아 확인 필요로 알린다.
  *
  * ## 대상 가산세
  *
@@ -25,19 +26,21 @@
  * 두 조문 모두 「과세표준과 세액을 결정(경정)할 것을 **미리 알고** 기한 후 신고를 한 경우는
  * 제외」한다. 이것이 `priorAssessmentNotified` 다 — §48②1호(수정신고) 경로가 이미 같은
  * 이름으로 모델링하고 있고(`transfer-tax-amendment.ts`), 그 계약을 그대로 따른다.
+ * 2호의 이 괄호는 2012.1.1. 이후 기한 후 신고분부터다(2011.12.31. 개정 부칙 §7) — 그 전 신고분은 배제하지 않는다.
  * **입력 없이 감면율을 무조건 곱하면 반대 방향(과소산정) 결함이 된다.**
  *
  * @see docs/reviews/penalty-code-review-2026-09.md §G-05
  */
 
 import { isAfter, parseISO } from "./utc-date";
-import { nationalTaxDeadlineEnd, reductionPeriodEnd } from "./civil-period";
+import { nationalTaxDeadlineEnd, reductionPeriodEnd, reductionPeriodEndWeeks } from "./civil-period";
 import {
   LATE_FILING_45_3,
   LATE_FILING_REDUCTION_48_2_2,
   LATE_FILING_REDUCTION_48_2_2_TABLE,
   LATE_FILING_REDUCTION_48_2_2_TABLE_2007,
-  LATE_FILING_REDUCTION_48_2_2_TABLE_2012,
+  LATE_FILING_REDUCTION_48_2_2_TABLE_2011,
+  LATE_FILING_REDUCTION_48_2_2_TABLE_2027,
   LATE_FILING_REDUCTION_48_2_3_RA,
   LATE_FILING_REDUCTION_48_2_3_RA_RATE,
   NATIONAL_TAX_DEADLINE_SPECIAL_5,
@@ -61,15 +64,27 @@ export interface LateFilingReductionInput {
   finalReturnDeadline?: Date | string;
   /** 「결정·경정할 것을 미리 알고」 제출 — 두 조문 공통 배제 단서 */
   priorAssessmentNotified?: boolean;
+  /**
+   * 법정납부기한까지 내지 않은 세액과 그 납부일 — 2011~2014년 신고분의 「기한 후 신고ㆍ납부」 요건에만 쓴다.
+   * 납부 입력 자체가 없으면 넘기지 않는다(신고일에 납부까지 마친 것으로 보고 고지한다).
+   */
+  unpaid?: { amount: number; paidOn?: Date | string };
 }
 
 /** 감면 판정 결과 */
 export interface LateFilingReduction {
-  /** 감면율 (0 · 0.2 · 0.3 · 0.5) */
+  /** 감면율 (0 · 0.2 · 0.3 · 0.5 · 0.75) */
   rate: number;
   /** 적용 조문 — 감면이 없으면 빈 문자열 */
   ruleRef: string;
+  /** 감면율 판정의 확인 필요 고지 */
+  notice?: string;
 }
+
+/** 감면표 한 칸 — 「N주일 이내」 또는 「N개월 이내」 */
+export type LateFilingReductionStep =
+  | { readonly maxWeeks: number; readonly rate: number }
+  | { readonly maxMonths: number; readonly rate: number };
 
 const NONE: LateFilingReduction = { rate: 0, ruleRef: "" };
 
@@ -93,11 +108,10 @@ function toDateOrNull(v: Date | string | undefined): Date | null {
 export function resolveLateFilingReduction(
   input: LateFilingReductionInput,
 ): LateFilingReduction {
-  if (input.priorAssessmentNotified) return NONE;
-
   const calendarDeadline = toDateOrNull(input.statutoryDeadline);
   const filingDate = toDateOrNull(input.actualFilingDate);
   if (!calendarDeadline || !filingDate) return NONE;
+  if (input.priorAssessmentNotified && filingDate.getTime() >= NOTIFIED_EXCLUSION_FROM) return NONE;
   const deadline = nationalTaxDeadlineEnd(calendarDeadline).end;
 
   // 기한 내 신고면 애초에 기한 후 신고가 아니다.
@@ -108,41 +122,102 @@ export function resolveLateFilingReduction(
   const finalDeadline = calendarFinal ? nationalTaxDeadlineEnd(calendarFinal).end : null;
   // 라목은 2017.12.19. 개정 부칙 §5 — 2018.1.1. 이후 도래하는 확정신고기한분부터(2017 시행본엔 다·라목이 없다).
   if (finalDeadline && finalDeadline.getTime() >= RA_FROM && !isAfter(filingDate, finalDeadline)) {
+    const overridden = matchStep(lateFilingReductionTable(deadline, filingDate), deadline, filingDate);
     return {
       rate: LATE_FILING_REDUCTION_48_2_3_RA_RATE,
       ruleRef: `${LATE_FILING_REDUCTION_48_2_3_RA} (${LATE_FILING_45_3})`,
+      ...(overridden && overridden.rate > LATE_FILING_REDUCTION_48_2_3_RA_RATE
+        ? { notice: PRELIMINARY_WEEK_REDUCTION_NOTICE }
+        : {}),
     };
   }
 
   // ── §48②2호 — 기한 후 신고일 시기별 표(오름차순 순차 매칭) ──
-  for (const { maxMonths, rate } of lateFilingReductionTable(deadline, filingDate)) {
-    if (!isAfter(filingDate, reductionPeriodEnd(deadline, maxMonths))) {
-      return { rate, ruleRef: `${LATE_FILING_REDUCTION_48_2_2} (${LATE_FILING_45_3})` };
-    }
-  }
+  const table = lateFilingReductionTable(deadline, filingDate);
+  const payment = resolvePaymentRequirement(filingDate, input.unpaid);
+  const step = payment.completedOn ? matchStep(table, deadline, payment.completedOn) : undefined;
+  // 고지는 납부 요건이 감면율을 가를 수 있을 때만 — 신고만으로도 감면 기간이 지났으면 싣지 않는다.
+  const notice = payment.notice && matchStep(table, deadline, filingDate) ? { notice: payment.notice } : {};
+  return step
+    ? { rate: step.rate, ruleRef: `${LATE_FILING_REDUCTION_48_2_2} (${LATE_FILING_45_3})`, ...notice }
+    : { ...NONE, ...notice }; // 6개월 초과 — 감면 없음
+}
 
-  return NONE; // 6개월 초과 — 감면 없음
+function matchStep(
+  table: readonly LateFilingReductionStep[],
+  deadline: Date,
+  completedOn: Date,
+): LateFilingReductionStep | undefined {
+  return table.find(
+    (s) =>
+      !isAfter(
+        completedOn,
+        "maxWeeks" in s ? reductionPeriodEndWeeks(deadline, s.maxWeeks) : reductionPeriodEnd(deadline, s.maxMonths),
+      ),
+  );
+}
+
+/** 이 날 이후 신고분부터 「결정할 것을 미리 알고」 배제 — 2011.12.31. 개정 부칙 §7 */
+const NOTIFIED_EXCLUSION_FROM = Date.UTC(2012, 0, 1);
+/** 「기한 후 신고ㆍ납부를 한 경우」 요건이 있던 신고일 구간 [시작, 끝) — 2010.12.27. 개정 부칙 §5 · 2014.12.23. 개정 부칙 §8 */
+const PAYMENT_REQUIRED_FROM = Date.UTC(2011, 0, 1);
+const PAYMENT_REQUIRED_UNTIL = Date.UTC(2015, 0, 1);
+
+/** 이 신고일의 기한 후 신고 감면이 납부까지 요건으로 하는가(2011.1.1.~2014.12.31. 신고분) */
+export function lateFilingReductionRequiresPayment(filingDate: Date | string | undefined): boolean {
+  const t = toDateOrNull(filingDate)?.getTime();
+  return t !== undefined && t >= PAYMENT_REQUIRED_FROM && t < PAYMENT_REQUIRED_UNTIL;
+}
+
+/** 「기한후신고」 선택지 설명의 감면 구간 — 상속·증여 공용 */
+export const LATE_FILING_REDUCTION_SUMMARY =
+  "신고 시기에 따라 §48②2호 감면(2027.1.1. 이후 신고분 1주일 75% · 1개월 50% · 3개월 30% · 6개월 20% · 2020~2026년 신고분은 1주일 구간 없음 · 그 전 신고분은 종전 표)";
+
+/** 「결정할 것을 미리 알고 신고」 칸 설명 — 상속·증여 공용 */
+export const LATE_FILING_NOTIFIED_DESCRIPTION =
+  "관할 세무서가 결정할 것을 미리 알고 기한후신고서를 제출한 경우 §48②2호 감면이 배제됩니다 (2012.1.1. 이후 신고분부터)";
+
+/** 입력 화면 경고 · 결과 고지 — 납부 요건이 있는 시기 */
+export const LATE_FILING_PAYMENT_REQUIRED_NOTICE =
+  `2011년 1월 1일부터 2014년 12월 31일까지 한 기한 후 신고는 세액까지 납부해야 무신고가산세가 감면됩니다(당시 ${LATE_FILING_REDUCTION_48_2_2} 「기한 후 신고ㆍ납부를 한 경우」).`;
+const PAYMENT_ASSUMED_NOTICE = `${LATE_FILING_PAYMENT_REQUIRED_NOTICE} 미납세액 입력이 없어 신고일에 모두 납부한 것으로 보고 감면했습니다 — 확인 필요.`;
+const PAYMENT_LATER_NOTICE = `${LATE_FILING_PAYMENT_REQUIRED_NOTICE} 입력한 미납세액을 납부한 날을 신고ㆍ납부를 마친 날로 보고 감면율을 정했고, 먼저 납부한 부분을 나누어 감면하지 않았습니다. 당시 ${LATE_FILING_45_3}②는 신고서 제출과 동시에 납부하도록 정해, 나중에 또는 일부만 납부한 경우의 감면은 확인 필요.`;
+const PRELIMINARY_WEEK_REDUCTION_NOTICE = `예정신고기한 뒤 확정신고기한까지 한 기한 후 신고라 ${LATE_FILING_REDUCTION_48_2_3_RA} 「제2호에도 불구하고」에 따라 50%를 감면했습니다. 2027년 1월 1일부터 생긴 ${LATE_FILING_REDUCTION_48_2_2} 가목(1주일 이내 75%)을 예정신고에도 적용할 수 있는지는 확인 필요.`;
+
+/** 신고ㆍ납부를 마친 날 — 납부 요건이 없는 시기면 신고일, 미납이 남아 있으면 undefined */
+function resolvePaymentRequirement(
+  filingDate: Date,
+  unpaid: LateFilingReductionInput["unpaid"],
+): { completedOn?: Date; notice?: string } {
+  if (!lateFilingReductionRequiresPayment(filingDate)) return { completedOn: filingDate };
+  if (!unpaid) return { completedOn: filingDate, notice: PAYMENT_ASSUMED_NOTICE };
+  if (unpaid.amount <= 0) return { completedOn: filingDate };
+  const paidOn = toDateOrNull(unpaid.paidOn);
+  if (paidOn && !isAfter(paidOn, filingDate)) return { completedOn: filingDate };
+  return { ...(paidOn ? { completedOn: paidOn } : {}), notice: PAYMENT_LATER_NOTICE };
 }
 
 const RA_FROM = Date.UTC(2018, 0, 1);
+const TABLE_2027_FROM = Date.UTC(2027, 0, 1);
 const TABLE_2020_FROM = Date.UTC(2020, 0, 1);
-const TABLE_2012_FROM = Date.UTC(2012, 0, 1);
+const TABLE_2011_FROM = Date.UTC(2011, 0, 1);
 const TABLE_2007_FROM = Date.UTC(2007, 0, 1);
 
 /**
  * §48②2호 감면표 — **기한 후 신고일** 시기별(각 시행본 본문 · 부칙은 `legal-codes/common.ts` 표 주석).
- * 2020.1.1. 이후 50/30/20 · 2012.1.1.~2019.12.31. 50/20 · 2007~2011 1개월 50% ·
+ * 2027.1.1. 이후 1주일 75/1개월 50/3개월 30/6개월 20 · 2020~2026 50/30/20 · 2011~2019 50/20 · 2007~2010 1개월 50% ·
  * 법정신고기한이 2007.1.1. 전이면 감면 조문 없음(2006.12.30. 개정 부칙 §8①).
- * 기한이 2020 전이어도 2020.1.1. 이후 처음 기한 후 신고하면 현행 표다(2019.12.31. 개정 부칙 §8).
+ * 기한이 2020 전이어도 2020.1.1. 이후 처음 기한 후 신고하면 그 시기 표다(2019.12.31. 개정 부칙 §8) — 2027도 같다(2026.12.22. 개정 부칙 §6).
  */
 export function lateFilingReductionTable(
   deadline: Date,
   filingDate: Date,
-): readonly { readonly maxMonths: number; readonly rate: number }[] {
+): readonly LateFilingReductionStep[] {
   if (deadline.getTime() < TABLE_2007_FROM) return [];
   const t = filingDate.getTime();
+  if (t >= TABLE_2027_FROM) return LATE_FILING_REDUCTION_48_2_2_TABLE_2027;
   if (t >= TABLE_2020_FROM) return LATE_FILING_REDUCTION_48_2_2_TABLE;
-  return t >= TABLE_2012_FROM ? LATE_FILING_REDUCTION_48_2_2_TABLE_2012 : LATE_FILING_REDUCTION_48_2_2_TABLE_2007;
+  return t >= TABLE_2011_FROM ? LATE_FILING_REDUCTION_48_2_2_TABLE_2011 : LATE_FILING_REDUCTION_48_2_2_TABLE_2007;
 }
 
 /**

@@ -50,7 +50,7 @@ describe("MS-28 카드 — 미등기가 가장 먼저", () => {
 });
 
 describe("MS-28 카드 — 단기 보유 줄은 응답 문장 그대로", () => {
-  const facts = { isUnregistered: false, isRateSurchargeApplied: true, shortTerm: { holdingMonths: 8, clause: "104-1-3" as const, thresholdMonths: 24 as const }, shortTermCaveats: [], compareCitation: MULTI_HOUSE.SURCHARGE_SHORT_TERM_COMPARE };
+  const facts = { isUnregistered: false, isRateSurchargeApplied: true, shortTerm: { holdingMonths: 8, clause: "104-1-3" as const, thresholdMonths: 24 as const }, shortTermCaveats: [], compareCitation: MULTI_HOUSE.SURCHARGE_SHORT_TERM_COMPARE, simulationSupported: true };
   it("[CD-4] shortTermNote가 있으면 dt/dd 한 쌍 — 문장은 `shortTermRateNote`와 같은 문자열", () => {
     const note = shortTermRateNote(facts)!;
     render(<SurchargeRateImpactCard rateImpact={impact({ shortTermNote: note, shortTerm: facts.shortTerm })} />);

@@ -1,0 +1,47 @@
+import { it, vi, afterEach } from "vitest";
+import { render, screen, cleanup, fireEvent, within } from "@testing-library/react";
+import { useState } from "react";
+const listMock = vi.fn();
+vi.mock("@/lib/storage/calculation-repository", () => ({ calculationRepository: { list: (...a: unknown[]) => listMock(...a) } }));
+import { PriorGiftInput } from "@/components/calc/PriorGiftInput";
+import { calcGiftTax } from "@/lib/tax-engine/gift-tax";
+import { calcGiftTaxWithDonorPaidTax } from "@/lib/tax-engine/gift-tax-grossup";
+import { A, B, EOK, gifted, rec, run } from "./h";
+afterEach(cleanup);
+let cur: any[] = [];
+function H({ initial, heirs = [A, B], death = "2025-06-01" }: any) { const [g, s] = useState<any[]>(initial); cur = g; return <PriorGiftInput gifts={g} onChange={(x) => { cur = x; s(x); }} mode="inheritance" heirs={heirs} currentDeathDate={death} />; }
+const open = async (i = 0) => { fireEvent.click(screen.getByTestId(`prior-gift-table-row-${i}`)); return (await screen.findByTestId("prior-gift-edit-dialog")) as HTMLElement; };
+const row = (p: any) => ({ giftDate: "2020-03-01", isHeir: true, doneeId: "a", beneficiaryType: "heir", doneeRelation: "lineal_descendant", giftAmount: 5 * EOK, giftTaxPaid: 80_000_000, priorGiftTaxSource: "auto", ...p });
+
+it("M. 직접 입력 과세표준", async () => {
+  render(<H initial={[row({})]} />); const d = await open();
+  fireEvent.click(within(d).getByText("직접 입력 (그 회차 과세표준)"));
+  fireEvent.change(within(d).getByLabelText(/증여 과세표준/), { target: { value: "300,000,000" } });
+  console.log("입력 뒤 행", JSON.stringify(cur[0]));
+  console.log("기납부 칸", (within(d).getByLabelText(/^기납부 증여세/) as HTMLInputElement).value, "| 자동계산 안내", d.textContent!.match(/🧮[^🧮]{0,140}/)?.[0]);
+  console.log("결과", JSON.stringify(run(cur).s));
+});
+it("L. 문구", async () => {
+  render(<H initial={[row({})]} />); const d = await open();
+  const el = within(d).getByLabelText(/^기납부 증여세/); console.log("칸 문구:", el.closest(".space-y-1")?.parentElement?.textContent?.match(/기납부 증여세.*/)?.[0]?.slice(0, 700));
+  console.log("산출세액 언급", /산출세액/.test(d.textContent!), "신고세액공제 언급", /신고세액공제/.test(d.textContent!), "할증 언급", /할증/.test(d.textContent!), "다른 부모", /배우자|부·모|다른 부모/.test(d.textContent!), "농지", /농지|§71/.test(d.textContent!));
+});
+it("P. 1996 증여 — 안내 여부", async () => {
+  const H70 = { ...A, birthDate: "1970-01-01", residentNumber: "7001011234567" };
+  render(<H heirs={[H70]} death="2001-05-01" initial={[row({ giftDate: "1996-06-01", giftAmount: 0, giftTaxPaid: 0 })]} />); const d = await open();
+  fireEvent.change(within(d).getByLabelText(/증여재산가액/), { target: { value: "200,000,000" } });
+  console.log("행", JSON.stringify(cur[0])); console.log("전체 문구", d.textContent!.slice(0, 1500));
+});
+it("H. 농지·대납 이력 모달 문구", async () => {
+  const land = { id: "L", category: "real_estate_land", name: "농지", marketValue: 5 * EOK, isFarmlandGiftReduction: true };
+  const f = rec("농지이력", gifted("father", "2020-03-01", 0, { giftItems: [land] }), calcGiftTax).rec;
+  const p = rec("대납이력", gifted("father", "2021-03-01", 5 * EOK, { donorPaysGiftTax: true, donorHasJointLiability: false }), calcGiftTaxWithDonorPaidTax).rec;
+  listMock.mockResolvedValue([f, p]);
+  render(<H initial={[]} />); fireEvent.click(screen.getByText(/이력에서 조회/));
+  for (const id of ["농지이력", "대납이력"]) { const c = await screen.findByTestId(`prior-gift-candidate-${id}`); console.log(id, "카드:", c.textContent); }
+  fireEvent.click(within(await screen.findByTestId("prior-gift-candidate-농지이력")).getByText(/이 회차 선택/));
+  const d = await screen.findByTestId("prior-gift-edit-dialog");
+  fireEvent.change(within(d).getByTestId("gift-donee-select"), { target: { value: "a" } });
+  console.log("농지 행", JSON.stringify(cur[0])); console.log("편집창 농지 언급", /농지|§71|감면/.test(d.textContent!));
+  console.log("결과", JSON.stringify(run(cur, { heirs: [A, B] }).s), "사전증여 없음", run([], { heirs: [A, B] }).s.결정);
+});

@@ -20,12 +20,16 @@ import {
 } from "@/components/calc/deemed-gift/deemed-form-state";
 import type { DeemedFormState } from "@/components/calc/deemed-gift/shared";
 import {
-  deriveIsHeirFromHeir,
-  deriveBeneficiaryTypeFromHeir,
+  deriveIsHeirFromHeir as deriveIsHeir,
+  deriveBeneficiaryTypeFromHeir as deriveBeneficiaryType,
 } from "@/lib/calc/prior-gift-donee-derive";
 import { convertibleBondItemSchema } from "@/lib/validators/estate-item-schema";
 import type { Heir } from "@/lib/tax-engine/types/inheritance-gift.types";
 
+
+/** 상속인 목록을 따로 주지 않으면 그 사람 혼자인 목록으로 본다 */
+const deriveIsHeirFromHeir = (h: Heir, heirs: Heir[] = [h]) => deriveIsHeir(h, heirs);
+const deriveBeneficiaryTypeFromHeir = (h: Heir, heirs: Heir[] = [h]) => deriveBeneficiaryType(h, heirs);
 // ────────────────────────────────────────────────
 // §45의3 일감몰아주기 — roster 공통 픽스처
 // 다른 규칙(R-1~R-4·R-6 매출처)에 먼저 걸리면 이 anchor가 측정하려는 축에
@@ -149,22 +153,22 @@ describe("G4 — 게이트 OFF 값 정리 (순수 축)", () => {
   });
 
   // ── IG-084 · 대습상속인 isHeir ─────────────────────────
-  it("G-8: 대습상속인은 isHeir:false여도 상속인이다 — 엔진 isRealHeir과 같은 술어", () => {
+  it("G-8: 대습상속인은 isHeir:false여도 상속인이다 — 엔진 statutoryHeirIds와 같은 술어", () => {
     const substitute = {
       id: "h1",
       relation: "other",
       isHeir: false,
       substituteGroupId: "g1",
     } as unknown as Heir;
-    expect(deriveIsHeirFromHeir(substitute)).toBe(true);
+    expect(deriveIsHeirFromHeir(substitute, [substitute])).toBe(true);
     // §13 분류도 함께 따라온다 — 사전증여 합산기간 10년(비상속인 5년이 아니다)
-    expect(deriveBeneficiaryTypeFromHeir(substitute)).toBe("heir");
+    expect(deriveBeneficiaryTypeFromHeir(substitute, [substitute])).toBe("heir");
   });
 
   it("G-9 (대조군): 대습이 아닌 「기타」 isHeir:false는 그대로 비상속인이다", () => {
     const other = { id: "h2", relation: "other", isHeir: false } as unknown as Heir;
-    expect(deriveIsHeirFromHeir(other)).toBe(false);
-    expect(deriveBeneficiaryTypeFromHeir(other)).toBe("legatee");
+    expect(deriveIsHeirFromHeir(other, [other])).toBe(false);
+    expect(deriveBeneficiaryTypeFromHeir(other, [other])).toBe("legatee");
   });
 
   // ── IG-119 · 전환사채 거래소 ON × 전환 토글 ────────────────

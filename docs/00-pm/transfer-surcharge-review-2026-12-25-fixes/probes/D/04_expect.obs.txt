@@ -1,0 +1,99 @@
+== SR-23
+[현재 2026-05-01 토지2024-09-01 n1] ⑧=[]
+   agg tax=714729498 loc=71472949 :: mu-house-land[g547627264 l0 r0.6 +undefined - sus-] mu-house-bld[g590163932 l177049179 r0.6 +undefined - sus-] mu-comm-land[g398274374 l0 r0.4 +undefined - sus-] mu-comm-bld[g-36065570 l0 r0.06 +undefined - sus-] asset-1798179048145-2[g0 l0 r0.06 +undefined - sus-]
+[기대 2026-05-01 토지2024-09-01 n1] ⑧=[]
+   agg tax=611265780 loc=61126578 :: mu-house-land[g547627264 l0 r0.6 +undefined - sus-] mu-house-bld[g590163932 l177049179 r0.4 +undefined - sus-] mu-comm-land[g398274374 l0 r0.4 +undefined - sus-] mu-comm-bld[g-36065570 l0 r0.06 +undefined - sus-] asset-1798179048145-2[g0 l0 r0.06 +undefined - sus-]
+[현재 2026-06-10 토지2024-09-01 n1] ⑧=[]
+   agg tax=820715356 loc=82071535 :: mu-house-land[g547627264 l0 r0.6 +undefined - sus-] mu-house-bld[g590163932 l0 r0.6 +undefined - sus-] mu-comm-land[g398274374 l0 r0.4 +undefined - sus-] mu-comm-bld[g-36065570 l0 r0.06 +undefined - sus-] asset-1798179048301-2[g0 l0 r0.06 +undefined - sus-]
+[기대 2026-06-10 토지2024-09-01 n1] ⑧=[]
+   agg tax=796251502 loc=79625150 :: mu-house-land[g547627264 l0 r0.6 +undefined - sus-] mu-house-bld[g590163932 l0 r0.62 +0.2 - sus-] mu-comm-land[g398274374 l0 r0.4 +undefined - sus-] mu-comm-bld[g-36065570 l0 r0.06 +undefined - sus-] asset-1798179048301-2[g0 l0 r0.06 +undefined - sus-]
+[현재 2026-06-10 토지2025-09-01 n1] ⑧=[]
+   agg tax=970465356 loc=97046535 :: mu-house-land[g547627264 l0 r0.7 +undefined - sus-] mu-house-bld[g590163932 l0 r0.7 +undefined - sus-] mu-comm-land[g398274374 l0 r0.5 +undefined - sus-] mu-comm-bld[g-36065570 l0 r0.06 +undefined - sus-] asset-1798179048390-2[g0 l0 r0.06 +undefined - sus-]
+[기대 2026-06-10 토지2025-09-01 n1] ⑧=[]
+   agg tax=888420766 loc=88842076 :: mu-house-land[g547627264 l0 r0.7 +undefined - sus-] mu-house-bld[g590163932 l0 r0.62 +0.2 - sus-] mu-comm-land[g398274374 l0 r0.5 +undefined - sus-] mu-comm-bld[g-36065570 l0 r0.06 +undefined - sus-] asset-1798179048390-2[g0 l0 r0.06 +undefined - sus-]
+[현재 2026-06-10 토지2024-09-01 n0] ⑧=[]
+   agg tax=488744007 loc=48874400 :: mu-house-land[g547627264 l0 r0.6 +undefined - sus-] mu-house-bld[g590163932 l15049179 r0.6 +undefined - sus-] mu-comm-land[g398274374 l0 r0.4 +undefined - sus-] mu-comm-bld[g-36065570 l0 r0.06 +undefined - sus-] asset-1798179048475-2[g0 l0 r0.06 +undefined - sus-]
+[기대 2026-06-10 토지2024-09-01 n0] ⑧=[]
+   agg tax=485895687 loc=48589568 :: mu-house-land[g547627264 l0 r0.6 +undefined - sus-] mu-house-bld[g590163932 l15049179 r0.15 +undefined - sus-] mu-comm-land[g398274374 l0 r0.4 +undefined - sus-] mu-comm-bld[g-36065570 l0 r0.06 +undefined - sus-] asset-1798179048475-2[g0 l0 r0.06 +undefined - sus-]
+[현재 2026-06-10 토지2024-09-01 n2] ⑧=[]
+   agg tax=921061873 loc=92106187 :: mu-house-land[g547627264 l0 r0.72 +0.3 - sus-] mu-house-bld[g590163932 l0 r0.72 +0.3 - sus-] mu-comm-land[g398274374 l0 r0.4 +undefined - sus-] mu-comm-bld[g-36065570 l0 r0.06 +undefined - sus-] asset-1798179048499-2[g0 l0 r0.06 +undefined - sus-]
+[기대 2026-06-10 토지2024-09-01 n2] ⑧=[]
+   agg tax=881864568 loc=88186456 :: mu-house-land[g547627264 l0 r0.72 +0.3 - sus-] mu-house-bld[g590163932 l0 r0.72 +0.3 - sus-] mu-comm-land[g398274374 l0 r0.4 +undefined - sus-] mu-comm-bld[g-36065570 l0 r0.06 +undefined - sus-] asset-1798179048499-2[g0 l0 r0.06 +undefined - sus-]
+[현재 2026-06-10 토지2023-09-01 n1] ⑧=[]
+   agg tax=790942798 loc=79094279 :: mu-house-land[g547627264 l0 r0.62 +0.2 - sus-] mu-house-bld[g590163932 l0 r0.62 +0.2 - sus-] mu-comm-land[g398274374 l0 r0.4 +undefined - sus-] mu-comm-bld[g-36065570 l0 r0.06 +undefined - sus-] asset-1798179048536-2[g0 l0 r0.06 +undefined - sus-]
+[기대 2026-06-10 토지2023-09-01 n1] ⑧=[]
+   agg tax=790942798 loc=79094279 :: mu-house-land[g547627264 l0 r0.62 +0.2 - sus-] mu-house-bld[g590163932 l0 r0.62 +0.2 - sus-] mu-comm-land[g398274374 l0 r0.4 +undefined - sus-] mu-comm-bld[g-36065570 l0 r0.06 +undefined - sus-] asset-1798179048536-2[g0 l0 r0.06 +undefined - sus-]
+
+== SR-24
+[토지+일반] ⑧=[]
+   agg tax=173060000 loc=17306000 :: primary[g0 l0 r0.06 +undefined - sus-] asset-2b[g500000000 l0 r0.4 +undefined - sus-]
+   crisis=[["primary",true],["asset-2b",true]] 고지=1
+[토지+겸용] ⑧=[]
+   agg tax=110148524 loc=11014852 :: primary[g0 l0 r0.06 +undefined - sus-] mu-house-land[g140655737 l0 r0.35 +undefined - sus-] mu-house-bld[g115081967 l0 r0.35 +undefined - sus-] mu-comm-land[g102295082 l30688524 r0.24 +undefined - sus-] mu-comm-bld[g21967214 l6590164 r0.15 +undefined - sus-]
+   crisis=[["primary",true],["mu-house-land#asset-2b",true],["mu-house-bld#asset-2b",true],["mu-comm-land#asset-2b",true],["mu-comm-bld#asset-2b",true]] 고지=0
+
+== SR-26
+[일반 선언=true] ⑧=[]
+   single n=1 undefined app=undefined sus=false cr=- bar=- xr=[] +undefined ltd=0 tax=257010000 loc=25701000
+      W:
+   명부 양도행={"id":"selling","region":"capital","regionCode":"1168010600","acquisitionDate":"2024-06-01","officialPrice":900000000,"isInherited":false,"isLongTermRental":false,"isApartment":false,"acquisitionPrice":300000000,"exclusiveArea":50,"completionDate":"2024-05-01"
+[일반 선언=false] ⑧=[]
+   single n=2 multi_house_2 app=undefined sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=396510000 loc=39651000 ref=291885000
+      W:
+   명부 양도행={"id":"selling","region":"capital","regionCode":"1168010600","acquisitionDate":"2024-06-01","officialPrice":900000000,"isInherited":false,"isLongTermRental":false,"isApartment":false,"isOfficetel":false,"isUnsoldHousing":false}
+[겸용 선언=true] ⑧=[]
+   mixed n=2 multi_house_2 app=true sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=320301648 loc=32030164 ref=257010000
+      W:상가 부수토지(160㎡)가 건축물 바닥면적 기준(상가 몫 160.33㎡ × 배율 = 480.99㎡) 이내라 사업용으로 보았습니다(「지방세법 시행령」 제101조 제1항 제2호·제2항
+   명부 양도행={"id":"selling","region":"capital","regionCode":"1168010600","acquisitionDate":"2024-06-01","officialPrice":0,"isInherited":false,"isLongTermRental":false,"isApartment":false,"isOfficetel":false,"isUnsoldHousing":false}
+[겸용 선언=false] ⑧=[]
+   mixed n=2 multi_house_2 app=true sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=320301648 loc=32030164 ref=257010000
+      W:상가 부수토지(160㎡)가 건축물 바닥면적 기준(상가 몫 160.33㎡ × 배율 = 480.99㎡) 이내라 사업용으로 보았습니다(「지방세법 시행령」 제101조 제1항 제2호·제2항
+   명부 양도행={"id":"selling","region":"capital","regionCode":"1168010600","acquisitionDate":"2024-06-01","officialPrice":0,"isInherited":false,"isLongTermRental":false,"isApartment":false,"isOfficetel":false,"isUnsoldHousing":false}
+
+== SR-136
+[부산 1주택 R0 2026-01-10] ⑧=[]
+   mixed n=undefined undefined app=undefined sus=undefined cr=- bar=- xr=[] +undefined ltd=0 tax=0 loc=0 비과세
+   h: land=246416832 bld=201613771 g=448030603 ltd=0 inc=0 ex=true | c: g=-31232786 l=-65498360 b=34265574 inc=0 base=0 hkeys=transferGain,landTransferGain,buildingTransferGain,proratedTaxableGain,nonBusinessTransferredGain
+[부산 1세대 아님 대조 R0] ⑧=[]
+   mixed n=undefined undefined app=undefined sus=undefined cr=- bar=- xr=[] +undefined ltd=107527344 tax=93507759 loc=9350775
+   h: land=246416832 bld=201613771 g=448030603 ltd=107527344 inc=340503259 ex=false | c: g=-31232786 l=-65498360 b=34265574 inc=-39456523 base=298546736 hkeys=transferGain,landTransferGain,buildingTransferGain,proratedTaxableGain,nonBusinessTransferredGain
+[부산 1주택 R0 +토지] ⑧=[]
+   agg tax=0 loc=0 :: mu-house-land[g0 l0 r0 +undefined - sus- 비과세] mu-house-bld[g0 l0 r0 +undefined - sus- 비과세] mu-comm-land[g0 l0 r0 +undefined - sus- 비과세] mu-comm-bld[g0 l0 r0 +undefined - sus- 비과세] asset-1798179048637-2[g0 l0 r0.06 +undefined - sus-]
+[부산 1세대 아님 R0 +토지] ⑧=[]
+   agg tax=93507759 loc=9350775 :: mu-house-land[g246416832 l59140039 r0.38 +undefined - sus-] mu-house-bld[g201613771 l48387305 r0.38 +undefined - sus-] mu-comm-land[g-65498360 l0 r0.06 +undefined - sus-] mu-comm-bld[g34265574 l8223737 r0.15 +undefined - sus-] asset-1798179048642-2[g0 l0 r0.06 +undefined - sus-]
+[강남 일시적2 R0] ⑧=[]
+   mixed n=2 none app=false sus=false cr=- bar=- xr=[temporary_two_house] +undefined ltd=0 tax=0 loc=0 비과세
+[강남 의제 아님 대조 R0] ⑧=[]
+   mixed n=2 multi_house_2 app=true sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=217704448 loc=21770444 ref=156793336
+[강남 일시적2 R0 2023-01-10 전환(순서만 어긋남 — 신규 2022-02)] ⑧=[]
+   mixed n=2 none app=false sus=false cr=- bar=- xr=[temporary_two_house] +undefined ltd=0 tax=0 loc=0 비과세
+[부산 1주택 R100 2026-01-10] ⑧=[]
+   mixed n=undefined undefined app=undefined sus=undefined cr=- bar=- xr=[] +undefined ltd=0 tax=0 loc=0 비과세
+   h: land=246416832 bld=201613771 g=448030603 ltd=0 inc=0 ex=true | c: g=86777969 l=52512395 b=34265574 inc=0 base=0 hkeys=transferGain,landTransferGain,buildingTransferGain,proratedTaxableGain,nonBusinessTransferredGain
+[부산 1세대 아님 대조 R100] ⑧=[]
+   mixed n=undefined undefined app=undefined sus=undefined cr=- bar=- xr=[] +undefined ltd=107527344 tax=135641806 loc=13564180
+   h: land=246416832 bld=201613771 g=448030603 ltd=107527344 inc=340503259 ex=false | c: g=86777969 l=52512395 b=34265574 inc=65951258 base=403954517 hkeys=transferGain,landTransferGain,buildingTransferGain,proratedTaxableGain,nonBusinessTransferredGain
+[부산 1주택 R100 +토지] ⑧=[]
+   agg tax=0 loc=0 :: mu-house-land[g0 l0 r0 +undefined - sus- 비과세] mu-house-bld[g0 l0 r0 +undefined - sus- 비과세] mu-comm-land[g0 l0 r0 +undefined - sus- 비과세] mu-comm-bld[g0 l0 r0 +undefined - sus- 비과세] asset-1798179048662-2[g0 l0 r0.06 +undefined - sus-]
+[부산 1세대 아님 R100 +토지] ⑧=[]
+   agg tax=135641806 loc=13564180 :: mu-house-land[g246416832 l59140039 r0.38 +undefined - sus-] mu-house-bld[g201613771 l48387305 r0.38 +undefined - sus-] mu-comm-land[g52512395 l12602974 r0.15 +undefined - sus-] mu-comm-bld[g34265574 l8223737 r0.15 +undefined - sus-] asset-1798179048666-2[g0 l0 r0.06 +undefined - sus-]
+[강남 일시적2 R100] ⑧=[]
+   mixed n=2 none app=false sus=false cr=- bar=- xr=[temporary_two_house] +undefined ltd=0 tax=0 loc=0 비과세
+[강남 의제 아님 대조 R100] ⑧=[]
+   mixed n=2 multi_house_2 app=true sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=251446662 loc=25144666 ref=184617072
+[강남 일시적2 R100 2023-01-10 전환(순서만 어긋남 — 신규 2022-02)] ⑧=[]
+   mixed n=2 none app=false sus=false cr=- bar=- xr=[temporary_two_house] +undefined ltd=0 tax=0 loc=0 비과세
+[날짜 빈칸] ⑧=[]
+   mixed n=undefined undefined app=undefined sus=undefined cr=- bar=- xr=[] +undefined ltd=0 tax=0 loc=0 비과세
+
+== SR-28 / 140
+[재개발 단독 0채] ⑧=[]
+   single n=undefined undefined app=undefined sus=false cr=- bar=- xr=[] +undefined ltd=175200000 tax=142980000 loc=14298000
+   taxable=600000000 ltd=175200000
+[재개발 단독 0채 · 전체 30억 주입] ⑧=[]
+   single n=undefined undefined app=undefined sus=false cr=- bar=- xr=[] +undefined ltd=262800000 tax=230634000 loc=23063400
+   taxable=900000000 ltd=262800000
+[주택 10/2.5억 n1] ⑧=[]
+   single n=2 multi_house_2 app=undefined sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=427510000 loc=42751000 ref=315385000
+[주택 10/2.5억 n2] ⑧=[]
+   single n=3 multi_house_3plus app=undefined sus=false cr=- bar=- xr=[] +0.3 ltd=0 tax=502260000 loc=50226000 ref=352760000

@@ -1,0 +1,29 @@
+## 건물 양도가 빈칸 n0 ⑧=[]
+   single n=undefined undefined app=undefined sus=false cr=- bar=- xr=[] +undefined ltd=0 tax=0 loc=0 비과세
+      W:
+   사유=1세대1주택 비과세 장특율=0
+## 건물 양도가 0 n0 ⑧=[]
+   single n=undefined undefined app=undefined sus=false cr=- bar=- xr=[] +undefined ltd=0 tax=0 loc=0 비과세
+      W:
+   사유=1세대1주택 비과세 장특율=0
+## 건물 양도가 빈칸 n1 ⑧=[]
+   single n=2 multi_house_2 app=undefined sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=168923635 loc=16892363 ref=120207726
+      W:일시적 2주택 비과세 특례(소득세법 시행령 §155①)를 적용하지 않았습니다 — 신규주택 취득일부터 3년 이내 종전주택 양도 미충족(신규주택 취득일 2016-03-01, 처분기한 2019-03-04, 양도(예정)일 2026-06-10) — 역상 말일 2019-03-01이 토요일·공휴일이라 기한이 2019-03-04까지 늘어났습니다(국세기본법 §4 → 민법 §161).
+   사유=- 장특율=0
+## 건물 양도가 0 · 20억 n0 ⑧=[]
+   single n=undefined undefined app=undefined sus=false cr=- bar=- xr=[] +undefined ltd=337454544 tax=13887272 loc=1388727
+      W:
+   사유=1세대1주택 고가주택 장특율=0
+## 건물 함께 7.5+2.5 n0 ⑧=[]
+   single n=undefined undefined app=undefined sus=false cr=- bar=- xr=[] +undefined ltd=0 tax=0 loc=0 비과세
+      W:
+   사유=1세대1주택 비과세 장특율=0
+## 단건 1150000000 응답 문자열
+   조특법 §99의3
+   조특법 §99의3 감면주택 양도 — 중과세율 적용 제외
+   §99의3 신축주택 과세특례 — 양도소득금액 차감 (주택분)
+   다주택 중과 배제를 반영했습니다 — 조특법 §99의3 감면주택 양도 — 중과세율 적용 제외(소득세법 시행령 §167의3①5호·§167의10①2호).
+## 단건 1400000000 응답 문자열
+   고가주택(소득세법 §89①3호)은 §99의3 ① 단서로 적용 배제됩니다 (양도일 2026-08-20 당시 기준)
+   조특법 §99의3
+   §99의3 신축주택 과세특례 — 적용 불가 (주택분)

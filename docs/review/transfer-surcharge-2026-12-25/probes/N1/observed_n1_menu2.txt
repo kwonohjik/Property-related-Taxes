@@ -1,0 +1,191 @@
+{
+ "swap": {
+  "cleared": [
+   "거주기간",
+   "양도 주택의 그 밖의 입력",
+   "예상 양도가액",
+   "1세대1주택 특례 입력"
+  ],
+  "reAnswer": [],
+  "filed": ""
+ },
+ "단기 3주택 yes": {
+  "ask": [
+   0
+  ],
+  "filedQ": false,
+  "sent": [
+   "yes",
+   null
+  ],
+  "addon": 0.1,
+  "note": "대통령령으로 정하는 주택(소득세법 §104 ⑧)이라고 답해 완화 가산율 10%p로 판정했습니다. 대상 주택을 정하는 시행령은 아직 공포되지 않았습니다 — 확인 필요.",
+  "short": "보유 18개월로 2년 미만이라 소득세법 §104 ⑨에 따라 소득세법 §104 ①2호 세율로 계산한 세액과 비교해 큰 세액을 산출세액으로 합니다 — 금액은 ⑤ 세부담 시뮬레이션에서 확인하세요.",
+  "unreg": false,
+  "sim": {
+   "s": "computed",
+   "t": 330731000,
+   "sr": null,
+   "ap": 0.6,
+   "ids": [
+    "surcharge_relief_applied"
+   ]
+  },
+  "un": {
+   "supported": true
+  }
+ },
+ "단기 2주택 yes": {
+  "ask": [
+   0
+  ],
+  "filedQ": false,
+  "sent": [
+   "yes",
+   null
+  ],
+  "addon": 0.05,
+  "note": "대통령령으로 정하는 주택(소득세법 §104 ⑧)이라고 답해 완화 가산율 5%p로 판정했습니다. 대상 주택을 정하는 시행령은 아직 공포되지 않았습니다 — 확인 필요.",
+  "short": "보유 18개월로 2년 미만이라 소득세법 §104 ⑨에 따라 소득세법 §104 ①2호 세율로 계산한 세액과 비교해 큰 세액을 산출세액으로 합니다 — 금액은 ⑤ 세부담 시뮬레이션에서 확인하세요.",
+  "unreg": false,
+  "sim": {
+   "s": "computed",
+   "t": 328350000,
+   "sr": null,
+   "ap": 0.6,
+   "ids": [
+    "surcharge_relief_applied"
+   ]
+  },
+  "un": {
+   "supported": true
+  }
+ },
+ "단기 2주택 2026 yes": {
+  "ask": [
+   0
+  ],
+  "filedQ": true,
+  "sent": [
+   "yes",
+   "yes"
+  ],
+  "addon": 0.05,
+  "note": "대통령령으로 정하는 주택이고 2027.1.1. 이후 예정신고 또는 확정신고를 한다고 답해 완화 가산율 5%p로 판정했습니다(소득세법 법률 제22151호 부칙 제14조 ②). 대상 주택을 정하는 시행령은 아직 공포되지 않았습니다 — 확인 필요.",
+  "short": "보유 18개월로 2년 미만이라 소득세법 §104 ⑦ 후단에 따라 소득세법 §104 ①2호 세율로 계산한 세액과 비교해 큰 세액을 산출세액으로 합니다 — 금액은 ⑤ 세부담 시뮬레이션에서 확인하세요.",
+  "unreg": false,
+  "sim": {
+   "s": "computed",
+   "t": 328350000,
+   "sr": null,
+   "ap": 0.6,
+   "ids": [
+    "surcharge_relief_applied"
+   ]
+  },
+  "un": {
+   "supported": true
+  }
+ },
+ "단기 2주택 모름": {
+  "ask": [
+   0
+  ],
+  "filedQ": false,
+  "sent": [
+   null,
+   null
+  ],
+  "addon": 0.2,
+  "note": "대통령령으로 정하는 주택이면 가산율이 5%p입니다(소득세법 §104 ⑧). 완화 대상인지 알 수 없어 원칙 가산율로 판정했습니다 — 시행령 미공포, 확인 필요.",
+  "short": "보유 18개월로 2년 미만이라 소득세법 §104 ⑨에 따라 소득세법 §104 ①2호 세율로 계산한 세액과 비교해 큰 세액을 산출세액으로 합니다 — 금액은 ⑤ 세부담 시뮬레이션에서 확인하세요.",
+  "unreg": false,
+  "sim": {
+   "s": "computed",
+   "t": 328350000,
+   "sr": null,
+   "ap": 0.6,
+   "ids": []
+  },
+  "un": {
+   "supported": true
+  }
+ },
+ "미등기 yes": {
+  "ask": [],
+  "filedQ": false,
+  "sent": [
+   null,
+   null
+  ],
+  "addon": 0.2,
+  "short": null,
+  "unreg": true,
+  "sim": {
+   "s": "computed",
+   "t": 385000000,
+   "sr": null,
+   "ap": 0.7,
+   "ids": []
+  },
+  "un": {
+   "supported": true
+  }
+ },
+ "입주권 yes": {
+  "ask": [],
+  "filedQ": false,
+  "sent": [
+   null,
+   null
+  ],
+  "un": {
+   "supported": false,
+   "reason": "non_housing_sale"
+  }
+ },
+ "위기취득 yes": {
+  "ask": [
+   0
+  ],
+  "filedQ": false,
+  "sent": [
+   "yes",
+   null
+  ],
+  "addon": null,
+  "short": null,
+  "unreg": false,
+  "sim": {
+   "s": "computed",
+   "t": 190366000,
+   "sr": null,
+   "ap": 0.4,
+   "ids": []
+  },
+  "un": {
+   "supported": true
+  }
+ },
+ "1주택 yes": {
+  "ask": [],
+  "filedQ": false,
+  "sent": [
+   null,
+   null
+  ],
+  "addon": null,
+  "short": null,
+  "unreg": false,
+  "sim": {
+   "s": "computed",
+   "t": 0,
+   "sr": null,
+   "ap": 0,
+   "ids": []
+  },
+  "un": {
+   "supported": true
+  }
+ }
+}

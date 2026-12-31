@@ -1,0 +1,20 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>();
+  return { ...actual, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => actual.loadFallbackTransferRates(d)) };
+});
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { mk, run, issues, brief, other } from "./__probe_C1_harness";
+const log = (...a: unknown[]) => process.stdout.write(a.join(" ") + "\n");
+it("misc", async () => {
+  const inh = { acquisitionCause: "inheritance", decedentAcquisitionDate: "2005-01-01", decedentAcquisitionCause: "purchase", decedentSameHousehold: false, fixedAcquisitionPrice: "500000000", inheritanceValuationMethod: "supplementary", inheritedHouseSameHousehold: "no" };
+  for (const n of [1, 2]) for (const d of ["2021-09-17", "2021-09-18", "2021-09-19", "2022-03-01"]) {
+    const f = mk({ n, asset: { ...inh, acquisitionDate: d } });
+    log(`[INH] n+1=${n + 1} acq=${d} ${brief(await run(f))} iss=${JSON.stringify(issues(f)).slice(0, 500)}`);
+  }
+  for (const [y, p] of [["2022", "290000000"], ["2026", "300000000"], ["2026", "300000001"]]) {
+    const f = mk({ houses: [other("h1", { region: "non_capital", regionCode: "4211010100", officialPrice: p, officialPriceYear: y, addressLookupFilled: true, addressPnu: "4211010100100010000" })] });
+    const x = await run(f);
+    log(`[STALE] ${y} ${p} ${brief(x)} warn=${JSON.stringify(x.r?.warnings ?? []).slice(0, 500)} iss=${JSON.stringify(issues(f)).slice(0, 300)}`);
+  }
+}, 60000);

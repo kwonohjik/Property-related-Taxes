@@ -1,0 +1,60 @@
+import { it, vi, beforeEach } from "vitest";
+const cap = vi.hoisted(() => ({ list: [] as unknown[][] }));
+vi.mock("@/lib/db/tax-rates", async (o) => ({ ...(await o<typeof import("@/lib/db/tax-rates")>()), preloadTaxRates: vi.fn() }));
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<typeof import("@/lib/api/rate-limit")>()), shouldBypassRateLimit: () => true }));
+vi.mock("@/lib/tax-engine/multi-house-surcharge", async (o) => {
+  const a = await o<typeof import("@/lib/tax-engine/multi-house-surcharge")>();
+  return { ...a, determineMultiHouseSurcharge: (...x: unknown[]) => { cap.list.push(x); return (a.determineMultiHouseSurcharge as (...y: unknown[]) => unknown)(...x); } };
+});
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { jform, row, right, calcForm, menu, single, multi, mixed, key, out, type J } from "./__probe_X1_lib";
+import { houseSchema, presaleRightSchema } from "@/lib/api/transfer-tax-schema-sub";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+const FATROW: J = { inheritedDate: "2024-01-01", isInherited: true, decedentHouseholdSeparate: true, isCoInherited: true, isLargestCoInheritedShareholder: false,
+  acquisitionPrice: "600000000", exclusiveArea: "59.5", completionDate: "2024-02-01", isUnsoldNewHouse: true, isSpouseOwned: false, spouseHeldAtTransfer: "unknown", mergeOrigin: "counterpart_side",
+  isTaxIncentiveRental: true, isTaxIncentiveRentalPurchase: true, isUrbanLifeHousingApartment: true,
+  isLongTermRental: true, isRegisteredRental: true, rentalRegistrationDate: "2016-02-01", rentalRegisteredDate: "2016-02-02", businessRegistrationDate: "2016-02-03", rentalStartDate: "2016-02-04", rentalEndDate: "2026-02-04", isInheritedRental: true, decedentRentalMonths: "12",
+  rentalCancelledDate: "2024-02-03", rentalCancellationReason: "auto", rentalType: "A", rentIncreaseUnder5Pct: true, rentIncreaseContractDate: "2020-01-01", isNationalSizeHousing: true, hasMinimum2Units: true, hasMinimum5UnitsInCity: true, rentalLandArea: "100", rentalTotalFloorArea: "90", isConvertedToSale: false, firstSaleContractDate: "2009-01-01", acquisitionOfficialPrice: "200000000", rentalStartOfficialPrice: "210000000", hasHalfDutyPeriodMet: true, isSoldWithin1YearOfCancellation: true, rentalCancellationDate: "2024-02-04", saMokBaseArticle: "가", isExcluded918Rule: true, isExcludedAfter20200711Apt: true, isExcludedShortToLongChange: true, hasContractDepositProof: true,
+  isUnavoidableReason: true, unavoidableResidenceYears: "1", unavoidableReasonResolvedDate: "2025-01-01", isLitigationHousing: true, litigationAcquisitionDate: "2025-01-02",
+  isMortgageExecution: true, isEmployeeHousing: true, freeProvisionYears: "11", employeeHousingEndDate: "2026-01-01", isDayCareCenter: true, dayCareOperationYears: "6", dayCareEndDate: "2026-03-01", isRedevelopmentZone: true, oneHouseCulturalHeritage: true,
+  isPopulationDeclineArea: true, populationAreaType: "decline", popDeclSoleAtAcquisition: "yes", popDeclAcquiredByGift: "no", popDeclPriorRight: "no", inDesignatedDistrict: false, isOfficetel: true, isUnsoldHousing: true, isApartment: true, isInventoryHouse: true, inventoryBusinessKind: "trading" };
+const FATSE: J = { isMortgageExecution: true, isEmployeeHousing: true, freeProvisionYears: "11", employeeHousingEndDate: "2026-01-01", redevelopmentZoneAnswer: "no", smallNewHouseDeclared: true, acquisitionPrice: "600000000", exclusiveArea: "59.5", completionDate: "2024-02-01", isApartment: false,
+  isTaxSpecialExemption: true, isCulturalHeritage: true, isDayCareCenter: true, dayCareOperationYears: "6", dayCareEndDate: "2026-03-01", isUnavoidableReason: true, unavoidableResidenceYears: "2", unavoidableReasonResolvedDate: "2025-05-01", acquisitionOfficialPrice: "123000000", isLitigationHousing: true, litigationAcquisitionDate: "2025-01-02",
+  saleDepositReceived: true, saleContractDate: "2026-01-02", longTermRental: { ...Object.fromEntries(Object.entries(FATROW).filter(([k]) => /rental|Rental|rentIncrease|Minimum|National|Sale|918|2020|Short|Deposit|saMok|HalfDuty|1Year|business|Duty|acquisitionOfficial/.test(k))), isLongTermRental: true, isApartment: false }, taxIncentiveRental: { isTaxIncentiveRental: true, isTaxIncentiveRentalPurchase: true, rentalStartDate: "2010-01-01", rentalEndDate: "2020-01-01", isNationalSizeHousing: true, isApartment: false } };
+const FATRIGHT: J = { rightValue: "400000000", spouseHeldAtTransfer: "yes", regionCode: "1165010100", inDesignatedDistrict: false, managementDisposalApprovalDate: "2020-01-01", memberOrigin: "original_house", originalHouseBuildingOwner: "self", isInherited: true, inheritedDate: "2021-06-01", isCoInherited: true, isLargestCoInheritedShareholder: false, decedentHouseholdSeparate: true, decedentAcquisitionDate: "2019-01-01", decedentOwnedHouseAtDeath: false };
+const fat = (): J => jform({ marriageDate: "2023-05-01", marriageNewAcquisition: "no", isFirstTransferredInMerge: true, transferDate: "2026-07-01", sellingHouseExclusion: FATSE, gracePeriod: { contractDate: "2026-06-01", isLandPermitTarget: true, permitApplicationDate: "2026-05-01", permitGranted: true, depositReceiptConfirmed: true }, presaleRights: [right("p", FATRIGHT), right("q", { type: "presale_right" })] },
+  { standardPriceAtTransfer: "90000000", surchargeReliefHouse: "yes" }, [row("a", { ...FATROW, acquisitionDate: "2016-01-01" }), row("b", { ...FATROW, mergeOrigin: "seller_side", isInventoryHouse: false, acquisitionDate: "2017-01-01", regionCode: "4711110100", region: "non_capital" })]);
+const cells: [string, J][] = [["fat", fat()], ["fat-단순행", jform({}, {}, [row("a", { isApartment: true, inDesignatedDistrict: true })])],
+  ["원조합원 행", jform({}, {}, [row("a", { acquisitionOrigin: "original_member_house", rightAcquisitionDate: "2010-01-01", rightApprovalDate: "2019-01-01", acquisitionDate: "2023-01-01" })])],
+  ["승계 행", jform({}, {}, [row("a", { acquisitionOrigin: "successor_right", rightAcquisitionDate: "2020-01-01", acquisitionDate: "2023-01-01" })])],
+  ["상가 원조합원 행", jform({}, {}, [row("a", { acquisitionOrigin: "original_member_non_house", rightAcquisitionDate: "2010-01-01", rightApprovalDate: "2012-01-01", acquisitionDate: "2023-01-01" })])],
+  ["자가재건 행", jform({}, {}, [row("a", { acquisitionOrigin: "self_rebuild", rightAcquisitionDate: "2010-01-01", acquisitionDate: "2023-01-01" })])],
+  ["양도 원조합원", jform({}, { sellingHouseRebuildKind: "original_member_house", sellingHouseExistingAcquisitionDate: "2010-01-01", acquisitionDate: "2020-01-01" }, [row("a")])],
+  ["양도 상가원조합원", jform({}, { sellingHouseRebuildKind: "original_member_non_house", sellingHouseApprovalDate: "2012-01-01", acquisitionDate: "2020-01-01" }, [row("a")])],
+  ["동거봉양", jform({ parentalCareMergeDate: "2020-05-01", parentalCareParentAge: "over_60", isFirstTransferredInMerge: true }, {}, [row("a", { mergeOrigin: "counterpart_side" })])],
+  ["먼저양도 행", jform({}, {}, [row("a"), row("b", { soldSameDay: true, sameDayTransferOrder: "first", acquisitionDate: "2016-01-01" })])],
+];
+const flat = (v: J, p = ""): Record<string, string> => {
+  if (v === undefined) return {};
+  if (v === null || typeof v !== "object" || v instanceof Date) return { [p]: v instanceof Date ? (Number.isNaN(v.getTime()) ? "INVALID" : v.toISOString().slice(0, 10)) : String(v) };
+  if (v instanceof Map || v instanceof Set) return { [p]: `[${v.constructor.name} ${v.size}]` };
+  return Object.assign({}, ...Object.entries(v).map(([k, x]) => flat(x, p ? `${p}.${k}` : k)));
+};
+const strip = (sch: J, o: J) => { const r = sch.safeParse(o); if (!r.success) return "PARSE FAIL " + JSON.stringify(r.error.issues.slice(0, 3)); const a = flat(o), b = flat(r.data); return Object.keys(a).filter((k) => !(k in b)).join(","); };
+it("wire", async () => {
+  const L: string[] = [];
+  for (const [n, f] of cells) {
+    const cf = calcForm(f); const caps: Record<string, J> = {}; const rs: Record<string, J> = {};
+    for (const [p, fn] of [["M", () => menu(f)], ["S", () => single(cf)], ["U", () => multi(cf)], ["X", () => mixed(cf)]] as [string, () => Promise<J>][]) { cap.list = []; rs[p] = await fn(); caps[p] = cap.list[0]?.[0]; }
+    L.push(`\n===== ${n}`, ...Object.entries(rs).map(([p, r]) => `${p} ${key(r)} ${r.err ?? ""} ${(r.ve ?? r.is ?? []).slice(0, 6).join(" | ")}`));
+    // ④→⑫ strip
+    for (const h of rs.S.body?.houses ?? []) L.push(`  strip house ${h.id}: ${strip(houseSchema, h)}`);
+    for (const h of rs.S.body?.presaleRights ?? []) L.push(`  strip right ${h.id}: ${strip(presaleRightSchema, h)}`);
+    // 폼 값이 ④ 본문에 없는 명부 필드
+    (f.houses ?? []).forEach((h: J) => { const b = (rs.S.body?.houses ?? []).find((x: J) => String(x.id).includes(h.id)); if (b) L.push(`  폼→④ 없음 ${h.id}: ${Object.keys(h).filter((k) => h[k] !== undefined && h[k] !== "" && !(k in b)).join(",")}`); });
+    const base = flat(caps.S ?? {});
+    for (const p of ["M", "U", "X"]) { const o = flat(caps[p] ?? {}); const ks = [...new Set([...Object.keys(base), ...Object.keys(o)])].filter((k) => base[k] !== o[k]); L.push(`  engineInput S≠${p}: ${ks.map((k) => `${k}(${base[k]}→${o[k]})`).join(" ; ")}`); }
+    if (n === "fat") L.push("S engine input keys: " + String(JSON.stringify(caps.S?.houses ?? null)).slice(0, 9000));
+  }
+  out("wire", L.join("\n"));
+}, 100000);

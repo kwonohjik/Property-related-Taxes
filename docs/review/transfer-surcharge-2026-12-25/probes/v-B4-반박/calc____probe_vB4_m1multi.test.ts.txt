@@ -1,0 +1,25 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => { const a = await o<typeof import("@/lib/db/tax-rates")>(); return { ...a, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => a.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<typeof import("@/lib/api/rate-limit")>()), checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { writeFileSync } from "node:fs";
+import { createHouseEntry } from "@/lib/stores/house-entry-factory";
+import { runMulti, runSingle } from "./_helpers/single-multi-route-parity";
+import { mkForm, type J } from "../__probe_vB4_lib";
+const SP = "1171010100", SC = "1165010800";
+const unit = { unitId: "u1", businessRegistrationDate: "2019-05-10", rentalRegistrationDate: "2019-05-10", rentalRegisteredDate: "2019-05-10", rentalCategory: "long_general", rentalAcquisitionType: "purchase", isApartment: false, region: "seoul-metro", regionCode: SC, standardPriceAtRentalStart: "280000000", acquisitionOfficialPrice: "280000000", isNationalSizeHousing: true, hasMinimum2Units: false, rentalMonths: "87", requirementsConfirmed: true, isExcluded918Rule: true, hasContractDepositProof: false };
+const rhe = { rentalHousingException: { applyException: true, scenario: "A", priorRentalExemptionHistory: "none", rentalUnits: [unit] } };
+const INH = { acquisitionCause: "inheritance", acquisitionDate: "2022-09-15", inheritanceStartDate: "2022-09-15", decedentAcquisitionDate: "2008-03-01", fixedAcquisitionPrice: "", inheritanceValuationMode: "auto", inheritanceAssetKind: "house_individual", publishedValueAtInheritance: "600000000", decedentSameHouseholdBeforeInheritance: false };
+const base = { addressJibun: "서울특별시 송파구 잠실동 20", regionCode: SP, actualSalePrice: "1400000000", standardPriceAtTransfer: "850000000" };
+const F = (asset: J, houses: J[], top: J = {}) => { const f = mkForm("2026-08-20", { ...base, ...asset }, houses.length, { contractTotalPrice: "1400000000", isRegulatedAreaTouched: true, filingDate: "2026-10-31", ...top }); f.houses = houses; return f; };
+it("m1multi", async () => {
+  const out: string[] = [];
+  const C: [string, J][] = [
+    ["상속5년내 카드만", F({ ...INH, ...rhe }, [], { householdHousingCount: "1", householdNoOtherHousesConfirmed: true })],
+    ["상속5년내 명부1행", F({ ...INH }, [{ ...createHouseEntry("x1"), acquisitionOrigin: "general", acquisitionDate: "2013-05-01", officialPrice: "700000000", region: "capital", regionCode: SC }])],
+  ];
+  for (const [n, f] of C) {
+    const s = await runSingle(f); const m = await runMulti([f]); const p = (m.props[0] ?? {}) as J;
+    out.push(`${n} 단건{st${s.status} 총${s.totalTax} 유형${(s.r as J).surchargeType}} 다건{st${m.status} 총${m.totalTax} 유형${p.surchargeType} 가산${p.surchargeRate}} ${m.status !== 200 ? JSON.stringify(m.json).slice(0, 300) : ""}`);
+  }
+  writeFileSync(process.env.VB4_OUT + "/m1multi.txt", out.join("\n"));
+}, 60000);

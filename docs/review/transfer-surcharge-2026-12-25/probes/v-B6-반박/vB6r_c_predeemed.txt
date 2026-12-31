@@ -1,0 +1,212 @@
+{
+ "취득 1981-07-10 40000000 양도 2026-08-20": {
+  "M": {
+   "status": 200,
+   "ve": [],
+   "unsupported": null,
+   "head": "multi_house_2",
+   "addon": 0.2,
+   "shortTermNote": null,
+   "sim": {
+    "status": "computed",
+    "A": {
+     "gain": 1260000000,
+     "tot": 826578500
+    },
+    "B": 366795000,
+    "notices": [
+     "surcharge_relief"
+    ],
+    "keys": "isExempt,transferGain,longTermHoldingDeduction,longTermHoldingRate,basicDeduction,taxBase,appliedRate,surchargeRate,calculatedTax,reductionAmount,localIncomeTax,totalTax"
+   },
+   "simWarn": []
+  },
+  "C": {
+   "status": 200,
+   "is": [],
+   "acqDateSent": "1985-01-01",
+   "pre": {
+    "originalAcquisitionDate": "1981-07-10"
+   },
+   "acqPriceSent": 40000000,
+   "gain": 1258308809,
+   "tot": 825369297,
+   "sr": 0.2,
+   "w": []
+  }
+ },
+ "취득 1981-07-10 15000000 양도 2026-08-20": {
+  "M": {
+   "status": 200,
+   "ve": [],
+   "unsupported": null,
+   "head": "multi_house_2",
+   "addon": 0.2,
+   "shortTermNote": null,
+   "sim": {
+    "status": "computed",
+    "A": {
+     "gain": 1285000000,
+     "tot": 844453500
+    },
+    "B": 374880000,
+    "notices": [
+     "surcharge_relief"
+    ],
+    "keys": "isExempt,transferGain,longTermHoldingDeduction,longTermHoldingRate,basicDeduction,taxBase,appliedRate,surchargeRate,calculatedTax,reductionAmount,localIncomeTax,totalTax"
+   },
+   "simWarn": []
+  },
+  "C": {
+   "status": 200,
+   "is": [],
+   "acqDateSent": "1985-01-01",
+   "pre": {
+    "originalAcquisitionDate": "1981-07-10"
+   },
+   "acqPriceSent": 15000000,
+   "gain": 1284365804,
+   "tot": 844000048,
+   "sr": 0.2,
+   "w": []
+  }
+ },
+ "취득 1984-12-31 40000000 양도 2026-08-20": {
+  "M": {
+   "status": 200,
+   "ve": [],
+   "unsupported": null,
+   "head": "multi_house_2",
+   "addon": 0.2,
+   "shortTermNote": null,
+   "sim": {
+    "status": "computed",
+    "A": {
+     "gain": 1260000000,
+     "tot": 826578500
+    },
+    "B": 366795000,
+    "notices": [
+     "surcharge_relief"
+    ],
+    "keys": "isExempt,transferGain,longTermHoldingDeduction,longTermHoldingRate,basicDeduction,taxBase,appliedRate,surchargeRate,calculatedTax,reductionAmount,localIncomeTax,totalTax"
+   },
+   "simWarn": []
+  },
+  "C": {
+   "status": 200,
+   "is": [],
+   "acqDateSent": "1985-01-01",
+   "pre": {
+    "originalAcquisitionDate": "1984-12-31"
+   },
+   "acqPriceSent": 40000000,
+   "gain": 1260000000,
+   "tot": 826578500,
+   "sr": 0.2,
+   "w": []
+  }
+ },
+ "취득 1985-01-02 40000000 양도 2026-08-20": {
+  "M": {
+   "status": 200,
+   "ve": [],
+   "unsupported": null,
+   "head": "multi_house_2",
+   "addon": 0.2,
+   "shortTermNote": null,
+   "sim": {
+    "status": "computed",
+    "A": {
+     "gain": 1260000000,
+     "tot": 826578500
+    },
+    "B": 366795000,
+    "notices": [
+     "surcharge_relief"
+    ],
+    "keys": "isExempt,transferGain,longTermHoldingDeduction,longTermHoldingRate,basicDeduction,taxBase,appliedRate,surchargeRate,calculatedTax,reductionAmount,localIncomeTax,totalTax"
+   },
+   "simWarn": []
+  },
+  "C": {
+   "status": 200,
+   "is": [],
+   "acqDateSent": "1985-01-02",
+   "acqPriceSent": 40000000,
+   "gain": 1260000000,
+   "tot": 826578500,
+   "sr": 0.2,
+   "w": []
+  }
+ },
+ "취득 1976-02-03 40000000 양도 2026-08-20": {
+  "M": {
+   "status": 200,
+   "ve": [],
+   "unsupported": null,
+   "head": "multi_house_2",
+   "addon": 0.2,
+   "shortTermNote": null,
+   "sim": {
+    "status": "computed",
+    "A": {
+     "gain": 1260000000,
+     "tot": 826578500
+    },
+    "B": 366795000,
+    "notices": [
+     "surcharge_relief"
+    ],
+    "keys": "isExempt,transferGain,longTermHoldingDeduction,longTermHoldingRate,basicDeduction,taxBase,appliedRate,surchargeRate,calculatedTax,reductionAmount,localIncomeTax,totalTax"
+   },
+   "simWarn": []
+  },
+  "C": {
+   "status": 200,
+   "is": [],
+   "acqDateSent": "1985-01-01",
+   "pre": {
+    "originalAcquisitionDate": "1976-02-03"
+   },
+   "acqPriceSent": 40000000,
+   "gain": 1194293222,
+   "tot": 779598152,
+   "sr": 0.2,
+   "w": []
+  }
+ },
+ "취득 1981-07-10 40000000 양도 2026-05-08": {
+  "M": {
+   "status": 200,
+   "ve": [],
+   "unsupported": null,
+   "head": "multi_house_2",
+   "addon": null,
+   "shortTermNote": null,
+   "sim": {
+    "status": "computed",
+    "A": {
+     "gain": 1260000000,
+     "tot": 366795000
+    },
+    "B": 366795000,
+    "notices": [],
+    "keys": "isExempt,transferGain,longTermHoldingDeduction,longTermHoldingRate,basicDeduction,taxBase,appliedRate,surchargeRate,calculatedTax,reductionAmount,localIncomeTax,totalTax"
+   },
+   "simWarn": []
+  },
+  "C": {
+   "status": 200,
+   "is": [],
+   "acqDateSent": "1985-01-01",
+   "pre": {
+    "originalAcquisitionDate": "1981-07-10"
+   },
+   "acqPriceSent": 40000000,
+   "gain": 1258308809,
+   "tot": 366248069,
+   "w": []
+  }
+ }
+}

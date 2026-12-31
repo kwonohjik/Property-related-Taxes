@@ -9,6 +9,15 @@ import type { SupportedCategory } from "@/lib/calc/deemed-category-policy";
 
 export type { SupportedCategory };
 
+/**
+ * 부담부증여 양도소득세 카드의 자리 — 증여세 화면이 위에서 내려준다.
+ * `extra` = 동시증여 추가 건(양도소득세를 함께 계산하지 않는다) · `doneeIsSpouse` = 증여자와 받는 사람이 부부.
+ */
+export interface BurdenedTransferContext {
+  scope: "main" | "extra";
+  doneeIsSpouse: boolean;
+}
+
 export interface VariantBodyProps {
   item: EstateItem;
   onUpdate: (updated: EstateItem) => void;
@@ -27,6 +36,8 @@ export interface VariantBodyProps {
    * gift 모드 + 부동산 카테고리에서 BurdenedGiftTransferSection에 전달됨.
    */
   hasOtherBurdenedGiftTransfer?: boolean;
+  /** 부담부증여 양도소득세 카드가 놓인 증여 건 — gift 모드에서만 의미 */
+  burdenedTransferContext?: BurdenedTransferContext;
   /**
    * 같은 필지의 상대 카드(토지 ↔ 건물) 카테고리 라벨 — 그 묶음에 월 임대료가 있을 때만(상증령 §50⑧1호 안분 안내).
    * 부모(PropertyValuationForm)가 `rentalSplitPeerCards`로 계산해 전달. 빈 배열·미전달이면 안내 없음.

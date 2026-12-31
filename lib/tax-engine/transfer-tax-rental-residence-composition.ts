@@ -27,6 +27,10 @@
  * | §155⑳ + §155⑦1호 상속 농어촌주택·2호 이농주택 (2중첩) | 적용(같은 ⑦ 본문) | 사용자 결정 Q-4 (c) 2026-10-24 — 직접 해석 없음. 3호(0193)와 한 본문(「…각각 1개씩 소유…」)을 쓴다 · 3중첩(+§155①)은 불가(부동산납세과-870) |
  * | §155⑳ + 조특법 §98 미분양주택 | 적용(효과 같음) | 사용자 결정 Q-4 (c) 2026-10-24 — 직접 해석 없음. 조특령 §98② 「…해당 미분양주택 외의 다른 주택만을 기준으로 하여 「소득세법」제89조제1항제3호를 적용한다」가 §99의2·§99의4와 같은 효과 |
  *
+ * | §155⑳ + §156의2⑤ 대체주택 | 두 특례의 요건을 모두 갖추면 적용 | 서면-2015-부동산-22331 · 서면-2018-부동산-3778 · 사전-2022-법규재산-0399(신축주택 완성 뒤 양도) |
+ * | §155⑳ + §156의2⑤ + §155③ 소수지분 등 | 적용 불가 | 사전-2024-법규재산-0709(2025.2.5.) — 다른 §155 특례 주택도 같은 3중첩 |
+ * | §155⑳ + §155⑥1호 국가유산주택·⑧ 수도권 밖 부득이 주택 (2중첩) | 적용 + 확인 필요 | 결정 Q-1(2026-12-26) — 직접 해석 없음. ⑦과 같은 문형 |
+ *
  * ## 해석 미확보 — 「모름」은 불리하게 (사용자 결정 2026-10-04 · taxlaw.nts 재검색 2026-10-04)
  *
  * 확인 목록(`RENTAL_RESIDENCE_VERIFIED_SPECIAL_ACT`) **밖** 조특법 제외는 특례 **불성립**(`exceeded` + `confirmNotice`)으로
@@ -63,8 +67,10 @@
  * `runMultiHouseSurchargeStep`이 같은 사실로 행을 구성해 정밀 판정을 돌린다. 음수(입력 모순)만 판정 보류다.
  */
 import { rosterRentalRows } from "./one-house/roster-rental-rows";
+import { meetsReplacementHouse, replacementHouseTargetRows } from "./one-house/replacement-house";
 import { TRANSFER, TRANSFER_RENTAL_HOUSING } from "./legal-codes/transfer";
 import { resolveDeemedOneHouseBy155, resolveMergeCompositionConfirmNotice } from "./transfer-tax-exemption-requirements";
+import { qualifiesCulturalHeritageHouse, qualifiesUnavoidableOutsideCapital } from "./transfer-tax-exemption-special-houses";
 import {
   resolveExemptionHouseCountExclusions,
   SPECIAL_ACT_15HO_VERIFIED_ARTICLES,
@@ -82,7 +88,12 @@ export type RentalResidenceComposition =
         | "co_inherited_house"
         | "parental_care_merge"
         | "marriage_merge"
-        | "rural_house";
+        | "rural_house"
+        | "cultural_heritage"
+        | "unavoidable_outside_capital"
+        | "replacement_house";
+      /** 겹침을 인정했으나 정면 해석이 없는 때(§155⑥·⑧) — 「확인 필요」 고지 */
+      confirmNotice?: string;
     }
   | {
       status: "exceeded";
@@ -176,10 +187,13 @@ export function resolveRentalResidenceComposition(
    * 재고주택(`isInventoryHouse`)은 「그 밖의 주택」이 아니다 — 비과세 판정 주택 수에서 빠진 행(집행기준 89-154-5)이다. 이 판정은 중과 ⑳ 의제
    * (`qualifiesRentalResidenceDeeming`)·중과 임대 호수 되돌림도 부르므로, **중과 쪽 호출부는 `withoutInventoryHouseFlags`로 표지를 벗긴 입력을
    * 넘긴다**(중과 주택 수 불변 · 재고는 그 밖의 주택으로 센다). 벗긴 입력에서는 `ex.inventoryExclusion`이 비어 종전 동작과 같다.
+   * SR1225-45 — 중과 ⑳ 의제는 벗긴 입력으로 서지 않으면 표지를 살린 입력으로 다시 판정한다(사용자 결정 추가 질문 1 · 주택 수는 그대로).
    */
   const inventoryIds = new Set(ex.inventoryExclusion.excludedHouses.map((h) => h.houseId));
   const others = houses.filter((h) => !h.isLongTermRental && h.id !== sellingId && !inventoryIds.has(h.id));
   if (others.length === 0) return { status: "met", via: "sole" };
+  const replacement = resolveReplacementHouseOverlap(input, ex, others);
+  if (replacement) return replacement;
 
   const ownRowIds = new Set(houses.filter((h) => h.isLongTermRental || h.id === sellingId).map((h) => h.id));
   const sa = specialActExclusions(ex, ownRowIds);
@@ -219,6 +233,40 @@ export function resolveRentalResidenceComposition(
     return specialActUnverified(Math.max(remaining, 0) + sa.unverified.length, sa.unverified);
   }
   return favorable;
+}
+
+/**
+ * §156의2⑤ 대체주택을 양도하는 세대 — 재개발·재건축 대상 주택은 ⑤가 이미 전제한 1주택이라 「그 밖의 주택」이 아니다(0399).
+ * 그 밖에 §155 특례로 빼야 하는 주택이 하나라도 더 있으면 세 특례가 겹쳐 적용하지 않는다(0709). ⑤가 서지 않는 세대면 `undefined` — 종전 판정으로 간다.
+ */
+function resolveReplacementHouseOverlap(
+  input: TransferTaxInput,
+  ex: Exclusions,
+  others: NonNullable<TransferTaxInput["houses"]>,
+): RentalResidenceComposition | undefined {
+  if (!input.replacementHouse) return undefined;
+  const rentalIds = new Set(rosterRentalRows(input).map((h) => h.id));
+  const excludedIds = new Set(ex.knownHouseExclusionHouseIds);
+  const judged: TransferTaxInput = {
+    ...input,
+    houses: (input.houses ?? []).filter((h) => !rentalIds.has(h.id)),
+    householdHousingCount: 1 + others.filter((h) => !excludedIds.has(h.id)).length,
+    knownHouseExclusionHouseIds: ex.knownHouseExclusionHouseIds,
+    inheritedHouseExclusionCount: ex.inheritedExclusion.excludedCount,
+    rentalResidenceUnmet: undefined,
+  };
+  if (!meetsReplacementHouse(judged)) return undefined;
+  const targets = new Set(replacementHouseTargetRows(judged).map((h) => h.id));
+  const specialActIds = new Set(specialActExclusions(ex, rentalIds).all.flatMap((x) => (x.houseId ? [x.houseId] : [])));
+  const companions = others.filter((h) => !targets.has(h.id) && !specialActIds.has(h.id));
+  if (companions.length === 0) return { status: "met", via: "replacement_house" };
+  return {
+    status: "exceeded",
+    otherHouseCount: companions.length,
+    reason:
+      `거주주택 외에 장기임대주택·재개발·재건축 대상 주택이 아닌 주택이 ${companions.length}채 더 있습니다 — ` +
+      `${TRANSFER_RENTAL_HOUSING.PIT_RD_155_20}과 ${TRANSFER.REPLACEMENT_HOUSE_156_2_5} 대체주택 특례에 다른 특례까지 겹쳐 적용하지 않습니다(사전-2024-법규재산-0709)`,
+  };
 }
 
 /** 거주주택·임대주택 외 비임대 주택 **한 채**가 §155 특례로 빠지는가 */
@@ -293,6 +341,15 @@ function judgeOtherHouse(
   }
   // §155⑦ 1호 상속·2호 이농·3호 귀농 — 3호는 회신(서면-2015-부동산-0193), 1·2호는 같은 ⑦ 본문이라 함께 연다(Q-4 (c)).
   if (deemed === "rural_house") return { status: "met", via: "rural_house" };
+  // §155⑥1호 국가유산주택·⑧ 수도권 밖 부득이 주택 — ⑦과 같은 문형(「각각 1개씩 … 국내에 1개의 주택을 소유하고 있는 것으로 보아」).
+  //   ⑳과의 겹침을 직접 다룬 해석은 없어 인정하되 확인 필요를 고지한다(1주택 리뷰 N-09 · 결정 Q-1). 선언한 행이 남은 한 채일 때만이다.
+  const declaredHere = (houseId: string | undefined) => houseId === undefined || houseId === other.id;
+  if (qualifiesCulturalHeritageHouse(mergeDeemingInput) && declaredHere(input.culturalHeritageHouseId)) {
+    return { status: "met", via: "cultural_heritage", confirmNotice: overlapConfirmNotice(TRANSFER.CULTURAL_HERITAGE_HOUSE) };
+  }
+  if (qualifiesUnavoidableOutsideCapital(mergeDeemingInput) && declaredHere(input.unavoidableOutsideCapitalHouse?.houseId)) {
+    return { status: "met", via: "unavoidable_outside_capital", confirmNotice: overlapConfirmNotice(TRANSFER.UNAVOIDABLE_OUTSIDE_CAPITAL) };
+  }
   return {
     status: "exceeded",
     otherHouseCount: 1,
@@ -301,6 +358,13 @@ function judgeOtherHouse(
       `${TRANSFER_RENTAL_HOUSING.PIT_RD_155_20}은 「장기임대주택과 그 밖의 1주택」을 소유한 1세대에 적용됩니다` +
       ` (명부에서 장기임대주택 행은 「장기임대」로 표시해야 합니다)`,
   };
+}
+
+function overlapConfirmNotice(basis: string): string {
+  return (
+    `${TRANSFER_RENTAL_HOUSING.PIT_RD_155_20}과 ${basis}의 특례를 겹쳐 적용해 계산했습니다 — ` +
+    `이 겹침을 직접 다룬 해석이 확인되지 않았습니다(확인 필요)`
+  );
 }
 
 /**

@@ -1,0 +1,16 @@
+import { it } from "vitest";
+import { route, W, K1, K2, gift, money } from "./rh";
+
+it("F1 §24 3호 단서 시기 — 처+딸, 딸 현금 1.5억, 딸 2010-03-01 증여 3억(증여세 3천만 직접)", async () => {
+  const g = [gift({ giftDate: "2010-03-01", doneeId: "k1", giftAmount: 3e8, giftTaxPaid: 30_000_000, priorGiftTaxSource: "manual" })];
+  for (const d of ["2015-12-31", "2016-01-01", "2014-02-01"]) await route("F1 " + d + " 4.45억", [W, K1], [money("m", "k1", 1.5e8)], g, { deathDate: d });
+  await route("F1 2015-12-31 5.05억", [W, K1], [money("m", "k1", 2.1e8)], g, { deathDate: "2015-12-31" });
+  // 사전증여 없는 대조
+  await route("F1 2015-12-31 증여없음", [W, K1], [money("m", "k1", 4.5e8)], [], { deathDate: "2015-12-31" });
+});
+it("F2 음수 외국납부 — 딸 단독 상속, 현금 3억, 딸 2021 증여 8억(자동세액 미상 → 직접 1.65억), 감정수수료", async () => {
+  const g = [gift({ doneeId: "k1", giftAmount: 8e8, giftTaxPaid: 165_000_000, priorGiftTaxSource: "manual" })];
+  await route("F2 수수료 없음", [K1, K2], [money("m", "k2", 3e8)], g);
+  await route("F2 수수료 300만", [K1, K2], [money("m", "k2", 3e8)], g, { extra: { appraisalFee: { realEstateAppraisalFee: 3_000_000 } } });
+  await route("F2 수수료 300만·무신고", [K1, K2], [money("m", "k2", 3e8)], g, { extra: { appraisalFee: { realEstateAppraisalFee: 3_000_000 } }, credit: { isFiledOnTime: false } });
+});

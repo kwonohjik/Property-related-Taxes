@@ -1,0 +1,13 @@
+// 관찰 1 인과 확인 — 같은 겸용 엔진 입력에서 비과세 보유 기산일(건물 취득일)만 용도변경일로 바꾸면 결론이 바뀌는가 (route 본문만 patch, 소스 불변)
+import { it } from "vitest";
+import { mk, run, sum, line, logger, MIX, other, type J } from "./__probe_X2S2_lib";
+const log = logger("g_cause.obs");
+const C = (o: J = {}): J => MIX({ useEstimatedAcquisition: true, fixedAcquisitionPrice: "", hasPartialUsageChange: true, partialChangeDirection: "commercial_to_house", partialChangeDate: "2026-01-10", actualSalePrice: "1100000000", ...o });
+it("기산일만 바꿈", async () => {
+  for (const [nm, geo, houses, form] of [["부산 1주택", { regionCode: "2638010100", addressJibun: "부산광역시 사하구 괴정동 1" }, [], { isRegulatedArea: false }], ["강남 일시적2", {}, [other("n1", { acquisitionDate: "2025-02-01" })], {}]] as [string, J, J[], J][]) {
+    for (const [p, fn] of [["그대로", () => {}], ["건물 취득일만 2026-01-10", (b: J) => { b.mixedUse.buildingAcquisitionDate = "2026-01-10"; }]] as [string, (b: J) => void][]) {
+      const f = mk({ asset: C(geo), houses, form }); let keys = ""; const x = await run(f, (b) => { keys = Object.keys(b.mixedUse).filter((k) => /cquisitionDate/.test(k)).join(","); fn(b); }); const s = sum(x);
+      log(`## ${nm} · ${p} [${keys}]\n   ${line(s, 260)}\n   exBasis=${x.r?.housingPart?.exemptBasis ?? "-"} exempt=${x.r?.housingPart?.isExempt} hGain=${x.r?.housingPart?.transferGain}`);
+    }
+  }
+}, 60000);

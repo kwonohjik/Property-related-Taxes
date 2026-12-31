@@ -1,0 +1,22 @@
+import { describe, it } from "vitest";
+import { mk, SC, logger, judge, head, calcBody } from "./__probe_M1_lib";
+import { buildPropertyPayload } from "@/lib/calc/multi-transfer-tax-api";
+import { buildMultiBody, postMulti } from "./calc/_helpers/single-multi-route-parity";
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const log = logger("card6");
+const unit = (id: string, over: any = {}) => ({ unitId: id, businessRegistrationDate: "2019-03-01", rentalRegistrationDate: "2019-03-01", rentalRegisteredDate: "2019-03-01", rentalCategory: "long_general", rentalAcquisitionType: "purchase", isApartment: false, region: "seoul-metro", regionCode: SC, standardPriceAtRentalStart: "250000000", acquisitionOfficialPrice: "250000000", isNationalSizeHousing: true, hasMinimum2Units: false, rentalMonths: "88", requirementsConfirmed: true, isExcluded918Rule: true, hasContractDepositProof: false, ...over });
+const rhe = (units: any[]) => ({ rentalHousingException: { applyException: true, scenario: "A", priorRentalExemptionHistory: "none", rentalUnits: units } });
+describe("card6 multi", () => {
+  it("다건 경로", async () => {
+    for (const c of [true, false]) {
+      const f = mk("2026-07-01", { ...(c ? rhe([unit("u1")]) : {}), acquisitionCause: "inheritance", acquisitionDate: "2023-06-01", decedentAcquisitionDate: "2010-01-01", inheritedFromSameHousehold: false }, c ? [] : [{ regionCode: SC, officialPrice: "250000000" }]);
+      const { tf } = await calcBody(f, { publishedValueAtInheritance: "500000000" });
+      const p: any = buildPropertyPayload(tf);
+      const land = { ...tf, houses: [], assets: [{ ...tf.assets[0], assetKind: "land", acquisitionCause: "purchase", acquisitionDate: "2015-01-01", rentalHousingException: undefined }] };
+      void land;
+      let out: any; try { out = await postMulti(await buildMultiBody([tf])); } catch (e) { out = { threw: String(e).slice(0, 300) }; }
+      const s = JSON.stringify(out);
+      log(c ? "[카드]" : "[명부]", "menu", head(await judge(f)), "payload houses", p.houses?.length, "| multi", s.slice(0, 200), "surchargeTypes", [...s.matchAll(/"surchargeType":"(\w+)"/g)].map((x) => x[1]).join(","), "reasons", [...s.matchAll(/"exclusionReasons":\[(.{0,80})/g)].map((x) => x[1]), "totalTax", [...s.matchAll(/"totalTax":(\d+)/g)].map((x) => x[1]).join(","));
+    }
+  });
+});

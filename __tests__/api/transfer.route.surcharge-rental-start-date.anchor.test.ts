@@ -67,7 +67,7 @@ function form(ltr: RentalDeclaration): Form {
     isRegulatedArea: true,
     wasRegulatedAtAcquisition: false,
     houses: [general("h2")],
-    sellingHouseExclusion: { longTermRental: { isLongTermRental: true, isApartment: true, ...ltr } },
+    sellingHouseExclusion: { longTermRental: { isLongTermRental: true, rentalType: "A", rentalStartOfficialPrice: "300000000", rentIncreaseUnder5Pct: true, isApartment: true, ...ltr } }, // SR1225-12 — 유형 필수(가목 · 등록 + 기간만 가르는 시료)
   });
 }
 
@@ -140,7 +140,10 @@ describe("중과배제 2호 임대개시일 왕복", () => {
   });
 
   it("RD-4 상속 — 등록 2023-01-01 + 피상속인 24개월 → 5년 7개월 → 중과배제(RD-3과 같은 세액)", async () => {
-    const inherited = await totalTax(form({ ...reg("2023-01-01"), isInheritedRental: true, decedentRentalMonths: "24" }));
+    // SR1225-12 — 유형(가목)을 고르면 2018.3.31. 등록 상한과 아파트 제외(본인 등록 2023년)를 본다. 유형 없는 폴백이 주던 배제였다 —
+    //   피상속인 등록 사실(서면-2020-법규재산-1959)을 적고 아파트가 아닌 시료로 바꿔 기간 통산(피상속인 개월)만 가른다.
+    const decedentReg = { decedentBusinessRegistrationDate: "2018-01-01", decedentRentalRegistrationDate: "2018-01-01", isApartment: false };
+    const inherited = await totalTax(form({ ...reg("2023-01-01"), isInheritedRental: true, decedentRentalMonths: "24", ...decedentReg }));
     expect(inherited).toBe(await totalTax(form(reg("2018-01-01"))));
   });
 

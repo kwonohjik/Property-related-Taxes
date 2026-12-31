@@ -1,0 +1,18 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: () => ({ allowed: true, remaining: 99, resetAt: 0 }), getClientIp: () => "t", shouldBypassRateLimit: () => true }));
+import { POST } from "@/app/api/calc/inheritance/route";
+import { autoComputePriorGiftTaxInList as auto, isUserEnteredPriorGiftTax } from "@/lib/calc/prior-gift-auto-tax";
+import { C1, UK, engine, inhBody, rate, route } from "../prior-gift-tax-refute/rh";
+
+const row = (extra: object = {}): any => ({ giftDate: "2020-03-01", isHeir: true, doneeId: "k1", beneficiaryType: "heir", doneeRelation: "lineal_descendant", giftAmount: 5 * UK, giftTaxPaid: 0, priorGiftTaxSource: "auto", ...extra });
+it("T04 — 발견 시료 그대로: 사망 2025-06-01·현금 50억·2020-03-01 자녀 5억", async () => {
+  const o = { death: "2025-06-01", estate: 50 * UK };
+  const a0 = auto([row()], 0, [C1]);
+  const man = [row({ priorGiftTaxBaseInputMode: "manual", giftTaxBase: 3 * UK, giftTaxPaid: a0 })];
+  const a1 = auto(man, 0, [C1]);
+  console.log(`[T04] 자동(과표 자동) ${a0} | 과표 3억 직접 입력 뒤 자동 재계산 ${a1} | §56 기대 ${rate(3 * UK)} | userEntered ${isUserEnteredPriorGiftTax(man, 0, [C1])}`);
+  const x = engine(man, o); const y = engine([{ ...man[0], giftTaxPaid: rate(3 * UK) }], o);
+  const p = await route(POST, inhBody(man, o));
+  console.log(`[T04] 칸 그대로: ⑧ ${x.v8} 공제 ${x.증여공제} 결정 ${x.결정} route ${p.status}/${p.final} | 5천만 입력: 공제 ${y.증여공제} 결정 ${y.결정} | 차 ${x.결정 - y.결정}`);
+  console.log(`[T04] warnings ${JSON.stringify(x.warnings)}`);
+});

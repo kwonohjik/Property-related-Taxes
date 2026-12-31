@@ -1,0 +1,35 @@
+/** 빈 행 하나 · 통칙 예시 · 매각 후 일부만 남은 재산(재산세과-902) · 사망일 당일 · 배부 등식 · 1차 둘(정확 산식 합) */
+import { describe, it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { H, mk, run, line } from "./route";
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const S: any = { id: "s1", relation: "child", name: "둘째", birthDate: "1982-01-01" };
+describe("재산세과-902 — 1차 8억 부동산을 20억에 팔고 10억만 재상속", () => {
+  it("비교", async () => {
+    const c = (v: number) => ({ shortTermReinheritPriorDeathDate: "2023-01-10", shortTermReinheritTaxPaid: 440_000_000, shortTermReinheritPriorEstateValue: 3e9, shortTermReinheritAssets: [{ name: "주택 매각대금", priorValue: v }] });
+    line("1차 평가액 8억 그대로(화면 안내)", await run(mk("2025-06-01", c(8e8))));
+    line("8억 × 10/20 = 4억(재산세과-902)", await run(mk("2025-06-01", c(4e8))));
+  });
+});
+describe("배부 등식", () => {
+  for (const death of ["2025-06-01", "2015-06-01"]) it(death, async () => {
+    const items = [{ id: "a", category: "real_estate_apartment", name: "아파트", marketValue: 2e9, heirAllocations: [{ heirId: "h1", amount: 1.3e9 }, { heirId: "s1", amount: 0.7e9 }] }, { id: "b", category: "cash", name: "현금", marketValue: 1e9, heirAllocations: [{ heirId: "s1", amount: 1e9 }] }];
+    const o = await run(mk(death, { shortTermReinheritPriorDeathDate: death === "2025-06-01" ? "2023-01-10" : "2013-01-10", shortTermReinheritTaxPaid: 440_000_000, shortTermReinheritPriorEstateValue: 3e9, shortTermReinheritPriorTaxEquivalent: 100_000_000, shortTermReinheritAssets: [{ name: "x", priorValue: 1_234_567_891 }, { name: "y", priorValue: 333_333_333 }] }, { estateItems: items, heirs: [H, S], deductionInput: { heirs: [H, S] } }));
+    line("배부 " + death, o);
+    const per = Object.values(o.r.heirAllocationResult.perHeir) as any[];
+    console.log("  Σ⑮", per.reduce((s, h) => s + h.finalTax, 0), "=결정", o.r.finalTax, " Σ⑭", per.reduce((s, h) => s + h.filingCredit, 0), "=§69", o.r.creditDetail.filingCredit);
+    console.log("  perAsset", JSON.stringify(o.r.creditDetail.shortTermReinheritDetail.perAsset), JSON.stringify(o.r.creditDetail.shortTermReinheritDetail.pre2020Deduction));
+  });
+});
+describe("비거주자 2차 피상속인(서면-2025-상속증여-2222)", () => {
+  it("§30 적용", async () => { line("비거주자", await run(mk("2025-06-01", { shortTermReinheritPriorDeathDate: "2023-01-10", shortTermReinheritTaxPaid: 440_000_000, shortTermReinheritPriorEstateValue: 3e9, shortTermReinheritAssets: [{ name: "x", priorValue: 1.2e9 }] }, { decedentType: "non_resident" }))); });
+});
+describe("시기 경계", () => {
+  for (const d of ["2002-12-31", "2003-01-01", "2019-12-31", "2020-01-01"]) it(d, async () => {
+    const y = Number(d.slice(0, 4)) - 1;
+    line("경계 " + d, await run(mk(d, { shortTermReinheritPriorDeathDate: `${y}${d.slice(4)}`, shortTermReinheritTaxPaid: 440_000_000, shortTermReinheritPriorEstateValue: 3e9, shortTermReinheritPriorTaxEquivalent: 100_000_000, shortTermReinheritAssets: [{ name: "x", priorValue: 1.2e9 }] })));
+  });
+});

@@ -1,0 +1,47 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => { const a = await o<typeof import("@/lib/db/tax-rates")>(); return { ...a, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => a.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<object>()), checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { type J, SP, MP, logger, row, form, run, menu, menuForm, sb, mb, det } from "./__probe_vX2S1R_lib";
+import { exH } from "./__probe_vX2S1R_lib";
+// ── 발견 04·05 ──
+const log = logger("b");
+const z0 = { residencePeriodMonthsAsset: "0" };
+const go = async (label: string, td: string, hs: J[], top: J = {}, asset: J = {}) => {
+  const o = await run(form(td, hs, top, { ...z0, ...asset })); const m = await menu(menuForm(td, hs, top, { ...z0, ...asset }));
+  log(`■ ${label} @${td}\n   ` + sb(o));
+  log("   body " + JSON.stringify((o.body.houses ?? []).map((h: J) => ({ id: h.id, rc: h.regionCode, rg: h.region, pd: h.isPopulationDeclineArea, pt: h.populationAreaType, aop: h.acquisitionOfficialPrice, op: h.officialPrice, acq: h.acquisitionDate }))));
+  log("   " + mb(m));
+};
+const GS = "4376025000"; // 충북 괴산군 괴산읍
+const SAME = { regionCode: "4376031000", region: "non_capital" }; // 괴산군 다른 면
+const sec = (o: J = {}) => row("s", { regionCode: GS, region: "non_capital", acquisitionDate: "2026-03-12", acquisitionOfficialPrice: "410000000", officialPrice: "410000000", isPopulationDeclineArea: true, populationAreaType: "decline", ...o });
+const NA = { regionCode: undefined, addressJibun: undefined, addressRoad: undefined };
+const G = (o: J = {}) => row("g", { acquisitionDate: "2018-09-04", officialPrice: "450000000", ...o });
+const TD = "2026-09-22";
+it("04 주소 없는 세컨드홈 비교", async () => {
+  log("== 04 묶음1(같은 군 선취득 4.5억)");
+  await go("A 둘 다 주소 있음(같은 군)", TD, [sec(), G(SAME)]);
+  await go("B 후보만 주소 없음", TD, [sec(NA), G(SAME)]);
+  await go("C 비교 주택만 주소 없음(그 외 지방)", TD, [sec(), G({ ...NA, region: "non_capital" })]);
+  await go("E 다른 구 주택(대조)", TD, [sec(), G()]);
+  await go("I 후보 주소 없음 · 취득일 기준시가 비움", TD, [sec({ ...NA, acquisitionOfficialPrice: undefined }), G(SAME)]);
+  log("== 04 묶음2(같은 군 선취득 1.7억 — 1호 불산입)");
+  const cheap = { officialPrice: "170000000" };
+  await go("J 둘 다 주소 있음", TD, [sec(), G({ ...SAME, ...cheap })]);
+  await go("K 후보 주소 없음", TD, [sec(NA), G({ ...SAME, ...cheap })]);
+  await go("L 비교 주택 주소 없음(그 외 지방)", TD, [sec(), G({ ...NA, region: "non_capital", ...cheap })]);
+  await go("M 비교 주택 주소 없음(수도권 라디오 · 9.8억)", TD, [sec(), G({ ...NA, region: "capital" })]);
+  await go("N 비교 주택 주소도 지역 구분도 없음", TD, [sec(), G({ ...NA, region: undefined, ...cheap })]);
+});
+it("05 10호 × 12호 불산입", async () => {
+  log("== 05");
+  const nw = row("n", { acquisitionDate: "2025-02-11", completionDate: "2024-12-05", exclusiveArea: "49", acquisitionPrice: "430000000", officialPrice: "300000000", isApartment: false });
+  const day = row("d", { isDayCareCenter: true, dayCareOperationYears: "9", dayCareInUse: true, acquisitionDate: "2011-07-07" });
+  const mort = row("m", { isMortgageExecution: true, acquisitionDate: "2025-01-20" });
+  await go("일반1+12호 신축+어린이집+저당(3주택 축)", TD, [nw, day, mort]);
+  await go("일반1+세컨드홈+어린이집+저당", TD, [sec(), day, mort]);
+  await go("일반1+12호 신축+어린이집(2주택 축)", TD, [nw, day]);
+  await go("일반1+어린이집+저당(12호 없음 대조)", TD, [day, mort]);
+  await go("일반1+12호 신축+일반1(대조)", TD, [nw, G()]);
+  await go("일반1+12호 신축+어린이집+일반1(대조)", TD, [nw, day, G()]);
+});

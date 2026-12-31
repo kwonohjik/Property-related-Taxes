@@ -32,6 +32,7 @@ import type { GiftTaxResult } from "@/lib/tax-engine/types/inheritance-gift.type
 import { normalizeRestoredFormDates } from "@/components/calc/inheritance/normalize-restored-form-dates";
 import { buildGiftTaxInput, buildSimultaneousGiftInputs } from "@/lib/calc/gift-api";
 import { calcGiftTax } from "@/lib/tax-engine/gift-tax";
+import { priorRowsForCurrentRound } from "@/lib/tax-engine/gift-prior-round-rules";
 import { withGiftSimultaneousResults } from "@/lib/calc/gift-simultaneous-total";
 import { callGiftBurdenedTransferAPI } from "@/lib/calc/gift-burdened-transfer-api";
 import { callGiftStockBurdenedTransferAggregateAPI } from "@/lib/calc/gift-burdened-transfer-api";
@@ -227,6 +228,8 @@ export function GiftTaxForm() {
       if (hasBurdenedDebt) {
         const simpleInput = {
           ...engineInput,
+          // 단순증여는 실제로 하지 않은 신고라 신고한 과세표준이 없다 — 신고세액공제는 전부 신고한 것으로 비교한다
+          creditInput: { ...engineInput.creditInput, reportedTaxBase: undefined },
           giftItems: engineInput.giftItems.map((it) => ({
             ...it,
             assumedDebtForGift: 0,
@@ -366,7 +369,8 @@ export function GiftTaxForm() {
         transferTaxError={transferTaxError ?? undefined}
         stockTransferTaxResults={stockTransferTaxResults}
         simpleGiftResult={simpleGiftResult ?? undefined}
-        priorGifts={form.priorGifts.map((pg) => ({
+        /* 이번 증여가 §71 감면 농지면 앞 농지 전액 합산 — 엔진과 같은 행 */
+        priorGifts={priorRowsForCurrentRound(form.priorGifts, form.giftItems, form.giftDate).map((pg) => ({
           giftDate: pg.giftDate,
           giftAmount: pg.giftAmount,
           sourceCalculationId: pg.sourceCalculationId,
@@ -382,11 +386,13 @@ export function GiftTaxForm() {
           farmlandTaxablePortion: pg.farmlandTaxablePortion,
           // 부표 1 표시 메타 (2026-05-20) — 결과 화면 ②/③ 컬럼 표시용
           propertyCategory: pg.propertyCategory,
+          valuationMethodCode: pg.valuationMethodCode,
           propertyName: pg.propertyName,
           propertyLocation: pg.propertyLocation,
         }))}
         splitPaymentEnabled={form.splitPaymentEnabled}
         splitPaymentAmount={form.splitPaymentAmount}
+        lateFilingDate={form.filingStatus === "late" ? form.lateFilingDate : undefined}
         installment={{
           enabled: form.installmentEnabled,
           years: form.installmentYears,
@@ -398,6 +404,7 @@ export function GiftTaxForm() {
         simultaneousResults={simultaneousResults.length > 0 ? simultaneousResults : undefined}
         simultaneousResultLabels={simultaneousResultLabels.length > 0 ? simultaneousResultLabels : undefined}
         mainDonor={form.donor || undefined}
+        simultaneousEstateItems={form.simultaneousGiftForms?.map((sub) => [...sub.giftItems, ...sub.stockItems])}
       />
     );
   }

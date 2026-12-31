@@ -46,6 +46,11 @@ export interface HeirGiftCreditBasis {
   surcharge: number;
   /** ⑥ 과세표준 상당액(상증령 §3①1호) */
   taxBaseShare: number;
+  /** 음수 과세표준 상당액을 0 처리한 배부 — 배부표 ⑫b와 같은 100% 상한(확정 ⑪ + 할증 이하) */
+  capAtTaxBaseShare?: boolean;
+  /** 가목이 음수가 아닌 배부 — 한도는 확정 ⑪ + 할증 이하(heirPriorGiftCreditLimit) */
+  capAtTaxDue?: boolean;
+  computedTaxShare?: number;
   /** 2001.1.1. 전 상속개시분 — 구 §28② 후단 재산가액 비율 기준값. 있으면 위 두 값 대신 이것으로 한도를 낸다 */
   valueRatio?: HeirValueRatioBasis;
 }
@@ -80,6 +85,9 @@ export function heirGiftCreditBasisFrom(
       computedTaxShareDenominator: allocation.computedTaxShareDenominator,
       surcharge: p.generationSkipSurcharge,
       taxBaseShare: p.taxBaseShare,
+      capAtTaxBaseShare: allocation.clampedTaxBaseShareByHeir !== undefined,
+      capAtTaxDue: allocation.indirectNumerator >= 0,
+      computedTaxShare: p.computedTaxShare,
       ...(vr
         ? {
             valueRatio: {

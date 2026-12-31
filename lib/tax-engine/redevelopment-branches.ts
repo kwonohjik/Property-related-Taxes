@@ -19,7 +19,7 @@ import {
 } from "./redevelopment-split";
 import { computeRedevelopmentLthd, applyLthdToGain } from "./redevelopment-lthd";
 import { existingBuildingLthdBases } from "./redevelopment-existing-netting";
-import { isAptSettlementOtherYear } from "./transfer-tax-redevelopment-settlement";
+import { aptSettlementExclusion } from "./transfer-tax-redevelopment-settlement";
 import {
   calcRedevLandContribEstimated,
 } from "./redevelopment-land-contribution";
@@ -33,6 +33,7 @@ import type {
 } from "./types/transfer-redevelopment.types";
 
 import { isLandContributedNewBuild, resolveRedevEffectiveOneHouseSingle, resolveRightResidenceMonths } from "./redevelopment-lthd";
+import { resolveAptResidenceMonths } from "./redevelopment-lthd";
 
 /** rationale 표시용 개산공제율(미등기 3/1000) — `estimatedDeductionRate` 단일 판정점. 「× 3%」 고정은 미등기에서 거짓 등식이 된다. */
 const lumpRatePct = (isUnregistered?: boolean): string =>
@@ -454,15 +455,15 @@ export function runOriginalMember(
   const { acquisitionDate, transferDate } = input;
 
   // ─ Step 1: 3분할 양도차익 ─
-  // 청산금분 양도일이 다른 해면 청산금분은 그 해의 별개 양도다 — 이 계산에서 뺀다(`isAptSettlementOtherYear`).
-  const settlementOtherYear = isAptSettlementOtherYear(input.redevelopment, transferDate);
+  // 청산금분 양도일이 다른 해이거나 청산금분을 따로 계산하기로 했으면 이 계산에서 뺀다(`aptSettlementExclusion`).
+  const settlementExclusion = aptSettlementExclusion(input.redevelopment, transferDate);
   const rawSplit = computeRedevelopmentSplit(input);
   // §97②2호 단서로 나목을 택했으면 split이 나목을 인가 전 분 실비 자리에 두고 계산했다 — 표시도 같은 값을 읽는다.
   const redevelopment =
     rawSplit.conversionProviso?.chosen === "direct"
       ? { ...input.redevelopment, preApprovalExpenses: rawSplit.conversionProviso.directSide }
       : input.redevelopment;
-  const split = settlementOtherYear
+  const split = settlementExclusion
     ? { ...rawSplit, settlement: { ...rawSplit.settlement, apportionedTransfer: 0, apportionedAcquisition: 0, gain: 0 } }
     : rawSplit;
 
@@ -476,6 +477,7 @@ export function runOriginalMember(
     residencePeriodMonths: input.residencePeriodMonths,
     priorHouseResidenceMonths: input.priorHouseResidenceMonths,
     newHouseResidenceMonths: input.newHouseResidenceMonths,
+    carriedResidenceMonths: input.carriedResidenceMonths,
   });
 
   // ─ Step 3: 분기별 LTHD 금액 적용 (묶음 동일 율 — §166⑤2호나목 분배법칙 산술) ─
@@ -496,8 +498,11 @@ export function runOriginalMember(
   const priorResEnd = landNewBuild ? undefined : redevelopment.priorResidenceEndDate;
   const newResStart = redevelopment.newResidenceStartDate;
   const newResEnd = redevelopment.newResidenceEndDate;
-  const priorMonths = landNewBuild ? undefined : redevelopment.priorHouseResidenceMonths;
   const newMonths = redevelopment.newHouseResidenceMonths;
+  // 배우자 이월과세 — 종전주택 거주에 증여 전 거주를 더해 센다(공제율과 같은 값 · 날짜 칸은 입력한 증여 뒤 입주일 그대로).
+  const carriedMonths = isApt ? (input.carriedResidenceMonths ?? 0) : 0;
+  const existingMonths = resolveAptResidenceMonths(input) + carriedMonths;
+  const priorMonths = landNewBuild ? undefined : carriedMonths > 0 ? existingMonths - (newMonths ?? 0) : redevelopment.priorHouseResidenceMonths;
 
   // 분기별 LTHD 금액 분리 헬퍼 — total = holdingPart + residencePart (분배법칙 보존)
   function splitLthdAmount(gainAmt: number, branch: typeof lthd.preApproval) {
@@ -560,7 +565,7 @@ export function runOriginalMember(
    *
    * ⚠️ 입주권(`isRight`)의 settlement은 §166①2호 **가목**(인가후 분)이라 이 축이 아니다.
    */
-  const settlementPreExpenseShare = settlementOtherYear
+  const settlementPreExpenseShare = settlementExclusion
     ? 0
     : redevelopment.receiveOnlyMode === true && split.receiveOnlyExpenseShare !== undefined
       ? split.receiveOnlyExpenseShare
@@ -724,7 +729,9 @@ export function runOriginalMember(
     },
     salePriceTotal: split.salePriceTotal,
     receiveOnlyMode: redevelopment.receiveOnlyMode === true ? true : undefined,
-    ...(settlementOtherYear ? { settlementOtherYearExcluded: true as const } : {}),
+    ...(carriedMonths > 0 ? { carriedResidence: { months: carriedMonths, existingMonths } } : {}),
+    ...(settlementExclusion ? { settlementOtherYearExcluded: true as const } : {}),
+    ...(settlementExclusion === "separate" ? { settlementSeparateExcluded: true as const } : {}),
     ...(split.receiveOnlyProvisoComparison ? { receiveOnlyProvisoComparison: split.receiveOnlyProvisoComparison } : {}),
     ...(split.conversionProviso ? { conversionProvisoComparison: split.conversionProviso } : {}),
     // 완공APT 양도 + 청산금 **수령** 동시신고에서만 청산금이 폼 양도가액과 **별개의 대가**다.
@@ -734,7 +741,7 @@ export function runOriginalMember(
       isApt &&
       redevelopment.settlementDirection === "receive" &&
       redevelopment.receiveOnlyMode !== true &&
-      !settlementOtherYear
+      !settlementExclusion
         ? settlementDetail.apportionedTransfer
         : undefined,
     valuationMeta: split.valuationMeta,

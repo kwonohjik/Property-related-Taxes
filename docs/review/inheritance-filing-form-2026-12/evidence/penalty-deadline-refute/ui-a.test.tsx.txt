@@ -1,0 +1,86 @@
+/** 반박 probe(화면) — 03·04·08·09·11. 시료: 2025-01-15 / 2026-08-20 사망, 현금 30억, 배우자+자녀2 */
+import "fake-indexeddb/auto";
+import { it, vi, afterEach } from "vitest";
+vi.setConfig({ testTimeout: 90000 });
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { NextRequest } from "next/server";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+vi.mock("@react-pdf/renderer", async (orig) => ({ ...(await orig<object>()), PDFDownloadLink: () => null }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {}, replace: () => {}, back: () => {} }), useSearchParams: () => new URLSearchParams(), usePathname: () => "/calc/inheritance-tax" }));
+import { POST } from "@/app/api/calc/inheritance/route";
+import { InheritanceTaxForm } from "@/components/calc/InheritanceTaxForm";
+import { INITIAL_FORM } from "@/components/calc/inheritance/shared";
+
+const sent: Record<string, any>[] = [];
+function install() {
+  sent.length = 0;
+  globalThis.fetch = (async (url: unknown, init?: { body?: string }) => {
+    if (!String(url).includes("/api/calc/inheritance")) return new Response("{}", { status: 404 });
+    const res = await POST(new NextRequest("http://localhost/api/calc/inheritance", { method: "POST", headers: { "Content-Type": "application/json" }, body: init!.body! }));
+    const json = await res.json();
+    sent.push(JSON.parse(init!.body!));
+    return new Response(JSON.stringify(json), { status: res.status, headers: { "Content-Type": "application/json" } });
+  }) as typeof fetch;
+  Element.prototype.scrollIntoView = () => {};
+}
+const HEIRS = [
+  { id: "s", relation: "spouse", name: "박배우", residentNumber: "550505-2000000", birthDate: "1955-05-05", gender: "female" },
+  { id: "c1", relation: "child", name: "박일", residentNumber: "820202-1000000", birthDate: "1982-02-02", gender: "male" },
+  { id: "c2", relation: "child", name: "박이", residentNumber: "850303-2000000", birthDate: "1985-03-03", gender: "female" },
+];
+function mount(over: Record<string, unknown>) {
+  sessionStorage.setItem("inheritanceTaxResumeInput", JSON.stringify({ ...INITIAL_FORM, deathDate: "2025-01-15", heirs: HEIRS, estateItems: [{ id: "e1", category: "cash", name: "현금", marketValue: 3e9 }], ...over }));
+  return render(<InheritanceTaxForm />);
+}
+const step5 = async () => { const b = screen.getAllByRole("button").find((x) => ((x.getAttribute("aria-label") ?? "") + (x.textContent ?? "")).includes("공제·세액공제")); await act(async () => { fireEvent.click(b!); }); };
+const calcBtn = async () => { await act(async () => { fireEvent.click(screen.getByRole("button", { name: /^계산하기$/ })); }); await waitFor(() => { if (!document.querySelector("[data-testid='ff9-cover-section'],[data-testid='inheritance-step-error']")) throw new Error("대기"); }, { timeout: 30000 }); };
+const cell = (k: string) => (document.querySelector(`[data-testid='ff9-${k}']`)?.textContent ?? "(없음)").replace(/\s+/g, " ").trim();
+const err = () => document.querySelector("[data-testid='inheritance-step-error']")?.textContent ?? null;
+const lines = (kw: string) => [...document.querySelectorAll("p")].map((p) => (p.textContent ?? "").replace(/\s+/g, " ").trim()).filter((t) => t.includes(kw));
+afterEach(() => { cleanup(); sessionStorage.clear(); });
+
+it("R03 6호 켬 → 무신고로 변경 → 계산", async () => {
+  install();
+  mount({ applyLatePaymentPenalty: true, unpaidTax: "300000000", paymentDeadline: "2025-07-31", actualPaymentDate: "2025-09-15" });
+  await step5();
+  const leaf = [...document.querySelectorAll("*")].find((e) => e.children.length === 0 && (e.textContent ?? "").trim() === "기한 내 신고·납부 후 평가로 경정");
+  const target = leaf?.closest("label,button,[role='switch'],[role='checkbox']") ?? leaf;
+  await act(async () => { fireEvent.click(target!); });
+  const radios = [...document.querySelectorAll("input[type='radio'][name='filing-status']")] as HTMLInputElement[];
+  await act(async () => { fireEvent.click(radios.find((r) => r.value === "none")!); });
+  console.log("R03 변경 뒤 라디오", radios.map((r) => `${r.value}:${r.checked}`).join(","), "| 6호 토글 문구 보임:", (document.body.textContent ?? "").includes("기한 내 신고·납부 후 평가로 경정"));
+  await calcBtn();
+  console.log("R03 오류", err(), "| 보낸 filingPenalty", JSON.stringify(sent.at(-1)?.filingPenalty), "| ㊴", cell("㊴"), "㊵", cell("㊵"), "㊶", cell("㊶"));
+});
+it("R03 대조 — 6호 안 켜고 무신고", async () => {
+  install();
+  mount({ applyLatePaymentPenalty: true, unpaidTax: "300000000", paymentDeadline: "2025-07-31", actualPaymentDate: "2025-09-15", isFiledOnTime: false, isUnfiled: true });
+  await step5(); await calcBtn();
+  console.log("R03대조 오류", err(), "| 보낸", JSON.stringify(sent.at(-1)?.filingPenalty), "| ㊴", cell("㊴"), "㊵", cell("㊵"), "㊶", cell("㊶"));
+});
+it("R08·R09 신고 구분·서명 날짜", async () => {
+  for (const [n, o] of [
+    ["정기 2025-01-15", {}],
+    ["기한후 2025-10-02", { isFiledOnTime: false, lateFilingDate: "2025-10-02" }],
+    ["무신고", { isFiledOnTime: false, isUnfiled: true }],
+    ["정기 2026-08-20(기한 2027-02-28 일·3.1 공휴일)", { deathDate: "2026-08-20" }],
+  ] as const) {
+    install(); mount(o as never); await step5(); await calcBtn();
+    const ann = [...document.querySelectorAll("[data-testid='ff9-filing-annotations'] li, [data-testid='ff9-filing-annotations'] p")].map((e) => (e.textContent ?? "").trim()).filter((t) => /기한|수기/.test(t));
+    console.log("R08/09", n, "| 오류", err(), "| 구분:", JSON.stringify(lines("수정신고")), "| 서명:", JSON.stringify(lines("신고인 (서명 또는 인)")), "| ㊺", cell("㊺"), "| 주석:", JSON.stringify(ann).slice(0, 700));
+    cleanup(); sessionStorage.clear();
+  }
+});
+it("R04·R07·R11 5단계 문구", async () => {
+  install();
+  mount({ isUnderReported: true, originalFiledTax: "100000000", applyLatePaymentPenalty: true, unpaidTax: "1000", paymentDeadline: "2025-07-31" });
+  await step5();
+  const t = document.body.textContent ?? "";
+  for (const k of ["외국에 주소", "외국", "비거주자 9개월", "평가심의위원회", "수정신고", "100분의 90", "90%", "이와 관련", "일부"]) console.log("R문구", k, t.includes(k));
+  const sel = [...document.querySelectorAll("select")].find((s) => [...s.options].some((o) => o.value === "supplementary_valuation"));
+  console.log("R10 적용제외 옆 금액 칸 수:", sel?.closest("div")?.parentElement?.querySelectorAll("input").length);
+});

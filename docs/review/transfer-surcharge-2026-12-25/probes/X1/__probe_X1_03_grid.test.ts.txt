@@ -1,0 +1,106 @@
+import { it, vi, beforeEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => ({ ...(await o<typeof import("@/lib/db/tax-rates")>()), preloadTaxRates: vi.fn() }));
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<typeof import("@/lib/api/rate-limit")>()), shouldBypassRateLimit: () => true }));
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { jform, row, right, calcForm, menu, single, multi, mixed, key, same, out, GANGNAM, BUSAN, type J } from "./__probe_X1_lib";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+const PO = "4711110100"; // 포항 남구(비수도권 시) — 가액기준
+const se = (o: J) => ({ sellingHouseExclusion: o });
+const rent = (o: J = {}) => ({ isLongTermRental: true, isRegisteredRental: true, businessRegistrationDate: "2015-02-01", rentalRegisteredDate: "2015-02-01", rentalRegistrationDate: "2015-02-01", rentalStartDate: "2015-02-01", rentalEndDate: "2026-08-31", rentalType: "A", rentalStartOfficialPrice: "500000000", rentIncreaseUnder5Pct: true, isApartment: false, ...o });
+type C = [string, J, J?, J?]; // name, form, calcOver
+const r1 = row("a"), r2 = row("b", { acquisitionDate: "2016-01-01" });
+const cells: C[] = [];
+const add = (n: string, f: J, over: J = {}) => cells.push([n, f, over]);
+for (const td of ["2018-04-01", "2021-05-31", "2021-06-01", "2022-05-09", "2022-05-10", "2026-05-09", "2026-05-10", "2027-06-01", "2028-12-31", "2029-01-01"]) {
+  add(`2채 ${td}`, jform({ transferDate: td }, {}, [r1]));
+  add(`3채 ${td}`, jform({ transferDate: td }, {}, [r1, r2]));
+}
+add("2채 부산(비조정)", jform({}, { regionCode: BUSAN }, [r1]));
+add("1+입주권", jform({ presaleRights: [right("p")] }, {}, []));
+add("1+분양권 비수도권 무코드", jform({ presaleRights: [right("p", { type: "presale_right", region: "non_capital" })] }, {}, []));
+add("1+분양권 2020", jform({ presaleRights: [right("p", { type: "presale_right", acquisitionDate: "2020-12-31" })] }, {}, []));
+add("1+1+입주권", jform({ presaleRights: [right("p")] }, {}, [r1]));
+// 양도 행 배제
+add("저당 3년내", jform(se({ isMortgageExecution: true }), { acquisitionDate: "2024-01-01" }, [r1]));
+add("사원용 10년", jform(se({ isEmployeeHousing: true, freeProvisionYears: "10", employeeHousingInUse: true }), {}, [r1]));
+add("사원용 9년", jform(se({ isEmployeeHousing: true, freeProvisionYears: "9", employeeHousingInUse: true }), {}, [r1]));
+add("어린이집 5년", jform(se({ isDayCareCenter: true, dayCareOperationYears: "5", dayCareInUse: true }), {}, [r1]));
+add("국가유산", jform(se({ isCulturalHeritage: true }), {}, [r1]));
+add("5호 선언", jform(se({ isTaxSpecialExemption: true }), {}, [r1]));
+add("양도 부득이", jform(se({ isUnavoidableReason: true, unavoidableResidenceYears: "2", unavoidableReasonUnresolved: true, acquisitionOfficialPrice: "300000000" }), {}, [r1]));
+add("양도 부득이 3채", jform(se({ isUnavoidableReason: true, unavoidableResidenceYears: "2", unavoidableReasonUnresolved: true, acquisitionOfficialPrice: "300000000" }), {}, [r1, r2]));
+add("양도 소송중", jform(se({ isLitigationHousing: true, litigationPending: true }), {}, [r1]));
+for (const a of ["yes", "no", "unknown"]) add(`9호 1억 정비 ${a}`, jform(se({ redevelopmentZoneAnswer: a }), { standardPriceAtTransfer: "100000000" }, [r1]));
+add("9호 1억+1원", jform(se({}), { standardPriceAtTransfer: "100000001" }, [r1]));
+add("12호 소형", jform(se({ smallNewHouseDeclared: true, acquisitionPrice: "600000000", exclusiveArea: "60", completionDate: "2024-02-01", isApartment: false }), { acquisitionDate: "2024-03-01" }, [r1]));
+add("12호 소형 60.01", jform(se({ smallNewHouseDeclared: true, acquisitionPrice: "600000000", exclusiveArea: "60.01", completionDate: "2024-02-01", isApartment: false }), { acquisitionDate: "2024-03-01" }, [r1]));
+add("11호 계약", jform({ transferDate: "2026-02-01", ...se({ saleDepositReceived: true, saleContractDate: "2025-10-01" }) }, { regionCode: "4117310100" }, [r1]));
+add("양도 2호 가목", jform(se({ longTermRental: rent() }), {}, [r1]));
+add("양도 2호 가목 아파트", jform(se({ longTermRental: rent({ isApartment: true }) }), {}, [r1]));
+add("양도 2호 3채", jform(se({ longTermRental: rent() }), {}, [r1, r2]));
+add("양도 3호", jform(se({ taxIncentiveRental: { isTaxIncentiveRental: true, rentalStartDate: "2000-01-01", rentalEndDate: "2010-01-01", isNationalSizeHousing: true, isApartment: false } }), { acquisitionDate: "1999-12-01" }, [r1]));
+// 상속
+const inh = { acquisitionCause: "inheritance", acquisitionDate: "2024-01-01", inheritanceStartDate: "2024-01-01", decedentAcquisitionDate: "2000-01-01" };
+add("상속 5년내", jform({}, inh, [r1]));
+add("상속 5년경과", jform({}, { ...inh, acquisitionDate: "2020-01-01", inheritanceStartDate: "2020-01-01" }, [r1]));
+for (const a of ["minor", "owner", "unknown"]) add(`공동상속 ${a}`, jform(se({ isCoInherited: true, coInheritedShareAnswer: a }), { ...inh, acquisitionDate: "2020-01-01", inheritanceStartDate: "2020-01-01" }, [r1]));
+// 다른 행
+const po = { regionCode: PO, region: "non_capital" };
+add("지방 3억", jform({}, {}, [row("a", { ...po, officialPrice: "300000000" })]));
+add("지방 3억+1", jform({}, {}, [row("a", { ...po, officialPrice: "300000001" })]));
+add("지방1억 정비", jform({}, {}, [r1, row("b", { ...po, officialPrice: "300000001", isRedevelopmentZone: true })]));
+add("임대행 가목", jform({}, {}, [row("a", rent())]));
+add("임대행 2 + 1", jform({}, {}, [row("a", rent()), r2]));
+add("상속행 5년내", jform({}, {}, [row("a", { isInherited: true, inheritedDate: "2024-01-01", acquisitionDate: "2024-01-01", decedentHouseholdSeparate: true })]));
+add("부득이행", jform({}, {}, [row("a", { ...po, regionCode: "2711010100", officialPrice: "500000000", isUnavoidableReason: true, unavoidableResidenceYears: "1", unavoidableReasonUnresolved: true, acquisitionOfficialPrice: "300000000" })]));
+add("소송행", jform({}, {}, [row("a", { isLitigationHousing: true, litigationPending: true })]));
+add("국가유산행", jform({}, {}, [row("a", { oneHouseCulturalHeritage: true })]));
+add("저당행", jform({}, {}, [row("a", { isMortgageExecution: true, acquisitionDate: "2024-06-01" })]));
+add("사원용행", jform({}, {}, [row("a", { isEmployeeHousing: true, freeProvisionYears: "10", employeeHousingInUse: true })]));
+add("어린이집행", jform({}, {}, [row("a", { isDayCareCenter: true, dayCareOperationYears: "5", dayCareInUse: true })]));
+add("오피스텔 행", jform({}, {}, [row("a", { isOfficetel: true })]));
+add("소형신축 행", jform({}, {}, [row("a", { acquisitionPrice: "600000000", exclusiveArea: "60", completionDate: "2024-02-01", acquisitionDate: "2024-03-01", isApartment: false })]));
+add("3호행", jform({}, {}, [row("a", { isTaxIncentiveRental: true, rentalStartDate: "2000-01-01", rentalEndDate: "2010-01-01", isNationalSizeHousing: true, acquisitionDate: "1999-12-01" })]));
+add("세컨드홈", jform({}, {}, [row("a", { regionCode: "4311125000", region: "non_capital", officialPrice: "400000000", isPopulationDeclineArea: true, populationAreaType: "decline", acquisitionOfficialPrice: "300000000", acquisitionDate: "2025-01-10", popDeclSoleAtAcquisition: "yes", popDeclAcquiredByGift: "no", popDeclPriorRight: "no" })]));
+// 합가
+const mer = { marriageDate: "2023-05-01", isFirstTransferredInMerge: true };
+add("혼인 1+1", jform(mer, {}, [row("a", { mergeOrigin: "counterpart_side", spouseHeldAtTransfer: "yes" })]));
+add("혼인 1+2", jform(mer, {}, [row("a", { mergeOrigin: "counterpart_side", spouseHeldAtTransfer: "yes" }), row("b", { mergeOrigin: "counterpart_side", spouseHeldAtTransfer: "yes", acquisitionDate: "2016-01-01" })]));
+add("혼인 2+1", jform(mer, {}, [row("a", { mergeOrigin: "seller_side" }), row("b", { mergeOrigin: "counterpart_side", spouseHeldAtTransfer: "unknown", acquisitionDate: "2016-01-01" })]));
+add("동거봉양 1+1", jform({ parentalCareMergeDate: "2020-05-01", parentalCareParentAge: "over_60", isFirstTransferredInMerge: true }, {}, [row("a", { mergeOrigin: "counterpart_side" })]));
+// 유예
+add("다목 2026-06", jform({ transferDate: "2026-07-01", gracePeriod: { contractDate: "2026-05-01", isLandPermitTarget: false, depositReceiptConfirmed: true } }, {}, [r1]));
+add("나목 2026-07", jform({ transferDate: "2026-07-01", gracePeriod: { contractDate: "2026-06-01", isLandPermitTarget: true, permitApplicationDate: "2026-05-01", permitGranted: true, depositReceiptConfirmed: true } }, {}, [r1]));
+add("나목 증빙없음", jform({ transferDate: "2026-07-01", gracePeriod: { contractDate: "2026-06-01", isLandPermitTarget: true, permitApplicationDate: "2026-05-01", permitGranted: true, depositReceiptConfirmed: false } }, {}, [r1]));
+// 위기취득
+add("위기 2010", jform({}, { acquisitionDate: "2010-06-01" }, [r1]));
+add("위기 2009-03-15", jform({}, { acquisitionDate: "2009-03-15" }, [r1]));
+add("위기 2009-03-16", jform({}, { acquisitionDate: "2009-03-16" }, [r1]));
+add("위기 2012-12-31", jform({}, { acquisitionDate: "2012-12-31" }, [r1]));
+// 완화
+for (const a of ["yes", "no", "unknown"]) {
+  add(`완화 2027 ${a}`, (() => { const f = jform({ transferDate: "2027-06-01" }, { surchargeReliefHouse: a }, [r1, r2]); return f; })());
+  add(`완화 2026 ${a} 신고yes`, jform({ transferDate: "2026-09-01", filedFrom2027: "yes" }, { surchargeReliefHouse: a }, [r1]));
+}
+add("완화 2026 yes 신고no", jform({ transferDate: "2026-09-01", filedFrom2027: "no" }, { surchargeReliefHouse: "yes" }, [r1]));
+add("일시적2주택 3년", jform({ transferDate: "2026-06-15" }, { residencePeriodMonthsAsset: "60" }, [row("a", { acquisitionDate: "2023-06-15" })]));
+add("일시적2주택 3년+1", jform({ transferDate: "2026-06-16" }, { residencePeriodMonthsAsset: "60" }, [row("a", { acquisitionDate: "2023-06-15" })]));
+
+it("grid", async () => {
+  const L: string[] = []; const W: string[] = [];
+  for (const [n, f, over] of cells) {
+    try {
+      const cf = calcForm(f, over);
+      const m = await menu(f), s = await single(cf), u = await multi(cf);
+      const x = f.transferDate >= "2022-01-01" ? await mixed(cf) : undefined;
+      const ks = [m, s, u, ...(x ? [x] : [])];
+      const ok = same(ks) && (m.tax === s.tax) && (s.tax === u.tax) && (m.add ?? 0) === (s.add ?? 0) && (s.add ?? 0) === (u.add ?? 0) && (!x || x.st !== 200 || (x.add ?? 0) === (s.add ?? 0));
+      const f1 = (a: J) => a ? `${key(a)} add=${a.add ?? 0} ltd=${a.ltd} ex=${a.ex} tax=${a.tax}${a.err ? " ERR " + a.err : ""}` : "-";
+      L.push(`${ok ? "OK " : "XX "} ${n}\n   M ${f1(m)}${m.ve.length ? " VE:" + m.ve.join("|") : ""}\n   S ${f1(s)}${s.is.length ? " IS:" + s.is.join("|") : ""}\n   U ${f1(u)}\n   X ${f1(x)}${x?.is.length ? " IS:" + x.is.join("|") : ""}`);
+      const uq = (a?: string[]) => [...new Set(a ?? [])];
+      const mw = uq(m.warn), sw = uq(s.warn), xw = uq(x?.warn);
+      W.push(`## ${n}\n M-only: ${mw.filter((w) => !sw.includes(w)).join(" ¶ ")}\n S: ${sw.join(" ¶ ")}\n S-notX: ${x?.st === 200 ? sw.filter((w) => !xw.includes(w)).join(" ¶ ") : "-"}\n X: ${xw.join(" ¶ ")}`);
+    } catch (e) { L.push(`EE  ${n} ${String(e).slice(0, 300)}`); }
+  }
+  out("grid", L.join("\n")); out("gridw", W.join("\n"));
+}, 100000);

@@ -389,9 +389,11 @@ export function buildMixedBurdenedGiftStep(bg: MixedBgPrepared): MixedUseStep {
 /** 다주택 중과 한시 배제 고지 — 주택 양도가 있고 유예가 실제로 적용된 결과에서만(1h-G1-11) */
 export function mixedBurdenedGiftSurchargeNotice(
   bg: MixedBgPrepared,
-  surcharge: { isSurchargeCase: boolean; isSuspended: boolean; effectiveHouseCount: number },
+  surcharge: { isSurchargeCase: boolean; isSuspended: boolean; effectiveHouseCount: number; countedRightCount?: number },
+  transferDate: Date,
+  suspensionBasis: "a" | "na" | "da" | undefined,
 ): string | undefined {
   return bg.debt.housingDebt > 0 && surcharge.isSurchargeCase && surcharge.isSuspended
-    ? burdenedGiftSurchargeSuspendedNotice(surcharge.effectiveHouseCount)
+    ? burdenedGiftSurchargeSuspendedNotice(surcharge, transferDate, suspensionBasis)
     : undefined;
 }

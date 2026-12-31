@@ -1,0 +1,34 @@
+3주택 토지만 본인 iss=[] single n=3 multi_house_3plus app=undefined sus=false cr=- bar=- xr=[] +0.3 ltd=0 tax=775935000 loc=77593500 ref=551435000
+3주택 토지만 본인·다른세대 iss=[] single n=3 undefined app=undefined sus=false cr=- bar=- xr=[] +undefined ltd=270000000 tax=322110000 loc=32211000
+C5-01 토지만 본인 iss=[] single n=3 multi_house_3plus app=undefined sus=false cr=- bar=- xr=[] +0.3 ltd=0 tax=775935000 loc=77593500 ref=551435000
+C5-01 토지만 본인·다른세대 iss=[] single n=3 undefined app=undefined sus=false cr=- bar=- xr=[] +undefined ltd=270000000 tax=322110000 loc=32211000
+C5-02 토지만 본인 iss=[] single n=3 undefined app=undefined sus=false cr=- bar=- xr=[only_one_remaining] +undefined ltd=270000000 tax=322110000 loc=32211000
+C5-02 토지만 본인·다른세대 iss=[] single n=3 undefined app=undefined sus=false cr=- bar=- xr=[only_one_remaining] +undefined ltd=270000000 tax=322110000 loc=32211000
+C5-03 토지만 본인 iss=[] single n=3 undefined app=undefined sus=false cr=- bar=- xr=[only_one_remaining] +undefined ltd=270000000 tax=322110000 loc=32211000
+C5-03 토지만 본인·다른세대 iss=[] single n=3 undefined app=undefined sus=false cr=- bar=- xr=[only_one_remaining] +undefined ltd=270000000 tax=322110000 loc=32211000
+C5-04 토지만 본인 iss=[] single n=3 undefined app=undefined sus=false cr=- bar=- xr=[only_one_remaining] +undefined ltd=270000000 tax=322110000 loc=32211000
+C5-04 토지만 본인·다른세대 iss=[] single n=3 undefined app=undefined sus=false cr=- bar=- xr=[only_one_remaining] +undefined ltd=270000000 tax=322110000 loc=32211000
+C5-05 토지만 본인 iss=[] single n=3 undefined app=undefined sus=false cr=- bar=- xr=[only_one_remaining] +undefined ltd=270000000 tax=322110000 loc=32211000
+C5-05 토지만 본인·다른세대 iss=[] single n=3 undefined app=undefined sus=false cr=- bar=- xr=[only_one_remaining] +undefined ltd=270000000 tax=322110000 loc=32211000
+정상 임대 토지만 본인 iss=[] single n=3 undefined app=undefined sus=false cr=- bar=- xr=[only_one_remaining] +undefined ltd=270000000 tax=322110000 loc=32211000
+정상 임대 토지만 본인·다른세대 iss=[] single n=3 undefined app=undefined sus=false cr=- bar=- xr=[only_one_remaining] +undefined ltd=270000000 tax=322110000 loc=32211000
+소수지분 권리1 토지만 본인 iss=[] single n=2 multi_house_2 app=undefined sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=663685000 loc=66368500 ref=495310000
+소수지분 권리1 토지만 본인·다른세대 iss=[] single n=2 undefined app=undefined sus=false cr=- bar=- xr=[] +undefined ltd=270000000 tax=322110000 loc=32211000
+소수지분 권리2 토지만 본인 iss=[] single n=3 multi_house_3plus app=undefined sus=false cr=- bar=- xr=[] +0.3 ltd=0 tax=287310000 loc=28731000 ref=197810000
+소수지분 권리2 토지만 본인·다른세대 iss=[] single n=3 undefined app=undefined sus=false cr=- bar=- xr=[] +undefined ltd=270000000 tax=322110000 loc=32211000
+없음 토지만 본인 iss=[] single n=undefined undefined app=undefined sus=false cr=- bar=- xr=[] +undefined ltd=108000000 tax=109860000 loc=10986000
+없음 토지만 본인·다른세대 iss=[] single n=undefined undefined app=undefined sus=false cr=- bar=- xr=[] +undefined ltd=270000000 tax=322110000 loc=32211000
+
+합가 미답 iss=[[0,["buildingOwnerHouseholdMerged:자산: 같은 세대인 건물(주택) 소유자와 처음부터 같은 세대였는지, 중간에 합쳤는지 선택하세요 (재산46014-610)."]],[1,[]],[2,[]],[3,[]],[4,[]],[5,[]]] ERR 400 {"error":{"code":"INVALID_INPUT","message":"입력값이 올바르지 않습니다","fieldErrors":{"buildingOwnerHouseholdMerged":["같은 세대인 건물(주택) 소유자와 처음부터 같은 세대였는지, 중간에 합쳤는지 선택해야 합니다 (재산46014-610)"]}}}
+
+겸용+appurtenant n=1 iss=[] agg tax=798589543 loc=79858954 :: mu-house-land[g543892120 l0 r0.62 +0.2 - sus-] mu-house-bld[g445002644 l0 r0.6 +0.2 - sus-] mu-comm-land[g395557906 l94933897 r0.4 +undefined - sus-] mu-comm-bld[g115547330 l27731359 r0.24 +undefined - sus-] asset-L[g300000000 l72000000 r0.38 +undefined - sus-]
+      W:주택부수토지를 첫 자산으로 입력한 구성에서 짝 주택을 정하지 못해(함께 양도하는 주택이 일반 주택 1건이고 그 주택의 건물 정착면적이 입력돼 있어야 합니다) 배율 이내·초과 구분과 1세대1주택 합산 판정(소득세법 §89①3호)을 하지 않았습니다 — 주택부수토지는 주택과 따로 일반 토지로 계산했습니다. 주택을 첫 자산으로 입력하면 이 판정을 합니다.
+      W:[주 자산 주택 부수토지] 일시적 2주택 비과세 특례(소득세법 시행령 §155①)를 적용하지 않았습니다 — 신규주택 취득일부터 3년 이내 종전주택 양도 미충족(신규주택 취득일 2016-03-01, 처분기한 2019-03-04, 양도(예정)일 2026-06-10) — 역상 말일 2019-03-01이 토요일·공휴일이라 기한이 2019-03-04까지 늘어났습니다(국세기본법 §4 → 민법 §161).
+      W:[주 자산 주택 건물] 일시적 2주택 비과세 특례(소득세법 시행령 §155①)를 적용하지 않았습니다 — 신규주택 취득일부터 3년 이내 종전주택 양도 미충족(신규주택 취득일 2016-03-01, 처분기한 2019-03-04, 양도(예정)일 2026-06-10) — 역상 말일 2019-03-01이 토요일·공휴일이라 기한이 2019-03-04까지 늘어났습니다(국세기본법 §4 → 민법 §161).
+겸용+appurtenant n=2 iss=[] agg tax=897229020 loc=89722902 :: mu-house-land[g543892120 l0 r0.72 +0.3 - sus-] mu-house-bld[g445002644 l0 r0.7 +0.3 - sus-] mu-comm-land[g395557906 l94933897 r0.4 +undefined - sus-] mu-comm-bld[g115547330 l27731359 r0.24 +undefined - sus-] asset-L[g300000000 l72000000 r0.38 +undefined - sus-]
+      W:주택부수토지를 첫 자산으로 입력한 구성에서 짝 주택을 정하지 못해(함께 양도하는 주택이 일반 주택 1건이고 그 주택의 건물 정착면적이 입력돼 있어야 합니다) 배율 이내·초과 구분과 1세대1주택 합산 판정(소득세법 §89①3호)을 하지 않았습니다 — 주택부수토지는 주택과 따로 일반 토지로 계산했습니다. 주택을 첫 자산으로 입력하면 이 판정을 합니다.
+겸용+standalone n=1 iss=[] agg tax=798589543 loc=79858954 :: mu-house-land[g543892120 l0 r0.62 +0.2 - sus-] mu-house-bld[g445002644 l0 r0.6 +0.2 - sus-] mu-comm-land[g395557906 l94933897 r0.4 +undefined - sus-] mu-comm-bld[g115547330 l27731359 r0.24 +undefined - sus-] asset-L[g300000000 l72000000 r0.38 +undefined - sus-]
+      W:[주 자산 주택 부수토지] 일시적 2주택 비과세 특례(소득세법 시행령 §155①)를 적용하지 않았습니다 — 신규주택 취득일부터 3년 이내 종전주택 양도 미충족(신규주택 취득일 2016-03-01, 처분기한 2019-03-04, 양도(예정)일 2026-06-10) — 역상 말일 2019-03-01이 토요일·공휴일이라 기한이 2019-03-04까지 늘어났습니다(국세기본법 §4 → 민법 §161).
+      W:[주 자산 주택 건물] 일시적 2주택 비과세 특례(소득세법 시행령 §155①)를 적용하지 않았습니다 — 신규주택 취득일부터 3년 이내 종전주택 양도 미충족(신규주택 취득일 2016-03-01, 처분기한 2019-03-04, 양도(예정)일 2026-06-10) — 역상 말일 2019-03-01이 토요일·공휴일이라 기한이 2019-03-04까지 늘어났습니다(국세기본법 §4 → 민법 §161).
+겸용+standalone n=2 iss=[] agg tax=897229020 loc=89722902 :: mu-house-land[g543892120 l0 r0.72 +0.3 - sus-] mu-house-bld[g445002644 l0 r0.7 +0.3 - sus-] mu-comm-land[g395557906 l94933897 r0.4 +undefined - sus-] mu-comm-bld[g115547330 l27731359 r0.24 +undefined - sus-] asset-L[g300000000 l72000000 r0.38 +undefined - sus-]
+      W:

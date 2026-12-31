@@ -1,0 +1,21 @@
+131 2025-03-10 3억 → 2026-09-18 10억(중과 승) | reg=true n=3 undefined app=undefined xr=[] rateX=undefined +0.3 rate=0.72 ltd=0 sus=false/undefined 과표=697500000 산출=466260000 합계=512886000
+   step=과세표준 697,500,000 × 세율 72% (+중과 30%) - 누진공제 35,940,000 (보유기간 2년 미만 특례세율 적용) | legal=소득세법 §104 ⑦ | rateClause=104-7-3 | stClause=undefined | note=보유기간 2년 미만 특례세율 적용
+   ids=[] xr=[]
+131 2027-06-01 양도(중과 승) | reg=true n=3 undefined app=undefined xr=[] rateX=undefined +0.3 rate=0.72 ltd=0 sus=false/undefined 과표=697500000 산출=466260000 합계=512886000
+   step=과세표준 697,500,000 × 세율 72% (+중과 30%) - 누진공제 35,940,000 (보유기간 2년 미만 특례세율 적용) | legal=소득세법 §104 ⑦ | rateClause=104-7-3 | stClause=undefined | note=보유기간 2년 미만 특례세율 적용
+   ids=[] xr=[]
+134 2025-03-10 9억 → 2026-09-18 10억(단기 승) | reg=true n=3 undefined app=undefined xr=[] rateX=undefined +undefined rate=0.6 ltd=0 sus=false/undefined 과표=97500000 산출=58500000 합계=64350000
+   step=과세표준 97,500,000 × 세율 60% (보유기간 2년 미만 특례세율 적용) | legal=소득세법 §104 ① | rateClause=104-1-2 | stClause=104-7-3 | note=보유기간 2년 미만 특례세율 적용
+   ids=[] xr=[]
+134 대조 1주택 단기 | reg=undefined n=undefined undefined app=undefined xr=[] rateX=undefined +undefined rate=0.6 ltd=0 sus=false/undefined 과표=97500000 산출=58500000 합계=64350000
+   step=과세표준 97,500,000 × 세율 60% (보유기간 2년 미만 특례세율 적용) | legal=소득세법 §104 ① | rateClause=104-1-2 | stClause=undefined | note=보유기간 2년 미만 특례세율 적용
+   ids=[] xr=[]
+134 대조 유예 창(2026-05-01 양도 · 보유 2년 미만) | reg=true n=3 undefined app=undefined xr=[] rateX=undefined +undefined rate=0.6 ltd=0 sus=false/undefined 과표=97500000 산출=58500000 합계=64350000
+   step=과세표준 97,500,000 × 세율 60% (보유기간 2년 미만 특례세율 적용) | legal=소득세법 §104 ① | rateClause=104-1-2 | stClause=104-7-3 | note=보유기간 2년 미만 특례세율 적용
+   ids=[] xr=[]
+135 2014-01-01 → 2026-09-18 | reg=true n=3 undefined app=undefined xr=[] rateX=undefined +0.3 rate=0.7 ltd=0 sus=false/undefined 과표=497500000 산출=322310000 합계=354541000
+   step=과세표준 497,500,000 × 세율 70% (+중과 30%) - 누진공제 25,940,000 | legal=소득세법 §104 ⑦ | rateClause=104-7-3 | stClause=undefined | note=undefined
+   ids=[] xr=[]
+132 나대지 | reg=undefined n=undefined undefined app=undefined xr=[] rateX=undefined +0.1 rate=0.5 ltd=120000000 sus=false/undefined 과표=377500000 산출=162810000 합계=179091000
+   step=과세표준 377,500,000 × 세율 50% (+중과 10%) - 누진공제 25,940,000 | legal=소득세법 §104 ⑦ | rateClause=104-1-8 | stClause=undefined | note=undefined
+   ids=[] xr=[]

@@ -91,7 +91,7 @@ async function statement(over: Partial<AssetForm> = {}, form: Record<string, unk
 
 /** 「양도가액 T × 취득시 기준시가 A / 양도시 기준시가 B」의 세 수. */
 function fractionOf(text: string): [number, number, number] {
-  const m = text.match(/양도가액 ([\d,]+) × 취득시 기준시가 ([\d,]+) 양도시 기준시가 ([\d,]+)/);
+  const m = text.match(/양도가액 ([\d,]+) × 취득시 기준시가 ([\d,]+) 양도시 기준시가(?:\([^)]*\))? ([\d,]+)/);
   expect(m, text).not.toBeNull();
   return m!.slice(1, 4).map((v) => Number(v.replace(/,/g, ""))) as [number, number, number];
 }
@@ -164,6 +164,7 @@ describe("상가 환산 단건 — 상세명세서 산출근거", () => {
     expect(r.expropriationValuationDetail).toBeDefined();
     expect(fractionOf(acq.text)[2]).toBe(r.commercialBuildingValuationDetail!.unitPriceTotalAtTransfer);
     expect(fractionOf(acq.text)[2]).toBeLessThan(347_600_000);
+    expect(acq.text).toContain("양도시 기준시가(소득세법 시행령 §164⑨ 1호 적용) "); // V-17 Q-2 a — 낮아진 분모에 조문을 붙인다
     expectFractionMakes(acq.text, acq.value);
   }, 60_000);
 

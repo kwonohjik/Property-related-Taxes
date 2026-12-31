@@ -1,0 +1,22 @@
+import { it } from "vitest";
+import { appendFileSync } from "node:fs";
+import { isLongTermRentalHousingExempt } from "@/lib/tax-engine/multi-house-surcharge-count";
+import { rentalCancellationStatus } from "@/lib/tax-engine/rental-cancellation-deeming";
+const OUT = process.env.PLANC_OUT ?? "/dev/null";
+const log = (s: string) => appendFileSync(OUT, s + "\n");
+const D = (s: string) => new Date(s);
+/* eslint-disable @typescript-eslint/no-explicit-any */
+it("SR-16 반사실 — 나목 자동말소 행의 유형만 가목으로", () => {
+  const T = D("2026-12-01");
+  // 명부 나목 행이 ④로 싣는 칸만(취득 당시 공시가격 · 국민주택 · 2호) — 가목 전용 칸(임대개시 당시 공시가격 · 5%)은 없다
+  const b: any = { id: "h1", acquisitionDate: D("2003-03-01"), officialPrice: 900_000_000, region: "capital", regionCriteria: "REGION", isInherited: false, isOfficetel: false, isUnsoldHousing: false,
+    isLongTermRental: true, isRegisteredRental: true, rentalType: "B", businessRegistrationDate: D("2003-01-01"), rentalRegistrationDate: D("2003-01-01"), rentalRegisteredDate: D("2003-01-01"), rentalStartDate: D("2003-01-01"),
+    acquisitionOfficialPrice: 200_000_000, isNationalSizeHousing: true, hasMinimum2Units: true, rentalCancelledDate: D("2020-08-18"), rentalCancellationReason: "auto" };
+  log(`나목 그대로: status=${rentalCancellationStatus(b, T)} exempt=${isLongTermRentalHousingExempt(b, T)}`);
+  const a = { ...b, rentalType: "A" };
+  log(`유형만 가목: status=${rentalCancellationStatus(a, T)} exempt=${isLongTermRentalHousingExempt(a, T)}`);
+  const a2 = { ...a, rentIncreaseUnder5Pct: true, rentalStartOfficialPrice: 500_000_000 };
+  log(`가목 + 5% 충족 + 임대개시 5억: exempt=${isLongTermRentalHousingExempt(a2, T)}`);
+  const noCancel = { ...b, rentalCancelledDate: undefined, rentalCancellationReason: undefined };
+  log(`나목 · 말소 없음(말소 전까지 등록으로 볼 때): exempt=${isLongTermRentalHousingExempt(noCancel, T)}`);
+});

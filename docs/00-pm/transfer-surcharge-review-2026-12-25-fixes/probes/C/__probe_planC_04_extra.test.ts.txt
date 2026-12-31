@@ -1,0 +1,55 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => { const a = await o<typeof import("@/lib/db/tax-rates")>(); return { ...a, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => a.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<object>()), checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { form, run, obs, gen, rental, log, det, menuForm, menu, mb, type J } from "./__probe_planC_lib";
+const own: J = { residencePeriodMonthsAsset: "60" };
+const noRes: J = { acquisitionDate: "2018-01-10", residencePeriodMonthsAsset: "0", residenceInputMode: "direct" };
+const mar = (d: string): J => ({ marriageDate: d, marriageNewAcquisition: "no", isFirstTransferredInMerge: true });
+const care = (d: string): J => ({ parentalCareMergeDate: d, parentalCareParentAge: "over_60", isFirstTransferredInMerge: true });
+const Z = (o: J = {}) => gen("sp", { acquisitionDate: "2010-03-02", mergeOrigin: "counterpart_side", spouseHeldAtTransfer: "yes", ...o });
+const W = (o: J = {}) => gen("w", { isInherited: true, inheritedDate: "2012-01-02", acquisitionDate: "2012-01-02", decedentHouseholdSeparate: true, decedentHousehold: "separate", isSelectedInheritedHouse: true, mergeOrigin: "seller_side", spouseHeldAtTransfer: "no", ...o });
+const P = gen("pa", { acquisitionDate: "2008-03-02", mergeOrigin: "counterpart_side", spouseHeldAtTransfer: "no" });
+const CHUNCHEON = "5111010100";
+const Y = (d: string, o: J = {}) => gen("y", { acquisitionDate: d, mergeOrigin: "seller_side", spouseHeldAtTransfer: "no", region: "non_capital", regionCode: CHUNCHEON, officialPrice: "500000000", transferOfficialPrice: "500000000", ...o });
+const go = async (l: string, td: string, hs: J[], top: J = {}, asset: J = own, w = 170) => { const o = await run(form(td, hs, top, asset)); obs(l + "@" + td, o, undefined, w); log("    차감 " + JSON.stringify(det(o.r).marriageSubtractionStatus ?? "-").slice(0, 160)); return o; };
+it("61", async () => {
+  log("== 61-4' §154① 미충족(조정 2018 취득 · 거주 0) × 차감");
+  await go("X미충족+W+혼인2023-06+Z 예", "2026-07-20", [W(), Z()], mar("2023-06-01"), noRes);
+  await go("X미충족+W+혼인2023-06+Z 아니오", "2026-07-20", [W(), Z({ spouseHeldAtTransfer: "no" })], mar("2023-06-01"), noRes);
+  await go("X미충족+W", "2026-07-20", [W()], {}, noRes);
+  await go("X미충족+부모(동거봉양2022)+혼인2024+Z 예", "2026-07-20", [P, Z({ mergeOrigin: "second_merge_side" })], { ...care("2022-03-02"), ...mar("2024-03-02") }, noRes);
+  await go("X미충족+부모+혼인+Z 아니오", "2026-07-20", [P, Z({ mergeOrigin: "second_merge_side", spouseHeldAtTransfer: "no" })], { ...care("2022-03-02"), ...mar("2024-03-02") }, noRes);
+  log("== 61-8' §155①⑤ 중첩(신규 비조정 춘천 5억) 2021.2.17.~2022.5.9.");
+  for (const td of ["2021-05-31", "2022-05-09"]) {
+    await go("X+Y(2020-12)+혼인2021-01+Z 예", td, [Y("2020-12-02"), Z()], mar("2021-01-05"));
+    await go("X+Y+혼인+Z 아니오", td, [Y("2020-12-02"), Z({ spouseHeldAtTransfer: "no" })], mar("2021-01-05"));
+    await go("대조 X+Y", td, [Y("2020-12-02")]);
+    await go("대조 X+혼인+Z 예(1+1)", td, [Z()], mar("2021-01-05"));
+  }
+}, 60000);
+it("77", async () => {
+  log("== 60 혼합·겸용·메뉴");
+  const base: J = { acquisitionDate: "2014-05-10", fixedAcquisitionPrice: "400000000", actualSalePrice: "900000000", transferCause: "public_expropriation", surchargeReliefHouse: "no" };
+  const pe = (c: string) => ({ type: "public_expropriation", expropriationCash: c, expropriationBond: "0", expropriationBondHoldingYears: "none", expropriationApprovalDate: "2025-01-02" });
+  const rl = { type: "replacement_land_comp", rlCashComp: "500000000", rlLandComp: "400000000" };
+  const hs = () => [gen("b", { acquisitionDate: "2016-05-10" }), gen("c", { acquisitionDate: "2012-01-10" })];
+  for (const dec of [false, true]) {
+    const d = dec ? { sellingHouseExclusion: { isTaxSpecialExemption: true } } : {};
+    for (const [l, red] of [["§77만", [pe("900000000")]], ["§77 5억+대토 4억", [pe("500000000"), rl]], ["대토만", [rl]]] as [string, J[]][]) {
+      const f = form("2026-06-10", hs(), { contractTotalPrice: "900000000", ...d }, { ...base, expropriationNoticeDate: "2025-01-02", reductions: red });
+      const o = await run(f); obs(`${l} 선언=${dec}`, o); log(`    총 ${o.r.totalTax} 감면 ${o.r.reductionAmount} appl=${JSON.stringify(o.body.reductions ?? "-").slice(0, 260)}`);
+    }
+  }
+  const mf = menuForm("2026-06-10", hs(), {}, { ...base, expropriationNoticeDate: "2025-01-02", reductions: [pe("900000000")] });
+  try { const m = await menu(mf); log("메뉴 §77 body.reductions=" + JSON.stringify(m.body.reductions ?? null) + " " + mb(m, 200)); const mm = await menu({ ...mf, sellingHouseExclusion: { isTaxSpecialExemption: true } }); log("메뉴 §77 + 5호 선언 " + mb(mm, 200)); } catch (e) { log("메뉴 throw " + String(e).slice(0, 200)); }
+}, 60000);
+it("68", async () => {
+  log("== 68 918 칩 (청주 상당 4311110100 · 강남)");
+  const CJ = "4311110100";
+  const c = (l: string, o: J) => go(l, "2026-12-01", [rental("b", o.rentalType ?? "E", o.start, { acquisitionDate: o.acq, regionCode: o.code, region: o.code === CJ ? "non_capital" : "capital", rentalStartOfficialPrice: "200000000", ...o.over })], {}, {}, 200);
+  await c("마 강남 2019-05 취득 칩 끔", { acq: "2019-05-02", start: "2019-06-01", code: "1168010600", over: {} });
+  await c("마 강남 2019-05 취득 칩 켬", { acq: "2019-05-02", start: "2019-06-01", code: "1168010600", over: { isExcluded918Rule: true } });
+  await c("마 청주 2019-05 취득(미지정) 칩 켬", { acq: "2019-05-02", start: "2019-06-01", code: CJ, over: { isExcluded918Rule: true } });
+  await c("마 강남 2018-05 취득 칩 켬", { acq: "2018-05-02", start: "2018-06-01", code: "1168010600", over: { isExcluded918Rule: true } });
+  await c("아 강남 2025-07 취득 칩 끔", { rentalType: "H", acq: "2025-06-20", start: "2025-07-01", code: "1168010600", over: { rentalType: "H" } });
+}, 60000);

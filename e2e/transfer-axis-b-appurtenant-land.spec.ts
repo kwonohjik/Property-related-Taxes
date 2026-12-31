@@ -6,6 +6,7 @@
  * 둘째 카드는 화면이 만드는 그대로(`makeDefaultAsset(2)` — 저장 자산 종류 기본값 `housing`)에 취득 3칸·지분율만 넣어 시드한다.
  * 종전에는 ⑧이 «주택을 첫 자산으로 입력하세요»라며 계산을 막았고, 교환 버튼은 축 B에서 숨겨져 따를 방법이 없었다.
  * 지분 합계 총세액이 같은 토지 100% 단건과 같은지 함께 본다(세율은 서버 그대로 — 값을 박지 않고 두 계산을 대조한다).
+ * SR1225-29 — 주택도 건물도 없는 묶음의 「부수토지」는 ⑧이 막으므로 토지 성격을 「독립 나대지」로 둔다(이 spec의 목적 · 세액은 그대로 — 부수토지 단독은 일반 토지로 계산됐다).
  *
  * 실행: E2E_PORT=<worktree 포트> npx playwright test e2e/transfer-axis-b-appurtenant-land.spec.ts
  */
@@ -14,7 +15,7 @@ import { makeDefaultAsset } from "../lib/stores/calc-wizard-asset-factory";
 
 const LAND = {
   assetKind: "land",
-  landNature: "appurtenant",
+  landNature: "standalone",
   acquisitionCause: "purchase",
   acquisitionDate: "2014-01-02",
   fixedAcquisitionPrice: "150000000",

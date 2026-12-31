@@ -1,0 +1,21 @@
+// @vitest-environment jsdom
+import { afterEach, it, vi } from "vitest";
+import { cleanup, render } from "@testing-library/react";
+vi.mock("@/lib/db/tax-rates", async (o) => { const a = await o<typeof import("@/lib/db/tax-rates")>(); return { ...a, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => a.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<typeof import("@/lib/api/rate-limit")>()), shouldBypassRateLimit: () => true }));
+import { DesignatedDistrictQuestion } from "@/components/calc/transfer/DesignatedDistrictQuestion";
+import { regulatedAddressAssumptions } from "@/lib/calc/effective-regulated-at-acquisition";
+import { designatedDistrictsForCode } from "@/lib/tax-engine/data/regulated-areas";
+import { calcForm, runCalc, calcIssues, cs, other, logger } from "./__probe_v-X2S4-반박_lib2";
+afterEach(cleanup);
+const log = logger("o7");
+const P: [string, string][] = [["덕양구 지축동", "4128110900"], ["덕양구 삼송동", "4128111100"], ["덕양구 동산동", "4128111200"], ["일산동구 장항동", "4128510400"], ["일산서구 대화동", "4128710400"]];
+it("질문", () => { for (const [n, c] of P) { const { container } = render(<DesignatedDistrictQuestion regionCode={c} value={undefined} onChange={vi.fn()} idSuffix="x" />); log(`[질문 ${n}] districts=${JSON.stringify(designatedDistrictsForCode(c))} :: ${container.textContent}`); cleanup(); } });
+it("세액", async () => {
+  for (const [n, c] of P.slice(0, 2)) for (const td of ["2020-04-10", "2020-07-10"]) for (const inD of [undefined, true, false]) {
+    const f = calcForm({ td, houses: [other("o1", { acquisitionDate: "2012-01-16", regionCode: "1171010100" })], price: "690000000", form: { isRegulatedArea: false, isRegulatedAreaTouched: false },
+      asset: { acquisitionDate: "2015-09-01", fixedAcquisitionPrice: "380000000", standardPriceAtTransfer: "450000000", regionCode: c, regionInDesignatedDistrict: inD, addressJibun: `경기도 고양시 ${n} 800` } });
+    const x = await runCalc(f);
+    log(`[${n} 양도 ${td} 지구=${inD ?? "미선택"}] ⑧=${JSON.stringify(calcIssues(f))} body.isReg=${x.body?.isRegulatedArea} inD=${x.body?.regionInDesignatedDistrict} ${cs(x).slice(0, 700)} 화면판정=${JSON.stringify(regulatedAddressAssumptions(f).map((r: { which: string; isRegulated: boolean; confidence: string; basis: string }) => [r.which, r.isRegulated, r.confidence, r.basis]))}`);
+  }
+}, 60000);

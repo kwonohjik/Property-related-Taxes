@@ -1,0 +1,42 @@
+import { calcInheritanceTax } from "@/lib/tax-engine/inheritance-tax";
+import type { InheritanceTaxInput, Heir, EstateItem, PriorGift, ShareholderInfo } from "@/lib/tax-engine/types/inheritance-gift.types";
+export const SH4: ShareholderInfo[] = [
+  { id: "a", relation: "heir", heirRef: "gap", name: "갑", shareRatio: 0.2 },
+  { id: "b", relation: "heir_spouse", name: "갑처", shareRatio: 0.2 },
+  { id: "c", relation: "lineal_descendant_of_heir", name: "을", shareRatio: 0.2 },
+  { id: "d", relation: "spouse_of_lineal_descendant", name: "을처", shareRatio: 0.2 },
+];
+export const GAP: Heir = { id: "gap", relation: "child", name: "갑", birthDate: "1970-01-01" };
+export const corp = (id: string, sh: ShareholderInfo[] = SH4, isForProfit = true): Heir => ({ id, relation: "corporate", name: `법인${id}`, isForProfit, shareholders: sh });
+export const land = (id: string, value: number, allocs?: { heirId: string; amount: number }[]): EstateItem =>
+  ({ id, category: "real_estate_land", name: `토지${id}`, marketValue: value, ...(allocs ? { heirAllocations: allocs } : {}) }) as EstateItem;
+export const cgift = (doneeId: string, giftDate: string, amt: number, tax: number, over: Partial<PriorGift> = {}): PriorGift => ({
+  giftDate, giftAmount: amt, giftTaxBase: amt, giftTaxPaid: 0, isHeir: false, beneficiaryType: "corporate", corporateGiftComputedTax: tax, doneeId, ...over,
+});
+export function input(death: string, heirs: Heir[], items: EstateItem[], gifts: PriorGift[] = [], over: Partial<InheritanceTaxInput> = {}): InheritanceTaxInput {
+  return {
+    decedentType: "resident", deathDate: death, estateItems: items, funeralExpense: 0, funeralIncludesBongan: false, debts: 0,
+    preGiftsWithin10Years: gifts, heirs, deductionInput: { heirs, deathDate: death }, creditInput: { isFiledOnTime: true, priorGifts: gifts }, ...over,
+  } as InheritanceTaxInput;
+}
+export const run = (i: InheritanceTaxInput) => calcInheritanceTax(i);
+export type R = ReturnType<typeof run>;
+export const won = (n?: number | null) => (n == null ? "undefined" : n.toLocaleString("ko-KR"));
+export function dump(tag: string, r: R) {
+  const a = r.heirAllocationResult;
+  console.log(`\n### ${tag}`);
+  console.log(`과세가액 ${won(r.taxableEstateValue)} 공제 ${won(r.totalDeduction)} 과표 ${won(r.taxBase)} 산출 ${won(r.computedTax)} 할증 ${won(r.generationSkipSurcharge)} 결정 ${won(r.finalTax)}`);
+  console.log(`corpEx amount ${won(r.corporateExemption?.amount)} prior ${won(r.corporateExemption?.priorGiftCreditAmount)} by ${JSON.stringify(r.corporateExemption?.priorGiftCreditByCorporate)}`);
+  for (const d of r.corporateExemption?.perCorporateBreakdown ?? []) console.log(`  부표5 ${d.corporateId} ④${won(d.inheritedAmount)} ⑤${won(d.exemptionAmount)} ⑥${won(d.tenPercentBaseline)} ⑪ ${d.shareholderPayments.map((p) => `${p.shareholderId}:${won(p.paymentAmount)}`).join(" ")}`);
+  const c = r.creditDetail;
+  console.log(`credit §28 ${won(c.giftTaxCredit)} 특례 ${won(c.specialTreatmentCredit)} §29 ${won(c.foreignTaxCredit)} §30 ${won(c.shortTermReinheritCredit)} §69 ${won(c.filingCredit)} base ${won(c.filingCreditBase)} rate ${c.filingCreditRate} total ${won(c.totalCredit)}`);
+  if (a) {
+    console.log(`배부대상 ${won(a.distributableTax)} 간접분자 ${won(a.indirectNumerator)} 분모 ${won(a.indirectDistributionBase)} ⑪분모 ${won(a.computedTaxShareDenominator)}`);
+    for (const [id, p] of Object.entries(a.perHeir)) console.log(`  ${id} payer=${p.isTaxPayer} ④본래 ${won(p.directEstateAmount)} 증여 ${won(p.priorGiftAmount)} ⑥직접 ${won(p.directTaxBaseShare)} 간접 ${won(p.indirectTaxBaseShare)} ⑪ ${won(p.computedTaxShare)} 할증 ${won(p.generationSkipSurcharge)} ⑫b ${won(p.priorGiftCreditLimit)} ⑫c ${won(p.priorGiftCredit)} 기타 ${won(p.otherCreditShare)} ⑬ ${won(p.preFilingCreditTax)} ⑭ ${won(p.filingCredit)} ⑮ ${won(p.finalTax)} 유증면제 ${won(p.corporateBequestExemption)}`);
+    const payers = Object.values(a.perHeir).filter((p) => p.isTaxPayer !== false);
+    const s15 = payers.reduce((s, p) => s + p.finalTax, 0), s14 = payers.reduce((s, p) => s + p.filingCredit, 0);
+    console.log(`Σ⑮ ${won(s15)} (Δ ${won(s15 - r.finalTax)}) Σ⑭ ${won(s14)} (Δ ${won(s14 - c.filingCredit)}) capped ${won(a.corporateBequestOverflowCapped)}`);
+  }
+  console.log(`가산세 ${won(r.underreportPenalty)}`);
+  for (const w of r.warnings ?? []) console.log("  ⚠ " + w);
+}

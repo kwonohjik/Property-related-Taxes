@@ -7,11 +7,15 @@
  * 화면 컴포넌트와 PDF 섹션이 동일하게 소비. 엔진 echo만 조립, 자체 산식 0.
  */
 
+import { computeLegalShares } from "@/lib/tax-engine/inheritance-legal-share";
 import type {
   Heir,
   InheritanceTaxResult,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
-import { isRealHeir } from "@/lib/tax-engine/inheritance-legal-share";
+import { isForProfitCorporate } from "@/lib/tax-engine/inheritance-gift-common";
+import { INH } from "@/lib/tax-engine/legal-codes";
+import { corporateExemptionArticleLabel } from "@/lib/tax-engine/inheritance-corporate-shareholder-era";
+import { corporateShareholderEra } from "@/lib/tax-engine/inheritance-corporate-shareholder-era";
 import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
 import { buildFinalRows } from "@/lib/calc/heir-allocation-summary-final-rows";
 import { buildValueRows } from "@/lib/calc/heir-allocation-summary-value-rows";
@@ -58,15 +62,27 @@ export interface SummaryTableData {
   otherCreditAllocatedTotal: number;
   /** 안분 몫이 ⑬을 넘거나 ⑬이 이미 0 이하라 나머지 납세의무자에게 다시 안분한 금액 합. 없으면 0 */
   otherCreditRedistributed: number;
+  /** 비율대로 나누고 남아 과세표준상당액이 0원인 납세의무자의 ⑬(세대생략 할증)에서 뺀 금액 합. 없으면 0 */
+  otherCreditZeroShare: number;
   /** 특례 ⑫c가 수증 상속인 세액(⑪ + 할증)을 넘어 다른 납세의무자에게 배부한 금액 합(조특법 §30의5⑩·§30의6⑤). 없으면 0 */
   priorGiftOverflowTotal: number;
-  /** 특례 증여세 중 남은 상속세보다 많아 공제하지 않는 금액(조특법 §30의5 「환급하지 아니한다」). 없거나 옛 이력은 0 */
+  /** 위 금액 중 수증자를 고르지 않아 표에 없는 특례 증여세 공제. 없으면 0 */
+  unlistedSpecialCredit: number;
+  /** ⑪ 합계가 배부할 산출세액보다 커서 ⑮ 합계를 결정세액에 맞추려고 ⑬에서 뺀 금액 합. 없으면 0 */
+  overDistributedTotal: number;
+  /** 특례 증여세 중 남은 상속세보다 많아 공제하지 않는 금액(조특법 §30의5 「환급하지 아니한다」 · 요약 계산 echo). 없거나 옛 이력은 0 */
   specialCreditNonRefundable: number;
   /**
-   * 위 금액의 기준인 「남은 상속세」에 세대생략 할증이 들어가거나 일반 증여세액공제(§28)를 먼저 뺐는지 —
-   * 법문 「상속세 산출세액보다 많은 경우 그 차액」과 계산 기준이 달라지는 경우(고지에 확인 필요를 붙인다)
+   * 위 금액 중 상속인별 표에서는 특례 증여세 공제(⑫c·초과분 재배부)로 빠져 있는 금액 — 간접배부가 음수인 상속인이 있어 다른 상속인의
+   * ⑪이 산출세액보다 커질 때 생긴다. 이만큼 ⑬ 합계가 요약보다 적다. 없으면 0
    */
-  specialCreditBasisAdjusted: boolean;
+  specialCreditNonRefundableInRows: number;
+  /**
+   * 위 금액의 기준이 법문 「상속세 산출세액보다 많은 경우 그 차액」과 달라지는 경우의 설명 — 고지에 확인 필요를 붙인다. 같으면 null.
+   */
+  specialCreditBasis: string | null;
+  /** 비환급이 있는데 세대생략 할증은 결정세액에 남는 결과 — 고지에 할증에서 빼지 않는다고 적는다(옛 이력은 할증까지 뺐다) */
+  specialCreditKeepsSurcharge: boolean;
   /** 상속개시일(YYYY-MM-DD) — 고지의 조특법 항 번호 연혁 선택용 */
   deathDate: string;
   /** §29·§30 안분 echo(otherCreditTotal)가 있는 새 결과인지 — 옛 이력은 false(종전 고지 유지) */
@@ -76,6 +92,12 @@ export interface SummaryTableData {
    * 간접배부·⑪이 음수가 된다. 해당 없으면 null. 배분 계산은 바꾸지 않고 고지만 낸다(음수 처리 규정 없음, 확인 필요).
    */
   negativeIndirectNumerator: number | null;
+  /** 위 음수를 특례 증여가 없어 0 처리한 사람과 넘는 금액(표 열 순서 · echo clampedTaxBaseShareByHeir). 없으면 빈 배열 */
+  clampedTaxBaseShares: { label: string; amount: number }[];
+  /** 특례 증여와 일반 증여가 섞여 가목 음수를 문언대로 계산했는지 */
+  negativeIndirectMixedSpecial: boolean;
+  /** 0 처리를 하면 결정세액이 늘어나 문언 계산을 그대로 했는지(echo negativeShareKeptLiteral) */
+  negativeShareKeptLiteral: boolean;
   /** 상증령 §3①1호 나목 ≤ 0 · 가목 ≠ 0일 때 나목 값(간접배부 분모 없음 — 고지만, 2026-12-09 결정 · 나목 > 0 고지와 분리). 아니면 null */
   nonPositiveIndirectBase: number | null;
   /**
@@ -85,17 +107,30 @@ export interface SummaryTableData {
   unallocatableComputedTax: number | null;
   /** 상증법 §69①1호 — 상속인별 ⑭ 기준에서 뺀 §74 징수유예 몫 합. 없으면 0 */
   culturalDeferralTotal: number;
+  /** 과소신고 — ⑭ 「신고분 비율」 = 신고분 기준 ÷ 결정 전체 기준 (고지용). 비율이 1이거나 과소신고가 아니거나 옛 이력이면 null */
+  filingCreditReportedPortion: { base: number; total: number } | null;
   /** 징수유예 몫 중 수령 상속인 ⑬을 넘거나 비납세자가 받아 다른 납세의무자에게 다시 배부한 금액. 없으면 0 */
   culturalDeferralRedistributed: number;
   /** 납세의무자 ⑬을 모두 써도 배부하지 못한 징수유예 몫. 없으면 0 */
   culturalDeferralUnallocated: number;
   /** 공과금·채무 합산 입력을 법정상속분으로 배분한 총액(㉡ 「공과금·채무 합산 입력」 행). 없으면(옛 이력 포함) 0 */
   aggregateDebtTotal: number;
+  /** 법정상속인이 없어 받은 재산의 비율로 나눈 채무·공과금·장례비 합. 없으면 0 */
+  debtsByReceivedTotal: number;
   /**
    * 상속세 과세표준 0원이라 ⑥ 상속인별 칸을 0으로 둔 가산 증여재산 과세표준 합(엔진 echo priorGiftTaxBase + 수증자 미선택
    * 비상속인 증여) — 고지용. 과세표준이 양수이거나 그런 증여가 없으면 null
    */
   zeroTaxBaseGiftTaxBase: number | null;
+  /**
+   * 채무 등 분담이 받은 재산(사전증여 제외)을 넘어 상증령 §3①1호 다목을 0으로 본 사람과 넘는 금액(엔진 echo
+   * negativeNetShareByHeir, 표 열 순서) — 고지용. 없거나 옛 이력이면 빈 배열
+   */
+  negativeNetShares: { label: string; amount: number }[];
+  /** 위 넘는 금액을 나머지 사람에게 나눠 간접배부했는지 — 가목이 0원이면(과세표준 0원 등) 나눌 금액이 없어 false */
+  negativeNetShareDistributed: boolean;
+  /** 나눠 받은 사람 중 영리법인이 있는지 — 유증 몫(다목)이 양수인 영리법인. 넘는 쪽이거나 사전증여만 받은 영리법인은 아니다 */
+  negativeNetShareToCorporate: boolean;
 }
 
 /**
@@ -117,19 +152,6 @@ export function sortHeirs(heirs: Heir[]): Heir[] {
     (a, b) =>
       (RELATION_ORDER[a.relation] ?? 99) - (RELATION_ORDER[b.relation] ?? 99),
   );
-}
-
-/**
- * 법정상속인 여부 — 비상속인(수유자 legatee · 영리법인 corporate · isHeir===false) 제외.
- * 상증법: 부표2 「상속인별」 서식 등 상속인 한정 산출의 단일 진실.
- *
- * 엔진 isRealHeir 위임 — 대습상속인(substituteGroupId)은 isHeir:false 잔재와 무관하게 편입(C-1).
- *   며느리·사위를 "기타"로 추가 시 isHeir:false가 붙고 대습 전환 후에도 잔존하는데, 이 함수가
- *   그 false로 대습상속인을 탈락시키면 computeLegalShares(대습 편입)와 불일치 →
- *   부표2 서식에서 대습상속인 시트 누락·실제상속지분율 오류가 발생한다.
- */
-export function isStatutoryHeir(h: Heir): boolean {
-  return isRealHeir(h);
 }
 
 export function labelOf(heirId: string, heirs: Heir[]): string {
@@ -183,6 +205,34 @@ function buildPerHeir(
   return out;
 }
 
+/** 특례 증여세 비환급액의 비교 기준 — taxCreditCap이 없는 결과는 할증까지 넣어 계산한 옛 이력(2026-12-28 전)이다 */
+function specialCreditBasisOf(result: InheritanceTaxResult): string | null {
+  const cap = result.creditDetail?.taxCreditCap;
+  const giftCredit = result.creditDetail?.giftTaxCredit ?? 0; // 일반 §28 공제(특례는 specialTreatmentCredit 별도)
+  const surcharge = (result.generationSkipSurcharge ?? 0) > 0;
+  if (cap === undefined) {
+    return surcharge || giftCredit > 0
+      ? "상속세 산출세액에 세대생략 할증을 더하고 일반 증여세액공제를 먼저 뺀 나머지"
+      : null;
+  }
+  const first = [
+    giftCredit > 0 ? "일반 증여세액공제" : "",
+    result.computedTax - giftCredit > cap ? "영리법인 사전증여의 증여세액공제" : "",
+  ].filter(Boolean);
+  return first.length > 0
+    ? `상속세 산출세액${surcharge ? "(세대생략 할증 제외)" : ""}에서 ${first.join("·")}를 먼저 뺀 나머지`
+    : null;
+}
+
+/** 유증도 받은 영리법인(수유자)의 사전증여가 배부에 들어 있는가 */
+export const hasCorporateLegateeGift = (
+  perHeir: Record<string, { corporateLegateeGiftTaxShare?: number } | undefined>,
+): boolean => Object.values(perHeir).some((p) => p?.corporateLegateeGiftTaxShare !== undefined);
+
+/** 과세 요약(화면·PDF)의 ⑩e 행 이름 */
+export const LEGATEE_GIFT_EXCESS_LABEL =
+  "유증받은 영리법인의 사전증여분 산출세액 중 증여세액공제를 넘는 금액 (납부의무 없음 · 확인 필요)";
+
 /**
  * 33행 매트릭스 조립 — corp 행 셀별 정책(U-11) 준수.
  */
@@ -219,7 +269,7 @@ export function buildSummaryTable(
   const rows: SummaryTableRow[] = [];
 
   // 자산 4분류 · ① · ㉠ · ㉡ · ② · ③ · 넘는 금액 · ④ — heir-allocation-summary-value-rows.ts
-  rows.push(...buildValueRows({ result, perHeirOf: (accessor) => buildPerHeir(sorted, accessor), get }));
+  rows.push(...buildValueRows({ result, perHeirOf: (accessor) => buildPerHeir(sorted, accessor), get, hasStatutoryHeir: computeLegalShares(heirs).shares.length > 0 }));
 
   // *1 distributableTaxBase
   rows.push({
@@ -375,7 +425,10 @@ export function buildSummaryTable(
     rowId: "row-10-group",
     groupId: "credit10",
     rowNo: "⑩",
-    label: "상속인(수유자)외 증여세액공제",
+    // 유증도 받은 영리법인은 수유자지만 납부의무가 없어 ⑫가 아니라 이 묶음에 둔다
+    label: hasCorporateLegateeGift(perHeirEngine)
+      ? "상속인(수유자)외 증여세액공제 — 유증받은 영리법인 포함"
+      : "상속인(수유자)외 증여세액공제",
     isGroupHeader: true,
     total: null,
     perHeir: headerOnly(),
@@ -426,11 +479,11 @@ export function buildSummaryTable(
     perHeir: buildPerHeir(sorted, (h) => {
       const p = get(h.id);
       if (p?.isTaxPayer !== false) return null;
-      // 자연인 비상속인 / 영리법인 사전증여 — 모두 §28② 전단 한도
+      // 자연인 비상속인 / 영리법인 사전증여 — §28② 전단 한도(유증도 받은 영리법인은 수유자라 후단 한도)
       return p.nonHeirGiftCreditLimit ?? p.priorGiftCreditLimit ?? null;
     }),
   });
-  // 영리법인 유증분 §3의2② 면제(perHeir.corporateBequestExemption)는 증여세액공제가 아니다 —
+  // 영리법인 유증분 §3의2① 면제(perHeir.corporateBequestExemption)는 증여세액공제가 아니다 —
   //   ⑩c에는 사전증여분 §28 공제(priorGiftCreditAmount)만, 유증분은 ⑩d로.
   const bequestOf = (id: string) => perHeirEngine[id]?.corporateBequestExemption ?? 0;
   const bequestExemptionTotal = Object.values(perHeirEngine).reduce(
@@ -449,6 +502,8 @@ export function buildSummaryTable(
     perHeir: buildPerHeir(sorted, (h) => {
       const p = get(h.id);
       if (p?.isTaxPayer !== false) return null;
+      // 상속인·수유자가 아닌 사람(유증 없이 사전증여만 받은 비영리법인 포함) — §28② 본문 공제액
+      if (p.nonHeirGiftCredit !== undefined) return p.nonHeirGiftCredit;
       if (h.relation === "corporate") {
         // GAP-2: 다수 영리법인 시 법인별 §28 공제액. doneeId 매핑이 없으면 집계 공제액 fallback.
         const byCorporate = result.corporateExemption?.priorGiftCreditByCorporate;
@@ -456,8 +511,7 @@ export function buildSummaryTable(
           ? (byCorporate[h.id] ?? 0)
           : (result.corporateExemption?.priorGiftCreditAmount ?? 0);
       }
-      // 비상속인 자연인 §28②본문 공제액
-      return p.nonHeirGiftCredit ?? null;
+      return null;
     }),
   });
   if (manualNonHeir) {
@@ -474,14 +528,28 @@ export function buildSummaryTable(
   }
 
   if (bequestExemptionTotal > 0) {
+    const { ratioDecree } = corporateShareholderEra(result.appliedLawDate);
     rows.push({
       rowId: "row-10d-corpBequest",
       groupId: "credit10",
       rowNo: "d",
-      label: "영리법인 유증분 면제세액 (§3의2②, 상증령 §3① 비율)",
+      label: `영리법인 유증분 면제세액 (${corporateExemptionArticleLabel(result.appliedLawDate)}${ratioDecree ? `, ${ratioDecree} 비율` : ""})`,
       isGroupChild: true,
       total: bequestExemptionTotal,
       perHeir: buildPerHeir(sorted, (h) => (bequestOf(h.id) > 0 ? bequestOf(h.id) : null)),
+    });
+  }
+
+  const legateeGiftExcess = result.corporateExemption?.legateeGiftExcess ?? 0;
+  if (legateeGiftExcess > 0) {
+    rows.push({
+      rowId: "row-10e-corpLegateeGiftExcess",
+      groupId: "credit10",
+      rowNo: "e",
+      label: `유증받은 영리법인의 사전증여분 산출세액 중 c를 넘는 금액 (${INH.TAXPAYER_SHARE} 납부의무 없음 — 확인 필요)`,
+      isGroupChild: true,
+      total: legateeGiftExcess,
+      perHeir: buildPerHeir(sorted, (h) => get(h.id)?.corporateLegateeGiftExcess || null),
     });
   }
 
@@ -521,7 +589,7 @@ export function buildSummaryTable(
     rowNo: "*5",
     label: "상속인등 상속세부담 비율",
     total: (result.heirAllocationResult?.computedTaxShareDenominator ?? 0) > 0 ? 1.0 : 0,
-    // 영리법인 유증분 비율도 싣는다(엔진 echo — 부표 5 ⑤의 령 §3① 비율). 사전증여만 받은 영리법인·비상속인 자연인은 echo가 없어 빈칸.
+    // 유증받은 영리법인 비율도 싣는다(엔진 echo — 령 §3① 비율, 사전증여도 받았으면 그 몫 포함). 사전증여만 받은 영리법인·비상속인 자연인은 echo가 없어 빈칸.
     perHeir: buildPerHeir(sorted, (h) => get(h.id)?.burdenRatio ?? null),
   });
 
@@ -596,6 +664,7 @@ export function buildSummaryTable(
   //   ⑫a(증여세 산출세액)에는 특례분도 들어 있어 일반분은 a − 특례, 특례분이 수증 상속인 ⑪ + 할증을 넘어 잘렸으면 그 한도까지.
   const hasSpecialCredit = sumByHeirNoCorp((id) => get(id)?.priorGiftSpecialCredit) > 0;
   const hasSpecialCut = sumByHeirNoCorp((id) => get(id)?.priorGiftSpecialCut) > 0;
+  const hasSpecialNonRefundable = sumByHeirNoCorp((id) => get(id)?.priorGiftSpecialNonRefundable) > 0;
   rows.push({
     rowId: "row-12c-credit",
     groupId: "credit12",
@@ -603,7 +672,9 @@ export function buildSummaryTable(
     label: `${
       hasSpecialCredit
         ? hasSpecialCut
-          ? "사전증여세액공제 = Min(a − 특례, b) + 특례 증여세(한도 없음 — 수증 상속인 ⑪ + *4까지)"
+          ? `사전증여세액공제 = Min(a − 특례, b) + 특례 증여세(한도 없음 — 수증 상속인 ⑪ + *4까지${
+              hasSpecialNonRefundable ? ", 공제할 산출세액이 남지 않은 금액 제외" : ""
+            })`
           : "사전증여세액공제 = Min(a − 특례, b) + 특례 증여세(한도 없음)"
         : "사전증여세액공제 = Min(a, b)"
     }${provisoNote}`,
@@ -632,6 +703,12 @@ export function buildSummaryTable(
       ? 0
       : Object.values(perHeirEngine).reduce((s, p) => s + (p?.priorGiftTaxBase ?? 0), 0) +
         (manualNonHeir?.giftTaxBase ?? 0);
+  // 비환급 고지 금액은 요약 기준 — 배부 echo는 ⑬에 못 넣고 남은 금액이라 배분 형태에 따라 적거나 없다
+  const specialCreditNonRefundable = result.creditDetail?.specialTreatmentNonRefundable ?? 0;
+  // 표에 실제로 들어 있는 특례 공제(⑫c + 초과분 재배부)가 요약 공제액보다 많은 만큼만 — 수증자를 고르지 않은 특례 행은 표에 없다
+  const specialCreditInRows =
+    Object.values(perHeirEngine).reduce((s, p) => (p?.isTaxPayer === false ? s : s + (p?.priorGiftSpecialCredit ?? 0)), 0) +
+    priorGiftOverflowShareTotal;
 
   return {
     heirOrder,
@@ -647,21 +724,39 @@ export function buildSummaryTable(
           (result.creditDetail?.shortTermReinheritCredit ?? 0),
     otherCreditAllocatedTotal,
     otherCreditRedistributed: result.heirAllocationResult?.otherCreditRedistributed ?? 0,
+    otherCreditZeroShare: result.heirAllocationResult?.otherCreditZeroShare ?? 0,
     priorGiftOverflowTotal: priorGiftOverflowShareTotal,
-    specialCreditNonRefundable: result.heirAllocationResult?.specialCreditNonRefundable ?? 0,
-    // creditDetail.giftTaxCredit = 일반 §28 공제(특례는 specialTreatmentCredit 별도 — inheritance-gift-tax-credit.ts 반환)
-    specialCreditBasisAdjusted:
-      (result.generationSkipSurcharge ?? 0) > 0 || (result.creditDetail?.giftTaxCredit ?? 0) > 0,
+    unlistedSpecialCredit: result.heirAllocationResult?.unlistedSpecialCredit ?? 0,
+    overDistributedTotal: final.overDistributedTotal,
+    specialCreditNonRefundable,
+    specialCreditNonRefundableInRows: Math.max(
+      0,
+      Math.min(
+        specialCreditNonRefundable - (result.heirAllocationResult?.specialCreditNonRefundable ?? 0),
+        specialCreditInRows - (result.creditDetail?.specialTreatmentCredit ?? 0),
+      ),
+    ),
+    specialCreditBasis: specialCreditBasisOf(result),
+    specialCreditKeepsSurcharge:
+      result.creditDetail?.taxCreditCap !== undefined && (result.generationSkipSurcharge ?? 0) > 0,
     deathDate: result.appliedLawDate,
     hasOtherCreditEcho: result.heirAllocationResult?.otherCreditTotal !== undefined,
     culturalDeferralTotal: final.culturalDeferralTotal,
+    filingCreditReportedPortion: final.filingCreditReportedPortion,
     culturalDeferralRedistributed: result.heirAllocationResult?.culturalDeferralRedistributed ?? 0,
     culturalDeferralUnallocated: result.heirAllocationResult?.culturalDeferralUnallocated ?? 0,
     aggregateDebtTotal: result.heirAllocationResult?.aggregateDebtTotal ?? 0,
+    debtsByReceivedTotal: result.heirAllocationResult?.debtsByReceivedTotal ?? 0,
     negativeIndirectNumerator:
       (result.heirAllocationResult?.indirectNumerator ?? 0) < 0 && !nonPositiveIndirect
         ? result.heirAllocationResult!.indirectNumerator
         : null,
+    clampedTaxBaseShares: heirOrder.flatMap((id) => {
+      const amount = result.heirAllocationResult?.clampedTaxBaseShareByHeir?.[id];
+      return amount ? [{ label: labelOf(id, heirs), amount }] : [];
+    }),
+    negativeIndirectMixedSpecial: result.heirAllocationResult?.negativeIndirectMixedSpecial === true,
+    negativeShareKeptLiteral: result.heirAllocationResult?.negativeShareKeptLiteral === true,
     nonPositiveIndirectBase: nonPositiveIndirect
       ? result.heirAllocationResult!.indirectDistributionBase
       : null,
@@ -671,5 +766,16 @@ export function buildSummaryTable(
         ? result.heirAllocationResult!.distributableTax
         : null,
     zeroTaxBaseGiftTaxBase: zeroBaseGiftTaxBase > 0 ? zeroBaseGiftTaxBase : null,
+    negativeNetShares: heirOrder
+      .map((id) => ({
+        label: labelOf(id, heirs),
+        amount: result.heirAllocationResult?.negativeNetShareByHeir?.[id] ?? 0,
+      }))
+      .filter((x) => x.amount > 0),
+    negativeNetShareDistributed: (result.heirAllocationResult?.indirectNumerator ?? 0) !== 0,
+    negativeNetShareToCorporate: sorted.some((h) => {
+      const p = isForProfitCorporate(h) ? get(h.id) : undefined;
+      return p !== undefined && p.taxableValueShare > p.priorGiftAmount;
+    }),
   };
 }

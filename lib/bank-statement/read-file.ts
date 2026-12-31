@@ -7,6 +7,8 @@ export const STATEMENT_MAX_BYTES = 20 * 1024 * 1024;
 
 let nextKey = 0;
 
+export const withKey = (t: Omit<StatementTable, "key">): StatementTable => ({ ...t, key: `f${++nextKey}` });
+
 export async function readStatementFile(file: File): Promise<StatementTable[]> {
   if (file.size > STATEMENT_MAX_BYTES) throw new Error("파일이 20MB를 넘습니다.");
   const bytes = new Uint8Array(await file.arrayBuffer());
@@ -16,5 +18,5 @@ export async function readStatementFile(file: File): Promise<StatementTable[]> {
     ? await (await import("./read-pdf")).readPdf(bytes, source)
     : await (await import("./read-spreadsheet")).readSpreadsheet(bytes, source);
   if (tables.length === 0) throw new Error("파일에 내용이 없습니다.");
-  return tables.flatMap(splitSections).map((t) => ({ ...t, key: `f${++nextKey}` }));
+  return tables.flatMap(splitSections).map(withKey);
 }

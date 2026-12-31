@@ -11,6 +11,7 @@
  *   financial, deposit, cash, other. 주식(listed/unlisted)은 StockValuationForm.
  */
 
+import type { BurdenedTransferContext } from "@/components/calc/inheritance/estate-card/variants/types";
 import { useState } from "react";
 import { EstateItemTableView } from "@/components/calc/EstateItemTableView";
 import { EstateItemEditor } from "@/components/calc/EstateItemEditor";
@@ -88,6 +89,8 @@ export interface PropertyValuationFormProps {
    */
   addPanelOpen?: boolean;
   onAddPanelOpenChange?: (open: boolean) => void;
+  /** 부담부증여 양도소득세 카드가 놓인 증여 건(gift 모드) — 동시증여 추가 건이면 토글을 열지 않는다 */
+  burdenedTransferContext?: BurdenedTransferContext;
 }
 
 let _nextId = 1;
@@ -104,6 +107,7 @@ export function PropertyValuationForm({
   hideHeader = false,
   addPanelOpen,
   onAddPanelOpenChange,
+  burdenedTransferContext,
 }: PropertyValuationFormProps) {
   const [internalAddPanel, setInternalAddPanel] = useState(false);
   // controlled(외부 헤더 버튼) vs uncontrolled(내부 하단 버튼)
@@ -223,6 +227,7 @@ export function PropertyValuationForm({
                 valuationDate={valuationDate}
                 onUpdate={(updated) => handleUpdate(selectedIndex, updated)}
                 onRemove={() => handleRemove(selectedIndex)}
+                burdenedTransferContext={burdenedTransferContext}
                 hasOtherBurdenedGiftTransfer={
                   mode === "gift"
                     ? items.some(

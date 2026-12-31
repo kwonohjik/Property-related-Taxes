@@ -1,0 +1,32 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>();
+  return { ...actual, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => actual.loadFallbackTransferRates(d)) };
+});
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { mk, run, brief, issues, other, right, BUSAN } from "./__probe_C1_harness";
+const log = (...a: unknown[]) => process.stdout.write(a.join(" ") + "\n");
+it("dates", async () => {
+  for (const n of [1, 2]) for (const d of ["2018-03-31", "2018-04-01", "2021-05-31", "2021-06-01", "2022-05-09", "2022-05-10", "2026-05-08", "2026-05-09", "2026-05-10", "2026-12-31", "2027-01-01", "2027-12-31", "2028-01-01", "2028-12-31", "2029-01-01"]) {
+    const f = mk({ n, form: { transferDate: d } });
+    log(`[D n=${n + 1} ${d}]`, brief(await run(f)), "ISS", JSON.stringify(issues(f)));
+  }
+});
+it("holding boundary", async () => {
+  for (const [acq, tr] of [["2024-05-09", "2026-05-08"], ["2024-05-10", "2026-05-09"], ["2024-05-11", "2026-05-09"], ["2024-09-18", "2026-09-17"], ["2024-09-19", "2026-09-17"], ["2024-09-18", "2026-09-18"], ["2024-09-19", "2026-09-18"], ["2025-09-19", "2026-09-18"], ["2025-09-18", "2026-09-18"], ["2024-09-19", "2027-06-01"], ["2025-07-01", "2027-06-01"], ["2026-07-01", "2027-06-01"]] as const) {
+    const f = mk({ n: 1, asset: { acquisitionDate: acq }, form: { transferDate: tr } });
+    log(`[H acq=${acq} tr=${tr}]`, brief(await run(f)), "ISS", JSON.stringify(issues(f)));
+  }
+});
+it("rights", async () => {
+  for (const [name, o] of Object.entries({
+    "house1+right1": { n: 0, rights: [right("r1")] }, "house1+right2": { n: 0, rights: [right("r1"), right("r2")] }, "house2+right1": { n: 1, rights: [right("r1")] },
+    "house1+presale2020": { n: 0, rights: [right("r1", { type: "presale_right", acquisitionDate: "2020-12-31" })] }, "house1+presale2021": { n: 0, rights: [right("r1", { type: "presale_right", acquisitionDate: "2021-01-01" })] },
+    "none": { n: 0 }, "busan": { n: 1, asset: { regionCode: BUSAN, addressJibun: "부산 해운대구 우동 1" } },
+    "low 3억": { houses: [other("h1", { region: "non_capital", regionCode: "4211010100", officialPrice: "300000000" })] },
+    "low 3억1": { houses: [other("h1", { region: "non_capital", regionCode: "4211010100", officialPrice: "300000001" })] },
+  } as Record<string, object>)) for (const d of ["2026-05-09", "2026-09-18"]) {
+    const f = mk({ ...o, form: { transferDate: d } });
+    log(`[R ${name} ${d}]`, brief(await run(f)), "ISS", JSON.stringify(issues(f)));
+  }
+});

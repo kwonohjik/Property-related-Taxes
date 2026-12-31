@@ -235,6 +235,12 @@ export interface RedevelopmentFormSlice {
   redevOneHouseAtSettlementSale: "" | "yes" | "no";
 
   /**
+   * 완공APT + 청산금 수령 동시신고에서 **청산금분을 빼고 신축주택분만 계산**하는가(SR1225-33 · 범위 `settlementSeparateInScope`).
+   * 두 양도일의 다주택 중과 결론이 갈리는 입력은 이 답이 있어야 계산한다 — 청산금분은 단독 신고로 따로 계산한다.
+   */
+  redevSettlementSeparate: "" | "yes";
+
+  /**
    * 관리처분계획인가일 **이후에도 기존주택이 철거되지 않고 사실상 주거용으로 사용**되었는가
    * (사전-2019-법령해석재산-0739 · 2021.07.23). `"yes"`면 아래 종료일까지를 보유기간에 합산한다.
    *

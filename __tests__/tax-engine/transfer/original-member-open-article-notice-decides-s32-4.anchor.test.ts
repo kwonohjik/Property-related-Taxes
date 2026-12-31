@@ -62,10 +62,10 @@ describe("#32-4 원조합원 입주권 2주택 축 준용 판정 보류 — 비�
     expect(openWarn(i)).toHaveLength(0);
   });
 
-  it("3주택 일반 판정 보류(원조합원 표지 없음)도 본체가 과세면 고지 없음(I-26 — 종전: 고지)", () => {
+  it("3주택 + 권리 1개는 배제 확정이라 판정 보류 고지가 없다(2026-12-30 — 종전: 판정 보류)", () => {
     const i = mk({ householdHousingCount: 3 });
     expect(menu(i).isExempt).toBe(false);
-    expect(menu(i).article89Clause2?.status).toBe("undetermined");
+    expect(menu(i).article89Clause2?.status).toBe("excluded");
     expect(menu(i).undetermined.some((u) => u.id.startsWith("89-2-open:"))).toBe(false);
     expect((calc(i).warnings ?? []).some((w) => OPEN_WARNING.test(w))).toBe(false);
   });

@@ -1,0 +1,20 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true),
+}));
+import { body, run } from "./_h";
+import { inheritancePayableBaseTax, inheritanceSplitPaymentFilingAmount } from "@/lib/calc/inheritance-split-payment";
+import { validateInheritanceSplitPaymentForResult } from "@/lib/calc/inheritance-validate";
+import { getInheritanceFilingDueDates } from "@/lib/calc/inheritance-gift-filing-deadline";
+import { INITIAL_FORM } from "@/components/calc/inheritance/shared";
+it("분납 × 신고 상태", async () => {
+  for (const [s, fp] of [["on_time", {}], ["late", { lateFilingDate: "2025-06-10" }], ["none", {}]] as const) {
+    const x = await run(body({ deathDate: "2024-03-15", status: s, fp }));
+    const base = inheritancePayableBaseTax(x.r);
+    const slice = { installmentEnabled: false, splitPaymentEnabled: true, splitPaymentAmount: "", deathDate: "2024-03-15", decedentType: "resident" as const };
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const v = (validateInheritanceSplitPaymentForResult as any)?.(x.r, { ...INITIAL_FORM, ...slice }, []);
+    console.log(s, "결정", x.r.finalTax, "분납 기준", base, "㊹", inheritanceSplitPaymentFilingAmount(base, slice), "기한", getInheritanceFilingDueDates("2024-03-15", "resident"), "검증", v);
+  }
+});

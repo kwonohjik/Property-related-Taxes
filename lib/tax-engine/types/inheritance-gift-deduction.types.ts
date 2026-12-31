@@ -23,15 +23,23 @@ import type {
 // §23 재해손실공제 입력 타입 (상증법 §23 + 상증령 §20)
 // ============================================================
 
+/** 재난으로 손실된 상속재산 1건 (별지 제6호서식 3. 한 줄) */
+export interface CasualtyLossItemInput {
+  /** 손실된 상속재산 — `estateItems[].id` */
+  estateItemId: string;
+  /** ① 재난으로 손실된 재산가액 (상증령 §20②) — 원 단위 정수. 그 재산의 평가액 이하 */
+  lossValue: number;
+  /** ② 보상금 등 (보험금 + 구상권, §23① 단서) — 미입력 시 0 */
+  compensatedValue?: number;
+}
+
 /**
  * §23 재해손실공제 입력 (상증법 §23 + 상증령 §20).
  * ⚠️ §24 3호 분자 보정용 disasterLossDeduction(§54 증여세 재해손실)과 완전히 별개.
  */
 export interface CasualtyLossInput {
-  /** 재해손실 상속재산 가액 (상증령 §20②) — 원 단위 정수 */
-  lossValue: number;
-  /** 보전 가능 금액 (보험금 + 구상권, §23① 단서) — 미입력 시 0 처리 */
-  compensatedValue?: number;
+  /** 손실된 상속재산별 명세 — 별지 제6호서식 3. (재산마다 ① 손실가액 · ② 보상금 등) */
+  items: CasualtyLossItemInput[];
   /**
    * 재난 종류 (상증령 §20① — 신고서·표시용, 산식 무영향).
    * fire=화재 / collapse=붕괴 / explosion=폭발 / environmental=환경오염 / natural=자연재해 / other=기타
@@ -72,7 +80,7 @@ export interface GiftDisasterLossInput {
 
 /**
  * 주택부수토지 지역 구분 — 소득세 시행령 §154⑦ 배율 결정.
- * - metro_residential_commercial_industrial: 수도권 주거·상업·공업지역 → 3배
+ * - metro_residential_commercial_industrial: 수도권 주거·상업·공업지역 → 3배 (2022.1.1. 전 상속은 5배)
  * - metro_green: 수도권 녹지지역 → 5배
  * - non_metro: 수도권 밖 도시지역 → 5배
  * - other: 그 밖의 토지 → 10배
@@ -96,7 +104,9 @@ export interface InheritanceDeductionInput {
    * §23의2 동거주택·§18의2 가업·§18의3 영농은 전부 "거주자의 사망으로" 한정(비거주자 배제). C-12·C-13.
    */
   decedentType?: "resident" | "non_resident";
-  /** 배우자 실제 상속금액 (미입력 시 법정상속분으로 산정) */
+  /** 외국에 주소를 둔 상속인이 있음 — §23 재난·상증령 §15③2호 임원 취임을 재는 신고기한 9개월(§67④). 엔진 orchestrator가 채운다 */
+  foreignAddressHeir?: boolean;
+  /** 배우자 실제 상속금액 (미입력 시 상속재산을 법정상속분대로 나눈 금액 — 추정상속재산·사전증여 제외) */
   spouseActualAmount?: number;
   /** 순금융재산 (§22 금융재산공제 계산용) */
   netFinancialAssets?: number;
@@ -104,8 +114,15 @@ export interface InheritanceDeductionInput {
   cohabitHouseStdPrice?: number;
   /** §23의2① 담보된 피상속인 채무(저당). cohabitHouseStdPrice(gross)에서 엔진이 단일 차감. */
   cohabitSecuredDebt?: number;
+  /**
+   * 담보된 채무로 보아 빼겠다고 입력한 동거주택 임대보증금·전세금. 미입력이면 빼지 않는다(직접 해석 미확인 —
+   * 자산 카드의 leaseDeposit을 자동으로 넣지 않는다). 0은 「뺄 것 없음」. 담보채무와 같은 시기(2017.1.1. 이후).
+   */
+  cohabitLeaseDeposit?: number;
   /** 영농상속 — 농지·목장용지·어선 가액 */
   farmingAssetValue?: number;
+  /** 2016.2.5. 전 + 영농 분류 자산(산입분) 평가액 합계를 넘는 금액 — 영농상속재산 전부를 영농 상속인이 받았다는 확인. 없으면 직접 입력액을 공제하지 않는다 */
+  farmingWholeReceiptConfirmed?: boolean;
   /** 가업상속 — 가업상속재산가액 */
   familyBusinessValue?: number;
   /** 가업 영위 기간 (년) */
@@ -146,12 +163,12 @@ export interface InheritanceDeductionInput {
    */
   spouseLegalShareOverride?: number;
   // ===== Phase D §24 분자 보정 (orchestrator → calcInheritanceDeductions 전달) =====
-  /** 상속인 외 자에게 유증한 금액 (§24 분자 차감 — 1호) */
+  /** 상속인 외 자가 유증받은 재산의 과세가액 상당액 (§24 1호·§19① B). 미입력 = 협의분할에서 자동 계산(section24-bequest.ts) */
   legateeAmountNonHeir?: number;
   /**
    * §24 2호 — 선순위 상속인의 상속포기로 다음 순위 상속인이 상속받은 재산 가액 (§24 분자 차감).
-   * 대습상속(§27 단서 — 선순위 사망·결격으로 그 직계비속이 대신 상속)은 상속포기가 아니므로 대상 아님 →
-   * 자동도출 금지, 명시 입력. 미입력=0(현행 보존). (H-19)
+   * 대습상속(§27 단서 — 선순위 사망·결격으로 그 직계비속이 대신 상속)은 상속포기가 아니므로 대상 아님.
+   * 미입력 = 상속포기로 표시한 카드가 있을 때만 자동 계산(`nextRankHeirIds`), 없으면 0. (H-19)
    */
   heirWaiverAmount?: number;
   /** 증여재산공제 합계 (§24 분자 보정용) */
@@ -195,15 +212,20 @@ export interface InheritanceDeductionInput {
    * ★ Pre-Do stub (2026-06-07): 타입만 추가, 엔진 분기 미구현 — anchor 실패 확보용.
    */
   isUnfiled?: boolean;
+  /**
+   * 2020.1.1. 전 기한후신고 — §21① 단서로 일괄공제 5억 고정(`isLumpSumFixedByLateFiling`).
+   * 오케스트레이터가 filingPenalty에서 파생해 덮어쓴다. ⑫에는 두지 않는다(클라이언트 값은 지워진다).
+   */
+  lateFiledBefore2020?: boolean;
 
   // ===== Phase 3 (2026-06-07) — G4 §23의2① 주택부수토지 면적한도 =====
   /**
    * §23의2①(소득세법 §89①3호 준용) 주택부수토지 실제 면적 (㎡).
    * - 아파트·공동주택가격은 부수토지 포함이므로 입력 불필요.
-   * - 단독주택 대형토지를 별도 EstateItem으로 분리 입력할 때만 면적 초과분 차감이 필요.
+   * - 단독주택은 건물·토지를 합친 한 주택 카드에 넣고, 토지가 배율 한도를 넘을 때 채운다(토지를 다른 카드로 나누면
+   *   그 가액이 상속주택가액에 들어가지 않는다).
    * - 미입력 시 차감 없음 (자동 안분 fallback 금지 정책 부합).
-   * - ancillaryLandArea·buildingFootprintArea·ancillaryLandRegion 세 필드 전부 또는 전무 입력.
-   *   일부만 입력 시 validation ⑧에서 차단.
+   * - 면적 2칸·지역·토지 기준시가·건물 기준시가 다섯 칸 전부 또는 전무 입력. 일부만 입력하면 ⑧·⑫가 막는다.
    */
   ancillaryLandArea?: number;
 
@@ -216,7 +238,7 @@ export interface InheritanceDeductionInput {
 
   /**
    * 주택부수토지 지역 구분 — 소득세 시행령 §154⑦ 배율 결정.
-   * - metro_residential_commercial_industrial: 수도권 주거·상업·공업지역 → 3배 (§154⑦1호가)
+   * - metro_residential_commercial_industrial: 수도권 주거·상업·공업지역 → 3배 (§154⑦1호가, 2022.1.1. 전 상속은 5배)
    * - metro_green: 수도권 녹지지역 → 5배 (§154⑦1호나)
    * - non_metro: 수도권 밖 도시지역 → 5배 (§154⑦1호다)
    * - other: 그 밖의 토지 → 10배 (§154⑦2호)
@@ -225,12 +247,13 @@ export interface InheritanceDeductionInput {
   ancillaryLandRegion?: AncillaryLandRegion;
 
   /**
-   * 주택부수토지 공시가격 (토지분만, 원) — §23의2① 초과분 차감의 기준가액.
-   * 개별주택가격(cohabitHouseStdPrice)은 건물+토지 일체이므로, 한도 초과분은 이 토지분 가액에서만
-   * 비례 차감하고 건물분은 보존한다(§23의2① 주택가액 전액 포함).
-   * ancillaryLandArea·buildingFootprintArea·ancillaryLandRegion과 함께 전부 입력 또는 전부 미입력.
+   * 부수토지 전체의 기준시가 (개별공시지가 × 면적, 원). 주택 평가액 중 토지 몫을 정하는 비율에 쓴다(`cohabitLandValue`).
+   * 초과분은 토지 몫에서만 빼고 건물분은 보존한다. 토지·건물을 나눠 감정했으면 토지 감정가액.
    */
   ancillaryLandStdPrice?: number;
+
+  /** 건물 기준시가 (국세청 건물 기준시가, 원) — 위 비율의 나머지. 토지·건물을 나눠 감정했으면 건물 감정가액. */
+  ancillaryBuildingStdPrice?: number;
 }
 
 /** 상속공제 계산 결과 */

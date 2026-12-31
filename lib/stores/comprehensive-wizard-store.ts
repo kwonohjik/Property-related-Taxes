@@ -27,6 +27,12 @@ export interface PropertyEntry {
   inheritanceShareRatio: string;   // §8④3호 상속 지분율 % (검증용)
   /** §8④4호 수도권 지방 저가주택 지역 (령 §4의2③2호 라목) — "" | yeoncheon_ganghwa_ongjin | gapyeong (검증용) */
   regionalLowPriceMetroArea: string;
+  // ── 조특법 의제 2종 (§71의2② 인구감소지역 · §98의9② 준공후미분양) — 취득일만 엔진 전달, 나머지는 검증용 ──
+  specialActAcquisitionDate: string;     // 취득일 YYYY-MM-DD
+  specialActAcquisitionPrice: string;    // 취득가액 원 (§98의9)
+  specialActAcquisitionStdPrice: string; // 취득일 현재 주택·토지 기준시가 합계 원 (§71의2)
+  specialActRegion: string;              // "" | decline | interest — 취득 당시 지역 (§71의2)
+  specialActDeclared: boolean;           // 계산기가 확인할 수 없는 법정 요건을 모두 갖췄다는 확인
   // ── 세율 적용 주택 수 제외 (령 §4의3③3호 다목·바목) — 유형만 엔진 전달, 나머지는 검증용 ──
   rateCountExclusionType: string;       // none | unlicensed_land | small_new_build | unsold_after_completion | population_decline | population_interest
   rateCountAcquisitionDate: string;     // 취득일 YYYY-MM-DD (바목)
@@ -120,6 +126,8 @@ export interface PropertyEntry {
   // ── 지자체 조례 재산세 감면 (T-08 ⑤ UI 시니어 담당, 여기는 타입만) ──
   reductionRate: string;           // 감면율 % (예: "25" → 25% → 0.25). 빈 문자열 = 감면 없음
   // ── 공유지분율 (⑤ UI 시니어 담당, 여기는 타입만) ──
+  /** 과세기준일 현재 거주 여부 (2027 귀속부터, "" = 아직 답하지 않음) — lib/calc/comprehensive-residence.ts */
+  residenceStatus: "" | "resident" | "non_resident" | "unavoidable";
   ownershipRatio: string;          // 지분율 % (예: "70" → 70% → 0.7). 디폴트 "100"(단독)
   // ── 건물·부속토지 소유자 분리 시가표준액 안분 (사례6, ⑤ UI 시니어 담당) ──
   appurtenantSplitEnabled: boolean; // 분리 토글
@@ -138,6 +146,8 @@ export interface PropertyEntry {
   deemedNoConversionAfterCutoff: "" | "yes" | "no"; // 2020.2.11. 전부터 본인이 계속 임대(그 뒤 상속·취득·전환·폐업 없음)
   // ── 주택 세부담상한 (직전 공시가격 단일 입력원 — 모드가 표시 제어, 2단계 통합) ──
   priorAssessedValue: string;          // 직전연도 주택공시가격 (원, CurrencyInput 문자열)
+  /** 직전연도 6월 1일 현재 거주 여부 (2028 귀속부터 · 자동계산 모드, "" = 아직 답하지 않음) */
+  priorResidence: "" | "resident" | "non_resident";
   // ── 주택 세부담상한 경과조치 (2024~2028 귀속 — 영 부칙 제35352호 제6조①) ──
   previousYearHousingBaseTax: string;  // 직전 연도 고지서 주택 재산세 본세 (원). 빈 문자열=미입력(미적용+경고), "0"=직전 과세 없음(신축 등)
 }
@@ -204,8 +214,13 @@ export interface ComprehensiveFormData {
   isOneHouseOwner: boolean;
   /** 부부 공동명의 1주택자 특례 (§10의2) — 개인에만 적용, 법인 시 엔진 무시 */
   isJointOwnershipSpecialCase: boolean;
+  /** 특례 신청인의 지분율 % (§10의2② 두 방식 비교 — 2027 귀속부터, "" = 미입력) */
+  jointApplicantRatio: string;
+  /** 부부 공동명의 1주택을 특례 없이 각자 납부 (§8①2호, 2027 귀속부터) */
+  isSpouseJointSeparate: boolean;
   birthDate: string;               // 생년월일 YYYY-MM-DD (고령자·신청인 공제용)
   acquisitionDate: string;         // 최초 취득일 YYYY-MM-DD (장기보유·신청인 공제용)
+  oneHouseResidenceYears: string;  // 보유기간 중 거주한 만 연수 (2027 귀속부터, "" = 미입력)
 
   // ── Step 2: 주택 목록 ──
   properties: PropertyEntry[];
@@ -229,6 +244,7 @@ export interface ComprehensiveFormData {
    *  직전 세액 직접입력은 §10 분모(종부세+재산세)를 재산세만으론 역산 불가하여 제거. */
   previousYearCapMode: "none" | "auto";
   previousYearAutoIsOneHouse: boolean;    // 자동 모드: 직전연도 1세대1주택 여부 (세대속성)
+  previousYearAutoResidenceYears: string; // 자동 모드: 직전연도 6월 1일까지 거주한 만 연수 (2028 귀속부터, "" = 미입력)
   previousYearAutoIsMultiAdjusted: boolean; // 자동 모드: 직전연도 조정대상지역 2주택 (중과세율 분기) — 당해 isMultiHouseInAdjustedArea와 별개
 
   // ── 연도별 세법 (과세연도 < 2023 일 때만 유효) ──
@@ -238,9 +254,15 @@ export interface ComprehensiveFormData {
   isMultiHouseInAdjustedArea: boolean;
 }
 
+let itemSeq = 0;
+/** 주택 · 토지 항목 id — 순번을 붙여 같은 밀리초에 만들어도 겹치지 않는다(엔진이 id로 주택별 값을 모은다). */
+function nextItemId(): string {
+  return `${Date.now()}-${++itemSeq}`;
+}
+
 function makeProperty(): PropertyEntry {
   return {
-    id: String(Date.now()) + String(Math.random()).slice(2, 6),
+    id: nextItemId(),
     assessedValue: "",
     area: "",
     landArea: "",
@@ -251,6 +273,11 @@ function makeProperty(): PropertyEntry {
     inheritanceOpenDate: "",
     inheritanceShareRatio: "",
     regionalLowPriceMetroArea: "",
+    specialActAcquisitionDate: "",
+    specialActAcquisitionPrice: "",
+    specialActAcquisitionStdPrice: "",
+    specialActRegion: "",
+    specialActDeclared: false,
     rateCountExclusionType: "none",
     rateCountAcquisitionDate: "",
     rateCountAcquisitionPrice: "",
@@ -292,6 +319,7 @@ function makeProperty(): PropertyEntry {
     section4Facts: {},
     section4Dates: {},
     reductionRate: "",  // 지자체 조례 재산세 감면율 % (빈 문자열 = 감면 없음)
+    residenceStatus: "",
     ownershipRatio: "100",  // 공유지분율 % (디폴트 100 = 단독 소유)
     // 사례6: 건물·부속토지 소유자 분리 (디폴트 OFF)
     appurtenantSplitEnabled: false,
@@ -307,6 +335,7 @@ function makeProperty(): PropertyEntry {
     deemedNoConversionAfterCutoff: "",
     // ② initial: 주택 세부담상한 (직전 공시가격 단일 입력원)
     priorAssessedValue: "",
+    priorResidence: "",
     // ② initial: 직전 연도 재산세 본세 — 빈 문자열 = 미입력
     previousYearHousingBaseTax: "",
   };
@@ -325,8 +354,11 @@ export const defaultFormData: ComprehensiveFormData = {
   corporateHousingType: "general_corp",    // ② 법인 선택 시 기본 (D-4) — corp* 플래그는 undefined(3-state)
   isOneHouseOwner: false,
   isJointOwnershipSpecialCase: false,      // ② initial value
+  jointApplicantRatio: "",
+  isSpouseJointSeparate: false,
   birthDate: "",
   acquisitionDate: "",
+  oneHouseResidenceYears: "",
   properties: [makeProperty()],
   hasAggregateLand: false,
   landAggregate: { ...DEFAULT_LAND_AGGREGATE },
@@ -341,6 +373,7 @@ export const defaultFormData: ComprehensiveFormData = {
   landSeparatePreviousYearTotalTax: "",
   previousYearCapMode: "none",
   previousYearAutoIsOneHouse: false,
+  previousYearAutoResidenceYears: "",
   previousYearAutoIsMultiAdjusted: false,
   isMultiHouseInAdjustedArea: false,
 };
@@ -424,6 +457,9 @@ export function normalizeComprehensiveFormData(raw: ComprehensiveFormData): Comp
   // isJointOwnershipSpecialCase: 구 세션 복원 시 undefined → false 폴백 (3중 일치)
   fd.isJointOwnershipSpecialCase =
     fd.isJointOwnershipSpecialCase ?? false;
+  fd.isSpouseJointSeparate = fd.isSpouseJointSeparate ?? false;
+  fd.jointApplicantRatio = fd.jointApplicantRatio ?? "";
+  fd.oneHouseResidenceYears = fd.oneHouseResidenceYears ?? "";
   // §8④ per-property 신규 필드: 구 세션 복원 시 undefined → 기본값 (3중 일치)
   if (Array.isArray(fd.properties)) {
     fd.properties = fd.properties.map((p) => ({
@@ -433,6 +469,11 @@ export function normalizeComprehensiveFormData(raw: ComprehensiveFormData): Comp
       inheritanceOpenDate: p.inheritanceOpenDate ?? "",
       inheritanceShareRatio: p.inheritanceShareRatio ?? "",
       regionalLowPriceMetroArea: p.regionalLowPriceMetroArea ?? "",
+      specialActAcquisitionDate: p.specialActAcquisitionDate ?? "",
+      specialActAcquisitionPrice: p.specialActAcquisitionPrice ?? "",
+      specialActAcquisitionStdPrice: p.specialActAcquisitionStdPrice ?? "",
+      specialActRegion: p.specialActRegion ?? "",
+      specialActDeclared: p.specialActDeclared ?? false,
       rateCountExclusionType: p.rateCountExclusionType ?? "none",
       rateCountAcquisitionDate: p.rateCountAcquisitionDate ?? "",
       rateCountAcquisitionPrice: p.rateCountAcquisitionPrice ?? "",
@@ -443,6 +484,8 @@ export function normalizeComprehensiveFormData(raw: ComprehensiveFormData): Comp
       landArea: p.landArea ?? "",
       // ③ normalize: 지자체 조례 재산세 감면율 — 구 세션 누락 시 빈문자열 (감면 없음)
       reductionRate: p.reductionRate ?? "",
+      // ③ normalize: 옛 이력은 「아직 답하지 않음」 — 2027 귀속이면 다시 묻는다
+      residenceStatus: p.residenceStatus ?? "",
       ownershipRatio: p.ownershipRatio ?? "100",
       // ③ normalize: 사례6 건물·부속토지 분리 — 구 세션 누락 시 기본값
       appurtenantSplitEnabled: p.appurtenantSplitEnabled ?? false,
@@ -461,6 +504,7 @@ export function normalizeComprehensiveFormData(raw: ComprehensiveFormData): Comp
       deemedNoConversionAfterCutoff: p.deemedNoConversionAfterCutoff ?? "",
       // ③ normalize: 주택 세부담상한 (직전 공시가격 단일 입력원) — 구 세션 누락 시 기본값
       priorAssessedValue: p.priorAssessedValue ?? "",
+      priorResidence: p.priorResidence ?? "",
       // ③ normalize: 직전 연도 재산세 본세(경과조치) — 구 세션·옛 이력 누락 시 빈 문자열(미입력)
       previousYearHousingBaseTax: p.previousYearHousingBaseTax ?? "",
       // ③ normalize: 읍·면 지역 여부 (existing_rental §3①3호 전용) — 구 세션 누락 시 false
@@ -518,6 +562,7 @@ export function normalizeComprehensiveFormData(raw: ComprehensiveFormData): Comp
   }
   fd.previousYearAutoIsOneHouse =
     fd.previousYearAutoIsOneHouse ?? false;
+  fd.previousYearAutoResidenceYears = fd.previousYearAutoResidenceYears ?? "";
   fd.previousYearAutoIsMultiAdjusted =
     fd.previousYearAutoIsMultiAdjusted ?? false;
   // 구 제거 필드 정리 (타입에서 사라짐 — 잔존 시 무시되나 명시 삭제)
@@ -584,7 +629,7 @@ export const useComprehensiveWizardStore = create<ComprehensiveWizardState>()(
             landSeparate: [
               ...state.formData.landSeparate,
               {
-                id: String(Date.now()) + String(Math.random()).slice(2, 5),
+                id: nextItemId(),
                 publicPrice: "",
                 propertyTaxBase: "",
                 propertyTaxAmount: "",
@@ -614,7 +659,7 @@ export const useComprehensiveWizardStore = create<ComprehensiveWizardState>()(
       addLandParcel: (kind) => {
         const key = kind === "aggregate" ? "landAggregateParcels" : "landSeparateParcels";
         const newParcel: LandParcelForm = {
-          id: String(Date.now()) + String(Math.random()).slice(2, 5),
+          id: nextItemId(),
           jurisdiction: "",
           name: "",
           jibun: "",

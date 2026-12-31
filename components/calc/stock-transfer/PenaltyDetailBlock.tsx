@@ -29,6 +29,7 @@ import {
   expandToggleClass,
   expandToggleLabel,
 } from "@/components/calc/results/shared/ExpandToggleButton";
+import { LATE_PAYMENT_DATE_HINT, latePaymentPeriodNotice } from "@/lib/tax-engine/late-payment-period";
 import { calcPreliminaryDeadline } from "@/lib/calc/stock-filing-type";
 import { displayDueDate } from "@/lib/calc/inheritance-gift-filing-deadline";
 import { effectiveTransferDate } from "@/lib/calc/stock-effective-transfer-date";
@@ -203,7 +204,11 @@ export function LatePaymentPenaltyBlock({
         />
       </FieldCard>
 
-      <FieldCard label="실제 납부일" hint="미입력 시 오늘 기준으로 계산합니다">
+      <FieldCard
+        label="실제 납부일"
+        hint={LATE_PAYMENT_DATE_HINT}
+        warning={latePaymentPeriodNotice(form.paymentDeadline, form.actualPaymentDate)}
+      >
         <DateInput
           value={form.actualPaymentDate}
           onChange={(v) => onChange({ actualPaymentDate: v })}

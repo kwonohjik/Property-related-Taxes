@@ -1,0 +1,6 @@
+#!/bin/bash
+S=<scratchpad>/t1
+cd .claude/worktrees/wf_cf7d701b-9af-15
+export MUTDIR=$S VITE_CONFIG_NATIVE_IGNORE_WARNING=true
+npx vitest run --config vitest.hit.config.ts --reporter=json --outputFile=$S/out/hit.json --maxWorkers=6 $(cat $S/tier1.txt $S/tier2.txt $S/tier3.txt) >$S/out/hit.log 2>&1
+echo exit $?

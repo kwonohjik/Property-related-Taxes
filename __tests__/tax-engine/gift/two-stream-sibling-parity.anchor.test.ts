@@ -73,12 +73,12 @@ describe("결함 1 — 2-스트림 일반 스트림의 STEP 6.5 가산재산 보
     const main = calcGiftTax(input("2024-01-01", "father", 100_000_000, [p1, p2]));
     const two = calcGiftTax(input("2024-01-01", "father", 100_000_000, [p1, p2], 500_000_000));
 
-    // ⑤_prior 기대값 교체(2026-12-11): 종전 안분 262,500,000 · 결정세액 15,000,000 — 421·366·교재와 다름 —
-    // 법규과-2208(2026.8.25.) 을설로 대체(사용자 결정 2026-12-11). 2차 공제 5천만원을 탈락 1차가 다 받아 2차 가액 3억 그대로.
-    expect(main.finalTax).toBe(8_571_429);
-    expect(two.ordinaryStreamTax).toBe(8_571_429);
+    // 1차(2013) 공제 3천만 · 2차 공제 5천만 → 늘어난 2천만은 2차에 적용된 공제 → ⑤_prior = 3억 − 2천만 = 2.8억
+    // (서일46014-10913 전단, 사용자 결정 2026-12-31).
+    expect(main.finalTax).toBe(12_000_000);
+    expect(two.ordinaryStreamTax).toBe(12_000_000);
     expect(two.priorGiftCreditDetail?.priorComputedTax).toBe(main.priorGiftCreditDetail?.priorComputedTax);
-    expect(two.priorGiftCreditDetail?.priorAddedTaxBase).toBe(300_000_000);
+    expect(two.priorGiftCreditDetail?.priorAddedTaxBase).toBe(280_000_000);
     expect(two.priorGiftCreditDetail?.priorAddedTaxBase).toBe(main.priorGiftCreditDetail?.priorAddedTaxBase);
     expect(two.priorGiftCreditDetail?.priorPaidCredit).toBe(main.priorGiftCreditDetail?.priorPaidCredit);
   });

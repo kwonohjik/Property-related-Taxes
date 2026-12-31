@@ -1,0 +1,126 @@
+
+== 서초 취득 2026-03-01 기준시가 300000000 auto=null
+손대지 않음: M n2 none sus0 rs0 [temporary_two_house] 42229000 ⑧0 | S n2 none sus0 rs0 [temporary_two_house] add=null 42229000 ⑧0 | D n2 none sus0 rs0 [temporary_two_house] | X n2 none sus0 rs0 [temporary_two_house] | 본문 area=undefined type=undefined 
+토글 켬만: M n1 none sus0 rs0 [] 42229000 ⑧0 | S n1 none sus0 rs0 [] add=null 42229000 ⑧0 | D n1 none sus0 rs0 [] | X n1 none sus0 rs0 [] | 본문 area=true type=undefined 
+라디오 라목만: M n2 none sus0 rs0 [temporary_two_house] 42229000 ⑧0 | S n2 none sus0 rs0 [temporary_two_house] add=null 42229000 ⑧0 | D n2 none sus0 rs0 [temporary_two_house] | X n2 none sus0 rs0 [temporary_two_house] | 본문 area=undefined type=undefined 
+라디오 다목만: M n2 none sus0 rs0 [temporary_two_house] 42229000 ⑧0 | S n2 none sus0 rs0 [temporary_two_house] add=null 42229000 ⑧0 | D n2 none sus0 rs0 [temporary_two_house] | X n2 none sus0 rs0 [temporary_two_house] | 본문 area=undefined type=undefined 
+켬+라목: M n2 none sus0 rs0 [temporary_two_house] 42229000 ⑧0 | S n2 none sus0 rs0 [temporary_two_house] add=null 42229000 ⑧0 | D n2 none sus0 rs0 [temporary_two_house] | X n2 none sus0 rs0 [temporary_two_house] | 본문 area=true type=interest 
+켬+다목: M n2 none sus0 rs0 [temporary_two_house] 42229000 ⑧0 | S n2 none sus0 rs0 [temporary_two_house] add=null 42229000 ⑧0 | D n2 none sus0 rs0 [temporary_two_house] | X n2 none sus0 rs0 [temporary_two_house] | 본문 area=true type=decline 
+끔: M n2 none sus0 rs0 [temporary_two_house] 42229000 ⑧0 | S n2 none sus0 rs0 [temporary_two_house] add=null 42229000 ⑧0 | D n2 none sus0 rs0 [temporary_two_house] | X n2 none sus0 rs0 [temporary_two_house] | 본문 area=false type=undefined 
+
+== 서초 취득 2026-03-01 기준시가 600000000 auto=null
+손대지 않음: M n2 none sus0 rs0 [temporary_two_house] 42229000 ⑧0 | S n2 none sus0 rs0 [temporary_two_house] add=null 42229000 ⑧0 | D n2 none sus0 rs0 [temporary_two_house] | X n2 none sus0 rs0 [temporary_two_house] | 본문 area=undefined type=undefined 
+토글 켬만: M n2 none sus0 rs0 [temporary_two_house] 42229000 ⑧0 | S n2 none sus0 rs0 [temporary_two_house] add=null 42229000 ⑧0 | D n2 none sus0 rs0 [temporary_two_house] | X n2 none sus0 rs0 [temporary_two_house] | 본문 area=true type=undefined 
+라디오 라목만: M n2 none sus0 rs0 [temporary_two_house] 42229000 ⑧0 | S n2 none sus0 rs0 [temporary_two_house] add=null 42229000 ⑧0 | D n2 none sus0 rs0 [temporary_two_house] | X n2 none sus0 rs0 [temporary_two_house] | 본문 area=undefined type=undefined 
+라디오 다목만: M n2 none sus0 rs0 [temporary_two_house] 42229000 ⑧0 | S n2 none sus0 rs0 [temporary_two_house] add=null 42229000 ⑧0 | D n2 none sus0 rs0 [temporary_two_house] | X n2 none sus0 rs0 [temporary_two_house] | 본문 area=undefined type=undefined 
+켬+라목: M n2 none sus0 rs0 [temporary_two_house] 42229000 ⑧0 | S n2 none sus0 rs0 [temporary_two_house] add=null 42229000 ⑧0 | D n2 none sus0 rs0 [temporary_two_house] | X n2 none sus0 rs0 [temporary_two_house] | 본문 area=true type=interest 
+켬+다목: M n2 none sus0 rs0 [temporary_two_house] 42229000 ⑧0 | S n2 none sus0 rs0 [temporary_two_house] add=null 42229000 ⑧0 | D n2 none sus0 rs0 [temporary_two_house] | X n2 none sus0 rs0 [temporary_two_house] | 본문 area=true type=decline 
+끔: M n2 none sus0 rs0 [temporary_two_house] 42229000 ⑧0 | S n2 none sus0 rs0 [temporary_two_house] add=null 42229000 ⑧0 | D n2 none sus0 rs0 [temporary_two_house] | X n2 none sus0 rs0 [temporary_two_house] | 본문 area=false type=undefined 
+
+== 부산 사하 취득 2026-03-01 기준시가 300000000 auto=null
+손대지 않음: M st400 undefined ⑧0 | S st400 add=undefined undefined ⑧0 | D st400 | X st400 | 본문 area=undefined type=undefined {"error":{"code":"INVALID_INPUT","message":"입력값이 올바르지 않습니다","fieldErrors":{"property.houses.1.region":["Invalid option: expected one of \"capital\"|\"non_capital\""]}}}
+토글 켬만: M st400 undefined ⑧0 | S st400 add=undefined undefined ⑧0 | D st400 | X st400 | 본문 area=true type=undefined {"error":{"code":"INVALID_INPUT","message":"입력값이 올바르지 않습니다","fieldErrors":{"property.houses.1.region":["Invalid option: expected one of \"capital\"|\"non_capital\""]}}}
+라디오 라목만: M st400 undefined ⑧0 | S st400 add=undefined undefined ⑧0 | D st400 | X st400 | 본문 area=undefined type=undefined {"error":{"code":"INVALID_INPUT","message":"입력값이 올바르지 않습니다","fieldErrors":{"property.houses.1.region":["Invalid option: expected one of \"capital\"|\"non_capital\""]}}}
+라디오 다목만: M st400 undefined ⑧0 | S st400 add=undefined undefined ⑧0 | D st400 | X st400 | 본문 area=undefined type=undefined {"error":{"code":"INVALID_INPUT","message":"입력값이 올바르지 않습니다","fieldErrors":{"property.houses.1.region":["Invalid option: expected one of \"capital\"|\"non_capital\""]}}}
+켬+라목: M st400 undefined ⑧0 | S st400 add=undefined undefined ⑧0 | D st400 | X st400 | 본문 area=true type=interest {"error":{"code":"INVALID_INPUT","message":"입력값이 올바르지 않습니다","fieldErrors":{"property.houses.1.region":["Invalid option: expected one of \"capital\"|\"non_capital\""]}}}
+켬+다목: M st400 undefined ⑧0 | S st400 add=undefined undefined ⑧0 | D st400 | X st400 | 본문 area=true type=decline {"error":{"code":"INVALID_INPUT","message":"입력값이 올바르지 않습니다","fieldErrors":{"property.houses.1.region":["Invalid option: expected one of \"capital\"|\"non_capital\""]}}}
+끔: M st400 undefined ⑧0 | S st400 add=undefined undefined ⑧0 | D st400 | X st400 | 본문 area=false type=undefined {"error":{"code":"INVALID_INPUT","message":"입력값이 올바르지 않습니다","fieldErrors":{"property.houses.1.region":["Invalid option: expected one of \"capital\"|\"non_capital\""]}}}
+
+== 부산 사하 취득 2026-03-01 기준시가 600000000 auto=null
+손대지 않음: M st400 undefined ⑧0 | S st400 add=undefined undefined ⑧0 | D st400 | X st400 | 본문 area=undefined type=undefined {"error":{"code":"INVALID_INPUT","message":"입력값이 올바르지 않습니다","fieldErrors":{"property.houses.1.region":["Invalid option: expected one of \"capital\"|\"non_capital\""]}}}
+토글 켬만: M st400 undefined ⑧0 | S st400 add=undefined undefined ⑧0 | D st400 | X st400 | 본문 area=true type=undefined {"error":{"code":"INVALID_INPUT","message":"입력값이 올바르지 않습니다","fieldErrors":{"property.houses.1.region":["Invalid option: expected one of \"capital\"|\"non_capital\""]}}}
+라디오 라목만: M st400 undefined ⑧0 | S st400 add=undefined undefined ⑧0 | D st400 | X st400 | 본문 area=undefined type=undefined {"error":{"code":"INVALID_INPUT","message":"입력값이 올바르지 않습니다","fieldErrors":{"property.houses.1.region":["Invalid option: expected one of \"capital\"|\"non_capital\""]}}}
+라디오 다목만: M st400 undefined ⑧0 | S st400 add=undefined undefined ⑧0 | D st400 | X st400 | 본문 area=undefined type=undefined {"error":{"code":"INVALID_INPUT","message":"입력값이 올바르지 않습니다","fieldErrors":{"property.houses.1.region":["Invalid option: expected one of \"capital\"|\"non_capital\""]}}}
+켬+라목: M st400 undefined ⑧0 | S st400 add=undefined undefined ⑧0 | D st400 | X st400 | 본문 area=true type=interest {"error":{"code":"INVALID_INPUT","message":"입력값이 올바르지 않습니다","fieldErrors":{"property.houses.1.region":["Invalid option: expected one of \"capital\"|\"non_capital\""]}}}
+켬+다목: M st400 undefined ⑧0 | S st400 add=undefined undefined ⑧0 | D st400 | X st400 | 본문 area=true type=decline {"error":{"code":"INVALID_INPUT","message":"입력값이 올바르지 않습니다","fieldErrors":{"property.houses.1.region":["Invalid option: expected one of \"capital\"|\"non_capital\""]}}}
+끔: M st400 undefined ⑧0 | S st400 add=undefined undefined ⑧0 | D st400 | X st400 | 본문 area=false type=undefined {"error":{"code":"INVALID_INPUT","message":"입력값이 올바르지 않습니다","fieldErrors":{"property.houses.1.region":["Invalid option: expected one of \"capital\"|\"non_capital\""]}}}
+
+== 대구 달서 취득 2026-03-01 기준시가 300000000 auto=null
+손대지 않음: M st400 undefined ⑧0 | S st400 add=undefined undefined ⑧0 | D st400 | X st400 | 본문 area=undefined type=undefined {"error":{"code":"INVALID_INPUT","message":"입력값이 올바르지 않습니다","fieldErrors":{"property.houses.1.region":["Invalid option: expected one of \"capital\"|\"non_capital\""]}}}
+토글 켬만: M st400 undefined ⑧0 | S st400 add=undefined undefined ⑧0 | D st400 | X st400 | 본문 area=true type=undefined {"error":{"code":"INVALID_INPUT","message":"입력값이 올바르지 않습니다","fieldErrors":{"property.houses.1.region":["Invalid option: expected one of \"capital\"|\"non_capital\""]}}}
+라디오 라목만: M st400 undefined ⑧0 | S st400 add=undefined undefined ⑧0 | D st400 | X st400 | 본문 area=undefined type=undefined {"error":{"code":"INVALID_INPUT","message":"입력값이 올바르지 않습니다","fieldErrors":{"property.houses.1.region":["Invalid option: expected one of \"capital\"|\"non_capital\""]}}}
+라디오 다목만: M st400 undefined ⑧0 | S st400 add=undefined undefined ⑧0 | D st400 | X st400 | 본문 area=undefined type=undefined {"error":{"code":"INVALID_INPUT","message":"입력값이 올바르지 않습니다","fieldErrors":{"property.houses.1.region":["Invalid option: expected one of \"capital\"|\"non_capital\""]}}}
+켬+라목: M st400 undefined ⑧0 | S st400 add=undefined undefined ⑧0 | D st400 | X st400 | 본문 area=true type=interest {"error":{"code":"INVALID_INPUT","message":"입력값이 올바르지 않습니다","fieldErrors":{"property.houses.1.region":["Invalid option: expected one of \"capital\"|\"non_capital\""]}}}
+켬+다목: M st400 undefined ⑧0 | S st400 add=undefined undefined ⑧0 | D st400 | X st400 | 본문 area=true type=decline {"error":{"code":"INVALID_INPUT","message":"입력값이 올바르지 않습니다","fieldErrors":{"property.houses.1.region":["Invalid option: expected one of \"capital\"|\"non_capital\""]}}}
+끔: M st400 undefined ⑧0 | S st400 add=undefined undefined ⑧0 | D st400 | X st400 | 본문 area=false type=undefined {"error":{"code":"INVALID_INPUT","message":"입력값이 올바르지 않습니다","fieldErrors":{"property.houses.1.region":["Invalid option: expected one of \"capital\"|\"non_capital\""]}}}
+
+== 대구 달서 취득 2026-03-01 기준시가 600000000 auto=null
+손대지 않음: M st400 undefined ⑧0 | S st400 add=undefined undefined ⑧0 | D st400 | X st400 | 본문 area=undefined type=undefined {"error":{"code":"INVALID_INPUT","message":"입력값이 올바르지 않습니다","fieldErrors":{"property.houses.1.region":["Invalid option: expected one of \"capital\"|\"non_capital\""]}}}
+토글 켬만: M st400 undefined ⑧0 | S st400 add=undefined undefined ⑧0 | D st400 | X st400 | 본문 area=true type=undefined {"error":{"code":"INVALID_INPUT","message":"입력값이 올바르지 않습니다","fieldErrors":{"property.houses.1.region":["Invalid option: expected one of \"capital\"|\"non_capital\""]}}}
+라디오 라목만: M st400 undefined ⑧0 | S st400 add=undefined undefined ⑧0 | D st400 | X st400 | 본문 area=undefined type=undefined {"error":{"code":"INVALID_INPUT","message":"입력값이 올바르지 않습니다","fieldErrors":{"property.houses.1.region":["Invalid option: expected one of \"capital\"|\"non_capital\""]}}}
+라디오 다목만: M st400 undefined ⑧0 | S st400 add=undefined undefined ⑧0 | D st400 | X st400 | 본문 area=undefined type=undefined {"error":{"code":"INVALID_INPUT","message":"입력값이 올바르지 않습니다","fieldErrors":{"property.houses.1.region":["Invalid option: expected one of \"capital\"|\"non_capital\""]}}}
+켬+라목: M st400 undefined ⑧0 | S st400 add=undefined undefined ⑧0 | D st400 | X st400 | 본문 area=true type=interest {"error":{"code":"INVALID_INPUT","message":"입력값이 올바르지 않습니다","fieldErrors":{"property.houses.1.region":["Invalid option: expected one of \"capital\"|\"non_capital\""]}}}
+켬+다목: M st400 undefined ⑧0 | S st400 add=undefined undefined ⑧0 | D st400 | X st400 | 본문 area=true type=decline {"error":{"code":"INVALID_INPUT","message":"입력값이 올바르지 않습니다","fieldErrors":{"property.houses.1.region":["Invalid option: expected one of \"capital\"|\"non_capital\""]}}}
+끔: M st400 undefined ⑧0 | S st400 add=undefined undefined ⑧0 | D st400 | X st400 | 본문 area=false type=undefined {"error":{"code":"INVALID_INPUT","message":"입력값이 올바르지 않습니다","fieldErrors":{"property.houses.1.region":["Invalid option: expected one of \"capital\"|\"non_capital\""]}}}
+
+== 성남 분당 취득 2026-03-01 기준시가 300000000 auto=null
+손대지 않음: M n2 none sus0 rs0 [temporary_two_house] 42229000 ⑧0 | S n2 none sus0 rs0 [temporary_two_house] add=null 42229000 ⑧0 | D n2 none sus0 rs0 [temporary_two_house] | X n2 none sus0 rs0 [temporary_two_house] | 본문 area=undefined type=undefined 
+토글 켬만: M n1 none sus0 rs0 [] 42229000 ⑧0 | S n1 none sus0 rs0 [] add=null 42229000 ⑧0 | D n1 none sus0 rs0 [] | X n1 none sus0 rs0 [] | 본문 area=true type=undefined 
+라디오 라목만: M n2 none sus0 rs0 [temporary_two_house] 42229000 ⑧0 | S n2 none sus0 rs0 [temporary_two_house] add=null 42229000 ⑧0 | D n2 none sus0 rs0 [temporary_two_house] | X n2 none sus0 rs0 [temporary_two_house] | 본문 area=undefined type=undefined 
+라디오 다목만: M n2 none sus0 rs0 [temporary_two_house] 42229000 ⑧0 | S n2 none sus0 rs0 [temporary_two_house] add=null 42229000 ⑧0 | D n2 none sus0 rs0 [temporary_two_house] | X n2 none sus0 rs0 [temporary_two_house] | 본문 area=undefined type=undefined 
+켬+라목: M n2 none sus0 rs0 [temporary_two_house] 42229000 ⑧0 | S n2 none sus0 rs0 [temporary_two_house] add=null 42229000 ⑧0 | D n2 none sus0 rs0 [temporary_two_house] | X n2 none sus0 rs0 [temporary_two_house] | 본문 area=true type=interest 
+켬+다목: M n2 none sus0 rs0 [temporary_two_house] 42229000 ⑧0 | S n2 none sus0 rs0 [temporary_two_house] add=null 42229000 ⑧0 | D n2 none sus0 rs0 [temporary_two_house] | X n2 none sus0 rs0 [temporary_two_house] | 본문 area=true type=decline 
+끔: M n2 none sus0 rs0 [temporary_two_house] 42229000 ⑧0 | S n2 none sus0 rs0 [temporary_two_house] add=null 42229000 ⑧0 | D n2 none sus0 rs0 [temporary_two_house] | X n2 none sus0 rs0 [temporary_two_house] | 본문 area=false type=undefined 
+
+== 성남 분당 취득 2026-03-01 기준시가 600000000 auto=null
+손대지 않음: M n2 none sus0 rs0 [temporary_two_house] 42229000 ⑧0 | S n2 none sus0 rs0 [temporary_two_house] add=null 42229000 ⑧0 | D n2 none sus0 rs0 [temporary_two_house] | X n2 none sus0 rs0 [temporary_two_house] | 본문 area=undefined type=undefined 
+토글 켬만: M n2 none sus0 rs0 [temporary_two_house] 42229000 ⑧0 | S n2 none sus0 rs0 [temporary_two_house] add=null 42229000 ⑧0 | D n2 none sus0 rs0 [temporary_two_house] | X n2 none sus0 rs0 [temporary_two_house] | 본문 area=true type=undefined 
+라디오 라목만: M n2 none sus0 rs0 [temporary_two_house] 42229000 ⑧0 | S n2 none sus0 rs0 [temporary_two_house] add=null 42229000 ⑧0 | D n2 none sus0 rs0 [temporary_two_house] | X n2 none sus0 rs0 [temporary_two_house] | 본문 area=undefined type=undefined 
+라디오 다목만: M n2 none sus0 rs0 [temporary_two_house] 42229000 ⑧0 | S n2 none sus0 rs0 [temporary_two_house] add=null 42229000 ⑧0 | D n2 none sus0 rs0 [temporary_two_house] | X n2 none sus0 rs0 [temporary_two_house] | 본문 area=undefined type=undefined 
+켬+라목: M n2 none sus0 rs0 [temporary_two_house] 42229000 ⑧0 | S n2 none sus0 rs0 [temporary_two_house] add=null 42229000 ⑧0 | D n2 none sus0 rs0 [temporary_two_house] | X n2 none sus0 rs0 [temporary_two_house] | 본문 area=true type=interest 
+켬+다목: M n2 none sus0 rs0 [temporary_two_house] 42229000 ⑧0 | S n2 none sus0 rs0 [temporary_two_house] add=null 42229000 ⑧0 | D n2 none sus0 rs0 [temporary_two_house] | X n2 none sus0 rs0 [temporary_two_house] | 본문 area=true type=decline 
+끔: M n2 none sus0 rs0 [temporary_two_house] 42229000 ⑧0 | S n2 none sus0 rs0 [temporary_two_house] add=null 42229000 ⑧0 | D n2 none sus0 rs0 [temporary_two_house] | X n2 none sus0 rs0 [temporary_two_house] | 본문 area=false type=undefined 
+
+== 청주 흥덕(미지정) 취득 2026-03-01 기준시가 300000000 auto=null
+손대지 않음: M n2 none sus0 rs0 [temporary_two_house] 42229000 ⑧0 | S n2 none sus0 rs0 [temporary_two_house] add=null 42229000 ⑧0 | D n2 none sus0 rs0 [temporary_two_house] | X n2 none sus0 rs0 [temporary_two_house] | 본문 area=undefined type=undefined 
+토글 켬만: M n1 none sus0 rs0 [] 42229000 ⑧0 | S n1 none sus0 rs0 [] add=null 42229000 ⑧0 | D n1 none sus0 rs0 [] | X n1 none sus0 rs0 [] | 본문 area=true type=undefined 
+라디오 라목만: M n2 none sus0 rs0 [temporary_two_house] 42229000 ⑧0 | S n2 none sus0 rs0 [temporary_two_house] add=null 42229000 ⑧0 | D n2 none sus0 rs0 [temporary_two_house] | X n2 none sus0 rs0 [temporary_two_house] | 본문 area=undefined type=undefined 
+라디오 다목만: M n2 none sus0 rs0 [temporary_two_house] 42229000 ⑧0 | S n2 none sus0 rs0 [temporary_two_house] add=null 42229000 ⑧0 | D n2 none sus0 rs0 [temporary_two_house] | X n2 none sus0 rs0 [temporary_two_house] | 본문 area=undefined type=undefined 
+켬+라목: M n1 none sus0 rs0 [] 42229000 ⑧0 | S n1 none sus0 rs0 [] add=null 42229000 ⑧0 | D n1 none sus0 rs0 [] | X n1 none sus0 rs0 [] | 본문 area=true type=interest 
+켬+다목: M n1 none sus0 rs0 [] 42229000 ⑧0 | S n1 none sus0 rs0 [] add=null 42229000 ⑧0 | D n1 none sus0 rs0 [] | X n1 none sus0 rs0 [] | 본문 area=true type=decline 
+끔: M n2 none sus0 rs0 [temporary_two_house] 42229000 ⑧0 | S n2 none sus0 rs0 [temporary_two_house] add=null 42229000 ⑧0 | D n2 none sus0 rs0 [temporary_two_house] | X n2 none sus0 rs0 [temporary_two_house] | 본문 area=false type=undefined 
+
+== 청주 흥덕(미지정) 취득 2026-03-01 기준시가 600000000 auto=null
+손대지 않음: M n2 none sus0 rs0 [temporary_two_house] 42229000 ⑧0 | S n2 none sus0 rs0 [temporary_two_house] add=null 42229000 ⑧0 | D n2 none sus0 rs0 [temporary_two_house] | X n2 none sus0 rs0 [temporary_two_house] | 본문 area=undefined type=undefined 
+토글 켬만: M n2 none sus0 rs0 [temporary_two_house] 42229000 ⑧0 | S n2 none sus0 rs0 [temporary_two_house] add=null 42229000 ⑧0 | D n2 none sus0 rs0 [temporary_two_house] | X n2 none sus0 rs0 [temporary_two_house] | 본문 area=true type=undefined 
+라디오 라목만: M n2 none sus0 rs0 [temporary_two_house] 42229000 ⑧0 | S n2 none sus0 rs0 [temporary_two_house] add=null 42229000 ⑧0 | D n2 none sus0 rs0 [temporary_two_house] | X n2 none sus0 rs0 [temporary_two_house] | 본문 area=undefined type=undefined 
+라디오 다목만: M n2 none sus0 rs0 [temporary_two_house] 42229000 ⑧0 | S n2 none sus0 rs0 [temporary_two_house] add=null 42229000 ⑧0 | D n2 none sus0 rs0 [temporary_two_house] | X n2 none sus0 rs0 [temporary_two_house] | 본문 area=undefined type=undefined 
+켬+라목: M n2 none sus0 rs0 [temporary_two_house] 42229000 ⑧0 | S n2 none sus0 rs0 [temporary_two_house] add=null 42229000 ⑧0 | D n2 none sus0 rs0 [temporary_two_house] | X n2 none sus0 rs0 [temporary_two_house] | 본문 area=true type=interest 
+켬+다목: M n1 none sus0 rs0 [] 42229000 ⑧0 | S n1 none sus0 rs0 [] add=null 42229000 ⑧0 | D n1 none sus0 rs0 [] | X n1 none sus0 rs0 [] | 본문 area=true type=decline 
+끔: M n2 none sus0 rs0 [temporary_two_house] 42229000 ⑧0 | S n2 none sus0 rs0 [temporary_two_house] add=null 42229000 ⑧0 | D n2 none sus0 rs0 [temporary_two_house] | X n2 none sus0 rs0 [temporary_two_house] | 본문 area=false type=undefined 
+
+== 삼척(감소) 취득 2026-03-01 기준시가 300000000 auto=decline
+손대지 않음: M n1 none sus0 rs0 [] 42229000 ⑧0 | S n1 none sus0 rs0 [] add=null 42229000 ⑧0 | D n1 none sus0 rs0 [] | X n1 none sus0 rs0 [] | 본문 area=undefined type=undefined 
+토글 켬만: M n1 none sus0 rs0 [] 42229000 ⑧0 | S n1 none sus0 rs0 [] add=null 42229000 ⑧0 | D n1 none sus0 rs0 [] | X n1 none sus0 rs0 [] | 본문 area=true type=undefined 
+라디오 라목만: M n1 none sus0 rs0 [] 42229000 ⑧0 | S n1 none sus0 rs0 [] add=null 42229000 ⑧0 | D n1 none sus0 rs0 [] | X n1 none sus0 rs0 [] | 본문 area=undefined type=undefined 
+라디오 다목만: M n1 none sus0 rs0 [] 42229000 ⑧0 | S n1 none sus0 rs0 [] add=null 42229000 ⑧0 | D n1 none sus0 rs0 [] | X n1 none sus0 rs0 [] | 본문 area=undefined type=undefined 
+켬+라목: M n1 none sus0 rs0 [] 42229000 ⑧0 | S n1 none sus0 rs0 [] add=null 42229000 ⑧0 | D n1 none sus0 rs0 [] | X n1 none sus0 rs0 [] | 본문 area=true type=interest 
+켬+다목: M n1 none sus0 rs0 [] 42229000 ⑧0 | S n1 none sus0 rs0 [] add=null 42229000 ⑧0 | D n1 none sus0 rs0 [] | X n1 none sus0 rs0 [] | 본문 area=true type=decline 
+끔: M n2 none sus0 rs0 [temporary_two_house] 42229000 ⑧0 | S n2 none sus0 rs0 [temporary_two_house] add=null 42229000 ⑧0 | D n2 none sus0 rs0 [temporary_two_house] | X n2 none sus0 rs0 [temporary_two_house] | 본문 area=false type=undefined 
+
+== 삼척(감소) 취득 2026-03-01 기준시가 600000000 auto=decline
+손대지 않음: M n1 none sus0 rs0 [] 42229000 ⑧0 | S n1 none sus0 rs0 [] add=null 42229000 ⑧0 | D n1 none sus0 rs0 [] | X n1 none sus0 rs0 [] | 본문 area=undefined type=undefined 
+토글 켬만: M n1 none sus0 rs0 [] 42229000 ⑧0 | S n1 none sus0 rs0 [] add=null 42229000 ⑧0 | D n1 none sus0 rs0 [] | X n1 none sus0 rs0 [] | 본문 area=true type=undefined 
+라디오 라목만: M n1 none sus0 rs0 [] 42229000 ⑧0 | S n1 none sus0 rs0 [] add=null 42229000 ⑧0 | D n1 none sus0 rs0 [] | X n1 none sus0 rs0 [] | 본문 area=undefined type=undefined 
+라디오 다목만: M n1 none sus0 rs0 [] 42229000 ⑧0 | S n1 none sus0 rs0 [] add=null 42229000 ⑧0 | D n1 none sus0 rs0 [] | X n1 none sus0 rs0 [] | 본문 area=undefined type=undefined 
+켬+라목: M n2 none sus0 rs0 [temporary_two_house] 42229000 ⑧0 | S n2 none sus0 rs0 [temporary_two_house] add=null 42229000 ⑧0 | D n2 none sus0 rs0 [temporary_two_house] | X n2 none sus0 rs0 [temporary_two_house] | 본문 area=true type=interest 
+켬+다목: M n1 none sus0 rs0 [] 42229000 ⑧0 | S n1 none sus0 rs0 [] add=null 42229000 ⑧0 | D n1 none sus0 rs0 [] | X n1 none sus0 rs0 [] | 본문 area=true type=decline 
+끔: M n2 none sus0 rs0 [temporary_two_house] 42229000 ⑧0 | S n2 none sus0 rs0 [temporary_two_house] add=null 42229000 ⑧0 | D n2 none sus0 rs0 [temporary_two_house] | X n2 none sus0 rs0 [temporary_two_house] | 본문 area=false type=undefined 
+
+== 통영(관심→10.20 감소) 취득 2026-03-01 기준시가 300000000 auto=interest
+손대지 않음: M n1 none sus0 rs0 [] 42229000 ⑧0 | S n1 none sus0 rs0 [] add=null 42229000 ⑧0 | D n1 none sus0 rs0 [] | X n1 none sus0 rs0 [] | 본문 area=undefined type=undefined 
+토글 켬만: M n1 none sus0 rs0 [] 42229000 ⑧0 | S n1 none sus0 rs0 [] add=null 42229000 ⑧0 | D n1 none sus0 rs0 [] | X n1 none sus0 rs0 [] | 본문 area=true type=undefined 
+라디오 라목만: M n1 none sus0 rs0 [] 42229000 ⑧0 | S n1 none sus0 rs0 [] add=null 42229000 ⑧0 | D n1 none sus0 rs0 [] | X n1 none sus0 rs0 [] | 본문 area=undefined type=undefined 
+라디오 다목만: M n1 none sus0 rs0 [] 42229000 ⑧0 | S n1 none sus0 rs0 [] add=null 42229000 ⑧0 | D n1 none sus0 rs0 [] | X n1 none sus0 rs0 [] | 본문 area=undefined type=undefined 
+켬+라목: M n1 none sus0 rs0 [] 42229000 ⑧0 | S n1 none sus0 rs0 [] add=null 42229000 ⑧0 | D n1 none sus0 rs0 [] | X n1 none sus0 rs0 [] | 본문 area=true type=interest 
+켬+다목: M n1 none sus0 rs0 [] 42229000 ⑧0 | S n1 none sus0 rs0 [] add=null 42229000 ⑧0 | D n1 none sus0 rs0 [] | X n1 none sus0 rs0 [] | 본문 area=true type=decline 
+끔: M n2 none sus0 rs0 [temporary_two_house] 42229000 ⑧0 | S n2 none sus0 rs0 [temporary_two_house] add=null 42229000 ⑧0 | D n2 none sus0 rs0 [temporary_two_house] | X n2 none sus0 rs0 [temporary_two_house] | 본문 area=false type=undefined 
+
+== 통영(관심→10.20 감소) 취득 2026-03-01 기준시가 600000000 auto=interest
+손대지 않음: M n2 none sus0 rs0 [temporary_two_house] 42229000 ⑧0 | S n2 none sus0 rs0 [temporary_two_house] add=null 42229000 ⑧0 | D n2 none sus0 rs0 [temporary_two_house] | X n2 none sus0 rs0 [temporary_two_house] | 본문 area=undefined type=undefined 
+토글 켬만: M n2 none sus0 rs0 [temporary_two_house] 42229000 ⑧0 | S n2 none sus0 rs0 [temporary_two_house] add=null 42229000 ⑧0 | D n2 none sus0 rs0 [temporary_two_house] | X n2 none sus0 rs0 [temporary_two_house] | 본문 area=true type=undefined 
+라디오 라목만: M n2 none sus0 rs0 [temporary_two_house] 42229000 ⑧0 | S n2 none sus0 rs0 [temporary_two_house] add=null 42229000 ⑧0 | D n2 none sus0 rs0 [temporary_two_house] | X n2 none sus0 rs0 [temporary_two_house] | 본문 area=undefined type=undefined 
+라디오 다목만: M n2 none sus0 rs0 [temporary_two_house] 42229000 ⑧0 | S n2 none sus0 rs0 [temporary_two_house] add=null 42229000 ⑧0 | D n2 none sus0 rs0 [temporary_two_house] | X n2 none sus0 rs0 [temporary_two_house] | 본문 area=undefined type=undefined 
+켬+라목: M n2 none sus0 rs0 [temporary_two_house] 42229000 ⑧0 | S n2 none sus0 rs0 [temporary_two_house] add=null 42229000 ⑧0 | D n2 none sus0 rs0 [temporary_two_house] | X n2 none sus0 rs0 [temporary_two_house] | 본문 area=true type=interest 
+켬+다목: M n1 none sus0 rs0 [] 42229000 ⑧0 | S n1 none sus0 rs0 [] add=null 42229000 ⑧0 | D n1 none sus0 rs0 [] | X n1 none sus0 rs0 [] | 본문 area=true type=decline 
+끔: M n2 none sus0 rs0 [temporary_two_house] 42229000 ⑧0 | S n2 none sus0 rs0 [temporary_two_house] add=null 42229000 ⑧0 | D n2 none sus0 rs0 [temporary_two_house] | X n2 none sus0 rs0 [temporary_two_house] | 본문 area=false type=undefined 

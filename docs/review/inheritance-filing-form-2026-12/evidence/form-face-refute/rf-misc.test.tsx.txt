@@ -1,0 +1,89 @@
+import { describe, it, vi } from "vitest";
+import { isValidElement, type ReactElement, type ReactNode } from "react";
+import { NextRequest } from "next/server";
+
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+
+import { POST } from "@/app/api/calc/inheritance/route";
+import { buildFilingForm9Data } from "@/lib/calc/filing-form-9-data";
+import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
+import { FilingForm9PdfPage } from "@/lib/pdf/InheritanceFilingForm9PdfDocument";
+import { FF9_CALC_LABELS, FF9_IDENTITY_LABELS, FF9_SUBMISSION_DOCS, FF9_OFFICER_CHECK_DOCS, FF9_CONFIRM_TEXT, FF9_AGENT_CONFIRM_TEXT, FF9_CONSENT_TEXT, FF9_FILING_KINDS } from "@/components/calc/inheritance/filing-form-9/filing-form-9-constants";
+
+function flat(node: ReactNode, acc: string[] = []): string[] {
+  if (node == null || typeof node === "boolean") return acc;
+  if (typeof node === "string" || typeof node === "number") { acc.push(String(node)); return acc; }
+  if (Array.isArray(node)) { node.forEach((n) => flat(n, acc)); return acc; }
+  if (isValidElement(node)) {
+    const el = node as ReactElement<{ children?: ReactNode }>;
+    if (typeof el.type === "function") return flat((el.type as (p: unknown) => ReactNode)(el.props), acc);
+    flat(el.props.children, acc);
+  }
+  return acc;
+}
+type H = Record<string, unknown> & { id: string; name?: string };
+async function run(name: string, heirs: H[], alloc: Record<string, number>, deathDate = "2026-07-15") {
+  const total = Object.values(alloc).reduce((a, b) => a + b, 0);
+  const estateItems = [{ id: "e1", category: "cash", name: "현금", marketValue: total, heirAllocations: Object.entries(alloc).map(([heirId, amount]) => ({ heirId, amount })) }];
+  const body = { decedentType: "resident", deathDate, estateItems, funeralExpense: 0, funeralIncludesBongan: false, debts: 0, preGiftsWithin10Years: [], heirs, deductionInput: { heirs }, creditInput: { isFiledOnTime: true, priorGifts: [] } };
+  let v: unknown; try { v = validateInheritanceTaxInput(body as never); } catch (e) { v = "THROW " + (e as Error).message; }
+  const res = await POST(new NextRequest("http://localhost/api/calc/inheritance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
+  const json = await res.json();
+  if (res.status !== 200) { console.log(`[${name}] ⑧=${v ?? "통과"} route=${res.status} ${JSON.stringify(json).slice(0, 300)}`); return null; }
+  const r = json.result; const per = r.heirAllocationResult?.perHeir ?? {};
+  const d = r.heirAllocationResult ? buildFilingForm9Data(r, heirs as never, deathDate, "고피상", "420202-1000000", undefined, undefined, { road: "", jibun: "부산광역시 해운대구 우동 100", detail: "3층" } as never) : null;
+  console.log(`[${name}] ⑧=${v ?? "통과"} route=200 ①=${JSON.stringify(d?.declarant?.name)} ②=${JSON.stringify(d?.declarant?.residentNumber)} ⑤=${JSON.stringify(d?.declarant?.relationLabel)} ⑧=${d?.decedentName} ⑨=${d?.decedentResidentNumber} ⑪=${d?.decedentAddressText} ⑬=${d?.deathDate} | ${heirs.map((h) => `${h.name}{payer=${per[h.id]?.isTaxPayer},tax=${per[h.id]?.finalTax}}`).join(" ")}`);
+  return d;
+}
+const sp = { id: "sp", relation: "spouse", name: "처", residentNumber: "550505-2000000", birthDate: "1955-05-05" };
+const a = { id: "a", relation: "child", name: "갑", residentNumber: "780808-2000000", birthDate: "1978-08-08" };
+const b = { id: "b", relation: "child", name: "을", residentNumber: "810909-1000000", birthDate: "1981-09-09" };
+
+describe("refute misc", () => {
+  it("여권번호", async () => {
+    await run("P1 여권번호+생년월일", [{ id: "f", relation: "child", name: "Maria", residentNumber: "PA7654321", birthDate: "1975-03-03" }], { f: 3e9 });
+    await run("P2 번호 없음+생년월일", [{ id: "f", relation: "child", name: "Maria", birthDate: "1975-03-03" }], { f: 3e9 });
+    await run("P3 외국인등록번호", [{ id: "f", relation: "child", name: "Maria", residentNumber: "7503036123456" }], { f: 3e9 });
+  });
+  it("정상 구성 신고인", async () => {
+    await run("N1 을·갑·처(입력순)", [b, a, sp], { sp: 1e9, a: 1e9, b: 1e9 });
+    await run("N2 처 배분0 + 갑", [a, sp], { a: 3e9 });
+    await run("N3 이름 공백 처 + 갑", [{ ...sp, name: "  " }, a], { sp: 1.5e9, a: 1.5e9 });
+    await run("N4 이름 없는 을(먼저)+갑", [{ ...b, name: undefined }, a], { a: 1.5e9, b: 1.5e9 });
+  });
+  it("PDF 서명 줄 원문 조각", async () => {
+    const d = await run("S1", [a, b], { a: 1.5e9, b: 1.5e9 });
+    const pdf = flat(<FilingForm9PdfPage data={d!} />);
+    const i = pdf.findIndex((x) => x === "신고인 (서명 또는 인)");
+    console.log("PDF 서명 앞 조각:", JSON.stringify(pdf.slice(i - 2, i + 1)), "| 동의서 뒤 조각:", JSON.stringify(pdf.slice(pdf.findIndex((x) => x.startsWith("본인은")), pdf.findIndex((x) => x.startsWith("본인은")) + 3)));
+    console.log("PDF 표 머리:", JSON.stringify(pdf.slice(pdf.indexOf("번호"), pdf.indexOf("번호") + 3)), "㊷~㊺:", JSON.stringify(pdf.slice(pdf.indexOf("㊷"), pdf.indexOf("㊷") + 12)));
+  });
+  it("라벨 원문 대조(직접 조회본에서 옮김)", () => {
+    const n = (s: string) => s.replace(/\s+/g, "").replace(/[ㆍ·]/g, "·").replace(/[−-]/g, "-");
+    const official: Record<string, string> = {
+      "⑱": "상속세과세가액", "⑲": "상속공제액", "⑳": "감정평가수수료", "㉑": "과세표준 (⑰ - ⑱ - ⑲ - ⑳)", "㉒": "세율", "㉓": "산출세액",
+      "㉔": "세대생략가산액(「상속세 및 증여세법」 제27조)", "㉕": "산출세액 (㉓ + ㉔)", "㉖": "이자상당액", "㉗": "문화재 등 징수유예세액",
+      "㉘": "계 (㉙ + ㉜ + ㉝ + ㉞ + ㉟)", "㉙": "증여세액공제 소계 (㉚ + ㉛ )", "㉚": "「상속세 및 증여세법」제28조", "㉛": "「조세특례제한법」제30조의5 및 제30조의6",
+      "㉜": "외국납부세액공제(「상속세 및 증여세법」 제29조)", "㉝": "단기세액 공제(「상속세 및 증여세법」 제30조)", "㉞": "신고세액공제(「상속세 및 증여세법」 제69조)", "㉟": "그 밖의 공제",
+      bequestValue: "유증 등 재산가액", exemptionAmount: "면제세액(「상속세 및 증여세법」 제3조의2)", "㊱": "면제분 납부세액(합계액)",
+      "㊲": "공제·면제 후 납부할 세액(㉕ + ㉖ - ㉗ - ㉘ + ㊱)", "㊳": "가업상속 납부유예 세액", "㊴": "신고불성실가산세", "㊵": "납부지연가산세",
+      "㊶": "납부할 세액(합계액)(㊲ - ㊳ + ㊴ + ㊵)", paymentMethodTitle: "납부방법", "㊷": "연부연납", "㊸": "물납", "㊹": "분납", "㊺": "신고납부",
+    };
+    for (const [k, o] of Object.entries(official)) if (n(FF9_CALC_LABELS[k] ?? "") !== n(o)) console.log("라벨 다름", k, JSON.stringify(FF9_CALC_LABELS[k]), "vs", JSON.stringify(o));
+    const id: Record<string, string> = { "①": "성 명", "②": "주민등록번호", "③": "전자우편 주소", "④": "주 소", "⑤": "피상속인과의 관계", "⑥": "전화번호", "⑦": "외국에 주소를 둔 상속인이 있는지 여부", "⑧": "성 명", "⑨": "주민등록번호", "⑩": "거주구분", "⑪": "주 소", "⑫": "상속원인", "⑬": "상속개시일", "⑭": "성명", "⑮": "사업자등록번호", "⑯": "관리번호", "⑰": "전화번호", postManagement: "사후관리위반신고" };
+    for (const [k, o] of Object.entries(id)) if (n((FF9_IDENTITY_LABELS as Record<string, string>)[k] ?? "") !== n(o)) console.log("식별 라벨 다름", k);
+    const docs = ["1. 상속세과세가액계산명세서(부표 1) 1부", "2. 상속인별 상속재산 및 평가명세서(부표 2) 1부", "3. 채무ㆍ공과금ㆍ장례비용 및 상속공제명세서(부표 3) 1부", "4. 상속개시 전 1(2)년 이내 재산처분ㆍ채무부담 내역 및 사용처소명명세서(부표 4) 1부", "5. 영리법인 상속세 면제 및 납부 명세서(부표 5) 1부"];
+    docs.forEach((o, i) => { if (n(FF9_SUBMISSION_DOCS[i]) !== n(o)) console.log("제출서류 다름", i); });
+    const off = ["1. 주민등록표등본", "2. 피상속인 및 상속인의 관계를 알 수 있는 가족관계등록부"];
+    off.forEach((o, i) => { if (n(FF9_OFFICER_CHECK_DOCS[i]) !== n(o)) console.log("확인사항 다름", i); });
+    const conf = "「상속세 및 증여세법」 제67조 및 같은 법 시행령 제64조제1항에 따라 상속세의 과세가액 및 과세표준을 신고하며, 위 내용을 충분히 검토하였고 신고인이 알고 있는 사실을 그대로 적었음을 확인합니다.";
+    const agent = "세무대리인은 조세전문자격자로서 위 신고서를 성실하고 공정하게 작성하였음을 확인합니다.";
+    const consent = "본인은 이 건 업무처리와 관련하여 담당 공무원이 「전자정부법」 제36조제1항에 따른 행정정보의 공동이용을 통하여 위의 담당 공무원 확인 사항을 확인하는 것에 동의합니다. * 동의하지 않는 경우에는 신고인이 직접 관련 서류를 제출해야 합니다.";
+    console.log("확인문구", n(FF9_CONFIRM_TEXT) === n(conf), "대리인", n(FF9_AGENT_CONFIRM_TEXT) === n(agent), "동의서", n(FF9_CONSENT_TEXT) === n(consent), "신고구분", JSON.stringify(FF9_FILING_KINDS));
+    console.log("라벨 대조 끝");
+  });
+});

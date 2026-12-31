@@ -1,0 +1,61 @@
+import fs from "node:fs";
+import { it, vi, beforeEach, afterEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>();
+  return { ...actual, preloadTaxRates: vi.fn() };
+});
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(true),
+}));
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { createDefaultTransferFormData } from "@/lib/stores/calc-wizard-store";
+import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
+import type { HouseEntry } from "@/lib/stores/calc-wizard-asset-nbl";
+import { CARRYOVER_DEFAULTS } from "@/lib/stores/calc-wizard-asset-carryover";
+import type { MultiTransferFormData } from "@/lib/stores/multi-transfer-tax-store";
+import { runMulti } from "./calc/_helpers/single-multi-route-parity";
+import { validateMultiSettings, notReadyPropertiesMessage } from "@/lib/calc/multi-transfer-tax-validate";
+import { collectMultiRosterIssues } from "@/lib/calc/multi-roster-parity";
+const F = "<scratchpad>/c2_carry.txt";
+const GANGNAM = "1168010100";
+const row = (id: string, acq: string, over: Partial<HouseEntry> = {}): HouseEntry => ({
+  id, region: "capital", regionCode: GANGNAM, acquisitionDate: acq, officialPrice: "900000000", isInherited: false, isLongTermRental: false,
+  isApartment: true, isOfficetel: false, isUnsoldHousing: false, addressJibun: `주소 ${id}`, ...over }) as HouseEntry;
+function mk(id: string, acq: string, td: string, sale: string, cost: string, houses: HouseEntry[], over: Partial<TransferFormData> = {}, asset: Record<string, unknown> = {}): TransferFormData {
+  const f = createDefaultTransferFormData();
+  Object.assign(f, { transferDate: td, isOneHousehold: true, contractTotalPrice: sale, householdNoPresaleRightsConfirmed: true,
+    householdNoOtherHousesConfirmed: houses.length === 0, residencePeriodMonths: "60", houses, householdHousingCount: String(houses.length + 1),
+    isRegulatedArea: true, wasRegulatedAtAcquisition: false, surchargeReliefHouse: "no", ...over });
+  Object.assign(f.assets[0], { assetKind: "housing", acquisitionCause: "purchase", acquisitionDate: acq, actualSalePrice: sale,
+    fixedAcquisitionPrice: cost, addressJibun: `주소 ${id}`, regionCode: GANGNAM, residenceInputMode: "direct", residencePeriods: [], residencePeriodMonthsAsset: "60", ...asset });
+  return f;
+}
+const CO = { ...CARRYOVER_DEFAULTS, giftRegistryDate: "2018-06-01", donorAcquisitionDate: "2005-01-01", donorAcquisitionPrice: "300000000",
+  useEstimatedAcquisition: false, giftTaxAmount: "60000000", giftDateValuation: "600000000", donorRelation: "spouse", donorSameHousehold: "no" };
+const co = (id: string, td: string, sale: string, houses: HouseEntry[], over: Partial<TransferFormData> = {}) =>
+  mk(id, "", td, sale, "", houses, over, { acquisitionCause: "carryover_gift", carryover: { ...CO, giftRegistryDate: "2020-06-01" } });
+beforeEach(() => { vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+afterEach(() => vi.unstubAllGlobals());
+const settings = (forms: TransferFormData[]) => ({ taxYear: Number(forms[0].transferDate.slice(0, 4)), annualBasicDeductionUsed: "0", basicDeductionAllocation: "EARLIEST_TRANSFER",
+  properties: forms.map((form, i) => ({ propertyId: `p${i + 1}`, propertyLabel: `자산${i + 1}`, form, completionPercent: 100 })) }) as unknown as MultiTransferFormData;
+async function show(label: string, forms: TransferFormData[]) {
+  const s = settings(forms);
+  const m = await runMulti(forms);
+  const d = (m.json.data ?? {}) as Record<string, unknown>;
+  fs.appendFileSync(F, JSON.stringify({ label, validate: validateMultiSettings(s), notReady: notReadyPropertiesMessage(s.properties), issues: collectMultiRosterIssues(s.properties).map((i) => [i.kind, i.propertyId, i.blocking]),
+    status: m.status, err: m.status === 200 ? undefined : m.json, total: m.totalTax, calc: d.calculatedTax, method: d.comparedTaxApplied,
+    props: m.props.map((p) => [p.propertyId, p.isExempt, p.exemptReason, p.rateGroup, p.income ?? p.transferIncome, p.appliedRate, p.surchargeRate, p.surchargeType]), warnings: (d.warnings as string[] | undefined)?.map((w) => w.slice(0, 140)) }) + "\n");
+}
+it("init", () => fs.writeFileSync(F, ""));
+// Q=매매 B(2015 취득, 2026-09 양도), P=A(2026-06 양도)
+const B = (houses: HouseEntry[], td = "2026-09-10") => mk("B", "2015-01-01", td, "1000000000", "500000000", houses);
+it("b0 대조 — A 매매, 명부 비움+없음 확인(차단돼야)", async () => { await show("b0 purchase empty", [mk("A", "2020-06-01", "2026-06-10", "1100000000", "600000000", []), B([])]); });
+it("b1 A 이월과세, 명부 비움+없음 확인", async () => { await show("b1 carry P empty", [co("A", "2026-06-10", "1100000000", []), B([])]); });
+it("b2 A 이월과세, 명부에 B 기재", async () => { await show("b2 carry P listed", [co("A", "2026-06-10", "1100000000", [row("B", "2015-01-01")]), B([])]); });
+it("b3 A 매매, B가 이월과세(뒤 건) — A 명부 비움", async () => { await show("b3 carry Q", [mk("A", "2015-01-01", "2026-06-10", "1100000000", "600000000", []), co("B", "2026-09-10", "1000000000", [])]); });
+it("b4 같은 날 — 둘 다 1채, 하나가 이월과세", async () => { await show("b4 same day carry", [co("A", "2026-09-10", "1100000000", []), B([])]); });
+it("b5 대조 같은 날 — 둘 다 매매", async () => { await show("b5 same day purchase", [mk("A", "2020-06-01", "2026-09-10", "1100000000", "600000000", []), B([])]); });
+it("b6 잔존형 — 앞 건 이월과세가 뒤 건 명부에 남음", async () => { await show("b6 lingering carry", [co("A", "2026-06-10", "1100000000", [row("B", "2015-01-01")]), B([row("A", "2020-06-01")])]); });
+it("b7 대조 잔존형 — 앞 건 매매", async () => { await show("b7 lingering purchase", [mk("A", "2020-06-01", "2026-06-10", "1100000000", "600000000", [row("B", "2015-01-01")]), B([row("A", "2020-06-01")])]); });

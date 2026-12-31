@@ -102,12 +102,12 @@ describe("B10-53-1 기한후신고 2025-05-20 — ㊼ 신고불성실가산세",
 });
 
 describe("B10-53-2 정기신고 + 납부지연만 — ㊽ 납부지연가산세", () => {
-  it("🔴 ㊽ 912,285 · (53) = ㊿ 219,162,285 (종전 (53) 218,250,000 — ㊽ 누락)", () => {
+  it("🔴 ㊽ 960,300 · (53) = ㊿ 219,210,300 (종전 (53) 218,250,000 — ㊽ 누락)", () => {
     const r = calcGiftTax(gi(LATE_PAYMENT(218_250_000)));
     expect(row(r, "㊼")).toBe(0);
-    expect(row(r, "㊽")).toBe(912_285);
-    expect(row(r, "㊿")).toBe(219_162_285);
-    expect(row(r, "(53)")).toBe(219_162_285);
+    expect(row(r, "㊽")).toBe(960_300);
+    expect(row(r, "㊿")).toBe(219_210_300);
+    expect(row(r, "(53)")).toBe(219_210_300);
     expectPaymentMethodsSumToTotal(r);
   });
 
@@ -117,11 +117,11 @@ describe("B10-53-2 정기신고 + 납부지연만 — ㊽ 납부지연가산세"
    */
   it("🔴 분납 병행: (52) 109,125,000(결정세액 50%) · (53) = ㊿ − (52)", () => {
     const r = calcGiftTax(gi(LATE_PAYMENT(109_125_000), true, true));
-    // ㊽ = 미납 109,125,000 × 19일 × 0.022% = 456,142.5 → 원 미만 절사
-    expect(row(r, "㊽")).toBe(456_142);
-    expect(row(r, "㊿")).toBe(218_706_142);
+    // ㊽ = 미납 109,125,000 × 20일(5/1 ~ 5/20) × 0.022% = 480,150
+    expect(row(r, "㊽")).toBe(480_150);
+    expect(row(r, "㊿")).toBe(218_730_150);
     expect(row(r, "(52)")).toBe(109_125_000);
-    expect(row(r, "(53)")).toBe(109_581_142);
+    expect(row(r, "(53)")).toBe(109_605_150);
     expectPaymentMethodsSumToTotal(r);
   });
 });

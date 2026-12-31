@@ -245,7 +245,7 @@ describe("US-06 명부 행 — 상속 감면주택은 주택 수에서 빠지지
         assets: [{ assetKind: "housing", reductions: [] }],
       } as never)[0] as Record<string, unknown>;
     expect(giftRow("unsold_98_3").acquiredByGift).toBe(true);
-    expect("acquiredByGift" in giftRow("unsold_98_8")).toBe(false);
+    expect("acquiredByGift" in giftRow("unsold_98_4")).toBe(false); // 최초 계약 요건이 없는 조문
     expect("acquiredByGift" in giftRow("unsold_98_3", true)).toBe(false);
     expect("inheritedPresaleCompletedByHeir" in changed[0]).toBe(false);
   });
@@ -296,6 +296,7 @@ describe("US-07 겸용 경로 — 중과 배제 선판정도 같은 게이트 (c
       new Date("2022-02-16"),
       2_300_000_000,
       { wholeHousingTransferPrice: 500_000_000, housingTransferPrice: 500_000_000 } as never,
+      false,
     ).excluded;
 
   it("M-1: 🔴 증여·상속(답 없음) 겸용 + §98의3 → 중과 배제 없음 (종전: 배제)", () => {

@@ -1,0 +1,35 @@
+import { cleanup, fireEvent, render } from "@testing-library/react";
+import { it, vi } from "vitest";
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), useSearchParams: () => new URLSearchParams(), usePathname: () => "/calc/gift-tax" }));
+vi.mock("@/lib/db/tax-rates", async (o) => { const a = await o<typeof import("@/lib/db/tax-rates")>(); return { ...a, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => a.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { giftBody, post } from "./api/_gift-burdened-pr7-harness";
+import { BurdenedTransferTaxResultCard } from "@/components/calc/results/BurdenedTransferTaxResultCard";
+import { logger, type J } from "./__probe_v-B7-반박_lib";
+const log = logger("e_gift");
+const PNU = "1165010100100770000"; // 서초구 방배동
+const base: J = { acquisitionDate: new Date("2013-06-05"), standardPriceAtAcquisition: 250_000_000, isRegulatedArea: undefined };
+const INH = (d: string, o: J = {}) => ({ acquisitionDate: new Date(d), acquisitionCause: "inheritance", decedentAcquisitionDate: "1998-04-01", ...o });
+const V: [string, string, J][] = [
+  ["주택수 1 · 1세대", "2026-08-11", { householdHousingCount: 1 }],
+  ["주택수 2", "2026-08-11", { householdHousingCount: 2 }],
+  ["주택수 3", "2026-08-11", { householdHousingCount: 3 }],
+  ["주택수 2 · 상속 2023-02-10(별도세대, 5년 이내)", "2026-08-11", { householdHousingCount: 2, ...INH("2023-02-10") }],
+  ["주택수 2 · 상속 2019-02-10(5년 경과)", "2026-08-11", { householdHousingCount: 2, ...INH("2019-02-10") }],
+  ["주택수 3 · 유예 중 2026-05-06", "2026-05-06", { householdHousingCount: 3 }],
+];
+it("e 증여세 마법사 부담부증여 양도세", async () => {
+  for (const [nm, gd, o] of V) {
+    const body: J = giftBody(gd, { ...base, ...o }, { pnu: PNU, standardPrice: 1_100_000_000, debt: 500_000_000 });
+    const res = await post(body); const j: J = await res.json(); const r = j.data?.result;
+    log(`\n#### ${nm} (증여일 ${gd}) st=${res.status}\n body: 주택수=${body.householdHousingCount} 조정=${body.isRegulatedArea} presaleRights=${JSON.stringify(body.presaleRights ?? null)} houses=${JSON.stringify(body.houses ?? null)} 취득원인=${body.acquisitionCause} 취득일=${body.acquisitionDate} rosterUnavailable=${JSON.stringify(body.burdenedGiftInfo?.houseRosterInputUnavailable ?? body.houseRosterInputUnavailable ?? null)} noRightsConfirmed=${body.householdNoPresaleRightsConfirmed}`);
+    if (!r) { log(" ERR " + JSON.stringify(j).slice(0, 400)); continue; }
+    log(` 산출=${r.calculatedTax} 세율=${r.appliedRate} 가산=${r.surchargeRate} 유형=${r.surchargeType} 유예=${r.isSurchargeSuspended} 비과세=${r.isExempt} 장특=${r.longTermHoldingDeduction} 장특배제=${r.lthdExclusionReason} 호=${r.rateClause}\n warnings(${(r.warnings ?? []).length})=${JSON.stringify(r.warnings ?? [])}`);
+    const { container } = render(<BurdenedTransferTaxResultCard transferTaxResults={[r]} transferDate={gd} />);
+    const closed = (() => { const c = container.cloneNode(true) as HTMLElement; c.querySelectorAll(".hidden").forEach((n) => n.remove()); return (c.textContent ?? "").replace(/\s+/g, " "); })();
+    for (let k = 0; k < 4; k++) container.querySelectorAll('button[aria-expanded="false"]').forEach((b) => fireEvent.click(b));
+    const open = (container.textContent ?? "").replace(/\s+/g, " "); cleanup();
+    log(` 카드: 입주권=${(open.match(/입주권/g) ?? []).length} 분양권=${(open.match(/분양권/g) ?? []).length} 상속=${(open.match(/상속/g) ?? []).length} 중과=${(open.match(/중과/g) ?? []).length}(접힘 ${(closed.match(/중과/g) ?? []).length}) %p=${(open.match(/%p/g) ?? []).length}`);
+    for (const m of open.matchAll(/.{0,40}(장기보유특별공제|산출세액)[^가-힣0-9]{0,3}.{0,110}/g)) log("  - " + m[0]);
+  }
+}, 58000);

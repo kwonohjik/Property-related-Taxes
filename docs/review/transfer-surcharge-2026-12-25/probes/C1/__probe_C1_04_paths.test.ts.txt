@@ -1,0 +1,35 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>();
+  return { ...actual, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => actual.loadFallbackTransferRates(d)) };
+});
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { mk, run, brief, issues, other, right, type J } from "./__probe_C1_harness";
+const log = (...a: unknown[]) => process.stdout.write(a.join(" ") + "\n");
+const show = async (name: string, f: J, patch: J = {}) => {
+  const x = await run(f, patch); const d = x.r?.multiHouseSurchargeDetail ?? x.r?.multiHouseSurchargeEvaluation;
+  log(`[P ${name}]`, brief(x), `gain=${x.r?.transferGain}/${x.r?.taxableGain}`, `pen=${x.r?.penaltyTax}|${JSON.stringify(x.r?.penaltyDetail ?? null)?.slice(0, 200)}`, `buyer=${JSON.stringify(x.r?.buyerPaidTax ?? null)?.slice(0, 300)}`, "ISS", JSON.stringify(issues(f)), "W", JSON.stringify([...(d?.warnings ?? []), ...(x.r?.warnings ?? [])]).slice(0, 500), "LAW", JSON.stringify(x.r?.lawChangeNotices ?? []).slice(0, 300), "STN", x.r?.shortTermNote, "REL", JSON.stringify(x.r?.surchargeReliefReference ?? null));
+};
+it("crisis origin", async () => {
+  for (const [acq, tr, n] of [["2009-03-15", "2026-09-18", 1], ["2009-03-16", "2026-09-18", 1], ["2012-12-31", "2026-09-18", 1], ["2013-01-01", "2026-09-18", 1], ["2010-05-01", "2026-05-09", 1], ["2010-05-01", "2027-03-01", 2]] as const)
+    await show(`위기 acq=${acq} tr=${tr} n=${n + 1}`, mk({ n, asset: { acquisitionDate: acq, surchargeReliefHouse: "yes" }, form: { transferDate: tr } }));
+});
+it("penalty & buyer", async () => {
+  await show("가산세 무신고", mk({ form: { enablePenalty: true, filingType: "none", penaltyReason: "normal", paymentDeadline: "2026-11-30", actualPaymentDate: "2026-12-10", filingDate: "2026-12-10" } }));
+  await show("가산세 무신고 relief yes", mk({ asset: { surchargeReliefHouse: "yes" }, form: { filedFrom2027: "yes", filingDate: "2027-01-10", enablePenalty: true, filingType: "none", penaltyReason: "normal", paymentDeadline: "2026-11-30", actualPaymentDate: "2027-01-10" } }));
+  await show("가산세 무신고 relief 미답", mk({ form: { filedFrom2027: "", filingDate: "2027-01-10", enablePenalty: true, filingType: "none", penaltyReason: "normal", paymentDeadline: "2026-11-30", actualPaymentDate: "2027-01-10" } }));
+  for (const s of ["with_surtaxes", "income_only"]) for (const h of ["", "yes"])
+    await show(`매수자부담 ${s} house=${h}`, mk({ asset: { buyerPaysTransferTax: true, buyerPaidTaxScope: s, surchargeReliefHouse: h }, form: { transferDate: "2027-03-01" } }));
+});
+it("other assets", async () => {
+  await show("입주권 양도 다른주택2", mk({ n: 2, asset: { assetKind: "right_to_move_in" } }));
+  await show("분양권 양도 다른주택2", mk({ n: 2, asset: { assetKind: "presale_right", acquisitionDate: "2022-01-01" } }));
+  await show("상가 양도 다른주택2", mk({ n: 2, asset: { assetKind: "building" } }));
+  await show("토지 양도 다른주택2", mk({ n: 2, asset: { assetKind: "land" } }));
+  await show("상속 양도주택 5년내", mk({ n: 2, asset: { acquisitionCause: "inheritance", acquisitionDate: "2022-01-01" } }));
+  await show("다른주택 상속(소수지분)", mk({ houses: [other("h1", { isInherited: true, inheritedDate: "2015-01-01", acquisitionOrigin: "inheritance", isCoInherited: true, coInheritedShareStatus: "minor" })] }));
+  await show("양도일 같은날 취득 주택", mk({ houses: [other("h1", { acquisitionDate: "2026-09-18" })] }));
+  await show("양도일 전날 취득 주택", mk({ houses: [other("h1", { acquisitionDate: "2026-09-17" })] }));
+  await show("권리 양도일후 취득", mk({ n: 0, rights: [right("r1", { memberOrigin: "successor", acquisitionDate: "2026-09-19" })] }));
+  await show("권리 양도일 당일 취득", mk({ n: 0, rights: [right("r1", { memberOrigin: "successor", acquisitionDate: "2026-09-18" })] }));
+});

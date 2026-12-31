@@ -30,6 +30,20 @@ export type {
   PreviousYearEquivalentResult,
 };
 
+// 1세대 1주택 의제 유형 — 별도 파일(800줄 정책)
+import type { Section8Para4Type, SpecialActHouseType } from "./comprehensive-deemed-house.types";
+export type { Section8Para4Type, SpecialActHouseType };
+
+// 거주 여부·2027 기본공제 타입 — 별도 파일(800줄 정책)
+import type {
+  AlternativeHousingOutcome,
+  HousingDeduction2027Detail,
+  JointOwnershipComparison,
+  OneHousePeriodCredit,
+  ResidenceStatus,
+} from "./comprehensive-residence.types";
+export type { AlternativeHousingOutcome, HousingDeduction2027Detail, JointOwnershipComparison, OneHousePeriodCredit, ResidenceStatus };
+
 // ============================================================
 // -1. 납세의무자 유형 (종합부동산세법 §9②)
 // ============================================================
@@ -52,6 +66,12 @@ export interface ComprehensiveBracket {
   limit: number;       // 구간 상한 (과세표준, 원). 마지막 구간은 Infinity
   rate: number;        // 세율 (0~1)
   deduction: number;   // 누진공제액 (원)
+}
+
+/** 종합합산 토지 최고구간(45억 초과, §14①) — 귀속연도에 따라 3% 또는 4% */
+export interface AggregateLandTopBracket {
+  rate: number;
+  deduction: number;
 }
 
 // ============================================================
@@ -81,18 +101,6 @@ export type {
 // ============================================================
 
 /**
- * §8④ 1세대1주택자 의제 특례 유형 (per-property 지정)
- *
- * - none:                  특례 없음 (기본)
- * - appurtenant_land_only: §8④1호 — 다른 주택의 부속토지(건물·토지 소유자 상이). 신청 불요.
- *                          ★ 세율 주택 수에는 포함 (시행령 §4의3③3호 다목은 "무허가·무권원 부속토지" 전용 — R-8)
- * - temporary_two_house:   §8④2호 — 일시적 2주택 (신규주택 취득 3년 이내, 령 §4의2①). §4의3③3호 라목 주택 수 제외(의제 성립 시).
- * - inherited_house:       §8④3호 — 상속주택 (5년 미경과·지분 40%·지분공시 6억/3억 중 하나, 령 §4의2②).
- *                          §4의3③3호 나목 주택 수 제외(의제 성립 무관 — 전제 없음).
- * - regional_low_price:    §8④4호 — 지방 저가주택 (공시 4억 이하 + 수도권·광역시·세종 외 소재, 령 §4의2③).
- *                          §4의3③3호 마목 주택 수 제외(의제 성립 시).
- */
-/**
  * 세율 적용 주택 수 제외 유형 (종합부동산세법 시행령 §4의3③3호 · 집행기준 9-4의3-7)
  * - unlicensed_land:          다목 — 무허가·무권원 건축 주택의 부속토지 (2022 귀속~)
  * - small_new_build:          바목1) — 소형 신축주택 (2024 귀속~)
@@ -107,13 +115,6 @@ export type RateCountExclusionType =
   | "unsold_after_completion"
   | "population_decline"
   | "population_interest";
-
-export type Section8Para4Type =
-  | "none"
-  | "appurtenant_land_only"
-  | "temporary_two_house"
-  | "inherited_house"
-  | "regional_low_price";
 
 // ============================================================
 // 2. 주택분 종합부동산세 입력 타입
@@ -197,11 +198,15 @@ export interface ComprehensiveProperty {
    * 요건(취득일·상속개시일·지분율)은 UI·Zod 검증 전용 — 엔진은 유형 지정을 신뢰 (자동 요건 판정은 후속).
    */
   section8para4Type?: Section8Para4Type;
+  /** 조특법 의제 주택(§71의2②·§98의9②)의 취득일 YYYY-MM-DD — 어느 문언으로 의제되는지 가른다(납세의무 기준). 그 밖의 요건은 Zod 검증 전용 */
+  specialActAcquisitionDate?: string;
   /**
    * 세율 적용 주택 수 제외 유형 (령 §4의3③3호 다목·바목, 미입력 = "none") — 세율(§9①·②) 주택 수에서만 뺀다.
    * 요건(취득일·취득가액·준공일 등)은 화면 ⑧·Zod가 `rateCountExclusionIssue`로 판정 — 엔진은 지정을 신뢰한다.
    */
   rateCountExclusionType?: RateCountExclusionType;
+  /** 과세기준일 현재 거주 여부 — 2027 귀속부터 개인의 기본공제를 가른다(§8①②). 그 전 귀속·법인은 무시 */
+  residenceStatus?: ResidenceStatus;
   rentalInfo?: RentalExclusionInput;
   otherInfo?: OtherExclusionInput;
 }
@@ -345,10 +350,21 @@ export interface ComprehensiveTaxInput {
    * - isOneHouseOwner와 상호배타 (Zod refine 차단), 법인(taxpayerType ≠ individual)이면 무시
    */
   isJointOwnershipSpecialCase?: boolean;
+  /** 특례 신청인의 지분율 0~1 (§10의2② 두 방식 비교, 2027 귀속부터) */
+  jointApplicantRatio?: number;
+
+  /**
+   * 부부 공동명의 1주택을 특례 신청 없이 각자 납부(§8①2호, 2027 귀속부터). 미입력 = false.
+   * 공제 9억(거주)·6억(비거주), 납세의무 기준 9억. properties에는 본인 지분율을 넣는다.
+   * isOneHouseOwner·isJointOwnershipSpecialCase와 상호배타(Zod), 법인·2026 이전 귀속은 무시.
+   */
+  isSpouseJointSeparate?: boolean;
 
   // ── 1세대1주택자 세액공제 (isOneHouseOwner 또는 §10의2 특례 적용 시) ──
   birthDate?: Date;        // 생년월일 (고령자 공제 계산용)
   acquisitionDate?: Date;  // 취득일 (장기보유 공제 계산용)
+  /** 해당 주택의 보유기간 중 거주한 만 연수 (§9⑧, 2027 귀속부터 — 2026 이전은 무시) */
+  oneHouseResidenceYears?: number;
 
   // ── 과세 기준 ──
   assessmentYear: number;         // 과세연도 (과세기준일 = 해당연도 6월 1일)
@@ -399,6 +415,10 @@ export interface OneHouseDeductionResult {
   seniorAmount: number;       // 고령자 공제액 = floor(base × seniorRate 안분 후)
   longTermAmount: number;     // 장기보유 공제액 = deductionAmount − seniorAmount
   isMaxCapApplied: boolean;   // 80% 상한 적용 여부
+  /** 2027 귀속부터 — 기간 공제 근거와 금액 한도(§9⑤ 단서). 2026 이전은 없음 */
+  period?: OneHousePeriodCredit;
+  amountCap?: number;
+  amountBeforeCap?: number;
   /**
    * §8④ 의제 시 §9⑦⑨ 공시가격 안분 비율 echo (결과뷰 산식 표시용 — 미적용 시 undefined).
    * deduction = floor(base × main/total × combinedRate)
@@ -611,10 +631,14 @@ export interface ComprehensiveTaxResult {
    * 과세표준·재산세 비율안분공제 ②ⓒ 분모 산정에 사용.
    */
   effectiveIncludedAssessedValue: number;
-  basicDeduction: number;         // 기본공제 (9억 or 12억)
-  fairMarketRatio: number;        // 공정시장가액비율 (0.60)
+  basicDeduction: number;         // 기본공제 (연도·거주 여부별)
+  /** 2027 귀속부터 — 납세의무 기준과 기본공제 산정 내역 (그 전 귀속·옛 이력 미존재) */
+  housingDeduction2027?: HousingDeduction2027Detail;
+  /** 해석·시행령이 정해지지 않아 함께 보여 주는 주택분 세액 (해당할 때만) */
+  alternativeHousingOutcomes?: AlternativeHousingOutcome[];
+  fairMarketRatio: number;        // 공정시장가액비율 (0.60, 2027부터 0.70)
   taxBase: number;                // 과세표준 (만원 미만 절사)
-  isSubjectToHousingTax: boolean; // 종부세 납세의무 여부 (기본공제 초과 여부)
+  isSubjectToHousingTax: boolean; // 종부세 납세의무 여부 (2026까지 기본공제 초과, 2027부터 §7① 기준 초과이면서 과세표준 양수)
 
   // ── 주택분 세율 적용 ──
   appliedRate: number;            // 적용 세율
@@ -676,6 +700,7 @@ export interface ComprehensiveTaxResult {
   corporateHousingClass?: CorporateHousingClass;
   /** §10의2 부부 공동명의 1주택자 특례 적용 여부 echo — 결과뷰 배지·기본공제 라벨용 */
   isJointOwnershipApplied: boolean;
+  jointComparison?: JointOwnershipComparison;
   warnings: string[];             // 경고 메시지 (v1.3 scope 한계 등)
   appliedLawDate: string;         // 적용 법령 기준일
 }

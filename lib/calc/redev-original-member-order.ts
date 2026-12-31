@@ -30,3 +30,14 @@ export function redevOriginalMemberAfterApprovalMessage(label: string, assetKind
       : `②-a "승계조합원 모드"를 ON 하세요.`;
   return `${label}: 인가일은 취득일 이후여야 합니다. 관리처분 인가 후 입주권을 승계 취득한 경우 ${remedy} (${REDEVELOPMENT.RIGHT_DEFINITION} · 사전-2019-법령해석재산-0649)`;
 }
+
+/**
+ * 관리처분계획 인가일이 양도일보다 늦은가 (⑧·⑫ 공용 술어) — 조합원입주권은 인가로 취득하는 지위(「소득세법」 §88 9호)라 인가 전 양도는
+ * 종전 부동산의 양도다. 같은 날은 막지 않는다. ISO(YYYY-MM-DD) 문자열 비교.
+ */
+export function redevApprovalAfterTransfer(approvalDate: string | undefined, transferDate: string | undefined): boolean {
+  return !!approvalDate && !!transferDate && approvalDate.slice(0, 10) > transferDate.slice(0, 10);
+}
+
+export const REDEV_APPROVAL_AFTER_TRANSFER_MESSAGE =
+  "관리처분계획 인가일이 양도일보다 늦습니다 — 인가 전에 양도했다면 조합원입주권이 아니라 종전 부동산(주택·토지) 양도로 입력하세요";

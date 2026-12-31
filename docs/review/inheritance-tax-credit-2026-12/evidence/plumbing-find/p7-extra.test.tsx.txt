@@ -1,0 +1,48 @@
+import { describe, it, vi } from "vitest";
+vi.mock("next/dynamic", () => ({ default: () => () => null }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: () => {}, replace: () => {}, back: () => {} }),
+  usePathname: () => "/",
+  useSearchParams: () => new URLSearchParams(),
+}));
+vi.mock("@/lib/storage/use-auto-save-calculation", async (orig) => ({
+  ...(await orig<typeof import("@/lib/storage/use-auto-save-calculation")>()),
+  useAutoSaveCalculation: () => ({ savedId: null, status: "idle" }),
+}));
+vi.mock("@/components/calc/results/InheritanceTaxResultView", () => ({ InheritanceTaxResultView: () => <div data-testid="probe-result" /> }));
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { useState } from "react";
+import { screen, fireEvent, within, render, cleanup } from "@testing-library/react";
+import { baseForm, runForm, show, CHILD } from "./harness";
+import { GiftRowEditor } from "@/components/calc/prior-gift/GiftRowEditor";
+const type = (el: HTMLElement, v: string) => fireEvent.change(el, { target: { value: v } });
+const group = () => screen.getByTestId("step4-group-credit");
+
+describe("P7", () => {
+  it("비거주자 — 칩을 켜서 §29 입력(이벤트) · 대조(미입력)", async () => {
+    show("비거주자 §29 없음", await runForm(baseForm({ decedentType: "non_resident" } as any)));
+    const r = await runForm(baseForm({ decedentType: "non_resident" } as any), { beforeCalc: () => {
+      fireEvent.click(screen.getByRole("button", { name: /외국납부세액공제 §29/ }));
+      type(within(group()).getByLabelText("외국에서 납부한 상속세액"), "50000000");
+      type(within(group()).getByLabelText("국외 상속재산 과세표준"), "500000000");
+      console.log("비거주자 문구:", /비거주자.{0,40}/.exec(group().textContent!.slice(group().textContent!.indexOf("외국납부세액공제 (§29)")))?.[0] ?? "없음");
+    } });
+    show("비거주자 §29 이벤트", r);
+  }, 30_000);
+  it("사전증여 행 증여일 월 0 — 실제 편집기 이벤트가 내보내는 값", () => {
+    cleanup();
+    let last: any = { giftDate: "", isHeir: true, giftAmount: 300_000_000, giftTaxPaid: 0, doneeId: "h1", doneeRelation: "lineal_descendant", beneficiaryType: "heir" };
+    function W() { const [g, setG] = useState(last); last = g; return <GiftRowEditor gift={g} index={0} showIsHeir showGiftPhaseA={false} showSpecialType heirs={[CHILD]} siblings={[g]} currentDeathDate="2024-06-01" onUpdate={setG} onRemove={() => {}} />; }
+    render(<W />);
+    type(screen.getAllByLabelText("연도")[0], "2012"); type(screen.getAllByLabelText("월")[0], "0"); type(screen.getAllByLabelText("일")[0], "5");
+    console.log("편집기 giftDate =", last.giftDate, "giftTaxPaid =", last.giftTaxPaid);
+  });
+  it("2018 개시 요약·라디오 문구", async () => {
+    const r = await runForm(baseForm({ deathDate: "2018-06-01" } as any), { beforeCalc: () => console.log("라디오:", /신고세액공제 \d+% 적용/.exec(group().textContent!)?.[0]) });
+    show("2018", r);
+  }, 30_000);
+});

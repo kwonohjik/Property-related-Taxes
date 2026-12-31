@@ -29,6 +29,7 @@ import { createDefaultTransferFormData, type TransferFormData } from "@/lib/stor
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 import { rosterForDeclaredCount } from "@/__tests__/calc/_helpers/roster-for-declared-count";
 import { withBuildingStdTotals, buildingStdTransferTwoPartsApplies } from "@/lib/calc/building-std-two-parts";
+import { acqEstimatedLeaf } from "@/lib/calc/acq-estimated-leaf";
 
 beforeEach(() => { vi.mocked(preloadTaxRates).mockResolvedValue(makeMockRates() as never); });
 
@@ -166,10 +167,14 @@ describe("[V7~V10] 빼는 경로 · 대조", () => {
       ({ ...makeDefaultAsset(1), ...COMMON, acquisitionCause: cause, acquisitionDate: d, ...(cause === "inheritance" ? { inheritanceStartDate: d, decedentAcquisitionDate: "1975-01-01" } : { donorAcquisitionDate: "1975-01-01" }) }) as AssetForm;
     expect([at("gift", "1980-01-01"), at("inheritance", "1984-12-31"), at("inheritance", "1985-01-01"), at("gift", "1985-01-01")].map((a) => buildingStdTransferTwoPartsApplies(a))).toEqual([false, false, true, true]);
   });
-  it("V8‴ 자산 단위 환산 플래그 잔재(신축 등 — 그 라디오가 없는 카드) — 술어 false (숨은 환산 분모를 면적 패치가 비우면 ⑧ 통과 · ⑫ 400)", () => {
+  // 2026-12-24 기대값 변경(계획서 carryover-actual-stale-estimated-flag Q-6 b): 종전 「술어 false · 면적 패치가 340M을 지우지 않는다」 →
+  //   「술어 true · 면적 패치가 총액을 비워도 ④가 환산으로 보내지 않는다」. 종전 전제(④가 잔재로 환산 계산)가 Q-1 a로 사라졌다.
+  it("V8‴ 신축 건물의 자산 단위 환산 플래그 잔재(그 라디오가 없는 카드) — 술어 true · ④가 잔재를 읽지 않으므로 면적 패치가 총액을 비워도 된다", () => {
     const n = { ...makeDefaultAsset(1), ...NEW, ...AREA, useEstimatedAcquisition: true, standardPriceAtTransfer: "340000000" } as AssetForm;
-    expect(buildingStdTransferTwoPartsApplies(n)).toBe(false);
-    expect(({ ...n, ...withBuildingStdTotals(n, { transferArea: "100" }) } as AssetForm).standardPriceAtTransfer).toBe("340000000");
+    expect(buildingStdTransferTwoPartsApplies(n)).toBe(true);
+    const patched = { ...n, ...withBuildingStdTotals(n, { transferArea: "100" }) } as AssetForm;
+    expect(patched.standardPriceAtTransfer).toBe("");
+    expect(acqEstimatedLeaf(patched).isEstimated).toBe(false);
   });
   it("V9 대조 — 구분 기재(actual) 모드는 안분 키를 요구하지 않는다", () => {
     const b = { ...makeDefaultAsset(1), ...GIFT, ...AREA, actualSalePrice: "500000000" } as AssetForm;

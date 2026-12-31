@@ -40,10 +40,10 @@ const input = {
 describe("SplitPaymentCard — 가산세가 있으면 1차 납부에 포함", () => {
   afterEach(cleanup);
 
-  it("[CARD-PENALTY] 1차 납부 = 별지10호 (53) 109,581,142 · 2차 분납 = (52)", () => {
+  it("[CARD-PENALTY] 1차 납부 = 별지10호 (53) 109,605,150 · 2차 분납 = (52)", () => {
     const r = calcGiftTax(input);
     const row = (n: string) => r.besshi10Rows.find((x) => x.number === n)!.amount;
-    expect(row("(53)")).toBe(109_581_142);
+    expect(row("(53)")).toBe(109_605_150);
 
     render(
       <SplitPaymentCard
@@ -56,7 +56,7 @@ describe("SplitPaymentCard — 가산세가 있으면 1차 납부에 포함", ()
     );
     expect(screen.getByTestId("split-payment-first").textContent).toBe(formatKRW(row("(53)")));
     expect(screen.getByTestId("split-payment-second").textContent).toBe(formatKRW(row("(52)")));
-    expect(screen.getByTestId("split-payment-penalty").textContent).toBe(formatKRW(456_142));
+    expect(screen.getByTestId("split-payment-penalty").textContent).toBe(formatKRW(480_150));
     expect(screen.getByText("1차 납부 (가산세 포함)")).toBeTruthy();
     // 가산세 종류를 단정하지 않는다(이 사례는 납부지연가산세만 있다) · 기한은 무엇의 기한인지 밝힌다
     expect(screen.getByText("가산세")).toBeTruthy();

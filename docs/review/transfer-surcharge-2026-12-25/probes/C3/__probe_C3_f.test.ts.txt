@@ -1,0 +1,35 @@
+import { it, vi, beforeEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/db/tax-rates")>()), preloadTaxRates: vi.fn() }));
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { MIX, HOUSE, LAND, mk, issues, run, mixBrief, aggBrief, brief, logger, other, type J } from "./__probe_C3_lib";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+void HOUSE; void brief; void other;
+const warn = (r: J) => JSON.stringify([...(r.data?.aggregated?.warnings ?? []), ...(r.r?.warnings ?? []), ...(r.r?.breakdown?.warnings ?? [])].map((w: string) => String(w).slice(0, 230)));
+const log = logger("c3_f");
+const SEP = { hasSeperateLandAcquisitionDate: true, landAcquisitionPrice: "300000000", buildingAcquisitionPrice: "200000000", mixedAcqLandPricePerSqmAtBuildingAcq: "1000000", mixedLandPricePerSqmAtBuildingAcq: "1000000" };
+const NBL = { mixedUseTotalLandArea: "900", mixedResidentialLandAreaOverride: "740" };
+it("12의2 보유 2년 × 분리취득 (양도 2026-05-01)", async () => {
+  for (const [lab, l, b] of [["both old", "2010-01-04", "2005-01-04"], ["land late(1.7y), bld old", "2024-09-01", "2005-01-04"], ["land old, bld 1.7y", "2005-01-04", "2024-09-01"], ["land 2y exact", "2024-05-01", "2005-01-04"], ["land 2y-1", "2024-05-02", "2005-01-04"]] as [string, string, string][]) {
+    const a = MIX({ ...SEP, acquisitionDate: b, landAcquisitionDate: l });
+    const f = { transferDate: "2026-05-01" };
+    const s = mk({ asset: a, form: f }); const rs = await run(s); log(`[mix ${lab}] ${JSON.stringify(issues(s))} ${mixBrief(rs)}\n   terms ${JSON.stringify(rs.r?.total?.clause2Terms)}\n   W ${warn(rs)}`);
+    const bb = mk({ assets: [a, LAND(2, { actualSalePrice: "100000000" })], form: f }); const rb = await run(bb); log(`[bundle ${lab}] ${JSON.stringify(issues(bb))} ${aggBrief(rb)}\n W ${warn(rb)}`);
+    const h = HOUSE(1, { acquisitionDate: b, hasSeperateLandAcquisitionDate: true, landAcquisitionDate: l, landSplitMode: "actual", landTransferPrice: "600000000", buildingTransferPrice: "400000000", landAcquisitionPrice: "300000000", buildingAcquisitionPrice: "200000000", landDirectExpenses: "0", buildingDirectExpenses: "0", acquisitionArea: "100", transferArea: "100", standardPriceAtTransfer: "900000000", standardPricePerSqmAtTransfer: "6000000", buildingStandardPriceAtTransfer: "300000000" });
+    const hs = mk({ asset: h, form: f }); const rh = await run(hs); log(`[house ${lab}] ${JSON.stringify(issues(hs))} ${brief(rh)} W ${warn(rh)}`);
+  }
+}, 50000);
+it("위기취득 × 겸용 배율초과 — 같은 필지 토지가 두 날로 판정되는가", async () => {
+  for (const [lab, l, b] of [["land in 2010-06, bld 2014-03", "2010-06-01", "2014-03-15"], ["land 2005-06, bld in 2011-03", "2005-06-01", "2011-03-15"]] as [string, string, string][]) {
+    const a = MIX({ ...SEP, ...NBL, acquisitionDate: b, landAcquisitionDate: l });
+    const s = mk({ asset: a }); const rs = await run(s); log(`[mix nbl ${lab}] ${JSON.stringify(issues(s))} ${mixBrief(rs)}\n  terms ${JSON.stringify(rs.r?.total?.clause2Terms)}\n W ${warn(rs)}`);
+    const bb = mk({ assets: [a, LAND(2, { actualSalePrice: "100000000" })] }); const rb = await run(bb); log(`[bundle nbl ${lab}] ${JSON.stringify(issues(bb))} ${aggBrief(rb)}\n W ${warn(rb)}`);
+  }
+}, 50000);
+it("위기취득 창 경계 (토지·건물 같은 날)", async () => {
+  for (const d of ["2009-03-15", "2009-03-16", "2012-12-31", "2013-01-01"]) {
+    const a = MIX({ acquisitionDate: d });
+    const s = mk({ asset: a }); const rs = await run(s); log(`[crisis ${d}] ${mixBrief(rs)} W ${warn(rs)}`);
+    const rb = await run(mk({ assets: [a, LAND(2, { actualSalePrice: "100000000" })] })); log(`[crisis bundle ${d}] ${aggBrief(rb)}`);
+  }
+}, 50000);

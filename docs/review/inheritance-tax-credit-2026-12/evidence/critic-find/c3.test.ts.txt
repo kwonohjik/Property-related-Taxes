@@ -1,0 +1,21 @@
+import "../entry-journey-refute/_m";
+import { it } from "vitest";
+import { go, base, money, W } from "../entry-journey-refute/_r";
+import { calcInstallmentSchedule } from "@/lib/tax-engine/credits/installment-schedule";
+const sp = { id: "w", relation: "spouse", name: "처", birthDate: "1940-05-05" };
+const son = { id: "s", relation: "child", name: "자녀", birthDate: "1968-05-05" };
+const dau = { id: "d", relation: "child", name: "딸", birthDate: "1971-05-05" };
+it("H 2001 전후 후단 한도 — 증여세가 큰 자녀", async () => {
+  for (const death of ["2000-06-01", "2000-12-31", "2001-01-01"]) {
+    const x = await go(`H ${death}`, base({ death, heirs: [son, dau], items: [money("c1", 2_000_000_000, { s: 500_000_000, d: 1_500_000_000 })], gifts: [{ giftDate: "1999-01-05", isHeir: true, doneeId: "s", giftAmount: 1_000_000_000, giftTaxPaid: 330_000_000 }] }));
+    if (x.r) for (const [k, p] of Object.entries(x.r.heirAllocationResult.perHeir) as any) console.log("  ", k, "⑪", W(p.computedTaxShare), "⑮", W(p.finalTax), JSON.stringify(p).slice(0, 700));
+  }
+});
+it("I 2022년 개시 가업상속 연부연납", () => {
+  for (const d of ["2021-12-31", "2022-06-01", "2023-01-01"]) {
+    try {
+      const r: any = (calcInstallmentSchedule as any)({ finalTax: 3_000_000_000, deathDate: d, eventDate: d, requestedYears: 10, familyBusiness: { familyBusinessValue: 6_000_000_000, familyBusinessDeduction: 2_000_000_000, grossEstateValue: 20_000_000_000, mode: "years20" } });
+      console.log("I", d, "rows", r.rows?.length, "unsupported", (r.unsupportedReason ?? "").slice(0, 60), "notes", JSON.stringify(r.notes).slice(0, 300));
+    } catch (e) { console.log("I", d, String(e).slice(0, 200)); }
+  }
+});

@@ -6,6 +6,7 @@
 import { MIXED_USE_DEFAULTS } from "./calc-wizard-asset-mixed-use";
 import { PRE_DEEMED_PURCHASE_DEFAULTS } from "./calc-wizard-asset-pre-deemed-purchase";
 import { RELATED_PARTY_PRICE_DEFAULTS } from "./calc-wizard-asset-related-party-price";
+import { BUYER_PAID_TAX_DEFAULTS } from "./calc-wizard-asset-buyer-paid-tax";
 import { PARTIAL_AREA_APPORTION_DEFAULTS } from "./calc-wizard-asset-partial-area";
 import { residenceDefaults } from "./calc-wizard-asset-residence";
 import { CARRYOVER_DEFAULTS } from "./calc-wizard-asset-carryover";
@@ -236,6 +237,8 @@ export function makeDefaultAsset(index: number = 1): AssetForm {
     landRebuildFootprintUnchanged: false,
     landDecedentAcquisitionDate: "",
     landDonorAcquisitionDate: "",
+    landGiftSameHousehold: "",
+    landDecedentSameHousehold: "",
     landPartDonorSameHousehold: false,
     landPartPriorHouseholdResidenceMonths: "",
     landAcqMode: "",
@@ -462,6 +465,7 @@ export function makeDefaultAsset(index: number = 1): AssetForm {
     ...MIXED_USE_DEFAULTS,
     ...PRE_DEEMED_PURCHASE_DEFAULTS,
     ...RELATED_PARTY_PRICE_DEFAULTS,
+    ...BUYER_PAID_TAX_DEFAULTS,
     rentalHousingException: { ...RENTAL_HOUSING_EXCEPTION_DEFAULTS },
     // ── 상업용건물·오피스텔 환산취득가 cb* 필드 (사례 29, 소득세법 시행령 §164⑥) ──
     cbEra: "",
@@ -603,6 +607,7 @@ export function makeDefaultAsset(index: number = 1): AssetForm {
     bgCoDonorPresumedAcquisitionTotal: "",
     // Phase 3: 증여세 통합 입력
     bgDonorRelation: "",
+    bgDoneeSameHousehold: "",
     bgIsMinorDonee: false,
     bgIsGenerationSkip: false,
     bgIsFiledOnTime: true,
@@ -651,6 +656,7 @@ export function makeDefaultAsset(index: number = 1): AssetForm {
     redevReceiveOnlyMode: "",
     redevExemptionEligibleAtApproval: "",
     redevOneHouseAtSettlementSale: "",
+    redevSettlementSeparate: "",
     // 인가일 이후 철거 전 사실상 주거용 사용 (사전-2019-법령해석재산-0739) — 표시 전용
     redevPostApprovalHousingUse: "",
     redevPostApprovalHousingUseEndDate: "",

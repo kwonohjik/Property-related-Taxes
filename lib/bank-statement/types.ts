@@ -12,6 +12,10 @@ export interface StatementTable {
   firstRow?: number;
   /** 이 표에 단위 표기가 없을 때 쓰는 단위 — 같은 시트 위쪽 표기 */
   defaultUnit?: number;
+  /** 화면에 알릴 점(읽지 못한 쪽 등) */
+  notes?: string[];
+  /** 스캔을 AI가 옮겨 적은 표 — 엑셀로 받아 고칠 수 있게 한다 */
+  fromScan?: boolean;
 }
 
 /** 통장 하나에 해당하는 열 묶음 — 한 표에 여러 통장이 나란히 있으면 여러 개 */

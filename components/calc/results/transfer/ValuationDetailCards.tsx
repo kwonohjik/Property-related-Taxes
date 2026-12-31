@@ -23,6 +23,7 @@
 
 import type { TransferValuationDetailSource } from "@/lib/tax-engine/types/transfer-result.types";
 import { MultiHouseSurchargeDetailCard } from "@/components/calc/MultiHouseSurchargeDetailCard";
+import type { HouseRefRow } from "@/components/calc/results/transfer/count-exclusion-house-ref";
 import { SurchargeHoldingStartLine } from "@/components/calc/results/surcharge/SurchargeHoldingStartLine";
 import { holdingStartLineApplies } from "@/components/calc/results/surcharge/SurchargeHoldingStartLine";
 import { NonBusinessLandResultCard } from "@/components/calc/NonBusinessLandResultCard";
@@ -51,6 +52,8 @@ interface Props {
     /** 자산별 §97②2호 단서 swap echo(`PerPropertyBreakdown.filingDisplay`)·엔진 필요경비 — 상가 환산 카드 양도차익 산식(R-c01-04). */
     filingDisplay?: { swapApplied?: boolean };
     necessaryExpense?: number;
+    /** 자산별 breakdown의 산식 step — 양도일이 없는 카드가 장특 배제 문구의 연혁(2028.1.1.)을 읽는다. */
+    steps?: readonly { formula?: string }[];
   };
   /**
    * 상가 환산 카드(§164⑥)가 쓰는 자산-수준 금액.
@@ -80,6 +83,10 @@ interface Props {
   nblCarryoverDeemed?: NblCarryoverDeemedBeforeGift;
   /** 번들 자산 카드 — 가업상속 카드에 자산 라벨·«단독으로 본 공제액» 고지(transfer-fb-share Q-8) */
   bundledItemLabel?: string;
+  /** SR1225-113 — 다주택 중과 카드의 「산정 제외 주택」 이름용 명부(건마다 따로다) */
+  houses?: readonly HouseRefRow[];
+  /** 양도일(YYYY-MM-DD) — 다주택 중과 카드의 유예 근거 목 표기용 */
+  transferDate?: string;
 }
 
 export function ValuationDetailCards({
@@ -96,6 +103,8 @@ export function ValuationDetailCards({
   nblCarryoverDeemed,
   bgOwnerSplit,
   bundledItemLabel,
+  houses,
+  transferDate,
 }: Props) {
   // 전액 비과세 자산은 세율이 쓰이지 않으므로 다주택 중과 카드·기산일 줄을 그리지 않는다(단건 결과뷰와 같은 규칙).
   const surchargeShown = !isExempt;
@@ -126,11 +135,14 @@ export function ValuationDetailCards({
         <MultiHouseSurchargeDetailCard
           detail={result.multiHouseSurchargeDetail}
           lthdExcludedBySurcharge={result.lthdExclusionReason === "multi_house_surcharge"}
+          houses={houses}
+          evaluation={result.multiHouseSurchargeEvaluation} // SR1225-32 — 연간 합산 · 함께 양도에는 유예 배너가 따로 없다
+          transferDate={transferDate}
         />
       )}
       {/* MHS2612-MS-16·MS-24 — 기산일 근거 줄(다건·일괄 breakdown은 pickValuationDetails가 echo를 싣는다) */}
       {surchargeShown && (
-        <SurchargeHoldingStartLine evaluation={result.multiHouseSurchargeEvaluation} cardShown={!!result.multiHouseSurchargeDetail} lthdExclusionReason={result.lthdExclusionReason} />
+        <SurchargeHoldingStartLine evaluation={result.multiHouseSurchargeEvaluation} cardShown={!!result.multiHouseSurchargeDetail} lthdExclusionReason={result.lthdExclusionReason} steps={result.steps} />
       )}
       {result.nonBusinessLandJudgmentDetail && (
         <NonBusinessLandResultCard

@@ -1,0 +1,14 @@
+/** payment-11 — 폼 → ⑧ → Route → 결과 카드로 사전증여가 분모에서 빠지는지 */
+import { describe, it, vi } from "vitest";
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), back: vi.fn() }), usePathname: () => "/", useSearchParams: () => new URLSearchParams() }));
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(false) }));
+vi.mock("@react-pdf/renderer", async (orig) => ({ ...(await orig<object>()), PDFDownloadLink: () => null }));
+import { fbLand, genLand, go } from "./rig";
+const base = { deathDate: "2026-03-05", estateItems: [fbLand(5e10), genLand(1e10)], familyBusinessValue: "50000000000", familyBusinessYears: "12", installmentFamilyBusiness: true, installmentFbMode: "straight20" };
+describe("V3", () => {
+  it("사전증여 유무", async () => {
+    await go("V3 증여 없음", base);
+    const x = await go("V3 토지 40억 증여", { ...base, priorGifts: [{ id: "g1", giftDate: "2020-05-01", doneeId: "h1", isHeir: true, beneficiaryType: "heir", giftAmount: 4e9, giftTaxPaid: 1.44e9, giftTaxBase: 3.95e9, donorRelation: "lineal_ascendant_adult", propertyCategory: "real_estate_land" }] });
+    console.log("priorGiftAggregated", x.r?.priorGiftAggregated, "gross", x.r?.grossEstateValue, "ded", x.r?.deductionDetail?.familyBusinessDeduction);
+  }, 300000);
+});

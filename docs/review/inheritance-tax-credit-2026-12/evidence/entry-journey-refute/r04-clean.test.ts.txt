@@ -1,0 +1,49 @@
+import "./_m";
+import { it } from "vitest";
+import { go, base, money, W } from "./_r";
+
+const son = { id: "s", relation: "child", name: "아들", birthDate: "1960-05-05" };
+const dau = { id: "d", relation: "child", name: "딸", birthDate: "1962-05-05" };
+const gk = { id: "g", relation: "legatee", name: "손녀", birthDate: "1990-02-02", isHeir: false, isGenerationSkipBeneficiary: true };
+
+it("C1 §26 세율·§69 율 시기", async () => {
+  for (const death of ["1996-12-31", "1997-01-01", "1999-12-31", "2000-01-01", "2016-12-31", "2017-01-01", "2017-12-31", "2018-01-01", "2018-12-31", "2019-01-01", "2026-12-31", "2027-01-01", "2027-07-01", "2028-01-01"]) {
+    const x = await go(`C1 ${death} 현금 60억 자녀1`, base({ death, heirs: [son], items: [money("c1", 6_000_000_000)] }));
+    if (x.r) console.log(`   율=${x.r.creditDetail.filingCreditRate} §69/기준=${(x.r.creditDetail.filingCredit / x.r.computedTax).toFixed(4)}`);
+  }
+});
+it("C2 §28② 2001 전후", async () => {
+  for (const death of ["2000-12-31", "2001-01-01"]) {
+    const x = await go(`C2 ${death} 현금15억 + 자녀 증여 10억(1999-06-01, 세액 9억)`, base({ death, heirs: [son], items: [money("c1", 1_500_000_000)], gifts: [{ giftDate: "1999-06-01", isHeir: true, doneeId: "s", giftAmount: 1_000_000_000, giftTaxPaid: 900_000_000 }] }));
+    if (x.r) console.log("   경고:", (x.r.warnings ?? []).join(" / ").slice(0, 300));
+  }
+});
+it("C3 §28① 단서 5억 경계", async () => {
+  for (const death of ["2015-12-31", "2016-01-01", "2025-03-03"]) for (const cashAmt of [200_000_000, 200_000_001]) {
+    const gd = `${Number(death.slice(0, 4)) - 3}-06-01`;
+    await go(`C3 ${death} 비거주 현금 ${W(cashAmt)} + 증여 3억(세 4천만)`, base({ death, resident: false, heirs: [son, dau], items: [money("c1", cashAmt)], gifts: [{ giftDate: gd, isHeir: true, doneeId: "s", giftAmount: 300_000_000, giftTaxPaid: 40_000_000 }] }));
+  }
+});
+it("C4 §13·§28 기간 경계", async () => {
+  const death = "2025-05-06";
+  for (const [who, gd] of [["heir", "2015-05-05"], ["heir", "2015-05-06"], ["non", "2020-05-05"], ["non", "2020-05-06"], ["heir", "2025-05-06"]] as const) {
+    const il = { id: "il", relation: "other", name: "사위", isHeir: false, birthDate: "1970-01-01" };
+    const g = who === "heir" ? { giftDate: gd, isHeir: true, doneeId: "s", giftAmount: 600_000_000, giftTaxPaid: 100_000_000 }
+      : { giftDate: gd, isHeir: false, beneficiaryType: "legatee", doneeId: "il", doneeRelation: "other_relative", giftAmount: 600_000_000, giftTaxPaid: 100_000_000 };
+    await go(`C4 ${who} 증여일 ${gd}`, base({ death, heirs: who === "heir" ? [son, dau] : [son, dau, il], items: [money("c1", 3_000_000_000)], gifts: [g] }));
+  }
+});
+it("C5 과세최저한", async () => {
+  for (const [death, cashAmt] of [["2003-12-31", 200_199_999], ["2003-12-31", 200_200_000], ["2003-12-31", 200_300_000], ["2004-01-01", 200_300_000], ["2004-01-01", 200_499_999], ["2004-01-01", 200_500_000], ["2025-03-03", 200_499_999], ["2025-03-03", 200_500_000]] as const) {
+    await go(`C5 ${death} 비거주 현금 ${W(cashAmt)}`, base({ death, resident: false, heirs: [son], items: [money("c1", cashAmt)] }));
+  }
+});
+it("C6 네 공제 합산", async () => {
+  const x = await go("C6 2025 자녀2+세대생략, §28+§29+§30", base({ death: "2025-05-06", heirs: [son, dau, gk],
+    items: [money("c1", 5_000_000_000, { s: 2_000_000_000, d: 2_000_000_000, g: 1_000_000_000 })],
+    gifts: [{ giftDate: "2020-01-10", isHeir: true, doneeId: "d", giftAmount: 500_000_000, giftTaxPaid: 80_000_000 }],
+    credit: { foreignTaxPaid: 100_000_000, foreignInheritanceTaxBase: 600_000_000, shortTermReinheritPriorDeathDate: "2021-01-01", shortTermReinheritTaxPaid: 400_000_000, shortTermReinheritAssets: [{ name: "a", priorValue: 1_000_000_000 }], shortTermReinheritPriorEstateValue: 4_000_000_000 } }));
+  if (x.r) { const r = x.r, c = r.creditDetail; const b = r.computedTax + r.generationSkipSurcharge - c.giftTaxCredit - c.foreignTaxCredit - c.shortTermReinheritCredit;
+    console.log(`   기준=${W(b)} ×3% 반올림=${W(Math.round(b * 3 / 100))} 엔진 §69=${W(c.filingCredit)} 기대 결정=${W(b - Math.round(b * 3 / 100))} 엔진=${W(r.finalTax)} | §29 한도 기대=${W(Math.floor(r.computedTax * 600_000_000 / r.taxBase))} | §30 기대=${W(Math.floor(Math.floor(400_000_000 * 1_000_000_000 / 4_000_000_000) * 0.6))}`);
+    for (const p of Object.values(r.heirAllocationResult?.perHeir ?? {}) as any[]) console.log(`     ${p.heirId} ⑪=${W(p.computedTaxShare)} 할증=${W(p.generationSkipSurcharge)} ⑫=${W(p.priorGiftCredit)} 기타=${W(p.otherCreditShare)} ⑭=${W(p.filingCredit)} ⑮=${W(p.finalTax)}`); }
+});

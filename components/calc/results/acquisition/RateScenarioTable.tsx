@@ -13,7 +13,7 @@ import { ACQUISITION_CONST } from "@/lib/tax-engine/legal-codes";
 import { ACQUISITION } from "@/lib/tax-engine/legal-codes";
 import { isPre16855MidBracket } from "@/lib/tax-engine/acquisition-housing-rate-era";
 import type { AcquisitionTaxResult } from "@/lib/tax-engine/types/acquisition.types";
-import { isGiftSurcharge } from "./acquisition-result-labels";
+import { effectiveResultCause, isGiftSurcharge } from "./acquisition-result-labels";
 import { isLuxuryCorpProvisoHousing } from "@/lib/tax-engine/acquisition-surcharge/luxury";
 
 interface Props {
@@ -97,7 +97,7 @@ function buildScenarioRows(
 
   // 표의 세율은 §11①8호(유상거래 주택)·§13의2① 세율이다 — 증여·상속·원시취득 주택은 어느 행도 현재 세율이 아니다
   //   (대도시 법인 증여 §13② 6.5%에 「법인 (주택) 12%」가, 개인 증여 3.5%에 「1주택 1%」가 강조되던 문제).
-  if (!isLuxuryCorpProvisoHousing(result.propertyType, result.acquisitionCause)) {
+  if (!isLuxuryCorpProvisoHousing(result.propertyType, effectiveResultCause(result))) {
     return rows.map((r) => ({ ...r, isCurrent: false }));
   }
 
@@ -136,7 +136,7 @@ export function RateScenarioTable({ result, isRegulatedArea: isRegulatedInput, i
     <div className="rounded-lg border border-border overflow-hidden">
       <div className="px-4 py-2.5 bg-muted/30 border-b">
         <p className="text-sm font-semibold">보유 주택 수별 세율 시뮬레이션</p>
-        <p className="text-xs text-muted-foreground">{result.housingShareRateBasis !== undefined ? `전체 주택 가액(지분 취득 — ${ACQUISITION.HOUSING_SHARE_RATE_BASIS})` : "현재 취득가액"} 기준 — {isLuxuryCorpProvisoHousing(result.propertyType, result.acquisitionCause) ? "강조 행이 현재 적용 세율" : "유상거래 주택 세율표 — 증여·상속·원시취득은 해당 행이 없어 강조하지 않음"}</p>
+        <p className="text-xs text-muted-foreground">{result.housingShareRateBasis !== undefined ? `전체 주택 가액(${result.isHouseLandRateBasis ? "부속토지만 취득" : "지분 취득"} — ${ACQUISITION.HOUSING_SHARE_RATE_BASIS})` : "현재 취득가액"} 기준 — {isLuxuryCorpProvisoHousing(result.propertyType, result.acquisitionCause) ? "강조 행이 현재 적용 세율" : "유상거래 주택 세율표 — 증여·상속·원시취득은 해당 행이 없어 강조하지 않음"}</p>
       </div>
       <div className="overflow-x-auto">
         <table className="w-full text-sm">

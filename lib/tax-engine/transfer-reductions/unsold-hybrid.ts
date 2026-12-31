@@ -87,6 +87,12 @@ export interface UnsoldHybridResult {
   standardPriceAtAcquisition?: number;
   standardPriceAt5Years?: number;
   standardPriceAtTransfer?: number;
+  /** §99의2 감면대상기존주택 5년 이내 — 배율 초과 토지를 뺀 감면 대상의 근거(조특령 §99의2③·④) */
+  partWise?: import("../public-expropriation-reduction").ReductionPartWise;
+  /** §99의2 감면대상기존주택 — 감면 대상에서 뺀 배율 초과 토지의 양도소득금액(조특령 §99의2③·④). 뺀 것이 없으면 없음 */
+  excludedLandIncome?: number;
+  /** 위 토지를 뺀 5년 이내 세액감면의 산식 문장(「소득세법」 §90①) — 결과 카드 산출근거 */
+  reductionFormula?: string;
   /** 농특세 (finalize에서 채움 — 양 경로) */
   taxReductionForRuralSurtax: number;
   ruralSurtax: number;

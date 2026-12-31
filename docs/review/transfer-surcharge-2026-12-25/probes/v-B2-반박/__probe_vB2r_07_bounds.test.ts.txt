@@ -1,0 +1,23 @@
+import { it } from "vitest";
+import { writeFileSync } from "node:fs";
+import { isSmallNewHouseSpecial, resolvePopulationDeclineSecondHome } from "@/lib/tax-engine/multi-house-surcharge-12ho";
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type J = any;
+const D = (s: string) => new Date(s);
+it("bounds", () => {
+  const L: string[] = [];
+  const G = (o: J = {}) => ({ id: "h", region: "capital", regionCode: "1144010100", acquisitionDate: D("2025-03-01"), completionDate: D("2025-02-01"), exclusiveArea: 50, acquisitionPrice: 400_000_000, isApartment: false, officialPrice: 1, ...o });
+  const U = (o: J = {}) => ({ id: "u", region: "non_capital", regionCode: "4311110100", acquisitionDate: D("2026-03-01"), exclusiveArea: 80, acquisitionPrice: 650_000_000, isUnsoldNewHouse: true, officialPrice: 1, ...o });
+  const T = D("2026-10-15");
+  const c = (n: string, v: unknown) => L.push(`${n}: ${JSON.stringify(v)}`);
+  c("H01 준공 2024-01-10 / 01-09", [isSmallNewHouseSpecial(G({ acquisitionDate: D("2024-01-10"), completionDate: D("2024-01-10") }) as J, T), isSmallNewHouseSpecial(G({ acquisitionDate: D("2024-01-10"), completionDate: D("2024-01-09") }) as J, T)]);
+  c("H02 준공 2027-12-31 / 2028-01-01", [isSmallNewHouseSpecial(G({ acquisitionDate: D("2027-12-31"), completionDate: D("2027-12-31") }) as J, D("2028-03-01")), isSmallNewHouseSpecial(G({ acquisitionDate: D("2027-12-31"), completionDate: D("2028-01-01") }) as J, D("2028-03-01"))]);
+  c("H03 60㎡ / 60.01㎡", [isSmallNewHouseSpecial(G({ exclusiveArea: 60 }) as J, T), isSmallNewHouseSpecial(G({ exclusiveArea: 60.01 }) as J, T)]);
+  c("H04 수도권 6억 / 6억+1", [isSmallNewHouseSpecial(G({ acquisitionPrice: 600_000_000 }) as J, T), isSmallNewHouseSpecial(G({ acquisitionPrice: 600_000_001 }) as J, T)]);
+  c("H05 미분양 6.5억 취득 2026-02-27 / 02-26", [isSmallNewHouseSpecial(U({ acquisitionDate: D("2026-02-27") }) as J, T), isSmallNewHouseSpecial(U({ acquisitionDate: D("2026-02-26") }) as J, T)]);
+  const S = (o: J = {}) => ({ id: "s", region: "non_capital", regionCode: "4827010100", acquisitionDate: D("2026-01-15"), acquisitionOfficialPrice: 300_000_000, officialPrice: 1, ...o });
+  const q = (h: J, t: Date) => resolvePopulationDeclineSecondHome(h, [h], [], t)?.qualifies ?? null;
+  c("H13 세컨드홈 취득 2026-01-01 / 2025-12-31", [q(S({ acquisitionDate: D("2026-01-01") }), T), q(S({ acquisitionDate: D("2025-12-31") }), T)]);
+  c("H12 세컨드홈 양도 2026-02-27 / 02-26", [q(S(), D("2026-02-27")), q(S(), D("2026-02-26"))]);
+  writeFileSync("<scratchpad>/vB2r_07.txt", L.join("\n"));
+});

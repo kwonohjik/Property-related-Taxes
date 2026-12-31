@@ -1,0 +1,31 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { run, check, fillTax } from "./lib";
+import type { Heir, PriorGift, InheritanceTaxInput } from "@/lib/tax-engine/types/inheritance-gift.types";
+const S = { id: "s", relation: "spouse", name: "배우자", birthDate: "1950-01-01" } as Heir;
+const C = (i: number) => ({ id: `c${i}`, relation: "child", name: `자녀${i}`, birthDate: `198${i}-01-01` }) as Heir;
+async function one(nm: string, heirs: Heir[], a0: number, a1: number, debt: number, g: number, who: string, sp: number | undefined) {
+  const gifts = fillTax([{ giftDate: "2022-03-01", giftAmount: g, giftTaxPaid: -1, doneeId: "c0", isHeir: true, beneficiaryType: "heir", doneeRelation: "lineal_descendant" } as PriorGift], heirs);
+  const input = { decedentType: "resident", deathDate: "2026-03-05", funeralExpense: 0, funeralIncludesBongan: false, debts: 0, heirs,
+    estateItems: [{ id: "a", category: "real_estate_land", name: "a", marketValue: a0, heirAllocations: [{ heirId: "c0", amount: a0 }] }, { id: "b", category: "real_estate_land", name: "b", marketValue: a1, heirAllocations: [{ heirId: "c1", amount: a1 }] }],
+    debtItems: [{ id: "d", category: "financial", name: "은행채무", amount: debt, heirAllocations: [{ heirId: who, amount: debt }] }],
+    preGiftsWithin10Years: gifts, deductionInput: { heirs, spouseActualAmount: sp }, creditInput: { isFiledOnTime: true, priorGifts: gifts } } as unknown as InheritanceTaxInput;
+  const r = await run(input);
+  if (!r.d) { console.log(nm, r.v, JSON.stringify(r.json).slice(0, 200)); return; }
+  const v = r.d.values; const ph = r.result!.heirAllocationResult!.perHeir;
+  console.log(`행 ${nm} ⑧=${r.v} ⑱${v["⑱"].toLocaleString()} ⑲${v["⑲"].toLocaleString()} ㉑${v["㉑"].toLocaleString()} ㉕${v["㉕"].toLocaleString()} ㉘${v["㉘"].toLocaleString()} ㉚${v["㉚"].toLocaleString()} ㉞${v["㉞"].toLocaleString()} ㊲${v["㊲"].toLocaleString()} ㊶${v["㊶"].toLocaleString()} ㉕−㉘=${(v["㉕"] - v["㉘"]).toLocaleString()} 요약=${r.result!.creditDetail.giftTaxCredit.toLocaleString()} c0⑥=${ph.c0.taxBaseShare.toLocaleString()} ${check(r.result!, r.d).length ? "불일치" : "일치"} | ${r.result!.warnings.map((w) => w.slice(0, 60)).join("/")}`);
+}
+it("작은 금액", async () => {
+  const sc = [S, C(0), C(1)];
+  await one("20/19 배우자채무25 증여2 sp=0", sc, 2e9, 1.9e9, 2.5e9, 2e8, "s", 0);
+  await one("20/19 채무25를 자녀0", sc, 2e9, 1.9e9, 2.5e9, 2e8, "c0", 0);
+  await one("20/19 배우자채무25 증여2 sp=빈칸", sc, 2e9, 1.9e9, 2.5e9, 2e8, "s", undefined);
+  await one("40/39 배우자채무50 증여3 sp=빈칸", sc, 4e9, 3.9e9, 5e9, 3e8, "s", undefined);
+  const three = [C(0), C(1), C(2)];
+  await one("배우자 없음 15/14 자녀2채무18 증여2", three, 1.5e9, 1.4e9, 1.8e9, 2e8, "c2", undefined);
+  await one("배우자 없음 15/14 자녀1채무18", three, 1.5e9, 1.4e9, 1.8e9, 2e8, "c1", undefined);
+});

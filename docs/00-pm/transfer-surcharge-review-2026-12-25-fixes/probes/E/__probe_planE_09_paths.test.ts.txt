@@ -1,0 +1,23 @@
+// SR-58 나머지 경로 — 재개발 완공 아파트 · 겸용주택. ⑩ 금액은 같은 사실에서 취득일만 창 밖(2013-06-01)으로 옮긴 대조로 얻는다(장기보유특별공제는 양쪽 모두 배제).
+import { it } from "vitest";
+import { run as redev } from "./calc/_helpers/redev-surcharge-engine";
+import { calcMixedUseTransferTaxIdN as mixed } from "./tax-engine/_helpers/mixed-use-identity-std";
+import { makeMockRatesWithHouseEngine } from "./tax-engine/_helpers/mock-rates";
+import { mixedUseCase14 } from "./tax-engine/_helpers/mixed-use-fixture";
+import { out, type J } from "./__probe_planE_lib";
+const F = "09_paths.txt", D = (s: string) => new Date(s);
+it("재개발", () => {
+  for (const kind of ["house", "land", "succ"] as const) for (const acq of ["2010-06-01", "2013-06-01"]) for (const roster of [true, false]) {
+    try {
+      const { r } = redev(kind, { acq, transfer: "2026-06-01", completion: kind === "house" ? "2020-01-01" : acq === "2010-06-01" ? "2010-06-15" : "2013-06-15", approval: kind === "house" ? "2017-06-01" : "2008-06-01", hh: false, roster });
+      const x = r as J;
+      out(F, { kind, acq, roster, base: x.taxBase, det: x.determinedTax, local: x.localIncomeTax, rate: x.appliedRate, sur: x.surchargeRate, echo: x.rateSurchargeStatutoryExcluded ?? null, evalEcho: x.multiHouseSurchargeEvaluation?.rateSurchargeStatutoryExcluded ?? null, lthd: x.longTermHoldingDeduction, warn: (x.warnings ?? []).filter((w: string) => /지방/.test(w)) });
+    } catch (e) { out(F, { kind, acq, roster, err: String(e).slice(0, 160) }); }
+  }
+});
+it("겸용", () => {
+  for (const b of ["2010-06-01", "2013-06-01"]) {
+    const r = mixed(3_000_000_000, D("2026-06-01"), { ...mixedUseCase14(), isOneHouseExempt: false, buildingAcquisitionDate: D(b), surchargeFallback: { isRegulatedArea: true, householdHousingCount: 2 } } as J, makeMockRatesWithHouseEngine()) as J;
+    out(F, { mixed: b, det: r.total.determinedTax, local: r.total.localTax, base: r.total.taxBase, excl: r.multiHouseSurcharge?.rateSurchargeStatutoryExcluded ?? null, lthdExcl: r.surchargeLthdExclusion ?? null, keys: Object.keys(r).filter((k) => /urcharge/.test(k)), warn: (r.warnings ?? []).filter((w: string) => /지방/.test(w)) });
+  }
+});

@@ -1,0 +1,25 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<object>()), checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { NextRequest } from "next/server";
+import { POST as MULTI } from "@/app/api/calc/transfer/multi/route";
+import { callMultiTransferTaxAPI } from "@/lib/calc/multi-transfer-tax-api";
+import { form, rental, gen, log, type J } from "./__probe_C5_lib";
+const TD = "2026-12-01";
+const two = (f: (id: string) => J) => [f("h1"), f("h2")];
+async function multi(label: string, f: J) {
+  let body: J; vi.stubGlobal("fetch", vi.fn(async (_u: string, init: RequestInit) => { body = JSON.parse(String(init.body)); return { ok: true, json: async () => ({ data: { mode: "single", result: {} } }) } as Response; }));
+  let err = ""; await callMultiTransferTaxAPI({ taxYear: 2026, annualBasicDeductionUsed: "0", basicDeductionAllocation: "EARLIEST_TRANSFER" } as J, [{ propertyId: "p1", propertyLabel: "p1", form: f, completionPercent: 100 }] as J).catch((e: J) => { err = String(e).slice(0, 100); });
+  vi.unstubAllGlobals();
+  const res = await MULTI(new NextRequest("http://l/api/calc/transfer/multi", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
+  const j: J = await res.json(); const d = j.data ?? {}; const p = d.properties?.[0] ?? {};
+  log(label + " :: 다건 st" + res.status + " 결정" + (d.determinedTax ?? d.totalTax) + " 중과" + (p.surchargeType ?? "-") + " " + JSON.stringify((p.multiHouseSurchargeDetail?.exclusionReasons ?? p.multiHouseSurchargeEvaluation?.exclusionReasons ?? []).map((e: J) => e.type)) + " " + (res.status !== 200 ? JSON.stringify(j.error).slice(0, 200) : "") + err);
+}
+it("다건 형제 경로", async () => {
+  log("== 07 다건");
+  await multi("기준 일반 3주택", form(TD, two((id) => gen(id))));
+  await multi("(A) 등록일 양도일 뒤", form(TD, two((id) => rental(id, "E", "2027-06-01"))));
+  await multi("(B) 임대 종료 2020-01-01", form(TD, two((id) => rental(id, "E", "2018-01-01", { rentalEndDate: "2020-01-01" }))));
+  await multi("(D) 사목 다른 주택", form(TD, two((id) => rental(id, "G", "2017-01-01", { saMokBaseArticle: "가", rentalCancellationDate: "2021-01-01", hasHalfDutyPeriodMet: true, isSoldWithin1YearOfCancellation: true, isApartment: true }))));
+  await multi("(J) 유형 미선택 2021-01-01 등록 · 9억", form(TD, two((id) => rental(id, "", "2021-01-01", { rentalType: undefined, rentalStartOfficialPrice: "900000000", rentIncreaseUnder5Pct: false, isApartment: true }))));
+  await multi("(I) 마 도시형 아파트 2021-11-01", form(TD, two((id) => rental(id, "E", "2021-11-01", { isApartment: true, isUrbanLifeHousingApartment: true }))));
+});

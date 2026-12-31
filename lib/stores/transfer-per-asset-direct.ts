@@ -22,6 +22,7 @@ import { effectiveCarryoverDonorSplit } from "@/lib/calc/transfer-land-part-caus
 import { parcelSec163_9Proviso1Applies } from "@/lib/calc/multi-parcel-sec163-9";
 import { parcelEffectiveMethod } from "@/lib/calc/multi-parcel-sec163-9";
 import { parcelBeforeDeemedDate } from "@/lib/calc/transfer-tax-api-parcels";
+import { visibleAssetAcqFlags } from "@/lib/calc/asset-acq-mode-hidden";
 
 export function parseRaw(v: string | undefined): number {
   return parseInt((v ?? "").replace(/[^0-9]/g, "") || "0", 10);
@@ -145,8 +146,8 @@ export function directAcqRaw(a: AssetForm): { value: number; pending: boolean } 
     const { sum, pending } = separateAcqPartsSum(a);
     return { value: pending ? 0 : sum, pending };
   }
-  // ④ 매매사례가액
-  if (a.isSalesCaseAcquisition) return { value: parseRaw(a.similarSalesValue), pending: false };
+  // ④ 매매사례가액 — 이월과세(증여)·신축(자가건축)의 남은 플래그는 읽지 않는다(④와 같은 leaf).
+  if (visibleAssetAcqFlags(a).salesCase) return { value: parseRaw(a.similarSalesValue), pending: false };
   // ⑤ 자산 전체 실가. 비어 있는데 파트별 실가가 있으면(일반건물 토지·건물 개별 입력) 파트 합계.
   //    자산 전체 값이 있으면 그쪽이 우선 — stale 파트 값에 밀리지 않게 한다.
   const fixed = parseRaw(a.fixedAcquisitionPrice);

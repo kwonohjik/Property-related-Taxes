@@ -29,10 +29,7 @@ import {
   CATEGORY_LABELS,
 } from "@/components/calc/inheritance/estate-card/estate-category-meta";
 import type { SupportedCategory } from "@/lib/calc/deemed-category-policy";
-import {
-  isSpecialTreatmentEligibleCategory,
-  SPECIAL_TREATMENT_CATEGORY_BLOCK_REASON,
-} from "@/lib/tax-engine/gift-special-stream";
+import { specialTreatmentBlockReason } from "@/lib/tax-engine/gift-special-stream";
 
 function getAssetLabel(item: EstateItem, index: number): string {
   const categoryLabel =
@@ -100,7 +97,8 @@ export function SpecialTreatmentAssetSelector({
     const val = computeEffectiveValuation(item, valuationDate);
     const label = getAssetLabel(item, 0);
     // 재산 종류 부적격 — 자동 귀속 불가 경고 (validateStep ⑧·Zod ⑩이 차단)
-    if (!isSpecialTreatmentEligibleCategory(item.category, specialTreatment)) {
+    const blockReason = specialTreatmentBlockReason(item, specialTreatment);
+    if (blockReason) {
       return (
         <div className="rounded-lg border border-amber-300 bg-amber-50/60 p-3 space-y-1.5 dark:bg-amber-950/40">
           <p className="text-xs font-semibold text-amber-800 dark:text-amber-200">
@@ -108,8 +106,7 @@ export function SpecialTreatmentAssetSelector({
           </p>
           <p className="text-sm text-amber-800 dark:text-amber-200">{label}</p>
           <p className="text-caption text-amber-700 dark:text-amber-300">
-            {SPECIAL_TREATMENT_CATEGORY_BLOCK_REASON[specialTreatment]}. 특례
-            선택을 해제하거나 해당 재산 종류로 입력하세요.
+            {blockReason}. 특례 선택을 해제하거나 특례 대상 재산을 입력하세요.
           </p>
         </div>
       );
@@ -151,10 +148,8 @@ export function SpecialTreatmentAssetSelector({
           const val = computeEffectiveValuation(item, valuationDate);
           const label = getAssetLabel(item, i);
           // 재산 종류 부적격 자산은 특례 귀속 선택 비활성 (startup: 소법 §94① 재산 제외 / family: 주식만)
-          const eligible = isSpecialTreatmentEligibleCategory(
-            item.category,
-            specialTreatment,
-          );
+          const blockReason = specialTreatmentBlockReason(item, specialTreatment);
+          const eligible = blockReason === null;
           return (
             <label
               key={item.id ?? i}
@@ -165,11 +160,7 @@ export function SpecialTreatmentAssetSelector({
                     ? "border-emerald-400 bg-emerald-100/80 cursor-pointer dark:bg-emerald-900/40"
                     : "border-emerald-200 bg-white dark:bg-transparent hover:bg-emerald-50 cursor-pointer"
               }`}
-              title={
-                !eligible
-                  ? SPECIAL_TREATMENT_CATEGORY_BLOCK_REASON[specialTreatment]
-                  : undefined
-              }
+              title={blockReason ?? undefined}
             >
               <div className="flex items-center gap-2.5">
                 <input

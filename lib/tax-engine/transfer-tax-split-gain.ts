@@ -27,6 +27,7 @@ import { collectSplitPartCauseIssues } from "./transfer-split-part-cause";
 import { splitPartCauseFactsOfInput } from "./transfer-split-part-cause-input";
 import { collectLandRebuildIssues, landRebuildFactsOfInput } from "./transfer-land-rebuild-rate";
 import { buildSplitPartCauseEcho } from "./transfer-split-part-echo";
+import { landOnlyBuildingNotSold } from "./land-only-building-not-sold";
 import { requiresAcqStdPricePart } from "@/lib/calc/transfer-tax-split-acq-mode";
 import { requiresHousingBuildingStdAtAcq } from "@/lib/calc/transfer-tax-split-acq-mode";
 import { calcLandStdPriceAtAcq } from "@/lib/calc/transfer-tax-split-acq-mode";
@@ -416,6 +417,7 @@ export function calcSplitGain(input: TransferTaxInput): SplitGainResult | null {
               : "파트별 개별 산정"
           } — 기준시가 안분 미적용)`,
     selfOwns: input.selfOwns ?? "both",
+    ...(landOnlyBuildingNotSold(input) ? { landOnlyBuildingNotSold: true as const } : {}),
     splitLandExpropriationValuationDetail,
   };
 }
@@ -594,6 +596,7 @@ function calcSplitGainPreDisclosure(input: TransferTaxInput): SplitGainResult {
     apportionRatio: phd.transferApportionRatio,
     note: `개별주택가격 미공시(§164⑦) — 토지 ${landHoldingYears}년 + 건물 ${buildingHoldingYears}년 분리`,
     selfOwns: input.selfOwns ?? "both",
+    ...(landOnlyBuildingNotSold(input) ? { landOnlyBuildingNotSold: true as const } : {}),
     preHousingDisclosureDetail: phd,
     housingExpropriationValuationDetail: housingExprVal?.detail,
     // §100③ 판정·안분 basis echo — 비-PHD 경로와 같은 필드(구분 기재가 있으면 판정, 없으면 basis 종류).

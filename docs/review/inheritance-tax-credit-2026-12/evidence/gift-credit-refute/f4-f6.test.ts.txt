@@ -1,0 +1,17 @@
+import { it } from "vitest";
+import { route, W, K1, K2, gift, money } from "./rh";
+
+it("F4 특례 비환급 고지 — 처·딸·아들, 현금 5천만, 딸 창업자금 2019 10억(증여세 5천만), 아들 2023 일반 2억(증여세 2천만)", async () => {
+  for (const sp of ["startup", "family_business"]) {
+    const gs = [gift({ doneeId: "k1", giftDate: "2019-03-01", giftAmount: 10e8, giftTaxPaid: 5e7, specialTreatmentType: sp }), gift({ doneeId: "k2", giftDate: "2023-03-01", giftAmount: 2e8, giftTaxPaid: 2e7 })];
+    for (const to of ["w", "k1", "k2"]) await route(`F4 ${sp} 현금→${to}`, [W, K1, K2], [money("m", to, 5e7)], gs);
+  }
+  // 일반 증여 없이 특례만
+  const only = [gift({ doneeId: "k1", giftDate: "2019-03-01", giftAmount: 10e8, giftTaxPaid: 5e7, specialTreatmentType: "startup" })];
+  for (const to of ["w", "k1", "k2"]) await route(`F4 특례만 현금→${to}`, [W, K1, K2], [money("m", to, 5e7)], only);
+});
+it("F6 라벨 — 처·딸·사위(비상속인), 딸 현금 20억, 사위 2024 증여 2억(증여세 9천만 직접)", async () => {
+  const sil = { id: "sil", name: "사위", relation: "other", isHeir: false, birthDate: "1979-09-09", gender: "male" };
+  const x = await route("F6", [W, K1, sil], [money("m", "k1", 20e8)], [gift({ doneeId: "sil", isHeir: false, beneficiaryType: undefined, doneeRelation: "other_relative", giftDate: "2024-01-01", giftAmount: 2e8, giftTaxPaid: 9e7, priorGiftTaxSource: "manual" })]);
+  if (x) console.log("F6 labels", JSON.stringify(JSON.stringify(x.r).match(/[^"]*§28[^"]*/g)));
+});

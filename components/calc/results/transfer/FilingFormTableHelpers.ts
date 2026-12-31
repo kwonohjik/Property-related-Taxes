@@ -9,11 +9,12 @@
 
 import { localTaxRowsOf } from "@/components/calc/results/transfer/local-income-tax-display";
 import { donorBuiltPenaltyFilingNote, resultDonorBuiltEcho } from "@/lib/tax-engine/transfer-tax-carryover-donor-display";
-import { splitPartIncidentalNote } from "./split-acq-text";
 import { resultSelfBuiltEchoes, selfBuiltPenaltyFilingNote } from "@/lib/tax-engine/transfer-tax-self-built-display";
+import { lumpDeductionNote } from "./lump-deduction-note";
+import { parcelLumpDeductionNote } from "./lump-deduction-note";
 import type { TransferTaxResult } from "@/lib/tax-engine/transfer-tax";
 import { relatedPartyPriceViews } from "@/lib/tax-engine/related-party-price-display";
-import { relatedPartySaleDisplayPrice } from "@/lib/tax-engine/related-party-price-display";
+import { buyerPaidTaxBasis, buyerPaidTaxFormula, saleDisplayPrice } from "@/lib/tax-engine/transfer-buyer-paid-tax-display";
 import { separateAcqFilingNotes } from "@/components/calc/results/mixed-use/mixed-use-separate-acq-text";
 import { mixedIncidentalFilingNotes } from "@/components/calc/results/mixed-use/mixed-use-incidental-text";
 
@@ -26,13 +27,6 @@ function mergeNotes(a: Partial<Record<string, string>> | undefined, b: Partial<R
 import { parseAmount } from "@/components/calc/inputs/CurrencyInput";
 import { applyRatio } from "@/lib/tax-engine/tax-utils";
 import { capExInAcquisitionColumnOfResult } from "@/components/calc/results/transfer/exempt-gross-gain";
-import { summarizeSplitGain } from "@/lib/tax-engine/transfer-tax-split-display";
-import { splitCauseLabel } from "@/lib/tax-engine/transfer-tax-split-display";
-import { splitHouseBasisRateNote } from "@/lib/tax-engine/transfer-tax-split-display";
-import { splitRateBasisDateTitle, splitRateBasisNote } from "@/lib/tax-engine/transfer-tax-split-display";
-import { splitAcqBasisFormula } from "@/lib/tax-engine/transfer-tax-split-display";
-import { splitRateHoldingNote } from "@/components/calc/results/transfer/split-acq-text";
-import { splitAcqBasisView } from "@/lib/tax-engine/transfer-tax-split-display";
 import { splitCarryoverView } from "@/lib/tax-engine/transfer-tax-split-carryover-display";
 import {
   resolveLthdSplit,
@@ -41,12 +35,9 @@ import {
 } from "@/components/calc/results/transfer/lthd-split-display";
 import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
-import { nonPurchaseOwnerSplit } from "@/lib/calc/transfer-land-part-cause";
-import { fillSplitResidenceCells } from "./FilingFormTableSplitResidence";
 import { fillMixedHousingResidenceCells } from "./FilingFormTableSplitResidence";
 import { residenceIntervalMonths } from "@/lib/stores/calc-wizard-asset-residence";
 import { preDeemedResidenceStart } from "@/lib/stores/calc-wizard-asset-residence";
-import type { SplitPartResult } from "@/lib/tax-engine/types/transfer-split-gain.types";
 
 
 // ── Props · 행/열 타입 — FilingFormTableTypes.ts로 분리(800줄 정책). 기존 import 경로 유지를 위해 re-export.
@@ -83,17 +74,18 @@ export { holdingMonthsFromDates, fmtDate, fmtPeriod, holdingPeriodFromDates, get
 
 // ── 행 정의 생성 ───────────────────────────────────────────────
 
-import { fourPartFinancials, fourPartLthdSplitRows, splitTwoColFinancials, splitNonBusinessLandNotes } from "./FilingFormTableFinancials";
-import { hasRentalSplitColumns, rentalSplitTwoColFinancials } from "./FilingFormTableRentalSplit";
+import { fourPartFinancials, fourPartLthdSplitRows } from "./FilingFormTableFinancials";
 import { fillSplitRateCodeCells, splitPartColumnsOf } from "./FilingFormSplitRateCode";
-import { fillSplitCarryoverCells } from "./FilingFormTableSplitCarryover";
 import { buildAggregateRows } from "./FilingFormTableAggregateHelpers";
+import { fillSplitTwoColData, fillSplitTwoColLthdParts, fillSplitTwoColTotals } from "./FilingFormTableSplitFill";
 import { displayAcquisitionDateOf } from "./FilingFormTableDateHelpers";
 import { fillRedev4SplitBranchData, fillRedevRightPayBranchData, fillRedevRightReceiveBranchData, fillRedevRightLandPayBranchData } from "./FilingFormTableRedevRows";
 import { buildRowsFromOrder, fmtRatePct } from "./FilingFormTableRowDefs";
 import { resolveFilingRateCode } from "./filing-rate-code";
 import { fillMixedRateCodeCells } from "./FilingFormMixedRateCode";
+import { LTHD_FILING_CODE } from "./filing-form-codes";
 import { resolveLthdFilingCode } from "./filing-form-codes";
+import { partUnsold982Codes } from "./filing-form-codes";
 import { resolveFilingReductionKind } from "./filing-form-codes";
 import { resolveRuralSurtaxReductionBase } from "./filing-form-codes";
 import {
@@ -101,6 +93,7 @@ import {
   incomeDeductionReducible,
   resolveRuralSurtax,
 } from "./reduction-eligible-income";
+import { reductionPartWiseOf } from "@/lib/tax-engine/reduction-part-wise";
 import { resolveReceiveOnlyDisplay } from "./receive-only-display";
 import { resolveBgSingleDisplay, resolveBgCarryoverSingleDisplay, bgSwapAcquisitionNote } from "./DetailedStatementBgFormulas";
 import { mixedBgFilingNotes } from "./DetailedStatementBgMixedFormulas";
@@ -109,6 +102,7 @@ import { redevInverseTransferPrice } from "@/lib/tax-engine/burdened-gift-totals
 import { surchargeHouseholdHasCountedRight } from "@/lib/tax-engine/transfer-tax-rate-clause";
 import { appliedFormTotalTransferExpense } from "@/lib/calc/transfer-expense-in-scope";
 import { preDeemedAcqDateNote, preDeemedAcqPriceNote } from "./pre-deemed-purchase-filing-note";
+import { spouseResidenceNote, spouseResidenceOf } from "./spouse-residence-display";
 export { fmtCell } from "./FilingFormTableRowDefs";
 
 /** 자산의 소유 지분(1.0 = 단독) — 신고서 표·명세서가 양도가액을 지분분으로 표시할 때 같은 값을 쓴다 */
@@ -145,12 +139,12 @@ export function buildRows(
   // 양도가액 표시 — 지분 모드(자산 1건 + ratio < 1.0) 방어적 처리:
   //   form.contractTotalPrice는 100% 기준값이므로, 자산이 지분이라면 × ratio 적용해서 본 자산의 지분분 표시.
   //   F4-1 검증으로 본 케이스는 차단되지만, 단독 모드(ratio=1.0)는 무영향이므로 안전한 방어 코드로 유지.
-  // 특수관계인 가격 조정(소득세법 §96③)이 적용됐으면 조정 후 양도가액을 쓴다 — 폼의 거래대가가 아니다.
+  // 매수자 부담세액 합산·특수관계인 가격 조정(소득세법 §96③)이 적용됐으면 그 뒤의 양도가액을 쓴다 — 폼의 거래대가가 아니다.
   // 취득가액 칸은 아래에서 「양도가액 − 양도차익 − 필요경비」로 역산하므로 이 값이 맞으면 조정된 취득가액(영 §163⑩)도 맞게 나온다.
   const rawTotalPrice =
     transferPriceOverride ??
-    relatedPartySaleDisplayPrice(
-      result.relatedPartyPriceAdjustment,
+    saleDisplayPrice(
+      result,
       parseAmount(formData?.contractTotalPrice || primary?.actualSalePrice || "0"),
     );
   const ownRatio = ownershipRatioOfAsset(primary);
@@ -217,7 +211,8 @@ export function buildRows(
   setStr("acquisitionDate", "total", fmtDate(acquisitionDate));
   setStr("holdingPeriod", "total", holdingPeriodFromDates(acquisitionDate, transferDate));
 
-  const residenceMonthsTotal = (() => {
+  const spouseResidence = spouseResidenceOf(result);
+  const residenceMonthsTotal = spouseResidence?.months ?? (() => {
     // interval 모드는 구간이 0개여도 0개월이다 — 숨은 개월 칸은 읽지 않는다(`deriveResidencePeriodMonths`와 같은 규칙, S12-2).
     if (primary?.residenceInputMode === "interval") {
       // 의제취득일 전 취득 주택 — 1985.1.1. 전 거주는 빼고 센다(④ `clampResidenceToHousingPeriod`와 같은 기준일 · 입주일 행은 실제 날짜 그대로)
@@ -233,6 +228,7 @@ export function buildRows(
   setStr("moveOut", "total", lastMoveOut ? fmtDate(lastMoveOut) : "-");
   setStr("moveIn", "total", firstMoveIn ? fmtDate(firstMoveIn) : "-");
   setStr("residencePeriod", "total", fmtPeriod(residenceMonthsTotal));
+  if (spouseResidence) setRoseNote("residencePeriod", "total", spouseResidenceNote(spouseResidence));
 
   // ── 재개발/재건축 분할 모드 (시행령 §166) — FilingFormTableRedevRows.ts 위임 ──
   const isRedevMode = mode === "redev-4split" || mode === "redev-right-pay" || mode === "redev-right-receive" || mode === "redev-right-land-pay";
@@ -275,6 +271,9 @@ export function buildRows(
     } else {
       fillRedev4SplitBranchData(result.redevelopmentDetail, setNum, setStr, setRoseNote);
     }
+    // 승계조합원 추계 — 원조합원은 재개발 상세 카드가 같은 사실을 알린다(사용자 결정 2026-12-25 Q-3 a).
+    const succNotDeducted = result.redevelopmentDetail.successorMemberDetail?.notDeductedExpense ?? 0;
+    if (succNotDeducted > 0) setRoseNote("expenses", "total", lumpDeductionNote(succNotDeducted));
     // 합계 열은 아래 공용 매핑에서 result.* 필드로 채워짐
   } else if ((mode === "fourpart" || mode === "mixed-4col") && mu) {
     const hp = mu.housingPart;
@@ -311,64 +310,7 @@ export function buildRows(
     // 겸용 × 부담부증여 — 양도 없는 쪽 열의 양도가액 칸에 사유를 단다(0원 양도가 아니라 양도 자체가 없다).
     if (mu.burdenedGift) mixedBgFilingNotes(mu.burdenedGift, setStatementRoseNote);
   } else if (mode === "split-2col" && sp) {
-    setStr("transferDate", "land", fmtDate(transferDate));
-    setStr("transferDate", "building", fmtDate(transferDate));
-    // 토지·건물 취득일은 상이할 수 있다(별개취득) — 열별 자기 취득일 표시 (:477 4열 모드와 동일 규약).
-    // 토지·건물 취득원인이 다르면(D1-3) 토지 열은 엔진 echo(엔진이 실제로 쓴 토지 상속개시일·증여일)를 쓴다.
-    // 원인이 같으면 종전대로 폼 — 이월과세 증여자 취득일 override(`acquisitionDate`)가 토지 열에도 그대로 이어지게 한다.
-    // 매매 외 소유자 분리(상속·증여·신축·이월과세)는 토지 취득일 칸이 없고 취득시기가 하나다 — 남은 폼 값 대신 그 날짜(④가 보내는 값 · 이월과세는 위 증여자 취득일 override).
-    const spLandAcqDate =
-      (summarizeSplitGain(sp).mixedCause ? sp.land.acquisitionDate : undefined) ??
-      ((primary && !nonPurchaseOwnerSplit(primary) ? primary.landAcquisitionDate : "") || acquisitionDate);
-    setStr("acquisitionDate", "land", fmtDate(spLandAcqDate));
-    setStr("acquisitionDate", "building", fmtDate(acquisitionDate));
-    // 보유기간은 일자 차이(월 단위 절사)로 산정한다. 엔진 holdingYears는 만-연수 정수라
-    // 보유 1년 미만이면 `0 × 12 = 0` → fmtPeriod가 "-"를 반환해 건물 열이 비어 보였다.
-    // 합계 열(:439)·4열 모드(:482)와 동일 소스.
-    const spLandHold = holdingPeriodFromDates(spLandAcqDate, transferDate);
-    const spBuildingHold = holdingPeriodFromDates(acquisitionDate, transferDate);
-    // 일자가 없는 호출 경로(formData 미전달)에서는 종전대로 엔진 만-연수로 폴백.
-    setStr("holdingPeriod", "land", spLandHold !== "-" ? spLandHold : fmtPeriod(Math.round(sp.land.holdingYears * 12)));
-    setStr("holdingPeriod", "building", spBuildingHold !== "-" ? spBuildingHold : fmtPeriod(Math.round(sp.building.holdingYears * 12)));
-    // 4289 — 건물 증여 전 같은 세대 거주를 더한 토지 파트의 거주기간별 공제율 산정 연수(건물과 다를 때만)
-    fillSplitResidenceCells(sp, residenceMonthsTotal, setStr, setRoseNote);
-    // 과세비율 분모는 본인 소유 파트의 gain만 — building_only인데 land.gain을 포함하면
-    // 분자(result.taxableGain=건물분)와 불일치해 토지·건물 셀이 모두 오염됨.
-    const ownedGain =
-      (sp.selfOwns === "building_only" ? 0 : sp.land.gain) +
-      (sp.selfOwns === "land_only" ? 0 : sp.building.gain);
-    const taxableRatio = ownedGain > 0 ? result.taxableGain / ownedGain : 1;
-    // §155⑳ 특례 결과(파트 echo가 채워진 분리 취득)는 합계 열 의미가 달라 별도 echo 경로다 — 균일 비율을 곱하면 `result.taxableGain`(장특 차감 후)에서 파트 장특을 또 빼 음수가 된다.
-    // 잔액 흡수는 두 파트를 모두 소유할 때만 — 한 파트만 소유하면 합계 열이 그 파트 하나라 열 합과 같은 정의가 아니다.
-    const taxableTotal = (sp.selfOwns ?? "both") === "both" ? result.taxableGain : undefined;
-    splitTwoColFinancials(sp.land, sp.building, taxableRatio, setNum, spNb, taxableTotal);
-    if (isRH && hasRentalSplitColumns(sp, result.rentalHousingExceptionDetail)) {
-      // 양도가·취득가·필요경비·양도차익 행은 위 공통 값을 그대로 쓰고, 과세·장특·소득금액 계열만 특례 의미로 덮어쓴다.
-      rentalSplitTwoColFinancials(sp, result.rentalHousingExceptionDetail!, setNum, setRoseNote);
-    }
-    if (spNb) {
-      for (const [rowKey, note] of Object.entries(splitNonBusinessLandNotes(sp.land, spNb))) setRoseNote(rowKey, "land", note);
-    }
-    // 세율 기산일(§104②)은 서식 행이 없다 — 원인이 다를 때만 취득일 칸 각주로 밝힌다(D1-3).
-    const spSummary = summarizeSplitGain(sp);
-    // 파트 이월과세(§97의2①) — 파트별 기산일·취득가액 분해·증여세 상당액 안분 (P2 C, 별도 파일)
-    if (splitCarryover) fillSplitCarryoverCells(splitCarryover, transferDate, spSummary.mixedCause, setStr, setRoseNote);
-    // 구주택 멸실·신축 통산(해석 (5)) — 원인이 같아 아래 각주가 없을 때도 토지 세율 판정 보유기간의 근거(두 구간·합산 개월)를 밝힌다.
-    // 주택부수토지로서의 보유기간으로 토지 단기세율 구간이 바뀐 경우도 같은 자리(통산과 배타).
-    const rebuildNote = splitRateHoldingNote(sp) ?? splitHouseBasisRateNote(sp);
-    if (rebuildNote) setStatementRoseNote("acquisitionDate", "land", rebuildNote);
-    if (spSummary.mixedCause) {
-      for (const k of ["land", "building"] as const) {
-        const cause = splitCauseLabel(sp[k].acquisitionCause!);
-        // 세율 판정 기산일은 엔진이 파트별로 판정했을 때만 — 자산 단위 세율이면 원인만 밝힌다.
-        if (!spSummary.rateBasisShown || !sp[k].appliedRateBasisDate) {
-          setStatementRoseNote("acquisitionDate", k, cause);
-          continue;
-        }
-        const note = splitRateBasisNote(sp[k], sp.building.acquisitionCause);
-        setStatementRoseNote("acquisitionDate", k, `${cause} · ${splitRateBasisDateTitle(sp[k], "세율 판정 기산일")} ${sp[k].appliedRateBasisDate}${note ? ` (${note})` : ""}`);
-      }
-    }
+    fillSplitTwoColData({ result, sp, primary, transferDate, acquisitionDate, residenceMonthsTotal, splitCarryover, isRH, spNb, setNum, setStr, setRoseNote, setStatementRoseNote });
   }
 
   // 겸용 × 부담부증여 — 화면에 폼 계약금액 칸이 없어(양도가액 = 양도로 보는 채무액 · 소령 §159①2호) `totalTransferPrice`가 0이라 합계 열만 «-»였다.
@@ -400,33 +342,7 @@ export function buildRows(
     setNum("acquisitionPrice", "total", hp.landAcqPrice + hp.buildingAcqPrice + cp.landAcqPrice + cp.buildingAcqPrice);
     setNum("expenses", "total", hp.landAppraisalDed + hp.buildingAppraisalDed + cp.landAppraisalDed + cp.buildingAppraisalDed);
   } else if (mode === "split-2col" && sp) {
-    // 합계 열 — 엔진 leaf `summarizeSplitGain`(소유 파트의 **차감된** 취득가 합 · 직접경비 + 개산공제 합). 명세서·카드·step 문구와
-    // 한 정의다 — §97②2호 단서 swap 파트는 취득가액 0 + 필요경비 = 직접경비라 항등식이 성립한다(H-7).
-    const ss = summarizeSplitGain(sp);
-    if (sp.selfOwns === "building_only" || sp.selfOwns === "land_only") {
-      // 본인이 소유한 파트만 신고 대상 — 합계도 소유 파트 단독 (자기정합 + line 613 override).
-      setNum("transferPrice", "total", ss.transferPrice || null);
-    }
-    // both면 양도가액은 지분 반영 totalTransferPrice(613)를 유지한다.
-    setNum("acquisitionPrice", "total", ss.acquisitionDeducted);
-    setNum("expenses", "total", ss.necessaryExpense);
-    for (const part of ss.parts) {
-      // D1-4·D2-4 — 취득가액 칸 값은 이미 채택값이다. 비교한 두 값을 각주로 밝힌다(영 §163⑨ 단서 1호·2호 — echo `rule`).
-      const basis = splitAcqBasisView(part);
-      // 취득가액 칸이 부대비용을 포함하면 그 사실도 같은 각주에 잇는다(영 §89①3호 · 리뷰 M-1).
-      const acqNote = [
-        basis && !part.swapApplied ? `${splitAcqBasisFormula(basis)} (${basis.legalBasis})` : undefined,
-        sp ? splitPartIncidentalNote(sp, part) : undefined,
-      ].filter(Boolean).join(" / ");
-      if (acqNote) setStatementRoseNote("acquisitionPrice", part.key, acqNote);
-      if (part.swapApplied) {
-        setRoseNote(
-          "acquisitionPrice",
-          part.key,
-          `${part.label}: 「소득세법」 §97②2호 단서 — 환산취득가액 ${part.acquisitionPrice.toLocaleString("ko-KR")}을 차감하지 않고 자본적지출·양도비를 필요경비로 적용`,
-        );
-      }
-    }
+    fillSplitTwoColTotals({ sp, setNum, setRoseNote, setStatementRoseNote });
   } else if (bgSingle) {
     setNum("acquisitionPrice", "total", bgSingle.acquisition || null);
     setNum("expenses", "total", bgSingle.expenses || null);
@@ -472,7 +388,7 @@ export function buildRows(
       setRoseNote(
         "expenses",
         "total",
-        `자본적지출·양도비 ${notDeducted.toLocaleString("ko-KR")}은 필요경비개산공제로 갈음되어 차감되지 않습니다 (소득세법 시행령 §163⑥)`,
+        lumpDeductionNote(notDeducted),
       );
     }
   } else {
@@ -489,6 +405,9 @@ export function buildRows(
     const displayExpenses = Math.max(0, totalEngineExpenses - capExShift);
     setNum("acquisitionPrice", "total", displayAcqPrice > 0 ? displayAcqPrice : null);
     setNum("expenses", "total", displayExpenses || null);
+    // 다필지의 환산 필지 — 위 환산 분기와 같은 고지(필지 echo).
+    const parcelNote = parcelLumpDeductionNote(result.parcelDetails);
+    if (parcelNote) setRoseNote("expenses", "total", parcelNote);
   }
 
   // §97③ 감가상각비 — 서식 부표3 ⑤ 계(= ①+③−④)가 부표1 ⑫ 취득가액으로 가므로 이 칸은 공제 후 값이다.
@@ -552,23 +471,7 @@ export function buildRows(
     // 엔진 파트 echo가 정본, 옛 결과는 종전 근사 — `FilingFormTableFinancials.ts` `fourPartLthdSplitRows`.
     fourPartLthdSplitRows(mu, holdingMs, residenceMs, useTable2, setNum, transferDate);
   } else if (mode === "split-2col" && sp) {
-    // 보유분·거주분은 **엔진 echo가 정본**이다(E-1 — 파트별 정수 % 분해, 합 = 파트 공제액). 종전에는 파트 공제액을 여기서
-    // `splitLtDeduction`(부동소수 율 재안분)으로 다시 쪼개 1원 어긋날 수 있었다. echo가 없는 구 이력은 종전대로 재안분한다.
-    const lthdOfPart = (part: SplitPartResult) =>
-      part.holdingDeductionAmount !== undefined && part.residenceDeductionAmount !== undefined
-        ? { holdingAmount: part.holdingDeductionAmount, residenceAmount: part.residenceDeductionAmount }
-        : splitLtDeduction(part.longTermDeduction, Math.round(part.holdingYears * 12), residenceMs, useTable2, transferDate);
-    const landSplit = lthdOfPart(sp.land);
-    const buildSplit = lthdOfPart(sp.building);
-    // 배율 초과 부수토지분 장특은 표1 **보유분** 단독이다(거주분 없음) — 토지 열의 보유 기간분에 싣는다(합계 열 `sumSplitLthdAmounts`와 같은 규약).
-    // §155⑳ 특례 결과의 초과분 장특도 같은 보유분 규약이다(`spNb`는 특례를 제외하므로 파트 echo가 채워진 특례만 별도로 읽는다).
-    const nbLt = (spNb ?? (isRH && hasRentalSplitColumns(sp, result.rentalHousingExceptionDetail) ? sp.nonBusinessLandPart : undefined))?.longTermDeduction ?? 0;
-    setNum("ltHoldingPart", "total", landSplit.holdingAmount + buildSplit.holdingAmount + nbLt);
-    setNum("ltResidencePart", "total", landSplit.residenceAmount + buildSplit.residenceAmount);
-    setNum("ltHoldingPart", "land", landSplit.holdingAmount + nbLt);
-    setNum("ltResidencePart", "land", landSplit.residenceAmount);
-    setNum("ltHoldingPart", "building", buildSplit.holdingAmount);
-    setNum("ltResidencePart", "building", buildSplit.residenceAmount);
+    fillSplitTwoColLthdParts({ sp, result, isRH, spNb, residenceMs, useTable2, transferDate, setNum });
   } else if (isRedevMode) {
     // 분기별 lthdHoldingPart/lthdResidencePart 합으로 이미 정확하게 설정됨.
     // result.longTermHoldingDeduction 기반 재계산은 분기별 분리 정보를 잃으므로 덮어쓰지 않는다.
@@ -612,7 +515,7 @@ export function buildRows(
       result.reducibleIncome ?? 0,
       result.replacementLandDetail?.eligibleTransferIncome,
       result.eligibleIncomeAfterLoss,
-      result.publicExpropriationDetail?.partWise?.eligibleIncome,
+      reductionPartWiseOf(result.reductionTypeApplied, result)?.eligibleIncome,
     ),
   );
   // 소득금액차감방식(§90②) 5년 안분 차감액 — §99의3·§99·§98의8·하이브리드 공용.
@@ -646,6 +549,8 @@ export function buildRows(
     rateClause: result.rateClause,
     specialRateBasis: result.specialRateBasis,
     assetKind: primary?.assetKind,
+    // 분양권만 — 건별 신고서에서 합산 §104⑤1호의 누진세율을 일반세율 코드로 적는다.
+    ...(primary?.assetKind === "presale_right" ? { appliedRate: result.appliedRate } : {}),
     transferDate,
     nblSurchargeExcluded: result.nblSurchargeExcluded,
     nonBusinessLandShortTerm: result.nonBusinessLandShortTerm,
@@ -687,7 +592,12 @@ export function buildRows(
   setNum("ruralSurtax", "total", resolveRuralSurtax(result));
   // 부표1 ⑯ 장기보유특별공제 코드 · ㉑ 감면종류·감면율 · 농특세 납부계산서 ㉒ — 단일 소스 `filing-form-codes.ts`(별지 제84호서식 작성방법 원문). 단정 불가면 행을 내지 않는다.
   const lthdCode = resolveLthdFilingCode(result, !!(mu || sp || isRedevMode));
-  if (lthdCode) setStr("lthdCode", "total", lthdCode);
+  // 겸용주택은 조특법 §97의3·§97의4·§98의2 특례가 주택부분에만 붙는다 — 상가 열은 표1이라 합계 열이 아니라 주택 두 열에 적는다(배제 03은 전체라 합계 열).
+  if (lthdCode) for (const col of mu && lthdCode !== LTHD_FILING_CODE.excluded ? (["housingLand", "housingBuilding"] as const) : (["total"] as const)) setStr("lthdCode", col, lthdCode);
+  // §98의2 공제율이 토지에만 쓰였거나 배율 초과분 표1이 섞인 결과 — 토지·건물 열의 코드가 다르다.
+  const part982Codes = partUnsold982Codes(result);
+  if (part982Codes?.land) setStr("lthdCode", mu ? "housingLand" : "land", part982Codes.land);
+  if (part982Codes?.building) setStr("lthdCode", mu ? "housingBuilding" : "building", part982Codes.building);
   const reductionKind = resolveFilingReductionKind(result);
   if (reductionKind) setStr("reductionKind", "total", reductionKind);
   const ruralReductionBase = resolveRuralSurtaxReductionBase(result);
@@ -717,6 +627,10 @@ export function buildRows(
     const prev = roseNotesMap[key]?.total;
     setStatementRoseNote(key, "total", `${prev ? `${prev} / ` : ""}${view.formula} — ${view.law}`);
   }
+
+  // 매수자 부담 양도소득세 합산 — 칸 값은 합산 양도가액이다. 매매대금·부담세액을 행 주석으로 밝힌다.
+  const buyerPaid = result.buyerPaidTaxAddition;
+  if (buyerPaid) setStatementRoseNote("transferPrice", "total", `${buyerPaidTaxFormula(buyerPaid)} — ${buyerPaidTaxBasis(buyerPaid)}`);
 
   // 단건 — shortTermNote 산출세액 행 주석 (부수토지 일체과세 등 특수 세율)
   const singleTaxNotes: Record<ColumnKey, string> | undefined =

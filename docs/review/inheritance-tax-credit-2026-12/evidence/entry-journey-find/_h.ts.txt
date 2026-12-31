@@ -1,0 +1,49 @@
+import { NextRequest } from "next/server";
+import { POST as INH } from "@/app/api/calc/inheritance/route";
+import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
+import type { InheritanceTaxInput, InheritanceTaxResult, Heir, PriorGift, EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
+
+export async function post(body: unknown): Promise<{ status: number; json: any }> {
+  const res = await INH(
+    new NextRequest("http://localhost/api/calc/inheritance", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }),
+  );
+  return { status: res.status, json: await res.json() };
+}
+export const cash = (id: string, v: number, alloc?: [string, number][]): EstateItem =>
+  ({
+    id, category: "cash", name: id, marketValue: v,
+    ...(alloc ? { heirAllocations: alloc.map(([heirId, amount]) => ({ heirId, amount })) } : {}),
+  }) as EstateItem;
+export function mk(o: {
+  deathDate: string; heirs: Heir[]; items: EstateItem[]; gifts?: PriorGift[]; credit?: object; ded?: object; extra?: object;
+}): InheritanceTaxInput {
+  const gifts = o.gifts ?? [];
+  return {
+    decedentType: "resident", deathDate: o.deathDate, estateItems: o.items, funeralExpense: 0, funeralIncludesBongan: false,
+    debts: 0, preGiftsWithin10Years: gifts, heirs: o.heirs,
+    deductionInput: { heirs: o.heirs, deathDate: o.deathDate, ...(o.ded ?? {}) },
+    creditInput: { priorGifts: gifts, isFiledOnTime: true, ...(o.credit ?? {}) },
+    ...(o.extra ?? {}),
+  } as unknown as InheritanceTaxInput;
+}
+export type Run = { fe8: string | null; status: number; r?: InheritanceTaxResult; issues?: string };
+export async function run(input: InheritanceTaxInput): Promise<Run> {
+  const fe8 = validateInheritanceTaxInput(input);
+  const p = await post(input);
+  return p.status === 200
+    ? { fe8, status: 200, r: p.json.result }
+    : { fe8, status: p.status, issues: JSON.stringify(p.json.issues ?? p.json).slice(0, 400) };
+}
+export const n = (v: number | undefined) => (v === undefined ? "-" : v.toLocaleString("en-US"));
+export function line(x: Run): string {
+  if (!x.r) return `BLOCK fe8=${x.fe8} | ${x.status} ${x.issues}`;
+  const r = x.r, c = r.creditDetail!;
+  const ph = Object.values(r.heirAllocationResult?.perHeir ?? {}).filter((h) => h.isTaxPayer !== false);
+  const s15 = ph.reduce((s, h) => s + h.finalTax, 0);
+  const s14 = ph.reduce((s, h) => s + h.filingCredit, 0);
+  return `fe8=${x.fe8 ?? "ok"} TV=${n(r.taxableEstateValue)} ded=${n(r.totalDeduction)} TB=${n(r.taxBase)} CT=${n(r.computedTax)} GS=${n(r.generationSkipSurcharge)} corp=${n(r.corporateExemption?.amount ?? 0)} §28=${n(c.giftTaxCredit)} sp=${n(c.specialTreatmentCredit)} §29=${n(c.foreignTaxCredit)} §30=${n(c.shortTermReinheritCredit)} §69=${n(c.filingCredit)}@${c.filingCreditRate} base=${n(c.filingCreditBase)} FT=${n(r.finalTax)} Σ15${s15 === r.finalTax ? "=" : "≠" + n(s15)} Σ14${s14 === c.filingCredit ? "=" : "≠" + n(s14)}`;
+}

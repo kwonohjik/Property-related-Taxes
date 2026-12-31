@@ -59,6 +59,8 @@ interface Props {
   /** 안분 D 칸 라벨·안내 — 조합원입주권 §97의3은 관리처분계획 인가일 기준시가(G-7 Q-6 a) */
   stdPriceAtTransferLabel?: string;
   stdPriceAtTransferHint?: string;
+  /** 안분 E 칸 안내 — 토지·건물 취득일이 다른 주택의 §97의3 */
+  stdPriceAtAcquisitionHint?: string;
 }
 
 const CONTRACT_TYPE_LABELS: Record<RentHistoryFormItem["contractType"], string> = {
@@ -70,7 +72,7 @@ const CONTRACT_TYPE_LABELS: Record<RentHistoryFormItem["contractType"], string> 
 /** 섹션 배지 원문자 — 임대 감면 입력 폼 전체가 공유하는 표기(`Rental97MainInputForm`의 `CIRCLED`와 같은 것). */
 export const CIRCLED_SECTION_NUM = ["①", "②", "③", "④", "⑤", "⑥", "⑦", "⑧"] as const;
 
-export function RentalCommonFields({ value, onChange, sectionOffset = 3, vacancyGraceMonths, hasGainProration = false, fieldType = "unspecified", vacancyExtra, endExtra, stdPriceAtTransferLabel, stdPriceAtTransferHint }: Props) {
+export function RentalCommonFields({ value, onChange, sectionOffset = 3, vacancyGraceMonths, hasGainProration = false, fieldType = "unspecified", vacancyExtra, endExtra, stdPriceAtTransferLabel, stdPriceAtTransferHint, stdPriceAtAcquisitionHint }: Props) {
   /**
    * 🔴 라디오 `name`이 전역 상수라 **자산 간에 한 그룹으로 묶였다**
    *    (2026-09-07 대장 재대조 · #25). 감면은 자산-수준(`asset.reductions`)이므로 다자산에서
@@ -417,7 +419,7 @@ export function RentalCommonFields({ value, onChange, sectionOffset = 3, vacancy
           <div className="mt-2 space-y-2 border-t border-violet-200 pt-2">
             <p className="text-micro text-muted-foreground">
               안분 산식의 분모 — <strong>양도 당시 기준시가 D − 취득 당시 기준시가 E</strong>.
-              자산 카드의 환산 입력이 있으면 비워 두어도 그 값을 씁니다 — <strong>두 곳에 서로
+              자산 카드의 환산 입력이 있으면 비워 두어도 그 값을 씁니다{stdPriceAtAcquisitionHint ? "(취득 당시는 제외 — 아래 안내)" : ""} — <strong>두 곳에 서로
               다른 값을 넣지 마세요</strong>(이 칸이 우선합니다). 재개발·재건축 원조합원 자산은 자산 카드에
               기준시가 칸이 없으므로 여기에 입력하세요.
             </p>
@@ -427,6 +429,11 @@ export function RentalCommonFields({ value, onChange, sectionOffset = 3, vacancy
               value={value.stdPriceAtAcquisition}
               onChange={(v) => onChange({ stdPriceAtAcquisition: v })}
             />
+            {stdPriceAtAcquisitionHint && (
+              <p className="mt-1 text-micro text-muted-foreground" data-testid={`reduction-${fieldType}-std-price-e-hint`}>
+                {stdPriceAtAcquisitionHint}
+              </p>
+            )}
             <CurrencyInput
               label={stdPriceAtTransferLabel ?? "양도 당시 기준시가 (주택+부속토지 합계)"}
               data-field={`reduction.${fieldType}.stdPriceAtTransfer`}

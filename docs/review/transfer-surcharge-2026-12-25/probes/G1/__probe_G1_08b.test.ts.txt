@@ -1,0 +1,11 @@
+import { it } from "vitest";
+import { mk, run, issues, sum, line, logger, HOUSE, LAND, type J } from "./__probe_G1_lib";
+const log = logger("08b_landcard2");
+it("주택 + 부수토지 카드 — 정착면적·도시지역 유무", async () => {
+  const L = (o: J = {}) => LAND({ landNature: "appurtenant", actualSalePrice: "1000000000", fixedAcquisitionPrice: "250000000", acquisitionArea: "200", transferArea: "200", ...o });
+  const H = (o: J = {}) => HOUSE({ actualSalePrice: "1000000000", fixedAcquisitionPrice: "250000000", ...o });
+  for (const [nm, h, l] of [["정착 없음", {}, {}], ["집 정착100·도시", { buildingFootprintArea: "100", isUrbanArea: true }, {}], ["집 정착100·도시·대지200", { buildingFootprintArea: "100", isUrbanArea: true, acquisitionArea: "200", transferArea: "200" }, {}], ["집 정착100·구역", { buildingFootprintArea: "100", isUrbanArea: true, appurtenantLandZone: "metro_residential", acquisitionArea: "200", transferArea: "200" }, {}], ["토지에 정착100", {}, { buildingFootprintArea: "100" }]] as [string, J, J][]) {
+    const f = mk({ assets: [H(h), L({ ...l, assetId: "asset-L" })], td: "2026-06-10", n: 1 }); const x = await run(f); const s = sum(x);
+    log(`${nm} iss=${JSON.stringify(issues(f))}\n   comp=${JSON.stringify(x.body?.companionAssets?.[0] && { ln: x.body.companionAssets[0].landNature, a: x.body.companionAssets[0].acquisitionArea, t: x.body.companionAssets[0].transferArea, ar: x.body.companionAssets[0].areaM2 })} fp=${x.body?.buildingFootprintArea} urb=${x.body?.isUrbanArea} zone=${x.body?.appurtenantLandZone}\n   ${line(s, 300)}`);
+  }
+}, 60000);

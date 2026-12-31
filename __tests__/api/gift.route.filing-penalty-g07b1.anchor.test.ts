@@ -47,6 +47,9 @@ const BASE = {
   deductionInput: { donorRelation: "lineal_descendant" as const },
 };
 
+// 신고한 과세표준 = 결정 과세표준(세액만 적게 신고) — 신고세액공제가 전액이라 이 파일은 가산세 축만 본다(상증령 §65의2)
+const FILED_WHOLE_BASE = { isFiledOnTime: true, reportedTaxBase: 950_000_000 };
+
 interface Res {
   finalTax: number;
   underreportPenalty?: number;
@@ -102,7 +105,7 @@ describe("G-07 B1 ⑫ — filingPenalty 가 Zod strip 되지 않고 엔진에 �
   it("R-3: 🔴 과소신고 base 가 route 를 통과한다 — 당초 신고세액이 실제로 빠진다", async () => {
     const r = await post({
       ...BASE,
-      creditInput: { isFiledOnTime: true },
+      creditInput: FILED_WHOLE_BASE,
       filingPenalty: {
         filingStatus: "on_time",
         isUnderReported: true,
@@ -116,7 +119,7 @@ describe("G-07 B1 ⑫ — filingPenalty 가 Zod strip 되지 않고 엔진에 �
   it("R-4: 🔴 §47의3④1호 적용제외가 route 를 통과한다 — 다목", async () => {
     const r = await post({
       ...BASE,
-      creditInput: { isFiledOnTime: true },
+      creditInput: FILED_WHOLE_BASE,
       filingPenalty: {
         filingStatus: "on_time",
         isUnderReported: true,
@@ -209,5 +212,30 @@ describe("G-07 B1 ④ — 3-state → §69 축 + 가산세 축", () => {
       }),
     );
     expect(b.filingPenalty?.underReportExclusion).toBe("deduction_error");
+  });
+});
+
+/**
+ * 「수정신고일」·「적용제외 사유 해당 세액」은 상속 화면에만 둔 칸이다(별지9호 리뷰 Q-12).
+ * 증여 API 는 종전처럼 두 키를 받지 않는다 — 직접 호출해도 증여세 결과가 달라지지 않는다.
+ */
+describe("증여 ⑫ — 상속 전용 가산세 키는 계산에 들어가지 않는다", () => {
+  const under = {
+    ...BASE,
+    giftDate: "2024-03-15",
+    creditInput: { isFiledOnTime: true, reportedTaxBase: 100_000_000 },
+  };
+  const fp = { filingStatus: "on_time", isUnderReported: true, originalFiledTax: 10_000_000 };
+
+  it.each([
+    ["수정신고일", { amendedFilingDate: "2024-07-10", statutoryDeadline: "2024-06-30" }],
+    ["기한 이내의 수정신고일(400 아님)", { amendedFilingDate: "2024-06-01", statutoryDeadline: "2024-06-30" }],
+    ["적용제외 금액", { underReportExclusion: "deduction_error", underReportExclusionAmount: 1_000_000 }],
+  ])("%s", async (_label, extra) => {
+    const { amendedFilingDate, underReportExclusionAmount, ...rest } = extra as Record<string, unknown>;
+    expect([amendedFilingDate, underReportExclusionAmount].some((v) => v !== undefined)).toBe(true);
+    const before = await post({ ...under, filingPenalty: { ...fp, ...rest } });
+    const after = await post({ ...under, filingPenalty: { ...fp, ...extra } });
+    expect(after.underreportPenalty ?? 0).toBe(before.underreportPenalty ?? 0);
   });
 });

@@ -16,6 +16,7 @@ import { getFilingDeadline, isAllBurdenedGift } from "@/lib/calc/filing-deadline
 import { deriveStatutoryDeadline } from "@/lib/calc/transfer-amendment-helpers";
 import { derivePre1990PlainHousePhdLandPricePerSqmAtAcq } from "@/lib/calc/transfer-pre1990-phd-bridge";
 import { deriveOneHouseFactsFromHouses } from "@/lib/calc/one-house-row-facts";
+import { isHousingLike } from "@/lib/calc/housing-like-asset";
 import { housesOwnedAtTransfer, resolveTemporaryTwoHouse } from "@/lib/calc/household-house-count";
 import type { TemporaryTwoHouseDates } from "@/lib/calc/household-house-count";
 import { toTemporaryTwoHouseEraFacts } from "@/lib/calc/temporary-two-house-era-facts";
@@ -255,6 +256,8 @@ export function buildHouseholdSpecialPayload(form: TransferFormData, primary: As
    * 행 표시가 없는 옛 record는 스칼라를 그대로 써 **저장 당시와 같은 세액**을 낸다(OH-21).
    */
   ...(() => {
+    // 주택 계열이 아닌 자산 양도는 명부와 같이 싣지 않는다 — 계산기 ⑧(`rosterSent`)이 이 사실의 답을 요구하지 않는 것과 같은 술어다.
+    if (!isHousingLike(primary.assetKind)) return {};
     /**
      * D-6 — §155⑥1호·§155⑦은 **정본이 명부 행**이고 세대 단위 스칼라는 **레거시 폴백**이다.
      * 행 표시가 없는 옛 record는 스칼라를 그대로 써 **저장 당시와 같은 세액**을 낸다(OH-21).

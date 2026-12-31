@@ -1,0 +1,93 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { it, vi, afterEach } from "vitest";
+import React from "react";
+import fs from "node:fs";
+import path from "node:path";
+import { render, cleanup, within, screen } from "@testing-library/react";
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(false) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), usePathname: () => "/", useSearchParams: () => new URLSearchParams() }));
+import { InheritanceTaxSummaryCard } from "@/components/calc/results/inheritance/InheritanceTaxSummaryCard";
+import { buildInheritanceSummaryRows } from "@/lib/pdf/inheritance-summary-rows";
+import { buildFilingForm9Data } from "@/lib/calc/filing-form-9-data";
+import { HistoryDetailDrawer } from "@/components/history/HistoryDetailDrawer";
+import { collectStepErrors } from "@/components/calc/InheritanceTaxFormErrors";
+import { INITIAL_FORM, applyRestoredInheritanceForm, migrateLegacyOtherHeirs } from "@/components/calc/inheritance/shared";
+import { normalizeRestoredFormDates } from "@/components/calc/inheritance/normalize-restored-form-dates";
+import { CASES, callRoute } from "./_cases";
+afterEach(cleanup);
+const OUT = path.resolve(__dirname, "out");
+const norm = (s: string) => s.replace(/\s+/g, "");
+function check(name: string, result: any, heirs: any[], death: string): string[] {
+  const bad: string[] = [];
+  const { container } = render(<InheritanceTaxSummaryCard result={result} />);
+  const box = container.querySelector(".divide-y")!;
+  const scr = [...box.children].map((e) => norm(e.textContent ?? ""));
+  const pdf = buildInheritanceSummaryRows(result).map((r) => norm(`${r.label}${r.sign ? r.sign : ""}${r.amount.toLocaleString("ko-KR")}`));
+  const strip = (s: string) => s.replace(/원$/, "").replace(/-0$/, "0");
+  if (JSON.stringify(scr.map(strip)) !== JSON.stringify(pdf.map(strip))) bad.push("과세요약 화면≠PDF " + JSON.stringify(scr.map(strip).filter((x) => !pdf.map(strip).includes(x))) + " / " + JSON.stringify(pdf.map(strip).filter((x) => !scr.map(strip).includes(x))));
+  cleanup();
+  if (result.heirAllocationResult) {
+    const v = buildFilingForm9Data(result, heirs, death).values;
+    const eq: [string, number, number][] = [["⑱", v["⑱"], result.taxableEstateValue], ["㉑", v["㉑"], result.belowTaxBaseMinimum ? 0 : Math.max(0, v["⑱"] - v["⑲"] - v["⑳"])], ["㉕", v["㉕"], v["㉓"] + v["㉔"]], ["㉕-㉘", v["㉕"] - v["㉘"], result.finalTax], ["㉘", v["㉘"], v["㉙"] + v["㉜"] + v["㉝"] + v["㉞"] + v["㉟"]], ["㉙", v["㉙"], v["㉚"] + v["㉛"]],
+      ["㊲", v["㊲"], Math.max(0, v["㉕"] + v["㉖"] - v["㉗"] - v["㉘"]) + v["㊱"]], ["㊶", v["㊶"], v["㊲"] - v["㊳"] + v["㊴"] + v["㊵"]]];
+    for (const [k, a, b] of eq) if (a !== b) bad.push(`${k} ${a}≠${b}`);
+    const last = buildInheritanceSummaryRows(result).filter((r) => r.highlight).at(-1)!;
+    if (last.amount !== v["㊶"]) bad.push(`요약 마지막 ${last.label} ${last.amount} ≠ ㊶ ${v["㊶"]}`);
+  }
+  return bad;
+}
+it("고정 사례 — 화면 요약 = PDF 요약 = 9호", async () => {
+  for (const c of CASES) { const { result } = JSON.parse(fs.readFileSync(path.join(OUT, `${c.name}.json`), "utf8")); console.log(c.name, JSON.stringify(check(c.name, result, c.body.heirs, c.body.deathDate))); }
+});
+it("무작위 300건(Route 경유)", async () => {
+  let seed = 7; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648; const pick = <T,>(a: T[]) => a[Math.floor(rnd() * a.length)];
+  let ok = 0, rej = 0; const bads: string[] = [];
+  for (let i = 0; i < 300; i++) {
+    const nChild = Math.floor(rnd() * 3); const heirs: any[] = [];
+    if (rnd() < 0.6) heirs.push({ id: "s1", relation: "spouse", name: "배", birthDate: "1950-01-01", isHeir: true });
+    for (let k = 0; k < nChild; k++) heirs.push({ id: `c${k}`, relation: "child", name: `자${k}`, birthDate: "1980-01-01", isHeir: true });
+    if (rnd() < 0.3) heirs.push({ id: "g", relation: "legatee", name: "손", birthDate: "2010-01-01", isHeir: false, isGenerationSkipBeneficiary: true, legateeKinship: "none" });
+    if (rnd() < 0.3) heirs.push({ id: "k", relation: "corporate", name: "법", isHeir: false, isForProfit: true, shareholders: [{ id: "x", relation: "lineal_descendant_of_heir", name: "을", shareRatio: 0.35 }] });
+    if (!heirs.length) heirs.push({ id: "c0", relation: "child", name: "자0", birthDate: "1980-01-01", isHeir: true });
+    const items: any[] = [{ id: "e0", category: "real_estate_land", name: "토", marketValue: Math.floor(rnd() * 6e9) + 1e8 }];
+    for (const h of heirs) if (h.id === "g" || h.id === "k") { const v = Math.floor(rnd() * 8e8) + 1; items.push({ id: "e" + h.id, category: "real_estate_land", name: "유", marketValue: v, heirAllocations: [{ heirId: h.id, amount: v }] }); }
+    if (rnd() < 0.3) { const own = heirs.find((h) => h.isHeir) ?? heirs[0]; const v = Math.floor(rnd() * 2e9) + 1; items.push({ id: "h", category: "other", name: "문", marketValue: v, culturalHeritageType: "designated", heirAllocations: [{ heirId: own.id, amount: v }] }); }
+    const death = pick(["2026-03-05", "2024-05-20", "2019-02-11", "2015-08-08", "2005-01-31"]);
+    const filing = pick([undefined, { filingStatus: "late", statutoryDeadline: "2099-09-30", actualFilingDate: "2099-10-20" }, { filingStatus: "none" }, { filingStatus: "on_time", isUnderReported: true, originalFiledTax: 1_000_000 }]);
+    const heirsDonee = heirs.filter((h) => h.isHeir);
+    const gifts = rnd() < 0.4 && heirsDonee.length ? [{ giftDate: `${+death.slice(0, 4) - 3}-01-01`, isHeir: true, giftAmount: 4e8, giftTaxBase: 3.5e8, giftTaxPaid: 6e7, doneeId: pick(heirsDonee).id, beneficiaryType: "heir" }] : [];
+    const body: any = { decedentType: pick(["resident", "resident", "non_resident"]), deathDate: death, estateItems: items, funeralExpense: pick([0, 8e6]), funeralIncludesBongan: false, debts: pick([0, 2e8]), preGiftsWithin10Years: gifts, heirs, deductionInput: { heirs, deathDate: death }, creditInput: { isFiledOnTime: !filing || filing.filingStatus === "on_time", priorGifts: gifts, ...(rnd() < 0.3 ? { foreignTaxPaid: 2e7, foreignInheritanceTaxBase: 3e8 } : {}) }, ...(filing ? { filingPenalty: filing } : {}), ...(rnd() < 0.3 ? { appraisalFee: { realEstateFee: 4_000_000 } } : {}) };
+    const { status, json } = await callRoute(body);
+    if (status !== 200) { rej++; if (rej < 4) console.log("거절", JSON.stringify(json.issues ?? json).slice(0, 300)); continue; }
+    ok++; const b = check(`#${i}`, json.result, heirs, death); if (b.length) { bads.push(`#${i} ${death} ${body.decedentType} ${b.join("; ")}`); fs.writeFileSync(path.join(OUT, `bad-${i}.json`), JSON.stringify({ body, result: json.result })); }
+  }
+  console.log("통과", ok, "거절", rej, "불일치", bads.length, "\n" + bads.slice(0, 10).join("\n"));
+}, 120_000);
+it("이력 드로어 — 현재 결과·옛 결과", () => {
+  const { result } = JSON.parse(fs.readFileSync(path.join(OUT, "B-유증·징수유예·기한후·납부지연.json"), "utf8"));
+  const variants: Record<string, any> = {
+    현재: result,
+    "옛: ㉗·㊱·가산세 키 없음": (() => { const r = structuredClone(result); for (const k of ["culturalHeritageDeferredTax", "culturalHeritageDeferralDetail", "underreportPenalty", "latePaymentPenalty", "totalPayableWithPenalty", "corporateExemption", "summaryTable", "belowTaxBaseMinimum"]) delete r[k]; for (const p of Object.values(r.heirAllocationResult.perHeir) as any[]) { delete p.corporateBequestExemption; } return r; })(),
+    "옛: 배부표 없음": (() => { const r = structuredClone(result); delete r.heirAllocationResult; return r; })(),
+    "옛: 주주 납부 배열 없음": (() => { const r = structuredClone(result); for (const d of r.corporateExemption.perCorporateBreakdown) delete d.shareholderPayments; return r; })(),
+  };
+  for (const [k, r] of Object.entries(variants)) {
+    try {
+      const { container } = render(<HistoryDetailDrawer record={{ id: "1", taxType: "inheritance", title: "t", createdAt: "2026-12-01T00:00:00Z", updatedAt: "2026-12-01T00:00:00Z", inputData: {}, resultData: r, taxLawVersion: "2026-03-05" } as any} taxTypeLabel="상속세" onClose={() => {}} onDelete={async () => {}} onTitleUpdate={async () => {}} />);
+      console.log(k, "헤드라인", screen.getByTestId("drawer-headline-value").textContent, "|", [...container.querySelectorAll(".divide-y > div")].map((e) => e.textContent).join(" / "));
+    } catch (e) { console.log(k, "예외", String(e).slice(0, 200)); }
+    cleanup();
+  }
+});
+it("수유자만 — 단계 검사·이력 왕복", () => {
+  const g = CASES.find((c) => c.name.startsWith("G"))!; const a = CASES.find((c) => c.name.startsWith("C"))!;
+  const f: any = { ...INITIAL_FORM, deathDate: g.body.deathDate, heirs: g.body.heirs, estateItems: g.body.estateItems };
+  console.log("수유자만 단계 오류", [0, 1, 2, 3, 4].map((s) => JSON.stringify(collectStepErrors(s, f))).join(" "));
+  const i: any = { ...f, heirs: [{ ...CASES[0].body.heirs[1], isHeir: false }] , estateItems: [{ ...g.body.estateItems[0], heirAllocations: undefined }] };
+  console.log("자녀 포기만 단계 오류", [0, 1, 2, 3, 4].map((s) => JSON.stringify(collectStepErrors(s, i))).join(" "));
+  const full: any = { ...INITIAL_FORM, deathDate: "2026-03-05", heirs: a.body.heirs, estateItems: a.body.estateItems, decedentName: "이망인", decedentResidentNumber: "450101-1000000", decedentAddress: a.view.decedentAddress, splitPaymentEnabled: true, splitPaymentAmount: "1000000", paymentInKindEnabled: true, paymentInKindIneligibleAmount: "5", paymentInKindRequestedAmount: "300000000", decedentType: "non_resident" };
+  const back: any = applyRestoredInheritanceForm(INITIAL_FORM, migrateLegacyOtherHeirs(normalizeRestoredFormDates(JSON.parse(JSON.stringify(full)))) as any);
+  const keys = ["deathDate", "decedentName", "decedentResidentNumber", "decedentAddress", "splitPaymentEnabled", "splitPaymentAmount", "paymentInKindEnabled", "paymentInKindIneligibleAmount", "paymentInKindRequestedAmount", "decedentType", "heirs", "estateItems", "installmentEnabled"];
+  console.log("이력 왕복 다른 키", keys.filter((k) => JSON.stringify(back[k]) !== JSON.stringify(full[k])), JSON.stringify(back.heirs), JSON.stringify(full.heirs));
+});
+void within;

@@ -212,8 +212,17 @@ async function aggregate(body: Loose) {
 }
 
 describe("R-c10-05 ’21.6.1. 전 양도 부수토지 카드 — 주택 1년 미만 40%", () => {
-  it("🔴 중과 짝 2주택 · 2020-06-15 양도 1년 미만: 카드 104-1-3 · 40% → ⑳ 1-53 (종전 1-20 · 코드 50%와 ⑨ 40% 불일치)", async () => {
+  it("중과 짝 2주택 · 합산에서 ⑦이 이기면 카드 열도 과세한 세율·코드(52% · 1-51)", async () => {
+    // 카드 2억 · 주택 7억9,750만 — 카드를 혼자 보면 40%가 이기지만 합산 과세표준은 ⑦ 누진+10%p로 과세한다(사용자 결정 2026-12-27).
     const r = await aggregate(bundle("2020-06-15", "2019-12-01"));
+    const card = r.properties.find((p) => p.propertyId === "c1") ?? {};
+    expect([card.rateClause, card.appliedRate]).toEqual(["104-7-1", 0.52]);
+    expect([r.code.c1, r.rate.c1]).toEqual(["1-51", "52%"]);
+  });
+  it("🔴 중과 짝 2주택 · 2020-06-15 양도 1년 미만: 카드 104-1-3 · 40% → ⑳ 1-53 (종전 1-20 · 코드 50%와 ⑨ 40% 불일치)", async () => {
+    // 합산해도 40%가 이기는 크기(주택 · 카드 차익 5천만씩 — 합산 1억은 40%가 ⑦ 누진+10%p보다 크다)
+    const base = bundle("2020-06-15", "2019-12-01", { acquisitionPrice: 1_550_000_000 });
+    const r = await aggregate({ ...base, companionAssets: [{ ...base.companionAssets[0], fixedAcquisitionPrice: 350_000_000 }] });
     const card = r.properties.find((p) => p.propertyId === "c1") ?? {};
     expect([card.rateClause, card.appliedRate, card.surchargeShortTermClause]).toEqual(["104-1-3", 0.4, "104-7-1"]);
     expect([r.code.c1, r.rate.c1]).toEqual(["1-53", "40%"]);

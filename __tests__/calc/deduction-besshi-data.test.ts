@@ -44,7 +44,9 @@ describe("buildBuppyo3Data — 부표3 (가·나·다·라)", () => {
     expect(d.funeralRows.length).toBe(2);
     expect(d.funeralTotal).toBe(15_000_000);
     expect(d.funeralRows[1].detail).toContain("봉안시설");
-    expect(d.debtRows[0].kindLabel).toBe("은행채무"); // R-5 name 우선
+    // ① 채무종류 · ③ 채권자(입력 명칭) — 작성방법 2 (2026-12-31 사용자 결정, 종전 「name 우선」 대체)
+    expect(d.debtRows[0].kindLabel).toBe("금융채무");
+    expect(d.debtRows[0].creditorName).toBe("은행채무");
     expect(d.debtRows[0].creditorAddress).toBe("강남구 역삼동");
   });
 
@@ -347,11 +349,13 @@ describe("buildBesshi5Data — 별지5호 (금융재산공제)", () => {
     expect(b5!.decedentResidentNumber).toBe("400101-1234567");
     // 자산: 합계 1행이 아니라 입력 3건 그대로
     expect(b5!.assetRows.length).toBe(3);
-    expect(b5!.assetRows[0].kindLabel).toBe("신한은행 예금");
+    // 「종류」=구분 · 「상호」=자산 명칭/채권자 (2026-12-31 사용자 결정)
+    expect(b5!.assetRows[0].kindLabel).toBe("예금·적금 등");
+    expect(b5!.assetRows[0].institution).toBe("신한은행 예금");
     expect(b5!.assetRows[1].amount).toBe(900_000_000);
     // 채무: 합계 1행이 아니라 입력 2건 그대로
     expect(b5!.debtRows.length).toBe(2);
-    expect(b5!.debtRows.map((r) => r.kindLabel)).toEqual(["은행대출1", "은행대출2"]);
+    expect(b5!.debtRows.map((r) => [r.kindLabel, r.institution])).toEqual([["금융채무", "은행대출1"], ["금융채무", "은행대출2"]]);
     expect(b5!.debtTotal).toBe(1_145_000_000); // ② 합계는 동일
     // ③④⑤는 엔진 fdd 단일출처 유지
     expect(b5!.netFinancial).toBe(1_105_000_000);
@@ -415,6 +419,32 @@ describe("buildBesshi1Data — 별지1호 (가업상속공제)", () => {
       { enterpriseSize: "sme", isListedOnExchange: true, operatingYears: 25 } as never,
     );
     expect(b1!.isListed).toBe(true);
+  });
+  it.each([
+    ["2026-06-01", "(상증법 §18의2②)"],
+    ["2022-06-01", "(구 상증법 §18③)"],
+  ])("200%를 넘어 뺀 가업의 주석은 조문 번호를 채워 적는다 (%s)", (deathDate, article) => {
+    const r = mkResult(
+      {
+        ...baseDeduction,
+        familyBusinessDeduction: 500_000_000,
+        familyBusinessDetail: {
+          deduction: 500_000_000, operatingYears: 25, appliedCap: 40_000_000_000, eligible: true,
+          excludedEstateItemIds: [], excludedBusinessKeys: [], excludedBusinesses: [],
+          multipleBusinessDetail: { lineItems: [{ businessKey: 1, value: 0 }] },
+        },
+      },
+      [{ estateItemId: "s1", valuatedAmount: 500_000_000 }],
+    );
+    const b1 = buildBesshi1Data(
+      r,
+      [{ id: "s1", category: "unlisted_stock", name: "M사 주식", familyBusinessCategory: "corporate_stock" }] as never,
+      { enterpriseSize: "medium", operatingYears: 25, additionalFamilyBusinesses: [{ name: "둘째기업", businessValue: 100_000_000 }] } as never,
+      undefined, undefined, undefined, deathDate,
+    );
+    const note = b1!.notes?.find((n) => n.includes("200%를 넘은"));
+    expect(note).toContain(article);
+    expect(note).not.toContain("${");
   });
   it("E-12 가업 미적용(deduction=0) → null (렌더 가드)", () => {
     expect(buildBesshi1Data(mkResult({ ...baseDeduction, familyBusinessDetail: { deduction: 0 } }), [], undefined)).toBeNull();

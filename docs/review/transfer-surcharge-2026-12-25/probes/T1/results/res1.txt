@@ -1,0 +1,9 @@
+A01 A01_tier1 marker OK total 135 fail 2 errfiles 0 KILLED
+    tax-engine/transfer/aggregate-rental-housing-split-part-income.anchor.test.ts | §155⑳ 적용 384셀 — 다건 총세액 = 단건 총세액 (+0)
+    tax-engine/transfer/mixed-use-nbl-unit-surcharge.anchor.test.ts | 160칸 — 과세표준 같고 산출세액 ±1원 (+0)
+A02 A02_tier1 marker OK total 152 fail 2 errfiles 0 KILLED
+    tax-engine/transfer/aggregate-rental-housing-split-part-income.anchor.test.ts | §155⑳ 적용 384셀 — 다건 총세액 = 단건 총세액 (+0)
+    tax-engine/transfer/mixed-use-nbl-unit-surcharge.anchor.test.ts | 160칸 — 과세표준 같고 산출세액 ±1원 (+0)
+A03 A03_tier1 marker OK total 135 fail 2 errfiles 0 KILLED
+    tax-engine/transfer/aggregate-rental-housing-split-part-income.anchor.test.ts | §155⑳ 적용 384셀 — 다건 총세액 = 단건 총세액 (+0)
+    tax-engine/transfer/mixed-use-nbl-unit-surcharge.anchor.test.ts | 160칸 — 과세표준 같고 산출세액 ±1원 (+0)

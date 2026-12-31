@@ -159,10 +159,10 @@ describe("세대생략 수유자(손자) 수증 — 후단 「각자가 납부�
   //   근거 없이 불리해진다(리뷰 probe: 349,964,235 — master 전단 379,982,610 대비 30,018,375 감소).
   // 입력: 배우자 현금 30억 · 자녀 현금 20억 · 손자 수유자 현금 10억, 2026-01-01 개시, 기한 내 신고.
   //       손자 2022 증여 10억(과세표준 9.5억 직접 입력 · 증여세 4억).
-  // 기대값(python 별도 계산): 손자 ⑪ 506,350,517 + 할증 110,436,025 = 616,786,542
-  //   ⑫b = round((1,287,500,000 × 1,374,520,433 / 3,495,000,000 + 110,436,025) × 950,000,000 / 1,374,520,433)
-  //      = round(426,292,109.588…) = 426,292,110 → ⑫c = Min(4억, ·) = 400,000,000
-  //      (⑪은 반올림 전 유리수 — 반올림한 ⑪ 506,350,517로 다시 반올림하면 426,292,109)
+  // 기대값(python 별도 계산): 손자 ⑪ 506,350,517 + 할증 55,218,012 = 561,568,529
+  //   ⑫b = round((1,287,500,000 × 1,374,520,433 / 3,495,000,000 + 55,218,012) × 950,000,000 / 1,374,520,433)
+  //      = round(388,128,172(반올림)) = 388,128,172 → ⑫c = Min(4억, ·) = 400,000,000
+  //      (⑪은 반올림 전 유리수 — 반올림한 ⑪ 506,350,517로 다시 반올림하면 388,128,171)
   // master(4d355bc25) 실측: 요약 §28 379,982,610(전단) · 결정세액 987,414,813(Σ⑮ 1,016,532,636 ≠ 결정세액).
   const GS: Heir = {
     id: "gs", relation: "legatee", name: "손자", birthDate: "1995-01-01", isHeir: false,
@@ -179,27 +179,27 @@ describe("세대생략 수유자(손자) 수증 — 후단 「각자가 납부�
   const MASTER_FRONT_CREDIT = 379_982_610;
   const MASTER_FINAL_TAX = 987_414_813;
 
-  it("전제: 과세표준 3,495,000,000 · 산출 1,287,500,000 · 할증 110,436,025 · 손자 ⑪·*4·⑥", () => {
+  it("전제: 과세표준 3,495,000,000 · 산출 1,287,500,000 · 할증 55,218,012 · 손자 ⑪·*4·⑥", () => {
     expect(r.taxBase).toBe(3_495_000_000);
     expect(r.computedTax).toBe(1_287_500_000);
-    expect(r.generationSkipSurcharge).toBe(110_436_025);
+    expect(r.generationSkipSurcharge).toBe(55_218_012);
     expect(per(r, "gs").computedTaxShare).toBe(506_350_517);
-    expect(per(r, "gs").generationSkipSurcharge).toBe(110_436_025);
+    expect(per(r, "gs").generationSkipSurcharge).toBe(55_218_012);
     expect(per(r, "gs").taxBaseShare).toBe(1_374_520_433);
   });
 
-  it("⑫b = round((⑪ + *4) × 9.5억 / ⑥) = 426,292,110 · ⑫c = 증여세 전액 400,000,000", () => {
-    expect(per(r, "gs").priorGiftCreditLimit).toBe(426_292_110);
-    expect(per(r, "gs").priorGiftCredit).toBe(400_000_000);
-    expect(r.creditDetail!.giftTaxCredit).toBe(400_000_000);
+  it("⑫b = round((⑪ + *4) × 9.5억 / ⑥) = 388,128,172 · ⑫c = Min(4억, ⑫b) = 388,128,172", () => {
+    expect(per(r, "gs").priorGiftCreditLimit).toBe(388_128_172);
+    expect(per(r, "gs").priorGiftCredit).toBe(388_128_172); // Min(증여세 4억, ⑫b)
+    expect(r.creditDetail!.giftTaxCredit).toBe(388_128_172);
   });
 
   it("master 전단 대비 불리하지 않음: 공제 ≥ 379,982,610 · 결정세액 ≤ 987,414,813", () => {
     expect(r.creditDetail!.giftTaxCredit).toBeGreaterThanOrEqual(MASTER_FRONT_CREDIT);
     expect(r.finalTax).toBeLessThanOrEqual(MASTER_FINAL_TAX);
-    // 결정세액 실측 967,997,944 = 1,397,936,025 − 400,000,000 − §69 상속인별 round 합 29,938,081
-    expect(r.creditDetail!.filingCredit).toBe(29_938_081);
-    expect(r.finalTax).toBe(967_997_944);
+    // 결정세액 실측 925,952,145 = 1,342,718,012 − 388,128,172 − §69 상속인별 round 합 28,637,695
+    expect(r.creditDetail!.filingCredit).toBe(28_637_695);
+    expect(r.finalTax).toBe(925_952_145);
   });
 
   it("잔차 흡수자(최다 과세표준 상당액)가 손자여도 ⑫b 재계산 = round((⑪ + *4) × 9.5억 / ⑥) — corporate.ts 흡수자 경로", () => {
@@ -221,15 +221,15 @@ describe("세대생략 수유자(손자) 수증 — 후단 「각자가 납부�
 
   it("Σ⑬ = §69 기준 · reconcile 가드 통과(§69 = 상속인별 round 합) · Σ⑮ = 결정세액", () => {
     const ph = Object.values(r.heirAllocationResult!.perHeir).filter((h) => h.isTaxPayer !== false);
-    expect(r.creditDetail!.filingCreditBase).toBe(1_397_936_025 - 400_000_000);
+    expect(r.creditDetail!.filingCreditBase).toBe(1_342_718_012 - 388_128_172);
     expect(sums(r).s13).toBe(r.creditDetail!.filingCreditBase);
     expect(r.creditDetail!.filingCredit).toBe(ph.reduce((s, h) => s + h.filingCredit, 0));
     expect(sums(r).s15).toBe(r.finalTax);
   });
 
-  it("손자가 잔차 흡수자가 아닐 때(배우자 흡수) ⑫b = round((⑪ + *4) × 9.5억 / ⑥) = 490,934,080 — inheritance-allocation.ts 일반 경로", () => {
+  it("손자가 잔차 흡수자가 아닐 때(배우자 흡수) ⑫b = round((⑪ + *4) × 9.5억 / ⑥) = 443,203,618 — inheritance-allocation.ts 일반 경로", () => {
     // 입력: 배우자 30억 · 자녀 20억 · 손자 수유자 10억 · 영리법인 유증 20억, 손자 2022 증여 10억(과세표준 9.5억 · 증여세 6억).
-    // 실측: 손자 ⑪ 632,124,420 · *4 152,584,769 · ⑥ 1,518,480,300 → ⑫b 490,934,080 < 증여세 6억(한도가 공제를 제한).
+    // 실측: 손자 ⑪ 632,124,420 · *4 76,292,384 · ⑥ 1,518,480,300 → ⑫b 443,203,618 < 증여세 6억(한도가 공제를 제한).
     //   일반 경로 분자에서 *4를 빼면 ⑫b = round(632,124,420 × 9.5억 / ⑥) = 395,473,158 → 이 단언이 깨진다.
     const CORP: Heir = { id: "corp", relation: "corporate", name: "법인", isHeir: false, isForProfit: true };
     const G_GS6: PriorGift = { ...G_GS, giftTaxPaid: 600_000_000 } as PriorGift;
@@ -245,19 +245,16 @@ describe("세대생략 수유자(손자) 수증 — 후단 「각자가 납부�
     expect(r3.heirAllocationResult!.perHeir.corp.isTaxPayer).toBe(false);
 
     expect(g.computedTaxShare).toBe(632_124_420);
-    expect(g.generationSkipSurcharge).toBe(152_584_769);
+    expect(g.generationSkipSurcharge).toBe(76_292_384);
     expect(g.taxBaseShare).toBe(1_518_480_300);
-    expect(g.priorGiftCreditLimit).toBe(490_934_080);
-    const num = BigInt(g.computedTaxShare + g.generationSkipSurcharge) * 950_000_000n;
-    const den = BigInt(g.taxBaseShare);
-    const q = num / den;
-    expect(g.priorGiftCreditLimit).toBe(Number(2n * (num % den) >= den ? q + 1n : q));
-    expect(g.priorGiftCredit).toBe(490_934_080); // Min(6억, ⑫b)
+    // ⑪은 반올림 전 유리수를 쓴다 — 반올림한 ⑪ 632,124,420으로 다시 계산하면 1원 크다(443,203,619)
+    expect(g.priorGiftCreditLimit).toBe(443_203_618);
+    expect(g.priorGiftCredit).toBe(443_203_618); // Min(6억, ⑫b)
 
     expect(r3.creditDetail!.giftTaxCredit).toBe(ph.reduce((s, h) => s + h.priorGiftCredit, 0));
-    expect(r3.creditDetail!.giftTaxCredit).toBe(490_934_080);
+    expect(r3.creditDetail!.giftTaxCredit).toBe(443_203_618);
     expect(sums(r3).s13).toBe(r3.creditDetail!.filingCreditBase);
     expect(sums(r3).s15).toBe(r3.finalTax);
-    expect(r3.finalTax).toBe(1_431_572_719);
+    expect(r3.finalTax).toBe(1_403_867_654);
   });
 });

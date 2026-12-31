@@ -1,0 +1,51 @@
+import { afterEach, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { useState } from "react";
+const listMock = vi.fn();
+vi.mock("@/lib/storage/calculation-repository", () => ({ calculationRepository: { list: (...a: unknown[]) => listMock(...a) } }));
+import { A, B, C, EOK, form, go, hist, row, W } from "./g4h";
+import { PriorGiftInput } from "@/components/calc/PriorGiftInput";
+import { buildBuppyo2Data } from "@/lib/calc/besshi-buppyo-2-data";
+afterEach(cleanup);
+let cur: any[] = [];
+function H({ initial = [], heirs = [A, B], death = "2026-06-01", corp = false }: any) {
+  const [g, s] = useState<any[]>(initial); cur = g;
+  return <PriorGiftInput gifts={g} onChange={(x) => { cur = x; s(x); }} mode="inheritance" heirs={heirs} currentDeathDate={death} allowCorporateImport={corp} />;
+}
+const dlg = async () => (await screen.findByTestId("prior-gift-edit-dialog")) as HTMLElement;
+const close = () => { fireEvent.click(screen.getAllByText("닫기").at(-1)!); };
+const openRow = async (i: number) => { fireEvent.click(screen.getByTestId(`prior-gift-table-row-${i}`)); return dlg(); };
+async function load(id: string, asCorp = false) {
+  fireEvent.click(screen.getByText(/이력에서 조회/));
+  const c = await screen.findByTestId(`prior-gift-candidate-${id}`);
+  fireEvent.click(within(c).getByText(asCorp ? /🏢 영리법인/ : /이 회차 선택/));
+}
+const pickD = async (id: string) => { const d = await dlg(); fireEvent.change(within(d).getByTestId("gift-donee-select"), { target: { value: id } }); return dlg(); };
+const amt = (d: HTMLElement, v: string) => fireEvent.change(within(d).getByLabelText(/증여재산가액/), { target: { value: v } });
+const man = (date: string, v: number, tax: number, extra: object = {}) => ({ giftDate: date, isHeir: true, doneeId: "a", beneficiaryType: "heir", doneeRelation: "lineal_descendant", giftAmount: v, giftTaxPaid: tax, priorGiftTaxSource: "auto", ...extra });
+const taxes = () => cur.map((g) => `${g.giftDate}:${W(g.giftAmount)}→${W(g.beneficiaryType === "corporate" ? g.corporateGiftComputedTax : g.giftTaxPaid)}/과표 ${W(g.giftTaxBase)}/${g.sourceCalculationId ? "이력" : g.priorGiftTaxSource ?? "표지없음"}`).join(" | ");
+it("M1. 이력(2019 3억) + 직접(2021 2억)", async () => {
+  const h = await hist("h", form("father", "2019-03-01", 3 * EOK)); listMock.mockResolvedValue([h.rec]);
+  render(<H initial={[man("2021-03-01", 2 * EOK, 20_000_000)]} />); await load("h"); const d = await pickD("a"); console.log("수증자 지정", taxes());
+  amt(d, "400,000,000"); console.log("이력 4억", taxes());
+});
+it("M2. 직접 2018 1억 + 이력 2020 2억 + 직접 2022 1억", async () => {
+  const h = await hist("h", form("father", "2020-03-01", 2 * EOK)); listMock.mockResolvedValue([h.rec]);
+  render(<H initial={[man("2018-03-01", 1 * EOK, 5_000_000), man("2022-03-01", 1 * EOK, 15_000_000)]} />); await load("h"); await pickD("a"); close(); console.log("수증자 지정", taxes());
+  let d = await openRow(0); amt(d, "200,000,000"); close(); console.log("앞 직접 2억", taxes());
+  d = await openRow(2); amt(d, "300,000,000"); close(); console.log("이력 3억", taxes());
+  d = await openRow(0); fireEvent.click(screen.getByText("삭제")); console.log("앞 직접 삭제", taxes());
+});
+it("M3. 영리법인 이력 1차 + 직접 2차", async () => {
+  const h = await hist("h", form("other", "2022-03-10", 3 * EOK)); listMock.mockResolvedValue([h.rec]);
+  render(<H heirs={[A, C]} corp initial={[]} />); await load("h", true); await pickD("co"); close();
+  fireEvent.click(screen.getByText("사전증여 추가")); let d = await pickD("co"); const el = (l: string) => within(d).getAllByLabelText(l)[0];
+  fireEvent.change(el("연도"), { target: { value: "2024" } }); fireEvent.change(el("월"), { target: { value: "06" } }); fireEvent.change(el("일"), { target: { value: "10" } });
+  d = await dlg(); amt(d, "400,000,000"); console.log("직접 2차", taxes());
+});
+it("M4. 부표 2 재산종류코드 — 아파트 이력", async () => {
+  const h = await hist("apt", form("father", "2020-03-01", 0, { giftItems: [{ id: "L", category: "real_estate_apartment", name: "반포 아파트", marketValue: 5 * EOK }] }));
+  listMock.mockResolvedValue([h.rec]); render(<H />); await load("apt"); await pickD("a"); console.log(row(cur[0]));
+  const { r } = await go("apt", cur, { heirs: [A, B] });
+  try { console.log(JSON.stringify((buildBuppyo2Data as any).length), String(buildBuppyo2Data).slice(0, 500)); } catch (e) { console.log(String(e)); } void r;
+});

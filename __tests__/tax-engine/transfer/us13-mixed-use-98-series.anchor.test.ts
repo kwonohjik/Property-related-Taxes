@@ -85,10 +85,12 @@ describe("Q-7 (b) — 토지 선보유 안내 (세액 불변)", () => {
 });
 
 describe("US-71 — §98·§98의2는 «소득금액 차감형» 고지에 넣지 않는다", () => {
-  it("§98의2 단독: 장특 특례 고지 1건뿐", () => {
+  it("§98의2 단독: 미반영 고지 없음 — 주택분에 계산하고(2026-12-25) 요건 불성립이면 상세에 사유를 싣는다", () => {
     const r = run({ reductions: [{ type: "unsold_98_2" }] });
-    expect(notReflected(r)).toHaveLength(1);
-    expect(notReflected(r)[0]).toContain("장기보유특별공제 특례");
+    expect(notReflected(r)).toHaveLength(0);
+    expect(r.total.incomeDeduction?.reducibleIncome ?? 0).toBe(0); // 차감형이 아니다
+    expect(r.total.reductionDetails?.unsold982Detail?.isEligible).toBe(false);
+    expect(r.total.reductionDetails?.unsold982Detail?.ineligibleReasons.length).toBeGreaterThan(0);
   });
   it("§98 단독: 세율 20% 특례 미반영 고지 1건", () => {
     const r = run({ reductions: [{ type: "unsold_98" }] });

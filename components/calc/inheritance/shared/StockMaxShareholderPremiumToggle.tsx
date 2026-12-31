@@ -35,9 +35,12 @@ function companySizeOptions(date: Date | undefined): Array<{
   value: ListedCompanySize;
   label: string;
   description: string;
+  lawRefs?: [];
 }> {
+  const small = smallCompanyPremiumDescription(date);
   return [
-    { value: "small", label: "중소기업", description: smallCompanyPremiumDescription(date) },
+    // 「구 …」 근거는 현행 조문 팝업으로 열 수 없으므로 배지를 내지 않는다
+    { value: "small", label: "중소기업", description: small, ...(small.startsWith("구 ") ? { lawRefs: [] as [] } : {}) },
     { value: "medium", label: "중견기업", description: MEDIUM_COMPANY_PREMIUM_DESCRIPTION },
     { value: "large", label: "대기업", description: LARGE_COMPANY_PREMIUM_DESCRIPTION },
   ];
@@ -94,7 +97,7 @@ export function StockMaxShareholderPremiumToggle({ item, set, taxKind, valuation
         {sizeRelevant && (
           <FieldCard label="기업 규모 (§53④)">
             <RadioCardGroup
-              lawLinks="상증법"
+              lawLinks="상증령"
               layout="inline"
               name={`company-size-${item.id}`}
               value={item.companySize ?? "small"}

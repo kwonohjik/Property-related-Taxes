@@ -1,0 +1,68 @@
+/** probe: §29 격자 — 불변식(Σ⑮=결정·Σ⑭=§69·0≤§29≤min(외국세, 한도)·신고기준)과 §28·§30·§74·할증 조합 (리뷰 전용) */
+import { describe, it, expect } from "vitest";
+import { calcInheritanceTax } from "@/lib/tax-engine/inheritance-tax";
+import { buildFilingForm9Data } from "@/lib/calc/filing-form-9-data";
+import type { InheritanceTaxInput, Heir } from "@/lib/tax-engine/types/inheritance-gift.types";
+const f = (n: number | undefined) => (n ?? 0).toLocaleString("ko-KR");
+const SP = { id: "s", relation: "spouse", name: "배우자", birthDate: "1955-01-01" } as Heir;
+const C1 = { id: "c", relation: "child", name: "자녀", birthDate: "1980-01-01", isHeir: true } as Heir;
+const C2 = { id: "d", relation: "child", name: "자녀2", birthDate: "1982-01-01", isHeir: true } as Heir;
+const G = { id: "g", relation: "legatee", name: "손자", birthDate: "1998-01-01", isHeir: false, isGenerationSkipBeneficiary: true } as unknown as Heir;
+const big = (a: number, b: number, c: number) => Number((BigInt(a) * BigInt(b)) / BigInt(c));
+
+describe("sweep", () => {
+  it("grid", () => {
+    let n = 0; const bad: Record<string, string[]> = {};
+    const push = (k: string, s: string) => { (bad[k] ??= []).push(s); };
+    for (const death of ["1998-05-05", "2001-06-01", "2015-07-01", "2017-07-01", "2026-03-10"])
+      for (const hk of ["c", "sc", "cd", "cg"] as const)
+        for (const estate of [600_000_000, 2_000_000_000, 7_777_777_777])
+          for (const giftOn of [false, true])
+            for (const paid of [0, 33_333_333, 900_000_000, 9_000_000_000])
+              for (const ratio of [0, 0.3, 1, 1.5])
+                for (const st of [false, true])
+                  for (const filed of [true, false]) {
+                    const heirs = { c: [C1], sc: [SP, C1], cd: [C1, C2], cg: [C1, G] }[hk];
+                    const gy = Number(death.slice(0, 4)) - 3;
+                    const gifts = giftOn ? [{ giftDate: `${gy}-01-01`, isHeir: true, doneeId: "c", doneeName: "자녀", beneficiaryType: "heir", giftAmount: 500_000_000, giftTaxPaid: 80_000_000 }] : [];
+                    const items = hk === "cg"
+                      ? [{ id: "a", category: "real_estate_land", name: "토지", marketValue: estate - 200_000_000, heirAllocations: [{ heirId: "c", amount: estate - 200_000_000 }] }, { id: "b", category: "cash", name: "현금", marketValue: 200_000_000, heirAllocations: [{ heirId: "g", amount: 200_000_000 }] }]
+                      : [{ id: "a", category: "real_estate_land", name: "토지", marketValue: estate }];
+                    const fb = Math.floor(estate * ratio);
+                    const input = {
+                      funeralExpense: 0, funeralIncludesBongan: false, debts: 0, decedentType: "resident", deathDate: death, estateItems: items, preGiftsWithin10Years: gifts, heirs, deductionInput: { heirs },
+                      creditInput: { priorGifts: gifts, isFiledOnTime: filed, foreignTaxPaid: paid || undefined, foreignInheritanceTaxBase: fb || undefined,
+                        ...(st && death >= "2020" ? { shortTermReinheritPriorDeathDate: "2022-01-01", shortTermReinheritTaxPaid: 150_000_000, shortTermReinheritAssets: [{ name: "x", priorValue: 500_000_000 }], shortTermReinheritPriorEstateValue: 1_000_000_000 } : {}) },
+                    } as unknown as InheritanceTaxInput;
+                    const r = calcInheritanceTax(input); n++;
+                    const c = r.creditDetail; const tag = JSON.stringify({ death, hk, estate, giftOn, paid, ratio, st, filed });
+                    const lim = r.taxBase > 0 ? big(r.computedTax, fb, r.taxBase) : 0;
+                    const cap = Math.max(0, r.computedTax + r.generationSkipSurcharge - c.giftTaxCredit - c.specialTreatmentCredit);
+                    if (c.foreignTaxCredit !== Math.min(paid, lim, cap)) push("§29≠min(외국세,한도,잔액)", `${tag} got ${f(c.foreignTaxCredit)} exp ${f(Math.min(paid, lim, cap))}`);
+                    if (c.foreignTaxCredit < 0) push("음수", `${tag} ${f(c.foreignTaxCredit)} §28 ${f(c.giftTaxCredit)} 산출 ${f(r.computedTax)}`);
+                    if (c.foreignTaxCredit > Math.max(0, r.computedTax - c.giftTaxCredit)) push("§29 > §26 산출 − §28 (할증 잠식)", `${tag} §29 ${f(c.foreignTaxCredit)} 산출 ${f(r.computedTax)} 할증 ${f(r.generationSkipSurcharge)} §28 ${f(c.giftTaxCredit)} 결정 ${f(r.finalTax)}`);
+                    const ph = Object.values(r.heirAllocationResult?.perHeir ?? {});
+                    const sum = ph.filter((h) => h.isTaxPayer !== false).reduce((s, h) => s + h.finalTax, 0);
+                    if (r.heirAllocationResult && sum !== r.finalTax) push("Σ⑮≠결정", `${tag} ${f(sum)} vs ${f(r.finalTax)} w=${r.warnings.length}`);
+                    if (r.heirAllocationResult && ph.reduce((s, h) => s + h.filingCredit, 0) !== c.filingCredit) push("Σ⑭≠§69", tag);
+                    if (r.heirAllocationResult && ph.reduce((s, h) => s + (h.otherCreditShare ?? 0), 0) !== c.foreignTaxCredit + c.shortTermReinheritCredit) push("Σ안분≠§29+§30", `${tag} ${f(ph.reduce((s, h) => s + (h.otherCreditShare ?? 0), 0))} vs ${f(c.foreignTaxCredit + c.shortTermReinheritCredit)}`);
+                    const v = buildFilingForm9Data(r, heirs, death).values!;
+                    if (v["㉕"] - v["㉘"] !== r.finalTax) push("㉕−㉘≠결정", `${tag} ${f(v["㉕"])}−${f(v["㉘"])} vs ${f(r.finalTax)}`);
+                  }
+    console.log("cases", n);
+    for (const [k, a] of Object.entries(bad)) { console.log(`■ ${k}: ${a.length}`); a.slice(0, 5).forEach((s) => console.log("   ", s)); }
+    expect(n).toBeGreaterThan(0);
+  });
+  it("breakdown (PDF 계산 단계에 그대로 실리는 목록) — 비율>1", () => {
+    const input = { funeralExpense: 0, funeralIncludesBongan: false, debts: 0, decedentType: "resident", deathDate: "2026-03-10", estateItems: [{ id: "a", category: "real_estate_land", name: "토지", marketValue: 2_000_000_000 }], preGiftsWithin10Years: [], heirs: [C1], deductionInput: { heirs: [C1] },
+      creditInput: { priorGifts: [], isFiledOnTime: true, foreignTaxPaid: 800_000_000, foreignInheritanceTaxBase: 2_000_000_000 } } as unknown as InheritanceTaxInput;
+    const r = calcInheritanceTax(input);
+    r.breakdown.slice(-14).forEach((s) => console.log("  step", s.label.slice(0, 60), "|", f(s.amount), "|", s.note ?? ""));
+  });
+  it("여러 나라 — 합산 1회 vs 나라별", () => {
+    const run = (paid: number, fb: number) => calcInheritanceTax({ funeralExpense: 0, funeralIncludesBongan: false, debts: 0, decedentType: "resident", deathDate: "2026-03-10", estateItems: [{ id: "a", category: "real_estate_land", name: "토지", marketValue: 2_000_000_000 }], preGiftsWithin10Years: [], heirs: [C1], deductionInput: { heirs: [C1] },
+      creditInput: { priorGifts: [], isFiledOnTime: true, foreignTaxPaid: paid, foreignInheritanceTaxBase: fb } } as unknown as InheritanceTaxInput);
+    const a = run(300_000_000, 500_000_000), b = run(20_000_000, 500_000_000), ab = run(320_000_000, 1_000_000_000);
+    console.log("A국", f(a.creditDetail.foreignTaxCredit), "B국", f(b.creditDetail.foreignTaxCredit), "나라별 합", f(a.creditDetail.foreignTaxCredit + b.creditDetail.foreignTaxCredit), "합산 1회", f(ab.creditDetail.foreignTaxCredit));
+  });
+});

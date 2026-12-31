@@ -29,6 +29,7 @@ const FIELD_LABEL: Record<string, string> = {
 
   // 거주·세대
   residencePeriodMonths: "거주기간",
+  "priorReductionUsage.year": "감면 이력 연도",
   isOneHousehold: "1세대 여부",
   householdHousingCount: "세대 보유 주택 수",
 
@@ -38,6 +39,7 @@ const FIELD_LABEL: Record<string, string> = {
   isUnregistered: "미등기 여부",
   surchargeReliefHouse: "중과 가산율 완화 대상",
   filedFrom2027: "2027년 이후 신고 여부",
+  annualBasicDeductionUsed: "기사용 기본공제",
   longResidenceFacts: "장기거주 1세대1주택 기본공제 요건",
   isNonBusinessLand: "비사업용 토지 여부",
   acquisitionCause: "취득 원인",
@@ -47,6 +49,8 @@ const FIELD_LABEL: Record<string, string> = {
   capitalExpenditure: "자본적 지출",
   depreciationAmount: "감가상각비",
   transferExpense: "양도비",
+  buyerPaysTransferTax: "매수자 양도소득세 부담",
+  buyerPaidTaxScope: "매수자가 부담하는 세금",
   // 특수관계인 가격 조정(소득세법 §96③·영 §163⑩) — ⑧이 먼저 막지만 400이 도달해도 와이어 경로가 보이지 않게 한다
   rpSaleCounterparty: "양도 거래 상대방",
   rpSaleMarketValue: "양도 시가",
@@ -68,6 +72,10 @@ const FIELD_LABEL: Record<string, string> = {
   "companionAssets.landHoldingResidenceMonths": "토지 보유기간 중 거주 개월 수(함께 양도 자산)",
   "mixedUse.landHoldingResidencePeriodYears": "토지 보유기간 중 거주 연수(겸용주택)",
   landDecedentAcquisitionDate: "토지 피상속인 취득일",
+  landDonorAcquisitionDate: "토지 증여자 취득일",
+  landGiftSameHousehold: "토지 증여자와의 동일세대 여부",
+  landDecedentSameHousehold: "토지 상속 당시 동일세대 여부",
+  landSameHousehold: "토지분 동일세대 사실",
   landRebuildPriorHouse: "구주택 멸실·신축 통산",
   "landRebuildPriorHouse.startMode": "구주택 시작 구분(토지 취득 때부터 / 취득 뒤)",
   "landRebuildPriorHouse.priorHouseStartDate": "구주택 취득일",
@@ -84,6 +92,7 @@ const FIELD_LABEL: Record<string, string> = {
   houseFirstDisclosureDate: "개별주택가격 최초 공시일",
   selfOwns: "본인 소유 부분",
   buildingOwnerSameHousehold: "건물(주택) 소유자와 같은 세대 여부",
+  landOnlyBuildingSoldTogether: "건물도 함께 양도하는지 여부",
   buildingOwnerHouseholdMerged: "건물(주택) 소유자와 세대 합가 여부",
   buildingOwnerHouseholdMergeDate: "세대 합가일",
   landSplitMode: "토지/건물 분리 방식", // @deprecated — saleSplitMode로 대체, 하위호환 라벨만 유지
@@ -197,6 +206,7 @@ const MESSAGE_PATTERNS: { test: RegExp; replace: string | ((m: RegExpMatchArray)
   { test: /^Too small/i, replace: "값이 너무 작습니다 (양수를 입력하세요)" },
   { test: /^Too big/i, replace: "값이 너무 큽니다" },
   { test: /^Invalid input$/i, replace: "입력값이 유효하지 않습니다" },
+  { test: /^Invalid (option|enum value)\b/i, replace: "선택값이 올바르지 않습니다" },
 ];
 
 /** 한 메시지를 한국어로 변환 (종합부동산세 등 타 세목 포맷터에서 재사용) */
@@ -211,7 +221,7 @@ export function translateMessage(msg: string): string {
 }
 
 /** 필드 경로를 한국어 라벨로 변환 (없으면 원본 경로 반환) */
-function translateField(field: string): string {
+export function translateField(field: string): string {
   if (FIELD_LABEL[field]) return FIELD_LABEL[field];
   // 인덱스 경로 정규화: companionAssets.0.transferPrice → companionAssets.transferPrice
   const normalized = field.replace(/\.\d+\./g, ".");

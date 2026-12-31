@@ -1,0 +1,23 @@
+/** 다건 무신고+납부지연 — 지방 가산세를 자산별로 분해해 지방세기본법 §53·§55 손계산과 대조 (완화 yes/no) */
+import { writeFileSync } from "node:fs";
+import { describe, expect, it, vi } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => { const a = await o<typeof import("@/lib/db/tax-rates")>(); return { ...a, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => a.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { form, multi, single, type J } from "./__probe_N2_harness";
+import { PEN } from "./__probe_N2_09_pen";
+const out: string[] = [];
+const pick = (o: J) => Object.fromEntries(Object.entries(o ?? {}).filter(([k]) => /penal|localIncome|determined|totalTax/i.test(k)));
+describe("N2-09", () => {
+  it("분해", async () => {
+    for (const a of ["yes", "no"]) {
+      const f1 = form([{ surchargeReliefHouse: a }], PEN), f2 = form([{ surchargeReliefHouse: a, actualSalePrice: "700000000" }], { ...PEN, contractTotalPrice: "700000000" });
+      const m: J = await multi(2027, [f1, f2]);
+      out.push(`## 다건 ${a}\nTOP ${JSON.stringify(pick(m))}`);
+      for (const p of m.properties ?? []) out.push(`PROP ${JSON.stringify(pick(p))}`);
+      out.push("STEPS " + JSON.stringify((m.steps ?? []).filter((s: J) => /가산세|지방|총/.test(s.label)).map((s: J) => [s.label, s.formula, s.amount])));
+      for (const f of [f1, f2]) { const s: J = await single(f); out.push(`단건 ${JSON.stringify({ d: s.determinedTax, l: s.localIncomeTax, p: s.localIncomePenalty?.total })}`); }
+    }
+    writeFileSync("<scratchpad>/N2_09.txt", out.join("\n"));
+    expect(1).toBe(1);
+  }, 60000);
+});

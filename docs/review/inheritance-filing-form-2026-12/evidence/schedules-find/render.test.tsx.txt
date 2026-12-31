@@ -1,0 +1,119 @@
+import { describe, it, vi } from "vitest";
+import { NextRequest } from "next/server";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { POST } from "@/app/api/calc/inheritance/route";
+import { buildFilingForm9Data } from "@/lib/calc/filing-form-9-data";
+import { buildBuppyo2Data } from "@/lib/calc/besshi-buppyo-2-data";
+import { buildBuppyo3Data } from "@/lib/calc/deduction-besshi-data";
+import { buildBuppyo4Data } from "@/lib/calc/besshi-buppyo-4-data";
+import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
+import { isWithin13Cutoff } from "@/lib/tax-engine/inheritance-gift-common";
+import { EXAMPLE_INPUT } from "@/__tests__/tax-engine/inheritance/fixtures/comprehensive-case-pdf.fixture";
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+type A = any;
+export async function run(name: string, body: A) {
+  const v8 = validateInheritanceTaxInput(body);
+  const res = await POST(new NextRequest("http://localhost/api/calc/inheritance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
+  const json = await res.json();
+  if (res.status !== 200) { console.log(`## ${name}\n  ⑧=${v8} status=${res.status} ${JSON.stringify(json.issues ?? json).slice(0, 500)}`); return null; }
+  const r = json.result;
+  const heirs = body.heirs;
+  const legacy = body.debtItems?.length ? undefined : { funeralExpense: body.funeralExpense ?? 0, funeralBonganExpense: body.funeralBonganExpense, funeralIncludesBongan: body.funeralIncludesBongan ?? false, debts: body.debts ?? 0 };
+  const b3 = buildBuppyo3Data(r, body.debtItems, legacy);
+  const b4 = buildBuppyo4Data(r);
+  const b2 = r.heirAllocationResult ? buildBuppyo2Data(r, heirs, body.estateItems, body.preGiftsWithin10Years, body.exemptions ?? [], body.deathDate) : [];
+  const f9 = r.heirAllocationResult ? buildFilingForm9Data(r, heirs, body.deathDate) : null;
+  const inc = body.preGiftsWithin10Years.filter((g: A) => isWithin13Cutoff(g, body.deathDate));
+  const S = (k: string) => b2.reduce((s, d) => s + (d.sectionTotal as A)[k], 0);
+  const b3sum = b3.debtTotal + b3.utilityTotal + b3.funeralTotal;
+  const giftSum = inc.reduce((s: number, g: A) => s + g.giftAmount, 0);
+  const ten = r.grossEstateValue, eleven = b4?.total ?? 0;
+  const non = r.exemptionDetail?.nonTaxableTotal ?? 0, not = r.exemptionDetail?.notIncludedTotal ?? 0;
+  const bp1_29 = ten + eleven - (non + not + b3sum) + giftSum;
+  const per: A = r.heirAllocationResult?.perHeir ?? {};
+  const sheetIds = new Set(b2.map((d) => d.heirId));
+  const off = Object.values(per).filter((p: A) => !sheetIds.has(p.heirId)) as A[];
+  const offGross = off.reduce((s, p) => s + (p.grossInheritance ?? 0), 0), offPres = off.reduce((s, p) => s + (p.presumedAmount ?? 0), 0), offGift = off.reduce((s, p) => s + (p.priorGiftAmount ?? 0), 0);
+  const manual = inc.filter((g: A) => !g.doneeId).reduce((s: number, g: A) => s + g.giftAmount, 0);
+  const pc = r.corporateExemption?.perCorporateBreakdown ?? [];
+  const v = f9?.values ?? {};
+  const rowAmt = (lab: string) => f9?.rightRows.find((x) => x.label === lab)?.amount;
+  const chk = {
+    "⑱": r.taxableEstateValue, "부표1㉙": bp1_29, "차(㉙-⑱)": bp1_29 - r.taxableEstateValue, "넘는금액": r.debtExcessDisregarded ?? 0,
+    "부표3(⑦,⑫,⑰)": [b3.debtTotal, b3.utilityTotal, b3.funeralTotal].join("/"), "실차감": r.deductedBeforeAggregation, "부표3차": b3sum - r.deductedBeforeAggregation,
+    "㉛-⑲": b3.deduction.total - r.totalDeduction,
+    "부표4다": b4?.total ?? null, "⑨+⑱-다": b4 ? (b4.assetTotal ?? 0) + (b4.debtTotal ?? 0) - b4.total : null, "산입-다": (r.presumedInheritanceDetail?.total ?? 0) - (b4?.total ?? 0),
+    "사전증여명세차": giftSum - r.priorGiftAggregated,
+    "부표2⑰+밖-⑩": S("grossEstateValue") + offGross - ten, "부표2⑱+밖-⑪": S("presumedAmount") + offPres - eleven,
+    "부표2비과세-⑬": S("nonTaxableFarmland") + S("nonTaxablePublic") + S("nonTaxableOther") - non, "부표2불산입-⑰": S("exclusionPublicCorp") + S("exclusionPublicTrust") + S("exclusionOther") - not,
+    "부표2증여+밖+미지정-㉕": S("priorGift13") + S("priorGift30_5") + S("priorGift30_6") + offGift + manual - giftSum,
+    "비과세클램프차": non + not - (r.exemptAmount ?? 0),
+    "명세계-㉘": b2.map((d) => d.itemRowsTotal - d.sectionTotal.total).join(","),
+    "부표5④-본체": pc.reduce((s: number, d: A) => s + d.inheritedAmount, 0) - (rowAmt("유증 등 재산가액") ?? 0),
+    "부표5⑤-본체": pc.reduce((s: number, d: A) => s + d.exemptionAmount, 0) - (rowAmt("면제세액 (「상속세 및 증여세법」 제3조의2)") ?? 0),
+    "부표5⑪-㊱": pc.reduce((s: number, d: A) => s + d.shareholderPayments.reduce((t: number, p: A) => t + p.paymentAmount, 0), 0) - (v["㊱"] ?? 0),
+    "항등㉕-㉘-결정": f9 ? v["㉕"] - v["㉘"] - r.finalTax : "본체없음",
+  } as Record<string, unknown>;
+  const bad = Object.entries(chk).filter(([k, x]) => /차|-|\+/.test(k) && typeof x === "number" && x !== 0 || (k === "명세계-㉘" && String(x).split(",").some((y) => y && y !== "0")) || x === "본체없음");
+  return { v8, r, b2, b3, b4, f9, chk, bad, off };
+}
+export const show = async (name: string, body: A) => { const o = await run(name, body); if (o) console.log(`## ${name}  ⑧=${o.v8 ?? "통과"}\n  불일치: ${JSON.stringify(Object.fromEntries(o.bad))}\n  전체: ${JSON.stringify(o.chk)}`); return o; };
+
+const heirs = [
+  { id: "s", relation: "spouse", name: "배우자", birthDate: "1950-01-01", isHeir: true },
+  { id: "c1", relation: "child", name: "자녀1", birthDate: "1980-01-01", isHeir: true },
+  { id: "c2", relation: "child", name: "자녀2", birthDate: "1982-01-01", isHeir: true },
+];
+const mk = (o: A = {}) => { const h = o.heirs ?? heirs; return { decedentType: "resident", deathDate: "2026-03-05", estateItems: [{ id: "e1", category: "cash", name: "현금", marketValue: 5e9 }], preGiftsWithin10Years: [], funeralExpense: 0, funeralIncludesBongan: false, debts: 0, heirs: h, deductionInput: { heirs: h }, creditInput: { isFiledOnTime: true }, ...o }; };
+
+
+import { render } from "@testing-library/react";
+import { InheritanceFilingFormTable } from "@/components/calc/results/InheritanceFilingFormTable";
+import { CorporateExemptionSection } from "@/components/calc/results/CorporateExemptionSection";
+import { InheritanceTaxResultView } from "@/components/calc/results/InheritanceTaxResultView";
+import { buildSummaryTable } from "@/lib/calc/heir-allocation-summary";
+const corp = { id: "C", relation: "corporate", name: "갑법인", isHeir: false, isForProfit: true, businessRegistrationNumber: "123-45-67890", shareholders: [{ id: "h1", relation: "heir", name: "자녀1", shareRatio: 0.4 }] };
+const cg = { giftDate: "2023-05-01", isHeir: false, giftAmount: 4e8, giftTaxBase: 4e8, giftTaxPaid: 0, doneeId: "C", beneficiaryType: "corporate", corporateGiftComputedTax: 7e7 };
+describe("render", () => {
+  it("영리법인 사전증여만 — 명세 머리글과 부표5", async () => {
+    const b = mk({ heirs: [...heirs, corp], preGiftsWithin10Years: [cg], creditInput: { isFiledOnTime: true, priorGifts: [cg] } });
+    const o = (await run("영리법인 사전증여만", b))!;
+    const t = render(<InheritanceFilingFormTable priorGifts={b.preGiftsWithin10Years as A} heirs={b.heirs as A} priorGiftAggregated={o.r.priorGiftAggregated} deathDate={b.deathDate} />);
+    console.log("⑧", o.v8, "\n명세 머리글:", [...t.container.querySelectorAll("p")].map((p) => p.textContent).join(" / "));
+    const c = render(<CorporateExemptionSection corporateExemption={o.r.corporateExemption} heirs={b.heirs as A} />);
+    console.log("법인 카드:", [...c.container.querySelectorAll("p")].map((p) => p.textContent).join(" / "));
+    console.log("부표5 표 유무:", c.container.textContent?.includes("부표 5 — 영리법인"), "perCorporateBreakdown", JSON.stringify(o.r.corporateExemption.perCorporateBreakdown), "㉚", o.f9!.values["㉚"], "㉟", o.f9!.values["㉟"], "㊱", o.f9!.values["㊱"], "본체 유증등재산", o.f9!.corporateBequestValue);
+  });
+  it("후순위 형제·비상속인 카드에 추정상속재산·재산 배분", async () => {
+    const sib = { id: "B", relation: "sibling", name: "형제", birthDate: "1955-01-01" };
+    const w = { id: "W", relation: "other", name: "며느리", birthDate: "1984-01-01", isHeir: false };
+    for (const x of [sib, w]) {
+      const b = mk({ heirs: [...heirs, x], estateItems: [{ id: "e1", category: "cash", name: "현금", marketValue: 5e9, heirAllocations: [{ heirId: "s", amount: 2e9 }, { heirId: "c1", amount: 2e9 }, { heirId: x.id, amount: 1e9 }] }], presumedItems: [{ id: "p1", category: "deposit", amountWithin1Y: 4e8, amountWithin2Y: 0, verifiedUseAmount: 0, heirAllocations: [{ heirId: x.id, amount: 3.2e8 }] }] });
+      const o = (await run("비납부", b))!;
+      const st = buildSummaryTable(o.r, b.heirs as A); const row = (id: string) => st.rows.find((q) => q.rowId === id)?.total;
+      console.log(x.name, "⑧", o.v8, "부표4 다", o.b4!.total, "본체⑱", o.r.taxableEstateValue, "배부표③", row("row-3-presumed"), "①", row("row-1-gross"), "\n 부표2:", o.b2.map((d) => `${d.heirId} ⑰${d.sectionTotal.grossEstateValue} ⑱${d.sectionTotal.presumedAmount} ㉘${d.sectionTotal.total}`).join(" | "), "\n perHeir:", JSON.stringify(Object.fromEntries(Object.entries(o.r.heirAllocationResult.perHeir).map(([k, p]: A) => [k, [p.directEstateAmount, p.grossInheritance, p.presumedAmount, p.finalTax]]))), "결정", o.r.finalTax, "⑲", o.r.totalDeduction, "warnings", JSON.stringify(o.r.warnings));
+    }
+    const L = { id: "L", relation: "legatee", name: "형제수유자", birthDate: "1955-01-01", isHeir: false };
+    const b = mk({ heirs: [...heirs, L], estateItems: [{ id: "e1", category: "cash", name: "현금", marketValue: 5e9, heirAllocations: [{ heirId: "s", amount: 2e9 }, { heirId: "c1", amount: 2e9 }, { heirId: "L", amount: 1e9 }] }], presumedItems: [{ id: "p1", category: "deposit", amountWithin1Y: 4e8, amountWithin2Y: 0, verifiedUseAmount: 0, heirAllocations: [{ heirId: "L", amount: 3.2e8 }] }] });
+    const o = (await run("수유자", b))!; console.log("대조(수유자 카드)", "결정", o.r.finalTax, "⑲", o.r.totalDeduction, "perHeir", JSON.stringify(Object.fromEntries(Object.entries(o.r.heirAllocationResult.perHeir).map(([k, p]: A) => [k, [p.directEstateAmount, p.presumedAmount, p.finalTax]]))));
+  });
+  it("채무 초과 화면 고지", async () => {
+    const g = { giftDate: "2022-05-01", isHeir: true, giftAmount: 2e9, giftTaxBase: 1.95e9, giftTaxPaid: 6e8, doneeId: "c1", beneficiaryType: "heir" };
+    const b = mk({ estateItems: [{ id: "e1", category: "cash", name: "현금", marketValue: 5e8 }], debts: 8e8, preGiftsWithin10Years: [g], creditInput: { isFiledOnTime: true, priorGifts: [g] } });
+    const o = (await run("초과", b))!;
+    const v = render(<InheritanceTaxResultView {...({ result: o.r, heirs: b.heirs, estateItems: b.estateItems, priorGifts: b.preGiftsWithin10Years, deathDate: b.deathDate, legacyFuneralDebt: { funeralExpense: 0, funeralIncludesBongan: false, debts: 8e8 }, onReset: () => {}, onBack: () => {} } as A)} />);
+    const txt = (id: string) => v.container.querySelector(`[data-print-id="${id}"]`)?.textContent ?? "";
+    for (const id of ["tax-summary", "heir-allocation-summary", "filing-form-9", "deduction-besshi"]) console.log(id, "「넘는 금액」 포함:", /넘는 금액|없는 것으로/.test(txt(id)), "길이", txt(id).length);
+    const f = v.container.querySelector("[data-testid='ff9-filing-annotations']")?.textContent; console.log("별지9 주석:", f, "\n본체⑱", o.f9!.values["⑱"], "부표3", o.b3.debtTotal, o.b3.funeralTotal, "부표1㉙ 산식", o.chk["부표1㉙"]);
+    console.log("화면에 「부표 1」 언급:", [...new Set((v.container.textContent ?? "").match(/.{0,30}부표 1[^0-9].{0,40}/g) ?? [])]);
+  });
+  it("영리법인 유증·과세표준 0 — 본체 블록", async () => {
+    const b = mk({ heirs: [...heirs, corp], estateItems: [{ id: "e1", category: "cash", name: "현금", marketValue: 8e8, heirAllocations: [{ heirId: "s", amount: 4e8 }, { heirId: "c1", amount: 3.5e8 }, { heirId: "C", amount: 5e7 }] }] });
+    const o = (await run("0", b))!; console.log("⑧", o.v8, "⑱", o.r.taxableEstateValue, "㉑", o.r.taxBase, "유증 등 재산가액", o.f9!.corporateBequestValue, "corporateExemption", JSON.stringify(o.r.corporateExemption));
+  });
+});

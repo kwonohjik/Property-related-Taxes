@@ -7,13 +7,18 @@
  */
 
 import { isWithinDeadline } from "./civil-period";
-import { passesHouseholdGate } from "./transfer-inheritance-exclusion";
-import { declaredRowAlreadyExcluded } from "./declared-row-excluded";
-import { checkReturnToFarmFacts } from "./one-house/rural-return-to-farm-facts";
+import {
+  ruralHouseFactFailures,
+  unavoidableHouseFactFailures,
+  culturalHeritageFactFailures,
+  RURAL_HOUSE_RESIDENCE_YEARS,
+  RURAL_RETURN_TO_FARM_MAX_LAND_SQM,
+} from "./transfer-tax-special-house-gates";
 import { RURAL_2016_02_17_AMENDMENT_ACQ_START } from "./one-house/rural-return-to-farm-facts";
 import type { TransferTaxInput, UnavoidableReasonKind, RuralHouseKind } from "./types/transfer.types";
 
 export const UNAVOIDABLE_OUTSIDE_CAPITAL_YEARS = 3;
+export { RURAL_HOUSE_RESIDENCE_YEARS, RURAL_RETURN_TO_FARM_MAX_LAND_SQM };
 
 /**
  * §155⑧ 「해소된 날부터 3년」 개정규정의 적용 시작일 — 대통령령 제23588호(2012.2.2. 공포·시행).
@@ -33,8 +38,6 @@ export function unavoidableResolvedWithinDeadline(resolvedDate: Date, transferDa
   return !unavoidableResolvedDeadlineApplies(resolvedDate) || isWithinDeadline(resolvedDate, UNAVOIDABLE_OUTSIDE_CAPITAL_YEARS, transferDate);
 }
 
-// §155⑦1호·2호 — 거주 요건 연수.
-export const RURAL_HOUSE_RESIDENCE_YEARS = 5;
 // §155⑦ 단서 — 귀농주택(3호)은 취득일부터 5년 이내 일반주택 양도에 한정.
 export const RURAL_RETURN_TO_FARM_TRANSFER_YEARS = 5;
 /**
@@ -49,9 +52,6 @@ export const RURAL_RETURN_TO_FARM_DEADLINE_ACQ_START = RURAL_2016_02_17_AMENDMEN
 export function ruralReturnToFarmDeadlineApplies(acquisitionDate: Date): boolean {
   return acquisitionDate.getTime() >= RURAL_RETURN_TO_FARM_DEADLINE_ACQ_START.getTime();
 }
-// §155⑩3호 — 귀농주택 대지면적 상한(㎡).
-export const RURAL_RETURN_TO_FARM_MAX_LAND_SQM = 660;
-
 /** §155⑦ 각 호 라벨 (exemptReason 표시용 — 내부 id 노출 금지) */
 export const RURAL_HOUSE_LABEL: Record<RuralHouseKind, string> = {
   inherited: "1호 상속",
@@ -94,7 +94,7 @@ export function inheritedBothPoolsExcluded(input: Pick<TransferTaxInput, "inheri
 }
 
 /**
- * 2주택 전제 §155 특례(①·④⑤·⑥·⑦·⑧)의 **공용 주택 수 게이트** — 「각각 1개씩 소유(2주택)」이고 ②③ 동시 제외로 세 특례가
+ * 2주택 전제 특례(§155①·④⑤·⑥·⑦·⑧ · §155의2②)의 **공용 주택 수 게이트** — 「각각 1개씩 소유(2주택)」이고 ②③ 동시 제외로 세 특례가
  * 되지 않을 것. 비과세 · 중과 15호 의제 · 판정 보류(pending)가 같은 술어를 쓴다.
  */
 export function twoHouseSpecialCountHolds(
@@ -160,7 +160,7 @@ export function qualifiesCulturalHeritageHouse(
   return (
     twoHouseSpecialCountHolds(input) &&
     input.culturalHeritageHouse === true &&
-    !declaredRowAlreadyExcluded(input, input.culturalHeritageHouseId)
+    culturalHeritageFactFailures(input).length === 0
   );
 }
 
@@ -212,28 +212,7 @@ export function qualifiesRuralHouseApartFromDeadline(
 ): boolean {
   const r = input.ruralHouse;
   if (!twoHouseSpecialCountHolds(input) || !r) return false;
-  if (declaredRowAlreadyExcluded(input, r.houseId)) return false;
-  // 소재: 수도권 밖의 읍(도시지역 제외)·면 — 유형 불문 공통 요건.
-  if (!r.isOutsideCapitalEupMyeon) return false;
-
-  switch (r.kind) {
-    case "inherited":
-      // 1호: 피상속인이 취득 후 5년 이상 거주 + §155② 단서(동일세대 상속 배제 — 동거봉양 합가 전 보유분 예외, D7)
-      return (r.decedentResidenceYears ?? 0) >= RURAL_HOUSE_RESIDENCE_YEARS && passesHouseholdGate(r);
-    case "farm_exit":
-      // 2호: 이농인이 취득일 후 5년 이상 거주. 이농했다가 그 주택으로 다시 귀농했으면 적용하지 않는다(부동산납세과-67).
-      return (r.ownerResidenceYears ?? 0) >= RURAL_HOUSE_RESIDENCE_YEARS && r.returnedToFarmExitHouse !== true;
-    case "return_to_farm":
-      // 3호 + ⑩ 요건 (⑦ 단서 5년 기한은 호출부 몫)
-      // 당초 5년 이상 거주한 이농주택으로 귀농하면 영농 목적으로 취득한 귀농주택이 아니다(재산세과-1504 · 부동산납세과-67).
-      if (r.returnedToFarmExitHouse === true) return false;
-      if (r.isHighPriceAtAcquisition === true) return false; // ⑩2호
-      if ((r.landAreaSqm ?? Infinity) > RURAL_RETURN_TO_FARM_MAX_LAND_SQM) return false; // ⑩3호
-      if (r.wholeHouseholdMoved !== true) return false; // ⑩5호
-      // ⑩4호(영농·영어 목적) · ⑪(귀농 후 최초 1개) · 귀농 전 취득 일반주택 — 키가 없거나 「모름」이면 불성립(결정 #44)
-      if (!checkReturnToFarmFacts(r, input.transferDate).qualified) return false;
-      return !!r.acquisitionDate; // ⑦ 단서 판정 불가 → 적용하지 않는다
-  }
+  return ruralHouseFactFailures(input, r).length === 0;
 }
 
 /**
@@ -257,12 +236,9 @@ export function qualifiesUnavoidableOutsideCapital(
 ): boolean {
   const u = input.unavoidableOutsideCapitalHouse;
   if (!twoHouseSpecialCountHolds(input) || !u) return false;
-  if (declaredRowAlreadyExcluded(input, u.houseId)) return false;
-  // 해소일 또는 「양도일 현재 미해소」 택일(#31 · 2026-10-04 원칙) — 둘 다 없으면 「모름」이라 혜택 불성립이다(⑧·⑫가 차단하고
-  //   엔진은 직접 호출 방어로 불성립). 종전에는 빈 값을 「미해소」로 읽어 3년 기한 없이 특례를 줬다(계획서 W-1).
-  //   🔶 해소 전 양도에 특례를 적용하는 독법(「미해소」 선택)은 사전-2024-법규재산-0319가 질의 전제로 받친다.
-  if (u.resolvedDate === undefined) return u.unresolvedAtTransfer === true;
-  return unavoidableResolvedWithinDeadline(u.resolvedDate, input.transferDate);
+  if (unavoidableHouseFactFailures(input, u).length > 0) return false;
+  // 해소 전 양도(「미해소」)는 기한이 없다. 해소일이 있으면 3년 기한을 본다.
+  return u.resolvedDate === undefined || unavoidableResolvedWithinDeadline(u.resolvedDate, input.transferDate);
 }
 
 /** §155⑧ 부득이한 사유 라벨 (exemptReason 표시용 — 내부 id 노출 금지) */

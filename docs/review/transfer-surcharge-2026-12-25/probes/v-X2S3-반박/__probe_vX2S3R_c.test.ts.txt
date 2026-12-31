@@ -1,0 +1,47 @@
+/** v-X2S3-반박 — 04(§77 부적격 + 5호 선언) · 07(위기 취득 + 지구 미선택) · 01·05 재측정(위기 취득 창 밖 취득일) */
+import { it } from "vitest";
+import { calc, calcForm, cl, logger, menu, menuForm, ml, other, R, strs, type J } from "./__probe_vX2S3R_lib";
+import { isRegulatedByBjdCode } from "@/lib/tax-engine/data/regulated-areas";
+const log = logger("c");
+const RE5 = /감면주택|§167의3①5호|§77|소급/;
+it("04", async () => {
+  const exp = (notice: string, cash: string): J => ({ transferCause: "public_expropriation", expropriationNoticeDate: notice, reductions: [{ type: "public_expropriation", expropriationCash: cash, expropriationBond: "0", expropriationBondHoldingYears: "none", expropriationApprovalDate: notice }] });
+  const dec = { sellingHouseExclusion: { isTaxSpecialExemption: true } };
+  const run = async (lab: string, td: string, a: J, form: J, hs: J[], price = "980000000") => { const o = { td, price, asset: { regionCode: R.songpa, fixedAcquisitionPrice: "570000000", addressJibun: "서울특별시 송파구 잠실동 4", ...a }, houses: hs, form }; const x = await calc(calcForm(o));
+    log(`[계산기] ${lab} :: ${cl(x, 300)}\n   감면종류=${x.r.reductionTypeApplied} body.reductions=${JSON.stringify((x.body.reductions ?? []).map((r: J) => r.type))} 선언전송=${(x.body.houses ?? []).find((h: J) => h.id === x.body.sellingHouseId)?.isTaxSpecialExemption} 응답의 §77·5호 문장=${JSON.stringify(strs(x.r, RE5).map((s) => s.slice(0, 200)))}`);
+    const y = await menu(menuForm(o)); log(`   ${ml(y, 300)}`); };
+  const h3 = () => [other("h1", { acquisitionDate: "2010-07-05" }), other("h2", { acquisitionDate: "2016-02-22", regionCode: R.gwanak })];
+  for (const d of [false, true]) await run(`3주택 · 2021-09-14 양도 · §77 부적격(고시 2020-11-02 · 취득 2019-12-10) 선언=${d}`, "2021-09-14", { acquisitionDate: "2019-12-10", ...exp("2020-11-02", "980000000") }, d ? dec : {}, h3());
+  for (const d of [false, true]) await run(`3주택 · 2021-09-14 양도 · §77 적격 대조(취득 2015-12-10) 선언=${d}`, "2021-09-14", { acquisitionDate: "2015-12-10", ...exp("2020-11-02", "980000000") }, d ? dec : {}, h3());
+  for (const d of [false, true]) await run(`2주택 · 2026-10-06 양도 · §77 부적격(고시 2025-03-10 · 취득 2023-09-04) 선언=${d}`, "2026-10-06", { acquisitionDate: "2023-09-04", ...exp("2025-03-10", "980000000") }, d ? dec : {}, h3().slice(0, 1));
+  await run("3주택 · 일반 매매(§77 입력 없음) 선언만", "2021-09-14", { acquisitionDate: "2015-12-10" }, dec, h3());
+}, 60000);
+it("07", async () => {
+  const RE = /지구 안인지|지구 안·밖|일부 지구|지구/;
+  const SITES: [string, string, string][] = [["삼송동", "4128111100", "경기도 고양시 덕양구 삼송동 31"], ["이의동", "4111710300", "경기도 수원시 영통구 이의동 31"]];
+  for (const [n, code, addr] of SITES) { const td = "2020-02-12"; log(`== ${n} ${td} ${JSON.stringify(isRegulatedByBjdCode(code, td))}`);
+    for (const acq of ["2009-03-15", "2009-03-16", "2011-08-09", "2012-12-31", "2013-01-01"]) for (const inD of [undefined, true, false]) {
+      const o = { td, price: "870000000", asset: { regionCode: code, addressJibun: addr, regionInDesignatedDistrict: inD, acquisitionDate: acq, fixedAcquisitionPrice: "380000000", standardPriceAtTransfer: "540000000" }, houses: [other("h1", { acquisitionDate: "2006-10-02" })], form: { isRegulatedArea: false } };
+      const x = await calc(calcForm(o));
+      log(` 취득 ${acq} 지구=${inD ?? "미선택"} body={inD:${x.body.regionInDesignatedDistrict},isReg:${x.body.isRegulatedArea}} :: reg=${x.d.isRegulatedAtTransfer} sus=${x.d.isSurchargeSuspended} rateExcluded=${x.d.rateSurchargeStatutoryExcluded} ${cl(x, 200, RE)} 응답 전체 지구 문구=${strs(x.r, RE).length}건 ${JSON.stringify(strs(x.r, RE).map((s) => s.slice(0, 120)))}`);
+      if (inD === undefined && (acq === "2011-08-09" || acq === "2013-01-01")) { const y = await menu(menuForm(o)); log(`   ${ml(y, 200, RE)}`); }
+    } }
+}, 90000);
+const unit = (o: J = {}): J => ({ unitId: "u1", businessRegistrationDate: "2019-10-01", rentalRegistrationDate: "2019-10-01", rentalRegisteredDate: "2019-10-01", rentalCategory: "long_general", rentalAcquisitionType: "purchase", isApartment: false, region: "seoul-metro", regionCode: R.seocho, standardPriceAtRentalStart: "310000000", acquisitionOfficialPrice: "310000000", isNationalSizeHousing: true, hasMinimum2Units: false, rentalMonths: "83", requirementsConfirmed: true, isExcluded918Rule: true, hasContractDepositProof: false, ...o });
+const card = (u: J[]): J => ({ rentalHousingException: { applyException: true, scenario: "A", priorRentalExemptionHistory: "none", phrp154_10Answer: "no", rentalUnits: u } });
+const E = (reg: string, o: J = {}): J => ({ isLongTermRental: true, isRegisteredRental: true, rentalType: "E", rentalStartOfficialPrice: "270000000", rentIncreaseUnder5Pct: true, businessRegistrationDate: reg, rentalRegistrationDate: reg, rentalRegisteredDate: reg, rentalStartDate: reg, isApartment: false, officialPrice: "410000000", ...o });
+it("01b·05b", async () => {
+  const td = "2026-09-21"; const price = "630000000";
+  const small = { regionCode: R.mapo, addressJibun: "서울특별시 마포구 아현동 3", standardPriceAtTransfer: "94000000", acquisitionDate: "2014-04-18", fixedAcquisitionPrice: "190000000" };
+  for (const ans of [undefined, "yes"]) for (const mode of ["카드만", "명부행"]) {
+    const form = ans ? { sellingHouseExclusion: { redevelopmentZoneAnswer: ans } } : {};
+    const asset = mode === "카드만" ? { ...small, ...card([unit()]) } : small;
+    const houses = mode === "카드만" ? [] : [other("h1", { acquisitionDate: "2019-09-10", regionCode: R.seocho, officialPrice: "310000000" })];
+    const x = await calc(calcForm({ td, asset, houses, form, price })); const y = await menu(menuForm({ td, asset, houses, form, price }));
+    log(`[01b ${mode}] 답=${ans} body.houses=${(x.body.houses ?? []).length} :: ${cl(x, 120, /정비구역/)}\n   ${ml(y, 120, /정비구역/)} 메뉴 본문 양도행 zone=${JSON.stringify(strs(y.body, /^$/))}${JSON.stringify(y.body).match(/"isRedevelopmentZone":(true|false)/)?.[0] ?? "없음"}`);
+  }
+  for (const acq of ["2016-04-11", "2018-09-13", "2018-09-14"]) for (const [lab, s] of [["끔", {}], ["켬", { isExcluded918Rule: true }]] as [string, J][]) {
+    const o = { td: "2027-03-09", price: "1180000000", asset: { regionCode: R.seocho, addressJibun: "서울특별시 서초구 서초동 9", acquisitionDate: "2014-06-04", fixedAcquisitionPrice: "480000000" }, houses: [other("r1", { acquisitionDate: acq, regionCode: R.mapo, addressJibun: "서울특별시 마포구 아현동 8", ...E("2018-12-03", s) })] };
+    const x = await calc(calcForm(o)); log(`[05b] 취득 ${acq} 칩 ${lab} :: ${cl(x, 160, /결격|918|2018|9\.1[34]/)}`);
+  }
+}, 60000);

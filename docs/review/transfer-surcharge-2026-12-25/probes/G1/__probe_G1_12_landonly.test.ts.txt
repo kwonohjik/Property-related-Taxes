@@ -1,0 +1,22 @@
+import { it } from "vitest";
+import { collectStepIssues } from "@/lib/calc/transfer-tax-validate";
+import { mk, run, issues, sum, line, logger, HOUSE, MIX, LAND, other, GN, type J } from "./__probe_G1_lib";
+const log = logger("12_landonly");
+const gen = (id: string, o: J = {}): J => other(id, { acquisitionDate: "2003-03-01", regionCode: GN, ...o });
+const E: J = { isLongTermRental: true, isRegisteredRental: true, rentalStartOfficialPrice: "500000000", rentIncreaseUnder5Pct: true };
+const ren = (id: string, t: string, s: string, o: J = {}): J => gen(id, { ...E, rentalType: t, businessRegistrationDate: s, rentalRegistrationDate: s, rentalRegisteredDate: s, rentalStartDate: s, ...o });
+const right = (id: string, o: J = {}): J => ({ id, type: "redevelopment_right", memberOrigin: "original_house", acquisitionDate: "2017-01-10", region: "capital", regionCriteria: "REGION", regionCode: GN, rightValue: "900000000", isInherited: true, inheritedDate: "2017-01-10", decedentHousehold: "separate", decedentSameHouseholdAtInheritance: false, decedentHouseholdSeparate: true, isCoInherited: true, ...o });
+const LO = (o: J = {}): J => HOUSE({ selfOwns: "land_only", buildingOwnerSameHousehold: true, buildingOwnerHouseholdMerged: false, hasSeperateLandAcquisitionDate: true, landAcqMode: "actual", buildingAcqMode: "actual", landAcquisitionPrice: "375000000", buildingAcquisitionPrice: "125000000", saleSplitMode: "actual", landTransferPrice: "1500000000", buildingTransferPrice: "500000000", landStandardPriceAtTransfer: "675000000", buildingStandardPriceAtTransfer: "225000000", landAcquisitionDate: "2014-03-15", acquisitionArea: "200", transferArea: "200", buildingFootprintArea: "100", isUrbanArea: true, appurtenantLandZone: "metropolitan_residential", standardPriceAtAcquisition: "400000000", standardPriceAtTransfer: "900000000", standardPricePerSqmAtAcquisition: "1000000", standardPricePerSqmAtTransfer: "3000000", ...o });
+const two = (f: (id: string) => J) => [f("h1"), f("h2")];
+it("토지만 본인(같은 세대) — 임대 결함·소수지분", async () => {
+  const S: J = { saMokBaseArticle: "가", rentalCancellationDate: "2026-06-01", hasHalfDutyPeriodMet: true, isSoldWithin1YearOfCancellation: true, isApartment: true };
+  const C: [string, J[], J[]][] = [["3주택", two((i) => gen(i)), []], ["C5-01", two((i) => ren(i, "E", "2021-11-01", { isApartment: true, isUrbanLifeHousingApartment: true })), []], ["C5-02", two((i) => ren(i, "", "2021-01-01", { rentalType: undefined, rentalStartOfficialPrice: "900000000", rentIncreaseUnder5Pct: false, isApartment: true })), []], ["C5-03", two((i) => ren(i, "G", "2017-01-01", S)), []], ["C5-04", two((i) => ren(i, "E", "2018-01-01", { rentalEndDate: "2020-01-01" })), []], ["C5-05", two((i) => ren(i, "E", "2027-06-01")), []], ["정상 임대", two((i) => ren(i, "E", "2021-11-01")), []], ["소수지분 권리1", [], [right("r1")]], ["소수지분 권리2", [], [right("r1"), right("r2")]], ["없음", [], []]];
+  for (const [n, h, r] of C) for (const [p, a] of [["토지만 본인", LO()], ["토지만 본인·다른세대", LO({ buildingOwnerSameHousehold: false, buildingOwnerHouseholdMerged: undefined })]] as [string, J][]) { const f = mk({ asset: a, houses: h, rights: r, td: "2026-12-01" }); const x = await run(f); log(`${n} ${p} iss=${JSON.stringify([0, 1, 2, 3, 4, 5].flatMap((s) => collectStepIssues(s, f).map((i: J) => s + ":" + String(i.message).slice(0, 120))))} ${line(sum(x)).slice(0, 420)}`); }
+}, 60000);
+it("⑧ 어느 단계가 막나 — 합가 미답", async () => {
+  const f = mk({ asset: LO({ buildingOwnerHouseholdMerged: undefined }), td: "2026-12-01" }); const x = await run(f); log(`\n합가 미답 iss=${JSON.stringify([0, 1, 2, 3, 4, 5].map((s) => [s, collectStepIssues(s, f).map((i: J) => i.field + ":" + String(i.message).slice(0, 90))]))} ${line(sum(x)).slice(0, 300)}`);
+}, 60000);
+it("겸용 + 부수토지 50㎡ 4억", async () => {
+  log("");
+  for (const ln of ["appurtenant", "standalone"]) for (const n of [1, 2]) { const f = mk({ assets: [MIX(), LAND({ landNature: ln, assetId: "asset-L", actualSalePrice: "400000000", fixedAcquisitionPrice: "100000000", acquisitionArea: "50", transferArea: "50" })], td: "2026-06-10", n }); log(`겸용+${ln} n=${n} iss=${JSON.stringify(issues(f))} ${line(sum(await run(f)), 330)}`); }
+}, 60000);

@@ -80,6 +80,8 @@ test.describe("계산 결과 선택 출력 — 화면 인쇄", () => {
     expect(await colors()).not.toEqual(printLight);
     await page.emulateMedia({ media: "print", colorScheme: "dark" });
     expect(await colors()).toEqual(printLight);
+    // 네이티브 컨트롤(라디오·체크박스)도 라이트로 — 다크면 선택 안 한 것이 검게 찍힌다
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toBe("light");
     await page.emulateMedia({ media: "screen", colorScheme: "light" });
   });
 });

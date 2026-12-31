@@ -1,0 +1,198 @@
+
+== 상속 2021-06-10 별도 5년 당일 · 양도 2026-06-10
+주택     iss=[]
+     single n=2 undefined app=undefined sus=false cr=- bar=- xr=[inherited_house_5years] +undefined ltd=150000000 tax=540435000 loc=54043500
+겸용     iss=[]
+     mixed n=2 none app=false sus=false cr=- bar=- xr=[inherited_house_5years] +undefined ltd=96147540 tax=540435000 loc=54043500
+주택BG   iss=[]
+     single n=2 undefined app=undefined sus=false cr=- bar=- xr=[inherited_house_5years] +undefined ltd=60000000 tax=189810000 loc=18981000
+겸용BG   iss=[]
+     mixed n=2 none app=false sus=false cr=- bar=- xr=[inherited_house_5years] +undefined ltd=38459016 tax=189810001 loc=18981000
+겸용+토지  iss=[]
+     agg tax=540435000 loc=54043500 :: mu-house-land[g528811474 l52881147 r0.4 +undefined - sus- xr:inherited_house_5years] mu-house-bld[g432663935 l43266393 r0.4 +undefined - sus- xr:inherited_house_5years] mu-comm-land[g415499255 l41549925 r0.4 +undefined - sus- xr:inherited_house_5years] mu-comm-bld[g123025336 l12302533 r0.35 +undefined - sus- xr:inherited_house_5years] asset-1798169668518-2[g0 l0 r0.06 +undefined - sus-]
+토지+겸용  iss=[]
+     agg tax=540435000 loc=54043500 :: primary[g0 l0 r0.06 +undefined - sus- xr:inherited_house_5years] mu-house-land[g528811474 l52881147 r0.4 +undefined - sus- xr:inherited_house_5years] mu-house-bld[g432663935 l43266393 r0.4 +undefined - sus- xr:inherited_house_5years] mu-comm-land[g415499255 l41549925 r0.4 +undefined - sus- xr:inherited_house_5years] mu-comm-bld[g123025336 l12302533 r0.35 +undefined - sus- xr:inherited_house_5years]
+주택+토지  iss=[]
+     agg tax=540435000 loc=54043500 :: primary[g1500000000 l150000000 r0.45 +undefined - sus- xr:inherited_house_5years] asset-1798169668595-2[g0 l0 r0.06 +undefined - sus-]
+겸용지분   iss=[]
+     agg tax=540435001 loc=54043500 :: mu-house-land[g317286884 l31728688 r0.38 +undefined - sus- xr:inherited_house_5years] mu-house-bld[g259598361 l25959836 r0.38 +undefined - sus- xr:inherited_house_5years] mu-comm-land[g249299554 l24929955 r0.38 +undefined - sus- xr:inherited_house_5years] mu-comm-bld[g73815201 l7381520 r0.24 +undefined - sus- xr:inherited_house_5years] mu-house-land[g211524589 l21152458 r0.38 +undefined - sus- xr:inherited_house_5years] mu-house-bld[g173065574 l17306557 r0.38 +undefined - sus- xr:inherited_house_5years] mu-comm-land[g166199703 l16619970 r0.35 +undefined - sus- xr:inherited_house_5years] mu-comm-bld[g49210134 l4921013 r0.15 +undefined - sus- xr:inherited_hous
+
+== 상속 2021-06-10 별도 5년 익일 · 양도 2026-06-11
+주택     iss=[]
+     single n=2 multi_house_2 app=undefined sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=907435000 loc=90743500 ref=682810000
+겸용     iss=[]
+     mixed n=2 multi_house_2 app=true sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=726553605 loc=72655360 ref=583701393
+주택BG   iss=[]
+     single n=2 multi_house_2 app=undefined sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=334510000 loc=33451000 ref=244885000
+겸용BG   iss=[]
+     mixed n=2 multi_house_2 app=true sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=257044263 loc=25704426 ref=205962788
+겸용+토지  iss=[]
+     agg tax=726553605 loc=72655360 :: mu-house-land[g528811474 l0 r0.62 +0.2 - sus-] mu-house-bld[g432663935 l0 r0.6 +0.2 - sus-] mu-comm-land[g415499255 l41549925 r0.4 +undefined - sus-] mu-comm-bld[g123025336 l12302533 r0.35 +undefined - sus-] asset-1798169668639-2[g0 l0 r0.06 +undefined - sus-]
+토지+겸용  iss=[]
+     agg tax=726553605 loc=72655360 :: primary[g0 l0 r0.06 +undefined - sus-] mu-house-land[g528811474 l0 r0.62 +0.2 - sus-] mu-house-bld[g432663935 l0 r0.6 +0.2 - sus-] mu-comm-land[g415499255 l41549925 r0.4 +undefined - sus-] mu-comm-bld[g123025336 l12302533 r0.35 +undefined - sus-]
+주택+토지  iss=[]
+     agg tax=907435000 loc=90743500 :: primary[g1500000000 l0 r0.65 +0.2 - sus-] asset-1798169668716-2[g0 l0 r0.06 +undefined - sus-]
+겸용지분   iss=[]
+     agg tax=726553605 loc=72655360 :: mu-house-land[g317286884 l0 r0.6 +0.2 - sus-] mu-house-bld[g259598361 l0 r0.58 +0.2 - sus-] mu-comm-land[g249299554 l24929955 r0.38 +undefined - sus-] mu-comm-bld[g73815201 l7381520 r0.24 +undefined - sus-] mu-house-land[g211524589 l0 r0.58 +0.2 - sus-] mu-house-bld[g173065574 l0 r0.58 +0.2 - sus-] mu-comm-land[g166199703 l16619970 r0.35 +undefined - sus-] mu-comm-bld[g49210134 l4921013 r0.15 +undefined - sus-]
+
+== 상속 2021-06-10 동일세대 · 양도 2026-06-10
+주택     iss=[]
+     single n=2 multi_house_2 app=undefined sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=907435000 loc=90743500 ref=682810000
+겸용     iss=[]
+     mixed n=2 multi_house_2 app=true sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=726553605 loc=72655360 ref=583701393
+주택BG   iss=[]
+     single n=2 multi_house_2 app=undefined sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=334510000 loc=33451000 ref=244885000
+겸용BG   iss=[]
+     mixed n=2 multi_house_2 app=true sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=257044263 loc=25704426 ref=205962788
+겸용+토지  iss=[]
+     agg tax=726553605 loc=72655360 :: mu-house-land[g528811474 l0 r0.62 +0.2 - sus-] mu-house-bld[g432663935 l0 r0.6 +0.2 - sus-] mu-comm-land[g415499255 l41549925 r0.4 +undefined - sus-] mu-comm-bld[g123025336 l12302533 r0.35 +undefined - sus-] asset-1798169668765-2[g0 l0 r0.06 +undefined - sus-]
+토지+겸용  iss=[]
+     agg tax=726553605 loc=72655360 :: primary[g0 l0 r0.06 +undefined - sus-] mu-house-land[g528811474 l0 r0.62 +0.2 - sus-] mu-house-bld[g432663935 l0 r0.6 +0.2 - sus-] mu-comm-land[g415499255 l41549925 r0.4 +undefined - sus-] mu-comm-bld[g123025336 l12302533 r0.35 +undefined - sus-]
+주택+토지  iss=[]
+     agg tax=907435000 loc=90743500 :: primary[g1500000000 l0 r0.65 +0.2 - sus-] asset-1798169668830-2[g0 l0 r0.06 +undefined - sus-]
+겸용지분   iss=[]
+     agg tax=726553605 loc=72655360 :: mu-house-land[g317286884 l0 r0.6 +0.2 - sus-] mu-house-bld[g259598361 l0 r0.58 +0.2 - sus-] mu-comm-land[g249299554 l24929955 r0.38 +undefined - sus-] mu-comm-bld[g73815201 l7381520 r0.24 +undefined - sus-] mu-house-land[g211524589 l0 r0.58 +0.2 - sus-] mu-house-bld[g173065574 l0 r0.58 +0.2 - sus-] mu-comm-land[g166199703 l16619970 r0.35 +undefined - sus-] mu-comm-bld[g49210134 l4921013 r0.15 +undefined - sus-]
+
+== 위기 매매 2010 · 양도 2026-06-10
+주택     iss=[]
+     single n=2 undefined app=undefined sus=false cr=true bar=- xr=[] +undefined ltd=0 tax=607935000 loc=60793500
+겸용     iss=[]
+     mixed n=2 multi_house_2 app=false sus=false cr=true bar=- xr=[] +undefined ltd=0 tax=538935793 loc=53893579
+주택BG   iss=[]
+     single n=2 undefined app=undefined sus=false cr=true bar=- xr=[] +undefined ltd=0 tax=215010000 loc=21501000
+겸용BG   iss=[]
+     mixed n=2 multi_house_2 app=false sus=false cr=true bar=- xr=[] +undefined ltd=0 tax=189250297 loc=18925029
+겸용+토지  iss=[]
+     agg tax=538935793 loc=53893579 :: mu-house-land[g543892120 l0 r0.42 +undefined - sus-] mu-house-bld[g445002644 l0 r0.4 +undefined - sus-] mu-comm-land[g395557906 l118667371 r0.38 +undefined - sus-] mu-comm-bld[g115547330 l34664199 r0.24 +undefined - sus-] asset-1798169668880-2[g0 l0 r0.06 +undefined - sus-]
+토지+겸용  iss=[]
+     agg tax=538935793 loc=53893579 :: primary[g0 l0 r0.06 +undefined - sus-] mu-house-land[g543892120 l0 r0.42 +undefined - sus-] mu-house-bld[g445002644 l0 r0.4 +undefined - sus-] mu-comm-land[g395557906 l118667371 r0.38 +undefined - sus-] mu-comm-bld[g115547330 l34664199 r0.24 +undefined - sus-]
+주택+토지  iss=[]
+     agg tax=607935000 loc=60793500 :: primary[g1500000000 l0 r0.45 +undefined - sus-] asset-1798169668918-2[g0 l0 r0.06 +undefined - sus-]
+겸용지분   iss=[]
+     agg tax=538935793 loc=53893579 :: mu-house-land[g326335272 l0 r0.4 +undefined - sus-] mu-house-bld[g267001586 l0 r0.38 +undefined - sus-] mu-comm-land[g237334745 l71200423 r0.38 +undefined - sus-] mu-comm-bld[g69328397 l20798519 r0.15 +undefined - sus-] mu-house-land[g217556848 l0 r0.38 +undefined - sus-] mu-house-bld[g178001057 l0 r0.38 +undefined - sus-] mu-comm-land[g158223163 l47466948 r0.35 +undefined - sus-] mu-comm-bld[g46218932 l13865679 r0.15 +undefined - sus-]
+
+== 위기 상속 별도 2010 · 양도 2026-06-10
+주택     iss=[]
+     single n=2 undefined app=undefined sus=false cr=true bar=- xr=[] +undefined ltd=0 tax=607935000 loc=60793500
+겸용     iss=[]
+     mixed n=2 multi_house_2 app=false sus=false cr=true bar=- xr=[] +undefined ltd=0 tax=535234180 loc=53523418
+주택BG   iss=[]
+     single n=2 undefined app=undefined sus=false cr=true bar=- xr=[] +undefined ltd=0 tax=215010000 loc=21501000
+겸용BG   iss=[]
+     mixed n=2 multi_house_2 app=false sus=false cr=true bar=- xr=[] +undefined ltd=0 tax=187868362 loc=18786836
+겸용+토지  iss=[]
+     agg tax=535234180 loc=53523418 :: mu-house-land[g528811474 l0 r0.42 +undefined - sus-] mu-house-bld[g432663935 l0 r0.4 +undefined - sus-] mu-comm-land[g415499255 l124649776 r0.38 +undefined - sus-] mu-comm-bld[g123025336 l36907600 r0.24 +undefined - sus-] asset-1798169668953-2[g0 l0 r0.06 +undefined - sus-]
+토지+겸용  iss=[]
+     agg tax=535234180 loc=53523418 :: primary[g0 l0 r0.06 +undefined - sus-] mu-house-land[g528811474 l0 r0.42 +undefined - sus-] mu-house-bld[g432663935 l0 r0.4 +undefined - sus-] mu-comm-land[g415499255 l124649776 r0.38 +undefined - sus-] mu-comm-bld[g123025336 l36907600 r0.24 +undefined - sus-]
+주택+토지  iss=[]
+     agg tax=607935000 loc=60793500 :: primary[g1500000000 l0 r0.45 +undefined - sus-] asset-1798169668989-2[g0 l0 r0.06 +undefined - sus-]
+겸용지분   iss=[]
+     agg tax=535234180 loc=53523418 :: mu-house-land[g317286884 l0 r0.4 +undefined - sus-] mu-house-bld[g259598361 l0 r0.38 +undefined - sus-] mu-comm-land[g249299554 l74789866 r0.38 +undefined - sus-] mu-comm-bld[g73815201 l22144560 r0.24 +undefined - sus-] mu-house-land[g211524589 l0 r0.38 +undefined - sus-] mu-house-bld[g173065574 l0 r0.38 +undefined - sus-] mu-comm-land[g166199703 l49859910 r0.35 +undefined - sus-] mu-comm-bld[g49210134 l14763040 r0.15 +undefined - sus-]
+
+== 위기 상속 동일 2010 · 양도 2026-06-10
+주택     iss=[]
+     single n=2 multi_house_2 app=undefined sus=false cr=- bar={"kind":"same_household_inheritance","confirmed":true,"date":"2010-06-01"} xr=[] +0.2 ltd=0 tax=907435000 loc=90743500 ref=682810000
+겸용     iss=[]
+     mixed n=2 multi_house_2 app=true sus=false cr=- bar={"kind":"same_household_inheritance","confirmed":true,"date":"2010-06-01"} xr=[] +0.2 ltd=0 tax=683471638 loc=68347163 ref=539625327
+주택BG   iss=[]
+     single n=2 multi_house_2 app=undefined sus=false cr=- bar={"kind":"same_household_inheritance","confirmed":true,"date":"2010-06-01"} xr=[] +0.2 ltd=0 tax=334510000 loc=33451000 ref=244885000
+겸용BG   iss=[]
+     mixed n=2 multi_house_2 app=true sus=false cr=- bar={"kind":"same_household_inheritance","confirmed":true,"date":"2010-06-01"} xr=[] +0.2 ltd=0 tax=240673116 loc=24067311 ref=187868362
+겸용+토지  iss=[]
+     agg tax=683471638 loc=68347163 :: mu-house-land[g528811474 l0 r0.62 +0.2 - sus-] mu-house-bld[g432663935 l0 r0.6 +0.2 - sus-] mu-comm-land[g415499255 l124649776 r0.38 +undefined - sus-] mu-comm-bld[g123025336 l36907600 r0.24 +undefined - sus-] asset-1798169669024-2[g0 l0 r0.06 +undefined - sus-]
+토지+겸용  iss=[]
+     agg tax=683471638 loc=68347163 :: primary[g0 l0 r0.06 +undefined - sus-] mu-house-land[g528811474 l0 r0.62 +0.2 - sus-] mu-house-bld[g432663935 l0 r0.6 +0.2 - sus-] mu-comm-land[g415499255 l124649776 r0.38 +undefined - sus-] mu-comm-bld[g123025336 l36907600 r0.24 +undefined - sus-]
+주택+토지  iss=[]
+     agg tax=907435000 loc=90743500 :: primary[g1500000000 l0 r0.65 +0.2 - sus-] asset-1798169669096-2[g0 l0 r0.06 +undefined - sus-]
+겸용지분   iss=[]
+     agg tax=683471638 loc=68347163 :: mu-house-land[g317286884 l0 r0.6 +0.2 - sus-] mu-house-bld[g259598361 l0 r0.58 +0.2 - sus-] mu-comm-land[g249299554 l74789866 r0.38 +undefined - sus-] mu-comm-bld[g73815201 l22144560 r0.24 +undefined - sus-] mu-house-land[g211524589 l0 r0.58 +0.2 - sus-] mu-house-bld[g173065574 l0 r0.58 +0.2 - sus-] mu-comm-land[g166199703 l49859910 r0.35 +undefined - sus-] mu-comm-bld[g49210134 l14763040 r0.15 +undefined - sus-]
+
+== 위기 상속 동일 2010 개시일 없음 · 양도 2026-06-10
+주택     iss=["0:decedentCohabitationHoldingStartDate:자산: 동일세대 상속이면 동일세대 거주·보유 개시일을 입력하세요. (§154⑧3호 통산)"]
+     ERR 400 {"error":{"code":"INVALID_INPUT","message":"입력값이 올바르지 않습니다","fieldErrors":{"decedentCohabitationHoldingStartDate":["동일세대 상속이면 동일세대 거주·보유 개시일이 필요합니다 (소득세법 시행령 §154⑧3호)"]}}}
+겸용     iss=[]
+     mixed n=2 multi_house_2 app=true sus=false cr=- bar={"kind":"same_household_inheritance","confirmed":true,"date":"2010-06-01"} xr=[] +0.2 ltd=0 tax=683471638 loc=68347163 ref=539625327
+주택BG   iss=[]
+     ERR 400 {"error":{"code":"INVALID_INPUT","message":"입력값이 올바르지 않습니다","fieldErrors":{"decedentCohabitationHoldingStartDate":["동일세대 상속이면 동일세대 거주·보유 개시일이 필요합니다 (소득세법 시행령 §154⑧3호)"]}}}
+겸용BG   iss=[]
+     mixed n=2 multi_house_2 app=true sus=false cr=- bar={"kind":"same_household_inheritance","confirmed":true,"date":"2010-06-01"} xr=[] +0.2 ltd=0 tax=240673116 loc=24067311 ref=187868362
+겸용+토지  iss=[]
+     agg tax=683471638 loc=68347163 :: mu-house-land[g528811474 l0 r0.62 +0.2 - sus-] mu-house-bld[g432663935 l0 r0.6 +0.2 - sus-] mu-comm-land[g415499255 l124649776 r0.38 +undefined - sus-] mu-comm-bld[g123025336 l36907600 r0.24 +undefined - sus-] asset-1798169669142-2[g0 l0 r0.06 +undefined - sus-]
+토지+겸용  iss=[]
+     agg tax=683471638 loc=68347163 :: primary[g0 l0 r0.06 +undefined - sus-] mu-house-land[g528811474 l0 r0.62 +0.2 - sus-] mu-house-bld[g432663935 l0 r0.6 +0.2 - sus-] mu-comm-land[g415499255 l124649776 r0.38 +undefined - sus-] mu-comm-bld[g123025336 l36907600 r0.24 +undefined - sus-]
+주택+토지  iss=["0:decedentCohabitationHoldingStartDate:자산 1: 동일세대 상속이면 동일세대 거주·보유 개시일을 입력하세요. (§154⑧3호 통산)"]
+     ERR 400 {"error":{"code":"INVALID_INPUT","message":"입력값이 올바르지 않습니다","fieldErrors":{"decedentCohabitationHoldingStartDate":["동일세대 상속이면 동일세대 거주·보유 개시일이 필요합니다 (소득세법 시행령 §154⑧3호)"]}}}
+겸용지분   iss=[]
+     agg tax=683471638 loc=68347163 :: mu-house-land[g317286884 l0 r0.6 +0.2 - sus-] mu-house-bld[g259598361 l0 r0.58 +0.2 - sus-] mu-comm-land[g249299554 l74789866 r0.38 +undefined - sus-] mu-comm-bld[g73815201 l22144560 r0.24 +undefined - sus-] mu-house-land[g211524589 l0 r0.58 +0.2 - sus-] mu-house-bld[g173065574 l0 r0.58 +0.2 - sus-] mu-comm-land[g166199703 l49859910 r0.35 +undefined - sus-] mu-comm-bld[g49210134 l14763040 r0.15 +undefined - sus-]
+
+== 위기 증여 별도 · 양도 2026-06-10
+주택     iss=[]
+     single n=2 undefined app=undefined sus=false cr=true bar=- xr=[] +undefined ltd=0 tax=607935000 loc=60793500
+겸용     iss=[]
+     mixed n=2 multi_house_2 app=false sus=false cr=true bar=- xr=[] +undefined ltd=0 tax=535234180 loc=53523418
+주택BG   iss=[]
+     single n=2 undefined app=undefined sus=false cr=true bar=- xr=[] +undefined ltd=0 tax=215010000 loc=21501000
+겸용BG   iss=[]
+     mixed n=2 multi_house_2 app=false sus=false cr=true bar=- xr=[] +undefined ltd=0 tax=187868362 loc=18786836
+겸용+토지  iss=[]
+     agg tax=535234180 loc=53523418 :: mu-house-land[g528811474 l0 r0.42 +undefined - sus-] mu-house-bld[g432663935 l0 r0.4 +undefined - sus-] mu-comm-land[g415499255 l124649776 r0.38 +undefined - sus-] mu-comm-bld[g123025336 l36907600 r0.24 +undefined - sus-] asset-1798169669256-2[g0 l0 r0.06 +undefined - sus-]
+토지+겸용  iss=[]
+     agg tax=535234180 loc=53523418 :: primary[g0 l0 r0.06 +undefined - sus-] mu-house-land[g528811474 l0 r0.42 +undefined - sus-] mu-house-bld[g432663935 l0 r0.4 +undefined - sus-] mu-comm-land[g415499255 l124649776 r0.38 +undefined - sus-] mu-comm-bld[g123025336 l36907600 r0.24 +undefined - sus-]
+주택+토지  iss=[]
+     agg tax=607935000 loc=60793500 :: primary[g1500000000 l0 r0.45 +undefined - sus-] asset-1798169669291-2[g0 l0 r0.06 +undefined - sus-]
+겸용지분   iss=[]
+     agg tax=535234180 loc=53523418 :: mu-house-land[g317286884 l0 r0.4 +undefined - sus-] mu-house-bld[g259598361 l0 r0.38 +undefined - sus-] mu-comm-land[g249299554 l74789866 r0.38 +undefined - sus-] mu-comm-bld[g73815201 l22144560 r0.24 +undefined - sus-] mu-house-land[g211524589 l0 r0.38 +undefined - sus-] mu-house-bld[g173065574 l0 r0.38 +undefined - sus-] mu-comm-land[g166199703 l49859910 r0.35 +undefined - sus-] mu-comm-bld[g49210134 l14763040 r0.15 +undefined - sus-]
+
+== 위기 증여 동일 · 양도 2026-06-10
+주택     iss=[]
+     single n=2 multi_house_2 app=undefined sus=false cr=- bar={"kind":"same_household_gift","confirmed":true,"date":"2010-06-01"} xr=[] +0.2 ltd=0 tax=907435000 loc=90743500 ref=682810000
+겸용     iss=[]
+     mixed n=2 multi_house_2 app=true sus=false cr=- bar={"kind":"same_household_gift","confirmed":true,"date":"2010-06-01"} xr=[] +0.2 ltd=0 tax=683471638 loc=68347163 ref=539625327
+주택BG   iss=[]
+     single n=2 multi_house_2 app=undefined sus=false cr=- bar={"kind":"same_household_gift","confirmed":true,"date":"2010-06-01"} xr=[] +0.2 ltd=0 tax=334510000 loc=33451000 ref=244885000
+겸용BG   iss=[]
+     mixed n=2 multi_house_2 app=true sus=false cr=- bar={"kind":"same_household_gift","confirmed":true,"date":"2010-06-01"} xr=[] +0.2 ltd=0 tax=240673116 loc=24067311 ref=187868362
+겸용+토지  iss=[]
+     agg tax=683471638 loc=68347163 :: mu-house-land[g528811474 l0 r0.62 +0.2 - sus-] mu-house-bld[g432663935 l0 r0.6 +0.2 - sus-] mu-comm-land[g415499255 l124649776 r0.38 +undefined - sus-] mu-comm-bld[g123025336 l36907600 r0.24 +undefined - sus-] asset-1798169669326-2[g0 l0 r0.06 +undefined - sus-]
+토지+겸용  iss=[]
+     agg tax=683471638 loc=68347163 :: primary[g0 l0 r0.06 +undefined - sus-] mu-house-land[g528811474 l0 r0.62 +0.2 - sus-] mu-house-bld[g432663935 l0 r0.6 +0.2 - sus-] mu-comm-land[g415499255 l124649776 r0.38 +undefined - sus-] mu-comm-bld[g123025336 l36907600 r0.24 +undefined - sus-]
+주택+토지  iss=[]
+     agg tax=907435000 loc=90743500 :: primary[g1500000000 l0 r0.65 +0.2 - sus-] asset-1798169669392-2[g0 l0 r0.06 +undefined - sus-]
+겸용지분   iss=[]
+     agg tax=683471638 loc=68347163 :: mu-house-land[g317286884 l0 r0.6 +0.2 - sus-] mu-house-bld[g259598361 l0 r0.58 +0.2 - sus-] mu-comm-land[g249299554 l74789866 r0.38 +undefined - sus-] mu-comm-bld[g73815201 l22144560 r0.24 +undefined - sus-] mu-house-land[g211524589 l0 r0.58 +0.2 - sus-] mu-house-bld[g173065574 l0 r0.58 +0.2 - sus-] mu-comm-land[g166199703 l49859910 r0.35 +undefined - sus-] mu-comm-bld[g49210134 l14763040 r0.15 +undefined - sus-]
+
+== 위기 증여 계속동일 · 양도 2026-06-10
+주택     iss=[]
+     single n=2 multi_house_2 app=undefined sus=false cr=- bar={"kind":"same_household_gift","confirmed":true,"date":"2010-06-01"} xr=[] +0.2 ltd=0 tax=907435000 loc=90743500 ref=682810000
+겸용     iss=[]
+     mixed n=2 multi_house_2 app=true sus=false cr=- bar={"kind":"same_household_gift","confirmed":true,"date":"2010-06-01"} xr=[] +0.2 ltd=0 tax=683471638 loc=68347163 ref=539625327
+주택BG   iss=[]
+     single n=2 multi_house_2 app=undefined sus=false cr=- bar={"kind":"same_household_gift","confirmed":true,"date":"2010-06-01"} xr=[] +0.2 ltd=0 tax=334510000 loc=33451000 ref=244885000
+겸용BG   iss=[]
+     mixed n=2 multi_house_2 app=true sus=false cr=- bar={"kind":"same_household_gift","confirmed":true,"date":"2010-06-01"} xr=[] +0.2 ltd=0 tax=240673116 loc=24067311 ref=187868362
+겸용+토지  iss=[]
+     agg tax=683471638 loc=68347163 :: mu-house-land[g528811474 l0 r0.62 +0.2 - sus-] mu-house-bld[g432663935 l0 r0.6 +0.2 - sus-] mu-comm-land[g415499255 l124649776 r0.38 +undefined - sus-] mu-comm-bld[g123025336 l36907600 r0.24 +undefined - sus-] asset-1798169669443-2[g0 l0 r0.06 +undefined - sus-]
+토지+겸용  iss=[]
+     agg tax=683471638 loc=68347163 :: primary[g0 l0 r0.06 +undefined - sus-] mu-house-land[g528811474 l0 r0.62 +0.2 - sus-] mu-house-bld[g432663935 l0 r0.6 +0.2 - sus-] mu-comm-land[g415499255 l124649776 r0.38 +undefined - sus-] mu-comm-bld[g123025336 l36907600 r0.24 +undefined - sus-]
+주택+토지  iss=[]
+     agg tax=907435000 loc=90743500 :: primary[g1500000000 l0 r0.65 +0.2 - sus-] asset-1798169669508-2[g0 l0 r0.06 +undefined - sus-]
+겸용지분   iss=[]
+     agg tax=683471638 loc=68347163 :: mu-house-land[g317286884 l0 r0.6 +0.2 - sus-] mu-house-bld[g259598361 l0 r0.58 +0.2 - sus-] mu-comm-land[g249299554 l74789866 r0.38 +undefined - sus-] mu-comm-bld[g73815201 l22144560 r0.24 +undefined - sus-] mu-house-land[g211524589 l0 r0.58 +0.2 - sus-] mu-house-bld[g173065574 l0 r0.58 +0.2 - sus-] mu-comm-land[g166199703 l49859910 r0.35 +undefined - sus-] mu-comm-bld[g49210134 l14763040 r0.15 +undefined - sus-]
+
+== 위기 증여 미답 · 양도 2026-06-10
+주택     iss=["0:giftDonorHouseholdAtGift:자산: 증여받을 당시 증여자와 같은 세대였는지 선택하세요. 알 수 없으면 「모름」을 선택하세요. (위기 취득 특례 — 집행기준 104-0-10)"]
+     single n=2 undefined app=undefined sus=false cr=true bar=- xr=[] +undefined ltd=0 tax=607935000 loc=60793500
+겸용     iss=["0:giftDonorHouseholdAtGift:자산: 증여받을 당시 증여자와 같은 세대였는지 선택하세요. 알 수 없으면 「모름」을 선택하세요. (위기 취득 특례 — 집행기준 104-0-10)"]
+     mixed n=2 multi_house_2 app=false sus=false cr=true bar=- xr=[] +undefined ltd=0 tax=535234180 loc=53523418
+주택BG   iss=["0:giftDonorHouseholdAtGift:자산: 증여받을 당시 증여자와 같은 세대였는지 선택하세요. 알 수 없으면 「모름」을 선택하세요. (위기 취득 특례 — 집행기준 104-0-10)"]
+     single n=2 undefined app=undefined sus=false cr=true bar=- xr=[] +undefined ltd=0 tax=215010000 loc=21501000
+겸용BG   iss=["0:giftDonorHouseholdAtGift:자산: 증여받을 당시 증여자와 같은 세대였는지 선택하세요. 알 수 없으면 「모름」을 선택하세요. (위기 취득 특례 — 집행기준 104-0-10)"]
+     mixed n=2 multi_house_2 app=false sus=false cr=true bar=- xr=[] +undefined ltd=0 tax=187868362 loc=18786836
+겸용+토지  iss=["0:giftDonorHouseholdAtGift:자산 1: 증여받을 당시 증여자와 같은 세대였는지 선택하세요. 알 수 없으면 「모름」을 선택하세요. (위기 취득 특례 — 집행기준 104-0-10)"]
+     agg tax=535234180 loc=53523418 :: mu-house-land[g528811474 l0 r0.42 +undefined - sus-] mu-house-bld[g432663935 l0 r0.4 +undefined - sus-] mu-comm-land[g415499255 l124649776 r0.38 +undefined - sus-] mu-comm-bld[g123025336 l36907600 r0.24 +undefined - sus-] asset-1798169669554-2[g0 l0 r0.06 +undefined - sus-]
+토지+겸용  iss=[]
+     agg tax=535234180 loc=53523418 :: primary[g0 l0 r0.06 +undefined - sus-] mu-house-land[g528811474 l0 r0.42 +undefined - sus-] mu-house-bld[g432663935 l0 r0.4 +undefined - sus-] mu-comm-land[g415499255 l124649776 r0.38 +undefined - sus-] mu-comm-bld[g123025336 l36907600 r0.24 +undefined - sus-]
+주택+토지  iss=["0:giftDonorHouseholdAtGift:자산 1: 증여받을 당시 증여자와 같은 세대였는지 선택하세요. 알 수 없으면 「모름」을 선택하세요. (위기 취득 특례 — 집행기준 104-0-10)"]
+     agg tax=607935000 loc=60793500 :: primary[g1500000000 l0 r0.45 +undefined - sus-] asset-1798169669588-2[g0 l0 r0.06 +undefined - sus-]
+겸용지분   iss=["0:giftDonorHouseholdAtGift:자산 1: 증여받을 당시 증여자와 같은 세대였는지 선택하세요. 알 수 없으면 「모름」을 선택하세요. (위기 취득 특례 — 집행기준 104-0-10)"]
+     agg tax=535234180 loc=53523418 :: mu-house-land[g317286884 l0 r0.4 +undefined - sus-] mu-house-bld[g259598361 l0 r0.38 +undefined - sus-] mu-comm-land[g249299554 l74789866 r0.38 +undefined - sus-] mu-comm-bld[g73815201 l22144560 r0.24 +undefined - sus-] mu-house-land[g211524589 l0 r0.38 +undefined - sus-] mu-house-bld[g173065574 l0 r0.38 +undefined - sus-] mu-comm-land[g166199703 l49859910 r0.35 +undefined - sus-] mu-comm-bld[g49210134 l14763040 r0.15 +undefined - sus-]

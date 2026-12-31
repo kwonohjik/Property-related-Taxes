@@ -163,3 +163,22 @@ describe("별건 ⑥ — §155⑳ 거주요건 동일세대 거주 통산", () =
     expect(judgeRentalHousingEligibility(b(inherited))?.passed).toBe(true);
   });
 });
+
+/** 계산 단계 제목은 통산한 거주의 종류를 따른다 — 헐린 주택 거주(§154⑧1호)는 동일세대 거주가 아니다. */
+describe("§155⑳ 거주기간 통산 — 계산 단계 제목", () => {
+  const member = {
+    selfRebuiltHouse: { previousAcquisitionDate: new Date("2012-05-01"), originalMember: true, previousResidenceMonths: 18 },
+  };
+  const titlesOf = (over: Partial<TransferTaxInput>) =>
+    calculateTransferTax(input({ transferPrice: 1_500_000_000, ...over }), rates)
+      .steps.filter((s) => s.label.startsWith("거주주택 거주기간"))
+      .map((s) => s.label);
+
+  it.each([
+    ["헐린 주택만", { acquisitionCause: "purchase", ...member }, "거주주택 거주기간 — 헐린 주택 거주 통산"],
+    ["동일세대만", { giftHouseholdBasis: gift() }, "거주주택 거주기간 — 동일세대 거주 통산"],
+    ["둘 다", { ...inherited, ...member }, "거주주택 거주기간 — 헐린 주택·동일세대 거주 통산"],
+  ] as [string, Partial<TransferTaxInput>, string][])("%s", (_label, over, title) => {
+    expect(titlesOf(over)).toEqual([title]);
+  });
+});

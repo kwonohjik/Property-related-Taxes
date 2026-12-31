@@ -1,0 +1,16 @@
+import { it } from "vitest";
+import { calcInheritanceGiftLatePayment } from "@/lib/tax-engine/inheritance-gift-penalty";
+import { calcInstallmentSchedule } from "@/lib/tax-engine/credits/installment-schedule";
+const W = (n: number) => (n ?? 0).toLocaleString("en-US");
+const D = (s: string) => new Date(s);
+it("clean: 토요일 기한·이자율 구간·2022 가업 50% 이상", () => {
+  for (const [dl, paid] of [["2019-11-30", "2019-12-10"], ["2021-07-31", "2021-08-05"], ["2019-01-31", "2019-03-31"], ["2022-01-31", "2022-03-01"], ["2026-06-30", "2026-07-10"]]) {
+    const r = calcInheritanceGiftLatePayment({ filingStatus: "on_time", unpaidTax: 300_000_000, paymentDeadline: dl, actualPaymentDate: paid } as never);
+    console.log("C", dl, "→", paid, "일수", r.elapsedDays, W(r.penalty), JSON.stringify(r.breakdown.map((b) => [b.effectiveFrom, b.days, b.dailyRate])));
+  }
+  for (const mode of ["straight20", "grace10"] as const) {
+    const a = calcInstallmentSchedule({ finalTax: 9e9, eventDate: D("2022-09-15"), filingDeadline: D("2023-03-31"), requestedYears: 10, today: D("2026-12-25"), familyBusiness: { familyBusinessValue: 30e9, familyBusinessDeduction: 10e9, grossEstateValue: 40e9, mode } });
+    const fb = a.rows.filter((r) => r.segment === "family_business"), pr = fb.filter((r) => r.principal > 0);
+    console.log("C 2022-09-15 가업 75%", mode, "원금회차", pr.length, "첫 원금", pr[0].dueDate.toISOString().slice(0, 10), "마지막", fb.at(-1)!.dueDate.toISOString().slice(0, 10), "notes", a.notes.length);
+  }
+});

@@ -1,0 +1,28 @@
+import { describe, it, vi } from "vitest";
+import { NextRequest } from "next/server";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { POST as GIFT } from "@/app/api/calc/gift/route";
+import { filterInheritancePriorGiftCandidates, candidateToPriorGifts } from "@/lib/calc/prior-gift-lookup";
+
+describe("§13③ 합산배제 이력", () => {
+  it("lookup", async () => {
+    for (const items of [
+      [{ id: "X", category: "cash", name: "전환이익", marketValue: 4e8, isAggregationExcludedGift: true }],
+      [{ id: "X", category: "cash", name: "전환이익", marketValue: 4e8, isAggregationExcludedGift: true }, { id: "Y", category: "cash", name: "현금", marketValue: 1e8 }],
+    ]) {
+      const input = { giftDate: "2022-03-03", donorRelation: "lineal_ascendant_adult", donor: "father", giftItems: items, priorGiftsWithin10Years: [], isGenerationSkip: false, isMinorDonee: false, deductionInput: { donorRelation: "lineal_ascendant_adult" }, creditInput: { isFiledOnTime: true } };
+      const res = await GIFT(new NextRequest("http://localhost/api/calc/gift", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) }));
+      const j = await res.json();
+      if (res.status !== 200) { console.log("gift HTTP", res.status, JSON.stringify(j).slice(0, 600)); continue; }
+      const r = j.result;
+      console.log("증여세: gross", r.grossGiftValue, "net", r.netCurrentGiftValue, "⑤", r.taxBase, "⑦", r.computedTax, "aggExcl", JSON.stringify(r.aggregationExcludedDetail)?.slice(0, 200));
+      const rec = { id: "h1", taxType: "gift", title: "증여", clientId: null, createdAt: "2025-01-01T00:00:00Z", inputData: { ...input, priorGifts: [] }, resultData: r };
+      const { candidates, warnings } = filterInheritancePriorGiftCandidates([rec] as never, "2025-09-10", [], "male");
+      console.log(" 후보", candidates.length, JSON.stringify(warnings), "옮기는 가액", candidates[0]?.aggregationValue, candidates[0] ? JSON.stringify(candidateToPriorGifts(candidates[0], { forInheritance: true }).map((x) => [x.giftAmount, x.giftTaxPaid])) : "");
+    }
+  });
+});

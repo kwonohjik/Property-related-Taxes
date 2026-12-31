@@ -1,0 +1,27 @@
+import { NextRequest } from "next/server";
+import { POST } from "@/app/api/calc/inheritance/route";
+import { buildFilingForm9Data } from "@/lib/calc/filing-form-9-data";
+import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
+
+export const SP = { id: "sp", relation: "spouse", name: "배우자", birthDate: "1952-04-01" };
+export const K1 = { id: "k1", relation: "child", name: "장남", birthDate: "1978-07-01" };
+export const K2 = { id: "k2", relation: "child", name: "차녀", birthDate: "1981-02-01" };
+
+export async function run(label: string, over: Record<string, unknown>, heirs: unknown[] = [SP, K1, K2]) {
+  const body: Record<string, unknown> = {
+    decedentType: "resident", deathDate: "2025-09-10",
+    estateItems: [{ id: "a1", category: "cash", name: "예금", marketValue: 3e9 }],
+    funeralExpense: 0, funeralIncludesBongan: false, debts: 0,
+    preGiftsWithin10Years: [], heirs, deductionInput: { heirs },
+    creditInput: { isFiledOnTime: true, priorGifts: (over.preGiftsWithin10Years as unknown[]) ?? [] }, ...over,
+  };
+  let v8: unknown;
+  try { v8 = validateInheritanceTaxInput(body as never); } catch (e) { v8 = "throw " + String(e); }
+  const res = await POST(new NextRequest("http://localhost/api/calc/inheritance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
+  const json = await res.json();
+  if (res.status !== 200) { console.log(`[${label}] ⑧`, JSON.stringify(v8), "HTTP", res.status, JSON.stringify(json).slice(0, 600)); return null; }
+  const r = json.result;
+  const d = buildFilingForm9Data(r, heirs as never, body.deathDate as string);
+  console.log(`[${label}] ⑧`, JSON.stringify(v8), "| gross", r.grossEstateValue, "exempt", r.exemptAmount, "§14", r.deductedBeforeAggregation, "gift", r.priorGiftAggregated, "excess", r.debtExcessDisregarded, "⑱", r.taxableEstateValue, "공제", r.totalDeduction, "㉑", r.taxBase, "㉓", r.computedTax, "final", r.finalTax, "warn", JSON.stringify(r.warnings));
+  return { r, d, body };
+}

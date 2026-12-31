@@ -120,7 +120,7 @@ test.describe("일괄양도 안분 — 건물(토지 제외) 안분 키 = 토지
     expect(body.standardPriceAtTransferForApportion ?? body.standardPriceAtTransfer).toBe(340_000_000);
   });
 
-  test("BA-4 이월과세 증여자 신축 건물 — 판매 블록에서 토지 조회 + 건물분 → 합계 340,000,000 · 본문 안분 키 340,000,000 (V-10 · 수정 전: 두 칸 없음 · 종전 위젯 조회가 총액에 토지분 300,000,000)", async ({ page }) => {
+  test("BA-4 이월과세 증여자 신축 건물 — ③ 증여자 신축 카드 (나)에서 토지 조회 + 건물분 → 판매 블록 합계 340,000,000 · 본문 안분 키 340,000,000 (V-10 · 수정 전: 두 칸 없음 · 종전 위젯 조회가 총액에 토지분 300,000,000)", async ({ page }) => {
     test.setTimeout(150_000);
     await page.route("**/api/address/standard-price**", (r) => {
       const y = String(new URL(r.request().url()).searchParams.get("year") ?? "");
@@ -132,16 +132,21 @@ test.describe("일괄양도 안분 — 건물(토지 제외) 안분 키 = 토지
         ...CARRYOVER_DEFAULTS, giftRegistryDate: "2024-05-01", donorAcquisitionDate: "2022-01-10", useEstimatedAcquisition: true, estimationMode: "general",
         donorStandardPriceAtAcquisition: "200000000", donorStandardPriceAtTransfer: "340000000", giftDateValuation: "800000000", giftTaxAmount: "0",
         donorRelation: "lineal", donorSameHousehold: "no", donorBuilt: true, donorBuiltType: "new", donorBuiltDate: "2022-01-10",
+        // PR-2 Q-4 a — 증여자 취득 당시 토지분 + 건물분 = 2억(⑧이 요구)
+        donorBuiltLandPricePerSqm: "1700000", donorBuiltLandArea: "100", donorBuiltBuildingStdAtAcq: "30000000",
       },
     }));
     await expandAssetSection(page, 2);
     await expandAssetSection(page, 3);
     await expect(page.locator('[data-asset-card-index="0"]').getByTestId("donor-built-toggle")).toHaveCount(1);
-    const persqm = page.getByTestId("sale-land-std-transfer-persqm");
+    // PR-2: 두 칸은 ③ 증여자 신축 카드 (나)에 있고 판매 블록은 읽기 전용 합계 + 안내뿐이다(종전: 판매 블록의 두 칸)
+    await expect(page.getByTestId("sale-std-parts-donor-built")).toHaveCount(1);
+    await expect(page.getByTestId("sale-land-std-transfer-persqm")).toHaveCount(0);
+    const persqm = page.getByTestId("donor-built-housing").getByTestId("split-land-std-transfer-persqm");
     await expect(persqm).toBeVisible();
     await persqm.locator("xpath=ancestor::div[.//button[contains(., '공시지가 조회')]][1]").getByRole("button", { name: "공시지가 조회" }).click();
     await expect(persqm).toHaveValue("3,000,000");
-    await page.getByTestId("split-building-std-transfer").fill("40000000");
+    await page.getByTestId("donor-built-housing").getByTestId("split-building-std-transfer").fill("40000000");
     await expect(page.getByTestId("sale-std-total-transfer-value")).toHaveText("340,000,000원");
     await expect.poll(() => storedTransfer(page)).toBe("340000000");
     await page.getByRole("button", { name: "가산세", exact: true }).first().click();

@@ -13,6 +13,8 @@
 
 import { useState, Fragment } from "react";
 import { Calculator } from "lucide-react";
+import { isAmountCapped, periodCreditName } from "@/components/calc/results/comprehensive-result/OneHouseCredit2027";
+import { DeductionRatio, hasDeductionRatio, notSubjectReason } from "@/components/calc/results/comprehensive-result/HousingDeduction2027";
 import type { ComprehensiveTaxResult } from "@/lib/tax-engine/types/comprehensive.types";
 import type { PropertyEntry } from "@/lib/stores/comprehensive-wizard-store";
 import { getHousingStandardRateBracket } from "@/lib/tax-engine/property-tax";
@@ -64,7 +66,7 @@ export function HousingPayableTaxCalcCard({
 
           {!result.isSubjectToHousingTax ? (
             <p className="rounded-md bg-emerald-100/60 border border-emerald-200 px-3 py-2 text-emerald-900 dark:bg-emerald-900/20 dark:text-emerald-100">
-              종합부동산세 과세표준이 기본공제 이하 — 주택분 종합부동산세 납세의무가 없습니다.
+              {result.housingDeduction2027 ? `${notSubjectReason(result)}.` : "종합부동산세 과세표준이 기본공제 이하 — 주택분 종합부동산세 납세의무가 없습니다."}
             </p>
           ) : (
             <div className="space-y-1">
@@ -156,6 +158,11 @@ function Step1({
             })
             .join(" + ")}{" "}
           = {eok(result.effectiveIncludedAssessedValue)}
+        </Bullet>
+      )}
+      {hasDeductionRatio(result.housingDeduction2027) && (
+        <Bullet testId="payable-step1-deduction">
+          기본공제 : <DeductionRatio detail={result.housingDeduction2027} /> = {won(result.basicDeduction)}
         </Bullet>
       )}
       <Bullet>
@@ -473,19 +480,24 @@ function Step3({
       <StepLine
         badge="3"
         label="세액공제액"
-        formula={`[(① − ②) × ${pct(d.combinedRate)}(장기보유 ${pct(d.longTermRate)} + 고령자 ${pct(d.seniorRate)})${d.isMaxCapApplied ? " · 80% 상한" : ""}]`}
+        formula={`[(① − ②) × ${pct(d.combinedRate)}(${periodCreditName(d.period)} ${pct(d.longTermRate)} + 고령자 ${pct(d.seniorRate)})${d.isMaxCapApplied ? " · 80% 상한" : ""}${isAmountCapped(d) ? ` · 한도 ${eok(d.amountCap ?? 0)}` : ""}]`}
         amount={d.deductionAmount}
         strong
         testId="payable-step3"
       />
       <Bullet>
-        {won(d.deductionAmount)}[= ({won(result.calculatedTax)} − {won(result.propertyTaxCredit.creditAmount)})
+        {won(d.amountBeforeCap ?? d.deductionAmount)}[= ({won(result.calculatedTax)} − {won(result.propertyTaxCredit.creditAmount)})
         × {pct(d.combinedRate)}]
       </Bullet>
       {ap && (
         <Bullet>
-          1세대1주택자 안분 (§9⑦⑨) :{" "}
+          1세대1주택자 안분 ({d.period ? "§9⑦⑪" : "§9⑦⑨"}) :{" "}
           <Frac top={won(ap.mainHouseAssessedValue)} bottom={won(ap.totalAssessedValue)} />
+        </Bullet>
+      )}
+      {isAmountCapped(d) && (
+        <Bullet testId="payable-step3-amount-cap">
+          공제액 한도 (§9⑤ 단서) : {won(d.amountBeforeCap ?? 0)} → {won(d.deductionAmount)}
         </Bullet>
       )}
     </div>
@@ -675,6 +687,7 @@ function MultiFamilyBreakdownRow({
 // 트랙 B(주택 세부담상한 산식 펼침)는 ②ⓐ 메인 주택별 행에 inline 통합됨 — 별도 컴포넌트 폐지
 
 function Step6({ result, yr }: { result: ComprehensiveTaxResult; yr: string }) {
+  const joint = result.jointComparison;
   const excess = result.taxCap
     ? Math.max(0, (result.currentYearTotalEquivalent ?? 0) - result.taxCap.capAmount)
     : 0;
@@ -683,14 +696,20 @@ function Step6({ result, yr }: { result: ComprehensiveTaxResult; yr: string }) {
       <StepLine
         badge="6"
         label={`해당연도('${yr.slice(2)}년) 종합부동산세 납부할세액`}
-        formula="(④ − ⑤)"
+        formula={joint ? "(④ − ⑤와 부부 각각 합계 중 적은 금액 — §10의2②)" : "(④ − ⑤)"}
         amount={result.determinedHousingTax}
         strong
         testId="payable-step6"
       />
       <Bullet>
-        {won(result.determinedHousingTax)}(= {won(result.taxBeforeCap)} − {won(excess)})
+        {joint ? "특례 세액 " : ""}
+        {won(joint?.specialTax ?? result.determinedHousingTax)}(= {won(result.taxBeforeCap)} − {won(excess)})
       </Bullet>
+      {joint && (
+        <Bullet testId="payable-step6-joint">
+          부부 각각 계산한 합계 {won(joint.separateTax)}(= 신청인 {won(joint.applicantTax)} + 배우자 {won(joint.spouseTax)})
+        </Bullet>
+      )}
     </div>
   );
 }

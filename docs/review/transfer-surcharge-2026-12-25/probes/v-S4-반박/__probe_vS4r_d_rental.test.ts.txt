@@ -1,0 +1,40 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => { const a = await o<typeof import("@/lib/db/tax-rates")>(); return { ...a, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => a.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<object>()), checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { writeFileSync } from "node:fs";
+import { form, run, sb, mb, gen, rental, log, menuForm, menu, OUT, G, type J } from "./__probe_vS4r_lib4";
+writeFileSync(OUT, "");
+const TOP: J = { contractTotalPrice: "1800000000" };
+const AS: J = { acquisitionDate: "2007-06-01", fixedAcquisitionPrice: "600000000", actualSalePrice: "1800000000", standardPriceAtTransfer: "1100000000" };
+const go = async (label: string, td: string, hs: J[], m = false) => { log(`${label} @${td} :: ` + sb(await run(form(td, hs, TOP, AS)), 110)); if (m) log("    " + mb(await menu(menuForm(td, hs, TOP, AS)), 110)); };
+const apt = (t: string, s: string, o: J = {}) => [rental("r1", t, s, { acquisitionDate: "2016-05-02", isApartment: true, rentalStartOfficialPrice: "450000000", officialPrice: "700000000", ...o })];
+it("G4-02 마목 2)·3) · 바목 단서 · 라목 6) — 양도일", async () => {
+  log("== G4-02 A: 마목 아파트 신청 2020-07-15");
+  for (const td of ["2020-08-05", "2020-10-06", "2020-10-07"]) await go("A 아파트 7-15", td, apt("E", "2020-07-15"), td === "2020-10-06");
+  await go("A 대조 신청 7-10", "2020-10-06", apt("E", "2020-07-10"));
+  await go("A 대조 비아파트 7-15", "2020-10-06", apt("E", "2020-07-15", { isApartment: false }));
+  log("== G4-02 B: 단기→장기 변경 결격");
+  for (const td of ["2020-09-20", "2020-10-07"]) {
+    await go("B 마 변경 결격 on(비아파트)", td, apt("E", "2018-02-10", { isApartment: false, isExcludedShortToLongChange: true }));
+    await go("B 마 변경 결격 off(비아파트)", td, apt("E", "2018-02-10", { isApartment: false }));
+    await go("B 바 변경 결격 on", td, apt("F", "2018-02-10", { isApartment: false, hasMinimum2Units: true, rentalLandArea: "90", rentalTotalFloorArea: "70", isExcludedShortToLongChange: true }));
+    await go("B 바 변경 결격 off", td, apt("F", "2018-02-10", { isApartment: false, hasMinimum2Units: true, rentalLandArea: "90", rentalTotalFloorArea: "70" }));
+  }
+  log("== G4-05: 다른 임대주택 자동말소 뒤 일반주택 양도");
+  for (const td of ["2020-08-17", "2020-08-18", "2020-09-15", "2020-10-06", "2020-10-07"]) {
+    await go("가목 단기 2016-03-02 등록 · 2020-03-02 의무기간 종료(자동말소)", td, apt("A", "2016-03-02", { isApartment: false, rentalCancelledDate: "2020-03-02", rentalCancellationReason: "auto" }), td === "2020-09-15");
+    await go("가목 말소 없음(대조)", td, apt("A", "2016-03-02", { isApartment: false }));
+  }
+});
+it("G4-02 §155⑳ 갈래", async () => {
+  log("== G4-02 ⑳: 거주주택 양도 · 임대 카드 마목 아파트 신청 2020-07-15");
+  const { makeDefaultRentalUnit } = await import("@/lib/stores/calc-wizard-asset-factory");
+  const unit = (d: string, o: J = {}): J => ({ ...makeDefaultRentalUnit(), unitId: "u0", regionCode: G, businessRegistrationDate: d, rentalRegistrationDate: d, rentalRegisteredDate: d, standardPriceAtRentalStart: "450000000", rentalInputMode: "direct", rentalMonths: "2", requirementsConfirmed: true, ...o });
+  const card = (td: string, u: J): J => ({ ...AS, residencePeriodMonthsAsset: "72", acquisitionDate: "2009-03-02", rentalHousingException: { ...form(td, []).assets[0].rentalHousingException, applyException: true, scenario: "A", priorRentalExemptionHistory: "none", rentalUnits: [u] } });
+  for (const [n, u] of [["아파트 7-15", unit("2020-07-15", { isApartment: true })], ["아파트 7-10", unit("2020-07-10", { isApartment: true })], ["비아파트 7-15", unit("2020-07-15")], ["비아파트 변경결격", unit("2018-02-10", { isExcludedShortToLongChange: true, rentalMonths: "30" })]] as [string, J][])
+    for (const td of ["2020-09-20", "2020-10-07"]) {
+      const o = await run(form(td, [], { ...TOP, householdHousingCount: "1", householdNoOtherHousesConfirmed: true }, card(td, u)));
+      const d = o.r.rentalHousingExceptionDetail ?? {};
+      log(`⑳ ${n} @${td} :: st${o.status} 비과세${o.r.isExempt}/${o.r.isPartialExempt} 산출${o.r.calculatedTax} ⑧[${o.iss.join("|").slice(0, 200)}] ${o.err ?? ""} detail=${JSON.stringify(d).slice(0, 500)}`);
+    }
+});

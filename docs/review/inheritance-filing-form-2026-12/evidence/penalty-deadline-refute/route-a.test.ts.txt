@@ -1,0 +1,115 @@
+/** 반박 probe — penalty-deadline. 시료: 거주자·현금 30억·배우자+자녀2. ④ 실제 함수로 filingPenalty를 만든다. */
+import { describe, it, vi, afterEach } from "vitest";
+import { NextRequest } from "next/server";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { POST } from "@/app/api/calc/inheritance/route";
+import { buildFilingForm9Data } from "@/lib/calc/filing-form-9-data";
+import { buildFilingPenaltyInput, type FilingPenaltyFormFields } from "@/lib/calc/inheritance-gift-filing-penalty-input";
+import { getInheritanceFilingDueDates, displayDueDate } from "@/lib/calc/inheritance-gift-filing-deadline";
+import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
+
+vi.setConfig({ testTimeout: 120000 });
+const heirs = [
+  { id: "s", relation: "spouse", name: "배", birthDate: "1955-05-05" },
+  { id: "c1", relation: "child", name: "자1", birthDate: "1982-02-02" },
+  { id: "c2", relation: "child", name: "자2", birthDate: "1985-03-03" },
+];
+const F0: FilingPenaltyFormFields = {
+  lateFilingDate: "", priorAssessmentNotified: false, isUnderReported: false, originalFiledTax: "", underReportExclusion: "",
+  penaltyReason: "normal", fraudulentPortion: "", corporateAdjustmentByFraud: false, applyLatePaymentPenalty: false,
+  unpaidTax: "", paymentDeadline: "", actualPaymentDate: "", paidOnTimeThenRevalued: false,
+};
+type St = "on_time" | "late" | "none";
+function mkBody(deathDate: string, st: St, f: Partial<FilingPenaltyFormFields>, over: Record<string, unknown> = {}, dt: "resident" | "non_resident" = "resident") {
+  const fp = buildFilingPenaltyInput(st, { ...F0, ...f }, getInheritanceFilingDueDates(deathDate, dt).filing || undefined);
+  const credit = (over.creditInput as object) ?? {};
+  return {
+    decedentType: dt, deathDate,
+    estateItems: [{ id: "e1", category: "cash", name: "현금", marketValue: 3e9 }],
+    preGiftsWithin10Years: [], heirs,
+    deductionInput: { heirs, ...(st === "none" ? { isUnfiled: true } : {}) },
+    ...over,
+    creditInput: { isFiledOnTime: st === "on_time", ...credit },
+    ...fp,
+  } as Record<string, unknown>;
+}
+async function run(tag: string, b: Record<string, unknown>) {
+  let v8: string | null = "(미실행)";
+  try { v8 = validateInheritanceTaxInput(b as never) as string | null; } catch (e) { v8 = "⑧ throw " + String(e).slice(0, 80); }
+  const res = await POST(new NextRequest("http://localhost/api/calc/inheritance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) }));
+  const json = await res.json();
+  if (res.status !== 200) { console.log(tag, "⑧", v8, "| STATUS", res.status, JSON.stringify(json).slice(0, 400)); return null; }
+  const r = json.result;
+  const d = buildFilingForm9Data(r, heirs as never, b.deathDate as string);
+  const v = d.values as Record<string, number>;
+  console.log(tag, "⑧", v8, "| ㉓", v["㉓"], "㉘", v["㉘"], "㉞", v["㉞"], "㊲", v["㊲"], "㊴", v["㊴"], "㊵", v["㊵"], "㊶", v["㊶"], "| 기한", d.filingDueDate,
+    "| fp", JSON.stringify({ b: r.filingPenaltyDetail?.penaltyBase, rate: r.filingPenaltyDetail?.penaltyRate, red: r.filingPenaltyDetail?.reductionRate, ex: r.filingPenaltyDetail?.exclusionApplied, ov: r.filingPenaltyDetail?.exclusionOverriddenByFraud }),
+    "| lp", JSON.stringify({ days: r.latePaymentPenaltyDetail?.elapsedDays, ex: r.latePaymentPenaltyDetail?.exclusionApplied }),
+    "| sent", JSON.stringify(b.filingPenalty));
+  return { r, v, d };
+}
+afterEach(() => { vi.useRealTimers(); });
+
+describe("refute penalty-deadline", () => {
+  it("01 납부지연 끝일", async () => {
+    const lp = (dl: string, pay: string) => ({ applyLatePaymentPenalty: true, unpaidTax: "500000000", paymentDeadline: dl, actualPaymentDate: pay });
+    await run("01a 2025-01-15사망 기한07-31 납부08-20", mkBody("2025-01-15", "on_time", lp("2025-07-31", "2025-08-20")));
+    await run("01b 납부08-01", mkBody("2025-01-15", "on_time", lp("2025-07-31", "2025-08-01")));
+    await run("01c 2026-01-15사망 기한2026-07-31 납부08-10(신법)", mkBody("2026-01-15", "on_time", lp("2026-07-31", "2026-08-10")));
+    await run("01d 2026-09-10사망 기한2027-03-31 납부04-10", mkBody("2026-09-10", "on_time", lp("2027-03-31", "2027-04-10")));
+    await run("01e 2025-11-10사망 기한2026-05-31(일)→06-01 납부06-30", mkBody("2025-11-10", "on_time", lp("2026-05-31", "2026-06-30")));
+  });
+  it("02 2027 기한후 1주일", async () => {
+    for (const fd of ["2027-01-04", "2027-01-07", "2027-01-08", "2027-02-01"]) await run(`02 2026-06-20사망 기한후 ${fd}`, mkBody("2026-06-20", "late", { lateFilingDate: fd }));
+    await run("02 대조 2026-05-20사망(기한11-30) 기한후 2026-12-04", mkBody("2026-05-20", "late", { lateFilingDate: "2026-12-04" }));
+  });
+  it("03 6호 잔류", async () => {
+    const lp = { applyLatePaymentPenalty: true, unpaidTax: "300000000", paymentDeadline: "2025-07-31", actualPaymentDate: "2025-09-15" };
+    await run("03 late+6호", mkBody("2025-01-15", "late", { ...lp, lateFilingDate: "2025-08-25", paidOnTimeThenRevalued: true }));
+    await run("03 late 6호없음", mkBody("2025-01-15", "late", { ...lp, lateFilingDate: "2025-08-25" }));
+    await run("03 none+6호", mkBody("2025-01-15", "none", { ...lp, paidOnTimeThenRevalued: true }));
+    await run("03 on_time+6호", mkBody("2025-01-15", "on_time", { ...lp, paidOnTimeThenRevalued: true }));
+    await run("03 on_time 6호없음", mkBody("2025-01-15", "on_time", { ...lp }));
+  });
+  it("05 다목 단서 시기", async () => {
+    const f = { isUnderReported: true, originalFiledTax: "100000000", underReportExclusion: "supplementary_valuation" as const, penaltyReason: "fraudulent" as const };
+    await run("05 2022-06-15", mkBody("2022-06-15", "on_time", f));
+    await run("05 2023-01-01", mkBody("2023-01-01", "on_time", f));
+    await run("05 2022-06-15 일반", mkBody("2022-06-15", "on_time", { ...f, penaltyReason: "normal" }));
+  });
+  it("06 시기 구분", async () => {
+    await run("06가 2015-06-30 역외", mkBody("2015-06-30", "none", { penaltyReason: "offshore_fraud" }));
+    await run("06가 2015-07-01 역외", mkBody("2015-07-01", "none", { penaltyReason: "offshore_fraud" }));
+    const st = { creditInput: { shortTermReinheritYears: 2, shortTermReinheritTaxPaid: 200_000_000, shortTermReinheritAssetValue: 800_000_000, shortTermReinheritPriorEstateValue: 2_000_000_000, shortTermReinheritPriorTaxEquivalent: 0 } };
+    await run("06나 2014-03-10 무신고 단기재상속", mkBody("2014-03-10", "none", {}, st));
+    await run("06나 2014-03-10 무신고 공제없음", mkBody("2014-03-10", "none", {}));
+    await run("06다 2005-05-10 부정", mkBody("2005-05-10", "none", { penaltyReason: "fraudulent" }));
+    await run("06다 2005-05-10 일반", mkBody("2005-05-10", "none", {}));
+  });
+  it("07·10 과소신고", async () => {
+    await run("07 2026-01-15 과소 당초1억", mkBody("2026-01-15", "on_time", { isUnderReported: true, originalFiledTax: "100000000" }));
+    await run("10 다목 선택", mkBody("2026-01-15", "on_time", { isUnderReported: true, originalFiledTax: "100000000", underReportExclusion: "supplementary_valuation" }));
+    await run("10 나목+부정", mkBody("2026-01-15", "on_time", { isUnderReported: true, originalFiledTax: "100000000", underReportExclusion: "deduction_error", penaltyReason: "fraudulent" }));
+  });
+  it("12 오늘 판정", async () => {
+    const f = { applyLatePaymentPenalty: true, unpaidTax: "400000000", paymentDeadline: "2026-09-30", actualPaymentDate: "" };
+    for (const t of ["2026-12-24T23:10:00Z", "2026-12-25T00:10:00Z", "2026-12-25T14:50:00Z", "2026-12-25T15:10:00Z"]) {
+      vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date(t));
+      await run(`12 now=${t}`, mkBody("2026-03-10", "on_time", f));
+      vi.useRealTimers();
+    }
+  });
+  it("13 2009 전 공휴일·04 9개월", async () => {
+    for (const dd of ["2007-08-08", "1998-08-31", "2003-07-17", "2008-03-13"]) { const due = getInheritanceFilingDueDates(dd, "resident"); console.log("13", dd, JSON.stringify(due), "| 표시:", displayDueDate(due.filing), "| 요일", new Date(due.filing).getUTCDay()); }
+    await run("13 2007-08-08 기한후 2008-02-11", mkBody("2007-08-08", "late", { lateFilingDate: "2008-02-11" }));
+    await run("13 대조 2008-03-13→09-13(토) 기한후 2008-09-16", mkBody("2008-03-13", "late", { lateFilingDate: "2008-09-16" }));
+    await run("13 대조 2008-03-13 기한후 2008-09-15(월)", mkBody("2008-03-13", "late", { lateFilingDate: "2008-09-15" }));
+    await run("04 거주자 2026-02-20 기한후 2026-10-20", mkBody("2026-02-20", "late", { lateFilingDate: "2026-10-20" }));
+    await run("04 거주자 2026-02-20 기한내", mkBody("2026-02-20", "on_time", {}));
+    await run("04 비거주자 2026-02-20 기한후 2026-10-20", mkBody("2026-02-20", "late", { lateFilingDate: "2026-10-20" }, {}, "non_resident"));
+  });
+});

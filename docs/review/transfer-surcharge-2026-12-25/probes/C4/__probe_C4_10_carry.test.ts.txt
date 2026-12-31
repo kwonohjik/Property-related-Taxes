@@ -1,0 +1,36 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => { const a = await o<typeof import("@/lib/db/tax-rates")>(); return { ...a, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => a.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<typeof import("@/lib/api/rate-limit")>()), checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { writeFileSync } from "node:fs";
+import { CARRYOVER_DEFAULTS } from "@/lib/stores/calc-wizard-asset-carryover";
+import { APT, LAND, SUCC, OUT, brief, form, run, type J } from "./__probe_C4_lib";
+const CO = (g: string, d: string, over: J = {}): J => ({ acquisitionCause: "carryover_gift", acquisitionDate: "", fixedAcquisitionPrice: "", carryover: { ...CARRYOVER_DEFAULTS, giftRegistryDate: g, donorAcquisitionDate: d, donorAcquisitionPrice: "400000000", giftDateValuation: "1000000000", giftTaxAmount: "0", donorRelation: "lineal", donorSameHousehold: "no", ...over } });
+const D = { giftDebtAssumed: true, giftAssumedDebt: "400000000" };
+const S: J = { ...SUCC, redevSettlementAmount: "0", acquisitionDate: "2018-03-01" };
+const V: [string, string, J, number?][] = [
+  ["이월 채무X 유예(증여2025)", "2026-03-01", CO("2025-01-02", "2005-01-01")],
+  ["이월 채무O 유예(증여2025)", "2026-03-01", CO("2025-01-02", "2005-01-01", D)],
+  ["이월 채무O 유예(증여2023)", "2026-03-01", CO("2023-01-02", "2005-01-01", D)],
+  ["이월 채무X 유예후", "2026-07-01", CO("2023-01-02", "2005-01-01")],
+  ["이월 채무O 유예후", "2026-07-01", CO("2023-01-02", "2005-01-01", D)],
+  ["이월 채무O 유예후 3주택", "2026-07-01", CO("2023-01-02", "2005-01-01", D), 2],
+  ["이월 채무O 2027 예", "2027-03-01", { ...CO("2023-01-02", "2005-01-01", D), surchargeReliefHouse: "yes" }],
+  ["이월 채무O 2027 모름", "2027-03-01", CO("2023-01-02", "2005-01-01", D)],
+  ["재개발APT 주택출자 이월 유예(증여2025)", "2026-03-01", { ...APT, ...CO("2025-01-02", "2005-01-01"), redevApprovalDate: "2025-06-01" }],
+  ["재개발APT 주택출자 이월 유예후", "2026-07-01", { ...APT, ...CO("2017-01-02", "2005-01-01") }],
+  ["승계 준공2024-03-03", "2026-03-01", { ...S, redevCompletionDate: "2024-03-03" }],
+  ["토지출자 준공2024-03-03", "2026-03-01", { ...LAND, redevCompletionDate: "2024-03-03" }],
+  ["토지출자+세대원건물 준공2024-03-03", "2026-03-01", { ...LAND, redevCompletionDate: "2024-03-03", redevHouseholdBuildingCarryover: "yes", redevHouseholdBuildingAcquisitionDate: "2005-03-01", redevHouseholdBuildingResidenceMonths: "0" }],
+  ["주택출자 준공2024-03-03", "2026-03-01", { ...APT, redevCompletionDate: "2024-03-03" }],
+  ["일반 취득2024-03-03", "2026-03-01", { acquisitionDate: "2024-03-03" }],
+];
+it("carry", async () => {
+  const out: string[] = [];
+  for (const [nm, td, a, n] of V) {
+    const o = await run(form(td, a, n ?? 1));
+    const agg = o.j?.data?.aggregated;
+    out.push(`## ${nm} ${td} mode=${o.j?.data?.mode}\n   ${brief(o, 170)}`);
+    if (agg) out.push("   " + JSON.stringify({ t: agg.calculatedTax, d: agg.determinedTax, w: agg.warnings?.map((w: string) => w.slice(0, 200)), n: agg.lawChangeNotices?.map((x: J) => x.id), rf: agg.surchargeReliefReference?.determinedTax, p: agg.properties?.map((p: J) => ({ id: p.propertyId, lb: p.propertyLabel, r: p.appliedRate, sr: p.surchargeRate, st: p.surchargeType, sus: p.isSurchargeSuspended, g: p.transferGain, l: p.longTermHoldingDeduction, rg: p.rateGroup, co: p.carryoverTaxationDetail?.isCarryoverApplied ?? p.carryoverTaxationDetail?.appliedScenario, hs: p.multiHouseSurchargeDetail?.holdingStart, ex: p.multiHouseSurchargeDetail?.exclusionReasons?.map((e: J) => e.type), w: p.warnings?.map((w: string) => w.slice(0, 160)) })) }).slice(0, 2600));
+  }
+  writeFileSync(`${OUT}/10.txt`, out.join("\n"));
+}, 60000);

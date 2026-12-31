@@ -30,10 +30,12 @@ interface RentalLifetimeLimitBlockProps {
    * 1주택 한정)와 생애 1회 이력은 ⑳ 본문 괄호의 축이라 싣지 않는다.
    */
   path154_10?: boolean;
+  /** 증여자와 같은 세대로 2019.2.12. 전부터 보유한 주택 — 제한 없이 판정한다는 안내를 단다(판정은 엔진 leaf `resolveRentalEraAcquisition`). */
+  householdHeldBefore2019?: boolean;
   onChange: (patch: Partial<Rh>) => void;
 }
 
-export function RentalLifetimeLimitBlock({ rh, assetId, path154_10 = false, onChange }: RentalLifetimeLimitBlockProps) {
+export function RentalLifetimeLimitBlock({ rh, assetId, path154_10 = false, householdHeldBefore2019 = false, onChange }: RentalLifetimeLimitBlockProps) {
   const transitionEffective = isAddendumTransitionEffective(
     rh.residenceTransitionUnderAddendum === true,
     rh.residenceTransitionBasis,
@@ -75,6 +77,12 @@ export function RentalLifetimeLimitBlock({ rh, assetId, path154_10 = false, onCh
             : "장기임대주택을 보유한 채 생애 한 차례만 거주주택을 최초로 양도하는 경우에만"}{" "}
           특례가 적용됩니다(소령 §155⑳ 괄호, 대통령령 제29523호 부칙 제7조①).
         </p>
+        {householdHeldBefore2019 && (
+          <p className="text-caption" data-testid="rental-lifetime-household-note">
+            이 주택은 증여자와 같은 세대로 2019.2.12 전부터 보유해 이 제한 없이 판정합니다(서면-2021-부동산-8004). 배우자에게 지분을 증여한
+            사안의 회신이라, 아래 답에 따라 결론이 달라질 수 있으면 결과에 「확인이 필요합니다」로 알립니다.
+          </p>
+        )}
       </ToneCard>
       <ToggleCard
         variant="card"

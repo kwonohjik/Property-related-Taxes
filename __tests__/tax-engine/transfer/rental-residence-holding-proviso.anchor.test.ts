@@ -156,8 +156,10 @@ describe("§155⑳ 거주주택 보유 2년 × §154① 단서 — 엔진", () =
   });
 
   it("RP-11 §154⑩ 단독 경로(B · 임대주택 0호)는 ⑳ leaf가 다루지 않는다 — 단서는 §154⑩ 판정 맥락이 따로 본다(V-R3 (a))", () => {
+    // 세대가 2019.2.12. 뒤에 보유를 시작한 증여 — 신규정(등록 이후 거주 2년) 대상이다
     const standalone = input({
       oneHouseExemptionProviso: UNAVOIDABLE,
+      giftHouseholdBasis: { ...gift(36), householdHoldingStartDate: D("2019-03-01") },
       rentalHousingException: {
         applyException: true,
         scenario: "B",
@@ -173,6 +175,8 @@ describe("§155⑳ 거주주택 보유 2년 × §154① 단서 — 엔진", () =
     expect(judgeRentalHousingEligibility(standalone)?.residenceFailReasons).toEqual([
       "거주주택 거주기간(등록일 이후) 2년 미충족 (현재: 1년 6개월, 소령 §155⑳1호 괄호 준용)",
     ]);
+    // 짝 — 같은 세대가 2019.2.12. 전(2018-01-01)부터 보유했으면 종전규정(§154① 원칙 · 비조정)이라 등록 이후 거주를 보지 않는다(서면-2021-부동산-8004)
+    expect(judgeRentalHousingEligibility({ ...standalone, giftHouseholdBasis: gift(36) })?.residenceFailReasons).toEqual([]);
   });
 
   it("RP-12 V-R1 — B(직전거주주택보유주택)는 보유를 풀어도 등록 이후 거주 2년(⑳1호 괄호 · 통산 없음)이 남는다", () => {

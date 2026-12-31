@@ -8,8 +8,10 @@
 import { z } from "zod";
 import { requiredCorporateReqKey } from "@/lib/tax-engine/comprehensive-corporate-class";
 import { rentalExclusionInfoSchema } from "./comprehensive-rental-info";
+import { RESIDENCE_STATUSES, jointRatioIssue, priorResidenceIssue, residenceInputIssue, residenceYearsIssue } from "@/lib/calc/comprehensive-residence";
 import { section8para4RequirementIssue } from "@/lib/tax-engine/comprehensive-s84-requirements";
 import { countsAsNormalHouse } from "@/lib/tax-engine/comprehensive-s84-requirements";
+import { SPECIAL_ACT_REGIONS, specialActCombinationIssue } from "@/lib/tax-engine/comprehensive-special-act-house";
 import { rateCountExclusionIssue } from "@/lib/tax-engine/comprehensive-rate-count-requirements";
 import { rateCountRequirementInputOf } from "@/lib/tax-engine/comprehensive-rate-count-requirements";
 
@@ -107,6 +109,8 @@ const section8para4TypeSchema = z.enum([
   "temporary_two_house",   // 2호 일시적 2주택
   "inherited_house",       // 3호 상속주택
   "regional_low_price",    // 4호 지방 저가주택
+  "population_decline_71_2", // 조특법 §71의2② 인구감소지역 주택
+  "unsold_98_9",             // 조특법 §98의9② 준공후미분양주택
 ]);
 
 /** 건물·부속토지 소유자 분리 시가표준액 안분 (사례6) — 당해·직전 공용 */
@@ -165,6 +169,13 @@ export const comprehensivePropertySchema = z
     /** §8④4호 수도권 소재 지방 저가주택 지역 (령 §4의2③2호 라목·칙 §4의6) — 검증 전용 (엔진 미전달) */
     regionalLowPriceMetroArea: z.enum(["yeoncheon_ganghwa_ongjin", "gapyeong"]).optional(),
 
+    /** 조특법 의제 2종(§71의2②·§98의9②) — 취득일은 엔진 전달, 나머지는 요건 검증 전용 */
+    specialActAcquisitionDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, { message: "YYYY-MM-DD 형식이어야 합니다." }).optional(),
+    specialActAcquisitionPrice: z.number().int().nonnegative().optional(),
+    specialActAcquisitionStdPrice: z.number().int().nonnegative().optional(),
+    specialActRegion: z.enum(SPECIAL_ACT_REGIONS).optional(),
+    specialActDeclared: z.boolean().optional(),
+
     /** 세율 적용 주택 수 제외 유형 (령 §4의3③3호 다목·바목) — 엔진 전달 */
     rateCountExclusionType: z
       .enum(["none", "unlicensed_land", "small_new_build", "unsold_after_completion", "population_decline", "population_interest"])
@@ -185,6 +196,9 @@ export const comprehensivePropertySchema = z
       .min(0, { message: "재산세 감면율은 0 이상이어야 합니다." })
       .max(1, { message: "재산세 감면율은 1(100%) 이하여야 합니다." })
       .optional(),
+
+    /** 과세기준일 현재 거주 여부 — 2027 귀속부터 개인·합산배제 미신청 주택은 필수(하단 superRefine) */
+    residenceStatus: z.enum(RESIDENCE_STATUSES).optional(),
 
     /** 공유지분율 (0~1). 미입력 시 1(단독 100%) 처리. 공시가격·재산세 안분. */
     ownershipRatio: z
@@ -385,6 +399,11 @@ export const comprehensiveTaxInputSchema = z.object({
    * 1세대1주택자로 보아 계산 (§10의2③) — isOneHouseOwner와 상호배타 (하단 refine).
    */
   isJointOwnershipSpecialCase: z.boolean().optional(),
+  /** 특례 신청인의 지분율 0~1 (§10의2② — 2027 귀속부터 특례 선택 시 필수: 하단 superRefine) */
+  jointApplicantRatio: z.number().min(0).max(1).optional(),
+
+  /** 부부 공동명의 1주택 각자 납부 (§8①2호, 2027 귀속부터) — 1세대1주택자·§10의2 특례와 상호배타 */
+  isSpouseJointSeparate: z.boolean().optional(),
 
   /**
    * 생년월일 (고령자 세액공제용, isOneHouseOwner=true 시 필요)
@@ -403,6 +422,9 @@ export const comprehensiveTaxInputSchema = z.object({
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, { message: "YYYY-MM-DD 형식이어야 합니다." })
     .optional(),
+
+  /** 해당 주택의 보유기간 중 거주한 만 연수 (§9⑧, 2027 귀속부터 — 1세대1주택자·부부 특례는 필수: 하단 superRefine) */
+  oneHouseResidenceYears: z.number().int().min(0).max(120).optional(),
 
   /**
    * 과세연도 (과세기준일 = 해당연도 6월 1일)
@@ -469,6 +491,10 @@ export const comprehensiveTaxInputSchema = z.object({
       priorSection8Para4Value: z.number().int().nonnegative().optional(),
       /** 직전 건물·부속토지 시가표준액 안분 (사례6) — 당해와 독립(시가표준액 연도 변동). */
       appurtenantSplit: appurtenantSplitSchema.optional(),
+      /** 직전연도 6월 1일 현재 거주 여부 — priorHouseValues 인덱스 정합 (2028 귀속부터 필수: 하단 superRefine) */
+      priorHouseResident: z.array(z.boolean()).optional(),
+      /** 직전연도 6월 1일까지 거주한 만 연수 (2028 귀속부터 · 직전연도 1세대1주택자 필수) */
+      residenceYears: z.number().int().min(0).max(120).optional(),
     })
     .optional(),
 
@@ -514,6 +540,12 @@ export const comprehensiveTaxInputSchema = z.object({
     message:
       "1세대1주택자와 부부 공동명의 특례(§10의2)는 동시에 선택할 수 없습니다. 부부 공동명의 1주택이면 특례만 선택하세요.",
     path: ["isJointOwnershipSpecialCase"],
+  },
+).refine(
+  (v) => !(v.isSpouseJointSeparate && (v.isOneHouseOwner || v.isJointOwnershipSpecialCase)),
+  {
+    message: "부부 공동명의 1주택 각자 납부는 1세대 1주택자·부부 공동명의 특례(§10의2)와 함께 선택할 수 없습니다.",
+    path: ["isSpouseJointSeparate"],
   },
 ).refine(
   // 1세대1주택자(§8①1호)·부부 공동명의 특례(§10의2)는 과세 일반주택 1채 전제 — ⑧
@@ -584,6 +616,58 @@ export const comprehensiveTaxInputSchema = z.object({
   //   다목·바목 세율 주택 수 제외(령 §4의3③3호)는 법인에도 적용 — `validateRateCountExclusions`와 같은 판정.
   const isIndividual = (v.taxpayerType ?? "individual") === "individual";
   const baseDate = v.targetDate ?? `${v.assessmentYear}-06-01`;
+  const residenceIssue = residenceInputIssue({
+    assessmentYear: v.assessmentYear,
+    isCorporate: (v.taxpayerType ?? "individual") !== "individual",
+    isSpouseJointSeparate: v.isSpouseJointSeparate ?? false,
+    properties: v.properties,
+  });
+  if (residenceIssue) {
+    ctx.addIssue({
+      code: "custom",
+      message: residenceIssue.message,
+      path: residenceIssue.index === null ? ["isSpouseJointSeparate"] : ["properties", residenceIssue.index, "residenceStatus"],
+    });
+  }
+  const ratioIssue = jointRatioIssue({
+    assessmentYear: v.assessmentYear,
+    isCorporate: !isIndividual,
+    isJointSpecial: v.isJointOwnershipSpecialCase ?? false,
+    ratio: v.jointApplicantRatio,
+  });
+  if (ratioIssue) ctx.addIssue({ code: "custom", message: ratioIssue, path: ["jointApplicantRatio"] });
+  const yearsIssue = residenceYearsIssue({
+    assessmentYear: v.assessmentYear,
+    isCorporate: !isIndividual,
+    isOneHouseSelected: v.isOneHouseOwner || (v.isJointOwnershipSpecialCase ?? false),
+    residenceYears: v.oneHouseResidenceYears,
+    acquisitionDate: v.acquisitionDate,
+    assessmentDate: baseDate,
+  });
+  if (yearsIssue) ctx.addIssue({ code: "custom", message: yearsIssue, path: ["oneHouseResidenceYears"] });
+  const priorIssue = priorResidenceIssue({
+    assessmentYear: v.assessmentYear,
+    isCorporate: !isIndividual,
+    usesPriorYearAuto: v.previousYearAuto !== undefined,
+    isPriorOneHouse: v.previousYearAuto?.isOneHouseOwner ?? false,
+    priorResident: v.properties.map((_, i) => v.previousYearAuto?.priorHouseResident?.[i]),
+    priorResidenceYears: v.previousYearAuto?.residenceYears,
+    residenceYears: v.oneHouseResidenceYears,
+    acquisitionDate: v.previousYearAuto?.acquisitionDate,
+  });
+  if (priorIssue) {
+    ctx.addIssue({
+      code: "custom",
+      message: priorIssue.message,
+      path: ["previousYearAuto", priorIssue.index === null ? "residenceYears" : "priorHouseResident"],
+    });
+  }
+  const combination = isIndividual
+    ? specialActCombinationIssue(v.properties.map((p) => ((p.exclusionType ?? "none") === "none" ? p.section8para4Type : undefined)))
+    : null;
+  if (combination) {
+    ctx.addIssue({ code: "custom", message: combination.message, path: ["properties", combination.index, "section8para4Type"] });
+  }
   v.properties.forEach((p, i) => {
     if ((p.exclusionType ?? "none") !== "none") return; // 화면 ⑤·⑧과 같이 — 합산배제 신청 주택에는 두 카드가 없다
     const issue = isIndividual ? section8para4RequirementIssue(p, v.assessmentYear, baseDate) : null;

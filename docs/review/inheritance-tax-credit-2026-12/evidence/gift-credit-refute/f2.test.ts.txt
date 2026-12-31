@@ -1,0 +1,17 @@
+import { it } from "vitest";
+import { route, W, K1, K2, gift } from "./rh";
+import { buildFilingForm9Data } from "@/lib/calc/filing-form-9-data";
+const lot = (id: string, h: string, v: number) => ({ id, category: "real_estate_land", name: id, appraisedValue: v, valuationMethod: "appraisal", heirAllocations: [{ heirId: h, amount: v }] });
+it("F2 딸·아들, 아들 토지 감정 3억, 딸 2021 증여 8억(과세표준 7.5억·증여세 1.65억), 감정수수료", async () => {
+  const g = [gift({ doneeId: "k1", giftAmount: 8e8, giftTaxPaid: 165_000_000, priorGiftTaxSource: "manual" })];
+  for (const fee of [0, 1, 3_000_000, 5_000_000]) {
+    const x = await route("F2 fee=" + fee, [K1, K2], [lot("l", "k2", 3e8)], g, fee ? { extra: { appraisalFee: { realEstateAppraisalFee: fee } } } : {});
+    if (x) { const f = buildFilingForm9Data(x.r, x.heirs as never, "2026-08-10").values as Record<string, unknown>; console.log("  form9", JSON.stringify(["㉕","㉙","㉜","㊲"].map((k) => [k, f[k]]))); }
+  }
+  // 무신고
+  await route("F2 무신고 fee=3백만", [K1, K2], [lot("l", "k2", 3e8)], g, { extra: { appraisalFee: { realEstateAppraisalFee: 3_000_000 } }, credit: { isFiledOnTime: false } });
+  // 처 포함(배우자공제 5억) — 딸이 토지 받음
+  await route("F2 처·딸 fee=3백만", [W, K1], [lot("l", "k1", 3e8)], g, { extra: { appraisalFee: { realEstateAppraisalFee: 3_000_000 } } });
+  // 실제 외국납부 입력이 있을 때
+  await route("F2 외국납부 입력", [K1, K2], [lot("l", "k2", 3e8)], g, { extra: { appraisalFee: { realEstateAppraisalFee: 3_000_000 } }, credit: { foreignTaxPaid: 10_000_000, foreignInheritanceTaxBase: 1e8 } });
+});

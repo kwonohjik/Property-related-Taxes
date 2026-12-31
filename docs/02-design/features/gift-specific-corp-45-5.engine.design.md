@@ -249,16 +249,15 @@ interface SpecificCorpMultiResult {
 >
 > **세액 경로 도달** — 한도는 결과뷰 표시로 끝나지 않는다. prefill이 `EstateItem.deemedGiftTaxCap`
 > (`limitAmount` = ㉯ + staleness 근거 `basis`)을 싣고, 증여세 본엔진(`gift-tax.ts` STEP 7.4 ·
-> `deemed-gift-tax-cap.ts`)이 산출세액(§56+§57)을 ㉯로 자른다. 적용 조건은 **그 신고의 과세가액이
-> 이 증여의제이익 하나이고 공제가 이관 당시와 같을 때**뿐이다 — 상한 대상은 「제1항에 따른 증여세액」
+> `deemed-gift-tax-cap.ts`)이 산출세액(§56)을 ㉯로 자르고, 할증(§57)은 자른 산출세액에 더한다. 적용 조건은
+> **이번 증여가 이 증여의제이익 하나일 때**뿐이다(앞 증여는 ㉮·㉠ 양쪽에 더한다 — 조심 2023광0599. 앞 증여 합산·세대생략 신고는 이 신고의 공제 규칙으로 ㉠를 다시 계산하고, 그 밖의 신고는 공제가 이관 당시와 같아야 한다) — 상한 대상은 「제1항에 따른 증여세액」
 > 인데 다른 재산이 섞이면 §45의5에 안분 규정이 없어서다. 적용하지 않으면 경고를 남긴다
 > (anchor [L-6]~[L-15]; 교재 사례2 두 화면 모두 산출 189,000,000 · 자진납부 183,330,000).
 
 > **§53 공제와 §57 할증은 수증자별이다.** 공제는 행 단위 `donorRelation`에서(미지정이면 입력 단의
 > 단일 `giftDeduction`으로 폴백 — 10년 기사용분이 있을 때 쓰는 경로), 할증은 행 단위
-> `isGenerationSkip`에서 온다. 할증은 ㉮·㉠ **양쪽**에 붙는다 — 영 §34의5⑨이 ㉠를 「직접 증여받은
-> 것으로 볼 때의 **증여세**」로 정의하므로 §57이 포함된다. ㉠에만 빠뜨리면 ㉯가 작아져 finalTax가
-> 할증 전 값으로 되돌아간다(anchor [D-7]).
+> `isGenerationSkip`에서 온다. 할증은 **한도 후 산출세액에 더한다**(사용자 결정 2026-12-26 — 별지 제10호의6서식
+> ㊱ 산출세액 ≤ ㊲ 한도 → ㊳ 세대생략가산액, 법규과-1220 「산출세액」). 종전에는 ㉮·㉠ 양쪽에 붙여 합계에 한도를 걸었다.
 > 표시층이 사유 없이 큰 값을 보이지 않도록 `giftDeductionApplied`·`generationSkipSurcharge`를 echo한다.
 ```
 taxBase(x)     = x < 500,000 ? 0 : x                // §55② 과세최저한 — 천원절사는 §55에 없다(종전 truncateToThousand 제거)
@@ -269,10 +268,11 @@ taxBase(x)     = x < 500,000 ? 0 : x                // §55② 과세최저한 �
 ㉡ corpTaxShare = safeMultiplyThenDivide(corpTaxApportioned, shares, totalShares)
 ㉯ limitAmount  = max(0, ㉠ − ㉡)
 finalTax       = min(㉮, ㉯)
-filingCredit   = applyRateFraction(finalTax, round(rate×100), 100)  // §69 — rate = resolveFilingCreditRate(거래일)
+surcharge      = finalTax × 30%·40%(세대생략일 때)   // §57 — 40%의 20억원 기준은 증여의제이익
+filingCredit   = applyRateFraction(finalTax + surcharge, round(rate×100), 100)  // §69 — rate = resolveFilingCreditRate(거래일)
                                                    //   연도별 단일 소스(10%→7%→5%→3%). 3% 하드코딩 금지.
                                                    //   결과뷰 라벨도 `filingCreditRate` echo를 쓴다(문자열 3% 금지).
-selfPayTax     = finalTax − filingCredit
+selfPayTax     = finalTax + surcharge − filingCredit
 ```
 - `calcInheritanceGiftTax`(`inheritance-gift-common.ts:100`) 직접 호출 → `gift-tax.ts` 순환 회피. 세율표 `DEFAULT_INHERITANCE_GIFT_BRACKETS`(common.ts:86), echo는 `findApplicableBracket`(common.ts:119).
 

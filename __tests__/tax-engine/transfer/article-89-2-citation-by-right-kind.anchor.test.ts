@@ -123,8 +123,9 @@ describe("S05-8 — 합가 의제의 권리 종류 표기", () => {
       propertyType: "housing", isOneHousehold: true, householdHousingCount: 1,
       transferPrice: 900_000_000, acquisitionPrice: 400_000_000,
       acquisitionDate: D("2015-06-01"), transferDate: D("2024-06-01"), residencePeriodMonths: 60,
+      // 권리는 혼인 전 취득이다 — 혼인 뒤 취득한 권리에는 ⑨를 적용하지 않는다(사전-2018-법령해석재산-0678)
       presaleRights: [right(type, "2021-06-01")] as never,
-      marriageMerge: { marriageDate: D("2020-03-01") }, isFirstTransferredInMerge: true,
+      marriageMerge: { marriageDate: D("2022-03-01") }, isFirstTransferredInMerge: true,
       rightThreeYearException: { kind: "none" } as never,
       mergedHouseholdFirstHouse: { kind: "house_only" } as never,
     });

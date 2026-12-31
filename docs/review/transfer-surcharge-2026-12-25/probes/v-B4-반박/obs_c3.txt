@@ -1,0 +1,6 @@
+가 토지2011-02-10 건물2015-04-01 초과O st200 국세374721322 주택{적용:true,유형:multi_house_2,세율배제:undefined} 초과분{차익:454764456,가산:0,사유:crisis_acquisition} terms[["housing",0.2,"surcharge"],["commercial_land+commercial_building+non_business_land",0,"progressive"]] 위기문구["위기","부칙 제14조"] ⑧0 
+나 토지2004-07-01 건물2010-10-10 초과O st200 국세346542836 주택{적용:false,유형:multi_house_2,세율배제:true} 초과분{차익:454764456,가산:0.1,사유:undefined} terms[] 위기문구[] ⑧0 
+가' 토지2011-02-10 건물2015-04-01 초과X st200 국세589322895 주택{적용:true,유형:multi_house_2,세율배제:undefined} 초과분{차익:undefined,가산:undefined,사유:undefined} terms[["housing",0.2,"surcharge"],["commercial_land+commercial_building",0,"progressive"]] 위기문구["부칙 제14조"] ⑧0 
+나' 토지2004-07-01 건물2010-10-10 초과X st200 국세432359299 주택{적용:false,유형:multi_house_2,세율배제:true} 초과분{차익:undefined,가산:undefined,사유:undefined} terms[] 위기문구[] ⑧0 
+대조 둘다 창밖(2004/2015) 초과O st200 국세378580930 주택{적용:true,유형:multi_house_2,세율배제:undefined} 초과분{차익:454764456,가산:0.1,사유:undefined} terms[["housing",0.2,"surcharge"],["non_business_land",0.1,"surcharge"],["commercial_land+commercial_building",0,"progressive"]] 위기문구["부칙 제14조"] ⑧0 
+대조 둘다 창안(2011/2010) 초과O st200 국세346542836 주택{적용:false,유형:multi_house_2,세율배제:true} 초과분{차익:454764456,가산:0,사유:crisis_acquisition} terms[] 위기문구["위기"] ⑧0 

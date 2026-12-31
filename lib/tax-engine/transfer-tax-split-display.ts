@@ -13,10 +13,13 @@
  *
  * 설계: docs/02-design/features/transfer-split-acq-result-display.engine.design.md §4
  */
+import { applyFairMarketRatio } from "./tax-utils";
 import { applyRateFraction } from "./tax-utils";
 import { lthdRemainderText } from "./lthd-same-piece";
 import { TRANSFER } from "./legal-codes";
+import { TRANSFER_REDUCTION_ARTICLE } from "./legal-codes/transfer";
 import { LTHD_TABLE2_RESIDENCE_MIN_YEARS } from "./data/lthd-table2-era";
+import type { ParcelPartLabel } from "./transfer-tax-parcel-rate-parts";
 import type { SplitGainResult, SplitPartResult } from "./types/transfer-split-gain.types";
 
 export type SplitPartKey = "land" | "building";
@@ -24,15 +27,28 @@ export type SplitAcqMode = NonNullable<SplitPartResult["acqMode"]>;
 
 const PART_LABEL: Record<SplitPartKey, string> = { land: "토지", building: "건물" };
 
+/**
+ * 본인 신고분이 아닌 파트 열의 머리글 표지 — 결과 화면·PDF가 같은 값을 쓴다. 「토지만 양도」에서 건물을 이번 계약으로 함께 양도하지 않았으면
+ * (「아니오」 · SR1225-140) 건물 소유자와 무관하게 「이번 양도 아님」이다(본인 건물일 수도 있다). 그 밖에는 「타인 소유」.
+ */
+export function splitNotOwnedHeaderNote(sd: Pick<SplitGainResult, "landOnlyBuildingNotSold">, key: SplitPartKey): string {
+  return key === "building" && sd.landOnlyBuildingNotSold === true ? " (이번 양도 아님)" : " (타인 소유)";
+}
+
 /** 다건 통산 표에서 차손을 준 파트의 이름(`LossOffsetRow.fromPart`) — 4뷰가 같은 어휘를 쓴다. */
 export const LOSS_OFFSET_PART_LABEL = { land: "토지", building: "건물", non_business_land: "배율 초과 토지" } as const;
+
+/** 주는 파트 — 토지·건물 파트 종류이거나, 다필지면 필지 이름(「필지 1」) 그대로다. */
+export type LossOffsetGiverPart = keyof typeof LOSS_OFFSET_PART_LABEL | ParcelPartLabel;
+export const lossOffsetPartName = (part: LossOffsetGiverPart): string =>
+  part in LOSS_OFFSET_PART_LABEL ? LOSS_OFFSET_PART_LABEL[part as keyof typeof LOSS_OFFSET_PART_LABEL] : part;
 
 /**
  * 다건 통산 표의 주는 쪽 — 토지·건물 분리 자산의 파트이면 「a 건물」(계획서 `transfer-split-part-loss-offset-p2.plan.md` Q-3).
  * 토지·건물은 §102② 통산에서 각각의 자산이다(조세심판원 국심2007중3718).
  */
-export function lossOffsetGiverText(label: string, part: keyof typeof LOSS_OFFSET_PART_LABEL | undefined): string {
-  return part ? `${label} ${LOSS_OFFSET_PART_LABEL[part]}` : label;
+export function lossOffsetGiverText(label: string, part: LossOffsetGiverPart | undefined): string {
+  return part ? `${label} ${lossOffsetPartName(part)}` : label;
 }
 
 /**
@@ -521,10 +537,17 @@ function appurtenantCandidates(p: SplitPartResult, ap: NonNullable<SplitPartResu
   );
 }
 
+/** 조특법 §98의2①1호 — 표2 보유기간별 공제율만 쓴 파트 */
+function unsold982Reason(p: SplitPartResult): string {
+  const { perYearPct, capPct } = p.unsold982Lthd!;
+  return `${TRANSFER_REDUCTION_ARTICLE.UNSOLD_98_2}①1호 — 표2 보유 ${p.holdingYears}년×${perYearPct}% = ${pct(p.longTermRate)}%, ${capPct}% 한도`;
+}
+
 function partReason(p: SplitPartResult, a: SplitLthdDisplayArgs): string {
   const years = p.holdingYears;
   if (years < 3) return `보유 ${years}년 — 3년 미만은 공제 없음`;
   const total = pct(p.longTermRate);
+  if (p.unsold982Lthd) return unsold982Reason(p);
   if (p.appurtenantLthd) return `${appurtenantCandidates(p, p.appurtenantLthd)} ${total}%`;
   if (a.singleAxis) return `표2 보유 ${years}년×8% = ${total}%, 80% 한도 — 2020.12.31. 이전 양도분`;
   if (a.isTable2) {
@@ -565,14 +588,51 @@ function guardOk(a: Pick<SplitLthdDisplayArgs, "sd" | "longTermHoldingDeduction"
 }
 
 /**
+ * 파트 하나의 장특 산식(「= 공제액」까지) — 조특법 §97의3·§97의4를 적용한 파트는 두 항(임대기간 분·그 밖) 또는 가산율로 푼다.
+ * 단건 step·다건 명세서 자산 행이 함께 쓴다(혼합율 하나로 적으면 산식이 공제액을 만들지 못한다).
+ */
+export function splitPartLthdExpr(p: Pick<SplitPartResult, "gain" | "taxableGainAfterProration" | "longTermRate" | "longTermDeduction" | "rental97Lthd">): string {
+  const base = Math.max(p.taxableGainAfterProration ?? p.gain, 0);
+  const r = p.rental97Lthd;
+  if (r?.kind === "special") {
+    const special = applyFairMarketRatio(r.rentalGain, r.rate);
+    const rest = applyFairMarketRatio(r.nonRentalGain, p.longTermRate);
+    const remainder = p.longTermDeduction - special - rest; // 같은 공제율 파트끼리 절사 잔액을 뒤 파트가 받는다(`lthd-same-piece.ts`)
+    return (
+      `(임대기간 분 양도차익 ${won(r.rentalGain)} × ${pct(r.rate)}%` +
+      (r.nonRentalGain > 0 ? ` + 그 밖의 양도차익 ${won(r.nonRentalGain)} × ${pct(p.longTermRate)}%` : "") +
+      (remainder > 0 ? ` + 절사 잔액 ${won(remainder)}` : "") +
+      `) = ${won(p.longTermDeduction)}`
+    );
+  }
+  const ratePct = pct(p.longTermRate) + (r?.kind === "additional" ? pct(r.rate) : 0);
+  return `${won(base)} × ${ratePct}%${lthdRemainderText(base, ratePct, p.longTermDeduction)} = ${won(p.longTermDeduction)}`;
+}
+
+/** 「장특공제율」 칸 — 임대 특례를 적용한 파트는 율이 하나가 아니다. */
+export function splitPartLthdRateText(p: Pick<SplitPartResult, "longTermRate" | "rental97Lthd">): string {
+  const r = p.rental97Lthd;
+  if (r?.kind === "special") return `임대분 ${pct(r.rate)}%` + (r.nonRentalGain > 0 ? ` · 그 밖 ${pct(p.longTermRate)}%` : "");
+  return `${pct(p.longTermRate) + (r?.kind === "additional" ? pct(r.rate) : 0)}%`;
+}
+
+/** 임대 특례를 적용한 파트의 공제율 근거 꼬리 — 없으면 일반 근거 그대로다. */
+function rental97Reason(p: SplitPartResult, base: string): string {
+  const r = p.rental97Lthd;
+  if (r?.kind === "special") {
+    return `${TRANSFER_REDUCTION_ARTICLE.RENTAL_97_3} 특례` + (r.nonRentalGain > 0 ? ` — 그 밖의 양도차익의 일반 공제율: ${base}` : "");
+  }
+  return r?.kind === "additional" ? `${base} + ${TRANSFER_REDUCTION_ARTICLE.RENTAL_97_4} 추가공제율 ${pct(r.rate)}%` : base;
+}
+
+/**
  * 「장기보유특별공제」 step 문구 — 파트별 `과세 양도차익 × 공제율 = 공제액`의 합.
  * 종전의 `× 0%`·건물 보유연수 하나(`보유기간 N년 M개월`) 꼬리는 쓰지 않는다. 가드 실패 시 `null`.
  */
 export function buildSplitLthdFormula(a: SplitLthdDisplayArgs): string | null {
   if (!guardOk(a)) return null;
   const items = ownedParts(a.sd).map(([key, p]) => {
-    const base = Math.max(p.taxableGainAfterProration ?? p.gain, 0);
-    return `${PART_LABEL[key]}분 ${won(base)} × ${pct(p.longTermRate)}%${lthdRemainderText(base, pct(p.longTermRate), p.longTermDeduction)} = ${won(p.longTermDeduction)} (${partReason(p, a)})`;
+    return `${PART_LABEL[key]}분 ${splitPartLthdExpr(p)} (${rental97Reason(p, partReason(p, a))})`;
   });
   const nb = a.sd.nonBusinessLandPart;
   if (nb) {
@@ -630,10 +690,21 @@ export function buildSplitLthdSubFormulas(
     holdAmount += hold;
     resAmount += res;
     const ap = p.appurtenantLthd;
-    if (p.holdingYears < 3) {
+    const r97 = p.rental97Lthd?.kind === "special" ? p.rental97Lthd : undefined;
+    if (r97) {
+      // §97의3 특례율은 거주기간별 공제율이 아니다 — 임대기간 분은 전부 보유분, 거주분은 그 밖의 양도차익 몫만(엔진 `splitLthdEchoWithRental97`).
+      const law = TRANSFER_REDUCTION_ARTICLE.RENTAL_97_3;
+      holdItems.push(`${label} ${won(hold)} (임대기간 분 ${won(r97.rentalGain)} × ${pct(r97.rate)}% — ${law} 특례` +
+        (r97.nonRentalGain > 0 ? `, 그 밖의 양도차익 ${won(r97.nonRentalGain)}은 보유기간 공제율 ${pct(p.holdingDeductionRate!)}%)` : ")"));
+      resItems.push(`${label} ${won(res)} (` +
+        (r97.nonRentalGain > 0 ? `그 밖의 양도차익만 — 거주기간 공제율 ${pct(p.residenceDeductionRate!)}%)` : `${law} 특례 공제율만 적용)`));
+    } else if (p.holdingYears < 3) {
       const why = `보유 ${p.holdingYears}년 — 3년 미만은 공제 없음`;
       holdItems.push(`${label} ${won(hold)} (${why})`);
       resItems.push(`${label} ${won(res)} (${why})`);
+    } else if (p.unsold982Lthd) {
+      holdItems.push(`${label} ${won(hold)} (${unsold982Reason(p)})`);
+      resItems.push(`${label} ${won(res)} (${TRANSFER_REDUCTION_ARTICLE.UNSOLD_98_2}①1호 — 보유기간별 공제율만 적용)`);
     } else if (ap) {
       // 통칙 95-0…1 — 표1이 이기면 전부 보유분(거주분 없음), 표2가 이기면 보유분은 **건물 보유연수** 기준이다.
       holdItems.push(
@@ -643,6 +714,9 @@ export function buildSplitLthdSubFormulas(
       resItems.push(
         `${label} ${won(res)} (${ap.table1Applied ? "표1 적용 — 거주기간 공제 없음" : residenceTerm(p.residenceYears ?? a.residenceYears, pct(p.residenceDeductionRate!), " = ")})`,
       );
+    } else if (a.singleAxis) {
+      holdItems.push(`${label} ${won(hold)} (${partReason(p, a)})`);
+      resItems.push(`${label} ${won(res)} (2020.12.31. 이전 양도분 표2는 거주기간별 공제율이 없음)`);
     } else {
       holdItems.push(`${label} ${won(hold)} (보유 ${p.holdingYears}년×4% = ${pct(p.holdingDeductionRate!)}%)`);
       resItems.push(`${label} ${won(res)} (${residenceTerm(p.residenceYears ?? a.residenceYears, pct(p.residenceDeductionRate!), " = ")})`);

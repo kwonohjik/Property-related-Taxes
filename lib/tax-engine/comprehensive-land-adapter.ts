@@ -12,6 +12,7 @@ import { calcLandParcelsPropertyTax, isLandPriorAutoActive } from "./comprehensi
 import { calcLandPreviousYearEquivalent } from "./comprehensive-land-prior-year";
 import { calculateAggregateLandTax } from "./comprehensive-land-aggregate";
 import { calculateSeparateAggregateLandTax } from "./comprehensive-separate-land";
+import { getComprehensiveParams } from "./data/comprehensive-historical";
 import { PROPERTY_SEPARATE_CONST } from "./legal-codes";
 import type {
   LandParcelInput,
@@ -55,6 +56,7 @@ export function buildAggregateLandFromParcels(
       previousYearTotalTax: prior?.total ?? directPreviousYearTotalTax,
     },
     fairMarketRatio,
+    getComprehensiveParams(currentYear).landAggregateTopBracket,
   );
   result.perJurisdiction = pt.perJurisdiction;
   result.previousYearEquivalent = prior;

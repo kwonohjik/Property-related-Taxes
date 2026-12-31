@@ -38,7 +38,7 @@ const THREE = { label: LABEL, legalBasis: ["소득세법 시행령 §156의2 ③
 const TESTID = '[data-testid="calc-89-2-exception-basis"]';
 const ADDR = "경상북도 구미시 송정동 1";
 const right = (id: string, acquisitionDate: string, extra: object = {}) => ({
-  id, type: "redevelopment_right", acquisitionDate, region: "non_capital", memberOrigin: "successor", ...extra,
+  id, type: "redevelopment_right", acquisitionDate, region: "non_capital", memberOrigin: "successor", rightValue: "500000000", /* SR1225-43 — 가액기준 지역 권리는 가액이 필수(3억 초과라 결론 불변) */ ...extra,
 });
 const mk = (form: Record<string, unknown>): RulingCase =>
   ({ id: "x", docNo: "-", docDate: "-", basis: "era", today: "2023-10-16", summary: "x", bucket: "match", form }) as unknown as RulingCase;

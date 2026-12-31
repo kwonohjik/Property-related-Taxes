@@ -62,7 +62,7 @@ async function addDebt(page: Page, button: RegExp, name: string, amount: string,
   await page.getByRole("button", { name: button }).click();
   const debt = page.getByTestId("debt-edit-dialog");
   await expect(debt).toBeVisible();
-  await debt.getByPlaceholder("채권자·내용").fill(name);
+  await debt.getByPlaceholder(/^채권자/).fill(name);
   await debt.getByPlaceholder("금액").first().fill(amount);
   if (bongan) await debt.getByRole("switch", { name: /봉안시설 사용료/ }).click();
   await page.getByRole("dialog").getByRole("button", { name: "닫기" }).click();

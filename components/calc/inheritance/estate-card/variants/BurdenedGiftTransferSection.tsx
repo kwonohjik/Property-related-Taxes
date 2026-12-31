@@ -39,6 +39,8 @@ import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { BurdenedGiftTransferTaxInput } from "@/lib/tax-engine/types/inheritance-gift-estate.types";
 import { dateToStr, strToDate } from "./burdened-gift-dates";
 import { HousingFieldSet } from "./BurdenedGiftHousingFieldSet";
+import { BurdenedGiftReceivedByGiftField } from "./BurdenedGiftReceivedByGiftField";
+import type { BurdenedTransferContext } from "./types";
 import { InheritedSameHouseholdField } from "@/components/calc/transfer/InheritedSameHouseholdField";
 import { giftBurdenedInheritanceSlice } from "@/lib/calc/gift-burdened-one-house";
 import { giftBurdenedValuationBasis } from "@/lib/calc/gift-burdened-valuation-basis";
@@ -91,6 +93,8 @@ const CLEARED_ONE_HOUSE_FOLLOWUPS: Partial<BurdenedGiftTransferTaxInput> = {
   parentalCareMergeDate: undefined,
   parentalCareParentAge: undefined,
   isFirstTransferredInMerge: undefined,
+  // 받는 사람의 세대 — 1세대1주택 의제 판정 전용
+  doneeSameHousehold: undefined,
 };
 
 /** 초기 빈 객체 — 토글 ON 시 생성 */
@@ -124,6 +128,8 @@ function hasData(bgt: BurdenedGiftTransferTaxInput): boolean {
     bgt.isOneHousehold !== undefined ||
     bgt.isPartialOwnershipGift === true ||
     bgt.acquisitionCause === "inheritance" ||
+    bgt.receivedByGift === true ||
+    bgt.doneeSameHousehold !== undefined ||
     (bgt.reportedValueAtInheritance ?? 0) > 0 ||
     bgt.preDeemedClauseAUnconfirmed === true ||
     bgt.pre1990Enabled === true ||
@@ -133,6 +139,7 @@ function hasData(bgt: BurdenedGiftTransferTaxInput): boolean {
     !!bgt.parentalCareMergeDate ||
     !!bgt.residencePeriodMonths ||
     !!bgt.householdHousingCount ||
+    !!bgt.householdRightCount ||
     bgt.surchargeReliefHouse !== undefined ||
     bgt.filedFrom2027 !== undefined ||
     bgt.acquisitionMethod !== undefined ||
@@ -160,6 +167,8 @@ interface Props {
   jibun?: string;
   /** 증여일(= 양도일) — §155①2호 새 입력 노출 게이트(E-1) */
   transferDate?: string;
+  /** 이 카드가 놓인 증여 건 — 동시증여 추가 건(`extra`)은 양도소득세를 함께 계산하지 않아 토글 대신 안내를 보인다 */
+  context?: BurdenedTransferContext;
 }
 
 // ─── 컴포넌트 ────────────────────────────────────────────────────────────────
@@ -170,6 +179,7 @@ export function BurdenedGiftTransferSection({
   hasOtherBurdenedGiftTransfer,
   jibun,
   transferDate,
+  context,
 }: Props) {
   const [discardOpen, setDiscardOpen] = useState(false);
   // 개별공시지가 «단가» local state — store에는 총액만 넣는다.
@@ -229,6 +239,17 @@ export function BurdenedGiftTransferSection({
     setDiscardOpen(false);
     onChange({ burdenedGiftTransferTax: undefined });
   };
+
+  // ─── 동시증여 추가 건 ── 계산·검증이 첫 번째 증여 건만 본다. 토글을 열면 켜도 결과가 나오지 않는다.
+  if (context?.scope === "extra") {
+    return (
+      <ToneCard tone="sky" className="py-2">
+        <p className="text-xs" data-testid="bg-transfer-extra-gift-notice">
+          「양도소득세 함께 계산」은 첫 번째 증여 건에서만 됩니다. 이 건의 채무인수분 양도소득세는 양도소득세 계산기(양도 유형 「부담부증여」)에서 계산하세요.
+        </p>
+      </ToneCard>
+    );
+  }
 
   // ─── 다자산 차단 배너 ──────────────────────────────────────────────────────
 
@@ -306,6 +327,7 @@ export function BurdenedGiftTransferSection({
               asset={giftBurdenedInheritanceSlice(bgt)}
               onChange={(patch) => set(patch)}
             />
+            <BurdenedGiftReceivedByGiftField bgt={bgt} set={set} giftDate={transferDate} isHousing={false} />
 
             {/* 의제취득일(1985.1.1.) 전 상속 토지 — 그날 현재 개별공시지가가 없어(최초 고시 1990.8.30.) §164④ 토지등급 환산이 의제취득일 기준시가이자 ②다(PR-7b-3 · Q-32) */}
             {giftBgPre1990LandApplies(item) && (
@@ -446,6 +468,7 @@ export function BurdenedGiftTransferSection({
                     ? {
                         isOneHousehold: undefined,
                         householdHousingCount: undefined,
+                        householdRightCount: undefined,
                         isRegulatedArea: undefined,
                         wasRegulatedAtAcquisition: undefined,
                         residencePeriodMonths: undefined,
@@ -473,6 +496,7 @@ export function BurdenedGiftTransferSection({
                 isLand={false}
                 item={item}
                 transferDate={transferDate}
+                doneeIsSpouse={context?.doneeIsSpouse}
               />
             )}
 
@@ -508,6 +532,7 @@ export function BurdenedGiftTransferSection({
             isLand={false}
             item={item}
             transferDate={transferDate}
+            doneeIsSpouse={context?.doneeIsSpouse}
           />
         )}
       </ToggleCard>
@@ -594,6 +619,7 @@ dateToStr(bgt.acquisitionDate)
         asset={giftBurdenedInheritanceSlice(bgt)}
         onChange={(patch) => set(patch)}
       />
+      <BurdenedGiftReceivedByGiftField bgt={bgt} set={set} giftDate={transferDate} isHousing={false} />
       <FieldCard
         label={stdPriceLabel}
         hint={

@@ -1,0 +1,18 @@
+import { afterEach, beforeEach, describe, it, vi } from "vitest";
+import { cleanup } from "@testing-library/react";
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), back: vi.fn() }), usePathname: () => "/", useSearchParams: () => new URLSearchParams() }));
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(false) }));
+vi.mock("@react-pdf/renderer", async (orig) => ({ ...(await orig<object>()), PDFDownloadLink: () => null }));
+import { person, plot, run, wire } from "./rh";
+beforeEach(() => { wire(); sessionStorage.clear(); });
+afterEach(cleanup);
+describe("A1 화면 문구", () => {
+  it("수유자만 — 결과 화면의 서식·안내", async () => {
+    await run({ deathDate: "2026-02-10", decedentName: "한망인", heirs: [person("n", "legatee", "옆집", { legateeKinship: "none" })] as never, estateItems: [plot("p", 2.4e9, [{ heirId: "n", amount: 2.4e9 }])] });
+    const t = document.body.textContent ?? "";
+    for (const m of t.matchAll(/.{0,60}별지 제9호.{0,60}/g)) console.log("CTX:", m[0]);
+    console.log("PrintSection ids:", [...document.querySelectorAll("[data-print-section],[data-section-id]")].map((e) => e.getAttribute("data-print-section") ?? e.getAttribute("data-section-id")).join(","));
+    console.log("체크박스 라벨:", [...document.querySelectorAll("label")].map((l) => l.textContent?.trim()).filter((x) => x && x.length < 40).join(" | ").slice(0, 1500));
+    console.log("총 납부 글자:", (t.match(/.{0,20}774,060,000.{0,10}/g) ?? []).slice(0, 3).join(" // "));
+  }, 90000);
+});

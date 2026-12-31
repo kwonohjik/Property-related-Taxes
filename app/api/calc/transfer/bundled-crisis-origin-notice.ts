@@ -11,6 +11,7 @@
 import { toDate } from "@/lib/api/date-coerce";
 import { CRISIS_ACQ_EXCLUSION_WINDOW, CRISIS_ACQ_SOURCES, isCrisisAcqExempt } from "@/lib/tax-engine/legal-codes";
 import { CRISIS_ORIGIN_HOUSEHOLD_CONFLICT_NOTICE } from "@/lib/tax-engine/multi-house-surcharge-crisis-origin";
+import { MIXED_USE_PART_IDS } from "./mixed-use-part-cards";
 import type { AggregateTransferResult } from "@/lib/tax-engine/types/transfer-aggregate.types";
 
 export interface BundledCrisisOriginCard {
@@ -31,19 +32,19 @@ export function bundledCrisisOriginNotice(label: string): string {
   );
 }
 
-/** 컴패니언 카드 중 고지 대상의 문장 목록 — `aggregated`는 엔진 합산 결과(카드별 `propertyId` = 컴패니언 `assetId`). */
+/** 컴패니언 카드 중 고지 대상의 문장 목록 — `aggregated`는 엔진 합산 결과(카드별 `propertyId` = 컴패니언 `assetId` · 겸용은 `mu-…#assetId`). */
 export function bundledCrisisOriginNotices(
   companions: readonly BundledCrisisOriginCard[],
   aggregated: Pick<AggregateTransferResult, "properties">,
 ): string[] {
   const out: string[] = [];
   for (const c of companions) {
-    if (c.assetKind !== "housing") continue;
+    if (c.assetKind !== "housing" && c.assetKind !== "mixed_use_house") continue; // SR1225-24 — 겸용주택
     if (c.acquisitionCause !== "gift" && c.acquisitionCause !== "inheritance") continue;
     if (!c.acquisitionDate || !isCrisisAcqExempt(toDate(c.acquisitionDate, "companionAssets[].acquisitionDate"))) continue;
-    const excluded = aggregated.properties.some(
-      (p) => p.propertyId === c.assetId && p.rateSurchargeStatutoryExcluded === true,
-    );
+    // SR1225-24 — 겸용은 자산 id 대신 주택 파트 카드 두 장으로 펼쳐진다. 어느 한 장이라도 특례를 받았으면 자산당 한 번 알린다.
+    const cardIds = [c.assetId, `${MIXED_USE_PART_IDS.housingLand}#${c.assetId}`, `${MIXED_USE_PART_IDS.housingBuilding}#${c.assetId}`];
+    const excluded = aggregated.properties.some((p) => cardIds.includes(p.propertyId) && p.rateSurchargeStatutoryExcluded === true);
     if (excluded) out.push(bundledCrisisOriginNotice(c.assetLabel || c.assetId));
   }
   return out;

@@ -1,0 +1,20 @@
+import { chromium } from "@playwright/test"; import path from "node:path"; import { execFileSync } from "node:child_process";
+const O = path.resolve(process.argv[2]); const b = await chromium.launch();
+const css = { 현행: "", "격자를 block으로": "[data-testid=ff9-cover-section] .grid{display:block!important}", "글자를 줄여 1쪽": "" };
+for (const f of ["A-9호만.html", "B-9호만.html"]) for (const dark of [false, true]) {
+  const texts = {};
+  for (const [k, c] of Object.entries(css)) { if (k.startsWith("글자")) continue;
+    const p = await b.newPage({ viewport: { width: 1280, height: 900 } }); await p.goto("file://" + path.join(O, f)); await p.evaluate(() => document.fonts.ready);
+    if (dark) await p.evaluate(() => document.documentElement.classList.add("dark"));
+    if (c) await p.addStyleTag({ content: `@media print{${c}}` });
+    const out = path.join(O, "cause.pdf"); await p.pdf({ path: out, preferCSSPageSize: true, format: "A4", printBackground: true });
+    const w = []; let pg = 0; for (const l of execFileSync("/opt/homebrew/bin/pdftotext", ["-bbox", out, "-"]).toString().split("\n")) { if (l.includes("<page ")) pg++; const m = l.match(/yMin="([\d.]+)" xMax="[\d.]+" yMax="([\d.]+)">(.*)<\/word>/); if (m) w.push({ pg, y0: +m[1], y1: +m[2], t: m[3] }); }
+    const e = w.filter((v) => v.t === "밖의").at(-1), n = w.filter((v) => v.t === "신고납부").find((v) => v.pg === e.pg && v.y0 > 100), q = w.filter((v) => v.t.includes("제67조")).at(-1);
+    await p.emulateMedia({ media: "print" });
+    const col = await p.evaluate(() => [...document.querySelectorAll("[data-print-id=filing-form-9], [data-print-id=filing-form-9] *")].map((x) => { const s = getComputedStyle(x); return s.color + s.backgroundColor + s.borderTopColor; }).join("|"));
+    texts[k] = col;
+    console.log(f, dark ? "다크" : "라이트", k, `㉟ p${e.pg} ${e.y0}~${e.y1} ㊺ ${n ? `p${n.pg} ${n.y0}~${n.y1}` : "-"} 확인문구 p${q.pg} ${q.y0}`, "겹침", (q.pg === e.pg && q.y0 < e.y1) || !!(n && n.pg === q.pg && q.y0 < n.y1), "총", pg);
+    globalThis[f + dark] = col; await p.close(); }
+}
+console.log("다크=라이트 인쇄색 A", globalThis["A-9호만.htmltrue"] === globalThis["A-9호만.htmlfalse"], "B", globalThis["B-9호만.htmltrue"] === globalThis["B-9호만.htmlfalse"]);
+await b.close();

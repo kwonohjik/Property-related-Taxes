@@ -1,0 +1,4 @@
+import postcss from "postcss"; import tw from "@tailwindcss/postcss"; import fs from "node:fs"; import path from "node:path";
+const W = process.cwd(); const f = path.join(W, "app/globals.css");
+const r = await postcss([tw({ base: W })]).process(fs.readFileSync(f, "utf8"), { from: f });
+fs.writeFileSync(process.argv[2], r.css); console.log("css bytes", r.css.length);

@@ -65,7 +65,7 @@ const TAXED_123 = 328_350_000;
 const P5 = { provisoReason: "pre_designation_contract", provisoPreContractNoHouse: true };
 const REASONS = {
   p5: { acq: "2017-10-01", proviso: P5, label: "5호 공고전계약" },
-  p1: { acq: "2023-01-01", proviso: { provisoReason: "rental_5yr_residence", provisoRentalLeaseResidenceMonths: "70" }, res: ["2023-01-01", "2024-06-01"], label: "1호 임대주택 거주5년" },
+  p1: { acq: "2023-01-01", proviso: { provisoReason: "rental_5yr_residence", provisoRentalLeaseResidenceMonths: "70", provisoRentalLeaseStartDate: "2000-01-01" }, res: ["2023-01-01", "2024-06-01"], label: "1호 임대주택 거주5년" },
   p2a: { acq: "2023-01-01", proviso: { provisoReason: "expropriation", provisoExpropriationDate: "2024-06-01", provisoBusinessApprovalDate: "2023-06-01" }, label: "2호가 수용" },
   p3: { acq: "2023-01-01", proviso: { provisoReason: "unavoidable" }, res: ["2023-01-01", "2024-02-01"], label: "3호 부득이" },
   none: { acq: "2023-01-01", proviso: {}, label: "" },
@@ -280,6 +280,7 @@ describe("DP-10 카드", () => {
         provisoExpropriationDate=""
         provisoBusinessApprovalDate=""
         provisoRentalLeaseResidenceMonths=""
+        provisoRentalLeaseStartDate=""
         provisoPreContractNoHouse={false}
         rental4ho={{}}
         mode="deemed_one_house"

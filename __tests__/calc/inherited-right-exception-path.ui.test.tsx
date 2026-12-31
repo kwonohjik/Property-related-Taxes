@@ -171,9 +171,10 @@ describe("🔑 순위 안내가 권리 종류에 따라 갈린다", () => {
 });
 
 describe("조건부 하위 입력", () => {
+  // SR1225-06 — 토글 「상속지분이 가장 큰 상속인」이 라디오 「상속지분 지위」(소수지분 · 소유자로 봄)로 바뀌었다
   it("공동상속을 체크해야 「최대지분」을 묻는다", () => {
     render(<Step2 form={form([rightEntry({ isInherited: true })])} onChange={() => {}} />);
-    expect(shows(/상속지분이 가장 큰 상속인/)).toBe(false);
+    expect(shows(/상속지분 지위/)).toBe(false);
     cleanup();
     render(
       <Step2
@@ -181,7 +182,8 @@ describe("조건부 하위 입력", () => {
         onChange={() => {}}
       />,
     );
-    expect(shows(/상속지분이 가장 큰 상속인/)).toBe(true);
+    expect(shows(/상속지분 지위/)).toBe(true);
+    expect(shows(/소유자로 봄/)).toBe(true);
   });
 
   it("동일세대를 체크해야 단서의 예외를 묻는다", () => {

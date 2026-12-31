@@ -1,0 +1,18 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => { const a = await o<typeof import("@/lib/db/tax-rates")>(); return { ...a, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => a.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<object>()), checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { form, run, sb, mb, row, logger, menuForm, menu, type J } from "./__probe_vS2_lib";
+const log = logger("g403");
+const go = async (label: string, td: string, hs: J[], top: J = {}, asset: J = {}, m = true) => { const o = await run(form(td, hs, top, asset)); log(`■ ${label} @${td}\n   ` + sb(o)); if (m) log("   " + mb(await menu(menuForm(td, hs, top, asset)))); };
+const care = (d: string): J => ({ parentalCareMergeDate: d, parentalCareParentAge: "over_60", isFirstTransferredInMerge: true });
+const mar = (d: string): J => ({ marriageDate: d, marriageNewAcquisition: "no", isFirstTransferredInMerge: true });
+const P = (o: J = {}) => row("pa", { acquisitionDate: "2009-04-01", mergeOrigin: "counterpart_side", spouseHeldAtTransfer: "no", ...o });
+const Z = (o: J = {}) => row("sp", { acquisitionDate: "2011-09-05", mergeOrigin: "second_merge_side", spouseHeldAtTransfer: "yes", ...o });
+it("구 5호 × 차감", async () => {
+  for (const td of ["2020-11-30", "2021-11-15", "2026-08-12"]) {
+    await go("대조 본인1+부모1(동거봉양 2018-05-10)", td, [P()], care("2018-05-10"));
+    await go("동거봉양 2018-05-10 → 혼인 2019-09-10 · 배우자 yes", td, [P(), Z()], { ...care("2018-05-10"), ...mar(td.startsWith("2026") ? "2023-09-10" : "2019-09-10"), ...(td.startsWith("2026") ? care("2022-05-10") : {}) });
+    await go("… 배우자 no", td, [P(), Z({ spouseHeldAtTransfer: "no" })], { ...care("2018-05-10"), ...mar(td.startsWith("2026") ? "2023-09-10" : "2019-09-10"), ...(td.startsWith("2026") ? care("2022-05-10") : {}) }, {}, false);
+  }
+  await go("순서 반대: 혼인 2018-05-10 → 동거봉양 2019-09-10", "2021-11-15", [P({ mergeOrigin: "second_merge_side" }), Z({ mergeOrigin: "counterpart_side" })], { ...care("2019-09-10"), ...mar("2018-05-10") });
+});

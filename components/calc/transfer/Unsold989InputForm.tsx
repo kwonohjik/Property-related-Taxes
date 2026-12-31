@@ -89,7 +89,7 @@ export function Unsold989InputForm({ value, onChange, rowFacts }: Props) {
             />
           )}
           <p className="mt-1 text-micro text-muted-foreground">
-            실제 취득가액 — 7억 이하 (조특령 §98의8①2호. 기준시가 아님)
+            실제 취득가액 — 6억 이하, 2026.2.27. 이후 취득분은 7억 이하 (조특령 §98의8①2호. 기준시가 아님)
           </p>
         </div>
         <div>

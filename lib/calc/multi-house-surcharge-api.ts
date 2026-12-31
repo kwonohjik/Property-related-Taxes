@@ -16,6 +16,7 @@ import { buildOneHouseExemptionApiBody } from "./one-house-exemption-api";
 import { judgmentSaleIsHousing } from "@/lib/stores/one-house-judgment-form.types";
 import { buildHousesPayload } from "./transfer-tax-api-houses";
 import { gracePeriodInScope } from "./grace-period-scope";
+import { cardRentalSurchargeHouseCount } from "./card-rental-house-count";
 import { rosterOriginQuestionOpen } from "./roster-origin-question";
 import { formatFieldErrors } from "./transfer-tax-error-format";
 import { surchargeReliefPayload } from "./surcharge-relief-scope";
@@ -41,6 +42,7 @@ export function buildMultiHouseSurchargeApiBody(form: OneHouseJudgmentFormData):
     omitOneHouseFactRows: !judgmentSaleIsHousing(form),
     // MHS2612-MS-16 — 원조합원 기존건물 취득일은 ⑤ 경위 질문이 열린 행만(1주택 본문은 이 옵션을 넘기지 않아 싣지 않는다)
     originQuestionOpen: (h) => rosterOriginQuestionOpen(form, h, true),
+    cardRentalHouses: cardRentalSurchargeHouseCount(withDerivedHouseCount(form)), // SR1225-10 — 11호 범위(⑤·⑧과 같은 파생 폼)
   });
   return {
     property: {

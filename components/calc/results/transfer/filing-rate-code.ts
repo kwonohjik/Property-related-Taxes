@@ -13,8 +13,9 @@
  * ## 다루지 않는 코드 (도달 불가 — N/A)
  *
  * · **지정지역** 계열 `1-31`·`1-37`·`1-38`·`1-71`·`1-73`
- *   엔진 중과율 테이블에 지정지역 항목 자체가 없고(다주택 2·3+·비사업용·미등기 넷뿐),
- *   「소득세법」 §104의2 지정지역으로 **지정된 사실이 없다**(2026-09-02 확인).
+ *   엔진 중과율 테이블에 지정지역 항목 자체가 없다(다주택 2·3+·비사업용·미등기 넷뿐).
+ *   2017.8.3. 기획재정부 공고 제2017-114호로 주택 지정지역이 지정됐다(리뷰 인용 — 지정 구 목록·해제일은 확인 필요).
+ *   엔진이 이 가산(구 소득세법 §104④ 1·2호)을 계산하지 않아 코드를 내지 않는다 — 결과에는 고지만 싣는다(SR1225-112).
  * · 주식(`1-6x`·`1-70`)·파생상품(`1-80`·`1-81`)·신탁(`1-95`)·국외전출세(`1-94`) — 이 표는 **국내 부동산 신고서**용이라 대상이 아니다.
  *   주식양도세는 별도 결과뷰가 같은 서식을 재현한다.
  * · 국외자산 부동산(`2-10`) — 국내 산식과 섞이지 않는다. 국외 결과뷰가 같은 서식으로 따로 만든다
@@ -88,6 +89,9 @@ function isHousingLike(kind: AssetForm["assetKind"] | undefined): boolean {
   return kind === "housing" || kind === "right_to_move_in" || kind === "redevelopment_apt";
 }
 
+/** ’21.6.1. 이후 2년 이상 보유 분양권의 단일세율(§104①1호 괄호) */
+const PRESALE_FLAT_RATE = 0.6;
+
 /** 자산이 정본 표의 「분양권」인가 */
 function isPresaleRight(kind: AssetForm["assetKind"] | undefined): boolean {
   return kind === "presale_right";
@@ -121,6 +125,7 @@ export interface FilingRateCodeInput {
   transferDate: string | undefined;
   /**
    * 엔진이 그 자산에 적용한 실효세율(`appliedRate`). **주택 세율을 받은 부수토지 카드**를 가르는 데만 쓴다 —
+   * (분양권은 합산 1호를 적용한 누진세율인지 가르는 데도 쓴다.)
    * 카드는 `assetKind: "land"`이지만 「소득세법」 §104①2호·3호 «주택(이에 딸린 토지로서 대통령령으로 정하는 토지를 포함한다)»에 따라
    * 단기세율이 60%/70%라 정본 표의 «주택 및 조합원입주권» 코드(1-39·1-46)에 대응한다. 같은 `104-1-2`가 토지 40%(초과분·독립 나대지)일 수도 있어 호만으로는 알 수 없다.
    * 미전달이면 종전대로 `assetKind`만 본다.
@@ -171,7 +176,7 @@ export interface FilingRateCodeInput {
  *     (⑳㉔㉘㉙㉞㉟은 §104⑦ 후단 비교에서 단기세율이 채택된 중과 대상 주택 — 엔진 표지 `surchargeShortTermClause`. R-c10-01)
  */
 export function resolveFilingRateCode(input: FilingRateCodeInput): string | undefined {
-  const { rateClause, assetKind, transferDate, nblSurchargeExcluded, specialRateBasis } = input;
+  const { rateClause, assetKind, transferDate, nblSurchargeExcluded, specialRateBasis, appliedRate } = input;
   if (specialRateBasis) return SPECIAL_RATE_BASIS_CODE[specialRateBasis];
   if (!rateClause) return undefined;
 
@@ -215,8 +220,9 @@ export function resolveFilingRateCode(input: FilingRateCodeInput): string | unde
       return SURCHARGE_CODE[after20210601 ? "after20210601" : "before20210601"][householdColumn(input)][rateClause];
 
     // ① 일반세율 — 다만 분양권 2년 이상은 호가 1호이되 단일 60%라 코드가 다르다(⑦ 1-23). ’21.6.1. 전 분양권은 ① 그대로.
+    //   합산 §104⑤1호를 채택한 신고의 분양권은 누진세율(60% 미만)로 과세됐다 — ① 그대로.
     case "104-1-1":
-      if (isPresaleRight(assetKind)) return after20210601 ? "1-23" : "1-10";
+      if (isPresaleRight(assetKind) && after20210601) return appliedRate && appliedRate < PRESALE_FLAT_RATE ? "1-10" : "1-23";
       return "1-10";
   }
 }

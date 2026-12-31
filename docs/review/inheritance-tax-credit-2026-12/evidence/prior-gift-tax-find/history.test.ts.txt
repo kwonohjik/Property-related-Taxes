@@ -1,0 +1,46 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { POST } from "@/app/api/calc/inheritance/route";
+import { calcGiftTax } from "@/lib/tax-engine/gift-tax";
+import { calcGiftTaxWithDonorPaidTax } from "@/lib/tax-engine/gift-tax-grossup";
+import { candidateToPriorGifts, filterInheritancePriorGiftCandidates } from "@/lib/calc/prior-gift-lookup";
+import { validateGiftTaxInput } from "@/lib/calc/gift-required-inputs";
+import { EOK, cash, gifted, inhInput, post, rec, run } from "./h";
+
+const donee = (g: any) => ({ ...g, doneeId: "a", beneficiaryType: "heir", isHeir: true });
+const imp = (r: any) => {
+  const c = filterInheritancePriorGiftCandidates([r], "2025-06-01", []);
+  return { c, rows: c.candidates.flatMap((x) => candidateToPriorGifts(x, { forInheritance: true })).map(donee) };
+};
+
+it("A. §71 농지 감면 이력", async () => {
+  for (const v of [5 * EOK, 10 * EOK]) {
+    const land = { id: "L", category: "real_estate_land", name: "농지", marketValue: v, isFarmlandGiftReduction: true };
+    const form = gifted("father", "2020-03-01", 0, { giftItems: [land] });
+    const { rec: r, result } = rec("FL" + v, form, calcGiftTax);
+    console.log("이력", v, "⑦", result.computedTax, "final", result.finalTax, "감면", JSON.stringify(result.farmlandReductionDetail));
+    const { c, rows } = imp(r);
+    console.log("후보", c.candidates.length, "경고", JSON.stringify(c.warnings));
+    console.log("행", JSON.stringify(rows));
+    const x = run(rows); const none = run([]);
+    console.log("불러온 결과", JSON.stringify(x.s)); console.log("사전증여 없음", JSON.stringify(none.s));
+    const p = await post(POST, inhInput(rows)); console.log("route", p.status, p.json.result?.finalTax ?? JSON.stringify(p.json).slice(0, 300));
+  }
+});
+
+it("B. §36 대납 이력", async () => {
+  const form = gifted("father", "2020-03-01", 5 * EOK, { donorPaysGiftTax: true, donorHasJointLiability: false });
+  const { rec: r, result } = rec("DP", form, (i) => { console.log("input keys", i.donorPaysGiftTax, i.donorHasJointLiability); return calcGiftTaxWithDonorPaidTax(i); });
+  console.log("⑦", result.computedTax, "final", result.finalTax, "taxBase", result.taxBase, "agg", result.aggregatedGiftValue, "net", result.netCurrentGiftValue, JSON.stringify(result.donorPaidTaxGrossUp));
+  const { c, rows } = imp(r);
+  console.log("후보", c.candidates.length, JSON.stringify(c.warnings)); console.log("행", JSON.stringify(rows));
+  const x = run(rows); console.log("불러온 결과", JSON.stringify(x.s));
+  const p = await post(POST, inhInput(rows)); console.log("route", p.status, p.json.result?.finalTax ?? JSON.stringify(p.json).slice(0, 300));
+  // 대납세액 재차증여까지 가산했을 때
+  const D = result.donorPaidTaxGrossUp?.donorPaidTax ?? 0;
+  const full = run([{ ...rows[0], giftAmount: rows[0].giftAmount + D, giftTaxBase: result.taxBase }]);
+  console.log("대납 가산 시", JSON.stringify(full.s));
+});

@@ -1,0 +1,35 @@
+import { it } from "vitest";
+import { run, mk, cash, land, A, B, G, C, N, SIL, cg, reinh, F } from "./_r";
+const HER = { culturalHeritageType: "designated" };
+it("01 문화유산 → 영리법인 유증", async () => {
+  const items = (h: any) => [cash("m", 1_200_000_000, { a: 1_200_000_000 }), land("L", 800_000_000, { c: 800_000_000 }, h)];
+  await run("01 법인·문화유산", mk({ heirs: [A, C], items: items(HER) }), true);
+  await run("01 법인·일반", mk({ heirs: [A, C], items: items({}) }), true);
+  await run("01 자연인·문화유산", mk({ heirs: [A, N], items: items(HER) }), true);
+  await run("01 법인·문화유산 무신고", mk({ heirs: [A, C], items: items(HER), filed: false, extra: { filingPenalty: { filingStatus: "none" } } }));
+  await run("01 법인·일반 무신고", mk({ heirs: [A, C], items: items({}), filed: false, extra: { filingPenalty: { filingStatus: "none" } } }));
+});
+it("02 영리법인 §28 + §29", async () => {
+  const gifts = [cg(800_000_000, 180_000_000)];
+  const cr = { foreignTaxPaid: 1_500_000_000, foreignInheritanceTaxBase: 2_500_000_000 };
+  await run("02 할증", mk({ heirs: [A, G, C], items: [cash("m", 2_600_000_000, { a: 2_000_000_000, g: 600_000_000 })], gifts, credit: cr }), true);
+  await run("02 할증없음", mk({ heirs: [A, C], items: [cash("m", 2_600_000_000, { a: 2_600_000_000 })], gifts, credit: cr }), true);
+  await run("02 사위대조", mk({ heirs: [A, G, SIL], items: [cash("m", 2_600_000_000, { a: 2_000_000_000, g: 600_000_000 })], gifts: [{ giftDate: "2022-11-01", isHeir: false, beneficiaryType: "legatee", doneeId: "x", doneeRelation: "other_relative", giftAmount: 800_000_000, giftTaxPaid: 180_000_000 }], credit: cr }), true);
+});
+it("03 영리법인 §28 + 가업승계 특례", async () => {
+  const fb = { giftDate: "2023-06-01", isHeir: true, doneeId: "a", giftAmount: 6_000_000_000, giftTaxPaid: 500_000_000, specialTreatmentType: "family_business", familyBusinessYears: 25 };
+  const items = [cash("m", 1_600_000_000, { a: 800_000_000, b: 800_000_000 })];
+  const ded = { familyBusinessDirectAmount: 6_000_000_000 };
+  await run("03 법인", mk({ heirs: [A, B, C], items, gifts: [fb, cg(300_000_000, 50_000_000, "2024-02-01")], ded }), true);
+  await run("03 사위", mk({ heirs: [A, B, SIL], items, gifts: [fb, { giftDate: "2024-02-01", isHeir: false, beneficiaryType: "legatee", doneeId: "x", doneeRelation: "other_relative", giftAmount: 300_000_000, giftTaxPaid: 50_000_000 }], ded }), true);
+  await run("03 법인없음", mk({ heirs: [A, B], items, gifts: [fb], ded }), true);
+});
+it("04 유증 면제 + §30/§29", async () => {
+  const items = [cash("m", 2_400_000_000, { a: 800_000_000, g: 400_000_000, c: 1_200_000_000 })];
+  await run("04 법인 §30 5억", mk({ heirs: [A, G, C], items, credit: reinh(500_000_000) }), true);
+  await run("04 자연인 §30 5억", mk({ heirs: [A, G, N], items, credit: reinh(500_000_000) }), true);
+  await run("04 법인 §29 5억", mk({ heirs: [A, G, C], items, credit: { foreignTaxPaid: 500_000_000, foreignInheritanceTaxBase: 1_800_000_000 } }), true);
+  await run("04 법인 공제없음", mk({ heirs: [A, G, C], items }), true);
+  await run("04 자연인 공제없음", mk({ heirs: [A, G, N], items }), true);
+  await run("04 법인 §30 5억 할증없음", mk({ heirs: [A, B, C], items: [cash("m", 2_400_000_000, { a: 800_000_000, b: 400_000_000, c: 1_200_000_000 })], credit: reinh(500_000_000) }), true);
+});

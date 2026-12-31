@@ -170,7 +170,7 @@ test.describe("NBL2611-C9 · 축 B 지분 × 공익수용 §77 감면", () => {
   const sw77 = (pg: Page) => pg.locator('[role="switch"][aria-label*="공익사업 수용 감면"][aria-checked="true"]');
   const notice77 = (pg: Page, i: number) => card(pg, i).getByTestId("expr-77-notice-date");
 
-  test("[C9] 첫 카드 공익수용 선택 → 지분 카드 §77도 켜짐·고시일 칸에 첫 카드 값 표시 → 보상액(1억/9억)만 넣으면 계산 · body 지분 고시일 · §77 켠 단건 100%와 총세액 동일", async ({ page }) => {
+  test("[C9] 첫 카드 공익수용 선택 → 지분 카드 §77도 켜짐·고시일 칸에 첫 카드 값 표시 → 첫 카드 보상액만 넣으면 계산(지분 칸은 읽기 전용) · body 지분 고시일·보상액 · §77 켠 단건 100%와 총세액 동일", async ({ page }) => {
     test.setTimeout(150_000);
     const select = async (pg: Page, cash: string) => {
       await expandAssetSection(pg, 2);
@@ -180,7 +180,8 @@ test.describe("NBL2611-C9 · 축 B 지분 × 공익수용 §77 감면", () => {
       await pg.getByRole("button", { name: "감면·공제" }).first().click();
     };
     await seed(page, [hShare(1, ZONED), hShare(2)], "fractional");
-    await select(page, "100000000");
+    // 보상액은 물건 전체(100%) 값 — 아래 단건 100%와 같은 사실관계(지분 카드는 이 값을 함께 쓴다)
+    await select(page, "1000000000");
     // 첫 카드와 지분 카드 모두 §77 켜짐 (종전: 첫 카드뿐)
     await expect(sw77(page)).toHaveCount(2);
     // 지분 카드는 ② 양도정보가 없어 고시일 칸이 없다 — 감면 패널 칸에 첫 카드 값을 «표시»한다(저장하지 않는다)
@@ -188,16 +189,13 @@ test.describe("NBL2611-C9 · 축 B 지분 × 공익수용 §77 감면", () => {
     await expect(noticeShare.getByLabel("연도", { exact: true })).toHaveValue("2021");
     await expect(noticeShare.getByLabel("월", { exact: true })).toHaveValue("3");
     await expect(noticeShare.getByLabel("일", { exact: true })).toHaveValue("1");
-    // 지분 카드 보상액은 비어 있으면(0) 막힌다 — 숨은 fallback 없음. 막다른 길이 아님: 같은 카드의 보상액 칸에 입력한다.
-    await gotoLastStep(page);
-    await page.getByRole("button", { name: "세금 계산하기" }).click();
-    await expect(page.getByText(/입력 확인이 필요합니다/).first()).toBeVisible();
-    await expect(page.getByText(/현금 또는 채권 보상액 중 최소 하나를 입력하세요/).first()).toBeVisible();
-    await page.getByRole("button", { name: "감면·공제" }).first().click();
-    await card(page, 1).locator('[data-field="reduction.public_expropriation.expropriationCash"]').locator("xpath=descendant-or-self::input").first().fill("900000000");
+    // 보상액도 물건 단위 — 지분 카드 칸은 첫 카드 값(10억)을 읽기 전용으로 보인다
+    const cashShare = card(page, 1).getByTestId("expr-77-cash");
+    await expect(cashShare).toBeDisabled();
+    await expect(cashShare).toHaveValue("1,000,000,000");
     const share = await calc(page);
     expect(share.status, JSON.stringify(share.json).slice(0, 300)).toBe(200);
-    expect(share.req.companionAssets[0].reductions[0]).toMatchObject({ type: "public_expropriation", cashCompensation: 900_000_000, businessApprovalDate: "2021-03-01" });
+    expect(share.req.companionAssets[0].reductions[0]).toMatchObject({ type: "public_expropriation", cashCompensation: 1_000_000_000, businessApprovalDate: "2021-03-01" });
     console.log("[C9] 지분 총세액", totalOf(share), propsOf(share).map((p) => [p.propertyId, p.reductionAmount]));
     expect(propsOf(share).every((p) => p.reductionAmount > 0)).toBe(true);
     // 정답 기준 — §77을 켠 채로 같은 주택 100% 단건(보상 10억)

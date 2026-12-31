@@ -1,0 +1,75 @@
+/** X1 probe 공용 — 같은 판정 폼을 메뉴 route · 계산기 단건 · 다건 · 겸용으로 돌려 중과 판정을 대조한다. */
+import { writeFileSync } from "node:fs";
+import { NextRequest } from "next/server";
+import { POST as SINGLE } from "@/app/api/calc/transfer/route";
+import { POST as MULTI } from "@/app/api/calc/transfer/multi/route";
+import { POST as MENU } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildTransferTaxRequestBody } from "@/lib/calc/transfer-tax-api";
+import { buildPropertyPayload } from "@/lib/calc/multi-transfer-tax-api";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+import { collectStepIssues } from "@/lib/calc/transfer-tax-validate";
+import { toTransferFormPatch } from "@/lib/calc/one-house-judgment-handoff";
+import { createDefaultTransferFormData } from "@/lib/stores/calc-wizard-store";
+import { withIdentityHousingBuildingStdOnForm } from "./tax-engine/_helpers/mixed-use-identity-std-form";
+import { buildCaseForm } from "./calc/one-house-rulings/harness";
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type J = any;
+export const SP = "<scratchpad>";
+export const out = (n: string, v: unknown) => writeFileSync(`${SP}/x1_${n}.txt`, typeof v === "string" ? v : JSON.stringify(v, null, 1));
+export const GANGNAM = "1168010100";
+export const SEOCHO = "1165010100";
+export const BUSAN = "2635010500";
+export async function post(h: (r: NextRequest) => Promise<Response>, body: unknown): Promise<{ status: number; json: J }> {
+  const res = await h(new NextRequest("http://localhost/x", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
+  return { status: res.status, json: await res.json() };
+}
+export function jform(top: J, asset: J, houses: J[] = []): J {
+  return buildCaseForm({ id: "x1", docNo: "", docDate: "", basis: "current", today: "2026-12-25", summary: "", bucket: "match",
+    form: { contractTotalPrice: "1500000000", isOneHousehold: true, transferDate: "2026-09-01", ...top,
+      asset: { assetKind: "housing", acquisitionDate: "2015-01-01", regionCode: GANGNAM, standardPriceAtTransfer: "1000000000", residencePeriodMonthsAsset: "0", ...asset }, houses } } as J);
+}
+export const row = (id: string, o: J = {}) => ({ id, region: "capital", regionCode: SEOCHO, officialPrice: "900000000", acquisitionDate: "2015-01-01", acquisitionOrigin: "general", ...o });
+export const right = (id: string, o: J = {}) => ({ id, type: "redevelopment_right", acquisitionDate: "2021-06-01", region: "capital", ...o });
+export interface F { st: number; n?: number; t?: string; app?: boolean; sus?: boolean; rs?: boolean; reg?: boolean; xr?: string; add?: number | null; ltd?: number; ltdEx?: boolean; ex?: string; tax?: number; warn?: string[]; err?: string; raw?: J; ev?: J }
+const ev = (e: J): Partial<F> => ({ n: e?.effectiveHouseCount, t: e?.surchargeType, app: e?.surchargeApplicable, sus: e?.isSurchargeSuspended === true, rs: e?.rateSurchargeStatutoryExcluded === true, reg: e?.isRegulatedAtTransfer, xr: (e?.exclusionReasons ?? []).map((x: J) => x.type).join(",") });
+export const calcForm = (f: J, over: J = {}, assetOver: J = {}): J => {
+  const m = { ...createDefaultTransferFormData(), ...toTransferFormPatch(f, undefined, undefined, "surcharge"), ...over } as J;
+  m.assets = m.assets.map((a: J, i: number) => (i === 0 ? { ...a, fixedAcquisitionPrice: a.fixedAcquisitionPrice || "500000000", expenses: a.expenses || "0", redevRightsValue: a.redevRightsValue || "100000000", addressJibun: a.addressJibun || "서울 강남구 역삼동 1", ...assetOver } : a));
+  return m;
+};
+export const MIXED = { isMixedUseHouse: true, useEstimatedAcquisition: false, residentialFloorArea: "150", nonResidentialFloorArea: "100", buildingFootprintArea: "100", mixedUseTotalLandArea: "200", mixedZoneType: "general_residential", mixedTransferHousingPrice: "500000000", mixedTransferCommercialBuildingPrice: "100000000", mixedTransferLandPricePerSqm: "2000000", mixedAcqHousingPrice: "350000000", mixedAcqCommercialBuildingPrice: "80000000", mixedAcqLandPricePerSqm: "1500000", mixedCommercialBaseArea: "100", mixedCommercialLocalStdPrice: "90000000" };
+export const mixedForm = (cf: J, over: J = {}): J => withIdentityHousingBuildingStdOnForm({ ...cf, assets: [{ ...cf.assets[0], ...MIXED, ...over }] } as J) as J;
+export async function menu(f: J): Promise<F & { ve: string[] }> {
+  const ve = validateAllSurchargeSteps(f).filter((e: J) => e.severity === "error").map((e: J) => `${e.field}: ${e.message}`);
+  const { status, json } = await post(MENU, { ...buildMultiHouseSurchargeApiBody(f), simulation: { acquisitionPrice: 500_000_000, expenses: 0 } });
+  const d = json?.data;
+  if (status !== 200) return { st: status, ve, err: JSON.stringify(json).slice(0, 300) };
+  const e = d?.headline?.result;
+  return { st: status, ve, ...ev(e), add: d?.rateImpact?.addonRate ?? null, ltdEx: d?.rateImpact?.lthdExcluded, ltd: d?.simulation?.withSurcharge?.longTermHoldingDeduction, tax: d?.simulation?.withSurcharge?.totalTax, ex: String(d?.simulation?.withSurcharge?.isExempt), warn: [...(e?.warnings ?? [])], raw: d, ev: e };
+}
+export const issues = (f: J) => [0, 1, 2, 3, 4, 5].flatMap((s) => { try { return collectStepIssues(s, f).map((i: J) => `${s}:${i.field}:${String(i.message).slice(0, 110)}`); } catch (e) { return [`${s}:ERR:${String(e).slice(0, 80)}`]; } }).filter((i) => !i.includes("addressJibun"));
+export async function single(cf: J): Promise<F & { body: J; is: string[] }> {
+  const is = issues(cf); const body = buildTransferTaxRequestBody(cf) as J;
+  const { status, json } = await post(SINGLE, body);
+  if (status !== 200) return { st: status, body, is, err: JSON.stringify(json).slice(0, 300) };
+  const r = json.data.result ?? json.data; const e = r.multiHouseSurchargeEvaluation ?? r.multiHouseSurchargeDetail;
+  return { st: status, body, is, ...ev(e), add: r.surchargeRate ? r.surchargeRate : null, ltd: r.longTermHoldingDeduction, ex: String(r.isExempt), tax: r.totalTax, warn: [...(e?.warnings ?? []), ...(r.warnings ?? [])], raw: json.data, ev: e };
+}
+export async function multi(cf: J): Promise<F & { body: J }> {
+  const body = { taxYear: Number(cf.transferDate.slice(0, 4)), annualBasicDeductionUsed: 0, basicDeductionAllocation: "EARLIEST_TRANSFER", properties: [{ ...buildPropertyPayload(cf), propertyId: "p1", propertyLabel: "p1" }] } as J;
+  const { status, json } = await post(MULTI, body);
+  if (status !== 200) return { st: status, body, err: JSON.stringify(json).slice(0, 300) };
+  const d = json.data; const p = d.properties?.[0] ?? {}; const e = p.multiHouseSurchargeEvaluation ?? p.multiHouseSurchargeDetail;
+  return { st: status, body, ...ev(e), add: p.surchargeRate ? p.surchargeRate : null, ltd: p.longTermHoldingDeduction, ex: String(p.isExempt), tax: d.totalTax, warn: [...(e?.warnings ?? []), ...(p.warnings ?? [])], raw: d, ev: e };
+}
+export async function mixed(cf: J, over: J = {}): Promise<F & { body: J; is: string[] }> {
+  const f = mixedForm(cf, over); const is = issues(f); const body = buildTransferTaxRequestBody(f) as J;
+  const { status, json } = await post(SINGLE, body);
+  if (status !== 200) return { st: status, body, is, err: JSON.stringify(json).slice(0, 300) };
+  const r = json.data.result ?? json.data; const e = r.multiHouseSurchargeEvaluation ?? r.multiHouseSurcharge ?? r.multiHouseSurchargeDetail;
+  return { st: status, body, is, ...ev(e), add: r.total?.surchargeAddon ?? null, ltd: r.housingPart?.longTermDeductionAmount, ex: String(r.housingPart?.isExempt), tax: r.total?.totalPayable ?? r.total?.transferTax, warn: r.warnings ?? [], raw: r, ev: e };
+}
+export const key = (x: F) => x.st !== 200 ? `st${x.st}` : x.n === undefined ? "noEval" : `n${x.n} ${x.t ?? "none"} sus${+!!x.sus} rs${+!!x.rs} [${x.xr}]`;
+/** 비교용 — 판정 echo 없음(명부 없는 1주택)은 n1 none과 같다고 본다 · 400은 뺀다 */
+export const same = (xs: F[]) => new Set(xs.filter((x) => x.st === 200).map((x) => (x.n === undefined || (x.n <= 1 && (x.t ?? "none") === "none") ? "none1" : key(x)))).size === 1;

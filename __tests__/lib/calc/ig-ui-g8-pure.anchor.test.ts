@@ -76,12 +76,12 @@ describe("[G8-B] IG-011 — 정당한 사유는 위반 유형별로 갈린다", 
     }
   });
 
-  it("B-2: 호별 배분이 1호 7 · 2호 3 · 3호 7이다 (상증령 §15⑧ 실측)", () => {
+  it("B-2: 호별 배분이 1호 7 · 2호 3 · 3호 7이다 (상증령 §15⑧ 실측) + 지분 감소의 법 §18의2⑤3호 단서(물납) 1", () => {
     const count = (t: string) =>
       src.split("\n").filter((l) => l.includes(`forViolation: "${t}"`)).length;
     expect(count("asset_disposal")).toBe(7);
     expect(count("business_cessation")).toBe(3);
-    expect(count("share_decrease")).toBe(7);
+    expect(count("share_decrease")).toBe(8);
     // ⑤4호(고용 미달)에는 §15⑧에 정당한 사유가 없다
     expect(count("employment_drop")).toBe(0);
   });

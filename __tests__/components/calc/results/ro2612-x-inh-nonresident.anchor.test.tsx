@@ -61,10 +61,10 @@ describe("비거주자 — 가업·영농상속공제 배제 사유 고지", () 
     expect(s).toContain("비거주자 — 가업상속공제(§18의2①)·영농상속공제(§18의3①)는 거주자의 사망으로 개시된 상속에만 적용");
   });
 
-  it("2023.1.1. 전 상속개시는 구 §18② 인용 (§18의2·§18의3 분리 전)", () => {
+  it("2023.1.1. 전 상속개시는 구 §18②1호·2호 인용 (§18의2·§18의3 분리 전)", () => {
     const r = withBiz("non_resident");
     const s = txt(show(DeductionBreakdownSection, { result: r, heirs: HEIRS, deathDate: "2022-06-01" }));
-    expect(s).toContain("가업상속공제·영농상속공제(구 §18②)는 거주자의 사망으로 개시된 상속에만 적용");
+    expect(s).toContain("가업상속공제(구 §18②1호)·영농상속공제(구 §18②2호)는 거주자의 사망으로 개시된 상속에만 적용");
   });
 
   it("비거주자라도 가업·영농 입력이 없으면 고지하지 않는다", () => {
@@ -176,7 +176,7 @@ describe("채무 협의분할 카드 ③ — 비거주자는 §14② 공제분�
     const sec = shareRow(s);
     expect(sec).not.toContain("100,000,000");
     expect(sec).not.toContain("8,000,000");
-    expect(sec).toContain("비거주자는 §14②로 공제되는 공과금만 싣습니다");
+    expect(sec).toContain("비거주자는 §14②로 공제되는 공과금·국내사업장 장부채무만 싣습니다");
     const rows = buildSummaryTable(r, HEIRS).rows;
     const row = (id: string) => rows.find((x) => x.rowId === id)!;
     expect(row("row-b-debt-publiccharge").perHeir.c).toBe(2_000_000);

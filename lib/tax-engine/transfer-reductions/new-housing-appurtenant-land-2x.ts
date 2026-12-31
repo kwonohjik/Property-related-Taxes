@@ -83,12 +83,13 @@ export const SEPARATE_LAND_TAX_REDUCTION_IDS: ReadonlySet<string> = new Set([
  * 둘 다 생략하면 종전과 같이 §99 계열 소득금액 차감 문구다.
  */
 export function separateLandCardReductionNotice(
-  items: ReadonlyArray<{ propertyType?: string }>,
+  items: ReadonlyArray<{ propertyType?: string; lawChangeNoticeFacts?: { partOfBuildingSale?: true } }>,
   incomeDeductionReducibles: ReadonlyArray<number>,
   articleIds?: ReadonlyArray<string | undefined>,
   taxReductionIds?: ReadonlyArray<string | undefined>,
 ): string | undefined {
-  if (!items.some((i) => i.propertyType === "land")) return undefined;
+  // 겸용·일반건물의 토지 파트 카드는 별도로 입력한 토지가 아니다 — 겸용의 배율 초과 토지 카드는 감면 대상 여부를 따로 정하고 안내한다(`excess-land-scope.ts`).
+  if (!items.some((i) => i.propertyType === "land" && !i.lawChangeNoticeFacts?.partOfBuildingSale)) return undefined;
   type Mech = "deduction" | "tax";
   const entries: { id: string | undefined; mech: Mech }[] = [];
   incomeDeductionReducibles.forEach((v, i) => {

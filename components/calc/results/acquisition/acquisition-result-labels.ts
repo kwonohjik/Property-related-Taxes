@@ -9,6 +9,7 @@
  *   세율 값만으로는 구별되지 않는다.
  */
 import { ACQUISITION } from "@/lib/tax-engine/legal-codes";
+import { ACQUISITION_NON_REALTY } from "@/lib/tax-engine/legal-codes";
 import { CORP_SURCHARGE_TYPE_LABELS } from "@/lib/tax-engine/acquisition-corp-surcharge";
 import type { AcquisitionExemptionType, AcquisitionTaxResult } from "@/lib/tax-engine/types/acquisition.types";
 
@@ -16,6 +17,7 @@ export const EXEMPTION_TYPE_LABELS = {
   government_acquisition: `국가·지방자치단체 취득 — 취득세 비과세 (${ACQUISITION.NON_TAXABLE_GOVERNMENT})`,
   trust_return: `신탁의 종료로 위탁자에게 반환 — 취득세 비과세 (${ACQUISITION.NON_TAXABLE_TRUST_RETURN})`,
   temporary_building: `임시건축물 취득 — 취득세 비과세 (${ACQUISITION.NON_TAXABLE_TEMPORARY_BUILDING})`,
+  inherited_vehicle: `사용할 수 없는 차량의 상속 — 취득세 비과세 (${ACQUISITION_NON_REALTY.NON_TAXABLE_INHERITED_VEHICLE})`,
 } satisfies Record<AcquisitionExemptionType, string>;
 
 // 법인·공장 중과 유형 라벨은 엔진 계산 과정 산식도 쓰므로 엔진 모듈(CORP_SURCHARGE_TYPE_LABELS)이 단일 출처다 (RO2612 S4)
@@ -30,6 +32,13 @@ export function corpSurchargeTypeLabel(type: string): string {
  */
 export function isGiftSurcharge(result: AcquisitionTaxResult): boolean {
   if (!result.isSurcharged || result.rateType !== "surcharge_regulated") return false;
-  const cause = result.acquisitionCause;
+  const cause = effectiveResultCause(result);
   return cause === "gift" || cause === "donation" || (cause === "burdened_gift" && !result.burdenedGiftBreakdown);
+}
+
+/** 세율·감면이 따른 취득원인 — 배우자·직계존비속 매매(§7⑪)는 전체 증여면 증여, 일부 유상이면 부담부증여와 같은 분리 계산이다 */
+export function effectiveResultCause(result: AcquisitionTaxResult): AcquisitionTaxResult["acquisitionCause"] {
+  if (result.familySaleOutcome === "gift") return "gift";
+  if (result.familySaleOutcome === "split") return "burdened_gift";
+  return result.acquisitionCause;
 }

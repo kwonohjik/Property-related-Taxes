@@ -3,16 +3,18 @@
  *
  * 적용 순서:
  *   배우자공제(§19) + max(기초공제(§18)+인적공제(§20①), 일괄공제(§21) 5억) + 금융공제(§22) + 재해공제(§23) + 동거주택공제(§23의2)
- *   → §24 종합한도 적용 (= 상속세 과세가액 - 상속인·수유자에 대한 사전증여재산)
+ *   → §24 종합한도 적용
  *
- * §24 종합한도: 상속공제 총액 ≤ (상속세 과세가액 - 상속인·수유자의 사전증여재산가액)
+ * §24 종합한도: 상속공제 총액 ≤ 상속세 과세가액 − (1호 선순위 상속인이 아닌 자의 유증등 · 2호 상속 포기로
+ *   다음 순위가 받은 재산 · 3호 가산한 증여재산(공제액 차감, 과세가액 5억 초과 시)) — inheritance-deduction-limit.ts
  *
  * 영농상속공제 관련 함수는 800줄 정책에 따라 inheritance-farming-deduction.ts로 분리 (2026-05-31).
  */
 
+import type { FamilyBusinessMediumGuard } from "../types/inheritance-family-business.types";
 import { INH } from "../legal-codes";
-import { isRealHeir } from "../inheritance-legal-share";
-import { isRenouncedHeir } from "../inheritance-legal-share";
+import { isSpouseSoleHeir, statutoryHeirIds } from "../inheritance-legal-share";
+import { inheritanceFilingMonths } from "../inheritance-gift-filing-era";
 import type {
   CalculationStep,
   EstateItem,
@@ -26,15 +28,17 @@ import type {
 } from "../types/inheritance-deduction-detail.types";
 import {
   calcFamilyBusinessDeductionDirect,
+  familyBusinessDirectYears,
   calcFamilyBusinessDeductionLegacy,
   calcFamilyBusinessDeductionPhase2,
-  resolveFamilyBusinessRequirements,
-  resolveFamilyBusinessHeirId,
 } from "./family-business";
+import { familyBusinessRequirementMeta, resolveFamilyBusinessInput } from "./family-business-per-business";
 import {
   calcPersonalDeductions,
 } from "./personal-deduction-calc";
 import {
+  cohabitLandValue,
+  formatCohabitPeriod,
   applyAncillaryLandLimit,
   isCohabitDeductionApplicableHouse,
   judgeCohabitHeir,
@@ -54,9 +58,12 @@ export {
 export {
   evaluateFarmingEligibility,
   evaluateFarmingEligibilityForHeir,
+  evaluateFarmingForDeduction,
   deriveQualifiedHeirIds,
   resolveEffectiveQualifiedHeirIds,
   calcFarmingDeduction,
+  isHeirIncomeTestExempt,
+  farmingFraudExclusionApplies,
 } from "./inheritance-farming-deduction";
 
 // ============================================================
@@ -98,6 +105,7 @@ import {
   calcFinancialDeduction,
   calcCohabitationDeduction,
 } from "./inheritance-deduction-items";
+import { inheritanceDeductionArticles } from "../data/inheritance-deduction-article";
 
 /**
  * 상속공제 전체 계산
@@ -120,8 +128,8 @@ export function calcInheritanceDeductions(
     disasterLossDeduction?: number;
   },
   familyBusinessAux?: {
-    /** §18의2② 200% 가드 산정용 — 가업상속공제 미적용 시 산출세액 (가업상속인 부담분). orchestrator 1차 산정값. */
-    taxIfNoFBD?: number;
+    /** §18의2② 중견기업 200% 판정 결과 — 가업상속인마다 1건(family-business-200pct-guard.ts) */
+    mediumGuards?: FamilyBusinessMediumGuard[];
     /** EstateItem.familyBusinessCategory 자동 합산용. 동거주택공제(§23의2) 지분(heirAllocations)도 여기서 읽는다. */
     estateItems?: EstateItem[];
   },
@@ -167,26 +175,27 @@ export function calcInheritanceDeductions(
   //    주 근거는 §2 4호 법문이다. 2305 회신 본문은 기준을 「민법 §1003 단독상속인」으로 두는데,
   //    대법원 2023.3.23. 2020그42 전원합의체(자녀 전원 포기 → 배우자 단독상속인) 이후의 해석례는
   //    찾지 못했다 — 확인 필요.
-  //    수유자(legatee)·영리법인 수증자(corporate)·명시 비상속인(isHeir===false, 예: 며느리 "기타")은
-  //    상속인이 아니므로 제외하고 판정. 단 대습상속인(substituteGroupId 보유)은 isHeir 잔재와 무관하게
-  //    상속인으로 취급 (isRealHeir 단일 진실 — C-1: 대습 며느리 탈락 → §21② 오판 → 일괄공제 부당 배제 방어).
-  const realHeirs = input.heirs.filter((h) => isRealHeir(h) || isRenouncedHeir(h));
-  const isSpouseSoleHeir =
-    realHeirs.length > 0 && realHeirs.every((h) => h.relation === "spouse");
+  //    수유자·법인·비상속인 "기타"·앞 순위가 있는 뒤 순위 친족(배우자가 있을 때 형제자매 등)은 상속인이 아니므로
+  //    빼고 판정한다(statutoryHeirIds 단일 진실 — 대습상속인·상속포기자 포함).
+  const statutoryIds = statutoryHeirIds(input.heirs);
+  const spouseSoleHeir = isSpouseSoleHeir(input.heirs);
   // §21① 단서: 정기신고(§67)·기한후신고(국기법 §45의3) 모두 없는 완전 무신고 시 일괄공제 5억 고정.
-  //   (기초+인적이 5억을 초과해도 5억만. 기한후신고는 단서 미해당 → 본문 max 유지.)
-  //   우선순위 §21②(배우자단독) > §21①단서(무신고) > 본문 max. KoreanLaw mst 276123 §21①.
+  //   (기초+인적이 5억을 초과해도 5억만. 2020.1.1. 이후 기한후신고는 단서 미해당 → 본문 max 유지,
+  //   그 전 기한후신고는 당시 단서가 §67 신고만 적어 5억 고정 — LUMP_SUM_LATE_FILING_MAX_FROM.)
+  //   우선순위 §21②(배우자단독) > §21①단서 > 본문 max. KoreanLaw mst 276123 §21①.
   const isUnfiled = input.isUnfiled === true;
+  const lateFiledBefore2020 = input.lateFiledBefore2020 === true;
   const chosenMethod: "lump_sum" | "itemized" = isNonResident
     ? "itemized" // C-12: 비거주자는 §21 일괄공제(5억) 배제 → 기초공제(§18)만 (personalTotal=0이라 itemized=2억)
-    : isSpouseSoleHeir
+    : spouseSoleHeir
     ? "itemized" // §21② 최우선 — 일괄공제(단서 5억 포함) 배제
-    : isUnfiled
-      ? "lump_sum" // §21① 단서 — 무신고 5억 고정
+    : isUnfiled || lateFiledBefore2020
+      ? "lump_sum" // §21① 단서 — 5억 고정
       : LUMP_SUM_DEDUCTION >= itemizedTotal
         ? "lump_sum" // 본문 max
         : "itemized";
-  const lumpSumForcedByUnfiled = !isSpouseSoleHeir && isUnfiled;
+  const lumpSumForcedByUnfiled = !spouseSoleHeir && isUnfiled;
+  const forcedByPre2020LateFiling = !spouseSoleHeir && !isUnfiled && lateFiledBefore2020;
   const chosenBasicPersonal =
     chosenMethod === "lump_sum" ? LUMP_SUM_DEDUCTION : itemizedTotal;
 
@@ -198,8 +207,9 @@ export function calcInheritanceDeductions(
     lumpSumAmount: LUMP_SUM_DEDUCTION,
     selectedAmount: chosenBasicPersonal,
     selectedMethod: chosenMethod,
-    spouseSoleHeirExclusion: isSpouseSoleHeir,
+    spouseSoleHeirExclusion: spouseSoleHeir,
     forcedByUnfiled: lumpSumForcedByUnfiled,
+    forcedByPre2020LateFiling,
   };
 
   // ⑤ 금융재산공제
@@ -208,24 +218,29 @@ export function calcInheritanceDeductions(
 
   // ⑥ 동거주택공제 (Phase E: 직접 입력 모드)
 
-  // G4: §23의2① 주택부수토지 면적한도 차감 — InheritanceDeductionInput 3필드 전부 입력 시
-  // 미입력 시 차감 없음 (자동 안분 fallback 금지 정책)
+  // G4: §23의2① 주택부수토지 면적한도 차감 — 다섯 칸을 모두 입력했을 때만(일부만이면 ⑧·⑫가 막는다).
+  //   초과분은 주택 평가액 중 토지 몫(토지·건물 기준시가 비율)에서 뺀다.
+  const landStd = input.ancillaryLandStdPrice;
+  const buildingStd = input.ancillaryBuildingStdPrice;
+  const housePrice = input.cohabitHouseStdPrice ?? 0;
   const ancillaryLimitResult = applyAncillaryLandLimit(
     input.buildingFootprintArea,
     input.ancillaryLandArea,
     input.ancillaryLandRegion,
-    input.cohabitHouseStdPrice ?? 0,
-    input.ancillaryLandStdPrice,
+    housePrice,
+    landStd !== undefined && buildingStd !== undefined ? cohabitLandValue(housePrice, landStd, buildingStd) : undefined,
+    baseDate, // §154⑦ 배율 시행일
   );
   // G4 차감 후 실질 공시가격 (directAmount 모드는 사용자가 이미 반영한 금액이므로 적용 안 함)
   const adjustedCohabitHouseStdPrice = ancillaryLimitResult.adjustedHousePrice;
-  // G4 사용 여부: 3필드 전부 입력 시에만 number(0 포함), 미입력 시 undefined
+  // G4 사용 여부: 다섯 칸 전부 입력 시에만 number(0 포함), 미입력 시 undefined
   // 0 = 한도 이내(차감 없음), >0 = 초과 차감액, undefined = G4 미사용
   const g4Used =
     input.ancillaryLandArea !== undefined &&
     input.buildingFootprintArea !== undefined &&
     input.ancillaryLandRegion !== undefined &&
-    input.ancillaryLandStdPrice !== undefined;
+    landStd !== undefined &&
+    buildingStd !== undefined;
   const ancillaryLandLimitReduction = g4Used
     ? ancillaryLimitResult.limitReductionAmount
     : undefined;
@@ -244,7 +259,7 @@ export function calcInheritanceDeductions(
   const directJudgments = isDirectMode
     ? input.heirs
         .filter((h) => h.isCohabitant === true)
-        .map((h) => judgeCohabitHeir(h.id, h, 0, baseDate))
+        .map((h) => judgeCohabitHeir(h.id, h, 0, baseDate, statutoryIds))
     : [];
   const directTenYearFailed =
     !directJudgments.some((j) => j.qualified) &&
@@ -280,13 +295,14 @@ export function calcInheritanceDeductions(
       deduction: 0,
       breakdown: [
         {
-          label: `동거주택공제 미적용 — 동거기간 ${failed.cohabitYears!.effectiveYears}년 < 10년 (§23의2①1호, 미성년 기간 제외)`,
+          label: `동거주택공제 미적용 — 동거기간 ${formatCohabitPeriod(failed.cohabitYears!.effectiveYears, failed.cohabitYears!.effectiveMonths)} < 10년 (§23의2①1호, 미성년 기간 제외)`,
           amount: 0,
           lawRef: INH.COHABIT_DEDUCTION,
         },
       ],
     };
     cohabitDeductionDetail = {
+      isDirectInput: true,
       housingValue: directAmount,
       securedDebt: 0,
       base: 0,
@@ -315,6 +331,7 @@ export function calcInheritanceDeductions(
     };
     // directAmount 모드: 내부 산식은 단순 — housingValue=directAmount, securedDebt=0, base=directAmount, rate=1.0
     cohabitDeductionDetail = {
+      isDirectInput: true,
       housingValue: directAmount,
       securedDebt: 0,
       base: directAmount,
@@ -337,6 +354,8 @@ export function calcInheritanceDeductions(
         baseDate,
         undefined,
         ancillaryLandLimitReduction,
+        undefined,
+        input.cohabitLeaseDeposit ?? 0,
       );
       cohabitResult = { deduction: cohabitFull.deduction, breakdown: cohabitFull.breakdown };
       cohabitDeductionDetail = cohabitFull.detail;
@@ -400,6 +419,7 @@ export function calcInheritanceDeductions(
           undefined,
           ancillaryLandLimitReduction,
           { qualified: j.qualifiedAllocationTotal, total: j.allocationTotal },
+          input.cohabitLeaseDeposit ?? 0,
         );
         cohabitResult = { deduction: cohabitFull.deduction, breakdown: cohabitFull.breakdown };
         cohabitDeductionDetail = { ...cohabitFull.detail, heirJudgments: j.heirJudgments };
@@ -414,50 +434,50 @@ export function calcInheritanceDeductions(
     input.farming,
     familyBusinessAux?.estateItems,
     input.deathDate,
+    input.heirs,
+    // 비거주자는 거주자 전용 공제라 확인을 따지지 않는다
+    isNonResident || input.farmingWholeReceiptConfirmed,
   );
   const farmingDeduction = isNonResident ? 0 : farmingResult.deduction; // §18의3 거주자 전용
   const farmingDetail = farmingResult.detail;
 
+  const articles = inheritanceDeductionArticles(input.deathDate);
+
   // ⑧ 가업상속공제 (§18의2 + 상증령 §15, 2026-05-21 정밀화)
   //    분기 우선순위: Phase E directAmount > Phase B familyBusiness 객체 > legacy familyBusinessValue+Years
+  const filingMonths = inheritanceFilingMonths({ decedentType: input.decedentType, foreignAddressHeir: input.foreignAddressHeir });
   const bizPhaseResult = (() => {
     if (input.familyBusinessDirectAmount !== undefined && input.familyBusinessDirectAmount > 0) {
       return calcFamilyBusinessDeductionDirect(
         input.familyBusinessDirectAmount,
-        INH.FAMILY_BUSINESS_DEDUCTION,
+        articles.familyBusiness,
+        familyBusinessDirectYears(input),
+        input.deathDate,
       );
     }
     if (input.familyBusiness) {
-      // 요건 자동판정(Phase 1): 가업상속인 birthDate를 heirs[heirId]에서 도출(없으면 familyBusiness.heirBirthDate).
-      //   heirs·baseDate(상속개시일) 모두 스코프 내 → 스레딩 불필요. (eligibility-autoderive.engine.design.md)
-      //   H-3 fix: heirId가 undefined일 때 자연인 1명이면 자동선택 fallback (resolveFamilyBusinessHeirId).
-      //   UI display fallback(FamilyBusinessHeirSelector effectiveHeirId)과 동일 규칙 — 3중 패턴.
-      const resolvedHeirId = resolveFamilyBusinessHeirId(
-        input.heirs,
-        input.familyBusiness.heirId,
-      );
-      const heirBirthDate =
-        input.heirs.find((h) => h.id === resolvedHeirId)?.birthDate ??
-        input.familyBusiness.heirBirthDate;
-      const resolved = resolveFamilyBusinessRequirements(
-        // C-13: 비거주자 요건(§18의2①)을 eligibility에 전달 (resolvedInput이 ...input spread)
-        { ...input.familyBusiness, decedentType: input.decedentType },
-        heirBirthDate,
-        baseDate,
-      );
+      // 요건 자동판정(Phase 1) — 200% 판정과 같은 입력 (eligibility-autoderive.engine.design.md)
+      const resolved = resolveFamilyBusinessInput(input.familyBusiness, input, baseDate);
       return calcFamilyBusinessDeductionPhase2({
         input: resolved.resolvedInput,
         estateItems: familyBusinessAux?.estateItems,
         familyBusinessValueOverride: input.familyBusinessValue,
-        taxIfNoFBD: familyBusinessAux?.taxIfNoFBD ?? 0,
-        lawRef: INH.FAMILY_BUSINESS_DEDUCTION,
-        resolvedMeta: { filingDeadline: resolved.filingDeadline, source: resolved.source },
+        heirs: input.heirs,
+        mediumGuards: familyBusinessAux?.mediumGuards,
+        lawRef: articles.familyBusiness,
+        resolvedMeta: {
+          filingDeadline: resolved.filingDeadline,
+          ...familyBusinessRequirementMeta(resolved),
+          ...(resolved.ceoHalfDependsOnUnit ? { ceoHalfDependsOnUnit: true } : {}),
+          ...(resolved.ceoFiveYearsDependsOnMethod ? { ceoFiveYearsDependsOnMethod: true } : {}),
+          ...(resolved.ceoFiveYearsDependsOnFirstDay ? { ceoFiveYearsDependsOnFirstDay: true } : {}),
+        },
       });
     }
     return calcFamilyBusinessDeductionLegacy(
       input.familyBusinessValue ?? 0,
       input.familyBusinessYears,
-      INH.FAMILY_BUSINESS_DEDUCTION,
+      articles.familyBusiness,
       input.deathDate, // 개정연혁 한도 (계획서 §5-6) — 미입력 시 현행본
     );
   })();
@@ -466,7 +486,7 @@ export function calcInheritanceDeductions(
   const bizResult = { deduction: familyBusinessDeduction, breakdown: bizPhaseResult.detail.breakdown };
 
   // §23 재해손실공제 (상속공제 7종 중 하나 — §23의2 동거주택 앞, 조문 순서)
-  const casualtyResult = calcCasualtyLossDeduction(input.casualtyLoss, baseDate);
+  const casualtyResult = calcCasualtyLossDeduction(input.casualtyLoss, baseDate, filingMonths);
   const casualtyLossDeduction = isNonResident ? 0 : casualtyResult.deduction; // §23 거주자 전용
 
   // 배우자 + 기초/일괄 + 나머지 합계
@@ -485,6 +505,7 @@ export function calcInheritanceDeductions(
     taxableEstateValue,
     priorGiftToHeirTotal,
     limitParams,
+    input.deathDate, // §24 단서(과세가액 5억원)는 2016.1.1. 이후 개시분
   );
   const { limitedDeduction, ceiling, wasCapped, ceilingDetail } = limitResult;
 
@@ -497,7 +518,7 @@ export function calcInheritanceDeductions(
         ]
       : [
           ...(chosenMethod === "lump_sum"
-            ? [{ label: lumpSumForcedByUnfiled ? `일괄공제 — 무신고 5억 고정 (${INH.LUMP_SUM} 단서)` : `일괄공제 (${INH.LUMP_SUM})`, amount: LUMP_SUM_DEDUCTION, lawRef: INH.LUMP_SUM }]
+            ? [{ label: lumpSumForcedByUnfiled ? `일괄공제 — 무신고 5억 고정 (${INH.LUMP_SUM} 단서)` : forcedByPre2020LateFiling ? `일괄공제 — 2020.1.1. 전 기한후신고 5억 고정 (${INH.LUMP_SUM} 단서)` : `일괄공제 (${INH.LUMP_SUM})`, amount: LUMP_SUM_DEDUCTION, lawRef: INH.LUMP_SUM }]
             : [
                 { label: `기초공제 (${INH.BASIC_DEDUCTION})`, amount: basicDeduction, lawRef: INH.BASIC_DEDUCTION },
                 ...personalResult.breakdown.slice(0, -1), // 합계 행 제외
@@ -558,7 +579,7 @@ export function calcInheritanceDeductions(
     familyBusinessDetail,
     totalDeduction: limitedDeduction,
     chosenMethod,
-    lumpSumExcludedBySpouseSoleHeir: isSpouseSoleHeir,
+    lumpSumExcludedBySpouseSoleHeir: spouseSoleHeir,
     lumpSumForcedByUnfiled,
     breakdown,
     appliedLaws: [
@@ -569,8 +590,8 @@ export function calcInheritanceDeductions(
       INH.FINANCIAL_DEDUCTION,
       ...(casualtyLossDeduction > 0 ? [INH.DISASTER_DEDUCTION] : []),
       INH.COHABIT_DEDUCTION,
-      INH.FARMING_DEDUCTION,
-      INH.FAMILY_BUSINESS_DEDUCTION,
+      articles.farming,
+      articles.familyBusiness,
       INH.DEDUCTION_LIMIT,
     ],
     // E6 detail 노출

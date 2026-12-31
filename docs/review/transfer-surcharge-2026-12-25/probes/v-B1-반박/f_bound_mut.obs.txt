@@ -1,0 +1,8 @@
+[나목 신청5-09] iss=[] tot=299816000 calc=272560000 add=0.2 relief=- st=multi_house_2 lthd=0 sus=false/basis=-/clause=- n=2 xr= W=[] 
+[나목 신청5-10] iss=[] tot=299816000 calc=272560000 add=0.2 relief=- st=multi_house_2 lthd=0 sus=false/basis=-/clause=- n=2 xr= W=[] 
+[다목 계약5-09] iss=[] tot=299816000 calc=272560000 add=0.2 relief=- st=multi_house_2 lthd=0 sus=false/basis=-/clause=- n=2 xr= W=[] 
+[다목 계약5-10] iss=[] tot=299816000 calc=272560000 add=0.2 relief=- st=multi_house_2 lthd=0 sus=false/basis=-/clause=- n=2 xr= W=[] 
+[3호 3억 거주2년] iss=[] tot=299816000 calc=272560000 add=0.2 relief=- st=multi_house_2 lthd=0 sus=false/basis=-/clause=- n=2 xr= W=[] 
+[3호 3억1원 거주2년] iss=[] tot=299816000 calc=272560000 add=0.2 relief=- st=multi_house_2 lthd=0 sus=false/basis=-/clause=- n=2 xr= W=[] 
+[3호 2억 거주1년] iss=[] tot=299816000 calc=272560000 add=0.2 relief=- st=multi_house_2 lthd=0 sus=false/basis=-/clause=- n=2 xr= W=[] 
+[3호 2억 거주0.9년] iss=[] tot=299816000 calc=272560000 add=0.2 relief=- st=multi_house_2 lthd=0 sus=false/basis=-/clause=- n=2 xr= W=[] 

@@ -1,0 +1,40 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true),
+}));
+import { body, run, child } from "./_h";
+const W = (n: number) => (n ?? 0).toLocaleString("en-US");
+const gift = (y: number) => ({ giftDate: `${y - 2}-03-01`, giftAmount: 550_000_000, giftTaxPaid: 90_000_000, giftTaxBase: 500_000_000, isHeir: true, doneeId: "h1", beneficiaryType: "heir", doneeName: "자녀1" });
+const heirs = [child("h1", "자녀1"), child("h2", "자녀2")];
+const DEATHS = ["2006-12-31", "2007-01-01", "2008-05-10", "2011-12-31", "2012-01-01", "2012-01-20", "2012-02-01", "2012-02-02", "2013-05-10", "2015-06-30", "2015-07-01", "2024-05-10"];
+const foreign = { foreignTaxPaid: 100_000_000, foreignInheritanceTaxBase: 500_000_000 };
+const st30 = (d: string) => {
+  const y = Number(d.slice(0, 4));
+  return { shortTermReinheritPriorDeathDate: `${y - 2}-01-10`, shortTermReinheritTaxPaid: 400_000_000, shortTermReinheritAssets: [{ name: "재산", priorValue: 500_000_000 }], shortTermReinheritPriorEstateValue: 2_000_000_000, ...(y >= 2003 && y < 2020 ? { shortTermReinheritPriorTaxEquivalent: 0 } : {}) };
+};
+/** 당시 시행본 기준 무신고 가산세(결정일 ≥ 2011.1.1. 전제) */
+function expectNone(d: string, gross: number, g28: number, fin: number, fraud: boolean) {
+  if (d < "2007-01-01") return Math.floor(gross * 0.2); // 구 상증법 §78① (부정 40% 없음)
+  if (d < "2012-01-01") return Math.floor(((gross - g28) * (fraud ? 4 : 2)) / 10); // §47의2①·②·⑧
+  if (d < "2015-07-01") return fraud ? Math.floor((gross * 4) / 10) : Math.floor(((gross - g28) * 2) / 10); // §47의2①3호·⑤ / ②
+  return Math.floor((fin * (fraud ? 4 : 2)) / 10);
+}
+for (const [label, mk] of [
+  ["공제없음", () => ({ gifts: [], credit: {} })],
+  ["§28", (d: string) => ({ gifts: [gift(Number(d.slice(0, 4)))], credit: {} })],
+  ["§29", () => ({ gifts: [], credit: foreign })],
+  ["§30", (d: string) => ({ gifts: [], credit: st30(d) })],
+  ["§28+29+30", (d: string) => ({ gifts: [gift(Number(d.slice(0, 4)))], credit: { ...foreign, ...st30(d) } })],
+] as [string, (d: string) => { gifts: object[]; credit: object }][]) {
+  it(`무신고 — ${label}`, async () => {
+    for (const d of DEATHS) for (const reason of ["normal", "fraudulent"] as const) {
+      const { gifts, credit } = mk(d);
+      const x = await run(body({ deathDate: d, cash: 2e9, heirs, gifts, credit, status: "none", fp: { penaltyReason: reason } }));
+      if (x.status !== 200) { console.log(label, d, reason, "HTTP", x.status, x.v, JSON.stringify(x.json).slice(0, 260)); continue; }
+      const r = x.r, c = r.creditDetail, gross = r.computedTax + r.generationSkipSurcharge;
+      const exp = expectNone(d, gross, c.giftTaxCredit, r.finalTax, reason === "fraudulent");
+      console.log(label, d, reason, "⑧", x.v ?? "통과", "산출", W(gross), "28/29/30", W(c.giftTaxCredit), W(c.foreignTaxCredit), W(c.shortTermReinheritCredit), "결정", W(r.finalTax), "| 앱", W(r.underreportPenalty), "기대", W(exp), exp === r.underreportPenalty ? "=" : `차 ${W(r.underreportPenalty - exp)}`, r.warnings?.length ? "경고 " + r.warnings.length : "");
+    }
+  });
+}

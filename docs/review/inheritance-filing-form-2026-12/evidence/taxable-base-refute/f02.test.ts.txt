@@ -1,0 +1,43 @@
+import { describe, it, vi } from "vitest";
+import { NextRequest } from "next/server";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { POST as GIFT } from "@/app/api/calc/gift/route";
+import { filterInheritancePriorGiftCandidates, candidateToPriorGifts } from "@/lib/calc/prior-gift-lookup";
+import { syncPriorGiftsToHeirs } from "@/lib/calc/prior-gift-heir-sync";
+import { run, SP, K1, K2 } from "./h";
+
+async function giftHistory(id: string, giftDate: string, value: number, farm: boolean) {
+  const input = {
+    giftDate, donorRelation: "lineal_ascendant_adult", donor: "father",
+    giftItems: [{ id: "L1", category: "real_estate_land", name: "전(田)", marketValue: value, ...(farm ? { isFarmlandGiftReduction: true } : {}) }],
+    priorGiftsWithin10Years: [], isGenerationSkip: false, isMinorDonee: false,
+    deductionInput: { donorRelation: "lineal_ascendant_adult" }, creditInput: { isFiledOnTime: true },
+  };
+  const res = await GIFT(new NextRequest("http://localhost/api/calc/gift", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) }));
+  const j = await res.json();
+  if (res.status !== 200) { console.log("gift HTTP", res.status, JSON.stringify(j).slice(0, 500)); return null; }
+  const r = j.result;
+  console.log(`증여세 이력 ${giftDate} ${value} farm=${farm}: ⑤`, r.taxBase, "⑦", r.computedTax, "final", r.finalTax, "감면", JSON.stringify(r.farmlandReductionDetail)?.slice(0, 300));
+  return { id, taxType: "gift", title: `증여 ${giftDate}`, clientId: null, createdAt: "2025-01-01T00:00:00Z", inputData: { ...input, priorGifts: [] }, resultData: r };
+}
+describe("F02", () => {
+  it("§71 감면 농지 이력 → 상속 사전증여", async () => {
+    const heirs = [SP, K1, K2];
+    const none = await run("증여 없음", {});
+    for (const [v, farm] of [[2.5e8, true], [2.5e8, false], [8e8, true]] as const) {
+      const rec = await giftHistory("h1", "2021-09-15", v, farm);
+      if (!rec) continue;
+      const { candidates, warnings } = filterInheritancePriorGiftCandidates([rec] as never, "2025-09-10", [], "male");
+      console.log(" 후보", candidates.length, "경고", JSON.stringify(warnings), "옮기는 가액", candidates[0]?.aggregationValue);
+      if (!candidates[0]) continue;
+      const rows = syncPriorGiftsToHeirs(candidateToPriorGifts(candidates[0], { forInheritance: true }).map((r) => ({ ...r, doneeId: "k1" })) as never, heirs as never);
+      console.log(" 행", JSON.stringify(rows));
+      const a = await run(`농지 ${v} farm=${farm}`, { preGiftsWithin10Years: rows }, heirs);
+      if (a && none) console.log("  ⑱ 차이", a.r.taxableEstateValue - none.r.taxableEstateValue, "final 차이", a.r.finalTax - none.r.finalTax, "증여세액공제", a.r.priorGiftTaxCredit ?? a.r.giftTaxCredit);
+    }
+  });
+});

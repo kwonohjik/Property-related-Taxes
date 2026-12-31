@@ -69,7 +69,8 @@ export function SellingHouseExclusionSection({ value, onChange, askEmployeeHousi
           })
         }
         title="사원용 주택"
-        description="종업원에게 10년 이상 무상 제공"
+        // SR1225-99 — 명부 행(`HouseEntrySpecialExclusionSection`)과 같은 문구(4호는 특수관계인인 종업원을 뺀다)
+        description="종업원(특수관계인 제외)에게 10년 이상 무상 제공하는 사용자 소유 주택 (소령 §167의3①4호)"
       >
         <div className="space-y-1 pt-1" data-field="sellingHouseExclusion.freeProvisionYears">
           <label className="block text-caption text-muted-foreground font-medium">무상 제공 기간 (년)</label>
@@ -105,7 +106,8 @@ export function SellingHouseExclusionSection({ value, onChange, askEmployeeHousi
         checked={v.isTaxSpecialExemption ?? false}
         onCheckedChange={(b) => patch({ isTaxSpecialExemption: b })}
         title="조특법 감면주택 (소령 §167의3①5호)"
-        description="조특법 §77·§98의2·§98의3·§98의5~§98의8·§99·§99의2·§99의3에 따라 양도소득세가 감면되는 주택. §97·§97의2·§98 감면 임대주택은 「양도 주택이 조특법 감면 임대주택인 경우」에 입력하세요."
+        // SR1225-128 — §77은 2021.2.17. 시행본에서 5호에 들어왔다
+        description="조특법 §77(2021.2.17. 이후 양도분부터)·§98의2·§98의3·§98의5~§98의8·§99·§99의2·§99의3에 따라 양도소득세가 감면되는 주택. §97·§97의2·§98 감면 임대주택은 「양도 주택이 조특법 감면 임대주택인 경우」에 입력하세요."
       />
 
       {/* 문화재 주택 */}

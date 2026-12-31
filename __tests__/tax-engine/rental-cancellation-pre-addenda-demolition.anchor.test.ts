@@ -36,6 +36,7 @@ const house = (over: Partial<HouseInfo> = {}): HouseInfo => ({
   rentalStartOfficialPrice: 250_000_000,
   rentalCancelledDate: d("2019-03-01"),
   rentalCancellationReason: "auto",
+  terminatedRegistrationType: "short_term", // SR1225-18 — 가목 비아파트는 말소 전 등록 유형(단기)이어야 부칙 제5조① 대상
   ...over,
 });
 
@@ -63,7 +64,7 @@ describe("DS 고지", () => {
   const input = (h: HouseInfo) => ({ houses: [h], transferDate: T }) as unknown as MultiHouseSurchargeInput;
   it("DS-5 ★ 멸실 예 → 장기임대주택으로 보지 않았다 + 3118·2231 + 확인 필요", () => {
     const [n] = addenda7DeemedCancellationNotices(input(house({ preAddendaDemolished: true })));
-    expect(n).toContain("주택 r: 2020.8.18. 전에 재건축·재개발 등으로 멸실된 임대주택이라");
+    expect(n).toContain("보유 주택(2014-01-01 취득): 2020.8.18. 전에 재건축·재개발 등으로 멸실된 임대주택이라");
     expect(n).toContain("서면-2022-법규재산-3118(기획재정부 조세정책과-2231, 2024.12.9.)");
     expect(n).toContain("확인 필요");
     expect(n).not.toContain("이 간주 말소에도");

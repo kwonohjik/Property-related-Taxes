@@ -1,0 +1,49 @@
+import { it } from "vitest";
+import { A, B, C, EOK, cash, fbStock, form, go, hist, importRows, pick, row, show, W, inh } from "./g4h";
+const su = (donor: string, date: string, v: number, extra: object = {}) => form(donor, date, v, { specialTreatment: "startup", startupInvestmentCompleted: true, specialTreatmentDoneeAge: "35", specialTreatmentDonorAge: "65", ...extra });
+async function flow(tag: string, fs: [string, any][], who: any, o: any = {}) {
+  const recs: any[] = [];
+  for (const [id, f] of fs) { const h = await hist(id, f); show(id, h.r); if (h.v8 || h.err) console.log("  이력 ⑧", h.v8, h.err); if (h.r) recs.push(h.rec); }
+  const { out, warnings } = importRows(recs, o.death ?? "2026-06-01", o); if (warnings.length) console.log("  제외", JSON.stringify(warnings));
+  const rows = out.flatMap((x) => x.rows).map((g) => pick(g, typeof who === "function" ? who(g) : who)); rows.forEach((g) => console.log("  행", row(g)));
+  return { rows, x: await go(tag, rows, { warn: 700, ...o }) };
+}
+const per = (r: any) => { for (const [k, p] of Object.entries(r?.heirAllocationResult?.perHeir ?? {}) as any) console.log("    ", k, "직접 과표", W(p.priorGiftTaxBase ?? p.directTaxBase), "⑥", W(p.taxBaseShare), "⑪", W(p.computedTaxShare), "⑫c", W(p.priorGiftTaxCredit ?? p.giftTaxCredit), "특례", W(p.specialTreatmentCredit), "⑮", W(p.finalTax)); };
+
+it("비과세(폼 필드 exemptionItems)", async () => {
+  await flow("장애인신탁 7억", [["ex", form("father", "2020-03-01", 7 * EOK, { exemptionItems: [{ ruleId: "gift_disabled_trust", claimedAmount: 7 * EOK }] })]], A);
+  await flow("공익신탁 3억/5억", [["ex2", form("father", "2020-03-01", 5 * EOK, { exemptionItems: [{ ruleId: "gift_public_trust", claimedAmount: 3 * EOK }] })]], A);
+  await flow("창업 10억 + 일반 5억(신탁 3억)", [["ex3", su("father", "2020-03-01", 0, { giftItems: [cash("s", 10 * EOK, { isSpecialTreatmentAsset: true }), cash("n", 5 * EOK, { isSpecialTreatmentAsset: false })], exemptionItems: [{ ruleId: "gift_public_trust", claimedAmount: 3 * EOK }] })]], A);
+  await flow("창업 10억 + 일반 5억 전액 신탁", [["ex4", su("father", "2020-03-01", 0, { giftItems: [cash("s", 10 * EOK, { isSpecialTreatmentAsset: true }), cash("n", 5 * EOK, { isSpecialTreatmentAsset: false })], exemptionItems: [{ ruleId: "gift_public_trust", claimedAmount: 5 * EOK }] })]], A);
+});
+it("다른 부모 창업자금이 앞 회차인 이력", async () => {
+  const pm = { giftDate: "2018-06-01", isHeir: true, giftAmount: 5 * EOK, giftTaxPaid: 0, donor: "mother", specialTreatmentType: "startup", priorSpecialTaxPaid: 0 };
+  const fs: [string, any][] = [["모1차", su("mother", "2018-06-01", 5 * EOK)], ["부2차", su("father", "2020-06-01", 5 * EOK, { priorGifts: [pm] })]];
+  const both = await flow("성별 모름 — 안내대로 둘 다", fs, A, { heirs: [A, B] }); per(both.x.r);
+  const only = await flow("피상속인 남성", fs, A, { heirs: [A, B], gender: "male" }); per(only.x.r);
+  // 과세표준을 5억(공제는 모 증여가 이미 씀)으로 두면
+  const m = await go("부2차 과세표준 5억 직접", only.rows.map((g) => ({ ...g, giftTaxBase: 5 * EOK, priorGiftTaxBaseInputMode: "manual" })), { heirs: [A, B] }); per(m.r);
+  // 큰 금액
+  const pm2 = { ...pm, giftAmount: 10 * EOK, priorSpecialTaxPaid: 50_000_000 };
+  const big = await flow("모 10억 → 부 20억", [["모1", su("mother", "2018-06-01", 10 * EOK)], ["부2", su("father", "2020-06-01", 20 * EOK, { priorGifts: [pm2] })]], A, { heirs: [A, B], gender: "male" }); per(big.x.r);
+  const m2 = await go("부 20억 과세표준 20억 직접", big.rows.map((g) => ({ ...g, giftTaxBase: 20 * EOK, priorGiftTaxBaseInputMode: "manual" })), { heirs: [A, B] }); per(m2.r);
+});
+it("부 1차 → 모 2차 → 부 사망", async () => {
+  const pf = { giftDate: "2018-06-01", isHeir: true, giftAmount: 10 * EOK, giftTaxPaid: 0, donor: "father", specialTreatmentType: "startup", priorSpecialTaxPaid: 50_000_000 };
+  const x = await flow("부1 모2", [["부1", su("father", "2018-06-01", 10 * EOK)], ["모2", su("mother", "2020-06-01", 5 * EOK, { priorGifts: [pf] })]], A, { heirs: [A, B], gender: "male" }); per(x.x.r);
+});
+it("영리법인: 1차가 5년 밖, 2차 5년 안", async () => {
+  const p = { giftDate: "2019-03-10", isHeir: true, giftAmount: 3 * EOK, giftTaxPaid: 0, donor: "other", sameDonorAsCurrent: true, giftTaxBase: 3 * EOK, computedTax: 50_000_000 };
+  const h1 = await hist("k1", form("other", "2019-03-10", 3 * EOK)); const h2 = await hist("k2", form("other", "2022-06-10", 4 * EOK, { priorGifts: [p] })); show("k1", h1.r); show("k2", h2.r); console.log("⑧", h2.v8, h2.err);
+  const { out } = importRows([h1.rec, h2.rec], "2026-06-01", { corp: ["k1", "k2"] });
+  const rows = out.flatMap((x) => x.rows).map((g) => pick(g, C)); rows.forEach((g) => console.log("  행", row(g)));
+  await go("이력", rows, { heirs: [A, C] });
+  await go("직접", rows.map((g) => ({ giftDate: g.giftDate, giftAmount: g.giftAmount, giftTaxPaid: 0, isHeir: false, beneficiaryType: "corporate", doneeId: "co" })), { heirs: [A, C] });
+  // 앞=직접, 뒤=이력
+  await go("앞 직접 + 뒤 이력", rows.map((g) => g.giftDate === "2019-03-10" ? { giftDate: g.giftDate, giftAmount: g.giftAmount, giftTaxPaid: 0, isHeir: false, beneficiaryType: "corporate", doneeId: "co" } : g), { heirs: [A, C] });
+});
+it("재산종류 — 아파트 이력", async () => {
+  const h = await hist("apt", form("father", "2020-03-01", 0, { giftItems: [{ id: "L", category: "real_estate_apartment", name: "반포 아파트", marketValue: 5 * EOK }] }));
+  const { out, candidates } = importRows([h.rec], "2026-06-01"); console.log("후보 재산", candidates[0].propertyCategory, candidates[0].propertyName, row(out[0].rows[0]));
+});
+void fbStock; void inh;

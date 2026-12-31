@@ -11,7 +11,8 @@
  * 이 카드가 합계 기준 분납이다. 2019+ 명의신탁 몫(실제소유자 납부)은 `heading`을 달리해 이 카드를 한 번 더 그린다.
  * 상속은 결과 화면이 `finalTax`에 «§70①에 따라 납부할 금액»(결정세액 − §74 징수유예 − ㊸ 물납 신청액,
  * `inheritancePayableBaseTax`)을 넘기고 `baseLabel`로 그 뜻을 적는다(상증법 §70①1호·6호 → §70②).
- * (상속 별지9호는 신고납부칸 미계산이고, ㊱ 면제분 납부세액이 있으면 이 카드 합계가 별지9호 ㊶과 다르다 — 확인 필요)
+ * 상속 ㊱ 면제분 납부세액(영리법인)은 이 카드의 분납 기준에 넣지 않고, 따로 신고기한에 낸다는 줄과 금액만 보인다
+ * (사용자 결정 2026-12-26). 별지9호 ㊺ 신고납부는 그 금액을 포함한다(㊶ − ㊷ − ㊸ − ㊹).
  * 연부연납(§71)과 배타이며, 상속에서는 applyLongTermInstallment(연부연납 ON) 시 비표시.
  *
  * 설계: docs/02-design/features/inheritance-gift-installment-split.ui.design.md
@@ -19,6 +20,7 @@
 
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import { displayDueDate } from "@/lib/calc/inheritance-gift-filing-deadline";
+import { lateFilingSplitBlockReason } from "@/lib/calc/inheritance-gift-filing-deadline";
 import {
   calcInstallmentSplit,
   isInstallmentSplitEligible,
@@ -42,10 +44,14 @@ export interface SplitPaymentCardProps {
   installmentDueDate?: string;
   /** 분납 신청 여부 */
   splitPaymentEnabled: boolean;
-  /** 분납 희망액 (원, 미입력 undefined → 최대 분납액) */
+  /** 분납 희망액 (원, 미입력 undefined → 최대 분납액, 0은 0) */
   splitPaymentAmount?: number;
   /** 연부연납(§71) 신청 여부 — true면 분납 비표시 (상속 전용, 증여는 생략) */
   applyLongTermInstallment?: boolean;
+  /** 기한 후 신고일 — 있으면 일정 대신 분납하지 않는 이유를 적는다 */
+  lateFilingDate?: string;
+  /** 상속 별지9호 ㊱ 면제분 납부세액(합계액) — 분납 기준 밖. 0·미전달이면 줄이 없다 */
+  exemptedPayable?: number;
   /** 같은 카드를 몫별로 여러 번 그릴 때의 몫 이름 — 제목 뒤에 붙고 testid 접미사가 된다 */
   heading?: string;
   testIdSuffix?: string;
@@ -65,6 +71,8 @@ export function SplitPaymentCard({
   splitPaymentEnabled,
   splitPaymentAmount,
   applyLongTermInstallment,
+  lateFilingDate,
+  exemptedPayable,
   heading,
   testIdSuffix = "",
 }: SplitPaymentCardProps) {
@@ -73,6 +81,21 @@ export function SplitPaymentCard({
     return null;
   }
 
+  const blockedReason = lateFilingSplitBlockReason(lateFilingDate);
+  if (blockedReason) {
+    return (
+      <div className={cardWrap} data-testid={`split-payment-card${testIdSuffix}`}>
+        <div className="bg-sky-50 dark:bg-sky-900/20 px-4 py-3">
+          <h4 className="text-sm font-medium text-sky-800 dark:text-sky-200">
+            분납 안내 (상증법 §70②){heading ? ` — ${heading}` : ""}
+          </h4>
+        </div>
+        <p className="p-3 text-xs text-gray-600 dark:text-gray-300" data-testid={`split-payment-late-blocked${testIdSuffix}`}>
+          {blockedReason}
+        </p>
+      </div>
+    );
+  }
   const split = calcInstallmentSplit({
     payableTax: finalTax,
     applyInstallmentSplit: splitPaymentEnabled,
@@ -83,6 +106,16 @@ export function SplitPaymentCard({
 
   const penalty = (totalPayableWithPenalty ?? finalTax) - finalTax;
   const firstPayment = split.firstPayment + penalty;
+
+  const exemptedLine = !!exemptedPayable && (
+    <div
+      className="flex items-start justify-between gap-2 text-caption text-gray-600 dark:text-gray-400"
+      data-testid={`split-payment-exempted-payable${testIdSuffix}`}
+    >
+      <span>㊱ 면제분 납부세액은 분납 기준에 넣지 않았습니다 — 따로 신고기한까지 납부</span>
+      <span className={amountCell}>{formatKRW(exemptedPayable)}</span>
+    </div>
+  );
 
   // ── 미신청: 적격 안내 요약 ──────────────────────────────────────
   if (!split.applied) {
@@ -109,6 +142,7 @@ export function SplitPaymentCard({
               <span data-testid={`split-payment-due-date${testIdSuffix}`}>{displayDueDate(installmentDueDate)}</span>
             </div>
           )}
+          {exemptedLine}
           {notice && (
             <p className="text-caption text-gray-600 dark:text-gray-400" data-testid={`split-payment-base-notice${testIdSuffix}`}>
               ※ {notice}
@@ -181,6 +215,10 @@ export function SplitPaymentCard({
             )}
           </div>
         </div>
+
+        {exemptedLine && (
+          <div className="border-t border-sky-100 dark:border-sky-800 pt-2">{exemptedLine}</div>
+        )}
 
         {split.warnings.length > 0 && (
           <div className="border-t border-sky-100 dark:border-sky-800 pt-2 space-y-1">

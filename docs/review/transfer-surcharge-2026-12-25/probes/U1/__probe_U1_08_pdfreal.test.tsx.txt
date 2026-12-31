@@ -1,0 +1,33 @@
+import { it, vi, expect } from "vitest";
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), useSearchParams: () => new URLSearchParams(), usePathname: () => "/calc/transfer-tax" }));
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => { const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>(); return { ...actual, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => actual.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+const cap: { a?: unknown } = {};
+vi.mock("@/lib/pdf/generate-result-pdf", () => ({ generateResultPdf: vi.fn(async (a: unknown) => { cap.a = a; }) }));
+import { render, cleanup, fireEvent } from "@testing-library/react";
+import { mk, run, multi, asset, other, log, collect, ResultPdfDocument, type J } from "./__probe_U1_lib";
+import { TransferTaxResultView } from "@/components/calc/results/TransferTaxResultView";
+import { BundledAllocationCard } from "@/components/calc/results/BundledAllocationCard";
+import { MultiTransferTaxResultView } from "@/components/calc/results/MultiTransferTaxResultView";
+const noop = () => {};
+function pdfOf(el: J): string {
+  const { container } = render(el); cap.a = undefined;
+  [...container.querySelectorAll("button")].filter((b) => /전체 선택/.test(b.textContent ?? "")).forEach((b) => fireEvent.click(b));
+  [...container.querySelectorAll("button")].filter((b) => /선택 항목 PDF/.test(b.textContent ?? "")).forEach((b) => fireEvent.click(b));
+  cleanup();
+  const p = cap.a as J; if (!p) return "NO PDF";
+  return collect((ResultPdfDocument as J)({ ...JSON.parse(JSON.stringify(p)), createdAt: "2026-12-25" })).join(" | ");
+}
+const cut = (t: string) => t.replace(/ \| ※ 이 계산서는[\s\S]*/, "");
+it("PDF 실경로", async () => {
+  for (const [k, o] of Object.entries({ "중과": { n: 2 }, "유예": { n: 2, form: { transferDate: "2026-05-09" } }, "배제 1억": { n: 1, asset: { standardPriceAtTransfer: "90000000" }, form: { sellingHouseExclusion: { redevelopmentZoneAnswer: "no" } } }, "제외 저가": { houses: [other("h1"), other("h2", { region: "non_capital", regionCode: "4211010100", officialPrice: "200000000" })] } } as Record<string, J>)) {
+    const f = mk(o); const s = await run(f);
+    log(`\n[단건 ${k}] xr=${JSON.stringify(s.r?.multiHouseSurchargeDetail?.exclusionReasons)}`, s.err ?? cut(pdfOf(<TransferTaxResultView result={s.r} formData={f} onReset={noop} onBack={noop} />)));
+    const m = await multi([f]);
+    log(`\n[다건 ${k}]`, m.err ?? cut(pdfOf(<MultiTransferTaxResultView result={m.r} taxYear={2026} properties={[{ propertyId: "p1", propertyLabel: "p1", form: f, completionPercent: 100 }] as J} />)));
+  }
+  const g = mk({ houses: [other("h1")], form: { contractTotalPrice: "2000000000" }, assets: [asset(1), asset(2, { assetKind: "land", landNature: "standalone", addressJibun: "강원 춘천 토지", regionCode: "4211010100", landArea: "100", acquisitionArea: "100", transferArea: "100" })] });
+  const b = await run(g);
+  log("\n[함께 중과]", b.err ?? cut(pdfOf(<BundledAllocationCard apportionment={b.data.apportionment} aggregated={b.data.aggregated} formData={g} ownershipMap={new Map()} onBack={noop} onReset={noop} />)));
+  expect(1).toBe(1);
+}, 60000);

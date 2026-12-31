@@ -1,0 +1,58 @@
+import { it, vi } from "vitest";
+import { NextRequest } from "next/server";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { POST as INH } from "@/app/api/calc/inheritance/route";
+import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
+import { buildFilingForm9Data } from "@/lib/calc/filing-form-9-data";
+import { buildSummaryTable } from "@/lib/calc/heir-allocation-summary";
+import { buildAllocationNotices } from "@/lib/calc/heir-allocation-notices";
+import { dump } from "./helpers";
+import type { Heir, PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
+
+const S: Heir = { id: "s", name: "배우자", relation: "spouse", birthDate: "1950-01-01", gender: "female" };
+const C: Heir = { id: "c", name: "장남", relation: "child", birthDate: "1975-01-01", gender: "male" };
+const D: Heir = { id: "d", name: "차남", relation: "child", birthDate: "1977-01-01", gender: "male" };
+const g = (o: Partial<PriorGift>): PriorGift => ({ giftDate: "2022-01-01", isHeir: true, beneficiaryType: "heir", doneeRelation: "lineal_descendant", giftAmount: 0, giftTaxPaid: 0, ...o }) as PriorGift;
+async function calc(t: string, heirs: Heir[], estateItems: unknown[], gifts: PriorGift[], o: { deathDate?: string; extra?: object; ded?: object; credit?: object } = {}) {
+  const body = { decedentType: "resident", deathDate: o.deathDate ?? "2026-05-21", estateItems, preGiftsWithin10Years: gifts, heirs, funeralExpense: 0, debts: 0,
+    deductionInput: { heirs, ...(o.ded ?? {}) }, creditInput: { isFiledOnTime: true, priorGifts: gifts, ...(o.credit ?? {}) }, ...(o.extra ?? {}) };
+  console.log(t, "⑧:", validateInheritanceTaxInput(body as never));
+  const res = await INH(new NextRequest("http://localhost/api/calc/inheritance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
+  const json = await res.json();
+  if (res.status !== 200) { console.log(t, res.status, JSON.stringify(json).slice(0, 500)); return; }
+  const r = json.result; const f = buildFilingForm9Data(r, heirs, body.deathDate).values;
+  console.log(t, res.status, JSON.stringify(dump(r)));
+  console.log(t, "form9", JSON.stringify(Object.fromEntries(["㉑","㉓","㉕","㉘","㉙","㉚","㉛","㉜","㉝","㉞","㊲"].map((k) => [k, f[k]]))), "notes", buildAllocationNotices(buildSummaryTable(r, heirs), r.finalTax).map((n) => n.key).join(","));
+}
+const cash = (id: string, h: string, v: number) => ({ id, category: "cash", name: id, marketValue: v, heirAllocations: [{ heirId: h, amount: v }] });
+const land = (id: string, h: string, v: number) => ({ id, category: "real_estate_land", name: id, appraisedValue: v, valuationMethod: "appraisal", heirAllocations: [{ heirId: h, amount: v }] });
+
+it("R1 2015 개시 과세가액 4.95억", async () => {
+  const gs = [g({ giftDate: "2012-01-01", doneeId: "c", giftAmount: 2e8, giftTaxPaid: 24_000_000 }), g({ giftDate: "2012-01-01", doneeId: "d", giftAmount: 2e8, giftTaxPaid: 24_000_000 })];
+  await calc("R1 2015-06-01 4.95억", [S, C, D], [cash("a", "s", 1e8)], gs, { deathDate: "2015-06-01" });
+  await calc("R1 2015-06-01 5.05억", [S, C, D], [cash("a", "s", 1.1e8)], gs, { deathDate: "2015-06-01" });
+  // 한 자녀만 — 증여세 만료 표시
+  await calc("R1b 2014-06-01 만료", [S, C], [cash("a", "s", 1e8)], [g({ giftDate: "2010-01-01", doneeId: "c", giftAmount: 3.5e8, giftTaxPaid: 0 })], { deathDate: "2014-06-01" });
+});
+it("R2 감정평가수수료로 음수 외국납부세액공제", async () => {
+  await calc("R2", [S, C], [land("a", "s", 6e8)], [g({ doneeId: "c", giftAmount: 1e9, giftTaxPaid: 225_000_000 })], { extra: { appraisalFee: { realEstateAppraisalFee: 5_000_000 } } });
+  await calc("R2 장남상속", [S, C], [land("a", "c", 6e8)], [g({ doneeId: "c", giftAmount: 1e9, giftTaxPaid: 225_000_000 })], { extra: { appraisalFee: { realEstateAppraisalFee: 5_000_000 } } });
+});
+it("R3 §54 칸", async () => {
+  const auto = g({ doneeId: "c", giftDate: "2018-01-01", giftAmount: 1e9, giftTaxPaid: 165_000_000, priorGiftTaxSource: "manual" });
+  await calc("R3 자동+§54칸", [C, D], [cash("a", "d", 1e9)], [auto], { ded: { disasterLossDeduction: 2e8 } });
+  await calc("R3 과표직접", [C, D], [cash("a", "d", 1e9)], [{ ...auto, giftTaxBase: 7.5e8, priorGiftTaxBaseInputMode: "manual" }]);
+});
+it("R4 특례 비환급 고지 누락", async () => {
+  const gs = [g({ doneeId: "c", giftDate: "2020-01-01", giftAmount: 15e8, giftTaxPaid: 1e8, specialTreatmentType: "startup" }), g({ doneeId: "d", giftDate: "2022-01-01", giftAmount: 3e8, giftTaxPaid: 4e7 })];
+  await calc("R4 배우자", [S, C, D], [cash("a", "s", 1e8)], gs);
+  await calc("R4 장남", [S, C, D], [cash("a", "c", 1e8)], gs);
+  await calc("R4 차남", [S, C, D], [cash("a", "d", 1e8)], gs);
+});
+it("R5 수증 상속인이 채무 승계", async () => {
+  await calc("R5", [C, D], [cash("a", "d", 2e9)], [g({ doneeId: "c", giftDate: "2020-01-01", giftAmount: 1e9, giftTaxPaid: 225_000_000 })], { extra: { debtItems: [{ id: "x", name: "대출", category: "financial", amount: 6e8, heirAllocations: [{ heirId: "c", amount: 6e8 }] }] } });
+});

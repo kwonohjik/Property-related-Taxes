@@ -6,7 +6,10 @@
  */
 import fs from "node:fs";
 import type { PipelineCell, PipelineContractRow } from "./contract-pipeline";
-import { INHERITED_PRESALE_RIGHT_SEPARATE_HOUSEHOLD_ID, INHERITED_SPECIAL_OVERLAP_UNVERIFIED_ID, REVERSE_DOUBLE_MERGE_UNVERIFIED_ID } from "@/lib/tax-engine/one-house/pending";
+import { INHERITED_PRESALE_RIGHT_SEPARATE_HOUSEHOLD_ID, INHERITED_SPECIAL_OVERLAP_UNVERIFIED_ID, MERGE_PREDECESSOR_UNVERIFIED_ID, REVERSE_DOUBLE_MERGE_UNVERIFIED_ID } from "@/lib/tax-engine/one-house/pending";
+import { REPLACEMENT_SMALL_PROJECT_ERA_ID } from "@/lib/tax-engine/one-house/replacement-house";
+import { REPLACEMENT_NON_HOUSE_ORIGIN_ID } from "@/lib/tax-engine/one-house/replacement-house";
+import { REPLACEMENT_INHERITED_BOTH_POOLS_ID, REPLACEMENT_INVENTORY_HOUSE_ID, REPLACEMENT_SPECIAL_HOUSE_COMPLETED_ID } from "@/lib/tax-engine/one-house/replacement-house";
 import { SAME_DAY_RIGHT_UNVERIFIED_ID } from "@/lib/tax-engine/one-house/same-day-right";
 import { DEMOLISHED_BEFORE_BALANCE_UNVERIFIED_ID } from "@/lib/tax-engine/data/demolished-before-balance-era";
 import { MERGE_RENTAL_CARVEOUT_MISSING_ID, MERGE_RENTAL_CARVEOUT_NOTICE_ID } from "@/lib/tax-engine/one-house/merge-rental-carveout";
@@ -67,7 +70,8 @@ const READING: PipelineCell = {
       id: "co", acquisitionDate: "2015-03-01", region: "non_capital", isInherited: true, inheritedDate: "2015-03-01", isCoInherited: true,
       isLargestCoInheritedShareholder: false, decedentSameHouseholdAtInheritance: false, decedentHouseholdSeparate: true, acquisitionOrigin: "general",
     }],
-    presaleRights: [{ id: "r", type: "redevelopment_right", acquisitionDate: "2023-03-15", region: "non_capital", memberOrigin: "successor" }],
+    // SR1225-43 — 가액기준 지역 권리는 가액이 필수(3억 초과라 결론 불변)
+    presaleRights: [{ id: "r", type: "redevelopment_right", acquisitionDate: "2023-03-15", region: "non_capital", memberOrigin: "successor", rightValue: "500000000" }],
   } as Form,
 };
 
@@ -98,6 +102,56 @@ const REVERSE_MERGE: PipelineCell = {
   } as Form,
 };
 
+/** 혼인합가 — 상대 쪽 주택이 혼인 전 보유분을 헐고 혼인 뒤 완공한 자가 재건축(N-04) */
+const MERGE_PREDECESSOR: PipelineCell = {
+  today: "2026-06-16",
+  form: {
+    isOneHousehold: true, transferDate: "2026-06-15", contractTotalPrice: "800000000", marriageDate: "2020-05-01", isFirstTransferredInMerge: true,
+    asset: { assetKind: "housing", acquisitionDate: "2015-03-01" },
+    houses: [{ id: "b", region: "capital", acquisitionDate: "2022-01-10", acquisitionOrigin: "self_rebuild", rightAcquisitionDate: "2016-01-01", mergeOrigin: "counterpart_side" }],
+  } as Form,
+};
+
+/** 상가·토지 원조합원 입주권 + 대체주택(§156의2⑤) — Q-7 */
+const NON_HOUSE_ORIGIN: PipelineCell = {
+  today: "2022-06-15",
+  form: {
+    isOneHousehold: true, transferDate: "2022-06-15", contractTotalPrice: "800000000",
+    asset: { assetKind: "housing", acquisitionDate: "2019-12-15" },
+    houses: [],
+    presaleRights: [{ id: "r", type: "redevelopment_right", acquisitionDate: "2018-06-01", region: "capital", managementDisposalApprovalDate: "2018-06-01", memberOrigin: "original_non_house" }],
+    replacementHouseSpecial: true, replBusinessApprovalDate: "2017-03-01", replResidenceMonths: "30", replWillResideNewHouse: true, replSoldBeforeCompletion: true,
+  } as unknown as Form,
+};
+
+/** 재건축 대상 B(2021-11-15 완성) + 다른 한 채 A + 대체주택 양도(2024-06-15) — A가 무엇인지에 따라 ⑤가 선다 */
+const replacementCompleted = (a: Record<string, unknown>): PipelineCell => ({
+  today: "2024-06-16",
+  form: {
+    isOneHousehold: true, transferDate: "2024-06-15", contractTotalPrice: "800000000",
+    asset: { assetKind: "housing", acquisitionDate: "2016-10-15" },
+    houses: [
+      { id: "A", region: "non_capital", acquisitionDate: "1999-04-15", acquisitionOrigin: "general", ...a },
+      { id: "B", region: "capital", acquisitionDate: "2001-08-15", acquisitionOrigin: "general" },
+    ],
+    replacementHouseSpecial: true, replBusinessApprovalDate: "2016-07-15", replCompletionDate: "2021-11-15", replResidenceMonths: "60", replWillResideNewHouse: true,
+  } as unknown as Form,
+});
+const REPLACEMENT_HERITAGE = replacementCompleted({ oneHouseCulturalHeritage: true });
+const REPLACEMENT_INVENTORY = replacementCompleted({ isInventoryHouse: true });
+/** 상속주택 ② + 공동상속 소수지분 ③ — 대체주택 취득 전 상속(② 행은 §156의2⑦ 겹침, ③ 행은 주택 수 제외) */
+const bothPools = replacementCompleted({ isInherited: true, inheritedDate: "2015-02-11", decedentSameHouseholdAtInheritance: false, decedentHouseholdSeparate: true });
+const REPLACEMENT_BOTH_POOLS: PipelineCell = {
+  ...bothPools,
+  form: {
+    ...bothPools.form,
+    houses: [
+      ...(bothPools.form as unknown as { houses: object[] }).houses,
+      { id: "X", region: "non_capital", acquisitionDate: "2015-03-11", acquisitionOrigin: "general", isInherited: true, isCoInherited: true, inheritedDate: "2015-03-11", decedentSameHouseholdAtInheritance: false, decedentHouseholdSeparate: true },
+    ],
+  } as unknown as Form,
+};
+
 /** 별도세대 상속주택(§155② 제외) + 부득이한 사유 수도권 밖 주택(§155⑧ · 평가셋 E162) — 상속 제외 뒤 ⑧로 비과세 */
 const OVERLAP: PipelineCell = {
   today: "2024-04-12",
@@ -106,7 +160,7 @@ const OVERLAP: PipelineCell = {
     asset: { assetKind: "housing", acquisitionDate: "2010-08-15" },
     houses: [
       { id: "inh", region: "non_capital", acquisitionDate: "1995-01-01", isInherited: true, inheritedDate: "2016-05-01", isCoInherited: false, decedentSameHouseholdAtInheritance: false, decedentHouseholdSeparate: true, acquisitionOrigin: "general" },
-      { id: "b", region: "non_capital", acquisitionDate: "2017-02-03", oneHouseUnavoidableOutsideCapital: true, unavoidableOutsideCapitalReason: "work", unavoidableOutsideCapitalUnresolved: true, acquisitionOrigin: "general" },
+      { id: "b", region: "non_capital", regionCode: "4311110100", acquisitionDate: "2017-02-03", oneHouseUnavoidableOutsideCapital: true, unavoidableOutsideCapitalReason: "work", unavoidableOutsideCapitalUnresolved: true, acquisitionOrigin: "general" },
     ],
   } as Form,
 };
@@ -159,7 +213,8 @@ const MERGE_RENTAL: PipelineCell = { today: E0061.today, form: clone(E0061.form)
 const MERGE_RENTAL_MISSING: PipelineCell = (() => {
   const form = clone(E0061.form) as Form & { asset: Record<string, unknown>; houses: Record<string, unknown>[] };
   form.asset.rentalHousingException = { applyException: false };
-  form.houses.push({ id: "r", region: "capital", acquisitionDate: "2019-09-26", mergeOrigin: "counterpart_side", isLongTermRental: true, acquisitionOrigin: "general" });
+  form.houses.push({ id: "r", region: "capital", acquisitionDate: "2019-09-26", mergeOrigin: "counterpart_side", isLongTermRental: true, acquisitionOrigin: "general",
+    rentalType: "A", rentalStartOfficialPrice: "300000000" }); // SR1225-12 — 넘기기 뒤 계산기는 장기임대 선언 행에 유형을 요구한다(미등록 행이라 결론 불변)
   return { today: E0061.today, form };
 })();
 
@@ -229,6 +284,40 @@ export const ROWS_F: PipelineContractRow[] = [
     decides: REVERSE_MERGE, decidesWhy: "역순 이중 합가 의제로 비과세(서면4팀-598 대칭 독법)",
     silent: nonResident(REVERSE_MERGE), silentWhy: "비거주자(§121②) — 의제가 서도 비과세를 거둔다(회수 필터)",
     calcSilent: unregistered(REVERSE_MERGE),
+  },
+  {
+    id: MERGE_PREDECESSOR_UNVERIFIED_ID,
+    decides: MERGE_PREDECESSOR, decidesWhy: "상대 쪽 재건축 주택을 헐기 전 취득일로 혼인 전 보유로 보아 비과세",
+    silent: nonResident(MERGE_PREDECESSOR), silentWhy: "비거주자(§121②) — 의제가 서도 비과세를 거둔다(회수 필터)",
+    calcSilent: unregistered(MERGE_PREDECESSOR),
+  },
+  {
+    id: REPLACEMENT_NON_HOUSE_ORIGIN_ID,
+    decides: NON_HOUSE_ORIGIN, decidesWhy: "대체주택 특례로 비과세 — 전제 입주권이 상가·토지 원조합원분",
+    silent: nonResident(NON_HOUSE_ORIGIN), silentWhy: "비거주자(§121②) — 특례가 서도 비과세를 거둔다(회수 필터)",
+    calcSilent: unregistered(NON_HOUSE_ORIGIN),
+  },
+  {
+    id: REPLACEMENT_SMALL_PROJECT_ERA_ID,
+    decides: NON_HOUSE_ORIGIN, decidesWhy: "대체주택 특례로 비과세 — 사업시행인가 2017.3.1.이라 가로주택정비 등이면 특례 대상이 아니다(제32420호 부칙 제9조)",
+    silent: nonResident(NON_HOUSE_ORIGIN), silentWhy: "비거주자(§121②) — 특례가 서도 비과세를 거둔다(회수 필터)",
+    calcSilent: unregistered(NON_HOUSE_ORIGIN),
+  },
+  {
+    id: REPLACEMENT_SPECIAL_HOUSE_COMPLETED_ID,
+    decides: REPLACEMENT_HERITAGE, decidesWhy: "국가유산주택을 빼고 대체주택 특례로 비과세 — 신축주택 완성 뒤 양도를 다룬 해석 없음",
+    silent: nonResident(REPLACEMENT_HERITAGE), silentWhy: "비거주자(§121②) — 특례가 서도 비과세를 거둔다(회수 필터)",
+    calcSilent: unregistered(REPLACEMENT_HERITAGE),
+  },
+  {
+    id: REPLACEMENT_INVENTORY_HOUSE_ID,
+    decides: REPLACEMENT_INVENTORY, decidesWhy: "재고주택을 「1주택」에 세어 대체주택 특례 불성립 — 빼면 비과세",
+    silent: unregistered(REPLACEMENT_INVENTORY), silentWhy: "미등기 — 재고주택을 빼도 과세",
+  },
+  {
+    id: REPLACEMENT_INHERITED_BOTH_POOLS_ID,
+    decides: REPLACEMENT_BOTH_POOLS, decidesWhy: "상속주택 ② + 소수지분 ③이 겹쳐 대체주택 특례 불성립 — ③이 없으면 비과세",
+    silent: unregistered(REPLACEMENT_BOTH_POOLS), silentWhy: "미등기 — ③이 없어도 과세",
   },
   {
     id: INHERITED_SPECIAL_OVERLAP_UNVERIFIED_ID,

@@ -1,0 +1,18 @@
+## 상가 n0 iss=[] mixed n=undefined undefined app=undefined sus=undefined cr=- bar=- xr=[] +undefined ltd=0 tax=108459079 loc=10845907
+   hGain=0 hPrice=undefined hBase=[] addon=undefined c2=undefined mh=undefined
+   화면: 다주택 중과 문구 없음
+## 상가 n1 iss=[] mixed n=2 multi_house_2 app=true sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=108459079 loc=10845907
+   hGain=0 hPrice=undefined hBase=[] addon=0.2 c2=undefined mh={"t":"multi_house_2","app":true}
+   화면: 0,000산출세액 (기본세율)108,459,079335,997,698 × 40.00% - 25,940,000 (소득세법 §104) · 주택분에 다주택 중과(§104⑦, 누진세율 + 20%p)를 적용한 자산별 합계(§104⑤ 2호)와 비교했으나, 합산 누진(1호)이 더 커서 1호가 채택되었습니다양도소득세108,459,079산출세액 108,459,079지방소득세 (10%)10,845,907결정세액 108,459,079 × 10% (지방세법 
+## 상가 n2 iss=[] mixed n=3 multi_house_3plus app=true sus=false cr=- bar=- xr=[] +0.3 ltd=0 tax=108459079 loc=10845907
+   hGain=0 hPrice=undefined hBase=[] addon=0.3 c2=undefined mh={"t":"multi_house_3plus","app":true}
+   화면: 0,000산출세액 (기본세율)108,459,079335,997,698 × 40.00% - 25,940,000 (소득세법 §104) · 주택분에 다주택 중과(§104⑦, 누진세율 + 30%p)를 적용한 자산별 합계(§104⑤ 2호)와 비교했으나, 합산 누진(1호)이 더 커서 1호가 채택되었습니다양도소득세108,459,079산출세액 108,459,079지방소득세 (10%)10,845,907결정세액 108,459,079 × 10% (지방세법 
+## 주택 n0 iss=[] mixed n=undefined undefined app=undefined sus=undefined cr=- bar=- xr=[] +undefined ltd=9229353 tax=2748943 loc=274894
+   hGain=452419356 hPrice=undefined hBase=[] addon=undefined c2=undefined mh=undefined
+   화면: 다주택 중과 문구 없음
+## 주택 n1 iss=[] mixed n=2 multi_house_2 app=true sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=244011613 loc=24401161 ref=176523709
+   hGain=452419356 hPrice=undefined hBase=[] addon=0.2 c2=undefined mh={"t":"multi_house_2","app":true}
+   화면: 다주택 중과 문구 없음
+## 주택 n2 iss=[] mixed n=3 multi_house_3plus app=true sus=false cr=- bar=- xr=[] +0.3 ltd=0 tax=289003548 loc=28900354 ref=199019677
+   hGain=452419356 hPrice=undefined hBase=[] addon=0.3 c2=undefined mh={"t":"multi_house_3plus","app":true}
+   화면: 다주택 중과 문구 없음

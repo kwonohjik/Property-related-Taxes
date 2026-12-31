@@ -1,0 +1,23 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => { const a = await o<typeof import("@/lib/db/tax-rates")>(); return { ...a, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => a.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<typeof import("@/lib/api/rate-limit")>()), checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { writeFileSync } from "node:fs";
+import { APT, LAND, OUT, brief, form, run, type J } from "./__probe_C4_lib";
+const RCV: J = { redevSettlementDirection: "receive", redevSettlementAmount: "200000000", redevReceiveOnlyMode: "yes", redevSettlementSaleDate: "2026-07-01", standardPriceAtTransfer: "900000000" };
+const V: Record<string, J> = {
+  "주택출자_수령단독": { ...APT, ...RCV },
+  "토지출자_수령단독(준공없음)": { ...LAND, ...RCV },
+  "토지출자_수령단독(준공2025-01stale)": { ...LAND, ...RCV, redevCompletionDate: "2025-01-01" },
+  "주택출자_동시신고": { ...APT, ...RCV, redevReceiveOnlyMode: "no", redevCompletionDate: "2020-06-01", redevOneHouseAtSettlementSale: "no" },
+  "토지출자_동시신고(준공2020)": { ...LAND, ...RCV, redevReceiveOnlyMode: "no", redevCompletionDate: "2020-06-01", redevOneHouseAtSettlementSale: "no" },
+  "주택출자2010_수령단독": { ...APT, ...RCV, acquisitionDate: "2010-03-01" },
+  "토지출자2010_수령단독": { ...LAND, ...RCV, acquisitionDate: "2010-03-01" },
+};
+it("receive", async () => {
+  const out: string[] = [];
+  for (const [name, a] of Object.entries(V)) for (const n of [0, 1, 2]) for (const td of ["2025-03-04", "2026-07-01"]) {
+    const o = await run(form(td, { ...a, redevSettlementSaleDate: td }, n));
+    out.push(`${name} 주택${n + 1} ${td} :: ${brief(o, 160)} 장특사유${o.r.lthdExclusionReason ?? "-"} completion전송${o.body.redevelopment?.completionDate ?? "-"} pt${o.body.propertyType}`);
+  }
+  writeFileSync(`${OUT}/02.txt`, out.join("\n"));
+}, 60000);

@@ -1,0 +1,21 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => { const a = await o<typeof import("@/lib/db/tax-rates")>(); return { ...a, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => a.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<typeof import("@/lib/api/rate-limit")>()), checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { writeFileSync } from "node:fs";
+import { APT, G, OUT, form, run, type J } from "./__probe_planF_lib";
+it("묶음 — 청산금일만 유예 창 안", async () => {
+  const out: string[] = [];
+  const mk = (settle: string, td: string, n: number) => {
+    const f = form(td, {}, n, { contractTotalPrice: "300000000", filingDate: "2026-07-31" }) as J;
+    const a0 = f.assets[0];
+    const rcv = { ...a0, ...APT, redevSettlementDirection: "receive", redevSettlementAmount: "200000000", redevReceiveOnlyMode: "yes", redevSettlementSaleDate: settle, actualSalePrice: "200000000" };
+    const land = { ...a0, assetKind: "land", acquisitionDate: "2014-01-01", fixedAcquisitionPrice: "50000000", actualSalePrice: "100000000", acquisitionArea: "100", transferArea: "100", landNature: "standalone", standardPricePerSqmAtTransfer: "500000", standardPriceAtTransfer: "", addressJibun: "서울특별시 강남구 역삼동 9", regionCode: G };
+    f.assets = [rcv, land].map((a, i) => ({ ...a, assetId: `A${i + 1}` }));
+    return f;
+  };
+  for (const n of [1, 2]) for (const [s, t] of [["2026-05-05", "2026-05-08"], ["2026-05-05", "2026-05-20"], ["2026-05-20", "2026-05-08"], ["2026-05-20", "2026-05-20"]]) {
+    const o = await run(mk(s, t, n)); const g = o.j?.data?.aggregated ?? o.r;
+    out.push(`## 주택${n + 1} 청산금일${s} 묶음양도일${t} st${o.status} 산출${g?.calculatedTax} ${o.err ?? ""} iss=${JSON.stringify(o.iss)} props=${JSON.stringify((g?.properties ?? []).map((p: J) => ({ g: p.transferGain, l: p.longTermHoldingDeduction, r: p.appliedRate, s: p.surchargeRate, sus: p.isSurchargeSuspended })))}`);
+  }
+  writeFileSync(`${OUT}/10.txt`, out.join("\n"));
+}, 60000);

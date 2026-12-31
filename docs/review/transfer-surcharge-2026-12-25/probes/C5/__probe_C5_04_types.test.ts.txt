@@ -1,0 +1,28 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<object>()), checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { form, run, brief, gen, rental, ltr, log, menuForm, menu, menuBrief, type J } from "./__probe_C5_lib";
+const TD = "2026-12-01";
+const two = (f: (id: string) => J) => [f("h1"), f("h2")];
+const go = async (label: string, td: string, hs: J[], top: J = {}, m = false) => { log(label + " :: " + brief(await run(form(td, hs, top)), 130)); if (m) log("   " + menuBrief(await menu(menuForm(td, hs, top)), 130)); };
+const own = (t: string | undefined, s: string, o: J = {}) => ({ sellingHouseExclusion: { longTermRental: ltr(t as string, s, o) } });
+const g2 = [gen("h1"), gen("h2")];
+it("J 유형 미선택", async () => {
+  log("== J 유형 미선택 legacy");
+  await go("J1 행 유형없음 2021-01-01~(5년11월) · 임대개시 공시 9억·5% 미충족", TD, two((id) => rental(id, "", "2021-01-01", { rentalType: undefined, rentalStartOfficialPrice: "900000000", rentIncreaseUnder5Pct: false, isApartment: true })), {}, true);
+  await go("J2 행 유형=마 같은 사실", TD, two((id) => rental(id, "E", "2021-01-01", { rentalStartOfficialPrice: "900000000", rentIncreaseUnder5Pct: false, isApartment: true })));
+  await go("J3 양도 주택 유형없음", TD, g2, own(undefined, "2021-01-01", { rentalStartOfficialPrice: "", rentIncreaseUnder5Pct: false, isApartment: true }), true);
+  await go("J4 양도 주택 유형없음 5년 미만", TD, g2, own(undefined, "2022-01-01", {}));
+});
+it("E/F/G", async () => {
+  log("== F 라목 6)·7)");
+  const D: J = { acquisitionOfficialPrice: "250000000", rentalLandArea: "100", rentalTotalFloorArea: "80", hasMinimum5UnitsInCity: true, firstSaleContractDate: "2008-08-01", regionCode: "5111010100", region: "non_capital", acquisitionDate: "2009-01-01" };
+  await go("F1 라목 정상 2010", TD, two((id) => rental(id, "D", "2010-01-01", D)));
+  await go("F2 라목 + 단기→장기 변경 플래그", TD, two((id) => rental(id, "D", "2010-01-01", { ...D, isExcludedShortToLongChange: true })));
+  await go("F3 라목 2021년 등록(단기 아님 확인 칸 없음)", TD, two((id) => rental(id, "D", "2021-01-01", D)));
+  await go("F4 마목 + 단기→장기 변경 플래그", TD, two((id) => rental(id, "E", "2015-01-01", { isExcludedShortToLongChange: true })));
+  await go("F5 라목 비수도권 아님(강남)", TD, two((id) => rental(id, "D", "2010-01-01", { ...D, regionCode: "1168010600", region: "capital" })));
+  log("== G 2호 이상");
+  const L: J = { rentalLandArea: "100", rentalTotalFloorArea: "80" };
+  for (const t of ["C", "F", "I"]) for (const m of [true, false]) await go("G " + t + " 2호=" + m, TD, two((id) => rental(id, t, t === "I" ? "2025-07-01" : "2010-01-01", { ...L, hasMinimum2Units: m, rentalStartOfficialPrice: "300000000" })));
+  for (const m of [true, false]) await go("G B 2호=" + m, TD, two((id) => rental(id, "B", "2003-01-01", { isNationalSizeHousing: true, acquisitionOfficialPrice: "200000000", hasMinimum2Units: m })));
+});

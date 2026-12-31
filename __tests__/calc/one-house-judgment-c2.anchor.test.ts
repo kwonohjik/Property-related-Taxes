@@ -264,6 +264,14 @@ describe("OH-28 조특법 §99의4·§98의9 주택 수 제외 — 판정 메뉴
     expect(d.judgment.isExempt).toBe(true);
   });
 
+  it("[C2-28b2] §98의9 2024.3.1. 취득 6.5억 → 6억 한도 초과, 2채 그대로 과세 (부칙 §21)", async () => {
+    const d = await judgeForm(jForm({ houses: [unsoldRow({ acquisitionPrice: "650000000" })] }));
+    expect(d.houseCount.countedForExemption).toBe(2);
+    expect(d.judgment.isExempt).toBe(false);
+    const notApplied = d.houseCount.notApplied as { reasons: string[] }[];
+    expect(notApplied[0].reasons.join(" ")).toContain("6억원");
+  });
+
   it("[C2-28c] 요건 미달 선언(기준시가 4억 > 3억) → 제외하지 않고, 그 사유를 명세에 남긴다", async () => {
     const rural = { ...RURAL_994, ruralHouseStdPrice: "400000000" } as AssetReductionForm;
     const d = await judgeForm(jForm({ houses: [rowWith(rural)] }));

@@ -5,8 +5,9 @@
  *
  * ## 고정하는 계약
  *
- * 1. **산정기간은 「법정납부기한의 다음 날부터 납부일의 전날까지」** — §47의4①1호.
- *    부동산 정본이 G-03 에서 정정한 그 산식을 그대로 쓴다(1일 지연은 기간 0일).
+ * 1. **산정기간은 「법정납부기한의 다음 날부터」** — §47의4①1호. 끝일은 시기별로 납부일 또는 그 전날이고
+ *    (`late-payment-period.ts`), 이 파일의 2024·2025년 납부 사례는 납부일까지다.
+ *    세 시기 대조는 `late-payment-period-era.anchor.test.ts`.
  * 2. **신고 상태와 독립** — §47의4①1호는 §47의2·§47의3을 요건으로 하지 않는다.
  *    정기·정확 신고를 했어도 납부가 늦으면 붙는다.
  * 3. 🔴 **§47의4③에 상속·증여 전용 적용제외가 둘 있다**:
@@ -35,29 +36,28 @@ function run(o: Partial<InheritanceGiftPenaltyInput> = {}) {
   });
 }
 
-describe("B3-1 산정기간 — 「납부기한 다음 날부터 납부일의 전날까지」 (§47의4①1호)", () => {
+describe("B3-1 산정기간 — 「법정납부기한의 다음 날부터 납부일까지」 (§47의4①1호, 2026.6.30.까지 납부분)", () => {
   it("B3-1-1: 🔴 기한 당일 납부 → 0일 → 가산세 없음", () => {
     const r = run({ actualPaymentDate: "2025-04-30" });
     expect(r.elapsedDays).toBe(0);
     expect(r.penalty).toBe(0);
   });
 
-  it("B3-1-2: 🔴 1일 지연(다음 날 납부) → 기간이 0일이라 가산세 없음", () => {
-    // 「다음 날부터 **전날까지**」라 5/1 납부는 [5/1, 4/30] = 공집합이다.
+  it("B3-1-2: 🔴 1일 지연(다음 날 납부) → 1일", () => {
     const r = run({ actualPaymentDate: "2025-05-01" });
-    expect(r.elapsedDays).toBe(0);
-    expect(r.penalty).toBe(0);
+    expect(r.elapsedDays).toBe(1);
+    expect(r.penalty).toBe(22_000);
   });
 
-  it("B3-1-3: 🔴 2일 지연 → 1일 (경계 — G-03 이 정정한 그 지점)", () => {
-    expect(run({ actualPaymentDate: "2025-05-02" }).elapsedDays).toBe(1);
+  it("B3-1-3: 2일 지연 → 2일", () => {
+    expect(run({ actualPaymentDate: "2025-05-02" }).elapsedDays).toBe(2);
   });
 
-  it("B3-1-4: 100일째 납부 → 99일", () => {
+  it("B3-1-4: 100일째 납부 → 100일", () => {
     const r = run({ actualPaymentDate: "2025-08-08" }); // 4/30 + 100일
-    expect(r.elapsedDays).toBe(99);
-    // 미납 1억 × 99일 × 0.022% = 2,178,000
-    expect(r.penalty).toBe(2_178_000);
+    expect(r.elapsedDays).toBe(100);
+    // 미납 1억 × 100일 × 0.022% = 2,200,000
+    expect(r.penalty).toBe(2_200_000);
     expect(r.unpaidTax).toBe(100_000_000);
   });
 
@@ -94,7 +94,7 @@ describe("B3-3 🔑 신고 상태와 독립이다 (§47의2·§47의3을 요건�
     "B3-3-1: %s — 세 상태 모두에서 같은 금액이 나온다",
     (filingStatus) => {
       const r = run({ filingStatus, actualPaymentDate: "2025-08-08" });
-      expect(r.penalty).toBe(2_178_000);
+      expect(r.penalty).toBe(2_200_000);
     },
   );
 
@@ -104,7 +104,7 @@ describe("B3-3 🔑 신고 상태와 독립이다 (§47의2·§47의3을 요건�
       isUnderReported: false,
       actualPaymentDate: "2025-08-08",
     });
-    expect(r.penalty).toBe(2_178_000);
+    expect(r.penalty).toBe(2_200_000);
   });
 });
 
@@ -132,7 +132,7 @@ describe("B3-4 🔴 §47의4③ 적용제외 — 상속·증여 전용 두 호",
       corporateAdjustmentByFraud: true,
     });
     expect(r.exclusionApplied).toBeUndefined();
-    expect(r.penalty).toBe(2_178_000);
+    expect(r.penalty).toBe(2_200_000);
   });
 
   it("B3-4-4: ⛔ 다른 적용제외 목(가·나·다)은 납부지연을 배제하지 않는다", () => {
@@ -140,7 +140,7 @@ describe("B3-4 🔴 §47의4③ 적용제외 — 상속·증여 전용 두 호",
     for (const ex of ["ownership_dispute", "deduction_error", "supplementary_valuation"] as const) {
       const r = run({ actualPaymentDate: "2025-08-08", underReportExclusion: ex });
       expect(r.exclusionApplied, ex).toBeUndefined();
-      expect(r.penalty, ex).toBe(2_178_000);
+      expect(r.penalty, ex).toBe(2_200_000);
     }
   });
 
@@ -173,7 +173,7 @@ function inheritanceWithLate(fp: Partial<InheritanceGiftPenaltyInput> = {}) {
       unpaidTax: 100_000_000,
       paymentDeadline: "2023-09-30",
       // 기한 2023-09-30(토·추석) → 10/1(일)·10/2(임시공휴일)·10/3(개천절) → 국세기본법 §5① 10/4(수)
-      actualPaymentDate: "2024-01-07", // 산정기간 [2023-10-05, 2024-01-06] = 94일
+      actualPaymentDate: "2024-01-07", // 산정기간 [2023-10-05, 2024-01-07] = 95일
       ...fp,
     },
   });
@@ -182,22 +182,22 @@ function inheritanceWithLate(fp: Partial<InheritanceGiftPenaltyInput> = {}) {
 describe("B3-5 상속 엔진 결과 배선 (M9)", () => {
   it("B3-5-1: 🔴 `latePaymentPenalty` 가 실값으로 실린다", () => {
     const r = inheritanceWithLate();
-    // 미납 1억 × 94일 × 0.022% = 2,068,000
-    expect(r.latePaymentPenalty).toBe(2_068_000);
-    expect(r.latePaymentPenaltyDetail!.elapsedDays).toBe(94);
+    // 미납 1억 × 95일 × 0.022% = 2,090,000
+    expect(r.latePaymentPenalty).toBe(2_090_000);
+    expect(r.latePaymentPenaltyDetail!.elapsedDays).toBe(95);
   });
 
   it("B3-5-2: 🔑 `finalTax`(결정세액)는 불변 — 총액만 늘어난다", () => {
     const plain = calcInheritanceTax(EXAMPLE_INPUT);
     const late = inheritanceWithLate();
     expect(late.finalTax).toBe(plain.finalTax);
-    expect(late.totalPayableWithPenalty).toBe(plain.finalTax + 2_068_000);
+    expect(late.totalPayableWithPenalty).toBe(plain.finalTax + 2_090_000);
   });
 
   it("B3-5-3: 신고불성실과 **합산**된다 (두 축은 독립)", () => {
     const both = inheritanceWithLate({ isUnderReported: true, originalFiledTax: 100_000_000 });
     expect(both.underreportPenalty!).toBeGreaterThan(0);
-    expect(both.latePaymentPenalty).toBe(2_068_000);
+    expect(both.latePaymentPenalty).toBe(2_090_000);
     expect(both.totalPayableWithPenalty).toBe(
       both.finalTax + both.underreportPenalty! + both.latePaymentPenalty!,
     );
@@ -217,7 +217,7 @@ describe("B3-6 별지9호 ㊵ 배선 (M10)", () => {
     expect(cell(calcInheritanceTax(EXAMPLE_INPUT), "㊵").display).toBe("dash");
     const late = cell(inheritanceWithLate(), "㊵");
     expect(late.display).toBe("amount");
-    expect(late.amount).toBe(2_068_000);
+    expect(late.amount).toBe(2_090_000);
   });
 
   it("B3-6-2: 🔑 ㊶ 「납부할세액(합계액)」이 ㊵ 를 포함한다 — 산식이 금액을 재현한다", () => {
@@ -227,7 +227,7 @@ describe("B3-6 별지9호 ㊵ 배선 (M10)", () => {
       Math.max(0, v["㉕"] + v["㉖"] - v["㉗"] - v["㉘"]) + v["㊴"] + v["㊵"],
     );
     // ⛔ ㊲ 를 상수 0 으로 되돌리면 이 등식이 깨진다
-    expect(v["㊵"]).toBe(2_068_000);
+    expect(v["㊵"]).toBe(2_090_000);
   });
 });
 

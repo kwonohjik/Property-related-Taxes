@@ -1,0 +1,49 @@
+=== (가) 잔존 분양권·다른 주택 1
+  notReady=OK block=OK
+  notices=[]
+  200 calc=514560000 (2호=514560000 1호=299010000 groups) red=0 det=514560000 loc=51456000 rur=0 total=566016000
+    p1[short_term inc=200000000 base=197500000 r=0.6 s=- bd=2500000 mh=3/undefined/undefined/]
+    p2[multi_house_surcharge inc=600000000 base=600000000 r=0.72 s=0.3 bd=0 mh=3/undefined/undefined/]
+    W:  
+=== (가) 정답
+  notReady=OK block=OK
+  notices=[]
+  200 calc=454560000 (2호=454560000 1호=299010000 groups) red=0 det=454560000 loc=45456000 rur=0 total=500016000
+    p1[short_term inc=200000000 base=197500000 r=0.6 s=- bd=2500000 mh=3/undefined/undefined/]
+    p2[multi_house_surcharge inc=600000000 base=600000000 r=0.62 s=0.2 bd=0 mh=2/undefined/undefined/]
+    W:  
+=== (나) 잔존 분양권·다른 주택 0
+  notReady=OK block=OK
+  notices=[]
+  200 calc=454560000 (2호=454560000 1호=299010000 groups) red=0 det=454560000 loc=45456000 rur=0 total=500016000
+    p1[short_term inc=200000000 base=197500000 r=0.6 s=- bd=2500000 mh=2/undefined/undefined/]
+    p2[multi_house_surcharge inc=600000000 base=600000000 r=0.62 s=0.2 bd=0 mh=2/undefined/undefined/]
+    W: [건2] 조합원입주권·분양권 취득일부터 3년이 지나 주택을 양도했고, 그 예외(소득세법 시행령 §156의3 ③ · 소득세법 시행규칙 §75 ①) 해당 여부를 선언하지 않아 「소득세법」 §89② 배제를 적용했습니다(확인 필요). 해당하면 1세대1주택 판정 메뉴의 「3년 경과 예외」에서 선언하세요. 
+=== (나) 정답
+  notReady=OK block=OK
+  notices=[]
+  200 calc=118500000 (2호=118500000 1호=55110000 groups) red=0 det=118500000 loc=11850000 rur=0 total=130350000
+    p1[short_term inc=200000000 base=197500000 r=0.6 s=- bd=2500000 mh=2/undefined/undefined/]
+    p2[progressive inc=0 base=0 r=0 s=- bd=0 EXEMPT]
+    W:  
+=== 누락형: 주택 6월·분양권 10월, 목록 누락
+  notReady=OK block=OK
+  notices=["\"건2\"(분양권, 취득일 2023-02-14, 양도일 2026-10-05)은 \"건1\"의 양도일(2026-06-25) 현재 보유 중인 권리인데 \"건1\"의 「분양권·입주권」 목록에 없습니다. 목록에서 빠지면 주택 양도 비과세를 배제하는 소득세법 §89② 판정이 빠집니다."]
+  200 calc=454510000 (2호=454510000 1호=299010000 groups) red=0 det=454510000 loc=45451000 rur=0 total=499961000
+    p1[multi_house_surcharge inc=600000000 base=597500000 r=0.62 s=0.2 bd=2500000 mh=2/undefined/undefined/]
+    p2[short_term inc=200000000 base=200000000 r=0.6 s=- bd=0 mh=2/undefined/undefined/]
+    W:  
+=== 누락형 정답
+  notReady=OK block=OK
+  notices=[]
+  200 calc=514260000 (2호=514260000 1호=299010000 groups) red=0 det=514260000 loc=51426000 rur=0 total=565686000
+    p1[multi_house_surcharge inc=600000000 base=597500000 r=0.72 s=0.3 bd=2500000 mh=3/undefined/undefined/]
+    p2[short_term inc=200000000 base=200000000 r=0.6 s=- bd=0 mh=2/undefined/undefined/]
+    W:  
+=== 대조: 잔존 주택
+  notReady=OK block=OK
+  notices=["\"건1\"(양도일 2026-06-25)은 \"건2\"의 양도일(2026-10-05) 전에 이미 양도한 주택인데 \"건2\"의 「다른 보유 주택 목록」에 남아 있어 양도일 현재 보유 주택으로 세었습니다. 이미 판 주택은 목록에서 빼야 \"건2\"의 판정이 맞습니다(소득세법 시행령 §154① 「양도일 현재」)."]
+  200 calc=610260000 (2호=610260000 1호=341010000 groups) red=0 det=610260000 loc=61026000 rur=0 total=671286000
+    p1[multi_house_surcharge inc=300000000 base=297500000 r=0.68 s=0.3 bd=2500000 mh=3/undefined/undefined/]
+    p2[multi_house_surcharge inc=600000000 base=600000000 r=0.72 s=0.3 bd=0 mh=3/undefined/undefined/]
+    W:  

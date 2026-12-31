@@ -1,0 +1,18 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => { const a = await o<typeof import("@/lib/db/tax-rates")>(); return { ...a, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => a.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<typeof import("@/lib/api/rate-limit")>()), checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { writeFileSync } from "node:fs";
+import { APT, OUT, brief, form, rows, run, type J } from "./__probe_planF_lib";
+it("인가일 빈칸 · 주택 출자 단독 대조", async () => {
+  const out: string[] = [];
+  const ro = { redevSettlementDirection: "receive", redevSettlementAmount: "200000000", redevReceiveOnlyMode: "yes", redevSettlementSaleDate: "2026-07-01" };
+  const f1 = form("2026-07-01", { ...APT, ...ro, actualSalePrice: "200000000" }, 1, { contractTotalPrice: "200000000" });
+  out.push(`## 34-4 주택출자 단독 2026-07-01 2주택 ${brief(await run(f1))} 총${(await run(f1)).r.totalTax}`);
+  const INH = (d: string): J => ({ acquisitionCause: "inheritance", acquisitionDate: d, inheritanceDate: d, decedentAcquisitionDate: "2000-01-01", fixedAcquisitionPrice: "", publishedValueAtInheritance: "600000000", redevActualAcquisitionPrice: "600000000" });
+  for (const ap of ["2023-01-02", ""]) {
+    const f = form("2026-07-20", { ...INH("2022-08-02"), sellingHouseRebuildKind: "original_member_non_house", sellingHouseApprovalDate: ap }, 1);
+    const o = await run(f); out.push(`## 35-5 주택+상가원조합원 상속2022-08-02 인가${ap || "빈칸"} ${brief(o, 200)} 총${o.r.totalTax}`);
+  }
+  void rows;
+  writeFileSync(`${OUT}/13.txt`, out.join("\n"));
+}, 60000);

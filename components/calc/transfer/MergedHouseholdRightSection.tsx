@@ -69,6 +69,12 @@ const KIND_OPTIONS = [
       "그 권리로 합친 날 **이후에** 취득한 주택을 양도합니다 (시행령 §156의2⑧5호 · ⑨4호)",
   },
   {
+    value: "temporary_two_house",
+    label: "주택 2채(일시적 2주택)를 갖고 있었다 — 입주권·분양권은 상대방의 것이다",
+    description:
+      "신규 주택을 취득한 날부터 일시적 2주택 처분기한 안에 종전 주택을 양도합니다 (서면-2022-부동산-5519 · 서면-2018-부동산-1263)",
+  },
+  {
     value: "none",
     label: "어느 것에도 해당하지 않는다",
     description: "이 축의 예외가 배제됩니다",
@@ -109,7 +115,8 @@ export function MergedHouseholdRightSection({ form, onChange }: Props) {
       <p className="text-xs leading-relaxed text-violet-900 dark:text-violet-200">
         합가 후 <b>{mergeYears} 이내에 먼저 양도하는 주택</b>이 아래 어느 하나에 해당하면 1세대1주택으로
         봅니다. 이 예외는 <b>1주택과 2조합원입주권</b>처럼 권리가 둘인 세대도 조문이 명문으로
-        열거합니다.
+        열거합니다. 합친 날 <b>뒤에 취득한</b> 입주권·분양권이 있거나, 합친 뒤에 주택 1채가 입주권 2개로 바뀌었으면
+        적용하지 않습니다.
       </p>
 
       {ownsMergeDateInputs && (

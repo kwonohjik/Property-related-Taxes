@@ -1,0 +1,42 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { mk, cash, run, line } from "./_h";
+import type { Heir, PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
+
+const A: Heir = { id: "a", relation: "child", name: "가", birthDate: "1960-01-01" } as Heir;
+const B: Heir = { id: "b", relation: "child", name: "나", birthDate: "1962-01-01" } as Heir;
+const minus = (d: string, y: number) => `${Number(d.slice(0, 4)) - y}${d.slice(4)}`;
+const DATES = [
+  "1996-12-31","1997-01-01","1997-11-09","1997-11-10","1998-12-31","1999-01-01","1999-12-31","2000-01-01","2000-12-31","2001-01-01",
+  "2002-12-31","2003-01-01","2003-12-31","2004-01-01","2007-12-31","2008-01-01","2008-12-31","2009-01-01","2015-12-31","2016-01-01",
+  "2016-12-31","2017-01-01","2017-12-31","2018-01-01","2018-12-31","2019-01-01","2019-12-31","2020-01-01","2022-12-31","2023-01-01",
+  "2025-12-31","2026-01-01","2026-12-31","2027-01-01","2027-06-30","2027-07-01","2027-12-31","2028-01-01",
+];
+it("era grid — 전부 결합 (40억 · 증여 5억 · 외국 · 재상속)", async () => {
+  for (const d of DATES) {
+    const g: PriorGift = { giftDate: minus(d, 2), isHeir: true, beneficiaryType: "heir", doneeId: "a", doneeRelation: "lineal_descendant", giftAmount: 500_000_000, giftTaxPaid: 80_000_000 } as PriorGift;
+    const st = d >= "2003-01-01" ? {
+      shortTermReinheritPriorDeathDate: minus(d, 3), shortTermReinheritTaxPaid: 200_000_000,
+      shortTermReinheritAssets: [{ name: "x", priorValue: 1_000_000_000 }], shortTermReinheritPriorEstateValue: 4_000_000_000,
+      ...(d <= "2019-12-31" ? { shortTermReinheritPriorTaxEquivalent: 100_000_000 } : {}),
+    } : {};
+    const x = await run(mk({ deathDate: d, heirs: [A, B], items: [cash("e1", 4_000_000_000)], gifts: [g],
+      credit: { foreignTaxPaid: 300_000_000, foreignInheritanceTaxBase: 400_000_000, ...st } }));
+    console.log(d, line(x));
+  }
+});
+it("era grid — 과세가액 5억 이하·과세최저한", async () => {
+  for (const d of ["2003-12-31","2004-01-01","2015-12-31","2016-01-01"]) {
+    const g: PriorGift = { giftDate: minus(d, 2), isHeir: true, beneficiaryType: "heir", doneeId: "a", doneeRelation: "lineal_descendant", giftAmount: 200_000_000, giftTaxPaid: 20_000_000 } as PriorGift;
+    const x = await run(mk({ deathDate: d, heirs: [A, B], items: [cash("e1", 300_300_000)], gifts: [g] }));
+    console.log("5억+30만", d, line(x));
+    const y = await run(mk({ deathDate: d, heirs: [A, B], items: [cash("e1", 500_300_000)] }));
+    console.log("최저한 30만", d, line(y));
+    const z = await run(mk({ deathDate: d, heirs: [A, B], items: [cash("e1", 300_000_000)], gifts: [g] }));
+    console.log("5억 정확", d, line(z));
+  }
+});

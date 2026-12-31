@@ -89,7 +89,8 @@ function inheritance(rows: PriorGift[], land: number) {
     funeralExpense: 0,
     funeralIncludesBongan: false,
     debts: 0,
-    deductionInput: { heirs: HEIRS, deathDate: DEATH },
+    // 배우자 실제 상속액 = 상속재산 전액(받을 수 있는 최대) — 공제는 법정상속분 한도로 정해진다. 검증 대상은 기본값이 아니다
+    deductionInput: { heirs: HEIRS, spouseActualAmount: land, deathDate: DEATH },
     creditInput: { priorGifts: rows, isFiledOnTime: true },
   } as unknown as InheritanceTaxInput;
   const r = calcInheritanceTax(input);
@@ -165,13 +166,12 @@ describe("[NAV-2] 증여 모드 §47② 합산 — 결정세액", () => {
     expect(r).toEqual({ aggregated: 3 * EOK, taxBase: 250_000_000, computedTax: 40_000_000, credit58: 5_000_000, finalTax: 33_950_000 });
   });
 
-  // §58·결정세액 기대값 교체(2026-12-11, RO2612 남은 별건 1): ⑤_prior 안분 83,333,333(§58 13,333,333 · 25,866,667) — 421·366·교재와 다름 —
-  // 법규과-2208(2026.8.25.) 을설로 대체(사용자 결정 2026-12-11). Q2 신고 공제 5천만원을 탈락 Q1이 다 받아 Q2 순액 1억 그대로 →
-  // 한도 40,000,000 × 1억/2.5억 = 16,000,000 · 결정세액 (40,000,000 − 16,000,000) × 97% = 23,280,000.
-  it("G2 Q1~Q3(Q1 탈락 행 포함): 합산 300,000,000 · §58 16,000,000 · 결정세액 23,280,000(별건 2 수정 전 38,800,000)", () => {
-    expect(resultOf(Q3).finalTax).toBe(23_280_000); // 저장된 Q3 이력 자체
+  // Q2 공제 5천만원을 탈락 Q1이 다 받아 Q2 순액 1억에 적용된 공제 0 → 이번 공제 5천만 × 1억/3억을 뺀 83,333,333
+  // (서일46014-10913 후단, 사용자 결정 2026-12-31) → 한도 13,333,333 · 결정세액 26,666,667 × 97% = 25,866,667.
+  it("G2 Q1~Q3(Q1 탈락 행 포함): 합산 300,000,000 · §58 13,333,333 · 결정세액 25,866,667(별건 2 수정 전 38,800,000)", () => {
+    expect(resultOf(Q3).finalTax).toBe(25_866_667); // 저장된 Q3 이력 자체
     const g = giftCalc(gift("2025-03-01", "father", [cash("q3", 2 * EOK)], q3Rows()));
-    expect(g).toEqual({ aggregated: 3 * EOK, taxBase: 250_000_000, computedTax: 40_000_000, credit58: 16_000_000, finalTax: 23_280_000 });
+    expect(g).toEqual({ aggregated: 3 * EOK, taxBase: 250_000_000, computedTax: 40_000_000, credit58: 13_333_333, finalTax: 25_866_667 });
   });
 
   // 현행 동작 고정 — 엔진 문턱(gift-prior-aggregation.ts priorAggregatedValue 합계)은 행 giftAmount 기준이라 행 가액이 순액으로
@@ -201,10 +201,10 @@ describe("[NAV-3] 상속 모드 §13 가산 — 결정세액", () => {
     // 수정 전에는 Q3 행 과세표준이 상한 200,000,000에 걸려 #4212 뺄셈 두 항의 기준이 어긋났다(fj 리뷰 지적 3 — 해소).
     expect(resultOf(Q3).taxBase).toBe(250_000_000); // 수정 전 350,000,000
     const rows = inhRows([Q1, Q2, Q3], ["Q2", "Q3"]);
-    // Q3 행 기납부(산출세액 − §58 공제) 26,666,667 → 24,000,000(별건 1 — Q3 이력 §58 공제 13,333,333 → 16,000,000). §28 공제는 한도에 걸려 그대로.
+    // Q3 행 기납부(산출세액 − §58 공제) 26,666,667(Q3 이력 §58 공제 13,333,333). §28 공제는 한도에 걸려 그대로.
     expect(rowView(rows)).toEqual([
       [1 * EOK, 1 * EOK, 20_000_000],
-      [2 * EOK, 150_000_000, 24_000_000],
+      [2 * EOK, 150_000_000, 26_666_667],
     ]);
     const r = inheritance(rows, 20 * EOK);
     expect([r.giftCredit, r.finalTax, r.v8]).toEqual([43_975_904, 28_153_373, null]);
@@ -239,7 +239,8 @@ describe("[NAV-3b] 상한 = 순액 — 결정 J 3-1 「증여재산가액」(총
     const parsed = inheritanceTaxInputSchema.safeParse(JSON.parse(JSON.stringify({
       decedentType: "resident", deathDate: DEATH, estateItems: [{ id: "land", category: "real_estate_land", name: "토지", marketValue: 20 * EOK }],
       debtItems: [], funeralExpense: 0, funeralIncludesBongan: false, debts: 0, exemptions: [], preGiftsWithin10Years: rows, heirs: HEIRS,
-      deductionInput: { heirs: HEIRS, netFinancialAssets: 0, cohabitHouseStdPrice: 0, farmingAssetValue: 0, familyBusinessValue: 0 },
+      // 배우자 실제 상속액 = 상속재산 전액(받을 수 있는 최대) — 공제는 법정상속분 한도로 정해진다. 검증 대상은 기본값이 아니다
+      deductionInput: { heirs: HEIRS, spouseActualAmount: 20 * EOK, netFinancialAssets: 0, cohabitHouseStdPrice: 0, farmingAssetValue: 0, familyBusinessValue: 0 },
       creditInput: { priorGifts: rows, isFiledOnTime: true },
     })));
     const baseIssues = parsed.success ? [] : parsed.error.issues.map((i) => i.path.join(".")).filter((p) => p.endsWith("giftTaxBase"));
@@ -335,6 +336,13 @@ describe("[NAV-5] isAggregatedByLaterOtherParent 보조 일치 — 순액 OR 총
 
   it("고치기 전 저장한 뒤 회차(행 가액 = 총액 200,000,000) → 안내 유지", () => {
     expect(notice(mRow().map((g) => ({ ...g, giftAmount: 2 * EOK })))).toBe(true);
+  });
+
+  it("뒤 회차가 합산배제증여재산만이면 앞 증여를 가산하지 않았으므로(§47② 단서) 안내 없음", () => {
+    const excluded = { ...cash("f", 1 * EOK), isAggregationExcludedGift: true, aggregationExcludedClass: "general" as const };
+    const F = rec("F", gift("2021-03-01", "father", [excluded], mRow()));
+    const c = filterInheritancePriorGiftCandidates([M, F], DEATH, [], "female").candidates.find((x) => x.calculationId === "M")!;
+    expect(c.laterParentMixNotice).toBeUndefined();
   });
 
   it("대조: 가액이 둘 다 아니면 안내 없음", () => {

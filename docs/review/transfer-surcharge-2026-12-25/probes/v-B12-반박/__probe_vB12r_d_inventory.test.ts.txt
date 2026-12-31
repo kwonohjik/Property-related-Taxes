@@ -1,0 +1,23 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<object>()), checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { form, run, brief, gen, mkLog, type J } from "./__probe_vB12r_lib";
+const log = mkLog("d.out.txt"); const TD = "2026-06-15";
+const A: J = { acquisitionDate: "2014-04-07", fixedAcquisitionPrice: "600000000", actualSalePrice: "1600000000", residencePeriodMonthsAsset: "72" };
+const top = (n: number, price = "1600000000"): J => ({ contractTotalPrice: price, wasRegulatedAtAcquisition: false, householdHousingCount: String(n) });
+const inv = (id: string, kind?: string) => gen(id, { acquisitionDate: "2013-02-01", isInventoryHouse: true, ...(kind ? { inventoryBusinessKind: kind } : {}) });
+const neu = (id: string) => gen(id, { acquisitionDate: "2025-02-03" });
+const inh = (id: string) => gen(id, { acquisitionDate: "2021-03-02", acquisitionOrigin: "inherited", isInherited: true, inheritedDate: "2021-03-02", decedentHouseholdSeparate: true });
+const go = async (label: string, hs: J[], t: J = {}, a: J = {}) => { const o = await run(form(TD, hs, { ...top(hs.length + 1), ...t }, { ...A, ...a })); const r = o.r;
+  log(label + " :: " + brief(o, 260) + ` · 총세액=${r.totalTax} · steps=${JSON.stringify((r.steps ?? []).filter((s: J) => /재고|비과세|중과/.test(s.label)).map((s: J) => s.label + ":" + String(s.formula).slice(0, 90)))} · rows=${JSON.stringify((o.body.houses ?? []).map((h: J) => [h.id, h.isInventoryHouse, h.inventoryBusinessKind, h.acquisitionDate?.slice?.(0, 10)]))}`); };
+it("N3-06", async () => {
+  log("== N3-06");
+  await go("1 신규주택만(일시적 2주택)", [neu("n")]);
+  await go("2 매매업자 재고 + 신규주택", [inv("i", "real_estate_dealer"), neu("n")]);
+  await go("3 신축판매업자 재고 + 신규주택", [inv("i", "new_house_builder"), neu("n")]);
+  await go("4 업종 미선택 재고 + 신규주택", [inv("i"), neu("n")]);
+  await go("5 매매업자 재고만", [inv("i", "real_estate_dealer")]);
+  await go("6 별도세대 상속주택만", [inh("h")]);
+  await go("7 매매업자 재고 + 별도세대 상속주택", [inv("i", "real_estate_dealer"), inh("h")]);
+  await go("8 매매업자 재고 + 신규주택 · 9억", [inv("i", "real_estate_dealer"), neu("n")], { contractTotalPrice: "900000000" }, { actualSalePrice: "900000000" });
+  await go("9 일반 2채(재고 표시 없음) + 신규", [gen("i", { acquisitionDate: "2013-02-01" }), neu("n")]);
+});

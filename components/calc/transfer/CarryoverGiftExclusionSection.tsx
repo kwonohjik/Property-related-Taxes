@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 이월과세 관계요건(§97조의2 ①) + 적용배제 선언 (§97조의2 ② 각호, ④항)
+ * 이월과세 관계요건(§97조의2 ①) + 적용배제 (§97조의2 ② 각호 자동 판정, ④항 선언)
  * CarryoverGiftBlock에서 분리 — 800줄 정책 준수.
  */
 
@@ -14,6 +14,8 @@ import { Button } from "@/components/ui/button";
 import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import { DateInput } from "@/components/ui/date-input";
 import { PriorHouseholdResidenceField } from "./PriorHouseholdResidenceField";
+import { CarryoverExpropriationVerdict } from "./CarryoverExpropriationVerdict";
+import type { CarryoverExpropriationView } from "./use-carryover-expropriation-fact";
 import type { CarryoverTaxationForm } from "@/lib/stores/calc-wizard-asset-carryover";
 
 /** 직계존비속 「양도 당시 사망」 제외 신설 — 2026.1.1. 이후 양도분부터(2025.12.23. 개정 부칙 제7조). 엔진 `LINEAL_DEATH_EXCLUSION_CUTOFF`와 같은 날. */
@@ -22,6 +24,10 @@ const LINEAL_DEATH_CUTOFF = "2026-01-01";
 interface Props {
   exclusionDeclared: CarryoverTaxationForm["exclusionDeclared"];
   onChange: (patch: Partial<CarryoverTaxationForm["exclusionDeclared"]>) => void;
+  /** §97조의2 ② 1호 자동 판정의 사실 — 양도원인이 협의매수·수용일 때만(`useCarryoverExpropriationFact`) */
+  expropriation: CarryoverExpropriationView | undefined;
+  /** 증여 등기접수일 (YYYY-MM-DD) */
+  giftRegistryDate: string;
   /** §97조의2 ① 관계요건 */
   donorRelation: CarryoverTaxationForm["donorRelation"];
   donorDeceased: boolean;
@@ -35,6 +41,8 @@ interface Props {
   donorHouseholdHoldingStartDate: string;
   /** 증여 전 동일세대 거주 개월(결정 #38-7) — 「예」일 때만 묻는다. `""` = 미답 */
   donorPriorHouseholdResidenceMonths: string;
+  /** 배우자 증여의 증여 전 거주를 거주기간별 공제율에도 더하는 자산인가(`spousePriorResidenceCountsInRate`) — 칸 도움말이 갈린다 */
+  spouseResidenceInRate?: boolean;
   /** 증여자 취득일 — 세대 보유 시작일 안내용 (YYYY-MM-DD) */
   donorAcquisitionDate: string;
   /** 위 질문을 보일지 — 주택이고 증여자가 사망하지 않았을 때, 관계 무관(`carryoverHouseholdFactVisible`, 결정 #38-2) */
@@ -56,12 +64,15 @@ interface Props {
 export function CarryoverGiftExclusionSection({
   exclusionDeclared,
   onChange,
+  expropriation,
+  giftRegistryDate,
   donorRelation,
   donorDeceased,
   spouseGiftOneHouseAtGiftDate,
   donorSameHousehold,
   donorHouseholdHoldingStartDate,
   donorPriorHouseholdResidenceMonths,
+  spouseResidenceInRate,
   donorAcquisitionDate,
   showHouseholdFact,
   showSpouseOneHouseFact,
@@ -229,6 +240,7 @@ export function CarryoverGiftExclusionSection({
               field="carryover.donorPriorHouseholdResidenceMonths"
               testId="carryover-prior-residence"
               householdStart={donorHouseholdHoldingStartDate}
+              spouseCarryover={spouseResidenceInRate}
               value={donorPriorHouseholdResidenceMonths}
               onChange={(v) => onRelationChange({ donorPriorHouseholdResidenceMonths: v })}
             />
@@ -238,16 +250,16 @@ export function CarryoverGiftExclusionSection({
 
       <div className="space-y-2">
         <div className="flex flex-wrap items-center gap-1.5">
-          <p className="text-xs font-semibold text-rose-700 dark:text-rose-300">이월과세 적용배제 선언 (해당 시 선택)</p>
+          <p className="text-xs font-semibold text-rose-700 dark:text-rose-300">이월과세 적용배제</p>
           <LawArticleModal legalBasis="소득세법 §97의2 ②" label="§97의2②" />
         </div>
 
-        <ToggleCard
-          tone="rose"
-          title="§97조의2 ② 1호 — 협의매수·수용"
-          description="사업인정고시일 2년 이전에 증여받은 토지·건물이 협의매수 또는 수용된 경우"
-          checked={exclusionDeclared.expropriationWithin2Years}
-          onCheckedChange={(v) => onChange({ expropriationWithin2Years: v })}
+        <CarryoverExpropriationVerdict
+          expropriation={expropriation}
+          giftRegistryDate={giftRegistryDate}
+          transferDate={transferDate}
+          legacyDeclared={exclusionDeclared.expropriationWithin2Years}
+          onClearLegacy={() => onChange({ expropriationWithin2Years: false })}
         />
 
         {/*

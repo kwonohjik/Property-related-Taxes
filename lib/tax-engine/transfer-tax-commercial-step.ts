@@ -214,7 +214,7 @@ function resolveFirstDisclosureDate(value: Date | undefined): Date {
  * 후 4일이 남아 **10월**인데 종전 구현은 9를 반환했다.
  *
  * ⇒ §80⑤ 축의 단일 출처인 `calcStdPriceMonths`에 위임한다(초일산입 예규 재산 46014-205 포함).
- *   `transfer-tax-aggregate-helpers.ts`의 동명 `monthsBetween`은 **보유기간 내림** 축
+ *   `tax-utils.ts` `calculateHoldingPeriod`는 **보유기간 내림** 축
  *   (§95 장기보유특별공제·§104 세율)이라 **별개다 — 통합하지 않는다.**
  */
 function monthsBetween(from: Date, to: Date): number {

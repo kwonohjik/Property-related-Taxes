@@ -567,8 +567,8 @@ describe("[P2-Anchor #P2-통합] calcAcquisitionTax P2 모듈 통합", () => {
     expect(result.selfCultivationReductionDetail?.isEligible).toBe(true);
   });
 
-  it("#E4 협의분할(공유물 분할) 토지 → 2% 적용 확인", () => {
-    // 토지 공유물 협의분할: §15①4 특례 4% - 2% = 2%
+  it("#E4 협의분할(공유물 분할) 토지 → 0.3% 적용 확인", () => {
+    // 토지 공유물 협의분할: §11①5호 표준세율 2.3% − 2% = 0.3% (사용자 결정 2026-12-24 · 종전 매매 4% 기준 2%)
     const result = calcAcquisitionTax({
       propertyType: "land",
       acquisitionCause: "purchase",
@@ -577,12 +577,12 @@ describe("[P2-Anchor #P2-통합] calcAcquisitionTax P2 모듈 통합", () => {
       specialRateType: "co_ownership_split",
       balancePaymentDate: "2026-04-01",
     });
-    expect(result.appliedRate).toBeCloseTo(0.02, 5);
+    expect(result.appliedRate).toBeCloseTo(0.003, 5);
     expect(result.specialRateDetail?.type).toBe("co_ownership_split");
   });
 
-  it("#E5 이혼 재산분할 주택 5억 → 기본세율 - 2% 확인", () => {
-    // 주택 5억(1% 구간) 이혼 재산분할 → 1% - 2% = 0% (최소값 0 보장)
+  it("#E5 이혼 재산분할 주택 5억(매매 입력) → 무상취득 3.5% − 2% = 1.5%", () => {
+    // 재산분할은 유상거래가 아니라 무상취득(§11①2호) — 종전에는 1% − 2% = 0%로 0원이 나왔다(2026-12-25 결정)
     const result = calcAcquisitionTax({
       propertyType: "housing",
       acquisitionCause: "purchase",
@@ -591,9 +591,7 @@ describe("[P2-Anchor #P2-통합] calcAcquisitionTax P2 모듈 통합", () => {
       specialRateType: "divorce_division",
       balancePaymentDate: "2026-04-01",
     });
-    // 주택 5억 기본세율 1% → §15 적용 → 1% - 2% = 0% (max 0)
-    expect(result.appliedRate).toBe(0);
-    // 세액도 0
-    expect(result.acquisitionTax).toBe(0);
+    expect(result.appliedRate).toBeCloseTo(0.015, 10);
+    expect(result.acquisitionTax).toBe(7_500_000);
   });
 });

@@ -54,8 +54,13 @@ import {
   giftBurdenedOneHouseSlice,
   giftBurdenedProvisoMode,
   giftBurdenedRegionCode,
+  giftBurdenedAddressText,
+  giftBurdenedEffectiveIsRegulatedArea,
 } from "@/lib/calc/gift-burdened-one-house";
 import { giftBurdenedRentalExceptionError } from "@/lib/calc/gift-burdened-rental-exception";
+import { giftBurdenedReceivedByGiftError } from "@/lib/calc/gift-burdened-received-by-gift";
+import { giftDoneeHouseholdError } from "@/lib/calc/gift-burdened-donee-household";
+import { giftBurdenedDateOrderError } from "@/lib/calc/gift-burdened-temp-two-house";
 
 /** 부담부증여 양도소득세 함께 계산 — 토글 ON 자산의 필수 입력·모순 검사. 문제가 없으면 null */
 export function burdenedGiftTransferError(form: FormState): string | null {
@@ -86,6 +91,12 @@ export function burdenedGiftTransferError(form: FormState): string | null {
     if (!bgt.acquisitionDate) {
       return `${itemLabel}: 취득일을 입력하세요. (양도소득세 계산 필수)`;
     }
+    // 날짜 순서 — 양도 route ⑫와 같은 규칙. ⑧이 막지 않으면 결과 화면에 서버 오류 원문이 뜬다.
+    const dateOrderError = giftBurdenedDateOrderError(bgt, form.giftDate, resolvePropertyType(bgItem.category, bgt.isHousing) === "housing");
+    if (dateOrderError) return `${itemLabel}: ${dateOrderError}`;
+    // 증여받아 취득한 자산 — 이월과세(§97의2) 대상이면 이 화면에서 계산하지 않는다(⑤ 안내와 같은 술어)
+    const receivedByGiftError = giftBurdenedReceivedByGiftError(bgt, form.giftDate);
+    if (receivedByGiftError) return `${itemLabel}: ${receivedByGiftError}`;
     // housing 전용 — 거주기간 (resolvePropertyType 단일 진실로 dual-truth 방지)
     const propertyType = resolvePropertyType(bgItem.category, bgt.isHousing);
     // ─── 평가방식 분기 검증 ───
@@ -228,6 +239,10 @@ export function burdenedGiftTransferError(form: FormState): string | null {
     if (bgt.householdHousingCount !== undefined && !Number.isInteger(bgt.householdHousingCount)) {
       return `${itemLabel}: 세대 보유 주택 수는 정수로 입력하세요(현재 ${bgt.householdHousingCount}).`;
     }
+    // SR1225-36 — 조합원입주권 · 분양권 수도 0 이상의 정수(⑫ `z.number().int().min(0)`)
+    if (bgt.householdRightCount !== undefined && !(Number.isInteger(bgt.householdRightCount) && bgt.householdRightCount >= 0)) {
+      return `${itemLabel}: 세대의 조합원입주권·분양권 수는 0 이상의 정수로 입력하세요(현재 ${bgt.householdRightCount}).`;
+    }
     // 일부 지분만 증여(1h-G1-6) — ⑤ 토글과 같은 주택 게이트. 지분율·물건 전체 가액 입력이 없어 12억 판정이 틀리므로 막는다.
     const partialOwnershipError = giftBurdenedPartialOwnershipError(bgt, propertyType === "housing");
     if (partialOwnershipError) return `${itemLabel}: ${partialOwnershipError}`;
@@ -248,13 +263,21 @@ export function burdenedGiftTransferError(form: FormState): string | null {
       // 2주택 + 두 합가일 — 어느 합가인지 가를 목록이 없다(결정 Q-28 ① · D-83).
       const twoMergeDatesError = giftBurdenedTwoMergeDatesError(bgt);
       if (twoMergeDatesError) return `${itemLabel}: ${twoMergeDatesError}`;
+      // 받는 사람이 증여자와 같은 세대인가 — §155①·②·④⑤ 의제 판정(⑤·④와 같은 게이트)
+      const doneeError = giftDoneeHouseholdError(bgt, form.donor);
+      if (doneeError) return `${itemLabel}: ${doneeError}`;
       // §155① 입력을 건드렸는데 신규 주택 취득일이 비었다 — ④가 싣지 않으니(미완성 사실은 불성립) 침묵하지 않고 막는다(1h-G1-5).
       const tempTwoIncomplete = giftBurdenedTempTwoHouseIncompleteError(bgt);
       if (tempTwoIncomplete) return `${itemLabel}: ${tempTwoIncomplete}`;
       // 신규 주택 취득 경위(결정 #43-4) — 답했는데 앞뒤가 맞지 않으면 막는다. 미답은 막지 않는다(not_collected).
       const newHouseOriginError = giftBurdenedNewHouseOriginError(bgt);
       if (newHouseOriginError) return `${itemLabel}: ${newHouseOriginError}`;
-      const gate = giftBurdenedTempTwoHouseRegulatedGate(bgt, form.giftDate, giftBurdenedRegionCode(bgItem));
+      const gate = giftBurdenedTempTwoHouseRegulatedGate(
+        bgt,
+        form.giftDate,
+        giftBurdenedRegionCode(bgItem),
+        giftBurdenedEffectiveIsRegulatedArea(bgt, giftBurdenedRegionCode(bgItem), form.giftDate, giftBurdenedAddressText(bgItem)),
+      );
       const eraError = gate
         ? temporaryTwoHouseEraIssues(eraFormWithOriginDates(bgt.temporaryTwoHouse ?? {}, declaredNewHouseOriginOf(bgt.temporaryTwoHouse ?? {})), {
             newAcquisitionDate: gate.newAcquisitionDate,
@@ -272,6 +295,7 @@ export function burdenedGiftTransferError(form: FormState): string | null {
         departureOnlyHouse: oneHouse.provisoDepartureOnlyHouse,
         transferDate: oneHouse.transferDate,
         expropriationDate: oneHouse.provisoExpropriationDate,
+        rentalLeaseStartDate: oneHouse.provisoRentalLeaseStartDate,
         rentalLeaseResidenceMonths: oneHouse.provisoRentalLeaseResidenceMonths,
         preContractNoHouse: oneHouse.provisoPreContractNoHouse,
         rental4ho: oneHouse,

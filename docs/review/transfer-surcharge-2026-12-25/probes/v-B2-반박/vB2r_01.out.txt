@@ -1,0 +1,35 @@
+E1-04 신축행 1(준공일 있음)
+  M n1 none app0 [] exH[new:small_new_house] tax=90438332 ⑧0 warn=[] | 82=false
+  S n1 none app0 [] exH[new:small_new_house] tax=90438332 ⑧[] warn=[]
+  D n1 none app0 [] exH[new:small_new_house] tax=90438332
+  메뉴 본문 행: [{"id":"selling","region":"capital","regionCode":"1171010100","acquisitionDate":"2013-05-01","officialPrice":1100000000,"isInherited":false,"isLongTermRental":false,"isApartment":false,"isOfficetel":false,"isUnsoldHousing":false},{"id":"new","region":"capital","regionCode":"1132010500","acquisitionDate":"2025-04-10","officialPrice":350000000,"isInherited":false,"isLongTermRental":false,"isApartment":false,"isOfficetel":false,"isUnsoldHousing":false,"acquisitionPrice":450000000,"exclusiveArea":49.5,"isUnsoldNewHouse":false,"completionDate":"2025-02-20","isSpouseOwned":false}]
+  단건 본문 행: [{"id":"selling","region":"capital","regionCode":"1171010100","acquisitionDate":"2013-05-01","officialPrice":1100000000,"isInherited":false,"isLongTermRental":false,"isApartment":false,"isOfficetel":false,"isUnsoldHousing":false},{"id":"new","region":"capital","regionCode":"1132010500","acquisitionDate":"2025-04-10","officialPrice":350000000,"isInherited":false,"isLongTermRental":false,"isApartment":false,"isOfficetel":false,"isUnsoldHousing":false,"acquisitionPrice":450000000,"exclusiveArea":49.5,"isUnsoldNewHouse":false,"completionDate":"2025-02-20","isSpouseOwned":false}]
+  결과 전체 82 검색: false
+E1-04 신축행 1(준공일 없음)
+  M n2 none app0 [temporary_two_house] exH[] tax=90438332 ⑧0 warn=[] | 82=false
+  S n2 none app0 [temporary_two_house] exH[] tax=90438332 ⑧[] warn=[]
+  D n2 none app0 [temporary_two_house] exH[] tax=90438332
+E1-04 신축행+일반1
+  M n2 multi_house_2 app1 [] exH[new:small_new_house] tax=712178500 ⑧0 warn=[] | 82=false
+  S n2 multi_house_2 app1 [] exH[new:small_new_house] tax=712178500 ⑧[] warn=[]
+  D n2 multi_house_2 app1 [] exH[new:small_new_house] tax=712178500
+E1-04 신축행(준공일 없음)+일반1
+  M n3 multi_house_3plus app1 [] exH[] tax=832903500 ⑧0 warn=[] | 82=false
+  S n3 multi_house_3plus app1 [] exH[] tax=832903500 ⑧[] warn=[]
+  D n3 multi_house_3plus app1 [] exH[] tax=832903500
+E1-04 미분양 칩(비수도권)
+  M n1 none app0 [] exH[u:small_new_house] tax=90438332 ⑧0 warn=[] | 82=false
+  S n1 none app0 [] exH[u:small_new_house] tax=90438332 ⑧[] warn=[]
+  D n1 none app0 [] exH[u:small_new_house] tax=90438332
+E1-07 같은 날 2채
+  M n1 none app0 [] exH[a:low_price_local_300,b:low_price_local_300] tax=335379000 ⑧0 warn=[]
+  S n1 none app0 [] exH[a:low_price_local_300,b:low_price_local_300] tax=335379000 ⑧0 warn=[]
+E1-07 하루 차 2채
+  M n1 none app0 [] exH[a:low_price_local_300,b:low_price_local_300] tax=335379000 ⑧0 warn=[]
+  S n1 none app0 [] exH[a:low_price_local_300,b:low_price_local_300] tax=335379000 ⑧0 warn=[]
+E1-07 1채만
+  M n1 none app0 [] exH[a:low_price_local_300] tax=90438332 ⑧0 warn=[]
+  S n1 none app0 [] exH[a:low_price_local_300] tax=90438332 ⑧0 warn=[]
+E1-07 b가 3년 전
+  M n1 none app0 [] exH[a:low_price_local_300,b:low_price_local_300] tax=335379000 ⑧0 warn=[]
+  S n1 none app0 [] exH[a:low_price_local_300,b:low_price_local_300] tax=335379000 ⑧0 warn=[]

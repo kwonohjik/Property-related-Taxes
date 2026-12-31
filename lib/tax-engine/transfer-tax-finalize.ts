@@ -17,20 +17,19 @@ import type { LocalIncomeTaxDetail } from "./transfer-local-income-tax";
 import { applyReductionStatutoryCap } from "./transfer-tax-reduction-cap";
 import { resolveTaxCreditRuralSurtax, HYBRID_ARTICLE } from "./transfer-tax-rural-surtax";
 import { ruralSurtaxUnknownStep } from "./transfer-tax-rural-surtax";
-import { selectActiveIncomeDeduction } from "./transfer-tax-income-deduction-details";
-import { applyIncomeDeductionSurtax } from "./transfer-tax-income-deduction-details";
 import { mergeHybridTaxDetail } from "./transfer-tax-income-deduction-details";
-import type { IncomeDeductionDetails } from "./transfer-tax-income-deduction-details";
 import { TRANSFER } from "./legal-codes";
-import { calculateBuildingPenalty, calcReductions, resolveExtensionPenaltyBase } from "./transfer-tax-rate-calc";
+import { calculateBuildingPenalty, resolveExtensionPenaltyBase } from "./transfer-tax-rate-calc";
+import type { calcReductions } from "./transfer-tax-rate-calc";
+import { singleAssetReductions } from "./transfer-tax-single-asset-reductions";
 import { resolveSplitBuildingPenaltyAxis } from "./transfer-tax-building-penalty";
 import { resolveSelfBuiltHousingPenaltyAxis, selfBuiltHousingEchoOf } from "./transfer-tax-self-built-housing-penalty";
-import { resolveSplitAwareTax } from "./transfer-tax-split-rate";
+import type { resolveSplitAwareTax } from "./transfer-tax-split-rate";
+import type { BasicOrder } from "./transfer-tax-104-5-after-reduction";
+import { runIncomeDeductionSurtaxStep } from "./transfer-tax-income-deduction-surtax-step";
 import { summarizeSplitGain } from "./transfer-tax-split-display";
 import { attachSplitCarryoverEcho } from "./transfer-tax-split-carryover";
 import type { SplitCarryoverDetail } from "./transfer-tax-split-carryover";
-import { buildPublicExpropriationParts } from "./public-expropriation-reduction";
-import { expropriationAcquisitionDate } from "./public-expropriation-reduction";
 import {
   emitPenaltySteps,
   getReductionLegalBasis,
@@ -55,6 +54,7 @@ import type { UnsoldHybridResult } from "./transfer-reductions/unsold-hybrid";
 import type { MultiHouseSurchargeResult } from "./multi-house-surcharge";
 import type { ReducibleIncomeBucket } from "./types/transfer-result.types";
 import type { TransferTaxPenaltyResult } from "./transfer-tax-penalty";
+import { mayHaveFiledWithRelief } from "./transfer-amendment-2027";
 import { computeAmendment } from "./transfer-tax-amendment";
 import {
   computeLocalIncomePenalty,
@@ -69,7 +69,8 @@ import {
 } from "./transfer-tax-rural-surtax-penalty";
 import { resolveLTHDStartDate } from "./transfer-tax-lthd-start"; // 로컬 사용(buildExemptEarlyResult) — 421행 re-export와 별개
 import type { AmendmentDetail } from "./types/transfer-amendment.types";
-import { ruralSurtaxDeductionBasis } from "./rural-surtax-basis";
+import { appliedConversionStdPrice } from "./transfer-tax-expropriation-valuation";
+import { showsSurchargeJudgment } from "./transfer-tax-surcharge-predicate";
 
 // `resolveSplitBuildingPenaltyAxis`는 `transfer-tax-building-penalty.ts`로 옮겼다(손실 경로와 공유) — 종전 import 경로 보존용 재수출.
 export { resolveSplitBuildingPenaltyAxis } from "./transfer-tax-building-penalty";
@@ -90,6 +91,9 @@ export interface FinalizeArgs {
   /** 그중 장기거주주택 초과분(§103① 단서)과, 소득금액 차감형 감면 전 소득으로 다시 구한 초과분 */
   longResidenceBasic: number;
   longResidenceBasicBeforeReduction: number;
+  /** 감면 전 소득의 장기거주주택 배분 상한(`capHouseShare`)과, STEP 7이 고른 기본공제 순서 — 감면 전 산출세액도 같은 순서로 구한다 */
+  longResidenceHouseCapBeforeReduction?: number;
+  basicOrder?: BasicOrder;
   taxBase: number;
   estimatedBase?: number;
   /** 차감형 감면 전 양도소득금액 (산출세액 차감 비교 기준) */
@@ -171,65 +175,13 @@ export interface FinalizeResult {
  */
 export function finalizeTransferTax(args: FinalizeArgs): FinalizeResult {
   const {
-    input, effectiveInput, steps, taxResult, taxRateInput, parsedRates,
-    multiHouseSurchargeResult, taxableGain, longTermHoldingDeduction,
-    basicDeduction, taxBase, estimatedBase,
-    transferIncomeBefore993, splitDetailForRate, new993PreliminaryResult,
-    new99PreliminaryResult, unsold988PreliminaryResult,
-    unsold987PreliminaryResult, unsold992PreliminaryResult,
-    unsold983PreliminaryResult, unsold985PreliminaryResult, unsold986PreliminaryResult,
-    unsold982PreliminaryResult, unsold984PreliminaryResult, unsold98PreliminaryResult,
+    input, effectiveInput, steps, taxResult, estimatedBase, splitDetailForRate,
   } = args;
 
-  // ── STEP 7.5: 차감형 감면(§99의3·§99·§98의8 + 하이브리드 5년 후) 농어촌특별세 — 2-pass 공통 ──
-  // 농특세법 §2①1호 "소득공제" 해당 — 감면 전후 산출세액 차 × 20% (§99의3 선례 일반화, P1·P2)
-  // 상세 확정은 §166 경로(`transfer-tax-redevelopment.ts`)와 같은 leaf다(`transfer-tax-income-deduction-details.ts`).
-  // §98의2(특칙 전용)·§98 (세율 20% 특례)은 2-pass·STEP 8.7 비대상 — 그대로 echo, §98의4는 STEP 8.7
-  let incomeDeductionDetails: IncomeDeductionDetails = {
-    new993Detail: new993PreliminaryResult,
-    new99Detail: new99PreliminaryResult,
-    unsold988Detail: unsold988PreliminaryResult,
-    unsold987Detail: unsold987PreliminaryResult,
-    unsold992Detail: unsold992PreliminaryResult,
-    unsold983Detail: unsold983PreliminaryResult,
-    unsold985Detail: unsold985PreliminaryResult,
-    unsold986Detail: unsold986PreliminaryResult,
-    unsold982Detail: unsold982PreliminaryResult,
-    unsold984Detail: unsold984PreliminaryResult,
-    unsold98Detail: unsold98PreliminaryResult,
-  };
-  let ruralSurtax993 = 0;
-  const activeIncomeDeduction = selectActiveIncomeDeduction(incomeDeductionDetails);
-  if (activeIncomeDeduction) {
-    const basicBefore993 = basicDeduction - args.longResidenceBasic + args.longResidenceBasicBeforeReduction;
-    const taxBaseBefore993 = Math.max(0, transferIncomeBefore993 - basicBefore993);
-    // 감면 전 산출세액도 STEP 7과 같은 경로로 구한다 — split 자산에서 여기만 자산 단위
-    // 단일세율로 남으면 농특세 기초(감면액)가 과대·과소가 된다(이중 진실).
-    const taxResultBefore993 = resolveSplitAwareTax({
-      taxBase: taxBaseBefore993,
-      transferIncome: transferIncomeBefore993,
-      basicDeduction: basicBefore993,
-      longResidenceBasic: args.longResidenceBasicBeforeReduction,
-      splitDetail: splitDetailForRate,
-      parsedRates,
-      taxRateInput,
-      multiHouseSurchargeResult,
-    });
-    const surtax = applyIncomeDeductionSurtax(incomeDeductionDetails, activeIncomeDeduction, {
-      before: taxResultBefore993.calculatedTax,
-      after: taxResult.calculatedTax,
-    });
-    incomeDeductionDetails = surtax.details;
-    ruralSurtax993 = surtax.ruralSurtax;
-    if (surtax.taxReduction > 0 && !activeIncomeDeduction.isExempt) {
-      steps.push({
-        label: `${activeIncomeDeduction.articleLabel} 농어촌특별세 (감면세액 × 20%)`,
-        formula: `(감면 전 산출세액 ${taxResultBefore993.calculatedTax.toLocaleString("ko-KR")} − 감면 후 산출세액 ${taxResult.calculatedTax.toLocaleString("ko-KR")}) × 20% = ${ruralSurtax993.toLocaleString("ko-KR")}`,
-        amount: ruralSurtax993,
-        legalBasis: ruralSurtaxDeductionBasis(input.transferDate),
-      });
-    }
-  }
+  // ── STEP 7.5: 차감형 감면의 농어촌특별세 — transfer-tax-income-deduction-surtax-step.ts (800줄 정책 분리).
+  const surtaxStep = runIncomeDeductionSurtaxStep(args);
+  let { incomeDeductionDetails } = surtaxStep;
+  const { ruralSurtax993 } = surtaxStep;
 
   // ── STEP 8: 감면세액 ──
   const {
@@ -247,29 +199,7 @@ export function finalizeTransferTax(args: FinalizeArgs): FinalizeResult {
     selfFarmingReductionDetail,
     rental97TaxDetail,
     hybridTaxDetail,
-  } = calcReductions(
-    taxResult.calculatedTax,
-    input.reductions,
-    parsedRates.selfFarmingRules,
-    input.newHousingDetails,
-    parsedRates.newHousingMatrix,
-    input.transferDate,
-    // 양도소득금액 = 과세양도차익 − 장기보유특별공제 (§77 감면 소득 안분 기준)
-    Math.max(0, taxableGain - longTermHoldingDeduction),
-    basicDeduction,
-    taxBase,
-    input.acquisitionDate,
-    input.standardPriceAtAcquisition,
-    input.standardPriceAtTransfer,
-    // Phase 2 (2026-06-11): §97의2·§97의5 시한 — 매매계약일 우선
-    input.assetContractDate,
-    input.isUnregistered,
-    buildPublicExpropriationParts(input, splitDetailForRate, taxResult.splitPartDetail), // 5B — §77 「소급 2년 이전 취득」 파트별 판정 · Q-F2c 감면 파트의 호
-    expropriationAcquisitionDate(input), // §77⑨·§77의3③ — 상속 = 피상속인 취득일
-    input.nonHeirBequest, // 수유자 — §69 피상속인 경작기간 미합산 · §77 불성립 고지
-    undefined, // §97의5 감면대상 소득 — 이 경로는 합계 소득 그대로
-    input.transferCause, // §77의2① 「시행자에게 양도」 요건의 대체값 (NBL2611-C11)
-  );
+  } = singleAssetReductions(args, taxResult);
   steps.push({
     label: "감면세액",
     formula: reductionType ? `${reductionType} 감면 ${reductionAmount.toLocaleString("ko-KR")}` : "감면 없음",
@@ -470,7 +400,7 @@ export function finalizeTransferTax(args: FinalizeArgs): FinalizeResult {
   // ── STEP 12.5: 수정신고(경정) — 추가납부세액 + 선택적 가산세 (끝 append) ──
   // 당초 결정세액은 입력값, 수정 결정세액은 이번 run → 2-pass 불필요.
   const amendmentDetail = input.amendment
-    ? computeAmendment(input.amendment, determinedTax, ruralSurtaxTotal, local.basisDelta)
+    ? computeAmendment(input.amendment, determinedTax, ruralSurtaxTotal, local.basisDelta, mayHaveFiledWithRelief([input]))
     : undefined;
   if (amendmentDetail) {
     for (const s of amendmentDetail.steps) steps.push({ ...s, sub: s.sub ?? true });
@@ -534,6 +464,8 @@ export { resolveLTHDStartDate, getEffectiveAcquisitionDate } from "./transfer-ta
  * 선언되지 않은 변수(cbStep·splitDetail 등)는 호출측에서 ctx에 생략하면 undefined로 처리된다.
  */
 export function buildTransferResultDetails(ctx: {
+  /** 양도 자산 — 권리 양도면 중과 판정 상세 · 유예 근거를 싣지 않는다(SR1225-37) */
+  asset: Parameters<typeof showsSurchargeJudgment>[0];
   multiHouseSurchargeResult?: MultiHouseSurchargeResult;
   nonBusinessLandJudgment?: NonBusinessLandJudgment;
   pre1990LandResult?: Pre1990LandValuationResult;
@@ -564,15 +496,16 @@ export function buildTransferResultDetails(ctx: {
   | "surchargeSuspensionBasis"
   | "surchargeSuspensionDeadline"
   | "surchargeSuspensionClause"
+  | "surchargeJudgmentShown"
 > {
+  const surcharge = showsSurchargeJudgment(ctx.asset) ? ctx.multiHouseSurchargeResult : undefined;
   return {
-    multiHouseSurchargeDetail: ctx.multiHouseSurchargeResult
-      ? buildMultiHouseSurchargeDetail(ctx.multiHouseSurchargeResult)
-      : undefined,
+    multiHouseSurchargeDetail: surcharge ? buildMultiHouseSurchargeDetail(surcharge) : undefined,
+    surchargeJudgmentShown: surcharge ? true : undefined, // SR1225-130 — 결과 PDF 판정 근거 줄의 게이트
     // ⑦ echo — 중과 유예 근거 목(가/나/다)·양도기한 (§167의3①12의2 나·다목 UI 표시용)
-    surchargeSuspensionBasis: ctx.multiHouseSurchargeResult?.surchargeSuspensionBasis,
-    surchargeSuspensionDeadline: ctx.multiHouseSurchargeResult?.surchargeSuspensionDeadline,
-    surchargeSuspensionClause: ctx.multiHouseSurchargeResult?.surchargeSuspensionClause,
+    surchargeSuspensionBasis: surcharge?.surchargeSuspensionBasis,
+    surchargeSuspensionDeadline: surcharge?.surchargeSuspensionDeadline,
+    surchargeSuspensionClause: surcharge?.surchargeSuspensionClause,
     nonBusinessLandJudgmentDetail: ctx.nonBusinessLandJudgment,
     pre1990LandValuationDetail: ctx.pre1990LandResult,
     carryoverTaxationDetail: ctx.carryoverDetail,
@@ -631,7 +564,7 @@ export function buildExemptEarlyResult(p: {
     // [F1] 경정 결과 비과세 → refund면 전액환급 산출(determinedTax=0)
     // US-28 — 농특세 인자(3번째)를 넘기지 않는 것이 정답: 이 조기반환은 감면 산출 전에 반환해 정정 후 농특세가 항상 0이다.
     //   당초 농특세가 있었다면 기본값 0으로 환급 줄이 나온다(anchor transfer.route.amendment-rural-surtax-exempt-loss.us28).
-    amendmentDetail: p.input.amendment ? computeAmendment(p.input.amendment, 0) : undefined,
+    amendmentDetail: p.input.amendment ? computeAmendment(p.input.amendment, 0, 0, 0, mayHaveFiledWithRelief([p.input])) : undefined,
     exemptReason: p.exemptReason,
     ...(p.article89ExceptionApplied ? { article89ExceptionApplied: p.article89ExceptionApplied } : {}),
     new994Detail: p.new994Detail,
@@ -687,7 +620,9 @@ export function buildExemptEarlyResult(p: {
      *   (계획서 `bg-exempt-early-return-statement.plan.md` §1·§2). 재개발 경로가 같은 이유로 고친 선례: `transfer-tax-redevelopment.ts` D-4.
      */
     transferBurdenedGiftBreakdown: p.transferBurdenedGiftBreakdown,
-    usedEstimatedAcquisition: p.effectiveInput.useEstimatedAcquisition,
+    // 정상·양도차손 경로와 같은 축 — 감정가액·매매사례가액도 추계다(개산공제 §163⑥). 환산 플래그만 실으면 명세서가 「실제 거래가액」으로,
+    // 집계가 취득가액 0 · 필요경비 = 감정가액 + 개산공제로 표시했다(계획서 `exempt-presumed-acq-flag.plan.md`). 표시 전용 — 세액 0 불변.
+    usedEstimatedAcquisition: grossForEcho.usedEstimated,
     ...(grossForEcho.usedEstimated
       ? { estimatedBase: grossForEcho.estimatedBase, estimatedDeduction: grossForEcho.estimatedDeduction }
       : {}),
@@ -701,7 +636,7 @@ export function buildExemptEarlyResult(p: {
     ...(p.effectiveInput.useEstimatedAcquisition && !grossForEcho.splitDetail
       ? {
           estimatedStdPriceAtAcquisition: p.effectiveInput.standardPriceAtAcquisition,
-          estimatedStdPriceAtTransfer: p.effectiveInput.standardPriceAtTransfer,
+          estimatedStdPriceAtTransfer: appliedConversionStdPrice(p.effectiveInput.standardPriceAtTransfer, grossForEcho),
         }
       : {}),
     expropriationValuationDetail: grossForEcho.expropriationValuationDetail,
@@ -724,6 +659,7 @@ export function buildExemptEarlyResult(p: {
     totalTax: 0,
     steps: p.steps,
     ...buildTransferResultDetails({
+      asset: p.effectiveInput,
       multiHouseSurchargeResult: p.multiHouseSurchargeResult,
       nonBusinessLandJudgment: p.nonBusinessLandJudgment,
       pre1990LandResult: p.pre1990LandResult,

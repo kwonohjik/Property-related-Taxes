@@ -1,0 +1,61 @@
+import { it, vi, beforeEach } from "vitest";
+const mode = vi.hoisted(() => ({ landOnlyBasis: false }));
+vi.mock("@/lib/db/tax-rates", async (o) => ({ ...(await o<typeof import("@/lib/db/tax-rates")>()), preloadTaxRates: vi.fn() }));
+vi.mock("@/app/api/calc/transfer/mixed-use-part-cards", async (o) => {
+  const a = await o<typeof import("@/app/api/calc/transfer/mixed-use-part-cards")>();
+  const fn = a.buildMixedUseCompanionItems as unknown as (...x: unknown[]) => unknown;
+  return { ...a, buildMixedUseCompanionItems: (...x: unknown[]) => { const r = fn(...x); if (!mode.landOnlyBasis) return r; const fix = (c: Record<string, unknown>) => (String(c.propertyId).startsWith("mu-house-bld#") ? { ...c, housingRateBasisDate: undefined } : c); if (Array.isArray(r)) return r.map(fix); const o2 = r as Record<string, unknown>; for (const k of Object.keys(o2)) if (Array.isArray(o2[k])) return { ...o2, [k]: (o2[k] as Record<string, unknown>[]).map(fix) }; return r; } };
+});
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { MIX, HOUSE, LAND, APT, mk, issues, run, sum, line, logger, other, type J } from "./__probe_planD_lib";
+beforeEach(() => { mode.landOnlyBasis = false; vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+const log = logger("04_expect");
+const go = async (nm: string, f: J, wl = 0, patch: (b: J) => void = () => {}) => { const x = await run(f, patch); const s = sum(x); log(`[${nm}] ⑧=${JSON.stringify(issues(f)).slice(0, 260)}\n   ${line(s, wl)}`); return x; };
+it("SR-23 기대값(건물 카드에서 늦은 기산일을 뺀 묶음)", async () => {
+  log("== SR-23");
+  const SEP = { hasSeperateLandAcquisitionDate: true, landAcquisitionPrice: "300000000", buildingAcquisitionPrice: "200000000", mixedAcqLandPricePerSqmAtBuildingAcq: "1000000", mixedLandPricePerSqmAtBuildingAcq: "1000000" };
+  for (const [td, l, n] of [["2026-05-01", "2024-09-01", 1], ["2026-06-10", "2024-09-01", 1], ["2026-06-10", "2025-09-01", 1], ["2026-06-10", "2024-09-01", 0], ["2026-06-10", "2024-09-01", 2], ["2026-06-10", "2023-09-01", 1]] as [string, string, number][]) {
+    const f = mk({ assets: [MIX({ ...SEP, acquisitionDate: "2005-01-04", landAcquisitionDate: l }), LAND()], n, td });
+    mode.landOnlyBasis = false; await go(`현재 ${td} 토지${l} n${n}`, f); mode.landOnlyBasis = true; await go(`기대 ${td} 토지${l} n${n}`, f);
+  }
+  mode.landOnlyBasis = false;
+}, 60000);
+it("SR-24 토지 주 자산", async () => {
+  log("\n== SR-24");
+  const g = { acquisitionCause: "gift", acquisitionDate: "2010-06-01", giftReportedValue: "500000000", inheritanceReportedValue: "500000000" };
+  for (const [lab, B] of [["일반", HOUSE], ["겸용", MIX]] as [string, (o: J) => J][]) {
+    const f = mk({ assets: [{ ...LAND(), assetId: "asset-l1" }, B({ ...g, actualSalePrice: "1000000000", assetId: "asset-2b" })], n: 1 });
+    const x = await go(`토지+${lab}`, f); const s = sum(x); log(`   crisis=${JSON.stringify((x.data?.aggregated?.properties ?? []).map((p: J) => [p.propertyId, p.rateSurchargeStatutoryExcluded]))} 고지=${(s.w ?? []).filter((w: string) => w.includes("묻는 칸이 없어")).length}`);
+  }
+}, 60000);
+it("SR-26 12호 선언", async () => {
+  log("\n== SR-26");
+  const se = { smallNewHouseDeclared: true, acquisitionPrice: "300000000", exclusiveArea: "50", completionDate: "2024-05-01", isApartment: false };
+  for (const [lab, B] of [["일반", HOUSE], ["겸용", MIX]] as [string, (o: J) => J][]) for (const d of [true, false]) {
+    const f = mk({ asset: B({ acquisitionDate: "2024-06-01", fixedAcquisitionPrice: "300000000", actualSalePrice: "1000000000" }), td: "2026-06-10", form: d ? { sellingHouseExclusion: se } : {} });
+    const x = await go(`${lab} 선언=${d}`, f, 100); log(`   명부 양도행=${JSON.stringify(x.body?.houses?.find((h: J) => h.id === x.body?.sellingHouseId))?.slice(0, 260)}`);
+  }
+}, 60000);
+it("SR-136", async () => {
+  log("\n== SR-136");
+  const BS = { regionCode: "2638010100", addressJibun: "부산광역시 사하구 괴정동 1" }, NR = { isRegulatedArea: false };
+  const C = (d: string, o: J = {}): J => MIX({ useEstimatedAcquisition: true, fixedAcquisitionPrice: "", hasPartialUsageChange: true, partialChangeDirection: "commercial_to_house", partialChangeDate: d, mixedAcqHousingPrice: "", actualSalePrice: "1100000000", ...o });
+  const RA = { partialChangeAcqResidentialArea: "100", partialChangeAcqCommercialArea: "200", mixedAcqHousingPrice: "200000000" };
+  const nw = [other("n1", { acquisitionDate: "2025-02-01" })], old = [other("n1", { acquisitionDate: "2012-02-01" })];
+  const parts = (x: J) => { const h = x.r?.housingPart, c = x.r?.commercialPart; if (h) log(`   h: land=${h.proratedLandGain ?? h.landTransferGain} bld=${h.proratedBuildingGain ?? h.buildingTransferGain} g=${h.transferGain} ltd=${h.longTermDeductionAmount} inc=${h.incomeAmount} ex=${h.isExempt} | c: g=${c?.transferGain} l=${c?.landTransferGain} b=${c?.buildingTransferGain} inc=${c?.incomeAmount} base=${x.r.total.taxBase} hkeys=${Object.keys(h).filter((k) => /[gG]ain/.test(k)).join(",")}`); };
+  for (const [lab, o] of [["R0", {}], ["R100", RA]] as [string, J][]) {
+    parts(await go(`부산 1주택 ${lab} 2026-01-10`, mk({ asset: C("2026-01-10", { ...BS, ...o }), n: 0, form: NR })));
+    parts(await go(`부산 1세대 아님 대조 ${lab}`, mk({ asset: C("2026-01-10", { ...BS, ...o }), n: 0, form: { ...NR, isOneHousehold: false } })));
+    await go(`부산 1주택 ${lab} +토지`, mk({ assets: [C("2026-01-10", { ...BS, ...o }), LAND()], n: 0, form: NR }));
+    await go(`부산 1세대 아님 ${lab} +토지`, mk({ assets: [C("2026-01-10", { ...BS, ...o }), LAND()], n: 0, form: { ...NR, isOneHousehold: false } }));
+    await go(`강남 일시적2 ${lab}`, mk({ asset: C("2026-01-10", o), houses: nw })); await go(`강남 의제 아님 대조 ${lab}`, mk({ asset: C("2026-01-10", o), houses: old }));
+    await go(`강남 일시적2 ${lab} 2023-01-10 전환(순서만 어긋남 — 신규 2022-02)`, mk({ asset: C("2023-07-10", o), houses: [other("n1", { acquisitionDate: "2023-06-20" })] }));
+  }
+  await go("날짜 빈칸", mk({ asset: C("", BS), n: 0, form: NR }));
+}, 60000);
+it("SR-28 0채 · SR-140 아니오 기대", async () => {
+  log("\n== SR-28 / 140");
+  const x = await go("재개발 단독 0채", mk({ asset: APT(), n: 0 })); log(`   taxable=${x.r?.taxableGain} ltd=${x.r?.longTermHoldingDeduction}`);
+  const y = await go("재개발 단독 0채 · 전체 30억 주입", mk({ asset: APT(), n: 0 }), 0, (b) => { b.totalPropertyTransferPrice = 3000000000; }); log(`   taxable=${y.r?.taxableGain} ltd=${y.r?.longTermHoldingDeduction}`);
+  for (const n of [1, 2]) await go(`주택 10/2.5억 n${n}`, mk({ asset: HOUSE({ actualSalePrice: "1000000000", fixedAcquisitionPrice: "250000000" }), n }));
+}, 60000);

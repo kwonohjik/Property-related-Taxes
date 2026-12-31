@@ -1,0 +1,51 @@
+/** v-B7-반박 공용 — 화면 폼 → ⑧ → ④ → ⑫ → ⑭ route. 시료는 발견자와 다른 값으로 새로 만든다. */
+import fs from "node:fs";
+import { NextRequest } from "next/server";
+import { POST } from "@/app/api/calc/transfer/route";
+import { buildTransferTaxRequestBody } from "@/lib/calc/transfer-tax-api";
+import { collectStepIssues } from "@/lib/calc/transfer-tax-validate";
+import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
+import { createDefaultTransferFormData, type TransferFormData } from "@/lib/stores/calc-wizard-store";
+import { createHouseEntry } from "@/lib/stores/house-entry-factory";
+import { withIdentityHousingBuildingStdOnForm } from "./tax-engine/_helpers/mixed-use-identity-std-form";
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type J = any;
+export const GANGNAM = "1168010600";
+export const SEOCHO = "1165010100";
+export const OUT = "<scratchpad>/vb7/";
+export const logger = (name: string) => { const p = OUT + name + ".obs.txt"; fs.writeFileSync(p, ""); return (...s: unknown[]) => fs.appendFileSync(p, s.join(" ") + "\n"); };
+export const other = (id: string, o: J = {}) => ({ ...createHouseEntry(id), acquisitionOrigin: "general", acquisitionDate: "2011-09-05", officialPrice: "1100000000", region: "capital", regionCode: GANGNAM, ...o });
+export const HOUSE = (i: number, o: J = {}): J => ({
+  ...makeDefaultAsset(i), assetKind: "housing", acquisitionCause: "purchase", acquisitionDate: "2015-04-20", fixedAcquisitionPrice: "420000000", actualSalePrice: "960000000",
+  addressJibun: "서울특별시 서초구 방배동 77", regionCode: SEOCHO, residenceInputMode: "direct", residencePeriods: [], residencePeriodMonthsAsset: "0", surchargeReliefHouse: "", ...o });
+export function mk(o: { asset?: J; assets?: J[]; n?: number; houses?: J[]; rights?: J[]; form?: J } = {}): TransferFormData {
+  const houses = o.houses ?? Array.from({ length: o.n ?? 1 }, (_, i) => other(`h${i + 1}`));
+  const rights = o.rights ?? [];
+  const assets = o.assets ?? [o.asset ?? HOUSE(1)];
+  const f = {
+    ...createDefaultTransferFormData(), transferDate: "2026-08-20", filingDate: "", contractTotalPrice: String(assets.reduce((s: number, a: J) => s + Number(a.actualSalePrice || 0), 0)),
+    isOneHousehold: true, isRegulatedArea: true, isRegulatedAreaTouched: true, wasRegulatedAtAcquisition: false, wasRegulatedAtAcquisitionTouched: true,
+    householdHousingCount: String(houses.length + 1), houses, presaleRights: rights, householdNoOtherHousesConfirmed: houses.length === 0, householdNoPresaleRightsConfirmed: rights.length === 0,
+    bundledSaleMode: "actual", ...(o.form ?? {}), assets,
+  } as unknown as TransferFormData;
+  return withIdentityHousingBuildingStdOnForm(f);
+}
+export const issues = (f: TransferFormData) => [0, 1, 2, 3, 4, 5, 6].flatMap((s) => { try { return collectStepIssues(s, f).map((i: J) => `${s}:${i.field}:${String(i.message).slice(0, 110)}`); } catch (e) { return [`${s}:ERR:${String(e).slice(0, 100)}`]; } });
+export async function run(f: TransferFormData): Promise<J> {
+  const body = JSON.parse(JSON.stringify(buildTransferTaxRequestBody(f))) as J;
+  const res = await POST(new NextRequest("http://localhost/api/calc/transfer", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
+  const json = (await res.json()) as J;
+  if (res.status !== 200) return { status: res.status, err: JSON.stringify(json).slice(0, 600), body };
+  return { status: 200, body, mode: json.data.mode, r: json.data.result ?? json.data.aggregated ?? json.data, data: json.data };
+}
+export const brief = (x: J) => {
+  if (x.err) return `ERR ${x.status} ${x.err}`;
+  const r = x.r, d = r.multiHouseSurchargeDetail ?? r.multiHouseSurchargeEvaluation;
+  return `mode=${x.mode} 산출=${r.calculatedTax} 결정=${r.determinedTax} 지방=${r.localIncomeTax} 총=${r.totalTax} 세율=${r.appliedRate} 가산=${r.surchargeRate} 유형=${r.surchargeType} 호=${r.rateClause}/${r.surchargeShortTermClause ?? "-"} 장특=${r.longTermHoldingDeduction}@${r.longTermHoldingRate} 장특배제=${r.lthdExclusionReason} 유예=${r.isSurchargeSuspended} n=${d?.effectiveHouseCount} 적용=${d?.surchargeApplicable} 세율배제=${r.rateSurchargeStatutoryExcluded} 배제=${(d?.exclusionReasons ?? []).map((e: J) => e.type).join(",")}`;
+};
+export const aggBrief = (x: J) => {
+  if (x.err) return `ERR ${x.status} ${x.err}`;
+  const a = x.data.aggregated ?? x.r;
+  return [`mode=${x.mode} 산출=${a.calculatedTax} 결정=${a.determinedTax} 지방=${a.localIncomeTax} 총=${a.totalTax}`,
+    ...(a.properties ?? []).map((p: J) => `   ${p.propertyId} 비과세=${p.isExempt} 군=${p.rateGroup} 차익=${p.transferGain} 장특=${p.longTermHoldingDeduction} 세율=${p.appliedRate} 가산=${p.surchargeRate} 유형=${p.surchargeType}`)].join("\n");
+};

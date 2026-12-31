@@ -1,0 +1,14 @@
+{"label":"30a A→B","st":200,"calc":521050000,"method":"groups","local":52105000,"loss":[],"props":[["multi_house_surcharge",497500000,0.6,0.2],["multi_house_surcharge",400000000,0.7,0.3]],"w":[]}
+{"label":"30a B→A","st":200,"calc":610800000,"method":"groups","local":61080000,"loss":[],"props":[["multi_house_surcharge",400000000,0.7,0.3],["multi_house_surcharge",497500000,0.6,0.2]],"w":[]}
+{"label":"30c 차손 A→B→토지","st":200,"calc":210550000,"method":"groups","local":21055000,"loss":[["p1","p2",200000000,"same_group"]],"props":[["progressive",0,0.26,null],["multi_house_surcharge",197500000,0.7,0.3],["progressive",352000000,0.4,null]],"w":[]}
+{"label":"30c B→A→토지","st":200,"calc":230300000,"method":"groups","local":23030000,"loss":[["p2","p1",200000000,"same_group"]],"props":[["multi_house_surcharge",197500000,0.7,0.3],["progressive",0,0.26,null],["progressive",352000000,0.4,null]],"w":[]}
+{"label":"X 2020 차익 A→B","st":200,"calc":521050000,"method":"groups","local":52105000,"loss":[],"props":[["multi_house_surcharge",497500000,0.6,0.2],["multi_house_surcharge",400000000,0.6,0.2]],"w":[]}
+{"label":"X 2020 차익 B→A","st":200,"calc":521050000,"method":"groups","local":52105000,"loss":[],"props":[["multi_house_surcharge",400000000,0.6,0.2],["multi_house_surcharge",497500000,0.6,0.2]],"w":[]}
+{"label":"X 2020 차손","st":200,"calc":213750000,"method":"groups","local":21375000,"loss":[["p1","p2",200000000,"same_group"]],"props":[["progressive",0,0.26,null],["multi_house_surcharge",197500000,0.6,0.2],["progressive",360000000,0.4,null]],"w":[]}
+{"label":"X 2021 하반기 차손","st":200,"calc":230300000,"method":"groups","local":23030000,"loss":[["p1","p2",200000000,"same_group"]],"props":[["progressive",0,0.36,null],["multi_house_surcharge",197500000,0.7,0.3],["progressive",352000000,0.4,null]],"w":[]}
+{"label":"86 2019-06-15 2주택","st":200,"calc":173350000,"method":"groups","local":17335000,"loss":[],"props":[["short_term",297500000,0.48,0.1],["short_term",100000000,0.4,null]],"w":[]}
+{"label":"86 2019-06-15 3주택","st":200,"calc":213100000,"method":"groups","local":21310000,"loss":[],"props":[["short_term",297500000,0.58,0.2],["short_term",100000000,0.55,0.2]],"w":[]}
+{"label":"86 2020-01-01 2주택","st":200,"calc":173350000,"method":"groups","local":17335000,"loss":[],"props":[["short_term",297500000,0.48,0.1],["short_term",100000000,0.4,null]],"w":[]}
+{"label":"86 2018-12-31 2주택","st":200,"calc":163400000,"method":"groups","local":16340000,"loss":[],"props":[["short_term",297500000,0.48,0.1],["short_term",100000000,0.4,null]],"w":[]}
+{"label":"86 단건 분리 2019-06-15","st":200,"calc":173350000,"det":173350000,"local":17335000,"rate":0.5,"parts":null}
+{"label":"86 단건 분리 2020-01-10","st":200,"calc":173350000,"det":173350000,"local":17335000,"rate":0.5,"parts":null}

@@ -66,6 +66,9 @@ export function HeirGiftCreditDetailCard({
             const p = perHeir[h.id]!;
             // 조특법 특례 증여세는 ⓐ(증여세 산출세액)에 들어 있지만 §28② 후단 한도(ⓑ)를 받지 않는다 — 일반분·특례분을 나눠 보인다
             const specialCut = p.priorGiftSpecialCut ?? 0;
+            // ⓔ 중 공제할 산출세액이 남지 않아 공제하지 않은 몫 — 나머지는 다른 납세의무자에게 배부한다(다 못 나눈 금액은 집계표 고지, 옛 이력에는 이 echo가 없다)
+            const specialNonRefundable = p.priorGiftSpecialNonRefundable ?? 0;
+            const specialMoved = specialCut - specialNonRefundable;
             const specialKept = p.priorGiftSpecialCredit ?? 0;
             const specialFull = specialKept + specialCut;
             const name = labelOf(h.id, heirs);
@@ -78,8 +81,12 @@ export function HeirGiftCreditDetailCard({
             const zeroBaseGiftTaxBase = p.priorGiftTaxBase;
             const giftBase = zeroBaseGiftTaxBase ?? p.directTaxBaseShare;
             const giftBaseLabel = zeroBaseGiftTaxBase !== undefined ? "증여재산 과세표준" : "직접배부";
-            const numerator =
-              specialTaxBase > 0
+            // 가목 음수를 0 처리한 결과(echo) — ⓑ 비율은 100%까지만(엔진 heirPriorGiftCreditLimit capAtTaxBaseShare)
+            const capped =
+              result.heirAllocationResult?.clampedTaxBaseShareByHeir !== undefined && giftBase > p.taxBaseShare;
+            const numerator = capped
+              ? `과세표준상당액 ${formatKRW(p.taxBaseShare)} (${giftBaseLabel} ${formatKRW(giftBase)} · 100% 상한)`
+              : specialTaxBase > 0
                 ? `일반 증여 과세표준 ${formatKRW(giftBase - specialTaxBase)} (${giftBaseLabel} ${formatKRW(giftBase)} − 특례 증여 과세표준 ${formatKRW(specialTaxBase)})`
                 : `${giftBaseLabel} ${formatKRW(giftBase)}`;
             const aLessBarred = barredTax > 0 ? "ⓐ − 제척기간 만료분과" : "ⓐ와";
@@ -155,6 +162,13 @@ export function HeirGiftCreditDetailCard({
                       indent
                       muted
                     />
+                    ) : capped && p.taxBaseShare <= 0 ? (
+                    <DetailRow
+                      label={`= 과세표준상당액이 음수라 0원으로 봐 한도 0 (${giftBaseLabel} ${formatKRW(giftBase)})`}
+                      value=""
+                      indent
+                      muted
+                    />
                     ) : (
                     <DetailRow
                       label={
@@ -185,16 +199,24 @@ export function HeirGiftCreditDetailCard({
                           label={`${name} ⓓ 특례 증여세액(${startupTaxCreditCitation(result.appliedLawDate)}·${familyBusinessAppliesStartupCitation(result.appliedLawDate)} — ⓑ 한도 없음)`}
                           value={formatKRW(specialFull)}
                         />
-                        {specialCut > 0 && (
+                        {specialMoved > 0 && (
                           <DetailRow
-                            label={`${name} ⓔ ⓓ 중 ⑪ + 할증을 넘어 다른 납세의무자에게 배부한 금액`}
-                            value={`−${formatKRW(specialCut)}`}
+                            label={`${name} ⓔ ⓓ 중 ⑪ + 할증을 넘어 이 사람에게서 빼지 않은 금액`}
+                            value={`−${formatKRW(specialMoved)}`}
+                            indent
+                            muted
+                          />
+                        )}
+                        {specialNonRefundable > 0 && (
+                          <DetailRow
+                            label={`${name} ⓕ ⓓ 중 공제할 산출세액이 남지 않아 공제하지 않은 금액 (환급하지 않음)`}
+                            value={`−${formatKRW(specialNonRefundable)}`}
                             indent
                             muted
                           />
                         )}
                         <DetailRow
-                          label={`${name} ⑫c 사전증여세액공제 = ⓒ + ⓓ${specialCut > 0 ? " − ⓔ" : ""}`}
+                          label={`${name} ⑫c 사전증여세액공제 = ⓒ + ⓓ${specialMoved > 0 ? " − ⓔ" : ""}${specialNonRefundable > 0 ? " − ⓕ" : ""}`}
                           value={formatKRW(p.priorGiftCredit)}
                           deduction
                         />

@@ -1,0 +1,16 @@
+import path from "node:path";
+import { Font } from "@react-pdf/renderer";
+const D = path.resolve(__dirname, "fonts");
+let done = false;
+/** 앱이 쓰는 실제 글꼴 5개(내려받은 사본)를 같은 family 이름으로 등록 */
+export function registerRealFonts() {
+  if (done) return;
+  Font.register({ family: "NanumGothic", fonts: [
+    { src: path.join(D, "NanumGothic-Regular.ttf"), fontWeight: 400 },
+    { src: path.join(D, "NanumGothic-Bold.ttf"), fontWeight: 700 },
+    { src: path.join(D, "NanumGothic-ExtraBold.ttf"), fontWeight: 800 } ] });
+  Font.register({ family: "BesshiEnclosed", fonts: [{ src: path.join(D, "IBMPlexSansKR-Regular.ttf"), fontWeight: 400 }] });
+  Font.register({ family: "HanjaFallback", fonts: [{ src: path.join(D, "NotoSansKR-Regular.otf"), fontWeight: 400 }] });
+  Font.registerHyphenationCallback((w) => [w]);
+  done = true;
+}

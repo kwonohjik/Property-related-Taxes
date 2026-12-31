@@ -28,14 +28,119 @@ export const COMPREHENSIVE_ADDITIONS: VerificationRule[] = [
   {
     id: "COMPREHENSIVE.LAND_TAX_BASE",
     citation: "종합부동산세법 §13",
-    keywords: ["5억원을 공제한 금액", "80억원을 공제한 금액", "100분의 60부터 100분의 100까지", "공정시장가액비율"],
+    // 법률 제22153호(2026.12.22. 공포, 2027.1.1. 시행) — 하한 60% → 70%. 토지는 시행령이 100%라 계산은 그대로다.
+    keywords: ["5억원을 공제한 금액", "80억원을 공제한 금액", "100분의 70부터 100분의 100까지", "공정시장가액비율"],
     keywordMode: "ALL",
+    basis: "announced",
+    announcedMst: "292835",
+  },
+  /** 2027 귀속 주택분 공정시장가액비율 70% — 시행 전 선반영(comprehensive-historical.ts 2027·2028 행) */
+  {
+    id: "COMPREHENSIVE.HOUSING_FAIR_MARKET_RATIO_2027",
+    citation: "종합부동산세법 §8",
+    keywords: ["100분의 70부터 100분의 100까지", "공정시장가액비율"],
+    keywordMode: "ALL",
+    basis: "announced",
+    announcedMst: "292835",
+  },
+  /** 2027 귀속 납세의무 기준 — comprehensive-basic-deduction.ts */
+  {
+    id: "COMPREHENSIVE.HOUSING_TAXPAYER_THRESHOLD_2027",
+    citation: "종합부동산세법 §7",
+    keywords: ["다음 각 호의 구분에 따른 금액을 초과하는 자", "14억원", "0원", "9억원"],
+    keywordMode: "ALL",
+    basis: "announced",
+    announcedMst: "292835",
+  },
+  /** 2027 귀속 거주별 기본공제 — 4호 계산식(4억 + 5억 × 거주주택가액 ÷ 주택가액합계액)은 그림이라 키워드로 대조할 수 없다 */
+  {
+    id: "COMPREHENSIVE.HOUSING_DEDUCTION_BY_RESIDENCE_2027",
+    citation: "종합부동산세법 §8",
+    keywords: ["소유한 주택에 거주하는 자", "14억원", "12억원", "6억원", "공동명의 1주택", "총 4회를 초과할 수 없다"],
+    keywordMode: "ALL",
+    basis: "announced",
+    announcedMst: "292835",
+  },
+  /** 2027 귀속 1세대 1주택 세액공제 — comprehensive-period-credit.ts */
+  {
+    id: "COMPREHENSIVE.ONE_HOUSE_CREDIT_2027",
+    citation: "종합부동산세법 §9",
+    keywords: [
+      "600만원(2027년에 납세의무가 성립하는 경우에는 800만원)을 초과하는 경우",
+      "거주기간별 공제율",
+      "보유기간 중 거주한 기간을 합산",
+      "다음 각 호에 따른 금액 중 더 큰 금액을 공제액으로 한다",
+      "합산하여 4년 이내",
+      "해당 연도 9월 16일부터 9월 30일까지",
+    ],
+    keywordMode: "ALL",
+    basis: "announced",
+    announcedMst: "292835",
+  },
+  /** 조특법 의제 2종의 세액공제 안분(§9⑦5·6호, 2027 귀속부터) — comprehensive-special-act-house.ts */
+  {
+    id: "COMPREHENSIVE.ONE_HOUSE_CREDIT_SPECIAL_ACT_APPORTION_2027",
+    citation: "종합부동산세법 §9",
+    keywords: ["인구감소지역등주택분에 해당하는 산출세액", "준공후미분양주택분에 해당하는 산출세액"],
+    keywordMode: "ALL",
+    basis: "announced",
+    announcedMst: "292835",
+  },
+  /** 조특법 §71의2② — 1채 취득 · 취득기간 · 1세대 1주택자 의제 문언(§7①1호 인용은 2027.1.1. 이후 취득분) */
+  {
+    id: "COMPREHENSIVE.SPECIAL_ACT_POP_DECLINE_71_2",
+    citation: "조특법 §71의2",
+    keywords: [
+      "2024년 1월 4일부터 2029년 12월 31일까지의 기간 중에 인구감소지역등주택 1채를 취득한 경우",
+      "제7조제1항제1호에 따른 1세대 1주택자로 본다",
+      "해당 연도 9월 16일부터 9월 30일까지",
+    ],
+    keywordMode: "ALL",
+    basis: "announced",
+    announcedMst: "292831",
+  },
+  /** 조특법 §98의9② — 채수 제한 문구가 없다 */
+  {
+    id: "COMPREHENSIVE.SPECIAL_ACT_UNSOLD_98_9",
+    citation: "조특법 §98의9",
+    keywords: ["2024년 1월 10일부터 2027년 12월 31일까지의 기간 중에 준공후미분양주택을 취득한 경우", "제7조제1항제1호에 따른 1세대 1주택자로 본다"],
+    keywordMode: "ALL",
+    basis: "announced",
+    announcedMst: "292831",
+  },
+  /** 조특령 §68의2 — 종부세는 취득일과 과세기준일 두 시점의 가액을 본다 */
+  {
+    id: "COMPREHENSIVE.SPECIAL_ACT_POP_DECLINE_DECREE_68_2",
+    citation: "조특령 §68의2",
+    keywords: ["해당 주택 취득일 및 「종합부동산세법」 제3조에 따른 과세기준일", "다음 연도부터는 그 신청 내용에 변동이 없으면 신청하지 않을 수 있다"],
+    keywordMode: "ALL",
+  },
+  /** 2027·2028 귀속 주택분 세율 — 표의 구간별 기초세액으로 누진공제를 역산했다 */
+  {
+    id: "COMPREHENSIVE.HOUSING_TAX_RATE_2027",
+    citation: "종합부동산세법 §9",
+    keywords: [
+      "2027년에 납세의무가 성립하는 경우", "2028년 이후에 납세의무가 성립하는 경우",
+      "1천140만원", "3천90만원", "8천90만원", "1억9천970만원",
+      "3천740만원", "1억1천240만원", "2억8천840만원", "1천분의 35", "1천분의 50",
+    ],
+    keywordMode: "ALL",
+    basis: "announced",
+    announcedMst: "292835",
   },
   {
     id: "COMPREHENSIVE.LAND_TAX_RATE_AND_AMOUNT",
     citation: "종합부동산세법 §14",
     keywords: ["토지분 종합합산세액", "토지분 별도합산세액", "토지분 재산세로 부과된 세액", "이를 공제한다"],
     keywordMode: "ALL",
+  },
+  /** 2028 귀속 종합합산 최고세율 4% — §14 개정규정은 2028.1.1. 시행(부칙 §1 단서) */
+  {
+    id: "COMPREHENSIVE.LAND_TAX_RATE_2028",
+    citation: "종합부동산세법 §14",
+    keywords: ["45억원을 초과하는 금액의 1천분의 40"],
+    basis: "announced",
+    announcedMst: "292835",
   },
   {
     id: "COMPREHENSIVE.LAND_TAX_BURDEN_CEILING",

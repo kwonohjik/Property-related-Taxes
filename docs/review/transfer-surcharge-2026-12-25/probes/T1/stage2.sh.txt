@@ -1,0 +1,6 @@
+#!/bin/bash
+S=<scratchpad>/t1
+while ! grep -q real $S/s1.err 2>/dev/null; do sleep 2; done
+IDS=$(grep -E 'SURVIVED|NOJSON' $S/s1.txt | awk '$4>$6 || /NOJSON/ {print $1}')
+P=3 W=2 N=25 python3 $S/sched.py 2 $IDS > $S/s2.txt 2>$S/s2.err
+echo done >> $S/s2.err

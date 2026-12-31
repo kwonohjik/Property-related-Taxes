@@ -1,0 +1,24 @@
+import { it, vi } from "vitest";
+import { render, fireEvent } from "@testing-library/react";
+import { CorporateHeirFields } from "@/components/calc/inheritance/CorporateHeirFields";
+import { formatInheritanceApiError } from "@/components/calc/InheritanceTaxFormErrors";
+import type { Heir } from "@/lib/tax-engine/types/inheritance-gift.types";
+it("06·01 주주 ⑦ 선택지 — 형(후순위)·자녀·기타(isHeir false) / 시기 문구", () => {
+  const bro: Heir = { id: "b", relation: "sibling", name: "피상속인의 형", birthDate: "1950-01-01" };
+  const kid: Heir = { id: "k", relation: "child", name: "자녀갑", birthDate: "1968-05-05" };
+  const dil: Heir = { id: "d", relation: "other", name: "며느리", birthDate: "1970-01-01", isHeir: false };
+  const corp: Heir = { id: "z", relation: "corporate", name: "법인", isForProfit: true, shareholders: [{ id: "s0", relation: "heir_spouse", name: "x", shareRatio: 0.1 }] };
+  const set = vi.fn();
+  const { container, getAllByRole } = render(<CorporateHeirFields heir={corp} set={set} allHeirs={[bro, kid, dil, corp]} />);
+  for (const sel of Array.from(container.querySelectorAll("select"))) {
+    console.log("select:", Array.from(sel.querySelectorAll("optgroup,option")).map((o) => (o.tagName === "OPTGROUP" ? `[${(o as HTMLOptGroupElement).label}]` : `${(o as HTMLOptionElement).value}|${o.textContent}`)).join(" / "));
+  }
+  const txt = container.textContent ?? "";
+  console.log("시기 관련 문구:", /2026|2014|개시|시행/.test(txt), "| 본문:", txt.slice(0, 400));
+  const add = getAllByRole("button").find((b) => /주주.*추가|추가/.test(b.textContent ?? ""));
+  if (add) { fireEvent.click(add); console.log("주주 추가 →", JSON.stringify(set.mock.calls.at(-1)?.[0]?.shareholders?.at(-1))); }
+});
+it("08 서버 오류 문구", () => {
+  console.log("성명 빈칸 →", formatInheritanceApiError({ error: "입력값이 올바르지 않습니다.", issues: [{ path: ["heirs", "1", "shareholders", "0", "name"], message: "Too small: expected string to have >=1 characters", code: "too_small" }, { path: ["deductionInput", "heirs", "1", "shareholders", "0", "name"], message: "Too small: expected string to have >=1 characters", code: "too_small" }] } as never));
+  console.log("합 130% →", formatInheritanceApiError({ error: "입력값이 올바르지 않습니다.", issues: [{ path: ["heirs", "1", "shareholders"], message: "주주 지분율 합이 100%를 초과합니다 (외부 주주분 제외).", code: "custom" }] } as never));
+});

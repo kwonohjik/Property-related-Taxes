@@ -1,0 +1,62 @@
+/** T1 — 살아남은 뮤턴트의 세액 차이 실측. MUT=<id> 로 같은 케이스를 원본/뮤턴트에서 돌린다. 화면 폼 → ⑧ → ④ → ⑫ → ⑭ route */
+import { it, vi } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>();
+  return { ...actual, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => actual.loadFallbackTransferRates(d)) };
+});
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { mk, run, brief, issues, other, right, type J } from "./__probe_T1_lib";
+const log = (...a: unknown[]) => process.stdout.write(a.join(" ") + "\n");
+const g = (o: J = {}) => ({ contractDate: "2026-04-20", isLandPermitTarget: false, permitApplicationDate: undefined, permitGranted: false, depositReceiptConfirmed: true, ...o });
+const show = async (name: string, f: J) => {
+  const x = await run(f);
+  log(`[${process.env.MUT || "BASE"} | ${name}]`, brief(x), "ISS", JSON.stringify(issues(f)));
+};
+const only = process.env.CASE ?? "";
+const c = (id: string, name: string, f: () => J) => { if (!only || only.split(",").includes(id)) it(`${id} ${name}`, async () => { await show(`${id} ${name}`, f()); }); };
+c("B07", "나목 허가신청 5-09", () => mk({ form: { transferDate: "2026-09-09", gracePeriod: g({ isLandPermitTarget: true, contractDate: "2026-06-01", permitApplicationDate: "2026-05-09", permitGranted: true }) } }));
+c("B08", "다목 계약 5-09", () => mk({ form: { transferDate: "2026-08-20", gracePeriod: g({ contractDate: "2026-05-09" }) } }));
+const SE = (o: J) => ({ ...(mk().sellingHouseExclusion as J), ...o });
+const MAPO = { regionCode: "1144010100", addressJibun: "서울특별시 마포구 아현동 1" };
+const ASAN = { regionCode: "4420010100", region: "non_capital" };
+// 양도 주택 3호(부득이) — 취득 당시 기준시가 정확히 3억 · 거주 정확히 1년
+c("B02", "부득이 취득기준시가 3억", () => mk({ form: { sellingHouseExclusion: SE({ isUnavoidableReason: true, unavoidableResidenceYears: "2", unavoidableReasonUnresolved: true, acquisitionOfficialPrice: "300000000" }) } }));
+c("B03", "부득이 거주 1년", () => mk({ form: { sellingHouseExclusion: SE({ isUnavoidableReason: true, unavoidableResidenceYears: "1", unavoidableReasonUnresolved: true, acquisitionOfficialPrice: "200000000" }) } }));
+c("B04", "소송 확정 3년 하루 지남", () => mk({ form: { sellingHouseExclusion: SE({ isLitigationHousing: true, litigationAcquisitionDate: "2023-09-01" }) } }));
+c("B11", "11호 공고일 당일 계약(마포 2025-10-16)", () => mk({ asset: MAPO, form: { transferDate: "2026-06-15", sellingHouseExclusion: SE({ saleDepositReceived: true, saleContractDate: "2025-10-16" }) } }));
+c("B12", "11호 시행일 2018-08-28 양도", () => mk({ form: { transferDate: "2018-08-28", sellingHouseExclusion: SE({ saleDepositReceived: true, saleContractDate: "2017-06-01" }) }, asset: { acquisitionDate: "2010-01-01" }, houses: [other("h1", { acquisitionDate: "2012-01-01" })] }));
+c("B13", "구12호 보유 10년", () => mk({ form: { transferDate: "2020-05-01" }, asset: { acquisitionDate: "2010-04-30" }, houses: [other("h1", { acquisitionDate: "2012-01-01" })] }));
+c("B13b", "구12호 보유 10년 11개월", () => mk({ form: { transferDate: "2020-05-01" }, asset: { acquisitionDate: "2009-06-30" }, houses: [other("h1", { acquisitionDate: "2012-01-01" })] }));
+c("B14", "구12호 2019-12-17 양도", () => mk({ form: { transferDate: "2019-12-17" }, asset: { acquisitionDate: "2005-01-01" }, houses: [other("h1", { acquisitionDate: "2012-01-01" })] }));
+c("B15", "구12호 2020-06-30 양도", () => mk({ form: { transferDate: "2020-06-30" }, asset: { acquisitionDate: "2005-01-01" }, houses: [other("h1", { acquisitionDate: "2012-01-01" })] }));
+// 주택 수 — 지방 저가 정확히 3억
+c("Q06", "지방 저가 3억 정확히", () => mk({ houses: [other("h1", { ...ASAN, officialPrice: "300000000" })] }));
+c("Q13", "양도 당시 공시가격", () => mk({ houses: [other("h1", { ...ASAN, officialPrice: "300000000" })] }));
+c("Q03", "상속 5년 6개월", () => mk({ n: 0, houses: [other("h1", { isInherited: true, acquisitionOrigin: "inherited", inheritedDate: "2021-03-01", acquisitionDate: "2021-03-01", decedentHouseholdSeparate: true }), other("h2")] }));
+c("Q04", "상속 동일세대", () => mk({ houses: [other("h1", { isInherited: true, inheritedDate: "2023-03-01", acquisitionDate: "2023-03-01", decedentSameHouseholdAtInheritance: true })], asset: {}, form: { isOneHousehold: true } }));
+c("Q05", "상속 순위 결격", () => mk({ houses: [other("h1", { isInherited: true, inheritedDate: "2023-03-01", acquisitionDate: "2023-03-01", decedentHouseholdSeparate: true, isRankingDisqualifiedInheritedHouse: true })] }));
+// 12호 가목
+const NEW = (o: J = {}) => other("h1", { acquisitionDate: "2024-06-01", officialPrice: "400000000", acquisitionPrice: "500000000", exclusiveArea: "59", completionDate: "2024-05-01", isUnsoldNewHouse: false, ...o });
+c("H01", "소형신축 준공 2024-01-10", () => mk({ houses: [NEW({ completionDate: "2024-01-10", acquisitionDate: "2024-01-10" }), other("h2")] }));
+c("H03", "소형신축 60㎡", () => mk({ houses: [NEW({ exclusiveArea: "60" }), other("h2")] }));
+c("H04", "소형신축 취득가 6억", () => mk({ houses: [NEW({ acquisitionPrice: "600000000" }), other("h2")] }));
+const UNSOLD = (o: J = {}) => other("h1", { ...ASAN, officialPrice: "500000000", acquisitionDate: "2026-02-27", acquisitionPrice: "700000000", exclusiveArea: "84", completionDate: "2025-05-01", isUnsoldNewHouse: true, isApartment: true, ...o });
+c("H05", "미분양 7억 · 취득 2026-02-27", () => mk({ houses: [UNSOLD(), other("h2")] }));
+c("H07", "미분양 취득가 상한 7억", () => mk({ houses: [UNSOLD({ acquisitionDate: "2026-03-10" }), other("h2")] }));
+c("H07b", "미분양 취득가 상한 6억(2026-02-26 취득)", () => mk({ houses: [UNSOLD({ acquisitionDate: "2026-02-20", acquisitionPrice: "600000000" }), other("h2")] }));
+c("H02", "소형신축 준공 2027-12-31(취득 2027-12-31)", () => mk({ form: { transferDate: "2028-03-02" }, asset: { surchargeReliefHouse: "no" }, houses: [NEW({ completionDate: "2027-12-31", acquisitionDate: "2027-12-31" }), other("h2")] }));
+// 다목 세컨드홈 — 인구감소지역(전남 고흥 4677025000) · 취득 당시 기준시가 2억
+const SEC = (o: J = {}) => other("h1", { region: "non_capital", regionCode: "4677025000", officialPrice: "350000000", acquisitionDate: "2026-03-01", acquisitionOfficialPrice: "350000000", isPopulationDeclineArea: true, populationAreaType: "decline", ...o });
+c("H12", "세컨드홈 · 시행일 2026-02-27 양도(취득 2026-01-15) · 유예 중 → 장특만", () => mk({ form: { transferDate: "2026-02-27", isRegulatedArea: true }, asset: { acquisitionDate: "2024-06-01" }, houses: [SEC({ acquisitionDate: "2026-01-15" }), other("h2")] }));
+c("H13", "세컨드홈 · 2026-01-01 취득", () => mk({ houses: [SEC({ acquisitionDate: "2026-01-01" }), other("h2")] }));
+c("H13x", "세컨드홈 · 2025-12-31 취득(대조)", () => mk({ houses: [SEC({ acquisitionDate: "2025-12-31" }), other("h2")] }));
+c("Q10", "양도 주택 등록임대 4년 6개월(유형 미선택)", () => mk({ form: { sellingHouseExclusion: SE({ longTermRental: { isLongTermRental: true, isRegisteredRental: true, rentalRegistrationDate: "2022-03-01", rentalRegisteredDate: "2022-03-01", businessRegistrationDate: "2022-03-01", rentalStartDate: "2022-03-01", rentalEndDate: "2026-09-18", isApartment: false } }) } }));
+// 혼인 5년 이내 배우자 주택 차감(3→2) + 선순위 상속주택 — 차감이 일어난 세대는 혼인 의제로 다시 배제하지 않는다
+const MAR = (o: J = {}, h1: J = {}, h2: J = {}) => mk({ asset: { acquisitionDate: "2008-05-01", actualSalePrice: "2000000000", fixedAcquisitionPrice: "1000000000" }, form: { contractTotalPrice: "2000000000", marriageDate: "2024-03-01", marriageNewAcquisition: "no", ...o },
+  houses: [other("h1", { acquisitionDate: "2015-01-01", mergeOrigin: "counterpart_side", spouseHeldAtTransfer: "yes", ...h1 }), other("h2", { isInherited: true, acquisitionOrigin: "inherited", inheritedDate: "2013-05-01", acquisitionDate: "2013-05-01", decedentHouseholdSeparate: true, isRankingDisqualifiedInheritedHouse: false, mergeOrigin: "seller_side", ...h2 })] });
+c("D08", "혼인 차감 + 선순위 상속주택", () => MAR());
+c("D08b", "혼인 차감만(대조 · 상속 표시 없음)", () => MAR({}, {}, { isInherited: false, acquisitionOrigin: "general", inheritedDate: "", decedentHouseholdSeparate: undefined }));
+c("B33", "11호 · 지구 한정 지정동(광교 이의동) 공고 전 계약", () => mk({ asset: { regionCode: "4111710300", addressJibun: "경기도 수원시 영통구 이의동 1", regionInDesignatedDistrict: true }, form: { transferDate: "2019-03-05", sellingHouseExclusion: SE({ saleDepositReceived: true, saleContractDate: "2018-08-20" }) }, houses: [other("h1", { acquisitionDate: "2012-01-01" })] }));
+const GG = (inD: boolean | undefined) => mk({ asset: { regionCode: "4111710300", addressJibun: "경기도 수원시 영통구 이의동 1", regionInDesignatedDistrict: inD }, form: { transferDate: "2019-03-05", isRegulatedArea: inD !== false }, houses: [other("h1", { acquisitionDate: "2012-01-01" })] });
+c("F01", "지구 한정 지정동 · 지구 밖", () => GG(false));
+c("F01b", "지구 한정 지정동 · 지구 안", () => GG(true));

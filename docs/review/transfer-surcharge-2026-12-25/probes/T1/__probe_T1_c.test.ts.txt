@@ -1,0 +1,72 @@
+/** T1 — 겸용 · 함께 양도 · 다건 경로. MUT=<id> · CASE=<id>. 화면 폼 → ⑧ → ④ → ⑫ → ⑭ route */
+import { it, vi } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>();
+  return { ...actual, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => actual.loadFallbackTransferRates(d)) };
+});
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { mk, run, mixBrief, aggBrief, issues, other, MIX, HOUSE, LAND, type J } from "./__probe_T1_mixlib";
+import { runMulti, buildMultiBody } from "./calc/_helpers/single-multi-route-parity";
+import { mk as mkS, other as rowS } from "./__probe_T1_lib";
+const log = (...a: unknown[]) => process.stdout.write(a.join(" ") + "\n");
+const only = process.env.CASE ?? "";
+const on = (id: string) => !only || only.split(",").includes(id);
+const T = process.env.MUT || "BASE";
+const m = (id: string, name: string, f: () => J, extra: (x: J) => string = () => "") => { if (on(id)) it(`${id} ${name}`, async () => { const form = f(); const x = await run(form); log(`[${T} | ${id} ${name}]`, x.data?.aggregated ? aggBrief(x) : mixBrief(x), x.err ? "" : extra(x), "ISS", JSON.stringify(issues(form))); }); };
+const multi = (id: string, name: string, fs: () => J[]) => { if (on(id)) it(`${id} ${name}`, async () => {
+  const r = await runMulti(fs() as never); const d = (r.json.data ?? {}) as J;
+  log(`[${T} | ${id} ${name}]`, r.status === 200 ? "" : JSON.stringify(r.json).slice(0, 300), `calc=${d.calculatedTax} det=${d.determinedTax} loc=${d.localIncomeTax} tot=${d.totalTax} method=${d.comparedTaxApplied}`, (r.props as J[]).map((p) => `${p.propertyId}:st=${p.surchargeType},add=${p.surchargeRate},same=${p.lossOffsetFromSameGroup},oth=${p.lossOffsetFromOtherGroup}`).join(" "));
+}); };
+const yes = { surchargeReliefHouse: "yes" };
+m("X07", "겸용 비사토 위기취득 2010", () => mk({ asset: MIX({ acquisitionDate: "2010-06-15", mixedZoneType: "general_residential", mixedTotalLandArea: "2000", mixedUseTotalLandArea: "2000", mixedResidentialLandAreaOverride: "1500", mixedCommercialLandAreaOverride: "500" }) }), (x) => `nblBy=${JSON.stringify(x.r.nonBusinessLandPart?.surchargeExcludedBy ?? x.r.nonBusinessLandPart)?.slice(0, 200)}`);
+m("X14", "겸용 단기 18개월", () => mk({ asset: MIX({ acquisitionDate: "2024-12-10" }) }));
+m("X14b", "겸용 단기 18개월 · 2027 완화", () => mk({ asset: MIX({ acquisitionDate: "2025-12-10", ...yes }), form: { transferDate: "2027-06-10" } }));
+m("X15", "겸용 2027 완화", () => mk({ asset: MIX(yes), form: { transferDate: "2027-06-10" } }));
+// 다건 — 단기 주택 «완화 예» + 단기 주택 «아니오»: 3주택
+const H = (acq: string, td: string, sale: string, cost: string, houses: J[], ans: string, o: J = {}) => mkS({ houses, asset: { acquisitionDate: acq, actualSalePrice: sale, fixedAcquisitionPrice: cost, surchargeReliefHouse: ans, ...o }, form: { transferDate: td, contractTotalPrice: sale } });
+const big = [rowS("x1"), rowS("x2"), rowS("x3")];
+multi("A38", "단기 예 + 단기 아니오", () => [H("2026-01-10", "2027-05-20", "2900000000", "900000000", big, "yes"), H("2026-02-10", "2027-07-20", "2900000000", "900000000", big, "no", { addressJibun: "서울특별시 강남구 역삼동 2" })]);
+multi("A38r", "단기 아니오 + 단기 예", () => [H("2026-02-10", "2027-05-20", "2900000000", "900000000", big, "no"), H("2026-01-10", "2027-07-20", "2900000000", "900000000", big, "yes", { addressJibun: "서울특별시 강남구 역삼동 2" })]);
+// 차손 통산 — 완화 주택 차손 ↔ 완화 주택 차익 · 비완화 주택 차익
+const G = () => [H("2014-01-01", "2027-05-20", "500000000", "700000000", big, "yes"), H("2014-01-01", "2027-06-20", "900000000", "500000000", big, "no", { addressJibun: "서울특별시 강남구 역삼동 2" }), H("2014-01-01", "2027-07-20", "900000000", "500000000", big, "yes", { addressJibun: "서울특별시 강남구 역삼동 3" })];
+multi("G10", "완화 차손 → 완화·비완화", G);
+const SPLIT = { hasSeperateLandAcquisitionDate: true, landAcquisitionDate: "2004-03-01", landAcqMode: "actual", buildingAcqMode: "actual", landAcquisitionPrice: "300000000", buildingAcquisitionPrice: "200000000", landSplitMode: "actual", landTransferPrice: "600000000", buildingTransferPrice: "400000000", standardPricePerSqmAtTransfer: "3000000", buildingStandardPriceAtTransfer: "200000000", acquisitionArea: "100", transferArea: "100" };
+multi("G07", "분리취득 완화 예 + 단독 아니오", () => [H("2014-01-01", "2027-05-20", "1000000000", "500000000", big, "yes", SPLIT), H("2014-01-01", "2027-06-20", "900000000", "500000000", big, "no", { addressJibun: "서울특별시 강남구 역삼동 2" })]);
+multi("G07r", "단독 아니오 + 분리취득 완화 예", () => [H("2014-01-01", "2027-05-20", "900000000", "500000000", big, "no"), H("2014-01-01", "2027-06-20", "1000000000", "500000000", big, "yes", { ...SPLIT, addressJibun: "서울특별시 강남구 역삼동 2" })]);
+multi("G10s", "분리취득 완화 차손 → 비완화·완화 차익", () => [H("2014-01-01", "2027-05-20", "1000000000", "1300000000", big, "yes", { ...SPLIT, landAcquisitionPrice: "800000000", buildingAcquisitionPrice: "500000000" }), H("2014-01-01", "2027-06-20", "900000000", "500000000", big, "no", { addressJibun: "서울특별시 강남구 역삼동 2" }), H("2014-01-01", "2027-07-20", "900000000", "500000000", big, "yes", { addressJibun: "서울특별시 강남구 역삼동 3" })]);
+multi("G07s", "분리취득(건물 단기) 완화 예 + 단독 아니오", () => [H("2026-02-01", "2027-05-20", "1000000000", "500000000", big, "yes", SPLIT), H("2014-01-01", "2027-06-20", "900000000", "500000000", big, "no", { addressJibun: "서울특별시 강남구 역삼동 2" })]);
+multi("G07t", "단독 아니오 + 분리취득(건물 단기) 완화 예", () => [H("2014-01-01", "2027-05-20", "900000000", "500000000", big, "no"), H("2026-02-01", "2027-06-20", "1000000000", "500000000", big, "yes", { ...SPLIT, addressJibun: "서울특별시 강남구 역삼동 2" })]);
+import { run as runS, brief as briefS } from "./__probe_T1_lib";
+const single = (id: string, name: string, f: () => J) => { if (on(id)) it(`${id} ${name}`, async () => { const x = await runS(f()); log(`[${T} | ${id} ${name}]`, briefS(x), JSON.stringify(x.r?.splitPartDetail)?.slice(0, 900), "NOTE", x.r?.shortTermNote ?? "", JSON.stringify(x.r?.steps?.filter((s: J) => /세율|산출/.test(s.label)).map((s: J) => [s.label, s.formula])).slice(0, 700)); }); };
+single("S1", "분리(건물 단기) 단건", () => H("2026-02-01", "2027-05-20", "1000000000", "500000000", big, "yes", SPLIT));
+single("S1n", "분리(건물 단기) 단건 · 1주택 비중과", () => H("2026-02-01", "2027-05-20", "1000000000", "500000000", big, "yes", { ...SPLIT, regionCode: "4159025300", addressJibun: "경기도 화성시 1" }));
+single("S2", "분리(토지 단기) 단건", () => H("2014-01-01", "2027-05-20", "1000000000", "500000000", big, "yes", { ...SPLIT, landAcquisitionDate: "2026-02-01" }));
+multi("G07u", "분리취득(토지 단기) 완화 예 + 단독 아니오", () => [H("2014-01-01", "2027-05-20", "1000000000", "500000000", big, "yes", { ...SPLIT, landAcquisitionDate: "2026-02-01" }), H("2014-01-01", "2027-06-20", "900000000", "500000000", big, "no", { addressJibun: "서울특별시 강남구 역삼동 2" })]);
+multi("G07v", "단독 아니오 + 분리취득(토지 단기) 완화 예", () => [H("2014-01-01", "2027-05-20", "900000000", "500000000", big, "no"), H("2014-01-01", "2027-06-20", "1000000000", "500000000", big, "yes", { ...SPLIT, landAcquisitionDate: "2026-02-01", addressJibun: "서울특별시 강남구 역삼동 2" })]);
+m("X07b", "겸용 비사토 위기취득 2010 · 60억", () => mk({ asset: MIX({ acquisitionDate: "2010-06-15", mixedZoneType: "general_residential", mixedUseTotalLandArea: "3000", mixedResidentialLandAreaOverride: "2700", mixedCommercialLandAreaOverride: "300", actualSalePrice: "6000000000", fixedAcquisitionPrice: "1000000000" }) }), (x) => `nbl=${x.r.nonBusinessLandPart?.surchargeExcludedBy}`);
+m("X07c", "겸용 비사토 위기취득 2010 · 100억", () => mk({ asset: MIX({ acquisitionDate: "2010-06-15", mixedZoneType: "general_residential", mixedUseTotalLandArea: "3000", mixedResidentialLandAreaOverride: "2700", mixedCommercialLandAreaOverride: "300", actualSalePrice: "10000000000", fixedAcquisitionPrice: "1000000000" }) }), (x) => `nbl=${x.r.nonBusinessLandPart?.surchargeExcludedBy}`);
+import { runCalc as runCard } from "./calc/_helpers/redev-one-house-route";
+const APP = (td: string, ans: string, top: J = {}) => ({ ...mk({ assets: [
+  HOUSE(1, { surchargeReliefHouse: ans, standardPriceAtTransfer: "500000000", buildingFootprintArea: "100", appurtenantLandZone: "metropolitan_residential", isUrbanArea: true }),
+  LAND(2, { landNature: "appurtenant", acquisitionDate: "2014-01-01", fixedAcquisitionPrice: "200000000", actualSalePrice: "700000000", standardPriceAtTransfer: "200000000", acquisitionArea: "200", transferArea: "200", addressJibun: "서울특별시 강남구 역삼동 1" })], n: 2 }), transferDate: td, contractTotalPrice: "1700000000", ...top });
+const card = (id: string, name: string, f: () => J) => { if (on(id)) it(`${id} ${name}`, async () => { const r = await runCard(f() as never) as J; const a = r.json.data?.aggregated ?? {};
+  log(`[${T} | ${id} ${name}]`, r.status, r.status === 200 ? "" : JSON.stringify(r.json).slice(0, 300), `calc=${a.calculatedTax} loc=${a.localIncomeTax} tot=${a.totalTax} ref=${JSON.stringify(a.surchargeReliefReference)}`, (a.properties ?? []).map((p: J) => `${p.propertyId}:add=${p.surchargeRate}`).join(" "), "NOTICE", JSON.stringify((a.lawChangeNotices ?? []).map((n: J) => n.id)), "ISS", JSON.stringify(r.issues)); }); };
+card("S01n", "부수토지 카드 · 주택 아님", () => APP("2027-06-01", "no"));
+card("S01u", "부수토지 카드 · 주택 모름", () => APP("2027-06-01", "unknown"));
+card("S01y", "부수토지 카드 · 주택 예", () => APP("2027-06-01", "yes"));
+m("S05", "겸용 2026 모름 병기", () => mk({ asset: MIX({ surchargeReliefHouse: "unknown" }), form: { transferDate: "2026-06-10" } }), (x) => `REF=${JSON.stringify(x.r.surchargeReliefReference)} NOTICE=${JSON.stringify((x.r.lawChangeNotices ?? []).map((n: J) => n.id))}`);
+// 명부 없는 겸용 fallback — 증여 취득 경위(직접 API)
+const GIFT10 = (h: string) => mk({ asset: MIX({ acquisitionCause: "gift", acquisitionDate: "2010-06-15", giftDonorHouseholdAtGift: h, giftSameHousehold: "no" }) });
+if (on("J18")) it("J18", async () => { for (const [k, p] of [["명부 있음(화면)", () => {}], ["명부 없음(직접 API)", (b: J) => { delete b.houses; delete b.sellingHouseId; b.householdHousingCount = 2; }]] as [string, (b: J) => void][]) { const f = GIFT10("same"); const x = await run(f, p); log(`[${T} | J18 겸용 증여 2010 · 같은 세대 · ${k}]`, mixBrief(x), "ISS", JSON.stringify(issues(f))); } });
+if (on("J18z")) it("J18z", async () => { for (const h of ["same", "separate", "unknown", ""]) { const f = GIFT10(h); const x = await run(f, (b: J) => { delete b.houses; delete b.sellingHouseId; b.householdHousingCount = 2; }); log(`[${T} | J18z ${h}] body=${x.body.giftDonorHouseholdAtGift}`, JSON.stringify(Object.fromEntries(Object.entries(x.body).filter(([k]) => /gift/i.test(k)))), mixBrief(x).slice(0, 200), JSON.stringify(x.r?.crisisOriginBar), JSON.stringify((x.r?.warnings ?? x.data?.warnings ?? []).map((w: string) => w.slice(0, 160)))); } });
+if (on("J18y")) it("J18y", async () => { for (const h of ["same", "separate"]) { const f = GIFT10(h); const x = await run(f, (b: J) => { delete b.houses; delete b.sellingHouseId; b.householdHousingCount = 2; b.giftDonorHouseholdAtGift = h; b.acquisitionCause = "gift"; }); log(`[${T} | J18y 직접 API ${h}]`, mixBrief(x).slice(0, 260)); } });
+// 다건 — 명부 없는 증여 2010 (직접 API) : body 가공
+import { POST as MPOST } from "@/app/api/calc/transfer/multi/route";
+import { NextRequest as NR } from "next/server";
+if (on("J06")) it("J06", async () => { const f1 = H("2010-06-15", "2026-06-10", "1000000000", "500000000", [rowS("x1")], "no", { acquisitionCause: "gift", giftSameHousehold: "no", giftDonorHouseholdAtGift: "same", donorAcquisitionDate: "2005-01-01" });
+  const f2 = H("2012-03-01", "2026-07-10", "900000000", "500000000", [rowS("x1")], "no", { addressJibun: "서울특별시 강남구 역삼동 2" });
+  const r = await runMulti([f1, f2] as never) as J; const show = (k: string, j: J) => log(`[${T} | J06 ${k}]`, j.data ? `calc=${j.data.calculatedTax} loc=${j.data.localIncomeTax} tot=${j.data.totalTax}` : JSON.stringify(j).slice(0, 300), (j.data?.properties ?? []).map((p: J) => `${p.propertyId}:add=${p.surchargeRate}`).join(" "));
+  show("명부 있음(화면)", r.json); const b = JSON.parse(JSON.stringify(await buildMultiBody([f1, f2] as never))) as J;
+  for (const p of b.properties) { delete p.houses; delete p.sellingHouseId; p.householdHousingCount = 2; } b.properties[0].giftDonorHouseholdAtGift = "same";
+  const res = await MPOST(new NR("http://localhost/api/calc/transfer/multi", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) })); show("명부 없음(직접 API)", await res.json()); });
+card("J12", "주택 + 겸용(완화 예) 함께 양도 2027", () => ({ ...mk({ assets: [HOUSE(1, { surchargeReliefHouse: "no" }), { ...MIX({ surchargeReliefHouse: "yes", addressJibun: "서울특별시 강남구 역삼동 3" }), assetId: "asset-2" }], n: 2 }), transferDate: "2027-06-01", contractTotalPrice: "3000000000" }));

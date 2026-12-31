@@ -1,0 +1,36 @@
+import { it, vi, beforeEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => ({ ...(await o<typeof import("@/lib/db/tax-rates")>()), preloadTaxRates: vi.fn() }));
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<typeof import("@/lib/api/rate-limit")>()), shouldBypassRateLimit: () => true }));
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { jform, row, calcForm, menu, single, multi, mixed, key, out, type J } from "./__probe_vB2r_lib";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+it("C5-02", async () => {
+  const L: string[] = [];
+  const R = (id: string, start: string, o: J = {}) => row(id, { isLongTermRental: true, isRegisteredRental: true, businessRegistrationDate: start, rentalRegistrationDate: start, rentalRegisteredDate: start, rentalStartDate: start, ...o });
+  const C: [string, J[]][] = [
+    ["행1 유형없음 2021-02-01 등록(아파트·임대개시 8억·5% 아님)", [R("r1", "2021-02-01", { isApartment: true, rentalStartOfficialPrice: "800000000", rentIncreaseUnder5Pct: false })]],
+    ["행1 유형=E(마목) 같은 사실", [R("r1", "2021-02-01", { rentalType: "E", isApartment: true, rentalStartOfficialPrice: "800000000", rentIncreaseUnder5Pct: false })]],
+    ["행1 유형=E 요건 충족형(비아파트 5억 5%) 2021 등록", [R("r1", "2021-02-01", { rentalType: "E", isApartment: false, rentalStartOfficialPrice: "500000000", rentIncreaseUnder5Pct: true })]],
+    ["행1 유형없음 2017-02-01 등록", [R("r1", "2017-02-01")]],
+    ["행1 유형=A(가목) 2017-02-01 등록 5억", [R("r1", "2017-02-01", { rentalType: "A", rentalStartOfficialPrice: "500000000", rentIncreaseUnder5Pct: true })]],
+    ["행1 유형=A(가목) 2021-02-01 등록 5억", [R("r1", "2021-02-01", { rentalType: "A", rentalStartOfficialPrice: "500000000", rentIncreaseUnder5Pct: true })]],
+    ["행1 유형없음 2022-06-01 등록(5년 미만)", [R("r1", "2022-06-01")]],
+    ["행2 유형없음 2021", [R("r1", "2021-02-01"), R("r2", "2021-02-01")]],
+    ["행2 유형=E 9억 아파트", [R("r1", "2021-02-01", { rentalType: "E", isApartment: true, rentalStartOfficialPrice: "900000000", rentIncreaseUnder5Pct: false }), R("r2", "2021-02-01", { rentalType: "E", isApartment: true, rentalStartOfficialPrice: "900000000", rentIncreaseUnder5Pct: false })]],
+    ["일반 1채(대조)", [row("g")]],
+    ["일반 2채(대조)", [row("g"), row("g2")]],
+  ];
+  for (const [n, hs] of C) {
+    const f = jform({ transferDate: "2026-11-20" }, {}, hs); const cf = calcForm(f);
+    const m = await menu(f), s = await single(cf), d = await multi(cf);
+    const rb = (s.body?.houses ?? []).find((h: J) => h.id === "r1");
+    L.push(`${n}\n  M ${key(m)} ⑧${JSON.stringify(m.ve)} warn=${JSON.stringify(m.warn).slice(0, 300)}\n  S ${key(s)} ⑧${JSON.stringify(s.is)} warn=${JSON.stringify(s.warn).slice(0, 300)}\n  D ${key(d)}\n  ④ r1: ${JSON.stringify(rb)}`);
+  }
+  // 양도 주택 자신
+  for (const [n, lt] of [["양도주택 유형없음 2021", { isLongTermRental: true, isRegisteredRental: true, businessRegistrationDate: "2021-02-01", rentalRegistrationDate: "2021-02-01", rentalRegisteredDate: "2021-02-01", rentalStartDate: "2021-02-01", isApartment: true }], ["양도주택 유형E 2021 아파트 9억", { isLongTermRental: true, isRegisteredRental: true, rentalType: "E", businessRegistrationDate: "2021-02-01", rentalRegistrationDate: "2021-02-01", rentalRegisteredDate: "2021-02-01", rentalStartDate: "2021-02-01", isApartment: true, rentalStartOfficialPrice: "900000000", rentIncreaseUnder5Pct: false }]] as [string, J][]) {
+    const f = jform({ transferDate: "2026-11-20", sellingHouseExclusion: { longTermRental: lt } }, {}, [row("g")]); const cf = calcForm(f);
+    const m = await menu(f), s = await single(cf);
+    L.push(`${n}\n  M ${key(m)} ⑧${JSON.stringify(m.ve)} warn=${JSON.stringify(m.warn).slice(0, 300)}\n  S ${key(s)} ⑧${JSON.stringify(s.is)} warn=${JSON.stringify(s.warn).slice(0, 300)}\n  폼 se: ${JSON.stringify(cf.sellingHouseExclusion)}\n  ④ selling: ${JSON.stringify((s.body?.houses ?? [])[0])}`);
+  }
+  out("05", L.join("\n"));
+}, 240000);

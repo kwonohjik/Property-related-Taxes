@@ -1,0 +1,55 @@
+/** v-B11-반박 공용 — 계산기 폼 → ⑧ → ④ → ⑫ → route / 판정 메뉴 폼 → ⑧ → ④ → route. 시료는 발견자와 다른 값(서초 · 2008 취득 · 18억 · 2026-11-20 양도). */
+import { NextRequest } from "next/server";
+import { appendFileSync } from "node:fs";
+import { POST } from "@/app/api/calc/transfer/route";
+import { POST as MENU } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+import { buildTransferTaxRequestBody } from "@/lib/calc/transfer-tax-api";
+import { collectStepIssues } from "@/lib/calc/transfer-tax-validate";
+import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
+import { createDefaultTransferFormData } from "@/lib/stores/calc-wizard-store";
+import { createInitialOneHouseJudgmentForm } from "@/lib/stores/one-house-judgment-form.types";
+import { createHouseEntry } from "@/lib/stores/house-entry-factory";
+export type J = any; // eslint-disable-line @typescript-eslint/no-explicit-any
+export const SEOCHO = "1165010800";
+export const TD = "2026-11-20";
+const OUT = "<scratchpad>/vb11/";
+export const mkLog = (name: string) => (s: string) => appendFileSync(OUT + name + ".txt", s + "\n");
+export const plain = (id: string, over: J = {}): J => ({ ...createHouseEntry(id), acquisitionOrigin: "general", acquisitionDate: "2001-05-10", officialPrice: "1100000000", region: "capital", regionCode: SEOCHO, ...over });
+export const decl = (type: string, reg: string, over: J = {}): J => ({ isLongTermRental: true, isRegisteredRental: true, rentalType: type, rentalStartOfficialPrice: "450000000", rentIncreaseUnder5Pct: true,
+  businessRegistrationDate: reg, rentalRegistrationDate: reg, rentalRegisteredDate: reg, rentalStartDate: reg, ...over });
+export const rrow = (id: string, type: string, reg: string, over: J = {}): J => plain(id, decl(type, reg, over));
+export const calcForm = (houses: J[], top: J = {}, asset: J = {}, td = TD): J => ({
+  ...createDefaultTransferFormData(), transferDate: td, contractTotalPrice: "1800000000", isOneHousehold: true, householdHousingCount: String(houses.length + 1),
+  isRegulatedArea: true, isRegulatedAreaTouched: true, wasRegulatedAtAcquisition: true, wasRegulatedAtAcquisitionTouched: true,
+  houses, householdNoPresaleRightsConfirmed: true, householdNoOtherHousesConfirmed: houses.length === 0, bundledSaleMode: "actual",
+  assets: [{ ...makeDefaultAsset(1), assetKind: "housing", acquisitionCause: "purchase", acquisitionDate: "2008-04-15", fixedAcquisitionPrice: "600000000", actualSalePrice: "1800000000",
+    addressJibun: "서울특별시 서초구 서초동 1", regionCode: SEOCHO, residenceInputMode: "direct", residencePeriodMonthsAsset: "0", standardPriceAtTransfer: "1100000000", surchargeReliefHouse: "", ...asset }],
+  ...top,
+});
+export async function calc(f: J) {
+  const iss = [0, 1, 2, 3, 4].flatMap((s) => { try { return collectStepIssues(s, f).map((i: J) => `${s}:${i.field ?? "-"}:${String(i.message).slice(0, 150)}`); } catch (e) { return [`throw ${String(e).slice(0, 80)}`]; } });
+  let body: J; try { body = buildTransferTaxRequestBody(f); } catch (e) { return { iss, err: `④ throw ${String(e).slice(0, 200)}`, r: {}, body: {}, status: 0 } as J; }
+  const res = await POST(new NextRequest("http://localhost/api/calc/transfer", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
+  const j: J = await res.json();
+  return { iss, body, status: res.status, j, r: j.data?.result ?? j.data?.aggregated ?? {}, err: res.status !== 200 ? JSON.stringify(j.error).slice(0, 400) : undefined } as J;
+}
+export const det = (r: J): J => r.multiHouseSurchargeDetail ?? r.multiHouseSurchargeEvaluation ?? {};
+export const line = (o: J, w = 200) => { const r = o.r; const d = det(r);
+  return [`st${o.status}`, `중과=${r.surchargeType ?? "-"}`, `가산=${r.surchargeRate ?? 0}`, `결정세액=${r.determinedTax}`, `총=${r.totalTax}`, `수=${d.effectiveHouseCount}`,
+    `배제[${(d.exclusionReasons ?? []).map((e: J) => `${e.type}:${String(e.detail ?? "").slice(0, w)}`).join(" / ")}]`,
+    `경고${JSON.stringify([...new Set([...(r.warnings ?? []), ...(d.warnings ?? [])])].map((x: J) => String(x).slice(0, w)))}`, `⑧[${o.iss.join(" | ")}]`, o.err ?? ""].join(" · "); };
+export const menuForm = (houses: J[], top: J = {}, asset: J = {}, td = TD): J => { const b = createInitialOneHouseJudgmentForm(); return {
+  ...b, transferDate: td, contractTotalPrice: "1800000000", isOneHousehold: true, houses, householdNoPresaleRightsConfirmed: true, ...top,
+  assets: [{ ...b.assets[0], assetKind: "housing", acquisitionCause: "purchase", acquisitionDate: "2008-04-15", regionCode: SEOCHO, addressJibun: "서울특별시 서초구 서초동 1", residenceInputMode: "direct", residencePeriodMonthsAsset: "0", standardPriceAtTransfer: "1100000000", ...asset }] }; };
+export async function menu(f: J) {
+  const iss = validateAllSurchargeSteps(f).filter((e) => e.severity === "error").map((e) => `${e.field}:${e.message.slice(0, 120)}`);
+  const body = buildMultiHouseSurchargeApiBody(f);
+  const res = await MENU(new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
+  const j: J = await res.json();
+  return { iss, body, status: res.status, d: j.data, err: res.status !== 200 ? JSON.stringify(j.error).slice(0, 300) : undefined } as J;
+}
+export const menuLine = (o: J, w = 160) => { const h = o.d?.headline?.result ?? {}; return [`메뉴 st${o.status}`, `중과=${h.surchargeType}`, `수=${h.effectiveHouseCount}`, `배제[${(h.exclusionReasons ?? []).map((e: J) => `${e.type}:${String(e.detail ?? "").slice(0, w)}`)}]`,
+  `경고${JSON.stringify((h.warnings ?? []).map((x: J) => String(x).slice(0, w)))}`, `알림${JSON.stringify((o.d?.notices ?? []).map((x: J) => String(x).slice(0, w)))}`, `⑧[${o.iss.join(" | ")}]`, o.err ?? ""].join(" · "); };
+export const MOCK = `rate-limit`;

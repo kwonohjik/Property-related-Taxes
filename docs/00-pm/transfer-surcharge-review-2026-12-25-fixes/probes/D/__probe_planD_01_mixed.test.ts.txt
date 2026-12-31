@@ -1,0 +1,46 @@
+import { it, vi, beforeEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => ({ ...(await o<typeof import("@/lib/db/tax-rates")>()), preloadTaxRates: vi.fn() }));
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { MIX, LAND, mk, issues, run, sum, line, logger, other, type J } from "./__probe_planD_lib";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+const log = logger("01_mixed");
+const sh = (a: J): J[] => [{ ...a, ownershipNumerator: "60", ownershipDenominator: "100" }, { ...a, ownershipNumerator: "40", ownershipDenominator: "100", assetId: "asset-2b" }];
+const go = async (nm: string, f: J, wl = 0) => { const x = await run(f); const s = sum(x); log(`[${nm}] ⑧=${JSON.stringify(issues(f))}\n   ${line(s, wl)}`); return x; };
+it("SR-03 감면주택 고가 판정", async () => {
+  log("== SR-03");
+  const SUWON = { addressJibun: "경기도 수원시 영통구 매탄동 1", regionCode: "4111710100" };
+  const red = { type: "new_99_3", contractDate993: "2003-03-01", acquisitionType993: "from_builder", firstContract993: "yes", region993: "outside_speculation", standardPriceAtAcquisition993: "100000000", standardPriceAt5Years: "200000000", standardPriceAtTransfer993: "400000000", exclusiveAreaSqm993: "84", isRecontractExcluded993: false, recontractUnavoidableCause993: false, isRedevelopedNewHouse993: false, previousHouseStdPrice993: "", isResident993: true, isHousingConstructionBusiness993: false, hasOccupancyAtContract: false };
+  for (const [lab, o] of [["주거200>상가100", {}], ["주거100<상가200", { residentialFloorArea: "100", nonResidentialFloorArea: "200" }]] as [string, J][])
+    for (const sale of ["1200000000", "1200000001", "1500000000", "2000000000"]) {
+      const a = MIX({ ...SUWON, ...o, acquisitionDate: "2003-09-01", actualSalePrice: sale, reductions: [red] });
+      const x = await go(`단건 ${lab} ${sale}`, mk({ asset: a })); log(`   주택분=${x.r?.apportionment?.housingTransferPrice} 차감=${JSON.stringify(x.r?.total?.incomeDeduction ?? null)?.slice(0, 160)}`);
+      await go(`토지함께 ${lab} ${sale}`, mk({ assets: [a, LAND()] }));
+      if (sale === "1500000000") await go(`지분60/40 ${lab} ${sale}`, mk({ assets: sh(a), form: { contractTotalPrice: sale } }));
+    }
+  // 1주택(비과세가 적용되는 때) — 전체 가액 유지 확인
+  for (const sale of ["1200000000", "1500000000"]) {
+    const a = MIX({ ...SUWON, acquisitionDate: "2003-09-01", actualSalePrice: sale, reductions: [red] });
+    const x = await go(`단건 1주택 ${sale}`, mk({ asset: a, n: 0 })); log(`   주택분=${x.r?.apportionment?.housingTransferPrice} 비과세=${x.r?.housingPart?.isExempt}/${x.r?.housingPart?.exemptBasis} 차감=${JSON.stringify(x.r?.total?.incomeDeduction ?? null)?.slice(0, 160)}`);
+    await go(`토지함께 1주택 ${sale}`, mk({ assets: [a, LAND()], n: 0 }));
+  }
+}, 60000);
+it("SR-22 명부 양도 행 기준시가", async () => {
+  log("\n== SR-22");
+  const small = { mixedTransferHousingPrice: "70000000", mixedTransferCommercialBuildingPrice: "14000000", mixedTransferLandPricePerSqm: "100000", mixedAcqHousingPrice: "50000000", mixedAcqCommercialBuildingPrice: "10000000", mixedAcqLandPricePerSqm: "70000" };
+  for (const z of ["no", "unknown", "yes"]) { const fm = { sellingHouseExclusion: { redevelopmentZoneAnswer: z } };
+    await go(`9호 단건 ${z}`, mk({ asset: MIX(small), form: fm }), 130); await go(`9호 토지함께 ${z}`, mk({ assets: [MIX(small), LAND()], form: fm }), 130); await go(`9호 지분 ${z}`, mk({ assets: sh(MIX(small)), form: { ...fm, contractTotalPrice: "2000000000" } }), 130); }
+  await go("9호 토지 주자산+겸용", mk({ assets: [{ ...LAND(), assetId: "asset-l1" }, MIX({ ...small, assetId: "asset-m2" })], form: { sellingHouseExclusion: { redevelopmentZoneAnswer: "no" } } }), 130);
+  const jj = { addressJibun: "전북특별자치도 전주시 완산구 효자동1가 1", regionCode: "5211113600", mixedTransferHousingPrice: "240000000", mixedTransferCommercialBuildingPrice: "44000000", mixedTransferLandPricePerSqm: "100000" };
+  await go("1호 전주 단건", mk({ asset: MIX(jj), td: "2022-03-01" }), 130); await go("1호 전주 토지함께", mk({ assets: [MIX(jj), LAND()], td: "2022-03-01" }), 130);
+}, 60000);
+it("SR-23 토지 나중 취득", async () => {
+  log("\n== SR-23");
+  const SEP = { hasSeperateLandAcquisitionDate: true, landAcquisitionPrice: "300000000", buildingAcquisitionPrice: "200000000", mixedAcqLandPricePerSqmAtBuildingAcq: "1000000", mixedLandPricePerSqmAtBuildingAcq: "1000000" };
+  for (const [td, l, n] of [["2026-05-01", "2024-09-01", 1], ["2026-06-10", "2024-09-01", 1], ["2026-06-10", "2025-09-01", 1], ["2026-06-10", "2024-09-01", 0]] as [string, string, number][]) {
+    const a = MIX({ ...SEP, acquisitionDate: "2005-01-04", landAcquisitionDate: l });
+    const x = await go(`단건 ${td} 토지${l} n${n}`, mk({ asset: a, n, td })); const h = x.r?.housingPart ?? {};
+    log(`   terms=${JSON.stringify(x.r?.total?.clause2Terms)}\n   주택 토지차익=${h.landTransferGain} 건물차익=${h.buildingTransferGain} 소득=${h.incomeAmount} 상가=${JSON.stringify({ l: x.r?.commercialPart?.landIncomeAmount, b: x.r?.commercialPart?.buildingIncomeAmount })} keys=${Object.keys(h).filter((k) => /land|build/i.test(k)).join(",")}`);
+    await go(`토지함께 ${td} 토지${l} n${n}`, mk({ assets: [a, LAND()], n, td }));
+  }
+}, 60000);
+void other;

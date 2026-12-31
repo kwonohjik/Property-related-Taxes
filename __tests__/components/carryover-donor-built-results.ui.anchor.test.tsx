@@ -45,6 +45,16 @@ const HOUSING_INPUTS: Partial<CarryoverTaxationForm> = {
   donorBuiltLandArea: "100",
   donorBuiltBuildingStdAtAcq: "60,000,000",
 };
+/**
+ * 「건물(토지 제외)」 신축의 건물분 입력 — 계획서 donor-built-114-2-penalty-land-base PR-2(사용자 결정 2026-12-24 Q-4 a): 토지분 1억 4천만 + 건물분 6천만 = 2억.
+ * 양도 당시 토지분 2억 4천만(㎡당 240만 × 100㎡) + 건물분 1억 6천만 = 4억. 종전에는 건물을 「건물 단독」으로 보아 이 입력이 없었다.
+ */
+const BUILDING_INPUTS: Partial<CarryoverTaxationForm> = {
+  donorBuiltLandPricePerSqm: "1,400,000",
+  donorBuiltLandArea: "100",
+  donorBuiltBuildingStdAtAcq: "60,000,000",
+};
+const BUILDING_TRANSFER_PARTS: Partial<AssetForm> = { transferArea: "100", standardPricePerSqmAtTransfer: "2,400,000", buildingStandardPriceAtTransfer: "160,000,000" };
 
 function form(opts: { kind: "housing" | "building"; giftVal?: string; donorBuilt?: boolean }): TransferFormData {
   const f = withTestAddress(createDefaultTransferFormData());
@@ -60,6 +70,7 @@ function form(opts: { kind: "housing" | "building"; giftVal?: string; donorBuilt
     acquisitionDate: "2024-05-01",
     landStandardPriceAtTransfer: opts.kind === "housing" ? "240,000,000" : "",
     buildingStandardPriceAtTransfer: opts.kind === "housing" ? "160,000,000" : "",
+    ...(opts.kind === "building" ? BUILDING_TRANSFER_PARTS : {}),
     carryover: {
       ...CARRYOVER_DEFAULTS,
       giftRegistryDate: "2024-05-01",
@@ -73,14 +84,14 @@ function form(opts: { kind: "housing" | "building"; giftVal?: string; donorBuilt
       donorRelation: "lineal",
       donorSameHousehold: "no",
       ...(opts.donorBuilt === false ? {} : { donorBuilt: true, donorBuiltType: "new" as const, donorBuiltDate: "2022-01-10" }),
-      ...(opts.kind === "housing" ? HOUSING_INPUTS : {}),
+      ...(opts.kind === "housing" ? HOUSING_INPUTS : BUILDING_INPUTS),
     },
   } as AssetForm;
   return f;
 }
 
-/** 실제 ④ → route */
-async function resultOf(f: TransferFormData): Promise<TransferTaxResult> {
+/** 실제 ④ → route — `edit`은 본문을 고쳐 직접 API 호출을 흉내 낸다 */
+async function resultOf(f: TransferFormData, edit?: (b: Record<string, unknown>) => void): Promise<TransferTaxResult> {
   let captured: Record<string, unknown> = {};
   vi.stubGlobal(
     "fetch",
@@ -91,6 +102,7 @@ async function resultOf(f: TransferFormData): Promise<TransferTaxResult> {
   );
   await callTransferTaxAPI(f);
   vi.unstubAllGlobals();
+  edit?.(captured);
   const res = await POST(new NextRequest("http://localhost/api/calc/transfer", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(captured) }));
   const json = (await res.json()) as { data?: { result: TransferTaxResult }; error?: unknown };
   expect(res.status, JSON.stringify(json.error)).toBe(200);
@@ -111,7 +123,8 @@ function collect(node: unknown, out: string[] = []): string[] {
 const pdfText = (r: TransferTaxResult) => collect(TransferSection({ r: r as unknown as Record<string, unknown> })).join("\n");
 
 let A: TransferTaxResult; // 일체 주택 A 채택
-let N: TransferTaxResult; // 비주택 건물 신축 A 채택
+let N: TransferTaxResult; // 건물(토지 제외) 신축 A 채택 — 건물분 기준(PR-2)
+let NL: TransferTaxResult; // 같은 건물 · 직접 API에서 건물분 입력(housing)을 뺌 — 종전 기준(Q-7 a)
 let B: TransferTaxResult; // ②3호 B 채택
 let OFF: TransferTaxResult; // donorBuilt 미입력
 
@@ -119,6 +132,9 @@ beforeAll(async () => {
   vi.mocked(preloadTaxRates).mockResolvedValue(makeMockRates() as never);
   A = await resultOf(form({ kind: "housing" }));
   N = await resultOf(form({ kind: "building" }));
+  NL = await resultOf(form({ kind: "building" }), (b) => {
+    delete ((b.carryoverTaxation as Record<string, unknown>).donorBuilt as Record<string, unknown>).housing;
+  });
   B = await resultOf(form({ kind: "building", giftVal: "500,000,000" }));
   OFF = await resultOf(form({ kind: "housing", donorBuilt: false }));
 });
@@ -158,8 +174,19 @@ describe("① 결과 카드 (CarryoverComparisonCard)", () => {
     expect(screen.getByTestId("donor-built-notice").textContent).toContain("적용했습니다");
     expect(screen.getByTestId("donor-built-notice").textContent).toContain("정면 해석례는 확인하지 못했습니다 — 확인 필요");
   });
-  it("A 채택·비주택 신축: 증여자 환산취득가액 전체가 기준액", () => {
+  // PR-2(계획서 donor-built-114-2-penalty-land-base · Q-1 a): 종전 「비주택 신축 = 증여자 환산취득가액 전체 500,000,000 / 25,000,000」은 화면 경로에서
+  //   건물분 150,000,000 / 7,500,000이 됐다. 종전 문구는 직접 API에서 건물분 입력을 뺀 경우(NL · Q-7 a)에만 남는다.
+  it("A 채택·건물(토지 제외) 신축: 건물분 기준 · 「주택공시가격」 대신 기준시가 문구", () => {
     render(<CarryoverComparisonCard detail={N.carryoverTaxationDetail!} />);
+    const t = screen.getByTestId("donor-built-penalty-card").textContent!;
+    expect(t).toContain("건물분 환산취득가액 150,000,000 = 건물분 양도가액 400,000,000 ×");
+    expect(t).toContain("건물분 기준시가는 증여자 취득 당시·양도 당시 기준시가를 토지 기준시가(소득세법 §99①1호 가목)와 건물 기준시가(같은 호 나목)의 비율로 나눈 값입니다");
+    expect(t).not.toContain("주택공시가격");
+    expect(screen.getByTestId("donor-built-penalty-line").textContent).toBe("가산세 7,500,000 = 150,000,000 × 5%");
+    expect(screen.getByTestId("donor-built-notice").textContent).toContain("토지와 함께 같은 날 취득한 건물에서 부수토지를 가산세 기준에서 빼는 것");
+  });
+  it("직접 API · 건물분 입력 없음: 증여자 환산취득가액 전체가 기준액 (종전 문구)", () => {
+    render(<CarryoverComparisonCard detail={NL.carryoverTaxationDetail!} />);
     expect(screen.getByTestId("donor-built-penalty-card").textContent).toContain("가산세 기준액 = 증여자 환산취득가액 500,000,000 (건물)");
     expect(screen.getByTestId("donor-built-penalty-line").textContent).toBe("가산세 25,000,000 = 500,000,000 × 5%");
   });

@@ -68,6 +68,7 @@ export function PropertyCard({
   phdApartment,
   nblCarryoverDeemed,
   houses,
+  transferDate,
 }: {
   breakdown: PerPropertyBreakdown;
   ownership?: { numerator: number; denominator: number };
@@ -86,6 +87,8 @@ export function PropertyCard({
    * 일괄은 단건과 **같은 폼**이라 `formData.houses`이고, 엔진 detail의 행 id도 그 명부를 가리킨다.
    */
   houses?: readonly HouseRefRow[];
+  /** 양도일(YYYY-MM-DD) — 일괄은 단건과 같은 폼이라 `formData.transferDate` */
+  transferDate?: string;
 }) {
   // 지분 모드(분자 < 분모) 시 "지분 X%" 라벨 표시. 단독 소유(분자 === 분모)는 미표시.
   const isFractional =
@@ -191,6 +194,8 @@ export function PropertyCard({
         {...(saleSplitActual ? { saleSplitActual } : {})}
         phdApartment={phdApartment}
         bundledItemLabel={breakdown.propertyLabel}
+        houses={houses}
+        transferDate={transferDate}
       />
     </div>
   );
@@ -426,7 +431,7 @@ export function AggregatedTaxSummary({ aggregated }: { aggregated: AggregateTran
               <Row label="지방소득세 가산세 (지방세기본법 §53~§55)" value={formatKRW(localPenalty)} sub />
               <tr>
                 <td colSpan={2} className="pb-1.5 pl-5">
-                  <LocalIncomePenaltyNotice />
+                  <LocalIncomePenaltyNotice details={[aggregated.filingUnitLocalIncomePenalty, ...aggregated.properties.map((p) => p.localIncomePenalty)]} />
                 </td>
               </tr>
             </>

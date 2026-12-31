@@ -1,0 +1,49 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true),
+}));
+import { body, run, child } from "./_h";
+const W = (n: number) => (n ?? 0).toLocaleString("en-US");
+const day = (s: string) => Date.parse(s) / 86400000;
+const iso = (n: number) => new Date(n * 86400000).toISOString().slice(0, 10);
+/** 당시 시행본: 납부일 ≤ 2026-06-30 → 납부일까지, 이후 → 납부일의 전날까지. 이자율 구간은 시행령 §27의4 연혁 */
+function law(tax: number, dl0: string, paid: string) {
+  let t0 = day(dl0); while (dl0 >= "2010-01-01" && [0, 6].includes(new Date(t0 * 86400000).getUTCDay())) t0++; // 국세기본법 §5① 토·일 연장(이 시료에 평일 공휴일 없음. 2004년 시료는 토요일이 연장 사유가 아니던 때라 늘리지 않는다)
+  const dl = iso(t0);
+  const end = paid <= "2026-06-30" ? day(paid) : day(paid) - 1;
+  let n30 = 0, n25 = 0, n22 = 0;
+  for (let t = day(dl) + 1; t <= end; t++) { const s = iso(t); if (s < "2019-02-12") n30++; else if (s < "2022-02-15") n25++; else n22++; }
+  const f = (n: number, r: number) => Number((BigInt(tax) * BigInt(n) * BigInt(r)) / 100000n);
+  return { days: n30 + n25 + n22, amt: f(n30, 30) + f(n25, 25) + f(n22, 22) };
+}
+it("납부지연 일수 — 시행일 경계 (Route)", async () => {
+  for (const [death, tax, dl, paid] of [
+    ["2024-03-15", 838_000_000, "2024-09-30", "2025-09-30"],
+    ["2024-03-15", 838_000_000, "2024-09-30", "2024-10-01"],
+    ["2024-03-15", 838_000_000, "2024-09-30", "2026-06-30"],
+    ["2024-03-15", 838_000_000, "2024-09-30", "2026-07-01"],
+    ["2024-03-15", 838_000_000, "2024-09-30", "2026-12-24"],
+    ["2025-12-10", 838_000_000, "2026-06-30", "2026-07-01"],
+    ["2025-12-10", 838_000_000, "2026-06-30", "2026-07-02"],
+    ["2018-06-10", 838_000_000, "2018-12-31", "2019-06-30"],
+    ["2021-05-15", 838_000_000, "2021-11-30", "2022-06-01"],
+    ["2013-05-10", 838_000_000, "2013-11-30", "2014-11-30"],
+  ] as [string, number, string, string][]) {
+    const x = await run(body({ deathDate: death, cash: 3e9, fp: { applyLatePaymentPenalty: true, unpaidTax: String(tax), paymentDeadline: dl, actualPaymentDate: paid } }));
+    const l = x.r?.latePaymentPenaltyDetail; const e = law(tax, dl, paid);
+    console.log(dl, "→", paid, "HTTP", x.status, x.v ?? "", "앱", l?.elapsedDays ?? 0, W(x.r?.latePaymentPenalty), JSON.stringify((l?.breakdown ?? []).map((b: { days: number }) => b.days)), "| 당시 법문", e.days, W(e.amt), "차", W((x.r?.latePaymentPenalty ?? 0) - e.amt));
+  }
+});
+it("2004.1.1. 전 납부기한 — 구 상증법 §78② (Route)", async () => {
+  for (const [death, dl, paid] of [["1998-05-10", "1998-11-10", "2008-11-10"], ["2001-05-10", "2001-11-10", "2002-05-10"], ["2001-05-10", "2001-11-10", "2008-11-10"], ["2003-05-10", "2003-11-10", "2010-11-10"], ["2003-07-10", "2004-01-10", "2010-11-10"]] as [string, string, string][]) {
+    const tax = 100_000_000;
+    const x = await run(body({ deathDate: death, cash: 3e9, heirs: [child("h1")], fp: { applyLatePaymentPenalty: true, unpaidTax: String(tax), paymentDeadline: dl, actualPaymentDate: paid } }));
+    const l = x.r?.latePaymentPenaltyDetail;
+    let exp: string;
+    if (dl >= "2004-01-01") exp = W(law(tax, dl, paid).amt) + " (1만분의 3)";
+    else if (death < "2000-01-01") exp = W(tax * 0.1) + " (10% 정액 — 1997~1999 §78②)";
+    else { const over = Math.max(0, day(paid) - day(`${Number(dl.slice(0, 4)) + 1}${dl.slice(4)}`)); exp = W(Math.min(tax * 0.2, tax * 0.1 + Math.floor((tax * over * 3) / 10000))) + ` (10% + 1년 뒤 ${over}일 × 1만분의 3, 한도 20%)`; }
+    console.log(death, dl, "→", paid, "HTTP", x.status, x.v ?? "", "앱", l?.elapsedDays, W(x.r?.latePaymentPenalty), "| 기대", exp, "경고", JSON.stringify(x.r?.warnings ?? []).slice(0, 160));
+  }
+});

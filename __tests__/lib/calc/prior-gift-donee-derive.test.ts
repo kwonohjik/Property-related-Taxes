@@ -7,12 +7,16 @@
 import { describe, it, expect } from "vitest";
 import {
   deriveDoneeRelationFromHeir,
-  deriveBeneficiaryTypeFromHeir,
-  deriveIsHeirFromHeir,
+  deriveBeneficiaryTypeFromHeir as deriveBeneficiaryType,
+  deriveIsHeirFromHeir as deriveIsHeir,
   isNonHeirRelation,
 } from "@/lib/calc/prior-gift-donee-derive";
 import type { Heir, HeirRelation } from "@/lib/tax-engine/types/inheritance-gift.types";
 
+
+/** 상속인 목록을 따로 주지 않으면 그 사람 혼자인 목록으로 본다 */
+const deriveIsHeirFromHeir = (h: Heir, heirs: Heir[] = [h]) => deriveIsHeir(h, heirs);
+const deriveBeneficiaryTypeFromHeir = (h: Heir, heirs: Heir[] = [h]) => deriveBeneficiaryType(h, heirs);
 function makeHeir(relation: HeirRelation, overrides: Partial<Heir> = {}): Heir {
   return { id: "h1", relation, ...overrides };
 }

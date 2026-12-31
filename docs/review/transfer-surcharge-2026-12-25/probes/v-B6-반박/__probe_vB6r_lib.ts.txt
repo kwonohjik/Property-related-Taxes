@@ -1,0 +1,47 @@
+/** v-B6-반박 공용 — 화면 폼 → ④ → route(⑫·⑭) → 엔진 */
+import { writeFileSync } from "node:fs";
+import { NextRequest } from "next/server";
+import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
+import { createDefaultTransferFormData, type TransferFormData } from "@/lib/stores/calc-wizard-store";
+import { createHouseEntry } from "@/lib/stores/house-entry-factory";
+import { collectStepIssues } from "@/lib/calc/transfer-tax-validate";
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type J = any;
+export const SP = "<scratchpad>";
+export const out = (n: string, v: unknown) => writeFileSync(`${SP}/vB6r_${n}.txt`, typeof v === "string" ? v : JSON.stringify(v, null, 1));
+export const SONGPA = "1171010100"; // 잠실동
+export const GANGNAM = "1168010100";
+export const SEOCHO = "1165010100";
+export async function post(h: (r: NextRequest) => Promise<Response>, body: unknown): Promise<{ status: number; json: J }> {
+  const res = await h(new NextRequest("http://localhost/x", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
+  return { status: res.status, json: await res.json() };
+}
+export const otherHouse = (id: string, over: J = {}) => ({ ...createHouseEntry(id), acquisitionOrigin: "general", acquisitionDate: "2017-04-03", officialPrice: "800000000", region: "capital", regionCode: SEOCHO, ...over });
+/** 계산기 폼 — 자산 1건 이상(주택), 다른 주택 n채 */
+export function cform(top: J = {}, assets: J[] = [{}], others = 1): TransferFormData {
+  const total = assets.reduce((s, a) => s + Number(a.actualSalePrice ?? "1200000000"), 0);
+  return {
+    ...createDefaultTransferFormData(),
+    transferDate: "2026-11-12", contractTotalPrice: String(total), isOneHousehold: true, householdHousingCount: String(assets.filter((a) => (a.assetKind ?? "housing") === "housing").length + others), isRegulatedArea: true,
+    houses: Array.from({ length: others }, (_, k) => otherHouse(`o${k + 1}`)),
+    householdNoPresaleRightsConfirmed: true, bundledSaleMode: "actual",
+    ...top,
+    assets: assets.map((a, i) => ({
+      ...makeDefaultAsset(i + 1), assetKind: "housing", acquisitionCause: "purchase", acquisitionDate: "2015-02-10", fixedAcquisitionPrice: "700000000",
+      actualSalePrice: "1200000000", addressJibun: `서울특별시 송파구 잠실동 ${i + 10}`, regionCode: SONGPA, residenceInputMode: "direct", residencePeriodMonthsAsset: "0", ...a,
+    })),
+  } as unknown as TransferFormData;
+}
+export const issues = (f: J) => [0, 1, 2, 3, 4, 5].flatMap((s) => { try { return collectStepIssues(s, f).map((i: J) => `${s}:${i.field}:${String(i.message).slice(0, 160)}`); } catch (e) { return [`${s}:ERR:${String(e).slice(0, 80)}`]; } });
+export const pick = (d: J) => {
+  const r = d?.aggregated ?? d?.result ?? d;
+  if (!r) return d;
+  return { calc: r.calculatedTax ?? r.total?.transferTax, det: r.determinedTax ?? r.total?.determinedTax, loc: r.localIncomeTax ?? r.total?.localTax, tot: r.totalTax ?? r.total?.totalPayable, ref: r.surchargeReliefReference, sr: r.surchargeRate, st: r.isShortTermRateApplied, comp: r.comparedTaxApplied,
+    notices: (r.lawChangeNotices ?? []).filter((n: J) => /surcharge/.test(n.id)).map((n: J) => ({ id: n.id, basis: n.legalBasis, text: n.text })) };
+};
+/** 2023~ 누진세율 독립 산식 */
+export function prog(base: number, addon = 0) {
+  const T: [number, number, number][] = [[14e6, .06, 0], [50e6, .15, 1.26e6], [88e6, .24, 5.76e6], [150e6, .35, 15.44e6], [300e6, .38, 19.94e6], [500e6, .40, 25.94e6], [1e9, .42, 35.94e6], [Infinity, .45, 65.94e6]];
+  const [, r, d] = T.find(([u]) => base <= u)!;
+  return Math.floor(base * r - d) + Math.floor(base * addon);
+}

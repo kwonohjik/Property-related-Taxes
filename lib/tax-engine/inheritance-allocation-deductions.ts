@@ -3,6 +3,7 @@
  *
  * inheritance-allocation.ts에서 추출. 순수 함수 모음:
  *  - resolveAllocationsByHeir: 협의분할 입력/법정상속분 fallback 집계
+ *  - computePresumedByHeir: 추정상속재산 분배(협의분할 비율 / 미입력분 합산 1회 법정상속분)
  *  - scaleMapToTotal: 목표 총액으로 비율 환산(잔액 흡수)
  *  - computeExemptByHeir: ㉠ 비과세/과세가액 불산입 2맵 분리 안분
  *  - computeDebtByHeirWithFuneralCap: ㉡ 채무/공과금/장례비 3맵 분리 안분(장례비 §14 한도)
@@ -29,6 +30,7 @@ import type {
   HeirAllocation,
   DebtItem,
   ExemptionCheckedItem,
+  PresumedInheritanceItem,
 } from "./types/inheritance-gift.types";
 import { safeMultiplyThenDivide } from "./tax-utils";
 
@@ -84,6 +86,59 @@ export function scaleMapToTotal(
     out.set(heirId, amt);
   });
   return out;
+}
+
+/**
+ * 추정상속재산 분배 — heirAllocations 입력 항목은 개별 비율 안분, 미입력 항목은 법정상속분.
+ * ★ 미입력 항목이 여럿이면 added를 합산한 뒤 **1회만** distributeByLegalShares 적용.
+ *   (항목별로 floor 안분하면 매 항목 잔액 흡수자(최다분자 상속인)가 +오차를 누적해
+ *    350M → 배우자 150,000,004 / 자녀 99,999,998 같은 오차 발생. 합산 1회 안분으로 차단.)
+ */
+export function computePresumedByHeir(
+  presumedItems: PresumedInheritanceItem[],
+  presumedAddedById: Map<string, number>,
+  legalShares: LegalShareResult,
+): Map<string, number> {
+  const presumedByHeir = new Map<string, number>();
+  let unallocatedPresumedTotal = 0; // 미입력(법정상속분 fallback) 항목 added 합산
+  for (const pi of presumedItems) {
+    const added = presumedAddedById.get(pi.id) ?? 0;
+    if (added === 0) continue;
+    const totalAlloc =
+      pi.heirAllocations?.reduce((s, a) => s + a.amount, 0) ?? 0;
+    if (pi.heirAllocations && pi.heirAllocations.length > 0 && totalAlloc > 0) {
+      // 협의분할 입력 — 개별 비율 안분 (사용자 명시 분배. 통상 added == totalAlloc)
+      // L-2 수정: 마지막 항목에 잔액 흡수 (feedback_floor_residual_absorption)
+      //   added != totalAlloc 시 각 항목 독립 floor → Σshare < added 최대 (n-1)원.
+      //   마지막 alloc에서 앞 항목 floor 합을 뺀 잔액을 배분하여 Σ == added 보장.
+      //   통상 케이스(added == totalAlloc)에선 마지막 항목도 동일 floor 값 → 결과 불변.
+      //   곱이 2^53을 넘으면 double 곱이 반올림돼 통상 케이스에서도 1원이 옮겨 갔다 → BigInt 경로(2026-12-14).
+      let allocatedSum = 0;
+      const allocs = pi.heirAllocations;
+      for (let ai = 0; ai < allocs.length; ai++) {
+        const alloc = allocs[ai];
+        const isLast = ai === allocs.length - 1;
+        const share = isLast
+          ? added - allocatedSum  // 잔액 흡수 — Σ == added 보장
+          : safeMultiplyThenDivide(added, alloc.amount, totalAlloc);
+        allocatedSum += share;
+        presumedByHeir.set(
+          alloc.heirId,
+          (presumedByHeir.get(alloc.heirId) ?? 0) + share,
+        );
+      }
+    } else {
+      // 미입력(또는 빈 협의분할) — 합산 후 일괄 안분 대상에 누적
+      unallocatedPresumedTotal += added;
+    }
+  }
+  if (unallocatedPresumedTotal > 0) {
+    const dist = distributeByLegalShares(unallocatedPresumedTotal, legalShares);
+    for (const [heirId, amt] of dist) {
+      presumedByHeir.set(heirId, (presumedByHeir.get(heirId) ?? 0) + amt);
+    }
+  }
+  return presumedByHeir;
 }
 
 /**
@@ -173,6 +228,43 @@ export function computeDebtByHeirWithFuneralCap(
     aggregateDebt > 0 ? distributeByLegalShares(aggregateDebt, legalShares) : new Map<string, number>();
 
   return { debtPrincipalByHeir, publicChargeByHeir, funeralByHeir, aggregateDebtByHeir };
+}
+
+/**
+ * 법정상속인이 없는 신고(수유자·비영리법인만, 모두 포기)에서 부담할 사람을 정하지 않은 채무·공과금·장례비 — 받은 재산의 비율로 나눈다.
+ *
+ * 법정상속분으로 나눌 사람이 없어 위 함수가 아무에게도 주지 않는다. 그대로 두면 차이가 배부 잔차가 되어 과세표준상당액이 가장 큰
+ * 사람에게 전부 간다. 상증법 §3의2①은 「각자가 받았거나 받을 재산을 기준으로」 한 비율로 납부하게 하므로 그 비율을 쓴다 — 부담자를 정하지
+ * 않은 채무·장례비를 수유자끼리 나누는 규정과 해석례는 찾지 못했다(확인 필요 — 배부표 고지). 공과금은 국세기본법 §24③·시행령 §11④과
+ * 지방세기본법 §42③이 수유자를 포함해 받은 재산의 비율로 정한다(그 가액은 부채 등을 뺀 금액이라 이 비율과 다를 수 있다 — 같은 고지).
+ *
+ * @param received 받은 재산(상속재산 + 추정상속재산) — 비율
+ * @returns 나눈 금액 합
+ */
+export function fillUnassignedDebtsByReceived(
+  debts: ReturnType<typeof computeDebtByHeirWithFuneralCap>,
+  received: Map<string, number>,
+  debtItems: DebtItem[],
+  funeralDeduction: number,
+  aggregateDebt: number,
+): number {
+  const unassigned = (categories: DebtItem["category"][]) =>
+    debtItems
+      .filter((d) => categories.includes(d.category) && !d.heirAllocations?.length)
+      .reduce((s, d) => s + d.amount, 0);
+  const funeralAssigned = [...debts.funeralByHeir.values()].reduce((s, v) => s + v, 0);
+  let filled = 0;
+  const fill = (target: Map<string, number>, amount: number) => {
+    for (const [id, v] of scaleMapToTotal(received, amount)) {
+      target.set(id, (target.get(id) ?? 0) + v);
+      filled += v;
+    }
+  };
+  fill(debts.debtPrincipalByHeir, unassigned(["financial", "personal"]));
+  fill(debts.publicChargeByHeir, unassigned(["tax"]));
+  fill(debts.funeralByHeir, funeralDeduction - funeralAssigned);
+  fill(debts.aggregateDebtByHeir, aggregateDebt);
+  return filled;
 }
 
 /**

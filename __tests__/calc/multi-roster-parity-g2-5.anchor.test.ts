@@ -129,7 +129,7 @@ describe("분양권(하위 2 가) — 앞 주택 건 양도일 현재 보유 중
   const presaleQ = () =>
     mk("2022-02-01", B_TD, [], { householdNoOtherHousesConfirmed: true }, { assetKind: "presale_right", addressJibun: "테스트 분양" });
   it("재현: 분양권을 목록에 넣으면 과세(111,166,000), 빠뜨리면 비과세 0 — §89② 판정이 빠진다", async () => {
-    const withRight = A([], { householdNoPresaleRightsConfirmed: false, presaleRights: [{ id: "r", type: "presale_right", acquisitionDate: "2022-02-01", region: "non_capital" }] });
+    const withRight = A([], { householdNoPresaleRightsConfirmed: false, presaleRights: [{ id: "r", type: "presale_right", acquisitionDate: "2022-02-01", region: "non_capital", rightValue: "500000000" /* SR1225-43 — 가액기준 지역 권리는 가액이 필수(3억 초과라 결론 불변) */ }] });
     useRates(A_TD);
     expect((await runMulti([withRight])).totalTax).toBe(111166000);
     useRates(A_TD);
@@ -144,7 +144,7 @@ describe("분양권(하위 2 가) — 앞 주택 건 양도일 현재 보유 중
     expect(n[0].message).toContain("§89②");
   });
   it("긍정 짝: 목록에 그 분양권(취득일 일치)이 있으면 고지하지 않는다", () => {
-    const listed = A([], { householdNoPresaleRightsConfirmed: false, presaleRights: [{ id: "r", type: "presale_right", acquisitionDate: "2022-02-01", region: "non_capital" }] });
+    const listed = A([], { householdNoPresaleRightsConfirmed: false, presaleRights: [{ id: "r", type: "presale_right", acquisitionDate: "2022-02-01", region: "non_capital", rightValue: "500000000" /* SR1225-43 — 가액기준 지역 권리는 가액이 필수(3억 초과라 결론 불변) */ }] });
     expect(collectMultiRosterIssues(props([listed, presaleQ()])).filter((i) => i.kind === "missing_presale")).toEqual([]);
   });
 });

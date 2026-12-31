@@ -97,7 +97,7 @@ export const s = StyleSheet.create({
     borderBottomStyle: "solid", paddingHorizontal: 10, paddingVertical: 5,
   },
   stepRowLast: { flexDirection: "row", paddingHorizontal: 10, paddingVertical: 5 },
-  stepInfo: { flex: 1 },
+  stepInfo: { flex: 1, paddingRight: 8 }, // 긴 라벨이 금액에 붙지 않게
   stepLabel: { fontSize: 8, fontWeight: 700 },
   stepFormula: { fontSize: 7, color: C.muted, marginTop: 1 },
   stepLegal: { fontSize: 7, color: "#94a3b8", marginTop: 1 },

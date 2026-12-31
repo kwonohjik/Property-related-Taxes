@@ -114,6 +114,8 @@ export function previewConversionDenominator(
     useEstimatedAcquisition: true,
     transferDate: date,
     standardPriceAtTransfer,
+    // 넘겨받은 값이 입력 칸과 다르면 §164⑧ 환산이 걸린 것이다(`previewStdPriceAtTransfer`) — 엔진 STEP 0.47과 같은 표지(V-18)
+    ...(standardPriceAtTransfer !== parseRaw(asset.standardPriceAtTransfer) ? { stdPriceAtTransferBySec164_8: true as const } : {}),
     ...buildExpropriationInput(asset, transferDate),
   } as unknown as TransferTaxInput).denominator;
 }

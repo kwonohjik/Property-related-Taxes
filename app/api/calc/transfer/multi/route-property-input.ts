@@ -13,6 +13,7 @@ import {
 } from "@/lib/tax-engine/transfer-tax-aggregate";
 import { toDate, toOptionalDate } from "@/lib/api/date-coerce";
 import { toEngineLandRebuild } from "@/lib/api/transfer-tax-schema-land-rebuild";
+import { toEngineLandSameHousehold } from "@/lib/api/transfer-tax-schema-land-household";
 import { composeSplitCarryover } from "@/lib/tax-engine/transfer-split-carryover-compose";
 import { mapTemporaryTwoHouseEraFacts } from "@/lib/api/temp-two-house-era-route-map";
 import { mapGiftHouseholdBasis } from "@/lib/api/gift-household-basis-route-map";
@@ -30,6 +31,7 @@ import { mapReductionsToEngine } from "../route-reductions-mapper";
 import { buildNblEngineInput } from "@/lib/calc/non-business-land-request";
 import { buildNblEngineInputGiftBasis } from "@/lib/calc/non-business-land-request";
 import { toEngineCarryoverTaxation } from "@/lib/api/carryover-engine-input";
+import { toEngineSelfRebuiltHouse } from "@/lib/api/transfer-tax-schema-self-rebuild";
 
 type MultiPropertyInput = MultiInputSchemaInput["properties"][number];
 
@@ -105,6 +107,7 @@ export function toMultiEngineItem(
     // 토지·건물 분리(소령 §166⑥) — 날짜 4개는 JSON 경유 string이라 Date 변환 필수
     selfOwns: p.selfOwns,
     buildingOwnerSameHousehold: p.buildingOwnerSameHousehold,
+    landOnlyBuildingSoldTogether: p.landOnlyBuildingSoldTogether, // SR1225-140
     buildingOwnerHouseholdMerged: p.buildingOwnerHouseholdMerged,
     buildingOwnerHouseholdMergeDate: toOptionalDate(p.buildingOwnerHouseholdMergeDate),
     landAcquisitionDate: toOptionalDate(p.landAcquisitionDate),
@@ -125,6 +128,8 @@ export function toMultiEngineItem(
     landPartPriorHouseholdResidenceMonths: p.landPartPriorHouseholdResidenceMonths,
     // ⑭ 역방향 — 토지를 건물보다 나중에 취득한 주택의 토지 보유기간 중 거주 개월(구간 입력 · ④가 계산). 직접 입력은 없고 엔진이 보유 개월로 상한한다.
     landHoldingResidenceMonths: p.landHoldingResidenceMonths,
+    landWasRegulatedAtAcquisition: p.landWasRegulatedAtAcquisition,
+    landSameHousehold: toEngineLandSameHousehold(p.landSameHousehold),
     landRebuildPriorHouse: toEngineLandRebuild(p.landRebuildPriorHouse),
     // ⑭ 주택·건물 split 파트 이월과세(§97의2①) — 와이어(사건 1벌 + 파트 N벌) → 엔진 input. 단건 `engine-input.ts`와 같은 합성기(Date 변환·증여세 안분).
     //   파트 A/B는 엔진(STEP 0.476)이 **그 자산의 결정세액**으로 정한다 — 연간 합산의 다른 이월과세(그 해 전체 비교)와 비교 단위가 다르다(Q-4 b · route 고지).
@@ -181,6 +186,11 @@ export function toMultiEngineItem(
     presaleRightNoOtherRight: p.presaleRightNoOtherRight,
     presaleRightAgeOrSpouseMet: p.presaleRightAgeOrSpouseMet,
     residencePeriodMonths: p.residencePeriodMonths,
+    // ⑭ 거주 구간 string → Date — 단건 `engine-input.ts`와 같은 키
+    residenceIntervals: p.residenceIntervals?.map((iv, i) => ({
+      start: toDate(iv.start, `residenceIntervals.${i}.start`),
+      end: toDate(iv.end, `residenceIntervals.${i}.end`),
+    })),
     isRegulatedArea: p.isRegulatedArea,
     wasRegulatedAtAcquisition: p.wasRegulatedAtAcquisition,
     // ⑭ ④와 짝 — 제공 시 엔진이 `isRegulatedByBjdCode()` 정밀 판정을 쓴다(단건 `engine-input.ts:68`).
@@ -262,6 +272,7 @@ export function toMultiEngineItem(
           resolvedDate: toOptionalDate(p.unavoidableOutsideCapitalHouse.resolvedDate),
           unresolvedAtTransfer: p.unavoidableOutsideCapitalHouse.unresolvedAtTransfer,
           houseId: p.unavoidableOutsideCapitalHouse.houseId,
+          regionCode: p.unavoidableOutsideCapitalHouse.regionCode,
         }
       : undefined,
     // ⑭ §155⑦ 농어촌주택 — acquisitionDate만 Date 변환 대상. 나머지는 boolean·number라 그대로 통과.
@@ -340,6 +351,8 @@ export function toMultiEngineItem(
             landHouseholdOwnedBuilding: p.oneRightExemptionFacts.landHouseholdOwnedBuilding,
           }
       : undefined,
+    // ⑭ §154⑧1호 자가 재건축 · 원조합원 기존주택 — Date 변환
+    selfRebuiltHouse: toEngineSelfRebuiltHouse(p.selfRebuiltHouse),
     winWinRentalHouse: p.winWinRentalHouse
       ? {
           winWinContractDate: toDate(
@@ -380,6 +393,7 @@ export function toMultiEngineItem(
     //    ⑬과 함께 배선해야 도달한다(P1-02 — 종전에는 두 층 모두 비어 있었다).
     presaleRights: mapPresaleRightsToEngine(p.presaleRights, p.transferDate),
     sameDayAcquiredPresaleRights: mapSameDayPresaleRightsToEngine(p.presaleRights, p.transferDate),
+    undatedRightCount: p.undatedRightCount, // ⑭ SR1225-36 — 개수만 받은 권리(⑫가 명부 · 권리 목록과 함께 오는 것을 막는다)
     // ⑭ §89①4호 가·나목 분양권 게이트 — PR-D ⑧ 확인 echo, 단건 정본과 같은 leaf(engine-input.ts).
     householdNoPresaleRightsConfirmed: householdNoPresaleRightsConfirmedAtTransfer(
       p.presaleRights,

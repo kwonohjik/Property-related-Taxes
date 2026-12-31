@@ -14,6 +14,11 @@
  *   보험사 입력 시 다(⑧−⑲) = 엔진 netAssetBeforeGoodwill → 마(다+라) 자기일관 성립.
  */
 
+import { NET_ASSET_ADJUSTMENT_CELLS } from "@/lib/tax-engine/property-valuation/net-asset-adjustment-rows";
+import { NET_ASSET_ADJUSTMENT_CELL_META } from "@/lib/tax-engine/property-valuation/net-asset-adjustment-rows";
+import { netAssetAdjustmentRowAmount } from "@/lib/tax-engine/property-valuation/net-asset-adjustment-rows";
+import { netAssetAdjustmentRowsOf } from "@/lib/tax-engine/property-valuation/net-asset-adjustment-rows";
+import type { UnlistedNetAssetCalculation } from "@/lib/tax-engine/types/unlisted-stock-valuation.types";
 import { section54_1FloorPercentLabel } from "@/lib/tax-engine/property-valuation/section-54-1-floor-era";
 import type {
   UnlistedNetAssetOnlyReason,
@@ -111,7 +116,7 @@ export function resolveNonPremiumRow7Label(
 
 // ─────────────────────────────────────────────────────────────────
 // 제2쪽 — 4. 순자산가액 (공식 2025.07.10 양식 단일 출처)
-//   상증령 §55① + §17의2. ⑮(기타 충당금)은 §17의2 3호 가 → 가산(차감 아님).
+//   상증령 §55① + §17의2. ⑮(기타)는 재무상태표 부채에 없는 지급의무 확정액 등 — 가산.
 //   ⑲ 소계 = ⑨+⑩+⑪+⑫+⑬+⑭+⑮ − ⑯ − ⑰ − ⑱  (2025.07.10 양식)
 // ─────────────────────────────────────────────────────────────────
 
@@ -175,6 +180,35 @@ export const BESSHI_P2_RESERVE_ROWS = {
   excludedLabel: "③에서 뺀 유보(㉠·㉡·㉢)",
   amountLabel: "③ 법인세법상 유보금액",
 } as const;
+
+/** ⑤·⑥·⑩~⑰ 행 명세 — 별지 서식 밖 부속 표. 화면 `Page2NetAssetTable`·PDF 제2쪽 공용 문구 */
+export const BESSHI_P2_ADJUSTMENT_ROWS = {
+  /** 제2쪽 회색 참조열 (그 칸이 행 단위 입력일 때) */
+  ref: "아래 가감 항목 명세 참조",
+  title: "가감 항목 명세 (별지 서식 외 부속)",
+  columns: ["칸", "과목", "금액", "넣지 않는 금액", "칸에 넣는 금액"] as const,
+  totalLabel: "합계",
+} as const;
+
+/** 행이 있는 칸만 칸 번호 순서로 묶는다 */
+export function besshiAdjustmentGroups(raw: Pick<UnlistedNetAssetCalculation, "adjustmentRows">) {
+  return NET_ASSET_ADJUSTMENT_CELLS.flatMap((cell) => {
+    const rows = netAssetAdjustmentRowsOf(raw, cell);
+    if (rows.length === 0) return [];
+    const { cellNum, name } = NET_ASSET_ADJUSTMENT_CELL_META[cell];
+    const total = rows.reduce((sum, r) => sum + netAssetAdjustmentRowAmount(r), 0);
+    return [{ cell, cellNum, name, rows: rows.map((r) => ({ ...r, counted: netAssetAdjustmentRowAmount(r) })), total }];
+  });
+}
+
+/** 제2쪽 회색 참조열 문구 — 행 단위 입력 칸은 부속 명세를 가리킨다 */
+export function besshiNetAssetRowRef(
+  row: NetAssetRowDef,
+  raw: Pick<UnlistedNetAssetCalculation, "adjustmentRows" | "corpTaxReservedRows">,
+): string | undefined {
+  if (row.field === "corpTaxReservedAmount" && (raw.corpTaxReservedRows?.length ?? 0) > 0) return BESSHI_P2_RESERVE_ROWS.ref;
+  return raw.adjustmentRows?.some((r) => r.cell === row.field) ? BESSHI_P2_ADJUSTMENT_ROWS.ref : row.ref;
+}
 
 /**
  * 나. 부채총액 ⑨~⑱ (⑮ 가산) + 보험준비금 3항목 (M-6 추가)
@@ -241,8 +275,8 @@ export const BESSHI_P2_SECTION4 = {
   goodwillRef: "제5쪽 6. 영업권 「자」",
   /** 마 순자산가액 */
   netAssetLabel: "순자산가액 (다 + 라)",
-  /** 마 회색 참조 — 다 + 라가 0 이하일 때 (상증령 §55① 후단 · §55③ 영업권 합산 후 하한, Q-1) */
-  netAssetZeroFloorRef: "다 + 라가 0 이하 → 0 (§55① 후단)",
+  /** 마 회색 참조 — 다 + 라가 0 이하일 때 (상증령 §55① 전단 · §55③ 영업권 합산 후 하한, Q-1) */
+  netAssetZeroFloorRef: "다 + 라가 0 이하 → 0 (§55① 전단)",
 } as const;
 
 /**

@@ -1,0 +1,46 @@
+{
+ "전환 filed=- house=-": {
+  "cleared": [
+   "거주기간",
+   "양도 주택의 그 밖의 입력",
+   "예상 양도가액"
+  ],
+  "filed": ""
+ },
+ "전환 filed=yes house=-": {
+  "cleared": [
+   "거주기간",
+   "양도 주택의 그 밖의 입력",
+   "예상 양도가액",
+   "1세대1주택 특례 입력"
+  ],
+  "filed": ""
+ },
+ "전환 filed=- house=yes": {
+  "cleared": [
+   "거주기간",
+   "양도 주택의 그 밖의 입력",
+   "예상 양도가액"
+  ],
+  "filed": ""
+ },
+ "전환 filed=yes house=yes": {
+  "cleared": [
+   "거주기간",
+   "양도 주택의 그 밖의 입력",
+   "예상 양도가액",
+   "1세대1주택 특례 입력"
+  ],
+  "filed": ""
+ },
+ "defaults": {
+  "calcHas": true,
+  "calc": "",
+  "judgeHas": true,
+  "judge": ""
+ },
+ "oldJudge": {
+  "patchHas": false,
+  "merged": "yes"
+ }
+}

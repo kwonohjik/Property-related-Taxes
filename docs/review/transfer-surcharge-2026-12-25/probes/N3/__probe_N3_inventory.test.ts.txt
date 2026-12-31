@@ -1,0 +1,67 @@
+import { describe, it, vi, beforeEach } from "vitest";
+import { makeMockRates } from "../tax-engine/_helpers/mock-rates";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>();
+  return { ...actual, preloadTaxRates: vi.fn() };
+});
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { preloadTaxRates } from "@/lib/db/tax-rates";
+import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
+import { createDefaultTransferFormData, type TransferFormData } from "@/lib/stores/calc-wizard-store";
+import { houseRow, allIssues } from "./_helpers/redev-one-house-route";
+import { runSingle } from "./_helpers/single-multi-route-parity";
+import { resolveHouseholdHousingCount } from "@/lib/calc/household-house-count";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockResolvedValue(makeMockRates()); });
+
+const inv = (kind?: string) => ({ isInventoryHouse: true, ...(kind ? { inventoryBusinessKind: kind } : {}) }) as never;
+function form(houses: ReturnType<typeof houseRow>[], o: Record<string, unknown> = {}, price = "1500000000", kind = "housing", assetOver: Record<string, unknown> = {}): TransferFormData {
+  const f = createDefaultTransferFormData();
+  const asset = { ...makeDefaultAsset(1), assetKind: kind, acquisitionCause: "purchase", acquisitionDate: "2015-01-01", landAcquisitionDate: "2015-01-01",
+    fixedAcquisitionPrice: "500000000", actualSalePrice: price, addressJibun: "서울특별시 강남구 역삼동 1-1", regionCode: "1168010100", standardPriceAtTransfer: "800000000",
+    residencePeriodMonthsAsset: "60", residencePeriods: [], directExpenses: "0", ...assetOver };
+  const form = { ...f, assets: [asset], transferDate: "2026-06-01", filingDate: "2026-08-31", contractTotalPrice: price, isOneHousehold: true, isRegulatedArea: true, isRegulatedAreaTouched: true,
+    wasRegulatedAtAcquisition: false, wasRegulatedAtAcquisitionTouched: true, houses, presaleRights: [], householdNoPresaleRightsConfirmed: true, householdNoOtherHousesConfirmed: false, householdHousingCount: "1", ...o } as unknown as TransferFormData;
+  if (!("householdHousingCount" in o)) form.householdHousingCount = String(resolveHouseholdHousingCount({ houses, primaryKind: kind, declared: 1, transferDate: form.transferDate, legacyPrecedence: false } as never));
+  return form;
+}
+const seoul = { region: "capital", regionCode: "1165010100", officialPrice: "800000000" } as never;
+const row = (id: string, o: object = {}) => houseRow(id, "2014-01-01", { ...(seoul as object), ...o } as never);
+describe("N3 inventory", () => {
+  it("matrix", async () => {
+    const cases: [string, TransferFormData][] = [
+      ["none(1h)", form([], { householdNoOtherHousesConfirmed: true, householdHousingCount: "1" })],
+      ["builder only", form([row("a", inv("new_house_builder"))])],
+      ["dealer only", form([row("a", inv("real_estate_dealer"))])],
+      ["unknown only", form([row("a", inv())])],
+      ["normal only", form([row("a")])],
+      ["builder+normal", form([row("a", inv("new_house_builder")), row("b")])],
+      ["dealer+normal", form([row("a", inv("real_estate_dealer")), row("b")])],
+      ["dealer+dealer", form([row("a", inv("real_estate_dealer")), row("b", inv("real_estate_dealer"))])],
+      ["builder+normal stale3", form([row("a", inv("new_house_builder")), row("b")], { householdHousingCount: "3" })],
+      ["builder only stale2", form([row("a", inv("new_house_builder"))], { householdHousingCount: "2" })],
+      ["builder only stale2 legacy", form([row("a", inv("new_house_builder"))], { householdHousingCount: "2", legacyHouseCountPrecedence: true })],
+      ["builder only not1household", form([row("a", inv("new_house_builder"))], { isOneHousehold: false })],
+      ["dealer+inherited sep(2h->1)", form([row("a", inv("real_estate_dealer")), row("b", { isInherited: true, inheritedDate: "2020-01-01", acquisitionDate: "2020-01-01" })])],
+      ["dealer + temp2 new house 2025", form([row("a", inv("real_estate_dealer")), row("b", { acquisitionDate: "2025-01-10" })])],
+      ["builder + temp2 new house 2025", form([row("a", inv("new_house_builder")), row("b", { acquisitionDate: "2025-01-10" })])],
+      ["normal temp2 general", form([row("b", { acquisitionDate: "2025-01-10", acquisitionOrigin: "general" })])],
+      ["dealer + temp2 general", form([row("a", inv("real_estate_dealer")), row("b", { acquisitionDate: "2025-01-10", acquisitionOrigin: "general" })])],
+      ["builder + temp2 general", form([row("a", inv("new_house_builder")), row("b", { acquisitionDate: "2025-01-10", acquisitionOrigin: "general" })])],
+      ["dealer + temp2 general 9eok", form([row("a", inv("real_estate_dealer")), row("b", { acquisitionDate: "2025-01-10", acquisitionOrigin: "general" })], {}, "900000000")],
+      ["normal inherited sep", form([row("b", { isInherited: true, inheritedDate: "2020-01-01", acquisitionDate: "2020-01-01", decedentHouseholdSeparate: true })])],
+      ["dealer + inherited sep", form([row("a", inv("real_estate_dealer")), row("b", { isInherited: true, inheritedDate: "2020-01-01", acquisitionDate: "2020-01-01", decedentHouseholdSeparate: true })])],
+      ["builder no-acqdate", form([row("a", { ...(inv("new_house_builder") as object), acquisitionDate: "" })])],
+    ];
+    for (const [n, f] of cases) {
+      const iss = allIssues(f).map((i) => i.message.slice(0, 90));
+      const o = await runSingle(f);
+      const r = o.r as any; const b = o.body as any;
+      const ev = r?.multiHouseSurchargeEvaluation ?? r?.multiHouseSurchargeDetail;
+      console.log(JSON.stringify({ n, status: o.status, err: o.status !== 200 ? JSON.stringify(o.json).slice(0, 200) : undefined, cnt: f.householdHousingCount, bodyCnt: b?.householdHousingCount, rows: b?.houses?.map((h: any) => h.id + (h.isInventoryHouse ? "*" : "")), exempt: r?.isExempt, taxable: r?.taxableGain, tax: r?.totalTax, st: r?.surchargeType, sr: r?.surchargeRate, eff: ev?.effectiveHouseCount, evt: ev?.surchargeType, app: ev?.surchargeApplicable, ex: ev?.exclusionReasons?.map((x: any) => x.type), w: (r?.warnings ?? []).map((w: string) => w.slice(0, 60)), iss }));
+    }
+  }, 55_000);
+});

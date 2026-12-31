@@ -1,0 +1,38 @@
+import { describe, it, vi, afterEach } from "vitest";
+import { render, cleanup, fireEvent } from "@testing-library/react";
+import { useState } from "react";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { route, bodyOf, cells, dump, KID, landOf, depositOf } from "./_rf";
+import { CurrencyInput } from "@/components/calc/inputs/CurrencyInput";
+import { InheritanceTaxResultView } from "@/components/calc/results/InheritanceTaxResultView";
+afterEach(cleanup);
+describe("era + zero", () => {
+  it("06 2016 전 신청", async () => {
+    for (const [tag, death, items] of [
+      ["06a 개시 2015-02-10(신고기한 2015-08-31) 토지12억+예금9억", "2015-02-10", [landOf("t", 1.2e9), depositOf("d", 9e8)]],
+      ["06b 개시 2015-02-10 토지12억+예금2억", "2015-02-10", [landOf("t", 1.2e9), depositOf("d", 2e8)]],
+      ["06c 개시 2013-02-10(신고기한 2013-08-31) 토지6.3억", "2013-02-10", [landOf("t", 6.3e8)]],
+    ] as const) {
+      const r = await route(bodyOf(death, items as never)); dump(tag, r, cells(r, items as never, [KID], death, { pik: true }));
+      const { container, unmount } = render(<InheritanceTaxResultView result={r} onReset={() => {}} onBack={() => {}} heirs={[KID] as never} estateItems={items as never} deathDate={death} paymentInKindEnabled />);
+      const all = (container.textContent ?? "").replace(/\s+/g, " ");
+      console.log("   물납 카드 문구:", (all.match(/물납 안내.{0,330}/) ?? ["(없음)"])[0]);
+      console.log("   시기 안내:", (all.match(/[^.※]{0,50}(2016\. ?1\. ?1|종전|당시)[^.※]{0,60}물납[^.※]{0,40}|[^.※]{0,40}물납[^.※]{0,40}(2016\. ?1\. ?1|종전 규정)[^.※]{0,60}/g) ?? []).slice(0, 4));
+      unmount();
+    }
+  });
+  it("18 CurrencyInput 0", () => {
+    let last = "init";
+    function W() { const [v, s] = useState(""); return <CurrencyInput label="x" value={v} onChange={(x: string) => { last = x; s(x); }} />; }
+    const { container } = render(<W />);
+    const el = container.querySelector("input")!;
+    fireEvent.change(el, { target: { value: "0" } });
+    console.log("  CurrencyInput '0' → onChange", JSON.stringify(last), "input value", JSON.stringify(el.value));
+    fireEvent.blur(el);
+    console.log("  blur 후", JSON.stringify(last), JSON.stringify(el.value));
+  });
+});

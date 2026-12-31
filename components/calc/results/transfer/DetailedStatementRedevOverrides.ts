@@ -12,9 +12,13 @@
 
 import type { StatementItem } from "./DetailedStatementHelpers";
 import type { RedevelopmentResult } from "@/lib/tax-engine/types/transfer-redevelopment.types";
+import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 import type { LthdExclusionReason } from "@/lib/tax-engine/legal-codes/transfer";
-import { LTHD_EXCLUSION_LABEL } from "@/lib/tax-engine/legal-codes/transfer";
+import { lthdExclusionLabel } from "@/lib/tax-engine/legal-codes/transfer-lthd-exclusion";
+import { lthdExclusionBasis } from "@/lib/tax-engine/legal-codes/transfer-lthd-exclusion";
+import { TRANSFER_REDUCTION_ARTICLE } from "@/lib/tax-engine/legal-codes/transfer";
 import { REDEVELOPMENT } from "@/lib/tax-engine/legal-codes/transfer-house";
+import { redevRental973Expr, redevRental973RateText } from "@/lib/tax-engine/redevelopment-rental973-display";
 import { redevBranchTotals, redevFilingTotals } from "./redev-acquisition-inverse";
 import {
   fmt,
@@ -28,6 +32,8 @@ import {
   buildRedevPerAssetForLthdPart,
   redevLthdPart,
 } from "./DetailedStatementRedevelopmentBuilders";
+import { conversionProvisoFormulas } from "./DetailedStatementRedevExpenseFormulas";
+import { NECESSARY_EXPENSE } from "@/lib/tax-engine/legal-codes/transfer-necessary-expense";
 
 /** 개산공제율 표시 — 엔진 echo(§163⑥ 3/100 · 미등기 3/1000). */
 const lumpRatePct = (rate: number): string => `${(rate * 100).toFixed(1).replace(/\.0$/, "")}%`;
@@ -79,6 +85,8 @@ export function applyLandContribOverrides(
    * 「합계 ≠ 분할 합」이 되며 신고서와 명세서가 같은 자산을 정면으로 다르게 표시했다.
    */
   const post = redev.settlement;
+  // §97②2호 단서면 인가 전 분에서 환산취득가액·개산공제 대신 자본적지출·양도비 등을 뺐다.
+  const proviso = conversionProvisoFormulas(redev);
 
   // 양도가액
   const transferItem = items.get("transferPrice");
@@ -118,6 +126,7 @@ export function applyLandContribOverrides(
         label: `① 인가전 분 (§166③ — 권리가액 × ${carryoverDonor ? "증여자 취득 당시 " : "취득"}기준시가 / 관리처분 직전 기준시가)`,
         value: pre.apportionedAcquisition,
         formula:
+          proviso?.acquisition ??
           `환산취득가 = ${fmt(pre.apportionedTransfer)} × (${fmt(lcd.landStdPriceAtAcq)} ÷ ${fmt(lcd.landStdPriceAtApproval)}) = ${fmt(lcd.convertedAcquisition)} (1원 미만 절사)`,
       },
       {
@@ -132,21 +141,28 @@ export function applyLandContribOverrides(
   const expItem = items.get("expenses");
   if (expItem) {
     expItem.value = redevBranchTotals(redev).expenses;
-    expItem.formula = "분할별 필요경비 합 — 인가전 개산공제(§163⑥) + 인가후 분 필요경비";
-    expItem.legalBasis = "소득세법 시행령 §163⑥";
+    expItem.formula = proviso
+      ? "분할별 필요경비 합 — 인가전 자본적지출·양도비 등(§97②2호 단서 — 환산취득가액 대신) + 인가후 분 필요경비"
+      : "분할별 필요경비 합 — 인가전 개산공제(§163⑥) + 인가후 분 필요경비";
+    expItem.legalBasis = proviso ? NECESSARY_EXPENSE.SWAP_PROVISO : "소득세법 시행령 §163⑥";
     expItem.perAsset = [
       {
-        label: "① 인가전 분 (§163⑥)",
+        label: proviso ? "① 인가전 분 (§97②2호 단서)" : "① 인가전 분 (§163⑥)",
         value: pre.expenses ?? lcd.estimatedDeduction,
         formula:
+          proviso?.expense ??
           // base·율은 엔진 echo(지분 기준시가 · 미등기 3/1000) — echo가 없는 옛 결과만 100% 공시지가 × 3%로 적는다.
           `${fmt(lcd.estimatedDeductionBase ?? lcd.landStdPriceAtAcq)} × ${lumpRatePct(lcd.estimatedDeductionRate ?? 0.03)} = ${fmt(lcd.estimatedDeduction)} (1원 미만 절사)` +
-          (giftTax > 0 ? ` + 이월과세 증여세 상당액 ${fmt(giftTax)} (소득세법 §97의2①3호) = ${fmt(pre.expenses ?? 0)}` : ""),
+            (giftTax > 0 ? ` + 이월과세 증여세 상당액 ${fmt(giftTax)} (소득세법 §97의2①3호) = ${fmt(pre.expenses ?? 0)}` : ""),
       },
       {
         label: "② 인가후 분",
-        value: 0,
-        formula: "해당 분할에는 개산공제 미적용",
+        // 납부한 청산금(+ 인가후 필요경비)은 이 분할의 필요경비다 — 종전 0 고정은 합계(`redevBranchTotals`)·신고서와 어긋났다.
+        value: post.expenses ?? 0,
+        formula:
+          (post.expenses ?? 0) > 0
+            ? `납부한 청산금(인가후 필요경비가 있으면 포함) ${fmt(post.expenses ?? 0)} (개산공제 미적용)`
+            : "해당 분할에는 개산공제 미적용",
       },
     ];
   }
@@ -160,7 +176,9 @@ export function applyLandContribOverrides(
       {
         label: "① 인가전 분",
         value: pre.gain,
-        formula: `권리가액 ${fmt(pre.apportionedTransfer)} − 환산취득가 ${fmt(lcd.convertedAcquisition)} − 개산공제 ${fmt(lcd.estimatedDeduction)}${giftTerm} = ${fmt(pre.gain)}`,
+        formula: proviso
+          ? `권리가액 ${fmt(pre.apportionedTransfer)} − 자본적지출·양도비 등 ${fmt((pre.expenses ?? 0) - giftTax)}${giftTerm} = ${fmt(pre.gain)}`
+          : `권리가액 ${fmt(pre.apportionedTransfer)} − 환산취득가 ${fmt(lcd.convertedAcquisition)} − 개산공제 ${fmt(lcd.estimatedDeduction)}${giftTerm} = ${fmt(pre.gain)}`,
       },
       {
         label: "② 인가후 분",
@@ -184,12 +202,13 @@ export function applyLandContribOverrides(
     ltItem.legalBasis = "소득세법 §95② 본문 괄호 · 시행령 §166⑤1호";
     const preYears = Math.floor(pre.holdingMonths / 12);
     const preMons = pre.holdingMonths % 12;
-    const prePct = (pre.lthdRate * 100).toFixed(0);
+    const preRate = redevRental973RateText(pre) ?? `${(pre.lthdRate * 100).toFixed(0)}%`;
+    const preExpr = redevRental973Expr(pre) ?? `${fmt(pre.gain)} × ${preRate}`;
     ltItem.perAsset = [
       {
-        label: `① 인가전 분 (§166⑤1호 — 취득일~인가일, ${prePct}%)`,
+        label: `① 인가전 분 (§166⑤1호 — 취득일~인가일, ${preRate})`,
         value: pre.lthd,
-        formula: `${fmt(pre.gain)} × ${prePct}% (보유 ${preYears}년 ${preMons}개월) = ${fmt(pre.lthd)}`,
+        formula: `${preExpr} (보유 ${preYears}년 ${preMons}개월) = ${fmt(pre.lthd)}`,
       },
       {
         label: "② 인가후 분 (장기보유특별공제 0 — §95② 본문 괄호)",
@@ -202,7 +221,7 @@ export function applyLandContribOverrides(
   // 보유/거주 분리 항목 — 같은 세대가 철거 대상 건물을 소유했다고 선언해 §89①4호가 성립하면 표2(거주분 > 0), 아니면 표1.
   //   값은 엔진 분해(신고서와 같은 값)를 쓴다 — 범용 항목은 자산 거주월수로 표를 짐작해 다시 나눠 엔진·신고서와 어긋났다.
   // 표2 단일축(2020.12.31. 이전 양도 · 보유 연 8% · 거주분 0)도 표2다 — 엔진 표지 `lthdHoldingOnlyTable2` (R-c08-05 형제 경로).
-  const preTable2 = pre.lthdHoldingOnlyTable2 === true || (pre.lthdResidencePart ?? 0) > 0;
+  const preTable2 = pre.lthdHoldingOnlyTable2 === true || pre.rental973Lthd?.baseTable2 === true || (pre.lthdResidencePart ?? 0) > 0;
   const preHolding = pre.lthdHoldingPart ?? pre.lthd;
   const preResidence = pre.lthdResidencePart ?? 0;
   const tableBasis = preTable2 ? "소득세법 §95② 표2 · 시행령 §166⑤1호" : "소득세법 §95② 표1 · 시행령 §166⑤1호";
@@ -270,11 +289,15 @@ export function applyRedevelopmentOverrides(
   lthdExclusionReason?: LthdExclusionReason,
   /** 이월과세 시나리오 A 채택 — 인가 전 분 종전 취득가액이 당초 증여자 기준이다(산식 문구만 바뀐다). */
   carryoverDonor?: boolean,
+  /** 인가 전 분 취득가액이 상속·증여 평가액이면 그 근거 문구(`redevValuedBasisText`) — 없으면 실가 문구. */
+  valuedBasis?: string,
+  /** SR1225-63 — 배제 문구 · 근거의 연혁(2028.1.1. 이후 §95④) */
+  transferDate?: string,
 ): void {
   // 사례 37 — 토지 출자 §166③ 분기: landContribDetail 존재 시 2분할 산식으로 오버라이드
   if (redev.landContribDetail) {
     applyLandContribOverrides(items, redev, totalTransferPrice, carryoverDonor);
-    applyLthdExclusionOverride(items, lthdExclusionReason);
+    applyLthdExclusionOverride(items, lthdExclusionReason, transferDate);
     return;
   }
 
@@ -331,7 +354,9 @@ export function applyRedevelopmentOverrides(
       acqItem.formula = "합계 취득가액 = 양도가액 − 필요경비 − 양도차익 (§166①2호 단계별 의제 구조상 파트 합과 다름). 분할 표시는 인가전(나목 — 종전 취득가액 또는 환산취득가를 평가액 대비 (평가액 − 지급받은 청산금) 비율로 안분)·인가후 분(가목 — 평가액 − 지급받은 청산금)";
       acqItem.legalBasis = "소득세법 시행령 §166①2호 가목·나목 · §166③";
     } else if (redev.successorMemberApplied === true) {
-      acqItem.formula = "합계 취득가액 = 승계 취득가액. 승계조합원은 §166 안분을 하지 않아 「승계조합원 신축APT」 칸의 취득가액을 양도가액에서 단순 차감한다";
+      acqItem.formula = redev.successorMemberDetail?.burdenedGiftExpense?.method
+        ? "합계 취득가액 = 부담부증여 채무비율로 안분한 승계 취득가액(§159①1호). 승계조합원은 §166 안분을 하지 않는다"
+        : "합계 취득가액 = 승계 취득가액. 승계조합원은 §166 안분을 하지 않아 「승계조합원 신축APT」 칸의 취득가액을 양도가액에서 단순 차감한다";
       acqItem.legalBasis = "소득세법 시행령 §162 ① 4호";
     } else {
       acqItem.formula = isRightSubject
@@ -340,7 +365,7 @@ export function applyRedevelopmentOverrides(
       acqItem.legalBasis = isRightSubject ? "소득세법 시행령 §166①③ · §163" : "소득세법 시행령 §166③ · §163";
     }
     acqItem.note = undefined;
-    acqItem.perAsset = buildRedevPerAssetForAcquisition(redev, subject, settlementDirection, carryoverDonor);
+    acqItem.perAsset = buildRedevPerAssetForAcquisition(redev, subject, settlementDirection, carryoverDonor, valuedBasis);
   }
 
   // 필요경비 — 개산공제(§163⑥, 인가전만)
@@ -355,14 +380,18 @@ export function applyRedevelopmentOverrides(
       expItem.legalBasis = "소득세법 시행령 §163⑥";
     } else if (redev.successorMemberApplied === true) {
       // 「승계조합원 신축APT」 칸 산식(개산공제·§97②2호 단서 포함)이 곧 합계 산식이다.
-      expItem.formula = "합계 필요경비 = 「승계조합원 신축APT」 칸의 필요경비 (승계조합원은 §166 안분을 하지 않음)";
+      expItem.formula = redev.successorMemberDetail?.burdenedGiftExpense?.method
+        ? "합계 필요경비 = 개산공제 또는 §97②2호 단서의 자본적지출·양도비 (부담부증여 §159 안분 · 승계조합원은 §166 안분을 하지 않음)"
+        : "합계 필요경비 = 「승계조합원 신축APT」 칸의 필요경비 (승계조합원은 §166 안분을 하지 않음)";
       expItem.legalBasis = "소득세법 §97 ①";
     } else {
       // 개산공제는 환산(또는 부담부증여 기준시가) 때만 — 분할 행(`buildRedevExpenseFormula`)과 같은 술어로 가른다.
       const lumpApplied = (redev.estimatedLumpDeduction ?? 0) > 0;
       expItem.formula = lumpApplied
         ? "분할별 필요경비 합 — 인가전 개산공제(§163⑥) + 인가후·청산금 분 필요경비"
-        : "분할별 필요경비 합 — 인가전 필요경비(실지거래가액 — 개산공제 미적용) + 인가후·청산금 분 필요경비";
+        : conversionProvisoFormulas(redev)
+          ? "분할별 필요경비 합 — 인가전 자본적지출·양도비 등(§97②2호 단서 — 환산취득가액 대신) + 인가후·청산금 분 필요경비"
+          : "분할별 필요경비 합 — 인가전 필요경비(실지거래가액 — 개산공제 미적용) + 인가후·청산금 분 필요경비";
       expItem.legalBasis = lumpApplied ? "소득세법 시행령 §163⑥" : "소득세법 §97 ①";
     }
     expItem.perAsset = buildRedevPerAssetForExpense(redev, subject, settlementDirection);
@@ -437,10 +466,15 @@ export function applyRedevelopmentOverrides(
     ltHoldItem.note = splitNote;
     ltHoldItem.perAsset = buildRedevPerAssetForLthdPart(redev, "holding", subject, settlementDirection);
   }
+  // 표2 대상인데 거주분이 0원 — 양도차익이 전부 임대분이라 특례 공제율만 적용했다.
+  const onlySpecial = [redev.preApproval, redev.postApprovalExistingHouse, redev.settlement].some((b) => b.rental973Lthd?.baseTable2);
+  const noResidence = onlySpecial
+    ? `0 (${TRANSFER_REDUCTION_ARTICLE.RENTAL_97_3} 특례 공제율은 거주기간별 공제율이 아니다)`
+    : isSuccessor ? "0 (거주기간 공제 없음 — 표1)" : "0 (거주기간 공제가 있는 분기 없음 — 표1)";
   const ltResItem = items.get("ltResidencePart");
   if (ltResItem) {
     ltResItem.value = residenceTotal;
-    ltResItem.formula = residenceTotal > 0 ? `${partPrefix}거주기간분${partSuffix} ${fmt(residenceTotal)}` : isSuccessor ? "0 (거주기간 공제 없음 — 표1)" : "0 (거주기간 공제가 있는 분기 없음 — 표1)";
+    ltResItem.formula = residenceTotal > 0 ? `${partPrefix}거주기간분${partSuffix} ${fmt(residenceTotal)}` : noResidence;
     ltResItem.legalBasis = partLegal;
     ltResItem.note = splitNote;
     ltResItem.perAsset = buildRedevPerAssetForLthdPart(redev, "residence", subject, settlementDirection);
@@ -458,7 +492,7 @@ export function applyRedevelopmentOverrides(
     incomeItem.perAsset = buildRedevPerAssetForIncome(redev, subject, settlementDirection);
   }
 
-  applyLthdExclusionOverride(items, lthdExclusionReason);
+  applyLthdExclusionOverride(items, lthdExclusionReason, transferDate);
 }
 
 /**
@@ -470,14 +504,16 @@ export function applyRedevelopmentOverrides(
 function applyLthdExclusionOverride(
   items: Map<string, StatementItem>,
   reason: LthdExclusionReason | undefined,
+  transferDate: string | undefined,
 ): void {
   if (!reason) return;
   const ltItem = items.get("ltDeduction");
   if (!ltItem) return;
 
-  const label = LTHD_EXCLUSION_LABEL[reason];
+  const label = lthdExclusionLabel(reason, transferDate);
   ltItem.formula = `0 — ${label}`;
-  ltItem.legalBasis = "소득세법 §95② 본문 괄호 · §104⑦";
+  const clause4 = lthdExclusionBasis(reason, transferDate);
+  ltItem.legalBasis = clause4 ? `${clause4}·§104⑦` : "소득세법 §95② 본문 괄호 · §104⑦";
   // 분할별 값도 전부 0이므로 「분할별 산식」을 남기면 0%가 보유기간 탓으로 읽힌다.
   ltItem.perAsset = undefined;
   // 보유기간분·거주기간분도 같은 사유다 — 분기별 「전액 (거주기간분 없음)」 행을 남기지 않는다.
@@ -489,3 +525,16 @@ function applyLthdExclusionOverride(
   }
 }
 
+/**
+ * 재개발 분기 라벨의 주체·청산금 방향 — 폼 자산에서 도출(단건 덮어쓰기와 합산 명세서 재개발 자산 행이 같은 규칙을 쓴다).
+ * 주체: `right_to_move_in` 자산 또는 `redevSubject = "right"` → 입주권. 방향: 입력이 「납부」·「수령」일 때만.
+ */
+export function redevLabelContext(
+  asset: Pick<AssetForm, "assetKind" | "redevSubject" | "redevSettlementDirection"> | undefined,
+): { subject: "apt" | "right"; settlementDirection: "pay" | "receive" | undefined } {
+  const dir = asset?.redevSettlementDirection;
+  return {
+    subject: asset?.assetKind === "right_to_move_in" || asset?.redevSubject === "right" ? "right" : "apt",
+    settlementDirection: dir === "pay" || dir === "receive" ? dir : undefined,
+  };
+}

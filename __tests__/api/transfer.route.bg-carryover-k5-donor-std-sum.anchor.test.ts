@@ -82,12 +82,17 @@ describe("K5-1 주택·건물·상가 — 당초 증여자 기준시가를 어�
   }
 });
 
-describe("K5-2 토지 — 건물 칸에 넣은 값도 토지 자리 합계로 환산한다", () => {
-  it("0·1억 = 1억·0", async () => {
-    for (const [l, b] of [["0", "100,000,000"], ["100,000,000", "0"]]) {
-      const r = await run(k5(l, b, LAND));
-      expect({ l, b, ...r }).toEqual({ l, b, det: SUM_DET, adopted: "A", acqA: SUM_ACQ_A });
+describe("K5-2 토지 — 토지 칸 하나로 환산하고, 건물 칸에 남은 금액은 옮겨 적게 한다", () => {
+  it("1억·0 = 1억·빈칸", async () => {
+    for (const b of ["0", ""]) {
+      const r = await run(k5("100,000,000", b, LAND));
+      expect({ b, ...r }).toEqual({ b, det: SUM_DET, adopted: "A", acqA: SUM_ACQ_A });
     }
+  });
+  // 2026-11-04 Q-1 a(합계)는 주택·건물·상가에 그대로다. 토지는 조용히 합치지 않고 ⑧이 막는다(계획서 carryover-land-fields-g1-g2 Q-4 a).
+  it("0·1억 — ⑧이 토지 칸으로 옮기라고 막는다", () => {
+    const f = bgForm(k5("0", "100,000,000", LAND));
+    expect([0, 1, 2, 3, 4].flatMap((s) => collectStepIssues(s, f)).map((i) => i.message).join(" ")).toContain("토지 칸에 옮기고");
   });
 });
 

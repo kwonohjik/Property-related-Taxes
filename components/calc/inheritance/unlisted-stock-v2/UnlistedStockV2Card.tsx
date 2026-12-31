@@ -15,6 +15,7 @@ import { useId } from "react";
 import { CorporateInfoSection } from "./CorporateInfoSection";
 import { Button } from "@/components/ui/button";
 import { UnlistedStockHistoryModal } from "./UnlistedStockHistoryModal";
+import { ContinuousLossNotice } from "./ContinuousLossNotice";
 import { FiscalYearAdjustmentTable } from "./FiscalYearAdjustmentTable";
 import { MergerNetIncomeBlock, MERGER_INITIAL_STATE } from "./MergerNetIncomeBlock";
 import type { MergerBlockState } from "./MergerNetIncomeBlock";
@@ -337,6 +338,7 @@ export function UnlistedStockV2Card({
         totalShares={input.totalShares}
         ownedShares={input.ownedShares}
         isRealEstateHeavy={input.isRealEstateHeavy}
+        netAssetOnlyReasons={input.netAssetOnlyReasons}
         netAssetOnlyReason={input.netAssetOnlyReason}
         isMaxShareholder={input.isMaxShareholder}
         companySize={input.companySize}
@@ -359,6 +361,11 @@ export function UnlistedStockV2Card({
         fiscalYears={input.fiscalYears}
         onChange={updateFiscalYears}
         sectionNum={3}
+      />
+      <ContinuousLossNotice
+        fiscalYears={input.fiscalYears}
+        checked={input.isContinuousLossLastThreeYears}
+        onChange={(next) => wrappedOnChange({ ...input, isContinuousLossLastThreeYears: next })}
       />
 
       {/* 3-1. 합병 후 3년 미경과 순손익 합산 (상증통 63-56…12 제2호) */}

@@ -1,0 +1,47 @@
+import { describe, it, vi, beforeEach } from "vitest";
+import { makeMockRates } from "../tax-engine/_helpers/mock-rates";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>();
+  return { ...actual, preloadTaxRates: vi.fn() };
+});
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { preloadTaxRates } from "@/lib/db/tax-rates";
+import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
+import { createDefaultTransferFormData, type TransferFormData } from "@/lib/stores/calc-wizard-store";
+import { houseRow, allIssues } from "./_helpers/redev-one-house-route";
+import { runSingle } from "./_helpers/single-multi-route-parity";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockResolvedValue(makeMockRates()); });
+const row = (id: string, o: object = {}) => houseRow(id, "2008-01-01", { region: "capital", regionCode: "1165010100", officialPrice: "800000000", ...o } as never);
+const giftA = (o: object = {}) => ({ acquisitionCause: "gift", fixedAcquisitionPrice: "300000000", acquisitionDate: "2010-06-01", landAcquisitionDate: "2010-06-01", donorAcquisitionDate: "1995-01-01", giftDonorRelation: "spouse", giftSameHousehold: "yes", giftHouseholdHoldingStartDate: "1996-01-01", ...o });
+const BG = { transferType: "burdened_gift", bgValuationMode: "sangjeungbeop_market", bgDonorRelation: "lineal_descendant", bgMarketValueAtTransfer: "1000000000", bgMortgageDebtAmount: "500000000", bgAcquisitionMethod: "actual", bgActualAcquisitionTotal: "300000000", standardPriceAtTransfer: "800000000", actualSalePrice: "" };
+const A = (o: object) => ({ ...makeDefaultAsset(1), assetKind: "housing", acquisitionCause: "purchase", acquisitionDate: "2010-06-01", landAcquisitionDate: "2010-06-01", fixedAcquisitionPrice: "300000000", actualSalePrice: "900000000", addressJibun: "서울특별시 강남구 역삼동 1-1", regionCode: "1168010100", standardPriceAtTransfer: "600000000", residenceInputMode: "direct", residencePeriods: [], residencePeriodMonthsAsset: "0", directExpenses: "0", ...o });
+function form(assets: object[], o: Record<string, unknown> = {}): TransferFormData {
+  return { ...createDefaultTransferFormData(), assets, transferDate: "2026-06-01", filingDate: "2026-08-31", contractTotalPrice: "900000000", isOneHousehold: true, isRegulatedArea: true, isRegulatedAreaTouched: true,
+    wasRegulatedAtAcquisition: false, wasRegulatedAtAcquisitionTouched: true, houses: [row("a")], presaleRights: [], householdNoPresaleRightsConfirmed: true, householdHousingCount: "2", ...o } as unknown as TransferFormData;
+}
+const two = (p: object, c: object) => form([A({ assetId: "p", actualSalePrice: "900000000", ...p }), A({ assetId: "c", isPrimaryForHouseholdFlags: false, addressJibun: "서울특별시 강남구 역삼동 2-2", ...c })], { bundledSaleMode: "actual", contractTotalPrice: "1800000000", householdHousingCount: "3" });
+describe("N3 bg/bundled", () => {
+  it("m", async () => {
+    const cases: [string, TransferFormData][] = [
+      ["BG purchase 2010", form([A({ ...BG })], { contractTotalPrice: "" })],
+      ["BG gift same 2010", form([A({ ...giftA(), ...BG })], { contractTotalPrice: "" })],
+      ["BG gift separate 2010", form([A({ ...giftA({ giftSameHousehold: "no", giftDonorHouseholdAtGift: "separate" }), ...BG })], { contractTotalPrice: "" })],
+      ["BG purchase 2013", form([A({ ...BG, acquisitionDate: "2013-06-01", landAcquisitionDate: "2013-06-01" })], { contractTotalPrice: "" })],
+      ["BUND p gift same, c purchase2010", two(giftA(), {})],
+      ["BUND p purchase2010, c gift same", two({}, giftA())],
+      ["BUND p purchase2010, c gift no unanswered", two({}, giftA({ giftSameHousehold: "no" }))],
+      ["BUND both purchase 2010", two({}, {})],
+      ["BUND p purchase2010, c purchase2013", two({}, { acquisitionDate: "2013-06-01", landAcquisitionDate: "2013-06-01" })],
+    ];
+    for (const [n, f] of cases) {
+      const iss = allIssues(f).map((i) => i.message.slice(0, 90));
+      const o = await runSingle(f); const r = o.r as any; const all = JSON.stringify(o.json); const ev = r?.multiHouseSurchargeEvaluation;
+      const props = (o.json as any)?.data?.aggregated?.properties ?? (o.json as any)?.data?.properties;
+      console.log(JSON.stringify({ n, status: o.status, err: o.status !== 200 ? all.slice(0, 250) : undefined, tax: r?.totalTax ?? (o.json as any)?.data?.aggregated?.totalTax, app: ev?.surchargeApplicable, stat: ev?.rateSurchargeStatutoryExcluded, bar: ev?.crisisOriginBar?.kind ?? r?.crisisOriginBar?.kind, gift: r?.burdenedGiftInfo ? 1 : undefined, props: props?.map((p: any) => ({ st: p.surchargeType, rate: p.appliedRate, sr: p.surchargeRate, bar: p.crisisOriginBar?.kind, t: p.calculatedTax })), n104: (all.match(/함께 양도[^"]{0,160}/g) ?? []).slice(0, 2), same: /같은 세대원/.test(all), top: Object.keys((o.json as any)?.data ?? {}).slice(0, 8), iss }));
+    }
+  }, 55_000);
+});

@@ -114,7 +114,7 @@ test.describe("판정 결과 — §155② 상속주택 불성립 사유", () => 
 
     const card = page.getByTestId("one-house-unmet-155-2-inherited-house");
     await expect(card).toBeVisible();
-    await expect(page.getByText("선언했으나 적용되지 않은 특례")).toBeVisible();
+    await expect(page.getByText("적용되지 않은 특례", { exact: true })).toBeVisible();
     await expect(card).toContainText("상속주택 주택 수 제외 — 요건 미충족");
     await expect(card).toContainText("순위");
   });

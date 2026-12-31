@@ -131,10 +131,9 @@ describe("사례 48-A — 승계조합원 준공 후 양도 (PDF 예제 정합)"
     expect(result.redevelopmentDetail?.settlement.gain).toBe(0);
   });
 
-  it("successorMemberDetail.rateLabel = '1년 미만 70% (§104①3호 주택 본문)'", () => {
-    expect(result.redevelopmentDetail?.successorMemberDetail?.rateLabel).toBe(
-      "1년 미만 70% (§104①3호 주택 본문)",
-    );
+  // SR1225-39 — 종전 `rateLabel`(보유 개월만 본 라벨) 단언을 결과의 세율 · 호로 바꿨다
+  it("적용 세율 = 70% · §104①3호 (결과의 appliedRate · rateClause)", () => {
+    expect([result.appliedRate, result.rateClause]).toEqual([0.7, "104-1-3"]);
   });
 });
 

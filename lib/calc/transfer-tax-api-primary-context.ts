@@ -105,7 +105,7 @@ export function buildPrimaryContext(
   // ✅ A10(2026-09-03) — **필지 나열 순서 의존을 제거했다.** 종전 `parcels[0]`은 같은 필지
   //    집합이라도 카드 순서를 바꾸면 세율 기산일이 달라졌다(실측 84,722,000원 편차).
   //    이제 순서 무관하게 **가장 이른 실효 취득일**을 쓴다 — 근거·한계는 헬퍼 JSDoc 참조.
-  //    ⚠️ 필지별 세율군 분할은 여전히 **미구현**이다(「한 자산 내 여러 필지」 명문 부재).
+  //    필지마다 다른 세율은 엔진이 필지 취득일로 정한다(`transfer-tax-parcel-rate-parts.ts`).
   const firstParcelAcqDate = parcelModeActive
     ? representativeParcelAcquisitionDate(primary.parcels)
     : primary.acquisitionDate;
@@ -154,7 +154,7 @@ export function buildPrimaryContext(
   // ⚠️ `primaryRatio`(:253)보다 **앞**이라 여기서 직접 구한다 — 빌더가 `0<r<1`을 자체 가드하므로
   //    단독 소유(1.0)에서는 완전 무변경이다. 필드별 스케일 규율은 빌더 주석 참조(§166④1호 vs ①1호).
   const redevPayload = isRedevelopment
-    ? buildRedevelopmentPayload(primary, getOwnershipRatio(primary), fractionalBundleMerge)
+    ? buildRedevelopmentPayload(primary, getOwnershipRatio(primary), fractionalBundleMerge, form.transferDate)
     : undefined;
 
   // ⑬ 부담부증여 (소령 §159) — Phase 2 (2026-05-12): transferType 분기 + 모든 propertyType 지원

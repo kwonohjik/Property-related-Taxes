@@ -162,7 +162,7 @@ export function EstateBodyFinancial({ item, onUpdate, valuationDate, ...rest }: 
         {mode === "balance" && (
           <>
             <p className="text-xs text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/20 rounded px-3 py-2">
-              상증법 §63④ — 평가기준일 현재 잔액. 미수이자·원천징수세액 정밀반영은 §63④ 정밀평가 모드. §22 금융재산공제 적용 대상.
+              상증법 §63④ — 평가기준일 현재 잔액. 미수이자·원천징수세액 정밀반영은 §63④ 정밀평가 모드. §22 금융재산공제 적용 대상 — 노란우산공제금·국외 금융회사 예금·신고기한까지 신고하지 않은 타인 명의 재산(2016년 이후 상속)은 대상이 아니니 카드 위 「금융재산 공제」를 끄세요.
             </p>
             <FieldCard
               label="잔액 또는 시가"

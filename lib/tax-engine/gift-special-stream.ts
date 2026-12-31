@@ -26,6 +26,7 @@ import type {
 import type { PriorGift } from "./types/inheritance-prior-gift.types";
 import type { SpecialTreatmentDonorArg } from "./gift-special-donor-gate";
 import type { SpecialTreatmentDonorFacts } from "./gift-special-donor-gate";
+import { GIFT, TAX_CREDIT } from "./legal-codes";
 import { calcStartupStream } from "./gift-special-stream-by-type";
 import { calcFamilyBusinessStream } from "./gift-special-stream-by-type";
 import type { SpecialStreamResult } from "./gift-special-stream-by-type";
@@ -179,6 +180,32 @@ export const SPECIAL_TREATMENT_CATEGORY_BLOCK_REASON: Record<
   family_business:
     "가업승계 과세특례는 가업의 주식·출자지분만 대상입니다 (조특법 §30의6①)",
 };
+
+/**
+ * 특정법인과의 거래를 통한 이익(상증법 §45의5①) — 수증자가 창업에 쓸 자금을 받은 것이 아니라 계산된 금액을 증여받은 것으로 보는 이익이다.
+ * 창업자금의 뜻(조특령 §27의5②)에 맞지 않아 특례 귀속을 막는다(사용자 결정 2026-12-26). 명시해 제외한 규정·해석례는 찾지 못했다.
+ */
+const SPECIFIC_CORP_BLOCK_REASON = `특정법인과의 거래를 통한 이익(${GIFT.SPECIFIC_CORP})은 창업에 직접 쓰는 자금이 아니어서 창업자금 과세특례 대상으로 보지 않습니다 (${TAX_CREDIT.STARTUP_FUND_USE})`;
+
+/** 이 재산을 특례에 귀속할 수 없는 까닭 — 없으면 null (validateStep ⑧·Zod ⑩·UI ⑤ 공용) */
+export function specialTreatmentBlockReason(
+  item: { category: AssetCategory; deemedGiftTaxCap?: unknown },
+  specialTreatment: "startup" | "family_business",
+): string | null {
+  if (!isSpecialTreatmentEligibleCategory(item.category, specialTreatment)) return SPECIAL_TREATMENT_CATEGORY_BLOCK_REASON[specialTreatment];
+  if (item.deemedGiftTaxCap === undefined) return null;
+  return specialTreatment === "startup" ? SPECIFIC_CORP_BLOCK_REASON : SPECIAL_TREATMENT_CATEGORY_BLOCK_REASON.family_business;
+}
+
+/** 특례에 귀속한 재산 중 귀속할 수 없는 것이 있으면 안내 문구 — 엔진과 같이 합산배제증여재산을 뺀 뒤 1건이면 자동 귀속으로 본다 (⑧·⑩ 공용) */
+export function ineligibleSpecialItemsMessage(
+  items: readonly EstateItem[],
+  specialTreatment: "startup" | "family_business",
+): string | null {
+  const special = partitionGiftItems(items.filter((i) => !i.isAggregationExcludedGift)).specialItems;
+  const reasons = special.flatMap((i) => specialTreatmentBlockReason(i, specialTreatment) ?? []);
+  return reasons.length === 0 ? null : `특례 귀속 불가 재산 ${reasons.length}개 — ${[...new Set(reasons)].join(" / ")}`;
+}
 
 /**
  * 특례 스트림 계산 통합 진입점.

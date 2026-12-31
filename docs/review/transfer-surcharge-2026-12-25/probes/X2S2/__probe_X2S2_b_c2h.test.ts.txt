@@ -1,0 +1,59 @@
+import { it } from "vitest";
+import { mk, run, issues, sum, line, logger, HOUSE, MIX, other, type J } from "./__probe_X2S2_lib";
+const log = logger("b_c2h.obs");
+// 건물 전체 상가로 취득(2014-03-15) → 주거 200·상가 100으로 일부 주택화. 주택분 12억 이하가 되게 전체 11억.
+const C2H = (d: string, o: J = {}): J => MIX({ useEstimatedAcquisition: true, fixedAcquisitionPrice: "", hasPartialUsageChange: true, partialChangeDirection: "commercial_to_house", partialChangeDate: d, mixedAcqHousingPrice: "", actualSalePrice: "1100000000", regionCode: "2638010100", addressJibun: "부산광역시 사하구 괴정동 1", ...o });
+const CONV = (d: string, o: J = {}): J => HOUSE({ hasNonHousingConversion: true, residentialUseStartDate: d, actualSalePrice: "1100000000", regionCode: "2638010100", addressJibun: "부산광역시 사하구 괴정동 1", ...o });
+it("c2h", async () => {
+  const go = async (nm: string, asset: J, n: number, form: J = {}, houses?: J[], td = "2026-06-10") => {
+    const f = mk({ asset, n, houses, form, td }); const x = await run(f); const s = sum(x);
+    log(`## ${nm} n${houses?.length ?? n} ${td}\n   ⑧=${JSON.stringify(issues(f))}\n   보낸 용도변경: partial=${JSON.stringify(x.body?.mixedUse?.partialUsageChange)} conv=${JSON.stringify(x.body?.nonHousingToHousingConversion)}\n   ${line(s, 420)}\n   exBasis=${x.r?.housingPart?.exemptBasis ?? x.r?.exemptReason ?? "-"} 표=${x.r?.housingPart?.longTermDeductionTable ?? "-"} 율=${x.r?.housingPart?.longTermDeductionRate ?? x.r?.longTermHoldingRate}`);
+  };
+  const NR = { isRegulatedArea: false };
+  // 1주택
+  await go("겸용 상가→주택 2026-01-10(5개월)", C2H("2026-01-10"), 0, NR);
+  await go("겸용 상가→주택 2023-01-10(3년5월)", C2H("2023-01-10"), 0, NR);
+  await go("겸용 상가→주택 날짜 빈칸", C2H(""), 0, NR);
+  await go("일반 주택(전체 전환) 2026-01-10", CONV("2026-01-10"), 0, NR);
+  await go("일반 주택(전체 전환) 2023-01-10", CONV("2023-01-10"), 0, NR);
+  await go("일반 주택(전환 없음)", HOUSE({ actualSalePrice: "1100000000", regionCode: "2638010100" }), 0, NR);
+  // C-14: 두 토글 동시
+  await go("겸용 + 전체 전환 토글(C-14)", C2H("2026-01-10", { hasNonHousingConversion: true, residentialUseStartDate: "2026-01-10" }), 0, NR);
+  // 고가 + 거주 — 표2 보유기간(§95⑤)
+  const HI = { actualSalePrice: "3000000000", residencePeriodMonthsAsset: "30" };
+  await go("고가 겸용 2023-01-10 거주30", C2H("2023-01-10", HI), 0, NR);
+  await go("고가 겸용 전환 없음(환산) 거주30", MIX({ useEstimatedAcquisition: true, fixedAcquisitionPrice: "", regionCode: "2638010100", ...HI }), 0, NR);
+  await go("고가 일반 2023-01-10 거주30", CONV("2023-01-10", HI), 0, NR);
+  await go("고가 일반 전환 없음 거주30", HOUSE({ regionCode: "2638010100", ...HI }), 0, NR);
+  // 일시적 2주택(조정대상지역 강남) — 중과 배제 15호까지 이어지는지
+  const GN = { regionCode: "1168010600", addressJibun: "서울특별시 강남구 역삼동 1-1" };
+  const nw = [other("n1", { acquisitionDate: "2025-02-01" })];
+  await go("겸용 2026-01-10 + 신규주택 2025-02 강남", C2H("2026-01-10", GN), 1, {}, nw);
+  await go("일반 2026-01-10 + 신규주택 2025-02 강남", CONV("2026-01-10", GN), 1, {}, nw);
+}, 60000);
+import { LAND } from "./__probe_X2S2_lib";
+it("c2h 2", async () => {
+  const log2 = logger("b2_c2h.obs");
+  const go = async (nm: string, assets: J[], houses: J[], form: J = {}, td = "2026-06-10") => {
+    const f = mk({ assets, houses, form, td }); const x = await run(f); const s = sum(x);
+    log2(`## ${nm} n${houses.length} ${td} ⑧=${JSON.stringify(issues(f))}\n   ${line(s, 260)}\n   exBasis=${x.r?.housingPart?.exemptBasis ?? x.r?.exemptReason ?? "-"} 표=${x.r?.housingPart?.longTermDeductionTable ?? "-"} 율=${x.r?.housingPart?.longTermDeductionRate ?? x.r?.longTermHoldingRate} hGain=${x.r?.housingPart?.transferGain} cGain=${x.r?.commercialPart?.transferGain} hInc=${x.r?.housingPart?.incomeAmount} total=${x.r?.total?.totalPayable}`);
+  };
+  const NR = { isRegulatedArea: false };
+  const BS = { regionCode: "2638010100", addressJibun: "부산광역시 사하구 괴정동 1" }, GN = { regionCode: "1168010600", addressJibun: "서울특별시 강남구 역삼동 1-1" };
+  const nw = [other("n1", { acquisitionDate: "2025-02-01" })], old = [other("n1", { acquisitionDate: "2012-02-01" })];
+  // 기대값 대용 — 같은 겸용이 비과세를 받지 못할 때(1세대 아님 / 일시적 2주택 아님)
+  await go("[부산 1주택] c2h 2026-01-10", [C2H("2026-01-10", BS)], [], NR);
+  await go("[부산 1주택·비과세 없음 대조] 1세대 아님", [C2H("2026-01-10", BS)], [], { ...NR, isOneHousehold: false });
+  await go("[강남 일시적2] c2h 2026-01-10", [C2H("2026-01-10", GN)], nw);
+  await go("[강남 2주택·일시적2 아님 대조]", [C2H("2026-01-10", GN)], old);
+  await go("[강남 일시적2] c2h 2026-01-10 유예안 5-9", [C2H("2026-01-10", GN)], nw, {}, "2026-05-09");
+  await go("[강남 일시적2] c2h 2027-06", [C2H("2026-12-10", GN)], [other("n1", { acquisitionDate: "2025-02-01" })], {}, "2027-06-10");
+  // 취득 때 주택 100·상가 200 → 주택 200·상가 100 (부동산거래관리과-1405 꼴)
+  await go("[부산 1주택] 취득시 주택100·상가200", [C2H("2026-01-10", { ...BS, partialChangeAcqResidentialArea: "100", partialChangeAcqCommercialArea: "200" })], [], NR);
+  // 함께 양도 · 지분
+  await go("[부산 1주택] c2h + 토지 함께", [C2H("2026-01-10", BS), LAND()], [], NR);
+  await go("[강남 일시적2] c2h + 토지 함께", [C2H("2026-01-10", GN), LAND()], nw);
+  // 고가 표2
+  const HI = { actualSalePrice: "3000000000", residencePeriodMonthsAsset: "30" };
+  await go("[부산 고가] c2h 2023-01-10 거주30", [C2H("2023-01-10", { ...BS, ...HI })], [], NR);
+}, 60000);

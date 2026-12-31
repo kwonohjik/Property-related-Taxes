@@ -38,6 +38,8 @@ import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 import { effectiveSelfOwns } from "./self-owns-scope";
 import { fieldError } from "./transfer-tax-validate-field";
 import { buildingOwnerHouseholdError } from "./self-owns-scope";
+import { buildingSoldTogetherError } from "./self-owns-scope";
+import { withUnsoldBuildingSaleSplitCleared } from "./self-owns-scope";
 import { buildingOwnerMergeError } from "./self-owns-scope";
 import { appurtenantZoneRequiredError } from "./transfer-tax-validate-housing-excess";
 import { effectiveCarryoverDonorSplit } from "./transfer-land-part-cause";
@@ -149,7 +151,8 @@ export function validateSplitDirectInputs(
   opts?: { isNonPrimary?: boolean; hasCompanions?: boolean },
 ): string | null {
   // D2: ④와 같은 사본(stale 분리 입력 무시 · 건물 방식 실가 고정) · V-5: 부담부증여의 숨은 감정·매매사례 플래그 무시(④와 같은 술어)
-  const asset = withoutBgHiddenAcqFlags(normalizeBuildingCauseInputs(rawAsset));
+  // SR1225-140 — 건물을 함께 양도하지 않으면 양도가액 구분 칸이 화면에 없다(④와 같은 사본).
+  const asset = withoutBgHiddenAcqFlags(withUnsoldBuildingSaleSplitCleared(normalizeBuildingCauseInputs(rawAsset)));
   // ⚠️ 게이트는 **API 전송 조건(`isSplitPayloadActive`)과 같아야** 한다(2026-07-30).
   //    종전엔 `hasSeperateLandAcquisitionDate`만 봤는데, 비-매매 취득원인의 소유자 분리는
   //    그 플래그를 켜지 않으므로(취득일 2열 UI가 없다) validate 전체가 early-return돼
@@ -175,7 +178,7 @@ export function validateSplitDirectInputs(
   if (newConstructionLandOnly(asset))
     return fieldError("selfOwns", `${label}: 신축(자가건축)은 건물의 취득원인입니다 — 토지만 본인 소유라면 토지의 취득원인(매매·상속·증여 등)으로 계산하세요 (소득세법 시행령 §162①4호).`);
   // V-3′ 토지만 본인 주택 — 건물(주택) 소유자 세대 예·아니오 필수(⑫ `landOnlyHouseholdIssue`와 같은 술어 · Q-2 a).
-  const householdErr = buildingOwnerHouseholdError(asset, label);
+  const householdErr = buildingOwnerHouseholdError(asset, label) ?? buildingSoldTogetherError(asset, label); // SR1225-140 — 세대 질문 뒤에 같은 범위
   if (householdErr) return householdErr;
   const mergeErr = buildingOwnerMergeError(asset, label, formTransferDate);
   if (mergeErr) return mergeErr;

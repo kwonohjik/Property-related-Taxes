@@ -1,0 +1,54 @@
+import { NextRequest } from "next/server";
+import { INITIAL_FORM } from "@/components/calc/gift-tax-form-shared";
+import { buildGiftTaxInput } from "@/lib/calc/gift-api";
+import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
+import { normalizeInheritancePriorGifts } from "@/lib/calc/prior-gift-auto-tax";
+import { calcInheritanceTax } from "@/lib/tax-engine/inheritance-tax";
+
+export const UK = 100_000_000;
+export const C1: any = { id: "k1", name: "김일", relation: "child", residentNumber: "7505051234567", birthDate: "1975-05-05" };
+export const C2: any = { id: "k2", name: "김이", relation: "child", residentNumber: "7807072234567", birthDate: "1978-07-07" };
+export const item = (v: number, extra: object = {}): any => ({ id: "i" + v, category: "cash", name: "현금", marketValue: v, ...extra });
+export function giftRecord(id: string, formPatch: any, calc: (i: any) => any) {
+  const form: any = { ...INITIAL_FORM, ...formPatch };
+  const result = calc(buildGiftTaxInput(form));
+  return { result, record: { id, taxType: "gift", clientId: null, title: id, createdAt: "2026-02-01T00:00:00Z", inputData: JSON.parse(JSON.stringify(form)), resultData: JSON.parse(JSON.stringify(result)) } as any };
+}
+export function inhBody(rows: any[], o: { death?: string; estate?: number; heirs?: any[]; filed?: boolean } = {}): any {
+  const priors = normalizeInheritancePriorGifts(rows);
+  const heirs = o.heirs ?? [C1];
+  const deathDate = o.death ?? "2026-03-01";
+  return {
+    decedentType: "resident", deathDate, estateItems: [item(o.estate ?? 30 * UK)], heirs,
+    preGiftsWithin10Years: priors, funeralExpense: 0, funeralIncludesBongan: false, debts: 0,
+    deductionInput: { heirs, deathDate }, creditInput: { priorGifts: priors, isFiledOnTime: o.filed ?? true },
+  };
+}
+export function engine(rows: any[], o: any = {}) {
+  const body = inhBody(rows, o);
+  const v8 = validateInheritanceTaxInput(body);
+  const r: any = calcInheritanceTax(body);
+  const payers = Object.values(r.heirAllocationResult?.perHeir ?? {}) as any[];
+  return { v8, 과세가액: r.taxableEstateValue, 과세표준: r.taxBase, 산출: r.computedTax, 증여공제: r.creditDetail.giftTaxCredit, 신고공제: r.creditDetail.filingCredit, 결정: r.finalTax, 합배부: payers.filter((p) => p.isTaxPayer).reduce((s, p) => s + p.finalTax, 0), warnings: r.warnings };
+}
+export async function route(POST: any, body: unknown) {
+  const res = await POST(new NextRequest("http://localhost/api/calc/inheritance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
+  const json = await res.json();
+  return { status: res.status, final: json.result?.finalTax, err: res.status === 200 ? undefined : JSON.stringify(json).slice(0, 400) };
+}
+/** 독립 기대값 — 현행 상속·증여세율(2000.1.1.~) */
+export function rate(base: number): number {
+  if (base <= 1 * UK) return Math.floor(base * 0.1);
+  if (base <= 5 * UK) return Math.floor(base * 0.2) - 10_000_000;
+  if (base <= 10 * UK) return Math.floor(base * 0.3) - 60_000_000;
+  if (base <= 30 * UK) return Math.floor(base * 0.4) - 160_000_000;
+  return Math.floor(base * 0.5) - 460_000_000;
+}
+/** 자녀 1명·배우자 없음·현금만 — 일괄공제 5억 + 금융재산공제 Min(20%, 2억) */
+export function expectFinal(estate: number, addGift: number, giftCredit: number, filingRate = 0.03): { base: number; computed: number; final: number } {
+  const fin = Math.min(Math.floor(estate * 0.2), 2 * UK);
+  const base = estate + addGift - 5 * UK - fin;
+  const computed = rate(base);
+  const after = computed - giftCredit;
+  return { base, computed, final: after - Math.round(after * filingRate) };
+}

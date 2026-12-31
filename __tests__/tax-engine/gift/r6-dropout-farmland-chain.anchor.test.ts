@@ -54,11 +54,11 @@ const farmland2013 = (taxablePortion: number) =>
   });
 
 describe("R-6 ⑭ 뺄셈의 전제", () => {
-  it("보통 R-6(2013 현금 탈락 · 2016 회차가 합산) — 뺄셈 그대로: ⑭ = 2천만 − 700만 = 1,300만 · 결정세액 2,700만 (무회귀)", () => {
+  it("보통 R-6(2013 현금 탈락 · 2016 회차가 합산) — 뺄셈 그대로: ⑭ = 2천만 − 700만 = 1,300만 · 한도 1,280만 · 결정세액 2,720만", () => {
     const priors = [row("2013-03-01", 70_000_000, 7_000_000), row("2016-03-01", 150_000_000, 20_000_000)];
     const r = calcGiftTax(input(priors));
     expect(r.priorGiftCreditDetail?.priorComputedTax).toBe(13_000_000);
-    expect(r.finalTax).toBe(27_000_000);
+    expect(r.finalTax).toBe(27_200_000); // 한도 4천만 × (1억 − 2016 회차에 늘어난 공제 2천만)/2.5억
     expect(aggregatePriorGiftsForGift(priors, GIFT_DATE, "father").dropoutNeedsDirectInput).toBeUndefined();
     expect(giftDropoutPriorDeductionIssue(GIFT_DATE, "father", priors)).toBeUndefined();
   });

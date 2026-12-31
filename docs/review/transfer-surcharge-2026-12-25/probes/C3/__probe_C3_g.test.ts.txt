@@ -1,0 +1,30 @@
+import { it, vi, beforeEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/db/tax-rates")>()), preloadTaxRates: vi.fn() }));
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { MIX, HOUSE, LAND, mk, issues, run, mixBrief, aggBrief, brief, logger, other, type J } from "./__probe_C3_lib";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+void HOUSE; void brief; void other;
+const warn = (r: J) => JSON.stringify([...(r.data?.aggregated?.warnings ?? []), ...(r.r?.warnings ?? []), ...(r.r?.breakdown?.warnings ?? [])].map((w: string) => String(w).slice(0, 230)));
+const log = logger("c3_g");
+it("H6 미등기 겸용 + 중과", async () => {
+  for (const o of [{ isUnregistered: true }, { isUnregisteredTransfer: true }, { unregistered: true }]) {
+    const s = mk({ asset: MIX(o) }); const r = await run(s); log(`[unreg ${JSON.stringify(o)}] ${JSON.stringify(issues(s))} ${mixBrief(r)} basis=${r.r?.total?.rateBasis} W ${warn(r)}`);
+  }
+}, 50000);
+it("H7 wholeExceeds 고지 — 1억·3억", async () => {
+  const jj = { addressJibun: "전북특별자치도 전주시 완산구 효자동1가 1", regionCode: "5211113600" };
+  // 9호 주택분 9천만, 전체 1.2억(주거>상가) 2주택/3주택/권리
+  const p9 = { mixedTransferHousingPrice: "90000000", mixedTransferCommercialBuildingPrice: "14000000", mixedTransferLandPricePerSqm: "100000" };
+  for (const n of [1, 2]) { const s = mk({ asset: MIX(p9), n, form: { sellingHouseExclusion: { redevelopmentZoneAnswer: "no" } } }); const r = await run(s); log(`[9ho whole 1.2 n=${n}] ${JSON.stringify(issues(s))} ${mixBrief(r)} W ${warn(r)}`); }
+  const p1 = { ...jj, mixedTransferHousingPrice: "280000000", mixedTransferCommercialBuildingPrice: "44000000", mixedTransferLandPricePerSqm: "100000" };
+  const s1 = mk({ asset: MIX(p1), form: { transferDate: "2022-03-01" } }); const r1 = await run(s1); log(`[1ho whole 3.4 housing 2.8] ${JSON.stringify(issues(s1))} ${mixBrief(r1)} W ${warn(r1)}`);
+}, 50000);
+it("H9 일반 주택 배율초과 × 중과 (2027 완화 포함)", async () => {
+  for (const td of ["2026-05-01", "2026-06-10", "2027-06-10", "2028-06-10"]) for (const n of [1, 2]) for (const relief of ["yes", "no"]) {
+    if (td < "2026-05-10" && relief === "no") continue;
+    const h = HOUSE(1, { acquisitionArea: "900", transferArea: "900", hasSeperateLandAcquisitionDate: true, landAcquisitionDate: "2008-01-04", acquisitionDate: "2014-01-04", landSplitMode: "actual", landTransferPrice: "600000000", buildingTransferPrice: "400000000", landAcquisitionPrice: "300000000", buildingAcquisitionPrice: "200000000", landDirectExpenses: "0", buildingDirectExpenses: "0", standardPriceAtTransfer: "900000000", standardPricePerSqmAtTransfer: "600000", buildingStandardPriceAtTransfer: "300000000", buildingFootprintArea: "100", housingFootprintArea: "100", houseFootprintArea: "100", zoneType: "general_residential", landZoneType: "general_residential", surchargeReliefHouse: relief });
+    const s = mk({ asset: h, n, form: { transferDate: td, filedFrom2027: "yes" } }); const r = await run(s);
+    log(`[house ${td} n=${n} ${relief}] ${JSON.stringify(issues(s))} ${brief(r)} split=${JSON.stringify(r.r?.splitPartTax ?? r.r?.splitPartRates ?? null)?.slice(0, 700)} exc=${JSON.stringify(r.r?.housingExcess ?? r.r?.splitDetail?.nonBusinessLand ?? null)?.slice(0, 200)} W ${warn(r).slice(0, 700)}`);
+  }
+}, 50000);

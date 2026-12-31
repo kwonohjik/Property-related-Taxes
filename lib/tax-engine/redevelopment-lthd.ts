@@ -243,6 +243,8 @@ export interface RedevelopmentLthdInput {
    * 청산금납부분 LTHD 표2 진입 가드 — 사전법령해석재산 2020-386.
    */
   newHouseResidenceMonths?: number;
+  /** 배우자 이월과세를 적용한 원조합원 완공APT — 종전주택의 증여 전 거주(사전-2022-법규재산-0523). 기존건물분 거주에만 더한다(청산금분은 신축 거주만 센다). */
+  carriedResidenceMonths?: number;
 }
 
 /** 분기별 LTHD 산정 결과 (3분기 각각) */
@@ -324,7 +326,7 @@ export function computeRedevelopmentLthd(
     priorHouseResidenceMonths: input.priorHouseResidenceMonths,
     newHouseResidenceMonths: input.newHouseResidenceMonths,
     residencePeriodMonths: input.residencePeriodMonths,
-  });
+  }) + (input.carriedResidenceMonths ?? 0);
   const payResidenceMonths = hasSplitResidence ? newMonths : 0;
 
   // ─ subject="right" (입주권 양도) 분기 ─
@@ -677,6 +679,8 @@ export function redevUsesTable2(input: {
   };
   isOneHouseSingle: boolean;
   residencePeriodMonths?: number;
+  /** `RedevelopmentLthdInput.carriedResidenceMonths`와 같은 값 */
+  carriedResidenceMonths?: number;
   isSuccessorRightToMoveIn?: boolean;
   transferDate?: Date;
 }): boolean {
@@ -720,7 +724,7 @@ export function redevUsesTable2(input: {
   // #12 — 토지 출자 원조합원은 신축 거주만(위 `computeRedevelopmentLthd`와 같은 규칙).
   return usesTable2(
     input.isOneHouseSingle,
-    Math.floor(resolveAptResidenceMonths({ ...months, isSuccessorMember: isLandContributedNewBuild(r) }) / 12),
+    Math.floor((resolveAptResidenceMonths({ ...months, isSuccessorMember: isLandContributedNewBuild(r) }) + (input.carriedResidenceMonths ?? 0)) / 12),
     input.transferDate,
   );
 }

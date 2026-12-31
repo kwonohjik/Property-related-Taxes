@@ -86,7 +86,7 @@ export function fourPartFinancials(
   const commercialExempt = cp.deemedHouseBy154_3Main === true;
   // 「지방세법」 §106②2호 1구 경로 — 상가 토지분 몫이 비사업용 파트로 옮겨 갔다(비과세 아님 · `nblCarvedLandGain`). 소득금액·장특은 옮기고 남은 값이라 열 값을 따로 읽는다.
   const unitCarve = cp.nblCarvedLandGain !== undefined;
-  // 주택으로 본 상가 부분의 과세 토지분(#2141 — 장특 0) — 그 밖에는 0.
+  // 주택으로 본 상가 부분의 과세 토지분(#2141 · 장특은 보유요건 미달이면 0, 거주요건 미달이면 상가 토지 공제액) — 그 밖에는 0.
   const commercialLandLaterTaxable = commercialExempt ? cp.incomeAmount + cp.longTermDeductionAmount : 0;
   setNum("taxableGain", "housingLand", housingLandTaxable);
   setNum("taxableGain", "housingBuilding", housingBuildingTaxable);
@@ -103,7 +103,7 @@ export function fourPartFinancials(
   const cpBuildRatio = 1 - cpLandRatio;
   // 비사토 장특(표1 보유분)은 주택분 토지 열에 함께 싣는다 — 합계 열(§95② 공제 합계)과 정합.
   // #2141 — 나중 토지 제외면 주택분 장특은 건물분뿐이고 토지 소득금액은 과세 토지 차익 그대로다. 주택으로 본 상가 부분은
-  //   건물분이 비과세라 상가 소득금액(장특 0)은 전부 토지 열이다. 그 밖에는 종전대로 양도차익 비율로 나눈다.
+  //   건물분이 비과세라 상가 소득금액(토지분)은 전부 토지 열이다. 그 밖에는 종전대로 양도차익 비율로 나눈다.
   const hpLtLand = hpPart
     ? hpPart.land.longTermDeduction
     : ruling
@@ -185,6 +185,9 @@ export function fourPartFinancials(
  *
  * `taxableTotal`(합계 열 과세대상 양도차익)을 넘기면 균일 비율 경로에서 건물 열이 잔액을 흡수한다 — 두 열을 각각 floor하면
  * 열 합이 합계 열보다 1원 작아졌다(과세·비과세·소득금액·감면후 4행). §155⑳ 경로(`rentalSplitTwoColFinancials`)와 같은 규약이다.
+ *
+ * `partsFromEcho`(부수토지 제외 — 나중 취득·증축으로 늘어난 부수토지)면 `nb`처럼 엔진 파트 값을 읽는다. 한쪽 파트만 비과세라
+ * 균일 비율은 비과세 건물에 과세분을 나눠 싣고, 토지 열의 양도소득금액이 음수가 되기도 했다.
  */
 export function splitTwoColFinancials(
   land: SplitPartResult,
@@ -193,6 +196,7 @@ export function splitTwoColFinancials(
   setNum: (rowKey: string, col: ColumnKey, n: number | null) => void,
   nb?: SplitNonBusinessLandPart,
   taxableTotal?: number,
+  partsFromEcho = false,
 ) {
   setNum("transferPrice", "land", land.transferPrice);
   setNum("transferPrice", "building", building.transferPrice);
@@ -204,10 +208,11 @@ export function splitTwoColFinancials(
   setNum("expenses", "building", building.directExpenses + building.appraisalDeduction);
   setNum("transferGain", "land", land.gain);
   setNum("transferGain", "building", building.gain);
-  const landTaxable = nb
-    ? (land.taxableGainAfterProration ?? land.gain) + (nb.taxableGainAfterProration ?? nb.gain)
+  const readEcho = !!nb || partsFromEcho;
+  const landTaxable = readEcho
+    ? (land.taxableGainAfterProration ?? land.gain) + (nb ? (nb.taxableGainAfterProration ?? nb.gain) : 0)
     : Math.floor(land.gain * taxableRatio);
-  const buildingTaxable = nb
+  const buildingTaxable = readEcho
     ? (building.taxableGainAfterProration ?? building.gain)
     : taxableTotal !== undefined
       ? taxableTotal - landTaxable
@@ -292,13 +297,15 @@ export function fourPartLthdSplitRows(
   const hpPart = mu.housingPart.partLthd;
   const cpPart = mu.commercialPart.deemedHouseBy154_3Main === true ? undefined : mu.commercialPart.partLthd;
   if (hpPart) {
-    // 상가분: echo가 있으면 그대로(표1이라 전부 보유분). 주택으로 본 상가 부분(OH-17)은 엔진이 echo를 지우고 장특이 0이라
-    //   아래 비율식이 0을 낸다(장특 행 `fourPartFinancials`와 같은 식).
+    // 상가분: echo가 있으면 그대로(표1이라 전부 보유분). 주택으로 본 상가 부분(OH-17)은 엔진이 echo를 지운다 — 남는 장특은
+    //   과세한 토지분(나중 취득 · 증축으로 늘어난 부수토지)의 것이라 토지 열에 싣는다(장특 행 `fourPartFinancials`와 같은 열 · 건물은 비과세).
     const cp = mu.commercialPart;
     const cpLandRatioFb = cp.transferGain > 0 ? cp.landTransferGain / cp.transferGain : 0.5;
     const cpHold = cpPart
       ? [cpPart.land.holdingDeductionAmount, cpPart.building.holdingDeductionAmount]
-      : [Math.floor(cp.longTermDeductionAmount * cpLandRatioFb), Math.floor(cp.longTermDeductionAmount * (1 - cpLandRatioFb))];
+      : cp.deemedHouseBy154_3Main === true
+        ? [cp.longTermDeductionAmount, 0]
+        : [Math.floor(cp.longTermDeductionAmount * cpLandRatioFb), Math.floor(cp.longTermDeductionAmount * (1 - cpLandRatioFb))];
     const cpRes = cpPart ? [cpPart.land.residenceDeductionAmount, cpPart.building.residenceDeductionAmount] : [0, 0];
     // 「지방세법」 §106②2호 1구 경로 — 비사업용 파트 장특을 주택분 토지 몫과 옮겨 온 상가 토지 몫으로 나눈다(장특 행 `fourPartFinancials`와 같은 안분). 그 밖에는 종전대로 전부 주택분 토지 열.
     const nbGain = mu.nonBusinessLandPart?.transferGain ?? 0;

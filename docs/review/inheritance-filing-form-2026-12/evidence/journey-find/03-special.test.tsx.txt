@@ -1,0 +1,30 @@
+import { afterEach, beforeEach, describe, it, vi } from "vitest";
+import { cleanup } from "@testing-library/react";
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), back: vi.fn() }), usePathname: () => "/", useSearchParams: () => new URLSearchParams() }));
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(false) }));
+vi.mock("@react-pdf/renderer", async (orig) => ({ ...(await orig<object>()), PDFDownloadLink: () => null }));
+import { CHILD, SPOUSE, calc, cells, installFetch, land, sent, stepError } from "./harness";
+beforeEach(() => { installFetch(); sessionStorage.clear(); });
+afterEach(cleanup);
+const base = { deathDate: "2026-03-05", decedentName: "홍길동", decedentResidentNumber: "400505-1234567", estateItems: [land(5e9)] };
+const P = (id: string, relation: string, name: string | undefined, over: Record<string, unknown> = {}) => ({ id, relation, name, birthDate: "1975-01-01", residentNumber: "750101-1111111", gender: "male", ...over });
+const show = (n: string) => {
+  const c = cells(); const v = (k: string) => c[k]?.match(/(—|[\d,]+%?)$/)?.[0] ?? c[k];
+  const r = (sent[0]?.json.result ?? {}) as { finalTax?: number; heirAllocationResult?: unknown; warnings?: string[] };
+  console.log(`## ${n} | 오류:${stepError()} | 서식:${document.querySelector("[data-testid='ff9-cover-section']") ? "있음" : "없음"} | ①${c["①"]} ②${c["②"]} ⑤${c["⑤"]} ⑱${v("⑱")} ⑲${v("⑲")} ㉑${v("㉑")} ㉓${v("㉓")} ㉔${v("㉔")} ㉟${v("㉟")} ㊱${v("㊱")} ㊶${v("㊶")} | 엔진 finalTax ${r.finalTax} 배부 ${!!r.heirAllocationResult}\n  결과화면 문구에 별지: ${/별지 제9호/.test(document.body.textContent ?? "")} 경고: ${JSON.stringify(r.warnings)?.slice(0, 400)}`);
+};
+const alloc = (id: string, amt = 5e9) => [land(amt, { heirAllocations: [{ heirId: id, amount: amt }] })];
+describe("특수 구성", () => {
+  it("S1 수유자만(제3자 전부 유증)", async () => { await calc({ ...base, heirs: [P("g", "legatee", "이웃", { legateeKinship: "none" })] as never, estateItems: alloc("g") }); show("S1"); }, 60000);
+  it("S2 세대생략 수유자만", async () => { await calc({ ...base, heirs: [P("g", "legatee", "손자", { isGenerationSkipBeneficiary: true })] as never, estateItems: alloc("g") }); show("S2"); }, 60000);
+  it("S3 기타(비상속인)만", async () => { await calc({ ...base, heirs: [P("o", "other", "사위", { isHeir: false })] as never, estateItems: alloc("o") }); show("S3"); }, 60000);
+  it("S4 기타(4촌 상속인 ON)", async () => { await calc({ ...base, heirs: [P("o", "other", "사촌", { isHeir: true })] as never }); show("S4"); }, 60000);
+  it("S5 대습상속인만(사망한 자녀의 자녀 2명)", async () => { await calc({ ...base, heirs: [P("a", "other", "손자갑", { substituteGroupId: "subst-1", substituteForRelation: "child", substituteRole: "descendant", substituteAncestorName: "이선대" }), P("b", "other", "손녀을", { substituteGroupId: "subst-1", substituteForRelation: "child", substituteRole: "descendant" })] as never }); show("S5"); }, 60000);
+  it("S6 며느리(비상속인 사전증여 수증자) + 수유자 손자", async () => { await calc({ ...base, heirs: [P("o", "other", "며느리", { isHeir: false }), P("g", "legatee", "손자", { isGenerationSkipBeneficiary: true })] as never, estateItems: alloc("g") }); show("S6"); }, 60000);
+  it("S7 영리법인만", async () => { await calc({ ...base, heirs: [{ id: "k", relation: "corporate", name: "대한㈜", businessRegistrationNumber: "123-45-67890" }] as never, estateItems: alloc("k") }); show("S7"); }, 60000);
+  it("S8 영리법인 + 수유자", async () => { await calc({ ...base, heirs: [{ id: "k", relation: "corporate", name: "대한㈜" }, P("g", "legatee", "이웃", { legateeKinship: "none" })] as never, estateItems: [land(5e9, { heirAllocations: [{ heirId: "k", amount: 1e9 }, { heirId: "g", amount: 4e9 }] })] }); show("S8"); }, 60000);
+  it("S9 이름 없는 상속인", async () => { await calc({ ...base, heirs: [{ ...CHILD, name: undefined }] as never }); show("S9"); }, 60000);
+  it("S10 비영리법인만", async () => { await calc({ ...base, heirs: [{ id: "k", relation: "corporate", name: "재단", isForProfit: false }] as never, estateItems: alloc("k") }); show("S10"); }, 60000);
+  it("S11 상속인 0명", async () => { await calc({ ...base, heirs: [] }); show("S11"); }, 60000);
+  it("S12 배우자+며느리+손자 정상 대조", async () => { await calc({ ...base, heirs: [P("o", "other", "며느리", { isHeir: false }), CHILD, SPOUSE] as never }); show("S12"); }, 60000);
+});

@@ -38,10 +38,11 @@ import {
 } from "./new-housing-reduction";
 import {
   type PublicExpropriationReductionResult,
-  type PublicExpropriationParts,
+  type ReductionAcquisitionDates,
   calculatePublicExpropriationReduction,
   NON_HEIR_BEQUEST_77_NOTE,
 } from "./public-expropriation-reduction";
+import type { ReductionPartsByType } from "./transfer-tax-parcel-reduction-parts";
 import {
   type SelfFarmingReductionResult,
   calculateSelfFarmingReduction,
@@ -52,6 +53,8 @@ import { candidatesByChoice } from "./transfer-reduction-choice";
 import { isWithin5YearsCheck } from "./transfer-reductions/new-99-3";
 import { type UnsoldHybridResult } from "./transfer-reductions/unsold-hybrid";
 import { evaluateAnyHybridTaxAmount } from "./transfer-reductions/unsold-hybrid-p3";
+import { limitHybridTaxReduction } from "./public-expropriation-reduction";
+import { excluded992LandStep } from "./transfer-reductions/excess-land-scope";
 import type { Rental97Result } from "./transfer-reductions/types";
 import type { NewHousingMatrixData } from "./schemas/rate-table.schema";
 import type { TransferReduction } from "./types/transfer.types";
@@ -178,16 +181,16 @@ export function calcReductions(
   assetContractDate?: Date,
   /** 조특법 §129② — 미등기양도자산이면 감면 전부 미적용 (D15) */
   isUnregistered?: boolean,
-  /** 5B — 토지·건물 분리 자산의 §77 파트별 판정 입력(`buildPublicExpropriationParts`) */
-  publicExpropriationParts?: PublicExpropriationParts,
+  /** §77·§77의2·§77의3 취득 시기 판정 입력 — 토지·건물 분리 자산(`buildSplitReductionParts`) · 다필지(`buildParcelReductionParts`) */
+  reductionParts?: ReductionPartsByType,
   /**
-   * §77①·§77의3 취득일 — 상속이면 피상속인 취득일(조특법 §77⑨·§77의3③, `expropriationAcquisitionDate`).
-   * 미제공이면 `acquisitionDate`. §77의2(대토보상)·자경농지 등 다른 감면은 계속 `acquisitionDate`를 쓴다.
+   * §77·§77의2·§77의3의 취득일 — 상속·이월과세 의제가 감면마다 다르다(`reductionAcquisitionDatesOf`).
+   * 미제공이면 `acquisitionDate`. 자경농지 등 다른 감면은 계속 `acquisitionDate`를 쓴다.
    */
-  expropriationAcquisitionDate?: Date,
+  expropriationDates?: Partial<ReductionAcquisitionDates>,
   /**
    * 상속인이 아닌 수유자(유증·사인증여) — §69 피상속인 경작기간을 합산하지 않는다(조특령 §66⑪·⑫ · 조심2021구1132).
-   * §77·§77의3의 피상속인 취득일 소급은 `expropriationAcquisitionDate`를 만드는 쪽이 이미 뺐다 — 여기서는 불성립 사유에 고지만 붙인다.
+   * §77·§77의3의 피상속인 취득일 소급은 `expropriationDates`를 만드는 쪽이 이미 뺐다 — 여기서는 불성립 사유에 고지만 붙인다.
    */
   nonHeirBequest?: boolean,
   /**
@@ -315,6 +318,18 @@ export function calcReductions(
       calculatedTax,
     });
     if (hybridResult) {
+      // §99의2 감면대상기존주택 — 배율 초과 토지를 뺀 감면소득으로 「소득세법」 §90① 산식을 쓴다(조특령 §99의2③·④)
+      const only992 = hybridResult.id === "unsold_99_2" ? reductionParts?.byType.unsold_99_2 : undefined;
+      let eligible992: number | undefined;
+      if (only992 && hybridResult.reductionAmount > 0 && transferIncome !== undefined && basicDeduction !== undefined && taxBase !== undefined) {
+        const limited = limitHybridTaxReduction(hybridResult.taxReductionRate, only992, { calculatedTax, transferIncome, basicDeduction, taxBase });
+        hybridResult.reductionAmount = limited.amount;
+        eligible992 = limited.eligibleIncome;
+        hybridResult.excludedLandIncome = transferIncome - limited.eligibleIncome;
+        hybridResult.reductionFormula = limited.formula;
+        hybridResult.formulaSteps.unshift(excluded992LandStep(hybridResult.excludedLandIncome));
+        if (limited.partWise) hybridResult.partWise = limited.partWise;
+      }
       hybridTaxDetail = hybridResult;
       if (
         hybridResult.isEligible &&
@@ -326,7 +341,7 @@ export function calcReductions(
         candidates.push({
           amount: hybridResult.reductionAmount,
           type: hybridResult.id,
-          reducibleIncome: transferIncome,
+          reducibleIncome: eligible992 ?? transferIncome,
           aggregateReductionRate: hybridResult.taxReductionRate,
         });
       }
@@ -367,6 +382,7 @@ export function calcReductions(
     }
   }
 
+  const partsByType = reductionParts?.byType;
   // R-5: 공익사업용 토지 수용 감면 (조특법 §77)
   for (const reduction of reductions) {
     if (reduction.type !== "public_expropriation") continue;
@@ -376,13 +392,13 @@ export function calcReductions(
       bondCompensation: reduction.bondCompensation,
       bondHoldingYears: reduction.bondHoldingYears ?? null,
       businessApprovalDate: reduction.businessApprovalDate,
-      acquisitionDate: expropriationAcquisitionDate ?? acquisitionDate, // §77① '고시일 소급 2년 이전 취득' 요건 (상속 = 피상속인 취득일, §77⑨)
+      acquisitionDate: expropriationDates?.section77 ?? acquisitionDate, // §77① '고시일 소급 2년 이전 취득' 요건 (상속 = 피상속인 · 이월과세 적용 = 증여자 취득일, §77⑨)
       transferDate,
       calculatedTax,
       transferIncome,
       basicDeduction,
       taxBase,
-      parts: publicExpropriationParts,
+      parts: partsByType?.public_expropriation,
     });
     publicExpropriationDetail = withNonHeirBequest77Note(result, nonHeirBequest);
     if (result.isEligible && result.reductionAmount > 0) {
@@ -403,7 +419,7 @@ export function calcReductions(
   for (const reduction of reductions) {
     if (reduction.type !== "gb_designated_land") continue;
     if (!transferDate || transferIncome === undefined || basicDeduction === undefined || taxBase === undefined) continue;
-    const gbAcquisitionDate = expropriationAcquisitionDate ?? acquisitionDate; // 상속 = 피상속인 취득일(§77의3③)
+    const gbAcquisitionDate = expropriationDates?.inherited ?? acquisitionDate; // 상속 = 피상속인 취득일(§77의3③)
     if (!gbAcquisitionDate) continue;
     const result = calculateGbDesignatedLandReduction({
       branch: reduction.branch,
@@ -418,6 +434,7 @@ export function calcReductions(
       transferIncome,
       basicDeduction,
       taxBase,
+      parcelSlices: partsByType?.gb_designated_land,
     });
     gbDesignatedLandDetail = withNonHeirBequest77Note(result, nonHeirBequest);
     if (result.isEligible && result.reductionAmount > 0) {
@@ -425,10 +442,8 @@ export function calcReductions(
         amount: result.reductionAmount,
         type: "gb_designated_land",
         reducibleIncome: result.reducibleIncome,
-        // 양도소득금액 전액이 단일 율의 감면대상이다(§77의3 — 1호 40% / 2호 25%).
-        reducibleIncomeBuckets: reducibleBuckets([
-          { income: transferIncome, rate: result.reductionRate },
-        ]),
+        // 양도소득금액 전액이 단일 율의 감면대상이다(§77의3 — 1호 40% / 2호 25%). 다필지는 필지마다 율이 갈릴 수 있다.
+        reducibleIncomeBuckets: reducibleBuckets(result.partWise?.parcels?.tiers?.map(({ income, rate }) => ({ income, rate })) ?? [{ income: transferIncome, rate: result.reductionRate }]),
       });
     }
   }
@@ -460,12 +475,13 @@ export function calcReductions(
       businessApprovalDate: reduction.businessApprovalDate,
       // §77의2① 「시행자에게 양도」 — 수용·협의매수만 성립(NBL2611-C11). 행 값(④) > 입력 최상위 값(직접 API)
       transferCause: reduction.transferCause ?? transferCause,
-      acquisitionDate, // §77의2① '고시일 소급 2년 이전 취득' 요건 — §77의2에는 §77⑨ 같은 상속 의제 규정이 없다
+      acquisitionDate: expropriationDates?.own ?? acquisitionDate, // §77의2① '고시일 소급 2년 이전 취득' 요건 — §77의2에는 §77⑨ 같은 상속·이월과세 의제 규정이 없다
       transferDate,
       calculatedTax,
       transferIncome,
       basicDeduction,
       taxBase,
+      parts: partsByType?.replacement_land_comp,
     });
     replacementLandDetail = result;
     if (result.isEligible && result.reductionAmount > 0) {

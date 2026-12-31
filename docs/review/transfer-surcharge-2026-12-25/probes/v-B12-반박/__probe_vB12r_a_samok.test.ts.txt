@@ -1,0 +1,20 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<object>()), checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { form, run, brief, gen, rental, ltr, mkLog, menuForm, menu, menuBrief, type J } from "./__probe_vB12r_lib";
+const log = mkLog("a.out.txt"); const TD = "2026-11-16";
+const go = async (label: string, td: string, hs: J[], top: J = {}, m = false) => { log(label + " :: " + brief(await run(form(td, hs, top)))); if (m) log("   " + menuBrief(await menu(menuForm(td, hs, top)))); };
+// 2017-09-01 단기(가목) 등록 아파트, 2026-04-10 자진말소, 보유 중
+const S: J = { saMokBaseArticle: "가", rentalCancellationDate: "2026-04-10", hasHalfDutyPeriodMet: true, isSoldWithin1YearOfCancellation: true, isApartment: true };
+const G = (id: string, o: J = {}) => rental(id, "G", "2017-09-01", { ...S, ...o });
+it("C5-03 다른 주택 사목", async () => {
+  log("== C5-03");
+  await go("0 대조 일반 2채", TD, [gen("x"), gen("y")]);
+  await go("0b 대조 일반 1채", TD, [gen("x")]);
+  await go("1 사목 2채(선언 on)", TD, [G("x"), G("y")], {}, true);
+  await go("2 사목 1채(선언 on)", TD, [G("x")], {}, true);
+  await go("3 사목 2채 1년내 선언 off", TD, [G("x", { isSoldWithin1YearOfCancellation: false }), G("y", { isSoldWithin1YearOfCancellation: false })]);
+  await go("4 가목+자진말소 2채", TD, [0, 1].map((i) => rental("h" + i, "A", "2017-09-01", { isApartment: true, rentalCancelledDate: "2026-04-10", rentalCancellationReason: "voluntary" })), {}, true);
+  await go("5 사목 말소 2022-02-02(4년 전) 선언 on", TD, [G("x", { rentalCancellationDate: "2022-02-02" }), G("y", { rentalCancellationDate: "2022-02-02" })]);
+  await go("6 사목 말소 2027-03-03(양도 뒤) 선언 on", TD, [G("x", { rentalCancellationDate: "2027-03-03" }), G("y", { rentalCancellationDate: "2027-03-03" })]);
+  await go("7 사목+reason voluntary 동시", TD, [G("x", { rentalCancelledDate: "2026-04-10", rentalCancellationReason: "voluntary" }), G("y", { rentalCancelledDate: "2026-04-10", rentalCancellationReason: "voluntary" })]);
+});

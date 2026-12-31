@@ -375,7 +375,9 @@ describe("⑤ 후보 행 술어", () => {
     expect(popDeclineRowCandidate({ acquisitionDate: "2024-01-03", regionCode: PYEONGCHANG })).toBe(false);
     expect(popDeclineRowCandidate({ acquisitionDate: "2024-03-01", regionCode: NOWON })).toBe(false);
     expect(popDeclineRowCandidate({ acquisitionDate: "2025-11-27", regionCode: GANGNEUNG })).toBe(false);
-    expect(popDeclineRowCandidate({ acquisitionDate: "2024-03-01", regionCode: NOWON, isPopulationDeclineArea: true })).toBe(true);
+    // SR1225-105 (결정 16) — 코드가 목록 밖(노원)이면 켠 토글로 후보가 되지 않는다. 코드가 없으면 지금처럼 토글대로
+    expect(popDeclineRowCandidate({ acquisitionDate: "2024-03-01", regionCode: NOWON, isPopulationDeclineArea: true })).toBe(false);
+    expect(popDeclineRowCandidate({ acquisitionDate: "2024-03-01", regionCode: "", isPopulationDeclineArea: true })).toBe(true);
   });
 });
 

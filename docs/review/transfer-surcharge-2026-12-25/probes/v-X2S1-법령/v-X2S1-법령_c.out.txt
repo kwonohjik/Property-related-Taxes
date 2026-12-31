@@ -1,0 +1,68 @@
+■ 11억(전액 비과세 구간) 권리 없음(대조) @2026-10-15
+   -/+0/세율0/산출0/장특0/비과세true/사유[1세대1주택 비과세] 수undefined 차감"-" 배제[]
+      경고(0)
+      고지[] ⑧[] 총0
+   rights null
+■ 11억(전액 비과세 구간) 원조합원 · 인가 2021-12-01 @2026-10-15
+   multi_house_2/+0.2/세율0.62/산출303510000/장특0/비과세false/사유[-] 수2 차감"-" 배제[]
+      경고(1)
+        - 「소득세법」 §89② 배제를 적용했습니다 — 기존주택 취득일부터 3년의 처분기한(2019.5.10.까지)을 넘겨 양도해 §155① 일시적 2주택에 해당하지 않습니다.
+      고지["surcharge_relief"] ⑧[] 총333861000
+   rights [{"id":"r1","type":"redevelopment_right","acquisitionDate":"2016-05-10","region":"capital","regionCriteria":"REGION","rightValue":800000000,"regionCode":"1168010600","managementDisposalApprovalDate":"2021-12-01","memberOrigin":"original_house"}]
+■ 11억(전액 비과세 구간) 원조합원 · 인가 2022-01-03 @2026-10-15
+   multi_house_2/+0.2/세율0.62/산출303510000/장특0/비과세false/사유[-] 수2 차감"-" 배제[]
+      경고(1)
+        - 「소득세법」 §89② 배제를 적용했습니다 — 기존주택 취득일부터 3년의 처분기한(2019.5.10.까지)을 넘겨 양도해 §155① 일시적 2주택에 해당하지 않습니다.
+      고지["surcharge_relief"] ⑧[] 총333861000
+   rights [{"id":"r1","type":"redevelopment_right","acquisitionDate":"2016-05-10","region":"capital","regionCriteria":"REGION","rightValue":800000000,"regionCode":"1168010600","managementDisposalApprovalDate":"2022-01-03","memberOrigin":"original_house"}]
+■ 11억(전액 비과세 구간) 승계 2021-12-31 @2026-10-15
+   multi_house_2/+0.2/세율0.62/산출303510000/장특0/비과세false/사유[-] 수2 차감"-" 배제[]
+      경고(1)
+        - 조합원입주권·분양권 취득일부터 3년이 지나 주택을 양도했고, 그 예외(소득세법 시행령 §156의2 ④ · 소득세법 시행규칙 §75 ①) 해당 여부를 선언하지 않아 「소득세법」 §89② 배제를 적용했습니다(확인 필요). 해당하면 1세대1주택 판정 메뉴의 「3년 경과 예외」에서 선언하세요.
+      고지["surcharge_relief"] ⑧[] 총333861000
+   rights [{"id":"r1","type":"redevelopment_right","acquisitionDate":"2021-12-31","region":"capital","regionCriteria":"REGION","rightValue":800000000,"regionCode":"1168010600","managementDisposalApprovalDate":"2021-12-01","memberOrigin":"successor"}]
+■ 11억(전액 비과세 구간) 승계 2024-03-04(3년 안 — §156의2③) @2026-10-15
+   -/+0/세율0/산출0/장특0/비과세true/사유[1세대1주택 비과세] 수2 차감"-" 배제[right_holding_one_house:주택과 조합원입주권 보유 1세대1주택 의제(소득세법 시행령 §156의2 ③) — 중과 배제 (소득세법 시행령 §167의11①13호)]
+      경고(0)
+      고지[] ⑧[] 총0
+   rights [{"id":"r1","type":"redevelopment_right","acquisitionDate":"2024-03-04","region":"capital","regionCriteria":"REGION","rightValue":800000000,"regionCode":"1168010600","managementDisposalApprovalDate":"2021-12-01","memberOrigin":"successor"}]
+■ 16.5억 권리 없음(대조) @2026-10-15
+   -/+0/세율0.35/산출25685000/장특180000000/비과세false/사유[1세대1주택 고가주택] 수undefined 차감"-" 배제[]
+      경고(0)
+      고지[] ⑧[] 총28253500
+   rights null
+■ 16.5억 원조합원 · 인가 2021-12-01 @2026-10-15
+   multi_house_2/+0.2/세율0.65/산출647435000/장특0/비과세false/사유[-] 수2 차감"-" 배제[]
+      경고(1)
+        - 「소득세법」 §89② 배제를 적용했습니다 — 기존주택 취득일부터 3년의 처분기한(2019.5.10.까지)을 넘겨 양도해 §155① 일시적 2주택에 해당하지 않습니다.
+      고지["surcharge_relief"] ⑧[] 총712178500
+   rights [{"id":"r1","type":"redevelopment_right","acquisitionDate":"2016-05-10","region":"capital","regionCriteria":"REGION","rightValue":800000000,"regionCode":"1168010600","managementDisposalApprovalDate":"2021-12-01","memberOrigin":"original_house"}]
+■ 16.5억 원조합원 · 인가 2022-01-03 @2026-10-15
+   multi_house_2/+0.2/세율0.65/산출647435000/장특0/비과세false/사유[-] 수2 차감"-" 배제[]
+      경고(1)
+        - 「소득세법」 §89② 배제를 적용했습니다 — 기존주택 취득일부터 3년의 처분기한(2019.5.10.까지)을 넘겨 양도해 §155① 일시적 2주택에 해당하지 않습니다.
+      고지["surcharge_relief"] ⑧[] 총712178500
+   rights [{"id":"r1","type":"redevelopment_right","acquisitionDate":"2016-05-10","region":"capital","regionCriteria":"REGION","rightValue":800000000,"regionCode":"1168010600","managementDisposalApprovalDate":"2022-01-03","memberOrigin":"original_house"}]
+■ 16.5억 승계 2021-12-31 @2026-10-15
+   multi_house_2/+0.2/세율0.65/산출647435000/장특0/비과세false/사유[-] 수2 차감"-" 배제[]
+      경고(1)
+        - 조합원입주권·분양권 취득일부터 3년이 지나 주택을 양도했고, 그 예외(소득세법 시행령 §156의2 ④ · 소득세법 시행규칙 §75 ①) 해당 여부를 선언하지 않아 「소득세법」 §89② 배제를 적용했습니다(확인 필요). 해당하면 1세대1주택 판정 메뉴의 「3년 경과 예외」에서 선언하세요.
+      고지["surcharge_relief"] ⑧[] 총712178500
+   rights [{"id":"r1","type":"redevelopment_right","acquisitionDate":"2021-12-31","region":"capital","regionCriteria":"REGION","rightValue":800000000,"regionCode":"1168010600","managementDisposalApprovalDate":"2021-12-01","memberOrigin":"successor"}]
+■ 16.5억 승계 2024-03-04(3년 안 — §156의2③) @2026-10-15
+   -/+0/세율0.35/산출25685000/장특180000000/비과세false/사유[1세대1주택 고가주택] 수2 차감"-" 배제[right_holding_one_house:주택과 조합원입주권 보유 1세대1주택 의제(소득세법 시행령 §156의2 ③) — 중과 배제 (소득세법 시행령 §167의11①13호)]
+      경고(0)
+      고지[] ⑧[] 총28253500
+   rights [{"id":"r1","type":"redevelopment_right","acquisitionDate":"2024-03-04","region":"capital","regionCriteria":"REGION","rightValue":800000000,"regionCode":"1168010600","managementDisposalApprovalDate":"2021-12-01","memberOrigin":"successor"}]
+■ 비조정(부산 사하) 11억 권리 없음 @2026-10-15
+   -/+0/세율0/산출0/장특0/비과세true/사유[1세대1주택 비과세] 수undefined 차감"-" 배제[]
+      경고(0)
+      고지[] ⑧[] 총0
+   rights null
+■ 비조정(부산 사하) 11억 원조합원 인가 2021-12-01 @2026-10-15
+   -/+0/세율0.38/산출62710000/장특330000000/비과세false/사유[-] 수2 차감"-" 배제[]
+      경고(1)
+        - 「소득세법」 §89② 배제를 적용했습니다 — 기존주택 취득일부터 3년의 처분기한(2019.5.10.까지)을 넘겨 양도해 §155① 일시적 2주택에 해당하지 않습니다.
+      고지[] ⑧[] 총68981000
+   rights [{"id":"r1","type":"redevelopment_right","acquisitionDate":"2016-05-10","region":"capital","regionCriteria":"REGION","rightValue":800000000,"regionCode":"1168010600","managementDisposalApprovalDate":"2021-12-01","memberOrigin":"original_house"}]
+hint 재건축·재개발사업(도시정비법) 또는 자율주택정비·가로주택정비·소규모재건축·소규모재개발사업(소규모주택정비법)의 조합원으로서 관리처분계획인가·사업시행계획인가로 취득한 입주자 지위만 해당합니다(소득세법 §88 9호) — 주거환경개선사업 등 그 밖의 사업으로 받은 권리는 해당하지 않습니다.

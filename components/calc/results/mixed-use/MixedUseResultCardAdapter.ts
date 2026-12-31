@@ -109,7 +109,7 @@ export function mixedUseToFilingResult(b: MixedUseGainBreakdown): TransferTaxRes
   const nbLtDeduction = nb?.longTermDeductionAmount ?? 0;
   // OH-17 — §154③ 본문으로 상가 부분까지 비과세면(`deemedHouseBy154_3Main`) 상가분은 과세대상이 아니다
   //   (배율 초과 토지 몫은 이미 `nonBusinessLandPart`에 들어 있다). 단 나중에 취득한 토지가 보유요건 미달이면(#2141) 그 토지분은
-  //   과세다 — 엔진이 장특 0으로 소득금액에 실어 둔 값(`incomeAmount + longTermDeductionAmount` = 과세대상 차익)을 그대로 쓴다.
+  //   과세다 — 엔진이 소득금액에 실어 둔 값(`incomeAmount + longTermDeductionAmount` = 과세대상 차익)을 그대로 쓴다.
   const commercialTaxableGain = b.commercialPart.deemedHouseBy154_3Main
     ? b.commercialPart.incomeAmount + b.commercialPart.longTermDeductionAmount
     : b.commercialPart.transferGain;
@@ -138,7 +138,7 @@ export function mixedUseToFilingResult(b: MixedUseGainBreakdown): TransferTaxRes
     // 여기서 0으로 넘긴다(단건 엔진 `transfer-tax-rate-calc.ts` 미등기 분기와 같은 규약). 상세명세서 산식이 이 값을 읽는다.
     progressiveDeduction: t.rateBasis === "unregistered" ? 0 : t.progressiveDeduction,
     calculatedTax: adoptedCalculatedTax(t),
-    isSurchargeSuspended: false,
+    isSurchargeSuspended: b.multiHouseSurcharge?.isSurchargeSuspended ?? false, // SR1225-25
     /**
      * 🔴 종전에는 이 네 줄이 **0 하드코딩**이었다(F17-B, 2026-08-23).
      *

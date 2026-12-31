@@ -1,0 +1,12 @@
+import { it } from "vitest";
+import { render, cleanup } from "@testing-library/react";
+import { MixedUseTotalTaxSection } from "@/components/calc/results/mixed-use/MixedUseTotalTaxSection";
+import { mk, run, issues, sum, line, logger, MIX, BGM, type J } from "./__probe_G1_lib";
+const log = logger("15_bgcomm");
+it("겸용 BG 채무 전부 상가 귀속", async () => {
+  for (const [q, at] of [["상가", { bgMortgageAttribution: "commercial" }], ["주택", { bgMortgageAttribution: "housing" }], ["불분명", {}]] as [string, J][]) for (const n of [0, 1, 2]) {
+    const fm = mk({ asset: MIX({ ...BGM(at) }), td: "2026-06-10", n, form: n === 0 ? { householdHousingCount: "1" } : {} }); const x = await run(fm);
+    log(`${q} 타주택${n} iss=${JSON.stringify(issues(fm))} ${line(sum(x))} hGain=${x.r?.housingPart?.transferGain} hPrice=${x.r?.housingPart?.transferPrice} W=${JSON.stringify((sum(x).w ?? []).map((w: string) => w.slice(0, 90)))}`);
+    if (x.r) { const C = MixedUseTotalTaxSection as unknown as (p: J) => J; const { container } = render(<C result={x.r} breakdown={x.r} total={x.r.total} />); const t = container.textContent ?? ""; log("   화면: " + (t.match(/.{0,60}다주택 중과.{0,160}/)?.[0] ?? "다주택 중과 문구 없음")); cleanup(); }
+  }
+}, 60000);

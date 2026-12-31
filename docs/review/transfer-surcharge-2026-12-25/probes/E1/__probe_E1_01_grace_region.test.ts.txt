@@ -1,0 +1,36 @@
+import { describe, it, afterAll } from "vitest";
+import { writeFileSync } from "node:fs";
+import { calc, menu, runCalc, runMenu, b, m, calcIssues, menuIssues, GURI, GIHEUNG, GANGNAM, BUNDANG, row, right } from "./__probe_E1_harness";
+const OUT: string[] = [];
+afterAll(() => writeFileSync("docs/review/transfer-surcharge-2026-12-25/probes/E1_01.out.txt.tmp", OUT.join("\n")));
+const log = (...a: unknown[]) => OUT.push(a.map((x) => (typeof x === "string" ? x : JSON.stringify(x))).join(" "));
+const DA = { contractDate: "2026-04-20", isLandPermitTarget: false, depositReceiptConfirmed: true };
+const NA = { contractDate: "2026-07-05", isLandPermitTarget: true, permitApplicationDate: "2026-05-06", permitGranted: true, depositReceiptConfirmed: true };
+const asset = (code: string) => ({ regionCode: code, addressJibun: "x" });
+describe("E1-01", () => {
+  it("나·다목 × 소재지", async () => {
+    for (const [name, code] of [["구리", GURI], ["기흥", GIHEUNG], ["강남", GANGNAM], ["분당", BUNDANG]] as const) {
+      for (const [gn, gp] of [["다", DA], ["나", NA], ["없음", undefined]] as const) {
+        for (const td of ["2026-07-20", "2026-08-20", "2026-08-21"]) {
+          if (gn === "없음" && td !== "2026-07-20") continue;
+          const f = calc({ td, asset: asset(code), form: gp ? { gracePeriod: gp } : {} });
+          const x = await runCalc(f);
+          log(`[계산기 ${name} ${gn} ${td}] iss=${JSON.stringify(calcIssues(f))} gp=${JSON.stringify(x.body?.gracePeriod)} ${b(x)}`);
+          const mf = menu({ td, asset: asset(code), form: gp ? { gracePeriod: gp } : {} });
+          const y = await runMenu(mf);
+          log(`[메뉴 ${name} ${gn} ${td}] iss=${JSON.stringify(menuIssues(mf)).slice(0, 300)} ${m(y)}`);
+        }
+      }
+    }
+    // 11호를 함께 넣은 다목 · 나목(계약 7-05) — 11호로 구제되는가
+    for (const [gn, gp, cd] of [["다", DA, "2026-04-20"], ["나", NA, "2026-07-05"]] as const) {
+      const f = calc({ td: "2026-07-20", asset: asset(GURI), form: { gracePeriod: gp, sellingHouseExclusion: { saleDepositReceived: true, saleContractDate: cd } } });
+      log(`[계산기 구리 ${gn}+11호 ${cd}] ${b(await runCalc(f))}`);
+    }
+    // 1+1
+    const f11 = calc({ td: "2026-07-20", houses: [], rights: [right("r1")], asset: asset(GURI), form: { gracePeriod: DA } });
+    log(`[계산기 구리 다 1+1] iss=${JSON.stringify(calcIssues(f11))} ${b(await runCalc(f11))}`);
+    const f3 = calc({ td: "2026-07-20", houses: [row("h1"), row("h2")], asset: asset(GURI), form: { gracePeriod: DA } });
+    log(`[계산기 구리 다 3주택] ${b(await runCalc(f3))}`);
+  });
+});

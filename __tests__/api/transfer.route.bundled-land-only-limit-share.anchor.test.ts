@@ -57,8 +57,8 @@ async function cards(over: Loose): Promise<Card[]> {
 }
 const ids = (cs: Card[]) => cs.map((c) => c.propertyId);
 const byId = (cs: Card[], id: string) => cs.find((c) => c.propertyId === id)!;
-const SAME = { selfOwns: "land_only", buildingOwnerSameHousehold: true, buildingOwnerHouseholdMerged: false };
-const OTHER = { selfOwns: "land_only", buildingOwnerSameHousehold: false };
+const SAME = { selfOwns: "land_only", buildingOwnerSameHousehold: true, landOnlyBuildingSoldTogether: true, buildingOwnerHouseholdMerged: false };
+const OTHER = { selfOwns: "land_only", buildingOwnerSameHousehold: false, landOnlyBuildingSoldTogether: true };
 
 describe("§6.3 route — 토지만 본인 주택 카드의 토지 200㎡가 한도 300㎡를 부수토지 카드와 나눠 쓴다", () => {
   it("소유자 같음(기준) — 부수토지 카드가 이내분·초과분으로 갈린다: 각 양도차익 100,000,000 · 초과분 소득 76,000,000(장특 24,000,000)", async () => {

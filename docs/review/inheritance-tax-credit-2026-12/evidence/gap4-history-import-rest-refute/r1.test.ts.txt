@@ -1,0 +1,64 @@
+import { it } from "vitest";
+import { CORP, S1, S2, UK, assign, calc, gform, imp, mk, money, show, startup, inhInput } from "./rh";
+import { buildBuppyo2Data } from "@/lib/calc/besshi-buppyo-2-data";
+
+it("R01 영리법인 이력 2건(2021-05-20 2억 · 2023-09-15 6억)", async () => {
+  const a = await mk("c1", gform("other", "2021-05-20", 2 * UK)); const b = await mk("c2", gform("other", "2023-09-15", 6 * UK));
+  const { rows } = imp([a.rec, b.rec], "2026-06-01", { corp: ["c1", "c2"] });
+  const picked = rows.map((g) => assign(g, CORP)); picked.forEach((g) => console.log("  행", show(g)));
+  await calc("이력 2건 → ㈜을", picked, { heirs: [S1, CORP] });
+  const direct = picked.map((g) => ({ giftDate: g.giftDate, giftAmount: g.giftAmount, giftTaxPaid: 0, isHeir: false, beneficiaryType: "corporate", doneeId: "corp" }));
+  await calc("같은 증여 직접 입력(④ fallback)", direct, { heirs: [S1, CORP] });
+  await calc("손계산 30M+150M 직접", direct.map((g) => ({ ...g, corporateGiftComputedTax: g.giftDate < "2022" ? 30_000_000 : 150_000_000, priorGiftTaxSource: "manual" })), { heirs: [S1, CORP] });
+});
+
+it("R02 부 2억 + 모 3억 같은 날(2019-04-10)", async () => {
+  const sub = (() => { const { simultaneousGiftForms: _x, ...s } = gform("mother", "2019-04-10", 3 * UK) as any; return s; })();
+  await mk("나눠", { ...gform("father", "2019-04-10", 2 * UK), simultaneousGiftForms: [sub] });
+  const merged = await mk("합쳐", { ...gform("father", "2019-04-10", 0), giftItems: [money("부", 2 * UK), money("모", 3 * UK)] });
+  const { rows, candidates, warnings } = imp([merged.rec], "2026-06-01", { gender: "male" });
+  console.log("후보", JSON.stringify(candidates[0]), "제외", JSON.stringify(warnings));
+  const picked = rows.map((g) => assign(g, S1)); picked.forEach((g) => console.log("  행", show(g)));
+  await calc("합친 이력 그대로", picked, { warn: 900 });
+  await calc("부 몫만 2억·32,000,000·과표 1.8억", [{ ...picked[0], giftAmount: 2 * UK, giftTaxPaid: 32_000_000, giftTaxBase: 1.8 * UK, priorGiftTaxBaseInputMode: "manual", sourceCalculationId: undefined, priorGiftTaxSource: "manual" }]);
+  // 대안 경로: 모 증여를 같은 날 사전증여 행으로
+  const pm = { giftDate: "2019-04-10", isHeir: true, giftAmount: 3 * UK, giftTaxPaid: 0, donor: "mother", giftTaxBase: 2.5 * UK, computedTax: 40_000_000 };
+  const alt = await mk("부+모행", gform("father", "2019-04-10", 2 * UK, { priorGifts: [pm] }));
+  const x = imp([alt.rec], "2026-06-01", { gender: "male" }); console.log("대안 후보", JSON.stringify(x.candidates[0] ?? x.warnings));
+  if (x.rows.length) await calc("대안 이력", x.rows.map((g) => assign(g, S1)));
+});
+
+it("R07 부표2 재산종류 — 토지 이력", async () => {
+  const h = await mk("land", gform("father", "2021-07-07", 0, { giftItems: [{ id: "L", category: "real_estate_land", name: "양평 임야", marketValue: 4 * UK }] }));
+  const { rows, candidates } = imp([h.rec], "2026-06-01");
+  console.log("후보 재산", candidates[0].propertyCategory, candidates[0].propertyName, "| 행", show(rows[0]));
+  const picked = rows.map((g) => assign(g, S1)); const x = await calc("land", picked);
+  const i = inhInput(picked); const d = buildBuppyo2Data(x.r, i.heirs, i.estateItems, i.preGiftsWithin10Years, [], i.deathDate) as any;
+  console.log(JSON.stringify(d).slice(0, 1200));
+  const y = buildBuppyo2Data(x.r, i.heirs, i.estateItems, i.preGiftsWithin10Years.map((g: any) => ({ ...g, propertyCategory: "real_estate_land", propertyName: "양평 임야" })), [], i.deathDate) as any;
+  console.log("대조(종류 채움)", JSON.stringify(y).slice(0, 600));
+});
+
+it("R08 같은 날", async () => {
+  const h = await mk("same", gform("father", "2025-11-11", 3 * UK));
+  for (const death of ["2025-11-11", "2025-11-12", "2025-11-10"]) { const x = imp([h.rec], death); console.log(death, "후보", x.candidates.length, JSON.stringify(x.warnings)); }
+  const man = { giftDate: "2025-11-11", isHeir: true, doneeId: "s1", beneficiaryType: "heir", doneeRelation: "lineal_descendant", giftAmount: 3 * UK, giftTaxPaid: 40_000_000, priorGiftTaxSource: "auto" };
+  await calc("같은 날 직접 입력", [man], { death: "2025-11-11", heirs: [S1], warn: 1500 });
+});
+
+it("R03 특례 과세표준", async () => {
+  const pm = { giftDate: "2019-02-01", isHeir: true, giftAmount: 3 * UK, giftTaxPaid: 0, donor: "mother", specialTreatmentType: "startup", priorSpecialTaxPaid: 0 };
+  await mk("모창업", startup("mother", "2019-02-01", 3 * UK));
+  const f = await mk("부창업", startup("father", "2021-02-01", 6 * UK, { priorGifts: [pm] }));
+  const { rows, candidates } = imp([f.rec], "2026-06-01", { gender: "male" }); console.log("후보 special", JSON.stringify(candidates[0].special));
+  const picked = rows.map((g) => assign(g, S1)); picked.forEach((g) => console.log("  행", show(g)));
+  const a = await calc("(가) 이력 그대로", picked, { warn: 600 });
+  console.log("  perHeir", JSON.stringify(a.r?.heirAllocationResult?.perHeir).slice(0, 900));
+  await calc("(가) 과세표준 4억 직접", picked.map((g) => ({ ...g, giftTaxBase: 4 * UK, priorGiftTaxBaseInputMode: "manual" })));
+  const loss = { giftDisasterLoss: { lossValue: 1 * UK, disasterType: "fire", disasterDate: "2022-04-20" } };
+  const d = await mk("창업재해", startup("father", "2022-03-03", 0, { giftItems: [money("s", 8 * UK, loss)] }));
+  const y = imp([d.rec], "2026-06-01"); const p2 = y.rows.map((g) => assign(g, S1)); p2.forEach((g) => console.log("  행", show(g)));
+  await calc("(나) 이력 그대로", p2);
+  await calc("(나) 과세표준 2억 직접", p2.map((g) => ({ ...g, giftTaxBase: 2 * UK, priorGiftTaxBaseInputMode: "manual" })));
+});
+void S2;

@@ -91,18 +91,18 @@ function get(m: Map<string, number>, label: string): number {
 }
 
 describe("R-c01-01 — 가산세가 있는 일괄 합산 과세 내역: 행 합 = 총납부세액", () => {
-  it("격자: 엔진 totalTax에 농특세 납부지연가산세 181,580 · 지방소득세 가산세 7,343,203이 들어 있다", () => {
+  it("격자: 엔진 totalTax에 농특세 납부지연가산세 182,433 · 지방소득세 가산세 7,343,203이 들어 있다", () => {
     const a = penaltyFixture(true);
     expect([a.determinedTax, a.penaltyTax, a.localIncomeTax, a.ruralSurtax]).toEqual([367_160_198, 73_432_039, 36_716_019, 3_874_960]);
-    expect(a.ruralSurtaxDelayedPenalty).toBe(181_580);
+    expect(a.ruralSurtaxDelayedPenalty).toBe(182_433);
     expect(a.localIncomePenalty).toBe(7_343_203);
-    expect(a.totalTax).toBe(488_707_999);
+    expect(a.totalTax).toBe(488_708_852);
   });
 
   it("🔑 두 가산세 행을 그리고, 국세 + 지방세 + 농특세 + 두 가산세 = 총납부세액", () => {
     const a = penaltyFixture(true);
     const { cells } = summary(a);
-    expect(get(cells, "농어촌특별세 납부지연가산세")).toBe(181_580);
+    expect(get(cells, "농어촌특별세 납부지연가산세")).toBe(182_433);
     expect(get(cells, "지방소득세 가산세")).toBe(7_343_203);
     const sum =
       get(cells, "국세 납부세액") +

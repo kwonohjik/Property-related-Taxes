@@ -1,0 +1,63 @@
+total 464 same 193
+{
+ "nonHousing": 50,
+ "menuOut:{\"supported\":false,\"reason\":\"before_2018_04_01\"}": 190,
+ "400:n1 none sus0 rs0 []/n1 none sus0 rs0 []/n1 none sus0 rs0 []/": 1,
+ "menuOut:{\"supported\":false,\"reason\":\"demolished_before_balance\"}": 1,
+ "400:n2 multi_house_2 sus0 rs0 []/n2 multi_house_2 sus0 rs0 []/n2": 1,
+ "400:n1 none sus0 rs0 []/st400/st400/st400": 2
+}
+{
+ "n3 multi_house_3plus sus0 rs0 []": 5,
+ "n3 multi_house_3plus sus1 rs0 []": 3,
+ "n2 multi_house_2 sus0 rs0 []": 27,
+ "n2 none sus0 rs0 [temporary_two_house]": 27,
+ "n2 multi_house_2 sus1 rs0 []": 16,
+ "n1 none sus0 rs0 []": 92,
+ "n3 none sus0 rs0 [temporary_two_house]": 2,
+ "n2 none sus0 rs0 [inherited_general_house]": 8,
+ "n2 none sus0 rs0 [only_general_two_house]": 7,
+ "n2 multi_house_2 sus1 rs1 []": 1,
+ "n2 none sus0 rs0 [parental_care_merge]": 4,
+ "n3 none sus0 rs0 [marriage_merge]": 3,
+ "n5 multi_house_3plus sus1 rs0 []": 1,
+ "n5 multi_house_3plus sus0 rs0 []": 1,
+ "n5 none sus0 rs0 [marriage_merge]": 1,
+ "n3 none sus0 rs0 [only_one_remaining]": 5,
+ "n2 none sus0 rs0 [long_term_rental_residence]": 10,
+ "n3 multi_house_3plus sus1 rs1 []": 1,
+ "n5 none sus0 rs0 [only_one_remaining]": 1,
+ "n6 none sus0 rs0 [only_one_remaining]": 1,
+ "n2 multi_house_2 sus0 rs1 []": 3,
+ "n2 none sus0 rs0 [right_holding_one_house]": 4
+}
+E166-current | 2026-03-20 | ve0 is0 sTax0 mTax0 | n3 none sus0 rs0 [only_one_remaining] | n3 none sus0 rs0 [only_one_remaining] | n3 none sus0 rs0 [only_one_remaining] | noEval |  |  |  | 
+E175-current | 2026-03-20 | ve0 is0 sTax0 mTax0 | n2 none sus0 rs0 [long_term_rental_residence] | n2 none sus0 rs0 [long_term_rental_residence] | n2 none sus0 rs0 [long_term_rental_residence] | noEval |  |  |  | 
+E177-era | 2022-06-15 | ve0 is0 sTax0 mTax0 | n3 none sus0 rs0 [only_one_remaining] | n3 none sus0 rs0 [only_one_remaining] | n3 none sus0 rs0 [only_one_remaining] | noEval |  |  |  | 
+E177-current | 2026-03-15 | ve0 is0 sTax0 mTax0 | n3 none sus0 rs0 [only_one_remaining] | n3 none sus0 rs0 [only_one_remaining] | n3 none sus0 rs0 [only_one_remaining] | noEval |  |  |  | 
+E178-current | 2026-03-20 | ve0 is0 sTax0 mTax0 | n3 none sus0 rs0 [only_one_remaining] | n3 none sus0 rs0 [only_one_remaining] | n3 none sus0 rs0 [only_one_remaining] | noEval |  |  |  | 
+E180-era | 2023-03-15 | ve0 is0 sTax0 mTax0 | n2 none sus0 rs0 [long_term_rental_residence] | n2 none sus0 rs0 [long_term_rental_residence] | n2 none sus0 rs0 [long_term_rental_residence] | noEval |  |  |  | 
+E182-era-pos | 2023-08-15 | ve0 is0 sTax0 mTax0 | n2 none sus0 rs0 [long_term_rental_residence] | n2 none sus0 rs0 [long_term_rental_residence] | n2 none sus0 rs0 [long_term_rental_residence] | noEval |  |  |  | 
+E185-era | 2024-03-15 | ve0 is0 sTax0 mTax0 | n2 none sus0 rs0 [long_term_rental_residence] | n2 none sus0 rs0 [long_term_rental_residence] | n2 none sus0 rs0 [long_term_rental_residence] | noEval |  |  |  | 
+E199-era-pos | 2022-06-15 | ve0 is0 sTax0 mTax0 | n2 none sus0 rs0 [long_term_rental_residence] | n2 none sus0 rs0 [long_term_rental_residence] | n2 none sus0 rs0 [long_term_rental_residence] | noEval |  |  |  | 
+E203-current | 2026-04-15 | ve0 is0 sTax0 mTax0 | n2 none sus0 rs0 [long_term_rental_residence] | n2 none sus0 rs0 [long_term_rental_residence] | n2 none sus0 rs0 [long_term_rental_residence] | noEval |  |  |  | 
+E204-current | 2026-03-15 | ve0 is0 sTax0 mTax0 | n2 none sus0 rs0 [long_term_rental_residence] | n2 none sus0 rs0 [long_term_rental_residence] | n2 none sus0 rs0 [long_term_rental_residence] | noEval |  |  |  | 
+E208-current | 2026-03-15 | ve0 is0 sTax0 mTax0 | n2 none sus0 rs0 [long_term_rental_residence] | n2 none sus0 rs0 [long_term_rental_residence] | n2 none sus0 rs0 [long_term_rental_residence] | noEval |  |  |  | 
+E209-current | 2026-03-15 | ve0 is0 sTax0 mTax0 | n2 none sus0 rs0 [long_term_rental_residence] | n2 none sus0 rs0 [long_term_rental_residence] | n2 none sus0 rs0 [long_term_rental_residence] | noEval |  |  |  | 
+F068-current | 2026-06-15 | ve0 is0 sTax0 mTax0 | n5 none sus0 rs0 [only_one_remaining] | n5 none sus0 rs0 [only_one_remaining] | n5 none sus0 rs0 [only_one_remaining] | noEval |  |  |  | 
+F069-current | 2026-05-20 | ve0 is0 sTax0 mTax0 | n6 none sus0 rs0 [only_one_remaining] | n6 none sus0 rs0 [only_one_remaining] | n6 none sus0 rs0 [only_one_remaining] | noEval |  |  |  | 
+F070-current | 2026-05-20 | ve0 is0 sTax0 mTax0 | n2 none sus0 rs0 [long_term_rental_residence] | n2 none sus0 rs0 [long_term_rental_residence] | n2 none sus0 rs0 [long_term_rental_residence] | noEval |  |  |  | 
+N-G105-completed-exception | 2026-06-15 | ve0 is0 sTax0 mTax0 | n2 none sus0 rs0 [temporary_two_house] | n2 none sus0 rs0 [temporary_two_house] | n2 none sus0 rs0 [temporary_two_house] | n2 multi_house_2 sus0 rs0 [] |  |  |  | 
+G107-era | 2019-06-20 | ve0 is0 sTax0 mTax0 | n2 multi_house_2 sus0 rs0 [] | n2 none sus0 rs0 [] | n2 none sus0 rs0 [] |  |  |  | 
+G116-current | 2026-06-15 | ve0 is0 sTax0 mTax0 | n2 multi_house_2 sus0 rs0 [] | n2 none sus0 rs0 [] | n2 none sus0 rs0 [] | n2 multi_house_2 sus0 rs0 [] |  |  |  | 
+P-G119-current | 2026-06-15 | ve0 is0 sTax0 mTax0 | n2 multi_house_2 sus0 rs0 [] | n2 none sus0 rs0 [] | n2 none sus0 rs0 [] | n2 multi_house_2 sus0 rs0 [] |  |  |  | 
+G120-era | 2020-12-22 | ve0 is0 sTax0 mTax0 | n2 multi_house_2 sus0 rs0 [] | n2 none sus0 rs0 [] | n2 none sus0 rs0 [] |  |  |  | 
+G120-era-origin | 2020-12-22 | ve0 is0 sTax0 mTax0 | n2 multi_house_2 sus0 rs0 [] | n2 none sus0 rs0 [] | n2 none sus0 rs0 [] |  |  |  | 
+G120-current | 2026-06-15 | ve0 is0 sTax0 mTax0 | n2 multi_house_2 sus0 rs0 [] | n2 none sus0 rs0 [] | n2 none sus0 rs0 [] | n2 multi_house_2 sus0 rs0 [] |  |  |  | 
+G123-era | 2019-12-23 | ve0 is0 sTax0 mTax0 | n2 multi_house_2 sus0 rs1 [] | n2 none sus0 rs1 [] | n2 none sus0 rs1 [] |  |  |  | 
+P-G124-era | 2018-10-29 | ve0 is0 sTax0 mTax0 | n2 multi_house_2 sus0 rs0 [] | n2 none sus0 rs0 [] | n2 none sus0 rs0 [] |  |  |  | 
+G126-current | 2026-05-15 | ve0 is0 sTax0 mTax0 | n2 multi_house_2 sus0 rs0 [] | n2 none sus0 rs0 [] | n2 none sus0 rs0 [] | n2 multi_house_2 sus0 rs0 [] |  |  |  | 
+G129-current | 2026-05-15 | ve0 is0 sTax0 mTax0 | n2 multi_house_2 sus0 rs0 [] | n2 none sus0 rs0 [] | n2 none sus0 rs0 [] | n2 multi_house_2 sus0 rs0 [] |  |  |  | 
+G131-era | 2021-12-20 | ve0 is0 sTax0 mTax0 | n2 multi_house_2 sus0 rs0 [] | n2 none sus0 rs0 [] | n2 none sus0 rs0 [] |  |  |  | 
+G132-era | 2024-07-15 | ve0 is0 sTax0 mTax0 | n2 multi_house_2 sus1 rs0 [] | n2 none sus0 rs0 [] | n2 none sus0 rs0 [] | n2 multi_house_2 sus1 rs0 [] |  |  |  | 
+G163-current | 2026-05-15 | ve0 is0 sTax0 mTax0 | n2 multi_house_2 sus0 rs0 [] | n2 none sus0 rs0 [] | n2 none sus0 rs0 [] | n2 multi_house_2 sus0 rs0 [] |  |  |  | 

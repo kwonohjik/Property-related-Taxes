@@ -1,0 +1,32 @@
+import { it } from "vitest";
+import { mk, run, issues, sum, line, logger, PATHS, other, APT, SC, GN, type J } from "./__probe_G1_lib";
+import { makeDefaultAsset, makeDefaultRentalUnit } from "@/lib/stores/calc-wizard-asset-factory";
+const log = logger("09_rental155");
+const RHE = makeDefaultAsset(1).rentalHousingException as J;
+const unit = (id: string, o: J = {}): J => ({ ...makeDefaultRentalUnit(), unitId: id, regionCode: SC, businessRegistrationDate: "2015-11-01", rentalRegistrationDate: "2015-11-01", rentalRegisteredDate: "2015-11-01", rentalCategory: "long_general", isApartment: false, standardPriceAtRentalStart: "250000000", rentalInputMode: "direct", rentalMonths: "120", requirementsConfirmed: true, ...o });
+const card = (n = 1, o: J = {}): J => ({ rentalHousingException: { ...RHE, applyException: true, scenario: "A", priorRentalExemptionHistory: "none", rentalUnits: Array.from({ length: n }, (_, i) => unit("u" + i, o)) } });
+const row = (id: string, o: J = {}) => other(id, { acquisitionDate: "2015-11-01", officialPrice: "250000000", isLongTermRental: true, isRegisteredRental: true, rentalType: "E", rentalStartOfficialPrice: "250000000", rentIncreaseUnder5Pct: true, businessRegistrationDate: "2015-11-01", rentalRegistrationDate: "2015-11-01", rentalRegisteredDate: "2015-11-01", rentalStartDate: "2015-11-01", isApartment: false, ...o });
+const P: typeof PATHS = [...PATHS, ["재개발", (o) => [APT({ ...o, acquisitionDate: "2005-03-01" })]]];
+it("⑳ 성립·불성립·1세대 아님", async () => {
+  const R = { residencePeriodMonthsAsset: "60" };
+  const X = { isExcluded918Rule: true };
+  const C: [string, J, J[], J][] = [
+    ["성립 카드1 명부0", { ...R, ...card() }, [], {}],
+    ["성립 카드1 명부1(임대행)", { ...R, ...card() }, [row("h1")], {}],
+    ["성립 카드1 명부2(임대행+일반)", { ...R, ...card() }, [row("h1"), other("h2")], {}],
+    ["카드1 명부1(일반만 — 카드 임대 별도)", { ...R, ...card() }, [other("h2")], {}],
+    ["거주0 불성립 카드1 명부0", card(), [], {}],
+    ["거주0 불성립 결격호 카드1 명부0", card(1, X), [], {}],
+    ["거주0 불성립 결격호 카드2 명부0", card(2, X), [], {}],
+    ["1세대 아님 결격호 카드1 명부0", card(1, X), [], { isOneHousehold: false }],
+    ["1세대 아님 결격호 카드1 명부1(일반)", card(1, X), [other("h2")], { isOneHousehold: false }],
+    ["1세대 아님 명부2(임대 일반행+일반)", {}, [other("h1", { acquisitionDate: "2015-11-01" }), other("h2")], { isOneHousehold: false }],
+    ["1세대 아님 명부1(일반)", {}, [other("h2")], { isOneHousehold: false }],
+  ];
+  for (const [n, o, houses, form] of C) { log(`\n== ${n}`); for (const [p, a] of P) {
+    const assets = a(o).map((x: J, i: number) => (i > 0 && p !== "토지+겸용" && x.rentalHousingException?.applyException ? { ...x, rentalHousingException: RHE } : x));
+    const f = mk({ assets, houses, td: "2026-07-01", form: { householdHousingCount: String(houses.length + 1), householdNoOtherHousesConfirmed: houses.length === 0, ...form } });
+    const x = await run(f); const s = sum(x);
+    log(`${p} iss=${JSON.stringify(issues(f).map((t) => t.slice(0, 110))).slice(0, 300)}\n     ${line(s).slice(0, 380)}\n     W=${JSON.stringify((s.w ?? []).map((w: string) => w.slice(0, 95))).slice(0, 500)}`);
+  } }
+}, 60000);

@@ -1,0 +1,32 @@
+import { it, vi, beforeEach, afterEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => ({ ...(await o<typeof import("@/lib/db/tax-rates")>()), preloadTaxRates: vi.fn() }));
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+afterEach(() => vi.unstubAllGlobals());
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { render, cleanup } from "@testing-library/react";
+import { mk, row, land, multi, multiGate, log, reset, cs, runSingle, singleGate, settings } from "./__probe_G3_lib";
+import { MultiTransferTaxResultView } from "@/components/calc/results/MultiTransferTaxResultView";
+const F = "s15520.txt";
+const prog = (b: number) => { const t: [number, number, number][] = [[14e6, .06, 0], [50e6, .15, 126e4], [88e6, .24, 576e4], [150e6, .35, 1544e4], [300e6, .38, 1994e4], [500e6, .4, 2594e4], [1e9, .42, 3594e4], [Infinity, .45, 6594e4]]; const r = t.find((x) => b <= x[0])!; return Math.floor(b * r[1] + 1e-6) - r[2]; };
+const check = (d: any) => { const m = new Map<string, number>(); for (const p of d.properties) { if (p.isExempt || p.taxBaseShare <= 0) continue; const k = String(p.surchargeRate ?? 0); m.set(k, (m.get(k) ?? 0) + p.taxBaseShare); } let s = 0; for (const [k, b] of m) s += prog(b) + Math.floor(b * Number(k) + 1e-6); const tot = [...m.values()].reduce((a, b) => a + b, 0); return `손계산 2호=${s} 1호=${prog(tot)} 일치=${s === d.calculatedTaxByGroups && prog(tot) === d.calculatedTaxByGeneral}`; };
+const SC = "1165010100";
+const unit = (id: string, over: any = {}) => ({ unitId: id, businessRegistrationDate: "2017-03-01", rentalRegistrationDate: "2017-03-01", rentalRegisteredDate: "2017-03-01", rentalCategory: "pre_2018", rentalAcquisitionType: "purchase", isApartment: false, region: "seoul-metro", regionCode: SC, standardPriceAtRentalStart: "250000000", acquisitionOfficialPrice: "250000000", isNationalSizeHousing: true, hasMinimum2Units: false, rentalMonths: "100", requirementsConfirmed: true, isExcluded918Rule: false, hasContractDepositProof: false, ...over });
+const rhe = (units: any[]) => ({ rentalHousingException: { applyException: true, scenario: "A", priorRentalExemptionHistory: "none", rentalUnits: units } });
+it("§155⑳ 거주주택 고가 + 중과", async () => {
+  reset(F);
+  for (const ans of ["no", "yes", "unknown"]) {
+    const RH = mk("t", "2014-05-10", "2026-11-10", "2000000000", "800000000", [], { filedFrom2027: "yes", residencePeriodMonths: "120", householdNoOtherHousesConfirmed: true }, { ...rhe([unit("u1")]), surchargeReliefHouse: ans, residencePeriodMonthsAsset: "120" });
+    const s: any = await runSingle(RH);
+    log(F, `단건 ⑳ ${ans} gate=${singleGate(RH) ?? "OK"} st=${s.status} partial=${s.r.isPartialExempt} exempt=${s.r.isExempt} reason=${s.r.exemptReason} calc=${s.r.calculatedTax} s=${s.r.surchargeRate} REF=${JSON.stringify(s.r.surchargeReliefReference)} ${s.status !== 200 ? JSON.stringify(s.json).slice(0, 400) : ""}`);
+    const A = mk("a", "2015-05-10", "2026-06-10", "900000000", "400000000", [row("t", "2014-05-10"), row("u1", "2016-01-10", { regionCode: SC })], { filedFrom2027: "yes" }, { surchargeReliefHouse: ans });
+    const g = multiGate([A, RH]); const m = await multi([A, RH]);
+    log(F, `다건 ⑳+중과 ${ans} gate=${JSON.stringify(g).slice(0, 400)} ${m.status} ${m.err ? JSON.stringify(m.err).slice(0, 300) : ""}\n    ${cs(m.data, true)}\n    ${m.data ? check(m.data) : ""}`);
+  }
+  // 한 호만 있는 감면 표기
+  const EXP = (sale: string, notice: string) => ({ transferCause: "public_expropriation", expropriationNoticeDate: notice, reductions: [{ type: "public_expropriation", expropriationCash: sale, expropriationBond: "0", expropriationBondHoldingYears: "none", expropriationApprovalDate: notice }] });
+  const forms = [mk("a", "2014-05-10", "2020-08-10", "900000000", "400000000", [row("b", "2016-05-10"), row("c", "2013-01-10")], {}, EXP("900000000", "2018-01-02")), land("l", "2010-05-10", "2020-09-10", "900000000", "500000000", {}, { regionCode: "4711010100" })];
+  const m = await multi(forms); const { container } = render(<MultiTransferTaxResultView result={m.data} properties={settings(forms).properties} onBackToSettings={() => {}} onReset={() => {}} {...({} as any)} />);
+  const t = container.textContent ?? ""; log(F, `한 호 감면 표기 gate=${JSON.stringify(multiGate(forms))} ${JSON.stringify(t.match(/.{0,40}104-7-\d.{0,40}/g))}`); cleanup();
+});

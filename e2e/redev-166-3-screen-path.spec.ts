@@ -5,7 +5,7 @@
  *        (종전: ④가 칸을 생략해 본문이 발동하지 않았고 숨은 분자 칸 0으로 200 · 취득가액 0)
  *   RS-2 리뷰 게이트 D-1: 부담부증여 기준시가 평가에 남은 「환산」 · §166③ 칸 비움 → 200 · 산정방식 「실지」와 같은 세액
  *        (엔진은 §159①1호 괄호로 취득가액을 기준시가로 강제해 §166③을 쓰지 않는다 — ⑫가 화면에 없는 칸을 요구하면 안 된다)
- *   RS-3 함께 양도 재개발(일반 양도 환산) → 200 · 컴패니언 §166③ 141,221,534 (평가액 219,218,500 × 85,034,988 ÷ 132,000,000)
+ *   RS-3 함께 양도 재개발(일반 양도 환산) → 200 · 컴패니언 §166③ 141,221,534 (평가액 219,218,500 × 85,034,988 ÷ 132,000,000) · 명세서 산정방식·성분
  *   RS-4 함께 양도 재개발 분자 비움 → 「계산하기」에서 ⑧이 막고 요청이 나가지 않는다
  *        (사이드바 단계 이동은 검증 없이 넘어간다 — 막는 시점은 계산하기)
  * 사람이 브라우저로 직접 한 수동 확인은 아니다(headless Playwright). 워크트리는 `E2E_PORT=<포트> npx playwright test <spec>`.
@@ -165,6 +165,12 @@ test.describe("재개발 §166③ 환산 — 화면 경로", () => {
     const { sent, json } = await calculate(page);
     expect(sent.companionAssets[0].useEstimatedAcquisition).toBe(true);
     expect(json.data.aggregated.properties[1].redevelopmentDetail.preApproval.apportionedAcquisition).toBe(141_221_534);
+    // 명세서 — 산정방식과 성분(종전: 「자산별 실지거래가액 합계」 · 「자산별 양도비 합계 = 2,551,049」)
+    const body = page.locator("body");
+    await expect(body).toContainText("산정방식: 실거래가·환산취득가");
+    await expect(body).toContainText("취득가액 234,003,034 = 인가 전 분 환산취득가 141,221,534 + 납부한 청산금 92,781,500");
+    await expect(body).toContainText("개산공제 2,551,049");
+    await page.screenshot({ path: "test-results/redev-rs-3.png", fullPage: true });
   });
 
   test("RS-4: 함께 양도 재개발 분자 비움 → 계산하기에서 막히고 요청 없음", async ({ page }) => {

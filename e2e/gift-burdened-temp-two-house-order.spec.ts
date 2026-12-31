@@ -35,6 +35,7 @@ async function seed(page: Page, newHouse: { y: string; m: string; d: string }) {
   const count = dialog.getByTestId("bg-transfer-house-count");
   await count.fill("2");
   await expect(count).toHaveValue("2");
+  await dialog.getByTestId("donee-same-household").getByText("별도세대", { exact: true }).click();
   await expect(dialog.getByTestId("bg-transfer-prev-acq-date")).toHaveText("2021-09-01");
   const newDate = dialog
     .getByText("신규 주택 취득일", { exact: true })

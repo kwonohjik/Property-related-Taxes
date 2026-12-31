@@ -1,0 +1,69 @@
+{
+ "매매 9개월(거주자·대조)": {
+  "status": 200,
+  "ve": [],
+  "unsupported": null,
+  "head": "multi_house_2",
+  "addon": 0.2,
+  "shortTermNote": "보유 9개월로 2년 미만이라 소득세법 §104 ⑦ 후단에 따라 소득세법 §104 ①3호 세율로 계산한 세액과 비교해 큰 세액을 산출세액으로 합니다 — 금액은 ⑤ 세부담 시뮬레이션에서 확인하세요.",
+  "sim": {
+   "status": "computed",
+   "A": {
+    "gain": 400000000,
+    "tot": 306075000
+   },
+   "B": 306075000,
+   "notices": [],
+   "keys": "isExempt,transferGain,longTermHoldingDeduction,longTermHoldingRate,basicDeduction,taxBase,appliedRate,surchargeRate,calculatedTax,reductionAmount,localIncomeTax,totalTax"
+  },
+  "simWarn": []
+ },
+ "증여 9개월": {
+  "status": 200,
+  "ve": [
+   "donorAcquisitionDate:증여받은 주택이면 증여자 취득일을 입력하세요.",
+   "giftDonorRelation:증여자와의 관계를 선택하세요.",
+   "giftSameHousehold:증여일부터 양도일까지 증여자와 계속 같은 세대였는지 선택하세요."
+  ],
+  "unsupported": "상속·증여로 취득한 주택은 취득가액과 보유기간을 정하는 방식이 달라 이 화면에서 계산하지 않습니다 — 양도세 계산기에서 확인하세요.",
+  "head": "multi_house_2",
+  "addon": 0.2,
+  "shortTermNote": "보유 9개월로 2년 미만이라 소득세법 §104 ⑦ 후단에 따라 소득세법 §104 ①3호 세율로 계산한 세액과 비교해 큰 세액을 산출세액으로 합니다 — 금액은 ⑤ 세부담 시뮬레이션에서 확인하세요.",
+  "sim": {
+   "status": "computed",
+   "A": {
+    "gain": 400000000,
+    "tot": 306075000
+   },
+   "B": 306075000,
+   "notices": [],
+   "keys": "isExempt,transferGain,longTermHoldingDeduction,longTermHoldingRate,basicDeduction,taxBase,appliedRate,surchargeRate,calculatedTax,reductionAmount,localIncomeTax,totalTax"
+  },
+  "simWarn": []
+ },
+ "상속 9개월": {
+  "status": 400,
+  "ve": [
+   "decedentAcquisitionDate:상속받은 주택이면 피상속인 취득일을 입력하세요."
+  ],
+  "unsupported": "상속·증여로 취득한 주택은 취득가액과 보유기간을 정하는 방식이 달라 이 화면에서 계산하지 않습니다 — 양도세 계산기에서 확인하세요.",
+  "err": "{\"error\":{\"code\":\"INVALID_INPUT\",\"message\":\"입력값이 올바르지 않습니다\",\"fieldErrors\":{\"property.decedentAcquisitionDate\":[\"상속의 경우 피상속인 취득일이 필수입니다\"]}}}",
+  "sim": null,
+  "simWarn": []
+ },
+ "비거주자 매매 9개월": {
+  "status": 200,
+  "ve": [],
+  "unsupported": "양도일 현재 비거주자는 장기보유특별공제 표2(1세대1주택)를 적용받지 못합니다(소득세법 §121 ② 단서). 해외이주나 1년 이상 국외거주(취학·근무)로 세대전원이 출국해 출국일 현재 1주택을 출국일부터 2년 안에 양도하는 경우(소득세법 시행령 §180의2)에 해당하지 않으면 1세대1주택 비과세도 적용받지 못합니다. 이 화면은 거주자 기준으로 계산하므로 세액을 비교하지 않습니다 — 양도세 계산기도 비거주자 기준으로는 계산하지 않으니 세액은 따로 확인하세요.",
+  "head": "multi_house_2",
+  "addon": 0.2,
+  "shortTermNote": "보유 9개월로 2년 미만이라 소득세법 §104 ⑦ 후단에 따라 소득세법 §104 ①3호 세율로 계산한 세액과 비교해 큰 세액을 산출세액으로 합니다 — 금액은 ⑤ 세부담 시뮬레이션에서 확인하세요.",
+  "sim": {
+   "status": "unsupported",
+   "reason": "non_resident",
+   "notices": [],
+   "keys": ""
+  },
+  "simWarn": []
+ }
+}

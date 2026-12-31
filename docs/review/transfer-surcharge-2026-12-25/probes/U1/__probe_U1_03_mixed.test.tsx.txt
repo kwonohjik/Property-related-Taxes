@@ -1,0 +1,28 @@
+import { it, vi, expect } from "vitest";
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), useSearchParams: () => new URLSearchParams(), usePathname: () => "/calc/transfer-tax" }));
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => { const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>(); return { ...actual, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => actual.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { mk, run, other, issues, mixedView, log, around, collect, ResultPdfDocument, type J } from "./__probe_U1_lib";
+import { mixedUseToFilingResult } from "@/components/calc/results/mixed-use/MixedUseResultCardAdapter";
+const KW = /중과|유예|단기세율|조정대상지역|배제/;
+const MIXED: J = { isMixedUseHouse: true, mixedCommercialBaseArea: "99999", residentialFloorArea: "100", nonResidentialFloorArea: "60", mixedUseTotalLandArea: "200", buildingFootprintArea: "100",
+  mixedTransferHousingPrice: "600000000", mixedTransferLandPricePerSqm: "5000000", mixedTransferCommercialBuildingPrice: "100000000", mixedAcqHousingPrice: "300000000", mixedAcqLandPricePerSqm: "2500000", mixedAcqCommercialBuildingPrice: "50000000",
+  mixedAcqHousingBuildingStdPrice: "50000000", mixedTransferHousingBuildingStdPrice: "100000000", mixedIsMetropolitanArea: true, mixedUseBuildingUnit: "dong" };
+const CASES: Record<string, J> = {
+  "3주택 중과": { n: 2 },
+  "3주택 유예 2026-05-09": { n: 2, form: { transferDate: "2026-05-09" } },
+  "2주택 유예 2026-05-09": { n: 1, form: { transferDate: "2026-05-09" } },
+  "3주택 비조정 2024": { n: 2, form: { transferDate: "2024-06-01", isRegulatedArea: false }, asset: { regionCode: "4211010100", addressJibun: "강원 춘천" } },
+  "2주택 — 상속주택 보유(제외)": { houses: [other("h1", { isInherited: true, acquisitionOrigin: "inheritance", inheritedDate: "2024-03-01", acquisitionDate: "2024-03-01" })] },
+  "2주택 — 11호 공고 전 계약": { n: 1, form: { gracePeriod: { contractDate: "2025-01-10" } } },
+};
+it("겸용", async () => {
+  for (const [k, o] of Object.entries(CASES)) {
+    const f = mk({ ...o, asset: { ...MIXED, ...(o.asset ?? {}) } }); const s = await run(f);
+    const m = s.r?.multiHouseSurcharge;
+    log("\n#### 겸용", k, "⑧", issues(f).join("|").slice(0, 300), s.err ?? `mode=${s.mode} tax=${s.r.total.transferTax} addon=${s.r.total.surchargeAddon} n=${m?.effectiveHouseCount} t=${m?.surchargeType} sus=${m?.isSurchargeSuspended}/${m?.surchargeSuspensionClause} app=${m?.surchargeApplicable} xr=${JSON.stringify(m?.exclusionReasons)} xh=${JSON.stringify(m?.excludedHouses)} mw=${JSON.stringify(m?.warnings)} w=${JSON.stringify(s.r.warnings)}`);
+    if (!s.err) { const t = mixedView(s, f); around(t, KW, 60).forEach((x) => log("  -", x)); log("  >> 유예?", t.includes("유예"), "주택수?", /중과 산정|3주택|2주택/.test(t)); }
+  }
+  void collect; void ResultPdfDocument; void mixedUseToFilingResult;
+  expect(1).toBe(1);
+}, 60000);

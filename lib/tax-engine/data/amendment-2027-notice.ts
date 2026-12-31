@@ -12,8 +12,10 @@
  * 항목별 발동 조건·제거 PR은 계획서 `docs/00-pm/transfer-2027-amendment.plan.md` §6.1이 정본이다. 클라이언트도 직접 import한다(DB·서버 의존 없음).
  */
 
-import type { LongResidenceReason, LongResidenceVerdict } from "../long-residence-basic-deduction";
+import type { LongResidenceOutcome, LongResidenceReason } from "../long-residence-basic-deduction";
 import { TRANSFER_AMENDMENT_2027 as LAW } from "../legal-codes/transfer-amendment-2027";
+import { TRANSFER } from "../legal-codes/transfer";
+import { NON_RESIDENT_HOUSE_EXCLUSION_TRANSFER_START, NON_RESIDENT_RESIDENT_BASIS_TEXT } from "./non-resident-exclusion-era";
 import type { SurchargeReliefAnswer } from "./multi-house-surcharge-rate-history";
 
 // ── 경계일 (공포본 부칙) ────────────────────────────────────────────
@@ -31,6 +33,7 @@ const RELOCATION_RESIDENCE_MONTHS = 60;
 // ── 고지 ────────────────────────────────────────────────────────────
 
 export type Amendment2027NoticeId =
+  | "non_resident"
   | "basic_deduction"
   | "basic_deduction_applied"
   | "surcharge_relief"
@@ -43,7 +46,9 @@ export type Amendment2027NoticeId =
   | "non_business_land"
   | "usage_conversion"
   | "treasury_stock"
-  | "exit_tax_reentry";
+  | "exit_tax_reentry"
+  // 개정 항목이 아니다 — 결과 화면과 PDF가 같은 문장을 싣도록 같은 통로를 쓴다(`farming-limit-remainder-notice.ts`).
+  | "farming_limit_remainder";
 
 /** 규칙은 반영했지만 사용자가 확인할 사실이 남은 항목의 머리표 */
 const CHECK_TAG = "확인 필요";
@@ -91,8 +96,10 @@ export interface Amendment2027Facts {
   longTermRentalRelief?: "97_3" | "97_4";
   /** 보유기간별 공제가 개정 전후 모두 없는 자산(보유 3년 미만·중과 공제 배제·승계 입주권) 또는 토지 출자 입주권 — 주택 공제 개편이 닿지 않는다 */
   isOutsideLongResidenceDeduction?: boolean;
+  /** 양도일 현재 비거주자라고 답했다 — 엔진 결과만 싣는다(화면은 질문 카드가 같은 문장을 안내한다) */
+  nonResident?: boolean;
   /** 장기거주 1세대1주택 기본공제 판정(§103① 단서) — 엔진 결과만 싣는다 */
-  longResidence?: LongResidenceVerdict & { amount?: number };
+  longResidence?: LongResidenceOutcome;
   /** 양도차손 — 공제·기본공제·감면이 닿지 않는다 */
   hasNoGain?: boolean;
   /** 세액감면이 적용됐다(차감형 제외) */
@@ -112,27 +119,63 @@ const LONG_RESIDENCE_RULE =
 
 /** 초과분을 적용하지 않은 사유 — 완결되지 않은 구(「 · 」로 잇는다) */
 const LONG_RESIDENCE_REASON_TEXT: Record<LongResidenceReason, string> = {
-  whole_price: "내 지분이나 주택분이 아니라 물건 전체 양도가액이 30억원을 넘습니다(판정 기준 가액을 정한 규정이 아직 없음)",
+  settlement_part: "청산금 수령분은 종전 주택의 일부를 양도한 것이라 공제액을 나누는 방법이 정해지지 않았습니다(소득세법 §103④)",
+  whole_price: "내 몫이나 주택분이 아니라 물건 전체 양도가액이 30억원을 넘습니다(판정 기준 가액을 정한 규정이 아직 없음)",
   burdened_gift: "부담부증여는 재산의 일부만 양도로 보아 공제액을 나누는 방법이 정해지지 않았습니다",
   related_buyer: "특수관계인에게 양도한 주택은 제외됩니다",
   related_buyer_unknown: "양수인이 특수관계인인지 확인하지 못했습니다",
   non_resident: "양도일 현재 비거주자는 제외됩니다(소득세법 §121②)",
   non_resident_unknown: "양도일 현재 거주자인지 확인하지 못했습니다",
-  co_owner: "배우자 외의 사람과 공동으로 소유하거나 일부만 양도한 경우 공제액을 나누는 방법이 정해지지 않았습니다(소득세법 §103④)",
-  co_owner_unknown: "나머지 지분을 배우자가 소유하는지 확인하지 못했습니다",
+  co_owner: "배우자 외의 사람이 지분이나 토지 · 건물 한쪽을 소유하거나 일부만 양도한 경우 공제액을 나누는 방법이 정해지지 않았습니다(소득세법 §103④)",
+  co_owner_unknown: "나머지 지분이나 토지 · 건물 한쪽을 배우자가 소유하는지 확인하지 못했습니다",
   deemed_one_house: "일시적 2주택 등 특례로 1주택으로 보는 경우가 포함되는지 정해지지 않았습니다",
   residence_period: "본인이 거주한 기간만으로는 10년이 되지 않고, 상속·증여 전에 같은 세대로 거주한 기간을 더하는지 정해지지 않았습니다",
-  house_exempt: "주택은 비과세이고 토지 일부만 과세되어, 그 토지에 이 공제가 닿는지 정해지지 않았습니다",
+  house_exempt: "주택은 비과세이고 토지 일부나 청산금 수령분만 과세되어, 그 부분에 이 공제가 닿는지 정해지지 않았습니다",
+  later_land: "더 뺄 주택 소득이 없고, 1세대1주택 비과세의 거주요건 또는 보유요건(소득세법 시행령 §154①)을 채우지 못한 부수토지의 소득에 이 공제가 닿는지 정해지지 않았습니다",
 };
 
-/** 장기거주주택 초과분을 뺀 결과의 고지 — 단건 · 겸용은 `amendment2027Notices`가, 다건은 집계가 싣는다. */
-export function longResidenceAppliedNotice(amount: number, hasTaxCreditReduction: boolean): Amendment2027Notice {
+/** 초과분을 빼지 않은 토지가 있을 때 적용 고지 뒤에 붙인다 */
+const EXCLUDED_LAND_SENTENCE =
+  "1세대1주택 비과세의 거주요건 또는 보유요건(소득세법 시행령 §154①)을 채우지 못한 부수토지의 양도소득금액에서는 빼지 않았습니다. 그 토지에 이 공제가 닿는지 정해지지 않아 확인이 필요합니다. ";
+
+/** 같은 주택의 다른 지분에서는 빼지 않았을 때 적용 고지 뒤에 붙인다 */
+const shortResidenceSharesSentence = (labels: readonly string[]): string => {
+  const names = labels.filter(Boolean).join(", ");
+  return (
+    `상속·증여받은 지분${names && `(${names})`}은 본인이 거주한 기간만으로는 10년이 되지 않아 그 양도소득금액에서는 빼지 않았습니다. ` +
+    "상속·증여 전에 같은 세대로 거주한 기간을 더하는지 정해지지 않아 확인이 필요합니다. "
+  );
+};
+
+/**
+ * 장기거주주택 기본공제 판정의 고지 — 단건 · 겸용은 `amendment2027Notices`가, 다건은 집계가 싣는다.
+ * 다건은 자산마다 금액을 모른 채 부르므로 싣지 않고, 집계가 신고 전체 금액으로 싣는다. 뺀 금액이 없으면 고지하지 않는다.
+ */
+export function longResidenceNotices(v: LongResidenceOutcome, hasTaxCreditReduction: boolean): Amendment2027Notice[] {
+  if (v.applied) return v.amount ? [longResidenceAppliedNotice(v, v.amount, hasTaxCreditReduction)] : [];
+  return [
+    {
+      id: "basic_deduction",
+      tag: CHECK_TAG,
+      label: "장기거주 1세대1주택 기본공제 2,500만원",
+      text:
+        `${LONG_RESIDENCE_RULE}이 계산은 다음 이유로 연 250만원으로 계산했습니다: ${v.reasons.map((x) => LONG_RESIDENCE_REASON_TEXT[x]).join(" · ")}. ` +
+        "세부 요건을 정하는 시행령은 아직 공포되지 않았습니다.",
+      legalBasis: LAW.LONG_RESIDENCE_BASIC_DEDUCTION,
+    },
+  ];
+}
+
+/** 초과분을 뺀 결과의 고지 */
+function longResidenceAppliedNotice(v: LongResidenceOutcome, amount: number, hasTaxCreditReduction: boolean): Amendment2027Notice {
   return {
     id: "basic_deduction_applied",
     tag: CHECK_TAG,
     label: "장기거주 1세대1주택 기본공제 적용",
     text:
       `${LONG_RESIDENCE_RULE}요건에 모두 해당한다고 답해 연 250만원을 넘는 ${amount.toLocaleString("ko-KR")}원을 그 주택의 양도소득금액에서 더 뺐습니다. ` +
+      (v.excludedLand ? EXCLUDED_LAND_SENTENCE : "") +
+      (v.shortResidenceShares ? shortResidenceSharesSentence(v.shortResidenceShares) : "") +
       "1세대1주택·특수관계인의 범위와 거주기간 계산 방법을 정하는 시행령은 아직 공포되지 않았으므로 신고 전에 확인하세요." +
       (hasTaxCreditReduction
         ? " 감면세액 산식(소득세법 §90①)의 기본공제에는 연 250만원을 넘는 금액을 넣지 않되 감면세액이 산출세액에 감면율을 곱한 금액을 넘지 않게 했습니다 — 이에 관한 해석례는 아직 없습니다."
@@ -141,35 +184,41 @@ export function longResidenceAppliedNotice(amount: number, hasTaxCreditReduction
   };
 }
 
+/** 완화 가산율로 계산했다는 문장 — 합산에서 §104⑤1호가 채택되면 `RELIEF_RATE_COMPARED_GENERAL_SENTENCE`로 바꾼다(SR1225-85). */
+export const RELIEF_RATE_APPLIED_SENTENCE = "이 가산율로 계산했습니다. ";
+export const RELIEF_RATE_COMPARED_GENERAL_SENTENCE = "이 가산율로 계산한 세액과 비교했지만 합산 누진세액이 더 커서 그 금액을 적용했습니다. ";
+/** §104⑤ 괄호 — 감면 전에는 작던 1호를 감면세액 차감 뒤 비교로 고른 경우 */
+export const RELIEF_RATE_COMPARED_GENERAL_AFTER_REDUCTION_SENTENCE =
+  "이 가산율로 계산한 세액과 비교했지만 감면세액을 차감한 세액은 합산 누진세액이 더 커서 그 금액을 적용했습니다. ";
+
+/**
+ * SR1225-122(사용자 결정 Q-48) — 2026년 소급분(부칙 §14②)은 「종전의 제104조제7항에도 불구하고 … 세율을 적용한다」고만 해 단기 비교 규정이 없다.
+ * 계산은 부칙이 배제하지 않은 §104①2호 · 3호와 비교(큰 세액)를 유지하고 이 문장을 붙인다. 판정 메뉴 단기 줄도 같은 문장을 쓴다.
+ */
+export const RETRO_SHORT_TERM_UNSETTLED = "부칙 제14조②에는 단기세율과 비교하는 규정이 없어 확인이 필요합니다.";
+
 export function amendment2027Notices(f: Amendment2027Facts): Amendment2027Notice[] {
   const t = f.transferDate.getTime();
-  // 미등기는 70% 단일세율이고 공제·기본공제·감면이 모두 배제돼 아래 어느 규정도 닿지 않는다.
-  if (Number.isNaN(t) || t < SURCHARGE_RETRO_START || f.isFullyExempt || f.isUnregistered) return [];
   const out: Amendment2027Notice[] = [];
   const isHousing = f.assetClass === "housing";
+  // 비거주자 배제(§121② 단서)는 이번 개정이 아니고 비과세로 나온 결과에도 닿으므로 아래 거름보다 먼저 싣는다. 미등기는 비과세 · 표2가 원래 없다.
+  if (f.nonResident && isHousing && !f.isUnregistered && t >= NON_RESIDENT_HOUSE_EXCLUSION_TRANSFER_START.getTime()) {
+    out.push({ id: "non_resident", tag: CHECK_TAG, label: "양도일 현재 비거주자", text: NON_RESIDENT_RESIDENT_BASIS_TEXT, legalBasis: TRANSFER.NON_RESIDENT_EXEMPTION_EXCLUSION });
+  }
+  // 미등기는 70% 단일세율이고 공제·기본공제·감면이 모두 배제돼 아래 어느 규정도 닿지 않는다.
+  if (Number.isNaN(t) || t < SURCHARGE_RETRO_START || f.isFullyExempt || f.isUnregistered) return out;
   const hasGain = f.hasNoGain !== true;
   const residence = f.residenceMonths ?? 0;
 
   // 화면(폼)은 판정을 싣지 않는다 — 요건을 묻는 카드(`LongResidenceQuestion`)가 같은 내용을 안내한다.
-  // 다건은 자산마다 금액을 모른 채 부르므로 싣지 않고, 집계가 신고 전체 금액으로 싣는다. 뺀 금액이 없으면 고지하지 않는다.
-  if (f.longResidence?.applied) {
-    if (f.longResidence.amount) out.push(longResidenceAppliedNotice(f.longResidence.amount, f.hasTaxCreditReduction === true));
-  } else if (f.longResidence) {
-    out.push({
-      id: "basic_deduction",
-      tag: CHECK_TAG,
-      label: "장기거주 1세대1주택 기본공제 2,500만원",
-      text:
-        `${LONG_RESIDENCE_RULE}이 계산은 다음 이유로 연 250만원으로 계산했습니다: ${f.longResidence.reasons.map((x) => LONG_RESIDENCE_REASON_TEXT[x]).join(" · ")}. ` +
-        "세부 요건을 정하는 시행령은 아직 공포되지 않았습니다.",
-      legalBasis: LAW.LONG_RESIDENCE_BASIC_DEDUCTION,
-    });
-  }
+  if (f.longResidence) out.push(...longResidenceNotices(f.longResidence, f.hasTaxCreditReduction === true));
 
   if (isHousing && f.isMultiHouseSurchargeApplied) {
     if (within(t, SURCHARGE_RETRO_START, Y2029)) {
       const isRetro = t < Y2027;
       const rates = t < Y2028 ? "2주택 5%p·3주택 이상 10%p" : "2주택 10%p·3주택 이상 15%p";
+      // SR1225-123 — 2026년 소급분은 부칙 §14②가 적용 근거다(화면은 이 값을 글자로만 보인다).
+      const reliefBasis = isRetro ? `${LAW.SURCHARGE_RELIEF} · ${LAW.SURCHARGE_RELIEF_RETRO}` : LAW.SURCHARGE_RELIEF;
       const rule = isRetro
         ? `2026.5.10.~12.31.에 양도한 주택도 대통령령으로 정하는 주택이고 2027.1.1. 이후 예정신고 또는 확정신고를 하면 다주택 중과 가산율이 ${rates}입니다(${LAW.SURCHARGE_RELIEF_RETRO}). `
         : `보유기간 등을 고려하여 대통령령으로 정하는 주택은 ${t < Y2028 ? "2027년" : "2028년"} 양도분의 다주택 중과 가산율이 ${rates}입니다. `;
@@ -181,12 +230,14 @@ export function amendment2027Notices(f: Amendment2027Facts): Amendment2027Notice
           text:
             `${rule}${isRetro ? "두 요건에 모두 해당한다고 답해" : "완화 대상 주택이라고 답해"} ` +
             (f.isShortTermRateApplied
-              ? "이 가산율로 비교했지만, 보유기간 2년 미만 단기세율로 계산한 세액이 더 커서 단기세율을 적용했습니다. "
-              : "이 가산율로 계산했습니다. ") +
+              ? isRetro
+                ? `이 가산율로 비교했지만, 보유기간 2년 미만 단기세율(${TRANSFER.TAX_RATE_SHORT_1Y_TO_2Y} · ${TRANSFER.TAX_RATE_SHORT_UNDER_1Y})로 계산한 세액이 더 커서 단기세율을 적용했습니다. ${RETRO_SHORT_TERM_UNSETTLED} `
+                : "이 가산율로 비교했지만, 보유기간 2년 미만 단기세율로 계산한 세액이 더 커서 단기세율을 적용했습니다. "
+              : RELIEF_RATE_APPLIED_SENTENCE) +
             "대상 주택을 정하는 시행령은 아직 공포되지 않았으므로 신고 전에 확인하세요." +
             (isRetro ? " 2026년에 예정신고를 했더라도 2027년에 확정신고를 하면 적용하는 것으로 보았으며, 이에 관한 해석례는 아직 없습니다. 기한후신고·수정신고·경정청구만 하는 경우에는 적용하지 않습니다." : "") +
             (f.isShortTermRateApplied ? "" : RELIEF_APPLIED_TAIL),
-          legalBasis: LAW.SURCHARGE_RELIEF,
+          legalBasis: reliefBasis, // SR1225-123
         });
       } else if (f.surchargeRelief !== "no") {
         out.push({
@@ -194,7 +245,7 @@ export function amendment2027Notices(f: Amendment2027Facts): Amendment2027Notice
           tag: CHECK_TAG,
           label: "다주택 중과 가산율 한시 완화",
           text: `${rule}대상 주택을 정하는 시행령이 아직 공포되지 않았고 ${isRetro ? "두 요건을 모두 확인하지 못해" : "완화 대상인지 알 수 없어"}, 원칙 가산율(2주택 20%p·3주택 이상 30%p)로 계산합니다.`,
-          legalBasis: LAW.SURCHARGE_RELIEF,
+          legalBasis: reliefBasis, // SR1225-123
         });
       }
     }
@@ -350,9 +401,9 @@ export function amendment2027Lines(notices: readonly Amendment2027Notice[] | und
 
 /**
  * 이 엔진이 2026.12.22. 공포 개정을 **어디까지 반영했는가**. 결과(`lawRevisionLevel`)에 실어 이력과 함께 저장한다.
- * 1 = 고지만(세액은 개정 전 규정). 2 = 감면 기한 연장(조특법 §77·§77의2 양도기한, §98의9·§71의2 취득기한). 3 = 조특법 §133① 5년 한도에 §70·§69의4·종전 §66~§68 현물출자 이력 합산(부칙 §35② 포함)과 겸용주택 기사용 기본공제 차감. 4 = 다주택 중과 가산율 완화(§104⑧ · 2027~2028년 양도 · 대상으로 답한 주택). 5 = 2026.5.10.~12.31. 양도분 중과 완화 소급(부칙 §14②). 6 = 장기거주 1세대1주택 기본공제 2,500만원(§103① 단서 · 2027.1.1. 이후 양도). 7 = 공공매입임대주택 건설용 토지 감면(조특법 §97의10). 8 = 겹치는 감면을 세액 합계로 선택(§127⑦). 9 = 다건 가산세 기준(예정신고 세액)에 5년 감면 이력 반영(§133). 10 = 다건 가산세 기준에 같은 해 먼저 양도한 자산의 감면 반영(§133 «자산양도의 순서»). 세액을 바꾸는 PR마다 1 올린다. 표지가 없는 옛 결과는 0으로 읽는다.
+ * 1 = 고지만(세액은 개정 전 규정). 2 = 감면 기한 연장(조특법 §77·§77의2 양도기한, §98의9·§71의2 취득기한). 3 = 조특법 §133① 5년 한도에 §70·§69의4·종전 §66~§68 현물출자 이력 합산(부칙 §35② 포함)과 겸용주택 기사용 기본공제 차감. 4 = 다주택 중과 가산율 완화(§104⑧ · 2027~2028년 양도 · 대상으로 답한 주택). 5 = 2026.5.10.~12.31. 양도분 중과 완화 소급(부칙 §14②). 6 = 장기거주 1세대1주택 기본공제 2,500만원(§103① 단서 · 2027.1.1. 이후 양도). 7 = 공공매입임대주택 건설용 토지 감면(조특법 §97의10). 8 = 겹치는 감면을 세액 합계로 선택(§127⑦). 9 = 다건 가산세 기준(예정신고 세액)에 5년 감면 이력 반영(§133). 10 = 다건 가산세 기준에 같은 해 먼저 양도한 자산의 감면 반영(§133 «자산양도의 순서»). 11 = 납부지연가산세 끝일(국세기본법 §47의4①1호)·기한 후 신고 1주일 이내 75% 감면(§48②2호). 12 = 중과 완화 병기 세액의 납부지연가산세(이미 낸 세액 고정)와 「가산세 계산하기」의 지방소득세 미납세액 정정. 13 = 장기거주 1세대1주택 기본공제의 대상 판정(영 §155⑳ 세대 · 2021년 전 분양권 · 소유자가 다른 토지와 건물)과 초과분 배분(청산금 수령분 · 비과세 보유요건을 채우지 못한 토지 제외) 정정, 배우자 이월과세 주택의 표2 거주기간을 배우자 취득일부터 산정(사전-2022-법규재산-0523). 14 = 수용 감면(조특법 §77)의 이월과세 취득일을 증여자 취득일로(§77⑨) · 대토보상·개발제한구역 감면은 증여받은 날, 수용으로 인한 이월과세 배제를 고시일·증여일로 판정(소득세법 §97의2②1호), 다건 장기거주 기본공제 초과분의 감면 상한을 호별로. 15 = 토지·건물 파트 이월과세의 다건 세율 보유기간을 증여자 취득일부터(소득세법 §104②2호), 해당 호가 다른 토지·건물 파트(겸용주택의 부수토지 포함)는 세율이 우연히 같아도 따로 계산(§104⑤2호). 16 = 주택보다 나중에 따로 취득한 부수토지의 거주요건과 겸용주택 「함께 양도」 비과세 판정 정정(#4905), 겸용주택의 상가를 주택으로 바꾼 날부터의 거주 · 비과세 판정과 바꾼 부분의 중과(#4909), 인구감소지역 · 관심지역 주택의 주택 수 제외 판정(#4914), 중과 주택의 배율 초과 토지분 장기보유특별공제와 건물을 함께 양도하지 않은 주택 부수토지의 비과세 · 표2 제외(#4915), 2009.3.16.~2012.12.31. 취득 특례의 판정일과 잔금 전 용도변경 계약의 다주택 중과(#4917), §104⑤ 합산 화면이 두 계산 밖에서 이미 쓴 기본공제를 다시 빼던 것(T27-17). 17 = 토지·건물·필지 파트의 기본공제 순서를 총 부담이 작은 것으로(§103② · 자산 1건 신고의 단건 = 다건 = 함께 양도 · T27-04), 장기거주주택 초과분이 있을 때 주택 파트의 공제 합을 그 주택의 소득까지로(T27-05), 다건 · 함께 양도의 장기거주주택 초과분을 단건과 같게(건물 차손을 주택 몫 한도에서 두 번 빼지 않는다 · T27-06), 겸용주택 §104⑤2호 안의 기본공제 순서를 국세 + 지방을 합한 낼 세금 기준으로, 다건 · 함께 양도 소득금액 차감형 감면의 농어촌특별세(감면 전 산출세액의 기본공제 배분)를 자산 카드 순서와 무관하게. 18 = 공공매입임대 건설용 토지 감면(조특법 §97의10)을 받는 토지의 필지 · 부분이 세율의 두 호에 걸치면 감면세액을 합산이 아니라 호별로 산정(T27-35 — 같은 신고의 다른 감면세액도 호별 산정으로 함께 바뀐다). 19 = 피상속인 경작기간을 합산한 자경농지 감면(조특법 §69 · 영 §66⑪)도 필지 · 부분이 두 호에 걸치면 본인 경작과 똑같이 호별로 산정. 세액을 바꾸는 PR마다 1 올린다. 표지가 없는 옛 결과는 0으로 읽는다.
  */
-export const CURRENT_LAW_REVISION_LEVEL = 10;
+export const CURRENT_LAW_REVISION_LEVEL = 19;
 
 /** 개정이 닿는 양도인가 — 2027.1.1. 이후 양도, 또는 2026.5.10. 이후 다주택 중과가 걸린 양도(부칙 §14②). */
 export function isAffectedByAmendment2027(transferDate: Date, isMultiHouseSurchargeApplied: boolean): boolean {

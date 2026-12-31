@@ -17,7 +17,7 @@ const COMPUTED_TAX = 1_941_773_000;
 const TAX_BASE = 46_220_000_000;
 const GIFT_TAX_BASE = 23_110_000_000;
 
-describe("§28① 안분 한도 — 곱이 2^53을 넘는 입력 (리뷰 5번 회귀)", () => {
+describe("§28② 안분 한도 — 곱이 2^53을 넘는 입력 (리뷰 5번 회귀)", () => {
   it("전제: 이 입력의 double 곱은 정확값보다 1원 적다", () => {
     expect(GIFT_TAX_BASE * COMPUTED_TAX).toBeGreaterThan(Number.MAX_SAFE_INTEGER);
     expect(Math.floor((GIFT_TAX_BASE * COMPUTED_TAX) / TAX_BASE)).toBe(970_886_499);

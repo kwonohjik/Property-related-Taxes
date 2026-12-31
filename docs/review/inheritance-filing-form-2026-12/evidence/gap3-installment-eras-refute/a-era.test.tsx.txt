@@ -1,0 +1,13 @@
+import { describe, it, vi } from "vitest";
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), back: vi.fn() }), usePathname: () => "/", useSearchParams: () => new URLSearchParams() }));
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(false) }));
+vi.mock("@react-pdf/renderer", async (orig) => ({ ...(await orig<object>()), PDFDownloadLink: () => null }));
+import { fbLand, genLand, go } from "./rig";
+const base = (deathDate: string, mode = "straight20") => ({ deathDate, estateItems: [fbLand(3e10), genLand(5e10)], familyBusinessValue: "30000000000", familyBusinessYears: "15", installmentFamilyBusiness: true, installmentFbMode: mode, installmentYears: deathDate < "2022-01-01" ? "5" : "10" });
+describe("01 시기", () => {
+  it("상속개시일별", async () => {
+    for (const d of ["2021-12-31", "2022-01-01", "2022-03-20", "2022-12-31", "2023-01-01"]) await go(`01 ${d} 20년균등`, base(d));
+    await go("01 2022-03-20 거치", base("2022-03-20", "grace10"));
+    await go("09 2016-08-10", { ...base("2016-08-10") });
+  }, 300000);
+});

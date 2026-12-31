@@ -9,7 +9,7 @@
  * 행 구성:
  *   ① 원본 증여세 과세가액 (§53 공제 차감 전)      originalNetGift (A)
  *   ② 총 결정세액 (수렴값)                          totalGiftTax (T*)  — 신규, optional
- *   ③ 수증자 본인 납부                              doneePaidTax (P)   — 신규, P>0만 노출
+ *   ③ 수증자 본인 납부                              doneePaidTax (P, roundingGap이 있으면 그만큼 더) — 0보다 클 때만 노출
  *   ④ 증여자 대납분 (총세액 − 수증자 납부)          donorPaidTax (D)
  *   ⑤ gross-up 후 최종 과세표준                     grossedUpNetGift (V*)
  *
@@ -72,6 +72,13 @@ export function GiftDonorPaidGrossUpSection({ grossUp }: Props) {
           <span className="font-mono tabular-nums">{formatKRW(grossUp.grossedUpNetGift)}</span>
         </div>
       </div>
+
+      {grossUp.roundingGap !== undefined && (
+        <p className="px-3 text-xs text-violet-700 dark:text-violet-300" data-testid="gross-up-rounding-gap">
+          ※ 원 미만을 버리기 때문에 반복 계산이 한 금액으로 모이지 않고 {formatKRW(grossUp.roundingGap)}원 차이로 오갑니다. 남는{" "}
+          {formatKRW(grossUp.roundingGap)}원은 수증자가 낸 것으로 보았습니다.
+        </p>
+      )}
 
       {/* P ≥ T* 경계 케이스 (A-3): 증여자 대납분 없음 안내 */}
       {grossUp.donorPaidTax === 0 && (

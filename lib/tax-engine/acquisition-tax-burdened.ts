@@ -81,7 +81,7 @@ function corpAdditionalType(r: CorpSurchargeResult, isOnerousHousing: boolean): 
  *
  * @param input           엔진 입력 (물건·취득자·조정지역·증여자 관계 등)
  * @param breakdown       과세표준 분리 결과 (유상분·무상분)
- * @param taxBase         전체 과세표준 (세율 구간 판정 기준)
+ * @param taxBase         세율 구간 판정 가액 — 전체 과세표준, 지분·부속토지만 취득이면 전체 주택 가액
  * @param resolvedHouseCount 취득 후 주택 수 (§13의2① 판정)
  * @param acquisitionDate 취득일 (§28의2 1호 저가주택 한도 연혁 — 대통령령 제35477호 부칙 제2조)
  * @param isCorpMetro     대도시 법인 중과 문맥(§13②) — 2020.8.12. 전 취득의 종전 §13② 분리 적용에 쓴다
@@ -95,8 +95,14 @@ export function computeBurdenedGiftResult(
   isCorpMetro = false,
   /** 농특세 서민주택 scope(전체 과세표준 기준) — partial이면 유상분·무상분 몫(사용자 입력)으로 나눠 부분별 6호에 건다 */
   natScope?: NatHousingScope,
+  /** 배우자·직계존비속 매매의 유상·증여 분리(§7⑪) — 유상분이 채무 인수가 아니라 매매계약이다 */
+  familySale?: { pre17473: boolean },
+  /** 주택의 부속토지만 취득 — 건물 소유자 예외(§11④)는 유상분에만 걸린다 */
+  houseLand?: { buildingOwner: boolean },
 ): BurdenedGiftComputation {
   const { onerousTaxBase = 0, gratuitousTaxBase = 0 } = breakdown;
+  const onerousCause = familySale ? "purchase" : "burdened_gift";
+  const onerousRateBook = houseLand?.buildingOwner ? "building" : input.propertyType;
   const natParts = natHousingScopeForBurdened(natScope, input, onerousTaxBase, gratuitousTaxBase);
 
   // [H5] 주택이면 유상분에 §13의2① 다주택 중과, 무상분에 §13의2② 증여 중과를 각각 반영.
@@ -110,17 +116,18 @@ export function computeBurdenedGiftResult(
   let onerousPre17473FourHouseRate: number | undefined;
   let onerousPre17473CorpRate: number | undefined;
   let gratuitousPre17473CorpRate: number | undefined;
-  const pre17473 = input.propertyType === "housing" && isBeforeSurcharge17473(acquisitionDate);
+  const pre17473 = input.propertyType === "housing" && (isBeforeSurcharge17473(acquisitionDate) || familySale?.pre17473 === true);
   // 유상분 표준세율 — 2020.1.1. 전 취득이면 종전 §11①8호(6억 초과 9억 이하 2%, 법률 제16855호 부칙 제3조)
   const pre16855HousingRate = input.propertyType === "housing" && isPre16855HousingRateDate(acquisitionDate);
   // 무상분 표준세율 — §11①2호 단서 비영리사업자(시행령 §22)면 2.8%
   const nonprofitBusinessOperator = isNonprofitBusinessOperatorInput(input);
+  const nonRealtyKind = input.nonRealtyKind;
   if (pre17473 && input.acquiredBy !== "individual" && isCorpMetro) {
     onerousPre17473CorpRate =
-      getBasicRate(input.propertyType, "purchase", taxBase, { pre16855HousingRate }).rate + ACQUISITION_CONST.HEAVY_TAX_BASE_RATE * 2;
+      getBasicRate(onerousRateBook, "purchase", taxBase, { pre16855HousingRate, nonRealtyKind }).rate + ACQUISITION_CONST.HEAVY_TAX_BASE_RATE * 2;
     gratuitousPre17473CorpRate = Math.max(
       0,
-      getBasicRate(input.propertyType, "gift", taxBase, { nonprofitBusinessOperator }).rate * ACQUISITION_CONST.METRO_CORP_MULTIPLIER -
+      getBasicRate(input.propertyType, "gift", taxBase, { nonprofitBusinessOperator, nonRealtyKind }).rate * ACQUISITION_CONST.METRO_CORP_MULTIPLIER -
         ACQUISITION_CONST.METRO_CORP_DEDUCTION
     );
   } else if (pre17473) {
@@ -139,7 +146,7 @@ export function computeBurdenedGiftResult(
     const effectiveIsRegulatedArea = resolveRegulatedAreaStatus(input.isRegulatedArea, {
       contractDateBeforeRegulation: input.contractDateBeforeRegulation,
       hasContractDepositProof: input.hasContractDepositProof,
-      acquisitionCause: "burdened_gift", // §13의2④는 매매계약만 — 부담부증여 유상분에는 적용하지 않는다(U5)
+      acquisitionCause: onerousCause, // §13의2④는 매매계약만 — 부담부증여 유상분에는 적용하지 않는다(U5)
     });
     const stdValue = input.wholeHouseStandardValue ?? 0;
     const lowValueExcluded =
@@ -161,7 +168,7 @@ export function computeBurdenedGiftResult(
     // §28의2 2~16·18호 — 유상분도 §13의2①이라 같은 예외(안내 문구는 메인 assessSurcharge가 낸다)
     const acquiredExcluded = assessAcquiredHouseExclusion({
       code: input.acquiredHouseExclusion,
-      acquisitionCause: "burdened_gift",
+      acquisitionCause: onerousCause,
       acquisitionDate,
       areaSqm: input.areaSqm,
       isMetropolitanRegion: input.isMetropolitanRegion,
@@ -202,8 +209,8 @@ export function computeBurdenedGiftResult(
   //   (메인 경로 `finalRate`의 max와 같다). 별장은 2023.3.14. 이후 취득분부터 중과 폐지.
   const isHousing = input.propertyType === "housing";
   const onerousBasicRate =
-    onerousPre17473FourHouseRate ?? getBasicRate(input.propertyType, "purchase", taxBase, { pre16855HousingRate }).rate;
-  const gratuitousBasicRate = getBasicRate(input.propertyType, "gift", taxBase, { nonprofitBusinessOperator }).rate;
+    onerousPre17473FourHouseRate ?? getBasicRate(onerousRateBook, "purchase", taxBase, { pre16855HousingRate, nonRealtyKind }).rate;
+  const gratuitousBasicRate = getBasicRate(input.propertyType, "gift", taxBase, { nonprofitBusinessOperator, nonRealtyKind }).rate;
   const luxuryApplies =
     input.isLuxuryProperty === true &&
     !(input.luxuryType === "villa" && !isVillaLuxurySurchargeApplicable(acquisitionDate));
@@ -263,10 +270,11 @@ export function computeBurdenedGiftResult(
   const gratuitousLuxuryApplied = gratuitousCorp ? undefined : gratuitousLuxury;
 
   const bg = calcBurdenedGiftTax(onerousTaxBase, gratuitousTaxBase, input.propertyType, taxBase, {
-    onerousRate: onerousCorp?.surchargeRate ?? onerousOtherRate,
+    onerousRate: onerousCorp?.surchargeRate ?? onerousOtherRate ?? (houseLand?.buildingOwner ? onerousBasicRate : undefined),
     gratuitousRate: gratuitousCorp?.surchargeRate ?? gratuitousOtherRate,
     pre16855HousingRate,
     nonprofitBusinessOperator,
+    nonRealtyKind,
   });
   const onerousCorpSurcharged = onerousPre17473CorpRate !== undefined && !onerousLuxuryApplied;
   const gratuitousCorpSurcharged = gratuitousPre17473CorpRate !== undefined && !gratuitousLuxuryApplied;
@@ -300,16 +308,18 @@ export function computeBurdenedGiftResult(
     onerousTaxBase, bg.onerousRate, bg.onerousTax, input.propertyType, input.areaSqm,
     {
       acquisitionCause: "purchase",
+      isCoOwnershipSplit: houseLand?.buildingOwner === true,
       isSurcharged: onerousSurchargeRate !== undefined || onerousCorpSurcharged || !!onerousLuxuryApplied || !!onerousCorp,
       surchargeType: onerousEduType,
       isRuralRegion: input.isRuralRegion,
+      nonRealtyKind,
       natHousingScope: natParts.onerous,
       basicRate: onerousLuxuryApplied || onerousCorp
         ? onerousBasicRate
         : onerousSurchargeRate !== undefined
           ? SURCHARGE_BASE_STANDARD_RATE
           : onerousCorpSurcharged
-          ? getBasicRate(input.propertyType, "purchase", taxBase, { pre16855HousingRate }).rate
+          ? getBasicRate(onerousRateBook, "purchase", taxBase, { pre16855HousingRate, nonRealtyKind }).rate
           : bg.onerousRate,
     }
   );
@@ -320,13 +330,14 @@ export function computeBurdenedGiftResult(
       isSurcharged: gratuitousSurchargeRate !== undefined || gratuitousCorpSurcharged || !!gratuitousLuxuryApplied || !!gratuitousCorp,
       surchargeType: gratuitousEduType,
       isRuralRegion: input.isRuralRegion,
+      nonRealtyKind,
       natHousingScope: natParts.gratuitous,
       basicRate: gratuitousLuxuryApplied || gratuitousCorp
         ? gratuitousBasicRate
         : gratuitousSurchargeRate !== undefined
           ? SURCHARGE_BASE_STANDARD_RATE
           : gratuitousCorpSurcharged
-          ? getBasicRate(input.propertyType, "gift", taxBase, { nonprofitBusinessOperator }).rate
+          ? getBasicRate(input.propertyType, "gift", taxBase, { nonprofitBusinessOperator, nonRealtyKind }).rate
           : bg.gratuitousRate,
     }
   );
@@ -360,7 +371,7 @@ export function computeBurdenedGiftResult(
 }
 
 /** 부분별 중과 사유·근거 — 그 부분에 쓴 법인 중과 또는 사치성 판정(분리 전 단일 판정 대신 싣는다) */
-export function burdenedPartNotices(c: BurdenedGiftComputation): { warnings: string[]; legalBasis: string[] } {
+export function burdenedPartNotices(c: BurdenedGiftComputation, splitLabel = "부담부증여"): { warnings: string[]; legalBasis: string[] } {
   const warnings: string[] = [];
   const legalBasis: string[] = [];
   for (const [label, r] of [
@@ -368,7 +379,7 @@ export function burdenedPartNotices(c: BurdenedGiftComputation): { warnings: str
     ["무상분", c.corp?.gratuitous ?? c.luxury?.gratuitous],
   ] as const) {
     if (!r) continue;
-    warnings.push(`부담부증여 ${label} — ${r.reason}`);
+    warnings.push(`${splitLabel} ${label} — ${r.reason}`);
     legalBasis.push(...r.legalBasis);
   }
   return { warnings, legalBasis };
@@ -382,7 +393,8 @@ export function describeBurdenedSurcharge(
   /** 부분별 사치성 중과 — 그 부분은 사치성 분기 이름으로 적는다 */
   luxury?: BurdenedGiftComputation["luxury"],
   /** 부분별 법인·공장 중과 — 그 부분은 중과 유형 이름으로 적는다 */
-  corp?: BurdenedGiftComputation["corp"]
+  corp?: BurdenedGiftComputation["corp"],
+  splitLabel = "부담부증여"
 ): string | undefined {
   if (!b || (!b.onerousSurcharged && !b.gratuitousSurcharged)) return undefined;
   // 표시 전용 — §13② 세율(표준세율×3 − 4%p)은 부동소수로 0.07999…가 되어 내림하면 7.999%로 보인다
@@ -402,5 +414,5 @@ export function describeBurdenedSurcharge(
     parts.push(`유상분 ${corpLabel(corp?.onerous) ?? luxuryLabel(luxury?.onerous?.appliedBranch) ?? (isPre17473 ? "대도시 법인 중과(종전 §13②)" : "다주택 중과")} ${pct(b.onerousRate)}`);
   if (b.gratuitousSurcharged)
     parts.push(`무상분 ${corpLabel(corp?.gratuitous) ?? luxuryLabel(luxury?.gratuitous?.appliedBranch) ?? (isPre17473 ? "대도시 법인 중과(종전 §13② 본문)" : "증여 중과")} ${pct(b.gratuitousRate)}`);
-  return `부담부증여 — ${parts.join(" · ")} (부분별 분리 계산)`;
+  return `${splitLabel} — ${parts.join(" · ")} (부분별 분리 계산)`;
 }

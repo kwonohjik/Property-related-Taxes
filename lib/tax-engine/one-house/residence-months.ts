@@ -8,6 +8,7 @@
  * 하위 호환: `transfer-tax-exemption-holding.ts`가 앞의 두 함수를 재수출해 기존 import 경로(`transfer-tax-exemption`·`-requirements`·`-helpers`)는 무변경이다.
  * 이 파일은 그 파일의 **타입만** 가져온다(런타임 의존은 단방향).
  */
+import { selfRebuildAggregation } from "./self-rebuild-aggregation";
 import type { TransferTaxInput } from "../types/transfer.types";
 import { toOptionalDate } from "@/lib/api/date-coerce";
 import type { ResidenceReqInput } from "../transfer-tax-exemption-holding";
@@ -88,10 +89,12 @@ export function cohabitationResidenceMonthsCap(
  */
 export function resolveExemptionResidenceMonths(input: ResidenceReqInput): number {
   if (input.nonHousingToHousingConversion) return input.residencePeriodMonths;
-  return consolidateResidenceMonths(input.residencePeriodMonths, {
-    ...input,
-    cohabitationCap: cohabitationResidenceMonthsCap(input.decedentCohabitationHoldingStartDate, input.acquisitionDate),
-  });
+  return (
+    consolidateResidenceMonths(input.residencePeriodMonths, {
+      ...input,
+      cohabitationCap: cohabitationResidenceMonthsCap(input.decedentCohabitationHoldingStartDate, input.acquisitionDate),
+    }) + (selfRebuildAggregation(input)?.residenceMonths ?? 0) // §154⑧1호
+  );
 }
 
 /**
@@ -124,8 +127,18 @@ export function resolveExemptionRequirementResidenceMonths(input: ResidenceReqIn
  *
  * 🔴 **비과세 거주요건(§154①)·§155⑳ 요건에는 쓰지 않는다**(4289는 공제율만 다룬다 — 계획서 Q-3·V-5). 그쪽 소비처는 `resolveExemptionRequirementResidenceMonths`를 그대로 읽는다.
  * 표2 **공제율**의 토지 파트 거주 연수는 이 값이 아니라 `본인 거주 + 새 개월`(`transfer-tax-lthd.ts`의 토지 전용 클로저)이다.
+ * 함께 양도한 부수토지 카드는 짝 주택을 배우자에게 증여받았으면 그 주택의 증여 전 거주도 더한다 — 대상 판정은 주택과 딸린 토지가 한 결론이다(한 자산의 토지 파트와 같다).
  * 새 입력이 없으면 `resolveExemptionRequirementResidenceMonths`와 값이 같다.
  */
-export function resolveTable2SubjectResidenceMonths(input: ResidenceReqInput): number {
-  return resolveExemptionRequirementResidenceMonths(input) + landPartPriorResidenceMonths(input);
+export function resolveTable2SubjectResidenceMonths(input: ResidenceReqInput & Pick<TransferTaxInput, "appurtenantHouseVerdict">): number {
+  return resolveTable2SubjectBaseResidenceMonths(input) + landPartPriorResidenceMonths(input) + (input.appurtenantHouseVerdict?.houseSpouseGift?.priorResidenceMonths ?? 0);
+}
+
+/**
+ * 표2 대상 판정의 기본값 — 비과세 거주요건 값에서 원조합원의 헐린 주택 거주를 뺀다. 청산금 납부분은 신축주택 거주만으로 판정하는데
+ * (대법원 2025두34147) 「주택」 입력은 기존 건물분과 나누지 않으므로 더하지 않고, 갈리면 확인 필요를 낸다. 자가 재건축은 그대로 더한다.
+ */
+export function resolveTable2SubjectBaseResidenceMonths(input: ResidenceReqInput): number {
+  const member = !input.nonHousingToHousingConversion && input.selfRebuiltHouse?.originalMember;
+  return resolveExemptionRequirementResidenceMonths(input) - (member ? (selfRebuildAggregation(input)?.residenceMonths ?? 0) : 0);
 }

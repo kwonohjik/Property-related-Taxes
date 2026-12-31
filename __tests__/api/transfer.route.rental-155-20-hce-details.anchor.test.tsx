@@ -120,7 +120,7 @@ function withRental(f: Form): Form {
   return f;
 }
 
-const RENTAL_ROW: HouseEntry = { ...ROW, id: "h4", acquisitionDate: "2016-01-01", isLongTermRental: true, isApartment: false };
+const RENTAL_ROW: HouseEntry = { ...ROW, id: "h4", acquisitionDate: "2016-01-01", isLongTermRental: true, rentalType: "A", rentalStartOfficialPrice: "300000000", isApartment: false };
 
 /** (a) §99의4 농어촌주택 명부 행 — 취득 당시 기준시가 2.5억 · 2020 취득 (HV-3 시료) */
 const RURAL_ROW: HouseEntry = {

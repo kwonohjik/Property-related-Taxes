@@ -1,0 +1,30 @@
+import { it, vi, beforeEach, afterEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => ({ ...(await o<typeof import("@/lib/db/tax-rates")>()), preloadTaxRates: vi.fn() }));
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+afterEach(() => vi.unstubAllGlobals());
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { mk, row, multi, multiGate, log, reset, cs, runSingle, addAsset } from "./__probe_vS4r_lib3";
+import { collectStepIssues } from "@/lib/calc/transfer-tax-validate";
+import { sellingHouseExclusionVisible } from "@/lib/calc/house-count-inputs-scope";
+const F = "a_h77.txt";
+const SP = "1171010100";
+const iss = (f: any) => [0, 1, 2, 3, 4].flatMap((s) => { try { return collectStepIssues(s, f).map((i: any) => `${s}:${String(i.message).slice(0, 80)}`); } catch (e) { return [`throw${s} ${String(e).slice(0, 60)}`]; } });
+const H = (acq: string, td: string, declared: boolean, notice: string, houses: any[], rel: any = {}) => mk("s", acq, td, "1200000000", "500000000", houses, { ...(declared ? { sellingHouseExclusion: { isTaxSpecialExemption: true } } : {}) }, { regionCode: SP, transferCause: "public_expropriation", expropriationNoticeDate: notice, reductions: [{ type: "public_expropriation", expropriationCash: "1200000000", expropriationBond: "0", expropriationBondHoldingYears: "none", expropriationApprovalDate: notice }], ...rel });
+const R3 = () => [row("x", "2015-07-01", { regionCode: SP }), row("y", "2010-02-01", { regionCode: SP })];
+const R2 = () => [row("x", "2010-02-01", { regionCode: SP })];
+const one = async (label: string, f: any) => { const s: any = await runSingle(f); const r = s.r; const all = JSON.stringify(s.json); log(F, `${label} vis=${(() => { try { return sellingHouseExclusionVisible(f); } catch { return "?"; } })()} ⑧=${JSON.stringify(iss(f))} st=${s.status} 산출=${r.calculatedTax} 세율=${r.appliedRate} 가산=${r.surchargeRate} 장특=${r.longTermHoldingDeduction} 감면=${r.reductionAmount}(${r.reductionTypeApplied}) 총=${r.totalTax} 배제=${JSON.stringify((r.multiHouseSurchargeDetail?.exclusionReasons ?? []).map((e: any) => e.type))} W=${JSON.stringify([...(r.warnings ?? []), ...(r.multiHouseSurchargeDetail?.warnings ?? [])].map((w: string) => w.slice(0, 150)))} 응답에5호언급=${/167조의3제1항제5호|§167의3①5호|감면주택/.test(all)} body.sell5=${JSON.stringify(s.body?.houses?.find?.((h: any) => h.isTaxSpecialExemption) ? true : false)} ${s.status !== 200 ? all.slice(0, 300) : ""}`); };
+it("§77 × 5호 — 새 시료", async () => {
+  reset(F);
+  for (const td of ["2021-02-16", "2021-02-17", "2021-09-01"]) for (const dec of [false, true]) await one(`3주택 ${td} 선언=${dec}`, H("2013-04-10", td, dec, "2019-05-02", R3()));
+  for (const dec of [false, true]) await one(`3주택 2026-07-15 완화no 선언=${dec}`, H("2013-04-10", "2026-07-15", dec, "2024-05-02", R3(), { surchargeReliefHouse: "no" }));
+  for (const dec of [false, true]) await one(`2주택 2021-09-01 선언=${dec}`, H("2013-04-10", "2021-09-01", dec, "2019-05-02", R2()));
+  // §77 요건 미달(고시일 2년 전 취득 아님)
+  for (const dec of [false, true]) await one(`3주택 2021-09-01 §77 미달 선언=${dec}`, H("2018-09-20", "2021-09-01", dec, "2019-05-02", R3()));
+  // 대조: 수용 아님(일반 양도)
+  await one("3주택 2021-09-01 일반양도", mk("s", "2013-04-10", "2021-09-01", "1200000000", "500000000", R3(), {}, { regionCode: SP }));
+  // 다건
+  for (const dec of [false, true]) { const forms = [H("2013-04-10", "2021-09-01", dec, "2019-05-02", R3()), mk("x", "2015-07-01", "2021-11-01", "800000000", "500000000", [row("y", "2010-02-01", { regionCode: SP })], {}, { regionCode: SP })]; const m = await multi(forms); log(F, `다건 선언=${dec} gate=${JSON.stringify(multiGate(forms))} ${m.status} ${cs(m.data, true)} ${m.err ? JSON.stringify(m.err).slice(0, 300) : ""}`); }
+  for (const dec of [false, true]) { const f = addAsset(H("2013-04-10", "2021-09-01", dec, "2019-05-02", R3()), { assetKind: "land", landNature: "standalone", acquisitionDate: "2008-01-10", actualSalePrice: "400000000", fixedAcquisitionPrice: "150000000", addressJibun: "토지", regionCode: "4711010100" }); const s: any = await runSingle(f); log(F, `함께 선언=${dec} ⑧=${JSON.stringify(iss(f))} st=${s.status} ${cs(s.json?.data?.aggregated, true)} ${s.status !== 200 ? JSON.stringify(s.json).slice(0, 300) : ""}`); }
+});

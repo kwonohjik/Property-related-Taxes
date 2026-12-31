@@ -196,6 +196,7 @@ export function applyPhase3Normalize(a: Record<string, unknown>): void {
   // ── Phase 3 (2026-05-12) — 증여세 통합 + 사전증여 5필드 fallback ──
   // 이전 세션 sessionStorage rehydrate 시 신규 필드가 undefined여서 콘솔 에러 또는 빈 폼 렌더 위험.
   if (a.bgDonorRelation === undefined) a.bgDonorRelation = "";
+  if (a.bgDoneeSameHousehold !== "yes" && a.bgDoneeSameHousehold !== "no") a.bgDoneeSameHousehold = "";
   if (a.bgIsMinorDonee === undefined) a.bgIsMinorDonee = false;
   if (a.bgIsGenerationSkip === undefined) a.bgIsGenerationSkip = false;
   if (a.bgIsFiledOnTime === undefined) a.bgIsFiledOnTime = true;

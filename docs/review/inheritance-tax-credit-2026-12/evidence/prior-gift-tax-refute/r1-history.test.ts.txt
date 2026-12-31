@@ -1,0 +1,43 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { POST } from "@/app/api/calc/inheritance/route";
+import { calcGiftTax } from "@/lib/tax-engine/gift-tax";
+import { calcGiftTaxWithDonorPaidTax } from "@/lib/tax-engine/gift-tax-grossup";
+import { candidateToPriorGifts, filterInheritancePriorGiftCandidates } from "@/lib/calc/prior-gift-lookup";
+import { UK, engine, expectFinal, giftRecord, inhBody, item, route } from "./rh";
+
+const toRows = (record: any, death = "2026-03-01") => {
+  const c = filterInheritancePriorGiftCandidates([record], death, []);
+  return { c, rows: c.candidates.flatMap((x) => candidateToPriorGifts(x, { forInheritance: true })).map((g) => ({ ...g, doneeId: "k1", beneficiaryType: "heir", isHeir: true })) };
+};
+
+it("R01 — §71 감면 농지 이력(모 → 성년 자녀, 2021-05-10)", async () => {
+  for (const v of [4 * UK, 12 * UK]) {
+    const land = { id: "f", category: "real_estate_land", name: "논", marketValue: v, isFarmlandGiftReduction: true };
+    const { record, result } = giftRecord("farm" + v, { giftDate: "2021-05-10", donor: "mother", giftItems: [land] }, calcGiftTax);
+    console.log(`[R01 ${v}] 증여세 이력 산출 ${result.computedTax} 결정 ${result.finalTax} 감면`, JSON.stringify(result.farmlandReductionDetail ?? result.farmlandReduction ?? null)?.slice(0, 300));
+    const { c, rows } = toRows(record);
+    console.log(`[R01 ${v}] 후보 ${c.candidates.length} 경고 ${JSON.stringify(c.warnings)} 행 ${JSON.stringify(rows.map((r: any) => ({ a: r.giftAmount, b: r.giftTaxBase, t: r.giftTaxPaid, src: r.sourceCalculationId })))}`);
+    const got = engine(rows); const none = engine([]);
+    const p = await route(POST, inhBody(rows));
+    console.log(`[R01 ${v}] ⑧ ${got.v8} 과세가액 ${got.과세가액} 증여공제 ${got.증여공제} 결정 ${got.결정} route ${p.status}/${p.final} ${p.err ?? ""} | 사전증여 없음 결정 ${none.결정} | 독립기대(가산0) ${JSON.stringify(expectFinal(30 * UK, 0, 0))} warnings ${JSON.stringify(got.warnings).slice(0, 400)}`);
+  }
+});
+
+it("R02 — §36 대납 이력(부 → 성년 자녀 현금 3억, 2019-09-02)", async () => {
+  const { record, result } = giftRecord("paid", { giftDate: "2019-09-02", donor: "father", giftItems: [item(3 * UK)], donorPaysGiftTax: true, donorHasJointLiability: false }, calcGiftTaxWithDonorPaidTax);
+  const D = result.donorPaidTaxGrossUp?.donorPaidTax;
+  console.log(`[R02] 증여세 이력 gross ${result.grossGiftValue} net ${result.netCurrentGiftValue} agg ${result.aggregatedGiftValue} 과표 ${result.taxBase} 산출 ${result.computedTax} 결정 ${result.finalTax} 대납 ${JSON.stringify(result.donorPaidTaxGrossUp)}`);
+  const { c, rows } = toRows(record);
+  console.log(`[R02] 후보 ${c.candidates.length} 경고 ${JSON.stringify(c.warnings)} 후보메타 ${JSON.stringify(c.candidates[0])?.slice(0, 600)}`);
+  console.log(`[R02] 행 ${JSON.stringify(rows)}`);
+  const got = engine(rows); const p = await route(POST, inhBody(rows));
+  console.log(`[R02] ⑧ ${got.v8} 과세가액 ${got.과세가액} 증여공제 ${got.증여공제} 결정 ${got.결정} route ${p.status}/${p.final}`);
+  // 독립 기대: 가산 = 3억 + 대납 D, 과표 = 가산 − 5천만, 공제 = 산출세액 전액
+  const e = expectFinal(30 * UK, 3 * UK + D, result.computedTax);
+  const eNoD = expectFinal(30 * UK, 3 * UK, result.computedTax);
+  console.log(`[R02] 독립기대(대납 가산) ${JSON.stringify(e)} | 독립(가산 없이·공제 전액) ${JSON.stringify(eNoD)}`);
+});

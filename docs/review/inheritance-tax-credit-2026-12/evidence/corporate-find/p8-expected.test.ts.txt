@@ -1,0 +1,21 @@
+import { it } from "vitest";
+import { GAP, corp, land, input, run, cgift, won, dump } from "./h";
+import type { Heir } from "@/lib/tax-engine/types/inheritance-gift.types";
+const D = (a: bigint, b: bigint, c: bigint) => { const n = a * b; const q = n / c; return Number((n - q * c) * 2n >= c ? q + 1n : q); };
+it("같은 법인 유증+증여 — 령 §3① 문언 기대값", () => {
+  const items = [land("e1", 2e9, [{ heirId: "gap", amount: 2e9 }]), land("e2", 1e9, [{ heirId: "c1", amount: 1e9 }])];
+  const sh = [{ id: "a", relation: "heir" as const, heirRef: "gap", name: "갑", shareRatio: 1 }];
+  const r = run(input("2026-06-01", [GAP, corp("c1", sh)], items, [cgift("c1", "2023-01-01", 5e8, 9e7)]));
+  dump("코드", r);
+  const T = BigInt(r.computedTax), TB = BigInt(r.taxBase), G = 500_000_000n;
+  const Ih = BigInt(r.heirAllocationResult!.perHeir.gap.indirectTaxBaseShare), Ic = BigInt(r.heirAllocationResult!.perHeir.c1.indirectTaxBaseShare);
+  console.log("합", Ih + Ic + G, "TB", TB);
+  const heir = D(T, Ih, TB); const c5 = D(T, Ic, TB); const corpAll = D(T, Ic + G, TB);
+  console.log("기대 갑 ⑪", won(heir), "신고세액공제 후", won(heir - Math.round(heir * 0.03)), "⑤(④ 기준)", won(c5), "법인 전체 면제", won(corpAll), "⑪지분 100%", won(c5 - 1e8));
+  // 가산세 없음. 세대생략 분모
+});
+it("Z4 감정수수료", () => {
+  const it2 = { id: "e", category: "real_estate_land", name: "토지", appraisedValue: 6e8, heirAllocations: [{ heirId: "gap", amount: 6e8 }] } as never;
+  const SP: Heir = { id: "sp", relation: "spouse", name: "배우자", birthDate: "1950-01-01" };
+  dump("Z4 수수료 500만·법인 증여 10억", run({ ...input("2026-06-01", [SP, GAP, corp("c1", [])], [it2], [cgift("c1", "2023-01-01", 1e9, 2.4e8)]), appraisalFee: { realEstateAppraisalFee: 5_000_000 } } as never));
+});

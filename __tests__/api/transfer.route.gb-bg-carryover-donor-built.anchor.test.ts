@@ -178,8 +178,8 @@ describe("DB-3 B 채택 · 이월과세 배제 — 가산세 0 + 중립 안내 (
     expect(r.echo).toMatchObject({ applied: false, notAppliedReason: "scenario_b" });
     expect(r.warnings).toContain(DONOR_BUILT_NOT_APPLIED_CARRYOVER_NOTICE);
   });
-  it("②1호 수용 선언으로 이월과세 배제 → 0 · carryover_excluded · 중립 안내", async () => {
-    const r = await post(body(withDb(DB_NEW), { carryoverTaxation: CT({ exclusionDeclared: { expropriationWithin2Years: true } }) }));
+  it("②1호 수용으로 이월과세 배제 → 0 · carryover_excluded · 중립 안내", async () => {
+    const r = await post(body(withDb(DB_NEW), { carryoverTaxation: CT({ expropriation: {}, exclusionDeclared: { expropriationWithin2Years: true } }) }));
     expect(r.status, r.errText).toBe(200);
     expect(r.pen).toBe(0);
     expect(r.echo).toMatchObject({ applied: false, notAppliedReason: "carryover_excluded" });

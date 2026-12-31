@@ -1,0 +1,22 @@
+import { it } from "vitest";
+import { go, base, money, land, son, dau, gk, corp, dil, D26, corpGift, dilGift, startup, ST } from "./_h";
+
+it("F 특례 14억 + 영리법인 §28", async () => {
+  const items = [money("c1", 500_000_000, { s: 200_000_000, g: 300_000_000 })];
+  await go("F 법인", base({ death: D26, heirs: [son, gk, corp], items, gifts: [startup(3_000_000_000, 1_400_000_000), corpGift(1_000_000_000, 240_000_000)] }), { per: true });
+  await go("F 사위", base({ death: D26, heirs: [son, gk, dil], items, gifts: [startup(3_000_000_000, 1_400_000_000), dilGift(1_010_000_000, 240_000_000)] }), { per: true });
+});
+it("A §29 + 영리법인 §28", async () => {
+  const items = [money("c1", 2_500_000_000, { s: 1_500_000_000, g: 1_000_000_000 })];
+  const F = { foreignTaxPaid: 2_000_000_000, foreignInheritanceTaxBase: 2_400_000_000 };
+  await go("A 법인", base({ death: D26, heirs: [son, gk, corp], items, gifts: [corpGift(1_000_000_000, 240_000_000)], credit: F }), { per: true });
+  await go("A 사위", base({ death: D26, heirs: [son, gk, dil], items, gifts: [dilGift(1_010_000_000, 240_000_000)], credit: F }), { per: true });
+  await go("A 법인 할증없음", base({ death: D26, heirs: [son, corp], items: [money("c1", 2_500_000_000, { s: 2_500_000_000 })], gifts: [corpGift(1_000_000_000, 240_000_000)], credit: F }), { per: true });
+});
+it("C 유증 면제 + §30·§29", async () => {
+  const it2 = [money("c1", 3_000_000_000, { s: 1_000_000_000, g: 500_000_000, co: 1_500_000_000 })];
+  await go("C 없음", base({ death: D26, heirs: [son, gk, corp], items: it2 }), { per: true });
+  await go("C §30 6억", base({ death: D26, heirs: [son, gk, corp], items: it2, credit: ST(600_000_000) }), { per: true });
+  await go("C §30 4억", base({ death: D26, heirs: [son, gk, corp], items: it2, credit: ST(400_000_000) }), { per: true });
+  await go("C §29 6억", base({ death: D26, heirs: [son, gk, corp], items: it2, credit: { foreignTaxPaid: 600_000_000, foreignInheritanceTaxBase: 2_400_000_000 } }), { per: true });
+});

@@ -1,0 +1,48 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: () => ({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: () => "127.0.0.1", shouldBypassRateLimit: () => false }));
+import { calc, kid, corp, cash, mk, hg, cg, fmt, disp, eqs } from "./rh";
+
+async function show(name: string, input: any) {
+  const r = await calc(input);
+  console.log(`\n### ${name}  ⑧=${JSON.stringify(r.v)} status=${r.status}`);
+  if (r.status !== 200 || !r.result) { console.log(JSON.stringify(r.json).slice(0, 600)); return; }
+  if (!r.d) { console.log("배부표 없음 finalTax", r.result.finalTax); return; }
+  console.log(fmt(r.d.values)); console.log("표시", disp(r.d));
+  console.log("finalTax", r.result.finalTax, "credit", JSON.stringify({ g: r.result.creditDetail.giftTaxCredit, sp: r.result.creditDetail.specialTreatmentCredit, f: r.result.creditDetail.foreignTaxCredit, st: r.result.creditDetail.shortTermReinheritCredit, fc: r.result.creditDetail.filingCredit, tot: r.result.totalTaxCredit }), "corp", JSON.stringify({ a: r.result.corporateExemption?.amount, pg: r.result.corporateExemption?.priorGiftCreditAmount }));
+  console.log("등식", JSON.stringify(eqs(r.result, r.d)));
+  console.log("perHeir", JSON.stringify(Object.fromEntries(Object.entries(r.result.heirAllocationResult!.perHeir).map(([k, p]: any) => [k, { tv: p.taxableValueShare, b6: p.taxBaseShare, t11: p.computedTaxShare, lim: p.priorGiftCreditLimit, c12: p.priorGiftCredit, f15: p.finalTax, payer: p.isTaxPayer }]))));
+  console.log("경고", r.result.warnings.map((w) => w.slice(0, 160)).join("\n   "));
+}
+
+it("F1 채무 몰아 인수", async () => {
+  const heirs = [kid("a"), kid("b", 1983), kid("c", 1986)];
+  const g = [{ giftDate: "2021-06-01", giftAmount: 3e8, giftTaxPaid: 40_000_000, doneeId: "a", isHeir: true, beneficiaryType: "heir", doneeRelation: "lineal_descendant" }];
+  const est = [cash("x", 2e9, { a: 2e9 }), cash("y", 1e9, { b: 1e9 })];
+  const debt = (al: Record<string, number>) => [{ id: "d", category: "financial", name: "대출", amount: 1.6e9, heirAllocations: Object.entries(al).map(([heirId, amount]) => ({ heirId, amount })) }];
+  await show("F1-a 채무 16억 전액 c(재산 0)", mk({ heirs, estateItems: est, debtItems: debt({ c: 1.6e9 }), preGiftsWithin10Years: g }));
+  await show("F1-b 같은 채무를 a 10억·b 6억", mk({ heirs, estateItems: est, debtItems: debt({ a: 1e9, b: 6e8 }), preGiftsWithin10Years: g }));
+  await show("F1-c 채무 배분 입력 없음", mk({ heirs, estateItems: est, debtItems: [{ id: "d", category: "financial", name: "대출", amount: 1.6e9 }], preGiftsWithin10Years: g }));
+  await show("F1-d 채무 16억 c, 증여 없음", mk({ heirs, estateItems: est, debtItems: debt({ c: 1.6e9 }) }));
+  await show("F1-e c가 재산 2억 받고 채무 5억 인수(초과 3억)", mk({ heirs, estateItems: [cash("x", 2e9, { a: 2e9 }), cash("y", 1e9, { b: 8e8, c: 2e8 })], debtItems: [{ id: "d", category: "financial", name: "대출", amount: 5e8, heirAllocations: [{ heirId: "c", amount: 5e8 }] }], preGiftsWithin10Years: g }));
+});
+
+it("F2 감정평가수수료", async () => {
+  const heirs = [kid("x")];
+  const g = [{ giftDate: "2020-05-01", giftAmount: 8e8, giftTaxPaid: 165_000_000, doneeId: "x", isHeir: true, beneficiaryType: "heir", doneeRelation: "lineal_descendant" }];
+  const m = (fee: number) => mk({ heirs, estateItems: [{ id: "l", category: "real_estate_land", name: "땅", appraisedValue: 4e8 }], preGiftsWithin10Years: g, ...(fee ? { appraisalFee: { realEstateAppraisalFee: fee } } : {}) });
+  await show("F2-0 수수료 없음", m(0));
+  await show("F2-1 수수료 300만", m(3e6));
+  await show("F2-2 수수료 500만(한도)", m(5e6));
+  // 수수료가 있어도 증여가 과세표준보다 작으면?
+  await show("F2-3 수수료 300만·재산 30억", mk({ heirs, estateItems: [{ id: "l", category: "real_estate_land", name: "땅", appraisedValue: 3e9 }], preGiftsWithin10Years: g, appraisalFee: { realEstateAppraisalFee: 3e6 } }));
+});
+
+it("F3 영리법인 + 다른 공제", async () => {
+  const heirs = [kid("k"), corp()];
+  const st = { shortTermReinheritPriorDeathDate: "2025-09-01", shortTermReinheritAssets: [{ name: "전 상속분", priorValue: 6e8 }], shortTermReinheritTaxPaid: 4e8, shortTermReinheritPriorEstateValue: 6e8 };
+  await show("F3-a 법인 증여 12억 + 단기재상속", mk({ heirs, estateItems: [cash("x", 8e8, { k: 8e8 })], preGiftsWithin10Years: [cg("2023-04-01", 1.2e9)], creditInput: st }));
+  await show("F3-a0 법인 증여 없이 단기재상속(비교)", mk({ heirs: [kid("k")], estateItems: [cash("x", 8e8, { k: 8e8 })], creditInput: st }));
+  await show("F3-b 법인 유증 20억 + 외국납부 5억", mk({ heirs, estateItems: [cash("x", 2e9, { corp: 2e9 }), cash("y", 1.2e9, { k: 1.2e9 })], creditInput: { foreignTaxPaid: 5e8, foreignInheritanceTaxBase: 2.5e9 } }));
+  await show("F3-c 법인 유증 5억 + 가업승계 특례 8억", mk({ heirs, estateItems: [cash("x", 5e8, { corp: 5e8 }), cash("y", 4e8, { k: 4e8 })], preGiftsWithin10Years: [hg("k", "2021-03-01", 8e8, { specialTreatmentType: "family_business" })] }));
+  await show("F3-d 법인 증여 12억만(다른 공제 없음)", mk({ heirs, estateItems: [cash("x", 8e8, { k: 8e8 })], preGiftsWithin10Years: [cg("2023-04-01", 1.2e9)] }));
+});

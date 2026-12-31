@@ -19,6 +19,7 @@ import {
   table2HoldingOnlyRate,
 } from "./data/lthd-table2-era";
 import { multiplyByArea } from "./area-utils";
+import { TRANSFER_REDUCTION_ARTICLE } from "./legal-codes/transfer-house";
 import { table1RateAt } from "./data/lthd-table1-era";
 import { safeMultiplyThenDivide } from "./tax-utils";
 import { applyRatio } from "./tax-utils";
@@ -27,8 +28,10 @@ import type {
   MixedPartLthdEcho,
   MixedUseAssetInput,
   MixedUseDerivedAreas,
+  MixedUseHousingPart,
 } from "./types/transfer-mixed-use.types";
 import { deriveSplitLthdEcho } from "./transfer-tax-split-display";
+import { splitPartLthdExpr } from "./transfer-tax-split-display";
 import type { PreHousingDisclosureResult } from "./types/transfer.types";
 
 /**
@@ -93,6 +96,12 @@ export function buildHousingLthdEcho(a: {
   buildingHoldingRate: number;
   landDeductionAmount: number;
   buildingDeductionAmount: number;
+  /**
+   * SR1225-136(D2-V9) — 상가에서 주택으로 바꾼 부분의 표1 공제액. 위 공제액(당초 주택분)과 따로 받아 파트 공제액과 **보유분**에만 더한다
+   * (표1이라 거주분이 없다). 합쳐 넘기면 당초 주택분 표2 비율로 나뉘어 거주분이 부풀었다. 없으면 0.
+   */
+  landChangedDeduction?: number;
+  buildingChangedDeduction?: number;
   landHoldingYears: number;
   buildingHoldingYears: number;
   residenceYears: number;
@@ -117,6 +126,10 @@ export function buildHousingLthdEcho(a: {
   );
   land.residenceYears = a.landResidenceYears ?? a.residenceYears;
   building.residenceYears = a.residenceYears;
+  for (const [e, changed] of [[land, a.landChangedDeduction ?? 0], [building, a.buildingChangedDeduction ?? 0]] as const) {
+    e.longTermDeduction += changed;
+    e.holdingDeductionAmount += changed;
+  }
   return {
     holdingDeductionAmount: land.holdingDeductionAmount + building.holdingDeductionAmount,
     residenceDeductionAmount: land.residenceDeductionAmount + building.residenceDeductionAmount,
@@ -153,11 +166,14 @@ export function mixedPartLthdEcho(
 export interface MixedPartLthdRate {
   table: 1 | 2;
   echo: MixedPartLthdEcho;
+  /** 조특법 §98의2①1호 — 표2 **보유기간별** 공제율만(거주분 없음) */
+  unsold982?: true;
 }
 
 /**
  * 겸용 파트(주택분·상가분)의 토지·건물 장특 공제율이 **서로 다를 때만** 파트별 표·echo를 돌려준다(같거나 echo가 없으면 undefined).
  *
+ * 조특법 §97의3·§97의4를 적용한 파트가 있으면(`rental97Lthd`) 율이 둘이거나 가산율이라 공제율이 같아도 돌려준다.
  * 다르면 대표 율(주택분 = 건물 기준, 상가분 = 긴 보유연수 기준) 하나로는 공제액을 설명하지 못한다 — 상세명세서·결과 카드·계산 단계가
  * 이 판정 하나를 쓴다. 총 공제율이 같아도 보유·거주 분해가 다르면(통칙 95-0…1 동률 — 토지 표1·건물 표2) 다른 것으로 본다.
  * 주택분 토지는 통칙으로 표1이 이겼으면(`appurtenantLthd.table1Applied`) 표1이다. 상가분은 `longTermDeductionTable`이 없어 둘 다 표1.
@@ -166,10 +182,16 @@ export function mixedPartLthdRates(part: {
   partLthd?: MixedPartLthd;
   longTermDeductionTable?: 1 | 2;
   appurtenantLthd?: { table1Applied: boolean };
+  lthd982Applied?: true;
 }): { land: MixedPartLthdRate; building: MixedPartLthdRate } | undefined {
   const p = part.partLthd;
   if (!p) return undefined;
-  if (p.land.longTermRate === p.building.longTermRate && p.land.holdingDeductionRate === p.building.holdingDeductionRate) {
+  // 조특법 §98의2 — 공제율이 같아도 「표2 보유기간별」임을 밝혀야 하므로 돌려준다
+  if (part.lthd982Applied) return { land: { table: 2, echo: p.land, unsold982: true }, building: { table: 2, echo: p.building, unsold982: true } };
+  // 1세대1주택 표2 대상인데 토지에만 적용한 경우 — 건물은 표2(보유+거주) 그대로다
+  if (p.land.unsold982Lthd) return { land: { table: 2, echo: p.land, unsold982: true }, building: { table: part.longTermDeductionTable ?? 1, echo: p.building } };
+  const rental97 = p.land.rental97Lthd !== undefined || p.building.rental97Lthd !== undefined;
+  if (!rental97 && p.land.longTermRate === p.building.longTermRate && p.land.holdingDeductionRate === p.building.holdingDeductionRate) {
     return undefined;
   }
   const table = part.longTermDeductionTable ?? 1;
@@ -184,7 +206,101 @@ export function mixedPartLthdRateText(
   r: { land: MixedPartLthdRate; building: MixedPartLthdRate },
   pct: (rate: number) => string,
 ): string {
-  return `토지 표${r.land.table} ${pct(r.land.echo.longTermRate)} · 건물 표${r.building.table} ${pct(r.building.echo.longTermRate)}`;
+  const one = (x: MixedPartLthdRate) => {
+    const r97 = x.echo.rental97Lthd;
+    const general = `표${x.table}${x.unsold982 ? " 보유기간별" : ""} ${pct(x.echo.longTermRate)}`;
+    if (r97?.kind === "special") return `임대분 ${pct(r97.rate)}` + (r97.nonRentalGain > 0 ? ` + 그 밖 ${general}` : "");
+    return r97 ? `${general} + 추가 ${pct(r97.rate)}` : general;
+  };
+  return `토지 ${one(r.land)} · 건물 ${one(r.building)}`;
+}
+
+/** 파트 산식 「… = 공제액」 — 조특법 §97의3·§97의4를 적용한 파트는 두 항·가산율로 푼다(분리취득과 같은 문구). */
+export function mixedPartLthdExpr(e: MixedPartLthdEcho): string {
+  return splitPartLthdExpr({ gain: e.taxableGain, longTermRate: e.longTermRate, longTermDeduction: e.longTermDeduction, rental97Lthd: e.rental97Lthd });
+}
+
+/** 장특 한 항 — 과세 양도차익 × 공제율 = 공제액(엔진 echo 값). */
+export interface MixedUsageChangeLthdTerm {
+  gain: number;
+  rate: number;
+  deduction: number;
+}
+
+/**
+ * SR1225-136(D2-V9 · V12) — 주택분 장특을 당초 주택분(표1 또는 표2)과 상가에서 바꾼 부분(표1 · 거주분 없음)으로 나눈 엔진 echo 값.
+ * 결과 화면 · 상세명세서 · 계산 단계가 이 하나를 읽는다 — 대표 율 하나(「표2, 60%」)로는 바꾼 부분의 표1 공제를 설명하지 못한다.
+ * 당초 주택분 = 파트 echo(`partLthd`)에서 바꾼 부분 공제 echo(`usageChangePart.*Deduction`)를 뺀 값이고, 거주분은 전부 당초 주택분 몫이다.
+ * 바꾼 부분 공제 echo가 없는 옛 결과(특례를 적용한 결정 15 전 결과 포함 — D2-V13은 echo를 싣지 않았다)는 undefined.
+ *
+ * SR1225-136(사용자 결정 15) — 조특법 §97의3 · §97의4 · §98의2 특례는 당초 주택분에만 붙는다. 특례를 적용했으면 `special`에 조문을 싣고,
+ * `originalEcho`(파트 echo에서 바꾼 부분 몫을 뺀 값 — 특례 산식 문구용)를 함께 준다.
+ */
+export function mixedUsageChangeLthdSplit(h: MixedUseHousingPart):
+  | {
+      changed: { land: MixedUsageChangeLthdTerm; building: MixedUsageChangeLthdTerm };
+      original: Record<
+        "land" | "building",
+        MixedUsageChangeLthdTerm & { holdingRate: number; residenceRate: number; holding: number; residence: number; holdingYears?: number; residenceYears?: number }
+      >;
+      originalEcho: Record<"land" | "building", MixedPartLthdEcho>;
+      special?: string;
+    }
+  | undefined {
+  const u = h.usageChangePart;
+  const p = h.partLthd;
+  if (!u || !p || u.landDeduction === undefined || u.buildingDeduction === undefined || u.landRate === undefined || u.buildingRate === undefined) return undefined;
+  const special =
+    p.land.rental97Lthd?.kind === "special" || p.building.rental97Lthd?.kind === "special"
+      ? TRANSFER_REDUCTION_ARTICLE.RENTAL_97_3
+      : p.land.rental97Lthd || p.building.rental97Lthd
+        ? TRANSFER_REDUCTION_ARTICLE.RENTAL_97_4
+        : h.lthd982Applied || p.land.unsold982Lthd || p.building.unsold982Lthd
+          ? TRANSFER_REDUCTION_ARTICLE.UNSOLD_98_2
+          : undefined;
+  const orig = (e: MixedPartLthdEcho, gain: number, deduction: number) => ({
+    gain: e.taxableGain - gain,
+    rate: e.longTermRate,
+    deduction: e.longTermDeduction - deduction,
+    holdingRate: e.holdingDeductionRate,
+    residenceRate: e.residenceDeductionRate,
+    holding: e.holdingDeductionAmount - deduction,
+    residence: e.residenceDeductionAmount,
+    holdingYears: e.holdingYears, // D2-V18 — 상세명세서가 파트마다 연수를 적는다
+    residenceYears: e.residenceYears,
+  });
+  const echoOf = (e: MixedPartLthdEcho, gain: number, deduction: number): MixedPartLthdEcho => ({
+    ...e, taxableGain: e.taxableGain - gain, longTermDeduction: e.longTermDeduction - deduction, holdingDeductionAmount: e.holdingDeductionAmount - deduction,
+  });
+  return {
+    ...(special ? { special } : {}),
+    originalEcho: { land: echoOf(p.land, u.landGain, u.landDeduction), building: echoOf(p.building, u.buildingGain, u.buildingDeduction) },
+    changed: {
+      land: { gain: u.landGain, rate: u.landRate, deduction: u.landDeduction },
+      building: { gain: u.buildingGain, rate: u.buildingRate, deduction: u.buildingDeduction },
+    },
+    original: { land: orig(p.land, u.landGain, u.landDeduction), building: orig(p.building, u.buildingGain, u.buildingDeduction) },
+  };
+}
+
+/** 장특 라벨의 괄호 안 — 「당초 주택분 표2 60% · 바꾼 부분 표1 24%」(당초 주택분 비과세면 바꾼 부분만). 율 표기는 표시 지점마다 달라 `pct`로 받는다. */
+export function mixedUsageChangeLthdRateText(
+  h: MixedUseHousingPart,
+  s: NonNullable<ReturnType<typeof mixedUsageChangeLthdSplit>>,
+  pct: (rate: number) => string,
+): string {
+  const { land: cl, building: cb } = s.changed;
+  // SR1225-136(결정 14) — 바꾼 부분에만 다주택 중과가 걸리면 그 부분 장특은 배제다(표1 0%로 적지 않는다)
+  const changed = h.usageChangePart?.surchargeLthdExcluded
+    ? "배제(다주택 중과)"
+    : cl.rate === cb.rate
+      ? `표1 ${pct(cl.rate)}`
+      : `표1 토지 ${pct(cl.rate)} · 건물 ${pct(cb.rate)}`;
+  const { land: ol, building: ob } = s.original;
+  if (ol.gain <= 0 && ob.gain <= 0) return `바꾼 부분 ${changed}`;
+  if (s.special) return `당초 주택분 ${s.special} 특례 · 바꾼 부분 ${changed}`; // SR1225-136(결정 15)
+  const orig = ol.rate === ob.rate ? `표${h.longTermDeductionTable} ${pct(ol.rate)}` : `토지 ${pct(ol.rate)} · 건물 ${pct(ob.rate)}`;
+  return `당초 주택분 ${orig} · 바꾼 부분 ${changed}`;
 }
 
 /** 상속 취득가액 산정 상세 — 산식 표시용 echo (housing·commercial 공용). */

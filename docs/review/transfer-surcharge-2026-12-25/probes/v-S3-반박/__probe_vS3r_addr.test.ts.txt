@@ -1,0 +1,28 @@
+import { it } from "vitest";
+import { HOUSE, mk, run, issues, line, other, logger } from "./__probe_vS3r_lib";
+import { judgeRegulatedArea } from "@/lib/regulated-area";
+import { regulatedAddressAssumptions } from "@/lib/calc/effective-regulated-at-acquisition";
+import { isRegulatedByBjdCode } from "@/lib/tax-engine/data/regulated-areas";
+import { classifyRegionCriteriaDetail } from "@/lib/tax-engine/multi-house-surcharge-region-criteria";
+it("vS3r 주소·옛 코드·오포", async () => {
+  const log = logger("addr");
+  for (const a of ["전남광주통합특별시 해남군 해남읍 5", "전라남도 해남군 해남읍 5", "전남광주통합특별시 광산구 수완동 5", "광주광역시 광산구 수완동 5", "전남광주통합특별시 순천시 조례동 5", "전라남도 순천시 조례동 5", "전남광주통합특별시 영암군 삼호읍 5", "강원특별자치도 원주시 무실동 5", "제주특별자치도 서귀포시 5", "충청북도 충주시 5", "경상북도 안동시 5"]) for (const d of ["2021-03-10", "2026-12-15"]) { const j = judgeRegulatedArea({ address: a }, d); log(`${a} @${d} → ${j.isRegulated}/${j.confidence} ${j.basis}`); }
+  for (const c of ["5113010100", "5111010100", "5011010100", "5013010100", "1211010100", "1223010100"/*나주?*/, "1213010100", "1215010100", "1217010100", "1284025000", "4311110100", "4715010100", "4313010100"]) for (const d of ["2021-03-10", "2026-12-15"]) { const j = isRegulatedByBjdCode(c, d); log(`${c} @${d} → ${j.isRegulated}/${j.confidence} ${j.basis}`); }
+  log("--- route 주소만");
+  for (const [a, td] of [["전남광주통합특별시 해남군 해남읍 5", "2026-12-15"], ["전라남도 해남군 해남읍 5", "2026-12-15"], ["전남광주통합특별시 영암군 삼호읍 5", "2026-12-15"], ["강원특별자치도 원주시 무실동 5", "2026-12-15"]] as [string, string][]) {
+    const f = mk({ asset: HOUSE({ addressJibun: a, regionCode: "", acquisitionDate: "2015-02-02", fixedAcquisitionPrice: "200000000", actualSalePrice: "600000000" }), houses: [other("h1")], td }); const x = await run(f);
+    log(`${a} @${td}: body.isReg=${x.body?.isRegulatedArea} code=${x.body?.regionCode} ${line(x, 200)}\n   화면=${JSON.stringify(regulatedAddressAssumptions(f))} iss=${JSON.stringify(issues(f))}`);
+  }
+  log("--- 동탄 옛 코드(엔진 직접)");
+  for (const c of ["4159012700", "4159012800", "4159012900", "4159013000", "4159013500", "4159013900", "4159014000", "4159042000", "4159710400", "4159710500", "4159710600", "4159711000"]) for (const d of ["2017-08-02", "2017-08-03", "2019-05-05", "2020-06-18", "2020-06-19"]) { const j = isRegulatedByBjdCode(c, d); log(`${c} @${d} → ${j.isRegulated}/${j.confidence}/${(j as any).districtOnly ?? ""} ${j.basis}`); }
+  log("--- 오포");
+  for (const c of ["4161011400", "4161011500", "4161012000", "4161025022", "4161025321", "4161010100"]) log(`${c} ${JSON.stringify(classifyRegionCriteriaDetail(c))}`);
+  const SEOUL = { regionCode: "1171010100", acquisitionDate: "2013-04-01", fixedAcquisitionPrice: "600000000", actualSalePrice: "1300000000", addressJibun: "서울특별시 송파구 잠실동 1", standardPriceAtTransfer: "1000000000" };
+  for (const td of ["2021-07-20", "2022-08-31", "2022-09-01", "2023-05-10"]) for (const [n, code] of [["신현동(현행)", "4161011500"], ["오포읍 신현리(당시)", "4161025022"]] as [string, string][]) {
+    const h = other("h2", { regionCode: code, region: "capital", acquisitionDate: "2017-05-01", officialPrice: "230000000" });
+    const f = mk({ asset: HOUSE(SEOUL), houses: [other("h1"), h], td }); const x = await run(f);
+    log(`[보유] ${td} ${n}: body.h2.code=${(x.body?.houses ?? []).find((q: any) => q.id === "h2")?.regionCode} ${line(x)} 제외=${JSON.stringify(x.d?.excludedHouses?.map((e: any) => e.reason))} iss=${JSON.stringify(issues(f))} W=${JSON.stringify((x.notices ?? []).map((s: string) => s.slice(0, 100)))}`);
+    const f2 = mk({ asset: HOUSE({ regionCode: code, addressJibun: "경기도 광주시 신현동 5", standardPriceAtTransfer: "230000000", acquisitionDate: "2015-02-02", fixedAcquisitionPrice: "180000000", actualSalePrice: "380000000" }), houses: [other("h1"), other("h3", { regionCode: "1168010600" })], td }); const y = await run(f2);
+    log(`[양도] ${td} ${n}: ${line(y)} iss=${JSON.stringify(issues(f2))} W=${JSON.stringify((y.notices ?? []).map((s: string) => s.slice(0, 100)))}`);
+  }
+}, 60000);

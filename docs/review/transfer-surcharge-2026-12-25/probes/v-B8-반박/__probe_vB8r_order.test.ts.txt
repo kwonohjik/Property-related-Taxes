@@ -1,0 +1,35 @@
+import fs from "node:fs";
+import { it, vi, beforeEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>();
+  return { ...actual, preloadTaxRates: vi.fn() };
+});
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { house, land, row, show, settings, OUT, SEOCHO, type J } from "./__probe_vB8r_lib";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+void land; void SEOCHO; void settings;
+
+import { collectMultiRosterIssues } from "@/lib/calc/multi-roster-parity";
+const F = "order.txt";
+it("init", () => fs.writeFileSync(OUT + F, ""));
+const D = "2026-06-23";
+const FIRST = { soldSameDay: true, sameDayTransferOrder: "first" }, LATER = { soldSameDay: true, sameDayTransferOrder: "later" };
+const rK = (o = {}) => row("K", "2015-03-02", o), rM = (o = {}) => row("M", "2014-05-06", o), rN = (o = {}) => row("N", "2016-07-08", o);
+const K = (hs: J[]) => house("K", "2015-03-02", D, "1300000000", "800000000", hs);
+const M = (hs: J[]) => house("M", "2014-05-06", D, "1100000000", "700000000", hs);
+const N = (hs: J[]) => house("N", "2016-07-08", D, "700000000", "500000000", hs);
+async function run(label: string, forms: J[]) {
+  const s = settings(forms);
+  const { o } = await show(F, label, forms);
+  fs.appendFileSync(OUT + F, "   ISS " + JSON.stringify({ issues: collectMultiRosterIssues(s.properties).map((i) => [i.kind, i.propertyId, i.blocking, i.message.slice(-70)]), total: o.total }) + "\n");
+}
+it("o1 바른 순서 K→M→N [3,2,1]", async () => { await run("[3,2,1]", [K([rM(LATER), rN(LATER)]), M([rK(FIRST), rN(LATER)]), N([rK(FIRST), rM(FIRST)])]); });
+it("o2 K·M 서로 나중 [3,3,1]", async () => { await run("[3,3,1]", [K([rM(LATER), rN(LATER)]), M([rK(LATER), rN(LATER)]), N([rK(FIRST), rM(FIRST)])]); });
+it("o3 K·M 서로 먼저 [2,2,1]", async () => { await run("[2,2,1]", [K([rM(FIRST), rN(LATER)]), M([rK(FIRST), rN(LATER)]), N([rK(FIRST), rM(FIRST)])]); });
+it("o4 2채+보유 T, 서로 먼저 [2,2] / 바른 [3,2]", async () => {
+  const rT = row("T", "2017-09-10");
+  await run("2채+T 서로 먼저 [2,2]", [K([rM(FIRST), rT]), M([rK(FIRST), rT])]);
+  await run("2채+T 바른 [3,2]", [K([rM(LATER), rT]), M([rK(FIRST), rT])]);
+  await run("2채+T 서로 나중 [3,3]", [K([rM(LATER), rT]), M([rK(LATER), rT])]);
+});

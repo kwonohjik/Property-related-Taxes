@@ -51,8 +51,12 @@ export function buildGbCarryoverExpenseFormula(p: PerPropertyBreakdown, rateLabe
   // 증여자 환산 본문 — 필요경비는 증여자 취득시 기준시가 기준 개산공제다(카드 자체 기준시가가 아니다).
   if (a.necessaryExpenseIsLumpDeduction === true) {
     const lumpBase = a.lumpDeductionBase ?? a.estimatedStdPriceAtAcquisition;
+    // 함께 양도 배율 분리 카드 — 기준시가는 한 필지 값이고 이 카드 개산공제는 한 필지 공제액의 면적 몫이다(엔진 echo `lumpDeductionAreaSplit`).
+    const sp = a.lumpDeductionAreaSplit;
     return join([
-      lumpBase !== undefined
+      sp && lumpBase !== undefined
+        ? `개산공제 ${fmt(base)} = 한 필지 개산공제 ${fmt(sp.wholeDeduction)} × (이 카드 ${fmt(sp.cardAreaM2)}㎡) / (필지 전체 ${fmt(sp.totalAreaM2)}㎡) — 한 필지 개산공제 = 취득시 기준시가 ${fmt(lumpBase)} × ${rateLabel} (시행령 §163⑥)`
+        : lumpBase !== undefined
         ? `개산공제 ${fmt(base)} = 취득시 기준시가 ${fmt(lumpBase)} × ${rateLabel} — 시행령 §163⑥`
         : `개산공제 ${fmt(base)} — 시행령 §163⑥`,
       giftTerm,

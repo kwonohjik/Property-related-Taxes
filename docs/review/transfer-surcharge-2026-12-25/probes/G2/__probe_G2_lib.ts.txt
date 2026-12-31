@@ -1,0 +1,32 @@
+/** G2 probe 공용 — 폼 → ⑧ → ④ → ⑫ → ⑭ route → 엔진. */
+import fs from "node:fs";
+import { NextRequest } from "next/server";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { POST } from "@/app/api/calc/transfer/route";
+import { buildTransferTaxRequestBody } from "@/lib/calc/transfer-tax-api";
+import { collectStepIssues } from "@/lib/calc/transfer-tax-validate";
+import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
+import { createDefaultTransferFormData, type TransferFormData } from "@/lib/stores/calc-wizard-store";
+import { createHouseEntry } from "@/lib/stores/house-entry-factory";
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type J = any;
+export const OUT = "<scratchpad>/G2/";
+export const logger = (n: string) => { const p = OUT + n + ".txt"; fs.writeFileSync(p, ""); return (s: string) => fs.appendFileSync(p, s + "\n"); };
+export const other = (id: string, o: J = {}): J => ({ ...createHouseEntry(id), acquisitionOrigin: "general", acquisitionDate: "2016-03-01", officialPrice: "900000000", region: "capital", regionCode: "1165010100", ...o });
+export const HOUSE = (o: J = {}): J => ({ ...makeDefaultAsset(1), acquisitionCause: "purchase", acquisitionDate: "2014-03-15", residenceInputMode: "direct", residencePeriods: [], residencePeriodMonthsAsset: "0", surchargeReliefHouse: "", assetKind: "housing", fixedAcquisitionPrice: "300000000", actualSalePrice: "800000000", addressJibun: "", standardPriceAtTransfer: "500000000", ...o });
+export function mk(o: { asset: J; houses?: J[]; td: string; form?: J }): TransferFormData {
+  const houses = o.houses ?? [];
+  return { ...createDefaultTransferFormData(), transferDate: o.td, filingDate: "", contractTotalPrice: String(o.asset.actualSalePrice), isOneHousehold: true, isRegulatedArea: false, isRegulatedAreaTouched: false, wasRegulatedAtAcquisition: false, wasRegulatedAtAcquisitionTouched: false,
+    householdHousingCount: String(houses.length + 1), houses, presaleRights: [], householdNoOtherHousesConfirmed: houses.length === 0, householdNoPresaleRightsConfirmed: true, bundledSaleMode: "actual", ...(o.form ?? {}), assets: [o.asset] } as unknown as TransferFormData;
+}
+export const issues = (f: TransferFormData): string[] => [0, 1, 2, 3].flatMap((s) => { try { return collectStepIssues(s, f).map((i: J) => `${s}:${i.field}:${String(i.message).slice(0, 140)}`); } catch (e) { return [`${s}:ERR:${String(e).slice(0, 100)}`]; } });
+export async function run(f: TransferFormData, patch: (b: J) => void = () => {}): Promise<J> {
+  let body: J; try { body = JSON.parse(JSON.stringify(buildTransferTaxRequestBody(f))) as J; } catch (e) { return { err: "④ " + String(e).slice(0, 200), body: {} }; }
+  patch(body);
+  const res = await POST(new NextRequest("http://localhost/api/calc/transfer", { method: "POST", headers: { "Content-Type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" }, body: JSON.stringify(body) }));
+  const json = (await res.json()) as J;
+  if (res.status !== 200) return { err: `${res.status} ${JSON.stringify(json).slice(0, 300)}`, body };
+  const r = json.data.result ?? json.data; const d = r.multiHouseSurchargeDetail ?? r.multiHouseSurchargeEvaluation;
+  return { body, r, d, notices: [...new Set([...(r.warnings ?? []), ...(d?.warnings ?? []), ...((r.lawChangeNotices ?? []) as J[]).map((n) => "notice:" + n.id)])] };
+}
+export const line = (x: J, wl = 0): string => x.err ? "ERR " + x.err : `reg=${x.d?.isRegulatedAtTransfer} n=${x.d?.effectiveHouseCount} ${x.d?.surchargeType} app=${x.d?.surchargeApplicable} xr=[${(x.d?.exclusionReasons ?? []).map((e: J) => e.type)}] +${x.r.surchargeRate} ltd=${x.r.longTermHoldingDeduction} exempt=${x.r.isExempt} 산출=${x.r.calculatedTax} 합계=${x.r.totalTax}${wl ? "\n     W:" + x.notices.map((w: string) => w.slice(0, wl)).join("\n     W:") : ""}`;

@@ -43,6 +43,8 @@ const CARRYOVER_FULL: CarryoverTaxationForm = {
   estimationMode: null,
   donorStandardPriceAtAcquisition: "",
   donorStandardPriceAtTransfer: "",
+  donorStandardPricePerSqmAtAcquisition: "",
+  donorStandardPricePerSqmAtTransfer: "",
   donorAcquisitionPrice: "100,000,000",
   partEstimated: false,
   giftTaxAmount: "30,000,000",

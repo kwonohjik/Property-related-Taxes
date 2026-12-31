@@ -70,7 +70,7 @@ const base = (over: Partial<AssetForm> = {}) =>
     carryover: CO as never,
     ...over,
   } as Partial<AssetForm>);
-const LAND = { assetKind: "land", acquisitionArea: "100", transferArea: "100", landStandardPriceAtTransfer: "500,000,000", buildingStandardPriceAtTransfer: "0", bgActualAcquisitionTotal: "", bgActualAcquisitionLand: "800,000,000" } as Partial<AssetForm>;
+const LAND = { assetKind: "land", acquisitionArea: "100", transferArea: "100", landStandardPriceAtTransfer: "500,000,000", buildingStandardPriceAtTransfer: "0", bgActualAcquisitionTotal: "", bgActualAcquisitionLand: "800,000,000", bgCoDonorLandStdPriceAtAcq: "100,000,000", bgCoDonorBuildingStdPriceAtAcq: "" } as Partial<AssetForm>;
 const gb = (over: Partial<AssetForm> = {}) => sameDayBuildingDonorDate({
   ...base(), addressJibun: "서울 강남구 테스트동 1-1", assetKind: "general_building", gbBuildingAcquisitionCause: "carryover_gift",
   gbLandArea: "100", gbBuildingArea: "200", gbBuildingFootprintArea: "50", gbZoneType: "general_residential",

@@ -40,7 +40,8 @@ function heritage(
 function input(deathDate: string, heirs: Heir[], estateItems: EstateItem[], over: Partial<InheritanceTaxInput> = {}) {
   return {
     decedentType: "resident", deathDate, estateItems, funeralExpense: 0, funeralIncludesBongan: false, debts: 0,
-    preGiftsWithin10Years: [], heirs, deductionInput: { heirs, deathDate }, creditInput: { isFiledOnTime: true }, ...over,
+    // 배우자공제 = 한도액으로 고정(30억 = 상한) — 이 시료가 검증하는 것은 배우자 실제 상속액 자동 계산이 아니다
+    preGiftsWithin10Years: [], heirs, deductionInput: { heirs, spouseActualAmount: 3_000_000_000, deathDate }, creditInput: { isFiledOnTime: true }, ...over,
   } as InheritanceTaxInput;
 }
 const sumPerHeir = (r: ReturnType<typeof calcInheritanceTax>, f: (h: { finalTax: number; filingCredit: number }) => number) =>

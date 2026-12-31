@@ -1,0 +1,62 @@
+import { it, vi, beforeEach, afterEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => ({ ...(await o<typeof import("@/lib/db/tax-rates")>()), preloadTaxRates: vi.fn() }));
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+afterEach(() => vi.unstubAllGlobals());
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { mk, row, right, land, multi, multiGate, log, reset, cs, runSingle } from "./__probe_G3_lib";
+const F = "right.txt";
+const NR = { newHouseAcquisitionRoute: "purchase" };
+const run = async (label: string, forms: any[], w = false) => {
+  for (const [t, fs] of [["정순", forms], ["역순", [...forms].reverse()]] as const) {
+    const g = multiGate(fs as any[]); const m = await multi(fs as any[]);
+    log(F, `=== ${label} ${t} | gate=${g.notReady ?? "OK"} / ${g.block ?? "OK"} | ${m.status} ${m.err ? JSON.stringify(m.err).slice(0, 400) : ""}\n    ${cs(m.data, w && t === "정순")}`);
+  }
+  for (const [i, f] of forms.entries()) { const s: any = await runSingle(f); log(F, `    단건${i + 1} st=${s.status} calc=${s.r.calculatedTax} r=${s.r.appliedRate} s=${s.r.surchargeRate} loc=${s.r.localIncomeTax} total=${s.r.totalTax}`); }
+};
+void NR; void land;
+it("권리 세대 걸침", async () => {
+  reset(F);
+  const c = row("c", "2012-01-10");
+  const P = (rights: any[]) => ({ presaleRights: rights, householdNoPresaleRightsConfirmed: false });
+  // 4호 두 건: 분양권(2021.2.1. 취득)
+  const A = (td: string, tdB: string, rs: any[], more: any = {}, fo: any = {}) => [
+    mk("a", "2014-05-10", td, "900000000", "400000000", [row("b", "2016-05-10"), c], { ...P(rs), ...fo }, more),
+    mk("b", "2016-05-10", tdB, "900000000", "500000000", [c], { ...P(rs), ...fo }, more),
+  ];
+  await run("4호 2021-05-31/06-01 분양권", A("2021-05-31", "2021-06-01", [right("r1", "2021-02-01")]));
+  await run("4호 2021-05-31/06-01 승계입주권", A("2021-05-31", "2021-06-01", [right("r1", "2016-02-01", { type: "redevelopment_right", memberOrigin: "successor" })]));
+  // 2호 두 건은 불가(첫 건이 3채) → 첫 건 4호(합 3) + 둘째 2호(합 2)
+  const B = (td: string, tdB: string, rs: any[], more: any = {}) => [
+    mk("a", "2014-05-10", td, "900000000", "400000000", [row("b", "2016-05-10")], { ...P(rs) }, more),
+    mk("b", "2016-05-10", tdB, "900000000", "500000000", [], { ...P(rs) }, more),
+  ];
+  await run("4호→2호 2021-05-31/06-01", B("2021-05-31", "2021-06-01", [right("r1", "2021-02-01")]));
+  // 권리도 연중 양도: 첫 건 4호(권리 있음) → 권리 처분 → 둘째 3호/1호
+  await run("4호(권리)→1호(권리 없음) 2021-07-01/08-01", [
+    mk("a", "2014-05-10", "2021-07-01", "900000000", "400000000", [row("b", "2016-05-10"), c], P([right("r1", "2021-02-01")])),
+    mk("b", "2016-05-10", "2021-08-01", "900000000", "500000000", [c]),
+  ]);
+  await run("4호(권리)→3호(권리 없음) 2021-07-01/08-01", [
+    mk("a", "2014-05-10", "2021-07-01", "900000000", "400000000", [row("b", "2016-05-10"), c, row("d", "2010-01-10")], P([right("r1", "2021-02-01")])),
+    mk("b", "2016-05-10", "2021-08-01", "900000000", "500000000", [c, row("d", "2010-01-10")]),
+  ]);
+  // 2018.4.1. 걸침 (3채, 권리 없는 세대 / 입주권 세대)
+  await run("2018-03-31/04-01 3호", [
+    mk("a", "2010-05-10", "2018-03-31", "900000000", "400000000", [row("b", "2013-05-10"), c, row("d", "2010-01-10")]),
+    mk("b", "2013-05-10", "2018-04-01", "900000000", "500000000", [c, row("d", "2010-01-10")]),
+  ]);
+  await run("2018-03-31/04-01 4호 입주권", A("2018-03-31", "2018-04-01", [right("r1", "2016-02-01", { type: "redevelopment_right", memberOrigin: "successor" })]).map((f) => f));
+  // 2018-04-01 이후 두 건 3호 (2018 — 단서 시행 전)
+  await run("2018-05-01/06-01 3호 (2019 전)", [
+    mk("a", "2010-05-10", "2018-05-01", "900000000", "400000000", [row("b", "2013-05-10"), c, row("d", "2010-01-10")]),
+    mk("b", "2013-05-10", "2018-06-01", "900000000", "500000000", [c, row("d", "2010-01-10")]),
+  ]);
+  // 2026.5.9./5.10. × 권리
+  const REL = { surchargeReliefHouse: "no" };
+  await run("4호 2026-05-09/05-10", A("2026-05-09", "2026-05-10", [right("r1", "2021-02-01")], REL), true);
+  await run("4호 2026-05-11/05-12 no", A("2026-05-11", "2026-05-12", [right("r1", "2021-02-01")], REL));
+  await run("4호 2026-05-11/05-12 yes+filed2027", A("2026-05-11", "2026-05-12", [right("r1", "2021-02-01")], { surchargeReliefHouse: "yes" }, { filedFrom2027: "yes" }));
+  await run("4호 2026-05-11/05-12 모름", A("2026-05-11", "2026-05-12", [right("r1", "2021-02-01")], { surchargeReliefHouse: "unknown" }, { filedFrom2027: "yes" }), true);
+});

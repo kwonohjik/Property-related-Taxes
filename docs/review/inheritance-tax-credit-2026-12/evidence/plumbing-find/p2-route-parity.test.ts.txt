@@ -1,0 +1,93 @@
+/** Route 직접 — 소수·strip·⑧↔⑫ 격자·두 목록 불일치 */
+import { describe, it, vi } from "vitest";
+import { NextRequest } from "next/server";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { POST } from "@/app/api/calc/inheritance/route";
+import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
+import { inheritanceTaxInputSchema } from "@/lib/validators/property-valuation-input";
+import { applyCorporateGiftTaxBase } from "@/lib/calc/prior-gift-auto-tax";
+
+const post = async (b: any) => {
+  const r = await POST(new NextRequest("http://localhost/api/calc/inheritance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) }));
+  return { status: r.status, json: await r.json() };
+};
+const H = { id: "h1", relation: "child", name: "자녀", birthDate: "1980-01-01" };
+const body = (credit: any = {}, x: any = {}) => ({
+  decedentType: "resident", deathDate: "2024-06-01",
+  estateItems: [{ id: "e1", category: "cash", name: "현금", marketValue: 3e9 }],
+  preGiftsWithin10Years: [], heirs: [H], deductionInput: { heirs: [H] }, creditInput: { isFiledOnTime: true, ...credit }, ...x,
+});
+const line = (l: string, r: any) => { const c = r.json.result?.creditDetail; console.log(`${l} | ${r.status} final=${r.json.result?.finalTax} 28=${c?.giftTaxCredit} 29=${c?.foreignTaxCredit} 30=${c?.shortTermReinheritCredit} 69=${c?.filingCredit} err=${r.json.error ?? ""} ${JSON.stringify(r.json.issues ?? "").slice(0, 200)}`); };
+
+describe("소수(확인 과제)", () => {
+  it("소수 금액 직접 호출", async () => {
+    vi.spyOn(console, "error").mockImplementation((...a) => console.log("  [console.error]", String(a[1] ?? a[0]).slice(0, 160)));
+    line("29 세액 소수", await post(body({ foreignTaxPaid: 1000.5, foreignInheritanceTaxBase: 5e8 })));
+    line("29 과표 소수", await post(body({ foreignTaxPaid: 5e7, foreignInheritanceTaxBase: 5e8 + 0.5 })));
+    line("30 산출세액 소수", await post(body({ shortTermReinheritPriorDeathDate: "2020-06-01", shortTermReinheritTaxPaid: 2e8 + 0.5, shortTermReinheritPriorEstateValue: 4e9, shortTermReinheritAssets: [{ priorValue: 1e9 }] })));
+    line("30 산출세액 소수·전부", await post(body({ shortTermReinheritPriorDeathDate: "2020-06-01", shortTermReinheritTaxPaid: 2e8 + 0.5 })));
+    line("30 분모 소수", await post(body({ shortTermReinheritPriorDeathDate: "2020-06-01", shortTermReinheritTaxPaid: 2e8, shortTermReinheritPriorEstateValue: 4e9 + 0.5, shortTermReinheritAssets: [{ priorValue: 1e9 }] })));
+    const g = { giftDate: "2020-01-01", isHeir: true, giftAmount: 3e8, giftTaxPaid: 4e7 + 0.5, doneeId: "h1", doneeRelation: "lineal_ascendant_adult", beneficiaryType: "heir" };
+    line("28 기납부 소수", await post(body({ priorGifts: [g] }, { preGiftsWithin10Years: [g] })));
+    const g2 = { ...g, giftTaxPaid: 4e7, giftAmount: 3e8 + 0.5 };
+    line("28 가액 소수", await post(body({ priorGifts: [g2] }, { preGiftsWithin10Years: [g2] })));
+  });
+});
+
+describe("두 목록 불일치(직접 호출)", () => {
+  it("creditInput.priorGifts 누락·다름", async () => {
+    const g = { giftDate: "2020-01-01", isHeir: true, giftAmount: 3e8, giftTaxPaid: 4e7, doneeId: "h1", doneeRelation: "lineal_ascendant_adult", beneficiaryType: "heir" };
+    line("둘 다", await post(body({ priorGifts: [g] }, { preGiftsWithin10Years: [g] })));
+    line("credit만 누락", await post(body({}, { preGiftsWithin10Years: [g] })));
+    line("pre만 누락", await post(body({ priorGifts: [g] }, { preGiftsWithin10Years: [] })));
+    const C = { id: "c1", relation: "corporate", name: "법인", isForProfit: true };
+    const cg = { giftDate: "2022-01-01", isHeir: false, giftAmount: 7e8, giftTaxPaid: 0, giftTaxBase: 6e8, corporateGiftComputedTax: 1.5e8, doneeId: "c1", beneficiaryType: "corporate" };
+    const hs = [H, C];
+    const b = (cr: any[], pr: any[]) => ({ ...body({ priorGifts: cr }, { preGiftsWithin10Years: pr }), heirs: hs, deductionInput: { heirs: hs } });
+    line("영리법인 정제 전", await post(b([cg], [cg])));
+    line("영리법인 정제 후", await post(b(applyCorporateGiftTaxBase([cg as any]), applyCorporateGiftTaxBase([cg as any]))));
+  });
+});
+
+describe("strip", () => {
+  it("PriorGift·creditInput 전 필드", () => {
+    const g: any = {
+      giftDate: "2024-02-01", isHeir: true, giftAmount: 3e8, giftTaxPaid: 4e7, giftTaxBase: 2.5e8, giftTaxTimeBarred: true, doneeRelation: "lineal_descendant",
+      donor: "father", computedTax: 1, roundPriorTaxCredit: 1, roundGiftTaxableValue: 1, additionalGenerationSkipSurcharge: 1, wasGenerationSkip: true, doneeId: "h1", manualDoneeName: "a",
+      beneficiaryType: "heir", corporateGiftComputedTax: 1, sourceCalculationId: "x", baseTaxPrefilled: true, priorGiftTaxSource: "auto", propertyCategory: "cash", propertyName: "a", propertyLocation: "b",
+      isAttachedLandToBuilding: true, marriageBirthDeduction: 0, roundMarriageBirthDeduction: 1, doneeWasMinorAtGift: true, priorGiftTaxBaseInputMode: "manual", specialTreatmentType: "startup", priorSpecialTaxPaid: 1,
+      familyBusinessYears: 10, startupNewHiresAtLeast10: true, farmlandReductionApplied: true, farmlandReductionAmount: 1, farmlandTaxablePortion: 1, donorDeceasedDate: "2024-03-01", sameDonorAsCurrent: true,
+    };
+    const credit: any = { priorGifts: [g], foreignTaxPaid: 1, foreignInheritanceTaxBase: 1, shortTermReinheritPriorDeathDate: "2020-06-01", shortTermReinheritAssets: [{ name: "a", priorValue: 1 }], shortTermReinheritYears: 1,
+      shortTermReinheritTaxPaid: 1, shortTermReinheritAssetValue: 1, shortTermReinheritPriorEstateValue: 1, shortTermReinheritPriorTaxEquivalent: 1, isFiledOnTime: true };
+    const cs = (inheritanceTaxInputSchema as any).shape?.creditInput ?? (inheritanceTaxInputSchema as any)._def.schema?.shape?.creditInput;
+    const p = cs.safeParse(credit);
+    if (!p.success) console.log("creditInput issues", JSON.stringify(p.error.issues));
+    else {
+      console.log("creditInput strip:", Object.keys(credit).filter((k) => !(k in p.data)));
+      console.log("priorGift strip:", Object.keys(g).filter((k) => !(k in p.data.priorGifts[0])));
+    }
+  });
+});
+
+describe("⑧↔⑫ 격자", () => {
+  it("§30·§29", () => {
+    const D = ["2002-12-31", "2003-01-01", "2019-12-31", "2020-01-01", "2024-06-01"];
+    const PD = [undefined, "2001-06-01", "2024-06-01", "2025-01-01", "2020-00-05"];
+    const T = [undefined, 2e8]; const E = [undefined, 4e9, 5e8]; const A = [undefined, [{ priorValue: 1e9 }]]; const AV = [undefined, 1e9]; const Q = [undefined, 0, 1e8];
+    const FP = [undefined, 5e7]; const FB = [undefined, 5e8];
+    let n = 0, both = 0; const only8: Record<string, number> = {}; const only12: Record<string, number> = {};
+    for (const d of D) for (const pd of PD) for (const t of T) for (const e of E) for (const a of A) for (const av of AV) for (const q of Q) for (const fp of FP) for (const fb of FB) {
+      const b: any = body({ shortTermReinheritPriorDeathDate: pd, shortTermReinheritTaxPaid: t, shortTermReinheritPriorEstateValue: e, shortTermReinheritAssets: a, shortTermReinheritAssetValue: av, shortTermReinheritPriorTaxEquivalent: q, foreignTaxPaid: fp, foreignInheritanceTaxBase: fb }, { deathDate: d });
+      const v8 = validateInheritanceTaxInput(b); const v12 = inheritanceTaxInputSchema.safeParse(JSON.parse(JSON.stringify(b)));
+      n++; if ((v8 === null) === v12.success) both++;
+      else if (v8 !== null) only8[v8.slice(0, 60)] = (only8[v8.slice(0, 60)] ?? 0) + 1;
+      else { const m = v12.success ? "" : v12.error.issues[0].message; only12[m] = (only12[m] ?? 0) + 1; }
+    }
+    console.log(`격자 ${n} 일치 ${both}`, "⑧만 막음", only8, "⑫만 막음", only12);
+  });
+});

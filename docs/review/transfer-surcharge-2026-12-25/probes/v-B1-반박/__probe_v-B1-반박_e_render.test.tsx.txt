@@ -1,0 +1,50 @@
+/** @vitest-environment jsdom */
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { it, afterEach, vi } from "vitest";
+import { render, cleanup } from "@testing-library/react";
+import { HousesListSection } from "@/app/calc/transfer-tax/steps/step4-sections/HousesListSection";
+import { Step2 } from "@/app/calc/one-house-exemption/steps/Step2";
+import { R, other, calcForm, menuForm, logger } from "./__probe_v-B1-반박_lib";
+vi.mock("@/components/ui/address-search", () => ({ AddressSearch: () => null }));
+afterEach(cleanup);
+const log = logger("e_render");
+const KEYS: [string, RegExp][] = [["공고전매매계약", /공고 전 매매계약/], ["한시유예", /한시 유예|경과조치/], ["나다목대상아님", /나·다목 경과조치 대상 지역이 아닙니다/], ["11호안내in유예", /공고 전 매매계약.{0,40}(칸|카드)|11호/], ["부담부", /부담부/], ["저당권", /저당권 실행/], ["사원용", /사원용/], ["특수관계", /특수관계/], ["정비구역", /정비구역/], ["완화", /대통령령으로 정하는 주택/], ["허가대상질문", /토지거래허가 대상/]];
+const scan = (t: string) => KEYS.map(([k, r]) => `${k}=${r.test(t)}`).join(" ");
+const unit = (id: string) => ({ unitId: id, businessRegistrationDate: "2019-04-10", rentalRegistrationDate: "2019-04-10", rentalRegisteredDate: "2019-04-10", rentalCategory: "long_general", rentalAcquisitionType: "purchase", isApartment: false, region: "seoul-metro", regionCode: R.seocho, standardPriceAtRentalStart: "300000000", acquisitionOfficialPrice: "300000000", isNationalSizeHousing: true, hasMinimum2Units: false, rentalMonths: "86", requirementsConfirmed: true, isExcluded918Rule: true, hasContractDepositProof: false });
+const card = { rentalHousingException: { applyException: true, scenario: "A", priorRentalExemptionHistory: "none", phrp154_10Answer: "no", rentalUnits: [unit("u1")] } };
+const da = { gracePeriod: { contractDate: "2026-04-22", isLandPermitTarget: false, permitGranted: false, depositReceiptConfirmed: true } };
+it("calc HousesListSection", () => {
+  const BG = { transferType: "burdened_gift", bgDonorRelation: "lineal_descendant" };
+  const C: [string, any][] = [
+    ["매매 구리 다목 입력 8-05", calcForm({ td: "2026-08-05", asset: { regionCode: R.guri }, form: da })],
+    ["매매 강남 다목 입력 8-05", calcForm({ td: "2026-08-05", form: da })],
+    ["매매 강남 토글만(허가 미답)", calcForm({ td: "2026-08-05", form: { gracePeriod: { contractDate: "", isLandPermitTarget: undefined, permitGranted: false, depositReceiptConfirmed: false } } })],
+    ["BG 구리 8-05", calcForm({ td: "2026-08-05", asset: { ...BG, regionCode: R.guri } })],
+    ["카드만 강남 7-08", calcForm({ td: "2026-07-08", asset: card, houses: [] })],
+    ["카드만 9천만 강남 7-08", calcForm({ td: "2026-07-08", asset: { ...card, standardPriceAtTransfer: "90000000" }, houses: [] })],
+    ["명부행 9천만 강남 7-08", calcForm({ td: "2026-07-08", asset: { standardPriceAtTransfer: "90000000" } })],
+    ["명부행 강남 7-08 사원용 켬", calcForm({ td: "2026-07-08", form: { sellingHouseExclusion: { isEmployeeHousing: true } } })],
+  ];
+  for (const [k, f] of C) {
+    const { container } = render(<HousesListSection form={f} onChange={() => {}} />);
+    const t = container.textContent ?? "";
+    log(`[calc ${k}] ${scan(t)} len=${t.length} contractDateField=${!!container.querySelector('[data-field="gracePeriod.contractDate"]')}`);
+    const i = t.indexOf("나·다목 경과조치 대상 지역이 아닙니다"); if (i >= 0) log("   …" + t.slice(Math.max(0, i - 120), i + 260));
+    const j = t.indexOf("사원용 주택"); if (j >= 0 && k.includes("사원용")) log("   …" + t.slice(j, j + 120));
+    cleanup();
+  }
+});
+it("menu Step2", () => {
+  const C: [string, any][] = [
+    ["카드만 강남 7-08", menuForm({ td: "2026-07-08", asset: card, houses: [] })],
+    ["명부행 강남 7-08", menuForm({ td: "2026-07-08" })],
+    ["카드만 2027-06-10", menuForm({ td: "2027-06-10", asset: card, houses: [] })],
+    ["명부행 2027-06-10", menuForm({ td: "2027-06-10" })],
+  ];
+  for (const [k, f] of C) {
+    const { container } = render(<Step2 form={f} onChange={() => {}} menu="surcharge" />);
+    const t = container.textContent ?? "";
+    log(`[menu ${k}] ${scan(t)} len=${t.length}`);
+    cleanup();
+  }
+});

@@ -1,0 +1,36 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => { const a = await o<typeof import("@/lib/db/tax-rates")>(); return { ...a, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => a.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<typeof import("@/lib/api/rate-limit")>()), checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }), usePathname: () => "/", useSearchParams: () => new URLSearchParams() }));
+import { writeFileSync } from "node:fs";
+import { render, cleanup } from "@testing-library/react";
+import { TransferTaxResultView } from "@/components/calc/results/TransferTaxResultView";
+import { APT, LAND, OUT, brief, form, run, type J } from "./__probe_C4_lib";
+const RIGHT: J = { ...APT, assetKind: "right_to_move_in", redevSubject: "right" };
+const SR: J = { ...APT, assetKind: "right_to_move_in", redevSubject: "right", isSuccessorRightToMoveIn: true, redevSettlementAmount: "0", successorRightAcqPrice: "600000000", fixedAcquisitionPrice: "600000000", acquisitionDate: "2018-03-01" };
+const V: [string, string, number, J][] = [
+  ["원조합원 입주권 2025 2주택", "2025-03-04", 1, RIGHT],
+  ["원조합원 입주권 2026-03 3주택", "2026-03-04", 2, RIGHT],
+  ["원조합원 입주권 2026-07 3주택", "2026-07-04", 2, RIGHT],
+  ["원조합원 입주권 종전2010 2026-07", "2026-07-04", 2, { ...RIGHT, acquisitionDate: "2010-03-01" }],
+  ["승계 입주권 2025", "2025-03-04", 2, SR],
+  ["승계 입주권 2026-07", "2026-07-04", 2, SR],
+  ["승계 입주권 취득2012 2026-07", "2026-07-04", 2, { ...SR, acquisitionDate: "2012-03-01", redevApprovalDate: "2011-06-01" }],
+  ["분양권 2025", "2025-03-04", 2, { assetKind: "presale_right", acquisitionDate: "2022-01-01" }],
+  ["분양권 2026-07", "2026-07-04", 2, { assetKind: "presale_right", acquisitionDate: "2022-01-01" }],
+  ["토지출자 단독수령 2026-07", "2026-07-04", 1, { ...LAND, redevSettlementDirection: "receive", redevSettlementAmount: "200000000", redevReceiveOnlyMode: "yes", redevSettlementSaleDate: "2026-07-04" }],
+  ["주택출자2010 단독수령 2026-07", "2026-07-04", 1, { ...APT, acquisitionDate: "2010-03-01", redevSettlementDirection: "receive", redevSettlementAmount: "200000000", redevReceiveOnlyMode: "yes", redevSettlementSaleDate: "2026-07-04" }],
+];
+it("render", async () => {
+  const out: string[] = [];
+  for (const [nm, td, n, a] of V) {
+    const f = form(td, a, n);
+    const o = await run(f);
+    let text = "";
+    if (o.status === 200) { const { container } = render(<TransferTaxResultView result={o.r} formData={f} onReset={() => {}} onBack={() => {}} />); container.querySelectorAll("button[aria-expanded=false]").forEach((b) => (b as HTMLElement).click()); text = (container.textContent ?? "").replace(/\s+/g, " "); cleanup(); }
+    const hits = ["유예 기간 적용", "중과세 적용", "판정 상세", "중과세율 배제", "다주택", "중과"].map((k) => `${k}:${(text.match(new RegExp(k, "g")) ?? []).length}`);
+    const ctx = [...text.matchAll(/.{60}(유예 기간 적용|중과세 적용 —|판정 상세|준공일\(사용승인일\)이 입력되지|부수되는 토지|중과세율 배제).{160}/g)].map((m) => m[0]);
+    out.push(`## ${nm} :: ${brief(o, 40)}\n   ${hits.join(" ")}\n   ${ctx.join("\n   ")}`);
+  }
+  writeFileSync(`${OUT}/07.txt`, out.join("\n"));
+}, 60000);

@@ -15,7 +15,8 @@
 import type { CalculationStep } from "./types/transfer.types";
 import type { NblPartLthdDetail, UsageConversionDetail } from "./types/transfer-result.types";
 import type { FbLthdSliceDetail } from "./types/fb-lthd.types";
-import { TRANSFER, LTHD_EXCLUSION_LABEL } from "./legal-codes/transfer";
+import { TRANSFER, lthdExclusionLabel } from "./legal-codes/transfer";
+import { lthdExclusionBasis } from "./legal-codes/transfer-lthd-exclusion";
 import { TRANSFER_REDUCTION_ARTICLE } from "./legal-codes/transfer-house";
 import { applyRate, applyRateFraction } from "./tax-utils";
 import type { Rental97Result } from "./transfer-reductions/types";
@@ -161,7 +162,9 @@ export function pushLongTermHoldingSteps(args: LthdStepArgs): void {
     longTermHoldingDeduction > 0 &&
     // 부수토지에서 표1이 이겼으면 공제율의 출처가 표2가 아니다 — 표2 형식으로 쓰면
     // 「보유 20년×4%=40% + 거주 3년×4%=12% = 30%」처럼 분해가 합과 어긋난다.
-    !appurtenantTable1Applied;
+    !appurtenantTable1Applied &&
+    // 분리취득이 아닌데 §98의2 공제율로 바꿨으면 거주분이 없다(겸용 파트 카드의 주택 부수토지). 분리취득은 파트 echo가 가른다.
+    !(lthd982Applied && !splitDetail);
   // 2009~2020 양도분 표2 — 보유 연 8% 단일축(OH-31). 계산 축(`calcLongTermRate`)과 같은 leaf로 가른다.
   const era = transferDate ? resolveLthdTable2Era(transferDate) : undefined;
   const table2Era982 = era;
@@ -222,10 +225,10 @@ export function pushLongTermHoldingSteps(args: LthdStepArgs): void {
           ` = ${pctOf(longTermHoldingRate)}%`
         : lthdFormulaRate;
   const lthdExcluded = lthdExclusionReason !== undefined && !lthd982Applied;
-  // split: 파트별 풀어 쓰기. 용도변경(§95⑤)·가업상속 후단·§98의2 특칙과는 병용되지 않지만(엔진 분기가 split을 먼저
-  // 반환) 표시 계층도 같은 조건을 가드로 둔다 — 하나라도 걸리면 종전 문구다.
+  // split: 파트별 풀어 쓰기. 용도변경(§95⑤)·가업상속 후단과는 병용되지 않지만(엔진 분기가 split을 먼저
+  // 반환) 표시 계층도 같은 조건을 가드로 둔다 — 하나라도 걸리면 종전 문구다. §98의2 특칙은 파트 echo(`unsold982Lthd`)를 읽는다.
   const splitArgs =
-    splitDetail && !lthdExcluded && !lthd982Applied && !conv && !fbLthdFormula
+    splitDetail && !lthdExcluded && !conv && !fbLthdFormula
       ? {
           sd: splitDetail,
           longTermHoldingDeduction,
@@ -238,7 +241,7 @@ export function pushLongTermHoldingSteps(args: LthdStepArgs): void {
   steps.push({
     label: "장기보유특별공제",
     formula: lthdExcluded
-      ? `0 — ${LTHD_EXCLUSION_LABEL[lthdExclusionReason!]}`
+      ? `0 — ${lthdExclusionLabel(lthdExclusionReason!, transferDate)}` + excessLandUnderExclusionText(splitDetail)
       : nblPartLthd
       ? nblPartLthd.formula
       : splitFormula
@@ -251,7 +254,10 @@ export function pushLongTermHoldingSteps(args: LthdStepArgs): void {
           holdingPeriodStr,
         ].filter(Boolean).join(" | "),
     amount: longTermHoldingDeduction,
-    legalBasis: conv ? TRANSFER.LONG_TERM_DEDUCTION_CONVERSION : TRANSFER.LONG_TERM_DEDUCTION,
+    // 2028.1.1. 이후 배제의 근거는 산식 문구와 같이 §95④ 각 호다(배율 초과 토지 공제가 남으면 종전 근거)
+    legalBasis:
+      (lthdExcluded && longTermHoldingDeduction === 0 && lthdExclusionBasis(lthdExclusionReason!, transferDate)) ||
+      (conv ? TRANSFER.LONG_TERM_DEDUCTION_CONVERSION : TRANSFER.LONG_TERM_DEDUCTION),
   });
 
   // STEP 4.1·4.2: 1세대1주택 특례(표2) 적용 시 보유분/거주분 sub-step 정식 emit.
@@ -280,7 +286,7 @@ export function pushLongTermHoldingSteps(args: LthdStepArgs): void {
       legalBasis: TRANSFER.LONG_TERM_DEDUCTION,
       sub: true,
     });
-  } else if (splitSub && isOneHouseSpecial && !singleAxisTable2 && longTermHoldingDeduction > 0) {
+  } else if (splitSub && isOneHouseSpecial && (!singleAxisTable2 || lthd982Applied) && longTermHoldingDeduction > 0) {
     // split — 파트별 분해의 합(거주분 = floor(공제액 × 거주% ÷ 총%), 보유분 = 잔액 흡수). 건물 보유연수 하나로 총액을
     // 안분하던 종전 금액은 신고서(split-2col)가 보이는 파트 합과 달랐다 — 합은 같고 배분만 틀렸다.
     steps.push({
@@ -289,6 +295,7 @@ export function pushLongTermHoldingSteps(args: LthdStepArgs): void {
       amount: splitSub.holding.amount,
       legalBasis: TRANSFER.LONG_TERM_DEDUCTION,
       sub: true,
+      ...(singleAxisTable2 ? { lthdTable2HoldingOnly: true } : {}),
     });
     steps.push({
       label: LTHD_RESIDENCE_STEP_LABEL,
@@ -396,4 +403,12 @@ export function pushLongTermHoldingSteps(args: LthdStepArgs): void {
       });
     }
   }
+}
+
+/** SR1225-27 — 중과 배제 아래에서도 배율 초과 토지분(비사업용 토지)에 적용한 표1 공제를 산식에 함께 적는다(합계 공제액과 문구가 맞게). */
+function excessLandUnderExclusionText(splitDetail: SplitGainResult | undefined): string {
+  const nb = splitDetail?.nonBusinessLandPart;
+  if (!nb || !(nb.longTermDeduction && nb.longTermDeduction > 0)) return "";
+  const gain = nb.taxableGainAfterProration ?? nb.gain;
+  return ` (주택분) + 배율 초과 토지분 ${gain.toLocaleString("ko-KR")} × ${pctOf(nb.longTermRate ?? 0)}% = ${nb.longTermDeduction.toLocaleString("ko-KR")} (표1 — 비사업용 토지)`;
 }

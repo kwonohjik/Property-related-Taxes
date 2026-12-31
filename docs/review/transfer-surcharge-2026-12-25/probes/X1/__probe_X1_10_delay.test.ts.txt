@@ -1,0 +1,30 @@
+import { it, vi, beforeEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => ({ ...(await o<typeof import("@/lib/db/tax-rates")>()), preloadTaxRates: vi.fn() }));
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<typeof import("@/lib/api/rate-limit")>()), shouldBypassRateLimit: () => true }));
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { rightThreeYearExceptionVisible } from "@/lib/calc/right-three-year-exception-scope";
+import { jform, row, calcForm, menu, single, multi, mixed, key, out, type J } from "./__probe_X1_lib";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+it("delay", async () => {
+  const L: string[] = [];
+  const A = { acquisitionDate: "2015-03-15", residencePeriodMonthsAsset: "60" };
+  const R = [row("a", { acquisitionOrigin: "successor_right", rightAcquisitionDate: "2022-03-15", acquisitionDate: "2025-09-15" })];
+  const D = { rightThreeYearExceptionKind: "delay", rightDisposedByThatMethod: true };
+  const N = { rightThreeYearExceptionKind: "new_house", rightNewHouseCompletionDate: "2025-09-15", rightMovedInWithin3Years: true, rightResidedOneYearOrMore: true };
+  const cells: [string, J][] = [
+    ...["kamco", "auction", "public_sale"].map((r) => [`delay ${r}`, jform({ transferDate: "2026-06-15", ...D, rightDisposalDelayReason: r }, A, R)] as [string, J]),
+    ...["1200000000", "1200000001", "1500000000"].map((c) => [`new_house 양도가 ${c}`, jform({ transferDate: "2026-06-15", contractTotalPrice: c, ...N }, A, R)] as [string, J]),
+    ["new_house 유예 안 2026-05-09", jform({ transferDate: "2026-05-09", ...N }, A, R)],
+    ["new_house 유예 뒤 2026-05-10", jform({ transferDate: "2026-05-10", ...N }, A, R)],
+    ["new_house 이사 안 함", jform({ transferDate: "2026-06-15", ...N, rightMovedInWithin3Years: false }, A, R)],
+    ["none 선언", jform({ transferDate: "2026-06-15", rightThreeYearExceptionKind: "none" }, A, R)],
+    ["new_house 비조정(부산 사하)", jform({ transferDate: "2026-06-15", ...N }, { ...A, regionCode: "2638010100" }, R)],
+    ["new_house 2027 완화", jform({ transferDate: "2027-06-15", ...N }, A, R)],
+  ];
+  for (const [n, f] of cells) {
+    const cf = calcForm(f); const m = await menu(f), s = await single(cf), u = await multi(cf), x = await mixed(cf);
+    L.push(`${n} [카드보임 ${rightThreeYearExceptionVisible(f)}]: M ${key(m)} ${m.tax} ex=${m.ex} ⑧${m.ve.length} | S ${key(s)} add=${s.add} ltd=${s.ltd} ${s.tax} ⑧${s.is.length} | D ${key(u)} ${u.tax} | X ${key(x)} add=${x.add} ltd=${x.ltd} ${x.tax} ⑧${x.is.join("|").slice(0, 120)} ${m.err ?? ""}`);
+    L.push(...(x.warn ?? []).filter((w: string) => /선언/.test(w)).map((w: string) => "   겸용고지: " + w.slice(-190)));
+  }
+  out("delay", L.join("\n"));
+}, 200000);

@@ -1,0 +1,48 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => { const a = await o<typeof import("@/lib/db/tax-rates")>(); return { ...a, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => a.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<typeof import("@/lib/api/rate-limit")>()), checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { writeFileSync } from "node:fs";
+import { giftBody, post } from "./api/_gift-burdened-pr7-harness";
+import { APT, LAND, OUT, brief, form, rows, run, type J } from "./__probe_planF_lib";
+const PNU = "1168010600100120034";
+it("mix", async () => {
+  const out: string[] = [];
+  const go = async (nm: string, f: J, w = 120, mut?: (b: J) => void) => { const o = await run(f, mut); out.push(`## ${nm}\n   ${brief(o, w)} 총${o.r.totalTax}`); return o; };
+  const TD = "2026-08-19", P = { contractTotalPrice: "900000000" };
+  const A = (o: J): J => ({ actualSalePrice: "900000000", fixedAcquisitionPrice: "400000000", ...o });
+  // SR-144
+  await go("144A 자가재건축 종전2004-02-01 완공2011-09-01", form(TD, A({ acquisitionDate: "2011-09-01", sellingHouseRebuildKind: "self_rebuild", sellingHouseExistingAcquisitionDate: "2004-02-01" }), 2, P));
+  await go("144B 자가재건축 종전2010-05-01 완공2014-03-10", form(TD, A({ acquisitionDate: "2014-03-10", sellingHouseRebuildKind: "self_rebuild", sellingHouseExistingAcquisitionDate: "2010-05-01" }), 2, P));
+  await go("144C 원조합원 종전2004-02-01 완공2011-09-01", form(TD, A({ acquisitionDate: "2011-09-01", sellingHouseRebuildKind: "original_member_house", sellingHouseExistingAcquisitionDate: "2004-02-01" }), 2, P), 240);
+  await go("144D 원조합원 종전2010-05-01 완공2014-03-10", form(TD, A({ acquisitionDate: "2014-03-10", sellingHouseRebuildKind: "original_member_house", sellingHouseExistingAcquisitionDate: "2010-05-01" }), 2, P), 240);
+  await go("144기준 매매2004-02-01", form(TD, A({ acquisitionDate: "2004-02-01" }), 2, P));
+  // SR-51
+  for (const [n, l, b] of [["가 토지2010-05-01 건물2005-01-01", "2010-05-01", "2005-01-01"], ["나 토지2014-05-01 건물2010-05-01", "2014-05-01", "2010-05-01"], ["대조 둘 다 2010-05-01", "2010-05-01", "2010-05-01"], ["대조 둘 다 2005-01-01", "2005-01-01", "2005-01-01"]] as const)
+    await go(`51 ${n}`, form(TD, A({ hasSeperateLandAcquisitionDate: l !== b, landAcquisitionDate: l, acquisitionDate: b, landSplitMode: "apportioned", standardPricePerSqmAtTransfer: "5000000", acquisitionArea: "60", transferArea: "60" }), 2, P), 200);
+  // SR-35
+  const INH = (d: string): J => ({ acquisitionCause: "inheritance", acquisitionDate: d, inheritanceDate: d, decedentAcquisitionDate: "2000-01-01", fixedAcquisitionPrice: "", publishedValueAtInheritance: "600000000", redevActualAcquisitionPrice: "600000000" });
+  await go("35a 재개발 토지출자 상속2021-08-02 인가2022-03-02 준공2023-12-01", form("2026-07-20", { ...LAND, ...INH("2021-08-02"), redevApprovalDate: "2022-03-02", redevCompletionDate: "2023-12-01" }, 1));
+  await go("35a' 같은 사실 매매", form("2026-07-20", { ...LAND, acquisitionDate: "2021-08-02", redevActualAcquisitionPrice: "600000000", redevApprovalDate: "2022-03-02", redevCompletionDate: "2023-12-01" }, 1));
+  const inhRow = (o: J = {}) => rows(1, { isInherited: true, inheritedDate: "2022-08-02", acquisitionDate: "2022-08-02", decedentHouseholdSeparate: true, decedentHousehold: "separate", isSelectedInheritedHouse: true, ...o });
+  const f35 = (h: J[]) => { const f = form("2026-07-20", { actualSalePrice: "1100000000", residencePeriodMonthsAsset: "60" }, 1, { contractTotalPrice: "1100000000" }); f.houses = h; return f; };
+  await go("35b 보유행 상속2022-08-02 정상", f35(inhRow()));
+  await go("35b 보유행 상속 + 상가토지출자 인가2023-01-02 완공2025-06-01", f35(inhRow({ acquisitionOrigin: "original_member_non_house", rightAcquisitionDate: "2023-01-02", acquisitionDate: "2025-06-01" })));
+  await go("35b 보유행 상속 끔", f35(rows(1, { acquisitionOrigin: "original_member_non_house", rightAcquisitionDate: "2023-01-02", acquisitionDate: "2025-06-01" })));
+  await go("35b' 상속개시2024-02-01 > 인가2023-01-02(입주권 상속)", f35(inhRow({ inheritedDate: "2024-02-01", acquisitionOrigin: "original_member_non_house", rightAcquisitionDate: "2023-01-02", acquisitionDate: "2025-06-01" })));
+  await go("35c 주택+상가원조합원 상속2022-08-02 인가2023-01-02", form("2026-07-20", { ...INH("2022-08-02"), sellingHouseRebuildKind: "original_member_non_house", sellingHouseApprovalDate: "2023-01-02" }, 1));
+  await go("35c' 상속2020(5년 경과)", form("2026-07-20", { ...INH("2020-08-02"), sellingHouseRebuildKind: "original_member_non_house", sellingHouseApprovalDate: "2023-01-02" }, 1));
+  // SR-94
+  await go("94 원조합원 블록 완공2024-10-01 종전2010", form(TD, A({ acquisitionDate: "2025-10-01", sellingHouseRebuildKind: "original_member_house", sellingHouseExistingAcquisitionDate: "2005-02-01" }), 1, P), 240);
+  // SR-91
+  const BG: J = { transferType: "burdened_gift" };
+  void BG;
+  // SR-36 증여세 마법사 + presaleRights
+  const base: J = { acquisitionDate: new Date("2005-01-01"), standardPriceAtAcquisition: 200_000_000, isRegulatedArea: undefined };
+  const g = async (nm: string, count: number, rights?: J[], over: J = {}) => { const b = giftBody("2026-07-01", { ...base, householdHousingCount: count, ...over }, { pnu: PNU, standardPrice: 900_000_000, debt: 400_000_000 }) as J; if (rights) b.presaleRights = rights; const res = await post(b); const j: J = await res.json(); const r = j.data?.result ?? {};
+    out.push(`## 36 ${nm}\n   ${brief({ iss: [], status: res.status, j, r, err: res.status !== 200 ? JSON.stringify(j.error).slice(0, 300) : undefined }, 330)} 총${r.totalTax} 89②${JSON.stringify(r.exemptReason ?? r.exemptionReason ?? "-").slice(0, 160)}`); };
+  const R1 = { id: "r1", type: "redevelopment_right", acquisitionDate: "2022-01-10", region: "capital" }, S1 = { id: "s1", type: "presale_right", acquisitionDate: "2022-01-10", region: "capital" };
+  await g("주택1", 1); await g("주택1+입주권1", 1, [R1]); await g("주택1+분양권1", 1, [S1]); await g("주택1+입주권1(2005-01-01=주택취득일)", 1, [{ ...R1, acquisitionDate: "2005-01-01" }]); await g("주택1+분양권1(2025-06-01)", 1, [{ ...S1, acquisitionDate: "2025-06-01" }]);
+  await g("주택2", 2); await g("주택2+입주권1", 2, [R1]); await g("주택3", 3);
+  await g("88 상속2023-01-01 2주택", 2, undefined, { acquisitionDate: new Date("2023-01-01"), acquisitionCause: "inheritance", decedentAcquisitionDate: "2000-01-01" });
+  writeFileSync(`${OUT}/05.txt`, out.join("\n"));
+}, 60000);

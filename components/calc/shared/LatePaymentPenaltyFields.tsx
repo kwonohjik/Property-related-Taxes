@@ -1,8 +1,8 @@
 /**
  * ⑤ 납부지연가산세 입력 — 상속·증여 **공용** (🔴 G-07 B3)
  *
- * 「국세기본법」 §47의4①1호 — 「납부하지 아니한 세액 × **법정납부기한의 다음 날부터
- * 납부일의 전날까지**의 기간 × 대통령령으로 정하는 이자율」.
+ * 「국세기본법」 §47의4①1호 — 「납부하지 아니한 세액 × **법정납부기한의 다음 날부터**의 기간 ×
+ * 대통령령으로 정하는 이자율」. 끝일은 시기별로 납부일 또는 그 전날이다(`late-payment-period.ts`).
  *
  * ## 🔑 신고 상태와 **독립**이다
  *
@@ -24,6 +24,7 @@ import { CurrencyInput } from "@/components/calc/inputs/CurrencyInput";
 import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { DateInput } from "@/components/ui/date-input";
+import { LATE_PAYMENT_DATE_HINT, latePaymentPeriodNotice } from "@/lib/tax-engine/late-payment-period";
 
 /** 상속 화면 미납세액 hint — §70①1호 징수유예도 자진납부 대상이 아니다(증여 §75 징수유예는 엔진상 0이라 공용 문구 유지) */
 export const INHERITANCE_UNPAID_TAX_HINT =
@@ -95,17 +96,14 @@ export function LatePaymentPenaltyFields({
         />
         <FieldCard
           label="법정납부기한"
-          hint={
-            statutoryDeadlineHint
-              ? `상증법 §70① — 신고기한과 같습니다 (이 신고의 신고기한: ${statutoryDeadlineHint}). 분납(§70②)은 2개월 뒤가 기한입니다.`
-              : "상증법 §70① — 신고기한과 같습니다. 분납(§70②)은 2개월 뒤가 기한입니다."
-          }
+          hint={`상증법 §70① — 신고기한과 같습니다${statutoryDeadlineHint ? ` (이 신고의 신고기한: ${statutoryDeadlineHint})` : ""}.${filingStatus === "late" ? "" : " 분납(§70②)은 2개월 뒤가 기한입니다."}`}
         >
           <DateInput value={paymentDeadline} onChange={(v) => onChange({ paymentDeadline: v })} />
         </FieldCard>
         <FieldCard
           label="실제 납부일"
-          hint="산정기간은 법정납부기한의 다음 날부터 납부일의 전날까지입니다 (§47의4①1호). 비워 두면 오늘까지로 계산합니다."
+          hint={LATE_PAYMENT_DATE_HINT}
+          warning={latePaymentPeriodNotice(paymentDeadline, actualPaymentDate)}
         >
           <DateInput
             value={actualPaymentDate}
@@ -127,7 +125,7 @@ export function LatePaymentPenaltyFields({
             tone="rose"
             variant="chip"
             title="기한 내 신고·납부 후 평가로 경정"
-            description="법정신고기한까지 신고·납부했는데 그 뒤 재산 평가로 과세표준·세액이 결정·경정된 경우에는 납부지연가산세를 적용하지 않습니다 (국세기본법 §47의4③6호)"
+            description="법정신고기한까지 신고·납부했는데 그 뒤 평가심의위원회를 거친 재산 평가로 과세표준·세액이 2021.1.1. 이후 결정·경정되면 납부지연가산세를 적용하지 않습니다 (국세기본법 §47의4③6호 · 2020.12.22. 개정 부칙 §5①)"
             checked={paidOnTimeThenRevalued}
             onCheckedChange={(v) => onChange({ paidOnTimeThenRevalued: v })}
           />

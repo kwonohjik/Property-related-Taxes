@@ -29,6 +29,8 @@
  */
 import { isOneHouseExemptionAsset } from "@/lib/calc/housing-like-asset";
 import { effectiveMemberOrigin } from "@/lib/calc/right-member-origin-scope";
+import { sellingOriginalMemberHouseDate } from "@/lib/calc/selling-house-origin-scope";
+import { sellingSelfRebuildHouseDate } from "@/lib/calc/selling-house-origin-scope";
 import { isRightThreeYearExceeded } from "@/lib/tax-engine/transfer-tax-89-2-exclusion";
 import { presaleRightDefinitionAcquisitionDate } from "@/lib/tax-engine/presale-right-definition-date";
 import { TRANSFER } from "@/lib/tax-engine/legal-codes";
@@ -47,7 +49,11 @@ export function rightThreeYearExceptionRightKinds(form: TransferFormData): ("red
   if (!isOneHouseExemptionAsset(form.assets?.[0]?.assetKind)) return [];
   if (!form.transferDate) return [];
   const transferDate = new Date(form.transferDate);
-  const sellingAcq = form.assets?.[0]?.acquisitionDate;
+  // 헐고 다시 지은 주택의 종전주택 취득일은 헐기 전 날짜다(엔진 `sellingPredecessorHouseOf`와 같은 날짜) — 여기 오는 세대는 권리가 있다.
+  const primary = form.assets?.[0];
+  const originRows = (form.houses?.length ?? 0) + (form.presaleRights?.length ?? 0);
+  const sellingAcq =
+    sellingOriginalMemberHouseDate(primary, originRows) ?? sellingSelfRebuildHouseDate(primary, originRows) ?? primary?.acquisitionDate;
   const exceeded = (form.presaleRights ?? []).filter((r) => {
     if (!r.acquisitionDate) return false;
     // 기존주택 원조합원 입주권은 §156의2④·시행규칙 §75①의 대상이 아니다 — §155①로 판정한다.

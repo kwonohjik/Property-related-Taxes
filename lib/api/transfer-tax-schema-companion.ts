@@ -8,6 +8,7 @@ import { longResidenceFactsSchema } from "./long-residence-schema";
 import { appurtenantExcessFactsSchema } from "./transfer-tax-schema-appurtenant-excess";
 import { preDeemedPurchaseSchema } from "./transfer-tax-schema-pre-deemed-purchase";
 import { z } from "zod";
+import { selfRebuiltHouseSchema } from "./transfer-tax-schema-self-rebuild";
 import { familyBusinessInheritanceSchema } from "./transfer-tax-schema-family-business";
 import { burdenedGiftInfoSchema } from "./transfer-tax-burdened-gift-schema";
 import { carryoverTaxationEngineShape } from "./transfer-tax-building-schemas";
@@ -287,8 +288,17 @@ export const companionAssetSchema = z.object({
    */
   isRegulatedArea: z.boolean().optional(),
   wasRegulatedAtAcquisition: z.boolean().optional(),
+  /**
+   * ⑫ 겸용주택 컴패니언 자기 법정동코드·지정 지구 선언(SR1225-136) — ⑭가 `mixed_use_house`에만 싣는다. 상가를 주택으로 바꾼 겸용은 당초 주택분을
+   * 취득일, 바꾼 부분을 용도변경일로 거주요건(취득 당시 조정대상지역)을 판정해야 해 위 불리언 하나로는 둘을 담지 못한다 — 엔진이 코드로 날짜마다 판정한다
+   * (단건 겸용 주 자산과 같은 입력).
+   */
+  regionCode: z.string().length(10).optional(),
+  regionInDesignatedDistrict: z.boolean().optional(),
   /** 자산별 거주기간(월) — 주택의 1세대1주택 판정용 */
   residencePeriodMonths: z.number().int().nonnegative().optional(),
+  /** ⑫ §154⑧1호 헐린 주택 사실 — 첫 자산이 토지·건물이고 이 함께 양도 주택이 세대 기준 자산일 때 ④가 싣는다 */
+  selfRebuiltHouse: selfRebuiltHouseSchema.optional(),
   /** 자산별 미등기 여부 */
   isUnregistered: z.boolean().optional(),
   /** 자산별 비사업용 토지 여부 */

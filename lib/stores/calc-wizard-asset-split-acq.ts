@@ -19,6 +19,11 @@ export interface SplitAcquisitionFormSlice {
    */
   buildingOwnerSameHousehold?: boolean;
   /**
+   * SR1225-140 — 토지만 양도(`land_only`) 주택에서 건물도 이번 계약으로 함께 양도되는가(건물 소유자가 다른 사람이어도 예 · 미응답은 ⑧ 차단 · initial 없음).
+   * 「아니오」면 양도가액 구분(§100③) 칸을 숨기고 ④가 싣지 않는다. 노출·전송·검증 술어는 `asksBuildingOwnerHousehold`(`lib/calc/self-owns-scope.ts`).
+   */
+  landOnlyBuildingSoldTogether?: boolean;
+  /**
    * 토지만 본인 × **같은 세대**일 때 — 건물(주택) 소유자와 중간에 세대를 합쳤는가(`true` 합가함 · `false` 처음부터 같은 세대 · 미응답은 ⑧ 차단).
    * 합가일 이후만 그 토지를 주택부수토지로서 보유한 기간으로 본다(재산46014-610). 노출·전송·검증 술어는 `asksBuildingOwnerHousehold` + 같은 세대 「예」.
    */
@@ -88,6 +93,13 @@ export interface SplitAcquisitionFormSlice {
    * 이월과세 자산만). 종전 칸에서 저장된 값이 남을 수 있으나 ④가 보내지 않는다.
    */
   landDonorAcquisitionDate: string;
+  /**
+   * 주택보다 나중에 조정대상지역에서 증여받은 부수토지(분리취득 토지 · 부수토지 카드) — 증여자와 **증여일부터 양도일까지** 계속 같은 세대였는가.
+   * `""` = 미응답(⑧ 차단). 노출·전송·검증 술어는 `landHouseholdQuestion`(lib/calc/transfer-later-land-household.ts) 하나다.
+   */
+  landGiftSameHousehold: "" | "yes" | "no";
+  /** 같은 자리의 상속 — **상속개시 당시** 피상속인과 동일세대였는가. 증여 답과 섞이지 않게 따로 둔다(기준 시점이 다르다). */
+  landDecedentSameHousehold: "" | "yes" | "no";
   /**
    * D2 증여(건물 증여 + 토지 매수) — 건물 증여자와 **증여일부터 양도일까지 계속 같은 세대**인가(서면-2025-법규재산-4289).
    * ON일 때만 아래 개월 수를 토지 파트 표2 거주기간 공제율에 더한다. 읽는 쪽은 저장값이 아니라
@@ -177,7 +189,7 @@ export interface SplitAcquisitionFormSlice {
 
   // ── 파트 이월과세(소득세법 §97의2①) — C: 통째 이월과세인데 증여자가 토지·건물을 다른 날 취득 (P2) ──
   /**
-   * 「증여자가 토지·건물을 다른 날 취득」 토글(클라이언트 전용 — ④가 보내지 않는다). 유효 여부는 이 값 단독이 아니라
+   * 「증여자 토지·건물 나눠 입력」 토글(클라이언트 전용 — ④가 보내지 않는다). 유효 여부는 이 값 단독이 아니라
    * `effectiveCarryoverDonorSplit`(lib/calc/transfer-land-part-cause.ts)가 정한다 — 취득 원인·소유자 분리·부담부증여·첫 자산을 함께 본다.
    * 켜면 기존 `carryover`(자산 전체 증여자 입력)는 **건물 파트**로 읽히고 토지 파트는 `landCarryover`가 받는다.
    */

@@ -1,0 +1,37 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {}, replace: () => {}, back: () => {}, refresh: () => {} }), usePathname: () => "/calc/inheritance-tax", useSearchParams: () => new URLSearchParams() }));
+vi.mock("@react-pdf/renderer", async (orig) => ({ ...(await orig() as object), PDFDownloadLink: () => null }));
+import { mkForm, calcFrom, seedForm } from "./_dom";
+import { buildFilingForm9Data } from "@/lib/calc/filing-form-9-data";
+import { inheritancePayableBaseTax } from "@/lib/calc/inheritance-split-payment";
+const W = (n: number) => (n ?? 0).toLocaleString("en-US");
+const GAP: any = { id: "heir-1760000000001", relation: "child", name: "갑", birthDate: "1970-01-01", residentNumber: "700101-1234567" };
+const CORP: any = { id: "heir-1760000000002", relation: "corporate", name: "㈜을", isForProfit: true, isHeir: false, shareholders: [{ id: "s1", relation: "heir", heirRef: GAP.id, name: "갑", shareRatio: 1 }] };
+const land = (id: string, v: number, h: string): any => ({ id, category: "real_estate_land", name: `토지${id}`, marketValue: v, heirAllocations: [{ heirId: h, amount: v }] });
+const slice = (t: string, k: string, a = 0, n = 200) => { const i = t.indexOf(k); return i < 0 ? `(없음: ${k})` : t.slice(Math.max(0, i - a), i + n); };
+it("면제분 납부세액 ㊱과 납부방법 기준", async () => {
+  for (const [label, items, extra] of [
+    ["전부 법인 유증 · 분납 끔", [land("a", 1_000_000_000, CORP.id)], {}],
+    ["전부 법인 유증 · 분납 켬", [land("a", 1_000_000_000, CORP.id)], { splitPaymentEnabled: true }],
+    ["전부 법인 유증 · 연부연납 켬", [land("a", 1_000_000_000, CORP.id)], { installmentEnabled: true, installmentYears: "5" }],
+    ["전부 법인 유증 · 물납 켬", [land("a", 1_000_000_000, CORP.id)], { paymentInKindEnabled: true }],
+    ["39억 법인 + 1억 자녀 · 분납 켬", [land("a", 3_900_000_000, CORP.id), land("b", 100_000_000, GAP.id)], { splitPaymentEnabled: true }],
+    ["39억 법인 + 1억 자녀 · 연부연납 켬", [land("a", 3_900_000_000, CORP.id), land("b", 100_000_000, GAP.id)], { installmentEnabled: true, installmentYears: "5" }],
+  ] as [string, any[], any][]) {
+    const c = await calcFrom(seedForm(mkForm({ deathDate: "2026-06-01", heirs: [GAP, CORP], estateItems: items, ...extra })));
+    const r = c.json?.result;
+    console.log("\n==", label, "| 오류", c.error, "HTTP", c.status);
+    if (!r) continue;
+    const v = buildFilingForm9Data(r, [GAP, CORP], "2026-06-01").values;
+    console.log("  결정", W(r.finalTax), "㊱", W(v["㊱"]), "㊶", W(v["㊶"]), "납부방법 기준", W(inheritancePayableBaseTax(r)), "경고", JSON.stringify(r.warnings ?? []).slice(0, 160));
+    console.log("  분납:", slice(c.text, "분납 안내", 0, 170), "||", slice(c.text, "분납 (", 0, 120));
+    console.log("  연부연납:", slice(c.text, "연부연납 안내 (상증법", 0, 90), "||", slice(c.text, "연부연납 대상 (", 0, 60));
+    console.log("  물납:", slice(c.text, "물납 안내 (상증법", 0, 230));
+    console.log("  '면제분' 언급:", [...c.text.matchAll(/면제분[^※]{0,60}/g)].map((m) => m[0]).slice(0, 6));
+  }
+}, 180000);

@@ -1,0 +1,47 @@
+/** N2 probe 공용 — 화면 폼 → ④ → ⑫ → ⑭ route. 지방세 기대값은 지방세법 §103의3 본문에서 따로 계산한다(엔진 함수 미사용). */
+import { NextRequest } from "next/server";
+import { POST as SINGLE } from "@/app/api/calc/transfer/route";
+import { POST as MULTI } from "@/app/api/calc/transfer/multi/route";
+import { buildPropertyPayload } from "@/lib/calc/multi-transfer-tax-api";
+import { buildTransferTaxRequestBody } from "@/lib/calc/transfer-tax-api";
+import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
+import { createDefaultTransferFormData, type TransferFormData } from "@/lib/stores/calc-wizard-store";
+import { createHouseEntry } from "@/lib/stores/house-entry-factory";
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type J = any;
+export const GANGNAM = "1168010600";
+export async function post(handler: (r: NextRequest) => Promise<Response>, body: unknown): Promise<{ status: number; json: J }> {
+  const res = await handler(new NextRequest("http://localhost/api/calc/transfer", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
+  return { status: res.status, json: await res.json() };
+}
+export function form(assets: Record<string, unknown>[], over: Record<string, unknown> = {}, otherHouses = 1): TransferFormData {
+  return {
+    ...createDefaultTransferFormData(),
+    transferDate: "2027-06-01", contractTotalPrice: "1000000000", isOneHousehold: true, householdHousingCount: String(assets.length + otherHouses), isRegulatedArea: true,
+    houses: Array.from({ length: otherHouses }, (_, i) => ({ ...createHouseEntry(`h${i + 1}`), acquisitionOrigin: "general", acquisitionDate: "2014-03-01", officialPrice: "900000000", region: "capital", regionCode: GANGNAM })),
+    householdNoPresaleRightsConfirmed: true, bundledSaleMode: "actual",
+    ...over,
+    assets: assets.map((a, i) => ({
+      ...makeDefaultAsset(i + 1), assetKind: "housing", acquisitionCause: "purchase", acquisitionDate: "2014-01-01", fixedAcquisitionPrice: "500000000",
+      actualSalePrice: "1000000000", addressJibun: `서울특별시 강남구 역삼동 ${i + 1}`, regionCode: GANGNAM, residenceInputMode: "direct", residencePeriodMonthsAsset: "0",
+      surchargeReliefHouse: "", ...a,
+    })),
+  } as unknown as TransferFormData;
+}
+export const single = async (f: TransferFormData) => { const r = await post(SINGLE, buildTransferTaxRequestBody(f)); if (r.status !== 200) throw new Error(JSON.stringify(r.json).slice(0, 600)); return r.json.data; };
+export const multi = async (year: number, forms: TransferFormData[], extra: object = {}) => {
+  const r = await post(MULTI, { taxYear: year, annualBasicDeductionUsed: 0, properties: forms.map((f, i) => ({ ...buildPropertyPayload(f), propertyId: `p${i + 1}`, propertyLabel: `p${i + 1}` })), ...extra });
+  if (r.status !== 200) throw new Error(JSON.stringify(r.json).slice(0, 600)); return r.json.data; };
+
+/** 소득세법 §55① 누진(2023년~) — 손 계산용 */
+export const prog = (b: number) => {
+  const T: [number, number, number][] = [[14e6, 0.06, 0], [50e6, 0.15, 126e4], [88e6, 0.24, 576e4], [150e6, 0.35, 1544e4], [300e6, 0.38, 1994e4], [500e6, 0.4, 2594e4], [1e9, 0.42, 3594e4], [Infinity, 0.45, 6594e4]];
+  const [, r, d] = T.find(([m]) => b <= m)!; return Math.floor(b * Math.round(r * 100) / 100) - d;
+};
+/** 지방세법 §103의3⑩ + ①2·3호 — 국세 눈금(×10) */
+export const localHouse = (b: number, three: boolean, years: number, addon = three ? 0.3 : 0.2) => {
+  const s = prog(b) + Math.floor(b * Math.round(addon * 100) / 100);
+  const st = years < 1 ? 0.7 : years < 2 ? 0.6 : 0;
+  return Math.max(s, Math.floor(b * Math.round(st * 100) / 100));
+};

@@ -5,7 +5,7 @@
  * 엔진에 닿지 않는다(결과 = 손실 없는 38,800,000) — GL-1이 그 strip을 직접 잡는다.
  * 차단 술어(`giftDisasterLossIssue`)는 ⑧ `gift-tax-form-validate.ts`와 공유한다(UI 쪽 호출은 UI 담당).
  *
- * 공통: 증여 2025-03-10 · 부 → 성년 자녀 · 건물 3억 · 신고기한(연장 전) 2025-06-30. 기준선 38,800,000.
+ * 공통: 증여 2025-03-10 · 부 → 성년 자녀 · 건물 3억 · 신고기한 2025-06-30. 기준선 38,800,000.
  *
  * | # | 주장 |
  * |---|---|
@@ -201,11 +201,11 @@ describe("GL ④ 변환", () => {
 
 describe("GL 공용 술어 giftDisasterLossIssue", () => {
   const it0 = (loss: unknown, extra: Record<string, unknown> = {}) => ({ id: "b", name: "건물", giftDisasterLoss: loss as never, ...extra });
-  it("GL-10 2009.1.1. 전 증여는 「증여받은 날부터 3월」 — 2008-12-15 → 신고기한 2009-03-15", () => {
-    expect(giftDisasterLossIssue(it0({ lossValue: 1e7, disasterDate: "2009-03-15" }), "2008-12-15")).toBeNull();
-    const late = giftDisasterLossIssue(it0({ lossValue: 1e7, disasterDate: "2009-03-16" }), "2008-12-15");
+  it("GL-10 2009.1.1. 전 증여는 「증여받은 날부터 3월」 — 2008-12-15 → 신고기한 2009-03-15(일)→03-16", () => {
+    expect(giftDisasterLossIssue(it0({ lossValue: 1e7, disasterDate: "2009-03-16" }), "2008-12-15")).toBeNull();
+    const late = giftDisasterLossIssue(it0({ lossValue: 1e7, disasterDate: "2009-03-17" }), "2008-12-15");
     expect(late?.field).toBe("disasterDate");
-    expect(late?.message).toContain("신고기한(2009-03-15)");
+    expect(late?.message).toContain("신고기한(2009-03-16)");
     // 2009.1.1. 이후는 달의 말일부터 3개월
     expect(giftDisasterLossIssue(it0({ lossValue: 1e7, disasterDate: "2009-04-30" }), "2009-01-01")).toBeNull();
     expect(giftDisasterLossIssue(it0({ lossValue: 1e7, disasterDate: "2009-05-01" }), "2009-01-01")?.field).toBe("disasterDate");

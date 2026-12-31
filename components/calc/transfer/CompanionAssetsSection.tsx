@@ -190,6 +190,7 @@ export function CompanionAssetsSection({ assets, bundledSaleMode, onChange, sing
           hasIncrementAsset={assets.some((a) => a.isReplotIncrement)}
           primaryAsset={idx > 0 ? assets[0] : undefined}
           appurtenantLimitShare={idx > 0 ? appurtenantLimitShare : undefined}
+          hasAppurtenantCard={idx === 0 && splitMode !== "fractional" && assets.slice(1).some((c) => c.assetKind === "land" && c.landNature === "appurtenant")}
           isOneHouseSingle={isOneHouseSingle}
           judgmentLoaded={judgmentLoaded}
           wasRegulatedAtAcquisition={wasRegulatedAtAcquisition}

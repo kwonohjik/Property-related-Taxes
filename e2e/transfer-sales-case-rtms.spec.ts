@@ -100,9 +100,9 @@ test.describe("양도세 매매사례가액 추계(§176의2③1호)", () => {
       card.getByText(/자동조회를 사용하려면 취득 주소·면적을 먼저 입력/),
     ).toBeVisible();
 
-    // 개산공제 base(취득시 기준시가) 안내 — §176의2③1호 + 개산공제 3% hint 노출
+    // 개산공제 안내 — 율은 자산·등기 여부에 따라 달라 매매사례가액 hint에는 적지 않는다
     await expect(
-      card.getByText(/필요경비 개산공제\(취득시 기준시가 × 3%\)/),
+      card.getByText(/필요경비 개산공제가 자동 적용됩니다/),
     ).toBeVisible();
   });
 

@@ -1,0 +1,26 @@
+import { describe, it } from "vitest";
+import { mk, SC, logger, judge, head, calcBody, post, chead, errs } from "./__probe_M1_lib";
+import { allIssues } from "./calc/one-house-pr6b/_helpers";
+import { POST as POST_T } from "@/app/api/calc/transfer/route";
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const log = logger("card4");
+const unit = (id: string, over: any = {}) => ({ unitId: id, businessRegistrationDate: "2019-03-01", rentalRegistrationDate: "2019-03-01", rentalRegisteredDate: "2019-03-01", rentalCategory: "long_general", rentalAcquisitionType: "purchase", isApartment: false, region: "seoul-metro", regionCode: SC, standardPriceAtRentalStart: "250000000", acquisitionOfficialPrice: "250000000", isNationalSizeHousing: true, hasMinimum2Units: false, rentalMonths: "88", requirementsConfirmed: true, isExcluded918Rule: true, hasContractDepositProof: false, ...over });
+const rhe = (units: any[]) => ({ rentalHousingException: { applyException: true, scenario: "A", priorRentalExemptionHistory: "none", rentalUnits: units } });
+const U = [unit("u1")];
+const inh = (o: any = {}) => ({ acquisitionCause: "inheritance", acquisitionDate: "2023-06-01", decedentAcquisitionDate: "2010-01-01", inheritedFromSameHousehold: false, decedentSameHouseholdAtInheritance: false, ...o });
+describe("card4", () => {
+  it("selling facts lost", async () => {
+    const R = [{ regionCode: SC, officialPrice: "250000000" }];
+    const A: [string, any, any][] = [
+      ["상속 5년 내", (c: boolean) => mk("2026-07-01", { ...(c ? rhe(U) : {}), ...inh() }, c ? [] : R), 0],
+      ["상속 5년 지남", (c: boolean) => mk("2026-07-01", { ...(c ? rhe(U) : {}), ...inh({ acquisitionDate: "2020-06-01" }) }, c ? [] : R), 0],
+      ["공동상속 소수지분", (c: boolean) => mk("2026-07-01", { ...(c ? rhe(U) : {}), ...inh({ acquisitionDate: "2015-06-01", decedentAcquisitionDate: "2005-01-01" }) }, c ? [] : R, { sellingHouseExclusion: { isCoInherited: true, coInheritedShareAnswer: "minor" } }), 0],
+      ["증여 2010 위기창 · 동일세대", (c: boolean) => mk("2026-07-01", { ...(c ? rhe(U) : {}), acquisitionCause: "gift", acquisitionDate: "2010-06-01", donorAcquisitionDate: "2005-01-01", giftDonorRelation: "lineal", giftSameHousehold: "no", giftDonorHouseholdAtGift: "same" }, c ? [] : R), 0],
+    ];
+    for (const [k, fn] of A) for (const c of [true, false]) {
+      const f = fn(c); const d = await judge(f); const { body, tf } = await calcBody(f, { publishedValueAtInheritance: "500000000" });
+      const r = await post(POST_T, "/api/calc/transfer", body); const res = r.json?.data?.result;
+      log(k, c ? "[카드]" : "[명부]", "menu errs", errs(f), head(d), "| calc", r.status, chead(res), "세액", res?.totalTax, "세율", res?.appliedRate, res?.surchargeRate, "| ⑧", allIssues(tf).map((x) => x.slice(0, 90)), "warn", (res?.warnings ?? []).map((w: any) => String(w?.text ?? w).slice(0, 110)));
+    }
+  });
+});

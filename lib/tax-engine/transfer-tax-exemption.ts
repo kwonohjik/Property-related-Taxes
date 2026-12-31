@@ -12,12 +12,14 @@
  *   E-1: 전액 비과세 (양도가 12억 이하) / E-2: 고가주택 부분과세
  */
 
-import { appurtenantCardHeldTooShort } from "./transfer-tax-appurtenant-land";
-import { appurtenantCardCoveredByExpropriationProviso } from "./transfer-tax-appurtenant-land";
+import { appurtenantCardExclusionCause } from "./transfer-tax-appurtenant-land";
 import { resolveArticle89Clause2 } from "./transfer-tax-89-2-exclusion";
 import { article89Clause2PostManagementNotice } from "./transfer-tax-89-2-consequences";
 import { article89ExceptionApplied } from "./transfer-tax-89-2-consequences";
-import { meetsReplacementHouse } from "./one-house/replacement-house";
+import { meetsReplacementHouse, replacementNonHouseOriginUndetermined } from "./one-house/replacement-house";
+import { replacementSmallProjectUndetermined } from "./one-house/replacement-house";
+import { replacementHouseOverlapException, replacementSpecialHouseUndetermined } from "./one-house/replacement-house";
+import { replacementInheritedBothPoolsUndetermined, replacementInventoryHouseUndetermined } from "./one-house/replacement-house";
 import { buildEraNoticeRelevance } from "./one-house/era-notice-relevance";
 import { returnToFarmPostManagementNotice } from "./one-house/rural-return-to-farm-facts";
 import { resolveHighValueHouseThreshold } from "./one-house/threshold";
@@ -36,6 +38,7 @@ import {
   inheritedPresaleRightSeparateHouseholdUndetermined,
   reverseDoubleMergeUndetermined,
   inheritedSpecialOverlapUndetermined,
+  mergePredecessorUndetermined,
   collectUnmetExceptions,
   meetsTemporaryTwoHousePrevHolding,
   undeclaredThreeYearExceptionUndetermined,
@@ -72,7 +75,7 @@ import {
   RURAL_HOUSE_LABEL,
 } from "./transfer-tax-exemption-requirements";
 import { meetsTable2ResidenceRequirement } from "./transfer-tax-exemption-residence-waivers";
-import { resolveExemptionRequirementResidenceMonths } from "./one-house/residence-months";
+import { resolveTable2SubjectBaseResidenceMonths } from "./one-house/residence-months";
 
 // ── 요건 술어부 재수출 (분리 전 import 경로 보존 — CB-08) ──
 export * from "./transfer-tax-exemption-requirements";
@@ -238,6 +241,12 @@ export function checkExemption(
       ...inheritedPresaleRightSeparateHouseholdUndetermined(input, article89Clause2, coreWouldPass, presaleRightStartDate),
       ...reverseDoubleMergeUndetermined(input, appliedExceptions, settled),
       ...inheritedSpecialOverlapUndetermined(input, appliedExceptions, settled),
+      ...mergePredecessorUndetermined(input, appliedExceptions, settled),
+      ...replacementNonHouseOriginUndetermined(input, appliedExceptions, settled),
+      ...replacementSmallProjectUndetermined(input, appliedExceptions, settled),
+      ...replacementSpecialHouseUndetermined(input, appliedExceptions, settled),
+      ...replacementInheritedBothPoolsUndetermined(input, settled, (i) => verdictKey(i) !== "false|false"),
+      ...replacementInventoryHouseUndetermined(input, settled, (i) => verdictKey(i) !== "false|false"),
     ],
     unmetExceptions,
     // OH-22 — §154⑤ 단서 재기산 판정 echo(구간 안 1주택 · 이력 입력 시). 결과 카드·계산기 안내가 같은 문장을 쓴다.
@@ -324,12 +333,9 @@ function checkExemptionCore(
     const v = input.appurtenantHouseVerdict;
     if (!v || !(v.isExempt || v.isPartialExempt)) return { isExempt: false, isPartialExempt: false };
     // 5A — 짝 주택이 수용 단서(영 §154① 단서 2호 가목)로 비과세됐고 이 토지도 사업인정 고시일 전 취득이면 보유요건을 걸지 않는다.
-    if (
-      appurtenantCardHeldTooShort(input) &&
-      !appurtenantCardCoveredByExpropriationProviso(input)
-    ) {
-      return { isExempt: false, isPartialExempt: false };
-    }
+    //    거주 사유는 그 토지의 비과세만 거둔다 — 표2 「1주택」 축은 짝 주택을 따른다(§155⑳ 거주주택은 임대 호를 세면 2주택이라 이 축이 없으면 표1이 됐다).
+    const cardCause = appurtenantCardExclusionCause(input);
+    if (cardCause) return { isExempt: false, isPartialExempt: false, ...(cardCause === "residence" && v.oneHouseForTable2 === true ? { deemedOneHouseBy155: true } : {}) };
     return {
       isExempt: v.isExempt,
       isPartialExempt: v.isPartialExempt,
@@ -373,6 +379,15 @@ function checkExemptionCore(
           legalBasis: TRANSFER.REPLACEMENT_HOUSE_156_2_5,
         },
       ];
+      // 농어촌주택·국가유산주택을 함께 보유한 세대(재산세제과-1470 · §156의2⑩⑪) — 겹친 특례도 근거로 싣는다.
+      const overlap = replacementHouseOverlapException(input);
+      if (overlap) exceptions.push(overlap);
+      const overlapLabel =
+        overlap === undefined
+          ? ""
+          : input.ruralHouse && overlap.id.startsWith("155-7-rural:")
+            ? ` · §155⑦${RURAL_HOUSE_LABEL[input.ruralHouse.kind]} 농어촌주택 제외`
+            : ` · ${shortArticle(TRANSFER.CULTURAL_HERITAGE_HOUSE)} 문화유산 주택 제외`;
       // 「소득세법 시행령」 §159의4 괄호 「제156조의2 … 에 따라 1세대 1주택으로 보는 주택을 포함」 — §156의2⑤ 대체주택은
       // 「1세대1주택으로 보아 제154조제1항을 적용」하는 주택이라 표2 대상 「1주택」에 든다. 신축주택 완성 후(⑤3호 3년 이내)
       // 세대 2주택으로 양도해도 이 echo로 장특 표2 게이트(`isOneHouseForTable2`)가 열린다(S08-4). 거주 2년 요건은 별개로 남는다.
@@ -381,7 +396,7 @@ function checkExemptionCore(
         return {
           isExempt: true,
           isPartialExempt: false,
-          exemptReason: `대체주택 특례 비과세 (${REPLACEMENT_HOUSE_SHORT})`,
+          exemptReason: `대체주택 특례 비과세 (${REPLACEMENT_HOUSE_SHORT}${overlapLabel})`,
           deemedOneHouseBy155: true,
           appliedExceptions: exceptions,
         };
@@ -389,7 +404,7 @@ function checkExemptionCore(
       return {
         isExempt: false,
         isPartialExempt: true,
-        exemptReason: `대체주택 특례 고가주택 (${REPLACEMENT_HOUSE_SHORT})`,
+        exemptReason: `대체주택 특례 고가주택 (${REPLACEMENT_HOUSE_SHORT}${overlapLabel})`,
         deemedOneHouseBy155: true,
         appliedExceptions: exceptions,
       };
@@ -456,7 +471,7 @@ function checkExemptionCore(
         });
       }
       if (heritageOverlap) {
-        basisParts.push("§155⑥ 문화유산 주택 제외");
+        basisParts.push(`${shortArticle(TRANSFER.CULTURAL_HERITAGE_HOUSE)} 문화유산 주택 제외`);
         exceptions.push({
           id: "155-6-1ho-cultural-heritage",
           label: "문화유산 주택",
@@ -576,7 +591,7 @@ function checkExemptionCore(
       });
     } else if (
       exemptionPriceCheck > highValueThreshold &&
-      !meetsTable2ResidenceRequirement(withoutWinWin, Math.floor(resolveExemptionRequirementResidenceMonths(input) / 12))
+      !meetsTable2ResidenceRequirement(withoutWinWin, Math.floor(resolveTable2SubjectBaseResidenceMonths(input) / 12))
     ) {
       exceptions.push({
         id: "155-3-1-win-win-rental-table2",

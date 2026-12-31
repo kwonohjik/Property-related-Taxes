@@ -1,0 +1,30 @@
+import { describe, it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { calc, base, land, pay, CHILD, n } from "./lib";
+const heirs = [CHILD];
+const al = (v: number) => [{ heirId: "c", amount: v }];
+const cashI = (v: number, extra = {}) => ({ id: "f", category: "financial", name: "예금", marketValue: v, heirAllocations: al(v), ...extra });
+async function go(t: string, D: string, items: unknown[], over: Record<string, unknown> = {}) {
+  try {
+    const r = await calc(base({ deathDate: D, estateItems: items, heirs, deductionInput: { heirs, deathDate: D }, ...over }));
+    const p = pay(r, items, heirs, D, { pik: true }); const a = p.assess;
+    console.log(`\n[${t}] ${D} 신고기한 ${p.filing} 결정세액 ${n(r.finalTax)} ㊶${n(p.v["㊶"])} ㊸${p.b43.display}/${n(p.b43.amount)}`);
+    console.log(`   요건 1/2:${a.requirement.meetsOverHalf} 2천만:${a.requirement.meetsTaxOver20M} 금융:${a.requirement.meetsTaxOverFinancial} L1 ${n(a.limit1)} L2 ${n(a.limit2)} allowed ${n(a.allowedLimit)} warn ${JSON.stringify(a.warnings)} 채무 ${JSON.stringify(r.collateralDebtDetail ?? [])}`);
+  } catch (e) { console.log(t, "ERR", (e as Error).message); }
+}
+describe("era", () => {
+  it("2015 전후", async () => {
+    await go("토지15+예금10", "2015-03-05", [land("t", 1.5e9), cashI(1e9)]);
+    await go("토지15+예금10", "2026-03-05", [land("t", 1.5e9), cashI(1e9)]);
+    await go("토지15+예금3", "2015-03-05", [land("t", 1.5e9), cashI(3e8)]);
+    await go("토지6.4", "2012-03-05", [land("t", 6.4e8)]);
+  });
+  it("S8c 저당 자동공제 vs 수동 채무", async () => {
+    await go("저당 5억 자동공제(금융기관)", "2026-03-05", [land("t", 3e9, "c", { mortgageAmount: 5e8, deductSecuredClaimAsDebt: true, securedClaimIsFinancialDebt: true }), cashI(6e8)]);
+    await go("수동 금융채무 5억", "2026-03-05", [land("t", 3e9), cashI(6e8)], { debtItems: [{ id: "b", category: "financial", name: "은행 신용대출", amount: 5e8, heirAllocations: al(5e8) }] });
+  });
+});

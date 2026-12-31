@@ -47,6 +47,9 @@ import { FiledFrom2027Radio, SurchargeReliefCard, SurchargeReliefRadio } from "@
 import { giftBurdenedValuationBasis } from "@/lib/calc/gift-burdened-valuation-basis";
 import { giftBgPreDeemedUsesThreeWay } from "@/lib/calc/gift-burdened-pre-deemed";
 import { dateToStr, strToDate } from "./burdened-gift-dates";
+import { BurdenedGiftReceivedByGiftField } from "./BurdenedGiftReceivedByGiftField";
+import { DoneeSameHouseholdField } from "@/components/calc/transfer/DoneeSameHouseholdField";
+import { giftDoneeHouseholdMatters } from "@/lib/calc/gift-burdened-donee-household";
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { BurdenedGiftTransferTaxInput } from "@/lib/tax-engine/types/inheritance-gift-estate.types";
 import {
@@ -74,6 +77,8 @@ import {
   giftBurdenedOneHouseSlice,
   giftBurdenedProvisoMode,
   giftBurdenedRegionCode,
+  giftBurdenedAddressText,
+  giftBurdenedJudgeByText,
   giftBurdenedRegulatedByAddress,
   giftBurdenedEffectiveWasRegulatedAtAcquisition,
   giftBurdenedMergeInScope,
@@ -96,14 +101,19 @@ export interface HousingFieldSetProps {
   isLand: boolean;
   item: EstateItem;
   transferDate?: string;
+  /** 받는 사람이 배우자인가(증여자 관계) — 배우자는 늘 같은 세대라 세대 질문 대신 안내를 보인다 */
+  doneeIsSpouse?: boolean;
 }
 
-export function HousingFieldSet({ bgt, set, stdPriceLabel, stdPriceHint, transferStdPrice, onTransferStdPriceChange, transferStdPriceLabel, item, transferDate }: HousingFieldSetProps) {
+export function HousingFieldSet({ bgt, set, stdPriceLabel, stdPriceHint, transferStdPrice, onTransferStdPriceChange, transferStdPriceLabel, item, transferDate, doneeIsSpouse = false }: HousingFieldSetProps) {
   const householdCount = bgt.householdHousingCount ?? 1;
   // §155①2호 새 입력(A2b · E-1) — ⑧과 같은 게이트. 두 주택 조정 여부가 기한을 바꾸는 시기에만 연다.
   //   증여 주택 주소가 있으면 종전 주택 조정 여부는 주소로 자동 판정된다(④가 싣는 `regionCode`와 같은 값).
   const regionCode = giftBurdenedRegionCode(item);
-  const eraGate = giftBurdenedTempTwoHouseRegulatedGate(bgt, transferDate, regionCode);
+  // 직접 입력한 주소(법정동코드 없음) — 안 만진 두 조정대상지역 토글은 이 주소로 판정한다(④⑧과 같은 leaf)
+  const addressText = giftBurdenedAddressText(item);
+  const textAtGift = giftBurdenedJudgeByText(addressText, transferDate);
+  const textAtAcquisition = giftBurdenedJudgeByText(addressText, bgt.acquisitionDate);
   const byAddress = giftBurdenedRegulatedByAddress(
     regionCode,
     bgt.acquisitionDate,
@@ -111,7 +121,9 @@ export function HousingFieldSet({ bgt, set, stdPriceLabel, stdPriceHint, transfe
     bgt.regionInDesignatedDistrict,
   );
   // 「양도시 조정대상지역」 실효값 — ④⑧과 같은 leaf(E-1 잔여 A)
-  const regulatedAtGift = giftBurdenedEffectiveIsRegulatedArea(bgt, regionCode, transferDate);
+  const regulatedAtGift = giftBurdenedEffectiveIsRegulatedArea(bgt, regionCode, transferDate, addressText);
+  const regulatedAtAcquisition = giftBurdenedEffectiveWasRegulatedAtAcquisition(bgt, regionCode, addressText);
+  const eraGate = giftBurdenedTempTwoHouseRegulatedGate(bgt, transferDate, regionCode, regulatedAtGift);
   // §154① 단서·§154⑤ 단서 재기산(E-1 후속) — ④·⑧과 같은 게이트
   const provisoMode = giftBurdenedProvisoMode(bgt);
   const oneHouse = giftBurdenedOneHouseSlice(bgt, transferDate);
@@ -146,10 +158,11 @@ dateToStr(bgt.acquisitionDate)
       {/* 상속받은 주택(E-1 잔여 D) — 판정 메뉴와 같은 위젯. 「위 취득일에는 상속개시일」 안내가 붙으므로
           취득일 바로 뒤에 둔다. ④·⑧은 같은 slice(`giftBurdenedInheritanceSlice`)를 본다. */}
       <InheritedSameHouseholdField asset={giftBurdenedInheritanceSlice(bgt)} onChange={(patch) => set(patch)} />
+      <BurdenedGiftReceivedByGiftField bgt={bgt} set={set} giftDate={transferDate} isHousing />
       {/* 결정 #38 범위 밖 고지 — 증여자가 이 주택을 증여받아 취득했다면 같은 세대 증여의 보유기간 통산은 이 화면에서 입력받지 않는다.
           판정 메뉴·양도세 계산기(이월과세)는 같은 사실을 받아 통산한다. 모르는 사실을 유리하게 읽지 않는다 — 증여일 기준으로 계산한다. */}
       <p className="text-caption text-muted-foreground" data-testid="bg-transfer-gift-household-out-of-scope">
-        이 주택을 증여받아 취득했다면 취득일에는 증여받은 날을 입력하세요. 증여자와 계속 같은 세대였다면 증여자 세대의 보유기간을 1세대1주택
+        이 주택을 증여받아 취득했다면 위에서 「증여받은 주택」을 켜고 취득일에는 증여받은 날을 입력하세요. 증여자와 계속 같은 세대였다면 증여자 세대의 보유기간을 1세대1주택
         비과세 판정에 통산하지만, 이 화면은 그 사실을 입력받지 않아 증여일부터 보유기간을 세어 판정합니다 — 같은 세대였다면 결과가 달라질 수
         있으니 확인이 필요합니다. 1세대1주택 판정 메뉴에서 같은 사실을 입력해 판정할 수 있습니다.
       </p>
@@ -241,6 +254,26 @@ dateToStr(bgt.acquisitionDate)
           data-testid="bg-transfer-house-count"
         />
       </FieldCard>
+      {/* SR1225-36(결정 Q-19) — 세대의 조합원입주권 · 분양권 수. 빈칸 = 없음(필수 확인 칸을 두지 않는다). ④가 `undatedRightCount`로 싣는다. */}
+      <FieldCard
+        label="세대의 조합원입주권·분양권 수 (증여자 기준)"
+        hint="조합원입주권은 모두, 분양권은 2021.1.1. 이후 취득한 것만 셉니다. 없으면 비워 두세요. 지방의 3억원 이하 권리는 주택 수에서 빠질 수 있습니다 — 양도소득세 계산기에서 확인하세요."
+      >
+        <DecimalInput
+          value={bgt.householdRightCount ? String(bgt.householdRightCount) : ""}
+          onChange={(v) => set({ householdRightCount: Math.max(0, Math.floor(parseDecimal(v))) || undefined })}
+          data-testid="bg-transfer-right-count"
+        />
+      </FieldCard>
+      {/* 받는 사람의 세대 — 같은 세대면 아래 §155①·④⑤ 특례가 서지 않으므로 그 입력보다 먼저 묻는다(④·⑧과 같은 게이트). */}
+      {giftDoneeHouseholdMatters(bgt) && (
+        <DoneeSameHouseholdField
+          name="bg-gift"
+          isSpouse={doneeIsSpouse}
+          value={bgt.doneeSameHousehold === undefined ? "" : bgt.doneeSameHousehold ? "yes" : "no"}
+          onChange={(v) => set({ doneeSameHousehold: v === "yes" })}
+        />
+      )}
       {/* §154⑨ 같은 날 양도 순서(결정 #40) — 이 화면은 보유 주택 목록이 없어 순서를 따로 받지 않는다. 길어서 접힘 카드로 둔다(안내문 길이 가드). */}
       <CollapsibleHintCard tone="slate" summary="같은 날 다른 주택도 양도한다면">
         <p data-testid="bg-transfer-same-day-hint" className="leading-relaxed">
@@ -267,7 +300,9 @@ dateToStr(bgt.acquisitionDate)
         title="양도시(증여일) 조정대상지역"
         description={
           byAddress.atGift === undefined
-            ? "증여일 기준 조정대상지역이면 ON."
+            ? textAtGift
+              ? `입력한 주소로는 증여일 현재 ${textAtGift.isRegulated ? "조정대상지역" : "조정대상지역 아님"}입니다(${textAtGift.basis}) — ${bgt.isRegulatedArea === undefined ? "직접 바꾸면 그 선택을 따릅니다." : "직접 선택한 값으로 판정합니다."}`
+              : "증여일 기준 조정대상지역이면 ON."
             : bgt.isRegulatedArea === undefined
               ? `소재지 주소로 증여일 현재 ${byAddress.atGift ? "조정대상지역" : "조정대상지역 아님"}으로 자동 판정했습니다. 직접 바꾸면 그 선택을 따릅니다 — 중과·단기세율 판정에 쓰입니다.`
               : `증여일 기준 조정대상지역이면 ON. 소재지 주소로는 증여일 현재 ${byAddress.atGift ? "조정대상지역" : "조정대상지역 아님"}입니다 — 직접 선택한 값으로 판정합니다.`
@@ -277,7 +312,7 @@ dateToStr(bgt.acquisitionDate)
         data-testid="bg-transfer-regulated"
       />
 
-      {giftBurdenedSurchargeReliefInScope(bgt, regionCode, transferDate) && (
+      {giftBurdenedSurchargeReliefInScope(bgt, regionCode, transferDate, addressText) && (
         <SurchargeReliefCard retro={giftBurdenedAsksFiledFrom2027(transferDate)}>
           <SurchargeReliefRadio name="bg-gift-house" value={bgt.surchargeReliefHouse} onChange={(surchargeReliefHouse) => set({ surchargeReliefHouse })} />
           {giftBurdenedAsksFiledFrom2027(transferDate) && (
@@ -301,11 +336,14 @@ dateToStr(bgt.acquisitionDate)
           tone="rose"
           size="sm"
           title="취득시 조정대상지역"
-          description="취득일 기준 조정대상지역이면 ON. 2017.8.3 이전 취득 시 거주요건 면제."
-          checked={bgt.wasRegulatedAtAcquisition ?? false}
-          onCheckedChange={(v) =>
-            set({ wasRegulatedAtAcquisition: v || undefined })
+          description={
+            textAtAcquisition
+              ? `입력한 주소로는 취득일 현재 ${textAtAcquisition.isRegulated ? "조정대상지역" : "조정대상지역 아님"}입니다(${textAtAcquisition.basis}) — ${bgt.wasRegulatedAtAcquisition === undefined ? "직접 바꾸면 그 선택을 따릅니다." : "직접 선택한 값으로 판정합니다."}`
+              : "취득일 기준 조정대상지역이면 ON. 2017.8.3 이전 취득 시 거주요건 면제."
           }
+          checked={regulatedAtAcquisition}
+          // 주소 판정이 있으면 끈 것도 사용자의 선택이다 — `undefined`(안 만짐)로 되돌리지 않는다
+          onCheckedChange={(v) => set({ wasRegulatedAtAcquisition: v })}
           data-testid="bg-transfer-regulated-acq"
         />
       )}
@@ -426,7 +464,7 @@ dateToStr(bgt.temporaryTwoHouse?.newAcquisitionDate)
                 onChange={(p) =>
                   set({ temporaryTwoHouse: { ...bgt.temporaryTwoHouse!, ...giftBurdenedDeadlineExceptionPatch(p) } })
                 }
-                relocationRegionVerdict={judgeRelocationRegion(deadlineFields)}
+                relocationRegionVerdict={judgeRelocationRegion({ ...deadlineFields, transferDate })}
                 onNewHouseAddress={(v) =>
                   set({
                     temporaryTwoHouse: {
@@ -470,6 +508,7 @@ dateToStr(bgt.temporaryTwoHouse?.newAcquisitionDate)
           provisoExpropriationDate={oneHouse.provisoExpropriationDate}
           provisoBusinessApprovalDate={oneHouse.provisoBusinessApprovalDate}
           provisoRentalLeaseResidenceMonths={oneHouse.provisoRentalLeaseResidenceMonths}
+          provisoRentalLeaseStartDate={oneHouse.provisoRentalLeaseStartDate}
           provisoPreContractNoHouse={oneHouse.provisoPreContractNoHouse}
           rental4ho={oneHouse}
           mode={provisoMode}
@@ -484,7 +523,7 @@ dateToStr(bgt.temporaryTwoHouse?.newAcquisitionDate)
       )}
       {/* 세대 3주택 + 합가일 — 이 화면에는 세대 보유 주택 목록이 없어 3주택 합가 특례(일시적 2주택 중첩·이중 합가)를 판정하지 않는다
           (결정 #25 C · #26 B). 게이트는 결과 화면 엔진 고지와 같은 술어다 — 1세대 ON · 주택 수 3 · 합가 요건 성립(결정 #24 조건 5 · #25 조건 1). */}
-      {giftBurdenedThreeHouseMergeNoticeNeeded(bgt, transferDate) && (
+      {giftBurdenedThreeHouseMergeNoticeNeeded(bgt, transferDate, regionCode, addressText) && !doneeIsSpouse && bgt.doneeSameHousehold !== true && (
         <ToneCard tone="amber" title="세대 3주택 합가 특례는 이 화면에서 판정하지 않습니다 (확인 필요)" className="py-2">
           <p data-testid="bg-three-house-merge-notice" className="text-xs">
             일시적 2주택(§155①)과 합가가 겹친 경우, 혼인·동거봉양 이중 합가는 보유 주택 목록이 있어야 판정할 수 있습니다. 이 화면에는 목록 입력 칸이
@@ -514,7 +553,7 @@ dateToStr(bgt.temporaryTwoHouse?.newAcquisitionDate)
           mode="full"
           onChange={(rh) => set({ rentalHousingException: rh })}
           // §154⑩ 표준 경로(I-5) — 2019.2.12 전 취득 분기의 거주요건. ⑧ 검증과 같은 실효값(주소가 있으면 엔진과 같은 주소 판정 — G1-13).
-          wasRegulatedAtAcquisition={giftBurdenedEffectiveWasRegulatedAtAcquisition(bgt, regionCode)}
+          wasRegulatedAtAcquisition={regulatedAtAcquisition}
         />
       )}
     </div>

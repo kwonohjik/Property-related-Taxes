@@ -68,7 +68,7 @@ function form(asset: Record<string, unknown>, top: Record<string, unknown> = {})
 const ownerSplit = (selfOwns: "building_only" | "land_only", extra: Record<string, unknown> = {}) =>
   form({
     selfOwns, hasSeperateLandAcquisitionDate: true, landAcquisitionDate: "1999-05-20", ...PHD,
-    ...(selfOwns === "land_only" ? { buildingOwnerSameHousehold: true, buildingOwnerHouseholdMerged: false } : {}),
+    ...(selfOwns === "land_only" ? { buildingOwnerSameHousehold: true, landOnlyBuildingSoldTogether: true, buildingOwnerHouseholdMerged: false } : {}),
     ...extra,
   });
 /** V8이 요구하는 세 칸 — 화면에 그 칸이 있을 때만 요구해야 한다. */

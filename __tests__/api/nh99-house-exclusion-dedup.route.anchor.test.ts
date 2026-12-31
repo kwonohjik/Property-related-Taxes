@@ -142,7 +142,7 @@ describe("NH-12 — 엔진 직접 대조(직접 API 입력): 행 id 를 싣고 �
   it("⑧ 선언(houseId)이 §99의4 로 빠진 행을 가리키면 불성립 — 141,966,000", async () => {
     setRates("2024-06-01");
     const body = await captureCalcBody(calcForm([X(), base("r", "2015-03-01", ce994())]));
-    const un = { reason: "work", unresolvedAtTransfer: true };
+    const un = { reason: "work", regionCode: "4311110100", unresolvedAtTransfer: true };
     const res = await postCalcBody({ ...body, unavoidableOutsideCapitalHouse: { ...un, houseId: "r" } });
     expect(res.r.totalTax).toBe(141_966_000);
     const legacy = await postCalcBody({ ...body, unavoidableOutsideCapitalHouse: un });

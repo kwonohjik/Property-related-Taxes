@@ -23,16 +23,15 @@ export interface CohabitReasonBreakdown {
   type: CohabitReasonType;
   inputStartDate: string;        // 사용자 입력 시작일 (YYYY-MM-DD)
   inputEndDate: string;          // 사용자 입력 종료일 (YYYY-MM-DD)
-  clampedStartDate: string;      // effectiveStart~deathDate 구간 clamp 후 시작일
-  clampedEndDate: string;        // clamp 후 종료일
-  clampedDays: number;           // clamp 후 일수 (0이면 차감 없음)
+  clampedStartDate: string;      // 세는 구간(시작일~상속개시일)으로 자른 시작일
+  clampedEndDate: string;        // 세는 구간으로 자른 종료일
+  clampedDays: number;           // 잘라 낸 뒤 떨어져 산 날수 (구간 밖이면 0)
   /** 법적 효과:
-   *   excluded      = §23의2② 본문 차감 대상 (conscription·schooling·work·medical)
-   *   included      = 해석례상 차감 배제 — rawYears에 그대로 포함 (reconstruction_lease)
-   *   not_recognized = 법정 사유 미해당 — 차감 없음 (overseas_grad)
+   *   excluded       = 인정되는 사유 — clampedDays를 동거기간에서 뺀다 (§23의2②)
+   *   included       = 동거기간에 넣는다 (reconstruction_lease)
+   *   not_recognized = 인정되지 않는 사유 — 단절. 끝난 날부터 다시 센다
    */
   effect: "excluded" | "included" | "not_recognized";
-  warningCode?: "MEDICAL_UNDER_1Y" | "OVERSEAS_GRAD_CONTINUITY" | "RECONSTRUCTION_UNVERIFIED";
 }
 
 /**
@@ -42,31 +41,31 @@ export interface CohabitReasonBreakdown {
  * CohabitDeductionDetail.cohabitYears 타입으로 사용.
  */
 export interface CohabitYearsResult {
-  // ===== Phase 2 호환 필드 (유지) =====
-  /** effectiveStart → deathDate 연수 (date-fns differenceInYears, 소수점 버림) */
+  /** 세기 시작한 날 → 상속개시일 (연 단위, 끝수 버림). 미성년 기간·단절 전 기간은 이미 빠져 있다 */
   rawYears: number;
-  /** 미성년 기간 제외 연수 — echo용 (rawYears 산정에 이미 반영됨, 이중차감 아님) */
+  /** rawYears 뒤의 끝수 개월 (옛 저장 결과에는 없음) */
+  rawMonths?: number;
+  /** 미성년 기간 제외 연수 — echo용 (rawYears 산정에 이미 반영됨) */
   minorYearsDeducted: number;
-  /** rawYears − reasonExcludedYears (≥0). 동거공제 10년 요건 판정 기준. */
+  /** 제외 일수를 뺀 실제 동거기간 (연). 10년 이상이면 요건 충족 */
   effectiveYears: number;
-  /** effectiveYears >= 10 (경고 표시용 — 자동 차단 아님) */
+  /** effectiveYears 뒤의 끝수 개월 (옛 저장 결과에는 없음) */
+  effectiveMonths?: number;
+  /** effectiveYears >= 10 */
   meetsRequirement: boolean;
-
-  // ===== Phase 4 신규 필드 =====
-  /** 사유별 breakdown 배열 (reasons=undefined 시 []) */
+  /** 사유별 내역 (reasons=undefined 시 []) */
   reasonBreakdown: CohabitReasonBreakdown[];
-  /**
-   * EXCLUDED 구간 union merge 후 floor(totalDays / 365.25).
-   * reasons=undefined(legacy fallback)이면 cohabitExcludedYears 값을 그대로 사용.
-   */
+  /** 인정되는 사유로 떨어져 산 날수 합 — 겹치는 기간은 한 번만 (옛 저장 결과에는 없음) */
+  reasonExcludedDays?: number;
+  /** 옛 수동 입력 경로에서만 — cohabitExcludedYears 값 그대로. 사유별 입력에서는 0 */
   reasonExcludedYears: number;
-  /** overseas_grad(국외 대학원) 입력 시 true — 계속성 단절 경고 표시용 */
-  hasOverseasGradWarning: boolean;
-  /** reconstruction_lease(재건축 전세) 입력 시 true — 해석례 미확인 amber 경고 표시용 */
+  /** 단절 뒤 다시 세기 시작한 날 (YYYY-MM-DD). 단절이 없으면 undefined */
+  restartDate?: string;
+  /** 옛 민법 §4(만 20세)로 성년일을 본 탓에 10년에 못 미쳤다(만 19세로 보면 충족) — 확인 필요 고지용 */
+  failsOnlyByFormerAdultAge?: boolean;
+  /** 재건축 전세 기간을 동거기간에 넣었다 — 확인 필요 고지용 */
   hasReconstructionLeaseNote: boolean;
-  /** medical 기간이 365일 미만인 항목 존재 시 true — 1년 미만 경고 표시용 */
-  hasMedicalUnder1YWarning: boolean;
-  /** cohabitReasons=undefined → cohabitExcludedYears legacy 경로 사용 여부 */
+  /** cohabitReasons=undefined → cohabitExcludedYears 경로 사용 여부 */
   usedLegacyFallback: boolean;
 }
 
@@ -95,6 +94,8 @@ export interface LumpSumComparisonDetail {
   spouseSoleHeirExclusion: boolean;
   /** §21① 단서 — 무신고로 일괄공제 5억 고정 여부 (2026-06-07) */
   forcedByUnfiled?: boolean;
+  /** §21① 단서 — 2020.1.1. 전 기한후신고로 일괄공제 5억 고정 여부 */
+  forcedByPre2020LateFiling?: boolean;
 }
 
 // ============================================================
@@ -154,16 +155,49 @@ export interface SpouseLegalShareTable {
  * orchestrator가 estateItems/debtItems heirAllocations에서 배우자 귀속분 집계 후 주입.
  */
 export interface SpouseActualAmountTable {
-  /** 배우자 귀속 자산 합계 (heirAllocations에서 배우자 ID 합산) */
+  /** 배우자에게 나눈 재산 합계 (heirAllocations에서 배우자 ID 합산) */
   spouseEstateValue: number;
-  /** 배우자 승계 채무 합계 (장례비 제외, debtItems heirAllocations 배우자 ID) */
+  /** 배우자에게 나눈 공과금·채무 합계 (장례비 제외 — 담보채무 자동공제분은 그 재산을 나눈 비율) */
   spouseDebtDeducted: number;
-  /** 배우자 비과세 재산 (현재 0 — 추후 확장) */
+  /** 배우자에게 나눈 비과세·과세가액 불산입액 (한도를 넘어 과세되는 금액 제외) */
   spouseExemptDeducted: number;
+  /** 받은 사람을 고르지 않은 몫 — 순액에 배우자 법정상속분을 한 번 곱한다. 모두 나눴으면 없다 */
+  undivided?: {
+    estateValue: number;
+    /** 금액만 직접 넣은 상속인 외 유증 — 나누지 않은 재산 범위에서 뺀 만큼 */
+    legateeDeducted: number;
+    debt: number;
+    exempt: number;
+    /** 상속포기자를 뺀 실제 상속인 기준 배우자 법정상속분 */
+    spouseRatio: number;
+    /** (재산 − 유증 − 채무 − 비과세) × 비율. 채무가 더 많으면 음수 */
+    spouseShare: number;
+  };
   /**
-   * 배우자 실제 상속액 = spouseEstateValue − spouseDebtDeducted − spouseExemptDeducted
+   * 배우자 실제 상속액 = max(0, 재산 − 채무 − 비과세 + undivided.spouseShare)
    * 교재: 3,300,000,000 − 500,000,000 = 2,800,000,000
    */
+  actualAmount: number;
+}
+
+/**
+ * 배우자 실제 상속액을 비웠을 때의 기본값 산출표 — 상속재산을 법정상속분대로 나눈 금액.
+ * 추정상속재산(§15)·사전증여(§13)는 실제 상속받은 금액이 아니라 넣지 않는다(집행기준 19-17-1).
+ */
+export interface SpouseDefaultActualAmountTable {
+  /** 상속재산가액 (본래 + 간주 — 추정상속재산·사전증여 제외) */
+  estateValue: number;
+  /** − 상속인 외 유증 */
+  legateeNonHeirDeducted: number;
+  /** − 공과금·채무 (장례비 제외) */
+  debtDeducted: number;
+  /** − 비과세·공익법인 출연 */
+  exemptDeducted: number;
+  /** 나누는 금액 = max(0, 위 합계) */
+  base: number;
+  /** 배우자 법정상속분 비율 (상속포기자 제외 — 실제 상속인 기준) */
+  spouseRatio: number;
+  /** base × 비율 (원 미만 절사) */
   actualAmount: number;
 }
 
@@ -177,8 +211,12 @@ export interface SpouseActualAmountTable {
 export interface SpouseDeductionDetail {
   /** ③㉮ 법정상속분 산정 7행 표 (Phase D 발동 시만; 단순 케이스에서 undefined) */
   legalShareTable?: SpouseLegalShareTable;
-  /** ③㉯ 실제상속액 채무분리 표 (orchestrator 집계; 협의분할 입력 있을 때만) */
+  /** ③㉯ 실제상속액 산출표 — 협의분할이 있고 그 값을 계산에 쓴 때만 (직접 입력한 금액과 다르면 없다) */
   actualAmountTable?: SpouseActualAmountTable;
+  /** ③㉯ 실제상속액을 비웠을 때의 기본값 산출표 — 기본값을 쓴 때만(이때 actualAmountTable은 없다) */
+  defaultActualAmountTable?: SpouseDefaultActualAmountTable;
+  /** 배우자 실제 상속액을 직접 입력한 금액 (0 포함) — 비워 두면 없다 */
+  typedActualAmount?: number;
   /** 30억 최고한도 (§19 ①2호) */
   capAmount: number;
   /** min(법정상속분, 30억) */
@@ -238,6 +276,8 @@ export interface FinancialDeductionDetail {
   cap: number;
   /** 한도 적용 후 공제액 (= min(rawDeduction, cap)) */
   cappedDeduction: number;
+  /** 재산·채무 카드에서 구한 순금융재산 — 계산에 쓴 금액(netFinancial)과 다를 때만 싣는다(직접 입력한 경우) */
+  itemizedNetFinancial?: number;
 }
 
 // ============================================================
@@ -271,11 +311,15 @@ export interface CohabitHeirJudgment {
  * §23의2 동거주택공제 계산 근거 detail.
  */
 export interface CohabitDeductionDetail {
-  /** 동거주택 공시가격 (평가액) */
+  /** 직접 입력 모드 — housingValue·base·rawDeduction에는 평가액이 아니라 입력한 공제액이 들어 있다 (옛 저장 결과에는 없음) */
+  isDirectInput?: boolean;
+  /** 상속주택가액 (평가액에서 배율 초과 토지를 뺀 금액) */
   housingValue: number;
   /** − 담보된 피상속인 채무액 (§23의2 ①) */
   securedDebt: number;
-  /** 공제 기준액 = housingValue − securedDebt */
+  /** − 담보된 채무로 보아 입력한 임대보증금·전세금. 없으면 생략 */
+  leaseDepositDeducted?: number;
+  /** 공제 기준액 = housingValue − securedDebt − leaseDepositDeducted */
   base: number;
   /** 적용 공제율 (2020.1.1. 이후: 1.0, 이전: 0.8) */
   rate: number;
@@ -381,6 +425,8 @@ export interface DeductionLimitCeilingDetail {
   disasterLossDeduction: number;
   /** ③ net = max(0, totalPriorGiftAmount − (priorGiftDeductionTotal + disasterLossDeduction)) */
   netPriorGiftDeducted: number;
+  /** §24 단서 — 과세가액이 5억원 이하라 3호를 빼지 않았다(표시 전용) */
+  priorGiftSkippedByProviso?: boolean;
   /**
    * §24 ceiling = taxableEstateValue − legateeAmountNonHeir − netPriorGiftDeducted
    * 교재: 8,775M − 500M − max(0, 2,960M − 650M) = 8,775M − 500M − 2,310M = 5,965M
@@ -392,6 +438,40 @@ export interface DeductionLimitCeilingDetail {
   wasCapped: boolean;
   /** 최종 적용 공제액 = min(rawTotalDeduction, ceiling) */
   limitedDeduction: number;
+}
+
+/**
+ * 가업·영농 사후관리 추징이 §24 한도를 다시 계산할 때 쓰는 당초 상속세 신고 내용.
+ * 추징세액은 산입액을 **과세가액**에 더해 구한다(§18의2⑤·§18의3④·⑥2호) — 과세표준 한 값으로는 한도를 다시 계산할 수 없다.
+ */
+export interface OriginalReturnForRecapture {
+  /** 상속세 과세가액 (별지 제9호서식 ⑱) */
+  taxableEstateValue: number;
+  /** §24 한도 적용 전 공제 합계 (가업·영농공제 포함) */
+  rawTotalDeduction: number;
+  /**
+   * §24 공제적용한도액 (부표 3 ㉚). 0이면 가업·영농 공제로 줄어든 세액이 없으므로 「공제받은 금액 없음」으로 보아
+   * 추징세액·이자상당액을 0원으로 한다 (사용자 결정 2026-12-26 — 직접 다룬 해석례 미확인).
+   */
+  deductionLimit: number;
+  /** 감정평가수수료 공제액 (별지 제9호서식 ⑳) */
+  appraisalFee: number;
+}
+
+/** 산입 후 다시 계산한 값 (`recalcAfterAddback`) */
+export interface RecaptureRecalculation {
+  /** 당초 과세표준 (과세최저한 적용 전) */
+  originalTaxBase: number;
+  estateValueAfter: number;
+  deductionLimitAfter: number;
+  deductionAfter: number;
+  /** 다시 계산한 과세표준 (과세최저한 적용 전) */
+  taxBaseAfter: number;
+  /**
+   * 당초 과세가액은 §24 단서 금액(5억원) 이하였는데 산입 후 넘는다 — 3호는 당초 판정을 유지하므로
+   * 「확인 필요」를 알린다. 해당 없으면 undefined
+   */
+  section24ThresholdCrossed?: true;
 }
 
 // ============================================================
@@ -413,9 +493,10 @@ export interface PersonalDeductionDetail {
     heirId: string;
     name?: string; // 표시용 (id 직접 노출 금지)
     age: number; // 만 나이 (floor)
-    remainingYears: number; // 19 − age (§20③ 올림 반영)
+    remainingYears: number; // 19 − age (§20③ 올림 반영). 2016년 상속은 끝수 버림 — 생일 당일이 아니면 1 적다(최소 1)
     deduction: number; // remainingYears × 1,000만원
     isCohabitant?: boolean; // 동거가족(시령§18①) 여부 — 결과 화면 [동거가족] 구분 (P1)
+    isFetus?: boolean; // 태아 — 19년 (§20①2호 「태아를 포함한다」)
   }>;
   minorDeduction: number; // minorPerHeir 합계
 
@@ -451,12 +532,14 @@ import type { CasualtyLossInput } from "./inheritance-gift.types";
  * ⚠️ DeductionLimitCeilingDetail.disasterLossDeduction(§54 §24 3호 분자값)과 별개 구조체.
  */
 export interface CasualtyLossDeductionDetail {
-  /** 재난 손실 상속재산 가액 (상증령 §20②) */
+  /** 재난 손실 상속재산 가액 합계 (상증령 §20②) */
   lossValue: number;
-  /** 보전 가능 금액 (보험금+구상권, §23① 단서) */
+  /** 보전 가능 금액 합계 (보험금+구상권, §23① 단서) */
   compensatedValue: number;
-  /** §23 공제액 = max(0, lossValue − compensatedValue) */
+  /** §23 공제액 = 재산별 (손실가액 − 보전 가능 금액, 0 미만은 0)의 합계 */
   netDeduction: number;
+  /** 재산별 명세 (별지 제6호서식 3. ①·②·③) */
+  items: { estateItemId: string; lossValue: number; compensatedValue: number; netDeduction: number }[];
   /** §67 신고기한 내 발생 여부 */
   isWithinFilingDeadline: boolean;
   /** 재난 종류 (상증령 §20①) */

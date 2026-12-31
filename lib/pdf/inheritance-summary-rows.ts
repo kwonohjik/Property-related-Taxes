@@ -9,6 +9,9 @@
 import { bequestCorporateExemptedPayable } from "@/lib/calc/filing-form-9-data";
 import { inheritanceForm9TotalPayable } from "@/lib/calc/filing-form-9-data";
 import { inheritanceTaxBaseMinimumNote } from "@/lib/calc/filing-form-9-data";
+import { LEGATEE_GIFT_EXCESS_LABEL } from "@/lib/calc/heir-allocation-summary";
+import { corporateExemptionArticleLabel } from "@/lib/tax-engine/inheritance-corporate-shareholder-era";
+import { corporateShareholderPayersPhrase } from "@/lib/tax-engine/inheritance-corporate-shareholder-era";
 import { netTaxAfterCulturalDeferral } from "@/lib/tax-engine/inheritance-cultural-heritage-deferral";
 import type { InheritanceTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
 
@@ -61,17 +64,25 @@ export function buildInheritanceSummaryRows(result: InheritanceTaxResult): Inher
     push({ label: "세대생략 할증 (30% / 40%)", amount: result.generationSkipSurcharge, sign: "+" });
   }
   const corpPriorCredit = result.corporateExemption?.priorGiftCreditAmount ?? 0;
-  const corpBequestExempt = (result.corporateExemption?.amount ?? 0) - corpPriorCredit;
+  const legateeGiftExcess = result.corporateExemption?.legateeGiftExcess ?? 0;
+  const corpBequestExempt = (result.corporateExemption?.amount ?? 0) - corpPriorCredit - legateeGiftExcess;
   if (corpPriorCredit > 0) {
     push({ label: "영리법인 사전증여 증여세액공제 (§28)", amount: corpPriorCredit, sign: "-" });
   }
-  if (corpBequestExempt > 0) push({ label: "영리법인 면제 (§3의2②)", amount: corpBequestExempt, sign: "-" });
+  if (corpBequestExempt > 0) {
+    push({
+      label: `영리법인 면제 (${corporateExemptionArticleLabel(result.appliedLawDate)})`,
+      amount: corpBequestExempt,
+      sign: "-",
+    });
+  }
+  if (legateeGiftExcess > 0) push({ label: LEGATEE_GIFT_EXCESS_LABEL, amount: legateeGiftExcess, sign: "-" });
   if (result.totalTaxCredit > 0) push({ label: "세액공제", amount: result.totalTaxCredit, sign: "-" });
   push({ label: "결정세액", amount: result.finalTax, highlight: true });
   const exemptedPayable = bequestCorporateExemptedPayable(result);
   if (exemptedPayable > 0) {
     push({
-      label: "면제분 납부세액 — 영리법인 주주인 상속인·직계비속 별도 납부 (별지9호 ㊱)",
+      label: `면제분 납부세액 — 영리법인 주주인 ${corporateShareholderPayersPhrase(result.appliedLawDate)} 별도 납부 (별지9호 ㊱)`,
       amount: exemptedPayable,
       sub: true,
     });
@@ -88,7 +99,17 @@ export function buildInheritanceSummaryRows(result: InheritanceTaxResult): Inher
   const underreport = result.underreportPenalty ?? 0;
   const latePayment = result.latePaymentPenalty ?? 0;
   if (underreport > 0) {
-    push({ label: "신고불성실가산세 (국세기본법 §47의2·§47의3)", amount: underreport, sign: "+", sub: true });
+    const detail = result.filingPenaltyDetail;
+    const era = detail?.eraBasis;
+    if (detail && era) {
+      push({ label: `가산세 기준 금액 = ${era.formula}`, amount: detail.penaltyBase, sub: true });
+    }
+    push({
+      label: `신고불성실가산세 (${era?.ruleRef ?? "국세기본법 §47의2·§47의3"})`,
+      amount: underreport,
+      sign: "+",
+      sub: true,
+    });
   }
   if (latePayment > 0) {
     push({ label: "납부지연가산세 (국세기본법 §47의4)", amount: latePayment, sign: "+", sub: true });

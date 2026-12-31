@@ -9,6 +9,7 @@ import { round2 } from "@/lib/tax-engine/area-utils";
 import { migrateMixedUseFields } from "./calc-wizard-asset-mixed-use";
 import { migratePreDeemedPurchaseFields } from "./calc-wizard-asset-pre-deemed-purchase";
 import { migrateRelatedPartyPriceFields } from "./calc-wizard-asset-related-party-price";
+import { migrateBuyerPaidTaxFields } from "./calc-wizard-asset-buyer-paid-tax";
 import { normalizeRentalAndSplitFields } from "./calc-wizard-asset-migrate-rental-split";
 import { migrateResidenceFields } from "./calc-wizard-asset-residence";
 import { migrateRentalHousingException } from "./calc-wizard-asset-migrate-rhe";
@@ -308,6 +309,7 @@ export function migrateAsset(raw: unknown): AssetForm {
   migrateMixedUseFields(a);
   migratePreDeemedPurchaseFields(a);
   migrateRelatedPartyPriceFields(a);
+  migrateBuyerPaidTaxFields(a);
   // 거주 정보 (자산-수준)
   migrateResidenceFields(a);
   // ③ 신축(자가건축) 취득일 4-시점 + 부수토지 필드 마이그레이션 (사례 28, 2026-05-07; G-5 4번째 시점)
@@ -514,6 +516,7 @@ export function migrateAsset(raw: unknown): AssetForm {
   if (a.redevExemptionEligibleAtApproval === undefined) a.redevExemptionEligibleAtApproval = "";
   // L-12 — 신설 필드. 구 저장분은 미선택("")으로 둔다(엔진: 두 날이 같으면 종전 동작).
   if (a.redevOneHouseAtSettlementSale === undefined) a.redevOneHouseAtSettlementSale = "";
+  if (a.redevSettlementSeparate === undefined) a.redevSettlementSeparate = ""; // SR1225-33 — 신설 필드
   // 인가일 이후 철거 전 사실상 주거용 사용 (사전-2019-법령해석재산-0739) — 구 저장값에는 없다.
   if (a.redevPostApprovalHousingUse === undefined) a.redevPostApprovalHousingUse = "";
   if (a.redevPostApprovalHousingUseEndDate === undefined) a.redevPostApprovalHousingUseEndDate = "";

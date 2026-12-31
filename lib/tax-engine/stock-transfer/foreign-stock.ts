@@ -49,6 +49,7 @@ import { computeForeignTaxCreditLimits } from "./foreign-tax-credit-limit";
 import {
   computeStockFilingPenalty,
   computeStockLatePaymentPenalty,
+  stockLatePaymentPeriodNotice,
 } from "./stock-transfer-finalize";
 import {
   STOCK_FOREIGN,
@@ -443,6 +444,8 @@ export function calculateForeignStockTax(input: ForeignStockInput): ForeignStock
     fraudulentPortion: input.fraudulentPortion,
   });
   const latePaymentPenalty = computeStockLatePaymentPenalty(input);
+  const latePeriodNotice = stockLatePaymentPeriodNotice(input);
+  if (latePeriodNotice) warnings.push(latePeriodNotice);
 
   // §97의2① 이월과세 — 채택 결과 고지 (선언한 종목에서만). 세율·보유기간은 바뀌지 않는다(§104②가 12호 미열거).
   if (input.carryoverOutcome === "applied") {

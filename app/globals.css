@@ -224,6 +224,12 @@
 }
 
 @media print {
+  /* next-themes가 html에 인라인 color-scheme: dark를 넣는다 — 인쇄에서 되돌리지 않으면 라디오·체크박스·입력칸이
+     검게 칠해져 고르지 않은 항목도 고른 것처럼 찍힌다. !important라 인라인 style보다 우선한다. */
+  html {
+    color-scheme: light !important;
+  }
+
   /* 인쇄 불필요 UI 숨김 */
   .print\:hidden {
     display: none !important;
@@ -235,6 +241,12 @@
   footer,
   nav {
     display: none !important;
+  }
+
+  /* 서식 첫 장의 새 쪽 — 앞에 인쇄하는 선택 출력 항목이 있을 때만. 무조건 나누면 그 서식만 고른 출력의
+     1쪽에 화면 제목만 찍힌다. PrintSection들이 형제라는 전제(components/calc/results/shared/PrintSection.tsx). */
+  [data-print-id]:not(.print\:hidden) ~ [data-print-id] .print-new-page-after-selection {
+    break-before: page;
   }
 
   .print-landscape-sheet {

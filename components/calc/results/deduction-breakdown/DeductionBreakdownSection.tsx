@@ -6,6 +6,7 @@
  * 7개 DetailCard 조립 + §24 한도 통합
  */
 
+import { inheritanceAssetNames } from "@/lib/calc/inheritance-result-warnings";
 import { useState } from "react";
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import type {
@@ -25,9 +26,14 @@ import { FamilyBusinessDetailCard } from "./FamilyBusinessDetailCard";
 import { FarmingDeductionDetailCard } from "./FarmingDeductionDetailCard";
 import { DeductionLimitDetailCard } from "./DeductionLimitDetailCard";
 import { PersonalDeductionDetailCard } from "./PersonalDeductionDetailCard";
+import { truncatesS20Fraction } from "@/lib/tax-engine/deductions/personal-deduction-calc";
+import { fetusPre2023Notice } from "@/lib/calc/inheritance-required-inputs";
+import { ToneCard } from "@/components/calc/shared/ToneCard";
 import {
   isSection22MajorShareholderExcluded,
 } from "@/lib/calc/financial-deduction-resolver";
+import { inheritanceDeductionArticles } from "@/lib/tax-engine/data/inheritance-deduction-article";
+import { shortArticle } from "@/lib/tax-engine/data/inheritance-deduction-article";
 
 interface Props {
   result: InheritanceTaxResult;
@@ -42,6 +48,7 @@ interface Props {
 }
 
 export function DeductionBreakdownSection({ result, estateItems, debtItems, heirs, familyBusinessHeirId, deathDate }: Props) {
+  const articles = inheritanceDeductionArticles(deathDate);
   const [showBreakdown, setShowBreakdown] = useState(false);
 
   const dd = result.deductionDetail;
@@ -53,6 +60,19 @@ export function DeductionBreakdownSection({ result, estateItems, debtItems, heir
   //   detail을 그리면 「인적공제 0」 아래 공제된 것 같은 산식이 나온다 (RO2612 view-inheritance-14).
   const isNonResident = result.decedentType === "non_resident";
 
+  // 2023.1.1. 전 상속의 태아 공제는 확인 필요 — 일괄공제를 고른 때도 보이게 접힘 영역 밖에 둔다
+  const fetusNotice =
+    !isNonResident && dd.personalDeductionDetail?.minorPerHeir.some((r) => r.isFetus)
+      ? fetusPre2023Notice(deathDate)
+      : null;
+
+  // 2016년 상속의 연수 끝수 버림도 확인 필요 — 버림 때문에 일괄공제가 선택될 수 있어 접힘 영역 밖에 둔다
+  const s20FractionNotice =
+    !isNonResident &&
+    truncatesS20Fraction(deathDate) &&
+    ((dd.personalDeductionDetail?.minorPerHeir.length ?? 0) > 0 ||
+      (dd.personalDeductionDetail?.disabledPerHeir.length ?? 0) > 0);
+
   // 가업·영농·동거주택 detail은 입력이 없어도 엔진이 늘 채운다 — 입력·미적용 사유가 있을 때만 카드를 그린다
   //   (RO2612 view-inheritance-13). 가업: legacy 0원 경로만 breakdown이 비어 있다 / 영농: evaluated /
   //   동거주택: 주택가액 또는 미적용 사유(isExcluded — IG-076 경로 유지).
@@ -62,7 +82,10 @@ export function DeductionBreakdownSection({ result, estateItems, debtItems, heir
   const showFarming =
     dd.farmingDeduction > 0 ||
     (!isNonResident &&
-      (dd.farmingDetail?.evaluated === true || (dd.farmingDetail?.appliedAssetValue ?? 0) > 0));
+      (dd.farmingDetail?.evaluated === true ||
+        (dd.farmingDetail?.appliedAssetValue ?? 0) > 0 ||
+        // 영농으로 분류했는데 전부 빠진 경우에도 0원 행을 보인다 (사유는 「주의 사항」)
+        (estateItems ?? []).some((i) => i.farmingCategory !== undefined)));
   // 비거주자 — 가업·영농 입력이 있는데 카드가 빠지는 이유 (상증법 §18의2①·§18의3① 「거주자의 사망으로」).
   //   2023.1.1. 전 시행본은 두 공제가 §18② 1·2호에 함께 있었다(법률 제19195호로 분리 — 2001·2014·2022 시행본 대조).
   const nonResidentBizFarmExcluded =
@@ -113,6 +136,9 @@ export function DeductionBreakdownSection({ result, estateItems, debtItems, heir
               {dd.lumpSumForcedByUnfiled && (
                 <Row label="ⓘ 무신고 — 일괄공제 5억 고정 (§21① 단서)" value="5억 한정" />
               )}
+              {dd.lumpSumComparisonDetail?.forcedByPre2020LateFiling && (
+                <Row label="ⓘ 2020.1.1. 전 기한후신고 — 일괄공제 5억 고정 (§21① 단서)" value="5억 한정" />
+              )}
               <LumpSumDetailCard
                 detail={dd.lumpSumComparisonDetail}
                 triggerLabel="일괄공제 (§21)"
@@ -154,7 +180,7 @@ export function DeductionBreakdownSection({ result, estateItems, debtItems, heir
           {showFamilyBusiness && (
             <FamilyBusinessDetailCard
               detail={dd.familyBusinessDetail}
-              triggerLabel="가업상속 공제 (§18의2)"
+              triggerLabel={`가업상속 공제 (${shortArticle(articles.familyBusiness)})`}
               triggerValue={formatKRW(dd.familyBusinessDeduction)}
               heirs={heirs}
               heirId={familyBusinessHeirId}
@@ -165,9 +191,7 @@ export function DeductionBreakdownSection({ result, estateItems, debtItems, heir
           {nonResidentBizFarmExcluded && (
             <Row
               label={`ⓘ 비거주자 — ${
-                deathDate && deathDate < "2023-01-01"
-                  ? "가업상속공제·영농상속공제(구 §18②)"
-                  : "가업상속공제(§18의2①)·영농상속공제(§18의3①)"
+                `가업상속공제(${shortArticle(articles.familyDefinition)})·영농상속공제(${shortArticle(articles.farmingAmount)})`
               }는 거주자의 사망으로 개시된 상속에만 적용`}
               value="적용 안 함"
             />
@@ -177,13 +201,13 @@ export function DeductionBreakdownSection({ result, estateItems, debtItems, heir
           {showFarming && (
             <FarmingDeductionDetailCard
               detail={dd.farmingDetail}
-              triggerLabel="영농상속 공제 (§18의3)"
+              triggerLabel={`영농상속 공제 (${shortArticle(articles.farming)})`}
               triggerValue={formatKRW(dd.farmingDeduction)}
             />
           )}
 
           {/* ④ 금융재산공제 */}
-          {(dd.financialDeduction > 0 || hasSection22Excluded) && (
+          {!isNonResident && (dd.financialDeduction > 0 || hasSection22Excluded) && (
             <FinancialDeductionDetailCard
               detail={dd.financialDeductionDetail}
               triggerLabel="금융재산 공제 (§22)"
@@ -214,6 +238,12 @@ export function DeductionBreakdownSection({ result, estateItems, debtItems, heir
                     label="− 보전가능금액 (보험금·구상권)"
                     value={`− ${formatKRW(dd.casualtyLossDeductionDetail.compensatedValue)}`}
                   />
+                  <p className="px-4 pb-2 pl-8 text-caption text-muted-foreground" data-testid="casualty-loss-assets">
+                    손실된 재산:{" "}
+                    {dd.casualtyLossDeductionDetail.items
+                      .map((i) => inheritanceAssetNames(estateItems ?? []).get(i.estateItemId) ?? "재산")
+                      .join(", ")}
+                  </p>
                 </>
               )}
             </div>
@@ -244,6 +274,25 @@ export function DeductionBreakdownSection({ result, estateItems, debtItems, heir
           )}
         </div>
       </div>
+
+      {fetusNotice && (
+        <div className="px-4 py-2" data-testid="result-fetus-pre2023-notice">
+          <ToneCard tone="amber">
+            <p className="text-xs">{fetusNotice}</p>
+          </ToneCard>
+        </div>
+      )}
+
+      {s20FractionNotice && (
+        <div className="px-4 py-2" data-testid="result-s20-fraction-2016-notice">
+          <ToneCard tone="amber">
+            <p className="text-xs">
+              2016년 상속의 연수 끝수는 법문(괄호)에 따라 버렸습니다. 국세청 회신(서면-2016-상속증여-3828)은 1년으로
+              올려 답해 확인 필요
+            </p>
+          </ToneCard>
+        </div>
+      )}
 
       {/* §24 종합한도 발동 시 안내 (detail 없는 legacy 케이스 — breakdown 파싱) */}
       {!dd.deductionLimitDetail && (
@@ -285,8 +334,9 @@ function LegacyDeductionLimitNotice({ breakdown }: { breakdown: CalculationStep[
         <li>미적용 차감: <span className="font-medium">{formatKRW(excludedAmount)}</span></li>
       </ul>
       <p className="text-micro text-amber-700 dark:text-amber-400 leading-relaxed">
-        상속세및증여세법 §24 — 상속공제 총액은 상속세 과세가액에서 상속인·수유자에 대한 사전증여재산
-        가산액(증여재산공제·재해손실공제 차감) 및 상속인 외 자에 대한 유증액을 차감한 금액을 한도로 합니다.
+        상속세및증여세법 §24 — 상속공제 총액은 상속세 과세가액에서 선순위인 상속인이 아닌 자에게 유증 등을 한
+        재산, 상속 포기로 다음 순위 상속인이 받은 재산, 과세가액에 가산한 증여재산(증여재산공제·재해손실공제를 뺀
+        가액 · 과세가액 5억원 초과 시)의 가액을 뺀 금액을 한도로 합니다.
       </p>
     </div>
   );

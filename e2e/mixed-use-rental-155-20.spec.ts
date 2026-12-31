@@ -26,6 +26,7 @@ function formOf(scenario: "A" | "B") {
     isOneHousehold: true,
     houses: [{
       id: "r", region: "non_capital", regionCode: NC, acquisitionDate: "2018-09-27", officialPrice: "100000000", isInherited: false, isLongTermRental: true,
+      rentalType: "A", rentalStartOfficialPrice: "100000000", // SR1225-12 — 유형 필수(결과 불변 유형)
       isApartment: false, isOfficetel: false, isUnsoldHousing: false, acquisitionOrigin: "general",
     }],
     assets: [{

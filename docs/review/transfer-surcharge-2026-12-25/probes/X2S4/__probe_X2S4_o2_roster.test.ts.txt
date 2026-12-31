@@ -1,0 +1,49 @@
+import fs from "node:fs";
+import { it, vi, beforeEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>();
+  return { ...actual, preloadTaxRates: vi.fn() };
+});
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { house, row, show, settings, OUT, SEOCHO, type J } from "./__probe_X2S4_lib";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+
+/** 관찰 2 — 매매로 취득일을 넣은 뒤 이월과세로 바꾼 건: assets[0].acquisitionDate에 옛 값이 남는다 */
+import { CARRYOVER_DEFAULTS } from "@/lib/stores/calc-wizard-asset-carryover";
+import { collectMultiRosterIssues } from "@/lib/calc/multi-roster-parity";
+import { notReadyPropertiesMessage } from "@/lib/calc/multi-transfer-tax-validate";
+import { collectStepIssues } from "@/lib/calc/transfer-tax-validate";
+import { buildMultiBody } from "./calc/_helpers/single-multi-route-parity";
+void SEOCHO;
+const F = "o2_roster.txt"; fs.writeFileSync(OUT + F, "");
+const CO = (gift: string) => ({ ...CARRYOVER_DEFAULTS, giftRegistryDate: gift, donorAcquisitionDate: "2007-04-03", donorAcquisitionPrice: "350000000", useEstimatedAcquisition: false, giftTaxAmount: "40000000", giftDateValuation: "700000000", donorRelation: "spouse", donorSameHousehold: "no" });
+const RES = { residencePeriodMonthsAsset: "24" };
+const co = (id: string, gift: string, td: string, sale: string, hs: J[], stale: string) => house(id, stale, td, sale, "", hs, { residencePeriodMonths: "24" }, { ...RES, acquisitionCause: "carryover_gift", carryover: CO(gift) });
+const buy = (id: string, acq: string, td: string, sale: string, cost: string, hs: J[]) => house(id, acq, td, sale, cost, hs, { residencePeriodMonths: "24" }, RES);
+async function run(label: string, forms: J[]) {
+  const s = settings(forms); const { o } = await show(F, label, forms); const b = (await buildMultiBody(forms)) as J;
+  fs.appendFileSync(OUT + F, `   >> ④ acquisitionDate=${JSON.stringify(b.properties?.map((p: J) => p.acquisitionDate))} 대조이슈=${JSON.stringify(collectMultiRosterIssues(s.properties).map((i) => [i.kind, i.propertyId, i.blocking, i.message.slice(0, 110)]))} 준비=${notReadyPropertiesMessage(s.properties)?.slice(0, 120) ?? "OK"} 총=${o.total}\n`);
+}
+// X: 2021-03-05 배우자 증여(등기) 이월과세 주택. Y: 2016 매매 주택. 거주 24개월(보유기간 안).
+const Y = (hs: J[], td = "2026-05-20") => buy("Y", "2016-02-03", td, "900000000", "450000000", hs);
+const X = (stale: string, hs: J[] = [], td = "2026-10-15") => co("X", "2021-03-05", td, "1000000000", hs, stale);
+const rX = (d = "2021-03-05") => row("X", d);
+const STALES = [["잔재 없음", ""], ["잔재=등기접수일", "2021-03-05"], ["잔재=증여자 취득일 2007-04-03", "2007-04-03"], ["잔재 2026-06-01(Y 양도일 뒤)", "2026-06-01"]] as const;
+it("s", async () => {
+  for (const [n, st] of STALES) {
+    await run(`p1 ${n} · Y 명부에 X(2021-03-05) 바르게 기재`, [Y([rX()]), X(st)]);
+    await run(`p2 ${n} · Y 명부 비움(「없음」 확인)`, [Y([]), X(st)]);
+    await run(`q1 ${n} · X 먼저 양도, Y 명부에 이미 판 X 남음`, [X(st, [row("Y", "2016-02-03")], "2026-05-20"), Y([rX()], "2026-10-15")]);
+    await run(`q2 ${n} · X 먼저 양도, Y 명부에서 X 뺌`, [X(st, [row("Y", "2016-02-03")], "2026-05-20"), Y([], "2026-10-15")]);
+  }
+  await run("p3 매매 X · 바르게 기재", [Y([rX()]), buy("X", "2021-03-05", "2026-10-15", "1000000000", "700000000", [])]);
+  await run("p4 매매 X · 명부 비움", [Y([]), buy("X", "2021-03-05", "2026-10-15", "1000000000", "700000000", [])]);
+}, 60000);
+it("⑧ 거주기간 — 잔재 취득일로 보유기간을 재는가", () => {
+  for (const [n, st] of STALES) for (const m of ["24", "72"]) {
+    const f = X(st) as J; f.residencePeriodMonths = m; f.assets[0].residencePeriodMonthsAsset = m;
+    const iss = [0, 1, 2, 3].flatMap((s) => collectStepIssues(s, f).map((i: J) => `${s}:${i.field}:${String(i.message).slice(0, 160)}`));
+    fs.appendFileSync(OUT + F, `[⑧ ${n} · 거주 ${m}개월] ${JSON.stringify(iss)}\n`);
+  }
+});

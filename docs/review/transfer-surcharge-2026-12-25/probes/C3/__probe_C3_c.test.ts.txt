@@ -1,0 +1,36 @@
+import { it, vi, beforeEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/db/tax-rates")>()), preloadTaxRates: vi.fn() }));
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { MIX, LAND, mk, issues, run, mixBrief, aggBrief, logger, other, type J } from "./__probe_C3_lib";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+const log = logger("c3_c");
+const warn = (r: J) => JSON.stringify((r.data?.aggregated?.warnings ?? r.r?.warnings ?? []).map((w: string) => w.slice(0, 170)));
+const small = { mixedTransferHousingPrice: "70000000", mixedTransferCommercialBuildingPrice: "14000000", mixedTransferLandPricePerSqm: "100000", mixedAcqHousingPrice: "50000000", mixedAcqCommercialBuildingPrice: "10000000", mixedAcqLandPricePerSqm: "70000" };
+const se = (z: string) => ({ sellingHouseExclusion: { redevelopmentZoneAnswer: z } });
+it("축 B 9호 + 토지 주자산+겸용 컴패니언", async () => {
+  for (const z of ["no", "unknown", "yes"]) {
+    const s = mk({ asset: MIX(small), form: se(z) }); log(`[single zone=${z}] ${JSON.stringify(issues(s))} ` + mixBrief(await run(s)));
+    const sh = mk({ assets: [MIX({ ...small, ownershipNumerator: "60", ownershipDenominator: "100" }), { ...MIX({ ...small, ownershipNumerator: "40", ownershipDenominator: "100" }), assetId: "asset-2b" }], form: { ...se(z), contractTotalPrice: "2000000000" } });
+    const rs = await run(sh); log(`[axisB zone=${z}] ${JSON.stringify(issues(sh))} ` + aggBrief(rs)); log(" sel=" + JSON.stringify(rs.body.houses?.[0] && { op: rs.body.houses[0].officialPrice, z: rs.body.houses[0].isRedevelopmentZone, zu: rs.body.houses[0].redevelopmentZoneUnknown }) + " W " + warn(rs));
+  }
+  const lf = mk({ assets: [LAND(1), { ...MIX(small), assetId: "asset-mix2" }], form: se("no") }); const rl = await run(lf);
+  log(`[land primary + mix companion] ${JSON.stringify(issues(lf))} ` + aggBrief(rl) + "\n hf=" + rl.body.householdFactsCompanionAssetId + " houses=" + JSON.stringify(rl.body.houses?.map((h: J) => [h.id, h.officialPrice])) + " W " + warn(rl));
+});
+it("지방 3억(1호) 전주 2022-03-01", async () => {
+  const jj = { addressJibun: "전북특별자치도 전주시 완산구 효자동1가 1", regionCode: "5211113600" };
+  const f0 = { transferDate: "2022-03-01" };
+  for (const [lab, a] of [["house<=shop house 2.4eok", { ...jj, residentialFloorArea: "100", nonResidentialFloorArea: "200", mixedTransferHousingPrice: "240000000", mixedTransferCommercialBuildingPrice: "44000000", mixedTransferLandPricePerSqm: "100000" }], ["whole 3.0eok", { ...jj, mixedTransferHousingPrice: "240000000", mixedTransferCommercialBuildingPrice: "44000000", mixedTransferLandPricePerSqm: "100000" }]] as [string, J][]) {
+    const s = mk({ asset: MIX(a), form: f0 }); const r = await run(s); log(`[${lab} single] ${JSON.stringify(issues(s))} ` + mixBrief(r));
+    const b = mk({ assets: [MIX(a), LAND(2)], form: f0 }); const rb = await run(b); log(`[${lab} bundle] ${JSON.stringify(issues(b))} ` + aggBrief(rb));
+  }
+});
+it("H2 감면주택(§99의3) 고가 판정 — 주택>상가, 전체 12억 초과·주택분 이하", async () => {
+  const red = { type: "new_99_3", contractDate993: "2002-03-01", acquisitionType993: "from_builder", firstContract993: "yes", region993: "outside_speculation", standardPriceAtAcquisition993: "100000000", standardPriceAt5Years: "200000000", standardPriceAtTransfer993: "400000000", exclusiveAreaSqm993: "200", isRecontractExcluded993: false, recontractUnavoidableCause993: false, isRedevelopedNewHouse993: false, previousHouseStdPrice993: "", houseType993: "detached", landAreaSqm993: "600", buildingFloorAreaSqm993: "300", bldgStdPrice993: "50000000" };
+  for (const sale of ["2000000000", "1200000000", "1200000001"]) {
+    const a = MIX({ acquisitionDate: "2003-09-01", actualSalePrice: sale, reductions: [red] });
+    const s = mk({ asset: a }); const r = await run(s); log(`[99-3 single ${sale}] ${JSON.stringify(issues(s))} ` + mixBrief(r) + " W " + warn(r) + " HP=" + r.r?.housingPart?.transferPrice);
+    const b = mk({ assets: [a, LAND(2)] }); const rb = await run(b); log(`[99-3 bundle ${sale}] ${JSON.stringify(issues(b))} ` + aggBrief(rb) + " W " + warn(rb));
+  }
+  void other;
+});

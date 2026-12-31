@@ -1,0 +1,44 @@
+import { vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { NextRequest } from "next/server";
+import { POST } from "@/app/api/calc/inheritance/route";
+import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
+
+export const W = (v: number | undefined) => (v === undefined ? "∅" : v.toLocaleString("en-US"));
+export const rdiv = (a: bigint, b: bigint) => { const q = a / b; const r = a - q * b; return Number(r * 2n >= b ? q + 1n : q); };
+
+/** ⑧ → Zod → Route → 엔진 */
+export async function go(input: any) {
+  const v8 = validateInheritanceTaxInput(input);
+  const res = await POST(new NextRequest("http://localhost/api/calc/inheritance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) }));
+  const j = await res.json();
+  return { v8, status: res.status, err: res.status === 200 ? undefined : JSON.stringify(j).slice(0, 400), r: res.status === 200 ? j.result : undefined };
+}
+export function base(o: { death: string; heirs: any[]; items: any[]; gifts?: any[]; credit?: any; extra?: any }) {
+  const gifts = o.gifts ?? [];
+  return {
+    decedentType: "resident", deathDate: o.death, estateItems: o.items,
+    funeralExpense: 0, funeralIncludesBongan: false, debts: 0, preGiftsWithin10Years: gifts, heirs: o.heirs,
+    deductionInput: { heirs: o.heirs, deathDate: o.death },
+    creditInput: { priorGifts: gifts, isFiledOnTime: true, ...(o.credit ?? {}) }, ...(o.extra ?? {}),
+  };
+}
+export const money = (id: string, v: number, alloc?: Record<string, number>) => ({ id, category: "cash", name: id, marketValue: v, ...(alloc ? { heirAllocations: Object.entries(alloc).map(([heirId, amount]) => ({ heirId, amount })) } : {}) });
+
+export function dump(tag: string, x: Awaited<ReturnType<typeof go>>) {
+  if (!x.r) { console.log(`[${tag}] ⑧=${x.v8} status=${x.status} ${x.err}`); return; }
+  const r = x.r; const a = r.heirAllocationResult;
+  const per = Object.values(a?.perHeir ?? {}) as any[];
+  const pay = per.filter((p) => p.isTaxPayer !== false);
+  console.log(`[${tag}] ⑧=${x.v8 ?? "통과"} 과세가액=${W(r.taxableEstateValue)} 공제=${W(r.totalDeduction)} 과표=${W(r.taxBase)} 산출=${W(r.computedTax)} 할증=${W(r.generationSkipSurcharge)} §28=${W(r.creditDetail?.giftTaxCredit)} §69=${W(r.creditDetail?.filingCredit)} 결정=${W(r.finalTax)} Σ⑮=${W(pay.reduce((s, p) => s + p.finalTax, 0))} 분모(⑪)=${W(a?.computedTaxShareDenominator)} 배부대상=${W(a?.distributableTax)} VR=${JSON.stringify(a?.giftCreditValueRatio ?? null)}`);
+  for (const p of per) console.log(`    ${p.heirId} 과세가액상당=${W(p.taxableValueShare)} ⑥=${W(p.taxBaseShare)}(직접 ${W(p.directTaxBaseShare)}) ⑪=${W(p.computedTaxShare)} *4=${W(p.generationSkipSurcharge)} ⑫a=${W(p.priorGiftComputedTax)} ⑫b=${W(p.priorGiftCreditLimit)} ⑫c=${W(p.priorGiftCredit)} ⑩b=${W(p.nonHeirGiftCreditLimit)} ⑩c=${W(p.nonHeirGiftCredit)} ⑬=${W(p.preFilingCreditTax)} ⑮=${W(p.finalTax)}`);
+}
+/** §28 관련 문구·경고 */
+export const notes = (r: any) => [
+  ...(r.warnings ?? []).map((w: any) => "경고: " + (typeof w === "string" ? w : JSON.stringify(w))),
+  ...((r.creditDetail?.breakdown ?? []) as any[]).filter((s) => /28|증여세액공제|한도/.test(s.label + (s.lawRef ?? ""))).map((s) => `단계: ${s.label} = ${s.amount?.toLocaleString?.()} | ${s.note ?? ""}`),
+];

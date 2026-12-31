@@ -119,6 +119,16 @@ export function CarryoverScenarioSummaryCard({
   );
 }
 
+/**
+ * 「장기보유특별공제 (율)」 라벨 — A·B 공용.
+ * 공제액이 있는데 율이 0이면 분기·파트마다 율이 다른 자산(재개발·재건축, 토지·건물 분리)이라 율을 적지 않는다(종전 「(0%) 21,080,330」).
+ */
+export function scenarioLthdLabel(s: { longTermHoldingDeduction?: number; longTermHoldingRate?: number; longTermHoldingRateText?: string }): string {
+  const noSingleRate = s.longTermHoldingRate == null || (s.longTermHoldingRate === 0 && (s.longTermHoldingDeduction ?? 0) > 0);
+  const rate = s.longTermHoldingRateText ?? (noSingleRate ? undefined : `${(s.longTermHoldingRate! * 100).toFixed(0)}%`);
+  return rate ? `장기보유특별공제 (${rate})` : "장기보유특별공제";
+}
+
 export function fmtScenarioDate(d?: string): string {
   if (!d || d === "") return "-";
   return d;

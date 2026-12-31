@@ -22,7 +22,10 @@ import type {
   ExemptionCategory,
 } from "@/lib/tax-engine/exemption-rules";
 import {
+  disabledTrustLimitAt,
   getExemptionRulesByCategory,
+  isGraveGroupCapEra,
+  isRitualLimitEra,
   getExemptionTreatment,
 } from "@/lib/tax-engine/exemption-rules";
 import type { ExemptionCheckedItem } from "@/lib/tax-engine/exemption-evaluator";
@@ -39,6 +42,7 @@ import {
   hasDistributableHeir,
 } from "@/components/calc/inheritance/HeirAllocationInput";
 import { ExemptionChecklistPanel } from "./ExemptionChecklistPanel";
+import type { RelatedStockOpening } from "@/lib/tax-engine/public-interest-stock-limit";
 import { RelatedStockLimitInput } from "./RelatedStockLimitInput";
 import { cn } from "@/lib/utils";
 
@@ -55,6 +59,8 @@ interface ExemptionRowProps {
   onAreaChange: (ruleId: string, areaM2: number | undefined) => void;
   onPatch: (ruleId: string, patch: Partial<ExemptionCheckedItem>) => void;
   isInheritance: boolean;
+  giftDate: string | undefined;
+  opening: RelatedStockOpening | undefined;
   heirs: Heir[];
   heirAllocations: HeirAllocation[] | undefined;
   onHeirAllocationsChange: (
@@ -72,13 +78,20 @@ function ExemptionRow({
   onAreaChange,
   onPatch,
   isInheritance,
+  giftDate,
+  opening,
   heirs,
   heirAllocations,
   onHeirAllocationsChange,
 }: ExemptionRowProps) {
   const [detailsOpen, setDetailsOpen] = useState(false);
   const hasDetails = rule.requirements.length > 0 || rule.exclusions.length > 0;
-  const canDistribute = isInheritance && hasDistributableHeir(heirs);
+  // 이미 배분된 저장값이 있으면 지울 수 있게 연다
+  const canDistribute = isInheritance && (hasDistributableHeir(heirs) || (heirAllocations?.length ?? 0) > 0);
+  // 족보·제구 1천만원 한도는 2013.2.15. 이후 상속개시분부터 (엔진과 같은 술어)
+  const ritualUnlimited = rule.id === "inh_ritual_items" && !isRitualLimitEra(opening?.deathDate);
+  const limitAmount =
+    rule.id === "gift_disabled_trust" ? disabledTrustLimitAt(giftDate) : ritualUnlimited ? undefined : rule.limitAmount;
 
   return (
     <div className="rounded-lg border border-sky-200/70 bg-sky-50/40 dark:border-sky-800/50 dark:bg-sky-950/20 p-3 space-y-2">
@@ -101,9 +114,9 @@ function ExemptionRow({
         <div>
           <label className="block text-xs text-gray-600 dark:text-gray-400 mb-1">
             해당 자산 가액
-            {rule.limitType === "fixed" && rule.limitAmount && (
+            {rule.limitType === "fixed" && limitAmount && (
               <span className="ml-1 text-amber-700 dark:text-amber-400">
-                (최대 {rule.limitAmount.toLocaleString("ko-KR")})
+                (최대 {limitAmount.toLocaleString("ko-KR")})
               </span>
             )}
             {rule.limitType === "social_norm" && (
@@ -118,13 +131,16 @@ function ExemptionRow({
           />
         </div>
 
-        {/* 장애인 신탁 §52의2③ — 생존 중 평생 합산 기사용액 (5억 한도에서 차감) */}
+        {/* 장애인 신탁 §52의2③ — 생존 중 그동안 증여받은 재산가액 합계 (한도에서 차감) */}
         {rule.id === "gift_disabled_trust" && (
           <div>
             <label className="block text-xs text-gray-600 dark:text-gray-400 mb-1">
-              기존 신탁 불산입액 (생존 중 합산)
-              <span className="ml-1 text-gray-600 dark:text-gray-400">§52의2③ · 5억 한도에서 차감</span>
+              그동안 증여받아 신탁한 재산가액 합계 (생존 중)
+              <span className="ml-1 text-gray-600 dark:text-gray-400">§52의2③ · 한도에서 차감</span>
             </label>
+            <p className="mb-1 text-xs text-gray-600 dark:text-gray-400">
+              한도를 넘어 과세된 금액과 다른 사람이 설정한 신탁(타익신탁)의 원본도 넣습니다.
+            </p>
             <CurrencyInput
               label=""
               value={
@@ -137,7 +153,7 @@ function ExemptionRow({
                   priorDisabledTrustUsed: parseInt(v.replace(/,/g, "") || "0", 10),
                 })
               }
-              placeholder="과거 장애인 신탁 불산입액 (없으면 0)"
+              placeholder="과거 재산가액 합계 (없으면 0)"
             />
           </div>
         )}
@@ -173,6 +189,7 @@ function ExemptionRow({
           <RelatedStockLimitInput
             item={item}
             onPatch={(patch) => onPatch(rule.id, patch)}
+            opening={opening}
           />
         )}
 
@@ -255,6 +272,8 @@ interface ExemptionGroupSectionProps {
   onAreaChange: (ruleId: string, areaM2: number | undefined) => void;
   onPatch: (ruleId: string, patch: Partial<ExemptionCheckedItem>) => void;
   isInheritance: boolean;
+  giftDate: string | undefined;
+  opening: RelatedStockOpening | undefined;
   heirs: Heir[];
   onHeirAllocationsChange: (ruleId: string, allocs: HeirAllocation[] | undefined) => void;
   tone: "sky" | "violet";
@@ -271,6 +290,8 @@ function ExemptionGroupSection({
   onAreaChange,
   onPatch,
   isInheritance,
+  giftDate,
+  opening,
   heirs,
   onHeirAllocationsChange,
   tone,
@@ -332,6 +353,8 @@ function ExemptionGroupSection({
               onAreaChange={onAreaChange}
               onPatch={onPatch}
               isInheritance={isInheritance}
+              giftDate={giftDate}
+              opening={opening}
               heirs={heirs}
               heirAllocations={checkedMap.get(rule.id)?.heirAllocations}
               onHeirAllocationsChange={onHeirAllocationsChange}
@@ -351,6 +374,10 @@ interface ExemptionChecklistProps {
   category: ExemptionCategory;
   value: ExemptionCheckedItem[];
   onChange: (items: ExemptionCheckedItem[]) => void;
+  /** 증여일 — 시기별 한도 표시(§52의2③). 증여세 전용 */
+  giftDate?: string;
+  /** 상속개시일·거주 구분 — 공익법인 주식 한도 유형의 시기(§16②). 상속세 전용 */
+  opening?: RelatedStockOpening;
   /** 협의분할 분배 대상 상속인 (상속세 전용). 미전달 시 협의분할 토글 미노출 */
   heirs?: Heir[];
 }
@@ -359,6 +386,8 @@ export function ExemptionChecklist({
   category,
   value,
   onChange,
+  giftDate,
+  opening,
   heirs = [],
 }: ExemptionChecklistProps) {
   const rules = getExemptionRulesByCategory(category);
@@ -410,9 +439,10 @@ export function ExemptionChecklist({
     (r) => getExemptionTreatment(r) === "not_included",
   );
 
-  // 금양임야·묘토 합산 2억원 한도 안내 노출 여부
+  // 금양임야·묘토 합산 2억원 한도 안내 노출 여부 — 2002.1.1. 이후 상속개시분부터
   const showGraveGroupNotice =
     category === "inheritance" &&
+    isGraveGroupCapEra(opening?.deathDate) &&
     value.some((v) => v.ruleId === "inh_forest_burial" || v.ruleId === "inh_grave_land");
 
   // 그룹 접이식 상태 (로컬 useState — 칩 클릭 시 자동 펼침)
@@ -474,6 +504,8 @@ export function ExemptionChecklist({
               onAreaChange={handleAreaChange}
               onPatch={handlePatch}
               isInheritance={isInheritance}
+              giftDate={giftDate}
+              opening={opening}
               heirs={heirs}
               onHeirAllocationsChange={handleHeirAllocationsChange}
               tone="sky"
@@ -492,6 +524,8 @@ export function ExemptionChecklist({
               onAreaChange={handleAreaChange}
               onPatch={handlePatch}
               isInheritance={isInheritance}
+              giftDate={giftDate}
+              opening={opening}
               heirs={heirs}
               onHeirAllocationsChange={handleHeirAllocationsChange}
               tone="violet"
@@ -501,7 +535,10 @@ export function ExemptionChecklist({
           {/* 금양임야·묘토 합산 2억원 한도 안내 */}
           {showGraveGroupNotice && (
             <div className="rounded-lg border border-violet-200 bg-violet-50/60 p-3 text-xs text-violet-800 dark:text-violet-300 dark:bg-violet-950/40">
-              금양임야와 묘토의 비과세 합계는 <strong>2억원 한도</strong>입니다 (상증령 §8③ 단서). 족보·제구는 별도 <strong>1천만원 한도</strong>가 적용됩니다.
+              금양임야와 묘토의 비과세 합계는 <strong>2억원 한도</strong>입니다 (상증령 §8③ 단서).
+              {isRitualLimitEra(opening?.deathDate) && (
+                <> 족보·제구는 별도 <strong>1천만원 한도</strong>가 적용됩니다.</>
+              )}
             </div>
           )}
     </div>

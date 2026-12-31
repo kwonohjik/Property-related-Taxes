@@ -1,0 +1,183 @@
+import { describe, it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { KID, KID2, body, call, show } from "./rt";
+import { deriveShortTermReinheritBand, getShortTermReinheritRate } from "@/lib/tax-engine/credits/short-term-reinheritance";
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const PD = { shortTermReinheritPriorDeathDate: "2021-03-05" }; // 2024-09-10까지 3년6개월 → 4년 이내 70%
+const TX = { shortTermReinheritTaxPaid: 300_000_000 };
+
+describe("01 빈 가액", () => {
+  it("route", async () => {
+    show("기준 §30 없음", await call(body("2024-09-10", {})));
+    show("날짜+산출만(분자분모 없음) 기대(발견) 210,000,000", await call(body("2024-09-10", { ...PD, ...TX })));
+    show("분모25억 재산10억 기대 84,000,000", await call(body("2024-09-10", { ...PD, ...TX, shortTermReinheritPriorEstateValue: 2.5e9, shortTermReinheritAssets: [{ name: "임야", priorValue: 1e9 }] })));
+    show("빈 배열 assets:[]", await call(body("2024-09-10", { ...PD, ...TX, shortTermReinheritAssets: [] })));
+    show("priorValue 0 행", await call(body("2024-09-10", { ...PD, ...TX, shortTermReinheritAssets: [{ name: "임야", priorValue: 0 }] })));
+  });
+});
+
+describe("02 가산 증여 분모", () => {
+  it("1차 결과의 총상속재산 표시값과 2차", async () => {
+    const SP: any = { id: "sp", relation: "spouse", name: "배우자", birthDate: "1948-02-02" };
+    const first = await call(body("2022-04-20", {}, {
+      estateItems: [{ id: "e1", category: "cash", name: "예금", marketValue: 1.6e9, heirAllocations: [{ heirId: "sp", amount: 1e9 }, { heirId: "k1", amount: 0.6e9 }] }],
+      heirs: [SP, KID], deductionInput: { heirs: [SP, KID], spouseActualAmount: 1e9 },
+      preGiftsWithin10Years: [{ giftDate: "2019-03-01", giftAmount: 8e8, isHeir: true, beneficiaryType: "heir", doneeId: "k1", doneeRelation: "lineal_ascendant_adult", giftTaxPaid: 150_000_000, giftTaxBase: 750_000_000, donor: "father" }],
+    }));
+    show("1차", first);
+    const r = first.r;
+    console.log("  1차 grossEstate/keys:", JSON.stringify(Object.fromEntries(Object.entries(r).filter(([k, v]) => typeof v === "number"))));
+    const ct = r.computedTax;
+    const s = (den: number) => call(body("2024-09-10", { shortTermReinheritPriorDeathDate: "2022-04-20", shortTermReinheritTaxPaid: ct, shortTermReinheritPriorEstateValue: den, shortTermReinheritAssets: [{ name: "예금", priorValue: 1e9 }] }));
+    show("2차 분모 16억", await s(1.6e9));
+    show("2차 분모 24억", await s(2.4e9));
+  });
+});
+
+describe("03 1차 둘", () => {
+  it("㉠ 2020-11-02 세 6천만/8억 전부, ㉡ 2024-01-15 세 2억/15억 전부 → 2024-09-10", async () => {
+    const one = (d: string, t: number, e: number) => call(body("2024-09-10", { shortTermReinheritPriorDeathDate: d, shortTermReinheritTaxPaid: t, shortTermReinheritPriorEstateValue: e, shortTermReinheritAssets: [{ name: "x", priorValue: e }] }));
+    show("㉠만 기대 6천만×70%=42,000,000", await one("2020-11-02", 6e7, 8e8));
+    show("㉡만 기대 2억×100%", await one("2024-01-15", 2e8, 1.5e9));
+    show("합쳐 ㉡날짜", await one("2024-01-15", 2.6e8, 2.3e9));
+    show("합쳐 ㉠날짜", await one("2020-11-02", 2.6e8, 2.3e9));
+    console.log("  법령 기대 42,000,000+200,000,000=242,000,000");
+  });
+});
+
+describe("04 일부만 남은 재산", () => {
+  it("1차 6억 평가 → 15억 매각 → 5억만 재상속. 분모 25억, 세 3억, 70%", async () => {
+    const s = (v: number) => call(body("2024-09-10", { ...PD, ...TX, shortTermReinheritPriorEstateValue: 2.5e9, shortTermReinheritAssets: [{ name: "주택", priorValue: v }] }));
+    show("안내대로 6억: 3억×6/25×70%=50,400,000", await s(6e8));
+    show("비율 2억: 3억×2/25×70%=16,800,000", await s(2e8));
+  });
+});
+
+describe("05/06 날짜 없음·legacy 연수 (Route 직접)", () => {
+  it("x", async () => {
+    show("날짜 없음 산출+분모+재산", await call(body("2024-09-10", { ...TX, shortTermReinheritPriorEstateValue: 2.5e9, shortTermReinheritAssets: [{ name: "임야", priorValue: 1e9 }] })));
+    show("연수 3 + legacy 분자", await call(body("2024-09-10", { ...TX, shortTermReinheritYears: 3, shortTermReinheritPriorEstateValue: 2.5e9, shortTermReinheritAssetValue: 1e9 })));
+    show("날짜+legacy 분자", await call(body("2024-09-10", { ...PD, ...TX, shortTermReinheritPriorEstateValue: 2.5e9, shortTermReinheritAssetValue: 1e9 })));
+    show("10년 초과 2014-09-09", await call(body("2024-09-10", { shortTermReinheritPriorDeathDate: "2014-09-09", ...TX, shortTermReinheritPriorEstateValue: 2.5e9, shortTermReinheritAssets: [{ name: "임야", priorValue: 1e9 }] })));
+    show("정확히 10년 2014-09-10 기대 3억×10/25×10%=12,000,000", await call(body("2024-09-10", { shortTermReinheritPriorDeathDate: "2014-09-10", ...TX, shortTermReinheritPriorEstateValue: 2.5e9, shortTermReinheritAssets: [{ name: "임야", priorValue: 1e9 }] })));
+    show("구법 2015: 상당액 ≥ 재상속분", await call(body("2016-05-05", { shortTermReinheritPriorDeathDate: "2014-01-01", ...TX, shortTermReinheritPriorEstateValue: 2.5e9, shortTermReinheritPriorTaxEquivalent: 3e8, shortTermReinheritAssets: [{ name: "임야", priorValue: 2e8 }] })));
+  });
+});
+
+describe("07 민법 기준 대조(독립 구현)", () => {
+  it("grid", () => {
+    // 민법 §157·§160: 기산일 = 1차 다음날. N년 만료일 = (기산일 + N년)의 전날. 해당일 없으면 그 달 말일(§160③).
+    const D = (y: number, m: number, d: number) => new Date(Date.UTC(y, m, d));
+    const iso = (x: Date) => x.toISOString().slice(0, 10);
+    const expiry = (prior: Date, n: number) => {
+      const st = new Date(prior.getTime() + 86400000);
+      const y = st.getUTCFullYear() + n, m = st.getUTCMonth(), d = st.getUTCDate();
+      const last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+      if (d > last) return D(y, m, last); // §160③ 해당일 없음 → 말일 만료
+      return new Date(Date.UTC(y, m, d) - 86400000);
+    };
+    const civilBand = (prior: Date, cur: Date) => { if (cur.getTime() === prior.getTime()) return 0; for (let n = 1; n <= 10; n++) if (cur <= expiry(prior, n)) return n; return 11; };
+    let mism = 0, total = 0; const ex: string[] = [];
+    for (let t = Date.UTC(1995, 0, 1); t <= Date.UTC(2024, 11, 31); t += 86400000) {
+      const p = new Date(t);
+      for (let n = 1; n <= 10; n++) for (const off of [-1, 0, 1, 2]) {
+        const cur = new Date(expiry(p, n).getTime() + off * 86400000);
+        if (cur < p) continue;
+        total++;
+        const a = Math.min(11, deriveShortTermReinheritBand(iso(p), iso(cur))), b = civilBand(p, cur);
+        if (a !== b) { mism++; if (ex.length < 8) ex.push(`${iso(p)}→${iso(cur)} 코드 ${a} 민법 ${b}`); }
+      }
+    }
+    console.log("대조", total, "불일치", mism, ex);
+    console.log("2019-02-28→2020-02-29 band", deriveShortTermReinheritBand("2019-02-28", "2020-02-29"), getShortTermReinheritRate(deriveShortTermReinheritBand("2019-02-28", "2020-02-29")));
+    console.log("2020-02-29→2021-02-28 band", deriveShortTermReinheritBand("2020-02-29", "2021-02-28"), "→2021-03-01", deriveShortTermReinheritBand("2020-02-29", "2021-03-01"));
+    console.log("2010-02-28→2020-02-29 band", deriveShortTermReinheritBand("2010-02-28", "2020-02-29"));
+  });
+  it("route 2019-02-28→2020-02-29", async () => {
+    const c = { ...TX, shortTermReinheritPriorEstateValue: 2.5e9, shortTermReinheritAssets: [{ name: "임야", priorValue: 1e9 }] };
+    show("2019-02-28→2020-02-29 민법 기대 100% 120,000,000", await call(body("2020-02-29", { shortTermReinheritPriorDeathDate: "2019-02-28", ...c })));
+    show("2010-02-28→2020-02-29 민법 기대 10% 12,000,000", await call(body("2020-02-29", { shortTermReinheritPriorDeathDate: "2010-02-28", ...c })));
+    show("대조 2019-03-01→2020-03-01", await call(body("2020-03-01", { shortTermReinheritPriorDeathDate: "2019-03-01", ...c })));
+  });
+});
+
+describe("clean 시기 경계", () => {
+  it("x", async () => {
+    const c = (pd: string) => ({ shortTermReinheritPriorDeathDate: pd, ...TX, shortTermReinheritPriorEstateValue: 2.5e9, shortTermReinheritPriorTaxEquivalent: 2e8, shortTermReinheritAssets: [{ name: "임야", priorValue: 1e9 }] });
+    // 6개월 전 1차 → 100%. 차감: 3억×(10억−2억)/25억 = 96,000,000 / 미차감 120,000,000
+    show("2002-12-31", await call(body("2002-12-31", c("2002-06-30"))));
+    show("2003-01-01 기대 96,000,000", await call(body("2003-01-01", c("2002-07-01"))));
+    show("2019-12-31 기대 96,000,000", await call(body("2019-12-31", c("2019-06-30"))));
+    show("2020-01-01 기대 120,000,000", await call(body("2020-01-01", c("2019-07-01"))));
+    show("2019 전부재상속(재산 없음) 기대 3억×(25−2)/25=276,000,000", await call(body("2019-12-31", { shortTermReinheritPriorDeathDate: "2019-06-30", ...TX, shortTermReinheritPriorEstateValue: 2.5e9, shortTermReinheritPriorTaxEquivalent: 2e8 })));
+    show("2019 상당액 누락", await call(body("2019-12-31", { shortTermReinheritPriorDeathDate: "2019-06-30", ...TX, shortTermReinheritPriorEstateValue: 2.5e9, shortTermReinheritAssets: [{ name: "임야", priorValue: 1e9 }] })));
+  });
+});
+
+describe("clean 상한·배부·비거주자", () => {
+  it("상한: §28·§29 뒤", async () => {
+    const g = [{ giftDate: "2021-07-01", giftAmount: 6e8, isHeir: true, beneficiaryType: "heir", doneeId: "k1", doneeRelation: "lineal_ascendant_adult", giftTaxPaid: 105_000_000, giftTaxBase: 550_000_000, donor: "father" }];
+    const o = await call(body("2024-09-10", { shortTermReinheritPriorDeathDate: "2024-03-01", shortTermReinheritTaxPaid: 9e9, foreignTaxPaid: 2e8, foreignInheritanceTaxBase: 6e8, priorGifts: g }, { preGiftsWithin10Years: g }));
+    show("상한", o);
+    const c = o.r.creditDetail;
+    console.log("  산출−§28−§29 =", o.r.computedTax - c.giftTaxCredit - (c.specialTreatmentCredit ?? 0) - c.foreignTaxCredit, "§30", c.shortTermReinheritCredit, "결정", o.r.finalTax, "§69", c.filingCredit);
+  });
+  it("세대생략 할증이 있을 때 상한(할증 제외)", async () => {
+    const GK: any = { id: "g1", relation: "grandchild", name: "손자", birthDate: "2000-01-01" };
+    const o = await call(body("2024-09-10", { shortTermReinheritPriorDeathDate: "2024-03-01", shortTermReinheritTaxPaid: 9e9 }, {
+      estateItems: [{ id: "c1", category: "cash", name: "예금", marketValue: 4e9, heirAllocations: [{ heirId: "k1", amount: 2e9 }, { heirId: "g1", amount: 2e9 }] }],
+      heirs: [KID, { ...GK, isBequest: true }], deductionInput: { heirs: [KID] },
+    }));
+    show("할증", o);
+    if (o.r) console.log("  할증", o.r.generationSkipSurcharge, "산출", o.r.computedTax, "결정", o.r.finalTax);
+  });
+  it("배부 등식 2상속인 · 현행/구법", async () => {
+    for (const [dd, pd, eq] of [["2024-09-10", "2021-03-05", undefined], ["2017-09-10", "2014-03-05", 1.1e8]] as const) {
+      const o = await call(body(dd, { shortTermReinheritPriorDeathDate: pd, shortTermReinheritTaxPaid: 333_333_333, shortTermReinheritPriorEstateValue: 2_777_777_777, ...(eq !== undefined ? { shortTermReinheritPriorTaxEquivalent: eq } : {}), shortTermReinheritAssets: [{ name: "a", priorValue: 911_111_111 }, { name: "b", priorValue: 123_456_789 }] }, {
+        estateItems: [{ id: "c1", category: "cash", name: "예금", marketValue: 4e9, heirAllocations: [{ heirId: "k1", amount: 2.7e9 }, { heirId: "k2", amount: 1.3e9 }] }],
+        heirs: [KID, KID2], deductionInput: { heirs: [KID, KID2] },
+      }));
+      show("배부 " + dd, o);
+      const per: any = o.r?.heirAllocationResult?.perHeir ?? o.r?.heirAllocation?.perHeir;
+      console.log("  alloc keys", Object.keys(o.r ?? {}).filter((k) => /lloc/.test(k)));
+      if (per) {
+        const arr: any[] = Array.isArray(per) ? per : Object.values(per);
+        console.log("  Σ⑮", arr.reduce((s, h) => s + (h.isTaxPayer === false ? 0 : h.finalTax), 0), "결정", o.r.finalTax, "Σ§30", arr.reduce((s, h) => s + (h.shortTermReinheritCredit ?? 0), 0), "Σ⑭", arr.reduce((s, h) => s + (h.filingCredit ?? 0), 0), "§69", o.r.creditDetail.filingCredit, "keys", Object.keys(arr[0]).join(","));
+      }
+    }
+  });
+  it("비거주자", async () => {
+    show("비거주", await call({ ...body("2024-09-10", { ...PD, ...TX, shortTermReinheritPriorEstateValue: 2.5e9, shortTermReinheritAssets: [{ name: "임야", priorValue: 1e9 }] }), decedentType: "non_resident" }));
+  });
+});
+
+describe("clean ⑧↔⑫ 격자", () => {
+  it("x", async () => {
+    const opts: Record<string, any[]> = {
+      shortTermReinheritPriorDeathDate: [undefined, "2021-03-05", "2025-01-01"],
+      shortTermReinheritTaxPaid: [undefined, 0, 3e8],
+      shortTermReinheritPriorEstateValue: [undefined, 0, 2.5e9],
+      shortTermReinheritAssets: [undefined, [], [{ priorValue: 1e9 }], [{ priorValue: 3e9 }], [{ priorValue: 2e9 }, { priorValue: 1e9 }]],
+      shortTermReinheritAssetValue: [undefined, 1e9, 3e9],
+      shortTermReinheritPriorTaxEquivalent: [undefined, 0],
+      shortTermReinheritYears: [undefined, 3],
+    };
+    const keys = Object.keys(opts); let n = 0, bad = 0; const ex: string[] = [];
+    const rec = async (i: number, acc: any) => {
+      if (i === keys.length) {
+        for (const dd of ["2024-09-10", "2017-09-10", "2002-09-10"]) {
+          const o = await call(body(dd, acc)); n++;
+          const blocked8 = o.v8 != null, blocked12 = o.status !== 200;
+          if (blocked8 !== blocked12) { bad++; if (ex.length < 10) ex.push(`${dd} ${JSON.stringify(acc)} ⑧=${o.v8} status=${o.status} ${JSON.stringify(o.json).slice(0, 160)}`); }
+        }
+        return;
+      }
+      for (const v of opts[keys[i]]) await rec(i + 1, v === undefined ? acc : { ...acc, [keys[i]]: v });
+    };
+    await rec(0, {});
+    console.log("격자", n, "⑧≠⑫", bad, ex);
+  }, 600000);
+});

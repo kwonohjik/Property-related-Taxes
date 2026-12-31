@@ -71,7 +71,7 @@ const GENERAL = { ...COMMON, propertyType: "housing" as const };
 
 const FACTS: Record<string, Record<string, unknown>> = {
   none: {},
-  uoc: { unavoidableOutsideCapitalHouse: { reason: "work", unresolvedAtTransfer: true } }, // #31 — 「양도일 현재 미해소」 명시(빈 값은 모름)
+  uoc: { unavoidableOutsideCapitalHouse: { regionCode: "4311110100", reason: "work", unresolvedAtTransfer: true } }, // #31 — 「양도일 현재 미해소」 명시(빈 값은 모름)
   rural: { ruralHouse: { kind: "inherited", isOutsideCapitalEupMyeon: true, decedentResidenceYears: 5 } },
   cult: { culturalHeritageHouse: true },
   tth: { temporaryTwoHouse: { previousAcquisitionDate: "2016-06-01", newAcquisitionDate: "2025-12-01" } },
@@ -109,7 +109,7 @@ async function mixed(over: Record<string, unknown>, mixedUseOver: Record<string,
 
 const BASIS_LABEL = {
   uoc: "수도권 밖 부득이한 사유 주택 (§155⑧)",
-  rural: "농어촌주택 (§155⑦)",
+  rural: "농어촌주택 (§155⑦1호 상속)",
   cult: "문화유산 주택 (§155⑥1호)",
 } as const;
 
@@ -144,7 +144,7 @@ describe("S08-3 — 겸용 × §155⑥·⑦·⑧ → 일반 주택과 같은 비
   });
 
   it("⑧ 해소일부터 3년을 넘기면 불성립 — 일반 주택과 같이 과세", async () => {
-    const f = { unavoidableOutsideCapitalHouse: { reason: "work", resolvedDate: "2022-01-01" } };
+    const f = { unavoidableOutsideCapitalHouse: { regionCode: "4311110100", reason: "work", resolvedDate: "2022-01-01" } };
     const g = await general(f);
     expect(g.isExempt).toBe(false);
     const r = await mixed(f);

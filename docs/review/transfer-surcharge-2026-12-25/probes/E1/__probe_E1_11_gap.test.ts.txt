@@ -1,0 +1,36 @@
+import { describe, it, afterAll } from "vitest";
+import { writeFileSync } from "node:fs";
+import { calc, menu, runCalc, runMenu, sb, sm, calcIssues, smi, row, right, type J } from "./__probe_E1_harness";
+const OUT: string[] = [];
+afterAll(() => writeFileSync("docs/review/transfer-surcharge-2026-12-25/probes/E1/E1_11.out.txt", OUT.join("\n")));
+const NEW = row("n", { acquisitionDate: "2024-08-01", completionDate: "2024-06-20", exclusiveArea: "55", acquisitionPrice: "500000000", officialPrice: "350000000", isApartment: false });
+const DAY = row("e", { mergeOrigin: "seller_side", spouseHeldAtTransfer: "no", isDayCareCenter: true, dayCareOperationYears: "5", dayCareInUse: true });
+const MORT = row("m", { isMortgageExecution: true, acquisitionDate: "2024-01-10" });
+const INH = { acquisitionCause: "inheritance", inheritanceDate: "2022-09-18", acquisitionDate: "2022-09-18", decedentAcquisitionDate: "2000-01-01", publishedValueAtInheritance: "500000000", fixedAcquisitionPrice: "500000000", decedentSameHouseholdBeforeInheritance: true, decedentCohabitationHoldingStartDate: "2000-01-01" };
+const INT = "5121010100"; // 속초(관심)
+const q = (o: J = {}) => row("s", { regionCode: INT, acquisitionDate: "2026-03-10", acquisitionOfficialPrice: "400000000", officialPrice: "350000000", isPopulationDeclineArea: true, populationAreaType: "interest", ...o });
+const sp = (id: string, o: J = {}) => row(id, { spouseHeldAtTransfer: "yes", mergeOrigin: "counterpart_side", ...o });
+const M = { marriageDate: "2024-01-01", marriageNewAcquisition: "no" };
+const RB = { acquisitionDate: "2025-03-01", sellingHouseRebuildKind: "original_member_house", sellingHouseExistingAcquisitionDate: "2012-05-01" };
+type C = [string, J[], J[], J, J?, string?];
+const CASES: C[] = [
+  ["신축+어린이집+저당 (n=3 10호)", [NEW, DAY, MORT], [], {}],
+  ["신축+어린이집+저당+일반", [NEW, DAY, MORT, row("g")], [], {}],
+  ["라목 4억", [q(), row("g")], [], {}],
+  ["라목 4억+1", [q({ acquisitionOfficialPrice: "400000001" }), row("g")], [], {}],
+  ["라목 자동(토글 없음) 4억+1", [q({ acquisitionOfficialPrice: "400000001", isPopulationDeclineArea: undefined, populationAreaType: undefined }), row("g")], [], {}],
+  ["상속 동일세대+동거봉양 합가", [row("g"), row("g2")], [], { ...INH, parentalCareMergeInheritedHouse: true }],
+  ["혼인 4→3 일반 남음", [sp("p"), row("g", { mergeOrigin: "seller_side", spouseHeldAtTransfer: "no" }), DAY], [], {}, M],
+  ["혼인 3→2 어린이집", [sp("p"), DAY], [], {}, M],
+  ["혼인 3→2 일반", [sp("p"), row("g", { mergeOrigin: "seller_side", spouseHeldAtTransfer: "no" })], [], {}, M],
+  ["혼인 배우자가 어린이집, 일반", [sp("p", { isDayCareCenter: true, dayCareOperationYears: "5", dayCareInUse: true }), row("g", { mergeOrigin: "seller_side", spouseHeldAtTransfer: "no" })], [], {}, M],
+  ["혼인 3→2 부득이(자신 아님)", [sp("p"), row("u", { mergeOrigin: "seller_side", spouseHeldAtTransfer: "no", isLitigationHousing: true, litigationPending: true })], [], {}, M],
+  ["원조합원 기존건물 가목", [row("g")], [], RB, {}, "2026-05-09"],
+  ["원조합원 미선언 가목", [row("g")], [], { acquisitionDate: "2025-03-01" }, {}, "2026-05-09"],
+];
+describe("E1-11", () => { it("gap", async () => { for (const [n, h, r, asset, form, td] of CASES) {
+  const f = calc({ td: td ?? "2026-09-18", houses: h, rights: r, asset, form });
+  OUT.push(`[계 ${n}] iss=${JSON.stringify(calcIssues(f))} ${sb(await runCalc(f))}`);
+  const mf = menu({ td: td ?? "2026-09-18", houses: h, rights: r, asset, form });
+  OUT.push(`[메 ${n}] iss=${smi(mf)} ${sm(await runMenu(mf))}`);
+} void right; }); });

@@ -1,0 +1,21 @@
+import { it } from "vitest";
+import { scenario, calcInheritanceTax } from "./_gen";
+import { buildSummaryTable } from "@/lib/calc/heir-allocation-summary";
+import { buildFilingForm9Data } from "@/lib/calc/filing-form-9-data";
+import { buildAllocationNotices } from "@/lib/calc/heir-allocation-notices";
+
+it("dump", () => {
+  for (const seed of (process.env.SEEDS ?? "324").split(",").map(Number)) {
+    const s = scenario(seed);
+    const r = calcInheritanceTax(s.input);
+    const c = r.creditDetail;
+    console.log("=====", s.tag);
+    console.log(JSON.stringify({ base: r.taxBase, C: r.computedTax, S: r.generationSkipSurcharge, corp: r.corporateExemption?.amount, corpP: r.corporateExemption?.priorGiftCreditAmount, g: c.giftTaxCredit, sp: c.specialTreatmentCredit, f: c.foreignTaxCredit, st: c.shortTermReinheritCredit, stLimit: c.shortTermReinheritDetail?.limit, fil: c.filingCredit, filB: c.filingCreditBase, tot: c.totalCredit, final: r.finalTax, un: r.heirAllocationResult!.otherCreditUnallocated }));
+    console.log("warnings", r.warnings);
+    const f = buildFilingForm9Data(r, s.heirs, s.input.deathDate);
+    console.log(JSON.stringify(f.values));
+    const t = buildSummaryTable(r, s.heirs);
+    for (const x of t.rows) console.log(x.rowId, x.label.slice(0, 40), x.total, JSON.stringify(x.perHeir));
+    for (const q of buildAllocationNotices(t, r.finalTax)) console.log("  notice", q.key, q.text);
+  }
+});

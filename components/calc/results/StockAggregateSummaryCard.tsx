@@ -332,9 +332,19 @@ export function StockAggregateSummaryCard({
               <dd className="font-mono tabular-nums">{won(aggregate.totalUnderReportPenalty)}</dd>
             </div>
           )}
-          {aggregate.totalLatePaymentPenalty > 0 && (
+          {(aggregate.totalLatePaymentPenalty > 0 || aggregate.latePaymentPeriodNotice) && (
             <div className="flex justify-between">
-              <dt>납부지연 가산세</dt>
+              <dt>
+                납부지연 가산세
+                {aggregate.latePaymentPeriodNotice && (
+                  <span
+                    data-testid="stock-late-payment-period-notice"
+                    className="block text-xs text-muted-foreground"
+                  >
+                    {aggregate.latePaymentPeriodNotice}
+                  </span>
+                )}
+              </dt>
               <dd className="font-mono tabular-nums">{won(aggregate.totalLatePaymentPenalty)}</dd>
             </div>
           )}

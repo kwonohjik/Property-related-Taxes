@@ -1,0 +1,603 @@
+{
+ "양도 2026-11-12 신고일 - 답 yes": {
+  "calc": 197935000,
+  "tot": 225191000,
+  "ids": [
+   "surcharge_relief_applied"
+  ],
+  "sent": {
+   "filed": "yes",
+   "house": "yes"
+  },
+  "issues": [],
+  "warn": []
+ },
+ "양도 2026-11-12 신고일 - 답 no": {
+  "calc": 272560000,
+  "tot": 299816000,
+  "ids": [],
+  "sent": {
+   "filed": "no",
+   "house": "yes"
+  },
+  "issues": [],
+  "warn": []
+ },
+ "양도 2026-11-12 신고일 - 답 unknown": {
+  "calc": 272560000,
+  "tot": 299816000,
+  "ref": {
+   "determinedTax": 197935000,
+   "localIncomeTax": 27256000,
+   "totalTax": 225191000
+  },
+  "ids": [
+   "surcharge_relief"
+  ],
+  "sent": {
+   "filed": "unknown",
+   "house": "yes"
+  },
+  "issues": [],
+  "warn": []
+ },
+ "양도 2026-11-12 신고일 - 답 -": {
+  "calc": 272560000,
+  "tot": 299816000,
+  "ref": {
+   "determinedTax": 197935000,
+   "localIncomeTax": 27256000,
+   "totalTax": 225191000
+  },
+  "ids": [
+   "surcharge_relief"
+  ],
+  "sent": {
+   "house": "yes"
+  },
+  "issues": [],
+  "warn": []
+ },
+ "양도 2026-11-12 신고일 2027-01-15 답 yes": {
+  "calc": 197935000,
+  "tot": 225191000,
+  "ids": [
+   "surcharge_relief_applied"
+  ],
+  "sent": {
+   "filed": "yes",
+   "house": "yes"
+  },
+  "issues": [],
+  "warn": []
+ },
+ "양도 2026-11-12 신고일 2027-01-15 답 no": {
+  "calc": 272560000,
+  "tot": 299816000,
+  "ids": [],
+  "sent": {
+   "filed": "no",
+   "house": "yes"
+  },
+  "issues": [],
+  "warn": []
+ },
+ "양도 2026-11-12 신고일 2027-01-15 답 unknown": {
+  "calc": 272560000,
+  "tot": 299816000,
+  "ref": {
+   "determinedTax": 197935000,
+   "localIncomeTax": 27256000,
+   "totalTax": 225191000
+  },
+  "ids": [
+   "surcharge_relief"
+  ],
+  "sent": {
+   "filed": "unknown",
+   "house": "yes"
+  },
+  "issues": [],
+  "warn": []
+ },
+ "양도 2026-11-12 신고일 2027-01-15 답 -": {
+  "calc": 272560000,
+  "tot": 299816000,
+  "ref": {
+   "determinedTax": 197935000,
+   "localIncomeTax": 27256000,
+   "totalTax": 225191000
+  },
+  "ids": [
+   "surcharge_relief"
+  ],
+  "sent": {
+   "house": "yes"
+  },
+  "issues": [],
+  "warn": []
+ },
+ "양도 2026-11-12 신고일 2027-05-10 답 yes": {
+  "calc": 197935000,
+  "tot": 225191000,
+  "ids": [
+   "surcharge_relief_applied"
+  ],
+  "sent": {
+   "filed": "yes",
+   "house": "yes"
+  },
+  "issues": [],
+  "warn": []
+ },
+ "양도 2026-11-12 신고일 2027-05-10 답 no": {
+  "calc": 272560000,
+  "tot": 299816000,
+  "ids": [],
+  "sent": {
+   "filed": "no",
+   "house": "yes"
+  },
+  "issues": [],
+  "warn": []
+ },
+ "양도 2026-11-12 신고일 2027-05-10 답 unknown": {
+  "calc": 272560000,
+  "tot": 299816000,
+  "ref": {
+   "determinedTax": 197935000,
+   "localIncomeTax": 27256000,
+   "totalTax": 225191000
+  },
+  "ids": [
+   "surcharge_relief"
+  ],
+  "sent": {
+   "filed": "unknown",
+   "house": "yes"
+  },
+  "issues": [],
+  "warn": []
+ },
+ "양도 2026-11-12 신고일 2027-05-10 답 -": {
+  "calc": 272560000,
+  "tot": 299816000,
+  "ref": {
+   "determinedTax": 197935000,
+   "localIncomeTax": 27256000,
+   "totalTax": 225191000
+  },
+  "ids": [
+   "surcharge_relief"
+  ],
+  "sent": {
+   "house": "yes"
+  },
+  "issues": [],
+  "warn": []
+ },
+ "양도 2026-11-12 신고일 2027-03-10 답 yes": {
+  "calc": 197935000,
+  "tot": 225191000,
+  "ids": [
+   "surcharge_relief_applied"
+  ],
+  "sent": {
+   "filed": "yes",
+   "house": "yes"
+  },
+  "issues": [
+   "1:filedFrom2027:신고일(2027-03-10)은 예정신고기한이 지났고 확정신고 기간(2027.5.1.~5.31.)도 아니어서 기한후신고입니다. 기한후신고에는 완화 가산율을 적용하지 않습니다 — 확정신고를 할 예정이면 그 날짜를 넣거나 신고일을 비우고, 아니면 「아니오」로 답하세요. 수정신고·경정청구를 계"
+  ],
+  "warn": []
+ },
+ "양도 2026-11-12 신고일 2027-03-10 답 no": {
+  "calc": 272560000,
+  "tot": 299816000,
+  "ids": [],
+  "sent": {
+   "filed": "no",
+   "house": "yes"
+  },
+  "issues": [],
+  "warn": []
+ },
+ "양도 2026-11-12 신고일 2027-03-10 답 unknown": {
+  "calc": 272560000,
+  "tot": 299816000,
+  "ref": {
+   "determinedTax": 197935000,
+   "localIncomeTax": 27256000,
+   "totalTax": 225191000
+  },
+  "ids": [
+   "surcharge_relief"
+  ],
+  "sent": {
+   "filed": "unknown",
+   "house": "yes"
+  },
+  "issues": [],
+  "warn": []
+ },
+ "양도 2026-11-12 신고일 2027-03-10 답 -": {
+  "calc": 272560000,
+  "tot": 299816000,
+  "ref": {
+   "determinedTax": 197935000,
+   "localIncomeTax": 27256000,
+   "totalTax": 225191000
+  },
+  "ids": [
+   "surcharge_relief"
+  ],
+  "sent": {
+   "house": "yes"
+  },
+  "issues": [],
+  "warn": []
+ },
+ "양도 2026-11-12 신고일 2026-12-28 답 yes": {
+  "calc": 197935000,
+  "tot": 225191000,
+  "ids": [
+   "surcharge_relief_applied"
+  ],
+  "sent": {
+   "filed": "yes",
+   "house": "yes"
+  },
+  "issues": [],
+  "warn": []
+ },
+ "양도 2026-11-12 신고일 2026-12-28 답 no": {
+  "calc": 272560000,
+  "tot": 299816000,
+  "ids": [],
+  "sent": {
+   "filed": "no",
+   "house": "yes"
+  },
+  "issues": [],
+  "warn": []
+ },
+ "양도 2026-11-12 신고일 2026-12-28 답 unknown": {
+  "calc": 272560000,
+  "tot": 299816000,
+  "ref": {
+   "determinedTax": 197935000,
+   "localIncomeTax": 27256000,
+   "totalTax": 225191000
+  },
+  "ids": [
+   "surcharge_relief"
+  ],
+  "sent": {
+   "filed": "unknown",
+   "house": "yes"
+  },
+  "issues": [],
+  "warn": []
+ },
+ "양도 2026-11-12 신고일 2026-12-28 답 -": {
+  "calc": 272560000,
+  "tot": 299816000,
+  "ref": {
+   "determinedTax": 197935000,
+   "localIncomeTax": 27256000,
+   "totalTax": 225191000
+  },
+  "ids": [
+   "surcharge_relief"
+  ],
+  "sent": {
+   "house": "yes"
+  },
+  "issues": [],
+  "warn": []
+ },
+ "양도 2026-07-08 신고일 - 답 yes": {
+  "calc": 197935000,
+  "tot": 225191000,
+  "ids": [
+   "surcharge_relief_applied"
+  ],
+  "sent": {
+   "filed": "yes",
+   "house": "yes"
+  },
+  "issues": [],
+  "warn": []
+ },
+ "양도 2026-07-08 신고일 - 답 no": {
+  "calc": 272560000,
+  "tot": 299816000,
+  "ids": [],
+  "sent": {
+   "filed": "no",
+   "house": "yes"
+  },
+  "issues": [],
+  "warn": []
+ },
+ "양도 2026-07-08 신고일 - 답 unknown": {
+  "calc": 272560000,
+  "tot": 299816000,
+  "ref": {
+   "determinedTax": 197935000,
+   "localIncomeTax": 27256000,
+   "totalTax": 225191000
+  },
+  "ids": [
+   "surcharge_relief"
+  ],
+  "sent": {
+   "filed": "unknown",
+   "house": "yes"
+  },
+  "issues": [],
+  "warn": []
+ },
+ "양도 2026-07-08 신고일 - 답 -": {
+  "calc": 272560000,
+  "tot": 299816000,
+  "ref": {
+   "determinedTax": 197935000,
+   "localIncomeTax": 27256000,
+   "totalTax": 225191000
+  },
+  "ids": [
+   "surcharge_relief"
+  ],
+  "sent": {
+   "house": "yes"
+  },
+  "issues": [],
+  "warn": []
+ },
+ "양도 2026-07-08 신고일 2027-01-15 답 yes": {
+  "calc": 197935000,
+  "tot": 225191000,
+  "ids": [
+   "surcharge_relief_applied"
+  ],
+  "sent": {
+   "filed": "yes",
+   "house": "yes"
+  },
+  "issues": [
+   "1:filedFrom2027:신고일(2027-01-15)은 예정신고기한이 지났고 확정신고 기간(2027.5.1.~5.31.)도 아니어서 기한후신고입니다. 기한후신고에는 완화 가산율을 적용하지 않습니다 — 확정신고를 할 예정이면 그 날짜를 넣거나 신고일을 비우고, 아니면 「아니오」로 답하세요. 수정신고·경정청구를 계"
+  ],
+  "warn": []
+ },
+ "양도 2026-07-08 신고일 2027-01-15 답 no": {
+  "calc": 272560000,
+  "tot": 299816000,
+  "ids": [],
+  "sent": {
+   "filed": "no",
+   "house": "yes"
+  },
+  "issues": [],
+  "warn": []
+ },
+ "양도 2026-07-08 신고일 2027-01-15 답 unknown": {
+  "calc": 272560000,
+  "tot": 299816000,
+  "ref": {
+   "determinedTax": 197935000,
+   "localIncomeTax": 27256000,
+   "totalTax": 225191000
+  },
+  "ids": [
+   "surcharge_relief"
+  ],
+  "sent": {
+   "filed": "unknown",
+   "house": "yes"
+  },
+  "issues": [],
+  "warn": []
+ },
+ "양도 2026-07-08 신고일 2027-01-15 답 -": {
+  "calc": 272560000,
+  "tot": 299816000,
+  "ref": {
+   "determinedTax": 197935000,
+   "localIncomeTax": 27256000,
+   "totalTax": 225191000
+  },
+  "ids": [
+   "surcharge_relief"
+  ],
+  "sent": {
+   "house": "yes"
+  },
+  "issues": [],
+  "warn": []
+ },
+ "양도 2026-07-08 신고일 2027-05-10 답 yes": {
+  "calc": 197935000,
+  "tot": 225191000,
+  "ids": [
+   "surcharge_relief_applied"
+  ],
+  "sent": {
+   "filed": "yes",
+   "house": "yes"
+  },
+  "issues": [],
+  "warn": []
+ },
+ "양도 2026-07-08 신고일 2027-05-10 답 no": {
+  "calc": 272560000,
+  "tot": 299816000,
+  "ids": [],
+  "sent": {
+   "filed": "no",
+   "house": "yes"
+  },
+  "issues": [],
+  "warn": []
+ },
+ "양도 2026-07-08 신고일 2027-05-10 답 unknown": {
+  "calc": 272560000,
+  "tot": 299816000,
+  "ref": {
+   "determinedTax": 197935000,
+   "localIncomeTax": 27256000,
+   "totalTax": 225191000
+  },
+  "ids": [
+   "surcharge_relief"
+  ],
+  "sent": {
+   "filed": "unknown",
+   "house": "yes"
+  },
+  "issues": [],
+  "warn": []
+ },
+ "양도 2026-07-08 신고일 2027-05-10 답 -": {
+  "calc": 272560000,
+  "tot": 299816000,
+  "ref": {
+   "determinedTax": 197935000,
+   "localIncomeTax": 27256000,
+   "totalTax": 225191000
+  },
+  "ids": [
+   "surcharge_relief"
+  ],
+  "sent": {
+   "house": "yes"
+  },
+  "issues": [],
+  "warn": []
+ },
+ "양도 2026-07-08 신고일 2027-03-10 답 yes": {
+  "calc": 197935000,
+  "tot": 225191000,
+  "ids": [
+   "surcharge_relief_applied"
+  ],
+  "sent": {
+   "filed": "yes",
+   "house": "yes"
+  },
+  "issues": [
+   "1:filedFrom2027:신고일(2027-03-10)은 예정신고기한이 지났고 확정신고 기간(2027.5.1.~5.31.)도 아니어서 기한후신고입니다. 기한후신고에는 완화 가산율을 적용하지 않습니다 — 확정신고를 할 예정이면 그 날짜를 넣거나 신고일을 비우고, 아니면 「아니오」로 답하세요. 수정신고·경정청구를 계"
+  ],
+  "warn": []
+ },
+ "양도 2026-07-08 신고일 2027-03-10 답 no": {
+  "calc": 272560000,
+  "tot": 299816000,
+  "ids": [],
+  "sent": {
+   "filed": "no",
+   "house": "yes"
+  },
+  "issues": [],
+  "warn": []
+ },
+ "양도 2026-07-08 신고일 2027-03-10 답 unknown": {
+  "calc": 272560000,
+  "tot": 299816000,
+  "ref": {
+   "determinedTax": 197935000,
+   "localIncomeTax": 27256000,
+   "totalTax": 225191000
+  },
+  "ids": [
+   "surcharge_relief"
+  ],
+  "sent": {
+   "filed": "unknown",
+   "house": "yes"
+  },
+  "issues": [],
+  "warn": []
+ },
+ "양도 2026-07-08 신고일 2027-03-10 답 -": {
+  "calc": 272560000,
+  "tot": 299816000,
+  "ref": {
+   "determinedTax": 197935000,
+   "localIncomeTax": 27256000,
+   "totalTax": 225191000
+  },
+  "ids": [
+   "surcharge_relief"
+  ],
+  "sent": {
+   "house": "yes"
+  },
+  "issues": [],
+  "warn": []
+ },
+ "양도 2026-07-08 신고일 2026-12-28 답 yes": {
+  "calc": 197935000,
+  "tot": 225191000,
+  "ids": [
+   "surcharge_relief_applied"
+  ],
+  "sent": {
+   "filed": "yes",
+   "house": "yes"
+  },
+  "issues": [],
+  "warn": []
+ },
+ "양도 2026-07-08 신고일 2026-12-28 답 no": {
+  "calc": 272560000,
+  "tot": 299816000,
+  "ids": [],
+  "sent": {
+   "filed": "no",
+   "house": "yes"
+  },
+  "issues": [],
+  "warn": []
+ },
+ "양도 2026-07-08 신고일 2026-12-28 답 unknown": {
+  "calc": 272560000,
+  "tot": 299816000,
+  "ref": {
+   "determinedTax": 197935000,
+   "localIncomeTax": 27256000,
+   "totalTax": 225191000
+  },
+  "ids": [
+   "surcharge_relief"
+  ],
+  "sent": {
+   "filed": "unknown",
+   "house": "yes"
+  },
+  "issues": [],
+  "warn": []
+ },
+ "양도 2026-07-08 신고일 2026-12-28 답 -": {
+  "calc": 272560000,
+  "tot": 299816000,
+  "ref": {
+   "determinedTax": 197935000,
+   "localIncomeTax": 27256000,
+   "totalTax": 225191000
+  },
+  "ids": [
+   "surcharge_relief"
+  ],
+  "sent": {
+   "house": "yes"
+  },
+  "issues": [],
+  "warn": []
+ },
+ "indep": {
+  "base": 497500000,
+  "a20": 272560000,
+  "a05": 197935000
+ }
+}

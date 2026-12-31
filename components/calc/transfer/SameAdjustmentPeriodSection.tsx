@@ -238,7 +238,7 @@ export function SameAdjustmentPeriodSection({
         value={formula}
         onChange={(v) => onChange({ sapFormula: v })}
         tone="sky"
-        lawLinks="소득세법"
+        lawLinks="소득세법 시행규칙"
         options={[
           {
             value: "prev" as const,
@@ -276,7 +276,7 @@ export function SameAdjustmentPeriodSection({
             onChange={(v) => onChange({ sapPriorBasis: v })}
             tone="sky"
             layout="inline"
-            lawLinks="소득세법"
+            lawLinks="소득세법 시행규칙"
             options={[
               { value: "direct" as const, label: "실제 전기 기준시가", description: "§80②2호 — 취득당시 결정일 전일의 기준시가" },
               { value: "nearby_land" as const, label: "인근토지 전기 기준시가", description: "§80③1호 — 토지: 지목·이용상황이 유사한 인근토지" },

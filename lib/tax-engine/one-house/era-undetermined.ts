@@ -27,6 +27,11 @@
  * 계산기(`transfer-tax.ts`)도 같은 항목을 경고로 낸다 — 판정 메뉴와 계산기가 같은 사실을 말한다.
  * §155① 일시적 2주택 축(`155-1-*`·`155-18-*`·`155-16-*`)의 수집은 `era-undetermined-temp-two-house.ts`에 있다(800줄 정책 분리).
  */
+import { selfRebuildNotice, type SelfRebuildRelevance } from "./self-rebuild-aggregation";
+import { SELF_REBUILD_DEMOLITION_MISSING_ID } from "./self-rebuild-aggregation";
+import { SELF_REBUILD_REFERENCE_DATE_ID } from "./self-rebuild-aggregation";
+import { MEMBER_REBUILD_TABLE2_ID, MEMBER_REBUILD_INCREASED_LAND_ID } from "./self-rebuild-aggregation";
+import { REBUILD_INHERITED_GAP_ID, rebuildInheritedGapNotice } from "./self-rebuild-aggregation";
 import { residenceIntervalsUsable, residenceMonthsDayShifted } from "./residence-as-of";
 import {
   DEADLINE_HOLIDAY_EXTENSION_161,
@@ -67,6 +72,7 @@ import type { Article89Clause2Result } from "../transfer-tax-89-2-exclusion";
 import { resolveRental4hoRegistration } from "./rental-registration-4ho";
 import { resolveFinalOneHouseRestart } from "./final-house-restart";
 import { isHeirInheritedHouse, resolveInheritedHouseExclusionForJudgment } from "../transfer-inheritance-exclusion";
+import { resolveInheritedSellingHouseId } from "../transfer-inheritance-exclusion";
 import { INHERITANCE_GENERAL_HOUSE_HELD_START } from "../data/inheritance-general-house-era";
 import {
   HWASEONG_WINDOW_NOTICE_ID,
@@ -84,11 +90,8 @@ import {
 } from "./gift-household-notice";
 import {
   checkReturnToFarmFacts,
-  farmland990EraNotice,
-  RURAL_FARMLAND_990_ERA_ID,
   RURAL_FARM_FACTS_UNCONFIRMED_ID,
 } from "./rural-return-to-farm-facts";
-import { qualifiesRuralHouseApartFromDeadline } from "../transfer-tax-exemption-holding";
 import { nonResidentThreeYearReadingsDiverge } from "./non-resident-holding";
 import { CONVERSION_EXEMPTION_CUTOFF } from "../tax-utils";
 import { POP_DECLINE_71_2_UNCONFIRMED_ID, popDeclineUnconfirmedNotice } from "../transfer-reductions/population-decline-71-2";
@@ -118,6 +121,7 @@ export const NON_RESIDENT_THREE_YEAR_COUNT_ID = "154-8-2-holding-count-start-unv
 export const RESIDENCE_INTERVAL_CONSOLIDATION_ID = "154-1-residence-interval-consolidation-unverified";
 /** 집행기준 89-154-24(주택 사용기간 통산) vs 시행령 §154⑤ 단서(다시 주거용으로 사용한 날부터 · 2024.2.29. 이후 양도) — 기산 독법 확인 필요 */
 export const NON_HOUSING_USE_154_5_READING_ID = "154-5-non-housing-use-reading-unverified";
+export const NON_HOUSING_USE_PRE_ACQUISITION_ID = "154-8-3-non-housing-use-before-acquisition-unverified";
 
 export const REINHERITANCE_REFERENCE_DATE_ID = "155-2-reinheritance-reference-date-unverified";
 /** 2010.2.18. 전 동거봉양 예외 고지 — 비과세 전제(D-69). */
@@ -163,7 +167,6 @@ export const ERA_UNDETERMINED_IDS = new Set([
   "civil-161-holiday-table-uncovered",
   HWASEONG_WINDOW_NOTICE_ID,
   RURAL_FARM_FACTS_UNCONFIRMED_ID,
-  RURAL_FARMLAND_990_ERA_ID,
   NEW_HOUSE_ORIGIN_UNCONFIRMED_ID,
   NEW_HOUSE_ORIGIN_UNCOLLECTED_ID,
   NEW_HOUSE_PRESALE_HOLDING_ID,
@@ -176,6 +179,12 @@ export const ERA_UNDETERMINED_IDS = new Set([
   NON_RESIDENT_THREE_YEAR_COUNT_ID,
   RESIDENCE_INTERVAL_CONSOLIDATION_ID,
   NON_HOUSING_USE_154_5_READING_ID,
+  NON_HOUSING_USE_PRE_ACQUISITION_ID,
+  SELF_REBUILD_DEMOLITION_MISSING_ID,
+  SELF_REBUILD_REFERENCE_DATE_ID,
+  MEMBER_REBUILD_TABLE2_ID,
+  MEMBER_REBUILD_INCREASED_LAND_ID,
+  REBUILD_INHERITED_GAP_ID,
 ]);
 
 const law = (s: string) => `${TRANSFER.ONE_HOUSE_REQUIREMENT}${s}`;
@@ -184,7 +193,7 @@ const law = (s: string) => `${TRANSFER.ONE_HOUSE_REQUIREMENT}${s}`;
  * 미입력·미확인 사실이 비과세 **결론을 가르는가**를 엔진 판정으로 알려 주는 게이트 — `checkExemption`이 반사실 판정으로 채운다.
  * **생략하면 게이트 없음**(종전 동작) — 운영 경로는 항상 넘긴다.
  */
-export interface EraNoticeRelevance {
+export interface EraNoticeRelevance extends SelfRebuildRelevance {
   /** 거주요건 고지(S07-10) — 거주 개월을 채운 반사실 판정(`checkExemptionCore`)과 보유 미달 1주택(PD-15)이다. */
   residenceDecides: () => boolean;
   /** 사업인정 고시일 고지(S02-2) — 고시일이 「취득 전」이냐 「취득 후」냐에 따라 비과세 결론이 달라지는가 */
@@ -204,6 +213,8 @@ export interface EraNoticeRelevance {
   nonResidentThreeYearReadingDecides?: () => boolean;
   /** 집행기준 89-154-24 통산 vs §154⑤ 단서 문언(다시 주택이 된 날부터) — 문언대로 센 반사실의 본체 판정 결론이 다른가 */
   nonHousingUseReadingDecides?: () => boolean;
+  /** Q-6 — 취득일(상속개시일·증여일) 전 점포 사용분을 빼지 않으면 본체 판정 결론이 다른가 */
+  nonHousingUsePreAcquisitionDecides?: () => boolean;
   /** I-25 — 거주 구간을 날수로 이어 붙여 센 개월이면 과세 → 비과세·부분과세로 바뀌는가(반대 방향은 고지하지 않는다 — Q-26) */
   residenceConsolidationDecides?: (dayShiftedMonths: number) => boolean;
   /**
@@ -492,10 +503,41 @@ export function collectEraUndetermined(
     out.push({
       id: NON_HOUSING_USE_154_5_READING_ID,
       reason:
-        "주택 외 용도로 사용한 기간을 보유기간에서 빼고 주택으로 사용한 기간을 통산해 판정했습니다(집행기준 89-154-24). " +
+        "주택 외 용도로 사용한 기간을 보유·거주기간에서 빼고 주택으로 사용한 기간을 통산해 판정했습니다(집행기준 89-154-24). " +
         `${TRANSFER.ONE_HOUSE_REQUIREMENT}⑤ 단서(2024년 2월 29일 시행)의 문언대로 다시 주거용으로 사용한 날부터 세면 결론이 달라집니다 — ` +
         "정면 해석을 확인하지 못해 확인이 필요합니다.",
     });
+  }
+
+  /*
+   * 결정 Q-6 (N-10) — 동일세대 상속·증여 통산 기간(취득일 전) 중의 점포 사용분도 통산에서 뺐다. §154⑧3호는 「상속받은 주택」의 동일세대
+   * 보유·거주 기간을 통산한다고만 해 점포 기간의 처리를 적지 않았고 정면 해석도 확인하지 못했다. 빼지 않으면 결론이 달라질 때만 확인 필요.
+   */
+  if (
+    input.nonHousingUsePeriod &&
+    !input.nonHousingToHousingConversion &&
+    input.nonHousingUsePeriod.startDate < input.acquisitionDate &&
+    (relevance?.nonHousingUsePreAcquisitionDecides?.() ?? true)
+  ) {
+    out.push({
+      id: NON_HOUSING_USE_PRE_ACQUISITION_ID,
+      reason:
+        "상속개시일·증여일 전 동일세대 통산 기간 중 주택 외 용도로 사용한 기간도 보유기간에서 뺐습니다(집행기준 89-154-24의 " +
+        "「주택으로 사용한 기간을 통산」). 빼지 않으면 결론이 달라집니다 — 통산 기간에 이 셈을 적용한 정면 해석을 확인하지 못해 확인이 필요합니다.",
+    });
+  }
+
+  out.push(...selfRebuildNotice(input, relevance));
+  // 자가 재건축 × 공사 중 상속개시 — 헐기 전 날짜로 §155②를 적용해 비과세가 선 판정에서만.
+  if (settled && input.houses?.some((h) => h.selfRebuildHouseAcquisitionDate)) {
+    const gap = rebuildInheritedGapNotice({
+      houses: input.houses,
+      sellingHouseId: resolveInheritedSellingHouseId(input),
+      completionDate: input.acquisitionDate,
+      demolitionDate: input.selfRebuiltHouse?.demolitionDate,
+      excludedHouses: resolveInheritedHouseExclusionForJudgment(input).excludedHouses,
+    });
+    if (gap) out.push(gap);
   }
 
   /*
@@ -589,10 +631,6 @@ export function collectEraUndetermined(
         id: RURAL_FARM_FACTS_UNCONFIRMED_ID,
         reason: `${facts.unconfirmed.join(" ")} 확인 필요 — 사실을 확인해 답을 고르면 다시 판정합니다.`,
       });
-    }
-    const n990 = farmland990EraNotice(farm);
-    if (settled && n990 && qualifiesRuralHouseApartFromDeadline(input)) {
-      out.push({ id: RURAL_FARMLAND_990_ERA_ID, reason: n990 });
     }
   }
 

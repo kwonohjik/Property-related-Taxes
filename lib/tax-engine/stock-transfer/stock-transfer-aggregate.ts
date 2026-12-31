@@ -169,6 +169,8 @@ export interface StockTransferAggregateResult {
   penaltyRuleRef?: string;
   /** V-18: 2015.7.1. 전 양도분 가산세 시기 고지 echo(세액 불변) — 가산세가 0이거나 현행 양도일이면 넣지 않는다 */
   penaltyEraNotice?: string;
+  /** 납부지연가산세 끝일을 개정 부칙이 정하지 않은 건의 확인 필요 고지 echo(`late-payment-period.ts`) */
+  latePaymentPeriodNotice?: string;
   /** 🔴 G-46 · G-12: §47조의3①1호 가목·나목 분해 echo — 「부정행위로 인한 과소신고분」 입력 시 */
   fraudSplit?: FraudPortionSplit;
   /** V-21: 전자신고를 선택했으나 공제 대상이 아닐 때(확정·수정신고 · 2021-02-17 전 양도) 고지 echo — 공제가 적용되면 넣지 않는다 */

@@ -104,6 +104,25 @@ export function residenceIntervalMonths(moveInDate: string, moveOutDate: string)
   return completedMonthsInclusive(s, e);
 }
 
+/** 주택 외 용도(점포 등)로 쓴 기간 — `startDate`(바꾼 날)부터 `endDate`(다시 주택이 된 날) 전날까지. */
+export interface NonHousingSpan {
+  startDate: string;
+  endDate: string;
+}
+
+/**
+ * 거주 구간에서 주택 외 용도 기간을 뺀 개월 — 집행기준 89-154-24 「거주기간 및 보유기간 … 주택으로 사용한 기간을 통산」.
+ * 그 기간과 겹치면 앞뒤 두 구간으로 나눠 각각 §154⑥ 초일 산입으로 센다.
+ */
+export function residenceMonthsOutside(moveInDate: string, moveOutDate: string, excluded?: NonHousingSpan): number {
+  if (!moveInDate || !moveOutDate) return 0;
+  if (!excluded || moveOutDate < excluded.startDate || moveInDate >= excluded.endDate) return residenceIntervalMonths(moveInDate, moveOutDate);
+  const dayBefore = new Date(new Date(excluded.startDate).getTime() - 86_400_000).toISOString().slice(0, 10);
+  const before = moveInDate <= dayBefore ? residenceIntervalMonths(moveInDate, dayBefore) : 0;
+  const after = excluded.endDate <= moveOutDate ? residenceIntervalMonths(excluded.endDate, moveOutDate) : 0;
+  return before + after;
+}
+
 /**
  * 거주 구간 합산 개월수 — interval 모드 진입 함수.
  *
@@ -161,7 +180,7 @@ export const PRE_DEEMED_RESIDENCE_DATE = "1985-01-01";
  * 두 모양을 알아본다:
  *   ① 계산기 — 취득일 칸은 화면이 1985-01-01로 바꾸고 실제 취득일은 `preDeemedOriginalAcquisitionDate`에 남는다
  *      (`CompanionAcqDateSection` 클램프).
- *   ② 판정 메뉴·클램프 전 저장값·상속·증여 — 취득일 칸이 실제 날짜(< 1985-01-01) 그대로인 매매(원인 미지정 포함)·상속·증여 주택.
+ *   ② 판정 메뉴·클램프 전 저장값·상속·증여 — 취득일 칸이 실제 날짜(< 1985-01-01) 그대로인 매매(원인 미지정 포함)·상속·증여·신축 주택.
  *      판정 메뉴 취득일 칸에는 클램프가 없다(계획서 `pre-deemed-judgment-menu.plan.md` 안 A). 상속개시일·증여일은 계산기에서도
  *      사실값으로 남는다(영 §162①5호 — 3자 max 등 다른 축이 원값을 읽는다). 칸 값은 바꾸지 않고 거주 개월만 여기서 자른다
  *      (계획서 `pre-deemed-inherit-gift-residence.plan.md` Q-1 A — 부칙 제8조는 취득 원인을 가리지 않는다).
@@ -181,7 +200,7 @@ export function preDeemedResidenceStart(a: {
   if (d === PRE_DEEMED_RESIDENCE_DATE)
     return !!a.preDeemedOriginalAcquisitionDate && a.preDeemedOriginalAcquisitionDate < PRE_DEEMED_RESIDENCE_DATE ? PRE_DEEMED_RESIDENCE_DATE : undefined;
   const c = a.acquisitionCause;
-  return d < PRE_DEEMED_RESIDENCE_DATE && (!c || c === "purchase" || c === "inheritance" || c === "gift") ? PRE_DEEMED_RESIDENCE_DATE : undefined;
+  return d < PRE_DEEMED_RESIDENCE_DATE && (!c || c === "purchase" || c === "inheritance" || c === "gift" || c === "newConstruction") ? PRE_DEEMED_RESIDENCE_DATE : undefined;
 }
 
 /**
@@ -250,6 +269,8 @@ export function clampResidenceToHousingPeriod(
   transferDate: string,
   formFallbackMonths: string,
   residentialUseStartDate: string | undefined,
+  /** 보유 중 주택 외 용도 사용 기간(판정 메뉴 전용) — 그 기간의 거주는 세지 않는다. */
+  nonHousingSpan?: NonHousingSpan,
 ): { months: number; trimmed: number } {
   const raw = deriveResidencePeriodMonths(primary, transferDate, formFallbackMonths);
   // 의제취득일 전 취득 주택 — 1985.1.1. 전 거주도 같은 방식으로 자른다(`preDeemedResidenceStart`). 둘 다면 늦은 날.
@@ -258,7 +279,7 @@ export function clampResidenceToHousingPeriod(
 
   // 자를 기준일이 없거나 direct 모드면 클램프 대상이 아니다.
   if (
-    !clampStart ||
+    (!clampStart && !nonHousingSpan) ||
     primary.residenceInputMode !== "interval" ||
     primary.residencePeriods.length === 0
   ) {
@@ -268,8 +289,8 @@ export function clampResidenceToHousingPeriod(
   const clamped = primary.residencePeriods.reduce((sum, p) => {
     if (!p.moveInDate || !p.moveOutDate) return sum;
     // 구간 전체가 기준일 이전이면 0이 된다(역전 구간은 0).
-    const start = p.moveInDate < clampStart ? clampStart : p.moveInDate;
-    return sum + residenceIntervalMonths(start, p.moveOutDate);
+    const start = clampStart && p.moveInDate < clampStart ? clampStart : p.moveInDate;
+    return sum + residenceMonthsOutside(start, p.moveOutDate, nonHousingSpan);
   }, 0);
 
   return { months: clamped, trimmed: Math.max(0, raw - clamped) };

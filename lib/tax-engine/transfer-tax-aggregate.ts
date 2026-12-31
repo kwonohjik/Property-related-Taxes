@@ -20,6 +20,9 @@ import {
 } from "./transfer-tax-aggregate-carryover-scope";
 import { classifyRateGroup } from "./transfer-tax-aggregate-helpers";
 import { computeAggregateOnce } from "./transfer-tax-aggregate-once";
+import { withPaidTaxKept } from "./transfer-tax-unpaid-tax";
+import { withLocalCrisisNotice } from "./transfer-tax-local-crisis-notice";
+import { transferPenaltyNotices } from "./transfer-tax-penalty-format";
 import { REDUCTION_CHOICE_PARTIAL_NOTICE, withFilingReductionChoice } from "./transfer-reduction-choice";
 import { applyDebtUnits, attachPurchasedPartSplit, deriveCarryoverDebtUnits, stripDebtKey } from "./transfer-tax-aggregate-debt-units";
 
@@ -121,17 +124,31 @@ export function calculateTransferTaxAggregateWithUnits(
   rates: TaxRatesMap,
   ratesByTransferDate: RatesByTransferDate | undefined,
   externalUnits: readonly ExternalCarryoverUnit[],
+  /**
+   * false면 병기를 싣지 않는다 — 자산별 가산세가 있는 다건 route용. 그 가산세의 기준(예정신고 세액)은 route가 구해 여기서는 완화로 바꿀 수 없다.
+   * 여기서 비교하면 연간 세액이 같을 때 고지가 지워져, route가 가산세까지 바꾼 신고 전체와 비교할 수 없다.
+   */
+  compareSurchargeRelief = true,
 ): AggregateWithUnits {
-  const out = aggregateWithUnits(input, rates, ratesByTransferDate, externalUnits);
-  if (!hasUnansweredSurchargeRelief(out.result)) return out;
+  const computed = aggregateWithUnits(input, rates, ratesByTransferDate, externalUnits);
+  // SR1225-58 — 위기 취득 주택의 지방소득세 병기(Q-35) — 자산 단위 호출은 건너뛰고 신고 전체로 한 번 다시 계산한다.
+  const crisis = <T extends TransferTaxItemInput>(p: T): T => ({ ...p, assumeLocalCrisisSurcharge: true });
+  const recompute = () =>
+    aggregateWithUnits({ ...input, properties: input.properties.map(crisis) }, rates, ratesByTransferDate, externalUnits.map((u) => ({ ...u, cardsA: u.cardsA.map(crisis) }))).result;
+  const out = { ...computed, result: withLocalCrisisNotice(computed.result, [input.properties, externalUnits], recompute, (x) => x.localIncomeTax, false) };
+  if (!compareSurchargeRelief || !hasUnansweredSurchargeRelief(out.result)) return out;
   // 완화 대상인지 모르는 중과 주택(§104⑧) — 모두 완화 대상으로 보고 신고 전체를 한 번 더 계산해 병기한다.
   const alt = aggregateWithUnits(
-    { ...input, properties: input.properties.map(assumeSurchargeRelief) },
+    withPaidTaxKept({ ...input, properties: input.properties.map(assumeSurchargeRelief) }, out.result.determinedTax),
     rates,
     ratesByTransferDate,
     externalUnits.map((u) => ({ ...u, cardsA: u.cardsA.map(assumeSurchargeRelief) })),
   ).result;
-  return { ...out, result: withSurchargeReliefReference(out.result, alt) };
+  // 다른 주택이 완화 「예」라 이미 국세와 지방이 갈린 신고는 본 결과가 직접 입력한 미납세액의 지방분을 10%로 보고, 병기는 낸 세액이 없으면 전액으로 본다.
+  // 신고 단위 가산세는 아래 세액으로만 정해지므로, 셋이 같으면 총액 차이는 그 가정 차이뿐이다 — 완화가 바꾸는 것이 없어 고지를 뺀다.
+  const { determinedTax, localIncomeTax, ruralSurtax } = out.result;
+  const sameTax = alt.determinedTax === determinedTax && alt.localIncomeTax === localIncomeTax && alt.ruralSurtax === ruralSurtax;
+  return { ...out, result: withSurchargeReliefReference(out.result, input.delayedPaymentDetails && sameTax ? out.result : alt, [...input.properties, ...externalUnits.flatMap((u) => u.cardsA)]) };
 }
 
 export interface AggregateWithUnits {
@@ -178,7 +195,14 @@ function aggregateWithUnits(
       (r) => r.determinedTax + r.localIncomeTax + r.ruralSurtax,
       (r) => r.properties.map((p) => p.reductionType),
     );
-    const computed = partial ? { ...result, warnings: [...result.warnings, REDUCTION_CHOICE_PARTIAL_NOTICE] } : result;
+    // 신고서 단위 가산세·수정신고의 확인 필요 고지(자산별 가산세 고지는 단건 결과 경고로 이미 모였다)
+    const penaltyNotices = transferPenaltyNotices({
+      penaltyDetail: result.filingUnitPenaltyDetail,
+      ruralSurtaxDelayedPenalty: result.filingUnitRuralSurtaxDelayedPenalty,
+      amendmentDetail: result.amendmentDetail,
+    }).filter((n) => !result.warnings.includes(n));
+    const added = [...penaltyNotices, ...(partial ? [REDUCTION_CHOICE_PARTIAL_NOTICE] : [])];
+    const computed = added.length > 0 ? { ...result, warnings: [...result.warnings, ...added] } : result;
     chosenOf.set(computed, chosen);
     memo.set(key, computed);
     return computed;

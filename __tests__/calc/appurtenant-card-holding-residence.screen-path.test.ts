@@ -65,16 +65,23 @@ describe("④ → ⑫ → ⑭ → 엔진 — 주 자산 구간 입력", () => {
   });
 
   it("카드 취득 전에만 거주(2014-02-01~2019-01-31 = 60개월): 겹침 0 · 합계 60 그대로 · 카드는 표2 대상 그대로(거주 5년) 보유분만 — 직접 입력 60개월과 장특이 다르다", async () => {
-    const rI = await runCalc(form(house(interval(["2014-02-01", "2019-01-31"])), card()));
+    // 비조정 소재지 — 조정대상지역이면 겹침 0인 카드는 거주요건 미달로 과세돼 공제율만 견줄 수 없다(아래 시험).
+    const loc = { addressJibun: "강원특별자치도 춘천시 봉의동 1-1", regionCode: "5111010100" } as Partial<AssetForm>;
+    const rI = await runCalc(form(house({ ...interval(["2014-02-01", "2019-01-31"]), ...loc } as Partial<AssetForm>), card(loc)));
     expect(cardBody(rI).landHoldingResidenceMonths).toBe(0);
     expect(rI.body.residencePeriodMonths).toBe(60);
-    const rD = await runCalc(form(house(direct("60")), card()));
+    const rD = await runCalc(form(house({ ...direct("60"), ...loc } as Partial<AssetForm>), card(loc)));
     expect(cardBody(rD)).not.toHaveProperty("landHoldingResidenceMonths");
     const lI = props(rI).find((p) => p.propertyId !== "primary")!;
     const lD = props(rD).find((p) => p.propertyId !== "primary")!;
     expect(lI.longTermHoldingDeduction).toBeLessThan(lD.longTermHoldingDeduction); // 겹침 0 < 직접 60 → min(60,44)
     expect(capNote(rD)).toHaveLength(1);
     expect(capNote(rI)).toHaveLength(0);
+  });
+
+  it("같은 시료가 조정대상지역이면 카드는 거주요건 미달로 과세 — 차익 2억 전부에 보유분 12%(later-land-residence-requirement.plan.md §2)", async () => {
+    const r = await runCalc(form(house(interval(["2014-02-01", "2019-01-31"])), card()));
+    expect(props(r).find((p) => p.propertyId !== "primary")!.longTermHoldingDeduction).toBe(24_000_000);
   });
 
   it("직접 입력: 키 없음 · 고지 1건", async () => {

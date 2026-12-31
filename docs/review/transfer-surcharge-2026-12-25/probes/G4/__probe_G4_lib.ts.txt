@@ -1,0 +1,63 @@
+/** G4 probe 공용(C5 하네스 복사) — 계산기 폼 → ⑧ → ④ → ⑫ → route → 엔진 / 판정 메뉴 폼 → ⑧ → ④ → route */
+import { NextRequest } from "next/server";
+import { appendFileSync } from "node:fs";
+import { POST } from "@/app/api/calc/transfer/route";
+import { POST as MENU } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+import { buildTransferTaxRequestBody } from "@/lib/calc/transfer-tax-api";
+import { collectStepIssues } from "@/lib/calc/transfer-tax-validate";
+import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
+import { createDefaultTransferFormData } from "@/lib/stores/calc-wizard-store";
+import { createInitialOneHouseJudgmentForm } from "@/lib/stores/one-house-judgment-form.types";
+import { createHouseEntry } from "@/lib/stores/house-entry-factory";
+export type J = any; // eslint-disable-line @typescript-eslint/no-explicit-any
+export const G = "1168010600";
+export const OUT = process.env.G4_OUT ?? "<scratchpad>/g4/out.txt";
+export const log = (s: string) => appendFileSync(OUT, s + "\n");
+/** 일반 행 */
+export const gen = (id: string, over: J = {}): J => ({ ...createHouseEntry(id), acquisitionOrigin: "general", acquisitionDate: "2003-03-01", officialPrice: "900000000", region: "capital", regionCode: G, ...over });
+/** 마목(E) 장기일반 · 비아파트 · 2016~ */
+export const E: J = { isLongTermRental: true, isRegisteredRental: true, rentalType: "E", rentalStartOfficialPrice: "500000000", rentIncreaseUnder5Pct: true };
+export const ltr = (type: string, start: string, over: J = {}): J => ({ ...E, rentalType: type, businessRegistrationDate: start, rentalRegistrationDate: start, rentalRegisteredDate: start, rentalStartDate: start, ...over });
+export const rental = (id: string, type: string, start: string, over: J = {}): J => gen(id, { ...ltr(type, start), ...over });
+export const form = (td: string, houses: J[], top: J = {}, asset: J = {}): J => ({
+  ...createDefaultTransferFormData(), transferDate: td, contractTotalPrice: "1500000000", isOneHousehold: true, householdHousingCount: String(houses.length + 1),
+  isRegulatedArea: true, isRegulatedAreaTouched: true, wasRegulatedAtAcquisition: true, wasRegulatedAtAcquisitionTouched: true,
+  houses, householdNoPresaleRightsConfirmed: true, householdNoOtherHousesConfirmed: houses.length === 0, bundledSaleMode: "actual",
+  assets: [{ ...makeDefaultAsset(1), assetKind: "housing", acquisitionCause: "purchase", acquisitionDate: "2005-01-01", fixedAcquisitionPrice: "400000000", actualSalePrice: "1500000000",
+    addressJibun: "서울특별시 강남구 역삼동 1", regionCode: G, residenceInputMode: "direct", residencePeriodMonthsAsset: "0", standardPriceAtTransfer: "900000000", surchargeReliefHouse: "", ...asset }],
+  ...top,
+});
+const FILTER = /기준시가를 입력|완화|신고/;
+export async function run(f: J, mutBody?: (b: J) => void) {
+  const iss = [0, 1, 2, 3, 4].flatMap((s) => { try { return collectStepIssues(s, f).map((i: J) => `${s}:${i.field ?? "-"}:${String(i.message).slice(0, 140)}`); } catch (e) { return [`throw ${String(e).slice(0, 80)}`]; } });
+  let body: J; try { body = buildTransferTaxRequestBody(f); } catch (e) { return { iss, err: `④ throw ${String(e).slice(0, 160)}`, r: {}, body: {}, status: 0, j: {} } as J; }
+  mutBody?.(body);
+  const res = await POST(new NextRequest("http://localhost/api/calc/transfer", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
+  const j: J = await res.json();
+  return { iss, body, status: res.status, j, r: j.data?.result ?? j.data?.aggregated ?? {}, err: res.status !== 200 ? JSON.stringify(j.error).slice(0, 300) : undefined } as J;
+}
+export const det = (r: J): J => r.multiHouseSurchargeDetail ?? r.multiHouseSurchargeEvaluation ?? {};
+export const brief = (o: J, w = 160) => { const r = o.r; const d = det(r);
+  return [`st${o.status}`, `중과${r.surchargeType ?? "-"}`, `가산${r.surchargeRate ?? 0}`, `장특${r.longTermHoldingDeduction}`, `결정${r.determinedTax}`, `비과세${r.isExempt}`,
+    `수${d.effectiveHouseCount} 배제[${(d.exclusionReasons ?? []).map((e: J) => `${e.type}:${String(e.detail ?? "").slice(0, w)}`).join(" / ")}]`,
+    `경고${JSON.stringify([...new Set([...(r.warnings ?? []), ...(d.warnings ?? [])])].map((x: J) => String(x).slice(0, w)))}`, `⑧[${o.iss.filter((x: string) => !FILTER.test(x) || true).join(" | ")}]`, o.err ?? ""].join(" · "); };
+/** 판정 메뉴 */
+export const menuForm = (td: string, houses: J[], top: J = {}, asset: J = {}): J => { const b = createInitialOneHouseJudgmentForm(); return {
+  ...b, transferDate: td, contractTotalPrice: "1500000000", isOneHousehold: true, houses, householdNoPresaleRightsConfirmed: true, ...top,
+  assets: [{ ...b.assets[0], assetKind: "housing", acquisitionCause: "purchase", acquisitionDate: "2005-01-01", regionCode: G, addressJibun: "서울특별시 강남구 역삼동 1", residenceInputMode: "direct", residencePeriodMonthsAsset: "0", standardPriceAtTransfer: "900000000", ...asset }] }; };
+export async function menu(f: J) {
+  const iss = validateAllSurchargeSteps(f).filter((e) => e.severity === "error").map((e) => `${e.field}:${e.message.slice(0, 120)}`);
+  const body = buildMultiHouseSurchargeApiBody(f);
+  const res = await MENU(new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
+  const j: J = await res.json();
+  return { iss, body, status: res.status, d: j.data, err: res.status !== 200 ? JSON.stringify(j.error).slice(0, 300) : undefined } as J;
+}
+export const menuBrief = (o: J, w = 160) => { const h = o.d?.headline?.result ?? {}; return [`메뉴 st${o.status}`, `중과${h.surchargeType}`, `수${h.effectiveHouseCount}`, `배제[${(h.exclusionReasons ?? []).map((e: J) => `${e.type}:${String(e.detail ?? "").slice(0, w)}`)}]`,
+  `경고${JSON.stringify((h.warnings ?? []).map((x: J) => String(x).slice(0, w)))}`, `알림${JSON.stringify((o.d?.notices ?? []).map((x: J) => String(x).slice(0, w)))}`,
+  `행[${(o.d?.rows?.houses ?? []).map((x: J) => `${x.houseId}:${x.stage}:${x.result?.surchargeType}:${(x.result?.exclusionReasons ?? []).map((e: J) => e.type)}`).join(" ; ")}]`, `⑧[${o.iss.join(" | ")}]`, o.err ?? ""].join(" · "); };
+/** 짧은 결과 줄 */
+export const sb = (o: J, w = 90) => { const r = o.r; const d = det(r); if (o.err) return `ERR ${o.err}`;
+  return `${r.surchargeType ?? d.surchargeType ?? "-"}/+${r.surchargeRate ?? 0}/세율${r.appliedRate}/산출${r.calculatedTax}/장특${r.longTermHoldingDeduction}/비과세${r.isExempt} 수${d.effectiveHouseCount} 배제[${(d.exclusionReasons ?? []).map((e: J) => `${e.type}:${String(e.detail ?? "").slice(0, w)}`).join(" / ")}] 경고${JSON.stringify([...new Set([...(r.warnings ?? []), ...(d.warnings ?? [])])].map((x: J) => String(x).slice(0, w)))} ⑧[${o.iss.map((x: string) => x.slice(0, 90)).join(" | ")}]`; };
+export const mb = (o: J, w = 90) => { const h = o.d?.headline?.result ?? {}; if (o.err) return `메뉴ERR ${o.err}`; return `메뉴 ${h.surchargeType}/app${h.surchargeApplicable} 수${h.effectiveHouseCount} 배제[${(h.exclusionReasons ?? []).map((e: J) => `${e.type}:${String(e.detail ?? "").slice(0, w)}`)}] ⑧[${o.iss.map((x: string) => x.slice(0, 80)).join(" | ")}]`; };

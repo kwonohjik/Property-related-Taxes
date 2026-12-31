@@ -12,6 +12,7 @@ import { COMPREHENSIVE_LAND_CONST, PROPERTY_CONST } from "./legal-codes";
 import type {
   AggregateLandTaxInput,
   AggregateLandTaxResult,
+  AggregateLandTopBracket,
   TaxCapResult,
   PropertyTaxCredit,
 } from "./types/comprehensive.types";
@@ -40,11 +41,22 @@ export function calcAggregateLandTaxBase(
 // 세율 적용
 // ============================================================
 
+/** 2027 귀속까지의 최고구간 — 연도를 모르는 직접 호출의 기본값 */
+const DEFAULT_TOP_BRACKET: AggregateLandTopBracket = {
+  rate: COMPREHENSIVE_LAND_CONST.AGGREGATE_RATE_3,
+  deduction: COMPREHENSIVE_LAND_CONST.AGGREGATE_DEDUCTION_3,
+};
+
 /**
- * 종합합산 토지 누진세율 3단계 (종합부동산세법 §13①)
- * 15억 이하 1% / 15억~45억 2% / 45억 초과 3%
+ * 종합합산 토지 누진세율 3단계 (종합부동산세법 §14①)
+ * 15억 이하 1% / 15억~45억 2% / 45억 초과 3%(2028 귀속부터 4%)
+ *
+ * @param topBracket 45억 초과 구간 — `getComprehensiveParams(귀속연도).landAggregateTopBracket`
  */
-export function calcAggregateLandTaxAmount(taxBase: number): {
+export function calcAggregateLandTaxAmount(
+  taxBase: number,
+  topBracket: AggregateLandTopBracket = DEFAULT_TOP_BRACKET,
+): {
   calculatedTax: number;
   appliedRate: number;
   progressiveDeduction: number;
@@ -67,13 +79,10 @@ export function calcAggregateLandTaxAmount(taxBase: number): {
     };
   }
 
-  const calculatedTax =
-    applyRate(taxBase, COMPREHENSIVE_LAND_CONST.AGGREGATE_RATE_3) -
-    COMPREHENSIVE_LAND_CONST.AGGREGATE_DEDUCTION_3;
   return {
-    calculatedTax,
-    appliedRate: COMPREHENSIVE_LAND_CONST.AGGREGATE_RATE_3,
-    progressiveDeduction: COMPREHENSIVE_LAND_CONST.AGGREGATE_DEDUCTION_3,
+    calculatedTax: applyRate(taxBase, topBracket.rate) - topBracket.deduction,
+    appliedRate: topBracket.rate,
+    progressiveDeduction: topBracket.deduction,
   };
 }
 
@@ -208,10 +217,12 @@ function calcLandPropertyTaxCreditProration(
  *
  * @param fairMarketRatio - 종부세 토지 공정시장가액비율 (시행령 §2의4② — 2021=0.95, 2022~=1.00).
  *                          기본값 1.00 → 기존 직접 호출 하위호환.
+ * @param topBracket - 45억 초과 구간(귀속연도별). 기본값 3%.
  */
 export function calculateAggregateLandTax(
   input: AggregateLandTaxInput,
   fairMarketRatio: number = COMPREHENSIVE_LAND_CONST.AGGREGATE_FAIR_MARKET_RATIO,
+  topBracket: AggregateLandTopBracket = DEFAULT_TOP_BRACKET,
 ): AggregateLandTaxResult {
   const {
     totalOfficialValue,
@@ -257,7 +268,7 @@ export function calculateAggregateLandTax(
   );
 
   const { calculatedTax, appliedRate, progressiveDeduction } =
-    calcAggregateLandTaxAmount(taxBase);
+    calcAggregateLandTaxAmount(taxBase, topBracket);
 
   // ── 재산세 비율 안분 공제 (종합부동산세법 시행령 §4의3) ──
   //

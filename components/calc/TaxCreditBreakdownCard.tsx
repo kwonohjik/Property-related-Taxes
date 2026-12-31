@@ -15,19 +15,40 @@ import { INH } from "@/lib/tax-engine/legal-codes";
 import { GIFT } from "@/lib/tax-engine/legal-codes";
 import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
 import { useState } from "react";
+import { FilingCreditReportedFormula } from "./FilingCreditReportedFormula";
+import { buildSection30Formula } from "./Section30Formula";
 import { FILING_CREDIT_NOT_ON_TIME_LABEL } from "@/lib/tax-engine/credits/filing-credit";
 import { FILING_CREDIT_NO_BASE_LABEL } from "@/lib/tax-engine/credits/filing-credit";
+import { foreignCreditClampReason } from "@/lib/tax-engine/credits/foreign-tax-credit";
 import type {
   TaxCreditResult,
   PriorGiftCreditDetail,
-  CalculationStep,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import { Frac } from "@/components/calc/results/shared/FormulaParts";
+import type { RoundNetTaxRow } from "@/lib/tax-engine/types/inheritance-gift-form-detail.types";
 
 // ============================================================
 // 금액 인라인 표시 — 라벨(한국어) + 값
 // ============================================================
+
+/** 회차 순세액 한 항 — 같은 날 사망 증여자분이 있으면 (산출세액 − 납부세액공제) × 생존분/합산 */
+function RoundNetTerm({ round }: { round: RoundNetTaxRow }) {
+  const { computedTax, priorTaxCredit, share } = round;
+  if (!share) {
+    return (
+      <>
+        <Amt val={computedTax} /> − <Amt val={priorTaxCredit} />
+      </>
+    );
+  }
+  return (
+    <span data-testid="gift-credit-round-living-share" className="flex flex-wrap items-baseline gap-x-1">
+      (<Amt val={computedTax} /> − <Amt val={priorTaxCredit} />) ×{" "}
+      <Frac top={<>생존분 <Amt val={share.living} /></>} bottom={<>합산 <Amt val={share.total} /></>} /> = <Amt val={share.netTax} />
+    </span>
+  );
+}
 
 function Amt({ val }: { val: number }) {
   return <span className="font-mono tabular-nums">{val.toLocaleString("ko-KR")}</span>;
@@ -53,9 +74,12 @@ function buildSection28Formula(
     deceasedExclusion,
     deceasedMarginalNumerator,
     deceasedMarginalDenominator,
+    deceasedMarginalBaseTax,
+    deceasedSeparate,
     valueRatio,
     timeBarredLatestRoundDate,
     roundNetTaxes,
+    roundNetTaxesBelowThreshold,
   } = detail;
 
   return (
@@ -75,36 +99,69 @@ function buildSection28Formula(
       )}
       {roundNetTaxes && (
         <div className="text-muted-foreground" data-testid="gift-credit-round-net-taxes">
-          <div>종전 증여재산 산출세액 = 합산 회차마다 (그 회차 산출세액 − 그 회차 납부세액공제)의 합계</div>
+          <div>종전 증여재산 산출세액 = {roundNetTaxesBelowThreshold ? "회차마다" : "합산 회차마다"} (그 회차 산출세액 − 그 회차 납부세액공제)의 합계</div>
           {roundNetTaxes.map((r) => (
             <div key={r.giftDate} className="flex flex-wrap items-baseline gap-x-1">
-              {r.giftDate}: <Amt val={r.computedTax} /> − <Amt val={r.priorTaxCredit} />
+              {r.giftDate}: <RoundNetTerm round={r} />
             </div>
           ))}
           <div className="flex flex-wrap items-baseline gap-x-1">
             = <Amt val={priorComputedTax} />
           </div>
-          <div>
-            ※ 이번 합산기간이 지난 앞 회차가 가장 최근 회차의 합산기간 밖 더 이른 증여까지 합산해, 가장 최근 회차 산출세액에서
-            그 앞 회차 산출세액을 빼지 않고 회차별로 계산합니다(재산세과-602).
-          </div>
+          {roundNetTaxesBelowThreshold ? (
+            <div>
+              ※ {roundNetTaxes[roundNetTaxes.length - 1].giftDate} 회차는 그때 앞선 증여 합계가 1천만원 미만이라 앞 회차를 합산하지 않았습니다(§47②). 그 산출세액에 앞 회차
+              세액이 들어 있지 않아 회차별로 더합니다(§58① · 재산세과-602 계산 방식).
+            </div>
+          ) : (
+            <div>
+              ※ 이번 합산기간이 지난 앞 회차가 가장 최근 회차의 합산기간 밖 더 이른 증여까지 합산해, 가장 최근 회차 산출세액에서
+              그 앞 회차 산출세액을 빼지 않고 회차별로 계산합니다(재산세과-602).
+            </div>
+          )}
         </div>
       )}
       {deceasedExclusion &&
         deceasedMarginalNumerator != null &&
         deceasedMarginalDenominator != null && (
           <div className="mt-1 rounded-md bg-rose-50/60 dark:bg-rose-950/20 p-2 text-caption text-rose-700 dark:text-rose-300">
-            <div>
-              종전 증여재산 산출세액 = 부·모 합산 산출세액 ×{" "}
-              <Frac top="생존 증여자분" bottom="부·모 합산 증여재산가액" />
-            </div>
-            <div className="flex flex-wrap items-baseline gap-x-1">
-              = <Amt val={priorComputedTax} /> &nbsp;
-              <Frac
-                top={<>생존분 <Amt val={deceasedMarginalNumerator} /></>}
-                bottom={<>합산 <Amt val={deceasedMarginalDenominator} /></>}
-              />
-            </div>
+            {/* 가장 최근 회차가 만료면 그 앞 회차 ⑦을 쓴다 — 안분하지 않았으므로 비율 산식을 내지 않는다 */}
+            {timeBarredLatestRoundDate === undefined && (
+              <>
+                <div>
+                  종전 증여재산 산출세액 = 부·모 합산 산출세액 ×{" "}
+                  <Frac top="생존 증여자분" bottom="부·모 합산 증여재산가액" />
+                  {deceasedSeparate && " + 합산하지 않은 앞 회차의 (산출세액 − 납부세액공제)"}
+                </div>
+                {deceasedMarginalBaseTax != null && (
+                  <div className="flex flex-wrap items-baseline gap-x-1">
+                    = <Amt val={deceasedMarginalBaseTax} /> ×{" "}
+                    <Frac
+                      top={<>생존분 <Amt val={deceasedMarginalNumerator} /></>}
+                      bottom={<>합산 <Amt val={deceasedMarginalDenominator} /></>}
+                    />{" "}
+                    = <Amt val={deceasedSeparate?.proratedTax ?? priorComputedTax} />
+                  </div>
+                )}
+                {deceasedSeparate && (
+                  <div data-testid="gift-credit-deceased-separate">
+                    {deceasedSeparate.rounds.map((r) => (
+                      <div key={r.giftDate} className="flex flex-wrap items-baseline gap-x-1">
+                        + {r.giftDate}: <RoundNetTerm round={r} />
+                      </div>
+                    ))}
+                    <div className="flex flex-wrap items-baseline gap-x-1">
+                      = <Amt val={priorComputedTax} />
+                    </div>
+                    <div className="mt-0.5 text-micro">
+                      ※ 가장 최근 회차는 그때 앞선 증여 합계가 1천만원 미만이라 앞 회차를 합산하지 않았습니다(§47②). 그 산출세액에 앞 회차 세액이
+                      들어 있지 않아 따로 더합니다(§58① · 재산세과-602 계산 방식). 증여자 사망과 겹치는 사안을 직접 다룬 해석은 찾지 못했습니다 —
+                      확인 필요.
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
             <div className="mt-0.5 text-micro text-rose-700 dark:text-rose-400">
               ※ 증여자가 금번 증여 전 사망 — 생전 증여재산은 §47② 합산 제외 (재산-58·서일46014-11750)
             </div>
@@ -157,6 +214,8 @@ function buildSection29Formula(
   detail: NonNullable<TaxCreditResult["foreignCreditDetail"]>,
   /** 한도식 산출세액이 할증 포함 합계보다 작음 = §26(세대생략 할증 제외) 기준. 옛 이력(할증 포함)·할증 없음은 false */
   excludesSurcharge: boolean,
+  /** 남은 산출세액까지만 공제한 사유 (foreignCreditClampReason) */
+  clampReason: string,
 ): React.ReactNode {
   const {
     computedTax,
@@ -166,13 +225,14 @@ function buildSection29Formula(
     creditLimit,
     creditAmount,
   } = detail;
+  const beforeClamp = Math.min(creditLimit, foreignTaxPaid);
 
   return (
     <>
       <div>외국납부세액공제 = 한도와 외국에서 납부한 상속세액 중 작은 금액</div>
       <div className="flex flex-wrap items-baseline gap-x-1">
         = <Amt val={creditLimit} /> · <Amt val={foreignTaxPaid} /> 중 작은 금액 ={" "}
-        <span className="font-semibold"><Amt val={creditAmount} /></span>
+        <span className="font-semibold"><Amt val={beforeClamp} /></span>
       </div>
       {overallTaxBase > 0 ? (
         <>
@@ -191,9 +251,9 @@ function buildSection29Formula(
           상속세 과세표준이 0이므로 한도 0
         </div>
       )}
-      {creditAmount < Math.min(creditLimit, foreignTaxPaid) && (
-        <div className="text-micro text-amber-700 dark:text-amber-400 mt-1">
-          ※ 선행 공제(증여세액공제 §28) 차감 후 잔액 한도로 축소됨
+      {creditAmount < beforeClamp && (
+        <div className="text-micro text-amber-700 dark:text-amber-400 mt-1" data-testid="foreign-credit-clamp-reason">
+          ※ {clampReason} → <Amt val={creditAmount} />
         </div>
       )}
       <div className="text-micro text-gray-600 dark:text-gray-400 mt-1">
@@ -201,137 +261,6 @@ function buildSection29Formula(
           ? "※ 상증령 §21① — 산출세액은 상증법 §26 산출세액(세대생략 가산액 제외)·세액공제 차감 전 금액 기준"
           : "※ 상증령 §21① — 산출세액은 세액공제 차감 전 금액 기준"}
       </div>
-    </>
-  );
-}
-
-// ============================================================
-// §30 단기재상속 산식 빌더 (breakdown에서 §30 항목 추출)
-//
-// ShortTermReinheritResult.breakdown이 TaxCreditResult.breakdown에 포함됨.
-// lawRef="상증법 §30" 항목 추출 → 안분 여부를 label 텍스트로 감지.
-// prorationApplied=true 케이스: "재상속분 안분 (...)" 라벨 포함 시 안분 산식 표시.
-// ============================================================
-
-function buildSection30Formula(
-  detail: TaxCreditResult["shortTermReinheritDetail"],
-  breakdown: CalculationStep[],
-  credit: TaxCreditResult,
-): React.ReactNode | undefined {
-  // 구조화 echo 우선 — 재산별 표 (집행 30-22-1②)
-  if (detail && detail.perAsset.length > 0) {
-    const {
-      band,
-      creditRate,
-      priorComputedTax,
-      priorEstateValue,
-      perAsset,
-      pre2020Deduction,
-      creditAmount,
-      limit,
-    } = detail;
-    const priorSum = perAsset.reduce((s, p) => s + p.priorValue, 0);
-    return (
-      <>
-        <div>
-          단기재상속공제 = 전의 산출세액 × <Frac top="재상속분 재산가액" bottom="전의 상속재산가액" /> × 공제율
-        </div>
-        <div className="text-gray-600 dark:text-gray-400 mt-1">
-          경과 구간 {band}년 이내 → 공제율 {(creditRate * 100).toFixed(0)}% · 전의 산출세액{" "}
-          <Amt val={priorComputedTax} />, 전의 상속재산가액 <Amt val={priorEstateValue} />
-        </div>
-        {pre2020Deduction && (
-          <div className="text-gray-600 dark:text-gray-400 mt-1">
-            재상속분 재산가액 = 재상속분 재산 합계 <Amt val={pre2020Deduction.grossValue} /> − 전의 상속세 상당액{" "}
-            <Amt val={pre2020Deduction.priorTaxEquivalent} /> = <Amt val={pre2020Deduction.netValue} />{" "}
-            (구 §30③ · 2019.12.31. 이전 상속개시분)
-            <div className="text-micro">
-              ※ 전의 상속세 상당액 = 1차 상속 때 실제 부담한 상속세(신고세액공제 등 차감 후) 중 재상속 재산 몫(조심2015중3571). 합계에서 한 번 빼며, 재산별로 나눠 빼도 공제액은 몇 원의 절사 차이만 납니다.
-            </div>
-          </div>
-        )}
-        <table className="mt-1 w-full text-caption">
-          <thead>
-            <tr className="text-gray-600 dark:text-gray-400">
-              <th className="text-left font-normal">재산</th>
-              <th className="text-right font-normal">재상속분(1차가)</th>
-              <th className="text-right font-normal">기준액</th>
-              <th className="text-right font-normal">공제세액</th>
-            </tr>
-          </thead>
-          <tbody>
-            {perAsset.map((p, i) => (
-              <tr key={i}>
-                <td className="text-left">{p.name}</td>
-                <td className="text-right font-mono tabular-nums">{p.priorValue.toLocaleString("ko-KR")}</td>
-                <td className="text-right font-mono tabular-nums">{p.base.toLocaleString("ko-KR")}</td>
-                <td className="text-right font-mono tabular-nums">{p.credit.toLocaleString("ko-KR")}</td>
-              </tr>
-            ))}
-            <tr className="border-t border-gray-200 dark:border-gray-700 font-semibold">
-              <td className="text-left">합계</td>
-              <td className="text-right font-mono tabular-nums">{priorSum.toLocaleString("ko-KR")}</td>
-              <td></td>
-              <td className="text-right font-mono tabular-nums">{creditAmount.toLocaleString("ko-KR")}</td>
-            </tr>
-          </tbody>
-        </table>
-        {detail.computedTax !== undefined ? (
-          // 상한 = §26 산출세액(할증 제외) − 증여세액공제(§28·조특 특례) − 외국납부세액공제(§29), 0 하한 — 0원이어도 사유를 보인다
-          <div className="text-micro text-gray-600 dark:text-gray-400 mt-1">
-            {/* 2019.12.31. 이전 상속개시분의 구 §30③은 차감 규정이라 한도 조문 번호를 붙이지 않는다 */}
-            {pre2020Deduction ? "공제 한도" : `${TAX_CREDIT.SHORT_TERM_REINH_LIMIT} 한도`} = 산출세액(세대생략 할증 제외) − 증여세액공제
-            − 외국납부세액공제 = <Amt val={detail.computedTax} /> −{" "}
-            <Amt val={credit.giftTaxCredit + credit.specialTreatmentCredit} /> − <Amt val={credit.foreignTaxCredit} /> ={" "}
-            <Amt val={limit} />
-            {detail.computedTax - credit.giftTaxCredit - credit.specialTreatmentCredit - credit.foreignTaxCredit < 0 &&
-              "(0원보다 작으면 0원)"}{" "}
-            {creditAmount <= limit
-              ? "≥ 공제액 → 전액 공제"
-              : limit === 0
-                ? "→ 공제할 한도가 없어 공제하지 않음"
-                : "→ 한도까지 공제"}
-          </div>
-        ) : (
-          <div className="text-micro text-gray-600 dark:text-gray-400 mt-1">
-            {/* 2019.12.31. 이전 상속개시분의 구 §30③은 차감 규정이라 한도 조문 번호를 붙이지 않는다 */}
-            {pre2020Deduction ? "공제 한도" : "§30③ 한도"}(산출세액 − §28 − §29) <Amt val={limit} />{" "}
-            {creditAmount <= limit ? "≥ 공제액 → 전액 공제" : "→ 한도까지 공제"}
-          </div>
-        )}
-        <div className="text-micro text-gray-600 dark:text-gray-400">
-          ※ 상증법 §30②1호·집행 30-22-1② — 재산별 구분 계산 (원 미만 절사)
-        </div>
-      </>
-    );
-  }
-
-  // legacy fallback — breakdown label-parse (구 저장 결과 호환)
-  const steps = breakdown.filter((s) => s.lawRef === "상증법 §30");
-  if (steps.length === 0) return undefined;
-  const priorTaxStep = steps.find(
-    (s) => s.label.includes("산출세액") || s.label.includes("납부세액"),
-  );
-  const rateStep = steps.find((s) => s.label.includes("단기재상속 공제율"));
-  const limitStep = steps.find((s) => s.label?.includes("당해 산출세액 한도"));
-  return (
-    <>
-      <div>단기재상속공제 = 전의 상속세 산출세액 × 공제율</div>
-      {priorTaxStep && (
-        <div className="flex flex-wrap items-baseline gap-x-1 text-gray-600 dark:text-gray-400 mt-1">
-          전의 산출세액 = <Amt val={priorTaxStep.amount} />
-        </div>
-      )}
-      {rateStep && (
-        <div className="flex flex-wrap items-baseline gap-x-1">
-          공제율 적용 후 = <Amt val={rateStep.amount} />
-        </div>
-      )}
-      {limitStep && (
-        <div className="flex flex-wrap items-baseline gap-x-1 text-rose-700 dark:text-rose-400 mt-1">
-          당해 산출세액 한도 적용: <Amt val={limitStep.amount} />
-        </div>
-      )}
     </>
   );
 }
@@ -389,7 +318,7 @@ function buildSection69Formula(
   const dividend = credit.excessDividendIncomeTaxCredit ?? 0;
   // 상속세 전용 — 단기재상속세액공제(§30). 증여세는 항상 0이라 분기 비활성(무영향).
   const shortTerm = credit.shortTermReinheritCredit;
-  // 영리법인 면제(§3의2②) — §69①2호 "산출세액에서 공제·감면되는 금액"에 포함 → 기준세액에서 차감.
+  // 영리법인 면제(§3의2①) — §69①2호 "산출세액에서 공제·감면되는 금액"에 포함 → 기준세액에서 차감.
   const corp = corporateExemption;
   // 문화유산 등 징수유예(§74) — §69①1호로 기준세액에서 차감 (상속세 전용, 0이면 항 미표시)
   const cultural = culturalDeferral;
@@ -402,6 +331,19 @@ function buildSection69Formula(
       <div className="text-micro text-amber-700 dark:text-amber-400">
         {zeroReason}
       </div>
+    );
+  }
+
+  // 과소신고 — 신고분에만 적용한 산식
+  if (credit.filingCreditReported) {
+    return (
+      <FilingCreditReportedFormula
+        credit={credit}
+        detail={credit.filingCreditReported}
+        isInheritance={isInheritance}
+        farmlandReduction={farmlandReduction}
+        corporateExemption={corporateExemption}
+      />
     );
   }
 
@@ -509,7 +451,7 @@ function CreditRow({ label, amount, lawRef, highlight, formula }: CreditRowProps
           )}
         </div>
         <span
-          className={`font-mono text-sm ${
+          className={`shrink-0 whitespace-nowrap font-mono tabular-nums text-sm ${
             highlight
               ? "text-emerald-700 dark:text-emerald-300"
               : "text-blue-700 dark:text-blue-400"
@@ -545,7 +487,7 @@ export interface TaxCreditBreakdownCardProps {
   /** §28 산식 ⑦(할증 전) — GiftTaxResult.computedTax (미전달 시 §28 펼침 미표시) */
   computedTax?: number;
   /**
-   * 영리법인 면제세액 (§3의2②) — §69 신고분 세액 산식에서 차감 항으로 표시.
+   * 영리법인 면제세액 (§3의2①) — §69 신고분 세액 산식에서 차감 항으로 표시.
    * 상속세 전용. 미전달(0) 시 면제 항 미표시 (증여세는 항상 0).
    */
   corporateExemption?: number;
@@ -565,6 +507,23 @@ export interface TaxCreditBreakdownCardProps {
   isInheritance?: boolean;
 }
 
+/** 카드를 그릴 내용이 있는지 — 공제 합계가 0원이어도 상한 때문에 외국납부·단기재상속 공제가 0원이 됐으면 그 사유를 보인다 */
+export function hasTaxCreditContent(credit: TaxCreditResult | undefined): boolean {
+  return (credit?.totalCredit ?? 0) > 0 || (credit?.creditCutByCap ?? 0) > 0;
+}
+
+/** 증여세 §59가 남은 산출세액까지만 공제된 사유 — 증여세는 한도 echo가 없어 엔진 계산 단계 라벨을 그대로 쓴다(옛 이력도 저장 당시 문구) */
+function giftForeignClampFormula(credit: TaxCreditResult): React.ReactNode | undefined {
+  const step = credit.breakdown.find((s) => s.label.startsWith("외국납부세액공제 — ") && s.label.endsWith("까지만 공제"));
+  if (!step) return undefined;
+  return (
+    <div className="text-micro text-amber-700 dark:text-amber-400" data-testid="foreign-credit-clamp-reason">
+      ※ {step.label.replace("외국납부세액공제 — ", "")} → <Amt val={step.amount} />
+      {step.note && <> ({step.note})</>}
+    </div>
+  );
+}
+
 export function TaxCreditBreakdownCard({
   credit,
   taxBeforeCredit,
@@ -575,7 +534,7 @@ export function TaxCreditBreakdownCard({
   culturalDeferral = 0,
   isInheritance = false,
 }: TaxCreditBreakdownCardProps) {
-  if (credit.totalCredit === 0) return null;
+  if (!hasTaxCreditContent(credit)) return null;
 
   const creditRate =
     taxBeforeCredit > 0
@@ -595,8 +554,26 @@ export function TaxCreditBreakdownCard({
         credit.foreignCreditDetail,
         credit.totalComputedTaxWithSurcharge !== undefined &&
           credit.foreignCreditDetail.computedTax < credit.totalComputedTaxWithSurcharge,
+        foreignCreditClampReason({
+          giftTaxCredit: credit.giftTaxCredit,
+          specialTreatmentCredit: credit.specialTreatmentCredit,
+          // 상한 echo(taxCreditCap)가 없는 옛 이력은 할증까지 공제한 결과다. 산출세액 − 증여세액공제가 상한보다 크면 그 차이가 영리법인분
+          corporatePriorGiftCredit:
+            credit.taxCreditCap === undefined
+              ? 0
+              : credit.foreignCreditDetail.computedTax - credit.giftTaxCredit - credit.taxCreditCap,
+          corporateExemptedTax: credit.creditLimitCorporateExemption,
+          surcharge:
+            (credit.totalComputedTaxWithSurcharge ?? 0) <= (computedTax ?? credit.foreignCreditDetail.computedTax)
+              ? "none"
+              : credit.taxCreditCap === undefined
+                ? "included"
+                : "excluded",
+        }),
       )
-    : undefined;
+    : isInheritance
+      ? undefined
+      : giftForeignClampFormula(credit);
 
   // §30 단기재상속 산식: 구조화 echo(재산별 표) 우선, 없으면 breakdown label-parse fallback.
   //   상한 때문에 0원이 된 경우에도 echo가 있으면 사유를 보인다.
@@ -652,7 +629,7 @@ export function TaxCreditBreakdownCard({
         <CreditRow
           label="초과배당 소득세 상당액 공제"
           amount={credit.excessDividendIncomeTaxCredit ?? 0}
-          lawRef="상증법 §41의2②(2020.12.22. 개정 전)"
+          lawRef="구 상증법 §41의2②(2020.12.22. 개정 전)"
         />
         <CreditRow
           label={`신고세액공제 (${ratePercent(credit.filingCreditRate ?? 0.03)}%)`}

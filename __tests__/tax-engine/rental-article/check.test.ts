@@ -155,20 +155,31 @@ describe("checkRentalArticle — C3 확장 (나·라·사·아·자 게이트)",
       rentalYears: 0, // 임대기간요건 면제
       saMokBaseArticle: "마", rentalStartOfficialPrice: 500_000_000, // base 마목 기준시가는 검사
       rentalCancellationDate: new Date("2021-01-01"),
-      hasHalfDutyPeriodMet: true, isSoldWithin1YearOfCancellation: true,
+      hasHalfDutyPeriodMet: true, transferDate: new Date("2021-06-01"), // SR1225-02 — 1년 이내 양도는 날짜로
     }));
     expect(r.passed).toBe(true);
+  });
+
+  it("SR1225-02 사목 1년 이내 양도는 날짜로 — 말소 2021-09-01 · 양도 2022-09-01 통과 / 2022-09-02 · 말소 전 양도 · 양도일 없음 불성립", () => {
+    const sa = (transferDate?: Date) => checkRentalArticle("사", base({
+      rentalYears: 0, saMokBaseArticle: "마", rentalStartOfficialPrice: 500_000_000,
+      rentalCancellationDate: new Date("2021-09-01"), hasHalfDutyPeriodMet: true, transferDate,
+    }));
+    expect(sa(new Date("2022-09-01")).passed).toBe(true);
+    expect(sa(new Date("2022-09-02")).failCodes).toContain("RENTAL_TERMINATION_RESTRICTED");
+    expect(sa(new Date("2021-08-31")).failCodes).toContain("RENTAL_TERMINATION_RESTRICTED");
+    expect(sa(undefined).failCodes).toContain("RENTAL_TERMINATION_RESTRICTED");
   });
 
   it("사목: 의무 1/2 미충족 → RENTAL_TERMINATION_RESTRICTED / 말소 2020.1 → 배제", () => {
     const half = checkRentalArticle("사", base({
       rentalCancellationDate: new Date("2021-01-01"), hasHalfDutyPeriodMet: false,
-      isSoldWithin1YearOfCancellation: true,
+      transferDate: new Date("2021-06-01"),
     }));
     expect(half.failCodes).toContain("RENTAL_TERMINATION_RESTRICTED");
     const early = checkRentalArticle("사", base({
       rentalCancellationDate: new Date("2020-01-01"), hasHalfDutyPeriodMet: true,
-      isSoldWithin1YearOfCancellation: true,
+      transferDate: new Date("2020-06-01"),
     }));
     expect(early.passed).toBe(false);
   });
@@ -208,13 +219,13 @@ describe("checkRentalArticle — C3 확장 (나·라·사·아·자 게이트)",
     const saMa = checkRentalArticle("사", base({
       businessRegistrationDate: new Date("2021-01-01"), rentalRegistrationDate: new Date("2021-01-01"),
       rentalYears: 3, saMokBaseArticle: "마", isExcluded918Rule: true,
-      rentalCancellationDate: new Date("2024-01-01"), hasHalfDutyPeriodMet: true, isSoldWithin1YearOfCancellation: true,
+      rentalCancellationDate: new Date("2024-01-01"), hasHalfDutyPeriodMet: true, transferDate: new Date("2024-06-01"),
     }));
     expect(saMa.failCodes).toContain("SHORT_TERM_REGULATED");
     const saMaProof = checkRentalArticle("사", base({
       businessRegistrationDate: new Date("2021-01-01"), rentalRegistrationDate: new Date("2021-01-01"),
       rentalYears: 3, saMokBaseArticle: "마", isExcluded918Rule: true, hasContractDepositProof: true,
-      rentalCancellationDate: new Date("2024-01-01"), hasHalfDutyPeriodMet: true, isSoldWithin1YearOfCancellation: true,
+      rentalCancellationDate: new Date("2024-01-01"), hasHalfDutyPeriodMet: true, transferDate: new Date("2024-06-01"),
     }));
     expect(saMaProof.failCodes).not.toContain("SHORT_TERM_REGULATED");
     // V-0 — 단서는 대통령령 제29242호(2018.10.23. 시행) 신설 · 부칙 제4조① 시행 이후 양도분부터
@@ -280,7 +291,7 @@ describe("checkRentalArticle — 사목 base 목 '해당 목의 다른 요건' (
     businessRegistrationDate: new Date("2021-01-01"), rentalRegistrationDate: new Date("2021-01-01"),
     rentalCancellationDate: new Date("2021-06-01"),
     hasHalfDutyPeriodMet: true,
-    isSoldWithin1YearOfCancellation: true,
+    transferDate: new Date("2021-12-01"), // SR1225-02 — 말소 2021-06-01부터 1년 이내
     saMokBaseArticle: "마",
     rentalStartOfficialPrice: 500_000_000, // 마목 6억 이하
     rentalYears: 2, // 짧음 — 사목은 임대기간요건 면제
@@ -478,7 +489,7 @@ describe("checkRentalArticle — 가목2)·나목2)·라목8)·마목4) 아파�
       rentalStartOfficialPrice: 500_000_000,
       rentalCancellationDate: new Date("2021-06-01"),
       hasHalfDutyPeriodMet: true,
-      isSoldWithin1YearOfCancellation: true,
+      transferDate: new Date("2021-12-01"),
       rentalYears: 2,
       isApartment: true,
       aptTransferDate: PAST_FLOOR, // 연장 없이 바닥을 넘겼어도

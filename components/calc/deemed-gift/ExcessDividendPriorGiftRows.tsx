@@ -129,7 +129,7 @@ export function ExcessDividendPriorGiftRows({
               label="그 회차 증여세 과세가액"
               value={row.roundGiftTaxableValue ?? ""}
               onChange={(v) => update(i, { roundGiftTaxableValue: v })}
-              hint="그 회차 신고서·결정 내역의 과세가액(앞 회차 가산액 포함). 증여자가 대납한 증여세를 더했다면 그 금액은 뺀 값"
+              hint="그 회차 신고서·결정 내역의 과세가액(앞 회차 가산액 포함). 증여자가 대신 낸 증여세가 있으면 포함한 값(증여재산가액에도 더해 입력)"
               data-testid={`ed-prior-round-taxable-value-${i}`}
             />
           )}

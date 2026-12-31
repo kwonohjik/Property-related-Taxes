@@ -53,8 +53,11 @@ describe("1천만원 단서(§71② 단서)도 회분 = 10원 미만 버린 금�
     expect(r.rows.map((x) => x.principal)).toEqual([10_000_029, 10_000_010]);
   });
 
-  it("20,000,019 ÷ 2 = 10,000,009.5 → 회분 10,000,000 (초과 아님) → 실익 제한 안내", () => {
+  it("20,000,019 ÷ 2 = 10,000,009.5 → 회분 10,000,000 (초과 아님) → 신청할 기간이 없어 일정표 없음 (N-79)", () => {
     const r = calcInstallmentSchedule({ ...base, finalTax: 20_000_019, requestedYears: 1 });
-    expect(r.notes.some((n) => n.includes("1천만원 초과 요건을 충족하지 못함"))).toBe(true);
+    expect(r.rows).toHaveLength(0);
+    expect(r.unsupportedReason).toContain("신청할 수 있는 연부연납 기간이 없습니다");
+    // 끝수를 버리기 전 금액은 1천만원을 넘는 구간 — 어느 금액으로 재는지 확인 필요
+    expect(r.unsupportedReason).toContain("확인이 필요");
   });
 });

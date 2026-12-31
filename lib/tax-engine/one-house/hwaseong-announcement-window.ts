@@ -127,13 +127,17 @@ export function hwaseongTemporaryTwoHouseWindowNotice(
   ];
 }
 
-/** ③ 다주택 중과(계산기) — 중과가 적용됐고 그 적용이 열흘의 독법에 달려 있을 때만 */
+/**
+ * ③ 다주택 중과(계산기) — 중과가 적용됐고 그 적용이 열흘의 독법에 달려 있을 때만.
+ * `lthdOnlyExcluded`(SR1225-143) — 세율 가산은 빠지고 장기보유특별공제 배제만 남은 결과(법률 제9270호 부칙 §14①)도 같은 판정에 달려 있다.
+ */
 export function hwaseongSurchargeWindowNotice(
   input: Pick<TransferTaxInput, "houses" | "sellingHouseId" | "transferDate">,
   surchargeApplicable: boolean | undefined,
   exemptionIsExempt: boolean,
+  lthdOnlyExcluded?: boolean,
 ): string[] {
-  if (!surchargeApplicable || exemptionIsExempt) return [];
+  if ((!surchargeApplicable && !lthdOnlyExcluded) || exemptionIsExempt) return [];
   const house = input.houses?.find((h) => h.id === input.sellingHouseId);
   const code = house?.regionCode;
   if (!house || !isHwaseong(code)) return [];
@@ -141,8 +145,11 @@ export function hwaseongSurchargeWindowNotice(
   const start = governingDesignationStart(code, transfer, house.inDesignatedDistrict);
   const contract = house.contractDate && house.saleDepositReceived ? ymd(house.contractDate) : undefined;
   if (inStatusWindow(code, transfer, house.inDesignatedDistrict)) {
+    const [applied, otherwise] = surchargeApplicable
+      ? ["다주택 중과를 적용했습니다", "중과가 없습니다"]
+      : ["장기보유특별공제를 적용하지 않았습니다", "장기보유특별공제 배제가 없습니다"];
     return [
-      `이 주택의 양도일(${dot(transfer)})은 화성시 지정 시작 열흘(${dot(WINDOW_START)}~6.28.)에 걸려 있어 다주택 중과를 적용했습니다. ${BASIS}. 조정대상지역이 아니면 중과가 없습니다.`,
+      `이 주택의 양도일(${dot(transfer)})은 화성시 지정 시작 열흘(${dot(WINDOW_START)}~6.28.)에 걸려 있어 ${applied}. ${BASIS}. 조정대상지역이 아니면 ${otherwise}.`,
     ];
   }
   if (contract !== undefined && inAnnouncementGap(code, start, contract)) {

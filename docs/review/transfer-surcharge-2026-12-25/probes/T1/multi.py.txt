@@ -1,0 +1,25 @@
+#!/usr/bin/env python3
+# multi.py <name> ids... : 남은 hit 파일의 합집합을 여러 뮤턴트를 한꺼번에 넣어 1회 실행, 실패 파일별 후보 뮤턴트를 출력
+import sys,os,json,subprocess
+sys.argv=[sys.argv[0],"3"]+sys.argv[1:]
+S="<scratchpad>/t1"
+exec(open(S+"/sched.py").read().split('if __name__')[0])
+name=sys.argv[2]; ids=sys.argv[3:]
+need={}
+for i in ids:
+    fs=files(i); prev=json.load(open(f"{S}/out/{i}_ran2.json")) if os.path.exists(f"{S}/out/{i}_ran2.json") else []
+    for f in fs[25:]:
+        if f not in prev: need.setdefault(f,[]).append(i)
+json.dump(need,open(f"{S}/out/{name}_need.json","w"))
+sel=sorted(need)
+out=f"{S}/out/{name}_multi.json"
+env=dict(os.environ,MUT=",".join(ids),MK=name,MUTDIR=S,VITE_CONFIG_NATIVE_IGNORE_WARNING="true")
+print(name,"files",len(sel),flush=True)
+subprocess.run(["npx","vitest","run","--config","vitest.mutm.config.ts","--reporter=json","--outputFile="+out,"--maxWorkers="+os.environ.get("W","4"),"--testTimeout=90000"]+sel,cwd=WT,env=env,stdout=open(out[:-5]+".log","w"),stderr=subprocess.STDOUT)
+d=json.load(open(out)); alive=set(ids); bad=[]
+for t in d['testResults']:
+    n="__tests__/"+t['name'].split('__tests__/')[1]
+    f=[a for a in t['assertionResults'] if a['status']=='failed' and (n,a['title']) not in base_fail]
+    if f or (t['status']!='passed' and not t['assertionResults']): bad.append((n,need[n],[(a['title'][:70],(a.get('failureMessages') or [''])[0].split('\n')[0][:120]) for a in f[:3]]))
+print("tests",d['numTotalTests'],"failfiles",len(bad))
+for b in bad: print(" ",b[0],b[1],b[2])

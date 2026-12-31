@@ -1,0 +1,75 @@
+/** @vitest-environment jsdom — probe(반박): 화면 경로 §29 — 자체 시료 (리뷰 전용) */
+import "fake-indexeddb/auto";
+import { describe, it, expect, vi, afterEach } from "vitest";
+import { render, screen, fireEvent, waitFor, cleanup } from "@testing-library/react";
+import { NextRequest } from "next/server";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+vi.mock("@/lib/pdf/generate-result-pdf", () => ({ generateResultPdf: vi.fn(async () => {}) }));
+vi.mock("next/dynamic", () => ({ default: () => () => null }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: () => {}, replace: () => {}, back: () => {} }),
+  usePathname: () => "/", useSearchParams: () => new URLSearchParams(),
+}));
+import { InheritanceTaxForm } from "@/components/calc/InheritanceTaxForm";
+import { POST } from "@/app/api/calc/inheritance/route";
+import { INITIAL_FORM } from "@/components/calc/inheritance/shared";
+afterEach(cleanup);
+const K1 = { id: "k1", relation: "child", name: "장남", birthDate: "1975-05-05", isHeir: true };
+const base = { ...INITIAL_FORM, decedentName: "을", deathDate: "2025-07-01", heirs: [K1],
+  estateItems: [{ id: "L", category: "real_estate_land", name: "국내 토지", marketValue: 2_500_000_000 }] };
+async function go(tag: string, x: Record<string, unknown>) {
+  let cap: { body?: any; json?: any; status?: number } = {};
+  vi.stubGlobal("fetch", vi.fn(async (u: string, init: any) => {
+    if (!String(u).includes("/api/calc/inheritance")) return { ok: false, status: 404, json: async () => ({}) } as any;
+    const res = await POST(new NextRequest("http://localhost/api/calc/inheritance", { method: "POST", headers: { "Content-Type": "application/json" }, body: init.body }));
+    cap = { body: JSON.parse(init.body), status: res.status, json: await res.json() };
+    return { ok: res.ok, status: res.status, json: async () => cap.json } as any;
+  }));
+  Element.prototype.scrollIntoView = (() => {}) as any;
+  (window as any).scrollTo = () => {};
+  sessionStorage.setItem("inheritanceTaxResumeInput", JSON.stringify({ ...base, ...x }));
+  render(<InheritanceTaxForm />);
+  fireEvent.click(screen.getByRole("button", { name: /^공제·세액공제 단계로 이동/ }));
+  await waitFor(() => screen.getByTestId("inheritance-review-summary"));
+  const s4 = document.body.textContent ?? "";
+  const chip = /외국납부/.test(s4);
+  const inputShown = s4.includes("외국에서 납부한 상속세액");
+  const i = s4.indexOf("해외 소재 상속재산에");
+  console.log(`\n[${tag}] step4: 외국납부 글자=${chip} 입력칸=${inputShown} 거주자·환율·가산세 언급=${JSON.stringify({ 거주자: /거주자의 사망|비거주자는|거주자만/.test(s4), 환율: /환율/.test(s4.slice(Math.max(0, i), i + 600)), 가산세: /가산세/.test(s4.slice(Math.max(0, i), i + 600)) })}`);
+  console.log(`[${tag}] 블록: ${i >= 0 ? s4.slice(i, i + 380) : "없음"}`);
+  const rv = screen.getByTestId("inheritance-review-summary").textContent ?? "";
+  console.log(`[${tag}] 요약: ${rv.slice(Math.max(0, rv.indexOf("세액공제") - 3), rv.indexOf("세액공제") + 80)}`);
+  fireEvent.click(screen.getByRole("button", { name: "계산하기" }));
+  await waitFor(() => { if (!screen.queryByTestId("inheritance-step-error") && screen.queryByTestId("inheritance-review-summary")) throw new Error("wait"); }, { timeout: 20000 });
+  const err = screen.queryByTestId("inheritance-step-error")?.textContent ?? null;
+  const t = document.body.textContent ?? "";
+  const r = cap.json?.result;
+  console.log(`[${tag}] err=${err} status=${cap.status} sent=${JSON.stringify({ t: cap.body?.decedentType, f: cap.body?.creditInput?.foreignTaxPaid, b: cap.body?.creditInput?.foreignInheritanceTaxBase })} §28=${r?.creditDetail?.giftTaxCredit} §29=${r?.creditDetail?.foreignTaxCredit} 결정=${r?.finalTax} warn=${JSON.stringify(r?.warnings)}`);
+  // 펼침 토글 전부 열기
+  for (const b of Array.from(document.querySelectorAll("button"))) { if (/산출근거|펼치기|▼/.test(b.textContent ?? "")) fireEvent.click(b); }
+  const t2 = document.body.textContent ?? "";
+  const idxs: number[] = []; let p = -1; while ((p = t2.indexOf("외국", p + 1)) >= 0) idxs.push(p);
+  console.log(`[${tag}] 결과 화면 「외국」 ${idxs.length}회:`);
+  let last = -1000;
+  for (const q of idxs) { if (q - last < 160) continue; last = q; console.log(`   …${t2.slice(Math.max(0, q - 50), q + 200).replace(/\s+/g, " ")}…`); }
+  console.log(`[${tag}] 잔액 문구=${/잔액 한도로 축소됨/.test(t2)} 음수 표기=${(t2.match(/-\s?-[\d,]+/g) ?? []).join(" | ")} (펼치기 전 외국 ${(t.match(/외국/g) ?? []).length})`);
+  cleanup();
+  return cap;
+}
+describe("refute form", () => {
+  it("NR", async () => { await go("NR", { decedentType: "non_resident", foreignTaxPaid: "200,000,000", foreignInheritanceTaxBase: "800,000,000", estateItems: [{ id: "L", category: "real_estate_land", name: "국내 토지", marketValue: 3_000_000_000 }] }); expect(1).toBe(1); }, 90000);
+  it("ONLY 기한내", async () => { await go("ONLY-on", { foreignTaxPaid: "150,000,000" }); }, 90000);
+  it("ONLY 무신고", async () => { await go("ONLY-un", { foreignTaxPaid: "150,000,000", isFiledOnTime: false, isUnfiled: true }); }, 90000);
+  it("RATIO", async () => { await go("RATIO", { foreignTaxPaid: "900,000,000", foreignInheritanceTaxBase: "3,000,000,000" }); }, 90000);
+  it("NEG", async () => {
+    await go("NEG", {
+      estateItems: [{ id: "L", category: "real_estate_land", name: "토지", appraisedValue: 300_000_000, valuationMethod: "appraisal" }],
+      appraisalRealEstateFee: "5,000,000",
+      priorGifts: [{ giftDate: "2021-06-01", isHeir: true, doneeId: "k1", beneficiaryType: "heir", donor: "father", giftAmount: 800_000_000, giftTaxPaid: 165_000_000 }],
+    });
+  }, 90000);
+});

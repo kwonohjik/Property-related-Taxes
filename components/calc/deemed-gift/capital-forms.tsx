@@ -20,6 +20,8 @@ import { CI_SHARES_LABEL, CI_POST_PRICE_HINT, ciSharesHint, ciIssuedSharesHint, 
 import { CiGiftDateEraNotice } from "./capital-forms-shared";
 import { ciRelatedPerDonorHint } from "./capital-forms-shared";
 import { THIRD_PARTY_UNDERWRITER_NOTE } from "./capital-forms-shared";
+import { CAPITAL_MARKETS_OFFERING_REFS } from "./capital-forms-shared";
+import { FOR_PROFIT_CORP_DONEE_REFS } from "./capital-forms-shared";
 // ⑤가 「주주 여부를 물어야 하는 목인지」를 따로 판단하면 엔진과 두 개의 진실이 생긴다.
 // 판정표는 엔진 모듈 하나가 갖는다.
 import { statuteFixesShareholderStatus } from "@/lib/tax-engine/gift-deemed/taxpayer-gate";
@@ -88,7 +90,7 @@ export function CapitalIncreaseFields({ form, set }: Props) {
       <p className="text-xs text-muted-foreground">{allocationMethodHint(form.ciAllocationMethod, { isListed: form.ciIsListed })}</p>
       {/* 「상증법」§2 9호·§4의2①·③ — 영리법인은 증여세 납세의무자 범위 자체에 없다 */}
       <ToggleCard
-        lawLinks="상증법"
+        lawRefs={FOR_PROFIT_CORP_DONEE_REFS}
         tone="violet"
         checked={form.ciDoneeIsForProfitCorp}
         onCheckedChange={(v) => set({ ciDoneeIsForProfitCorp: v })}
@@ -128,7 +130,7 @@ export function CapitalIncreaseFields({ form, set }: Props) {
         )}
       </ToggleCard>
       <ToggleCard
-        lawLinks="상증법"
+        lawLinks="상증령"
         tone="emerald"
         checked={form.ciIsListed}
         onCheckedChange={(v) => set({ ciIsListed: v })}
@@ -515,7 +517,7 @@ const CB_CLAUSE_OPTIONS = [
 /** 전환사채등의 **발행** 방법 — §39의 「배정」과 다른 개념이라 라벨·옵션을 별도로 둔다 */
 const CB_ISSUANCE_OPTIONS = [
   { value: "normal", label: "일반 발행", testId: "cb-issuance-normal" },
-  { value: "public_offering", label: "공모 발행 (§9⑦ 모집방법)", testId: "cb-issuance-public_offering" },
+  { value: "public_offering", label: "공모 발행 (§9⑦ 모집방법)", lawRefs: CAPITAL_MARKETS_OFFERING_REFS, testId: "cb-issuance-public_offering" },
   { value: "deemed_public_offering", label: "간주모집 (자시령 §11③)", testId: "cb-issuance-deemed_public_offering" },
 ] as const;
 

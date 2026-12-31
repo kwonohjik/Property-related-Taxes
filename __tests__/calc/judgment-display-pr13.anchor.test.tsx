@@ -168,17 +168,41 @@ describe("I-15 · D-49 계산기에서 더 넣을 값", () => {
     취득가액: { fixedAcquisitionPrice: "300000000" },
     권리가액: { redevRightsValue: "300000000" },
     "관리처분계획 인가 전 부분의 종전 주택 취득가액": { redevActualAcquisitionPrice: "200000000" },
+    "증여 신고가액": { fixedAcquisitionPrice: "300000000" },
+    "상속세 신고가액": { publishedValueAtInheritance: "300000000" },
   };
+  // N-17 — 이월과세 두 칸은 자산의 중첩 상자(`carryover`)에 있다
+  const carryoverFill: Record<string, Record<string, string>> = {
+    "증여자 취득가액": { donorAcquisitionPrice: "200000000" },
+    "증여 당시 평가액": { giftDateValuation: "300000000" },
+  };
+  const owned = { assetKind: "housing", addressJibun: "서울특별시 강남구 역삼동 1", residenceInputMode: "direct", residencePeriods: [], residencePeriodMonthsAsset: "20" };
+  const gift = { ...owned, acquisitionCause: "gift", donorAcquisitionDate: "2015-01-01", giftSameHousehold: "no" };
   const cases: [string, Record<string, unknown>][] = [
     ["주택 · 소재지 없음", { assetKind: "housing", acquisitionDate: "2015-01-01", residenceInputMode: "direct", residencePeriods: [], residencePeriodMonthsAsset: "30" }],
     ["주택 · 소재지 있음", { assetKind: "housing", acquisitionDate: "2015-01-01", addressJibun: "서울특별시 강남구 역삼동 1", residenceInputMode: "direct", residencePeriods: [], residencePeriodMonthsAsset: "30" }],
     ["입주권", { assetKind: "right_to_move_in", acquisitionDate: "2015-03-01", redevSubject: "right", redevExemptionEligibleAtApproval: "yes", redevApprovalDate: "2021-05-01" }],
+    ["배우자 증여(이월과세)", { ...gift, acquisitionDate: "2023-03-15", giftDonorRelation: "spouse" }],
+    ["직계 증여(이월과세)", { ...gift, acquisitionDate: "2022-03-15", giftDonorRelation: "lineal" }],
+    ["그 밖의 친족 증여", { ...gift, acquisitionDate: "2015-03-15", donorAcquisitionDate: "2010-01-01", giftDonorRelation: "other" }],
+    ["상속", { ...owned, acquisitionCause: "inheritance", acquisitionDate: "2020-03-15", decedentAcquisitionDate: "2010-01-01" }],
   ];
   it.each(cases)("%s — 목록대로 채우면 계산기 ⑧ 0건 · 하나라도 빼면 막힌다", (_n, asset) => {
     const f = buildCaseForm(mkCase("2025-05-01", { isOneHousehold: true, transferDate: "2025-06-01", contractTotalPrice: "500000000", asset, houses: [] }));
     const list = handoffRemainingInputs(f);
     const t = handoff(f);
-    const withFill = (labels: string[]) => ({ ...t, assets: [{ ...t.assets[0], ...Object.assign({}, ...labels.map((l) => fill[l])) }] });
+    const withFill = (labels: string[]) => ({
+      ...t,
+      assets: [
+        {
+          ...t.assets[0],
+          ...Object.assign({}, ...labels.map((l) => fill[l])),
+          ...(t.assets[0].carryover
+            ? { carryover: { ...t.assets[0].carryover, ...Object.assign({}, ...labels.map((l) => carryoverFill[l])) } }
+            : {}),
+        },
+      ],
+    });
     expect(allIssues(withFill(list) as never)).toEqual([]);
     for (const drop of list) expect(allIssues(withFill(list.filter((l) => l !== drop)) as never).length).toBeGreaterThan(0);
   });

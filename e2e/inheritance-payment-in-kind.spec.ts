@@ -20,9 +20,9 @@ import {
   addHeir,
 } from "./_helpers/tax-flow";
 
-async function fillStep0WithChild(page: Page) {
+async function fillStep0WithChild(page: Page, date = { year: "2024", month: "6", day: "10" }) {
   await page.goto("/calc/inheritance-tax");
-  await fillDateAndVerify(page, { year: "2024", month: "6", day: "10" });
+  await fillDateAndVerify(page, date);
   await addHeir(page, "heir", "child");
   await page.getByRole("button", { name: /^다음/ }).click(); // → Step1
 }
@@ -55,7 +55,8 @@ test.describe("물납 (§73)", () => {
     await page.getByRole("switch", { name: /물납 신청/ }).click(); // ON → 펼침
 
     // 보정 입력 노출 확인
-    await expect(page.getByText("관리·처분 부적당 제외액")).toBeVisible();
+    await expect(page.getByRole("textbox", { name: "처음부터 부적당한 재산" })).toBeVisible();
+    await expect(page.getByRole("textbox", { name: "상속 뒤에 부적당해진 재산" })).toBeVisible();
 
     // 계산 → 결과
     await calcAndWaitResult(page);

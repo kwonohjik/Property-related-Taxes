@@ -1,0 +1,30 @@
+import { it, vi, beforeEach, afterEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => ({ ...(await o<typeof import("@/lib/db/tax-rates")>()), preloadTaxRates: vi.fn() }));
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+afterEach(() => vi.unstubAllGlobals());
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { mk, row, right, multi, multiGate, log, reset, cs, runSingle } from "./__probe_G3_lib";
+const F = "roster.txt";
+const n = { surchargeReliefHouse: "no" };
+const run = async (l: string, fs: any[]) => { const g = multiGate(fs); const m = await multi(fs); log(F, `=== ${l}\n  notReady=${(g.notReady ?? "OK").slice(0, 200)} block=${(g.block ?? "OK").slice(0, 200)}\n  notices=${JSON.stringify(g.notices.map((x: string) => x.slice(0, 330)))}\n  ${m.status} ${cs(m.data, true)} ${m.err ? JSON.stringify(m.err).slice(0, 300) : ""}`); };
+const P = (td: string, over: any = {}, fo: any = {}) => mk("p", "2022-05-10", td, "700000000", "500000000", [row("a", "2014-05-10"), row("c", "2013-01-10")], fo, { assetKind: "presale_right", ...n, ...over });
+const A = (td: string, rights: any[], houses = [row("c", "2013-01-10")]) => mk("a", "2014-05-10", td, "900000000", "400000000", houses, rights.length ? { presaleRights: rights, householdNoPresaleRightsConfirmed: false } : { householdNoPresaleRightsConfirmed: true }, n);
+it("권리 명부 대조", async () => {
+  reset(F);
+  const r = right("p", "2022-05-10");
+  await run("잔존 권리: 분양권 7월 양도 · 주택 9월 양도, 주택 건 목록에 분양권 남음", [P("2026-07-10"), A("2026-09-10", [r])]);
+  await run("정답: 목록에서 뺌", [P("2026-07-10"), A("2026-09-10", [])]);
+  await run("잔존 권리 1+1: 다른 주택 없음", [P("2026-07-10"), A("2026-09-10", [r], [])]);
+  await run("1+1 정답", [P("2026-07-10"), A("2026-09-10", [], [])]);
+  await run("누락 권리: 주택 7월 · 분양권 9월, 목록 누락(2주택)", [A("2026-07-10", []), P("2026-09-10")]);
+  await run("누락 권리 정답", [A("2026-07-10", [r]), P("2026-09-10")]);
+  await run("대조: 잔존 주택", [mk("b", "2016-05-10", "2026-07-10", "900000000", "500000000", [row("a", "2014-05-10"), row("c", "2013-01-10")], {}, n), A("2026-09-10", [], [row("b", "2016-05-10"), row("c", "2013-01-10")])]);
+  // BG 주택 명부 대조
+  const BG = (td: string, h: any[]) => mk("g", "2016-05-10", td, "", "", h, { householdNoOtherHousesConfirmed: h.length === 0 }, { transferType: "burdened_gift", bgValuationMode: "sangjeungbeop_market", bgDonorRelation: "lineal_descendant", bgMarketValueAtTransfer: "1,000,000,000", bgMortgageDebtAmount: "500,000,000", bgAcquisitionMethod: "actual", bgActualAcquisitionTotal: "300,000,000", standardPriceAtTransfer: "800000000", actualSalePrice: "", fixedAcquisitionPrice: "", ...n });
+  const E = (td: string) => mk("a", "2014-05-10", td, "900000000", "400000000", [], { residencePeriodMonths: "120" }, { ...n, residencePeriodMonthsAsset: "120" });
+  await run("BG: 앞 주택 명부 비움 · BG 뒤", [E("2026-07-10"), BG("2026-09-10", [])]);
+  await run("BG: 같은 날 각 1채", [E("2026-09-10"), BG("2026-09-10", [])]);
+  void runSingle;
+});

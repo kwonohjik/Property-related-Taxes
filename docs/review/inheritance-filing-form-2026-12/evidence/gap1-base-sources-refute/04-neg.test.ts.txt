@@ -1,0 +1,8 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(false) }));
+import { W, A, asset, gift, go } from "./_r";
+it("처 10년 내 증여 2억(과세표준 0)·분할 0 — 인별 세액", async () => {
+  const x = await go("N1", [W, A], { estateItems: [asset("대지", "real_estate_land", 3e9, { a: 3e9 })], preGiftsWithin10Years: [gift("w", "2019-01-01", 2e8, 0, { doneeRelation: "spouse" })] });
+  console.log(JSON.stringify(x!.r.heirAllocationResult.perHeir.w, null, 0));
+  console.log("총계:", JSON.stringify(x!.r.heirAllocationResult.totals ?? x!.r.heirAllocationResult.total ?? Object.keys(x!.r.heirAllocationResult)));
+});

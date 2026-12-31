@@ -1,0 +1,33 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true),
+}));
+import { body, run, inv, child } from "./_h";
+const cash = (id: string, v: number, heir?: string, extra: object = {}) => ({ id, category: "cash", name: id, marketValue: v, ...(heir ? { heirAllocations: [{ heirId: heir, amount: v }] } : {}), ...extra });
+const G = (o: object) => ({ giftDate: "2020-03-01", giftAmount: 550_000_000, giftTaxPaid: 90_000_000, giftTaxBase: 500_000_000, isHeir: true, doneeId: "h1", beneficiaryType: "heir", doneeName: "h1", ...o });
+const H2 = [child("h1"), child("h2")];
+const cases: [string, object][] = [
+  ["기본", {}],
+  ["문화유산 대부분 (유예 > 기준)", { items: [cash("a", 3e8, "h1"), cash("c", 4e9, "h2", { culturalHeritageType: "designated" })] }],
+  ["문화유산 + §28", { items: [cash("a", 3e8, "h1"), cash("c", 4e9, "h2", { culturalHeritageType: "designated" })], gifts: [G({})] }],
+  ["문화유산 + §28 + §29", { items: [cash("a", 1e9, "h1"), cash("c", 2e9, "h2", { culturalHeritageType: "designated" })], gifts: [G({})], credit: { foreignTaxPaid: 3e8, foreignInheritanceTaxBase: 1e9 } }],
+  ["§29 큰 값", { credit: { foreignTaxPaid: 9e9, foreignInheritanceTaxBase: 9e9 } }],
+  ["§30", { credit: { shortTermReinheritPriorDeathDate: "2021-01-01", shortTermReinheritTaxPaid: 2e8, shortTermReinheritAssets: [{ priorValue: 1e9 }], shortTermReinheritPriorEstateValue: 1e9 } }],
+  ["세대생략", { heirs: [child("h1"), child("g", "손자", { relation: "child", isGenerationSkipBeneficiary: true })], items: [cash("a", 2e9, "h1"), cash("b", 1e9, "g")] }],
+  ["과세표준 0", { cash: 5e8 }],
+  ["과세표준 < 증여 과표", { cash: 1e8, gifts: [G({ giftAmount: 1_050_000_000, giftTaxBase: 1_000_000_000, giftTaxPaid: 240_000_000 })], credit: { foreignTaxPaid: 1e8, foreignInheritanceTaxBase: 1e8 } }],
+];
+it("혼합 — 등식", async () => {
+  for (const [name, o] of cases) for (const s of ["on_time", "late", "none"] as const) {
+    const x = await run(body({ deathDate: "2024-03-15", cash: 3e9, heirs: H2, status: s, fp: s === "late" ? { lateFilingDate: "2024-12-10" } : {}, ...(o as object) }));
+    if (x.status !== 200) { console.log(name, s, x.status, x.v, JSON.stringify(x.json).slice(0, 300)); continue; }
+    const r = x.r, c = r.creditDetail, i = inv(r), def = r.culturalHeritageDeferredTax ?? 0;
+    const base = Math.max(0, r.computedTax + r.generationSkipSurcharge - c.giftTaxCredit - c.specialTreatmentCredit - c.foreignTaxCredit - c.shortTermReinheritCredit - (r.corporateExemption?.amount ?? 0) - (s === "on_time" ? def : 0));
+    const exp = s === "on_time" ? Math.floor((base * 3) / 100 + 0.5) : 0;
+    const expPen = s === "on_time" ? 0 : Math.floor(Math.max(0, r.finalTax - def) * 0.2);
+    const ok = c.filingCredit === exp && i.sum15 === r.finalTax && i.sum14 === c.filingCredit && r.finalTax >= 0 && [c.giftTaxCredit, c.foreignTaxCredit, c.shortTermReinheritCredit, c.filingCredit].every((v: number) => v >= 0);
+    console.log(ok ? "OK " : "NG ", name, s, "⑧", x.v, "산출", r.computedTax, "할증", r.generationSkipSurcharge, "§28", c.giftTaxCredit, "§29", c.foreignTaxCredit, "§30", c.shortTermReinheritCredit, "유예", def, "공제", c.filingCredit, "기대", exp, "결정", r.finalTax, "Σ15", i.sum15, "Σ14", i.sum14,
+      "가산 gross", r.filingPenaltyDetail?.grossPenalty, "기대", expPen, "감면", r.filingPenaltyDetail?.reductionRate, "warn", r.warnings.length);
+  }
+});

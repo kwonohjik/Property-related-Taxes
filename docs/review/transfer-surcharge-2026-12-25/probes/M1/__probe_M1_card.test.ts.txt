@@ -1,0 +1,46 @@
+import { describe, it } from "vitest";
+import { mk, judge, head, swap, calc, chead, calcBody, logger, errs, SC, GM } from "./__probe_M1_lib";
+import { gracePeriodInScope } from "@/lib/calc/grace-period-scope";
+import { surchargeReliefAssetIndexes } from "@/lib/calc/surcharge-relief-scope";
+import { withDerivedHouseCount } from "@/lib/stores/one-house-judgment-form.types";
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const log = logger("card");
+const SIM = { acquisitionPrice: "500000000", expenses: "0" };
+const unit = (id: string, over: any = {}) => ({ unitId: id, businessRegistrationDate: "2019-03-01", rentalRegistrationDate: "2019-03-01", rentalRegisteredDate: "2019-03-01", rentalCategory: "long_general", rentalAcquisitionType: "purchase", isApartment: false, region: "seoul-metro", regionCode: SC, standardPriceAtRentalStart: "250000000", acquisitionOfficialPrice: "250000000", isNationalSizeHousing: true, hasMinimum2Units: false, rentalMonths: "88", requirementsConfirmed: true, isExcluded918Rule: true, hasContractDepositProof: false, ...over });
+const rhe = (units: any[], s = "A") => ({ rentalHousingException: { applyException: true, scenario: s, priorRentalExemptionHistory: "none", rentalUnits: units } });
+const grace = { contractDate: "2026-04-01", isLandPermitTarget: false, permitGranted: false, depositReceiptConfirmed: true };
+describe("card-only", () => {
+  it("grace & relief scope", async () => {
+    const S: [string, any][] = [
+      ["카드1 명부0 거주0", mk("2026-07-01", rhe([unit("u1")]), [], { gracePeriod: grace })],
+      ["카드2 명부0 거주0", mk("2026-07-01", rhe([unit("u1"), unit("u2")]), [], { gracePeriod: grace })],
+      ["카드1 명부0 거주60", mk("2026-07-01", { ...rhe([unit("u1")]), residencePeriodMonthsAsset: "60" }, [], { gracePeriod: grace })],
+      ["대조 명부1(카드 없음)", mk("2026-07-01", {}, [{}], { gracePeriod: grace })],
+      ["카드1+명부1", mk("2026-07-01", rhe([unit("u1")]), [{}], { gracePeriod: grace })],
+      ["카드1 명부0 거주0 2027", mk("2027-07-01", { ...rhe([unit("u1")]), surchargeReliefHouse: "yes" }, [], {})],
+      ["카드1 명부0 거주0 2027 비918", mk("2027-07-01", { ...rhe([unit("u1", { isExcluded918Rule: false, rentalRegistrationDate: "2018-02-01", rentalRegisteredDate: "2018-02-01", businessRegistrationDate: "2018-02-01", rentalMonths: "113" })]), surchargeReliefHouse: "yes" }, [], {})],
+    ];
+    for (const [k, f] of S) {
+      const v = withDerivedHouseCount(f);
+      const d = await judge(f, SIM); const c = await calc(f);
+      const cb = await calcBody(f);
+      log(k, "| errs", errs(f), "| grace scope", gracePeriodInScope(v), "relief idx", surchargeReliefAssetIndexes(v), "| head", head(d), "exempt", d.exemption?.judgment?.isExempt, d.exemption?.judgment?.isPartialExempt, "addon", d.rateImpact?.addonRate, "simA", d.simulation?.withSurcharge?.totalTax, "simB", d.simulation?.withoutSurcharge?.totalTax,
+        "| calc grace scope", gracePeriodInScope(cb.tf), "idx", surchargeReliefAssetIndexes(cb.tf), "body", !!cb.body?.gracePeriod, cb.body?.surchargeReliefHouse, c.status, chead(c.result), c.result?.totalTax);
+      log("   warnings", d.headline?.result?.warnings, "checks", d.headline?.narrative?.checks, "steps", d.headline?.narrative?.steps?.map((s: any) => s.title + ":" + s.verdict));
+    }
+  });
+  it("swap label", () => {
+    for (const top of [{}, { filedFrom2027: "yes" }, { filedFrom2027: "unknown" }]) {
+      const s = swap(mk("2026-11-02", {}, [{}], top), "h1");
+      log("SWAP top", top, "cleared", s.cleared, "filed", (s.merged as any).filedFrom2027);
+    }
+    const s = swap(mk("2026-11-02", { surchargeReliefHouse: "unknown" }, [{}], {}), "h1"); log("SWAP relief unknown", s.cleared);
+  });
+  it("swap then judge", async () => {
+    const f = mk("2026-11-02", { surchargeReliefHouse: "yes" }, [{}], { filedFrom2027: "yes" });
+    const s = swap(f, "h1"); const g = { ...s.merged, contractTotalPrice: "1500000000" };
+    const [d0, d1] = [await judge(f), await judge(g)];
+    log("before", d0.rateImpact?.addonRate, "after", head(d1), d1.rateImpact?.addonRate, d1.rateImpact?.reliefNote);
+    log(GM);
+  });
+});

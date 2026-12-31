@@ -8,9 +8,11 @@
  * ⚠️ `engineInput`을 그대로 고친다(주 자산 토지의 `primaryContextForCompanionRate`) — 종전 route 본문과 같은 동작이다.
  */
 import { inheritedShareResidenceMonths } from "@/lib/api/transfer-tax-schema-household-refines";
+import { splitInheritedSpouseShareResidence } from "@/lib/api/transfer-tax-schema-household-refines";
 import { shareStartsLaterThanPrimary } from "@/lib/api/transfer-tax-schema-household-refines";
 import { isOneHouseExemptionAsset } from "@/lib/calc/housing-like-asset";
 import { bundledCrisisOriginNotices } from "./bundled-crisis-origin-notice";
+import { earlierShareResidenceNotices } from "./bundled-earlier-share-residence-notice";
 import { bundledRightExemptionNotices } from "./bundled-right-4ho-notices";
 import type { TaxRatesMap } from "@/lib/db/tax-rates";
 import type { TransferTaxInput } from "@/lib/tax-engine/transfer-tax";
@@ -21,7 +23,7 @@ import {
   type TransferTaxItemInput,
 } from "@/lib/tax-engine/transfer-tax-aggregate";
 import { calculateHoldingPeriod } from "@/lib/tax-engine/tax-utils";
-import { buildMixedUseCompanionItems } from "./mixed-use-part-cards";
+import { buildMixedUseCompanionItems } from "./mixed-use-companion-items";
 import type { MixedUseCompanionContext } from "./bundled-companion-types";
 import { SHARE_HOUSE_FACT_KEYS, type ShareHouseFacts } from "./bundled-companion-types";
 import { ROW_COUNT_EXCLUSION_TYPES } from "@/lib/calc/house-count-exclusion-rows";
@@ -41,6 +43,7 @@ import { burdenedGiftBundleKind } from "@/lib/calc/burdened-gift-transfer-price-
 import { shareWholePropertyPrice } from "./bundled-apportionment";
 import { appurtenantLimitShareOf } from "./bundled-companion-split";
 import { asReverseUnitHouse, resolveReverseAppurtenantUnit, reverseUnitHouseFacts, splitReversePrimaryLand } from "./bundled-reverse-appurtenant";
+import { withMixedCardSellingStd } from "./mixed-use-roster-facts";
 import { asHouseholdFactsCompanionHouse } from "./bundled-reverse-appurtenant";
 import { aggregateWithSameDayRightWarning, withSameDayRightsHeldOnItems } from "@/lib/tax-engine/one-house/same-day-right";
 import type { GbBundledAssetDetail } from "@/lib/tax-engine/types/transfer-aggregate.types";
@@ -182,10 +185,9 @@ export function calculateBundledTransfer(
   const mixedUseCtx = {
     rates,
     globals: {
-      regionCode: data.regionCode,
-      regionInDesignatedDistrict: data.regionInDesignatedDistrict,
       oneHouseExemptionProviso: engineInput.oneHouseExemptionProviso,
       temporaryTwoHouse: engineInput.temporaryTwoHouse,
+      rightThreeYearException: engineInput.rightThreeYearException, // SR1225-04
       // §155의3 상생임대 (P5-c) — ⚠️ Date 변환본(`engineInput`).
       winWinRentalHouse: engineInput.winWinRentalHouse,
       specialHouseExclusions: engineInput.specialHouseExclusions,
@@ -227,6 +229,13 @@ export function calculateBundledTransfer(
     mixedBgDetailsByAsset[assetId] = breakdown;
   };
   const mixedRentalNotices: string[] = [];
+  const mixedSkippedDeductions = new Map<string, string>();
+  const onMixedSkippedDeduction = (assetId: string, notice: string) => void mixedSkippedDeductions.set(assetId, notice);
+  // SR1225-22 — 겸용 자산별 중과 판정 기준시가(자산 id 키). 명부는 세대 사실을 덮은 뒤에야 정해지므로 카드 목록이 다 만들어진 뒤 싣는다.
+  const mixedSellingStd: Record<string, number> = {};
+  const onMixedSellingStd = (assetId: string, price: number) => {
+    mixedSellingStd[assetId] = price;
+  };
   const itemsRaw: TransferTaxItemInput[] = apportioned.flatMap<TransferTaxItemInput>((a, idx) => {
     if (a.assetId === "primary") {
       // 주 자산: engineInput을 복제 + 안분 결과로 양도·취득·필요경비 덮어쓰기
@@ -253,7 +262,9 @@ export function calculateBundledTransfer(
         propertyId: "primary",
         propertyLabel: a.assetLabel,
         // F-13 — 주 자산 주택은 배율 이내 부수토지 카드와 「1세대1주택 단위」를 이룬다(합산 엔진이 묶는다).
-        oneHouseUnitRole: engineInput.propertyType === "housing" ? ("house" as const) : undefined,
+        //   SR1225-28 — 재개발 완공 아파트도 주택이다(일반 주택 짝과 같은 단위·중과 판정).
+        oneHouseUnitRole:
+          engineInput.propertyType === "housing" || engineInput.propertyType === "redevelopment_apt" ? ("house" as const) : undefined,
         /**
          * 가산세는 **신고서 단위**로만 부과한다 — 아래 (6)에서 aggregate에 직접 넘긴다.
          * `...engineInput` 스프레드로 자산-수준에도 실리면 `transfer-tax-aggregate.ts:458`이
@@ -302,6 +313,8 @@ export function calculateBundledTransfer(
             isAxisB: isFullFractionalBundle,
             onMixedBgDetail,
             onNblNotices: (n) => mixedRentalNotices.push(...n), // NBL2611-C5 — 같은 sink(마지막에 중복 문장은 거른다)
+            onMixedSkippedDeduction,
+            onMixedSellingStd,
             rentalResidence: { input: engineInput, onNotices: (n) => mixedRentalNotices.push(...n) },
           },
         );
@@ -326,18 +339,24 @@ export function calculateBundledTransfer(
     }
     // 컴패니언 자산 빌드 + 한도 초과 split — bundled-split-helpers.ts로 추출
     const rawC = companions[idx - 1];
+    // 축 B — 같은 주택에 산 기간이라 주 자산 값을 승계한다. 컴패니언에는 거주 입력칸이 없다. 부수토지는 `buildCompanionEngineInputs`가 맡는다.
+    const inherited =
+      rawC.residencePeriodMonths === undefined && isFullFractionalBundle && rawC.landNature !== "appurtenant_to_housing" && engineInput.residencePeriodMonths !== undefined
+        ? inheritedShareResidenceMonths(engineInput.residencePeriodMonths, rawC, data)
+        : undefined;
+    // 종전 · 신축주택 거주를 나눠 보낸 재개발 지분은 그 값을 읽는다(승계 값은 쓰지 않는다).
+    const redevSplit = rawC.redevelopment?.priorHouseResidenceMonths !== undefined || rawC.redevelopment?.newHouseResidenceMonths !== undefined;
+    const spouseShare = inherited !== undefined && !redevSplit ? splitInheritedSpouseShareResidence(inherited, rawC.carryoverTaxation, data.transferDate) : undefined;
     // 함께양도 묶음의 지분 컴패니언(apportioned) — 물건 전체 양도가액을 안분액 ÷ 지분율로 채운다(12억 분모).
     const c = {
       ...rawC,
       totalPropertyTransferPrice: shareWholePropertyPrice(
         rawC.totalPropertyTransferPrice, rawC.ownershipRatio, a.allocatedSalePrice, isFullFractionalBundle,
       ),
-      // 축 B — 같은 주택에 산 기간이라 주 자산 값을 승계한다. 컴패니언에는 거주 입력칸이 없다. 부수토지는 `buildCompanionEngineInputs`가 맡는다.
-      residencePeriodMonths:
-        rawC.residencePeriodMonths ??
-        (isFullFractionalBundle && rawC.landNature !== "appurtenant_to_housing" && engineInput.residencePeriodMonths !== undefined
-          ? inheritedShareResidenceMonths(engineInput.residencePeriodMonths, rawC, data)
-          : undefined),
+      residencePeriodMonths: rawC.residencePeriodMonths ?? spouseShare?.residencePeriodMonths ?? inherited,
+      ...(spouseShare && rawC.carryoverTaxation
+        ? { carryoverTaxation: { ...rawC.carryoverTaxation, donorPriorHouseholdResidenceMonths: spouseShare.donorPriorHouseholdResidenceMonths } }
+        : {}),
     };
     const built = buildCompanionEngineInputs(c, a, {
       primaryCtxForSplit,
@@ -345,6 +364,7 @@ export function calculateBundledTransfer(
       primaryAcquisitionCause: data.acquisitionCause,
       primaryEngineInput: {
         householdHousingCount: engineInput.householdHousingCount,
+        rosterOnPrimaryAsset: (engineInput.houses?.length ?? 0) > 0, // SR1225-79
         // 세대 단위 — 컴패니언 주택도 §89②·§104⑦ 판정을 받아야 한다(R-5).
         presaleRights: engineInput.presaleRights,
         rightThreeYearException: engineInput.rightThreeYearException,
@@ -401,6 +421,11 @@ export function calculateBundledTransfer(
       isAxisB: isFullFractionalBundle,
       onMixedBgDetail,
       onMixedNblNotices: (n) => mixedRentalNotices.push(...n), // NBL2611-C5
+      onMixedSkippedDeduction,
+      onMixedSellingStd,
+      // D2-R1 — 아래 두 덮어쓰기가 카드에 실을 세대 사실을 겸용 서브엔진도 본다(§155② · §155⑥⑦⑧)
+      mixedHouseholdFacts:
+        (reverseUnit && c.assetId === reverseUnit.houseAssetId) || (!reverseUnit && data.householdFactsCompanionAssetId === c.assetId) ? engineInput : undefined,
     });
     if (reverseUnit && c.assetId === reverseUnit.houseAssetId) return built.map((it) => asReverseUnitHouse(it, reverseUnit, engineInput));
     // NH-14 후속 — 첫 자산이 주택이 아닌데 이 주택이 세대·주택 현황의 기준 자산이면(④가 id를 싣는다) 본문 최상위 세대 사실은 이 주택의 것이다.
@@ -412,7 +437,10 @@ export function calculateBundledTransfer(
   // 축 B(같은 물건 지분 분할 — 한 사람이 나눠 취득해 전부 양도)는 서버가 다자산 구성에서 도출해 표시한다(#11 — 공유와 구별).
   const markSole = (it: TransferTaxItemInput): TransferTaxItemInput =>
     isFullFractionalBundle ? { ...it, soleSplitAcquisition: true } : it;
-  const items: TransferTaxItemInput[] = itemsRaw.map(markSole);
+  // SR1225-60 — 기준시가 안분 방식의 양도가액은 입력값이 아니다(전액 수용이어도 보상액 합계와 다르다).
+  const markApportioned = (it: TransferTaxItemInput): TransferTaxItemInput =>
+    isActualMode || isFullFractionalBundle ? it : { ...it, transferPriceApportioned: true };
+  const items: TransferTaxItemInput[] = itemsRaw.map(markSole).map(markApportioned).map((it) => withMixedCardSellingStd(it, mixedSellingStd));
   const gbCarryoverUnits = toGbCarryoverUnits(gbCarryoverDrafts, items, markSole);
 
   // (6) 다건 엔진 호출
@@ -471,6 +499,12 @@ export function calculateBundledTransfer(
   for (const notice of mixedRentalNotices) {
     if (!aggregated.warnings.some((w) => w.includes(notice))) aggregated.warnings.push(notice);
   }
+  // D1-V8 — 그 자산의 카드가 스스로 낸 조문(과세분이 있는 주택 카드)은 겹쳐 싣지 않는다.
+  for (const [assetId, notice] of mixedSkippedDeductions) {
+    const article = notice.replace(/^\[.*?\] /, "").split(" — ")[0];
+    const cards = aggregated.properties.filter((p) => p.propertyId.endsWith(`#${assetId}`));
+    if (!cards.some((p) => p.steps.some((s) => s.label.startsWith(article)))) aggregated.warnings.push(notice);
+  }
   // 일반건물 부담부증여 × 본인 신축 §114조의2 가산세가 붙었으면 고지(Q-14) — 단건(`runActualGeneralBuildingOnce`)과 같은 문구·같은 조건.
   //   전 자산 부담부증여 묶음에서 카드의 `penaltyAxis`는 GB 부담부증여 카드만 싣는다(일반 양도 GB 카드의 감정 신호는 혼합 묶음이라 ⑧이 막는다).
   if (isAllBurdenedGift && items.some((it) => it.penaltyAxis) && !aggregated.warnings.includes(GB_BG_SELF_BUILT_NOTICE)) {
@@ -509,6 +543,7 @@ export function calculateBundledTransfer(
   ) {
     aggregated.warnings.push(AXIS_B_LATER_SHARE_RESIDENCE_NOTICE);
   }
+  if (isFullFractionalBundle) aggregated.warnings.push(...earlierShareResidenceNotices(companions, data, items, aggregated));
   // 늦게 취득한 지분 — 중과 배제의 보유·취득 요건을 그 지분 취득일로 판정했다(`axis-b-late-share-surcharge-and-rhe-dead-end.plan.md` Q-A2 a).
   //   조정대상지역 2주택 이상으로 중과 판정을 받은 카드에만 — 그 밖에는 이 판정이 결론에 닿지 않는다.
   if (isFullFractionalBundle) {

@@ -1,0 +1,191 @@
+
+== 기본 · 양도 2026-07-01
+주택/카드 iss=[]
+     single n=2 multi_house_2 app=undefined sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=907435000 loc=90743500 ref=682810000
+주택/명부 iss=[]
+     single n=2 multi_house_2 app=undefined sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=907435000 loc=90743500 ref=682810000
+겸용/카드 iss=[]
+     mixed n=2 multi_house_2 app=true sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=705060744 loc=70506074 ref=557101530
+겸용/명부 iss=[]
+     mixed n=2 multi_house_2 app=true sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=705060744 loc=70506074 ref=557101530
+주택BG/카드 iss=[]
+     single n=2 multi_house_2 app=undefined sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=334510000 loc=33451000 ref=244885000
+주택BG/명부 iss=[]
+     single n=2 multi_house_2 app=undefined sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=334510000 loc=33451000 ref=244885000
+겸용BG/카드 iss=[]
+     mixed n=2 multi_house_2 app=true sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=248997620 loc=24899762 ref=194402238
+겸용BG/명부 iss=[]
+     mixed n=2 multi_house_2 app=true sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=248997620 loc=24899762 ref=194402238
+겸용+토지/카드 iss=[]
+     agg tax=705060744 loc=70506074 :: mu-house-land[g543892120 l0 r0.62 +0.2 - sus-] mu-house-bld[g445002644 l0 r0.6 +0.2 - sus-] 
+겸용+토지/명부 iss=[]
+     agg tax=705060744 loc=70506074 :: mu-house-land[g543892120 l0 r0.62 +0.2 - sus-] mu-house-bld[g445002644 l0 r0.6 +0.2 - sus-] 
+토지+겸용/카드 iss=[]
+     agg tax=153989032 loc=15398903 ::  mu-house-land[g543892120 l11095398 r0.15 +undefined - sus-] mu-house-bld[g445002644 l9078053 r0.15 +undefined - sus-] 
+토지+겸용/명부 iss=[]
+     agg tax=705060744 loc=70506074 ::  mu-house-land[g543892120 l0 r0.62 +0.2 - sus-] mu-house-bld[g445002644 l0 r0.6 +0.2 - sus-] 
+주택+토지/카드 iss=[]
+     agg tax=907435000 loc=90743500 :: primary[g1500000000 l0 r0.65 +0.2 - sus-] 
+주택+토지/명부 iss=[]
+     agg tax=907435000 loc=90743500 :: primary[g1500000000 l0 r0.65 +0.2 - sus-] 
+겸용지분/카드 iss=[]
+     agg tax=705060744 loc=70506074 :: mu-house-land[g326335272 l0 r0.6 +0.2 - sus-] mu-house-bld[g267001586 l0 r0.58 +0.2 - sus-] mu-house-land[g217556848 l0 r0.58 +0.2 - sus-] mu-house-bld[g178001057 l0 r0.58 +0.2 - sus-] mu-comm-bld[g46218932 l11092543 r0.1
+겸용지분/명부 iss=[]
+     agg tax=705060744 loc=70506074 :: mu-house-land[g326335272 l0 r0.6 +0.2 - sus-] mu-house-bld[g267001586 l0 r0.58 +0.2 - sus-] mu-house-land[g217556848 l0 r0.58 +0.2 - sus-] mu-house-bld[g178001057 l0 r0.58 +0.2 - sus-] mu-comm-bld[g46218932 l11092543 r0.1
+재개발/카드 iss=[]
+     single n=2 multi_house_2 app=true sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=907435000 loc=90743500 ref=682810000
+재개발/명부 iss=[]
+     single n=2 multi_house_2 app=true sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=907435000 loc=90743500 ref=682810000
+
+== 상속 5년(2023-06-01) · 양도 2026-07-01
+주택/카드 iss=[]
+     single n=2 multi_house_2 app=undefined sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=907435000 loc=90743500 ref=682810000
+주택/명부 iss=[]
+     single n=2 undefined app=undefined sus=false cr=- bar=- xr=[inherited_house_5years] +undefined ltd=90000000 tax=567435000 loc=56743500
+겸용/카드 iss=[]
+     mixed n=2 multi_house_2 app=true sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=735294260 loc=73529426 ref=593394836
+겸용/명부 iss=[]
+     mixed n=2 none app=false sus=false cr=- bar=- xr=[inherited_house_5years] +undefined ltd=57688524 tax=567435000 loc=56743500
+주택BG/카드 iss=[]
+     single n=2 multi_house_2 app=undefined sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=334510000 loc=33451000 ref=244885000
+주택BG/명부 iss=[]
+     single n=2 undefined app=undefined sus=false cr=- bar=- xr=[inherited_house_5years] +undefined ltd=36000000 tax=199890000 loc=19989000
+겸용BG/카드 iss=[]
+     mixed n=2 multi_house_2 app=true sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=260318493 loc=26031849 ref=209581673
+겸용BG/명부 iss=[]
+     mixed n=2 none app=false sus=false cr=- bar=- xr=[inherited_house_5years] +undefined ltd=23075409 tax=199890001 loc=19989000
+겸용+토지/카드 iss=[]
+     agg tax=735294260 loc=73529426 :: mu-house-land[g528811474 l0 r0.62 +0.2 - sus-] mu-house-bld[g432663935 l0 r0.6 +0.2 - sus-] 
+겸용+토지/명부 iss=[]
+     agg tax=567435000 loc=56743500 :: mu-house-land[g528811474 l31728688 r0.4 +undefined - sus- xr:inherited_house_5years] mu-house-bld[g432663935 l25959836 r0.4 +undefined - sus- xr:inherited_house_5years] 
+토지+겸용/카드 iss=[]
+     agg tax=567435000 loc=56743500 ::  mu-house-land[g528811474 l31728688 r0.4 +undefined - sus-] mu-house-bld[g432663935 l25959836 r0.4 +undefined - sus-] 
+토지+겸용/명부 iss=[]
+     agg tax=567435000 loc=56743500 ::  mu-house-land[g528811474 l31728688 r0.4 +undefined - sus- xr:inherited_house_5years] mu-house-bld[g432663935 l25959836 r0.4 +undefined - sus- xr:inherited_house_5years] mu-comm-bld[g123025336 l7381520 r0.35 +undefined - sus- xr:inherited_house_5ye
+주택+토지/카드 iss=[]
+     agg tax=907435000 loc=90743500 :: primary[g1500000000 l0 r0.65 +0.2 - sus-] 
+주택+토지/명부 iss=[]
+     agg tax=567435000 loc=56743500 :: primary[g1500000000 l90000000 r0.45 +undefined - sus- xr:inherited_house_5years] 
+겸용지분/카드 iss=[]
+     agg tax=735294261 loc=73529426 :: mu-house-land[g317286884 l0 r0.6 +0.2 - sus-] mu-house-bld[g259598361 l0 r0.58 +0.2 - sus-] mu-house-land[g211524589 l0 r0.58 +0.2 - sus-] mu-house-bld[g173065574 l0 r0.58 +0.2 - sus-] mu-comm-bld[g49210134 l2952608 r0.15 +
+겸용지분/명부 iss=[]
+     agg tax=567435000 loc=56743500 :: mu-house-land[g317286884 l19037213 r0.38 +undefined - sus- xr:inherited_house_5years] mu-house-bld[g259598361 l15575901 r0.38 +undefined - sus- xr:inherited_house_5years] mu-house-land[g211524589 l12691475 r0.38 +undefined - sus-
+재개발/카드 iss=[]
+     single n=2 multi_house_2 app=true sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=907435000 loc=90743500 ref=682810000
+재개발/명부 iss=[]
+     single n=2 multi_house_2 app=true sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=907435000 loc=90743500 ref=682810000
+
+== 다목 · 양도 2026-07-01
+주택/카드 iss=[]
+     single n=2 multi_house_2 app=undefined sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=907435000 loc=90743500 ref=682810000
+주택/명부 iss=[]
+     single n=2 undefined app=undefined sus=true cr=- bar=- xr=[] +undefined ltd=360000000 tax=445935000 loc=44593500
+겸용/카드 iss=[]
+     mixed n=2 multi_house_2 app=true sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=705060744 loc=70506074 ref=557101530
+겸용/명부 iss=[]
+     mixed n=2 multi_house_2 app=false sus=true cr=- bar=- xr=[] +undefined ltd=237334742 tax=445935000 loc=44593500
+주택BG/카드 iss=[]
+     single n=2 multi_house_2 app=undefined sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=334510000 loc=33451000 ref=244885000
+주택BG/명부 iss=[]
+     single n=2 undefined app=undefined sus=true cr=- bar=- xr=[] +undefined ltd=144000000 tax=155460000 loc=15546000
+겸용BG/카드 iss=[]
+     mixed n=2 multi_house_2 app=true sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=248997620 loc=24899762 ref=194402238
+겸용BG/명부 iss=[]
+     mixed n=2 multi_house_2 app=false sus=true cr=- bar=- xr=[] +undefined ltd=94933896 tax=155460001 loc=15546000
+겸용+토지/카드 iss=[]
+     agg tax=705060744 loc=70506074 :: mu-house-land[g543892120 l0 r0.62 +0.2 - sus-] mu-house-bld[g445002644 l0 r0.6 +0.2 - sus-] 
+겸용+토지/명부 iss=[]
+     agg tax=445935000 loc=44593500 :: mu-house-land[g543892120 l130534108 r0.4 +undefined - sus-] mu-house-bld[g445002644 l106800634 r0.4 +undefined - sus-] 
+토지+겸용/카드 iss=[]
+     agg tax=153989032 loc=15398903 ::  mu-house-land[g543892120 l11095398 r0.15 +undefined - sus-] mu-house-bld[g445002644 l9078053 r0.15 +undefined - sus-] 
+토지+겸용/명부 iss=[]
+     agg tax=445935000 loc=44593500 ::  mu-house-land[g543892120 l130534108 r0.4 +undefined - sus-] mu-house-bld[g445002644 l106800634 r0.4 +undefined - sus-] 
+주택+토지/카드 iss=[]
+     agg tax=907435000 loc=90743500 :: primary[g1500000000 l0 r0.65 +0.2 - sus-] 
+주택+토지/명부 iss=[]
+     agg tax=445935000 loc=44593500 :: primary[g1500000000 l360000000 r0.45 +undefined - sus-] 
+겸용지분/카드 iss=[]
+     agg tax=705060744 loc=70506074 :: mu-house-land[g326335272 l0 r0.6 +0.2 - sus-] mu-house-bld[g267001586 l0 r0.58 +0.2 - sus-] mu-house-land[g217556848 l0 r0.58 +0.2 - sus-] mu-house-bld[g178001057 l0 r0.58 +0.2 - sus-] mu-comm-bld[g46218932 l11092543 r0.1
+겸용지분/명부 iss=[]
+     agg tax=445935001 loc=44593500 :: mu-house-land[g326335272 l78320465 r0.38 +undefined - sus-] mu-house-bld[g267001586 l64080380 r0.38 +undefined - sus-] mu-house-land[g217556848 l52213643 r0.38 +undefined - sus-] mu-house-bld[g178001057 l42720253 r0.35 +undefined - sus-] mu-comm-land[g158223163 l37973559 r0.35 +u
+재개발/카드 iss=[]
+     single n=2 multi_house_2 app=true sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=907435000 loc=90743500 ref=682810000
+재개발/명부 iss=[]
+     single n=2 multi_house_2 app=false sus=true cr=- bar=- xr=[] +undefined ltd=438000000 tax=410835000 loc=41083500
+
+== 기준시가 9천만(정비구역 모름·미답) · 양도 2026-07-01
+주택/카드 iss=[]
+     single n=2 undefined app=undefined sus=false cr=- bar=- xr=[low_price_two_house] +undefined ltd=360000000 tax=445935000 loc=44593500
+주택/명부 iss=["1:sellingHouseExclusion.redevelopmentZoneAnswer:양도 주택이 정비구역·사업시행구역에 소재하는지 답하세요 — 모르면 「모름」을"]
+     single n=2 undefined app=undefined sus=false cr=- bar=- xr=[low_price_two_house] +undefined ltd=360000000 tax=445935000 loc=44593500
+겸용/카드 iss=[]
+     mixed n=2 multi_house_2 app=true sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=733672794 loc=73367279 ref=573132565
+겸용/명부 iss=["1:sellingHouseExclusion.redevelopmentZoneAnswer:양도 주택이 정비구역·사업시행구역에 소재하는지 답하세요 — 모르면 「모름」을"]
+     mixed n=2 multi_house_2 app=true sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=733672794 loc=73367279 ref=573132565
+주택BG/카드 iss=[]
+     single n=2 undefined app=undefined sus=false cr=- bar=- xr=[low_price_two_house] +undefined ltd=144000000 tax=155460000 loc=15546000
+주택BG/명부 iss=["1:sellingHouseExclusion.redevelopmentZoneAnswer:양도 주택이 정비구역·사업시행구역에 소재하는지 답하세요 — 모르면 「모름」을"]
+     single n=2 undefined app=undefined sus=false cr=- bar=- xr=[low_price_two_house] +undefined ltd=144000000 tax=155460000 loc=15546000
+겸용BG/카드 iss=[]
+     mixed n=2 multi_house_2 app=true sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=260041830 loc=26004183 ref=197784014
+겸용BG/명부 iss=["1:sellingHouseExclusion.redevelopmentZoneAnswer:양도 주택이 정비구역·사업시행구역에 소재하는지 답하세요 — 모르면 「모름」을"]
+     mixed n=2 multi_house_2 app=true sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=260041830 loc=26004183 ref=197784014
+겸용+토지/카드 iss=[]
+     agg tax=733672794 loc=73367279 :: mu-house-land[g334208552 l0 r0.6 +0.2 - sus-] mu-house-bld[g738559640 l0 r0.62 +0.2 - sus-] 
+겸용+토지/명부 iss=["1:sellingHouseExclusion.redevelopmentZoneAnswer:양도 주택이 정비구역·사업시행구역에 소재하는지 답하세요 — 모르면 「모름」을"]
+     agg tax=445935000 loc=44593500 :: mu-house-land[g334208552 l80210052 r0.38 +undefined - sus- xr:low_price_two_house] mu-house-bld[g738559640 l177254313 r0.42 +undefined - sus- xr:low_price_two_house] 
+토지+겸용/카드 iss=[]
+     agg tax=148595484 loc=14859548 ::  mu-house-land[g334208552 l11229407 r0.15 +undefined - sus-] mu-house-bld[g738559640 l24815603 r0.24 +undefined - sus-] 
+토지+겸용/명부 iss=["1:sellingHouseExclusion.redevelopmentZoneAnswer:양도 주택이 정비구역·사업시행구역에 소재하는지 답하세요 — 모르면 「모름」을"]
+     agg tax=445935000 loc=44593500 ::  mu-house-land[g334208552 l80210052 r0.38 +undefined - sus- xr:low_price_two_house] mu-house-bld[g738559640 l177254313 r0.42 +undefined - sus- xr:low_price_two_house] 
+주택+토지/카드 iss=[]
+     agg tax=445935000 loc=44593500 :: primary[g1500000000 l360000000 r0.45 +undefined - sus- xr:low_price_two_house] 
+주택+토지/명부 iss=["1:sellingHouseExclusion.redevelopmentZoneAnswer:양도 주택이 정비구역·사업시행구역에 소재하는지 답하세요 — 모르면 「모름」을"]
+     agg tax=445935000 loc=44593500 :: primary[g1500000000 l360000000 r0.45 +undefined - sus- xr:low_price_two_house] 
+겸용지분/카드 iss=[]
+     agg tax=733672793 loc=73367279 :: mu-house-land[g200525132 l0 r0.58 +0.2 - sus-] mu-house-bld[g443135783 l0 r0.6 +0.2 - sus-] mu-house-land[g133683421 l0 r0.55 +0.2 - sus-] mu-house-bld[g295423855 l0 r0.58 +0.2 - sus-] mu-comm-bld[g73668418 l17680420 r0.2
+겸용지분/명부 iss=["1:sellingHouseExclusion.redevelopmentZoneAnswer:양도 주택이 정비구역·사업시행구역에 소재하는지 답하세요 — 모르면 「모름」을"]
+     agg tax=445935001 loc=44593500 :: mu-house-land[g200525132 l48126031 r0.38 +undefined - sus- xr:low_price_two_house] mu-house-bld[g443135783 l106352587 r0.4 +undefined - sus- xr:low_price_two_house] mu-house-land[g133683421 l32084021 r0.35 +undefined - sus- xr:low_pr
+재개발/카드 iss=[]
+     single n=2 none app=false sus=false cr=- bar=- xr=[low_price_two_house] +undefined ltd=438000000 tax=410835000 loc=41083500
+재개발/명부 iss=["1:sellingHouseExclusion.redevelopmentZoneAnswer:양도 주택이 정비구역·사업시행구역에 소재하는지 답하세요 — 모르면 「모름」을"]
+     single n=2 none app=false sus=false cr=- bar=- xr=[low_price_two_house] +undefined ltd=438000000 tax=410835000 loc=41083500
+
+== 완화 yes 2027 · 양도 2027-07-01
+주택/카드 iss=[]
+     single n=2 multi_house_2 app=undefined sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=907435000 loc=90743500 ref=682810000
+주택/명부 iss=[]
+     single n=2 multi_house_2 app=undefined sus=false cr=- bar=- xr=[] +0.05 ltd=0 tax=682810000 loc=90743500
+겸용/카드 iss=[]
+     mixed n=2 multi_house_2 app=true sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=700971902 loc=70097190 ref=553012688
+겸용/명부 iss=[]
+     mixed n=2 multi_house_2 app=true sus=false cr=- bar=- xr=[] +0.05 ltd=0 tax=553012688 loc=70097190
+주택BG/카드 iss=[]
+     single n=2 multi_house_2 app=undefined sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=334510000 loc=33451000 ref=244885000
+주택BG/명부 iss=[]
+     single n=2 multi_house_2 app=undefined sus=false cr=- bar=- xr=[] +0.05 ltd=0 tax=244885000 loc=33451000
+겸용BG/카드 iss=[]
+     mixed n=2 multi_house_2 app=true sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=247443860 loc=24744386 ref=192684924
+겸용BG/명부 iss=[]
+     mixed n=2 multi_house_2 app=true sus=false cr=- bar=- xr=[] +0.05 ltd=0 tax=192684924 loc=24744386
+겸용+토지/카드 iss=[]
+     agg tax=700971902 loc=70097190 :: mu-house-land[g543892120 l0 r0.62 +0.2 - sus-] mu-house-bld[g445002644 l0 r0.6 +0.2 - sus-] 
+겸용+토지/명부 iss=[]
+     agg tax=553012688 loc=70097190 :: mu-house-land[g543892120 l0 r0.47 +0.05 - sus-] mu-house-bld[g445002644 l0 r0.45 +0.05 - sus-] 
+토지+겸용/카드 iss=[]
+     agg tax=149227742 loc=14922774 ::  mu-house-land[g543892120 l12020015 r0.15 +undefined - sus-] mu-house-bld[g445002644 l9834558 r0.15 +undefined - sus-] 
+토지+겸용/명부 iss=[]
+     agg tax=553012688 loc=70097190 ::  mu-house-land[g543892120 l0 r0.47 +0.05 - sus-] mu-house-bld[g445002644 l0 r0.45 +0.05 - sus-] 
+주택+토지/카드 iss=[]
+     agg tax=907435000 loc=90743500 :: primary[g1500000000 l0 r0.65 +0.2 - sus-] 
+주택+토지/명부 iss=[]
+     agg tax=682810000 loc=90743500 :: primary[g1500000000 l0 r0.5 +0.05 - sus-] 
+겸용지분/카드 iss=[]
+     agg tax=700971902 loc=70097190 :: mu-house-land[g326335272 l0 r0.6 +0.2 - sus-] mu-house-bld[g267001586 l0 r0.58 +0.2 - sus-] mu-house-land[g217556848 l0 r0.58 +0.2 - sus-] mu-house-bld[g178001057 l0 r0.58 +0.2 - sus-] mu-comm-bld[g46218932 l12016922 r0.1
+겸용지분/명부 iss=[]
+     agg tax=553012688 loc=70097190 :: mu-house-land[g326335272 l0 r0.45 +0.05 - sus-] mu-house-bld[g267001586 l0 r0.43 +0.05 - sus-] mu-house-land[g217556848 l0 r0.43 +0.05 - sus-] mu-house-bld[g178001057 l0 r0.43 +0.05 - sus-] mu-comm-bld[g46218932 l12016922
+재개발/카드 iss=[]
+     single n=2 multi_house_2 app=true sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=907435000 loc=90743500 ref=682810000
+재개발/명부 iss=[]
+     single n=2 multi_house_2 app=true sus=false cr=- bar=- xr=[] +0.05 ltd=0 tax=682810000 loc=90743500
+

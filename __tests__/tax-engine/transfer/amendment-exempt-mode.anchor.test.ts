@@ -136,8 +136,8 @@ describe("대조군 — 면제는 다른 축을 건드리지 않는다", () => {
       DETERMINED,
     );
     expect(r.underReportingPenalty).toBe(0);
-    expect(r.latePaymentPenalty).toBe(4_950_000);
-    expect(r.totalPayable).toBe(24_950_000);
+    expect(r.latePaymentPenalty).toBe(4_954_400);
+    expect(r.totalPayable).toBe(24_954_400);
   });
 
   it("추가납부세액이 0이면 아무 가산세도 없다", () => {

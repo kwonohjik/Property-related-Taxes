@@ -1,0 +1,83 @@
+import { it, afterEach, expect } from "vitest";
+import { render, cleanup } from "@testing-library/react";
+import { scenario, rng, calcInheritanceTax, mkInput } from "./_gen";
+import { buildSummaryTable } from "@/lib/calc/heir-allocation-summary";
+import { buildFilingForm9Data } from "@/lib/calc/filing-form-9-data";
+import { buildBuppyo2Data } from "@/lib/calc/besshi-buppyo-2-data";
+import { buildInheritanceSummaryRows } from "@/lib/pdf/inheritance-summary-rows";
+import { AllocationBreakdownSection } from "@/components/calc/results/allocation-breakdown/AllocationBreakdownSection";
+import type { PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
+afterEach(cleanup);
+
+it("extra", () => {
+  const bad: Record<string, string[]> = {};
+  const push = (k: string, m: string) => { (bad[k] ??= []).push(m); };
+  let n = 0, clampSkip = 0;
+  for (let seed = 5001; seed <= 6500; seed++) {
+    const s = scenario(seed);
+    const r0 = rng(seed * 7 + 3);
+    const death = r0() < 0.15 ? "1999-07-01" : r0() < 0.15 ? "2000-07-01" : s.input.deathDate;
+    const y = Number(death.slice(0, 4));
+    const pre2001 = y <= 2000;
+    let heirs = s.heirs, gifts = s.gifts, items = s.items;
+    const credit: Record<string, unknown> = { ...s.input.creditInput }; delete credit.priorGifts; delete credit.isFiledOnTime;
+    if (pre2001) {
+      heirs = heirs.filter((h) => h.id !== "corp"); 
+      gifts = gifts.filter((g) => g.doneeId !== "corp" && !g.specialTreatmentType).map((g) => ({ ...g, giftDate: `${y - 1}-02-01` }));
+      items = items.map((it) => { const ha = it.heirAllocations!.filter((a) => a.heirId !== "corp"); const lost = it.heirAllocations!.filter((a) => a.heirId === "corp").reduce((q, a) => q + a.amount, 0); return { ...it, heirAllocations: ha.length ? ha.map((a, i) => (i === 0 ? { ...a, amount: a.amount + lost } : a)) : [{ heirId: "c1", amount: lost }] }; });
+      for (const k of Object.keys(credit)) if (k.startsWith("shortTerm")) delete credit[k];
+    }
+    if (r0() < 0.4) {
+      const m = 1 + Math.floor(r0() * 2);
+      gifts = [...gifts];
+      for (let i = 0; i < m; i++) gifts.push({ giftDate: `${y - 2}-05-0${i + 1}`, isHeir: false, beneficiaryType: "legatee", giftAmount: Math.floor(5e7 + r0() * 9e8), giftTaxBase: undefined, giftTaxPaid: Math.floor(5e6 + r0() * 2e8), doneeRelation: "none", manualDoneeName: `지인${i}` } as unknown as PriorGift);
+    }
+    if (r0() < 0.3) items = items.map((it, i) => (i === 0 ? { ...it, culturalHeritage: { isQualifying: true, type: "designated" }, culturalHeritageType: "designated" } as never : it));
+    const input = mkInput({ deathDate: death, heirs, items, gifts, credit, onTime: s.input.creditInput.isFiledOnTime });
+    let r; try { r = calcInheritanceTax(input); } catch (e) { push("throw", `${s.tag} ${(e as Error).message}`); continue; }
+    if (!r.heirAllocationResult) { push("noalloc", s.tag); continue; }
+    n++;
+    const c = r.creditDetail;
+    const corpP = r.corporateExemption?.priorGiftCreditAmount ?? 0;
+    const v = buildFilingForm9Data(r, heirs, death).values;
+    const tag = `${seed} ${death} ${heirs.map((h) => h.id)} g=${gifts.map((g) => g.doneeId ?? "수동")} def=${r.culturalHeritageDeferredTax} w=${r.warnings.length}`;
+    const over = r.computedTax + r.generationSkipSurcharge - (r.corporateExemption?.amount ?? 0) - c.totalCredit < 0;
+    if (over) clampSkip++;
+    if (!over && v["㉕"] - v["㉘"] !== r.finalTax) push("㉘≠㉕−결정세액", `${tag} ${v["㉕"] - v["㉘"]} vs ${r.finalTax} | ㉚${v["㉚"]} §28 ${c.giftTaxCredit}+${corpP} | ${r.warnings.join("|").slice(0, 160)}`);
+    if (!over && v["㉚"] !== c.giftTaxCredit + corpP) push("㉚≠§28", `${tag} ${v["㉚"]} vs ${c.giftTaxCredit + corpP}`);
+    const t = buildSummaryTable(r, heirs);
+    const row = (id: string) => t.rows.find((x) => x.rowId === id)?.total ?? 0;
+    if (!over && row("row-15-finalTax") !== r.finalTax) push("⑮≠결정세액", `${tag} ${row("row-15-finalTax")} vs ${r.finalTax} | ${r.warnings.join("|").slice(0, 200)}`);
+    if (!over && row("row-14-filingCredit") !== c.filingCredit) push("⑭≠㉞", tag);
+    if (!over && (row("row-14-filingCredit") !== c.filingCredit || row("row-15-finalTax") !== r.finalTax)) {
+      const ar = r.heirAllocationResult;
+      const neg = Object.values(ar.perHeir).some((p) => p.isTaxPayer !== false && p.preFilingCreditTax < 0);
+      const warned = r.warnings.some((w) => w.includes("배부표 ⑮"));
+      push(`불일치 분류 경고=${warned} 나목≤0=${ar.indirectDistributionBase <= 0} 음수⑬=${neg}`, `${tag} ⑭ ${row("row-14-filingCredit")}/${c.filingCredit} ⑮ ${row("row-15-finalTax")}/${r.finalTax} 과표 ${r.taxBase}`);
+    }
+    // 화면 부표2 ㉕~㉗ 합 vs 집계표 ② 상속인 칸
+    const b2 = buildBuppyo2Data(r, heirs, items, gifts, [], death);
+    for (const b of b2) {
+      const pg = r.heirAllocationResult.perHeir[b.heirId]?.priorGiftAmount ?? 0;
+      if (b.sectionTotal.priorGift13 + b.sectionTotal.priorGift30_5 + b.sectionTotal.priorGift30_6 !== pg) push("부표2 가산증여≠②", tag);
+    }
+    void buildInheritanceSummaryRows;
+    if (seed % 5 === 0) {
+      const { container, unmount } = render(<AllocationBreakdownSection result={r} heirs={heirs} />);
+      const txt = (container.textContent ?? "").replace(/\s+/g, " ");
+      if (/NaN|undefined|Infinity/.test(txt)) push("NaN/undefined", `${tag} ${txt.match(/.{40}(NaN|undefined|Infinity).{40}/)?.[0]}`);
+      unmount();
+      const a = r.heirAllocationResult;
+      const dist = r.computedTax - corpP - (a.nonPayerNaturalGiftCredit ?? 0);
+      if (dist !== a.distributableTax) push("배부대상 산식≠값", `${tag} ${dist} vs ${a.distributableTax}`);
+      for (const h of heirs) {
+        const p = a.perHeir[h.id]; if (!p || p.isTaxPayer === false || a.computedTaxShareDenominator <= 0) continue;
+        const e = (a.distributableTax * p.taxBaseShare) / a.computedTaxShareDenominator;
+        if (Math.abs(e - p.computedTaxShare) > 3) push("⑪ 산식≠값", `${tag} ${h.id} ${e} vs ${p.computedTaxShare}`);
+      }
+    }
+  }
+  console.log({ n, clampSkip });
+  for (const [k, a] of Object.entries(bad)) { console.log(`## ${k}: ${a.length}`); a.slice(0, 5).forEach((x) => console.log("   ", x)); }
+  expect(true).toBe(true);
+}, 300000);

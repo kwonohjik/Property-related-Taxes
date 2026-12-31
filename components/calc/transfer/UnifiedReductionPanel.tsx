@@ -16,6 +16,8 @@
  *   - native checkbox/radio 신규 작성 금지 (RadioCardGroup 정책)
  */
 
+import { rental973SplitLandDate } from "@/lib/calc/rental-97-3-split-land-date";
+import { isMixedUseHouseAsset } from "@/lib/calc/rental-97-3-split-land-date";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { AssetForm, AssetReductionForm } from "@/lib/stores/calc-wizard-store";
 import type { RentalReductionFormVariant } from "@/lib/stores/calc-wizard-asset-reduction";
@@ -424,7 +426,26 @@ export function UnifiedReductionPanel({ asset, assetIndex = 0, transferDate, onC
           <p className="text-xs" data-testid="mixed-use-reduction-housing-only-notice">
             선택한 감면 카드의 기준시가(취득시·5년 시점·양도시)는 건물 전체가 아니라 <b>주택부분과 그 부수토지</b>의
             기준시가로 입력하세요. 계산은 주택부분 양도소득금액에서만 차감하고, 상가부분에서는 차감하지 않습니다
-            (재산세과-1174 · 법령해석과-103).
+            (재산세과-1174 · 법령해석과-103). 배율을 넘는 주택 부수토지는 §98의3·§98의5·§98의6·§98의7·§98의8이면 차감 대상에
+            넣고(재산세과-861 — 확인 필요), §99·§99의3이면 넣지 않습니다.
+          </p>
+        </ToneCard>
+      )}
+      {isMixedUseHouseAsset(asset) && reductions.some((r) => r.type === "rental_97_3" || r.type === "rental_97_4") && (
+        <ToneCard tone="sky" title="겸용주택 — 임대 특례는 주택부분(부수토지 포함)에만 적용합니다" bodyClassName="space-y-1">
+          <p className="text-xs" data-testid="mixed-use-rental-lthd-housing-only-notice">
+            감면 카드의 기준시가(임대개시일·취득시·양도시 등)는 건물 전체가 아니라 <b>주택부분과 그 부수토지</b>의 기준시가로 입력하세요. 특례는
+            주택부분의 장기보유특별공제에만 반영하고 상가부분과 배율 초과 토지에는 적용하지 않습니다(재산세과-1174 · 법령해석과-103과 같은 방식 —
+            이 조문을 겸용주택에 적용한 해석례는 찾지 못해 확인이 필요합니다).
+          </p>
+        </ToneCard>
+      )}
+      {isMixedUseHouseAsset(asset) && reductions.some((r) => r.type === "unsold_98_2") && (
+        <ToneCard tone="sky" title="겸용주택 — §98의2 특례는 주택부분(부수토지 포함)에만 적용합니다" bodyClassName="space-y-1">
+          <p className="text-xs" data-testid="mixed-use-unsold982-housing-only-notice">
+            장기보유특별공제 표2 보유기간별 공제율과 기본세율을 주택부분에만 반영하고 상가부분과 배율 초과 토지에는 적용하지 않습니다(재산세과-1174와 같은
+            방식 — 이 조문을 겸용주택에 적용한 해석례는 찾지 못해 확인이 필요합니다). 배율 초과 토지는 §98의3에 「부수토지 면적 제한은 없다」는
+            회신(재산세과-861)이 있어 확인이 필요합니다.
           </p>
         </ToneCard>
       )}
@@ -525,6 +546,7 @@ export function UnifiedReductionPanel({ asset, assetIndex = 0, transferDate, onC
           assetHo={asset.addressHo || undefined}
           assetPhdSnapshot={assetPhdSnapshot}
           redevMember={redevMemberNewHouseScope(asset)}
+          splitLandDate973={rental973SplitLandDate(asset)}
           onRedevCompletionDateChange={(v) => onChange({ redevCompletionDate: v })}
         />
       ))}

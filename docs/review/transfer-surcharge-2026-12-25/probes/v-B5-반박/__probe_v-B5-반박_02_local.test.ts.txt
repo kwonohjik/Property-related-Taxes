@@ -1,0 +1,30 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => { const a = await o<typeof import("@/lib/db/tax-rates")>(); return { ...a, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => a.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+const log = (...a: unknown[]) => process.stdout.write(a.join(" ") + "\n");
+import { mk, single, multi, issues, brief, house } from "./__probe_v-B5-반박_harness";
+it("local", async () => {
+  // N2-01 위기취득
+  for (const others of [1, 2]) for (const acq of ["2009-03-15", "2009-03-16", "2011-08-08", "2012-12-31", "2013-01-01"]) for (const td of ["2026-08-20", "2027-03-02"]) {
+    const f = mk({ td, others, asset: { acquisitionDate: acq }, houses: Array.from({ length: others }, (_, i) => house(`o${i}`, { acquisitionDate: "2015-05-10" })) });
+    const x = await single(f);
+    log(`[crisis] n=${others + 1} acq=${acq} td=${td} ${brief(x)} iss=${JSON.stringify(issues(f)).slice(0, 200)}`);
+    if (acq === "2011-08-08" && others === 1 && td === "2026-08-20") log("[crisis-json] " + JSON.stringify(x.r).match(/[^"]{0,60}지방[^"]{0,120}/g)?.slice(0, 12).join(" || "));
+  }
+  // E1-05 5호 선언
+  for (const td of ["2020-08-20", "2021-02-16", "2021-02-17"]) for (const on of [false, true]) {
+    const f = mk({ td, others: 2, form: on ? { sellingHouseExclusion: { isTaxSpecialExemption: true } } : {} });
+    const x = await single(f);
+    log(`[5ho] ${td} on=${on} sent=${JSON.stringify(x.body?.sellingHouseExclusion ?? x.body?.houses?.find?.((h: any) => h.isTaxSpecialExemption) ?? null).slice(0, 120)} ${brief(x)} iss=${JSON.stringify(issues(f)).slice(0, 200)}`);
+  }
+}, 58000);
+it("2019 multi", async () => {
+  for (const y of [2018, 2019, 2020]) for (const others of [1, 2]) for (const [g1, g2] of [[250e6, 120e6], [180e6, 180e6]]) {
+    const one = (g: number, k: number) => mk({ td: `${y}-05-20`, others, price: String(400e6 + g), asset: { acquisitionDate: `${y - 1}-10-01`, fixedAcquisitionPrice: "400000000", addressJibun: `서울특별시 송파구 잠실동 ${k}` }, houses: Array.from({ length: others }, (_, i) => house(`o${i}`, { acquisitionDate: "2015-05-10" })) });
+    const fs = [one(g1, 21), one(g2, 22)];
+    const m = await multi(y, fs);
+    if (m.err) { log(`[2019] ${y} ERR ${m.err}`); continue; }
+    const d = m.d;
+    log(`[2019] ${y} n=${others + 1}+ ${g1 / 1e6}/${g2 / 1e6} det=${d.determinedTax} calc=${d.calculatedTax} local=${d.localIncomeTax} localDetail=${!!d.localIncomeTaxDetail} props=${JSON.stringify(d.properties.map((p: any) => ({ b: p.taxBase ?? p.result?.taxBase, t: p.calculatedTax ?? p.result?.calculatedTax, st: p.result?.surchargeType ?? p.surchargeType, r: p.result?.appliedRate ?? p.appliedRate, ded: p.allocatedBasicDeduction })))} warn=${JSON.stringify((d.warnings ?? []).map((w: any) => String(typeof w === "string" ? w : JSON.stringify(w)).slice(0, 100)))} iss=${JSON.stringify(issues(fs[0])).slice(0, 150)}`);
+  }
+}, 58000);

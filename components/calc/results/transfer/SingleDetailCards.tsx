@@ -157,6 +157,7 @@ export function SingleDetailCards({
       {result.redevelopmentDetail && (
         <RedevelopmentDetailCard
           detail={result.redevelopmentDetail}
+          successorRate={result}
           subject={
             formData?.assets?.[0]?.assetKind === "right_to_move_in"
               ? "right"
@@ -167,6 +168,7 @@ export function SingleDetailCards({
             ((formData?.assets?.[0]?.redevSettlementDirection || "pay") as "pay" | "receive")
           }
           {...(result.lthdExclusionReason ? { lthdExclusionReason: result.lthdExclusionReason } : {})}
+          transferDate={formData?.transferDate}
         />
       )}
 

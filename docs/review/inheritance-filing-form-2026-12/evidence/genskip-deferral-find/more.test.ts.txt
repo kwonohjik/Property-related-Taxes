@@ -1,0 +1,43 @@
+import { describe, it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { C, G, S, cash, land, mk, run } from "./_h";
+const D = "2026-03-05";
+const her = (id: string, amount: number, type: string, who: string) => ({ ...cash(id, amount, [[who, amount]]), category: "other", culturalHeritageType: type });
+describe("추가", () => {
+  it("M1 비상속인·영리법인 사전증여 분모 차감 · 며느리 카드", async () => {
+    const dil = { id: "d", relation: "other", name: "며느리", birthDate: "1980-01-01", isHeir: false };
+    const corp = { id: "k", relation: "corporate", name: "법인", isForProfit: true };
+    const gifts = [
+      { giftDate: "2023-03-01", giftAmount: 3e8, giftTaxPaid: 5e7, doneeId: "d", isHeir: false, beneficiaryType: "legatee", doneeRelation: "other_relative" },
+      { giftDate: "2023-03-01", giftAmount: 2e8, giftTaxPaid: 0, doneeId: "k", isHeir: false, beneficiaryType: "corporate", corporateGiftComputedTax: 3e7 },
+      { giftDate: "2019-03-01", giftAmount: 4e8, giftTaxPaid: 6e7, doneeId: "c", isHeir: true, beneficiaryType: "heir", doneeRelation: "lineal_descendant" },
+    ];
+    await run("M1", mk(D, [C, G, dil, corp], [cash("e1", 3e9, [["c", 2e9], ["g", 1e9]])], { preGiftsWithin10Years: gifts }));
+  });
+  it("M2 기간 밖(5년 초과) 손자 사전증여는 분자·분모 제외", async () => {
+    const gifts = [{ giftDate: "2020-03-04", giftAmount: 3e8, giftTaxPaid: 4e7, doneeId: "g", isHeir: false, beneficiaryType: "legatee", doneeRelation: "lineal_descendant" }];
+    await run("M2", mk(D, [C, G], [cash("e1", 3e9, [["c", 2e9], ["g", 1e9]])], { preGiftsWithin10Years: gifts }));
+  });
+  it("M3 담보채무 자동공제가 있는 손자 부동산", async () => {
+    await run("M3", mk(D, [C, G], [land("e1", 1e9, [["c", 1e9]]), land("e2", 2e9, [["g", 2e9]], { securedClaimAmount: 1.8e9, mortgageAmount: 1.8e9, deductSecuredClaimAsDebt: true, securedClaimCreditorName: "은행" })]));
+  });
+  it("M4 문화유산이 비과세·불산입과 겹침 — 유예 없음(기준) / 있음", async () => {
+    const ex = { exemptions: [{ ruleId: "inh_public_interest", claimedAmount: 1e9, heirAllocations: [{ heirId: "c", amount: 1e9 }] }] };
+    await run("M4 문화유산 표시 없음", mk(D, [C], [land("e1", 3e9, [["c", 3e9]]), { ...cash("e2", 1e9, [["c", 1e9]]), category: "other" }], ex));
+    await run("M4 박물관자료 표시", mk(D, [C], [land("e1", 3e9, [["c", 3e9]]), her("e2", 1e9, "museum", "c")], ex));
+    await run("M4 전부 출연", mk(D, [C], [land("e1", 1e9, [["c", 1e9]]), her("e2", 1e9, "museum", "c")], ex));
+  });
+  it("M5 산출세액 0(과세최저한)이면 ㉔·㉗ 0", async () => {
+    await run("M5", mk(D, [C, G], [cash("e1", 5e8, [["c", 4e8], ["g", 1e8]])]));
+  });
+  it("M6 공익법인 출연분을 손자가 배분받은 재산에서", async () => {
+    await run("M6", mk(D, [C, G], [cash("e1", 3e9, [["c", 2e9], ["g", 1e9]])], { exemptions: [{ ruleId: "inh_public_interest", claimedAmount: 1e9, heirAllocations: [{ heirId: "g", amount: 1e9 }] }] }));
+  });
+  it("M7 배우자·자녀·손자 — 손자 1억만(기준 산식 검산)", async () => {
+    await run("M7", mk(D, [S, C, G], [cash("e1", 3e9, [["s", 1e9], ["c", 1.9e9], ["g", 1e8]])]));
+  });
+});

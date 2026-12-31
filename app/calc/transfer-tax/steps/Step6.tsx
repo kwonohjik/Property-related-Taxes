@@ -14,6 +14,8 @@ import {
 import { AmendmentBlock } from "@/components/calc/transfer/AmendmentBlock";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { effectiveUnpaidTaxMode } from "@/lib/calc/transfer-unpaid-tax-mode";
+import { filledUnpaidTaxMode } from "@/lib/calc/transfer-unpaid-tax-mode";
+import { LATE_PAYMENT_DATE_HINT, latePaymentPeriodNotice } from "@/lib/tax-engine/late-payment-period";
 import { filingUnitCorrectionStepNotice, type FilingUnitCorrection } from "@/lib/calc/filing-unit-correction";
 
 // ============================================================
@@ -34,7 +36,7 @@ export function Step6({
   const [showAdvanced, setShowAdvanced] = useState(false);
 
   // 기납부세액 변경 시 미납세액 자동 재계산
-  // PEN-C: 산출한 값은 「직접 입력(manual)」으로 싣는다 — 완납이면 0이 「완납」으로 엔진에 닿아야 한다.
+  // PEN-C: 기납부가 있으면 「직접 입력(manual)」으로 싣는다 — 완납이면 0이 「완납」으로 엔진에 닿아야 한다. 없으면 전액 미납이라 「자동」이다.
   function handlePriorPaidChange(v: string) {
     onChange({ priorPaidTax: v });
     if (determinedTax !== null) {
@@ -43,7 +45,7 @@ export function Step6({
       onChange({
         priorPaidTax: v,
         unpaidTax: autoUnpaid > 0 ? String(autoUnpaid) : "0",
-        unpaidTaxMode: "manual",
+        unpaidTaxMode: filledUnpaidTaxMode(v),
       });
     }
   }
@@ -161,7 +163,7 @@ export function Step6({
                     checked={form.lateFilingNotified ?? false}
                     onCheckedChange={(v) => onChange({ lateFilingNotified: v })}
                     title="세무서 결정 예고 후 기한 후 신고"
-                    description="결정할 것을 미리 알고 신고한 경우 국세기본법 §48②2호·3호라목 감면 배제"
+                    description="결정할 것을 미리 알고 신고한 경우 국세기본법 §48②2호·3호라목 감면 배제 (2012.1.1. 이후 신고분부터)"
                     tone="rose"
                   />
                 )}
@@ -299,7 +301,8 @@ export function Step6({
 
             <FieldCard
               label="실제 납부일"
-              hint="미입력 시 오늘 기준으로 계산"
+              hint={LATE_PAYMENT_DATE_HINT}
+              warning={latePaymentPeriodNotice(form.paymentDeadline, form.actualPaymentDate)}
             >
               <DateInput
                 value={form.actualPaymentDate}

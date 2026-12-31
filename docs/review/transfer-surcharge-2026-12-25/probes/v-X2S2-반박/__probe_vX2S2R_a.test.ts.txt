@@ -1,0 +1,36 @@
+import { it } from "vitest";
+import { mk, run, issues, sum, line, logger, HOUSE, MIX, LAND, other, type J } from "./__probe_vX2S2R_lib";
+const log = logger("a_c2h.obs");
+// 새 시료: 대구 수성(비조정) 겸용 — 주거 180·상가 120, 2015-09-01 취득(환산), 양도 9.5억. 전체 상가 취득 → 일부 주택화.
+const DG = { regionCode: "2726010100", addressJibun: "대구광역시 수성구 범어동 10" };
+const C2H = (d: string, o: J = {}): J => MIX({ ...DG, acquisitionDate: "2015-09-01", useEstimatedAcquisition: true, fixedAcquisitionPrice: "", hasPartialUsageChange: true, partialChangeDirection: "commercial_to_house", partialChangeDate: d, mixedAcqHousingPrice: "", residentialFloorArea: "180", nonResidentialFloorArea: "120", actualSalePrice: "950000000", ...o });
+const CONV = (d: string, o: J = {}): J => HOUSE({ ...DG, acquisitionDate: "2015-09-01", hasNonHousingConversion: true, residentialUseStartDate: d, actualSalePrice: "950000000", ...o });
+const exb = (x: J) => `exBasis=${x.r?.housingPart?.exemptBasis ?? x.r?.exemptReason ?? "-"} hEx=${x.r?.housingPart?.isExempt} cGain=${x.r?.commercialPart?.transferGain} hGain=${x.r?.housingPart?.transferGain} total=${x.r?.total?.totalPayable ?? x.r?.totalTax}`;
+it("a", async () => {
+  const go = async (nm: string, assets: J[], houses: J[], form: J = {}, td = "2026-09-15") => {
+    const f = mk({ assets, houses, form, td }); const x = await run(f); const s = sum(x);
+    log(`## ${nm} n${houses.length} ${td}\n   ⑧=${JSON.stringify(issues(f))}\n   body.partial=${JSON.stringify(x.body?.mixedUse?.partialUsageChange)} bAcq=${x.body?.mixedUse?.buildingAcquisitionDate} conv=${JSON.stringify(x.body?.nonHousingToHousingConversion)}\n   ${line(s, 300)}\n   ${exb(x)}`);
+    return x;
+  };
+  const NR = { isRegulatedArea: false };
+  await go("겸용 c2h 2026-03-02(6개월)", [C2H("2026-03-02")], [], NR);
+  await go("겸용 c2h 2024-01-05(2년8월)", [C2H("2024-01-05")], [], NR);
+  await go("겸용 c2h 1세대 아님 대조", [C2H("2026-03-02")], [], { ...NR, isOneHousehold: false });
+  await go("겸용 전환없음(환산) 보유 6개월(취득 2026-03-02)", [MIX({ ...DG, acquisitionDate: "2026-03-02", useEstimatedAcquisition: true, fixedAcquisitionPrice: "", residentialFloorArea: "180", nonResidentialFloorArea: "120", actualSalePrice: "950000000" })], [], NR);
+  await go("일반 전체전환 2026-03-02", [CONV("2026-03-02")], [], NR);
+  await go("일반 전체전환 2024-01-05", [CONV("2024-01-05")], [], NR);
+  // 실가 취득 + c2h — ⑧이 막는가
+  await go("겸용 c2h 실가취득", [C2H("2026-03-02", { useEstimatedAcquisition: false, fixedAcquisitionPrice: "400000000", mixedAcqHousingPrice: "300000000" })], [], NR);
+  // 일시적 2주택(서초 조정) — 신규 2025-05-20
+  const SCg = { regionCode: "1165010100", addressJibun: "서울특별시 서초구 방배동 5" };
+  const nw = [other("n1", { acquisitionDate: "2025-05-20" })], old = [other("n1", { acquisitionDate: "2011-05-20" })];
+  await go("서초 일시적2 겸용 c2h", [C2H("2026-03-02", SCg)], nw);
+  await go("서초 2주택(일시적 아님) 겸용 c2h", [C2H("2026-03-02", SCg)], old);
+  await go("서초 일시적2 일반 전체전환", [CONV("2026-03-02", SCg)], nw);
+  // 인과: 건물 취득일 patch
+  for (const [nm, geo, hs, fm] of [["대구1주택", DG, [], NR], ["서초 일시적2", SCg, nw, {}]] as [string, J, J[], J][]) {
+    const f = mk({ assets: [C2H("2026-03-02", geo)], houses: hs, form: fm, td: "2026-09-15" });
+    const x = await run(f, (b) => { b.mixedUse.buildingAcquisitionDate = "2026-03-02"; }); const s = sum(x);
+    log(`## [patch 건물취득일=2026-03-02] ${nm}\n   ${line(s, 300)}\n   ${exb(x)}`);
+  }
+}, 60000);

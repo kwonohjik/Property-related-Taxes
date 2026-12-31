@@ -1,0 +1,34 @@
+import { describe, it, afterAll } from "vitest";
+import { writeFileSync } from "node:fs";
+import { calc, menu, runCalc, runMenu, sb, sm, calcIssues, smi, row, right, type J } from "./__probe_E1_harness";
+const OUT: string[] = [];
+afterAll(() => writeFileSync("docs/review/transfer-surcharge-2026-12-25/probes/E1_08.out.txt.tmp", OUT.join("\n")));
+const uoc = (o: J = {}) => row("d", { regionCode: "4311110100", officialPrice: "400000000", oneHouseUnavoidableOutsideCapital: true, unavoidableOutsideCapitalUnresolved: true, ...o });
+const day = row("e", { isDayCareCenter: true, dayCareOperationYears: "5", dayCareInUse: true });
+type C = [string, J[], J[], J, J?, string?];
+const CASES: C[] = [
+  ["155⑧ 미해소 2주택", [uoc()], [], { acquisitionDate: "2018-06-01" }],
+  ["155⑧ 해소 3년 당일", [uoc({ unavoidableOutsideCapitalUnresolved: undefined, unavoidableOutsideCapitalResolvedDate: "2023-09-18" })], [], { acquisitionDate: "2018-06-01" }],
+  ["155⑧ 해소 3년 익일", [uoc({ unavoidableOutsideCapitalUnresolved: undefined, unavoidableOutsideCapitalResolvedDate: "2023-09-17" })], [], { acquisitionDate: "2018-06-01" }],
+  ["155⑧+어린이집 3주택(10호는 1~8·8의2만)", [uoc(), day], [], { acquisitionDate: "2018-06-01" }],
+  // 양도 주택 상속 5년 × 권리 2
+  ["12의2 원조합원 2년", [row("g")], [], { acquisitionDate: "2018-06-01" }, {}, "2026-05-09"],
+  // 유예 × 배제 겹침 — 배제가 먼저
+  ["어린이집+12의2 가목", [day], [], { acquisitionDate: "2018-06-01" }, {}, "2026-05-09"],
+  // 비조정 양도
+  ["비조정(안양 만안) 3주택", [row("g"), row("h")], [], { regionCode: "4117110100" }],
+  // 8호 자신 + 12의2 단기
+  ["저당 2025-06 취득 1년~2년", [row("g"), row("h")], [], { acquisitionDate: "2025-06-01" }, { sellingHouseExclusion: { isMortgageExecution: true } }],
+  ["저당 3주택 1년~2년 토글 없음", [row("g"), row("h")], [], { acquisitionDate: "2025-06-01" }],
+];
+describe("E1-08", () => {
+  it("⑧·조합", async () => {
+    for (const [n, h, r, asset, form, td] of CASES) {
+      const f = calc({ td: td ?? "2026-09-18", houses: h, rights: r, asset, form });
+      OUT.push(`[계 ${n}] iss=${JSON.stringify(calcIssues(f))} ${sb(await runCalc(f))}`);
+      const mf = menu({ td: td ?? "2026-09-18", houses: h, rights: r, asset, form });
+      OUT.push(`[메 ${n}] iss=${smi(mf)} ${sm(await runMenu(mf))}`);
+    }
+    void right;
+  });
+});

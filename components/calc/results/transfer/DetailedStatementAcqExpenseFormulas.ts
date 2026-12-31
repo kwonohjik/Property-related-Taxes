@@ -25,6 +25,9 @@ import { fmt } from "./DetailedStatementGbFormulas";
 import { TRANSFER } from "@/lib/tax-engine/legal-codes";
 import { resolveFamilyBusinessRateFraction } from "@/lib/tax-engine/family-business-applied-rate";
 import { formatFractionPercent } from "@/lib/calc/format-fraction-percent";
+import { sec164_9DenominatorSuffix } from "./conversion-denominator-label";
+import { parcelAcqFormulaText, parcelExpenseFormulaText } from "./parcel-acq-text";
+import { inheritedAcqBasisText } from "./inherited-acq-text";
 
 /**
  * 산식에 쓸 환산 값 묶음 — 일반 환산은 자산 단위 echo, 상업용건물·오피스텔은 `commercialBuildingValuationDetail`에서 읽는다.
@@ -88,7 +91,7 @@ export function buildAcquisitionPriceFormula(
       prefix,
       createElement(Frac, {
         top: `취득시 기준시가 ${stdAcq.toLocaleString("ko-KR")}`,
-        bottom: `양도시 기준시가 ${stdTransfer.toLocaleString("ko-KR")}`,
+        bottom: `양도시 기준시가${sec164_9DenominatorSuffix(result)} ${stdTransfer.toLocaleString("ko-KR")}`,
       }),
       suffix,
     );
@@ -158,6 +161,9 @@ export function buildAcquisitionPriceFormula(
     }
     return `의제 취득가액 ${fmt(fb.imputedAcquisitionPrice)} = ${imputedTerms} — ${TRANSFER.CARRYOVER_FAMILY_BUSINESS}`;
   }
+  // 다필지 토지 — 필지마다 산정방식이 달라 자산 단위 환산 플래그가 없다. 필지 echo로 적는다(전 필지 실거래가면 아래 종전 문구).
+  const parcelText = parcelAcqFormulaText(result.parcelDetails, singleAcq);
+  if (parcelText) return parcelText;
   /**
    * §97②2호 **단서**(swap) — 취득가액 칸은 **나목(자본적지출 + 양도비)** 이다.
    *
@@ -213,8 +219,9 @@ export function buildAcquisitionPriceFormula(
      *    렌더한다(TransferTaxResultView · BundledAllocationCard · MultiTransferTaxResultView ·
      *    MixedUseResultCard) — 여기 한 곳이면 네 경로 모두 도달한다.
      */
+    // 영 §164⑨이 그 환산액을 다시 낮췄으면 분모는 환산한 값이 아니다 — §164⑧ 단계 금액과 같을 때만 붙인다(V-17).
     const sapApplied = result.steps?.some(
-      (s) => s.label.includes("동일조정기간") && !s.label.includes("미적용"),
+      (s) => s.label.includes("동일조정기간") && !s.label.includes("미적용") && s.amount === stdTransfer,
     );
     const sapNote = sapApplied
       ? " ※ 분모의 양도당시 기준시가는 보유기간 중 새 기준시가가 고시되지 않아 시행령 §164⑧·시행규칙 §80①에 따라 환산한 값입니다"
@@ -233,9 +240,9 @@ export function buildAcquisitionPriceFormula(
     return `취득가액 ${(singleAcq - capEx + depreciation).toLocaleString("ko-KR")}${capExStr} (취득 당시 실지거래가액 + 생산자물가상승분)${depStr}`;
   }
   // 실가 — 값은 공제 후이므로 산식은 「실지거래가액 − 감가상각비」로 적어 값이 자기를 만들게 한다.
-  return depreciation > 0
-    ? `취득가액 ${(singleAcq - capEx + depreciation).toLocaleString("ko-KR")}${capExStr} (실제 거래가액)${depStr}`
-    : `취득가액 ${(singleAcq - capEx).toLocaleString("ko-KR")}${capExStr} (실제 거래가액)`;
+  // 상속·증여는 평가액을 실지거래가액으로 «보는» 것이라(영 §163⑨) 「실제 거래가액」이 아니다.
+  const gross = singleAcq - capEx + depreciation;
+  return `취득가액 ${gross.toLocaleString("ko-KR")}${capExStr} (${inheritedAcqBasisText(result, gross) ?? "실제 거래가액"})${depStr}`;
 }
 
 /**
@@ -326,6 +333,8 @@ export function buildNecessaryExpenseFormula(
     const splitText = splitExpenseText(result.splitDetail, lumpRate);
     if (splitText) return splitText;
   }
+  const parcelText = parcelExpenseFormulaText(result.parcelDetails, singleExp);
+  if (parcelText) return parcelText;
   const est = estimatedEcho(result);
   if (est) {
     if (result.swapApplied) {

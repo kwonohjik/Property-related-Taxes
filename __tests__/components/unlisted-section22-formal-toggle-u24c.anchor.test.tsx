@@ -94,6 +94,7 @@ function stock(mode: "formal" | undefined, direct: S22, v2: S22): EstateItem {
     marketValue: 0,
     ...(mode ? { unlistedValuationMode: mode } : {}),
     isSection22MajorShareholder: direct,
+    isSection22NotMajorConfirmed: true, // 할증(최대주주)을 켠 시료라 §22② 답이 없으면 계산이 막힌다 — 여기서는 토글 동작만 본다
     unlistedStockValuationV2: { ...V2, isSection22MajorShareholder: v2 },
   } as unknown as EstateItem;
 }

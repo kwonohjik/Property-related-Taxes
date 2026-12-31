@@ -4,7 +4,7 @@
  * 800줄 정책으로 inheritance-gift.types.ts에서 분리 (2026-05-21).
  * barrel: inheritance-gift.types.ts에서 re-export.
  *
- * Design 참조: §2-5 (상속인별 배부) · §2-5 (영리법인 §3의2② 면제)
+ * Design 참조: §2-5 (상속인별 배부) · §2-5 (영리법인 §3의2① 면제)
  */
 
 import type { CalculationStep } from "./inheritance-gift.types";
@@ -23,7 +23,7 @@ export interface HeirTaxBreakdown {
   presumedAmount: number;
   /** 채무·공과금·장례비 분담 */
   debtShare: number;
-  /** 과세가액상당액 */
+  /** 과세가액상당액 = 사전증여 가산가액 + max(0, 본래 + 추정 − 채무 등 분담 − 비과세·불산입) — 0으로 본 몫은 negativeNetShareByHeir(나목 ≤ 0이면 0으로 보되 echo는 없다) */
   taxableValueShare: number;
   /** 직접배부 과세표준 (사전증여 과세표준 − 증여공제) */
   directTaxBaseShare: number;
@@ -67,7 +67,7 @@ export interface HeirTaxBreakdown {
    * ⑩b / ⑫b 공제 한도 — 한 필드 두 의미 (D-8):
    * - heir(spouse/child/...): §28② 후단 사전증여공제 한도 = round((⑪ + *4 할증) × 일반 증여 과세표준 / taxBaseShare)
    *   (2001.1.1. 전 상속개시분은 구 §28② 재산가액 비율 — priorGiftCreditValueRatioGiftValue·giftCreditValueRatio 참조)
-   * - corporate: §3의2② 면제 한도 = floor(⑦ × corporateGiftTaxBase / taxBase)
+   * - corporate: §3의2① 면제 한도 = floor(⑦ × corporateGiftTaxBase / taxBase)
    * UI는 heir.relation으로 분기하여 ⑩b/⑫b 라벨 분리 표시.
    */
   priorGiftCreditLimit?: number;
@@ -150,9 +150,15 @@ export interface HeirTaxBreakdown {
   priorGiftTimeBarredTax?: number;
   /**
    * 특례 증여세액이 이 상속인의 ⑪ + 할증을 넘어 ⑫c에서 잘라 낸 금액(잘라 낸 뒤 ⑫c 특례분 = priorGiftSpecialCredit).
-   * 잘라 낸 금액은 다른 납세의무자에게 납부비율로 배부한다(그쪽 priorGiftOverflowShare). 잘림이 없으면 undefined.
+   * 잘라 낸 금액은 비환급분(priorGiftSpecialNonRefundable)을 뺀 나머지를 다른 납세의무자에게 납부비율로 배부한다
+   * (그쪽 priorGiftOverflowShare). 잘림이 없으면 undefined.
    */
   priorGiftSpecialCut?: number;
+  /**
+   * 위 금액 중 공제할 산출세액이 남지 않아 공제하지 않은(환급하지 않는) 특례 증여세 — 배부하지 않는다. 없으면 undefined.
+   * 2026-12-28 전 이력에는 없다(그때는 다른 납세의무자에게 먼저 배부하고 남은 금액을 비환급으로 봤다).
+   */
+  priorGiftSpecialNonRefundable?: number;
   /** 다른 상속인의 특례 ⑫c 초과분(priorGiftSpecialCut) 중 이 납세의무자에게 납부비율로 배부된 금액. ⑬에서 뺀다. 없으면 undefined */
   priorGiftOverflowShare?: number;
   /**
@@ -162,17 +168,31 @@ export interface HeirTaxBreakdown {
    */
   otherCreditShare?: number;
   /**
+   * ⑪ 합계가 배부할 산출세액보다 커진 구성(간접배부 음수·나목 0 이하 등)에서 ⑮ 합계를 결정세액에 맞추려고 ⑬에서 뺀 금액.
+   * 세액공제가 아니다. 요약에서 상한 때문에 §29·§30을 줄인 결과에서만 생기고, 0보다 클 때만 채운다.
+   */
+  overDistributedTaxAdjustment?: number;
+  /**
    * 상증법 §69①1호 — 이 납세의무자 ⑭ 기준에서 뺀 §74 징수유예 몫. ⑭ = round((⑬ − 이 값) × 율), ⑮ = ⑬ − ⑭.
    * 문화유산을 받은 상속인에게 귀속하고 넘치면 다른 납세의무자에게 납부비율로 재배부(귀속 방식 확인 필요).
    * 0보다 클 때만 채운다 — 옛 이력은 없다.
    */
   culturalDeferralShare?: number;
   /**
-   * 영리법인 유증분 §3의2② 면제세액 (부표 5 ⑤의 유증분) — 영리법인 행에서만 채운다.
-   * = 유증분 과세표준상당액 기준 상증령 §3① 비율 세액(= 이 행의 computedTaxShare).
-   * 사전증여분 면제(Min(증여세, 한도))는 포함하지 않는다 — corporateExemption에서 합산.
+   * 영리법인 유증분 §3의2① 면제세액 (부표 5 ⑤의 유증분) — 영리법인 행에서만 채운다.
+   * = 유증분 과세표준상당액 기준 상증령 §3① 비율 세액(= 이 행의 computedTaxShare − corporateLegateeGiftTaxShare).
+   * 사전증여분은 포함하지 않는다 — corporateExemption에서 합산.
    */
   corporateBequestExemption?: number;
+  /**
+   * 유증과 사전증여를 함께 받은 영리법인만 — 사전증여분 산출세액(배부대상 산출세액 × 증여 과세표준 ÷ 상증령 §3①2호 분모).
+   * §28② 후단 한도와 같은 값. 이 필드가 있으면 그 법인의 증여 과세표준은 배부 분모에 남아 있다. 옛 이력에는 없다.
+   */
+  corporateLegateeGiftTaxShare?: number;
+  /** 위 금액에서 공제한 증여세액(§28) = Min(증여세 산출세액 상당액, 위 금액) */
+  corporateLegateeGiftCredit?: number;
+  /** 위 금액 중 증여세액공제를 넘어 아무도 납부하지 않는 금액(§3의2① 영리법인 제외 — 직접 해석례 없음, 확인 필요) */
+  corporateLegateeGiftExcess?: number;
 }
 
 /**
@@ -197,8 +217,8 @@ export interface HeirAllocationResult {
   /** T3(a) 자산 단위 정합 가드 — 비면 정합. 검증 우회 방어용 echo. */
   allocationMismatch?: AllocationMismatch[];
   /**
-   * 배부대상 산출세액 = 산출세액 − 영리법인 면제 − 상속인 외 자 §28②본문 증여세액공제 (할증 미포함).
-   * ⚠️ 종전 주석은 영리법인 면제만 적었으나 실제 산식은 세 항이다(inheritance-allocation.ts:452).
+   * 배부대상 산출세액 = 산출세액 − 영리법인 사전증여 §28 공제 − 상속인 외 자 §28②본문 증여세액공제 (할증 미포함).
+   * 영리법인 유증분 면제세액은 여기서 빼지 않는다 — 배부 뒤에 정해진다.
    */
   distributableTax: number;
   /**
@@ -212,10 +232,31 @@ export interface HeirAllocationResult {
    * 배부대상 산출세액에서 뺀다 — 비납부 카드와 같은 산식. 그런 행이 없으면 undefined. inheritance-allocation-manual-non-heir.ts
    */
   manualNonHeirGifts?: ManualNonHeirGiftAllocation;
-  /** 간접배부 분모 = grossEstateWithGifts − Σ(상속인·수유자 외 자 사전증여 가액) */
+  /**
+   * 상증령 §3①1호 나목 = 상속세 과세가액 − 가산 증여재산가액.
+   * 간접배부에 쓴 분모 = 이 값 + (negativeNetShareTotal ?? 0).
+   */
   indirectDistributionBase: number;
+  /**
+   * 채무 등 분담이 받은 재산(사전증여 제외)을 넘어 상증령 §3①1호 다목을 0으로 본 사람들의 넘는 금액 합(양수).
+   * 나머지 사람에게 다목 비율로 나누려고 간접배부 분모에 더한다(사용자 결정 2026-12-25 — 직접 규정·해석례 없음, 확인 필요).
+   * 그런 사람이 없거나 나목이 0 이하이면(간접배부 0) 생략 — 옛 이력도 없다.
+   */
+  negativeNetShareTotal?: number;
+  /** 위 금액의 사람별 내역 — Heir.id → 넘는 금액(양수). negativeNetShareTotal과 함께만 있다 */
+  negativeNetShareByHeir?: Record<string, number>;
   /** 간접배부 분자 = taxBase − Σ직접배부 − corporateGiftTaxBase */
   indirectNumerator: number;
+  /**
+   * 가목이 음수이고 조특법 특례 증여가 없어, 과세표준 상당액이 음수인 사람을 0으로 본 금액 — Heir.id → 넘는 금액(양수).
+   * 넘는 금액은 나머지 사람에게 비율로 나눠 뺐고(분모 ≤ 0이면 나누지 않음) §28② 후단 비율을 100%로 묶었다.
+   * 직접 규정·해석례 없음(확인 필요). 해당 없거나 옛 이력이면 생략.
+   */
+  clampedTaxBaseShareByHeir?: Record<string, number>;
+  /** 가목 음수 · 특례 증여와 일반 증여가 섞임 — 문언 계산을 그대로 했다(고지용) */
+  negativeIndirectMixedSpecial?: true;
+  /** 가목 음수 · 0 처리를 하면 결정세액이 늘어나 문언 계산을 그대로 했다(고지용) */
+  negativeShareKeptLiteral?: true;
   /** 산출세액상당액 분모 = taxBase − corporateGiftTaxBase */
   computedTaxShareDenominator: number;
   /** 협의분할 미입력 자산이 법정상속분으로 자동 배분되었는지 (결과 카드 안내용 echo) */
@@ -225,6 +266,8 @@ export interface HeirAllocationResult {
    * 배부표 ㉡ 「공과금·채무 합산 입력」 행의 표시 조건·합계. 합산 입력이 없거나 비거주자면 undefined.
    */
   aggregateDebtTotal?: number;
+  /** 법정상속인이 없어 받은 재산의 비율로 나눈 채무·공과금·장례비 합(부담할 사람을 정하지 않은 분). 없으면 undefined */
+  debtsByReceivedTotal?: number;
   /**
    * §28① 단서 후단 — 상속세 과세가액 5억원 이하(2016.1.1. 이후 상속개시분)라 ⑩c·⑫c 증여세액공제를 모두 하지 않았다.
    * 결과 카드 배제 사유 표시용 echo. 해당 없으면 undefined.
@@ -237,8 +280,9 @@ export interface HeirAllocationResult {
    */
   giftCreditValueRatio?: { computedTax: number; taxableEstateValue: number; heirsEstateValue: number };
   /**
-   * 영리법인 유증 몫 상한(D-5)으로 깎은 세액 합 — 상속인 과세가액 상당액이 음수(장례비 등 부담 > 받은 재산)여서
-   * Σ배부가 배부대상 산출세액을 넘은 만큼. 0이면 생략. 해석례 미확인(«확인 필요» 경고 근거).
+   * 영리법인 유증 몫 상한(D-5)으로 깎은 세액 합 — 누구에게도 배분되지 않은 채무·장례비 등(법정상속인이 없는데 협의분할하지
+   * 않은 경우)이 있어 Σ배부가 배부대상 산출세액을 넘은 만큼. 반올림 차이와 0이면 생략. 해석례 미확인(«확인 필요» 경고 근거).
+   * 2026-12-25 전 이력은 상속인 순재산이 음수인 경우도 여기로 깎았다(지금은 negativeNetShareTotal).
    */
   corporateBequestOverflowCapped?: number;
   /**
@@ -251,18 +295,22 @@ export interface HeirAllocationResult {
    * 0이면 생략.
    */
   otherCreditRedistributed?: number;
+  /** §29·§30 중 비율대로 나누고 남아, 과세표준상당액이 0원인 납세의무자의 ⑬(세대생략 할증)에서 뺀 금액 합. 없으면 undefined */
+  otherCreditZeroShare?: number;
   /**
    * 납세의무자 ⑬을 모두 0으로 만들어도 남아 배부하지 못한 §29·§30 공제 합. 0이면 생략.
    * 2026-12-20 전 이력은 특례 ⑫c 초과분의 남은 금액(지금의 specialCreditNonRefundable)도 여기에 합쳐져 있다.
    */
   otherCreditUnallocated?: number;
   /**
-   * 특례(창업자금·가업승계) 증여세 중 납세의무자 ⑬을 모두 0으로 만들어도 남은 금액 — 공제할 증여세액이 상속세 산출세액보다
+   * 특례(창업자금·가업승계) 증여세 중 요약 경로가 공제하지 않아 상속인별 표에서도 뺀 금액 — 공제할 증여세액이 상속세 산출세액보다
    * 많은 차액이라 조특법 §30의5⑩ 후단(§30의6 준용) 「환급하지 아니한다」. 0이면 생략.
    */
   specialCreditNonRefundable?: number;
   /** 특례 ⑫c가 수증 상속인 세액을 넘어 다른 납세의무자에게 배부한 ⑫c 초과분 합(조특법 §30의5⑩·§30의6⑤). 0이면 생략. */
   priorGiftOverflowTotal?: number;
+  /** 위 금액 중 수증자를 고르지 않아 표에 없는 특례 증여세 공제 — 납세의무자가 납부비율로 나눠 뺀다. 0이면 생략 */
+  unlistedSpecialCredit?: number;
   /** §69①1호 — 납세의무자에게 귀속한 §74 징수유예 몫 합(징수유예가 있을 때만) */
   culturalDeferralTotal?: number;
   /** 징수유예 몫 중 수령 상속인 ⑬을 넘거나 비납세자가 받아 다른 납세의무자에게 다시 배부한 금액 합. 0이면 생략 */
@@ -273,13 +321,13 @@ export interface HeirAllocationResult {
 }
 
 // ============================================================
-// 영리법인 §3의2② 면제 결과
+// 영리법인 §3의2① 면제 결과
 // ============================================================
 
 export interface CorporateExemptionResult {
   /**
    * 영리법인 관련 산출세액 차감 합계 = 사전증여분 §28 증여세액공제(priorGiftCreditAmount)
-   *   + 유증분 §3의2② 면제(STEP 13.2). §69 기준·결정세액·배부가 이 합계를 쓴다.
+   *   + 유증분 §3의2① 면제(STEP 13.2) + 유증받은 영리법인 사전증여분의 공제 초과액(legateeGiftExcess). §69 기준·결정세액·배부가 이 합계를 쓴다.
    */
   amount: number;
   /** 사전증여분 §28② 전단 한도 = floor(산출세액 × 영리법인 증여 과세표준 / 상속세 과세표준) */
@@ -287,13 +335,15 @@ export interface CorporateExemptionResult {
   breakdown: CalculationStep[];
   /**
    * 사전증여 영리법인 §28 증여세액공제 = Min(증여세 산출세액 상당액, 한도) — §28① 단서(과세가액 5억 이하) 시 0.
-   *   상속증여세과-544 · 재산세과-7 · 서면4팀-662. §3의2② 면제가 아니다(특별연고자·수유자만).
+   *   상속증여세과-544 · 재산세과-7 · 서면4팀-662. §3의2① 면제가 아니다(특별연고자·수유자만).
    */
   priorGiftCreditAmount?: number;
+  /** 유증받은 영리법인의 사전증여분 산출세액 중 증여세액공제를 넘는 금액 합(perHeir.corporateLegateeGiftExcess). 없으면 undefined */
+  legateeGiftExcess?: number;
   /** 사전증여분 §28 공제의 영리법인별 금액 (배부표 ⑩c 열) — Heir.id → 원 */
   priorGiftCreditByCorporate?: Record<string, number>;
   /**
-   * 부표 5 — 유증(분여)받은 영리법인별 §3의2② 면제·주주 ⑪ 명세(작성방법 2: ④ = 분여·유증 재산가액).
+   * 부표 5 — 유증(분여)받은 영리법인별 §3의2① 면제·주주 ⑪ 명세(작성방법 2: ④ = 분여·유증 재산가액).
    *   사전증여분은 넣지 않는다.
    */
   perCorporateBreakdown?: PerCorporateExemptionDetail[];

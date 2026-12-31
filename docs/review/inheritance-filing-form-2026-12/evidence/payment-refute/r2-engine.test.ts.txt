@@ -1,0 +1,56 @@
+import { describe, it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { route, bodyOf, cells, dump, KID, landOf, depositOf, alloc, f } from "./_rf";
+import { calcInstallmentSplit } from "@/lib/tax-engine/credits/installment-split";
+import { calcInstallmentSchedule } from "@/lib/tax-engine/credits/installment-schedule";
+import { validateInheritanceSplitPaymentLimit } from "@/lib/calc/inheritance-validate";
+import { getInheritanceFilingDueDates, displayDueDate } from "@/lib/calc/inheritance-gift-filing-deadline";
+import { parseISO } from "@/lib/tax-engine/utc-date";
+const D = "2026-05-12";
+describe("refute engine", () => {
+  it("05 채무 행 vs 저당", async () => {
+    const debt = { debtItems: [{ id: "b", category: "financial", name: "은행대출", amount: 3e8, isFinancialDebtForDeduction: true, heirAllocations: alloc(3e8) }] };
+    for (const [tag, items, over] of [
+      ["05a 토지40억+예금4억, 채무행 금융 3억", [landOf("t", 4e9), depositOf("d", 4e8)], debt],
+      ["05b 토지40억(저당 3억)+예금4억", [landOf("t", 4e9, "k", { mortgageAmount: 3e8 }), depositOf("d", 4e8)], {}],
+      ["05c 토지40억(저당 3억, 금융기관 아님?)", [landOf("t", 4e9, "k", { mortgageAmount: 3e8, isMortgageFinancialDebt: false }), depositOf("d", 4e8)], {}],
+    ] as const) {
+      try { const r = await route(bodyOf(D, items as never, [KID], over)); const c = cells(r, items as never, [KID], D, { pik: true }); dump(tag, r, c);
+        console.log("   collateral", JSON.stringify(r.collateralDebtDetail), "§22", JSON.stringify(r.deductionDetail).match(/"(netFinancial[A-Za-z]*|financial[A-Za-z]*)":[0-9]+/g)); }
+      catch (e) { console.log(tag, "ERR", (e as Error).message); }
+    }
+  });
+  it("15 가업 전액공제 주석 / 11 분모", () => {
+    const mk = (fbv: number, ded: number, gross: number) => calcInstallmentSchedule({ finalTax: 2_400_000_000, eventDate: parseISO(D), filingDeadline: parseISO("2026-11-30"), requestedYears: 10, today: parseISO("2026-12-25"),
+      familyBusiness: { familyBusinessValue: fbv, familyBusinessDeduction: ded, grossEstateValue: gross, mode: "straight20" } } as never);
+    const a = mk(3e9, 3e9, 9e9);
+    console.log("[15] 분모", 9e9 - 3e9, "분자", 0, "notes", JSON.stringify(a.notes), "rows", a.rows.length, "원금합", f(a.totalPrincipal));
+    const b1 = mk(8e9, 3e9, 1.2e10), b2 = mk(8e9, 3e9, 1.5e10);
+    const seg = (s: typeof b1) => { const m: Record<string, number> = {}; for (const r of s.rows) m[r.segment] = (m[r.segment] ?? 0) + r.principal; return JSON.stringify(m) + ` 0회 ${f(s.rows.filter((r) => r.installmentNo === 0).reduce((x, r) => x + r.principal, 0))} 가산금 ${f(s.totalSurcharge)}`; };
+    console.log("[11] gross 120억(사전증여 제외)", seg(b1)); console.log("[11] gross 150억(사전증여 30억 포함)", seg(b2));
+    console.log("   기대 가업분: 24억×50/90 =", f(Math.floor(2.4e9 * 5 / 9)), " / 24억×50/120 =", f(Math.floor(2.4e9 * 5 / 12)));
+  });
+  it("18 분납 0 / 경계", () => {
+    const sp = (t: number, req?: number) => { const r = calcInstallmentSplit({ payableTax: t, applyInstallmentSplit: true, requestedSplitAmount: req, filingDeadline: "2026-11-30" } as never); return `${f(t)} req ${f(req)} → applied ${r.applied} max ${f(r.maxSplitAmount)} 1차 ${f(r.firstPayment)} 2차 ${f(r.secondPayment)}`; };
+    for (const t of [9_999_999, 10_000_000, 10_000_001, 15_000_000, 19_999_999, 20_000_000, 20_000_001, 20_000_002, 33_333_333]) console.log("  ", sp(t));
+    console.log("  [18]", sp(500_000_000, 0)); console.log("  [18]", sp(500_000_000, 1)); console.log("  ", sp(500_000_000, 250_000_001));
+  });
+  it("18 Route 경로 + ⑧", async () => {
+    const items = [landOf("t", 2.4e9)]; const r = await route(bodyOf(D, items));
+    for (const amt of ["", "0", "1", "100000000"]) { const c = cells(r, items, [KID], D, { split: true, splitAmt: amt }); console.log(`  희망 "${amt}" ㊶ ${f(c.d.values["㊶"])} ㊹ ${c.row("㊹")}`); }
+    try { console.log("  ⑧(0)", JSON.stringify((validateInheritanceSplitPaymentLimit as never as (...a: unknown[]) => unknown)(r, { installmentEnabled: false, splitPaymentEnabled: true, splitPaymentAmount: "0", deathDate: D, paymentInKindEnabled: false, paymentInKindIneligibleAmount: "", paymentInKindRequestedAmount: "" }, items))); } catch (e) { console.log("  ⑧ ERR", (e as Error).message); }
+  });
+  it("물납+분납 합계", async () => {
+    const items = [landOf("t", 2.4e9)]; const r = await route(bodyOf(D, items));
+    for (const pk of ["200000000", "", "600000000"]) { const c = cells(r, items, [KID], D, { pik: true, pikAmt: pk, split: true }); console.log(`  물납희망 "${pk}" 결정 ${f(r.finalTax)} ㊶ ${f(c.d.values["㊶"])} ㊸ ${c.row("㊸")} ㊹ ${c.row("㊹")} 분납기준 ${f(c.splitBase)}`); }
+  });
+  it("기한", () => {
+    for (const [d, t] of [["2026-05-12", "resident"], ["2026-08-31", "resident"], ["2025-08-03", "resident"], ["2026-05-12", "non_resident"], ["2024-08-30", "resident"], ["2023-11-30", "resident"], ["2008-11-15", "resident"], ["2000-05-10", "resident"]] as const) {
+      const x = getInheritanceFilingDueDates(d, t); console.log(`  ${d} ${t} 신고 ${x.filing} (${x.filing ? displayDueDate(x.filing as never) : ""}) 분납 ${x.installment} (${x.installment ? displayDueDate(x.installment as never) : ""})`);
+    }
+  });
+});

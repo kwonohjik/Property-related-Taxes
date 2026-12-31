@@ -31,7 +31,8 @@ const cash = (id: string, heirId: string, v: number): EstateItem =>
 function mk(heirs: Heir[], items: EstateItem[], gifts: PriorGift[], decedentType = "resident"): InheritanceTaxInput {
   return {
     decedentType, deathDate: "2026-01-01", estateItems: items, funeralExpense: 0, funeralIncludesBongan: false,
-    debts: 0, preGiftsWithin10Years: gifts, heirs, deductionInput: { heirs, deathDate: "2026-01-01" },
+    // 배우자공제 = 한도액으로 고정(30억 = 상한) — 이 시료가 검증하는 것은 배우자 실제 상속액 기본값이 아니다
+    debts: 0, preGiftsWithin10Years: gifts, heirs, deductionInput: { heirs, spouseActualAmount: 3_000_000_000, deathDate: "2026-01-01" },
     creditInput: { priorGifts: gifts, isFiledOnTime: true },
   } as InheritanceTaxInput;
 }

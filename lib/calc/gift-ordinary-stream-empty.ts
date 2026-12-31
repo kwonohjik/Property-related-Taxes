@@ -6,7 +6,8 @@
  * 화면(`GiftTaxResultView`)·인쇄 가용 id(`gift-available-print-ids`)·PDF(`gift-besshi-pages`)가 같은 술어를 쓴다.
  *
  * 범위는 §55①2호뿐이다 — 명의신탁(1호)·합산배제(3호)는 같은 방식으로 비더라도 이 PR이 다루지 않는다.
- * 사전증여가 있으면 ㉓ 증여재산가산액 등이 0이 아니므로 비었다고 보지 않는다(V-6 실측).
+ * 가산한 사전증여가 있으면(증여자 대납분이 있는 신고) ㉓ 증여재산가산액 등이 0이 아니므로 비었다고 보지 않는다(V-6 실측).
+ * 합산할 재산이 없어 엔진이 가산하지 않은 사전증여(`priorGiftsNotAggregated`)는 세지 않고 넘긴다.
  */
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 

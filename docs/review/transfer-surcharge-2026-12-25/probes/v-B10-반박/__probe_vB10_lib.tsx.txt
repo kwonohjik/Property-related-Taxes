@@ -1,0 +1,39 @@
+/** v-B10-반박 probe 공용 — 폼 → ⑧ → ④ → ⑫ → ⑭ route → 엔진. 시료는 발견자와 다른 값으로 새로 만든다. */
+import { NextRequest } from "next/server";
+import { POST } from "@/app/api/calc/transfer/route";
+import { buildTransferTaxRequestBody } from "@/lib/calc/transfer-tax-api";
+import { collectStepIssues } from "@/lib/calc/transfer-tax-validate";
+import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
+import { createDefaultTransferFormData } from "@/lib/stores/calc-wizard-store";
+import { createHouseEntry } from "@/lib/stores/house-entry-factory";
+export type J = any; // eslint-disable-line @typescript-eslint/no-explicit-any
+export const SC = "1165010800"; // 서초구 서초동
+export const OUT = "<scratchpad>/vb10";
+export const oh = (id: string, over: J = {}) => ({ ...createHouseEntry(id), acquisitionOrigin: "general", acquisitionDate: "2011-11-11", officialPrice: "700000000", region: "capital", regionCode: SC, ...over });
+export const mkForm = (td: string, asset: J, houses: J[], top: J = {}): J => ({
+  ...createDefaultTransferFormData(), transferDate: td, contractTotalPrice: "1300000000", isOneHousehold: true, householdHousingCount: String(houses.length + 1),
+  isRegulatedArea: true, isRegulatedAreaTouched: true, wasRegulatedAtAcquisition: true, wasRegulatedAtAcquisitionTouched: true,
+  houses, householdNoPresaleRightsConfirmed: true, householdNoOtherHousesConfirmed: houses.length === 0, bundledSaleMode: "actual",
+  assets: [{ ...makeDefaultAsset(1), assetKind: "housing", acquisitionCause: "purchase", acquisitionDate: "2008-05-10", fixedAcquisitionPrice: "300000000", actualSalePrice: "1300000000",
+    addressJibun: "서울특별시 서초구 서초동 100", regionCode: SC, residenceInputMode: "direct", residencePeriodMonthsAsset: "0", standardPriceAtTransfer: "800000000", surchargeReliefHouse: "", ...asset }],
+  ...top,
+});
+export const N = (n: number, over: J = {}) => Array.from({ length: n }, (_, i) => oh(`o${i + 1}`, over));
+/** 완공APT 주택 출자 원조합원 — 종전 2008-05-10 · 인가 2018-04-02 · 준공 2021-09-01 · 권리가액 8억 · 납부 5천만 */
+export const RA: J = { assetKind: "redevelopment_apt", redevSubject: "apt", fixedAcquisitionPrice: "", redevApprovalLawBasis: "urban_renovation_art_74", redevApprovalDate: "2018-04-02", redevOriginalAssetType: "housing",
+  redevSettlementDirection: "pay", redevSettlementAmount: "50000000", redevRightsValue: "800000000", redevIsSuccessorMember: "no", redevActualAcquisitionPrice: "300000000", redevCompletionDate: "2021-09-01" };
+export const RL: J = { ...RA, redevOriginalAssetType: "land" };
+export const RS: J = { ...RA, redevIsSuccessorMember: "yes", fixedAcquisitionPrice: "550000000", redevActualAcquisitionPrice: "", redevRightsValue: "", redevSettlementAmount: "0" };
+export const RCV = (ss: string, only: boolean, amt = "150000000"): J => ({ redevSettlementDirection: "receive", redevSettlementAmount: amt, redevReceiveOnlyMode: only ? "yes" : "no", redevSettlementSaleDate: ss });
+export function issuesOf(f: J): string[] { return [0, 1, 2, 3, 4].flatMap((s) => { try { return collectStepIssues(s, f).map((i: J) => `${s}:${i.field}:${String(i.message).slice(0, 100)}`); } catch (e) { return [`throw${s} ${String(e).slice(0, 80)}`]; } }); }
+export async function run(f: J) {
+  const iss = issuesOf(f);
+  let body: J; try { body = buildTransferTaxRequestBody(f); } catch (e) { return { iss, err: `④ throw ${String(e).slice(0, 160)}`, r: {}, body: {}, status: 0, j: {} } as J; }
+  const res = await POST(new NextRequest("http://localhost/api/calc/transfer", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
+  const j: J = await res.json();
+  return { iss, body, status: res.status, j, mode: j.data?.mode, data: j.data, r: j.data?.result ?? j.data?.aggregated ?? {}, err: res.status !== 200 ? JSON.stringify(j.error ?? j).slice(0, 300) : undefined } as J;
+}
+export const sum = (o: J, wl = 400) => { const r = o.r; const d = r.multiHouseSurchargeDetail ?? r.multiHouseSurchargeEvaluation ?? r.multiHouseSurcharge ?? {};
+  return [`st${o.status}/${o.mode}`, `세율${r.appliedRate}`, `가산${r.surchargeRate}`, `호${r.rateClause}`, `유형${r.surchargeType ?? "-"}`, `유예${r.isSurchargeSuspended}`, `장특${r.longTermHoldingDeduction}(${r.lthdExclusionReason ?? "-"})`, `산출${r.calculatedTax}`, `결정${r.determinedTax}`, `비과세${r.isExempt}`, `세율배제${r.rateSurchargeStatutoryExcluded ?? "-"}`,
+    `판정[적용${d.surchargeApplicable} 수${d.effectiveHouseCount} 유예${d.isSurchargeSuspended} 배제${JSON.stringify((d.exclusionReasons ?? []).map((e: J) => e.type))} 제외주택${JSON.stringify((d.excludedHouses ?? []).map((e: J) => [e.houseId, e.reason]))}]`,
+    `\n     경고${JSON.stringify([...(r.warnings ?? [])].map((w: string) => w.slice(0, wl)))}`, `\n     판정경고${JSON.stringify([...(d.warnings ?? [])].map((w: string) => w.slice(0, wl)))}`, `\n     ⑧[${o.iss.join("|")}] ${o.err ?? ""}`].join(" "); };

@@ -1,0 +1,47 @@
+npm warn Unknown project config "allow-remote". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v4.1.12 ~/workspace/wt-mhs-review
+
+(node:88202) Warning: `--localstorage-file` was provided without a valid path
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+#### 겸용 위기취득 2010 ⑧  {"tax":146548372,"crisis":true,"st":"multi_house_3plus","w":["상가 부수토지(75㎡)가 건축물 바닥면적 기준(상가 몫 37499.63㎡ × 배율 = 112498.89㎡) 이내라 사업용으로 보았습니다(「지방세"]}
+  - 현재의 건축물·용도지역 상태가 소유기간 내내 같았다고 보고 계산했습니다.1세대 1주택 비과세: 미적용 (전액 과세 · 다주택 중과 대상 — 주택분 장기보유특별공제 배제)▲ 전체 접기① 양도가액 안분소득세법 §99 + 시행령 §164▲ 접기양도시 개별주택공
+  - 79,069,767 — 비과세 요건 미충족이라 12억 초과분 안분을 하지 않습니다장기보유공제 (배제)△ 0조정대상지역 3주택 중과 대상 주택 — 장기보유특별공제 배제 (소득세법 §95② 본문 괄호·§104⑦)주택부분 양도소득금액279,069,767과세대상
+
+#### 겸용 완화 2027 ⑧  {"tax":154999068,"addon":0.1,"st":"multi_house_3plus","w":["상가 부수토지(75㎡)가 건축물 바닥면적 기준(상가 몫 37499.63㎡ × 배율 = 112498.89㎡) 이내라 사업용으로 보았습니다(「지방세"]}
+  - 1,302----확인이 필요한 사항[확인 필요] 보유기간 등을 고려하여 대통령령으로 정하는 주택은 2027년 양도분의 다주택 중과 가산율이 2주택 5%p·3주택 이상 10%p입니다. 완화 대상 주택이라고 답해 이 가산율로 계산했습니다. 대상 주택을 정하는
+  -  아직 공포되지 않았으므로 신고 전에 확인하세요. 장기보유특별공제는 완화 대상이어도 적용하지 않습니다. 개인지방소득세에는 이 완화가 없어 종전 중과세율로 계산하고, 신고서 세율구분 코드는 개정 서식이 나오기 전이라 비워 둡니다. (소득세법 §104 ⑧)상
+  - 현재의 건축물·용도지역 상태가 소유기간 내내 같았다고 보고 계산했습니다.1세대 1주택 비과세: 미적용 (전액 과세 · 다주택 중과 대상 — 주택분 장기보유특별공제 배제)▲ 전체 접기① 양도가액 안분소득세법 §99 + 시행령 §164▲ 접기양도시 개별주택공
+  - 79,069,767 — 비과세 요건 미충족이라 12억 초과분 안분을 하지 않습니다장기보유공제 (배제)△ 0조정대상지역 3주택 중과 대상 주택 — 장기보유특별공제 배제 (소득세법 §95② 본문 괄호·§104⑦)주택부분 양도소득금액279,069,767과세대상
+
+#### 겸용 보유 1~2년 ⑧  {"tax":369519301,"addon":0.3,"st":"multi_house_3plus","w":["상가 부수토지(75㎡)가 건축물 바닥면적 기준(상가 몫 37499.63㎡ × 배율 = 112498.89㎡) 이내라 사업용으로 보았습니다(「지방세"]}
+  - 현재의 건축물·용도지역 상태가 소유기간 내내 같았다고 보고 계산했습니다.1세대 1주택 비과세: 미적용 (전액 과세 · 다주택 중과 대상 — 주택분 장기보유특별공제 배제)▲ 전체 접기① 양도가액 안분소득세법 §99 + 시행령 §164▲ 접기양도시 개별주택공
+  - 90,697,674 — 비과세 요건 미충족이라 12억 초과분 안분을 하지 않습니다장기보유공제 (배제)△ 0조정대상지역 3주택 중과 대상 주택 — 장기보유특별공제 배제 (소득세법 §95② 본문 괄호·§104⑦)주택부분 양도소득금액390,697,674과세대상
+  - ,500,000산출세액 (자산별 합계)369,519,301주택부분 과세표준 388,197,674 × (누진세율 + 30%p)[단기세율 60%(소득세법 §104 ①2호)보다 큼] + 상가 부수토지·상가 건물 과세표준 309,302,326 × 단기세율 40%[소
+
+#### 단건 이월과세 중과 ⑧  {"tax":252310000,"rate":0.7,"st":"multi_house_3plus","sus":false,"co":"{\"isEligible\":false,\"applicablePeriodYears\":5,\"exclusionReason\":\"period_exceeded\",\"scenarioA\":{\"acquisitionPrice\":0,\"holdingPeriodYears\":0,\"giftTaxAddedToExpense\":0,\"giftTaxLimitApplied\":false,\"giftTaxLimitCap\":0,\"donorCapexAddedToExpense\":0,\"donorCapexGuardApplied\":false,\"effectiveCapex\":0,\"transferGain\":0,\"determinedTax\":0},\"scenarioB\":{\"acquisitionPrice\":600000000,\"holdingPeriodYears\":0,\"transf"}
+  - 00,000§2단계 — 장기보유특별공제 (§95②)▲ 접기장기보유특별공제0 — 조정대상지역 다주택 중과 대상 — 장기보유특별공제 배제 (§95② 본문 괄호·§104⑦)소득세법 §95 ② ↗0 보유 기간
+  - 다주택 중과 대상 — 장기보유특별공제 배제 (§95② 본문 괄호·§104⑦)※ 조정대상지역 다주택 중과 대상 — 장기보유특별공제 배제 (§95② 본문 괄호·§104⑦)소득세법 §95② ↗0 거주 기간분
+  - 00소득세법 §92 ↗397,500,000산출세액과세표준 397,500,000 × 세율 70% (+중과 30%) - 누진공제 25,940,000소득세법 §104 ⑦ ↗252,310,000감면세액감면 없
+  - ) - 경비(0)소득세법 §94 ① ↗400,000,000장기보유특별공제0 — 조정대상지역 다주택 중과 대상 — 장기보유특별공제 배제 (§95② 본문 괄호·§104⑦)소득세법 §95 ② ↗0양도소득금액
+  - 00소득세법 §92 ↗397,500,000산출세액과세표준 397,500,000 × 세율 70% (+중과 30%) - 누진공제 25,940,000소득세법 §104 ⑦ ↗252,310,000감면세액감면 없
+  - 과 (등기부 소유기간 기준)→ 일반 양도소득세 계산 적용채택 시나리오: B (이월과세 미적용)⚠️ 중과세 적용 — 3주택+ (+30%)다주택 중과세 판정 상세3주택+보유 주택·조합원입주권·분양권3개중과
+
+#### 단건 이월과세 유예 ⑧  {"tax":117060000,"rate":0.4,"sus":true,"co":"{\"isEligible\":false,\"applicablePeriodYears\":5,\"exclusionReason\":\"period_exceeded\",\"scenarioA\":{\"acquisitionPrice\":0,\"holdingPeriodYears\":0,\"giftTaxAddedToExpense\":0,\"giftTaxLimitApplied\":false,\"giftTaxLimitCap\":0,\"donorCapexAddedToExpense\":0,\"donorCapexGuardApplied\":false,\"effectiveCapex\":0,\"transferGain\":0,\"determinedTax\":0},\"scenarioB\":{\"acquisitionPrice\":600000000,\"holdingPeriodYears\":0,\"transf"}
+  - 기부 소유기간 기준)→ 일반 양도소득세 계산 적용채택 시나리오: B (이월과세 미적용)ℹ️ 다주택 중과세 유예 기간 적용 — 일반세율로 계산됩니다.다주택 중과세 판정 상세3주택+보유 주택·조합원입주권·
+
+#### 다건 1~2년 중과 이김 466260000
+   * 절사)지방세법 §103의3·§103의4 ↗46,626,000※신고서 항목 주석▲ 접기산출세액 — p1 — 보유기간 2년 미만 특례세율 적용전체 계산 과정 보기 (5개 step)▲ 접기전체 계산 과정 (5개 step)양도차손 통산 (§102② · 시행령 §16
+
+#### 함께 1~2년 중과 이김 505600000
+   * 법 §103의3·§103의4 ↗50,560,000※신고서 항목 주석▲ 접기산출세액 — 주 자산(주택) — 보유기간 2년 미만 특례세율 적용전체 계산 과정 보기 (5개 step)▲ 접기전체 계산 과정 (5개 step)양도차손 통산 (§102② · 시행령 §16
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  09:43:48
+   Duration  58.25s (transform 44.57s, setup 191ms, import 54.49s, tests 1.45s, environment 1.57s)
+

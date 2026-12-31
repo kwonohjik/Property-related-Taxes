@@ -64,7 +64,7 @@ function item(bgt: Partial<BurdenedGiftTransferTaxInput>, pnu?: string): EstateI
     burdenedGiftTransferTax: {
       acquisitionDate: new Date("2018-01-01"),
       standardPriceAtAcquisition: 150_000_000,
-      isOneHousehold: true,
+      isOneHousehold: true, doneeSameHousehold: false,
       householdHousingCount: 1,
       residencePeriodMonths: 12,
       isUnregistered: false,

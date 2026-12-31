@@ -13,9 +13,11 @@ export interface ValueRowsContext {
   /** 상속인 정렬 순서대로 셀 값(영리법인·비상속인 포함 — 행별 가드는 accessor가 한다) */
   perHeirOf: (accessor: (h: Heir) => number | null | undefined) => Record<string, number | null>;
   get: (id: string) => HeirTaxBreakdown | undefined;
+  /** 법정상속분을 가진 상속인이 있는가 — 없으면(수유자·비영리법인·포기자만) 「법정상속분 안분」이라고 적지 않는다 */
+  hasStatutoryHeir: boolean;
 }
 
-export function buildValueRows({ result, perHeirOf, get }: ValueRowsContext): SummaryTableRow[] {
+export function buildValueRows({ result, perHeirOf, get, hasStatutoryHeir }: ValueRowsContext): SummaryTableRow[] {
   const perHeirEngine = result.heirAllocationResult?.perHeir ?? {};
   const summary = result.summaryTable;
   const sumPerHeir = (getter: (p: HeirTaxBreakdown | undefined) => number | undefined) =>
@@ -110,7 +112,7 @@ export function buildValueRows({ result, perHeirOf, get }: ValueRowsContext): Su
       rowId: "row-b-debt-aggregate",
       groupId: "value",
       rowNo: "㉡",
-      label: "공과금·채무 합산 입력 (법정상속분 배분)",
+      label: `공과금·채무 합산 입력 (${(result.heirAllocationResult?.debtsByReceivedTotal ?? 0) > 0 ? "받은 재산 비율" : "법정상속분"} 배분)`,
       total: aggregateDebtTotal,
       // 다른 ㉡ 행과 같은 칸 정책 — 분리 echo가 있는 행(상속인·영리법인)은 0 포함, 없는 행(비상속인 자연인)은 빈칸
       perHeir: perHeirOf((h) => {
@@ -145,7 +147,7 @@ export function buildValueRows({ result, perHeirOf, get }: ValueRowsContext): Su
     rowId: "row-3-presumed",
     groupId: "value",
     rowNo: "③",
-    label: "추정상속재산 (법정상속분 안분)",
+    label: hasStatutoryHeir ? "추정상속재산 (법정상속분 안분)" : "추정상속재산",
     total: presumedTotal || null,
     perHeir: perHeirOf((h) => get(h.id)?.presumedAmount),
   });

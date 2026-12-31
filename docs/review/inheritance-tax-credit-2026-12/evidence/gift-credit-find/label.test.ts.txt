@@ -1,0 +1,8 @@
+import { it } from "vitest";
+import { run, G, SP, CH, INLAW, cash } from "./helpers";
+it("한도 라벨 조문 항", () => {
+  for (const d of ["2026-06-01", "2000-06-01"]) {
+    const r = run([SP, CH, INLAW], [cash("a", "ch", 3e9)], [G({ doneeId: "inlaw", isHeir: false, giftDate: d === "2026-06-01" ? "2024-01-01" : "1999-06-01", giftAmount: 1e8, giftTaxBase: 9e7, giftTaxPaid: 6e7 })], { deathDate: d });
+    console.log("LB", d, JSON.stringify(r.breakdown.filter((b) => /한도/.test(b.label) && /28/.test(b.label + (b.lawRef ?? "")))));
+  }
+});

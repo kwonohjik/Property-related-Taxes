@@ -1,0 +1,25 @@
+import { it, vi, beforeEach, afterEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => ({ ...(await o<typeof import("@/lib/db/tax-rates")>()), preloadTaxRates: vi.fn() }));
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+afterEach(() => vi.unstubAllGlobals());
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { mk, row, right, multi, multiGate, log, reset, cs } from "./__probe_v-S1-반박_mlib";
+const F = "e_roster.txt";
+const n = { surchargeReliefHouse: "no" };
+const run = async (l: string, fs: any[]) => { const g = multiGate(fs); const m = await multi(fs); log(F, `=== ${l}\n  notReady=${(g.notReady ?? "OK").slice(0, 200)} block=${(g.block ?? "OK").slice(0, 200)}\n  notices=${JSON.stringify(g.notices.map((x: string) => x.slice(0, 400)))}\n  ${m.status} ${cs(m.data, true)} ${m.err ? JSON.stringify(m.err).slice(0, 300) : ""}`); };
+// 자체 시료: 분양권 2023-02-14 취득 → 2026-06-25 양도, 주택 2013-08-01 취득 5억→11억 2026-10-05 양도
+const P = (td: string, hs: any[]) => mk("p", "2023-02-14", td, "650000000", "450000000", hs, {}, { assetKind: "presale_right", ...n });
+const A = (td: string, rights: any[], houses: any[]) => mk("a", "2013-08-01", td, "1100000000", "500000000", houses, rights.length ? { presaleRights: rights, householdNoPresaleRightsConfirmed: false } : { householdNoPresaleRightsConfirmed: true }, n);
+it("G3-02", async () => {
+  reset(F);
+  const r = right("p", "2023-02-14"); const c = row("c", "2012-03-03");
+  await run("(가) 잔존 분양권·다른 주택 1", [P("2026-06-25", [row("a", "2013-08-01"), c]), A("2026-10-05", [r], [c])]);
+  await run("(가) 정답", [P("2026-06-25", [row("a", "2013-08-01"), c]), A("2026-10-05", [], [c])]);
+  await run("(나) 잔존 분양권·다른 주택 0", [P("2026-06-25", [row("a", "2013-08-01")]), A("2026-10-05", [r], [])]);
+  await run("(나) 정답", [P("2026-06-25", [row("a", "2013-08-01")]), A("2026-10-05", [], [])]);
+  await run("누락형: 주택 6월·분양권 10월, 목록 누락", [A("2026-06-25", [], [c]), P("2026-10-05", [c])]);
+  await run("누락형 정답", [A("2026-06-25", [r], [c]), P("2026-10-05", [c])]);
+  await run("대조: 잔존 주택", [mk("b", "2017-04-04", "2026-06-25", "800000000", "500000000", [row("a", "2013-08-01"), c], {}, n), A("2026-10-05", [], [row("b", "2017-04-04"), c])]);
+});

@@ -1,0 +1,56 @@
+import { it, afterEach } from "vitest";
+import { render, cleanup } from "@testing-library/react";
+import { InheritanceTaxResultView } from "@/components/calc/results/InheritanceTaxResultView";
+import { TaxCreditBreakdownCard } from "@/components/calc/TaxCreditBreakdownCard";
+import { calcInheritanceTax, C1, GS, CORP, SP, mkInput } from "./_gen";
+import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
+import type { InheritanceTaxInput } from "@/lib/tax-engine/types/inheritance-gift.types";
+
+afterEach(cleanup);
+const SPB = { ...SP, birthDate: "1950-01-01" };
+const items = (a: number, b: number) => [
+  { id: "a", category: "cash", name: "현금1", marketValue: a, heirAllocations: [{ heirId: "c1", amount: a }] },
+  { id: "b", category: "cash", name: "현금2", marketValue: b, heirAllocations: [{ heirId: "gs", amount: b }] },
+] as never;
+const one = (a: number) => [{ id: "a", category: "cash", name: "현금", marketValue: a, heirAllocations: [{ heirId: "c1", amount: a }] }] as never;
+
+function card(tag: string, input: InheritanceTaxInput) {
+  const r = calcInheritanceTax(input);
+  const c = r.creditDetail;
+  const { container, unmount } = render(<TaxCreditBreakdownCard credit={c} taxBeforeCredit={c.totalComputedTaxWithSurcharge ?? r.computedTax} computedTax={r.computedTax} corporateExemption={r.corporateExemption?.amount ?? 0} culturalDeferral={0} isInheritance />);
+  console.log(`===== ${tag} ⑧=${validateInheritanceTaxInput(input)} 산출 ${r.computedTax} 할증 ${r.generationSkipSurcharge} 결정 ${r.finalTax}\n   `, (container.textContent ?? "(카드 없음)").replace(/\s+/g, " "));
+  unmount();
+  return r;
+}
+function view(tag: string, input: InheritanceTaxInput) {
+  const r = calcInheritanceTax(input);
+  const { container, unmount } = render(<InheritanceTaxResultView result={r} onReset={() => {}} onBack={() => {}} heirs={input.heirs} estateItems={input.estateItems} priorGifts={input.preGiftsWithin10Years} deathDate={input.deathDate} />);
+  const t = (container.textContent ?? "").replace(/\s+/g, " ");
+  console.log(`===== VIEW ${tag} ⑧=${validateInheritanceTaxInput(input)} 결정 ${r.finalTax}`);
+  for (const k of ["신고세액공제", "신고기한", "미신고", "기한 내"]) {
+    let i = -1; const hits: string[] = [];
+    while ((i = t.indexOf(k, i + 1)) >= 0) hits.push(t.slice(Math.max(0, i - 40), i + 60));
+    console.log(`  「${k}」 ${hits.length}건`); hits.forEach((h) => console.log("      …", h));
+  }
+  unmount();
+}
+it("cards", () => {
+  const f29 = { foreignTaxPaid: 900_000_000, foreignInheritanceTaxBase: 3_000_000_000 };
+  card("B 국외과표>국내과표", mkInput({ deathDate: "2026-05-01", heirs: [C1], items: one(2_500_000_000), credit: f29 }));
+  card("B2 +손자", mkInput({ deathDate: "2026-05-01", heirs: [C1, GS], items: items(1_500_000_000, 1_000_000_000), credit: f29 }));
+  const s30 = { shortTermReinheritPriorDeathDate: "2025-06-15", shortTermReinheritTaxPaid: 2_000_000_000, shortTermReinheritPriorEstateValue: 4_000_000_000, shortTermReinheritAssets: [{ name: "현금", priorValue: 4_000_000_000 }] };
+  const corpGift = { giftDate: "2024-02-01", isHeir: false, beneficiaryType: "corporate", doneeId: "corp", giftAmount: 1_000_000_000, giftTaxBase: 1_000_000_000, giftTaxPaid: 0, corporateGiftComputedTax: 240_000_000 } as never;
+  card("A 영리법인+§30+손자", mkInput({ deathDate: "2026-05-01", heirs: [C1, GS, CORP], items: items(1_500_000_000, 1_000_000_000), gifts: [corpGift], credit: s30 }));
+  // 구 §30③ 구간
+  card("D 2015 개시 · 재산 2건", mkInput({ deathDate: "2015-06-01", heirs: [C1], items: one(5_000_000_000), credit: { shortTermReinheritPriorDeathDate: "2013-03-01", shortTermReinheritTaxPaid: 500_000_000, shortTermReinheritPriorEstateValue: 4_000_000_000, shortTermReinheritPriorTaxEquivalent: 100_000_000, shortTermReinheritAssets: [{ name: "토지", priorValue: 1_000_000_000 }, { name: "주식", priorValue: 500_000_000 }] } }));
+  // 같은 날 사망
+  card("E 같은 날 개시(band 0)", mkInput({ deathDate: "2026-05-01", heirs: [C1], items: one(5_000_000_000), credit: { shortTermReinheritPriorDeathDate: "2026-05-01", shortTermReinheritTaxPaid: 500_000_000, shortTermReinheritPriorEstateValue: 4_000_000_000, shortTermReinheritAssets: [{ name: "토지", priorValue: 1_000_000_000 }] } }));
+  card("F 신고세액공제만", mkInput({ deathDate: "2026-05-01", heirs: [C1], items: one(2_500_000_000) }));
+  // 특례 증여세가 §29를 자른 경우
+  const st = { giftDate: "2023-03-01", isHeir: true, beneficiaryType: "heir", doneeId: "c1", giftAmount: 3_000_000_000, giftTaxBase: 2_500_000_000, giftTaxPaid: 250_000_000, specialTreatmentType: "startup", priorGiftTaxBaseInputMode: "manual" } as never;
+  card("G 특례 증여세 + §29", mkInput({ deathDate: "2026-05-01", heirs: [C1], items: one(1_000_000_000), gifts: [st], credit: { foreignTaxPaid: 2_000_000_000, foreignInheritanceTaxBase: 3_400_000_000 } }));
+});
+it("view", () => {
+  view("C 기한후 · 다른 공제 없음", mkInput({ deathDate: "2026-05-01", heirs: [SPB, C1], items: [{ id: "a", category: "cash", name: "현금", marketValue: 3_000_000_000, heirAllocations: [{ heirId: "c1", amount: 2_000_000_000 }, { heirId: "sp", amount: 1_000_000_000 }] }] as never, onTime: false, extra: { filingPenalty: { filingStatus: "none" } } }));
+  view("C2 외국세액만 입력(국외 과세표준 빈칸) · 기한후", mkInput({ deathDate: "2026-05-01", heirs: [C1], items: one(2_500_000_000), onTime: false, credit: { foreignTaxPaid: 100_000_000 } }));
+});

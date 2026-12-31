@@ -25,6 +25,7 @@ import {
   manualItemHasValue,
   autoItemHasValue,
   isAppraisalFeeChipVisible,
+  isForeignTaxChipVisible,
 } from "@/lib/calc/inheritance-deduction-checklist";
 import type {
   AutoChecklistKey,
@@ -32,6 +33,9 @@ import type {
   DeductionChecklistKey,
 } from "@/lib/calc/inheritance-deduction-checklist";
 import type { FormState, FormSet } from "./shared";
+import { inheritanceDeductionArticles } from "@/lib/tax-engine/data/inheritance-deduction-article";
+import { shortArticle } from "@/lib/tax-engine/data/inheritance-deduction-article";
+import { articleModalBasis } from "@/lib/tax-engine/data/inheritance-deduction-article";
 
 // ────────────────────────────────────────────────────
 // 메타데이터
@@ -55,6 +59,19 @@ const MANUAL_META: Record<ManualChecklistKey, { label: string; group: "emerald" 
   foreignTax: { label: "외국납부세액공제 §29", group: "violet" },
   shortTermReinherit: { label: "단기재상속공제 §30", group: "violet" },
 };
+
+/** 영농·가업 칩의 조문 번호는 상속개시일 시행본을 따른다 */
+function autoMeta(key: AutoChecklistKey, deathDate: string) {
+  if (key !== "farming") return AUTO_META[key];
+  const { farming } = inheritanceDeductionArticles(deathDate);
+  return { ...AUTO_META[key], label: `영농상속공제 ${shortArticle(farming)}`, law: articleModalBasis(farming) };
+}
+
+function manualMeta(key: ManualChecklistKey, deathDate: string) {
+  if (key !== "familyBusiness") return MANUAL_META[key];
+  const { familyBusiness } = inheritanceDeductionArticles(deathDate);
+  return { ...MANUAL_META[key], label: `가업상속공제 ${shortArticle(familyBusiness)}` };
+}
 
 // ────────────────────────────────────────────────────
 // 정적 색조 매핑 (feedback_tailwind_static_tone_mapping)
@@ -119,7 +136,7 @@ function AutoChip({
   /** 클릭 시 그룹 A(deduction) 펼침 콜백 — 자동 항목 입력 진입 경로 */
   onGroupOpen?: () => void;
 }) {
-  const meta = AUTO_META[chipKey];
+  const meta = autoMeta(chipKey, form.deathDate);
   const hasVal = autoItemHasValue(form, chipKey);
 
   /**
@@ -189,7 +206,7 @@ function ManualChip({
   form: FormState;
   set: FormSet;
   /**
-   * 칩이 꺼져 있어도 엔진이 자동 반영하는 금액 — §24①1호 상속인 외 유증(강행규정, 협의분할에서 도출).
+   * 칩이 꺼져 있어도 엔진이 자동 반영하는 금액 — §24 1호 상속인 외 유증(강행규정, 협의분할에서 도출).
    * 0이면 표시 안 함. 칩을 켜면 직접 입력값이 이 값을 덮어쓴다.
    */
   autoAppliedAmount?: number;
@@ -201,7 +218,7 @@ function ManualChip({
    */
   onToggle?: (chipKey: ManualChecklistKey, willBeActive: boolean) => void;
 }) {
-  const meta = MANUAL_META[chipKey];
+  const meta = manualMeta(chipKey, form.deathDate);
   const active = isManualItemActive(form, chipKey);
   const hasVal = manualItemHasValue(form, chipKey);
   // 값이 있는데 비활성 → amber 경고 점
@@ -275,7 +292,7 @@ function ManualChip({
         <span
           data-testid={`manual-chip-auto-${chipKey}`}
           className="text-micro text-amber-800 dark:text-amber-200"
-          title="협의분할에서 도출해 계산에 자동 반영됩니다(강행규정). 다른 금액이면 칩을 켜고 직접 입력하세요."
+          title="협의분할·상속포기에서 도출해 계산에 자동 반영됩니다(강행규정). 다른 금액이면 칩을 켜고 직접 입력하세요."
         >
           자동 반영 {autoAppliedAmount.toLocaleString("ko-KR")}원
         </span>
@@ -302,11 +319,14 @@ export function Step4DeductionChecklist({
   onAutoChipClick,
   onManualChipToggle,
   legateeAutoAmount = 0,
+  heirWaiverAutoAmount = 0,
 }: {
   form: FormState;
   set: FormSet;
-  /** §24①1호 상속인 외 유증 — 협의분할 도출값(엔진 deriveLegateeAmountNonHeir와 같은 값). 칩 OFF여도 반영 */
+  /** §24 1호 상속인 외 유증 — 협의분할 도출값(엔진 section24-bequest와 같은 값). 칩 OFF여도 반영 */
   legateeAutoAmount?: number;
+  /** §24 2호 상속포기로 다음 순위가 받은 재산 — 위와 같다 */
+  heirWaiverAutoAmount?: number;
   /** 자동 감지 여부 — autos 계산 결과를 호출측(steps.tsx)에서 전달 */
   autoDetected: Record<AutoChecklistKey, boolean>;
   /**
@@ -378,7 +398,7 @@ export function Step4DeductionChecklist({
                 form={form}
                 set={set}
                 onToggle={onManualChipToggle}
-                autoAppliedAmount={k === "legatee" ? legateeAutoAmount : 0}
+                autoAppliedAmount={k === "legatee" ? legateeAutoAmount : k === "heirWaiver" ? heirWaiverAutoAmount : 0}
               />
             ))}
         </div>
@@ -388,9 +408,12 @@ export function Step4DeductionChecklist({
       <div className={cn("space-y-1.5", GROUP_DIVIDER.violet)}>
         <p className={GROUP_HEADER.violet}>세액공제 (C그룹)</p>
         <div className="flex flex-wrap gap-1.5">
-          {(["foreignTax", "shortTermReinherit"] as ManualChecklistKey[]).map((k) => (
-            <ManualChip key={k} chipKey={k} form={form} set={set} onToggle={onManualChipToggle} />
-          ))}
+          {/* 외국납부세액공제는 피상속인이 비거주자면 값이 있을 때만(isForeignTaxChipVisible) */}
+          {(["foreignTax", "shortTermReinherit"] as ManualChecklistKey[])
+            .filter((k) => k !== "foreignTax" || isForeignTaxChipVisible(form, form.decedentType))
+            .map((k) => (
+              <ManualChip key={k} chipKey={k} form={form} set={set} onToggle={onManualChipToggle} />
+            ))}
         </div>
       </div>
 

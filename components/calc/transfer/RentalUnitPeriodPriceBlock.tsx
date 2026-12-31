@@ -171,7 +171,7 @@ export function RentalUnitPeriodPriceBlock({
       {rentalUnitLowPriceInScope(unit) && (
         <HousingStdPriceLookupField
           label="거주주택 양도일 현재 이 임대주택의 기준시가"
-          hint="특례 요건을 갖추지 못하면 양도세 계산기가 다주택 중과를 판정할 때 씁니다 — 지방 주택은 3억원 이하면 주택 수에서 빠집니다(소령 §167의3①1호). 비우면 주택 수에 넣습니다."
+          hint="특례 요건을 갖추지 못하면 양도세 계산기가 다주택 중과를 판정할 때 씁니다 — 가액기준 지역 주택은 3억원 이하면 주택 수에서 빠집니다(소령 §167의3①1호). 비우면 주택 수에 넣습니다."
           value={unit.officialPriceAtResidenceTransfer ?? ""}
           onChange={(v) => set("officialPriceAtResidenceTransfer", v)}
           jibun={unit.rentalAddressJibun || undefined}

@@ -10,6 +10,9 @@
  * ⚠️ §155⑳ 세대 구성 불성립 회수 고지(`revokeExemptionOnRentalCompositionExceeded`)는 일반 경로 전용 단계의
  *    산출물이라 여기 두지 않는다.
  */
+import { REPLACEMENT_NON_HOUSE_ORIGIN_ID } from "./one-house/replacement-house";
+import { REPLACEMENT_SMALL_PROJECT_ERA_ID } from "./one-house/replacement-house";
+import { REPLACEMENT_INHERITED_BOTH_POOLS_ID, REPLACEMENT_INVENTORY_HOUSE_ID, REPLACEMENT_SPECIAL_HOUSE_COMPLETED_ID } from "./one-house/replacement-house";
 import { rental4hoDeemedPathNotice } from "./one-house/rental-registration-4ho";
 import { mergeRentalCarveoutMissingNotice, mergeRentalCarveoutNotice, mergeRentalCarveoutUnmetNotice } from "./one-house/merge-rental-carveout";
 import type { OneHouseSpecialRulesData } from "./schemas/rate-table.schema";
@@ -17,20 +20,28 @@ import type { TransferTaxInput } from "./types/transfer.types";
 import type { OneHouseJudgment, OneHouseUnmetException } from "./one-house/types";
 import { ERA_UNDETERMINED_IDS } from "./one-house/era-undetermined";
 import { returnToFarmPostManagementNotice } from "./one-house/rural-return-to-farm-facts";
-import { INHERITED_PRESALE_RIGHT_SEPARATE_HOUSEHOLD_ID, INHERITED_SPECIAL_OVERLAP_UNVERIFIED_ID, REVERSE_DOUBLE_MERGE_UNVERIFIED_ID } from "./one-house/pending";
+import { INHERITED_PRESALE_RIGHT_SEPARATE_HOUSEHOLD_ID, INHERITED_SPECIAL_OVERLAP_UNVERIFIED_ID, MERGE_PREDECESSOR_UNVERIFIED_ID,
+  REVERSE_DOUBLE_MERGE_UNVERIFIED_ID } from "./one-house/pending";
 import {
   DESIGNATED_DISTRICT_UNDECLARED_ID_PREFIX,
   surchargeRegulatedAreaNotices,
 } from "./one-house/designated-district-undeclared";
 import { CALC_WARNING_UNMET_IDS } from "./one-house/unmet-exceptions";
+import { LONG_TERM_MORTGAGE_MERGE_UNMET_ID } from "./one-house/unmet-exceptions";
 import { article89Clause2Notices, surchargeDeclarationMatters } from "./transfer-tax-89-2-consequences";
 import { meetsOneHouseHoldingResidence } from "./transfer-tax-exemption";
 import { mergeConfirmWarnings, NO_ROSTER_SINGLE_MERGE_NOTICE } from "./one-house/merge-confirm-warnings";
 import { requirementReviewUnmetNotice } from "./one-house/requirement-review-notice";
 
+/** 뒤 괄호를 뺀 마지막 한글 음절에 받침이 있으면 「을」, 없으면 「를」 */
+function objectParticle(label: string): string {
+  const last = label.replace(/(\s*\([^()]*\))+\s*$/, "").match(/[가-힣](?=[^가-힣]*$)/)?.[0];
+  return last && (last.charCodeAt(0) - 0xac00) % 28 === 0 ? "를" : "을";
+}
+
 /** 「적용되지 않은 특례」 1건 → 결과 경고 문장 — 겸용주택 경로(`transfer-tax-mixed-use-unmet-notices.ts`)와 같은 형식. */
 export function unmetExceptionWarning(u: Pick<OneHouseUnmetException, "label" | "reasons" | "notice">): string {
-  return u.notice ?? `${u.label}을 적용하지 않았습니다 — ${u.reasons.join(" ")}`;
+  return u.notice ?? `${u.label}${objectParticle(u.label)} 적용하지 않았습니다 — ${u.reasons.join(" ")}`;
 }
 
 /**
@@ -61,6 +72,8 @@ export function oneHouseJudgmentWarnings(
     /** 판정이 실제로 본 입력 — 합가 「모름」 고지가 판정과 같은 술어를 보게 한다. */
     judgeInput: TransferTaxInput;
     surchargeApplicable: boolean | undefined;
+    /** 세율 가산만 빠지고 장기보유특별공제 배제는 남은 결과(위기 취득 — SR1225-143). 조정대상지역 고지에만 쓴다. */
+    lthdOnlyExcluded: boolean;
     oneHouseRules: OneHouseSpecialRulesData;
   },
 ): string[] {
@@ -95,13 +108,19 @@ export function oneHouseJudgmentWarnings(
       u.id === INHERITED_PRESALE_RIGHT_SEPARATE_HOUSEHOLD_ID ||
       // D4 역순 이중 합가(동거봉양 합가 → 혼인) — 해석 미확보 확인 필요
       u.id === REVERSE_DOUBLE_MERGE_UNVERIFIED_ID ||
+      u.id === MERGE_PREDECESSOR_UNVERIFIED_ID ||
+      u.id === REPLACEMENT_NON_HOUSE_ORIGIN_ID ||
+      u.id === REPLACEMENT_SMALL_PROJECT_ERA_ID ||
+      u.id === REPLACEMENT_SPECIAL_HOUSE_COMPLETED_ID ||
+      u.id === REPLACEMENT_INVENTORY_HOUSE_ID ||
+      u.id === REPLACEMENT_INHERITED_BOTH_POOLS_ID ||
       u.id === INHERITED_SPECIAL_OVERLAP_UNVERIFIED_ID // §155②③ 상속 제외 뒤 ⑥·⑦·⑧ 2중첩(#16)
     ) {
       warnings.push(u.reason);
     }
   }
   // 다주택 중과가 양도일 조정 여부에 달려 있으면(판정 메뉴는 중과를 계산하지 않는다) 양도 주택 지구 미선언도 알린다(S02-7).
-  warnings.push(...surchargeRegulatedAreaNotices(input, surchargeApplicable, exemptionResult));
+  warnings.push(...surchargeRegulatedAreaNotices(input, surchargeApplicable, exemptionResult, ctx.lthdOnlyExcluded));
   // OH-22 — §154⑤ 단서 재기산을 적용했으면 판정 메뉴 결과 카드와 같은 문장으로 알린다(재기산 기산일·근거).
   if (exemptionResult.finalOneHouseRestart?.applied) warnings.push(exemptionResult.finalOneHouseRestart.description);
   // OH-38 삭제 전 §154①4호 · §155① 취득 선후(D-1) 미충족이면 판정 메뉴의 「적용되지 않은 특례」와 같은 사유를 낸다.
@@ -164,21 +183,27 @@ export function oneHouseJudgmentWarnings(
   }
 
   // F-1 — ①+④⑤ 중첩 의제는 국세청 해석에 기댄다. 무엇에 기댔고 어디까지 확인됐는지 남긴다.
+  //   SR1225-61 — 중과가 남은 결과에는 중과 배제 근거를 적지 않는다(배우자 주택 차감 뒤 2주택 등 — 중과 상세의 고지가 따로 말한다).
   if (exemptionResult.exemptReason?.includes("중첩")) {
+    const surchargeBasis =
+      surchargeApplicable === true
+        ? ""
+        : "중과 배제는 사전-2021-법령해석재산-1719이 「§154①의 요건을 모두 충족하면 §167의3①13호에 따라 " +
+          "중과세율을 적용하지 아니한다」고 회신한 구조를 따랐습니다(그 회신의 중첩 조합은 §155①+⑳). " +
+          "①과 ④·⑤의 조합에서 중과 배제를 정면으로 판단한 해석·심판례는 확인되지 않았고, ";
     warnings.push(
       "일시적 2주택(§155①)과 합가(§155④·⑤) 특례를 중첩 적용해 1세대1주택으로 보았습니다 — " +
         "국세청 사전-2025-법규재산-1240(동거봉양)·서면-2022-법규재산-5124(혼인) 및 기본통칙 89-155…2①. " +
-        "중과 배제는 사전-2021-법령해석재산-1719이 「§154①의 요건을 모두 충족하면 §167의3①13호에 따라 " +
-        "중과세율을 적용하지 아니한다」고 회신한 구조를 따랐습니다(그 회신의 중첩 조합은 §155①+⑳). " +
-        "①과 ④·⑤의 조합에서 중과 배제를 정면으로 판단한 해석·심판례는 확인되지 않았고, 4주택 이상은 적용 대상이 아닙니다.",
+        surchargeBasis +
+        "4주택 이상은 적용 대상이 아닙니다.",
     );
   }
   return warnings;
 }
 
-/** I-10 — 계산기 결과로 옮기는 §155⑦(`155-7-rural:*`)·§155②(`155-2-inherited-house`) 불성립 사유. */
+/** I-10 — 계산기 결과로 옮기는 §155⑦(`155-7-rural:*`)·§155②(`155-2-inherited-house`)·§155의2② 불성립 사유. */
 function isSpecialHouseUnmetForCalc(id: string): boolean {
-  return id.startsWith("155-7-rural:") || id === "155-2-inherited-house";
+  return id.startsWith("155-7-rural:") || id === "155-2-inherited-house" || id === LONG_TERM_MORTGAGE_MERGE_UNMET_ID;
 }
 
 /** 판정 메뉴 결과의 양론 카드를 가리키는 꼬리 — 계산기에는 그 카드가 없어 계산이 따른 입장과 볼 곳으로 바꾼다(I-10 · 리뷰 주의 사항). */

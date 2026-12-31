@@ -98,6 +98,8 @@ interface Props {
    * `"fractional"`이면 지분율은 ③ 취득정보 최상단에 「취득 지분율」로 뜨므로 여기서는 숨긴다.
    */
   splitMode?: AssetSplitMode;
+  /** SR1225-28 — 함께 양도 주택부수토지 카드가 있다(재개발 완공 아파트도 정착면적·소재지 구분을 받는다) */
+  hasAppurtenantCard?: boolean;
 }
 
 export function AssetSectionBasic({
@@ -115,6 +117,7 @@ export function AssetSectionBasic({
   onFormChange,
   isFirst,
   splitMode,
+  hasAppurtenantCard,
 }: Props) {
   return (
     <>
@@ -429,6 +432,7 @@ export function AssetSectionBasic({
         hasIncrementAsset={hasIncrementAsset}
         transferDate={transferDate}
         isNonPrimary={isFirst === false}
+        hasAppurtenantCard={hasAppurtenantCard}
       />
 
       {/* 토지 성격 — 부수토지 vs 독립 나대지 (사례 28 landNature 명시 입력 정책) */}

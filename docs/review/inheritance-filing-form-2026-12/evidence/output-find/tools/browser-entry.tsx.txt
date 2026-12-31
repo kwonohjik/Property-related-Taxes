@@ -1,0 +1,17 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import React from "react";
+import { pdf } from "@react-pdf/renderer";
+import { buildFilingForm9Data } from "@/lib/calc/filing-form-9-data";
+import { InheritanceFilingForm9PdfDocument } from "@/lib/pdf/InheritanceFilingForm9PdfDocument";
+import { ResultPdfDocument } from "@/lib/pdf/ResultPdfDocument";
+import { buildInheritancePdfInputData } from "@/lib/pdf/inheritance-gift-pdf-input";
+(window as any).run = async (c: any, kind: string) => {
+  const { body, view, result } = c;
+  const doc = kind === "single"
+    ? <InheritanceFilingForm9PdfDocument data={buildFilingForm9Data(result, body.heirs, body.deathDate, view.decedentName, view.decedentResidentNumber, c.split, c.pik, view.decedentAddress)} />
+    : <ResultPdfDocument taxType="inheritance" taxTypeLabel="상속세" createdAt="T" resultData={result} selectedSectionIds={["filing-form-9"]}
+        inputData={buildInheritancePdfInputData({ heirs: body.heirs, estateItems: body.estateItems, deathDate: body.deathDate, decedentName: view.decedentName, decedentResidentNumber: view.decedentResidentNumber, decedentAddress: view.decedentAddress, splitPaymentFilingAmount: c.split, paymentInKindFilingAmount: c.pik })} />;
+  const blob = await pdf(doc as any).toBlob();
+  const a = new Uint8Array(await blob.arrayBuffer()); let s = ""; for (let i = 0; i < a.length; i += 8192) s += String.fromCharCode(...a.subarray(i, i + 8192));
+  return btoa(s);
+};

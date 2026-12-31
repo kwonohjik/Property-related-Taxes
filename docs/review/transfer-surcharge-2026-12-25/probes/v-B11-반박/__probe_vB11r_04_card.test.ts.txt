@@ -1,0 +1,31 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<object>()), checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { calcForm, calc, line, rrow, mkLog, SEOCHO, type J } from "./__probe_vB11r_lib";
+import { makeDefaultRentalUnit } from "@/lib/stores/calc-wizard-asset-factory";
+const log = mkLog("04_card");
+const unit = (o: J = {}): J => ({ ...makeDefaultRentalUnit(), unitId: "u0", regionCode: SEOCHO, businessRegistrationDate: "2021-11-15", rentalRegistrationDate: "2021-11-15", rentalRegisteredDate: "2021-11-15", standardPriceAtRentalStart: "450000000", rentalInputMode: "direct", rentalMonths: "60", requirementsConfirmed: true, ...o });
+const card = async (lab: string, ov: J, res = "40", n = 1) => {
+  const base = calcForm([], {});
+  const f = calcForm([], { householdHousingCount: "1", householdNoOtherHousesConfirmed: true }, { residencePeriodMonthsAsset: res, rentalHousingException: { ...base.assets[0].rentalHousingException, applyException: true, scenario: "A", priorRentalExemptionHistory: "none", rentalUnits: Array.from({ length: n }, (_, i) => ({ ...unit(ov), unitId: "u" + i })) } });
+  const x = await calc(f); const dd = x.r.rentalHousingExceptionDetail ?? {};
+  log(`[⑳ 카드 n=${n} 거주${res}] ${lab} :: ${line(x, 240)} · ⑳applied=${dd.applied} · steps=${JSON.stringify((x.r.steps ?? []).filter((s: J) => /장기임대주택 거주주택/.test(s.label)).map((s: J) => String(s.formula).slice(0, 260)))} · ④unit=${JSON.stringify({ apt: x.body.rentalHousingException?.rentalUnits?.[0]?.isApartment, urban: x.body.rentalHousingException?.rentalUnits?.[0]?.isUrbanLifeHousingApartment })} · ④houses=${JSON.stringify((x.body.houses ?? []).map((h: J) => ({ id: h.id, t: h.rentalType, apt: h.isApartment, urban: h.isUrbanLifeHousingApartment, cr: h.rentalCancellationReason })))}`);
+};
+it("C5-01 ⑳ 카드", async () => {
+  for (const n of [1, 2]) {
+    await card("마 비아파트 2021-11-15", {}, "40", n);
+    await card("마 도시형 아파트 2021-11-15", { isApartment: true, isUrbanLifeHousingApartment: true }, "40", n);
+    await card("마 일반 아파트 2021-11-15", { isApartment: true }, "40", n);
+  }
+});
+it("C5-11 ⑳ 카드 장기일반 비아파트 자동말소", async () => {
+  const reg = { businessRegistrationDate: "2018-05-02", rentalRegistrationDate: "2018-05-02", rentalRegisteredDate: "2018-05-02", rentalMonths: "50" };
+  for (const n of [1, 2]) for (const res of ["40", "0"]) {
+    await card("장기일반 비아파트 자동말소 2022-07-02", { ...reg, rentalAutoTermination: true, registrationCancellationDate: "2022-07-02", terminatedRegistrationType: "long_term_general", terminationReason: "auto", isApartment: false }, res, n);
+    await card("단기 비아파트 자동말소 2022-05-02(대조)", { ...reg, rentalMonths: "48", rentalAutoTermination: true, registrationCancellationDate: "2022-05-02", terminatedRegistrationType: "short_term", terminationReason: "auto", isApartment: false }, res, n);
+  }
+});
+it("④ 행 필드", async () => {
+  const D = { region: "non_capital", regionCode: "4711110100", officialPrice: "800000000", acquisitionOfficialPrice: "210000000", firstSaleContractDate: "2008-11-20", rentalLandArea: "110", rentalTotalFloorArea: "84", hasMinimum5UnitsInCity: true };
+  const o = await calc(calcForm([rrow("r0", "D", "2020-07-30", { ...D, isApartment: true }), rrow("r1", "D", "2020-07-30", { ...D, isApartment: true, isExcludedShortToLongChange: true }), rrow("r2", "B", "2002-06-03", { rentIncreaseUnder5Pct: false, acquisitionOfficialPrice: "180000000", isNationalSizeHousing: true, hasMinimum2Units: false })]));
+  log("④ rows " + JSON.stringify((o.body.houses ?? []).map((h: J) => ({ id: h.id, t: h.rentalType, apt: h.isApartment, a711: h.isExcludedAfter20200711Apt, s2l: h.isExcludedShortToLongChange, reg: h.rentalRegistrationDate, min2: h.hasMinimum2Units }))) + " :: " + line(o, 120));
+});

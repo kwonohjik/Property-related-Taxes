@@ -1,0 +1,12 @@
+[MUT=] same 무명부(직접API) st200 총undefined 국세570743831 keyssplitMode,apportionment,housingPart,commercialPart,nonBusinessLandPart,total 본문{g:same,c:false,houses:undefined} ⑧1 
+[MUT=] same 명부 st200 총undefined 국세570743831 keyssplitMode,apportionment,housingPart,commercialPart,nonBusinessLandPart,total 본문{g:same,c:false,houses:2} ⑧0 
+[MUT=] separate 무명부(직접API) st200 총undefined 국세441556962 keyssplitMode,apportionment,housingPart,commercialPart,nonBusinessLandPart,total 본문{g:separate,c:false,houses:undefined} ⑧1 
+[MUT=] separate 명부 st200 총undefined 국세441556962 keyssplitMode,apportionment,housingPart,commercialPart,nonBusinessLandPart,total 본문{g:separate,c:false,houses:2} ⑧0 
+[MUT=0] same 무명부(직접API) st200 총undefined 국세441556962 keyssplitMode,apportionment,housingPart,commercialPart,nonBusinessLandPart,total 본문{g:same,c:false,houses:undefined} ⑧1 
+[MUT=0] same 명부 st200 총undefined 국세570743831 keyssplitMode,apportionment,housingPart,commercialPart,nonBusinessLandPart,total 본문{g:same,c:false,houses:2} ⑧0 
+[MUT=0] separate 무명부(직접API) st200 총undefined 국세441556962 keyssplitMode,apportionment,housingPart,commercialPart,nonBusinessLandPart,total 본문{g:separate,c:false,houses:undefined} ⑧1 
+[MUT=0] separate 명부 st200 총undefined 국세441556962 keyssplitMode,apportionment,housingPart,commercialPart,nonBusinessLandPart,total 본문{g:separate,c:false,houses:2} ⑧0 
+[MUT=1] same 무명부(직접API) st200 총undefined 국세441556962 keyssplitMode,apportionment,housingPart,commercialPart,nonBusinessLandPart,total 본문{g:same,c:false,houses:undefined} ⑧1 
+[MUT=1] same 명부 st200 총undefined 국세570743831 keyssplitMode,apportionment,housingPart,commercialPart,nonBusinessLandPart,total 본문{g:same,c:false,houses:2} ⑧0 
+[MUT=1] separate 무명부(직접API) st200 총undefined 국세441556962 keyssplitMode,apportionment,housingPart,commercialPart,nonBusinessLandPart,total 본문{g:separate,c:false,houses:undefined} ⑧1 
+[MUT=1] separate 명부 st200 총undefined 국세441556962 keyssplitMode,apportionment,housingPart,commercialPart,nonBusinessLandPart,total 본문{g:separate,c:false,houses:2} ⑧0 

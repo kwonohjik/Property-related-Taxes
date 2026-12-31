@@ -13,8 +13,14 @@ import type { ExcludedHouse, ExclusionReason } from "@/lib/tax-engine/multi-hous
 import { marriageSubtractionStatusSentences } from "@/lib/tax-engine/multi-house-surcharge-marriage-subtraction";
 import type { MarriageSubtractionStatus, MultiHouseSurchargeResult } from "@/lib/tax-engine/types/multi-house-surcharge.types";
 import { TRANSFER_RENTAL_HOUSING } from "@/lib/tax-engine/legal-codes/transfer";
+import { MULTI_HOUSE } from "@/lib/tax-engine/legal-codes/transfer";
 import { CRISIS_ACQ_SOURCES } from "@/lib/tax-engine/legal-codes/surcharge-transition";
 import { CrisisOriginBarLine } from "@/components/calc/results/surcharge/CrisisOriginBarLine";
+import { ToneCard } from "@/components/calc/shared/ToneCard";
+import { rowConclusionLabel } from "@/components/calc/results/surcharge/surcharge-labels";
+import { surchargeCardTone } from "@/components/calc/results/surcharge/surcharge-labels";
+import { suspensionCitation } from "@/components/calc/results/surcharge/surcharge-labels";
+import { countExclusionHouseRef, type HouseRefRow } from "@/components/calc/results/transfer/count-exclusion-house-ref";
 
 interface MultiHouseSurchargeDetail {
   effectiveHouseCount: number;
@@ -30,7 +36,7 @@ interface MultiHouseSurchargeDetail {
   cardRentalHouseIds?: string[];
   /** 소득세법 부칙(2008.12.26.) 제14조① — 취득기간(2009.3.16~2012.12.31) 세율 중과배제(장특 배제는 유지). MHS2612-C37 */
   rateSurchargeStatutoryExcluded?: boolean;
-  /** MHS2612-MS-20 (O-37) — 위기 취득 판정일 echo. 이 카드는 `original_member_house` 갈래(블록 모델)만 읽는다 */
+  /** MHS2612-MS-20 (O-37) — 위기 취득 판정일 echo. 이 카드는 `original_member_house` · `self_rebuild_house`(SR1225-144) 갈래(블록 모델)만 읽는다 */
   crisisAcquisition?: { kind: string; date: string };
   /** 위기 취득 특례의 취득 경위 배제 echo(집행기준 104-0-9·10) — 있으면 `rateSurchargeStatutoryExcluded`는 없고 일반 중과로 흐른다. 안내문은 `warnings`에 있다 */
   crisisOriginBar?: NonNullable<MultiHouseSurchargeResult["crisisOriginBar"]>;
@@ -40,6 +46,23 @@ interface Props {
   detail: MultiHouseSurchargeDetail;
   /** MHS2612-C37 (D-11) — 엔진이 실제로 장기보유특별공제를 배제했을 때(`lthdExclusionReason === "multi_house_surcharge"`)만 true. 없으면 장특 배제 문장을 그리지 않는다. */
   lthdExcludedBySurcharge?: boolean;
+  /** SR1225-113 — 결과 화면이 가진 명부(폼의 다른 보유 주택). 「산정 제외 주택」을 「보유 주택 N」으로 적는 데만 쓴다. */
+  houses?: readonly HouseRefRow[];
+  /**
+   * SR1225-32 — 판정 echo(`multiHouseSurchargeEvaluation`). 있으면 결론 한 줄(한시 유예면 근거 호)을 그린다.
+   * 연간 합산 · 함께 양도(`ValuationDetailCards`)만 넘긴다 — 단건 · 겸용은 유예 배너(`SurchargeSuspendedNotice`)가 따로 있다.
+   */
+  evaluation?: Pick<MultiHouseSurchargeResult, "surchargeType" | "isSurchargeSuspended" | "rateSurchargeStatutoryExcluded" | "surchargeSuspensionClause" | "surchargeSuspensionBasis">;
+  /** 양도일(YYYY-MM-DD) — 유예 근거의 목 표기를 가른다(`evaluation`과 함께 넘긴다) */
+  transferDate?: string;
+}
+
+/** SR1225-113 — 산정 제외 주택 이름. 내부 행 id는 화면에 내보내지 않는다. */
+function excludedHouseName(houseId: string, houses: readonly HouseRefRow[] | undefined, cardRentalHouseIds: readonly string[] | undefined): string {
+  if (houseId === "selling") return "양도 주택";
+  // 장기임대주택 카드 호는 명부에 없고 id 자체가 「임대주택 N호」다(rental-card-surcharge-rows.ts)
+  if (cardRentalHouseIds?.includes(houseId)) return `장기임대주택 카드 ${houseId}`;
+  return countExclusionHouseRef(houses, houseId) ?? "보유 주택";
 }
 
 // 제외 사유 레이블 매핑
@@ -77,7 +100,7 @@ export const EXCLUSION_REASON_LABEL = {
   tax_incentive_rental: "조특법 감면 임대주택",
   small_new_house: "소형 신축·미분양 중과배제",
   population_decline_second_home: "인구감소지역 세컨드홈 양도 — 중과배제",
-  low_price_local_house: "지방 3억 이하 주택 양도 — 중과배제",
+  low_price_local_house: "가액기준 지역 · 양도 당시 기준시가 3억원 이하 주택 양도 — 중과배제", // SR1225-133 — 수도권 읍·면도 1호다
   unavoidable_reason_two_house: "2주택 부득이한 사유 (취학·근무·질병)",
   unavoidable_outside_capital: "수도권 밖 부득이한 사유 주택 (§155⑧)",
   low_price_two_house: "2주택 기준시가 1억 이하 소형",
@@ -89,13 +112,14 @@ export const EXCLUSION_REASON_LABEL = {
   inherited_general_house: "상속주택 보유 일반주택 1세대1주택 의제 (§155②)",
   long_term_rental_residence: "장기임대주택 보유 거주주택 1세대1주택 의제 (§155⑳)",
   special_act_house_exclusion: "조특법 감면주택 소유주택 제외 — 1세대1주택 의제",
-  cultural_heritage_house: "문화유산 주택 보유 일반주택 1세대1주택 의제 (§155⑥)",
+  cultural_heritage_house: "문화유산 주택 보유 일반주택 1세대1주택 의제 (§155⑥1호)",
   unavoidable_outside_capital_house: "수도권 밖 부득이한 사유 주택 보유 일반주택 1세대1주택 의제 (§155⑧)",
   right_holding_one_house: "주택과 조합원입주권·분양권 보유 1세대1주택 의제 (§156의2·§156의3)",
   long_holding_10y_until_2020_06_30: "보유 10년 이상 주택 2020.6.30.까지 양도",
 } satisfies Record<ExclusionReason["type"], string>;
 
-export function MultiHouseSurchargeDetailCard({ detail, lthdExcludedBySurcharge }: Props) {
+export function MultiHouseSurchargeDetailCard({ detail, lthdExcludedBySurcharge, houses, evaluation, transferDate }: Props) {
+  const suspensionCite = evaluation && suspensionCitation(evaluation, transferDate);
   const surchargeTypeLabel =
     detail.effectiveHouseCount >= 3
       ? "3주택+"
@@ -120,11 +144,24 @@ export function MultiHouseSurchargeDetailCard({ detail, lthdExcludedBySurcharge 
         </span>
       </div>
 
+      {/* SR1225-32 — 판정 결론 한 줄(엔진 echo를 글로 옮길 뿐). 한시 유예면 일반세율로 계산했다는 것과 근거 호를 적는다. */}
+      {evaluation && (
+        <ToneCard tone={surchargeCardTone(evaluation)} className="px-4 py-2" bodyClassName="space-y-0">
+          <p className="text-xs leading-snug" data-testid="surcharge-detail-conclusion">
+            판정 결론: {rowConclusionLabel(evaluation)}
+            {evaluation.isSurchargeSuspended &&
+              ` — 일반세율로 계산했습니다${suspensionCite ? ` (${suspensionCite})` : ""}`}
+          </p>
+        </ToneCard>
+      )}
+
       {/* 소득세법 부칙(2008.12.26.) 제14조① — 취득기간 세율 중과배제 (MHS2612-C37) */}
       {detail.rateSurchargeStatutoryExcluded && (
         <div className="px-4 py-2 bg-blue-50 dark:bg-blue-900/20 border-b border-border text-xs text-blue-800 dark:text-blue-300 leading-snug">
           {detail.crisisAcquisition?.kind === "original_member_house"
             ? `판정일 ${detail.crisisAcquisition.date}(헐기 전 종전주택 취득일)이 2009.3.16~2012.12.31`
+            : detail.crisisAcquisition?.kind === "self_rebuild_house" // SR1225-144 — 자가 재건축도 같은 판정일
+            ? `판정일 ${detail.crisisAcquisition.date}(헐고 다시 짓기 전 종전주택 취득일)이 2009.3.16~2012.12.31`
             : "양도주택 취득일이 2009.3.16~2012.12.31"}{" "}
           — 다주택 <strong>중과세율 배제(기본세율)</strong> 적용({CRISIS_ACQ_SOURCES.ADDENDUM}·{CRISIS_ACQ_SOURCES.RULING}).
           {lthdExcludedBySurcharge && (
@@ -168,7 +205,7 @@ export function MultiHouseSurchargeDetailCard({ detail, lthdExcludedBySurcharge 
               <div key={h.houseId} className="flex items-start gap-2">
                 <span className="mt-0.5 shrink-0 text-muted-foreground">–</span>
                 <div>
-                  <span className="text-xs text-muted-foreground">주택 {h.houseId.replace("selling", "양도 주택")} </span>
+                  <span data-testid="surcharge-excluded-house-name" className="text-xs text-muted-foreground">{excludedHouseName(h.houseId, houses, detail.cardRentalHouseIds)} </span>
                   <span className="inline-block text-caption bg-muted/60 rounded px-1.5 py-0.5 font-medium">
                     {EXCLUDED_REASON_LABEL[h.reason] ?? h.reason}
                   </span>
@@ -242,7 +279,7 @@ export function MultiHouseSurchargeDetailCard({ detail, lthdExcludedBySurcharge 
       {/* 조정대상지역 표시 */}
       <div className="px-4 py-2 bg-muted/20 text-xs text-muted-foreground">
         양도일 기준 조정대상지역: {detail.isRegulatedAtTransfer ? "해당" : "미해당"}
-        {" — "}소득세법 §104 ②
+        {" — "}{MULTI_HOUSE.SURCHARGE_RATE}{/* SR1225-114 — §104 ②는 보유기간 규정. 조정대상지역 소재는 §104 ⑦ 각 호의 요건 */}
       </div>
     </div>
   );

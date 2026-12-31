@@ -9,6 +9,7 @@ import { KiwoomValuationAutoFetchButton } from "@/components/calc/KiwoomValuatio
 import { DateInput } from "@/components/ui/date-input";
 import { resolveOverridePeriod } from "@/lib/calc/listed-stock-besshi";
 import type { DeemedFormState } from "./shared";
+import type { LawRefBadge } from "@/components/ui/law-ref-badges";
 
 export type SetFn = (patch: Partial<DeemedFormState>) => void;
 export type Props = { form: DeemedFormState; set: SetFn };
@@ -107,10 +108,22 @@ export function ciRelatedPerDonorHint(direction: "low" | "high", subType: Deemed
 export const THIRD_PARTY_UNDERWRITER_NOTE =
   "해당 법인으로부터 직접 배정받은 경우입니다. 자본시장법 §9⑫ 인수인으로부터 인수·취득한 경우는 2017.1.1. 이후 인수·취득분부터(법률 제14388호 부칙), 제3자에게 취득시킬 목적으로 신주를 취득한 자로부터 인수·취득한 경우는 2017.2.7. 이후 증여분부터(상증령 §29④) 여기에 포함됩니다. 그 전의 인수인 경유 취득은 다목 문언에 들지 않으니 이 계산을 그대로 쓰지 말고 직접 검토하십시오.";
 
+/** 「모집」의 정의는 자본시장법 §9⑦이다 — 옵션 문구의 §만으로는 상증법 §9로 열린다 */
+export const CAPITAL_MARKETS_OFFERING_REFS: LawRefBadge[] = [{ label: "§9⑦", legalBasis: "자본시장법 §9⑦" }];
+
+/** 「수증자가 영리법인」 토글 배지 — 설명에 법·령·법인세법 시행령이 섞여 있어 직접 지정 */
+export const FOR_PROFIT_CORP_DONEE_REFS: LawRefBadge[] = [
+  { label: "§2", legalBasis: "상속세및증여세법 §2" },
+  { label: "§4의2①", legalBasis: "상속세및증여세법 §4의2①" },
+  { label: "§89⑥", legalBasis: "법인세법 시행령 §89⑥" },
+  { label: "§39", legalBasis: "상속세및증여세법 §39" },
+  { label: "§29②", legalBasis: "상속세및증여세법 시행령 §29②" },
+];
+
 /** §39① 공모 모집 배정 제외 3택 — 증자·전환주식·cap-table 공용 옵션 */
 export const ALLOCATION_METHOD_OPTIONS = [
   { value: "normal", label: "일반 배정" },
-  { value: "public_offering", label: "공모 배정 (§9⑦ 모집방법)" },
+  { value: "public_offering", label: "공모 배정 (§9⑦ 모집방법)", lawRefs: CAPITAL_MARKETS_OFFERING_REFS },
   { value: "deemed_public_offering", label: "간주모집 (자시령 §11③)" },
 ] as const;
 

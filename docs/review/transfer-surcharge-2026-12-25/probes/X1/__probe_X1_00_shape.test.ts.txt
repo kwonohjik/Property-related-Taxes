@@ -1,0 +1,11 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => { const a = await o<typeof import("@/lib/db/tax-rates")>(); return { ...a, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => a.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<typeof import("@/lib/api/rate-limit")>()), checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { jform, row, calcForm, menu, single, multi, mixed, key, out } from "./__probe_X1_lib";
+it("shape", async () => {
+  const f = jform({}, {}, [row("h1")]);
+  const cf = calcForm(f);
+  const m = await menu(f), s = await single(cf), mu = await multi(cf), mx = await mixed(cf);
+  const strip = (x: any) => { const { raw, body, ev, ...r } = x; return r; };
+  out("shape", { m: strip(m), s: strip(s), mu: strip(mu), mx: strip(mx), k: [m, s, mu, mx].map(key), menuKeys: Object.keys(m.raw ?? {}), rate: m.raw?.rateImpact, sKeys: Object.keys(s.raw?.result ?? {}), mKeys: Object.keys(mu.raw?.properties?.[0] ?? {}), mxKeys: Object.keys(mx.raw ?? {}), mxTot: mx.raw?.total, mxH: mx.raw?.housingPart });
+}, 60000);

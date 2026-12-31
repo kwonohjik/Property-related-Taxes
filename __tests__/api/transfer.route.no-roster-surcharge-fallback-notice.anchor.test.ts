@@ -77,6 +77,7 @@ const RENTAL_ROW: HouseEntry = {
   officialPrice: "300000000",
   isInherited: false,
   isLongTermRental: true,
+  rentalType: "A", rentalStartOfficialPrice: "300000000", // SR1225-12 — 유형 필수(결과 불변 유형)
   isApartment: false,
   isOfficetel: false,
   isUnsoldHousing: false,

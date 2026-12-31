@@ -1,0 +1,64 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: () => ({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: () => "127.0.0.1", shouldBypassRateLimit: () => false }));
+import { calc, kid, spouse, corp, cash, mk, hg, cg, fmt, disp, eqs } from "./rh";
+
+const D = "2026-04-20";
+const dil = { id: "dil", relation: "other", name: "며느리", birthDate: "1985-01-01", isHeir: false };
+const gs = { id: "gs", relation: "legatee", name: "손자", birthDate: "2001-01-01", isGenerationSkipBeneficiary: true };
+const heirSets: Record<string, any[]> = {
+  "배+자": [spouse, kid("a")],
+  "자2": [kid("a"), kid("b", 1984)],
+  "배+자+법인(주주 a 60%)": [spouse, kid("a"), corp([{ id: "s1", name: "a", relation: "heir", shareRatio: 0.6 }])],
+  "자+손자유증": [kid("a"), gs],
+  "배+자+며느리": [spouse, kid("a"), dil],
+};
+const estates: Record<string, (ids: string[]) => any[]> = {
+  "현금 균등 입력없음": () => [cash("e1", 3.3e9)],
+  "지정 배분": (ids) => [cash("e1", 2.1e9, { [ids[0]]: 2.1e9 }), cash("e2", 1.7e9, { [ids[ids.length - 1]]: 1.7e9 })],
+  "문화유산 토지 포함": (ids) => [cash("e1", 1.5e9, { [ids[0]]: 1.5e9 }), { id: "e2", category: "real_estate_land", name: "문화유산", marketValue: 2.4e9, culturalHeritageType: "designated", heirAllocations: [{ heirId: ids[ids.length - 1], amount: 2.4e9 }] }],
+  "소액(과세표준 0 근처)": () => [cash("e1", 6.5e8)],
+};
+const gifts: Record<string, (hs: any[]) => any[] | null> = {
+  "없음": () => [],
+  "자 일반 4억": () => [hg("a", "2020-02-02", 4e8)],
+  "자 가업승계 특례 15억": () => [hg("a", "2019-02-02", 1.5e9, { specialTreatmentType: "family_business" })],
+  "자 창업 특례 8억 + 일반 2억": () => [hg("a", "2018-02-02", 8e8, { specialTreatmentType: "startup" }), hg("a", "2022-02-02", 2e8)],
+  "법인 증여 6억": (hs) => (hs.some((h) => h.id === "corp") ? [cg("2023-02-02", 6e8)] : null),
+  "며느리 증여 3억(5년 내)": (hs) => (hs.some((h) => h.id === "dil") ? [{ giftDate: "2023-02-02", giftAmount: 3e8, giftTaxPaid: -1, doneeId: "dil", isHeir: false, beneficiaryType: "legatee", doneeRelation: "other_relative" }] : null),
+  "수증자 미선택 타인 2억": () => [{ giftDate: "2023-02-02", giftAmount: 2e8, giftTaxPaid: -1, isHeir: false, beneficiaryType: "legatee", manualDoneeName: "지인", doneeRelation: "none" }],
+};
+const credits: Record<string, any> = {
+  "없음": {},
+  "외국납부": { foreignTaxPaid: 1.2e8, foreignInheritanceTaxBase: 9e8 },
+  "단기재상속": { shortTermReinheritPriorDeathDate: "2023-01-10", shortTermReinheritAssets: [{ name: "p", priorValue: 7e8 }], shortTermReinheritTaxPaid: 2.5e8, shortTermReinheritPriorEstateValue: 2e9 },
+};
+const pens: Record<string, any> = {
+  "기한내": {},
+  "기한후": { creditInput: { isFiledOnTime: false }, filingPenalty: { filingStatus: "late", statutoryDeadline: "2026-10-31", actualFilingDate: "2027-01-15" } },
+  "과소+납부지연": { filingPenalty: { filingStatus: "on_time", isUnderReported: true, originalFiledTax: 5e7, unpaidTax: 3e7, paymentDeadline: "2026-10-31", actualPaymentDate: "2027-03-15" } },
+};
+
+it("grid", async () => {
+  const tally = new Map<string, number>(); let n = 0, blocked = 0, noalloc = 0, shown = 0; const zero: string[] = [];
+  for (const [hn, hs] of Object.entries(heirSets)) for (const [en, ef] of Object.entries(estates)) for (const [gn, gf] of Object.entries(gifts)) for (const [cn, cr] of Object.entries(credits)) for (const [pn, pe] of Object.entries(pens)) for (const fee of [0, 4e6]) {
+    const g = gf(hs); if (!g) continue;
+    if (fee && cn !== "없음" && pn !== "기한내") continue; // 줄이기
+    const ids = hs.map((h) => h.id);
+    const input = mk({ deathDate: D, heirs: hs, estateItems: ef(ids), preGiftsWithin10Years: g, ...(pe.filingPenalty ? { filingPenalty: pe.filingPenalty } : {}), creditInput: { ...cr, ...(pe.creditInput ?? {}) }, ...(fee ? { appraisalFee: { realEstateAppraisalFee: fee } } : {}) });
+    const name = [hn, en, gn, cn, pn, fee].join(" | ");
+    let r; try { r = await calc(input); } catch (e) { console.log("THROW", name, String(e).slice(0, 200)); continue; }
+    if (r.v || r.status !== 200) { blocked++; if (blocked <= 6) console.log("BLOCK", name, JSON.stringify(r.v), r.status, r.status !== 200 ? JSON.stringify(r.json).slice(0, 200) : ""); continue; }
+    if (!r.d) { noalloc++; continue; }
+    n++;
+    const e = eqs(r.result!, r.d);
+    const x = r.d.values;
+    for (const k of ["㉔","㉗","㉚","㉛","㉜","㉝","㉞","㉟","㊱","㊴","㊵"]) if (x[k] > 0) tally.set("COVER " + k, (tally.get("COVER " + k) ?? 0) + 1);
+    if (x["㉗"] > 0 && x["㊱"] > 0) { tally.set("COVER ㉗&㊱", (tally.get("COVER ㉗&㊱") ?? 0) + 1); if (x["㉕"] - x["㉗"] - x["㉘"] < 0) console.log("FLOOR", name, fmt(x)); }
+    if (x["㉑"] === 0 && zero.length < 3) zero.push(`${name}\n   ${disp(r.d)}`);
+    for (const m of e) { const k = m.replace(/[-\d,]+/g, "#"); tally.set(k, (tally.get(k) ?? 0) + 1); }
+    if (e.some((m) => m.startsWith("G28")) || (e.length && shown++ < 3)) console.log(`\nCASE ${name}\n  ${JSON.stringify(e)}\n  ${fmt(x)}\n  finalTax ${r.result!.finalTax} g28 ${r.result!.creditDetail.giftTaxCredit} corp ${JSON.stringify({ a: r.result!.corporateExemption?.amount, pg: r.result!.corporateExemption?.priorGiftCreditAmount })}\n  W ${r.result!.warnings.filter((w) => /배부표|⑮/.test(w)).map((w) => w.slice(0, 90)).join(" / ")}`);
+  }
+  console.log("\n계산", n, "차단", blocked, "배부표없음", noalloc);
+  console.log([...tally].sort((a, b) => b[1] - a[1]).map(([k, c]) => `${c}\t${k}`).join("\n"));
+  console.log("\n과세표준 0 표시\n" + zero.join("\n"));
+}, 900000);

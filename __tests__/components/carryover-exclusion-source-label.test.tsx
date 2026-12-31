@@ -60,7 +60,17 @@ describe("적용배제 배너 — 출처 표기", () => {
     expect(bannerText("relation_invalid")).toContain("자동 판정");
   });
 
-  it("수용(② 1호)은 「사용자 선언」 — 대조군", () => {
+  it("수용(② 1호)은 엔진 echo로 가른다 — 날짜 판정 「자동 판정」 · 고시일이 없는 옛 이력 「저장 당시 사용자 선택」 + 확인 필요", () => {
+    const { unmount } = render(<CarryoverComparisonCard detail={{ ...detail("expropriation"), expropriationExclusionSource: "auto" }} />);
+    expect(screen.getByText(/이월과세 적용배제 —/).textContent).toContain("자동 판정");
+    expect(screen.queryByText(/고시일을 입력하세요 · 확인 필요/)).toBeNull();
+    unmount();
+    render(<CarryoverComparisonCard detail={{ ...detail("expropriation"), expropriationExclusionSource: "legacy_declaration" }} />);
+    expect(screen.getByText(/이월과세 적용배제 —/).textContent).toContain("저장 당시 사용자 선택");
+    expect(screen.getByText(/고시일을 입력하세요 · 확인 필요/)).toBeTruthy();
+  });
+
+  it("echo가 없는 옛 결과의 수용(② 1호)은 「사용자 선언」", () => {
     const t = bannerText("expropriation");
     expect(t).toContain("사용자 선언");
     expect(t).not.toContain("엔진 자동");

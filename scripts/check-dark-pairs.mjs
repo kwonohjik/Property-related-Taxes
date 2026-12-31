@@ -60,6 +60,7 @@ const LIT = /"([^"\n]*)"|'([^'\n]*)'|`([^`]*)`/g;
 export const WHITE_FORM = [
   "components/calc/building-std-price/nts-report/",
   "components/calc/inheritance/deduction-besshi/Besshi1FormTable.tsx",
+  "components/calc/inheritance/deduction-besshi/Besshi2FormTable.tsx",
   "components/calc/inheritance/deduction-besshi/Besshi5FormTable.tsx",
   "components/calc/inheritance/deduction-besshi/Besshi6_2",
   "components/calc/inheritance/deduction-besshi/Buppyo3FormTable.tsx",

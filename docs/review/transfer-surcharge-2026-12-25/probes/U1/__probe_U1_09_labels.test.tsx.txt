@@ -1,0 +1,27 @@
+import { it, vi, expect } from "vitest";
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), useSearchParams: () => new URLSearchParams(), usePathname: () => "/calc/transfer-tax" }));
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => { const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>(); return { ...actual, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => actual.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { mk, run, other, issues, singleView, log, around, type J } from "./__probe_U1_lib";
+const KW = /3억 이하|유예|경과조치|비사업용|적용 세율|단기세율 분기|중과/;
+const APT: J = { assetKind: "redevelopment_apt", acquisitionDate: "2020-04-15", redevSubject: "apt", redevApprovalLawBasis: "urban_renovation_art_74", redevOriginalAssetType: "housing", redevApprovalDate: "2016-02-20", redevIsSuccessorMember: "yes", redevCompletionDate: "2022-12-02", redevSettlementDirection: "pay", redevSettlementAmount: "0", redevPreApprovalExpenses: "0", redevPostApprovalExpenses: "0", standardPriceAtTransfer: "600000000", fixedAcquisitionPrice: "500000000", redevApprovedValuation: "600000000", redevRightsValue: "600000000", redevPriorHouseResidenceMonths: "0", redevNewHouseResidenceMonths: "0" };
+const old = [other("h1", { acquisitionDate: "2012-01-01" }), other("h2", { acquisitionDate: "2012-01-01" })];
+const CASES: Record<string, J> = {
+  "수도권 읍면 양도주택 1호 2.5억 3주택 2021-07-01": { houses: old, asset: { standardPriceAtTransfer: "250000000", regionCode: "4136025021", addressJibun: "경기도 남양주시 와부읍 덕소리 1" }, form: { transferDate: "2021-07-01" } },
+  "같은 주택 3억 정확히": { houses: old, asset: { standardPriceAtTransfer: "300000000", regionCode: "4136025021", addressJibun: "경기도 남양주시 와부읍 덕소리 1" }, form: { transferDate: "2021-07-01" } },
+  "같은 주택 3억+1": { houses: old, asset: { standardPriceAtTransfer: "300000001", regionCode: "4136025021", addressJibun: "경기도 남양주시 와부읍 덕소리 1" }, form: { transferDate: "2021-07-01" } },
+  "비사업용 토지 단건": { houses: [], asset: { assetKind: "land", landNature: "standalone", isNonBusinessLand: true, acquisitionDate: "2014-01-01" } },
+  "승계 완공APT 3주택(중과)": { n: 2, asset: APT },
+  "경과조치 나목(신청 5.8 계약 5.20 양도 7.1)": { n: 2, form: { transferDate: "2026-07-01", gracePeriod: { contractDate: "2026-05-20", isLandPermitTarget: true, permitApplicationDate: "2026-05-08", permitGranted: true, depositReceiptConfirmed: true } } },
+  "경과조치 다목(계약 5.8 양도 7.1)": { n: 2, form: { transferDate: "2026-07-01", gracePeriod: { contractDate: "2026-05-08", isLandPermitTarget: false, depositReceiptConfirmed: true } } },
+  "가목(5.9) 토글 없음": { n: 2, form: { transferDate: "2026-05-09" } },
+  "가목(5.9) 토글 잔존": { n: 2, form: { transferDate: "2026-05-09", gracePeriod: { contractDate: "2026-04-01", isLandPermitTarget: false, depositReceiptConfirmed: true } } },
+};
+it("라벨", async () => {
+  for (const [k, o] of Object.entries(CASES)) {
+    const f = mk(o); const s = await run(f); const r = s.r;
+    log("\n####", k, "⑧", issues(f).join("|").slice(0, 300), s.err ?? JSON.stringify({ tax: r.calculatedTax, rate: r.appliedRate, st: r.surchargeType, add: r.surchargeRate, clause: r.rateClause, sus: r.isSurchargeSuspended, basis: r.surchargeSuspensionBasis, sc: r.surchargeSuspensionClause, xr: r.multiHouseSurchargeDetail?.exclusionReasons, step: (r.steps ?? []).filter((x: J) => x.label === "산출세액").map((x: J) => [x.formula, x.legalBasis]) }));
+    if (!s.err) around(singleView(s, f), KW, 70).forEach((x) => log("  -", x));
+  }
+  expect(1).toBe(1);
+}, 60000);

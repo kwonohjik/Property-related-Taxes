@@ -15,10 +15,10 @@ import { NomineePriorScopeHint } from "@/components/calc/gift/NomineeAggregation
 import { NomineePriorInputGuide } from "@/components/calc/gift/NomineeAggregationNotices";
 import { Button } from "@/components/ui/button";
 import { GiftRowEditor } from "@/components/calc/prior-gift/GiftRowEditor";
+import { corporateHistoryUnlinkSource } from "@/lib/calc/prior-gift-auto-tax";
 import { refreshAggregatedPriorGiftTaxes } from "@/lib/calc/prior-gift-auto-tax";
 import { PriorGiftTableView } from "@/components/calc/prior-gift/PriorGiftTableView";
 import { AggregationSummary } from "@/components/calc/prior-gift/AggregationSummary";
-import { aggregatePriorGiftsForGift } from "@/lib/tax-engine/gift-prior-aggregation";
 import { isAggregationDonor } from "@/lib/tax-engine/gift-prior-aggregation";
 import { r6PriorInputDates } from "@/lib/calc/gift-r6-prior-input-dates";
 import {
@@ -28,6 +28,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
+  dropStaleValuationMethodCode,
   hasUserEditedFields,
   makeEmptyGift,
 } from "@/components/calc/prior-gift/meta";
@@ -37,6 +38,9 @@ import type {
   Heir,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { DecedentGender } from "@/lib/calc/prior-gift-lookup";
+import { hasReducedFarmlandItem } from "@/lib/tax-engine/gift-prior-round-rules";
+import { priorRowsForCurrentRound } from "@/lib/tax-engine/gift-prior-round-rules";
+import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 // 헬퍼 re-export — 외부 모듈이 hasCorporatePriorGift / makeEmptyGift 등에 의존할 가능성에 대비
 export {
@@ -73,11 +77,15 @@ export interface PriorGiftInputProps {
    * 행의 ⑤·⑦ 자동 추정(§53 공제를 뺀 현행 세율 단건값)을 끈다.
    */
   nomineeAggregation?: boolean;
+  /** 증여세 모드 — 이번 증여재산. §71 감면 농지가 있으면 앞 감면 농지를 전액 합산한다(⑧·⑫·엔진과 같은 판정) */
+  currentGiftItems?: EstateItem[];
   /**
    * 상속세 모드 — 피상속인 성별(1단계 주민등록번호에서 도출, RO2612 별건 4). 이력 조회는 반대편 부모 이력을 제외 목록으로
    * 옮기고, 표는 이미 들어간 반대편 부모 행에 안내를 띄운다. 없으면 둘 다 하지 않는다.
    */
   decedentGender?: DecedentGender;
+  /** 상속세 모드 — 피상속인이 비거주자. 국내에 있는 재산을 증여한 경우에만 가산한다(상증법 §13②) */
+  nonResidentDecedent?: boolean;
 }
 
 export function PriorGiftInput({
@@ -91,7 +99,9 @@ export function PriorGiftInput({
   currentDeathDate,
   allowCorporateImport,
   nomineeAggregation = false,
+  currentGiftItems,
   decedentGender,
+  nonResidentDecedent = false,
 }: PriorGiftInputProps) {
   const [historyModalOpen, setHistoryModalOpen] = useState(false);
   // 편집 모달 대상 — PriorGift에 행 id가 없어 index 기반 (UI ephemeral, zustand 금지)
@@ -117,9 +127,13 @@ export function PriorGiftInput({
     // 사용자가 자동 채움 후 어떤 필드라도 수정하면 sourceCalculationId 제거 (배지 자동 사라짐)
     const prev = gifts[index];
     if (prev.sourceCalculationId && hasUserEditedFields(prev, updated)) {
-      updated = { ...updated, sourceCalculationId: undefined };
+      updated = {
+        ...updated,
+        sourceCalculationId: undefined,
+        ...(mode === "inheritance" ? corporateHistoryUnlinkSource(prev, updated) : {}),
+      };
     }
-    next[index] = updated;
+    next[index] = dropStaleValuationMethodCode(prev, updated);
     commit(next);
   };
 
@@ -148,19 +162,15 @@ export function PriorGiftInput({
     [gifts],
   );
 
-  // 겹쳐 쌓이지 않는 합산(재산세과-602) — 「그 회차 납부세액공제」 칸을 여는 합산 회차 증여일. ⑧·⑫와 같은 엔진 술어(단일 소스)
-  const nestedChainRoundDates = useMemo(
-    () =>
-      mode === "gift" && currentGiftDate?.length === 10 && currentDonor
-        ? (aggregatePriorGiftsForGift(gifts, currentGiftDate, currentDonor).nestedChainRoundDates ?? [])
-        : [],
-    [mode, gifts, currentGiftDate, currentDonor],
-  );
-  // 「그 회차 증여세 과세가액」 칸을 여는 증여일 — 가장 최근 회차(§47② 임계를 입력 행만으로 못 정할 때)·역산 공제 < 한도인 탈락 회차
+  // 「그 회차 납부세액공제」 칸(겹쳐 쌓이지 않는 합산·뒤 회차가 1천만원 미달로 합산하지 않은 앞 회차 — 재산세과-602)과
+  //   「그 회차 증여세 과세가액」 칸을 여는 증여일 — 가장 최근 회차(§47② 임계를 입력 행만으로 못 정할 때)·역산 공제 < 한도인 탈락 회차
   //   (⑧·⑫와 같은 판정 `r6PriorInputDates` — 양도세 부담부증여·초과배당 화면과 같다)
-  const taxableValueRoundDates = useMemo(
-    () => (mode === "gift" ? r6PriorInputDates(currentGiftDate, currentDonor || undefined, gifts).taxableValueDates : []),
-    [mode, gifts, currentGiftDate, currentDonor],
+  const priorInputDates = useMemo(
+    () =>
+      mode === "gift"
+        ? r6PriorInputDates(currentGiftDate, currentDonor || undefined, priorRowsForCurrentRound(gifts, currentGiftItems, currentGiftDate ?? ""))
+        : undefined,
+    [mode, gifts, currentGiftDate, currentDonor, currentGiftItems],
   );
 
   const windowYears = mode === "inheritance" ? "10년 / 비상속인 5년" : "10년";
@@ -175,7 +185,9 @@ export function PriorGiftInput({
               : "동일인 사전증여 합산 (§47)"}
           </h3>
           <p className="text-xs text-gray-600 dark:text-gray-400 mt-0.5">
-            최근 {windowYears} 이내 증여 내역을 입력하세요
+            {mode === "inheritance" && nonResidentDecedent
+              ? `최근 ${windowYears} 이내에 국내에 있는 재산을 증여한 내역만 입력하세요 (상증법 §13②)`
+              : `최근 ${windowYears} 이내 증여 내역을 입력하세요`}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -207,6 +219,13 @@ export function PriorGiftInput({
       {mode === "gift" && !canLookup && (
         <p className="text-caption text-gray-600 dark:text-gray-400 -mt-2">
           ※ 이력 조회는 1단계 증여일·증여자 관계가 입력된 후 활성화됩니다.
+        </p>
+      )}
+      {/* 조특법 §71⑥ — 행에 농지 표시가 없어 예전에 불러온 행을 가려낼 수 없다. 상시 안내로 알린다 */}
+      {mode === "inheritance" && (
+        <p className="text-caption text-gray-600 dark:text-gray-400 -mt-2" data-testid="prior-gift-farmland-exclusion-note">
+          ※ 조특법 §71로 증여세를 감면받은 영농자녀 농지는 상속세 과세가액에 가산하지 않으므로 입력하지 마세요(감면세액이 추징된 농지는 입력).
+          일부만 감면받았으면 감면받은 농지가액을 뺀 금액을 입력하세요. 예전에 이력에서 불러온 행에 이런 농지가 있으면 금액을 확인하세요.
         </p>
       )}
 
@@ -285,9 +304,15 @@ export function PriorGiftInput({
                 nomineeAggregation={mode === "gift" && nomineeAggregation}
                 currentDonor={mode === "gift" ? currentDonor : undefined}
                 currentGiftDate={currentGiftDate}
-                needsRoundPriorTaxCredit={nestedChainRoundDates.includes(selectedGift.giftDate)}
+                currentFarmland={mode === "gift" && hasReducedFarmlandItem(currentGiftItems)}
+                derivedFarmlandPortion={
+                  mode === "gift" && selectedGift.farmlandTaxablePortion === undefined
+                    ? priorRowsForCurrentRound(gifts, currentGiftItems, currentGiftDate ?? "")[selectedIndex]?.farmlandTaxablePortion
+                    : undefined
+                }
+                needsRoundPriorTaxCredit={priorInputDates?.roundCreditDates.includes(selectedGift.giftDate) === true}
                 needsRoundGiftTaxableValue={
-                  taxableValueRoundDates.includes(selectedGift.giftDate) &&
+                  priorInputDates?.taxableValueDates.includes(selectedGift.giftDate) === true &&
                   !!currentDonor &&
                   !selectedGift.specialTreatmentType &&
                   isAggregationDonor(selectedGift, currentDonor)

@@ -21,7 +21,7 @@ const GANGNAM = "1168010100";
 const SEOCHO = "1165010100";
 const POSEUNG = "4122025621"; // 평택시 포승읍 — 저가(1호) 양도 주택
 const GWACHEON = "4129010100";
-const GANGNEUNG = "5115010100"; // 데이터 미수록 시도(51)
+const UNKNOWN_SIDO = "9911010100"; // 데이터 미수록 시도(99) — 강원(51)은 지정된 적 없는 시·도로 확정(SR1225-108)
 const ASAN = "4420010100"; // 2021-06-01 미지정
 const right = (id: string) => ({ id, type: "presale_right", acquisitionDate: new Date("2021-03-01"), region: "capital", regionCriteria: "REGION" });
 const sellingPoseung = () => house("selling", POSEUNG, { region: "non_capital", regionCriteria: "VALUE", officialPrice: 200_000_000 });
@@ -47,7 +47,7 @@ const step = (n: ReturnType<typeof narrate>, id: string) => n.steps.find((s) => 
 const CRISIS = { acquisitionDate: new Date("2010-06-01") };
 const CASES: Array<{ name: string; i: TransferTaxInput }> = [
   { name: "PB-1 강남 양도·서초 2021-06-01", i: input([house("selling", GANGNAM), house("h2", SEOCHO)], "2021-06-01") },
-  { name: "PB-2 강릉(미수록 시도)·강남 2021-06-01", i: input([house("selling", GANGNEUNG), house("h2", GANGNAM)], "2021-06-01") },
+  { name: "PB-2 미수록 시도·강남 2021-06-01", i: input([house("selling", UNKNOWN_SIDO), house("h2", GANGNAM)], "2021-06-01") },
   { name: "PB-3 아산(미지정)·강남 2021-06-01", i: input([house("selling", ASAN), house("h2", GANGNAM)], "2021-06-01") },
   { name: "PB-4 코드 없음", i: input([house("selling", undefined, { region: "non_capital", officialPrice: 200_000_000 }), house("h2", GANGNAM), house("h3", SEOCHO)], "2021-06-01") },
   { name: "한시 유예 강남·서초 2024-06-01", i: input([house("selling", GANGNAM), house("h2", SEOCHO)], "2024-06-01") },
@@ -83,8 +83,8 @@ describe("MHS2612-MS-52 설명문 basis는 법령 인용만", () => {
     const n = narratives[1].n;
     const s = step(n, "regulated");
     expect(s.basis).toEqual([]);
-    expect(s.sources).toEqual(["데이터 미수록 시도(51) — 직접 확인 필요"]);
-    expect(n.checks).toContain("조정대상지역 여부 확인 필요 — 데이터 미수록 시도(51) — 직접 확인 필요");
+    expect(s.sources).toEqual(["데이터 미수록 시도(99) — 직접 확인 필요"]);
+    expect(n.checks).toContain("조정대상지역 여부 확인 필요 — 데이터 미수록 시도(99) — 직접 확인 필요");
   });
 
   it("[PB-3] 미지정 지역 문구 → sources", () => {

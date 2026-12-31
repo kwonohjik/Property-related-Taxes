@@ -1,0 +1,53 @@
+/** v-B5-반박 probe 공용 — 화면 폼 → ⑧ → ④ → ⑫ → ⑭ route */
+import { NextRequest } from "next/server";
+import { POST as SINGLE } from "@/app/api/calc/transfer/route";
+import { POST as MULTI } from "@/app/api/calc/transfer/multi/route";
+import { buildPropertyPayload } from "@/lib/calc/multi-transfer-tax-api";
+import { buildTransferTaxRequestBody } from "@/lib/calc/transfer-tax-api";
+import { collectStepIssues } from "@/lib/calc/transfer-tax-validate";
+import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
+import { createDefaultTransferFormData, type TransferFormData } from "@/lib/stores/calc-wizard-store";
+import { createHouseEntry } from "@/lib/stores/house-entry-factory";
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type J = any;
+export const SONGPA = "1171010100";
+export const house = (id: string, o: J = {}) => ({ ...createHouseEntry(id), acquisitionOrigin: "general", acquisitionDate: "2004-05-10", officialPrice: "700000000", region: "capital", regionCode: SONGPA, ...o });
+export function mk(o: { td: string; others?: number; houses?: J[]; asset?: J; form?: J; price?: string; assets?: J[] }): TransferFormData {
+  const houses = o.houses ?? Array.from({ length: o.others ?? 1 }, (_, i) => house(`o${i + 1}`));
+  const price = o.price ?? "1200000000";
+  const assets = o.assets ?? [o.asset ?? {}];
+  return {
+    ...createDefaultTransferFormData(),
+    transferDate: o.td, contractTotalPrice: price, isOneHousehold: true,
+    householdHousingCount: String(houses.length + assets.length), isRegulatedArea: true,
+    houses, presaleRights: [], householdNoOtherHousesConfirmed: houses.length === 0, householdNoPresaleRightsConfirmed: true,
+    bundledSaleMode: "actual",
+    ...(o.form ?? {}),
+    assets: assets.map((a, i) => ({
+      ...makeDefaultAsset(i + 1), assetKind: "housing", acquisitionCause: "purchase", acquisitionDate: "2006-04-03", fixedAcquisitionPrice: "600000000",
+      actualSalePrice: price, addressJibun: `서울특별시 송파구 잠실동 ${i + 10}`, regionCode: SONGPA, residenceInputMode: "direct", residencePeriodMonthsAsset: "0", ...a,
+    })),
+  } as unknown as TransferFormData;
+}
+export const issues = (f: TransferFormData) => [0, 1, 2, 3].flatMap((s) => { try { return collectStepIssues(s, f).map((i: J) => `${s}:${i.field}:${String(i.message).slice(0, 100)}`); } catch (e) { return [`${s}:ERR:${String(e).slice(0, 80)}`]; } });
+async function post(h: (r: NextRequest) => Promise<Response>, body: unknown) {
+  const res = await h(new NextRequest("http://localhost/api/calc/transfer", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
+  return { status: res.status, json: (await res.json()) as J };
+}
+export async function single(f: TransferFormData): Promise<J> {
+  const body = buildTransferTaxRequestBody(f);
+  const { status, json } = await post(SINGLE, body);
+  if (status !== 200) return { status, err: JSON.stringify(json).slice(0, 500) };
+  return { status, body, r: json.data.result ?? json.data, data: json.data };
+}
+export async function multi(year: number, forms: TransferFormData[]): Promise<J> {
+  const { status, json } = await post(MULTI, { taxYear: year, annualBasicDeductionUsed: 0, properties: forms.map((f, i) => ({ ...buildPropertyPayload(f), propertyId: `p${i + 1}`, propertyLabel: `p${i + 1}` })) });
+  if (status !== 200) return { status, err: JSON.stringify(json).slice(0, 500) };
+  return { status, d: json.data };
+}
+export const allWarn = (r: J) => { const d = r?.multiHouseSurchargeDetail ?? r?.multiHouseSurchargeEvaluation ?? {}; return [...(r?.warnings ?? []), ...(d.warnings ?? [])].map((w: J) => String(typeof w === "string" ? w : JSON.stringify(w)).slice(0, 140)); };
+export const brief = (x: J) => {
+  if (x.err) return `ERR ${x.status} ${x.err}`;
+  const r = x.r; const d = r.multiHouseSurchargeDetail ?? r.multiHouseSurchargeEvaluation;
+  return `base=${r.taxBase} tax=${r.calculatedTax} local=${r.localIncomeTax} rate=${r.appliedRate} add=${r.surchargeRate} st=${r.surchargeType} lthd=${r.longTermHoldingDeduction}@${r.longTermHoldingRate} n=${d?.effectiveHouseCount} app=${d?.surchargeApplicable} xr=${(d?.exclusionReasons ?? []).map((e: J) => e.type).join(",")} statEx=${d?.rateSurchargeStatutoryExcluded} localDetail=${!!r.localIncomeTaxDetail} warn=${JSON.stringify(allWarn(r))}`;
+};

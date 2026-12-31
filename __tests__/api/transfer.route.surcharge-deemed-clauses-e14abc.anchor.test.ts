@@ -67,7 +67,7 @@ const NEW_GANGNAM: HouseEntry = { ...ROW };
  */
 const INH_OLD: HouseEntry = { ...ROW, id: "h3", isInherited: true, acquisitionDate: "2019-06-01", inheritedDate: "2019-06-01", decedentSameHouseholdAtInheritance: false, decedentHouseholdSeparate: true };
 /** 장기임대주택 행 — 등록 정보 없이 표시만(영 §167의3①2호 판정 불가 → §167의10①10호로 빠지지 않는다) */
-const RENTAL_ROW: HouseEntry = { ...ROW, id: "h4", acquisitionDate: "2016-01-01", isLongTermRental: true, isApartment: false };
+const RENTAL_ROW: HouseEntry = { ...ROW, id: "h4", acquisitionDate: "2016-01-01", isLongTermRental: true, rentalType: "A", rentalStartOfficialPrice: "300000000", isApartment: false };
 /** 조특법 §99의2 감면주택(명부에 감면 표시 없음) */
 const SPECIAL_ROW: HouseEntry = { ...ROW, id: "h5", acquisitionDate: "2013-06-01" };
 

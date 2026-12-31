@@ -127,6 +127,8 @@ test.describe("상속세 교재 사례(갑) — 간주·추정상속재산·비�
     await fillAndVerify(stock.getByLabel(/순자산가치 \(회사 전체/), "1000000000");
     await stock.getByRole("switch", { name: /§63③ 최대주주/ }).click();
     await stock.getByText("중소기업", { exact: true }).first().click();
+    // 최대주주로 답했으므로 금융재산공제의 최대주주 여부도 골라야 계산된다 (상증법 §22②)
+    await stock.getByTestId(/^section22-question-/).getByRole("radio", { name: /^해당 금융재산/ }).click();
     await stock.getByRole("button", { name: "닫기" }).click();
     await expect(stock).toBeHidden();
 

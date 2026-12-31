@@ -22,6 +22,10 @@ type Choice = "only" | "first" | "amount";
 type Marked = TransferReduction & { choice?: Choice };
 const choiceOf = (r: TransferReduction): Choice | undefined => (r as Marked).choice;
 
+/** 진입부가 고른 감면의 유형 — 고르기 전이거나 «한도 전 감면세액이 큰 것» 탐색이면 `undefined`. */
+export const markedReductionType = (reductions: readonly TransferReduction[]): string | undefined =>
+  reductions.find((r) => choiceOf(r) === "only" || choiceOf(r) === "first")?.type;
+
 /** 감면 후보에서 쓸 것만 남긴다 — 표시가 없으면 전부. `source`는 후보를 낸 감면 행의 유형이다. */
 export function candidatesByChoice<C extends { type: string; source?: string }>(candidates: C[], reductions: readonly TransferReduction[]): C[] {
   const row = reductions.find((r) => choiceOf(r) === "only" || choiceOf(r) === "first");

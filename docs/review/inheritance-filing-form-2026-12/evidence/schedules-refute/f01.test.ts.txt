@@ -1,0 +1,40 @@
+import { describe, it } from "vitest";
+import { call, base, type A } from "./h";
+import { buildBuppyo2Data } from "@/lib/calc/besshi-buppyo-2-data";
+import { buildBuppyo4Data } from "@/lib/calc/besshi-buppyo-4-data";
+import { buildSummaryTable } from "@/lib/calc/heir-allocation-summary";
+
+const sp = { id: "sp", relation: "spouse", name: "배우자", birthDate: "1958-02-02" };
+const ch = { id: "ch", relation: "child", name: "자녀", birthDate: "1985-07-07" };
+async function one(label: string, x: A, presAllocTo: string | null) {
+  const heirs = [sp, ch, x];
+  // 현금 30억: 배우자 12억·자녀 10억·x 8억. 추정: 부동산 처분 2년 이내 9억(1년 이내 0)·확인 1억 → 미확인 8억 − min(9억×20%=1.8억, 2억) = 6.2억
+  const body = base(heirs, {
+    estateItems: [{ id: "a", category: "cash", name: "예금", marketValue: 3e9, heirAllocations: [{ heirId: "sp", amount: 1.2e9 }, { heirId: "ch", amount: 1e9 }, { heirId: x.id, amount: 8e8 }] }],
+    presumedItems: [{ id: "p", category: "real_estate", amountWithin1Y: 0, amountWithin2Y: 9e8, verifiedUseAmount: 1e8, ...(presAllocTo ? { heirAllocations: [{ heirId: presAllocTo, amount: 6.2e8 }] } : {}) }],
+  });
+  const { v8, status, r, json } = await call(body);
+  if (status !== 200) { console.log(label, "⑧", v8, status, JSON.stringify(json).slice(0, 600)); return; }
+  const b2 = buildBuppyo2Data(r, heirs as A, body.estateItems as A, [], [], body.deathDate);
+  const b4 = buildBuppyo4Data(r);
+  const st = buildSummaryTable(r, heirs as A);
+  const row = st.rows.find((q) => q.rowId === "row-3-presumed");
+  const per = r.heirAllocationResult.perHeir;
+  console.log(`## ${label} ⑧=${v8 ?? "통과"}`,
+    "\n 산입", r.presumedInheritanceDetail?.total, "부표4 다", b4?.total, "본체⑱", r.taxableEstateValue,
+    "\n 부표2:", b2.map((d) => `${d.heirId} ⑰${d.sectionTotal.grossEstateValue} ⑱${d.sectionTotal.presumedAmount} ㉘${d.sectionTotal.total}`).join(" | "),
+    "\n ⑱합", b2.reduce((s, d) => s + d.sectionTotal.presumedAmount, 0), "㉘합", b2.reduce((s, d) => s + d.sectionTotal.total, 0),
+    "\n 배부표③ total", row?.total, "perHeir", JSON.stringify(row?.perHeir),
+    "\n perHeir(pres/gross/direct/final):", JSON.stringify(Object.fromEntries(Object.entries(per).map(([k, p]: A) => [k, [p.presumedAmount, p.grossInheritance, p.directEstateAmount, p.finalTax]]))),
+    "\n ⑲", r.totalDeduction, "결정", r.finalTax, "warnings", JSON.stringify(r.warnings), "usedFallback", r.heirAllocationResult.usedLegalShareFallback);
+}
+describe("FF92612-schedules-01 반박", () => {
+  it("cases", async () => {
+    await one("형제(isHeir 없음)에 추정 전액", { id: "sb", relation: "sibling", name: "형제", birthDate: "1960-03-03" }, "sb");
+    await one("기타(isHeir false)에 추정 전액", { id: "ot", relation: "other", name: "사위", birthDate: "1983-03-03", isHeir: false }, "ot");
+    await one("직계존속(isHeir 없음)에 추정 전액", { id: "pa", relation: "lineal_ascendant", name: "모", birthDate: "1935-03-03" }, "pa");
+    await one("수유자에 추정 전액(대조)", { id: "lg", relation: "legatee", name: "수유자", birthDate: "1960-03-03", isHeir: false }, "lg");
+    await one("형제 있음·추정 미배분(대조)", { id: "sb", relation: "sibling", name: "형제", birthDate: "1960-03-03" }, null);
+    await one("자녀에 추정 전액(대조)", { id: "sb", relation: "sibling", name: "형제", birthDate: "1960-03-03" }, "ch");
+  });
+});

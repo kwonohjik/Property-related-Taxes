@@ -38,6 +38,7 @@ describe("PaymentInKindAcceptanceBlock — 교재 ㉯ 5,000원", () => {
         estateItems={[STOCK]}
         requestedTax={396_000_000}
         requestedFromLimit={false}
+        payableByStock={undefined}
         inputs={INPUTS}
       />,
     );
@@ -53,6 +54,7 @@ describe("PaymentInKindAcceptanceBlock — 교재 ㉯ 5,000원", () => {
         estateItems={[STOCK]}
         requestedTax={396_000_000}
         requestedFromLimit={false}
+        payableByStock={undefined}
         inputs={{ ...INPUTS, noticeUnitValue: "3,000" }}
       />,
     );
@@ -74,6 +76,7 @@ describe("PaymentInKindAcceptanceBlock — 교재 ㉯ 5,000원", () => {
         estateItems={[STOCK]}
         requestedTax={396_000_000}
         requestedFromLimit={false}
+        payableByStock={undefined}
         inputs={{ ...INPUTS, noticeUnitValue: "3,000", otherEstateValue: "3,000,000,000" }}
       />,
     );
@@ -91,6 +94,7 @@ describe("PaymentInKindAcceptanceBlock — 교재 ㉯ 5,000원", () => {
         estateItems={[STOCK]}
         requestedTax={396_000_000}
         requestedFromLimit={false}
+        payableByStock={undefined}
         inputs={{ ...INPUTS, noticeUnitValue: "3,000", otherEstateValue: "" }}
       />,
     );
@@ -105,6 +109,7 @@ describe("PaymentInKindAcceptanceBlock — 교재 ㉯ 5,000원", () => {
         estateItems={[]}
         requestedTax={396_000_000}
         requestedFromLimit={false}
+        payableByStock={undefined}
         inputs={INPUTS}
       />,
     );
@@ -158,6 +163,7 @@ describe("PaymentInKindAcceptanceBlock — §75①1호 증자·감자 (재산세
         estateItems={[STOCK]}
         requestedTax={396_000_000}
         requestedFromLimit={false}
+        payableByStock={undefined}
         inputs={CC_INPUTS}
       />,
     );
@@ -176,6 +182,7 @@ describe("PaymentInKindAcceptanceBlock — §75①1호 증자·감자 (재산세
         estateItems={[STOCK]}
         requestedTax={396_000_000}
         requestedFromLimit={false}
+        payableByStock={undefined}
         inputs={{ ...CC_INPUTS, currentShares: "" }}
       />,
     );

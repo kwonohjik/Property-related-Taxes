@@ -6,7 +6,7 @@
  *
  * 한도 (§20의3③):
  *   - 1호 부동산 등 / 3호 유형재산: 각 500만원
- *   - 2호 비상장주식 신용평가: 평가대상 법인 수 × 신용평가기관 수 × 1천만원
+ *   - 2호 비상장주식 신용평가: 평가대상 법인·신용평가기관 조합마다 1천만원 (합계 한도가 아니다)
  *   - 1호는 그 감정가액으로 신고·납부한 경우에만 적용 (§20의3②)
  *
  * 정수 연산: 한도는 정액 — Math.min만 사용, 절사 불요.
@@ -15,8 +15,11 @@ import type {
   AppraisalFeeInput,
   AppraisalFeeResult,
   AppraisalFeeBreakdownItem,
+  GiftTaxInput,
 } from "../types/inheritance-gift.types";
 import { INH, GIFT, TAX_CREDIT } from "../legal-codes";
+import { APPRAISAL_FEE_ERA_DATES, APPRAISAL_FEE_PRE_2006_COMBINED_LIMIT } from "../legal-codes/inheritance-gift";
+import { resolveValuationMethod } from "../property-valuation";
 import { TAX_BASE_MIN_500K_FROM } from "../gift-tax-helpers";
 
 /**
@@ -28,11 +31,24 @@ export function isBeforeAppraisalFeeDeductionEra(date: string | undefined): bool
   return !!date && date < TAX_BASE_MIN_500K_FROM;
 }
 
+/** 2호 지급액 합계(한도 적용 전) — 입력 유무 판정용 */
+export function unlistedAppraisalFeeSum(fee: AppraisalFeeInput | undefined): number {
+  return (fee?.unlistedStockAppraisalFees ?? []).reduce((a, b) => a + b, 0);
+}
+
+/** 2호 공제액 — 법인·기관 조합마다 1천만원 한도를 적용한 뒤 합한다(§20의3③) */
+function cappedUnlistedFee(fee: AppraisalFeeInput | undefined): number {
+  return (fee?.unlistedStockAppraisalFees ?? []).reduce(
+    (a, b) => a + Math.min(b, APPRAISAL_FEE_LIMITS.UNLISTED_PER_UNIT),
+    0,
+  );
+}
+
 /** 수수료 입력이 하나라도 있는가 */
 function hasAnyAppraisalFee(fee: AppraisalFeeInput | undefined): boolean {
   return (
     (fee?.realEstateAppraisalFee ?? 0) > 0 ||
-    (fee?.unlistedStockAppraisalFee ?? 0) > 0 ||
+    unlistedAppraisalFeeSum(fee) > 0 ||
     (fee?.tangibleAppraisalFee ?? 0) > 0
   );
 }
@@ -61,6 +77,11 @@ export function appraisalFeeNotAppraisedNotice(taxType: "inheritance" | "gift"):
   return `부동산 감정평가 수수료는 감정가액으로 신고·납부한 경우에만 공제됩니다 (${feeEnfRef(taxType, "②")}).`;
 }
 
+/** 담보채권액(§66)이 평가액이 된 감정 자산이 있는데 1호 수수료를 뺐다 — 직접 답한 해석례가 없어 알린다(상속세) */
+export function securedClaimAppraisalFeeNotice(assetName: string | undefined, deducted: number): string {
+  return `감정평가 수수료(확인 필요) — 「${assetName?.trim() || "이름 없음"}」은 감정가액보다 담보채권액(저당권·임대보증금 등)이 커서 담보채권액을 평가액으로 했습니다(상증법 §66). ${feeEnfRef("inheritance", "②")}은 부동산 감정평가 수수료(1호)를 그 감정으로 평가된 가액으로 신고·납부하는 경우에 한해 공제하도록 정합니다. 이 계산은 입력하신 수수료 중 ${deducted.toLocaleString("ko-KR")}원을 공제했습니다. 담보채권액으로 평가한 재산의 감정평가 수수료도 공제되는지 직접 답한 해석례는 찾지 못했습니다. 수수료가 감정가액으로 신고하는 다른 재산에 든 것이면 이 안내와 관계없습니다.`;
+}
+
 /** §20의3④ — 수수료를 공제했으면 지급사실 입증서류를 신고와 함께 내야 한다. */
 export function appraisalFeeProofNotice(taxType: "inheritance" | "gift"): string {
   return `수수료 지급사실 입증서류를 과세표준 신고와 함께 제출해야 합니다 (${feeEnfRef(taxType, "④")}).`;
@@ -84,6 +105,48 @@ export const APPRAISAL_FEE_LIMITS = {
 } as const;
 
 /**
+ * 증여 — 2006.2.9. 전 평가 신청분(2호)·2014.2.21. 전 감정분(3호)의 옛 규정을 수수료 입력에 먼저 반영한다.
+ *
+ * 스트림별 계산(`calcAppraisalFeeDeduction`)이 아니라 엔진 진입에서 한 번 자른다 — 일반·합산배제·특례 스트림이 1호·2호를
+ * 나눠 맡으면 스트림별 한도로는 합산 1천만원을 넘는다. 1호가 차지하는 몫은 감정가액으로 신고한 재산이 있을 때만이다(§20의3②).
+ * 반환 입력에는 두 날짜가 없다(다시 조정하지 않는다). 적용할 것이 없으면 null — 날짜가 없으면 현행 규칙이다(필수 입력은 ⑧·⑫).
+ */
+export function giftAppraisalFeeEraAdjust(input: GiftTaxInput): { input: GiftTaxInput; notices: string[] } | null {
+  const fee = input.appraisalFee;
+  if (!fee || isBeforeAppraisalFeeDeductionEra(input.giftDate)) return null;
+  const { unlistedStockAppraisalApplicationDate: applied, tangibleAppraisalDate: appraised, ...rest } = fee;
+  const oldUnlisted =
+    !!applied && applied < APPRAISAL_FEE_ERA_DATES.UNLISTED_PER_UNIT_LIMIT_FROM && unlistedAppraisalFeeSum(fee) > 0;
+  const oldTangible =
+    !!appraised && appraised < APPRAISAL_FEE_ERA_DATES.TANGIBLE_FROM && (fee.tangibleAppraisalFee ?? 0) > 0;
+  if (!oldUnlisted && !oldTangible) return null;
+
+  const adjusted: AppraisalFeeInput = { ...rest };
+  const notices: string[] = [];
+  if (oldUnlisted) {
+    const hasAppraisal = input.giftItems.some((i) => (i.valuationMethod ?? resolveValuationMethod(i)) === "appraisal");
+    const share1 = hasAppraisal ? Math.min(fee.realEstateAppraisalFee ?? 0, APPRAISAL_FEE_LIMITS.REAL_ESTATE) : 0;
+    // 합산 한도(≤1천만원)를 적용한 한 건으로 바꾼다 — 조합별 한도는 먼저 적용한다
+    adjusted.unlistedStockAppraisalFees = [
+      Math.min(cappedUnlistedFee(fee), APPRAISAL_FEE_PRE_2006_COMBINED_LIMIT - share1),
+    ];
+    notices.push(
+      `2006.2.9. 전에 평가를 신청한 분은 1호·2호 감정평가수수료를 합해 1천만원(1호는 500만원)까지 공제합니다. ` +
+        `2호는 평가심의위원회가 제시한 평가가액으로 신고·납부한 경우에만 공제하는데, 이 요건은 입력을 받지 않아 판정하지 않았으므로 ` +
+        `확인 필요 (${INH.APPRAISAL_FEE_UNLISTED_ADDENDA_19333}).`,
+    );
+  }
+  if (oldTangible) {
+    adjusted.tangibleAppraisalFee = undefined;
+    notices.push(
+      `2014.2.21. 전에 감정평가를 한 유형재산(3호) 수수료는 공제 규정이 없어 공제하지 않았습니다 ` +
+        `(${INH.APPRAISAL_FEE_TANGIBLE_ADDENDA_25195}).`,
+    );
+  }
+  return { input: { ...input, appraisalFee: adjusted }, notices };
+}
+
+/**
  * 증여 2-스트림(일반 + 합산배제)에서 2·3호 수수료를 한 번만 공제하기 위한 배분.
  *
  * 수수료 입력은 폼 전역 1건이다. 1호는 감정가액 자산이 있는 스트림만 공제한다(§20의3② — M-2 가드).
@@ -97,7 +160,7 @@ export function appraisalFee23GoesToMainStream(mainItemCount: number, excludedIt
 /** 2·3호를 뺀 수수료 입력 — 2·3호를 공제하지 않는 스트림에 넘긴다. */
 export function withoutAppraisalFee23(fee: AppraisalFeeInput | undefined): AppraisalFeeInput | undefined {
   if (!fee) return fee;
-  return { ...fee, unlistedStockAppraisalFee: undefined, tangibleAppraisalFee: undefined };
+  return { ...fee, unlistedStockAppraisalFees: undefined, tangibleAppraisalFee: undefined };
 }
 
 /**
@@ -122,7 +185,7 @@ export function specialStreamAppraisalFeeInput(
     return { special: undefined, rest: fee, splitUnresolved: false };
   }
   const fee1 = (fee.realEstateAppraisalFee ?? 0) > 0;
-  const fee23 = (fee.unlistedStockAppraisalFee ?? 0) > 0 || (fee.tangibleAppraisalFee ?? 0) > 0;
+  const fee23 = unlistedAppraisalFeeSum(fee) > 0 || (fee.tangibleAppraisalFee ?? 0) > 0;
   const take1 = fee1 && p.specialHasAppraisal && !p.otherHasAppraisal;
   const take23 = fee23 && !p.otherHasItems;
   const special: AppraisalFeeInput | undefined =
@@ -130,14 +193,14 @@ export function specialStreamAppraisalFeeInput(
       ? {
           ...fee,
           realEstateAppraisalFee: take1 ? fee.realEstateAppraisalFee : undefined,
-          unlistedStockAppraisalFee: take23 ? fee.unlistedStockAppraisalFee : undefined,
+          unlistedStockAppraisalFees: take23 ? fee.unlistedStockAppraisalFees : undefined,
           tangibleAppraisalFee: take23 ? fee.tangibleAppraisalFee : undefined,
         }
       : undefined;
   const rest: AppraisalFeeInput = {
     ...fee,
     realEstateAppraisalFee: take1 ? undefined : fee.realEstateAppraisalFee,
-    unlistedStockAppraisalFee: take23 ? undefined : fee.unlistedStockAppraisalFee,
+    unlistedStockAppraisalFees: take23 ? undefined : fee.unlistedStockAppraisalFees,
     tangibleAppraisalFee: take23 ? undefined : fee.tangibleAppraisalFee,
   };
   // 특례분 몫이 있을 수 있는데 다른 스트림이 맡은 경우 — 1호는 특례분도 감정가 신고, 2·3호는 다른 증여재산이 있다
@@ -250,15 +313,10 @@ export function calcAppraisalFeeDeduction(
     }
   }
 
-  // 2호 비상장주식 신용평가 — 1천만 × 법인수 × 기관수
-  const unlistedInput = fee.unlistedStockAppraisalFee ?? 0;
+  // 2호 비상장주식 신용평가 — 법인·기관 조합마다 1천만
   let unlisted = 0;
-  if (unlistedInput > 0) {
-    const unitLimit =
-      APPRAISAL_FEE_LIMITS.UNLISTED_PER_UNIT *
-      Math.max(1, fee.unlistedTargetCount ?? 1) *
-      Math.max(1, fee.unlistedAgencyCount ?? 1);
-    unlisted = Math.min(unlistedInput, unitLimit);
+  if (unlistedAppraisalFeeSum(fee) > 0) {
+    unlisted = cappedUnlistedFee(fee);
     breakdown.push({
       label: "비상장주식 등 신용평가 수수료 (2호)",
       amount: unlisted,

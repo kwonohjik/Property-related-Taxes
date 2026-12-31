@@ -1,0 +1,15 @@
+import { it } from "vitest";
+import { mk, run, issues, sum, line, logger, HOUSE, LAND, MIX, type J } from "./__probe_G1_lib";
+const log = logger("11_split");
+it("한 장 입력 vs 카드 분리 — 겸용·정착면적 없음 (같은 사실)", async () => {
+  const L = (o: J = {}) => LAND({ landNature: "appurtenant", assetId: "asset-L", actualSalePrice: "400000000", fixedAcquisitionPrice: "100000000", acquisitionArea: "100", transferArea: "100", ...o });
+  const go = async (nm: string, f: J) => { const x = await run(f); const s = sum(x); log(`${nm} iss=${JSON.stringify(issues(f))}\n     ${line(s, 260)}`); };
+  for (const td of ["2026-05-09", "2026-06-10", "2027-06-10"]) for (const n of [1, 2]) {
+    log(`\n== ${td} 타주택 ${n}`);
+    await go("주택 한 장 20억", mk({ asset: HOUSE(), td, n }));
+    await go("주택 16억 + 부수토지 4억(정착면적 빈칸)", mk({ assets: [HOUSE({ actualSalePrice: "1600000000", fixedAcquisitionPrice: "400000000" }), L()], td, n }));
+    await go("주택 16억 + 부수토지 4억(정착 100·대지 100·수도권 주거)", mk({ assets: [HOUSE({ actualSalePrice: "1600000000", fixedAcquisitionPrice: "400000000", buildingFootprintArea: "100", acquisitionArea: "100", transferArea: "100", isUrbanArea: true, appurtenantLandZone: "metropolitan_residential" }), L()], td, n }));
+    await go("겸용 20억 + 부수토지 4억", mk({ assets: [MIX(), L()], td, n }));
+    await go("겸용 20억 + 일반 토지 4억", mk({ assets: [MIX(), L({ landNature: "standalone" })], td, n }));
+  }
+}, 60000);

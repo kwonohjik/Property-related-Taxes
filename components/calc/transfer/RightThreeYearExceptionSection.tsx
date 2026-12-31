@@ -141,6 +141,7 @@ export function RightThreeYearExceptionSection({ form, onChange }: Props) {
           {kind === "new_house" && (
           <FieldCard
             label="신축주택 완성일"
+            field="rightNewHouseCompletionDate"
             hint={`관리처분계획등(분양권은 그 계약)에 따라 취득하는 주택이 완성된 날. 이 날부터 ${completionYears}년 이내에 이사·양도해야 합니다.`}
           >
             <DateInput
@@ -178,6 +179,7 @@ export function RightThreeYearExceptionSection({ form, onChange }: Props) {
         <div className="space-y-2">
           <FieldCard
             label={`${rightYears}이 되는 날 현재의 사유`}
+            field="rightDisposalDelayReason"
             hint={`권리를 취득한 날부터 ${rightYears}이 되는 날을 기준으로 판단합니다(양도일 기준이 아닙니다).`}
           >
             <RadioCardGroup

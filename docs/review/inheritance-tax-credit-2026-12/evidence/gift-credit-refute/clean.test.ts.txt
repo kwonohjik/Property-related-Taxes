@@ -1,0 +1,28 @@
+import { it } from "vitest";
+import { route, W, K1, K2, gift, money } from "./rh";
+import { specialCreditCitation, specialAggregationCitation } from "@/lib/tax-engine/special-treatment-citation";
+
+it("C2 5억 경계 — 비거주자, 딸 현금 x, 딸 2023 증여 2억(과세표준 1.5억·증여세 2천만)", async () => {
+  const g = [gift({ doneeId: "k1", giftDate: "2023-02-01", giftAmount: 2e8, giftTaxPaid: 2e7 })];
+  const nr = (d: string) => ({ deathDate: d, extra: { decedentType: "non_resident" } });
+  // 과세가액 = x + 2억 (비거주자 장례비 차감 여부는 실측으로 확인)
+  for (const [d, x] of [["2026-08-10", 3e8], ["2026-08-10", 3e8 + 1], ["2026-08-10", 3.05e8], ["2026-08-10", 3.05e8 + 1], ["2016-01-01", 3e8], ["2015-12-31", 3e8]] as const)
+    await route(`C2 ${d} x=${x}`, [K1, K2], [money("m", "k1", x)], [gift({ doneeId: "k1", giftDate: d < "2017" ? "2013-02-01" : "2023-02-01", giftAmount: 2e8, giftTaxPaid: 2e7 })], nr(d));
+  void g;
+});
+it("C3 만료+정상 혼합 — 딸 2017 4억(과세표준 3.5억·증여세 6천만·만료), 딸 2022 3억(과세표준 3억·증여세 7천만), 아들 현금 15억", async () => {
+  const m = (barred: boolean) => [gift({ doneeId: "k1", giftDate: "2017-03-01", giftAmount: 4e8, giftTaxBase: 3.5e8, giftTaxPaid: 6e7, priorGiftTaxSource: "manual", priorGiftTaxBaseInputMode: "manual", ...(barred ? { giftTaxTimeBarred: true } : {}) }),
+    gift({ doneeId: "k1", giftDate: "2022-03-01", giftAmount: 3e8, giftTaxBase: 3e8, giftTaxPaid: 7e7, priorGiftTaxSource: "manual", priorGiftTaxBaseInputMode: "manual" })];
+  await route("C3 만료 없음", [K1, K2], [money("m", "k2", 15e8)], m(false));
+  await route("C3 앞 회차 만료", [K1, K2], [money("m", "k2", 15e8)], m(true));
+});
+it("C5 §13 경계·1998 이전 증여 종전 기간", async () => {
+  const one = (d: string, gd: string, heir = true) => route(`C5 개시 ${d} 증여 ${gd} ${heir ? "상속인" : "비상속인"}`, [K1, K2], [money("m", "k2", 15e8)],
+    [gift({ doneeId: heir ? "k1" : undefined, isHeir: heir, ...(heir ? {} : { beneficiaryType: undefined, doneeName: "지인", doneeRelation: "other" }), giftDate: gd, giftAmount: 3e8, giftTaxPaid: 4e7, priorGiftTaxSource: "manual" })], { deathDate: d });
+  await one("2024-02-29", "2014-02-28"); await one("2024-02-29", "2014-02-27");
+  await one("2027-03-01", "2017-03-01"); await one("2027-03-01", "2017-02-28");
+  await one("2004-06-01", "1998-12-31"); await one("2003-12-30", "1998-12-31"); await one("2003-12-31", "1998-12-31"); await one("2004-06-01", "1999-01-01");
+});
+it("C6 인용 항", () => {
+  for (const d of ["2022-12-31", "2023-01-01", "2019-12-31", "2020-01-01", "2023-12-31", "2024-01-01"]) console.log("C6", d, specialAggregationCitation(d), "||", specialCreditCitation(d, "후단"));
+});

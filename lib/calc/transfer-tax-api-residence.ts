@@ -9,6 +9,7 @@ import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
 import { clampResidenceToHousingPeriod } from "@/lib/stores/calc-wizard-asset-residence";
 import { isUsageConversionActive } from "@/lib/stores/calc-wizard-asset-usage-conversion";
 import { toDate, toOptionalDate } from "@/lib/api/date-coerce";
+import { selfRebuiltHousePayload } from "./selling-house-origin-scope";
 import { toEngineRental4ho } from "@/lib/api/rental-4ho-coerce";
 import { buildRental4hoPayload } from "./rental-4ho-proviso";
 import { buildFinalHouseRestartPayload, calcFinalHouseRestartInScope } from "./final-house-restart";
@@ -105,6 +106,8 @@ export function buildResidenceReqInput(
   // 보유 개시일(`decedentCohabitationHoldingStartDate`)까지 같이 싣는다 — 빠지면 거주요건의 「취득 당시」·보유 기산일이
   // 취득일로 남아 엔진 결론과 갈린다(재검증 S12-5 [B]·F252).
   const sameHouseholdInheritance = primary ? buildSameHouseholdInheritancePayload(primary) : undefined;
+  // §154⑧1호 — ④와 같은 leaf. 빠지면 통산으로 거주요건이 없거나 채워지는데 Step4만 「거주요건 불충족」을 띄운다.
+  const rebuilt = primary ? selfRebuiltHousePayload(primary).selfRebuiltHouse : undefined;
   return {
     // 이월과세는 증여 등기접수일 — ④ 와이어(`transfer-tax-api.ts`)와 같은 leaf. 칸 없는 `acquisitionDate` 잔재·빈 값을 읽지 않는다 (L24).
     acquisitionDate: toDate(primaryAcquisitionDateOf(primary), "acquisitionDate"),
@@ -126,6 +129,13 @@ export function buildResidenceReqInput(
     decedentSameHouseholdBeforeInheritance: sameHouseholdInheritance?.decedentSameHouseholdBeforeInheritance,
     decedentCohabitationHoldingStartDate: toOptionalDate(sameHouseholdInheritance?.decedentCohabitationHoldingStartDate),
     decedentCohabitationResidenceMonths: sameHouseholdInheritance?.decedentCohabitationResidenceMonths,
+    selfRebuiltHouse: rebuilt
+      ? {
+          ...rebuilt,
+          previousAcquisitionDate: toDate(rebuilt.previousAcquisitionDate, "selfRebuiltHouse.previousAcquisitionDate"),
+          demolitionDate: toOptionalDate(rebuilt.demolitionDate),
+        }
+      : undefined,
     // §154⑤ 단서·§154① 거주요건 판정 기준일 — 용도변경 시 주거용 사용일이 「주택 취득일」이다.
     // Step4 안내가 엔진과 같은 기준일을 보게 하려면 이 빌더도 같은 술어로 조립해야 한다.
     nonHousingToHousingConversion: conversionOn
@@ -167,7 +177,8 @@ export function buildResidenceReqInput(
             : {}),
           // 2호 나·다목 「출국일 현재 1주택」 — ④와 같은 조각(빠지면 「예」라고 답해도 단서가 불성립으로 읽힌다 · S12-5 [C])
           ...departureOnlyHousePayload(effectiveReason, form.provisoDepartureOnlyHouse),
-          ...rentalLeaseResidencePayload(effectiveReason, form.provisoRentalLeaseResidenceMonths),
+          ...rentalLeaseResidencePayload(effectiveReason, form.provisoRentalLeaseResidenceMonths, form.provisoRentalLeaseStartDate),
+          rentalLeaseStartDate: toOptionalDate(form.provisoRentalLeaseStartDate),
           // OH-38 — Step4 거주요건 안내도 ④·⑭와 같은 조립·같은 변환(단일 진실)
           ...(effectiveReason === "rental_registration_4ho"
             ? { rentalRegistration4ho: toEngineRental4ho(buildRental4hoPayload(form)) }

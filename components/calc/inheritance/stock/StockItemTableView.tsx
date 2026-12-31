@@ -33,6 +33,7 @@ import {
   resolveUnlistedDisplayMode,
   shouldShowMajorShareholderChip,
 } from "@/lib/calc/stock-valuation";
+import { resolveActiveUnlistedValuation } from "@/lib/calc/unlisted-valuation-mode";
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 // ============================================================
@@ -86,8 +87,9 @@ interface StockItemTableRowProps {
 
 function StockItemTableRow({ item, isSelected, onSelect, mode, heirsCount, valuationDate }: StockItemTableRowProps) {
   const cat = item.category as StockCategory;
-  // 자산명 3중 fallback: name(비상장=회사명·상장=별명) → companyName(상장 갑지①) → 카테고리 라벨
-  const nameDisplay = item.name?.trim() || item.companyName?.trim() || STOCK_CATEGORY_LABELS[cat];
+  // 자산명 fallback: name(비상장=회사명·상장=별명, 정식평가는 법인명) → companyName(상장 갑지①) → 카테고리 라벨
+  const nameDisplay =
+    resolveActiveUnlistedValuation(item).name?.trim() || item.companyName?.trim() || STOCK_CATEGORY_LABELS[cat];
   const value = computeEffectiveValuation(item, valuationDate);
 
   // resolveChips 단일 출처 — 읽기 전용 테이블은 실제 적용·설정된 비기본 옵션만 표시.

@@ -1,0 +1,38 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {}, replace: () => {}, back: () => {}, refresh: () => {} }), usePathname: () => "/calc/inheritance-tax", useSearchParams: () => new URLSearchParams() }));
+vi.mock("@react-pdf/renderer", async (orig) => ({ ...(await orig() as object), PDFDownloadLink: () => null }));
+import { mkForm, calcFrom, seedForm } from "./_dom";
+const W = (n: number) => (n ?? 0).toLocaleString("en-US");
+const H = (i: number, name: string): any => ({ id: `heir-176000000000${i}`, relation: "child", name, birthDate: "1970-01-01", residentNumber: "700101-1234567" });
+const FB = { businessType: "individual", operatingYears: 15, enterpriseSize: "sme", totalAssets: 10_000_000_000, isEligibleIndustry: true, decedentCEORequirementMet: true, heirIsAdult: true, heirTwoYearEngagement: true, heirOfficerByFilingDeadline: true, heirCEOWithinTwoYears: true, unrelatedAssetsAcknowledged: true, postManagementAcknowledged: true, decedentCEORequirementMetOverride: true, heirTwoYearEngagementOverride: true, heirOfficerByFilingDeadlineOverride: true, heirCEOWithinTwoYearsOverride: true, heirIsAdultOverride: true };
+const slice = (t: string, k: string, a = 30, n = 260) => { const i = t.indexOf(k); return i < 0 ? `(없음: ${k})` : t.slice(Math.max(0, i - a), i + n); };
+async function go(d: string, fbValue: number, other: number, mode: string) {
+  let step = "";
+  const items: any[] = [
+    { id: "prop-1", category: "real_estate_building", name: "공장", marketValue: fbValue, familyBusinessCategory: "business_real_estate" },
+    { id: "prop-2", category: "real_estate_land", name: "토지", marketValue: other },
+  ];
+  const c = await calcFrom(seedForm(mkForm({ deathDate: d, heirs: [H(1, "가")], estateItems: items, familyBusiness: { ...FB, heirId: H(1, "가").id }, checklist: undefined, deductionChecklist: undefined, installmentEnabled: true, installmentYears: "10", installmentFamilyBusiness: true, installmentFbMode: mode })), () => { step = document.body.textContent ?? ""; });
+  const r = c.json?.result;
+  const rows = [...document.querySelectorAll('[data-testid="installment-schedule-table"] tbody tr')].map((t) => t.textContent ?? "");
+  console.log("\n==", d, "가업", W(fbValue), "그 밖", W(other), mode, "| 오류", c.error, "HTTP", c.status);
+  console.log("  결정세액", W(r?.finalTax), "가업공제", W(r?.deductionDetail?.familyBusinessDeduction), "가업가액", W(r?.deductionDetail?.familyBusinessDetail?.finalValue), "총상속", W(r?.grossEstateValue), "경고", JSON.stringify(r?.warnings ?? []).slice(0, 200));
+  console.log("  입력 안내:", slice(step, "가업상속재산 포함 (§71", 0, 160));
+  console.log("  표 행수", rows.length, "끝 3행", rows.slice(-3).join(" / "));
+  console.log("  미지원:", document.querySelector('[data-testid="installment-schedule-unsupported"]')?.textContent ?? "없음");
+  const notes = [...document.querySelectorAll('[data-testid="installment-schedule-card"] p')].map((p) => p.textContent).filter((t) => t?.startsWith("※"));
+  console.log("  고지:", notes.join(" | ").slice(0, 700));
+}
+it("연부연납 2022년 개시 가업상속", async () => {
+  await go("2021-12-31", 26_000_000_000, 30_000_000_000, "straight20");
+  await go("2022-06-01", 26_000_000_000, 30_000_000_000, "straight20");
+  await go("2022-06-01", 26_000_000_000, 30_000_000_000, "grace10");
+  await go("2022-12-31", 26_000_000_000, 10_000_000_000, "straight20");
+  await go("2022-12-31", 26_000_000_000, 10_000_000_000, "grace10");
+  await go("2023-01-01", 32_000_000_000, 30_000_000_000, "straight20");
+}, 180000);

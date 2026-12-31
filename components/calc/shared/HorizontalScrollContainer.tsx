@@ -27,24 +27,34 @@ import {
 
 export interface HorizontalScrollContainerProps {
   children: ReactNode;
-  /** 우측 fade gradient 시작 색상 (기본 흰색) — 부모 배경에 맞춤 */
+  /** 우측 fade gradient 시작 색상 — 테마와 무관한 고정색. 넘기지 않으면 라이트 흰색·다크 slate-950 */
   fadeColor?: string;
+  /** fadeColor를 넘기지 않을 때의 fade 클래스 — 다크 바탕색이 다른 카드용 */
+  fadeClassName?: string;
   /** 상단 안내 텍스트. null로 명시하면 숨김 */
   hint?: string | null;
   /** 추가 클래스 */
   className?: string;
   /** 스크롤 컨테이너 내부 padding (기본 p-4) */
   contentPadding?: string;
+  /** 가짜 스크롤바 추가 클래스 — 넓은 화면에서 넘칠 일이 없는 내용은 "sm:hidden" */
+  scrollbarClassName?: string;
 }
 
 const STEP_PX = 320;
 
+// 흰 종이 서식(text-black)은 다크 모드에서도 바탕이 희므로 흰색으로 흐린다
+const FADE_CLASS =
+  "bg-linear-to-l from-white to-transparent dark:from-slate-950 dark:[.text-black_&]:from-white";
+
 export function HorizontalScrollContainer({
   children,
-  fadeColor = "#ffffff",
+  fadeColor,
+  fadeClassName = FADE_CLASS,
   hint = "← → 좌우 스크롤",
   className = "",
   contentPadding = "p-4",
+  scrollbarClassName = "",
 }: HorizontalScrollContainerProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
@@ -191,10 +201,13 @@ export function HorizontalScrollContainer({
       {canScrollRight && (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute right-0 top-0 bottom-8 z-10 w-6 print:hidden"
-          style={{
-            background: `linear-gradient(to left, ${fadeColor}, transparent)`,
-          }}
+          data-testid="hsc-fade"
+          className={`pointer-events-none absolute right-0 top-0 bottom-8 z-10 w-6 print:hidden ${fadeColor ? "" : fadeClassName}`}
+          style={
+            fadeColor
+              ? { background: `linear-gradient(to left, ${fadeColor}, transparent)` }
+              : undefined
+          }
         />
       )}
 
@@ -210,7 +223,7 @@ export function HorizontalScrollContainer({
       </div>
 
       {/* JS 가짜 스크롤바 — 항상 표시 */}
-      <div className="px-3 pb-2 print:hidden" data-testid="hsc-fake-scrollbar">
+      <div className={`px-3 pb-2 print:hidden ${scrollbarClassName}`} data-testid="hsc-fake-scrollbar">
         <div
           ref={trackRef}
           onClick={onTrackClick}

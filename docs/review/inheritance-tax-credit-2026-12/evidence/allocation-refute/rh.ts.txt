@@ -1,0 +1,34 @@
+import { NextRequest } from "next/server";
+import { POST } from "@/app/api/calc/inheritance/route";
+import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
+import type { calcInheritanceTax } from "@/lib/tax-engine/inheritance-tax";
+import type { Heir, PriorGift, EstateItem, InheritanceTaxInput } from "@/lib/tax-engine/types/inheritance-gift.types";
+export type R = ReturnType<typeof calcInheritanceTax>;
+export interface Case { death: string; heirs: Heir[]; items: EstateItem[]; gifts?: PriorGift[]; debts?: number; debtItems?: unknown[]; credit?: Record<string, unknown>; filed?: boolean }
+export const mk = (c: Case): InheritanceTaxInput => ({
+  decedentType: "resident", deathDate: c.death, estateItems: c.items, funeralExpense: 0,
+  debts: c.debtItems ? 0 : (c.debts ?? 0), ...(c.debtItems ? { debtItems: c.debtItems } : {}),
+  preGiftsWithin10Years: c.gifts ?? [], heirs: c.heirs, deductionInput: { heirs: c.heirs },
+  creditInput: { isFiledOnTime: c.filed ?? true, priorGifts: c.gifts ?? [], ...(c.credit ?? {}) },
+}) as unknown as InheritanceTaxInput;
+export async function go(c: Case): Promise<{ r?: R; err?: string }> {
+  const i = mk(c);
+  const v = validateInheritanceTaxInput(i);
+  if (v) return { err: "V8 " + v };
+  const res = await POST(new NextRequest("http://localhost/api/calc/inheritance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(i) }));
+  const j = await res.json();
+  if (res.status !== 200) return { err: `ROUTE ${res.status} ${JSON.stringify(j).slice(0, 300)}` };
+  return { r: j.result as R };
+}
+export const H = (id: string, relation: string, o: Record<string, unknown> = {}): Heir => ({ id, name: id, relation, birthDate: "1975-03-03", gender: "male", ...o }) as Heir;
+export const dep = (id: string, v: number, a: Record<string, number>): EstateItem => ({ id, category: "cash", name: id, marketValue: v, heirAllocations: Object.entries(a).filter(([, x]) => x > 0).map(([heirId, amount]) => ({ heirId, amount })) }) as EstateItem;
+export const G = (o: Record<string, unknown>): PriorGift => ({ giftDate: "2022-06-01", isHeir: true, beneficiaryType: "heir", doneeRelation: "lineal_descendant", giftTaxPaid: 0, priorGiftTaxSource: "manual", ...o }) as PriorGift;
+export const dump = (t: string, r: R) => {
+  const c = r.creditDetail!;
+  console.log(`\n## ${t}\n 과세가액 ${r.taxableEstateValue} 과표 ${r.taxBase} 산출 ${r.computedTax} 할증 ${r.generationSkipSurcharge} §28 ${c.giftTaxCredit} §29 ${c.foreignTaxCredit} §30 ${c.shortTermReinheritCredit} §69 ${c.filingCredit} 결정 ${r.finalTax}`);
+  const a = r.heirAllocationResult; if (!a) { console.log("  배부표 없음"); return; }
+  let s = 0;
+  for (const h of Object.values(a.perHeir)) { if (h.isTaxPayer !== false) s += h.finalTax; console.log(`  ${h.heirId}${h.isTaxPayer === false ? "(비납부)" : ""} 받은 ${h.directEstateAmount} 채무 ${h.debtShare} ④${h.taxableValueShare} ⑥${h.taxBaseShare}(간접 ${h.indirectTaxBaseShare}) ⑪${h.computedTaxShare} 할증${h.generationSkipSurcharge} ⑫c${h.priorGiftCredit} 안분${h.otherCreditShare ?? 0} ⑬${h.preFilingCreditTax} ⑭${h.filingCredit} ⑮${h.finalTax}`); }
+  console.log(`  Σ⑮ ${s} (결정 ${r.finalTax}, 차 ${s - r.finalTax}) 미배부 ${a.otherCreditUnallocated ?? 0} 분자 ${a.indirectNumerator} 분모 ${a.indirectDistributionBase}`);
+  console.log("  warnings:", r.warnings);
+};

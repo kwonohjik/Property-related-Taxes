@@ -2,6 +2,7 @@
  * InheritanceTaxResultView — Props 타입 + 자산 카테고리 라벨 상수.
  * 800줄 정책에 따라 InheritanceTaxResultView.tsx에서 분리 (2026-06-09).
  */
+import type { InstallmentCollateralForm } from "@/lib/calc/collateral-form-data";
 import type {
   EstateItem,
   InheritanceTaxResult,
@@ -12,8 +13,10 @@ import type {
   ExemptionCheckedItem,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { FamilyBusinessInheritanceInput } from "@/lib/tax-engine/types/inheritance-family-business.types";
+import type { FarmingInheritanceInput } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { AddressValue } from "@/components/ui/address-search";
 import type { PaymentInKindAcceptanceInputs } from "@/components/calc/results/payment-in-kind/PaymentInKindAcceptanceBlock";
+import type { InstallmentFbSelection } from "@/lib/calc/inheritance-installment-family-business";
 import type { LegacyFuneralDebtInput } from "@/lib/calc/inheritance-legacy-funeral-debt";
 
 /**
@@ -64,6 +67,8 @@ export interface InheritanceTaxResultViewProps {
   presumedItems?: PresumedInheritanceItem[];
   /** 가업상속 입력 — 별지 제1호서식(가업상속공제신고서) 나·다 칸용 */
   familyBusinessInput?: FamilyBusinessInheritanceInput;
+  /** 영농 요건 입력 — 별지 제2호서식(영농상속공제신고서) */
+  farmingInput?: FarmingInheritanceInput;
   /** 피상속인 성명 — 각 신고서 인적사항 칸 (계산 미사용, 식별정보) */
   decedentName?: string;
   /** 피상속인 주민등록번호 — 각 신고서 인적사항 칸 */
@@ -74,9 +79,11 @@ export interface InheritanceTaxResultViewProps {
   savedId?: string;
   /** 연부연납 입력 (Step4, §71·§72) — 결정세액 미영향 투영 */
   installmentEnabled?: boolean;
+  /** 납세담보제공서 표시 전용 */
+  installmentCollateral?: InstallmentCollateralForm;
   installmentYears?: string;
-  installmentFamilyBusiness?: boolean;
-  installmentFbMode?: "straight20" | "grace10";
+  /** 가업상속재산분 선택 — 「가업상속재산 포함」을 끄면 undefined */
+  installmentFb?: InstallmentFbSelection;
   installmentFutureRate?: string;
   installmentPermitDate?: string;
   installmentElect2020?: boolean;
@@ -87,7 +94,15 @@ export interface InheritanceTaxResultViewProps {
   /** 물납 입력 (Step4, §73) — 결정세액 미영향 투영 */
   paymentInKindEnabled?: boolean;
   paymentInKindIneligibleAmount?: string;
+  /** 상속 뒤에 부적당해진 재산(§73③) */
+  paymentInKindLaterIneligibleAmount?: string;
   paymentInKindRequestedAmount?: string;
+  /** 물납 신청일(빈칸이면 기한 후 신고일, 그것도 없으면 신고기한) */
+  paymentInKindApplicationDate?: string;
+  /** 기한 후 신고일 — 정기신고면 빈칸 */
+  lateFilingDate?: string;
+  /** 무신고 — 물납 신청일을 신고기한으로 보지 않는다 */
+  isUnfiled?: boolean;
   /** 유가증권 수납가액(상증령 §75①3호) 입력 — 폼에서 한 덩어리로 */
   paymentInKindSecurities?: PaymentInKindAcceptanceInputs;
   /** 거주자/비거주자 — 연부연납 신고기한 6/9개월 산정 (§67④) */

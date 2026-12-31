@@ -1,0 +1,80 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => { const a = await o<typeof import("@/lib/db/tax-rates")>(); return { ...a, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => a.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<typeof import("@/lib/api/rate-limit")>()), checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }), usePathname: () => "/calc/transfer-tax", useSearchParams: () => new URLSearchParams() }));
+const cap: { a?: unknown } = {};
+vi.mock("@/lib/pdf/generate-result-pdf", () => ({ generateResultPdf: vi.fn(async (a: unknown) => { cap.a = a; }) }));
+import { writeFileSync } from "node:fs";
+import type { ReactElement } from "react";
+import { cleanup, fireEvent, render } from "@testing-library/react";
+import { TransferTaxResultView } from "@/components/calc/results/TransferTaxResultView";
+import { BundledAllocationCard } from "@/components/calc/results/BundledAllocationCard";
+import { MixedUseResultCard } from "@/components/calc/results/mixed-use/MixedUseResultCard";
+import { MultiTransferTaxResultView } from "@/components/calc/results/MultiTransferTaxResultView";
+import { ResultPdfDocument } from "@/lib/pdf/ResultPdfDocument";
+import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
+import { runMulti } from "./calc/_helpers/single-multi-route-parity";
+import { N, OUT, RS, SC, mkForm, run, oh, type J } from "./__probe_vB10_lib";
+const noop = () => {};
+const txt = (el: J) => { const { container } = render(el); for (let k = 0; k < 4; k++) container.querySelectorAll('button[aria-expanded="false"]').forEach((b) => fireEvent.click(b)); const t = (container.textContent ?? "").replace(/\s+/g, " "); cleanup(); return t; };
+function collect(node: unknown, out: string[] = []): string[] {
+  if (node === null || node === undefined || typeof node === "boolean") return out;
+  if (typeof node === "string" || typeof node === "number") { out.push(String(node)); return out; }
+  if (Array.isArray(node)) { for (const c of node) collect(c, out); return out; }
+  const el = node as ReactElement<{ children?: unknown }> & { type?: unknown };
+  if (typeof el.type === "function") { try { collect((el.type as (p: unknown) => unknown)(el.props), out); } catch { out.push("<<렌더불가>>"); } return out; }
+  collect((el.props ?? {}).children, out); return out;
+}
+function pdf(el: J): string { const { container } = render(el); cap.a = undefined;
+  [...container.querySelectorAll("button")].filter((b) => /전체 선택/.test(b.textContent ?? "")).forEach((b) => fireEvent.click(b));
+  [...container.querySelectorAll("button")].filter((b) => /선택 항목 PDF/.test(b.textContent ?? "")).forEach((b) => fireEvent.click(b));
+  cleanup(); const p = cap.a as J; if (!p) return "NO PDF";
+  return collect((ResultPdfDocument as J)({ ...JSON.parse(JSON.stringify(p)), createdAt: "2026-12-25" })).join(" | ").replace(/ \| ※ 이 계산서는[\s\S]*/, ""); }
+const cnt = (t: string, ks: string[]) => ks.map((k) => `${k}:${t.split(k).length - 1}`).join(" ");
+const KS = ["유예", "한시", "중과", "배제", "12호의2", "12의2", "9호", "2009.3.16", "§104"];
+const ctx = (t: string, re: RegExp, n = 50, m2 = 150) => [...t.matchAll(new RegExp(`.{0,${n}}(${re.source}).{0,${m2}}`, "g"))].map((m) => m[0]).slice(0, 6);
+const MIX: J = { isMixedUseHouse: true, mixedCommercialBaseArea: "99999", residentialFloorArea: "120", nonResidentialFloorArea: "70", mixedUseTotalLandArea: "220", buildingFootprintArea: "110",
+  mixedTransferHousingPrice: "780000000", mixedTransferLandPricePerSqm: "6000000", mixedTransferCommercialBuildingPrice: "130000000", mixedAcqHousingPrice: "330000000", mixedAcqLandPricePerSqm: "2600000", mixedAcqCommercialBuildingPrice: "60000000",
+  mixedAcqHousingBuildingStdPrice: "60000000", mixedTransferHousingBuildingStdPrice: "110000000", mixedIsMetropolitanArea: true, mixedUseBuildingUnit: "dong" };
+it("render B", async () => {
+  const out: string[] = [];
+  const A = { acquisitionDate: "2013-04-04", fixedAcquisitionPrice: "450000000" };
+  const single = async (nm: string, td: string, a: J, hs: J[], top: J = {}, withPdf = false) => { const f = mkForm(td, { ...A, ...a }, hs, top); const o = await run(f); const r = o.r; const d = r.multiHouseSurchargeDetail ?? r.multiHouseSurchargeEvaluation ?? r.multiHouseSurcharge ?? {};
+    const el = o.mode === "mixed" || r.total ? <MixedUseResultCard breakdown={r} formData={f} /> : <TransferTaxResultView result={r} formData={f} onReset={noop} onBack={noop} />;
+    const t = o.status === 200 ? txt(el) : "";
+    out.push(`## 단건 ${nm} | ${td} st${o.status}/${o.mode} 세율${r.appliedRate} 유형${r.surchargeType} 유예${r.isSurchargeSuspended ?? d.isSurchargeSuspended}/${r.surchargeSuspensionClause ?? d.surchargeSuspensionClause} 세율배제${r.rateSurchargeStatutoryExcluded ?? d.rateSurchargeStatutoryExcluded} 산출${r.calculatedTax ?? r.total?.transferTax} 결정${r.determinedTax} 판정[적용${d.surchargeApplicable} 수${d.effectiveHouseCount} 배제${JSON.stringify((d.exclusionReasons ?? []).map((e: J) => e.type))} 제외${JSON.stringify((d.excludedHouses ?? []).map((e: J) => [e.houseId, e.reason]))}]\n   ⑧[${o.iss.join("|")}] ${o.err ?? ""}\n   화면 ${cnt(t, KS)}\n      · ${ctx(t, /유예 기간|판정 상세|중과세율 배제|산정 제외 주택|중과배제|조정대상지역: |적용 세율:|단기세율 분기|다주택 중과 대상/).join("\n      · ")}`);
+    if (withPdf && o.status === 200) { const p = pdf(el); out.push(`   PDF ${cnt(p, KS)}\n      · ${ctx(p, /유예|한시|중과|배제/, 40, 90).join("\n      · ")}`); }
+    return { f, o }; };
+  const multi = async (nm: string, forms: J[], withPdf = false) => { const m = await runMulti(forms); const r = (m.json as J).data; if (m.status !== 200) { out.push(`## 다건 ${nm} st${m.status} ${JSON.stringify(m.json).slice(0, 300)}`); return; }
+    const el = <MultiTransferTaxResultView result={r} taxYear={Number(forms[0].transferDate.slice(0, 4))} properties={forms.map((form: J, i: number) => ({ propertyId: `p${i + 1}`, propertyLabel: `p${i + 1}`, form, completionPercent: 100 })) as J} />;
+    const t = txt(el); const p0 = r.properties?.[0] ?? {}; const ev = p0.multiHouseSurchargeEvaluation ?? p0.result?.multiHouseSurchargeEvaluation ?? {};
+    out.push(`## 다건 ${nm} 산출${r.calculatedTax} 결정${r.determinedTax} warnings${JSON.stringify(r.warnings ?? []).slice(0, 200)} 자산키[${Object.keys(p0).filter((k) => /urcharge|uspen/i.test(k))}] ev유예${ev.isSurchargeSuspended}/${ev.surchargeSuspensionClause}\n   화면 ${cnt(t, KS)}\n      · ${ctx(t, /유예 기간|판정 상세|중과세율 배제|산정 제외 주택|조정대상지역: /).join("\n      · ")}`);
+    if (withPdf) { const p = pdf(el); out.push(`   PDF ${cnt(p, KS)}\n      · ${ctx(p, /유예|한시|중과|배제/, 40, 90).join("\n      · ")}`); } };
+  // U1-01 · U1-04
+  const g = await single("U1-01 3주택 유예 2026-04-30", "2026-04-30", {}, N(2), {}, true);
+  await multi("U1-01 3주택 유예 2026-04-30", [g.f], true);
+  const s = await single("U1-04 3주택 중과 2026-08-20", "2026-08-20", {}, N(2), {}, true);
+  await multi("U1-04 3주택 중과 2026-08-20", [s.f], true);
+  const x = await single("U1-04 2주택 기준시가 8천만 배제", "2026-08-20", { standardPriceAtTransfer: "80000000" }, N(1), { sellingHouseExclusion: { redevelopmentZoneAnswer: "no" } }, true);
+  await multi("U1-04 2주택 기준시가 8천만 배제", [x.f], true);
+  await single("U1-04 3주택 2011 취득(위기)", "2026-08-20", { acquisitionDate: "2011-04-04" }, N(2), {}, true);
+  // 함께 양도
+  for (const td of ["2026-04-30", "2026-08-20"]) { const f = mkForm(td, A, N(1), { contractTotalPrice: "2100000000" }); f.assets = [f.assets[0], { ...makeDefaultAsset(2), assetKind: "land", landNature: "standalone", acquisitionCause: "purchase", acquisitionDate: "2013-04-04", fixedAcquisitionPrice: "200000000", actualSalePrice: "800000000", addressJibun: "강원 원주 토지", regionCode: "4213010100", landArea: "150", acquisitionArea: "150", transferArea: "150" }];
+    const o = await run(f); if (o.status !== 200 || o.mode !== "bundled") { out.push(`## 함께 ${td} st${o.status}/${o.mode} ⑧[${o.iss.join("|")}] ${o.err ?? ""}`); continue; }
+    const el = <BundledAllocationCard apportionment={o.data.apportionment} aggregated={o.data.aggregated} formData={f} ownershipMap={new Map()} onBack={noop} onReset={noop} />; const t = txt(el); const p = pdf(el);
+    out.push(`## 함께 ${td} 결정${o.r.determinedTax} warnings${JSON.stringify(o.r.warnings ?? []).slice(0, 200)} ⑧[${o.iss.join("|")}]\n   화면 ${cnt(t, KS)}\n      · ${ctx(t, /유예 기간|판정 상세|중과세 적용|조정대상지역: /).join("\n      · ")}\n   PDF ${cnt(p, KS)}\n      · ${ctx(p, /유예|한시|중과|배제/, 40, 90).join("\n      · ")}`); }
+  // U1-02 겸용
+  await single("U1-02 겸용 3주택 유예", "2026-04-30", MIX, N(2));
+  await single("U1-02 겸용 3주택 2011 취득 위기", "2026-08-20", { ...MIX, acquisitionDate: "2011-04-04" }, N(2));
+  await single("U1-02 겸용 3주택 중 지방 저가 1", "2026-08-20", MIX, [oh("o1"), oh("o2", { region: "non_capital", regionCode: "4311110100", officialPrice: "150000000" })]);
+  await single("U1-02 겸용 3주택 중과(대조)", "2026-08-20", MIX, N(2));
+  // U1-10 수도권 읍·면 3억 이하 양도 주택 · C1-04 제외 주택 id · C1-05
+  await single("U1-10 경기 양평군 양평읍 양도 주택 2.2억", "2021-09-01", { addressJibun: "경기도 양평군 양평읍 양근리 1", regionCode: "4183025021", standardPriceAtTransfer: "220000000" }, N(2), { isRegulatedArea: true });
+  await single("C1-04 지방 저가 주택 제외(id house_타임스탬프)", "2026-08-20", {}, [oh("house_1766600000001"), oh("house_1766600000002", { region: "non_capital", regionCode: "4311110100", officialPrice: "150000000" })]);
+  // U1-05 재측정(⑧ 통과 시료)
+  const RS2 = { ...RS, acquisitionDate: "2019-07-01", fixedAcquisitionPrice: "550000000" };
+  await single("U1-05 가 승계 3주택 준공 2021-09", "2026-08-20", RS2, N(2));
+  await single("U1-05 나 승계 3주택 준공 2026-02 28억", "2026-08-20", { ...RS2, redevCompletionDate: "2026-02-02", actualSalePrice: "2800000000" }, N(2), { contractTotalPrice: "2800000000" });
+  void SC;
+  writeFileSync(`${OUT}/03.txt`, out.join("\n"));
+}, 60000);

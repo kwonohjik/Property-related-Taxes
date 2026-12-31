@@ -1,0 +1,24 @@
+import { it, vi, beforeEach, afterEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/db/tax-rates")>()), preloadTaxRates: vi.fn() }));
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { runSingle } from "./calc/_helpers/single-multi-route-parity";
+import { mk, row, show, out, prog, type J } from "./__probe_planE_lib";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+afterEach(() => vi.unstubAllGlobals());
+const F = "06_crisis.txt";
+const no = { surchargeReliefHouse: "no" };
+const big = () => [row("X", "2013-02-01"), row("Y", "2015-01-01"), row("Z", "2016-01-01")];
+const H = (id: string, acq: string, td: string, sale: string, cost: string, a: J = {}) => mk(id, acq, td, sale, cost, big(), {}, { ...no, ...a });
+const SPLIT = { hasSeperateLandAcquisitionDate: true, landAcqMode: "actual", buildingAcqMode: "actual", landAcquisitionPrice: "300000000", buildingAcquisitionPrice: "200000000", landSplitMode: "actual", landTransferPrice: "600000000", buildingTransferPrice: "400000000", standardPricePerSqmAtTransfer: "3000000", buildingStandardPriceAtTransfer: "200000000", acquisitionArea: "100", transferArea: "100" };
+async function one(label: string, f: J) {
+  const s = await runSingle(f); const d = s.r as J;
+  out(F, { label, status: s.status, err: s.status === 200 ? undefined : JSON.stringify(s.json).slice(0, 300), base: d.taxBase, det: d.determinedTax, local: d.localIncomeTax, rate: d.appliedRate, excl: d.rateSurchargeStatutoryExcluded, split: d.splitDetail && { land: d.splitDetail.land?.gain, bldg: d.splitDetail.building?.gain }, warn: (d.warnings ?? []).map((w: string) => w.slice(0, 60)) });
+}
+it("SR-58 다른 경로", async () => {
+  await show(F, "58 합산 — 위기 A(5억) + 일반 B(4억)", [H("A", "2010-06-01", "2026-06-01", "1000000000", "500000000"), H("B", "2014-01-01", "2026-07-01", "900000000", "500000000")]);
+  await show(F, "58 합산 — 위기 둘", [H("A", "2010-06-01", "2026-06-01", "1000000000", "500000000"), H("B", "2011-06-01", "2026-07-01", "900000000", "500000000")]);
+  await one("58 분리취득 — 토지 2010-06-01 · 건물 2010-06-01", H("A", "2010-06-01", "2026-06-01", "1000000000", "500000000", { ...SPLIT, landAcquisitionDate: "2010-03-01" }));
+  await one("58 1년 미만 아님 · 배제 없는 대조 2014", H("A", "2014-01-01", "2026-06-01", "1000000000", "500000000"));
+  out(F, { 손계산: "3주택 이상", A: prog("2023", 497_500_000, 30), A_none: prog("2023", 497_500_000), B: prog("2023", 400_000_000, 30), B_none: prog("2023", 400_000_000), 합산_AB_none: prog("2023", 897_500_000), 합산_AB_30: prog("2023", 897_500_000, 30) });
+}, 60000);

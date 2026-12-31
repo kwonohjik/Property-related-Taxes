@@ -186,7 +186,7 @@ describe("화면 경로", () => {
       burdenedGiftTransferTax: {
         acquisitionDate: new Date(o.acq),
         standardPriceAtAcquisition: 400_000_000,
-        isOneHousehold: true,
+        isOneHousehold: true, doneeSameHousehold: false,
         rentalHousingException: RH_ANSWERED_NO,
         householdHousingCount: 2,
         isRegulatedArea: false,

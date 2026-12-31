@@ -31,6 +31,12 @@ export const LOCAL_ADDITIONS: VerificationRule[] = [
       // `ACQUISITION.BURDENED_GIFT_FAMILY`(§7⑫ 단서 → §7⑪) — 교재 대조 U7
       "배우자 또는 직계존비속으로부터의 부동산등의 부담부 증여의 경우에는 제11항을 적용한다",
       "배우자 또는 직계존비속의 부동산등을 취득하는 경우에는 증여로 취득한 것으로 본다",
+      // `ACQUISITION_BURDENED_FAMILY.PAYMENT_PROOF`(§7⑪4호)
+      "그 대가를 지급하기 위한 취득자의 소득이 증명되는 경우",
+      "소유재산을 처분 또는 담보한 금액으로 해당 부동산을 취득한 경우",
+      // `ACQUISITION_FAMILY_SALE.PAYMENT_PROOF`(§7⑪ 단서·4호 단서 — 2026.1.1. 이후 취득)
+      "그 취득한 부동산등 전체를 유상으로 취득한 것으로 본다",
+      "차액이 3억원 이상이거나 시가인정액의 100분의 30 이상인 범위에서 대통령령으로 정하는 경우는 제외한다",
     ],
     keywordMode: "ALL",
   },
@@ -73,6 +79,27 @@ export const LOCAL_ADDITIONS: VerificationRule[] = [
     id: "ACQUISITION.NONPROFIT_GRATUITOUS_RATE",
     citation: "지방세법 §11①2호 단서",
     keywords: ["제1호 외의 무상취득: 1천분의 35", "대통령령으로 정하는 비영리사업자의 취득은 1천분의 28로 한다"],
+    keywordMode: "ALL",
+  },
+  {
+    /** acquisition.ts `RATE_CO_OWNERSHIP_SPLIT` — 공유물 분할 취득 표준세율 1천분의 23(MST 282559 실독 2026-12-24 · 2011.1.1. 시행본부터 같은 문언) */
+    id: "ACQUISITION.RATE_CO_OWNERSHIP_SPLIT",
+    citation: "지방세법 §11①5호",
+    keywords: ["공유물의 분할 또는", "공유권 해소를 위한 지분이전으로 인한 취득", "1천분의 23"],
+    keywordMode: "ALL",
+  },
+  {
+    /** acquisition.ts `RATE_STANDING_TREE` — 입목 표준세율(시행 2026.7.1. 본문 실독 2026-12-25) */
+    id: "ACQUISITION.RATE_STANDING_TREE",
+    citation: "지방세법 §12①5호",
+    keywords: ["입목: 1천분의 20"],
+    keywordMode: "ALL",
+  },
+  {
+    /** acquisition.ts `RATE_JOINT_OWNERSHIP_SPLIT` — 합유물·총유물 분할 취득 표준세율 1천분의 23 */
+    id: "ACQUISITION.RATE_JOINT_OWNERSHIP_SPLIT",
+    citation: "지방세법 §11①6호",
+    keywords: ["합유물 및 총유물의 분할로 인한 취득", "1천분의 23"],
     keywordMode: "ALL",
   },
   {
@@ -192,6 +219,16 @@ export const LOCAL_ADDITIONS: VerificationRule[] = [
       // ⑩ 다주택 중과 · ①8호 비사업용 토지 — 소득세법 §104⑧(2027년) · §104①8호(2028년) 개정을 따라 지방세법이 바뀌면 여기서 알린다.
       "제92조제1항에 따른 세율에 1천분의 20(제3호 또는 제4호에 해당하는 주택은 1천분의 30)을 더한 세율을 적용한다",
       "과세표준의 1천분의 16",
+    ],
+    keywordMode: "ALL",
+  },
+  {
+    // SR1225-58 — `LOCAL_CRISIS_HOUSE.RATE`(위기 취득 주택의 지방소득세 병기 근거)
+    id: "LOCAL_CRISIS_HOUSE.RATE",
+    citation: "지방세법 §103의3 ⑩",
+    keywords: [
+      "조정대상지역에 있는 주택으로서 대통령령으로 정하는 1세대 2주택에 해당하는 주택",
+      "제92조제1항에 따른 세율에 1천분의 20(제3호 또는 제4호에 해당하는 주택은 1천분의 30)을 더한 세율을 적용한다",
     ],
     keywordMode: "ALL",
   },

@@ -178,7 +178,7 @@ describe("calcFarmingDeduction — 영농상속공제 §18의3", () => {
     expect(r.detail.ineligibleReasons.some((s) => s.includes("§16②1호가"))).toBe(true);
   });
 
-  it("FD-14: 후계자 + hasDisqualifyingIncome=true (§16⑭ 후계자에도 적용)", () => {
+  it("FD-14: 후계자 + 일괄 칸 hasDisqualifyingIncome=true — 피상속인의 소득으로 읽어 배제", () => {
     const r = calcFarmingDeduction(
       1_000_000_000,
       personalOk({
@@ -759,7 +759,7 @@ describe("P-4: §16⑭2호 2026.2.27 시행일 게이팅", () => {
       "2025-06-01",
     );
     expect(r.detail.eligible).toBe(false);
-    expect(r.detail.ineligibleReasons.some((s) => s.includes("§16⑭1호"))).toBe(true);
+    expect(r.detail.ineligibleReasons.some((s) => s.includes("구 §16④ 단서"))).toBe(true);
   });
 
   it("P4-4: 자동도출 — 시행 전 상속은 2호 결격 heir도 자격자 포함", () => {

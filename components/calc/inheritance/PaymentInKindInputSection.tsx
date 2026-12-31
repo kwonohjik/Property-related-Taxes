@@ -73,21 +73,11 @@ function SecuritiesAcceptanceFields({ form, set }: { form: FormState; set: FormS
             />
           ) : (
             <p className="text-caption text-gray-600 dark:text-gray-400" data-testid="pik-sec-no-stock">
-              고를 수 있는 주식이 없습니다 — 상속재산에 비상장주식(소유 주식 수)이나 처분이 제한된 상장주식(주식 수)을 먼저 입력하세요.
+              고를 수 있는 주식이 없습니다 — 상속재산에 비상장주식(소유 주식 수)이나 처분이 제한된 상장주식(주식 수)을 먼저 입력하세요. 그 밖의 상장주식의 수납가액은 계산하지 않으니 이 계산을 끄세요.
             </p>
           )}
         </FieldCard>
         <PaymentInKindCapitalChangeFields form={form} set={set} />
-        <FieldCard
-          label="물납 신청일"
-          hint="하락 기준이 신청일로 갈립니다 — 2003. 1. 1.~2020. 2. 10. 신청분 100분의 50, 2020. 2. 11. 이후 신청분 100분의 30."
-        >
-          <DateInput
-            value={form.paymentInKindApplicationDate}
-            onChange={(v) => set({ paymentInKindApplicationDate: v })}
-            data-testid="pik-sec-application-date"
-          />
-        </FieldCard>
         <FieldCard
           label="물납허가통지서 발송일 전일 1주당 평가액"
           hint="발송일 전일 현재 상속세를 결정할 때와 같은 방법(시가 또는 보충적 평가)으로 평가한 1주당 가액(원)."
@@ -136,20 +126,41 @@ export function PaymentInKindInputSection({
       lawLinks="상증법"
       tone="sky"
       title="물납 신청 (상증법 §73)"
-      description="부동산·유가증권이 상속재산의 1/2 초과 + 납부세액 2천만원 초과 + 납부세액이 금융재산 초과 시 신청 가능. 결과 화면에 요건 충족·허용한도·충당순서가 표시됩니다."
+      description="부동산·유가증권이 상속재산의 1/2 초과 + 납부세액 2천만원 초과 + 납부세액이 금융재산 초과 시 신청 가능(2016. 1. 1. 전 신청분은 요건이 다릅니다). 결과 화면에 요건 충족·허용한도·충당순서가 표시됩니다."
       checked={form.paymentInKindEnabled}
       onCheckedChange={(v) => set({ paymentInKindEnabled: v })}
     >
       <div className="space-y-3 pt-1">
         <FieldCard
-          label="관리·처분 부적당 제외액"
-          hint="저당권 등 설정 부동산, 폐업·결손 법인 유가증권 등 물납이 제한되는 재산 가액(상증령 §71·§73③). 비워두면 0."
+          label="물납 신청일"
+          hint="요건·한도와 수납가액의 하락 기준을 신청일의 규정으로 정합니다. 비워두면 신고기한(기한 후 신고면 그 신고일)에 신청한 것으로 보고, 무신고면 현행 규정으로 계산합니다."
+        >
+          <DateInput
+            value={form.paymentInKindApplicationDate}
+            onChange={(v) => set({ paymentInKindApplicationDate: v })}
+            data-testid="pik-application-date"
+          />
+        </FieldCard>
+        <FieldCard
+          label="처음부터 부적당한 재산"
+          hint="상속개시 때부터 저당권 등이 설정되었거나 공유인 부동산, 폐업·결손 법인의 유가증권처럼 관리·처분이 부적당한 재산의 가액(상증령 §71). 절반 판정과 물납 한도에서 모두 뺍니다. 물납 재산에 들지 않는 비상장주식은 적지 않습니다."
         >
           <CurrencyInput
-            label="관리·처분 부적당 제외액"
+            label="처음부터 부적당한 재산"
             hideLabel
             value={form.paymentInKindIneligibleAmount}
             onChange={(v) => set({ paymentInKindIneligibleAmount: v })}
+          />
+        </FieldCard>
+        <FieldCard
+          label="상속 뒤에 부적당해진 재산"
+          hint="상속개시 뒤 물납 신청 전까지 정당한 사유 없이 팔거나 증여하는 등으로 부적당해진 재산의 가액(상증령 §73③). 물납 한도에서만 빼고 절반 판정에서는 빼지 않습니다. 비워두면 0."
+        >
+          <CurrencyInput
+            label="상속 뒤에 부적당해진 재산"
+            hideLabel
+            value={form.paymentInKindLaterIneligibleAmount}
+            onChange={(v) => set({ paymentInKindLaterIneligibleAmount: v })}
           />
         </FieldCard>
         <FieldCard

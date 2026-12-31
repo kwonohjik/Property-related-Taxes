@@ -1,0 +1,45 @@
+import { it } from "vitest";
+import fs from "node:fs";
+import ts from "typescript";
+const OUT = "<scratchpad>/x2s2/a_keys.obs.txt";
+const rd = (p: string) => ts.createSourceFile(p, fs.readFileSync(p, "utf8"), ts.ScriptTarget.Latest, true);
+/** 타입 별칭 안의 문자열 리터럴 유니온(Pick 키) 전수 — 구문만 본다(typecheck 아님) */
+function pickKeys(p: string, alias: string): string[] {
+  const out: string[] = [];
+  rd(p).forEachChild((n) => { if (ts.isTypeAliasDeclaration(n) && n.name.text === alias) { const v = (x: ts.Node): void => { if (ts.isLiteralTypeNode(x) && ts.isStringLiteral(x.literal)) out.push(x.literal.text); x.forEachChild(v); }; v(n.type); } });
+  return out;
+}
+/** 변수의 객체 리터럴 키 전수(스프레드 안 조건부 객체 포함) */
+function objKeys(p: string, name: string): string[] {
+  const out: string[] = [];
+  const walk = (n: ts.Node): void => {
+    if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.name.text === name && n.initializer) {
+      const top = (o: ts.Node): void => {
+        if (ts.isObjectLiteralExpression(o)) for (const m of o.properties) {
+          if ((ts.isPropertyAssignment(m) || ts.isShorthandPropertyAssignment(m)) && m.name) out.push(m.name.getText() + (ts.isPropertyAssignment(m) && m.initializer.getText() === "undefined" ? "(=undefined)" : ""));
+          else if (ts.isSpreadAssignment(m)) { const e = m.expression; if (ts.isIdentifier(e)) out.push(...objKeys(p, e.text)); else e.forEachChild(function f(x: ts.Node): void { if (ts.isObjectLiteralExpression(x)) top(x); else x.forEachChild(f); }); }
+        } else o.forEachChild(top);
+      };
+      top(n.initializer);
+    }
+    n.forEachChild(walk);
+  };
+  walk(rd(p));
+  return out;
+}
+it("키 대조", () => {
+  const H = "lib/tax-engine/transfer-tax-exemption-holding.ts", M = "lib/tax-engine/one-house/merge-deeming.ts", X = "lib/tax-engine/transfer-tax-mixed-use-exemption.ts";
+  const groups: [string, string[]][] = [
+    ["ResidenceReqInput", pickKeys(H, "ResidenceReqInput")],
+    ["ExemptionReqInput(추가)", pickKeys(H, "ExemptionReqInput")],
+    ["MergeDeemingReqInput", pickKeys(M, "MergeDeemingReqInput")],
+    ["DeemedOneHouseReqInput(추가)", pickKeys(M, "DeemedOneHouseReqInput")],
+  ];
+  const req = objKeys(X, "exemptionReqInput"), deemed = objKeys(X, "deemedInput");
+  const all = [...new Set(groups.flatMap((g) => g[1]))];
+  const L = [`타입 키 ${all.length} · exemptionReqInput ${req.length} · deemedInput ${new Set(deemed).size}`];
+  for (const [g, ks] of groups) L.push(`## ${g} (${ks.length})\n` + ks.map((k) => `  ${k}: exReq=${req.some((r) => r.startsWith(k)) ? "O" : "X"} deemed=${deemed.find((r) => r === k || r === k + "(=undefined)") ?? "X"}`).join("\n"));
+  L.push(`빠진 키(deemedInput) = ${all.filter((k) => !deemed.includes(k)).join(", ")}`);
+  L.push(`빠진 키(exemptionReqInput · ExemptionReqInput 범위) = ${[...new Set([...groups[0][1], ...groups[1][1]])].filter((k) => !req.includes(k)).join(", ")}`);
+  fs.writeFileSync(OUT, L.join("\n"));
+});

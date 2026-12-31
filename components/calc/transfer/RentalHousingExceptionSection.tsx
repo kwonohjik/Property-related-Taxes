@@ -36,6 +36,7 @@ import { cn } from "@/lib/utils";
 import { IntegerInput } from "@/components/calc/inputs/IntegerInput";
 import { isLifetimeLimitEra155_20, isPreLifetimeLimitRegime } from "@/lib/tax-engine/data/rental-155-20-era";
 import { rentalResidenceRequirementStatus } from "@/lib/calc/rental-residence-requirement-status";
+import { rentalEraAcquisitionDateOf } from "@/lib/calc/rental-residence-requirement-status";
 import type { RentalResidenceRequirementFacts } from "@/lib/calc/rental-residence-requirement-status";
 
 // ── 메인 섹션 ─────────────────────────────────────────────────────
@@ -140,6 +141,8 @@ export function RentalHousingExceptionSection({
   const showAllocationInputs = mode !== "facts";
   /** 판정 사실(토글·시나리오·① 임대주택 정보) — 계산기는 받지 않는다(P6-c-2). */
   const showJudgmentFacts = mode !== "calc";
+  /** 부칙 제7조①을 가르는 취득일 — 같은 세대 증여는 세대 보유 시작일(엔진·⑧과 같은 leaf). 이력 칸은 증여일 기준으로 계속 연다(확인 필요 고지가 그 답을 읽는다). */
+  const eraAcquisitionDate = useMemo(() => rentalEraAcquisitionDateOf({ ...asset, acquisitionDate }), [asset, acquisitionDate]);
   /** OH-40 구간(경과조치 선언 전 기준) — 양도일·취득일이 모두 있어야 판정한다(표시 전용 파생). */
   const lifetimeEraBase =
     !!acquisitionDate &&
@@ -156,7 +159,7 @@ export function RentalHousingExceptionSection({
     rh.rentalUnits.length === 0 &&
     !!acquisitionDate &&
     !Number.isNaN(new Date(acquisitionDate).getTime()) &&
-    !isPreLifetimeLimitRegime(new Date(acquisitionDate), false, "");
+    !isPreLifetimeLimitRegime(eraAcquisitionDate ?? new Date(acquisitionDate), false, "");
   function set<K extends keyof AssetForm["rentalHousingException"]>(
     key: K,
     val: AssetForm["rentalHousingException"][K],
@@ -303,6 +306,7 @@ export function RentalHousingExceptionSection({
           {lifetimeEraBase && !isStandalone154_10Path && (
             <RentalLifetimeLimitBlock
               rh={rh}
+              householdHeldBefore2019={!!eraAcquisitionDate && isPreLifetimeLimitRegime(eraAcquisitionDate, false, "")}
               assetId={asset.assetId}
               onChange={(patch) => onChange({ ...rh, ...patch })}
             />
@@ -650,6 +654,7 @@ export function RentalHousingExceptionSection({
                   {livePass ? "✓ 충족" : "✗ 미충족"} —{" "}
                   현재 {liveMonths}개월
                   {st.residenceAxis === "total" && st.priorMonths > 0 && ` (같은 세대 거주 통산 ${st.priorMonths}개월 포함)`}
+                  {st.residenceAxis === "total" && st.rebuildMonths > 0 && ` (헐린 주택 거주 ${st.rebuildMonths}개월 포함)`}
                 </span>
               </div>
               <div className="flex items-center justify-between gap-2">

@@ -22,7 +22,7 @@ import {
 
 export type { PrintChannel, GroupCheckState };
 
-/** 선택 가능 leaf 15종 (오타 방지·exact 매칭) — core-result(핵심 결과 카드) 제거 2026-06-13 */
+/** 선택 가능 leaf (오타 방지·exact 매칭) — core-result(핵심 결과 카드) 제거 2026-06-13 */
 export type PrintSectionId =
   | "tax-summary"
   | "exemption-detail"
@@ -36,8 +36,18 @@ export type PrintSectionId =
   | "corporate-exemption"
   | "debt-allocation"
   | "filing-form-9"
+  | "besshi-buppyo-1"
   | "besshi-buppyo-2"
   | "deduction-besshi"
+  | "besshi-6-casualty"
+  | "besshi-1-buppyo-1"
+  | "besshi-1-buppyo-2"
+  | "besshi-buppyo-3-2"
+  | "besshi-buppyo-4"
+  | "besshi-buppyo-5"
+  | "besshi-buppyo-8"
+  | "besshi-11-installment"
+  | "collateral-form"
   | "valuation-detail"
   | "building-std-report"
   | "unlisted-stock-besshi"
@@ -67,12 +77,22 @@ export const INHERITANCE_PRINT_SECTIONS: PrintSectionGroup[] = [
     children: [
       // PR-3a/3b: 별지 react-pdf를 ResultPdfDocument에 통합 완료 → pdf 승격
       { id: "filing-form-9", label: "별지 제9호서식 (앞쪽)", channel: SCREEN_PDF },
+      { id: "besshi-buppyo-1", label: "별지 제9호서식 부표1 (상속세과세가액)", channel: SCREEN_PDF },
       { id: "besshi-buppyo-2", label: "별지 제9호서식 부표2 (상속인별)", channel: SCREEN_PDF },
       {
         id: "deduction-besshi",
-        label: "부표3·별지5호·별지1호 (채무·공과·장례·영농·가업)",
+        label: "부표3·별지5호·별지1호·별지2호·별지6호의2 (채무·공과·장례·영농·가업·동거주택)",
         channel: SCREEN_PDF,
       },
+      { id: "besshi-6-casualty", label: "별지 제6호서식 (재해손실 공제신고서)", channel: SCREEN_PDF },
+      { id: "besshi-1-buppyo-1", label: "별지 제1호서식 부표1 (가업상속재산명세서)", channel: SCREEN_PDF },
+      { id: "besshi-1-buppyo-2", label: "별지 제1호서식 부표2 (가업용 자산 명세)", channel: SCREEN_PDF },
+      { id: "besshi-buppyo-3-2", label: "별지 제9호서식 부표3의2 (배우자 상속공제)", channel: SCREEN_PDF },
+      { id: "besshi-buppyo-4", label: "별지 제9호서식 부표4 (처분재산·채무 사용처 소명)", channel: SCREEN_PDF },
+      { id: "besshi-buppyo-5", label: "별지 제9호서식 부표5 (영리법인 면제·납부)", channel: SCREEN_PDF },
+      { id: "besshi-buppyo-8", label: "별지 제9호서식 부표8 (서화·골동품 등 상속재산)", channel: SCREEN_PDF },
+      { id: "besshi-11-installment", label: "별지 제11호서식 (연부연납 허가신청서)", channel: SCREEN_PDF },
+      { id: "collateral-form", label: "납세담보제공서 (국세징수법 별지 제20호서식)", channel: SCREEN_PDF },
     ],
   },
   {
@@ -134,7 +154,7 @@ export function flattenPrintSectionIds(
   return flattenGeneric(groups);
 }
 
-/** channel에 "pdf" 포함 leaf만 (별지 7종) */
+/** channel에 "pdf" 포함 leaf만 */
 export function pdfEligibleIds(
   groups: PrintSectionGroup[] = INHERITANCE_PRINT_SECTIONS
 ): PrintSectionId[] {

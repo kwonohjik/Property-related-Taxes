@@ -22,7 +22,11 @@ import { LegacyGenerationSkipCard } from "./LegacyGenerationSkipCard";
 import { CollapsibleHintCard } from "@/components/calc/shared/CollapsibleHintCard";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { deathDateBelowTaxFloor } from "@/lib/calc/inheritance-required-inputs";
-import { PRE_1997_INHERITANCE_TAX_MESSAGE } from "@/lib/calc/inheritance-required-inputs";
+import { PRE_2016_INHERITANCE_TAX_MESSAGE } from "@/lib/calc/inheritance-required-inputs";
+import { unrealDeathDateMessage } from "@/lib/calc/inheritance-required-inputs";
+import { foreignAddressHeirDescription } from "@/lib/calc/inheritance-gift-filing-deadline";
+import { asksAllHeirsAbroad } from "@/lib/calc/inheritance-gift-filing-deadline";
+import { inheritanceFilingAddressOf } from "@/lib/calc/inheritance-gift-filing-deadline";
 import { DebtAllocationInput } from "./DebtAllocationInput";
 import { CollateralDebtNoticeCard } from "./CollateralDebtNoticeCard";
 import {
@@ -34,7 +38,11 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { deriveCollateralDebts } from "@/lib/tax-engine/inheritance-collateral-debt";
+import { isFuneralBonganSeparateEra } from "@/lib/tax-engine/inheritance-gift-common";
 import type { DeductionSuggestion } from "@/lib/calc/inheritance-deduction-suggest";
+import { parseAmount } from "@/components/calc/inputs/CurrencyInput";
+import { isTypedNetFinancialOther } from "@/lib/calc/financial-deduction-form";
+import { aggregateDebtFinancialNotice } from "@/lib/tax-engine/deductions/financial-deduction-notices";
 import type { FormState, FormSet } from "./shared";
 
 /** Step4 추가공제 자동 도출값 — InheritanceTaxForm useMemo에서 계산해 prop 전달(3중 일치). */
@@ -44,6 +52,8 @@ export type Step4Autos = {
   cohabit: DeductionSuggestion & { securedDebt: number };
   farming: DeductionSuggestion;
   legatee: DeductionSuggestion;
+  /** §24 2호 — 상속포기로 다음 순위가 받은 재산 */
+  heirWaiver?: number;
 };
 
 // ============================================================
@@ -91,7 +101,6 @@ export function Step0({
             <label className="block text-sm font-medium">주민등록번호</label>
             <input
               type="text"
-              inputMode="numeric"
               value={form.decedentResidentNumber}
               onChange={(e) => set({ decedentResidentNumber: e.target.value })}
               placeholder="앞 6자리-뒤 7자리"
@@ -103,11 +112,11 @@ export function Step0({
               상속개시일 (사망일) <span className="text-destructive">*</span>
             </label>
             <DateInput value={form.deathDate} onChange={(v) => set({ deathDate: v })} />
-            {/* 세액 계산 하한 — ⑧(1단계·최종)·⑫와 같은 술어·문구 (IB-4) */}
-            {deathDateBelowTaxFloor(form.deathDate) && (
+            {/* 달력에 없는 날짜·세액 계산 하한 — ⑧(1단계·최종)·⑫와 같은 술어·문구 (IB-4) */}
+            {(unrealDeathDateMessage(form.deathDate) || deathDateBelowTaxFloor(form.deathDate)) && (
               <div data-testid="inheritance-death-date-floor-notice">
                 <ToneCard tone="rose">
-                  <p className="text-xs">{PRE_1997_INHERITANCE_TAX_MESSAGE}</p>
+                  <p className="text-xs">{unrealDeathDateMessage(form.deathDate) ?? PRE_2016_INHERITANCE_TAX_MESSAGE}</p>
                 </ToneCard>
               </div>
             )}
@@ -150,6 +159,17 @@ export function Step0({
       <ToneCard tone="violet" bodyClassName="space-y-3">
         {/* B-2 (2026-06-01): deathDate 전달 — legatee 미성년 자동 판정용 */}
         <HeirComposition heirs={form.heirs} onChange={setHeirs} deathDate={form.deathDate} />
+        {/* 신고기한 9개월(§67④) — 가산세·신고세액공제·재해손실공제·분납·연부연납 기한과 별지9호 ⑦이 함께 읽는다 */}
+        <ToggleCard
+          lawLinks="상증법"
+          tone="violet"
+          size="sm"
+          title={asksAllHeirsAbroad(form) ? "상속인 전원이 외국에 주소를 둠" : "외국에 주소를 둔 상속인이 있음"}
+          description={foreignAddressHeirDescription(form.deathDate, form.decedentType)}
+          checked={inheritanceFilingAddressOf(form).foreignAddressHeir === true}
+          onCheckedChange={(v) => set({ foreignAddressHeir: v ? (asksAllHeirsAbroad(form) ? "all" : "some") : "" })}
+          data-testid="foreign-address-heir-toggle"
+        />
         <CollapsibleHintCard tone="sky" summary="협의분할·법정상속분 배분 안내">
           <p className="text-sky-800 dark:text-sky-200 leading-relaxed">
             협의분할은 각 <strong>자산 카드</strong>에서 상속인별로 분배합니다. 분배를 입력하지 않은 자산은
@@ -179,7 +199,22 @@ export { Step1 } from "./Step1Estate";
 // Step 2 — 비과세·장례비·채무 (debtItems 협의분할 모드 추가)
 // ============================================================
 
-export function Step2({ form, set }: { form: FormState; set: FormSet }) {
+export function Step2({
+  form,
+  set,
+  netFinancialAuto = 0,
+}: {
+  form: FormState;
+  set: FormSet;
+  /** 순 금융재산 자동값 — 금융재산공제가 있을 때만 채무 안내를 보인다 */
+  netFinancialAuto?: number;
+}) {
+  const aggregateDebt = parseAmount(form.debts);
+  const showFinancialDebtNotice =
+    form.decedentType === "resident" &&
+    aggregateDebt > 0 &&
+    netFinancialAuto > 0 &&
+    !isTypedNetFinancialOther(form.netFinancialAssets, netFinancialAuto);
   // 방안 C 3-state: undefined(OFF) / [] (ON 빈) / [...] (ON 데이터)
   const isAllocationMode = form.debtItems !== undefined;
   const itemCount = form.debtItems?.length ?? 0;
@@ -187,9 +222,15 @@ export function Step2({ form, set }: { form: FormState; set: FormSet }) {
 
   // 재산평가에서 파생된 담보채무 목록 (B5 §3-2, U-2) — derive only, store 쓰기 금지
   const derivedCollateralDebts = useMemo(
-    () => deriveCollateralDebts(form.estateItems),
-    [form.estateItems],
+    () =>
+      deriveCollateralDebts(form.estateItems, {
+        decedentType: form.decedentType,
+        deathDate: form.deathDate || undefined,
+      }),
+    [form.estateItems, form.decedentType, form.deathDate],
   );
+
+  const nonResident = form.decedentType === "non_resident";
 
   const enterAllocationMode = () => {
     set({
@@ -228,6 +269,7 @@ export function Step2({ form, set }: { form: FormState; set: FormSet }) {
         value={form.exemptionItems}
         onChange={(items) => set({ exemptionItems: items })}
         heirs={form.heirs}
+        opening={{ deathDate: form.deathDate || undefined, ...inheritanceFilingAddressOf(form) }}
       />
 
       {/* 협의분할 모드 토글 (amber tone) */}
@@ -235,7 +277,11 @@ export function Step2({ form, set }: { form: FormState; set: FormSet }) {
         lawLinks="상증법"
         tone="amber"
         title="채무·공과·장례비 협의분할 입력"
-        description="ON: 항목별 채권자명·상속인별 변제 분담 입력 / OFF: 합계 단일 금액 입력"
+        description={
+          nonResident
+            ? "비거주자는 켜서 항목으로 입력해야 공과금·국내사업장 장부채무를 뺍니다"
+            : "ON: 항목별 채권자명·상속인별 변제 분담 입력 / OFF: 합계 단일 금액 입력"
+        }
         checked={isAllocationMode}
         onCheckedChange={handleToggle}
       />
@@ -246,7 +292,30 @@ export function Step2({ form, set }: { form: FormState; set: FormSet }) {
           heirs={form.heirs}
           derivedCollateralDebts={derivedCollateralDebts}
           onChange={(items) => set({ debtItems: items })}
+          deathDate={form.deathDate || undefined}
+          nonResident={nonResident}
         />
+      ) : nonResident ? (
+        // 비거주자 — 합계 금액은 §14② 각 호로 나눌 수 없어 빼지 않는다. 합계 칸 대신 항목 입력을 안내한다(N-21·N-22)
+        <div className="space-y-3">
+          <CollateralDebtNoticeCard debts={derivedCollateralDebts} heirs={form.heirs} />
+          <div data-testid="nonresident-debt-guide">
+            <ToneCard tone="amber">
+              <div className="space-y-1 text-xs text-amber-800 dark:text-amber-200">
+                <p>
+                  비거주자는 해당 상속재산에 관한 공과금, 그 재산을 담보로 한 채무, 국내사업장 장부의 사업상 공과금·채무만
+                  뺍니다(상증법 §14②). 위 「채무·공과·장례비 협의분할 입력」을 켜 항목으로 입력하세요. 담보채무는 자산 카드에서
+                  켭니다. 장례비는 빼지 않습니다.
+                </p>
+                {aggregateDebt > 0 && (
+                  <p className="font-semibold">
+                    앞서 입력한 공과금 + 채무 합계 {aggregateDebt.toLocaleString("ko-KR")}원은 빼지 않습니다.
+                  </p>
+                )}
+              </div>
+            </ToneCard>
+          </div>
+        </div>
       ) : (
         <>
           {/* 장례비 — 식대 + 봉안·자연장지를 하나의 범주 카드로 묶어 합산 공제임을 명확히 */}
@@ -256,7 +325,9 @@ export function Step2({ form, set }: { form: FormState; set: FormSet }) {
                 장례비 (§14①2호)
               </h3>
               <span className="text-caption text-violet-700 dark:text-violet-400">
-                — 아래 두 항목을 합산해 공제합니다 (각 한도 별도)
+                {isFuneralBonganSeparateEra(form.deathDate)
+                  ? "— 아래 두 항목을 합산해 공제합니다 (각 한도 별도)"
+                  : "— 2001.12.31. 이전 상속개시분은 두 금액을 합해 500만~1,000만원입니다 (구 상증령 §9②)"}
               </span>
             </div>
             {/* 상증령 §9②1호: 일반 장례비(봉안 제외) — clamp [500만, 1천만] */}
@@ -271,7 +342,11 @@ export function Step2({ form, set }: { form: FormState; set: FormSet }) {
               label="② 봉안시설·자연장지 비용"
               value={form.funeralBonganExpense}
               onChange={(v) => set({ funeralBonganExpense: v })}
-              hint="한도: 500만원 초과분은 공제 불가. 이용하지 않으면 빈칸 (상증령 §9②2호)"
+              hint={
+                isFuneralBonganSeparateEra(form.deathDate)
+                  ? "한도: 500만원 초과분은 공제 불가. 이용하지 않으면 빈칸 (상증령 §9②2호)"
+                  : "일반 장례비와 합쳐 1,000만원까지입니다. 따로 더해지지 않습니다. 이용하지 않으면 빈칸"
+              }
             />
           </div>
           <div className="border-t border-gray-200 dark:border-gray-700 pt-4 space-y-3">
@@ -283,6 +358,13 @@ export function Step2({ form, set }: { form: FormState; set: FormSet }) {
               onChange={(v) => set({ debts: v })}
               hint="상속개시일 현재 피상속인이 부담해야 할 채무 총액"
             />
+            {showFinancialDebtNotice && (
+              <div data-testid="aggregate-debt-financial-notice">
+                <ToneCard tone="amber">
+                  <p className="text-xs text-amber-800 dark:text-amber-200">{aggregateDebtFinancialNotice(aggregateDebt)}</p>
+                </ToneCard>
+              </div>
+            )}
           </div>
         </>
       )}
@@ -335,6 +417,7 @@ export function Step3({ form, set }: { form: FormState; set: FormSet }) {
       onChange={(gifts) => set({ priorGifts: gifts })}
       mode="inheritance"
       heirs={form.heirs}
+      nonResidentDecedent={form.decedentType === "non_resident"}
       // PR 1 (2026-05-22): 상속세 모드 모달 활성화
       currentDeathDate={form.deathDate}
       // 영리법인 Heir 1건 이상 시 1-클릭 영리법인 import 자동 활성화

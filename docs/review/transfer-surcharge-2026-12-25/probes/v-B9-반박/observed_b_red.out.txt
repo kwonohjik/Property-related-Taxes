@@ -1,0 +1,157 @@
+[single] iss=[] mode=mixed-use tax=26735000 total=29408500 addon=undefined rate=undefined ltdH=17514285 | n=2 type=none app=false susp=false xr=low_price_two_house
+[+land] iss=[] mode=bundled calc=41922776 total=46115053 method=groups
+   mu-house-land#primary rg=multi_house_surcharge gain=74965987 ltd=0 inc=74965987 rate=0.44 add=0.2 st=undefined red=0
+   mu-house-bld#primary rg=multi_house_surcharge gain=22335601 ltd=0 inc=22335601 rate=0.35 add=0.2 st=undefined red=0
+   mu-comm-land#primary rg=progressive gain=37482993 ltd=6746938 inc=30736055 rate=0.15 add=undefined st=undefined red=0
+   mu-comm-bld#primary rg=progressive gain=15215419 ltd=2738775 inc=12476644 rate=0.06 add=undefined st=undefined red=0
+   asset-1798168140254-2 rg=progressive gain=0 ltd=0 inc=0 rate=0.06 add=undefined st=undefined red=0
+  deepWarn(기준시가|소형|1억|미입력)=["양도 주택의 양도 당시 기준시가가 입력되지 않아 1억원 이하 중과배제(소득세법 시행령 §167의10①9호) 해당 여부를 판정하지 못했습니다"]
+  dataKeys=mode,apportionment,aggregated,lawRevisionLevel aggKeys=properties,totalTransferGain,totalLongTermHoldingDeduction,totalIncomeBeforeOffset,totalLoss,lossOffsetTable,unusedLoss,totalIncomeAfterOffset,basicDeduction,taxBase,groupTaxes,calculatedTaxByGroups,calculatedTaxByGeneral,comparedTaxApplied,clause8TaxBase,clause8Tax,clause1BucketTaxBase,clause1BucketTax,calculatedTax,reductionAmount,reductionBreakdown,determinedTax,priorPaidTax,priorPaidLocalTax,settlementAdditionalPayable,settlementRefund,settlementLocalPayable,settlementLocalRefund,settlementTotalDue,penaltyTax,buildingPenaltyTax,localIncomeTax,ruralSurtax,totalTax,steps,warnings,lawChangeNotices,surchargeReliefReference
+[share 1/2+1/2] iss=[] mode=bundled calc=41922777 total=46115054 method=groups
+   mu-house-land#primary rg=multi_house_surcharge gain=37482993 ltd=0 inc=37482993 rate=0.35 add=0.2 st=undefined red=0
+   mu-house-bld#primary rg=multi_house_surcharge gain=11167801 ltd=0 inc=11167801 rate=0.26 add=0.2 st=undefined red=0
+   mu-comm-land#primary rg=progressive gain=18741497 ltd=3373469 inc=15368028 rate=0.15 add=undefined st=undefined red=0
+   mu-comm-bld#primary rg=progressive gain=7607709 ltd=1369387 inc=6238322 rate=0.06 add=undefined st=undefined red=0
+   mu-house-land#asset-b rg=multi_house_surcharge gain=37482993 ltd=0 inc=37482993 rate=0.35 add=0.2 st=undefined red=0
+   mu-house-bld#asset-b rg=multi_house_surcharge gain=11167801 ltd=0 inc=11167801 rate=0.26 add=0.2 st=undefined red=0
+   mu-comm-land#asset-b rg=progressive gain=18741497 ltd=3373469 inc=15368028 rate=0.15 add=undefined st=undefined red=0
+   mu-comm-bld#asset-b rg=progressive gain=7607709 ltd=1369387 inc=6238322 rate=0.06 add=undefined st=undefined red=0
+  deepWarn=["양도 주택의 양도 당시 기준시가가 입력되지 않아 1억원 이하 중과배제(소득세법 시행령 §167의10①9호) 해당 여부를 판정하지 못했습니다"]
+[1ho whole 2.8eok single] iss=[] mode=mixed-use tax=379350001 total=417285001 addon=undefined rate=undefined ltdH=79235879 | n=1 type=none app=false susp=false xr= W=[]
+[1ho whole 2.8eok +land] iss=[] mode=bundled calc=540125746 total=594138320 method=groups
+   mu-house-land#primary rg=multi_house_surcharge gain=386877076 ltd=0 inc=386877076 rate=0.6 add=0.2 st=undefined red=0
+   mu-house-bld#primary rg=multi_house_surcharge gain=405481728 ltd=0 inc=405481728 rate=0.6 add=0.2 st=undefined red=0
+   mu-comm-land#primary rg=progressive gain=193438539 ltd=19343853 inc=174094686 rate=0.38 add=undefined st=undefined red=0
+   mu-comm-bld#primary rg=progressive gain=114202657 ltd=11420265 inc=102782392 rate=0.35 add=undefined st=undefined red=0
+   asset-1798168140382-2 rg=progressive gain=0 ltd=0 inc=0 rate=0.06 add=undefined st=undefined red=0
+  deepWarn=["양도 주택의 양도 당시 기준시가가 입력되지 않아 지방 저가주택(양도 당시 기준시가 3억원 이하 — 소득세법 시행령 §167의3①1호) 해당 여부를 판정하지 못했습니다 — 주택 수에 넣고 중과를 판정했습니다","양도 주택의 양도 당시 기준시가가 입력되지 않아 1억원 이하 중과배제(소득세법 시행령 §167의10①9호) 해당 여부를 판정하지 못했습니다"]
+[1ho whole 3.3eok single] iss=[] mode=mixed-use tax=558177694 total=613995463 addon=0.2 rate=undefined ltdH=0 | n=2 type=multi_house_2 app=true susp=false xr= W=[]
+[1ho whole 3.3eok +land] iss=[] mode=bundled calc=558177694 total=613995463 method=groups
+   mu-house-land#primary rg=multi_house_surcharge gain=305708245 ltd=0 inc=305708245 rate=0.6 add=0.2 st=undefined red=0
+   mu-house-bld#primary rg=multi_house_surcharge gain=551585624 ltd=0 inc=551585624 rate=0.62 add=0.2 st=undefined red=0
+   mu-comm-land#primary rg=progressive gain=152854123 ltd=15285412 inc=137568711 rate=0.35 add=undefined st=undefined red=0
+   mu-comm-bld#primary rg=progressive gain=89852008 ltd=8985200 inc=80866808 rate=0.24 add=undefined st=undefined red=0
+   asset-1798168140408-2 rg=progressive gain=0 ltd=0 inc=0 rate=0.06 add=undefined st=undefined red=0
+  deepWarn=["양도 주택의 양도 당시 기준시가가 입력되지 않아 지방 저가주택(양도 당시 기준시가 3억원 이하 — 소득세법 시행령 §167의3①1호) 해당 여부를 판정하지 못했습니다 — 주택 수에 넣고 중과를 판정했습니다","양도 주택의 양도 당시 기준시가가 입력되지 않아 1억원 이하 중과배제(소득세법 시행령 §167의10①9호) 해당 여부를 판정하지 못했습니다"]
+[house>shop 1150000000 red=true single] iss=[] mode=mixed-use tax=134461514 total=157717362 addon=undefined rate=undefined ltdH=165676659 | n=2 type=none app=false susp=false xr=tax_special_exemption housingT=831325301 W=["다주택 중과 배제를 반영했습니다 — 조특법 §99의3 감면주택 양도 — 중과세율 적용 제외(소득세법 시행령 §167의3①5호·§167의10①2호)."]
+[house>shop 1150000000 red=true +land] iss=[] mode=bundled calc=134461514 total=157717362 method=none
+   mu-house-land#primary rg=progressive gain=266825441 ltd=80047632 inc=186777809 rate=0.35 add=undefined st=undefined red=0
+   mu-house-bld#primary rg=progressive gain=285430093 ltd=85629027 inc=199801066 rate=0.35 add=undefined st=undefined red=0
+   mu-comm-land#primary rg=progressive gain=133412721 ltd=40023816 inc=93388905 rate=0.35 add=undefined st=undefined red=0
+   mu-comm-bld#primary rg=progressive gain=64331745 ltd=19299523 inc=45032222 rate=0.15 add=undefined st=undefined red=0
+   asset-1798168140439-2 rg=progressive gain=0 ltd=0 inc=0 rate=0.06 add=undefined st=undefined red=0
+  deepWarn=[]
+[house>shop 1150000000 red=false single] iss=[] mode=mixed-use tax=337915824 total=371707406 addon=0.2 rate=undefined ltdH=0 | n=2 type=multi_house_2 app=true susp=false xr= housingT=831325301 W=[]
+[house>shop 1150000000 red=false +land] iss=[] mode=bundled calc=337915824 total=371707406 method=groups
+   mu-house-land#primary rg=multi_house_surcharge gain=266825441 ltd=0 inc=266825441 rate=0.58 add=0.2 st=undefined red=0
+   mu-house-bld#primary rg=multi_house_surcharge gain=285430093 ltd=0 inc=285430093 rate=0.58 add=0.2 st=undefined red=0
+   mu-comm-land#primary rg=progressive gain=133412721 ltd=40023816 inc=93388905 rate=0.35 add=undefined st=undefined red=0
+   mu-comm-bld#primary rg=progressive gain=64331745 ltd=19299523 inc=45032222 rate=0.15 add=undefined st=undefined red=0
+   asset-1798168140473-2 rg=progressive gain=0 ltd=0 inc=0 rate=0.06 add=undefined st=undefined red=0
+  deepWarn=[]
+[house>shop 1400000000 red=true single] iss=[] mode=mixed-use tax=468044362 total=514848798 addon=0.2 rate=undefined ltdH=0 | n=2 type=multi_house_2 app=true susp=false xr= housingT=1012048192 W=[]
+[house>shop 1400000000 red=true +land] iss=[] mode=bundled calc=189282794 total=221756514 method=none
+   mu-house-land#primary rg=progressive gain=357186887 ltd=107156066 inc=250030821 rate=0.38 add=undefined st=undefined red=0
+   mu-house-bld#primary rg=progressive gain=375791538 ltd=112737461 inc=263054077 rate=0.38 add=undefined st=undefined red=0
+   mu-comm-land#primary rg=progressive gain=178593444 ltd=53578033 inc=125015411 rate=0.35 add=undefined st=undefined red=0
+   mu-comm-bld#primary rg=progressive gain=88428131 ltd=26528439 inc=61899692 rate=0.24 add=undefined st=undefined red=0
+   asset-1798168140513-2 rg=progressive gain=0 ltd=0 inc=0 rate=0.06 add=undefined st=undefined red=0
+  deepWarn=[]
+[house>shop 1400000000 share 3/4+1/4] iss=[] mode=bundled calc=189282796 total=221756516 method=none
+   mu-house-land#primary rg=progressive gain=267890166 ltd=80367049 inc=187523117 rate=0.35 add=undefined st=undefined red=0
+   mu-house-bld#primary rg=progressive gain=281843653 ltd=84553095 inc=197290558 rate=0.35 add=undefined st=undefined red=0
+   mu-comm-land#primary rg=progressive gain=133945083 ltd=40183524 inc=93761559 rate=0.35 add=undefined st=undefined red=0
+   mu-comm-bld#primary rg=progressive gain=66321098 ltd=19896329 inc=46424769 rate=0.15 add=undefined st=undefined red=0
+   mu-house-land#asset-b rg=progressive gain=89296723 ltd=26789016 inc=62507707 rate=0.15 add=undefined st=undefined red=0
+   mu-house-bld#asset-b rg=progressive gain=93947884 ltd=28184365 inc=65763519 rate=0.15 add=undefined st=undefined red=0
+   mu-comm-land#asset-b rg=progressive gain=44648361 ltd=13394508 inc=31253853 rate=0.15 add=undefined st=undefined red=0
+   mu-comm-bld#asset-b rg=progressive gain=22107032 ltd=6632109 inc=15474923 rate=0.15 add=undefined st=undefined red=0
+[house>shop 1400000000 red=false single] iss=[] mode=mixed-use tax=468044362 total=514848798 addon=0.2 rate=undefined ltdH=0 | n=2 type=multi_house_2 app=true susp=false xr= housingT=1012048192 W=[]
+[house>shop 1400000000 red=false +land] iss=[] mode=bundled calc=468044362 total=514848798 method=groups
+   mu-house-land#primary rg=multi_house_surcharge gain=357186887 ltd=0 inc=357186887 rate=0.6 add=0.2 st=undefined red=0
+   mu-house-bld#primary rg=multi_house_surcharge gain=375791538 ltd=0 inc=375791538 rate=0.6 add=0.2 st=undefined red=0
+   mu-comm-land#primary rg=progressive gain=178593444 ltd=53578033 inc=125015411 rate=0.35 add=undefined st=undefined red=0
+   mu-comm-bld#primary rg=progressive gain=88428131 ltd=26528439 inc=61899692 rate=0.24 add=undefined st=undefined red=0
+   asset-1798168140562-2 rg=progressive gain=0 ltd=0 inc=0 rate=0.06 add=undefined st=undefined red=0
+  deepWarn=[]
+[house>shop 2200000000 red=true single] iss=[] mode=mixed-use tax=895672920 total=985240212 addon=0.2 rate=undefined ltdH=0 | n=2 type=multi_house_2 app=true susp=false xr= housingT=1590361445 W=[]
+[house>shop 2200000000 red=true +land] iss=[] mode=bundled calc=895672920 total=985240212 method=groups
+   mu-house-land#primary rg=multi_house_surcharge gain=646343513 ltd=0 inc=646343513 rate=0.62 add=0.2 st=undefined red=0
+   mu-house-bld#primary rg=multi_house_surcharge gain=664948165 ltd=0 inc=664948165 rate=0.62 add=0.2 st=undefined red=0
+   mu-comm-land#primary rg=progressive gain=323171757 ltd=96951527 inc=226220230 rate=0.38 add=undefined st=undefined red=0
+   mu-comm-bld#primary rg=progressive gain=165536565 ltd=49660969 inc=115875596 rate=0.35 add=undefined st=undefined red=0
+   asset-1798168140600-2 rg=progressive gain=0 ltd=0 inc=0 rate=0.06 add=undefined st=undefined red=0
+  deepWarn=[]
+[house>shop 2200000000 red=false single] iss=[] mode=mixed-use tax=895672920 total=985240212 addon=0.2 rate=undefined ltdH=0 | n=2 type=multi_house_2 app=true susp=false xr= housingT=1590361445 W=[]
+[house>shop 2200000000 red=false +land] iss=[] mode=bundled calc=895672920 total=985240212 method=groups
+   mu-house-land#primary rg=multi_house_surcharge gain=646343513 ltd=0 inc=646343513 rate=0.62 add=0.2 st=undefined red=0
+   mu-house-bld#primary rg=multi_house_surcharge gain=664948165 ltd=0 inc=664948165 rate=0.62 add=0.2 st=undefined red=0
+   mu-comm-land#primary rg=progressive gain=323171757 ltd=96951527 inc=226220230 rate=0.38 add=undefined st=undefined red=0
+   mu-comm-bld#primary rg=progressive gain=165536565 ltd=49660969 inc=115875596 rate=0.35 add=undefined st=undefined red=0
+   asset-1798168140641-2 rg=progressive gain=0 ltd=0 inc=0 rate=0.06 add=undefined st=undefined red=0
+  deepWarn=[]
+[house<=shop 1150000000 red=true single] iss=[] mode=mixed-use tax=143853769 total=166170391 addon=undefined rate=undefined ltdH=133657606 | n=2 type=none app=false susp=false xr=tax_special_exemption housingT=831325301 W=["다주택 중과 배제를 반영했습니다 — 조특법 §99의3 감면주택 양도 — 중과세율 적용 제외(소득세법 시행령 §167의3①5호·§167의10①2호)."]
+[house<=shop 1150000000 red=true +land] iss=[] mode=bundled calc=143853770 total=166170393 method=general
+   mu-house-land#primary rg=progressive gain=160095265 ltd=48028579 inc=112066686 rate=0.24 add=undefined st=undefined red=0
+   mu-house-bld#primary rg=progressive gain=285430093 ltd=85629027 inc=199801066 rate=0.35 add=undefined st=undefined red=0
+   mu-comm-land#primary rg=progressive gain=133412721 ltd=40023816 inc=93388905 rate=0.35 add=undefined st=undefined red=0
+   mu-comm-bld#primary rg=progressive gain=64331745 ltd=19299523 inc=45032222 rate=0.15 add=undefined st=undefined red=0
+   mu-nbl#primary rg=non_business_land gain=106730176 ltd=32019052 inc=74711124 rate=0.34 add=0.1 st=undefined red=0
+   asset-1798168140678-2 rg=progressive gain=0 ltd=0 inc=0 rate=0.06 add=undefined st=undefined red=0
+  deepWarn=[]
+[house<=shop 1150000000 red=false single] iss=[] mode=mixed-use tax=292524389 total=321776827 addon=0.2 rate=undefined ltdH=0 | n=2 type=multi_house_2 app=true susp=false xr= housingT=831325301 W=[]
+[house<=shop 1150000000 red=false +land] iss=[] mode=bundled calc=292524389 total=321776827 method=groups
+   mu-house-land#primary rg=multi_house_surcharge gain=160095265 ltd=0 inc=160095265 rate=0.58 add=0.2 st=undefined red=0
+   mu-house-bld#primary rg=multi_house_surcharge gain=285430093 ltd=0 inc=285430093 rate=0.58 add=0.2 st=undefined red=0
+   mu-comm-land#primary rg=progressive gain=133412721 ltd=40023816 inc=93388905 rate=0.35 add=undefined st=undefined red=0
+   mu-comm-bld#primary rg=progressive gain=64331745 ltd=19299523 inc=45032222 rate=0.15 add=undefined st=undefined red=0
+   mu-nbl#primary rg=non_business_land gain=106730176 ltd=32019052 inc=74711124 rate=0.34 add=0.1 st=undefined red=0
+   asset-1798168140694-2 rg=progressive gain=0 ltd=0 inc=0 rate=0.06 add=undefined st=undefined red=0
+  deepWarn=[]
+[house<=shop 1400000000 red=true single] iss=[] mode=mixed-use tax=202484421 total=233637978 addon=undefined rate=undefined ltdH=177031100 | n=2 type=none app=false susp=false xr=tax_special_exemption housingT=1012048192 W=["다주택 중과 배제를 반영했습니다 — 조특법 §99의3 감면주택 양도 — 중과세율 적용 제외(소득세법 시행령 §167의3①5호·§167의10①2호)."]
+[house<=shop 1400000000 red=true +land] iss=[] mode=bundled calc=202484421 total=233637978 method=general
+   mu-house-land#primary rg=progressive gain=214312133 ltd=64293639 inc=150018494 rate=0.35 add=undefined st=undefined red=0
+   mu-house-bld#primary rg=progressive gain=375791538 ltd=112737461 inc=263054077 rate=0.38 add=undefined st=undefined red=0
+   mu-comm-land#primary rg=progressive gain=178593444 ltd=53578033 inc=125015411 rate=0.35 add=undefined st=undefined red=0
+   mu-comm-bld#primary rg=progressive gain=88428131 ltd=26528439 inc=61899692 rate=0.24 add=undefined st=undefined red=0
+   mu-nbl#primary rg=non_business_land gain=142874754 ltd=42862426 inc=100012328 rate=0.45 add=0.1 st=undefined red=0
+   asset-1798168140715-2 rg=progressive gain=0 ltd=0 inc=0 rate=0.06 add=undefined st=undefined red=0
+  deepWarn=[]
+[house<=shop 1400000000 share 3/4+1/4] iss=[] mode=bundled calc=202484423 total=233637980 method=general
+   mu-house-land#primary rg=progressive gain=160734100 ltd=48220230 inc=112513870 rate=0.24 add=undefined st=undefined red=0
+   mu-house-bld#primary rg=progressive gain=281843653 ltd=84553095 inc=197290558 rate=0.35 add=undefined st=undefined red=0
+   mu-comm-land#primary rg=progressive gain=133945083 ltd=40183524 inc=93761559 rate=0.35 add=undefined st=undefined red=0
+   mu-comm-bld#primary rg=progressive gain=66321098 ltd=19896329 inc=46424769 rate=0.15 add=undefined st=undefined red=0
+   mu-nbl#primary rg=non_business_land gain=107156066 ltd=32146819 inc=75009247 rate=0.34 add=0.1 st=undefined red=0
+   mu-house-land#asset-b rg=progressive gain=53578034 ltd=16073410 inc=37504624 rate=0.15 add=undefined st=undefined red=0
+   mu-house-bld#asset-b rg=progressive gain=93947884 ltd=28184365 inc=65763519 rate=0.15 add=undefined st=undefined red=0
+   mu-comm-land#asset-b rg=progressive gain=44648361 ltd=13394508 inc=31253853 rate=0.15 add=undefined st=undefined red=0
+   mu-comm-bld#asset-b rg=progressive gain=22107032 ltd=6632109 inc=15474923 rate=0.15 add=undefined st=undefined red=0
+   mu-nbl#asset-b rg=non_business_land gain=35718689 ltd=10715606 inc=25003083 rate=0.25 add=0.1 st=undefined red=0
+[house<=shop 1400000000 red=false single] iss=[] mode=mixed-use tax=409027560 total=449930316 addon=0.2 rate=undefined ltdH=0 | n=2 type=multi_house_2 app=true susp=false xr= housingT=1012048192 W=[]
+[house<=shop 1400000000 red=false +land] iss=[] mode=bundled calc=409027560 total=449930316 method=groups
+   mu-house-land#primary rg=multi_house_surcharge gain=214312133 ltd=0 inc=214312133 rate=0.58 add=0.2 st=undefined red=0
+   mu-house-bld#primary rg=multi_house_surcharge gain=375791538 ltd=0 inc=375791538 rate=0.6 add=0.2 st=undefined red=0
+   mu-comm-land#primary rg=progressive gain=178593444 ltd=53578033 inc=125015411 rate=0.35 add=undefined st=undefined red=0
+   mu-comm-bld#primary rg=progressive gain=88428131 ltd=26528439 inc=61899692 rate=0.24 add=undefined st=undefined red=0
+   mu-nbl#primary rg=non_business_land gain=142874754 ltd=42862426 inc=100012328 rate=0.45 add=0.1 st=undefined red=0
+   asset-1798168140755-2 rg=progressive gain=0 ltd=0 inc=0 rate=0.06 add=undefined st=undefined red=0
+  deepWarn=[]
+[house<=shop 2200000000 red=true single] iss=[] mode=mixed-use tax=794552173 total=874007390 addon=0.2 rate=undefined ltdH=0 | n=2 type=multi_house_2 app=true susp=false xr= housingT=1590361445 W=[]
+[house<=shop 2200000000 red=true +land] iss=[] mode=bundled calc=794552173 total=874007390 method=groups
+   mu-house-land#primary rg=multi_house_surcharge gain=387806108 ltd=0 inc=387806108 rate=0.6 add=0.2 st=undefined red=0
+   mu-house-bld#primary rg=multi_house_surcharge gain=664948165 ltd=0 inc=664948165 rate=0.62 add=0.2 st=undefined red=0
+   mu-comm-land#primary rg=progressive gain=323171757 ltd=96951527 inc=226220230 rate=0.38 add=undefined st=undefined red=0
+   mu-comm-bld#primary rg=progressive gain=165536565 ltd=49660969 inc=115875596 rate=0.35 add=undefined st=undefined red=0
+   mu-nbl#primary rg=non_business_land gain=258537405 ltd=77561221 inc=180976184 rate=0.48 add=0.1 st=undefined red=0
+   asset-1798168140777-2 rg=progressive gain=0 ltd=0 inc=0 rate=0.06 add=undefined st=undefined red=0
+  deepWarn=[]
+[house<=shop 2200000000 red=false single] iss=[] mode=mixed-use tax=794552173 total=874007390 addon=0.2 rate=undefined ltdH=0 | n=2 type=multi_house_2 app=true susp=false xr= housingT=1590361445 W=[]
+[house<=shop 2200000000 red=false +land] iss=[] mode=bundled calc=794552173 total=874007390 method=groups
+   mu-house-land#primary rg=multi_house_surcharge gain=387806108 ltd=0 inc=387806108 rate=0.6 add=0.2 st=undefined red=0
+   mu-house-bld#primary rg=multi_house_surcharge gain=664948165 ltd=0 inc=664948165 rate=0.62 add=0.2 st=undefined red=0
+   mu-comm-land#primary rg=progressive gain=323171757 ltd=96951527 inc=226220230 rate=0.38 add=undefined st=undefined red=0
+   mu-comm-bld#primary rg=progressive gain=165536565 ltd=49660969 inc=115875596 rate=0.35 add=undefined st=undefined red=0
+   mu-nbl#primary rg=non_business_land gain=258537405 ltd=77561221 inc=180976184 rate=0.48 add=0.1 st=undefined red=0
+   asset-1798168140799-2 rg=progressive gain=0 ltd=0 inc=0 rate=0.06 add=undefined st=undefined red=0
+  deepWarn=[]

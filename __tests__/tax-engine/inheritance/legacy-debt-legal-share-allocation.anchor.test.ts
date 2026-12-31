@@ -54,7 +54,8 @@ function mk(
     debts: opt.debtItems ? 0 : debts,
     ...(opt.debtItems ? { debtItems: opt.debtItems } : {}),
     preGiftsWithin10Years: gifts, heirs,
-    deductionInput: { heirs, deathDate, ...(opt.legatee ? { legateeAmountNonHeir: opt.legatee } : {}) },
+    // 배우자공제 = 한도액으로 고정(30억 = 상한) — 이 시료가 검증하는 것은 배우자 실제 상속액 기본값이 아니다
+    deductionInput: { heirs, spouseActualAmount: 3_000_000_000, deathDate, ...(opt.legatee ? { legateeAmountNonHeir: opt.legatee } : {}) },
     creditInput: { priorGifts: gifts, isFiledOnTime: true },
   } as InheritanceTaxInput;
 }
@@ -184,6 +185,10 @@ describe("B 채무 2억 · 자산 20억 협의분할 안 함 · 배우자 + 자�
     expect(buildBuppyo2Data(split, heirs, splitItems, []).every((d) => !d.usedLegalShareFallback)).toBe(true);
     const unsplitItems = [unsplit("e", 2_000_000_000)];
     expect(buildBuppyo2Data(legacy, heirs, unsplitItems, []).every((d) => d.usedLegalShareFallback)).toBe(true);
+    // 화면·PDF 공용 「신고서 항목 주석」에 싣는다
+    const hasNote = (d: { notes: string[] }) => d.notes.some((n) => n.includes("명세(나)에서 생략"));
+    expect(buildBuppyo2Data(legacy, heirs, unsplitItems, []).every(hasNote)).toBe(true);
+    expect(buildBuppyo2Data(split, heirs, splitItems, []).some(hasNote)).toBe(false);
   });
 });
 
@@ -239,9 +244,9 @@ describe("비거주자 합산 채무 — §14② 배제라 배부 대상 아님"
 });
 
 describe("C2 순재산 음수 — 장남 단독 상속인(1억 협의분할) + 영리법인 유증 9억 + 합산 채무 3억", () => {
-  // 채무 3억이 법정상속분(장남 단독 100%)으로 귀속(97다8809)되어 장남 ④가 음수 → 0 하한, 넘는 몫은
-  //   영리법인 유증 몫 깎기(비율 상한 100%) 규칙으로 처리된다. 순재산이 음수인 경우를 직접 다룬 해석례는 없어
-  //   엔진이 「확인 필요」 경고를 낸다(inheritance-corporate-exemption-step.ts corporateBequestOverflowCapped).
+  // 채무 3억이 법정상속분(장남 단독 100%)으로 귀속(97다8809)되어 장남 다목이 음수 → 0으로 보고, 넘는 금액은 나머지 사람
+  //   (여기서는 영리법인뿐)에게 비율로 나눈다(사용자 결정 2026-12-25 N-06 — 종전 「영리법인 유증 몫 깎기」와 결과가 같다).
+  //   순재산이 음수인 경우를 직접 다룬 해석례는 없어 엔진이 「확인 필요」 경고를 낸다(inheritance-corporate-exemption-step.ts).
   //   수정 전(합산 채무 미배분) 결정세액 19,689,604 · 장남 ④ 95,000,000 · 영리법인 면제 128,201,439.
   const heirs = [CH, CORP];
   const items = [toHeir("a", "ch", 100_000_000), toHeir("cp", "corp", 900_000_000)];
@@ -261,12 +266,14 @@ describe("C2 순재산 음수 — 장남 단독 상속인(1억 협의분할) + �
     expect(per(legacy).ch.taxableValueShare).toBe(per(viaItems).ch.taxableValueShare);
   });
 
-  it("영리법인 유증 몫 깎기 43,802,158원 + 「확인 필요」 경고 = debtItems 동치", () => {
-    expect(legacy.heirAllocationResult!.corporateBequestOverflowCapped).toBe(43_802_158);
-    expect(viaItems.heirAllocationResult!.corporateBequestOverflowCapped).toBe(43_802_158);
-    const w = legacy.warnings.find((x) => x.includes("영리법인 유증 몫을"));
-    expect(w).toContain("43,802,158원 줄여");
-    expect(w).toContain("확인 필요");
+  it("넘는 금액 205,000,000원(1억 − 채무 3억 − 장례비 500만) echo + 「확인 필요」 경고 = debtItems 동치", () => {
+    for (const r of [legacy, viaItems]) {
+      expect(r.heirAllocationResult!.negativeNetShareByHeir).toEqual({ ch: 205_000_000 });
+      expect(r.heirAllocationResult!.corporateBequestOverflowCapped).toBeUndefined();
+      const w = r.warnings.find((x) => x.includes("영리법인 유증분 면제세액이 이 방식에 따라 달라집니다"));
+      expect(w).toContain("넘는 금액 205,000,000원");
+      expect(w).toContain("확인 필요");
+    }
   });
 });
 

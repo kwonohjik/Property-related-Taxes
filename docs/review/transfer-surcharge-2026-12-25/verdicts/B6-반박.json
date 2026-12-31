@@ -1,0 +1,128 @@
+{
+ "label": "v-B6-반박",
+ "base": "255876089e877309df63c5a1c33f0d02737f3f1f",
+ "verdicts": [
+  {
+   "id": "N1-01",
+   "verdict": "confirmed",
+   "severity": "low",
+   "reason": "새 시료(양도 2026-11-12, 12억·7억, 2주택, 완화 「예」)로 화면 폼 → ④ → route를 다시 쟀다. 신고일 2027-01-15(예정신고기한 안)·2027-05-10(확정신고 기간 안)에 신고 시기 「아니오」이면 ⑧ 이슈 0건·고지 0건으로 원칙 가산율이 적용된다. 반대 방향(「예」×기한후 날짜)은 ⑧이 막으므로 한 방향만 본다는 서술은 맞다. 다만 세액은 사용자가 명시한 답을 그대로 따른 것이고, 질문 카드가 「기한후신고·수정신고·경정청구만 하는 경우는 아니오」라고 기준을 적고 있으며, 계획서 §8은 막는 범위를 «예 × 기한후»로 일부러 좁혔다(신고일 칸으로 답을 추정하지 않는다). 그래서 «고지 없이 세액이 틀림»이 아니라 모순 입력 안전망의 빈칸으로 본다.",
+   "evidence": "lib/calc/surcharge-relief-scope.ts:64 `form.filedFrom2027 !== \"yes\"`이면 즉시 undefined · lib/calc/transfer-tax-validate-step1.ts:295 호출. probe docs/review/transfer-surcharge-2026-12-25/probes/v-B6-반박/__probe_vB6r_a_filed.test.ts.txt → vB6r_a_filed.txt: 양도 2026-11-12·신고일 2027-01-15·답 no → 산출 272,560,000·총 299,816,000·issues []·고지 []; 같은 사실 답 yes → 197,935,000·225,191,000(산출 차 74,625,000). 신고일 2027-05-10·답 no도 272,560,000·issues []. 대조: 신고일 2027-03-10·답 yes → ⑧ 「…기한후신고입니다…」 1건. 독립 산식 497,500,000 과표 +20%p 272,560,000 · +5%p 197,935,000 일치. 계획서 docs/00-pm/transfer-2027-surcharge-relief.engine.plan.md §8 「«예»인데 신고일이 기한후신고일 때만 막는다」.",
+   "correction": "심각도 medium → low. 사용자의 명시 답을 따른 결과이고 질문 카드에 판단 기준이 적혀 있다. «추정으로 대신 채우지 않는다»는 확정 설계와 충돌하지 않게, 제안은 «모순 알림»으로만 한정해야 한다.",
+   "decision": "신고일이 2027.1.1. 이후이고 예정신고기한 또는 확정신고 기간 안인데 「아니오」로 답한 경우: (가) ⑧로 차단 (나) 결과에 확인 필요 고지만 (다) 현행 유지(답 존중) 중 선택."
+  },
+  {
+   "id": "T1-01",
+   "verdict": "confirmed",
+   "severity": "low",
+   "reason": "소스를 건드리지 않고 변환 단계에서만 바꾸는 뮤턴트 설정으로 다시 쟀다. `isRetroSurchargeReliefPeriod`의 시작을 5.11.로(A08), 끝을 12.31. 미만으로(A10) 바꾸면 경계일의 「주택 예 · 신고 아니오/미답」이 원칙 가산율에서 완화 가산율로 바뀌는데, 완화 관련 키워드가 있는 기존 테스트 21파일(507건)은 모두 통과했다. 기존 S-6은 경계일을 «예·예»로만 재므로(뮤턴트에서도 표 경계가 완화를 준다) 잡지 못한다. 현재 코드 값 자체는 부칙 §14② 기간과 맞다.",
+   "evidence": "lib/tax-engine/data/multi-house-surcharge-rate-history.ts:49-50. docs/review/transfer-surcharge-2026-12-25/probes/v-B6-반박/__probe_vB6r_mut.config.ts.txt(MUT=A08·A10) + vB6r_cands.txt(대상 21파일) → mut_A08.summary.txt·mut_A10.summary.txt 「Test Files 21 passed · Tests 507 passed」. 경계 실측 docs/review/transfer-surcharge-2026-12-25/probes/v-B6-반박/vB6r_d_bound_BASE/A08/A10.txt: 2026-05-10 신고 no BASE 272,560,000·총 299,816,000 → A08 197,935,000·225,191,000(질문도 사라짐 asks false); 2026-05-10 미답 BASE 병기 225,191,000 → A08 병기 없음·완화 적용; 2026-12-31 신고 no BASE 272,560,000 → A10 197,935,000. 5.9.(125,060,000)·5.11.·12.30.·2027-01-01은 세 설정 모두 같음. 기존 테스트 __tests__/tax-engine/transfer/surcharge-relief-2026-retro.anchor.test.ts:25 는 경계일을 run(\"yes\",\"yes\")로만 단언.",
+   "correction": "발견은 «그 파일을 import하는 기존 테스트 전부»를 돌렸다고 적었으나, 이 검증은 완화 관련 키워드로 고른 21파일만 돌렸다(전체 실행 금지 규칙). 나머지 테스트가 잡는지는 확인 필요.",
+   "decision": ""
+  },
+  {
+   "id": "N1-08",
+   "verdict": "confirmed",
+   "severity": "low",
+   "reason": "`swapSellingHouse`를 새 판정 폼으로 직접 불러 다시 쟀다. 신고 시기(`filedFrom2027`)는 `KEEP_FORM_KEYS`에 없어 전환 뒤 빈 값이 되고, 답이 있었으면(예·아니오·모름 모두) 비운 항목 목록에 「1세대1주택 특례 입력」이 추가된다. 양도일은 유지된다. 세액은 모름(원칙 가산율 + 병기)으로 돌아가므로 틀린 세액은 아니고, 고지 이름이 실제로 지운 칸과 맞지 않는 문구 문제다.",
+   "evidence": "lib/calc/swap-selling-house.ts:278-282(KEEP_FORM_KEYS에 filedFrom2027 없음)·:298(기본 묶음 이름 「1세대1주택 특례 입력」). docs/review/transfer-surcharge-2026-12-25/probes/v-B6-반박/__probe_vB6r_b_misc.test.ts.txt → vB6r_b_swap.txt: filed=- → cleared [거주기간, 양도 주택의 그 밖의 입력, 예상 양도가액]; filed=yes/no/unknown → 같은 목록 + 「1세대1주택 특례 입력」, filedAfter \"\", transferDateAfter 2026-11-12.",
+   "correction": "도달 범위는 «엔진 직접 호출만»이 아니다 — 화면이 같은 함수를 부른다(app/calc/multi-house-surcharge/MultiHouseSurchargeCalculator.tsx:144). 다만 화면 렌더로는 확인하지 않았다. 「주택의 완화 답이 «양도 주택의 그 밖의 입력»에 섞인다」는 부분은 내 시료에서 그 묶음이 다른 칸 때문에 이미 떠 있어 따로 확인하지 못했다(확인 필요).",
+   "decision": "전환 때 신고 시기 답을 (가) 유지(신고 단위 사실) (나) 비우되 「중과 가산율 완화 답」 같은 이름으로 고지 중 선택."
+  },
+  {
+   "id": "N1-04",
+   "verdict": "confirmed",
+   "severity": "low",
+   "reason": "새 시료(2026-11-12 함께 양도: 중과 주택 12억·7억 + §97의10 토지 18억·5억, 개정규정 선택)로 route까지 다시 쟀다. 신고 시기가 미답·모름이면 병기 세액이 «두 답 모두 예»의 실제 계산과 어긋난다. 주택 쪽만 신고 시기를 «예»로 가정하고 토지 감면 행의 신고 시기는 그대로 두기 때문이다. 신고 시기를 「예」로 답하고 주택만 모름이면 일치한다. 틀리는 것은 참고용 병기 금액뿐이고, 중과 주택과 §97의10 토지를 2026.8.13.~12.31.에 함께 신고하는 드문 구성이다.",
+   "evidence": "lib/tax-engine/transfer-surcharge-relief.ts:76-88(`assumeSurchargeRelief`가 자산의 surchargeReliefHouse·filedFrom2027만 바꿈)·app/api/calc/transfer/route-reductions-mapper.ts:31(감면 행에 신고 단위 값을 따로 실음). docs/review/transfer-surcharge-2026-12-25/probes/v-B6-반박/__probe_vB6r_b_misc.test.ts.txt → vB6r_b_prl.txt: 주택 -·신고 - → 총 649,538,600, 병기 결정 530,748,262·총 596,298,935; 주택 yes·신고 yes 실제 → 결정 512,404,892·총 579,789,902(병기와 총 16,509,033 차); 주택 yes·신고 unknown도 병기 596,298,935; 주택 -·신고 yes → 병기 579,789,902(일치). ⑧ issues [].",
+   "correction": "금액은 내 시료 기준이다(발견의 20,625,362는 다른 시료). 토지 쪽 신고 시기 미확인 고지가 결과에 실리는지는 이 probe의 warnings·lawChangeNotices에서는 보이지 않았다(감면 상세 쪽은 보지 않음 — 확인 필요).",
+   "decision": ""
+  },
+  {
+   "id": "N1-07",
+   "verdict": "refuted",
+   "severity": "low",
+   "reason": "수치는 재현된다(3주택·보유 1년 6개월·2027-06-01·모름 → 산출 322,310,000, 병기 결정 298,500,000). 그러나 결함으로 볼 근거가 모자란다. ① 같은 질문 카드가 이미 «정부는 보유기간 2년 이상인 주택으로 정하겠다고 예고했습니다»를 보여 주고 사용자가 그 문장을 보고 답한다. ② 「예」로 답해 단기세율이 이긴 경우 결과 고지가 «보유기간 2년 미만 단기세율로 계산한 세액이 더 커서 단기세율을 적용했습니다»라고 이미 말한다. ③ 대상 주택은 시행령 사항인데 시행령이 없고, 개정 §104⑨는 보유 2년 미만 주택에도 ⑧ 세율이 적용될 수 있음을 전제한다 — 발견자도 예고 원문을 확인하지 못했다. 법 근거 없는 기준으로 자동 안내를 붙이는 것은 계획서 §6이 «시행령 공포 후 대상 판정 자동화»로 미뤄 둔 일이다. 선택적 개선 제안으로만 남길 일이다.",
+   "evidence": "components/calc/transfer/SurchargeReliefQuestion.tsx:91-93(예고 문장)·lib/tax-engine/data/amendment-2027-notice.ts:183-186(단기세율 문구). docs/review/transfer-surcharge-2026-12-25/probes/v-B6-반박/__probe_vB6r_a_filed.test.ts.txt → vB6r_a_short.txt: 「양도 2027-06-01 취득 2025-12-01 주택 3 답 unknown」 산출 322,310,000·병기 결정 298,500,000·총 330,731,000; 답 yes → 298,500,000 + 고지 「…보유기간 2년 미만 단기세율로 계산한 세액이 더 커서 단기세율을 적용했습니다」. 개정 §104⑨(2027.1.1. 시행본, KoreanLaw 조회): 「제7항을 적용할 때 해당 주택 보유기간이 2년 미만인 경우에는 제7항 및 제8항에 따른 세율을 적용하여 계산한 양도소득 산출세액과 …」. 계획서 docs/00-pm/transfer-2027-surcharge-relief.engine.plan.md §6 「시행령 공포 후(PR-17) 대상 판정을 자동화」.",
+   "correction": "판정 메뉴의 「완화 가산율 10%p로 판정했습니다」 문구는 이 검증에서 다시 재지 않았다(확인 필요).",
+   "decision": ""
+  },
+  {
+   "id": "T1-09",
+   "verdict": "confirmed",
+   "severity": "low",
+   "reason": "겸용주택 병기 줄의 `filedFrom2027: \"yes\"`를 지운 뮤턴트(S05)로 다시 쟀다. 2026-06-10 양도 겸용 2주택 「모름」에서 본 세액은 그대로인데 병기 세액과 `surcharge_relief` 고지가 통째로 사라지고, 완화 관련 기존 테스트 21파일(507건)은 모두 통과했다. 2027년 양도 겸용은 뮤턴트에서도 병기가 남는다(신고 시기를 보지 않으므로). 현재 코드 값은 맞다.",
+   "evidence": "lib/tax-engine/transfer-amendment-2027.ts:202. docs/review/transfer-surcharge-2026-12-25/probes/v-B6-반박/__probe_vB6r_mut.config.ts.txt(MUT=S05) → mut_S05.summary.txt 「Test Files 21 passed · Tests 507 passed」. docs/review/transfer-surcharge-2026-12-25/probes/v-B6-반박/vB6r_d_mixed_BASE.txt vs vB6r_d_mixed_S05.txt: 「2026-06-10 주택 - 신고 -」 BASE 세액 866,335,281·총 952,968,809·병기 결정 687,819,985·지방 86,633,528·총 774,453,513 + 고지 → S05 세액 866,335,281 그대로·ref 없음·고지 []. 「주택 yes·신고 yes」 실제 계산 687,819,985·774,453,513(병기와 일치).",
+   "correction": "전체 테스트는 돌리지 않았다 — 완화 키워드로 고른 21파일 기준이다. 금액은 내 시료 기준이다.",
+   "decision": ""
+  },
+  {
+   "id": "C2-07",
+   "verdict": "confirmed",
+   "severity": "low",
+   "reason": "합산 화면이 쓰는 `crossLawChangeNotices`에 route로 계산한 부동산 결과를 넣어 다시 쟀다. 부동산 결과의 `surcharge_relief` 고지가 병기 문장(「완화 대상으로 계산하면 결정세액 …, 지방소득세 …, 총 납부세액 …」)까지 그대로 합쳐지고, 걸러 내거나 «부동산만의 금액»이라고 붙이는 코드가 없다. 합산 화면은 그 목록을 그대로 그린다. 세액 계산이 틀리는 것은 아니고, 합산 산출세액 아래에 부동산 단독의 결정세액·총 납부세액이 범위 표시 없이 놓이는 표시 문제다. 크로스 합산을 쓰면서 완화 답이 모름인 좁은 조건이다.",
+   "evidence": "lib/calc/cross-104-5-api.ts:31-39(id 중복만 거름)·app/calc/cross-104-5/Cross1045Client.tsx:755. docs/review/transfer-surcharge-2026-12-25/probes/v-B6-반박/__probe_vB6r_b_misc.test.ts.txt → vB6r_b_cross.txt: 4주택 2026-06-10 주택 yes·신고 미답 → 부동산 산출 322,310,000, 합쳐진 고지 「…원칙 가산율(2주택 20%p·3주택 이상 30%p)로 계산합니다. 완화 대상으로 계산하면 결정세액 222,810,000원, 지방소득세 32,231,000원, 총 납부세액 255,041,000원입니다.」; 주택 yes·신고 yes → surcharge_relief_applied(병기 문장 없음).",
+   "correction": "심각도 medium → low. 시나리오 정정: 완화 대상 「예」만으로는 병기 문장이 나오지 않는다 — 2026년 양도에서 신고 시기가 미답·모름이거나 주택 답이 모름일 때다. 합산 화면 렌더와 기타자산 합산 금액(416,370,000·316,870,000)은 이 검증에서 다시 재지 않았다(함수 출력과 코드 독해 — 확인 필요). 이력에 저장된 부동산 결과의 모양(최상위 lawChangeNotices)은 route 응답의 result로 대신했다.",
+   "decision": ""
+  },
+  {
+   "id": "N1-05",
+   "verdict": "confirmed",
+   "severity": "low",
+   "reason": "새 시료로 재현된다: 2026-11-12 양도·보유 약 1년 6개월·3주택·완화 「예」·신고 「예」 → 산출 298,500,000(60% 단기세율), 완화 가산율만이면 222,810,000. 부칙 §14②는 «종전의 제104조제7항에도 불구하고 … 세율을 적용한다»고만 하고, 단기 비교는 종전 ⑦ 후단(2026년 양도분)과 개정 ⑨(2027.1.1. 시행)에 있다. 부칙이 종전 ⑦ 후단까지 배제하는지는 문언만으로 정해지지 않는다. 결과 고지는 단기세율 적용 사실은 말하지만 이 쟁점의 확인 필요는 없다. 법이 2026.12.22. 공포돼 해석례가 있을 수 없는 시점이고, 시행령이 보유 2년 이상만 대상으로 정하면 생기지 않는 경우라 결정 사항(low)이 맞다.",
+   "evidence": "docs/review/transfer-surcharge-2026-12-25/probes/v-B6-반박/__probe_vB6r_a_filed.test.ts.txt → vB6r_a_short.txt: 「양도 2026-11-12 취득 2025-05-20 주택 3 신고 yes 답 yes」 산출 298,500,000·고지 「…이 가산율로 비교했지만, 보유기간 2년 미만 단기세율로 계산한 세액이 더 커서 단기세율을 적용했습니다…」; 독립 산식 497,500,000×60% = 298,500,000, +10%p 222,810,000. lib/tax-engine/data/amendment-2027-notice.ts:183-186. 법률 제22151호 부칙 제14조 ②(KoreanLaw 조회): 「제1항에도 불구하고 제104조제8항의 개정규정에 따른 주택을 2026년 5월 10일부터 2026년 12월 31일까지의 기간에 양도한 경우로서 이 법 시행 이후 제105조에 따른 예정신고 또는 제110조에 따른 확정신고를 하는 경우에는 종전의 제104조제7항에도 불구하고 제55조제1항에 따른 세율에 100분의 5(제104조제7항제3호 및 제4호의 경우 100분의 10)를 더한 세율을 적용한다.」 개정 §104⑨: 「제7항을 적용할 때 해당 주택 보유기간이 2년 미만인 경우에는 제7항 및 제8항에 따른 세율을 적용하여 계산한 양도소득 산출세액과 제1항제2호 또는 제3호의 세율을 적용하여 계산한 양도소득 산출세액 중 큰 세액을 양도소득 산출세액으로 한다.」",
+   "correction": "판정 메뉴의 단기 문장(「§104 ⑦ 후단에 따라」)은 2026-08-20 양도 시료에서 같은 표현을 봤다(vB6r_d_short.txt) — 완화 「예」 조합으로는 따로 재지 않았다.",
+   "decision": "2026년 소급분 × 보유 2년 미만: (가) 현행 계산(단기세율 비교 유지) + «부칙이 종전 ⑦ 후단의 단기 비교까지 배제하는지 확인 필요» 고지 추가 (나) 현행 유지(고지 없음). 계산 자체를 바꾸는 안은 근거가 없어 권하지 않는다."
+  },
+  {
+   "id": "N1-06",
+   "verdict": "refuted",
+   "severity": "low",
+   "reason": "사실 관계는 맞다 — 2026년 소급분에서도 고지의 근거 칸은 「소득세법 §104 ⑧」이고 판정 메뉴 결론의 근거 배열에도 부칙이 없다. 그러나 결함으로 보기 어렵다. ① 문장 본문이 부칙을 명시한다(「…(소득세법 법률 제22151호 부칙 제14조 ②)」). ② 부칙 §14② 자체가 대상 주택을 «제104조제8항의 개정규정에 따른 주택»으로 정하므로 ⑧은 소급분에서도 요건 조문이다. ③ 근거 칸은 조문 배지로 그려지는 자리인데 상수 주석이 «부칙은 조문 검증기가 조회하지 못한다»고 적었고, 같은 파일의 다른 고지(지방세특례제한법 §167의2 — 본문에 부칙 제2조, 근거 칸에는 조문)도 같은 규약이다. 근거 칸에 부칙 문자열을 넣었을 때 배지가 제대로 그려지는지는 재지 않았다(지난 리뷰 MS-52가 근거 칸 파싱 문제를 다뤘다 — docs/00-pm/multi-house-surcharge-menu-review-fixes/P-11.md). 배지가 어느 시행본을 여는지는 발견자도 확인하지 못했고, 그 문제는 2027년 양도분(시행예정 조문)에도 똑같이 걸리는 별개 쟁점이다.",
+   "evidence": "lib/tax-engine/data/amendment-2027-notice.ts:174(본문에 SURCHARGE_RELIEF_RETRO)·:189·:197(legalBasis SURCHARGE_RELIEF)·같은 파일 local_tax_reduction 고지(본문 「법률 제12955호 부칙 제2조」, legalBasis LOCAL_TAX_REDUCTION). lib/tax-engine/legal-codes/transfer-amendment-2027.ts:27 「부칙은 조문 검증기가 조회하지 못한다」. lib/tax-engine/multi-house-surcharge-narrative-steps.ts:391. docs/review/transfer-surcharge-2026-12-25/probes/v-B6-반박/vB6r_a_short.txt: 2026-11-12 고지 basis 「소득세법 §104 ⑧」 + 본문에 부칙 제14조 ②. 부칙 §14② 원문 「…제104조제8항의 개정규정에 따른 주택을 …」(KoreanLaw 조회).",
+   "correction": "배지를 눌렀을 때 열리는 시행본(현행 2026.7.1. 시행본의 ⑧인지 2027.1.1. 시행본인지)은 이 검증에서도 확인하지 못했다 — 확인 필요. 틀린 조문이 열린다면 소급분만이 아니라 완화 고지 전체의 별건이다.",
+   "decision": ""
+  },
+  {
+   "id": "N1-03",
+   "verdict": "confirmed",
+   "severity": "low",
+   "reason": "연간 합산(다건 route)으로 다시 쟀다. 2027년 완화 「예」 주택 + 「아니오」 주택 + 일반 토지에서 토지 차익을 키우면 1호(합산 누진)가 채택되는데(comparedTaxApplied general), 「가산율별로 따로 계산해 더했습니다」 경고와 「이 가산율로 계산했습니다」 고지가 2호 채택 때와 같은 문장으로 나온다. 세액은 맞고 문구가 채택 결과를 반영하지 않는 문제다.",
+   "evidence": "lib/tax-engine/transfer-tax-aggregate-once.ts:308(채택 결과를 보지 않고 경고 추가)·lib/tax-engine/transfer-surcharge-relief.ts:22-24·lib/tax-engine/data/amendment-2027-notice.ts:183-186(단기세율만 분기). docs/review/transfer-surcharge-2026-12-25/probes/v-B6-반박/__probe_vB6r_e_c1.test.ts.txt → vB6r_e_multi.txt: 「토지 1300000000 B=no」 산출 344,370,000 = 1호 344,370,000 > 2호 341,680,000, comp general, 경고 「…가산율별로 따로 계산해 더했습니다…」·고지 「…완화 대상 주택이라고 답해 이 가산율로 계산했습니다…」, 세 자산 ⑧ issues []. 대조 「토지 1000000000」 2호 229,320,000 > 1호 228,450,000(comp groups) 같은 문장.",
+   "correction": "(나) 겸용주택 단건은 재현하지 못했다 — 내 시료(50억·25억)는 모두 2호가 채택됐다(vB6r_e_mixed.txt rateBasis clause2, 1호 1,708,300,560 < 2호 1,783,330,725). 발견자 시료의 겸용 1호 채택은 확인 필요. 또 «따로 계산» 경고는 1호가 이겨도 지우면 안 된다 — 합산 방식이 달라지면 2호 금액이 바뀌어 채택 호가 뒤집힐 수 있다(미실측 — 확인 필요). 고칠 것은 «더했습니다»·«계산했습니다»를 «비교했다»로 바꾸는 문구뿐이다. 함께 양도(단건 route)로 주택 2채를 같은 날 넣는 시료는 ⑧ 0단계가 막는다(vB6r_b_c1.txt issues).",
+   "decision": ""
+  },
+  {
+   "id": "X1-01",
+   "verdict": "confirmed",
+   "severity": "medium",
+   "reason": "새 시료로 판정 메뉴 → 계산기 넘기기 → 단건·다건·겸용을 모두 route까지 다시 쟀다. 승계 조합원입주권으로 완공된 신규주택 행(권리 취득 3년 경과) + 3년 경과 예외 선언(신축주택 완성 후 전입·거주, 경매)에서 메뉴·단건·다건은 일시적 2주택으로 중과 없음인데, 겸용만 2주택 +20%p·주택분 비과세 없음이다. 요청 본문에는 선언이 실려 가는데(④ 통과) 겸용 엔진 입력(`deemedInput`)에 `rightThreeYearException`이 없고, 겸용 결과 고지는 «선언하지 않아»라고 사실과 다르게 말한다. 권리 취득일을 3년 이내로 바꾼 대조와 일반 매매 일시적 2주택 대조는 겸용도 중과 없음이라 누락 키가 원인이다. ⑧ 이슈 0. 반박 근거(의도된 미지원·다른 층 차단·시료 모순)는 찾지 못했다 — 겸용이 §155①을 단건과 같은 정본으로 판정한다는 것이 코드 주석의 설계다.",
+   "evidence": "lib/tax-engine/transfer-tax-mixed-use-exemption.ts:371-401(`deemedInput`에 rightThreeYearException 없음)·lib/tax-engine/one-house/merge-deeming.ts:61(타입은 옵션 키로 받음)·lib/tax-engine/one-house/new-house-origin.ts:307(`...input`에서 선언을 읽고, 없으면 「선언하지 않아」 문장)·app/api/calc/transfer/mixed-use-asset-input.ts(해당 키 없음 — grep 0건). docs/review/transfer-surcharge-2026-12-25/probes/v-B6-반박/__probe_vB6r_x_mixed.test.ts.txt → vB6r_x_mixed.txt: A(선언 new_house) 메뉴·단건·다건 「n2 none xr=[temporary_two_house]」 총 6,498,642 ↔ 겸용 「n2 multi_house_2 app=true」 addon 0.2·총 391,388,822, 겸용 본문 sentR3 {kind:new_house,…}, 겸용 고지 「…3년 경과 예외(소득세법 시행령 §156의2 ④·소득세법 시행규칙 §75 ①)를 선언하지 않아 일시적 2주택(소득세법 시행령 §155①)을 적용하지 않았습니다(확인 필요).」; D(경매 delay·그 방법으로 양도) 6,498,642 ↔ 391,388,822; C(3년 이내 대조)·E(매매 대조) 겸용도 「none xr=[temporary_two_house]」 64,602,032; B(미선언)·F(예외 없음 선언)은 네 경로 모두 중과.",
+   "correction": "심각도 high → medium. 겸용주택이면서 신규주택이 권리에서 완공된 주택이고 권리 취득 후 3년이 지나 예외를 선언한 세대라는 좁은 조건이고, 결과에 (사유는 틀리지만) 「확인 필요」 고지가 붙는다. 금액은 내 시료 기준이다(발견의 14,124,000 ↔ 500,883,314는 다른 시료). 「판정 메뉴에서 넘겨받은 사실」 카드 렌더, 해석례 평가셋, 상가 원조합원·분양권 행, 비조정지역·2027년 양도 변형은 다시 재지 않았다.",
+   "decision": ""
+  },
+  {
+   "id": "M1-05",
+   "verdict": "confirmed",
+   "severity": "low",
+   "reason": "판정 메뉴 route로 다시 쟀다. 증여받은 지 9개월 된 주택(기타 친족·직계 모두)과 비거주자가 매수한 9개월 보유 주택은 단기 문구가 「금액은 ⑤ 세부담 시뮬레이션에서 확인하세요」로 끝나는데, 같은 폼의 ⑤ 화면 술어는 「이 화면에서 계산하지 않습니다」 사유를 돌려준다. 문구가 막힌 화면을 가리키는 안내 불일치다. 세액·판정에는 영향이 없다.",
+   "evidence": "lib/tax-engine/multi-house-surcharge-rate-facts.ts:126(조건 없이 ⑤를 가리킴)·lib/calc/surcharge-simulation-input.ts:70-82. docs/review/transfer-surcharge-2026-12-25/probes/v-B6-반박/__probe_vB6r_d_more.test.ts.txt → vB6r_d_short.txt: 「증여(기타 친족·별도세대) 9개월」 ⑧ 0건·shortTermNote 「보유 9개월로 2년 미만이라 소득세법 §104 ⑦ 후단에 따라 … — 금액은 ⑤ 세부담 시뮬레이션에서 확인하세요.」 ↔ unsupported 「상속·증여로 취득한 주택은 … 이 화면에서 계산하지 않습니다 — 양도세 계산기에서 확인하세요.」; 「비거주자 매매 9개월」 같은 문구 ↔ 「…양도세 계산기도 비거주자 기준으로는 계산하지 않으니 세액은 따로 확인하세요.」; 「매매 9개월(대조)」 unsupported null.",
+   "correction": "상속 시료(피상속인 취득 2025-01-10)는 내 구성에서 중과가 아니라 ⑤를 가리키지 않는 다른 문장이 나왔다 — 상속 × 중과 조합과 멸실·용도변경 구성은 재지 않았다(확인 필요).",
+   "decision": ""
+  },
+  {
+   "id": "X1-03",
+   "verdict": "confirmed",
+   "severity": "medium",
+   "reason": "새 시료로 판정 메뉴 ⑤(화면 payload 함수 → route)와 넘긴 계산기(④ → route)를 대조했다. 의제취득일 전 매수 주택은 넘기기가 계산기 표현(취득일 1985-01-01 + 실제 취득일 보존)으로 바꿔 물가상승률 환산이 들어가는데, ⑤는 입력한 취득가액을 그대로 써 양도차익·세액이 다르고 미지원 사유·고지도 없다. 1984-12-31 취득(배율 1)과 1985-01-02 취득은 일치한다. 넘기기 정규화는 2026-12-22에 들어온 변경(커밋 870b49d75)이라 12-06 리뷰의 «일치» 기록과 모순되지 않는다. 중과 여부·가산율은 같고 세액만 다르다.",
+   "evidence": "app/api/calc/multi-house-surcharge-judgment/surcharge-simulation.ts:92-105(취득가액을 그대로 엔진에)·lib/calc/one-house-judgment-handoff.ts:187-191(`preDeemedHandoffAsset`)·lib/calc/surcharge-simulation-input.ts:70-82(의제취득일 사유 없음). docs/review/transfer-surcharge-2026-12-25/probes/v-B6-반박/__probe_vB6r_c_menu.test.ts.txt → vB6r_c_predeemed.txt(양도 2026-08-20, 13억): 취득 1981-07-10·4천만 메뉴 A 차익 1,260,000,000·총 826,578,500 ↔ 계산기 preDeemedPurchase {originalAcquisitionDate:1981-07-10} 차익 1,258,308,809·총 825,369,297; 1,500만 844,453,500 ↔ 844,000,048; 취득 1976-02-03·4천만 826,578,500 ↔ 차익 1,194,293,222·총 779,598,152(46,980,348 차); 유예 안(2026-05-08) 366,795,000 ↔ 366,248,069; 1984-12-31·1985-01-02는 826,578,500으로 일치. 메뉴 unsupported null·의제취득 관련 경고 0건.",
+   "correction": "차이는 취득 시점이 이를수록 커진다(1981년 약 0.15%, 1976년 약 5.7%). 계산기 쪽 값도 «의제취득일 현재 매매사례가액 등»(영 §176조의2④ 1호)은 입력하지 않은 상태의 값이라, 어느 쪽이 법정 취득가액인지는 1호 가액 입력에 따라 달라진다 — ⑤가 그 비교를 하지 않고 알리지도 않는다는 점만 확정이다. 영 §176조의2④ 원문은 이 검증에서 다시 조회하지 않았다(확인 필요).",
+   "decision": "⑤를 (가) 넘기기와 같은 변환으로 맞춤 (나) 의제취득일 전 매수는 «이 화면에서 계산하지 않음»으로 안내 중 선택."
+  }
+ ],
+ "extra": [
+  "X1-01 관련: 겸용 `deemedInput`은 `DeemedOneHouseReqInput`의 옵션 키를 손으로 나열한다 — 타입이 빠진 키를 잡지 못한다. rightThreeYearException 외에 단건 판정이 읽는데 겸용이 싣지 않는 키가 더 있는지는 이 검증에서 대조하지 않았다(확인 필요).",
+  "N1-04 probe에서 §97의10 토지(개정규정 선택)의 신고 시기가 미답·모름일 때 감면액이 34,626,000(「예」면 51,939,000)으로 내려가는데, 결과 lawChangeNotices와 신고 관련 warnings에는 토지의 신고 시기 미확인을 알리는 문장이 보이지 않았다(vB6r_b_prl.txt). 감면 상세 쪽에 고지가 있는지는 보지 않았다 — 확인 필요.",
+  "N1-03 시료를 함께 양도(단건 route)로 만들면 주택 2채 같은 날 양도가 ⑧ 0단계에서 막힌다(vB6r_b_c1.txt). 이 축의 다자산 시료는 다건 route로 재야 화면 도달이 된다."
+ ]
+}

@@ -1,0 +1,15 @@
+import { it } from "vitest";
+import { HOUSE, mk, run, issues, line, other, logger } from "./__probe_G2_lib";
+import { populationDeclineLocationExcluded, classifyPopulationDeclineArea, taxFilteredPopulationDeclineDesignation } from "@/lib/tax-engine/data/population-decline-areas";
+it("광주 자치구 세컨드홈", async () => {
+  const log = logger("gwangju");
+  const P: [string, string][] = [["광주 동구(통합 코드)", "1221010100"], ["광주 동구(구 코드)", "2911010100"], ["광주 광산구(통합)", "1233010100"], ["대전 동구", "3011010100"], ["부산 중구", "2611010100"], ["해남군(통합)", "1279025000"], ["목포시(통합·미지정)", "1211010100"]];
+  for (const [n, code] of P) {
+    log(`\n== ${n} ${code} auto=${classifyPopulationDeclineArea(code, "2026-08-01").kind} excl(decline)=${populationDeclineLocationExcluded(code, "decline", "2026-08-01")} excl(interest)=${populationDeclineLocationExcluded(code, "interest", "2026-08-01")} filtered=${JSON.stringify(taxFilteredPopulationDeclineDesignation(code, "2026-08-01"))}`);
+    for (const [sn, s] of [["손대지 않음", {}], ["켬+라목", { isPopulationDeclineArea: true, populationAreaType: "interest" }], ["켬+다목", { isPopulationDeclineArea: true, populationAreaType: "decline" }]] as [string, object][]) {
+      const f = mk({ asset: HOUSE({ regionCode: "1168010600", acquisitionDate: "2015-01-01", fixedAcquisitionPrice: "500000000", actualSalePrice: "1200000000", addressJibun: "서울특별시 강남구 역삼동 1" }), td: "2026-12-10",
+        houses: [other("h1"), other("h2", { regionCode: code, region: code.startsWith("1279") || code.startsWith("1211") ? "non_capital" : "capital", acquisitionDate: "2026-08-01", officialPrice: "320000000", acquisitionOfficialPrice: "300000000", ...s })] });
+      const x = await run(f); log(`${sn}: ${line(x, 160)}\n     제외=${JSON.stringify(x.d?.excludedHouses)} iss=${JSON.stringify(issues(f))}`);
+    }
+  }
+}, 60000);

@@ -1,0 +1,92 @@
+2026-06-10 타주택=0 부수토지 단독 landNature=appurtenant_to_housing houses=undefined iss=[]
+    single n=undefined undefined app=undefined sus=false cr=- bar=- xr=[] +undefined ltd=360000000 tax=445935000 loc=44593500
+      W: 고지=[]
+2026-06-10 타주택=0 standalone 토지 landNature=non_appurtenant houses=undefined iss=[]
+    single n=undefined undefined app=undefined sus=false cr=- bar=- xr=[] +undefined ltd=360000000 tax=445935000 loc=44593500
+      W: 고지=[]
+2026-06-10 타주택=0 주택(대조) landNature=undefined houses=undefined iss=[]
+    single n=undefined undefined app=undefined sus=false cr=- bar=- xr=[] +undefined ltd=144000000 tax=155460000 loc=15546000
+      W: 고지=[]
+2026-06-10 타주택=0 주택+부수토지 landNature=undefined houses=undefined iss=[]
+    agg tax=202410000 loc=20241000 :: primary[g0 l0 r0 +undefined - sus- 비과세] asset-1798169920242-2[g750000000 l180000000 r0.42 +undefined - sus-]
+      W: 고지=[]
+2026-06-10 타주택=0 부수토지+주택 landNature=appurtenant_to_housing houses=undefined iss=["0:landNature:자산 1: 주택부수토지를 첫 자산으로 넣고 주택을 함께 양도하는 자산으로 넣으면 1세대1주택 판정에 필요한 세대·거주기간·조정대상지역 입력이 열리지 않아 계산할 수 없습니다. 주택을 첫 자산으로, 이 토지를 함께 양도하는 자산(주택부수토지)으로 입력하세요 — 배율"]
+    agg tax=155460000 loc=15546000 :: primary[g750000000 l72000000 r0.38 +undefined - sus-] asset-h2[g750000000 l72000000 r0.38 +undefined - sus-]
+      W: 고지=[]
+2026-06-10 타주택=1 부수토지 단독 landNature=appurtenant_to_housing houses=undefined iss=[]
+    single n=undefined undefined app=undefined sus=false cr=- bar=- xr=[] +undefined ltd=360000000 tax=445935000 loc=44593500
+      W: 고지=[]
+2026-06-10 타주택=1 standalone 토지 landNature=non_appurtenant houses=undefined iss=[]
+    single n=undefined undefined app=undefined sus=false cr=- bar=- xr=[] +undefined ltd=360000000 tax=445935000 loc=44593500
+      W: 고지=[]
+2026-06-10 타주택=1 주택(대조) landNature=undefined houses=2 iss=[]
+    single n=2 multi_house_2 app=undefined sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=907435000 loc=90743500 ref=682810000
+      W:일시적 2주택 비과세 특례(소득세법 시행령 §155①)를 적용하지 않았습니다 — 신규주택 취득일부터 3년 이내 종전주택 양도 미충족(신규주택 취득일 2016-03-01, 처분기한 2019-03-04, 양도(예정)일 2026-06-10) — 역상 말일 2019-03-01이 토요일·공휴일이라 기한이 2019-03-04까지 늘어났습니다(국세기본법 §4 → 민법  고지=["surcharge_relief"]
+2026-06-10 타주택=1 주택+부수토지 landNature=undefined houses=2 iss=[]
+    agg tax=630970000 loc=63097000 :: primary[g750000000 l0 r0.62 +0.2 - sus-] asset-1798169920337-2[g750000000 l180000000 r0.42 +undefined - sus-]
+      W:[주 자산(주택)] 일시적 2주택 비과세 특례(소득세법 시행령 §155①)를 적용하지 않았습니다 — 신규주택 취득일부터 3년 이내 종전주택 양도 미충족(신규주택 취득일 2016-03-01, 처분기한 2019-03-04, 양도(예정)일 2026-06-10) — 역상 말일 2019-03-01이 토요일·공휴일이라 기한이 2019-03-04까지 늘어났습니다(국세기 고지=["surcharge_relief"]
+2026-06-10 타주택=1 부수토지+주택 landNature=appurtenant_to_housing houses=2 iss=["0:landNature:자산 1: 주택부수토지를 첫 자산으로 넣고 주택을 함께 양도하는 자산으로 넣으면 1세대1주택 판정에 필요한 세대·거주기간·조정대상지역 입력이 열리지 않아 계산할 수 없습니다. 주택을 첫 자산으로, 이 토지를 함께 양도하는 자산(주택부수토지)으로 입력하세요 — 배율"]
+    agg tax=907435000 loc=90743500 :: primary[g750000000 l0 r0.62 +0.2 - sus-] asset-h2[g750000000 l0 r0.62 +0.2 - sus-]
+      W:[자산 1] 일시적 2주택 비과세 특례(소득세법 시행령 §155①)를 적용하지 않았습니다 — 신규주택 취득일부터 3년 이내 종전주택 양도 미충족(신규주택 취득일 2016-03-01, 처분기한 2019-03-04, 양도(예정)일 2026-06-10) — 역상 말일 2019-03-01이 토요일·공휴일이라 기한이 2019-03-04까지 늘어났습니다(국세기본법 §
+      W:[주 자산(토지)] 함께 양도한 부수토지 카드 — 짝 주택이 다주택 중과(「소득세법」 §104⑦) 대상이라 「주택(이에 딸린 토지를 포함한다)」인 이 부수토지에도 중과 규정(§104⑦ 세율·보유기간 2년 미만 세율 비교)을 적용하고 장기보유특별공제는 배제했습니다(§95② 본문 괄호 「같은 조 제7항 각 호에 따른 자산」 제외 — §104⑦ 각 호 자산).  고지=["surcharge_relief"]
+2026-06-10 타주택=2 부수토지 단독 landNature=appurtenant_to_housing houses=undefined iss=[]
+    single n=undefined undefined app=undefined sus=false cr=- bar=- xr=[] +undefined ltd=360000000 tax=445935000 loc=44593500
+      W: 고지=[]
+2026-06-10 타주택=2 standalone 토지 landNature=non_appurtenant houses=undefined iss=[]
+    single n=undefined undefined app=undefined sus=false cr=- bar=- xr=[] +undefined ltd=360000000 tax=445935000 loc=44593500
+      W: 고지=[]
+2026-06-10 타주택=2 주택(대조) landNature=undefined houses=3 iss=[]
+    single n=3 multi_house_3plus app=undefined sus=false cr=- bar=- xr=[] +0.3 ltd=0 tax=1057185000 loc=105718500 ref=757685000
+      W: 고지=["surcharge_relief"]
+2026-06-10 타주택=2 주택+부수토지 landNature=undefined houses=3 iss=[]
+    agg tax=705720000 loc=70572000 :: primary[g750000000 l0 r0.72 +0.3 - sus-] asset-1798169920387-2[g750000000 l180000000 r0.42 +undefined - sus-]
+      W: 고지=["surcharge_relief"]
+2026-06-10 타주택=2 부수토지+주택 landNature=appurtenant_to_housing houses=3 iss=["0:landNature:자산 1: 주택부수토지를 첫 자산으로 넣고 주택을 함께 양도하는 자산으로 넣으면 1세대1주택 판정에 필요한 세대·거주기간·조정대상지역 입력이 열리지 않아 계산할 수 없습니다. 주택을 첫 자산으로, 이 토지를 함께 양도하는 자산(주택부수토지)으로 입력하세요 — 배율"]
+    agg tax=1057185000 loc=105718500 :: primary[g750000000 l0 r0.72 +0.3 - sus-] asset-h2[g750000000 l0 r0.72 +0.3 - sus-]
+      W:[주 자산(토지)] 함께 양도한 부수토지 카드 — 짝 주택이 다주택 중과(「소득세법」 §104⑦) 대상이라 「주택(이에 딸린 토지를 포함한다)」인 이 부수토지에도 중과 규정(§104⑦ 세율·보유기간 2년 미만 세율 비교)을 적용하고 장기보유특별공제는 배제했습니다(§95② 본문 괄호 「같은 조 제7항 각 호에 따른 자산」 제외 — §104⑦ 각 호 자산).  고지=["surcharge_relief"]
+2027-06-10 타주택=0 부수토지 단독 landNature=appurtenant_to_housing houses=undefined iss=[]
+    single n=undefined undefined app=undefined sus=false cr=- bar=- xr=[] +undefined ltd=390000000 tax=432435000 loc=43243500
+      W: 고지=[]
+2027-06-10 타주택=0 standalone 토지 landNature=non_appurtenant houses=undefined iss=[]
+    single n=undefined undefined app=undefined sus=false cr=- bar=- xr=[] +undefined ltd=390000000 tax=432435000 loc=43243500
+      W: 고지=[]
+2027-06-10 타주택=0 주택(대조) landNature=undefined houses=undefined iss=[]
+    single n=undefined undefined app=undefined sus=false cr=- bar=- xr=[] +undefined ltd=156000000 tax=150660000 loc=15066000
+      W: 고지=[]
+2027-06-10 타주택=0 주택+부수토지 landNature=undefined houses=undefined iss=[]
+    agg tax=196110000 loc=19611000 :: primary[g0 l0 r0 +undefined - sus- 비과세] asset-1798169920413-2[g750000000 l195000000 r0.42 +undefined - sus-]
+      W: 고지=[]
+2027-06-10 타주택=0 부수토지+주택 landNature=appurtenant_to_housing houses=undefined iss=["0:landNature:자산 1: 주택부수토지를 첫 자산으로 넣고 주택을 함께 양도하는 자산으로 넣으면 1세대1주택 판정에 필요한 세대·거주기간·조정대상지역 입력이 열리지 않아 계산할 수 없습니다. 주택을 첫 자산으로, 이 토지를 함께 양도하는 자산(주택부수토지)으로 입력하세요 — 배율"]
+    agg tax=150660000 loc=15066000 :: primary[g750000000 l78000000 r0.38 +undefined - sus-] asset-h2[g750000000 l78000000 r0.38 +undefined - sus-]
+      W: 고지=[]
+2027-06-10 타주택=1 부수토지 단독 landNature=appurtenant_to_housing houses=undefined iss=[]
+    single n=undefined undefined app=undefined sus=false cr=- bar=- xr=[] +undefined ltd=390000000 tax=432435000 loc=43243500
+      W: 고지=[]
+2027-06-10 타주택=1 standalone 토지 landNature=non_appurtenant houses=undefined iss=[]
+    single n=undefined undefined app=undefined sus=false cr=- bar=- xr=[] +undefined ltd=390000000 tax=432435000 loc=43243500
+      W: 고지=[]
+2027-06-10 타주택=1 주택(대조) landNature=undefined houses=2 iss=[]
+    single n=2 multi_house_2 app=undefined sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=907435000 loc=90743500 ref=682810000
+      W:일시적 2주택 비과세 특례(소득세법 시행령 §155①)를 적용하지 않았습니다 — 신규주택 취득일부터 3년 이내 종전주택 양도 미충족(신규주택 취득일 2016-03-01, 처분기한 2019-03-04, 양도(예정)일 2027-06-10) — 역상 말일 2019-03-01이 토요일·공휴일이라 기한이 2019-03-04까지 늘어났습니다(국세기본법 §4 → 민법  고지=["surcharge_relief"]
+2027-06-10 타주택=1 주택+부수토지 landNature=undefined houses=2 iss=[]
+    agg tax=624670000 loc=62467000 :: primary[g750000000 l0 r0.62 +0.2 - sus-] asset-1798169920426-2[g750000000 l195000000 r0.42 +undefined - sus-]
+      W:[주 자산(주택)] 일시적 2주택 비과세 특례(소득세법 시행령 §155①)를 적용하지 않았습니다 — 신규주택 취득일부터 3년 이내 종전주택 양도 미충족(신규주택 취득일 2016-03-01, 처분기한 2019-03-04, 양도(예정)일 2027-06-10) — 역상 말일 2019-03-01이 토요일·공휴일이라 기한이 2019-03-04까지 늘어났습니다(국세기 고지=["surcharge_relief"]
+2027-06-10 타주택=1 부수토지+주택 landNature=appurtenant_to_housing houses=2 iss=["0:landNature:자산 1: 주택부수토지를 첫 자산으로 넣고 주택을 함께 양도하는 자산으로 넣으면 1세대1주택 판정에 필요한 세대·거주기간·조정대상지역 입력이 열리지 않아 계산할 수 없습니다. 주택을 첫 자산으로, 이 토지를 함께 양도하는 자산(주택부수토지)으로 입력하세요 — 배율"]
+    agg tax=907435000 loc=90743500 :: primary[g750000000 l0 r0.62 +0.2 - sus-] asset-h2[g750000000 l0 r0.62 +0.2 - sus-]
+      W:[자산 1] 일시적 2주택 비과세 특례(소득세법 시행령 §155①)를 적용하지 않았습니다 — 신규주택 취득일부터 3년 이내 종전주택 양도 미충족(신규주택 취득일 2016-03-01, 처분기한 2019-03-04, 양도(예정)일 2027-06-10) — 역상 말일 2019-03-01이 토요일·공휴일이라 기한이 2019-03-04까지 늘어났습니다(국세기본법 §
+      W:[주 자산(토지)] 함께 양도한 부수토지 카드 — 짝 주택이 다주택 중과(「소득세법」 §104⑦) 대상이라 「주택(이에 딸린 토지를 포함한다)」인 이 부수토지에도 중과 규정(§104⑦ 세율, ⑨의 보유기간 2년 미만 세율 비교)을 적용하고 장기보유특별공제는 배제했습니다(§95② 본문 괄호 「같은 조 제7항 각 호에 따른 자산」 제외 — §104⑦ 각 호 자 고지=["surcharge_relief"]
+2027-06-10 타주택=2 부수토지 단독 landNature=appurtenant_to_housing houses=undefined iss=[]
+    single n=undefined undefined app=undefined sus=false cr=- bar=- xr=[] +undefined ltd=390000000 tax=432435000 loc=43243500
+      W: 고지=[]
+2027-06-10 타주택=2 standalone 토지 landNature=non_appurtenant houses=undefined iss=[]
+    single n=undefined undefined app=undefined sus=false cr=- bar=- xr=[] +undefined ltd=390000000 tax=432435000 loc=43243500
+      W: 고지=[]
+2027-06-10 타주택=2 주택(대조) landNature=undefined houses=3 iss=[]
+    single n=3 multi_house_3plus app=undefined sus=false cr=- bar=- xr=[] +0.3 ltd=0 tax=1057185000 loc=105718500 ref=757685000
+      W: 고지=["surcharge_relief"]
+2027-06-10 타주택=2 주택+부수토지 landNature=undefined houses=3 iss=[]
+    agg tax=699420000 loc=69942000 :: primary[g750000000 l0 r0.72 +0.3 - sus-] asset-1798169920453-2[g750000000 l195000000 r0.42 +undefined - sus-]
+      W: 고지=["surcharge_relief"]
+2027-06-10 타주택=2 부수토지+주택 landNature=appurtenant_to_housing houses=3 iss=["0:landNature:자산 1: 주택부수토지를 첫 자산으로 넣고 주택을 함께 양도하는 자산으로 넣으면 1세대1주택 판정에 필요한 세대·거주기간·조정대상지역 입력이 열리지 않아 계산할 수 없습니다. 주택을 첫 자산으로, 이 토지를 함께 양도하는 자산(주택부수토지)으로 입력하세요 — 배율"]
+    agg tax=1057185000 loc=105718500 :: primary[g750000000 l0 r0.72 +0.3 - sus-] asset-h2[g750000000 l0 r0.72 +0.3 - sus-]
+      W:[주 자산(토지)] 함께 양도한 부수토지 카드 — 짝 주택이 다주택 중과(「소득세법」 §104⑦) 대상이라 「주택(이에 딸린 토지를 포함한다)」인 이 부수토지에도 중과 규정(§104⑦ 세율, ⑨의 보유기간 2년 미만 세율 비교)을 적용하고 장기보유특별공제는 배제했습니다(§95② 본문 괄호 「같은 조 제7항 각 호에 따른 자산」 제외 — §104⑦ 각 호 자 고지=["surcharge_relief"]

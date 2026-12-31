@@ -106,7 +106,7 @@ describe("영위연수 제안 — suggestFBOperatingYears", () => {
 });
 
 describe("resolveFamilyBusinessRequirements — 통합 resolve", () => {
-  const death = "2024-05-10"; // 신고기한 2024-11-30
+  const death = "2024-05-10"; // 신고기한 2024-11-30(토) → 12-02
   it("FB-04: heirIsAdultOverride=true + birthDate 미입력 → override 우선 충족", () => {
     const r = resolveFamilyBusinessRequirements(
       baseFb({ heirIsAdultOverride: true }),
@@ -141,28 +141,27 @@ describe("resolveFamilyBusinessRequirements — 통합 resolve", () => {
   });
   it("신고기한 도출 일치", () => {
     const r = resolveFamilyBusinessRequirements(baseFb(), undefined, death);
-    expect(r.filingDeadline).toBe("2024-11-30");
+    expect(r.filingDeadline).toBe("2024-12-02"); // 11-30(토) → 국세기본법 §5①
   });
 });
 
 describe("FB-21: 전 요건 자동충족 → eligible=true (통합)", () => {
   it("자연인 가업상속인 전 요건 충족", () => {
-    const death = "2024-05-10"; // 신고기한 2024-11-30
+    const death = "2024-05-10"; // 신고기한 2024-11-30(토) → 12-02
     const input = baseFb({
       heirEngagementStartDate: "2021-05-10", // 3년 종사
-      heirOfficerAppointDate: "2024-11-30", // 신고기한 당일
-      heirCEOAppointDate: "2026-11-30", // +2년 당일
+      heirOfficerAppointDate: "2024-12-02", // 신고기한 당일
+      heirCEOAppointDate: "2026-12-02", // +2년 당일
     });
     const resolved = resolveFamilyBusinessRequirements(input, "2000-01-01", death);
     const r = calcFamilyBusinessDeductionPhase2({
       input: resolved.resolvedInput,
       estateItems: undefined,
       familyBusinessValueOverride: 1_000_000_000,
-      taxIfNoFBD: 0,
       lawRef: "상증법 §18의2",
       resolvedMeta: { filingDeadline: resolved.filingDeadline, source: resolved.source },
     });
     expect(r.detail.eligible).toBe(true);
-    expect(r.detail.resolvedRequirements?.filingDeadline).toBe("2024-11-30");
+    expect(r.detail.resolvedRequirements?.filingDeadline).toBe("2024-12-02");
   });
 });

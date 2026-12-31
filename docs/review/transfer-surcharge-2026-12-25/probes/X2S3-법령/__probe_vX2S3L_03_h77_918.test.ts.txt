@@ -1,0 +1,29 @@
+/** 관찰 4(§77 부적격 + 5호 선언) · 관찰 5(918 결격 칩 ↔ 취득일) */
+import { it } from "vitest";
+import { calc, calcForm, cl, logger, menu, menuForm, ml, other, R, strs, type J } from "./__probe_vX2S3L_lib";
+const log = logger("03_h77_918");
+const RE5 = /감면주택|§167의3①5호|제167조의3제1항제5호|§77|공익사업/;
+it("관찰 4", async () => {
+  // 서초 주택 2019-10-07 취득(고시일 2020-08-03 → 고시일 전 2년 미만) · 협의매수 2021-06-10(2021.2.17. 이후 — SR-128 시기 문제 배제)
+  const exp = (notice: string): J => ({ transferCause: "public_expropriation", expropriationNoticeDate: notice, reductions: [{ type: "public_expropriation", expropriationCash: "1100000000", expropriationBond: "0", expropriationBondHoldingYears: "none", expropriationApprovalDate: notice }] });
+  const houses = () => [other("h1", { acquisitionDate: "2011-02-14" }), other("h2", { acquisitionDate: "2015-11-30", regionCode: R.gwanak })];
+  const dec = { sellingHouseExclusion: { isTaxSpecialExemption: true } };
+  const run = async (lab: string, td: string, a: J, form: J, hs: J[]) => { const o = { td, price: "1100000000", asset: { regionCode: R.seocho, fixedAcquisitionPrice: "640000000", addressJibun: "서울특별시 서초구 서초동 7", ...a }, houses: hs, form }; const x = await calc(calcForm(o));
+    log(`[계산기] ${lab} :: ${cl(x, 330)}\n   감면종류=${x.r.reductionTypeApplied} §77·5호 언급=${JSON.stringify(strs({ w: x.r.warnings, d: x.r.multiHouseSurchargeDetail, s: x.r.steps, p: x.r.publicExpropriationDetail }, RE5).map((s) => s.slice(0, 260)))}`);
+    const y = await menu(menuForm(o)); log(`   ${ml(y, 330)} 알림·확인=${JSON.stringify(strs(y.dd, /감면주택|§77|확인 필요/).map((s) => s.slice(0, 220)))}`); };
+  for (const d of [false, true]) await run(`§77 부적격(고시 2020-08-03 · 취득 2019-10-07) 선언=${d}`, "2021-06-10", { acquisitionDate: "2019-10-07", ...exp("2020-08-03") }, d ? dec : {}, houses());
+  for (const d of [false, true]) await run(`§77 적격 대조(취득 2016-10-07) 선언=${d}`, "2021-06-10", { acquisitionDate: "2016-10-07", ...exp("2020-08-03") }, d ? dec : {}, houses());
+  for (const d of [false, true]) await run(`2주택 · 2026-08-12 · §77 부적격(고시 2024-05-20 · 취득 2023-01-09) 선언=${d}`, "2026-08-12", { acquisitionDate: "2023-01-09", ...exp("2024-05-20") }, d ? dec : {}, houses().slice(0, 1));
+  await run("§77 입력 없음 · 선언만(일반 매매)", "2021-06-10", { acquisitionDate: "2016-10-07" }, dec, houses());
+  await run("§99의2 부적격 대조 선언", "2021-06-10", { acquisitionDate: "2016-10-07", reductions: [{ type: "new_992" }] }, dec, houses());
+}, 60000);
+const E = (reg: string, o: J = {}): J => ({ isLongTermRental: true, isRegisteredRental: true, rentalType: "E", rentalStartOfficialPrice: "250000000", rentIncreaseUnder5Pct: true, businessRegistrationDate: reg, rentalRegistrationDate: reg, rentalRegisteredDate: reg, rentalStartDate: reg, isApartment: false, officialPrice: "390000000", ...o });
+it("관찰 5", async () => {
+  for (const acq of ["2018-09-12", "2018-09-13", "2018-09-14"]) for (const [lab, s] of [["칩 끔", {}], ["칩 켬", { isExcluded918Rule: true }], ["칩 켬 + 증빙", { isExcluded918Rule: true, hasContractDepositProof: true }]] as [string, J][]) {
+    const o = { td: "2026-08-12", houses: [other("r1", { acquisitionDate: acq, regionCode: R.gwanak, addressJibun: "서울특별시 관악구 신림동 5", ...E("2018-11-05", s) })] };
+    const x = await calc(calcForm(o)); const b = (x.body.houses ?? []).find((h: J) => h.id !== x.body.sellingHouseId);
+    log(`[다른 주택 마목] 취득 ${acq} ${lab} 전송={acq:${b?.acquisitionDate},918:${b?.isExcluded918Rule},proof:${b?.hasContractDepositProof},reg:${b?.regionCode}} :: ${cl(x, 300, /결격|918|2018|조정대상지역 공고|임대/)}`);
+    if (lab === "칩 켬") log(`   ${ml(await menu(menuForm(o)), 300)}`);
+  }
+  for (const acq of ["2018-09-13", "2018-09-14"]) { const o = { td: "2028-12-12", asset: { acquisitionDate: acq }, houses: [other("g1")], form: { sellingHouseExclusion: { longTermRental: E("2018-11-05", { isExcluded918Rule: true }) } } }; for (const on of [true, false]) { if (!on) o.form.sellingHouseExclusion.longTermRental.isExcluded918Rule = false; const x = await calc(calcForm(o)); log(`[양도 주택 마목 · 2028-12-12] 취득 ${acq} 칩=${on} :: ${cl(x, 300, /결격|918|2018|임대/)}`); } }
+}, 60000);

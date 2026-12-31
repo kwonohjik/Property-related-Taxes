@@ -1,0 +1,39 @@
+== B 거주 24
+  ⑧ ["rentalHousingException.postRegistrationResidenceMonths:자산: 임대→거주 전환 주택 시나리오 — 사업자등록·임대사업자 등록 이후 거주기간(개월)을 입력하세요 (소령 §155⑳1호)."]
+  현재 houses=0 n=2 t=undefined app=undefined sus=false cr=- xr=[only_general_two_house] exc=[] ex=false calc=290610000 tot=319671000
+      W:장기임대주택 거주주택 특례(소득세법 시행령 §155⑳)가 요건을 충족하지 못해 임대주택 1호를 세대 주택 수에 넣어(2주택) 계산했습니다 — 1세대1주택 비과세·
+      W:의무임대기간(의무무상·의무사용기간)을 채우기 전인 임대주택등을 장기임대주택등으로 보아 중과를 배제했습니다(소득세법 시행령 §167의3④). 이후 그 요건을 채우지
+  주입 n=2 t=undefined app=undefined sus=false cr=- xr=[only_general_two_house] exc=[] ex=false calc=290610000 tot=319671000
+      W:장기임대주택 거주주택 특례(소득세법 시행령 §155⑳)가 요건을 충족하지 못해 임대주택 1호를 세대 주택 수에 넣어(2주택) 계산했습니다 — 1세대1주택 비과세·
+      W:의무임대기간(의무무상·의무사용기간)을 채우기 전인 임대주택등을 장기임대주택등으로 보아 중과를 배제했습니다(소득세법 시행령 §167의3④). 이후 그 요건을 채우지
+== B 거주 24 · 12억 이하
+  ⑧ ["rentalHousingException.postRegistrationResidenceMonths:자산: 임대→거주 전환 주택 시나리오 — 사업자등록·임대사업자 등록 이후 거주기간(개월)을 입력하세요 (소령 §155⑳1호)."]
+  현재 houses=0 n=2 t=undefined app=undefined sus=false cr=- xr=[only_general_two_house] exc=[] ex=false calc=129060000 tot=141966000
+      W:장기임대주택 거주주택 특례(소득세법 시행령 §155⑳)가 요건을 충족하지 못해 임대주택 1호를 세대 주택 수에 넣어(2주택) 계산했습니다 — 1세대1주택 비과세·
+      W:의무임대기간(의무무상·의무사용기간)을 채우기 전인 임대주택등을 장기임대주택등으로 보아 중과를 배제했습니다(소득세법 시행령 §167의3④). 이후 그 요건을 채우지
+  주입 n=2 t=undefined app=undefined sus=false cr=- xr=[only_general_two_house] exc=[] ex=false calc=129060000 tot=141966000
+      W:장기임대주택 거주주택 특례(소득세법 시행령 §155⑳)가 요건을 충족하지 못해 임대주택 1호를 세대 주택 수에 넣어(2주택) 계산했습니다 — 1세대1주택 비과세·
+      W:의무임대기간(의무무상·의무사용기간)을 채우기 전인 임대주택등을 장기임대주택등으로 보아 중과를 배제했습니다(소득세법 시행령 §167의3④). 이후 그 요건을 채우지
+== B 거주 0(불성립)
+  ⑧ ["rentalHousingException.postRegistrationResidenceMonths:자산: 임대→거주 전환 주택 시나리오 — 사업자등록·임대사업자 등록 이후 거주기간(개월)을 입력하세요 (소령 §155⑳1호)."]
+  현재 houses=0 n=2 t=undefined app=undefined sus=false cr=- xr=[only_general_two_house] exc=[] ex=false calc=290610000 tot=319671000
+      W:장기임대주택 거주주택 특례(소득세법 시행령 §155⑳)가 요건을 충족하지 못해 임대주택 1호를 세대 주택 수에 넣어(2주택) 계산했습니다 — 1세대1주택 비과세·
+      W:의무임대기간(의무무상·의무사용기간)을 채우기 전인 임대주택등을 장기임대주택등으로 보아 중과를 배제했습니다(소득세법 시행령 §167의3④). 이후 그 요건을 채우지
+  주입 n=2 t=undefined app=undefined sus=false cr=- xr=[only_general_two_house] exc=[] ex=false calc=290610000 tot=319671000
+      W:장기임대주택 거주주택 특례(소득세법 시행령 §155⑳)가 요건을 충족하지 못해 임대주택 1호를 세대 주택 수에 넣어(2주택) 계산했습니다 — 1세대1주택 비과세·
+      W:의무임대기간(의무무상·의무사용기간)을 채우기 전인 임대주택등을 장기임대주택등으로 보아 중과를 배제했습니다(소득세법 시행령 §167의3④). 이후 그 요건을 채우지
+== B 거주 24 + 어린이집
+  ⑧ ["rentalHousingException.postRegistrationResidenceMonths:자산: 임대→거주 전환 주택 시나리오 — 사업자등록·임대사업자 등록 이후 거주기간(개월)을 입력하세요 (소령 §155⑳1호)."]
+  현재 houses=0 n=2 t=undefined app=undefined sus=false cr=- xr=[only_general_two_house] exc=[] ex=false calc=290610000 tot=319671000
+      W:장기임대주택 거주주택 특례(소득세법 시행령 §155⑳)가 요건을 충족하지 못해 임대주택 1호를 세대 주택 수에 넣어(2주택) 계산했습니다 — 1세대1주택 비과세·
+      W:의무임대기간(의무무상·의무사용기간)을 채우기 전인 임대주택등을 장기임대주택등으로 보아 중과를 배제했습니다(소득세법 시행령 §167의3④). 이후 그 요건을 채우지
+  주입 n=2 t=undefined app=undefined sus=false cr=- xr=[daycare_center_5years] exc=[] ex=false calc=290610000 tot=319671000
+      W:장기임대주택 거주주택 특례(소득세법 시행령 §155⑳)가 요건을 충족하지 못해 임대주택 1호를 세대 주택 수에 넣어(2주택) 계산했습니다 — 1세대1주택 비과세·
+== A 성립 + 어린이집
+  ⑧ []
+  현재 houses=0 n=2 t=undefined app=undefined sus=false cr=- xr=[long_term_rental_residence] exc=[] ex=false calc=20085000 tot=22093500
+      W:장기임대주택 1호가 임대기간요건을 채우기 전에 거주주택을 양도해 특례를 적용했습니다(소득세법 시행령 §155㉑). 이후 임대기간요건을 충족하지 못하게 되면(임대의
+      W:2019.2.12 이전에 취득한 거주주택(또는 부칙 경과조치 해당)과 함께 마목·바목 임대주택을 보유하고 있습니다. 대통령령 제29523호 부칙 제7조①은 201
+  주입 n=2 t=undefined app=undefined sus=false cr=- xr=[long_term_rental_residence] exc=[] ex=false calc=20085000 tot=22093500
+      W:장기임대주택 1호가 임대기간요건을 채우기 전에 거주주택을 양도해 특례를 적용했습니다(소득세법 시행령 §155㉑). 이후 임대기간요건을 충족하지 못하게 되면(임대의
+      W:2019.2.12 이전에 취득한 거주주택(또는 부칙 경과조치 해당)과 함께 마목·바목 임대주택을 보유하고 있습니다. 대통령령 제29523호 부칙 제7조①은 201

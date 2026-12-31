@@ -15,6 +15,7 @@ import { isRedevelopmentPath } from "./transfer-per-asset-direct";
 import { gbPartModes } from "@/lib/calc/transfer-tax-split-acq-mode";
 import { partNeedsOwnAcqStd } from "@/lib/calc/transfer-tax-split-acq-mode";
 import { isRedevSuccessorAptActualOnly } from "@/lib/calc/redev-acquisition-price-source";
+import { visibleAssetAcqFlags } from "@/lib/calc/asset-acq-mode-hidden";
 import type { BundledAssetInput } from "@/lib/tax-engine/types/bundled-sale.types";
 import type { BundledAssetKind } from "@/lib/tax-engine/types/bundled-sale.types";
 import { apportionBundledSale } from "@/lib/tax-engine/bundled-sale-apportionment";
@@ -54,7 +55,9 @@ export function toBundledKind(kind: AssetForm["assetKind"]): BundledAssetKind {
 export function isLumpSumMode(a: AssetForm): boolean {
   // 승계조합원 완공 APT는 실거래가 전용 — 남은 추계 플래그를 읽지 않는다(④⑤⑧과 같은 술어 · 계획서 redev-successor-bg-acq-method Q-2 a).
   if (isRedevSuccessorAptActualOnly(a)) return false;
-  return a.useEstimatedAcquisition || a.isAppraisalAcquisition || a.isSalesCaseAcquisition;
+  // 이월과세(증여)·신축(자가건축)의 남은 플래그도 읽지 않는다 — ④와 같은 leaf(상가 환산 토글만 보인다 · 계획서 carryover-actual-stale-estimated-flag).
+  const v = visibleAssetAcqFlags(a);
+  return v.useEst || v.appraisal || v.salesCase;
 }
 
 /**

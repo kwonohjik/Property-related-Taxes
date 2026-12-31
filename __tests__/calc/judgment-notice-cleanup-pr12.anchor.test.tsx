@@ -19,7 +19,8 @@ import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
 import { revokeOneHouseExemption } from "@/lib/tax-engine/one-house/revoke-exemption";
 import { applyNonResidentVerdict } from "@/lib/tax-engine/one-house/non-resident";
 import { NEW_HOUSE_ORIGIN_UNCONFIRMED_ID, NEW_HOUSE_PRESALE_HOLDING_ID } from "@/lib/tax-engine/one-house/new-house-origin";
-import { RURAL_FARM_FACTS_UNCONFIRMED_ID, RURAL_FARMLAND_990_ERA_ID } from "@/lib/tax-engine/one-house/rural-return-to-farm-facts";
+import { REPLACEMENT_SMALL_PROJECT_ERA_ID } from "@/lib/tax-engine/one-house/replacement-house";
+import { RURAL_FARM_FACTS_UNCONFIRMED_ID } from "@/lib/tax-engine/one-house/rural-return-to-farm-facts";
 import { POP_DECLINE_71_2_UNCONFIRMED_ID } from "@/lib/tax-engine/transfer-reductions/population-decline-71-2";
 import { RENTAL_NOT_APPLIED_TAXABLE_REASON } from "@/lib/tax-engine/one-house/rental-housing-verdict";
 import { mkCase, observeRaw } from "./_one-house-pr3a-judge-route";
@@ -43,7 +44,7 @@ const GENERAL_OPEN = "89-2-open:소득세법 시행령 §156의2⑤";
 describe("D-37 비과세 회수 필터", () => {
   it("#43·#44 비과세 전제 고지·89-2-open(원조합원·일반 모두 — I-26)·89-2-reading(I-26 표 확장)은 거르고 다른 고지는 남긴다", () => {
     const j = revokeOneHouseExemption(
-      withUndetermined([NEW_HOUSE_PRESALE_HOLDING_ID, RURAL_FARMLAND_990_ERA_ID, ORIGINAL_OPEN, GENERAL_OPEN, "89-2-reading:0", "other-notice"]),
+      withUndetermined([NEW_HOUSE_PRESALE_HOLDING_ID, REPLACEMENT_SMALL_PROJECT_ERA_ID, ORIGINAL_OPEN, GENERAL_OPEN, "89-2-reading:0", "other-notice"]),
     );
     expect(j.undetermined.map((u) => u.id)).toEqual(["other-notice"]);
   });

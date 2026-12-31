@@ -1,0 +1,25 @@
+import { it } from "vitest";
+import { run, dump, G, SP, CH, CH2, GS, cash } from "./helpers";
+import type { Heir } from "@/lib/tax-engine/types/inheritance-gift.types";
+import { buildSummaryTable } from "@/lib/calc/heir-allocation-summary";
+import { buildAllocationNotices } from "@/lib/calc/heir-allocation-notices";
+import { buildFilingForm9Data } from "@/lib/calc/filing-form-9-data";
+const REN: Heir = { id: "ren", relation: "child", name: "포기", birthDate: "1979-01-01", isHeir: false } as Heir;
+const p = (t: string, r: ReturnType<typeof run>, h: Heir[]) => { console.log(t, JSON.stringify(dump(r))); console.log("   notes", buildAllocationNotices(buildSummaryTable(r, h), r.finalTax).map((n) => n.key + ": " + n.text.slice(0, 160)).join(" || "));
+  const f = buildFilingForm9Data(r, h, "2026-01-01").values; console.log("   form9", JSON.stringify(Object.fromEntries(["㉑","㉓","㉔","㉕","㉘","㉙","㉚","㉛","㉜","㉝","㉞","㊲"].map((k) => [k, f[k]])))); };
+it("S1 퍼즈 재현 — 포기 상속인 특례 + 작은 상속재산", () => {
+  const h = [SP, CH, REN];
+  p("S1", run(h, [cash("a", "sp", 26369691), cash("b", "ch", 82125118)], [G({ doneeId: "ch", giftDate: "2013-01-01", giftAmount: 7215977, giftTaxBase: 0 }), G({ doneeId: "ren", giftDate: "2016-01-01", giftAmount: 1466174603, giftTaxBase: 966174603, giftTaxPaid: 96617460, specialTreatmentType: "startup" })], { deathDate: "2017-06-01" }), h);
+});
+it("S2 특례(장남 15억·과표 10억·세 1억) + 일반(차남 3억·과표 2.5억·세 4천만) · 상속재산 1억", () => {
+  const h = [SP, CH, CH2];
+  const g = [G({ doneeId: "ch", giftDate: "2020-01-01", giftAmount: 15e8, giftTaxBase: 10e8, giftTaxPaid: 1e8, specialTreatmentType: "startup" }), G({ doneeId: "ch2", giftDate: "2022-01-01", giftAmount: 3e8, giftTaxBase: 2.5e8, giftTaxPaid: 4e7 })];
+  p("S2 배우자 상속", run(h, [cash("a", "sp", 1e8)], g), h);
+  p("S2 차남 상속", run(h, [cash("a", "ch2", 1e8)], g), h);
+  p("S2 장남 상속", run(h, [cash("a", "ch", 1e8)], g), h);
+});
+it("S3 세대생략 할증까지 특례가 흡수", () => {
+  const h = [SP, CH, GS];
+  const g = [G({ doneeId: "ch", giftDate: "2020-01-01", giftAmount: 30e8, giftTaxBase: 25e8, giftTaxPaid: 2.5e8, specialTreatmentType: "startup" })];
+  p("S3", run(h, [cash("a", "sp", 25e8), cash("b", "gs", 2e8)], g, { ded: { spouseActualAmount: 25e8 } }), h);
+});

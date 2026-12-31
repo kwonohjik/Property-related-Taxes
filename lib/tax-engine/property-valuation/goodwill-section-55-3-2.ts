@@ -45,15 +45,16 @@ export function hasSection59_2PersonalPeriod(evaluationDate: Date | undefined): 
 }
 
 /**
- * §55③ 배제 사유 라벨 — 1호(청산·부동산 80%)는 사용자 사유, 그 밖에는 날짜로 성립한 2호가 앞선다.
+ * §55③ 배제 사유 라벨 — 1호(§54④1호 청산 · 3호 부동산 80%) → 2호(고른 사유 · 날짜로 성립) 순. 5·6호는 배제 사유가 아니다.
  * orchestrator·⑧·화면이 같은 술어를 쓴다.
  */
 export function resolveGoodwillExclusionReason(
-  userReason: UnlistedNetAssetOnlyReason | undefined,
+  reasons: readonly UnlistedNetAssetOnlyReason[],
   autoLt3y: boolean,
 ): UnlistedNetAssetOnlyReason | undefined {
-  if (userReason === "liquidation" || userReason === "real_estate_80") return userReason;
-  return autoLt3y ? "lt3y" : userReason;
+  if (reasons.includes("liquidation")) return "liquidation";
+  if (reasons.includes("real_estate_80")) return "real_estate_80";
+  return autoLt3y || reasons.includes("lt3y") ? "lt3y" : undefined;
 }
 
 export interface GoodwillProvisoResolution {

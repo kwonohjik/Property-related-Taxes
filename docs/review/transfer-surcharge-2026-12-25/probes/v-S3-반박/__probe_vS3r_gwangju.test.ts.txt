@@ -1,0 +1,17 @@
+import { it } from "vitest";
+import { HOUSE, mk, run, issues, line, other, logger } from "./__probe_vS3r_lib";
+import { populationDeclineLocationExcluded, classifyPopulationDeclineArea, taxFilteredPopulationDeclineDesignation } from "@/lib/tax-engine/data/population-decline-areas";
+it("vS3r 광주", async () => {
+  const log = logger("gwangju");
+  const P: [string, string][] = [["광주 동구(12)", "1221010100"], ["광주 동구(29)", "2911010100"], ["광주 서구(12)", "1224010100"], ["광주 남구(12)", "1227010100"], ["광주 북구(12)", "1230010100"], ["광주 광산구(12)", "1233010100"], ["대전 중구", "3014010100"], ["부산 북구", "2632010100"], ["담양군(12)", "1271025000"]];
+  for (const [n, code] of P) {
+    log(`\n== ${n} ${code} auto=${JSON.stringify(classifyPopulationDeclineArea(code, "2026-09-15"))} excl(decline)=${populationDeclineLocationExcluded(code, "decline", "2026-09-15")} excl(interest)=${populationDeclineLocationExcluded(code, "interest", "2026-09-15")} filtered=${JSON.stringify(taxFilteredPopulationDeclineDesignation(code, "2026-09-15"))} filtered1101=${JSON.stringify(taxFilteredPopulationDeclineDesignation(code, "2026-11-01"))}`);
+    for (const [sn, s] of [["기본(손대지 않음)", {}], ["켬·유형 미선택", { isPopulationDeclineArea: true }], ["켬+관심", { isPopulationDeclineArea: true, populationAreaType: "interest" }], ["켬+감소", { isPopulationDeclineArea: true, populationAreaType: "decline" }]] as [string, object][]) {
+      const f = mk({ asset: HOUSE({ regionCode: "1171010100", acquisitionDate: "2013-04-01", fixedAcquisitionPrice: "600000000", actualSalePrice: "1500000000", addressJibun: "서울특별시 송파구 잠실동 1", standardPriceAtTransfer: "1000000000" }), td: "2026-12-15",
+        houses: [other("h1"), other("h2", { regionCode: code, region: "capital", acquisitionDate: "2026-09-15", officialPrice: "280000000", acquisitionOfficialPrice: "270000000", ...s })] });
+      const x = await run(f);
+      const h2 = (x.body?.houses ?? []).find((h: any) => h.id === "h2");
+      log(`${sn}: body.h2={pop:${h2?.isPopulationDeclineArea},type:${h2?.populationAreaType},acqP:${h2?.acquisitionOfficialPrice},code:${h2?.regionCode}} ${line(x, 170)}\n     제외=${JSON.stringify(x.d?.excludedHouses)} iss=${JSON.stringify(issues(f))}`);
+    }
+  }
+}, 60000);

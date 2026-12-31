@@ -1,0 +1,13 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<object>()), checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { form, run, brief, gen, rental, log, menuForm, menu, menuBrief } from "./__probe_C5_lib";
+const TD = "2026-12-01";
+it("base", async () => {
+  log("== base");
+  log("일반3 " + brief(await run(form(TD, [gen("h1"), gen("h2")]))));
+  log("E 10년+ x2 " + brief(await run(form(TD, [rental("h1", "E", "2015-01-01"), rental("h2", "E", "2015-01-01")]))));
+  log("E 8년 x2 " + brief(await run(form(TD, [rental("h1", "E", "2019-01-01"), rental("h2", "E", "2019-01-01")]))));
+  log("E 1개 5% 없음 " + brief(await run(form(TD, [rental("h1", "E", "2015-01-01", { rentIncreaseUnder5Pct: false }), rental("h2", "E", "2015-01-01")]))));
+  log(menuBrief(await menu(menuForm(TD, [rental("h1", "E", "2015-01-01"), rental("h2", "E", "2015-01-01")]))));
+  log(menuBrief(await menu(menuForm(TD, [gen("h1"), gen("h2")]))));
+});

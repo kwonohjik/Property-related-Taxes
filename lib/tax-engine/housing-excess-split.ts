@@ -183,6 +183,7 @@ type EngineFacts = Pick<
   TransferTaxInput,
   | "propertyType"
   | "acquisitionCause"
+  | "reductionAcquisitionCause"
   | "useEstimatedAcquisition"
   | "acquisitionMethod"
   | "inheritedAcquisition"
@@ -244,7 +245,8 @@ export function housingExcessAreaOfInput(input: EngineFacts): number {
 export function housingExcessSplitAppliesToInput(input: EngineFacts): boolean {
   return housingExcessSplitApplies({
     isPlainHousing: input.propertyType === "housing" && !input.pre1990Land && !input.redevelopment,
-    isPurchase: (input.acquisitionCause ?? "purchase") === "purchase",
+    // 이월과세 미적용 비교 입력(B)은 «매매»로 바뀌어 들어온다 — 실제 원인은 증여라 A처럼 범위 밖이다(화면도 5칸을 받지 않는다).
+    isPurchase: (input.acquisitionCause ?? "purchase") === "purchase" && input.reductionAcquisitionCause !== "carryover_gift",
     // 상속·증여(단순 증여 — 이월과세·부담부증여는 취득원인이 달라 제외) + 보충적 평가 주택 + 가업상속·토지 취득원인 혼합이 아닌 것(#17-5 ②).
     suppValuedInherited:
       (input.acquisitionCause === "inheritance" || input.acquisitionCause === "gift") &&
@@ -276,6 +278,22 @@ export function housingExcessSplitAppliesToInput(input: EngineFacts): boolean {
     usesPhd: phdSplitPathTaken(input),
     excessAreaM2: housingExcessAreaOfInput(input),
     extensionAddedAreaM2: input.propertyType === "housing" ? houseExtensionSplitAreaM2({ ...appurtenantLandFactsOfInput(input), extension: input.houseFootprintExtension, transferDate: input.transferDate }) : 0,
+  });
+}
+
+/**
+ * 부담부증여 × 토지·건물 같은 날 매매 취득 주택의 배율 초과분을 나누는 입력인가(취득일 다름은 §159 파트 입력이 따로 맡는다).
+ * 호출부는 `burdenedGiftInfo`의 토지·건물 기준시가 4칸으로 파트를 만든다 — 클라이언트 술어는 `housingExcessNeedsBgStdSplit`.
+ */
+export function bgSameDayExcessSplitApplies(input: EngineFacts): boolean {
+  if (input.transferType !== "burdened_gift" || (input.acquisitionCause ?? "purchase") !== "purchase") return false;
+  if (isBeforeHousePriceFirstDisclosure(input.acquisitionDate)) return false;
+  return housingExcessSplitAppliesToInput({
+    ...input,
+    transferType: undefined,
+    useEstimatedAcquisition: false,
+    preHousingDisclosure: undefined,
+    houseFootprintExtension: undefined,
   });
 }
 

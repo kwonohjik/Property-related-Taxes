@@ -1,0 +1,26 @@
+import { it, vi, expect } from "vitest";
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), useSearchParams: () => new URLSearchParams(), usePathname: () => "/calc/transfer-tax" }));
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => { const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>(); return { ...actual, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => actual.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { mk, run, other, issues, singleView, bundledView, multi, multiView, asset, log, around, type J } from "./__probe_U1_lib";
+const KW = /중과|유예|§104|장기보유특별공제 배제/;
+const D: Record<string, J> = {
+  "유예(가목) 2026-05-09": { form: { transferDate: "2026-05-09" } },
+  "비조정 2024": { form: { transferDate: "2024-06-01", isRegulatedArea: false }, asset: { regionCode: "4211010100", addressJibun: "강원 춘천" } },
+};
+it("단건·다건·함께 — 한시 유예", async () => {
+  for (const [k, o] of Object.entries(D)) {
+    const f = mk({ n: 2, ...o });
+    const s = await run(f);
+    log("\n#### 단건", k, "⑧", issues(f).filter((x) => !x.startsWith("5")).join("|"), s.err ?? `tax=${s.r.calculatedTax} sus=${s.r.isSurchargeSuspended} basis=${s.r.surchargeSuspensionBasis} clause=${s.r.surchargeSuspensionClause}`);
+    if (!s.err) around(singleView(s, f), KW, 70).forEach((x) => log("  -", x));
+    const m = await multi([f]);
+    log("#### 다건", k, m.err ?? `tax=${m.r.calculatedTax}`);
+    if (!m.err) { log("  warnings", JSON.stringify(m.r.warnings)); around(multiView(m), KW, 70).forEach((x) => log("  -", x)); }
+    const g = mk({ houses: [other("h1")], form: { ...(o.form ?? {}), contractTotalPrice: "2000000000" }, assets: [asset(1, o.asset ?? {}), asset(2, { ...(o.asset ?? {}), assetKind: "land", addressJibun: "강원 춘천 토지", regionCode: "4211010100", landArea: "100", acquisitionArea: "100", transferArea: "100" })] });
+    const b = await run(g);
+    log("#### 함께", k, "⑧", issues(g).join("|").slice(0, 300), b.err ?? `mode=${b.mode} tax=${b.r.calculatedTax}`);
+    if (!b.err && b.mode === "bundled") { log("  warnings", JSON.stringify(b.r.warnings)); around(bundledView(b, g), KW, 70).forEach((x) => log("  -", x)); }
+  }
+  expect(1).toBe(1);
+}, 60000);

@@ -291,4 +291,9 @@ export interface InheritanceAcquisitionResult {
    * `added` = 채택 가액에 더했는가(③ 환산 채택이면 false). `acquisitionPrice`는 더한 뒤 값이다.
    */
   incidentalCost?: { amount: number; added: boolean };
+  /**
+   * [echo] 함께 양도 배율 분리 카드일 때만 — `acquisitionPrice`는 이 카드 몫이고, 자산 전체 채택값과 면적을 여기 남긴다
+   * (계획서 split-pre-deemed-inherited-land-double-deduction.plan.md Q-4 (a)).
+   */
+  areaSplit?: { wholeAcquisitionPrice: number; cardAreaM2: number; totalAreaM2: number; part: "appurtenant" | "excess" };
 }

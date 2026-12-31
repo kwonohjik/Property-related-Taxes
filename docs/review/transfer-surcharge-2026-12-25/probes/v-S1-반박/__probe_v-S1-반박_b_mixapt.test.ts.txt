@@ -1,0 +1,30 @@
+import { it } from "vitest";
+import { mk, run, issues, sum, line, logger, HOUSE, LAND, MIX, APT, type J } from "./__probe_v-S1-반박_lib";
+const log = logger("b_mixapt");
+const L = (o: J = {}) => LAND({ landNature: "appurtenant", assetId: "asset-L", actualSalePrice: "500000000", fixedAcquisitionPrice: "120000000", acquisitionArea: "90", transferArea: "90", ...o });
+it("G1-02 · G1-06 · G1-01 n0", async () => {
+  const go = async (nm: string, assets: J[], n: number, td = "2026-06-10", form: J = {}) => {
+    const f = mk({ assets, n, td, form }); const x = await run(f); const s = sum(x);
+    log(`## ${nm} n${n} ${td} iss=${JSON.stringify(issues(f))}\n   houses=${x.body?.houses?.length} comp=${JSON.stringify(x.body?.companionAssets?.map((c: J) => ({ ln: c.landNature, ar: c.areaM2, k: c.assetKind })))} pt=${x.body?.propertyType} fp=${x.body?.buildingFootprintArea}\n   ${line(s, 420)}`);
+  };
+  for (const n of [1, 2]) {
+    await go("APT+부수", [APT({ buildingFootprintArea: "100", isUrbanArea: true }), L()], n);
+    await go("APT+나대지", [APT({ buildingFootprintArea: "100", isUrbanArea: true }), L({ landNature: "standalone" })], n);
+    await go("APT단독", [APT({ buildingFootprintArea: "100", isUrbanArea: true })], n);
+    await go("주택(정착100)+부수", [HOUSE({ buildingFootprintArea: "100", isUrbanArea: true }), L()], n);
+    await go("겸용+부수", [MIX(), L()], n);
+    await go("겸용+나대지", [MIX(), L({ landNature: "standalone" })], n);
+    await go("겸용단독", [MIX()], n);
+  }
+  await go("겸용+부수 2027", [MIX(), L()], 1, "2027-06-10");
+  // G1-06 토지 단건 부수토지
+  for (const n of [0, 1, 2]) {
+    await go("토지단건 부수", [{ ...L({ actualSalePrice: "2000000000", fixedAcquisitionPrice: "500000000" }), assetId: "asset-1" }], n);
+    await go("토지단건 나대지", [{ ...L({ landNature: "standalone", actualSalePrice: "2000000000", fixedAcquisitionPrice: "500000000" }), assetId: "asset-1" }], n);
+  }
+  // G1-01 비과세 축 10억+10억 n0
+  const HL = { actualSalePrice: "1000000000", fixedAcquisitionPrice: "250000000" };
+  await go("10+10 빈칸", [HOUSE(HL), L({ ...HL, acquisitionArea: "100", transferArea: "100" })], 0);
+  await go("10+10 정착100", [HOUSE({ ...HL, buildingFootprintArea: "100", isUrbanArea: true }), L({ ...HL, acquisitionArea: "100", transferArea: "100" })], 0);
+  await go("한장20", [HOUSE()], 0);
+}, 60000);

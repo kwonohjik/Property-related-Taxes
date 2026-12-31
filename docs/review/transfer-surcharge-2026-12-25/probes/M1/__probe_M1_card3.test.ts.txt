@@ -1,0 +1,32 @@
+import { describe, it } from "vitest";
+import { mk, SC, logger, judge, head, calc, chead, errs, calcBody } from "./__probe_M1_lib";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const log = logger("card3");
+const unit = (id: string, over: any = {}) => ({ unitId: id, businessRegistrationDate: "2019-03-01", rentalRegistrationDate: "2019-03-01", rentalRegisteredDate: "2019-03-01", rentalCategory: "long_general", rentalAcquisitionType: "purchase", isApartment: false, region: "seoul-metro", regionCode: SC, standardPriceAtRentalStart: "250000000", acquisitionOfficialPrice: "250000000", isNationalSizeHousing: true, hasMinimum2Units: false, rentalMonths: "88", requirementsConfirmed: true, isExcluded918Rule: true, hasContractDepositProof: false, ...over });
+const rhe = (units: any[]) => ({ rentalHousingException: { applyException: true, scenario: "A", priorRentalExemptionHistory: "none", rentalUnits: units } });
+const SIM = { acquisitionPrice: "500000000", expenses: "0" };
+const U = [unit("u1")];
+describe("card3", () => {
+  it("menu vs calc, card-only", async () => {
+    const A: [string, any][] = [
+      ["기본", mk("2026-07-01", rhe(U), [])],
+      ["상속 양도(별도세대, 5년 내)", mk("2026-07-01", { ...rhe(U), acquisitionCause: "inheritance", acquisitionDate: "2023-06-01", decedentAcquisitionDate: "2010-01-01", sellingInheritedSameHousehold: "no" }, [])],
+      ["상속 양도 + 명부1(대조)", mk("2026-07-01", { acquisitionCause: "inheritance", acquisitionDate: "2023-06-01", decedentAcquisitionDate: "2010-01-01", sellingInheritedSameHousehold: "no" }, [{}])],
+      ["어린이집", mk("2026-07-01", rhe(U), [], { sellingHouseExclusion: { isDayCareCenter: true, dayCareOperationYears: "6", dayCareInUse: true } })],
+      ["사원용", mk("2026-07-01", rhe(U), [], { sellingHouseExclusion: { isEmployeeHousing: true, freeProvisionYears: "12", employeeHousingInUse: true } })],
+      ["소송", mk("2026-07-01", rhe(U), [], { sellingHouseExclusion: { isLitigationHousing: true, litigationPending: true } })],
+      ["조특법 감면(5호)", mk("2026-07-01", rhe(U), [], { sellingHouseExclusion: { isTaxSpecialExemption: true } })],
+      ["저당권 실행", mk("2026-07-01", { ...rhe(U), acquisitionDate: "2024-01-05" }, [], { sellingHouseExclusion: { isMortgageExecution: true } })],
+      ["원조합원(기존주택 2005·완공 2025)", mk("2026-05-01", { ...rhe(U), acquisitionDate: "2025-01-05", sellingHouseRebuildKind: "original_member_house", sellingHouseExistingAcquisitionDate: "2005-01-01" }, [])],
+      ["정비구역 yes · 1억", mk("2026-07-01", { ...rhe(U), standardPriceAtTransfer: "100000000" }, [], { sellingHouseExclusion: { redevelopmentZoneAnswer: "yes" } })],
+      ["정비구역 yes · 1억 명부1", mk("2026-07-01", { standardPriceAtTransfer: "100000000" }, [{}], { sellingHouseExclusion: { redevelopmentZoneAnswer: "yes" } })],
+      ["정비구역 미답 · 1억 명부1", mk("2026-07-01", { standardPriceAtTransfer: "100000000" }, [{}], {})],
+      ["위기취득", mk("2026-07-01", { ...rhe(U), acquisitionDate: "2010-06-01" }, [])],
+    ];
+    for (const [k, f] of A) {
+      const d = await judge(f, SIM); const c = await calc(f); const b: any = buildMultiHouseSurchargeApiBody(f).property; const cb = (await calcBody(f)).body;
+      log(k, "| errs", errs(f), "menu", head(d), d.simulation?.withSurcharge?.totalTax, "checks", (d.headline?.narrative?.checks ?? []).map((x: string) => x.slice(0, 160)), "| calc", c.status, c.err?.fieldErrors ?? "", chead(c.result), c.result?.totalTax, "| houses 전송 menu", b.houses?.length, "calc", cb?.houses?.length);
+    }
+  });
+});

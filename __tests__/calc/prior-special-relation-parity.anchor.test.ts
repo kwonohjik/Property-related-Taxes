@@ -45,7 +45,9 @@ it("차단 문구 — 결정 문언과 법령 상수", () => {
 
 // ── 상속 ─────────────────────────────────────────────
 const cash = (v: number): EstateItem => ({ id: "c", category: "cash", name: "현금", marketValue: v });
-const H = (h: Partial<Heir> & Pick<Heir, "id" | "relation">): Heir => ({ name: h.id, residentNumber: "6001011234567", ...h }) as Heir;
+// 카드마다 다른 주민번호 — 같은 번호 두 장은 「같은 사람」으로 막힌다(생년월일·성별은 앞 7자리라 그대로)
+let rrnSeq = 0;
+const H = (h: Partial<Heir> & Pick<Heir, "id" | "relation">): Heir => ({ name: h.id, residentNumber: `6001011${String(++rrnSeq).padStart(6, "0")}`, ...h }) as Heir;
 const HEIRS: Heir[] = [
   H({ id: "child", relation: "child" }),
   H({ id: "spouse", relation: "spouse" }),
@@ -55,7 +57,7 @@ const HEIRS: Heir[] = [
   H({ id: "subSpouse", relation: "other", isHeir: true, substituteGroupId: "g1", substituteForRelation: "child", substituteRole: "spouse" }),
   H({ id: "nephew", relation: "other", isHeir: true, substituteGroupId: "g2", substituteForRelation: "sibling", substituteRole: "descendant" }),
   H({ id: "legatee", relation: "legatee", residentNumber: "9001011234567" }),
-  H({ id: "genSkip", relation: "legatee", residentNumber: "9001011234567", isGenerationSkipBeneficiary: true }),
+  H({ id: "genSkip", relation: "legatee", residentNumber: "9001011234568", isGenerationSkipBeneficiary: true }),
   { id: "corp", name: "법인", relation: "corporate", isForProfit: true } as Heir,
 ];
 const heirGift = (doneeId: string, over: Partial<PriorGift> = {}): PriorGift => {
