@@ -184,7 +184,7 @@ export function rentalNoticesForEarlyReturn(
   // 거주 통산 문장은 불성립에서도 싣는다: 「모름」이 불성립의 원인일 수 있고, STEP 2.5 「적용 불가」 경로도 싣는다. 불성립 사실은 `prhpUnmetOtherExemptionNotice`가 단다.
   // 세대 구성 불성립(composition)도 「특례를 적용했습니다」가 사실이 아니다(composition-revoke D-2).
   const pending = unmet ? undefined : buildRentalPeriodPendingNotice(eligibility.periodPendingUnitIndexes);
-  const consolidation = rentalResidenceConsolidationText(effectiveInput);
+  const consolidation = rentalResidenceConsolidation(effectiveInput)?.text;
   const overlap = !unmet && overlapNotice ? [overlapNotice] : [];
   return [...(pending ? [pending] : []), ...(consolidation ? [consolidation] : []), ...overlap, ...(eligibility.notices ?? [])];
 }
@@ -192,9 +192,9 @@ export function rentalNoticesForEarlyReturn(
 /**
  * 별건 ⑥ — §155⑳1호 「거주기간 2년」에 통산한 증여·상속 전 동일세대 거주 내역(결과 표시용). 통산분이 없거나 A가 아니면 undefined
  * (B의 거주요건은 등록 이후 거주기간이라 이 통산을 쓰지 않는다). 정면 회신이 있어 확인 필요 고지가 아니다(사용자 결정 2026-10-19 Q-1).
- * 세액 경로(STEP 2.5 계산 단계)와 전액 비과세 조기반환(안내)이 같은 문장을 쓴다.
+ * 세액 경로(STEP 2.5 계산 단계)와 전액 비과세 조기반환(안내)이 같은 문장을 쓴다. 계산 단계 제목은 통산한 거주의 종류를 따른다.
  */
-export function rentalResidenceConsolidationText(input: TransferTaxInput): string | undefined {
+export function rentalResidenceConsolidation(input: TransferTaxInput): { label: string; text: string } | undefined {
   const effectiveInput = houseJudgmentView(input);
   if (effectiveInput.rentalHousingException?.scenario !== "A") return undefined;
   const own = effectiveInput.residencePeriodMonths;
@@ -210,15 +210,16 @@ export function rentalResidenceConsolidationText(input: TransferTaxInput): strin
     ...(rebuilt > 0 ? [`헐린 주택 거주 ${rebuilt}개월(${REDEVELOPMENT.REDEV_RESIDENCE_AGGREGATION}1호)`] : []),
     ...(household > 0 ? [`${before} 전 같은 세대 거주 ${household}개월`] : []),
   ].join(" + ");
-  return (
+  const kinds = [...(rebuilt > 0 ? ["헐린 주택"] : []), ...(household > 0 ? ["동일세대"] : [])].join("·");
+  const text =
     `장기임대주택 보유자 거주주택 특례의 거주기간 — ${parts} = ${total}개월을 ` +
     "「거주기간 2년」 요건 판정에 통산했습니다" +
     (household <= 0
       ? "(장기보유특별공제 거주기간 공제율에는 넣지 않습니다)."
       : (effectiveInput.carryoverRateResidence?.building ?? 0) > 0
       ? `(서면-2022-부동산-2643 · 서면-2016-부동산-3992). 배우자에게 증여받아 이월과세가 적용되므로 장기보유특별공제 표2 거주기간별 공제율에도 더했습니다(${SPOUSE_CARRYOVER_RESIDENCE_RULING}).`
-      : "(장기보유특별공제 거주기간 공제율에는 넣지 않습니다 · 서면-2022-부동산-2643 · 서면-2016-부동산-3992).")
-  );
+      : "(장기보유특별공제 거주기간 공제율에는 넣지 않습니다 · 서면-2022-부동산-2643 · 서면-2016-부동산-3992).");
+  return { label: `거주주택 거주기간 — ${kinds} 거주 통산`, text };
 }
 
 /**

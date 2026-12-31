@@ -24,7 +24,7 @@ import { resolveHighValueHouseThreshold, resolveHighValuePriceCheck } from "./on
 import { qualifiesWinWinRental } from "./transfer-tax-exemption-requirements";
 import {
   buildEligibilityContext,
-  rentalResidenceConsolidationText,
+  rentalResidenceConsolidation,
   rentalUnmetReasonText,
 } from "./transfer-tax-rental-housing-judge";
 import type {
@@ -313,9 +313,9 @@ export function runRentalHousingExceptionStep(
 
   // 별건 ⑥ — 통산한 거주 개월을 결과에 남긴다(정면 회신이 있어 확인 필요 고지는 내지 않는다 — 사용자 결정 2026-10-19 Q-1).
   // 전액 비과세 조기반환(`rentalNoticesForEarlyReturn`)과 같은 문장이다.
-  const consolidationText = rentalResidenceConsolidationText(judged);
-  if (consolidationText) {
-    steps.push({ label: "거주주택 거주기간 — 동일세대 거주 통산", formula: consolidationText, amount: 0, legalBasis: rheBasis });
+  const consolidation = rentalResidenceConsolidation(judged);
+  if (consolidation) {
+    steps.push({ label: consolidation.label, formula: consolidation.text, amount: 0, legalBasis: rheBasis });
   }
 
   // applied=false: 미적용 사유를 steps에 기록하여 결과 화면에서 노출 (침묵 실패 차단)
