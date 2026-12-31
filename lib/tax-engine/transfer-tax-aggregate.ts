@@ -12,6 +12,7 @@
  * 기존 단건 엔진(`calculateTransferTax`)을 건별로 재사용하며, 상위에서 합산·통산·비교과세 수행.
  */
 
+import { comparableDeterminedTaxOf } from "./transfer-tax-aggregate-reduction-per-clause";
 import { assumeSurchargeRelief, hasUnansweredSurchargeRelief, withSurchargeReliefReference } from "./transfer-surcharge-relief";
 import {
   resolveFilingUnitCarryoverScope,
@@ -221,6 +222,7 @@ function aggregateWithUnits(
   const { overrides, comparisons } = resolveFilingUnitCarryoverScope(
     eligible,
     (ov) => run(ov).determinedTax,
+    (ov) => comparableDeterminedTaxOf(run(ov)),
   );
   const final = run(overrides);
 

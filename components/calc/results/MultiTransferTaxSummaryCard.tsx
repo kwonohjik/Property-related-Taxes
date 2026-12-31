@@ -202,6 +202,11 @@ export function MultiTransferTaxSummaryCard({
                 감면세액을 뺀 세액이 더 큰 방법을 적용했습니다(소득세법 §104⑤ 괄호).
               </p>
             )}
+            {comparativeTaxView(result)?.reason === "lower_burden" && (
+              <p className="text-muted-foreground" data-testid="comparative-lower-burden-note">
+                감면세액을 뺀 세액이 같아 총 납부세액이 적은 방법을 적용했습니다(소득세법 §104⑤ 확인 필요).
+              </p>
+            )}
           </div>
         )}
 

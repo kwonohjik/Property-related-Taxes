@@ -58,10 +58,13 @@ const MAX_PASSES = 2;
  * @param eligibleIndices ②3호 비교까지 도달한 자산의 index. ②1호(수용)·②2호(1세대1주택)·
  *   ③ 기간초과·관계 부적격으로 **이미 배제된 자산은 넣지 않는다** — 그 배제가 우선이다.
  * @param determinedTaxOf 주어진 assignment로 집계를 돌려 **결정세액**(가산세 前 · §92③2호)을 돌려준다.
+ * @param comparableOf 전액 감면의 절사 잔액을 뺀 결정세액. 주면 결정세액과 이 값이 **둘 다** 적을 때만 배제한다 — 한쪽만 적으면 원 미만 절사가
+ *   만든 차이다(잔액을 빼는 것은 전액 감면인 호뿐이라, 구성이 다른 두 시나리오에서 한쪽만 1원 줄 수 있다).
  */
 export function resolveFilingUnitCarryoverScope(
   eligibleIndices: readonly number[],
   determinedTaxOf: (overrides: CarryoverScenarioOverrides) => number,
+  comparableOf?: (overrides: CarryoverScenarioOverrides) => number,
 ): {
   overrides: CarryoverScenarioOverrides;
   comparisons: Map<number, FilingUnitCarryoverComparison>;
@@ -76,14 +79,20 @@ export function resolveFilingUnitCarryoverScope(
   for (let pass = 0; pass < MAX_PASSES; pass++) {
     let changed = false;
     for (const i of eligibleIndices) {
-      const withCarryover = determinedTaxOf({ ...assignment, [i]: "A" });
-      const without = determinedTaxOf({ ...assignment, [i]: "B" });
-      comparisons.set(i, {
-        determinedTaxWithCarryover: withCarryover,
-        determinedTaxWithout: without,
-      });
+      const scenarioA: CarryoverScenarioOverrides = { ...assignment, [i]: "A" };
+      const scenarioB: CarryoverScenarioOverrides = { ...assignment, [i]: "B" };
+      const withCarryover = determinedTaxOf(scenarioA);
+      const without = determinedTaxOf(scenarioB);
       // ②3호는 「**적은** 경우」에만 ①을 적용하지 않는다 — 동률은 적용 유지.
-      const adopted: "A" | "B" = withCarryover < without ? "B" : "A";
+      // 적을 때만 잔액을 뺀 값을 다시 본다(집계를 한 번 더 돌리므로).
+      const residueFree = withCarryover < without && comparableOf ? [comparableOf(scenarioA), comparableOf(scenarioB)] : undefined;
+      // 절사 잔액 때문에 적어 보였을 뿐인 적용 유지는 잔액을 뺀 두 값을 싣는다 — 「적은데 적용」으로 읽히면 안 된다.
+      const byResidue = residueFree !== undefined && residueFree[0] >= residueFree[1];
+      const adopted: "A" | "B" = withCarryover < without && !byResidue ? "B" : "A";
+      comparisons.set(i, {
+        determinedTaxWithCarryover: byResidue ? residueFree[0] : withCarryover,
+        determinedTaxWithout: byResidue ? residueFree[1] : without,
+      });
       if (assignment[i] !== adopted) {
         assignment[i] = adopted;
         changed = true;
