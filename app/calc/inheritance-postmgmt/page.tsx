@@ -9,6 +9,8 @@
  * 본 마법사(/calc/inheritance)와 시간축 분리 — 별도 페이지.
  */
 
+import { farmingDecreeText } from "@/lib/tax-engine/data/farming-decree-article";
+import { farmingPostMgmtDecree } from "@/lib/tax-engine/data/farming-decree-article";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { Suspense, useMemo, useState } from "react";
 import { formatFarmingLimit } from "@/lib/tax-engine/data/farming-deduction-limit";
@@ -247,6 +249,9 @@ function FarmingPostMgmtPageInner() {
   }, [isFourthParaViolation, actDate, violationDate, inheritanceStartDate, effectiveFilingDeadline, originalDeduction, originalReturn, disposalError, dateError, stockGroundMissing, interestRateMissing, interestRate]);
 
   const reportArticle = farmingReportArticle(inheritanceStartDate || undefined, violationDate || undefined);
+  const decree = farmingPostMgmtDecree(inheritanceStartDate || undefined);
+  const d = (s: string) => farmingDecreeText(s, inheritanceStartDate || undefined);
+  const isCurrentDecree = decree.rate === "§16⑦";
 
   // 부표 6이 쓰는 계산 입력 — 결과는 입력이 바뀌면 사라지므로 화면의 결과와 어긋나지 않는다
   const [besshiInput, setBesshiInput] = useState<FarmingPostMgmtInput | null>(null);
@@ -274,7 +279,7 @@ function FarmingPostMgmtPageInner() {
       <header className="space-y-2">
         <h1 className="text-2xl font-bold">영농상속공제 사후관리 시뮬레이터</h1>
         <p className="text-sm text-muted-foreground">
-          {articles.farmingPostMgmt}·§18의3⑥ + 시행령 §16⑥⑦⑧⑩ 추징·이자상당액·신고기한 계산.
+          {articles.farmingPostMgmt}·§18의3⑥ + 시행령 {isCurrentDecree ? "§16⑥⑦⑧⑩" : [decree.justified, decree.rate, decree.interest?.replace("상증령 ", "")].filter(Boolean).join("·")} 추징·이자상당액·신고기한 계산.
           5년 사후관리 위반({shortArticle(articles.farmingPostMgmt)}) 또는 조세포탈·회계부정 형 확정(§18의3⑥, 행위일 요건 있음) 시 사용.
         </p>
       </header>
@@ -390,9 +395,15 @@ function FarmingPostMgmtPageInner() {
             <p className="text-xs text-rose-700 dark:text-rose-300">이자율을 입력하세요.</p>
           )}
           <p className="text-micro text-muted-foreground">
-            현행 {(CURRENT_SURCHARGE_RATE * 100).toFixed(1)}% (국세기본법 시행규칙 §19의3 — 연 1천분의 31).
+            현행 {(CURRENT_SURCHARGE_RATE * 100).toFixed(1)}% (국세기본법 시행규칙 §19의3 — 연 1천분의 31).{" "}
             {/* 이자상당액 근거는 트랙마다 다르다 — ④ 처분·종사중단은 령 §16⑧, ⑥2호 조세포탈·회계부정은 령 §16⑩ (RO2612 r2-aux-results-03) */}
-            {isFourthParaViolation ? INH.FARMING_POSTMGMT_INTEREST : INH.FARMING_FRAUD_INTEREST}3호는 <strong>부과 당시</strong>의 율을 적용하므로 고시가 바뀌면 직접 입력하세요.
+            {!isFourthParaViolation || isCurrentDecree ? (
+              <>{isFourthParaViolation ? INH.FARMING_POSTMGMT_INTEREST : INH.FARMING_FRAUD_INTEREST}3호는 <strong>부과 당시</strong>의 율을 적용하므로 고시가 바뀌면 직접 입력하세요.</>
+            ) : decree.interest ? (
+              <>{decree.interest}이 준용하는 이자 계산식은 <strong>부과 당시</strong>의 율을 적용하므로 고시가 바뀌면 직접 입력하세요.</>
+            ) : (
+              <>고시가 바뀌면 직접 입력하세요.</>
+            )}
           </p>
         </div>
         {dateError && (
@@ -421,7 +432,7 @@ function FarmingPostMgmtPageInner() {
       {/* 정당사유 — §18의3④ 트랙만 */}
       {isFourthParaViolation && (
         <section className="space-y-2">
-          <h2 className="text-sm font-semibold">정당한 사유 (§16⑥, 선택)</h2>
+          <h2 className="text-sm font-semibold">정당한 사유 ({d("§16⑥")}, 선택)</h2>
           <p className="text-caption text-muted-foreground">
             적용 시 추징 면제. 사유에 해당하지 않으면 빈칸 유지.
           </p>
@@ -434,7 +445,7 @@ function FarmingPostMgmtPageInner() {
               { value: "", label: "해당 없음", description: "정당사유 없음 (추징 적용)" },
               ...JUSTIFIED_REASON_OPTIONS.filter(
                 (o) => o.value !== "corporate_stock_disposal" || violation === "asset_disposed",
-              ),
+              ).map((o) => ({ ...o, description: d(o.description) })),
             ]}
             onChange={(v) => {
               setJustifiedReason(v);
@@ -447,7 +458,7 @@ function FarmingPostMgmtPageInner() {
               <ToggleCard
                 tone="emerald"
                 size="sm"
-                title="법인주식 처분 후에도 최대주주 지위 유지 (§16⑥6호 단서)"
+                title={d("법인주식 처분 후에도 최대주주 지위 유지 (§16⑥6호 단서)")}
                 checked={maintainsMajorShareholder}
                 onCheckedChange={setMaintainsMajorShareholder}
                 data-testid="fp-maintains-major-shareholder"
@@ -461,6 +472,7 @@ function FarmingPostMgmtPageInner() {
                   setStockGround(v);
                   setStockProvisoMet(false);
                 }}
+                deathDate={inheritanceStartDate || undefined}
                 provisoMet={stockProvisoMet}
                 onProvisoMetChange={setStockProvisoMet}
               />
@@ -501,7 +513,7 @@ function FarmingPostMgmtPageInner() {
                   ? FRAUD_EXCLUDED_TEXT[result.fraudActExcluded].detail
                   : result.outsideManagementPeriod
                     ? `상속개시일부터 5년 경과 후 처분·종사중단 — ${shortArticle(articles.farmingPostMgmt)} 추징 대상 아님 (세액·이자 0원)`
-                    : "§16⑥ 정당사유 적용 — 추징세액·이자상당액 모두 0원"}
+                    : d("§16⑥ 정당사유 적용 — 추징세액·이자상당액 모두 0원")}
               </p>
             </div>
           ) : (
@@ -516,7 +528,10 @@ function FarmingPostMgmtPageInner() {
                 </div>
                 <div>
                   <p className="text-xs text-muted-foreground">
-                    이자상당액 ({isFourthParaViolation ? INH.FARMING_POSTMGMT_INTEREST : INH.FARMING_FRAUD_INTEREST})
+                    {(() => {
+                      const basis = isFourthParaViolation ? decree.interest : INH.FARMING_FRAUD_INTEREST;
+                      return basis ? `이자상당액 (${basis})` : "이자상당액";
+                    })()}
                   </p>
                   <p className="font-semibold text-amber-700 dark:text-amber-400">
                     + {formatKRW(result.interestAmount)}

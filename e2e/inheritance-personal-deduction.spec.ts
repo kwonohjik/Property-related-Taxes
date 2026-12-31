@@ -135,7 +135,7 @@ test.describe("상속세 그 밖의 인적공제 §20 (P0+P2)", () => {
     await expect(editor.getByText(/장애인 성별/)).not.toBeVisible();
   });
 
-  test("PD-3: 장애인 ON + 성별 미선택 → 계산 차단 + '성별을 입력하세요' 오류 (⑧ validation)", async ({
+  test("PD-3: 장애인 ON + 성별 미선택 → 1단계에서 차단 + '성별을 입력하세요' 오류", async ({
     page,
   }) => {
     test.setTimeout(90_000);
@@ -147,18 +147,14 @@ test.describe("상속세 그 밖의 인적공제 §20 (P0+P2)", () => {
     const editor = page.getByTestId("heir-editor-0");
     await editor.getByText("장애인", { exact: true }).click(); // 장애 ON, 성별 미선택
 
-    await closeHeirEditModal(page); // 상속인 편집 모달 닫고 다음
-    await page.getByRole("button", { name: /^다음/ }).click(); // Step0→1
-    await addLandAsset(page);
-    await nextSteps(page, 3); // 1→2→3→4
-    await page.getByRole("button", { name: /계산하기/ }).click();
+    await closeHeirEditModal(page);
+    await page.getByRole("button", { name: /^다음/ }).click(); // Step0에서 차단
 
-    // 검증 오류 노출 + 결과 미표시 (차단)
     await expect(page.getByText(/성별을 입력하세요/)).toBeVisible({ timeout: 5_000 });
-    await expect(page.getByRole("heading", { name: "상속세 과세 요약" })).not.toBeVisible();
+    await expect(page.getByRole("button", { name: /상속재산 추가/ })).toHaveCount(0);
   });
 
-  test("PD-4: 2016.6.1. 상속 장애인 — 당시 생명표 없음 → 직접 입력 안내 · 미입력이면 계산 차단(⑧)", async ({ page }) => {
+  test("PD-4: 2016.6.1. 상속 장애인 — 당시 생명표 없음 → 직접 입력 안내 · 미입력이면 1단계에서 차단", async ({ page }) => {
     test.setTimeout(120_000);
 
     await gotoStep0(page, ["2016", "6", "1"]);
@@ -173,12 +169,8 @@ test.describe("상속세 그 밖의 인적공제 §20 (P0+P2)", () => {
     await expect(editor.getByText(/2016\.12\.2\. 전이면 당시 공표된 생명표/).first()).toBeVisible();
 
     await closeHeirEditModal(page);
-    await page.getByRole("button", { name: /^다음/ }).click();
-    await addLandAsset(page);
-    await nextSteps(page, 3);
-    await page.getByRole("button", { name: /계산하기/ }).click();
-    await expect(page.getByText(/기대여명 직접 입력/).first()).toBeVisible({ timeout: 5_000 });
-    await expect(page.getByRole("heading", { name: "상속세 과세 요약" })).not.toBeVisible();
+    await page.getByRole("button", { name: /^다음/ }).click(); // Step0에서 차단
+    await expect(page.getByTestId("inheritance-step-error").filter({ hasText: /기대여명 직접 입력/ })).toBeVisible({ timeout: 5_000 });
   });
 
   test("PD-5: 2016.6.1. 상속 장애인 기대여명 직접 입력 62.3 → 2016년 버림 62년(직접 입력) × 1천만", async ({ page }) => {

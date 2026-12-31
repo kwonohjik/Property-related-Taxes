@@ -15,6 +15,7 @@
  *       inline 자동 펼침은 부모 Shell의 onUpdate 콜백에서 처리
  */
 
+import { farmingDecreeText } from "@/lib/tax-engine/data/farming-decree-article";
 import { useState } from "react";
 import { EstimatedValuePreview } from "@/components/calc/property-valuation-preview";
 import {
@@ -143,7 +144,7 @@ export function EstateItemAdvancedPanel({
               )}
               {hiddenItems.includes("farming") && (
                 <div>
-                  <HintBadge tone="amber">영농상속 자산 (시행령 §16⑤)</HintBadge>
+                  <HintBadge tone="amber">{farmingDecreeText("영농상속 자산 (시행령 §16⑤)", deathDate)}</HintBadge>
                   <FarmingCategorySection item={item} onUpdate={onUpdate} deathDate={deathDate} />
                 </div>
               )}

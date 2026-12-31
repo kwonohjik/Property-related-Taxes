@@ -4,6 +4,7 @@
  * `inheritance-deduction-suggest`에서 다시 내보낸다. 금융재산공제 §22② 검사(`section22-major-shareholder-conflict`)도
  * 이 값을 읽는데, 그쪽이 suggest 모듈을 직접 import하면 순환(suggest → financial-deduction-notices → §22② 검사)이 된다.
  */
+import { farmingDecreeText } from "@/lib/tax-engine/data/farming-decree-article";
 import type { DeductionSuggestion } from "@/lib/calc/inheritance-deduction-suggest";
 import { safeMultiplyThenDivide } from "@/lib/tax-engine/tax-utils";
 import { computeSecuredClaim } from "@/lib/tax-engine/valuation/resolve-estate-item-value";
@@ -291,10 +292,10 @@ export function suggestFarmingAssetValue(
   return {
     value,
     reason: useAllocation
-      ? `영농상속 자산 합 (자격자 분배분)${mortgageReason} (시행령 §16⑤)`
-      : `영농상속 자산 합${mortgageReason} (시행령 §16⑤)`,
+      ? farmingDecreeText(`영농상속 자산 합 (자격자 분배분)${mortgageReason} (시행령 §16⑤)`, deathDate)
+      : farmingDecreeText(`영농상속 자산 합${mortgageReason} (시행령 §16⑤)`, deathDate),
     breakdown,
     isApplicable: true,
-    notes: notes.length > 0 ? notes : undefined,
+    notes: notes.length > 0 ? notes.map((n) => farmingDecreeText(n, deathDate)) : undefined,
   };
 }

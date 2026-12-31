@@ -24,6 +24,8 @@
  *   - 공제액(§18의2⑩)은 이 양도세에서 빼지 않는다 — 문구가 오해 없게
  */
 
+import { articleModalBasis } from "@/lib/tax-engine/data/inheritance-deduction-article";
+import { inheritanceDeductionArticles } from "@/lib/tax-engine/data/inheritance-deduction-article";
 import { useState } from "react";
 import { CurrencyInput } from "@/components/calc/inputs/CurrencyInput";
 import { FieldCard } from "@/components/calc/inputs/FieldCard";
@@ -150,6 +152,7 @@ export function StockFamilyBusinessCard(props: Props) {
   const shares = parseIntOrUndef(lot ? lot.shareCount : form.shareCount) ?? 0;
   const acquisitionDate = toOptionalDate(lot ? lot.acquisitionDate : form.acquisitionDate);
   const cgtEraOk = acquisitionDate ? isFamilyBusinessCgtEra(acquisitionDate) : true;
+  const articles = inheritanceDeductionArticles((lot ? lot.acquisitionDate : form.acquisitionDate) || undefined);
   const frac = fb && preview !== null ? basisToFraction(fb.fbRateBasis) : null;
   const valuation =
     form.acquisitionActualInputMode === "total"
@@ -178,7 +181,7 @@ export function StockFamilyBusinessCard(props: Props) {
             <LawArticleModal legalBasis="소득세법 §97의2 ④" label="§97의2④" />
             <LawArticleModal legalBasis="소득세법 시행령 §163의2 ③" label="시행령 §163의2③" />
             <LawArticleModal legalBasis="소득세법 시행령 §163의2 ④" label="시행령 §163의2④" />
-            <LawArticleModal legalBasis="상속세및증여세법 §18의2" label="상증법 §18의2" />
+            <LawArticleModal legalBasis={articleModalBasis(articles.familyBusiness)} label={articles.familyBusiness} />
           </div>
 
           {/* 이력 불러오기 — 법인 주식 후보 · 양도일 era별 법정량 (단건 전용 — lot은 직접 입력) */}
@@ -276,7 +279,7 @@ export function StockFamilyBusinessCard(props: Props) {
               <div className="space-y-2" data-testid={`${tid}-pair-deduction`}>
                 <CurrencyInput
                   label="가업상속공제금액 (원)"
-                  hint="상속세 과세가액에서 공제한 가업상속공제액(상증법 §18의2①)"
+                  hint={`상속세 과세가액에서 공제한 가업상속공제액(${articles.familyDefinition})`}
                   value={fields.fbDeductionAmount}
                   onChange={(v) => patch({ fbDeductionAmount: v })}
                   data-field={fieldPath("fbDeductionAmount")}
@@ -284,7 +287,7 @@ export function StockFamilyBusinessCard(props: Props) {
                 />
                 <CurrencyInput
                   label="가업상속 재산가액 (원)"
-                  hint="상증법 §18의2① 각 호 외의 부분 전단에 따른 가업상속 재산가액"
+                  hint={`${articles.familyDefinition}${articles.familyDefinition.startsWith("구 ") ? "" : " 각 호 외의 부분 전단"}에 따른 가업상속 재산가액`}
                   value={fields.fbBusinessEstateValue}
                   onChange={(v) => patch({ fbBusinessEstateValue: v })}
                   data-field={fieldPath("fbBusinessEstateValue")}
@@ -401,7 +404,7 @@ export function StockFamilyBusinessCard(props: Props) {
                 의제 취득가액이 일반 §97 취득가액과 달라도 반드시 적용됩니다.
               </p>
               <p className="text-xs text-rose-800 dark:text-rose-200">
-                상증법 §18의2⑩의 양도소득세 상당액은 가업상속 사후관리로 상속세를 추징할 때 상속세 산출세액에서 빼는 금액입니다 —
+                {articles.familyCgtCredit}의 양도소득세 상당액은 가업상속 사후관리로 상속세를 추징할 때 상속세 산출세액에서 빼는 금액입니다 —
                 이 양도소득세에서 빼지 않으며, 결과 화면에는 안내용으로만 표시됩니다.
               </p>
             </ToneCard>

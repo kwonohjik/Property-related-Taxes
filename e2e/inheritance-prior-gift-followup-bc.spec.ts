@@ -21,9 +21,9 @@ async function gotoStep3WithChild(page: import("@playwright/test").Page) {
   await page.getByLabel("일").first().fill("1");
   // 자녀를 주민번호 없이 추가 → birthDate 미도출 → C의 "증여 당시 미성년" 수동 토글 노출 조건 충족.
   // (RRN 입력 시 HeirEditor가 birthDate를 자동 도출 → MinorAtGiftToggleBlock이 자동판정 안내로 분기되어 토글 미표시)
-  // Step0 진행은 deathDate + 상속인 1명만 요구(collectStepErrors step 0) — RRN 미입력도 네비 가능.
+  // 생년월일 원천이 없으면 Step0 「다음」은 막힌다 → 단계 표시 원을 눌러 이동한다(StepIndicator는 검증 없이 이동).
   await addHeir(page, "heir", "child", { residentNumber: "" });
-  await page.getByRole("button", { name: /^다음/ }).click(); // → Step1
+  await page.getByTestId("step-circle-1").click(); // → Step1
 
   // Step1: 토지 자산 3억 (자산 종류 picker 라벨 변경 + 추가 직후 편집 모달 자동 오픈 →
   // 공용 addLandAsset 헬퍼로 면적·단가 입력 후 모달 자동 닫음). 추정상속재산 산정용 estate.

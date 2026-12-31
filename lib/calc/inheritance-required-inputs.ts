@@ -6,6 +6,8 @@
  *
  * 2026-09-30 Zod↔엔진 필수 점검 2차(#6·#7·#10·#11).
  */
+import { disabledLifeTableMessage } from "@/lib/calc/disabled-life-table-validate";
+import { isPassportNumber } from "@/lib/calc/resident-number";
 import { isUnrealIsoDate } from "./prior-gift-date-rule";
 import {
   parseResidentNumber,
@@ -48,6 +50,74 @@ export function heirLacksBirthDateSource(
   if (heir.relation === "corporate" || heir.birthDate || heir.isFetus) return false;
   const rrn = heir.residentNumber;
   return !(rrn && isCompleteResidentNumber(rrn) && parseResidentNumber(rrn));
+}
+
+/** 자연인 상속인의 주민등록번호 형식·생년월일 원천 — ⑧·1단계 진행 공용. 첫 문제 하나만. */
+export function heirIdentityIssue(heirs: readonly Heir[]): string | null {
+  // 앞 6자리에서 생년월일·성별 도출 (13자리 입력, 앞 7자리만 파싱 — 뒷자리 체크섬 미검증). 법인 제외.
+  for (const heir of heirs) {
+    if (heir.relation === "corporate") continue;
+    const who = heir.name?.trim() || "상속인";
+    const passport = isPassportNumber(heir.residentNumber ?? "");
+    if (heir.residentNumber && !passport && !isCompleteResidentNumber(heir.residentNumber)) {
+      return `${who}의 주민등록번호 형식이 올바르지 않습니다. (13자리 숫자)`;
+    }
+    if (heirLacksBirthDateSource(heir)) {
+      if (passport) return `${who}의 생년월일을 직접 입력하세요. (여권번호에서는 생년월일을 알 수 없습니다)`;
+      // 외국인 등록번호 등으로 주민번호가 없으면 생년월일 직접입력을 허용 (fallback)
+      return heir.residentNumber
+        ? `${who}의 주민등록번호 앞자리에서 생년월일을 도출할 수 없습니다. 앞 7자리를 확인하거나 생년월일을 직접 입력하세요.`
+        : `${who}의 주민등록번호를 입력하세요. (생년월일·성별 자동 도출 — 미입력 시 생년월일 직접 입력)`;
+    }
+  }
+  return null;
+}
+
+/**
+ * 장애인 상속인의 성별·기대여명(§20①4호)과 동거하지 못한 기간의 날짜(§23의2②) — ⑧·1단계 진행 공용.
+ * 상속인이 아닌 카드(수유자·뒤 순위 친족)는 공제 대상이 아니라 칸도 없다. `heirs`는 숨은 동거기간을 뺀 목록이어야 한다.
+ */
+export function heirDisabledCohabitIssue(heirs: readonly Heir[], deathDate: string): string | null {
+  const statutoryIds = statutoryHeirIds(heirs);
+  for (const heir of heirs) {
+    const claimsDisabled = heir.isDisabled === true && statutoryIds.has(heir.id);
+    if (claimsDisabled && !heir.gender) {
+      const who = heir.name?.trim() || "장애인 상속인";
+      return `${who}의 성별을 입력하세요. (장애인공제 §20①4호 — 성별·연령별 기대여명 기준)`;
+    }
+    // 상속개시일에 쓸 생명표가 없으면 기대여명 직접 입력 (⑧↔⑫ 같은 leaf)
+    const lt = claimsDisabled ? disabledLifeTableMessage(heir, deathDate, "장애인 상속인") : null;
+    if (lt) return lt;
+
+    // 부득이사유 날짜 정합성 (비차단 경고 사유는 엔진 처리)
+    if (heir.cohabitReasons && heir.cohabitReasons.length > 0) {
+      const who = heir.name?.trim() || "동거 상속인";
+      for (const reason of heir.cohabitReasons) {
+        if (!reason.startDate || !reason.endDate) return `${who}의 함께 살지 못한 기간에 시작일과 종료일을 모두 입력하세요.`;
+        if (reason.startDate >= reason.endDate) {
+          return `${who}의 부득이사유 종료일(${reason.endDate})은 시작일(${reason.startDate})보다 늦어야 합니다.`;
+        }
+        // 종료일이 상속개시일보다 늦으면 엔진이 상속개시일까지로 자른다
+      }
+    }
+  }
+  return null;
+}
+
+/** 장애인 동거가족(상증령 §18①)의 성별·기대여명 — ⑧·1단계 진행 공용 */
+export function cohabitantDisabledIssue(
+  dependents: readonly CohabitantDependent[] | undefined,
+  deathDate: string,
+): string | null {
+  for (const dep of dependents ?? []) {
+    if (dep.isDisabled === true && !dep.gender) {
+      const who = dep.name?.trim() || "동거가족";
+      return `${who}의 성별을 입력하세요. (장애인공제 §20①4호 — 성별·연령별 기대여명 기준)`;
+    }
+    const lt = disabledLifeTableMessage(dep, deathDate, "동거가족");
+    if (lt) return lt;
+  }
+  return null;
 }
 
 /**

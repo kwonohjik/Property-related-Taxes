@@ -36,6 +36,8 @@ import type {
   FarmingPostMgmtViolation,
 } from "../types/inheritance-farming.types";
 import { inheritanceDeductionArticles } from "../data/inheritance-deduction-article";
+import { farmingDecreeText } from "../data/farming-decree-article";
+import { farmingPostMgmtDecree } from "../data/farming-decree-article";
 import { shortArticle } from "../data/inheritance-deduction-article";
 import { farmingReportArticle } from "../data/inheritance-deduction-article";
 
@@ -233,6 +235,14 @@ export function calcFarmingPostMgmt(
   const postMgmt = shortArticle(articles.farmingPostMgmt);
   const reportArticle = farmingReportArticle(input.inheritanceStartDate, input.violationDate);
 
+  const decree = farmingPostMgmtDecree(input.inheritanceStartDate);
+  /** 근거 번호는 현행으로 적고 상속개시일 시행본 번호로 바꾼다 */
+  const dated = (step: CalculationStep): CalculationStep => ({
+    ...step,
+    label: farmingDecreeText(step.label, input.inheritanceStartDate),
+    ...(step.note && { note: farmingDecreeText(step.note, input.inheritanceStartDate) }),
+  });
+
   // 일수 — 신고기한 다음날부터 위반일까지 (위반일 포함).
   //   differenceInDays(위반일, 신고기한)이 곧 그 일수 (신고기한 자체는 제외, 다음날=1일차).
   //   가업 §18의2 daysFromFilingToViolation과 동일 관행. 종전 addDays(+1) 후 differenceInDays는
@@ -318,11 +328,11 @@ export function calcFarmingPostMgmt(
           label: `위반 사유: ${violationLabel(input.violation, input.inheritanceStartDate)}`,
           amount: 0,
         },
-        {
+        dated({
           label: `면제 적용: ${JUSTIFIED_REASON_LABEL[exemptedBy]}`,
           amount: 0,
           note: "정당한 사유 인정 (시행령 §16⑥)",
-        },
+        }),
         { label: "추징세액", amount: 0 },
         { label: "이자상당액", amount: 0 },
       ],
@@ -425,8 +435,8 @@ export function calcFarmingPostMgmt(
       label: fraudTrack
         ? `상속세 과세가액 산입액 (${INH.FARMING_FRAUD_RECAPTURE} — 공제금액 전액)`
         : isDisposal
-          ? `상속세 과세가액 산입액 (${postMgmt} 전단·§16⑦ 100% × 처분 비율)`
-          : `상속세 과세가액 산입액 (${postMgmt} 전단·§16⑦ 100%)`,
+          ? `상속세 과세가액 산입액 (${postMgmt} 전단·${decree.rate} 100% × 처분 비율)`
+          : `상속세 과세가액 산입액 (${postMgmt} 전단·${decree.rate} 100%)`,
       amount: taxableAmountAddback,
       ...(isDisposal
         ? { note: "공제액 중 영농상속받은 재산가액에서 처분한 재산가액이 차지하는 비율만큼, 원 미만 절사 (상증칙 별지 제9호서식 부표 6 ㉖ · 기본통칙 18-0…3 ②2호)" }
@@ -475,7 +485,7 @@ export function calcFarmingPostMgmt(
     {
       label: "이자상당액 = 추징세액 × 일수 × (이자율) / (365)",
       amount: interestAmount,
-      lawRef: fraudTrack ? INH.FARMING_FRAUD_INTEREST : INH.FARMING_POSTMGMT_INTEREST,
+      lawRef: fraudTrack ? INH.FARMING_FRAUD_INTEREST : decree.interest,
     },
     {
       label: "총 추징액 (세액 + 이자)",
@@ -497,6 +507,6 @@ export function calcFarmingPostMgmt(
     totalRecapture,
     reportDeadline,
     interestDays,
-    breakdown,
+    breakdown: breakdown.map(dated),
   };
 }

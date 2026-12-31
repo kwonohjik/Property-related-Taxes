@@ -6,6 +6,7 @@
  * 인적사항(①~⑥)과 재산명세(⑨~⑱)는 사후관리 화면에 입력이 없어 비운다.
  */
 
+import { inheritanceDeductionArticles } from "@/lib/tax-engine/data/inheritance-deduction-article";
 import type { FamilyBusinessPostMgmtResult } from "@/lib/tax-engine/types/inheritance-family-business-postmgmt.types";
 import type { FarmingPostMgmtInput, FarmingPostMgmtResult } from "@/lib/tax-engine/types/inheritance-farming.types";
 
@@ -62,7 +63,7 @@ export function buildBesshi6FromFamilyBusiness(
         notes.push(`㉒는 과세가액에 실제로 산입한 금액입니다. 공제금액 ${won(deduction)} 가운데 처분 비율 등을 반영했습니다.`);
       }
       if (result.cgtCreditApplied > 0) {
-        notes.push(`양도소득세 상당액 ${won(result.cgtCreditApplied)}(법 §18의2⑩)은 서식에 칸이 없어 ㉟에서 빼지 않았습니다.`);
+        notes.push(`양도소득세 상당액 ${won(result.cgtCreditApplied)}(${inheritanceDeductionArticles(p.deathDate).familyCgtCredit.replace("상증법", "법")})은 서식에 칸이 없어 ㉟에서 빼지 않았습니다.`);
       }
       return {
         kind: "familyBusiness" as const,

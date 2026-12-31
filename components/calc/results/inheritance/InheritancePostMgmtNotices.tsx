@@ -6,6 +6,7 @@
  * InheritanceTaxResultView에서 분리(800줄 정책).
  */
 
+import { farmingPostMgmtDecree } from "@/lib/tax-engine/data/farming-decree-article";
 import { SPOUSE_MIN } from "@/lib/tax-engine/deductions/inheritance-deduction-items";
 import { INH } from "@/lib/tax-engine/legal-codes";
 import { getSpouseDivisionDeadline } from "@/lib/calc/inheritance-gift-filing-deadline";
@@ -16,6 +17,13 @@ import { familyBusinessUnitsQuery } from "@/lib/calc/family-business-postmgmt-un
 import type { InheritanceTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { inheritanceDeductionArticles } from "@/lib/tax-engine/data/inheritance-deduction-article";
 import { shortArticle } from "@/lib/tax-engine/data/inheritance-deduction-article";
+
+/** 추징 율·이자 시행령 번호 — 상속개시일 시행본 */
+function farmingRecaptureDecreeLabel(deathDate: string | undefined): string {
+  const { rate, interest } = farmingPostMgmtDecree(deathDate);
+  if (rate === "§16⑦") return "§16⑦⑧";
+  return interest ? `${rate}·${interest.replace("상증령 ", "")}` : rate;
+}
 
 export function InheritancePostMgmtNotices({
   result,
@@ -67,7 +75,7 @@ export function InheritancePostMgmtNotices({
       {result.deductionDetail.farmingDeduction > 0 && (
         <div className="rounded-md border border-blue-200 bg-blue-50/40 dark:bg-blue-950/20 dark:border-blue-800 p-3 space-y-2 print:hidden">
           <p className="text-xs font-semibold text-blue-800 dark:text-blue-200">
-            영농상속공제 사후관리 안내 ({shortArticle(inheritanceDeductionArticles(deathDate).farmingPostMgmt)} + §16⑦⑧)
+            영농상속공제 사후관리 안내 ({shortArticle(inheritanceDeductionArticles(deathDate).farmingPostMgmt)} + {farmingRecaptureDecreeLabel(deathDate)})
           </p>
           <p className="text-caption text-blue-700 dark:text-blue-300">
             상속개시일부터 5년 이내에 영농 종사를 중단하면 공제받은 금액 전부를, 영농상속재산을 처분하면
