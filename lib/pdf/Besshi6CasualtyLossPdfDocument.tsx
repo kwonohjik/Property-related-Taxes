@@ -10,9 +10,10 @@ import { B6, B6_ATTACH_BLOCKS, b6Blocks, b6KindLine } from "@/components/calc/in
 import { Blocks, st } from "./InheritanceBesshi11PdfDocument";
 
 /** 통합 결과 PDF(ResultPdfDocument)와 개별 버튼이 함께 쓴다 */
-export function Besshi6CasualtyPages({ data }: { data: Besshi6CasualtyData }) {
+export function Besshi6CasualtyPages({ data, caseLabel }: { data: Besshi6CasualtyData; caseLabel?: string }) {
   return (
     <Page size="A4" style={st.page}>
+      {caseLabel ? <Text style={{ textAlign: "right", fontSize: 7 }}>{caseLabel}</Text> : null}
       <Text style={st.subtitle}>{B6.subtitle}</Text>
       <Text style={st.title}>{B6.title}</Text>
       <Text style={{ textAlign: "center" }}>{b6KindLine(data.taxKind)}</Text>
@@ -43,14 +44,16 @@ export function Besshi6CasualtyPages({ data }: { data: Besshi6CasualtyData }) {
   );
 }
 
-export function Besshi6CasualtyDocument({ data }: { data: Besshi6CasualtyData }) {
+export function Besshi6CasualtyDocument({ data, caseLabel }: { data: Besshi6CasualtyData; caseLabel?: string }) {
   return (
     <Document>
-      <Besshi6CasualtyPages data={data} />
+      <Besshi6CasualtyPages data={data} caseLabel={caseLabel} />
     </Document>
   );
 }
 
-export function generateBesshi6CasualtyPdfFilename(date?: string): string {
-  return `재해손실공제신고서_별지6호_${date || "미상"}.pdf`;
+export function generateBesshi6CasualtyPdfFilename(date?: string, caseLabel?: string): string {
+  // 「동시증여 건 1 — 모로부터」 → 「_동시증여건1」. 건마다 파일명이 달라야 덮어쓰지 않는다
+  const suffix = caseLabel ? `_${caseLabel.split(" — ")[0].replace(/\s/g, "")}` : "";
+  return `재해손실공제신고서_별지6호_${date || "미상"}${suffix}.pdf`;
 }

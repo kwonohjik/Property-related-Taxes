@@ -35,6 +35,8 @@ const ALL_LEAVES: GiftPrintSectionId[] = [
   // §45의3 일감몰아주기 별지 제10호의3서식 본표·부표1~5 — 화면+PDF(PR-5)
   "filing-form-10-3",
   "simultaneous-filing-10",
+  // §54 재해손실공제 별지 제6호서식 — 화면+PDF
+  "besshi-6-casualty",
   "valuation-form",
   "building-std-report",
   "unlisted-stock-besshi",
@@ -52,13 +54,15 @@ const ALL_LEAVES: GiftPrintSectionId[] = [
   "applied-laws",
 ];
 
-// PDF 채널 (PR-B2): tax-summary(계산표) + 별지4(별지10호·부표1·주식2) = 5종 + §45의4 별지 제10호의4서식 + §45의3 별지 제10호의3서식.
+// PDF 채널 (PR-B2): tax-summary(계산표) + 별지4(별지10호·부표1·주식2) = 5종 + §45의4 별지 제10호의4서식 + §45의3 별지 제10호의3서식 + §54 별지 제6호서식.
 const PDF_LEAVES: GiftPrintSectionId[] = [
   "tax-summary",
   "filing-form-10",
   "filing-form-10-4",
   "filing-form-10-3",
   "simultaneous-filing-10",
+  // §54 재해손실공제 별지 제6호서식 — 화면+PDF
+  "besshi-6-casualty",
   "valuation-form",
   "building-std-report",
   "unlisted-stock-besshi",
@@ -85,7 +89,7 @@ describe("증여세 선택 출력 레지스트리 — Pre-Do anchor (PR-B1)", ()
   });
 
   // PD-gift-3: 트리 평탄화 = 18 leaf, 유니크, group: 접두 없음 (simultaneous-filing-10 추가)
-  it("PD-gift-3: flattenPrintSectionIds는 25개 유니크 leaf, group: 접두 없음", () => {
+  it("PD-gift-3: flattenPrintSectionIds는 26개 유니크 leaf, group: 접두 없음", () => {
     const ids = flattenPrintSectionIds();
     expect(ids).toHaveLength(ALL_LEAVES.length);
     expect(new Set(ids).size).toBe(ids.length);

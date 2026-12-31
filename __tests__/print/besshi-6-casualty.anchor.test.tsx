@@ -81,7 +81,7 @@ describe("별지 6호 어댑터", () => {
     expect(d.total).toBe(result.deductionDetail.casualtyLossDeduction);
     expect(d).toMatchObject({
       taxKind: "inheritance", transferorName: "망인", transferorResidentNumber: "450101-1234567",
-      filerName: "일", filerResidentNumber: "730101-1234567", disasterType: "fire", disasterDate: "2026-03-01",
+      filerName: "일", filerResidentNumber: "730101-1234567", disasterTypes: ["fire"], disasterDate: "2026-03-01",
     });
   });
 

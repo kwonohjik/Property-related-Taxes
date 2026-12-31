@@ -30,16 +30,24 @@ const PDFDownloadLink = dynamic(
   },
 );
 
-export function Besshi6PdfDownloadButton({ data, baseDate }: { data: Besshi6CasualtyData; baseDate?: string }) {
-  const document = useMemo(() => <Besshi6CasualtyDocument data={data} />, [data]);
-  const filename = useMemo(() => generateBesshi6CasualtyPdfFilename(baseDate), [baseDate]);
+interface Props {
+  data: Besshi6CasualtyData;
+  baseDate?: string;
+  /** 동시증여 건 표시 — PDF 지면과 파일명에 싣는다 */
+  caseLabel?: string;
+  testId?: string;
+}
+
+export function Besshi6PdfDownloadButton({ data, baseDate, caseLabel, testId = "b6c-pdf-btn" }: Props) {
+  const document = useMemo(() => <Besshi6CasualtyDocument data={data} caseLabel={caseLabel} />, [data, caseLabel]);
+  const filename = useMemo(() => generateBesshi6CasualtyPdfFilename(baseDate, caseLabel), [baseDate, caseLabel]);
 
   return (
     <PDFDownloadLink
       document={document}
       fileName={filename}
       className="rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-gray-900 px-2.5 py-1 text-xs font-medium text-slate-700 dark:text-slate-300 no-underline transition-colors hover:bg-slate-100 dark:hover:bg-slate-800 print:hidden"
-      data-testid="b6c-pdf-btn"
+      data-testid={testId}
     >
       {({ loading, error, url }) =>
         error ? "⚠ PDF 오류" : loading || !url ? "PDF 생성 중..." : "📄 별지6호 PDF"

@@ -39,6 +39,7 @@ export type GiftPrintSectionId =
   | "filing-form-10-4"
   | "filing-form-10-3"
   | "simultaneous-filing-10"
+  | "besshi-6-casualty"
   | "valuation-form"
   | "building-std-report"
   | "unlisted-stock-besshi"
@@ -79,6 +80,8 @@ export const GIFT_PRINT_SECTIONS: GiftPrintSectionGroup[] = [
       { id: "filing-form-10-3", label: "별지 제10호의3서식·부표1~5 (§45의3 일감몰아주기)", channel: SCREEN_PDF },
       // 건별 FilingForm10PdfPage + 수증자 합계(gift-besshi-pages) — 결과뷰 PDF 버튼이 추가 건 결과를 resultData에 싣는다 → pdf 승격
       { id: "simultaneous-filing-10", label: "동시증여 별지 제10호서식 (건 1..N)", channel: SCREEN_PDF },
+      // §54 재해손실공제 — 상속 §23과 같은 서식. 동시증여는 건별 한 장
+      { id: "besshi-6-casualty", label: "별지 제6호서식 (재해손실 공제신고서)", channel: SCREEN_PDF },
       // PR-B2: GiftValuationFormPdfDocument 신규 완료 → pdf 승격
       { id: "valuation-form", label: "증여재산 및 평가명세서 (부표1)", channel: SCREEN_PDF },
     ],
