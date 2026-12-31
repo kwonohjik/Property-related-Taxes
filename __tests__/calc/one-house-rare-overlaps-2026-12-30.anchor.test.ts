@@ -344,3 +344,26 @@ describe("상속 입주권 1 + 상속 외 분양권 1", () => {
     expect((await judge(facts([]))).exempt).toBe(true);
   });
 });
+
+describe("일시적 2주택 × 상속받은 권리(§156의2⑥ · §156의3④)", () => {
+  const inherit = (type: "redevelopment_right" | "presale_right", over: Row = {}): Row => ({
+    ...right("I", "2021-07-15", "2020-08-15", "original_house", {
+      isInherited: true, inheritedDate: "2021-07-15", decedentSameHouseholdAtInheritance: false, decedentHouseholdSeparate: true, ...over,
+    }),
+    type,
+  });
+  const facts = (r: Row, over: Partial<Facts> = {}): Facts => ({
+    acquired: "2019-02-15", sold: "2023-05-15", houses: [house("B", "2021-03-15")], rights: [r], ...over,
+  });
+  it("서면-2022-부동산-1955 — 일시적 2주택 + 상속 입주권 → 비과세(분양권도 같다)", async () => {
+    for (const type of ["redevelopment_right", "presale_right"] as const) {
+      expect((await judge(facts(inherit(type)))).exempt).toBe(true);
+    }
+  });
+  it("부정 짝 — 처분기한 초과 · 같은 세대 상속 · 상속주택까지 겹침은 과세", async () => {
+    expect((await judge(facts(inherit("redevelopment_right"), { sold: "2025-05-15" }))).exempt).toBe(false);
+    expect((await judge(facts(inherit("redevelopment_right", { decedentSameHouseholdAtInheritance: true })))).exempt).toBe(false);
+    const threeSpecials = facts(inherit("redevelopment_right"), { houses: [house("B", "2021-03-15"), inherited("H", "2020-03-10")] });
+    expect((await judge(threeSpecials)).exempt).toBe(false);
+  });
+});
