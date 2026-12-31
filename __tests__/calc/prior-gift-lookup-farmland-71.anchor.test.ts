@@ -181,8 +181,8 @@ describe("제외하지 않는 이력 — 종전대로 불러온다", () => {
 
   it("농지 3억·인수 채무 3억 + 현금 5억: 농지의 순액이 0이라 뺄 가액이 없다 → 현금 5억을 그대로 불러온다", () => {
     const record = rec("N0", gift("2020-03-01", [farm(3 * EOK, 3 * EOK), cash(5 * EOK)]));
-    // 감면세액 자체는 0이 아니다 — 산출 80,000,000 × 농지 3억 ÷ 증여재산 8억 = 30,000,000
-    expect((record.resultData as { farmlandReductionDetail: { reductionAmount: number } }).farmlandReductionDetail.reductionAmount).toBe(30_000_000);
+    // 감면세액도 0 — 농지 전액이 채무 인수(양도)라 증여받은 농지 가액이 없다(안분 = 농지 순액 ÷ 과세가액, 2027-01-01)
+    expect((record.resultData as { farmlandReductionDetail: { reductionAmount: number } }).farmlandReductionDetail.reductionAmount).toBe(0);
     const r = lookup([record]);
     expect(r.warnings).toEqual([]);
     // 과세표준 5억 − 5천만 = 4.5억 → × 20% − 1천만 = 80,000,000

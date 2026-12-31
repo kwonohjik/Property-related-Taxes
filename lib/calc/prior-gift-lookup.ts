@@ -55,7 +55,7 @@ import { readAggregationValue } from "@/lib/calc/prior-gift-lookup-record";
 import { readDonorPaidTax } from "@/lib/calc/prior-gift-lookup-record";
 import { hasLegacyGrossPriorRound } from "@/lib/calc/prior-gift-lookup-record";
 import { hasLegacyUnpaidTaxPriorRound } from "@/lib/calc/prior-gift-lookup-record";
-import { legacyDonorPaidFarmlandMessage } from "@/lib/calc/prior-gift-lookup-record";
+import { legacyFarmlandMessage } from "@/lib/calc/prior-gift-lookup-record";
 import { LEGACY_UNPAID_TAX_PRIOR_ROUND_MESSAGE } from "@/lib/calc/prior-gift-lookup-record";
 import { LEGACY_GROSS_PRIOR_ROUND_MESSAGE } from "@/lib/calc/prior-gift-lookup-record";
 
@@ -236,6 +236,7 @@ export type LookupWarningReason =
   | "legacy_gross_prior_round"
   | "legacy_unpaid_tax_prior_round"
   | "legacy_donor_paid_farmland"
+  | "legacy_farmland_share"
   /** 상속 모드 — 이력의 증여자 관계(부·모)가 피상속인 성별과 반대라 피상속인의 증여일 수 없다(RO2612 별건 4) */
   | "not_decedent_parent"
   /** 상속 모드 — 조특법 §71로 증여세를 감면받은 농지가 들어 있다(전액·일부·다른 재산과 섞인 이력 모두, 상속세액공제 리뷰 N-04) */
@@ -288,8 +289,8 @@ function addedGiftRoundMessage(record: CalculationRecord, records: CalculationRe
   const paidTax = result ? readDonorPaidTax(result) : 0;
   const input = record.inputData as Record<string, unknown> | undefined;
   const giftDate = input?.giftDate;
-  const legacyFarmland = input && result ? legacyDonorPaidFarmlandMessage(input, result, records) : undefined;
-  if (legacyFarmland) return `${record.title}(증여일 ${giftDate}): ${base} — 추가해 둔 행을 삭제하고 다음을 따르세요. ${legacyFarmland}`;
+  const legacyFarmland = input && result ? legacyFarmlandMessage(input, result, records) : undefined;
+  if (legacyFarmland) return `${record.title}(증여일 ${giftDate}): ${base} — 추가해 둔 행을 삭제하고 다음을 따르세요. ${legacyFarmland.message}`;
   if (net === undefined || paidTax <= 0) return base;
   const won = (n: number) => `${n.toLocaleString("ko-KR")}원`;
   return (
@@ -436,9 +437,9 @@ export function filterPriorGiftCandidates(
       continue;
     }
 
-    const legacyFarmland = legacyDonorPaidFarmlandMessage(input, result, records);
+    const legacyFarmland = legacyFarmlandMessage(input, result, records);
     if (legacyFarmland) {
-      warnings.push({ calculationId: record.id, reason: "legacy_donor_paid_farmland", message: `${record.title}: ${legacyFarmland}` });
+      warnings.push({ calculationId: record.id, reason: legacyFarmland.reason, message: `${record.title}: ${legacyFarmland.message}` });
       continue;
     }
 
