@@ -531,7 +531,7 @@ function validateAssetAcquisitionBranches(
   if (asset.assetKind === "land") {
     const scenario = asset.areaScenario ?? "same";
     if (scenario === "reduction") {
-      if (!asset.replottingConfirmDate) return fieldError("replottingConfirmDate", `${label}: 환지처분확정일을 입력하세요.`);
+      if (!asset.replottingConfirmDate) return fieldError("replottingConfirmDate", `${label}: 환지처분 공고일을 입력하세요.`);
       if (!asset.entitlementArea || parseFloat(asset.entitlementArea) <= 0)
         return fieldError("entitlementArea", `${label}: 환지 권리면적을 입력하세요.`);
       if (!asset.allocatedArea || parseFloat(asset.allocatedArea) <= 0)
@@ -542,7 +542,7 @@ function validateAssetAcquisitionBranches(
         return fieldError("entitlementArea", `${label}: 감환지는 권리면적이 교부면적보다 커야 합니다.`);
     }
     if (scenario === "increase") {
-      if (!asset.replottingConfirmDate) return fieldError("replottingConfirmDate", `${label}: 환지처분확정일을 입력하세요.`);
+      if (!asset.replottingConfirmDate) return fieldError("replottingConfirmDate", `${label}: 환지처분 공고일을 입력하세요.`);
       if (!asset.acquisitionArea || parseFloat(asset.acquisitionArea) <= 0)
         return fieldError("acquisitionArea", `${label}: 종전토지 면적(① 기본정보의 취득 당시 면적)을 입력하세요.`);
       if (!asset.transferArea || parseFloat(asset.transferArea) <= 0)

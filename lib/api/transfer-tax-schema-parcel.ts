@@ -45,7 +45,15 @@ export const parcelSchema = z.object({
     }
   }
   if (p.useDayAfterReplotting && !p.replottingConfirmDate) {
-    ctx.addIssue({ code: z.ZodIssueCode.custom, message: "환지처분확정일 입력 필요", path: ["replottingConfirmDate"] });
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: "환지처분 공고일 입력 필요", path: ["replottingConfirmDate"] });
+  }
+  // 감환지(권리면적 > 교부면적)의 남은 토지는 환지 전 취득일 — 익일 의제는 늘거나 준 면적에만(§162①9호 단서)
+  if (p.useDayAfterReplotting && (p.entitlementArea ?? 0) > (p.allocatedArea ?? Infinity)) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["useDayAfterReplotting"],
+      message: "감환지 필지의 취득일은 환지 전 토지의 취득일입니다(「소득세법 시행령」 제162조제1항제9호)",
+    });
   }
   // 환지 면적 3필드 일관성 검증 — 일부만 제공되면 오류
   const ex = [p.entitlementArea, p.allocatedArea, p.priorLandArea];

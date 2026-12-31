@@ -23,7 +23,7 @@ import { residenceIntervalMonths } from "@/lib/stores/calc-wizard-asset-residenc
 export type ResidenceIntervalLike = { moveInDate: string; moveOutDate: string };
 
 /** 거주를 세기 시작하는 날의 종류 — 취득일 · 세대 합가일(토지만 본인) · 이월과세 증여 등기접수일. 오류 문구가 이 값으로 갈린다. */
-export type ResidenceStartKind = "acquisition" | "merge" | "carryover_gift";
+export type ResidenceStartKind = "acquisition" | "merge" | "carryover_gift" | "usage_conversion";
 
 /**
  * 증여받은 주택을 증여자와 계속 같은 세대로 보유한 경우의 안내 — 증여 전 거주는 구간·개월 직접 입력이 아니라 별도 칸에 입력한다(결정 #38-7).
@@ -205,6 +205,12 @@ export function directResidenceMonthsOverflowError(args: {
   if (months <= max) return null;
   if (args.startKind === "merge")
     return fieldError(field, `거주기간: ${months}개월이 세대 합가일(${acquisitionDate})부터 양도일까지의 ${max}개월을 넘습니다. ${MERGE_BASIS}`);
+  if (args.startKind === "usage_conversion")
+    return fieldError(
+      field,
+      `거주기간: ${months}개월이 주거용 사용 개시일(${acquisitionDate})부터 양도일까지의 ${max}개월을 넘습니다. ` +
+        "거주기간은 주거용으로 사용한 날 이후 거주만 셉니다 — 그 전에는 주택이 아니었습니다(「소득세법 시행령」 제154조 제1항). 개시일 전 거주는 빼고 입력하세요.",
+    );
   if (args.startKind === "carryover_gift")
     return fieldError(field, `거주기간: ${months}개월이 증여 등기접수일(${acquisitionDate})부터 양도일까지의 ${max}개월을 넘습니다. ${carryoverGiftTail(args)}`);
   if (args.preDeemed)
