@@ -61,3 +61,29 @@ describe("결과 카드", () => {
     expect(text).not.toContain("이번 합산기간이 지난 앞 회차가");
   });
 });
+
+describe("결과 카드 — 증여자 사망 안분과 겹칠 때(2026-12-31)", () => {
+  it("안분액과 앞 회차를 나눠 적어 합이 맞고, 최근 회차 ⑦ 전액을 더한 산식은 쓰지 않는다", () => {
+    const latest = { roundGiftTaxableValue: 200_000_000, giftTaxBase: 200_000_000, roundMarriageBirthDeduction: 0 };
+    const form = {
+      ...INITIAL_FORM,
+      giftDate: "2024-06-01",
+      donor: "mother",
+      donorRelation: "lineal_ascendant_adult",
+      giftItems: [{ id: "c", category: "cash", name: "c", marketValue: 100_000_000 }],
+      priorUsedDeduction: "50000000",
+      priorGifts: [
+        row("2018-03-01", 9_900_000, 990_000, { donor: "mother", roundPriorTaxCredit: 0 }),
+        row("2022-05-01", 100_000_000, 30_000_000, { donor: "mother", ...latest }),
+        row("2022-05-01", 100_000_000, 30_000_000, { donor: "father", donorDeceasedDate: "2023-01-01", ...latest }),
+      ],
+    } as FormState;
+    const r = calcGiftTax(buildGiftTaxInput(form));
+    const html = renderToStaticMarkup(
+      <TaxCreditBreakdownCard credit={r.creditDetail} taxBeforeCredit={r.computedTax} priorGiftCreditDetail={r.priorGiftCreditDetail} computedTax={r.computedTax} />,
+    );
+    const text = html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+    for (const part of ["30,000,000", "15,000,000", "2018-03-01", "990,000", "15,990,000", "따로 더합니다"]) expect(text).toContain(part);
+    expect(text).not.toContain("회차마다 (그 회차 산출세액");
+  });
+});

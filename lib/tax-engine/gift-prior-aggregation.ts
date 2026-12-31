@@ -533,10 +533,13 @@ export function aggregatePriorGiftsForGift(
       : undefined;
   const droppedNet = sumNetTaxes(dropped?.netTaxes);
   marginalPriorComputedTax = Math.max(0, marginalPriorComputedTax + addedNet - droppedNet);
+  // 사망 안분(서일46014-11750)은 가장 최근 회차 ⑦만 나눈다 — 그 회차가 합산하지 않은 앞 회차 세액은 따로 더한다
+  const latestRoundTax = priorRoundHadDeceasedExclusion ? deceasedMarginalComputedTax : totalComputedTax;
+  if (priorRoundHadDeceasedExclusion) deceasedMarginalComputedTax += addedNet;
   if (substitute && timeBarredCreditComputedTax !== undefined) {
     timeBarredCreditComputedTax += creditedNet;
   } else if (mostRecent && creditLatest === mostRecent && creditedNet !== addedNet) {
-    timeBarredCreditComputedTax = totalComputedTax + creditedNet;
+    timeBarredCreditComputedTax = latestRoundTax + creditedNet;
   }
   const hasSeparate = [added, dropped, credited].some((x) => x && (x.taxBase > 0 || x.creditDates.length > 0));
   const separateRounds = hasSeparate
