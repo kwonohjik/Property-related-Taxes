@@ -30,6 +30,7 @@ import {
   shortTermReinheritIssue,
 } from "@/lib/calc/inheritance-required-inputs";
 import { foreignTaxResidencyIssue } from "@/lib/calc/inheritance-required-inputs";
+import { cohabitantBirthDateIssues } from "@/lib/calc/inheritance-required-inputs";
 import { foreignTaxBaseMissingIssue } from "@/lib/calc/inheritance-required-inputs";
 import {
   foreignGiftTaxBaseMissing,
@@ -232,7 +233,7 @@ export function refineInheritanceRequiredInputs(d: InheritanceRequiredShape, ctx
     add(ctx, ["deductionInput", "familyBusiness"], FAMILY_BUSINESS_AMENDED_MESSAGE);
   else {
     // 금액을 직접 입력한 가업상속공제의 경영 연수 — ⑧·4단계 진행과 같은 술어. 개정 차단 건은 화면에 칸이 없어 묻지 않는다
-    const fbYears = familyBusinessYearsIssue(d.deductionInput as InheritanceDeductionInput, d.decedentType);
+    const fbYears = familyBusinessYearsIssue(d.deductionInput as InheritanceDeductionInput, d.decedentType, d.deathDate);
     if (fbYears) add(ctx, fbYears.path, fbYears.message);
   }
   if (inheritancePre2000GiftsOver30B(d.deathDate, d.preGiftsWithin10Years as PriorGift[] | undefined))
@@ -286,6 +287,9 @@ export function refineInheritanceRequiredInputs(d: InheritanceRequiredShape, ctx
   d.deductionInput.heirs.forEach(
     (h, i) => heirLacksBirthDateSource(h) && add(ctx, ["deductionInput", "heirs", i, "birthDate"], birth),
   );
+  // 동거가족 생년월일 — ⑧·1단계 진행과 같은 술어
+  for (const iss of cohabitantBirthDateIssues(d.deductionInput.cohabitantDependents))
+    add(ctx, ["deductionInput", "cohabitantDependents", iss.index, "birthDate"], iss.message);
   // 태아 표시 ↔ 생년월일 모순 · 태아 수증자 — ⑧·1단계 진행과 같은 술어. 상속인은 두 곳에 실린다
   const fetusAt = (prefix: (string | number)[], heirs: unknown, cohabitantDependents?: unknown) => {
     for (const iss of fetusAndBirthDateIssues({

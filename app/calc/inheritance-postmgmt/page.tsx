@@ -50,16 +50,19 @@ import { RecaptureRecalculationNotices } from "@/components/calc/inheritance/pos
 import { ZeroLimitNotice } from "@/components/calc/inheritance/postmgmt/OriginalReturnFields";
 import { buildOriginalReturn } from "@/lib/calc/postmgmt-original-return";
 import { isZeroLimitForm } from "@/lib/calc/postmgmt-original-return";
-import { RECAPTURE_ZERO_AMOUNT_FILING_NOTICE } from "@/lib/calc/postmgmt-original-return";
+import { farmingRecaptureZeroAmountNotice } from "@/lib/calc/postmgmt-original-return";
 import { originalReturnFormFromParams } from "@/lib/calc/postmgmt-original-return";
+import { inheritanceDeductionArticles } from "@/lib/tax-engine/data/inheritance-deduction-article";
+import { shortArticle } from "@/lib/tax-engine/data/inheritance-deduction-article";
+import { farmingReportArticle } from "@/lib/tax-engine/data/inheritance-deduction-article";
+import type { InheritanceDeductionArticles } from "@/lib/tax-engine/data/inheritance-deduction-article";
 
-const VIOLATION_OPTIONS: Array<{
-  value: FarmingPostMgmtViolation;
-  label: string;
-  description: string;
-}> = [
-  { value: "asset_disposed", label: "영농상속재산 처분", description: "§18의3④1호 (5년 내) — 처분한 비율만큼 산입" },
-  { value: "farming_ceased", label: "영농 종사 중단", description: "§18의3④2호 (5년 내)" },
+/** 처분·종사중단의 조문 번호는 상속개시일 시행본 */
+const violationOptions = (
+  articles: InheritanceDeductionArticles,
+): Array<{ value: FarmingPostMgmtViolation; label: string; description: string }> => [
+  { value: "asset_disposed", label: "영농상속재산 처분", description: `${shortArticle(articles.farmingDisposal)} (5년 내) — 처분한 비율만큼 산입` },
+  { value: "farming_ceased", label: "영농 종사 중단", description: `${shortArticle(articles.farmingCeased)} (5년 내)` },
   { value: "tax_fraud_conviction", label: "조세포탈 형 확정", description: "§18의3⑥2호 + §15⑲1호 (행위일 요건 있음)" },
   { value: "accounting_fraud", label: "회계부정 형 확정", description: "§18의3⑥2호 + §15⑲2호 (자산총액 5% 이상 · 행위일 요건 있음)" },
 ];
@@ -178,6 +181,7 @@ function FarmingPostMgmtPageInner() {
   // 입력이 바뀌면 이전 결과를 보이지 않는다 — 화면의 입력과 결과 금액이 어긋나지 않게 (RO2612 r2-aux-results-04)
   const [result, setResult] = useInputBoundResult<FarmingPostMgmtResult>([violation, violationDate, actDate, inheritanceStartDate, effectiveFilingDeadline, originalDeduction, originalReturnForm, interestRate, justifiedReason, maintainsMajorShareholder, stockGround, stockProvisoMet, disposedValue, totalValue]);
 
+  const articles = useMemo(() => inheritanceDeductionArticles(inheritanceStartDate || undefined), [inheritanceStartDate]);
   const isFourthParaViolation =
     violation === "asset_disposed" || violation === "farming_ceased";
   // §16⑥6호는 「주식 처분」의 사유다 — 종사 중단에는 선택지를 내지 않고 선택값도 비운다
@@ -242,6 +246,8 @@ function FarmingPostMgmtPageInner() {
     );
   }, [isFourthParaViolation, actDate, violationDate, inheritanceStartDate, effectiveFilingDeadline, originalDeduction, originalReturn, disposalError, dateError, stockGroundMissing, interestRateMissing, interestRate]);
 
+  const reportArticle = farmingReportArticle(inheritanceStartDate || undefined, violationDate || undefined);
+
   // 부표 6이 쓰는 계산 입력 — 결과는 입력이 바뀌면 사라지므로 화면의 결과와 어긋나지 않는다
   const [besshiInput, setBesshiInput] = useState<FarmingPostMgmtInput | null>(null);
   const handleCalculate = () => {
@@ -268,8 +274,8 @@ function FarmingPostMgmtPageInner() {
       <header className="space-y-2">
         <h1 className="text-2xl font-bold">영농상속공제 사후관리 시뮬레이터</h1>
         <p className="text-sm text-muted-foreground">
-          상증법 §18의3④·⑥ + 시행령 §16⑥⑦⑧⑩ 추징·이자상당액·신고기한 계산.
-          5년 사후관리 위반(④) 또는 조세포탈·회계부정 형 확정(⑥, 행위일 요건 있음) 시 사용.
+          {articles.farmingPostMgmt}·§18의3⑥ + 시행령 §16⑥⑦⑧⑩ 추징·이자상당액·신고기한 계산.
+          5년 사후관리 위반({shortArticle(articles.farmingPostMgmt)}) 또는 조세포탈·회계부정 형 확정(§18의3⑥, 행위일 요건 있음) 시 사용.
         </p>
       </header>
 
@@ -295,7 +301,7 @@ function FarmingPostMgmtPageInner() {
           layout="stack"
           tone="rose"
           value={violation}
-          options={VIOLATION_OPTIONS}
+          options={violationOptions(articles)}
           onChange={(v) => {
             setViolation(v);
             // §18의3⑥ 트랙 진입 시 정당사유 초기화 (UI 일관성). 종사 중단에는 §16⑥6호가 없다
@@ -323,7 +329,7 @@ function FarmingPostMgmtPageInner() {
             </div>
           )}
           <p className="text-micro text-muted-foreground">
-            §18의3④ 5년 사후관리기간 기산 (경과 후 처분·종사중단은 무추징)
+            {shortArticle(articles.farmingPostMgmt)} 5년 사후관리기간 기산 (경과 후 처분·종사중단은 무추징)
           </p>
         </div>
         <div className="space-y-1">
@@ -349,13 +355,13 @@ function FarmingPostMgmtPageInner() {
             위반 발생일
           </label>
           <DateInput value={violationDate} onChange={setViolationDate} />
-          <p className="text-micro text-muted-foreground">§18의3④ 또는 §18의3⑥2호 사유 발생일</p>
+          <p className="text-micro text-muted-foreground">{shortArticle(articles.farmingPostMgmt)} 또는 §18의3⑥2호 사유 발생일</p>
         </div>
         <CurrencyInput
           label="공제받은 영농상속공제액"
           value={originalDeduction}
           onChange={setOriginalDeduction}
-          hint={`원 상속 시 적용된 §18의3 공제액 (최대 ${formatFarmingLimit(inheritanceStartDate || undefined)})`}
+          hint={`원 상속 시 적용된 ${shortArticle(articles.farming)} 공제액 (최대 ${formatFarmingLimit(inheritanceStartDate || undefined)})`}
         />
         {needsDisposalValues && (
           <FarmingDisposalValueFields
@@ -407,7 +413,7 @@ function FarmingPostMgmtPageInner() {
         {/* 산입 근거는 트랙마다 다르다 — ④ 처분·종사중단은 법 §18의3④ 전단, ⑥2호 조세포탈·회계부정은 법 §18의3⑥2호 전단 (RO2612 E2 리뷰) */}
         {!isZeroLimitForm(originalReturnForm) && (
           <p className="text-xs text-muted-foreground" data-testid="postmgmt-recapture-basis">
-            추징세액은 산입액을 과세가액에 더해 §24 공제 한도를 다시 계산한 상속세 증가분({isFourthParaViolation ? INH.FARMING_POSTMGMT_RECAPTURE : INH.FARMING_FRAUD_RECAPTURE} 전단·{INH.TAX_RATE} 누진)
+            추징세액은 산입액을 과세가액에 더해 §24 공제 한도를 다시 계산한 상속세 증가분({isFourthParaViolation ? articles.farmingPostMgmt : INH.FARMING_FRAUD_RECAPTURE} 전단·{INH.TAX_RATE} 누진)
           </p>
         )}
       </section>
@@ -494,7 +500,7 @@ function FarmingPostMgmtPageInner() {
                 {result.fraudActExcluded
                   ? FRAUD_EXCLUDED_TEXT[result.fraudActExcluded].detail
                   : result.outsideManagementPeriod
-                    ? "상속개시일부터 5년 경과 후 처분·종사중단 — §18의3④ 추징 대상 아님 (세액·이자 0원)"
+                    ? `상속개시일부터 5년 경과 후 처분·종사중단 — ${shortArticle(articles.farmingPostMgmt)} 추징 대상 아님 (세액·이자 0원)`
                     : "§16⑥ 정당사유 적용 — 추징세액·이자상당액 모두 0원"}
               </p>
             </div>
@@ -522,7 +528,7 @@ function FarmingPostMgmtPageInner() {
           <RecaptureRecalculationNotices recalculation={result.recalculation} />
           {result.recaptureRequired && result.totalRecapture === 0 && (
             <ToneCard tone="amber">
-              <p className="text-xs" data-testid="farming-postmgmt-zero-amount-filing">{RECAPTURE_ZERO_AMOUNT_FILING_NOTICE}</p>
+              <p className="text-xs" data-testid="farming-postmgmt-zero-amount-filing">{farmingRecaptureZeroAmountNotice(inheritanceStartDate || undefined, violationDate || undefined)}</p>
             </ToneCard>
           )}
           {/* §18의3⑦ 신고·납부 의무는 ④ 또는 ⑥2호에 해당할 때만 생긴다 — 5년 경과·정당사유 면제 건에는
@@ -530,7 +536,7 @@ function FarmingPostMgmtPageInner() {
           {result.recaptureRequired && (
             <div className="border-t border-border pt-3 space-y-1.5 text-xs">
               <div className="flex justify-between">
-                <span className="text-muted-foreground">신고기한 (§18의3⑦)</span>
+                <span className="text-muted-foreground">{reportArticle ? `신고기한 (${shortArticle(reportArticle)})` : "신고기한"}</span>
                 <span className="font-medium">{result.reportDeadline}</span>
               </div>
               <div className="flex justify-between">

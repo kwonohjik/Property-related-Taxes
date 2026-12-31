@@ -24,6 +24,9 @@
  */
 
 import { formatFarmingLimit } from "@/lib/tax-engine/data/farming-deduction-limit";
+import { inheritanceDeductionArticles } from "@/lib/tax-engine/data/inheritance-deduction-article";
+import { shortArticle } from "@/lib/tax-engine/data/inheritance-deduction-article";
+import { articleModalBasis } from "@/lib/tax-engine/data/inheritance-deduction-article";
 import { filingCreditPercent } from "@/lib/tax-engine/credits/filing-credit";
 import { LUMP_SUM_LATE_FILING_MAX_FROM } from "@/lib/tax-engine/deductions/inheritance-deduction-items";
 import { isLumpSumFixedByLateFiling } from "@/lib/tax-engine/deductions/inheritance-deduction-items";
@@ -130,6 +133,7 @@ export function Step4({
   autos: Step4Autos;
 }) {
   const hasSpouse = form.heirs.some((h) => h.relation === "spouse");
+  const articles = inheritanceDeductionArticles(form.deathDate);
   const noLumpSum = noLumpSumNote(form);
   /** 2027.7.1. 이후 상속의 거주자 — 가업상속공제 칸 대신 차단 고지 */
   const familyBusinessAmended =
@@ -371,12 +375,12 @@ export function Step4({
             {/* 영농 §18의3 — 항상 노출 */}
             <div className="space-y-2">
               <CurrencyInput
-                label={`영농상속재산가액 (§18의3 · 공제 최대 ${formatFarmingLimit(form.deathDate)})`}
+                label={`영농상속재산가액 (${shortArticle(articles.farming)} · 공제 최대 ${formatFarmingLimit(form.deathDate)})`}
                 value={autoFillValue(form.farmingAssetValue, autos.farming)}
                 onChange={(v) => set({ farmingAssetValue: v })}
                 hint="자산 카드에서 농지·초지·어선 등으로 분류하면 자동 도출(시행령 §16⑤)."
               />
-              <LawArticleModal legalBasis="상속세및증여세법 §18의3" label="§18의3 영농상속공제" />
+              <LawArticleModal legalBasis={articleModalBasis(articles.farming)} label={`${shortArticle(articles.farming)} 영농상속공제`} />
               <AutoSuggestBadge
                 suggestion={autos.farming}
                 currentValue={form.farmingAssetValue}
@@ -431,9 +435,9 @@ export function Step4({
               <div className="space-y-3 border-t border-amber-100 dark:border-amber-900 pt-3">
                 <div className="flex flex-wrap items-center gap-2">
                   <h4 className="text-sm font-semibold text-amber-800 dark:text-amber-200">
-                    가업상속공제 (§18의2)
+                    가업상속공제 ({shortArticle(articles.familyBusiness)})
                   </h4>
-                  <LawArticleModal legalBasis="상속세및증여세법 §18의2" label="§18의2" />
+                  <LawArticleModal legalBasis={articleModalBasis(articles.familyBusiness)} label={shortArticle(articles.familyBusiness)} />
                 </div>
 
                 {familyBusinessAmended ? (

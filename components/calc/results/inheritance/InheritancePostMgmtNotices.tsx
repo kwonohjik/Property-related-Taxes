@@ -14,6 +14,8 @@ import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { originalReturnQuery } from "@/lib/calc/postmgmt-original-return";
 import { familyBusinessUnitsQuery } from "@/lib/calc/family-business-postmgmt-units";
 import type { InheritanceTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
+import { inheritanceDeductionArticles } from "@/lib/tax-engine/data/inheritance-deduction-article";
+import { shortArticle } from "@/lib/tax-engine/data/inheritance-deduction-article";
 
 export function InheritancePostMgmtNotices({
   result,
@@ -65,7 +67,7 @@ export function InheritancePostMgmtNotices({
       {result.deductionDetail.farmingDeduction > 0 && (
         <div className="rounded-md border border-blue-200 bg-blue-50/40 dark:bg-blue-950/20 dark:border-blue-800 p-3 space-y-2 print:hidden">
           <p className="text-xs font-semibold text-blue-800 dark:text-blue-200">
-            영농상속공제 사후관리 안내 (§18의3④ + §16⑦⑧)
+            영농상속공제 사후관리 안내 ({shortArticle(inheritanceDeductionArticles(deathDate).farmingPostMgmt)} + §16⑦⑧)
           </p>
           <p className="text-caption text-blue-700 dark:text-blue-300">
             상속개시일부터 5년 이내에 영농 종사를 중단하면 공제받은 금액 전부를, 영농상속재산을 처분하면

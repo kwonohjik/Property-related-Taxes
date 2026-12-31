@@ -161,7 +161,7 @@ function EstateCommonAttributesSectionInner({
 
       {/* 가업상속 자산 분류 — 카테고리별 자동 노출 */}
       {visibility.familyBusiness === "default" && (
-        <FamilyBusinessCategorySection item={item} onUpdate={onUpdate} />
+        <FamilyBusinessCategorySection item={item} onUpdate={onUpdate} deathDate={deathDate} />
       )}
 
       {/* 법인 사업무관자산 차감 (§15⑤2호 + §16⑤2호) */}
@@ -219,7 +219,7 @@ function EstateCommonAttributesSectionInner({
               {visibility.familyBusiness === "hidden_expandable" && (
                 <div>
                   <HintBadge tone="amber">{getFamilyBusinessHint(item.category)}</HintBadge>
-                  <FamilyBusinessCategorySection item={item} onUpdate={onUpdate} />
+                  <FamilyBusinessCategorySection item={item} onUpdate={onUpdate} deathDate={deathDate} />
                 </div>
               )}
               {visibility.financialDeduction === "hidden_expandable" && (

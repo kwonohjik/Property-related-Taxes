@@ -82,6 +82,9 @@ export {
   getShareThresholdByDate,
   deriveFBDecedentCEO,
 } from "./family-business-autoderive";
+import { inheritanceDeductionArticles } from "../data/inheritance-deduction-article";
+import { shortArticle } from "../data/inheritance-deduction-article";
+import { INH } from "../legal-codes";
 
 /** 개정연혁 한도 상수 (계획서 §5-6, PDF 378·381p) */
 const FB_CAP_200: FamilyBusinessCap = 20_000_000_000; // 200억
@@ -618,7 +621,7 @@ function buildPhase2Breakdown(args: {
       ? [{ label: "가업상속재산가액 (직접 입력한 금액에서 200%를 넘은 가업상속인의 몫을 뺀 금액)", amount: args.manualValueAfterExclusion }]
       : [];
   const guardSteps = exceeded.map((g) => ({
-    label: `${finalEligible ? `${args.heirNameOf(g.heirId)}이(가) 받은 ${args.mixedSizeGuard ? "중견기업 가업재산" : "몫"}만 제외 — ` : ""}가업상속재산 외의 상속재산 ${g.otherEstateNet.toLocaleString("ko-KR")}원이 가업상속인 부담 상속세의 200%인 ${g.cap200pct.toLocaleString("ko-KR")}원을 초과 → 공제 배제 (§18의2②)`,
+    label: `${finalEligible ? `${args.heirNameOf(g.heirId)}이(가) 받은 ${args.mixedSizeGuard ? "중견기업 가업재산" : "몫"}만 제외 — ` : ""}가업상속재산 외의 상속재산 ${g.otherEstateNet.toLocaleString("ko-KR")}원이 가업상속인 부담 상속세의 200%인 ${g.cap200pct.toLocaleString("ko-KR")}원을 초과 → 공제 배제 (${shortArticle(inheritanceDeductionArticles(args.deathDate).mediumGuard)})`,
     amount: 0,
     lawRef,
   }));
@@ -669,9 +672,9 @@ const excludedStepText = (
   heir_engagement_short: `상속인 2년 가업 종사 요건 미충족으로 공제에서 제외 (${familyBusinessRequirementCitation("heirEngagement", deathDate)})`,
   heir_officer_not_appointed: `신고기한 내 임원 미취임으로 공제에서 제외 (${familyBusinessRequirementCitation("heirOfficer", deathDate)})`,
   scale_up_from_sme_unconfirmed:
-    "「규모의 확대 등으로 중소기업에 해당하지 아니하게 된 기업」 확인이 없어 공제에서 제외 (상증법 §18②1 · 2016년 상속)",
+    `「규모의 확대 등으로 중소기업에 해당하지 아니하게 된 기업」 확인이 없어 공제에서 제외 (${INH.FAMILY_BUSINESS_DEDUCTION_PRE2023} · 2016년 상속)`,
   heir_ceo_not_scheduled: `신고기한 후 2년 내 대표이사 취임 요건 미충족으로 공제에서 제외 (${familyBusinessRequirementCitation("heirCeo", deathDate, true)})`,
-  medium_other_estate_exceeds_200pct: "중견기업 200% 한도를 넘어 공제에서 제외 (상증법 §18의2②)",
+  medium_other_estate_exceeds_200pct: `중견기업 200% 한도를 넘어 공제에서 제외 (${inheritanceDeductionArticles(deathDate).mediumGuard})`,
 });
 
 function formatBillion(amount: number): string {

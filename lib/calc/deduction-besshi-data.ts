@@ -48,6 +48,8 @@ import { familyBusinessIndustryText } from "@/lib/tax-engine/deductions/family-b
 import { COLLATERAL_FINANCIAL_DEBT_ROW_LABEL } from "@/lib/tax-engine/inheritance-tax-financial-rows";
 import type { LegacyFuneralDebtInput } from "./inheritance-legacy-funeral-debt";
 import { familyBusinessRequirementCitation } from "@/lib/tax-engine/deductions/family-business-article-refs";
+import { inheritanceDeductionArticles } from "@/lib/tax-engine/data/inheritance-deduction-article";
+import { INH } from "@/lib/tax-engine/legal-codes";
 
 // ── 코드 매핑 (Record<EnumType,…> — enum 추가 시 컴파일러 누락 catch) ──
 export const DEBT_CATEGORY_LABEL: Record<DebtCategory, string> = {
@@ -531,9 +533,9 @@ const excludedNoteText = (
   decedent_ceo_requirement_failed: `피상속인 대표자 재직 요건 미충족이라 빼고 적었습니다(${familyBusinessRequirementCitation("ceo", deathDate, true)}).`,
   heir_engagement_short: `상속인 2년 가업 종사 요건 미충족이라 빼고 적었습니다(${familyBusinessRequirementCitation("heirEngagement", deathDate, true)}).`,
   heir_officer_not_appointed: `임원 취임 요건 미충족이라 빼고 적었습니다(${familyBusinessRequirementCitation("heirOfficer", deathDate, true)}).`,
-  scale_up_from_sme_unconfirmed: "「규모의 확대 등으로 중소기업에 해당하지 아니하게 된 기업」 확인이 없어 빼고 적었습니다(상증법 §18②1).",
+  scale_up_from_sme_unconfirmed: `「규모의 확대 등으로 중소기업에 해당하지 아니하게 된 기업」 확인이 없어 빼고 적었습니다(${INH.FAMILY_BUSINESS_DEDUCTION_PRE2023}).`,
   heir_ceo_not_scheduled: `대표이사 취임 요건 미충족이라 빼고 적었습니다(${familyBusinessRequirementCitation("heirCeo", deathDate, true)}).`,
-  medium_other_estate_exceeds_200pct: "중견기업 200% 한도를 넘어 빼고 적었습니다(상증법 §18의2②).",
+  medium_other_estate_exceeds_200pct: `중견기업 200% 한도를 넘어 빼고 적었습니다(${inheritanceDeductionArticles(deathDate).mediumGuard}).`,
 });
 
 /** 사유마다 뺀 가업 이름을 모아 적는다 */
@@ -634,7 +636,7 @@ export function buildBesshi1Data(
     ...typedBusinesses.map((b) => {
       // 순차공제에 0원으로 실린 가업 = 200%를 넘은 가업상속인의 몫(금액만 넣은 가업은 대표 가업상속인의 것)
       const dropped = fbd.multipleBusinessDetail?.lineItems.some((l) => l.businessKey === b.key && l.value === 0);
-      return `마. 가액 — ${b.name} ${b.businessValue.toLocaleString("ko-KR")}원은 금액만 입력해 행이 없습니다. ${dropped ? "200%를 넘은 가업상속인의 몫이라 신고액에 넣지 않았습니다(상증법 §18의2②)." : "신고액은 이 금액까지 넣어 한도 안에서 계산했습니다."}`;
+      return `마. 가액 — ${b.name} ${b.businessValue.toLocaleString("ko-KR")}원은 금액만 입력해 행이 없습니다. ${dropped ? `200%를 넘은 가업상속인의 몫이라 신고액에 넣지 않았습니다(${inheritanceDeductionArticles(deathDate).mediumGuard}).` : "신고액은 이 금액까지 넣어 한도 안에서 계산했습니다."}`;
     }),
   ];
 

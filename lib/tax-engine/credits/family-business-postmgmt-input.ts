@@ -23,7 +23,7 @@ export const FB_CURRENT_LAW_FROM = "2023-01-01";
 /** 법률 제16846호 부칙 §4 — 조세포탈·회계부정은 2020.1.1. 이후 행위·상속부터 */
 export const FB_FRAUD_FROM = "2020-01-01";
 
-/** §15⑧ 정당한 사유 중 단서(요건)가 따로 있는 것 — 요건을 확인해야 면제 */
+/** §15⑧ 정당한 사유·법 §18의2⑤3호 단서(물납) 중 요건이 따로 있는 것 — 요건을 확인해야 면제 */
 export const JUSTIFIABLE_REASON_PROVISO: Partial<Record<JustifiableReasonCode, string>> = {
   expropriation: "처분자산과 같은 종류의 자산을 대체 취득하여 가업에 계속 사용하는 경우에 한한다",
   reorganization: "조직변경 이전의 업종과 같은 업종을 영위하는 경우로서 이전된 가업용자산을 그 사업에 계속 사용하는 경우에 한한다",
@@ -33,6 +33,7 @@ export const JUSTIFIABLE_REASON_PROVISO: Partial<Record<JustifiableReasonCode, s
   heir_death_succession: "사망한 자의 상속인이 원래 상속인의 지위를 승계하여 가업에 종사하는 경우에 한한다",
   listing_dilution: "상속인이 최대주주등에 해당하는 경우에 한정한다",
   uniform_capital_decrease: "주주 또는 출자자의 주식 및 출자지분의 비율에 따라서 무상으로 균등하게 감자하는 경우",
+  payment_in_kind: "상속받은 주식등을 상증법 §73에 따라 물납하여 지분이 감소했고, 상속인이 상증법 §22②의 최대주주 또는 최대출자자에 해당하는 경우에 한한다",
 };
 
 export const FB_MESSAGES = {

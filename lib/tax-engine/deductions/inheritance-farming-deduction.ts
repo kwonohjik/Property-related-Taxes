@@ -6,7 +6,6 @@
  */
 
 import { farmingIncomeArticle, hasFarmingGrossReceiptTest } from "../data/farming-income-article";
-import { INH } from "../legal-codes";
 import type {
   CalculationStep,
   EstateItem,
@@ -26,6 +25,7 @@ import { farmingWholeTransferCheck } from "@/lib/calc/farming-asset-eligibility"
 import { needsFarmingWholeReceiptConfirm } from "@/lib/calc/farming-asset-eligibility";
 import { FARMING_WHOLE_RECEIPT_UNCONFIRMED_REASON } from "@/lib/calc/farming-asset-eligibility";
 import { FRAUD_TRACK_FROM } from "./farming-post-mgmt";
+import { inheritanceDeductionArticles } from "../data/inheritance-deduction-article";
 
 // ============================================================
 // 영농 자격 평가
@@ -362,7 +362,7 @@ export function calcFarmingDeduction(
         {
           label: "영농상속공제 (자격 미충족)",
           amount: 0,
-          lawRef: INH.FARMING_DEDUCTION,
+          lawRef: inheritanceDeductionArticles(deathDate).farming,
           note: evalResult.reasons.join(" / "),
         },
       ],
@@ -406,7 +406,7 @@ export function calcFarmingDeduction(
       {
         label: `영농상속공제 (한도 ${(limit / 100_000_000).toLocaleString("ko-KR")}억)`,
         amount: capped,
-        lawRef: INH.FARMING_DEDUCTION,
+        lawRef: inheritanceDeductionArticles(deathDate).farming,
       },
     ],
     detail: {

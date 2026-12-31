@@ -222,6 +222,9 @@ const INLINE_LAW_SCAN_RE = new RegExp(
   "g",
 );
 
+/** 조문 앞의 홀로 선 「구」 — 「특구」·「중구」처럼 낱말 끝의 「구」는 아니다 */
+const REPEALED_PREFIX_RE = /(^|[^가-힣])구\s*$/;
+
 export function extractInlineLawRefs(
   text: string,
   defaultLaw: string,
@@ -268,6 +271,8 @@ export function extractInlineLawRefs(
     const articleNum = num + (branch ? "의" + branch : "");
     const label = `§${articleNum}${clause}`;
     const legalBasis = `${lawName} §${articleNum}${clause}`;
+    // 「구 §18②1호」는 개정 전 번호다 — 배지를 달면 같은 번호의 현행 조문이 열린다
+    if (REPEALED_PREFIX_RE.test(text.slice(0, m.index))) continue;
     if (seen.has(legalBasis)) continue;
     seen.add(legalBasis);
     out.push({ label, legalBasis });

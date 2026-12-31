@@ -27,6 +27,8 @@ import type {
   Heir,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { HeirAllocation } from "@/lib/tax-engine/types/inheritance-gift.types";
+import { inheritanceDeductionArticles } from "@/lib/tax-engine/data/inheritance-deduction-article";
+import { shortArticle } from "@/lib/tax-engine/data/inheritance-deduction-article";
 
 function formatKrw(n: number): string {
   return n.toLocaleString("ko-KR");
@@ -239,7 +241,7 @@ export function suggestFarmingAssetValue(
   const notes: string[] = [];
   const limitText = formatFarmingLimit(deathDate);
   if (value > resolveFarmingDeductionLimit(deathDate)) {
-    notes.push(`💡 ${limitText} 한도 적용 시 공제액 = ${limitText} (§18의3①)`);
+    notes.push(`💡 ${limitText} 한도 적용 시 공제액 = ${limitText} (${shortArticle(inheritanceDeductionArticles(deathDate).farmingAmount)})`);
   }
   if (useAllocation && qualifiedIds!.length === 0) {
     notes.push("⚠️ 자격 충족 상속인 0명 — 영농상속재산가액 0 (§16⑤ 본문)");

@@ -32,6 +32,8 @@ import { ToneCard } from "@/components/calc/shared/ToneCard";
 import {
   isSection22MajorShareholderExcluded,
 } from "@/lib/calc/financial-deduction-resolver";
+import { inheritanceDeductionArticles } from "@/lib/tax-engine/data/inheritance-deduction-article";
+import { shortArticle } from "@/lib/tax-engine/data/inheritance-deduction-article";
 
 interface Props {
   result: InheritanceTaxResult;
@@ -46,6 +48,7 @@ interface Props {
 }
 
 export function DeductionBreakdownSection({ result, estateItems, debtItems, heirs, familyBusinessHeirId, deathDate }: Props) {
+  const articles = inheritanceDeductionArticles(deathDate);
   const [showBreakdown, setShowBreakdown] = useState(false);
 
   const dd = result.deductionDetail;
@@ -177,7 +180,7 @@ export function DeductionBreakdownSection({ result, estateItems, debtItems, heir
           {showFamilyBusiness && (
             <FamilyBusinessDetailCard
               detail={dd.familyBusinessDetail}
-              triggerLabel="가업상속 공제 (§18의2)"
+              triggerLabel={`가업상속 공제 (${shortArticle(articles.familyBusiness)})`}
               triggerValue={formatKRW(dd.familyBusinessDeduction)}
               heirs={heirs}
               heirId={familyBusinessHeirId}
@@ -188,9 +191,7 @@ export function DeductionBreakdownSection({ result, estateItems, debtItems, heir
           {nonResidentBizFarmExcluded && (
             <Row
               label={`ⓘ 비거주자 — ${
-                deathDate && deathDate < "2023-01-01"
-                  ? "가업상속공제·영농상속공제(구 §18②)"
-                  : "가업상속공제(§18의2①)·영농상속공제(§18의3①)"
+                `가업상속공제(${shortArticle(articles.familyDefinition)})·영농상속공제(${shortArticle(articles.farmingAmount)})`
               }는 거주자의 사망으로 개시된 상속에만 적용`}
               value="적용 안 함"
             />
@@ -200,7 +201,7 @@ export function DeductionBreakdownSection({ result, estateItems, debtItems, heir
           {showFarming && (
             <FarmingDeductionDetailCard
               detail={dd.farmingDetail}
-              triggerLabel="영농상속 공제 (§18의3)"
+              triggerLabel={`영농상속 공제 (${shortArticle(articles.farming)})`}
               triggerValue={formatKRW(dd.farmingDeduction)}
             />
           )}

@@ -55,7 +55,10 @@ export function StatementTable({
   testIdPrefix,
 }: StatementTableProps) {
   return (
-    <HorizontalScrollContainer fadeColor="#fafafa" contentPadding="p-0">
+    <HorizontalScrollContainer
+      fadeClassName="bg-linear-to-l from-neutral-50 to-transparent dark:from-gray-900"
+      contentPadding="p-0"
+    >
       {/* data-enter-nav="off" — 전역 가로 Enter 네비게이션을 끄고 열 단위 세로 이동을 전담한다 */}
       <div data-enter-nav="off" onKeyDown={handleStatementEnter}>
         {/*

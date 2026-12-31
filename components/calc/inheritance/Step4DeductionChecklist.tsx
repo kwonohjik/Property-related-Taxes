@@ -33,6 +33,9 @@ import type {
   DeductionChecklistKey,
 } from "@/lib/calc/inheritance-deduction-checklist";
 import type { FormState, FormSet } from "./shared";
+import { inheritanceDeductionArticles } from "@/lib/tax-engine/data/inheritance-deduction-article";
+import { shortArticle } from "@/lib/tax-engine/data/inheritance-deduction-article";
+import { articleModalBasis } from "@/lib/tax-engine/data/inheritance-deduction-article";
 
 // ────────────────────────────────────────────────────
 // 메타데이터
@@ -56,6 +59,19 @@ const MANUAL_META: Record<ManualChecklistKey, { label: string; group: "emerald" 
   foreignTax: { label: "외국납부세액공제 §29", group: "violet" },
   shortTermReinherit: { label: "단기재상속공제 §30", group: "violet" },
 };
+
+/** 영농·가업 칩의 조문 번호는 상속개시일 시행본을 따른다 */
+function autoMeta(key: AutoChecklistKey, deathDate: string) {
+  if (key !== "farming") return AUTO_META[key];
+  const { farming } = inheritanceDeductionArticles(deathDate);
+  return { ...AUTO_META[key], label: `영농상속공제 ${shortArticle(farming)}`, law: articleModalBasis(farming) };
+}
+
+function manualMeta(key: ManualChecklistKey, deathDate: string) {
+  if (key !== "familyBusiness") return MANUAL_META[key];
+  const { familyBusiness } = inheritanceDeductionArticles(deathDate);
+  return { ...MANUAL_META[key], label: `가업상속공제 ${shortArticle(familyBusiness)}` };
+}
 
 // ────────────────────────────────────────────────────
 // 정적 색조 매핑 (feedback_tailwind_static_tone_mapping)
@@ -120,7 +136,7 @@ function AutoChip({
   /** 클릭 시 그룹 A(deduction) 펼침 콜백 — 자동 항목 입력 진입 경로 */
   onGroupOpen?: () => void;
 }) {
-  const meta = AUTO_META[chipKey];
+  const meta = autoMeta(chipKey, form.deathDate);
   const hasVal = autoItemHasValue(form, chipKey);
 
   /**
@@ -202,7 +218,7 @@ function ManualChip({
    */
   onToggle?: (chipKey: ManualChecklistKey, willBeActive: boolean) => void;
 }) {
-  const meta = MANUAL_META[chipKey];
+  const meta = manualMeta(chipKey, form.deathDate);
   const active = isManualItemActive(form, chipKey);
   const hasVal = manualItemHasValue(form, chipKey);
   // 값이 있는데 비활성 → amber 경고 점

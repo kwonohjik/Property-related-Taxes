@@ -73,6 +73,7 @@ import { isLateFilingWithinDeadline } from "@/lib/tax-engine/late-filing-reducti
 import { lateFilingWithinDeadlineMessage } from "@/lib/tax-engine/late-filing-reduction";
 import { underReportAmendmentIssue } from "@/lib/tax-engine/inheritance-gift-penalty";
 import { heirLacksBirthDateSource } from "@/lib/calc/inheritance-required-inputs";
+import { cohabitantBirthDateIssues } from "@/lib/calc/inheritance-required-inputs";
 import { extraSpouseIndex } from "@/lib/calc/inheritance-required-inputs";
 import { MULTIPLE_SPOUSE_MESSAGE } from "@/lib/calc/inheritance-required-inputs";
 import { fetusAndBirthDateIssues } from "@/lib/calc/inheritance-required-inputs";
@@ -159,7 +160,7 @@ export function validateInheritanceTaxInput(
   if (familyBusinessAmendedClaim(input.deathDate, input.decedentType, input.deductionInput))
     return FAMILY_BUSINESS_AMENDED_MESSAGE;
   // 금액을 직접 입력한 가업상속공제의 경영 연수 — ⑫·4단계 진행과 같은 술어
-  const fbYears = familyBusinessYearsIssue(input.deductionInput, input.decedentType);
+  const fbYears = familyBusinessYearsIssue(input.deductionInput, input.decedentType, input.deathDate);
   if (fbYears) return fbYears.message;
   // 사전증여 행 증여일 공란·상속개시일보다 뒤(상증법 §13① 「상속개시일 전」 — 같은 날은 허용) — ⑫와 같은 술어·문구(두 목록)
   const priorDateErr =
@@ -233,6 +234,10 @@ export function validateInheritanceTaxInput(
         : `${who}의 주민등록번호를 입력하세요. (생년월일·성별 자동 도출 — 미입력 시 생년월일 직접 입력)`;
     }
   }
+
+  // 동거가족 생년월일 — ⑫·1단계 진행과 같은 술어
+  const [dependentBirthIssue] = cohabitantBirthDateIssues(input.deductionInput?.cohabitantDependents);
+  if (dependentBirthIssue) return dependentBirthIssue.message;
 
   // 태아 표시 ↔ 생년월일 모순 · 태아 수증자 — ⑫·1단계 진행과 같은 술어
   const [fetusIssue] = [input.preGiftsWithin10Years, input.creditInput?.priorGifts].flatMap((priorGifts) =>
