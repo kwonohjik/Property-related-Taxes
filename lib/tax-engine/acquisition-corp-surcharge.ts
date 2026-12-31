@@ -1,12 +1,13 @@
 /**
  * 취득세 법인·공장 중과 모듈 — 지방세법 §13①②
  *
- * [P2-2] 법인 본점·주사무소 신증축, 대도시 법인 5년 이내, 비도시형 공장 중과
+ * [P2-2] 법인 본점·주사무소 신증축, 대도시 법인 5년 이내, 과밀억제권역 공장 신설·증설 중과
  *
  * 중과 구조:
  *   §13① 본점·주사무소 신증축: 표준세율 + 4%p
  *   §13② 대도시 법인 5년 이내: 표준세율 × 3 - 4%p
- *   §13① + §13② 중복 (본점·공장 + 대도시) = §13⑥: 표준세율 × 3
+ *   §13① + §13② 중복 (본점 + 대도시 법인, 공장 §13① + §13②2호) = §13⑥: 표준세율 × 3
+ *   공장 중과는 §13①·§13②2호 모두 법인 한정이 없다(개인 포함). 중과제외업종(§13② 단서)이면 §13①만 남는다.
  *   §13⑦ 사치성(§13⑤) + 대도시 법인(§13②) 중복: (주택 외) 표준세율 × 3 + 4%p (luxury.ts에서 처리)
  *
  * [v4 D8] §13②단서 vs §13의2① 1호 단서 구분:
@@ -40,16 +41,10 @@ export type ExcludedBusinessType =
   | "gov_funded";         // 국가·지방자치단체 출자 20% 이상 법인
 
 // ============================================================
-// 비도시형 공장 구성요소
+// 공장 구성요소
 // ============================================================
 
-/**
- * 비도시형 공장 취득 구성 (§13① 공장 중과 시 토지·건물 분리)
- *
- * - land:     토지 취득 (매매 4% + 4%p = 8%)
- * - building: 건물 원시취득 (신축 2.8% + 4%p = 6.8%)
- * - combined: 토지·건물 일체 취득 (실무상 분리 입력 권장)
- */
+/** 공장 신설·증설로 취득하는 것 — 결과의 유형 표시에만 쓴다(세율은 물건·취득원인의 표준세율에서 나온다) */
 export type FactoryComponent = "land" | "building" | "combined";
 
 // ============================================================
@@ -63,11 +58,11 @@ export interface CorpSurchargeInput {
   acquiredBy: string;
   /** 과밀억제권역 소재 여부 (수도권정비계획법 §6①1호) */
   isMetropolitanCongestion?: boolean;
-  /** 본점·주사무소 신증축 용도 여부 (§13①1호) */
+  /** 본점·주사무소 신증축 용도 여부 (§13①) */
   isHeadquarterNewBuild?: boolean;
-  /** 비도시형 공장 신증설 여부 (§13①2호 — 산업단지 외) */
+  /** 공장 신설·증설 여부 (§13①·§13②2호) — 과밀억제권역(`isMetropolitanCongestion`)일 때만 중과 */
   isNonUrbanFactory?: boolean;
-  /** 비도시형 공장 구성요소 (토지/건물 분리 적용) */
+  /** 공장 구성요소 (유형 표시) */
   factoryComponent?: FactoryComponent;
   /** 법인 설립·대도시 전입 후 5년 이내 여부 (§13② 기산점) */
   isWithin5YearsOfEstablishment?: boolean;
@@ -98,8 +93,9 @@ export interface CorpSurchargeResult {
    * - headquarters_new_build: §13① 본점·주사무소 신증축
    * - metro_corp_5yr: §13② 대도시 법인 5년 이내
    * - headquarters_metro_combined: §13①+§13② 중복 (표준세율 × 3)
-   * - factory_land: §13① 공장 토지 8%
-   * - factory_building: §13① 공장 건물 신축 6.8%
+   * - factory_metro_combined: 공장 §13① + §13②2호 → §13⑥ 표준세율 × 3
+   * - factory_land: §13① 단독 — 중과제외업종의 공장 토지(표준세율 + 4%p)
+   * - factory_building: §13① 단독 — 중과제외업종의 공장 건축물(표준세율 + 4%p)
    * - factory_movable: §13① 공장용 차량·기계장비(시행규칙 §7②1호 나목) — §12 세율 + 4%p
    * - excluded: 중과제외업종 해당
    * - not_applicable: 해당 없음
@@ -113,6 +109,7 @@ export interface CorpSurchargeResult {
     | "headquarters_new_build"
     | "metro_corp_5yr"
     | "headquarters_metro_combined"
+    | "factory_metro_combined"
     | "factory_land"
     | "factory_building"
     | "factory_movable"
@@ -138,8 +135,8 @@ export interface CorpSurchargeResult {
   isCorpMetroContext: boolean;
   /** §15① 단서 세율(특례 + §13② → 본문 계산 세율 × 300%)로 정해진 경우 — 계산 과정 표시용 */
   isSection15Proviso?: boolean;
-  /** §13⑥(본점+대도시)에서 §13②를 뺄 때의 §13① 단독 결과 — 공유물분할 운영 예규 처리에 쓴다 */
-  headquarterOnly?: CorpSurchargeResult;
+  /** §13⑥에서 §13②를 뺄 때의 §13① 단독 결과 — 공유물분할 운영 예규 처리에 쓴다 */
+  section13_1Only?: CorpSurchargeResult;
 }
 
 /**
@@ -152,6 +149,7 @@ export const CORP_SURCHARGE_TYPE_LABELS = {
   headquarters_new_build: "과밀억제권역 본점·주사무소 신축·증축",
   metro_corp_5yr: "대도시 법인 설립·전입 5년 이내 취득",
   headquarters_metro_combined: "본점·주사무소 신축·증축 + 대도시 법인 동시 중과",
+  factory_metro_combined: "공장 신설·증설 중과 (§13①·② 동시)",
   factory_land: "공장 신설·증설 — 토지",
   factory_building: "공장 신설·증설 — 건축물",
   factory_movable: "공장 신설·증설 — 공장용 차량·기계장비",
@@ -169,14 +167,14 @@ export const CORP_SURCHARGE_TYPE_LABELS = {
  * 순수 함수 — DB 직접 호출 없음.
  *
  * 판단 순서:
- * 1. 법인 취득자가 아닌 경우 → 해당 없음
- * 2. 중과제외업종 해당 → 배제
- * 3. 비도시형 공장 신증설 (§13①2호)
- *    - 토지: 4% + 4%p = 8%
- *    - 건물 신축: 2.8% + 4%p = 6.8%
- * 4. 본점·주사무소 신증축 + 대도시 동시 (§13①1호 + §13②)
+ * 1. 과밀억제권역 공장 신설·증설 (개인·법인) — `factorySurcharge`
+ *    - 건축물·토지: §13⑥ 표준세율 × 3 · 중과제외업종이면 §13① 표준세율 + 4%p
+ *    - 공장용 차량·기계장비: §13① 표준세율 + 4%p
+ * 2. 법인 취득자가 아닌 경우 → 해당 없음
+ * 3. 부동산 외 물건 → 해당 없음
+ * 4. 본점·주사무소 신증축 + 대도시 동시 (§13① + §13②)
  *    - 표준세율 × 3 (가중 중과)
- * 5. 본점·주사무소 신증축 단독 (§13①1호)
+ * 5. 본점·주사무소 신증축 단독 (§13①)
  *    - 표준세율 + 4%p
  * 6. 대도시 법인 5년 이내 (§13②)
  *    - 표준세율 × 3 - 4%p
@@ -193,97 +191,31 @@ export function demoteOutrankedCorpSurcharge(r: CorpSurchargeResult, otherRate: 
 export function assessCorpSurcharge(input: CorpSurchargeInput): CorpSurchargeResult {
   const warnings: string[] = [];
 
-  // 1. 법인 취득자 확인
-  if (input.acquiredBy !== "corporation") {
-    return noSurcharge("개인 취득 — §13① §13② 법인 중과 미적용", false, false);
+  // 1. 공장 신설·증설 — §13①·§13②2호는 법인 한정이 없고 대상 지역은 과밀억제권역이다
+  if (input.isNonUrbanFactory && input.isMetropolitanCongestion && isFactorySurchargeObject(input.propertyType)) {
+    return factorySurcharge(input);
   }
 
-  // 2. 중과제외업종 해당 → §13② 배제
-  // (단, §13①은 업종 제외 없음 — 본점/공장은 업종 무관)
+  // 2. 법인 취득자 확인
+  if (input.acquiredBy !== "corporation") {
+    return noSurcharge("개인 취득 — 본점(§13①)·대도시 법인(§13②) 중과 미적용", false, false);
+  }
+
+  // 중과제외업종 → §13② 배제 (§13① 본점은 업종 제외 없음)
   const hasExcludedBusiness = !!input.excludedBusinessType;
 
-  // 2-1. 부동산 외 물건(§12) — 본점 중과는 「건축물…과 그 부속토지」, §13②는 「부동산」이 대상이라 적용하지 않는다.
-  //      공장 신증설 중과만 공장용 차량·기계장비에 적용한다(시행규칙 §7②1호 나목).
+  // 3. 부동산 외 물건(§12) — 본점 중과는 「건축물…과 그 부속토지」, §13②는 「부동산」이 대상이라 적용하지 않는다.
   if (!isRealtyProperty(input.propertyType)) {
-    if (!input.isNonUrbanFactory || !isFactorySurchargeObject(input.propertyType)) {
-      const chosen = input.isMetropolitanCongestion && (input.isHeadquarterNewBuild || input.isWithin5YearsOfEstablishment);
-      const r = noSurcharge("부동산 외 물건 — 본점·대도시 법인 중과(§13①②) 대상 아님", false, false);
-      return !chosen && !input.isNonUrbanFactory ? r : {
-        ...r,
-        warnings: [`본점·주사무소 중과(${ACQUISITION.HEADQUARTERS_SURCHARGE})와 대도시 법인 중과(${ACQUISITION.METRO_CORP_SURCHARGE})는 건축물·토지만, 공장 신설·증설 중과는 여기에 공장용 차량·기계장비까지만 대상이라(${ACQUISITION_NON_REALTY.FACTORY_OBJECT_SCOPE}) 이 물건에는 적용하지 않았습니다.`],
-      };
-    }
-    const surchargeRate = input.basicRate + ACQUISITION_CONST.HEADQUARTERS_SURCHARGE_EXTRA;
-    return {
-      isSurcharged: true,
-      surchargeRate,
-      surchargeType: "factory_movable",
-      addRate: ACQUISITION_CONST.HEADQUARTERS_SURCHARGE_EXTRA,
-      reason: `공장 신설·증설 — 공장용 차량·기계장비 중과(§13①): ${ratePercentText(input.basicRate)} + 4%p = ${ratePercentText(surchargeRate)}`,
-      legalBasis: [ACQUISITION.FACTORY_SURCHARGE, ACQUISITION_NON_REALTY.FACTORY_OBJECT_SCOPE],
-      warnings: [
-        `공장용 차량·기계장비는 공장을 신설하거나 증설한 날부터 5년 이내에 취득한 것만 중과하고, 기존 차량·기계장비를 매각·폐기한 날 전후 30일 이내의 대체취득은 제외합니다(${ACQUISITION_NON_REALTY.FACTORY_OBJECT_SCOPE}) — 요건은 확인 필요입니다.`,
-      ],
-      excludesSpecialRate: true,
-      isCorpMetroContext: false,
+    const chosen = input.isMetropolitanCongestion && (input.isHeadquarterNewBuild || input.isWithin5YearsOfEstablishment || input.isNonUrbanFactory);
+    const r = noSurcharge("부동산 외 물건 — 본점·대도시 법인 중과(§13①②) 대상 아님", false, false);
+    return !chosen ? r : {
+      ...r,
+      warnings: [`본점·주사무소 중과(${ACQUISITION.HEADQUARTERS_SURCHARGE})와 대도시 법인 중과(${ACQUISITION.METRO_CORP_SURCHARGE})는 건축물·토지만, 공장 신설·증설 중과는 여기에 공장용 차량·기계장비까지만 대상이라(${ACQUISITION_NON_REALTY.FACTORY_OBJECT_SCOPE}) 이 물건에는 적용하지 않았습니다.`],
     };
   }
 
-  // 3. 비도시형 공장 신증설 (§13①2호)
-  // 과밀억제권역과 무관 (산업단지 외 비도시형 공장)
-  if (input.isNonUrbanFactory) {
-    const component = input.factoryComponent ?? "combined";
-
-    if (component === "land") {
-      // 공장 토지: 매매 표준세율 4% + 4%p = 8%
-      const surchargeRate = input.basicRate + ACQUISITION_CONST.HEADQUARTERS_SURCHARGE_EXTRA;
-      return {
-        isSurcharged: true,
-        surchargeRate,
-        surchargeType: "factory_land",
-        addRate: ACQUISITION_CONST.HEADQUARTERS_SURCHARGE_EXTRA,
-        reason: `비도시형 공장 토지 취득 — §13①2호 중과: ${(input.basicRate * 100).toFixed(1)}% + 4%p = ${(surchargeRate * 100).toFixed(1)}%`,
-        legalBasis: [ACQUISITION.FACTORY_SURCHARGE],
-        warnings,
-        excludesSpecialRate: true, // §13① 중과 대상 → §15 배제
-        isCorpMetroContext: false,
-      };
-    }
-
-    if (component === "building") {
-      // 공장 건물 신축: 원시취득 표준세율 2.8% + 4%p = 6.8%
-      const surchargeRate = input.basicRate + ACQUISITION_CONST.HEADQUARTERS_SURCHARGE_EXTRA;
-      return {
-        isSurcharged: true,
-        surchargeRate,
-        surchargeType: "factory_building",
-        addRate: ACQUISITION_CONST.HEADQUARTERS_SURCHARGE_EXTRA,
-        reason: `비도시형 공장 건물 원시취득 — §13①2호 중과: ${(input.basicRate * 100).toFixed(1)}% + 4%p = ${(surchargeRate * 100).toFixed(1)}%`,
-        legalBasis: [ACQUISITION.FACTORY_SURCHARGE],
-        warnings,
-        excludesSpecialRate: true,
-        isCorpMetroContext: false,
-      };
-    }
-
-    // combined: 토지·건물 함께 취득 시 일반적으로 건물 원시취득 기준
-    const surchargeRate = input.basicRate + ACQUISITION_CONST.HEADQUARTERS_SURCHARGE_EXTRA;
-    warnings.push("공장 토지·건물 분리 입력 권장 — 현재 건물 원시취득 기준 세율 적용");
-    return {
-      isSurcharged: true,
-      surchargeRate,
-      surchargeType: "factory_building",
-      addRate: ACQUISITION_CONST.HEADQUARTERS_SURCHARGE_EXTRA,
-      reason: `비도시형 공장 일체 취득 — §13①2호 중과: 건물 원시취득 기준 ${(surchargeRate * 100).toFixed(1)}%`,
-      legalBasis: [ACQUISITION.FACTORY_SURCHARGE],
-      warnings,
-      excludesSpecialRate: true,
-      isCorpMetroContext: false,
-    };
-  }
-
-  // 4. 본점·주사무소 신증축 확인 (§13①1호)
-  // 과밀억제권역 소재 + 본점·주사무소 신증축 = §13①1호 해당
+  // 4. 본점·주사무소 신증축 확인 (§13①)
+  // 과밀억제권역 소재 + 본점·주사무소 신증축 = §13① 해당
   const isHeadquarterSurcharge =
     !!input.isHeadquarterNewBuild && !!input.isMetropolitanCongestion;
 
@@ -321,11 +253,11 @@ export function assessCorpSurcharge(input: CorpSurchargeInput): CorpSurchargeRes
       warnings,
       excludesSpecialRate: true, // §13① 포함 → §15 배제
       isCorpMetroContext: true,
-      headquarterOnly: headquarterNewBuildSurcharge(input.basicRate, warnings),
+      section13_1Only: headquarterNewBuildSurcharge(input.basicRate, warnings),
     };
   }
 
-  // 7. §13①1호 단독: 본점·주사무소 신증축 (표준세율 + 4%p)
+  // 7. §13① 단독: 본점·주사무소 신증축 (표준세율 + 4%p)
   if (isHeadquarterSurcharge) {
     return headquarterNewBuildSurcharge(input.basicRate, warnings);
   }
@@ -364,15 +296,11 @@ export function assessCorpSurcharge(input: CorpSurchargeInput): CorpSurchargeRes
 
   // 해당 없음
   const reasons: string[] = [];
-  if (!input.acquiredBy || input.acquiredBy !== "corporation") {
-    reasons.push("법인 아님");
-  } else {
-    if (!input.isMetropolitanCongestion) reasons.push("과밀억제권역 미해당");
-    if (!input.isHeadquarterNewBuild) reasons.push("본점·주사무소 신증축 아님");
-    if (!input.isNonUrbanFactory) reasons.push("비도시형 공장 아님");
-    if (!input.isWithin5YearsOfEstablishment) reasons.push("5년 이내 아님");
-    if (hasExcludedBusiness) reasons.push(`중과제외업종(${input.excludedBusinessType})`);
-  }
+  if (!input.isMetropolitanCongestion) reasons.push("과밀억제권역 미해당");
+  if (!input.isHeadquarterNewBuild) reasons.push("본점·주사무소 신증축 아님");
+  if (!input.isNonUrbanFactory) reasons.push("공장 신설·증설 아님");
+  if (!input.isWithin5YearsOfEstablishment) reasons.push("5년 이내 아님");
+  if (hasExcludedBusiness) reasons.push(`중과제외업종(${input.excludedBusinessType})`);
 
   return noSurcharge(`§13①②법인 중과 미해당 (${reasons.join(", ")})`, false, false);
 }
@@ -380,6 +308,73 @@ export function assessCorpSurcharge(input: CorpSurchargeInput): CorpSurchargeRes
 // ============================================================
 // 내부 헬퍼
 // ============================================================
+
+/** 공장 범위·중과 제외 사유(시행규칙 §7)는 입력받지 않는다 — 결과에 확인 필요로 알린다 */
+export const FACTORY_SCOPE_NOTICE =
+  "공장 중과는 시행규칙 별표2 업종(도시형 공장 제외)의 생산설비를 갖춘 건축물 연면적 500㎡ 이상인 공장이 대상입니다. " +
+  "기존 공장 생산설비의 포괄 승계취득, 같은 과밀억제권역 안 이전(예외 있음), 업종 변경, 철거 후 1년 안 같은 규모 재축, " +
+  "행정구역 변경 편입 전 승인, 부동산 취득일부터 5년 이상 지난 뒤의 신설·증설은 제외합니다" +
+  `(${ACQUISITION_NON_REALTY.FACTORY_SCOPE_CRITERIA} · ${ACQUISITION_NON_REALTY.FACTORY_OBJECT_SCOPE}). ` +
+  "이 계산기는 이 요건을 판정하지 않았으니 확인 필요입니다.";
+
+/** 과밀억제권역 공장 신설·증설 — §13① · §13②2호 · §13⑥ */
+function factorySurcharge(input: CorpSurchargeInput): CorpSurchargeResult {
+  const { basicRate } = input;
+  const section131Rate = basicRate + ACQUISITION_CONST.HEADQUARTERS_SURCHARGE_EXTRA;
+  const section131Formula = `${ratePercentText(basicRate)} + 4%p = ${ratePercentText(section131Rate)}`;
+  const section131 = {
+    isSurcharged: true,
+    surchargeRate: section131Rate,
+    addRate: ACQUISITION_CONST.HEADQUARTERS_SURCHARGE_EXTRA,
+    excludesSpecialRate: true, // §13① 중과 대상 → §15 배제
+    isCorpMetroContext: false,
+  };
+
+  if (!isRealtyProperty(input.propertyType)) {
+    return {
+      ...section131,
+      surchargeType: "factory_movable",
+      reason: `공장 신설·증설 — 공장용 차량·기계장비 중과(§13①): ${section131Formula}`,
+      legalBasis: [ACQUISITION.FACTORY_SURCHARGE, ACQUISITION_NON_REALTY.FACTORY_OBJECT_SCOPE],
+      warnings: [
+        `공장용 차량·기계장비는 공장을 신설하거나 증설한 날부터 5년 이내에 취득한 것만 중과하고, 기존 차량·기계장비를 매각·폐기한 날 전후 30일 이내의 대체취득은 제외합니다(${ACQUISITION_NON_REALTY.FACTORY_OBJECT_SCOPE}) — 요건은 확인 필요입니다.`,
+      ],
+    };
+  }
+
+  const only131: CorpSurchargeResult = {
+    ...section131,
+    surchargeType: input.factoryComponent === "land" ? "factory_land" : "factory_building",
+    reason: `공장 신설·증설 — §13① 중과: ${section131Formula}`,
+    legalBasis: [ACQUISITION.FACTORY_SURCHARGE],
+    warnings: [FACTORY_SCOPE_NOTICE],
+  };
+
+  // §13② 단서 — 대도시 중과 제외 업종이면 §13②2호는 빠지고 §13①만 남는다(§13①에는 업종 제외가 없다)
+  if (input.excludedBusinessType) {
+    return {
+      ...only131,
+      warnings: [
+        FACTORY_SCOPE_NOTICE,
+        `중과제외업종(${input.excludedBusinessType}) 해당 — §13②2호 중과 배제 (${ACQUISITION.METRO_CORP_EXCLUSION}). §13① 중과만 적용했습니다.`,
+      ],
+    };
+  }
+
+  const surchargeRate = basicRate * ACQUISITION_CONST.METRO_CORP_HQ_MULTIPLIER;
+  return {
+    isSurcharged: true,
+    surchargeRate,
+    surchargeType: "factory_metro_combined",
+    reason: `공장 신설·증설 — §13①과 §13②2호 동시 적용(§13⑥): ${ratePercentText(basicRate)} × 3 = ${ratePercentText(surchargeRate)}`,
+    legalBasis: [ACQUISITION.FACTORY_SURCHARGE, ACQUISITION.METRO_CORP_SURCHARGE, ACQUISITION.LUXURY_AND_CORP_HQ],
+    warnings: [FACTORY_SCOPE_NOTICE],
+    excludesSpecialRate: true,
+    // §13⑦ 사치성+대도시 처리는 종전대로 법인만
+    isCorpMetroContext: input.acquiredBy === "corporation",
+    section13_1Only: only131,
+  };
+}
 
 /** §13① 본점·주사무소 신증축 단독 */
 function headquarterNewBuildSurcharge(basicRate: number, warnings: string[]): CorpSurchargeResult {
@@ -389,7 +384,7 @@ function headquarterNewBuildSurcharge(basicRate: number, warnings: string[]): Co
     surchargeRate,
     surchargeType: "headquarters_new_build",
     addRate: ACQUISITION_CONST.HEADQUARTERS_SURCHARGE_EXTRA,
-    reason: `과밀억제권역 내 본점·주사무소 신증축 — §13①1호 중과: ${(basicRate * 100).toFixed(1)}% + 4%p = ${(surchargeRate * 100).toFixed(1)}%`,
+    reason: `과밀억제권역 내 본점·주사무소 신증축 — §13① 중과: ${(basicRate * 100).toFixed(1)}% + 4%p = ${(surchargeRate * 100).toFixed(1)}%`,
     legalBasis: [ACQUISITION.HEADQUARTERS_SURCHARGE],
     warnings,
     excludesSpecialRate: true,

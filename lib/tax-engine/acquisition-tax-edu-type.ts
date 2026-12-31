@@ -27,13 +27,15 @@ export function resolveSurchargeTypeForEdu(args: {
   // 2020.8.12. 전 대도시 법인 무상취득 주택 → 종전 §13② 본문 → §151①1가 본문액×300%(§11①8호 주택 아님)
   if (corpSurchargeResult.isSurcharged && corpSurchargeResult.surchargeType === "pre17473_metro_corp_gratuitous") return "section13_gamok";
   // [R3-05] 법인 §13②(대도시 5년내)·§13⑥(본점+대도시 중복) 중과(§11①8호 주택 외) → §151①1가 본문×300%.
-  //   §13①(본점·공장: headquarters_new_build/factory_*)는 §151①1가 열거 제외 → 본문(0.4%).
+  //   §13①만(headquarters_new_build·factory_land/building/movable)은 §151①1가 열거 제외 → 본문(0.4%).
+  //   공장 §13⑥(factory_metro_combined, 개인 포함)도 가목.
   //   §13② 중과는 corpSurchargeResult에서만 isSurcharged=true가 되므로 여기서 매핑.
   if (
     corpSurchargeResult.isSurcharged &&
     !isLuxuryCorpProvisoHousing(propertyType, effectiveCause) &&
     (corpSurchargeResult.surchargeType === "metro_corp_5yr" ||
-      corpSurchargeResult.surchargeType === "headquarters_metro_combined")
+      corpSurchargeResult.surchargeType === "headquarters_metro_combined" ||
+      corpSurchargeResult.surchargeType === "factory_metro_combined")
   ) {
     return "section13_gamok";
   }

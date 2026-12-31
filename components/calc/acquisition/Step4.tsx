@@ -6,6 +6,10 @@ import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { TaxHelp } from "@/components/calc/inputs/TaxHelp";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { DateInput } from "@/components/ui/date-input";
+import { FactorySurchargeCard } from "./Step4Factory";
+import { FactorySurchargeToggle } from "./Step4Factory";
+import { ExcludedBusinessToggle } from "./Step4Factory";
+import { isFactorySurchargeSelectable } from "@/lib/calc/acquisition-factory-surcharge-visible";
 import { formAcquisitionDateAnyProperty } from "@/lib/calc/acquisition-form-date";
 import { isLuxuryReductionExcluded } from "@/lib/tax-engine/acquisition-surcharge/luxury";
 import { burdenedGiftSpecialRateIssue, burdenedGiftWholeSpecialRate, BURDENED_GIFT_WHOLE_SPECIAL_RATE_NOTICE } from "@/lib/tax-engine/acquisition-burdened-special-rate";
@@ -76,16 +80,17 @@ export function Step4({
 - **세율: 표준세율 + 중과기준세율(2%) × 200% = 표준세율 + 4%p**
 - 예: 토지 4% → 8%, 건물 신축 2.8% → 6.8%
 
-## §13① — 공장 신설·증설 (산업단지·공업지역 제외)
-과밀억제권역 내 산업단지 외 지역에 공장 신설·증설:
-- 토지 매매: 4% + 4%p = **8%**
-- 건물 원시취득: 2.8% + 4%p = **6.8%**
-- 토지·건물 분리 과세
+## §13① + §13②2호 — 공장 신설·증설 (산업단지·유치지역·공업지역 제외)
+법인·개인 모두 두 규정이 함께 적용되어 §13⑥ **표준세율 × 3**:
+- 토지 매매: 4% × 3 = **12%**
+- 건물 원시취득: 2.8% × 3 = **8.4%**
+- 중과제외업종은 §13①만 — 표준세율 + 4%p
+- 공장 범위(생산설비 건축물 500㎡ 이상·도시형 공장 제외)와 제외 사유는 시행규칙 §7
 
 ## §13② — 대도시 법인 (설립 5년 이내)
 과밀억제권역 내 법인 설립·전입 후 5년 이내:
 - **세율: 표준세율 × 3 (중과기준세율 × 200% 공제)**
-- 예: 토지 4% × 3 = **12%**
+- 예: 토지 4% × 3 − 4%p = **8%**
 
 ## 산업단지 제외
 산업입지법에 따른 산업단지 소재 법인은 §13②단서 적용 — 중과 배제.
@@ -118,30 +123,8 @@ export function Step4({
             />
           )}
 
-          {/* 비도시형 공장 */}
-          <ToggleCard
-            tone="rose"
-            title="공장 신설·증설 (§13①)"
-            description="과밀억제권역 내 산업단지 외 공장 신설·증설 — 토지·건물 세율 분리 적용"
-            checked={form.isNonUrbanFactory}
-            onCheckedChange={(v) => set("isNonUrbanFactory", v)}
-          >
-            <div>
-              <p className="text-xs font-medium mb-1">공장 구성요소</p>
-              <RadioCardGroup
-                tone="rose"
-                layout="inline"
-                name="factoryComponent"
-                value={form.factoryComponent}
-                onChange={(v) => set("factoryComponent", v)}
-                options={[
-                  { value: "land", label: "토지 (매매 4% + 4%p = 8%)" },
-                  { value: "building", label: "건물 (원시 2.8% + 4%p = 6.8%)" },
-                  { value: "combined", label: "토지+건물 합산" },
-                ]}
-              />
-            </div>
-          </ToggleCard>
+          {/* 공장 신설·증설 */}
+          {form.isMetropolitanCongestion && <FactorySurchargeToggle form={form} set={set} />}
 
           {/* 5년 이내 법인 */}
           {form.isMetropolitanCongestion && (
@@ -149,39 +132,14 @@ export function Step4({
               tone="rose"
               size="sm"
               title="법인 설립·대도시 전입 후 5년 이내 (§13②)"
-              description="대도시 법인 표준세율 × 3 중과 적용"
+              description="대도시 법인 — 표준세율 × 3 − 4%p 중과 적용"
               checked={form.isWithin5YearsOfEstablishment}
               onCheckedChange={(v) => set("isWithin5YearsOfEstablishment", v)}
             />
           )}
 
           {/* 중과제외업종 */}
-          <ToggleCard
-            tone="violet"
-            title="§13②단서 중과제외업종"
-            description="사회기반시설·은행업·해외건설 등 9종 — 법인 대도시 중과 적용 제외"
-            checked={!!form.excludedBusinessType}
-            onCheckedChange={(v) => set("excludedBusinessType", v ? "infrastructure" : "")}
-          >
-            <RadioCardGroup
-              tone="violet"
-              layout="stack"
-              name="excludedBusinessType"
-              value={form.excludedBusinessType}
-              onChange={(v) => set("excludedBusinessType", v)}
-              options={[
-                { value: "infrastructure", label: "사회기반시설사업" },
-                { value: "bank", label: "은행업" },
-                { value: "overseas_construction", label: "해외건설업" },
-                { value: "housing_construction", label: "주택건설업 (주택법§4)" },
-                { value: "telecom", label: "전기통신업" },
-                { value: "high_tech", label: "첨단기술업" },
-                { value: "distribution", label: "유통산업" },
-                { value: "transport", label: "운송사업" },
-                { value: "gov_funded", label: "국가출자 20% 이상" },
-              ]}
-            />
-          </ToggleCard>
+          <ExcludedBusinessToggle form={form} set={set} />
 
           {/* 휴면법인 */}
           <ToggleCard
@@ -239,6 +197,9 @@ export function Step4({
           </ToggleCard>
         </ToneCard>
       )}
+
+      {/* 공장 중과 §13①② — 법인이 아닌 취득자(법인은 위 카드) */}
+      {!isCorporation && isFactorySurchargeSelectable(form) && <FactorySurchargeCard form={form} set={set} />}
 
       {/* 세율특례 §15 */}
       <ToneCard
