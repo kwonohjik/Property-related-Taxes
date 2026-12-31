@@ -310,6 +310,8 @@ export interface Rental97EvaluationInput extends PeriodCheckContext {
    */
   isMultiUnitHousing972?: boolean;
   isUnoccupiedAt19990820?: boolean;
+  /** §97의2① 양도기한 — 수도권에 소재하는 아파트인가 (2030~2031년 양도에서만 결과를 가른다) */
+  isCapitalAreaApartment972?: boolean;
   // ── 임대기간 안분 (조특령 §97의3⑤·§97의5②) ──
   /**
    * 임대기간 중 발생 양도차익 안분용 기준시가 3점 (원).

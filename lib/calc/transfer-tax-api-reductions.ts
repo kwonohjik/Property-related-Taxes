@@ -426,6 +426,10 @@ export function toEngineReductions(
           ...(r.isUnoccupiedAt19990820 !== null
             ? { isUnoccupiedAt19990820: r.isUnoccupiedAt19990820 }
             : {}),
+          // §97의2① 양도기한 — 옛 저장값에는 키가 없다(undefined = 미선택)
+          ...(typeof r.isCapitalAreaApartment972 === "boolean"
+            ? { isCapitalAreaApartment972: r.isCapitalAreaApartment972 }
+            : {}),
         };
       }
       // rental_97_main | rental_97_proviso

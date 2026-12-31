@@ -108,7 +108,7 @@ export const REDUCTION_METADATA: Record<TransferReductionId, ReductionMetadata> 
     category: "rental",
     effectCategory: "tax_amount",
     uiLabel: "§97의2 — 신축임대 100% 면제",
-    effectLabel: "산출세액 100% 면제 (1999.8.20~2001.12.31 신축/취득)",
+    effectLabel: "산출세액 100% 면제 (1999.8.20~2001.12.31 신축/취득 · 양도기한 2031.12.31, 수도권 아파트 2029.12.31)",
     isFullyImplemented: true,
   },
   rental_97_3: {

@@ -157,6 +157,8 @@ export const reductionSchema = z.discriminatedUnion("type", [
     isMultiUnitHousing972: z.boolean().optional(),
     /** D9-01 — §97의2①1호 나목 「1999.8.20 현재 입주된 사실이 없는 주택」 */
     isUnoccupiedAt19990820: z.boolean().optional(),
+    /** §97의2① 양도기한 — 수도권 소재 아파트 여부 (2030~2031년 양도) */
+    isCapitalAreaApartment972: z.boolean().optional(),
   }),
   z.object({
     type: z.literal("rental_97_3"),

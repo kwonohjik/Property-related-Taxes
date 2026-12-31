@@ -392,6 +392,7 @@ export function GroupCategorySection({
                     <Rental972InputForm
                       value={rentalForm}
                       onChange={(patch) => onUpdateRentalVariant("rental_97_2", patch as Partial<RentalReductionFormVariant>)}
+                      transferDate={transferDate}
                     />
                   )}
                   {/* §97의4 입력 폼 */}

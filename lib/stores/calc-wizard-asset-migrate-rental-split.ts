@@ -104,6 +104,9 @@ export function normalizeRentalAndSplitFields(a: Record<string, unknown>): void 
           ...(r.type === "rental_97_2" && r.isMultiUnitHousing972 === undefined
             ? { isMultiUnitHousing972: null, isUnoccupiedAt19990820: null }
             : {}),
+          ...(r.type === "rental_97_2" && r.isCapitalAreaApartment972 === undefined
+            ? { isCapitalAreaApartment972: null }
+            : {}),
           ...(r.type === "rental_97_2" && r.hasNewRentalPlus2Units === undefined
             ? { hasNewRentalPlus2Units: null }
             : {}),

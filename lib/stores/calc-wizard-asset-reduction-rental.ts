@@ -236,6 +236,8 @@ export type RentalReductionFormVariant =
       isMultiUnitHousing972: boolean | null;
       /** §97의2①1호 나목 — 1999.8.20 현재 입주 사실 없음 (3-state, D9-01) */
       isUnoccupiedAt19990820: boolean | null;
+      /** §97의2① 양도기한 — 수도권 소재 아파트 (3-state, null = 미선택 · 2030~2031년 양도에서만 묻는다) */
+      isCapitalAreaApartment972: boolean | null;
     } & RentalCommonFormFields)
   // ── §99의4 농어촌·고향주택 — 주택수 제외 (2026-06-11) ──
   | {

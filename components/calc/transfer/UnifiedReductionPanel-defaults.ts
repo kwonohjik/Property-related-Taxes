@@ -239,6 +239,7 @@ export function getReductionDefault(id: TransferReductionId): AssetReductionForm
       // D9-01 — §97의2①1호 나목 (1999.8.19 이전 신축 공동주택 · 1999.8.20 현재 미입주)
       isMultiUnitHousing972: null,
       isUnoccupiedAt19990820: null,
+      isCapitalAreaApartment972: null, // §97의2① 양도기한
     };
   }
   // §99의4 농어촌·고향주택 (2026-06-11)

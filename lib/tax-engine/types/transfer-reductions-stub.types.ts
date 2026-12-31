@@ -82,6 +82,8 @@ export type TransferReductionStub =
       /** D9-01 — §97의2①1호 나목 (1999.8.19 이전 신축 공동주택 · 1999.8.20 현재 미입주) */
       isMultiUnitHousing972?: boolean;
       isUnoccupiedAt19990820?: boolean;
+      /** §97의2① 양도기한 — 수도권 소재 아파트 여부 */
+      isCapitalAreaApartment972?: boolean;
     } & Rental97CommonFields)
   | ({ type: "rental_97_3";
       /** D2-07 — §97의3① 「민간건설임대주택」 한정 (2023.1.1 이후 등록분) */

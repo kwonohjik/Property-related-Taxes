@@ -3,7 +3,8 @@
  *
  * 효과: 양도소득세 면제 (100% — 산출세액 단계. F-1 확정: ① "양도소득세를 면제한다").
  *
- * 요건 (law.go.kr 2026-06-11 현행 검증):
+ * 요건 (law.go.kr 2026-06-11 현행 검증 · 양도기한은 2027.1.1. 시행본):
+ * - ①: 양도기한 2031.12.31.(수도권 소재 아파트 2029.12.31.) — `rental-97-2-sunset.ts`
  * - ①: 국민주택(부속토지 건물 연면적 2배 이내 포함)을 5년 이상 임대 후 양도
  * - ①1호 (건설임대): (가) 1999.8.20~2001.12.31 신축 / (나) 1999.8.19 이전 신축 공동주택으로
  *   1999.8.20 현재 미입주
@@ -15,6 +16,7 @@
 import { applyRate } from "../tax-utils";
 import { TRANSFER_REDUCTION_ARTICLE } from "../legal-codes/transfer";
 import { checkReductionPeriod } from "./period-check";
+import { rental972CapitalApartmentAnswerRequired } from "./rental-97-2-sunset";
 import {
   calculateEffectiveRentalPeriod,
   RENTAL_VACANCY_GRACE_MONTHS_97,
@@ -38,6 +40,27 @@ export function evaluateRental972(input: Rental97EvaluationInput): Rental97Resul
       message: period.failReason ?? "신축·취득 시한(1999.8.20~2001.12.31) 외",
       legalBasis,
     });
+  }
+
+  // 양도기한 — 수도권 소재 아파트는 2029.12.31.까지. 미응답은 적격으로 읽지 않는다.
+  if (
+    rental972CapitalApartmentAnswerRequired(input.transferDate) &&
+    input.isCapitalAreaApartment972 !== false
+  ) {
+    reasons.push(
+      input.isCapitalAreaApartment972
+        ? {
+            code: "CAPITAL_APARTMENT_SALE_DEADLINE",
+            message: "수도권에 소재하는 아파트는 2029.12.31.까지 양도해야 합니다 — 양도일이 기한 후입니다 (§97의2①).",
+            legalBasis,
+          }
+        : {
+            code: "MISSING_CAPITAL_APARTMENT",
+            message:
+              "2030.1.1. 이후 양도분은 수도권 소재 아파트인지에 따라 양도기한이 다릅니다 — 해당 여부가 확인되지 않았습니다 (§97의2①).",
+            legalBasis,
+          },
+    );
   }
 
   // 1) 필수 입력

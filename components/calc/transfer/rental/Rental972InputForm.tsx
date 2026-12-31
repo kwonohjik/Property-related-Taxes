@@ -7,6 +7,7 @@
  * - 국민주택(부속토지 연면적 2배 내)
  * - 1999.8.20~2001.12.31 신축(1호) / 매매계약+계약금(2호)
  * - 5년 이상 임대
+ * - 양도기한 2031.12.31.(수도권 소재 아파트 2029.12.31.)
  *
  * 매매계약일은 자산 카드의 assetContractDate를 재사용 (자산-수준).
  */
@@ -15,6 +16,8 @@ import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { RentalCommonFields, RegistrationFields } from "./RentalCommonFields";
+import { rental972CapitalApartmentAnswerRequired } from "@/lib/tax-engine/transfer-reductions/rental-97-2-sunset";
+import { toOptionalDate } from "@/lib/api/date-coerce";
 import type { RentalReductionFormVariant, RentalCommonFormFields } from "@/lib/stores/calc-wizard-asset-reduction";
 
 type Rental972Form = Extract<RentalReductionFormVariant, { type: "rental_97_2" }>;
@@ -22,9 +25,11 @@ type Rental972Form = Extract<RentalReductionFormVariant, { type: "rental_97_2" }
 interface Props {
   value: Rental972Form;
   onChange: (patch: Partial<Rental972Form>) => void;
+  /** 양도일 — 수도권 아파트 양도기한 질문 노출 */
+  transferDate?: string;
 }
 
-export function Rental972InputForm({ value, onChange }: Props) {
+export function Rental972InputForm({ value, onChange, transferDate }: Props) {
   const patchCommon = (patch: Partial<RentalCommonFormFields>) => {
     onChange(patch as Partial<Rental972Form>);
   };
@@ -35,11 +40,13 @@ export function Rental972InputForm({ value, onChange }: Props) {
    *    배열 순서는 아래 JSX가 그리는 순서와 같아야 한다 — 번호는 tsc가 못 잡는다.
    */
   const CIRCLED = ["①", "②", "③", "④", "⑤", "⑥"] as const;
+  const asksCapitalApartment = rental972CapitalApartmentAnswerRequired(toOptionalDate(transferDate || undefined));
   const sectionOrder = [
     true, // 등록·신분
     true, // 임대 유형
     value.rental972Type === "construction", // 1호 나목 요건
     value.rental972Type === "purchase", // 2호 요건
+    asksCapitalApartment, // 양도기한
     true, // 임대 호수 요건
   ];
   const num = (i: number) => CIRCLED[sectionOrder.slice(0, i).filter(Boolean).length];
@@ -179,8 +186,44 @@ export function Rental972InputForm({ value, onChange }: Props) {
         </ToneCard>
       )}
 
+      {/* 양도기한 — §97의2① 괄호. 2030~2031년 양도에서만 결과를 가른다 */}
+      {asksCapitalApartment && (
+        <ToneCard tone="rose" sectionNum={num(4)} title="양도기한 — 수도권 소재 아파트">
+          <p className="mb-1.5 text-micro text-rose-800 dark:text-rose-200">
+            조특법 §97의2① — 2031.12.31.까지 양도해야 면제됩니다. 수도권(서울·인천·경기)에 소재하는 아파트는
+            2029.12.31.까지입니다.
+          </p>
+          <RadioCardGroup
+            data-field={`reduction.${value.type}.isCapitalAreaApartment972`}
+            name="isCapitalAreaApartment972"
+            layout="inline"
+            tone="rose"
+            value={
+              typeof value.isCapitalAreaApartment972 !== "boolean"
+                ? ""
+                : value.isCapitalAreaApartment972
+                  ? "yes"
+                  : "no"
+            }
+            onChange={(v) => onChange({ isCapitalAreaApartment972: v === "yes" })}
+            options={[
+              { value: "yes", label: "수도권 소재 아파트" },
+              { value: "no", label: "아님 (수도권 밖 또는 아파트가 아닌 주택)" },
+            ]}
+          />
+          {typeof value.isCapitalAreaApartment972 !== "boolean" && (
+            <p className="mt-1 text-micro text-rose-700 dark:text-rose-400">※ 반드시 선택하세요 (미선택 시 계산 불가)</p>
+          )}
+          {value.isCapitalAreaApartment972 === true && (
+            <p className="mt-1 text-micro text-rose-700 dark:text-rose-400">
+              양도일이 2029.12.31. 후라 이 감면을 적용하지 않습니다.
+            </p>
+          )}
+        </ToneCard>
+      )}
+
       {/* 주체 요건 — 조특령 §97의2① (D1-02) */}
-      <ToneCard tone="sky" sectionNum={num(4)} title="임대 호수 요건">
+      <ToneCard tone="sky" sectionNum={num(5)} title="임대 호수 요건">
         <div>
           <p className="mb-1.5 text-xs text-muted-foreground">
             신축임대주택 1호 이상을 포함한 2호 이상 임대

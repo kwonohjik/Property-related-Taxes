@@ -20,6 +20,17 @@ import type { VerificationRule } from "../verifier-types";
 
 export const TRANSFER_EXIT_2027_ADDITIONS: VerificationRule[] = [
   {
+    // STOCK_EXIT_TAX.SECTION_118_17_5_REENTRY_ACQ_PRICE — 법률 제22151호 신설(2027.1.1. 이후 재입국분)
+    id: "TRANSFER.EXIT_TAX_REENTRY_ACQ_PRICE",
+    citation: "소득세법 §118의17 ⑤",
+    keywords: [
+      "출국일부터 5년 후에 국내에 다시 입국한 거주자가",
+      "주식등의 양도가액과 같거나 높은 경우에는 제97조제1항에도 불구하고",
+      "양도가액을 취득가액으로 한다",
+    ],
+    keywordMode: "ALL",
+  },
+  {
     id: "TRANSFER.EXIT_TAX_2027_SCOPE",
     citation: "소득세법 §118의9",
     keywords: [

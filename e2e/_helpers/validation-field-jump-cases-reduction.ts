@@ -357,6 +357,14 @@ const RENTAL_97_2 = table("rental_97_2", hybrid("rental_97_2"), r972Ok, {}, [
   { name: "신축임대 2호 이상", prop: "hasNewRentalPlus2Units", message: /^§97의2 적용: 신축임대주택 1호 이상을 포함한 2호/, patch: { hasNewRentalPlus2Units: null } },
   { name: "건설/매입 유형", prop: "rental972Type", message: /^§97의2 적용: 건설임대\(1호\)\/매입임대\(2호\) 유형/, patch: { rental972Type: "" } },
 ]);
+// 수도권 소재 아파트 여부는 양도일이 2030~2031년일 때만 필수 — 표의 공통 양도일로는 나오지 않아 양도일만 바꾼다.
+{
+  const [c] = table("rental_97_2", hybrid("rental_97_2"), r972Ok, {}, [
+    { name: "수도권 소재 아파트 여부", prop: "isCapitalAreaApartment972", message: /^§97의2 적용: 수도권에 소재하는 아파트인지/ },
+  ]);
+  const base = c.form;
+  RENTAL_97_2.push({ ...c, form: () => ({ ...base(), transferDate: "2030-07-03", filingDate: "2030-09-30" }) });
+}
 
 // ── 개별 감면(자경농지 · 수용 · 개발제한구역 · 대토보상) ───────────────────────
 const SELF_FARMING = table("self_farming", standalone("self_farming"), { farmingYears: "10" }, { assetKind: "land" }, [

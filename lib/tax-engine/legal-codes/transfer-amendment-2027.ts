@@ -34,8 +34,6 @@ export const TRANSFER_AMENDMENT_2027 = {
   SURCHARGE_SHORT_TERM_COMPARE: "소득세법 §104 ⑨",
   /** 소득세법 §94①3호 후단 — 발행법인이 취득하는 자기주식등 */
   TREASURY_STOCK: "소득세법 §94 ①",
-  /** 소득세법 §118의17⑤ — 국외전출세 납부 후 재입국자의 취득가액 */
-  EXIT_TAX_REENTRY: "소득세법 §118의17 ⑤",
   /** 조특법 §71의3 — 수도권 밖 이주 고령자 등의 수도권주택 감면(2027~2028년 양도) */
   CAPITAL_AREA_RELOCATION: "조특법 §71의3",
   /** 조특법 §97의10 — 공공매입임대주택 건설 목적 토지 */

@@ -20,6 +20,8 @@ import { findRental97TaxAmountOverlap } from "@/lib/tax-engine/transfer-reductio
 import { rental97TaxAmountOverlapMessage } from "@/lib/tax-engine/transfer-reductions/rental-97-tax-amount-overlap";
 import { rental97StatutoryOverlapMessage } from "@/lib/tax-engine/transfer-reductions/rental-97-statutory-overlap";
 import { hasRentIncreaseRule } from "./rental-rent-increase-label";
+import { rental972CapitalApartmentAnswerRequired } from "@/lib/tax-engine/transfer-reductions/rental-97-2-sunset";
+import { toOptionalDate } from "@/lib/api/date-coerce";
 import { RENT_INCREASE_VIOLATION_LABEL } from "./rental-rent-increase-label";
 import { rental974AptDeadlineIssue } from "./apt-deadline-extension-scope";
 import { rental975InheritanceInScope } from "./rental-97-5-inheritance";
@@ -302,6 +304,13 @@ export function rental97SeriesIssue(args: {
         return fail(fieldError(`reduction.${r.type}.isUnoccupiedAtAcquisition`, `${label} 적용: 취득 당시 입주 사실 여부를 선택하세요 (조특법 §97의2①2호).`,
         ));
     }
+    // §97의2① 양도기한 — 2030~2031년 양도는 수도권 소재 아파트인지에 따라 갈린다
+    if (
+      r.type === "rental_97_2" &&
+      typeof r.isCapitalAreaApartment972 !== "boolean" &&
+      rental972CapitalApartmentAnswerRequired(toOptionalDate(form.transferDate || undefined))
+    )
+      return fail(fieldError(`reduction.${r.type}.isCapitalAreaApartment972`, `${label} 적용: 수도권에 소재하는 아파트인지 선택하세요 (조특법 §97의2① 양도기한).`));
     // D1-02 — 조특령 §97의2① 주체 요건 (§97의 5호와 다른 조문·다른 숫자)
     if (r.type === "rental_97_2") {
       const u2 = (r as { hasNewRentalPlus2Units?: boolean | null }).hasNewRentalPlus2Units;

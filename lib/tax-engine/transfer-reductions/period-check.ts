@@ -21,6 +21,7 @@ import {
   unsold987TransferGateReasons,
 } from "./unsold-98-period-gates";
 import { UNSOLD_98_9_PERIOD_LABEL } from "./unsold-98-9";
+import { rental972SaleDeadlinePassed } from "./rental-97-2-sunset";
 import { REPLACEMENT_LAND_SUNSET_LABEL } from "../replacement-land-reduction";
 
 interface PeriodRule {
@@ -107,6 +108,8 @@ const RULES: Record<TransferReductionId, PeriodRule> = {
      *    (없는 입력을 추정해 판정하지 않는다.)
      */
     check: (c) => {
+      // 양도기한 2031.12.31. — 수도권 아파트 2029.12.31.은 주택 유형 답이 있어야 해 `evaluateRental972`가 판정한다.
+      if (rental972SaleDeadlinePassed(c.transferDate)) return false;
       // 1호 — 신축일 축. 건설임대는 신축이 곧 취득이므로 취득일을 쓴다.
       // 가목: 1999.8.20~2001.12.31 신축 / 나목: 1999.8.19 이전 신축(하한 없음)
       const built = c.acquisitionDate;
@@ -137,6 +140,10 @@ const RULES: Record<TransferReductionId, PeriodRule> = {
       "신축일(1호) 또는 매매계약일(2호)이 조특법 §97의2① 시한 외 — " +
       "1호 가목 1999.8.20~2001.12.31 신축 / 1호 나목 1999.8.19 이전 신축 공동주택 / " +
       "2호 1999.8.20~2001.12.31 매매계약",
+    failReasonFor: (c) =>
+      rental972SaleDeadlinePassed(c.transferDate)
+        ? "양도일이 양도기한(2031.12.31., 수도권 소재 아파트는 2029.12.31.) 후 — 조특법 §97의2① 시한 외"
+        : undefined,
   },
   rental_97_3: {
     label: "장기일반민간임대 등록 ~2027.12.31",

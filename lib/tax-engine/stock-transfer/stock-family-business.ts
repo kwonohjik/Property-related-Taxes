@@ -19,6 +19,7 @@
  * 여기서는 입력 불변식·G-1 게이트·「전부 되돌린」 일반 입력(`regularInput`)·§18의2⑩ 비교만 한다.
  */
 
+import { resolveExitTaxReentry } from "./stock-exit-tax-reentry";
 import type { StockTransferInput, StockTransferResult } from "./types/stock-transfer.types";
 import type { StockFamilyBusinessDetail, StockFamilyBusinessLotSummary } from "./types/stock-family-business.types";
 import { isForeignStockItem, type AggregateStockItemInput } from "./foreign-stock-aggregate-adapter";
@@ -120,6 +121,7 @@ export function planStockFamilyBusiness(input: StockTransferInput): StockFamilyB
   assertStockFamilyBusinessInput(input);
 
   // 하류 파이프라인에는 실리지 않는다 — 재계산이 다시 이 분기를 타지 않게 한다.
+  resolveExitTaxReentry(input); // §118의17⑤와 함께 온 입력은 여기서 막는다 — 아래에서 가업 입력을 떼면 진입부가 조합을 알 수 없다
   const stripped: StockTransferInput = { ...input, familyBusinessInheritance: undefined };
   if (!isFamilyBusinessCgtEra(input.acquisitionDate)) {
     return { kind: "skipped", input: stripped, warning: STOCK_FB_PRE_2014_NOTICE };

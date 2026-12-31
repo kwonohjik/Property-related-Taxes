@@ -31,6 +31,7 @@ import { isStockFbOn, isStockFbImputationEra, previewStockFbAcquisitionPrice } f
 import { isSplitAcqOn, splitAcqPerShareFromFields } from "@/lib/calc/stock-split-acquisition-form";
 import { safeMultiply } from "@/lib/tax-engine/tax-utils";
 import { stockRelatedPartySummaryRows } from "@/lib/calc/stock-related-party-price-form";
+import { previewExitTaxReentry } from "@/lib/calc/stock-exit-tax-reentry-form";
 import { previewDeemedProfit453Addition } from "@/lib/calc/stock-deemed-profit-45-3-form";
 import { stockTaxedGiftSummaryRows } from "@/lib/calc/stock-taxed-gift-163-10-form";
 
@@ -350,7 +351,11 @@ export function StockSidebar({
       }
       // §97의2④ 가업상속 ON — 상속평가 × 주식수를 그대로 보이면 강제 적용되는 의제 취득가액과 어긋난 「그럴듯한 오답」이다.
       //   입력 완결이면 엔진 leaf 값, 미완결이면 행을 생략한다(일반 값으로 떨어뜨리지 않는다).
-      if (isStockFbOn(formData)) {
+      const reentry = previewExitTaxReentry(formData);
+      if (reentry?.applied) {
+        // §118의17⑤ — 취득가액·가감 전체가 출국 당시 양도가액으로 대체된다(엔진과 같은 판정)
+        items.push({ label: "취득가액 (§118의17⑤ 출국 당시 양도가액)", value: reentry.departureTransferPrice });
+      } else if (isStockFbOn(formData)) {
         const fbAcq = previewStockFbAcquisitionPrice(formData);
         // 상속개시일 2014.1.1. 전(G-1)이면 엔진도 특례를 적용하지 않으므로 「의제」라 부르지 않는다
         const fbLabel = isStockFbImputationEra(formData) ? "취득가액 (§97의2④ 의제)" : "취득가액";
@@ -359,15 +364,15 @@ export function StockSidebar({
         items.push({ label: hasFbLotImputed ? "취득가액 (§97의2④ 의제 포함)" : "취득가액", value: acqPrice });
       }
       // 영 §163⑩1호 — 증여의제이익 중 양도분(엔진과 같은 술어·절사). 계산 가능할 때만 행을 띄운다
-      const dp453 = previewDeemedProfit453Addition(formData);
+      const dp453 = reentry?.applied ? null : previewDeemedProfit453Addition(formData);
       if (dp453 !== null && dp453 > 0) items.push({ label: "증여의제이익 가산 (§163⑩1호)", value: dp453 });
-      items.push(...stockTaxedGiftSummaryRows(formData, null)); // 영 §163⑩1호 — 과세받은 증여재산가액 가산·차감
+      if (!reentry?.applied) items.push(...stockTaxedGiftSummaryRows(formData, null)); // 영 §163⑩1호 — 과세받은 증여재산가액 가산·차감
 
-      items.push(...rpRows.purchase);
+      if (!reentry?.applied) items.push(...rpRows.purchase);
 
       // 필요경비 (실가 모드만 — [B-2] 환산 모드 실비는 §97②2호 단서 비교 입력이라 차감 확정 전 → 결과 도착 후 표시)
       // ① 비교가 켜진 lot 모드는 필요경비가 «개산공제 + 귀속 실비»라 입력 실비 합계와 다르다 — 결과 도착 후 표시
-      const expenses = isActualAcq && (formData.expenseMode || "actual") === "actual" && !isPreDeemedLotClause1On(formData)
+      const expenses = (isActualAcq || reentry?.applied) && (formData.expenseMode || "actual") === "actual" && !isPreDeemedLotClause1On(formData)
         ? parseAmount(formData.actualExpenses)
         : null;
       if (expenses && expenses > 0) {
