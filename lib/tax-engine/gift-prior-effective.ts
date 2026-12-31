@@ -22,6 +22,7 @@ import type { RoundNetTax } from "./gift-prior-round-rules";
  *      납부세액공제)(재산세과-602) — `aggregatePriorGiftsForGift`가 marginalPriorComputedTax에 넣는다.
  *      뺄셈의 전제(탈락분 ⑦이 직전회차 ⑦ 안에 그대로 있음)가 깨지면 `dropoutNeedsDirectInput` → ⑧·⑫ 차단.
  *      ⑤_prior = min(과세표준, max(0, 직전 회차 ⑤ − max(0, 탈락 행 가액 합 − 직전 회차 공제))) (`dropoutPriorAddedTaxBase`).
+ *      사망 안분 회차가 앞 증여를 합산하지 않았으면(②′) 그 앞 회차 순세액을 안분액에 더한다.
  *   ①②는 배타 — 사망 prior는 §47② matched에서 이미 제외돼 cutoff와 중복 평가 불요(C3).
  *
  * ② ⑤_prior 근거 — 상증법 §58② 「가산한 증여재산의 과세표준」(사용자 결정 K1 2026-12-11, 해석례 원문 KoreanLaw MCP 대조):
@@ -106,22 +107,34 @@ export function priorGiftCreditEcho(priorAggregation: PriorAggregationResult): {
   deceasedMarginalNumerator?: number;
   deceasedMarginalDenominator?: number;
   deceasedMarginalBaseTax?: number;
+  deceasedSeparate?: { proratedTax: number; rounds: RoundNetTax[] };
   timeBarredLatestRoundDate?: string;
   roundNetTaxes?: RoundNetTax[];
   roundNetTaxesBelowThreshold?: true;
 } {
   const deceased = priorAggregation.priorRoundHadDeceasedExclusion;
+  // 가장 최근 회차가 만료라 앞 회차 ⑦로 대신하면 「회차 ⑦ × 비율」 등식이 성립하지 않는다
+  const prorated = deceased && priorAggregation.timeBarredLatestRoundDate === undefined;
+  // 사망 안분 + 합산하지 않은 앞 회차: 회차별 합계 산식은 가장 최근 회차 ⑦ 전액이라 맞지 않아, 안분액과 앞 회차를 나눠 싣는다
+  const separate = priorAggregation.separateRounds;
+  const deceasedSeparate =
+    prorated && separate?.creditRounds
+      ? {
+          proratedTax: priorAggregation.deceasedMarginalComputedTax - separate.added.netTax,
+          rounds: separate.creditRounds.slice(0, -1),
+        }
+      : undefined;
   return {
     deceasedExclusion: deceased || undefined,
     deceasedMarginalNumerator: deceased ? priorAggregation.deceasedSurvivingPriorAmount : undefined,
     deceasedMarginalDenominator: deceased ? priorAggregation.deceasedAggregationDenominator : undefined,
-    // 만료 회차를 대체하면 「회차 ⑦ × 비율」 등식이 성립하지 않아 싣지 않는다
-    deceasedMarginalBaseTax: deceased && priorAggregation.timeBarredCreditComputedTax === undefined ? priorAggregation.totalComputedTax : undefined,
+    deceasedMarginalBaseTax: prorated ? priorAggregation.totalComputedTax : undefined,
+    ...(deceasedSeparate ? { deceasedSeparate } : {}),
     timeBarredLatestRoundDate: priorAggregation.timeBarredLatestRoundDate,
     ...(priorAggregation.nestedChainRoundNetTaxes && priorAggregation.timeBarredCreditComputedTax === undefined
       ? { roundNetTaxes: priorAggregation.nestedChainRoundNetTaxes }
-      : priorAggregation.separateRounds?.creditRounds
-        ? { roundNetTaxes: priorAggregation.separateRounds.creditRounds, roundNetTaxesBelowThreshold: true as const }
+      : separate?.creditRounds && !deceasedSeparate
+        ? { roundNetTaxes: separate.creditRounds, roundNetTaxesBelowThreshold: true as const }
         : {}),
   };
 }

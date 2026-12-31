@@ -128,6 +128,7 @@ export interface PriorAggregationResult {
   priorRoundHadDeceasedExclusion: boolean;
   /**
    * 사망 안분 시 가산재산 산출세액 ⑧ = 직전회차 ⑦ × 그 회차에 합산된 생존분 가액 / 그 회차에 합산된 부·모 가액 전부.
+   * 그 회차가 합산하지 않은 앞 회차가 있으면 그 순세액(`separateRounds.added.netTax`)을 더한다.
    * 사망 제외 없으면 totalComputedTax와 동일.
    */
   deceasedMarginalComputedTax: number;

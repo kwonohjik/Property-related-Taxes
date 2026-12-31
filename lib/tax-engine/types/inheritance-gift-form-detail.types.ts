@@ -100,6 +100,11 @@ export interface PriorGiftCreditDetail {
   /** 사망 안분에 곱한 값 = 가장 최근 회차 ⑦ */
   deceasedMarginalBaseTax?: number;
   /**
+   * 사망 안분 회차가 §47② 1천만원 미달로 합산하지 않은 앞 회차 — ⑭ = proratedTax(가장 최근 회차 ⑦의 안분액) +
+   * Σ rounds(⑦ − 그 회차 납부세액공제). 있으면 roundNetTaxes는 싣지 않는다.
+   */
+  deceasedSeparate?: { proratedTax: number; rounds: { giftDate: string; computedTax: number; priorTaxCredit: number }[] };
+  /**
    * 2001.1.1. 전 증여분 — 구 §58② 재산가액 비율 한도의 분자·분모 echo(그때 ⑮ = ⑦ × priorAddedValue / aggregatedValue).
    * 그 밖의 시기는 undefined(⑮ = ⑦ × ⑤_prior / ⑤).
    */

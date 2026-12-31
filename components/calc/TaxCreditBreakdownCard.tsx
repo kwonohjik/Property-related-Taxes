@@ -56,6 +56,7 @@ function buildSection28Formula(
     deceasedMarginalNumerator,
     deceasedMarginalDenominator,
     deceasedMarginalBaseTax,
+    deceasedSeparate,
     valueRatio,
     timeBarredLatestRoundDate,
     roundNetTaxes,
@@ -108,6 +109,7 @@ function buildSection28Formula(
             <div>
               종전 증여재산 산출세액 = 부·모 합산 산출세액 ×{" "}
               <Frac top="생존 증여자분" bottom="부·모 합산 증여재산가액" />
+              {deceasedSeparate && " + 합산하지 않은 앞 회차의 (산출세액 − 납부세액공제)"}
             </div>
             {deceasedMarginalBaseTax != null && (
               <div className="flex flex-wrap items-baseline gap-x-1">
@@ -116,7 +118,24 @@ function buildSection28Formula(
                   top={<>생존분 <Amt val={deceasedMarginalNumerator} /></>}
                   bottom={<>합산 <Amt val={deceasedMarginalDenominator} /></>}
                 />{" "}
-                = <Amt val={priorComputedTax} />
+                = <Amt val={deceasedSeparate?.proratedTax ?? priorComputedTax} />
+              </div>
+            )}
+            {deceasedSeparate && (
+              <div data-testid="gift-credit-deceased-separate">
+                {deceasedSeparate.rounds.map((r) => (
+                  <div key={r.giftDate} className="flex flex-wrap items-baseline gap-x-1">
+                    + {r.giftDate}: <Amt val={r.computedTax} /> − <Amt val={r.priorTaxCredit} />
+                  </div>
+                ))}
+                <div className="flex flex-wrap items-baseline gap-x-1">
+                  = <Amt val={priorComputedTax} />
+                </div>
+                <div className="mt-0.5 text-micro">
+                  ※ 가장 최근 회차는 그때 앞선 증여 합계가 1천만원 미만이라 앞 회차를 합산하지 않았습니다(§47②). 그 산출세액에 앞 회차 세액이
+                  들어 있지 않아 따로 더합니다(§58① · 재산세과-602 계산 방식). 증여자 사망과 겹치는 사안을 직접 다룬 해석은 찾지 못했습니다 —
+                  확인 필요.
+                </div>
               </div>
             )}
             <div className="mt-0.5 text-micro text-rose-700 dark:text-rose-400">

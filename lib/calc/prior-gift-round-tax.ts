@@ -272,7 +272,8 @@ function isStaleSeparateRoundCredit(agg: PriorAggregationResult, result: Record<
   if (agg.undecidedRoundDates || agg.separateRoundCreditMissing) return true;
   if (!agg.separateRounds) return false;
   const stored = (result.priorGiftCreditDetail as { priorComputedTax?: unknown } | null | undefined)?.priorComputedTax;
-  return typeof stored === "number" && stored !== (agg.timeBarredCreditComputedTax ?? agg.marginalPriorComputedTax);
+  const marginal = agg.priorRoundHadDeceasedExclusion ? agg.deceasedMarginalComputedTax : agg.marginalPriorComputedTax;
+  return typeof stored === "number" && stored !== (agg.timeBarredCreditComputedTax ?? marginal);
 }
 
 /** 상속 모드 그 회차 과세표준 — 산식·제외는 파일 헤더. 합산된 앞 회차가 1건 이상일 때만 부른다 */
