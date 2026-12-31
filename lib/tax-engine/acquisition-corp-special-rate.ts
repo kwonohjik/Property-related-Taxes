@@ -22,11 +22,19 @@ const PURE_METRO_CORP_TYPES: ReadonlySet<CorpSurchargeResult["surchargeType"]> =
   "pre17473_metro_corp_gratuitous",
 ]);
 
+/** §13① 단독 중과 — §13② 표시가 따로 있어도 중과 결과는 그대로 두고 §13②만 뺀다 */
+const SECTION13_1_TYPES: ReadonlySet<CorpSurchargeResult["surchargeType"]> = new Set([
+  "headquarters_new_build",
+  "factory_land",
+  "factory_building",
+]);
+
 const pct = (r: number) => `${(r * 100).toFixed(4).replace(/\.?0+$/, "")}%`;
 
 /**
- * 공유물분할 + §13②(판정된 §13② · 대도시 법인 맥락만 남은 주택(종전 §13② 포함) · 사용자가 직접 표시한 §13②) → §13② 비해당 처리.
- * `ignoreUserMetro`이면 호출처가 사용자 표시도 §13② 판단에서 뺀다. 사치성이 걸려도 같다 — §13② 비해당이라 §13⑦(②+⑤)이 성립하지 않고 §13⑤만 남는다(사용자 결정 2026-12-24).
+ * 공유물분할 + §13②(판정된 §13② · §13①과 겹친 §13⑥ · 대도시 법인 맥락만 남은 주택(종전 §13② 포함) · 사용자가 직접 표시한 §13②)
+ * → §13② 비해당 처리. `ignoreUserMetro`이면 호출처가 사용자 표시도 §13② 판단에서 뺀다. §13①(본점·공장)은 예규 대상이 아니라 남긴다.
+ * 사치성이 걸려도 같다 — §13② 비해당이라 §13⑦(②+⑤)이 성립하지 않는다(사용자 결정 2026-12-24).
  * 주택도 같다 — 공유물분할 취득의 표준세율은 §11①5호이고 §11①8호(「제7호나목에도 불구하고」)가 아니라 §13② 괄호(8호 주택 → §13의2①1호)로
  * 빠지지 않는다. §13의2(주택 중과)를 적용하지 않는 것은 `acquisition-surcharge/co-ownership-split.ts`가 맡는다.
  */
@@ -38,9 +46,36 @@ export function resolveCoOwnershipSplitMetroException(
   if (specialType !== "co_ownership_split") return { corp };
   const toggle = ctx.userMarkedCorpMetro === true;
   const judgedMetro = corp.isSurcharged && corp.surchargeType === "metro_corp_5yr";
+  const combined = corp.isSurcharged && corp.surchargeType === "headquarters_metro_combined";
+  const markedWithSection131 = toggle && corp.isSurcharged && SECTION13_1_TYPES.has(corp.surchargeType);
   // 중과하지 않았지만 대도시 법인 맥락(종전 §13² 주택 · 8호 주택으로 넘긴 주택)이거나 사용자가 표시한 §13②
   const declaredMetro = !corp.isSurcharged && (corp.isCorpMetroContext || toggle);
-  if (!judgedMetro && !declaredMetro) return { corp };
+  if (!judgedMetro && !combined && !markedWithSection131 && !declaredMetro) return { corp };
+
+  const tail =
+    `행정안전부 「지방세관계법 운영 예규」 법13-5 2호(「공유 부동산을 분할함에 따른 취득은 중과세 대상에 해당되지 아니한다」, ` +
+    `당초 지분을 초과하는 부분 제외)에 따른 것입니다. 예규는 「중과세 대상에 해당되지 않는 지점」 항목 아래 있어 §13①·② 중 어느 쪽인지 ` +
+    `적혀 있지 않으므로 §13② 배제로 읽은 것은 확인 필요입니다. 이 계산은 입력한 취득가액 전부를 당초 지분 이내로 보았고, ` +
+    `당초 지분을 초과하는 부분은 특례 대상이 아니므로 따로 계산해야 합니다.`;
+
+  if (combined || markedWithSection131) {
+    const name = corp.surchargeType.startsWith("factory_") ? "공장 신설·증설 중과(§13①)" : "본점·주사무소 중과(§13①)";
+    const excluded = [combined ? "§13⑥(§13①과 §13② 동시)" : "", ctx.luxuryApplies ? "§13⑦(§13②와 §13⑤ 동시)" : ""]
+      .filter(Boolean)
+      .join("·");
+    const remain = ctx.luxuryApplies
+      ? `${name}와 사치성 재산 중과(§13⑤) 중 ${ACQUISITION.RATE_APPLICATION_HIGHEST}에 따라 높은 세율을 적용하고`
+      : `${name}만 남아`;
+    return {
+      // §13⑥은 §13①·② 동시 세율이라 §13② 비해당이면 §13① 단독 세율(표준세율 + 4%p)로 다시 정한다
+      corp: corp.headquarterOnly ?? corp,
+      ignoreUserMetro: true,
+      notice:
+        `공유물·합유물 분할(§15①4호) 취득은 대도시 법인 중과(§13②) 대상에서 제외했습니다 — ${remain}` +
+        `${excluded ? ` ${excluded}은 적용하지 않았습니다` : ""}. ${tail}`,
+    };
+  }
+
   return {
     corp: {
       ...corp,
@@ -56,10 +91,7 @@ export function resolveCoOwnershipSplitMetroException(
       (ctx.luxuryApplies
         ? `공유물·합유물 분할(§15①4호) 취득은 대도시 법인 중과(§13②) 대상에서 제외했습니다 — 사치성 재산 중과(§13⑤)만 남아 §13⑦(§13②와 §13⑤ 동시)은 적용하지 않았습니다. `
         : `공유물·합유물 분할(§15①4호) 취득은 대도시 법인 중과(§13②) 대상에서 제외해 §15① 단서(본문 세율의 100분의 300)가 아니라 본문 특례 세율로 계산했습니다 — `) +
-      `행정안전부 「지방세관계법 운영 예규」 법13-5 2호(「공유 부동산을 분할함에 따른 취득은 중과세 대상에 해당되지 아니한다」, ` +
-      `당초 지분을 초과하는 부분 제외)에 따른 것입니다. 예규는 「중과세 대상에 해당되지 않는 지점」 항목 아래 있어 §13①·② 중 어느 쪽인지 ` +
-      `적혀 있지 않으므로 §13② 배제로 읽은 것은 확인 필요입니다. 이 계산은 입력한 취득가액 전부를 당초 지분 이내로 보았고, ` +
-      `당초 지분을 초과하는 부분은 특례 대상이 아니므로 따로 계산해야 합니다.`,
+      tail,
   };
 }
 
