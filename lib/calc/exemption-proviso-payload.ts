@@ -20,6 +20,7 @@ export type ExemptionProvisoFormSlice = Pick<
   | "provisoExpropriationDate"
   | "provisoBusinessApprovalDate"
   | "provisoRentalLeaseResidenceMonths"
+  | "provisoRentalLeaseStartDate"
   | "provisoPreContractNoHouse"
 > &
   Rental4hoFormSlice;
@@ -51,9 +52,10 @@ export function departureOnlyHousePayload(
 export function rentalLeaseResidencePayload(
   reason: string,
   raw: string | undefined,
-): { rentalLeaseResidenceMonths: number } | Record<string, never> {
+  startDate: string | undefined,
+): { rentalLeaseResidenceMonths: number; rentalLeaseStartDate?: string } | Record<string, never> {
   const months = reason === "rental_5yr_residence" ? parseRentalLeaseResidenceMonths(raw) : undefined;
-  return months !== undefined ? { rentalLeaseResidenceMonths: months } : {};
+  return months !== undefined ? { rentalLeaseResidenceMonths: months, ...(startDate ? { rentalLeaseStartDate: startDate } : {}) } : {};
 }
 
 /**
@@ -88,7 +90,7 @@ export function buildExemptionProvisoPayload(
       ...departureOnlyHousePayload(reason, form.provisoDepartureOnlyHouse),
       ...(form.provisoExpropriationDate ? { expropriationDate: form.provisoExpropriationDate } : {}),
       ...(form.provisoBusinessApprovalDate ? { businessApprovalDate: form.provisoBusinessApprovalDate } : {}),
-      ...rentalLeaseResidencePayload(reason, form.provisoRentalLeaseResidenceMonths),
+      ...rentalLeaseResidencePayload(reason, form.provisoRentalLeaseResidenceMonths, form.provisoRentalLeaseStartDate),
       ...(reason === "rental_registration_4ho" ? { rentalRegistration4ho: buildRental4hoPayload(form) } : {}),
       // O4 — 5호 「계약금 지급일 현재 무주택」 확인. ⑫가 true를 요구한다(⑧과 같은 규칙) — 종전엔 싣지 않아 strip됐다.
       ...(reason === "pre_designation_contract" ? { preContractNoHouse: form.provisoPreContractNoHouse === true } : {}),

@@ -508,6 +508,7 @@ dateToStr(bgt.temporaryTwoHouse?.newAcquisitionDate)
           provisoExpropriationDate={oneHouse.provisoExpropriationDate}
           provisoBusinessApprovalDate={oneHouse.provisoBusinessApprovalDate}
           provisoRentalLeaseResidenceMonths={oneHouse.provisoRentalLeaseResidenceMonths}
+          provisoRentalLeaseStartDate={oneHouse.provisoRentalLeaseStartDate}
           provisoPreContractNoHouse={oneHouse.provisoPreContractNoHouse}
           rental4ho={oneHouse}
           mode={provisoMode}

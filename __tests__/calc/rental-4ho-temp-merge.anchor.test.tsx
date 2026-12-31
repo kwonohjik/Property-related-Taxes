@@ -313,7 +313,8 @@ describe("RT-11 판정 → 계산기 전달", () => {
 describe("RT-12 화면·정규화", () => {
   const props = {
     provisoReason: "" as const, provisoDepartureDate: "", provisoExpropriationDate: "", provisoBusinessApprovalDate: "",
-    provisoRentalLeaseResidenceMonths: "", provisoPreContractNoHouse: false, provisoDepartureOnlyHouse: "" as const,
+    provisoRentalLeaseResidenceMonths: "",
+    provisoRentalLeaseStartDate: "", provisoPreContractNoHouse: false, provisoDepartureOnlyHouse: "" as const,
     rental4ho: {}, onChange: () => {},
   };
   it.each(["temporary_two_house", "deemed_one_house"] as const)("%s — 4호 통과 · 나·다목은 그대로 버림 · 옵션 노출", (mode) => {

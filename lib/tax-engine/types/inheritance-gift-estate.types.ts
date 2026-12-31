@@ -1540,6 +1540,7 @@ export interface BurdenedGiftTransferTaxInput {
   provisoExpropriationDate?: string;
   provisoBusinessApprovalDate?: string;
   provisoRentalLeaseResidenceMonths?: string;
+  provisoRentalLeaseStartDate?: string;
   provisoPreContractNoHouse?: boolean;
   proviso4hoBusinessRegDate?: string;
   proviso4hoRentalRegDate?: string;

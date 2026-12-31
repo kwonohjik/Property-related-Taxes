@@ -20,6 +20,7 @@ export interface OneHouseExemptionProvisoApiPayload {
   expropriationDate?: string;
   businessApprovalDate?: string;
   rentalLeaseResidenceMonths?: number;
+  rentalLeaseStartDate?: string;
   rentalRegistration4ho?: Rental4hoApiPayload;
 }
 
@@ -34,6 +35,7 @@ export function toEngineOneHouseExemptionProviso(
     expropriationDate: toOptionalDate(raw.expropriationDate),
     businessApprovalDate: toOptionalDate(raw.businessApprovalDate),
     rentalLeaseResidenceMonths: raw.rentalLeaseResidenceMonths,
+    rentalLeaseStartDate: toOptionalDate(raw.rentalLeaseStartDate),
     rentalRegistration4ho: toEngineRental4ho(raw.rentalRegistration4ho),
   };
 }

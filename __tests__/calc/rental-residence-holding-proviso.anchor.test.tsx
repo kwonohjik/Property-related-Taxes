@@ -239,6 +239,7 @@ describe("⑤ 카드 — rental_residence 옵션·안내", () => {
         provisoExpropriationDate=""
         provisoBusinessApprovalDate=""
         provisoRentalLeaseResidenceMonths=""
+        provisoRentalLeaseStartDate=""
         provisoPreContractNoHouse={false}
         rental4ho={{}}
         mode="rental_residence"

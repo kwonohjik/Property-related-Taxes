@@ -740,6 +740,8 @@ export interface TransferTaxInput {
      * (그 값은 취득일 기산이라 이 기간보다 길 수 없다 — 유리하게 추정하지 않는다).
      */
     rentalLeaseResidenceMonths?: number;
+    /** 1호 「해당 임대주택의 임차일」 — `rentalLeaseResidenceMonths`의 상한. 없거나 개월이 임차일~양도일보다 길면 그 개월을 쓰지 않는다. toDate */
+    rentalLeaseStartDate?: Date;
   };
   /**
    * §154⑤ 단서(2021-01-01~2022-05-09 양도) — 다주택 처분 후 **최종 1주택** 보유기간 재기산 판정 사실(OH-22 · I-1).
