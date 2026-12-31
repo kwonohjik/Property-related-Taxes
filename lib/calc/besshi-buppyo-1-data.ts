@@ -96,20 +96,25 @@ const REAL_ESTATE: ReadonlySet<AssetCategory> = new Set([
   "real_estate_apartment",
 ]);
 
-/** ③ — 부동산은 주소 + 동·호, 그 밖(과 주소 없는 부동산)은 발행 법인명·재산명 */
-function placeOrName(item: EstateItem): string {
+/** 부동산 주소 + 동·호(상세주소). 부동산이 아니거나 주소가 없으면 undefined */
+export function estateAddressText(item: EstateItem): string | undefined {
   const address = REAL_ESTATE.has(item.category) ? item.estateAddress : undefined;
   const base = address?.road?.trim() || address?.jibun?.trim();
-  if (base) {
-    const unit = [address?.dong, address?.ho].filter(Boolean).join(" ") || address?.detail?.trim();
-    return [base, unit].filter(Boolean).join(" ");
-  }
+  if (!base) return undefined;
+  const unit = [address?.dong, address?.ho].filter(Boolean).join(" ") || address?.detail?.trim();
+  return [base, unit].filter(Boolean).join(" ");
+}
+
+/** ③ — 부동산은 주소 + 동·호, 그 밖(과 주소 없는 부동산)은 발행 법인명·재산명 */
+function placeOrName(item: EstateItem): string {
+  const address = estateAddressText(item);
+  if (address) return address;
   // 정식평가 비상장은 법인명이 corpName 에만 있다(간편평가에 남은 V2는 앞에서 걷었다)
   return item.unlistedStockValuationV2?.corpName?.trim() || item.companyName?.trim() || estateLocationOrName(item);
 }
 
 /** 배분 면적 합 — 모든 배분에 면적이 있을 때만(전체 수량을 비율로 나누지 않는다) */
-function allocatedArea(allocations: readonly HeirAllocation[]): number | null {
+export function allocatedArea(allocations: readonly HeirAllocation[]): number | null {
   if (allocations.length === 0 || allocations.some((a) => !a.areaM2)) return null;
   return round2(allocations.reduce((s, a) => s + a.areaM2!, 0));
 }

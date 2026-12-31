@@ -97,6 +97,10 @@ export interface Besshi6_2Data {
 
 const periodOf = (cy: CohabitYearsResult) => formatCohabitPeriod(cy.effectiveYears, cy.effectiveMonths);
 
+/** ⑤·⑧·⑨ 표시 — 분수 표기가 있으면 그대로, 직접 입력 모드(동거 선언 1인 = 전부)는 %. 화면·PDF 공유 */
+export const besshi6_2ShareText = (label: string | undefined, share: number | undefined): string =>
+  label ?? (share != null ? `${(share * 100).toFixed(0)}%` : "");
+
 /** 정수 금액 비율의 기약분수 표기 */
 function fractionLabel(numerator: number, denominator: number): string {
   const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));

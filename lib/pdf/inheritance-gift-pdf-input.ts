@@ -22,6 +22,7 @@ import type {
   PriorGift,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { FamilyBusinessInheritanceInput } from "@/lib/tax-engine/types/inheritance-family-business.types";
+import type { FarmingInheritanceInput } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { AddressValue } from "@/components/ui/address-search";
 import type { LegacyFuneralDebtInput } from "@/lib/calc/inheritance-legacy-funeral-debt";
 import type { CollateralFormData } from "@/lib/calc/collateral-form-data";
@@ -36,6 +37,8 @@ export function buildInheritancePdfInputData(p: {
   exemptions?: ExemptionCheckedItem[];
   deathDate?: string;
   familyBusinessInput?: FamilyBusinessInheritanceInput;
+  /** 별지2호 영농 요건 입력 — 화면 서식과 같은 값 */
+  farmingInput?: FarmingInheritanceInput;
   /** 별지9호 ⑧⑨⑪·별지5호·별지1호 피상속인 인적사항 — 화면 서식과 같은 값(키는 폼 이름) */
   decedentName?: string;
   decedentResidentNumber?: string;
@@ -64,6 +67,7 @@ export function buildInheritancePdfInputData(p: {
     exemptions: p.exemptions,
     deathDate: p.deathDate,
     familyBusiness: p.familyBusinessInput,
+    farming: p.farmingInput,
     decedentName: p.decedentName,
     decedentResidentNumber: p.decedentResidentNumber,
     decedentAddress: p.decedentAddress,

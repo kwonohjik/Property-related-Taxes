@@ -1,10 +1,18 @@
 /**
- * deduction-besshi-constants — 부표3·별지5호·별지1호 라벨·코드표·제목 단일출처 (화면·PDF 공유).
+ * deduction-besshi-constants — 부표3·별지5호·별지1호·별지2호·별지6호의2 라벨·코드표·제목 단일출처 (화면·PDF 공유).
  * 라벨은 KoreanLaw MCP 검증 본문(계획 §1) 1:1. 별지1호는 최신본 2023.3.20 환류.
  */
 import type { Buppyo3DeductionValues } from "@/lib/calc/deduction-besshi-data";
+import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 export const PAPER_FOOTER = "210mm×297mm[백상지 80g/㎡]";
+
+/** 별지 제6호의2서식 — KoreanLaw get_annexes bylSeq=000602 원문 <개정 2020. 3. 13.> */
+export const B6_2 = {
+  title: "동거주택상속공제신고서",
+  subtitle: "[별지 제6호의2서식] <개정 2020. 3. 13.>",
+  minHeirRows: 4, // 상속인 데이터 4행 (서식 원문)
+} as const;
 
 /**
  * 별지 제6호의2서식 ④ 예외유형 범례 (작성방법 §④).
@@ -73,6 +81,59 @@ export const B1_COLS = {
   asset: ["18%", "18%", "16%", "28%", "20%"], // 마. 종류·수량·단가·가액·비고
   declare: ["70%", "30%"], // 바. 신고액
 } as const;
+
+export const B2 = {
+  title: "영농상속공제신고서",
+  subtitle: "[별지 제2호서식] (2025. 3. 21. 개정)", // KoreanLaw get_annexes bylSeq=000200 원문 <개정 2025. 3. 21.>
+  rows: 3, // 가-1·가-2 각 데이터 3행 + 합계행 (서식 원문)
+} as const;
+
+/** 별지2호 앞쪽 하단 — 제출 문구·서명란·제출서류 (서식 원문, 화면·PDF 단일출처) */
+export const B2_FOOT = {
+  statement:
+    "「상속세 및 증여세법」 제18조의3제2항 및 같은 법 시행령 제16조제11항에 따라 위와 같이 영농상속공제신고서를 제출합니다.",
+  date: "년   월   일",
+  sign: "신고인 (서명 또는 인)",
+  office: "세무서장 귀하",
+  fee: "수수료 없음",
+  attach: [
+    "1. 영농사실 증명서류 1부",
+    "2. 「어선법」 제13조제3항 각 호의 구분에 따른 선박국적증서, 선적증서 또는 등록필증 사본 1부",
+    "3. 「내수면어업법 시행규칙」 제12조제1항제1호에 따른 내수면어업면허증 사본 1부",
+    "4. 「수산업법 시행규칙」 제6조제2항에 따른 어업면허증 사본 1부",
+    "5. 「양식산업발전법 시행규칙」 제5조제2항에 따른 양식업면허증 사본 1부",
+    "6. 영농상속재산이 주식 또는 출자지분인 경우에는 해당 주식 또는 출자지분을 발행한 법인의 상속개시일 현재와 직전 8년간의 사업연도의 주주현황 각 1부",
+    "7. 영농상속인의 농업 또는 수산계열학교의 재학증명서 또는 졸업증명서",
+    "8. 「임업 및 산촌 진흥촉진에 관한 법률」에 따른 임업후계자임을 증명하는 서류",
+    "9. 그 밖에 영농상속사실을 증명할 수 있는 서류",
+  ],
+  official: [
+    "1. 농지ㆍ초지ㆍ산림지ㆍ염전의 등기사항증명서 1부",
+    "2. 창고ㆍ저장고ㆍ작업장ㆍ퇴비사ㆍ축사ㆍ양어장 등 건축물 및 이에 딸린 토지 등이 있는 경우에는 해당 등기사항증명서 1부",
+  ],
+} as const;
+
+/** 별지2호 표 컬럼 폭 — 화면(colgroup)·PDF(width) 단일출처. */
+export const B2_COLS = {
+  person: ["14%", "10%", "28%", "18%", "30%"], // 구분·성명·값·주민등록번호·값
+  personal: ["16%", "38%", "16%", "12%", "18%"], // 가-1 종류~가액 (합계: 82%+18%)
+  corporate: ["24%", "22%", "16%", "18%", "20%"], // 가-2 상호~가액 (합계: 80%+20%)
+  amount: ["14%", "14%", "46%", "26%"], // 3. 구분·소구분·항목·금액
+} as const;
+
+/** 별지2호 가-1 종류(코드) — 작성방법 2 */
+export const B2_ASSET_CODE: Record<
+  Exclude<NonNullable<EstateItem["farmingCategory"]>, "corporate_stock">,
+  string
+> = {
+  farmland: "① 농지",
+  pasture: "② 초지",
+  forest_land: "③ 산림지",
+  fishing_vessel: "④ 어선",
+  fishing_right: "⑤ 어업권 및 양식업권",
+  agricultural_building: "⑥ 창고 등",
+  salt_field: "⑦ 염전",
+};
 
 /** 부표3 라.상속공제 14항목 (번호+라벨+키). group 있으면 rowSpan 그룹 라벨 셀 */
 export const BP3_DEDUCTION_ROWS = [

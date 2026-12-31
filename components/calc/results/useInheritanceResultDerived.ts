@@ -31,6 +31,7 @@ import { buildBesshi1Buppyo1Data } from "@/lib/calc/besshi-1-buppyo-1-data";
 import { buildBuppyo32Data } from "@/lib/calc/besshi-buppyo-3-2-data";
 import { buildBuppyo4Data } from "@/lib/calc/besshi-buppyo-4-data";
 import { buildBuppyo5Data } from "@/lib/calc/besshi-buppyo-5-data";
+import { buildInheritanceBesshi6Data } from "@/lib/calc/besshi-6-casualty-data";
 
 interface DerivedArgs {
   result: InheritanceTaxResult;
@@ -122,6 +123,8 @@ export function useInheritanceResultDerived({
     )
       s.add("besshi-buppyo-2");
     if (result.deductionDetail) s.add("deduction-besshi");
+    // 별지6호 — 표시 여부는 재해손실공제액만 본다(인적사항·재산 목록과 무관)
+    if (buildInheritanceBesshi6Data({ result })) s.add("besshi-6-casualty");
     // 렌더 조건과 같은 어댑터 — 표시 여부는 배우자공제 유무와 배분표만 본다(재산·증여 목록과 무관)
     if (buildBuppyo32Data({ result, heirs: heirs ?? [], estateItems: estateItems ?? [], priorGifts: priorGifts ?? [], deathDate }))
       s.add("besshi-buppyo-3-2");

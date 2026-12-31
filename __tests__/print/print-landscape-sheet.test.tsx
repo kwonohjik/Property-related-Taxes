@@ -276,11 +276,11 @@ describe("상속 별지 서식 — 쪽 나눔", () => {
     expect(s).toContain("hidden px-4 pb-4 print:block print:p-0");
   });
 
-  it("별지9호·부표3·별지5호·1호·6호의2 — 새 쪽에서 시작한다", () => {
+  it("별지9호·부표3·별지5호·1호·2호·6호의2 — 새 쪽에서 시작한다", () => {
     for (const rel of ["filing-form-9/FilingForm9CoverSection.tsx", "deduction-besshi/DeductionBesshiFormsSection.tsx"]) {
       expect(src(base + rel), rel).toContain("print-new-page-after-selection");
     }
-    for (const name of ["Besshi5FormTable", "Besshi1FormTable", "Besshi6_2FormTable"]) {
+    for (const name of ["Besshi5FormTable", "Besshi1FormTable", "Besshi2FormTable", "Besshi6_2FormTable"]) {
       expect(src(`${base}deduction-besshi/${name}.tsx`), name).toContain("print:break-before-page");
     }
   });

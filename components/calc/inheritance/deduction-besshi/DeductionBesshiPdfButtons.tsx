@@ -1,17 +1,17 @@
 "use client";
 
 /**
- * DeductionBesshiPdfButtons — 부표3·별지5호·별지1호 통합 PDF 다운로드 (1 문서 3 Page, 렌더 가드 Page).
+ * DeductionBesshiPdfButtons — 부표3·별지5호·1호·2호·6호의2 통합 PDF 다운로드 (1 문서, 서식이 있는 것만 Page).
  * PDFDownloadLink dynamic(ssr:false). 화면과 동일 어댑터 결과 소비.
  */
 
 import dynamic from "next/dynamic";
 import { useMemo } from "react";
-import type { Buppyo3Data, Besshi5Data, Besshi1Data } from "@/lib/calc/deduction-besshi-data";
 import {
   InheritanceDeductionBesshiPdf,
   generateDeductionBesshiPdfFilename,
 } from "@/lib/pdf/InheritanceDeductionBesshiPdf";
+import type { DeductionBesshiData } from "@/lib/pdf/InheritanceDeductionBesshiPdf";
 
 const PDFDownloadLink = dynamic(
   () => import("@react-pdf/renderer").then((m) => m.PDFDownloadLink),
@@ -30,18 +30,14 @@ const PDFDownloadLink = dynamic(
   },
 );
 
-interface Props {
-  bp3: Buppyo3Data;
-  b5: Besshi5Data | null;
-  b1: Besshi1Data | null;
-  deathDate?: string;
-}
+type Props = DeductionBesshiData & { deathDate?: string };
 
-export function DeductionBesshiPdfButtons({ bp3, b5, b1, deathDate }: Props) {
+export function DeductionBesshiPdfButtons({ bp3, b5, b1, b2, b6_2, deathDate }: Props) {
   const document = useMemo(
-    () => <InheritanceDeductionBesshiPdf bp3={bp3} b5={b5} b1={b1} />,
-    [bp3, b5, b1],
+    () => <InheritanceDeductionBesshiPdf bp3={bp3} b5={b5} b1={b1} b2={b2} b6_2={b6_2} />,
+    [bp3, b5, b1, b2, b6_2],
   );
+  const label = `📄 별지(부표3·5호·1호${b2 ? "·2호" : ""}${b6_2 ? "·6호의2" : ""}) PDF`;
   const filename = useMemo(() => generateDeductionBesshiPdfFilename(deathDate), [deathDate]);
 
   return (
@@ -52,7 +48,7 @@ export function DeductionBesshiPdfButtons({ bp3, b5, b1, deathDate }: Props) {
       data-testid="deduction-besshi-pdf-button"
     >
       {({ loading, error, url }) =>
-        error ? "⚠ PDF 오류" : loading || !url ? "PDF 생성 중..." : "📄 별지(부표3·5호·1호) PDF"
+        error ? "⚠ PDF 오류" : loading || !url ? "PDF 생성 중..." : label
       }
     </PDFDownloadLink>
   );

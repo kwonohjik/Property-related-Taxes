@@ -198,7 +198,7 @@ describe("N-139 — 부표3 ㉚ 0원과 채무 표 칸 번호 (화면·PDF)", ()
   });
 
   it("PDF — 같은 칸", () => {
-    const text = collectText(<DeductionBesshiPages bp3={data(0)} b5={null} b1={null} />);
+    const text = collectText(<DeductionBesshiPages bp3={data(0)} b5={null} b1={null} b2={null} b6_2={null} />);
     const at = text.findIndex((t) => t.includes("㉚"));
     expect(text[at + 1]).toBe("0");
     // ④는 좁은 칸이라 줄을 나눠 적는다

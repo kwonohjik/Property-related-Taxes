@@ -35,6 +35,10 @@ import {
   buildBesshi5Data,
   buildBesshi1Data,
 } from "@/lib/calc/deduction-besshi-data";
+import { buildBesshi2Data } from "@/lib/calc/besshi-2-farming-data";
+import { buildBesshi6_2Data } from "@/lib/calc/cohabit-besshi-data";
+import { buildInheritanceBesshi6Data } from "@/lib/calc/besshi-6-casualty-data";
+import { Besshi6CasualtyPages } from "./Besshi6CasualtyLossPdfDocument";
 import { ListedStockBesshiPages } from "./ListedStockBesshiPdfDocument";
 import { UnlistedStockBesshiPages } from "./UnlistedStockBesshiPdfDocument";
 import { resolveActiveUnlistedValuation } from "@/lib/calc/unlisted-valuation-mode";
@@ -49,6 +53,7 @@ import type {
   ExemptionCheckedItem,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { FamilyBusinessInheritanceInput } from "@/lib/tax-engine/types/inheritance-family-business.types";
+import type { FarmingInheritanceInput } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { AddressValue } from "@/components/ui/address-search";
 import type { LegacyFuneralDebtInput } from "@/lib/calc/inheritance-legacy-funeral-debt";
 
@@ -125,7 +130,7 @@ export function InheritanceSelectedBesshiPages({
     ? buildBuppyo2Data(inhResult, heirsArr, estateItemsArr, priorGiftsArr, exemptionsArr, deathDateStr)
     : null;
 
-  // 부표3·별지5호·별지1호
+  // 부표3·별지5호·별지1호·별지2호·별지6호의2
   const dedu = want("deduction-besshi") && inhResult.deductionDetail
     ? {
         bp3: buildBuppyo3Data(inhResult, debtItemsArr, legacyFuneralDebt),
@@ -139,7 +144,29 @@ export function InheritanceSelectedBesshiPages({
           decedentResidentNumber,
           deathDateStr,
         ),
+        b2: buildBesshi2Data(
+          inhResult,
+          estateItemsArr,
+          inputData?.farming as unknown as FarmingInheritanceInput | undefined,
+          heirsArr,
+          decedentName,
+          decedentResidentNumber,
+          deathDateStr,
+        ),
+        b6_2: buildBesshi6_2Data(inhResult, heirsArr, decedentName, decedentResidentNumber, deathDateStr),
       }
+    : null;
+
+  // 별지 6호 — 재해손실공제가 있을 때(화면 BesshiCasualtyLossSection과 같은 인자)
+  const b6c = want("besshi-6-casualty")
+    ? buildInheritanceBesshi6Data({
+        result: inhResult,
+        estateItems: estateItemsArr,
+        heirs: heirsArr,
+        decedentName,
+        decedentResidentNumber,
+        deathDate: deathDateStr,
+      })
     : null;
 
   // 부표3의2 — 배우자공제가 있을 때(화면 BesshiBuppyo32Section과 같은 인자)
@@ -226,7 +253,8 @@ export function InheritanceSelectedBesshiPages({
       {ff9 && <FilingForm9PdfPage data={ff9} />}
       {bp1 && <Buppyo1Pages data={bp1} />}
       {bp2 && <Buppyo2Pages data={bp2} />}
-      {dedu && <DeductionBesshiPages bp3={dedu.bp3} b5={dedu.b5} b1={dedu.b1} />}
+      {dedu && <DeductionBesshiPages {...dedu} />}
+      {b6c && <Besshi6CasualtyPages data={b6c} />}
       {bp32 && <Buppyo32Pages data={bp32} />}
       {fbb1 && <Fb1Buppyo1Pages data={fbb1} />}
       {fbb2 && <Fb1Buppyo2Pages data={fbb2} />}
