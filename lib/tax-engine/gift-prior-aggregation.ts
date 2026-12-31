@@ -558,6 +558,15 @@ export function aggregatePriorGiftsForGift(
           : {}),
       }
     : undefined;
+  const sharedDates = [...new Set([added, dropped, credited].flatMap((x) => x?.netTaxes ?? []).filter((r) => r.share).map((r) => r.giftDate))];
+  if (sharedDates.length > 0) {
+    warnings.push(
+      `사전증여 ${sharedDates.sort().join(" · ")} — §47② 1천만원 미만이라 따로 과세된 앞 회차에 이번 증여일 전에 사망한 증여자의 같은 날 ` +
+        "증여가 있어, 그 회차의 (산출세액 − 납부세액공제)를 가액 비율로 나눠 생존 증여자분만 계산에 넣었습니다(서일46014-11750의 비율). " +
+        "따로 과세된 회차를 직접 다룬 해석은 찾지 못했습니다 — 확인 필요.",
+    );
+  }
+  const deceasedFarmlandDates = [...new Set([added, dropped, credited].flatMap((x) => x?.deceasedFarmlandDates ?? []))].sort();
   const requiredSeparate = [credited, dropped];
   const separateRoundCreditDates = [...new Set(requiredSeparate.flatMap((x) => x?.creditDates ?? []))].sort();
   const separateRoundCreditMissing = requiredSeparate.some((x) => x !== undefined && x.netTaxes === undefined);
@@ -642,6 +651,7 @@ export function aggregatePriorGiftsForGift(
     ...(extraThresholdValueDates.length > 0 ? { extraThresholdValueDates } : {}),
     ...(undecidedRoundDates.length > 0 ? { undecidedRoundDates } : {}),
     ...(separateRounds ? { separateRounds } : {}),
+    ...(deceasedFarmlandDates.length > 0 ? { separateRoundDeceasedFarmlandDates: deceasedFarmlandDates } : {}),
     ...(separateRoundCreditDates.length > 0 ? { separateRoundCreditDates } : {}),
     ...(separateRoundCreditMissing ? { separateRoundCreditMissing } : {}),
     totalAmount,

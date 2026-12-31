@@ -117,6 +117,12 @@ export function NomineeAggregationBasisCard({ result }: { result: GiftTaxResult 
                 {credit.roundNetTaxes.map((r) => (
                   <p key={r.giftDate}>
                     {r.giftDate}: <Amt v={r.computedTax} /> − <Amt v={r.priorTaxCredit} />
+                    {r.share && (
+                      <>
+                        {" "}
+                        → 생존분 <Amt v={r.share.living} /> ÷ 합산 <Amt v={r.share.total} /> 반영 = <Amt v={r.share.netTax} />
+                      </>
+                    )}
                   </p>
                 ))}
                 <p>

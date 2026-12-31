@@ -12,6 +12,9 @@
  * 예: 타인 2018 990만(⑦ 99만) → 2020 3억(⑦ 5천만) → 2022 1억 = 공제 50,990,000(종전 50,000,000). 상속세 사전증여 자동 세액
  * (`autoComputePriorGiftTaxInList`)과 같은 값이다.
  *
+ * 그 날 회차에 이번 증여일 전 사망한 증여자의 같은 날 증여가 있으면 그 ⑦·⑤에 사망자분이 들어 있다 — 생존 증여자분 가액 비율만
+ * 반영한다(서일46014-11750의 비율을 적용. 따로 과세된 회차를 직접 다룬 회신은 찾지 못했다 — 확인 필요).
+ *
  * 합산 여부는 입력 행 합(1천만원 이상)이나 그 회차 「그 회차 증여세 과세가액」으로 정한다(`roundAggregatedEarlier`). 정할 수 없으면
  * 종전대로 합산한 것으로 두고 ⑧·⑫가 과세가액을 요구한다(추정 금지).
  * 한계(확인 필요):
@@ -25,6 +28,8 @@ import { roundEnteredEarlierMeetsThreshold } from "./gift-prior-round-rules";
 import { roundNetTaxesFor602 } from "./gift-prior-round-rules";
 import { roundRowsOn } from "./gift-prior-round-rules";
 import { isReducedFarmlandRow } from "./gift-prior-round-rules";
+import { sameDateDeceasedPriors } from "./gift-prior-round-rules";
+import { safeMultiplyThenDivide } from "./tax-utils";
 import type { RoundNetTax } from "./gift-prior-round-rules";
 import type { GiftDonorRelation, PriorGift } from "./types/inheritance-gift.types";
 
@@ -35,6 +40,8 @@ export interface SeparateRounds {
   netTaxes: RoundNetTax[] | undefined;
   /** 「그 회차 납부세액공제」가 필요한 따로 과세된 회차 증여일(⑦ > 0) */
   creditDates: string[];
+  /** 그중 같은 날 사망 증여자 행이 §71 감면 농지인 증여일 — 계산 미지원 */
+  deceasedFarmlandDates?: string[];
   /** 따로 과세된 회차의 과세표준 합 — 회차마다 min(⑤, 그 회차 행 가액 합). ⑤에 이번에 가산하지 않는 더 이른 증여가 들어 있을 수 있다 */
   taxBase: number;
 }
@@ -42,7 +49,7 @@ export interface SeparateRounds {
 const NONE: SeparateRounds = { undecided: false, netTaxes: [], creditDates: [], taxBase: 0 };
 
 export function sumNetTaxes(rounds: readonly RoundNetTax[] | undefined): number {
-  return (rounds ?? []).reduce((s, r) => s + r.computedTax - r.priorTaxCredit, 0);
+  return (rounds ?? []).reduce((s, r) => s + (r.share?.netTax ?? r.computedTax - r.priorTaxCredit), 0);
 }
 
 /**
@@ -56,6 +63,7 @@ export function separateRoundsBefore(
   giftDate: string,
   currentDonor: GiftDonorRelation,
 ): SeparateRounds {
+  const deceasedOn = (date: string) => sameDateDeceasedPriors(priorGifts, date, giftDate, currentDonor);
   const farmlandDates = new Set(rows.filter(isReducedFarmlandRow).map((g) => g.giftDate));
   const earlier = rows.filter((g) => g.giftDate < latestDate && !farmlandDates.has(g.giftDate));
   const taxed = earlier.some((g) => (g.computedTax ?? 0) > 0);
@@ -68,13 +76,27 @@ export function separateRoundsBefore(
   const rowsOn = (date: string) => earlier.filter((g) => g.giftDate === date);
   // ⑦·⑤는 그 날 첫 행(엔진 직전 회차와 같은 규칙) — 같은 날 증여는 한 신고라 증여일마다 한 번만 더한다
   const creditDates = dates.filter((d) => (rowsOn(d)[0].computedTax ?? 0) > 0);
+  const valueSum = (list: readonly PriorGift[]) => list.reduce((s, g) => s + priorAggregatedValue(g), 0);
+  /** 그 날 회차에 사망자분이 없으면 undefined */
+  const shareOn = (date: string, amount: number) => {
+    const deceased = valueSum(deceasedOn(date));
+    if (deceased <= 0) return undefined;
+    const living = valueSum(rowsOn(date));
+    return { living, total: living + deceased, amount: safeMultiplyThenDivide(amount, living, living + deceased) };
+  };
+  const netTaxes = roundNetTaxesFor602(earlier.filter((g) => creditDates.includes(g.giftDate)))?.map((r) => {
+    const share = shareOn(r.giftDate, r.computedTax - r.priorTaxCredit);
+    return share ? { ...r, share: { living: share.living, total: share.total, netTax: share.amount } } : r;
+  });
   return {
     undecided: taxed,
-    netTaxes: roundNetTaxesFor602(earlier.filter((g) => creditDates.includes(g.giftDate))),
+    netTaxes,
     creditDates,
-    taxBase: dates.reduce(
-      (s, d) => s + Math.min(rowsOn(d)[0].giftTaxBase ?? 0, rowsOn(d).reduce((a, g) => a + priorAggregatedValue(g), 0)),
-      0,
-    ),
+    // 사망자 행이 감면 농지면 나눌 금액을 정할 근거가 없다 — ⑧·⑫가 막는다
+    deceasedFarmlandDates: creditDates.filter((d) => deceasedOn(d).some(isReducedFarmlandRow)),
+    taxBase: dates.reduce((s, d) => {
+      const base = rowsOn(d)[0].giftTaxBase ?? 0;
+      return s + Math.min(shareOn(d, base)?.amount ?? base, valueSum(rowsOn(d)));
+    }, 0),
   };
 }
