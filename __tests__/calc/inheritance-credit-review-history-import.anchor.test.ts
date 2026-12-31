@@ -90,21 +90,23 @@ describe("N-30 — 증여자가 대신 낸 증여세", () => {
     expect(lookup([joint], DEATH).candidates[0].donorPaidTax).toBeUndefined();
   });
 
-  // 증여 모드는 대납분을 옮기지 않아 뒤 회차 합산 과세표준에 없다 — 앞 회차 몫에서도 뺀다(합계 공제 = §53 5천만원)
+  // 앞 행 가액에 대납액이 없으면(직접 입력) 뒤 회차 합산 과세표준에도 없다 — 앞 회차 몫에서 뺀다(합계 공제 = §53 5천만원)
   it("대납한 1회차를 합산한 2회차 — 그 회차 과세표준 2억, 두 행의 공제 합계 5천만원", () => {
     const first = rec("R1", gift("2019-09-02", [cash(3 * EOK)], { donorPaysGiftTax: true }));
     const prior = candidateToPriorGifts(filterPriorGiftCandidates([first], "2021-09-02", null, []).candidates[0]);
-    for (const priorGifts of [prior, prior.map((p) => ({ ...p, sourceCalculationId: undefined }))]) {
-      const second = rec("R2", gift("2021-09-02", [cash(2 * EOK)], { priorGifts }));
+    const typed = prior.map((p) => ({ ...p, giftAmount: 3 * EOK, sourceCalculationId: undefined }));
+    // 2회차 ⑦ 89,627,791(대납액까지 합산) ↔ 80,000,000(행에 대납액 없음) — 그 회차분 산출세액만큼 결정세액이 다르다
+    for (const [priorGifts, finalTax] of [[prior, 0], [typed, 9_338_957]] as const) {
+      const second = rec("R2", gift("2021-09-02", [cash(2 * EOK)], { priorGifts: [...priorGifts] }));
       const rows = rowsOf([first, second], DEATH);
       expect(rows.map((g) => [g.giftAmount, g.giftTaxBase])).toEqual([[2 * EOK, 2 * EOK], [348_138_958, 298_138_958]]);
-      expect(inheritance(rows, 2 * EOK, DEATH, [S1, D1]).finalTax).toBe(9_338_957); // 고치는 중간본은 0
+      expect(inheritance(rows, 2 * EOK, DEATH, [S1, D1]).finalTax).toBe(finalTax);
     }
   });
 
-  it("증여 모드와 영리법인 변환은 종전대로 순액만 옮긴다", () => {
+  it("증여 모드도 대납 세액을 더하고, 영리법인 변환만 순액을 옮긴다", () => {
     const c = filterPriorGiftCandidates([paid], "2024-01-01", null, []).candidates[0];
-    expect(candidateToPriorGifts(c)[0].giftAmount).toBe(3 * EOK);
+    expect(candidateToPriorGifts(c)[0].giftAmount).toBe(348_138_958);
     expect(candidateToPriorGifts(lookup([paid], DEATH).candidates[0], { asCorporate: true })[0].giftAmount).toBe(3 * EOK);
   });
 

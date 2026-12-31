@@ -261,6 +261,49 @@ export function hasLegacyGrossPriorRound(
   input: Record<string, unknown>,
   records: ReadonlyArray<{ id: string; taxType: string; resultData?: unknown }>,
 ): boolean {
+  return someAggregatedSourceRow(input, records, (rowAmount, source) => {
+    const net = readAggregationValue(source);
+    return net !== undefined && rowAmount === source.grossGiftValue && rowAmount !== net;
+  });
+}
+
+/** 앞 회차 행에 대납액이 빠진 채 저장한 뒤 회차 이력(2026-12-31 전 불러오기) — 다시 계산만 해서는 행이 그대로라 풀리지 않는다 */
+export const LEGACY_UNPAID_TAX_PRIOR_ROUND_MESSAGE =
+  "앞 회차 행에 증여자가 대신 낸 증여세가 빠진 채 계산한 이력입니다 — 그 이력의 사전증여 행을 삭제하고 앞 회차를 다시 불러와 " +
+  "계산·저장한 뒤 불러오세요";
+
+/** 대납액을 같은 증여일·증여자의 별도 행(출처 없음, 금액 = 대납액)으로 넣었는가 — 그 계산의 합산에는 대납액이 들어 있다 */
+export function hasSeparatePaidTaxRow(rows: ReadonlyArray<Partial<PriorGift>>, row: Partial<PriorGift>, paidTax: number): boolean {
+  return rows.some(
+    (o) => !o.sourceCalculationId && o.giftDate === row.giftDate && o.donor === row.donor && o.giftAmount === paidTax,
+  );
+}
+
+/**
+ * 이 이력 입력의 앞 회차 행 가운데, 출처 이력에 대납액이 있는데 행 가액이 순액 그대로이고 대납액 별도 행도 없는 것이 있는가 — 그
+ * 이력의 ⑤·⑦·대납액은 앞 회차 대납액 없이 계산됐다. 직접 고친 행은 출처 표시가 지워져 보지 않는다. 한계는 `hasLegacyGrossPriorRound`와 같다.
+ */
+export function hasLegacyUnpaidTaxPriorRound(
+  input: Record<string, unknown>,
+  records: ReadonlyArray<{ id: string; taxType: string; resultData?: unknown }>,
+): boolean {
+  return someAggregatedSourceRow(input, records, (rowAmount, source, row, rows) => {
+    const paidTax = readDonorPaidTax(source);
+    return paidTax > 0 && rowAmount === readAggregationValue(source) && !hasSeparatePaidTaxRow(rows, row, paidTax);
+  });
+}
+
+/** 이력이 §47② 합산을 했고, 출처 이력이 있는 일반 행 가운데 `test`에 걸리는 것이 있는가 */
+function someAggregatedSourceRow(
+  input: Record<string, unknown>,
+  records: ReadonlyArray<{ id: string; taxType: string; resultData?: unknown }>,
+  test: (
+    rowAmount: number | undefined,
+    source: Record<string, unknown>,
+    row: Partial<PriorGift>,
+    rows: ReadonlyArray<Partial<PriorGift>>,
+  ) => boolean,
+): boolean {
   const donor = input.donor as GiftDonorRelation;
   if (aggregatePriorGiftsForGift(historyPriorRows(input), input.giftDate as string, donor).matchedPriorGifts.length === 0) {
     return false;
@@ -271,9 +314,7 @@ export function hasLegacyGrossPriorRound(
     const source = records.find((r) => r.id === p.sourceCalculationId && r.taxType === "gift");
     const raw = source?.resultData as Record<string, unknown> | undefined;
     const result = raw && typeof raw === "object" && "result" in raw ? (raw.result as Record<string, unknown>) : raw;
-    if (!result) return false;
-    const net = readAggregationValue(result);
-    return net !== undefined && p.giftAmount === result.grossGiftValue && p.giftAmount !== net;
+    return result ? test(p.giftAmount, result, p, priors) : false;
   });
 }
 
@@ -287,7 +328,8 @@ export function hasStaleFarmlandPriorRow(
   records: ReadonlyArray<{ id: string; taxType: string; inputData?: unknown; resultData?: unknown }>,
 ): boolean {
   if (hasReducedFarmlandItem(input.giftItems)) return false;
-  return innerPriorRows(input).some((row) => {
+  const rows = innerPriorRows(input);
+  return rows.some((row) => {
     const source = records.find((r) => r.id === row.sourceCalculationId && r.taxType === "gift");
     const sourceInput = source?.inputData as Record<string, unknown> | undefined;
     const raw = source?.resultData as Record<string, unknown> | undefined;
@@ -295,7 +337,10 @@ export function hasStaleFarmlandPriorRow(
     if (!sourceInput || !result) return false;
     const net = readAggregationValue(result);
     const farmland = net === undefined ? undefined : readFarmlandReduction(sourceInput, result, net);
-    return net !== undefined && farmland !== undefined && priorAggregatedValue(row) !== net - farmland.excludedValue;
+    // ㉯에는 대신 낸 증여세(현금)도 든다 — 별도 행으로 넣었으면 그 행에 있다
+    const paidTax = readDonorPaidTax(result);
+    const inRow = hasSeparatePaidTaxRow(rows, row, paidTax) ? 0 : paidTax;
+    return net !== undefined && farmland !== undefined && priorAggregatedValue(row) !== net - farmland.excludedValue + inRow;
   });
 }
 

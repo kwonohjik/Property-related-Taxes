@@ -95,16 +95,18 @@ describe("탈락 회차 역산 공제 < 그 회차 한도 — 「그 회차 증�
   });
 
   /**
-   * 리뷰 반영 — §36 증여세 대납 회차: 신고서 과세가액에는 대납 재차증여 가산이 들어 있지만 행 가액은 순액(이력 불러오기도 순액)이다.
-   * 2014 부 1억 대납 → 과세가액 104,945,055 · ⑤ 54,945,055 · ⑦ 5,494,505(엔진 실측). 행 기준 과세가액(대납 가산 뺀 1억)을 넣으면 통과,
-   * 대납 가산을 그대로 넣으면 문구가 대납분을 빼라고 안내한다. 이력 불러오기는 뺀 값을 채운다.
+   * §36 증여세 대납 회차: 신고서 과세가액에는 대납 재차증여 가산이 들어 있고, 행 가액에도 대납액을 더한다.
+   * 2014 부 1억 대납 → 과세가액 104,945,055 · ⑤ 54,945,055 · ⑦ 5,494,505(엔진 실측). 행과 과세가액이 같은 기준이면 통과,
+   * 행에만 대납액이 빠지면 문구가 행에 더하라고 안내한다. 이력 불러오기는 두 값 모두 대납액을 넣어 채운다.
    */
-  it("대납 회차: 행 기준 과세가액 1억 → 통과 · 대납 가산 포함 104,945,055 → 빼라는 안내와 함께 차단 · 이력 불러오기는 1억", () => {
+  it("대납 회차: 행·과세가액이 같은 기준이면 통과 · 행에만 대납액이 없으면 차단 · 이력 불러오기는 104,945,055", () => {
     const grossed = calcGiftTaxWithDonorPaidTax(buildGiftTaxInput({ ...formOf([]), giftDate: "2014-03-01", giftItems: [{ id: "c", category: "cash", name: "c", marketValue: 100 * M } as EstateItem], donorPaysGiftTax: true } as FormState));
     expect([grossed.aggregatedGiftValue, grossed.taxBase, grossed.computedTax]).toEqual([104_945_055, 54_945_055, 5_494_505]);
     const r2014dp = (tv: number) => row("2014-03-01", 100 * M, 54_945_055, 5_494_505, { roundGiftTaxableValue: tv });
     expect(droppedRoundTaxableValueCheck(GIFT_DATE, "father", [r2014dp(100 * M), R2018])?.status).toBe("ok");
-    expectBlocked(formOf([r2014dp(104_945_055), R2018]), "대납한 증여세를 과세가액에 더했다면 그 금액을 뺀 과세가액");
+    expectBlocked(formOf([r2014dp(104_945_055), R2018]), "그 금액을 그 회차 행의 증여재산가액(감면 농지는 과세부분 ㉯에도)에 더하세요");
+    // 행에 더하면 역산 공제 = 104,945,055 − 54,945,055 = 한도 5천만원 → 판정 대상이 아니다
+    expect(droppedRoundTaxableValueCheck(GIFT_DATE, "father", [{ ...r2014dp(104_945_055), giftAmount: 104_945_055 }, R2018])).toBeUndefined();
 
     const record = {
       id: "DP", userId: "local", taxType: "gift", clientId: null, title: "DP", taxLawVersion: "", linkedCalculationId: null,
@@ -114,7 +116,8 @@ describe("탈락 회차 역산 공제 < 그 회차 한도 — 「그 회차 증�
     } as unknown as CalculationRecord;
     // 이력 목록은 이번 합산기간 안 회차만 보여 준다(탈락 회차는 직접 입력) — 2014가 아직 합산기간 안인 2020 증여 기준으로 채움값을 본다
     const [c] = filterPriorGiftCandidates([record], "2020-01-01", null, [], "father").candidates;
-    expect(candidateToPriorGifts(c)[0].roundGiftTaxableValue).toBe(100 * M);
+    const [loaded] = candidateToPriorGifts(c);
+    expect([loaded.giftAmount, loaded.roundGiftTaxableValue]).toEqual([104_945_055, 104_945_055]);
   });
 
   /**

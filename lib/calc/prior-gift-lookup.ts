@@ -54,11 +54,14 @@ import { LEGACY_SPECIAL_HISTORY_MESSAGE } from "@/lib/calc/prior-gift-lookup-rec
 import { readAggregationValue } from "@/lib/calc/prior-gift-lookup-record";
 import { readDonorPaidTax } from "@/lib/calc/prior-gift-lookup-record";
 import { hasLegacyGrossPriorRound } from "@/lib/calc/prior-gift-lookup-record";
+import { hasLegacyUnpaidTaxPriorRound } from "@/lib/calc/prior-gift-lookup-record";
+import { LEGACY_UNPAID_TAX_PRIOR_ROUND_MESSAGE } from "@/lib/calc/prior-gift-lookup-record";
 import { LEGACY_GROSS_PRIOR_ROUND_MESSAGE } from "@/lib/calc/prior-gift-lookup-record";
 
 // 분리한 파일의 공개 이름 — 기존 import 경로(`@/lib/calc/prior-gift-lookup`)를 유지한다
 export { LEGACY_SPECIAL_HISTORY_MESSAGE } from "@/lib/calc/prior-gift-lookup-record";
 export { LEGACY_GROSS_PRIOR_ROUND_MESSAGE } from "@/lib/calc/prior-gift-lookup-record";
+export { LEGACY_UNPAID_TAX_PRIOR_ROUND_MESSAGE } from "@/lib/calc/prior-gift-lookup-record";
 export { filterInheritancePriorGiftCandidates } from "@/lib/calc/prior-gift-lookup-inheritance";
 export { isOppositeParentOfDecedent } from "@/lib/calc/prior-gift-lookup-inheritance";
 export type { DecedentGender } from "@/lib/calc/prior-gift-lookup-inheritance";
@@ -87,8 +90,8 @@ export interface PriorGiftCandidate {
    */
   aggregationValue: number;
   /**
-   * 상속 모드 — 증여자가 대신 낸 증여세(`readDonorPaidTax`). 재차증여라 상속재산에 함께 가산한다(상증법 §36①·§13①) — 일반 행
-   * 증여재산가액 = aggregationValue + 이 값. 없으면 비운다. 증여 모드는 종전대로 옮기지 않는다.
+   * 증여자가 대신 낸 증여세(`readDonorPaidTax`). 재차증여라 함께 합산·가산한다(상증법 §36①·§47②·§13①) — 일반 행
+   * 증여재산가액 = aggregationValue + 이 값(영리법인 행 제외). 없으면 비운다.
    */
   donorPaidTax?: number;
   /** result.finalTax — 그 회차 납부세액(신고세액공제 등 차감 뒤). 카드 표시 전용 — 기납부 증여세는 roundComputedTax */
@@ -230,6 +233,7 @@ export type LookupWarningReason =
   | "round_tax_base_unresolved"
   /** 고치기 전 방식(앞 회차 부담부증여 이력을 총액으로 합산)으로 저장된 뒤 회차 이력(RO2612 남은 별건 2, 사용자 결정 K2-1) */
   | "legacy_gross_prior_round"
+  | "legacy_unpaid_tax_prior_round"
   /** 상속 모드 — 이력의 증여자 관계(부·모)가 피상속인 성별과 반대라 피상속인의 증여일 수 없다(RO2612 별건 4) */
   | "not_decedent_parent"
   /** 상속 모드 — 조특법 §71로 증여세를 감면받은 농지가 들어 있다(전액·일부·다른 재산과 섞인 이력 모두, 상속세액공제 리뷰 N-04) */
@@ -273,6 +277,23 @@ export interface LookupResult {
  * @param currentDonor 이번 증여자 — 창 경계 메타(droppedSubPriorDates)의 엔진 술어 인자. 엔진 R-6은 그 이력 행이 이번 합산에
  *   들어갈 때만 걸리므로 이력 증여자가 이번 증여자와 같은 관계 그룹일 때만 판정한다. 없으면 그 이력의 증여자로 판정한다.
  */
+/** 이미 추가한 회차 — 대납액을 빼고 불러온 예전 행(2026-12-31 전)은 다시 불러오라고 알린다 */
+function addedGiftRoundMessage(record: CalculationRecord): string {
+  const base = "이미 사전증여 목록에 추가된 회차";
+  const raw = record.resultData as Record<string, unknown> | undefined;
+  const result = raw && typeof raw === "object" && "result" in raw ? (raw.result as Record<string, unknown>) : raw;
+  const net = result && readAggregationValue(result);
+  const paidTax = result ? readDonorPaidTax(result) : 0;
+  if (net === undefined || paidTax <= 0) return base;
+  const giftDate = (record.inputData as Record<string, unknown> | undefined)?.giftDate;
+  const won = (n: number) => `${n.toLocaleString("ko-KR")}원`;
+  return (
+    `${record.title}(증여일 ${giftDate}): ${base} — 증여자가 대신 낸 증여세 ${won(paidTax)}도 가산합니다(상증법 §36①). ` +
+    `가산할 금액은 ${won(net + paidTax)}입니다. 행의 증여재산가액이 이보다 작으면 행을 삭제하고 다시 불러오세요` +
+    "(대신 낸 증여세를 별도 행으로 넣어 두었으면 그 행도 삭제하세요)"
+  );
+}
+
 export function filterPriorGiftCandidates(
   records: CalculationRecord[],
   currentGiftDate: string,
@@ -292,7 +313,7 @@ export function filterPriorGiftCandidates(
       warnings.push({
         calculationId: record.id,
         reason: "excluded",
-        message: "이미 사전증여 목록에 추가된 회차",
+        message: addedGiftRoundMessage(record),
       });
       continue;
     }
@@ -401,6 +422,16 @@ export function filterPriorGiftCandidates(
       continue;
     }
 
+    if (makesGeneralRow(result, specialHistory, ordinaryOutsideWindow) && hasLegacyUnpaidTaxPriorRound(input, records)) {
+      warnings.push({
+        calculationId: record.id,
+        reason: "legacy_unpaid_tax_prior_round",
+        message: `${record.title}: ${LEGACY_UNPAID_TAX_PRIOR_ROUND_MESSAGE}`,
+      });
+      continue;
+    }
+
+    const donorPaidTax = readDonorPaidTax(result);
     const beforeLimit = resultBeforeSpecificCorpLimit(result);
     const computedTax = beforeLimit.computedTax as number;
     const roundTax = resolveRoundComputedTax(
@@ -453,10 +484,11 @@ export function filterPriorGiftCandidates(
       ...(computedTax !== result.computedTax ? { beforeSpecificCorpLimit: true } : {}),
       roundComputedTax: roundTax.roundComputedTax,
       ...(roundTax.roundPriorTaxCredit !== undefined ? { roundPriorTaxCredit: roundTax.roundPriorTaxCredit } : {}),
-      // 행 가액(순액 — 대납 가산 제외)과 같은 기준: 합산 과세가액에서 §36 대납 재차증여 가산분을 뺀다
+      // 행 가액(순액 + 대납액)과 같은 기준 — 합산 과세가액에는 §36 대납 재차증여 가산분이 들어 있다
       ...(roundTax.roundPriorTaxCredit !== undefined && typeof result.aggregatedGiftValue === "number"
-        ? { roundGiftTaxableValue: result.aggregatedGiftValue - readDonorPaidTax(result) }
+        ? { roundGiftTaxableValue: result.aggregatedGiftValue }
         : {}),
+      ...(donorPaidTax > 0 ? { donorPaidTax } : {}),
       ...(roundTax.grandparentMixNotice ? { grandparentMixNotice: true } : {}),
       additionalGenerationSkipSurcharge:
         typeof result.additionalGenerationSkipSurcharge === "number"
@@ -562,8 +594,8 @@ export function candidateToPriorGift(
     giftDate: c.giftDate,
     isHeir: true, // 상속세 모드 미사용 시 무영향 (default)
     // 그 회차 과세가액 중 이번 회차분(순액) — 엔진 §47② 합산(priorAggregatedValue)·상속 §13 가산이 그대로 쓴다(사용자 결정 K2-1).
-    // 상속: 증여자가 대신 낸 증여세도 가산한다 — 과세표준·기납부 증여세에는 이미 들어 있다(세액공제 리뷰 N-30)
-    giftAmount: c.aggregationValue + (options.forInheritance ? (c.donorPaidTax ?? 0) : 0),
+    // 증여자가 대신 낸 증여세도 더한다 — 과세표준·산출세액에는 이미 들어 있다(세액공제 리뷰 N-30 · 증여 모드 2026-12-31)
+    giftAmount: c.aggregationValue + (c.donorPaidTax ?? 0),
     giftTaxPaid: c.roundComputedTax, // 그 회차 증여세산출세액(§28①·§58① 괄호) — 증여 모드는 표시만(§58은 computedTax ⑦)
     // 상속: 그 회차 과세표준(§28② 「가산한 증여재산의 과세표준」 — roundTaxBase) / 증여: 합산 ⑤(§58② 분자 = 직전 합산 과세표준)
     giftTaxBase: options.forInheritance && c.roundTaxBase !== undefined ? c.roundTaxBase : c.taxBase,
@@ -588,7 +620,8 @@ export function candidateToPriorGift(
       ? {
           farmlandReductionApplied: true,
           farmlandReductionAmount: c.farmland.reductionAmount,
-          farmlandTaxablePortion: c.farmland.taxablePortion,
+          // 대신 낸 증여세는 농지가 아니라 현금이라 전부 과세부분
+          farmlandTaxablePortion: c.farmland.taxablePortion + (c.donorPaidTax ?? 0),
         }
       : {}),
     computedTax: c.computedTax, // ⑦

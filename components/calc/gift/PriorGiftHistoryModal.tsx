@@ -325,7 +325,9 @@ function CandidateCard({
 
         {candidate.donorPaidTax !== undefined && (
           <p data-testid="prior-gift-candidate-donor-paid-tax" className="col-span-2 text-right text-caption text-muted-foreground">
-            {`증여자가 대신 낸 증여세 ${formatKRW(candidate.donorPaidTax)}원 포함 — 대신 낸 세금도 같은 증여자의 증여라 상속재산에 더합니다(상증법 §36①)${showCorporateOption ? ". 「영리법인」 버튼으로 옮기면 넣지 않습니다" : ""}`}
+            {isInheritanceMode
+              ? `증여자가 대신 낸 증여세 ${formatKRW(candidate.donorPaidTax)}원 포함 — 대신 낸 세금도 같은 증여자의 증여라 상속재산에 더합니다(상증법 §36①)${showCorporateOption ? ". 「영리법인」 버튼으로 옮기면 넣지 않습니다" : ""}`
+              : `증여자가 대신 낸 증여세 ${formatKRW(candidate.donorPaidTax)}원 포함 — 대신 낸 세금도 같은 증여자의 증여라 합산합니다(상증법 §36①·§47②). 이번 증여일까지 대신 내지 않은 세금이면 불러오지 말고, 그 세금 없이 계산한 증여재산가액·과세표준·산출세액을 직접 입력하세요`}
           </p>
         )}
 
