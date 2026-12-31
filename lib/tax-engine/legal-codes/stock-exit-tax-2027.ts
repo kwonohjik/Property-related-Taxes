@@ -4,8 +4,7 @@
  * `stock.ts`가 752줄이라 거기에 더하지 않고 분리했다. 기존 `STOCK_EXIT_TAX`(2026 출국분까지의 조문)는
  * 중복 정의하지 않는다 — 여기에는 2027.1.1. 이후 출국분에서 **처음 인용하는 조문**만 둔다.
  *
- * ⚠️ 이 조문들은 **시행예정**(2027.1.1.)이라 manifest 규칙이 `basis: "announced"`다
- *    (`lib/legal-verification/manifest/additions-transfer-exit-2027.ts`). 시행되면 PR-8에서 enforced로 되돌린다.
+ * 2027.1.1. 시행 조문이다. manifest 규칙은 시행본과 대조한다(`lib/legal-verification/manifest/additions-transfer-exit-2027.ts`).
  *
  * ⚠️ 인용 문자열에 「(법률 제N호로 …)」 괄호 표기를 넣지 말 것 — 검증 파서가 「법률」 제N조로 읽어
  *    unverifiable 게이트가 실패한다. 부칙은 「법률 제N호 부칙 제M조」로 쓴다.
