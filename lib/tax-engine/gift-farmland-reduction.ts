@@ -12,6 +12,10 @@
  *   ㉮ 감면농지가액(감면범위) = 농지가액 × ㉤ / ㉣
  *   ㉯ 감면한도 초과분 농지가액 = 농지가액 − ㉮ (일반 증여재산과 합산과세)
  *
+ * 증여자가 증여세를 대신 낸 회차: ㉡에는 그 세금(§36① 별개 증여)분 세액이 섞여 있다. §71①은 「해당 농지등의 가액에 대한 증여세」만
+ * 감면하므로, 대납액을 더하지 않은 ㉣이 5년 한도 잔여 이상이면 그 값으로 ㉣·㉮를 정한다(㉤은 잔여로 같아 결정세액 불변 · 근거
+ * 재재산-521 「전체 농지에 대한 증여세 산출세액」, 대납을 직접 다룬 해석 미확보). 한도 미달이면 종전대로 — 확인 필요.
+ *
  * ㉣와 §58 기납부세액공제는 별개 — §58은 한도(min)를 적용한 결정세액 공제, ㉣는 full(한도없음) 안분 분모.
  * Phase 1 전제: 직전 회차 = prior 감면농지, §58 한도 비구속 (설계 R-3·R-9).
  *
@@ -53,6 +57,8 @@ export interface FarmlandGiftReductionInput {
   currentTotalGiftValue: number;
   /** 한도 조문 인용(증여일 시행본) — 미지정 시 현행 `GIFT.FARMLAND_REDUCTION_LIMIT` */
   limitLawRef?: string;
+  /** 증여자가 대신 낸 증여세를 더한 회차만 — 더하지 않고 계산한 ㉡·㉠ */
+  withoutDonorPaid?: { aggregatedComputedTax: number; priorComputedTax: number };
 }
 
 export interface FarmlandGiftReductionResult {
@@ -78,6 +84,8 @@ export interface FarmlandGiftReductionResult {
   priorComputedTax: number;
   /** ㉣ 안분 분모 echo — 금번 증여재산 평가액 합계(농지 + 비농지). 농지가액보다 크면 안분 */
   currentTotalGiftValue: number;
+  /** 대납 회차만 — 객체: ㉣을 대납액 없는 ㉡·㉠로 정했다 · null: 한도 미달이라 대납액 포함 ㉡·㉠ (위 머리말) */
+  donorPaidExcludedBase?: { aggregatedComputedTax: number; priorComputedTax: number } | null;
   breakdown: CalculationStep[];
   warnings: string[];
 }
@@ -109,28 +117,35 @@ export function calcFarmlandGiftReduction(
   //   R-2: 농지+비농지 혼합 시 농지분으로 가액비례 안분 — §71 감면(㉤)이 비농지분 세액까지
   //   감면하지 않도록 제한. 단일 증여 내 혼합 직접 예규 부재 → 가액비례(법령 도출).
   //   단일 농지(농지=총가액)면 ratio=1 → full marginal (무회귀).
-  const currentMarginalTax = Math.max(0, aggregatedComputedTax - priorComputedTax);
-  const farmlandComputedTax =
-    currentTotalGiftValue > 0
-      ? safeMultiplyThenDivide(currentMarginalTax, farmlandValue, currentTotalGiftValue)
-      : currentMarginalTax;
-  const isMixed = farmlandValue < currentTotalGiftValue;
-  breakdown.push({
-    label: isMixed
-      ? "농지분 산출세액 ㉣ ((합산 − 직전) × (농지가액) / (금번총가액) 안분)"
-      : "농지분 산출세액 ㉣ (합산 산출세액 − 직전 회차 산출세액)",
-    amount: farmlandComputedTax,
-    lawRef: GIFT.FARMLAND_REDUCTION,
-    note: isMixed
-      ? `(${aggregatedComputedTax.toLocaleString("ko-KR")} − ${priorComputedTax.toLocaleString("ko-KR")}) × ${farmlandValue.toLocaleString("ko-KR")}/${currentTotalGiftValue.toLocaleString("ko-KR")}`
-      : `${aggregatedComputedTax.toLocaleString("ko-KR")} − ${priorComputedTax.toLocaleString("ko-KR")}`,
-  });
-
+  const farmlandShare = (aggregated: number, prior: number) => {
+    const marginal = Math.max(0, aggregated - prior);
+    return currentTotalGiftValue > 0 ? safeMultiplyThenDivide(marginal, farmlandValue, currentTotalGiftValue) : marginal;
+  };
   // 5년 감면한도 잔여
   const reductionLimitRemaining = Math.max(
     0,
     FARMLAND_GIFT_REDUCTION_LIMIT_5YR - Math.max(0, priorReductionWithin5Years),
   );
+  const { withoutDonorPaid } = input;
+  const donorPaidExcluded =
+    withoutDonorPaid !== undefined &&
+    farmlandShare(withoutDonorPaid.aggregatedComputedTax, withoutDonorPaid.priorComputedTax) >= reductionLimitRemaining;
+  const base = donorPaidExcluded ? withoutDonorPaid : { aggregatedComputedTax, priorComputedTax };
+  const farmlandComputedTax = farmlandShare(base.aggregatedComputedTax, base.priorComputedTax);
+  const donorPaidNote = donorPaidExcluded ? " — 대신 낸 증여세를 더하지 않은 산출세액" : "";
+  const isMixed = farmlandValue < currentTotalGiftValue;
+  breakdown.push({
+    label:
+      (isMixed
+        ? "농지분 산출세액 ㉣ ((합산 − 직전) × (농지가액) / (금번총가액) 안분)"
+        : "농지분 산출세액 ㉣ (합산 산출세액 − 직전 회차 산출세액)") + donorPaidNote,
+    amount: farmlandComputedTax,
+    lawRef: GIFT.FARMLAND_REDUCTION,
+    note: isMixed
+      ? `(${base.aggregatedComputedTax.toLocaleString("ko-KR")} − ${base.priorComputedTax.toLocaleString("ko-KR")}) × ${farmlandValue.toLocaleString("ko-KR")}/${currentTotalGiftValue.toLocaleString("ko-KR")}`
+      : `${base.aggregatedComputedTax.toLocaleString("ko-KR")} − ${base.priorComputedTax.toLocaleString("ko-KR")}`,
+  });
+
   if (reductionLimitRemaining === 0) {
     warnings.push(
       `${limitLawRef} 5년 감면한도(1억원)가 기감면으로 소진 — 농지 감면세액 0, 농지가액 전부 일반 증여세 과세`,
@@ -189,6 +204,7 @@ export function calcFarmlandGiftReduction(
     aggregatedComputedTax,
     priorComputedTax,
     currentTotalGiftValue,
+    ...(withoutDonorPaid !== undefined ? { donorPaidExcludedBase: donorPaidExcluded ? withoutDonorPaid : null } : {}),
     breakdown,
     warnings,
   };
@@ -215,6 +231,7 @@ export function deriveFarmlandReduction(
   giftDate: string,
   aggregatedComputedTax: number,
   priorComputedTax: number,
+  withoutDonorPaid?: FarmlandGiftReductionInput["withoutDonorPaid"],
 ): FarmlandGiftReductionResult | null {
   // 감면 대상은 토지(real_estate_land)만 — UI 토글 노출 조건과 같은 축. 카테고리를 바꾼 뒤 남은 플래그
   // (저장된 옛 이력 포함)가 건물·현금·주식에 §71 감면을 계산하던 결함 차단(RO2612 서식 대조).
@@ -247,10 +264,11 @@ export function deriveFarmlandReduction(
     priorReductionWithin5Years,
     currentTotalGiftValue,
     limitLawRef: farmlandReductionLimitLawRef(giftDate),
+    withoutDonorPaid,
   });
 }
 
-/** GiftTaxResult.farmlandReductionDetail 매핑 — breakdown·warnings 제외 11필드 (orchestrator 1줄용) */
+/** GiftTaxResult.farmlandReductionDetail 매핑 — breakdown·warnings 제외 (orchestrator 1줄용) */
 export function toFarmlandReductionDetail(
   r: FarmlandGiftReductionResult,
 ): Omit<FarmlandGiftReductionResult, "breakdown" | "warnings"> {
@@ -266,5 +284,6 @@ export function toFarmlandReductionDetail(
     aggregatedComputedTax: r.aggregatedComputedTax,
     priorComputedTax: r.priorComputedTax,
     currentTotalGiftValue: r.currentTotalGiftValue,
+    ...(r.donorPaidExcludedBase !== undefined ? { donorPaidExcludedBase: r.donorPaidExcludedBase } : {}),
   };
 }

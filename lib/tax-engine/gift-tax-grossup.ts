@@ -53,10 +53,15 @@ function runGrossUpIteration(
   options: GiftTaxEngineOptions,
   addition: number,
   echoGrossUp?: GiftTaxResult["donorPaidTaxGrossUp"],
+  farmlandBase?: GiftTaxEngineOptions["_farmlandBaseWithoutDonorPaid"],
 ): GiftTaxResult {
   return calcGiftTax(
     { ...input, _donorPaidTaxAddition: addition },
-    { ...options, ...(echoGrossUp !== undefined ? { _echoGrossUp: echoGrossUp } : {}) },
+    {
+      ...options,
+      ...(echoGrossUp !== undefined ? { _echoGrossUp: echoGrossUp } : {}),
+      ...(addition > 0 && farmlandBase ? { _farmlandBaseWithoutDonorPaid: farmlandBase } : {}),
+    },
   );
 }
 
@@ -113,6 +118,11 @@ export function calcGiftTaxWithDonorPaidTax(
   // ─────────────────────────────────────────────
   const baselineResult = runGrossUpIteration(input, options, 0);
   const baseline = baselineResult.finalTax;
+  // §71 감면 농지 — 대납액을 더하지 않은 ㉡·㉠ (감면세액은 같고 ㉣·㉮만 달라져 수렴에는 닿지 않는다)
+  const farmlandDetail = baselineResult.farmlandReductionDetail;
+  const farmlandBase = farmlandDetail
+    ? { aggregatedComputedTax: farmlandDetail.aggregatedComputedTax!, priorComputedTax: farmlandDetail.priorComputedTax! }
+    : undefined;
 
   // originalNetGift(A) = netCurrentGiftValue = grossGiftValue − exemptAmount − debtAssumed
   // (공제 §53는 STEP4에서 차감되므로 여기 미포함)
@@ -178,7 +188,7 @@ export function calcGiftTaxWithDonorPaidTax(
     ...(roundingGap > 0 ? { roundingGap } : {}),
     baselineTax: baseline,
   };
-  const lastResult = runGrossUpIteration(input, options, addition, finalEcho);
+  const lastResult = runGrossUpIteration(input, options, addition, finalEcho, farmlandBase);
   assertGiftReportedFiling(lastResult);
 
   return {
