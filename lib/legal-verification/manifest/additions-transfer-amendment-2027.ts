@@ -27,6 +27,14 @@ export const TRANSFER_AMENDMENT_2027_ADDITIONS: VerificationRule[] = [
     keywordMode: "ALL",
   },
   {
+    id: "TRANSFER_AMENDMENT_2027.LONG_HOLDING_DEDUCTION",
+    citation: "소득세법 §95 ③",
+    basis: "announced",
+    announcedMst: INCOME_TAX_ACT_22151,
+    keywords: ["장기보유 소득공제액", "조합원으로부터 취득한 것은 제외한다"],
+    keywordMode: "ALL",
+  },
+  {
     id: "TRANSFER_AMENDMENT_2027.LTHD_EXCLUSION",
     citation: "소득세법 §95 ④",
     basis: "announced",
