@@ -29,7 +29,7 @@ import { roundNetTaxesFor602 } from "./gift-prior-round-rules";
 import { roundRowsOn } from "./gift-prior-round-rules";
 import { isReducedFarmlandRow } from "./gift-prior-round-rules";
 import { sameDateDeceasedPriors } from "./gift-prior-round-rules";
-import { safeMultiplyThenDivide } from "./tax-utils";
+import { livingShareOf } from "./gift-prior-deceased-share";
 import type { RoundNetTax } from "./gift-prior-round-rules";
 import type { GiftDonorRelation, PriorGift } from "./types/inheritance-gift.types";
 
@@ -78,15 +78,10 @@ export function separateRoundsBefore(
   const creditDates = dates.filter((d) => (rowsOn(d)[0].computedTax ?? 0) > 0);
   const valueSum = (list: readonly PriorGift[]) => list.reduce((s, g) => s + priorAggregatedValue(g), 0);
   /** 그 날 회차에 사망자분이 없으면 undefined */
-  const shareOn = (date: string, amount: number) => {
-    const deceased = valueSum(deceasedOn(date));
-    if (deceased <= 0) return undefined;
-    const living = valueSum(rowsOn(date));
-    return { living, total: living + deceased, amount: safeMultiplyThenDivide(amount, living, living + deceased) };
-  };
+  const shareOn = (date: string, amount: number) => livingShareOf(rowsOn(date), deceasedOn(date), amount);
   const netTaxes = roundNetTaxesFor602(earlier.filter((g) => creditDates.includes(g.giftDate)))?.map((r) => {
     const share = shareOn(r.giftDate, r.computedTax - r.priorTaxCredit);
-    return share ? { ...r, share: { living: share.living, total: share.total, netTax: share.amount } } : r;
+    return share ? { ...r, share } : r;
   });
   return {
     undecided: taxed,
@@ -96,7 +91,7 @@ export function separateRoundsBefore(
     deceasedFarmlandDates: creditDates.filter((d) => deceasedOn(d).some(isReducedFarmlandRow)),
     taxBase: dates.reduce((s, d) => {
       const base = rowsOn(d)[0].giftTaxBase ?? 0;
-      return s + Math.min(shareOn(d, base)?.amount ?? base, valueSum(rowsOn(d)));
+      return s + Math.min(shareOn(d, base)?.netTax ?? base, valueSum(rowsOn(d)));
     }, 0),
   };
 }

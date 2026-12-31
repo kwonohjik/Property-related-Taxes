@@ -96,8 +96,14 @@ export interface PriorAggregationResult {
     dropped: { netTax: number; taxBase: number };
     creditRounds?: RoundNetTax[];
   };
-  /** 따로 과세된 회차 중 같은 날 사망 증여자 행이 §71 감면 농지인 증여일 — ⑧·⑫ 차단 */
-  separateRoundDeceasedFarmlandDates?: string[];
+  /** 사망 증여자분을 나눠야 하는데 그 회차에 §71 감면 농지가 있는 증여일 — ⑧·⑫ 차단 */
+  deceasedShareFarmlandDates?: string[];
+  /** 뺄셈·602 합계가 앞 회차 ⑦을 사망 증여자분 비율로 나눈 증여일 — 이력 불러오기(저장분 검사 · 상속세 직접 입력) */
+  deceasedShareRoundDates?: string[];
+  /** 직전 회차 전에 사망한 증여자의 행만 있어 뺄셈에서 제외한 증여일 — 이력 저장분 검사 */
+  deceasedOmittedRoundDates?: string[];
+  /** 뺄셈에서 빼는 탈락 회차 ⑦의 생존분 */
+  droppedRoundShare?: { living: number; total: number; netTax: number };
   /** 따로 과세된 회차 중 「그 회차 납부세액공제」 칸을 여는 증여일(⑦ > 0) */
   separateRoundCreditDates?: string[];
   /** 위 칸이 비었거나 같은 날 행끼리 다르거나 ⑦보다 크다 — ⑧·⑫ 차단 */

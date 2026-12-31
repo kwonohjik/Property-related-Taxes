@@ -376,6 +376,23 @@ export function roundAggregatedEarlier(
 }
 
 /**
+ * 그 회차가 앞 증여를 합산했다고 **확인된** 경우 — 입력 합 1천만원 이상, 또는 「그 회차 증여세 과세가액」으로 확인. 그 회차 ⑦을
+ * 가액 비율로 나눌 때 더 이른 행을 넣는 기준이다(`roundAggregatedEarlier`의 「값이 없으면 합산」 가정은 비율에 쓰지 않는다).
+ */
+export function roundAggregatedEarlierConfirmed(
+  priorGifts: readonly PriorGift[],
+  roundDate: string,
+  giftDate: string,
+  currentDonor: GiftDonorRelation,
+): boolean {
+  return (
+    roundEnteredEarlierMeetsThreshold(priorGifts, roundDate, giftDate, currentDonor) ||
+    (roundRowsOn(priorGifts, roundDate, giftDate, currentDonor).some((g) => g.roundGiftTaxableValue !== undefined) &&
+      roundAggregatedEarlier(priorGifts, roundDate, giftDate, currentDonor))
+  );
+}
+
+/**
  * 합산 여부 판정에 쓰는 「그 회차 증여세 과세가액」을 쓸 수 없는 사유 — 없으면 undefined.
  *   missing: 비었거나 같은 날 행끼리 다르다.
  *   below_own: 그 회차 행 가액 합보다 작다 — 과세가액은 그 회차 증여재산가액(채무를 뺀 금액)을 포함하므로 작을 수 없다.

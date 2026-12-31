@@ -133,7 +133,12 @@ export function buildNomineeAggregationDetail(
     aggregatedAmount: agg.totalAmount,
     appraisalFee,
     latestComputedTax: agg.totalComputedTax,
-    ...(agg.droppedSubPrior ? { droppedComputedTax: (agg.droppedSubPrior.computedTax ?? 0) + (agg.separateRounds?.dropped.netTax ?? 0) } : {}),
+    ...(agg.droppedSubPrior
+      ? {
+          droppedComputedTax:
+            (agg.droppedRoundShare?.netTax ?? agg.droppedSubPrior.computedTax ?? 0) + (agg.separateRounds?.dropped.netTax ?? 0),
+        }
+      : {}),
     fiveYearExpired: agg.fiveYearExpired.map((p) => ({ giftDate: p.giftDate, giftAmount: p.giftAmount })),
   };
 }

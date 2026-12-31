@@ -77,6 +77,7 @@ import type { PriorAggregationResult } from "@/lib/tax-engine/gift-prior-aggrega
 import type { GiftDonorRelation } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { priorRowsForCurrentRound } from "@/lib/tax-engine/gift-prior-round-rules";
+import { resolveEffectivePriorAggregation } from "@/lib/tax-engine/gift-prior-effective";
 import { giftPriorSameDateValueIssue } from "@/lib/calc/gift-prior-same-date-rule";
 
 /** 사용자 결정 1-2 */
@@ -204,7 +205,7 @@ export function resolveRoundComputedTax(
     return { kind: "excluded", reason: "mixed_parent_rounds", message: MIXED_PARENT_ROUNDS_HISTORY_MESSAGE };
   }
   // 사용자 결정 3-3 — 같은 증여자 앞 회차가 사망한 다른 증여자분을 품은 다층(otherParent 0건이라 위 분기에 안 걸림)
-  if (agg.priorRoundHadDeceasedExclusion) {
+  if (agg.priorRoundHadDeceasedExclusion || agg.deceasedShareRoundDates) {
     const message = group === "A" ? DECEASED_PRIOR_ROUND_HISTORY_MESSAGE : DECEASED_PRIOR_ROUND_OTHER_DONOR_MESSAGE;
     return { kind: "excluded", reason: "round_tax_base_unresolved", message };
   }
@@ -265,15 +266,17 @@ function apportionedSameDayTaxBase(
 /**
  * 앞 회차 가운데 뒤 회차가 1천만원 미달로 합산하지 않은 회차가 있는데(엔진 `separateRounds`), 저장된 결과가 그 세액을 빼놓고 계산한
  * 이력인가(2026-12-27 수정 전 저장분) — 저장된 ⑭가 지금 엔진 ⑭와 다르면 그 회차 납부세액공제·산출세액을 옮길 수 없다. 합산 여부를
- * 정할 과세가액·납부세액공제가 비어 ⑭가 확정되지 않는 이력도 같다. 탈락·사망 보정만 있는 이력은 대상이 아니다.
+ * 정할 과세가액·납부세액공제가 비어 ⑭가 확정되지 않는 이력도 같다. 뺄셈·602 합계에서 사망 증여자분을 나누기 전에 저장한
+ * 이력도 같은 방식으로 거른다. 그 밖의 탈락·사망 보정만 있는 이력은 대상이 아니다.
  */
 function isStaleSeparateRoundCredit(agg: PriorAggregationResult, result: Record<string, unknown>): boolean {
   if (result.priorGiftsNotAggregated) return false;
   if (agg.undecidedRoundDates || agg.separateRoundCreditMissing) return true;
-  if (!agg.separateRounds) return false;
-  const stored = (result.priorGiftCreditDetail as { priorComputedTax?: unknown } | null | undefined)?.priorComputedTax;
-  const marginal = agg.priorRoundHadDeceasedExclusion ? agg.deceasedMarginalComputedTax : agg.marginalPriorComputedTax;
-  return typeof stored === "number" && stored !== (agg.timeBarredCreditComputedTax ?? marginal);
+  if (!agg.separateRounds && !agg.deceasedShareRoundDates && !agg.deceasedOmittedRoundDates) return false;
+  // ⑭가 0이면 결과에 §58 내역을 싣지 않는다(`buildPriorGiftCredit58`) — 없으면 0으로 저장한 것이다
+  const stored = (result.priorGiftCreditDetail as { priorComputedTax?: unknown } | null | undefined)?.priorComputedTax ?? 0;
+  // 지금 엔진의 ⑭ — 과세표준·금번 가액은 ⑭에 영향이 없다
+  return stored !== resolveEffectivePriorAggregation(agg, 0, 0).totalComputedTax;
 }
 
 /** 상속 모드 그 회차 과세표준 — 산식·제외는 파일 헤더. 합산된 앞 회차가 1건 이상일 때만 부른다 */
