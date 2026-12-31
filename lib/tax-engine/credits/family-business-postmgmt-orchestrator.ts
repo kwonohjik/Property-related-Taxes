@@ -92,10 +92,13 @@ const CONFIRM = {
     "확인 필요: 2023.1.1. 전 상속의 고용 미달은 종전 §18⑥1호마목(7년·10년 평균)이 더 유리하면 그 규정을 적용합니다(법률 제19195호 부칙 제7조③). 위 ③ 판정은 현행 4호 기준이며 마목은 계산하지 않았습니다.",
   taxAdjustments:
     "확인 필요: 추징세액은 산입액을 더해 다시 계산한 산출세액의 증가분입니다. 세대생략 할증(§27)과 증여세액공제 한도·신고세액공제 등 할증·세액공제의 변동은 반영하지 않았고, 이자상당액도 이 증가분으로 계산했습니다. 당초 신고에 할증이나 세액공제가 있었으면 실제 추징액이 이와 다를 수 있습니다.",
-  fraudWindow: "확인 필요: 종전 §18⑨(상속개시 후 7년)과 현행 §18의2⑧(5년) 중 적용을 확인하세요.",
   perBusiness:
     "확인 필요: 가업이 둘 이상이라 위반한 기업에서 공제받은 금액만 산입하고, 가업용 자산 처분 비율과 40% 기준도 기업별로 따졌습니다. 이를 직접 정한 법령 규정은 확인하지 못했습니다.",
 } as const;
+
+/** 종전 §18⑨(상속개시일부터 7년)로는 기간 안이지만 현행 §18의2⑧(5년) 밖인 행 — 부칙 §7②가 현행 ⑧을 적용한다 */
+const PRE2023_FRAUD_WINDOW_NOTE =
+  "종전 §18⑨의 7년이 아니라 상속개시일부터 5년을 적용합니다(법률 제19195호 부칙 제7조②).";
 
 /** 산입 한도·처분 누계를 따로 세는 단위 — 가업이 하나면 전체가 한 단위 */
 interface RecaptureUnit extends PostMgmtBusinessInput {
@@ -204,10 +207,10 @@ export function calcFamilyBusinessPostMgmt(
       // ⑧2호 — 5년 가드·정당한 사유·특구 없음. 행위 기간과 2020.1.1. 이후 행위(법률 제16846호 부칙 §4)만 본다
       const actDate = v.actDate ?? "";
       if (!zeroLimit) {
-        if (pre2023 && actDate >= FB_FRAUD_FROM && isFraudActWithin(actDate, input.deathDate, 10, 7))
-          confirmations.add(CONFIRM.fraudWindow);
         if (!isFraudActWithin(actDate, input.deathDate)) {
           none("fraud_act_outside_window");
+          if (pre2023 && isFraudActWithin(actDate, input.deathDate, 10, 7))
+            perViolationDetail[i].note = PRE2023_FRAUD_WINDOW_NOTE;
           continue;
         }
         if (actDate < FB_FRAUD_FROM) {
