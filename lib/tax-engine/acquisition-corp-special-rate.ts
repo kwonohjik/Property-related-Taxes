@@ -25,6 +25,7 @@ const PURE_METRO_CORP_TYPES: ReadonlySet<CorpSurchargeResult["surchargeType"]> =
 /** §13① 단독 중과 — §13② 표시가 따로 있어도 중과 결과는 그대로 두고 §13②만 뺀다 */
 const SECTION13_1_TYPES: ReadonlySet<CorpSurchargeResult["surchargeType"]> = new Set([
   "headquarters_new_build",
+  "factory_metro_combined",
   "factory_land",
   "factory_building",
 ]);
@@ -46,7 +47,8 @@ export function resolveCoOwnershipSplitMetroException(
   if (specialType !== "co_ownership_split") return { corp };
   const toggle = ctx.userMarkedCorpMetro === true;
   const judgedMetro = corp.isSurcharged && corp.surchargeType === "metro_corp_5yr";
-  const combined = corp.isSurcharged && corp.surchargeType === "headquarters_metro_combined";
+  const factoryCombined = corp.isSurcharged && corp.surchargeType === "factory_metro_combined";
+  const combined = factoryCombined || (corp.isSurcharged && corp.surchargeType === "headquarters_metro_combined");
   const markedWithSection131 = toggle && corp.isSurcharged && SECTION13_1_TYPES.has(corp.surchargeType);
   // 중과하지 않았지만 대도시 법인 맥락(종전 §13² 주택 · 8호 주택으로 넘긴 주택)이거나 사용자가 표시한 §13②
   const declaredMetro = !corp.isSurcharged && (corp.isCorpMetroContext || toggle);
@@ -68,10 +70,11 @@ export function resolveCoOwnershipSplitMetroException(
       : `${name}만 남아`;
     return {
       // §13⑥은 §13①·② 동시 세율이라 §13② 비해당이면 §13① 단독 세율(표준세율 + 4%p)로 다시 정한다
-      corp: corp.headquarterOnly ?? corp,
+      corp: corp.section13_1Only ?? corp,
       ignoreUserMetro: true,
       notice:
-        `공유물·합유물 분할(§15①4호) 취득은 대도시 법인 중과(§13②) 대상에서 제외했습니다 — ${remain}` +
+        // 공장 §13②2호는 개인에게도 걸린다 — 「법인」이라 부르지 않는다
+        `공유물·합유물 분할(§15①4호) 취득은 대도시 ${factoryCombined ? "" : "법인 "}중과(§13②) 대상에서 제외했습니다 — ${remain}` +
         `${excluded ? ` ${excluded}은 적용하지 않았습니다` : ""}. ${tail}`,
     };
   }

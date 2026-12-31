@@ -364,7 +364,7 @@ function calcAcquisitionTaxOnce(rawInput: AcquisitionTaxInput): AcquisitionTaxRe
   // 아래 §15① 단서·운영 예규 정리는 단일 세율 경로에서만 한다(고지·적용 세율이 실제 세액과 어긋나지 않게).
   const isSingleRatePath = !(effectiveInput.acquisitionCause === "burdened_gift" && taxBaseResult.breakdown);
   // 공유물분할(§15①4호) × §13② — 운영 예규 법13-5 2호로 §13② 비해당(세율특례 판정·종전 §13②·§13⑦ 판단보다 먼저)
-  const coSplitException = isSingleRatePath && input.acquiredBy === "corporation"
+  const coSplitException = isSingleRatePath && (input.acquiredBy === "corporation" || corpSurchargeResult.surchargeType === "factory_metro_combined")
     ? resolveCoOwnershipSplitMetroException(corpSurchargeResult, input.specialRateType, {
         userMarkedCorpMetro: input.isCorpMetroSurcharge,
         luxuryApplies: isLuxuryReductionExcluded(input, timingResult.acquisitionDate),

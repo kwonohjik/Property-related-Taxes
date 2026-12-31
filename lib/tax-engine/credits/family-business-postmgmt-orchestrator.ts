@@ -10,6 +10,9 @@
  * 계획서: docs/00-pm/inheritance-family-business-postmgmt.plan.md (v3) §3
  */
 
+import { NO_RECAPTURE_INTEREST_NOTE } from "../data/recapture-interest-era";
+import { recaptureInterestConfirmations } from "../data/recapture-interest-era";
+import { recaptureInterestApplies } from "../data/recapture-interest-era";
 import { differenceInDays, format, parseISO } from "../utc-date";
 import { monthEndPeriodEnd } from "../civil-period";
 import { safeMultiplyThenDivide } from "../tax-utils";
@@ -90,11 +93,13 @@ const CONFIRM = {
   merged: "확인 필요: 나눠 처분해 40%에 도달한 경우 이자상당액은 40%에 도달한 처분일까지로 계산했습니다.",
   employment:
     "확인 필요: 2023.1.1. 전 상속의 고용 미달은 종전 §18⑥1호마목(7년·10년 평균)이 더 유리하면 그 규정을 적용합니다(법률 제19195호 부칙 제7조③). 위 ③ 판정은 현행 4호 기준이며 마목은 계산하지 않았습니다.",
-  taxAdjustments:
-    "확인 필요: 추징세액은 산입액을 더해 다시 계산한 산출세액의 증가분입니다. 세대생략 할증(§27)과 증여세액공제 한도·신고세액공제 등 할증·세액공제의 변동은 반영하지 않았고, 이자상당액도 이 증가분으로 계산했습니다. 당초 신고에 할증이나 세액공제가 있었으면 실제 추징액이 이와 다를 수 있습니다.",
   perBusiness:
     "확인 필요: 가업이 둘 이상이라 위반한 기업에서 공제받은 금액만 산입하고, 가업용 자산 처분 비율과 40% 기준도 기업별로 따졌습니다. 이를 직접 정한 법령 규정은 확인하지 못했습니다.",
 } as const;
+
+/** 산출세액 증가분 안내 — 이자상당액을 가산한 행이 없으면 이자를 말하지 않는다 */
+const taxAdjustmentsConfirm = (hasInterest: boolean) =>
+  `확인 필요: 추징세액은 산입액을 더해 다시 계산한 산출세액의 증가분입니다. 세대생략 할증(§27)과 증여세액공제 한도·신고세액공제 등 할증·세액공제의 변동은 반영하지 않았${hasInterest ? "고, 이자상당액도 이 증가분으로 계산했습니다" : "습니다"}. 당초 신고에 할증이나 세액공제가 있었으면 실제 추징액이 이와 다를 수 있습니다.`;
 
 /** 종전 §18⑨(상속개시일부터 7년)로는 기간 안이지만 현행 §18의2⑧(5년) 밖인 행 — 부칙 §7②가 현행 ⑧을 적용한다 */
 const PRE2023_FRAUD_WINDOW_NOTE =
@@ -263,7 +268,7 @@ export function calcFamilyBusinessPostMgmt(
       unit.assessedValue = unit.countedValue;
       for (const j of unit.belowThreshold.splice(0)) {
         perViolationDetail[j].exemptionReason = "merged_into_threshold_disposal";
-        confirmations.add(CONFIRM.merged);
+        if (recaptureInterestApplies(v.date)) confirmations.add(CONFIRM.merged);
       }
     } else {
       requested = calcFamilyBusinessRecapture(
@@ -285,6 +290,9 @@ export function calcFamilyBusinessPostMgmt(
 
     // 이자상당액 (§15⑯·⑳) — 기준세액 = 재계산 증가분(marginalTax, CGT 차감 전). 신고기한 다음날 ~ 사유 발생일.
     const days = daysFromFilingToViolation(input.filingDeadline, v.date);
+    const interestApplies = recaptureInterestApplies(v.date);
+    if (marginalTax > 0) recaptureInterestConfirmations(v.date).forEach((c) => confirmations.add(c));
+    if (!interestApplies && marginalTax > 0) note = note ? `${note} · ${NO_RECAPTURE_INTEREST_NOTE}` : NO_RECAPTURE_INTEREST_NOTE;
     const interest = calcFamilyBusinessInterest(
       {
         determinedTax: marginalTax,
@@ -298,7 +306,8 @@ export function calcFamilyBusinessPostMgmt(
       event: v,
       exempted: false,
       recapture: marginalTax,
-      interest: interest.interestAmount,
+      interest: interestApplies ? interest.interestAmount : 0,
+      ...(interestApplies ? {} : { interestNotApplicable: true as const }),
       addback,
       interestDays: days,
       ...(note ? { note } : {}),
@@ -327,7 +336,8 @@ export function calcFamilyBusinessPostMgmt(
   const totalRecapture = perViolationDetail.reduce((s, v) => s + v.recapture, 0);
   const totalAddback = cumulativeAddback - priorAssessedAddback;
   const totalInterest = perViolationDetail.reduce((s, v) => s + v.interest, 0);
-  if (totalRecapture > 0) confirmations.add(CONFIRM.taxAdjustments);
+  if (totalRecapture > 0)
+    confirmations.add(taxAdjustmentsConfirm(perViolationDetail.some((d) => d.recapture > 0 && !d.interestNotApplicable)));
   const cgtCreditApplied = Math.min(totalRecapture, Math.max(0, input.cgtCreditAmount ?? 0));
   const netRecapture = Math.max(0, totalRecapture - cgtCreditApplied);
   const disposals: Array<PostMgmtDisposalSummary & { key: number }> = units

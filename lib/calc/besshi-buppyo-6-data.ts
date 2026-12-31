@@ -6,6 +6,7 @@
  * 인적사항(①~⑥)과 재산명세(⑨~⑱)는 사후관리 화면에 입력이 없어 비운다.
  */
 
+import { NO_RECAPTURE_INTEREST_NOTE } from "@/lib/tax-engine/data/recapture-interest-era";
 import { inheritanceDeductionArticles } from "@/lib/tax-engine/data/inheritance-deduction-article";
 import type { FamilyBusinessPostMgmtResult } from "@/lib/tax-engine/types/inheritance-family-business-postmgmt.types";
 import type { FarmingPostMgmtInput, FarmingPostMgmtResult } from "@/lib/tax-engine/types/inheritance-farming.types";
@@ -33,6 +34,8 @@ export interface Besshi6Data {
   rate: number;
   /** ㉛·㉞ */
   interest: number;
+  /** 이자상당액 규정이 없는 사유 — ㉙·㉚(㉜·㉝)을 비운다 */
+  noInterest?: true;
   /** ㉟·㊱ */
   payable: number;
   notes: string[];
@@ -65,8 +68,10 @@ export function buildBesshi6FromFamilyBusiness(
       if (result.cgtCreditApplied > 0) {
         notes.push(`양도소득세 상당액 ${won(result.cgtCreditApplied)}(${inheritanceDeductionArticles(p.deathDate).familyCgtCredit.replace("상증법", "법")})은 서식에 칸이 없어 ㉟에서 빼지 않았습니다.`);
       }
+      if (d.interestNotApplicable) notes.push(NO_RECAPTURE_INTEREST_NOTE);
       return {
         kind: "familyBusiness" as const,
+        ...(d.interestNotApplicable ? { noInterest: true as const } : {}),
         deathDate: p.deathDate,
         violationDate: d.event.date,
         code: FB_CODE[d.event.type],
@@ -101,8 +106,9 @@ export function buildBesshi6FromFarming(result: FarmingPostMgmtResult, input: Fa
       days: result.interestDays,
       rate: input.interestRate,
       interest: result.interestAmount,
+      ...(result.interestNotApplicable ? { noInterest: true as const } : {}),
       payable: result.totalRecapture,
-      notes: [BLANK_NOTE],
+      notes: [BLANK_NOTE, ...(result.interestNotApplicable ? [NO_RECAPTURE_INTEREST_NOTE] : [])],
     },
   ];
 }
