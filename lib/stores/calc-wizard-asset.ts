@@ -262,10 +262,10 @@ export interface AssetForm extends BurdenedGiftFormSlice, RedevelopmentFormSlice
    * - "partial"   : 일부 양도 — 취득 토지 중 일부만 양도
    * - "reduction" : 환지처분 (감환지) — 교부면적 < 권리면적 (소득령 §162①9호 단서)
    * - "increase"  : 환지처분 (증환지) — 교부면적 > 권리면적 (증가분은 별도 취득 분리)
-   * UI에서 의제취득면적을 acquisitionArea에, 환지확정일 익일을 acquisitionDate에 사전 반영.
+   * UI에서 의제취득면적을 acquisitionArea에, 환지처분 공고일 익일을 acquisitionDate에 사전 반영.
    */
   areaScenario: "same" | "partial" | "reduction" | "increase";
-  /** 환지처분확정일 (areaScenario=reduction/increase 시, YYYY-MM-DD) */
+  /** 환지처분 공고일 (areaScenario=reduction/increase 시, YYYY-MM-DD) */
   replottingConfirmDate: string;
   /** 환지 권리면적 (㎡, areaScenario=reduction 시) */
   entitlementArea: string;

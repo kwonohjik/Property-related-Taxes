@@ -45,12 +45,12 @@ export interface ParcelInput {
   /** 취득일 */
   acquisitionDate: Date;
   /**
-   * 환지처분확정일 익일을 취득일로 의제할지 여부.
+   * 환지처분 공고일 익일을 취득일로 의제할지 여부.
    * true + replottingConfirmDate 지정 시 effectiveAcquisitionDate = replottingConfirmDate + 1일.
    * 소득세법 시행령 §162 ① 9호 단서 (증감 면적분 취득시기 = 환지처분의 공고가 있은 날의 다음날).
    */
   useDayAfterReplotting?: boolean;
-  /** 환지처분확정일 */
+  /** 환지처분 공고일 */
   replottingConfirmDate?: Date;
   /** 취득가액 산정 방식 */
   acquisitionMethod: ParcelAcquisitionMethod;
@@ -258,7 +258,7 @@ export interface MultiParcelResult {
 // ============================================================
 
 /**
- * 환지처분확정일 익일 취득일 의제 적용.
+ * 환지처분 공고일 익일 취득일 의제 적용.
  * useDayAfterReplotting=true + replottingConfirmDate 있으면 replottingConfirmDate + 1일.
  * 그 외에는 parcel.acquisitionDate 그대로 반환.
  */
@@ -332,7 +332,7 @@ export function calculateMultiParcelTransfer(input: MultiParcelInput): MultiParc
     const parcel = withCommonTransferExpense(parcels[i], commonShares[i]);
     const allocatedPrice = allocatedPrices[i];
 
-    // P-6: 환지처분확정일 익일 취득일 의제
+    // P-6: 환지처분 공고일 익일 취득일 의제
     const { effectiveAcquisitionDate, didUseReplotting } = resolveEffectiveAcquisitionDate(parcel);
 
     // P-2: 취득가액·필요경비 계산
@@ -380,7 +380,7 @@ export function calculateMultiParcelTransfer(input: MultiParcelInput): MultiParc
         parcel.entitlementArea < parcel.allocatedArea
       ) {
         warnings.push(
-          `필지 ${parcel.id}: 증환지(권리면적 ${parcel.entitlementArea}㎡ < 교부면적 ${parcel.allocatedArea}㎡) — 증가면적은 별도 취득으로 분리 계산해야 합니다 (시행령 §162①9호 단서, 본 계산기 범위 외)`,
+          `필지 ${parcel.id}: 증환지(권리면적 ${parcel.entitlementArea}㎡ < 교부면적 ${parcel.allocatedArea}㎡) — 증가면적은 필지를 따로 두고 「환지처분으로 늘어난 면적」을 켜 계산해야 합니다 (시행령 §162①9호 단서)`,
         );
       }
 
