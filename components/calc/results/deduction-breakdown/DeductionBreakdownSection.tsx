@@ -203,6 +203,7 @@ export function DeductionBreakdownSection({ result, estateItems, debtItems, heir
               detail={dd.farmingDetail}
               triggerLabel={`영농상속 공제 (${shortArticle(articles.farming)})`}
               triggerValue={formatKRW(dd.farmingDeduction)}
+              deathDate={deathDate}
             />
           )}
 

@@ -32,6 +32,7 @@
  *   - single-source-engine-helper (evaluateFarmingForDeduction 엔진 헬퍼 직접 사용)
  */
 
+import { farmingDecreeText } from "@/lib/tax-engine/data/farming-decree-article";
 import { useMemo, useState } from "react";
 
 import {
@@ -189,6 +190,7 @@ export function FarmingEligibilitySection({
   deathDate,
 }: FarmingEligibilitySectionProps) {
   const isActive = farming !== undefined;
+  const d = (s: string) => farmingDecreeText(s, deathDate);
   const decedentYears = resolveFarmingDecedentYears(deathDate);
   // 상속개시일을 고쳐 2년 → 8년 요건이 되면 앞서 켠 답은 꺼진 것으로 보이고 다시 묻는다
   const farmingHolds = farmingYearsAnswerHolds(farming?.decedentEightYearFarming, farming?.decedentFarmingAnsweredYears, deathDate);
@@ -340,7 +342,7 @@ export function FarmingEligibilitySection({
                   lawLinks="상증령"
                   tone="violet"
                   size="sm"
-                  title={`상속개시일 ${decedentYears}년 전부터 계속 직접 영농 종사 (§16②1호가)`}
+                  title={d(`상속개시일 ${decedentYears}년 전부터 계속 직접 영농 종사 (§16②1호가)`)}
                   description={
                     farming.decedentEightYearFarming && !farmingHolds
                       ? staleYearsNote
@@ -357,7 +359,7 @@ export function FarmingEligibilitySection({
                   lawLinks="상증령"
                   tone="violet"
                   size="sm"
-                  title="거주지 충족 (§16②1호나)"
+                  title={d("거주지 충족 (§16②1호나)")}
                   description={
                     hasLandAsset && hasFishingAsset
                       ? "농지등 소재 시·군·구·연접·30km + 어선 선적지·연안 시·군·구·30km"
@@ -443,7 +445,7 @@ export function FarmingEligibilitySection({
                     lawLinks="상증령"
                     tone="violet"
                     size="sm"
-                    title="상속인 거주지 충족 (§16③1호나)"
+                    title={d("상속인 거주지 충족 (§16③1호나)")}
                     description="피상속인 거주 요건과 동일 (자산 유형별 분기)"
                     checked={farming.heirResidenceMet}
                     onCheckedChange={(v) => update({ heirResidenceMet: v })}
@@ -469,7 +471,7 @@ export function FarmingEligibilitySection({
                 lawLinks="상증령"
                 tone="violet"
                 size="sm"
-                title="신고기한 내 임원 + 2년 내 대표이사 취임 예정 (§16③2호나)"
+                title={d("신고기한 내 임원 + 2년 내 대표이사 취임 예정 (§16③2호나)")}
                 checked={farming.heirCorporateOfficer ?? false}
                 onCheckedChange={(v) =>
                   update({ heirCorporateOfficer: v ? true : undefined })
@@ -485,7 +487,7 @@ export function FarmingEligibilitySection({
               {[
                 farming.type === "personal" && (incomeArticle.isCurrent ? "§16⑭" : incomeArticle.label),
                 fraudApplies && "§18의3⑥",
-                farming.type === "corporate" && "§16② 단서",
+                farming.type === "corporate" && d("§16② 단서"),
               ]
                 .filter(Boolean)
                 .join(" + ")}
@@ -539,7 +541,7 @@ export function FarmingEligibilitySection({
                 lawLinks="상증령"
                 tone="rose"
                 size="sm"
-                title="§16② 단서 — 영농상속 후 최대주주 사망 상속"
+                title={d("§16② 단서 — 영농상속 후 최대주주 사망 상속")}
                 description="본 상속이 직전 영농상속 당시 최대주주(상속받지 않은 자) 사망으로 개시된 두 번째 상속인 경우 — 적용 배제"
                 checked={farming.isSecondaryAfterFarmingInheritance ?? false}
                 onCheckedChange={(v) =>
@@ -562,7 +564,7 @@ export function FarmingEligibilitySection({
           {farming.type === "personal" && (
             <div className="space-y-2 rounded-md border border-emerald-200 bg-emerald-50/30 dark:bg-emerald-950/10 dark:border-emerald-800 p-3">
               <p className="text-xs font-semibold text-emerald-800 dark:text-emerald-200">
-                📍 거주지 좌표 자동 검증 (선택, §16②1호나)
+                📍 거주지 좌표 자동 검증 (선택, {d("§16②1호나")})
               </p>
               <p className="text-micro text-emerald-700 dark:text-emerald-300">
                 Vworld 주소 검색 시 좌표 자동 저장 → 자산 소재지와 직선거리 30km 자동 비교
@@ -599,7 +601,7 @@ export function FarmingEligibilitySection({
                     lawLinks="상증령"
                     tone="emerald"
                     variant="card"
-                    title="피상속인 — 산림지 통상 직접 경영 가능 지역 (§16②1호나 단서)"
+                    title={d("피상속인 — 산림지 통상 직접 경영 가능 지역 (§16②1호나 단서)")}
                     description="자산 소재 시·군·구·연접·30km에 모두 해당되지 않더라도 산림지를 통상적으로 직접 경영할 수 있는 지역에 거주 시 거주 요건 충족 (사용자 명시)"
                     checked={farming.decedentForestManageableArea === true}
                     onCheckedChange={(v) =>
@@ -610,7 +612,7 @@ export function FarmingEligibilitySection({
                     lawLinks="상증령"
                     tone="emerald"
                     variant="card"
-                    title="상속인 — 산림지 통상 직접 경영 가능 지역 (§16②1호나 단서)"
+                    title={d("상속인 — 산림지 통상 직접 경영 가능 지역 (§16②1호나 단서)")}
                     description="동일"
                     checked={farming.heirForestManageableArea === true}
                     onCheckedChange={(v) =>
@@ -620,7 +622,7 @@ export function FarmingEligibilitySection({
                 </div>
               )}
               {residenceCheck && (
-                <ResidenceCheckPreviewCard result={residenceCheck} />
+                <ResidenceCheckPreviewCard result={residenceCheck} deathDate={deathDate} />
               )}
             </div>
           )}

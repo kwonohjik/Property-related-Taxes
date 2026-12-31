@@ -23,6 +23,7 @@
  * 30km를 벗어난 필지 — 당사자별 노란 행(이름·거리·확인 필요). 모순 경고가 뜨는 당사자는 그 행에 합친다.
  */
 
+import { farmingDecreeText } from "@/lib/tax-engine/data/farming-decree-article";
 import type { SigunguMatchKind } from "@/lib/tax-engine/types/inheritance-asset-location.types";
 
 function labelMatchKind(kind: SigunguMatchKind | null): string {
@@ -46,6 +47,8 @@ import type { FarmingResidenceCheckResult } from "@/lib/calc/farming-residence-c
 import { formatOutOfRange } from "@/lib/calc/farming-residence-check";
 
 export interface ResidenceCheckPreviewCardProps {
+  /** 상속개시일 — 시행령 번호를 가른다 */
+  deathDate?: string;
   result: FarmingResidenceCheckResult;
 }
 
@@ -55,6 +58,7 @@ function formatKm(d: number | null): string {
 
 export function ResidenceCheckPreviewCard({
   result,
+  deathDate,
 }: ResidenceCheckPreviewCardProps) {
   const {
     decedentMet,
@@ -98,7 +102,7 @@ export function ResidenceCheckPreviewCard({
     <div className="space-y-1">
       <div className={`rounded-md border ${toneClasses} p-2`}>
         <p className="text-caption font-semibold">
-          🤖 §16②1호나 거주지 OR 자동 검증
+          🤖 {farmingDecreeText("§16②1호나", deathDate)} 거주지 OR 자동 검증
         </p>
         <p className="text-micro mt-0.5">
           피상속인 — {labelMatchKind(decedentMatchKind)}

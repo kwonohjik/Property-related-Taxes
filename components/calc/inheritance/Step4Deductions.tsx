@@ -23,6 +23,7 @@
  *  - CasualtyLossSection은 casualtyLossEnabled 단일 진실 — 체크리스트 칩 = 동일 필드 토글
  */
 
+import { farmingDecreeText } from "@/lib/tax-engine/data/farming-decree-article";
 import { formatFarmingLimit } from "@/lib/tax-engine/data/farming-deduction-limit";
 import { inheritanceDeductionArticles } from "@/lib/tax-engine/data/inheritance-deduction-article";
 import { shortArticle } from "@/lib/tax-engine/data/inheritance-deduction-article";
@@ -378,7 +379,7 @@ export function Step4({
                 label={`영농상속재산가액 (${shortArticle(articles.farming)} · 공제 최대 ${formatFarmingLimit(form.deathDate)})`}
                 value={autoFillValue(form.farmingAssetValue, autos.farming)}
                 onChange={(v) => set({ farmingAssetValue: v })}
-                hint="자산 카드에서 농지·초지·어선 등으로 분류하면 자동 도출(시행령 §16⑤)."
+                hint={farmingDecreeText("자산 카드에서 농지·초지·어선 등으로 분류하면 자동 도출(시행령 §16⑤).", form.deathDate)}
               />
               <LawArticleModal legalBasis={articleModalBasis(articles.farming)} label={`${shortArticle(articles.farming)} 영농상속공제`} />
               <AutoSuggestBadge

@@ -14,6 +14,7 @@
  *   - §14 자동공제 ToggleCard (조건부)
  */
 
+import { farmingDecreeText } from "@/lib/tax-engine/data/farming-decree-article";
 import { useState } from "react";
 import { CurrencyInput, parseAmount } from "@/components/calc/inputs/CurrencyInput";
 import { FieldCard } from "@/components/calc/inputs/FieldCard";
@@ -169,7 +170,7 @@ export function EstateBodyRealEstate({
         required
         hint={
           isFishingAsset(item)
-            ? "선적지·어장 연안 주소를 검색하면 자산명·좌표가 자동 입력됩니다 (§16②1호나 거주지 30km 자동 검증용)"
+            ? farmingDecreeText("선적지·어장 연안 주소를 검색하면 자산명·좌표가 자동 입력됩니다 (§16②1호나 거주지 30km 자동 검증용)", valuationDate)
             : "소재지를 검색하면 자산명이 자동 입력됩니다. 필요 시 아래 별칭으로 덮어쓸 수 있습니다."
         }
       >

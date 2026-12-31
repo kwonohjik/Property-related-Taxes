@@ -8,6 +8,7 @@
  *               (⚙️ 패널에서는 미노출하여 단일 인스턴스 보장)
  */
 
+import { farmingDecreeText } from "@/lib/tax-engine/data/farming-decree-article";
 import { X } from "lucide-react";
 import { DeemedCategorySection } from "@/components/calc/inheritance/DeemedCategorySection";
 import { FarmingCategorySection } from "@/components/calc/inheritance/FarmingCategorySection";
@@ -88,7 +89,7 @@ export function EstateChipInlineExpand({
   }
 
   const tone = PANEL_TONE[expandedKey];
-  const title = PANEL_TITLE[expandedKey];
+  const title = farmingDecreeText(PANEL_TITLE[expandedKey], deathDate);
 
   return (
     <div

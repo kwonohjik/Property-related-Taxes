@@ -165,6 +165,7 @@ export function buildFbSummary(acc: FbAcc): StockFamilyBusinessLotSummary | unde
     const { numerator, denominator } = basisToFraction(fb.fbRateBasis);
     lots.push({
       ...(lot.id !== undefined ? { lotId: lot.id } : {}),
+      inheritanceDate: lot.acquisitionDate.toISOString().slice(0, 10),
       ...v,
       appliedRate: numerator / denominator,
       appliedRateBasis: fb.fbRateBasis,

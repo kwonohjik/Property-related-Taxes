@@ -22,6 +22,9 @@
  *   - print:block 자동 펼침
  */
 
+import { articleModalBasis } from "@/lib/tax-engine/data/inheritance-deduction-article";
+import { shortArticle } from "@/lib/tax-engine/data/inheritance-deduction-article";
+import { inheritanceDeductionArticles } from "@/lib/tax-engine/data/inheritance-deduction-article";
 import Link from "next/link";
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
@@ -174,6 +177,11 @@ export function FamilyBusinessImputedComparisonCard({
     decedentCapitalExpenditure,
     appliedRateBasis,
   } = detail;
+  // 매수 lot마다 상속개시일이 다를 수 있다 — 조문 번호가 갈리면 모두 적는다
+  const inheritanceDates = ("lots" in detail ? detail.lots?.map((l) => l.inheritanceDate) : undefined) ?? [detail.inheritanceDate];
+  const cgtArticles = [...new Set(inheritanceDates.map((d) => inheritanceDeductionArticles(d).familyCgtCredit))];
+  const cgtArticle = cgtArticles[0];
+  const cgtNo = cgtArticles.map(shortArticle).join("·");
 
   // F-3: 엔진이 곱한 것과 같은 분수로 표시한다(법정량이 있으면 그것, 없으면 소수 6자리 basis).
   const frac = resolveFamilyBusinessRateFraction(appliedRate, appliedRateBasis);
@@ -216,7 +224,7 @@ export function FamilyBusinessImputedComparisonCard({
         )}
         <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
           <LawArticleModal legalBasis="소득세법 §97의2④" label="§97의2④ 가업상속 의제" />
-          <LawArticleModal legalBasis="상속세및증여세법 §18의2⑩" label="§18의2⑩ 양도소득세 상당액 공제" />
+          <LawArticleModal legalBasis={articleModalBasis(cgtArticle)} label={`${cgtNo} 양도소득세 상당액 공제`} />
         </div>
       </div>
 
@@ -324,7 +332,7 @@ export function FamilyBusinessImputedComparisonCard({
 
             {/* §18의2⑩ 공제액 */}
             <Row
-              label="§18의2⑩ 공제액 = 의제 결정세액 − 일반 결정세액 (음수면 0)"
+              label={`${cgtNo} 공제액 = 의제 결정세액 − 일반 결정세액 (음수면 0)`}
               value={formatKRW(creditAmount)}
               highlight
             />
@@ -368,11 +376,11 @@ export function FamilyBusinessImputedComparisonCard({
       {imputedIsFavorable ? (
         /* 의제 결정세액 ≤ 일반 결정세액 → §18의2⑩ 공제 없음 */
         <div className="rounded-md border border-sky-300 bg-sky-50/60 px-3 py-2 text-xs text-sky-800 dark:text-sky-200 dark:bg-sky-950/40">
-          <p className="font-semibold">의제 §97의2④ 산식 적용 — §18의2⑩ 공제액 없음</p>
+          <p className="font-semibold">의제 §97의2④ 산식 적용 — {cgtNo} 공제액 없음</p>
           <p className="mt-0.5">
             의제 결정세액({formatKRW(cgtUnderSection97_2_4)})이 일반 결정세액({formatKRW(cgtUnderSection97)})
             {cgtUnderSection97_2_4 < cgtUnderSection97 ? "보다 작습니다." : "과 같습니다."}
-            {" "}§18의2⑩ 공제는 「의제 − 일반」의 양(+)의 차액에만 적용되므로 이 경우 공제액이 0입니다.
+            {" "}{cgtNo} 공제는 「의제 − 일반」의 양(+)의 차액에만 적용되므로 이 경우 공제액이 0입니다.
           </p>
         </div>
       ) : (
@@ -384,7 +392,7 @@ export function FamilyBusinessImputedComparisonCard({
           </p>
           <p>
             소법 §97의2④ 본문에 따라 의제 산식을 강제 적용합니다.
-            차액({formatKRW(creditAmount)})은 가업상속 사후관리로 상속세를 부과할 때 상속세 산출세액에서 공제됩니다(§18의2⑩).
+            차액({formatKRW(creditAmount)})은 가업상속 사후관리로 상속세를 부과할 때 상속세 산출세액에서 공제됩니다({cgtNo}).
           </p>
         </div>
       )}
@@ -392,7 +400,7 @@ export function FamilyBusinessImputedComparisonCard({
       {/* 사후관리 추징 연동 (§18의2⑩) — creditAmount를 시뮬레이터에 prefill (PR-5) */}
       {creditAmount > 0 && showPostMgmtLink && (
         <div className="rounded-md border border-emerald-300 bg-emerald-50/60 px-3 py-2 text-xs text-emerald-800 space-y-1 dark:text-emerald-200 dark:bg-emerald-950/40">
-          <p className="font-semibold">가업상속 사후관리 추징과 연동 (§18의2⑩)</p>
+          <p className="font-semibold">가업상속 사후관리 추징과 연동 ({cgtNo})</p>
           <p>
             이 양도세 상당액 {formatKRW(creditAmount)}은 가업상속공제 사후관리 추징세액에서
             양도세 환원 공제로 차감됩니다.

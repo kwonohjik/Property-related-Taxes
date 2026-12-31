@@ -18,6 +18,7 @@
  *   - 취득일(farmingAcquisitionDate)이 2년 이내면 사용 개시일과 관계없이 제외. 법인 주식에는 2년 요건 없음
  */
 
+import { farmingDecreeText } from "@/lib/tax-engine/data/farming-decree-article";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
@@ -83,6 +84,7 @@ export function FarmingCategorySection({
   }
 
   const isActive = item.farmingCategory !== undefined;
+  const d = (s: string) => farmingDecreeText(s, deathDate);
   const { farming: farmingArticle } = inheritanceDeductionArticles(deathDate);
 
   // 카테고리별 호환 가드
@@ -109,7 +111,7 @@ export function FarmingCategorySection({
         hint = "2020.2.11. 이후 상속개시분부터 영농상속재산입니다 (§16⑤1호사목)";
       }
     }
-    return { ...opt, disabled, hint, description: opt.description };
+    return { ...opt, disabled, hint, description: farmingDecreeText(opt.description, deathDate) };
   });
 
   return (
@@ -118,7 +120,7 @@ export function FarmingCategorySection({
         lawLinks="상증법"
         tone="emerald"
         size="sm"
-        title={`영농상속 재산 (${shortArticle(farmingArticle)} + 시행령 §16⑤)`}
+        title={d(`영농상속 재산 (${shortArticle(farmingArticle)} + 시행령 §16⑤)`)}
         description={
           isActive
             ? "활성화됨 — 영농 자산 분류를 선택하세요."
@@ -161,18 +163,18 @@ export function FarmingCategorySection({
           </p>
           {item.farmingCategory === "corporate_stock" ? (
             <p className="text-micro text-emerald-700 dark:text-emerald-300">
-              법인 영농 주식에는 「2년 전부터 영농에 사용」 요건이 없습니다 (§16⑤2호).
+              법인 영농 주식에는 「2년 전부터 영농에 사용」 요건이 없습니다 ({d("§16⑤2호")}).
             </p>
           ) : (
             <FarmingTwoYearFields item={item} onUpdate={onUpdate} deathDate={deathDate} />
           )}
           {item.farmingCategory === "fishing_right" && (
             <ToggleCard
-              lawRefs={FISHERY_LAW_REFS}
+              lawRefs={FISHERY_LAW_REFS.map((r) => ({ label: farmingDecreeText(r.label, deathDate), legalBasis: farmingDecreeText(r.legalBasis, deathDate) }))}
               tone="rose"
               size="sm"
               title="마을어업·협동양식업 면허 (영농상속 제외)"
-              description="시행령 §16⑤1호마목 — 「수산업법」 §7①2호 마을어업 면허, 「양식산업발전법」 §10①5호 협동양식업 면허는 영농상속재산가액에서 제외"
+              description={d("시행령 §16⑤1호마목 — 「수산업법」 §7①2호 마을어업 면허, 「양식산업발전법」 §10①5호 협동양식업 면허는 영농상속재산가액에서 제외")}
               checked={item.fishingLicenseExcluded === true}
               onCheckedChange={(v) =>
                 onUpdate({ ...item, fishingLicenseExcluded: v ? true : undefined })
@@ -193,13 +195,13 @@ export function FarmingCategorySection({
               className="rounded-md border border-amber-200 bg-amber-50/60 dark:bg-amber-950/20 dark:border-amber-800 p-2.5 space-y-1.5"
             >
               <p className="text-caption font-semibold text-amber-800 dark:text-amber-200">
-                ⓘ 거주지 OR 자동 검증 비대상 (§16②1호나)
+                ⓘ 거주지 OR 자동 검증 비대상 ({d("§16②1호나")})
               </p>
               <p className="text-micro text-amber-700 dark:text-amber-300 leading-relaxed">
-                시행령 §16②1호나 거주지 30km 자동 검증은 <strong>농지·초지·산림지 3종</strong>
+                {d("시행령 §16②1호나")} 거주지 30km 자동 검증은 <strong>농지·초지·산림지 3종</strong>
                 {item.farmingCategory === "agricultural_building"
-                  ? " 한정입니다. 농업용 건축물은 §16⑤바목 영농상속재산이지만 거주지 요건의 \"농지등\"에 포함되지 않으므로 자산 좌표를 입력해도 자동 검증에 반영되지 않습니다."
-                  : " 한정입니다. 염전은 §16⑤사목 영농상속재산이지만 거주지 요건의 \"농지등\"에 포함되지 않으므로 자산 좌표를 입력해도 자동 검증에 반영되지 않습니다."}
+                  ? d(" 한정입니다. 농업용 건축물은 §16⑤바목 영농상속재산이지만 거주지 요건의 \"농지등\"에 포함되지 않으므로 자산 좌표를 입력해도 자동 검증에 반영되지 않습니다.")
+                  : d(" 한정입니다. 염전은 §16⑤사목 영농상속재산이지만 거주지 요건의 \"농지등\"에 포함되지 않으므로 자산 좌표를 입력해도 자동 검증에 반영되지 않습니다.")}
               </p>
               <p className="text-micro text-amber-700 dark:text-amber-300">
                 좌표 입력은 <strong>선택 사항</strong>입니다 (소재지 식별·표시 용도). 거주지 30km
@@ -232,11 +234,12 @@ function FarmingTwoYearFields({
 }) {
   // 유형 일치는 여기서 보지 않는다 — 카드는 요건 입력의 영농 유형을 모른다.
   // 마을어업 면허 제외는 아래 토글이 알린다 — 이 배지는 2년 요건만 본다
+  const d = (s: string) => farmingDecreeText(s, deathDate);
   const exclusion = farmingAssetExclusion({ ...item, fishingLicenseExcluded: undefined }, undefined, deathDate);
   return (
     <>
       <FieldCard
-        label="취득일 (§16⑤1호)"
+        label={d("취득일 (§16⑤1호)")}
         hint="피상속인이 이 자산을 취득한 날. 취득한 지 2년이 안 되면 영농상속재산이 아닙니다. 비우면 사용 개시일만으로 판정합니다"
       >
         <DateInput
@@ -245,7 +248,7 @@ function FarmingTwoYearFields({
         />
       </FieldCard>
       <FieldCard
-        label="영농 사용 개시일 (§16⑤1호)"
+        label={d("영농 사용 개시일 (§16⑤1호)")}
         hint="영농에 쓰기 시작한 날. 취득일과 이 날 중 늦은 날이 상속개시일 2년 전 이전이어야 합니다"
       >
         <DateInput
@@ -262,7 +265,7 @@ function FarmingTwoYearFields({
       ) : exclusion === "recent_acquisition" ? (
         <TwoYearBadge
           tone="rose"
-          title="✗ 2년 미충족 — 본 자산은 영농상속재산가액에서 제외됩니다 (§16⑤1호)"
+          title={d("✗ 2년 미충족 — 본 자산은 영농상속재산가액에서 제외됩니다 (§16⑤1호)")}
           detail={`상속개시일 2년 전(${twoYearsBefore(deathDate!)}) 이후 취득. 그 전부터 경작했어도 넣지 않습니다(조심2014중4319)`}
         />
       ) : item.farmingUseStartDate ? (
@@ -271,11 +274,11 @@ function FarmingTwoYearFields({
         ) : exclusion === "recent_use" ? (
           <TwoYearBadge
             tone="rose"
-            title="✗ 2년 미충족 — 본 자산은 영농상속재산가액에서 제외됩니다 (§16⑤1호)"
+            title={d("✗ 2년 미충족 — 본 자산은 영농상속재산가액에서 제외됩니다 (§16⑤1호)")}
             detail={`상속개시일 2년 전(${twoYearsBefore(deathDate)}) 이후 영농 사용 시작`}
           />
         ) : (
-          <TwoYearBadge tone="emerald" title="✓ 2년 요건 충족 (§16⑤1호)" />
+          <TwoYearBadge tone="emerald" title={d("✓ 2년 요건 충족 (§16⑤1호)")} />
         )
       ) : (
         /* farmingUseStartDate 미입력 시 수동 ToggleCard fallback (하위호환) */
@@ -283,7 +286,7 @@ function FarmingTwoYearFields({
           lawLinks="상증령"
           tone={item.farmingUsedTwoYears === false ? "rose" : "emerald"}
           size="sm"
-          title="상속개시일 2년 전부터 영농 사용 (§16⑤1호) — 수동 설정"
+          title={d("상속개시일 2년 전부터 영농 사용 (§16⑤1호) — 수동 설정")}
           description={
             item.farmingUsedTwoYears === false
               ? "미충족 — 본 자산은 영농상속재산가액에서 제외됩니다. 영농 사용 개시일 입력 시 자동 판정으로 전환됩니다."

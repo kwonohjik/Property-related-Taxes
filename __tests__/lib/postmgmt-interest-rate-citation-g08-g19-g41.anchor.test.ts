@@ -93,7 +93,8 @@ describe("G-19 근거 조문 — 국세기본법 **시행령** §43의3② (법 
     // RO2612 r2-aux-results-03: lawRef 는 트랙별 법령 상수(INH.FARMING_POSTMGMT_INTEREST = 「상증령 §16⑧」 ·
     //   INH.FARMING_FRAUD_INTEREST = 「상증령 §16⑩」)로 옮겼다 — 값 축은 farming-post-mgmt-fraud-track-citation.test.ts
     const src = read("lib/tax-engine/deductions/farming-post-mgmt.ts");
-    expect(src).toContain("lawRef: fraudTrack ? INH.FARMING_FRAUD_INTEREST : INH.FARMING_POSTMGMT_INTEREST");
+    // 4항 트랙의 근거는 상속개시일 시행본(`farmingPostMgmtDecree`) — 현행은 INH.FARMING_POSTMGMT_INTEREST
+    expect(src).toContain("lawRef: fraudTrack ? INH.FARMING_FRAUD_INTEREST : decree.interest");
     expect(src).not.toContain('lawRef: "시행령 §16⑧"');
   });
 });

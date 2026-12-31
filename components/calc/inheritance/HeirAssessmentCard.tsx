@@ -11,6 +11,7 @@
  *   - single-source-engine-helper — 엔진 헬퍼 import 직접 사용
  */
 
+import { farmingDecreeText } from "@/lib/tax-engine/data/farming-decree-article";
 import { useMemo } from "react";
 
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
@@ -50,6 +51,7 @@ export function HeirAssessmentCard({
     [farming, assessment, deathDate],
   );
 
+  const d = (s: string) => farmingDecreeText(s, deathDate);
   const incomeExempt = isHeirIncomeTestExempt(farming, assessment, deathDate);
   const incomeArticle = farmingIncomeArticle(deathDate);
 
@@ -128,7 +130,7 @@ export function HeirAssessmentCard({
           lawLinks="상증령"
           tone="violet"
           size="sm"
-          title="거주지 충족 (§16③1호나)"
+          title={d("거주지 충족 (§16③1호나)")}
           checked={assessment.heirResidenceMet}
           onCheckedChange={(v) => update({ heirResidenceMet: v })}
           disabled={assessment.isDesignatedSuccessor === true}
@@ -141,7 +143,7 @@ export function HeirAssessmentCard({
           lawLinks="상증령"
           tone="violet"
           size="sm"
-          title="신고기한 임원 + 2년 내 대표이사 (§16③2호나)"
+          title={d("신고기한 임원 + 2년 내 대표이사 (§16③2호나)")}
           checked={assessment.heirCorporateOfficer ?? false}
           onCheckedChange={(v) =>
             update({ heirCorporateOfficer: v ? true : undefined })

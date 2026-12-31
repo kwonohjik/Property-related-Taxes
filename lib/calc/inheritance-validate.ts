@@ -9,6 +9,9 @@
  *   - 자동 안분 fallback 금지 — 미입력은 검증 오류
  */
 
+import { heirIdentityIssue } from "@/lib/calc/inheritance-required-inputs";
+import { heirDisabledCohabitIssue } from "@/lib/calc/inheritance-required-inputs";
+import { cohabitantDisabledIssue } from "@/lib/calc/inheritance-required-inputs";
 import { familyBusinessInputIssues } from "./family-business-input-issues";
 import { familyBusinessLeasedValueIssues } from "./family-business-input-issues";
 import { familyBusinessYearsIssue } from "./family-business-input-issues";
@@ -39,7 +42,6 @@ import { reportedTaxBaseIssue } from "./inheritance-reported-filing";
 import { emptyEstateIssue } from "@/lib/tax-engine/presumed-inheritance";
 import { passbookEchoIssue, presumedEraIssue } from "@/lib/tax-engine/presumed-inheritance";
 import { presumedWithoutHeirIssue } from "@/lib/tax-engine/presumed-inheritance";
-import { statutoryHeirIds } from "@/lib/tax-engine/inheritance-legal-share";
 import { duplicateCohabitantIssues } from "@/lib/calc/cohabitant-duplicate-heir-rule";
 import { duplicateHeirIssues } from "@/lib/calc/cohabitant-duplicate-heir-rule";
 import { substituteRankConflictIssue } from "./inheritance-validate-substitute";
@@ -59,7 +61,6 @@ import { trustScheduleIssue } from "./estate-item-trust-validate";
 import { trustDateIssue } from "./estate-item-trust-validate";
 import { validatePeriodicItem } from "./estate-item-periodic-validate";
 import { validateIntangibleItem } from "./estate-item-intangible-validate";
-import { disabledLifeTableMessage } from "./disabled-life-table-validate";
 import { injectSavingsAccrualIfAuto } from "@/lib/tax-engine/property-valuation";
 import { casualtyLossIssues } from "@/lib/calc/casualty-loss-input-issues";
 import { section22ConflictIssues } from "@/lib/tax-engine/section22-major-shareholder-conflict";
@@ -67,12 +68,9 @@ import { validateUnlistedStockV2 } from "./inheritance-validate-unlisted";
 import { farmingQualificationRequiredIssue } from "./inheritance-farming-issue";
 import { listedStockPremiumError } from "./inheritance-validate-unlisted";
 export { validateUnlistedStockV2 };
-import { isCompleteResidentNumber } from "@/lib/calc/resident-number";
-import { isPassportNumber } from "@/lib/calc/resident-number";
 import { isLateFilingWithinDeadline } from "@/lib/tax-engine/late-filing-reduction";
 import { lateFilingWithinDeadlineMessage } from "@/lib/tax-engine/late-filing-reduction";
 import { underReportAmendmentIssue } from "@/lib/tax-engine/inheritance-gift-penalty";
-import { heirLacksBirthDateSource } from "@/lib/calc/inheritance-required-inputs";
 import { cohabitantBirthDateIssues } from "@/lib/calc/inheritance-required-inputs";
 import { extraSpouseIndex } from "@/lib/calc/inheritance-required-inputs";
 import { MULTIPLE_SPOUSE_MESSAGE } from "@/lib/calc/inheritance-required-inputs";
@@ -216,24 +214,9 @@ export function validateInheritanceTaxInput(
   const shareholderLinkErr = corporateShareholderHeirLinkIssue(input.heirs);
   if (shareholderLinkErr) return shareholderLinkErr.message;
 
-  // ⑧ 주민등록번호 필수 (자연인 전 관계, 법인 제외) — 앞 6자리에서 생년월일·성별 도출
-  //    (계획서 의견1: 13자리 입력 받되 앞 7자리만 파싱, 뒷자리 체크섬 미검증)
-  //    생년월일 원천 누락 판정은 ⑫와 같은 술어(`heirLacksBirthDateSource`).
-  for (const heir of input.heirs) {
-    if (heir.relation === "corporate") continue;
-    const who = heir.name?.trim() || "상속인";
-    const passport = isPassportNumber(heir.residentNumber ?? "");
-    if (heir.residentNumber && !passport && !isCompleteResidentNumber(heir.residentNumber)) {
-      return `${who}의 주민등록번호 형식이 올바르지 않습니다. (13자리 숫자)`;
-    }
-    if (heirLacksBirthDateSource(heir)) {
-      if (passport) return `${who}의 생년월일을 직접 입력하세요. (여권번호에서는 생년월일을 알 수 없습니다)`;
-      // 외국인 등록번호 등으로 주민번호가 없으면 생년월일 직접입력을 허용 (fallback)
-      return heir.residentNumber
-        ? `${who}의 주민등록번호 앞자리에서 생년월일을 도출할 수 없습니다. 앞 7자리를 확인하거나 생년월일을 직접 입력하세요.`
-        : `${who}의 주민등록번호를 입력하세요. (생년월일·성별 자동 도출 — 미입력 시 생년월일 직접 입력)`;
-    }
-  }
+  // ⑧ 주민등록번호·생년월일 — 1단계 진행과 같은 술어
+  const identityErr = heirIdentityIssue(input.heirs);
+  if (identityErr) return identityErr;
 
   // 동거가족 생년월일 — ⑫·1단계 진행과 같은 술어
   const [dependentBirthIssue] = cohabitantBirthDateIssues(input.deductionInput?.cohabitantDependents);
@@ -256,44 +239,16 @@ export function validateInheritanceTaxInput(
   const [duplicateCohabitant] = duplicateCohabitantIssues(input.heirs, input.deductionInput?.cohabitantDependents);
   if (duplicateCohabitant) return duplicateCohabitant.message;
 
-  // ⑧ 장애인공제(§20①4호)는 성별·연령별 기대여명 필요 → 장애인 heir 성별 필수 (자동추정 금지)
-  //    상속인이 아닌 카드(수유자·뒤 순위 친족)는 공제 대상이 아니라 칸도 없다 — ⑫와 같은 술어
-  const statutoryIds = statutoryHeirIds(input.heirs);
-  for (const heir of input.heirs) {
-    const claimsDisabled = heir.isDisabled === true && statutoryIds.has(heir.id);
-    if (claimsDisabled && !heir.gender) {
-      const who = heir.name?.trim() || "장애인 상속인";
-      return `${who}의 성별을 입력하세요. (장애인공제 §20①4호 — 성별·연령별 기대여명 기준)`;
-    }
-    // 상속개시일에 쓸 생명표가 없으면 기대여명 직접 입력 (⑧↔⑫ 같은 leaf)
-    const lt = claimsDisabled ? disabledLifeTableMessage(heir, input.deathDate, "장애인 상속인") : null;
-    if (lt) return lt;
-
-    // ⑧ Phase 4: §23의2② 부득이사유 날짜 정합성 검증 (비차단 경고 사유는 엔진 처리)
-    if (heir.cohabitReasons && heir.cohabitReasons.length > 0) {
-      const who = heir.name?.trim() || "동거 상속인";
-      for (const reason of heir.cohabitReasons) {
-        if (!reason.startDate || !reason.endDate) return `${who}의 함께 살지 못한 기간에 시작일과 종료일을 모두 입력하세요.`;
-        if (reason.startDate >= reason.endDate) {
-          return `${who}의 부득이사유 종료일(${reason.endDate})은 시작일(${reason.startDate})보다 늦어야 합니다.`;
-        }
-        // 종료일이 상속개시일보다 늦으면 엔진이 상속개시일까지로 자른다
-      }
-    }
-  }
+  // ⑧ 장애인 상속인·동거하지 못한 기간 — 1단계 진행과 같은 술어
+  const disabledErr = heirDisabledCohabitIssue(input.heirs, input.deathDate);
+  if (disabledErr) return disabledErr;
 
   const medical = cohabitMedicalUnanswered(input.heirs, input.deathDate);
   if (medical) return medical.message;
 
-  // ⑧ 동거가족(§20 P1, 시령 §18①) 장애인도 동일 — 성별 필수 (자동추정 금지)
-  for (const dep of input.deductionInput?.cohabitantDependents ?? []) {
-    if (dep.isDisabled === true && !dep.gender) {
-      const who = dep.name?.trim() || "동거가족";
-      return `${who}의 성별을 입력하세요. (장애인공제 §20①4호 — 성별·연령별 기대여명 기준)`;
-    }
-    const lt = disabledLifeTableMessage(dep, input.deathDate, "동거가족");
-    if (lt) return lt;
-  }
+  // ⑧ 동거가족(§20 P1, 시령 §18①) 장애인 — 1단계 진행과 같은 술어
+  const dependentDisabledErr = cohabitantDisabledIssue(input.deductionInput?.cohabitantDependents, input.deathDate);
+  if (dependentDisabledErr) return dependentDisabledErr;
 
   // 비과세·불산입 입력 검증 (면적 §8③ + 특수관계법인 주식 §16② + 협의분할) — 단일 집계
   const exemptionErr = validateAllExemptionInputs(input.exemptions, input);

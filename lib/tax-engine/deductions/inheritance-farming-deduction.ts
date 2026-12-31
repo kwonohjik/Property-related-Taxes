@@ -26,6 +26,7 @@ import { needsFarmingWholeReceiptConfirm } from "@/lib/calc/farming-asset-eligib
 import { FARMING_WHOLE_RECEIPT_UNCONFIRMED_REASON } from "@/lib/calc/farming-asset-eligibility";
 import { FRAUD_TRACK_FROM } from "./farming-post-mgmt";
 import { inheritanceDeductionArticles } from "../data/inheritance-deduction-article";
+import { farmingDecreeText } from "../data/farming-decree-article";
 
 // ============================================================
 // 영농 자격 평가
@@ -143,9 +144,10 @@ function heirReasons(
   return reasons;
 }
 
-const toResult = (reasons: string[]): FarmingEligibilityResult => ({
+/** 사유는 현행 번호로 적고, 내보낼 때 상속개시일 시행본 번호로 바꾼다 */
+const toResult = (reasons: string[], deathDate: string | undefined): FarmingEligibilityResult => ({
   eligible: reasons.length === 0,
-  reasons,
+  reasons: reasons.map((r) => farmingDecreeText(r, deathDate)),
 });
 
 /**
@@ -163,14 +165,14 @@ export function evaluateFarmingEligibility(
   deathDate?: string,
 ): FarmingEligibilityResult {
   const excluded = standaloneExclusion(input, deathDate);
-  if (excluded) return toResult([excluded]);
+  if (excluded) return toResult([excluded], deathDate);
   // 일괄 칸은 「피상속인 또는 상속인」 — 상속인 쪽을 보지 않는 경우에는 피상속인 것으로 읽는다
   const who = isHeirIncomeTestExempt(input, input, deathDate) ? "피상속인 " : "";
   return toResult([
     ...disqualifyingReasons(input.type, input, deathDate, who),
     ...decedentReasons(input, deathDate),
     ...heirReasons(input, input),
-  ]);
+  ], deathDate);
 }
 
 /**
@@ -210,14 +212,14 @@ export function evaluateFarmingEligibilityForHeir(
   deathDate?: string,
 ): FarmingEligibilityResult {
   const common = commonReasonsForAssessments(input, deathDate);
-  if (common.standalone) return toResult(common.reasons);
+  if (common.standalone) return toResult(common.reasons, deathDate);
   return toResult([
     ...(isHeirIncomeTestExempt(input, assessment, deathDate)
       ? []
       : disqualifyingReasons(input.type, assessment, deathDate)),
     ...common.reasons,
     ...heirReasons(input, assessment),
-  ]);
+  ], deathDate);
 }
 
 /**
@@ -234,12 +236,12 @@ export function evaluateFarmingForDeduction(
   const base =
     input.heirAssessments === undefined
       ? evaluateFarmingEligibility(input, deathDate)
-      : toResult(commonReasonsForAssessments(input, deathDate).reasons);
+      : toResult(commonReasonsForAssessments(input, deathDate).reasons, deathDate);
   if (!base.eligible) return base;
   const qualifiedIds = resolveEffectiveQualifiedHeirIds(input, deathDate);
-  if (qualifiedIds?.length === 0) return toResult(["자격 충족 상속인 0명 — 영농상속재산가액 0 (§16⑤ 본문)"]);
+  if (qualifiedIds?.length === 0) return toResult(["자격 충족 상속인 0명 — 영농상속재산가액 0 (§16⑤ 본문)"], deathDate);
   const whole = ctx && farmingWholeTransferCheck(ctx.estateItems, input, deathDate, ctx.heirs, qualifiedIds).reason;
-  return whole ? toResult([whole]) : base;
+  return whole ? toResult([whole], deathDate) : base;
 }
 
 /**
@@ -308,14 +310,14 @@ export function calcFarmingDeduction(
       : null;
   const baseResult: FarmingEligibilityResult = farming
     ? evaluateFarmingForDeduction(farming, deathDate, estateItems && { estateItems, heirs })
-    : toResult(untypedWhole ? [untypedWhole] : []);
+    : toResult(untypedWhole ? [untypedWhole] : [], deathDate);
   // 2016.2.5. 전 + 분류 자산의 평가액을 넘는 직접 입력액 — 「전부」 확인이 있어야 공제한다
   const unconfirmed =
     !wholeReceiptConfirmed &&
     !!estateItems &&
     needsFarmingWholeReceiptConfirm(estateItems, farming?.type, deathDate, farmingAssetValue);
   const evalResult = unconfirmed
-    ? toResult([...baseResult.reasons, FARMING_WHOLE_RECEIPT_UNCONFIRMED_REASON])
+    ? toResult([...baseResult.reasons, FARMING_WHOLE_RECEIPT_UNCONFIRMED_REASON], deathDate)
     : baseResult;
   const evaluated = farming !== undefined;
   const safeAssetValue = Math.max(0, farmingAssetValue);
