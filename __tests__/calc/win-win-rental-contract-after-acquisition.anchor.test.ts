@@ -17,15 +17,15 @@ import type { BurdenedGiftTransferTaxInput } from "@/lib/tax-engine/types/inheri
 
 const WW_ID = "155-3-1-win-win-rental";
 
-/** 강남(조정) 취득 2022-06-15, 거주 0, 양도 2025-01-15, 9억 — 상생임대만이 거주요건을 면제하는 사안. */
+/** 강남(조정) 취득 2022-06-15, 거주 0, 양도 2026-01-15, 9억 — 상생임대만이 거주요건을 면제하는 사안. 직전 18 + 상생 24개월은 취득 뒤 43개월 안. */
 const judge = (winWinContractDate: string, acq = "2022-06-15") =>
   judgeBase({
-    acq, transfer: "2025-01-15",
+    acq, transfer: "2026-01-15",
     top: {
       winWinRentalSpecial: true,
       winWinRentalContractDate: winWinContractDate,
       winWinRentalIncreaseRatePct: "5",
-      winWinRentalPriorLeaseMonths: "24",
+      winWinRentalPriorLeaseMonths: "18",
       winWinRentalLeaseMonths: "24",
     },
   });
@@ -60,12 +60,12 @@ describe("G6-1 판정 메뉴 — 상생 체결일 ≤ 취득일이면 ⑧ 차단
 
 describe("G6-1 엔진 술어 / ⑧ leaf", () => {
   const house = (d: string) => ({
-    winWinContractDate: new Date(d), increaseRatePct: 5, priorLeaseMonths: 24, winWinLeaseMonths: 24,
+    winWinContractDate: new Date(d), increaseRatePct: 5, priorLeaseMonths: 18, winWinLeaseMonths: 24,
   });
   const q = (contract: string, acq: Date | undefined, sameHousehold = false) =>
     qualifiesWinWinRental({
       winWinRentalHouse: house(contract),
-      transferDate: new Date("2025-01-15"),
+      transferDate: new Date("2026-01-15"),
       acquisitionDate: acq,
       decedentSameHouseholdBeforeInheritance: sameHousehold,
     });
@@ -86,13 +86,13 @@ describe("G6-1 엔진 술어 / ⑧ leaf", () => {
   it("[WA-6] ⑧ leaf — 같은 규칙으로 막고, 동일세대 상속·취득일 미입력·선언 OFF는 막지 않는다", () => {
     const f = {
       winWinRentalSpecial: true, winWinRentalContractDate: "2022-01-10", winWinRentalIncreaseRatePct: "5",
-      winWinRentalPriorLeaseMonths: "24", winWinRentalLeaseMonths: "24", winWinRentalLeaseEndDate: "",
+      winWinRentalPriorLeaseMonths: "18", winWinRentalLeaseMonths: "24", winWinRentalLeaseEndDate: "",
     };
-    expect(winWinRentalFieldErrors(f, "2025-01-15", { acquisitionDate: "2022-06-15" }).map((e) => e.field)).toEqual(["winWinRentalContractDate"]);
-    expect(winWinRentalFieldErrors(f, "2025-01-15", { acquisitionDate: "2022-06-15", sameHouseholdInheritance: true })).toEqual([]);
-    expect(winWinRentalFieldErrors(f, "2025-01-15", { acquisitionDate: "" })).toEqual([]);
-    expect(winWinRentalFieldErrors(f, "2025-01-15")).toEqual([]);
-    expect(winWinRentalFieldErrors({ ...f, winWinRentalSpecial: false }, "2025-01-15", { acquisitionDate: "2022-06-15" })).toEqual([]);
+    expect(winWinRentalFieldErrors(f, "2026-01-15", { acquisitionDate: "2022-06-15" }).map((e) => e.field)).toEqual(["winWinRentalContractDate"]);
+    expect(winWinRentalFieldErrors(f, "2026-01-15", { acquisitionDate: "2022-06-15", sameHouseholdInheritance: true })).toEqual([]);
+    expect(winWinRentalFieldErrors(f, "2026-01-15", { acquisitionDate: "" })).toEqual([]);
+    expect(winWinRentalFieldErrors(f, "2026-01-15")).toEqual([]);
+    expect(winWinRentalFieldErrors({ ...f, winWinRentalSpecial: false }, "2026-01-15", { acquisitionDate: "2022-06-15" })).toEqual([]);
   });
 });
 
@@ -101,15 +101,15 @@ describe("G6-1 증여세 부담부증여 경로(같은 leaf)", () => {
     ({
       assetKind: "housing", isOneHousehold: true, acquisitionDate: new Date(acquisitionDate),
       winWinRentalSpecial: true, winWinRentalContractDate: "2022-01-10", winWinRentalIncreaseRatePct: "5",
-      winWinRentalPriorLeaseMonths: "24", winWinRentalLeaseMonths: "24",
+      winWinRentalPriorLeaseMonths: "18", winWinRentalLeaseMonths: "24",
       ...over,
     }) as unknown as BurdenedGiftTransferTaxInput;
 
   it("[WA-7] 체결일 ≤ 취득일 → ⑧ 차단 + 거주요건 면제 불성립 / 취득 후 체결 → 통과·면제", () => {
-    expect(giftBurdenedWinWinError(bgt("2022-06-15"), "2025-01-15")).toContain("제155조의3제1항제1호");
-    expect(giftBurdenedWinWinResidenceExempt(bgt("2022-06-15"), "2025-01-15")).toBe(false);
-    expect(giftBurdenedWinWinError(bgt("2021-12-30"), "2025-01-15")).toBeNull();
-    expect(giftBurdenedWinWinResidenceExempt(bgt("2021-12-30"), "2025-01-15")).toBe(true);
+    expect(giftBurdenedWinWinError(bgt("2022-06-15"), "2026-01-15")).toContain("제155조의3제1항제1호");
+    expect(giftBurdenedWinWinResidenceExempt(bgt("2022-06-15"), "2026-01-15")).toBe(false);
+    expect(giftBurdenedWinWinError(bgt("2021-12-30"), "2026-01-15")).toBeNull();
+    expect(giftBurdenedWinWinResidenceExempt(bgt("2021-12-30"), "2026-01-15")).toBe(true);
   });
 });
 
@@ -118,12 +118,12 @@ describe("G6-1 계산기 경로 — 판정 메뉴에서 넘겨받은 상생 사�
     runCalc(
       calcForm({
         acq: "2022-06-15",
-        transfer: "2025-01-15",
+        transfer: "2026-01-15",
         top: {
           importedOneHouseFacts: {
             ...oneHouseJudgmentExtraDefaults,
             winWinRentalSpecial: true, winWinRentalContractDate: contract, winWinRentalIncreaseRatePct: "5",
-            winWinRentalPriorLeaseMonths: "24", winWinRentalLeaseMonths: "24",
+            winWinRentalPriorLeaseMonths: "18", winWinRentalLeaseMonths: "24",
           },
         },
       }),

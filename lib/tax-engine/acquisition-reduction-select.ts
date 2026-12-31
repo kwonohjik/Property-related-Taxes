@@ -56,6 +56,7 @@ import type { UrbanRedevDetail } from "./types/acquisition-urban-redev.types";
 import { safeMultiplyThenDivide } from "./tax-utils";
 import { reductionWholeHouseValue } from "./acquisition-reduction-whole-value";
 import type { AcquisitionReductionType, AcquisitionTaxInput } from "./types/acquisition.types";
+import { wholeHouseShare } from "./acquisition-reduction-whole-value";
 
 export interface ReductionCandidate {
   amount: number;
@@ -189,7 +190,7 @@ function collectOtherCandidates(
       regime: firstHomeInfo.regime,
       acquisitionTax,
       // 종전 ① 1.5억 면제 구간 — 공유지분은 주택 전체 가액으로 판정(조세심판원 2025지2487)
-      acquisitionValue: reductionWholeHouseValue(taxBase, input.acquisitionOwnershipShare),
+      acquisitionValue: reductionWholeHouseValue(taxBase, wholeHouseShare(input)),
       maxReductionAmount: firstHomeInfo.maxReductionAmount,
     });
     reductionCandidates.push({
@@ -236,6 +237,7 @@ function collectOtherCandidates(
     acquisitionDate: args.acquisitionDate,
     acquisitionValue: taxBase,
     acquisitionOwnershipShare: input.acquisitionOwnershipShare,
+    wholeHouseShare: wholeHouseShare(input),
     baseRateTax: baseRateTax,
     acquisitionTax,
   });
@@ -667,7 +669,7 @@ export function selectAcquisitionReduction(args: SelectArgs): ReductionSelection
     ruralSpecialTax,
     ruralSpecialTaxBase: additional.ruralSpecialTaxBase,
     firstHome: reductionType === "first_home" && firstHomeInfo?.regime
-      ? { regime: firstHomeInfo.regime, acquisitionValue: reductionWholeHouseValue(taxBase, input.acquisitionOwnershipShare), maxReductionAmount: firstHomeInfo.maxReductionAmount }
+      ? { regime: firstHomeInfo.regime, acquisitionValue: reductionWholeHouseValue(taxBase, wholeHouseShare(input)), maxReductionAmount: firstHomeInfo.maxReductionAmount }
       : undefined,
   });
   warnings.push(...reductionSurtax.warnings);

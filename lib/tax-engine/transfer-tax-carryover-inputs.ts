@@ -52,6 +52,18 @@ export function ownerSplitSameDayLand(rawInput: TransferTaxInput): boolean {
 }
 
 /**
+ * 이월과세 부수토지 카드의 구간 겹침 개월(④ — 수증일부터)은 **거주요건에만** 쓴다. 장기보유특별공제의 거주 연수는 시나리오 취득일 기준
+ * 종전 계산(`min(거주 개월, 카드 보유 개월)`)을 그대로 둔다. A·B 입력이 같은 함수를 쓴다.
+ */
+export function carryoverCardResidence(
+  raw: Pick<TransferTaxInput, "propertyType" | "landHoldingResidenceMonths">,
+): Pick<TransferTaxInput, "landHoldingResidenceMonths" | "landRequirementResidenceMonths"> {
+  return raw.propertyType === "land" && raw.landHoldingResidenceMonths !== undefined
+    ? { landHoldingResidenceMonths: undefined, landRequirementResidenceMonths: raw.landHoldingResidenceMonths }
+    : {};
+}
+
+/**
  * Scenario B 입력 구성 — 수증자 기준 (증여 당시 평가액, 등기접수일 기산)
  * §97조의2 적용 없는 일반 취득으로 처리.
  */
@@ -61,6 +73,7 @@ export function buildInputB(
 ): TransferTaxInput {
   return {
     ...rawInput,
+    ...carryoverCardResidence(rawInput),
     acquisitionPrice: ct.giftDateValuation,
     acquisitionDate: ct.giftRegistryDate,
     useEstimatedAcquisition: false,           // B는 실가(증여 당시 평가액)

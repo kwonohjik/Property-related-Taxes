@@ -23,6 +23,7 @@ import type {
 import { buildBuppyo2Data } from "@/lib/calc/besshi-buppyo-2-data";
 import { ExpandToggleButton } from "@/components/calc/results/shared/ExpandToggleButton";
 import { Buppyo2HeirSheet } from "./Buppyo2HeirSheet";
+import { FilingAnnotationList } from "@/components/calc/results/shared/FilingAnnotationList";
 import { BP2_FORM_SUBTITLE } from "./besshi-buppyo-2-constants";
 import { BP2_HANDWRITE_NOTE } from "./besshi-buppyo-2-constants";
 
@@ -73,9 +74,9 @@ export function BesshiBuppyo2Section({
     <section
       data-testid="buppyo2-root"
       aria-labelledby="buppyo2-title"
-      className="rounded-2xl border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-950/40 print:border-black print:bg-white"
+      className="rounded-2xl border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-950/40 print:border-none print:bg-white"
     >
-      <div className="flex items-center justify-between gap-2 px-4 py-3">
+      <div className="flex items-center justify-between gap-2 px-4 py-3 print:hidden">
         <h3
           id="buppyo2-title"
           className="text-sm font-medium text-slate-900 dark:text-slate-100"
@@ -94,15 +95,25 @@ export function BesshiBuppyo2Section({
         </div>
       </div>
 
-      <div className={open ? "block px-4 pb-4" : "hidden px-4 pb-4 print:block"}>
+      <div className={open ? "block px-4 pb-4 print:p-0" : "hidden px-4 pb-4 print:block print:p-0"}>
         <div className="print:bg-white print:text-black">
           {data.map((d, idx) => (
-            <Buppyo2HeirSheet key={d.heirId} heirData={d} idx={idx} />
+            <Buppyo2HeirSheet
+              key={d.heirId}
+              heirData={d}
+              idx={idx}
+              footer={
+                idx === data.length - 1 ? (
+                  <>
+                    <p className="mt-2 text-micro text-slate-600 dark:text-slate-400 print:mt-0">
+                      {BP2_HANDWRITE_NOTE}
+                    </p>
+                    <FilingAnnotationList lines={data[0].notes} testId="bp2-notes" />
+                  </>
+                ) : null
+              }
+            />
           ))}
-
-          <p className="mt-2 text-micro text-slate-600 dark:text-slate-400">
-            {BP2_HANDWRITE_NOTE}
-          </p>
         </div>
       </div>
     </section>

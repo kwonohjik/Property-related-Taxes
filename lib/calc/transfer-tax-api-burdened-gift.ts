@@ -10,7 +10,9 @@
 
 // ⚠️ `transfer-tax-api-helpers`가 이 파일을 import하므로 **원 위치에서 직접** 가져온다
 //    (helpers 경유 re-export를 쓰면 순환 import가 된다).
+import { bgDoneeSameHouseholdPayload } from "@/lib/calc/transfer-bg-donee-household";
 import { bgHouseSplitInfoPatch } from "./bg-house-split";
+import { bgExcessSameDayStdPatch } from "./housing-excess-split";
 import { bgOwnerSplitInfoPatch } from "./bg-owner-split-info";
 import { buildCarryoverDonorBasis } from "./transfer-tax-api-burdened-gift-carryover-basis";
 import { applyRatio } from "@/lib/tax-engine/tax-utils";
@@ -100,6 +102,8 @@ export interface BurdenedGiftInfoPayload {
     | "lineal_ascendant_minor"
     | "lineal_descendant"
     | "other_relative";
+  /** 받는 사람이 증여자와 같은 세대인가 — 배우자·미선택이면 싣지 않는다 */
+  doneeSameHousehold?: boolean;
   isMinorDonee?: boolean;
   isGenerationSkip?: boolean;
   isFiledOnTime?: boolean;
@@ -264,7 +268,8 @@ function buildPresumedAcquisition(
  * 엔진 §159는 info의 취득시 기준시가를 읽으므로 카드 info·물건 전체 info(표시 전용)가 같은 값이어야 한다.
  */
 export const gbBgInfoTransferDate = (asset: AssetForm, transferDate: string | undefined): string | undefined =>
-  asset.assetKind === "general_building" ? transferDate : undefined;
+  // 주택은 배율 초과분 판정(배율 연혁 = 양도일)에 쓴다 — 겸용은 종전대로 제외.
+  asset.assetKind === "general_building" || (asset.assetKind === "housing" && !asset.isMixedUseHouse) ? transferDate : undefined;
 
 
 /**
@@ -345,6 +350,8 @@ export function buildBurdenedGiftInfo(
     carryoverDonorBasis: bgAnyCarryover(primary) ? buildCarryoverDonorBasis(primary) : undefined,
     // Phase 3: 증여세 통합 입력 (빈 문자열·미선택 시 undefined로 → 엔진 default 사용)
     donorRelation: primary.bgDonorRelation ? primary.bgDonorRelation : undefined,
+    // 받는 사람이 증여자와 같은 세대인가 — §155①·②·④⑤ 의제 판정(엔진 `one-house/donee-household.ts`)
+    ...bgDoneeSameHouseholdPayload(primary),
     isMinorDonee: primary.bgIsMinorDonee || undefined,
     isGenerationSkip: primary.bgIsGenerationSkip || undefined,
     isFiledOnTime: primary.bgIsFiledOnTime === false ? false : undefined,
@@ -486,7 +493,8 @@ export function buildBurdenedGiftInfo(
     buildingStdPriceAtAcquisition: parseAmount(primary.standardPriceAtAcq) || 0,
   };
   // 주택·건물 × 토지·건물 취득일 다름 — 파트 값으로 덮는다(같은 날이면 파트 칸의 남은 값을 비운다 · `bgHouseSplitInfoPatch`). 소유자 분리(건물)는 본인 몫만(`bgOwnerSplitInfoPatch`).
-  return { ...single, ...bgHouseSplitInfoPatch(primary), ...bgOwnerSplitInfoPatch(primary) };
+  // 같은 날 취득 + 배율 초과 — 결합 공시가격을 토지분·건물분으로 나눠 싣는다(엔진이 파트를 만든다).
+  return { ...single, ...bgHouseSplitInfoPatch(primary), ...bgOwnerSplitInfoPatch(primary), ...bgExcessSameDayStdPatch(primary, transferDate) };
 }
 
 // ============================================================

@@ -11,6 +11,7 @@
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 import type { CarryoverTaxationForm } from "@/lib/stores/calc-wizard-asset-carryover";
 import { gbCarryoverEventSource } from "./transfer-tax-api-gb-carryover";
+import { parseAmount } from "./number-parse";
 
 type PartScope = Pick<AssetForm, "assetKind" | "acquisitionCause" | "hasSeperateLandAcquisitionDate" | "gbBuildingAcquisitionCause">;
 
@@ -21,6 +22,24 @@ const splitsParts = (asset: PartScope): boolean =>
 export function bgCarryoverParts(asset: PartScope): { land: boolean; building: boolean } {
   const land = asset.acquisitionCause === "carryover_gift";
   return { land, building: splitsParts(asset) ? asset.gbBuildingAcquisitionCause === "carryover_gift" : land };
+}
+
+/**
+ * 당초 증여자 취득 당시 **기준시가**를 받는 파트 — ⑤·⑧·④ 공용. 토지 자산에는 건물이 없어 건물 칸을 받지 않는다
+ * (남아 있는 값이 토지 취득가액에 더해졌다 · 계획서 `carryover-land-fields-g1-g2.plan.md` G-2). 「건물(토지 제외)」 자산은
+ * 부수토지를 함께 양도하는 경로가 있어(`building-std-two-parts.ts`) 두 칸 그대로다.
+ */
+export function bgCoDonorStdParts(asset: PartScope): { land: boolean; building: boolean } {
+  const p = bgCarryoverParts(asset);
+  return { land: p.land, building: p.building && asset.assetKind !== "land" };
+}
+
+/**
+ * 토지 자산의 당초 증여자 **건물** 기준시가 칸에 금액이 남았는가 — 종전 화면은 그 칸을 보였고 엔진은 두 칸을 합쳤다.
+ * 조용히 더하거나 버리지 않고 ⑤가 그 칸을 보이며 ⑧이 「토지 칸으로 옮기라」고 막는다(Q-4 a).
+ */
+export function bgStrayLandBuildingStd(asset: PartScope & Pick<AssetForm, "bgCoDonorBuildingStdPriceAtAcq">): boolean {
+  return asset.assetKind === "land" && bgCarryoverParts(asset).land && parseAmount(asset.bgCoDonorBuildingStdPriceAtAcq ?? "") > 0;
 }
 
 /** 한 파트라도 이월과세인가 — 「당초 증여자」 입력을 여는 조건이다. */

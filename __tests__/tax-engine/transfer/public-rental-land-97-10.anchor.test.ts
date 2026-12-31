@@ -130,7 +130,7 @@ describe("다건 합산 — 같은 해 두 토지에 다른 규정", () => {
   });
 });
 
-describe("취득일이 다른 필지가 세율의 두 호에 걸친 토지를 다른 자산과 함께 양도 — 합산 산출세액으로 계산하고 이유를 유형에 맞게 적는다", () => {
+describe("취득일이 다른 필지(또는 한 필지의 부분)가 세율의 두 호에 걸친 토지를 다른 자산과 함께 양도 — 호별 산정과 합산 사유", () => {
   const SPAN = "서로 다른 세율의 호에 걸쳐";
   const parcel = (id: string, acquisitionDate: string, acquisitionPrice: number) =>
     ({ id, acquisitionDate: D(acquisitionDate), acquisitionMethod: "actual" as const, acquisitionPrice, acquisitionArea: 150, transferArea: 150, expenses: 0 });
@@ -145,12 +145,11 @@ describe("취득일이 다른 필지가 세율의 두 호에 걸친 토지를 �
     );
   const spanOf = (r: ReturnType<typeof filed>) => r.warnings.filter((w) => w.includes(SPAN));
 
-  it("§97의10 — 현금·채권 보상이나 일부 감면이 이유가 아니다", () => {
-    const [w, ...rest] = spanOf(filed(parcels([{ type: "public_rental_land", buyerQualified: "yes" }])));
-    expect(rest).toEqual([]);
-    expect(w).toContain("공공매입임대 건설용 토지 (§97의10 · 15%) 감면을 부분마다 호별로 나누지 않아");
-    expect(w).toContain("재산세과-3820");
-    expect(w).not.toContain("현금·채권");
+  // 1호 172,260,000 × 52,500,000 ÷ 495,500,000 = 18,251,564 · 3호 150,000,000 × 45,000,000 ÷ 300,000,000 = 22,500,000 (T27-35)
+  it("§97의10 — 필지마다 호별로 산정해 합산 안내가 없다", () => {
+    const r = filed(parcels([{ type: "public_rental_land", buyerQualified: "yes" }]));
+    expect(spanOf(r)).toEqual([]);
+    expect([r.reductionBreakdown![0].clauseBasis, r.reductionAmount]).toEqual(["per_clause", 40_751_564]);
   });
   it("대조 — 현금과 채권이 섞인 §77은 종전 이유를 적는다", () => {
     // 한 필지의 절반이 비사업용 토지 — 요건은 모두 채웠고 보상 구성만 부분마다 알 수 없다

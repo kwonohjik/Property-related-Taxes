@@ -70,6 +70,7 @@ export interface ChecklistFormSlice {
   ancillaryLandStdPrice: string;
   ancillaryBuildingStdPrice: string;
   cohabitSecuredDebt: string;
+  cohabitLeaseDeposit: string;
   farmingAssetValue: string;
   farming?: unknown; // FarmingInheritanceInput | undefined
   // 수동 항목 종속 필드
@@ -84,6 +85,7 @@ export interface ChecklistFormSlice {
   casualtyLossEnabled: boolean;
   appraisalRealEstateFee: string;
   appraisalUnlistedFee: string;
+  appraisalUnlistedMoreFees?: string[];
   appraisalTangibleFee: string;
   foreignTaxPaid: string;
   foreignInheritanceTaxBase: string;
@@ -93,6 +95,8 @@ export interface ChecklistFormSlice {
   shortTermReinheritAssetValue: string;
   shortTermReinheritPriorEstateValue: string;
   shortTermReinheritPriorTaxEquivalent: string;
+  shortTermReinheritPriorTaxableValue?: string;
+  shortTermReinheritExtraPriors?: readonly unknown[];
   shortTermReinheritYears: string;
   // 체크리스트 override
   deductionChecklistOverrides: Partial<Record<DeductionChecklistKey, boolean>>;
@@ -125,7 +129,8 @@ export function autoItemHasValue(form: ChecklistFormSlice, key: AutoChecklistKey
         hasStr(form.ancillaryLandRegion) ||
         hasStr(form.ancillaryLandStdPrice) ||
         hasStr(form.ancillaryBuildingStdPrice) ||
-        hasStr(form.cohabitSecuredDebt)
+        hasStr(form.cohabitSecuredDebt) ||
+        hasStr(form.cohabitLeaseDeposit)
       );
     case "farming":
       return hasStr(form.farmingAssetValue) || form.farming != null;
@@ -160,6 +165,7 @@ export function manualItemHasValue(form: ChecklistFormSlice, key: ManualChecklis
       return (
         hasStr(form.appraisalRealEstateFee) ||
         hasStr(form.appraisalUnlistedFee) ||
+        (form.appraisalUnlistedMoreFees ?? []).some(hasStr) ||
         hasStr(form.appraisalTangibleFee)
       );
     case "foreignTax":
@@ -167,11 +173,13 @@ export function manualItemHasValue(form: ChecklistFormSlice, key: ManualChecklis
     case "shortTermReinherit":
       return (
         (form.shortTermReinheritAssets?.length ?? 0) > 0 ||
+        (form.shortTermReinheritExtraPriors?.length ?? 0) > 0 ||
         hasStr(form.shortTermReinheritPriorDeathDate) ||
         hasStr(form.shortTermReinheritTaxPaid) ||
         hasStr(form.shortTermReinheritAssetValue) ||
         hasStr(form.shortTermReinheritPriorEstateValue) ||
         hasStr(form.shortTermReinheritPriorTaxEquivalent) ||
+        hasStr(form.shortTermReinheritPriorTaxableValue ?? "") ||
         hasStr(form.shortTermReinheritYears)
       );
   }

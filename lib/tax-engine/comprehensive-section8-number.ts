@@ -29,6 +29,16 @@ export function section8Ref(assessmentYear: number, oldPara: OldSection8Para): s
   return renumberSection8(`§8${oldPara}`, assessmentYear);
 }
 
+/**
+ * 조문 배지의 label — 팝업은 «조회하는 날»의 시행본을 열고 label의 항 마커를 강조한다.
+ * 귀속연도의 번호 체계와 그날 시행본의 번호 체계가 다르면 그 항은 다른 규정이므로 항을 떼고 «§8»만 낸다.
+ */
+export function section8BadgeLabel(ref: string, assessmentYear: number, today: Date): string {
+  const sameNumbering =
+    assessmentYear >= RENUMBERED_FROM_YEAR === today.getUTCFullYear() >= RENUMBERED_FROM_YEAR;
+  return sameNumbering ? ref : "§8";
+}
+
 /** 합산배제 판정의 사유·경고 문장 — 판정 함수는 연도와 무관한 상수를 쓰므로 결과에 실을 때 바꾼다 */
 export function renumberExclusionTexts(
   result: AggregationExclusionResult,

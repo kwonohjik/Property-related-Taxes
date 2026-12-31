@@ -4,6 +4,8 @@
  * `transfer-tax-aggregate-reduction-step.ts` 800줄 정책 분리(2026-11-01). 감면 3단계가 이 값을 읽는다.
  */
 
+import { reducedPartKindsOf } from "./reduction-part-wise";
+import { PUBLIC_RENTAL_LAND, PUBLIC_RENTAL_LAND_PRIOR } from "./public-rental-land-reduction";
 import { applyRate, safeMultiplyThenDivide } from "./tax-utils";
 import type { TransferTaxResult } from "./transfer-tax";
 import type { SplitPartKey } from "./transfer-tax-split-part-key";
@@ -160,12 +162,16 @@ function reductionAttributionOf(
   return { keys: own, basic: basicOnReducibleParts(record, kinds, ctx.assetPartBasic?.[i] ?? {}) };
 }
 
-/** 파트별 귀속을 실측으로 확인한 감면 유형(계획서 Q-2) — 다른 유형은 재기 전까지 합산 + 안내로 둔다. */
-const WHOLE_ASSET_PART_TYPES: ReadonlySet<string> = new Set(["public_expropriation", "self_farming"]);
+/** 현금·채권 보상이 섞이거나 일부만 감면될 수 있는 유형 — 나뉘지 않았을 때의 안내 사유가 다르다(`PART_DIVIDED_TYPES`). */
+// `self_farming_inherited`는 경작기간만 피상속인 것을 더한(영 §66⑪) 같은 §69 감면이다 — 본인 경작과 똑같이 나눈다.
+const CASH_OR_PARTIAL_TYPES = ["public_expropriation", "self_farming", "self_farming_inherited"];
+/** 파트별 귀속을 실측으로 확인한 감면 유형(계획서 Q-2 · §97의10은 T27-35) — 다른 유형은 재기 전까지 합산 + 안내로 둔다. */
+const WHOLE_ASSET_PART_TYPES: ReadonlySet<string> = new Set([...CASH_OR_PARTIAL_TYPES, PUBLIC_RENTAL_LAND, PUBLIC_RENTAL_LAND_PRIOR]);
 /**
- * 파트 · 필지마다 호별로 나누는 감면 — 이 감면이 나뉘지 않았으면 현금·채권 보상이 섞였거나 일부만 감면돼서다. 그 밖의 감면은 처음부터 나누지 않는다.
+ * 파트 · 필지마다 호별로 나누는 감면 중, 나뉘지 않았으면 현금·채권 보상이 섞였거나 일부만 감면돼서인 것.
+ * §97의10은 보상 구성 · 부분 감면이 없어 넣지 않는다(T27-35).
  */
-export const PART_DIVIDED_TYPES: ReadonlySet<string> = new Set([...WHOLE_ASSET_PART_TYPES, "self_farming_incorp", "replacement_land_comp", "gb_designated_land"]);
+export const PART_DIVIDED_TYPES: ReadonlySet<string> = new Set([...CASH_OR_PARTIAL_TYPES, "self_farming_incorp", "replacement_land_comp", "gb_designated_land"]);
 
 /**
  * 자산의 양도소득금액 **전부**가 하나의 감면율로 감면되는 자산은 각 파트의 감면소득이 그 파트의 소득과 같다 —
@@ -214,11 +220,7 @@ export function reductionSpansClauses(i: number, record: AggregateAssetRecord, c
 
 /** 적용한 감면이 자산의 일부로 한정됐을 때의 근거 — §77(토지·건물 파트 · 필지) · §77의2·§77의3(필지). */
 export const appliedPartWiseOf = (result: TransferTaxResult): ReductionPartWise | undefined => reductionPartWiseOf(result.reductionTypeApplied, result);
-/** 감면소득이 생긴 파트 종류. */
-export const reducedPartKindsOf = (partWise: Pick<ReductionPartWise, "eligiblePart" | "parcels">): readonly PartKind[] =>
-  partWise.parcels
-    ? partWise.parcels.eligibleKeys
-    : partWise.eligiblePart === "land" ? ["land", "non_business_land"] : ["building"];
+export { reducedPartKindsOf };
 /**
  * 감면 파트가 받은 기본공제 중 감면소득 몫(C). §77의2는 감면 필지 안에도 감면이 없는 현금보상분이 있어 그쪽이 먼저 흡수한다(§103②).
  * 현금보상분은 단건 엔진의 비율(감면 필지 소득 : 그중 대토보상분)로 통산 뒤 소득에서 다시 구한다.
@@ -249,18 +251,30 @@ export function reducedPartBasicOf(
   return basicOnReducibleParts(record, reducedPartKindsOf(partWise), basicByKind);
 }
 
-/** `104-1-10|0.7` → 「§104①10호 (70%)」. 호 불명(`solo-*`)은 「호 미상」. */
-function clauseLabelOf(echo: ClauseTaxEcho): string {
+/**
+ * `104-1-10|0.7` → 「§104①10호 (70%)」. 호 불명(`solo-*`)은 「호 미상」.
+ * SR1225-83 — §104⑦ 호 표지(`104-7-1` · `104-7-3`)는 가산율만 보므로 권리를 센 세대(버킷 식별자의 `right:`)는 2호 · 4호로 적는다.
+ * 알 수 없는 코드는 내부 코드 대신 「호 미상」이다. 가산율로 갈린 버킷(`relief:` 완화 · `era:` 2021.5.31. 이전)은 같은 호의 다른 버킷과
+ * 라벨이 겹치지 않게 가산율 구분을 붙인다(화면이 라벨을 React key로도 쓴다).
+ * @param bucketId 버킷 식별자(`ctx.clauseTaxes`의 키) — 호 키(`echo.key`)에는 권리 · 가산율 구분자가 없다.
+ */
+export function clauseLabelOf(echo: ClauseTaxEcho, bucketId: string): string {
   const [candidates, rate] = echo.key.split("|");
   if (candidates.startsWith("solo-")) return "호 미상";
+  const prefixes = bucketId.split(":").slice(0, -1);
+  const withRight = prefixes.includes("right");
   const label = candidates
     .split("+")
     .map((c) => {
       const m = /^104-1-(\d+)$/.exec(c);
-      return m ? `§104①${m[1]}호` : c;
+      if (m) return `§104①${m[1]}호`;
+      if (c === "104-7-1") return withRight ? "§104⑦2호" : "§104⑦1호";
+      if (c === "104-7-3") return withRight ? "§104⑦4호" : "§104⑦3호";
+      return "호 미상";
     })
     .join("·");
-  return rate ? `${label} (${+(Number(rate) * 100).toFixed(2)}%)` : label;
+  const era = prefixes.includes("relief") ? " · 완화 가산율" : prefixes.includes("era") ? " · 2021.5.31. 이전 가산율" : "";
+  return `${rate ? `${label} (${+(Number(rate) * 100).toFixed(2)}%)` : label}${era}`;
 }
 
 /**
@@ -299,7 +313,7 @@ export function perClauseRowsOf(
     for (const i of new Set(members.map((m) => m.i))) basic += excessByClause.get(key)?.get(i) ?? 0;
     const numerator = absorbBasicDeduction(buckets, basic);
     rows.push({
-      clauseLabel: clauseLabelOf(echo),
+      clauseLabel: clauseLabelOf(echo, key),
       calculatedTax: echo.tax,
       taxBase: echo.taxBase,
       eligibleIncomeBeforeRate: gross,

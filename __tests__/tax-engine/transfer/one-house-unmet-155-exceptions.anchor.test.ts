@@ -94,7 +94,7 @@ const reasonsOf = (input: OneHouseJudgeInput) => unmetOf(input).flatMap((u) => u
 // ──────────────────────────────────────────────────────────────────────────
 describe("UMX §155⑧ — 수도권 밖 부득이한 사유 주택", () => {
   // #31 — 「양도일 현재 미해소」를 명시한다(빈 값은 「모름」이라 불성립: UMX-5).
-  const declared = { unavoidableOutsideCapitalHouse: { reason: "work" as const, unresolvedAtTransfer: true } };
+  const declared = { unavoidableOutsideCapitalHouse: { regionCode: "4311110100", reason: "work" as const, unresolvedAtTransfer: true } };
 
   it("UMX-1 🔴 드리프트 가드 — 정본이 성립시키면 사유 0건", () => {
     const r = judge(base(declared as Partial<OneHouseJudgeInput>));
@@ -134,11 +134,23 @@ describe("UMX §155⑧ — 수도권 밖 부득이한 사유 주택", () => {
     expect(rs[0]).toContain("보유 2년");
   });
 
+  it("UMX-3b 다른 사유(수도권·해소 여부 미선택)가 있으면 §154① 사유를 덧붙이지 않는다", () => {
+    const short = { acquisitionDate: new Date("2025-06-01"), houses: [house("selling", "2025-06-01"), house("h2", "2018-03-01")] };
+    for (const unavoidable of [
+      { regionCode: "1111010100", reason: "work" as const, unresolvedAtTransfer: true },
+      { regionCode: "4311110100", reason: "work" as const },
+    ]) {
+      const rs = reasonsOf(base({ ...short, unavoidableOutsideCapitalHouse: unavoidable } as Partial<OneHouseJudgeInput>));
+      expect(rs).toHaveLength(1);
+      expect(rs[0]).not.toContain("§154");
+    }
+  });
+
   it("UMX-4 3년 기한 초과는 pending이 담당 — unmet에 중복해 넣지 않는다", () => {
     // 해소 2020-01-01 → 기한 2023-01-01. 양도 2026-09-30은 초과. §154①·주택수는 충족.
     const input = base({
       ...declared,
-      unavoidableOutsideCapitalHouse: { reason: "work" as const, resolvedDate: new Date("2020-01-01") },
+      unavoidableOutsideCapitalHouse: { regionCode: "4311110100", reason: "work" as const, resolvedDate: new Date("2020-01-01") },
     } as unknown as Partial<OneHouseJudgeInput>);
     const r = judge(input);
     expect(r.isExempt).toBe(false); // 기한 초과로 정본 탈락
@@ -162,7 +174,7 @@ describe("UMX §155⑧ — 수도권 밖 부득이한 사유 주택", () => {
   });
 
   it("UMX-5b ★ 해소일도 「미해소」 선택도 없는 빈 값은 「모름」 — 혜택 불성립 + 확인 필요 사유 (엔진 직접 호출 방어)", () => {
-    const r = judge(base({ unavoidableOutsideCapitalHouse: { reason: "work" as const } } as Partial<OneHouseJudgeInput>));
+    const r = judge(base({ unavoidableOutsideCapitalHouse: { regionCode: "4311110100", reason: "work" as const } } as Partial<OneHouseJudgeInput>));
     expect(r.isExempt).toBe(false);
     const reasons = r.unmetExceptions.flatMap((u) => u.reasons);
     expect(reasons.some((x) => x.includes("확인 필요") && x.includes("해소"))).toBe(true);
@@ -506,7 +518,7 @@ describe("UMX §155②③ — 상속주택 주택 수 제외", () => {
 // ──────────────────────────────────────────────────────────────────────────
 describe("UMX 공통 — 자산·세대 게이트는 신규 축에도 걸린다", () => {
   const declaredAll = {
-    unavoidableOutsideCapitalHouse: { reason: "work" as const, unresolvedAtTransfer: true },
+    unavoidableOutsideCapitalHouse: { regionCode: "4311110100", reason: "work" as const, unresolvedAtTransfer: true },
     ruralHouse: { kind: "inherited" as const, isOutsideCapitalEupMyeon: false },
     culturalHeritageHouse: true,
     householdHousingCount: 3,

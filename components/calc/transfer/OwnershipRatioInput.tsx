@@ -168,7 +168,7 @@ export function OwnershipRatioBlock({
               </p>
               <ul className="text-xs text-amber-800 space-y-0.5 leading-relaxed list-disc list-inside dark:text-amber-200">
                 <li>
-                  <strong>양도가액·취득가액·필요경비</strong>는 물건 전체(100%) 기준으로
+                  <strong>양도가액·취득가액·필요경비·수용 보상액(현금·채권)</strong>은 물건 전체(100%) 기준으로
                   입력합니다. 시스템이 지분율({formatOwnershipPercent(numerator, denominator)})을
                   자동으로 적용합니다.
                 </li>

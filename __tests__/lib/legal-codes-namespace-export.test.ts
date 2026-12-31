@@ -69,6 +69,8 @@ const MODULES: ReadonlyArray<{
       "SURCHARGE_SUSPENSION_TRANSFER_DATE_WINDOW", "isWithinSurchargeSuspensionWindow",
       // MHS2612-MS-11 — §155④3호(요양급여 갈래) 2019.2.12. 이후 양도분 적용 시작일(transfer-one-house.ts)
       "PARENTAL_CARE_BENEFIT_155_4_3_TRANSFER_START",
+      // SR1225-140 — 시행규칙 §72② 본문 · 후단 기한 개정 부칙(transfer-one-house.ts)
+      "LAND_SPLIT_SALE_RULE",
       // P0(2026-09-20) — 라벨이 조문 번호를 리터럴로 다시 적지 않게 상수에서 파생시킨다.
       "shortArticle",
       // transfer-nbl.ts (재수출)
@@ -76,7 +78,7 @@ const MODULES: ReadonlyArray<{
       "ESTIMATED_DEDUCTION_RATE", "estimatedDeductionRate", "isSec163_6Clause4Asset",
       // transfer-house.ts (재수출)
       "MULTI_HOUSE", "INHERITED_HOUSE", "MIXED_USE", "TRANSFER_RENTAL_HOUSING", "UNSOLD_98_5_DECREE", "UNSOLD_98_DECREE", "UNSOLD_98_9_CPT_APPLICATION", "UNSOLD_99_2_DECREE",
-      "TRANSFER_REDUCTION_ARTICLE", "REDEVELOPMENT", "LTHD_EXCLUSION_LABEL", "lthdExclusionLabel", "isLthdExclusionClause4Era",
+      "TRANSFER_REDUCTION_ARTICLE", "REDEVELOPMENT", "LTHD_EXCLUSION_LABEL", "lthdExclusionLabel", "isLthdExclusionClause4Era", "lthdExclusionBasis",
       "NEW_99_3_ADDENDA_6762", "NEW_99_3_DECREE_ADDENDA_17458",
       "NEW_99_3_ORIGINAL_6501",
       "RENTAL_REGISTRATION_4HO",
@@ -123,7 +125,8 @@ const MODULES: ReadonlyArray<{
     // UNLISTED_STATUTORY_CAPITALIZATION_RATE — 상증칙 §17 환원율 수치 상수(간편평가 법정 10% 고정 · U-51)
     // GIFT_RULING — §45의3 일감몰아주기 해석례 근거 문구(재산세제과-4·-24·-228 등, 2026-12-11)
     // FILING_CREDIT_RULING — 과소신고 신고세액공제의 신고분 해석례·재결례(재산세제과-118 등, 2026-12-25)
-    symbols: ["INH", "GIFT", "VALUATION", "TAX_CREDIT", "EXEMPTION", "UNLISTED_STATUTORY_CAPITALIZATION_RATE", "GIFT_RULING", "FILING_CREDIT_RULING"],
+    // APPRAISAL_FEE_ERA_DATES · APPRAISAL_FEE_PRE_2006_COMBINED_LIMIT — 감정평가수수료 옛 한도의 신청일·감정일 경계와 금액(2026-12-26)
+    symbols: ["INH", "GIFT", "VALUATION", "TAX_CREDIT", "EXEMPTION", "UNLISTED_STATUTORY_CAPITALIZATION_RATE", "GIFT_RULING", "FILING_CREDIT_RULING", "APPRAISAL_FEE_ERA_DATES", "APPRAISAL_FEE_PRE_2006_COMBINED_LIMIT"],
   },
   {
     name: "acquisition",
@@ -191,6 +194,8 @@ const MODULES: ReadonlyArray<{
       // US-29 — 양도소득분 지방소득세 가산세(지방세기본법 §53~§55·§57②)
       "LOCAL_PENALTY",
       "PENALTY", "PENALTY_CONST", "AMENDMENT_45", "AMENDMENT_48_1_2", "AMENDMENT_48_2",
+      // 상속 수정신고 감면 — 「미리 알고」의 뜻(국기령 §29)
+      "AMENDMENT_NOTIFIED_DECREE_29",
       "AMENDMENT_REDUCTION_48_2", "CORRECTION_CLAIM_45_2", "REFUND_GAIN_52",
       // B-1·B-2 — §48② 감면표 연혁(신고일 시기별 종전 표)
       "AMENDMENT_REDUCTION_48_2_2009", "AMENDMENT_REDUCTION_48_2_2007",

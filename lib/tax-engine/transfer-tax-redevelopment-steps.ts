@@ -18,7 +18,7 @@ import {
 } from "./one-house/threshold";
 import { resolveSurchargeApplication, noRosterSurchargeFallbackNotice } from "./transfer-tax-surcharge-predicate";
 import { SURCHARGE_HOUSEHOLD_LABEL } from "./transfer-tax-surcharge-predicate";
-import { crisisOriginNotice } from "./multi-house-surcharge-crisis-origin";
+import { CRISIS_SUCCESSOR_RIGHT_ORIGIN_NOTICE, crisisOriginNotice } from "./multi-house-surcharge-crisis-origin";
 import { isMultiHouseLthdExclusionEra } from "./data/lthd-multi-house-exclusion-era";
 import {
   applyLthdExclusion,
@@ -50,6 +50,9 @@ import {
 import { oneRightRequirementEraNotices } from "./data/one-right-requirement-era";
 import type { MultiHouseSurchargeResult } from "./types/multi-house-surcharge.types";
 import { REDEVELOPMENT, TRANSFER } from "./legal-codes";
+import { isLthdExclusionClause4Era } from "./legal-codes/transfer-lthd-exclusion";
+import { lthdExclusionLabel } from "./legal-codes/transfer-lthd-exclusion";
+import { lthdExclusionBasis } from "./legal-codes/transfer-lthd-exclusion";
 import type {
   TransferTaxInput,
   RedevelopmentResult,
@@ -355,6 +358,7 @@ export function runRedevelopmentGainSteps(
     ? undefined
     : noRosterSurchargeFallbackNotice({
         houses: input.houses,
+        rosterOnPrimaryAsset: input.rosterOnPrimaryAsset, // SR1225-79
         householdHousingCount: input.householdHousingCount,
         presaleRights: input.presaleRights,
         multiHouseSurchargeResult,
@@ -364,7 +368,9 @@ export function runRedevelopmentGainSteps(
   const surchargeCrisisOriginNotice =
     !multiHouseSurchargeResult && !exemptionResult?.isExempt && surchargeApplication.crisisOriginBar && surchargeApplication.isRateSurchargeApplied
       ? crisisOriginNotice(surchargeApplication.crisisOriginBar)
-      : undefined;
+      : !multiHouseSurchargeResult && !exemptionResult?.isExempt && surchargeApplication.crisisSuccessorRightOrigin
+        ? CRISIS_SUCCESSOR_RIGHT_ORIGIN_NOTICE // SR1225-55 — 결정 Q-32
+        : undefined;
   const lthdExcludedByUnregistered = input.isUnregistered === true;
   // §95② 괄호가 다주택을 담던 시기에만 — 일반 경로 L-1과 같은 leaf(E-14n · 2018.4.1. 전 양도분은 배제 없음).
   const lthdExcludedBySurcharge =
@@ -498,24 +504,31 @@ export function runRedevelopmentGainSteps(
     }
   }
 
+  // SR1225-63 — 2028.1.1. 이후 양도의 배제 근거는 §95④ 각 호다(그 전은 §95② 괄호 원문).
+  const clause4 = isLthdExclusionClause4Era(input.transferDate);
+  const exclusionBasis = (lthdExclusionReason && lthdExclusionBasis(lthdExclusionReason, input.transferDate)) || TRANSFER.LONG_TERM_DEDUCTION;
   if (lthdExclusionReason === "unregistered") {
     steps.push({
       label: "장기보유특별공제 배제 (미등기양도자산)",
       formula:
-        `§95② 괄호 — 「제104조제3항에 따른 미등기양도자산 … 은 제외한다」. ` +
+        (clause4
+          ? `${lthdExclusionLabel("unregistered", input.transferDate)}. `
+          : `§95② 괄호 — 「제104조제3항에 따른 미등기양도자산 … 은 제외한다」. `) +
         `배제 전 공제액 ${redevAfterRightRaw.total.lthd.toLocaleString("ko-KR")}`,
       amount: 0,
-      legalBasis: TRANSFER.LONG_TERM_DEDUCTION,
+      legalBasis: exclusionBasis,
     });
   } else if (lthdExclusionReason === "multi_house_surcharge") {
     steps.push({
       label: "장기보유특별공제 배제 (다주택 중과)",
       formula:
         // SR1225-95 — 내부 값(`multi_house_3plus`)을 적지 않고, 괄호는 원문 그대로 적는다
-        `§95② 괄호 — 「(제104조제3항에 따른 미등기양도자산과 같은 조 제7항 각 호에 따른 자산은 제외한다)」. ` +
+        (clause4
+          ? `${lthdExclusionLabel("multi_house_surcharge", input.transferDate)}. `
+          : `§95② 괄호 — 「(제104조제3항에 따른 미등기양도자산과 같은 조 제7항 각 호에 따른 자산은 제외한다)」. `) +
         `중과 유형 ${SURCHARGE_HOUSEHOLD_LABEL[surchargeApplication.surchargeTypeKey]} · 배제 전 공제액 ${redevAfterRightRaw.total.lthd.toLocaleString("ko-KR")}`,
       amount: 0,
-      legalBasis: TRANSFER.LONG_TERM_DEDUCTION,
+      legalBasis: exclusionBasis,
     });
   }
 
@@ -581,7 +594,7 @@ export function runRedevelopmentGainSteps(
     resolveLthdTable2Era(input.transferDate) === "unsupported"
       ? LTHD_TABLE2_UNSUPPORTED_NOTICE
       : undefined;
-  return { allocated, isHighValue, lthdExclusionReason, redevAfterRight, rental97Special, settlementWarning, oneRightThresholdNotice, oneRightRequirementNotices, oneRightSharedNotice, surchargeFallbackNotice, surchargeCrisisOriginNotice, rateSurchargeStatutoryExcluded: surchargeApplication.rateSurchargeStatutoryExcluded, lthdTable2UnsupportedNotice };
+  return { allocated, isHighValue, lthdExclusionReason, redevAfterRight, rental97Special, settlementWarning, oneRightThresholdNotice, oneRightRequirementNotices, oneRightSharedNotice, surchargeFallbackNotice, surchargeCrisisOriginNotice, rateSurchargeStatutoryExcluded: surchargeApplication.rateSurchargeStatutoryExcluded, lthdTable2UnsupportedNotice, surchargeApplication };
 }
 
 /**

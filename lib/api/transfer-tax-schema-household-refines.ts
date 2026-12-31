@@ -8,11 +8,14 @@
  * `refinePropertyRequiredInputs`(단건·다건 자산 공용 진입점)에서 부른다.
  */
 import { z } from "zod";
+import { rentalTerminatedTypeInScope } from "@/lib/calc/rental-terminated-type-scope";
+import { TERMINATED_REGISTRATION_TYPE_REQUIRED_MESSAGE } from "@/lib/calc/rental-terminated-type-scope";
 import { directResidenceMonthsOverflowError } from "@/lib/calc/residence-interval-validate";
 import { primaryPriorResidenceForShare } from "@/lib/calc/axis-b-share-residence";
 import { residenceStartWithMerge } from "@/lib/calc/self-owns-scope";
 import { preDeemedResidenceCapStart, residenceIntervalMonths } from "@/lib/stores/calc-wizard-asset-residence";
 import { collectAppurtenantCardHoldingResidenceIssues } from "@/lib/tax-engine/transfer-land-holding-residence";
+import { LAND_SPLIT_SALE_RULE } from "@/lib/tax-engine/legal-codes/transfer-one-house";
 import { reverseAppurtenantWireHouse } from "./reverse-appurtenant-wire";
 import { refineBgOwnerSplit } from "./transfer-tax-schema-bg-owner-split";
 import { refineBgGiftBuildingStd } from "./transfer-tax-schema-bg-gift-std";
@@ -33,7 +36,17 @@ type RentalRow = {
   firstSaleContractDate?: string;
   rentalCancellationDate?: string;
   saMokBaseArticle?: string;
+  // SR1225-18 — 말소 전 등록 유형을 묻는 범위(`rentalTerminatedTypeInScope` — 본문 필드 이름이 같다)
+  isApartment?: boolean;
+  isUrbanLifeHousingApartment?: boolean;
+  rentalCancellationReason?: string;
+  rentalCancelledDate?: string;
+  rentalRegistrationDate?: string;
+  rentalRegisteredDate?: string;
+  terminatedRegistrationType?: string;
 };
+
+type CoInheritedRightRow = { isInherited?: boolean; nonHeirBequest?: boolean; isCoInherited?: boolean; isLargestCoInheritedShareholder?: boolean };
 
 export type HouseholdRefineInput = {
   propertyType?: string;
@@ -46,6 +59,7 @@ export type HouseholdRefineInput = {
   companionAssets?: ReadonlyArray<unknown>;
   selfOwns?: string;
   buildingOwnerSameHousehold?: boolean;
+  landOnlyBuildingSoldTogether?: boolean;
   buildingOwnerHouseholdMerged?: boolean;
   buildingOwnerHouseholdMergeDate?: string;
   transferDate?: string;
@@ -65,6 +79,7 @@ export type HouseholdRefineInput = {
   buildingCarryoverPart?: unknown;
   sellingHouseId?: string;
   houses?: ReadonlyArray<RentalRow>;
+  presaleRights?: ReadonlyArray<CoInheritedRightRow>;
   generalHouseGiftedFromDecedentWithin2yr?: boolean;
   generalHouseGiftDate?: string;
   oneHouseExemptionProviso?: { reason: string; preContractNoHouse?: boolean };
@@ -79,14 +94,18 @@ export type HouseholdRefineInput = {
  * MHS2612-MS-07 — 양도 행(`sellingHouseId`)도 같이 검사한다. 양도 주택 2호 선언은 그 주택 자신의 결론에 쓰이고, ⑧
  *    `collectSellingHouseSurchargeIssues`가 같은 칸을 막으므로(위젯 `SellingHouseLongTermRentalSection`에 칸이 있다) 막다른 길이 아니다.
  *    1주택 메뉴는 양도 행에 임대 선언을 싣지 않아(`isLongTermRental: false`) 영향이 없다.
- * 값의 존재만 본다(⑧은 칸이 비었는지만 본다 — 「0」 입력은 통과시키고 ④가 0으로 보낸다).
+ * 가격 칸은 0보다 큰지, 나머지 칸은 값의 존재를 본다(SR1225-66 — 「0」은 엔진이 한도 안으로 읽어 빈 값과 같다 · ⑧ `acquisitionOfficialPriceMissing`).
  */
 function refineRentalRows(data: HouseholdRefineInput, issue: Issue) {
   (data.houses ?? []).forEach((h, i) => {
     if (!h.isLongTermRental || !h.rentalType) return;
+    // SR1225-18 — ⑧ `houseRentalTypeIssue`와 같은 범위 · 같은 문구
+    if (rentalTerminatedTypeInScope(h) && !h.terminatedRegistrationType)
+      issue(["houses", i, "terminatedRegistrationType"], TERMINATED_REGISTRATION_TYPE_REQUIRED_MESSAGE);
     const need = (key: keyof RentalRow, label: string) => {
-      if (h[key] === undefined || h[key] === "")
-        issue(["houses", i, key], `장기임대 ${h.rentalType}유형: ${label}이(가) 필요합니다 (소득세법 시행령 §167의3①2호)`);
+      const v = h[key];
+      const missing = key === "rentalStartOfficialPrice" || key === "acquisitionOfficialPrice" ? !(typeof v === "number" && v > 0) : v === undefined || v === ""; // SR1225-66
+      if (missing) issue(["houses", i, key], `장기임대 ${h.rentalType}유형: ${label}이(가) 필요합니다 (소득세법 시행령 §167의3①2호)`);
     };
     const t = h.rentalType;
     if (["A", "C", "E", "F", "H", "I"].includes(t)) need("rentalStartOfficialPrice", "임대개시 당시 공시가격");
@@ -97,7 +116,7 @@ function refineRentalRows(data: HouseholdRefineInput, issue: Issue) {
     }
     if (t === "D") need("firstSaleContractDate", "최초 분양계약일");
     if (t === "G") {
-      need("rentalCancellationDate", "자진·자동 말소일");
+      need("rentalCancellationDate", "자진말소일"); // SR1225-19
       const base = h.saMokBaseArticle;
       if (!base) {
         need("saMokBaseArticle", "말소 전 base 목(가·다·라·마)");
@@ -151,6 +170,20 @@ export function refineHouseholdRequiredInputs(data: HouseholdRefineInput, ctx: z
   refineRentalRows(data, issue);
 
   /**
+   * SR1225-06 — 공동상속 권리의 상속지분 지위(⑧ `coInheritedRightShareErrors`). 엔진 `isCoInheritedMinorRight`와 같은 조건
+   * (상속 · 수유자 아님 · 공동상속)에서만 요구한다 — 상속이 아니거나 수유자인 행에 `isCoInherited`가 남아 있어도 막지 않는다.
+   * 비우면 엔진이 소수지분으로 읽어 주택 수에서 뺀다(영 §167의4④ · §167의3②2호).
+   */
+  (data.presaleRights ?? []).forEach((r, i) => {
+    if (r.isInherited === true && r.nonHeirBequest !== true && r.isCoInherited === true && r.isLargestCoInheritedShareholder === undefined) {
+      issue(
+        ["presaleRights", i, "isLargestCoInheritedShareholder"],
+        "공동상속 조합원입주권·분양권은 상속지분이 가장 큰 상속인(소유자로 봄)인지 여부가 필요합니다 (소득세법 시행령 §167의4④ · §167의3②2호)",
+      );
+    }
+  });
+
+  /**
    * 한시 유예 나목(§167의3①12의2 나목) — 토지거래허가 대상이면 허가신청일 (⑧ `transfer-tax-validate-step1.ts`).
    * 비우면 엔진이 나목 불성립으로 본다(`checkGracePeriodExemption`) — 실측 290,610,000 ↔ 582,510,000.
    * ④는 ⑧과 같은 범위 술어(`gracePeriodInScope`)일 때만 `gracePeriod`를 보내므로 존재 자체가 게이트다.
@@ -186,6 +219,8 @@ export function refineHouseholdRequiredInputs(data: HouseholdRefineInput, ctx: z
 
   const lohMsg = landOnlyHouseholdIssue(data);
   if (lohMsg) issue(["buildingOwnerSameHousehold"], lohMsg);
+  const soldMsg = landOnlyBuildingSoldIssue(data); // SR1225-140
+  if (soldMsg) issue(["landOnlyBuildingSoldTogether"], soldMsg);
   const mergeIssue = landOnlyHouseholdMergeIssue(data);
   if (mergeIssue) issue([mergeIssue.field], mergeIssue.message);
   const residenceMsg = residenceMonthsOverflowIssue(data);
@@ -204,6 +239,16 @@ export function landOnlyHouseholdIssue(d: {
 }): string | null {
   return d.propertyType === "housing" && d.selfOwns === "land_only" && d.buildingOwnerSameHousehold === undefined
     ? "토지만 본인 소유인 주택은 건물(주택) 소유자가 양도일 현재 본인과 같은 세대인지 선택해야 합니다 (소득세법 시행령 §154①)"
+    : null;
+}
+
+/**
+ * SR1225-140(Q-15) — 토지만 양도 주택은 건물도 이번 계약으로 함께 양도되는지(예·아니오)가 필수다. 「아니오」면 그 토지는 1세대1주택에 부수되는 토지로 보지 않는다
+ * (시행규칙 §72② — 엔진 `land-only-building-not-sold.ts`). 주 자산 · 함께 양도 자산이 같은 규칙을 쓴다 — ⑧ `buildingSoldTogetherError`와 같은 술어.
+ */
+export function landOnlyBuildingSoldIssue(d: { propertyType?: string; selfOwns?: string; landOnlyBuildingSoldTogether?: boolean }): string | null {
+  return d.propertyType === "housing" && d.selfOwns === "land_only" && d.landOnlyBuildingSoldTogether === undefined
+    ? `토지만 양도하는 주택은 건물도 이번 계약으로 함께 양도되는지 선택해야 합니다 (${LAND_SPLIT_SALE_RULE.MAIN})`
     : null;
 }
 
@@ -242,6 +287,8 @@ export function newConstructionLandOnlyIssue(d: { acquisitionCause?: string; sel
 
 /** 거주 상한의 기산일을 정하는 사실 — ⑫ 상한(`residenceMonthsOverflowIssue`)과 축 B 거주 승계의 기산일(`shareResidenceStart`)이 함께 읽는다. */
 interface ResidenceCapFacts {
+  /** 헐고 다시 지은 주택(§154⑧1호) — ④는 헐기 전 취득일이 있는 답만 싣는다(원조합원은 「취득일」보다 앞설 때). */
+  selfRebuiltHouse?: unknown;
   acquisitionDate?: string;
   /** 의제취득일 전 매수 — 있으면 기준일 1985-01-01의 상한 초과 문구를 의제취득일 문구로 바꾼다(⑧ `transfer-tax-validate-step1.ts`와 같은 leaf). */
   preDeemedPurchase?: unknown;
@@ -412,6 +459,7 @@ export function residenceMonthsOverflowIssue(d: ResidenceCapFacts & {
     transferDate: d.transferDate,
     field: "residencePeriodMonthsAsset",
     giftPriorHint: gift ? gift.donorSameHouseholdContinuous === true : d.acquisitionCause === "gift",
+    rebuildPriorHint: !!d.selfRebuiltHouse,
     carryoverDonor: gift ? { donorRelation: gift.donorRelation, sameHousehold: gift.donorSameHouseholdContinuous === true, usageConverted: !!d.nonHousingToHousingConversion } : undefined,
     preDeemed: cap.deemed || (start.kind === "acquisition" && start.start === "1985-01-01" && !!(d.preDeemedPurchase as { originalAcquisitionDate?: string } | undefined)?.originalAcquisitionDate),
   });

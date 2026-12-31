@@ -11,12 +11,17 @@
  */
 
 import type { DonorRelation, PriorGift } from "../types/inheritance-gift.types";
-import type { DeductionLimitCeilingDetail } from "../types/inheritance-deduction-detail.types";
+import type {
+  DeductionLimitCeilingDetail,
+  OriginalReturnForRecapture,
+  RecaptureRecalculation,
+} from "../types/inheritance-deduction-detail.types";
 import { sequentialRelationDeductions } from "./gift-deductions";
 import { isWithin13Cutoff } from "../inheritance-gift-common";
 import { marriageBirthDeductionsByDate } from "@/lib/calc/prior-gift-marriage-birth-cap";
 import { isDoneeMinorAtGift } from "@/lib/calc/prior-gift-deduction-perspective";
 import { toGiftDeductionDonorRelation } from "@/lib/calc/prior-gift-deduction-perspective";
+import { recordedGiftDeduction } from "@/lib/calc/prior-gift-tax-base-rule";
 
 /**
  * §24 종합한도 계산 (Phase D — PDF 책 1864 표 산식)
@@ -108,6 +113,35 @@ export function applyDeductionLimit(
   return { limitedDeduction, ceiling, wasCapped, ceilingDetail };
 }
 
+/**
+ * 가업·영농 사후관리 추징 — 산입액을 과세가액에 더한 뒤 §24 한도를 다시 계산한 과세표준.
+ *
+ * 한도에서 빼는 금액(§24 각 호 합계)은 **당초 판정을 유지**하므로
+ * 산입 후 한도 = 당초 한도 + 산입액 (= max(0, 과세가액 + 산입액 − 차감액)).
+ * 당초 한도가 0이면 이 식이 성립하지 않는다 — 호출부가 산입액 0으로만 부른다(「공제받은 금액 없음」).
+ * 3호의 5억원 단서를 다시 판정하지 않는다 — §28① 단서(증여세액공제)가 같은 금액의 짝이라 한쪽만 바꾸면 세액이 과대해진다.
+ */
+export function recalcAfterAddback(
+  original: OriginalReturnForRecapture,
+  addback: number,
+): RecaptureRecalculation {
+  const { taxableEstateValue, rawTotalDeduction, deductionLimit, appraisalFee } = original;
+  const estateValueAfter = taxableEstateValue + addback;
+  const deductionLimitAfter = deductionLimit + addback;
+  const deductionAfter = Math.min(rawTotalDeduction, deductionLimitAfter);
+  const crossed =
+    taxableEstateValue <= SECTION24_GIFT_DEDUCTION_THRESHOLD &&
+    estateValueAfter > SECTION24_GIFT_DEDUCTION_THRESHOLD;
+  return {
+    originalTaxBase: Math.max(0, taxableEstateValue - Math.min(rawTotalDeduction, deductionLimit) - appraisalFee),
+    estateValueAfter,
+    deductionLimitAfter,
+    deductionAfter,
+    taxBaseAfter: Math.max(0, estateValueAfter - deductionAfter - appraisalFee),
+    ...(crossed ? { section24ThresholdCrossed: true as const } : {}),
+  };
+}
+
 // ============================================================
 // §24 사전증여 증여재산공제 자동 도출 (§24 3호 — §53·§53의2·§54 공제 차감)
 // ============================================================
@@ -159,7 +193,7 @@ export function priorGiftRelationDeductions(
             ),
             giftAmount: g.giftAmount,
             // 소비만 하는 건 = Min(규칙값, 실제 공제 합계 가액 − 과세표준) — §53 후단 「공제받은 금액」(§53의2 공제분 제외)
-            ...(!counted && g.giftTaxBase !== undefined ? { deductionCap: Math.max(0, g.giftAmount - g.giftTaxBase) } : {}),
+            ...(!counted && g.giftTaxBase !== undefined ? { deductionCap: recordedGiftDeduction({ ...g, giftTaxBase: g.giftTaxBase }) } : {}),
           })),
         );
         return [
@@ -178,7 +212,7 @@ export function priorGiftRelationDeductions(
  * **증여재산공제 합계**를 사전증여 내역에서 자동 도출한다.
  *
  * 배우자 법정상속분 분자(inheritance-tax.ts:263~)와 동일한 건별 우선순위:
- *   1. giftTaxBase 명시 → max(0, giftAmount − giftTaxBase)  (그 증여의 실제 공제 실액)
+ *   1. giftTaxBase 명시 → giftAmount − giftTaxBase − 감정평가수수료(`recordedGiftDeduction`)  (그 증여의 실제 공제 실액)
  *   2. giftTaxBase 없고 doneeRelation 있음 → 관계별 묶음에 각 사전증여일 한도로 순차 공제
  *      (`priorGiftRelationDeductions` — 화면 제안과 공용)
  *   3. 둘 다 없음 → 0 (보수적 — 화면에 안 보이는 미입력 건의 과대공제 차단)
@@ -210,7 +244,7 @@ export function computePriorGiftDeductionForLimit(
 
   counted.forEach((g, i) => {
     if (g.giftTaxBase !== undefined) {
-      explicitTotal += Math.max(0, g.giftAmount - g.giftTaxBase);
+      explicitTotal += recordedGiftDeduction({ ...g, giftTaxBase: g.giftTaxBase });
       explicitRows.push(g);
     } else if (g.doneeRelation) {
       derivable.push(g);

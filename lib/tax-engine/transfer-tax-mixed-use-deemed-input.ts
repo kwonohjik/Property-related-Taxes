@@ -9,13 +9,17 @@ import type { MixedUseAssetInput } from "./types/transfer-mixed-use.types";
  * (`rightThreeYearException`이 조용히 빠져 단건만 비과세였다). 겸용에 연결하면 이 목록에서 지운다.
  */
 export type MixedDeemedOmittedKey =
+  // §155⑥1호 선언은 싣지 않는다 — D3(⑥+①)는 호출부가 선언을 실어 다시 판정한다(D2-U1 · ⑦의 `ruralHouse: undefined`와 같은 자리)
+  | "culturalHeritageHouse"
+  | "culturalHeritageHouseId"
   // 거주 개월은 호출부가 이미 통산한 값이다 — 넘기면 두 번 더한다(호출부 `exemptionReqInput` 주석)
   | "decedentCohabitationResidenceMonths"
+  // §154⑧1호 자가 재건축 통산 — 겸용 입력에 대응 필드가 없다(④·⑤가 겸용이면 싣지도 묻지도 않는다)
+  | "selfRebuiltHouse"
   // 겸용 입력(`MixedUseAssetInput`)에 대응 필드가 없어 그 갈래를 판정하지 않는다
   | "residenceIntervals"
   | "residenceTransitionAcquisitionDate"
   | "residenceRightConversionDate"
-  | "nonHousingToHousingConversion"
   | "finalOneHouseRestart"
   | "nonResidentHoldingPeriod"
   | "nonHousingUsePeriod"
@@ -52,7 +56,9 @@ export function buildMixedDeemedInput<R extends object>(
     rightThreeYearException: asset.rightThreeYearException,
     // 이 호출은 중과 15호 ① 요소와 §155①④⑤ 비과세 축을 겸한다 — §155⑦ 농어촌주택은 여기 넘기지 않는다
     //   (`ruralHouse` 미전달 → §155⑦ 불성립). ⑥·⑦·⑧의 **비과세** 판정은 아래 `special155Basis`(`article155SpecialHouses`)가 맡는다(S08-3 — `transfer-tax-mixed-use-exemption.ts`).
-    //   중과 쪽으로의 전달은 아래 `culturalOrUnavoidableDeemingBasis`(#16 — 상속·조특법 제외로 2주택이 된 세대의 ⑥·⑧)가 맡는다.
+    //   중과 쪽으로의 전달은 ⑥·⑧은 `culturalOrUnavoidableDeemingBasis`(#16 — 상속·조특법 제외로 2주택이 된 세대),
+    //   ⑦은 같은 선언을 실어 의제를 다시 판정하는 `resolveMixedUseSurchargeDeemed`(D2-S1)가 맡는다.
+    //   ⑥·⑦이 §155①과 겹친 3주택(D3)은 두 축 모두 선언을 실어 다시 판정한다(D2-T1 · D2-U1).
     // `householdHousingCount`는 §155①(일시적 2주택)·④⑤ 합가 의제의 「2주택」 판정에 쓴다 —
     //   단건 E-3·E-3.5와 같은 비과세 축(폼 세대 주택 수, 겸용주택 자신 포함 · 조특법 제외 후)이다.
     //   E-14 — 단건 15호 ① 요소와 같은 규칙(`surcharge15HouseCount`) · E-14d §155②③ 제외 포함.
@@ -61,6 +67,7 @@ export function buildMixedDeemedInput<R extends object>(
     marriageMerge: asset.multiHouse?.marriageMerge,
     parentalCareMerge: asset.multiHouse?.parentalCareMerge,
     isFirstTransferredInMerge: asset.isFirstTransferredInMerge,
+    doneeHousehold: asset.doneeHousehold,
     /**
      * §155④⑤ 합가 전 구성(`resolveMergeComposition`) — 겸용은 명부를 **원시 롤스터**
      * (`asset.multiHouse.houses`)로 갖고 있다. `householdHousingCount`를 위에서 제외 후
@@ -80,7 +87,8 @@ export function buildMixedDeemedInput<R extends object>(
 /**
  * 재고주택을 뺀 **비과세 축 전용** 의제 입력 — 단건(`exemptionJudgeInput`)과 같은 값(주택 수·알려진 제외 건수·행 id에 재고를 더한다). `buildMixedDeemedInput` 값은
  * 중과 15호 ① 요소와 공유하므로 재고를 반영하지 않는다(중과 주택 수 불변 · R1). 재고가 없으면 같은 참조라 종전 동작이다.
- * §155①④⑤ 비과세·notice 문구만 이 입력을 쓴다 — `surchargeDeemedOneHouseBy155` 등 중과 쪽은 `deemedOneHouseBy155`를 그대로 쓴다.
+ * §155①④⑤ 비과세·notice 문구가 이 입력을 쓴다 — `surchargeDeemedOneHouseBy155` 등 중과 쪽은 `deemedOneHouseBy155`를 쓰고, 그것으로 서지 않을 때만
+ * 이 입력의 의제를 잇는다(SR1225-45 — `transfer-tax-mixed-use-surcharge-deemed.ts`).
  */
 export function withInventoryExcluded<D extends MixedDeemedHouseCounts>(deemedInput: D, inventoryIds: string[]): D {
   if (inventoryIds.length === 0) return deemedInput;

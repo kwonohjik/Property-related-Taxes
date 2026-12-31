@@ -74,7 +74,7 @@ export function formFamilySale(form: FormState): FamilySaleResolution | undefine
     balancePaymentDate: form.balancePaymentDate || undefined,
     registrationDate: form.registrationDate || undefined,
     wholeHouseStandardValue: parseAmount(form.wholeHouseStandardValue) || undefined,
-    ...(taxBaseBody(form) as Pick<AcquisitionTaxInput, "vehiclePriceException" | "isHouseLandOnly">),
+    ...(taxBaseBody(form) as Pick<AcquisitionTaxInput, "vehiclePriceException" | "isHouseLandOnly" | "isHouseLandBuildingOwner">),
   });
 }
 

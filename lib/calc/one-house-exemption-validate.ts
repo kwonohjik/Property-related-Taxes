@@ -17,6 +17,7 @@
  * 「요건 미달이라 계산조차 못 하는」 화면이 되어, 사용자가 왜 비과세가 아닌지 알 수 없다.
  * 여기서 막는 것은 **판정이 불가능한 입력**(필수값 부재·모순)뿐이다.
  */
+import { selfRebuildIssue } from "./selling-house-origin-scope";
 import { mergeRentalState } from "@/lib/calc/merge-rental-carveout-form";
 import { newHouseOriginIssue } from "./new-house-origin-scope";
 import type { JudgmentMenu } from "./judgment-menu-flags";
@@ -32,7 +33,9 @@ import { rightThreeYearExceptionCiteText, rightThreeYearExceptionRightKinds } fr
 import { rightDisposalYearsLabel } from "./one-house-era-labels";
 import { memberOriginErrors } from "./right-member-origin-scope";
 import { originalMemberFactErrors } from "./right-member-origin-scope";
+import { rightApprovalOrderWarnings } from "./right-member-origin-scope";
 import { inheritedPresaleRightFactErrors } from "./inherited-presale-right-facts";
+import { coInheritedRightShareErrors } from "./inherited-presale-right-facts";
 import {
   judgmentHouseCountExclusionReductions,
   judgmentLegacyCountExclusionCount,
@@ -47,7 +50,10 @@ import { judgmentDerivedNewHouse, judgmentTempTwoHouseVerdict } from "./one-hous
 import { judgmentContestedNewHouseRowIds } from "./one-house-judgment-new-house";
 import { judgmentEraFactsNewHouse } from "./one-house-judgment-new-house";
 import { sellingHouseOriginIssue } from "./selling-house-origin-scope";
+import { legacyOutsideCapitalUndated } from "./legacy-outside-capital";
+import { LEGACY_OUTSIDE_CAPITAL_MESSAGE } from "./legacy-outside-capital";
 import { sellingOriginHouseRows } from "./card-rental-house-count";
+import { rentalRosterCountIssue } from "./rental-roster-count-issue";
 import { effectiveProvisoReason } from "./transfer-tax-api-helpers";
 import { collectExemptionProvisoErrors } from "./exemption-proviso-validate";
 import { collectFinalHouseRestartErrors, judgmentFinalHouseRestartInScope } from "./final-house-restart";
@@ -80,7 +86,7 @@ import { validateStep3 } from "./one-house-exemption-validate-step3";
 
 /** MHS2612-MS-45 — 중과 메뉴 ② 이중 계상 경고에 덧붙이는 문장(시나리오 A, 또는 1세대 OFF의 시나리오 B). 문구 anchor: `surcharge-validate-card-duplicate.anchor.test.ts` */
 const SURCHARGE_CARD_RENTAL_COUNT_NOTE =
-  " 다주택 중과 판정은 카드의 임대주택도 판정 대상 주택에 넣습니다(수도권 밖 저가 주택처럼 주택 수에서 빠지는 호는 제외) — 명부에 「장기임대 등록주택」으로 표시한 행이 하나라도 있으면 " +
+  " 다주택 중과 판정은 카드의 임대주택도 판정 대상 주택에 넣습니다(가액기준 지역 · 양도 당시 기준시가 3억원 이하 주택처럼 주택 수에서 빠지는 호는 제외) — 명부에 「장기임대 등록주택」으로 표시한 행이 하나라도 있으면 " +
   "카드 대신 표시한 행만 셉니다(카드의 나머지 임대주택은 더하지 않습니다).";
 
 export type { OneHouseJudgmentValidationError } from "./one-house-exemption-validate-shared";
@@ -147,6 +153,8 @@ export function validateStep2(form: OneHouseJudgmentFormData, menu: JudgmentMenu
     judgmentMergeInputVisible(form) &&
     form.marriageDate &&
     form.parentalCareMergeDate &&
+    // N-12 — 주택 1채 + 권리 세대의 합가는 §156의2⑧⑨(§156의3⑥⑦) 축이라 §155④·⑤ 안내를 내지 않는다
+    deriveJudgmentHouseCount(form) > 1 &&
     deriveJudgmentHouseCount(form) !== 3
   ) {
     errors.push(
@@ -245,11 +253,17 @@ export function validateStep2(form: OneHouseJudgmentFormData, menu: JudgmentMenu
     if (declaredIssue) errors.push(err(declaredIssue.field, declaredIssue.message));
   }
   // 양도 주택이 기존주택의 연장이면 헐기 전 주택 취득일 필수 — ⑤ `HousesListSection`·④와 같은 leaf(결정 #43 하위 2).
-  //   다주택 중과 판정 메뉴는 §155⑳ 카드의 임대 호도 센다(SR1225-10) — 1주택 메뉴는 명부 행이 있을 때만 묻는다.
-  const originRows = menu === "surcharge" ? sellingOriginHouseRows(withDerivedHouseCount(form)) : form.houses?.length;
-  const sellingOrigin = sellingHouseOriginIssue(form.assets?.[0], originRows);
+  //   다주택 중과 판정 메뉴는 §155⑳ 카드의 임대 호도 센다(SR1225-10) — 1주택 메뉴는 명부 행과 분양권·입주권 행을 센다.
+  const originRows = menu === "surcharge" ? sellingOriginHouseRows(withDerivedHouseCount(form)) : (form.houses?.length ?? 0) + (form.presaleRights?.length ?? 0);
+  const sellingOrigin = sellingHouseOriginIssue(form.assets?.[0], originRows, menu !== "surcharge"); // 중과 메뉴는 행이 없으면 토글이 없다
   if (sellingOrigin) errors.push(err(sellingOrigin.field, sellingOrigin.message));
+  const rebuild = selfRebuildIssue(form.assets?.[0]); // §154⑧1호
+  if (rebuild) errors.push(err(rebuild.field, rebuild.message));
   const saleIsHousing = judgmentSaleIsHousing(form);
+  // 옛 세대 단위 §155⑧ 값에 해소일이 없으면 ⑫가 400(계산기 ⑧과 같은 leaf) — 입주권 양도 본문은 이 값을 싣지 않는다(D-66).
+  if (saleIsHousing && legacyOutsideCapitalUndated(form, form.assets?.[0]?.assetKind)) {
+    errors.push(err("unavoidableOutsideCapitalSpecial", LEGACY_OUTSIDE_CAPITAL_MESSAGE));
+  }
   form.houses?.forEach((h, i) => {
     if (!h.acquisitionDate) {
       errors.push(err(`houses.${i}.acquisitionDate`, `보유 주택 ${i + 1}: 취득일을 입력하세요.`));
@@ -278,7 +292,7 @@ export function validateStep2(form: OneHouseJudgmentFormData, menu: JudgmentMenu
     }
     // S09-1 — 장기임대 9유형 유형별 칸·부득이 사유 칸. 명부 편집기가 조건 없이 렌더하는데(`HouseEntryEditor`) ⑫ refine이 비면 400을
     //   낸다(`refineRentalRows`·`refineHouseExclusionInputs`). 계산기 ⑧과 **같은 leaf**로 ⑧이 먼저 잡는다(VD-1 규약).
-    const rentalTypeIssue = houseRentalTypeIssue(h);
+    const rentalTypeIssue = houseRentalTypeIssue(h, { taxIncentiveSent: false }); // 1주택 본문은 3호 칸을 싣지 않는다(`omitSurchargeOnlyRowFacts`)
     if (rentalTypeIssue) {
       errors.push(err(`houses.${i}.${rentalTypeIssue.field}`, `보유 주택 ${i + 1}: ${rentalTypeIssue.message}`));
     }
@@ -347,9 +361,12 @@ export function validateStep2(form: OneHouseJudgmentFormData, menu: JudgmentMenu
   if (judgmentSaleIsHousing(form)) {
     for (const e of memberOriginErrors(form.presaleRights ?? [])) errors.push(err(e.field, e.message));
     for (const e of originalMemberFactErrors(form.presaleRights ?? [], form.transferDate)) errors.push(err(e.field, e.message));
+    for (const w of rightApprovalOrderWarnings(form.presaleRights ?? [])) errors.push({ ...w, severity: "warning" });
   }
   // 상속 분양권 피상속인 취득일 — ④가 싣는 행이면 늘(§89②·§104⑦ 공용 날짜라 양도 자산 게이트가 없다).
   for (const e of inheritedPresaleRightFactErrors(form.presaleRights ?? [])) errors.push(err(e.field, e.message));
+  // SR1225-06 — 공동상속 권리의 상속지분 지위 미선택(계산기와 같은 leaf · 다주택 중과 판정 메뉴도 이 검증을 탄다)
+  for (const e of coInheritedRightShareErrors(form.presaleRights ?? [])) errors.push(err(e.field, e.message));
 
   /**
    * §89② 3년 초과 예외 — 필수 입력 (P6-a에서 계산기 ⑧에서 **이관**).
@@ -404,6 +421,9 @@ export function validateStep2(form: OneHouseJudgmentFormData, menu: JudgmentMenu
    * 뒤집힌다. 차단하지는 않는다 — 둘이 정말 다른 주택일 수 있다.
    */
   const primary = form.assets[0];
+  // 카드 호 수를 넘는 「장기임대」 행은 막는다(N-07 · 계산기 ⑧과 같은 leaf).
+  const rentalCount = judgmentSaleIsHousing(form) ? rentalRosterCountIssue(form, primary) : null;
+  if (rentalCount) errors.push(err(`houses.${rentalCount.rowIndex}`, rentalCount.message));
   if (
     judgmentSaleIsHousing(form) &&
     primary?.rentalHousingException?.applyException &&
@@ -532,6 +552,7 @@ export function validateStep2(form: OneHouseJudgmentFormData, menu: JudgmentMenu
     departureOnlyHouse: form.provisoDepartureOnlyHouse,
     transferDate: form.transferDate,
     expropriationDate: form.provisoExpropriationDate,
+    rentalLeaseStartDate: form.provisoRentalLeaseStartDate,
     rentalLeaseResidenceMonths: form.provisoRentalLeaseResidenceMonths,
     preContractNoHouse: form.provisoPreContractNoHouse,
     rental4ho: form,

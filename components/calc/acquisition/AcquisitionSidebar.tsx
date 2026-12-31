@@ -7,6 +7,8 @@
  * computeAcquisitionSummary(form) 순수 함수로 합계 계산.
  */
 
+import { formMergerRate } from "@/lib/calc/acquisition-merger-fields";
+import { formReportedPrice } from "@/lib/calc/acquisition-form-price";
 import { usesMarketValueInput } from "@/lib/calc/acquisition-tax-base-fields";
 import { formFamilySale } from "@/lib/calc/acquisition-family-sale-fields";
 import { useMemo } from "react";
@@ -40,12 +42,16 @@ import { assessAcquiredHouseExclusion } from "@/lib/tax-engine/acquisition-surch
 import { isAcquiredHouseExclusionCause } from "@/lib/tax-engine/acquisition-surcharge/acquired-house-exclusion";
 import type { PropertyObjectType, AcquisitionCause } from "@/lib/tax-engine/types/acquisition.types";
 import type { FormState } from "./shared";
-import { STEPS, isDeemedAcquisitionCause, validateStep } from "./shared";
+import { visibleStepIndices, stepLabel, isDeemedAcquisitionCause, validateStep } from "./shared";
 import {
   deemedProvisoRate,
   provisoFromLuxuryFlag,
 } from "@/lib/tax-engine/acquisition-deemed-proviso";
 import { assessMajorShareholder } from "@/lib/tax-engine/acquisition-deemed";
+import { reductionWholeHouseValue } from "@/lib/tax-engine/acquisition-reduction-whole-value";
+import { houseLandBuildingOwnerVisible } from "@/lib/calc/acquisition-tax-base-fields";
+import { houseLandRateVisible } from "@/lib/calc/acquisition-tax-base-fields";
+import { formWholeHouseShare } from "@/lib/calc/acquisition-tax-base-fields";
 
 // ============================================================
 // 예상 세율 라벨 — 세율·임계는 전부 엔진 export 단일 진실
@@ -146,6 +152,11 @@ function specialStandardRateLabel(form: FormState): string | null {
   if (isOnerousDivorceDivision(form.propertyType, form.acquisitionCause, form.specialRateType) || burdenedWhole === "divorce_division") {
     return `${pct(getBasicRate(form.propertyType as PropertyObjectType, "gift", 0).rate)} (재산분할 — 무상취득 표준세율)`;
   }
+  // 법인 합병·분할(§11⑤) — 비주택과 중과 제외 주택에 쓴다(주택은 호출부가 법인 중과 라벨을 먼저 고른다)
+  if (form.propertyType !== "housing" || isSection28_2Excluded(form, formReportedPrice(form))) {
+    const mergerRate = formMergerRate(form);
+    if (mergerRate !== null) return `${pct(mergerRate)} (합병·분할 표준세율)`;
+  }
   if (form.specialRateType !== "co_ownership_split" || form.acquisitionCause === "burdened_gift" || isDeemedAcquisitionCause(form.acquisitionCause)) return null;
   return `${pct(ACQUISITION_CONST.CO_OWNERSHIP_SPLIT_RATE)} (공유물분할 표준세율)`;
 }
@@ -159,9 +170,10 @@ function estimateHousingRateLabel(
   pre16855 = false,
   surchargeExcluded = false,
   specialLabel: string | null = null,
+  buildingOwnerLand = false,
 ): string {
   if (surchargeExcluded) {
-    return `${estimateHousingRateLabel(acqValue, 1, false, false, pre16855, false, specialLabel)} (중과 제외 §28의2)`;
+    return `${estimateHousingRateLabel(acqValue, 1, false, false, pre16855, false, specialLabel, buildingOwnerLand)} (중과 제외 §28의2)`;
   }
   // 공유물분할·이혼 재산분할은 §13의2 주택 중과 대상이 아니다 — 법인·주택 수 라벨보다 먼저
   if (specialLabel) return specialLabel;
@@ -170,6 +182,7 @@ function estimateHousingRateLabel(
   if (regulated && houseCount === 2) return `${pct(SURCHARGE_RATES.MULTI_HOUSE_8)} (조정 2주택)`;
   if (!regulated && houseCount >= 4) return `${pct(SURCHARGE_RATES.MULTI_HOUSE_12)} (비조정 4주택+)`;
   if (!regulated && houseCount >= 3) return `${pct(SURCHARGE_RATES.MULTI_HOUSE_8)} (비조정 3주택)`;
+  if (buildingOwnerLand) return `${pct(getBasicRate("building", "purchase", acqValue).rate)} (부속토지 — 주택 세율 미적용 §11④)`;
   if (pre16855 && isPre16855MidBracket(acqValue)) {
     return `${pct(ACQUISITION_CONST.HOUSING_RATE_PRE_16855_MID)} (2020.1.1. 전 종전 세율)`;
   }
@@ -180,8 +193,14 @@ function estimateHousingRateLabel(
   return isInterpolated ? `${pct(rate)} (선형보간)` : pct(rate);
 }
 
+const isBuildingOwnerLand = (form: FormState) =>
+  form.isHouseLandOnly && form.isHouseLandBuildingOwner && houseLandBuildingOwnerVisible(form);
+
 /** 주택 세율 판정 가액 — 지분 취득이면 전체가액(§11①8호 후단, 엔진 housingShareRateBasis 단일 진실) */
 function housingRateBasisOf(form: FormState, acqValue: number): number {
+  const wholeShare = formWholeHouseShare(form);
+  // 부속토지만 유상취득 — 전체 주택 가액(엔진 resolveHouseLandRate와 같은 환산)
+  if (typeof wholeShare === "object" && houseLandRateVisible(form)) return reductionWholeHouseValue(acqValue, wholeShare);
   return housingShareRateBasis({
     propertyType: form.propertyType as PropertyObjectType,
     acquisitionCause: form.acquisitionCause as AcquisitionCause,
@@ -383,6 +402,7 @@ export function computeAcquisitionSummary(form: FormState): AcquisitionSummary {
             isPre16855HousingRateForm(form, housingRateBasisOf(form, acqValue)),
             isSection28_2Excluded(form, acqValue),
             specialStandardRateLabel(form),
+            isBuildingOwnerLand(form),
           );
     } else {
       estimatedBaseRate = estimateNonHousingRateLabel(form, acqValue ?? 0);
@@ -429,6 +449,7 @@ export function computeAcquisitionSummary(form: FormState): AcquisitionSummary {
           isPre16855HousingRateForm(form, housingRateBasisOf(form, acqValue)),
           isSection28_2Excluded(form, acqValue),
           specialStandardRateLabel(form),
+          isBuildingOwnerLand(form),
         );
   } else {
     estimatedBaseRate = estimateNonHousingRateLabel(form, acqValue ?? 0);
@@ -469,22 +490,14 @@ export function AcquisitionSidebar({
   onStepClick,
 }: Props) {
   const visitedUpTo = Math.max(maxVisitedStep ?? currentStep, currentStep);
-  const isDeemed = isDeemedAcquisitionCause(form.acquisitionCause);
-
   const summary = useMemo(() => computeAcquisitionSummary(form), [form]);
-
-  const activeSteps = isDeemed
-    ? ["취득 정보", "간주취득 상세"]
-    : STEPS;
 
   /*
     🔑 표식 규약은 F-5에서 정한 것을 따른다 — rose `!` = **차단 오류**(`WizardSidebar.tsx`).
        종전에는 위치 기반(`done/active/todo`)만 써서 **오류 표식이 아예 없었다**. 그래서
        ⑥으로 점프하면 필수가 빈 ①까지 «✓ 완료»로 떴다(실측 `"✓취득 정보"`).
 
-    🔑 **건너뛰는 단계는 저절로 빠진다** — `validateStep`의 검사가 그 단계의 활성 조건과 같은
-       술어를 쓰기 때문이다(예: ③ 주택 현황 검사는 `propertyType === "housing"` 게이트 안에
-       있어 비주택이면 null). 여기서 스킵 규칙을 다시 적지 않는다.
+    🔑 **건너뛰는 단계는 목록에 없다** — `visibleStepIndices`(이동·검증과 같은 단일 소스).
 
     🔴 **가 본 적 있는 단계까지만** 붙인다(`i <= visitedUpTo`). 주식 마법사와 같은 규약이다.
        종전에는 무효한 단계를 전부 붙였는데, 빈 폼 무효 단계가 ① 하나뿐이고 그게 `active`라
@@ -492,8 +505,8 @@ export function AcquisitionSidebar({
        연부취득 토글을 켜거나 간주취득(과점주주)을 고르면 ②「물건 상세」가 **즉시 rose**가
        된다(실측 「최소 2회차 이상」·「장부상 총가액을 입력하세요」). 사용자는 ②를 본 적도 없다.
   */
-  const steps: WizardSidebarStep[] = activeSteps.map((label, i) => ({
-    label,
+  const steps: WizardSidebarStep[] = visibleStepIndices(form).map((i) => ({
+    label: stepLabel(form, i),
     status:
       i === currentStep
         ? "active"

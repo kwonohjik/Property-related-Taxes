@@ -107,10 +107,12 @@ test.describe("§27 × 수증자 미선택 사전증여", () => {
     expect(d.rows[0].priorGiftPart).toBe(200_000_000);
 
     await expect(page.getByTestId("generation-skip-denominator-excluded").first()).toContainText("100,000,000");
-    // 손자가 받은 5억이 할증 기준 과세가액 4.95억보다 크다 — 할증은 산출세액의 30%까지. 사전증여 고지는 「주의 사항」에 있다
-    expect(d.cappedDenominator).toBe(500_000_000);
-    expect(json.result.generationSkipSurcharge).toBe(Math.floor(json.result.computedTax * 0.3));
-    await expect(page.getByTestId("generation-skip-ratio-capped").first()).toContainText("500,000,000");
+    // 분자는 유증 3억 — 사전증여 2억은 넣지 않는다(서면4팀-1447 회신 2). 고지는 「주의 사항」에 있다
+    expect(d.rows[0].numerator).toBe(300_000_000);
+    expect(d.cappedDenominator).toBeUndefined();
+    expect(json.result.generationSkipSurcharge).toBe(
+      Math.floor((json.result.computedTax * 3 * 300_000_000) / (d.denominator * 10)),
+    );
     await expect(page.getByTestId("inheritance-warnings")).toContainText("서면4팀-1447");
   });
 

@@ -87,7 +87,7 @@ const mixed = (over: Obj): Obj => ({
   mixedAcqHousingPrice: "400000000", mixedAcqCommercialBuildingPrice: "60000000", mixedAcqLandPricePerSqm: "1000000", ...over,
 });
 const BURDENED: Obj = {
-  transferType: "burdened_gift", bgDonorRelation: "lineal_descendant", bgValuationMode: "sangjeungbeop_market", bgMarketValueAtTransfer: "2000000000",
+  transferType: "burdened_gift", bgDonorRelation: "lineal_descendant", bgDoneeSameHousehold: "no", bgValuationMode: "sangjeungbeop_market", bgMarketValueAtTransfer: "2000000000",
   bgAcquisitionMethod: "actual", bgActualAcquisitionTotal: "500000000", bgLendingDepositTotal: "0", bgMortgageDebtAmount: "800000000",
 };
 const land = (): Obj => ({
@@ -130,6 +130,7 @@ export interface CardOnlyRun {
   exclusions: string[];
   effectiveHouseCount: number | undefined;
   suspended: boolean;
+  warnings: string[];
 }
 
 /** ④ → ⑫⑭ — 계산이 400이면 실패한다 */
@@ -150,5 +151,6 @@ export async function run(f: TransferFormData): Promise<CardOnlyRun> {
     exclusions: ((head.exclusionReasons ?? []) as { type: string }[]).map((e) => e.type),
     effectiveHouseCount: head.effectiveHouseCount,
     suspended: (head.isSurchargeSuspended ?? r.isSurchargeSuspended) === true,
+    warnings: (r.warnings ?? []) as string[],
   };
 }

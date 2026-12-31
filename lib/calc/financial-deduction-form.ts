@@ -43,6 +43,7 @@ export function section22FormIssues(form: Section22FormSlice): string[] {
     estateItems: items,
     decedentType: form.decedentType,
     deathDate,
+    heirs: form.heirs,
     deductionInput: {
       netFinancialAssets:
         form.netFinancialAssets === ""

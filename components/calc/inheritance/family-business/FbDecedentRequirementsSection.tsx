@@ -36,6 +36,11 @@ import {
 } from "@/lib/tax-engine/deductions/family-business";
 import type { FamilyBusinessInheritanceInput } from "@/lib/tax-engine/types/inheritance-family-business.types";
 import { FbAutoCheckPreviewCard } from "./FbAutoCheckPreviewCard";
+import { FbIncorporationShareNotice } from "./FbIncorporationNotice";
+import { familyBusinessRequirementNo } from "@/lib/tax-engine/deductions/family-business-article-refs";
+import { familyBusinessRequirementCitation } from "@/lib/tax-engine/deductions/family-business-article-refs";
+import { usesPre2016FamilyBusinessNumbering } from "@/lib/tax-engine/deductions/family-business-article-refs";
+import { familyBusinessDecreeName } from "@/lib/tax-engine/deductions/family-business-article-refs";
 
 interface Props {
   familyBusiness: FamilyBusinessInheritanceInput;
@@ -113,7 +118,7 @@ export function FbDecedentRequirementsSection({
   const ceoFormula = useMemo(() => {
     const periods = fb.decedentCEOPeriods?.filter((p) => p.startDate || p.endDate);
     if (!periods?.length) return "재직 구간(시작/종료)을 입력하면 자동판정";
-    if (!fb.openingDate) return "개업연월일을 섹션① 표시 정보에 입력하세요";
+    if (!fb.openingDate) return "개업연월일을 섹션① 가업 기본 정보에 입력하세요";
     if (periods.some((p) => !p.startDate || !p.endDate))
       return "재직 구간의 퇴임일(종료)까지 입력하면 자동판정 — 현재는 판정하지 않습니다";
     if (ceoResult === null) return "계산 중 오류";
@@ -123,7 +128,7 @@ export function FbDecedentRequirementsSection({
         : ceoResult.satisfiedAlternative === 3
           ? "3) 충족(상속개시일 전 10년 중 5년)"
           : "50%·10년 중 5년에 모두 못 미침";
-    const unit = ceoResult.halfDependsOnUnit ? " · 달력(연·월) 기준이며 날수로 세면 반대입니다(확인 필요)" : ceoResult.fiveYearsDependsOnMethod ? " · 나누어 재직한 합계가 5년과 며칠 차이입니다(확인 필요)" : "";
+    const unit = ceoResult.halfDependsOnUnit ? " · 달력(연·월) 기준이며 날수로 세면 반대입니다(확인 필요)" : ceoResult.fiveYearsDependsOnMethod ? " · 나누어 재직한 합계가 5년과 며칠 차이입니다(확인 필요)" : ceoResult.fiveYearsDependsOnFirstDay ? " · 재직 기간의 첫날을 넣어 세면 5년이 됩니다(확인 필요)" : "";
     return `재직 비율 ${ceoResult.ratioPercent.toFixed(1)}% — ${altLabel}${unit}`;
   }, [fb.decedentCEOPeriods, fb.openingDate, ceoResult]);
 
@@ -140,17 +145,17 @@ export function FbDecedentRequirementsSection({
           2
         </span>
         <p className="text-xs font-semibold text-amber-800 dark:text-amber-200">
-          피상속인 요건 (상증령 §15③1호) — 자동판정
+          피상속인 요건 ({familyBusinessDecreeName(deathDate)} {usesPre2016FamilyBusinessNumbering(deathDate) ? "§15③·④1호" : "§15③1호"}) — 자동판정
         </p>
       </div>
 
       {/* 거래소 상장 토글 (지분 기준 변경) */}
       <ToggleCard
-        lawLinks="상증법"
+        lawLinks={usesPre2016FamilyBusinessNumbering(deathDate) ? undefined : "상증령"}
         tone="amber"
         size="sm"
         title="거래소 상장 법인"
-        description={`체크하면 지분 요건이 ${share.unlisted}% → ${share.listed}%로 바뀝니다 (§15③1호 가)`}
+        description={`체크하면 지분 요건이 ${share.unlisted}% → ${share.listed}%로 바뀝니다 (${familyBusinessRequirementNo("share", deathDate)})`}
         checked={fb.isListedOnExchange ?? false}
         onCheckedChange={(v) => onChange({ isListedOnExchange: v ? true : undefined })}
       />
@@ -158,7 +163,7 @@ export function FbDecedentRequirementsSection({
       {/* ── 가. 지분 요건 ── */}
       <div className="space-y-1.5">
         <p className="text-caption font-semibold text-amber-700 dark:text-amber-300">
-          가. 최대주주등 지분 {threshold}% × 10년 보유 (상증령 §15③1호 가)
+          가. 최대주주등 지분 {threshold}% × 10년 보유 ({familyBusinessRequirementCitation("share", deathDate)})
         </p>
 
         {/* 지분율 입력 (% 입력 → store에 /100 소수로 저장) */}
@@ -180,6 +185,8 @@ export function FbDecedentRequirementsSection({
           />
         </div>
 
+        <FbIncorporationShareNotice deathDate={deathDate} />
+
         {/* 보유시작일 */}
         <div className="space-y-1">
           <label className="block text-micro font-medium text-amber-700 dark:text-amber-300">
@@ -200,7 +207,7 @@ export function FbDecedentRequirementsSection({
           autoMet={autoShare}
           override={fb.decedentMajorShareholdingMetOverride}
           formula={shareFormula}
-          lawLabel="§15③1호 가"
+          lawLabel={familyBusinessRequirementNo("share", deathDate)}
           testId="fb-preview-decedent-share"
         />
 
@@ -249,7 +256,7 @@ export function FbDecedentRequirementsSection({
       {/* ── 나. 대표이사 종사 요건 ── */}
       <div className="space-y-1.5">
         <p className="text-caption font-semibold text-amber-700 dark:text-amber-300">
-          나. 대표이사 재직 — 50% 이상, 10년 이상(상속인 승계), 최근 10년 중 5년 이상 중 하나 (상증령 §15③1호 나)
+          나. 대표이사 재직 — 50% 이상, 10년 이상(상속인 승계), 최근 10년 중 5년 이상 중 하나 ({familyBusinessRequirementCitation("ceo", deathDate)})
         </p>
 
         {/* 2호(승계) 안내 */}
@@ -312,7 +319,7 @@ export function FbDecedentRequirementsSection({
         {/* 개업연월일 미입력 안내 */}
         {!fb.openingDate && (
           <div className="rounded bg-amber-100/60 dark:bg-amber-900/30 border border-amber-200 px-2 py-1 text-micro text-amber-800 dark:text-amber-200">
-            ℹ️ 섹션① 표시 정보의 <strong>개업연월일</strong>을 입력하면 영위기간 대비 재직 비율이 자동 계산됩니다.
+            ℹ️ 섹션① 가업 기본 정보의 <strong>개업연월일</strong>을 입력하면 영위기간 대비 재직 비율이 자동 계산됩니다.
           </div>
         )}
 
@@ -320,7 +327,7 @@ export function FbDecedentRequirementsSection({
           autoMet={autoCEO}
           override={fb.decedentCEORequirementMetOverride}
           formula={ceoFormula}
-          lawLabel="§15③1호 나"
+          lawLabel={familyBusinessRequirementNo("ceo", deathDate)}
           testId="fb-preview-decedent-ceo"
         />
 

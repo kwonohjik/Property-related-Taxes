@@ -5,6 +5,7 @@
  * 옮긴 것은 위치뿐이다 — step 파일이 같은 이름으로 재export한다(기존 import 경로 무변경).
  */
 
+import { houseJudgmentView } from "./house-judgment-view";
 import { rosterRentalRows } from "./one-house/roster-rental-rows";
 import {
   phrp154_10ProvisoWaiver,
@@ -14,7 +15,10 @@ import {
 import { TRANSFER_RENTAL_HOUSING } from "./legal-codes/transfer";
 import { RENTAL_155_22_EXCEPTIONS_LONG } from "./transfer-tax/rental-housing-exception/clawback-exceptions";
 import { MULTI_HOUSE } from "./legal-codes/transfer-house";
+import { REDEVELOPMENT } from "./legal-codes/transfer-redevelopment";
+import { selfRebuildAggregation } from "./one-house/self-rebuild-aggregation";
 import { resolveExemptionHoldingStartDate } from "./transfer-tax-exemption-holding";
+import { resolveRentalEraAcquisition } from "./one-house/rental-era-acquisition";
 import { rentalUnitLowPriceFacts } from "./rental-card-surcharge-rows";
 import {
   checkEligibility,
@@ -26,7 +30,7 @@ import {
   qualifiesWinWinRental,
   resolveWasRegulatedAtAcquisition,
 } from "./transfer-tax-exemption-requirements";
-import { resolveExemptionRequirementResidenceMonths } from "./one-house/residence-months";
+import { resolveExemptionRequirementResidenceMonths, resolveTable2SubjectBaseResidenceMonths } from "./one-house/residence-months";
 import { resolveLthdTable2Era } from "./data/lthd-table2-era";
 import type { TransferTaxInput } from "./types/transfer.types";
 import type { ParsedRates } from "./transfer-tax-helpers";
@@ -54,12 +58,14 @@ export function isPrhpScenarioB(effectiveInput: TransferTaxInput): boolean {
  * `checkEligibility`에 넘길 거주주택·양도 시점 사실 — 판정(`judgeRentalHousingEligibility`)과
  * 세액(`runRentalHousingExceptionStep`) 두 경로가 **같은 함수로** 조립한다(D-1 「엔진은 하나」).
  */
-export function buildEligibilityContext(effectiveInput: TransferTaxInput): EligibilityContext {
+export function buildEligibilityContext(input: TransferTaxInput): EligibilityContext {
+  const effectiveInput = houseJudgmentView(input);
   const rhe = effectiveInput.rentalHousingException!;
   return {
     scenario: rhe.scenario,
     transferDate: effectiveInput.transferDate,
     residenceAcquisitionDate: effectiveInput.acquisitionDate,
+    eraAcquisition: resolveRentalEraAcquisition(effectiveInput),
     postRegistrationResidenceMonths: rhe.postRegistrationResidenceMonths,
     priorRentalExemptionHistory: rhe.priorRentalExemptionHistory,
     residenceTransitionUnderAddendum: rhe.residenceTransitionUnderAddendum,
@@ -92,8 +98,10 @@ export function buildEligibilityContext(effectiveInput: TransferTaxInput): Eligi
  * @returns 특례를 선언하지 않았으면 `null`(「판정할 것이 없다」 — 미충족과 구별된다).
  */
 export function judgeRentalHousingEligibility(
-  effectiveInput: TransferTaxInput,
+  input: TransferTaxInput,
 ): EligibilityResult | null {
+  // 요건 판정은 주택의 취득일로 본다(겸용 토지 파트 카드 · `house-judgment-view.ts`).
+  const effectiveInput = houseJudgmentView(input);
   const rhe = effectiveInput.rentalHousingException;
   if (rhe?.applyException !== true) return null;
   // 보유 2년(§154① 본문)은 단서 1호·2호가목·3호가 풀 수 있다 — 세액 경로와 같은 leaf(계획서 rental-residence-holding-proviso D-2).
@@ -150,7 +158,7 @@ export function buildPrhpTable2ReadingNotice(
   if (scenarioId !== "RH-B2" || !part2 || part2 <= 0 || holdYears < 3) return undefined;
   const era = resolveLthdTable2Era(effectiveInput.transferDate);
   if (era !== "holding_8pct_residence_2y" && era !== "holding_residence_split") return undefined;
-  const table2ResidenceYears = Math.floor(resolveExemptionRequirementResidenceMonths(effectiveInput) / 12);
+  const table2ResidenceYears = Math.floor(resolveTable2SubjectBaseResidenceMonths(effectiveInput) / 12);
   if (meetsTable2ResidenceRequirement(effectiveInput, table2ResidenceYears)) return undefined;
   return (
     "직전거주주택보유주택 양도의 §161②2호 부분은 소득세법 시행령 §161④ 문언대로 장기보유특별공제 표2(보유기간분)를 " +
@@ -163,7 +171,12 @@ export function buildPrhpTable2ReadingNotice(
  * STEP 1a 조기반환에 실을 §155⑳ 안내 전부 — ㉒ 사후 추징 안내 + 판정 보류·확인 필요 고지(OH-40·§7-5).
  * 조기반환은 STEP 2.5를 건너뛰므로 특례 경로의 안내가 여기서만 닿는다.
  */
-export function rentalNoticesForEarlyReturn(effectiveInput: TransferTaxInput, unmet: PrhpUnmet | undefined): string[] {
+export function rentalNoticesForEarlyReturn(
+  effectiveInput: TransferTaxInput,
+  unmet: PrhpUnmet | undefined,
+  /** 세대 구성이 해석 없는 겹침(§155⑥·⑧)을 인정하고 성립했을 때의 「확인 필요」 */
+  overlapNotice?: string,
+): string[] {
   if (effectiveInput.rentalHousingException?.scenario !== "A") return [];
   const eligibility = judgeRentalHousingEligibility(effectiveInput);
   if (!eligibility) return [];
@@ -171,28 +184,42 @@ export function rentalNoticesForEarlyReturn(effectiveInput: TransferTaxInput, un
   // 거주 통산 문장은 불성립에서도 싣는다: 「모름」이 불성립의 원인일 수 있고, STEP 2.5 「적용 불가」 경로도 싣는다. 불성립 사실은 `prhpUnmetOtherExemptionNotice`가 단다.
   // 세대 구성 불성립(composition)도 「특례를 적용했습니다」가 사실이 아니다(composition-revoke D-2).
   const pending = unmet ? undefined : buildRentalPeriodPendingNotice(eligibility.periodPendingUnitIndexes);
-  const consolidation = rentalResidenceConsolidationText(effectiveInput);
-  return [...(pending ? [pending] : []), ...(consolidation ? [consolidation] : []), ...(eligibility.notices ?? [])];
+  const consolidation = rentalResidenceConsolidation(effectiveInput)?.text;
+  const overlap = !unmet && overlapNotice ? [overlapNotice] : [];
+  return [...(pending ? [pending] : []), ...(consolidation ? [consolidation] : []), ...overlap, ...(eligibility.notices ?? [])];
 }
 
 /**
  * 별건 ⑥ — §155⑳1호 「거주기간 2년」에 통산한 증여·상속 전 동일세대 거주 내역(결과 표시용). 통산분이 없거나 A가 아니면 undefined
  * (B의 거주요건은 등록 이후 거주기간이라 이 통산을 쓰지 않는다). 정면 회신이 있어 확인 필요 고지가 아니다(사용자 결정 2026-10-19 Q-1).
- * 세액 경로(STEP 2.5 계산 단계)와 전액 비과세 조기반환(안내)이 같은 문장을 쓴다.
+ * 세액 경로(STEP 2.5 계산 단계)와 전액 비과세 조기반환(안내)이 같은 문장을 쓴다. 계산 단계 제목은 통산한 거주의 종류를 따른다.
  */
-export function rentalResidenceConsolidationText(effectiveInput: TransferTaxInput): string | undefined {
+export function rentalResidenceConsolidation(input: TransferTaxInput): { label: string; text: string } | undefined {
+  const effectiveInput = houseJudgmentView(input);
   if (effectiveInput.rentalHousingException?.scenario !== "A") return undefined;
   const own = effectiveInput.residencePeriodMonths;
   const total = resolveExemptionRequirementResidenceMonths(effectiveInput);
   if (total <= own) return undefined;
   const before = effectiveInput.acquisitionCause === "inheritance" ? "상속개시" : "증여";
-  return (
-    `장기임대주택 보유자 거주주택 특례의 거주기간 — 본인 거주 ${own}개월 + ${before} 전 같은 세대 거주 ${total - own}개월 = ${total}개월을 ` +
+  // §155⑳ 거주 2년에도 통산한다(부동산납세과-827 · 서면-2015-부동산-1491) — 「확인 필요」 고지는 두지 않는다(사용자 결정).
+  // §154⑧1호 — 헐린 주택 거주는 증여·상속 전 동일세대 거주가 아니다. 따로 적고, 남는 몫이 있을 때만 동일세대 문장과 예규를 낸다.
+  const rebuilt = effectiveInput.nonHousingToHousingConversion ? 0 : (selfRebuildAggregation(effectiveInput)?.residenceMonths ?? 0);
+  const household = total - own - rebuilt;
+  const parts = [
+    `본인 거주 ${own}개월`,
+    ...(rebuilt > 0 ? [`헐린 주택 거주 ${rebuilt}개월(${REDEVELOPMENT.REDEV_RESIDENCE_AGGREGATION}1호)`] : []),
+    ...(household > 0 ? [`${before} 전 같은 세대 거주 ${household}개월`] : []),
+  ].join(" + ");
+  const kinds = [...(rebuilt > 0 ? ["헐린 주택"] : []), ...(household > 0 ? ["동일세대"] : [])].join("·");
+  const text =
+    `장기임대주택 보유자 거주주택 특례의 거주기간 — ${parts} = ${total}개월을 ` +
     "「거주기간 2년」 요건 판정에 통산했습니다" +
-    ((effectiveInput.carryoverRateResidence?.building ?? 0) > 0
+    (household <= 0
+      ? "(장기보유특별공제 거주기간 공제율에는 넣지 않습니다)."
+      : (effectiveInput.carryoverRateResidence?.building ?? 0) > 0
       ? `(서면-2022-부동산-2643 · 서면-2016-부동산-3992). 배우자에게 증여받아 이월과세가 적용되므로 장기보유특별공제 표2 거주기간별 공제율에도 더했습니다(${SPOUSE_CARRYOVER_RESIDENCE_RULING}).`
-      : "(장기보유특별공제 거주기간 공제율에는 넣지 않습니다 · 서면-2022-부동산-2643 · 서면-2016-부동산-3992).")
-  );
+      : "(장기보유특별공제 거주기간 공제율에는 넣지 않습니다 · 서면-2022-부동산-2643 · 서면-2016-부동산-3992).");
+  return { label: `거주주택 거주기간 — ${kinds} 거주 통산`, text };
 }
 
 /**
@@ -352,7 +379,9 @@ export function restoreRentalUnitsToHouseCount<T extends TransferTaxInput>(
     judgeHouseCount: judgeInput.householdHousingCount,
     scenarios: ["A", "B"],
   });
-  if (!restore) return { input: judgeInput };
+  // §156의2⑤ 대체주택은 ⑳ 요건도 함께 갖춰야 한다(서면-2015-부동산-22331) — 주택 수를 되돌리지 않는 입력(명부 임대 행 등)에도 불성립을 알린다.
+  const unmet = restore !== undefined || judgeRentalHousingUnmet(effectiveInput, parsedRates, generalHouseAcquisitionDate) !== undefined;
+  if (!restore) return { input: unmet ? { ...judgeInput, rentalResidenceUnmet: true } : judgeInput };
   const restored = judgeInput.householdHousingCount + restore.units;
   // 중과 판정 명부에 카드 행을 더한 경우(`cardRentalSurchargeHouses` — 명부 있음, 또는 명부 없음 + 세대 주택 수 1)만 그 사실을 적는다.
   const surcharge =
@@ -373,7 +402,7 @@ export function restoreRentalUnitsToHouseCount<T extends TransferTaxInput>(
         `${MULTI_HOUSE.LONG_TERM_RENTAL_EXCLUSION_BASIS} 요건으로 따로 판정했습니다.` +
         lowPriceUnknownSentence(effectiveInput)
       : "");
-  return { input: { ...judgeInput, householdHousingCount: restored }, notice };
+  return { input: { ...judgeInput, householdHousingCount: restored, rentalResidenceUnmet: true }, notice };
 }
 
 /**
@@ -402,10 +431,12 @@ export function surchargeDeemingHouseCount(
   parsedRates: ParsedRates,
   generalHouseAcquisitionDate: Date | undefined,
   count: number,
+  /** SR1225-45 — 재고주택을 뺀 의제 재판정. ⑳ 구성도 비과세와 같은 판정(재고 제외)으로 본다 */
+  inventoryExcluded = false,
 ): number {
   const restore = rentalUnitsToRestore({
-    // 중과 쪽 ⑳ 구성 판정은 재고주택을 일반 행으로 본다(R1 — 중과 주택 수 불변)
-    effectiveInput: withoutInventoryHouseFlags(workingInput),
+    // 중과 쪽 ⑳ 구성 판정은 재고주택을 일반 행으로 본다(R1 — 중과 주택 수 불변). SR1225-45 재판정만 표지를 살린다
+    effectiveInput: inventoryExcluded ? workingInput : withoutInventoryHouseFlags(workingInput),
     parsedRates,
     generalHouseAcquisitionDate,
     judgeHouseCount: count,

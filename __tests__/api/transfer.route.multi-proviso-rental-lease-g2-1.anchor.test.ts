@@ -27,7 +27,7 @@ function mk(acq: string, td: string, lease: string) {
   Object.assign(f, {
     transferDate: td, isOneHousehold: true, contractTotalPrice: "500000000", householdNoPresaleRightsConfirmed: true,
     householdNoOtherHousesConfirmed: true, residencePeriodMonths: "0", provisoReason: "rental_5yr_residence",
-    provisoRentalLeaseResidenceMonths: lease,
+    provisoRentalLeaseResidenceMonths: lease, provisoRentalLeaseStartDate: "2000-01-01",
   });
   Object.assign(f.assets[0], {
     assetKind: "housing", acquisitionCause: "purchase", acquisitionDate: acq, actualSalePrice: "500000000",

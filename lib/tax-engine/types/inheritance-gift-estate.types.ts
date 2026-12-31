@@ -699,22 +699,21 @@ export interface EstateItem extends EstateLocationFields, EstateItemSavingsField
    *   - financial · cash · deposit: 영농 자산 불가 (UI에서 미노출)
    */
   farmingCategory?:
-    | "farmland"              // 가. 농지법 §2①가 농지
+    | "farmland"              // 가. 농지법 §2 1호가목 농지
     | "pasture"               // 나. 초지법 §5 초지조성허가 초지
     | "forest_land"           // 다. 보전산지 산림지 (5년 이상 조림)
-    | "fishing_vessel"        // 라. 어선법 §2① 어선
+    | "fishing_vessel"        // 라. 어선법 §2 1호 어선
     | "fishing_right"         // 마. 어업권·양식업권
     | "agricultural_building" // 바. 농업용 건축물 + 부속토지
     | "salt_field"            // 사. 염전
     | "corporate_stock";      // §16⑤2호 법인 영농 주식
 
   /**
-   * 어업권·양식업권 면허 제외 (PR-RE-1, 시행령 §16⑤마목 단서).
+   * 어업권·양식업권 면허 제외 (PR-RE-1, 시행령 §16⑤1호마목 단서).
    * 마을어업 면허·협동양식업 면허는 영농상속재산가액에서 제외.
    * farmingCategory==="fishing_right"일 때만 의미. true 시 suggestFarmingAssetValue에서 본 자산 제외.
-   * KoreanLaw MCP 검증 (mst=283637) — §16⑤마목 "어업권 또는 「양식산업발전법」에 따른 양식업권
-   *   (「수산업법」 제8조에 따른 마을어업 면허 및 「양식산업발전법」 제10조제1항에 따른 협동양식업
-   *   면허는 제외한다)"
+   * 현행(2023.1.12.~): 「수산업법」 제7조제1항제2호 마을어업 면허 ·
+   *   「양식산업발전법」 제10조제1항제5호 협동양식업 면허. 그 전 시행본은 「수산업법」 제8조를 인용했다.
    */
   fishingLicenseExcluded?: boolean;
 
@@ -733,8 +732,20 @@ export interface EstateItem extends EstateLocationFields, EstateItemSavingsField
 
   /** 가업상속 자산 분류 (상증령 §15⑤). farmingCategory 동시 선택 시 validate 차단 (asset_dual_category_conflict). 타입: inheritance-family-business.types.ts */
   familyBusinessCategory?: FamilyBusinessCategory;
+  /** [개인가업] 임대 중인 부분의 가액 — 가업상속 재산에서 뺀다. 임대료·보증금이 있으면 ⑧·⑫가 입력을 요구한다(없으면 0) */
+  familyBusinessLeasedValue?: number;
   /** 법인 영농·가업상속 주식 사업무관자산 (시행령 §15⑤2호 + §16⑤2호). corporate_stock일 때만 의미. 타입: inheritance-corporate-non-business.types.ts */
   corporateNonBusinessAssets?: CorporateNonBusinessAssets;
+  /**
+   * 서화·골동품 등(재산종류코드 14) 작품 정보 — 별지 제9호서식 부표 8 표시 전용. 있으면(빈 객체 포함) 서화·골동품으로 본다.
+   * category "other"일 때만 의미. 세액 계산에 쓰지 않는다.
+   */
+  artworkInfo?: { workCode?: string; artist?: string; title?: string; year?: string; material?: string; size?: string };
+  /**
+   * 법인의 사업용 고정자산 목록 — 별지 제1호서식 부표 2(가업용 자산 명세) 표시 전용. 세액 계산에 쓰지 않는다.
+   * corporate_stock일 때만 의미.
+   */
+  corporateBusinessAssets?: { kind: "land" | "building" | "equipment"; name: string; value?: number }[];
   /**
    * 법인 총자산 (사업무관자산 비율 분모). 상속: 미입력 시 차감 미적용 (legacy).
    * 증여: 조특법 §30의6 특례 귀속 주식의 가업자산상당액(조특령 §27의6⑩) 산정에 쓴다 — corporateNonBusinessAssets와 함께
@@ -751,14 +762,19 @@ export interface EstateItem extends EstateLocationFields, EstateItemSavingsField
   /**
    * 영농 사용 개시일 (YYYY-MM-DD, §16⑤1호 — "상속개시일 2년 전부터 영농에 사용한 자산").
    *
-   * 판정 기준: 취득일이 아닌 실제 영농 사용 시작일 (조심2014중4319: 상속개시 2년 이내 취득·사용
-   * 농지는 §16⑤1호 미충족). 자동판정: farmingUseStartDate <= twoYearsBefore(deathDate)이면 충족.
+   * 판정 기준일은 취득일(`farmingAcquisitionDate`)과 이 날 중 늦은 날이다 (`farming-asset-eligibility.ts`).
+   * 조심2014중4319: 상속받아 2년이 안 된 농지는 그 전부터 경작했어도 §16⑤1호 미충족.
    *
    * 우선순위: farmingUseStartDate(자동) > farmingUsedTwoYears(수동 boolean fallback).
    * string 비교 YYYY-MM-DD — Date 변환 금지 ([[feedback_api_date_serialize]]).
    * 2/29 edge는 드물어 무시 (주석).
    */
   farmingUseStartDate?: string;
+  /**
+   * 피상속인이 영농 자산을 취득한 날 (YYYY-MM-DD, §16⑤1호). 법인 영농 주식에는 쓰지 않는다.
+   * 비우면 사용 개시일·수동 설정만으로 판정하고 확인 안내를 낸다.
+   */
+  farmingAcquisitionDate?: string;
 
   // ===== 조특법 특례 2-스트림 분리과세 (2026-06-11, §30의5⑪·§30의6⑤) =====
   /**
@@ -1072,8 +1088,42 @@ export interface PassbookBreakdown {
 /** 채무의 채권자 구분 — institution 국가·지자체·금융기관(부담채무Ⅰ) · other 그 밖의 채권자(부담채무Ⅱ). 별지 제9호서식 부표 4 기입용이고 세액에 쓰지 않는다 */
 export type PresumedLender = "institution" | "other";
 
+/** 사용처 1건 — 별지 제9호서식 부표 4(을) ⑤~⑨(채무는 ⑰~㉑). 금액 합계가 그 줄의 사용처 확인 금액이다 */
+export interface PresumedUse {
+  id: string;
+  /** 사용용도 */
+  purpose: string;
+  /** 사용일자 (YYYY-MM-DD) */
+  date: string;
+  /** 사용처 소명금액 */
+  amount: number;
+  /** 소명증빙 */
+  evidence: string;
+  /** 거래상대방 주민등록번호(사업자번호) */
+  payeeId?: string;
+  /** 거래상대방 성명(상호) */
+  payeeName: string;
+  /** 거래상대방과 피상속인의 관계 */
+  payeeRelation: string;
+}
+
+/** 부표 4(을) 기입용 상세 — 세액은 uses 금액 합계(= 확인 금액)만 영향이 있다 */
+export interface PresumedFilingDetail {
+  uses?: PresumedUse[];
+  /** 채무만 — 채권자 주민등록번호(사업자번호)·상환(예정)일·약정 이자율 */
+  creditorId?: string;
+  repayDate?: string;
+  interestRate?: string;
+}
+
+/** 합계 칸 금액의 (을) 기입용 상세 — 재산 소재지(계좌번호)·처분일(인출일)은 표시용이고 기간 판정에 쓰지 않는다 */
+export interface PresumedLumpDetail extends PresumedFilingDetail {
+  name?: string;
+  date?: string;
+}
+
 /** 재산별 명세 1행 = 받은 돈 1건 (계약금·중도금·잔금은 각각 1행) */
-export interface PresumedDisposalRow {
+export interface PresumedDisposalRow extends PresumedFilingDetail {
   id: string;
   /** 재산명 — 채무는 채권자·종류 */
   name: string;
@@ -1106,6 +1156,7 @@ export interface PresumedInheritanceItem {
   rows?: PresumedDisposalRow[];
   /** 합계 칸에 넣은 채무의 채권자 구분 — 채무만 */
   lumpLender?: PresumedLender;
+  lumpDetail?: PresumedLumpDetail;
   /** 통장 거래내역으로 계산했을 때의 산출 근거 (현금·예금·유가증권만). 금액 칸 = 이 금액 + 사용자가 더한 유가증권 처분액 */
   passbook?: PassbookBreakdown;
   /** 상속인별 분배 (선택) */
@@ -1134,6 +1185,8 @@ export interface PresumedInheritanceItemResult {
   rows?: (PresumedDisposalRow & { period: PresumedRowPeriod })[];
   /** 합계 칸 채무의 채권자 구분 (입력 그대로) */
   lumpLender?: PresumedLender;
+  /** 합계 칸의 (을) 기입용 상세 (입력 그대로) */
+  lumpDetail?: PresumedLumpDetail;
   /** 소명대상 — 2년 5억 발동 시 1Y + 2Y, 1년 2억만 발동 시 1Y, 임계 미만 시 0 */
   scrutinyAmount: number;
   /** 소명대상에서 실제로 뺀 확인 금액 — 1년 2억만 발동하면 1년 이내분만 */
@@ -1159,6 +1212,18 @@ export type DebtCategory =
   | "personal"       // 사적 채무
   | "funeral";       // 장례비
 
+/**
+ * 별지 제9호서식 부표 3 ⑧ 공과금종류코드 (뒤쪽 작성방법 3) —
+ * 01 국세 · 02 지방세 · 03 공공요금 · 04 과태료/범칙금 · 05 회비 · 06 기타
+ */
+export type PublicChargeCode = "01" | "02" | "03" | "04" | "05" | "06";
+
+/**
+ * 별지 제9호서식 부표 3 ① 채무종류 — 직접 입력한 사적채무의 종류 (뒤쪽 작성방법 2:
+ * 「금융채무, 개인사채, 상가 임대보증금 등 채무의 종류」). "other"는 debtKindText를 적는다.
+ */
+export type PersonalDebtKind = "private_loan" | "shop_lease" | "house_lease" | "other";
+
 export interface DebtItem {
   id: string;
   category: DebtCategory;
@@ -1167,6 +1232,12 @@ export interface DebtItem {
   amount: number;
   /** 장례비 봉안시설 사용료 여부 (true 시 한도 500만, false 시 한도 1,000만) */
   isBongan?: boolean;
+  /** 공과금 종류 — 부표 3 ⑧ 표시 전용(세액과 무관). 고르지 않으면 칸을 비운다 */
+  publicChargeCode?: PublicChargeCode;
+  /** 사적채무의 종류 — 부표 3 ① 표시 전용(세액과 무관). 고르지 않으면 칸을 비운다 */
+  debtKind?: PersonalDebtKind;
+  /** debtKind가 "other"일 때 직접 적은 종류 */
+  debtKindText?: string;
   /** 협의분할 — 상속인별 변제 분배 */
   heirAllocations?: HeirAllocation[];
 
@@ -1185,6 +1256,11 @@ export interface DebtItem {
    * 본 플래그는 §22 순금융 계산과 물납 한도②(상증령 §73①2호)에만 영향. 채무 본래의 과세가액 차감(§14)은 그대로 작동.
    */
   isFinancialDebtForDeduction?: boolean;
+  /**
+   * 비거주자 §14②3호 — 사망 당시 국내에 있던 사업장의 장부에 의하여 확인되는 사업상 채무(금융·사적 채무 항목).
+   * 켠 것만 비거주자의 과세가액에서 뺀다(`isNonResidentExcludedDebt`). 거주자에게는 영향이 없다.
+   */
+  isDomesticBusinessDebt?: boolean;
 }
 
 // ============================================================
@@ -1364,6 +1440,11 @@ export interface BurdenedGiftTransferTaxInput {
   isPartialOwnershipGift?: boolean;
   /** 세대 보유 주택 수 (비과세·중과 판정용, 기본 1). 증여자 기준. */
   householdHousingCount?: number;
+  /**
+   * SR1225-36 — 세대(증여자 기준)의 조합원입주권 · 분양권 수. 비우면 없음. 취득일을 받지 않아 ④가 `undatedRightCount`로 보낸다
+   * (권리 목록 행을 만들지 않는다 — 날짜를 지어내지 않는다).
+   */
+  householdRightCount?: number;
   /** 1세대1주택 여부 (기본 false — 안전 방향, 미입력 시 비과세 미적용). 증여자 기준. */
   isOneHousehold?: boolean;
   /**
@@ -1477,6 +1558,7 @@ export interface BurdenedGiftTransferTaxInput {
   provisoExpropriationDate?: string;
   provisoBusinessApprovalDate?: string;
   provisoRentalLeaseResidenceMonths?: string;
+  provisoRentalLeaseStartDate?: string;
   provisoPreContractNoHouse?: boolean;
   proviso4hoBusinessRegDate?: string;
   proviso4hoRentalRegDate?: string;
@@ -1504,6 +1586,12 @@ export interface BurdenedGiftTransferTaxInput {
    */
   /** 증여자의 당초 취득 원인 — "inheritance"일 때만 ④가 싣는다 */
   acquisitionCause?: "purchase" | "inheritance";
+  /** 증여자가 이 자산을 증여받아 취득했는가 — 이월과세(§97의2) 대상이면 ⑧이 막는다(`gift-burdened-received-by-gift.ts`). ④는 싣지 않는다. */
+  receivedByGift?: boolean;
+  /** 위 증여를 한 사람 — 배우자 · 직계존비속 · 그 밖. */
+  receivedGiftFrom?: "spouse" | "lineal" | "other";
+  /** 받는 사람(수증자)이 증여자와 같은 세대인가 — 미선택 = 모름. 배우자면 묻지 않는다(`gift-burdened-donee-household.ts`). */
+  doneeSameHousehold?: boolean;
   /** 피상속인 취득일 (YYYY-MM-DD) — 「소득세법」 §104②1호 세율 보유기간 기산 */
   decedentAcquisitionDate?: string;
   /*

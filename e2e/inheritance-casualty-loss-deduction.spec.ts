@@ -75,5 +75,12 @@ test.describe("상속세 재해손실공제 §23", () => {
     await expect(row).toBeVisible();
     await expect(row.getByText("재해손실공제 (§23)")).toBeVisible();
     await expect(row.getByText("300,000,000")).toBeVisible();
+
+    // 별지 제6호서식 — 같은 금액이 ④ 합계에 실리고 인쇄 선택 항목에 뜬다
+    await page.getByTestId("b6c-toggle").getByRole("button").click();
+    await expect(page.getByTestId("b6c-total")).toContainText("300,000,000");
+    await expect(
+      page.getByTestId("print-selection-panel").getByRole("checkbox", { name: /별지 제6호서식/ }),
+    ).toBeVisible();
   });
 });

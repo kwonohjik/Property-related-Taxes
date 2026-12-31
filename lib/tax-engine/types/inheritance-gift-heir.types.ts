@@ -97,12 +97,19 @@ export interface Heir {
   isHeir?: boolean;
   /**
    * 영리법인 여부 (relation === "corporate"일 때만 의미) — Step1에서 결정 (donee-phase2).
-   * undefined·true = 영리법인(§3의2② 면제·산출세액 상당액 자동), false = 비영리법인(§3의2② 미적용).
+   * undefined·true = 영리법인(§3의2① 면제·산출세액 상당액 자동), false = 비영리법인(§3의2① 면제 미적용).
    * 미설정 시 영리법인으로 간주(기존 corporate Heir 호환).
    */
   isForProfit?: boolean;
-  /** 세대생략 수유자(직계비속 손자녀) — §27 ② 30%/40% 할증 대상 */
+  /** 세대생략 수유자(직계비속 손자녀) — §27 30%/40% 할증 대상 */
   isGenerationSkipBeneficiary?: boolean;
+  /**
+   * 상속포기 — `isHeir`를 다른 뜻으로 쓰는 카드(손자녀 수유자·4촌 「기타」·대습상속인)만 쓴다.
+   * 배우자·자녀·직계존속·형제자매의 포기는 `isHeir: false`다. 판정은 `isRenouncedHeir`.
+   */
+  renounced?: boolean;
+  /** 민법 §1000② 촌수 — 직계존속 1~3, 4촌 이내 방계(「기타」 상속인) 3·4. 그 밖의 관계는 읽지 않는다 */
+  kinshipDegree?: 1 | 2 | 3 | 4;
   /**
    * 수유자(relation "legatee")의 피상속인과의 관계 — 사전증여 증여재산공제(상증법 §53) 관계 도출용.
    * 세대생략 토글(isGenerationSkipBeneficiary)이 꺼진 수유자에게만 쓴다. 토글이 켜진 수유자는 피상속인의 직계비속
@@ -166,7 +173,7 @@ export interface Heir {
    */
   isMinorOverride?: boolean;
   /**
-   * 영리법인 수증자 사전증여 당시 증여세 산출세액 (§3의2② 면제 한도용).
+   * 영리법인 수증자 사전증여 당시 증여세 산출세액 (§3의2① 면제 한도용).
    * ※ 현재 입력 UI·API 경로 없음 — ⑩a 배부 표는 PriorGift.corporateGiftComputedTax(doneeId 합산)를
    *   단일 진실로 사용(inheritance-allocation.ts). 이 Heir 필드는 하위호환 fallback만 잔류.
    */
@@ -256,6 +263,8 @@ export interface CohabitantDependent {
    * - sibling: 형제자매
    */
   relation: "lineal_ascendant" | "lineal_descendant" | "sibling";
+  /** 태아 — §20①2호 「동거가족 중 미성년자(태아를 포함한다)」. 직계존속에는 쓸 수 없다(⑧·⑫) */
+  isFetus?: boolean;
 }
 
 /**

@@ -40,7 +40,7 @@ async function post(handler: (r: NextRequest) => Promise<Response>, body: unknow
   expect(res.status, JSON.stringify(json).slice(0, 500)).toBe(200);
   return json.data;
 }
-const SAME_HOUSEHOLD = { buildingOwnerSameHousehold: true, buildingOwnerHouseholdMerged: false };
+const SAME_HOUSEHOLD = { buildingOwnerSameHousehold: true, landOnlyBuildingSoldTogether: true, buildingOwnerHouseholdMerged: false };
 type Own = "building_only" | "land_only";
 /** @param land · building 양도가액(원) */
 function form(own: Own, coOwnerSpouse?: string, land = 1_000_000_000, building = 1_200_000_000, o: J = {}): TransferFormData {
@@ -130,7 +130,7 @@ describe("Step4 질문", () => {
     expect(label(form("building_only", undefined, undefined, undefined, share))).toBe("본인 소유가 아닌 지분과 토지를 모두 배우자가 소유합니까?");
     expect(label(form("building_only", undefined, undefined, undefined, { ...share, selfOwns: "both" }))).toBe("나머지 지분을 모두 배우자가 소유합니까?");
     // 다른 세대 소유 건물에 딸린 토지는 이 세대의 1주택이 아니라 묻지 않는다
-    expect(label(form("land_only", undefined, undefined, undefined, { buildingOwnerSameHousehold: false }))).toBeUndefined();
+    expect(label(form("land_only", undefined, undefined, undefined, { buildingOwnerSameHousehold: false, landOnlyBuildingSoldTogether: true }))).toBeUndefined();
     const onChange = vi.fn();
     fireEvent.click(within(question(form("building_only"), onChange)!).getByLabelText("예"));
     expect(onChange.mock.calls.at(-1)![0].assets[0].longResidenceFacts).toEqual({ ...OK, coOwnerSpouse: "yes" });

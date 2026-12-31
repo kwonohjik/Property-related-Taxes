@@ -27,7 +27,7 @@ const ymd = (d: Date) => d.toISOString().slice(0, 10);
 
 /**
  * 「합친 날(혼인한 날)부터 N년 이내」의 N 문구.
- * 혼인·동거봉양 합가일이 둘 다 있으면 혼인을 본다 — 엔진 `matchMergeApartFromWindow`와 같은 순서.
+ * 혼인·동거봉양 합가일이 둘 다 있고 양도일 연수가 다르면 둘 다 적는다 — 엔진은 §156의2⑧·⑨ 두 축을 각각 그 연수로 거른다(N-11).
  * `kind`를 주면 합가일 입력과 무관하게 그 종류의 문구를 쓴다 — 종류별 안내 칸(`MergeDateSection`)이 쓴다.
  */
 export function mergeExemptionYearsLabel(args: {
@@ -38,6 +38,11 @@ export function mergeExemptionYearsLabel(args: {
 }): string {
   const kind = args.kind ?? (args.marriageDate ? "marriage" : args.parentalCareMergeDate ? "parental_care" : undefined);
   const transferAt = toOptionalDate(args.transferDate);
+  if (!args.kind && args.marriageDate && args.parentalCareMergeDate && transferAt) {
+    const care = resolveMergeExemptionYears("parental_care", transferAt);
+    const marriage = resolveMergeExemptionYears("marriage", transferAt);
+    return care === marriage ? `${care}년` : `${care}년(동거봉양 합가)·${marriage}년(혼인)`;
+  }
   if (kind && transferAt) return `${resolveMergeExemptionYears(kind, transferAt)}년`;
   if (kind === "marriage") return `10년(${ymd(MARRIAGE_MERGE_10Y_TRANSFER_START)} 전 양도는 5년)`;
   if (kind === "parental_care") return `10년(${ymd(PARENTAL_CARE_MERGE_10Y_TRANSFER_START)} 전 양도는 5년)`;

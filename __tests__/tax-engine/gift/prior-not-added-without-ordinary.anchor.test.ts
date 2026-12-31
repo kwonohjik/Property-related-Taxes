@@ -162,3 +162,76 @@ describe("인수채무가 증여재산가액과 같은 신고 — 전액 양도�
     expect(calcGiftTax(input([fund], [prior({ giftTaxTimeBarred: true })], ineligible)).finalTax).toBe(0);
   });
 });
+
+describe("비과세·과세가액 불산입으로 과세가액이 0원인 신고 (사용자 결정 2026-12-26 · 상증법 §46·§52의2)", () => {
+  const living = (v: number): Partial<GiftTaxInput> => ({ exemptions: [{ ruleId: "gift_living_cost", claimedAmount: v }] });
+  const trust = (v: number): Partial<GiftTaxInput> => ({ exemptions: [{ ruleId: "gift_disabled_trust", claimedAmount: v }] });
+  const barred = prior({ giftTaxTimeBarred: true });
+
+  it.each(PRIORS)("PN-17 전액 비과세 · 앞 증여 %s — 증여세 0원(수정 전 만료 회차 58,200,000)", (_, p) => {
+    const r = calcGiftTax(input([cash(3 * EOK)], [p], living(3 * EOK)));
+    expect([r.finalTax, r.aggregatedGiftValue, r.taxBase, r.computedTax]).toEqual([0, 0, 0, 0]);
+    expect(r.priorGiftsNotAggregated).toBe(true);
+    expect(r.warnings.filter((w) => w.includes("비과세·과세가액 불산입 금액을 빼면 과세할 금액이 없어") && w.includes("(상증법 §46)"))).toHaveLength(1);
+  });
+
+  it("PN-18 비과세가 1원이라도 모자라면 과세할 재산이 있어 종전대로 합산한다", () => {
+    const r = calcGiftTax(input([cash(3 * EOK)], [barred], living(3 * EOK - 1)));
+    expect(r.aggregatedGiftValue).toBe(4 * EOK + 1);
+    expect(r.priorGiftsNotAggregated).toBeUndefined();
+  });
+
+  it("PN-19 장애인 신탁 — 한도 5억원 안이면 합산하지 않고, 넘는 금액이 있으면 합산한다", () => {
+    const within = calcGiftTax(input([cash(5 * EOK)], [barred], trust(5 * EOK)));
+    expect([within.finalTax, within.priorGiftsNotAggregated]).toEqual([0, true]);
+    expect(within.warnings.some((w) => w.includes("(상증법 §52의2)"))).toBe(true);
+    // 한도를 다 써 인정액이 0원인 항목의 조문은 근거로 적지 않는다
+    const usedUp = { exemptions: [{ ruleId: "gift_living_cost", claimedAmount: EOK }, { ruleId: "gift_disabled_trust", claimedAmount: EOK, priorDisabledTrustUsed: 5 * EOK }] };
+    expect(calcGiftTax(input([cash(EOK)], [barred], usedUp)).warnings.some((w) => w.includes("가산하지 않았습니다(상증법 §46)."))).toBe(true);
+    const over = calcGiftTax(input([cash(6 * EOK)], [barred], trust(6 * EOK)));
+    expect(over.aggregatedGiftValue).toBe(5 * EOK);
+    expect(over.priorGiftsNotAggregated).toBeUndefined();
+  });
+
+  it("PN-20 채무를 뺀 나머지가 모두 비과세면 합산하지 않는다 — 한 재산 안에서도, 재산이 나뉘어도 같다", () => {
+    const same = calcGiftTax(input([cash(3 * EOK, { assumedDebtForGift: EOK })], [barred], living(2 * EOK)));
+    expect([same.finalTax, same.priorGiftsNotAggregated]).toEqual([0, true]);
+    const split = [cash(3 * EOK, { assumedDebtForGift: 3 * EOK }), cash(2 * EOK)];
+    expect(calcGiftTax(input(split, [barred], living(2 * EOK))).finalTax).toBe(0);
+  });
+
+  it("PN-21 한 재산의 초과 채무로 다른 재산의 모자란 비과세를 메우지 않는다", () => {
+    const items = [cash(3 * EOK, { assumedDebtForGift: 5 * EOK }), cash(2 * EOK)];
+    const r = calcGiftTax(input(items, [barred], living(EOK)));
+    expect(r.priorGiftsNotAggregated).toBeUndefined();
+    expect(r.finalTax).toBe(58_200_000);
+  });
+
+  it("PN-22 특례 경로 — 일반 재산이 전액 비과세면 특례분만 낸다 · 요건 미충족이면 특례 재산이 남아 합산한다", () => {
+    const items = [FUND, cash(EOK, { isSpecialTreatmentAsset: false })];
+    const r = calcGiftTax(input(items, [barred], { ...STARTUP, ...living(EOK) }));
+    expect([r.finalTax, r.priorGiftsNotAggregated]).toEqual([50_000_000, true]);
+    const ineligible = { creditInput: { ...STARTUP.creditInput!, specialTreatmentDonorAge: 50 }, ...living(EOK) };
+    expect(calcGiftTax(input(items, [barred], ineligible)).aggregatedGiftValue).toBe(14 * EOK);
+  });
+
+  it("PN-23 특례 한도를 넘어 일반으로 넘어온 가액이 있으면 합산한다", () => {
+    const items = [cash(60 * EOK, { isSpecialTreatmentAsset: true }), cash(EOK, { isSpecialTreatmentAsset: false })];
+    const r = calcGiftTax(input(items, [barred], { ...STARTUP, ...living(EOK) }));
+    expect(r.aggregatedGiftValue).toBe(14 * EOK); // 한도 50억 초과 10억 + 앞 증여 4억
+    expect(r.priorGiftsNotAggregated).toBeUndefined();
+  });
+
+  it("PN-24 전액 비과세면 대납할 세액이 없어 대납을 켜도 0원이다", () => {
+    const r = calcGiftTaxWithDonorPaidTax(input([cash(3 * EOK)], [barred], { ...living(3 * EOK), donorPaysGiftTax: true }));
+    expect([r.finalTax, r.donorPaidTaxGrossUp?.donorPaidTax]).toEqual([0, 0]);
+  });
+
+  it("PN-25 2004~2018년 명의신탁만의 신고는 비과세 입력을 쓰지 않으므로 종전대로 합산한다", () => {
+    const nominee = cash(3 * EOK, { isAggregationExcludedGift: true, aggregationExcludedClass: "nominee_trust" });
+    const p = prior({ giftDate: "2012-05-01" });
+    const r = calcGiftTax(input([nominee], [p], { giftDate: "2015-03-15", ...living(3 * EOK) }));
+    expect(r.aggregatedGiftValue).toBe(7 * EOK);
+    expect(r.priorGiftsNotAggregated).toBeUndefined();
+  });
+});

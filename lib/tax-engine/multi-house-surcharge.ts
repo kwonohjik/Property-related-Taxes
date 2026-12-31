@@ -20,6 +20,7 @@ import { applyMarriageSubtraction } from "./multi-house-surcharge-marriage-subtr
 import { marriageAnswerDecides } from "./multi-house-surcharge-spouse-notice";
 import { spouseHoldingNotices } from "./multi-house-surcharge-spouse-notice";
 import { rentalCancellationNotices } from "./rental-cancellation-deeming";
+import { rental2hoNotices } from "./rental-2ho-notices";
 import { addenda7DeemedCancellationNotices } from "./rental-cancellation-deeming";
 import { separateHouseholdGiftNotices } from "./rental-cancellation-deeming";
 import { afterDutyCancellationNotices } from "./multi-house-rental-after-duty";
@@ -27,7 +28,9 @@ import { crisisAcquisitionEcho } from "./multi-house-surcharge-holding-start";
 import { holdingStartEcho } from "./multi-house-surcharge-holding-start";
 import { holdingStartNotices } from "./multi-house-surcharge-holding-start";
 import { redevHoldingNotices } from "./multi-house-surcharge-holding-start";
-import { crisisOriginNotice, judgeCrisisAcquisitionOfHouse } from "./multi-house-surcharge-crisis-origin";
+import { CRISIS_MEMBER_ORIGIN_DATE_SPLIT_NOTICE, CRISIS_SUCCESSOR_RIGHT_ORIGIN_NOTICE, crisisOriginNotice, judgeCrisisAcquisitionOfHouse } from "./multi-house-surcharge-crisis-origin";
+import { CRISIS_CONTRIBUTION_UNSPECIFIED_NOTICE } from "./multi-house-surcharge-crisis-origin";
+import { inheritedAsNonHouseNotice } from "./transfer-inheritance-exclusion";
 import type { SurchargeSpecialRulesData } from "./schemas/rate-table.schema";
 import { MULTI_HOUSE } from "./legal-codes";
 import { CO_INHERITED_SELF_RULING } from "./legal-codes";
@@ -43,6 +46,9 @@ import { HOUSE_RIGHT_OTHER_HOUSE_ANALOGY_NOTICE } from "./surcharge-exclusion-ba
 import { isRegulatedByBjdCode } from "./data/regulated-areas";
 import { REVERSE_DOUBLE_MERGE_NOTICE } from "./one-house/merge-deeming";
 import { INHERITED_SPECIAL_OVERLAP_NOTICE } from "./one-house/overlap-notice";
+import { inventoryDeemedSurchargeNotice } from "./one-house/overlap-notice";
+import { rightsOnlyThreePlusNotice } from "./multi-house-surcharge-unverified-notices";
+import { twelveHoSideHouseNotice } from "./multi-house-surcharge-unverified-notices";
 
 // ============================================================
 // 타입 정의 — 공개 타입은 ./types/multi-house-surcharge.types 로 분리
@@ -220,6 +226,7 @@ export function determineMultiHouseSurcharge(
   const recompute = (alt: MultiHouseSurchargeInput) =>
     computeMultiHouseSurcharge(alt, houseCountRules, regulatedAreaHistory, suspensionRules, isRegulatedFallback);
   notices.push(...rentalCancellationNotices(input, result, recompute));
+  notices.push(...rental2hoNotices(input, result, recompute)); // SR1225-01 · SR1225-02 등 — 장기임대주택 판정 확인 필요
   // Q-3 — 2020.8.18. 전 임대의무기간 종료(자동말소)는 부칙 제7조로 2020.8.18. 말소로 읽었다고 알린다.
   notices.push(...addenda7DeemedCancellationNotices(input));
   // S-4 — 별도세대 증여 전 말소된 임대주택을 장기임대주택에서 뺀 것이 결론을 가를 때만 알린다.
@@ -269,6 +276,7 @@ function computeMultiHouseSurcharge(
     input.transferDate,
     input.presaleRights,
     houseCountRules,
+    input.sellingHouseId, // SR1225-44 (A3-V8) — 경고 문구의 「양도 주택」 표기
   );
   let effectiveHouseCount = step1Count.count;
   const step1Excluded = step1Count.excluded;
@@ -399,7 +407,7 @@ function computeMultiHouseSurcharge(
       exclusionReasons: [
         {
           type: "low_price_local_house",
-          detail: `양도 주택이 지방 저가주택(양도 당시 기준시가 ${price.toLocaleString("ko-KR")}, 3억 이하) — 중과 배제 (${selfLowPriceBasis})`,
+          detail: `양도 주택이 가액기준 지역 · 양도 당시 기준시가 3억원 이하 주택(기준시가 ${price.toLocaleString("ko-KR")}) — 중과 배제 (${selfLowPriceBasis})`, // SR1225-133
         },
       ],
       lowPriceSelfBasis: selfLowPriceBasis,
@@ -459,6 +467,9 @@ function computeMultiHouseSurcharge(
           detail: soleGeneralDetail(otherEffectiveHouses.length, countedRightCount), // MHS2612-MS-41 D-9
         },
       ];
+      // SR1225-97 — 12호로 뺀 다른 주택이 따로 있으면 확인 필요
+      const twelveHo = twelveHoSideHouseNotice({ exclusionReasons, countedRightCount, excludedHouses, sellingHouseId: input.sellingHouseId });
+      if (twelveHo) warnings.push(twelveHo);
       return {
         effectiveHouseCount,
         rawHouseCount,
@@ -483,7 +494,7 @@ function computeMultiHouseSurcharge(
   }
 
   // Step 6: 중과 배제 사유 및 유예 판단
-  const { isExcluded, exclusionReasons, isSuspended, suspensionBasis, suspensionDeadline, warnings: exclusionWarnings } = determineSurchargeExclusion(
+  const { isExcluded, exclusionReasons, excludedByDeemed, isSuspended, suspensionBasis, suspensionDeadline, warnings: exclusionWarnings } = determineSurchargeExclusion(
     input,
     effectiveHouseCount,
     suspensionRules,
@@ -504,13 +515,13 @@ function computeMultiHouseSurcharge(
     const undecided = input.houses.filter((h) => !excludedIds.has(h.id) && isLowPriceLocalHouseUndecidable(h));
     if (undecided.some((h) => h.id === input.sellingHouseId)) {
       warnings.push(
-        `양도 주택의 양도 당시 기준시가가 입력되지 않아 지방 저가주택(양도 당시 기준시가 3억원 이하 — ${MULTI_HOUSE.LOW_PRICE_LOCAL_BASIS}) 해당 여부를 판정하지 못했습니다 — 주택 수에 넣고 중과를 판정했습니다`,
+        `양도 주택의 양도 당시 기준시가가 입력되지 않아 가액기준 지역 · 양도 당시 기준시가 3억원 이하 주택(${MULTI_HOUSE.LOW_PRICE_LOCAL_BASIS}) 해당 여부를 판정하지 못했습니다 — 주택 수에 넣고 중과를 판정했습니다`, // SR1225-133
       );
     }
     const others = undecided.filter((h) => h.id !== input.sellingHouseId).length;
     if (others > 0) {
       warnings.push(
-        `다른 보유 주택 ${others}채의 양도 당시 기준시가가 입력되지 않아 지방 저가주택(3억원 이하 — ${MULTI_HOUSE.LOW_PRICE_LOCAL_BASIS}) 해당 여부를 판정하지 못했습니다 — 주택 수에 넣었습니다`,
+        `다른 보유 주택 ${others}채의 양도 당시 기준시가가 입력되지 않아 가액기준 지역 · 양도 당시 기준시가 3억원 이하 주택(${MULTI_HOUSE.LOW_PRICE_LOCAL_BASIS}) 해당 여부를 판정하지 못했습니다 — 주택 수에 넣었습니다`, // SR1225-133
       );
     }
     // SR1225-48 — 양도 뒤 읍에서 동으로 바뀐 곳(옛 오포읍). 읍이었다면 1호로 빠지는 행(3억원 이하·미입력)만 알린다 — 판정은 그대로(Q-27).
@@ -624,6 +635,14 @@ function computeMultiHouseSurcharge(
     ) {
       warnings.push(INHERITED_SPECIAL_OVERLAP_NOTICE);
     }
+    // SR1225-97 — 2주택 10호(`only_general_two_house`)인데 12호로 뺀 다른 주택이 따로 있으면 확인 필요
+    const twelveHo = twelveHoSideHouseNotice({ exclusionReasons, countedRightCount, excludedHouses, sellingHouseId: input.sellingHouseId });
+    if (twelveHo) warnings.push(twelveHo);
+    // SR1225-45 — 재고주택을 뺀 주택 수로 선 의제로 배제했으면 해석 미확보를 알린다. 사유 type은 의제 basis와 다를 수 있어
+    //   (권리 의제 → `right_holding_one_house` · 합가 중첩 → `*_merge`) 「배제 1로 배제했다」는 표지로 가른다.
+    if (input.deemedRestsOnInventoryExclusion === true && excludedByDeemed === true && input.deemedOneHouseBy155) {
+      warnings.push(inventoryDeemedSurchargeNotice(input.deemedOneHouseSource));
+    }
     return {
       effectiveHouseCount,
       rawHouseCount,
@@ -651,6 +670,19 @@ function computeMultiHouseSurcharge(
   //   취득 경위(같은 세대원 증여·상속 · 2009.3.15. 이전 소유 상가 원조합원)가 막으면 세율 배제를 하지 않고 `crisisOriginBar`로 알린다(집행기준 104-0-9·10 — `multi-house-surcharge-crisis-origin.ts`).
   const crisisJudgment = sellingHouse && isRegulatedAtTransfer ? judgeCrisisAcquisitionOfHouse(sellingHouse) : undefined;
   const statutoryRateExcluded = crisisJudgment?.excluded === true;
+  if (crisisJudgment?.successorRightOrigin && !isSuspended) warnings.push(CRISIS_SUCCESSOR_RIGHT_ORIGIN_NOTICE); // SR1225-55 — 결정 Q-32
+  // SR1225-35 — 토지 · 상가를 상속받아 출자한 완공 주택은 7호 · §155② 의제의 상속받은 주택으로 보지 않았다(확인 필요)
+  const nonHouseInherited = input.houses.filter((h) => h.isInherited && h.nonHeirBequest !== true && h.inheritedAsNonHouse !== undefined);
+  if (nonHouseInherited.length > 0) warnings.push(inheritedAsNonHouseNotice(nonHouseInherited));
+  if (crisisJudgment?.memberOriginDateSplit && !isSuspended) warnings.push(CRISIS_MEMBER_ORIGIN_DATE_SPLIT_NOTICE); // SR1225-52 — 추가 결정 10
+  if (crisisJudgment?.contributionUnspecified && !isSuspended) warnings.push(CRISIS_CONTRIBUTION_UNSPECIFIED_NOTICE); // SR1225-56 — 결정 Q-33
+  // SR1225-40 — 중과가 남고 양도 주택 말고 산입한 주택 없이 권리만 있는 합 3 이상 세대(영 §167의4③4호 — 직접 해석 없음)
+  if (!statutoryRateExcluded && !isSuspended) {
+    const excludedIds = new Set(excludedHouses.map((e) => e.houseId));
+    const otherCountedHouseCount = input.houses.filter((h) => h.id !== input.sellingHouseId && !excludedIds.has(h.id)).length;
+    const rightsOnly = rightsOnlyThreePlusNotice({ countedRightCount, effectiveHouseCount, otherCountedHouseCount });
+    if (rightsOnly) warnings.push(rightsOnly);
+  }
 
   return {
     effectiveHouseCount,

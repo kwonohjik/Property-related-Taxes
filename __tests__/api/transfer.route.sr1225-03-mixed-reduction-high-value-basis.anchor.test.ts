@@ -9,7 +9,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/db/tax-rates", async (o) => ({ ...(await o<typeof import("@/lib/db/tax-rates")>()), preloadTaxRates: vi.fn() }));
 
 import { loadFallbackTransferRates, preloadTaxRates } from "@/lib/db/tax-rates";
-import { LAND, MIX, mkForm, run, shares, type J } from "./_helpers/sr1225-mixed-forms";
+import { count, LAND, MIX, mkForm, run, shares, type J } from "./_helpers/sr1225-mixed-forms";
 
 beforeEach(() => {
   vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never);
@@ -52,6 +52,32 @@ describe("SR1225-03 겸용 × §99의3 고가주택 판정 가액", () => {
     const { result } = await run(mkForm({ assets: [SUWON(price)], n }));
     const step = result.steps.find((s: J) => s.id === "income-deduction-new-housing");
     expect(step.title).toBe(`§99의3 신축주택 과세특례 — ${verdict} (주택분)`);
+  });
+
+  // D1-V8 — 주택 카드가 비과세로 끝나면 카드 엔진은 감면을 평가하지 않는다. 겸용 엔진의 «적용 불가» 사유를 결과 경고에 자산 이름과 함께 한 번 싣는다.
+  it.each([
+    ["12억 + 1원", "1200000001"],
+    ["15억", "1500000000"],
+  ])("함께 양도 — 1세대1주택 비과세 %s: 적용 불가 사유가 남는다", async (_l, price) => {
+    const r = await run(mkForm({ assets: [SUWON(price), LAND()], n: 0 }));
+    const reasons = r.warnings.filter((w) => w.includes("§99의3 신축주택 과세특례 — 적용 불가"));
+    expect(reasons).toHaveLength(1);
+    expect(reasons[0]).toMatch(/^\[.+\] 조세특례제한법|^\[.+\] §99의3/);
+    expect(reasons[0]).toContain("고가주택");
+  });
+
+  it.each([
+    ["1세대1주택 12억 — 고가주택 아님", "1200000000", 0],
+    ["2주택 15억 — 차감 적용", "1500000000", 1],
+  ])("함께 양도 대조 %s: 적용 불가 경고 없음", async (_l, price, n) => {
+    const r = await run(mkForm({ assets: [SUWON(price), LAND()], n }));
+    expect(count(r.warnings, "적용 불가")).toBe(0);
+  });
+
+  it("함께 양도 대조 25억 — 주택 카드가 스스로 사유를 내면 경고를 겹쳐 싣지 않는다", async () => {
+    const r = await run(mkForm({ assets: [SUWON("2500000000"), LAND()], n: 0 }));
+    expect(r.cards.some((c: J) => c.steps?.some((s: J) => String(s.label ?? "").includes("§99의3") && String(s.label ?? "").includes("적용 불가")))).toBe(true);
+    expect(count(r.warnings, "§99의3 신축주택 과세특례 — 적용 불가")).toBe(0);
   });
 
   it("15억 — 지분 60/40도 같은 결론", async () => {

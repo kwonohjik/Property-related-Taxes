@@ -191,6 +191,22 @@ test.describe("검증 오류 → 입력칸 이동 (키 전수)", () => {
           }, c.field),
         )
         .toMatchObject(c.assetIndex != null ? { inField: true, card: String(c.assetIndex) } : { inField: true });
+      // 부드러운 스크롤이 끝난 뒤에 본다 — 지나가는 중에 잠깐 보이는 것을 통과로 읽지 않는다.
+      await page.evaluate(
+        () =>
+          new Promise<void>((resolve) => {
+            let last = Number.NaN;
+            let still = 0;
+            const tick = () => {
+              const top = document.activeElement?.getBoundingClientRect().top ?? 0;
+              still = top === last ? still + 1 : 0;
+              last = top;
+              if (still >= 10) resolve();
+              else requestAnimationFrame(tick);
+            };
+            requestAnimationFrame(tick);
+          }),
+      );
       await expect(page.locator(":focus")).toBeInViewport();
     });
   }

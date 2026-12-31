@@ -33,6 +33,13 @@ import { isRegulatedByBjdCode } from "@/lib/tax-engine/data/regulated-areas";
 import { isRetroSurchargeReliefPeriod, isSurchargeReliefPeriod } from "@/lib/tax-engine/data/multi-house-surcharge-rate-history";
 import { effectiveWasRegulatedAtAcquisition } from "@/lib/calc/effective-regulated-at-acquisition";
 import { toOptionalDate } from "@/lib/api/date-coerce";
+import { judgeRegulatedArea, type RegulatedAreaResult } from "@/lib/regulated-area";
+import { buildFinalHouseRestartPayload } from "@/lib/calc/final-house-restart";
+import { buildExemptionProvisoPayload } from "@/lib/calc/exemption-proviso-payload";
+import { toEngineOneHouseExemptionProviso, type OneHouseExemptionProvisoApiPayload } from "@/lib/api/exemption-proviso-coerce";
+import { toEngineFinalHouseRestart, type FinalHouseRestartApiPayload } from "@/lib/api/final-house-restart-coerce";
+import { meetsOneHouseHoldingResidence } from "@/lib/tax-engine/transfer-tax-exemption-requirements";
+import { ONE_HOUSE_RESIDENCE } from "@/lib/tax-engine/legal-codes/transfer-one-house";
 import { threeHouseMergeRequirementsHold } from "@/lib/tax-engine/one-house/merge-confirm-warnings";
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 import { buildSameHouseholdInheritancePayload } from "@/lib/calc/transfer-tax-api-helpers";
@@ -63,6 +70,22 @@ function ymd(v: Date | string | undefined): string {
 export function giftBurdenedRegionCode(item: Pick<EstateItem, "estateAddress">): string | undefined {
   const pnu = item.estateAddress?.pnu;
   return pnu && pnu.length >= 10 ? pnu.slice(0, 10) : undefined;
+}
+
+/**
+ * 법정동코드가 없는 소재지(직접 입력한 주소) — 있으면 조정대상지역을 주소 문자열로 판정한다. 양도세 계산기 ④의
+ * `calcStoredRegulatedFlags`와 같은 규칙(도로명 → 지번 순 · 코드가 있으면 코드 판정)이고 같은 판정 함수(`judgeRegulatedArea`)를 쓴다.
+ */
+export function giftBurdenedAddressText(item: Pick<EstateItem, "estateAddress">): string | undefined {
+  if (giftBurdenedRegionCode(item)) return undefined;
+  const text = item.estateAddress?.road || item.estateAddress?.jibun || "";
+  return text.trim().length >= 2 ? text : undefined;
+}
+
+/** 주소 문자열 판정 — 날짜나 주소가 없으면 `undefined`(판정하지 않았다). */
+export function giftBurdenedJudgeByText(address: string | undefined, date: Date | string | undefined): RegulatedAreaResult | undefined {
+  const d = ymd(date);
+  return address && d ? judgeRegulatedArea({ address }, d) : undefined;
 }
 
 /**
@@ -106,12 +129,14 @@ export function giftBurdenedRegulatedByAddress(
 export function giftBurdenedEffectiveWasRegulatedAtAcquisition(
   bgt: Pick<BurdenedGiftTransferTaxInput, "acquisitionDate" | "regionInDesignatedDistrict" | "wasRegulatedAtAcquisition">,
   regionCode: string | undefined,
+  /** 직접 입력한 주소(`giftBurdenedAddressText`) — 토글을 만지지 않았으면 이 주소로 판정한다 */
+  addressText?: string,
 ): boolean {
   return effectiveWasRegulatedAtAcquisition({
     regionCode,
     regionInDesignatedDistrict: bgt.regionInDesignatedDistrict,
     judgmentDate: ymd(bgt.acquisitionDate),
-    stored: bgt.wasRegulatedAtAcquisition,
+    stored: bgt.wasRegulatedAtAcquisition ?? giftBurdenedJudgeByText(addressText, bgt.acquisitionDate)?.isRegulated,
   });
 }
 
@@ -140,7 +165,7 @@ export function giftBurdenedDistrictResetPatch(
  * **사용자가 직접 만진 토글은 덮어쓰지 않는다**. (양도세 계산기는 2026-10-11 결정 #5(G7-6)로 주소가 있으면 토글을 숨기고 주소
  * 판정만 쓴다 — 이 화면은 그 정렬(옵션 C)을 별도 결정으로 미뤘다.) 계산기의 「만짐」 표지(`isRegulatedAreaTouched`)는 여기서는 저장값의 유무다 —
  * ⑤는 토글을 만지면 `true`/`false`를 그대로 저장하고, 안 만졌으면 저장값이 없다(`undefined`).
- * 주소가 없으면 저장값(없으면 아님)이다 — 종전 동작 그대로.
+ * 법정동코드 없이 주소만 직접 입력했으면 안 만진 토글은 주소 문자열로 판정한다(계산기와 같다). 주소도 없으면 저장값(없으면 아님)이다.
  *
  * 이 값은 엔진의 중과(§104⑦ — 양도 주택 명부가 없는 경로의 폴백)·단기세율·§155①2호 폴백 판정에 쓰인다.
  */
@@ -148,23 +173,33 @@ export function giftBurdenedEffectiveIsRegulatedArea(
   bgt: Pick<BurdenedGiftTransferTaxInput, "isRegulatedArea" | "regionInDesignatedDistrict">,
   regionCode: string | undefined,
   giftDate: string | undefined,
+  /** 직접 입력한 주소(`giftBurdenedAddressText`) — 법정동코드가 없을 때만 있다 */
+  addressText?: string,
 ): boolean {
   if (bgt.isRegulatedArea !== undefined) return bgt.isRegulatedArea === true;
-  return giftBurdenedRegulatedByAddress(regionCode, undefined, giftDate, bgt.regionInDesignatedDistrict).atGift ?? false;
+  return (
+    giftBurdenedRegulatedByAddress(regionCode, undefined, giftDate, bgt.regionInDesignatedDistrict).atGift ??
+    giftBurdenedJudgeByText(addressText, giftDate)?.isRegulated ??
+    false
+  );
 }
 
 /**
- * 중과 가산율 완화 대상을 묻는 범위(§104⑧) — 양도시(증여일) 조정대상지역 · 세대 주택 2 이상 · 2026.5.10.~2028.12.31. 증여.
- * ⑤ 노출과 ④ 전송이 함께 쓴다. 이 화면에는 보유 주택 목록이 없어 엔진도 같은 사실(원시 플래그)로 중과를 정한다.
+ * 중과 가산율 완화 대상을 묻는 범위(§104⑧) — 양도시(증여일) 조정대상지역 · 세대 주택과 조합원입주권 · 분양권의 합 2 이상(법 §104⑦2호 ·
+ * SR1225-36) · 2026.5.10.~2028.12.31. 증여. ⑤ 노출과 ④ 전송이 함께 쓴다. 이 화면에는 보유 주택 목록이 없어 엔진도 같은 사실(원시 플래그)로 중과를 정한다.
  */
 export function giftBurdenedSurchargeReliefInScope(
-  bgt: Pick<BurdenedGiftTransferTaxInput, "isRegulatedArea" | "regionInDesignatedDistrict" | "householdHousingCount">,
+  bgt: Pick<BurdenedGiftTransferTaxInput, "isRegulatedArea" | "regionInDesignatedDistrict" | "householdHousingCount" | "householdRightCount">,
   regionCode: string | undefined,
   giftDate: string | undefined,
+  addressText?: string,
 ): boolean {
   const gift = toOptionalDate(giftDate);
   return (
-    !!gift && isSurchargeReliefPeriod(gift) && (bgt.householdHousingCount ?? 1) >= 2 && giftBurdenedEffectiveIsRegulatedArea(bgt, regionCode, giftDate)
+    !!gift &&
+    isSurchargeReliefPeriod(gift) &&
+    (bgt.householdHousingCount ?? 1) + (bgt.householdRightCount ?? 0) >= 2 &&
+    giftBurdenedEffectiveIsRegulatedArea(bgt, regionCode, giftDate, addressText)
   );
 }
 
@@ -212,6 +247,7 @@ export function giftBurdenedOneHouseSlice(
     provisoExpropriationDate: bgt.provisoExpropriationDate ?? "",
     provisoBusinessApprovalDate: bgt.provisoBusinessApprovalDate ?? "",
     provisoRentalLeaseResidenceMonths: bgt.provisoRentalLeaseResidenceMonths ?? "",
+    provisoRentalLeaseStartDate: bgt.provisoRentalLeaseStartDate ?? "",
     provisoPreContractNoHouse: bgt.provisoPreContractNoHouse === true,
     proviso4hoBusinessRegDate: bgt.proviso4hoBusinessRegDate ?? "",
     proviso4hoRentalRegDate: bgt.proviso4hoRentalRegDate ?? "",
@@ -419,13 +455,16 @@ export function giftBurdenedMergeAgeError(bgt: BurdenedGiftTransferTaxInput): st
 /**
  * 입력 화면의 「세대 3주택 합가 특례는 판정하지 않습니다」 카드를 띄울지 — 결과 화면의 엔진 고지
  * (`mergeConfirmWarnings`)와 **같은 술어**다: 증여자 세대가 1세대(ON)이고 주택 수 3이며 합가 특례 요건
- * (먼저 양도 · 합가일 이전 취득 · 기한 내 · 합가 후 양도 · 동거봉양이면 직계존속 연령)이 모두 설 때만. 1세대 OFF면 구성과 무관하게 과세라
+ * (먼저 양도 · 합가일 이전 취득 · 기한 내 · 합가 후 양도 · 동거봉양이면 직계존속 연령)과 §154① 보유·거주 요건(D-93 · Q-31)이 모두 설 때만. 1세대 OFF면 구성과 무관하게 과세라
  * 계산기로 안내하지 않는다(토글 아래 1세대 안내가 먼저 보인다 — 결정 #24 조건 5 · #25 조건 1).
  * 증여 화면 양도일은 증여일(`transferDate`) — 모르면 요건을 알 수 없어 띄우지 않는다(결과 고지가 이어받는다).
+ * 엔진의 「비과세·부분 비과세가 아님」 관문은 입력 화면이 결과를 모르므로 보지 않는다.
  */
 export function giftBurdenedThreeHouseMergeNoticeNeeded(
   bgt: BurdenedGiftTransferTaxInput,
   transferDate: string | undefined,
+  regionCode: string | undefined,
+  addressText?: string,
 ): boolean {
   if (bgt.isOneHousehold !== true || (bgt.householdHousingCount ?? 1) !== 3) return false;
   const transfer = toOptionalDate(transferDate);
@@ -440,7 +479,47 @@ export function giftBurdenedThreeHouseMergeNoticeNeeded(
     isFirstTransferredInMerge: bgt.isFirstTransferredInMerge === true,
     acquisitionDate: acquisition,
     transferDate: transfer,
-  });
+  }) && giftBurdenedMeetsHoldingResidence(bgt, transferDate, regionCode, addressText, acquisition, transfer);
+}
+
+/**
+ * §154① 보유·거주 요건 — 결과 고지와 같은 엔진 술어에, ④가 싣는 leaf와 route가 쓰는 날짜 변환을 그대로 넣는다.
+ */
+function giftBurdenedMeetsHoldingResidence(
+  bgt: BurdenedGiftTransferTaxInput,
+  giftDate: string | undefined,
+  regionCode: string | undefined,
+  addressText: string | undefined,
+  acquisitionDate: Date,
+  transferDate: Date,
+): boolean {
+  const slice = giftBurdenedOneHouseSlice(bgt, giftDate);
+  const proviso = buildExemptionProvisoPayload(slice, giftBurdenedProvisoMode(bgt)) as {
+    oneHouseExemptionProviso?: OneHouseExemptionProvisoApiPayload;
+  };
+  const restart = buildFinalHouseRestartPayload(slice, giftBurdenedFinalHouseRestartInScope(bgt, giftDate)) as {
+    finalOneHouseRestart?: FinalHouseRestartApiPayload;
+  };
+  const inherited = buildGiftBurdenedInheritancePayload(bgt, true);
+  return meetsOneHouseHoldingResidence(
+    {
+      acquisitionDate,
+      transferDate,
+      householdHousingCount: 3,
+      residencePeriodMonths: bgt.residencePeriodMonths ?? 0,
+      wasRegulatedAtAcquisition: giftBurdenedEffectiveWasRegulatedAtAcquisition(bgt, regionCode, addressText),
+      regionCode,
+      regionInDesignatedDistrict: regionCode ? bgt.regionInDesignatedDistrict : undefined,
+      acquisitionCause: inherited.acquisitionCause as "inheritance" | undefined,
+      decedentSameHouseholdBeforeInheritance: inherited.decedentSameHouseholdBeforeInheritance as boolean | undefined,
+      decedentCohabitationHoldingStartDate: toOptionalDate(inherited.decedentCohabitationHoldingStartDate as string | undefined),
+      decedentCohabitationResidenceMonths: inherited.decedentCohabitationResidenceMonths as number | undefined,
+      winWinRentalHouse: giftBurdenedWinWinInScope(bgt) ? toWinWinRentalHouseFact(giftBurdenedWinWinSlice(bgt)) : undefined,
+      oneHouseExemptionProviso: toEngineOneHouseExemptionProviso(proviso.oneHouseExemptionProviso),
+      finalOneHouseRestart: toEngineFinalHouseRestart(restart.finalOneHouseRestart),
+    },
+    { minHoldingYears: 2, ...ONE_HOUSE_RESIDENCE },
+  );
 }
 
 /** ④ — 계산기와 같은 leaf. 게이트 밖이면 키 없음. */

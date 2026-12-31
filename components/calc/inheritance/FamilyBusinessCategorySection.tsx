@@ -26,8 +26,14 @@
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
+import { CurrencyInput } from "@/components/calc/inputs/CurrencyInput";
+import { parseAmount } from "@/components/calc/inputs/CurrencyInput";
+import { needsFamilyBusinessLeasedValue } from "@/lib/tax-engine/deductions/family-business-value";
 import type { AssetCategory, EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { FamilyBusinessCategory } from "@/lib/tax-engine/types/inheritance-family-business.types";
+import { inheritanceDeductionArticles } from "@/lib/tax-engine/data/inheritance-deduction-article";
+import { shortArticle } from "@/lib/tax-engine/data/inheritance-deduction-article";
+import { dualExclusionNote } from "@/lib/tax-engine/data/inheritance-deduction-article";
 
 /**
  * 가업상속재산 분류 입력이 불가능한 자산 카테고리 (§15⑤ 미해당).
@@ -63,11 +69,14 @@ function getDefaultFamilyBusinessCategory(
 export interface FamilyBusinessCategorySectionProps {
   item: EstateItem;
   onUpdate: (updated: EstateItem) => void;
+  /** 상속개시일 (YYYY-MM-DD) — 조문 번호를 그 시행본으로 적는다 */
+  deathDate?: string;
 }
 
 export function FamilyBusinessCategorySection({
   item,
   onUpdate,
+  deathDate,
 }: FamilyBusinessCategorySectionProps) {
   // 금융·현금·예금: 가업 자산 불가 — 미렌더
   if (FAMILY_BUSINESS_INELIGIBLE_CATEGORIES.includes(item.category)) {
@@ -75,6 +84,7 @@ export function FamilyBusinessCategorySection({
   }
 
   const isActive = item.familyBusinessCategory !== undefined;
+  const { familyBusiness: businessArticle } = inheritanceDeductionArticles(deathDate);
 
   const isStock =
     item.category === "listed_stock" || item.category === "unlisted_stock";
@@ -109,7 +119,7 @@ export function FamilyBusinessCategorySection({
         lawLinks="상증법"
         tone="amber"
         size="sm"
-        title="가업상속 재산 (§18의2 + 상증령 §15⑤)"
+        title={`가업상속 재산 (${shortArticle(businessArticle)} + 상증령 §15⑤)`}
         description={
           isActive
             ? "활성화됨 — 가업 자산 분류를 선택하세요."
@@ -118,7 +128,7 @@ export function FamilyBusinessCategorySection({
         checked={isActive}
         // 🔴 IG-107 — FarmingCategorySection과 대칭. 상세 근거는 그쪽 주석 참조.
         disabled={!isActive && item.farmingCategory != null}
-        disabledReason="영농상속 재산으로 분류돼 있습니다 — 영농·가업 분류는 동시 선택할 수 없습니다 (상증령 §15⑤·§16⑤)."
+        disabledReason={`영농상속 재산으로 분류돼 있습니다 — 영농·가업 분류는 동시 선택할 수 없습니다 (${dualExclusionNote(deathDate)}).`}
         onCheckedChange={(v) => {
           if (v) {
             onUpdate({
@@ -130,7 +140,9 @@ export function FamilyBusinessCategorySection({
             onUpdate({
               ...item,
               familyBusinessCategory: undefined,
+              familyBusinessLeasedValue: undefined,
               corporateNonBusinessAssets: undefined,
+              corporateBusinessAssets: undefined,
               corporateTotalAssets: undefined,
             });
           }
@@ -142,7 +154,7 @@ export function FamilyBusinessCategorySection({
             가업 자산 분류
           </p>
           <div className="flex flex-wrap gap-1.5">
-            <LawArticleModal legalBasis="상증법 §18의2" label="§18의2 가업상속공제" />
+            <LawArticleModal legalBasis={businessArticle} label={`${shortArticle(businessArticle)} 가업상속공제`} />
             <LawArticleModal legalBasis="상증령 §15" label="상증령 §15 가업상속재산" />
           </div>
           <RadioCardGroup<FamilyBusinessCategory>
@@ -156,6 +168,19 @@ export function FamilyBusinessCategorySection({
           <p className="text-micro text-amber-700 dark:text-amber-300 bg-amber-100/60 dark:bg-amber-900/30 rounded p-2">
             ⓘ {FB_CATEGORY_OPTIONS.find((o) => o.value === item.familyBusinessCategory)?.description}
           </p>
+          {needsFamilyBusinessLeasedValue(item) && (
+            <div className="space-y-1" data-testid="fb-leased-value">
+              <CurrencyInput
+                label="임대 부분 가액"
+                value={item.familyBusinessLeasedValue === undefined ? "" : String(item.familyBusinessLeasedValue)}
+                onChange={(v) => onUpdate({ ...item, familyBusinessLeasedValue: v === "" ? undefined : parseAmount(v) })}
+              />
+              <p className="text-micro text-amber-700 dark:text-amber-300">
+                임대한 부분은 가업에 직접 사용하는 자산이 아니어서 공제에서 뺍니다(상증령 §15⑤1호). 임대한 부분이 없으면 0을
+                입력하세요. 한 건물을 나누는 방법(면적·기준시가 비율)은 확인 필요입니다. 2017.2.7. 이후 상속은 임대보증금을 담보채무로도 뺍니다.
+              </p>
+            </div>
+          )}
         </div>
       )}
     </div>

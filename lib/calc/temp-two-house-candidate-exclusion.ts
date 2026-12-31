@@ -75,6 +75,8 @@ function inheritanceJudgmentInput(form: CandidateFormLike) {
     ...h,
     acquisitionDate: toOptionalDate(h.acquisitionDate as string | undefined),
     inheritedDate: toOptionalDate(h.inheritedDate as string | undefined),
+    originalMemberHouseAcquisitionDate: toOptionalDate(h.originalMemberHouseAcquisitionDate as string | undefined),
+    selfRebuildHouseAcquisitionDate: toOptionalDate(h.selfRebuildHouseAcquisitionDate as string | undefined),
   })) as unknown as HouseInfo[];
   const general = buildInheritanceGeneralHousePayload({
     houses: form.houses ?? [],

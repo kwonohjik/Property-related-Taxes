@@ -17,6 +17,8 @@ import { computeEarliestDate } from "./NewConstructionDateBlock";
 import { CompanionAcqInheritanceBlock } from "./CompanionAcqInheritanceBlock";
 import { InheritanceIncidentalCostField } from "./inheritance/InheritanceIncidentalCostField";
 import { CompanionAcqGiftBlock } from "./CompanionAcqGiftBlock";
+import { LandHouseholdField } from "./LandHouseholdField";
+import { useLandHouseholdQuestion } from "./LandHouseholdField";
 import { isRedevSuccessorAptActualOnly } from "@/lib/calc/redev-acquisition-price-source";
 import { isRedevSuccessorAptEstimable } from "@/lib/calc/redev-acquisition-price-source";
 import { GiftHouseStdPriceSection } from "./GiftHouseStdPriceSection";
@@ -90,6 +92,8 @@ export function CompanionAcquisitionCauseSection({
   isFractionalSplit,
   transferStdIsApportionKey,
 }: Props) {
+  // 부수토지 카드의 동일세대 질문에 「예」면 증여자 취득일이 필수다(⑧과 같은 술어)
+  const landHouseholdQ = useLandHouseholdQuestion(asset);
   // 일반건물(토지+건물 일괄) — 토지/건물 2카드로 분리 표시
   if (asset.assetKind === "general_building") {
     return (
@@ -387,6 +391,7 @@ export function CompanionAcquisitionCauseSection({
           // 다필지 — 필지 칸이 취득가액(④⑧과 같은 술어 · 3차 C-4)
           parcelReportedElsewhere={parcelSkipsSec163_9}
           donorDateRequiredForHousehold={giftHouseholdAsked}
+          donorDateRequiredForLandHousehold={landHouseholdQ?.host === "card" && landHouseholdQ.answer === "yes"}
           incidentalCostSlot={<InheritanceIncidentalCostField asset={asset} onChange={onChange} />}
         />
       )}
@@ -450,6 +455,9 @@ export function CompanionAcquisitionCauseSection({
           hasCompanions={hasCompanions}
         />
       )}
+
+      {/* 부수토지 카드의 동일세대 질문 — 상속·증여·이월과세 입력 뒤(증여일·증여자 취득일을 읽는다). 분리취득 주택은 토지 날짜 칸 뒤에서 묻는다. */}
+      <LandHouseholdField asset={asset} onChange={onChange} host="card" />
 
       {/* 파트 이월과세 C(증여자가 토지·건물을 다른 날 취득) — 수증자 파트 자본적지출 + 양도가액 구분·양도시 기준시가(축 A).
           노출 술어는 ④ 전송·⑧ 필수와 같은 `effectiveCarryoverDonorSplit` 하나다. */}

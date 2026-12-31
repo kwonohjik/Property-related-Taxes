@@ -130,7 +130,7 @@ export {
   UNSOLD_98_9_FROM,
   UNSOLD_98_9_TO,
   UNSOLD_98_9_PERIOD_LABEL,
-  UNSOLD_98_9_PRICE_LIMIT,
+  unsold989PriceLimit,
   UNSOLD_98_9_AREA_LIMIT_SQM,
   type HouseCountExclusionResolution,
 } from "./unsold-98-9";

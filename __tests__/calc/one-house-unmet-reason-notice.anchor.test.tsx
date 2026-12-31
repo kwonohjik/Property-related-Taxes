@@ -53,7 +53,7 @@ const E1_RHE = {
   }],
 };
 const E1 = sale(GANGNAM, "2022-10-01", "0", PARENTAL,
-  [other("a", "2018-09-27", { mergeOrigin: "counterpart_side" }), other("b", "2018-09-27", { mergeOrigin: "counterpart_side", isLongTermRental: true })],
+  [other("a", "2018-09-27", { mergeOrigin: "counterpart_side" }), other("b", "2018-09-27", { mergeOrigin: "counterpart_side", isLongTermRental: true, rentalType: "A", rentalStartOfficialPrice: "300000000" })],
   { rentalHousingException: E1_RHE });
 /** 완공APT(V-2) — 원조합원 취득 2017-09-01(조정) · 인가 2019-06-01 · 거주 0 · 12억 이하 */
 const REDEV = redevAptForm({

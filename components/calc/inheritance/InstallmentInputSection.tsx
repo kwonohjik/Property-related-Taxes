@@ -21,11 +21,13 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { installmentMaxYearsFor, type FormState, type FormSet } from "./shared";
+import { resolveInheritanceFilingStatus } from "./shared";
 import { getInheritanceFilingDueDates } from "@/lib/calc/inheritance-gift-filing-deadline";
 import { inheritanceFilingAddressOf } from "@/lib/calc/inheritance-gift-filing-deadline";
 import { installmentElectionsFor } from "@/lib/calc/installment-elections";
 import { DateInput } from "@/components/ui/date-input";
 import { InstallmentFamilyBusinessFields } from "./InstallmentFamilyBusinessFields";
+import { InstallmentCollateralFields } from "./InstallmentCollateralFields";
 import { installmentFbEraBlock } from "@/lib/calc/inheritance-installment-family-business";
 
 export function InstallmentInputSection({
@@ -36,6 +38,8 @@ export function InstallmentInputSection({
   set: FormSet;
 }) {
   const maxYears = installmentMaxYearsFor(form.deathDate);
+  // 기한 후 신고는 분납이 없다 — 켜 둔 값이 남아 있어도 꺼진 것으로 다룬다(⑧·입력 요약과 같은 판정)
+  const lateFiling = resolveInheritanceFilingStatus(form) === "late";
   const yearOptions = Array.from({ length: maxYears }, (_, i) => String(i + 1));
   const isPre2022 = maxYears < 10;
   // 가업상속재산분은 2023.1.1. 전 상속개시면 기간이 달라 일정표를 만들지 않는다 (일반분 2022.1.1.과 시작일이 다르다)
@@ -57,10 +61,14 @@ export function InstallmentInputSection({
         tone="sky"
         title="분납 신청 (상증법 §70②)"
         description="결정세액 1천만원 초과 시 신고기한 경과 후 2개월 이내 분할납부. 1천만~2천만은 1천만 초과분, 2천만 초과는 50% 이하를 분납할 수 있습니다."
-        checked={form.splitPaymentEnabled}
+        checked={form.splitPaymentEnabled && !lateFiling}
         onCheckedChange={(v) => set({ splitPaymentEnabled: v })}
-        disabled={form.installmentEnabled}
-        disabledReason="연부연납(§71) 신청 중에는 분납을 신청할 수 없습니다 (§70② 단서)."
+        disabled={form.installmentEnabled || lateFiling}
+        disabledReason={
+          lateFiling
+            ? "기한 후 신고는 분납을 적용하지 않고 전액을 바로 납부합니다(§70②)."
+            : "연부연납(§71) 신청 중에는 분납을 신청할 수 없습니다 (§70② 단서)."
+        }
       >
         <div className="space-y-3 pt-1">
           <FieldCard
@@ -84,7 +92,7 @@ export function InstallmentInputSection({
         description="결정세액 2천만원 초과 시 분할납부 — 일반 10년(2022. 1. 1. 전 상속개시는 5년) / 가업상속 20년(2023. 1. 1. 전 상속개시는 계산하지 않음). 결과 화면에 회차별 일정표(일자·원금·가산금·합계)가 표시됩니다."
         checked={form.installmentEnabled}
         onCheckedChange={(v) => set({ installmentEnabled: v })}
-        disabled={form.splitPaymentEnabled}
+        disabled={form.splitPaymentEnabled && !lateFiling}
         disabledReason="분납(§70②) 신청 중에는 연부연납을 신청할 수 없습니다 (§70② 단서)."
       >
         <div className="space-y-3 pt-1">
@@ -123,6 +131,8 @@ export function InstallmentInputSection({
           </FieldCard>
           </div>
 
+          <InstallmentCollateralFields value={form.installmentCollateral} onChange={(v) => set({ installmentCollateral: v })} />
+
           {/* 가업상속재산 포함 (§71②1가·§68②) */}
           <ToggleCard
             lawLinks="상증법"
@@ -143,7 +153,6 @@ export function InstallmentInputSection({
           {/* 가산율 적용 방법 부칙 선택 — 계산과 같은 날짜로 가른다 */}
           {elections.elect2020Amendment && (
             <ToggleCard
-              lawLinks="상증법 시행령"
               tone="amber"
               size="sm"
               title="2020. 2. 11. 개정 가산율 적용 신청 (상증령 부칙 제12조)"
@@ -154,7 +163,7 @@ export function InstallmentInputSection({
           )}
           {elections.optOut2023Split && (!elections.elect2020Amendment || form.installmentElect2020) && (
             <ToggleCard
-              lawLinks="상증법 시행령"
+              lawRefs={[{ label: "§69②", legalBasis: "상속세및증여세법 시행령 §69②" }]}
               tone="amber"
               size="sm"
               title="상증령 §69② 적용 안 함 선택 (부칙 제9조②)"

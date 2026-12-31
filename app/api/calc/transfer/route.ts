@@ -10,6 +10,7 @@
 import { mixedLongResidenceOf } from "@/lib/tax-engine/transfer-tax-mixed-use-long-residence";
 import { rentalPhrpPriceFieldErrors } from "@/lib/api/rental-phrp-price-guard";
 import { rentalResidenceNoRosterFieldErrors } from "@/lib/api/rental-residence-roster-guard";
+import { rentalTypeRequiredFieldErrors } from "@/lib/api/rental-type-required-guard";
 import { NextRequest, NextResponse } from "next/server";
 import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
 import { calculateTransferTax, type TransferTaxInput } from "@/lib/tax-engine/transfer-tax";
@@ -31,6 +32,7 @@ import { CURRENT_LAW_REVISION_LEVEL } from "@/lib/tax-engine/data/amendment-2027
 import {
   propertySchema as inputSchema,
 } from "@/lib/api/transfer-tax-schema";
+import { refinePresaleRightValues } from "@/lib/api/transfer-tax-schema-presale-right-refines";
 import { buildTransferEngineInput } from "./engine-input";
 import { substituteRelatedPartyPrice } from "./related-party-price-substitution";
 import { BUYER_PAID_TAX_MESSAGES, isBuyerPaidTaxRequested } from "@/lib/calc/buyer-paid-tax-scope";
@@ -60,6 +62,9 @@ function okJson<T extends object>(body: { data: T }) {
 // ============================================================
 // POST handler (⑫-2, ⑫-3)
 // ============================================================
+
+/** SR1225-43 — 가액기준 지역 권리의 가액은 계산기 · 다주택 중과 판정 메뉴에서만 묻는다(1주택 판정 메뉴는 같은 `propertySchema`를 쓰므로 여기서 덧붙인다). */
+const singleInputSchema = inputSchema.superRefine(refinePresaleRightValues);
 
 export async function POST(request: NextRequest) {
   // 단계 0: Rate Limiting — 분당 30회 (C6)
@@ -92,7 +97,7 @@ export async function POST(request: NextRequest) {
   }
 
   // 단계 2: Zod 검증
-  const parsed = inputSchema.safeParse(body);
+  const parsed = singleInputSchema.safeParse(body);
   if (!parsed.success) {
     const fieldErrors: Record<string, string[]> = {};
     for (const issue of parsed.error.issues) {
@@ -140,6 +145,15 @@ export async function POST(request: NextRequest) {
           ),
         },
       },
+      { status: 400 },
+    );
+  }
+
+  // 단계 2a-2: SR1225-12 — 장기임대 선언 행의 유형(가~자목) 필수(결정 Q-8 · ⑧과 같은 술어). 1세대1주택 판정 route는 받지 않아 여기서 막는다.
+  const rentalTypeErrors = rentalTypeRequiredFieldErrors(parsed.data.houses, parsed.data.transferDate);
+  if (rentalTypeErrors) {
+    return NextResponse.json(
+      { error: { code: TaxErrorCode.INVALID_INPUT, message: "입력값이 올바르지 않습니다", fieldErrors: rentalTypeErrors } },
       { status: 400 },
     );
   }
@@ -290,6 +304,7 @@ export async function POST(request: NextRequest) {
         wasRegulatedAtAcquisition: data.wasRegulatedAtAcquisition,
         regionCode: data.regionCode,
         regionInDesignatedDistrict: data.regionInDesignatedDistrict,
+        landWasRegulatedAtAcquisition: data.landWasRegulatedAtAcquisition,
         oneHouseExemptionProviso: engineInput.oneHouseExemptionProviso,
         temporaryTwoHouse: engineInput.temporaryTwoHouse,
         rightThreeYearException: engineInput.rightThreeYearException, // SR1225-04

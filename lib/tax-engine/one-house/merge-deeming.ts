@@ -21,10 +21,12 @@
  *   E-3: 일시적 2주택(부칙 양도일 분기 포함) · E-3.5: §155④⑤ 합가 · F-1: ①+④⑤ 3주택 중첩
  */
 
+import { sellingAcquiredOnForMerge } from "./merge-composition";
 import { isWithinDeadline } from "../civil-period";
 import { TEMP_TWO_HOUSE_PROVISO_REASONS } from "../legal-codes";
 import { resolveMergeExemptionYears } from "../data/merge-exemption-era";
 import { marriageRentalSidesOf, resolveDoubleMergeComposition, resolveMergeComposition } from "./merge-composition";
+import { doneeHouseholdBlocksDeeming } from "./donee-household";
 import { parentalCareAgeVerdict, PARENTAL_CARE_AGE_CONFIRM_NOTICE } from "./parental-care-age";
 import type { TransferTaxInput, TemporaryTwoHouseDelayReason } from "../types/transfer.types";
 import { judgeNewHouseOrigin, type NewHouseOriginVerdict } from "./new-house-origin";
@@ -58,7 +60,15 @@ export type DeemedOneHouseReqInput = ExemptionReqInput &
   MergeDeemingReqInput &
   Pick<
     TransferTaxInput,
-    "isRegulatedArea" | "isOneHousehold" | "temporaryTwoHouse" | "householdHousingCount" | "ruralHouse" | "rightThreeYearException"
+    | "isRegulatedArea"
+    | "isOneHousehold"
+    | "temporaryTwoHouse"
+    | "householdHousingCount"
+    | "ruralHouse"
+    // §155⑥1호 — ①과 겹친 3주택(D3 `heritageTemporaryTwoHouseOverlapCountHolds`)의 주택 수 게이트가 읽는다
+    | "culturalHeritageHouse"
+    | "culturalHeritageHouseId"
+    | "rightThreeYearException"
   >;
 
 /** §155④⑤ 합가 의제 성립 판정 입력 — `resolveMergeDeeming` 전용 narrowing. */
@@ -77,6 +87,7 @@ export type MergeDeemingReqInput = Pick<
   | "knownHouseExclusionHouseIds"
   | "noMergeRosterInputPath"
   | "rentalHousingException"
+  | "doneeHousehold"
 >;
 
 /** §155⑱ 각 호 라벨 (exemptReason 표시용) — 내부 id 노출 금지 원칙에 따라 한국어로 환원 */
@@ -287,12 +298,14 @@ function matchMergeGateAndComposition(
   skipParentAgeGate = false,
 ): { kind: "marriage" | "parental_care"; mergeDate: Date; composition: ReturnType<typeof resolveMergeComposition> } | undefined {
   if (input.isFirstTransferredInMerge !== true) return undefined;
+  // 부담부증여 수증자가 같은 세대(또는 모름)면 합가 의제가 서지 않는다 — 재산세과-150 · 부동산거래관리과-38
+  if (doneeHouseholdBlocksDeeming(input.doneeHousehold)) return undefined;
   const axis = resolveTwoHouseMergeAxis(input);
   if (!axis) return undefined;
   const { kind, mergeDate } = axis;
   // 합가(혼인) 전 양도는 「합침으로써 2주택」이 아직 성립하지 않았다.
   if (input.transferDate < mergeDate) return undefined;
-  if (input.acquisitionDate > mergeDate) return undefined;
+  if (sellingAcquiredOnForMerge(input) > mergeDate) return undefined;
   // 동거봉양은 「60세 이상의 직계존속을 동거봉양하기 위하여」 — 연령 요건(결정 #9). 미선택(모름)·미해당은 불성립이다.
   if (kind === "parental_care" && !skipParentAgeGate && parentalCareAgeVerdict(input.parentalCareMerge?.parentAge, "155_4", input.transferDate) !== "met") {
     return undefined;
@@ -513,7 +526,8 @@ export function matchDoubleMergeApartFromWindow(
   if (!order) return undefined;
   if (!doubleMergeHouseCountHolds(input)) return undefined;
   if (input.isFirstTransferredInMerge !== true) return undefined;
-  if (input.transferDate < order.secondDate || input.acquisitionDate > order.firstDate) return undefined;
+  if (doneeHouseholdBlocksDeeming(input.doneeHousehold)) return undefined; // 단일 합가와 같은 게이트
+  if (input.transferDate < order.secondDate || sellingAcquiredOnForMerge(input) > order.firstDate) return undefined;
   // 이중 합가에는 동거봉양 합가가 반드시 들어 있다 — 직계존속 연령 요건(결정 #9).
   if (parentalCareAgeVerdict(input.parentalCareMerge?.parentAge, "155_4", input.transferDate) !== "met") return undefined;
   const composition = resolveDoubleMergeComposition({

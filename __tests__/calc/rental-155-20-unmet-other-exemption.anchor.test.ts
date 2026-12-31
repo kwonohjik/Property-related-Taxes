@@ -64,7 +64,7 @@ const RHE_B = {
   standardPriceAtTransferForPhrp: "300,000,000",
 };
 const rentalRow = (acq = "2023-01-01", isLongTermRental = true) =>
-  houseRow("r1", acq, { region: "non_capital", regionCode: NR, officialPrice: "100000000", isApartment: false, acquisitionOrigin: "general", isLongTermRental } as never);
+  houseRow("r1", acq, { region: "non_capital", regionCode: NR, officialPrice: "100000000", isApartment: false, acquisitionOrigin: "general", isLongTermRental, rentalType: "A", rentalStartOfficialPrice: "100000000" } as never);
 
 function form(o: { price?: string; count?: string; houses?: ReturnType<typeof rentalRow>[]; rhe?: object | null }) {
   return redevAptForm({

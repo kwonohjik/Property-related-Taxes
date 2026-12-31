@@ -35,7 +35,7 @@ beforeEach(() => {
 
 type L = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const interval = (...p: [string, string][]) => ({ residenceInputMode: "interval", residencePeriods: p.map(([moveInDate, moveOutDate]) => ({ moveInDate, moveOutDate })) });
-const LAND_ONLY = { selfOwns: "land_only", buildingOwnerSameHousehold: true, buildingOwnerHouseholdMerged: false, hasSeperateLandAcquisitionDate: false, fixedAcquisitionPrice: "900,000,000" };
+const LAND_ONLY = { selfOwns: "land_only", buildingOwnerSameHousehold: true, landOnlyBuildingSoldTogether: true, buildingOwnerHouseholdMerged: false, hasSeperateLandAcquisitionDate: false, fixedAcquisitionPrice: "900,000,000" };
 const BOTH = { hasSeperateLandAcquisitionDate: true };
 const house = (id: number, o: L) => ({
   ...makeDefaultAsset(id), addressJibun: "서울 강남구 테스트동 1-1", assetKind: "housing", acquisitionCause: "purchase", acquisitionDate: "2010-03-01",

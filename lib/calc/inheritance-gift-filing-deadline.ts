@@ -22,6 +22,8 @@ import { addDays } from "@/lib/tax-engine/utc-date";
 import { monthEndPeriodEnd, periodEndFromMonths } from "@/lib/tax-engine/civil-period";
 import { NATIONAL_TAX_DEADLINE_SPECIAL_5 } from "@/lib/tax-engine/legal-codes/common";
 import { INH } from "@/lib/tax-engine/legal-codes";
+import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
+import { isRealIsoDate } from "@/lib/tax-engine/utc-date";
 import { filingDeadlineFrom } from "@/lib/tax-engine/inheritance-gift-filing-era";
 import { inheritanceFilingMonths } from "@/lib/tax-engine/inheritance-gift-filing-era";
 import { requiresAllHeirsAbroad } from "@/lib/tax-engine/inheritance-gift-filing-era";
@@ -66,6 +68,17 @@ function buildDueDates(base: Date, months: number): FilingDueDates {
 export function displayDueDate(iso: string): string {
   const ext = extendedFilingDeadline(iso);
   return ext === iso ? iso : `${ext} (${iso}이 토요일·일요일·공휴일이라 다음 날, ${NATIONAL_TAX_DEADLINE_SPECIAL_5})`;
+}
+
+/**
+ * 기한 후 신고는 분납하지 않고 전액을 바로 납부한다 — 그 이유. 상속·증여 공용(분납 카드 · 별지9호 ㊹ · ⑧ 검증 · 증여 ④).
+ * 분납기한(§70② 「납부기한이 지난 후 2개월 이내」) 안에 한 기한 후 신고의 분납 가부는 명문이 없어,
+ * 신고 시점과 관계없이 분납 없음으로 정했다(사용자 결정 2026-12-27, 신고서 리뷰 N-57).
+ * @param lateFilingDate 기한 후 신고일 — 기한 후 신고가 아니면 빈칸·undefined
+ */
+export function lateFilingSplitBlockReason(lateFilingDate: string | undefined): string | undefined {
+  if (!lateFilingDate || !isRealIsoDate(lateFilingDate)) return undefined;
+  return `기한 후 신고분은 분납을 적용하지 않고 전액을 바로 납부하는 것으로 계산합니다(${TAX_CREDIT.SPLIT_PAYMENT}).`;
 }
 
 /** 증여세 신고·분납기한 (§68① 말일 + 3개월 · 2009.1.1. 전 증여는 증여일부터 3월). giftDate 미입력·오류 시 undefined. */

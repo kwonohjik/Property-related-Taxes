@@ -142,9 +142,9 @@ function matchesLitigationHousing(house: HouseInfo, transferDate: Date): boolean
 
 /**
  * 나목4) 표 지역 판정 — 계약일부터 양도 기한 개월수(4 또는 6).
- * 강남4구(서초·송파·용산 포함)는 4개월. 그 외 2025-10-16 지정 조정대상지역(서울 나머지 21구 +
- * 경기 신규지정 12개 시군구)은 6개월. 그 외(용인기흥·구리 등 2026-07-01 지정)는 보수적 4개월.
- * regionCode 미제공 시에도 보수적 4개월(§7 — 근사 방향은 UI 경고로 안내, 여기선 배제로 이어지지 않음).
+ * 나목4) 표(서울 21구 + 경기 12개 시·구 — 2025-10-16 지정 조정대상지역)는 6개월, 그 밖은 4개월이다(강남4구 ·
+ * 용인 기흥구 · 구리시 등 2026-07-01 지정 포함 — SR1225-49 · 결정 Q-28: 조문에 「2026.5.9. 당시 조정대상지역」 요건이 없다).
+ * regionCode 미제공이면 null — 표 지역인지 몰라 기한을 셀 수 없다.
  *
  * 단일 진실: REGULATED_REGIONS(data/regulated-areas.ts) 데이터에서 직접 파생 — 명단 하드코딩 금지.
  */
@@ -167,7 +167,7 @@ export function transitionExemptionMonths(
   regionCode: string | undefined,
   regions: RegulatedRegion[] = REGULATED_REGIONS,
 ): number | null {
-  // 소재지 미확보 — 나·다목 대상 지역 판정 불가(근거 없이 배제하지 않음). UI가 소재지 입력 유도.
+  // 소재지 미확보 — 4개월·6개월을 가를 수 없다(근거 없이 배제하지 않음). UI가 소재지 입력 유도.
   if (!regionCode) return null;
   const sgg = regionCode.slice(0, 5);
   if (SURCHARGE_TRANSITION_FOUR_MONTH_SGG.has(sgg)) return SURCHARGE_TRANSITION.MONTHS_DEFAULT;
@@ -183,10 +183,9 @@ export function transitionExemptionMonths(
   if (hasDesignation20251016(sgg)) return SURCHARGE_TRANSITION.MONTHS_TABLE_REGION;
   if (sgg.startsWith("11") && hasDesignation20251016("11")) return SURCHARGE_TRANSITION.MONTHS_TABLE_REGION;
 
-  // 강남4구·2025-10-16 지정 지역이 아니면 나·다목 경과조치 대상 아님.
-  // 나·다목은 "2026-05-09까지 허가신청/계약"이 요건이므로, 그 시점에 조정대상지역이 아니었던
-  // 지역(예: 용인 기흥·구리 등 2026-07-01 지정)은 처음부터 대상이 될 수 없다 → null(부적용).
-  return null;
+  // SR1225-49 — 표 밖 지역은 본문의 4개월(나목 2026-05-10 이후 계약은 절대기한 2026-09-09). 양도일에 조정대상지역이
+  // 아니면 중과 자체가 없어 이 값은 쓰이지 않는다.
+  return SURCHARGE_TRANSITION.MONTHS_DEFAULT;
 }
 
 /**
@@ -204,7 +203,7 @@ export function transitionExemptionMonths(
  * `isSuspended`일 때만 싣는다(`multi-house-surcharge.ts` `surchargeSuspensionBasis`·`surchargeSuspensionDeadline`).
  */
 export type GraceUnmetCode =
-  | "region" // 소재지가 나·다목 대상 지역(강남4구·2025-10-16 지정) 아님
+  | "region" // 소재지(법정동코드) 미확보 — 4개월·6개월을 가를 수 없다(SR1225-49)
   | "na1_application" // 나목1) 허가 신청일 없음 또는 2026-05-09 뒤
   | "na2_permit" // 나목2) 허가 받지 않음
   | "deposit" // 나목3)·다목1) 계약금 지급받은 사실 증빙 미확인
@@ -237,8 +236,7 @@ export function checkGracePeriodExemption(
   const contractAfter0510 = contractDate > cutoff;
   const unmet: GraceUnmetCode[] = [];
 
-  // 소재지가 나·다목 경과조치 대상 지역(강남4구 또는 2025-10-16 지정)이 아니면 부적용.
-  // 미확보·2026-07-01 지정(용인기흥·구리 등)은 2026-05-09 기준 조정대상이 아니므로 나·다목 성립 불가.
+  // 소재지 미확보 — 4개월·6개월을 가를 수 없어 나·다목을 인정하지 않는다(SR1225-49).
   if (months === null) unmet.push("region");
   if (isLandPermitTarget) {
     if (!permitApplicationDate || permitApplicationDate > cutoff) unmet.push("na1_application");
@@ -394,6 +392,8 @@ export function determineSurchargeExclusion(
 ): {
   isExcluded: boolean;
   exclusionReasons: ExclusionReason[];
+  /** 배제 1(1세대1주택 의제)로 배제했는가 — 의제에 딸린 고지(SR1225-45)를 사유 type과 의제 basis 대조 없이 가른다 */
+  excludedByDeemed?: true;
   isSuspended: boolean;
   suspensionBasis?: "a" | "na" | "da";
   suspensionDeadline?: Date;
@@ -420,7 +420,7 @@ export function determineSurchargeExclusion(
   );
   if (deemedReason) {
     exclusionReasons.push(deemedReason);
-    return { isExcluded: true, exclusionReasons, isSuspended: false, ...(deemedNotices.length > 0 ? { warnings: deemedNotices } : {}) };
+    return { isExcluded: true, exclusionReasons, excludedByDeemed: true, isSuspended: false, ...(deemedNotices.length > 0 ? { warnings: deemedNotices } : {}) };
   }
 
   // 배제 4: ⑪ 공고일 이전 매매계약 + 계약금 수령 증빙 — 2018.8.28. 이후 양도분부터(제29242호 부칙 제5조 · E-14j)
@@ -456,6 +456,15 @@ export function determineSurchargeExclusion(
   if (effectiveHouseCount >= 2 && sellingHouse) {
     // MHS2612-MS-41 — 권리 수를 함께 본다(주택·권리 각 1개 세대는 §167의11①2호, 합 3 이상은 §167의4③2호 준용)
     const selfBasis = (threeHouse: string) => selfExclusionBasis(threeHouse, { countedRightCount, effectiveHouseCount });
+    // 12호(가~라목) 양도 주택 자체 — 3주택+ §167의3①12호 · 2주택 §167의10①12호 · 주택+권리 각 1 §167의11①11호 · 합 3+ §167의4③6호
+    const twelveHoSelfBasis = (threeHouse: string) =>
+      countedRightCount > 0
+        ? effectiveHouseCount >= 3
+          ? MULTI_HOUSE.SECOND_HOME_SELF_HOUSE_RIGHT_3PLUS_BASIS
+          : MULTI_HOUSE.SECOND_HOME_SELF_HOUSE_RIGHT_ONE_EACH_BASIS
+        : effectiveHouseCount >= 3
+          ? threeHouse
+          : MULTI_HOUSE.SECOND_HOME_SELF_TWO_HOUSE_BASIS;
 
     if (isSurchargeExemptInherited(sellingHouse, input.transferDate)) {
       exclusionReasons.push({
@@ -486,7 +495,7 @@ export function determineSurchargeExclusion(
       exclusionReasons.push({
         type: "mortgage_execution_3years",
         // 응당일 당일·§161 연장일은 만 연수가 3이라 「N년」 표기가 「3년 미경과」와 모순된다 — 기간 문언으로 적는다(E-11).
-        detail: `저당권 실행·채권변제 취득(${sellingHouse.acquisitionDate.toISOString().slice(0, 10)})부터 3년이 경과하지 아니한 양도`,
+        detail: `저당권 실행·채권변제 취득(${sellingHouse.acquisitionDate.toISOString().slice(0, 10)})부터 3년이 경과하지 아니한 양도 (${selfBasis(MULTI_HOUSE.MORTGAGE_EXECUTION_8HO)})`, // SR1225-100
       });
       return { isExcluded: true, exclusionReasons, isSuspended: false };
     }
@@ -494,7 +503,7 @@ export function determineSurchargeExclusion(
     if (sellingHouse.isEmployeeHousing && (sellingHouse.freeProvisionYears ?? 0) >= 10) {
       exclusionReasons.push({
         type: "employee_housing_10years",
-        detail: `사원용 주택 ${sellingHouse.freeProvisionYears}년 무상 제공 (10년 이상)`,
+        detail: `사원용 주택 ${sellingHouse.freeProvisionYears}년 무상 제공 (10년 이상) (${selfBasis(MULTI_HOUSE.EMPLOYEE_HOUSING_4HO)})`, // SR1225-100
       });
       return { isExcluded: true, exclusionReasons, isSuspended: false };
     }
@@ -506,15 +515,15 @@ export function determineSurchargeExclusion(
         //   「조특법 특례」 배제가 함께 나와도 출처를 알 수 없었다(리뷰 US-19).
         detail: sellingHouse.isUnsoldHousing && !sellingHouse.isTaxSpecialExemption
           ? `조특법 감면 미분양·신축주택 (${surchargeExclusionBasis(undefined, { countedRightCount, effectiveHouseCount })})`
-          : sellingHouse.taxSpecialExemptionAutoId
-            ? "조세특례제한법 특례 적용 주택 — 입력한 감면의 요건 판정으로 적용"
-            : "조세특례제한법 특례 적용 주택 — 「조특법 감면주택」 선언으로 적용",
+          : sellingHouse.taxSpecialExemptionAutoId // SR1225-100 — 근거 조문(자동 판정 id로 3호·5호 구분)
+            ? `조세특례제한법 특례 적용 주택 — 입력한 감면의 요건 판정으로 적용 (${surchargeExclusionBasis(sellingHouse.taxSpecialExemptionAutoId, { countedRightCount, effectiveHouseCount })})`
+            : `조세특례제한법 특례 적용 주택 — 「조특법 감면주택」 선언으로 적용 (${surchargeExclusionBasis(undefined, { countedRightCount, effectiveHouseCount })})`,
       });
       return { isExcluded: true, exclusionReasons, isSuspended: false };
     }
 
     if (sellingHouse.isCulturalHeritage) {
-      exclusionReasons.push({ type: "cultural_heritage", detail: "국가유산(문화재) 주택" });
+      exclusionReasons.push({ type: "cultural_heritage", detail: `국가유산(문화재) 주택 (${selfBasis(MULTI_HOUSE.CULTURAL_HERITAGE_6HO)})` }); // SR1225-100
       return { isExcluded: true, exclusionReasons, isSuspended: false };
     }
 
@@ -531,7 +540,7 @@ export function determineSurchargeExclusion(
     if (isTaxIncentiveRentalHousingExempt(sellingHouse, input.transferDate)) {
       exclusionReasons.push({
         type: "tax_incentive_rental",
-        detail: `조특법 감면 장기임대주택 (국민주택 ${calcTaxIncentiveRentalPeriodYears(sellingHouse, input.transferDate)}년 임대)`,
+        detail: `조특법 감면 장기임대주택 (국민주택 ${calcTaxIncentiveRentalPeriodYears(sellingHouse, input.transferDate)}년 임대) (${selfBasis(MULTI_HOUSE.TAX_INCENTIVE_RENTAL_3_BASIS)})`, // SR1225-100
       });
       return { isExcluded: true, exclusionReasons, isSuspended: false };
     }
@@ -542,7 +551,8 @@ export function determineSurchargeExclusion(
     if (isSmallNewHouseSpecial(sellingHouse, input.transferDate)) {
       exclusionReasons.push({
         type: "small_new_house",
-        detail: formatSmallNewHouseDetail(sellingHouse), // MHS2612-MS-53
+        // SR1225-100 — 근거는 다·라목과 같은 네 갈래(세대 주택·권리 수). 주택 수 산정 문구(`formatSmallNewHouseDetail`)는 그대로 둔다
+        detail: `${formatSmallNewHouseDetail(sellingHouse)} — 중과 배제 (${twelveHoSelfBasis(MULTI_HOUSE.SMALL_NEW_HOUSE_12_A_B)})`, // MHS2612-MS-53
       });
       return { isExcluded: true, exclusionReasons, isSuspended: false };
     }
@@ -551,14 +561,7 @@ export function determineSurchargeExclusion(
     // 빼도 나머지가 2채 이상이면 여기에 닿는다 — 종전에는 가·나목만 봐서 세컨드홈을 팔면 나머지 주택 수로
     // 중과했다. 주택 수 산정과 같은 술어(`resolvePopulationDeclineSecondHome`)를 쓴다(경고는 산정 단계가 이미 냈다).
     if (resolvePopulationDeclineSecondHome(sellingHouse, input.houses, input.presaleRights, input.transferDate)?.qualifies) {
-      const basis =
-        countedRightCount > 0
-          ? effectiveHouseCount >= 3
-            ? MULTI_HOUSE.SECOND_HOME_SELF_HOUSE_RIGHT_3PLUS_BASIS
-            : MULTI_HOUSE.SECOND_HOME_SELF_HOUSE_RIGHT_ONE_EACH_BASIS
-          : effectiveHouseCount >= 3
-            ? MULTI_HOUSE.SECOND_HOME_SELF_THREE_HOUSE_BASIS
-            : MULTI_HOUSE.SECOND_HOME_SELF_TWO_HOUSE_BASIS;
+      const basis = twelveHoSelfBasis(MULTI_HOUSE.SECOND_HOME_SELF_THREE_HOUSE_BASIS);
       exclusionReasons.push({
         type: "population_decline_second_home",
         detail: `양도 주택이 인구감소지역 세컨드홈(취득 ${sellingHouse.acquisitionDate.toISOString().slice(0, 10)}) — 중과 배제 (${basis})`,
@@ -718,6 +721,8 @@ export function determineSurchargeExclusion(
       }
     } else if (suspensionRules) {
       suspended = isSurchargeSuspended(suspensionRules, input.transferDate, surchargeKey);
+      // SR1225-118 — 양도일 창(가목)으로 유예했다. 보유 2년 게이트 안이라 가목 요건이 모두 섰다.
+      if (suspended) suspensionBasis = "a";
     }
   }
 

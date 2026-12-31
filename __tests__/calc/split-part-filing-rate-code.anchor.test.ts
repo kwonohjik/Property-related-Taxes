@@ -168,14 +168,26 @@ describe("B-3 비주택 · 토지 장기 + 건물 1년 6개월 이익 — 파트
     expect(c).toMatchObject({ land: "1-10", building: "1-15" });
     expect(c.total).toBeUndefined();
   });
-  it("다건(1호 동액 · 파트를 남기는 분기) — 자산 단위 호(104-1-2)를 쓰지 않는다: 건별·합산 열 빈칸", () => {
+  const tieAsset = () => nonHouse({ landSale: 1_331_999_995, bldSale: 600_000_000, bldAcq: 300_000_000, landAcqDate: "2018-03-20" });
+
+  it("다건(1호 동액 · 파트를 남기는 분기 · 합산 2호) — 자산 단위 호(104-1-2)를 쓰지 않는다: 건별·합산 열 빈칸", () => {
     // V-5: 이 분기는 `...base`라 자산 echo `rateClause`가 104-1-2(건물 취득일 기준)였고 합산 열에 1-15가 찍혔다.
-    const items = [nonHouse({ landSale: 1_331_999_995, bldSale: 600_000_000, bldAcq: 300_000_000, landAcqDate: "2018-03-20" }), pairLand()];
-    const a = aggOf(items);
+    // 1년 미만 주택(70%)을 함께 넣어야 합산이 2호를 채택한다.
+    const a = aggOf([tieAsset(), { ...pairLand(), propertyType: "housing", householdHousingCount: 1, acquisitionDate: D("2022-10-01") }]);
     const props = a.properties as unknown as PerPropertyBreakdown[];
+    expect(a.comparedTaxApplied).not.toBe("general");
     expect((props[0] as unknown as O).rateClause).toBe("104-1-2"); // 그룹 키는 그대로(세액 축)
     const f = engineForm("general_building");
     expect(multiCodes(props, a, f)).toEqual({ perAsset: undefined, aggColumn: undefined });
+  });
+
+  it("다건 §104⑤1호(전체 누진) 채택 — 자산 열은 1호의 코드 1-10", () => {
+    const a = aggOf([tieAsset(), pairLand()]);
+    const props = a.properties as unknown as PerPropertyBreakdown[];
+    expect(a.comparedTaxApplied).toBe("general");
+    expect((props[0] as unknown as O).rateClause).toBe("104-1-1");
+    const f = engineForm("general_building");
+    expect(multiCodes(props, a, f)).toEqual({ perAsset: "1-10", aggColumn: "1-10" });
   });
 });
 

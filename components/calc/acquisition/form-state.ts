@@ -121,6 +121,8 @@ export interface FormState extends VeteranCalamityFormFields, LocalReductionForm
   acquiredBy: string;
   /** 시행령 §22 비영리사업자 해당 — 상속 외 무상취득 2.8%(§11①2호 단서). 비영리법인 선택 시만 표시·전송 */
   isNonprofitBusinessOperator: boolean;
+  /** 법인 합병·분할에 따른 취득(§11⑤) */
+  isMergerOrDivision: boolean;
   /** 차량·기계장비·선박·항공기 종류(지방세법 §12①) — 물건 유형과 맞는 값만 표시·전송 */
   nonRealtyKind: string;
   /** 차량·기계장비 — 시가표준액보다 적은 신고가액을 인정하는 사유(영 §18의3①). "" = 해당 없음 */
@@ -202,6 +204,8 @@ export interface FormState extends VeteranCalamityFormFields, LocalReductionForm
   saleProvenPayment: string;
   /** 주택의 부속토지만 취득 — 저가 거래 차액을 전체 주택으로 환산(영 §11의3·§18의2) */
   isHouseLandOnly: boolean;
+  /** 부속토지만 — 신축·증축한 주택의 건물 소유자(배우자·직계 포함)가 취득(§11④) */
+  isHouseLandBuildingOwner: boolean;
 
   // ─── [P1 v3] §13의2④ 조정지역 지정 전 계약 보호 ───
   /** 계약일이 조정지역 지정고시일 이전인지 */
@@ -521,6 +525,7 @@ export const INITIAL_FORM: FormState = {
   acquisitionCause: "purchase",
   acquiredBy: "individual",
   isNonprofitBusinessOperator: false,
+  isMergerOrDivision: false,
   nonRealtyKind: "",
   vehiclePriceException: "",
   inheritedVehicleExempt: "",
@@ -574,6 +579,7 @@ export const INITIAL_FORM: FormState = {
   saleSellerRelation: "",
   saleProvenPayment: "",
   isHouseLandOnly: false,
+  isHouseLandBuildingOwner: false,
 
   // P1 §13의2④
   contractDateBeforeRegulation: false,

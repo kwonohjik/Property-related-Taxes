@@ -243,8 +243,8 @@ describe("이미 추가된 회차 — 예전에 불러온 행을 고칠 수 있�
   });
 });
 
-describe("증여 모드 후보는 바뀌지 않는다", () => {
-  it("전액·일부 감면 이력 모두 후보로 남고 행 값도 그대로", () => {
+describe("증여 모드 후보는 빼지 않는다", () => {
+  it("전액·일부 감면 이력 모두 후보로 남고 가액·⑤·⑦은 그대로 · 행에는 감면 표시와 과세부분 ㉯를 옮긴다", () => {
     const records = [rec("F", gift("2020-03-01", [farm(5 * EOK)])), rec("P", gift("2021-03-01", [farm(10 * EOK)]))];
     const { candidates, warnings } = filterPriorGiftCandidates(records, "2025-06-01", null, [], "father");
     expect(warnings).toEqual([]);
@@ -252,9 +252,12 @@ describe("증여 모드 후보는 바뀌지 않는다", () => {
       ["P", 1_000_000_000, 950_000_000, 225_000_000],
       ["F", 500_000_000, 450_000_000, 80_000_000],
     ]);
-    expect(candidates.flatMap((c) => candidateToPriorGifts(c)).map((g) => [g.giftAmount, g.farmlandReductionApplied])).toEqual([
-      [1_000_000_000, undefined],
-      [500_000_000, undefined],
+    // 일부 감면 ㉯ = 10억 − 10억×1억÷2.25억 = 555,555,556 · 전액 감면은 0
+    expect(
+      candidates.flatMap((c) => candidateToPriorGifts(c)).map((g) => [g.giftAmount, g.farmlandReductionApplied, g.farmlandTaxablePortion]),
+    ).toEqual([
+      [1_000_000_000, true, 555_555_556],
+      [500_000_000, true, 0],
     ]);
   });
 

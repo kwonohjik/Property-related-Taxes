@@ -156,6 +156,7 @@ const defaultFormData: TransferFormData = {
   provisoExpropriationDate: "",
   provisoBusinessApprovalDate: "",
   provisoRentalLeaseResidenceMonths: "",
+  provisoRentalLeaseStartDate: "",
   provisoPreContractNoHouse: false,
   proviso4hoBusinessRegDate: "",
   proviso4hoRentalRegDate: "",

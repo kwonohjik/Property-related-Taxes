@@ -26,6 +26,7 @@ export interface LegacyFormState {
   acquisitionCause?: string;
   acquiredBy?: string;
   isNonprofitBusinessOperator?: boolean;
+  isMergerOrDivision?: boolean;
   nonRealtyKind?: string;
   vehiclePriceException?: string;
   inheritedVehicleExempt?: string;
@@ -117,6 +118,7 @@ export function normalizeAcquisitionForm(
     isNonprofitBusinessOperator: typeof legacy.isNonprofitBusinessOperator === "boolean"
       ? legacy.isNonprofitBusinessOperator
       : INITIAL_FORM.isNonprofitBusinessOperator,
+    isMergerOrDivision: typeof legacy.isMergerOrDivision === "boolean" ? legacy.isMergerOrDivision : INITIAL_FORM.isMergerOrDivision,
     nonRealtyKind: typeof legacy.nonRealtyKind === "string" ? legacy.nonRealtyKind : INITIAL_FORM.nonRealtyKind,
     vehiclePriceException: typeof legacy.vehiclePriceException === "string" ? legacy.vehiclePriceException : INITIAL_FORM.vehiclePriceException,
     inheritedVehicleExempt: typeof legacy.inheritedVehicleExempt === "string" ? legacy.inheritedVehicleExempt : INITIAL_FORM.inheritedVehicleExempt,
@@ -200,6 +202,7 @@ export function normalizeAcquisitionForm(
     saleSellerRelation: (legacy.saleSellerRelation as string) ?? INITIAL_FORM.saleSellerRelation,
     saleProvenPayment: (legacy.saleProvenPayment as string) ?? INITIAL_FORM.saleProvenPayment,
     isHouseLandOnly: legacy.isHouseLandOnly === true,
+    isHouseLandBuildingOwner: legacy.isHouseLandBuildingOwner === true,
 
     contractDateBeforeRegulation: typeof legacy.contractDateBeforeRegulation === "boolean"
       ? (legacy.contractDateBeforeRegulation as boolean)

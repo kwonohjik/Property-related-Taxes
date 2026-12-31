@@ -10,10 +10,13 @@
  */
 
 import { familyBusinessInputIssues } from "./family-business-input-issues";
+import { familyBusinessLeasedValueIssues } from "./family-business-input-issues";
+import { familyBusinessYearsIssue } from "./family-business-input-issues";
 import { deathDateBelowTaxFloor } from "./inheritance-required-inputs";
-import { PRE_1997_INHERITANCE_TAX_MESSAGE } from "./inheritance-required-inputs";
-import { inheritancePre2001CorporateDoneeGift } from "./inheritance-required-inputs";
-import { PRE_2001_CORPORATE_DONEE_GIFT_MESSAGE } from "./inheritance-required-inputs";
+import { PRE_2016_INHERITANCE_TAX_MESSAGE } from "./inheritance-required-inputs";
+import { unrealDeathDateMessage } from "./inheritance-required-inputs";
+import { familyBusinessAmendedClaim } from "./inheritance-required-inputs";
+import { FAMILY_BUSINESS_AMENDED_MESSAGE } from "./inheritance-required-inputs";
 import { inheritancePre2000GiftsOver30B } from "./pre-2000-gift-rate-transition";
 import { PRE_2000_GIFTS_OVER_30B_MESSAGE } from "./pre-2000-gift-rate-transition";
 import { familyBusinessMultiDoneeAutoTaxBase } from "./inheritance-required-inputs";
@@ -24,6 +27,7 @@ import { inheritancePriorGiftsSpecialDoneeError } from "./special-treatment-rela
 import { inheritancePriorGiftsLegateeKinshipError } from "./prior-gift-legatee-kinship-rule";
 import { inheritanceManualPriorGiftsError } from "./prior-gift-manual-row-rule";
 import { priorGiftsSpecialDirectTaxError } from "./prior-gift-auto-tax";
+import { priorGiftsOtherParentError } from "./prior-gift-other-parent";
 import { priorGiftsDateError } from "./prior-gift-date-rule";
 import { inheritancePriorGiftsTaxBaseError } from "./prior-gift-tax-base-rule";
 import { FAMILY_BUSINESS_MULTI_DONEE_MESSAGE } from "./inheritance-required-inputs";
@@ -36,8 +40,14 @@ import { emptyEstateIssue } from "@/lib/tax-engine/presumed-inheritance";
 import { passbookEchoIssue, presumedEraIssue } from "@/lib/tax-engine/presumed-inheritance";
 import { presumedWithoutHeirIssue } from "@/lib/tax-engine/presumed-inheritance";
 import { statutoryHeirIds } from "@/lib/tax-engine/inheritance-legal-share";
+import { duplicateCohabitantIssues } from "@/lib/calc/cohabitant-duplicate-heir-rule";
+import { duplicateHeirIssues } from "@/lib/calc/cohabitant-duplicate-heir-rule";
+import { substituteRankConflictIssue } from "./inheritance-validate-substitute";
 import { undividedWithoutHeirIssue } from "@/lib/tax-engine/inheritance-legal-share";
+import { kinshipDegreeMissingIssue } from "@/lib/tax-engine/inheritance-legal-share";
 import { corporateShareholderEraIssue } from "@/lib/tax-engine/inheritance-corporate-shareholder-era";
+import { corporateShareholderHeirLinkIssue } from "@/lib/tax-engine/inheritance-corporate-shareholder-era";
+import { corporateShareholderInputIssue } from "./corporate-shareholder-input-issue";
 import { calcDividendDifferenceSection18_2 } from "@/lib/tax-engine/property-valuation/dividend-difference-section-63-2-3";
 import type {
   InheritanceTaxInput,
@@ -54,16 +64,29 @@ import { injectSavingsAccrualIfAuto } from "@/lib/tax-engine/property-valuation"
 import { casualtyLossIssues } from "@/lib/calc/casualty-loss-input-issues";
 import { section22ConflictIssues } from "@/lib/tax-engine/section22-major-shareholder-conflict";
 import { validateUnlistedStockV2 } from "./inheritance-validate-unlisted";
+import { farmingQualificationRequiredIssue } from "./inheritance-farming-issue";
 import { listedStockPremiumError } from "./inheritance-validate-unlisted";
 export { validateUnlistedStockV2 };
 import { isCompleteResidentNumber } from "@/lib/calc/resident-number";
+import { isPassportNumber } from "@/lib/calc/resident-number";
 import { isLateFilingWithinDeadline } from "@/lib/tax-engine/late-filing-reduction";
 import { lateFilingWithinDeadlineMessage } from "@/lib/tax-engine/late-filing-reduction";
+import { underReportAmendmentIssue } from "@/lib/tax-engine/inheritance-gift-penalty";
 import { heirLacksBirthDateSource } from "@/lib/calc/inheritance-required-inputs";
+import { cohabitantBirthDateIssues } from "@/lib/calc/inheritance-required-inputs";
+import { extraSpouseIndex } from "@/lib/calc/inheritance-required-inputs";
+import { MULTIPLE_SPOUSE_MESSAGE } from "@/lib/calc/inheritance-required-inputs";
+import { fetusAndBirthDateIssues } from "@/lib/calc/inheritance-required-inputs";
 import { ancillaryLandMissingKeys } from "@/lib/calc/inheritance-required-inputs";
+import { foreignTaxBaseMissingIssue } from "@/lib/calc/inheritance-required-inputs";
 import { shortTermReinheritIssue } from "@/lib/calc/inheritance-required-inputs";
 import { foreignTaxResidencyIssue } from "@/lib/calc/inheritance-required-inputs";
 import { validateAllExemptionInputs } from "./inheritance-validate-exemption";
+import { exemptionOverEstateIssue } from "./inheritance-validate-exemption";
+import { exemptRecipientUnassignedIssue } from "./inheritance-validate-exemption";
+import { exemptOverReceivedIssue } from "./inheritance-validate-exemption";
+import { directDeductionOverEstateIssue } from "./inheritance-estate-ceiling";
+import { spouseActualOverCapIssue } from "./spouse-actual-cap-issue";
 import { inheritanceSplitPaymentResult } from "./inheritance-split-payment";
 import { inheritancePayableBaseTax } from "./inheritance-split-payment";
 import { inheritancePayableBaseLabel } from "./inheritance-split-payment";
@@ -93,7 +116,6 @@ import {
   validateFamilyBusinessEstateItem,
   validateFamilyBusinessDates,
   validateFamilyBusinessEnterpriseSize,
-  validateAdditionalFamilyBusinesses,
   validateFinancialSavingsFields,
   validateCryptoFields,
   validateEstateItemAllocations,
@@ -103,11 +125,11 @@ import {
   validateHeirReferences,
   validateCollateralDebtOptIn,
 } from "./inheritance-validate-items";
+import { presumedNonHeirAllocationIssues } from "./inheritance-validate-items";
 export {
   validateFamilyBusinessEstateItem,
   validateFamilyBusinessDates,
   validateFamilyBusinessEnterpriseSize,
-  validateAdditionalFamilyBusinesses,
   validateFinancialSavingsFields,
   validateCryptoFields,
   validateEstateItemAllocations,
@@ -131,7 +153,15 @@ export function validateInheritanceTaxInput(
   input: InheritanceTaxInput,
 ): string | null {
   if (!input.deathDate) return "상속개시일을 입력하세요.";
-  if (deathDateBelowTaxFloor(input.deathDate)) return PRE_1997_INHERITANCE_TAX_MESSAGE;
+  const unrealDeathDate = unrealDeathDateMessage(input.deathDate);
+  if (unrealDeathDate) return unrealDeathDate;
+  if (deathDateBelowTaxFloor(input.deathDate)) return PRE_2016_INHERITANCE_TAX_MESSAGE;
+  // 2027.7.1. 이후 상속의 가업상속공제(개정 §18의2 미반영) — ⑫·4단계 진행과 같은 술어. 화면이 가업 칸을 숨기므로 아래 가업 요건 검사보다 먼저 본다
+  if (familyBusinessAmendedClaim(input.deathDate, input.decedentType, input.deductionInput))
+    return FAMILY_BUSINESS_AMENDED_MESSAGE;
+  // 금액을 직접 입력한 가업상속공제의 경영 연수 — ⑫·4단계 진행과 같은 술어
+  const fbYears = familyBusinessYearsIssue(input.deductionInput, input.decedentType, input.deathDate);
+  if (fbYears) return fbYears.message;
   // 사전증여 행 증여일 공란·상속개시일보다 뒤(상증법 §13① 「상속개시일 전」 — 같은 날은 허용) — ⑫와 같은 술어·문구(두 목록)
   const priorDateErr =
     priorGiftsDateError(input.preGiftsWithin10Years, input.deathDate, "inheritance") ??
@@ -139,9 +169,6 @@ export function validateInheritanceTaxInput(
   if (priorDateErr) return priorDateErr;
   // 법률 제6048호 부칙 §5 1호 — ⑫와 같은 술어
   if (inheritancePre2000GiftsOver30B(input.deathDate, input.preGiftsWithin10Years)) return PRE_2000_GIFTS_OVER_30B_MESSAGE;
-  // 구 상증법 §28② 시기 × 영리법인 수증 — ⑫와 같은 술어
-  if (inheritancePre2001CorporateDoneeGift(input.deathDate, input.preGiftsWithin10Years))
-    return PRE_2001_CORPORATE_DONEE_GIFT_MESSAGE;
   // 조특법 §30의5①·§30의6① 「상속인에게 증여」 켜진 특례 행 수증자 필수 — ⑫와 같은 술어. 아래 §30의6② 검사는 미선택 행을
   // 회차마다 다른 수증자로 세므로 그보다 먼저 본다(수증자를 고르라는 안내가 과세표준 직접 입력 안내보다 앞 — RO2612 별건 3)
   const specialDoneeRequiredErr =
@@ -169,11 +196,25 @@ export function validateInheritanceTaxInput(
   }
   if (input.heirs.length === 0)
     return "상속인·수유자를 1명 이상 등록하세요. (협의분할·법정상속분 안분의 기준)";
+  // 「배우자」 카드 2장 — 배분 검사보다 먼저(둘째 배우자를 「수유자로 바꾸세요」로 안내하지 않는다). ⑫·1단계 진행과 같은 술어
+  if (extraSpouseIndex(input.heirs) >= 0) return MULTIPLE_SPOUSE_MESSAGE;
+  // 대습 원래순위 혼합 — ⑫·1단계 진행과 같은 술어. 뒤의 배분 검사(「수유자로 바꾸세요」)보다 먼저 원인을 말한다
+  const rankErr = substituteRankConflictIssue(input.heirs);
+  if (rankErr) return rankErr;
+  // 직계존속·4촌 이내 방계의 촌수 빈칸(민법 §1000②) — 배분 검사보다 먼저(상속인이 아닌 것으로 안내하지 않는다). ⑫·1단계 진행과 같은 술어
+  const degreeErr = kinshipDegreeMissingIssue(input.heirs);
+  if (degreeErr) return degreeErr;
   const undividedErr = undividedWithoutHeirIssue(input.estateItems, input.heirs);
   if (undividedErr) return undividedErr;
   // 영리법인 주주의 납부의무자 범위(상속개시일별) — ⑫·단계 진행과 같은 술어
   const shareholderEraErr = corporateShareholderEraIssue(input.heirs, input.deathDate);
   if (shareholderEraErr) return shareholderEraErr.message;
+  // 주주 성명 빈칸·지분율 합 100% 초과 — ⑫ heirSchema.shareholders와 같은 조건·단계 진행과 같은 술어
+  const shareholderInputErr = corporateShareholderInputIssue(input.heirs);
+  if (shareholderInputErr) return shareholderInputErr;
+  // 「입력된 상속인」 연결은 상속인이어야 한다 — ⑫·단계 진행과 같은 술어
+  const shareholderLinkErr = corporateShareholderHeirLinkIssue(input.heirs);
+  if (shareholderLinkErr) return shareholderLinkErr.message;
 
   // ⑧ 주민등록번호 필수 (자연인 전 관계, 법인 제외) — 앞 6자리에서 생년월일·성별 도출
   //    (계획서 의견1: 13자리 입력 받되 앞 7자리만 파싱, 뒷자리 체크섬 미검증)
@@ -181,16 +222,39 @@ export function validateInheritanceTaxInput(
   for (const heir of input.heirs) {
     if (heir.relation === "corporate") continue;
     const who = heir.name?.trim() || "상속인";
-    if (heir.residentNumber && !isCompleteResidentNumber(heir.residentNumber)) {
+    const passport = isPassportNumber(heir.residentNumber ?? "");
+    if (heir.residentNumber && !passport && !isCompleteResidentNumber(heir.residentNumber)) {
       return `${who}의 주민등록번호 형식이 올바르지 않습니다. (13자리 숫자)`;
     }
     if (heirLacksBirthDateSource(heir)) {
+      if (passport) return `${who}의 생년월일을 직접 입력하세요. (여권번호에서는 생년월일을 알 수 없습니다)`;
       // 외국인 등록번호 등으로 주민번호가 없으면 생년월일 직접입력을 허용 (fallback)
       return heir.residentNumber
         ? `${who}의 주민등록번호 앞자리에서 생년월일을 도출할 수 없습니다. 앞 7자리를 확인하거나 생년월일을 직접 입력하세요.`
         : `${who}의 주민등록번호를 입력하세요. (생년월일·성별 자동 도출 — 미입력 시 생년월일 직접 입력)`;
     }
   }
+
+  // 동거가족 생년월일 — ⑫·1단계 진행과 같은 술어
+  const [dependentBirthIssue] = cohabitantBirthDateIssues(input.deductionInput?.cohabitantDependents);
+  if (dependentBirthIssue) return dependentBirthIssue.message;
+
+  // 태아 표시 ↔ 생년월일 모순 · 태아 수증자 — ⑫·1단계 진행과 같은 술어
+  const [fetusIssue] = [input.preGiftsWithin10Years, input.creditInput?.priorGifts].flatMap((priorGifts) =>
+    fetusAndBirthDateIssues({
+      heirs: input.heirs,
+      cohabitantDependents: input.deductionInput?.cohabitantDependents,
+      priorGifts,
+      deathDate: input.deathDate,
+    }),
+  );
+  if (fetusIssue) return fetusIssue.message;
+
+  // 같은 사람을 두 번 넣은 입력(상속인끼리·동거가족) — ⑫·1단계 진행과 같은 술어
+  const [duplicateHeir] = duplicateHeirIssues(input.heirs);
+  if (duplicateHeir) return duplicateHeir.message;
+  const [duplicateCohabitant] = duplicateCohabitantIssues(input.heirs, input.deductionInput?.cohabitantDependents);
+  if (duplicateCohabitant) return duplicateCohabitant.message;
 
   // ⑧ 장애인공제(§20①4호)는 성별·연령별 기대여명 필요 → 장애인 heir 성별 필수 (자동추정 금지)
   //    상속인이 아닌 카드(수유자·뒤 순위 친족)는 공제 대상이 아니라 칸도 없다 — ⑫와 같은 술어
@@ -232,7 +296,7 @@ export function validateInheritanceTaxInput(
   }
 
   // 비과세·불산입 입력 검증 (면적 §8③ + 특수관계법인 주식 §16② + 협의분할) — 단일 집계
-  const exemptionErr = validateAllExemptionInputs(input.exemptions);
+  const exemptionErr = validateAllExemptionInputs(input.exemptions, input);
   if (exemptionErr) return exemptionErr;
 
   // §63④ 예금 auto 모드 pre-inject (H-1 패턴): 협의분할 합계 검증에 정확한 평가액 반영
@@ -280,14 +344,13 @@ export function validateInheritanceTaxInput(
   );
   if (fbDateErr) return fbDateErr;
   // 기업 규모 요건 필수 입력 (IG-035 — 미입력이 「통과」로 굳는 것을 차단)
-  const fbSizeErr = validateFamilyBusinessEnterpriseSize(input.deductionInput?.familyBusiness);
+  const fbSizeErr = validateFamilyBusinessEnterpriseSize(input.deductionInput?.familyBusiness, input.deathDate);
   if (fbSizeErr) return fbSizeErr;
-  // 복수가업 추가 가업 입력 정합성 (PR-4, 상증령 §15④)
-  const fbMultiErr = validateAdditionalFamilyBusinesses(input.deductionInput?.familyBusiness);
-  if (fbMultiErr) return fbMultiErr;
-  // 가업상속인 미지정·재직구간 한쪽 날짜·추가 가업의 재산 (⑧↔⑫ 같은 leaf)
+  // 가업상속인 미지정·재직구간 한쪽 날짜·추가 가업의 연수·재산 (⑧↔⑫ 같은 leaf)
   const fbIssue = familyBusinessInputIssues(input.deductionInput, input.heirs, input.estateItems, input.deathDate)[0];
   if (fbIssue) return fbIssue.message;
+  const fbLeased = familyBusinessLeasedValueIssues(input.deductionInput, input.estateItems, input.deathDate)[0];
+  if (fbLeased) return fbLeased.message;
   if (input.debtItems) {
     for (const di of input.debtItems) {
       const e = validateDebtItemAllocations(di);
@@ -336,6 +399,11 @@ export function validateInheritanceTaxInput(
     priorGiftsSpecialDirectTaxError(input.preGiftsWithin10Years) ??
     priorGiftsSpecialDirectTaxError(input.creditInput?.priorGifts);
   if (specialDirectErr) return specialDirectErr;
+  // 다른 부모 증여 칸은 증여일·가액을 함께 — 한쪽만 있으면 자동 기납부가 조용히 단건값으로 남는다
+  const otherParentErr =
+    priorGiftsOtherParentError(input.preGiftsWithin10Years) ??
+    priorGiftsOtherParentError(input.creditInput?.priorGifts);
+  if (otherParentErr) return otherParentErr;
   // 사전증여 행 과세표준 > 증여재산가액(앞 회차 합산 ⑤ 오입력 — 서면4팀-916) — ⑫와 같은 술어·문구(두 목록, RO2612 별건 3 결정 3-2)
   const taxBaseErr =
     inheritancePriorGiftsTaxBaseError(input.preGiftsWithin10Years) ??
@@ -350,6 +418,15 @@ export function validateInheritanceTaxInput(
     const lsErr = validateListedStockBesshi(item, input.deathDate);
     if (lsErr) return lsErr;
   }
+  // 비과세·불산입 인정액 합 > 상속재산가액 — 재산 입력 검증을 지난 뒤에 평가한다. ⑫·단계 진행과 같은 헬퍼
+  const overEstateErr = exemptionOverEstateIssue(input);
+  if (overEstateErr) return overEstateErr;
+  // 상속인이 아닌 곳이 받은 사건의 비과세·불산입 받은 사람 — ⑫·단계 진행과 같은 술어 (N-07)
+  const recipientErr = exemptRecipientUnassignedIssue(input.exemptions, input.estateItems, input.heirs);
+  if (recipientErr) return recipientErr;
+  // 배우자 실제 상속액 상한 — ⑫·4단계 진행과 같은 헬퍼 (N-33)
+  const spouseCapErr = spouseActualOverCapIssue(input);
+  if (spouseCapErr) return spouseCapErr;
   const refErrs = validateHeirReferences(
     input.heirs,
     input.preGiftsWithin10Years,
@@ -362,6 +439,18 @@ export function validateInheritanceTaxInput(
   // 상속인·수유자가 아닌 사람에게 배분 — ⑫·단계 진행과 같은 술어. 상속인 id·대습 입력 검사 뒤에 본다
   const nonPayerErr = nonPayerAllocationIssues(input)[0];
   if (nonPayerErr) return nonPayerErr.message;
+  // 추정상속재산의 상속인 아닌 배분(영리법인·수유자·비영리법인) — ⑫와 같은 술어 (N-20 · Q-19)
+  const nonHeirPresumedErr = presumedNonHeirAllocationIssues(input)[0];
+  if (nonHeirPresumedErr) return nonHeirPresumedErr.message;
+  // 비과세·불산입의 상속인별 몫 > 받은 재산 — 상속인 참조·배분 검사 뒤에 본다. ⑫·단계 진행과 같은 헬퍼
+  const overReceivedErr = exemptOverReceivedIssue(input);
+  if (overReceivedErr) return overReceivedErr;
+  // 순 금융재산·영농 직접 입력 > 상속재산가액 — ⑫·4단계 진행과 같은 헬퍼
+  const directOver = directDeductionOverEstateIssue(input);
+  if (directOver) return directOver.message;
+  // 2016.2.5. 전 상속 — 영농 상속인을 알 수 없는데 2명 이상이 받는다. ⑫·5단계 진행과 같은 술어
+  const farmingUnknown = farmingQualificationRequiredIssue(input);
+  if (farmingUnknown) return farmingUnknown;
 
   // §30 단기재상속 교차검증 — 자동 안분 fallback 금지 (feedback_no_silent_apportion_fallback)
   // ⑫와 같은 leaf(`shortTermReinheritIssue`). ⑧ 체크리스트 "shortTermReinherit" 비활성 시
@@ -372,6 +461,10 @@ export function validateInheritanceTaxInput(
   // §29 거주자 요건 — ⑫와 같은 leaf
   const foreignResidency = foreignTaxResidencyIssue(input.creditInput, input.decedentType);
   if (foreignResidency) return foreignResidency.message;
+
+  // §29 국외 상속재산 과세표준 필수 — ⑫와 같은 leaf
+  const foreignBase = foreignTaxBaseMissingIssue(input.creditInput, input.decedentType);
+  if (foreignBase) return foreignBase.message;
 
   // §29 외국납부세액공제 교차검증 (상증령 §21①)
   // ⑧ 체크리스트 "foreignTax" 비활성 시 buildInput에서 foreignTaxPaid·foreignInheritanceTaxBase
@@ -385,8 +478,7 @@ export function validateInheritanceTaxInput(
     if (base != null && base < 0) {
       return "외국납부세액공제 §29: 국외 상속재산 과세표준은 0 이상이어야 합니다.";
     }
-    // V-29-3: 과세표준만 입력 + 외국납부세액 미입력 → 무의미 입력 차단
-    // (역방향 — 외국세액만 입력·과표 미입력 → 한도 0으로 공제 0, UI hint 안내. 차단 안 함)
+    // V-29-3: 과세표준만 입력 + 외국납부세액 미입력 → 무의미 입력 차단 (역방향은 위 foreignTaxBaseMissingIssue)
     if (base != null && base > 0 && (paid == null || paid <= 0)) {
       return "외국납부세액공제 §29: 국외 상속재산 과세표준을 입력하려면 외국에서 납부한 상속세액도 입력해야 합니다.";
     }
@@ -436,6 +528,9 @@ export function validateInheritanceTaxInput(
         return "당초 신고세액은 0원 이상이어야 합니다.";
       }
     }
+    // 수정신고일·적용제외 금액 — ⑫와 같은 술어
+    const amendment = underReportAmendmentIssue(fp);
+    if (amendment) return amendment.message;
     /**
      * 🔴 G-07 B3 — 납부지연가산세(§47의4). 미납세액이 있는데 **법정납부기한이 없으면**
      * 산정기간을 세울 수 없어 가산세가 조용히 0이 된다(납세자에게 유리한 방향의 침묵도

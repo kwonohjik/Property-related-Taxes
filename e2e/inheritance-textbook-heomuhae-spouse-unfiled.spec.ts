@@ -107,7 +107,7 @@ async function fillUntilDeductionStep(page: Page) {
   await page.getByRole("button", { name: /\+ 금융채무 추가/ }).click();
   let debt = page.getByTestId("debt-edit-dialog");
   await expect(debt).toBeVisible();
-  await debt.getByPlaceholder("채권자·내용").fill("은행 차입금");
+  await debt.getByPlaceholder("채권자 성명(상호)").fill("은행 차입금");
   await debt.getByPlaceholder("금액").first().fill("350000000");
   await closeDialog(page);
   await page.getByRole("button", { name: /\+ 장례비 추가/ }).click();

@@ -17,7 +17,6 @@
  *  - feedback_tailwind_static_tone_mapping: dynamic `bg-${tone}` 금지 → Record 정적 매핑
  */
 
-import { mayNeedTypedHeirWaiver } from "@/lib/calc/section24-suggest";
 import { cn } from "@/lib/utils";
 import {
   AUTO_KEYS,
@@ -34,6 +33,9 @@ import type {
   DeductionChecklistKey,
 } from "@/lib/calc/inheritance-deduction-checklist";
 import type { FormState, FormSet } from "./shared";
+import { inheritanceDeductionArticles } from "@/lib/tax-engine/data/inheritance-deduction-article";
+import { shortArticle } from "@/lib/tax-engine/data/inheritance-deduction-article";
+import { articleModalBasis } from "@/lib/tax-engine/data/inheritance-deduction-article";
 
 // ────────────────────────────────────────────────────
 // 메타데이터
@@ -57,6 +59,19 @@ const MANUAL_META: Record<ManualChecklistKey, { label: string; group: "emerald" 
   foreignTax: { label: "외국납부세액공제 §29", group: "violet" },
   shortTermReinherit: { label: "단기재상속공제 §30", group: "violet" },
 };
+
+/** 영농·가업 칩의 조문 번호는 상속개시일 시행본을 따른다 */
+function autoMeta(key: AutoChecklistKey, deathDate: string) {
+  if (key !== "farming") return AUTO_META[key];
+  const { farming } = inheritanceDeductionArticles(deathDate);
+  return { ...AUTO_META[key], label: `영농상속공제 ${shortArticle(farming)}`, law: articleModalBasis(farming) };
+}
+
+function manualMeta(key: ManualChecklistKey, deathDate: string) {
+  if (key !== "familyBusiness") return MANUAL_META[key];
+  const { familyBusiness } = inheritanceDeductionArticles(deathDate);
+  return { ...MANUAL_META[key], label: `가업상속공제 ${shortArticle(familyBusiness)}` };
+}
 
 // ────────────────────────────────────────────────────
 // 정적 색조 매핑 (feedback_tailwind_static_tone_mapping)
@@ -121,7 +136,7 @@ function AutoChip({
   /** 클릭 시 그룹 A(deduction) 펼침 콜백 — 자동 항목 입력 진입 경로 */
   onGroupOpen?: () => void;
 }) {
-  const meta = AUTO_META[chipKey];
+  const meta = autoMeta(chipKey, form.deathDate);
   const hasVal = autoItemHasValue(form, chipKey);
 
   /**
@@ -191,7 +206,7 @@ function ManualChip({
   form: FormState;
   set: FormSet;
   /**
-   * 칩이 꺼져 있어도 엔진이 자동 반영하는 금액 — §24①1호 상속인 외 유증(강행규정, 협의분할에서 도출).
+   * 칩이 꺼져 있어도 엔진이 자동 반영하는 금액 — §24 1호 상속인 외 유증(강행규정, 협의분할에서 도출).
    * 0이면 표시 안 함. 칩을 켜면 직접 입력값이 이 값을 덮어쓴다.
    */
   autoAppliedAmount?: number;
@@ -203,7 +218,7 @@ function ManualChip({
    */
   onToggle?: (chipKey: ManualChecklistKey, willBeActive: boolean) => void;
 }) {
-  const meta = MANUAL_META[chipKey];
+  const meta = manualMeta(chipKey, form.deathDate);
   const active = isManualItemActive(form, chipKey);
   const hasVal = manualItemHasValue(form, chipKey);
   // 값이 있는데 비활성 → amber 경고 점
@@ -387,15 +402,6 @@ export function Step4DeductionChecklist({
               />
             ))}
         </div>
-        {/* 넣은 금액은 칩이 켜져 있을 때만 엔진에 간다(InheritanceTaxForm typedHeirWaiver) */}
-        {heirWaiverAutoAmount === 0 &&
-          !(isManualItemActive(form, "heirWaiver") && manualItemHasValue(form, "heirWaiver")) &&
-          mayNeedTypedHeirWaiver(form.heirs) && (
-          <p className="text-xs text-amber-700 dark:text-amber-300" data-testid="heir-waiver-manual-note">
-            앞 순위였던 형제자매·대습상속인이 상속을 포기해 상속인이 된 경우에는 자동으로 계산하지 못합니다. 「상속포기 후순위 상속」을 켜고 후순위가
-            상속받은 재산가액을 넣으세요. 비워 두면 공제 한도에서 빠지지 않습니다.
-          </p>
-        )}
       </div>
 
       {/* 그룹 C — 세액공제 (violet) */}

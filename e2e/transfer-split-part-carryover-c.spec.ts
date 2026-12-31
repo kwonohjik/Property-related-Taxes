@@ -335,6 +335,7 @@ test.describe("P2 C — 통째 이월과세 + 증여자 토지·건물 취득일
     const second = cAsset({
       ...makeDefaultAsset(2),
       addressJibun: "서울 강남구 테스트동 2-2",
+      regionCode: "2826010100", // SR1225-79(Q-40) — 둘째 자산도 비조정 코드(인천 서구). 묶인 주택 중 하나라도 조정이면 같은 날 묶음 차단이 먼저 걸린다.
       assetKind: "housing",
       acquisitionCause: "carryover_gift",
       carryoverDonorSplit: true, // 잔재 — 둘째 자산엔 토글이 없고 읽는 쪽이 «없음»으로 읽는다

@@ -43,6 +43,7 @@ import {
 } from "@/lib/tax-engine/apart-nts-price";
 import { refineSplitCarryoverValues } from "./transfer-tax-schema-split-carryover";
 import { refineLandRebuild } from "./transfer-tax-schema-land-rebuild";
+import { refineLandSameHousehold } from "./transfer-tax-schema-land-household";
 import { refinePreDeemedAcquisitionSource } from "./transfer-tax-schema-pre-deemed-source";
 import { isAppurtenantLandPrimary } from "./transfer-tax-schema-household-refines";
 import { refineAppurtenantCardLandHolding } from "./transfer-tax-schema-household-refines";
@@ -115,6 +116,8 @@ export type Required2aLike = {
   landHouseSec164Value?: number;
   houseFirstDisclosureDate?: string;
   selfOwns?: string;
+  /** SR1225-140 — 토지만 본인 주택: 건물도 이번 계약으로 함께 양도되는가 */
+  landOnlyBuildingSoldTogether?: boolean;
   // 4289 — 건물 증여 전 동일세대 거주(D2 증여 · 컴패니언은 받아서 명시 거부) + 증여자 건물 취득일(상한 시작일) + §155⑳ 선언(결합 차단)
   landPartDonorSameHousehold?: boolean;
   landPartPriorHouseholdResidenceMonths?: number;
@@ -296,12 +299,7 @@ function refineEstimatedTransferStd(
   if (!landEst && !buildingEst) return;
 
   const landStdKnown = positive(d.standardPricePerSqmAtAcquisition) && positive(d.acquisitionArea);
-  const proportional =
-    d.propertyType === "housing" &&
-    !separate &&
-    landStdKnown &&
-    positive(d.standardPriceAtAcquisition) &&
-    positive(d.buildingStandardPriceAtAcquisition);
+  const proportional = housingProportionalStd(d, separate);
   const legacyBuilding =
     d.propertyType === "building" && !separate && landStdKnown && positive(d.standardPriceAtAcquisition);
 
@@ -323,6 +321,18 @@ function refineEstimatedTransferStd(
     if (landEst && !positive(d.landStandardPriceAtTransfer)) issue(["landStandardPriceAtTransfer"], landMsg);
     if (buildingEst && !positive(d.buildingStandardPriceAtTransfer)) issue(["buildingStandardPriceAtTransfer"], buildingMsg);
   }
+}
+
+/** 주택 비-별개 — 개별주택가격(결합 공시)을 가목:나목 비례로 안분하는 쌍이 만들어지는가(엔진 `calcAcqStdPair` · 환산 분모도 같은 척도). */
+function housingProportionalStd(d: Required2aLike, separate: boolean): boolean {
+  return (
+    d.propertyType === "housing" &&
+    !separate &&
+    positive(d.standardPricePerSqmAtAcquisition) &&
+    positive(d.acquisitionArea) &&
+    positive(d.standardPriceAtAcquisition) &&
+    positive(d.buildingStandardPriceAtAcquisition)
+  );
 }
 
 /**
@@ -495,6 +505,14 @@ export function refineSplitAcquisitionInputs(
     return;
   if (!positive(d.landStandardPriceAtTransfer))
     issue(["landStandardPriceAtTransfer"], "토지·건물 분리 계산에는 양도시 기준시가 토지분(㎡당 공시지가 × 면적)이 필요합니다 (소득세법 §99①1호 가목)");
+  // SR1225-140 — 「아니오」(건물을 함께 양도하지 않음)는 양도가액을 나누지 않는다(엔진 `resolveTransferPriceSplit` — 총액이 토지분). 건물분은
+  //   개별주택가격 비례 안분의 분모(토지 환산)일 때만 쓰인다(⑧ `validateSaleStdAndAppraisal`과 같은 범위).
+  const notSold = d.propertyType === "housing" && d.selfOwns === "land_only" && d.landOnlyBuildingSoldTogether === false;
+  if (notSold) {
+    if (landMode === "estimated" && housingProportionalStd(d, separate) && !positive(d.buildingStandardPriceAtTransfer))
+      issue(["buildingStandardPriceAtTransfer"], "환산취득가액에는 양도시 기준시가 건물분이 필요합니다 (소득세법 §99①1호 나목)");
+    return;
+  }
   if (!positive(d.buildingStandardPriceAtTransfer))
     issue(["buildingStandardPriceAtTransfer"], "토지·건물 분리 계산에는 양도시 기준시가 건물분이 필요합니다 (소득세법 §99①1호 나목)");
 }
@@ -666,6 +684,7 @@ export function refineRequiredInputs2a(d: Required2aLike, ctx: z.RefinementCtx) 
   refineHouseFirstDisclosureDate(d.houseFirstDisclosureDate, d.transferDate, ctx);
   refineApartNtsPrice(d.inheritedAcquisition as ApartNtsLike | undefined, !!d.inheritedHouseValuation, d.transferDate, ctx);
   refineSplitAcquisitionInputs(d, ctx);
+  refineLandSameHousehold(d, ctx);
   // 주 자산이 주택 부수토지면(역방향 G1) 토지 보유기간 중 거주 개월은 카드 규칙(짝 주택 = 함께 양도 주택)으로 받는다 — 분리취득 leaf에는 넘기지 않는다
   //   (분리 대상이 아니라 게이트가 stray로 막는다). 컴패니언 부수토지 카드와 같은 leaf(`refineAppurtenantCardLandHolding`).
   const appurtenantPrimary = isAppurtenantLandPrimary(d);

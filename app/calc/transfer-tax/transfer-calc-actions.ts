@@ -108,9 +108,12 @@ export interface PenaltyCalcCallbacks {
  *    ⇒ 막되 **사유를 말한다**.
  */
 export async function runPenaltyCalc(
-  formData: TransferFormData,
+  stored: TransferFormData,
   cb: PenaltyCalcCallbacks,
+  opts: { embeddedInMulti?: boolean } = {},
 ): Promise<void> {
+  // 다건에 끼워 넣은 화면에는 «기사용 기본공제» 칸이 없고 다건 계산도 그 값을 쓰지 않는다 — 숨은 값을 싣지 않는다(저장값은 그대로).
+  const formData = opts.embeddedInMulti ? { ...stored, annualBasicDeductionUsed: "0" } : stored;
   const baseRes = await callTransferTaxAPI({ ...formData, enablePenalty: false });
   if (baseRes.mode === "bundled" && baseRes.aggregated.properties.some((p) => p.carryoverTaxationDetail?.scenarioA?.purchasedPartSplit)) {
     // 자산은 1건이지만 이월과세 채무 부분(매입분)을 시나리오 A에서 증여분·매입분 두 자산으로 나눠 신고 단위 집계로 계산한 결과다 — 「다자산」 안내가 아니라 이 사유를 말한다.

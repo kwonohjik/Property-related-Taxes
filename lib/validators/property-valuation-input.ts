@@ -16,8 +16,9 @@ import { prefixedRefinementCtx } from "./gift-tax-input-refine";
 import { specialExclusionPriorsUnion } from "@/lib/tax-engine/gift-special-exclusion-gate";
 import { simultaneousSpecialTypeConflictIndex } from "@/lib/calc/special-treatment-exclusion-rule";
 import { SIMULTANEOUS_SPECIAL_TYPE_CONFLICT_MESSAGE } from "@/lib/calc/special-treatment-exclusion-rule";
-import { isLateFilingWithinDeadline } from "@/lib/tax-engine/late-filing-reduction";
-import { lateFilingWithinDeadlineMessage } from "@/lib/tax-engine/late-filing-reduction";
+import { earlierSameGroupGifts } from "@/lib/calc/gift-same-donor-answer";
+import { canBeDifferentPerson } from "@/lib/tax-engine/gift-prior-aggregation";
+import { GIFT } from "@/lib/tax-engine/legal-codes";
 // 영농상속공제 사후관리 스키마 — 800줄 정책으로 sibling 분리(2026-06-07)
 import {
   farmingPostMgmtInputSchema,
@@ -31,6 +32,13 @@ import {
   appraisalFeeSchema,
 } from "./gift-aux-schemas";
 export { giftDeductionInputSchema, giftTaxCreditInputSchema, appraisalFeeSchema };
+// 상속 세액공제·상속증여 가산세 스키마 — 800줄 정책으로 sibling 분리(2026-12-26)
+import {
+  inheritanceTaxCreditInputSchema,
+  inheritanceGiftFilingPenaltySchema,
+  giftFilingPenaltySchema,
+} from "./inheritance-gift-settlement-schemas";
+export { inheritanceTaxCreditInputSchema, inheritanceGiftFilingPenaltySchema };
 
 // ============================================================
 // 비상장주식 평가 데이터 스키마 — property-valuation-input-unlisted-data.ts로 분리(800줄).
@@ -109,8 +117,12 @@ export const exemptionCheckedItemSchema = z.object({
   excessStockAmount: z.number().nonnegative().optional(),
   // 갭5a: §16② 특수관계법인 주식 한도 자동계산 입력 (누락 시 침묵 strip — ⑫)
   publicInterestType: z
-    .enum(["general", "charity_no_voting", "mutual_investment_restricted", "art48_11_unmet"])
+    .enum([
+      "general", "charity_no_voting", "mutual_investment_restricted", "art48_11_unmet",
+      "legacy_general", "legacy_sincere", "legacy_sincere_charity",
+    ])
     .optional(),
+  relatedStockBusinessYear: z.enum(["before_2021", "from_2021"]).optional(),
   relatedStockDonatedShares: z.number().nonnegative().optional(),
   relatedStockTotalShares: z.number().nonnegative().optional(),
   relatedStockPriorHeld: z.number().nonnegative().optional(),
@@ -161,6 +173,8 @@ export const heirSchema = z.object({
   // 종합사례 PDF 확장
   isHeir: z.boolean().optional(),
   isGenerationSkipBeneficiary: z.boolean().optional(),
+  renounced: z.boolean().optional(), // 손자녀·4촌·대습상속인의 상속포기 — ⑫ strip 방지
+  kinshipDegree: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]).optional(), // §1000② 촌수 — ⑫ strip 방지
   /** 수유자의 피상속인과의 관계 — 사전증여 §53 관계 도출(엔진 derivePriorGiftTaxBase가 heirs에서 읽는다) · ⑫ strip 방지 */
   legateeKinship: z.enum(["lineal_ascendant", "stepparent", "stepchild", "other_relative", "none"]).optional(),
   // §27 단서 — 민법 §1001 대습상속 할증 배제 (2026-06-07)
@@ -255,9 +269,16 @@ export const debtItemSchema = z.object({
   name: z.string(),
   amount: z.number().nonnegative(),
   isBongan: z.boolean().optional(),
+  // 부표 3 ⑧ 공과금종류코드 — 표시 전용
+  publicChargeCode: z.enum(["01", "02", "03", "04", "05", "06"]).optional(),
+  // 부표 3 ① 채무종류 — 표시 전용
+  debtKind: z.enum(["private_loan", "shop_lease", "house_lease", "other"]).optional(),
+  debtKindText: z.string().optional(),
   heirAllocations: z.array(heirAllocationSchema).optional(),
   // §22 순금융재산 차감 채무 여부 (2026-05-21)
   isFinancialDebtForDeduction: z.boolean().optional(),
+  // 비거주자 §14②3호 국내사업장 장부채무 — 빠지면 Zod가 벗겨 공제되지 않는다
+  isDomesticBusinessDebt: z.boolean().optional(),
   // 상속개시자료 요약 4표 (2026-05-28) — Table C 채권자/비고 열
   creditorAddress: z.string().optional(),
   incurredDate: z.string().optional(),
@@ -273,6 +294,27 @@ const passbookPeriodTotalsSchema = z.object({
 
 /** 채무의 채권자 구분 — 부표 4 기입용, 세액 영향 없음 */
 const presumedLenderSchema = z.enum(["institution", "other"]);
+
+/** 부표 4(을) 사용처 — 여기 없는 필드는 조용히 지워진다 */
+const presumedFilingDetailShape = {
+  uses: z
+    .array(
+      z.object({
+        id: z.string().min(1),
+        purpose: z.string(),
+        date: z.string(),
+        amount: z.number().nonnegative(),
+        evidence: z.string(),
+        payeeId: z.string().optional(),
+        payeeName: z.string(),
+        payeeRelation: z.string(),
+      }),
+    )
+    .optional(),
+  creditorId: z.string().optional(),
+  repayDate: z.string().optional(),
+  interestRate: z.string().optional(),
+};
 
 export const presumedInheritanceItemSchema = z.object({
   id: z.string().min(1),
@@ -292,10 +334,12 @@ export const presumedInheritanceItemSchema = z.object({
         amount: z.number().nonnegative(),
         verifiedUseAmount: z.number().nonnegative(),
         lender: presumedLenderSchema.optional(),
+        ...presumedFilingDetailShape,
       }),
     )
     .optional(),
   lumpLender: presumedLenderSchema.optional(),
+  lumpDetail: z.object({ name: z.string().optional(), date: z.string().optional(), ...presumedFilingDetailShape }).optional(),
   // 통장 거래내역 산출 근거 echo (상증령 §11①2호)
   passbook: z
     .object({ deathDate: z.string(), within1Y: passbookPeriodTotalsSchema, within2Y: passbookPeriodTotalsSchema })
@@ -311,8 +355,10 @@ export const presumedInheritanceItemSchema = z.object({
 export const farmingInheritanceInputSchema = z.object({
   type: z.enum(["personal", "corporate"]),
   decedentEightYearFarming: z.boolean(),
+  decedentFarmingAnsweredYears: z.union([z.literal(2), z.literal(8)]).optional(),
   decedentResidenceMet: z.boolean(),
   decedentCorporateMet: z.boolean().optional(),
+  decedentCorporateAnsweredYears: z.union([z.literal(2), z.literal(8)]).optional(),
   heirIsAdult: z.boolean(),
   heirTwoYearFarming: z.boolean(),
   heirResidenceMet: z.boolean(),
@@ -387,11 +433,13 @@ export const inheritanceDeductionInputSchema = z.object({
   netFinancialAssets: z.number().nonnegative().optional(),
   cohabitHouseStdPrice: z.number().nonnegative().optional(),
   cohabitSecuredDebt: z.number().nonnegative().optional(),
+  cohabitLeaseDeposit: z.number().nonnegative().optional(),
   // §23의2 자산유형 미적용 게이트 (deductionInput 경유 — 엔진 차단)
   cohabitHouseRightType: z
     .enum(["house", "single_redev_right", "one_plus_one_right", "sale_right"])
     .optional(),
   farmingAssetValue: z.number().nonnegative().optional(),
+  farmingWholeReceiptConfirmed: z.boolean().optional(), // 2016.2.5. 전 분류 자산 평가액을 넘는 금액의 확인 (⑫ strip 방지)
   familyBusinessValue: z.number().nonnegative().optional(),
   familyBusinessYears: z.number().int().nonnegative().optional(),
   // 종합사례 PDF Phase D·E
@@ -427,6 +475,7 @@ export const inheritanceDeductionInputSchema = z.object({
         gender: z.enum(["male", "female"]).optional(),
         lifeExpectancyOverride: z.number().nonnegative().optional(),
         relation: z.enum(["lineal_ascendant", "lineal_descendant", "sibling"]),
+        isFetus: z.boolean().optional(), // §20①2호 동거가족 태아 (⑫ strip 방지)
       }),
     )
     .optional(),
@@ -456,94 +505,8 @@ export const inheritanceDeductionInputSchema = z.object({
 });
 
 // ============================================================
-// 세액공제 입력 스키마
-// ============================================================
-
-export const inheritanceTaxCreditInputSchema = z.object({
-  priorGifts: z.array(priorGiftSchema).optional(),
-  foreignTaxPaid: z.number().nonnegative().optional(),
-  // §29/상증령 §21① 한도식 분자 — 국외 상속재산 과세표준. ⑫ 동기화 지점.
-  foreignInheritanceTaxBase: z.number().nonnegative().optional(),
-  // §30 banding 자동 도출 — 1차 상속개시일 (2차=deathDate). ⑫ 동기화 지점.
-  shortTermReinheritPriorDeathDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD 형식").optional(),
-  // §30 재산별 구분 입력 — 집행 30-22-1②. 원소: name? + priorValue(1차 당시 가액). ⑫ 동기화 지점.
-  shortTermReinheritAssets: z
-    .array(z.object({ name: z.string().optional(), priorValue: z.number().int().nonnegative() }))
-    .optional(),
-  // legacy: 수동 band(공제율 구간 정수) — priorDeathDate 부재 시 fallback
-  shortTermReinheritYears: z.number().int().min(0).max(10).optional(),
-  shortTermReinheritTaxPaid: z.number().nonnegative().optional(),
-  // §30②1호 안분 입력 — optional. 미입력 시 엔진이 전부재상속(분수=1) fallback.
-  // ⑫ 동기화 지점: 누락 시 Zod strip → 엔진 미도달 침묵 오류 차단.
-  shortTermReinheritAssetValue: z.number().int().nonnegative().optional(),
-  shortTermReinheritPriorEstateValue: z.number().int().nonnegative().optional(),
-  // 구 §30③ 전의 상속세 상당액 (2차 상속개시 2003.1.1.~2019.12.31.). ⑫ 동기화 지점 — 누락 시 Zod strip.
-  shortTermReinheritPriorTaxEquivalent: z.number().int().nonnegative().optional(),
-  isFiledOnTime: z.boolean(),
-  // §69 신고분 — 신고기한 내 신고한 과세표준(상증령 §65의2). 과소신고면 필수(required-refines). ⑫ 동기화 지점
-  reportedTaxBase: z.number().int().nonnegative().optional(),
-});
-
-// ============================================================
 // 상속세 전체 입력 스키마
 // ============================================================
-
-/**
- * 🔴 G-07 B1: 상속·증여 신고불성실가산세 입력 스키마 (국세기본법 §47의2·§47의3).
- *
- * · `on_time` — 과소신고 축(§47의3). `originalFiledTax`가 base 산정에 필요하다.
- * · `late` — 무신고(§47의2) + §48②2호 감면. 기한·신고일로 구간을 가른다.
- * · `none` — 무신고. 기한후신고가 아니므로 감면 없음.
- */
-export const inheritanceGiftFilingPenaltySchema = z.object({
-  filingStatus: z.enum(["on_time", "late", "none"]),
-  statutoryDeadline: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD 형식").optional(),
-  actualFilingDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD 형식").optional(),
-  priorAssessmentNotified: z.boolean().optional(),
-  isUnderReported: z.boolean().optional(),
-  originalFiledTax: z.number().int().nonnegative().optional(),
-  underReportExclusion: z
-    .enum([
-      "ownership_dispute",
-      "deduction_error",
-      "supplementary_valuation",
-      "corporate_adjustment",
-    ])
-    .optional(),
-  /**
-   * 🔴 G-07 B2 — 부정행위 축. **이 층은 TypeScript 가 못 잡는다**: 키가 없으면 ④가
-   * 실어 보내도 Zod 가 조용히 stripping 하고 엔진은 일반율(20%/10%)로 계산한다.
-   */
-  penaltyReason: z.enum(["normal", "fraudulent", "offshore_fraud"]).optional(),
-  fraudulentPortion: z.number().int().nonnegative().optional(),
-  /** §47의3④1호 **라목 단서** — 법인세 경정이 부정행위에 기인했는가 */
-  corporateAdjustmentByFraud: z.boolean().optional(),
-  /**
-   * 🔴 G-07 B3 — 납부지연가산세 축(「국세기본법」 §47의4). ⑫에 키가 없으면 ④가 실어 보내도
-   * Zod 가 조용히 strip 하고 가산세가 0이 된다(TypeScript 미감지).
-   */
-  unpaidTax: z.number().int().nonnegative().optional(),
-  paymentDeadline: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD 형식").optional(),
-  actualPaymentDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD 형식").optional(),
-  /** §47의4③6호 — 기한 내 신고·납부 후 평가 경정 */
-  paidOnTimeThenRevalued: z.boolean().optional(),
-}).superRefine((fp, ctx) => {
-  // 가산세 산정 필수 입력 (2026-09-30 Zod↔엔진 필수 점검) — ⑧ `inheritance-validate.ts`·
-  // `gift-tax-form-validate.ts`·`inheritance-gift-filing-penalty-input.ts`와 같은 조건.
-  // 비우면 감면율 0(가산세 전액)·base = 결정세액 전액·납부지연가산세 0으로 조용히 바뀌었다.
-  const issue = (path: string, message: string) => ctx.addIssue({ code: "custom", path: [path], message });
-  if (fp.filingStatus === "late") {
-    if (!fp.actualFilingDate) issue("actualFilingDate", "기한후신고일이 필요합니다 (국세기본법 §48②2호 감면 구간 판정)");
-    if (!fp.statutoryDeadline) issue("statutoryDeadline", "법정신고기한이 필요합니다 (국세기본법 §48②2호 감면 구간 판정)");
-    // 연장된 법정신고기한(국세기본법 §5①) 이내면 기한 후 신고가 아니다 — ⑧과 같은 술어
-    if (fp.statutoryDeadline && isLateFilingWithinDeadline(fp.statutoryDeadline, fp.actualFilingDate))
-      issue("actualFilingDate", lateFilingWithinDeadlineMessage(fp.statutoryDeadline));
-  }
-  if (fp.filingStatus === "on_time" && fp.isUnderReported === true && fp.originalFiledTax === undefined)
-    issue("originalFiledTax", "당초 신고세액이 필요합니다 (국세기본법 §47의3① 과소신고한 납부세액 산정)");
-  if ((fp.unpaidTax ?? 0) > 0 && !fp.paymentDeadline)
-    issue("paymentDeadline", "법정납부기한이 필요합니다 (국세기본법 §47의4①1호 산정기간의 기산점)");
-});
 
 export const inheritanceTaxInputSchema = z.object({
   decedentType: z.enum(["resident", "non_resident"]),
@@ -675,7 +638,7 @@ export const giftTaxInputObjectSchema = z
      * ⚠️ 여기 없으면 Zod 가 조용히 strip 해 엔진에 도달하지 않는다(TypeScript 미감지).
      *    부동산 G-14가 정확히 이 층의 테스트 부재였다 — route 를 관통하는 anchor 필수.
      */
-    filingPenalty: inheritanceGiftFilingPenaltySchema.optional(),
+    filingPenalty: giftFilingPenaltySchema.optional(),
     valuationBaseDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
     appraisalFee: appraisalFeeSchema.optional(),
     // 분납 (§70②) — 별지10호 (52) 분납 연동
@@ -732,6 +695,17 @@ export const giftSimultaneousRequestSchema = giftTaxInputObjectSchema
     const conflictAt = simultaneousSpecialTypeConflictIndex([main.creditInput?.specialTreatment, ...subs.map((s) => s.creditInput?.specialTreatment)]);
     if (conflictAt > 0)
       ctx.addIssue({ code: "custom", path: ["simultaneousGiftForms", conflictAt - 1, "creditInput", "specialTreatment"], message: SIMULTANEOUS_SPECIAL_TYPE_CONFLICT_MESSAGE });
+    // §47② 동일인 건은 한 건으로 받는다 — ⑧ validateStep(3)과 같은 술어. 엔진의 방어 병합은 감정평가수수료 등을 첫 건 값만 쓴다
+    subs.forEach((sub, i) => {
+      if (canBeDifferentPerson(sub.donor) && sub.isDifferentDonorFromEarlier === true) return;
+      const [first] = earlierSameGroupGifts(sub.donor, main.donor, subs.slice(0, i));
+      if (!first) return;
+      ctx.addIssue({
+        code: "custom",
+        path: ["simultaneousGiftForms", i, "donor"],
+        message: `동시증여 건 ${i + 1}이 ${first.label}과 같은 동일인 그룹(${GIFT.AGGREGATION_SAME_PERSON})입니다. 동일인의 증여는 한 건으로 합산해 입력하세요.`,
+      });
+    });
     // 다건 경로 차단 조합 — calcSimultaneousGifts는 calcGiftTax(대납 미지원) 호출.
     // simultaneousGiftForms 있을 때 건 0 또는 추가 건의 donorPaysGiftTax=true 차단.
     if (data.simultaneousGiftForms && data.simultaneousGiftForms.length > 0) {

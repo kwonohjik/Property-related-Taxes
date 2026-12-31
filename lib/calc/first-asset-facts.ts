@@ -44,7 +44,7 @@ export const FIRST_ASSET_FACT_GROUPS = [
     where: "② 1세대1주택 비과세 판정에서 확인",
     keys: [
       "provisoReason", "provisoDepartureDate", "provisoDepartureOnlyHouse", "provisoExpropriationDate",
-      "provisoBusinessApprovalDate", "provisoRentalLeaseResidenceMonths", "provisoPreContractNoHouse",
+      "provisoBusinessApprovalDate", "provisoRentalLeaseResidenceMonths", "provisoRentalLeaseStartDate", "provisoPreContractNoHouse",
       "proviso4hoBusinessRegDate", "proviso4hoRentalRegDate", "proviso4hoRegulatedOneHouse", "proviso4hoStatus",
       "proviso4hoDuringMandatory", "proviso4hoRentOver5", "proviso4hoRentOver5ContractDate", "proviso4hoGiftSeparated",
     ],

@@ -50,7 +50,8 @@ const DATE_LABEL: Partial<Record<Origin, { label: string; hint: string }>> = {
   },
   self_rebuild: {
     label: "헐기 전 주택 취득일",
-    hint: "보유하던 주택을 헐고 다시 지은 주택은 기존주택의 연장이라 새로 취득한 주택이 아닙니다. 선후는 헐기 전 주택 취득일로 판정합니다. 다주택 중과 한시 유예 보유기간은 완공일부터 셉니다(확인 필요).",
+    // SR1225-144 (결정 Q-52) — 위기 취득 특례 판정일을 더한다
+    hint: "보유하던 주택을 헐고 다시 지은 주택은 기존주택의 연장이라 새로 취득한 주택이 아닙니다. 선후와 위기 취득 특례(2009.3.16.~2012.12.31. 취득)는 헐기 전 주택 취득일로 판정합니다. 다주택 중과 한시 유예 보유기간은 완공일부터 셉니다(확인 필요).",
   },
 };
 
@@ -58,7 +59,7 @@ export function HouseEntryNewHouseOriginBlock({ house, onUpdate }: Props) {
   const origin = house.acquisitionOrigin;
   const dateSpec = origin ? DATE_LABEL[origin] : undefined;
   return (
-    <ToneCard tone="violet" sectionNum="취득 경위" bodyClassName="space-y-2.5" title="이 주택을 어떻게 취득했습니까 (일시적 2주택)">
+    <ToneCard tone="violet" bodyClassName="space-y-2.5" title="이 주택을 어떻게 취득했습니까 (일시적 2주택)">
       <p className="text-micro text-muted-foreground" data-testid="house-row-origin-intro">
         양도 주택보다 나중에 취득한 주택입니다. 분양권·조합원입주권으로 취득해 완공된 주택이면 완공일이 아니라 <b>권리를 취득한 날</b>이 판정의 기준이 될 수 있습니다.
       </p>

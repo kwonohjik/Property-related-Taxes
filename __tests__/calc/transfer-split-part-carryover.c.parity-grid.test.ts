@@ -181,10 +181,10 @@ describe("P2 C — ⑧≡⑫ 격자", () => {
       const form = giftOn("2005-04-29", "1995-06-01", kind);
       const r = await routeOf(POST, await bodyOf(form));
       const msg = (r.fieldErrors.acquisitionDate ?? []).join(" ");
-      expect(msg, kind).toContain("「증여자가 토지·건물을 다른 날 취득」을 끄세요");
+      expect(msg, kind).toContain("「증여자 토지·건물 나눠 입력」을 끄세요");
       expect(msg, kind).not.toContain("토지는 다른 원인으로 취득");
       // ⑧은 같은 leaf 문구를 그대로 낸다
-      expect(issuesOf(form).some((i) => i.message.includes("「증여자가 토지·건물을 다른 날 취득」을 끄세요")), kind).toBe(true);
+      expect(issuesOf(form).some((i) => i.message.includes("「증여자 토지·건물 나눠 입력」을 끄세요")), kind).toBe(true);
     }
   });
 

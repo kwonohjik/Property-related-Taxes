@@ -21,18 +21,27 @@ import { differenceInYears } from "@/lib/tax-engine/utc-date";
 import { CorporateHeirFields } from "@/components/calc/inheritance/CorporateHeirFields";
 import {
   HEIR_RELATION_LABELS,
-  HEIR_RELATIONS,
-  SPECIAL_RELATIONS,
 } from "@/components/calc/inheritance/heir-relation-meta";
+import { RELATION_ICONS } from "@/components/calc/inheritance/HeirRelationPicker";
+import { RelationPickerGrid } from "@/components/calc/inheritance/HeirRelationPicker";
 import { isCohabitDeductionEligibleRelation } from "@/lib/tax-engine/deductions/inheritance-cohabit-helpers";
 import { statutoryHeirIds } from "@/lib/tax-engine/inheritance-legal-share";
+import { isRenouncedHeir } from "@/lib/tax-engine/inheritance-legal-share";
+import { isSubstituteLegatee } from "@/lib/tax-engine/inheritance-legal-share";
+import { renouncePatch } from "@/lib/tax-engine/inheritance-legal-share";
+import { renunciationNotices } from "@/lib/tax-engine/deductions/renunciation-notices";
 import { heirStatusOf } from "@/lib/calc/heir-status";
 import { isLowerRankHeir } from "@/lib/calc/prior-gift-donee-derive";
 import { collectSubstituteGroups, substituteGroupLabel, toSubstituteHeir } from "@/lib/calc/substitute-group-id";
+import { HeirKinshipDegreeField } from "@/components/calc/inheritance/HeirKinshipDegreeField";
+import { INH } from "@/lib/tax-engine/legal-codes";
 import { HeirCohabitFields } from "@/components/calc/inheritance/HeirCohabitFields";
 import { SubstituteHeirPanel } from "@/components/calc/inheritance/SubstituteHeirPanel";
 import { DisabledLifeExpectancyField } from "@/components/calc/inheritance/DisabledLifeExpectancyField";
+import { BirthDateIssueNotice } from "@/components/calc/inheritance/HeirFetusField";
+import { HeirFetusField } from "@/components/calc/inheritance/HeirFetusField";
 import { parseResidentNumber } from "@/lib/calc/resident-number";
+import { isPassportNumber } from "@/lib/calc/resident-number";
 import { withResidentNumberBirthDate } from "@/lib/calc/heir-birth-date";
 import { residentNumberEditPatch } from "@/lib/calc/heir-birth-date";
 
@@ -41,16 +50,6 @@ import { residentNumberEditPatch } from "@/lib/calc/heir-birth-date";
 // ============================================================
 
 const RELATION_LABELS = HEIR_RELATION_LABELS;
-
-const RELATION_ICONS: Record<HeirRelation, string> = {
-  spouse: "💑",
-  child: "👶",
-  lineal_ascendant: "👴",
-  sibling: "🤝",
-  other: "👤",
-  legatee: "📜",
-  corporate: "🏢",
-};
 
 // ============================================================
 // 관계 변경 시 정합성 정리
@@ -109,6 +108,9 @@ export function changeHeirRelation(heir: Heir, newRelation: HeirRelation): Heir 
     next.birthDate = withResidentNumberBirthDate(next).birthDate;
   }
 
+  // 태아는 배우자·직계존속·법인일 수 없다
+  if (newRelation === "spouse" || newRelation === "lineal_ascendant" || newRelation === "corporate") next.isFetus = undefined;
+
   // 수유자의 피상속인과의 관계(§53)는 legatee 전용 — 법인 분기까지 포함해 legatee 밖이면 정리
   if (newRelation !== "legatee") next.legateeKinship = undefined;
 
@@ -124,6 +126,10 @@ export function changeHeirRelation(heir: Heir, newRelation: HeirRelation): Heir 
   // 상속인 여부(isHeir)는 "기타(other)" 전용 명시값 — 관계 전이 시 정리.
   //   진입: 기본 비상속인(false, handleAdd와 동일) — 며느리·사위 등 §13①2호 5년.
   //   이탈: relation 추론 복원(undefined) — false 잔존 시 자녀 등이 비상속인 처리되는 치명 경로 차단(T-4).
+  // 상속포기 표시도 지운다 — 바뀐 관계에 남으면 포기자로 읽힌다
+  next.renounced = undefined;
+  // 촌수는 관계마다 선택지가 다르다(민법 §1000②)
+  next.kinshipDegree = undefined;
   if (newRelation === "other") {
     next.isHeir = false;
   } else {
@@ -131,87 +137,6 @@ export function changeHeirRelation(heir: Heir, newRelation: HeirRelation): Heir 
   }
 
   return next;
-}
-
-// ============================================================
-// 관계 추가 버튼 (RelationPickerGrid 전용)
-// ============================================================
-
-interface RelationButtonProps {
-  relation: HeirRelation;
-  onAdd: (r: HeirRelation) => void;
-  isCurrent?: boolean;
-}
-
-export function RelationButton({ relation, onAdd, isCurrent }: RelationButtonProps) {
-  return (
-    <button
-      type="button"
-      onClick={() => onAdd(relation)}
-      aria-current={isCurrent ? "true" : undefined}
-      className={
-        "relative flex flex-col items-center gap-1 px-3 py-2 rounded-lg border transition-colors text-xs " +
-        (isCurrent
-          ? "border-indigo-500 bg-indigo-50 dark:bg-indigo-900/30 ring-1 ring-indigo-300 dark:ring-indigo-600"
-          : "border-gray-200 dark:border-gray-700 hover:border-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/20")
-      }
-    >
-      <span className="text-xl">{RELATION_ICONS[relation]}</span>
-      <span className="text-gray-600 dark:text-gray-300 text-center leading-tight">
-        {RELATION_LABELS[relation]}
-      </span>
-      {isCurrent && (
-        <span className="absolute -top-1.5 -right-1.5 rounded-full bg-indigo-500 px-1.5 py-0.5 text-micro font-bold leading-none text-white">
-          현재
-        </span>
-      )}
-    </button>
-  );
-}
-
-/**
- * 관계 선택 그리드 — 편집 카드 "관계 변경" 전용.
- * 법정상속인 5종 + 상속인 외(수유자·법인) 2종을 동일 레이아웃으로 노출.
- * currentRelation 전달 시 해당 버튼에 "현재" 배지 강조.
- *
- * 추가 흐름에는 사용 금지(SPECIAL_RELATIONS 포함). 추가 상속인 관계 단계는 PersonRelationPicker(4종).
- */
-export function RelationPickerGrid({
-  onPick,
-  currentRelation,
-}: {
-  onPick: (r: HeirRelation) => void;
-  currentRelation?: HeirRelation;
-}) {
-  return (
-    <>
-      <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
-        {HEIR_RELATIONS.map((r) => (
-          <RelationButton
-            key={r}
-            relation={r}
-            onAdd={onPick}
-            isCurrent={r === currentRelation}
-          />
-        ))}
-      </div>
-      <div className="pt-2 border-t border-gray-200 dark:border-gray-700">
-        <p className="text-micro font-medium text-violet-700 dark:text-violet-300 mb-1">
-          수유자(유증)·영리법인 — 상속인 외 (§19·§24 유증액 · §3의2② 부표 5)
-        </p>
-        <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
-          {SPECIAL_RELATIONS.map((r) => (
-            <RelationButton
-              key={r}
-              relation={r}
-              onAdd={onPick}
-              isCurrent={r === currentRelation}
-            />
-          ))}
-        </div>
-      </div>
-    </>
-  );
 }
 
 // ============================================================
@@ -240,10 +165,9 @@ export function HeirEditor({ heir, index, deathDate, allHeirs, onUpdate, onRemov
   /** 상속세법상 상속인인가 — 인적공제(§20)는 상속인과 동거가족만 */
   const isStatutory = statutoryHeirIds(allHeirs).has(heir.id);
   const statusNotice = heirStatusOf(heir, allHeirs)?.notice;
-  /** 상속인이 아닌 카드(앞 순위가 있는 직계존속)는 포기할 상속이 없다 — 이미 켜 둔 값은 끌 수 있게 보인다 */
-  const canRenounce =
-    (heir.relation === "spouse" || heir.relation === "child" || heir.relation === "lineal_ascendant") &&
-    (isStatutory || heir.isHeir === false);
+  /** 상속인이 아닌 카드(앞 순위가 있는 직계존속·형제자매·손자녀)는 포기할 상속이 없다 — 이미 켜 둔 값은 끌 수 있게 보인다 */
+  const isRenounced = isRenouncedHeir(heir);
+  const canRenounce = heir.relation !== "corporate" && (isStatutory || isRenounced) && !isSubstituteLegatee(heir);
   const isCorporate = heir.relation === "corporate";
   // 대습상속(§1001) — "기타(other)" 전용
   const isSubstituteEligible = heir.relation === "other";
@@ -318,6 +242,7 @@ export function HeirEditor({ heir, index, deathDate, allHeirs, onUpdate, onRemov
           </p>
           <RelationPickerGrid
             currentRelation={heir.relation}
+            spouseTaken={heir.relation !== "spouse" && allHeirs.some((h) => h.relation === "spouse")}
             onPick={(r) => {
               onUpdate(changeHeirRelation(heir, r));
               setChangingRelation(false);
@@ -340,20 +265,30 @@ export function HeirEditor({ heir, index, deathDate, allHeirs, onUpdate, onRemov
         />
       </div>
 
-      {/* 주민등록번호 (필수, 법인 제외) — 앞 6자리에서 생년월일·성별 자동 도출 */}
+      {/* 태아 (§20①1호·2호) — 켜면 아래 생년월일·장애인·동거 칸이 달라지므로 앞에 둔다 */}
+      <HeirFetusField heir={heir} deathDate={deathDate} set={set} />
+
+      {/* 주민등록번호 (필수, 법인·태아 제외) — 앞 6자리에서 생년월일·성별 자동 도출 */}
       {!isCorporate && (
         <div className="space-y-1">
           <label className="block text-xs font-medium text-gray-600 dark:text-gray-400">
-            주민등록번호 <span className="text-rose-700 dark:text-rose-400">(필수)</span>
+            주민등록번호{" "}
+            {heir.isFetus ? (
+              <span className="text-muted-foreground">(출생신고를 한 경우 입력)</span>
+            ) : (
+              <span className="text-rose-700 dark:text-rose-400">(필수)</span>
+            )}
           </label>
           <input
             type="text"
-            inputMode="numeric"
             value={heir.residentNumber ?? ""}
             onChange={(e) => setResidentNumber(e.target.value)}
             placeholder="앞 6자리-뒤 7자리"
             className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm font-mono focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
+          <p className="text-caption text-muted-foreground">
+            외국인은 외국인등록번호를, 외국인등록번호가 없는 외국인은 여권번호를 적으세요.
+          </p>
           {hasDerivedBirthDate ? (
             <p className="text-caption text-emerald-700 dark:text-emerald-400">
               생년월일 <strong>{parsedRrn!.birthDate}</strong> ·{" "}
@@ -363,8 +298,9 @@ export function HeirEditor({ heir, index, deathDate, allHeirs, onUpdate, onRemov
           ) : (
             heir.residentNumber && (
               <p className="text-caption text-amber-700 dark:text-amber-400">
-                생년월일을 도출할 수 없습니다. 앞 7자리를 확인하거나, 아래에서 생년월일을 직접
-                입력하세요.
+                {isPassportNumber(heir.residentNumber)
+                  ? "여권번호에서는 생년월일·성별을 알 수 없습니다. 아래에서 생년월일을 직접 입력하세요."
+                  : "생년월일을 도출할 수 없습니다. 앞 7자리를 확인하거나, 아래에서 생년월일을 직접 입력하세요."}
               </p>
             )
           )}
@@ -373,7 +309,7 @@ export function HeirEditor({ heir, index, deathDate, allHeirs, onUpdate, onRemov
 
       {/* 생년월일 — 주민번호로 도출되지 않은 경우의 보조입력. 배우자·기타도 — ⑧·⑫가 생년월일 원천을 요구하는데(장애인공제 기대여명,
        * 기타는 미성년자·연로자 공제도) 칸이 없어 막히던 경로(사용자 결정 2026-12-16) */}
-      {!isCorporate && !hasDerivedBirthDate && (
+      {!isCorporate && !hasDerivedBirthDate && !heir.isFetus && (
         <div className="space-y-1">
           <label className="block text-xs font-medium text-gray-600 dark:text-gray-400">
             생년월일{" "}
@@ -384,7 +320,7 @@ export function HeirEditor({ heir, index, deathDate, allHeirs, onUpdate, onRemov
               <span className="text-amber-700 dark:text-amber-400">(만 65세 이상 연로자 공제 판별용)</span>
             )}
             {isLegatee && (
-              <span className="text-rose-700 dark:text-rose-400">(40% 할증·미성년 판별용 — §27②)</span>
+              <span className="text-rose-700 dark:text-rose-400">(40% 할증·미성년 판별용 — §27)</span>
             )}
             {heir.relation === "spouse" && (
               <span className="text-amber-700 dark:text-amber-400">(장애인공제 기대여명 판별용)</span>
@@ -400,6 +336,8 @@ export function HeirEditor({ heir, index, deathDate, allHeirs, onUpdate, onRemov
         </div>
       )}
 
+      <BirthDateIssueNotice heir={heir} deathDate={deathDate} />
+
       {/* B-1/B-3 — legatee 전용: 세대생략 할증 토글 + 미성년 3-state override */}
       {isLegatee && (
         <>
@@ -413,6 +351,7 @@ export function HeirEditor({ heir, index, deathDate, allHeirs, onUpdate, onRemov
                 isGenerationSkipBeneficiary: v || undefined,
                 isMinorOverride: v ? heir.isMinorOverride : undefined,
                 isSubstituteInheritance: v ? heir.isSubstituteInheritance : undefined,
+                renounced: v ? heir.renounced : undefined,
                 // 켜면 직계비속으로 도출하므로 관계 칸 값은 쓰이지 않는다 — 남기지 않는다
                 legateeKinship: v ? undefined : heir.legateeKinship,
               })
@@ -513,8 +452,8 @@ export function HeirEditor({ heir, index, deathDate, allHeirs, onUpdate, onRemov
             </ToggleCard>
           )}
 
-          {/* 미성년 3-state override — 세대생략 ON + birthDate 입력 시만 표시 */}
-          {heir.isGenerationSkipBeneficiary && heir.birthDate && autoIsMinor !== null && (
+          {/* 미성년 3-state override — 세대생략 ON + birthDate 입력 시만 표시. 태아는 엔진이 항상 미성년으로 본다 */}
+          {heir.isGenerationSkipBeneficiary && heir.birthDate && !heir.isFetus && autoIsMinor !== null && (
             <div className="ml-4 rounded-lg border border-rose-200 bg-rose-50/40 dark:border-rose-700 dark:bg-rose-900/20 p-3 space-y-2">
               <p className="text-caption text-rose-700 dark:text-rose-300">
                 상속개시일 기준 미성년자 (자동 판정:{" "}
@@ -550,7 +489,7 @@ export function HeirEditor({ heir, index, deathDate, allHeirs, onUpdate, onRemov
           )}
 
           {/* birthDate 미입력 시 수동 미성년 toggle (단독 제공) */}
-          {heir.isGenerationSkipBeneficiary && !heir.birthDate && (
+          {heir.isGenerationSkipBeneficiary && !heir.birthDate && !heir.isFetus && (
             <div className="ml-4 rounded-lg border border-rose-200 bg-rose-50/40 dark:border-rose-700 dark:bg-rose-900/20 p-3">
               <ToggleCard
                 tone="rose"
@@ -575,15 +514,24 @@ export function HeirEditor({ heir, index, deathDate, allHeirs, onUpdate, onRemov
         </div>
       )}
 
-      {/* 상속포기 (민법 §1019·§1041) — 상속세법에서는 상속인으로 본다(상증법 §2 4호). isHeir=false로 저장 */}
+      {/* 상속포기 (민법 §1019·§1041) — 상속세법에서는 상속인으로 본다(상증법 §2 4호). 저장 칸은 관계에 따라 다르다(renouncePatch) */}
       {canRenounce && (
         <ToggleCard
           tone="violet"
           title="상속포기"
           description="법원에 상속포기를 신고한 경우. 나누지 않은 재산은 나머지 상속인의 법정상속분으로 나누고, 공제에서는 상속인으로 셉니다(상증법 §2 4호)"
-          checked={heir.isHeir === false}
-          onCheckedChange={(v) => set({ isHeir: v ? false : undefined })}
+          checked={isRenounced}
+          onCheckedChange={(v) => set(renouncePatch(heir, v))}
         />
+      )}
+      {isRenounced && (heir.substituteGroupId || heir.relation === "lineal_ascendant") && (
+        <div data-testid={`heir-substitute-renounce-notice-${index}`}>
+          {renunciationNotices(allHeirs).map((n) => (
+            <p key={n} className="text-xs text-amber-700 dark:text-amber-300">
+              {n}
+            </p>
+          ))}
+        </div>
       )}
 
       {/* 상속인 여부 — "기타(other)" 전용 (대습 아닌 일반 기타).
@@ -595,14 +543,19 @@ export function HeirEditor({ heir, index, deathDate, allHeirs, onUpdate, onRemov
           title="상속인 여부"
           description="ON: 민법상 상속인(4촌 이내 방계혈족 등) — §13①1호 10년 합산·법정상속분 포함 / OFF: 비상속인(며느리·사위 등) — §13①2호 5년 합산"
           checked={heir.isHeir !== false}
-          onCheckedChange={(v) => set({ isHeir: v })}
+          // 끄면 비상속인이라 포기 표시를 남기지 않는다
+          onCheckedChange={(v) => set({ isHeir: v, ...(v ? {} : { renounced: undefined }) })}
         />
       )}
+
+      {/* 촌수 (민법 §1000②) — 표시 조건을 위 「상속인 여부」가 정한다 */}
+      <HeirKinshipDegreeField heir={heir} index={index} set={set} />
 
       {/* 선순위 상속인이 있는 형제자매·직계존속·4촌·대습 조카 — 사전증여 화면의 「비상속인」과 같은 판정 */}
       {isLowerRankHeir(heir, allHeirs) && (
         <p className="text-xs text-amber-700 dark:text-amber-300" data-testid={`heir-lower-rank-${index}`}>
           선순위 상속인이 있어 상속인으로 계산하지 않습니다 (민법 §1000·§1003) — 사전증여는 5년 합산이고 법정상속분이 없습니다.
+          직계존속·방계혈족은 촌수가 가까운 사람이 선순위입니다 ({INH.CIVIL_NEAREST_KIN}).
           피상속인이 부양하던 직계존비속·형제자매라면 「동거가족」에도 넣어야 인적공제를 계산합니다.
         </p>
       )}
@@ -613,12 +566,13 @@ export function HeirEditor({ heir, index, deathDate, allHeirs, onUpdate, onRemov
           heir={heir}
           index={index}
           allHeirs={allHeirs}
+          deathDate={deathDate}
           set={set}
         />
       )}
 
       {/* 장애인 여부 — 상속인만(§20①4호). 수유자·비상속인은 공제 대상이 아니라 칸을 두지 않는다 */}
-      {isStatutory && (
+      {isStatutory && !heir.isFetus && (
         <ToggleCard
           tone="violet"
           title="장애인"
@@ -629,7 +583,7 @@ export function HeirEditor({ heir, index, deathDate, allHeirs, onUpdate, onRemov
       )}
 
       {/* 장애인 성별 — 장애인 ON 시에만 노출 */}
-      {isStatutory && heir.isDisabled === true && (
+      {isStatutory && !heir.isFetus && heir.isDisabled === true && (
         <div className="ml-4 mt-1 rounded-lg border border-violet-200 bg-violet-50/40 dark:border-violet-700 dark:bg-violet-900/20 p-3 space-y-1.5">
           <p className="text-xs font-semibold text-violet-700 dark:text-violet-300">
             장애인 성별 (§20①4호 — 성별·연령별 기대여명 기준)
@@ -677,7 +631,7 @@ export function HeirEditor({ heir, index, deathDate, allHeirs, onUpdate, onRemov
             tone="violet"
             size="sm"
             title="영리법인 여부"
-            description="ON: 영리법인 (사전증여 §28 증여세액공제 · 유증 §3의2② 면제) / OFF: 비영리법인 (§3의2② 미적용)"
+            description="ON: 영리법인 (사전증여 §28 증여세액공제 · 유증 §3의2① 면제) / OFF: 비영리법인 (§3의2① 면제 미적용)"
             checked={heir.isForProfit !== false}
             onCheckedChange={(v) => set({ isForProfit: v ? undefined : false })}
           />

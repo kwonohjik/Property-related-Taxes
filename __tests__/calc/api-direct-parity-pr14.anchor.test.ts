@@ -20,6 +20,9 @@ import { runOneHouseJudgmentPipeline } from "@/app/api/calc/one-house-exemption/
 import { parseRatesFromMap } from "@/lib/tax-engine/transfer-tax-helpers";
 import { baseTransferInput, makeMockRates } from "../tax-engine/_helpers/mock-rates";
 import { LAND_ONLY_OTHER_HOUSEHOLD_UNMET_ID } from "@/lib/tax-engine/one-house/land-only-verdict";
+import { LAND_ONLY_BUILDING_NOT_SOLD_UNMET_ID } from "@/lib/tax-engine/one-house/land-only-verdict";
+import { applyLandOnlyHouseholdVerdict } from "@/lib/tax-engine/one-house/land-only-verdict";
+import { applyLandOnlyHouseholdRule } from "@/lib/tax-engine/land-only-owner-household";
 
 async function post(route: typeof judgePOST, url: string, body: Record<string, unknown>) {
   const res = await route(
@@ -80,6 +83,38 @@ describe("D-39 · I-02 격자 — 같은 TransferTaxInput을 계산기 엔진과
     expect(same.isExempt).toBe(true);
     expect(same.undetermined.filter((u) => u.id.startsWith("154-1-land-only"))).toEqual([]);
     expect(same.unmetExceptions.filter((u) => u.id.startsWith("154-1-land-only"))).toEqual([]);
+  });
+  it("D3-W1 — 같은 세대 · 건물 미양도(「아니오」)는 「다른 세대」 카드를 싣지 않는다: 과세(2채)면 사유 카드 0건 · 비과세를 거두면(1채) 시행규칙 §72② 카드", () => {
+    const sameNotSold = (n: number) =>
+      pipeline(input({ selfOwns: "land_only", buildingOwnerSameHousehold: true, buildingOwnerHouseholdMerged: false, landOnlyBuildingSoldTogether: false, householdHousingCount: n } as Partial<TransferTaxInput>));
+    const two = sameNotSold(2);
+    expect(two.isExempt).toBe(false);
+    expect(two.unmetExceptions.filter((u) => u.label.includes("다른 세대"))).toEqual([]);
+    expect(two.unmetExceptions.filter((u) => u.id === LAND_ONLY_BUILDING_NOT_SOLD_UNMET_ID)).toEqual([]);
+    const one = sameNotSold(1);
+    expect(one.isExempt).toBe(false);
+    expect(one.unmetExceptions.filter((u) => u.label.includes("다른 세대"))).toEqual([]);
+    expect(one.unmetExceptions.filter((u) => u.id === LAND_ONLY_BUILDING_NOT_SOLD_UNMET_ID).map((u) => u.legalBasis)).toEqual(["소득세법 시행규칙 §72 ②"]);
+    expect(one.unmetExceptions.flatMap((u) => u.reasons).filter((r) => r.includes("계약 총액"))).toEqual([]);
+  });
+  it("D3-X1 — 같은 세대 · 「아니오」 · 1채 · 과세 판정이어도 「예」였다면 표2가 서면 표2 닫음 사유는 계산기 경고 종류(not_sold_table2)라 판정 메뉴 사유 카드는 0건(거둔 비과세가 없다)", () => {
+    // 과세 판정(§89② 배제 등)은 이 격자 입력으로 만들지 않고 판정 결과의 비과세만 끈다 — 계산기 경로의 같은 사실은 `sr1225-140` D3-X1이 route로 잰다.
+    const i = input({ selfOwns: "land_only", buildingOwnerSameHousehold: true, buildingOwnerHouseholdMerged: false, landOnlyBuildingSoldTogether: false } as Partial<TransferTaxInput>);
+    const taxable = { ...pipeline({ ...i, landOnlyBuildingSoldTogether: true }), isExempt: false, isPartialExempt: false };
+    expect(applyLandOnlyHouseholdRule(taxable, i)).toMatchObject({ noticeKind: "not_sold_table2", judgment: taxable });
+    const out = applyLandOnlyHouseholdVerdict(taxable, i);
+    expect(out.unmetExceptions.filter((u) => u.id === LAND_ONLY_BUILDING_NOT_SOLD_UNMET_ID || u.label.includes("다른 세대"))).toEqual([]);
+  });
+  it("D3-Z1 — 같은 세대 · 「아니오」 · 1채 · 보유 2년 미만(과세)이면 「예」여도 표2가 서지 않아(보유 3년 미만) 계산기 표2 닫음 사유도 판정 메뉴 사유 카드도 0건", () => {
+    const i = input({
+      selfOwns: "land_only", buildingOwnerSameHousehold: true, buildingOwnerHouseholdMerged: false, landOnlyBuildingSoldTogether: false,
+      acquisitionDate: D("2023-03-01"), landAcquisitionDate: D("2023-03-01"),
+    } as Partial<TransferTaxInput>);
+    expect(pipeline({ ...i, landOnlyBuildingSoldTogether: true }).isExempt).toBe(false);
+    const j = pipeline(i);
+    expect(j.isExempt).toBe(false);
+    expect(j.unmetExceptions.filter((u) => u.id === LAND_ONLY_BUILDING_NOT_SOLD_UNMET_ID || u.label.includes("다른 세대"))).toEqual([]);
+    expect((calculateTransferTax(i, rates).warnings ?? []).filter((w) => w.includes("서면-2016-부동산-5151"))).toEqual([]);
   });
 });
 

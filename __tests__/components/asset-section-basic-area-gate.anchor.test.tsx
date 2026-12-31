@@ -171,6 +171,8 @@ describe("R-5b — housing 축 B·C 신설 (Phase F1)", () => {
   it("housing: 축 C 미입력 시 거동을 안내한다 (전량 부수토지 가정)", () => {
     renderBasic("housing");
     expect(screen.getByText(/전량 부수토지로 가정/)).toBeInTheDocument();
+    // SR1225-05 — 부수토지 카드가 있으면 필수(⑧·⑫)라는 사실을 함께 적는다
+    expect(screen.getByText(/주택부수토지 카드가 있으면 필수입니다/)).toBeInTheDocument();
   });
 
   it("land: 축 B·C 모두 미렌더 — 축 C는 nblHousingFootprint 소관(법 §104의3①5호)", () => {

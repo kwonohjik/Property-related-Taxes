@@ -1,7 +1,7 @@
 /**
  * @vitest-environment jsdom
  *
- * anchor(⑦) — 판정 결과 화면의 **「선언했으나 적용되지 않은 특례」** 카드.
+ * anchor(⑦) — 판정 결과 화면의 **「적용되지 않은 특례」** 카드.
  *
  * ## 왜 필요한가
  *
@@ -54,11 +54,11 @@ const MARRIAGE_UNMET = [
   },
 ];
 
-describe("판정 결과 — 선언했으나 적용되지 않은 특례", () => {
+describe("판정 결과 — 적용되지 않은 특례", () => {
   it("UMUI-1 사유가 있으면 카드와 사유 문장을 렌더한다", () => {
     render(<OneHouseJudgmentResultView result={response(MARRIAGE_UNMET)} />);
 
-    expect(screen.getByText("선언했으나 적용되지 않은 특례")).toBeTruthy();
+    expect(screen.getByText("적용되지 않은 특례")).toBeTruthy();
     expect(screen.getByTestId("one-house-unmet-155-5-marriage-merge")).toBeTruthy();
     expect(screen.getByText("혼인 합가 — 요건 미충족")).toBeTruthy();
     // 사유 문장은 엔진이 만든 것을 **그대로** 보여준다(화면이 다시 쓰지 않는다)
@@ -69,7 +69,7 @@ describe("판정 결과 — 선언했으나 적용되지 않은 특례", () => {
   it("UMUI-2 빈 배열이면 카드를 렌더하지 않는다", () => {
     render(<OneHouseJudgmentResultView result={response([])} />);
 
-    expect(screen.queryByText("선언했으나 적용되지 않은 특례")).toBeNull();
+    expect(screen.queryByText("적용되지 않은 특례")).toBeNull();
     expect(screen.queryByTestId("one-house-unmet-155-5-marriage-merge")).toBeNull();
   });
 
@@ -78,7 +78,7 @@ describe("판정 결과 — 선언했으나 적용되지 않은 특례", () => {
 
     // 2026-09-29 — 「조건부 — 기한 내에 갖추면 비과세」에서 제목이 바뀌었다(Q-1=B). 옛 제목으로 부정 단언하면 공허해진다.
     expect(screen.queryByText("양도일을 조정하면 요건을 갖출 수 있습니다")).toBeNull();
-    expect(screen.getByText("선언했으나 적용되지 않은 특례")).toBeTruthy();
+    expect(screen.getByText("적용되지 않은 특례")).toBeTruthy();
   });
 
   it("UMUI-4 동거봉양 축도 제 라벨로 렌더한다", () => {

@@ -40,6 +40,7 @@ import { isPhdApartment } from "@/components/calc/results/transfer/phd-housing-t
 import { nblExclusionBadgeText } from "@/components/calc/results/transfer/nbl-surcharge-exclusion-label";
 import { bgOwnedPartOfResult } from "@/lib/calc/bg-owner-split-result";
 import { applyRate } from "@/lib/tax-engine/tax-utils";
+import { splitSurchargeBaseRate } from "@/components/calc/results/transfer/comparative-tax-display";
 import { localIncomeTaxDetailEcho, localIncomeTaxOf, resolveLocalIncomeTax } from "@/lib/tax-engine/transfer-local-income-tax";
 import { rhPartialBasis } from "@/components/calc/results/transfer/DetailedStatementRhPartialFormulas";
 import { filingNontaxableIncomeOf } from "@/components/calc/results/transfer/DetailedStatementRhPartialFormulas";
@@ -339,11 +340,12 @@ export function PropertyBreakdownAccordion({
   const incomeBase = hasProration ? taxableGain : breakdown.transferGain;
 
   // 자산별 산출세액·결정세액(참고) — 엔진이 다건 컨텍스트로 미리 계산한 값 사용.
-  // 자산이 1건일 때 합산 산출세액과 일치. 누진 세율을 쓰는 군(일반 누진·비사업용 중과)에 같은 군 자산이 2건 이상이면 `comparedTaxApplied`와 무관하게(소득세법 §104⑤ 2호 호별 합산) 자산별 합 ≠ 합산 산출세액이라 "(참고)" 표기.
+  // 자산이 1건일 때 합산 산출세액과 일치. §104⑤2호를 채택한 신고에서 누진 세율을 쓰는 군에 같은 군 자산이 2건 이상이면 자산별 합 ≠ 합산 산출세액이라 "(참고)" 표기(1호를 채택한 신고는 1호 산출세액의 몫이라 합이 같다).
   // 옛 데이터·HMR 부분 적용 등 누락 시 fallback은 `resolveRefCalculatedTax`가 담당(단일 소스).
   // 🔴 중과는 `appliedRate`에 이미 들어 있다 — 더하면 이중 계상이다(위 `resolveRefCalculatedTax` 주석).
   const effectiveRate = breakdown.appliedRate ?? 0;
   const refCalculatedTax = resolveRefCalculatedTax(breakdown);
+  const splitBaseRate = splitSurchargeBaseRate(breakdown.taxBaseShare, effectiveRate, breakdown.surchargeRate, breakdown.progressiveDeduction, refCalculatedTax);
   const refDeterminedTax =
     typeof breakdown.refDeterminedTax === "number"
       ? breakdown.refDeterminedTax
@@ -522,7 +524,9 @@ export function PropertyBreakdownAccordion({
                   label="산출세액 (참고)"
                   formula={
                     breakdown.refCalculatedTaxNote ??
-                    (breakdown.progressiveDeduction > 0
+                    (splitBaseRate !== undefined
+                      ? `(과세표준 기여분 ${formatKRW(breakdown.taxBaseShare)} × 기본세율 ${(splitBaseRate * 100).toFixed(0)}% − 누진공제 ${formatKRW(breakdown.progressiveDeduction)}) + 과세표준 기여분 ${formatKRW(breakdown.taxBaseShare)} × 중과 가산 ${((breakdown.surchargeRate ?? 0) * 100).toFixed(0)}%`
+                      : breakdown.progressiveDeduction > 0
                       ? `과세표준 기여분 ${formatKRW(breakdown.taxBaseShare)} × 세율 ${(effectiveRate * 100).toFixed(0)}%${breakdown.surchargeRate ? ` (중과 ${(breakdown.surchargeRate * 100).toFixed(0)}%p 포함)` : ""} − 누진공제 ${formatKRW(breakdown.progressiveDeduction)}`
                       : `과세표준 기여분 ${formatKRW(breakdown.taxBaseShare)} × 세율 ${(effectiveRate * 100).toFixed(0)}%`)
                   }
@@ -626,6 +630,8 @@ export function PropertyBreakdownAccordion({
             phdApartment={isPhdApartment(property?.form?.assets?.[0])}
             nblCarryoverDeemed={nblCarryoverDeemedBeforeGift(property?.form?.assets?.[0])}
             {...(bgOwnedPartOfResult(breakdown) ? { bgOwnerSplit: true } : {})}
+            houses={property?.form?.houses}
+            transferDate={property?.form?.transferDate}
           />
           {/* 부담부증여 §159·증여세 명세 — 단건(`SingleDetailCards`)과 같은 카드. 연간 합산은 자산마다 다른 증여라 자산 행에 그린다(트랙 BG · Q-3 a).
               경고 배너는 합산 결과 화면이 한 번 그리므로 넘기지 않는다. */}

@@ -3,12 +3,14 @@
  *
  * inheritance-tax.ts 800줄 정책 준수를 위해 분리. 순수 함수.
  *
- * 분자 = 유증·상속분(비과세·불산입 제외) + 상속인이면 추정상속재산 + §13 cutoff 내 사전증여.
+ * 분자 = 유증·상속분(비과세·불산입 제외) + 상속인이면 추정상속재산 − 맡은 공과금·장례비·채무. **§13 사전증여는 분자에 넣지 않는다**
+ *   (서면4팀-1447 2008.6.17. 회신 2 — 사용자 결정 2026-12-29, 종전 2026-12-16 결정을 바꿈). 40%의 20억원 판정에는 넣는다.
  *   - 비과세·불산입 제외: 「상속재산은 상속세 과세가액 상당액」(서일46014-10683, 2003.5.28.)
  *   - 추정상속재산: 자녀가 모두 포기해 상속인이 된 손자녀의 몫만. 재삼46014-1069(1999.6.4.)는 「할증 상속세액은 추정상속재산을 포함하여 계산」한다고
  *     답했고, 「상속인이 법정상속분으로 상속받은 것으로 본다」는 §3 납부세액·연대납부의무 계산에 대한 답이다. 분자에 누구 몫으로 넣는지는 직접 답이 없어
  *     상속인별 배부표·§24 2호와 같은 몫을 넣고 「확인 필요」로 알린다.
- *   - 맡은 공과금·장례비·채무는 빼지 않는다 — 직접 답한 해석례가 없어, 빼면 할증이 달라질 때 「확인 필요」로 알린다(사용자 결정 대기 — 별지9호 리뷰 Q-5)
+ *   - 맡은 공과금·장례비·채무를 뺀다(사용자 결정 2026-12-26 — 별지9호 리뷰 Q-5). 직접 답한 해석례가 없어, 빼서 할증이 달라지면
+ *     「확인 필요」로 알린다. 받은 상속재산을 넘는 금액은 빼지 않는다. 20억원(40%) 판정도 뺀 금액으로 한다.
  *   - 상속받은 재산이 없으면 할증 없음(재산세과-149, 2010.3.10.)
  * 분모 = adjustedDenominator = taxableEstateValue − 영리법인 등 사전증여(nonHeirNonLegateeGifts).
  *   분자 합이 분모보다 크면 분자 합으로 나눈다 — 「차지하는 비율」의 합은 1을 넘지 않는다(분모는 채무·장례비를 뺀 금액이라 넘을 수 있다).
@@ -27,6 +29,7 @@ import type {
 import { statutoryHeirIds } from "./inheritance-legal-share";
 import { aggregatePriorGiftByDonee } from "./inheritance-allocation";
 import { aggregatePerHeirAmounts } from "./inheritance-per-heir-amounts";
+import { allocationDebtItems } from "./inheritance-tax-estate-steps";
 import type { runEstateValuationSteps } from "./inheritance-tax-estate-steps";
 import {
   resolveMinorBeneficiary,
@@ -34,6 +37,7 @@ import {
   isGenerationSkip40Era,
   isInheritanceTaxPayer,
 } from "./inheritance-gift-common";
+import { assignedHeirIds, corporateLegateeIds } from "./inheritance-bequest-recipients";
 import { INH } from "./legal-codes";
 import { safeMultiplyThenDivide } from "./tax-utils";
 
@@ -59,19 +63,20 @@ export interface GenerationSkipComputation {
 
 /**
  * §27 분모에서 빼는 사전증여 — 「상속인이나 수유자가 받은」 것이 아닌 가산 증여재산.
- * 영리법인 행 + 수증자(카드)를 고르지 않고 「상속인에게 증여」를 끈 행(사용자 결정 2026-12-16 D1)
+ * 유증이 없는 영리법인 행(유증받은 영리법인은 수유자라 남긴다 — `corporateLegatees`, 사용자 결정 2026-12-28) + 수증자(카드)를 고르지 않고 「상속인에게 증여」를 끈 행(사용자 결정 2026-12-16 D1)
  * + 상속인·수유자가 아닌 1단계 카드(며느리·후순위 형제 등 — `nonPayerCardIds`)를 고른 행(2026-12-17 — 수동 행과 같은 결과).
  */
 export function isGiftToNonHeirNonLegatee(
   g: Pick<PriorGift, "beneficiaryType" | "doneeId" | "isHeir">,
   nonPayerCardIds?: ReadonlySet<string>,
+  corporateLegatees?: ReadonlySet<string>,
 ): boolean {
-  if (g.beneficiaryType === "corporate") return true;
+  if (g.beneficiaryType === "corporate") return !(g.doneeId !== undefined && corporateLegatees?.has(g.doneeId));
   if (!g.doneeId) return !g.isHeir;
   return nonPayerCardIds?.has(g.doneeId) ?? false;
 }
 
-const MINOR_SURCHARGE_THRESHOLD = 2_000_000_000; // §27② 20억
+const MINOR_SURCHARGE_THRESHOLD = 2_000_000_000; // §27 본문 괄호 20억
 
 const won = (n: number) => `${n.toLocaleString("ko-KR")}원`;
 
@@ -90,8 +95,18 @@ function numeratorPartsOf(input: InheritanceTaxInput, estate: GenerationSkipPara
     const presumedShare = of(presumed, heir.id);
     const presumedPart = statutory.has(heir.id) ? presumedShare : 0;
     const priorGiftPart = of(giftByDonee, heir.id);
+    const burden =
+      of(debts.debtPrincipalByHeir, heir.id) +
+      of(debts.publicChargeByHeir, heir.id) +
+      of(debts.funeralByHeir, heir.id) +
+      of(debts.aggregateDebtByHeir, heir.id);
+    const inherited = receivedAmount - exemptPart + presumedPart;
+    /** 분자에서 실제로 뺀 금액 */
+    const burdenPart = Math.min(burden, Math.max(0, inherited));
     return {
-      numerator: receivedAmount - exemptPart + presumedPart + priorGiftPart,
+      numerator: inherited - burdenPart,
+      burdenPart,
+      /** 분자에 넣지 않은 §13 사전증여 — 40% 판정(20억원)에는 더한다 */
       priorGiftPart,
       exemptPart,
       presumedPart,
@@ -100,12 +115,6 @@ function numeratorPartsOf(input: InheritanceTaxInput, estate: GenerationSkipPara
       noInheritedProperty: receivedAmount + presumedShare <= 0,
       /** 상속인이 아닌 수유자가 재산을 받았는가 — 받는 사람을 고르지 않은 비과세·불산입 재산이 이 사람 몫일 수 있다 */
       receivedAsLegatee: receivedAmount > 0 && !statutory.has(heir.id),
-      /** 맡은 공과금·장례비·채무 — 분자에서 빼지 않는다 */
-      burden:
-        of(debts.debtPrincipalByHeir, heir.id) +
-        of(debts.publicChargeByHeir, heir.id) +
-        of(debts.funeralByHeir, heir.id) +
-        of(debts.aggregateDebtByHeir, heir.id),
     };
   };
 }
@@ -136,11 +145,14 @@ export function computeGenerationSkipSurcharge(
   // taxableEstateValue는 cutoffFilteredGifts 기준으로 산출되므로 분모도 동일 기준으로 정합.
   // M-4 수정: preGifts(raw) → cutoffFilteredGifts(§13 cutoff 내 분만) 적용.
   //   카드 판정은 배부 엔진의 비납부 자연인(inheritance-allocation.ts nonPayerNaturals)과 같은 isInheritanceTaxPayer.
+  //   유증 없이 사전증여만 받은 「수유자」·비영리법인 카드도 수유자가 아니다(상증법 §2 5호, 사용자 결정 2026-12-28).
+  const assigned = assignedHeirIds({ ...input, debtItems: allocationDebtItems(input, estate.collateralDebts) });
   const nonPayerCardIds = new Set(
-    input.heirs.filter((h) => !isInheritanceTaxPayer(h, input.heirs)).map((h) => h.id),
+    input.heirs.filter((h) => !isInheritanceTaxPayer(h, input.heirs, assigned)).map((h) => h.id),
   );
+  const corporateLegatees = corporateLegateeIds(input.heirs, input);
   const nonHeirNonLegateeGifts = (cutoffFilteredGifts ?? []).reduce(
-    (sum, g) => sum + (isGiftToNonHeirNonLegatee(g, nonPayerCardIds) ? g.giftAmount : 0),
+    (sum, g) => sum + (isGiftToNonHeirNonLegatee(g, nonPayerCardIds, corporateLegatees) ? g.giftAmount : 0),
     0,
   );
   const adjustedDenominator = taxableEstateValue - nonHeirNonLegateeGifts;
@@ -162,13 +174,15 @@ export function computeGenerationSkipSurcharge(
     );
     // 「차지하는 비율」의 합 ≤ 1 — 손자녀가 여러 명이면 각자가 아니라 합계로 막는다
     const divisorOf = (numerators: number[]) => Math.max(adjustedDenominator, numerators.reduce((s, n) => s + n, 0));
-    // §27②: 미성년 + 개인재산 20억 초과 → 40%, 그 외 30% — 40%는 2016.1.1. 이후 상속개시분부터(IB-3)
+    // §27: 미성년 + 개인재산 20억 초과 → 40%, 그 외 30% — 40%는 2016.1.1. 이후 상속개시분부터(IB-3)
     // 할증율을 정수(×10)로 올려 safeMultiplyThenDivide(BigInt 단일 floor)로 계산 —
     // 정본 calcGenerationSkipSurcharge(안분 경로)와 동일 패턴. 부동소수 rate 곱 제거 (L-1).
     const surchargesOf = (numerators: number[]) =>
       numerators.map((n, i) => {
+        // 20억원 판정은 「받았거나 받을 상속재산」 — §27 괄호대로 사전증여를 더한다(비율의 분자와 다르다)
+        const thresholdAmount = n + surcharged[i].parts.priorGiftPart;
         const rateTenths =
-          surcharged[i].isMinor && isGenerationSkip40Era(input.deathDate) && n > MINOR_SURCHARGE_THRESHOLD ? 4 : 3;
+          surcharged[i].isMinor && isGenerationSkip40Era(input.deathDate) && thresholdAmount > MINOR_SURCHARGE_THRESHOLD ? 4 : 3;
         return {
           rate: rateTenths / 10, // 표시용 echo (0.3 / 0.4)
           surcharge:
@@ -184,7 +198,7 @@ export function computeGenerationSkipSurcharge(
     const surchargeById = new Map(surcharged.map((c, i) => [c.heir.id, surcharges[i]]));
 
     for (const { heir, parts, isMinor } of candidates) {
-      const { numerator, priorGiftPart, exemptPart, presumedPart, noInheritedProperty } = parts;
+      const { numerator, priorGiftPart, exemptPart, presumedPart, burdenPart, noInheritedProperty } = parts;
       const base = {
         heirId: heir.id,
         heirName: heir.name,
@@ -192,6 +206,7 @@ export function computeGenerationSkipSurcharge(
         priorGiftPart,
         ...(exemptPart > 0 ? { exemptPart } : {}),
         ...(presumedPart > 0 ? { presumedPart } : {}),
+        ...(burdenPart > 0 ? { burdenPart } : {}),
         isMinor,
       };
 
@@ -213,14 +228,29 @@ export function computeGenerationSkipSurcharge(
     }
 
     if (computedTax > 0) {
-      const netOfBurden = surchargesOf(surcharged.map((c) => Math.max(0, c.parts.numerator - c.parts.burden)));
+      const beforeBurden = surchargesOf(surcharged.map((c) => c.parts.numerator + c.parts.burdenPart));
+      const differs = (other: typeof surcharges) => surcharges.some((x, i) => Math.abs(x.surcharge - other[i].surcharge) > 1);
       const recognized = new Map((estate.exemptionDetail?.itemResults ?? []).map((r) => [r.ruleId, r.exemptAmount]));
+      // N-36: 2016년 상속분은 20억원 판정에 사전증여를 넣는지 문언상 갈린다 — 계산은 그대로 두고 알린다
+      if (input.deathDate?.startsWith("2016-")) {
+        for (const c of surcharged) {
+          const { numerator, priorGiftPart } = c.parts;
+          if (!c.isMinor || numerator + priorGiftPart <= MINOR_SURCHARGE_THRESHOLD || numerator > MINOR_SURCHARGE_THRESHOLD)
+            continue;
+          notices.push(
+            generationSkip2016ThresholdNotice(
+              c.heir.name?.trim() || "세대생략 상속인·수유자",
+              safeMultiplyThenDivide(computedTax * 3, numerator, ratioDenominator * 10),
+            ),
+          );
+        }
+      }
       notices.push(
         ...generationSkipNotices(
           surcharged.map(({ heir, parts }) => ({ name: heir.name?.trim() || "세대생략 상속인·수유자", ...parts })),
           {
             noDenominator: adjustedDenominator <= 0,
-            burdenMatters: surcharges.some((x, i) => Math.abs(x.surcharge - netOfBurden[i].surcharge) > 1),
+            burdenMatters: differs(beforeBurden),
             unassignedExempt: (input.exemptions ?? [])
               .filter((e) => (e.heirAllocations?.length ?? 0) === 0)
               .reduce((sum, e) => sum + (recognized.get(e.ruleId) ?? 0), 0),
@@ -330,6 +360,14 @@ export function computeGenerationSkipSurcharge(
   };
 }
 
+/**
+ * N-36 고지 — 2016.1.1. 시행본 §27의 괄호(가산 증여 포함)에는 「이하 이 조에서 같다」가 없다.
+ * 그 문구는 법률 제14388호가 넣었고 2017.1.1. 이후 상속개시분부터다. 직접 답한 해석례는 찾지 못했다.
+ */
+function generationSkip2016ThresholdNotice(name: string, surchargeAt30: number): string {
+  return `세대생략 할증(${INH.GENERATION_SKIP}): ${name}은(는) 사전증여를 더해야 받은 재산이 20억원을 넘어 40%로 계산했습니다. 2016년 상속분의 20억원 판정에 사전증여를 넣는지는 당시 법 문언으로 분명하지 않고 직접 답한 해석례를 찾지 못했습니다(확인 필요). 상속받은 재산만으로 판정하면 30%이고 할증세액은 ${won(surchargeAt30)}입니다.`;
+}
+
 /** §27 고지 — 결과 「주의 사항」. 계산에 따라 할증이 달라질 수 있는 것만 알린다(비율 상한 자체는 산식 카드가 적는다). */
 function generationSkipNotices(
   people: Array<{ name: string } & ReturnType<ReturnType<typeof numeratorPartsOf>>>,
@@ -346,12 +384,12 @@ function generationSkipNotices(
   }
   if (ctx.burdenMatters)
     out.push(
-      `${head}할증 대상자가 맡은 공과금·장례비·채무 ${won(total((p) => p.burden))}을 받은 재산에서 빼지 않고 계산했습니다. 빼면 할증이 달라지는데, 빼는지를 직접 답한 해석례를 찾지 못했습니다(확인 필요).`,
+      `${head}할증 대상자가 맡은 공과금·장례비·채무 ${won(total((p) => p.burdenPart))}을 받은 재산에서 빼고 계산했습니다. 빼지 않으면 할증이 달라지는데, 빼는지를 직접 답한 해석례를 찾지 못했습니다(확인 필요).`,
     );
   if (total((p) => p.priorGiftPart) > 0)
     out.push(
-      `${head}할증 대상자가 받은 사전증여를 비율의 분자에 넣었습니다 — 본문 괄호(「상속재산에 가산한 증여재산 중 상속인이나 수유자가 받은 증여재산을 포함한다」)에 따른 계산입니다. ` +
-        "국세청 서면4팀-1447(2008.6.17.)은 분자에서 사전증여를 빼는 것으로 회신해 결과가 다릅니다(확인 필요).",
+      `${head}할증 대상자가 받은 사전증여 ${won(total((p) => p.priorGiftPart))}은 비율의 분자에 넣지 않았습니다 — 국세청 서면4팀-1447(2008.6.17.) 회신에 따른 계산입니다. ` +
+        "본문 괄호(「상속재산에 가산한 증여재산 중 상속인이나 수유자가 받은 증여재산을 포함한다」)를 분자에도 적용하면 결과가 다릅니다(확인 필요).",
     );
   if (total((p) => p.presumedPart) > 0)
     out.push(

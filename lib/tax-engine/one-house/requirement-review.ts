@@ -24,6 +24,8 @@
  * 다른 특례(상속·농어촌·대체주택 등)로 결론이 났거나 §89② 배제면 싣지 않는다. 그 요건은
  * 이 행들과 다르고, 「적용된 특례」·「선언했으나 적용되지 않은 특례」 카드가 따로 말한다.
  */
+import { sellingAcquiredOnForMerge } from "./merge-composition";
+import { doneeHouseholdBlocksDeeming } from "./donee-household";
 import { NEW_HOUSE_ORIGIN_LABEL, temporaryTwoHouseOrderReason } from "./new-house-origin";
 import { deadlineEndFrom, deadlineEndNote, isAfterPeriod, isOnOrBeforeDay, isWithinDeadline } from "../civil-period";
 import { resolveMergeExemptionYears } from "../data/merge-exemption-era";
@@ -155,7 +157,8 @@ export function buildRequirementReview(
   //   (§155①도 함께 성립 가능한 2주택은 위 분기가 먼저 잡는다 — 그쪽이 법이 가리키는 다음 경로다.)
   //   명부 없는 화면의 2주택 + 두 합가일은 축을 고르지 않는다(D-83) — 검토표 대신 확인 필요 고지(`NO_ROSTER_TWO_MERGE_DATES_NOTICE`)가 말한다.
   const axisResolvable = input.householdHousingCount === 3 || resolveTwoHouseMergeAxis(input) !== undefined;
-  if (!settled && mergeDeclared && axisResolvable && (input.householdHousingCount === 2 || input.householdHousingCount === 3)) {
+  //   부담부증여 수증자가 같은 세대(또는 모름)면 합가 요건이 원인이 아니다 — 결과 고지(`doneeHouseholdNotices`)가 말한다.
+  if (!settled && mergeDeclared && !doneeHouseholdBlocksDeeming(input.doneeHousehold) && axisResolvable && (input.householdHousingCount === 2 || input.householdHousingCount === 3)) {
     return { scheme: "155-4-5-merge", items: mergeItems(input, rule, twoHouseRule, judgmentBaseDate) };
   }
 
@@ -280,11 +283,11 @@ function temporaryTwoHouseItems(
           //   양도일 현재도 못 채웠으면 보유·거주 행이 이미 미충족을 말한다 — 여기서 겹쳐 말하지 않는다.
           meetsTemporaryTwoHouseHoldingOnDeadline(input, rule, provisoRelaxesHolding, input.transferDate) &&
           !meetsTemporaryTwoHouseHoldingOnDeadline(input, rule, provisoRelaxesHolding, timing.deadline)
-          ? `처분기한(${fmt(timing.deadline)})에 양도했더라도 그 날에는 종전주택이 ${baseRequirementPhrase(timing.deadline, rule)} ` +
+          ? `처분기한(${fmt(timing.deadline)})에 양도했더라도 그 날에는 종전주택이 ${baseRequirementPhrase({ ...input, transferDate: timing.deadline }, rule)} ` +
             "요건을 충족하지 못해, 기한 안에 양도하는 것으로는 이 특례가 성립하지 않습니다."
           : reachableDeadlineNote(timing.deadline) +
             // D-05 — 말일 현재 거주가 하한으로 확인되지 않으면 pending과 같은 조건을 붙인다.
-            (residenceAtDeadlineUnconfirmed(input, rule, timing.deadline) ? ` ${residenceAtDeadlineNote(rule, timing.deadline)}` : ""),
+            (residenceAtDeadlineUnconfirmed(input, rule, timing.deadline) ? ` ${residenceAtDeadlineNote(input, rule, timing.deadline)}` : ""),
     );
   }
   if (timing.deadlineNote) deadlineNotes.push(timing.deadlineNote);
@@ -453,9 +456,9 @@ function mergeItems(
   items.push({
     id: "merge-selling-before",
     label: `양도 주택을 ${event}일 이전(당일 포함)에 취득`,
-    status: input.acquisitionDate.getTime() <= mergeDate.getTime() ? "met" : "unmet",
+    status: sellingAcquiredOnForMerge(input).getTime() <= mergeDate.getTime() ? "met" : "unmet",
     facts: [
-      { label: "양도 주택 취득일", value: fmt(input.acquisitionDate) },
+      { label: "양도 주택 취득일", value: fmt(sellingAcquiredOnForMerge(input)) },
       { label: `${event}일`, value: fmt(mergeDate) },
     ],
     legalBasis: basis,
@@ -576,8 +579,10 @@ function holdingItem(
     label: `${subject ? `${subject} ` : ""}보유기간 ${holding.requiredYears}년 이상`,
     status,
     facts: [
-      { label: "보유 기산일", value: fmt(holding.startDate) },
-      { label: "보유기간", value: `${holding.years}년 ${holding.months}개월` },
+      holding.selfRebuildFrom
+        ? { label: "헐기 전 주택 취득일", value: fmt(holding.selfRebuildFrom) }
+        : { label: "보유 기산일", value: fmt(holding.startDate) },
+      { label: holding.selfRebuildFrom ? "보유기간(공사기간 제외)" : "보유기간", value: `${holding.years}년 ${holding.months}개월` },
     ],
     ...(status === "waived" ? { note: "§154① 단서 사유에 해당해 보유기간 요건을 적용하지 않습니다." } : {}),
     ...(holding.restartUnanswered && status === "unmet"

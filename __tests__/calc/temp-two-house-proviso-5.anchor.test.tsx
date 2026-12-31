@@ -193,6 +193,7 @@ describe("T5-7 화면 — 일시적 2주택 맥락 옵션", () => {
     provisoExpropriationDate: "",
     provisoBusinessApprovalDate: "",
     provisoRentalLeaseResidenceMonths: "",
+    provisoRentalLeaseStartDate: "",
     provisoPreContractNoHouse: false,
     provisoDepartureOnlyHouse: "" as const,
     rental4ho: {},

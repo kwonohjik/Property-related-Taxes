@@ -27,7 +27,7 @@ import {
 } from "../utc-date";
 import { mergeIntervals, type DateInterval } from "../date-intervals";
 import { statutoryHeirIds } from "../inheritance-legal-share";
-import { filingDeadlineIsoFrom } from "../inheritance-gift-filing-era";
+import { extendedFilingDeadlineIsoFrom } from "../inheritance-gift-filing-era";
 
 import type { FamilyBusinessInheritanceInput } from "../types/inheritance-gift.types";
 import type { Heir } from "../types/inheritance-gift.types";
@@ -39,12 +39,14 @@ export type FamilyBusinessRequirementSource = "auto" | "override" | "legacy";
  * 상속세 신고기한 (상증법 §67①) — 상속개시일이 속하는 달의 말일부터 6개월 이내.
  * 국세기본법 §4 → 민법 §157·§160① — 상속개시월 말일 다음날부터 6개월 = 만료 월의 말일.
  * 2009.1.1. 전 상속개시는 구 §67① 「상속개시일부터 6월」(법률 제9269호 부칙 제2조) — 분납 카드·별지9호와
- * 같은 시기 구분(`filingDeadlineIsoFrom`). 가업상속 경로는 2009년 전 상속개시를 막지 않는다(family-business.ts의
+ * 같은 시기 구분(`extendedFilingDeadlineIsoFrom`). 가업상속 경로는 2009년 전 상속개시를 막지 않는다(family-business.ts의
  * 상속개시일 분기는 한도·매출 기준뿐) — 그래서 요건 판정도 이 시기 구분을 따라야 한다. YYYY-MM-DD 보장.
  * 외국에 주소를 둔 상속인이 있으면 9개월(§67④) — 호출처가 `inheritanceFilingMonths`를 넘긴다.
+ * 국세기본법 §5① 연장 후 기한이다 — 사후관리·납부유예 추징의 이자상당액은 이 날의 다음 날부터 센다
+ * (상증령 §15⑯2호·§16⑧2호 「신고기한의 다음날부터」. 연장 후로 보는 직접 해석례는 확인하지 못했다).
  */
 export function calcInheritanceFilingDeadline(deathDate: string, filingMonths: 6 | 9 = 6): string {
-  return filingDeadlineIsoFrom(deathDate, filingMonths);
+  return extendedFilingDeadlineIsoFrom(deathDate, filingMonths);
 }
 
 /**
@@ -161,6 +163,8 @@ export interface DecedentCEOResult {
   halfDependsOnUnit: boolean;
   /** 나누어 재직한 기간의 합이 5년 근처라 합치는 방법에 따라 결과가 갈릴 수 있다 */
   fiveYearsDependsOnMethod: boolean;
+  /** 취임일을 넣어 세면 5년이 되어 요건 판정이 달라진다(민법 §157 초일 불산입 적용 — 확인 필요) */
+  fiveYearsDependsOnFirstDay: boolean;
 }
 
 /** 재직구간을 [lo, hi]로 자르고 겹치는 것을 합친다 */
@@ -231,7 +235,7 @@ export function deriveFBDecedentCEO(
   openingDate: string | undefined,
   deathDate: string,
 ): DecedentCEOResult {
-  const none: DecedentCEOResult = { met: false, satisfiedAlternative: null, ratioPercent: 0, halfDependsOnUnit: false, fiveYearsDependsOnMethod: false };
+  const none: DecedentCEOResult = { met: false, satisfiedAlternative: null, ratioPercent: 0, halfDependsOnUnit: false, fiveYearsDependsOnMethod: false, fiveYearsDependsOnFirstDay: false };
   if (!periods?.length || !openingDate) return none;
   const death = parseISO(deathDate);
   const opening = parseISO(openingDate);
@@ -246,7 +250,17 @@ export function deriveFBDecedentCEO(
   const overDays = span ? differenceInCalendarDays(span.to, addMonths(span.from, halfMonths)) : -1;
   const half = overDays >= 0 && overDays * 2 >= restDays;
 
-  const { met: fiveYears, dependsOnMethod } = servedFiveYears(clippedPeriods(periods, format(subYears(death, 10), "yyyy-MM-dd"), deathDate));
+  const tenYearsAgo = format(subYears(death, 10), "yyyy-MM-dd");
+  const { met: fiveYears, dependsOnMethod } = servedFiveYears(clippedPeriods(periods, tenYearsAgo, deathDate));
+  // 첫날(취임일, 10년 창 앞에서 취임했으면 창의 첫날)을 넣어 세는 읽기 — 구간의 시작을 하루 앞당기고 10년 창의 하한도 하루 앞당긴다(창 첫날 취임이 다시 잘리지 않게)
+  const dayBefore = (iso: string) => format(subDays(parseISO(iso), 1), "yyyy-MM-dd");
+  const fiveYearsWithFirstDay = servedFiveYears(
+    clippedPeriods(
+      periods.map((p) => (p.startDate && p.startDate >= tenYearsAgo ? { ...p, startDate: dayBefore(p.startDate) } : p)),
+      dayBefore(tenYearsAgo),
+      deathDate,
+    ),
+  ).met;
 
   return {
     met: half || fiveYears,
@@ -254,6 +268,7 @@ export function deriveFBDecedentCEO(
     ratioPercent: (ceoDays / operatingDays) * 100,
     halfDependsOnUnit: !fiveYears && half !== ceoDays * 2 >= operatingDays,
     fiveYearsDependsOnMethod: !half && dependsOnMethod,
+    fiveYearsDependsOnFirstDay: !half && !fiveYears && fiveYearsWithFirstDay,
   };
 }
 
@@ -283,7 +298,8 @@ export function resolveFamilyBusinessHeirId(
   explicitHeirId: string | undefined,
 ): string | undefined {
   if (explicitHeirId) return explicitHeirId;
-  const candidates = [...statutoryHeirIds(heirs)];
+  const ids = statutoryHeirIds(heirs);
+  const candidates = heirs.filter((h) => ids.has(h.id) && !h.isFetus).map((h) => h.id); // 태아는 18세 요건 불가
   if (candidates.length === 1) return candidates[0];
   return undefined;
 }
@@ -292,12 +308,13 @@ export function resolveFamilyBusinessHeirId(
 export interface ResolvedFamilyBusinessRequirements {
   /** 6개 요건(heir 4 + decedent 2)을 resolved boolean으로 덮어쓴 사본 (spouse·OFZ는 미변경) */
   resolvedInput: FamilyBusinessInheritanceInput;
-  /** §67 신고기한 (다목·라목 근거 — 결과 표시) */
+  /** §67 신고기한 — 국세기본법 §5① 연장 후 (다목·라목 근거 — 결과 표시) */
   filingDeadline: string;
   /** 재직 50%가 날수로 세면 반대로 나온다 — 확인 필요 고지용 */
   ceoHalfDependsOnUnit?: boolean;
   /** 나누어 재직한 5년이 합치는 방법에 따라 갈릴 수 있다 — 확인 필요 고지용 */
   ceoFiveYearsDependsOnMethod?: boolean;
+  ceoFiveYearsDependsOnFirstDay?: boolean;
   /** 요건별 판정 출처 (heir 4종 + decedent 2종) */
   source: Record<
     | "heirIsAdult"
@@ -327,7 +344,7 @@ export function resolveFamilyBusinessRequirements(
   deathDate: string,
   filingMonths: 6 | 9 = 6,
 ): ResolvedFamilyBusinessRequirements {
-  const filingDeadline = calcInheritanceFilingDeadline(deathDate, filingMonths);
+  const filingDeadline = extendedFilingDeadlineIsoFrom(deathDate, filingMonths);
   const effectiveBirthDate = heirBirthDate ?? input.heirBirthDate;
   const earlyDeath = input.decedentEarlyDeath === true;
 
@@ -423,6 +440,7 @@ export function resolveFamilyBusinessRequirements(
   let srcDecedentCEO: FamilyBusinessRequirementSource;
   let ceoHalfDependsOnUnit = false;
   let ceoFiveYearsDependsOnMethod = false;
+  let ceoFiveYearsDependsOnFirstDay = false;
   const isCorporate = input.businessType === "corporate";
   if (isCorporate && input.decedentCEORequirementMetOverride != null) {
     decedentCEORequirementMet = input.decedentCEORequirementMetOverride;
@@ -432,6 +450,7 @@ export function resolveFamilyBusinessRequirements(
     decedentCEORequirementMet = ceo.met;
     ceoHalfDependsOnUnit = ceo.halfDependsOnUnit;
     ceoFiveYearsDependsOnMethod = ceo.fiveYearsDependsOnMethod;
+    ceoFiveYearsDependsOnFirstDay = ceo.fiveYearsDependsOnFirstDay;
     srcDecedentCEO = "auto";
   } else {
     decedentCEORequirementMet = input.decedentCEORequirementMet;
@@ -453,6 +472,7 @@ export function resolveFamilyBusinessRequirements(
     filingDeadline,
     ...(ceoHalfDependsOnUnit ? { ceoHalfDependsOnUnit } : {}),
     ...(ceoFiveYearsDependsOnMethod ? { ceoFiveYearsDependsOnMethod } : {}),
+    ...(ceoFiveYearsDependsOnFirstDay ? { ceoFiveYearsDependsOnFirstDay } : {}),
     source: {
       heirIsAdult: srcAdult,
       heirTwoYearEngagement: srcEngagement,

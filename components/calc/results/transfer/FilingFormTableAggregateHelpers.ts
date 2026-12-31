@@ -36,6 +36,7 @@ import {
 } from "./FilingFormTableHelpers";
 import { gbCarryoverAcqDateOverride, purchasedPartAcqDateOverride } from "./FilingFormTableDateHelpers";
 import { spouseResidenceNote, spouseResidenceOf } from "./spouse-residence-display";
+import { fillMixedLandCardResidenceCells } from "./FilingFormTableSplitResidence";
 import { fmtRatePct } from "./FilingFormTableRowDefs";
 import { FILING_CODE_ROW_LABEL } from "./FilingFormTableRowDefs";
 import { resolveBreakdownLthdFilingCode } from "./filing-form-codes";
@@ -225,6 +226,9 @@ export function buildAggregateRows(
     setStr("moveOut", col, lastMoveOut ? fmtDate(lastMoveOut) : "-");
     setStr("moveIn", col, firstMoveIn ? fmtDate(firstMoveIn) : "-");
     setStr("residencePeriod", col, fmtPeriod(residenceMs));
+    fillMixedLandCardResidenceCells(col, a, p, residenceMs, colTransferDate, setStr, (row, c, note) => {
+      if (row === "residencePeriod") residenceNotes[c] = note;
+    });
 
     /**
      * 가격 — 실가 모드는 자본적지출이 필요경비 칸에 머문다(§97① 2호). 예외(swap·이월과세 A)만 취득가액 칸에 얹는다.
@@ -326,8 +330,8 @@ export function buildAggregateRows(
      * 자산별 세액 (참고) — **일반건물이 엔진 내부에서 쪼갠 파트 열에는 싣지 않는다**
      * (2026-08-12 사용자 지적).
      *
-     * `refCalculatedTax`는 「자산 단독 참고값」이고 `Σ ref ≠ 합계`는 누진 세율을 쓰는 군(일반 누진·비사업용 중과)에 같은 군 자산이 2건 이상이면
-     * 합산 과세표준이 한 누진표를 타서 생기는 것(`comparedTaxApplied`와 무관 · 소득세법 §104⑤ 2호 호별 합산, 고정 세율군은 해당 없음)이라 설계상 의도된 것이다(`transfer-tax-aggregate-helpers.ts` — ❌역안분 재제안 금지).
+     * §104⑤2호를 채택한 신고의 `refCalculatedTax`는 「자산 단독 참고값」이고 `Σ ref ≠ 합계`는 누진 세율을 쓰는 군(일반 누진·비사업용 중과)에 같은 군 자산이 2건 이상이면
+     * 합산 과세표준이 한 누진표를 타서 생기는 것(소득세법 §104⑤ 2호 호별 합산, 고정 세율군은 해당 없음 · 1호를 채택하면 1호 산출세액의 몫이라 합이 같다)이라 설계상 의도된 것이다(`transfer-tax-aggregate-helpers.ts` — ❌역안분 재제안 금지).
      * 다건 양도에서는 그 값이 **예정신고 단위**라 의미가 있으므로 그대로 둔다.
      *
      * 그러나 GB 일괄(토지·건물1·건물2)은 **한 자산이 쪼개진 계산 파트**다. 바로 위
@@ -490,7 +494,7 @@ export function buildAggregateRows(
   }
   setNum("calculatedTax", "total", aggregated.calculatedTax);
   /*
-   * 자산별 세액 칸은 자산 단독 누진 참고값(`refCalculatedTax`)이라 합이 합계와 다르다 — 값은 바꾸지 않는다(위 ❌역안분).
+   * §104⑤2호를 채택한 신고의 자산별 세액 칸은 자산 단독 누진 참고값(`refCalculatedTax`)이라 합이 합계와 다를 수 있다 — 값은 바꾸지 않는다(위 ❌역안분).
    * 종전의 「(참고)」 칸 표기·표 아래 안내(2026-11-09 결정 a)는 열 구조 설명이라 신고서에서 뺐다(2026-12-18 사용자 요청 —
    * 신고서 양식은 항목명·금액만). 상세명세서는 「산출세액(참고)」 표기를 그대로 쓴다.
    */

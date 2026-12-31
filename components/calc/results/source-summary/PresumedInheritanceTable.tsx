@@ -22,9 +22,9 @@ interface Props {
   resultItems?: PresumedInheritanceItemResult[];
 }
 
-const TH = "border border-slate-200 px-2 py-1.5";
+const TH = "border border-slate-200 dark:border-slate-700 px-2 py-1.5";
 const TH_NUM = `${TH} text-right font-mono tabular-nums whitespace-nowrap`;
-const NUM = "border border-slate-200 px-2 py-1.5 text-right font-mono tabular-nums whitespace-nowrap";
+const NUM = "border border-slate-200 dark:border-slate-700 px-2 py-1.5 text-right font-mono tabular-nums whitespace-nowrap";
 
 const won = (n: number) => n.toLocaleString("ko-KR");
 
@@ -53,7 +53,7 @@ export function PresumedInheritanceTable({
   return (
     // 금액 열 7개라 폭이 약 870px(10억 원대 실측) — A4 세로(660px)에서 잘려 가로 쪽에 인쇄한다
     <div className={`space-y-2 ${PRINT_LANDSCAPE_SHEET}`} data-testid="presumed-inheritance-summary">
-      <div className="overflow-x-auto rounded-md border border-slate-200 print:overflow-visible">
+      <div className="overflow-x-auto rounded-md border border-slate-200 dark:border-slate-700 print:overflow-visible">
         <div className="border-b border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/20 px-4 py-2">
           <h4 className="text-sm font-semibold text-slate-800 dark:text-slate-200">
             (2) 과세가액에 가산하는 추정상속재산 요약
@@ -63,7 +63,7 @@ export function PresumedInheritanceTable({
           className="w-full text-xs"
           data-testid="presumed-inheritance-table"
         >
-          <thead className="bg-slate-100 text-slate-700">
+          <thead className="bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200">
             <tr>
               <th className={`${TH} text-center`} rowSpan={2}>재산종류별</th>
               <th className={`${TH} text-center`} colSpan={2}>처분·인출·부담 금액</th>
@@ -112,7 +112,7 @@ export function PresumedInheritanceTable({
                       <td className={TH} colSpan={4}></td>
                     </tr>
                   )}
-                  <tr className="hover:bg-slate-50" data-testid={`presumed-result-row-${item.category}`}>
+                  <tr className="hover:bg-slate-50 dark:hover:bg-slate-800/40" data-testid={`presumed-result-row-${item.category}`}>
                     <td className={`${TH} text-center`}>{PRESUMED_CATEGORY_LABEL[item.category]}</td>
                     <td className={NUM}>{won(r?.amountWithin1Y ?? item.amountWithin1Y)}</td>
                     <td className={NUM}>{won(r?.amountWithin2Y ?? item.amountWithin2Y)}</td>
@@ -125,7 +125,7 @@ export function PresumedInheritanceTable({
                   </tr>
                   {reasons.length > 0 && (
                     <tr data-testid={`presumed-result-reason-${item.category}`}>
-                      <td colSpan={9} className="border border-slate-200 px-2 py-1 text-muted-foreground">
+                      <td colSpan={9} className="border border-slate-200 dark:border-slate-700 px-2 py-1 text-muted-foreground">
                         {reasons.map((t) => <p key={t}>{t}</p>)}
                       </td>
                     </tr>
@@ -139,7 +139,7 @@ export function PresumedInheritanceTable({
               <td className={NUM}>{won(sum(({ item, r }) => r?.amountWithin2Y ?? item.amountWithin2Y))}</td>
               <td className={NUM}>{won(sum(({ r }) => r?.scrutinyAmount))}</td>
               <td className={NUM}>{won(sum(({ r }) => r?.verifiedApplied))}</td>
-              <td className="border border-slate-200"></td>
+              <td className="border border-slate-200 dark:border-slate-700"></td>
               <td className={NUM}>{won(sum(({ r }) => r?.unverifiedAmount))}</td>
               <td className={NUM}>{won(sum(({ r }) => r?.baseDeduction))}</td>
               <td className={NUM}>{won(sum(({ r }) => r?.addedAmount))}</td>

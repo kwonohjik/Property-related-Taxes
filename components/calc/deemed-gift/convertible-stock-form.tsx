@@ -9,6 +9,7 @@ import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { DateInput } from "@/components/ui/date-input";
 import type { DeemedFormState } from "./shared";
 import { CI_SHARES_LABEL, ciSharesHint, ListedAvgAutoFetch, ALLOCATION_METHOD_OPTIONS, allocationMethodHint, type Props, type SetFn } from "./capital-forms-shared";
+import { FOR_PROFIT_CORP_DONEE_REFS } from "./capital-forms-shared";
 import { THIRD_PARTY_UNDERWRITER_NOTE } from "./capital-forms-shared";
 import { ciRelatedPerDonorHint } from "./capital-forms-shared";
 import { statuteFixesShareholderStatus } from "@/lib/tax-engine/gift-deemed/taxpayer-gate";
@@ -138,7 +139,7 @@ function CsNumericSection({
         })}
       </p>
       <ToggleCard
-        lawLinks="상증법"
+        lawLinks="상증령"
         tone="emerald"
         checked={form[keys.isListed] === true}
         onCheckedChange={(val) => set({ [keys.isListed]: val } as Partial<DeemedFormState>)}
@@ -323,7 +324,7 @@ export function ConvertibleStockFields({ form, set }: Props) {
            준용해 계산하는 익금이다. 두 leg의 산출근거는 보존되고 과세분만 0이 된다.
       */}
       <ToggleCard
-        lawLinks="상증법"
+        lawRefs={FOR_PROFIT_CORP_DONEE_REFS}
         tone="violet"
         checked={form.ciDoneeIsForProfitCorp}
         onCheckedChange={(v) => set({ ciDoneeIsForProfitCorp: v })}

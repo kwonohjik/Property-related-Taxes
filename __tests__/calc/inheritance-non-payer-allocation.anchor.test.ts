@@ -145,13 +145,27 @@ const NOT_PAYER = "이 상속의 상속인·수유자가 아닙니다";
 describe("[N-07] 관계 × 배분 4종 — ⑧·단계 진행·⑫가 같이 막는다", () => {
   for (const card of CARDS) {
     for (const kind of KINDS) {
-      it(`${card.title} × ${kind.title} → ${card.blocked ? "차단" : "통과"}`, () => {
+      // 영리법인·수유자·비영리법인 × 추정상속재산은 다른 술어(N-20 · Q-19)가 ⑧·단계 진행·⑫에서 막는다 — 2단계에 해제 버튼이 있다
+      const presumedKind = ["영리법인", "수유자", "비영리법인"].includes(card.title) ? card.title : null;
+      const nonHeirPresumed = presumedKind !== null && kind.title === "추정상속재산";
+      it(`${card.title} × ${kind.title} → ${card.blocked || nonHeirPresumed ? "차단" : "통과"}`, () => {
         const heirs = [...CHILDREN, card.heir];
-        const alloc = kind.make(card.heir.id, 800_000_000);
+        const made = kind.make(card.heir.id, 800_000_000);
+        // 배분을 받는 사람의 비과세는 받은 재산 범위 안이어야 한다(받은 재산 초과는 별도 차단)
+        const alloc =
+          kind.title === "비과세" && !card.blocked
+            ? { ...made, estateItems: [{ ...ESTATE[0], heirAllocations: [...to(card.heir.id, 800_000_000), ...to("자녀1", 1_600_000_000)] }] }
+            : made;
         const input = inputOf(heirs, alloc);
         const fe = validateInheritanceTaxInput(input);
         const zod = zodAllocationIssues(input);
         const step = collectStepErrors(kind.step, formOf(heirs, alloc));
+        if (nonHeirPresumed) {
+          expect(fe).toContain(`「엑스」(${presumedKind})에게는 배분할 수 없습니다`);
+          expect(zod).toEqual([{ path: kind.path, message: fe }]);
+          expect(step).toEqual([fe]);
+          return;
+        }
         if (!card.blocked) {
           expect(fe).toBeNull();
           expect(zod).toEqual([]);
@@ -161,7 +175,9 @@ describe("[N-07] 관계 × 배분 4종 — ⑧·단계 진행·⑫가 같이 막
         expect(fe).toContain(NOT_PAYER);
         expect(fe).toContain(kind.label);
         expect(fe).toContain("「엑스」");
-        expect(fe).toContain("「관계 변경」에서 수유자로 바꾸세요");
+        // 추정상속재산은 수유자에게도 배분할 수 없어(Q-19) 「수유자로 바꾸세요」를 말하지 않는다
+        if (kind.title === "추정상속재산") expect(fe).not.toContain("「관계 변경」에서 수유자로 바꾸세요");
+        else expect(fe).toContain("「관계 변경」에서 수유자로 바꾸세요");
         expect(step).toEqual([fe]);
         expect(zod).toEqual([{ path: kind.path, message: fe }]);
 
@@ -309,27 +325,26 @@ describe("[N-07] 단계·문구", () => {
     );
   });
 
-  it("「상속포기」 칸이 없는 선순위(형제자매·대습상속인)는 카드를 지우고 §24 2호 금액을 넣으라고 안내한다", () => {
+  it("선순위가 대습상속인이어도 「상속포기」를 켜라고 안내한다 — 카드를 지우라고 하지 않는다", () => {
     const COUSIN = H("사촌", "other", { isHeir: true });
     const SUB = H("손녀", "other", { substituteGroupId: "g", substituteForRelation: "child", substituteRole: "descendant" });
     const TOGGLE = "1단계 「상속인 편집」에서 선순위 상속인의 「상속포기」를 켜세요.";
-    const REMOVE =
-      "「상속포기」 칸이 없는 선순위 상속인은 1단계에서 카드를 지우고, 5단계 「상속포기 후순위 상속」에 자동 반영 금액이 없으면 후순위가 상속받은 재산가액을 넣으세요.";
     const SPOUSE_NOTE = "배우자가 상속하면 배우자가 단독상속인입니다(대법원 2020그42)";
     const SUB_NOTE = "대습상속인이 포기한 경우도 같은지는 확인 필요입니다.";
     const shown = (seniors: Heir[], h: Heir) => {
       const alloc: Alloc = { estateItems: [{ ...ESTATE[0], heirAllocations: to(h.id, 2_400_000_000) }] };
       const [message] = collectStepErrors(1, formOf([...seniors, h], alloc));
-      return [TOGGLE, REMOVE, SPOUSE_NOTE, SUB_NOTE].map((x) => message.includes(x));
+      expect(message).not.toContain("카드를 지우고");
+      return [TOGGLE, SPOUSE_NOTE, SUB_NOTE].map((x) => message.includes(x));
     };
-    expect(shown([H("형", "sibling")], COUSIN)).toEqual([false, true, false, false]);
-    expect(shown([SUB], H("모", "lineal_ascendant"))).toEqual([false, true, false, false]);
-    expect(shown([CHILDREN[0], SUB], H("모", "lineal_ascendant"))).toEqual([true, true, false, false]);
-    expect(shown([H("처", "spouse"), CHILDREN[0]], H("모", "lineal_ascendant"))).toEqual([true, false, true, false]);
+    expect(shown([H("형", "sibling")], COUSIN)).toEqual([true, false, false]);
+    expect(shown([SUB], H("모", "lineal_ascendant"))).toEqual([true, false, false]);
+    expect(shown([CHILDREN[0], SUB], H("모", "lineal_ascendant"))).toEqual([true, false, false]);
+    expect(shown([H("처", "spouse"), CHILDREN[0]], H("모", "lineal_ascendant"))).toEqual([true, true, false]);
     // 2020그42는 자녀 전부의 포기만 다뤘다 — 대습상속인이 앞 순위이면 단정하지 않는다
-    expect(shown([H("처", "spouse"), SUB], H("모", "lineal_ascendant"))).toEqual([true, true, true, true]);
+    expect(shown([H("처", "spouse"), SUB], H("모", "lineal_ascendant"))).toEqual([true, true, true]);
     // 자녀가 포기한 뒤에는 다음 선순위를 안내한다
-    expect(shown([renounce(CHILDREN[0]), H("형", "sibling")], COUSIN)).toEqual([false, true, false, false]);
+    expect(shown([renounce(CHILDREN[0]), H("형", "sibling")], COUSIN)).toEqual([true, false, false]);
   });
 
   it("상속포기 안내는 선순위가 없으면 상속인이 되는 사람에게만 나온다 — 상속인 여부를 끈 기타(사위)에는 나오지 않는다", () => {

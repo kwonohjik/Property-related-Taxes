@@ -200,6 +200,7 @@ test.describe("S4 명부 가목 자동말소 행 — 증여 질문(별도세대)
     rentalStartDate: "2017-01-02",
     rentalCancelledDate: "2021-01-02",
     rentalCancellationReason: "auto",
+    terminatedRegistrationType: "short_term", // SR1225-18 — 가목 비아파트 자동말소는 말소 전 등록 유형을 묻는다(anchor G-1과 같다)
     isExcluded918Rule: undefined,
   };
   const h3 = {

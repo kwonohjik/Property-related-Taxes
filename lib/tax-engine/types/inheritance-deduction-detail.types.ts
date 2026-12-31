@@ -94,6 +94,8 @@ export interface LumpSumComparisonDetail {
   spouseSoleHeirExclusion: boolean;
   /** §21① 단서 — 무신고로 일괄공제 5억 고정 여부 (2026-06-07) */
   forcedByUnfiled?: boolean;
+  /** §21① 단서 — 2020.1.1. 전 기한후신고로 일괄공제 5억 고정 여부 */
+  forcedByPre2020LateFiling?: boolean;
 }
 
 // ============================================================
@@ -315,7 +317,9 @@ export interface CohabitDeductionDetail {
   housingValue: number;
   /** − 담보된 피상속인 채무액 (§23의2 ①) */
   securedDebt: number;
-  /** 공제 기준액 = housingValue − securedDebt */
+  /** − 담보된 채무로 보아 입력한 임대보증금·전세금. 없으면 생략 */
+  leaseDepositDeducted?: number;
+  /** 공제 기준액 = housingValue − securedDebt − leaseDepositDeducted */
   base: number;
   /** 적용 공제율 (2020.1.1. 이후: 1.0, 이전: 0.8) */
   rate: number;
@@ -436,6 +440,40 @@ export interface DeductionLimitCeilingDetail {
   limitedDeduction: number;
 }
 
+/**
+ * 가업·영농 사후관리 추징이 §24 한도를 다시 계산할 때 쓰는 당초 상속세 신고 내용.
+ * 추징세액은 산입액을 **과세가액**에 더해 구한다(§18의2⑤·§18의3④·⑥2호) — 과세표준 한 값으로는 한도를 다시 계산할 수 없다.
+ */
+export interface OriginalReturnForRecapture {
+  /** 상속세 과세가액 (별지 제9호서식 ⑱) */
+  taxableEstateValue: number;
+  /** §24 한도 적용 전 공제 합계 (가업·영농공제 포함) */
+  rawTotalDeduction: number;
+  /**
+   * §24 공제적용한도액 (부표 3 ㉚). 0이면 가업·영농 공제로 줄어든 세액이 없으므로 「공제받은 금액 없음」으로 보아
+   * 추징세액·이자상당액을 0원으로 한다 (사용자 결정 2026-12-26 — 직접 다룬 해석례 미확인).
+   */
+  deductionLimit: number;
+  /** 감정평가수수료 공제액 (별지 제9호서식 ⑳) */
+  appraisalFee: number;
+}
+
+/** 산입 후 다시 계산한 값 (`recalcAfterAddback`) */
+export interface RecaptureRecalculation {
+  /** 당초 과세표준 (과세최저한 적용 전) */
+  originalTaxBase: number;
+  estateValueAfter: number;
+  deductionLimitAfter: number;
+  deductionAfter: number;
+  /** 다시 계산한 과세표준 (과세최저한 적용 전) */
+  taxBaseAfter: number;
+  /**
+   * 당초 과세가액은 §24 단서 금액(5억원) 이하였는데 산입 후 넘는다 — 3호는 당초 판정을 유지하므로
+   * 「확인 필요」를 알린다. 해당 없으면 undefined
+   */
+  section24ThresholdCrossed?: true;
+}
+
 // ============================================================
 // ② §20 그 밖의 인적공제 4종 (자녀·미성년·연로자·장애인)
 // ============================================================
@@ -455,9 +493,10 @@ export interface PersonalDeductionDetail {
     heirId: string;
     name?: string; // 표시용 (id 직접 노출 금지)
     age: number; // 만 나이 (floor)
-    remainingYears: number; // 19 − age (§20③ 올림 반영)
+    remainingYears: number; // 19 − age (§20③ 올림 반영). 2016년 상속은 끝수 버림 — 생일 당일이 아니면 1 적다(최소 1)
     deduction: number; // remainingYears × 1,000만원
     isCohabitant?: boolean; // 동거가족(시령§18①) 여부 — 결과 화면 [동거가족] 구분 (P1)
+    isFetus?: boolean; // 태아 — 19년 (§20①2호 「태아를 포함한다」)
   }>;
   minorDeduction: number; // minorPerHeir 합계
 

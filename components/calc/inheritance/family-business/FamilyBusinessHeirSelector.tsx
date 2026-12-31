@@ -25,6 +25,8 @@ import { allowsJointFamilyBusinessHeirs } from "@/lib/tax-engine/deductions/fami
 import { DateInput } from "@/components/ui/date-input";
 import type { Heir } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { FamilyBusinessInheritanceInput } from "@/lib/tax-engine/types/inheritance-gift.types";
+import { familyBusinessRequirementNo } from "@/lib/tax-engine/deductions/family-business-article-refs";
+import { familyBusinessRequirementCitation } from "@/lib/tax-engine/deductions/family-business-article-refs";
 
 const RELATION_LABEL: Record<string, string> = {
   spouse: "배우자",
@@ -53,7 +55,7 @@ export function FamilyBusinessHeirSelector({
   //   수유자로 지정해 둔 옛 이력은 고른 표시 없이 다시 고르게 한다(엔진은 요건 미충족).
   const naturalHeirs = useMemo(() => {
     const ids = statutoryHeirIds(heirs);
-    return heirs.filter((h) => ids.has(h.id));
+    return heirs.filter((h) => ids.has(h.id) && !h.isFetus); // 태아는 18세 요건을 갖출 수 없다
   }, [heirs]);
 
   // 1명이면 자동선택 (없을 때만) — selectedHeir보다 «먼저» 계산해야 한다.
@@ -106,7 +108,7 @@ export function FamilyBusinessHeirSelector({
 
       {staleHeir && (
         <p data-testid="fb-heir-stale" className="text-caption text-amber-700 dark:text-amber-300">
-          골라 둔 사람이 상속인이 아닙니다. 가업상속인을 다시 고르세요 (상증령 §15③2호).
+          골라 둔 사람이 상속인이 아닙니다. 가업상속인을 다시 고르세요 ({familyBusinessRequirementCitation("heir", deathDate)}).
         </p>
       )}
       <RadioCardGroup<string>
@@ -167,7 +169,7 @@ export function FamilyBusinessHeirSelector({
       {selectedHeir && !selectedHeir.birthDate && (
         <div className="space-y-1 rounded-md border border-sky-200 bg-sky-50/40 dark:bg-sky-950/20 p-2">
           <p className="text-caption text-sky-700 dark:text-sky-300">
-            생년월일을 입력하면 18세(§15③2호 가) 자동판정을 수행합니다.
+            생년월일을 입력하면 18세({familyBusinessRequirementNo("heirAdult", deathDate)}) 자동판정을 수행합니다.
           </p>
           <DateInput
             value={heirBirthDate ?? ""}

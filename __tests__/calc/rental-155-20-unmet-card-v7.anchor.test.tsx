@@ -69,6 +69,7 @@ function form(u: Record<string, unknown>, residenceMonths = "60") {
         isApartment: false,
         acquisitionOrigin: "general",
         isLongTermRental: true,
+        rentalType: "A", rentalStartOfficialPrice: "200000000", // SR1225-12 — 유형 필수(결과 불변 유형)
       } as never),
     ],
     assetOver: {

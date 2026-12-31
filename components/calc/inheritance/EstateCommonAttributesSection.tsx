@@ -35,6 +35,7 @@ import {
 import { EstateStockChipsHeader } from "@/components/calc/inheritance/EstateStockChipsHeader";
 import { FarmingCategorySection } from "@/components/calc/inheritance/FarmingCategorySection";
 import { FamilyBusinessCategorySection } from "@/components/calc/inheritance/FamilyBusinessCategorySection";
+import { CorporateBusinessAssetsList } from "./CorporateBusinessAssetsList";
 import { CorporateNonBusinessAssetsSection } from "@/components/calc/inheritance/CorporateNonBusinessAssetsSection";
 import { FinancialDeductionChip } from "@/components/calc/inheritance/FinancialDeductionChip";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
@@ -160,11 +161,12 @@ function EstateCommonAttributesSectionInner({
 
       {/* 가업상속 자산 분류 — 카테고리별 자동 노출 */}
       {visibility.familyBusiness === "default" && (
-        <FamilyBusinessCategorySection item={item} onUpdate={onUpdate} />
+        <FamilyBusinessCategorySection item={item} onUpdate={onUpdate} deathDate={deathDate} />
       )}
 
       {/* 법인 사업무관자산 차감 (§15⑤2호 + §16⑤2호) */}
       <CorporateNonBusinessAssetsSection item={item} onUpdate={onUpdate} deathDate={deathDate} />
+      {item.familyBusinessCategory === "corporate_stock" && <CorporateBusinessAssetsList item={item} onUpdate={onUpdate} />}
 
       {/* §22 금융재산공제 — 카테고리별 자동 노출 */}
       {visibility.financialDeduction === "default" && (
@@ -217,7 +219,7 @@ function EstateCommonAttributesSectionInner({
               {visibility.familyBusiness === "hidden_expandable" && (
                 <div>
                   <HintBadge tone="amber">{getFamilyBusinessHint(item.category)}</HintBadge>
-                  <FamilyBusinessCategorySection item={item} onUpdate={onUpdate} />
+                  <FamilyBusinessCategorySection item={item} onUpdate={onUpdate} deathDate={deathDate} />
                 </div>
               )}
               {visibility.financialDeduction === "hidden_expandable" && (

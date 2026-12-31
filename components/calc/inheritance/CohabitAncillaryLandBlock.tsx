@@ -8,19 +8,25 @@
  *
  * 법령: §23의2①, 소득세 시행령 §154⑦
  *   지역별 배율: 수도권 주거·상업·공업지역(3배) / 수도권 녹지(5배) / 비수도권(5배) / 그 밖(10배)
+ *   2022.1.1. 전 상속은 도시지역 5배 / 그 밖 10배 (`ancillaryLandRatio`)
  *
  * 800줄 정책: 별도 파일 분리 (HeirComposition/Step4 인라인 금지).
  */
 
 // §154⑦ 지역별 배율은 엔진 단일 소스를 쓴다 — 종전에는 이 파일 안에서만 두 번 재선언돼
 // 엔진까지 합치면 같은 표가 3벌이었다.
-import { ANCILLARY_LAND_RATIO } from "@/lib/tax-engine/deductions/inheritance-cohabit-helpers";
+import {
+  ANCILLARY_LAND_METRO_3X_FROM,
+  ancillaryLandRatio,
+} from "@/lib/tax-engine/deductions/inheritance-cohabit-helpers";
 import { CurrencyInput } from "@/components/calc/inputs/CurrencyInput";
 import { DecimalInput, parseDecimal } from "@/components/calc/inputs/DecimalInput";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import type { AncillaryLandRegion } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 interface CohabitAncillaryLandBlockProps {
+  /** 상속개시일 — 배율 시행일 판정 */
+  deathDate?: string;
   ancillaryLandArea: string;
   buildingFootprintArea: string;
   ancillaryLandRegion: AncillaryLandRegion | "";
@@ -35,28 +41,20 @@ interface CohabitAncillaryLandBlockProps {
   }) => void;
 }
 
-const REGION_OPTIONS: { value: AncillaryLandRegion; label: string; hint: string }[] = [
-  {
-    value: "metro_residential_commercial_industrial",
-    label: "수도권 주거·상업·공업",
-    hint: "건물 정착 면적 × 3배 (§154⑦1호가)",
-  },
-  {
-    value: "metro_green",
-    label: "수도권 녹지",
-    hint: "건물 정착 면적 × 5배 (§154⑦1호나)",
-  },
-  {
-    value: "non_metro",
-    label: "비수도권",
-    hint: "건물 정착 면적 × 5배 (§154⑦1호다)",
-  },
-  {
-    value: "other",
-    label: "그 밖의 토지",
-    hint: "건물 정착 면적 × 10배 (§154⑦2호)",
-  },
+/** `item` = 현행 §154⑦의 호·목 */
+const REGION_OPTIONS: { value: AncillaryLandRegion; label: string; item: string }[] = [
+  { value: "metro_residential_commercial_industrial", label: "수도권 주거·상업·공업", item: "1호가" },
+  { value: "metro_green", label: "수도권 녹지", item: "1호나" },
+  { value: "non_metro", label: "비수도권", item: "1호다" },
+  { value: "other", label: "그 밖의 토지", item: "2호" },
 ];
+
+/** 2022.1.1. 전 시행령에는 1호의 가·나·다목이 없어 목을 적지 않는다 */
+function regionHint(value: AncillaryLandRegion, item: string, deathDate?: string): string {
+  const times = `건물 정착 면적 × ${ancillaryLandRatio(value, deathDate)}배`;
+  if (!deathDate || deathDate >= ANCILLARY_LAND_METRO_3X_FROM) return `${times} (§154⑦${item})`;
+  return value === "other" ? `${times} (§154⑦2호)` : `${times} (도시지역 §154⑦1호 — 2021.12.31. 이전 상속)`;
+}
 
 /** 다섯 칸 중 일부만 입력한 상태 (차단 안내용). 0은 빈칸이다 — ⑧ `ancillaryLandMissingKeys`와 같다 */
 function isPartial(...values: string[]): boolean {
@@ -65,6 +63,7 @@ function isPartial(...values: string[]): boolean {
 }
 
 export function CohabitAncillaryLandBlock({
+  deathDate,
   ancillaryLandArea,
   buildingFootprintArea,
   ancillaryLandRegion,
@@ -85,7 +84,7 @@ export function CohabitAncillaryLandBlock({
     const area = parseDecimal(buildingFootprintArea);
     const region = ancillaryLandRegion as AncillaryLandRegion | "";
     if (!area || !region) return null;
-    return area * ANCILLARY_LAND_RATIO[region];
+    return area * ancillaryLandRatio(region, deathDate);
   })();
 
   return (
@@ -159,7 +158,7 @@ export function CohabitAncillaryLandBlock({
           지역 구분 (소득세 시행령 §154⑦ 배율)
         </label>
         <RadioCardGroup
-          lawLinks="상증법"
+          lawLinks="소득세법 시행령"
           name="ancillaryLandRegion"
           tone="sky"
           layout="stack"
@@ -170,7 +169,7 @@ export function CohabitAncillaryLandBlock({
           options={REGION_OPTIONS.map((opt) => ({
             value: opt.value,
             label: opt.label,
-            description: opt.hint,
+            description: regionHint(opt.value, opt.item, deathDate),
           }))}
         />
       </div>
@@ -183,7 +182,7 @@ export function CohabitAncillaryLandBlock({
             {limitAreaPreview.toLocaleString("ko-KR", { maximumFractionDigits: 2 })}㎡
           </strong>{" "}
           (건물 정착 면적 {parseDecimal(buildingFootprintArea).toLocaleString("ko-KR", { maximumFractionDigits: 2 })}㎡ ×{" "}
-          {ANCILLARY_LAND_RATIO[ancillaryLandRegion as AncillaryLandRegion] ?? "?"}
+          {ancillaryLandRatio(ancillaryLandRegion as AncillaryLandRegion, deathDate)}
           배)
           {parseDecimal(ancillaryLandArea) > limitAreaPreview && (
             <span className="ml-1 text-rose-700 dark:text-rose-400 font-semibold">

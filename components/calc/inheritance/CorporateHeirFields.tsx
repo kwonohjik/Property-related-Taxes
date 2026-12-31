@@ -12,15 +12,13 @@ import type {
   Heir,
   ShareholderInfo,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
-import {
-  HEIR_RELATION_LABELS,
-  HEIR_RELATIONS,
-} from "@/components/calc/inheritance/heir-relation-meta";
-import { statutoryHeirIds } from "@/lib/tax-engine/inheritance-legal-share";
+import { HEIR_RELATION_LABELS } from "@/components/calc/inheritance/heir-relation-meta";
 import {
   SHAREHOLDER_RELATION_LABEL,
   corporateShareholderEra,
   corporateShareholderEraNotice,
+  corporateShareholderHeirCandidates,
+  corporateShareholderPayersPhrase,
 } from "@/lib/tax-engine/inheritance-corporate-shareholder-era";
 import { useState } from "react";
 
@@ -36,19 +34,6 @@ const GROUP2_RELATIONS: Array<
 let _nextShareholderId = 1;
 function generateShareholderId() {
   return `sh-${Date.now()}-${_nextShareholderId++}`;
-}
-
-/**
- * 자연인 상속인 필터 — §3의2② 그룹1 대상.
- * 상속세법상 상속인(`statutoryHeirIds` — 대습상속인·상속포기자 포함, 뒤 순위 친족 제외) 중 HEIR_RELATIONS 5종.
- */
-function filterNaturalHeirs(heirs: Heir[]): Heir[] {
-  const statutoryIds = statutoryHeirIds(heirs);
-  return heirs.filter(
-    (h) =>
-      HEIR_RELATIONS.includes(h.relation as Parameters<typeof HEIR_RELATIONS.includes>[0]) &&
-      statutoryIds.has(h.id),
-  );
 }
 
 // ============================================================
@@ -69,7 +54,7 @@ function ShareholderRow({
   /** 이 상속개시일의 납부의무자 */
   payers: readonly ShareholderInfo["relation"][];
 }) {
-  const naturalHeirs = filterNaturalHeirs(allHeirs);
+  const naturalHeirs = corporateShareholderHeirCandidates(allHeirs);
   const isOutOfEra = !payers.includes(shareholder.relation);
 
   // 연결된 상속인 live-derive (heirRef 설정 시 현재 상속인 정보 추적)
@@ -83,6 +68,8 @@ function ShareholderRow({
 
   // dangling 감지: heirRef 있지만 allHeirs에서 찾을 수 없음
   const isDangling = shareholder.heirRef !== undefined && linked === undefined;
+  // 연결한 카드는 있지만 상속인이 아님(뒤 순위 친족 등) — ⑧·⑫가 막는다
+  const isNotHeir = linked !== undefined && !naturalHeirs.some((h) => h.id === linked.id);
 
   // controlled select value 인코딩
   // 그룹1: "heir:<id>", 그룹2: enum 그대로
@@ -140,6 +127,15 @@ function ShareholderRow({
               </option>
             )}
 
+            {/* 선택지에 없는 저장 연결 — 남기지 않으면 select가 첫 선택지를 보여 저장값과 어긋난다 */}
+            {(isDangling || isNotHeir) && (
+              <option value={selectValue} disabled>
+                {linked
+                  ? `${linked.name?.trim() || HEIR_RELATION_LABELS[linked.relation]} (${HEIR_RELATION_LABELS[linked.relation]}) — 상속인 아님`
+                  : "— 연결한 상속인 없음 —"}
+              </option>
+            )}
+
             {/* 그룹1: 입력된 상속인 */}
             {naturalHeirs.length > 0 && (
               <optgroup label="입력된 상속인" disabled={!payers.includes("heir")}>
@@ -176,6 +172,11 @@ function ShareholderRow({
           {isDangling && (
             <p className="text-micro text-amber-700 dark:text-amber-400">
               ⚠ 상속인 (미연결) — ⑦을 다시 선택해주세요
+            </p>
+          )}
+          {isNotHeir && (
+            <p className="text-micro text-amber-700 dark:text-amber-400">
+              ⚠ 이 상속의 상속인이 아닙니다 — ⑦을 다시 선택하거나 이 주주를 삭제하세요
             </p>
           )}
           {isOutOfEra && (
@@ -290,7 +291,7 @@ export function CorporateHeirFields({
   const sumRatio = shareholders.reduce((s, sh) => s + (sh.shareRatio || 0), 0);
   const sumOver = sumRatio > 1.0 + 1e-9;
 
-  const naturalHeirs = filterNaturalHeirs(allHeirs);
+  const naturalHeirs = corporateShareholderHeirCandidates(allHeirs);
 
   // ③ Legacy normalize: relation="heir" && !heirRef 행 → name-match로 heirRef 보강
   // 렌더 시 1회 보정 (useEffect 금지 정책 — store 직접 호출 없음, 렌더 경로 내 set 호출도 금지)
@@ -403,7 +404,7 @@ export function CorporateHeirFields({
       <div className="space-y-2">
         <div className="flex items-center justify-between">
           <p className="text-xs font-medium text-gray-700 dark:text-gray-300">
-            나. 상속인·직계비속 주주 명세 (⑪ = (⑤−⑥) × ⑩)
+            나. {corporateShareholderPayersPhrase(deathDate)} 주주 명세 (⑪ = (⑤−⑥) × ⑩)
           </p>
           <span
             className={

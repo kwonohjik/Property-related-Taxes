@@ -340,7 +340,7 @@ describe("나중에 취득해 보유요건을 채우지 못한 부수토지", ()
   });
   it("토지만 본인 소유(건물은 배우자)인 나중 취득 토지 — 더 뺄 주택 소득이 없다", async () => {
     // 토지 4.5억 − 250만 = 447,500,000 × 60%
-    const f = later(900_000_000, 900_000_000, { selfOwns: "land_only", buildingOwnerSameHousehold: true, buildingOwnerHouseholdMerged: false, longResidenceFacts: { ...OK, coOwnerSpouse: "yes" } });
+    const f = later(900_000_000, 900_000_000, { selfOwns: "land_only", buildingOwnerSameHousehold: true, landOnlyBuildingSoldTogether: true, buildingOwnerHouseholdMerged: false, longResidenceFacts: { ...OK, coOwnerSpouse: "yes" } });
     for (const r of [await single(f), await multi(f)]) expect([...taxOf(r), notices(r).map((n) => n.id)]).toEqual([G, 268_500_000, ["basic_deduction"]]);
   });
 });

@@ -69,6 +69,8 @@ import {
 } from "@/lib/calc/inheritance-deduction-suggest";
 import { resolveFamilyBusinessHeirId } from "@/lib/tax-engine/deductions/family-business";
 import { withoutHiddenCohabitPeriods } from "@/lib/calc/inheritance-required-inputs";
+import { shortTermReinheritAssetsInput } from "@/lib/calc/inheritance-required-inputs";
+import { shortTermReinheritExtraPriorsInput } from "@/lib/calc/short-term-reinherit-input";
 import { isCohabitHouseItem } from "@/lib/tax-engine/deductions/inheritance-cohabit-helpers";
 import { isManualItemActive } from "@/lib/calc/inheritance-deduction-checklist";
 import { buildInstallmentFbSelection } from "@/lib/calc/inheritance-installment-family-business";
@@ -254,6 +256,11 @@ export function InheritanceTaxForm() {
     const extra = {
       deathDate: form.deathDate || undefined,
       decedentType: form.decedentType,
+      foreignAddressHeir: inheritanceFilingAddressOf({
+        deathDate: form.deathDate,
+        decedentType: form.decedentType,
+        foreignAddressHeir: form.foreignAddressHeir,
+      }).foreignAddressHeir,
       aggregateDebt: parseAmount(form.debts),
       exemptions: form.exemptionItems,
       presumedItems: form.presumedItems,
@@ -264,7 +271,7 @@ export function InheritanceTaxForm() {
       suggestSpouseActualAmount(items, form.heirs, form.debtItems, { ...extra, legateeAmountNonHeir: typedLegatee }),
       suggestSection24Amounts(items, form.heirs, form.debtItems, extra, typedHeirWaiver),
     ] as const;
-  }, [form.estateItems, form.stockItems, form.heirs, form.debtItems, form.deathDate, form.decedentType, form.debts, form.exemptionItems, form.presumedItems, form.funeralExpense, form.funeralBonganExpense, typedLegatee, typedHeirWaiver]);
+  }, [form.estateItems, form.stockItems, form.heirs, form.debtItems, form.deathDate, form.decedentType, form.foreignAddressHeir, form.debts, form.exemptionItems, form.presumedItems, form.funeralExpense, form.funeralBonganExpense, typedLegatee, typedHeirWaiver]);
   const autos = useMemo(
     () => ({
       spouse: spouseAuto,
@@ -274,11 +281,14 @@ export function InheritanceTaxForm() {
         decedentType: form.decedentType,
       }),
       cohabit: deriveCohabitHouseStdPrice(autoAllItems, form.heirs, form.deathDate || undefined),
-      farming: suggestFarmingAssetValue(autoAllItems, form.farming, form.deathDate, form.heirs),
+      farming: suggestFarmingAssetValue(autoAllItems, form.farming, form.deathDate, form.heirs, {
+        decedentType: form.decedentType,
+        typedValue: form.farmingAssetValue === "" ? undefined : parseAmount(form.farmingAssetValue),
+      }),
       legatee: section24Auto.legatee,
       heirWaiver: section24Auto.heirWaiver,
     }),
-    [spouseAuto, section24Auto, autoAllItems, form.heirs, form.debtItems, form.farming, form.deathDate, form.debts, form.exemptionItems, form.decedentType],
+    [spouseAuto, section24Auto, autoAllItems, form.heirs, form.debtItems, form.farming, form.deathDate, form.debts, form.exemptionItems, form.decedentType, form.farmingAssetValue],
   );
 
   const buildInput = (): InheritanceTaxInput => {
@@ -303,9 +313,11 @@ export function InheritanceTaxForm() {
       netFinancialAssets: autoOrManual(form.netFinancialAssets, netFinAuto),
       cohabitHouseStdPrice: autoOrManual(form.cohabitHouseStdPrice, autos.cohabit.value),
       cohabitSecuredDebt: autoOrManual(form.cohabitSecuredDebt, autos.cohabit.securedDebt),
+      cohabitLeaseDeposit: form.cohabitLeaseDeposit === "" ? undefined : parseAmount(form.cohabitLeaseDeposit),
       // §23의2 자산유형(입주권·분양권) — 미적용 게이트(엔진). 동거주택 단일 자산에서 도출.
       cohabitHouseRightType: form.estateItems.find(isCohabitHouseItem)?.cohabitHouseRightType,
       farmingAssetValue: autoOrManual(form.farmingAssetValue, autos.farming.value),
+      farmingWholeReceiptConfirmed: form.farmingWholeReceiptConfirmed || undefined,
       // ④ 체크리스트 게이팅 — isManualItemActive(form, key) false이면 undefined (값 보존, 계산 제외)
       // 자동 항목(spouse/financial/cohabit/farming)은 게이트 없음(법정 강행 공제)
       familyBusinessValue: isManualItemActive(form, "familyBusiness")
@@ -389,17 +401,13 @@ export function InheritanceTaxForm() {
       shortTermReinheritPriorDeathDate: isManualItemActive(form, "shortTermReinherit")
         ? form.shortTermReinheritPriorDeathDate || undefined
         : undefined,
-      // §30 재상속분 재산 배열 — 빈 행/0가액 제외 (검토 #4-12)
-      shortTermReinheritAssets: (() => {
-        if (!isManualItemActive(form, "shortTermReinherit")) return undefined;
-        const rows = form.shortTermReinheritAssets
-          .map((a) => ({
-            name: a.name.trim() || undefined,
-            priorValue: parseAmount(a.value),
-          }))
-          .filter((a) => a.priorValue > 0);
-        return rows.length > 0 ? rows : undefined;
-      })(),
+      // §30 재상속분 재산 배열 — 빈 행만 제외(이름만 적은 행은 ⑧이 막는다)
+      shortTermReinheritAssets: isManualItemActive(form, "shortTermReinherit")
+        ? shortTermReinheritAssetsInput(form.shortTermReinheritAssets)
+        : undefined,
+      shortTermReinheritExtraPriors: isManualItemActive(form, "shortTermReinherit")
+        ? shortTermReinheritExtraPriorsInput(form.shortTermReinheritExtraPriors, form.deathDate)
+        : undefined,
       shortTermReinheritYears:
         isManualItemActive(form, "shortTermReinherit") && form.shortTermReinheritYears
           ? parseInt(form.shortTermReinheritYears, 10)
@@ -412,6 +420,9 @@ export function InheritanceTaxForm() {
         : undefined,
       shortTermReinheritPriorEstateValue: isManualItemActive(form, "shortTermReinherit")
         ? parseAmount(form.shortTermReinheritPriorEstateValue) || undefined
+        : undefined,
+      shortTermReinheritPriorTaxableValue: isManualItemActive(form, "shortTermReinherit")
+        ? parseAmount(form.shortTermReinheritPriorTaxableValue) || undefined
         : undefined,
       // 구 §30③ — 상속개시일 2003.1.1.~2019.12.31.일 때만 전송. 0 허용(물납 등), 빈 값=미입력.
       shortTermReinheritPriorTaxEquivalent:
@@ -548,6 +559,7 @@ export function InheritanceTaxForm() {
           deathDate={form.deathDate}
           presumedItems={form.presumedItems}
           familyBusinessInput={form.familyBusiness}
+          farmingInput={form.farming}
           decedentName={form.decedentName}
           decedentResidentNumber={form.decedentResidentNumber}
           decedentAddress={form.decedentAddress}
@@ -557,6 +569,7 @@ export function InheritanceTaxForm() {
           installmentFb={buildInstallmentFbSelection(form)}
           installmentFutureRate={form.installmentFutureRate}
           installmentPermitDate={form.installmentPermitDate}
+          installmentCollateral={form.installmentCollateral}
           installmentElect2020={form.installmentElect2020}
           installmentOptOut2023={form.installmentOptOut2023}
           splitPaymentEnabled={form.splitPaymentEnabled}

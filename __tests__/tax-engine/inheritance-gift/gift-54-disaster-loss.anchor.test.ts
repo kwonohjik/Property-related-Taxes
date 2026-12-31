@@ -7,7 +7,7 @@
  * 확인 필요 · D3 공제 = max(0, 손실 − 보전 가능액) + 확인 필요 · D4 합산배제·이관 법정산식 자산 제외(엔진 무시 + 경고).
  * 순서: 일반 = 과세가액 − §53·§53의2 → §54 → 감정평가수수료 → 과세최저한. 과세가액·§53 소진·§57 기준·특례 한도는 불변.
  *
- * 공통 사실: 증여 2025-03-10 · 부 → 성년 자녀(공제 5천만) · 기한 내 신고(§69 3%) · 신고기한(연장 전) 2025-06-30.
+ * 공통 사실: 증여 2025-03-10 · 부 → 성년 자녀(공제 5천만) · 기한 내 신고(§69 3%) · 신고기한 2025-06-30.
  *   기준선 건물 3억: 과세표준 2.5억 × 20% − 1천만 = 40,000,000 − 3% 1,200,000 = 38,800,000.
  *
  * | # | 주장 |
@@ -24,7 +24,7 @@
  * | DL-10 | 일반 건물 + 특례: 손실이 일반 자산이면 일반분만 줄고(132,980,000) 특례 자산이면 특례분만 줄어든다(128,800,000) |
  * | DL-11 | D2 spill: 창업자금 60억(한도 초과 10억 일반) · 손실 1억 → 일반분이 전부 뺌(639,150,000) + 확인 필요 안내 |
  * | DL-12 | 합산배제·이관 법정산식 자산의 손실 입력은 무시 + 경고 (결과 = 손실 없는 입력) |
- * | DL-13 | 2009.1.1. 전 증여: 「증여받은 날부터 3월」 신고기한(2008-12-15 → 2009-03-15)이 경계 |
+ * | DL-13 | 2009.1.1. 전 증여: 「증여받은 날부터 3월」 신고기한(2008-12-15 → 2009-03-15(일) → §5① 03-16)이 경계 |
  * | DL-14 | 2003.12.31. 이전 증여: 계산 + 수증자 거주자 한정(구 §54) 안내 · 2004.1.1.부터 안내 없음 |
  * | DL-15 | 동시증여: 손실은 그 건 과세표준만 줄이고 다른 건·§53 안분은 불변 · 동일인 병합 경로가 재산별 손실을 운반 |
  * | DL-16 | 별지 제10호 ㉛ 행·㉞ 행이 값을 읽고, 구 12행 서식 ⑤ 산식에 「− 재해손실공제」 |
@@ -97,7 +97,7 @@ describe("DL 증여세 §54 재해손실공제 — 일반 스트림", () => {
     expect(r.warnings).not.toContain(GIFT_DISASTER_LOSS_PRE_2004_NOTICE);
   });
 
-  it("DL-2 신고기한 경계 (§68① 3개월 말일 2025-06-30, 연장 전)", () => {
+  it("DL-2 신고기한 경계 (§68① 3개월 말일 2025-06-30)", () => {
     expect(giftDisasterLossDeadlineIso(GIFT_DATE)).toBe("2025-06-30");
     const at = (d: string | undefined) => gift([bld(300_000_000, { giftDisasterLoss: { lossValue: 40_000_000, compensatedValue: 10_000_000, ...(d ? { disasterDate: d } : {}) } })]);
     for (const d of ["2025-06-30", GIFT_DATE]) {
@@ -183,7 +183,7 @@ describe("DL 증여세 §54 재해손실공제 — 일반 스트림", () => {
   it("DL-8 순서(용량): 일반 6천만(공제 후 1천만) + 명의신탁 3억 · 2호 800만 · 손실 500만 → 일반은 §54 뒤 잔액 500만에서 4,500,001만 흡수", () => {
     const ord = { id: "n", category: "other", name: "일반", marketValue: 60_000_000, ...loss(5_000_000) };
     const nom = { id: "t", category: "other", name: "명의신탁", marketValue: 300_000_000, isAggregationExcludedGift: true, aggregationExcludedClass: "nominee_trust" };
-    const fee = { unlistedStockAppraisalFee: 8_000_000 };
+    const fee = { unlistedStockAppraisalFees: [8_000_000] };
     // 손실 없이는 9,500,001까지 흡수 가능 → 800만 전부 일반 (넘김 0)
     const base = gift([{ ...ord, giftDisasterLoss: undefined }, nom], { fee });
     expect(base.appraisalFeeDeduction).toBe(8_000_000);
@@ -217,20 +217,20 @@ describe("DL 증여세 §54 재해손실공제 — 일반 스트림", () => {
     expect(giftDisasterLossApplicable({ isStatutoryFormulaValue: true })).toBe(false);
   });
 
-  it("DL-13 2009.1.1. 전 증여는 「증여받은 날부터 3월」: 2008-12-15 → 2009-03-15 / 2009.1.1. 이후는 말일부터 3개월", () => {
-    expect(giftDisasterLossDeadlineIso("2008-12-15")).toBe("2009-03-15");
+  it("DL-13 2009.1.1. 전 증여는 「증여받은 날부터 3월」: 2008-12-15 → 2009-03-15(일)→03-16 / 2009.1.1. 이후는 말일부터 3개월", () => {
+    expect(giftDisasterLossDeadlineIso("2008-12-15")).toBe("2009-03-16");
     expect(giftDisasterLossDeadlineIso("2009-01-01")).toBe("2009-04-30");
-    expect(giftDisasterLossDeadlineIso("2025-02-10")).toBe("2025-05-31");
-    expect(isGiftDisasterDateInRange("2008-12-15", "2009-03-15")).toBe(true);
-    expect(isGiftDisasterDateInRange("2008-12-15", "2009-03-16")).toBe(false);
+    expect(giftDisasterLossDeadlineIso("2025-02-10")).toBe("2025-06-02"); // 05-31(토)
+    expect(isGiftDisasterDateInRange("2008-12-15", "2009-03-16")).toBe(true);
+    expect(isGiftDisasterDateInRange("2008-12-15", "2009-03-17")).toBe(false);
     expect(isGiftDisasterDateInRange("2009-01-01", "2009-04-30")).toBe(true);
     expect(isGiftDisasterDateInRange("2009-01-01", "2009-05-01")).toBe(false);
     expect(isGiftDisasterDateInRange("", "2009-01-01")).toBe(false);
     expect(isGiftDisasterDateInRange("2009-01-01", undefined)).toBe(false);
     const at = (giftDate: string, d: string) =>
       gift([bld(100_000_000, { giftDisasterLoss: { lossValue: 10_000_000, disasterDate: d } })], { giftDate }).disasterLossDeduction;
-    expect(at("2008-12-15", "2009-03-15")).toBe(10_000_000);
-    expect(at("2008-12-15", "2009-03-16")).toBe(0);
+    expect(at("2008-12-15", "2009-03-16")).toBe(10_000_000);
+    expect(at("2008-12-15", "2009-03-17")).toBe(0);
     expect(at("2009-01-01", "2009-04-30")).toBe(10_000_000);
     expect(at("2009-01-01", "2009-05-01")).toBe(0);
   });
@@ -301,7 +301,7 @@ describe("DL 증여세 §54 재해손실공제 — 2-스트림(조특법 특례)
   });
 
   it("DL-9b 특례분은 수수료(㉔)보다 앞(㉓): 15억 · 손실 1억 · 2호 800만 → (15억 − 5억 − 1억 − 800만) × 10% = 89,200,000", () => {
-    const r = gift([FUND(1_500_000_000, loss(100_000_000))], { creditInput: STARTUP, fee: { unlistedStockAppraisalFee: 8_000_000 } });
+    const r = gift([FUND(1_500_000_000, loss(100_000_000))], { creditInput: STARTUP, fee: { unlistedStockAppraisalFees: [8_000_000] } });
     expect(r.specialStreamAppraisalFee).toBe(8_000_000);
     expect(r.specialStreamDisasterLoss).toBe(100_000_000);
     expect(r.finalTax).toBe(89_200_000);

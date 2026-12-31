@@ -119,7 +119,7 @@ describe("applyCorporateGiftTaxFallback — 진입 fallback (기존 데이터 cg
 
   it("A8b: fallback 전 cgct=0 영리법인 → validatePriorGift 차단 (fallback 필요성 입증)", () => {
     const err = validatePriorGift(corpGift({ corporateGiftComputedTax: 0, doneeId: "corp-1" }));
-    expect(err).toContain("corporateGiftComputedTax");
+    expect(err).toContain("「⑩a 상속인외 증여세 산출세액」을 입력하세요");
   });
 
   // ───── L-15 확인 결과: 다른 fallback 경로 모순 부재 ─────────────────────────────

@@ -169,7 +169,7 @@ describe("갈래별 하위 요건 — 가목만 요건이 둘이다", () => {
   });
 
   it("3호·5호·해당없음은 하위 요건을 묻지 않는다", () => {
-    for (const k of ["house_only", "right_only", "none"] as const) {
+    for (const k of ["house_only", "right_only", "temporary_two_house", "none"] as const) {
       render(
         <Step2 form={form({ ...merged, mergedHouseholdFirstHouseKind: k })} onChange={() => {}} />,
       );

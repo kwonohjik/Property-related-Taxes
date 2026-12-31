@@ -31,6 +31,7 @@ import type { InheritanceTaxResult } from "@/lib/tax-engine/types/inheritance-gi
 import { parseAmount } from "@/lib/calc/number-parse";
 import { getInheritanceFilingDueDates } from "./inheritance-gift-filing-deadline";
 import { extendedFilingDeadline } from "./filing-deadline";
+import { lateFilingSplitBlockReason } from "./inheritance-gift-filing-deadline";
 import { isRealIsoDate } from "@/lib/tax-engine/utc-date";
 
 type PayableBaseResult = Pick<InheritanceTaxResult, "finalTax" | "culturalHeritageDeferredTax">;
@@ -110,19 +111,23 @@ export interface InheritanceSplitPaymentSlice {
   decedentType?: "resident" | "non_resident";
   /** §67④ 외국에 주소를 둔 상속인 9개월 — 빠뜨리면 6개월로 계산되므로 키를 생략할 수 없다 */
   foreignAddressHeir: boolean | undefined;
+  /** 기한 후 신고일(정기신고면 빈칸) — 있으면 분납 없음(`lateFilingSplitBlockReason`) */
+  lateFilingDate?: string;
 }
 
 /**
- * 분납 카드(SplitPaymentCard)와 같은 calcInstallmentSplit 호출 — 연부연납 ON·분납 OFF면 null.
+ * 분납 카드(SplitPaymentCard)와 같은 calcInstallmentSplit 호출 — 연부연납 ON·분납 OFF·기한 후 신고면 null.
  * `payableTax` = `inheritancePayableBaseTax(result, { paymentInKindRequested: ㊸ })` (결정세액이 아니다).
  */
 export function inheritanceSplitPaymentResult(payableTax: number, slice: InheritanceSplitPaymentSlice) {
   if (slice.installmentEnabled || !slice.splitPaymentEnabled) return null;
+  const due = getInheritanceFilingDueDates(slice.deathDate, { decedentType: slice.decedentType, foreignAddressHeir: slice.foreignAddressHeir });
+  if (lateFilingSplitBlockReason(slice.lateFilingDate)) return null;
   return calcInstallmentSplit({
     payableTax,
     applyInstallmentSplit: true,
     requestedSplitAmount: slice.splitPaymentAmount ? parseAmount(slice.splitPaymentAmount) : undefined,
-    filingDeadline: getInheritanceFilingDueDates(slice.deathDate, { decedentType: slice.decedentType, foreignAddressHeir: slice.foreignAddressHeir }).filing,
+    filingDeadline: due.filing,
   });
 }
 
@@ -237,11 +242,8 @@ export function inheritancePaymentInKindFiling(
 /**
  * 상속 연부연납 카드(`InstallmentScheduleCard`)가 그려지는가 — 카드 렌더와 결과뷰 인쇄 선택 등록(installment-guide)이
  * 함께 쓰는 술어(둘이 갈리면 카드는 보이는데 인쇄 목록에 없거나 그 반대가 된다).
- * 적격(기준 2천만원 초과)이면 안내·일정표, 부적격이어도 신청 ON이고 §74 징수유예가 있으면 부적격 사유 카드.
+ * 적격(기준 2천만원 초과)이면 안내·일정표, 부적격이어도 신청 ON이면 부적격 사유 카드.
  */
 export function inheritanceInstallmentCardShown(result: PayableBaseResult, installmentEnabled: boolean): boolean {
-  return (
-    isInstallmentEligible(inheritancePayableBaseTax(result)) ||
-    (installmentEnabled && (result.culturalHeritageDeferredTax ?? 0) > 0)
-  );
+  return installmentEnabled || isInstallmentEligible(inheritancePayableBaseTax(result));
 }

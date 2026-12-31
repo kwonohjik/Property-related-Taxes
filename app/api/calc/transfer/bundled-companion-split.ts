@@ -61,7 +61,10 @@ export function appurtenantLimitShareOf(
 ): Pick<PrimarySplitContext, "houseLandAreaM2" | "appurtenantCardsAreaM2"> {
   return {
     houseLandAreaM2:
-      primary.propertyType === "housing" && primary.selfOwns !== "building_only" ? primary.acquisitionArea : undefined,
+      // SR1225-28 — 재개발 완공 아파트도 주택 카드 토지로 센다(⑧ `appurtenantLimitShareOfAssets`와 같은 범위)
+      (primary.propertyType === "housing" || primary.propertyType === "redevelopment_apt") && primary.selfOwns !== "building_only"
+        ? primary.acquisitionArea
+        : undefined,
     appurtenantCardsAreaM2: companions.reduce(
       (sum, c) =>
         c.assetKind === "land" &&

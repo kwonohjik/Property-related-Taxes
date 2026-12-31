@@ -24,6 +24,17 @@ export const SPOUSE_MAX = 3_000_000_000;
 /** 일괄공제 (§21): 5억원 */
 export const LUMP_SUM_DEDUCTION = 500_000_000;
 
+/**
+ * §21① 단서에 국세기본법 §45의3 신고가 들어간 개정(법률 제16846호)은 그 신고를 2020.1.1. 이후에 하는 분부터다(부칙 §5).
+ * 그 전 기한후신고는 §67 신고가 없는 경우라 5억원 고정 — 기준은 상속개시일이 아니라 기한후신고일이다.
+ */
+export const LUMP_SUM_LATE_FILING_MAX_FROM = "2020-01-01";
+
+/** 일괄공제 5억 고정인 기한후신고인가 — 엔진·화면 공용. 신고일이 비면 false(⑧·⑫가 기한후신고일을 요구한다) */
+export function isLumpSumFixedByLateFiling(filingDate?: string): boolean {
+  return !!filingDate && filingDate < LUMP_SUM_LATE_FILING_MAX_FROM;
+}
+
 /** 금융재산공제 최댓값 (§22): 2억원 */
 export const FINANCIAL_MAX = 200_000_000;
 
@@ -263,6 +274,7 @@ export function calcCohabitationDeduction(
   cohabitYearsEcho?: CohabitDeductionDetail["cohabitYears"],
   ancillaryLandLimitReduction?: number,
   share?: { qualified: number; total: number },
+  leaseDeposit = 0,
 ): {
   deduction: number;
   breakdown: CalculationStep[];
@@ -274,7 +286,10 @@ export function calcCohabitationDeduction(
   // KoreanLaw time_travel(20160101↔20170101) 검증: 2017 시행본에 "담보된 피상속인의 채무액을 뺀 가액" 문구 신설.
   // string(YYYY-MM-DD) 비교, deathDate undefined=차감(legacy) — §16⑤ G3 패턴 일관.
   const effectiveSecuredDebt = deductsCohabitSecuredDebt(deathDate) ? securedDebt : 0;
-  const base = Math.max(0, cohabitHouseStdPrice - effectiveSecuredDebt);
+  // 임대보증금·전세금은 입력한 금액만 뺀다 — §23의2① 문언에 근거하므로 담보채무와 같은 시기 게이트
+  const effectiveLease = deductsCohabitSecuredDebt(deathDate) ? leaseDeposit : 0;
+  const leaseEcho = effectiveLease > 0 ? { leaseDepositDeducted: effectiveLease } : {};
+  const base = Math.max(0, cohabitHouseStdPrice - effectiveSecuredDebt - effectiveLease);
   if (base <= 0) {
     return {
       deduction: 0,
@@ -282,6 +297,7 @@ export function calcCohabitationDeduction(
       detail: {
         housingValue: cohabitHouseStdPrice,
         securedDebt: effectiveSecuredDebt,
+        ...leaseEcho,
         base: 0,
         rate,
         rawDeduction: 0,
@@ -313,6 +329,15 @@ export function calcCohabitationDeduction(
             },
           ]
         : []),
+      ...(effectiveLease > 0
+        ? [
+            {
+              label: "− 임대보증금·전세금 (담보된 채무로 보아 입력한 금액, §23의2①)",
+              amount: -effectiveLease,
+              lawRef: INH.COHABIT_DEDUCTION,
+            },
+          ]
+        : []),
       ...(share
         ? [
             {
@@ -332,6 +357,7 @@ export function calcCohabitationDeduction(
     detail: {
       housingValue: cohabitHouseStdPrice,
       securedDebt: effectiveSecuredDebt,
+      ...leaseEcho,
       base,
       rate,
       rawDeduction,

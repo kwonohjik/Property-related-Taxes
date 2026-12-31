@@ -44,8 +44,13 @@ export type {
   PresumedInheritanceItemResult,
   PresumedRowPeriod,
   PresumedLender,
+  PresumedUse,
+  PresumedFilingDetail,
+  PresumedLumpDetail,
   DebtCategory,
   DebtItem,
+  PublicChargeCode,
+  PersonalDebtKind,
 } from "./inheritance-gift-estate.types";
 export type {
   CohabitReasonType,
@@ -214,6 +219,8 @@ export type {
   TaxCreditResult,
   ShortTermReinheritAsset,
   ShortTermReinheritPerAsset,
+  ShortTermReinheritPrior,
+  ShortTermReinheritPriorDetail,
 } from "./inheritance-tax-credit.types";
 
 // ============================================================
@@ -282,7 +289,7 @@ export interface InheritanceTaxInput {
   /** 세대생략 수상속인 미성년 여부 (§27 — 받은 상속재산 20억원 초과 시 40% 적용) */
   isMinorHeir?: boolean;
   /**
-   * 세대생략 해당 상속재산가액 (§27 ① 안분 계산용).
+   * 세대생략 해당 상속재산가액 (§27 안분 계산용).
    * 전체 상속인 중 일부만 세대생략인 경우, 해당 재산에만 할증 적용.
    * 미제공 시 전체 산출세액에 할증 적용 (전체가 세대생략인 경우에 사용).
    */
@@ -306,6 +313,10 @@ export interface InheritanceTaxResult extends TaxResultMeta {
   decedentType?: "resident" | "non_resident";
   /** 외국에 주소를 둔 상속인이 있음 echo — 신고기한 9개월(§67④)·별지9호 ⑦. 옛 이력은 undefined(6개월) */
   foreignAddressHeir?: boolean;
+  /** 신고 구분 echo — 정기신고(과소신고 아님)·기한후신고만. 무신고·과소신고·옛 이력은 undefined(별지9호 머리 빈칸) */
+  filingReportKind?: "on_time" | "late";
+  /** 상속인별 배부표가 없을 때만 — 재산(상속·추정·사전증여)을 받은 사람 id(별지9호 신고인 판정, 계산 불변) */
+  unallocatedReceiverIds?: string[];
   /** 상속재산가액 (평가 후) */
   grossEstateValue: number;
   /** 비과세 차감액 */
@@ -382,7 +393,7 @@ export interface InheritanceTaxResult extends TaxResultMeta {
     items: PresumedInheritanceItemResult[];
     total: number;
   };
-  /** 영리법인 §3의2② 면제세액 */
+  /** 영리법인 §3의2① 면제세액 */
   corporateExemption?: CorporateExemptionResult;
   /** 상속인별 배부 결과 */
   heirAllocationResult?: HeirAllocationResult;
@@ -396,7 +407,7 @@ export interface InheritanceTaxResult extends TaxResultMeta {
   summaryTable?: {
     /** *1 과세표준 배부대상 과세가액 = 과세가액 − Σ가산 증여재산 (이미지 15) */
     distributableTaxBase: number;
-    /** *2 할증과세 대상 과세가액 = 과세가액 − 영리법인 등 사전증여가액 (이미지 16 §27①) */
+    /** *2 할증과세 대상 과세가액 = 과세가액 − 영리법인 등 사전증여가액 (이미지 16 §27) */
     surchargeTargetTaxableValue: number;
     /**
      * *3 합계 = *5 분모(taxBase − 영리법인·비상속인 자연인 사전증여 과세표준, 이미지 16) − 영리법인 유증분 간접배부.
@@ -465,23 +476,34 @@ export interface DerivedCollateralDebt {
   financialDebtAmount: number;
   /** 연결 자산 분배를 담보채무액 비율로 환산한 상속인별 분배 (합 = amount). 미분배 시 undefined */
   heirAllocations?: HeirAllocation[];
+  /** 아래 4개는 표시용 echo (부표 3 ①③) — 이 필드가 없는 옛 저장 결과는 `creditorName` 한 행으로 표시한다 */
+  assetName?: string;
+  /** amount 중 저당분 */
+  mortgageAmount?: number;
+  /** amount 중 임대보증금분 */
+  leaseAmount?: number;
+  /** 사용자가 적은 채권자명 (`creditorName`의 자동 문구는 넣지 않는다) */
+  enteredCreditorName?: string;
 }
 
 /**
  * 감정평가수수료 입력 (상증령 §20의3 / 증여 §46의2 준용 — 상속·증여 공용).
- * §20의3③ 한도: 1호 부동산·3호 유형재산 각 500만, 2호 비상장 = 1천만 × 법인수 × 기관수.
+ * §20의3③ 한도: 1호 부동산·3호 유형재산 각 500만, 2호 비상장 = 평가대상 법인·신용평가전문기관 조합마다 1천만.
  */
 export interface AppraisalFeeInput {
   /** §20의3①1호 — 부동산 등 감정평가법인 수수료 (500만 한도, 감정가액 신고 시만 §20의3②) */
   realEstateAppraisalFee?: number;
-  /** §20의3①2호 — 비상장주식 등 신용평가전문기관 수수료 (1천만 × 법인수 × 기관수 한도) */
-  unlistedStockAppraisalFee?: number;
-  /** §20의3③ 2호 한도 산정 — 평가대상 법인 수 (미입력 1) */
-  unlistedTargetCount?: number;
-  /** §20의3③ 2호 한도 산정 — 신용평가전문기관 수 (미입력 1) */
-  unlistedAgencyCount?: number;
+  /**
+   * §20의3①2호 — 비상장주식 등 신용평가전문기관 수수료. **원소 1개 = 평가대상 법인 × 평가기관 조합 1개**,
+   * 한도는 원소마다 1천만원(§20의3③ 「수별로 각각」). 합계에 한 번만 적용하면 남는 한도가 다른 조합의 초과분을 덮는다.
+   */
+  unlistedStockAppraisalFees?: number[];
   /** §20의3①3호 — 서화·골동품 등 유형재산 감정수수료 (500만 한도) */
   tangibleAppraisalFee?: number;
+  /** 2호 평가심의위원회 평가 신청일(YYYY-MM-DD) — 2004.1.1.~2006.2.8. 증여만 받는다(옛 합산 한도 판정) */
+  unlistedStockAppraisalApplicationDate?: string;
+  /** 3호 감정평가를 한 날(YYYY-MM-DD) — 2004.1.1.~2014.2.20. 증여만 받는다(3호 신설 전 판정) */
+  tangibleAppraisalDate?: string;
 }
 
 /** 감정평가수수료 호별 한도 적용 내역 (결과 ▼펼침용) */
@@ -493,8 +515,12 @@ export interface AppraisalFeeBreakdownItem {
 
 /** §74 징수유예 상세 (상증령 §76① — 결과 카드 ▼펼침용. echo 전용) */
 export interface CulturalHeritageDeferralDetail {
-  /** §76① 분자: §74①각호 재산 평가액 합 */
+  /** §76① 분자: §74①각호 재산 평가액 합 − contributionDeductedValue − corporateExcludedValue */
   qualifyingAssetValue: number;
+  /** 과세가액에서 뺀 출연 재산(§16①·§17①)과 겹치는 것이 확정되어 분자에서 뺀 금액 */
+  contributionDeductedValue?: number;
+  /** 영리법인이 받아 분자에서 뺀 금액 (§3의2① 납세의무 없음) */
+  corporateExcludedValue?: number;
   /**
    * @deprecated 옛 이력 복원용 — 종전 분모(grossEstateValue + priorGiftAggregated). 새 결과에는 없다.
    *   분모는 상속세 과세가액 상당액으로 바뀌었다(서일46014-10683·서면4팀-1746) → denominatorTaxableValue.

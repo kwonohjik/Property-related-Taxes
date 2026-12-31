@@ -36,6 +36,36 @@ export const SURCHARGE_RELIEF_RATE_SPLIT_NOTICE =
   `${LAW.SURCHARGE_RELIEF} — 같은 과세기간에 양도한 중과 주택 중 일부만 가산율 완화 대상입니다. 이 계산은 과세표준을 합산하지 않고 ` +
   `가산율별로 따로 계산해 더했습니다. ${TRANSFER.COMPARATIVE_TAXATION} 2호는 제7항만 인용하고 제8항은 인용하지 않으며, 해석례가 아직 없습니다 — 확인 필요.`;
 
+/**
+ * SR1225-30 — 같은 ⑦ 호의 중과 주택이 가산율 개정 시행일(2021.6.1.) 전후로 갈려 따로 계산했다는 고지(사용자 결정 Q-16).
+ * 저장소가 인용한 국세청 기준-2018-법령해석재산-0098은 이 경우를 다루지 않는다(본문 미확인) — 확인 필요로 남긴다.
+ */
+export const SURCHARGE_ERA_RATE_SPLIT_NOTICE =
+  `${TRANSFER.SURCHARGE} — 같은 과세기간에 양도한 중과 주택의 가산율이 양도일에 따라 다릅니다(2021.5.31. 이전 10·20%p, 2021.6.1. 이후 20·30%p). ` +
+  "이 계산은 과세표준을 합산하지 않고 가산율별로 따로 계산해 더했습니다. " +
+  `${TRANSFER.COMPARATIVE_TAXATION} 2호 단서는 동일한 호의 세율이 적용되면 합산하도록 정하지만, 가산율이 과세기간 도중에 바뀐 경우를 다룬 해석례를 확인하지 못했습니다 — 확인 필요.`;
+
+const RATE_SPLIT_SENTENCE = "이 계산은 과세표준을 합산하지 않고 가산율별로 따로 계산해 더했습니다.";
+/**
+ * SR1225-85 — 합산에서 §104⑤1호(전체 누진)가 채택되면 가산율별 계산 고지의 문장을 바꾼다. 고지를 없애지는 않는다 —
+ * 합산 방식이 달라지면 채택 호가 바뀔 수 있다. `SURCHARGE_RELIEF_RATE_SPLIT_NOTICE` · `SURCHARGE_ERA_RATE_SPLIT_NOTICE` 둘 다 같은 문장을 쓴다.
+ */
+export function rateSplitNoticeAfterComparison(
+  notice: string,
+  comparedTaxApplied: "groups" | "general" | "none",
+  decidedAfterReduction: boolean,
+): string {
+  if (comparedTaxApplied !== "general") return notice;
+  const groups = `가산율별로 따로 계산해 더한 세액(${TRANSFER.COMPARATIVE_TAXATION} 2호)`;
+  const general = "과세표준을 모두 합산한 누진세액(같은 항 1호)";
+  return notice.replace(
+    RATE_SPLIT_SENTENCE,
+    decidedAfterReduction
+      ? `${groups}과 비교했고, 감면세액을 차감한 세액은 ${general}이 더 커서 그 금액을 적용했습니다(같은 항 본문 괄호).`
+      : `${groups}과 비교했으나 ${general}이 더 커서 그 금액을 적용했습니다.`,
+  );
+}
+
 /** 신고 시기 답이 감면율을 정하는 토지(조특법 §97의10 부칙 §59②)의 답 — 종전 규정을 골랐거나 요건을 갖추지 못했으면 신고 시기가 세액을 바꾸지 않아 없다. */
 function landFiledAnswerOf(i: ReliefFacts): SurchargeReliefAnswer | undefined {
   if (!isPublicRentalLandRetroPeriod(i.transferDate)) return undefined;
@@ -137,7 +167,8 @@ export const hasUnansweredSurchargeRelief = (r: { lawChangeNotices?: readonly Am
 
 const won = (n: number) => `${n.toLocaleString("ko-KR")}원`;
 
-const REFERENCE_LEAD = " 완화 대상으로 계산하면";
+/** 병기 금액 문장의 시작 — 크로스 합산 화면이 이 자리를 찾아 구분 문구를 넣는다(SR1225-81). */
+export const REFERENCE_LEAD = " 완화 대상으로 계산하면";
 
 const landRuleNotChosen = (r: ReferenceResult): boolean =>
   r.publicRentalLandDetail?.amendedNotChosen === true || r.properties?.some((p) => p.publicRentalLandDetail?.amendedNotChosen) === true;
@@ -148,6 +179,8 @@ const localPenaltyFromNationalInput = (r: ReferenceResult): boolean =>
   [r.localIncomePenalty, r.filingUnitLocalIncomePenalty, ...(r.properties ?? []).map((p) => p.localIncomePenalty)].some(
     (d) => typeof d === "object" && d.total > 0 && d.assumptions.includes(LOCAL_PENALTY_NATIONAL_INPUT_NOTICE),
   );
+/** SR1225-121 — 병기 계산이 같은 신고의 §97의10 토지 감면 행 신고 시기도 「예」로 본 경우(`withLandFiledFrom2027`) 그 가정을 밝힌다. */
+const LAND_FILED_ASSUMED_TEXT = ` 같은 신고의 ${LAW.PUBLIC_RENTAL_LAND} 토지도 2027.1.1. 이후 신고한 것으로 보았습니다.`;
 const LOCAL_PENALTY_TEXT =
   " 이 금액의 지방소득세 가산세는 입력한 당초 신고세액·기납부세액·미납세액의 지방소득세분을 그 금액의 10%로 보고 계산했습니다 — 확인 필요.";
 
@@ -165,7 +198,12 @@ export function withSurchargeReliefReference<
     /** 겸용 결과 */
     total?: { determinedTax: number; localTax: number; totalPayable: number };
   },
->(r: T, reference: ReferenceResult): T {
+>(
+  r: T,
+  reference: ReferenceResult,
+  /** 병기 계산의 가정 전 입력(자산 · 비교 카드) — 신고 시기를 답하지 않은 §97의10 토지가 있으면 그 가정을 문장에 적는다(SR1225-121) */
+  assumedFrom: readonly ReliefFacts[] = [],
+): T {
   const { determinedTax, localIncomeTax, totalTax } = reference;
   // 셋 다 같을 때만이다 — 소득세가 전액 감면돼 결정세액이 0으로 같아도 지방소득세 · 가산세는 달라질 수 있다.
   const unchanged =
@@ -182,7 +220,7 @@ export function withSurchargeReliefReference<
     surchargeReliefReference: { determinedTax, localIncomeTax, totalTax },
     lawChangeNotices: r.lawChangeNotices?.map((n) =>
       n.id === "surcharge_relief"
-        ? { ...n, text: `${n.text.split(REFERENCE_LEAD)[0]}${REFERENCE_LEAD} 결정세액 ${won(determinedTax)}, 지방소득세 ${won(localIncomeTax)}, 총 납부세액 ${won(totalTax)}입니다.${landRuleNotChosen(reference) ? LAND_PRIOR_RULE_TEXT : ""}${localPenaltyFromNationalInput(reference) ? LOCAL_PENALTY_TEXT : ""}` }
+        ? { ...n, text: `${n.text.split(REFERENCE_LEAD)[0]}${REFERENCE_LEAD} 결정세액 ${won(determinedTax)}, 지방소득세 ${won(localIncomeTax)}, 총 납부세액 ${won(totalTax)}입니다.${assumedFrom.some((i) => landFiledAnswerOf(i) === "unknown") ? LAND_FILED_ASSUMED_TEXT : ""}${landRuleNotChosen(reference) ? LAND_PRIOR_RULE_TEXT : ""}${localPenaltyFromNationalInput(reference) ? LOCAL_PENALTY_TEXT : ""}` }
         : n,
     ),
   };

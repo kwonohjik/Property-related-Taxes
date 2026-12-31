@@ -107,6 +107,7 @@ const calcAsset = (): AssetForm =>
     transferType: "burdened_gift",
     bgValuationMode: "sangjeungbeop_standard",
     bgDonorRelation: "lineal_descendant",
+    bgDoneeSameHousehold: "no",
     bgLendingDepositTotal: "150000000",
     bgMortgageDebtAmount: "0",
     standardPriceAtTransfer: "300000000",

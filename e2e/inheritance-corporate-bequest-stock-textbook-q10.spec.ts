@@ -124,7 +124,7 @@ test.describe("영리법인 유증 §3의2② — 교재 문제 10 (비상장 �
     );
     expect(Object.values(pay).sort()).toEqual([27_700_000, 41_550_000]);
 
-    const payableLabel = page.getByText(/면제분 납부세액 — 영리법인 주주인 상속인·직계비속 별도 납부/);
+    const payableLabel = page.getByText(/면제분 납부세액 — 영리법인 주주인 상속인·직계비속과 그 배우자 별도 납부/);
     await expect(payableLabel).toBeVisible();
     await expect(payableLabel.locator("..")).toContainText("69,250,000");
   });

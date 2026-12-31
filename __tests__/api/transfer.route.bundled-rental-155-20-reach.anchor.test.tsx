@@ -131,7 +131,7 @@ const UNSOLD_ROW: HouseEntry = {
     } as unknown as RowCountExclusionReduction,
   },
 };
-const RENTAL_ROW: HouseEntry = { ...ROW, id: "h4", acquisitionDate: "2016-01-01", isLongTermRental: true, isApartment: false };
+const RENTAL_ROW: HouseEntry = { ...ROW, id: "h4", acquisitionDate: "2016-01-01", isLongTermRental: true, rentalType: "A", rentalStartOfficialPrice: "300000000", isApartment: false };
 const ALL = [SPECIAL_ROW, RURAL_ROW, UNSOLD_ROW, RENTAL_ROW];
 
 /** 단건·일괄 공통 폼 — `bundled`면 actual 모드 + 컴패니언 토지 3억 (#1964 BND 시료) */

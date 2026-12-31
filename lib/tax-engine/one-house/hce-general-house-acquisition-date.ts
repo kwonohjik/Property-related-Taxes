@@ -3,13 +3,15 @@ import { resolveHouseCountExclusionAcqDate } from "../transfer-tax-carryover-inp
 import { resolveHouseCountExclusionDate } from "./gift-household-basis";
 import { sameHouseholdInheritanceHoldingStart } from "./same-household-inheritance-start";
 import { householdBuildingCarryover, isLandContributedOriginalApt } from "./redev-apt-judgment-input";
+import { houseJudgmentView } from "../house-judgment-view";
 
 /**
  * §99의4①·§98의9①의 「그 주택 취득 전에 보유하던 다른 주택」 판정용 일반주택 취득일 — STEP 0.9·STEP 0.5 공용 (D4-05 · 결정 #33).
  * 다주택 중과 판정 메뉴 route가 계산기와 같은 값을 쓰도록 export한다(계획서 §4.1 단계 9). 근거는 `transfer-tax-precalc.ts` 호출부 주석.
  * §155④⑤ × ⑳ 합가 상대 쪽 임대 경로의 3중첩 가드(`merge-rental-carveout.ts`)도 이 날짜로 주택 수 제외를 본다 — leaf로 둔 이유(2026-11 리뷰 D-72).
  */
-export function resolveHceGeneralHouseAcquisitionDate(input: TransferTaxInput): Date {
+export function resolveHceGeneralHouseAcquisitionDate(raw: TransferTaxInput): Date {
+  const input = houseJudgmentView(raw);
   return (
     input.houseCountExclusionAcquisitionDate ??
     // #12 — 토지만 출자한 원조합원 신축주택의 취득시기는 사용승인서 교부일이다(영 §162①4호). 비과세 판정 번역과 같은 날짜로 맞춘다.

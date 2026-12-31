@@ -5,19 +5,29 @@
  * 두 파일이 서로를 런타임 import하지 않도록 공용 헬퍼만 여기에 둔다(타입은 `prior-gift-lookup.ts`에서 type import).
  */
 
+import { toEstateItemValuationMethodCode } from "@/components/calc/results/inheritance-filing-form-helpers";
+import type { PropertyValuationResult } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { filterSpecialPriors } from "@/lib/tax-engine/gift-special-stream";
 import { aggregatePriorGiftsForGift } from "@/lib/tax-engine/gift-prior-aggregation";
 import { safeMultiplyThenDivide } from "@/lib/tax-engine/tax-utils";
+import { GIFT } from "@/lib/tax-engine/legal-codes";
+import { specialTreatmentDeductionAt } from "@/lib/tax-engine/special-treatment-eras";
 import { innerPriorRows } from "@/lib/calc/prior-gift-round-tax";
+import { historyPriorRows } from "@/lib/calc/prior-gift-round-tax";
+import { hasReducedFarmlandItem } from "@/lib/tax-engine/gift-prior-round-rules";
+import { priorAggregatedValue } from "@/lib/tax-engine/gift-prior-round-rules";
+import { resolveActiveUnlistedValuation } from "@/lib/calc/unlisted-valuation-mode";
 import { buildSpecialTreatmentFacts } from "@/lib/calc/gift-special-treatment-facts";
 import { priorFamilyBusinessYearsApplies } from "@/lib/calc/special-treatment-era-rule";
 import { priorStartupNewHiresApplies } from "@/lib/calc/special-treatment-era-rule";
 import type {
   EstateItem,
   GiftDonorRelation,
+  GiftPriorPropertyCategory,
   PriorGift,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { GiftTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
+import type { PriorGiftCandidate } from "@/lib/calc/prior-gift-lookup";
 import type { PriorGiftCandidateSpecial } from "@/lib/calc/prior-gift-lookup";
 
 // ============================================================
@@ -49,6 +59,8 @@ const SPECIAL_HISTORY_ECHO = {
   eligibleValue: "specialStreamEligibleValue",
   specialTax: "specialStreamTax",
   ordinaryTax: "ordinaryStreamTax",
+  disasterLoss: "specialStreamDisasterLoss",
+  appraisalFee: "specialStreamAppraisalFee",
 } as const satisfies Record<string, keyof GiftTaxResult>;
 
 /** 옛 형식 특례 이력 제외 사유 (사용자 결정 3-1) */
@@ -59,6 +71,35 @@ type SpecialHistory =
   | { kind: "none" }
   | { kind: "legacy" }
   | { kind: "special"; special: Omit<PriorGiftCandidateSpecial, "ordinaryOutsideWindow"> };
+
+/**
+ * 그 회차 특례분 과세표준 — 상증령 §3①1호 「상속인별 증여재산의 과세표준」에 쓴다(세액공제 리뷰 N-38).
+ *   합산 특례 과세표준 = 한도 안 과세가액 − 특례 공제 − 재해손실공제 − 감정평가수수료(엔진 gift-special-stream-by-type.ts specialTaxBase와 같은 식)
+ *   그 회차 과세표준 = 합산 특례 과세표준 − 앞 회차 몫(앞 회차 가액 합계 − 가장 최근 앞 회차 증여일의 특례 공제 — gift-special-prior-credit.ts 한도 분자와 같은 정의).
+ * 상속 엔진은 과세표준을 비운 특례 행을 「가액 − 특례 공제」로 정하는데(`derivePriorGiftTaxBase`), 상속 목록에는 다른 부모가 준 앞 회차가
+ * 없고 재해손실공제·감정평가수수료 칸도 없다. 그 행 혼자 정한 값과 다를 때만 돌려준다 — 같으면 비워 자동 도출과 가업승계 수증자 2명 이상
+ * 검사(`familyBusinessMultiDoneeAutoTaxBase`)를 그대로 둔다. 재해손실공제·수수료가 있으면 항상 돌려준다 — 혼자일 때 둘 다 0원이어도, 같은 부모의 앞 회차가 목록에 함께 있으면
+ * 자동 도출이 남은 공제만 빼 0원이 아닌 값을 만든다.
+ */
+function specialRoundTaxBase(
+  type: "startup" | "family_business",
+  giftDate: string | undefined,
+  currentValue: number,
+  sameTypePriors: PriorGift[],
+  priorValue: number,
+  eligibleValue: number,
+  result: Record<string, unknown>,
+): number | undefined {
+  if (!giftDate || currentValue <= 0) return undefined;
+  const deduction = specialTreatmentDeductionAt(type, giftDate);
+  const echo = (key: string) => (typeof result[key] === "number" ? (result[key] as number) : 0);
+  const lossAndFee = echo(SPECIAL_HISTORY_ECHO.disasterLoss) + echo(SPECIAL_HISTORY_ECHO.appraisalFee);
+  const aggregatedTaxBase = Math.max(0, eligibleValue - deduction - lossAndFee);
+  const latestPriorDate = sameTypePriors.reduce((d, p) => (p.giftDate > d ? p.giftDate : d), "");
+  const priorBase = latestPriorDate ? Math.max(0, priorValue - specialTreatmentDeductionAt(type, latestPriorDate)) : 0;
+  const base = Math.min(currentValue, Math.max(0, aggregatedTaxBase - priorBase));
+  return lossAndFee === 0 && base === Math.max(0, currentValue - deduction) ? undefined : base;
+}
 
 /**
  * 이력이 특례 이력인가.
@@ -100,11 +141,14 @@ export function readSpecialHistory(
   //   켜져 있을 때만 옮긴다(꺼짐 = 행 토글 기본값).
   const startupNewHiresAtLeast10 =
     priorStartupNewHiresApplies(type, giftDate) && input.startupNewHiresAtLeast10 === true ? true : undefined;
+  const currentValue = Math.max(0, eligibleValue - priorValue);
+  const roundTaxBase = specialRoundTaxBase(type, giftDate, currentValue, sameType, priorValue, eligibleValue, result);
   return {
     kind: "special",
     special: {
       type,
-      currentValue: Math.max(0, eligibleValue - priorValue),
+      currentValue,
+      ...(roundTaxBase !== undefined ? { roundTaxBase } : {}),
       taxPaid: specialTax,
       priorSpecialRowCount: sameType.length,
       ...(familyBusinessYears !== undefined ? { familyBusinessYears } : {}),
@@ -151,6 +195,15 @@ export function readAggregationValue(result: Record<string, unknown>): number | 
   if (typeof result.netCurrentGiftValue === "number") return result.netCurrentGiftValue;
   const debt = typeof result.debtAssumed === "number" ? result.debtAssumed : 0;
   return Math.max(0, result.grossGiftValue - result.exemptAmount - debt);
+}
+
+/**
+ * 증여자가 대신 낸 증여세(연대납세의무 아님) — 증여세를 대신 내 준 이익도 같은 증여자의 증여다(상증법 §36①, 재산01254-1492).
+ * 증여세 결과의 합산 과세가액·과세표준·산출세액에는 들어 있고 행 가액(순액 `readAggregationValue`)에는 없다. 적용하지 않은 이력은 0.
+ */
+export function readDonorPaidTax(result: Record<string, unknown>): number {
+  const g = result.donorPaidTaxGrossUp as { applied?: unknown; donorPaidTax?: unknown } | undefined;
+  return g?.applied === true && typeof g.donorPaidTax === "number" ? g.donorPaidTax : 0;
 }
 
 /** 조특법 §71 상속세 가산 제외가 시작되는 증여일 — 법률 제8146호 부칙 §2④(2007.1.1. 시행) */
@@ -208,8 +261,51 @@ export function hasLegacyGrossPriorRound(
   input: Record<string, unknown>,
   records: ReadonlyArray<{ id: string; taxType: string; resultData?: unknown }>,
 ): boolean {
+  return someAggregatedSourceRow(input, records, (rowAmount, source) => {
+    const net = readAggregationValue(source);
+    return net !== undefined && rowAmount === source.grossGiftValue && rowAmount !== net;
+  });
+}
+
+/** 앞 회차 행에 대납액이 빠진 채 저장한 뒤 회차 이력(2026-12-31 전 불러오기) — 다시 계산만 해서는 행이 그대로라 풀리지 않는다 */
+export const LEGACY_UNPAID_TAX_PRIOR_ROUND_MESSAGE =
+  "앞 회차 행에 증여자가 대신 낸 증여세가 빠진 채 계산한 이력입니다 — 그 이력의 사전증여 행을 삭제하고 앞 회차를 다시 불러와 " +
+  "계산·저장한 뒤 불러오세요";
+
+/** 대납액을 같은 증여일·증여자의 별도 행(출처 없음, 금액 = 대납액)으로 넣었는가 — 그 계산의 합산에는 대납액이 들어 있다 */
+export function hasSeparatePaidTaxRow(rows: ReadonlyArray<Partial<PriorGift>>, row: Partial<PriorGift>, paidTax: number): boolean {
+  return rows.some(
+    (o) => !o.sourceCalculationId && o.giftDate === row.giftDate && o.donor === row.donor && o.giftAmount === paidTax,
+  );
+}
+
+/**
+ * 이 이력 입력의 앞 회차 행 가운데, 출처 이력에 대납액이 있는데 행 가액이 순액 그대로이고 대납액 별도 행도 없는 것이 있는가 — 그
+ * 이력의 ⑤·⑦·대납액은 앞 회차 대납액 없이 계산됐다. 직접 고친 행은 출처 표시가 지워져 보지 않는다. 한계는 `hasLegacyGrossPriorRound`와 같다.
+ */
+export function hasLegacyUnpaidTaxPriorRound(
+  input: Record<string, unknown>,
+  records: ReadonlyArray<{ id: string; taxType: string; resultData?: unknown }>,
+): boolean {
+  return someAggregatedSourceRow(input, records, (rowAmount, source, row, rows) => {
+    const paidTax = readDonorPaidTax(source);
+    return paidTax > 0 && rowAmount === readAggregationValue(source) && !hasSeparatePaidTaxRow(rows, row, paidTax);
+  });
+}
+
+/** 이력이 §47② 합산을 했고, 출처 이력이 있는 일반 행 가운데 `test`에 걸리는 것이 있는가 */
+function someAggregatedSourceRow(
+  input: Record<string, unknown>,
+  records: ReadonlyArray<{ id: string; taxType: string; resultData?: unknown }>,
+  test: (
+    rowAmount: number | undefined,
+    source: Record<string, unknown>,
+    row: Partial<PriorGift>,
+    rows: ReadonlyArray<Partial<PriorGift>>,
+  ) => boolean,
+): boolean {
   const donor = input.donor as GiftDonorRelation;
-  if (aggregatePriorGiftsForGift(innerPriorRows(input), input.giftDate as string, donor).matchedPriorGifts.length === 0) {
+  if (aggregatePriorGiftsForGift(historyPriorRows(input), input.giftDate as string, donor).matchedPriorGifts.length === 0) {
     return false;
   }
   const priors = Array.isArray(input.priorGifts) ? (input.priorGifts as Partial<PriorGift>[]) : [];
@@ -218,12 +314,129 @@ export function hasLegacyGrossPriorRound(
     const source = records.find((r) => r.id === p.sourceCalculationId && r.taxType === "gift");
     const raw = source?.resultData as Record<string, unknown> | undefined;
     const result = raw && typeof raw === "object" && "result" in raw ? (raw.result as Record<string, unknown>) : raw;
-    if (!result) return false;
+    return result ? test(p.giftAmount, result, p, priors) : false;
+  });
+}
+
+/**
+ * 앞 감면 농지 행을 지금과 다른 합산 가액으로 계산해 저장한 이력인가 — 행의 출처(sourceCalculationId)가 감면세액이 있는 농지
+ * 이력인데 행의 합산 가액이 그 이력에서 도출한 과세부분 ㉯와 다르다(감면 표시 없음·㉯ 빈칸 저장분). 그 이력의 ⑤·⑦은 전액
+ * 합산 값이다. 그 이력의 증여가 감면 농지면 전액 합산이 맞아 보지 않는다. 값은 바꾸지 않고 카드 안내에만 쓴다.
+ */
+export function hasStaleFarmlandPriorRow(
+  input: Record<string, unknown>,
+  records: ReadonlyArray<{ id: string; taxType: string; inputData?: unknown; resultData?: unknown }>,
+): boolean {
+  if (hasReducedFarmlandItem(input.giftItems)) return false;
+  const rows = innerPriorRows(input);
+  return rows.some((row) => {
+    const source = records.find((r) => r.id === row.sourceCalculationId && r.taxType === "gift");
+    const sourceInput = source?.inputData as Record<string, unknown> | undefined;
+    const raw = source?.resultData as Record<string, unknown> | undefined;
+    const result = raw && typeof raw === "object" && "result" in raw ? (raw.result as Record<string, unknown>) : raw;
+    if (!sourceInput || !result) return false;
     const net = readAggregationValue(result);
-    return net !== undefined && p.giftAmount === result.grossGiftValue && p.giftAmount !== net;
+    const farmland = net === undefined ? undefined : readFarmlandReduction(sourceInput, result, net);
+    // ㉯에는 대신 낸 증여세(현금)도 든다 — 별도 행으로 넣었으면 그 행에 있다
+    const paidTax = readDonorPaidTax(result);
+    const inRow = hasSeparatePaidTaxRow(rows, row, paidTax) ? 0 : paidTax;
+    return net !== undefined && farmland !== undefined && priorAggregatedValue(row) !== net - farmland.excludedValue + inRow;
   });
 }
 
 export function hasSimultaneousGiftForms(input: Record<string, unknown>): boolean {
   return Array.isArray(input.simultaneousGiftForms) && input.simultaneousGiftForms.length > 0;
+}
+
+/** 사전증여 행이 받는 자산 종류 가운데 증여세 재산 종류와 이름이 같은 것 — 그 밖의 종류(지상권·무체재산권 등)는 비워 둔다 */
+const HISTORY_PROPERTY_CATEGORIES: ReadonlyArray<GiftPriorPropertyCategory> = [
+  "cash", "real_estate_land", "real_estate_apartment", "real_estate_building",
+  "listed_stock", "unlisted_stock", "financial", "deposit", "other",
+];
+
+type HistoryItem = { id?: string; category?: string; name?: string } | undefined;
+const historyItems = (input: Record<string, unknown>): HistoryItem[] =>
+  [input.giftItems, input.stockItems].flatMap((v) => (Array.isArray(v) ? (v as HistoryItem[]) : []));
+
+/** 그 재산들의 평가기준코드 — 하나면 그 값, 섞였으면 08. 재산이 없거나 평가결과가 모두 없으면(현금 제외) 비운다 */
+function historyValuationMethodCode(items: HistoryItem[], result: Record<string, unknown>): string | undefined {
+  const results = Array.isArray(result.valuationResults) ? (result.valuationResults as PropertyValuationResult[]) : [];
+  const codes = new Set(
+    items.map((item) => {
+      const vr = results.find((r) => r.estateItemId === item?.id);
+      return item && (vr || item.category === "cash") ? toEstateItemValuationMethodCode(item as EstateItem, vr) : undefined;
+    }),
+  );
+  return codes.size > 1 ? "08" : [...codes][0];
+}
+
+/**
+ * 부표 1 표시 메타(자산 종류·재산명·평가기준코드) — 종류·이름은 이력의 첫 재산(일반 재산 먼저, 없으면 주식) 것을 옮긴다.
+ * 평가기준코드는 조특법 특례 재산과 일반 재산을 나눠 정한다. 증여·상속 모드 공용
+ */
+export function readHistoryProperty(
+  input: Record<string, unknown>,
+  result: Record<string, unknown>,
+): Pick<PriorGiftCandidate, "propertyCategory" | "propertyName" | "valuationMethodCode" | "specialValuationMethodCode"> {
+  const first = historyItems(input)[0];
+  const category = HISTORY_PROPERTY_CATEGORIES.find((c) => c === first?.category);
+  // 정식평가 비상장은 저장된 자산명이 비어 있을 수 있다 — ④와 같은 헬퍼로 법인명을 읽는다
+  const rawName: unknown = first && resolveActiveUnlistedValuation(first as EstateItem).name;
+  const name = typeof rawName === "string" ? rawName.trim() : "";
+  const specialIds = new Set(Array.isArray(result.specialStreamItemIds) ? (result.specialStreamItemIds as string[]) : []);
+  const isSpecial = (i: HistoryItem) => i?.id !== undefined && specialIds.has(i.id);
+  return {
+    propertyCategory: category,
+    propertyName: name || undefined,
+    valuationMethodCode: historyValuationMethodCode(historyItems(input).filter((i) => !isSpecial(i)), result),
+    specialValuationMethodCode: historyValuationMethodCode(historyItems(input).filter(isSpecial), result),
+  };
+}
+
+/** 재산 종류가 둘 이상인 이력인가 — `readHistoryProperty`는 첫 재산의 종류만 읽으므로 상속 모드는 이때 종류를 비운다 */
+export function hasMixedPropertyTypes(input: Record<string, unknown>): boolean {
+  return new Set(historyItems(input).map((i) => i?.category)).size > 1;
+}
+
+/**
+ * 산출세액 ⑦ — 상증법 §45의5② 특정법인 한도가 걸린 이력은 **한도 적용 전** 금액으로 되돌린다.
+ * 그 증여를 뒤의 증여에 합산할 때 공제하는 증여세액은 「당해 한도가 적용되기 전의 증여 당시의 해당 증여이익에 대한 증여세
+ * 산출세액」이다(서면-2021-자본거래-4522, 자본거래관리과-441, 2021.9.8.). 이력의 computedTax는 한도 후 값이다.
+ * 상속세 증여세액공제(상증법 §28①)에도 같은 금액을 쓴다 — 괄호 문언(「증여 당시의 그 증여재산에 대한 증여세산출세액」)이 §58①과 같다.
+ * 상속세를 직접 다룬 해석은 없고, 조심 2026서0353은 한도 후 금액을 「산출세액」이라 부른다 — 확인 필요 안내를 단다(사용자 결정 2026-12-26).
+ * 한도 초과액 행을 되더한다. 지금 결과는 산출세액만 잘라 할증 두 값이 같아 상쇄되고, 할증까지 합쳐 자르던 때(2026-12-26 전)
+ * 저장한 이력은 한도 후 할증을 더하고 한도 전 할증을 빼야 되돌아간다.
+ */
+function computedTaxBeforeSpecificCorpLimit(result: Record<string, unknown>): number {
+  const computedTax = result.computedTax as number;
+  const rows = Array.isArray(result.breakdown) ? (result.breakdown as { amount?: unknown; lawRef?: unknown }[]) : [];
+  const row = rows.find((r) => r?.lawRef === GIFT.SPECIFIC_CORP_LIMIT && typeof r.amount === "number" && r.amount < 0);
+  if (!row) return computedTax;
+  const surcharge = typeof result.additionalGenerationSkipSurcharge === "number" ? result.additionalGenerationSkipSurcharge : 0;
+  const detail = result.generationSkipSurchargeDetail as { additionalSurcharge?: number } | null | undefined;
+  return computedTax + surcharge - (row.amount as number) - (detail?.additionalSurcharge ?? 0);
+}
+
+/**
+ * 한도가 걸린 이력의 ⑦과 그 회차 §58 납부세액공제를 함께 한도 적용 전 기준으로 되돌린 결과 사본 — 그 회차분 산출세액(⑦ − 공제)을
+ * 구하는 `resolveRoundComputedTax`에 넘긴다. 저장된 공제는 한도 후 산출세액으로 §58② 한도를 계산해 줄어 있을 수 있어,
+ * ⑦만 되돌리면 앞 회차 몫이 덜 빠진다. 한도가 걸리지 않았으면 그대로 돌려준다.
+ */
+export function resultBeforeSpecificCorpLimit(result: Record<string, unknown>): Record<string, unknown> {
+  const computedTax = computedTaxBeforeSpecificCorpLimit(result);
+  if (computedTax === result.computedTax) return result;
+  const prior = result.priorGiftCreditDetail as
+    | { priorComputedTax: number; priorAddedTaxBase: number; aggregatedTaxBase: number }
+    | null
+    | undefined;
+  if (!prior || !(prior.aggregatedTaxBase > 0)) return { ...result, computedTax };
+  const limit = safeMultiplyThenDivide(computedTax, prior.priorAddedTaxBase, prior.aggregatedTaxBase);
+  const giftTaxCredit = Math.min(prior.priorComputedTax, limit);
+  return { ...result, computedTax, creditDetail: { ...(result.creditDetail as object | undefined), giftTaxCredit } };
+}
+
+/** 특정법인과의 거래 이익 증여의제(상증법 §45의5) 화면에서 넘어온 재산이 있는 이력인가 */
+export function hasSpecificCorpDeemedGift(input: Record<string, unknown>): boolean {
+  const items = Array.isArray(input.giftItems) ? (input.giftItems as { deemedGiftTaxCap?: unknown }[]) : [];
+  return items.some((i) => i?.deemedGiftTaxCap != null);
 }

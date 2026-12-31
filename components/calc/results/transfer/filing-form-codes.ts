@@ -16,7 +16,7 @@ import type { TransferTaxResult } from "@/lib/tax-engine/transfer-tax";
 import type { SpecialRateBasis } from "@/lib/tax-engine/transfer-tax-rate-clause";
 import { REDUCTION_TYPE_LABELS, UNKNOWN_REDUCTION_LABEL } from "@/lib/tax-engine/transfer-reduction-type-labels";
 import { applyRate } from "@/lib/tax-engine/tax-utils";
-import { LTHD_EXCLUSION_LABEL } from "@/lib/tax-engine/legal-codes/transfer";
+import { lthdExclusionLabelFromSteps } from "@/lib/tax-engine/legal-codes/transfer-lthd-exclusion";
 import { isTable2Applied, withLthdPartSteps } from "./lthd-split-display";
 import { assetTaxableGain } from "./exempt-gross-gain";
 import type { PerPropertyBreakdown } from "@/lib/tax-engine/types/transfer-aggregate.types";
@@ -185,7 +185,8 @@ export function resolveBreakdownLthdFilingCode(p: PerPropertyBreakdown): string 
 export function resolveBreakdownLthdExclusionLabel(p: PerPropertyBreakdown): string | undefined {
   // API JSON을 거친 결과는 사유 없음이 null로 온다(브라우저 실측) — undefined와 같이 본다.
   if (!p.lthdExclusionReason) return undefined;
-  return resolveLthdFilingKind(breakdownFilingCodeSource(p)) === "excluded" ? LTHD_EXCLUSION_LABEL[p.lthdExclusionReason] : undefined;
+  // SR1225-63 — 문구의 연혁(2028.1.1. 이후 §95④)은 자산의 엔진 산식을 따른다.
+  return resolveLthdFilingKind(breakdownFilingCodeSource(p)) === "excluded" ? lthdExclusionLabelFromSteps(p.lthdExclusionReason, p.steps) : undefined;
 }
 
 /** 집계 자산 열의 ㉑ 감면종류·감면율 — 단건과 같은 규칙(율 echo가 있는 조문만 율을 적는다). */

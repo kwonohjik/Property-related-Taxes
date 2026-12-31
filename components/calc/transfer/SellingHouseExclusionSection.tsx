@@ -69,7 +69,8 @@ export function SellingHouseExclusionSection({ value, onChange, askEmployeeHousi
           })
         }
         title="사원용 주택"
-        description="종업원에게 10년 이상 무상 제공"
+        // SR1225-99 — 명부 행(`HouseEntrySpecialExclusionSection`)과 같은 문구(4호는 특수관계인인 종업원을 뺀다)
+        description="종업원(특수관계인 제외)에게 10년 이상 무상 제공하는 사용자 소유 주택 (소령 §167의3①4호)"
       >
         <div className="space-y-1 pt-1" data-field="sellingHouseExclusion.freeProvisionYears">
           <label className="block text-caption text-muted-foreground font-medium">무상 제공 기간 (년)</label>

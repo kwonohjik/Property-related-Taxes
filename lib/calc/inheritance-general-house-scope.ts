@@ -17,6 +17,8 @@ import { qualifiesAsInheritanceGeneralHouse } from "@/lib/tax-engine/data/inheri
 import { isSecondClausePoolHouse } from "@/lib/tax-engine/transfer-inheritance-exclusion";
 import { isOneHouseExemptionAsset } from "./housing-like-asset";
 import { landContributedOriginalApt } from "./redev-field-scope";
+import { sellingOriginalMemberHouseDate } from "./selling-house-origin-scope";
+import { sellingSelfRebuildHouseDate } from "./selling-house-origin-scope";
 
 const toDate = (v: string | undefined): Date | undefined => {
   if (!v) return undefined;
@@ -45,13 +47,16 @@ export function generalHouseRightAtInheritanceVisible(
   const acquisition = toDate(form.assets?.[0]?.acquisitionDate);
   const transfer = toDate(form.transferDate);
   if (!acquisition || !transfer) return false;
+  // 헐고 다시 지은 주택 — 엔진과 같은 날짜를 본다. 상속주택 축(§155②)·권리 축(§156의2⑥ · §156의3④) 모두 원조합원·자가 재건축의 헐기 전 취득일이다.
+  const originRows = (form.houses?.length ?? 0) + (form.presaleRights?.length ?? 0);
+  const oldHouseAcquisition = toDate(sellingOriginalMemberHouseDate(primary, originRows)) ?? toDate(sellingSelfRebuildHouseDate(primary, originRows));
   const houseAxis = (form.houses ?? []).some(
     (h) =>
       h.isInherited &&
       // §155③ 소수지분에는 이 괄호가 없다 — ② 풀(단독상속·최대지분 공동상속) 행만 본다(엔진과 같은 술어).
       isSecondClausePoolHouse(h) &&
       qualifiesAsInheritanceGeneralHouse({
-        generalHouseAcquisitionDate: acquisition,
+        generalHouseAcquisitionDate: oldHouseAcquisition ?? acquisition,
         inheritedDate: toDate(h.inheritedDate),
         transferDate: transfer,
       }) === "no",
@@ -63,7 +68,7 @@ export function generalHouseRightAtInheritanceVisible(
   const r = rights[0];
   return (
     qualifiesAsInheritanceGeneralHouse({
-      generalHouseAcquisitionDate: acquisition,
+      generalHouseAcquisitionDate: oldHouseAcquisition ?? acquisition,
       inheritedDate: toDate(r.type === "presale_right" ? r.acquisitionDate : r.inheritedDate),
       transferDate: transfer,
     }) === "no"

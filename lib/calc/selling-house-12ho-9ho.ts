@@ -22,6 +22,7 @@ import { householdFactsFormView } from "./household-facts-view";
 import { mixedSellingStdPriceOfForm } from "./mixed-use-selling-std-form";
 import { housingPlusRightsAtTransfer } from "./household-house-count";
 import { cardRentalSurchargeHouseCount } from "./card-rental-house-count";
+import { sellingOriginHouseRows } from "./card-rental-house-count";
 import { isHouseSale, sellingHouseStdPriceAtTransfer } from "./selling-std-price-scope";
 import { isSurchargeSuppressedForPrimary } from "./surcharge-holding-start";
 import { effectiveSellingTaxIncentiveRental } from "./tax-incentive-rental-scope";
@@ -131,7 +132,7 @@ export function sellingFactsQuestionScope(form: TransferFormData, opts: SellingF
   const cardRentalHouses = cardRentalSurchargeHouseCount(form);
   if (housingPlusRightsAtTransfer(v, primary.assetKind) + cardRentalHouses < 2) return false;
   if (!calcEffectiveIsRegulatedAtTransfer(v)) return false;
-  if (!opts.judgmentMenu && isSurchargeSuppressedForPrimary(v.transferDate, primary, (v.houses?.length ?? 0) + cardRentalHouses)) return false;
+  if (!opts.judgmentMenu && isSurchargeSuppressedForPrimary(v.transferDate, primary, sellingOriginHouseRows(form))) return false;
   return true;
 }
 

@@ -19,6 +19,14 @@ import type { MonthlyEmploymentData } from "../types/inheritance-family-business
 export const EMPLOYMENT_MAINTAIN_RATIO = 0.9;
 
 /**
+ * 「100분의 90에 미달」 — `기준 × 9 − 5년 평균 × 10 > 0`. 평균은 소수라 곱셈 오차(10.3 × 0.9 =
+ * 9.270000000000001)가 정확히 90%인 값을 미달로 만든다 → 1e-7 이하의 차이는 같은 값으로 본다.
+ */
+function isBelowMaintainRatio(fiveYear: number, priorTwoYear: number): boolean {
+  return priorTwoYear * 9 - fiveYear * 10 > 1e-7;
+}
+
+/**
  * §15⑰ 평균 — 월 말일 인원 합 / 월수 (§15⑱ 분할·합병 승계 인원 포함).
  * 빈 배열 → 0.
  */
@@ -40,7 +48,7 @@ export function isEmploymentDropViolation(
   priorTwoYearAverage: number,
 ): boolean {
   if (priorTwoYearAverage <= 0) return false;
-  return fiveYearAverage < priorTwoYearAverage * EMPLOYMENT_MAINTAIN_RATIO;
+  return isBelowMaintainRatio(fiveYearAverage, priorTwoYearAverage);
 }
 
 /**
@@ -53,5 +61,5 @@ export function isSalaryDropViolation(
   priorTwoYearSalary: number,
 ): boolean {
   if (priorTwoYearSalary <= 0) return false;
-  return fiveYearSalary < priorTwoYearSalary * EMPLOYMENT_MAINTAIN_RATIO;
+  return isBelowMaintainRatio(fiveYearSalary, priorTwoYearSalary);
 }

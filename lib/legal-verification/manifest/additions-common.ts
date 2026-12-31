@@ -39,10 +39,31 @@ export const COMMON_ADDITIONS: VerificationRule[] = [
     keywordMode: "ALL",
   },
   {
+    // inheritance-gift.ts INH.COHABIT_JEONSE_PRIORITY — 동거주택 임대보증금·전세금 안내
+    id: "CIVIL.JEONSE_PRIORITY",
+    citation: "민법 §303①",
+    keywords: ["전세권자", "전세금의 우선변제를 받을 권리가 있다"],
+    keywordMode: "ALL",
+  },
+  {
+    // inheritance-gift.ts INH.CIVIL_NEAREST_KIN — 직계존속·4촌 이내 방계의 촌수(2026.3.17. 시행본 실독 2026-12-31)
+    id: "CIVIL.NEAREST_KIN",
+    citation: "민법 §1000②",
+    keywords: ["상속의 순위", "최근친을 선순위로 하고 동친등의 상속인이 수인인 때에는 공동상속인이 된다"],
+    keywordMode: "ALL",
+  },
+  {
     // inheritance-gift.ts INH.CIVIL_SPOUSE_RANK — 후순위 배분 차단 안내(2026.3.17. 시행본 실독 2026-12-25)
     id: "CIVIL.SPOUSE_RANK",
     citation: "민법 §1003①",
     keywords: ["배우자의 상속순위", "그 상속인과 동순위로 공동상속인이 되고 그 상속인이 없는 때에는 단독상속인이 된다"],
+    keywordMode: "ALL",
+  },
+  {
+    // 대습상속인 배우자 안내(SubstituteHeirPanel) — 2026.3.17. 개정 문언 「사망한 사람의 배우자」(2026-12-28 실독, N-32)
+    id: "CIVIL.SPOUSE_SUBSTITUTION",
+    citation: "민법 §1003②",
+    keywords: ["상속개시전에 사망한 사람의 배우자"],
     keywordMode: "ALL",
   },
   {
@@ -136,7 +157,8 @@ export const COMMON_ADDITIONS: VerificationRule[] = [
     id: "NTBL.UNDER_FILING_PENALTY",
     citation: "국세기본법 §47의3",
     // NH-39 — 「농어촌특별세법」에 따른 신고 제외 괄호가 빠지면 농특세 추가분에 과소신고가산세를 붙이지 않는 근거가 사라진다.
-    keywords: ["과소신고", "초과신고", "과소신고납부세액등", "100분의 10", "「농어촌특별세법」에 따른 신고는 제외한다"],
+    // §47의3④ — 적용제외는 사유에 해당하는 「부분」에만(상속·증여 적용제외 금액 칸)
+    keywords: ["과소신고", "초과신고", "과소신고납부세액등", "100분의 10", "「농어촌특별세법」에 따른 신고는 제외한다", "이와 관련하여 과소신고하거나 초과신고한 부분에 대해서는"],
     keywordMode: "ALL",
   },
   {
@@ -269,6 +291,8 @@ export const COMMON_ADDITIONS: VerificationRule[] = [
     id: "NTBL.PENALTY_REDUCTION",
     citation: "국세기본법 §48",
     keywords: [
+      // 수정신고 감면의 배제 괄호(§48②1호)
+      "경정할 것을 미리 알고 과세표준수정신고서를 제출한 경우는 제외한다",
       "납세자가 의무를 이행하지 아니한 데에 정당한 사유가 있는 경우",
       "1개월 이내에 수정신고한 경우: 해당 가산세액의 100분의 90에 상당하는 금액",
       "1년 6개월 초과 2년 이내에 수정신고한 경우: 해당 가산세액의 100분의 10에 상당하는 금액",
@@ -342,6 +366,17 @@ export const COMMON_ADDITIONS: VerificationRule[] = [
       "부정행위의 유형",
       "대통령령으로 정하는 사기나 그 밖의 부정한 행위",
       "조세범 처벌법",
+    ],
+    keywordMode: "ALL",
+  },
+  {
+    // common.ts AMENDMENT_NOTIFIED_DECREE_29 — 「미리 알고」의 뜻
+    id: "NTBL_DECREE.AMENDMENT_NOTIFIED",
+    citation: "국세기본법 시행령 §29",
+    keywords: [
+      "경정 또는 결정할 것을 미리 알고 신고를 한 경우는 다음 각 호의 어느 하나에 해당하는 경우로 한다",
+      "세무공무원이 조사에 착수한 것을 알고",
+      "과세자료 해명 통지를 받고",
     ],
     keywordMode: "ALL",
   },

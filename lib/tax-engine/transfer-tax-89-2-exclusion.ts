@@ -78,20 +78,26 @@ import type { TransferTaxInput } from "./types/transfer.types";
 import { ARTICLE_89_2_GENERAL_EXCLUSION_LABEL } from "./transfer-tax-89-2-right-timing-core";
 import type { PresaleRight } from "./types/multi-house-surcharge.types";
 import { isWithinDeadline } from "./civil-period";
-import { TRANSFER } from "./legal-codes";
+import { INHERITED_HOUSE, TRANSFER } from "./legal-codes";
 import { meetsReplacementHouse, replacementHouseOriginBlock } from "./one-house/replacement-house";
 import { resolveRedevelopmentRightTiming } from "./one-house/original-member-right";
-import { resolveAcquiredRightTiming } from "./transfer-tax-89-2-acquired-right-timing";
+import {
+  resolveAcquiredRightTiming,
+  sellingPredecessorHouseOf,
+  withoutPredecessorDates,
+  withPredecessorSplitNote,
+} from "./transfer-tax-89-2-acquired-right-timing";
 import {
   waivesPriorHouseOneYearGap,
   type ResidenceReqInput,
 } from "./transfer-tax-exemption-requirements";
-import { resolveMarriageThenPresaleRight, resolveMergedHouseholdVerdict } from "./transfer-tax-89-2-merged-household";
+import { resolveMergeThenPresaleRight, resolveMergedHouseholdVerdict } from "./transfer-tax-89-2-merged-household";
 import {
   hasInheritedHouseOtherThanSelling,
   inheritedHousesHeldVerdict,
   coInheritedMinorityReadingNote,
   qualifyInheritedRight,
+  wasHouseAtInheritance,
   withClause2TraceNotes,
   type Article89Clause2Trace,
 } from "./transfer-tax-89-2-inherited-right";
@@ -123,6 +129,13 @@ import { declaredRowAlreadyExcluded } from "./declared-row-excluded";
  *    한 상수로 묶으면 조용히 틀린다.
  */
 export const ARTICLE_89_2_REDEV_RIGHT_START_DATE = new Date("2006-01-01");
+
+/**
+ * SR1225-36 — 취득일 없이 개수만 받은 권리(`undatedRightCount` · 증여세 마법사). 예외 요건(§156의2 · §156의3)이 권리 취득일로
+ * 갈리므로 판정할 수 없다 — 모르는 사실로 혜택을 주지 않고 배제 + 확인 필요(사용자 정책 2026-10-04).
+ */
+export const UNDATED_RIGHT_89_2_NOTICE =
+  "권리 취득일을 알 수 없어 예외를 적용하지 않았습니다. 양도소득세 계산기(부담부증여)에서 권리 목록을 입력하세요 — 확인이 필요합니다.";
 
 export type Article89Clause2Status = "not_applicable" | "exception_met" | "undetermined" | "excluded";
 
@@ -221,10 +234,14 @@ export type Article89Clause2Input = Pick<
   | "householdHousingCount"
   | "knownHouseExclusionHouseIds"
   | "presaleRights"
+  | "undatedRightCount"
   | "marriageMerge"
   | "parentalCareMerge"
   | "ruralHouse"
   | "replacementHouse"
+  | "rentalResidenceUnmet"
+  | "temporaryTwoHouse"
+  | "inheritedHouseExclusionCount"
   | "rightThreeYearException"
   | "inheritedRightChoiceWhenBothHeld"
   | "generalHouseGiftedFromDecedentWithin2yr"
@@ -263,11 +280,18 @@ function isClause2Right(right: PresaleRight, presaleRightStartDate: Date | undef
  *   · 원조합원 — 종전주택 취득일이든 인가일이든 **둘 다 2006 이전**이라 어느 쪽으로 입력해도
  *     결과가 같다(⑤의 「취득일」 라벨이 모호해도 이 판정은 흔들리지 않는다).
  *   · 승계조합원 — 취득일 = 승계취득일. 2006-01-01 이후면 부칙 ②가 대상으로 **의제**한다.
+ *
+ * 인가일이 비어도 승계취득·상가토지 원조합원(취득일 = 인가일) 행의 취득일이 2006-01-01 전이면 인가도 그 전이다 — 입주권은 인가
+ * 뒤에만 생긴다. 신규 주택 행의 `isOriginRedevRightCounted`와 같은 규칙이다. 기존주택 원조합원(취득일 = 기존주택 취득일)과 경위 미선택은
+ * 취득일로 인가일을 알 수 없어 원칙대로 적용한다.
  */
 function isClause2RedevelopmentRight(right: PresaleRight): boolean {
   const approval = right.managementDisposalApprovalDate;
   // 미입력은 **원칙(부칙 ①)** 으로 읽는다 — 상수 주석의 「미입력 = 적용」 근거 참조.
-  if (approval === undefined) return true;
+  if (approval === undefined) {
+    const acquiredAfterApproval = right.memberOrigin === "successor" || right.memberOrigin === "original_non_house";
+    return !(acquiredAfterApproval && right.acquisitionDate < ARTICLE_89_2_REDEV_RIGHT_START_DATE);
+  }
   if (approval >= ARTICLE_89_2_REDEV_RIGHT_START_DATE) return true;
   return right.acquisitionDate >= ARTICLE_89_2_REDEV_RIGHT_START_DATE;
 }
@@ -283,10 +307,19 @@ export function resolveArticle89Clause2(
   input: Article89Clause2Input,
   presaleRightStartDate: Date | undefined,
 ): Article89Clause2Result {
-  const trace: Article89Clause2Trace = {};
-  const r = withClause2TraceNotes(resolveArticle89Clause2Core(input, presaleRightStartDate, trace), trace);
-  const readingNote = coInheritedMinorityReadingNote(input, r);
-  return readingNote ? { ...r, readingNotes: [...(r.readingNotes ?? []), readingNote] } : r;
+  const resolveOnce = (i: Article89Clause2Input): Article89Clause2Result => {
+    const trace: Article89Clause2Trace = {};
+    const r = withClause2TraceNotes(resolveArticle89Clause2Core(i, presaleRightStartDate, trace), trace);
+    const readingNote = coInheritedMinorityReadingNote(i, r);
+    return readingNote ? { ...r, readingNotes: [...(r.readingNotes ?? []), readingNote] } : r;
+  };
+  const result = resolveOnce(input);
+  // 헐고 다시 지은 주택 — 헐기 전 날짜와 「취득일」의 결론이 갈리면 확인 필요(사용자 결정)
+  const other = withoutPredecessorDates(input);
+  if (!other) return result;
+  const sellingStripped = withoutPredecessorDates(input, true);
+  const fromSellingHouse = !!sellingStripped && resolveOnce(sellingStripped).status !== result.status;
+  return withPredecessorSplitNote(input, result, resolveOnce(other), fromSellingHouse);
 }
 
 function resolveArticle89Clause2Core(
@@ -302,7 +335,10 @@ function resolveArticle89Clause2Core(
   // 🔴 종전에는 기산일 미제공 시 조합원입주권을 **무조건** 통과시켰다 — 인가일 게이트가
   //    그 경로를 타지 못했다. 이제 leaf가 종류별 축을 모두 판정한다.
   const rights = (input.presaleRights ?? []).filter((r) => isClause2Right(r, presaleRightStartDate));
-  if (rights.length === 0) return { status: "not_applicable" };
+  if (rights.length === 0) {
+    // SR1225-36 — 개수만 받은 권리: 예외 요건을 판정할 수 없어 배제 + 확인 필요
+    return (input.undatedRightCount ?? 0) > 0 ? { status: "excluded", confirmNotes: [UNDATED_RIGHT_89_2_NOTICE] } : { status: "not_applicable" };
+  }
 
   // §156의2⑤ 대체주택 — E-5와 같은 술어. 요건을 갖췄을 때만 예외다. 선언만으로 예외를 주면 E-5가
   //   불성립으로 떨어진 뒤 입주권이 주택 수에서 빠진 채 일반 1주택 비과세가 난다(M6 — 평가셋 N-G125).
@@ -322,7 +358,7 @@ function resolveArticle89Clause2Core(
    * ⑧은 「이를 1세대1주택으로 **보아** 제154조제1항을 적용한다」 = **직접 의제**다 ⇒ 충족하면
    * 타이밍(③④) 판정 없이 그 자체로 예외가 성립한다.
    */
-  const mergeVerdict = resolveMergedHouseholdVerdict(input);
+  const mergeVerdict = resolveMergedHouseholdVerdict(input, rights);
   if (mergeVerdict.status === "met") {
     // 분양권만 있는 세대는 §156의3⑥이 ⑧·⑨에 위임한다 — 그 경유를 `viaArticle`로 밝힌다(준용 표기 규약).
     const presaleOnly = rights.every((r) => r.type === "presale_right");
@@ -342,9 +378,9 @@ function resolveArticle89Clause2Core(
   // 구성 미선언 — 불성립 + 확인 필요(결정 #7). 최종 결과가 배제일 때만 래퍼가 `undeclaredMergeArticles`로 옮긴다.
   if (mergeVerdict.status === "undeclared") trace.mergeUndeclared = mergeVerdict.articles;
 
-  // 혼인 후 분양권 취득(서면-2021-부동산-7572) — 합가 전 보유 구성 선언과 무관하게 명부 날짜로 판정한다(결정 #7 하위 1).
-  const marriageThenPresale = resolveMarriageThenPresaleRight(input, rights);
-  if (marriageThenPresale) return marriageThenPresale;
+  // 합친 뒤 분양권 취득(혼인 서면-2021-부동산-7572 · 동거봉양 서면-2021-부동산-5364) — 합가 전 보유 구성 선언과 무관하게 명부 날짜로 판정한다(결정 #7 하위 1).
+  const mergeThenPresale = resolveMergeThenPresaleRight(input, rights);
+  if (mergeThenPresale) return mergeThenPresale;
 
   /**
    * 2주택 축 — §156의2⑦·⑩·⑪ · §156의3⑤·⑦·⑧ (Phase 5).
@@ -358,7 +394,7 @@ function resolveArticle89Clause2Core(
    * 두 사실 모두 명부 행에 선언 칸이 있으므로 미선언은 사실의 표시이고(위 「있는데 선언하지 않았다 ⇒ 미해당
    * 확정」과 같은 규약), 상속받은 주택(⑦1호)은 §155②③ 제외가 count를 먼저 줄여 여기 오지 않는다.
    * 일시적 2주택(§155①)과 §156의2③·§156의3②의 중첩은 국세청이 부인했다(해석례 평가셋 `E011-era`·`E011-era-2`).
-   * 3주택 이상은 「각각 1개씩」을 벗어나 입력 경로가 없으므로 종전대로 판정 불가로 둔다.
+   * 3주택 이상 + 권리 1개는 여섯 항이 모두 「각각 1개씩」이라 특수주택을 선언했어도 성립할 수 없다 — 배제로 닫는다(사용자 결정 2026-12-30).
    * 🔑 농어촌주택을 **선언했는데** ⑪(이농)이 아닌 경우(상속·귀농)는 닫지 않는다 — 결정 범위가 「선언 없음」이다.
    */
   // NH-12 · V-14 — 이미 주택 수에서 빠진 행의 선언은 「선언 없음」과 같다(위 `resolveTwoHouseSpecialArticle`이 쓰지 않은 선언).
@@ -366,20 +402,21 @@ function resolveArticle89Clause2Core(
     input.culturalHeritageHouse === true && !declaredRowAlreadyExcluded(input, input.culturalHeritageHouseId);
   const ruralDeclared = input.ruralHouse !== undefined && !declaredRowAlreadyExcluded(input, input.ruralHouse.houseId);
   /**
-   * D-41 · Q-17 (a) — 2주택 + **권리 2개 이상**도 같은 이유로 닫는다. 2주택 축 여섯 항(§156의2⑦·⑩·⑪ · §156의3⑤·⑦·⑧)은 모두
-   * 「…각각 1개씩 소유하고 있는 1세대」라 권리가 둘 이상인 세대에는 성립할 수 없다(1주택 + 2권리의 P-0 · E011과 같은 논리).
-   * 범위는 사용자 결정대로 **좁게** — 특수주택 미선언 2주택에만 더한다(선언한 2+2와 3주택 + 2권리는 종전대로 판정 보류).
-   * 상속 권리 1 + 상속 외 권리 1(⑦·⑤ 모양)은 아래 상속 권리 축이 따로 판정하므로 닫지 않는다.
+   * D-41 · Q-17 (b) — **권리 2개 이상**은 주택 수·특수주택 선언과 무관하게 닫는다(사용자 결정 2026-12-31 — 종전 (a)는 특수주택
+   * 미선언 2주택만 닫아, 문화유산·이농주택을 선언한 세대와 3주택 세대가 판정 보류 = 비과세로 남았다). 2주택 축 여섯 항
+   * (§156의2⑦·⑩·⑪ · §156의3⑤·⑦·⑧)은 모두 「…각각 1개씩 소유하고 있는 1세대」라 권리가 둘 이상이면 성립할 수 없다.
+   * 상속 권리 1 + 상속 외 권리 1(⑦·⑤ 모양)도 2주택이면 같다 — ⑦·⑤ 역시 「일반주택·상속 권리·상속 외 권리 각각 1개」이고,
+   * 일시적 2주택을 겹치면 상속 권리를 없는 셈 쳐도 ① + §156의3② 중첩이 남는다(재산세제과-906 · 사용자 결정 2026-12-31).
    */
-  const article7LikeRights =
-    rights.filter(isHeirInheritedRight).length === 1 && rights.filter((r) => !isHeirInheritedRight(r)).length === 1;
+  const multiRightAxisClosed = rights.length >= 2;
   const twoHouseAxisClosed =
     input.householdHousingCount === 2 &&
-    (rights.length === 1 || (rights.length >= 2 && !article7LikeRights)) &&
+    rights.length === 1 &&
     twoHouseVia === undefined &&
     !heritageDeclared &&
     !ruralDeclared;
-  if (input.householdHousingCount >= 2 && twoHouseVia === undefined && !twoHouseAxisClosed) {
+  const threeHouseAxisClosed = input.householdHousingCount >= 3 && rights.length === 1;
+  if (input.householdHousingCount >= 2 && twoHouseVia === undefined && !twoHouseAxisClosed && !threeHouseAxisClosed && !multiRightAxisClosed) {
     open.push(...openArticlesForTwoHouseAxis(input));
   }
 
@@ -397,12 +434,18 @@ function resolveArticle89Clause2Core(
   // 신축주택 갈래(상속개시 당시 보유한 권리로 완공된 신축주택)는 ⑥·④ 모양(상속 권리 + 일반주택)에서만 인정한다 —
   // ⑦·⑤ 후단(상속 외 권리 동반)에는 그 문구가 없다(결정 #8 조건).
   const newBuildAllowed = otherRights.length === 0;
+  // 상속받은 **주택**이 상속 뒤 입주권으로 바뀐 권리(§155② — 재산세과-1723). 상속 외 권리가 함께 있으면 종전 규칙(⑦)대로 본다.
+  const inheritedAsHouse = inheritedRights.length > 0 && newBuildAllowed && inheritedRights.every(wasHouseAtInheritance);
+  const inheritedSplit = inheritedAsHouse && inheritedRights.length >= 2;
+  if (inheritedSplit) trace.inheritedHouseSplit = inheritedRights.length;
   const inheritedVerdict =
     inheritedRights.length === 1
       ? qualifyInheritedRight(inheritedRights[0], input, newBuildAllowed, trace)
       : inheritedRights.length === 0
         ? "not_inherited"
-        : "undetermined"; // 상속 권리 2개 이상 — 조문이 「1개」를 전제한다
+        : inheritedSplit
+          ? "disqualified" // 상속주택 1채가 입주권 2개로 — 상속주택 특례 배제(서면-2022-법규재산-4203)
+          : "undetermined"; // 상속 권리 2개 이상 — 조문이 「1개」를 전제한다
   /** ⑦·⑤가 담당하는 조합인가 — 「상속 1 + 상속 외 1」. */
   const isArticle7Shape =
     inheritedVerdict === "qualified" && inheritedRights.length === 1 && otherRights.length === 1;
@@ -466,19 +509,40 @@ function resolveArticle89Clause2Core(
    *
    * ⇒ 두 축이 모두 결론난 2권리 세대에는 적용될 예외가 **남지 않는다**.
    */
-  if (isTwoRightShape) {
+  if (isTwoRightShape || (isArticle7Shape && input.householdHousingCount >= 2)) {
     return {
       status: "excluded",
       exclusionLabel: ARTICLE_89_2_GENERAL_EXCLUSION_LABEL,
       exclusionBasis: TRANSFER.RIGHT_HOLDING_EXCLUSION,
       exclusionReasons: [
         // P-0 — 「1주택과 1권리」를 전제한 항(③·④ 등)은 이 세대에 애초에 해당하지 않으므로 조문으로 가리키지 않는다.
-        `조합원입주권·분양권을 ${rights.length}개 보유한 세대입니다 — 1주택과 권리 1개를 전제한 예외는 해당하지 않고, ` +
-          "권리 2개 이상에 남는 예외(합가 전 보유 구성 · 상속받은 권리)에도 해당하지 않아 1세대1주택 비과세를 적용하지 않습니다.",
+        `조합원입주권·분양권을 ${rights.length}개 보유한 세대입니다 — 1주택과 권리 1개를 전제한 예외와 ` +
+          "특수주택·일반주택·권리를 각각 1개씩 소유한 세대의 예외(상속·문화유산·이농주택)는 해당하지 않고, 권리 2개 이상에 남는 예외(합가 전 보유 구성 · 일반주택 1채와 상속 권리·상속 외 권리)에도 해당하지 않아 1세대1주택 비과세를 적용하지 않습니다.",
       ],
     };
   }
-  if (twoHouseAxisClosed) {
+  if (threeHouseAxisClosed) {
+    return {
+      status: "excluded",
+      exclusionLabel: ARTICLE_89_2_GENERAL_EXCLUSION_LABEL,
+      exclusionBasis: TRANSFER.RIGHT_HOLDING_EXCLUSION,
+      exclusionReasons: [
+        `주택 ${input.householdHousingCount}채와 조합원입주권·분양권을 함께 보유한 세대입니다 — 상속·문화유산·이농주택을 이용한 예외는 특수주택·일반주택·권리를 ` +
+          "각각 1개씩 소유한 세대에만 적용되므로 1세대1주택 비과세를 적용하지 않습니다.",
+      ],
+    };
+  }
+  // §156의2⑥ · §156의3④ 상속 권리 + 일반주택 의제는 §155①과 겹쳐 적용한다(서면-2022-부동산-1955 — 분양권은 같은 문형이라 함께 연다).
+  // 여기서 닫지 않고 아래 ⑥·④로 보낸다 — 기간은 본체 §155①이 본다. 상속주택을 이미 뺀 세대는 세 특례라 닫는다(사전-2023-법규재산-0209).
+  // 회신은 일시적 2주택만 다룬다 — 합가·혼인 세대로는 넓히지 않는다.
+  const inheritedRightDeemed =
+    inheritedVerdict === "qualified" &&
+    otherRights.length === 0 &&
+    (input.inheritedHouseExclusionCount ?? 0) === 0 &&
+    input.temporaryTwoHouse !== undefined &&
+    !input.marriageMerge &&
+    !input.parentalCareMerge;
+  if (twoHouseAxisClosed && !inheritedRightDeemed) {
     return {
       status: "excluded",
       exclusionLabel: ARTICLE_89_2_GENERAL_EXCLUSION_LABEL,
@@ -506,8 +570,9 @@ function resolveArticle89Clause2Core(
   if (inheritedVerdict === "qualified" && otherRights.length === 0) {
     return {
       status: "exception_met",
-      exception:
-        inheritedRights[0].type === "redevelopment_right"
+      exception: inheritedAsHouse
+        ? INHERITED_HOUSE.EXEMPTION_SOLE_BASIS
+        : inheritedRights[0].type === "redevelopment_right"
           ? "소득세법 시행령 §156의2 ⑥"
           : "소득세법 시행령 §156의3 ④",
     };
@@ -526,11 +591,14 @@ function resolveArticle89Clause2Core(
         ? TRANSFER.INHERITED_OTHER_PRESALE_156_3_5
         : TRANSFER.INHERITED_OTHER_RIGHT_156_2_7
       : resolveTwoHouseSpecialArticle(input, rights);
-  const successorReading = () => resolveAcquiredRightTiming(input, right, viaArticle);
+  // 헐고 다시 지은 주택의 종전주택 취득일 = 헐기 전 주택 취득일(상속 권리 축 ⑦·⑤ 포함).
+  const predecessor = sellingPredecessorHouseOf(input);
+  const successorReading = () => resolveAcquiredRightTiming(input, right, viaArticle, predecessor);
   if (right.type !== "redevelopment_right") return successorReading();
   // 조합원입주권 — ③·④는 승계취득 전용, 원조합원은 §155①(`one-house/original-member-right.ts`).
   return resolveRedevelopmentRightTiming({
-    input,
+    // 원조합원 갈래(§155①)도 같은 종전주택 취득일이다 — 기존주택의 연장(조심 2016서2731 · 일시적 2주택 경로와 같다).
+    input: predecessor ? { ...input, acquisitionDate: predecessor.date } : input,
     right,
     oneYearWaived: waivesPriorHouseOneYearGap(input),
     viaArticle,

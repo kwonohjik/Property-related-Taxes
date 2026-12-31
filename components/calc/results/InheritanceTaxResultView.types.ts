@@ -2,6 +2,7 @@
  * InheritanceTaxResultView — Props 타입 + 자산 카테고리 라벨 상수.
  * 800줄 정책에 따라 InheritanceTaxResultView.tsx에서 분리 (2026-06-09).
  */
+import type { InstallmentCollateralForm } from "@/lib/calc/collateral-form-data";
 import type {
   EstateItem,
   InheritanceTaxResult,
@@ -12,6 +13,7 @@ import type {
   ExemptionCheckedItem,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { FamilyBusinessInheritanceInput } from "@/lib/tax-engine/types/inheritance-family-business.types";
+import type { FarmingInheritanceInput } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { AddressValue } from "@/components/ui/address-search";
 import type { PaymentInKindAcceptanceInputs } from "@/components/calc/results/payment-in-kind/PaymentInKindAcceptanceBlock";
 import type { InstallmentFbSelection } from "@/lib/calc/inheritance-installment-family-business";
@@ -65,6 +67,8 @@ export interface InheritanceTaxResultViewProps {
   presumedItems?: PresumedInheritanceItem[];
   /** 가업상속 입력 — 별지 제1호서식(가업상속공제신고서) 나·다 칸용 */
   familyBusinessInput?: FamilyBusinessInheritanceInput;
+  /** 영농 요건 입력 — 별지 제2호서식(영농상속공제신고서) */
+  farmingInput?: FarmingInheritanceInput;
   /** 피상속인 성명 — 각 신고서 인적사항 칸 (계산 미사용, 식별정보) */
   decedentName?: string;
   /** 피상속인 주민등록번호 — 각 신고서 인적사항 칸 */
@@ -75,6 +79,8 @@ export interface InheritanceTaxResultViewProps {
   savedId?: string;
   /** 연부연납 입력 (Step4, §71·§72) — 결정세액 미영향 투영 */
   installmentEnabled?: boolean;
+  /** 납세담보제공서 표시 전용 */
+  installmentCollateral?: InstallmentCollateralForm;
   installmentYears?: string;
   /** 가업상속재산분 선택 — 「가업상속재산 포함」을 끄면 undefined */
   installmentFb?: InstallmentFbSelection;

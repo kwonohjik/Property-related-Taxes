@@ -16,6 +16,7 @@ import type {
 } from "./types/inheritance-deduction-detail.types";
 import type { TaxBracket } from "./types";
 import { INH } from "./legal-codes";
+import { isLumpSumFixedByLateFiling } from "./deductions/inheritance-deduction-items";
 import {
   calcInheritanceDeductions,
   computePriorGiftDeductionForLimit,
@@ -29,21 +30,28 @@ import {
 } from "./inheritance-gift-common";
 import { computeLegalShares } from "./inheritance-legal-share";
 import { heirsAsIfNotRenounced } from "./inheritance-legal-share";
+import { renunciationNotices } from "./deductions/renunciation-notices";
 import { buildPhaseDFinancialRows } from "./inheritance-tax-financial-rows";
 import { netOfFinancialRows } from "./inheritance-tax-financial-rows";
 import { financialDeductionNotices } from "./deductions/financial-deduction-notices";
 import { casualtyLossNotices } from "./deductions/casualty-loss-notices";
+import { farmingNotices } from "./deductions/farming-notices";
 import { computeFamilyBusinessGuards } from "./deductions/family-business-200pct-guard";
 import { familyBusinessNotices } from "./deductions/family-business-notices";
 import type { FamilyBusinessMediumGuard } from "./types/inheritance-family-business.types";
 import { computeDefaultSpouseActualAmount } from "./deductions/spouse-actual-default";
 import { computeSpouseActualBySplit } from "./deductions/spouse-actual-split";
+import { spouseReceivableNet } from "./deductions/spouse-actual-split";
+import { spouseTypedOverNetNotice } from "./deductions/spouse-actual-split";
 import { spouseActualAssumptionNotices } from "./deductions/spouse-actual-split";
 import { spouseDefaultDebtNotices } from "./deductions/spouse-actual-split";
 import { spouseSplitArgsFrom } from "./deductions/spouse-actual-split";
 import { computeBequestAmounts } from "./deductions/section24-bequest";
 import { resolveSection24Amounts } from "./deductions/section24-bequest";
 import { spouseLimitBequestNotice } from "./deductions/section24-bequest";
+import { heirWaiverCompositionNotice } from "./deductions/section24-bequest";
+import { SPOUSE_MIN } from "./deductions/inheritance-deduction-items";
+import { SPOUSE_MAX } from "./deductions/inheritance-deduction-items";
 import { marriageBirthDeductionsByDate } from "@/lib/calc/prior-gift-marriage-birth-cap";
 import type { runEstateValuationSteps } from "./inheritance-tax-estate-steps";
 
@@ -105,6 +113,8 @@ export function runInheritanceDeductionStep(
   // E7(a): Phase D closure 결과 보관 — 블록 밖 선언으로 patch 가능
   let phaseDLegalShareTable: SpouseLegalShareTable | undefined;
   let computedSpouseLegalShare: number | undefined;
+  // §19①1호의 A(상속재산−비과세·공과금·채무)가 0원보다 적은 사건 — A를 0원으로 보는 읽기의 법정상속분(고지용)
+  let negativeAmountA: { a: number; shareIfZero: number } | undefined;
   if (wantsAutoSpouseLegalShare) {
     const spouseHeir = input.heirs.find((h) => h.relation === "spouse");
     if (spouseHeir) {
@@ -162,13 +172,13 @@ export function runInheritanceDeductionStep(
             else meal += di.amount;
           }
         }
-        funeralAmount = calcFuneralExpenseDeduction(meal, bongan).deduction;
+        funeralAmount = calcFuneralExpenseDeduction(meal, bongan, input.deathDate).deduction;
       } else {
         // legacy/simple fallback — funeralBonganExpense 우선, 없으면 boolean 호환
         const fd =
           input.funeralBonganExpense !== undefined
-            ? calcFuneralExpenseDeduction(input.funeralExpense, input.funeralBonganExpense)
-            : calcFuneralExpenseDeduction(input.funeralExpense, input.funeralIncludesBongan);
+            ? calcFuneralExpenseDeduction(input.funeralExpense, input.funeralBonganExpense, input.deathDate)
+            : calcFuneralExpenseDeduction(input.funeralExpense, input.funeralIncludesBongan, input.deathDate);
         funeralAmount = fd.deduction;
       }
       // 정확 분자: + 장례비 (deductedBeforeAggregation에서 장례비 분 환산)
@@ -188,6 +198,14 @@ export function runInheritanceDeductionStep(
       // 정수 분자·분모 연산 (float 비율 곱셈은 무한소수에서 1원 오차 — distributeByLegalShares 패턴)
       const spouseLegalShareRaw = safeMultiplyThenDivide(numeratorCorrected, sNum, legalForSpouse.denominator);
       computedSpouseLegalShare = Math.max(0, spouseLegalShareRaw - spouseGiftTaxBase);
+      const amountA = numeratorCorrected - heirGiftAmount + legateeNonHeir;
+      if (amountA < 0 && heirGiftAmount > 0) {
+        const rest = Math.max(0, heirGiftAmount - legateeNonHeir);
+        negativeAmountA = {
+          a: amountA,
+          shareIfZero: Math.max(0, safeMultiplyThenDivide(rest, sNum, legalForSpouse.denominator) - spouseGiftTaxBase),
+        };
+      }
 
       allBreakdown.push({
         label: "§19 배우자 법정상속분 자동 산정",
@@ -218,16 +236,17 @@ export function runInheritanceDeductionStep(
   const typedSpouseActual = input.deductionInput.spouseActualAmount;
   const spouseSplitArgs = spouseSplitArgsFrom(input, estate, resolvedLegateeNonHeir);
   const splitActualAmountTable = computeSpouseActualBySplit(spouseSplitArgs);
-  const defaultActualAmountTable =
-    typedSpouseActual === undefined && !splitActualAmountTable
-      ? computeDefaultSpouseActualAmount({
-          heirs: input.heirs,
-          estateValue: grossEstateValue,
-          legateeNonHeir: resolvedLegateeNonHeir,
-          debts: nonFuneralDebts,
-          exempt: exemptAmount,
-        })
-      : undefined;
+  // 나눈 것이 없을 때의 값 — 빈칸이면 계산에 쓰고, 직접 입력이면 안내의 기준(뺀 금액)으로만 쓴다
+  const undividedDefault = splitActualAmountTable
+    ? undefined
+    : computeDefaultSpouseActualAmount({
+        heirs: input.heirs,
+        estateValue: grossEstateValue,
+        legateeNonHeir: resolvedLegateeNonHeir,
+        debts: nonFuneralDebts,
+        exempt: exemptAmount,
+      });
+  const defaultActualAmountTable = typedSpouseActual === undefined ? undividedDefault : undefined;
   // 직접 입력한 금액이 자동값과 다르면 자동 산출표는 계산에 쓰지 않은 값이라 싣지 않는다.
   const actualAmountTable =
     typedSpouseActual === undefined || typedSpouseActual === splitActualAmountTable?.actualAmount
@@ -237,6 +256,9 @@ export function runInheritanceDeductionStep(
   const deductionInput = {
     ...input.deductionInput,
     foreignAddressHeir: input.foreignAddressHeir, // §67④ — §23·가업 임원 취임의 신고기한(200% 판정 PASS1도 같은 기한)
+    lateFiledBefore2020: // §21① 단서 — 2020.1.1. 전 기한후신고
+      input.filingPenalty?.filingStatus === "late" &&
+      isLumpSumFixedByLateFiling(input.filingPenalty.actualFilingDate),
     spouseActualAmount:
       typedSpouseActual ?? (splitActualAmountTable ?? defaultActualAmountTable)?.actualAmount,
   };
@@ -255,7 +277,7 @@ export function runInheritanceDeductionStep(
     input.deductionInput.spouseLegalShareOverride ?? computedSpouseLegalShare;
   // 조특법 §30의5⑨ 후단(가업승계 §30의6⑤ 준용): 특례 증여는 §24 3호를 적용할 때 「상속세 과세가액에 가산한
   //   증여재산가액으로 보지 아니한다」 — 가액·공제 모두 §24 3호에서 뺀다(공제 쪽은 computePriorGiftDeductionForLimit).
-  //   제정(2007.1.1. ⑧·2008.1.1. §30의6③ 준용)부터 같은 문언이라 시기 구분 없음. §19 배우자 법정상속분 분자(C)·
+  //   2006.1.1. 시행본 §30의5⑧·2008.1.1. §30의6③ 준용부터 같은 문언이라 시기 구분 없음. §19 배우자 법정상속분 분자(C)·
   //   과세가액에는 그대로 남는다(⑨ 후단은 §24 3호에만).
   const specialPriorGiftExcluded = (cutoffFilteredGifts ?? []).reduce(
     (s, g) => s + (g.specialTreatmentType !== undefined ? g.giftAmount : 0),
@@ -277,7 +299,9 @@ export function runInheritanceDeductionStep(
   // §18의2② 중견기업 200% 판정 — 가업상속공제를 뺀 공제 합계로 상속인별 배부표를 돌려 사람마다 비교한다 (상증령 §15⑥⑦)
   // ─────────────────────────────────────────────
   let mediumGuards: FamilyBusinessMediumGuard[] | undefined;
-  if (input.deductionInput.familyBusiness?.enterpriseSize === "medium" && input.decedentType !== "non_resident") {
+  const fbInput = input.deductionInput.familyBusiness;
+  const anyMedium = [fbInput, ...(fbInput?.additionalFamilyBusinesses ?? [])].some((b) => b?.enterpriseSize === "medium");
+  if (anyMedium && input.decedentType !== "non_resident") {
     const withoutFamilyBusiness = calcInheritanceDeductions(
       {
         ...deductionInput,
@@ -329,9 +353,16 @@ export function runInheritanceDeductionStep(
     }
     // 자동 산출값을 쓴 때만 그 가정을 알린다 (비거주자·배우자 없음 제외)
     if (deductionResult.spouseDeduction > 0) {
-      const notices = actualAmountTable
-        ? spouseActualAssumptionNotices(actualAmountTable, spouseSplitArgs)
-        : spouseDefaultDebtNotices(defaultActualAmountTable?.debtDeducted ?? 0);
+      const net = splitActualAmountTable ? spouseReceivableNet(splitActualAmountTable) : undividedDefault?.base;
+      const notices = [
+        ...(actualAmountTable
+          ? spouseActualAssumptionNotices(actualAmountTable, spouseSplitArgs)
+          : spouseDefaultDebtNotices(defaultActualAmountTable?.debtDeducted ?? 0)),
+        // 자동 산출값과 같은 입력은 위 가정 안내가 이미 설명한다
+        ...(typedSpouseActual !== undefined && !actualAmountTable && net !== undefined
+          ? spouseTypedOverNetNotice(typedSpouseActual, net)
+          : []),
+      ];
       allWarnings.push(...notices.map((n) => `배우자 실제 상속액: ${n}`));
     }
   }
@@ -346,6 +377,24 @@ export function runInheritanceDeductionStep(
   // (c) §24 3호에서 뺀 조특법 특례 증여가액 echo (표시 전용)
   if (deductionResult.deductionLimitDetail && specialPriorGiftExcluded > 0) {
     deductionResult.deductionLimitDetail.specialPriorGiftExcluded = specialPriorGiftExcluded;
+  }
+
+  const spouseDetail = deductionResult.spouseDeductionDetail;
+  if (negativeAmountA && spouseDetail && deductionResult.spouseDeduction > 0) {
+    const ifZero = Math.max(
+      SPOUSE_MIN,
+      Math.min(spouseDetail.actualAmountCapped, negativeAmountA.shareIfZero, SPOUSE_MAX),
+    );
+    if (ifZero !== deductionResult.spouseDeduction) {
+      const won = (n: number) => `${n.toLocaleString("ko-KR")}원`;
+      allWarnings.push(
+        `배우자 상속공제 한도(확인 필요) — 상속재산가액에서 비과세·공과금·채무를 뺀 금액(${INH.SPOUSE_DEDUCTION}①1호 계산식의 A)이 −${won(-negativeAmountA.a)}으로 0원보다 적은데, 0원으로 바꾸지 않고 상속인 사전증여 가액(C)을 더해 법정상속분을 계산했습니다. 상증령 §17①에는 A를 0원에서 끊는 문언이 없지만, 상증법 §13① 후단(채무 등이 상속재산가액을 초과하는 금액은 없는 것으로 봄)처럼 0원으로 보는지 직접 다룬 해석례는 확인하지 못했습니다. A를 0원으로 계산하면 배우자 상속공제 계산액은 ${won(ifZero)}이고, 이 계산은 ${won(deductionResult.spouseDeduction)}입니다(공제 종합한도 적용 전).`,
+      );
+    }
+  }
+  if (input.deductionInput.heirWaiverAmount === undefined) {
+    const notice = heirWaiverCompositionNotice(bequestAuto, deductionResult.deductionLimitDetail);
+    if (notice) allWarnings.push(notice);
   }
 
   const totalDeduction = deductionResult.totalDeduction;
@@ -377,6 +426,8 @@ export function runInheritanceDeductionStep(
   }
   allWarnings.push(...cohabitNotices(cohabitDetail, input));
   allWarnings.push(...familyBusinessNotices(deductionResult.familyBusinessDetail, input));
+  allWarnings.push(...farmingNotices(deductionResult, input, estate.exemptionDetail?.itemResults));
+  allWarnings.push(...renunciationNotices(input.heirs));
   allWarnings.push(
     ...financialDeductionNotices({
       deduction: deductionResult.financialDeduction,

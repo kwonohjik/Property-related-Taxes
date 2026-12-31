@@ -125,7 +125,7 @@ describe("다건 — §104⑤2호", () => {
     expect(agg([A("unknown"), B("no")]).surchargeReliefReference?.determinedTax).toBe(411_620_000);
   });
   it("차손 통산 — 완화 주택(+5%p)과 비완화 주택(+20%p)은 같은 세율 자산이 아니다(영 §167의2①)", () => {
-    const base = { rateClause: "104-7-1" as const, appliedRate: 0.45, propertyType: "housing", propertyId: "x" };
+    const base = { rateClause: "104-7-1" as const, appliedRate: 0.45, propertyType: "housing", propertyId: "x", transferDate: D("2027-06-01") };
     expect(lossOffsetRateKey({ ...base, surchargeReliefRate: undefined })).toBe("prog:104-7-1");
     expect(lossOffsetRateKey({ ...base, surchargeReliefRate: 0.05 })).toBe("prog:104-7-1:0.05");
     // 완화 차손 1억은 같은 +5%p 주택에서 먼저 공제한다

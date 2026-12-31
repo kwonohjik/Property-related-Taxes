@@ -37,3 +37,25 @@ export function isUsageChangedNonHouseSale(input: {
     isUsageChangedBalanceDateContract(input.usageChangedBeforeBalance.contractDate)
   );
 }
+
+/**
+ * SR1225-08 (결정 Q-6) — 다주택 중과(§104⑦) 판정 전용: 2022-10-21 이후 계약이면 **상한 없이** 양도일 현황으로 판정한다.
+ * 2025-02-28 이후 계약의 매매계약일 기준은 1세대1주택(영 §154① 괄호)과 장기보유특별공제 표2(§159의4)의 규정이고 §104⑦에는 그런 규정이 없다.
+ * 재산세제과-1322는 다주택 중과 판정도 양도일 현황으로 본다. 2025-02-28 이후 계약을 정면으로 정한 해석례는 없다(`isUsageChangedContractDateRuleContract` — 확인 필요).
+ * 1세대1주택 판정은 `isUsageChangedNonHouseSale`을 그대로 쓴다.
+ */
+export function isUsageChangedNonHouseSaleForSurcharge(input: {
+  propertyType: string;
+  usageChangedBeforeBalance?: { contractDate: Date };
+}): boolean {
+  return (
+    input.propertyType === "housing" &&
+    !!input.usageChangedBeforeBalance &&
+    input.usageChangedBeforeBalance.contractDate.getTime() >= USAGE_CHANGED_BALANCE_DATE_RULE_START.getTime()
+  );
+}
+
+/** 매매계약일이 2025-02-28 이후인가 — 1세대1주택 · 장기보유특별공제 표2는 매매계약일 현황 구간(SR1225-08 확인 필요 고지 · 계산기 안내). */
+export function isUsageChangedContractDateRuleContract(contractDate: Date): boolean {
+  return contractDate.getTime() >= USAGE_CHANGED_CONTRACT_DATE_RULE_START.getTime();
+}

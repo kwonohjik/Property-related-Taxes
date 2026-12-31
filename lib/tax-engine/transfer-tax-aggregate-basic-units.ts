@@ -16,9 +16,11 @@
  */
 import { parseRatesFromMap } from "./transfer-tax";
 import { aggregateSplitContextOf } from "./transfer-tax-aggregate-group-tax";
-import { appliedPartWiseOf, reducedPartKindsOf } from "./transfer-tax-aggregate-reduction-per-clause";
+import { appliedPartWiseOf } from "./transfer-tax-aggregate-reduction-per-clause";
+import { keepsDefaultPartOrder, reducedPartKindsOf } from "./reduction-part-wise";
 import { splitPartBasicUnits } from "./transfer-tax-split-part-seeds";
-import type { AssetRecord, BasicDeductionEligible } from "./transfer-tax-aggregate-helpers";
+import { pickFavorableTieRank, tieSearchTruncated } from "./transfer-tax-aggregate-helpers";
+import type { AssetRecord, BasicDeductionEligible, TieCandidate } from "./transfer-tax-aggregate-helpers";
 
 export interface BasicDeductionUnits {
   /** 배분 행 — 자산 행은 자산 인덱스, 파트 행은 `records.length` 이상의 인덱스다. */
@@ -34,14 +36,13 @@ export function expandSplitBasicUnits(records: AssetRecord[], eligible: BasicDed
     const r = records[e.idx];
     if ((!r.result.splitDetail && !r.result.parcelRateParts) || r.result.rentalHousingExceptionDetail?.applied === true) return [e];
     const partWise = appliedPartWiseOf(r.result);
-    // 감면이 있으면 감면 파트가 확정된 자산만 — 소득공제형(§99의3 등)은 세액 단계의 소득이 감면 전후 둘이라 펼치지 않는다.
-    if ((r.result.reductionTypeApplied || (e.reducibleIncome ?? 0) > 0) && !partWise) return [e];
     const units = splitPartBasicUnits(aggregateSplitContextOf(r, e.income, 0, parseRatesFromMap(r.rates)));
     if (!units) return [e];
     const reducedKinds = partWise ? reducedPartKindsOf(partWise) : [];
-    // 감면소득(B)은 자산 하나의 값이다 — 감면 파트가 둘 이상으로 갈리면 나눌 근거가 없다. 파트마다 감면율이 정해진 자산(§77의3)은 파트 소득이 곧 B다.
+    // 감면소득(B)은 자산 하나의 값이다 — 나눌 근거가 없으면 펼치지 않는다. 파트마다 감면율이 정해진 자산(§77의3)은 파트 소득이 곧 B다.
     const tiers = partWise?.parcels?.tiers;
-    if (!tiers && units.filter((u) => reducedKinds.includes(u.key)).length > 1) return [e];
+    const hasReduction = !!r.result.reductionTypeApplied || (e.reducibleIncome ?? 0) > 0;
+    if (keepsDefaultPartOrder(hasReduction, partWise, units.map((u) => u.key))) return [e];
     return units.flatMap((u, part) => {
       const idx = next++;
       partOf.set(idx, { asset: e.idx, part, parts: units.length });
@@ -51,6 +52,7 @@ export function expandSplitBasicUnits(records: AssetRecord[], eligible: BasicDed
         {
           ...e,
           idx,
+          assetIdx: e.idx,
           income: u.income,
           rate: u.rate,
           reducibleIncome: !reduced ? 0 : tiers ? u.income : e.reducibleIncome,
@@ -81,6 +83,40 @@ export function foldBasicUnitAllocation(
     partBasic[p.asset]![p.part] = a.amount;
   }
   return { allocatedBasic, partBasic };
+}
+
+/** 순서 후보의 우열 — 총 부담이 작은 것, 같으면 결정세액이 작은 것(재일46014-1685). */
+export type TieScore = { totalTax: number; determinedTax: number };
+export const beatsTieScore = (a: TieScore, b: TieScore): boolean =>
+  a.totalTax < b.totalTax || (a.totalTax === b.totalTax && a.determinedTax < b.determinedTax);
+
+/**
+ * 배분 행 모양 하나의 순서 선택. 세액이 같은 후보 사이의 순서(표시 규약)는 다건이 propertyId 사전순, 일괄양도(`rateFirst`)가
+ * 한계세율 ↓ → 자산 번호 ↑다. 파트 행이 후보 상한에 잘리면 이 정렬이 **후보 집합까지** 정한다 — 일괄양도는 자산 카드 순서에
+ * 흔들리지 않게 행의 세율 · 소득을 먼저 보고, 다건은 그 정렬의 후보도 함께 평가한다(빠뜨리면 같은 매각의 일괄양도보다 커진다).
+ */
+export function pickBasicUnitOrder(args: {
+  records: AssetRecord[];
+  units: BasicDeductionUnits;
+  tieGroups: number[][];
+  reducibleGroups: number[][];
+  rateFirst: boolean;
+  evaluate: (candidate: TieCandidate) => TieScore;
+}): TieCandidate {
+  const { records, units, tieGroups, reducibleGroups, rateFirst, evaluate } = args;
+  if (tieGroups.length === 0 && reducibleGroups.length === 0) return {};
+  const rows =
+    units.partOf.size > 0 && tieSearchTruncated(tieGroups, reducibleGroups) ? new Map(units.eligible.map((e) => [e.idx, e])) : undefined;
+  const rateOf = (idx: number) => rows?.get(idx)?.rate ?? records[unitAssetOf(units, idx)].result.appliedRate;
+  const incomeOf = (idx: number) => rows?.get(idx)?.income ?? 0;
+  const idOf = (idx: number) => unitIdOf(records, units, idx);
+  const byRate = (a: number, b: number) => rateOf(b) - rateOf(a) || incomeOf(b) - incomeOf(a) || unitAssetOf(units, a) - unitAssetOf(units, b) || a - b;
+  const byId = (a: number, b: number) => (idOf(a) < idOf(b) ? -1 : idOf(a) > idOf(b) ? 1 : a - b);
+  const pick = (order: typeof byId) => pickFavorableTieRank(tieGroups, order, evaluate, reducibleGroups);
+  const best = pick(rateFirst ? byRate : byId);
+  if (rateFirst || !rows) return best;
+  const other = pick(byRate);
+  return beatsTieScore(evaluate(other), evaluate(best)) ? other : best;
 }
 
 /** 세액이 같은 후보 사이의 순서(propertyId 사전순)에 쓰는 행 식별자 — 파트 행은 `propertyId#파트번호`. */

@@ -93,13 +93,26 @@ function decedentCheckNotice(donor: GiftDonorRelation): string {
     : "피상속인이 이 증여자일 때만 선택하세요";
 }
 
+/**
+ * 상속 모드 — 부·모(또는 조부모 부부)가 같은 날 한 증여를 한 건으로 합쳐 계산한 이력은 다른 분의 몫까지 가산된다. 상증법 §13①은
+ * 피상속인이 증여한 재산만 더한다(재산세과-81). 이력에는 재산마다 준 사람이 없어 가려낼 수 없으므로 알리기만 한다(세액공제 리뷰 N-37).
+ */
+function mixedDonorNotice(donor: GiftDonorRelation): string | null {
+  if (donor !== "father" && donor !== "mother" && donor !== "grandparent") return null;
+  const other = donor === "grandparent" ? "다른 조부모" : "다른 부모";
+  return `한 건에 ${other}가 준 재산이 함께 들어 있으면 선택하지 말고, 피상속인이 준 재산과 그에 해당하는 과세표준·증여세를 「직접 입력하기」로 넣으세요`;
+}
+
 const SPECIAL_KIND_LABEL: Record<NonNullable<PriorGiftCandidate["special"]>["type"], string> = {
   startup: "창업자금",
   family_business: "가업승계",
 };
 
 /** 특례 후보 — 엔진은 같은 유형 특례 행을 모든 회차 합산한다(기간 무관) */
-const SPECIAL_ALL_ROUNDS_NOTE = "특례는 모든 회차를 합산합니다 — 앞 회차 특례 이력도 각각 불러오세요";
+const SPECIAL_ALL_ROUNDS_NOTE_GIFT = "특례는 모든 회차를 합산합니다 — 앞 회차 특례 이력도 각각 불러오세요";
+/** 상속 모드 — 조특법 §30의5⑨(§30의6⑤ 준용)는 상증법 §13①1호의 기간만 없앤다. 「피상속인이 증여한」 요건은 그대로다(세액공제 리뷰 N-39) */
+const SPECIAL_ALL_ROUNDS_NOTE_INHERITANCE =
+  "상속세는 피상속인이 증여한 특례 증여를 기간과 관계없이 모두 더합니다 — 피상속인이 증여한 앞 회차 특례 이력만 각각 불러오세요(다른 부모가 증여한 회차는 넣지 않습니다)";
 
 /**
  * 일반 후보 — 증여 모드 (RO2612 별건 2, 사용자 결정 2-1). 상증법 §47②는 10년 안 회차마다 그 증여재산가액을 더하고,
@@ -177,6 +190,8 @@ function CandidateCard({
   const [expandInnerInfo, setExpandInnerInfo] = useState(false);
 
   const special = candidate.special;
+  const specialAllRoundsNote = isInheritanceMode ? SPECIAL_ALL_ROUNDS_NOTE_INHERITANCE : SPECIAL_ALL_ROUNDS_NOTE_GIFT;
+  const mixedNotice = isInheritanceMode ? mixedDonorNotice(candidate.donor) : null;
 
   return (
     <div data-testid={`prior-gift-candidate-${candidate.calculationId}`}>
@@ -204,6 +219,11 @@ function CandidateCard({
           {`• ${decedentCheckNotice(candidate.donor)}`}
         </p>
       )}
+      {mixedNotice && (
+        <p data-testid="prior-gift-candidate-mixed-donor" className="text-caption text-amber-700 dark:text-amber-300">
+          {`• ${mixedNotice}`}
+        </p>
+      )}
 
       {candidate.hasInnerPriorGifts && expandInnerInfo && (
         <div className="text-caption bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800 rounded p-2 text-sky-700 dark:text-sky-300">
@@ -212,7 +232,7 @@ function CandidateCard({
           {special
             ? special.priorSpecialRowCount > 0
               ? null
-              : ` ${SPECIAL_ALL_ROUNDS_NOTE}.`
+              : ` ${specialAllRoundsNote}.`
             : ` ${isInheritanceMode ? GENERAL_ALL_ROUNDS_NOTE_INHERITANCE : GENERAL_ALL_ROUNDS_NOTE_GIFT}.`}
         </div>
       )}
@@ -229,7 +249,7 @@ function CandidateCard({
           <ul className="space-y-0.5 text-caption text-amber-700 dark:text-amber-300">
             {special.priorSpecialRowCount > 0 && (
               <li>
-                {`• 이 이력 입력에 앞 회차 특례 행이 ${special.priorSpecialRowCount}건 있었습니다 — ${SPECIAL_ALL_ROUNDS_NOTE}`}
+                {`• 이 이력 입력에 앞 회차 특례 행이 ${special.priorSpecialRowCount}건 있었습니다 — ${specialAllRoundsNote}`}
               </li>
             )}
             {special.ordinaryOutsideWindow && candidate.grossGiftValue > 0 && (
@@ -255,6 +275,37 @@ function CandidateCard({
         </p>
       )}
 
+      {/* 재산 종류가 섞인 이력 — 물납 요건·한도가 자산 종류 하나를 증여재산가액 전부에 쓰므로 종류를 비워 둔다 */}
+      {candidate.mixedPropertyTypes && (
+        <p data-testid="prior-gift-candidate-mixed-property" className="text-caption text-amber-700 dark:text-amber-300">
+          • 재산 종류가 여럿인 이력입니다 — 「자산 종류」는 비워 두고 「자산 명칭」만 첫 재산의 것으로 채웁니다. 물납 한도 계산에서는 이 증여를 물납할 재산에 넣지 않습니다
+        </p>
+      )}
+
+      {/* 조특법 §71 감면 농지 회차(증여 모드) — 행에 감면 표시·감면세액·과세부분 ㉯를 옮긴다. ⑤·⑦은 이력 값 그대로 */}
+      {candidate.farmland && (
+        <div data-testid="prior-gift-candidate-farmland" className="text-caption text-amber-700 dark:text-amber-300">
+          <p>{`• §71 감면 농지 회차 · 감면세액 ${formatKRW(candidate.farmland.reductionAmount)}원`}</p>
+          {/* ⑧·⑫와 같은 조합 — 고쳐도 계산되지 않는 회차는 고치라고 하지 않는다 */}
+          {candidate.farmland.taxablePortion > 0 &&
+            ((candidate.roundMarriageBirthDeduction ?? 0) > 0 ? (
+              <p>• 이번 증여에 감면 농지가 없으면 이 회차의 혼인·출산 공제 때문에 계산을 지원하지 않습니다(확인 필요)</p>
+            ) : (
+              <>
+                <p>• 이번 증여에 감면 농지가 없으면 ⑤·⑦을 감면분 뺀 값으로 고치세요</p>
+                {candidate.hasInnerPriorGifts && (
+                  <p>• 다만 합산된 앞 증여의 증여자가 이번 증여일 전에 사망했거나, 합산기간이 지난 앞 증여에도 감면 농지가 있으면 계산을 지원하지 않습니다(확인 필요)</p>
+                )}
+              </>
+            ))}
+        </div>
+      )}
+      {candidate.staleFarmlandRound && (
+        <p data-testid="prior-gift-candidate-stale-farmland" className="text-caption text-amber-700 dark:text-amber-300">
+          • 앞 감면 농지를 지금과 다른 가액으로 합산해 계산한 이력입니다 — 다시 계산해 저장한 뒤 불러오세요
+        </p>
+      )}
+
       {/* 금액 그리드 — 금액 칸은 고정폭·우측정렬(amount-column-align) */}
       <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
         {/* 첫 줄 = 일반 행 증여재산가액으로 옮기는 값(순액 = 그 회차 과세가액 중 이번 회차분, RO2612 남은 별건 2 — 사용자 결정 K2-1).
@@ -264,11 +315,19 @@ function CandidateCard({
           {`${special?.ordinaryOutsideWindow ? "" : "옮기는 "}증여재산가액(인수 채무·비과세 차감 후)`}
         </span>
         <span data-testid="prior-gift-candidate-aggregation-value" className={AMOUNT_CELL}>
-          {formatKRW(candidate.aggregationValue)}
+          {formatKRW(candidate.aggregationValue + (candidate.donorPaidTax ?? 0))}
         </span>
         {candidate.aggregationValue !== candidate.grossGiftValue && (
           <p data-testid="prior-gift-candidate-net-breakdown" className="col-span-2 text-right text-caption text-muted-foreground font-mono tabular-nums">
             {`증여재산가액 ${formatKRW(candidate.grossGiftValue)}원 − 인수 채무·비과세 ${formatKRW(candidate.grossGiftValue - candidate.aggregationValue)}원`}
+          </p>
+        )}
+
+        {candidate.donorPaidTax !== undefined && (
+          <p data-testid="prior-gift-candidate-donor-paid-tax" className="col-span-2 text-right text-caption text-muted-foreground">
+            {isInheritanceMode
+              ? `증여자가 대신 낸 증여세 ${formatKRW(candidate.donorPaidTax)}원 포함 — 대신 낸 세금도 같은 증여자의 증여라 상속재산에 더합니다(상증법 §36①)${showCorporateOption ? ". 「영리법인」 버튼으로 옮기면 넣지 않습니다" : ""}`
+              : `증여자가 대신 낸 증여세 ${formatKRW(candidate.donorPaidTax)}원 포함 — 대신 낸 세금도 같은 증여자의 증여라 합산합니다(상증법 §36①·§47②). 이번 증여일까지 대신 내지 않은 세금이면 불러오지 말고, 그 세금 없이 계산한 증여재산가액·과세표준·산출세액을 직접 입력하세요`}
           </p>
         )}
 
@@ -277,6 +336,14 @@ function CandidateCard({
 
         <span className="text-gray-600 dark:text-gray-400">산출세액 ⑦</span>
         <span className={AMOUNT_CELL}>{formatKRW(candidate.computedTax)}</span>
+        {candidate.beforeSpecificCorpLimit && (
+          <p data-testid="prior-gift-candidate-before-corp-limit" className="col-span-2 text-right text-caption text-muted-foreground">
+            {isInheritanceMode
+              ? "특정법인 한도(상증법 §45의5②) 적용 전 금액 — 증여세액공제(§28)에 씁니다. 상속세에서 한도 적용 전·후 어느 금액인지 직접 밝힌 해석은 찾지 못했습니다(확인 필요)"
+              : "특정법인 한도(상증법 §45의5②) 적용 전 금액 — 기납부세액공제에 쓰는 산출세액입니다"}
+            {!isInheritanceMode && candidate.wasGenerationSkip && ". 세대생략 ⑫는 한도 적용 후 금액입니다 — 어느 금액을 빼는지 다룬 해석례를 찾지 못했습니다(확인 필요)"}
+          </p>
+        )}
 
         {candidate.additionalGenerationSkipSurcharge > 0 && (
           <>
@@ -319,6 +386,23 @@ function CandidateCard({
       {isInheritanceMode && candidate.grossGiftValue > 0 && !special?.ordinaryOutsideWindow && (
         <p data-testid="prior-gift-candidate-round-tax-base" className="text-caption font-medium text-violet-800 dark:text-violet-200">
           {`${special ? "일반 행 " : ""}사전증여 과세표준으로 옮기는 금액(그 회차분) ${formatKRW(candidate.roundTaxBase ?? candidate.taxBase)}원`}
+        </p>
+      )}
+
+      {/* 상속 모드 — 특례 행 과세표준. 앞 회차·재해손실공제 때문에 「가액 − 특례 공제」와 다를 때만 옮긴다(세액공제 리뷰 N-38) */}
+      {isInheritanceMode && special && special.currentValue > 0 && special.roundTaxBase !== undefined && (
+        <p data-testid="prior-gift-candidate-special-round-tax-base" className="text-caption font-medium text-violet-800 dark:text-violet-200">
+          {`특례 행 과세표준으로 옮기는 금액(그 회차분) ${formatKRW(special.roundTaxBase)}원`}
+        </p>
+      )}
+
+      {/* 상속 모드 — 특정법인이 받은 이익 중 증여의제이익을 뺀 금액(재산세제과-490 ②)은 이력에 없어 옮기지 못한다 */}
+      {candidate.specificCorpRemainderNotice && (
+        <p data-testid="prior-gift-candidate-corp-remainder" className="text-caption text-amber-700 dark:text-amber-300">
+          • 특정법인이 받은 이익에서 주주들의 증여의제이익을 뺀 금액도 상속재산에 더합니다(기획재정부 재산세제과-490 — 무상으로 준 사안).
+          이 금액은 옮기지 않으니 1단계에서 그 법인을 추가한 뒤 「직접 입력하기」로 그 법인이 받은 사전증여를 넣으세요. 공제할 산출세액
+          상당액의 계산 방법은 해석에 없습니다(확인 필요).
+          {showCorporateOption && !special && " 아래 「영리법인」 버튼은 증여의제이익을 옮기므로 여기에 쓰지 마세요."}
         </p>
       )}
 
@@ -444,6 +528,7 @@ export function PriorGiftHistoryModal({
   // 필터 기준 문자열 (10년 전 일자)
   const tenYearsAgo = useMemo(() => {
     const d = new Date(currentGiftDate);
+    if (Number.isNaN(d.getTime())) return "—"; // 달력에 없는 날짜(2025-00-06) — 단계 표시로 바로 들어오면 toISOString이 예외를 던졌다
     d.setUTCFullYear(d.getUTCFullYear() - 10);
     d.setUTCDate(d.getUTCDate() + 1); // "10년 이내" = differenceInYears <= 10
     return d.toISOString().split("T")[0];

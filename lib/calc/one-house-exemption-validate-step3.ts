@@ -3,6 +3,7 @@
  * 동작 변화 없음. 규칙·fallback 원칙은 원 파일 머리 주석을 따른다.
  */
 import { judgmentOwnershipShareError } from "@/lib/calc/judgment-ownership-share";
+import { selfRebuildPriorResidenceHintOpen } from "./selling-house-origin-scope";
 import type { JudgmentMenu } from "./judgment-menu-flags";
 import { giftCrisisOriginErrors, giftHouseholdFactErrors, giftPriorResidenceAsked } from "@/lib/calc/gift-household-payload";
 import {
@@ -10,6 +11,8 @@ import {
   TRANSFER_DATE_BEFORE_SUPPORTED_MESSAGE,
 } from "@/lib/tax-engine/data/transfer-supported-period";
 import { oneRightNaFactIssues } from "./one-right-na-facts-validate";
+import { redevApprovalAfterTransfer } from "./redev-original-member-order";
+import { REDEV_APPROVAL_AFTER_TRANSFER_MESSAGE } from "./redev-original-member-order";
 import { parseAmount } from "@/lib/calc/number-parse";
 import { calcEffectiveWasRegulatedAtAcquisition, calcStoredRegulatedFlags, GIFT_HOUSEHOLD_SCOPE_PRIMARY } from "./effective-regulated-at-acquisition";
 import { validateRentalHousingException } from "./transfer-tax-validate-rental-exception";
@@ -76,6 +79,15 @@ export function validateStep3(form: OneHouseJudgmentFormData, menu: JudgmentMenu
 
   // §89①4호 나목 — 「그 1주택 취득일」 칸이 보유 주택 명부와 어긋나거나 양도일 이후면 막는다(S10-4).
   for (const issue of oneRightNaFactIssues(form)) errors.push(err(issue.field, issue.message));
+  // 인가일 > 양도일 — 인가 전에는 입주권이 없다. 인가일 칸은 요건 선언이 켜졌을 때만 보이므로 그때만 막는다(⑫와 같은 게이트).
+  if (
+    primary &&
+    !judgmentSaleIsHousing(form) &&
+    primary.redevExemptionEligibleAtApproval === "yes" &&
+    redevApprovalAfterTransfer(primary.redevApprovalDate, form.transferDate)
+  ) {
+    errors.push(err("redevApprovalDate", REDEV_APPROVAL_AFTER_TRANSFER_MESSAGE));
+  }
 
   // §154⑤ 단서 용도변경 — 계산기와 같은 leaf. 칸은 주택 양도에만 있다(⑤·④와 같은 `judgmentSaleIsHousing`).
   if (primary && judgmentSaleIsHousing(form)) {
@@ -169,6 +181,7 @@ export function validateStep3(form: OneHouseJudgmentFormData, menu: JudgmentMenu
       transferDate: form.transferDate,
       field: "residencePeriodMonthsAsset",
       giftPriorHint: giftPriorResidenceAsked(primary),
+      rebuildPriorHint: selfRebuildPriorResidenceHintOpen(primary),
       preDeemed: cap.deemed,
     });
     if (overflow) errors.push(err("residencePeriodMonthsAsset", overflow));

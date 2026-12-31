@@ -96,6 +96,13 @@ async function post(body: object): Promise<Agg> {
   expect(res.status, JSON.stringify(json.error)).toBe(200);
   return json.data!.aggregated;
 }
+/** SR1225-05 결정 7 — 거부되는 본문의 상태와 오류 문구 */
+async function postRejected(body: object): Promise<{ status: number; error: string }> {
+  const res = await POST(
+    new NextRequest("http://localhost/api/calc/transfer", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
+  );
+  return { status: res.status, error: JSON.stringify(((await res.json()) as { error?: unknown }).error) };
+}
 const byId = (a: Agg, id: string) => a.properties.find((p) => p.propertyId === id)!;
 
 /** 같은 거래를 단일 주택(토지 포함 가액)으로 — 법령상 기대값의 기준 */
@@ -264,18 +271,19 @@ describe("사례 28 역방향 — 짝 주택을 정하지 못하면 판정 생�
   });
   const NOTICE = "짝 주택을 정하지 못해";
 
-  it("F13-11 역방향(1세대1주택) · 주택 정착면적 없음 — 판정 생략 안내", async () => {
-    const a = await post({ ...reversePrimary(300_000_000, 800_000_000), companionAssets: [house(800_000_000)] });
-    // 짝 주택을 정하지 못해 토지를 따로 과세한다(실측 25,943,500). 정착면적이 있으면 0이다(G1 anchor).
-    expect(a.totalTax).toBe(25_943_500);
-    expect((a.warnings ?? []).some((w) => w.includes(NOTICE))).toBe(true);
+  // SR1225-05 결정 7 — 종전에는 짝 주택을 정하지 못해 토지를 따로 과세하고(실측 25,943,500) 판정 생략 안내를 냈다. 이제 ⑫가 막고 주택을 첫 자산으로 넣게 한다.
+  it("F13-11 역방향(1세대1주택) · 주택 정착면적 없음 — ⑫ 400(주택을 첫 자산으로)", async () => {
+    const a = await postRejected({ ...reversePrimary(300_000_000, 800_000_000), companionAssets: [house(800_000_000)] });
+    expect(a.status).toBe(400);
+    expect(a.error).toContain("주택을 첫 자산으로");
   });
-  it("F13-12 역방향(1세대1주택 아님) · 주택 정착면적 없음 — 배율 이내·초과 구분도 하지 않으므로 같은 안내", async () => {
-    const a = await post({
+  it("F13-12 역방향(1세대1주택 아님) · 주택 정착면적 없음 — ⑫ 400(주택을 첫 자산으로)", async () => {
+    const a = await postRejected({
       ...reversePrimary(300_000_000, 800_000_000, { isOneHousehold: false, householdHousingCount: 2 }),
       companionAssets: [house(800_000_000, { isOneHousehold: false })],
     });
-    expect((a.warnings ?? []).some((w) => w.includes(NOTICE))).toBe(true);
+    expect(a.status).toBe(400);
+    expect(a.error).toContain("주택을 첫 자산으로");
   });
   it("F13-13 대조군 — 주 자산 토지가 독립 토지이거나, 주택이 첫 자산(K1 순서)이면 안내하지 않는다", async () => {
     const standalone = await post({

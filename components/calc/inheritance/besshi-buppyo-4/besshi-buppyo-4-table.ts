@@ -4,6 +4,7 @@
  * 원본의 ⑯ 차입금액 칸이 좁아 백억 원대 금액이 들어가지 않으므로 금액 칸을 넓혔다(A4 가로 기준).
  */
 import type { Buppyo4AssetSummary, Buppyo4Data, Buppyo4DetailRow, Buppyo4Summary } from "@/lib/calc/besshi-buppyo-4-data";
+import type { PresumedUse } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 export const BP4 = {
   subtitleGap: "[별지 제9호서식 부표 4(갑)] (2020. 3. 13. 개정)",
@@ -22,7 +23,7 @@ export const BP4 = {
 } as const;
 
 export const BP4_HANDWRITE_NOTE =
-  "(을)의 사용용도·사용일자·소명증빙·거래상대방, 채권자 주민등록번호(사업자번호), 상환(예정)일, 약정 이자율은 입력받지 않습니다. 인쇄 후 수기로 작성하세요.";
+  "(을)에서 비어 있는 칸은 추정상속재산 편집 창의 「사용처 소명」에서 입력하거나 인쇄 후 수기로 작성하세요.";
 
 /** (을) 가·나의 서식 줄 수 — 넘으면 줄이 늘어난다 */
 const MIN_ROWS = 10;
@@ -175,42 +176,52 @@ export const bp4GapDebtRows = (d: Buppyo4Data): Bp4Row[] => [
   totalRow("gap-debt-total", "⑱ 계", d.debtTotal),
 ];
 
-function padRows(idPrefix: string, rows: Buppyo4DetailRow[], toCells: (r: Buppyo4DetailRow | null) => Bp4Cell[]): Bp4Row[] {
-  const count = Math.max(MIN_ROWS, rows.length);
-  return Array.from({ length: count }, (_, i) => ({ id: `${idPrefix}-${i}`, cells: toCells(rows[i] ?? null) }));
+/** 사용처가 여럿이면 둘째부터 이어지는 줄에 적는다 — 그 줄의 재산·금액·미소명 칸은 비운다 */
+type EulLine = { r: Buppyo4DetailRow; use?: PresumedUse; first: boolean } | null;
+
+const eulLines = (rows: Buppyo4DetailRow[]): EulLine[] =>
+  rows.flatMap((r) => (r.detail?.uses?.length ? r.detail.uses : [undefined]).map((use, i) => ({ r, use, first: i === 0 })));
+
+function padRows(idPrefix: string, rows: Buppyo4DetailRow[], toCells: (line: EulLine) => Bp4Cell[]): Bp4Row[] {
+  const lines = eulLines(rows);
+  const count = Math.max(MIN_ROWS, lines.length);
+  return Array.from({ length: count }, (_, i) => ({ id: `${idPrefix}-${i}`, cells: toCells(lines[i] ?? null) }));
 }
 
+const text = (v = ""): Bp4Cell => ({ kind: "text", text: v });
+
+/** 사용용도 · 사용일자 · 소명금액 · 증빙 · 상대방 번호 · 성명 · 관계 — 사용처 상세가 없으면 확인 금액만 */
+const useCells = (line: EulLine): Bp4Cell[] => {
+  const u = line?.use;
+  return [
+    text(u?.purpose),
+    center(u?.date),
+    amount(u ? u.amount : (line?.r.verified ?? null)),
+    text(u?.evidence),
+    center(u?.payeeId),
+    text(u?.payeeName),
+    center(u?.payeeRelation),
+  ];
+};
+
 export const bp4EulAssetRows = (d: Buppyo4Data): Bp4Row[] =>
-  padRows("eul-asset", d.assetRows, (r) => [
-    center(r?.code),
-    { kind: "text", text: r?.name ?? "" },
-    center(r?.date),
-    amount(r?.amount ?? null),
-    center(),
-    center(),
-    amount(r?.verified ?? null),
-    center(),
-    center(),
-    center(),
-    center(),
-    amount(r?.unverified ?? null),
-  ]);
+  padRows("eul-asset", d.assetRows, (line) => {
+    const r = line?.first ? line.r : null;
+    return [center(r?.code), text(r?.name), center(r?.date), amount(r?.amount ?? null), ...useCells(line), amount(r?.unverified ?? null)];
+  });
 
 export const bp4EulDebtRows = (d: Buppyo4Data): Bp4Row[] =>
-  padRows("eul-debt", d.debtRows, (r) => [
-    yesNo(r?.lender ? r.lender === "institution" : null),
-    center(),
-    { kind: "text", text: r?.name ?? "" },
-    center(r?.date),
-    center(),
-    center(),
-    amount(r?.amount ?? null),
-    center(),
-    center(),
-    amount(r?.verified ?? null),
-    center(),
-    center(),
-    center(),
-    center(),
-    amount(r?.unverified ?? null),
-  ]);
+  padRows("eul-debt", d.debtRows, (line) => {
+    const r = line?.first ? line.r : null;
+    return [
+      yesNo(r?.lender ? r.lender === "institution" : null),
+      center(r?.detail?.creditorId),
+      text(r?.name),
+      center(r?.date),
+      center(r?.detail?.repayDate),
+      center(r?.detail?.interestRate),
+      amount(r?.amount ?? null),
+      ...useCells(line),
+      amount(r?.unverified ?? null),
+    ];
+  });

@@ -6,12 +6,13 @@
  *
  * | 양도일 | 보유 | 거주(보유기간 중) | 근거 |
  * |---|---|---|---|
- * | 2003-11-20 ~ 2011-06-02 | 3년 | 서울특별시·과천시·분당·일산·평촌·산본·중동 신도시 **2년** | 대통령령 제18127호(부칙 제2조 시행 후 양도분) · MST 83140 |
+ * | 2003-11-20 ~ 2003-12-31 | 3년 | 서울특별시·과천시·분당·일산·평촌·산본·중동 신도시 **1년** | 대통령령 제17751호(2002-10-01) — 2년 개정 시행 전 |
+ * | 2004-01-01 ~ 2011-06-02 | 3년 | 같은 지역 **2년** | 대통령령 제18127호(2003-11-20 공포 · 부칙 제1조 **2004-01-01 시행** · 제2조 시행 후 양도분 · 「1년」→「2년」) |
  * | 2011-06-03 ~ 2012-06-28 | 3년 | 없음 | 대통령령 제22950호(부칙 제3조 「시행 후 최초로 양도하는 주택부터」) · MST 113823 |
  * | 2012-06-29 ~ | 2년 | (2017-08-03 이후 조정대상지역 취득분 2년 — seed `prePolicyDate`) | 대통령령 제23887호(부칙 제2조) · MST 126479 |
  *
  * 범위(사용자 결정 2026-10-07 — 보유 3년 요건 구간만, 2005년 이전 양도 계산 수요 없음):
- * - 2003-11-20 전 양도분의 거주 1년(제17751호 2002-10-01 · 부칙 제3조① 1년 유예)은 다루지 않는다.
+ * - 2003-11-20 전 양도분의 거주 1년(제17751호 2002-10-01 · 부칙 제3조① 1년 유예)은 다루지 않는다(구간 시작일은 종전 그대로).
  * - 제18127호 부칙 제3조(시행 당시 일시적 2주택·합가 2주택의 종전 규정)는 다루지 않는다.
  *
  * 신도시 지역은 「택지개발예정지구로 지정·고시된」 지구다 — 법정동코드로는 그 시·구 안인지까지만 안다.
@@ -21,12 +22,17 @@
 
 /** 이 날 이후 양도분부터 보유 2년(제23887호). 그 전 양도분은 3년. */
 export const ONE_HOUSE_HOLDING_2Y_TRANSFER_START = new Date("2012-06-29");
-/** 서울 등 거주 2년 — 제18127호 시행일(이 날 이후 양도분) */
+/** 서울 등 거주요건을 다루는 구간의 시작(이 날 이후 양도분) — 연수는 `resolveCapitalNewTownResidenceYears` */
 export const CAPITAL_NEWTOWN_RESIDENCE_TRANSFER_START = new Date("2003-11-20");
 /** 서울 등 거주요건 폐지 — 제22950호 시행일(이 날 이후 양도분은 거주요건 없음) */
 export const CAPITAL_NEWTOWN_RESIDENCE_TRANSFER_END = new Date("2011-06-03");
-/** 서울 등 거주요건 연수 */
-export const CAPITAL_NEWTOWN_RESIDENCE_YEARS = 2;
+/** 거주 2년 시행일 — 제18127호 부칙 제1조. 그 전 양도분은 1년 */
+const CAPITAL_NEWTOWN_2Y_TRANSFER_START = new Date("2004-01-01");
+
+/** 서울 등 거주요건 연수 — 양도일 연혁 */
+export function resolveCapitalNewTownResidenceYears(transferDate: Date): number {
+  return transferDate.getTime() < CAPITAL_NEWTOWN_2Y_TRANSFER_START.getTime() ? 1 : 2;
+}
 
 /** §154① 보유 연수 — 양도일 연혁. 2012-06-29 전 양도분은 3년, 그 뒤는 seed 값. */
 export function resolveOneHouseMinHoldingYears(transferDate: Date, ruleYears: number): number {

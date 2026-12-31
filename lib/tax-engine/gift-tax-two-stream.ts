@@ -16,10 +16,11 @@ import type {
 } from "./types/inheritance-gift.types";
 import type { TaxBracket } from "./types";
 
-import { evaluateAllEstateItems, resolveValuationMethod, COLLATERAL_DEBT_NOTICE } from "./property-valuation";
+import { resolveValuationMethod } from "./property-valuation";
 import { evaluateExemptions } from "./exemption-evaluator";
+import { exemptionLawsOf } from "./exemption-evaluator";
 import { aggregatePriorGiftsForOrdinaryStream } from "./gift-prior-current-stream";
-import { everyItemFullyIndebted } from "./gift-prior-current-stream";
+import { nothingTaxableReason } from "./gift-prior-current-stream";
 import { specialNoPriorAdditionCitation } from "./special-treatment-citation";
 import { calcGiftDeductions } from "./deductions/gift-deductions";
 import { appliedPriorMarriageBirth } from "./deductions/gift-deductions";
@@ -52,9 +53,9 @@ import {
 import {
   getDonorGroup,
   resolveEffectivePriorAggregation,
-  priorGiftCreditEcho,
 } from "./gift-prior-aggregation";
-import { giftPriorTaxCreditLimit } from "./inheritance-gift-credit-value-ratio";
+import { ordinaryTaxOnCurrentValue } from "./gift-ordinary-stream-tax";
+import { buildPriorGiftCredit58 } from "./gift-ordinary-stream-tax";
 import { calcGiftTaxCredits } from "./inheritance-gift-tax-credit";
 import { giftReportedFilingWarnings } from "./credits/gift-filing-credit";
 import { isUnderReportedOnTime } from "./credits/gift-filing-credit";
@@ -70,7 +71,10 @@ import {
   calcSpecialTreatmentStream,
 } from "./gift-special-stream";
 import { calcAggregationExcludedStream } from "./gift-aggregation-excluded-stream";
-import { applyFamilyBusinessAssetEquivalent } from "./gift-family-business-asset-equivalent";
+import { aggregationExcludedDetailOf } from "./gift-aggregation-excluded-stream";
+import { applyDeemedGiftTaxCap } from "./deemed-gift-tax-cap";
+import { evaluateTwoStreamItems } from "./gift-tax-two-stream-parts";
+import { specialStreamResultFields } from "./gift-tax-two-stream-parts";
 import { FAMILY_BUSINESS_TOTAL_ASSETS_MISSING_WARNING } from "./gift-family-business-asset-equivalent";
 import { formatBracketRate, giftTaxBaseMinimum, type GiftTaxEngineOptions } from "./gift-tax-helpers";
 
@@ -110,76 +114,23 @@ export function calcGiftTaxTwoStream(
   }
 
   // ─────────────────────────────────────────────
-  // STEP 0.2: 자산별 평가
+  // STEP 0.2: 자산별 평가 · 가업자산상당액 · 귀속별 인수 채무 (gift-tax-two-stream-parts.ts)
   // ─────────────────────────────────────────────
-  const allValuationResults = evaluateAllEstateItems(twoStreamItems, input.giftDate);
-  for (const vr of allValuationResults)
-    allWarnings.push(...vr.warnings.filter((w) => w !== COLLATERAL_DEBT_NOTICE)); // §14 상속세 전용 제외
-
-  // 자산 ID → 평가액 매핑 (id 없으면 인덱스 기반)
-  const valuationMap = new Map<EstateItem, number>();
-  twoStreamItems.forEach((item, idx) => {
-    valuationMap.set(item, allValuationResults[idx]?.valuatedAmount ?? 0);
-  });
-
-  const specialItemsGrossValue = partition.specialItems.reduce(
-    (s, item) => s + (valuationMap.get(item) ?? 0),
-    0,
-  );
-  // U-17: §30의6① 특례·한도는 「가업자산상당액」(조특령 §27의6⑩ → 상증령 §15⑤2호 준용, 기준일=증여일)에만 건다.
-  //   사업무관자산 비율분은 특례 적격 시 일반 스트림에 합산(§30의5⑬ — §30의6⑤ 준용). 창업자금은 해당 없음.
-  const fbEquivalent =
-    input.creditInput?.specialTreatment === "family_business"
-      ? applyFamilyBusinessAssetEquivalent(
-          partition.specialItems,
-          (item) => valuationMap.get(item) ?? 0,
-          input.giftDate,
-        )
-      : null;
-  const specialItemsValue = fbEquivalent ? fbEquivalent.specialValue : specialItemsGrossValue;
-  if (fbEquivalent && fbEquivalent.detail.length > 0) {
-    allLaws.add(TAX_CREDIT.FAMILY_BUSINESS_ASSET_EQUIVALENT);
-    allBreakdown.push({
-      label: "가업자산상당액 = 주식가액 × (법인 총자산 − 사업무관자산) ÷ (법인 총자산)",
-      amount: specialItemsValue,
-      lawRef: TAX_CREDIT.FAMILY_BUSINESS_ASSET_EQUIVALENT,
-      note: `주식 평가액 ${specialItemsGrossValue.toLocaleString("ko-KR")} 중 사업무관자산 비율분 ${fbEquivalent.nonBusinessPortion.toLocaleString("ko-KR")}은 특례 대상 아님`,
-    });
-  }
-  const ordinaryItemsGrossValue = partition.ordinaryItems.reduce(
-    (s, item) => s + (valuationMap.get(item) ?? 0),
-    0,
-  );
-
-  // §47① 부담부증여 채무 — 자산 귀속별 분리 합산 (특례 자산 / 일반 자산)
-  //   특례 자산 채무: 특례 스트림 과세가액(한도)에서 차감 (specialItemsNetValue)
-  //   일반 자산 채무: 일반 스트림에서 차감 (STEP 2)
-  const specialItemsDebt = Math.max(
-    0,
-    partition.specialItems.reduce((s, item) => s + (item.assumedDebtForGift ?? 0), 0),
-  );
-  const ordinaryItemsDebt = Math.max(
-    0,
-    partition.ordinaryItems.reduce((s, item) => s + (item.assumedDebtForGift ?? 0), 0),
-  );
-  // §47① — "증여세 과세가액 = 증여재산가액 − 인수 채무". 조특법 §30의5⑬(§30의6⑤ 준용) 보충 적용으로
-  //   특례 과세가액(한도) 산정도 채무 차감 후 순가액 기준. (법문 해석 기준, 예규 미확보 — warnings 안내)
-  const specialItemsNetValue = Math.max(0, specialItemsValue - specialItemsDebt);
-  // 특례 과세가액을 넘는 인수 채무 — §47①은 채무 전액을 빼므로 버리지 않고 일반 스트림에서 뺀다(적격일 때만 쓴다).
-  //   ⑧이 자산별 「채무 > 평가액(gross)」을 막으므로 화면 경로에서 이 초과분은 사업무관자산 비율분 이하다
-  //   (직접 API 호출로 넘어가면 일반 스트림 순가액이 0에서 멈춘다).
-  const specialDebtExcess = Math.max(0, specialItemsDebt - specialItemsValue);
-  if (specialItemsDebt > 0 && specialItemsValue > 0) {
-    allBreakdown.push({
-      label: "가업승계 특례 자산 채무 인수 차감 (§47①)",
-      amount: -Math.min(specialItemsDebt, specialItemsValue),
-      lawRef: GIFT_LAW.TAXABLE_VALUE,
-      note: "특례 과세가액에서 차감 후 한도·공제 적용",
-    });
-    allWarnings.push(
-      "가업승계 과세특례와 부담부증여(§47① 채무 인수)가 동시 적용되는 경우, 특례 과세가액의 채무 차감 적용 범위에 대해 과세관청 해석을 확인하시기 바랍니다.",
-    );
-  }
+  const itemValues = evaluateTwoStreamItems(input, twoStreamItems, partition);
+  allWarnings.push(...itemValues.warnings);
+  allBreakdown.push(...itemValues.breakdown);
+  for (const law of itemValues.laws) allLaws.add(law);
+  const {
+    allValuationResults,
+    valuationMap,
+    specialItemsGrossValue,
+    fbEquivalent,
+    ordinaryItemsGrossValue,
+    specialItemsDebt,
+    ordinaryItemsDebt,
+    specialItemsNetValue,
+    specialDebtExcess,
+  } = itemValues;
 
   // ─────────────────────────────────────────────
   // STEP 0.3: prior 분류
@@ -299,10 +250,12 @@ export function calcGiftTaxTwoStream(
   // STEP 2 (일반 스트림): 비과세·채무 차감 + §47 합산
   // ─────────────────────────────────────────────
   let exemptAmount = 0;
+  let exemptLaws: string[] = [];
   if (input.exemptions && input.exemptions.length > 0) {
     const { totalExemptAmount, breakdown: exemptBreakdown, itemResults: exemptItemResults } =
       evaluateExemptions(input.exemptions, effectiveOrdinaryGrossValue, "gift", input.giftDate);
     exemptAmount = totalExemptAmount;
+    exemptLaws = exemptionLawsOf(exemptItemResults);
     allBreakdown.push(...exemptBreakdown);
     // 항목 경고(장애인 신탁 한도 초과·§52의2④ 해지 시 과세·사회통념 riskNote) — 증여 결과에는 비과세 카드가 없어
     //   「주의 사항」으로만 보인다. 2026-12-18 전에는 버려져 화면·PDF 어디에도 없었다.
@@ -345,16 +298,18 @@ export function calcGiftTaxTwoStream(
       (!specialStream.isEligible && partition.specialItems.length > 0),
     donorPaidTaxAddition: 0, // 특례 신고의 대납은 ⑧·⑫가 막는다
     // 특례에서 일반으로 넘어온 가액이 있으면 그 몫은 증여다. 요건 미충족이면 특례 귀속 재산도 일반 증여로 함께 본다
-    debtCoversGift:
-      (!specialStream.isEligible || specialStream.excessToOrdinary + fbNonBusinessToOrdinary === 0) &&
-      everyItemFullyIndebted(
-        specialStream.isEligible ? partition.ordinaryItems : twoStreamItems,
-        (item) => valuationMap.get(item) ?? 0,
-      ),
+    nothingTaxable: nothingTaxableReason(
+      specialStream.isEligible ? partition.ordinaryItems : twoStreamItems,
+      (item) => valuationMap.get(item) ?? 0,
+      exemptAmount,
+      specialStream.isEligible ? specialStream.excessToOrdinary + fbNonBusinessToOrdinary : 0,
+    ),
+    exemptLaws,
     lawRef: [
       partition.specialItems.length > 0 ? specialNoPriorAdditionCitation(input.giftDate) : "",
       aggExclItems.length > 0 ? GIFT_LAW.AGGREGATION_EXCLUDED_PROVISO : "",
     ].filter(Boolean).join(" · "),
+    priorUsedDeduction: input.deductionInput.priorUsedDeduction,
   });
   allBreakdown.push(...priorAggregation.breakdown);
   allWarnings.push(...priorAggregation.warnings);
@@ -496,15 +451,39 @@ export function calcGiftTaxTwoStream(
     ordinaryTaxBase,
     ordinaryNetValue,
     ordinaryLossApplied,
+    appraisalFee.total,
   );
   allWarnings.push(...giftDisasterLossPriorPathNotices(priorAggregation, ordinaryLossApplied));
 
   // ─────────────────────────────────────────────
-  // STEP 6 (일반 스트림): §57 세대생략 할증
+  // STEP 6 (일반 스트림): §45의5② 특정법인 한도 → §57 세대생략 할증(한도 후 산출세액에 더한다)
   // ─────────────────────────────────────────────
   const donorGroup = getDonorGroup(input.donor);
+  // §45의5② 특정법인 증여세 한도 — 창업자금·가업승계분은 일반 증여와 따로 과세하므로(조특법 §30의5⑪) 일반분만 본다.
+  //   특례 자산의 값이 일반분으로 넘어왔거나(specialSpill) 요건 미충족이면 특례 자산도 일반분의 재산으로 센다
+  const cap = applyDeemedGiftTaxCap({
+    items: specialStream.isEligible && !specialSpill ? [...partition.ordinaryItems, ...aggExclItems] : input.giftItems,
+    aggregatedPriorGiftCount: priorAggregation.matchedPriorGifts.length,
+    aggregatedPriorValue: priorAggregation.totalAmount,
+    hasGenerationSkipSurcharge: donorGroup === "B" && !input.isSubstituteGift,
+    taxOnCurrentValue: (value) =>
+      ordinaryTaxOnCurrentValue(
+        {
+          input, brackets, priorAggregation, undeductedPrior, priorMarriageBirth,
+          disasterLoss: ordinaryLossApplied, appraisalFee: appraisalFee.total,
+        },
+        value,
+      ),
+    aggregatedGiftValue: aggregatedOrdinaryValue,
+    totalDeduction,
+    computedTax: ordinaryComputedTax,
+  });
+  if (cap.binds) allLaws.add(GIFT_LAW.SPECIFIC_CORP_LIMIT);
+  allBreakdown.push(...cap.breakdown);
+  allWarnings.push(...cap.warnings);
+
   const surchargeResult = calcGiftGenerationSkipSurchargeWithLimit(
-    ordinaryComputedTax,
+    cap.computedTax,
     donorGroup,
     input.isMinorDonee,
     effectiveOrdinaryGrossValue,
@@ -520,8 +499,7 @@ export function calcGiftTaxTwoStream(
       allLaws.add(GIFT_LAW.SURCHARGE_MINOR_OVER_2B);
     }
   }
-  const ordinaryTotalWithSurcharge =
-    ordinaryComputedTax + surchargeResult.additionalSurcharge;
+  const ordinaryTotalWithSurcharge = cap.computedTax + surchargeResult.additionalSurcharge;
 
   // ─────────────────────────────────────────────
   // STEP 7 (일반 스트림): §58 + §69 세액공제
@@ -536,7 +514,7 @@ export function calcGiftTaxTwoStream(
   const creditResult = calcGiftTaxCredits({
     excessDividend: { items: input.giftItems, giftDate: input.giftDate },
     creditInput: ordinaryCreditInput,
-    computedTax: ordinaryComputedTax,
+    computedTax: cap.computedTax,
     generationSkipSurcharge: surchargeResult.additionalSurcharge,
     giftDate: input.giftDate, // §69 신고세액공제율 증여연도 기준 (H-21 — 미전달 시 3% 고정 버그)
     foreignPropertyRatio: options.foreignPropertyRatio,
@@ -598,30 +576,18 @@ export function calcGiftTaxTwoStream(
   // ─────────────────────────────────────────────
   // STEP 9: 결과 detail 조립
   // ─────────────────────────────────────────────
-  // ⑮ 한도 — 공제(calcGiftTaxCredits)와 같은 헬퍼(2001.1.1. 전 증여분은 구 §58② 재산가액 비율)
-  const limit58 = giftPriorTaxCreditLimit({
+  const credit58 = buildPriorGiftCredit58({
     giftDate: input.giftDate,
-    computedTax: ordinaryComputedTax,
-    priorAddedTaxBase: effectivePriorAggregation.priorAddedTaxBase,
+    computedTax: cap.computedTax,
+    uncappedComputedTax: ordinaryComputedTax,
+    effectivePriorAggregation,
+    priorAggregation,
     aggregatedTaxBase: ordinaryTaxBase,
-    priorAddedValue: priorAggregation.totalAmount,
     aggregatedValue: aggregatedOrdinaryValue,
+    priorPaidCredit: creditResult.giftTaxCredit,
   });
-  const priorGiftCreditDetail =
-    effectivePriorAggregation.totalComputedTax > 0
-      ? {
-          priorComputedTax: effectivePriorAggregation.totalComputedTax,
-          priorAddedTaxBase: effectivePriorAggregation.priorAddedTaxBase,
-          aggregatedTaxBase: ordinaryTaxBase,
-          creditLimit: limit58.limit,
-          ...(limit58.valueRatio
-            ? { valueRatio: { priorAddedValue: priorAggregation.totalAmount, aggregatedValue: aggregatedOrdinaryValue } }
-            : {}),
-          priorPaidCredit: creditResult.giftTaxCredit,
-          // 사망 안분·§58① 단서·겹쳐 쌓이지 않는 합산 echo — 메인·2-스트림 공용(gift-prior-effective.ts)
-          ...priorGiftCreditEcho(priorAggregation),
-        }
-      : null;
+  const priorGiftCreditDetail = credit58.detail;
+  allWarnings.push(...credit58.warnings);
 
   const bracketLabel = formatBracketRate(ordinaryTaxBase, brackets);
   const filingFormRows = buildFilingFormRows({
@@ -631,7 +597,7 @@ export function calcGiftTaxTwoStream(
     totalDeduction,
     taxBase: ordinaryTaxBase,
     bracketRateLabel: bracketLabel,
-    computedTax: ordinaryComputedTax,
+    computedTax: cap.computedTax,
     generationSkipDetail: surchargeResult.detail,
     priorGiftCreditDetail,
     reportingCredit: creditResult.filingCredit,
@@ -668,6 +634,13 @@ export function calcGiftTaxTwoStream(
     taxes: Object.keys(penaltyTaxes).length > 0 ? penaltyTaxes : { ordinary: ordinaryFinalTax },
     combinedFinalTax: finalTax,
     input,
+    ordinaryEraTaxes: {
+      computedTax: cap.computedTax,
+      surcharge: surchargeResult.additionalSurcharge,
+      priorGiftTaxCredit: creditResult.giftTaxCredit,
+      taxBase: ordinaryTaxBase,
+      reportedTaxBase: input.creditInput.reportedTaxBase,
+    },
   });
   allWarnings.push(...penalty.notices);
 
@@ -682,7 +655,7 @@ export function calcGiftTaxTwoStream(
     ...(priorGiftsNotAggregated ? { priorGiftsNotAggregated } : {}),
     totalDeduction,
     taxBase: ordinaryTaxBase,
-    computedTax: ordinaryComputedTax,
+    computedTax: cap.computedTax,
     generationSkipSurcharge: surchargeResult.additionalSurcharge,
     totalTaxCredit: creditResult.totalCredit,
     finalTax,
@@ -720,50 +693,10 @@ export function calcGiftTaxTwoStream(
     publicInterestPenalty: 0,
     installmentPayment: 0,
     // 합산배제증여재산 별도 스트림 echo (H-30·G-4) — 결과뷰 별도 카드. 빈 배열이면 undefined(현행 보존).
-    aggregationExcludedDetail: aggExcl
-      ? {
-          grossValue: aggExcl.grossValue,
-          taxBase: aggExcl.taxBase,
-          computedTax: aggExcl.computedTax,
-          generationSkipSurcharge: aggExcl.generationSkipSurcharge,
-          totalCredit: aggExcl.totalCredit,
-          finalTax: aggExcl.finalTax,
-          breakdown: aggExcl.breakdown,
-          classes: aggExcl.classes,
-          filingCreditReported: aggExcl.filingCreditReported,
-        }
-      : undefined,
+    aggregationExcludedDetail: aggregationExcludedDetailOf(aggExcl),
     // 2-스트림 전용 결과 필드 (T-03)
-    specialStreamTax: specialStream.finalTax,
+    ...specialStreamResultFields({ specialStream, partition, itemValues, specialDebtExcessToOrdinary }),
     ordinaryStreamTax: ordinaryFinalTax,
-    specialStreamAggregatedValue: specialStream.aggregatedValue,
-    // 결과 ⑦ 특례 세액 산식 줄 — 한도 안 과세가액·종전 특례 기납부세액(엔진 산식 그대로 echo)
-    specialStreamEligibleValue: specialStream.eligibleValue,
-    specialStreamPriorTaxPaid: specialStream.priorSpecialTaxPaid || undefined,
-    // §58② 한도(gift-special-prior-credit.ts) — 낸 세액이 있을 때만. 결과 ⑦이 「한도까지만 공제」를 손계산되게 보인다
-    specialStreamPriorTaxCreditLimit: specialStream.priorSpecialTaxCreditLimit,
-    specialStreamPriorAddedTaxBase: specialStream.priorSpecialAddedTaxBase,
-    specialStreamComputedTax: specialStream.priorSpecialTaxCreditLimit !== undefined ? specialStream.grossSpecialTax : undefined,
-    specialStreamTaxBase: specialStream.priorSpecialTaxCreditLimit !== undefined ? specialStream.taxBase : undefined,
-    // 가업승계 연도 걸친 합산 — 회차별 세율 몫(결과 ⑦ 회차별 산식 줄)
-    specialStreamRatePortions: specialStream.ratePortions,
-    specialStreamAppraisalFee: specialStream.appraisalFee,
-    // 특례분 §54 재해손실공제 — 별지 제10호의2서식 ㉓
-    specialStreamDisasterLoss: specialStream.disasterLoss,
-    // 특례 자산 §47① 인수 채무 (한도 차감분) — 2-스트림 카드 표시용
-    specialStreamDebt: Math.min(specialItemsDebt, specialItemsValue) || undefined,
-    // 특례 과세가액을 넘어 일반 스트림에서 뺀 인수 채무 (§47① 전액 차감 — 적격일 때만)
-    specialStreamDebtExcessToOrdinary: specialDebtExcessToOrdinary || undefined,
-    // 특례 스트림 자산 id (적격일 때만) — 부표1 본문에서 뺀다(별지 제10호의2서식 부표 대상, RO2612 B2-04)
-    specialStreamItemIds: specialStream.isEligible ? partition.specialItems.map((i) => i.id) : undefined,
-    // U-17 가업자산상당액 echo — 특례 적격 + 총자산 입력 자산이 있을 때만 (결과 ⑦ 자산별 산식 줄)
-    ...(specialStream.isEligible && fbEquivalent && fbEquivalent.detail.length > 0
-      ? {
-          familyBusinessAssetEquivalent: specialItemsValue,
-          familyBusinessNonBusinessPortion: fbEquivalent.nonBusinessPortion,
-          familyBusinessAssetEquivalentDetail: fbEquivalent.detail,
-        }
-      : {}),
   };
   // H-47: 별지10호 ㊿ 자진납부는 서식 산식(㊳ 산출세액 계 − 세액공제)상 일반 스트림 결정세액이어야 한다.
   //   partialResult.finalTax는 특례+일반(+합산배제) combined이므로 그대로 쓰면 ㊿가 filingFormRows ⑫와 어긋난다.

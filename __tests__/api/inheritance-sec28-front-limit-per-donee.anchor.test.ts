@@ -73,7 +73,7 @@ describe("영리법인 + 비상속인 자연인 — 영리법인 과세표준을
     expect(r.corporateExemption?.amount).toBe(150_000_000);
     expect(r.finalTax).toBe(753_837_496); // 종전 725,560,000
     // 계산 내역의 안분 한도도 며느리 몫만(영리법인 과세표준 7억을 넣으면 270,776,386으로 부푼다)
-    expect(r.breakdown.find((b) => b.label.includes("① 안분 한도"))?.amount).toBe(30_847_942);
+    expect(r.breakdown.find((b) => b.label.includes("② 안분 한도"))?.amount).toBe(30_847_942);
     expect(payerFinal(r)).toBe(r.finalTax);
     expect(gapWarnings(r)).toEqual([]);
   });

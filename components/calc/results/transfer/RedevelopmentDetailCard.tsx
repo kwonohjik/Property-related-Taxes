@@ -23,7 +23,9 @@ import { SuccessorRateLine } from "./RedevSuccessorRate";
 import { SuccessorShortTermNote } from "./RedevSuccessorRate";
 import type { SuccessorRateEcho } from "./RedevSuccessorRate";
 import type { LthdExclusionReason } from "@/lib/tax-engine/legal-codes/transfer";
-import { LTHD_EXCLUSION_LABEL } from "@/lib/tax-engine/legal-codes/transfer";
+import { isLthdExclusionClause4Era } from "@/lib/tax-engine/legal-codes/transfer-lthd-exclusion";
+import { lthdExclusionLabel } from "@/lib/tax-engine/legal-codes/transfer-lthd-exclusion";
+import { TRANSFER_AMENDMENT_2027 } from "@/lib/tax-engine/legal-codes/transfer-amendment-2027";
 import { REDEVELOPMENT } from "@/lib/tax-engine/legal-codes/transfer-house";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { Frac, FLine } from "@/components/calc/results/shared/FormulaParts";
@@ -54,6 +56,8 @@ interface Props {
    * 라벨은 `LTHD_EXCLUSION_LABEL` 단일 소스(일반 경로 상세명세서와 같은 문구).
    */
   lthdExclusionReason?: LthdExclusionReason;
+  /** SR1225-63 — 배제 문구의 연혁(2028.1.1. 이후 §95④) */
+  transferDate?: string;
   /** 승계조합원 카드의 적용 세율 — 결과가 실제로 쓴 세율 · 호(SR1225-39) */
   successorRate?: SuccessorRateEcho;
 }
@@ -61,7 +65,7 @@ interface Props {
 /** 개월 수 → 「N년 M개월」 (단위 없는 숫자가 연수인지 월수인지 모호해지는 것을 막는다) */
 const fmtMonths = (m: number) => `${Math.floor(m / 12)}년 ${m % 12}개월`;
 
-export function RedevelopmentDetailCard({ detail, subject = "apt", settlementDirection = "pay", lthdExclusionReason, successorRate }: Props) {
+export function RedevelopmentDetailCard({ detail, subject = "apt", settlementDirection = "pay", lthdExclusionReason, successorRate, transferDate }: Props) {
   const { preApproval, postApprovalExistingHouse, settlement, total, salePriceTotal, valuationMeta, estimatedLumpDeduction, highValueAllocation, lthdResidenceAttribution, successorMemberApplied, successorMemberDetail, oneRightExemptionApplied, oneRightHighValueApplied, aptOneHouseExemptionApplied } = detail;
 
   // subject="right": 입주권 양도 분기 (사례 36)
@@ -173,10 +177,10 @@ export function RedevelopmentDetailCard({ detail, subject = "apt", settlementDir
       {lthdExclusionReason && (
         <div className="rounded-md bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-800 p-3 text-caption text-amber-900 dark:text-amber-200 space-y-1">
           <div className="flex items-center gap-2">
-            <span className="rounded-full bg-amber-200 px-2 py-0.5 text-micro font-bold text-amber-800">§95② 본문 괄호</span>
+            <span className="rounded-full bg-amber-200 px-2 py-0.5 text-micro font-bold text-amber-800">{isLthdExclusionClause4Era(transferDate) ? TRANSFER_AMENDMENT_2027.LTHD_EXCLUSION : "§95② 본문 괄호"}</span>
             <span className="font-semibold">장기보유특별공제 배제</span>
           </div>
-          <p>{LTHD_EXCLUSION_LABEL[lthdExclusionReason]}</p>
+          <p>{lthdExclusionLabel(lthdExclusionReason, transferDate)}</p>
           <p className="text-amber-800 dark:text-amber-200">
             아래 세 분기(인가전 분 · 인가후 기존건물분 · 청산금 분)의 공제율이 모두 0%로 표시되는 것은
             이 배제 때문입니다. 보유기간이 짧아서가 아닙니다.

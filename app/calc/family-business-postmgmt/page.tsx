@@ -3,58 +3,95 @@
 /**
  * 가업상속공제 사후관리 추징 시뮬레이터 (PR-2b)
  *
- * 법령: 상증법 §18의2⑤⑨⑩ + 상증령 §15⑧⑩⑪⑮⑯⑰⑱㉕ (KoreanLaw MCP 검증 2026-06-04)
+ * 법령: 상증법 §18의2⑤⑧⑨⑩ + 상증령 §15⑧⑨⑩⑪⑮⑯⑰⑱⑲⑳㉕ (korean-law MCP 검증 2026-12-28)
  *
  * 영농 사후관리(/calc/inheritance-postmgmt)와 병렬 — 순수 엔진을 클라이언트에서 직접 호출(API 불필요).
  * 상속개시일부터 5년 이내 위반 시 추징·이자상당액·수정신고 기한을 시뮬레이션.
  */
 
-import { Suspense, useMemo, useState } from "react";
-import { expandToggleClass, expandToggleLabel } from "@/components/calc/results/shared/ExpandToggleButton";
+import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
 
-import { CurrencyInput, parseAmount, formatKRW } from "@/components/calc/inputs/CurrencyInput";
+import { CurrencyInput, parseAmount } from "@/components/calc/inputs/CurrencyInput";
 import { foreignAddressHeirCondition } from "@/lib/calc/inheritance-gift-filing-deadline";
+import { isRealIsoDate } from "@/lib/tax-engine/utc-date";
 import { DateInput } from "@/components/ui/date-input";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { Button } from "@/components/ui/button";
 import { calcInheritanceFilingDeadline } from "@/lib/tax-engine/deductions/family-business";
+import { NATIONAL_TAX_DEADLINE_SPECIAL_5 } from "@/lib/tax-engine/legal-codes/common";
+import { INH } from "@/lib/tax-engine/legal-codes/inheritance-gift";
 import { CURRENT_SURCHARGE_RATE } from "@/lib/tax-engine/data/installment-surcharge-rates";
+import { calcFamilyBusinessPostMgmt } from "@/lib/tax-engine/credits/family-business-postmgmt-orchestrator";
 import {
-  buildAmendmentReturnData,
-  familyBusinessAmendmentDeadline,
-  calcFamilyBusinessPostMgmt,
-} from "@/lib/tax-engine/credits/family-business-postmgmt-orchestrator";
+  FB_CURRENT_LAW_FROM,
+  JUSTIFIABLE_REASON_PROVISO,
+  OFZ_POSTMGMT_FROM,
+  familyBusinessPostMgmtInputError,
+  type FamilyBusinessPostMgmtDraft,
+} from "@/lib/tax-engine/credits/family-business-postmgmt-input";
 import type { FamilyBusinessViolationType } from "@/lib/tax-engine/credits/family-business-postmanagement";
 import type {
   CessationSubType,
-  FamilyBusinessPostMgmtInput,
   FamilyBusinessPostMgmtResult,
   JustifiableReasonCode,
   ViolationEvent,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
+import type { Pre2023AssessmentStatus } from "@/lib/tax-engine/types/inheritance-family-business-postmgmt.types";
 import { useInputBoundResult } from "@/lib/hooks/use-input-bound-result";
+import { deathDateBelowTaxFloor } from "@/lib/calc/inheritance-required-inputs";
+import { PRE_2016_POSTMGMT_MESSAGE } from "@/lib/calc/inheritance-required-inputs";
+import { familyBusinessAmendedEra } from "@/lib/calc/inheritance-required-inputs";
+import { FAMILY_BUSINESS_AMENDED_POSTMGMT_MESSAGE } from "@/lib/calc/inheritance-required-inputs";
+import { FAMILY_BUSINESS_CGT_CREDIT_AMENDMENT_NOTICE } from "@/lib/calc/inheritance-required-inputs";
+import { ToneCard } from "@/components/calc/shared/ToneCard";
+import { OriginalReturnFields } from "@/components/calc/inheritance/postmgmt/OriginalReturnFields";
+import { FamilyBusinessDisposalFields } from "@/components/calc/inheritance/postmgmt/FamilyBusinessDisposalFields";
+import { BesshiBuppyo7Calculator } from "@/components/calc/inheritance/besshi-buppyo-7";
+import { BesshiBuppyo6Section } from "@/components/calc/inheritance/besshi-buppyo-6";
+import { buildBesshi6FromFamilyBusiness } from "@/lib/calc/besshi-buppyo-6-data";
+import { FamilyBusinessResultSection } from "@/components/calc/inheritance/postmgmt/FamilyBusinessResultSection";
+import {
+  FamilyBusinessUnitPriorInputs,
+  FamilyBusinessUnitTotalFields,
+  FamilyBusinessUnitsSummary,
+  ViolationBusinessPicker,
+  type PostMgmtUnitForm,
+} from "@/components/calc/inheritance/postmgmt/FamilyBusinessUnitsFields";
+import { familyBusinessUnitsFromParams } from "@/lib/calc/family-business-postmgmt-units";
+import { buildOriginalReturn } from "@/lib/calc/postmgmt-original-return";
+import { originalReturnFormFromParams } from "@/lib/calc/postmgmt-original-return";
 
 const FB_CAP_30Y = 60_000_000_000; // §18의2① 최대 600억
+
+// 인쇄 — 고르지 않은 라디오 카드와 꺼진 토글은 뺀다(공용 컴포넌트는 고치지 않는다)
+const PRINT_CHOSEN_ONLY =
+  "print:[&_[data-slot=radio-card-group]:has([data-checked])>label:not([data-checked])]:hidden print:[&_[data-slot=toggle-card]:not([data-checked])]:hidden";
 
 const VIOLATION_TYPE_OPTIONS: Array<{ value: FamilyBusinessViolationType; label: string; description: string }> = [
   { value: "asset_disposal", label: "가업용 자산 40%↑ 처분", description: "§18의2⑤1호 (처분비율 추가 곱)" },
   { value: "business_cessation", label: "가업 미종사", description: "§18의2⑤2호 (대표이사 미종사·업종변경·휴폐업)" },
   { value: "share_decrease", label: "지분 감소", description: "§18의2⑤3호" },
   { value: "employment_drop", label: "고용 미달 (정규직&총급여)", description: "§18의2⑤4호 (각 목 모두 90% 미달)" },
+  {
+    value: "fraud_conviction",
+    label: "조세포탈·회계부정 형 확정",
+    description: "§18의2⑧2호 · 가업의 경영과 관련한 행위로 상속인에게 징역형 또는 벌금형이 확정된 경우",
+  },
 ];
 
 const CESSATION_SUBTYPE_OPTIONS: Array<{ value: CessationSubType; label: string; description: string }> = [
-  { value: "ceo_not_serving", label: "대표이사 미종사", description: "§15⑪1호 (OFZ 면제 대상)" },
-  { value: "industry_change", label: "주된 업종 변경", description: "§15⑪2호 (OFZ 면제 대상)" },
-  { value: "business_pause", label: "1년↑ 휴업·폐업", description: "§15⑪3호 (OFZ 면제 대상 아님)" },
+  { value: "ceo_not_serving", label: "대표이사 미종사", description: "§15⑪1호 (기회발전특구 특례 면제 대상)" },
+  { value: "industry_change", label: "주된 업종 변경", description: "§15⑪2호 (기회발전특구 특례 면제 대상)" },
+  { value: "business_pause", label: "1년↑ 휴업·폐업", description: "§15⑪3호 (기회발전특구 특례 면제 대상 아님)" },
 ];
 
 /**
  * §15⑧의 정당한 사유는 **호마다 대상 위반 유형이 다르다** — 1호는 법 §18의2⑤1호(자산처분),
  * 2호는 ⑤2호(가업 미종사), 3호는 ⑤3호(지분 감소)에만 적용된다. **⑤4호(고용 미달)에는
  * 정당한 사유 규정이 아예 없다**(상증령 §15⑧ 1~3호가 전부 — 2026-02-27 시행본 확인).
+ * 물납(`payment_in_kind`)은 §15⑧이 아니라 법 §18의2⑤3호 단서다 — 지분 감소에만 적용된다.
  *
  * 🔴 엔진은 이 대응을 대조하지 않는다 — `family-business-postmgmt-orchestrator.ts`의 위반
  * 루프는 `justifiableReasons`에 항목이 있으면 위반 유형을 보지 않고 `exempted: true`로 넘긴다.
@@ -67,7 +104,7 @@ const JUSTIFIABLE_REASON_OPTIONS: Array<{
   forViolation: FamilyBusinessViolationType;
 }> = [
   // §15⑧ 1호 (법 §18의2⑤1호 = 자산처분 예외)
-  { value: "expropriation", label: "1호가. 수용·협의매수·시설개체·사업장이전", forViolation: "asset_disposal" },
+  { value: "expropriation", label: "1호가. 수용·협의매수·양도·시설개체·사업장이전 (대체취득)", forViolation: "asset_disposal" },
   { value: "state_donation_asset", label: "1호나. 국가·지자체 증여", forViolation: "asset_disposal" },
   { value: "heir_death", label: "1호다. 가업상속인 사망", forViolation: "asset_disposal" },
   { value: "reorganization", label: "1호라. 합병·분할·통합·법인전환", forViolation: "asset_disposal" },
@@ -84,22 +121,33 @@ const JUSTIFIABLE_REASON_OPTIONS: Array<{
   { value: "heir_death_succession", label: "3호다. 상속인 사망(승계 종사)", forViolation: "share_decrease" },
   { value: "state_donation_share", label: "3호라. 국가·지자체 증여", forViolation: "share_decrease" },
   { value: "listing_dilution", label: "3호마. 상장요건 충족 감자", forViolation: "share_decrease" },
-  { value: "uniform_capital_decrease", label: "3호바. 균등 감자", forViolation: "share_decrease" },
+  { value: "uniform_capital_decrease", label: "3호바. 무상 균등 감자", forViolation: "share_decrease" },
   { value: "court_decision", label: "3호사. 법원결정 무상감자·출자전환", forViolation: "share_decrease" },
+  // 법 §18의2⑤3호 단서
+  { value: "payment_in_kind", label: `${INH.FAMILY_BUSINESS_SHARE_PIK_EXCLUSION} 단서. 상속받은 주식등 물납`, forViolation: "share_decrease" },
 ];
 
 /**
- * 「위반별 상세」 면제 열 — 엔진의 면제 사유 코드를 화면 라벨로 바꾼다(내부 영문 코드 노출 금지 · RO2612 r2-aux-results-07).
- * 자동 면제 2종은 엔진(orchestrator)이 붙인다: 5년 경과(법 §18의2⑤ 「상속개시일부터 5년 이내」 밖) · 기회발전특구(령 §15㉕).
+ * 「위반별 상세」 면제 열 — 엔진의 사유 코드를 화면 문구로 바꾼다(내부 영문 코드 노출 금지 · RO2612 r2-aux-results-07).
+ * 40% 미만·합산·행위 기간 밖은 면제가 아니라 그 행에 부과액이 없는 것이라 「면제 (…)」로 감싸지 않는다.
  */
-function exemptionReasonLabel(code: JustifiableReasonCode | undefined): string {
-  if (code === "outside_five_year_period") return "5년 사후관리기간 경과 · 상증법 §18의2⑤";
-  if (code === "ofz_exemption") return "기회발전특구 특례 · 상증령 §15㉕";
+function exemptionText(code: JustifiableReasonCode | undefined): string {
+  if (code === "below_disposal_threshold") return "추징 없음 (정당한 사유 없는 처분 누계가 40% 미만, §18의2⑤1호)";
+  if (code === "merged_into_threshold_disposal") return "40% 도달 처분에 합산";
+  if (code === "fraud_act_outside_window") return "추징 없음 (행위 기간 밖, 상속개시일 전 10년부터 후 5년까지 · §18의2⑧)";
+  if (code === "fraud_act_before_2020") return "추징 없음 (2020.1.1. 전 행위는 적용 대상 아님 · 법률 제16846호 부칙 §4)";
+  if (code === "outside_five_year_period") return "면제 (5년 사후관리기간 경과 · 상증법 §18의2⑤)";
+  if (code === "ofz_exemption") return "면제 (기회발전특구 특례 · 상증령 §15㉕)";
+  if (code === "payment_in_kind") return `면제 (${INH.FAMILY_BUSINESS_SHARE_PIK_EXCLUSION} 단서 · 상속받은 주식등 물납)`;
   // 나머지 17종은 모두 JUSTIFIABLE_REASON_OPTIONS에 있다(사용자가 고른 §15⑧ 사유)
-  return `정당한 사유 상증령 §15⑧ ${JUSTIFIABLE_REASON_OPTIONS.find((o) => o.value === code)?.label ?? ""}`;
+  return `면제 (정당한 사유 상증령 §15⑧ ${JUSTIFIABLE_REASON_OPTIONS.find((o) => o.value === code)?.label ?? ""})`;
 }
 
-/** 해당 위반 유형에서 고를 수 있는 §15⑧ 정당한 사유. ⑤4호(고용 미달)는 빈 배열이다. */
+function violationTypeLabel(type: FamilyBusinessViolationType): string {
+  return VIOLATION_TYPE_OPTIONS.find((o) => o.value === type)?.label ?? type;
+}
+
+/** 해당 위반 유형에서 고를 수 있는 §15⑧ 정당한 사유·법 단서. ⑤4호(고용 미달)는 빈 배열이다. */
 function justifiableReasonsFor(type: FamilyBusinessViolationType) {
   return JUSTIFIABLE_REASON_OPTIONS.filter((o) => o.forViolation === type);
 }
@@ -109,9 +157,12 @@ interface ViolationRow {
   type: FamilyBusinessViolationType;
   cessationSubType: CessationSubType;
   disposedAssetValue: string;
-  totalBusinessAssetValue: string;
-  priorDisposedExcluded: string;
+  actDate: string;
   justifiableReasonCode: JustifiableReasonCode | "";
+  provisoMet: boolean;
+  ofzListedIndustryConfirmed: boolean;
+  /** 위반한 기업 — 가업이 둘 이상일 때. 자동으로 고르지 않는다 */
+  businessKey: number | null;
 }
 
 function emptyViolation(): ViolationRow {
@@ -120,9 +171,11 @@ function emptyViolation(): ViolationRow {
     type: "asset_disposal",
     cessationSubType: "ceo_not_serving",
     disposedAssetValue: "",
-    totalBusinessAssetValue: "",
-    priorDisposedExcluded: "",
+    actDate: "",
     justifiableReasonCode: "",
+    provisoMet: false,
+    ofzListedIndustryConfirmed: false,
+    businessKey: null,
   };
 }
 
@@ -147,14 +200,20 @@ function FamilyBusinessPostMgmtPageInner() {
   const [appliedDeduction, setAppliedDeduction] = useState(
     sanitizeAmountParam(searchParams.get("originalDeduction"), FB_CAP_30Y),
   );
-  // 추징 재계산 base — 상속개시 당시 상속세 과세표준(가업공제 적용 후). 메인 진입 시 baseTaxable prefill.
-  const [baseTaxableAmount, setBaseTaxableAmount] = useState(
-    sanitizeAmountParam(searchParams.get("baseTaxable"), 100_000_000_000_000),
-  );
+  // 추징 재계산에 쓰는 당초 상속세 신고 내용. 메인 진입 시 querystring prefill.
+  const [originalReturnForm, setOriginalReturnForm] = useState(() => originalReturnFormFromParams(searchParams));
   const [deathDate, setDeathDate] = useState(searchParams.get("deathDate") ?? "");
-  const [amendOpen, setAmendOpen] = useState(false);
   const [filingDeadline, setFilingDeadline] = useState(searchParams.get("filingDeadline") ?? "");
+  /** 위 신고기한이 딸린 사망일 — 사망일이 달라지면 쓰지 않고 자동 기한을 쓴다(같은 날짜를 다시 치면 되살아난다) */
+  const [deadlineBase, setDeadlineBase] = useState(() => (isRealIsoDate(deathDate) ? deathDate : ""));
+  const manualFilingDeadline = deadlineBase === "" || deadlineBase === deathDate ? filingDeadline : "";
   const [ofzExemptionActive, setOfzExemptionActive] = useState(searchParams.get("ofz") === "1");
+  /** 가업이 둘 이상 — 본 계산이 넘긴 기업별 공제분. 없으면 합계 공제액 하나로 계산한다 */
+  const [units, setUnits] = useState<PostMgmtUnitForm[] | null>(
+    () => familyBusinessUnitsFromParams(searchParams)?.map((u) => ({ ...u, totalValue: "", priorValue: "" })) ?? null,
+  );
+  const patchUnit = (key: number, patch: Partial<PostMgmtUnitForm>) =>
+    setUnits((prev) => prev?.map((u) => (u.key === key ? { ...u, ...patch } : u)) ?? null);
   /**
    * 🔴 IG-095: 「직접입력 모드로 공제받은 사례」는 **이월된 사실**이지 사용자가 고르는 조건이 아니다.
    * 메인 마법사 결과뷰가 `?direct=1`로 넘겨주며(`InheritanceTaxResultView`의 사후관리 링크),
@@ -182,6 +241,10 @@ function FamilyBusinessPostMgmtPageInner() {
   const [interestRate, setInterestRate] = useState(String(CURRENT_SURCHARGE_RATE));
 
   const [violations, setViolations] = useState<ViolationRow[]>([emptyViolation()]);
+  const [totalBusinessAssetValue, setTotalBusinessAssetValue] = useState("");
+  const [priorAssessedOn, setPriorAssessedOn] = useState(false);
+  const [priorAssessedValue, setPriorAssessedValue] = useState("");
+  const [pre2023Status, setPre2023Status] = useState<Pre2023AssessmentStatus | "">("");
 
   const [employmentEnabled, setEmploymentEnabled] = useState(false);
   const [fiveYearAvg, setFiveYearAvg] = useState("");
@@ -190,12 +253,22 @@ function FamilyBusinessPostMgmtPageInner() {
   const [priorTwoYearSalary, setPriorTwoYearSalary] = useState("");
 
   // 입력이 바뀌면 이전 결과를 보이지 않는다 — 화면의 입력과 결과 금액이 어긋나지 않게 (RO2612 r2-aux-results-04)
-  const [result, setResult] = useInputBoundResult<FamilyBusinessPostMgmtResult>([appliedDeduction, baseTaxableAmount, deathDate, filingDeadline, ofzExemptionActive, cgtCreditAmount, interestRate, violations, employmentEnabled, fiveYearAvg, priorTwoYearAvg, fiveYearSalary, priorTwoYearSalary]);
+  const [result, setResult] = useInputBoundResult<FamilyBusinessPostMgmtResult>([appliedDeduction, originalReturnForm, deathDate, manualFilingDeadline, ofzExemptionActive, cgtCreditAmount, interestRate, violations, employmentEnabled, fiveYearAvg, priorTwoYearAvg, fiveYearSalary, priorTwoYearSalary, totalBusinessAssetValue, priorAssessedOn, priorAssessedValue, pre2023Status, units]);
   const fromMain = !!searchParams.get("originalDeduction");
 
   // 신고기한 자동 채움 (deathDate 입력 시 §67 단일소스)
   const autoFilingDeadline = deathDate.length === 10 ? calcInheritanceFilingDeadline(deathDate) : "";
-  const effectiveFilingDeadline = filingDeadline || autoFilingDeadline;
+  const effectiveFilingDeadline = manualFilingDeadline || autoFilingDeadline;
+
+  const handleFilingDeadlineChange = (d: string) => {
+    setFilingDeadline(d);
+    setDeadlineBase(isRealIsoDate(deathDate) ? deathDate : "");
+  };
+
+  const ofzVisible = deathDate.length === 10 && deathDate >= OFZ_POSTMGMT_FROM;
+  const isPre2023 = deathDate.length === 10 && deathDate < FB_CURRENT_LAW_FROM && !deathDateBelowTaxFloor(deathDate);
+  // 「처분 사유로만 부과」면 종전 부과분이 있는 것이다
+  const priorOn = priorAssessedOn || (isPre2023 && pre2023Status === "asset_disposal_only");
 
   const updateViolation = (idx: number, patch: Partial<ViolationRow>) => {
     setViolations((prev) =>
@@ -211,90 +284,105 @@ function FamilyBusinessPostMgmtPageInner() {
         ) {
           next.justifiableReasonCode = "";
         }
+        // 확인 토글은 그 사유·유형에 대한 것 — 바뀌면 끈다
+        if (next.justifiableReasonCode !== v.justifiableReasonCode) next.provisoMet = false;
+        if (next.type !== v.type || next.cessationSubType !== v.cessationSubType || next.businessKey !== v.businessKey) {
+          next.ofzListedIndustryConfirmed = false;
+        }
         return next;
       }),
     );
   };
 
-  const canCalculate = useMemo(() => {
-    return (
-      parseAmount(appliedDeduction) > 0 &&
-      // 재계산 base는 명시 입력 필수(빈칸=silent 0 방지) — 0도 유효값이므로 문자열 비어있지 않음으로 판정
-      baseTaxableAmount.trim().length > 0 &&
-      parseAmount(baseTaxableAmount) >= 0 &&
-      deathDate.length === 10 &&
-      effectiveFilingDeadline.length === 10 &&
-      // 🔴 IG-092: `Number("")`는 0이라 **빈칸이 게이트를 통과**하고, 엔진에 0이 들어가
-      // §15⑯ 이자상당액이 조용히 0으로 계산됐다. 게다가 빈칸일 때 placeholder가 현행 율을
-      // 보여줘 「기본값이 적용된다」로 읽힌다. 바로 위 baseTaxableAmount가 같은 이유로
-      // `.trim().length > 0` 가드를 두고 「빈칸=silent 0 방지」라고 적어 둔 것과 같은 층위다.
-      interestRate.trim().length > 0 &&
-      Number(interestRate) >= 0 &&
-      Number(interestRate) <= 1 &&
-      violations.length > 0 &&
-      violations.every((v) => v.date.length === 10)
-    );
-  }, [appliedDeduction, baseTaxableAmount, deathDate, effectiveFilingDeadline, interestRate, violations]);
+  const originalReturn = buildOriginalReturn(originalReturnForm, parseAmount(appliedDeduction)).value;
+
+  const events: ViolationEvent[] = violations.map((v) => ({
+    date: v.date,
+    type: v.type,
+    cessationSubType: v.type === "business_cessation" ? v.cessationSubType : undefined,
+    disposedAssetValue: v.type === "asset_disposal" ? parseAmount(v.disposedAssetValue) : undefined,
+    actDate: v.type === "fraud_conviction" ? v.actDate : undefined,
+    ofzListedIndustryConfirmed:
+      v.type === "business_cessation" && v.cessationSubType === "industry_change" ? v.ofzListedIndustryConfirmed : undefined,
+    businessKey: units ? (v.businessKey ?? undefined) : undefined,
+  }));
+  const justifiableReasons = violations
+    .map((v, i) => ({ violationRef: i, reasonCode: v.justifiableReasonCode, provisoMet: v.provisoMet }))
+    .filter((j): j is { violationRef: number; reasonCode: JustifiableReasonCode; provisoMet: boolean } => j.reasonCode !== "");
+
+  const draft: FamilyBusinessPostMgmtDraft = {
+    appliedDeduction: parseAmount(appliedDeduction),
+    originalReturn,
+    deathDate,
+    filingDeadline: effectiveFilingDeadline,
+    ofzExemptionActive: !units && ofzVisible && ofzExemptionActive,
+    businesses: units?.map((u) => ({
+      key: u.key,
+      deduction: u.deduction,
+      ofzExempt: ofzVisible && u.ofzExempt,
+      totalBusinessAssetValue: parseAmount(u.totalValue) || undefined,
+      priorAssessedDisposalValue: (priorOn && parseAmount(u.priorValue)) || undefined,
+    })),
+    totalBusinessAssetValue: units ? undefined : parseAmount(totalBusinessAssetValue) || undefined,
+    priorAssessedDisposalValue: !priorOn
+      ? undefined
+      : units
+        ? units.reduce((sum, u) => sum + parseAmount(u.priorValue), 0)
+        : parseAmount(priorAssessedValue),
+    pre2023AssessmentStatus: isPre2023 && pre2023Status ? pre2023Status : undefined,
+    violations: events,
+    justifiableReasons: justifiableReasons.length > 0 ? justifiableReasons : undefined,
+    cgtCreditAmount: parseAmount(cgtCreditAmount) > 0 ? parseAmount(cgtCreditAmount) : undefined,
+    annualInterestRate: Number(interestRate),
+    employmentTracking: employmentEnabled
+      ? {
+          fiveYearData: [{ monthEnd: "avg", regularEmployees: Number(fiveYearAvg) || 0 }],
+          priorTwoYearData: [{ monthEnd: "avg", regularEmployees: Number(priorTwoYearAvg) || 0 }],
+          fiveYearTotalSalary: parseAmount(fiveYearSalary),
+          priorTwoYearTotalSalary: parseAmount(priorTwoYearSalary),
+        }
+      : undefined,
+  };
+  /** 처분 가액을 물을 기업 — 공제받은 금액이 있고 처분 행이나 종전 부과분이 있는 곳 */
+  const unitsWithDisposal = units?.filter(
+    (u) =>
+      u.deduction > 0 &&
+      (violations.some((v) => v.type === "asset_disposal" && v.businessKey === u.key) ||
+        (priorOn && parseAmount(u.priorValue) > 0)),
+  );
+
+  // 상속개시일·위반일이 채워진 뒤에 판정한다. 상속개시일 자체의 차단(2016 전·개정 시기)은 입력칸 아래에 따로 보인다
+  const inputError =
+    !deathDateBelowTaxFloor(deathDate) && !familyBusinessAmendedEra(deathDate) && violations.every((v) => v.date.length === 10)
+      ? familyBusinessPostMgmtInputError(draft)
+      : undefined;
+
+  const canCalculate =
+    parseAmount(appliedDeduction) > 0 &&
+    // 당초 신고 내용은 명시 입력 필수(빈칸=silent 0 방지) — 판정은 buildOriginalReturn
+    originalReturn !== undefined &&
+    deathDate.length === 10 &&
+    !deathDateBelowTaxFloor(deathDate) &&
+    !familyBusinessAmendedEra(deathDate) &&
+    effectiveFilingDeadline.length === 10 &&
+    // 🔴 IG-092: `Number("")`는 0이라 **빈칸이 게이트를 통과**하고, 엔진에 0이 들어가
+    // §15⑯ 이자상당액이 조용히 0으로 계산됐다. 게다가 빈칸일 때 placeholder가 현행 율을
+    // 보여줘 「기본값이 적용된다」로 읽힌다. 당초 신고 내용 칸(buildOriginalReturn)이 빈칸을
+    // 0으로 읽지 않는 것과 같은 층위다(「빈칸=silent 0 방지」).
+    interestRate.trim().length > 0 &&
+    Number(interestRate) >= 0 &&
+    Number(interestRate) <= 1 &&
+    violations.length > 0 &&
+    violations.every((v) => v.date.length === 10) &&
+    !inputError;
 
   const handleCalculate = () => {
-    const events: ViolationEvent[] = violations.map((v) => ({
-      date: v.date,
-      type: v.type,
-      cessationSubType: v.type === "business_cessation" ? v.cessationSubType : undefined,
-      disposedAssetValue: v.type === "asset_disposal" ? parseAmount(v.disposedAssetValue) : undefined,
-      totalBusinessAssetValue: v.type === "asset_disposal" ? parseAmount(v.totalBusinessAssetValue) : undefined,
-      priorDisposedExcluded:
-        v.type === "asset_disposal" && parseAmount(v.priorDisposedExcluded) > 0
-          ? parseAmount(v.priorDisposedExcluded)
-          : undefined,
-    }));
-    const justifiableReasons = violations
-      .map((v, i) => ({ violationRef: i, reasonCode: v.justifiableReasonCode }))
-      .filter((j): j is { violationRef: number; reasonCode: JustifiableReasonCode } => j.reasonCode !== "");
-
-    const input: FamilyBusinessPostMgmtInput = {
-      appliedDeduction: parseAmount(appliedDeduction),
-      baseTaxableAmount: parseAmount(baseTaxableAmount),
-      deathDate,
-      filingDeadline: effectiveFilingDeadline,
-      ofzExemptionActive,
-      violations: events,
-      justifiableReasons: justifiableReasons.length > 0 ? justifiableReasons : undefined,
-      cgtCreditAmount: parseAmount(cgtCreditAmount) > 0 ? parseAmount(cgtCreditAmount) : undefined,
-      annualInterestRate: Number(interestRate),
-      employmentTracking: employmentEnabled
-        ? {
-            fiveYearData: [{ monthEnd: "avg", regularEmployees: Number(fiveYearAvg) || 0 }],
-            priorTwoYearData: [{ monthEnd: "avg", regularEmployees: Number(priorTwoYearAvg) || 0 }],
-            fiveYearTotalSalary: parseAmount(fiveYearSalary),
-            priorTwoYearTotalSalary: parseAmount(priorTwoYearSalary),
-          }
-        : undefined,
-    };
-    setResult(calcFamilyBusinessPostMgmt(input));
+    if (!originalReturn) return;
+    setResult(calcFamilyBusinessPostMgmt({ ...draft, originalReturn }));
   };
 
-  /**
-   * 🔴 IG-013: 기한은 **사건마다** 진행된다(§18의2⑨ — 「해당하는 날이 속하는 달의 말일부터 6개월」).
-   * 종전엔 `violations[0].date`를 썼는데 `violations`는 입력 순서일 뿐 날짜순이 아니어서,
-   * 나중에 입력한 더 이른 사건의 기한이 화면에서 사라졌다. 면제된 사건은 §5항 부과 자체가
-   * 없으므로 ⑨의 신고·납부 의무도 없다 ⇒ **추징 대상(비면제) 위반만** 기한 산정에 넣는다.
-   */
-  const recaptureDates = (result?.perViolationDetail ?? [])
-    .filter((d) => !d.exempted && d.event.date)
-    .map((d) => d.event.date)
-    .sort();
-  const earliestRecaptureDate = recaptureDates[0];
-  const distinctRecaptureDates = Array.from(new Set(recaptureDates));
-  /** ②에 「고용 미달」 위반이 추징 대상으로 들어와 있는가 (③ 판정과의 모순 검출용). */
-  const hasEmploymentDropRecapture = (result?.perViolationDetail ?? []).some(
-    (d) => !d.exempted && d.event.type === "employment_drop",
-  );
-  const amendment =
-    result && earliestRecaptureDate ? buildAmendmentReturnData(result, earliestRecaptureDate) : null;
-
   return (
-    <div className="max-w-3xl mx-auto p-4 space-y-6">
+    <div className={`max-w-3xl mx-auto p-4 space-y-6 ${PRINT_CHOSEN_ONLY}`}>
       <header className="space-y-2">
         <h1 className="text-2xl font-bold">가업상속공제 사후관리 시뮬레이터</h1>
         <p className="text-sm text-muted-foreground">
@@ -313,38 +401,56 @@ function FamilyBusinessPostMgmtPageInner() {
       <section className="space-y-3">
         <h2 className="text-sm font-semibold">① 기본 정보</h2>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <CurrencyInput
-            label="가업상속공제 적용액 (추징 원금)"
-            value={appliedDeduction}
-            onChange={setAppliedDeduction}
-            hint="원 상속 시 적용된 §18의2 공제액"
-          />
-          <CurrencyInput
-            label="상속개시 당시 상속세 과세표준 (공제 적용 후)"
-            value={baseTaxableAmount}
-            onChange={setBaseTaxableAmount}
-            hint="추징세액 재계산 기준액 — 신고서상 과세표준(§18의2⑤). 산입액을 더해 상속세를 재계산"
-          />
-          <CurrencyInput
-            label="양도소득세 환원 공제 (§18의2⑩, 선택)"
-            value={cgtCreditAmount}
-            onChange={setCgtCreditAmount}
-            hint="가업상속 자산 양도 시 양도세 상당액 (없으면 비워두세요)"
-          />
+          {/* 가업이 둘 이상이면 합계는 아래 기업별 공제액에서 온다(고치지 않는다) */}
+          {!units && (
+            <CurrencyInput
+              label="가업상속공제 적용액 (추징 원금)"
+              value={appliedDeduction}
+              onChange={setAppliedDeduction}
+              hint="원 상속 시 적용된 §18의2 공제액"
+            />
+          )}
+          <div className="space-y-1">
+            <CurrencyInput
+              label="양도소득세 환원 공제 (§18의2⑩, 선택)"
+              value={cgtCreditAmount}
+              onChange={setCgtCreditAmount}
+              hint="가업상속 자산 양도 시 양도세 상당액 (없으면 비워두세요)"
+            />
+            <div data-testid="postmgmt-cgt-credit-2027-notice">
+              <ToneCard tone="amber">
+                <p className="text-xs">{FAMILY_BUSINESS_CGT_CREDIT_AMENDMENT_NOTICE}</p>
+              </ToneCard>
+            </div>
+          </div>
           <div className="space-y-1">
             <label className="block text-xs font-medium text-gray-600 dark:text-gray-400">
               상속개시일 (사망일) — 5년 기간 기준
             </label>
-            <DateInput value={deathDate} onChange={setDeathDate} />
+            <DateInput value={deathDate} onChange={setDeathDate} data-testid="fb-death-date" />
+            {deathDateBelowTaxFloor(deathDate) && (
+              <div data-testid="postmgmt-death-date-block">
+                <ToneCard tone="rose">
+                  <p className="text-xs">{PRE_2016_POSTMGMT_MESSAGE}</p>
+                </ToneCard>
+              </div>
+            )}
+            {familyBusinessAmendedEra(deathDate) && (
+              <div data-testid="postmgmt-family-business-amended-block">
+                <ToneCard tone="rose">
+                  <p className="text-xs">{FAMILY_BUSINESS_AMENDED_POSTMGMT_MESSAGE}</p>
+                </ToneCard>
+              </div>
+            )}
           </div>
           <div className="space-y-1">
             <label className="block text-xs font-medium text-gray-600 dark:text-gray-400">
               상속세 신고기한 (§67)
             </label>
-            <DateInput value={filingDeadline} onChange={setFilingDeadline} />
-            {!filingDeadline && autoFilingDeadline && (
+            <DateInput key={deathDate} value={manualFilingDeadline} onChange={handleFilingDeadlineChange} />
+            {!manualFilingDeadline && autoFilingDeadline && (
               <p className="text-micro text-muted-foreground">
-                자동: {autoFilingDeadline} (사망월 말일 + 6개월). {foreignAddressHeirCondition(deathDate)} 9개월이니 직접 입력하세요 — 직접 입력 시 우선.
+                자동: {autoFilingDeadline} (사망월 말일 + 6개월, 토·일·공휴일·근로자의 날이면 다음 날 — {NATIONAL_TAX_DEADLINE_SPECIAL_5}). {foreignAddressHeirCondition(deathDate)} 9개월이니 직접 입력하세요 — 직접 입력 시 우선.
               </p>
             )}
           </div>
@@ -369,13 +475,21 @@ function FamilyBusinessPostMgmtPageInner() {
             </p>
           </div>
         </div>
-        <ToggleCard
-          tone="emerald"
-          checked={ofzExemptionActive}
-          onCheckedChange={setOfzExemptionActive}
-          title="기회발전특구 특례 활성 (§15㉕)"
-          description="활성 시 가업 미종사 중 대표이사 미종사·업종변경(§15⑪1·2호)이 자동 면제됩니다. (1년 휴·폐업 3호는 면제 대상 아님)"
+        {units && <FamilyBusinessUnitsSummary units={units} ofzVisible={ofzVisible} onPatch={patchUnit} />}
+        <OriginalReturnFields
+          value={originalReturnForm}
+          onChange={setOriginalReturnForm}
+          originalDeduction={appliedDeduction}
         />
+        {!units && ofzVisible && (
+          <ToggleCard
+            tone="emerald"
+            checked={ofzExemptionActive}
+            onCheckedChange={setOfzExemptionActive}
+            title="기회발전특구 특례 (§15㉕)"
+            description="본사가 특구에 있거나 특구로 이전, 특구 안 상시 근무인원 연평균이 전체의 50% 이상(1·2호 모두). 대표이사 미종사는 면제, 업종 변경은 별표 업종만 면제. 1년 이상 휴·폐업은 대상 아님."
+          />
+        )}
         {usedDirectInput && (
           <div
             className="rounded-md border border-violet-200 bg-violet-50/40 dark:bg-violet-950/20 dark:border-violet-800 p-3 text-xs text-violet-700 dark:text-violet-300"
@@ -391,10 +505,25 @@ function FamilyBusinessPostMgmtPageInner() {
       <section className="space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-semibold">② 위반 사건</h2>
-          <Button type="button" variant="outline" size="sm" onClick={() => setViolations((p) => [...p, emptyViolation()])}>
+          <Button type="button" variant="outline" size="sm" className="print:hidden" onClick={() => setViolations((p) => [...p, emptyViolation()])}>
             + 사건 추가
           </Button>
         </div>
+        <FamilyBusinessDisposalFields
+          showPre2023={isPre2023}
+          pre2023Status={pre2023Status}
+          onPre2023StatusChange={setPre2023Status}
+          priorAssessedOn={priorOn}
+          onPriorAssessedOnChange={setPriorAssessedOn}
+          priorAssessedForced={isPre2023 && pre2023Status === "asset_disposal_only"}
+          priorAssessedValue={priorAssessedValue}
+          onPriorAssessedValueChange={setPriorAssessedValue}
+          showTotal={!units && (priorOn || violations.some((v) => v.type === "asset_disposal"))}
+          totalValue={totalBusinessAssetValue}
+          onTotalValueChange={setTotalBusinessAssetValue}
+          unitPriorInputs={units ? <FamilyBusinessUnitPriorInputs units={units} onPatch={patchUnit} /> : undefined}
+        />
+        {unitsWithDisposal && <FamilyBusinessUnitTotalFields units={unitsWithDisposal} onPatch={patchUnit} />}
         {violations.map((v, idx) => (
           <div key={idx} data-testid={`violation-${idx}`} className="rounded-lg border border-rose-200 bg-rose-50/40 dark:bg-rose-950/20 dark:border-rose-800 p-3 space-y-3">
             <div className="flex items-center justify-between">
@@ -405,16 +534,26 @@ function FamilyBusinessPostMgmtPageInner() {
                 <button
                   type="button"
                   onClick={() => setViolations((p) => p.filter((_, i) => i !== idx))}
-                  className="text-caption text-rose-700 hover:text-rose-800 underline dark:text-rose-400"
+                  className="text-caption text-rose-700 hover:text-rose-800 underline dark:text-rose-400 print:hidden"
                 >
                   삭제
                 </button>
               )}
             </div>
             <div className="space-y-1">
-              <label className="block text-xs font-medium text-gray-600 dark:text-gray-400">위반 발생일</label>
-              <DateInput value={v.date} onChange={(d) => updateViolation(idx, { date: d })} />
+              <label className="block text-xs font-medium text-gray-600 dark:text-gray-400">
+                {v.type === "fraud_conviction" ? "상속인에 대한 형 확정일" : "위반 발생일"}
+              </label>
+              <DateInput value={v.date} onChange={(d) => updateViolation(idx, { date: d })} data-testid={`fb-violation-date-${idx}`} />
             </div>
+            {units && (
+              <ViolationBusinessPicker
+                index={idx}
+                units={units}
+                value={v.businessKey}
+                onChange={(businessKey) => updateViolation(idx, { businessKey })}
+              />
+            )}
             <RadioCardGroup<FamilyBusinessViolationType>
               name={`violation-type-${idx}`}
               layout="stack"
@@ -433,16 +572,46 @@ function FamilyBusinessPostMgmtPageInner() {
                 onChange={(s) => updateViolation(idx, { cessationSubType: s })}
               />
             )}
+            {v.type === "business_cessation" && v.cessationSubType === "industry_change" && ofzVisible &&
+              (units ? units.some((u) => u.key === v.businessKey && u.ofzExempt) : ofzExemptionActive) && (
+              <ToggleCard
+                tone="emerald"
+                data-testid={`ofz-listed-industry-${idx}`}
+                checked={v.ofzListedIndustryConfirmed}
+                onCheckedChange={(x) => updateViolation(idx, { ofzListedIndustryConfirmed: x })}
+                title="상증령 별표에 따른 업종으로 변경했습니다"
+              />
+            )}
             {v.type === "asset_disposal" && (
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
-                <CurrencyInput label="처분 자산가액" value={v.disposedAssetValue} onChange={(x) => updateViolation(idx, { disposedAssetValue: x })} />
-                <CurrencyInput label="전체 가업용 자산가액" value={v.totalBusinessAssetValue} onChange={(x) => updateViolation(idx, { totalBusinessAssetValue: x })} />
-                <CurrencyInput label="종전 처분 제외분 (§15⑩, 선택)" value={v.priorDisposedExcluded} onChange={(x) => updateViolation(idx, { priorDisposedExcluded: x })} />
+              <CurrencyInput
+                label="이번에 처분한 자산의 가액"
+                value={v.disposedAssetValue}
+                onChange={(x) => updateViolation(idx, { disposedAssetValue: x })}
+                hint="상속개시일 현재 가액 — 양도가액이 아닙니다. 사업에 쓰지 않고 임대한 자산 포함(§15⑩2호)"
+              />
+            )}
+            {v.type === "fraud_conviction" && (
+              <div className="space-y-2">
+                <div className="space-y-1">
+                  <label className="block text-xs font-medium text-gray-600 dark:text-gray-400">조세포탈·회계부정 행위일</label>
+                  <DateInput value={v.actDate} onChange={(d) => updateViolation(idx, { actDate: d })} data-testid={`fb-act-date-${idx}`} />
+                </div>
+                <ToneCard tone="amber">
+                  <p className="text-xs">
+                    벌금형은 조세포탈이면 조세범 처벌법 §3① 각 호, 회계부정이면 재무제표상 변경 금액이 자산총액의 5% 이상인
+                    것만 해당합니다(상증령 §15⑲). 상속세 과세표준·세율 결정 전에 형이 확정된 경우(⑧1호, 공제 미적용)는 이
+                    계산기 대상이 아닙니다.
+                  </p>
+                </ToneCard>
               </div>
             )}
             {justifiableReasonsFor(v.type).length > 0 ? (
               <div className="space-y-1">
-                <label className="block text-xs font-medium text-gray-600 dark:text-gray-400">정당한 사유 (§15⑧, 선택 — 인정 시 추징 면제)</label>
+                <label className="block text-xs font-medium text-gray-600 dark:text-gray-400">
+                  {v.type === "share_decrease"
+                    ? "정당한 사유 (§15⑧) · 물납 (§18의2⑤3호 단서), 선택 — 인정 시 추징 면제"
+                    : "정당한 사유 (§15⑧, 선택 — 인정 시 추징 면제)"}
+                </label>
                 <select
                   data-testid={`justifiable-reason-${idx}`}
                   value={v.justifiableReasonCode}
@@ -454,10 +623,22 @@ function FamilyBusinessPostMgmtPageInner() {
                     <option key={o.value} value={o.value}>{o.label}</option>
                   ))}
                 </select>
+                {v.justifiableReasonCode !== "" && JUSTIFIABLE_REASON_PROVISO[v.justifiableReasonCode] && (
+                  <ToggleCard
+                    tone="amber"
+                    data-testid={`proviso-met-${idx}`}
+                    checked={v.provisoMet}
+                    onCheckedChange={(x) => updateViolation(idx, { provisoMet: x })}
+                    title="다음 요건을 갖췄습니다"
+                    description={JUSTIFIABLE_REASON_PROVISO[v.justifiableReasonCode]}
+                  />
+                )}
               </div>
             ) : (
               <p className="text-xs text-muted-foreground" data-testid={`justifiable-reason-none-${idx}`}>
-                고용 미달(§18의2⑤4호)에는 정당한 사유 규정이 없습니다 (상증령 §15⑧은 1~3호만 규정).
+                {v.type === "fraud_conviction"
+                  ? "이 유형에는 정당한 사유 규정이 없습니다."
+                  : "고용 미달(§18의2⑤4호)에는 정당한 사유 규정이 없습니다 (상증령 §15⑧은 1~3호만 규정)."}
               </p>
             )}
           </div>
@@ -465,15 +646,20 @@ function FamilyBusinessPostMgmtPageInner() {
       </section>
 
       {/* ③ 정규직·총급여 (간이) */}
-      <section className="space-y-3">
+      <section className={`space-y-3 ${employmentEnabled ? "" : "print:hidden"}`}>
         <h2 className="text-sm font-semibold">③ 정규직·총급여 (§18의2⑤4호, 선택)</h2>
+        {units && (
+          <p className="text-xs text-muted-foreground" data-testid="fb-postmgmt-employment-per-business">
+            가업이 둘 이상이면 「고용 미달」로 고른 위반 기업의 수치를 입력하세요. 여러 기업의 고용을 합산해 판정하는지는 확인 필요입니다.
+          </p>
+        )}
         <ToggleCard
           tone="sky"
           checked={employmentEnabled}
           onCheckedChange={setEmploymentEnabled}
           title="정규직·총급여 유지 판정 (간이)"
           data-testid="fb-postmgmt-employment-toggle"
-          description="5년 평균과 직전 2년 평균을 입력하면 4호(각 목 모두 90% 미달 = 위반) 판정. 60개월 정밀 모드는 후속."
+          description="5년 평균과 직전 2년 평균을 계산해 입력하면 4호(각 목 모두 90% 미달 = 위반)를 판정합니다."
         >
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2 pt-2">
             <div className="space-y-1">
@@ -492,130 +678,34 @@ function FamilyBusinessPostMgmtPageInner() {
         </ToggleCard>
       </section>
 
-      <Button type="button" onClick={handleCalculate} disabled={!canCalculate} className="w-full">
+      {inputError && (
+        <div data-testid="fb-postmgmt-input-error">
+          <ToneCard tone="rose">
+            <p className="text-xs">{inputError}</p>
+          </ToneCard>
+        </div>
+      )}
+      <Button type="button" onClick={handleCalculate} disabled={!canCalculate} className="w-full print:hidden">
         추징세액 계산
       </Button>
 
       {/* ④ 결과 */}
       {result && (
-        <section className="rounded-xl border-2 border-primary bg-primary/5 p-5 space-y-4" data-testid="fb-postmgmt-result">
-          <h2 className="text-sm font-semibold">사후관리 추징 결과</h2>
-          <div className="space-y-1.5">
-            <p className="text-xs text-muted-foreground">순 추징세액 (양도세 환원 공제 후)</p>
-            <p className="text-3xl font-bold tracking-tight" data-testid="fb-postmgmt-net">{formatKRW(result.netRecapture)}</p>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm pt-1">
-              <div>
-                <p className="text-xs text-muted-foreground">추징세액 합계 (재계산 증가분)</p>
-                <p className="font-semibold font-mono tabular-nums">{formatKRW(result.totalRecapture)}</p>
-                <p className="text-micro text-muted-foreground">과세가액 산입액 {formatKRW(result.totalAddback)} 재계산 (§18의2⑤)</p>
-              </div>
-              <div>
-                <p className="text-xs text-muted-foreground">이자상당액 (§15⑯)</p>
-                <p className="font-semibold font-mono tabular-nums text-amber-700 dark:text-amber-400">+ {formatKRW(result.totalInterest)}</p>
-              </div>
-              <div>
-                <p className="text-xs text-muted-foreground">양도세 환원 (§⑩)</p>
-                <p className="font-semibold font-mono tabular-nums text-emerald-700 dark:text-emerald-400">− {formatKRW(result.cgtCreditApplied)}</p>
-              </div>
-              <div>
-                <p className="text-xs text-muted-foreground">납부세액 (추징+이자)</p>
-                <p className="font-semibold font-mono tabular-nums">{formatKRW(result.netRecapture + result.totalInterest)}</p>
-              </div>
-            </div>
-          </div>
-
-          {/* 위반별 표 */}
-          <div className="border-t border-border pt-3">
-            <p className="text-xs font-semibold mb-2">위반별 상세</p>
-            <table className="w-full text-caption">
-              <thead>
-                <tr className="text-muted-foreground text-left">
-                  <th className="py-1">위반일</th>
-                  <th>유형</th>
-                  <th className="text-right">추징</th>
-                  <th className="text-right">이자</th>
-                  <th>신고·납부 기한 (§⑨)</th>
-                  <th>면제</th>
-                </tr>
-              </thead>
-              <tbody>
-                {result.perViolationDetail.map((d, i) => (
-                  <tr key={i} className="border-t border-border/50">
-                    <td className="py-1">{d.event.date}</td>
-                    <td>{VIOLATION_TYPE_OPTIONS.find((o) => o.value === d.event.type)?.label ?? d.event.type}</td>
-                    <td className="text-right font-mono tabular-nums">{formatKRW(d.recapture)}</td>
-                    <td className="text-right font-mono tabular-nums">{formatKRW(d.interest)}</td>
-                    <td className="font-mono tabular-nums" data-testid={`fb-postmgmt-deadline-${i}`}>
-                      {d.exempted || !d.event.date ? "—" : familyBusinessAmendmentDeadline(d.event.date)}
-                    </td>
-                    <td>{d.exempted ? `면제 (${exemptionReasonLabel(d.exemptionReason)})` : "—"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          {/* 정규직 4호 AND 판정 */}
-          {result.employmentResult && (
-            <div className="border-t border-border pt-3 text-xs space-y-1">
-              <p className="font-semibold">정규직·총급여 §⑤4호 판정 (각 목 모두 미달 = 위반)</p>
-              <p>정규직 5년 평균 {result.employmentResult.fiveYearAvg} / 기준 {result.employmentResult.threshold.toFixed(1)} → {result.employmentResult.employmentDrop ? "미달" : "유지"}</p>
-              <p>총급여 → {result.employmentResult.salaryDrop ? "미달" : "유지"}</p>
-              <p className={result.employmentResult.bothViolated ? "font-bold text-rose-700 dark:text-rose-400" : "text-emerald-700 dark:text-emerald-400"}>
-                4호 위반: {result.employmentResult.bothViolated ? "예 (가 AND 나)" : "아니오"}
-              </p>
-              {/* 🔴 IG-012: ③ 판정과 ② 선택이 어긋날 수 있다. 엔진의 위반 루프는 employmentResult를
-                  보지 않으므로, ②에서 「고용 미달」을 고르면 판정이 「아니오」여도 공제액 전액이
-                  추징된다. 한 화면이 반대되는 두 결론을 내지 않도록 그 사실을 명시한다. */}
-              {!result.employmentResult.bothViolated && hasEmploymentDropRecapture && (
-                <p className="rounded-md border border-amber-300 bg-amber-50/60 dark:bg-amber-950/20 dark:border-amber-800 p-2 text-amber-800 dark:text-amber-300" data-testid="fb-postmgmt-employment-conflict">
-                  ⚠️ ③ 판정은 <strong>4호 위반 아님</strong>인데 ②에 「고용 미달」 위반 사건이 입력되어 있습니다.
-                  추징세액은 ②의 입력만으로 산정되므로(③ 판정은 계산에 반영되지 않습니다), 위 추징액은
-                  4호 위반을 전제로 한 금액입니다. 둘 중 어느 쪽이 사실인지 확인하세요.
-                </p>
-              )}
-            </div>
-          )}
-
-          {/* 수정신고 + 6개월 배너 */}
-          {amendment && result.totalRecapture > 0 && (
-            <div className="border-t border-border pt-3 space-y-2">
-              <div
-                className="rounded-md border border-amber-300 bg-amber-50/60 dark:bg-amber-950/20 dark:border-amber-800 p-3 text-xs text-amber-800 dark:text-amber-300"
-                data-testid="fb-postmgmt-deadline-banner"
-              >
-                ⏰ <strong>신고·납부 기한 (§18의2⑨)</strong>: {amendment.amendmentDeadline}까지 (사유발생 월말 + 6개월)
-                {distinctRecaptureDates.length > 1 && (
-                  <span className="mt-1 block font-normal" data-testid="fb-postmgmt-multi-deadline">
-                    추징 대상 위반이 {distinctRecaptureDates.length}건이고 발생일이 서로 달라, 기한도 사건마다 따로 진행됩니다.
-                    위 날짜는 그중 <strong>가장 이른</strong> 기한이며 건별 기한은 「위반별 상세」 표에 있습니다.
-                  </span>
-                )}
-              </div>
-              <div>
-                <button
-                  type="button"
-                  aria-expanded={amendOpen}
-                  onClick={() => setAmendOpen((v) => !v)}
-                  className="flex items-center gap-2 text-xs font-semibold"
-                >
-                  <span>상속세 수정신고 데이터 (별지 제9호서식)</span>
-                  <span className={expandToggleClass("slate")} aria-hidden>{expandToggleLabel(amendOpen)}</span>
-                </button>
-                <ul className={`${amendOpen ? "" : "hidden print:block "}mt-2 space-y-1 text-caption`}>
-                  <li className="flex justify-between"><span className="text-muted-foreground">추가 결정세액</span><span className="font-mono tabular-nums">{formatKRW(amendment.additionalDeterminedTax)}</span></li>
-                  <li className="flex justify-between">{/* 🔴 G-41: 「가산세」가 아니다 — 상증법 §18의2⑤ 후단은 「이자상당액을 그 부과하는
-                      상속세에 **가산**한다」이고, 별지9호(2026.3.20. 개정)에서도 ㉖(이자상당액)과 ㊴(신고불성실가산세)는
-                      다른 칸이다. 국세기본법 §47의3① 괄호도 이자상당가산액을 가산세 base 에서 제외한다. */}
-                  <span className="text-muted-foreground">이자상당액 (별지9호 ㉖)</span><span className="font-mono tabular-nums">{formatKRW(amendment.interestPenalty)}</span></li>
-                  <li className="flex justify-between"><span className="text-muted-foreground">양도세 환원 공제(기납부)</span><span className="font-mono tabular-nums">{formatKRW(amendment.cgtCreditReceived)}</span></li>
-                  <li className="flex justify-between font-semibold"><span>최종 납부세액</span><span className="font-mono tabular-nums">{formatKRW(amendment.netPayable)}</span></li>
-                </ul>
-              </div>
-            </div>
-          )}
-        </section>
+        <>
+          <FamilyBusinessResultSection result={result} violationTypeLabel={violationTypeLabel} exemptionText={exemptionText} />
+          <BesshiBuppyo6Section
+            forms={buildBesshi6FromFamilyBusiness(result, {
+              deathDate,
+              appliedDeduction: parseAmount(appliedDeduction),
+              annualInterestRate: Number(interestRate),
+              businesses: draft.businesses,
+            })}
+          />
+        </>
       )}
+
+      {/* ⑤ 가업상속 납부유예(§72의2) 추징 — 공제와 별개 제도라 독립 입력 */}
+      <BesshiBuppyo7Calculator />
     </div>
   );
 }

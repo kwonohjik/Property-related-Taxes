@@ -20,6 +20,8 @@ import type { TransferTaxInput } from "@/lib/tax-engine/transfer-tax";
 import { toDate, toOptionalDate } from "@/lib/api/date-coerce";
 import { toEngineCarryoverTaxation } from "@/lib/api/carryover-engine-input";
 import { toEngineLandRebuild } from "@/lib/api/transfer-tax-schema-land-rebuild";
+import { toEngineSelfRebuiltHouse } from "@/lib/api/transfer-tax-schema-self-rebuild";
+import { toEngineLandSameHousehold } from "@/lib/api/transfer-tax-schema-land-household";
 import { mapTemporaryTwoHouseEraFacts } from "@/lib/api/temp-two-house-era-route-map";
 import { mapGiftHouseholdBasis } from "@/lib/api/gift-household-basis-route-map";
 import { mapReductionsToEngine } from "./route-reductions-mapper";
@@ -169,6 +171,7 @@ export function buildTransferEngineInput(
           resolvedDate: toOptionalDate(data.unavoidableOutsideCapitalHouse.resolvedDate),
           unresolvedAtTransfer: data.unavoidableOutsideCapitalHouse.unresolvedAtTransfer,
           houseId: data.unavoidableOutsideCapitalHouse.houseId,
+          regionCode: data.unavoidableOutsideCapitalHouse.regionCode,
         }
       : undefined,
     // ⑭ §155⑦ — acquisitionDate만 Date 변환 대상. 나머지는 boolean·number라 그대로 통과.
@@ -262,6 +265,8 @@ export function buildTransferEngineInput(
       : undefined,
     // ⑭ §155의3 상생임대주택 — `winWinContractDate`만 Date 변환(2021-12-20~2026-12-31 창 판정에 쓰인다).
     //   `winWinLeaseEndDate`도 2026 개정(제36737호) 양도기한 산정에 Date가 필요해 같이 변환한다.
+    // ⑭ §154⑧1호 자가 재건축 · 원조합원 기존주택 — Date 변환
+    selfRebuiltHouse: toEngineSelfRebuiltHouse(data.selfRebuiltHouse),
     winWinRentalHouse: data.winWinRentalHouse
       ? {
           winWinContractDate: toDate(
@@ -289,6 +294,7 @@ export function buildTransferEngineInput(
     // 양도일 현재 보유분만(양도일 당일·이후 취득 권리는 제외 — 코드 리뷰 결정 #1). 같은 날 취득분은 확인 필요 고지용으로 따로 싣는다.
     presaleRights: mapPresaleRightsToEngine(data.presaleRights, data.transferDate),
     sameDayAcquiredPresaleRights: mapSameDayPresaleRightsToEngine(data.presaleRights, data.transferDate),
+    undatedRightCount: data.undatedRightCount, // ⑭ SR1225-36 — 개수만 받은 권리(⑫가 명부 · 권리 목록과 함께 오는 것을 막는다)
     // ⑭ §89①4호 가·나목 분양권 게이트 — PR-D ⑧ 확인 echo (roster-required-other-assets §4-6).
     //   입력한 권리가 모두 양도일 이후 취득분이면 「없음」 확인을 다시 요구하지 않는다.
     householdNoPresaleRightsConfirmed: householdNoPresaleRightsConfirmedAtTransfer(
@@ -403,6 +409,9 @@ export function buildTransferEngineInput(
     landPartPriorHouseholdResidenceMonths: data.landPartPriorHouseholdResidenceMonths,
     // ⑭ 역방향 — 토지를 건물보다 나중에 취득한 주택의 토지 보유기간 중 거주 개월(구간 입력 · ④가 계산). 게이트·상한은 엔진 진입 leaf(`transfer-land-holding-residence.ts`)가 막는다. 직접 입력은 없고 엔진이 보유 개월로 상한한다.
     landHoldingResidenceMonths: data.landHoldingResidenceMonths,
+    // ⑭ 나중 취득 부수토지 거주요건의 토지 취득일 기준 조정대상지역 여부
+    landWasRegulatedAtAcquisition: data.landWasRegulatedAtAcquisition,
+    landSameHousehold: toEngineLandSameHousehold(data.landSameHousehold), // ⑭ 증여·상속 토지의 동일세대 사실
     // ⑭ 구주택 멸실·신축 통산(해석 (5)) — Date 변환은 공용 변환기. 컴패니언은 매핑하지 않는다(⑫가 명시 거부).
     landRebuildPriorHouse: toEngineLandRebuild(data.landRebuildPriorHouse),
     // ⑭ 주택 split 파트 이월과세(§97의2①) — 와이어(사건 1벌 + 파트 N벌) → 엔진 input. Date 변환·증여세 안분은 합성기가 한다(TypeScript 미감지 영역).
@@ -445,6 +454,7 @@ export function buildTransferEngineInput(
     acquisitionArea: data.acquisitionArea,
     selfOwns: data.selfOwns,
     buildingOwnerSameHousehold: data.buildingOwnerSameHousehold,
+    landOnlyBuildingSoldTogether: data.landOnlyBuildingSoldTogether, // SR1225-140
     buildingOwnerHouseholdMerged: data.buildingOwnerHouseholdMerged,
     buildingOwnerHouseholdMergeDate: toOptionalDate(data.buildingOwnerHouseholdMergeDate),
     // 1990.8.30. 이전 취득 토지 기준시가 환산 · 상속 취득가액 의제 · 상속 주택 환산 보조 · 상속 상가 §164⑥ —

@@ -24,6 +24,7 @@
  *   전처리 단계의 계산근거가 결과에서 조용히 사라진다.
  */
 
+import { houseJudgmentView } from "./house-judgment-view";
 import { calculatePre1990LandValuation } from "./pre-1990-land-valuation";
 import type { Pre1990LandValuationResult } from "./pre-1990-land-valuation";
 import {
@@ -395,8 +396,9 @@ export function runSurchargeAndLandSteps(
     }),
   });
 
+  // 겸용 토지 파트 카드의 §154①·§155 선판정(중과 배제)도 주택의 취득일로 본다(`house-judgment-view.ts`).
   const multiHouseSurchargeResult = runMultiHouseSurchargeStep(
-    workingInput,
+    houseJudgmentView(workingInput),
     parsedRates,
     steps,
     surchargeExclusionByReduction,
@@ -423,8 +425,8 @@ export function runSurchargeAndLandSteps(
     steps.push(buildSurchargeExclusionStep(withSurchargeExclusionRegime(
       surchargeExclusionByReduction,
       {
-        countedRightCount: noRosterCountedRightCount(workingInput.presaleRights),
-        effectiveHouseCount: workingInput.householdHousingCount + noRosterCountedRightCount(workingInput.presaleRights),
+        countedRightCount: noRosterCountedRightCount(workingInput.presaleRights, workingInput.undatedRightCount), // SR1225-36
+        effectiveHouseCount: workingInput.householdHousingCount + noRosterCountedRightCount(workingInput.presaleRights, workingInput.undatedRightCount),
       },
     )));
   }

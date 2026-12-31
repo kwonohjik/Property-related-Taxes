@@ -96,11 +96,7 @@ export function LatePaymentPenaltyFields({
         />
         <FieldCard
           label="법정납부기한"
-          hint={
-            statutoryDeadlineHint
-              ? `상증법 §70① — 신고기한과 같습니다 (이 신고의 신고기한: ${statutoryDeadlineHint}). 분납(§70②)은 2개월 뒤가 기한입니다.`
-              : "상증법 §70① — 신고기한과 같습니다. 분납(§70②)은 2개월 뒤가 기한입니다."
-          }
+          hint={`상증법 §70① — 신고기한과 같습니다${statutoryDeadlineHint ? ` (이 신고의 신고기한: ${statutoryDeadlineHint})` : ""}.${filingStatus === "late" ? "" : " 분납(§70②)은 2개월 뒤가 기한입니다."}`}
         >
           <DateInput value={paymentDeadline} onChange={(v) => onChange({ paymentDeadline: v })} />
         </FieldCard>
@@ -129,7 +125,7 @@ export function LatePaymentPenaltyFields({
             tone="rose"
             variant="chip"
             title="기한 내 신고·납부 후 평가로 경정"
-            description="법정신고기한까지 신고·납부했는데 그 뒤 재산 평가로 과세표준·세액이 결정·경정된 경우에는 납부지연가산세를 적용하지 않습니다 (국세기본법 §47의4③6호)"
+            description="법정신고기한까지 신고·납부했는데 그 뒤 평가심의위원회를 거친 재산 평가로 과세표준·세액이 2021.1.1. 이후 결정·경정되면 납부지연가산세를 적용하지 않습니다 (국세기본법 §47의4③6호 · 2020.12.22. 개정 부칙 §5①)"
             checked={paidOnTimeThenRevalued}
             onCheckedChange={(v) => onChange({ paidOnTimeThenRevalued: v })}
           />

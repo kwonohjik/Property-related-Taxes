@@ -59,6 +59,7 @@ import { FarmlandReductionCard } from "@/components/calc/results/FarmlandReducti
 import { NomineeAggregationBasisCard } from "@/components/calc/results/NomineeAggregationBasisCard";
 import { GiftDeductionTransitionNote } from "@/components/calc/results/GiftDeductionTransitionNote";
 import { GiftDisasterLossDetailCard } from "@/components/calc/results/GiftDisasterLossDetailCard";
+import { GiftCasualtyBesshiSections } from "@/components/calc/results/GiftCasualtyBesshiSections";
 import { GiftTwoStreamDetailSection } from "@/components/calc/results/GiftTwoStreamDetailSection";
 import { hasGiftTwoStreamDetail } from "@/components/calc/results/GiftTwoStreamDetailSection";
 import { GiftCoreResultCard } from "@/components/calc/results/GiftCoreResultCard";
@@ -127,6 +128,7 @@ interface Props {
       | "financial"
       | "deposit"
       | "other";
+    valuationMethodCode?: string;
     propertyName?: string;
     propertyLocation?: string;
   }>;
@@ -135,6 +137,8 @@ interface Props {
   /** 분납 입력 (Step3, §70②) — 결정세액 미영향 투영 */
   splitPaymentEnabled?: boolean;
   splitPaymentAmount?: string;
+  /** 기한 후 신고일 — 기한 후 신고가 아니면 undefined. 있으면 분납 카드가 분납하지 않는 이유를 적는다 */
+  lateFilingDate?: string;
   /** 연부연납 입력 (Step3, §71·§72) — 결정세액 미영향 투영, 결과 화면 일정표만 */
   installment?: {
     enabled: boolean;
@@ -164,6 +168,8 @@ interface Props {
   simultaneousResultLabels?: string[];
   /** 건 0의 donor — 합계 카드 레이블용 */
   mainDonor?: GiftDonorRelation;
+  /** 추가 건별 증여재산 (`simultaneousResults`와 같은 순서) — 별지 제6호서식 재산종류·소재지 */
+  simultaneousEstateItems?: EstateItem[][];
 }
 
 export function GiftTaxResultView({
@@ -181,6 +187,7 @@ export function GiftTaxResultView({
   statutoryDeadline,
   splitPaymentEnabled = false,
   splitPaymentAmount = "",
+  lateFilingDate,
   installment,
   transferTaxResults = [],
   transferTaxError,
@@ -189,6 +196,7 @@ export function GiftTaxResultView({
   simultaneousResults,
   simultaneousResultLabels,
   mainDonor,
+  simultaneousEstateItems,
 }: Props) {
   const [showValuation, setShowValuation] = useState(false);
   const [pdfBusy, setPdfBusy] = useState(false);
@@ -255,7 +263,7 @@ export function GiftTaxResultView({
         // 동시증여 추가 건(건 1..N)은 별지 제10호서식·주의 사항·합계를 PDF에도 싣는다 — gift-besshi-pages·gift-warning-notes가 읽는다
         // (이력 자동 저장과 같은 모양 — GiftTaxForm)
         resultData: withGiftSimultaneousResults(result, simultaneousResults, simultaneousResultLabels),
-        inputData: buildGiftPdfInputData({ estateItems, priorGifts, giftDate, mainDonor }),
+        inputData: buildGiftPdfInputData({ estateItems, priorGifts, giftDate, mainDonor, simultaneousEstateItems }),
         selectedSectionIds: pdfSections,
         filename: `증여세_계산결과_${formatIsoStamp()}.pdf`,
       });
@@ -281,8 +289,8 @@ export function GiftTaxResultView({
 
   // 현재 결과뷰에 실제 렌더되는 leaf id (각 섹션 렌더 가드와 1:1 — 설계 §2.1)
   const availablePrintIds = useMemo(
-    () => buildGiftAvailablePrintIds({ result, estateItems, priorGifts, transferTaxResults, transferTaxError, stockTransferTaxResults, simpleGiftResult, simultaneousResults, filingDeadline: giftDueDates?.filing }),
-    [result, estateItems, priorGifts, transferTaxResults, transferTaxError, stockTransferTaxResults, simpleGiftResult, simultaneousResults, giftDueDates],
+    () => buildGiftAvailablePrintIds({ result, estateItems, priorGifts, transferTaxResults, transferTaxError, stockTransferTaxResults, simpleGiftResult, simultaneousResults, filingDeadline: giftDueDates?.filing, installmentEnabled: installment?.enabled }),
+    [result, estateItems, priorGifts, transferTaxResults, transferTaxError, stockTransferTaxResults, simpleGiftResult, simultaneousResults, giftDueDates, installment?.enabled],
   );
 
   return (
@@ -384,6 +392,17 @@ export function GiftTaxResultView({
         simultaneousResults={simultaneousResults}
         simultaneousResultLabels={simultaneousResultLabels}
         mainDonor={mainDonor}
+        selectedPrintIds={selectedPrintIds}
+      />
+
+      {/* 별지 제6호서식 재해손실 공제신고서 (§54) — 뺀 공제액이 있는 증여 건마다 */}
+      <GiftCasualtyBesshiSections
+        result={result}
+        estateItems={estateItems}
+        simultaneousResults={simultaneousResults}
+        simultaneousItems={simultaneousEstateItems}
+        simultaneousLabels={simultaneousResultLabels}
+        giftDate={giftDate}
         selectedPrintIds={selectedPrintIds}
       />
 
@@ -502,7 +521,11 @@ export function GiftTaxResultView({
                 specialTreatmentType: pg.specialTreatmentType,
                 donorDeceasedDate: pg.donorDeceasedDate,
                 sameDonorAsCurrent: pg.sameDonorAsCurrent,
+                // §71 전액 감면 농지(㉯ 0)는 합산에 들지 않는다 — 부표 1 본문 판정에 필요
+                farmlandReductionApplied: pg.farmlandReductionApplied,
+                farmlandTaxablePortion: pg.farmlandTaxablePortion,
                 propertyCategory: pg.propertyCategory,
+                valuationMethodCode: pg.valuationMethodCode,
                 propertyName: pg.propertyName,
                 propertyLocation: pg.propertyLocation,
               }))}
@@ -535,7 +558,11 @@ export function GiftTaxResultView({
                 specialTreatmentType: pg.specialTreatmentType,
                 donorDeceasedDate: pg.donorDeceasedDate,
                 sameDonorAsCurrent: pg.sameDonorAsCurrent,
+                // §71 전액 감면 농지(㉯ 0)는 합산에 들지 않는다 — 부표 1 본문 판정에 필요
+                farmlandReductionApplied: pg.farmlandReductionApplied,
+                farmlandTaxablePortion: pg.farmlandTaxablePortion,
                 propertyCategory: pg.propertyCategory,
+                valuationMethodCode: pg.valuationMethodCode,
                 propertyName: pg.propertyName,
                 propertyLocation: pg.propertyLocation,
               }))}
@@ -606,6 +633,7 @@ export function GiftTaxResultView({
               splitPaymentAmount={
                 splitPaymentAmount ? parseAmount(splitPaymentAmount) : undefined
               }
+              lateFilingDate={lateFilingDate}
               heading="수증자 몫 (일반·합산배제·특례분 합계)"
               testIdSuffix="-donee"
             />
@@ -615,6 +643,11 @@ export function GiftTaxResultView({
               filingDeadline={giftDueDates?.filing}
               installmentDueDate={giftDueDates?.installment}
               splitPaymentEnabled={splitPaymentEnabled}
+              // 서식이 둘 이상이면 희망액은 빈칸 또는 0만 통과한다 — 엔진이 모든 몫에 같이 적용한다
+              splitPaymentAmount={
+                splitPaymentAmount ? parseAmount(splitPaymentAmount) : undefined
+              }
+              lateFilingDate={lateFilingDate}
               heading={
                 isNomineeTransitionDate(giftDate ?? result.appliedLawDate)
                   ? "명의신탁 의제분 (실제소유자) — 2018.12.31. 개정 부칙 §6 해당 시 종전 규정(확인 필요)"
@@ -633,6 +666,7 @@ export function GiftTaxResultView({
             splitPaymentAmount={
               splitPaymentAmount ? parseAmount(splitPaymentAmount) : undefined
             }
+            lateFilingDate={lateFilingDate}
           />
         )}
       </PrintSection>

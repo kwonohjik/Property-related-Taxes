@@ -37,6 +37,7 @@ import {
 import { aptDeadlineExtensionIncomplete, rentalUnitAptDeadlineInScope } from "./apt-deadline-extension-scope";
 import { fieldError } from "./transfer-tax-validate-field";
 import { rentalResidenceRequirementStatus } from "./rental-residence-requirement-status";
+import { rentalEraAcquisitionDateOf } from "./rental-residence-requirement-status";
 import { primaryAcquisitionDateOf } from "./transfer-tax-api-carryover";
 import { priorResidenceTransferDateRange } from "@/lib/tax-engine/transfer-tax/rental-housing-exception/prior-residence-range";
 import { toOptionalDate } from "@/lib/api/date-coerce";
@@ -343,7 +344,7 @@ export function validateRentalHousingException(
   const asksTransitionBasis = mode === "facts" || requirePriorHistory;
   const isStandalone154_10Path = rh.scenario === "B" && rh.rentalUnits.length === 0;
   const transitionDeclarable = isStandalone154_10Path
-    ? !!acquisitionDate && !isPreLifetimeLimitRegime(new Date(acquisitionDate), false, "")
+    ? !!acquisitionDate && !isPreLifetimeLimitRegime(rentalEraAcquisitionDateOf(asset) ?? new Date(acquisitionDate), false, "")
     : inLifetimeEraBase;
   if (asksTransitionBasis && transitionDeclarable && rh.residenceTransitionUnderAddendum === true && !rh.residenceTransitionBasis) {
     return `${label}: 2019.2.12 부칙 경과조치의 사유(당시 거주 · 그 전 계약금 지급과 임대주택 등록 여부)를 선택하세요 (대통령령 제29523호 부칙 제7조②).`;
@@ -471,7 +472,11 @@ export function validateRentalHousingException(
     return fieldError(acquisitionDateField, `${label}: 장기임대주택 특례 — 거주주택 ${acquisitionDateLabel}을 입력하세요.`);
   }
 
-  const requirementText = st.priorMonths > 0 ? `${st.residenceMonths}개월 — 같은 세대 거주 통산 ${st.priorMonths}개월 포함` : `${st.residenceMonths}개월`;
+  const included = [
+    ...(st.priorMonths > 0 ? [`같은 세대 거주 통산 ${st.priorMonths}개월`] : []),
+    ...(st.rebuildMonths > 0 ? [`헐린 주택 거주 ${st.rebuildMonths}개월`] : []),
+  ].join(" · ");
+  const requirementText = included ? `${st.residenceMonths}개월 — ${included} 포함` : `${st.residenceMonths}개월`;
 
   if (preRegime154_10) {
     // 「종전규정」 — §154① 원칙: 취득 당시 조정대상지역인 경우에만 거주 2년(일반 거주기간)

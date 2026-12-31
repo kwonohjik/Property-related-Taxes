@@ -17,6 +17,7 @@
  * 지방세법 §13⑤·§13의2·시행령 §28의2~§28의6
  */
 
+import { isRealtyProperty } from "../acquisition-non-realty-rate";
 import { ACQUISITION, ACQUISITION_CONST } from "../legal-codes";
 import type { SurchargeDecision } from "../types/acquisition.types";
 
@@ -98,6 +99,8 @@ export interface SurchargeCheckInput {
   // ── [P1-4] 시가표준액 저가 배제 ──
   /** 전체 주택 시가표준액 (지분/부속토지 취득 시 전체 주택 기준) */
   wholeHouseStandardValue?: number;
+  /** 주택의 부속토지만 취득 — 생애최초 가액 요건의 전체 주택 환산 */
+  isHouseLandOnly?: boolean;
   /**
    * 해당 주택 시가표준액 — §13의2② 3억 임계 판정의 fallback.
    * R3-03: 단일주택 증여 등 wholeHouseStandardValue 미입력 시 이 값으로 3억 임계를
@@ -614,7 +617,7 @@ export function assessSurcharge(input: SurchargeCheckInput): ExtendedSurchargeDe
         ? "유상·무상 분리 계산 — 유상분(부담부증여는 채무 승계액)·무상분 중과는 부분별로 따로 판정합니다 (세액 명세 참고)"
         : multiResult.reason,
     );
-  } else {
+  } else if (isRealtyProperty(input.propertyType)) {
     exceptions.push("비주택 취득 — 다주택 중과 §13의2① 미적용");
   }
 

@@ -80,7 +80,7 @@ export interface GiftDisasterLossInput {
 
 /**
  * 주택부수토지 지역 구분 — 소득세 시행령 §154⑦ 배율 결정.
- * - metro_residential_commercial_industrial: 수도권 주거·상업·공업지역 → 3배
+ * - metro_residential_commercial_industrial: 수도권 주거·상업·공업지역 → 3배 (2022.1.1. 전 상속은 5배)
  * - metro_green: 수도권 녹지지역 → 5배
  * - non_metro: 수도권 밖 도시지역 → 5배
  * - other: 그 밖의 토지 → 10배
@@ -114,8 +114,15 @@ export interface InheritanceDeductionInput {
   cohabitHouseStdPrice?: number;
   /** §23의2① 담보된 피상속인 채무(저당). cohabitHouseStdPrice(gross)에서 엔진이 단일 차감. */
   cohabitSecuredDebt?: number;
+  /**
+   * 담보된 채무로 보아 빼겠다고 입력한 동거주택 임대보증금·전세금. 미입력이면 빼지 않는다(직접 해석 미확인 —
+   * 자산 카드의 leaseDeposit을 자동으로 넣지 않는다). 0은 「뺄 것 없음」. 담보채무와 같은 시기(2017.1.1. 이후).
+   */
+  cohabitLeaseDeposit?: number;
   /** 영농상속 — 농지·목장용지·어선 가액 */
   farmingAssetValue?: number;
+  /** 2016.2.5. 전 + 영농 분류 자산(산입분) 평가액 합계를 넘는 금액 — 영농상속재산 전부를 영농 상속인이 받았다는 확인. 없으면 직접 입력액을 공제하지 않는다 */
+  farmingWholeReceiptConfirmed?: boolean;
   /** 가업상속 — 가업상속재산가액 */
   familyBusinessValue?: number;
   /** 가업 영위 기간 (년) */
@@ -205,6 +212,11 @@ export interface InheritanceDeductionInput {
    * ★ Pre-Do stub (2026-06-07): 타입만 추가, 엔진 분기 미구현 — anchor 실패 확보용.
    */
   isUnfiled?: boolean;
+  /**
+   * 2020.1.1. 전 기한후신고 — §21① 단서로 일괄공제 5억 고정(`isLumpSumFixedByLateFiling`).
+   * 오케스트레이터가 filingPenalty에서 파생해 덮어쓴다. ⑫에는 두지 않는다(클라이언트 값은 지워진다).
+   */
+  lateFiledBefore2020?: boolean;
 
   // ===== Phase 3 (2026-06-07) — G4 §23의2① 주택부수토지 면적한도 =====
   /**
@@ -226,7 +238,7 @@ export interface InheritanceDeductionInput {
 
   /**
    * 주택부수토지 지역 구분 — 소득세 시행령 §154⑦ 배율 결정.
-   * - metro_residential_commercial_industrial: 수도권 주거·상업·공업지역 → 3배 (§154⑦1호가)
+   * - metro_residential_commercial_industrial: 수도권 주거·상업·공업지역 → 3배 (§154⑦1호가, 2022.1.1. 전 상속은 5배)
    * - metro_green: 수도권 녹지지역 → 5배 (§154⑦1호나)
    * - non_metro: 수도권 밖 도시지역 → 5배 (§154⑦1호다)
    * - other: 그 밖의 토지 → 10배 (§154⑦2호)

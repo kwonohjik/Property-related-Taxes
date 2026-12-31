@@ -73,7 +73,8 @@ export function buildRentalHousingVerdict(
   const eligibility = judgeRentalHousingEligibility(input);
   if (!eligibility) return null;
   const exceeded = composition?.status === "exceeded" ? composition : undefined;
-  const compositionNotice = exceeded?.confirmNotice && eligibility.passed ? [exceeded.confirmNotice] : [];
+  const confirmNotice = composition && composition.status !== "undetermined" ? composition.confirmNotice : undefined;
+  const compositionNotice = confirmNotice && eligibility.passed ? [confirmNotice] : [];
   const unitSuccessions = (eligibility.perUnitVerdict ?? []).flatMap((v) =>
     v.succession ? [{ unitIndex: v.unitIndex, ...v.succession }] : [],
   );

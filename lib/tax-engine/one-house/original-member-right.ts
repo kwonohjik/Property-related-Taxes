@@ -205,20 +205,25 @@ function judgeTiming(input: OriginalMemberInput, right: PresaleRight, oneYearWai
   };
 }
 
-/** 기존주택 원조합원으로 읽은 결론 — 2주택 축(⑦·⑩·⑪ 준용)은 판정하지 않는다. */
+/**
+ * 기존주택 원조합원으로 읽은 결론.
+ *
+ * 2주택 축(⑦·⑩·⑪ 준용)은 §155①이 **확정 불성립**이면 직접 적용과 똑같이 배제한다 — 준용할 요건이 없어 특수주택이 있다고 결론이 달라지지
+ * 않는다(사용자 승인 2026-12-30). 요건을 갖췄거나 모르면 그 겹침을 다룬 해석이 없어 종전대로 판정 보류다.
+ */
 function asOriginalMember(
   input: OriginalMemberInput,
   right: PresaleRight,
   oneYearWaived: boolean,
   viaArticle: string | undefined,
 ): Article89Clause2Result {
-  if (viaArticle) {
+  const t = judgeTiming(input, right, oneYearWaived);
+  if (viaArticle && t.kind !== "unmet") {
     return {
       status: "undetermined",
       openArticles: [`${TRANSFER.ORIGINAL_MEMBER_RIGHT_TEMP_TWO_HOUSE}${ORIGINAL_MEMBER_OPEN_ARTICLE_MARK}${viaArticle} 경로)`],
     };
   }
-  const t = judgeTiming(input, right, oneYearWaived);
   if (t.kind === "met") {
     return { status: "exception_met", exception: TRANSFER.ORIGINAL_MEMBER_RIGHT_TEMP_TWO_HOUSE, deadline: t.deadline };
   }

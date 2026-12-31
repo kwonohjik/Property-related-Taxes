@@ -20,6 +20,7 @@ import { NavButton, CtaButton, WizardBackNav } from "@/components/calc/shared/Wi
 import { ValidationWarnings } from "@/components/calc/shared/ValidationWarnings";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { SURCHARGE_STEPS, JUDGMENT_RESULT_STEP } from "@/components/calc/one-house/judgment-steps";
 import { MultiHouseSurchargeSidebar } from "@/components/calc/multi-house-surcharge/MultiHouseSurchargeSidebar";
 import { Step1 } from "@/app/calc/one-house-exemption/steps/Step1";
 import { Step2 } from "@/app/calc/one-house-exemption/steps/Step2";
@@ -43,10 +44,7 @@ import { handoffRemainingInputs } from "@/lib/calc/judgment-handoff-remaining";
 import { swapSellingHouse } from "@/lib/calc/swap-selling-house";
 import { RegulatedAreaAssumptionLine } from "@/components/calc/results/transfer/RegulatedAreaAssumptionLine";
 
-/** ⚠️ 사이드바 `STEP_LABELS`와 같은 문자열 — 파일명 Step3(양도 대상)이 2번째, Step2(보유 주택)가 3번째다(1주택 메뉴와 같은 이유). */
-const SURCHARGE_STEPS = ["세대", "양도 대상 주택", "보유 주택·권리", "판정 결과", "세부담 시뮬레이션"] as const;
 const SELLING_STEP = 1;
-const RESULT_STEP = 3;
 /** 선택 단계(T9) — 결과 화면 안 입력은 판정 결과를 지우므로 결과 뒤 단계로 둔다 */
 const SIMULATION_STEP = 4;
 
@@ -96,14 +94,14 @@ export default function MultiHouseSurchargeCalculator() {
   /** 경고는 파생값 — store에 넣지 않는다. 결과 단계에서는 전 단계를 모은다(건너뛴 단계의 경고를 놓치지 않게). */
   const stepWarnings = useMemo(
     () =>
-      currentStep >= RESULT_STEP ? validateAllSurchargeSteps(formData) : validateSurchargeStepByIndex(formData, currentStep),
+      currentStep >= JUDGMENT_RESULT_STEP ? validateAllSurchargeSteps(formData) : validateSurchargeStepByIndex(formData, currentStep),
     [formData, currentStep],
   );
 
   /** 앞 단계의 차단 오류를 건너뛰지 못하게 그 단계로 데려간다(1주택 메뉴 F-2와 같은 관문). 반환값은 「막았는가」. */
   const blockOnFirstInvalidStep = useCallback(
     (upTo: number): boolean => {
-      for (let i = 0; i < upTo && i < RESULT_STEP; i++) {
+      for (let i = 0; i < upTo && i < JUDGMENT_RESULT_STEP; i++) {
         const first = validateSurchargeStepByIndex(formData, i).find((e) => e.severity === "error");
         if (!first) continue;
         setError(first.message);
@@ -161,7 +159,7 @@ export default function MultiHouseSurchargeCalculator() {
     // MHS2612-MS-62 — `?new=1` 재진입 중에는 초기화 전 폼으로 판정하지 않는다(부모 reset effect가 곧 ①로 보낸다). 관문보다 앞.
     if (hasNewParam()) return;
     // 마지막 관문 — 어떤 경로로 결과 단계에 왔든 판정 불가 입력으로는 판정하지 않는다.
-    if (blockOnFirstInvalidStep(RESULT_STEP)) return;
+    if (blockOnFirstInvalidStep(JUDGMENT_RESULT_STEP)) return;
     /*
       응답은 그 요청을 만든 폼·의뢰인에게만 귀속된다(1주택 메뉴 S13-2·S13-3) — 기다리는 동안 입력이나 의뢰인이 바뀌면
       늦게 도착한 옛 판정을 버린다. `updateFormData`·`reset`은 늘 새 폼 객체를 만들므로 참조 비교로 충분하다.
@@ -187,7 +185,7 @@ export default function MultiHouseSurchargeCalculator() {
    * 귀속 가드는 판정과 같고, 시뮬레이션 입력이 그사이 바뀌어도 늦은 응답을 버린다.
    */
   const handleSimulate = useCallback(async () => {
-    if (blockOnFirstInvalidStep(RESULT_STEP)) return;
+    if (blockOnFirstInvalidStep(JUDGMENT_RESULT_STEP)) return;
     const inputError = surchargeSimulationInputError(simulationInput);
     if (inputError) {
       setError(inputError);
@@ -214,7 +212,7 @@ export default function MultiHouseSurchargeCalculator() {
     }
   }, [formData, simulationInput, activeClientId, setLoading, setError, setResult, blockOnFirstInvalidStep]);
 
-  const isResult = currentStep >= RESULT_STEP && result !== null;
+  const isResult = currentStep >= JUDGMENT_RESULT_STEP && result !== null;
 
   /**
    * D3d 「이 사실로 양도세 계산」 — 넘기는 것은 **폼(사실)** 이다. 계산기는 같은 엔진으로 다시 판정한다. 판정 이력을 남기지 않으므로(D4)
@@ -228,7 +226,7 @@ export default function MultiHouseSurchargeCalculator() {
   const onStepClick = useCallback(
     (target: number) => {
       // 결과 단계 제자리 클릭은 무시 — 오류와 「다시 판정하기」를 지우면 1회 가드 때문에 재판정도 없이 멈춘다(S13-12).
-      if (target === currentStep && currentStep === RESULT_STEP) return;
+      if (target === currentStep && currentStep === JUDGMENT_RESULT_STEP) return;
       if (target > currentStep && blockOnFirstInvalidStep(target)) return;
       setError(null);
       setSwapNotice(null);
@@ -285,7 +283,7 @@ export default function MultiHouseSurchargeCalculator() {
         </div>
 
         {/* 결과 단계의 오류는 StepResult가 재시도 버튼과 함께 띄운다. */}
-        {error && currentStep < RESULT_STEP && (
+        {error && currentStep < JUDGMENT_RESULT_STEP && (
           <div className="mb-4 whitespace-pre-line rounded-lg border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/30 px-4 py-3 text-sm text-rose-700 dark:text-rose-300">
             {error}
           </div>
@@ -320,7 +318,7 @@ export default function MultiHouseSurchargeCalculator() {
 
         <ValidationWarnings
           items={stepWarnings}
-          title={currentStep === RESULT_STEP ? "판정 시 전제된 주의사항" : "확인이 필요합니다"}
+          title={currentStep === JUDGMENT_RESULT_STEP ? "판정 시 전제된 주의사항" : "확인이 필요합니다"}
           testId="surcharge-validation-warnings"
         />
 
@@ -330,10 +328,10 @@ export default function MultiHouseSurchargeCalculator() {
             {currentStep === 1 && <Step3 form={formData} onChange={updateFormData} menu="surcharge" />}
             {currentStep === 2 && <Step2 form={formData} onChange={updateFormData} menu="surcharge" />}
             {/* 양도일 조정대상지역 여부가 중과를 가른다 — 주소 문자열 판정의 가정을 1주택 메뉴·계산기와 같은 줄로 알린다. */}
-            {currentStep === RESULT_STEP && result !== null && (
+            {currentStep === JUDGMENT_RESULT_STEP && result !== null && (
               <RegulatedAreaAssumptionLine form={formData} selectWhere="judgment" />
             )}
-            {currentStep === RESULT_STEP && (
+            {currentStep === JUDGMENT_RESULT_STEP && (
               <StepResult
                 result={result}
                 error={error}
@@ -374,14 +372,14 @@ export default function MultiHouseSurchargeCalculator() {
                       return;
                     }
                     setError(null);
-                    setStep(RESULT_STEP);
+                    setStep(JUDGMENT_RESULT_STEP);
                     // 판정 호출은 StepResult가 마운트되며 1회 실행한다.
                   }}
                 >
                   판정 결과 보기
                 </CtaButton>
               )}
-              {currentStep === RESULT_STEP && result !== null && (
+              {currentStep === JUDGMENT_RESULT_STEP && result !== null && (
                 <NavButton
                   direction="next"
                   label="세부담 시뮬레이션"

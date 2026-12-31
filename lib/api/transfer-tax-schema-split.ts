@@ -23,6 +23,7 @@
 import { z } from "zod";
 import { splitCarryoverShape } from "./transfer-tax-schema-split-carryover";
 import { landRebuildShape } from "./transfer-tax-schema-land-rebuild";
+import { landSameHouseholdShape } from "./transfer-tax-schema-land-household";
 
 export const splitAcquisitionShape = {
   // ─── 취득일 분리 (소득령 §166⑥) ────────────────────────────
@@ -63,6 +64,9 @@ export const splitAcquisitionShape = {
    * 게이트(토지가 나중 취득)·정수·거주 합계 이하는 refine이 `transfer-land-holding-residence.ts` leaf로 막는다(엔진·⑧과 같은 규칙) — 컴패니언도 받는다(strip하면 직접 입력 상한이 대신 걸려 값이 갈린다).
    */
   landHoldingResidenceMonths: z.number().int().nonnegative().optional(),
+  /** 토지(카드) 취득일 기준 조정대상지역 여부 — 나중 취득 부수토지의 거주요건(④가 그 자산 소재지로 판정 · 법정동코드가 있으면 엔진이 코드로 판정한다). */
+  landWasRegulatedAtAcquisition: z.boolean().optional(),
+  ...landSameHouseholdShape,
   /**
    * 주택 split 파트 이월과세(§97의2①) 와이어 — 컴패니언은 이 키를 **받아서** 명시 거부한다(leaf S0·S2′). 받지 않으면 Zod가 조용히 strip해
    * 이월과세 없이 단순 증여로 계산한다(anchor SPCO-0o). 설계: transfer-split-part-carryover.engine.design.md §1.3
@@ -74,6 +78,8 @@ export const splitAcquisitionShape = {
   selfOwns: z.enum(["both", "building_only", "land_only"]).optional(),
   /** V-3′ 토지만 본인 주택 — 건물(주택) 소유자가 양도일 현재 본인과 같은 세대인가(예·아니오). 필수 여부는 `landOnlyHouseholdIssue` */
   buildingOwnerSameHousehold: z.boolean().optional(),
+  /** SR1225-140 토지만 양도 주택 — 건물도 이번 계약으로 함께 양도되는가(예·아니오). 필수 여부는 `landOnlyBuildingSoldIssue` */
+  landOnlyBuildingSoldTogether: z.boolean().optional(),
   /** 토지만 본인 × 같은 세대 — 중간에 세대를 합쳤는가(`true` 합가함 · `false` 처음부터). 필수 여부는 `landOnlyHouseholdMergeIssue` */
   buildingOwnerHouseholdMerged: z.boolean().optional(),
   /** 세대를 합친 날 — `buildingOwnerHouseholdMerged === true`일 때 필수 */

@@ -8,6 +8,7 @@
  */
 import type { CalculationRecord } from "@/lib/storage/types";
 import { extractStockTransferDate } from "@/lib/storage/title-generator";
+import { parseAmount } from "./number-parse";
 import {
   extractRealEstateSide,
   extractOtherAssetSide,
@@ -108,8 +109,79 @@ export function longResidenceExcessOf(result: Record<string, unknown>): number {
 export function detectBasicDeductionOverlap(args: {
   realEstateBasicDeduction: number;
   otherAssetBasicDeduction: number;
+  /** 두 계산 밖에서 이미 쓴 일반분(`resolveOutsideBasicDeduction`) */
+  outsideUsed?: number;
 }): { total: number; exceeded: boolean; excess: number } {
-  const total = args.realEstateBasicDeduction + args.otherAssetBasicDeduction;
+  const total = args.realEstateBasicDeduction + args.otherAssetBasicDeduction + (args.outsideUsed ?? 0);
   const excess = Math.max(0, total - BASIC_DEDUCTION_LIMIT);
   return { total, exceeded: excess > 0, excess };
+}
+
+/** 결과에서 두 계산이 나눠 쓰는 일반분 — 장기거주주택 초과분(§103① 단서)은 그 주택에서만 빼는 금액이라 뺀다. */
+export function generalBasicDeductionOf(resultData: object | null | undefined): number {
+  const v = (resultData ?? {}) as Record<string, unknown>;
+  const inner = (v.aggregated ?? v) as Record<string, unknown>;
+  if (typeof inner.basicDeduction !== "number") return 0;
+  return inner.basicDeduction - longResidenceExcessOf(inner);
+}
+
+/** 두 이력의 입력 칸에 저장된 「기사용 기본공제」 */
+export interface SavedBasicDeductionUsed {
+  realEstate: number;
+  otherAsset: number;
+}
+
+export function savedBasicDeductionUsed(
+  realEstateRecord: CalculationRecord,
+  otherAssetRecord: CalculationRecord,
+): SavedBasicDeductionUsed {
+  const read = (rec: CalculationRecord, key: string) =>
+    parseAmount(String(rec.inputData?.[key] ?? "0"));
+  return {
+    realEstate: read(realEstateRecord, "annualBasicDeductionUsed"),
+    otherAsset: read(otherAssetRecord, "realEstateGroupBasicDeductionUsed"),
+  };
+}
+
+export interface OutsideBasicDeduction {
+  /** 두 계산 밖에서 이미 쓴 일반분(0 ~ 250만원) */
+  used: number;
+  saved: SavedBasicDeductionUsed;
+  /** 저장값이 아래 세 해석 중 하나와 맞는가 — 아니면 `used`를 쓰지 않고 직접 입력받는다 */
+  consistent: boolean;
+}
+
+/**
+ * **두 계산 밖에서 이미 쓴 일반분** — 각 칸에는 「밖에서 쓴 금액」을 적었거나, 거기에 지금 합치는 다른 계산의 공제를 더해 적었다.
+ *
+ * ① 두 칸 모두 밖의 금액 ② 부동산 칸이 기타자산 공제를 포함 ③ 기타자산 칸이 부동산 공제를 포함 — 맞는 해석이 여럿이어도 값은 같다.
+ * 어느 것과도 맞지 않으면(한쪽을 비움 등) `consistent: false`다. 이때 `used`는 **계산에 쓰지 않는다** — 추측하지 않고
+ * 화면에서 직접 입력받는다(자동 안분 fallback 금지와 같은 원칙 · `pickBestAllocation`은 입력이 없으면 던진다).
+ *
+ * 각 칸이 «상대 계산의 공제액»과 똑같고 합이 250만원 이하면, 서로를 적은 것(밖에서 0)과 밖에서 쓴 것이 같은 숫자라 가르지 않는다.
+ *
+ * ⚠️ 맞는 것처럼 보여도 가를 수 없는 조합이 남는다 — 밖에서 쓰고 한쪽 칸을 비운 입력이 ②·③과 같은 숫자일 수 있다.
+ *   그래서 화면의 입력칸은 언제나 고칠 수 있다.
+ */
+export function resolveOutsideBasicDeduction(args: {
+  saved: SavedBasicDeductionUsed;
+  realEstateGeneral: number;
+  otherAssetGeneral: number;
+}): OutsideBasicDeduction {
+  const { saved, realEstateGeneral, otherAssetGeneral } = args;
+  const clamp = (n: number) => Math.min(BASIC_DEDUCTION_LIMIT, n);
+  const re = clamp(saved.realEstate);
+  const oa = clamp(saved.otherAsset);
+  // ②는 자르기 «전» 부동산 값에서 뺀다 — 250만원을 넘는 칸은 장기거주주택 초과분까지 담은 합계다.
+  // 서로를 적은 입력과 구분되지 않는다 — 묻는다
+  const mutual =
+    re > 0 && oa > 0 && saved.realEstate === otherAssetGeneral && saved.otherAsset === realEstateGeneral &&
+    realEstateGeneral + otherAssetGeneral <= BASIC_DEDUCTION_LIMIT;
+  const used =
+    mutual ? null
+    : re === oa ? re
+    : clamp(saved.realEstate - otherAssetGeneral) === oa ? oa
+    : clamp(re + realEstateGeneral) === oa ? re
+    : null;
+  return { used: used ?? Math.max(re, oa), saved, consistent: used !== null };
 }

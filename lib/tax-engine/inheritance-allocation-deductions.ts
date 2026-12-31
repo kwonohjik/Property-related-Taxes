@@ -231,6 +231,43 @@ export function computeDebtByHeirWithFuneralCap(
 }
 
 /**
+ * 법정상속인이 없는 신고(수유자·비영리법인만, 모두 포기)에서 부담할 사람을 정하지 않은 채무·공과금·장례비 — 받은 재산의 비율로 나눈다.
+ *
+ * 법정상속분으로 나눌 사람이 없어 위 함수가 아무에게도 주지 않는다. 그대로 두면 차이가 배부 잔차가 되어 과세표준상당액이 가장 큰
+ * 사람에게 전부 간다. 상증법 §3의2①은 「각자가 받았거나 받을 재산을 기준으로」 한 비율로 납부하게 하므로 그 비율을 쓴다 — 부담자를 정하지
+ * 않은 채무·장례비를 수유자끼리 나누는 규정과 해석례는 찾지 못했다(확인 필요 — 배부표 고지). 공과금은 국세기본법 §24③·시행령 §11④과
+ * 지방세기본법 §42③이 수유자를 포함해 받은 재산의 비율로 정한다(그 가액은 부채 등을 뺀 금액이라 이 비율과 다를 수 있다 — 같은 고지).
+ *
+ * @param received 받은 재산(상속재산 + 추정상속재산) — 비율
+ * @returns 나눈 금액 합
+ */
+export function fillUnassignedDebtsByReceived(
+  debts: ReturnType<typeof computeDebtByHeirWithFuneralCap>,
+  received: Map<string, number>,
+  debtItems: DebtItem[],
+  funeralDeduction: number,
+  aggregateDebt: number,
+): number {
+  const unassigned = (categories: DebtItem["category"][]) =>
+    debtItems
+      .filter((d) => categories.includes(d.category) && !d.heirAllocations?.length)
+      .reduce((s, d) => s + d.amount, 0);
+  const funeralAssigned = [...debts.funeralByHeir.values()].reduce((s, v) => s + v, 0);
+  let filled = 0;
+  const fill = (target: Map<string, number>, amount: number) => {
+    for (const [id, v] of scaleMapToTotal(received, amount)) {
+      target.set(id, (target.get(id) ?? 0) + v);
+      filled += v;
+    }
+  };
+  fill(debts.debtPrincipalByHeir, unassigned(["financial", "personal"]));
+  fill(debts.publicChargeByHeir, unassigned(["tax"]));
+  fill(debts.funeralByHeir, funeralDeduction - funeralAssigned);
+  fill(debts.aggregateDebtByHeir, aggregateDebt);
+  return filled;
+}
+
+/**
  * Phase B4: 상속인별 자산 4분류 categoryBreakdown 집계 (PDF 표8 상단 4행 echo).
  * 협의분할 입력 자산은 배분액 그대로, 미입력 자산은 법정상속분(영리법인·수유자 자동 제외 — inheritance-legal-share.ts).
  */

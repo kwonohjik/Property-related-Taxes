@@ -92,7 +92,7 @@ export const EXAMPLE_HEIRS: Heir[] = [
     id: HEIR_ID.corporate,
     name: "M사",
     isHeir: false,
-    corporateGiftComputedTax: 150_000_000, // §3의2② 면제 한도용
+    corporateGiftComputedTax: 150_000_000, // §3의2① 면제 한도용
   },
 ] as Heir[];
 
@@ -432,6 +432,7 @@ export const EXAMPLE_INPUT: InheritanceTaxInput = {
     farmingAssetValue: 0,
     familyBusinessValue: 0, // 가업상속 직접입력 모드로 처리 (Phase E)
     familyBusinessDirectAmount: 500_000_000, // 가업상속공제 직접 입력
+    familyBusinessYears: 30, // 직접 입력에도 경영 연수 필수(2026-12-26) — 연수는 교재 값이 아니라 한도(5억 < 한도)에 걸리지 않는 임의 값
     cohabitDirectAmount: 600_000_000, // 동거주택공제 직접 입력
     // Phase D §19 배우자 법정상속분 자동 계산 — orchestrator가 분자 산식 직접 적용
     // (spouseLegalShareOverride 미입력 시 자동)

@@ -51,6 +51,7 @@ export interface MixedSurchargeJudgeArgs {
     | "surchargeDeemedOneHouseSource"
     | "surchargeDeemedRestsOnInheritedExclusion"
     | "surchargeMergeRestsOnInheritedExclusion"
+    | "surchargeDeemedRestsOnInventoryExclusion" // SR1225-45
     | "surchargeUnavoidableOutsideCapitalSlot"
     | "rightDeemingCitedByOldClause1"
   >;
@@ -91,6 +92,7 @@ export function judgeMixedUseMultiHouseSurcharge(args: MixedSurchargeJudgeArgs) 
     surchargeDeemedOneHouseSource,
     surchargeDeemedRestsOnInheritedExclusion,
     surchargeMergeRestsOnInheritedExclusion,
+    surchargeDeemedRestsOnInventoryExclusion,
     surchargeUnavoidableOutsideCapitalSlot,
     rightDeemingCitedByOldClause1,
   } = exemption;
@@ -127,6 +129,7 @@ export function judgeMixedUseMultiHouseSurcharge(args: MixedSurchargeJudgeArgs) 
         deemedOneHouseSource: surchargeDeemedOneHouseSource,
         deemedRestsOnInheritedExclusion: surchargeDeemedRestsOnInheritedExclusion,
         mergeRestsOnInheritedExclusion: surchargeMergeRestsOnInheritedExclusion,
+        deemedRestsOnInventoryExclusion: surchargeDeemedRestsOnInventoryExclusion, // SR1225-45
         unavoidableOutsideCapitalHouse:
           surchargeUnavoidableOutsideCapitalSlot ?? multiHouse!.unavoidableOutsideCapitalHouse,
         // E-7 — §156의2·§156의3 의제의 구 §167의11①1호 인용 범위(단건 `runMultiHouseSurchargeStep`과 같은 값).

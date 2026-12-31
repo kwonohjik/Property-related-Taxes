@@ -163,14 +163,15 @@ describe("L-10 — §67① 신고기한 edge 케이스 (deriveDueDates / calcInh
   // 말일이 28·29·30일인 달 — 2026-12-07 정정(종전 L-10 「실무 표준 8/29」는 근거 없는 추정이었다).
   // 「속하는 달의 말일부터 6개월」: 말일은 초일불산입(민법 §157) → 다음 달 1일부터 역으로(§160①)
   // → 만료 월의 말일. 국세청 증여세 안내 「증여일 2021.4.10. → 신고기한 2021.7.31.」와 같은 계산.
-  it("DUE-04: 2024-02-29(윤년 말일) 사망 → 3/1부터 6개월 = 2024-08-31", () => {
-    expect(calcInheritanceFilingDeadline("2024-02-29")).toBe("2024-08-31");
+  // calcInheritanceFilingDeadline 은 국세기본법 §5① 연장까지 반영한다(사후관리 이자 기산)
+  it("DUE-04: 2024-02-29(윤년 말일) 사망 → 3/1부터 6개월 = 2024-08-31(토) → 9/2", () => {
+    expect(calcInheritanceFilingDeadline("2024-02-29")).toBe("2024-09-02");
   });
-  it("DUE-05: 2024-02-15 사망 → 2월 말일(2/29)부터 6개월 = 8/31", () => {
-    expect(calcInheritanceFilingDeadline("2024-02-15")).toBe("2024-08-31");
+  it("DUE-05: 2024-02-15 사망 → 2월 말일(2/29)부터 6개월 = 8/31(토) → 9/2", () => {
+    expect(calcInheritanceFilingDeadline("2024-02-15")).toBe("2024-09-02");
   });
-  it("DUE-06: 2025-02-28(비윤년 말일) 사망 → 2025-08-31", () => {
-    expect(calcInheritanceFilingDeadline("2025-02-28")).toBe("2025-08-31");
+  it("DUE-06: 2025-02-28(비윤년 말일) 사망 → 2025-08-31(일) → 9/1", () => {
+    expect(calcInheritanceFilingDeadline("2025-02-28")).toBe("2025-09-01");
   });
   it("DUE-08: 30일로 끝나는 달 — 2025-04-10 사망 → 2025-10-31 · 11월 사망 → 다음 해 5/31", () => {
     expect(calcInheritanceFilingDeadline("2025-04-10")).toBe("2025-10-31");

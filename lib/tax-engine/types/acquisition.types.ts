@@ -342,8 +342,10 @@ export interface AcquisitionTaxInput extends RentalReductionInput, ReplacementRe
   vehicleDeregistrationDate?: string;
   /** 외국에 주소를 둔 상속인이 있음 — §9⑦2호 말소등록 기한 9개월 */
   hasOverseasHeir?: boolean;
-  /** 주택의 부속토지만 취득 — 저가 거래 차액을 전체 주택으로 환산(영 §11의3·§18의2, 2026.6.1. 이후). standardValue(부속토지)·wholeHouseStandardValue(전체 주택) 필수 */
+  /** 주택의 부속토지만 취득 — 저가 거래 차액을 전체 주택으로 환산(영 §11의3·§18의2, 2026.6.1. 이후). standardValue(부속토지)·wholeHouseStandardValue(전체 주택) 필수. 증여는 §13의2② 3억원 판정이 갈릴 때 전체 주택 값 필수(영 §28의6①) */
   isHouseLandOnly?: boolean;
+  /** 부속토지만 취득 — 신축·증축한 주택의 건물 소유자(배우자·직계존비속 포함)가 취득(§11④) */
+  isHouseLandBuildingOwner?: boolean;
   /** 특수관계인 여부 (지방세기본법 §2④ 기준) */
   isRelatedParty?: boolean;
 
@@ -493,6 +495,8 @@ export interface AcquisitionTaxInput extends RentalReductionInput, ReplacementRe
 
   // ─── [P2] 세율특례 §15① ───
   /** [P2-1] 세율특례 사유 (7종) — §15① 적용 시 basicRate - 2% */
+  /** 법인 합병·분할에 따른 취득(§11⑤) — `acquisition-merger-division.ts` */
+  isMergerOrDivision?: boolean;
   specialRateType?:
     | "redemption" | "inheritance_one_house" | "corp_merger"
     | "co_ownership_split" | "building_relocation" | "divorce_division"
@@ -734,6 +738,8 @@ export interface AcquisitionTaxResult {
   acquisitionValue: number;      // 실제 적용 취득가액
   /** 지분 취득 주택의 세율 판정 가액 — 전체 주택의 취득당시가액(지분 가액을 지분율로 나눈 값, 지방세법 §11①8호 후단). 지분 취득이 아니면 undefined */
   housingShareRateBasis?: number;
+  /** 위 가액이 지분 환산이 아니라 부속토지만 취득의 환산이다(표시 문구) */
+  isHouseLandRateBasis?: boolean;
 
   // ─── 과세표준 ───
   taxBase: number;               // 최종 과세표준 (원 단위 — 취득세 과세표준 절사 규정 없음)

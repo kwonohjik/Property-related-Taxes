@@ -28,6 +28,7 @@ type RoundRow = Pick<
   | "sameDonorAsCurrent"
   | "donorDeceasedDate"
   | "farmlandReductionApplied"
+  | "farmlandTaxablePortion"
   | "roundMarriageBirthDeduction"
 >;
 
@@ -86,10 +87,15 @@ export function roundMarriageBirthRequired(
 export const ROUND_MARRIAGE_BIRTH_MISSING_MESSAGE =
   "그 회차에서 공제받은 혼인·출산 증여재산공제액을 입력하세요. 없었다면 0을 입력합니다 (상증법 §53의2③ · 별지 제10호서식 부표 3 ⑨).";
 
+/** §53①2호 직계존속 증여재산공제 최대(성년 5천만원) */
+const ASCENDANT_DEDUCTION_LIMIT = 50_000_000;
+
 /**
  * 칸 값이 0보다 큰데 그 값을 쓸 수 없는 행이면 문구, 아니면 undefined. 증여자가 비어 있으면 증여자 누락이 먼저 막으므로 묻지 않는다.
+ * §71 일부 감면 농지 회차는 ㉯가 그 회차 공제 이상이면 통과(공제는 전부 과세부분), 아니면 막는다. 전액 감면 행(㉯ 0)은 합산에서 빠지고, 이번 증여가 감면
+ * 농지면(`currentHasReducedFarmland`) 전액 합산하므로 막지 않는다. 통산 1억 한도(아래 누계 규칙)에는 그대로 든다.
  */
-export function roundMarriageBirthRowIssue(p: RoundRow): string | undefined {
+export function roundMarriageBirthRowIssue(p: RoundRow, currentHasReducedFarmland = false): string | undefined {
   if (!((p.roundMarriageBirthDeduction ?? 0) > 0)) return undefined;
   if (p.specialTreatmentType !== undefined) {
     return `조특법 특례(창업자금·가업승계) 회차에는 혼인·출산 증여재산공제가 없습니다. 입력한 혼인·출산 공제액을 지워 주세요 (${GIFT.MARRIAGE_DEDUCTION}).`;
@@ -100,10 +106,16 @@ export function roundMarriageBirthRowIssue(p: RoundRow): string | undefined {
   if (p.donor && !isAscendantGiftDonor(p.donor)) {
     return `혼인·출산 증여재산공제는 직계존속(부·모·조부모)으로부터 받은 증여에만 있습니다 (${GIFT.MARRIAGE_DEDUCTION}). 입력한 혼인·출산 공제액을 지워 주세요.`;
   }
-  if (p.farmlandReductionApplied) {
+  // 일부 감면이면 그 회차 공제는 전부 과세부분에서 뺀 것으로 보고 다시 뺀다. ㉯가 공제보다 작을 수 있으면 나눌 수 없다
+  if (
+    p.farmlandReductionApplied &&
+    !currentHasReducedFarmland &&
+    p.farmlandTaxablePortion !== 0 &&
+    !((p.farmlandTaxablePortion ?? 0) >= (p.roundMarriageBirthDeduction ?? 0) + ASCENDANT_DEDUCTION_LIMIT)
+  ) {
     return (
-      "조특법 §71 감면 농지 회차는 과세부분만 합산되어, 그 회차의 혼인·출산 공제를 이번 증여에서 다시 뺄 몫을 나눌 근거가 없어 " +
-      "계산을 지원하지 않습니다(확인 필요). 입력한 혼인·출산 공제액을 지워 주세요."
+      "조특법 §71 감면 농지 회차의 과세부분 ㉯가 비어 있거나 그 회차 공제(혼인·출산 + 5천만원)보다 작으면, 혼인·출산 공제를 이번 증여에서 다시 뺄 몫을 나눌 근거가 없습니다. " +
+      "이 조합은 계산을 지원하지 않습니다(확인 필요). 실제로 공제받은 혼인·출산 공제액은 0으로 바꾸지 마세요."
     );
   }
   return undefined;

@@ -57,6 +57,15 @@ export interface HouseEntry {
   rightAcquisitionDate?: string;
   /** 승계취득한 조합원입주권의 관리처분계획 인가일 — 2006.1.1. 전 인가·승계분은 §89② 대상이 아니다(법률 제7837호 부칙 §12). 선택 입력. */
   rightApprovalDate?: string;
+  /**
+   * SR1225-44 (결정 17) — **세컨드홈 비교 전용**: 이 주택을 분양권·조합원입주권으로 취득했는가(`right` — 기존주택을 출자한 원조합원·자가 재건축 포함) ·
+   * 상가·토지를 출자한 원조합원으로 받았는가(`member_non_house` — 날짜는 관리처분계획 인가일 · 확인 필요를 함께 낸다, A3F-2) · 일반 취득(`general`) · 모름(`unknown`).
+   * §155① 경위 질문(`acquisitionOrigin`)이 닫힌 행 중 세컨드홈 후보보다 나중에 취득한 행에만 묻는다(`secondHomeCompareQuestionOpen`) —
+   * 영 §167의3①12호 다목 2)·라목 2) 괄호의 비교에만 쓰고 §155① 경위 칸과 값을 나누지 않는다. 미답은 「모름」과 같다(특례 유지 + 확인 필요 — 결정 Q-24 (가)).
+   */
+  secondHomeCompareRightOrigin?: "general" | "right" | "member_non_house" | "unknown";
+  /** SR1225-44 (결정 17) — 위 답이 `right`이면 권리 취득일(기존주택 출자·자가 재건축은 기존주택 취득일), `member_non_house`이면 관리처분계획 인가일 `YYYY-MM-DD`. 비우면 「모름」과 같다. */
+  secondHomeCompareRightDate?: string;
   /** 취득가액(원, 문자열) — 소형신축·준공후미분양 특례 가액 기준 (§167의3①12가·나목) */
   acquisitionPrice?: string;
   /** 전용면적(㎡, 문자열) — 소형신축 60㎡·미분양 85㎡ 판정 */
@@ -305,6 +314,8 @@ export interface HouseEntry {
   rentalCancelledDate?: string;
   /** 말소 사유 — 자동말소면 가·다~마목은 §167의3①2호 단서로 임대기간요건 간주 충족 · after_duty = 의무기간 후 말소 신청(§6①3호). ""·undefined = 미선택 */
   rentalCancellationReason?: "" | "auto" | "voluntary" | "after_duty";
+  /** SR1225-18 — 말소 전 민간임대주택 등록 유형(자동말소 · 사목 행 중 `rentalTerminatedTypeInScope` 범위만 묻는다). undefined = 미답 */
+  terminatedRegistrationType?: "short_term" | "long_term_general";
   /** 증여로 받은 주택이면 증여자의 세대(S-4) — 말소된 등록이 있을 때만 묻는다(`rental-gift-donor-scope.ts`). ""·undefined = 미답 */
   rentalGiftDonorHousehold?: "" | "none" | "same" | "separate";
 
@@ -343,9 +354,7 @@ export interface HouseEntry {
   rentalStartOfficialPrice?: string;
   /** 임대의무기간 1/2 이상 충족 여부 — G */
   hasHalfDutyPeriodMet?: boolean;
-  /** 말소일 이후 1년 이내 양도 여부 — G */
-  isSoldWithin1YearOfCancellation?: boolean;
-  /** 자진·자동 말소일 (YYYY-MM-DD) — G (rentalCancelledDate와 별개) */
+  /** 자진말소일 (YYYY-MM-DD) — G (rentalCancelledDate와 별개) · 1년 이내 양도는 이 날짜와 양도일로 판정(SR1225-02) */
   rentalCancellationDate?: string;
   /** 사목(G) base 목 (가·다·라·마) — §167조의3①2호 사목 "해당 목의 다른 요건" 검증 대상 */
   saMokBaseArticle?: "가" | "다" | "라" | "마";
@@ -532,7 +541,16 @@ export interface PresaleRightEntry {
    */
   isRankingDisqualifiedInheritedRight?: boolean;
   isCoInherited?: boolean;
+  /**
+   * 옛 저장분의 공동상속 지위 boolean — 답으로 보지 않는다(SR1225-06 · 사용자 결정 Q-5). ④ · ⑧은 `coInheritedShareAnswer`만 읽는다.
+   * @deprecated 다시 불러온 행은 ⑧이 `coInheritedShareAnswer` 선택을 요구한다.
+   */
   isLargestCoInheritedShareholder?: boolean;
+  /**
+   * SR1225-06 — 공동상속 권리의 상속지분 지위(영 §167의4④ · §167의11③ → §167의3②2호). 「모름」은 두지 않는다(Q-5).
+   * 상속 · 수유자 아님 · 공동상속 행에서만 묻는다(`coInheritedRightShareInScope`).
+   */
+  coInheritedShareAnswer?: "minor" | "owner";
   /** 피상속인이 상속개시 당시 **주택**을 소유했는가 — ⑮ 선택으로도 면제되지 않는다 */
   decedentOwnedHouseAtDeath?: boolean;
   /** 피상속인이 **다른 종류의 권리**를 소유했는가 — ⑮ 선택이 이 요건만 면제한다 */

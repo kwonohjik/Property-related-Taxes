@@ -62,6 +62,7 @@ import type { TransferTaxInput } from "./types/transfer.types";
 import type { CarryoverTaxationInput, DonorBuiltPenaltyEcho } from "./types/transfer-carryover.types";
 import type {
   SplitCarryoverEventEcho,
+  SplitCarryoverRateBasis,
   SplitGainResult,
   SplitPartCarryoverEcho,
   SplitPartResult,
@@ -77,6 +78,8 @@ export interface SplitCarryoverDetail {
   land?: SplitPartCarryoverEcho;
   building?: SplitPartCarryoverEcho;
   event: SplitCarryoverEventEcho;
+  /** 채택 입력의 취득 사실 — `SplitGainResult.carryoverRateBasis`로 나간다 */
+  rateBasis: SplitCarryoverRateBasis;
 }
 
 /** 해결자가 부르는 본 엔진 — 결정세액과 §89①3호 비과세 여부만 읽는다. */
@@ -152,11 +155,14 @@ function buildScenarioInput(
     landCarryoverTaxation: undefined,
     buildingCarryoverTaxation: undefined,
     carryoverGiftEvent: undefined,
-    // 토지 보유기간 중 거주 규칙은 이월과세 시나리오에 걸지 않는다 — 치환 날짜로 「토지가 나중 취득」 비교가 달라진다(종전 계산 유지).
+    // 토지 보유기간 중 거주 규칙(장특 공제율)은 이월과세 시나리오에 걸지 않는다 — 치환 날짜로 「토지가 나중 취득」 비교가 달라진다(종전 계산 유지).
+    //   ④가 실은 겹침 개월은 나중 취득 부수토지의 **거주요건**만 읽는다(`later-land-residence.ts`).
     landHoldingResidenceMonths: undefined,
+    landRequirementResidenceMonths: raw.landHoldingResidenceMonths,
     landHoldingResidenceSkip: true,
     // P6 — 해결자 전용 내부 입력도 비운다(외부에서 들어온 값이 B 시나리오로 새지 않게). A 환산 파트일 때만 아래에서 다시 세운다.
     splitCarryoverBasis: undefined,
+    splitPartValuesGiven: true,
     // §99의4·§98의9 「그 주택 취득 전에 보유하던」 판정은 수증자 본인 취득일이다 — 건물 A 치환이 취득순서를 앞당기지 않게 원 취득일을 고정한다.
     houseCountExclusionAcquisitionDate: raw.houseCountExclusionAcquisitionDate ?? raw.acquisitionDate,
     // 아래에서 취득일을 증여자 취득일로 바꿔도 조특법 §77의2·§77의3의 취득 시기는 실제 취득일로 판정한다.
@@ -366,6 +372,7 @@ export function calcSplitCarryoverScenarios(
   const period = (plans.land ?? plans.building)!.eligibility.applicablePeriodYears;
   const orderDependent = !oneHouseExclusion && hasTwoStableConfigurations(plans, determinedTaxOf);
   const detail: SplitCarryoverDetail = {
+    rateBasis: rateBasisOf(adoptedInput),
     ...(plans.land ? { land: echoOf("land") } : {}),
     ...(plans.building ? { building: echoOf("building") } : {}),
     event: {
@@ -381,6 +388,18 @@ export function calcSplitCarryoverScenarios(
   const expropriationNotice = (plans.land ?? plans.building)!.eligibility.expropriationNotice;
   return { adoptedInput, detail, ...(expropriationNotice ? { warnings: [expropriationNotice] } : {}) };
 }
+
+/** 시나리오 입력에서 원 입력과 달라지는 취득 사실 — 다건이 세율 입력을 만들 때 원 입력 위에 덮는다. 감면이 읽는 실제 취득일을 함께 옮긴다. */
+const rateBasisOf = (i: TransferTaxInput): SplitCarryoverRateBasis => ({
+  acquisitionCause: i.acquisitionCause,
+  acquisitionDate: i.acquisitionDate,
+  landAcquisitionDate: i.landAcquisitionDate,
+  landAcquisitionCause: i.landAcquisitionCause,
+  landDecedentAcquisitionDate: i.landDecedentAcquisitionDate,
+  landDonorAcquisitionDate: i.landDonorAcquisitionDate,
+  isSeparateAcquisition: i.isSeparateAcquisition,
+  actualAcquisitionDates: i.actualAcquisitionDates,
+});
 
 /**
  * 안정 구성이 **둘 이상**인가 — 두 파트가 모두 ②3호 비교 대상일 때만 본다(한 파트면 구성이 둘뿐이라 순서가 없다).
@@ -443,6 +462,7 @@ export function attachSplitCarryoverEcho(
     land: withEcho(splitDetail.land, detail.land),
     building: withEcho(splitDetail.building, detail.building),
     carryoverEvent: detail.event,
+    carryoverRateBasis: detail.rateBasis,
   };
 }
 

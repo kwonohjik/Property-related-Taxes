@@ -50,7 +50,7 @@ const PUR: Loose = {
   landAcquisitionPrice: "120,000,000", buildingAcquisitionPrice: "180,000,000", saleSplitMode: "actual",
   landTransferPrice: "480,000,000", buildingTransferPrice: "720,000,000",
 };
-const SAME = { selfOwns: "land_only", buildingOwnerSameHousehold: true };
+const SAME = { selfOwns: "land_only", buildingOwnerSameHousehold: true, landOnlyBuildingSoldTogether: true };
 const MERGED = { ...SAME, buildingOwnerHouseholdMerged: true, buildingOwnerHouseholdMergeDate: "2022-06-01" };
 
 const form = (a: Loose): TransferFormData =>
@@ -177,7 +177,7 @@ describe("함께 양도 자산(⑭ 컴패니언 매핑) — 합가일이 엔진�
 
 describe("묻지 않는 경우 — 남은 합가 답은 전송하지 않고 세액을 바꾸지 않는다", () => {
   it.each([
-    ["다른 세대", { selfOwns: "land_only", buildingOwnerSameHousehold: false }],
+    ["다른 세대", { selfOwns: "land_only", buildingOwnerSameHousehold: false, landOnlyBuildingSoldTogether: true }],
     ["건물만 본인", { selfOwns: "building_only" }],
     ["소유자 같음", { selfOwns: "both" }],
   ] as const)("%s", async (_n, B) => {

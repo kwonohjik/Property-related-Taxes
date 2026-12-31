@@ -7,6 +7,7 @@
 import type { TransferTaxInput } from "./types/transfer.types";
 import { resolveLthdTable2Era } from "./data/lthd-table2-era";
 import { periodEndFrom, isOnOrBeforeDeadline } from "./civil-period";
+import { differenceInMonths } from "./utc-date";
 
 /**
  * §155의2 적용 개시일 — 2005-01-01.
@@ -157,6 +158,29 @@ export function winWinContractNotAfterAcquisition(
 }
 
 /**
+ * ①3호 — 상생임대차 임대기간이 계약 체결일부터 양도일까지보다 길 수는 없다(③ 월력 계산 · 1개월 미만은 1개월).
+ * 엔진과 ⑧(`winWinRentalFieldErrors`)이 같이 쓴다.
+ */
+export function winWinLeaseExceedsElapsed(winWinContractDate: Date, transferDate: Date, leaseMonths: number): boolean {
+  return leaseMonths > differenceInMonths(transferDate, winWinContractDate) + 1;
+}
+
+/**
+ * ①1호 「주택을 취득한 후 … 체결한 직전 임대차」 — 직전·상생 임대기간은 겹치지 않고 모두 취득 뒤라, 합이 취득일부터 양도일까지보다
+ * 길 수 없다(③ 1개월 미만은 1개월 — 계약별 올림 2건). 동일세대 상속·취득일 미상은 보지 않는다(①1호 날짜 하한과 같은 범위).
+ * 엔진과 ⑧(`winWinRentalFieldErrors`)이 같이 쓴다.
+ */
+export function winWinLeasesExceedHolding(
+  acquisitionDate: Date | undefined,
+  transferDate: Date,
+  months: { prior: number; winWin: number },
+  opts: { sameHouseholdInheritance?: boolean } = {},
+): boolean {
+  if (opts.sameHouseholdInheritance || !acquisitionDate) return false;
+  return months.prior + months.winWin > differenceInMonths(transferDate, acquisitionDate) + 2;
+}
+
+/**
  * §155의3① 상생임대주택 요건(1~3호) 충족 여부.
  *
  * 🔑 이것은 **의제가 아니라 거주기간 제한 면제**다. 성립해도 주택 수는 그대로이고
@@ -187,6 +211,15 @@ export function qualifiesWinWinRental(
     w.priorLeaseMonths >= WIN_WIN_PRIOR_LEASE_MIN_MONTHS &&
     w.winWinLeaseMonths >= WIN_WIN_LEASE_MIN_MONTHS;
   if (!requirements1to3) return false;
+  if (input.transferDate && winWinLeaseExceedsElapsed(w.winWinContractDate, input.transferDate, w.winWinLeaseMonths)) return false;
+  if (
+    input.transferDate &&
+    winWinLeasesExceedHolding(input.acquisitionDate, input.transferDate, { prior: w.priorLeaseMonths, winWin: w.winWinLeaseMonths }, {
+      sameHouseholdInheritance: input.decedentSameHouseholdBeforeInheritance === true,
+    })
+  ) {
+    return false;
+  }
   // 2026 개정(제36737호) 양도기한 — 시행일(2026-10-01) 전 양도는 기한이 없다(종전 동작 유지).
   // `transferDate` 미주입 호출(과거 호출부·일부 테스트)도 같다 — 새 기한을 판정할 수 없는 호출을
   // 과거 동작으로 소급 적용하지 않는다(법 근거 없이 불리하게 적용하지도 않는다).

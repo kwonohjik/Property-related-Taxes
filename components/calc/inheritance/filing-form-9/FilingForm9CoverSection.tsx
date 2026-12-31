@@ -3,9 +3,9 @@
 /**
  * FilingForm9CoverSection — 별지 제9호서식 「상속세과세표준신고 및 자진납부계산서」(앞쪽) 화면 재현.
  *
- * 출력 전용(엔진/타입/API/validate 변경 0). `buildFilingForm9Data` 단일 어댑터만 소비.
+ * 출력 전용. `buildFilingForm9Data` 단일 어댑터만 소비.
  * 계산 표는 공용 `BesshiColumn`(별지10호와 공유), 식별정보·하단은 besshi 격자 신규.
- * 렌더 가드: heirAllocationResult && heirs.length>0 (= HeirAllocationSummaryTable).
+ * 렌더 가드: heirs.length>0 — 상속인별 배부표가 없는 구성(수유자·비영리법인만 등)도 낸다.
  *
  * Plan: docs/00-pm/inheritance-filing-form-9-replica.plan.md
  * Design: docs/02-design/features/inheritance-filing-form-9-replica.ui.design.md §2
@@ -26,19 +26,26 @@ import { besshiNoteLines } from "@/lib/tax-engine/gift-tax-filing-form-besshi10"
 import {
   FF9_FORM_TITLE,
   FF9_FORM_SUBTITLE,
-  FF9_FILING_KINDS,
   FF9_IDENTITY_LABELS as L,
   FF9_FOREIGN_HEIR_OPTIONS,
-  FF9_RESIDENCY_OPTIONS,
   FF9_CAUSE_OPTIONS,
   FF9_SUBMISSION_DOCS,
   FF9_OFFICER_CHECK_DOCS,
   FF9_FEE_TEXT,
+  FF9_CONTROL_NO,
+  FF9_PHONE_FRAME,
+  FF9_AGENT_PHONE_FRAME,
+  FF9_SUBMISSION_TITLE,
+  FF9_CONSENT_SIGNATURE_LINE,
+  ff9RelationLine,
   FF9_CONFIRM_TEXT,
   FF9_AGENT_CONFIRM_TEXT,
   FF9_CONSENT_TITLE,
   FF9_CONSENT_TEXT,
-  FF9_HANDWRITE_NOTE,
+  FF9_HANDWRITE_NOTES,
+  FF9_SIGNATURE_LINE,
+  ff9FilingKindLine,
+  ff9ResidencyLine,
   ff9CheckLabel as chk,
 } from "@/components/calc/inheritance/filing-form-9/filing-form-9-constants";
 
@@ -64,14 +71,18 @@ interface Props {
   decedentAddress?: AddressValue;
   /** ㊹ 분납액 (§70②) — 미입력 시 0 */
   splitPaymentAmount?: number;
+  /** ㊹ 신고서 항목 주석 (분납할 수 없어 비운 이유) */
+  splitPaymentNote?: string;
   /** ㊸ 물납액 (§73) — min(희망액, 허용한도). 미입력 시 0 */
   paymentInKindAmount?: number;
   /** ㊸ 신고서 항목 주석 (비상장주식 한도) */
   paymentInKindNote?: string;
+  /** ㊷ 연부연납 신청세액 — 신청하지 않았거나 대상이 아니면 undefined */
+  installmentFilingAmount?: number;
 }
 
-const HEAD = "border border-black p-1.5 bg-gray-100 dark:bg-gray-800 text-caption font-medium align-middle";
-const VAL = "border border-black p-1.5 text-caption font-mono align-middle";
+const HEAD = "border border-black dark:border-slate-600 p-1.5 bg-gray-100 dark:bg-gray-800 text-caption font-medium align-middle";
+const VAL = "border border-black dark:border-slate-600 p-1.5 text-caption font-mono align-middle";
 
 export function FilingForm9CoverSection({
   result,
@@ -81,21 +92,23 @@ export function FilingForm9CoverSection({
   decedentResidentNumber,
   decedentAddress,
   splitPaymentAmount,
+  splitPaymentNote,
   paymentInKindAmount,
   paymentInKindNote,
+  installmentFilingAmount,
 }: Props) {
   const [open, setOpen] = useState(false);
 
-  if (!result.heirAllocationResult || !heirs || heirs.length === 0) return null;
+  if (!heirs || heirs.length === 0) return null;
 
-  const data = buildFilingForm9Data(result, heirs, deathDate, decedentName, decedentResidentNumber, splitPaymentAmount, paymentInKindAmount, decedentAddress, paymentInKindNote);
+  const data = buildFilingForm9Data(result, heirs, deathDate, decedentName, decedentResidentNumber, splitPaymentAmount, paymentInKindAmount, decedentAddress, paymentInKindNote, installmentFilingAmount, splitPaymentNote);
 
   return (
     <>
     <section
       data-testid="ff9-cover-section"
       aria-labelledby="ff9-title"
-      className="rounded-2xl border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-950/40 print:border-black print:bg-white"
+      className="rounded-2xl border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-950/40 print-new-page-after-selection print:border-black print:bg-white"
     >
       <div className="flex items-center justify-between gap-2 px-4 py-3">
         <h3 id="ff9-title" className="text-sm font-medium text-slate-900 dark:text-slate-100">
@@ -110,8 +123,10 @@ export function FilingForm9CoverSection({
             decedentResidentNumber={decedentResidentNumber}
             decedentAddress={decedentAddress}
             splitPaymentAmount={splitPaymentAmount}
+            splitPaymentNote={splitPaymentNote}
             paymentInKindAmount={paymentInKindAmount}
             paymentInKindNote={paymentInKindNote}
+            installmentFilingAmount={installmentFilingAmount}
           />
           <ExpandToggleButton open={open} onClick={() => setOpen((v) => !v)} tone="slate" />
         </div>
@@ -119,14 +134,24 @@ export function FilingForm9CoverSection({
 
       <div className={open ? "block px-4 pb-4" : "hidden px-4 pb-4 print:block"}>
         <div className="print:bg-white print:text-black">
+          {/* 관리번호 */}
+          <table className="mb-1 border-collapse text-left">
+            <tbody>
+              <tr data-testid="ff9-control-no">
+                <th className={HEAD}>{FF9_CONTROL_NO.label}</th>
+                <td className={`${VAL} w-32 text-center`}>{FF9_CONTROL_NO.value}</td>
+              </tr>
+            </tbody>
+          </table>
+
           {/* 제목 */}
           <header className="mb-2 text-center">
             <p className="text-micro text-slate-600 dark:text-slate-400">{FF9_FORM_SUBTITLE}</p>
             <p className="text-lg font-bold tracking-wide text-slate-900 dark:text-slate-50">
               {FF9_FORM_TITLE}
             </p>
-            <p className="text-caption text-slate-600 dark:text-slate-300">
-              {FF9_FILING_KINDS.map((k) => `[ ] ${k}`).join("   ")}
+            <p className="whitespace-pre-wrap text-caption text-slate-600 dark:text-slate-300" data-testid="ff9-filing-kind">
+              {ff9FilingKindLine(data.filingReportKind)}
             </p>
           </header>
 
@@ -145,7 +170,7 @@ export function FilingForm9CoverSection({
                 <th className={HEAD}>③ {L["③"]}</th>
                 <td className={VAL} data-testid="ff9-③"></td>
                 <th className={HEAD}>⑤ {L["⑤"]}</th>
-                <td className={VAL} data-testid="ff9-⑤">{data.declarant?.relationLabel || ""}</td>
+                <td className={VAL} data-testid="ff9-⑤">{ff9RelationLine(data.declarant?.relationLabel)}</td>
               </tr>
               <tr>
                 <th className={HEAD}>④ {L["④"]}</th>
@@ -153,7 +178,11 @@ export function FilingForm9CoverSection({
               </tr>
               <tr>
                 <th className={HEAD}>⑥ {L["⑥"]}</th>
-                <td className={VAL} data-testid="ff9-⑥"></td>
+                <td className={VAL} data-testid="ff9-⑥">
+                  {FF9_PHONE_FRAME.map((f) => (
+                    <div key={f}>{f}</div>
+                  ))}
+                </td>
                 <th className={HEAD}>{L.postManagement}</th>
                 <td className={VAL}></td>
               </tr>
@@ -177,7 +206,7 @@ export function FilingForm9CoverSection({
                 <td className={VAL} data-testid="ff9-⑪">{data.decedentAddressText}</td>
                 <th className={HEAD}>⑩ {L["⑩"]}</th>
                 <td className={VAL} data-testid="ff9-⑩">
-                  {FF9_RESIDENCY_OPTIONS.map((o) => chk(o, false)).join(" ")}
+                  {ff9ResidencyLine(data.decedentType)}
                 </td>
               </tr>
               <tr>
@@ -203,13 +232,18 @@ export function FilingForm9CoverSection({
                 <th className={HEAD}>⑯ {L["⑯"]}</th>
                 <td className={VAL} data-testid="ff9-⑯"></td>
                 <th className={HEAD}>⑰ {L["⑰"]}</th>
-                <td className={VAL} data-testid="ff9-⑰"></td>
+                <td className={VAL} data-testid="ff9-⑰">
+                  {FF9_AGENT_PHONE_FRAME.map((f) => (
+                    <div key={f}>{f}</div>
+                  ))}
+                </td>
               </tr>
             </tbody>
           </table>
 
-          {/* 계산 표 좌/우 (공용 BesshiColumn — ff9- testid 동결) */}
-          <div className="grid grid-cols-1 border border-black md:grid-cols-2">
+          {/* 계산 표 좌/우 (공용 BesshiColumn — ff9- testid 동결).
+              인쇄 폭은 md(768px)보다 좁을 수 있어 600px부터 2단 — 그보다 좁은 A5는 2단이면 글자가 세로로 꺾여 1단이다 */}
+          <div className="grid grid-cols-1 border border-black dark:border-slate-600 md:grid-cols-2 print:min-[600px]:grid-cols-2">
             <BesshiColumn rows={data.leftRows} testIdPrefix="ff9-" />
             <BesshiColumn rows={data.rightRows} testIdPrefix="ff9-" />
           </div>
@@ -217,17 +251,15 @@ export function FilingForm9CoverSection({
           {/* 확인 문구 + 서명란 */}
           <div className="mt-3 space-y-2 text-caption text-slate-700 dark:text-slate-200">
             <p>{FF9_CONFIRM_TEXT}</p>
-            <p className="text-right">
-              {data.filingDueDate ? `${data.filingDueDate}    ` : ""}신고인 (서명 또는 인)
-            </p>
+            <p className="whitespace-pre-wrap text-right">{FF9_SIGNATURE_LINE}</p>
             <p>{FF9_AGENT_CONFIRM_TEXT}</p>
             <p className="text-right">세무대리인 (서명 또는 인) &nbsp;&nbsp; ___ 세무서장 귀하</p>
           </div>
 
           {/* 하단 제출서류 / 담당공무원 / 수수료 */}
-          <div className="mt-3 border border-black text-micro">
-            <div className="flex border-b border-black">
-              <div className={`${HEAD} w-32 shrink-0`}>신청(신고)인 제출서류</div>
+          <div className="mt-3 border border-black dark:border-slate-600 text-micro">
+            <div className="flex border-b border-black dark:border-slate-600">
+              <div className={`${HEAD} w-32 shrink-0`}>{FF9_SUBMISSION_TITLE}</div>
               <div className="p-1.5">
                 <ul className="space-y-0.5">
                   {FF9_SUBMISSION_DOCS.map((d, i) => (
@@ -250,17 +282,24 @@ export function FilingForm9CoverSection({
           </div>
 
           {/* 행정정보 공동이용 동의서 */}
-          <div className="mt-2 border border-black p-2 text-micro">
+          <div className="mt-2 border border-black dark:border-slate-600 p-2 text-micro">
             <p className="text-center font-semibold">{FF9_CONSENT_TITLE}</p>
             <p className="mt-1 text-slate-700 dark:text-slate-300">{FF9_CONSENT_TEXT}</p>
-            <p className="mt-1 text-right">신청인 (서명 또는 인)</p>
+            <p className="mt-1 text-right">{FF9_CONSENT_SIGNATURE_LINE}</p>
           </div>
 
         </div>
       </div>
     </section>
     {/* 서식 밖 설명 — 기한·수기 작성 안내(2026-12-18 · 신고서 양식은 항목명·금액만) */}
-    <FilingAnnotationList lines={[...besshiNoteLines([...data.leftRows, ...data.rightRows]), FF9_HANDWRITE_NOTE]} testId="ff9-filing-annotations" />
+    <FilingAnnotationList
+      lines={[
+        ...(data.declarantNote ? [data.declarantNote] : []),
+        ...besshiNoteLines([...data.leftRows, ...data.rightRows]),
+        ...FF9_HANDWRITE_NOTES,
+      ]}
+      testId="ff9-filing-annotations"
+    />
     </>
   );
 }

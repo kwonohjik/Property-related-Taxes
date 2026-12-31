@@ -38,9 +38,9 @@ const MARRIAGE = { marriageDate: "2023-06-28", isFirstTransferredInMerge: true }
 const R0 = { residenceInputMode: "direct", residencePeriods: [] };
 const R30 = { residencePeriods: [{ moveInDate: "2019-08-08", moveOutDate: "2022-02-08" }] };
 const A = other("a");
-const B = other("b", { isLongTermRental: true });
+const B = other("b", { isLongTermRental: true, rentalType: "A", rentalStartOfficialPrice: "300000000" });
 const A4 = other("a", PRICEY);
-const B4 = other("b", { ...PRICEY, isLongTermRental: true });
+const B4 = other("b", { ...PRICEY, isLongTermRental: true, rentalType: "A", rentalStartOfficialPrice: "300000000" });
 
 const SUCCESSOR = {
   acquisitionDate: "2017-03-01", fixedAcquisitionPrice: "500,000,000", redevApprovalDate: "2016-05-01", redevIsSuccessorMember: "yes", redevCompletionDate: "2020-06-30",
@@ -152,7 +152,7 @@ describe("이 경로가 아닌 입력", () => {
     expect(yes.result.totalTax).toBe(await tax({ asset, price: "2000000000", rhe: RHE("no") }));
   });
   it("RM-13 임대 2채 → 열지 않는다", async () => {
-    const r = await runCalc(form({ houses: [A, B, other("c", { isLongTermRental: true })] }));
+    const r = await runCalc(form({ houses: [A, B, other("c", { isLongTermRental: true, rentalType: "A", rentalStartOfficialPrice: "300000000" })] }));
     expect(warn(r)).not.toContain(RULING);
     expect(r.result.totalTax).toBeGreaterThan(0);
   });

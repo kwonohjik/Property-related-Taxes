@@ -36,13 +36,27 @@ function fillDate(root: HTMLElement, ymd: string) {
   typeInto(within(root).getByLabelText("일"), d);
 }
 
+/** 영농 「처분」의 처분·전체 가액 — 같은 값이면 전부 처분. 다른 위반 사유에는 칸이 없다 */
+function fillFullDisposal() {
+  for (const label of ["처분한 영농상속재산 가액", "영농상속받은 재산 전체 가액"]) {
+    const input = screen.queryByLabelText(label);
+    if (input) typeInto(input, "3000000000");
+  }
+}
+
 function renderFarming(violationDate: string, violationLabel?: string) {
+  // ⑥2호(violationLabel)는 2023.1.1. 이후 상속개시·행위일이 있어야 추징된다
+  const [deathDate, deadline] = violationLabel ? ["2024-01-10", "2024-07-31"] : ["2020-01-10", "2020-07-31"];
   mockParams = new URLSearchParams(
-    "originalDeduction=1000000000&baseTaxable=800000000&deathDate=2020-01-10&filingDeadline=2020-07-31",
+    `originalDeduction=1000000000&estateValue=1800000000&rawDeduction=1000000000&deductionLimit=1800000000&deathDate=${deathDate}&filingDeadline=${deadline}`,
   );
   render(<FarmingPostMgmtPage />);
-  if (violationLabel) fireEvent.click(screen.getByText(violationLabel));
+  if (violationLabel) {
+    fireEvent.click(screen.getByText(violationLabel));
+    fillDate(screen.getByText("조세포탈·회계부정 행위일").parentElement as HTMLElement, "2024-05-01");
+  }
   fillDate(screen.getByText("위반 발생일").parentElement as HTMLElement, violationDate);
+  fillFullDisposal();
   fireEvent.click(screen.getByRole("button", { name: "추징세액 계산" }));
   return screen.getByText("사후관리 추징 결과").closest("section") as HTMLElement;
 }
@@ -57,26 +71,27 @@ describe("영농 사후관리 결과 — r2-aux-results-03 트랙별 이자상�
 
   it("④ 처분(5년 내) → 요약 라벨이 상증령 §16⑧", () => {
     mockParams = new URLSearchParams(
-      "originalDeduction=1000000000&baseTaxable=800000000&deathDate=2024-01-10&filingDeadline=2024-07-31",
+      "originalDeduction=1000000000&estateValue=1800000000&rawDeduction=1000000000&deductionLimit=1800000000&deathDate=2024-01-10&filingDeadline=2024-07-31",
     );
     render(<FarmingPostMgmtPage />);
     fillDate(screen.getByText("위반 발생일").parentElement as HTMLElement, "2026-03-15");
+    fillFullDisposal();
     fireEvent.click(screen.getByRole("button", { name: "추징세액 계산" }));
     const section = screen.getByText("사후관리 추징 결과").closest("section") as HTMLElement;
     expect(section.textContent).toContain("이자상당액 (상증령 §16⑧)");
     expect(section.textContent).not.toContain("§16⑩");
   });
 
-  // 과세표준 입력칸 hint도 트랙별 산입 근거 — ⑥2호 트랙에 ④ 전단을 고정으로 보이지 않는다 (RO2612 E2 리뷰)
-  const baseHint = () => screen.getByText(/추징세액은 이 과세표준에 산입액을 더해/).textContent ?? "";
+  // 당초 신고 내용 아래 산입 근거 안내도 트랙별 — ⑥2호 트랙에 ④ 전단을 고정으로 보이지 않는다 (RO2612 E2 리뷰)
+  const baseHint = () => screen.getByTestId("postmgmt-recapture-basis").textContent ?? "";
 
-  it("⑥2호 조세포탈 → 과세표준 hint가 상증법 §18의3⑥2호 전단", () => {
+  it("⑥2호 조세포탈 → 산입 근거 안내가 상증법 §18의3⑥2호 전단", () => {
     renderFarming("2026-03-15", "조세포탈 형 확정");
     expect(baseHint()).toContain("상증법 §18의3⑥2호 전단·상증법 §26 누진");
     expect(baseHint()).not.toContain("§18의3④");
   });
 
-  it("④ 처분 → 과세표준 hint가 상증법 §18의3④ 전단", () => {
+  it("④ 처분 → 산입 근거 안내가 상증법 §18의3④ 전단", () => {
     render(<FarmingPostMgmtPage />);
     expect(baseHint()).toContain("상증법 §18의3④ 전단·상증법 §26 누진");
     expect(baseHint()).not.toContain("⑥2호");
@@ -99,7 +114,7 @@ describe("영농 사후관리 결과 — r2-aux-results-06 무추징이면 신�
 });
 
 const FB_PREFILL =
-  "originalDeduction=10000000000&baseTaxable=20000000000&deathDate=2025-01-01&filingDeadline=2025-07-31";
+  "originalDeduction=10000000000&estateValue=30000000000&rawDeduction=10000000000&deductionLimit=30000000000&deathDate=2025-01-01&filingDeadline=2025-07-31";
 
 describe("가업 사후관리 결과 — r2-aux-results-07 면제 열은 한국어 사유", () => {
   it("5년 경과 · 정당사유(수용) · 기회발전특구 → 내부 코드 대신 라벨", () => {
@@ -111,6 +126,8 @@ describe("가업 사후관리 결과 — r2-aux-results-07 면제 열은 한국�
     fireEvent.click(screen.getByRole("button", { name: "+ 사건 추가" }));
     fillDate(screen.getByTestId("violation-1"), "2026-06-01");
     fireEvent.change(screen.getByTestId("justifiable-reason-1"), { target: { value: "expropriation" } });
+    // 단서(대체 취득) 요건 확인
+    fireEvent.click(within(screen.getByTestId("proviso-met-1")).getByRole("switch"));
     // 3: 가업 미종사(대표이사 미종사) + OFZ
     fireEvent.click(screen.getByRole("button", { name: "+ 사건 추가" }));
     fillDate(screen.getByTestId("violation-2"), "2026-07-01");
@@ -120,7 +137,7 @@ describe("가업 사후관리 결과 — r2-aux-results-07 면제 열은 한국�
     const text = screen.getByTestId("fb-postmgmt-result").textContent ?? "";
     expect(text).not.toMatch(/outside_five_year_period|expropriation|ofz_exemption/);
     expect(text).toContain("면제 (5년 사후관리기간 경과 · 상증법 §18의2⑤)");
-    expect(text).toContain("면제 (정당한 사유 상증령 §15⑧ 1호가. 수용·협의매수·시설개체·사업장이전)");
+    expect(text).toContain("면제 (정당한 사유 상증령 §15⑧ 1호가. 수용·협의매수·양도·시설개체·사업장이전 (대체취득))");
     expect(text).toContain("면제 (기회발전특구 특례 · 상증령 §15㉕)");
   });
 });

@@ -37,3 +37,23 @@ export function computeAutoPriorPaid(properties: PropertyItem[]): {
   });
   return { national, local };
 }
+
+/**
+ * SR1225-57(사용자 결정 Q-34) — 자동 합계에서 빠진 「신고일이 가장 늦은 건」(확정신고분으로 본 건) 고지. 자동값은 그대로 둔다.
+ * 가장 늦은 날이 같은 건이 여럿이면 모두 빠진다(`selectPriorFiledIndices`의 strict <). 신고일이 비어 법정신고기한으로 읽힌 건은 그렇게 적는다.
+ * 건이 하나뿐이거나 빠진 세액이 없으면 `undefined`.
+ */
+export function lastFiledExcludedNotice(properties: PropertyItem[]): string | undefined {
+  if (properties.length < 2) return undefined;
+  const dates = properties.map((p) => p.form.filingDate || p.form.statutoryFilingDeadline || "");
+  const prior = new Set(selectPriorFiledIndices(dates));
+  const last = properties.flatMap((p, i) => (dates[i] && !prior.has(i) ? [{ p, date: dates[i] }] : []));
+  const national = last.reduce((s, x) => s + (x.p.priorPaidNational ?? 0), 0);
+  const local = last.reduce((s, x) => s + (x.p.priorPaidLocal ?? 0), 0);
+  if (national + local <= 0) return undefined;
+  const names = last.map((x) => `${x.p.propertyLabel}(${x.p.form.filingDate ? "신고일" : "법정신고기한"} ${x.date})`).join(" · ");
+  return (
+    `신고일이 가장 늦은 ${names}은 확정신고분으로 보아 자동 합계에 넣지 않았습니다(빠진 세액 양도소득세 ${national.toLocaleString("ko-KR")}원 · 지방소득세 ${local.toLocaleString("ko-KR")}원). ` +
+    "그 건도 예정신고를 했으면 그 세액을 더해 입력하세요(소득세법 §111③)."
+  );
+}

@@ -245,7 +245,7 @@ describe("US-06 명부 행 — 상속 감면주택은 주택 수에서 빠지지
         assets: [{ assetKind: "housing", reductions: [] }],
       } as never)[0] as Record<string, unknown>;
     expect(giftRow("unsold_98_3").acquiredByGift).toBe(true);
-    expect("acquiredByGift" in giftRow("unsold_98_8")).toBe(false);
+    expect("acquiredByGift" in giftRow("unsold_98_4")).toBe(false); // 최초 계약 요건이 없는 조문
     expect("acquiredByGift" in giftRow("unsold_98_3", true)).toBe(false);
     expect("inheritedPresaleCompletedByHeir" in changed[0]).toBe(false);
   });

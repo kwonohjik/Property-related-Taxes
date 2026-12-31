@@ -181,7 +181,7 @@ test.describe("연부연납 일정표 (§71·§72)", () => {
     test.setTimeout(90_000);
 
     await page.goto("/calc/inheritance-tax");
-    await fillDateAndVerify(page, { year: "2015", month: "12", day: "20" });
+    await fillDateAndVerify(page, { year: "2016", month: "1", day: "20" });
     await addHeir(page, "heir", "child");
     await page.getByRole("button", { name: /^다음/ }).click(); // → Step1
     await addLandAsset(page);
@@ -199,7 +199,7 @@ test.describe("연부연납 일정표 (§71·§72)", () => {
     const card = page.getByTestId("installment-schedule-card");
     await card.getByRole("button", { name: /펼치기/ }).click();
     const table = page.getByTestId("installment-schedule-table");
-    await expect(table.getByText("2016-06-30")).toBeVisible(); // 회차0 신고기한
+    await expect(table.getByText("2016-08-01")).toBeVisible(); // 회차0 신고기한(7.31. 일요일 → 다음 날)
     await expect(table.getByText("2017-09-28")).toBeVisible(); // 회차1 허가일 + 1년
     await expect(card.getByText(/2회차부터 납부기한은 허가일부터 매년/)).toBeVisible();
   });

@@ -157,10 +157,10 @@ describe("시기 표 — 경계일과 근거 표기", () => {
   ])("%s 납부의무자", (d, payers) => {
     expect([...corporateShareholderEra(d).payers].sort()).toEqual([...payers].sort());
   });
-  it("짧은 표기: 2015-12-31 「구 §3① 단서」 · 2016-01-01 「§3의2②」", () => {
+  it("짧은 표기: 2015-12-31 「구 §3① 단서」 · 2016-01-01 「§3의2①」", () => {
     expect(corporateExemptionArticleLabel("2015-12-31")).toBe("구 §3① 단서");
-    expect(corporateExemptionArticleLabel("2016-01-01")).toBe("§3의2②");
-    expect(corporateExemptionArticleLabel()).toBe("§3의2②");
+    expect(corporateExemptionArticleLabel("2016-01-01")).toBe("§3의2①");
+    expect(corporateExemptionArticleLabel()).toBe("§3의2①");
   });
   it("시행령 조문: 2016-02-04까지 구 상증령 §2의2 · 2016-02-05부터 상증령 §3 · 2013-12-31 이전은 없음", () => {
     const decrees = (d: string) => [corporateShareholderEra(d).ratioDecree, corporateShareholderEra(d).formulaDecree];

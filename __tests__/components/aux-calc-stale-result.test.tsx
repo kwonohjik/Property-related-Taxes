@@ -61,11 +61,13 @@ describe("공익법인 가산세 — 입력 변경 시 이전 결과 무효화",
 describe("영농 사후관리 — 입력 변경 시 이전 결과 무효화", () => {
   it("계산 뒤 공제액을 고치면 결과 섹션이 사라진다", () => {
     mockParams = new URLSearchParams(
-      "originalDeduction=1000000000&baseTaxable=800000000&deathDate=2024-01-10&filingDeadline=2024-07-31",
+      "originalDeduction=1000000000&estateValue=1800000000&rawDeduction=1000000000&deductionLimit=1800000000&deathDate=2024-01-10&filingDeadline=2024-07-31",
     );
     const { container } = render(<FarmingPostMgmtPage />);
     const violationDateLabel = screen.getByText("위반 발생일");
     fillDate(violationDateLabel.parentElement as HTMLElement, "2026-03-15");
+    typeInto(within(container).getByLabelText("처분한 영농상속재산 가액"), "3000000000");
+    typeInto(within(container).getByLabelText("영농상속받은 재산 전체 가액"), "3000000000");
     fireEvent.click(screen.getByRole("button", { name: "추징세액 계산" }));
     expect(screen.getByText("사후관리 추징 결과")).toBeTruthy();
 
@@ -77,10 +79,11 @@ describe("영농 사후관리 — 입력 변경 시 이전 결과 무효화", ()
 describe("가업 사후관리 — 입력 변경 시 이전 결과 무효화", () => {
   it("계산 뒤 위반일을 고치면 결과 섹션이 사라진다", () => {
     mockParams = new URLSearchParams(
-      "originalDeduction=10000000000&baseTaxable=20000000000&deathDate=2025-01-01&filingDeadline=2025-07-31",
+      "originalDeduction=10000000000&estateValue=30000000000&rawDeduction=10000000000&deductionLimit=30000000000&deathDate=2025-01-01&filingDeadline=2025-07-31",
     );
     render(<FamilyBusinessPostMgmtPage />);
     fillDate(screen.getByTestId("violation-0"), "2026-06-01");
+    fireEvent.click(within(screen.getByTestId("violation-0")).getByText("가업 미종사"));
     fireEvent.click(screen.getByRole("button", { name: "추징세액 계산" }));
     expect(screen.getByTestId("fb-postmgmt-result")).toBeTruthy();
 

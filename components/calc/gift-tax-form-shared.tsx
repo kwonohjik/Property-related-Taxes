@@ -36,6 +36,7 @@ import { NomineeDonorNotice } from "@/components/calc/gift/NomineeAggregationNot
 import { NomineeDeductionNotice } from "@/components/calc/gift/NomineeAggregationNotices";
 import { giftDateBelowTaxFloor } from "@/lib/calc/gift-required-inputs";
 import { PRE_2000_GIFT_TAX_MESSAGE } from "@/lib/calc/gift-required-inputs";
+import { unrealGiftDateMessage } from "@/lib/calc/gift-required-inputs";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { CURRENT_SURCHARGE_RATE } from "@/lib/tax-engine/data/installment-surcharge-rates";
 import { resolveGiftFilingDueDates } from "@/lib/calc/inheritance-gift-filing-deadline";
@@ -402,11 +403,11 @@ export function Step0({
         <p className="text-xs text-muted-foreground">
           신고기한(3개월) · 10년 합산 기준일
         </p>
-        {/* 세액 계산 하한 — ⑧(Step 0·3)·⑫와 같은 술어·문구 */}
-        {giftDateBelowTaxFloor(form.giftDate) && (
+        {/* 달력에 없는 날짜·세액 계산 하한 — ⑧·⑫와 같은 술어·문구 */}
+        {(unrealGiftDateMessage(form.giftDate) || giftDateBelowTaxFloor(form.giftDate)) && (
           <div data-testid="gift-date-floor-notice">
             <ToneCard tone="rose">
-              <p className="text-xs">{PRE_2000_GIFT_TAX_MESSAGE}</p>
+              <p className="text-xs">{unrealGiftDateMessage(form.giftDate) ?? PRE_2000_GIFT_TAX_MESSAGE}</p>
             </ToneCard>
           </div>
         )}
@@ -563,6 +564,7 @@ export function Step1({
           onChange={(items) => set({ giftItems: items })}
           mode="gift"
           valuationDate={form.giftDate}
+          burdenedTransferContext={{ scope: "main", doneeIsSpouse: form.donor === "spouse" }}
           hideHeader
           addPanelOpen={giftAddOpen}
           onAddPanelOpenChange={setGiftAddOpen}
@@ -633,6 +635,7 @@ export function Step2({
           currentDonor={form.donor || undefined}
           currentClientId={activeClientId}
           nomineeAggregation={isNomineeForm(form)}
+          currentGiftItems={form.giftItems}
         />
       </div>
     </div>

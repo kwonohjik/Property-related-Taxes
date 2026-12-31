@@ -23,7 +23,7 @@ import {
   type TransferTaxItemInput,
 } from "@/lib/tax-engine/transfer-tax-aggregate";
 import { calculateHoldingPeriod } from "@/lib/tax-engine/tax-utils";
-import { buildMixedUseCompanionItems } from "./mixed-use-part-cards";
+import { buildMixedUseCompanionItems } from "./mixed-use-companion-items";
 import type { MixedUseCompanionContext } from "./bundled-companion-types";
 import { SHARE_HOUSE_FACT_KEYS, type ShareHouseFacts } from "./bundled-companion-types";
 import { ROW_COUNT_EXCLUSION_TYPES } from "@/lib/calc/house-count-exclusion-rows";
@@ -185,8 +185,6 @@ export function calculateBundledTransfer(
   const mixedUseCtx = {
     rates,
     globals: {
-      regionCode: data.regionCode,
-      regionInDesignatedDistrict: data.regionInDesignatedDistrict,
       oneHouseExemptionProviso: engineInput.oneHouseExemptionProviso,
       temporaryTwoHouse: engineInput.temporaryTwoHouse,
       rightThreeYearException: engineInput.rightThreeYearException, // SR1225-04
@@ -231,6 +229,8 @@ export function calculateBundledTransfer(
     mixedBgDetailsByAsset[assetId] = breakdown;
   };
   const mixedRentalNotices: string[] = [];
+  const mixedSkippedDeductions = new Map<string, string>();
+  const onMixedSkippedDeduction = (assetId: string, notice: string) => void mixedSkippedDeductions.set(assetId, notice);
   // SR1225-22 — 겸용 자산별 중과 판정 기준시가(자산 id 키). 명부는 세대 사실을 덮은 뒤에야 정해지므로 카드 목록이 다 만들어진 뒤 싣는다.
   const mixedSellingStd: Record<string, number> = {};
   const onMixedSellingStd = (assetId: string, price: number) => {
@@ -262,7 +262,9 @@ export function calculateBundledTransfer(
         propertyId: "primary",
         propertyLabel: a.assetLabel,
         // F-13 — 주 자산 주택은 배율 이내 부수토지 카드와 「1세대1주택 단위」를 이룬다(합산 엔진이 묶는다).
-        oneHouseUnitRole: engineInput.propertyType === "housing" ? ("house" as const) : undefined,
+        //   SR1225-28 — 재개발 완공 아파트도 주택이다(일반 주택 짝과 같은 단위·중과 판정).
+        oneHouseUnitRole:
+          engineInput.propertyType === "housing" || engineInput.propertyType === "redevelopment_apt" ? ("house" as const) : undefined,
         /**
          * 가산세는 **신고서 단위**로만 부과한다 — 아래 (6)에서 aggregate에 직접 넘긴다.
          * `...engineInput` 스프레드로 자산-수준에도 실리면 `transfer-tax-aggregate.ts:458`이
@@ -311,6 +313,7 @@ export function calculateBundledTransfer(
             isAxisB: isFullFractionalBundle,
             onMixedBgDetail,
             onNblNotices: (n) => mixedRentalNotices.push(...n), // NBL2611-C5 — 같은 sink(마지막에 중복 문장은 거른다)
+            onMixedSkippedDeduction,
             onMixedSellingStd,
             rentalResidence: { input: engineInput, onNotices: (n) => mixedRentalNotices.push(...n) },
           },
@@ -361,6 +364,7 @@ export function calculateBundledTransfer(
       primaryAcquisitionCause: data.acquisitionCause,
       primaryEngineInput: {
         householdHousingCount: engineInput.householdHousingCount,
+        rosterOnPrimaryAsset: (engineInput.houses?.length ?? 0) > 0, // SR1225-79
         // 세대 단위 — 컴패니언 주택도 §89②·§104⑦ 판정을 받아야 한다(R-5).
         presaleRights: engineInput.presaleRights,
         rightThreeYearException: engineInput.rightThreeYearException,
@@ -417,7 +421,11 @@ export function calculateBundledTransfer(
       isAxisB: isFullFractionalBundle,
       onMixedBgDetail,
       onMixedNblNotices: (n) => mixedRentalNotices.push(...n), // NBL2611-C5
+      onMixedSkippedDeduction,
       onMixedSellingStd,
+      // D2-R1 — 아래 두 덮어쓰기가 카드에 실을 세대 사실을 겸용 서브엔진도 본다(§155② · §155⑥⑦⑧)
+      mixedHouseholdFacts:
+        (reverseUnit && c.assetId === reverseUnit.houseAssetId) || (!reverseUnit && data.householdFactsCompanionAssetId === c.assetId) ? engineInput : undefined,
     });
     if (reverseUnit && c.assetId === reverseUnit.houseAssetId) return built.map((it) => asReverseUnitHouse(it, reverseUnit, engineInput));
     // NH-14 후속 — 첫 자산이 주택이 아닌데 이 주택이 세대·주택 현황의 기준 자산이면(④가 id를 싣는다) 본문 최상위 세대 사실은 이 주택의 것이다.
@@ -490,6 +498,12 @@ export function calculateBundledTransfer(
   // 주택 카드의 단건 엔진이 이미 낸 문장(0061 — `[자산명]` 접두)은 다시 싣지 않는다.
   for (const notice of mixedRentalNotices) {
     if (!aggregated.warnings.some((w) => w.includes(notice))) aggregated.warnings.push(notice);
+  }
+  // D1-V8 — 그 자산의 카드가 스스로 낸 조문(과세분이 있는 주택 카드)은 겹쳐 싣지 않는다.
+  for (const [assetId, notice] of mixedSkippedDeductions) {
+    const article = notice.replace(/^\[.*?\] /, "").split(" — ")[0];
+    const cards = aggregated.properties.filter((p) => p.propertyId.endsWith(`#${assetId}`));
+    if (!cards.some((p) => p.steps.some((s) => s.label.startsWith(article)))) aggregated.warnings.push(notice);
   }
   // 일반건물 부담부증여 × 본인 신축 §114조의2 가산세가 붙었으면 고지(Q-14) — 단건(`runActualGeneralBuildingOnce`)과 같은 문구·같은 조건.
   //   전 자산 부담부증여 묶음에서 카드의 `penaltyAxis`는 GB 부담부증여 카드만 싣는다(일반 양도 GB 카드의 감정 신호는 혼합 묶음이라 ⑧이 막는다).

@@ -15,8 +15,10 @@ import { filingFormAnnotations } from "@/components/calc/results/transfer/filing
 import { DetailedCalculationStatementCard } from "@/components/calc/results/transfer/DetailedCalculationStatementCard";
 import { useState, useMemo } from "react";
 import { OneHouseJudgmentProvenanceLine } from "@/components/calc/results/transfer/OneHouseJudgmentProvenanceLine";
+import { mixedUseCalcExemption } from "@/lib/calc/one-house-judgment-provenance";
 import { SameDayOrderLine } from "@/components/calc/results/transfer/SameDayOrderLine";
 import { RegulatedAreaAssumptionLine } from "@/components/calc/results/transfer/RegulatedAreaAssumptionLine";
+import { FiledFrom2027AnswerLine } from "@/components/calc/results/transfer/FiledFrom2027AnswerLine";
 import { PrintSelectionPanel } from "@/components/calc/results/PrintSelectionPanel";
 import { PrintSection } from "@/components/calc/results/shared/PrintSection";
 import {
@@ -85,7 +87,18 @@ export function MixedUseResultCard({ breakdown, formData }: Props) {
   // SR1225-25 — 다주택 중과 판정 echo를 단건 결과(`TransferTaxResultView`)와 같은 카드로 보인다. 재도출하지 않고 그대로 읽는다
   // (장특 배제는 별도 echo `surchargeLthdExclusion`). 전액 비과세면 세율이 쓰이지 않아 그리지 않는다.
   // 판정 경고는 엔진이 `breakdown.warnings`에 이미 합쳐 위쪽 「확인이 필요한 사항」에 나오므로 카드에서는 뺀다.
-  const surcharge = breakdown.housingPart.isExempt ? undefined : breakdown.multiHouseSurcharge;
+  // SR1225-136(결정 14 · D2-R2) — 바꾼 부분에 중과가 걸렸으면 그 부분 판정(§154① 요건 미충족으로 다시 한 판정)을 따로 그린다. 당초 주택분이
+  //   과세되면(12억 초과 안분) 당초 주택분 판정도 함께 그리고, 두 카드에 어느 부분 판정인지 머리말을 단다. 비과세면 당초 주택분 카드는 그리지 않는다.
+  const changedSurcharge = breakdown.usageChangeSurcharge?.applied ? breakdown.usageChangeSurcharge.judgment : undefined;
+  const mainSurcharge = breakdown.housingPart.isExempt ? undefined : breakdown.multiHouseSurcharge;
+  const surchargeCards = [
+    ...(mainSurcharge
+      ? [{ key: "main", heading: changedSurcharge ? "당초 주택분" : undefined, detail: mainSurcharge, lthdExcluded: breakdown.surchargeLthdExclusion !== undefined }]
+      : []),
+    ...(changedSurcharge
+      ? [{ key: "changed", heading: "상가에서 바꾼 부분", detail: changedSurcharge, lthdExcluded: breakdown.usageChangeSurcharge?.lthdExcluded === true }]
+      : []),
+  ];
   // 🔑 `breakdown` 파생은 **자식이 한다** — 분리계산 본문이 그 15개를 전부 쓰기 때문이다.
   //    부모에 남기면 props 가 17개가 되고 dual-truth 가 생긴다(자식 파일 상단 주석 참조).
   const nb = breakdown.nonBusinessLandPart;
@@ -115,9 +128,11 @@ export function MixedUseResultCard({ breakdown, formData }: Props) {
            무관하게 항상 인쇄돼야 한다(`DisclaimerBanner`와 같은 층위).
         🔑 `formData`에서 읽는다 — 엔진 result에 실으면 어댑터 화이트리스트가 침묵 strip한다.
       */}
-      <OneHouseJudgmentProvenanceLine form={formData} />
+      <OneHouseJudgmentProvenanceLine form={formData} calcExemption={mixedUseCalcExemption(breakdown)} />
       <SameDayOrderLine form={formData} />
       <RegulatedAreaAssumptionLine form={formData} />
+      {/* SR1225-120 — 신고 시기 「아니오」 × 2027년 기한 안 신고일(확인 필요 고지만) */}
+      <FiledFrom2027AnswerLine form={formData} />
 
       <PrintSelectionPanel
         allGroups={MIXED_USE_PRINT_SECTIONS}
@@ -143,13 +158,19 @@ export function MixedUseResultCard({ breakdown, formData }: Props) {
         setAllSections={setAllSections}
         footer={
           // 다주택 중과 판정 — 「계산 내역」 인쇄 구역 안에 그린다
-          surcharge && (
+          surchargeCards.length > 0 && (
             <>
-              {surcharge.isSurchargeSuspended && <SurchargeSuspendedNotice suspension={surcharge} transferDate={formData?.transferDate} />}
-              <MultiHouseSurchargeDetailCard
-                detail={{ ...surcharge, warnings: surcharge.warnings.filter((w) => !breakdown.warnings.includes(w)) }}
-                lthdExcludedBySurcharge={breakdown.surchargeLthdExclusion !== undefined}
-              />
+              {surchargeCards.map(({ key, heading, detail, lthdExcluded }) => (
+                <div key={key} className="space-y-4">
+                  {heading && <p className="text-xs font-semibold text-muted-foreground">다주택 중과 판정 — {heading}</p>}
+                  {detail.isSurchargeSuspended && <SurchargeSuspendedNotice suspension={detail} transferDate={formData?.transferDate} />}
+                  <MultiHouseSurchargeDetailCard
+                    detail={{ ...detail, warnings: detail.warnings.filter((w) => !breakdown.warnings.includes(w)) }}
+                    lthdExcludedBySurcharge={lthdExcluded}
+                    houses={formData?.houses}
+                  />
+                </div>
+              ))}
             </>
           )
         }

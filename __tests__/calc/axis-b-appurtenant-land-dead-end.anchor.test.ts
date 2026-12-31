@@ -65,8 +65,17 @@ describe("별건 ① — 축 B 부수토지: 둘째 지분 카드를 짝 주택�
     expect(axisB().assets[1].assetKind).toBe("housing");
   });
 
-  it("AB-1 «같은 물건 지분 분할» · 부수토지 — ⑧ 오류 없음 · 총세액 = 같은 토지 100% 단건", async () => {
-    const r = await runCalc(axisB());
+  /**
+   * SR1225-29(Q-15) — 지분 분할 묶음에는 짝 주택 · 건물이 없다. 「부수토지」는 ⑧ 토지 성격 칸에서 막고(주택 「본인 양도분은 토지뿐」 · 「독립 나대지」 안내)
+   * 역방향 차단(F1)은 그대로 없다. 「독립 나대지」로 바꾸면 종전과 같은 총세액(같은 토지 100% 단건)이다. 종전: 부수토지 그대로 ⑧ 0건 · 25,943,500.
+   */
+  it("AB-1 «같은 물건 지분 분할» · 부수토지 — 역방향 차단 없음 · SR-29 토지 성격 차단 / 독립 나대지면 총세액 = 같은 토지 100% 단건", async () => {
+    const issues = allIssues(axisB());
+    expect(blocked(issues)).toEqual([]);
+    // 지분 카드마다(둘째 카드는 첫 카드의 기본정보를 쓴다) 같은 칸 오류 — 다른 칸 오류는 없다.
+    expect(issues.length).toBeGreaterThan(0);
+    expect(issues.every((i) => i.field === "landNature" && i.message.includes("독립 나대지"))).toBe(true);
+    const r = await runCalc(axisB({ nature: "standalone" }));
     expect(r.issues).toEqual([]);
     expect(r.status).toBe(200);
     expect(totalOf(r)).toBe(SINGLE_TOTAL);

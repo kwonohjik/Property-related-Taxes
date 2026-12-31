@@ -149,8 +149,13 @@ describe("CP-6 주택부수토지 × 다필지", () => {
     expect(await det(mk([HOUSE, APP()], HF))).toBe(25_555_000);
     expect(await det(mk([HOUSE, card("1", "60", "300000000", "60000000"), card("2", "40", "200000000", "40000000")], HF))).toBe(25_555_000);
   });
-  it("묶음에 주택이 없으면 저장된 「부수토지」 값으로 막지 않는다", async () => {
-    expect(await det(mk([OTHER, APP(two())]))).toBe(156_740_000);
+  // SR1225-29(Q-15) — 주택도 건물도 없는 묶음의 「부수토지」는 다필지 문구 대신 토지 성격 칸에서 막는다(종전 ⑧ 통과 · 156,740,000).
+  //   「독립 나대지」로 바꾸면 종전 세액 그대로다.
+  it("묶음에 주택이 없으면 다필지 문구로 막지 않는다 — SR-29 토지 성격 차단 · 독립 나대지면 종전 세액", async () => {
+    const msgs = messages(mk([OTHER, APP(two())]));
+    expect(msgs.some((m) => m.includes(PARCEL_APPURTENANT_UNSUPPORTED_MESSAGE))).toBe(false);
+    expect(msgs.filter((m) => m.includes("독립 나대지"))).toHaveLength(1);
+    expect(await det(mk([OTHER, APP({ ...two(), landNature: "standalone" })]))).toBe(156_740_000);
   });
   it("역방향(첫 자산이 주택부수토지)을 API로 직접 보내면 거부 — 주택 둘 이상이면 단위를 만들지 않아 받는다", async () => {
     const base = await bodyOf(mk([HOUSE, APP()], HF));

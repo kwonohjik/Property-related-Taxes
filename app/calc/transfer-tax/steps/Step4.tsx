@@ -11,6 +11,7 @@ import { sellingOriginHouseRows } from "@/lib/calc/card-rental-house-count";
 import { primaryAcquisitionDateOf } from "@/lib/calc/transfer-tax-api-carryover";
 import { isFullFractionalBundle } from "@/lib/calc/transfer-tax-api-asset-basics";
 import { landHoldingResidenceDirectHintApplies } from "@/lib/calc/transfer-land-holding-residence-scope";
+import { laterLandResidenceGuide } from "@/lib/calc/transfer-later-land-guide";
 import { ONE_HOUSE_RESIDENCE } from "@/lib/tax-engine/legal-codes/transfer";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
@@ -125,6 +126,19 @@ export function Step4({ form, onChange }: { form: TransferFormData; onChange: (d
   const primaryRegionCode = exemptPrimary?.regionCode ?? "";
 
   // 메시지 ②: 조정대상지역 거주요건(2년) 미충족 — 엔진 §154① 판정과 단일 진실(useMemo 파생, store 미러링 금지).
+  const laterLandGuide = useMemo(
+    () =>
+      exemptPrimary
+        ? laterLandResidenceGuide(exemptPrimary, {
+            assets: householdView.assets,
+            assetSplitMode: form.assetSplitMode,
+            regionCode: form.regionCode,
+            transferDate: form.transferDate,
+            isOneHousehold: householdView.isOneHousehold,
+          })
+        : null,
+    [exemptPrimary, householdView.assets, householdView.isOneHousehold, form.assetSplitMode, form.regionCode, form.transferDate],
+  );
   const residenceShortfall = useMemo(() => {
     const p = householdView.assets?.[0];
     const kind = p?.assetKind ?? "";
@@ -364,6 +378,7 @@ export function Step4({ form, onChange }: { form: TransferFormData; onChange: (d
                 confirmed={householdView.householdNoPresaleRightsConfirmed}
                 onConfirmedChange={(v) => householdOnChange({ householdNoPresaleRightsConfirmed: v })}
                 transferDate={householdView.transferDate}
+                askRightValue // SR1225-43
               />
             )}
 
@@ -425,6 +440,17 @@ export function Step4({ form, onChange }: { form: TransferFormData; onChange: (d
                 }
               />
             )}
+            {/* 주택보다 나중에 조정대상지역에서 산 부수토지 — 토지분 거주요건 안내(④와 같은 leaf · 저장하지 않는 파생값) */}
+            {householdView.isOneHousehold && laterLandGuide && (
+              <ToneCard tone="violet">
+                <p className="text-caption leading-relaxed text-violet-800 dark:text-violet-300" data-testid="later-land-residence-guide">
+                  주택보다 나중에 조정대상지역에서 취득한 부수토지는 그 토지 보유기간 중 2년 거주해야 토지분도 비과세입니다(면제 사유가 있으면 제외 ·
+                  일반 매매·상속·증여 취득에는 국유지 불하 회신을 유추한 것이라 확인 필요).
+                  {laterLandGuide.rejudgedFrom &&
+                    ` 같은 세대라고 답한 토지는 ${laterLandGuide.rejudgedFrom === "gift" ? "증여자" : "피상속인"} 취득일부터의 거주를 셉니다.`}
+                </p>
+              </ToneCard>
+            )}
 
             {/* C-10b — direct 모드는 거주기간이 스칼라라 주택 기간으로 자동 클램프할 수 없다.
                 자동 안분 fallback 금지 원칙에 따라 안내로만 처리한다. */}
@@ -477,6 +503,7 @@ export function Step4({ form, onChange }: { form: TransferFormData; onChange: (d
                 provisoExpropriationDate={householdView.provisoExpropriationDate}
                 provisoBusinessApprovalDate={householdView.provisoBusinessApprovalDate}
                 provisoRentalLeaseResidenceMonths={householdView.provisoRentalLeaseResidenceMonths}
+                provisoRentalLeaseStartDate={householdView.provisoRentalLeaseStartDate}
                 provisoPreContractNoHouse={householdView.provisoPreContractNoHouse}
                 rental4ho={householdView}
                 mode={proviso.mode}

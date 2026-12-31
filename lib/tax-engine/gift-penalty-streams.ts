@@ -34,6 +34,7 @@ import {
   calcInheritanceGiftLatePayment,
   inheritanceGiftPenaltyNotices,
 } from "./inheritance-gift-penalty";
+import type { FilingPenaltyEra } from "./inheritance-gift-penalty-era";
 import type {
   InheritanceGiftLatePaymentResult,
   InheritanceGiftPenaltyInput,
@@ -274,6 +275,8 @@ export function assessGiftPenaltyAndSplit(args: {
   taxes: GiftStreamTaxes;
   combinedFinalTax: number;
   input: GiftStreamGateFacts;
+  /** 일반 스트림의 2015.6.30. 이전분 가산세 산정 재료 — 일반 스트림만 있을 때 쓴다 */
+  ordinaryEraTaxes?: FilingPenaltyEra["taxes"];
 }): GiftPenaltyAssessment {
   const { taxes, combinedFinalTax, input } = args;
   const fp: InheritanceGiftPenaltyInput = input.filingPenalty
@@ -293,7 +296,11 @@ export function assessGiftPenaltyAndSplit(args: {
     });
 
   if (!coexisting) {
-    const filingResult = calcInheritanceGiftFilingPenalty(combinedFinalTax, fp);
+    const filingResult = calcInheritanceGiftFilingPenalty(combinedFinalTax, fp, {
+      baseDate: input.giftDate,
+      taxKind: "gift",
+      ...(keys[0] === "ordinary" ? { taxes: args.ordinaryEraTaxes } : {}),
+    });
     const latePaymentResult = calcInheritanceGiftLatePayment(fp);
     const installmentSplit = splitOf(combinedFinalTax);
     return {
@@ -316,7 +323,7 @@ export function assessGiftPenaltyAndSplit(args: {
   const nomineeTax = taxes.nominee_trust;
   const shares: GiftPenaltyStreamShare[] = keys.map((key) => {
     const finalTax = taxes[key] as number;
-    const filing = calcInheritanceGiftFilingPenalty(finalTax, fp);
+    const filing = calcInheritanceGiftFilingPenalty(finalTax, fp, { baseDate: input.giftDate, taxKind: "gift" });
     return {
       key,
       label: GIFT_PENALTY_STREAM_LABELS[key],

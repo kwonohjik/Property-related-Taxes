@@ -25,8 +25,9 @@ import type {
 
 import { evaluateAllEstateItems, resolveValuationMethod, COLLATERAL_DEBT_NOTICE } from "./property-valuation";
 import { evaluateExemptions } from "./exemption-evaluator";
+import { exemptionLawsOf } from "./exemption-evaluator";
 import { aggregatePriorGiftsForOrdinaryStream } from "./gift-prior-current-stream";
-import { everyItemFullyIndebted } from "./gift-prior-current-stream";
+import { nothingTaxableReason } from "./gift-prior-current-stream";
 import { calcGiftDeductions } from "./deductions/gift-deductions";
 import { appliedPriorMarriageBirth } from "./deductions/gift-deductions";
 import { priorUndeductedAmount } from "./deductions/gift-prior-undeducted";
@@ -34,6 +35,7 @@ import { computePriorMarriageBirthReapply } from "./deductions/gift-prior-marria
 import { appraisalFee23GoesToMainStream } from "./deductions/appraisal-fee-deduction";
 import { mainStreamAppraisalFee } from "./deductions/appraisal-fee-deduction";
 import { giftAppraisalFeeNotices } from "./deductions/appraisal-fee-deduction";
+import { giftAppraisalFeeEraAdjust } from "./deductions/appraisal-fee-deduction";
 import { calcGiftDisasterLoss } from "./deductions/gift-disaster-loss-deduction";
 import { capGiftDisasterLossToBalance } from "./deductions/gift-disaster-loss-deduction";
 import { giftDisasterLossIgnoredWarnings } from "./deductions/gift-disaster-loss-deduction";
@@ -53,10 +55,10 @@ import {
 import {
   getDonorGroup,
   resolveEffectivePriorAggregation,
-  priorGiftCreditEcho,
   resolveMarginalPriorAggregation,
 } from "./gift-prior-aggregation";
-import { giftPriorTaxCreditLimit } from "./inheritance-gift-credit-value-ratio";
+import { ordinaryTaxOnCurrentValue } from "./gift-ordinary-stream-tax";
+import { buildPriorGiftCredit58 } from "./gift-ordinary-stream-tax";
 import { calcGiftTaxCredits } from "./inheritance-gift-tax-credit";
 import { giftReportedFilingWarnings } from "./credits/gift-filing-credit";
 import { isUnderReportedOnTime } from "./credits/gift-filing-credit";
@@ -66,6 +68,7 @@ import { buildFilingFormRows } from "./gift-filing-form-rows";
 import { buildBesshi10Rows } from "./gift-tax-filing-form-besshi10";
 import { deriveFarmlandReduction, toFarmlandReductionDetail } from "./gift-farmland-reduction";
 import { calcAggregationExcludedStream } from "./gift-aggregation-excluded-stream";
+import { aggregationExcludedDetailOf } from "./gift-aggregation-excluded-stream";
 import {
   formatBracketRate,
   giftTaxBaseMinimum,
@@ -73,11 +76,13 @@ import {
   type GiftTaxEngineOptions,
 } from "./gift-tax-helpers";
 import { calcGiftTaxTwoStream } from "./gift-tax-two-stream";
-import { resolveDeemedGiftTaxCap, deemedGiftTaxCapWarning } from "./deemed-gift-tax-cap";
+import { applyDeemedGiftTaxCap } from "./deemed-gift-tax-cap";
 import { isNomineeGeneralStreamFiling } from "./gift-nominee-trust-era";
 import { nomineeNoDeduction } from "./gift-nominee-trust-era";
 import { nomineeIgnoredInputWarnings } from "./gift-nominee-trust-era";
 import { buildNomineeAggregationDetail } from "./gift-nominee-trust-era";
+import { hasReducedFarmlandItem } from "./gift-prior-round-rules";
+import { priorRowsForCurrentRound } from "./gift-prior-round-rules";
 
 // 대납 gross-up 엔진 re-export (분리 파일 — 800줄 정책)
 export { calcGiftTaxWithDonorPaidTax } from "./gift-tax-grossup";
@@ -93,6 +98,19 @@ export function calcGiftTax(
   options: GiftTaxEngineOptions = {},
 ): GiftTaxResult {
   const brackets = options.brackets ?? DEFAULT_INHERITANCE_GIFT_BRACKETS;
+
+  // 감정평가수수료 옛 한도(신청일·감정일) — 스트림을 나누기 전에 한 번 적용한다
+  const feeEra = giftAppraisalFeeEraAdjust(input);
+  if (feeEra) {
+    const adjusted = calcGiftTax(feeEra.input, options);
+    return { ...adjusted, warnings: [...adjusted.warnings, ...feeEra.notices] };
+  }
+
+  // 이번 증여가 §71 감면 농지면 앞 감면 농지는 전액 합산(㉯를 뗌), 아니면 비어 있는 ㉯를 채운다(⑧·⑫와 같은 함수)
+  input = {
+    ...input,
+    priorGiftsWithin10Years: priorRowsForCurrentRound(input.priorGiftsWithin10Years, input.giftItems, input.giftDate),
+  };
 
   // ─────────────────────────────────────────────
   // STEP 0: 조특법 특례 2-스트림 분기
@@ -144,10 +162,12 @@ export function calcGiftTax(
   // STEP 2: 비과세 차감
   // ─────────────────────────────────────────────
   let exemptAmount = 0;
+  let exemptLaws: string[] = [];
   if (!nomineeStream && input.exemptions && input.exemptions.length > 0) {
     const { totalExemptAmount, breakdown: exemptBreakdown, itemResults: exemptItemResults } =
       evaluateExemptions(input.exemptions, grossGiftValue, "gift", input.giftDate);
     exemptAmount = totalExemptAmount;
+    exemptLaws = exemptionLawsOf(exemptItemResults);
     allBreakdown.push(...exemptBreakdown);
     // 항목 경고(장애인 신탁 한도 초과·§52의2④ 해지 시 과세·사회통념 riskNote) — 증여 결과에는 비과세 카드가 없어
     //   「주의 사항」으로만 보인다. 2026-12-18 전에는 버려져 화면·PDF 어디에도 없었다.
@@ -187,8 +207,12 @@ export function calcGiftTax(
     donor: input.donor,
     hasCurrentGift: aggExclItems.length === 0 || ordinaryGiftItems.length > 0,
     donorPaidTaxAddition,
-    debtCoversGift: !nomineeStream && everyItemFullyIndebted(ordinaryGiftItems, (_, i) => valuationResults[i].valuatedAmount),
+    nothingTaxable: nomineeStream
+      ? undefined
+      : nothingTaxableReason(ordinaryGiftItems, (_, i) => valuationResults[i].valuatedAmount, exemptAmount),
+    exemptLaws,
     lawRef: GIFT_LAW.AGGREGATION_EXCLUDED_PROVISO,
+    priorUsedDeduction: input.deductionInput.priorUsedDeduction,
   });
   allBreakdown.push(...priorAggregation.breakdown);
   allWarnings.push(...priorAggregation.warnings);
@@ -337,15 +361,44 @@ export function calcGiftTax(
     taxBase,
     netCurrentGiftValue,
     disasterLossApplied,
+    appraisalFee.total,
   );
   allWarnings.push(...giftDisasterLossPriorPathNotices(priorAggregation, disasterLossApplied));
+
+  const donorGroup = getDonorGroup(input.donor);
+
+  // ─────────────────────────────────────────────
+  // STEP 6.8: §45의5② 특정법인 증여세 한도 — 「그 초과액은 없는 것으로 본다」
+  //   감면이 아니라 세액 자체의 상한이라 산출세액(§56)을 자른다. 할증(§57)은 자른 산출세액에 더한다(별지 제10호의6 ㊱ → ㊳).
+  //   적용 조건·staleness 판정은 deemed-gift-tax-cap.ts (이번 증여가 그 증여의제이익 하나일 때만).
+  // ─────────────────────────────────────────────
+  const cap = applyDeemedGiftTaxCap({
+    items: input.giftItems,
+    aggregatedPriorGiftCount: priorAggregation.matchedPriorGifts.length,
+    aggregatedPriorValue: priorAggregation.totalAmount,
+    hasGenerationSkipSurcharge: donorGroup === "B" && !input.isSubstituteGift,
+    taxOnCurrentValue: (value) =>
+      ordinaryTaxOnCurrentValue(
+        {
+          input, brackets, priorAggregation, undeductedPrior, priorMarriageBirth,
+          disasterLoss: disasterLossApplied, appraisalFee: appraisalFee.total,
+        },
+        value,
+      ),
+    aggregatedGiftValue,
+    totalDeduction,
+    computedTax,
+  });
+  const cappedComputedTax = cap.computedTax;
+  if (cap.binds) allLaws.add(GIFT_LAW.SPECIFIC_CORP_LIMIT);
+  allBreakdown.push(...cap.breakdown);
+  allWarnings.push(...cap.warnings);
 
   // ─────────────────────────────────────────────
   // STEP 7: §57 세대생략 할증 + 한도 안분 (⑧⑨⑩⑪⑫⑬)
   // ─────────────────────────────────────────────
-  const donorGroup = getDonorGroup(input.donor);
   const surchargeResult = calcGiftGenerationSkipSurchargeWithLimit(
-    computedTax,
+    cap.computedTax,
     donorGroup,
     input.isMinorDonee,
     grossGiftValue,
@@ -362,44 +415,8 @@ export function calcGiftTax(
     }
   }
 
-  // ─────────────────────────────────────────────
-  // STEP 7.4: §45의5② 특정법인 증여세 한도 — 「그 초과액은 없는 것으로 본다」
-  //   감면이 아니라 세액 자체의 상한이라 산출세액(§56)+세대생략 할증(§57) 합계를 자른다.
-  //   적용 조건·staleness 판정은 deemed-gift-tax-cap.ts (이 신고가 그 증여의제이익 하나일 때만).
-  // ─────────────────────────────────────────────
-  const capDecision = resolveDeemedGiftTaxCap({
-    items: input.giftItems,
-    priorGiftCount: input.priorGiftsWithin10Years?.length ?? 0,
-    aggregatedGiftValue,
-    totalDeduction,
-  });
-  const rawComputedTaxWithSurcharge = computedTax + surchargeResult.additionalSurcharge;
-  const capBinds =
-    capDecision.status === "applies" && rawComputedTaxWithSurcharge > capDecision.limitAmount;
-  // 상한이 걸리면 할증분부터 줄인다 — §45의5②은 「증여세액」 총액의 상한이고 내부 구성비는
-  // 정하지 않는다. 이 조건에서는 사전증여가 없어 §58 안분(⑮)이 돌지 않으므로 분해 방식이
-  // 결정세액을 바꾸지 않는다(§69 공제 base는 합계 기준 — anchor가 고정한다).
-  const cappedComputedTax = capBinds
-    ? Math.min(computedTax, capDecision.limitAmount)
-    : computedTax;
-  const cappedSurcharge = capBinds
-    ? Math.max(0, capDecision.limitAmount - cappedComputedTax)
-    : surchargeResult.additionalSurcharge;
-  if (capBinds) {
-    allLaws.add("상증법 §45의5②");
-    allBreakdown.push({
-      label: "§45의5② 특정법인 증여세 한도 — 초과액 제외",
-      amount: -(rawComputedTaxWithSurcharge - capDecision.limitAmount),
-      lawRef: "상증법 §45의5②",
-      note: `직접증여 가정 증여세 − 법인세 상당액 = ${capDecision.limitAmount.toLocaleString("ko-KR")}`,
-    });
-  }
-  if (capDecision.status === "skipped") {
-    allWarnings.push(deemedGiftTaxCapWarning(capDecision.reason));
-  }
-
   const totalComputedTaxWithSurcharge =
-    cappedComputedTax + cappedSurcharge;
+    cappedComputedTax + surchargeResult.additionalSurcharge;
 
   // ─────────────────────────────────────────────
   // STEP 7.5: 조특법 §71 영농자녀 농지 증여세 감면 (gift-farmland-reduction-71)
@@ -447,7 +464,7 @@ export function calcGiftTax(
     excessDividend: { items: input.giftItems, giftDate: input.giftDate },
     creditInput: input.creditInput,
     computedTax: cappedComputedTax, // §45의5② 한도 적용 후 — §69 공제는 잘린 세액 기준이다
-    generationSkipSurcharge: cappedSurcharge,
+    generationSkipSurcharge: surchargeResult.additionalSurcharge,
     giftDate: input.giftDate,
     foreignPropertyRatio: options.foreignPropertyRatio,
     giftAmount: netCurrentGiftValue,
@@ -465,7 +482,6 @@ export function calcGiftTax(
       taxBase,
       matchedPriorGifts: priorAggregation.matchedPriorGifts,
       surchargeDetail: surchargeResult.detail,
-      cappedSurcharge: capBinds ? cappedSurcharge : undefined,
     }),
   });
   const totalTaxCredit = creditResult.totalCredit;
@@ -523,30 +539,18 @@ export function calcGiftTax(
   // ─────────────────────────────────────────────
   // STEP 10: 결과 detail 조립
   // ─────────────────────────────────────────────
-  // ⑮ 한도 — 공제(calcGiftTaxCredits)와 같은 헬퍼(2001.1.1. 전 증여분은 구 §58② 재산가액 비율)
-  const limit58 = giftPriorTaxCreditLimit({
+  const credit58 = buildPriorGiftCredit58({
     giftDate: input.giftDate,
-    computedTax,
-    priorAddedTaxBase: effectivePriorAggregation.priorAddedTaxBase,
+    computedTax: cappedComputedTax,
+    uncappedComputedTax: computedTax,
+    effectivePriorAggregation,
+    priorAggregation,
     aggregatedTaxBase: taxBase,
-    priorAddedValue: priorAggregation.totalAmount,
     aggregatedValue: aggregatedGiftValue,
+    priorPaidCredit: creditResult.giftTaxCredit,
   });
-  const priorGiftCreditDetail =
-    effectivePriorAggregation.totalComputedTax > 0
-      ? {
-          priorComputedTax: effectivePriorAggregation.totalComputedTax,
-          priorAddedTaxBase: effectivePriorAggregation.priorAddedTaxBase,
-          aggregatedTaxBase: taxBase,
-          creditLimit: limit58.limit,
-          ...(limit58.valueRatio
-            ? { valueRatio: { priorAddedValue: priorAggregation.totalAmount, aggregatedValue: aggregatedGiftValue } }
-            : {}),
-          priorPaidCredit: creditResult.giftTaxCredit,
-          // 사망 안분·§58① 단서·겹쳐 쌓이지 않는 합산 echo — 메인·2-스트림 공용(gift-prior-effective.ts)
-          ...priorGiftCreditEcho(priorAggregation),
-        }
-      : null;
+  const priorGiftCreditDetail = credit58.detail;
+  allWarnings.push(...credit58.warnings);
 
   // ─────────────────────────────────────────────
   // STEP 11: filingFormRows
@@ -596,6 +600,13 @@ export function calcGiftTax(
     taxes: Object.keys(penaltyTaxes).length > 0 ? penaltyTaxes : { ordinary: finalTax },
     combinedFinalTax,
     input,
+    ordinaryEraTaxes: {
+      computedTax: cappedComputedTax,
+      surcharge: surchargeResult.additionalSurcharge,
+      priorGiftTaxCredit: creditResult.giftTaxCredit,
+      taxBase,
+      reportedTaxBase: input.creditInput.reportedTaxBase,
+    },
   });
   allWarnings.push(...penalty.notices);
 
@@ -607,7 +618,7 @@ export function calcGiftTax(
     taxBase: taxBase + (aggExcl?.taxBase ?? 0),
     // §45의5② 한도 적용 후 값 — 결과카드·서식·요약이 모두 이 값을 쓴다(잘린 값이 정본이다).
     computedTax: cappedComputedTax + (aggExcl?.computedTax ?? 0),
-    generationSkipSurcharge: cappedSurcharge + (aggExcl?.generationSkipSurcharge ?? 0),
+    generationSkipSurcharge: surchargeResult.additionalSurcharge + (aggExcl?.generationSkipSurcharge ?? 0),
     totalTaxCredit: totalTaxCredit + (aggExcl?.totalCredit ?? 0),
     finalTax: combinedFinalTax,
     deductionDetail: deductionResult,
@@ -620,7 +631,7 @@ export function calcGiftTax(
     // Phase A 신규
     donorGroup,
     additionalGenerationSkipSurcharge:
-      cappedSurcharge + (aggExcl?.generationSkipSurcharge ?? 0),
+      surchargeResult.additionalSurcharge + (aggExcl?.generationSkipSurcharge ?? 0),
     generationSkipSurchargeDetail: surchargeResult.detail,
     // §57① 단서 적용 여부 echo (단서로 할증이 배제된 경우에만 true)
     generationSkipProvisoApplied: input.isSubstituteGift === true ? true : undefined,
@@ -656,19 +667,7 @@ export function calcGiftTax(
       ? toFarmlandReductionDetail(farmlandReductionResult)
       : null,
     // 합산배제증여재산(§41의3·§41의5) 별도 스트림 echo — 결과뷰 별도 카드 (별지 서식은 일반분 유지)
-    aggregationExcludedDetail: aggExcl
-      ? {
-          grossValue: aggExcl.grossValue,
-          taxBase: aggExcl.taxBase,
-          computedTax: aggExcl.computedTax,
-          generationSkipSurcharge: aggExcl.generationSkipSurcharge,
-          totalCredit: aggExcl.totalCredit,
-          finalTax: aggExcl.finalTax,
-          breakdown: aggExcl.breakdown,
-          classes: aggExcl.classes,
-          filingCreditReported: aggExcl.filingCreditReported,
-        }
-      : undefined,
+    aggregationExcludedDetail: aggregationExcludedDetailOf(aggExcl),
     ...(options._echoGrossUp !== undefined ? { donorPaidTaxGrossUp: options._echoGrossUp } : {}), // gross-up echo 주입 → derivePriorGiftAddition 참조
   };
 
@@ -677,7 +676,7 @@ export function calcGiftTax(
   //   그대로 쓰면 ㉓ 사전증여가산 0붕괴(netCurrent 팽창)·㉞㊱㊶㊿가 서식 산식(㉔−공제)과 어긋난다.
   //   → 일반 스트림(pre-combine) 로컬로 교체해 서식 자기정합 유지.
   const besshi10Source = aggExcl
-    ? { ...partialResult, grossGiftValue, taxBase, computedTax, totalTaxCredit, finalTax }
+    ? { ...partialResult, grossGiftValue, taxBase, computedTax, generationSkipSurcharge: surchargeResult.additionalSurcharge, totalTaxCredit, finalTax }
     : partialResult;
   const besshi10Rows = buildBesshi10Rows(input, besshi10Source, brackets);
 

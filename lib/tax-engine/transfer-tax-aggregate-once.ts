@@ -27,20 +27,19 @@ import {
 import {
   aggregateReductions,
   allocateAggregateReductions,
-  allocationWeightOf,
   choose104_5AfterReduction,
   computeAggregateTaxCreditRuralSurtax,
 } from "./transfer-tax-aggregate-reduction-step";
 import type { CarryoverScenarioOverrides } from "./transfer-tax-aggregate-carryover-scope";
 import { buildAssetRecords } from "./transfer-tax-aggregate-asset-records";
 import {
+  beatsTieScore,
   expandSplitBasicUnits,
   foldBasicUnitAllocation,
-  unitAssetOf,
-  unitIdOf,
+  pickBasicUnitOrder,
   type BasicDeductionUnits,
 } from "./transfer-tax-aggregate-basic-units";
-import { filingDisplayEcho, lthdConversionStartEcho, resolveDisplayAcquisitionAndExpense } from "./transfer-tax-aggregate-display-echo";
+import { taxBeforeIncomeDeduction } from "./transfer-tax-aggregate-rural-baseline";
 import { computeSettlement } from "./transfer-tax-settlement";
 import { TRANSFER } from "./legal-codes";
 import { applyRate } from "./tax-utils";
@@ -52,19 +51,20 @@ import {
   allocateBasicDeductionAcrossParts,
   sameDayTieGroups,
   sameDayReducibleRateGroups,
-  pickFavorableTieRank,
+  tieSearchTruncated,
   sameDayReducibleRatesDiffer,
   type TieCandidate,
+  type AssetRecord,
 } from "./transfer-tax-aggregate-helpers";
 // picker 6종 + 세율군 1-pass 집계 — 800줄 정책 분리(Phase A-0)
 import {
-  pickValuationDetails,
-  pickReductionDetails,
   incomeDeductionReducibleOf,
   ruralSurtaxExemptReducibleOf,
   computeGroupsAndComparison,
 } from "./transfer-tax-aggregate-pickers";
-import { reducibleIncomeOf, bucketsOfRecord, reducibleIncomeOfRecord } from "./transfer-tax-aggregate-reduction-step";
+import { reducibleIncomeOf, bucketsOfRecord } from "./transfer-tax-aggregate-reduction-step";
+import { buildPropertyBreakdowns } from "./transfer-tax-aggregate-property-breakdown";
+import { lossOffsetRateBasisNotice } from "./transfer-tax-aggregate-loss-key-notice";
 import { netLossOnReducibleUnit, reducibleAfterLossOf, reducibleShiftOf } from "./transfer-tax-aggregate-reducible-loss-share";
 
 import type { TaxRatesMap } from "@/lib/db/tax-rates";
@@ -73,14 +73,17 @@ import type { RatesByTransferDate } from "./transfer-tax-item-rates";
 
 import type {
   AggregateTransferInput,
-  PerPropertyBreakdown,
   AggregateTransferResult,
 } from "./types/transfer-aggregate.types";
 import { ruralSurtaxDeductionBasis } from "./rural-surtax-basis";
-import { surchargeHouseholdHasCountedRight, surchargeReliefEcho } from "./transfer-tax-rate-clause";
 import { basicDeductionFormula } from "./long-residence-basic-deduction";
 import { aggregateLawChangeNotices, reductionBasicWithCap, withLongResidenceExcess } from "./transfer-tax-aggregate-long-residence";
 import { filedAnswersDifferNotice, SURCHARGE_RELIEF_RATE_SPLIT_NOTICE } from "./transfer-surcharge-relief";
+import { SURCHARGE_ERA_RATE_SPLIT_NOTICE } from "./transfer-surcharge-relief";
+import { rateSplitNoticeAfterComparison } from "./transfer-surcharge-relief";
+import { RELIEF_RATE_APPLIED_SENTENCE } from "./data/amendment-2027-notice";
+import { RELIEF_RATE_COMPARED_GENERAL_SENTENCE } from "./data/amendment-2027-notice";
+import { RELIEF_RATE_COMPARED_GENERAL_AFTER_REDUCTION_SENTENCE } from "./data/amendment-2027-notice";
 
 /**
  * 기본공제 배분 전략 → 화면 라벨.
@@ -107,6 +110,8 @@ export function computeAggregateOnce(
   rates: TaxRatesMap,
   carryoverOverrides: CarryoverScenarioOverrides,
   ratesByTransferDate: RatesByTransferDate | undefined,
+  /** 차손 통산 고지의 내부 재계산만 준다 — 자산 행 순서대로 통산 키를 바꿔 신고 전체를 다시 계산한다. */
+  lossKeys?: readonly Pick<AssetRecord, "lossOffsetRateKey" | "lossParts">[],
 ): AggregateTransferResult {
   const warnings: string[] = [];
   const steps: CalculationStep[] = [];
@@ -121,7 +126,7 @@ export function computeAggregateOnce(
   //   `transfer-tax-aggregate-asset-records.ts` 로 이동했다. in 1 · out 1 이라 하류 참조가
   //   하나도 바뀌지 않는다([[feedback_800line_split_playbook]] 「거대 단일 함수는 구조분해」).
   const assetRecords = buildAssetRecords(input, rates, carryoverOverrides, warnings, ratesByTransferDate);
-
+  lossKeys?.forEach((k, i) => Object.assign(assetRecords[i], { lossOffsetRateKey: k.lossOffsetRateKey, lossParts: k.lossParts }));
 
   // M-3: §102② 차손 통산
   const {
@@ -202,29 +207,46 @@ export function computeAggregateOnce(
    */
   const allocationAxis = input.basicDeductionAllocation ?? "EARLIEST_TRANSFER";
   /**
-   * §103② 배분 행 — split 자산은 파트로 펼친다(F-B, `transfer-tax-aggregate-basic-units.ts`). 법정 순서 축에서만이다 —
-   * 입력 순서(`FIRST`)·일반건물 카드 파트 축·일괄양도(`sameDayEqualTaxOrder`)는 자산 한 행 그대로.
+   * §103② 배분 행 — split 자산은 파트로 펼친다(F-B, `transfer-tax-aggregate-basic-units.ts`). 함께 양도(`sameDayEqualTaxOrder`)도 같다 —
+   * 펼치지 않으면 같은 자산이 단건 · 다건과 다른 순서로 공제된다. 입력 순서(`FIRST`)는 자산은 입력 순 그대로이고 한 자산 안의 파트끼리만
+   * 유리한 순서를 고른다. 일반건물 카드 파트 축만 자산 한 행 그대로다.
    */
-  const units: BasicDeductionUnits =
-    allocationAxis === "EARLIEST_TRANSFER" && input.sameDayEqualTaxOrder === undefined
-      ? expandSplitBasicUnits(assetRecords, eligibleForBasic)
-      : { eligible: eligibleForBasic, partOf: new Map() };
+  const unitsOf = (rows: typeof eligibleForBasic): BasicDeductionUnits =>
+    allocationAxis === "PARTS_HIGHEST_RATE" ? { eligible: rows, partOf: new Map() } : expandSplitBasicUnits(assetRecords, rows);
   /**
    * §103②이 침묵하는 **같은 날 양도** 묶음 — 재일46014-1685 「납세자에게 유리하다고 판단되는 양도자산의
    * 양도소득금액에서부터」. 무엇이 유리한지는 신고 전체 세액으로만 판정되므로 아래 `finishWith`를 후보 순서마다
    * 돌려 고른다(계획서 `transfer-basic-deduction-same-day-tie.plan.md` D-1).
-   */
-  const tieGroups =
-    allocationAxis === "EARLIEST_TRANSFER" ? sameDayTieGroups(units.eligible, availableThisCalc) : [];
-  /**
-   * 같은 날 감면율이 다른 감면소득 — 0893 순서(감면율 낮은 것부터)가 조특법 §133 한도 때문에 불리할 수 있어
+   * 같은 날 감면율이 다른 감면소득(`reducibleGroups`) — 0893 순서(감면율 낮은 것부터)가 조특법 §133 한도 때문에 불리할 수 있어
    * 자산 블록 순서를 0893 뒤의 후보로 함께 평가한다(계획서 `transfer-basic-deduction-133-cap-order.plan.md`).
    */
-  const reducibleGroups =
-    allocationAxis === "EARLIEST_TRANSFER" ? sameDayReducibleRateGroups(units.eligible, availableThisCalc) : [];
+  // 감면 전 산출세액(농특세) — 비과세분(§98의3·§98의5 ruralSurtaxExempt)만 그대로 둔 소득(§167의2② 축소 후 감면소득)으로 구한다.
+  const surtaxBaseline = incomeAfterOffset.map((v, i) =>
+    Math.max(0, v - (ruralSurtaxExemptReducibleOf(assetRecords[i].result) > 0 ? incomeDeductionReducible[i] : 0)),
+  );
+  /** `shape` — 행 모양(파트 · 자산). 감면 전 세액의 배분도 같은 모양을 쓴다. */
+  const planOf = (shape: typeof unitsOf) => {
+    const units = shape(eligibleForBasic);
+    // 감면 전 소득으로 기본공제를 배분한다 — 감면 후 소득(5년 내 전액 차감이면 0)으로 배분한 값을 쓰면 기본공제가 빠져
+    // 단건(`transfer-tax-finalize.ts` STEP 7.5)보다 농특세가 커진다(NH-72: 5년 내 190,000).
+    const beforeTax = hasIncomeDeduction
+      ? taxBeforeIncomeDeduction({
+          records: assetRecords, units: shape(eligibleRowsFor(surtaxBaseline)), incomes: surtaxBaseline,
+          axis: allocationAxis, available: availableThisCalc, annualUsed: input.annualBasicDeductionUsed, rates,
+        })
+      : 0;
+    return {
+      beforeTax,
+      units,
+      tieGroups: allocationAxis === "PARTS_HIGHEST_RATE" ? [] : sameDayTieGroups(units.eligible, availableThisCalc, allocationAxis),
+      reducibleGroups: allocationAxis === "EARLIEST_TRANSFER" ? sameDayReducibleRateGroups(units.eligible, availableThisCalc) : [],
+    };
+  };
+  const expanded = planOf(unitsOf);
 
   /** M-4 배분부터 끝까지 — 동순위 순서(`TieCandidate`)만 바꿔 다시 돌릴 수 있게 감싼다. `steps`·`warnings`는 호출마다 사본이다. */
   const finishWith = (
+    { beforeTax, units, tieGroups }: ReturnType<typeof planOf>,
     { tieRank, reducibleRank }: TieCandidate,
     steps: CalculationStep[],
     warnings: string[],
@@ -276,13 +298,14 @@ export function computeAggregateOnce(
 
   // M-5·M-6·M-7: 세율군별 집계 + 전체누진 + 비교과세(§104⑤) — 감면후 income(taxableAfterReduction) 기준.
   const {
+    general: generalMethod,
     groupTaxes,
     assetLocalDelta,
     calculatedTaxByGroups,
     calculatedTaxByGeneral,
     calculatedTax: calculatedTaxBeforeReduction,
     comparedTaxApplied: comparedBeforeReduction,
-    assetPartTax,
+    assetApplied,
     clause8TaxBase,
     clause8Tax,
     clause1BucketTaxBase,
@@ -293,7 +316,7 @@ export function computeAggregateOnce(
     assetPartBasic,
     assetPartIncome,
     surchargeClause3And4OverlapSplit,
-    surchargeSplitSharesShortTerm, surchargeReliefRateSplit,
+    surchargeSplitSharesShortTerm, surchargeReliefRateSplit, surchargeEraRateSplit,
   } = computeGroupsAndComparison(assetRecords, taxableAfterReduction, allocatedBasic, rates, partBasic, "national", longResidenceBasic, partExcess);
   if (surchargeClause3And4OverlapSplit) {
     warnings.push(
@@ -304,6 +327,7 @@ export function computeAggregateOnce(
   }
 
   if (surchargeReliefRateSplit) warnings.push(SURCHARGE_RELIEF_RATE_SPLIT_NOTICE);
+  if (surchargeEraRateSplit) warnings.push(SURCHARGE_ERA_RATE_SPLIT_NOTICE); // SR1225-30
   const filedDiffer = filedAnswersDifferNotice(assetRecords);
   if (filedDiffer) warnings.push(filedDiffer);
   if (surchargeSplitSharesShortTerm) {
@@ -334,9 +358,16 @@ export function computeAggregateOnce(
       comparedTaxApplied: comparedBeforeReduction,
       perClause: { clauseTaxes, assetClauseKeys, assetPartClauseKeys, assetPartBasic, assetPartIncome, allocatedBasic: general.allocatedBasic, longResidenceExcess: longResidenceBasic },
     });
+  // SR1225-85 — §104⑤1호가 채택되면 가산율별 계산 고지의 문장을 바꾼다(감면 뒤 재선택까지 끝난 값으로).
+  if (comparedTaxApplied === "general") {
+    warnings.forEach((w, i) => {
+      if (w === SURCHARGE_RELIEF_RATE_SPLIT_NOTICE || w === SURCHARGE_ERA_RATE_SPLIT_NOTICE) warnings[i] = rateSplitNoticeAfterComparison(w, comparedTaxApplied, decidedAfterReduction);
+    });
+  }
+  const lossKeyNoticeAt = warnings.length; // 차손 통산 고지 자리 — 총 납부세액이 정해진 뒤에 끼운다.
   // 지방 기준 산출세액(국세 눈금) — 지방세법 §103의3⑥. 호 버킷 · 1호와 2호의 비교 · 감면 뒤 재선택까지 지방 세액으로 따로 한다.
   const lb = computeGroupsAndComparison(assetRecords, taxableAfterReduction, allocatedBasic, rates, partBasic, "local", longResidenceBasic, partExcess);
-  const localBasisTax = choose104_5AfterReduction({
+  const localChoice = choose104_5AfterReduction({
     base: m8Base,
     calculatedTaxByGroups: lb.calculatedTaxByGroups,
     calculatedTaxByGeneral: lb.calculatedTaxByGeneral,
@@ -346,7 +377,8 @@ export function computeAggregateOnce(
       clauseTaxes: lb.clauseTaxes, assetClauseKeys: lb.assetClauseKeys, assetPartClauseKeys: lb.assetPartClauseKeys,
       assetPartBasic: lb.assetPartBasic, assetPartIncome: lb.assetPartIncome, allocatedBasic: general.allocatedBasic, longResidenceExcess: longResidenceBasic,
     },
-  }).calculatedTax;
+  });
+  const localBasisTax = localChoice.calculatedTax;
 
   steps.push({
     label: "비교과세 (§104⑤)",
@@ -356,31 +388,10 @@ export function computeAggregateOnce(
   });
 
   // 농어촌특별세 (§99의3 등 소득금액차감 감면세액 × 20%, 농특세법 §3·§5) — 집계 2-pass.
-  // 감면 前 산출세액 = 비과세분(§98의3·§98의5 ruralSurtaxExempt)만 그대로 둔 income으로 재산출.
   let ruralSurtax = 0;
   /** [echo] ㉒ 소득금액 차감형 몫의 소득세 감면세액 = 감면 전 − 감면 후 산출세액(농특세 과세표준). 표시 전용. */
   let ruralDeductionBase = 0;
   if (hasIncomeDeduction) {
-    // 비과세(§98의3·§98의5) 감면분은 baseline에 그대로 둔다(농특세 미발생). §167의2② 축소 후 값(=조정 감면소득금액) 사용.
-    const surtaxBaseline = incomeAfterOffset.map((v, i) => {
-      const isExemptAsset = ruralSurtaxExemptReducibleOf(assetRecords[i].result) > 0;
-      return Math.max(0, v - (isExemptAsset ? incomeDeductionReducible[i] : 0));
-    });
-    // 감면 전 세액의 기본공제도 감면 전 소득으로 배분한다 — 감면 후 소득(5년 내 전액 차감이면 0)으로 배분한 값을 쓰면 기본공제가 빠져
-    // 단건(`transfer-tax-finalize.ts` STEP 7.5 — 감면 전 소득 기준 기본공제)보다 농특세가 커진다(NH-72: 5년 내 190,000).
-    const baselineEligible = eligibleRowsFor(surtaxBaseline);
-    const baselineUnits: BasicDeductionUnits =
-      allocationAxis === "EARLIEST_TRANSFER" && input.sameDayEqualTaxOrder === undefined
-        ? expandSplitBasicUnits(assetRecords, baselineEligible)
-        : { eligible: baselineEligible, partOf: new Map() };
-    const baselineAllocation =
-      allocationAxis === "PARTS_HIGHEST_RATE"
-        ? allocateBasicDeductionAcrossParts(baselineEligible, availableThisCalc)
-        : allocateBasicDeduction(baselineUnits.eligible, availableThisCalc, allocationAxis, tieRank, reducibleRank);
-    const baseline = withLongResidenceExcess(
-      assetRecords, surtaxBaseline, foldBasicUnitAllocation(assetRecords, baselineUnits, baselineAllocation), input.annualBasicDeductionUsed,
-    );
-    const beforeTax = computeGroupsAndComparison(assetRecords, surtaxBaseline, baseline.allocatedBasic, rates, baseline.partBasic, "national", baseline.excess, baseline.partExcess).calculatedTax;
     ruralDeductionBase = Math.max(0, beforeTax - calculatedTax);
     ruralSurtax = applyRate(ruralDeductionBase, 0.2);
     if (ruralSurtax > 0) {
@@ -552,6 +563,19 @@ export function computeAggregateOnce(
     amount: totalTax,
   });
 
+  // 영 §167의2①1호 「같은 세율」의 판정 시점 — 통산 뒤 적용 세율로 읽으면 배분이 달라질 수 있는 신고만.
+  // 1호 채택이면 바꾼 키로 다시 계산해 산출세액·결정세액·총 납부세액 중 하나라도 달라져야 한다.
+  const lossKeyNotice = lossKeys
+    ? undefined
+    : lossOffsetRateBasisNotice(assetRecords, assetApplied, { incomeAfterOffset, partIncomeAfterOffset }, input.crossLossOffsetExternal,
+        comparedTaxApplied === "general"
+          ? (alternative) => {
+              const alt = computeAggregateOnce(input, rates, carryoverOverrides, ratesByTransferDate, alternative);
+              return alt.calculatedTax !== calculatedTax || alt.determinedTax !== determinedTaxBeforePenalty || alt.totalTax !== totalTax;
+            }
+          : undefined);
+  if (lossKeyNotice) warnings.splice(lossKeyNoticeAt, 0, lossKeyNotice);
+
   // M-8.5: 신고서 단위 수정신고·경정청구 정정 (국세기본법 §45·§45의2).
   // 집계 결정세액을 당초 결정세액과 비교 → 추가납부/환급. 단건 finalize STEP 12.5와 동형.
   // correctionKind ?? "amend" 내부 분기(refund면 computeRefundClaim 자동 호출).
@@ -574,144 +598,33 @@ export function computeAggregateOnce(
   }
 
 
-  // properties breakdown 조립 — 합산 재계산 후 건별 배분액 포함
-  const properties: PerPropertyBreakdown[] = assetRecords.map((r, idx) => {
-    const reductionType = r.result.reductionTypeApplied;
-    /** 표시·배분은 영 §167의2② 반영 후(Q-3), 재계산 경로 판정은 통산 전(C-1 — B′ = 0이어도 단건 감면액으로 돌아가지 않는다). */
-    const reducibleIncome = reducibleIncomeOfRecord(r);
-    const grossReducible = r.result.isExempt ? 0 : r.result.reducibleIncome ?? 0;
-    const standalone = r.result.isExempt ? 0 : r.result.reductionAmount ?? 0;
-
-    // 유형별 재계산 엔트리가 있으면 비율 배분, 없으면 단독값 그대로
-    let reductionAggregated = standalone;
-    let reductionAllocationRatio = 0;
-    if (reductionType && grossReducible > 0) {
-      const entry = reductionBreakdown.find((b) => b.type === reductionType);
-      if (entry) {
-        const w = allocationWeightOf(entry, assetRecords)(idx);
-        reductionAllocationRatio = w.total > 0 ? w.own / w.total : 0;
-        // 배분액은 위 선계산(말단 잔액 흡수)에서 가져온다 — 여기서 재-floor하면 드리프트가 되살아난다.
-        reductionAggregated = reductionAllocations.get(idx) ?? 0;
-      }
-    }
-
-    // 취득가액·필요경비 echo — 800줄 정책 분리. 분리 취득(split) 정정 사유는 leaf 주석(E-U1).
-    const {
-      transferPrice: effectiveTransferPrice,
-      acquisitionPrice: effectiveAcquisitionPrice,
-      necessaryExpense: effectiveNecessaryExpense,
-    } = resolveDisplayAcquisitionAndExpense(r);
-    // 다건 컨텍스트 자산별 산출세액·결정세액 (참고).
-    // 단건 엔진은 skipBasicDeduction=true로 호출되어 r.result.determinedTax는 양도소득금액 기준 부정확.
-    // taxBaseShare(= incomeAfterOffset - allocatedBasic) 기준으로 다건 컨텍스트에서 재계산해 노출한다.
-    const taxBaseShare = Math.max(0, taxableAfterReduction[idx] - allocatedBasic[idx]);
-    /**
-     * 🔴 `appliedRate`는 **이미 중과 포함 실효세율**이다 — `surchargeRate`를 더하면 이중 계상이다.
-     *    `transfer-tax-rate-calc.ts:410` `appliedRate: roundRate(baseRate + additionalRate * ratio)`
-     *    (다주택 경로 :566도 `baseRate + additionalRate`). `surchargeRate`는 별도 echo다.
-     *    2026-09-02 코드리뷰 — 참고값 `refCalculatedTax`와 상세명세서 산식이 과대 표시됐다.
-     */
-    const effectiveRate = r.result.appliedRate;
-    // 파트가 있는 자산(토지·건물 분리취득 · 한 필지 중 일부만 비사업용)은 **자산 단독 세액**을
-    // 그대로 쓴다. 아래 근사식은 `appliedRate`가 그 자산에서 **파트 최고세율**이라
-    // 자산 과세표준 전체에 곱해지면 과대해진다(계획서 §4.12 — 실측 +87,140,000).
-    // ⚠️ 파트가 없는 자산은 닫힌 산식 「과세표준 × 세율 − 누진공제」 — 상세명세서가 이 등식을 그대로 적는다.
-    //    곱은 세액과 같은 `applyRate`로 한다 — double 곱 floor는 95,000,000 × 0.35를 33,249,999로 떨어뜨려
-    //    등식이 1원 틀린다(17,809,999 · 결과뷰 리뷰 2026-11-21 R-c05-02 형제).
-    const partAssetTax = assetPartTax[idx];
-    const refCalculatedTax = r.result.isExempt
-      ? 0
-      : (partAssetTax?.tax ??
-        Math.max(0, applyRate(taxBaseShare, effectiveRate) - r.result.progressiveDeduction));
-    // 🔴 감면은 **배분액(reductionAggregated)** 으로 뺀다 — `standalone`은 기본공제 전(skipBasicDeduction) 소득 기준이라
-    //    기본공제 후 `refCalculatedTax`에서 빼면 기준이 섞여 1건에서도 단건·합산 결정세액과 어긋나고 산식 «A − B = C»가 등식이 아니다
-    //    (§97 본문 84,030,000 ≠ 84,530,000 — 계획서 multi-per-asset-reduction-display.plan.md Q-1 a). 유형별 재계산 엔트리가 없으면 위에서 `standalone` 그대로다.
-    const refDeterminedTax = Math.max(0, refCalculatedTax - reductionAggregated);
-
-    return {
-      propertyId: r.item.propertyId,
-      propertyLabel: r.item.propertyLabel,
-      isExempt: r.result.isExempt,
-      isPartialExempt: r.result.isPartialExempt, // [echo] §91② 범위 밖 고지 술어용 (표시 전용)
-      ...(r.result.rentalHousingExceptionDetail?.applied === true ? { rentalHousingApplied: true, rentalHousingScenarioId: r.result.rentalHousingExceptionDetail.scenarioId } : {}), // [echo] §155⑳ 경로 표지·시나리오 — 장특 기준(전체 차익)·비과세 양도소득금액 행 라벨 표시 분기 (표시 전용)
-      exemptReason: r.result.exemptReason,
-      ...(r.result.article89ExceptionApplied ? { article89ExceptionApplied: r.result.article89ExceptionApplied } : {}),
-      ...(r.result.housingLandExemptExclusion ? { housingLandExemptExclusion: r.result.housingLandExemptExclusion } : {}),
-      transferPrice: effectiveTransferPrice,
-      acquisitionPrice: effectiveAcquisitionPrice,
-      necessaryExpense: effectiveNecessaryExpense,
-      // 신고서 양식: 실가 모드는 자본적지출이 필요경비 칸에 머문다(예외 swap·이월과세 A는 표시 leaf `capExInAcquisitionColumn`)
-      // 🔴 필요경비를 넘지 못한다 — 이월과세 A(환산 donor)는 본인 자본적지출 몫이 입력에 실려도 단서가 불발이면(본문 = 개산공제) 필요경비에 들어가지 않는다.
-      //    그 값을 그대로 취득가액 칸으로 옮기면 「취득가액 + 필요경비 ≠ 양도가액 − 양도차익」이 된다(일반건물 카드가 본인 몫을 싣기 시작하며 드러났다 — 계획서 V-4).
-      capitalExpenditureForDisplay: Math.min(r.singleInput.capitalExpenditure ?? 0, effectiveNecessaryExpense),
-      depreciationAmount: r.result.depreciationAmount,
-      determinedTax: r.result.determinedTax,
-      transferGain: r.result.transferGain,
-      exemptGrossGain: r.result.exemptGrossGain, // [echo] 비과세 gross (표시 전용). transferGain·:444 불변.
-      longTermHoldingDeduction: r.lthd,
-      income: r.income,
-      rateGroup: r.rateGroup,
-      // §102② 세율축 — `AssetRecord`가 이미 들고 있다(`-asset-records.ts:227`). 재유도 금지.
-      lossOffsetRateKey: r.lossOffsetRateKey,
-      ...(r.lossParts ? { lossOffsetParts: r.lossParts } : {}),
-      lossOffsetFromSameGroup: lossOffsetFromSame[idx],
-      lossOffsetFromOtherGroup: lossOffsetFromOther[idx],
-      incomeAfterOffset: incomeAfterOffset[idx],
-      incomeDeductionReducible: incomeDeductionReducible[idx],
-      allocatedBasicDeduction: allocatedBasic[idx],
-      ...(longResidenceBasic[idx] > 0 ? { longResidenceBasicDeduction: longResidenceBasic[idx] } : {}),
-      taxBaseShare,
-      appliedRate: r.result.appliedRate,
-      // 신고서 ③ 세율구분 코드의 단일 소스 — 자산 열도 엔진이 정한 호를 그대로 쓴다.
-      rateClause: r.result.rateClause,
-      // 파트 호 echo는 다건 재계산(`assetTaxOf`) 것 — 단건 결과의 echo·`rateClause`와 분기가 다를 수 있다(1호 동액이어도 파트를 남기는 분기 · 트랙 B V-5).
-      ...(assetPartTax[idx]?.partRateClauses ? { splitPartRateClauses: assetPartTax[idx].partRateClauses } : {}),
-      ...(r.result.rateSurchargeStatutoryExcluded ? { rateSurchargeStatutoryExcluded: true } : {}),
-      ...(r.result.specialRateBasis ? { specialRateBasis: r.result.specialRateBasis } : {}),
-      ...(r.result.nonBusinessLandShortTerm ? { nonBusinessLandShortTerm: true } : {}),
-      ...(r.result.surchargeShortTermClause ? { surchargeShortTermClause: r.result.surchargeShortTermClause } : {}), ...surchargeReliefEcho(r.result),
-      ...(surchargeHouseholdHasCountedRight(r.result) ? { surchargeHouseholdHasCountedRight: true } : {}),
-      nblSurchargeExcluded: r.result.nblSurchargeExcluded,
-      nblSurchargeExcludedBy: r.result.nblSurchargeExcludedBy,
-      progressiveDeduction: r.result.progressiveDeduction,
-      surchargeRate: r.result.surchargeRate,
-      refCalculatedTax,
-      refCalculatedTaxNote: partAssetTax?.note,
-      displayAcquisitionMode: r.item.displayAcquisitionMode,
-      ...(r.item.acquisitionIncidentalCost ? { acquisitionIncidentalCost: r.item.acquisitionIncidentalCost } : {}),
-      ...(r.item.inheritanceIncidentalCost ? { inheritanceIncidentalCost: r.item.inheritanceIncidentalCost } : {}),
-      ...lthdConversionStartEcho(r.singleInput, r.result),
-      // [echo] 신고서 표가 단건과 같은 분기를 하도록 파생 입력을 그대로 실어 보낸다(세액 불변).
-      filingDisplay: filingDisplayEcho(r),
-      // [echo] §166 분할 열 게이트용 (표시 전용 — 세액 불변). 결과탭 코드리뷰 #080 ③.
-      redevelopmentDetail: r.result.redevelopmentDetail,
-      // [echo] 자산별 부담부증여 §159 명세 — 연간 합산만. 묶음(`burdenedGiftWholeInfo`)은 물건 전체 1건(`burdenedGift`)이 맡는다(타입 주석 · V-BG1).
-      ...(input.burdenedGiftWholeInfo || !r.result.transferBurdenedGiftBreakdown ? {} : { transferBurdenedGiftBreakdown: r.result.transferBurdenedGiftBreakdown }),
-      refDeterminedTax,
-      ...(!r.result.isExempt && assetLocalDelta[idx] !== 0 ? { refLocalBasisTax: Math.max(0, refCalculatedTax + assetLocalDelta[idx]) } : {}),
-      reductionAmount: standalone,
-      reductionType,
-      reducibleIncome,
-      reductionAggregated,
-      reductionAllocationRatio,
-      ...(r.reducibleAfterLoss ? { eligibleIncomeAfterLoss: reducibleIncomeOf(r) } : {}),
-      ...pickReductionDetails(r.result),
-      ...pickValuationDetails(r.result),
-      penaltyTax: r.result.isExempt ? 0 : r.result.penaltyTax ?? 0,
-      penaltyBase: r.result.isExempt ? 0 : r.result.penaltyBase ?? 0,
-      filingDelayedPenaltyTax: r.result.isExempt ? 0 : r.result.penaltyDetail?.totalPenalty ?? 0,
-      penaltyDetail: r.result.penaltyDetail,
-      ...(!r.result.isExempt && r.result.ruralSurtaxDelayedPenalty
-        ? { ruralSurtaxDelayedPenalty: r.result.ruralSurtaxDelayedPenalty }
-        : {}),
-      ...(!r.result.isExempt && r.result.localIncomePenalty ? { localIncomePenalty: r.result.localIncomePenalty } : {}),
-      steps: r.result.steps,
-      // 파트가 있는 자산의 문구는 1패스 단건 값이 아니라 통산·기본공제를 반영한 재계산 값이다.
-      shortTermNote: partAssetTax ? partAssetTax.note : r.result.shortTermNote,
-    };
+  // properties breakdown 조립 — 800줄 정책 분리(`transfer-tax-aggregate-property-breakdown.ts`)
+  const properties = buildPropertyBreakdowns({
+    input,
+    assetRecords,
+    reductionBreakdown,
+    reductionAllocations,
+    taxableAfterReduction,
+    allocatedBasic,
+    longResidenceBasic,
+    lossOffsetFromSame,
+    lossOffsetFromOther,
+    incomeAfterOffset,
+    incomeDeductionReducible,
+    assetApplied,
+    assetLocalDelta,
+    localApplied: lb.assetApplied,
+    general: comparedTaxApplied === "general" ? generalMethod : undefined,
+    localGroupsAdopted: localChoice.comparedTaxApplied !== "general",
   });
 
-  const noticesOut = aggregateLawChangeNotices(assetRecords, longResidence, reductionAmount > 0, reductionBreakdown, { ...m8Base, calculatedTax, perClause, incomeAfterOffset, partIncomeAfterOffset });
+  const noticesRaw = aggregateLawChangeNotices(assetRecords, longResidence, reductionAmount > 0, reductionBreakdown, { ...m8Base, calculatedTax, perClause, incomeAfterOffset, partIncomeAfterOffset });
+  // SR1225-85 — 자산별 완화 고지도 §104⑤1호가 채택되면 「비교했지만」 문장으로 바꾼다.
+  const comparedSentence = decidedAfterReduction ? RELIEF_RATE_COMPARED_GENERAL_AFTER_REDUCTION_SENTENCE : RELIEF_RATE_COMPARED_GENERAL_SENTENCE;
+  const noticesOut =
+    comparedTaxApplied === "general"
+      ? noticesRaw?.map((n) => (n.id === "surcharge_relief_applied" ? { ...n, text: n.text.replace(RELIEF_RATE_APPLIED_SENTENCE, comparedSentence) } : n))
+      : noticesRaw;
   return {
     properties,
     // 축 B × 부담부증여 — 물건 전체 §159 1건 (표시 전용, M-0.5)
@@ -770,16 +683,21 @@ export function computeAggregateOnce(
   };
   };
 
-  if (tieGroups.length === 0 && reducibleGroups.length === 0) return finishWith({}, steps, warnings);
   // 후보마다 하류를 임시 사본으로 돌려 가장 유리한 순서를 고른 뒤, 그 순서로 **정식으로 한 번 더** 계산한다 —
   // 하류가 자산 기록의 표시 플래그(`splitDetail.partRateBasisApplied`)를 덮어쓰므로 채택 후보가 마지막이어야 한다.
-  // 세액이 같은 후보 사이의 순서(표시 규약) — 다건은 propertyId 사전순, 일괄양도는 한계세율 ↓ → 자산 번호 ↑.
-  const idOf = (idx: number) => unitIdOf(assetRecords, units, idx);
-  const rateOf = (idx: number) => assetRecords[unitAssetOf(units, idx)].result.appliedRate;
-  const equalTaxOrder =
-    input.sameDayEqualTaxOrder === "marginalRateThenAssetNumber"
-      ? (a: number, b: number) => rateOf(b) - rateOf(a) || a - b
-      : (a: number, b: number) => (idOf(a) < idOf(b) ? -1 : idOf(a) > idOf(b) ? 1 : a - b);
-  const best = pickFavorableTieRank(tieGroups, equalTaxOrder, (c) => finishWith(c, [...steps], [...warnings]), reducibleGroups);
-  return finishWith(best, steps, warnings);
+  const bestOf = (plan: ReturnType<typeof planOf>): TieCandidate =>
+    pickBasicUnitOrder({
+      records: assetRecords, units: plan.units, tieGroups: plan.tieGroups, reducibleGroups: plan.reducibleGroups,
+      rateFirst: input.sameDayEqualTaxOrder === "marginalRateThenAssetNumber",
+      evaluate: (c) => finishWith(plan, c, [...steps], [...warnings]),
+    });
+  let chosen = { plan: expanded, best: bestOf(expanded) };
+  // 순서 후보가 상한에 잘리면 펼친 후보가 자산 단위 배분을 담지 못할 수 있다 — 펼치지 않은 배분도 끝까지 계산해 더 유리하면 쓴다.
+  if (expanded.units.partOf.size > 0 && tieSearchTruncated(expanded.tieGroups, expanded.reducibleGroups)) {
+    const plan = planOf((rows) => ({ eligible: rows, partOf: new Map() }));
+    const whole = { plan, best: bestOf(plan) };
+    const scoreOf = (c: typeof chosen) => finishWith(c.plan, c.best, [...steps], [...warnings]);
+    if (beatsTieScore(scoreOf(whole), scoreOf(chosen))) chosen = whole;
+  }
+  return finishWith(chosen.plan, chosen.best, steps, warnings);
 }

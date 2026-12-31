@@ -48,6 +48,13 @@ export type OneHouseJudgeInput = Pick<
   | "nonHousingToHousingConversion"
   | "oneHouseUnitRole"
   | "appurtenantHouseVerdict"
+  // ── 부수토지 카드의 거주요건 사실(`appurtenantCardExclusionCause`) — 왕복에서 빠지면 카드 비과세 판정만 다른 날짜·개월을 읽는다 ──
+  | "actualAcquisitionDates"
+  | "landWasRegulatedAtAcquisition"
+  | "landHoldingResidenceMonths"
+  | "landRequirementResidenceMonths"
+  | "landSameHousehold"
+  | "transferType"
   // ── 세대 ──
   | "isOneHousehold"
   | "householdHousingCount"
@@ -66,6 +73,7 @@ export type OneHouseJudgeInput = Pick<
   | "decedentSameHouseholdBeforeInheritance"
   | "decedentCohabitationResidenceMonths"
   | "decedentCohabitationHoldingStartDate"
+  | "selfRebuiltHouse"
   | "generalHouseGiftedFromDecedentWithin2yr"
   | "generalHouseGiftDate"
   | "generalHouseRightAtInheritance"
@@ -82,6 +90,7 @@ export type OneHouseJudgeInput = Pick<
   // ── §89② · §156의2 · §156의3 ──
   | "houses"
   | "presaleRights"
+  | "undatedRightCount"
   | "sellingHouseId"
   | "knownHouseExclusionCount"
   | "inheritedHouseExclusionCount"
@@ -89,8 +98,11 @@ export type OneHouseJudgeInput = Pick<
   | "knownHouseExclusionHouseIds"
   | "popDecline71_2Unconfirmed"
   | "noMergeRosterInputPath"
+  // 부담부증여 수증자의 세대 — 같은 세대·모름이면 §155④⑤ 의제가 서지 않는다
+  | "doneeHousehold"
   // 혼인합가 1199(양쪽 2주택 이상) — 명부 밖 장기임대주택의 혼인 전 보유자(`rentalUnits[].mergeOrigin`)
   | "rentalHousingException"
+  | "rentalResidenceUnmet"
   | "replacementHouse"
   | "rightThreeYearException"
   | "mergedHouseholdFirstHouse"
@@ -163,6 +175,12 @@ export type OneHouseFacts = {
   /** 일괄양도에서 주택과 따로 입력된 부수토지 카드(F-13) — 짝 주택의 판정을 따른다. */
   oneHouseUnitRole?: TransferTaxInput["oneHouseUnitRole"];
   appurtenantHouseVerdict?: TransferTaxInput["appurtenantHouseVerdict"];
+  actualAcquisitionDates?: TransferTaxInput["actualAcquisitionDates"];
+  landWasRegulatedAtAcquisition?: boolean;
+  landHoldingResidenceMonths?: number;
+  landRequirementResidenceMonths?: number;
+  landSameHousehold?: TransferTaxInput["landSameHousehold"];
+  transferType?: TransferTaxInput["transferType"];
 
   // ── 거주·지역 ── (엔진이 필수로 읽는 축 — 묵시 폴백 금지)
   isRegulatedArea: boolean;
@@ -177,6 +195,7 @@ export type OneHouseFacts = {
   decedentSameHouseholdBeforeInheritance?: boolean;
   decedentCohabitationResidenceMonths?: number;
   decedentCohabitationHoldingStartDate?: Date;
+  selfRebuiltHouse?: TransferTaxInput["selfRebuiltHouse"];
   generalHouseGiftedFromDecedentWithin2yr?: boolean;
   /** OH-12c — 소급 2년 내 증여의 증여일(2018-02-13 부칙 게이트) */
   generalHouseGiftDate?: Date;
@@ -201,6 +220,8 @@ export type OneHouseFacts = {
   // ── §89② · §156의2 · §156의3 ──
   houses?: HouseInfo[];
   presaleRights?: PresaleRight[];
+  /** SR1225-36 — 개수만 받은 권리(§89② 예외 판정 불가 · 배제 + 확인 필요) */
+  undatedRightCount?: TransferTaxInput["undatedRightCount"];
   sellingHouseId?: string;
   /** 비과세 판정용 주택수에서 이미 알려진 제외 건수 — §155④⑤ 합가 전 구성 판정의 echo(§155④⑤ 합가 계획서). */
   knownHouseExclusionCount?: TransferTaxInput["knownHouseExclusionCount"];
@@ -213,8 +234,12 @@ export type OneHouseFacts = {
   popDecline71_2Unconfirmed?: TransferTaxInput["popDecline71_2Unconfirmed"];
   /** 명부 입력 경로가 없는 호출부(부담부증여) echo — §155④⑤ 합가 전 구성 판정(사용자 결정 2026-10-05). */
   noMergeRosterInputPath?: TransferTaxInput["noMergeRosterInputPath"];
+  /** ⚠️ 사용자 입력이 아니다 — 부담부증여 수증자의 세대 echo(`donee-household.ts`). */
+  doneeHousehold?: TransferTaxInput["doneeHousehold"];
   /** 혼인합가 1199 — 명부 밖 장기임대주택의 혼인 전 보유자(`merge-composition.ts` `marriageRentalSidesOf`). */
   rentalHousingException?: TransferTaxInput["rentalHousingException"];
+  /** ⚠️ 사용자 입력이 아니다 — §155⑳ 불성립 표식(STEP 0.96). */
+  rentalResidenceUnmet?: boolean;
   replacementHouse?: TransferTaxInput["replacementHouse"];
   rightThreeYearException?: TransferTaxInput["rightThreeYearException"];
   mergedHouseholdFirstHouse?: TransferTaxInput["mergedHouseholdFirstHouse"];

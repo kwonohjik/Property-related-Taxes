@@ -20,6 +20,7 @@ import type { SplitGainResult } from "./types/transfer-split-gain.types";
 import type { RentalHousingExceptionResult } from "./transfer-tax/rental-housing-exception/types";
 import { highValueExcessRulingNoticeText } from "./transfer-tax-appurtenant-land";
 import { laterLandExemptNotice } from "./transfer-tax-appurtenant-land";
+import { laterLandExclusionCause } from "./transfer-tax-appurtenant-land";
 import { splitAppurtenantExcess } from "./transfer-tax-rental-housing-nbl-split";
 import { splitLaterAcquiredLand } from "./transfer-tax-rental-housing-nbl-split";
 import { toNonBusinessLandPart } from "./transfer-tax-rental-housing-nbl-split";
@@ -27,6 +28,29 @@ import { buildCalculatedTaxStep } from "./transfer-tax-split-rate";
 import type { calcTax } from "./transfer-tax-rate-calc";
 import { applyRentalLthdPartsToSplit } from "./transfer-tax-rental-housing-lthd-parts";
 import { rentalLandHoldingResidence } from "./transfer-tax-rental-housing-lthd-parts";
+import { isLthdExclusionClause4Era } from "./legal-codes/transfer-lthd-exclusion";
+import { TRANSFER_AMENDMENT_2027 } from "./legal-codes/transfer-amendment-2027";
+
+/** §155⑳ 특례 경로의 다주택 중과 장특 배제 고지(2027.12.31.까지 양도). */
+export const RENTAL_SURCHARGE_LTHD_EXCLUDED_NOTICE =
+  "다주택 중과세율을 적용하는 주택이라 장기보유특별공제를 적용하지 않았습니다(소득세법 §95② — 제104조제7항 각 호에 따른 자산은 공제 대상에서 제외).";
+
+/** SR1225-63 — 양도일에 맞는 고지와 근거. 2028.1.1. 이후는 §95④ 2호 · 「장기거주 소득공제」다. `crisisAcq`는 위기 취득(세율만 기본세율) 갈래다. */
+export function rentalSurchargeLthdExcluded(transferDate: Date, crisisAcq = false): { notice: string; basis: string } {
+  if (!isLthdExclusionClause4Era(transferDate)) {
+    return { notice: crisisAcq ? RENTAL_SURCHARGE_LTHD_EXCLUDED_CRISIS_ACQ_NOTICE : RENTAL_SURCHARGE_LTHD_EXCLUDED_NOTICE, basis: "소득세법 §95②" };
+  }
+  const basis = TRANSFER_AMENDMENT_2027.LTHD_EXCLUSION_SURCHARGE;
+  const notice = crisisAcq
+    ? `${CRISIS_ACQ_LEAD}장기거주 소득공제를 적용하지 않았습니다(${basis} — 같은 항 자산은 공제 대상에서 제외).`
+    : `다주택 중과세율을 적용하는 주택이라 장기거주 소득공제를 적용하지 않았습니다(${basis} — 제104조제7항 각 호에 따른 자산은 공제 대상에서 제외).`;
+  return { notice, basis };
+}
+
+/** 위기 취득 고지의 앞머리 — 양도일 연혁과 무관한 부분 */
+const CRISIS_ACQ_LEAD =
+  `양도 주택을 ${CRISIS_ACQ_EXCLUSION_WINDOW.start}부터 ${CRISIS_ACQ_EXCLUSION_WINDOW.end}까지 취득해 다주택 중과세율 대신 기본세율을 적용했지만, ` +
+  "다주택 중과 대상(제104조제7항 각 호에 따른 자산)이라 ";
 
 /**
  * MHS2612-MS-18 — 위기 취득(부칙 §14① · 세율만 기본세율)인 ⑳ 주택의 장기보유특별공제 배제 고지.
@@ -34,8 +58,7 @@ import { rentalLandHoldingResidence } from "./transfer-tax-rental-housing-lthd-p
  * 날짜 표기는 중과 판정 설명문(`multi-house-surcharge-narrative-steps.ts`)과 같은 상수다.
  */
 export const RENTAL_SURCHARGE_LTHD_EXCLUDED_CRISIS_ACQ_NOTICE =
-  `양도 주택을 ${CRISIS_ACQ_EXCLUSION_WINDOW.start}부터 ${CRISIS_ACQ_EXCLUSION_WINDOW.end}까지 취득해 다주택 중과세율 대신 기본세율을 적용했지만, ` +
-  `다주택 중과 대상(제104조제7항 각 호에 따른 자산)이라 장기보유특별공제를 적용하지 않았습니다(${TRANSFER.LONG_TERM_DEDUCTION} — 같은 항 자산은 공제 대상에서 제외).`;
+  `${CRISIS_ACQ_LEAD}장기보유특별공제를 적용하지 않았습니다(${TRANSFER.LONG_TERM_DEDUCTION} — 같은 항 자산은 공제 대상에서 제외).`;
 
 type NblSplit = ReturnType<typeof splitAppurtenantExcess>;
 type LaterLandSplit = ReturnType<typeof splitLaterAcquiredLand>;
@@ -97,11 +120,13 @@ export function buildRentalSpecialNotices(a: RentalSpecialNoticeArgs): RentalSpe
   const laterLandNotice = laterLandExemptNotice(effectiveInput, splitDetail, true) ?? undefined;
   // B — 그 토지분을 떼고 나머지에만 §161 안분을 적용한 결합은 정면 해석이 없다(별건 ⑦ 해석례 검색 2026-10-19) — 확인 필요.
   const laterLandPhrpNotice =
-    isPhrpScenarioId(rhe.scenarioId) && laterLand
+    isPhrpScenarioId(rhe.scenarioId) && laterLand && splitDetail
       ? (() => {
           const held = calculateHoldingPeriod(effectiveInput.landAcquisitionDate!, effectiveInput.transferDate);
           return (
-            `직전거주주택보유주택(§155⑳ 시나리오 B) 계산도 일반 경로와 같이, 주택보다 나중에 취득해 「소득세법 시행령」 제154조 제1항 보유요건에 못 미치는 ` +
+            `직전거주주택보유주택(§155⑳ 시나리오 B) 계산도 일반 경로와 같이, 주택보다 나중에 취득해 「소득세법 시행령」 제154조 제1항 ${
+              laterLandExclusionCause(effectiveInput) === "residence" ? "거주요건" : "보유요건"
+            }에 못 미치는 ` +
             `부수토지분(보유 ${held.years}년 ${held.months}개월)을 비과세에서 제외해 전액 과세하고 나머지 주택분에만 §161 기준시가 안분을 적용했습니다 — ` +
             `이 토지분과 §161 안분의 결합을 정면으로 다룬 해석은 확인하지 못했습니다` +
             (splitDetail!.building.gain < 0
@@ -198,7 +223,7 @@ export function pushRentalTaxStageSteps(a: RentalTaxStageStepsArgs): {
       label: "장기보유특별공제 배제 — 다주택 중과",
       formula: surchargeLthdNotice,
       amount: 0,
-      legalBasis: "소득세법 §95②",
+      legalBasis: rentalSurchargeLthdExcluded(effectiveInput.transferDate).basis,
     });
   }
   if (nbl) {

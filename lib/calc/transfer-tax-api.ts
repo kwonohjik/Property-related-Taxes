@@ -6,6 +6,7 @@
  * assets.length === 1 → single 엔드포인트, >= 2 → bundled 엔드포인트.
  */
 
+import { selfRebuiltHousePayload } from "./selling-house-origin-scope";
 import { longResidencePayload } from "@/lib/calc/long-residence-scope";
 import { surchargeReliefPayload } from "./surcharge-relief-scope";
 import { inheritedPresalePayload } from "./unsold-98-inherited-presale";
@@ -18,6 +19,7 @@ import { parseAmount } from "@/lib/calc/number-parse";
 import { withInScopeTransferExpenses } from "./transfer-expense-in-scope";
 import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
 import { clampResidenceToHousingPeriod } from "@/lib/stores/calc-wizard-asset-residence";
+import { residenceIntervalsPayload } from "./residence-intervals-payload";
 import { isUsageConversionActive } from "@/lib/stores/calc-wizard-asset-usage-conversion";
 import { primaryEngineStdPriceAtTransfer } from "./engine-std-price-at-transfer";
 import { effectiveBundledSaleMode } from "@/lib/calc/bundled-sale-mode";
@@ -42,6 +44,7 @@ import { toEngineReductions, toSelfCultivatedExpropriatedLand, getOwnershipRatio
 import { buildPrimaryContext } from "./transfer-tax-api-primary-context";
 import { successorRightActualAcquisition } from "./transfer-successor-right";
 import { isReceiveOnlyFiling } from "./redev-field-scope";
+import { receiveOnlyTransferDateOf } from "./redev-field-scope";
 import { successorRightStdPriceAtAcq } from "./transfer-successor-right";
 import { multiParcelIgnoresAssetSec163_9 } from "./multi-parcel-sec163-9";
 import { multiParcelSec163_9Proviso1Asset } from "./multi-parcel-sec163-9";
@@ -55,6 +58,8 @@ import { buildSplitPayload, makeRatioed, isSplitPayloadActive } from "./transfer
 import { buildLandStdAtAcquisitionPayload } from "./transfer-tax-api-split";
 import { buildLandPartCausePayload } from "./transfer-tax-api-split";
 import { buildLandHoldingResidencePayload } from "./transfer-land-holding-residence-scope";
+import { landRegulatedAtAcquisitionPayload } from "./transfer-later-land-regulated";
+import { landHouseholdPayload } from "./transfer-later-land-household";
 import { buildLandRebuildPayload } from "./transfer-land-rebuild";
 import { anyPartCarryover } from "./transfer-land-part-cause";
 import { legacyExpenseMovesToParts } from "./split-legacy-expense";
@@ -96,6 +101,7 @@ import { buildHouseFirstDisclosurePayload } from "./house-first-disclosure";
 import { bgIgnoresCommercialEstimated } from "./bg-asset-acq-mode-scope";
 import { assetContractDateForCause } from "@/lib/tax-engine/transfer-reductions/asset-contract-date";
 import { isForeignRealEstateForm } from "./transfer-foreign-scope";
+import { withoutUnusedBgPriorGifts } from "./transfer-bg-prior-not-used";
 import { FOREIGN_DOMESTIC_PATH_GUARD_MESSAGE } from "./transfer-foreign-messages";
 import type { ForeignTransferResult } from "./transfer-foreign-result";
 export { toEngineReductions } from "./transfer-tax-api-helpers";
@@ -124,7 +130,7 @@ export function buildTransferTaxRequestBody(formInput: TransferFormData): Record
   if (isForeignRealEstateForm(formInput)) throw new Error(FOREIGN_DOMESTIC_PATH_GUARD_MESSAGE);
   // 화면에 보이는 양도비만 싣는다 — 숨은 총 양도비·꺼진 자산 양도비를 비운다(O-9, ⑥과 같은 leaf).
   // 재개발 × 이월과세 — ⑤ 라디오 대신 이월과세 ② 토글이 산정 방식을 정한 사본(⑧·⑤와 같은 leaf · `redev-carryover-acq-mode.ts`) · 이월과세 승계 입주권은 숨은 승계 산정 방식 플래그를 끈다.
-  const form = withHiddenSuccessorRightModeActual(withRedevCarryoverAcqMode(withInScopeTransferExpenses(formInput)));
+  const form = withHiddenSuccessorRightModeActual(withRedevCarryoverAcqMode(withInScopeTransferExpenses(withoutUnusedBgPriorGifts(formInput))));
   const primary = form.assets[0];
   if (!primary) throw new Error("자산이 없습니다.");
 
@@ -273,11 +279,8 @@ export function buildTransferTaxRequestBody(formInput: TransferFormData): Record
   // 종전에는 여기에만 있어 사이드바가 계약 총액을 신고단위 양도가액으로 표시했다.
   const isReceiveOnly = isReceiveOnlyFiling(primary);
   const receiveOnlySettlementAmount = isReceiveOnly ? parseAmount(primary.redevSettlementAmount) : 0;
-  // 함께 파는 자산이 있으면 묶음 양도일은 폼 값이다 — 첫 자산의 고시일로 바꾸면 다른 자산의 보유기간까지 끝난다.
-  // 단독 APT는 자기 `settlementSaleDate` 축으로 계산된다(계획서 `bundle-receive-only-order.plan.md` V-1).
-  const receiveOnlyTransferDate = isReceiveOnly && primary.redevSettlementSaleDate && form.assets.every((a) => isReceiveOnlyFiling(a))
-    ? primary.redevSettlementSaleDate
-    : null;
+  // 단독 APT는 자기 `settlementSaleDate` 축으로 계산된다(계획서 `bundle-receive-only-order.plan.md` V-1) — ⑧ 기사용 공제 상한도 같은 날을 본다.
+  const receiveOnlyTransferDate = receiveOnlyTransferDateOf(form.assets);
 
   // ④ 비주택 → 주택 용도변경 (§95⑤·⑥ · 시행령 §154⑤ 단서).
   // 술어는 단일 소스 — UI·validation과 같은 함수를 쓴다.
@@ -489,6 +492,8 @@ export function buildTransferTaxRequestBody(formInput: TransferFormData): Record
     // 거주기간 — 공용 헬퍼 도출(interval 합산 / direct·form-global fallback). UI 메시지②와 단일 진실.
     // 용도변경 시에는 §95⑤2호 클램프가 적용된 값이다(위 `residence` 참조).
     residencePeriodMonths: residence.months,
+    ...residenceIntervalsPayload(primary, usageConversionOn ? primary.residentialUseStartDate : undefined), // ④⑬ 거주 구간(판정 메뉴와 같은 leaf)
+    ...selfRebuiltHousePayload(primary), // ④⑬ §154⑧1호
     // 결정 #5(G7-6) 하위 1 — 주소(법정동코드)가 있으면 저장된 토글이 아니라 주소 판정값을 싣는다(⑤ 토글을 숨긴 화면과 같은 값).
     isRegulatedArea: calcEffectiveIsRegulatedAtTransfer(form),
     // 결정 #38-10 — 증여받은 주택은 엔진과 같은 세대 사실 basis로 「취득 당시」를 읽는다(단일 기준일이면 거울상·통산 시 엔진과 반대 값이 간다).
@@ -679,6 +684,9 @@ export function buildTransferTaxRequestBody(formInput: TransferFormData): Record
       selfOwns: splitPayload.selfOwns,
       buildingAcquisitionDate: body.acquisitionDate,
     }),
+    // ④ 나중에 취득한 부수토지의 거주요건 — 그 토지 취득일의 조정대상지역(겸용은 `mixedUse`가 싣는 토지 취득일)
+    ...landRegulatedAtAcquisitionPayload(primary, { landDate: mixedUsePayload?.landAcquisitionDate ?? splitPayload.landAcquisitionDate, houseDate: body.acquisitionDate }, form.regionCode),
+    ...landHouseholdPayload(primary, form, primary), // ④ 증여·상속으로 받은 나중 부수토지의 동일세대 사실
     // ⑬ 특수관계인 가격 조정(§96③·영 §163⑩) — 상대방을 고른 쪽만. 범위 밖이면 ⑧·⑫가 같은 술어로 막는다(키를 조용히 떼지 않는다).
     ...buildRelatedPartyPricePayload(primary),
     ...buildBuyerPaidTaxPayload(form), // ⑬ 매수자 부담 양도소득세 — route가 양도가액에 더한다

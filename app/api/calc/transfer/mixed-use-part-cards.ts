@@ -46,6 +46,7 @@
  *
  * 설계문서: `docs/02-design/features/transfer-bundled-subengine-hosting.design.md` §10
  */
+import { doneeHouseholdOf } from "@/lib/tax-engine/one-house/donee-household";
 import { EXCESS_LAND_INCLUDED_IDS } from "@/lib/tax-engine/transfer-reductions/excess-land-scope";
 import type { TaxRatesMap } from "@/lib/db/tax-rates";
 import type { TransferTaxItemInput } from "@/lib/tax-engine/types/transfer-aggregate.types";
@@ -55,22 +56,16 @@ import { calcMixedUseTransferTax } from "@/lib/tax-engine/transfer-tax-mixed-use
 import { isMixedHousingJudged } from "@/lib/tax-engine/transfer-tax-mixed-use-long-residence";
 import { mixedNblDeemNotices } from "@/lib/tax-engine/transfer-tax-mixed-use-nbl-rate";
 import { TaxCalculationError, TaxErrorCode } from "@/lib/tax-engine/tax-errors";
-import { buildMixedUseAssetInput } from "./mixed-use-asset-input";
-import { sameHouseholdInheritanceOf } from "./mixed-use-asset-input";
-import { pickArticle89Clause2Facts } from "@/lib/tax-engine/transfer-tax-89-2-consequences";
-import type { MixedUseZodPayload } from "./mixed-use-asset-input";
-import type { MixedUseCompanionContext } from "./bundled-companion-types";
 import { reductionsForCard } from "./general-building-route-cards";
 import { isReductionAllowedForAssetKind } from "@/lib/tax-engine/transfer-reductions";
 import { reductionAssetKindFromWire } from "@/lib/tax-engine/transfer-reductions";
-import { resolveRateBasisAcquisitionDate } from "@/lib/tax-engine/transfer-rate-holding-basis";
-import { resolveBaseHoldingStartDate } from "@/lib/tax-engine/transfer-tax-exemption-holding";
-import { giftHouseholdHoldingStart } from "@/lib/tax-engine/one-house/gift-household-basis";
 import type { TransferTaxInput } from "@/lib/tax-engine/types/transfer.types";
 import { toAreaMicro } from "@/lib/tax-engine/area-limit";
 import { mixedUsageConversionOf } from "@/lib/tax-engine/transfer-amendment-2027";
 import { safeMultiplyThenDivide } from "@/lib/tax-engine/tax-utils";
-import { RENTAL_97_LTHD_IDS } from "@/lib/tax-engine/transfer-reductions/rental-97-router";
+import { minusAmounts, usageChangePartAmounts, usageConversionHousingCardFacts } from "./mixed-use-usage-change-cards";
+import { usageChangeCards } from "./mixed-use-usage-change-cards";
+import { MIXED_USE_PART_IDS, applyMixedUsePartCardOverrides } from "./mixed-use-part-card-overrides";
 
 /** 상가분이 주택에서 갈라진 카드(land·building)에서 그 종류에 허용되지 않는 감면을 뺀다. 주택 카드·모르는 종류는 그대로. */
 function reductionsForCommercialCard(
@@ -82,18 +77,8 @@ function reductionsForCommercialCard(
   return kind ? reductions?.filter((r) => isReductionAllowedForAssetKind(r.type, kind)) : reductions;
 }
 
-/** 파트 카드 id 접미사 — 결과뷰·신고서가 자산을 되짚을 수 있게 `#<assetId>`를 붙인다. */
-export const MIXED_USE_PART_IDS = {
-  housingLand: "mu-house-land",
-  housingBuilding: "mu-house-bld",
-  commercialLand: "mu-comm-land",
-  commercialBuilding: "mu-comm-bld",
-  nonBusinessLand: "mu-nbl",
-  /** OH-17 · 1동 — 상가 토지분 중 비과세 한도(건물 전체 정착면적 × 배율)를 넘는 몫. 비사업용이 아니라 상가 토지로 일반 과세한다(계획서 §12). */
-  commercialLandExcess: "mu-comm-land-excess",
-  /** 주택 부분 증축으로 늘어난 한도 내 토지 중 상가 부수토지 몫 — 비과세 대상이 아니라 상가 토지로 과세한다(겸용 엔진 `exemptCommercialPartAsHouse`의 `extensionLandGain`). */
-  commercialLandExtension: "mu-comm-land-ext",
-} as const;
+/** 파트 카드 id 접미사 — 정의는 `mixed-use-part-card-overrides.ts`(카드 후처리와 함께 쓴다) */
+export { MIXED_USE_PART_IDS };
 
 export function buildMixedUsePartCards(
   /**
@@ -116,6 +101,8 @@ export function buildMixedUsePartCards(
   onRentalNotices?: (notices: string[]) => void,
   /** SR1225-22 — 서브엔진이 중과 판정에 쓴 양도 주택 기준시가. 호출부가 카드 명부 양도 행에 싣는다(`mixed-use-roster-facts.ts`). */
   onSellingStd?: (price: number) => void,
+  /** D1-V8 — 겸용 엔진의 §99의3 등 소득 차감 «적용 불가» 사유. 주택 카드가 비과세로 끝나면 카드 엔진은 평가하지 않아 호출부가 결과 `warnings`에 싣는다. */
+  onSkippedDeduction?: (notice: string) => void,
 ): TransferTaxItemInput[] {
   const r = calcMixedUseTransferTax(partTransferPrice, transferDate, mixedAsset, rates);
   if (r.burdenedGift) onBgDetail?.(r.burdenedGift);
@@ -126,6 +113,8 @@ export function buildMixedUsePartCards(
     if (r.surchargeSellingStd.notices.length > 0) onNblDeemNotices?.(r.surchargeSellingStd.notices); // 소형·지방 저가주택 기준시가 범위 고지(SR1225-22)
   }
   if (r.rentalResidenceNotices) onRentalNotices?.(r.rentalResidenceNotices);
+  const skipped = r.steps.find((s) => s.id === "income-deduction-new-housing" && s.title.includes("적용 불가"));
+  if (skipped) onSkippedDeduction?.(`${skipped.title}: ${skipped.values[0]?.label} — ${skipped.legalBasis}`);
   /**
    * 2022.1.1. 전 양도는 엔진이 전부 0인 거부 결과를 낸다. 단건은 그 결과를 그대로 보여 주지만 여기서는 0인 파트 카드가 합산에 섞여
    * 겸용 주택이 **조용히 빠졌다**(실측 2026-10-18). ⑧이 먼저 막고, API 직접 호출은 여기서 400으로 막는다(주 자산·컴패니언 공통 지점).
@@ -301,6 +290,8 @@ export function buildMixedUsePartCards(
      */
     burdenedGiftInfo: undefined,
     transferType: undefined,
+    /** 위에서 `burdenedGiftInfo`를 지우므로 수증자 세대만 따로 싣는다 — 카드도 겸용 엔진과 같이 §155①·②·④⑤ 의제를 막는다. */
+    doneeHousehold: mixedAsset.burdenedGift ? doneeHouseholdOf(mixedAsset.burdenedGift) : undefined,
     /**
      * · **가업상속공제 의제취득가액**(`familyBusinessInheritance` · §97의2④): 겸용 엔진 미지원(범위 밖)이다. 남기면 카드마다 STEP 0.42가
      *   자산 전체 의제취득가액으로 취득가액을 덮는다(2026-11-11 실측: 주 자산 묶음 +19,410,112 · 지분 60/40 −55,078,862). ④·⑧은 화면 잔재를
@@ -408,17 +399,21 @@ export function buildMixedUsePartCards(
     };
   };
 
+  const changed = usageChangePartAmounts(hp, { acquisitionPrice: hp.landAcqPrice - nblA, expenses: hp.landAppraisalDed - nblE }); // SR1225-136 — 주택 카드에서 뺀다(아래 «바꾼 부분» 카드)
   const cards = [
     card(
       MIXED_USE_PART_IDS.housingLand,
       "주택 부수토지",
       "housing",
       false,
-      {
-        transferPrice: housingLandT,
-        acquisitionPrice: hp.landAcqPrice - nblA,
-        expenses: hp.landAppraisalDed - nblE,
-      },
+      minusAmounts(
+        {
+          transferPrice: housingLandT,
+          acquisitionPrice: hp.landAcqPrice - nblA,
+          expenses: hp.landAppraisalDed - nblE,
+        },
+        changed?.land,
+      ),
       landAcqDate,
       {
         totalPropertyTransferPrice: housingTotal,
@@ -443,18 +438,22 @@ export function buildMixedUsePartCards(
       "주택 건물",
       "housing",
       true,
-      {
-        transferPrice: hp.buildingTransferPrice,
-        acquisitionPrice: hp.buildingAcqPrice,
-        expenses: hp.buildingAppraisalDed,
-      },
+      minusAmounts(
+        {
+          transferPrice: hp.buildingTransferPrice,
+          acquisitionPrice: hp.buildingAcqPrice,
+          expenses: hp.buildingAppraisalDed,
+        },
+        changed?.building,
+      ),
       bldAcqDate,
       { totalPropertyTransferPrice: housingTotal },
     ),
     card(
       MIXED_USE_PART_IDS.commercialLand,
       "상가 부수토지",
-      wholeHouse ? "housing" : "land",
+      // 나중 취득 보유·거주요건 미달이면 §154③ 본문으로도 비과세 대상이 아니다 — 상가 토지 카드로 과세한다(겸용 엔진 `exemptCommercialPartAsHouse`: 장특 = 상가 토지 공제율).
+      wholeHouse && !hp.laterLandExemptExcluded ? "housing" : "land",
       false,
       {
         transferPrice: cp.landTransferPrice - cnblT - cExtT,
@@ -463,7 +462,8 @@ export function buildMixedUsePartCards(
       },
       landAcqDate,
       {
-        ...(wholeHouse ? { totalPropertyTransferPrice: housingTotal, ...excludedLandCard } : nonHousing),
+        ...(wholeHouse && !hp.laterLandExemptExcluded ? { totalPropertyTransferPrice: housingTotal } : nonHousing),
+        ...(wholeHouse ? excludedLandCard : {}),
         // 상가분 상속·증여 부대비용 각주(3차 C-2 · 표시 전용) — 상가분 취득가액(토지·건물 합계)에 들어 있다.
         ...(cp.inheritedAcquisitionDetail?.incidentalCost ? { inheritanceIncidentalCost: cp.inheritedAcquisitionDetail.incidentalCost } : {}),
       },
@@ -507,242 +507,11 @@ export function buildMixedUsePartCards(
     ...(cExtT !== 0
       ? [card(MIXED_USE_PART_IDS.commercialLandExtension, "상가 부수토지(증축 증가분)", "land", false, { transferPrice: cExtT, acquisitionPrice: cExtA, expenses: cExtE }, landAcqDate, nonHousing)]
       : []),
+    // SR1225-136 — «바꾼 부분» 카드 두 장(`mixed-use-usage-change-cards.ts`)
+    ...usageChangeCards(card, changed, { land: landAcqDate, building: bldAcqDate }, nonHousing, r),
   ];
 
-  /**
-   * 「소득세법」 §104①2호 괄호 — 토지를 **먼저** 산 겸용은 주택을 취득하기 전의 토지 보유기간을 세지 않는다(조심 2024인3140 — 토지를 먼저 산
-   * 사안이다). 주택 카드는 장특을 파트별로 계산하려고 취득일을 따로 가지므로, 세율 기산일만 주택 카드들의 §104② 기산일 중
-   * 늦은 날로 맞춘다 — 단건 겸용 `rateParts`와 같은 규칙. 종전엔 카드마다 자기 취득일로 판정해 토지 2015·건물 2023-09 매매에서
-   * 토지 카드가 누진(정답 70%)이었다.
-   * SR1225-23(결정 Q-11) — 토지를 **나중에** 사 토지에만 단기세율이 걸리면 건물 카드에는 싣지 않는다(건물은 건물 취득일부터 센다). 위 심판례는
-   * 토지의 짧은 보유기간을 건물로 옮기는 근거가 아니다. 가를지는 서브엔진이 정한 echo(`housingRatePartsSplit`)를 읽는다 — 여기서 다시 판정하지 않는다.
-   * §154③ 본문으로 주택이 된 상가 카드는 같은 토지·건물
-   * 날짜라 최댓값을 바꾸지 않고, 그 카드에는 이 날짜를 싣지 않는다(아래 `nonHousingForRate`).
-   */
-  const housingDates = cards
-    .filter((c) => c.propertyType === "housing")
-    .map((c) => resolveRateBasisAcquisitionDate(c).getTime());
-  const housingRateBasis = Math.max(...housingDates);
-  const rateBasis = housingDates.every((t) => t === housingRateBasis)
-    ? {}
-    : { housingRateBasisDate: new Date(housingRateBasis) };
-
-  /**
-   * 「소득세법 시행령」 §154① — 1세대1주택 비과세 보유기간은 「해당 주택」의 보유기간이다. 토지를 먼저 샀어도 주택을 취득하기
-   * 전의 토지 보유는 주택부수토지로서의 보유가 아니므로, 주택 토지 카드의 기산일을 건물 카드의 기산일로 늦춘다 — 단건 겸용
-   * (건물 취득일로 판정)·분리취득(`split-part-rate.anchor` A-13)과 같은 결과. 토지를 나중에 샀으면 토지 카드 자기 취득일이 이미
-   * 늦으므로 그대로다(분리취득 G-3 — 나중 토지 2년 미만분은 과세). 종전엔 토지 2015·건물 2023-09에서 토지 카드가 자기 취득일로
-   * 보유 2년을 채워 비과세됐다. 상가 토지 카드는 §154③ 본문으로 주택이 될 때(서브엔진이 건물 보유 2년 이상으로 비과세를
-   * 판정했을 때)만 주택 카드라 늦춰도 판정이 같다 — 대상에서 뺐다.
-   */
-  const buildingCard = cards.find((c) => c.propertyId.startsWith(`${MIXED_USE_PART_IDS.housingBuilding}#`))!;
-  const buildingStart = resolveBaseHoldingStartDate(buildingCard);
-  const isCommercialCard = (c: TransferTaxItemInput) =>
-    c.propertyId.startsWith(`${MIXED_USE_PART_IDS.commercialLand}#`) ||
-    c.propertyId.startsWith(`${MIXED_USE_PART_IDS.commercialBuilding}#`);
-  /**
-   * 결정 #38 후속 — 증여 세대 통산(`giftHouseholdBasis`)은 카드 자기 취득일을 보지 않고 세대 보유 시작일을 돌려준다. 주택(건물)보다
-   * **나중에** 취득한 토지 카드는 「소득세법 시행령」 §154①의 「해당 주택」 보유가 아니라 그 토지를 취득한 날부터 세야 하므로
-   * 통산을 걸지 않는다 — 단건 겸용 엔진(`isLaterAcquiredLandHeldTooShort(토지, 건물, 양도일)` — 실제 취득일 비교)과 같은 결과.
-   * 종전엔 토지 2023-10·건물 2023-09 증여(통산 시작 2000)에서 컴패니언이 붙으면 토지 카드가 비과세됐고 단건은 과세였다.
-   * 상가 토지 카드도 §154③ 본문으로 주택 카드일 때 같다(단건 `exemptCommercialPartAsHouse`의 토지분 제외).
-   */
-  const landLaterThanBuilding = landAcqDate.getTime() > bldAcqDate.getTime();
-  const laterLandOwnStart = (c: TransferTaxItemInput) =>
-    landLaterThanBuilding &&
-    (c.propertyId.startsWith(`${MIXED_USE_PART_IDS.housingLand}#`) ||
-      c.propertyId.startsWith(`${MIXED_USE_PART_IDS.commercialLand}#`)) &&
-    giftHouseholdHoldingStart(c.giftHouseholdBasis) !== undefined
-      ? { exemptionHoldingStartDate: c.acquisitionDate }
-      : {};
-  /**
-   * 조특법 §97의3·§97의4 — 특례는 주택부분(주택 토지·건물 카드)에만 붙는다. 판정은 겸용 엔진이 주택 단위로 이미 했으므로(`rental97LthdDetail`)
-   * 카드에는 그 두 취득일과 채택 결과를 싣는다. 겸용 엔진이 판정하지 않았으면(§155⑳ 거주주택 등) 카드에서도 뺀다. §154③ 본문으로 주택 카드가 된 상가 카드는 대상이 아니다.
-   */
-  const rental97 = r.total.reductionDetails?.rental97LthdDetail;
-  const rental97Card = (c: TransferTaxItemInput, isHousePart: boolean): Partial<TransferTaxItemInput> => {
-    if (isHousePart && rental97) {
-      const c97 = rental97 as { specialApplied?: boolean; deductionWithSpecial?: number; deductionWithoutSpecial?: number };
-      const comparison =
-        c97.specialApplied !== undefined && c97.deductionWithSpecial !== undefined && c97.deductionWithoutSpecial !== undefined
-          ? { specialApplied: c97.specialApplied, deductionWithSpecial: c97.deductionWithSpecial, deductionWithoutSpecial: c97.deductionWithoutSpecial }
-          : undefined;
-      return { rental97HouseUnit: { buildingAcquisitionDate: bldAcqDate, landAcquisitionDate: landAcqDate, ...(comparison ? { comparison } : {}) } };
-    }
-    // §98의2도 주택부분에만 붙는다 — 주택 카드가 된 상가 카드에서 뺀다. 주택 카드는 일반 엔진이 스스로 판정한다(파트별 공제라 주택 단위 값이 필요 없다).
-    const drop = (type: string) => RENTAL_97_LTHD_IDS.has(type) || (!isHousePart && type === "unsold_98_2");
-    return c.reductions?.some((x) => drop(x.type)) ? { reductions: c.reductions.filter((x) => !drop(x.type)) } : {};
-  };
-  return cards.map((c) => {
-    if (c.propertyType !== "housing") return c;
-    /**
-     * 「소득세법 시행령」 §154③ 본문은 「법 제89조제1항제3호를 적용할 때」 전부를 주택으로 본다 — 비과세 축 규정이다. 상가 카드는
-     * 비과세 판정 때문에 주택 카드로 싣지만 세율은 상가 토지·건물 그대로(단건 겸용 `rateParts`의 `commercial_land`·`commercial_building`).
-     * 종전엔 나중에 취득한 상가 토지(보유 2년 미만 — 비과세 제외)가 주택 단기세율(1년 미만 70%)을 받았다(정답 50%).
-     */
-    if (isCommercialCard(c)) return { ...c, nonHousingForRate: true, ...rental97Card(c, false), ...laterLandOwnStart(c) };
-    const laterStart =
-      c.propertyId.startsWith(`${MIXED_USE_PART_IDS.housingLand}#`) && buildingStart > resolveBaseHoldingStartDate(c);
-    const exemptionStart = laterStart ? { exemptionHoldingStartDate: buildingStart } : {};
-    // SR1225-23 — 서브엔진이 토지·건물 세율을 갈랐으면 건물 카드는 건물 취득일부터 센다.
-    const cardRateBasis = r.housingRatePartsSplit && c === buildingCard ? {} : rateBasis;
-    return { ...c, ...cardRateBasis, ...rental97Card(c, true), ...exemptionStart, ...laterLandOwnStart(c) };
-  });
-}
-
-/**
- * ⑭ 컴패니언 겸용 자산 1건 → 파트 item 4~5개.
- *
- * `bundled-split-helpers.ts`의 분기에서 이리로 옮겼다 — 조립(`buildMixedUseAssetInput`)과
- * 확장(`buildMixedUsePartCards`)이 여기 함께 있는 편이 응집도가 높고, 그 파일의 800줄 정책도 지킨다.
- */
-export function buildMixedUseCompanionItems(
-  mixedUse: MixedUseZodPayload,
-  companionEngine: TransferTaxItemInput,
-  ctx: {
-    transferDate: Date;
-    mixedUseCtx: MixedUseCompanionContext | null;
-    primaryEngineInput: {
-      householdHousingCount: number;
-      isRegulatedArea: boolean;
-      wasRegulatedAtAcquisition: boolean;
-      presaleRights?: TransferTaxItemInput["presaleRights"];
-    };
-  },
-  asset: {
-    ownershipRatio: number | undefined;
-    isUnregistered: boolean | undefined;
-    /** §89①3호 12억 분모(영 §156①·②) — 지분 양도 전용. */
-    totalPropertyTransferPrice: number | undefined;
-    assetId: string;
-    assetLabel: string;
-    allocatedSalePrice: number;
-    /** 묶음이 지분 분할 취득(축 B — `isFullFractionalBundle`)인가 — 겸용 부담부증여가 재배분 모델 대신 단건 규칙으로 계산된다(PR-C). */
-    isAxisB?: boolean;
-    /** 묶음 안 겸용 BG 4부분 명세 수집(자산 id 키) — `bundled-route.ts`가 `aggregated.mixedUseBgDetailsByAsset`에 싣는다. */
-    onMixedBgDetail?: (assetId: string, breakdown: MixedUseBurdenedGiftBreakdown) => void;
-    /** 배율 초과분 수용 의제·유예 고지 수집(NBL2611-C5) — `bundled-route.ts`가 결과 `warnings`에 싣는다. */
-    onNblNotices?: (notices: string[]) => void;
-    /** SR1225-22 — 중과 판정에 쓴 양도 주택 기준시가 수집(자산 id 키) */
-    onMixedSellingStd?: (assetId: string, price: number) => void;
-    /**
-     * §155⑳ 거주주택 · §155④⑤ 합가 상대 쪽 임대 — 선언을 받는 주 자산만 넘긴다(`route.ts`와 같은 `engineInput`).
-     * 상가 카드의 주택 취급(§154③ 본문)이 이 판정을 본다. 근거 문장은 서브엔진 `warnings`가 버려지므로 `onNotices`로 돌려준다.
-     */
-    rentalResidence?: { input: TransferTaxInput; onNotices: (notices: string[]) => void };
-  },
-): TransferTaxItemInput[] {
-  /**
-   * ⑩ refine이 `mixed_use_house`에 `mixedUse`를 강제하고 route는 항상 컨텍스트를 넘기므로
-   * 여기 도달할 수 없다. **조용히 일반 주택으로 계산하는 대신 시끄럽게 실패한다** —
-   * 침묵 오산이 이 축의 유일한 위험이기 때문이다.
-   */
-  if (!ctx.mixedUseCtx) {
-    throw new Error("겸용주택 컴패니언에 서브엔진 컨텍스트가 없습니다");
-  }
-  const g = ctx.mixedUseCtx.globals;
-  const mixedAsset = buildMixedUseAssetInput({
-    mixedUse,
-    transferDate: ctx.transferDate,
-    // ── 자산-수준 ──
-    ownershipRatio: asset.ownershipRatio,
-    isUnregistered: asset.isUnregistered,
-    totalPropertyTransferPrice: asset.totalPropertyTransferPrice,
-    reductions: companionEngine.reductions,
-    /**
-     * 가산세는 **신고서 단위**로만 부과한다 — route가 aggregate에 직접 넘긴다.
-     * 파트 카드에 실으면 같은 신고 1건의 가산세가 카드 수만큼 배가된다.
-     */
-    filingPenaltyDetails: undefined,
-    delayedPaymentDetails: undefined,
-    assetContractDate: companionEngine.assetContractDate,
-    // 서브엔진 `total`은 버리므로 세액에는 닿지 않는다 — 단기세율(§104②1호)·§77⑨는 카드(aggregate item)가 물려받은
-    // `companionEngine.decedentAcquisitionDate`로 단건 엔진이 판정한다(anchor `transfer.route.companion-mixed-use-inheritance-decedent`).
-    // 단건 겸용 route와 같은 입력을 만들기 위해서만 싣는다.
-    decedentAcquisitionDate:
-      companionEngine.acquisitionCause === "inheritance" ? companionEngine.decedentAcquisitionDate : undefined,
-    nonHeirBequest: companionEngine.acquisitionCause === "inheritance" ? companionEngine.nonHeirBequest : undefined,
-    // ── 폼-전역(세대 단위) — primary와 같은 값을 상속한다 ──
-    wasRegulatedAtAcquisition: ctx.primaryEngineInput.wasRegulatedAtAcquisition,
-    regionCode: g.regionCode,
-    regionInDesignatedDistrict: g.regionInDesignatedDistrict,
-    oneHouseExemptionProviso: g.oneHouseExemptionProviso,
-    temporaryTwoHouse: g.temporaryTwoHouse,
-    rightThreeYearException: g.rightThreeYearException, // SR1225-04
-    // §155의3 상생임대 (P5-c) — primary와 같은 폼-전역 값을 상속한다.
-    winWinRentalHouse: g.winWinRentalHouse,
-    /**
-     * 증여 세대 사실(결정 #38 후속) — **이 item에서** 고른다(`article89Clause2Facts`와 같은 이유). 파트 카드 비과세는 카드마다 도는 단건 엔진이
-     * 같은 item의 `giftHouseholdBasis`로 §154①을 판정하므로, 서브엔진(§154③ 본문 — 상가 카드의 주택 취급)도 같은 사실을 봐야 둘이 갈리지 않는다.
-     * 주 자산이 겸용인 묶음은 primary item(`...engineInput`)에 값이 있고, 함께 양도하는 겸용은 입력 경로가 없어 undefined다(⑤⑧④ 첫 자산만).
-     */
-    giftHouseholdBasis: companionEngine.giftHouseholdBasis,
-    giftDonorHouseholdAtGift: companionEngine.giftDonorHouseholdAtGift, // 위기 취득 특례 취득 경위 배제 — 같은 item에서 고른다
-    // §154⑧3호 동일세대 상속 보유 통산 — 위 증여 세대 사실과 같은 이유로 이 item에서 고른다(파트 카드 단건 판정이 같은 item의 `decedent*`를 읽는다).
-    sameHouseholdInheritance: sameHouseholdInheritanceOf(companionEngine),
-    householdHousingCount: ctx.primaryEngineInput.householdHousingCount,
-    /**
-     * §155②③ 상속주택 제외(E-14d)는 **싣지 않는다** — 파트 카드의 비과세는 aggregate item이 재판정하는데
-     * 컴패니언 item은 명부(`houses`)를 싣지 않아 §155②를 볼 수 없다. 서브엔진만 제외하면 §154③ 본문
-     * (상가 카드의 주택 취급)이 카드 판정과 갈린다 ⇒ 종전 동작 유지(확인 필요 — 컴패니언 × §155② 별건).
-     */
-    inheritedHouseExclusion: undefined,
-    /**
-     * §89② 세대 사실(E-7) — **이 컴패니언 item에서** 고른다. 파트 카드의 비과세는 카드마다 도는 단건 엔진이 같은 item으로
-     * §89②를 판정하므로, 서브엔진(§154③ 본문 — 상가 카드의 주택 취급)도 같은 입력으로 판정해야 둘이 갈리지 않는다.
-     */
-    article89Clause2Facts: pickArticle89Clause2Facts(companionEngine),
-    specialHouseExclusions: g.specialHouseExclusions,
-    /**
-     * §155⑥1호·⑦·⑧ 특례 주택 선언(S08-3)은 **싣지 않는다** — 파트 카드의 비과세는 카드마다 도는 단건 엔진이 재판정하는데
-     * 컴패니언 item은 이 선언을 싣지 않으므로, 서브엔진만 의제하면 §154③ 본문(상가 카드의 주택 취급)이 카드 판정과 갈린다
-     * ⇒ 종전 동작 유지(`inheritedHouseExclusion`과 같은 이유 · 확인 필요 — 컴패니언 겸용 × §155⑥⑦⑧ 별건).
-     */
-    article155SpecialHouses: undefined,
-    rentalResidenceInput: asset.rentalResidence?.input,
-    isOneHousehold: companionEngine.isOneHousehold ?? false,
-    isRegulatedArea: ctx.primaryEngineInput.isRegulatedArea,
-    isSelfCultivatedExpropriatedLand: g.isSelfCultivatedExpropriatedLand,
-    priorReductionUsage: [],
-    annualBasicDeductionUsed: undefined, // 집계 엔진이 묶음 전체에서 한 번 뺀다
-    // ── §104⑦ 중과 판정 입력 ──
-    rawHouses: g.rawHouses,
-    houses: g.houses,
-    sellingHouseId: g.sellingHouseId,
-    presaleRights: ctx.primaryEngineInput.presaleRights,
-    marriageMerge: g.marriageMerge,
-    parentalCareMerge: g.parentalCareMerge,
-    mergedHouseholdFirstHouse: g.mergedHouseholdFirstHouse, // MHS2612-MS-09
-    isFirstTransferredInMerge: g.isFirstTransferredInMerge,
-    gracePeriod: g.gracePeriod,
-    unavoidableOutsideCapitalHouse: g.unavoidableOutsideCapitalHouse,
-    // 겸용 × 부담부증여 — 함께 양도 묶음 안이면 엔진이 재배분 채무(`assumedDebtOverride`)·구분 불분명·보충적평가 승만 규칙으로 계산한다(MB-19~21 · PR-B).
-    //   `transferType`이 부담부증여인 item만 싣는다 — info는 ④가 컴패니언·주 자산 모두 `buildBurdenedGiftInfo`로 만들고 묶음이면 override를 얹는다.
-    //   증여자의 취득원인(MB-5·8·9·15가 읽는 값)은 아래 `acquisitionCause`(= item의 취득원인) 그대로다 — 단건의 `data.acquisitionCause`와 같은 출처.
-    burdenedGift: companionEngine.transferType === "burdened_gift" ? companionEngine.burdenedGiftInfo : undefined,
-    burdenedGiftInBundle: companionEngine.transferType === "burdened_gift" ? true : undefined,
-    burdenedGiftAxisB: companionEngine.transferType === "burdened_gift" && asset.isAxisB === true ? true : undefined,
-    acquisitionCause: companionEngine.acquisitionCause,
-    // US-07 — 분양권 상속 답도 그 자산의 것이다(컴패니언 item은 상속일 때만 싣는다 — `bundled-split-helpers.ts`). 취득 원인과 함께 있어야 STEP 0.45 게이트가 카드 판정과 갈리지 않는다.
-    inheritedPresaleCompletedByHeir: companionEngine.inheritedPresaleCompletedByHeir,
-    surchargeReliefHouse: companionEngine.surchargeReliefHouse,
-    filedFrom2027: companionEngine.filedFrom2027,
-    longResidence: undefined, // 서브엔진 `total`은 버린다 — 기본공제는 집계가 카드의 `longResidenceFacts`로 판정한다
-    // NBL2611-C5 — 배율 초과분 수용 의제·유예 사실도 그 자산의 item 값이다(주 자산 묶음은 primary item = `...engineInput`).
-    appurtenantExcessFacts: companionEngine.appurtenantExcessFacts,
-  });
-  return buildMixedUsePartCards(
-    companionEngine,
-    mixedAsset,
-    asset.allocatedSalePrice,
-    ctx.transferDate,
-    ctx.mixedUseCtx.rates,
-    asset.assetId,
-    asset.assetLabel,
-    asset.onMixedBgDetail ? (b) => asset.onMixedBgDetail!(asset.assetId, b) : undefined,
-    // 묶음에는 겸용이 둘 이상일 수 있어 어느 자산의 고지인지 `[자산명]` 접두로 밝힌다(0061 고지와 같은 규약).
-    asset.onNblNotices ? (n) => asset.onNblNotices!(n.map((t) => (asset.assetLabel ? `[${asset.assetLabel}] ${t}` : t))) : undefined,
-    asset.rentalResidence?.onNotices,
-    asset.onMixedSellingStd ? (price) => asset.onMixedSellingStd!(asset.assetId, price) : undefined,
-  );
+  // SR1225-136 — 전부 상가였던 건물의 주택 카드 사실(기산일 비교도 같은 사실로) · «바꾼 부분» 카드 세율 기산은 후처리가 싣는다
+  const conversionFacts = usageConversionHousingCardFacts(mixedAsset, companionEngine, transferDate);
+  return applyMixedUsePartCardOverrides(cards, { r, landAcqDate, bldAcqDate, conversionFacts });
 }

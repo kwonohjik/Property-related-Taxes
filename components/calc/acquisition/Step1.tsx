@@ -20,11 +20,13 @@ import { priceGapShareVisible, saleSellerRelationVisible } from "@/lib/calc/acqu
 import { relatedPartyVisible } from "@/lib/calc/acquisition-tax-base-fields";
 import { usesMarketValueInput } from "@/lib/calc/acquisition-tax-base-fields";
 import { isVehicleOrMachinery } from "@/lib/tax-engine/acquisition-vehicle-tax-base";
+import { formNeedsGiftStandardValue } from "@/lib/calc/acquisition-gift-std-fields";
 import { HouseLandOnlyField } from "./TaxBaseFields";
 import { VehiclePriceExceptionField } from "./TaxBaseFields";
 import { InheritedVehicleExemptField } from "./InheritedVehicleExemptField";
 import { InstallmentPaymentsSection } from "./InstallmentPaymentsSection";
 import type { InstallmentRow } from "./InstallmentPaymentsSection";
+import { houseLandOnlySelected } from "@/lib/calc/acquisition-tax-base-fields";
 
 interface Step1Props {
   form: FormState;
@@ -80,6 +82,11 @@ export function Step1({
     );
   }
 
+  // 조정대상지역 증여의 중과 판정에 필요하면 「선택」 안내를 거둔다 (⑧⑫와 같은 술어)
+  const stdForSurcharge = formNeedsGiftStandardValue(form);
+  const landOnly = isHousing && houseLandOnlySelected(form);
+  const stdHint = landOnly ? "취득한 부속토지의 시가표준액을 입력하세요" : stdForSurcharge ? "조정대상지역 증여의 중과 판정에 필요합니다" : "없으면 신고가액으로 과세";
+
   return (
     <div className="space-y-4">
       {/* 비과세면 시가표준액이 필요 없어 그 앞에서 묻는다 */}
@@ -104,7 +111,7 @@ export function Step1({
 
         <div className="space-y-1.5">
           <p className="text-sm font-medium leading-none">
-            {isHousing ? "주택공시가격 (시가표준액, 선택)" : isVehicle ? "시가표준액" : "시가표준액 (선택)"}
+            {landOnly ? "부속토지의 시가표준액" : isHousing ? (stdForSurcharge ? "주택공시가격 (시가표준액)" : "주택공시가격 (시가표준액, 선택)") : isVehicle ? "시가표준액" : "시가표준액 (선택)"}
           </p>
           {["housing", "land", "land_farmland"].includes(form.propertyType) ? (
             <StandardPriceInput
@@ -118,8 +125,9 @@ export function Step1({
               ho={form.ho}
               referenceDate={referenceDate}
               label=""
-              hint="없으면 신고가액으로 과세"
-              enableLookup={true}
+              hint={stdHint}
+              // 부속토지만이면 조회 값(주택 전체 공시가격)이 들어가면 환산이 무효가 된다
+              enableLookup={!landOnly}
             />
           ) : (
             <CurrencyInput

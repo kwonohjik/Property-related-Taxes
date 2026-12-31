@@ -104,3 +104,28 @@ function tenantLeaseErrors(
   }
   return [];
 }
+
+/**
+ * ⑧ 조합원입주권 행의 취득일 ↔ 관리처분계획 인가일 모순 — **경고**(계산기·판정 메뉴 공용). 인가일은 선택 칸이라 비면 보지 않는다.
+ * 날짜 칸의 뜻이 취득 경위마다 달라(기존주택 취득일 · 인가일 · 승계취득일) 어느 쪽이 틀렸는지 알 수 없으므로 막지 않는다.
+ * 호출부 게이트는 `memberOriginErrors`와 같다(주택 양도의 §89② 판정에서만 결론을 가른다).
+ */
+export function rightApprovalOrderWarnings(
+  rights: readonly PresaleRightEntry[],
+): { field: `presaleRights.${number}.acquisitionDate`; message: string }[] {
+  return rights.flatMap((r, i) => {
+    const acq = r.acquisitionDate;
+    const approval = r.managementDisposalApprovalDate;
+    if (r.type !== "redevelopment_right" || !acq || !approval) return [];
+    const origin = effectiveMemberOrigin(r);
+    const text =
+      origin === "original_house" && acq > approval
+        ? "기존주택 취득일이 관리처분계획 인가일보다 늦습니다. 인가 뒤에 취득했다면 취득 경위를 「승계취득」으로 고르세요."
+        : origin === "original_non_house" && acq !== approval
+          ? "입주권 취득일(관리처분계획 인가일)과 아래 관리처분계획 인가일이 다릅니다. 두 칸은 같은 날짜여야 합니다."
+          : origin === "successor" && acq < approval
+            ? "승계취득일이 관리처분계획 인가일보다 빠릅니다. 인가 전에 부동산을 취득했다면 취득 경위를 「원조합원」으로 고르세요."
+            : null;
+    return text ? [{ field: `presaleRights.${i}.acquisitionDate` as const, message: `분양권·입주권 ${i + 1}: ${text}` }] : [];
+  });
+}

@@ -186,8 +186,8 @@ describe("#31 화면·API — 해소일 또는 「미해소」 택일 (14지점 
     const f = form([uocRow({ unavoidableOutsideCapitalUnresolved: true, unavoidableOutsideCapitalResolvedDate: "2010-01-01" })]);
     const body = await bodyOf(() => callTransferTaxAPI(f));
     // NH-12 — 선언 행 id(houseId)도 함께 싣는다.
-    expect(body.unavoidableOutsideCapitalHouse).toEqual({ houseId: "h-uoc", reason: "work", unresolvedAtTransfer: true });
-    const both = { ...body, unavoidableOutsideCapitalHouse: { reason: "work", resolvedDate: "2025-06-01", unresolvedAtTransfer: true } };
+    expect(body.unavoidableOutsideCapitalHouse).toEqual({ houseId: "h-uoc", regionCode: "2671025000", reason: "work", unresolvedAtTransfer: true });
+    const both = { ...body, unavoidableOutsideCapitalHouse: { regionCode: "4311110100", reason: "work", resolvedDate: "2025-06-01", unresolvedAtTransfer: true } };
     expect((await post(SINGLE, "http://l/api/calc/transfer", both)).status).toBe(400);
   });
 
@@ -202,10 +202,10 @@ describe("#31 화면·API — 해소일 또는 「미해소」 택일 (14지점 
 
   it("V6 ⑧ leaf — 토글이 꺼진 행은 요구하지 않는다(부정 짝)", () => {
     expect(houseUnavoidableOutsideCapitalIssue({ acquisitionDate: "2019-01-01" }, undefined)).toBeNull();
-    expect(houseUnavoidableOutsideCapitalIssue({ acquisitionDate: "2019-01-01", oneHouseUnavoidableOutsideCapital: true }, undefined)?.field).toBe("unavoidableOutsideCapitalResolvedDate");
-    expect(houseUnavoidableOutsideCapitalIssue({ acquisitionDate: "2019-01-01", oneHouseUnavoidableOutsideCapital: true, unavoidableOutsideCapitalUnresolved: true }, undefined)).toBeNull();
+    expect(houseUnavoidableOutsideCapitalIssue({ acquisitionDate: "2019-01-01", oneHouseUnavoidableOutsideCapital: true, regionCode: "4311110100" }, undefined)?.field).toBe("unavoidableOutsideCapitalResolvedDate");
+    expect(houseUnavoidableOutsideCapitalIssue({ acquisitionDate: "2019-01-01", oneHouseUnavoidableOutsideCapital: true, regionCode: "4311110100", unavoidableOutsideCapitalUnresolved: true }, undefined)).toBeNull();
     expect(
-      houseUnavoidableOutsideCapitalIssue({ acquisitionDate: "2019-01-01", oneHouseUnavoidableOutsideCapital: true, unavoidableOutsideCapitalResolvedDate: "2025-01-01" }, undefined),
+      houseUnavoidableOutsideCapitalIssue({ acquisitionDate: "2019-01-01", oneHouseUnavoidableOutsideCapital: true, regionCode: "4311110100", unavoidableOutsideCapitalResolvedDate: "2025-01-01" }, undefined),
     ).toBeNull();
   });
 
@@ -219,9 +219,9 @@ describe("#31 화면·API — 해소일 또는 「미해소」 택일 (14지점 
 
   it("V8 ④ 명부 행 도출 — 해소일 / 미해소 / 빈 값", () => {
     const d = (r: HouseEntry) => deriveOneHouseFactsFromHouses([r], {}, TRANSFER_DATE).unavoidableOutsideCapitalHouse;
-    expect(d(uocRow({ unavoidableOutsideCapitalResolvedDate: "2025-06-01" }))).toEqual({ houseId: "h-uoc", reason: "work", resolvedDate: "2025-06-01" });
-    expect(d(uocRow({ unavoidableOutsideCapitalUnresolved: true }))).toEqual({ houseId: "h-uoc", reason: "work", unresolvedAtTransfer: true });
-    expect(d(uocRow())).toEqual({ houseId: "h-uoc", reason: "work" }); // 「모름」 — 어느 쪽도 싣지 않는다(⑧·⑫가 막는다)
+    expect(d(uocRow({ unavoidableOutsideCapitalResolvedDate: "2025-06-01" }))).toEqual({ houseId: "h-uoc", regionCode: "2671025000", reason: "work", resolvedDate: "2025-06-01" });
+    expect(d(uocRow({ unavoidableOutsideCapitalUnresolved: true }))).toEqual({ houseId: "h-uoc", regionCode: "2671025000", reason: "work", unresolvedAtTransfer: true });
+    expect(d(uocRow())).toEqual({ houseId: "h-uoc", regionCode: "2671025000", reason: "work" }); // 「모름」 — 어느 쪽도 싣지 않는다(⑧·⑫가 막는다)
   });
 });
 
@@ -241,10 +241,10 @@ describe("#31 엔진 — 빈 값(모름)은 불성립, 선택·해소일은 종�
   const judge = (i: TransferTaxInput) => checkExemption(i as OneHouseJudgeInput, rules, D("2026-09-26"));
 
   it("E1 ★ 엔진 직접 — 빈 값은 불성립(과세) · 「미해소」는 비과세 · 해소일 3년 경과 빈 값과 같은 과세", () => {
-    const blank = calc(base({ reason: "work" }));
+    const blank = calc(base({ regionCode: "4311110100", reason: "work" }));
     expect(blank.isExempt).toBe(false);
-    expect(calc(base({ reason: "work", unresolvedAtTransfer: true })).isExempt).toBe(true);
-    expect(calc(base({ reason: "work", resolvedDate: D("2019-01-01") })).determinedTax).toBe(blank.determinedTax);
+    expect(calc(base({ regionCode: "4311110100", reason: "work", unresolvedAtTransfer: true })).isExempt).toBe(true);
+    expect(calc(base({ regionCode: "4311110100", reason: "work", resolvedDate: D("2019-01-01") })).determinedTax).toBe(blank.determinedTax);
   });
 
   it("E2 술어 — qualifiesUnavoidableOutsideCapital", () => {
@@ -254,10 +254,10 @@ describe("#31 엔진 — 빈 값(모름)은 불성립, 선택·해소일은 종�
         transferDate: D(t),
         unavoidableOutsideCapitalHouse: uoc,
       });
-    expect(q({ reason: "work" })).toBe(false);
-    expect(q({ reason: "work", unresolvedAtTransfer: true })).toBe(true);
-    expect(q({ reason: "work", resolvedDate: D("2023-09-18") })).toBe(true); // 3년 당일
-    expect(q({ reason: "work", resolvedDate: D("2023-09-17") })).toBe(false); // 3년 + 1일
+    expect(q({ regionCode: "4311110100", reason: "work" })).toBe(false);
+    expect(q({ regionCode: "4311110100", reason: "work", unresolvedAtTransfer: true })).toBe(true);
+    expect(q({ regionCode: "4311110100", reason: "work", resolvedDate: D("2023-09-18") })).toBe(true); // 3년 당일
+    expect(q({ regionCode: "4311110100", reason: "work", resolvedDate: D("2023-09-17") })).toBe(false); // 3년 + 1일
   });
 
   it("E3 ★ 부칙 제23588호 제10조 — 2012.2.2. 전 해소분은 3년 기한 없이 적용 (종전: 3년 경과로 과세)", () => {
@@ -267,7 +267,7 @@ describe("#31 엔진 — 빈 값(모름)은 불성립, 선택·해소일은 종�
       qualifiesUnavoidableOutsideCapital({
         householdHousingCount: 2,
         transferDate: D("2026-09-18"),
-        unavoidableOutsideCapitalHouse: { reason: "work", resolvedDate: D(resolved) },
+        unavoidableOutsideCapitalHouse: { regionCode: "4311110100", reason: "work", resolvedDate: D(resolved) },
       });
     expect(q("2012-01-31")).toBe(true);
     expect(q("2012-02-01")).toBe(true);
@@ -275,13 +275,13 @@ describe("#31 엔진 — 빈 값(모름)은 불성립, 선택·해소일은 종�
   });
 
   it("E4 판정 메뉴 — 종전 판정 보류 155-8-resolved-date-missing은 사라졌다(빈 값은 입력 단계에서 막힌다)", () => {
-    for (const uoc of [{ reason: "work" as const }, { reason: "work" as const, unresolvedAtTransfer: true }]) {
+    for (const uoc of [{ regionCode: "4311110100", reason: "work" as const }, { regionCode: "4311110100", reason: "work" as const, unresolvedAtTransfer: true }]) {
       expect(judge(base(uoc)).undetermined.map((u) => u.id)).not.toContain("155-8-resolved-date-missing");
     }
   });
 
   it("E5 판정 메뉴 — 빈 값이면 불성립 사유에 확인 필요를 싣는다(직접 호출 방어)", () => {
-    const j = judge(base({ reason: "work" }));
+    const j = judge(base({ regionCode: "4311110100", reason: "work" }));
     expect(j.isExempt).toBe(false);
     const reasons = (j.unmetExceptions ?? []).flatMap((u) => u.reasons).join("\n");
     expect(reasons).toContain("확인 필요");

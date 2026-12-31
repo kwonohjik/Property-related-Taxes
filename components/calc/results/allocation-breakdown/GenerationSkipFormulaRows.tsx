@@ -9,7 +9,7 @@
  *
  * 분모 = 과세가액 − 상속인·수유자가 아닌 자가 받은 사전증여(`excludedGifts` — 영리법인·수증자 미선택 비상속인 행(사용자 결정 2026-12-16 D1)·
  *   상속인·수유자 아닌 카드(며느리·후순위 형제 등, 2026-12-17)를 고른 행).
- * 「확인 필요」 고지(분자의 사전증여·추정상속재산 · 맡은 공과금·장례비·채무)는 엔진 warnings로 나와 「주의 사항」(화면·PDF)이 그린다.
+ * 「확인 필요」 고지(분자에서 뺀 사전증여·추정상속재산 · 맡은 공과금·장례비·채무)는 엔진 warnings로 나와 「주의 사항」(화면·PDF)이 그린다.
  */
 import { Fragment } from "react";
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
@@ -36,7 +36,7 @@ export function GenerationSkipFormulaRows({
         {detail.prorationActive ? (
           <>
             할증 = 산출세액 ×{" "}
-            <Frac top={`유증·상속분(비과세·불산입 제외)${detail.rows.some((r) => r.presumedPart) ? " + 추정상속재산" : ""} + §13 내 사전증여`} bottom="과세가액 − 상속인·수유자가 아닌 자가 받은 사전증여" /> ×
+            <Frac top={`유증·상속분(비과세·불산입 제외)${detail.rows.some((r) => r.presumedPart) ? " + 추정상속재산" : ""}${detail.rows.some((r) => r.burdenPart) ? " − 맡은 공과금·장례비·채무" : ""}`} bottom="과세가액 − 상속인·수유자가 아닌 자가 받은 사전증여" /> ×
             할증율(30% / 미성년+20억초과 40%)
           </>
         ) : (
@@ -53,8 +53,8 @@ export function GenerationSkipFormulaRows({
 
       {detail.cappedDenominator !== undefined && (
         <div data-testid="generation-skip-ratio-capped" className="px-3 py-2 text-caption text-muted-foreground border-b border-border">
-          할증 대상자가 받은 재산 {formatKRW(detail.cappedDenominator)}원이 할증 기준 과세가액 {formatKRW(detail.denominator)}원보다 커서 비율의
-          합을 1로 보고, 받은 재산 합계로 나눕니다.
+          할증 대상 재산 합계 {formatKRW(detail.cappedDenominator)}원이 할증 기준 과세가액 {formatKRW(detail.denominator)}원보다 커서 비율의
+          합을 1로 보고, 할증 대상 재산 합계로 나눕니다.
         </div>
       )}
 
@@ -92,6 +92,10 @@ export function GenerationSkipFormulaRows({
           const parts = [
             row.exemptPart ? `비과세·불산입 재산 ${formatKRW(row.exemptPart)}원을 뺀 금액` : "",
             row.presumedPart ? `추정상속재산 ${formatKRW(row.presumedPart)}원을 넣은 금액` : "",
+            row.burdenPart ? `맡은 공과금·장례비·채무 ${formatKRW(row.burdenPart)}원을 뺀 금액` : "",
+            row.priorGiftPart
+              ? `사전증여 ${formatKRW(row.priorGiftPart)}원은 넣지 않음${row.rate === 0.4 ? "(20억원 판정에는 포함)" : ""}`
+              : "",
           ].filter(Boolean);
           const higher = row.rate === 0.4;
           const tag = higher

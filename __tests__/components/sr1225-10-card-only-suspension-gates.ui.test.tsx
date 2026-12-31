@@ -77,7 +77,7 @@ describe("SR1225-10 한시배제 창 게이트 — 카드만 적은 세대 = 명
 
 describe("SR1225-10 함께 양도하는 주택에 남은 카드 — 화면 · 본문 · 검증이 같은 수를 센다", () => {
   const TITLES = [
-    "양도하는 주택은 어떻게 취득했습니까 (일시적 2주택)",
+    "양도하는 주택은 어떻게 취득했습니까", // 명부 주택 행이 없으면(카드 임대 호만) 뒤의 「(일시적 2주택)」을 붙이지 않는다
     "양도 주택 중과배제 특례 (주택·입주권·분양권 합 2 이상 시)",
     "양도 주택 중과배제 특례 (2주택 시)",
     "양도 주택이 장기임대주택인 경우",
@@ -100,10 +100,14 @@ describe("SR1225-10 함께 양도하는 주택에 남은 카드 — 화면 · �
     return got;
   };
 
-  it("V-1 토지가 첫 자산 — ④가 양도 주택 행을 싣지 않고 ⑧이 묻지 않으므로 중과 질문도 열리지 않는다", async () => {
+  it("V-1 토지가 첫 자산 — ④가 양도 주택 행을 싣지 않으므로 중과 질문은 열리지 않고, 켜 둔 원조합원 토글의 취득일만 묻는다", async () => {
     const f = bundle("land");
     expect((await run(f)).body.houses).toBeUndefined();
-    expect(blockedFields(f)).toEqual([]);
+    // §154⑧1호 — 토글은 함께 양도 주택에 그려지고(④가 그 주택의 사실을 싣는다) 빈 날짜는 ⑧이 막는다.
+    expect(blockedFields(f)).toEqual(["sellingHouseExistingAcquisitionDate"]);
+    render(<Step4 form={f} onChange={() => {}} />);
+    expect(screen.queryByTestId("original-member-rebuild-toggle")).not.toBeNull();
+    cleanup();
     expect(opened(f)).toEqual([]);
   });
 

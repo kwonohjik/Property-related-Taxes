@@ -60,9 +60,9 @@ it("상속 배부 계산 단계 라벨 — Σ·영어 변수명 없음", () => {
     creditInput: { priorGifts: [], isFiledOnTime: true },
   } as never);
   const labels = r.breakdown.map((b) => b.label);
-  expect(labels).toContain("간접배부 분자 (과세표준 − 상속인 직접배부 과세표준 합계 − 영리법인 사전증여 과세표준)");
+  expect(labels).toContain("간접배부 분자 (과세표준)");
   expect(labels).toContain("간접배부 분모 (상속세 과세가액 − 사전증여재산가액 합계)");
-  expect(labels).toContain("산출세액상당액 분모 (과세표준 − 영리법인 사전증여 과세표준)");
+  expect(labels).toContain("산출세액상당액 분모 (과세표준)");
   for (const l of labels) {
     expect(l).not.toMatch(NO_GLYPH);
     expect(l).not.toMatch(ENGLISH_VAR);

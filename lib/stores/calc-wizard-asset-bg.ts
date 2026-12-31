@@ -180,6 +180,8 @@ export interface BurdenedGiftFormSlice {
     | "lineal_ascendant_minor"
     | "lineal_descendant"
     | "other_relative";
+  /** 받는 사람이 증여자와 같은 세대인가 — "" = 미선택. 배우자면 묻지 않는다(`lib/calc/transfer-bg-donee-household.ts`). */
+  bgDoneeSameHousehold: "" | "yes" | "no";
   /** 수증자 미성년 여부 (세대생략 20억 초과 40% 판정). 기본 false. */
   bgIsMinorDonee: boolean;
   /** 세대생략 증여 여부 (§57 30%/40% 할증). 기본 false. */

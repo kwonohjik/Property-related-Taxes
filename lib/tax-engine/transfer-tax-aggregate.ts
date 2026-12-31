@@ -21,6 +21,7 @@ import {
 import { classifyRateGroup } from "./transfer-tax-aggregate-helpers";
 import { computeAggregateOnce } from "./transfer-tax-aggregate-once";
 import { withPaidTaxKept } from "./transfer-tax-unpaid-tax";
+import { withLocalCrisisNotice } from "./transfer-tax-local-crisis-notice";
 import { transferPenaltyNotices } from "./transfer-tax-penalty-format";
 import { REDUCTION_CHOICE_PARTIAL_NOTICE, withFilingReductionChoice } from "./transfer-reduction-choice";
 import { applyDebtUnits, attachPurchasedPartSplit, deriveCarryoverDebtUnits, stripDebtKey } from "./transfer-tax-aggregate-debt-units";
@@ -129,7 +130,12 @@ export function calculateTransferTaxAggregateWithUnits(
    */
   compareSurchargeRelief = true,
 ): AggregateWithUnits {
-  const out = aggregateWithUnits(input, rates, ratesByTransferDate, externalUnits);
+  const computed = aggregateWithUnits(input, rates, ratesByTransferDate, externalUnits);
+  // SR1225-58 — 위기 취득 주택의 지방소득세 병기(Q-35) — 자산 단위 호출은 건너뛰고 신고 전체로 한 번 다시 계산한다.
+  const crisis = <T extends TransferTaxItemInput>(p: T): T => ({ ...p, assumeLocalCrisisSurcharge: true });
+  const recompute = () =>
+    aggregateWithUnits({ ...input, properties: input.properties.map(crisis) }, rates, ratesByTransferDate, externalUnits.map((u) => ({ ...u, cardsA: u.cardsA.map(crisis) }))).result;
+  const out = { ...computed, result: withLocalCrisisNotice(computed.result, [input.properties, externalUnits], recompute, (x) => x.localIncomeTax, false) };
   if (!compareSurchargeRelief || !hasUnansweredSurchargeRelief(out.result)) return out;
   // 완화 대상인지 모르는 중과 주택(§104⑧) — 모두 완화 대상으로 보고 신고 전체를 한 번 더 계산해 병기한다.
   const alt = aggregateWithUnits(
@@ -142,7 +148,7 @@ export function calculateTransferTaxAggregateWithUnits(
   // 신고 단위 가산세는 아래 세액으로만 정해지므로, 셋이 같으면 총액 차이는 그 가정 차이뿐이다 — 완화가 바꾸는 것이 없어 고지를 뺀다.
   const { determinedTax, localIncomeTax, ruralSurtax } = out.result;
   const sameTax = alt.determinedTax === determinedTax && alt.localIncomeTax === localIncomeTax && alt.ruralSurtax === ruralSurtax;
-  return { ...out, result: withSurchargeReliefReference(out.result, input.delayedPaymentDetails && sameTax ? out.result : alt) };
+  return { ...out, result: withSurchargeReliefReference(out.result, input.delayedPaymentDetails && sameTax ? out.result : alt, [...input.properties, ...externalUnits.flatMap((u) => u.cardsA)]) };
 }
 
 export interface AggregateWithUnits {

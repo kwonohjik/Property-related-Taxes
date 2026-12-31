@@ -48,10 +48,17 @@ export interface FamilyBusinessInheritanceInput {
 
   /** 기업 규모 — sme(중소) / medium(중견). medium은 §18의2② 200% 가드 활성화. */
   enterpriseSize: "sme" | "medium";
-  /** 직전 3개 과세기간 평균 매출액 (원) — 중견기업 5천억 가드 (상증령 §15②3). */
+  /** 직전 3개 과세기간 평균 매출액 (원) — 중견기업 5천억 가드 (상증령 §15②3). 2017.1.1. 이후 상속 */
   averageRevenue3Y?: number;
+  /** 직전 사업연도 매출액 (원) — 2016.12.31. 이전 상속의 중견 매출 요건 (상증법 §18②1·구 상증령 §15③) */
+  priorYearRevenue?: number;
   /** 자산총액 (원) — 중소기업 5천억 가드 (상증령 §15①3). */
   totalAssets?: number;
+  /**
+   * 2016년 상속의 중견기업 — 「규모의 확대 등으로 중소기업에 해당하지 아니하게 된 기업」이 맞다는 확인 (상증법 §18②1).
+   * 미입력=확인 안 함(그 기업은 공제하지 않는다). 2017.1.1. 이후 상속은 읽지 않는다.
+   */
+  scaleUpFromSmeConfirmed?: boolean;
   /** 별표 업종 영위 자기확인 (상증령 §15①1·②1). */
   isEligibleIndustry: boolean;
 
@@ -128,7 +135,8 @@ export interface FamilyBusinessInheritanceInput {
   /**
    * 추가 가업 목록 — 피상속인이 둘 이상의 독립된 가업을 영위한 경우 (PR-4).
    * 주 가업(본 객체의 operatingYears + 가업가액)에 더해 영위연수·가업상속재산가액만 입력.
-   * 각 추가 가업은 §15③ 요건을 충족함을 전제(요건 개별 판정은 후속). 미입력·빈 배열 = 단일 가업(기존 동작).
+   * 업종·지분·재직·상속인 요건·규모는 기업마다 판정한다(18세·상속인 여부·배우자 충족 간주·65세 이전 사망은 한 번).
+   * 미입력·빈 배열 = 단일 가업(기존 동작).
    * 총한도 = 가장 긴 기업 한도, 영위연수 내림차순 순차 공제 (상증칙 §5).
    */
   additionalFamilyBusinesses?: Array<{
@@ -140,6 +148,26 @@ export interface FamilyBusinessInheritanceInput {
     estateItemIds?: string[];
     /** 표시용 라벨 (예: "B 제조법인"). 계산 미사용. */
     label?: string;
+    /** 개인사업·법인 — 지분 요건은 법인만(⑧·⑫가 요구) */
+    businessType?: "individual" | "corporate";
+    /** 이 가업의 요건 확인 칸 — 끈(빈) 칸은 미충족. 주 가업의 같은 이름 칸과 뜻이 같다 (상증령 §15①~③) */
+    isEligibleIndustry?: boolean;
+    decedentMajorShareholdingMet?: boolean;
+    decedentCEORequirementMet?: boolean;
+    heirTwoYearEngagement?: boolean;
+    heirOfficerByFilingDeadline?: boolean;
+    heirCEOWithinTwoYears?: boolean;
+    /** 이 가업의 규모 — 기업마다 판정한다(⑧·⑫가 요구). 공제액 직접 입력은 묻지 않는다 */
+    enterpriseSize?: "sme" | "medium";
+    /** 2016년 상속의 중견기업 — 주 가업의 `scaleUpFromSmeConfirmed`와 같은 확인 */
+    scaleUpFromSmeConfirmed?: boolean;
+    /** 자산총액(중소) · 직전 3개 사업연도 평균 매출(중견) · 직전 사업연도 매출(중견, 2016.12.31. 이전) — 주 가업의 같은 이름 칸과 뜻이 같다 */
+    totalAssets?: number;
+    averageRevenue3Y?: number;
+    priorYearRevenue?: number;
+    /** 이 가업의 기회발전특구 두 요건 (상증령 §15㉕ 후단 — 기업별 판단) */
+    isInOpportunityDevelopmentZone?: boolean;
+    ofzWorkforceRatio50PlusMet?: boolean;
   }>;
 
   // ─ §18의2② 중견기업 외 상속재산 비율 가드 (200%) ─
@@ -204,6 +232,7 @@ export interface FamilyBusinessInheritanceInput {
 export type FamilyBusinessIneligibleReason =
   | "operating_years_below_10"           // §18의2① 가업 정의 (10년 미만)
   | "enterprise_size_exceeded"           // 상증령 §15①3·②3 (자산 5천억 / 매출 5천억)
+  | "scale_up_from_sme_unconfirmed"      // 2016년 상속 중견기업 — 상증법 §18②1 「규모의 확대 등」 미확인
   | "industry_not_eligible"              // 상증령 §15①1·②1 별표 업종
   | "decedent_ceo_requirement_failed"    // 상증령 §15③1호 나
   | "decedent_majority_share_failed"     // 상증령 §15③1호 가 (40%/20%)
@@ -246,6 +275,10 @@ export interface FamilyBusinessUnit {
   value: number;
   /** 표시용 라벨 */
   label?: string;
+  /** 0 = 주 가업, k = 추가 가업 k번째 */
+  businessKey?: number;
+  /** 이 기업의 기회발전특구 요건 충족 (상증령 §15㉕) */
+  ofzExempt?: boolean;
 }
 
 /** 복수가업 순차공제 명세 행 (영위연수 내림차순 1행 = 1기업) */
@@ -262,6 +295,9 @@ export interface MultipleFamilyBusinessLineItem {
   /** 공제액 = Min(잔여 총한도, 가업가액, 개별한도) */
   deduction: number;
   label?: string;
+  /** 0 = 주 가업, k = 추가 가업 k번째 — 옛 저장 결과에는 없다 */
+  businessKey?: number;
+  ofzExempt?: boolean;
 }
 
 /**
@@ -285,14 +321,22 @@ export interface MultipleFamilyBusinessResult {
 export interface FamilyBusinessMediumGuard {
   /** 판정한 가업상속인 */
   heirId?: string;
-  /** 이 사람의 가업상속 재산가액 — 0이면 넘어도 뺄 몫이 없다 */
+  /** 이 사람의 가업상속 재산가액 (상증령 §15⑥2호 — 남은 가업 전부) */
   familyBusinessValue?: number;
+  /** 그중 중견기업 몫 — 200%를 넘으면 이것만 뺀다. 0이면 뺄 몫이 없다 */
+  mediumValue?: number;
   /** 가업외 상속재산을 직접 입력한 금액으로 판정했다 */
   typedOtherEstate?: boolean;
   /** 증여세액공제를 뺀 세액으로 비교하면 결과가 달라진다 (확인 필요 고지용) */
   differsAfterGiftCredit?: boolean;
   /** 사업무관자산 몫을 가업외 상속재산에 넣지 않으면 결과가 달라진다 (확인 필요 고지용) */
   differsWithoutNonBusiness?: boolean;
+  /** 추정상속재산(금액)을 가업외 상속재산에 넣으면 200%를 넘는다 — 넣지 않았다 (확인 필요 고지용) */
+  differsWithPresumed?: number;
+  /** 비과세·불산입 재산(금액)을 빼면 200%를 넘지 않는다 — 빼지 않았다 (확인 필요 고지용) */
+  differsWithoutExempt?: number;
+  /** 비교 세액에 세대생략 할증(§27)을 넣지 않았다 — 초과 판정인 세대생략 상속인 (확인 필요 고지용) */
+  surchargeExcluded?: boolean;
   /** 가업상속공제 미적용 시 산출세액 (가업상속인 부담분) */
   taxIfNoFBD: number;
   /** taxIfNoFBD × 2 (200% 상한) */
@@ -321,10 +365,12 @@ export interface FamilyBusinessAssetShare {
   weights: Record<string, number>;
   /** 사람별 가액 (합 = netValue) */
   byHeir: Record<string, number>;
+  /** 이 자산에서 공제를 받는 사람이 전체(`heirIds`)와 다를 때 — 중견기업 200% 배제 */
+  receiverIds?: string[];
 }
 
 export interface FamilyBusinessHeirShareDetail {
-  /** 공제를 받는 가업상속인 (첫 번째 = 지정한 사람) — 200% 판정에서 빠진 사람은 제외 */
+  /** 공제를 받는 가업상속인 (첫 번째 = 지정한 사람) — 200%를 넘어 받는 공제가 없는 사람은 제외 */
   heirIds: string[];
   /** 가업으로 분류한 자산 전체의 가액 */
   grossValue: number;
@@ -335,6 +381,14 @@ export interface FamilyBusinessHeirShareDetail {
   assets: FamilyBusinessAssetShare[];
 }
 
+export type FamilyBusinessRequirementKey =
+  | "heirIsAdult"
+  | "heirTwoYearEngagement"
+  | "heirOfficerByFilingDeadline"
+  | "heirCEOWithinTwoYears"
+  | "decedentMajorShareholdingMet"
+  | "decedentCEORequirementMet";
+
 /**
  * 가업상속공제 상세 결과 (정밀화 Phase B).
  */
@@ -343,6 +397,8 @@ export interface FamilyBusinessDeductionDetail {
   eligible: boolean;
   /** 미충족 사유 (eligible=false 시) */
   ineligibleReasons?: FamilyBusinessIneligibleReason[];
+  /** 판정에 쓴 기업 규모 — 사유 문구용. 직접 입력 방식과 옛 저장 결과에는 없다 */
+  enterpriseSize?: "sme" | "medium";
   /** 적용 한도 (영위연수 기반, 자격 미충족 시 0) */
   appliedCap: FamilyBusinessCap;
   /** 영위 연수 (캡 결정 근거) */
@@ -379,8 +435,18 @@ export interface FamilyBusinessDeductionDetail {
    * 이 경우 deduction = totalDeduction, appliedCap = totalCap, finalValue = 전체 가업가액 합.
    */
   multipleBusinessDetail?: MultipleFamilyBusinessResult;
+  /** 기업별 판정에서 뺀 가업 — 뺀 것이 있을 때만. 사유가 둘이면 두 행 */
+  excludedBusinesses?: Array<{ label: string; reason: FamilyBusinessIneligibleReason; enterpriseSize?: "medium" }>;
+  /** 뺀 가업 — 0 = 주 가업, k = 추가 가업 k번째 */
+  excludedBusinessKeys?: number[];
+  /** 뺀 가업의 재산 — 부표·이력 후보·사후관리에서 뺀다 */
+  excludedEstateItemIds?: string[];
+  /** 주 가업을 뺐을 때 — 부표의 상호를 적을 첫 추가 가업 */
+  substituteBusiness?: { label?: string; estateItemIds: string[]; businessKey?: number };
+  /** 중소·중견이 섞인 채 200%를 판정했다 (확인 필요 고지용) */
+  mixedSizeGuard?: boolean;
   /**
-   * 기회발전특구 특례 활성 여부 (상증령 §15㉕).
+   * 기회발전특구 특례 활성 여부 (상증령 §15㉕) — 남은 기업이 모두 특구일 때.
    * true 시 heirCEOWithinTwoYears 요건 면제 적용. UI 결과 카드에 emerald tone 안내.
    */
   ofzExemptionActive?: boolean;
@@ -392,21 +458,17 @@ export interface FamilyBusinessDeductionDetail {
     /** §67 신고기한 (다목·라목 판정 근거 — 결과 표시용) */
     filingDeadline: string;
     /** 요건별 판정 출처 (Phase 1 heir 4종 + Phase 2 decedent 2종) */
-    source: Partial<
-      Record<
-        | "heirIsAdult"
-        | "heirTwoYearEngagement"
-        | "heirOfficerByFilingDeadline"
-        | "heirCEOWithinTwoYears"
-        | "decedentMajorShareholdingMet"
-        | "decedentCEORequirementMet",
-        "auto" | "override" | "legacy"
-      >
-    >;
+    source: Partial<Record<FamilyBusinessRequirementKey, "auto" | "override" | "legacy">>;
+    /** 판정에 쓴 값 — source가 legacy인 줄에서 「직접 선택」과 「판정 자료 없음」을 가른다 */
+    met?: Partial<Record<FamilyBusinessRequirementKey, boolean>>;
+    /** 보지 않은 요건 — 배우자 간주 충족(§15③2호 후단) · 기회발전특구의 라목(§15㉕) */
+    waived?: Partial<Record<FamilyBusinessRequirementKey, "spouse" | "ofz">>;
     /** 대표이사 재직 50%가 날수로 세면 반대로 나온다 (확인 필요 고지용) */
     ceoHalfDependsOnUnit?: boolean;
     /** 나누어 재직한 5년이 합치는 방법에 따라 갈릴 수 있다 (확인 필요 고지용) */
     ceoFiveYearsDependsOnMethod?: boolean;
+    /** 취임일을 넣어 세면 5년이 되어 판정이 달라진다 (확인 필요 고지용) */
+    ceoFiveYearsDependsOnFirstDay?: boolean;
   };
   /** breakdown — orchestrator가 전체 결과에 병합 */
   breakdown: CalculationStep[];

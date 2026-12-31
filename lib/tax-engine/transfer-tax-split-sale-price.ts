@@ -35,6 +35,7 @@ import { sec100_3Era } from "./data/sec100-3-split-era";
 import { resolveSaleApportionBasis } from "./sale-split-apportion-basis";
 import type { ApportionBasisKind, SaleApportionBasisResult } from "./sale-split-apportion-basis";
 import { TaxCalculationError, TaxErrorCode } from "./tax-errors";
+import { landOnlyBuildingNotSold } from "./land-only-building-not-sold";
 
 /**
  * 안분 basis 해석 — 부가령 §64① 서열(감정평가가액 > 기준시가)을 엔진 입력에 적용한다.
@@ -83,6 +84,9 @@ export function resolveTransferPriceSplit(input: TransferTaxInput): {
   apportionBasis?: SaleApportionBasisEcho;
 } {
   const total = input.transferPrice;
+  // SR1225-140 — 건물을 이번 계약으로 함께 양도하지 않았다: 계약 총액이 모두 토지분이다. 법 §100③은 「토지와 건물 등을 함께 … 양도한 경우」가 전제라
+  //   팔지 않은 건물의 기준시가로 안분하지 않는다(종전: 10억 중 건물 기준시가 몫을 떼어 토지 양도가액이 깎였다). 네 호출부가 같은 값을 쓴다.
+  if (landOnlyBuildingNotSold(input)) return { land: total, building: 0 };
   const landIn = input.landTransferPrice;
   const buildingIn = input.buildingTransferPrice;
   const basis = resolveBasis(input);

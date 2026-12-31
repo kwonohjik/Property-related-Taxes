@@ -20,6 +20,7 @@
  */
 import { mergeRentalState } from "@/lib/calc/merge-rental-carveout-form";
 import { judgmentSaleAssetView } from "@/lib/calc/judgment-sale-asset-view";
+import { isRebuildJudgmentDate } from "@/lib/calc/selling-house-origin-scope";
 import { JudgmentOwnershipShareField } from "./JudgmentOwnershipShareField";
 import { JUDGMENT_HOUSING_SCOPE_HINT } from "@/lib/calc/judgment-scope-hints";
 import { JUDGMENT_SALE_PRICE_WHOLE_HOUSE_HINT } from "@/lib/calc/judgment-scope-hints";
@@ -90,6 +91,10 @@ const REDEV_HOUSE_ACQ_DATE_HINT =
   `입주권을 승계받은 조합원은 사용승인일(임시사용승인·사실상 사용이 먼저면 그날 — ${TRANSFER.SELF_BUILT_ACQUISITION_DATE})을 넣으세요. ` +
   `토지만 출자한 원조합원도 사용승인일이며, 입주권 전환이 조정대상지역 지정 전이면 거주요건이 없을 수 있으니 양도세 계산기의 재개발 입력으로 확인하세요.`;
 
+/** 입주권 양도의 취득일 칸 안내 — 원조합원은 종전 부동산 취득일(혼인 합가 선후 판정에도 쓴다), 승계조합원은 승계취득일이다. */
+const RIGHT_SALE_ACQ_DATE_HINT =
+  "입주권이 된 종전 부동산(주택·토지)을 취득한 날입니다. 관리처분계획 인가 뒤에 조합원에게서 입주권을 취득했다면 그 취득일을 넣으세요.";
+
 export function Step3({ form, onChange, menu = "one_house" }: Props) {
   const primary = form.assets[0];
   /** 양도 대상이 조합원입주권인가 — §89①3호(주택)와 §89①4호(입주권)를 가르는 축이다. */
@@ -121,8 +126,9 @@ export function Step3({ form, onChange, menu = "one_house" }: Props) {
   const giftBasis = useMemo(() => calcGiftHouseholdBasis(basisAsset, GIFT_HOUSEHOLD_SCOPE_PRIMARY), [basisAsset]);
   const residenceJudgmentDate = calcResidenceJudgmentDate(basisAsset);
   const conversionStart = judgmentUsageConversionStart(form);
-  /** 2-C 라벨 — 기준일이 취득일이 아니고 용도변경도 아니면 동일세대 상속 보유 개시일이다(판정 메뉴에서 남는 갈래는 그것뿐). */
-  const sameHouseholdStart = !conversionStart && residenceJudgmentDate !== basisAsset.acquisitionDate;
+  /** 2-C 라벨 — 기준일이 취득일이 아닌 갈래는 용도변경·헐기 전 주택 취득일(§154⑧1호)·동일세대 상속 보유 개시일이다. */
+  const rebuildStart = !conversionStart && isRebuildJudgmentDate(basisAsset, residenceJudgmentDate);
+  const sameHouseholdStart = !conversionStart && !rebuildStart && residenceJudgmentDate !== basisAsset.acquisitionDate;
   // 증여 basis가 있으면 후보일·결합 방식(`all`/`any`)까지 엔진 plan대로 읽는다 — 거울상(시작일에만 지정 중)·반대 방향도 엔진과 같은 값이다.
   const regulatedVerdict = useMemo(
     () =>
@@ -222,6 +228,7 @@ export function Step3({ form, onChange, menu = "one_house" }: Props) {
         {judgmentDemolishedVisible(form) && (
           <ToggleCard
             data-testid="one-house-demolished"
+            data-field="demolishedBeforeBalance"
             checked={form.demolishedBeforeBalance}
             onCheckedChange={(demolishedBeforeBalance) => onChange({ demolishedBeforeBalance })}
             title="매매특약에 따라 잔금청산 전에 주택을 멸실(철거)합니다"
@@ -249,14 +256,20 @@ export function Step3({ form, onChange, menu = "one_house" }: Props) {
         {/*
           잔금 전 용도변경 특약(집행기준 89-154-3) — 판정 메뉴 전용. ⑤·④·⑧ 게이트: `judgmentUsageChangedVisible`·`judgmentUsageChangedDeclared`
           (lib/calc/one-house-usage-changed.ts). 2022.10.21.~2025.2.27. 계약은 양도일 현황으로 판정한다(재산세제과-1322).
+          SR1225-08 — 다주택 중과 판정 메뉴는 2022.10.21. 이후 계약 전부를 양도일 현황으로 판정한다(메뉴별 설명).
         */}
         {judgmentUsageChangedVisible(form) && (
           <ToggleCard
             data-testid="one-house-usage-changed"
+            data-field="usageChangedBeforeBalance"
             checked={form.usageChangedBeforeBalance}
             onCheckedChange={(usageChangedBeforeBalance) => onChange({ usageChangedBeforeBalance })}
             title="매매특약에 따라 잔금청산 전에 주택을 상가 등 주택 외 용도로 용도변경합니다"
-            description="2022.10.21.~2025.2.27. 계약은 양도일(잔금청산일) 현황으로 판정해 주택 양도로 보지 않습니다(기획재정부 재산세제과-1322). 그 밖의 계약은 매매계약일 현재로 판정합니다(소득세법 시행령 §154①)."
+            description={
+              menu === "surcharge"
+                ? "2022.10.21. 이후 계약은 양도일(잔금청산일) 현황으로 판정해 주택 양도로 보지 않습니다(기획재정부 재산세제과-1322 — 2025.2.28. 이후 계약은 정면 해석례가 없어 확인 필요). 그 전 계약은 매매계약일 현재로 판정합니다."
+                : "2022.10.21.~2025.2.27. 계약은 양도일(잔금청산일) 현황으로 판정해 주택 양도로 보지 않습니다(기획재정부 재산세제과-1322). 그 밖의 계약은 매매계약일 현재로 판정합니다(소득세법 시행령 §154①)."
+            }
             tone="violet"
           >
             {judgmentUsageChangedDeclared(form) && (
@@ -345,9 +358,10 @@ export function Step3({ form, onChange, menu = "one_house" }: Props) {
         <div className="grid gap-3 sm:grid-cols-2">
           <FieldCard
             label="취득일"
+            field="acquisitionDate"
             hint={
               isRightSale
-                ? undefined
+                ? RIGHT_SALE_ACQ_DATE_HINT
                 : (
                   <>
                     {REDEV_HOUSE_ACQ_DATE_HINT}
@@ -366,7 +380,7 @@ export function Step3({ form, onChange, menu = "one_house" }: Props) {
               onChange={(acquisitionDate) => patchAsset({ acquisitionDate })}
             />
           </FieldCard>
-          <FieldCard label="양도 예정일">
+          <FieldCard label="양도 예정일" field="transferDate">
             <DateInput
               data-testid="one-house-sale-date"
               value={form.transferDate}
@@ -386,9 +400,12 @@ export function Step3({ form, onChange, menu = "one_house" }: Props) {
         */}
         {!isRightSale && <UsageConversionField asset={primary} onChange={patchAsset} />}
         {/* 보유 중 주택 외 용도 사용 기간(집행기준 89-154-24) — 보유 기산일을 옮기므로 같은 자리. 판정 메뉴 전용. */}
-        <NonHousingUseField form={form} onChange={onChange} />
+        <div data-field="nonHousingUse">
+          <NonHousingUseField form={form} onChange={onChange} />
+        </div>
 
         <FieldCard
+          field="contractTotalPrice"
           label={isRightSale ? "예상 양도가액 (입주권 전체)" : "예상 양도가액 (주택 전체)"}
           // 기준금액은 양도일 연혁(9억·6억·12억) — 엔진과 같은 leaf를 읽는다. 입주권 양도는 §89①4호의 연혁이 따로다(S01-9).
           // D-48 — 공동명의는 다른 사람 몫을 포함한 전체 가액(§156①). 본인 지분 가액을 넣으면 고가주택이 비과세로 뒤집힌다.
@@ -430,18 +447,22 @@ export function Step3({ form, onChange, menu = "one_house" }: Props) {
           autoLabel={
             conversionStart
               ? "주거용 사용 개시 당시 조정대상지역"
-              : sameHouseholdStart
-                ? "동일세대 보유 개시 당시 조정대상지역"
-                : "취득 당시 조정대상지역"
+              : rebuildStart
+                ? "헐기 전 주택 취득 당시 조정대상지역"
+                : sameHouseholdStart
+                  ? "동일세대 보유 개시 당시 조정대상지역"
+                  : "취득 당시 조정대상지역"
           }
           autoTestId="one-house-regulated-auto"
           toggleTestId="one-house-was-regulated"
           toggleTitle={
             conversionStart
               ? "주거용으로 사용하기 시작한 당시 조정대상지역이었습니다"
-              : sameHouseholdStart
-                ? "피상속인과 동일세대로 보유하기 시작한 당시 조정대상지역이었습니다"
-                : "취득 당시 조정대상지역이었습니다"
+              : rebuildStart
+                ? "헐기 전 주택을 취득한 당시 조정대상지역이었습니다"
+                : sameHouseholdStart
+                  ? "피상속인과 동일세대로 보유하기 시작한 당시 조정대상지역이었습니다"
+                  : "취득 당시 조정대상지역이었습니다"
           }
           checked={storedRegulated.wasRegulatedAtAcquisition}
           onCheckedChange={(wasRegulatedAtAcquisition) =>
@@ -535,14 +556,16 @@ export function Step3({ form, onChange, menu = "one_house" }: Props) {
            같은 질문을 두 번 받고, 판정에는 그중 하나만 쓰인다.
       */}
       {!isRightSale && (
-      <ResidencePeriodSection
-        residenceInputMode={primary.residenceInputMode}
-        residencePeriods={primary.residencePeriods}
-        residencePeriodMonthsAsset={primary.residencePeriodMonthsAsset}
-        transferDate={form.transferDate}
-        deemedStartDate={preDeemedResidenceStart(primary)}
-        onChange={patchAsset}
-      />
+      <div data-field="residencePeriods">
+        <ResidencePeriodSection
+          residenceInputMode={primary.residenceInputMode}
+          residencePeriods={primary.residencePeriods}
+          residencePeriodMonthsAsset={primary.residencePeriodMonthsAsset}
+          transferDate={form.transferDate}
+          deemedStartDate={preDeemedResidenceStart(primary)}
+          onChange={patchAsset}
+        />
+      </div>
       )}
 
       {/*

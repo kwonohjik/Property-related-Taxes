@@ -47,7 +47,7 @@ function menu(share: { largest: boolean } | null, inheritedDate = "2015-03-01"):
             },
           ]
         : [],
-      presaleRights: [{ id: "r", type: "redevelopment_right", acquisitionDate: "2023-03-15", region: "non_capital", memberOrigin: "successor" }],
+      presaleRights: [{ id: "r", type: "redevelopment_right", acquisitionDate: "2023-03-15", region: "non_capital", memberOrigin: "successor", rightValue: "500000000" /* SR1225-43 — 가액기준 지역 권리는 가액이 필수(3억 초과라 결론 불변) */ }],
     } as RulingCase["form"],
   };
 }

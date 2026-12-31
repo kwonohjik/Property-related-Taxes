@@ -57,8 +57,9 @@ export function linearInterpolationRate(acquisitionValue: number): number {
  * 법문: 취득 지분의 취득당시가액 × 전체 주택의 시가표준액 ÷ 취득 지분의 시가표준액.
  * 취득 지분의 시가표준액을 전체 시가표준액 × 지분율로 보아(지분 비례) 취득 지분의 취득당시가액 ÷ 지분율로 구한다
  * — 사용자 결정 2026-11-28(교재 대조 T6). 세율 판정에만 쓰고 과세표준은 지분 가액 그대로다(§11②).
+ * 부담부증여는 채무액 부분(유상분)의 구간이 이 값이다 — 조심 2022지1413·2023지4991(지분 수증).
  *
- * @returns 지분 취득(0 < share < 1)인 주택 유상거래면 전체가액, 아니면 undefined
+ * @returns 지분 취득(0 < share < 1)인 주택 유상거래·부담부증여면 전체가액, 아니면 undefined
  */
 export function housingShareRateBasis(input: {
   propertyType: PropertyObjectType;
@@ -71,14 +72,17 @@ export function housingShareRateBasis(input: {
   const share = input.acquisitionOwnershipShare;
   if (input.propertyType !== "housing") return undefined;
   if (!isHousingShareBasisInForce(input.acquisitionDate)) return undefined;
-  if (!["purchase", "exchange", "auction", "in_kind_investment"].includes(input.acquisitionCause)) return undefined;
+  if (!["purchase", "exchange", "auction", "in_kind_investment", "burdened_gift"].includes(input.acquisitionCause)) return undefined;
   if (share === undefined || !(share > 0 && share < 1)) return undefined;
   return Math.floor(input.taxBase / share);
 }
 
 /** `housingShareRateBasis` 적용 안내 — 지분 비례 가정과 법문 계산식을 함께 알린다 */
-export function housingShareRateBasisWarning(basis: number, share: number): string {
-  return `지분 취득 주택 — 세율은 전체 주택의 취득당시가액 ${basis.toLocaleString("ko-KR")}원(지분 가액을 지분율 ${share}로 나눈 값)으로 판정하고 과세표준은 지분 가액입니다. 취득 지분의 시가표준액이 지분율에 비례하지 않으면 「취득 지분 가액에 전체 시가표준액을 곱하고 취득 지분 시가표준액으로 나눈 값」으로 다시 확인하세요 (지방세법 §11①8호 후단).`;
+export function housingShareRateBasisWarning(basis: number, share: number, acquisitionCause?: AcquisitionCause): string {
+  const burdened = acquisitionCause === "burdened_gift"
+    ? " 부담부증여는 이 값으로 채무액 부분(유상분)의 세율 구간을 정합니다(조세심판원 조심 2022지1413)."
+    : "";
+  return `지분 취득 주택 — 세율은 전체 주택의 취득당시가액 ${basis.toLocaleString("ko-KR")}원(지분 가액을 지분율 ${share}로 나눈 값)으로 판정하고 과세표준은 지분 가액입니다. 취득 지분의 시가표준액이 지분율에 비례하지 않으면 「취득 지분 가액에 전체 시가표준액을 곱하고 취득 지분 시가표준액으로 나눈 값」으로 다시 확인하세요 (지방세법 §11①8호 후단).${burdened}`;
 }
 
 /**
@@ -330,7 +334,7 @@ export interface AdditionalTaxInput {
   basicRate?: number;
   /** §15① 세율특례 적용 여부 — 본세가 특례세율로 줄어 있어 표준세율 본세를 따로 산출한다 */
   isSpecialRate?: boolean;
-  /** 공유물·합유물 분할(§11①5호·6호 표준세율) — 유상거래가 아니라 주택이어도 §11①8호 주택 교육세 산식(본세 × 50%)이 아니라 본문 (표준세율 − 2%) × 20% */
+  /** 표준세율이 §11①8호가 아닌 취득(공유물·합유물 분할 5호·6호, 법인 합병·분할 7호) — 주택이어도 8호 교육세 산식(본세 × 50%)이 아니라 본문 (표준세율 − 2%) × 20% */
   isCoOwnershipSplit?: boolean;
   /**
    * 농특세 서민주택 판정 — `partial`(일부만 서민주택)일 때만 6호를 서민주택이 아닌 부분 과세표준에만 매긴다.

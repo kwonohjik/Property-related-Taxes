@@ -40,9 +40,9 @@ export interface HeirAllocationParams {
    * STEP 9 per-heir 경로 시 존재 — undefined면 레거시 단일 fallback 사용.
    */
   perHeirSurcharge?: Record<string, number>;
-  /** 영리법인 면제세액 */
+  /** 유증이 없는 영리법인의 사전증여 §28 공제액 (유증받은 영리법인 몫은 배부 엔진이 계산한다) */
   corporateExemption: number;
-  /** 영리법인 사전증여 과세표준 (분모 보정용) */
+  /** 유증이 없는 영리법인의 사전증여 과세표준 (분모 보정용 — 상증령 §3①2호) */
   corporateGiftTaxBase: number;
   /** grossEstateWithGifts — 간접배부 분모 산정에 사용 */
   grossEstateWithGifts: number;
@@ -67,6 +67,10 @@ export interface HeirAllocationParams {
   shortTermReinheritCredit?: number;
   /** 요약 경로에서 공제하지 않은 특례 증여세(creditResult.specialTreatmentNonRefundable) — 비환급 고지 금액의 상한 */
   specialTreatmentNonRefundable?: number;
+  /** 요약 경로의 특례 공제액(creditResult.specialTreatmentCredit) — 배부표 특례 ⑫c에서 비환급분을 먼저 떼는 기준 */
+  specialTreatmentCredit?: number;
+  /** 요약 경로에서 상한 때문에 공제하지 않은 §29·§30(creditResult.creditCutByCap) */
+  creditCutByCap?: number;
   /**
    * §74 징수유예액(요약 경로)과 그 대상 자산 id — §69①1호로 신고세액공제 기준에서 뺄 상속인별 몫을 정한다
    * (inheritance-allocation-cultural-deferral.ts). 미전달·0이면 종전 동작.
@@ -76,6 +80,8 @@ export interface HeirAllocationParams {
     deferredTax: number;
     itemIds: string[];
     surchargeShares?: { heirId: string; share: number }[];
+    /** 출연 재산과 겹쳐 유예 대상에서 뺀 상속인별 금액 */
+    deductedByHeir?: Map<string, number>;
   };
   /**
    * §28① 단서 후단 — 상속세 과세가액 5억원 이하(2016.1.1. 이후 개시분)라 증여세액공제를 하지 않는다
@@ -88,4 +94,6 @@ export interface HeirAllocationParams {
    * 미전달 = 현행 과세표준 비율.
    */
   giftCreditValueRatio?: { taxableEstateValue: number };
+  /** 가목이 음수여도 0 처리하지 않고 문언대로 — keepLiteralWhenTaxIncreases의 두 번째 계산 */
+  keepNegativeShares?: boolean;
 }

@@ -216,6 +216,15 @@ export function CohabitDeductionDetailCard({ detail, triggerLabel, triggerValue 
               deduction
             />
           )}
+          {(detail.leaseDepositDeducted ?? 0) > 0 && (
+            <DetailRow
+              label="(−) 임대보증금·전세금 (담보된 채무로 보아 입력한 금액)"
+              value={`− ${formatKRW(detail.leaseDepositDeducted!)}`}
+              indent
+              muted
+              deduction
+            />
+          )}
           <SubTotalRow
             label="공제 기준액"
             value={formatKRW(detail.base)}

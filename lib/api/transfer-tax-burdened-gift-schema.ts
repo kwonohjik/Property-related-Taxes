@@ -207,6 +207,8 @@ export const burdenedGiftInfoSchema = z.object({
    * 🔴 여기 등록하지 않으면 `z.object`가 침묵 strip해 증여 화면 합가 비과세가 조용히 불성립으로 바뀐다(⑫).
    */
   houseRosterInputUnavailable: z.boolean().optional(),
+  /** 수증자가 증여자와 같은 세대인가 — §155①·②·④⑤ 의제 판정. 🔴 여기 등록하지 않으면 침묵 strip돼 늘 「모름」이 된다(⑫). */
+  doneeSameHousehold: z.boolean().optional(),
 });
 
 export type BurdenedGiftInfoSchema = z.infer<typeof burdenedGiftInfoSchema>;

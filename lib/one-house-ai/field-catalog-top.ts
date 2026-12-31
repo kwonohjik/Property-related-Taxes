@@ -83,7 +83,7 @@ export const ONE_HOUSE_FIELD_CATALOG_TOP = [
     path: "usageChangedBeforeBalance",
     kind: "boolean",
     label: "매매특약에 따라 잔금청산 전에 주택을 주택 외 용도(상가 등)로 용도변경합니다",
-    hint: "매매계약 특약으로 잔금청산 전에 주택 전부를 상가 등 주택 외 용도로 바꿨으면 켠다. 2022.10.21.~2025.2.27. 체결한 계약은 양도일 현황으로 판정해 주택 양도로 보지 않고, 그 전·2025.2.28. 이후 계약은 매매계약일 현재 주택으로 판정한다(UI 안내 — 기획재정부 재산세제과-1322 · 소득세법 시행령 §154① 괄호). 멸실 특약과 함께 켤 수 없다.",
+    hint: "매매계약 특약으로 잔금청산 전에 주택 전부를 상가 등 주택 외 용도로 바꿨으면 켠다. 2022.10.21.~2025.2.27. 체결한 계약은 양도일 현황으로 판정해 주택 양도로 보지 않고, 그 전·2025.2.28. 이후 계약은 매매계약일 현재 주택으로 판정한다(UI 안내 — 기획재정부 재산세제과-1322 · 소득세법 시행령 §154① 괄호). 다주택 중과 판정은 2022.10.21. 이후 계약 전부를 양도일 현황으로 본다(2025.2.28. 이후 계약은 확인 필요). 멸실 특약과 함께 켤 수 없다.",
     when: "asset.assetKind = housing",
   },
   {
@@ -97,7 +97,7 @@ export const ONE_HOUSE_FIELD_CATALOG_TOP = [
     path: "nonHousingUse",
     kind: "boolean",
     label: "보유 중 주택을 점포 등 주택 외 용도로 사용한 기간이 있습니다",
-    hint: "주택을 점포 등으로 용도변경해 쓰다 다시 주택으로 바꿔 양도하면 켠다. 비과세 보유기간은 주택으로 사용한 기간만 통산한다(집행기준 89-154-24). 비주택으로 취득해 주택으로 바꾼 자산(전체 용도변경)과는 함께 쓸 수 없다.",
+    hint: "주택을 점포 등으로 용도변경해 쓰다 다시 주택으로 바꿔 양도하면 켠다. 비과세 보유·거주기간은 주택으로 사용한 기간만 통산한다(집행기준 89-154-24). 비주택으로 취득해 주택으로 바꾼 자산(전체 용도변경)과는 함께 쓸 수 없다.",
     when: "asset.assetKind = housing",
   },
   {
@@ -126,7 +126,7 @@ export const ONE_HOUSE_FIELD_CATALOG_TOP = [
     path: "wasRegulatedAtAcquisition",
     kind: "boolean",
     label: "취득 당시 조정대상지역이었습니다",
-    hint: "양도 대상이 취득 당시 조정대상지역에 있었으면 켠다 — 보유 2년에 더해 거주 2년이 필요해진다. 동일세대 상속 통산이면 「동일세대 보유 개시 당시」, 용도변경이면 「주거용 사용 개시 당시」가 기준일이다(라벨이 그에 맞게 바뀐다). asset.regionCode가 있으면 자동 판정되어 이 값은 쓰이지 않는다.",
+    hint: "양도 대상이 취득 당시 조정대상지역에 있었으면 켠다 — 보유 2년에 더해 거주 2년이 필요해진다. 동일세대 상속 통산이면 「동일세대 보유 개시 당시」, 헐고 다시 지은 주택이면 「헐기 전 주택 취득 당시」, 용도변경이면 「주거용 사용 개시 당시」가 기준일이다(라벨이 그에 맞게 바뀐다). asset.regionCode가 있으면 자동 판정되어 이 값은 쓰이지 않는다.",
   },
   {
     path: "isRegulatedArea",
@@ -370,6 +370,7 @@ export const ONE_HOUSE_FIELD_CATALOG_TOP = [
       { value: "succeeded_right", label: "주택 + 조합원입주권 — 그 입주권을 매매 등으로 승계취득했다" },
       { value: "presale_right", label: "주택 + 분양권을 갖고 있었다" },
       { value: "right_only", label: "조합원입주권·분양권만 갖고 있었다" },
+      { value: "temporary_two_house", label: "주택 2채(일시적 2주택)를 갖고 있었다 — 입주권·분양권은 상대방의 것이다" },
       { value: "none", label: "어느 것에도 해당하지 않는다" },
     ],
     label: "합가 전 보유 구성 — 이 주택을 소유하던 사람 기준",
@@ -521,6 +522,13 @@ export const ONE_HOUSE_FIELD_CATALOG_TOP = [
     kind: "intString",
     label: "임차일부터 세대전원 거주 개월",
     hint: "건설·공공매입임대주택에 임차해 입주한 날부터 양도일까지 세대전원이 거주한 개월(분양전환·취득 전 임차 기간 포함). 60개월 이상이어야 한다. 비우면 본문 거주기간으로 판정한다.",
+    when: "provisoReason = rental_5yr_residence",
+  },
+  {
+    path: "provisoRentalLeaseStartDate",
+    kind: "date",
+    label: "임차일",
+    hint: "건설·공공매입임대주택을 임차한 날. 위 거주 개월을 적으면 함께 필요하다 — 개월 수는 임차일부터 양도일까지 안이어야 한다.",
     when: "provisoReason = rental_5yr_residence",
   },
   {

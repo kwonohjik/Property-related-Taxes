@@ -44,7 +44,10 @@ import { fractionalModeShareIssue } from "./transfer-tax-validate-asset";
 import { isFractionalModeWithoutBundle } from "./transfer-tax-validate-asset";
 import { evaluateUnconditionalExemption } from "./nbl-unconditional-exemption-status";
 import { buildFractionalShareNblRecord } from "./non-business-land-request";
+import { receiveOnlyTransferDateOf } from "./redev-field-scope";
+import { priorReductionYearIssues } from "./prior-reduction-year";
 import { validateStep2Reductions } from "./transfer-tax-validate-reductions";
+import { bgDoneeHouseholdError } from "./transfer-bg-donee-household-validate";
 import { collectStep1Issues } from "./transfer-tax-validate-step1";
 import { validateNblDetailedJudgment } from "./transfer-tax-validate-nbl";
 import { stateHistoryFloorDate } from "./transfer-tax-validate-nbl-state-history";
@@ -71,10 +74,13 @@ import { sameDayHousingBundleIssue } from "./same-day-housing-bundle";
 import { isRedevSuccessorAptActualOnly } from "./redev-acquisition-price-source";
 import { bgIgnoresAssetAppraisalSalesCase } from "./bg-asset-acq-mode-scope";
 import { withRedevCarryoverAcqMode } from "./redev-carryover-acq-mode";
+import { withoutUnusedBgPriorGifts } from "./transfer-bg-prior-not-used";
 import { isCarryoverSuccessorRight } from "./transfer-successor-right";
 import { isDeemedValueSuccessorRight } from "./transfer-successor-right";
 import { visibleAssetAcqFlags } from "./asset-acq-mode-hidden";
 import { isForeignRealEstateForm } from "./transfer-foreign-scope";
+import { isOneHouseExemptionAsset } from "./housing-like-asset";
+import { rightApprovalOrderWarnings } from "./right-member-origin-scope";
 import { collectForeignIssues } from "./transfer-tax-validate-foreign";
 
 /**
@@ -101,8 +107,8 @@ export interface ValidationIssue {
  */
 export function collectStepIssues(step: number, form: TransferFormData): ValidationIssue[] {
   // 하위 검증의 `fieldError` 기록을 모아 field 없는 이슈에 붙인다(직접 push는 field를 직접 준다).
-  // 재개발 × 이월과세 — ④와 같은 사본으로 검증한다(⑤ 라디오의 남은 값 대신 이월과세 ② 토글 · `redev-carryover-acq-mode.ts`).
-  const { result, fieldOf } = collectWithFields(() => collectStepIssuesRaw(step, withRedevCarryoverAcqMode(form)));
+  // 재개발 × 이월과세 — ④와 같은 사본으로 검증한다(⑤ 라디오의 남은 값 대신 이월과세 ② 토글 · `redev-carryover-acq-mode.ts`). 전액 채무 인수면 사전증여 행도 ④처럼 뺀다.
+  const { result, fieldOf } = collectWithFields(() => collectStepIssuesRaw(step, withRedevCarryoverAcqMode(withoutUnusedBgPriorGifts(form))));
   return result.map((it) => {
     const field = it.field ?? fieldOf(it.message);
     return field ? { ...it, field } : it;
@@ -479,7 +485,10 @@ function collectStepIssuesRaw(step: number, form: TransferFormData): ValidationI
         continue;
       }
       const message = fractionalModeWithoutBundle ? fractionalModeShareIssue(form.assets[i], i) : validateAssetEntry(entry, i, form, { skipNblDetailed: i === 0 });
+      const doneeIssue = message || (i > 0 && fullFractional) ? null : bgDoneeHouseholdError(form, entry, `자산 ${i + 1}`);
       if (message) issues.push({ step, assetIndex: i, message });
+      // 부담부증여 받는 사람의 세대 — 세대 사실(보유 상황 단계)이 있어야 판정된다. 지분 분할은 자산 1의 답을 쓴다.
+      else if (doneeIssue) issues.push({ step, assetIndex: i, field: "bgDoneeSameHousehold", message: doneeIssue });
       // 축 B 상속 · 증여 지분 × 지분 토글 꺼짐 — 자산 1의 취득가액으로 계산되지 않게 토글을 요구한다(Q-42 a)
       else if (fullFractional && i > 0 && primaryAsset) {
         const mismatch = bgShareCauseMismatchMessage(form.assets[i], entry, primaryAsset, `자산 ${i + 1}`);
@@ -583,6 +592,11 @@ function collectStepIssuesRaw(step: number, form: TransferFormData): ValidationI
   if (step === 2) {
     const issue = validateStep2Reductions(step, form);
     if (issue) issues.push(issue);
+    // §133 감면 이력 연도 — ⑫와 같은 술어
+    // 청산금 수령분 단독 신고는 ④가 고시일 다음날을 양도일로 싣는다 — 같은 날짜로 본다
+    const filedOn = receiveOnlyTransferDateOf(form.assets ?? []) || form.transferDate;
+    const [late] = priorReductionYearIssues(form.priorReductionUsage ?? [], Number(filedOn.slice(0, 4)));
+    if (filedOn && late) issues.push({ step, field: "priorReductionUsage", message: late.message });
   }
 
   // step 3: 가산세 — PEN-C 직접 입력 모드의 빈 칸은 「완납(0)」인지 「미입력」인지 모른다(④는 0으로 싣는다).
@@ -678,6 +692,10 @@ export function collectStepWarnings(step: number, form: TransferFormData): Valid
         message: `2026.12.22. 공포 개정세법 중 다음 항목은 아직 계산에 반영되지 않았습니다: ${amendment.map((n) => n.label).join(" · ")}`,
       });
     }
+  }
+  // 보유 입주권 행의 취득일 ↔ 인가일 모순 — 「보유 상황」 단계의 분양권·입주권 목록(판정 메뉴와 같은 leaf · 주택 양도에서만).
+  if (step === 1 && isOneHouseExemptionAsset(form.assets?.[0]?.assetKind)) {
+    for (const w of rightApprovalOrderWarnings(form.presaleRights ?? [])) warnings.push({ step, ...w });
   }
   return warnings;
 }

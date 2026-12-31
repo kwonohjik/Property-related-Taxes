@@ -56,7 +56,7 @@ export function GiftInstallmentSection({
         description="결정세액 2천만원 초과 시 분할납부 — 허가일부터 5년(가업승계 과세특례 증여재산 15년, §71②2호). 결과 화면에 회차별 일정표(일자·원금·가산금·합계)가 표시됩니다."
         checked={form.installmentEnabled}
         onCheckedChange={(v) => set({ installmentEnabled: v })}
-        disabled={form.splitPaymentEnabled}
+        disabled={form.splitPaymentEnabled && form.filingStatus !== "late"}
         disabledReason="분납(§70②) 신청 중에는 연부연납을 신청할 수 없습니다 (§70② 단서)."
       >
         <div className="space-y-3 pt-1">
@@ -101,7 +101,6 @@ export function GiftInstallmentSection({
           {/* 가산율 적용 방법 부칙 선택 — 계산과 같은 날짜로 가른다 */}
           {elections.elect2020Amendment && (
             <ToggleCard
-              lawLinks="상증법 시행령"
               tone="amber"
               size="sm"
               title="2020. 2. 11. 개정 가산율 적용 신청 (상증령 부칙 제12조)"
@@ -112,7 +111,7 @@ export function GiftInstallmentSection({
           )}
           {elections.optOut2023Split && (!elections.elect2020Amendment || form.installmentElect2020) && (
             <ToggleCard
-              lawLinks="상증법 시행령"
+              lawRefs={[{ label: "§69②", legalBasis: "상속세및증여세법 시행령 §69②" }]}
               tone="amber"
               size="sm"
               title="상증령 §69② 적용 안 함 선택 (부칙 제9조②)"

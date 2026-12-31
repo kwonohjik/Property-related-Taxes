@@ -34,6 +34,7 @@ function emptyForm(): ChecklistFormSlice {
     ancillaryLandStdPrice: "",
     ancillaryBuildingStdPrice: "",
     cohabitSecuredDebt: "",
+    cohabitLeaseDeposit: "",
     farmingAssetValue: "",
     farming: undefined,
     familyBusinessValue: "",
@@ -349,7 +350,7 @@ describe("autoItemHasValue", () => {
     expect(autoItemHasValue(form, "cohabit")).toBe(true);
   });
 
-  it.each(["ancillaryBuildingStdPrice", "cohabitSecuredDebt"] as const)("cohabit: %s만 있어도 true (0 포함)", (key) => {
+  it.each(["ancillaryBuildingStdPrice", "cohabitSecuredDebt", "cohabitLeaseDeposit"] as const)("cohabit: %s만 있어도 true (0 포함)", (key) => {
     expect(autoItemHasValue({ ...emptyForm(), [key]: "0" }, "cohabit")).toBe(true);
   });
 

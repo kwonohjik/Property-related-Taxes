@@ -16,10 +16,10 @@
  * | DL-18c | 사망 안분 2-스트림 parity(창업자금 5억 추가) → ordinaryStreamTax·⑤_prior가 main과 같음 |
  * | DL-18c' | 특례 자산 손실 1억(적격) → 일반 스트림 몫만 안분 base: ⑤_prior 262,500,000 · 결정 15,000,000 · 안분 안내 없음 |
  * | DL-18c'' | 같은 손실 미적격(15세) → 일반 스트림 합류: 과세표준 750,000,000 · ⑤_prior 283,333,333 · 결정 117,000,000 |
- * | DL-19a | R-6 탈락 + 손실 3천만(현행 정답 고정) → ⑤_prior 300,000,000 · 한도 50,625,000 · 결정 3,375,000 · 사망 안내 없음 |
+ * | DL-19a | R-6 탈락 + 손실 3천만→ ⑤_prior 280,000,000(3억 − 2020 회차에 늘어난 공제 2천만) · 한도 47,250,000 · 결정 6,750,000 · 사망 안내 없음 |
  * | DL-19b | R-6 탈락 + 손실 7천만 → ⑤_prior 280,000,000(min) · 한도 46,000,000 = ⑦ · 결정 0 |
- * | DL-19c | R-6 2-스트림 parity → ordinaryStreamTax 3,375,000 / 0 |
- * | DL-19d | R-6 + 직전 회차 자체 §54(엔진 계산 ⑤ 1,150,000,000 · ⑦ 300,000,000) → 현행 결정 8,571,429 유지 + 직전 회차 안내 |
+ * | DL-19c | R-6 2-스트림 parity → ordinaryStreamTax 6,750,000 / 0 |
+ * | DL-19d | R-6 + 직전 회차 자체 §54(엔진 계산 ⑤ 1,150,000,000 · ⑦ 300,000,000) → ⑤_prior 180,000,000(= 직전 ⑤ − 탈락 ⑤) · 결정 29,142,858 + 직전 회차 안내 |
  * | DL-20  | 사망 안분 + 세대생략(2015 조부모, §57⑩ 한도) → 할증 한도도 ⑤_prior로 움직임: 손실 5천만 결정 8,125,000(종전 16,250,000) |
  * | DL-21  | 사망·탈락 경로가 없으면 두 안내 모두 없음 · 경로가 있으면 §54 0이어도 직전 회차 안내만 |
  */
@@ -84,7 +84,7 @@ function priorOf(
 }
 
 const CUR = "2024-01-01";
-const DISASTER = "2024-02-01"; // 신고기한(연장 전) 2024-04-30 안
+const DISASTER = "2024-02-01"; // 신고기한 2024-04-30 안
 
 describe("DL-18 증여자 사망 합산제외 안분 경로 × 금번 §54", () => {
   // 부 2020 2억(2022-06-01 사망) · 모 2021 3억(부 합산) → 금번 모 2024 현금 1억, 기한 후 신고
@@ -163,29 +163,29 @@ describe("DL-18 증여자 사망 합산제외 안분 경로 × 금번 §54", () 
   });
 });
 
-describe("DL-19 재차증여 탈락(R-6) 경로 × §54 — 현행 정답 고정", () => {
+describe("DL-19 재차증여 탈락(R-6) 경로 × §54 (⑤_prior 산식은 사용자 결정 2026-12-31)", () => {
   // 부 2013 10억 · 부 2020 3억(2013분 합산 ⑤ 1,250,000,000 · ⑦ 340,000,000) → 금번 부 2024 현금 1억
   const p1 = priorOf("2013-01-01", "father", 1_000_000_000, []);
   const p2 = priorOf("2020-01-01", "father", 300_000_000, [p1]);
   const run = (loss: number, startupFund?: number, priors: PriorGift[] = [p1, p2]) =>
     calcGiftTax(input(CUR, "father", 100_000_000, priors, { loss, disasterDate: DISASTER, startupFund }));
 
-  it("픽스처: 직전 회차 ⑤ 1,250,000,000 · ⑦ 340,000,000 · 기준선 8,571,429", () => {
+  it("픽스처: 직전 회차 ⑤ 1,250,000,000 · ⑦ 340,000,000 · 기준선 12,000,000", () => {
     expect(p2.giftTaxBase).toBe(1_250_000_000);
     expect(p2.computedTax).toBe(340_000_000);
     const r = run(0);
-    expect(r.priorGiftCreditDetail?.priorAddedTaxBase).toBe(300_000_000);
-    expect(r.finalTax).toBe(8_571_429);
+    expect(r.priorGiftCreditDetail?.priorAddedTaxBase).toBe(280_000_000);
+    expect(r.finalTax).toBe(12_000_000);
     expect(r.warnings).toContain(GIFT_DISASTER_LOSS_PRIOR_ROUND_NOTICE);
   });
 
-  it("DL-19a 손실 3천만 → ⑤_prior 300,000,000 그대로 · 한도 50,625,000 · 결정 3,375,000 · 사망 안분 안내 없음", () => {
+  it("DL-19a 손실 3천만 → ⑤_prior 280,000,000 그대로 · 한도 47,250,000 · 결정 6,750,000 · 사망 안분 안내 없음", () => {
     const r = run(30_000_000);
     expect(r.priorGiftCreditDetail?.priorComputedTax).toBe(109_000_000);
-    expect(r.priorGiftCreditDetail?.priorAddedTaxBase).toBe(300_000_000);
+    expect(r.priorGiftCreditDetail?.priorAddedTaxBase).toBe(280_000_000);
     expect(r.priorGiftCreditDetail?.aggregatedTaxBase).toBe(320_000_000);
-    expect(r.priorGiftCreditDetail?.creditLimit).toBe(50_625_000);
-    expect(r.finalTax).toBe(3_375_000);
+    expect(r.priorGiftCreditDetail?.creditLimit).toBe(47_250_000);
+    expect(r.finalTax).toBe(6_750_000);
     expect(r.warnings).not.toContain(GIFT_DISASTER_LOSS_DECEASED_PRIOR_NOTICE);
     expect(r.warnings).toContain(GIFT_DISASTER_LOSS_PRIOR_ROUND_NOTICE);
   });
@@ -199,8 +199,8 @@ describe("DL-19 재차증여 탈락(R-6) 경로 × §54 — 현행 정답 고정
     expect(r.finalTax).toBe(0);
   });
 
-  it("DL-19c 2-스트림(창업자금 5억 추가) parity → ordinaryStreamTax 3,375,000 / 0", () => {
-    for (const [loss, tax] of [[30_000_000, 3_375_000], [70_000_000, 0]] as const) {
+  it("DL-19c 2-스트림(창업자금 5억 추가) parity → ordinaryStreamTax 6,750,000 / 0", () => {
+    for (const [loss, tax] of [[30_000_000, 6_750_000], [70_000_000, 0]] as const) {
       const main = run(loss);
       const two = run(loss, 500_000_000);
       expect(two.ordinaryStreamTax, `loss ${loss}`).toBe(tax);
@@ -208,14 +208,14 @@ describe("DL-19 재차증여 탈락(R-6) 경로 × §54 — 현행 정답 고정
     }
   });
 
-  it("DL-19d 직전 회차 자체 §54(손실 1억) — 새 칸 없이 현행 값 유지(8,571,429) + 직전 회차 확인 필요 안내", () => {
+  it("DL-19d 직전 회차 자체 §54(손실 1억) — 새 칸 없이 ⑤_prior 180,000,000(= 직전 ⑤ − 탈락 ⑤) · 결정 29,142,858 + 직전 회차 확인 필요 안내", () => {
     const p2L = priorOf("2020-01-01", "father", 300_000_000, [p1], { loss: 100_000_000, disasterDate: "2020-02-01" });
     expect(p2L.giftTaxBase).toBe(1_150_000_000);
     expect(p2L.computedTax).toBe(300_000_000);
     const r = run(0, undefined, [p1, p2L]);
     expect(r.priorGiftCreditDetail?.priorComputedTax).toBe(69_000_000);
-    expect(r.priorGiftCreditDetail?.priorAddedTaxBase).toBe(300_000_000);
-    expect(r.finalTax).toBe(8_571_429);
+    expect(r.priorGiftCreditDetail?.priorAddedTaxBase).toBe(180_000_000);
+    expect(r.finalTax).toBe(29_142_858);
     expect(r.warnings).toContain(GIFT_DISASTER_LOSS_PRIOR_ROUND_NOTICE);
     expect(r.warnings).not.toContain(GIFT_DISASTER_LOSS_DECEASED_PRIOR_NOTICE);
   });

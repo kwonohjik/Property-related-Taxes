@@ -21,6 +21,8 @@ import type { PreCalcResult } from "./transfer-tax-precalc";
 import type { runSurchargeAndLandSteps } from "./transfer-tax-precalc";
 import type { CalculationStep, TransferTaxInput, TransferTaxResult } from "./types/transfer.types";
 import { MIXED_EXPROPRIATION_SURCHARGED_NOTICE } from "./surcharge-expropriation-5ho";
+import { designatedAreaAddonNotice } from "./transfer-tax-rate-era-notice";
+import { redevelopmentRightCountOf } from "./transfer-tax-rate-era-notice";
 
 export interface RedevelopmentBranchArgs {
   /** 원본 입력(고지 판정용) */
@@ -183,6 +185,15 @@ export function runRedevelopmentBranch(a: RedevelopmentBranchArgs): TransferTaxR
   if (a.expropriation5ho === "mixed" && !redevResult.isExempt && redevResult.surchargeType && !redevResult.isSurchargeSuspended) {
     redevResult.warnings = [...(redevResult.warnings ?? []), MIXED_EXPROPRIATION_SURCHARGED_NOTICE];
   }
+  // SR1225-112 — 구 §104④ 지정지역 가산 미반영 고지(일반 경로 `transferRateEraNotices`와 같은 문장). 세율이 쓰인 완공 아파트 결과에만.
+  const addonNotice = !redevResult.isExempt && redevResult.transferGain > 0
+    ? designatedAreaAddonNotice({
+        transferDate: redevInput.transferDate,
+        isHouse: redevInput.propertyType === "redevelopment_apt",
+        houseAndRightCount: redevInput.householdHousingCount + redevelopmentRightCountOf(redevInput.presaleRights),
+      })
+    : undefined;
+  if (addonNotice) redevResult.warnings = [...(redevResult.warnings ?? []), addonNotice];
   // SR1225-91 — 부담부증여 × 한시 유예 고지. 일반 주택(`transfer-tax.ts`)과 같은 문장이고, 전액 비과세면 세율이 쓰이지 않아 싣지 않는다.
   if (transferBurdenedGiftBreakdown && redevResult.isSurchargeSuspended && !redevResult.isExempt) {
     const surcharge = resolveSurchargeApplication(redevInput, multiHouseSurchargeResult, parsedRates.surchargeSpecialRules);

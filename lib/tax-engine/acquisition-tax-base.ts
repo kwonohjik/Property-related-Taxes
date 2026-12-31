@@ -14,8 +14,9 @@
 
 import { ACQUISITION, ACQUISITION_CONST, ACQUISITION_NON_REALTY } from "./legal-codes";
 import { isInstallmentTwoYearsOrMore } from "./acquisition-installment-util";
-import { calcStandardPrice, shouldUseStandardPrice } from "./acquisition-standard-price";
+import { calcStandardPrice, shouldUseStandardPrice, standardPriceSourceName } from "./acquisition-standard-price";
 import { HOUSE_LAND_CONVERSION_NOTICE, houseLandBasis, isRelatedPartyLowPrice, priceGap, priceGapText } from "./acquisition-low-price";
+import { isRealtyProperty } from "./acquisition-non-realty-rate";
 import { isVehicleOrMachinery, vehicleGratuitousTaxBase, vehicleOnerousTaxBase } from "./acquisition-vehicle-tax-base";
 import type {
   AcquisitionTaxInput,
@@ -108,7 +109,10 @@ export function determineTaxBase(input: AcquisitionTaxInput, acquisitionDate?: s
   );
   const standardValue = standardPriceResult.standardValue;
   const isVehicle = isVehicleOrMachinery(input.propertyType); // 차량·기계장비(§10의5①)는 자체 고지를 낸다
-  if (!isVehicle) warnings.push(...standardPriceResult.warnings);
+  const otherAmountDecides = isOnerousCause(input.acquisitionCause)
+    ? input.reportedPrice > 0
+    : ["gift", "donation"].includes(input.acquisitionCause) && (input.marketValue ?? 0) > 0;
+  if (!isVehicle) warnings.push(...standardPriceWarnings(input, standardPriceResult.warnings, otherAmountDecides));
 
   // ── 특수관계인 거래 (§10의3② 부당행위계산 — 유상승계취득 전용) ──
   // R3-04: §10의3② 부당행위계산은 "유상승계취득"에만 적용된다. 상속·증여 등
@@ -116,8 +120,7 @@ export function determineTaxBase(input: AcquisitionTaxInput, acquisitionDate?: s
   // 않으면 상속+특수관계인 조합이 시가인정액 과세로 오라우팅되어 §10의2②1호
   // (상속 = 시가표준액 강제)를 우회한다(과대과세). 무상취득은 아래 isGratuitous
   // 분기(calcGratuitousTaxBase)로 fall-through시켜 시가표준액/시가인정액 규칙을 유지.
-  // 차량·기계장비는 제외 — 영 §18의2는 「부동산을 취득한 경우」만 정하고, §10의5①이 §10의3에 우선한다.
-  if (input.isRelatedParty && isOnerousCause(input.acquisitionCause) && !isVehicle) {
+  if (isRelatedPartyRealty(input) && isOnerousCause(input.acquisitionCause)) {
     return calcRelatedPartyTaxBase(input, standardValue, warnings, acquisitionDate);
   }
 
@@ -136,6 +139,19 @@ export function determineTaxBase(input: AcquisitionTaxInput, acquisitionDate?: s
 
   // ── 일반 유상취득 (매매·공매경매·교환·현물출자) ──
   return calcOnerousTaxBase(input, standardValue, warnings, acquisitionDate);
+}
+
+/**
+ * 시가표준액 미입력 안내 — 주택이 아니면 과세표준이 다른 금액(거래금액·시가인정액)으로 정해질 때 내지 않는다.
+ * 주택은 시가표준액이 중과·중과 배제 판정(§13의2)에도 쓰이므로 늘 낸다.
+ */
+function standardPriceWarnings(input: AcquisitionTaxInput, warnings: string[], otherAmountDecides: boolean): string[] {
+  return input.propertyType === "housing" || !otherAmountDecides ? warnings : [];
+}
+
+/** 부당행위계산을 보는 특수관계인 거래 — 영 §18의2는 「부동산을 취득한 경우」만 정한다(§6 2호: 토지·건축물) */
+function isRelatedPartyRealty(input: AcquisitionTaxInput): boolean {
+  return input.isRelatedParty === true && isRealtyProperty(input.propertyType);
 }
 
 function withWarnings(r: TaxBaseResult, warnings: string[]): TaxBaseResult {
@@ -210,7 +226,7 @@ function calcInstallmentTaxBase(
   const totalInstallment = installments.reduce((sum, p) => sum + p.amount, 0);
 
   // 특수관계인 + 연부취득: 시가표준액 70% 미달 경고 (§10의2)
-  if (input.isRelatedParty) {
+  if (isRelatedPartyRealty(input)) {
     const stdValue = input.standardValue ?? 0;
     if (stdValue > 0 && totalInstallment < Math.floor(stdValue * ACQUISITION_CONST.RELATED_PARTY_MIN_RATIO)) {
       warnings.push(
@@ -223,7 +239,7 @@ function calcInstallmentTaxBase(
 
   // 시가표준액보다 낮은 합산금액 경고 (특수관계인 아닌 경우도)
   const stdValue = input.standardValue ?? 0;
-  if (!input.isRelatedParty && stdValue > 0 && totalInstallment < stdValue) {
+  if (!isRelatedPartyRealty(input) && stdValue > 0 && totalInstallment < stdValue) {
     warnings.push(
       `연부취득 합산금액(${totalInstallment.toLocaleString("ko-KR")}이 ` +
       `시가표준액(${stdValue.toLocaleString("ko-KR")}보다 낮습니다.` +
@@ -311,7 +327,7 @@ function calcGratuitousTaxBase(
 
   // 시가표준액 사용
   if (standardValue <= 0) {
-    warnings.push("시가표준액이 0원입니다. 주택공시가격 또는 개별공시지가를 확인하세요.");
+    warnings.push(`시가표준액이 0원입니다. ${standardPriceSourceName(input.propertyType)} 확인하세요.`);
   }
 
   const rawTaxBase = standardValue > 0 ? standardValue : 0;
@@ -445,7 +461,7 @@ function calcBurdenedGiftTaxBase(
   );
   // 차량·기계장비의 무상취득은 시가인정액이 아니라 시가표준액(§10의5①1호)
   const isVehicle = isVehicleOrMachinery(input.propertyType);
-  if (!isVehicle) warnings.push(...standardPriceResult.warnings);
+  if (!isVehicle) warnings.push(...standardPriceWarnings(input, standardPriceResult.warnings, (input.marketValue ?? 0) > 0));
   else warnings.push(...vehicleGratuitousTaxBase(standardPriceResult.standardValue, input.contractDate).warnings);
 
   const totalValue = isVehicle

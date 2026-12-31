@@ -24,6 +24,17 @@ export interface PriorGift {
    */
   giftTaxBase?: number;
   /**
+   * 상속세 모드 — 그 회차 증여세 과세표준에서 뺀 감정평가수수료(상증법 §55①·상증령 §46의2). 증여재산공제가 아니라 §24 3호 차감액과
+   * §53 한도 소비에 넣지 않는다(`lib/calc/prior-gift-tax-base-rule.ts` `recordedGiftDeduction`). undefined = 0.
+   */
+  giftAppraisalFee?: number;
+  /**
+   * 상속세 모드 — 앞 회차를 합산한 행에서 직전 회차 과세표준에 빠져 있던 감정평가수수료(직접 입력 또는 이력 불러오기). 이 행
+   * 과세표준은 (이번 합산 ⑤ − 직전 ⑤)라 「가액 − 과세표준」이 그만큼 작아 §24 3호 차감액에 다시 더한다. 음수는 이력 불러오기만
+   * 만든다(10년 밖으로 탈락한 회차의 수수료가 더 큰 경우). undefined = 0.
+   */
+  giftPriorAppraisalFee?: number;
+  /**
    * 증여세 부과제척기간(국기법 §26의2④⑤: 10년, 무신고·부정·거짓누락 15년) 만료로
    * 증여세를 부과할 수 없는 사전증여. true면 상증법 §28① 단서 전단에 따라 상속세
    * 증여세액공제 합계에서 제외한다. §28② 한도 분자(가산한 증여재산의 과세표준)와 §13 상속재산
@@ -41,19 +52,21 @@ export interface PriorGift {
   // ===== Phase A: 동일인 §47 합산 + §58·§57 한도 산식용 =====
   /** 그 회차의 증여자 관계 (동일인 그룹화 판정용) */
   donor?: GiftDonorRelation;
-  /** 그 회차의 산출세액 ⑦ (§58 ⑭/⑧ — 가장 최근 합산 회차의 ⑦이 사용됨) */
+  /** 그 회차의 산출세액 ⑦ (§58 ⑭/⑧ — 가장 최근 합산 회차의 ⑦ + 그 회차가 합산하지 않은 앞 회차의 ⑦) */
   computedTax?: number;
   /**
    * 증여세 모드 — 그 회차 신고서·결정 내역의 납부세액공제(§58 — 그 회차에 실제로 공제받은 앞 회차 세액, 앞 회차 합산이 없으면 0).
-   * 이번 합산기간이 지난 앞 회차가 더 이른 증여까지 합산해 겹쳐 쌓이지 않는 합산(R-6 nested)에서만 읽는다:
+   * 이번 합산기간이 지난 앞 회차가 더 이른 증여까지 합산해 겹쳐 쌓이지 않는 합산(R-6 nested)에서 읽는다:
    * ⑭ = Σ(합산 회차 ⑦ − 그 회차 납부세액공제) — 재산세과-602(2011.12.20.). 그때 합산 회차마다 비우면 ⑧·⑫가 막는다.
+   * 뒤 회차가 §47② 1천만원 미달로 합산하지 않은 앞 회차(⑦ > 0)에서도 읽는다(`gift-prior-separate-rounds.ts`).
    */
   roundPriorTaxCredit?: number;
   /**
    * 증여세 모드 — 그 회차 신고서·결정 내역의 증여세 과세가액(그 회차 증여재산가액 + 증여재산가산액 − 채무 등).
    * 이번 합산기간이 지난 앞 회차(R-6 탈락 회차)의 ⑤로 역산한 증여재산공제가 그 회차 §53 한도보다 작을 때만 읽는다 — 이 값이
    * 그 회차 합산 행 가액 합보다 크면 입력하지 않은 더 이른 증여가 있다(⑧·⑫ — `lib/calc/gift-dropped-round-taxable-value.ts`).
-   * 엔진 세액은 읽지 않는다.
+   * 그 회차가 앞선 증여를 합산했는지(§47② 1천만원) 입력 행만으로 정할 수 없을 때도 이 값으로 정한다 — 그 판정이 §58 공제를 바꾼다
+   * (`roundAggregatedEarlier`).
    */
   roundGiftTaxableValue?: number;
   /** 그 회차의 추가 할증세액 ⑫ (§57 ⑨ 누적용, 세대생략 회차에만 입력) */
@@ -75,11 +88,11 @@ export interface PriorGift {
    * 수증자 유형:
    *   - "heir": 상속인 (§13 ① 10년)
    *   - "legatee": 비상속인 수유자 (§13 ② 5년) — 자연인
-   *   - "corporate": 비상속인 영리법인 (§13 ② 5년 + §3의2② 면제)
+   *   - "corporate": 비상속인 영리법인 (§13 ② 5년 + §3의2① 면제)
    * 미설정 시 legacy isHeir에서 자동 추론.
    */
   beneficiaryType?: "heir" | "legatee" | "corporate";
-  /** 영리법인 사전증여 당시 증여세 산출세액 (§3의2② 면제 한도). beneficiaryType="corporate" 시 필수. */
+  /** 영리법인 사전증여 당시 증여세 산출세액 (§3의2① 면제 한도). beneficiaryType="corporate" 시 필수. */
   corporateGiftComputedTax?: number;
   /**
    * 본 PriorGift가 사용자 이력에서 조회되어 자동 채워졌을 때의 출처 CalculationRecord.id.
@@ -96,7 +109,7 @@ export interface PriorGift {
   baseTaxPrefilled?: boolean;
   /**
    * 상속세 모드 세액 칸(일반·특례 행 giftTaxPaid, 영리법인 corporateGiftComputedTax)의 출처 — UI 메타, 엔진은 무시.
-   * "auto" = 자동 산식이 쓴 값(0·빈칸으로 지운 값 포함 — 다시 열면 자동 복귀), "manual" = 사용자가 0보다 큰 값을 친 값.
+   * "auto" = 자동 산식이 쓴 값(빈칸으로 지운 값 포함 — 다시 열면 자동 복귀. 영리법인 ⑩a는 친 0도), "manual" = 사용자가 친 값(0 포함).
    * undefined = 표지 도입(RO2612 별건 M, 2026-12-11) 전 저장분·이력에서 불러온 행 → 저장값 추정 판정(`isUserEnteredPriorGiftTax`).
    * ⑫ priorGiftSchema가 통과시킨다 — ⑧·⑫ 공용 `isLegacyGeneralAutoTax`가 manual을 예전 자동값으로 보지 않고, ④
    * `applySpecialPriorGiftTaxMigration`은 manual 행을 바꾸지 않는다(RO2612 별건 O — 결정 M의 「Zod에 넣지 않음」을 바꿈). `hasUserEditedFields` 키도 아니다
@@ -107,6 +120,10 @@ export interface PriorGift {
   // 신고서 부표 1 표시 메타 (2026-05-20) — 사전증여 행 ②/③ 컬럼. propertyCategory만 비상장주식 물납 한도(§73④ echo)가 읽는다.
   /** ② 재산종류코드. 미입력 시 fallback "12 기타재산". */
   propertyCategory?: GiftPriorPropertyCategory;
+  /** 증여·상속 부표 1 ⑧ · 상속 부표 2 ⑯ 평가기준코드 — 증여 이력의 당초 평가방법 또는 사용자가 고른 값(표시 전용, 계산에 쓰지 않는다) */
+  valuationMethodCode?: string;
+  /** `valuationMethodCode`를 사용자가 직접 골랐다 — 가액·증여일을 고쳐도 지우지 않는다 */
+  valuationMethodCodeByUser?: boolean;
   /** 자산 명칭. ③ 보조. */
   propertyName?: string;
   /** 소재지·법인명. ③ 주. 미입력 시 fallback "사전증여 (YYYY-MM-DD)". */
@@ -127,6 +144,12 @@ export interface PriorGift {
    * 값은 증여 시점에 §53의2③ 1억 캡이 적용된 실액. 엔진 내부에서 추가로 per-gift 캡 적용.
    */
   marriageBirthDeduction?: number;
+  /**
+   * 상속세 모드 — 이 회차와 §47② 합산하는 다른 부모(피상속인의 배우자) 증여의 증여일·가액.
+   * 기납부 증여세 자동값에만 쓴다(`lib/calc/prior-gift-other-parent.ts`) — 상속재산에 가산하지 않고 엔진에 보내지 않는다.
+   */
+  otherParentGiftDate?: string;
+  otherParentGiftAmount?: number;
   /**
    * 증여세 모드 전용 — 그 회차 증여에서 실제로 공제받은 §53의2 혼인·출산 증여재산공제액(혼인+출산 합친 값).
    * 별지 제10호서식 부표 3 ⑨ 「10년 이내에 이미 공제받은 금액」 — 이번 증여의 증여재산공제(⑯ = ⑨ + ⑭)에 다시 빼는 값이다.
@@ -214,6 +237,8 @@ export interface PriorGift {
    * 결과 화면 FarmlandReductionCard의 ㉯(excessFarmlandValue) 출력을 다음 회차 입력으로 사용.
    */
   farmlandTaxablePortion?: number;
+  /** 내부값 — 이번 증여가 감면 농지라 ㉯를 지운 행의 원래 ㉯(`priorRowsForCurrentRound`). 지난 회차가 합산한 금액에만 쓴다 */
+  pastRoundTaxablePortion?: number;
 
   // ===== 증여자 사망 합산제외 (재산-58·재삼46014-1228·서일46014-11750) =====
   /**

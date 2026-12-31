@@ -9,6 +9,7 @@
  *  - waiver(§154①1·2가·3호): `resolveExemptionProviso` + `TEMP_TWO_HOUSE_PROVISO_REASONS`
  * 산식 재정의 없음. 최종 비과세 판정은 계산 결과가 확정(이 카드는 입력단계 안내).
  */
+import { toOptionalDate } from "@/lib/api/date-coerce";
 import {
   judgeTemporaryTwoHouseTiming,
   resolveExemptionProviso,
@@ -117,6 +118,7 @@ export function judgeTempTwoHouseFromForm(p: {
   provisoBusinessApprovalDate: string;
   /** 1호 임차일부터 세대전원 거주 개월 — ④와 같은 파서(`parseRentalLeaseResidenceMonths`) */
   provisoRentalLeaseResidenceMonths?: string;
+  provisoRentalLeaseStartDate?: string;
   residencePeriodMonths: string;
   /**
    * §154⑧3호 동일세대 상속 통산 — ④가 싣는 값(`buildSameHouseholdInheritancePayload`)과 같은 사실.
@@ -193,7 +195,8 @@ export function judgeTempTwoHouseFromForm(p: {
         businessApprovalDate: p.provisoBusinessApprovalDate
           ? new Date(p.provisoBusinessApprovalDate)
           : undefined,
-        ...rentalLeaseResidencePayload(p.provisoReason, p.provisoRentalLeaseResidenceMonths),
+        ...rentalLeaseResidencePayload(p.provisoReason, p.provisoRentalLeaseResidenceMonths, p.provisoRentalLeaseStartDate),
+        rentalLeaseStartDate: toOptionalDate(p.provisoRentalLeaseStartDate),
       },
     });
     oneYearWaived = relax === "both";

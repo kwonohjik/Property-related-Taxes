@@ -22,6 +22,8 @@ const POSSIBLY_FINANCIAL_EXEMPTIONS: ReadonlySet<string> = new Set([
   "inh_public_trust",
   "inh_disaster_relief",
   "inh_political_party",
+  "inh_welfare_fund_bequest",
+  "inh_state_donation",
 ]);
 
 /** N-55 — 과세가액에 들어가지 않는 금융재산. 확인된 해석은 공익법인 출연(§16) 사안이라 나머지는 단정하지 않는다 */
@@ -69,6 +71,9 @@ export function financialDeductionNotices(args: {
       out.push(exemptFinancialNotice((exemptionItems ?? []).map((i) => ({ ruleId: i.ruleId, amount: i.exemptAmount }))));
     }
     out.push(excludedBondNotice(input.estateItems));
+  } else if (detail.itemizedNetFinancial === 0 && deduction > 0) {
+    // 카드로 구한 금액이 없는데 공제가 있다 — 카드를 지운 뒤 칸에 남은 값일 수 있다
+    out.push(typedNetFinancialNote(0));
   }
   for (const { name, reasons } of section22DeclaredButIncluded(input)) {
     out.push(

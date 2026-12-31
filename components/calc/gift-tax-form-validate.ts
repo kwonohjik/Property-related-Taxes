@@ -24,13 +24,18 @@ import { getDonorGroup } from "@/lib/tax-engine/gift-prior-aggregation";
 import { earlierSameGroupGifts } from "@/lib/calc/gift-same-donor-answer";
 import { FAMILY_BUSINESS_TOTAL_ASSETS_MISSING_MESSAGE } from "@/lib/tax-engine/gift-family-business-asset-equivalent";
 import { firstPrefilledPriorRoundIssue } from "@/lib/calc/gift-prior-prefill-gate";
+import { giftPriorSameDatePerRowIssue } from "@/lib/calc/gift-prior-same-date-rule";
 import { giftNomineeBlockMessage } from "@/lib/calc/gift-required-inputs";
+import { priorRowsForCurrentRound } from "@/lib/tax-engine/gift-prior-round-rules";
 import { giftDeductionEraError } from "@/lib/calc/gift-required-inputs";
+import { giftAppraisalFeeDateIssue } from "@/lib/calc/gift-required-inputs";
+import { buildGiftAppraisalFee } from "@/lib/calc/appraisal-fee-form";
 import { giftDropoutPriorDeductionIssue } from "@/lib/calc/gift-required-inputs";
 import { giftPriorTimeBarredIssue } from "@/lib/calc/gift-required-inputs";
 import type { GiftSubFormState } from "@/components/calc/gift-tax-form-shared";
 import { priorGiftsNotUsed } from "@/lib/calc/gift-prior-not-used";
 import { giftDateBelowTaxFloor } from "@/lib/calc/gift-required-inputs";
+import { unrealGiftDateMessage } from "@/lib/calc/gift-required-inputs";
 import { PRE_2000_GIFT_TAX_MESSAGE } from "@/lib/calc/gift-required-inputs";
 import { foreignGiftTaxBaseMissing } from "@/lib/calc/gift-required-inputs";
 import { validateVacancyPortion } from "@/lib/calc/estate-item-vacancy-validate";
@@ -55,6 +60,9 @@ import { SIMULTANEOUS_SPECIAL_TYPE_CONFLICT_MESSAGE } from "@/lib/calc/special-t
 import { isLateFilingWithinDeadline } from "@/lib/tax-engine/late-filing-reduction";
 import { lateFilingWithinDeadlineMessage } from "@/lib/tax-engine/late-filing-reduction";
 import { resolveGiftStatutoryDeadline } from "@/lib/calc/gift-api";
+import { giftEngineItems } from "@/lib/calc/gift-api";
+import { resolveActiveUnlistedValuation } from "@/lib/calc/unlisted-valuation-mode";
+import { isFormalUnlistedV2 } from "@/lib/tax-engine/valuation/unlisted-display-mode";
 
 type GiftFormItem = FormState["giftItems"][number];
 
@@ -92,21 +100,36 @@ function giftItemLeafIssue(item: GiftFormItem, giftDate: string): string | null 
 
 /**
  * §58② drop-out 직전 회차 공제를 입력만으로 구할 수 없음 · §58① ⑭ 뺄셈 전제 깨짐 · §58① 단서(부과제척기간 만료 회차) 계산 불가 조합
- * — ⑫ `refineGiftRequiredInputs`와 같은 술어. 엔진이 앞 증여를 쓰지 않는 신고(합산배제분만 · 대납 없음)는 막지 않는다.
+ * — ⑫ `refineGiftRequiredInputs`와 같은 술어. 엔진이 앞 증여를 쓰지 않는 신고(`priorGiftsNotUsed`)는 막지 않는다.
  */
 function priorCreditUnresolvedIssue(form: GiftSubFormState): string | undefined {
-  if (priorGiftsNotUsed([...form.giftItems, ...form.stockItems], form.giftDate, form.donorPaysGiftTax)) return undefined;
+  if (priorGiftsNotUsed(giftEngineItems(form), form.giftDate, form.donorPaysGiftTax, form.exemptionItems)) return undefined;
+  const priorGifts = priorRowsForCurrentRound(form.priorGifts, form.giftItems, form.giftDate);
   return (
-    giftDropoutPriorDeductionIssue(form.giftDate, form.donor, form.priorGifts) ??
-    giftPriorTimeBarredIssue(form.giftDate, form.donor, form.priorGifts)
+    giftDropoutPriorDeductionIssue(
+      form.giftDate,
+      form.donor,
+      priorGifts,
+      form.donor === "grandparent" && form.isSubstituteGift,
+    ) ??
+    giftPriorTimeBarredIssue(form.giftDate, form.donor, priorGifts) ??
+    // ⑧ 전용 — 값이 같아도 자동 채움·이력의 행 단독 값이면 막는다(④가 표지를 떼어 ⑫는 볼 수 없다)
+    giftPriorSameDatePerRowIssue(form.giftDate, form.donor, priorGifts)
   );
 }
+
+/** 부·모를 한 건에 합친 이력을 상속세가 불러오면 다른 부모가 준 재산까지 가산된다(상증법 §13① — 피상속인이 증여한 재산만, 세액공제 리뷰 N-37) */
+const MERGED_PARENTS_HISTORY_NOTE =
+  " 이렇게 합친 이력은 나중에 상속세 계산에서 불러오지 마세요 — 다른 부모가 준 재산까지 가산됩니다. 상속세에는 피상속인이 준 재산만 직접 입력합니다.";
 
 /**
  * G-M4: 동일그룹 판정은 isSameDonorGroup 엔진 헬퍼 재사용(동시증여는 earlierSameGroupGifts 경유).
  * 기존 하드코딩 (A=부/모, B=조부모) → 전 그룹 자동 적용.
  */
 export function validateStep(step: number, form: FormState): string | null {
+  // 달력에 없는 증여일 — 단계 표시줄로 건너뛴 단계의 시기 판정·평가도 이 날짜를 읽으므로 모든 단계에서 먼저 막는다(⑫와 같은 술어)
+  const unrealGiftDate = unrealGiftDateMessage(form.giftDate);
+  if (unrealGiftDate) return unrealGiftDate;
   if (step === 0) {
     if (!form.giftDate) return "증여일을 입력하세요.";
     if (giftDateBelowTaxFloor(form.giftDate)) return PRE_2000_GIFT_TAX_MESSAGE;
@@ -127,8 +150,12 @@ export function validateStep(step: number, form: FormState): string | null {
         it.category !== "deposit" &&
         it.category !== "crypto_asset"
     );
-    if (needsName.some((it) => !it.name.trim())) {
-      return "모든 증여재산에 자산명을 입력하세요.";
+    // 정식평가 비상장은 법인명이 자산명이다(④와 같은 헬퍼) — 정식평가 화면에는 자산명 칸이 없다
+    const unnamed = needsName.find((it) => !resolveActiveUnlistedValuation(it).name.trim());
+    if (unnamed) {
+      return isFormalUnlistedV2(unnamed)
+        ? "비상장주식 정식평가의 법인명을 입력하세요."
+        : "모든 증여재산에 자산명을 입력하세요.";
     }
     // §61⑤ 미임대(공실)·§61 신탁수익권 (⑧↔⑫ 같은 leaf)
     for (const it of form.giftItems) {
@@ -207,6 +234,9 @@ export function validateStep(step: number, form: FormState): string | null {
     // 증여일 연혁 게이트 — 하한(2000.1.1.) · 부칙 §10 필수 입력 · §53의2 시행 전 공제액 (⑫와 같은 술어)
     const eraErr = giftDeductionEraError(form);
     if (eraErr) return eraErr;
+    // 감정평가수수료 옛 한도의 신청일·감정일 — ⑫와 같은 술어, ④가 보내는 값 그대로
+    const feeDateIssue = giftAppraisalFeeDateIssue(form.giftDate, buildGiftAppraisalFee(form));
+    if (feeDateIssue) return feeDateIssue.message;
     // 단계 표시줄로 Step 0(증여일·증여자)을 고친 뒤 Step 2를 건너뛰었거나, 이 단계에서 대납을 켠 계산을 다시 막는다
     const finalPriorCreditIssue = priorCreditUnresolvedIssue(form);
     if (finalPriorCreditIssue) return finalPriorCreditIssue;
@@ -355,7 +385,7 @@ export function validateStep(step: number, form: FormState): string | null {
           }
           if (!askable || sub.isDifferentDonorFromEarlier === false) {
             const first = subSameGroup[0];
-            return `동시증여 건 ${i + 1}(${DONOR_LABELS[sub.donor]})이 ${first.label}(${DONOR_LABELS[first.donor]})과 같은 동일인 그룹(상증법 §47②)입니다. 동일인의 증여는 한 건으로 합산해 입력하세요.`;
+            return `동시증여 건 ${i + 1}(${DONOR_LABELS[sub.donor]})이 ${first.label}(${DONOR_LABELS[first.donor]})과 같은 동일인 그룹(상증법 §47②)입니다. 동일인의 증여는 한 건으로 합산해 입력하세요.${first.donor !== sub.donor ? MERGED_PARENTS_HISTORY_NOTE : ""}`;
           }
         }
         // 증여재산 필수 (자동 안분 fallback 금지 정책 — ⑧)
@@ -398,6 +428,8 @@ export function validateStep(step: number, form: FormState): string | null {
         if (subPriorCreditIssue) return `동시증여 건 ${i + 1}: ${subPriorCreditIssue}`;
         const subEraErr = giftDeductionEraError(sub);
         if (subEraErr) return `동시증여 건 ${i + 1}: ${subEraErr}`;
+        const subFeeDateIssue = giftAppraisalFeeDateIssue(sub.giftDate, buildGiftAppraisalFee(sub));
+        if (subFeeDateIssue) return `동시증여 건 ${i + 1}: ${subFeeDateIssue.message}`;
         const subPriorUsedError = priorUsedDeductionError(sub);
         if (subPriorUsedError) return `동시증여 건 ${i + 1}: ${subPriorUsedError}`;
         const subUnassignedMessage = unassignedSpecialItemsMessage(sub);

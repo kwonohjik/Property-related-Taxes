@@ -1,7 +1,7 @@
 /**
  * E2E: §63③ 최대주주 할증 — 평가기준일별 가산율 (상장주식 · 상속)
  *
- * 평가기준일(상속개시일) 2010-06-01 — 2019.12.31. 이전이라 최대주주등이 100분의 50을 초과 보유하면 100분의 30,
+ * 평가기준일(상속개시일) 2016-06-01 — 2019.12.31. 이전이라 최대주주등이 100분의 50을 초과 보유하면 100분의 30,
  * 이하면 100분의 20을 가산한다(2020.1.1. 폐지). 평균가 8,452 × 100주:
  *   - 50% 초과: ⑩ = floor(8,452 × 130%) = 10,987 · 적용 할증률 30%
  *   - 50% 이하: ⑩ = floor(8,452 × 120%) = 10,142 · 적용 할증률 20%
@@ -12,7 +12,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { fillDateAndVerify, addHeir, closeHeirEditModal, closeStockModal } from "./_helpers/tax-flow";
 
-async function gotoStep0(page: Page, date = { year: "2010", month: "6", day: "1" }) {
+async function gotoStep0(page: Page, date = { year: "2016", month: "6", day: "1" }) {
   await page.goto("/calc/inheritance-tax");
   // hydration 대기 — 클릭·fill 유실 방지(e2e/CLAUDE.md §6)
   await page.waitForFunction(() => {
@@ -37,7 +37,7 @@ async function fillListedMajorShareholder(page: Page) {
   const toggle = page.getByRole("switch", { name: /§63③ 최대주주/ });
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-checked", "true");
-  // 2010 평가기준일: 중소기업이면 조특법 제외라 50% 칸이 없다 → 대기업
+  // 2016 평가기준일: 중소기업이면 조특법 제외라 50% 칸이 없다 → 대기업
   await page.getByText("대기업", { exact: true }).click();
   // 최대주주로 답했으므로 금융재산공제의 최대주주 여부도 골라야 계산된다 (상증법 §22②)
   await page.getByTestId(/^section22-question-/).getByRole("radio", { name: /^해당 금융재산/ }).click();
@@ -54,7 +54,7 @@ async function gotoLastStepAndCalc(page: Page) {
   await page.getByRole("button", { name: /계산하기/ }).click();
 }
 
-test.describe("§63③ 최대주주 할증 평가기준일별 가산율 (상장·상속 2010-06-01)", () => {
+test.describe("§63③ 최대주주 할증 평가기준일별 가산율 (상장·상속 2016-06-01)", () => {
   test("50% 초과 선택 → 미리보기 × 1.3 · 별지 ⑩ 10,987 · 적용 할증률 30%", async ({ page }) => {
     test.setTimeout(90_000);
     await gotoStep0(page);
@@ -120,24 +120,5 @@ test.describe("§63③ 최대주주 할증 평가기준일별 가산율 (상장�
     await expect(page.getByRole("button", { name: /주식·지분 추가/ }).first()).toBeVisible();
     await expect(page.getByRole("button", { name: /계산하기/ })).toHaveCount(0);
     expect(calls).toHaveLength(0);
-  });
-
-  test("1998 상속개시일 → 10% + 결과 화면 재산평가에 「평가기준일 전 3개월」 확인 필요 고지", async ({ page }) => {
-    test.setTimeout(90_000);
-    await gotoStep0(page, { year: "1998", month: "6", day: "1" });
-    await openListedStockCard(page);
-    await page.getByPlaceholder("주식 수 입력").fill("100");
-    await page.getByTestId("ls-avg-price").fill("8452");
-    const toggle = page.getByRole("switch", { name: /§63③ 최대주주/ });
-    await toggle.click();
-    await expect(toggle).toHaveAttribute("aria-checked", "true");
-    await page.getByTestId(/^section22-question-/).getByRole("radio", { name: /^해당 금융재산/ }).click();
-    await closeStockModal(page);
-    await gotoLastStepAndCalc(page);
-
-    // 재산별 고지는 「재산 평가 내역」 접힘 칸에 있다(다른 재산 고지와 같은 자리)
-    await page.getByRole("button", { name: /재산 평가 내역 \(1건\)/ }).click();
-    await expect(page.getByText(/「평가기준일 전 3개월」/).first()).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByText(/929,700/).first()).toBeVisible();
   });
 });

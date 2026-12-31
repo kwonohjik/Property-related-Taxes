@@ -14,6 +14,7 @@
 
 import { useMemo } from "react";
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
+import { ToneCard } from "@/components/calc/shared/ToneCard";
 import {
   computeInheritanceSummary,
   type InheritanceSummaryFormInput,
@@ -111,6 +112,14 @@ export function InheritanceSidebar({
             value={formatKRW(-summary.exemptEstimate)}
             tone="sub"
           />
+        )}
+
+        {summary.exemptNeedsInput && (
+          <ToneCard tone="amber">
+            <p className="text-xs text-amber-800 dark:text-amber-200" data-testid="sidebar-exempt-needs-input">
+              공익법인 출연 주식의 사업연도·유형을 확인하기 전인 항목의 불산입은 합계에서 빠져 있습니다.
+            </p>
+          </ToneCard>
         )}
 
         {/* §13① 채무 등 중 상속재산을 넘는 금액 — 2000.1.1. 이후 개시분은 없는 것으로 봄(가산 증여재산에서 빼지 않음) */}

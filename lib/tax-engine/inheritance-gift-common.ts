@@ -34,7 +34,7 @@ import { isHeirInLegalOrder } from "./inheritance-legal-share";
 /**
  * 영리법인 수유자 판정 — `relation === "corporate"` AND `isForProfit !== false`.
  *
- * - 영리법인(undefined·true): §3의2② 상속세 면제·별도 배부 → 협의분할 제외·per-heir finalTax=0.
+ * - 영리법인(undefined·true): §3의2① 상속세 면제·별도 배부 → 협의분할 제외·per-heir finalTax=0.
  * - 비영리법인(false): 상속세 납세의무 → 협의분할 대상·수유자처럼 과세.
  *
  * UI(HeirAllocationInput)와 엔진(inheritance-allocation)이 공용해 dual-truth 방지.
@@ -61,14 +61,20 @@ export function isForProfitCorporate(
  *
  * @param h 상속인·수유자 정보
  * @param heirs 상속인·수유자 전체 (순위 판정)
+ * @param assigned 재산·채무를 배분받은 사람(`assignedHeirIds`) — 주면 배분받은 것이 없는 「수유자」·비영리법인 카드는 납부의무자가
+ *   아니다(상증법 §2 5호 — 사전증여만 받으면 수유자가 아니다, 사용자 결정 2026-12-28). 안 주면 카드 종류로만 본다
+ *   (「이 카드에 배분할 수 있는가」를 묻는 ⑧·⑫·배분 화면).
  */
 export function isInheritanceTaxPayer(
   h: Heir,
   heirs: readonly Heir[],
+  assigned?: ReadonlySet<string>,
 ): boolean {
   if (isForProfitCorporate(h)) return false; // 영리법인 §3의2① 단서 제외
   // 수유자(유증)·비영리법인은 재산을 받아 §3의2① 납세의무(법정상속분 없어 shares 비멤버).
-  if (h.relation === "legatee" || h.relation === "corporate") return true;
+  if (h.relation === "corporate") return assigned?.has(h.id) ?? true;
+  //   손자녀는 자녀가 모두 포기해 상속인이 돼도 「수유자 + 세대생략」 카드다 — 배분받은 것이 없어도 상속인이면 납부의무자다(§2 4호).
+  if (h.relation === "legatee") return (assigned?.has(h.id) ?? true) || isHeirInLegalOrder(h, heirs);
   // 그 외 혈족·인척: 상증법 §2 4호 상속인만 — 민법 §1000 순위상 상속인과, 그 순위에서 상속을 포기한 사람
   //   (「각자가 받았거나 받을 재산」에 사전증여 가산분 포함 — 서면-2019-상속증여-1034).
   return isHeirInLegalOrder(h, heirs);
@@ -138,7 +144,7 @@ export function findApplicableBracket(
  * 기본 할증율: 30%
  * 미성년자 수증인 + 세대생략 재산가액이 20억 초과인 경우: 40%
  *
- * §27 ① 안분 계산 (상속세): 전체 상속인 중 일부만 세대생략인 경우
+ * §27 안분 계산 (상속세): 전체 상속인 중 일부만 세대생략인 경우
  *   할증세액 = 산출세액 × (세대생략 해당 재산 / 전체 상속재산) × 할증율
  *   generationSkipAssetAmount, totalEstateValue 미제공 시 전체 산출세액에 적용.
  *
@@ -150,13 +156,13 @@ export function findApplicableBracket(
  * @param generationSkipAssetAmount 세대생략 해당 상속재산가액 (안분용, 상속세만)
  * @param totalEstateValue 전체 상속재산가액 (안분용, 상속세만)
  * @param nonHeirNonLegateeGifts 상속인·수유자 외 자(영리법인 등)가 받은 사전증여 가산가액
- *   서면인터넷방문상담4팀-1447, 2008.6.17.: §27 ① 분모 "총상속재산가액"에서 상속인·수유자가 아닌 자(영리법인 등)의 증여재산은 차감.
+ *   서면인터넷방문상담4팀-1447, 2008.6.17.: §27 분모 "총상속재산가액"에서 상속인·수유자가 아닌 자(영리법인 등)의 증여재산은 차감.
  *   분모 = totalEstateValue − nonHeirNonLegateeGifts. 상속세만 적용 (gift 모드는 무시).
  * @param assetValueForThreshold 40% 판정 기준 재산가액 (미제공 시 상속: generationSkipAssetAmount ?? totalEstateValue, 증여: taxBase로 fallback)
  * @param eventDate 상속개시일·증여일(YYYY-MM-DD) — 2016.1.1. 전이면 40% 없이 30%(`isGenerationSkip40Era`). 미전달 = 현행.
  */
 /**
- * §27②·§57② 미성년 20억 초과 40% 할증의 시행일 — 법률 제13557호(2015.12.15.) 부칙 §2
+ * §27·§57① 미성년 20억 초과 40% 할증의 시행일 — 법률 제13557호(2015.12.15.) 부칙 §2
  * 「이 법 시행(2016.1.1.) 이후 상속이 개시되거나 증여받는 경우부터 적용」. 그 전은 30% 단일(2015.12.31. 시행본 §27·§57).
  */
 export const GENERATION_SKIP_40_FROM = "2016-01-01";
@@ -184,7 +190,7 @@ export function calcGenerationSkipSurcharge(
 
   const SURCHARGE_THRESHOLD = 2_000_000_000; // 20억
 
-  // §27 ② / §57 ②: 미성년자 수증인 + 세대생략 재산가액 20억 초과 → 40%, 그 외 → 30%
+  // §27 / §57①: 미성년자 수증인 + 세대생략 재산가액 20억 초과 → 40%, 그 외 → 30%
   // 판정 기준: assetValueForThreshold (명시 전달) → 상속: generationSkipAssetAmount ?? totalEstateValue → taxBase(fallback)
   const thresholdValue =
     assetValueForThreshold ??
@@ -196,7 +202,7 @@ export function calcGenerationSkipSurcharge(
 
   const lawRef = mode === "inheritance" ? INH.GENERATION_SKIP : GIFT.GENERATION_SKIP;
 
-  // §27 ① 안분: 세대생략 재산가액이 제공된 경우 안분 비율 적용
+  // §27 안분: 세대생략 재산가액이 제공된 경우 안분 비율 적용
   // 곱셈 먼저 수행하여 소수점 오차 방지
   const hasProration =
     mode === "inheritance" &&
@@ -544,155 +550,15 @@ export function aggregatePriorGiftsForInheritance(
   return { totalAmount, breakdown };
 }
 
-// ============================================================
-// 장례비 공제 계산 (§14 ③)
-// ============================================================
-
-/** 장례비 최소값 (증빙 없어도 인정): 500만원 — single-source-engine-helper (사이드바 추정에서도 import) */
-export const FUNERAL_MIN = 5_000_000;
-
-/** 장례비 일반(식대) 한도: 1,000만원 (상증법 시행령 §9 ①) */
-export const FUNERAL_GENERAL_MAX = 10_000_000;
-
-/** 봉안시설·자연장지 추가 한도: 500만원 */
-export const FUNERAL_BONGAN_EXTRA = 5_000_000;
-
-/**
- * 장례비 행별 한도 적용 (debtItems 경로) — 식대(비봉안) 합계 1,000만, 봉안 합계 500만.
- * 카테고리별 잔여 한도를 순차 소진하며 각 행의 한도내 공제 인정액을 반환.
- * 합계(Σ 반환값) = min(식대합, 1,000만) + min(봉안합, 500만) = 엔진 funeralDeduction.
- */
-export function capFuneralRowAmounts(
-  rows: { amount: number; isBongan: boolean }[],
-): number[] {
-  let mealBudget = FUNERAL_GENERAL_MAX;
-  let bonganBudget = FUNERAL_BONGAN_EXTRA;
-  const applied = rows.map((r) => {
-    const raw = Math.max(r.amount, 0);
-    if (r.isBongan) {
-      const allowed = Math.min(raw, bonganBudget);
-      bonganBudget -= allowed;
-      return allowed;
-    }
-    const allowed = Math.min(raw, mealBudget);
-    mealBudget -= allowed;
-    return allowed;
-  });
-  // §9②1호 최소 500만: 식대(비봉안) 인정합이 500만 미만이면 부족분을 마지막 식대 행에 흡수.
-  // (식대 행이 하나도 없으면 보정 불가 — 호출부에서 합성 행으로 처리)
-  const mealApplied = FUNERAL_GENERAL_MAX - mealBudget;
-  if (mealApplied < FUNERAL_MIN) {
-    for (let i = rows.length - 1; i >= 0; i--) {
-      if (!rows[i].isBongan) {
-        applied[i] += FUNERAL_MIN - mealApplied;
-        break;
-      }
-    }
-  }
-  return applied;
-}
-
-/**
- * 장례비 공제 계산 — 상증령 §9② 분리 적용 (single-source, debtItems 경로와 통일).
- *
- * 상증령 §9②:
- *   1호: 일반 장례비(봉안 제외) — 500만 미만이면 500만, 1천만 초과이면 1천만. → clamp [500만, 1천만]
- *   2호: 봉안시설·자연장지 — 500만 초과이면 500만. → min(실제, 500만). 0원이면 0원.
- *
- * @param mealExpense  일반 장례비(봉안 제외) — 상증령 §9②1호
- * @param bonganExpense 봉안시설·자연장지 비용 — 상증령 §9②2호 (미제공 시 0 처리)
- *
- * Legacy overload (하위호환):
- *   calcFuneralExpenseDeduction(expense, includesBongan_boolean) 형태로 호출 시
- *   bonganExpense가 boolean이면 구 로직(통합한도) 적용.
- *   신규 호출에서는 숫자 두 개를 넘겨야 함.
- */
-export function calcFuneralExpenseDeduction(
-  mealExpense: number,
-  bonganExpenseOrLegacyFlag: number | boolean,
-): {
-  deduction: number;
-  /** 1호 식대 인정액 (clamp[500만, 1천만]). legacy boolean 경로에서는 deduction과 같다. */
-  mealApplied: number;
-  /** 2호 봉안 인정액 (min(실제, 500만)). legacy boolean 경로에서는 0. */
-  bonganApplied: number;
-  breakdown: CalculationStep[];
-} {
-  // legacy 하위호환: boolean이 넘어오면 구 로직 (통합 한도)
-  if (typeof bonganExpenseOrLegacyFlag === "boolean") {
-    const includesBongan = bonganExpenseOrLegacyFlag;
-    const maxLimit = FUNERAL_GENERAL_MAX + (includesBongan ? FUNERAL_BONGAN_EXTRA : 0);
-    const capped = Math.min(mealExpense, maxLimit);
-    const deduction = Math.max(capped, FUNERAL_MIN);
-    return {
-      deduction,
-      mealApplied: deduction, // legacy는 통합 한도라 분리 값이 없다
-      bonganApplied: 0,
-      breakdown: [
-        { label: "장례비 지출액", amount: mealExpense, lawRef: INH.DEBT_DEDUCTION },
-        { label: `장례비 공제 한도 (${includesBongan ? "봉안 포함 1,500만" : "일반 1,000만"})`, amount: maxLimit },
-        {
-          label: "장례비 공제 확정액",
-          amount: deduction,
-          lawRef: INH.DEBT_DEDUCTION,
-          note: mealExpense < FUNERAL_MIN ? "최소 500만원 인정" : undefined,
-        },
-      ],
-    };
-  }
-
-  // 신규 경로: 상증령 §9②1호 + 2호 분리 적용
-  const bonganExpense = bonganExpenseOrLegacyFlag;
-  // 1호: 일반 장례비 clamp [500만, 1천만]
-  const mealApplied = Math.min(Math.max(mealExpense, FUNERAL_MIN), FUNERAL_GENERAL_MAX);
-  // 2호: 봉안 min(실제, 500만)
-  const bonganApplied = Math.min(Math.max(bonganExpense, 0), FUNERAL_BONGAN_EXTRA);
-  const deduction = mealApplied + bonganApplied;
-
-  const breakdown: CalculationStep[] = [
-    {
-      label: "일반 장례비(식대·제수) 지출액",
-      amount: mealExpense,
-      lawRef: INH.DEBT_DEDUCTION,
-    },
-    {
-      label: "일반 장례비 공제액 (한도 500만~1,000만)",
-      amount: mealApplied,
-      lawRef: INH.DEBT_DEDUCTION,
-      note:
-        mealExpense < FUNERAL_MIN
-          ? "최소 500만원 인정 (상증령 §9②1호)"
-          : mealExpense > FUNERAL_GENERAL_MAX
-            ? "1,000만원 한도 적용 (상증령 §9②1호)"
-            : undefined,
-    },
-  ];
-  if (bonganExpense > 0) {
-    breakdown.push(
-      {
-        label: "봉안시설·자연장지 비용 지출액",
-        amount: bonganExpense,
-        lawRef: INH.DEBT_DEDUCTION,
-      },
-      {
-        label: "봉안시설·자연장지 공제액 (한도 500만)",
-        amount: bonganApplied,
-        lawRef: INH.DEBT_DEDUCTION,
-        note:
-          bonganExpense > FUNERAL_BONGAN_EXTRA
-            ? "500만원 한도 적용 (상증령 §9②2호)"
-            : undefined,
-      },
-    );
-  }
-  breakdown.push({
-    label: "장례비 공제 확정액",
-    amount: deduction,
-    lawRef: INH.DEBT_DEDUCTION,
-  });
-
-  return { deduction, mealApplied, bonganApplied, breakdown };
-}
+// ── 장례비 공제(§14, 상증령 §9②) — 800줄 정책으로 분리, 그대로 재수출 ──
+export {
+  FUNERAL_MIN,
+  FUNERAL_GENERAL_MAX,
+  FUNERAL_BONGAN_EXTRA,
+  isFuneralBonganSeparateEra,
+  capFuneralRowAmounts,
+  calcFuneralExpenseDeduction,
+} from "./inheritance-funeral-expense";
 
 // ============================================================
 // 과세표준 절사 (1,000원 미만)
@@ -710,7 +576,7 @@ export function truncateTaxBase(amount: number): number {
 // ============================================================
 
 /**
- * §27② 미성년 판정 (민법 §4: 19세 미만).
+ * §27 미성년 판정 (민법 §4: 19세 미만).
  *
  * 우선순위:
  *   1. heir.isMinorOverride != null → 수동 override (true/false)
@@ -724,6 +590,7 @@ export function resolveMinorBeneficiary(
   heir: Heir,
   deathDate: Date | string,
 ): boolean {
+  if (heir.isFetus) return true; // 태아는 수동 지정보다 앞선다
   if (heir.isMinorOverride != null) return heir.isMinorOverride;
   if (heir.birthDate) {
     const death = typeof deathDate === "string" ? new Date(deathDate) : deathDate;

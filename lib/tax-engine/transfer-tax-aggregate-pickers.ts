@@ -17,6 +17,8 @@ import type { TransferReductionId } from "./transfer-reductions/types";
 import { applyGeneralProgressive } from "./transfer-tax-aggregate-helpers";
 import { aggregateByGroup } from "./transfer-tax-aggregate-group-tax";
 import type { AssetRecord } from "./transfer-tax-aggregate-helpers";
+import { parseRatesFromMap } from "./transfer-tax";
+import type { GeneralComparisonCalc } from "./transfer-tax-aggregate-applied-rate";
 import type { TaxRatesMap } from "@/lib/db/tax-rates";
 import { activeIncomeDeductionHybrid } from "./income-deduction-hybrid-pick";
 import { SEPARATE_LAND_TAX_REDUCTION_IDS } from "./transfer-reductions/new-housing-appurtenant-land-2x";
@@ -29,7 +31,7 @@ import type {
 export type SingleResult = ReturnType<typeof calculateTransferTax>;
 
 /**
- * 단건 결과 → 자산별 breakdown으로 옮길 **평가·판정 상세 21종** (R1-a·R1-b).
+ * 단건 결과 → 자산별 breakdown으로 옮길 **평가·판정 상세 22종** (R1-a·R1-b).
  *
  * `pickReductionDetails()`(감면 24종)와 같은 목적·같은 유지 규칙이다.
  * 목록은 `TransferValuationDetailSource`(transfer-result.types.ts)와 **1:1로 맞춘다** —
@@ -46,6 +48,8 @@ export function pickValuationDetails(r: SingleResult): TransferValuationDetailSo
     multiHouseSurchargeDetail: r.multiHouseSurchargeDetail,
     // MHS2612-MS-16·MS-24 — 12의2·구 12호 보유기간 기산일 근거(holdingStart echo) — 다건·일괄 카드의 기산일 줄이 읽는다.
     multiHouseSurchargeEvaluation: r.multiHouseSurchargeEvaluation,
+    // SR1225-130 — 결과 PDF 판정 근거 줄의 게이트(다건 · 일괄 자산 라벨 줄)
+    surchargeJudgmentShown: r.surchargeJudgmentShown,
     // MHS2612-MS-20 — 재개발 토지 출자 기산일 줄의 둘째 문장이 「따로 센다」와 「장특 배제」를 가르는 사유(다건·일괄 카드도 같은 줄을 그린다).
     lthdExclusionReason: r.lthdExclusionReason,
     expropriationValuationDetail: r.expropriationValuationDetail,
@@ -178,9 +182,9 @@ export function computeGroupsAndComparison(
   partLongResidence?: readonly (readonly number[] | undefined)[],
 ) {
   const {
-    groupTaxes, assetPartTax, clause8TaxBase, clause8Tax, clause1BucketTaxBase, clause1BucketTax,
+    groupTaxes, assetApplied, clause8TaxBase, clause8Tax, clause1BucketTaxBase, clause1BucketTax,
     clauseTaxes, assetLocalDelta, assetClauseKeys, assetPartClauseKeys, assetPartBasic: assetPartBasicAll, assetPartIncome, assetPartLongResidence, surchargeClause3And4OverlapSplit,
-    surchargeSplitSharesShortTerm, surchargeReliefRateSplit,
+    surchargeSplitSharesShortTerm, surchargeReliefRateSplit, surchargeEraRateSplit,
   } = aggregateByGroup(records, incomeArray, allocatedBasic, partBasic, basis, longResidenceBasic, partLongResidence);
   // 감면세액 산식의 C에는 장기거주주택 초과분을 넣지 않는다(계획서 Q-10) — 없으면 종전 값 그대로다.
   const assetPartBasic = assetPartBasicAll.map((byKind, i) =>
@@ -202,7 +206,14 @@ export function computeGroupsAndComparison(
   const totalIncome = incomeArray.reduce((s, v, i) => s + (isFlat(i) ? 0 : v), 0);
   const totalBasic = allocatedBasic.reduce((s, v, i) => s + (isFlat(i) ? 0 : v), 0);
   const generalTaxBase = Math.max(0, totalIncome - totalBasic);
-  const calculatedTaxByGeneral = applyGeneralProgressive(generalTaxBase, rates) + flat20Tax;
+  const generalTax = applyGeneralProgressive(generalTaxBase, rates);
+  const calculatedTaxByGeneral = generalTax + flat20Tax;
+  // 1호를 채택한 신고의 자산 열이 읽는다 — 누진표의 구간 선택은 `calculateProgressiveTax`와 같다.
+  const { brackets } = parseRatesFromMap(rates);
+  const bracket = brackets.find((b) => generalTaxBase <= (b.max ?? Infinity)) ?? brackets[brackets.length - 1];
+  const general: GeneralComparisonCalc = {
+    taxBase: generalTaxBase, tax: generalTax, appliedRate: bracket.rate, progressiveDeduction: bracket.deduction, flatAssetIdx: flatIdx,
+  };
   /**
    * ⚠️ **`hasSurchargeGroup`은 §104⑤의 적용 요건이 아니라 「표시」 판정이다.**
    *
@@ -266,7 +277,7 @@ export function computeGroupsAndComparison(
       : hasSurchargeGroup
         ? "groups"
         : "none";
-  return { groupTaxes, assetPartTax, assetLocalDelta, calculatedTaxByGroups, calculatedTaxByGeneral, calculatedTax, comparedTaxApplied, clause8TaxBase, clause8Tax, clause1BucketTaxBase, clause1BucketTax, clauseTaxes, assetClauseKeys, assetPartClauseKeys, assetPartBasic, assetPartIncome, surchargeClause3And4OverlapSplit, surchargeSplitSharesShortTerm, surchargeReliefRateSplit };
+  return { general, groupTaxes, assetApplied, assetLocalDelta, calculatedTaxByGroups, calculatedTaxByGeneral, calculatedTax, comparedTaxApplied, clause8TaxBase, clause8Tax, clause1BucketTaxBase, clause1BucketTax, clauseTaxes, assetClauseKeys, assetPartClauseKeys, assetPartBasic, assetPartIncome, surchargeClause3And4OverlapSplit, surchargeSplitSharesShortTerm, surchargeReliefRateSplit, surchargeEraRateSplit };
 }
 
 /** 감면 유형별 주 법령 조문 매핑 (한도 조문과 별개) */

@@ -60,7 +60,8 @@ export function ExpandToggleButton({
         onClick();
       }}
       aria-expanded={open}
-      className={expandToggleClass(tone)}
+      // 고정 라벨이라 줄바꿈 금지 — expandToggleClass는 긴 문구 버튼도 쓰므로 여기서만
+      className={`${expandToggleClass(tone)} whitespace-nowrap`}
     >
       {expandToggleLabel(open)}
     </button>

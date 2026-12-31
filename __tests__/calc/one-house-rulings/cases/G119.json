@@ -116,7 +116,9 @@
       "appliedExceptions": [
         "156-2-5-replacement-house"
       ],
-      "undetermined": false
+      "undetermined": [
+        "156-2-5-small-project-era-unverified"
+      ]
     },
     "bucket": "match",
     "note": "match(양성 짝). G119-current에서 다른 주택 C가 처음부터 없는 1주택 세대 → 대체주택 특례로 비과세(156-2-5) — G119-current와 결론이 갈려야 하는 짝."

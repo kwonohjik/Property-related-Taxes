@@ -23,6 +23,7 @@ import {
 import { getGiftFilingDueDates } from "@/lib/calc/inheritance-gift-filing-deadline";
 import { inheritanceSplitPaymentFilingAmount } from "@/lib/calc/inheritance-split-payment";
 import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
+import { casualtyLossIssues } from "@/lib/calc/casualty-loss-input-issues";
 import { giftInstallmentError } from "@/lib/calc/gift-installment";
 import { collectStepErrors } from "@/components/calc/InheritanceTaxFormErrors";
 import { INITIAL_FORM as INH_INITIAL_FORM } from "@/components/calc/inheritance/shared";
@@ -66,11 +67,14 @@ describe("§23 재해손실공제 — 2009.1.1. 전 개시는 「상속개시일
       creditInput: { isFiledOnTime: true },
     }) as unknown as InheritanceTaxInput;
 
-  it("[C-FE8] ⑧ 4번 검사도 같은 기한 — 2008-06-10 개시 · 2008-12-20 재난 차단(신고기한 2008-12-10)", () => {
-    expect(validateInheritanceTaxInput(inhInput("2008-06-10", "2008-12-20"))).toBe(
-      "§23 요건: 신고기한(2008-12-10) 이내 발생한 재난이어야 합니다.",
-    );
-    expect(validateInheritanceTaxInput(inhInput("2008-06-10", "2008-12-10"))).toBeNull();
+  // ⑧은 2016.1.1. 전 상속을 먼저 막는다 — 2008 기한은 ⑧·⑫ 공용 술어 직접 호출로 고정한다
+  it("[C-FE8] ⑧·⑫ 술어도 같은 기한 — 2008-06-10 개시 · 2008-12-20 재난 차단(신고기한 2008-12-10)", () => {
+    const issues = (deathDate: string, disasterDate: string) => {
+      const i = inhInput(deathDate, disasterDate);
+      return casualtyLossIssues(i.deductionInput.casualtyLoss, i).map((x) => x.message);
+    };
+    expect(issues("2008-06-10", "2008-12-20")).toEqual(["§23 요건: 신고기한(2008-12-10) 이내 발생한 재난이어야 합니다."]);
+    expect(issues("2008-06-10", "2008-12-10")).toEqual([]);
     expect(validateInheritanceTaxInput(inhInput("2024-03-15", "2024-09-30"))).toBeNull();
   });
 });

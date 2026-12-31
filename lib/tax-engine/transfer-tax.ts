@@ -7,15 +7,9 @@
  * P0-2 원칙: 세율 × 금액 곱셈은 반드시 applyRate() 사용.
  */
 import { TRANSFER } from "./legal-codes";
-import { appurtenantCardLaterLandNotice } from "./appurtenant-card-holding-start";
 import { buildLossTransferTaxResult } from "./transfer-tax-loss-return";
 import { buildNormalTransferTaxResult } from "./transfer-tax-normal-return";
-import {
-  appurtenantCardHouseSurcharge,
-  appurtenantCardSurchargeNotice,
-} from "./appurtenant-card-surcharge";
-import { resolveSurchargeApplication, noRosterSurchargeFallbackNotice } from "./transfer-tax-surcharge-predicate";
-import { crisisOriginNotice } from "./multi-house-surcharge-crisis-origin";
+import { resolveSurchargeApplication } from "./transfer-tax-surcharge-predicate";
 import type { TaxRatesMap } from "@/lib/db/tax-rates";
 import { runPreCalculationSteps, runSurchargeAndLandSteps } from "./transfer-tax-precalc";
 // 공개 타입 — ./types/transfer.types 참조
@@ -30,15 +24,14 @@ import { runRentalHousingExceptionStep, canEarlyReturnPrhp } from "./transfer-ta
 import { prhpUnappliedExemptionNotice } from "./transfer-tax-rental-housing-judge";
 import { appurtenantCardPhrpOf } from "./appurtenant-card-phrp";
 import { rentalNoticesForEarlyReturn } from "./transfer-tax-rental-housing-step";
-import {
-  RATE_SPECIAL_REDUCTION_IDS,
-} from "./transfer-reductions/income-deduction-router";
 import { reductionAcquisitionCauseOf } from "./transfer-reductions/new-99-acquisition-cause";
 import { stripUnsold98GatedReductions } from "./transfer-tax-unsold98-gate";
 import { assetContractDateForCause } from "./transfer-reductions/asset-contract-date";
 import { runHouseCountExclusionStep, special15HoPendingNotice } from "./transfer-tax-house-exclusion-step";
-import { mergeRentalCarveoutSurchargeNotice, withMergeRentalCarveout } from "./one-house/merge-rental-carveout";
+import { withMergeRentalCarveout } from "./one-house/merge-rental-carveout";
 import { runIncomeAndBaseSteps } from "./transfer-tax-income-steps";
+import { runCalculatedTaxStep } from "./transfer-tax-calculated-tax-step";
+import { runSurchargeJudgmentStep } from "./transfer-tax-surcharge-step";
 import { runOneHouseJudgmentStep } from "./transfer-tax-one-house-judgment-step";
 import { applyLthd982AndPushSteps } from "./transfer-tax-lthd-982-step";
 
@@ -51,44 +44,24 @@ import { cbMixedSignLthdNotice } from "./nbl-confirm-notices";
 import { applyCommercialBuildingAndNblPart } from "./transfer-tax-commercial-nbl-part";
 import { oneHouseJudgmentWarnings } from "./transfer-tax-one-house-warnings";
 import { transferPenaltyNotices } from "./transfer-tax-penalty-format";
-import { housingReductionExcessLandNotice } from "./transfer-reductions/excess-land-scope";
-import { appurtenantLand2xNotice } from "./transfer-reductions/new-housing-appurtenant-land-2x";
-import { meetsOneHouseHoldingResidence } from "./transfer-tax-exemption";
 import { resolveLthdTable2OneHouseAxis } from "./lthd-table2-subject";
 import { landOnlyRateInput } from "./land-only-owner-household";
-import { landOnlyBuildingOwnerOtherHousehold } from "./land-only-owner-household";
-import {
-  landOnlyMergeDateAppurtenantCardNotice,
-  landOnlyOtherHouseholdAppurtenantCardNotice,
-  landOnlyOtherHouseholdAppurtenantCardRateNotice,
-} from "./land-only-appurtenant-card-notice";
-import { LAND_ONLY_OTHER_HOUSEHOLD_SURCHARGE_NOTICE } from "./land-only-owner-household";
-import { transferRateEraNotices } from "./transfer-tax-rate-era-notice";
-import { landOnlyOtherHouseholdRateNotice } from "./land-only-owner-household";
-import { landOnlyMergeDateAppliedNotice } from "./land-only-owner-household";
+import { landOnlyNotOneHouseLand } from "./land-only-owner-household";
+import { designatedAreaAddonNotice, redevelopmentRightCountOf } from "./transfer-tax-rate-era-notice";
 import { nblDeferralAreaNotice } from "./transfer-tax-nbl-deferral-notice";
 import { handleMultiParcelBranch } from "./transfer-tax-multi-parcel-branch";
-import { resolveSplitAwareTax, buildCalculatedTaxStep, hasHousingLandExemptExclusion } from "./transfer-tax-split-rate";
-import { adoptedSplitReductionTiers } from "./transfer-tax-split-reduction-parts";
-import { resolveFavorableTax } from "./transfer-tax-104-5-after-reduction";
-import { singleAssetReductions } from "./transfer-tax-finalize";
+import { hasHousingLandExemptExclusion } from "./transfer-tax-split-rate";
 import { resolveTaxableGain, buildGainFormula } from "./transfer-tax-taxable-gain";
 import { isLaterAcquiredLandExemptExcluded, houseExtensionLandNotice, laterLandExemptNotice, expropriationLaterLandNotices, expropriationZoneNoticeFor, appurtenantExcessDeemNoticesFor, housingExcessUnseparatedNotice, highValueExcessFormulaNotice, housingExcessCapexNotice, housingExcessAcqContractNotice, housingExcessInheritedNotice } from "./transfer-tax-appurtenant-land";
-import { buildingSec164ApportionNotice, houseLandSec164Notice, landBeforeBuildingAcquisitionRateNotice } from "./transfer-tax-appurtenant-land";
-import { landRebuildNoticeOf } from "./transfer-tax-rebuild-notice";
 import { buildExemptEarlyResult } from "./transfer-tax-finalize";
 import { attachSplitCarryoverEcho } from "./transfer-tax-split-carryover";
 import { isRedevelopmentActive } from "./transfer-tax-redevelopment";
 import { runRedevelopmentBranch } from "./transfer-tax-redevelopment-branch";
-import { burdenedGiftSurchargeSuspendedNotice } from "./burdened-gift-eligibility";
-import { hasNoMergeRosterInputPath } from "./one-house/roster-input-path";
 import type { TransferTaxAcquisitionOptions } from "./transfer-tax-acquisition-override";
 export type { TransferTaxAcquisitionOptions } from "./transfer-tax-acquisition-override";
 export { parseRatesFromMap } from "./transfer-tax-helpers";
 import { calcTax } from "./transfer-tax-rate-calc";
 import { surchargeClauseBeatenByShortTerm } from "./transfer-tax-rate-clause";
-import { unsold98RateNotices } from "./transfer-tax-unsold98-rate-notice";
-import { unsoldExcessLandRateNotice } from "./transfer-reductions/unsold-hybrid-p4";
 import { unregisteredReductionNotice } from "./transfer-tax-reductions-calc";
 import { selfFarmingRuleMissingNotice } from "./transfer-tax-reductions-calc";
 import { resolveRentalArticle89Clause2Gate } from "./transfer-tax/rental-housing-exception/article-89-2-gate";
@@ -100,11 +73,15 @@ import { article89Clause2Notices } from "./transfer-tax-89-2-consequences";
 import { surchargeDeclarationMatters } from "./transfer-tax-89-2-consequences";
 import type { PreDeemedPurchaseDetail } from "./types/transfer-pre-deemed-purchase.types";
 import { withAmendment2027Notices } from "./transfer-amendment-2027";
+import { withLocalCrisisNotice } from "./transfer-tax-local-crisis-notice";
 import { withReductionChoice } from "./transfer-reduction-choice";
-import { MIXED_EXPROPRIATION_SURCHARGED_NOTICE } from "./surcharge-expropriation-5ho";
+import { applyDoneeHousehold } from "./one-house/donee-household";
+import { doneeHouseholdNotices } from "./one-house/donee-household";
 export { calcTax };
 
-export function calculateTransferTax(rawInput: TransferTaxInput, rates: TaxRatesMap, options?: TransferTaxAcquisitionOptions): TransferTaxResult {
+export function calculateTransferTax(callerInput: TransferTaxInput, rates: TaxRatesMap, options?: TransferTaxAcquisitionOptions): TransferTaxResult {
+  // 부담부증여 수증자가 증여자와 같은 세대(또는 모름)면 §155①·②·④⑤ 의제가 서지 않는다 — 모든 STEP보다 먼저 건다(`one-house/donee-household.ts`).
+  const rawInput = applyDoneeHousehold(callerInput, callerInput.transferType === "burdened_gift" ? callerInput.burdenedGiftInfo : undefined);
   // STEP 0.471 영 §176조의2④ 비교 내역은 반환 경로(비과세·차손·다필지·§155⑳·정상)와 무관하게 여기 한 곳에서 싣는다.
   const echo: { preDeemedPurchaseDetail?: PreDeemedPurchaseDetail } = {};
   // §127⑦ — 겹치는 세액감면은 끝까지 계산한 세액으로 고른다.
@@ -114,8 +91,22 @@ export function calculateTransferTax(rawInput: TransferTaxInput, rates: TaxRates
       (reductions) => calculateTransferTaxCore(reductions ? { ...i, reductions } : i, rates, options, e),
       (x) => x.determinedTax + x.localIncomeTax + (x.ruralSurtax ?? 0),
     );
-  const computed = withAmendment2027Notices(rawInput, core(rawInput, echo), (i) => core(i, {}));
-  const r = withNotices(computed, transferPenaltyNotices(computed));
+  const noticed = withAmendment2027Notices(rawInput, core(rawInput, echo), (i) => core(i, {}));
+  // SR1225-58 — 위기 취득 주택의 지방소득세 병기(Q-35). 집계의 자산 단위 호출은 집계가 신고 전체로 한 번 싣는다.
+  const computed = withLocalCrisisNotice(noticed, rawInput, () => core({ ...rawInput, assumeLocalCrisisSurcharge: true }, {}), (x) => x.localIncomeTax, rawInput.skipBasicDeduction === true || rawInput.assumeLocalCrisisSurcharge === true);
+  const r = withNotices(computed, [
+    ...transferPenaltyNotices(computed),
+    ...doneeHouseholdNotices({
+      d: rawInput.doneeHousehold,
+      facts: callerInput,
+      result: computed,
+      recomputeSeparate: () => core({ ...callerInput, doneeHousehold: "separate" }, {}),
+      taxOf: (x) => x.determinedTax + x.localIncomeTax,
+      exemptWithOthers:
+        (computed.isExempt || computed.isPartialExempt === true || computed.isExemptCore === true) &&
+        (rawInput.householdHousingCount > 1 || (rawInput.presaleRights?.length ?? 0) > 0 || (rawInput.undatedRightCount ?? 0) > 0 || rawInput.rentalHousingException?.applyException === true),
+    }),
+  ]);
   return echo.preDeemedPurchaseDetail ? { ...r, preDeemedPurchaseDetail: echo.preDeemedPurchaseDetail } : r;
 }
 
@@ -176,7 +167,9 @@ function calculateTransferTaxCore(
   const nblNoticeInputOf = (inp: TransferTaxInput, sd: TransferTaxResult["splitDetail"]): TransferTaxInput =>
     sd?.nonBusinessLandPart && !sd.nonBusinessLandPart.deemedBusiness ? { ...inp, isNonBusinessLand: true } : inp;
   const withUnregisteredNotice = (r: TransferTaxResult, inp: TransferTaxInput): TransferTaxResult => {
-    const extra = [unregisteredNotice, selfFarmingMissingNotice, nblDeferralNoticeOf(r, inp)].filter((n): n is string => !!n);
+    // SR1225-112 — §155⑳ 특례 조기 반환도 일반 경로와 같은 지정지역 가산 미반영 고지(전액 비과세 · 차손이면 세율이 쓰이지 않아 싣지 않는다).
+    const addon = r.isExempt || r.transferGain <= 0 ? undefined : designatedAreaAddonNotice({ transferDate: inp.transferDate, isHouse: inp.propertyType === "housing", houseAndRightCount: inp.householdHousingCount + redevelopmentRightCountOf(inp.presaleRights) });
+    const extra = [unregisteredNotice, selfFarmingMissingNotice, nblDeferralNoticeOf(r, inp), addon].filter((n): n is string => !!n);
     return withNotices(r, [...assetGate.notices, ...extra]);
   };
 
@@ -233,7 +226,7 @@ function calculateTransferTaxCore(
   const special15HoNotice = special15HoPendingNotice(specialHouseExclusionDetail);
   if (special15HoNotice) warnings.push(special15HoNotice);
   // STEP 0.96 + STEP 1: 임대 전제 되돌림 → 공유 판정 엔진 → 임대·토지 세대 고지 — transfer-tax-one-house-judgment-step.ts (800줄 정책 분리).
-  const { exemptionJudgeInput, exemptionResult, prhpUnmet } = runOneHouseJudgmentStep({
+  const { exemptionJudgeInput, exemptionResult, prhpUnmet, rentalOverlapNotice } = runOneHouseJudgmentStep({
     judgeInputBeforeRental,
     effectiveInput,
     parsedRates,
@@ -263,7 +256,7 @@ function calculateTransferTaxCore(
       legalBasis: TRANSFER.ONE_HOUSE_EXEMPT,
     });
     warnings.push(
-      ...rentalNoticesForEarlyReturn(effectiveInput, prhpUnmet),
+      ...rentalNoticesForEarlyReturn(effectiveInput, prhpUnmet, rentalOverlapNotice),
       ...expropriationLaterLandNotices(effectiveInput),
       ...[housingExcessUnseparatedNotice(effectiveInput, undefined, true)].filter((n): n is string => !!n),
     ); // §155㉑·㉒ + OH-40 판정 보류 · 5A 고지 · #17 초과분 미분리 고지
@@ -359,7 +352,7 @@ function calculateTransferTaxCore(
     const selfLabel = selfOwns === "building_only" ? "건물" : "토지";
     steps.push({
       label: `본인 신고분: ${selfLabel}`,
-      formula: `일괄양도가액 ${input.transferPrice.toLocaleString("ko-KR")} 중 ${selfLabel} 분만 신고 — 나머지는 타인 소유`,
+      formula: splitDetail.landOnlyBuildingNotSold ? `계약 총액 ${input.transferPrice.toLocaleString("ko-KR")} 전부를 토지 양도가액으로 봄 — 건물은 이번 양도 아님` : `일괄양도가액 ${input.transferPrice.toLocaleString("ko-KR")} 중 ${selfLabel} 분만 신고 — 나머지는 타인 소유`, // 「아니오」(SR1225-140)
       amount: transferGain,
       legalBasis: TRANSFER.TRANSFER_GAIN,
     });
@@ -470,8 +463,10 @@ function calculateTransferTaxCore(
   // 함께 양도 부수토지 카드 — 짝 주택이 ⑳ B(직전거주주택보유주택)면 같은 §161 안분을 따른다(사용자 결정 2026-12-23 A · `appurtenant-card-phrp.ts`).
   const phrpCard = appurtenantCardPhrpOf(effectiveInput, transferGain);
   const phrpCardResult = phrpCard && runRentalHousingExceptionStep({ ...rheCommon, effectiveInput: phrpCard.stepInput, appurtenantCardPhrp: phrpCard.card });
-  if (phrpCardResult) return withUnregisteredNotice(phrpCardResult, nblNoticeInputOf(effectiveInput, phrpCardResult.splitDetail));
-  if (effectiveInput.rentalHousingException?.applyException && !landOnlyBuildingOwnerOtherHousehold(effectiveInput)) {
+  // ⑳ 조기 반환은 `buildTransferResultDetails`를 거치지 않는다 — 이월과세 비교 내역을 여기서 싣는다(없으면 비교표가 사라지고 다건 신고단위 비교(§97의2②3호)에서 빠진다).
+  const withCarryoverEcho = (r: TransferTaxResult): TransferTaxResult => (carryoverDetail ? { ...r, carryoverTaxationDetail: carryoverDetail } : r);
+  if (phrpCardResult) return withCarryoverEcho(withUnregisteredNotice(phrpCardResult, nblNoticeInputOf(effectiveInput, phrpCardResult.splitDetail)));
+  if (effectiveInput.rentalHousingException?.applyException && !landOnlyNotOneHouseLand(effectiveInput)) { // SR1225-140 — 건물을 함께 양도하지 않은 부수토지도 ⑳을 건너뛴다
     // N-01 — ⑳도 §89②를 넘지 못한다. 명부 「장기임대」 행이 있으면 그 행을 뺀 입력으로 다시 판정한다(판정 메뉴 단계 6.55와 같은 입력).
     const article89Clause2Gate = resolveRentalArticle89Clause2Gate({ judgeInput: exemptionJudgeInput, exemptionResult, parsedRates });
     const rheResult = runRentalHousingExceptionStep({
@@ -484,7 +479,7 @@ function calculateTransferTaxCore(
       otherExemptReason: exemptionResult.exemptReason,
     });
     // 특례 경로의 배율 초과 파트도 8호 유예 «지정지역 확인 필요» 고지를 일반 경로와 같이 받는다(F-2). 미등기 고지는 이 경로에 없다(위 주석 — 미등기면 특례 부적용).
-    if (rheResult) return withUnregisteredNotice(rheResult, nblNoticeInputOf(effectiveInput, rheResult.splitDetail));
+    if (rheResult) return withCarryoverEcho(withUnregisteredNotice(rheResult, nblNoticeInputOf(effectiveInput, rheResult.splitDetail)));
     // ⑳을 §89②로 막았으면(다른 게이트 — 미등기 등 — 가 아니라 이 게이트가 막았을 때만) 그 판정의 §89② 고지를 일반 경로 경고에 싣는다(STEP 1이 같은 판정이면 이미 실린 문장은 되풀이하지 않는다).
     if (rheUnmet.detail?.eligibility.gateFailReasons?.includes(RENTAL_ARTICLE_89_2_GATE_REASON)) {
       const gateNotices = article89Clause2Notices(article89Clause2Gate.clause2, false, effectiveInput.transferDate, {
@@ -519,70 +514,12 @@ function calculateTransferTaxCore(
   if (laterInheritedNotice) warnings.push(laterInheritedNotice);
   // G5-6 — 수용 양도(2025-11-28 이후)의 부수토지 배율 용도지역 기준일(사업인정 고시일 전날) 고지(세액 불변).
   // #17 — 배율 초과를 분리하지 못한 조합의 «초과분 미분리» 고지 · 분리 경로가 쓰지 않은 자산 단위 자본적지출 고지(세액 불변).
-  warnings.push(...appurtenantExcessDeemNoticesFor(effectiveInput), ...[expropriationZoneNoticeFor(effectiveInput), housingExcessUnseparatedNotice(effectiveInput, splitDetail, exemptionResult.isExempt || exemptionResult.isPartialExempt), houseExtensionLandNotice(effectiveInput, splitDetail, exemptionResult.isExempt || exemptionResult.isPartialExempt), highValueExcessFormulaNotice(splitDetail, exemptionResult.isPartialExempt, effectiveInput.transferDate, isLaterAcquiredLandExemptExcluded(effectiveInput)), housingExcessCapexNotice(effectiveInput, splitDetail), housingExcessAcqContractNotice(splitDetail), housingExcessInheritedNotice(effectiveInput, splitDetail)].filter((n): n is string => !!n));
+  warnings.push(...appurtenantExcessDeemNoticesFor(effectiveInput), ...[expropriationZoneNoticeFor(effectiveInput), housingExcessUnseparatedNotice(effectiveInput, splitDetail, exemptionResult.isExempt || exemptionResult.isPartialExempt, !!carryoverDetail && effectiveInput.transferType !== "burdened_gift"), houseExtensionLandNotice(effectiveInput, splitDetail, exemptionResult.isExempt || exemptionResult.isPartialExempt), highValueExcessFormulaNotice(splitDetail, exemptionResult.isPartialExempt, effectiveInput.transferDate, isLaterAcquiredLandExemptExcluded(effectiveInput)), housingExcessCapexNotice(effectiveInput, splitDetail), housingExcessAcqContractNotice(splitDetail), housingExcessInheritedNotice(effectiveInput, splitDetail)].filter((n): n is string => !!n));
 
-  // 중과세 여부 판단 (장기보유공제·세액 결정에 공통 사용)
-  // houses[] 제공 시: determineMultiHouseSurcharge 결과 사용
-  // 미제공 시: householdHousingCount + isRegulatedArea 플래그 기반 (하위 호환)
-  // 입력 참조는 effectiveInput으로 통일 — 최종 파생 입력(carryover·부담부·NBL·상업용 반영).
-  // 현재 8필드(propertyType·지역·주택수·1주택·거주·기본공제)는 파생 STEP이 불변이라 동치이나,
-  // 향후 파생 STEP이 주택수·지역을 바꿔도 silent 오류가 없도록 effectiveInput 고정.
-  // 술어는 `transfer-tax-surcharge-predicate.ts` **단일 소스**다 — 종전에는 이 자리와
-  // `calcTax`(rate-calc)에 같은 판정이 복제돼 있었고, 두 복제본 모두 `redevelopment_apt`를
-  // 빠뜨려 재개발 신축주택에 중과가 통째로 미적용됐다(§104⑦·영 §167의3①12의2).
-  const surchargeArgs = {
-    propertyType: effectiveInput.propertyType,
-    isRegulatedArea: effectiveInput.isRegulatedArea,
-    householdHousingCount: effectiveInput.householdHousingCount,
-    presaleRights: effectiveInput.presaleRights, // fallback 전용 — 명부 없이 보낸 권리를 주택 수에 더한다
-    transferDate: input.transferDate,
-    // 리터럴이라 반사실 플래그·소유 사실·fallback 사실을 명시 전달한다 — 빠지면 장특 축만 중과로 남는다(MH-P9).
-    forceNoMultiHouseSurcharge: effectiveInput.forceNoMultiHouseSurcharge,
-    selfOwns: effectiveInput.selfOwns,
-    buildingOwnerSameHousehold: effectiveInput.buildingOwnerSameHousehold,
-    oneHouseUnitRole: effectiveInput.oneHouseUnitRole,
-    appurtenantHouseVerdict: effectiveInput.appurtenantHouseVerdict,
-    acquisitionDate: effectiveInput.acquisitionDate, surchargeExcludedByReduction: effectiveInput.surchargeExcludedByReduction, // fallback 전용 — US-08 위기취득 · US-38 감면주택
-    // fallback 전용 — 위기 취득 특례의 취득 경위 배제(집행기준 104-0-10): 같은 세대원 증여·상속 사실. 빠지면 경위가 없는 것으로 읽혀 특례가 남는다.
-    acquisitionCause: effectiveInput.acquisitionCause, decedentSameHouseholdBeforeInheritance: effectiveInput.decedentSameHouseholdBeforeInheritance, giftHouseholdBasis: effectiveInput.giftHouseholdBasis, giftDonorHouseholdAtGift: effectiveInput.giftDonorHouseholdAtGift,
-    // MHS2612-MS-20 — 재개발 완공APT는 `:183`이 먼저 반환해 닿지 않는다. 3중 패턴을 눈에 보이게 두 칸을 방어적으로 더한다(빠지면 본문 취득일로 센다).
-    redevelopment: effectiveInput.redevelopment, carryoverHoldingStartDate: effectiveInput.carryoverHoldingStartDate,
-    filedFrom2027: effectiveInput.filedFrom2027, surchargeReliefHouse: effectiveInput.surchargeReliefHouse, // §104⑧ 완화 대상 답
-  };
-  const surchargeApplication = resolveSurchargeApplication(surchargeArgs, multiHouseSurchargeResult, parsedRates.surchargeSpecialRules);
-  const { isSurchargeCase, isSuspended: suspendedResult } = surchargeApplication;
-  // 토지만 본인 × 다른 세대 — 그 조건을 뺀 판정이 중과였을 때만 배제 사실을 고지한다.
-  if (landOnlyBuildingOwnerOtherHousehold(effectiveInput) && resolveSurchargeApplication({ ...surchargeArgs, selfOwns: undefined }, multiHouseSurchargeResult, parsedRates.surchargeSpecialRules).isSurchargeApplied) warnings.push(LAND_ONLY_OTHER_HOUSEHOLD_SURCHARGE_NOTICE);
-  for (const n of [landOnlyOtherHouseholdRateNotice(effectiveInput), landOnlyMergeDateAppliedNotice(effectiveInput), landOnlyOtherHouseholdAppurtenantCardNotice(effectiveInput), landOnlyMergeDateAppurtenantCardNotice(effectiveInput), landOnlyOtherHouseholdAppurtenantCardRateNotice(effectiveInput), appurtenantCardSurchargeNotice(effectiveInput), appurtenantCardLaterLandNotice(effectiveInput)]) if (n) warnings.push(n);
-  // 명부 없이 원시 플래그로 중과를 건 경우 — 다른 주택이 각 호에 해당하면 결론이 바뀔 수 있다(확인 필요).
-  const surchargeFallbackNotice = noRosterSurchargeFallbackNotice({
-    houses: effectiveInput.houses, rosterInputUnavailable: hasNoMergeRosterInputPath(effectiveInput),
-    householdHousingCount: effectiveInput.householdHousingCount,
-    presaleRights: effectiveInput.presaleRights,
-    multiHouseSurchargeResult,
-    // 부수토지 카드는 짝 주택의 판정을 따른 것이라 «목록 없이 원시 플래그로 걸었다»는 고지는 주 카드 몫이다(같은 문안 중복 방지).
-    isSurchargeApplied: isSurchargeCase && !suspendedResult && !appurtenantCardHouseSurcharge(effectiveInput),
+  // 중과세 여부 판단 + 관련 고지 — transfer-tax-surcharge-step.ts (800줄 정책 분리).
+  const { surchargeApplication, isSurchargeCase, suspendedResult } = runSurchargeJudgmentStep({
+    input, effectiveInput, parsedRates, multiHouseSurchargeResult, expropriation5ho: surchargeExclusionByReduction.expropriation5ho, transferBurdenedGiftBreakdown, warnings,
   });
-  if (surchargeFallbackNotice) warnings.push(surchargeFallbackNotice);
-  // SR1225-60 — §77 혼합 보상이라 5호로 잇지 않은 채 중과가 남았다(명부 유무 공통 · 부수토지 카드는 주 카드 몫)
-  if (surchargeExclusionByReduction.expropriation5ho === "mixed" && isSurchargeCase && !suspendedResult && !appurtenantCardHouseSurcharge(effectiveInput)) warnings.push(MIXED_EXPROPRIATION_SURCHARGED_NOTICE);
-  // 위기 취득 특례의 취득 경위 배제(집행기준 104-0-9·10) — 정밀 경로는 `determineMultiHouseSurcharge`가 이미 같은 문장을 `warnings`에 실었다(여기서 다시 싣지 않는다).
-  if (!multiHouseSurchargeResult && surchargeApplication.crisisOriginBar && surchargeApplication.isRateSurchargeApplied) {
-    warnings.push(crisisOriginNotice(surchargeApplication.crisisOriginBar));
-  }
-  if (effectiveInput.mergeRentalCarveout && surchargeApplication.isRateSurchargeApplied) {
-    warnings.push(
-      mergeRentalCarveoutSurchargeNotice(
-        effectiveInput,
-        multiHouseSurchargeResult?.effectiveHouseCount ?? effectiveInput.householdHousingCount,
-        !!parsedRates.oneHouseSpecialRules && meetsOneHouseHoldingResidence(effectiveInput, parsedRates.oneHouseSpecialRules.one_house_exemption),
-      ),
-    );
-  }
-  // 부담부증여 × 다주택 중과 — 한시 배제가 실제로 적용된 결과에서만 고지한다(1h-G1-11)
-  if (transferBurdenedGiftBreakdown && effectiveInput.propertyType === "housing" && isSurchargeCase && suspendedResult) {
-    warnings.push(burdenedGiftSurchargeSuspendedNotice(surchargeApplication, effectiveInput.transferDate, multiHouseSurchargeResult?.surchargeSuspensionBasis));
-  }
 
   // STEP 4: 장기보유특별공제 (장기임대 특례율 포함 — §97의3·§97의4는 L-2' 블록)
   // §99의4 eligible 시 exemptionJudgeInput(유효 주택수) 전달 — 표2 판정도 §89①3호 의제 체인
@@ -647,73 +584,24 @@ function calculateTransferTaxCore(
 
   // STEP 4.5~6: 양도소득금액 · 차감형 감면 · 기본공제 · 과세표준 — transfer-tax-income-steps.ts (800줄 정책 분리).
   const taxRateInputBase = withNblPartNetShare(landOnlyRateInput(effectiveInput), nblPartLthd);
-  const { transferIncome, incomeDeduction, new993PreliminaryResult, basicDeduction, taxBase, transferIncomeBefore993, longResidenceBasic, longResidenceBasicBeforeReduction, longResidenceDeduction } =
+  const { transferIncome, incomeDeduction, new993PreliminaryResult, basicDeduction, taxBase, transferIncomeBefore993, longResidenceBasic, longResidenceBasicBeforeReduction, longResidenceDeduction, longResidenceHouseCap, longResidenceHouseCapBeforeReduction } =
     runIncomeAndBaseSteps({
       input, effectiveInput, parsedRates, taxableGain, longTermHoldingDeduction, steps, lthd982Echo: lthd982.lthd982Echo,
       isHousingExempt: exemptionResult.isExempt, splitDetail, taxRateInput: taxRateInputBase,
     });
 
-  // STEP 7: 산출세액
-  // selfOwns="land_only" 시 단기/장기 세율 판정은 토지 취득일 기준 (소령 §166⑥)
-  // P3 특칙: §98의3④·§98의5③·§98의6③ — 적격 시 단기세율(§104①2·3호) 배제 (세율 §104①1호 강제)
-  // 겸용 배율 초과 토지 카드(`incomeDeductionShare`)는 주택이 아니라 세율 특칙이 닿지 않는다 — 소득금액 차감만 받는다.
-  const rateSpecialActive =
-    input.incomeDeductionShare === undefined &&
-    incomeDeduction.eligibleId !== undefined &&
-    RATE_SPECIAL_REDUCTION_IDS.includes(incomeDeduction.eligibleId);
-  // P5: §98①1호 — 세율 20% 단일 강제 (§104① 불구)
-  const flatRate20Active = incomeDeduction.eligibleId === "unsold_98";
-  const taxRateInput = flatRate20Active
-    ? { ...taxRateInputBase, forceFlatRate20: true }
-    : rateSpecialActive
-      ? { ...taxRateInputBase, suppressShortTermRate: true, suppressShortTermRateBy: incomeDeduction.eligibleId as TransferTaxInput["suppressShortTermRateBy"] }
-      : taxRateInputBase;
-  // 토지·건물 취득일이 다른 split 자산은 파트별 세율 + §104⑤ 비교과세 (transfer-tax-split-rate.ts)
-  const partReductionTiers = adoptedSplitReductionTiers(input, effectiveInput, splitDetail); // §103② — 감면 제외 파트에 기본공제 먼저
-  const resolveTax = (choice: Parameters<Parameters<typeof resolveFavorableTax>[2]>[0]) => resolveSplitAwareTax({
-    taxBase, transferIncome, basicDeduction, longResidenceBasic, splitDetail, parsedRates, taxRateInput, multiHouseSurchargeResult, partReductionTiers, ...choice,
+  // STEP 7: 산출세액 + 관련 고지 — transfer-tax-calculated-tax-step.ts (800줄 정책 분리).
+  const { taxResult, taxRateInput, basicOrder } = runCalculatedTaxStep({
+    input, effectiveInput, parsedRates, multiHouseSurchargeResult, splitDetail, incomeDeduction, taxRateInputBase,
+    taxableGain, longTermHoldingDeduction, transferIncome, basicDeduction, taxBase, longResidenceBasic, longResidenceHouseCap,
+    transferIncomeBefore993, longResidenceBasicBeforeReduction, longResidenceHouseCapBeforeReduction,
+    nblDeferralNoticeFor: (r) => nblDeferralNoticeOf(r, nblNoticeInputOf(effectiveInput, splitDetail)),
+    steps, warnings,
   });
-  // 토지·건물의 감면이 갈리는 자산만 감면 후 비교가 답을 바꾼다 — 나머지는 두 호의 감면이 산출세액에 비례해 감면 전 순서와 같다.
-  const taxResult = partReductionTiers
-    ? resolveFavorableTax(input, partReductionTiers.land > 0 && partReductionTiers.building > 0 ? [{}, { reducedTiersDescending: true }] : [{}], resolveTax, (tax) =>
-        singleAssetReductions({ input, effectiveInput, parsedRates, taxableGain, longTermHoldingDeduction, basicDeduction, taxBase, splitDetailForRate: splitDetail }, tax)).tax
-    : resolveTax({});
-  if (splitDetail) splitDetail.partRateBasisApplied = taxResult.partRateBasisApplied; // D1-3 「세율 기산일」 표시 게이트
-  if (rateSpecialActive && taxResult.splitPartDetail?.chosen === "per_asset") warnings.push(unsoldExcessLandRateNotice(incomeDeduction.eligibleId!));
-  // §98①1호 — 중과 우선(Q-11 (b)) 또는 기본세율 비교(Q-10 (b)) 고지. 비교값은 같은 경로·같은 과세표준에서 20% 강제만 뺀 산출세액이다.
-  warnings.push(...unsold98RateNotices({
-    flatRate20Active, taxRateInput, multiHouseSurchargeResult, surchargeSpecialRules: parsedRates.surchargeSpecialRules, flatRateTax: taxResult.calculatedTax,
-    generalRateTax: () => resolveSplitAwareTax({ taxBase, transferIncome, basicDeduction, longResidenceBasic, splitDetail, parsedRates, taxRateInput: taxRateInputBase, multiHouseSurchargeResult, partReductionTiers }).calculatedTax,
-  }));
-  // NH-22 — §99·§99의3 딸린 토지가 연면적의 2배를 확정적으로 넘으면 확인 필요 고지(세액 불변 — 안분 방법이 법령에 없다).
-  const land2xNotice = appurtenantLand2xNotice(input.reductions, incomeDeduction.appliedId);
-  if (land2xNotice) warnings.push(land2xNotice);
-  // §98의3·5·6·7·8·§99의2 × 배율 초과 부수토지 — 감면 대상에 넣었거나(확인 안내) 뺀(§99의2 감면대상기존주택) 사실.
-  const excessLandNotice = housingReductionExcessLandNotice({ eligibleId: incomeDeduction.eligibleId, input, splitDetail });
-  if (excessLandNotice) warnings.push(excessLandNotice);
-  // US-10·US-11·Q-30 (b) — 세율표·표1 연혁 미지원 고지(세액 불변). 장특은 실제 공제가 걸렸을 때만.
-  warnings.push(...transferRateEraNotices({
-    transferDate: effectiveInput.transferDate,
-    propertyType: effectiveInput.propertyType,
-    householdHousingCount: effectiveInput.householdHousingCount,
-    redevelopmentRightCount: (effectiveInput.presaleRights ?? []).filter((r) => r.type === "redevelopment_right").length,
-    hasLongTermDeduction: longTermHoldingDeduction > 0,
-  }));
-  const nblDeferralNotice = nblDeferralNoticeOf(taxResult, nblNoticeInputOf(effectiveInput, splitDetail));
-  if (nblDeferralNotice) warnings.push(nblDeferralNotice);
-  // D2(계획서 §12 D2-Q1) — 건물 상속·증여 전에 취득한 토지의 세율 기산이 건물 취득일로 정해져 구간이 갈린 사실 고지(세액 불변).
-  const landBeforeBuildingNotice = landBeforeBuildingAcquisitionRateNotice(effectiveInput, splitDetail);
-  if (landBeforeBuildingNotice) warnings.push(landBeforeBuildingNotice);
-  // D2-4(계획서 §13 Q-D24-1) — 건물 취득가액 단서 2호 비교(영 §164⑦ 건물 몫 안분)가 돈 경우의 방법·한계 고지(세액 불변).
-  // D1-H(계획서 transfer-house-land-163-9-2.plan.md) — 주택 부수토지 단서 2호 비교의 방법·한계 또는 비교하지 않은 사실(세액 불변).
-  // 해석 (5) 구주택 멸실·신축 통산 — 파트별 세율 판정을 거쳤으면 두 구간·합산 개월과 확인 필요, 자산 단위 세율로 후퇴했으면 반영되지 않았다는 확인 필요(세액 불변).
-  const rebuildNotice = landRebuildNoticeOf(effectiveInput, splitDetail);
-  for (const n of [buildingSec164ApportionNotice(splitDetail), houseLandSec164Notice(effectiveInput, splitDetail), rebuildNotice]) if (n) warnings.push(n);
-  steps.push(buildCalculatedTaxStep(taxResult, taxBase));
 
   // STEP 7.5 ~ 11/12: 산출세액 이후 단계 + 결과 조립 (transfer-tax-normal-return.ts)
   const result = buildNormalTransferTaxResult({
-    longResidenceBasicBeforeReduction, longResidenceBasic,
+    longResidenceBasicBeforeReduction, longResidenceBasic, longResidenceHouseCapBeforeReduction, basicOrder,
     rentalHousingExceptionUnmetDetail: rheUnmet.detail,
     input,
     effectiveInput,

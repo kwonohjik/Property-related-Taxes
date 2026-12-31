@@ -133,7 +133,9 @@ export function PartialUsageChangeCard({
         <span className="font-semibold">
           {puc.direction === "house_to_commercial"
             ? "전체 주택 → 양도시 일부 상가화"
-            : "전체 상가 → 양도시 일부 주택화"}
+            : puc.acqResidentialArea > 0
+              ? "주택 일부 · 상가 → 양도시 상가 일부 주택화" // SR1225-136(D2-V15) — 일부가 이미 주택이던 건물
+              : "전체 상가 → 양도시 일부 주택화"}
         </span>
       </p>
       <div className="grid grid-cols-2 gap-2 text-sm">

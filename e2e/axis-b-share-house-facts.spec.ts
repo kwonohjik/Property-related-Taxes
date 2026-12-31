@@ -23,6 +23,7 @@ test("[ASH-1] ★ 60/40 지분 + ⑳ → 둘째 지분 카드도 비과세 · �
     ...createDefaultTransferFormData(), transferDate: "2023-09-18", filingDate: "2023-12-31", contractTotalPrice: "1000000000",
     assetSplitMode: "fractional", bundledSaleMode: "actual", isOneHousehold: true, householdHousingCount: "2", householdNoPresaleRightsConfirmed: true,
     houses: [{ id: "r", region: "non_capital", regionCode: NC, acquisitionDate: "2018-09-27", officialPrice: "100000000", isInherited: false, isLongTermRental: true,
+      rentalType: "A", rentalStartOfficialPrice: "100000000", // SR1225-12 — 유형 필수(결과 불변 유형)
       isApartment: false, isOfficetel: false, isUnsoldHousing: false, acquisitionOrigin: "general" }],
     assets: [
       share(1, "60", { residencePeriods: [{ moveInDate: "2019-08-08", moveOutDate: "2022-02-08" }],

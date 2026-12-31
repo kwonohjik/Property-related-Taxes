@@ -1,5 +1,5 @@
 /**
- * 영리법인 유증 §3의2② 면제·지분상당액 (부표 5 ⑤·⑪) — 엔진 배부 경로.
+ * 영리법인 유증 §3의2① 면제·②지분상당액 (부표 5 ⑤·⑪) — 엔진 배부 경로.
  *
  * 계획서: docs/00-pm/inheritance-corporate-bequest-exemption.plan.md
  *
@@ -193,7 +193,10 @@ describe("같은 영리법인 유증 + §13 사전증여 (C-6 · P-4 — 사전�
     expect(per[0].exemptionAmount).toBe(bequestPart);
     expect(r.corporateExemption?.priorGiftCreditAmount).toBe(20_000_000);
     expect(r.corporateExemption?.priorGiftCreditByCorporate).toEqual({ daehan: 20_000_000 });
-    expect(r.corporateExemption?.amount).toBe(20_000_000 + bequestPart);
+    // 유증받은 영리법인은 수유자 — 사전증여분 산출세액이 공제를 넘는 금액도 결정세액에서 뺀다(사용자 결정 2026-12-28 Q-3)
+    const excess = r.heirAllocationResult?.perHeir["daehan"]?.corporateLegateeGiftExcess ?? 0;
+    expect(excess).toBeGreaterThan(0);
+    expect(r.corporateExemption?.amount).toBe(20_000_000 + bequestPart + excess);
   });
 });
 

@@ -14,6 +14,7 @@
 import { CURRENT_LAW_REVISION_LEVEL } from "@/lib/tax-engine/data/amendment-2027-notice";
 import { rentalPhrpPriceFieldErrors } from "@/lib/api/rental-phrp-price-guard";
 import { rentalResidenceNoRosterFieldErrors } from "@/lib/api/rental-residence-roster-guard";
+import { rentalTypeRequiredFieldErrors } from "@/lib/api/rental-type-required-guard";
 import { NextRequest, NextResponse } from "next/server";
 import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
 import { rateDateKey, type RatesByTransferDate } from "@/lib/tax-engine/transfer-tax-item-rates";
@@ -113,6 +114,14 @@ export async function POST(request: NextRequest) {
     if (phrpPriceErrors) {
       return NextResponse.json(
         { error: { code: TaxErrorCode.INVALID_INPUT, message: "입력값이 올바르지 않습니다", fieldErrors: phrpPriceErrors } },
+        { status: 400 },
+      );
+    }
+    // SR1225-12 — 장기임대 선언 행의 유형 필수(단건 route와 같은 가드 · 자산마다)
+    const rentalTypeErrors = rentalTypeRequiredFieldErrors(p.houses, p.transferDate, `properties.${i}.houses`);
+    if (rentalTypeErrors) {
+      return NextResponse.json(
+        { error: { code: TaxErrorCode.INVALID_INPUT, message: "입력값이 올바르지 않습니다", fieldErrors: rentalTypeErrors } },
         { status: 400 },
       );
     }
@@ -310,7 +319,7 @@ export async function POST(request: NextRequest) {
       // 이월과세 비교의 A 카드도 같은 가정으로 바꾼다 — 채택된 카드의 감면이 병기에 쓰인다.
       const assumedUnits = gbCarryoverUnits.map((u) => ({ ...u, cardsA: u.cardsA.map(assumeSurchargeRelief) }));
       const alt = computeFiling({ ...engineInput, properties: assumed }, assumedUnits).calc.result;
-      calc.result = withSurchargeReliefReference(calc.result, alt);
+      calc.result = withSurchargeReliefReference(calc.result, alt, [...engineInput.properties, ...gbCarryoverUnits.flatMap((u) => u.cardsA)]); // SR1225-121
     }
     const result = calc.result;
     // 양도일과 같은 날 취득한 권리를 보유로 세면 어느 자산의 결론이 달라질 때만 확인 필요를 싣는다(코드 리뷰 결정 #1) — 단건과 같은 고지.

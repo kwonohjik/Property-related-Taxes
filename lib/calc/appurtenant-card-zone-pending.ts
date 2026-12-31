@@ -47,3 +47,21 @@ export function appurtenantCardsZoneMessage(
     "비사업용 토지로 과세됩니다 (소득세법 §104의3①5호·시행령 §154⑦·§167의5·§168의12)."
   );
 }
+
+/**
+ * SR1225-05(Q-4 (가)) — 주 자산 주택 카드 + 함께 양도 부수토지 카드인데 주택 카드의 건물 정착면적이 비었는가. ⑧ `appurtenantCardsFootprintError`와
+ * ⑫ `refineAppurtenantCardsFootprint`가 같은 술어를 읽는다. 비면 route가 짝 주택 정보(`primaryContextForCompanionRate`)를 만들지 않아 부수토지 카드가
+ * 1세대1주택 단위에서 빠지고 다주택 중과 판정도 받지 못한다(조용한 일반 토지 계산). 세율을 직접 지정한 카드도 배율 이내인지가 정해져야 하므로 센다.
+ */
+export function appurtenantCardsFootprintMissing(f: { footprintM2: number; appurtenantCardCount: number }): boolean {
+  return f.appurtenantCardCount > 0 && !(f.footprintM2 > 0);
+}
+
+/** ⑧·⑫ 공용 문구(SR1225-05) — `label`은 ⑧이 「자산 N」, ⑫는 빈 문자열. */
+export function appurtenantCardsFootprintMessage(label: string): string {
+  const head = label ? `${label}: ` : "";
+  return (
+    `${head}함께 양도하는 주택부수토지 카드가 있으면 주택 카드의 건물 정착면적(㎡)을 입력하세요 — 정착면적 × 지역별 배율로 부수토지 카드가 ` +
+    "배율 이내(1세대1주택 비과세·다주택 중과 판정에서 주택과 함께 봄)인지 초과(비사업용 토지)인지 가릅니다 (소득세법 §89①3호·§104⑦·시행령 §154⑦)."
+  );
+}

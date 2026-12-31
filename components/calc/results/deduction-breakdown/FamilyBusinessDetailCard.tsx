@@ -8,14 +8,20 @@
 
 import { resolveFamilyBusinessHeirId } from "@/lib/tax-engine/deductions/family-business";
 import { familyBusinessReasonLabel } from "@/lib/calc/family-business-reason-label";
+import { deductsFamilyBusinessSecuredDebt } from "@/lib/tax-engine/deductions/family-business-value";
 import { useState } from "react";
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import type {
   FamilyBusinessDeductionDetail,
+  FamilyBusinessRequirementKey,
 } from "@/lib/tax-engine/types/inheritance-family-business.types";
 import type { Heir, HeirRelation } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { formatBillion, DetailTable, DetailRow, SubTotalRow, ExpandButton, PrintExpandable } from "./shared";
 import { familyBusinessCap } from "@/lib/tax-engine/deductions/family-business";
+import { usesPre2016FamilyBusinessNumbering } from "@/lib/tax-engine/deductions/family-business-article-refs";
+import { familyBusinessOfficerItem } from "@/lib/tax-engine/deductions/family-business-article-refs";
+import { inheritanceDeductionArticles } from "@/lib/tax-engine/data/inheritance-deduction-article";
+import { shortArticle } from "@/lib/tax-engine/data/inheritance-deduction-article";
 
 /** 가업상속인명 resolve — id 직접노출 금지 (feedback_no_internal_id_in_result) */
 function resolveHeirName(heirId: string | undefined, heirs: Heir[] | undefined): string {
@@ -35,11 +41,22 @@ function resolveHeirName(heirId: string | undefined, heirs: Heir[] | undefined):
   return RELATION_LABEL[heir.relation] ?? heir.relation;
 }
 
-const SOURCE_LABEL: Record<"auto" | "override" | "legacy", string> = {
-  auto: "자동판정",
-  override: "수동 보정",
-  legacy: "기존 입력",
-};
+/** 판정 출처 문구. legacy = 날짜·지분으로 판정하지 않은 항목 — 고른 값이 있는지 없는지를 말한다 */
+function sourceLabel(
+  requirements: NonNullable<FamilyBusinessDeductionDetail["resolvedRequirements"]>,
+  key: FamilyBusinessRequirementKey,
+): string {
+  const source = requirements.source[key];
+  if (!source) return "—";
+  const waived = requirements.waived?.[key];
+  if (waived) return waived === "spouse" ? "배우자 간주 충족" : "기회발전특구 특례 면제";
+  if (source === "auto") return "자동판정";
+  if (source === "override") return "수동 보정";
+  // 값이 실리기 전에 저장한 이력
+  const met = requirements.met?.[key];
+  if (met === undefined) return "자동판정 안 함";
+  return met ? "직접 선택" : "판정 자료 없음";
+}
 
 /**
  * 한도표 — 영위 연수별 (§18의2 ①). 상속개시일 시기별 한도·구간 경계(2014~2017 15·20년)를
@@ -93,6 +110,37 @@ export function FamilyBusinessDetailCard({ detail, triggerLabel, triggerValue, h
         </span>
       </div>
 
+      {/* 빠진 사유는 카드를 펼치지 않아도 보인다 */}
+      {detail && !detail.eligible && detail.ineligibleReasons && detail.ineligibleReasons.length > 0 && (
+        <div className="mx-4 mb-2 rounded-md border border-rose-300 bg-rose-50 dark:bg-rose-950/20 dark:border-rose-800 p-2 space-y-1">
+          <p className="text-caption font-semibold text-rose-800 dark:text-rose-200">
+            가업상속공제 자격 미충족 — 공제 적용 불가
+          </p>
+          <ul className="space-y-0.5 text-micro text-rose-700 dark:text-rose-300 list-disc pl-4">
+            {detail.ineligibleReasons.map((r, i) => (
+              <li key={i}>{familyBusinessReasonLabel(r, { deathDate, isMedium: detail.enterpriseSize ? detail.enterpriseSize === "medium" : detail.mediumGuard !== undefined }) ?? r}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {/* 기업별 판정에서 뺀 가업 */}
+      {detail?.excludedBusinesses && (
+        <div
+          className="mx-4 mb-2 rounded-md border border-amber-300 bg-amber-50 dark:bg-amber-950/20 dark:border-amber-800 p-2 space-y-1"
+          data-testid="fb-excluded-businesses"
+        >
+          <p className="text-caption font-semibold text-amber-800 dark:text-amber-200">공제에서 뺀 가업</p>
+          <ul className="space-y-0.5 text-micro text-amber-800 dark:text-amber-300 list-disc pl-4">
+            {detail.excludedBusinesses.map((b, i) => (
+              <li key={i}>
+                {b.label} — {familyBusinessReasonLabel(b.reason, { deathDate, isMedium: b.enterpriseSize === "medium" })}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       {detail && (
         <PrintExpandable open={open}>
         <>
@@ -100,22 +148,8 @@ export function FamilyBusinessDetailCard({ detail, triggerLabel, triggerValue, h
           {detail.usedDirectInput && (
             <div className="mx-4 mb-2 rounded-md border border-violet-200 bg-violet-50 dark:bg-violet-950/20 dark:border-violet-800 p-2">
               <p className="text-caption text-violet-700 dark:text-violet-300">
-                ⓘ 가업상속공제 직접 입력 모드 — 요건 판정 우회 (한도 600억). 사후관리 위반 시 추징 (가업상속 사후관리 계산기에서 확인).
+                ⓘ 가업상속공제 직접 입력 모드 — 요건 판정 우회 (한도 {formatBillion(detail.appliedCap)}). 사후관리 위반 시 추징 (가업상속 사후관리 계산기에서 확인).
               </p>
-            </div>
-          )}
-
-          {/* 자격 미충족 */}
-          {!detail.eligible && detail.ineligibleReasons && detail.ineligibleReasons.length > 0 && (
-            <div className="mx-4 mb-2 rounded-md border border-rose-300 bg-rose-50 dark:bg-rose-950/20 dark:border-rose-800 p-2 space-y-1">
-              <p className="text-caption font-semibold text-rose-800 dark:text-rose-200">
-                가업상속공제 자격 미충족 — 공제 적용 불가
-              </p>
-              <ul className="space-y-0.5 text-micro text-rose-700 dark:text-rose-300 list-disc pl-4">
-                {detail.ineligibleReasons.map((r, i) => (
-                  <li key={i}>{familyBusinessReasonLabel(r, { deathDate, isMedium: detail.mediumGuard !== undefined }) ?? r}</li>
-                ))}
-              </ul>
             </div>
           )}
 
@@ -123,13 +157,13 @@ export function FamilyBusinessDetailCard({ detail, triggerLabel, triggerValue, h
           {detail.eligible && !detail.usedDirectInput && detail.multipleBusinessDetail && (
             <DetailTable>
               <div className="px-3 py-1 text-caption font-semibold text-muted-foreground bg-muted/30">
-                복수가업 순차공제 (상증령 §15④ · 상증칙 §5) — 총한도{" "}
+                복수가업 순차공제 ({usesPre2016FamilyBusinessNumbering(deathDate) ? "당시 조문 없음 — 확인 필요" : "상증령 §15④ · 상증칙 §5"}) — 총한도{" "}
                 {formatBillion(detail.multipleBusinessDetail.totalCap)}
               </div>
               {detail.multipleBusinessDetail.lineItems.map((li) => (
                 <DetailRow
                   key={li.order}
-                  label={`${li.order}순위 ${li.label ?? `영위 ${li.operatingYears}년`} — 잔여 ${formatBillion(li.remainingTotalCapBefore)} · 가액 ${formatKRW(li.value)} · 개별한도 ${formatBillion(li.individualCap)} 중 가장 작은 금액`}
+                  label={`${li.order}순위 ${li.label ?? `영위 ${li.operatingYears}년`}${li.ofzExempt && !detail.ofzExemptionActive ? " (기회발전특구 특례)" : ""} — 잔여 ${formatBillion(li.remainingTotalCapBefore)} · 가액 ${formatKRW(li.value)} · 개별한도 ${formatBillion(li.individualCap)} 중 가장 작은 금액`}
                   value={formatKRW(li.deduction)}
                 />
               ))}
@@ -145,7 +179,7 @@ export function FamilyBusinessDetailCard({ detail, triggerLabel, triggerValue, h
           {detail.eligible && !detail.usedDirectInput && !detail.multipleBusinessDetail && (
             <DetailTable>
               <div className="px-3 py-1 text-caption font-semibold text-muted-foreground bg-muted/30">
-                영위 연수별 한도 (§18의2 ①)
+                영위 연수별 한도 ({shortArticle(inheritanceDeductionArticles(deathDate).familyDefinition)})
               </div>
               {buildCapTable(deathDate).map((row) => (
                 <DetailRow
@@ -161,7 +195,7 @@ export function FamilyBusinessDetailCard({ detail, triggerLabel, triggerValue, h
               />
               {detail.heirShare && detail.heirShare.grossValue !== detail.heirShare.receivedValue && (
                 <DetailRow
-                  label="가업으로 분류한 자산 전체 (담보채무·사업무관자산 차감 후)"
+                  label={`가업으로 분류한 자산 전체 (${deductsFamilyBusinessSecuredDebt(deathDate) ? "담보채무·" : ""}임대 부분·사업무관자산 차감 후)`}
                   value={formatKRW(detail.heirShare.grossValue)}
                   indent
                   muted
@@ -199,14 +233,14 @@ export function FamilyBusinessDetailCard({ detail, triggerLabel, triggerValue, h
           {detail.ofzExemptionActive && (
             <div className="mx-4 mb-2 rounded-md border border-emerald-200 bg-emerald-50/60 dark:bg-emerald-950/20 dark:border-emerald-800 p-2 text-micro text-emerald-800 dark:text-emerald-300">
               <p className="font-semibold">기회발전특구 특례 적용 (상증령 §15㉕)</p>
-              <p>본사 특구 소재·이전 + 상시근무인원 50% 이상 → 2년 내 대표이사 취임 요건 면제</p>
+              <p>본사 특구 소재·이전 + 상시근무인원 50% 이상 → 2년 내 대표이사 취임 요건 면제 (가업이 둘 이상이면 기업별로 판단)</p>
             </div>
           )}
 
           {/* 중견기업 200% 판정 — 가업상속인마다 (별지 제1호서식 부표 1 라.) */}
           {detail.mediumGuard && (
             <div className="mx-4 mb-2 rounded-md border border-sky-200 bg-sky-50/60 dark:bg-sky-950/20 dark:border-sky-800 p-2 text-micro text-sky-800 dark:text-sky-300">
-              <p className="font-semibold mb-1">§18의2② 200% 한도 (중견기업)</p>
+              <p className="font-semibold mb-1">{shortArticle(inheritanceDeductionArticles(deathDate).mediumGuard)} 200% 한도 (중견기업)</p>
               {(detail.mediumGuards ?? [detail.mediumGuard]).map((g, i) => (
                 <div key={g.heirId ?? i}>
                   {detail.mediumGuards && <p className="font-medium">{resolveHeirName(g.heirId, heirs)}</p>}
@@ -222,7 +256,7 @@ export function FamilyBusinessDetailCard({ detail, triggerLabel, triggerValue, h
                       </li>
                       <li>가업상속공제를 받지 않았을 때 산출세액 중 가업상속인 부담분: {formatKRW(g.taxIfNoFBD)}</li>
                       <li>위 부담분 × 200%: {formatKRW(g.cap200pct)}</li>
-                      <li>판정: {g.exceeded ? "초과 — 이 상속인이 받은 가업재산은 공제 배제" : "초과하지 않음"}</li>
+                      <li>판정: {g.exceeded ? `초과 — 이 상속인이 받은 ${detail.mixedSizeGuard ? "중견기업 " : ""}가업재산은 공제 배제` : "초과하지 않음"}</li>
                     </ul>
                   )}
                 </div>
@@ -233,19 +267,19 @@ export function FamilyBusinessDetailCard({ detail, triggerLabel, triggerValue, h
           {/* 요건 자동판정 메타 (Phase 1 — resolvedRequirements) */}
           {detail.resolvedRequirements && (
             <div className="mx-4 mb-2 rounded-md border border-sky-200 bg-sky-50/40 dark:bg-sky-950/20 dark:border-sky-800 p-2 text-micro text-sky-800 dark:text-sky-300 space-y-1">
-              <p className="font-semibold">요건 자동판정 근거 (상증령 §15③2호)</p>
+              <p className="font-semibold">요건 자동판정 근거 ({usesPre2016FamilyBusinessNumbering(deathDate) ? "구 상증령 §15③·④" : "상증령 §15③2호"})</p>
               {/* 가업상속인명 (id 직접 노출 금지) */}
               {fbHeirIds.length > 0 && (
                 <p>가업상속인: {fbHeirIds.map((id) => resolveHeirName(id, heirs)).join(", ")}</p>
               )}
-              <p>신고기한 (§67): {detail.resolvedRequirements.filingDeadline}</p>
+              <p>신고기한 (§67): {detail.resolvedRequirements.filingDeadline} · 말일이 휴일이면 다음 영업일(국세기본법 §5①)</p>
               <ul className="space-y-0.5 list-none pl-1">
                 {/* 피상속인 요건 (Phase 2 — source Partial이므로 optional) */}
                 {detail.resolvedRequirements.source.decedentMajorShareholdingMet && (
                   <li>
                     피상속인 가. 지분 요건:{" "}
                     <span className={detail.resolvedRequirements.source.decedentMajorShareholdingMet === "override" ? "text-amber-700 dark:text-amber-300 font-medium" : ""}>
-                      {SOURCE_LABEL[detail.resolvedRequirements.source.decedentMajorShareholdingMet]}
+                      {sourceLabel(detail.resolvedRequirements, "decedentMajorShareholdingMet")}
                     </span>
                   </li>
                 )}
@@ -253,7 +287,7 @@ export function FamilyBusinessDetailCard({ detail, triggerLabel, triggerValue, h
                   <li>
                     피상속인 나. 대표이사:{" "}
                     <span className={detail.resolvedRequirements.source.decedentCEORequirementMet === "override" ? "text-amber-700 dark:text-amber-300 font-medium" : ""}>
-                      {SOURCE_LABEL[detail.resolvedRequirements.source.decedentCEORequirementMet]}
+                      {sourceLabel(detail.resolvedRequirements, "decedentCEORequirementMet")}
                     </span>
                   </li>
                 )}
@@ -261,33 +295,25 @@ export function FamilyBusinessDetailCard({ detail, triggerLabel, triggerValue, h
                 <li>
                   가. 18세 이상:{" "}
                   <span className={detail.resolvedRequirements.source.heirIsAdult === "override" ? "text-amber-700 dark:text-amber-300 font-medium" : ""}>
-                    {detail.resolvedRequirements.source.heirIsAdult
-                      ? SOURCE_LABEL[detail.resolvedRequirements.source.heirIsAdult]
-                      : "—"}
+                    {sourceLabel(detail.resolvedRequirements, "heirIsAdult")}
                   </span>
                 </li>
                 <li>
                   나. 2년 종사:{" "}
                   <span className={detail.resolvedRequirements.source.heirTwoYearEngagement === "override" ? "text-amber-700 dark:text-amber-300 font-medium" : ""}>
-                    {detail.resolvedRequirements.source.heirTwoYearEngagement
-                      ? SOURCE_LABEL[detail.resolvedRequirements.source.heirTwoYearEngagement]
-                      : "—"}
+                    {sourceLabel(detail.resolvedRequirements, "heirTwoYearEngagement")}
                   </span>
                 </li>
                 <li>
-                  다. 임원취임:{" "}
+                  {familyBusinessOfficerItem(deathDate)}. 임원취임:{" "}
                   <span className={detail.resolvedRequirements.source.heirOfficerByFilingDeadline === "override" ? "text-amber-700 dark:text-amber-300 font-medium" : ""}>
-                    {detail.resolvedRequirements.source.heirOfficerByFilingDeadline
-                      ? SOURCE_LABEL[detail.resolvedRequirements.source.heirOfficerByFilingDeadline]
-                      : "—"}
+                    {sourceLabel(detail.resolvedRequirements, "heirOfficerByFilingDeadline")}
                   </span>
                 </li>
                 <li>
                   라. 대표이사:{" "}
                   <span className={detail.resolvedRequirements.source.heirCEOWithinTwoYears === "override" ? "text-amber-700 dark:text-amber-300 font-medium" : ""}>
-                    {detail.resolvedRequirements.source.heirCEOWithinTwoYears
-                      ? SOURCE_LABEL[detail.resolvedRequirements.source.heirCEOWithinTwoYears]
-                      : "—"}
+                    {sourceLabel(detail.resolvedRequirements, "heirCEOWithinTwoYears")}
                   </span>
                 </li>
               </ul>

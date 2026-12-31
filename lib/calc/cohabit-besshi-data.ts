@@ -81,6 +81,8 @@ export interface Besshi6_2Data {
   // 3. 동거주택 상속공제
   /** ⑩ 공제대상액 = ② 평가가액 × ⑨ 요건충족 지분 합계. 직접 입력이면 공란 */
   deductionBase?: number;
+  /** ⑩에 곱한 상속개시일 당시 공제율(%) — 100%이거나 ⑩이 빈칸이면 없다. ⑩ 항목명 뒤에 적는다 */
+  deductionRatePercent?: number;
   /** ⑪ 한도금액 (6억) */
   cap: number;
   /** ⑫ 동거주택상속공제액 = min(⑩, ⑪) */
@@ -94,6 +96,10 @@ export interface Besshi6_2Data {
 // ─────────────────────────────────────────────
 
 const periodOf = (cy: CohabitYearsResult) => formatCohabitPeriod(cy.effectiveYears, cy.effectiveMonths);
+
+/** ⑤·⑧·⑨ 표시 — 분수 표기가 있으면 그대로, 직접 입력 모드(동거 선언 1인 = 전부)는 %. 화면·PDF 공유 */
+export const besshi6_2ShareText = (label: string | undefined, share: number | undefined): string =>
+  label ?? (share != null ? `${(share * 100).toFixed(0)}%` : "");
 
 /** 정수 금액 비율의 기약분수 표기 */
 function fractionLabel(numerator: number, denominator: number): string {
@@ -204,6 +210,8 @@ export function buildBesshi6_2Data(
   const evaluatedValue = detail.isDirectInput ? undefined : detail.base;
   const deductionBase =
     totalQualifiedShare > 0 && !detail.isDirectInput ? detail.rawDeduction : undefined;
+  const deductionRatePercent =
+    deductionBase != null && detail.rate < 1 ? Math.round(detail.rate * 100) : undefined;
 
   return {
     decedentName,
@@ -220,6 +228,7 @@ export function buildBesshi6_2Data(
     totalQualifiedShare: totalQualifiedShare > 0 ? totalQualifiedShare : undefined,
     totalQualifiedShareLabel,
     deductionBase,
+    deductionRatePercent,
     cap: detail.cap,
     deductionAmount: detail.cappedDeduction,
     notes: detail.isDirectInput
@@ -227,6 +236,9 @@ export function buildBesshi6_2Data(
       : [
           ...((detail.ancillaryLandLimitReduction ?? 0) > 0
             ? [`② — 배율 한도를 넘는 부수토지 ${detail.ancillaryLandLimitReduction!.toLocaleString("ko-KR")}원을 뺀 금액입니다.`]
+            : []),
+          ...((detail.leaseDepositDeducted ?? 0) > 0
+            ? [`② — 「차감할 임대보증금·전세금」에 입력한 ${detail.leaseDepositDeducted!.toLocaleString("ko-KR")}원을 담보채무액과 함께 뺀 금액입니다.`]
             : []),
           ...(detail.rate < 1
             ? [`⑩ — ② × ⑨에 상속개시일 당시 공제율 ${Math.round(detail.rate * 100)}%를 곱한 금액입니다.`]

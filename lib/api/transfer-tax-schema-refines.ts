@@ -12,7 +12,7 @@ import { isPhdEligible } from "@/lib/calc/phd-eligibility";
 import { decedentOrderBasisDate } from "@/lib/calc/decedent-order-basis";
 import { decedentDateUnused } from "@/lib/calc/decedent-date-requirement";
 import { toDate } from "@/lib/api/date-coerce";
-import { nonHousingUseRuleIssues } from "@/lib/calc/non-housing-use-rules";
+import { nonHousingUseRuleIssues, sameHouseholdHoldingStartOf } from "@/lib/calc/non-housing-use-rules";
 import { toOptionalDate } from "@/lib/api/date-coerce";
 import { replacementResidenceMonthsCapMessage } from "@/lib/calc/residence-interval-validate";
 import { cohabitationResidenceMonthsCap } from "@/lib/tax-engine/one-house/residence-months";
@@ -127,6 +127,7 @@ export function addPropertyRefines(
     nonHousingToHousingConversion?: { residentialUseStartDate: string } | null;
     /** 보유 중 주택 외 용도 사용 기간(집행기준 89-154-24) — 판정 메뉴 전용. 날짜 선후·§154⑤ 단서 입력과의 병용을 막는다(⑧과 같은 leaf) */
     nonHousingUsePeriod?: { startDate: string; endDate: string } | null;
+    residencePeriodMonths?: number;
     /** 이월과세(§97의2) — PHD 게이트 비교일 = 증여자 취득일 */
     carryoverTaxation?: { donorAcquisitionDate?: string; donorBuilt?: DonorBuiltWire } | null;
     /** 겸용주택 PHD — mixedUse.preHousingDisclosure 위치 (동일 §164⑦ 게이트 적용) */
@@ -361,10 +362,12 @@ export function addPropertyRefines(
       acquisitionDate: data.acquisitionDate,
       transferDate: data.transferDate,
       hasNonHousingToHousingConversion: !!data.nonHousingToHousingConversion,
+      householdStartDate: sameHouseholdHoldingStartOf(data),
+      residenceMonths: data.residencePeriodMonths,
     })) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        path: i.field === "both" ? ["nonHousingUsePeriod"] : ["nonHousingUsePeriod", i.field],
+        path: i.field === "residence" ? ["residencePeriodMonths"] : i.field === "both" ? ["nonHousingUsePeriod"] : ["nonHousingUsePeriod", i.field],
         message: i.message,
       });
     }

@@ -223,9 +223,9 @@ function validated(a: AssetForm): { msg: string | null; field: string | undefine
 function blockKind(a: AssetForm): "ok" | "h" | "unsup" | "c2hPhd" | "other" {
   const v = validated(a);
   if (v.msg === null) return "ok";
+  if (/조합은 아직 지원하지 않습니다/.test(v.msg)) return "unsup"; // 실가 × PHD도 PHD 토글로 보내므로 칸 이름보다 먼저 가른다
   if (v.field === "usePreHousingDisclosure") return "c2hPhd";
   if (v.field === "mixedAcqHousingPrice") return "h";
-  if (/조합은 아직 지원하지 않습니다/.test(v.msg)) return "unsup";
   return "other";
 }
 

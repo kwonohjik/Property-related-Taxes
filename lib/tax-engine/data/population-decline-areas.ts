@@ -319,3 +319,23 @@ export function classifyPopulationDeclineArea(
   }
   return { kind: null };
 }
+
+/**
+ * SR1225-105 (결정 Q-45 (가) · 추가 결정 2 · 결정 16) — 행을 인구감소지역·관심지역 소재로 읽는가와 그 유형. 중과 12호 다·라목
+ * (`multi-house-surcharge-12ho.ts`), 조특법 §71의2①(`population-decline-71-2.ts`), §71의2 질문 노출(`pop-decline-71-2-scope.ts`)이 이 술어 하나를 쓴다.
+ * - 법정동 코드가 있으면 고시(기준일 현재 목록)가 소재와 유형을 정한다. 목록 밖이면 대상 아님 — 켠 토글 · 유형 라디오는 쓰지 않는다.
+ * - 끈 답(`isPopulationDeclineArea === false`)은 코드와 무관하게 따른다(`inArea: false`).
+ * - 코드가 없으면 켠 토글을 소재로, 유형 라디오를 유형으로 읽는다(고르지 않았으면 `kind` 없음).
+ * `listedKind` — 코드로 찾은 고시 유형(코드가 없거나 목록 밖이면 null). `kind`는 코드가 있으면 `listedKind`, 없으면 켠 토글의 라디오 값이다.
+ */
+export function populationDeclineLocationOf(
+  row: { regionCode?: string; isPopulationDeclineArea?: boolean; populationAreaType?: "decline" | "interest" },
+  asOf: Date | string | undefined,
+): { inArea: boolean; kind?: "decline" | "interest"; listedKind: "decline" | "interest" | null } {
+  if (row.regionCode) {
+    const listedKind = classifyPopulationDeclineArea(row.regionCode, asOf).kind;
+    return { inArea: listedKind !== null && row.isPopulationDeclineArea !== false, kind: listedKind ?? undefined, listedKind };
+  }
+  const on = row.isPopulationDeclineArea === true;
+  return { inArea: on, kind: on ? row.populationAreaType : undefined, listedKind: null };
+}

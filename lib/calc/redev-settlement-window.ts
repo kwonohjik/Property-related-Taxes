@@ -4,6 +4,7 @@
  *
  * 청산금은 종전 부동산 일부의 양도이고 양도시기는 소유권이전 고시일의 다음날이라(법규재산2012-358 · 집행기준 98-162-14) 중과도 그 날로 판정한다.
  * 동시신고는 세율이 하나라 신축주택 양도일의 결론이 청산금 몫에도 걸린다. 다른 해면 엔진이 청산금분을 빼므로 막지 않는다.
+ * SR1225-33 · 추가 결정 12 — 주택 출자 신축주택이 경과조치(나목 · 다목)로 유예돼도 청산금 양도일이 유예 기간 밖이면 막는다(F1은 고지만 했다).
  */
 import { toOptionalDate } from "@/lib/api/date-coerce";
 import { checkGracePeriodExemption } from "@/lib/tax-engine/multi-house-surcharge-exclusion";
@@ -44,7 +45,10 @@ function meetsTransition(sale: string, grace: SettlementWindowGracePeriod | unde
   ).suspended;
 }
 
-/** 보유 2년(영 §167의3①12의2 본문)을 못 채운 신축주택인가. 기산일을 모르면 아니라고 본다. */
+/**
+ * 유예의 보유 2년(`SURCHARGE_TRANSITION_CLAUSE`의 네 호 — 영 §167의10①12의2 · §167의3①12의2 · §167의11①12호 · §167의4③6의2)을
+ * 못 채운 신축주택인가. 기산일을 모르면 아니라고 본다.
+ */
 function shortHeld(holdingStart: string | undefined, sale: string): boolean {
   const start = toOptionalDate(holdingStart);
   const transferDate = toOptionalDate(sale);
@@ -67,7 +71,7 @@ export function redevSettlementWindowIssue(f: {
   isRegulatedArea: boolean;
   /** 세대의 주택 수 + 조합원입주권 · 분양권 수 */
   housePlusRights: number;
-  /** 한시 유예 나 · 다목 경과조치 입력 — 요건을 채우면 유예 기간 뒤의 신축주택도 유예되어 막지 않고 고지한다 */
+  /** 한시 유예 나 · 다목 경과조치 입력 — 요건을 채우면 유예 기간 뒤의 신축주택도 유예된다(주택 출자는 청산금 양도일이 유예 기간 밖이면 막는다 — 추가 결정 12) */
   gracePeriod?: SettlementWindowGracePeriod;
   /**
    * 토지만 출자한 신축주택의 유예 보유기간 기산일(준공일 · 세대원 건물 통산이면 그 건물 취득일). 2년 미만이면 유예 기간 안이어도 중과다.
@@ -86,5 +90,8 @@ export function redevSettlementWindowIssue(f: {
     const suspended = (inSuspensionWindow(sale) || transition) && !shortHeld(f.landHoldingStart, sale);
     return sale >= MULTI_HOUSE_SURCHARGE_START_DATE && !suspended ? REDEV_LAND_SETTLEMENT_MESSAGE : null;
   }
-  return !transition && straddlesSuspensionWindow(settle, sale) ? REDEV_SETTLEMENT_WINDOW_MESSAGE : null;
+  // SR1225-33 · 추가 결정 12 — 주택 출자: 신축주택이 경과조치(나목 · 다목)로 유예되고 청산금 양도일이 유예 기간 밖(2026.5.10. 이후)이면 갈린다 — 막는다.
+  //   청산금 양도일이 유예 기간 안이면 두 몫 모두 유예라 막지 않는다.
+  if (transition) return settle > SURCHARGE_SUSPENSION_TRANSFER_DATE_WINDOW.end ? REDEV_SETTLEMENT_WINDOW_MESSAGE : null;
+  return straddlesSuspensionWindow(settle, sale) ? REDEV_SETTLEMENT_WINDOW_MESSAGE : null;
 }

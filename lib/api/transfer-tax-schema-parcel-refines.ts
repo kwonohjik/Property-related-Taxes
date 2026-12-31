@@ -61,7 +61,8 @@ export function refineParcelMethodForInheritedOrGifted(data: ParcelRefineInput, 
 }
 
 /** ⑧ `hasHousingInBundle`(`transfer-tax-validate-asset.ts`)의 와이어 짝 — 겸용주택은 ④가 따로 접어 보내는 종류명까지 센다. */
-const HOUSING_KINDS: ReadonlySet<string> = new Set(["housing", "mixed-use-house", "mixed_use_house", "right_to_move_in", "presale_right"]);
+// SR1225-28 — 재개발 완공 아파트도 주택(⑧ `hasHousingInBundle`과 같은 범위)
+const HOUSING_KINDS: ReadonlySet<string> = new Set(["housing", "mixed-use-house", "mixed_use_house", "redevelopment_apt", "right_to_move_in", "presale_right"]);
 
 type BundleParcelCompanion = ParcelRefineInput & { assetKind?: string; landNature?: string; acquisitionDate?: unknown; buildingFootprintArea?: number };
 

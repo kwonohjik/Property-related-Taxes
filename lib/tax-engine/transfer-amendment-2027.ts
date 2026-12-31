@@ -96,6 +96,8 @@ const isNonResident = (input: TransferTaxInput): boolean => input.transferorNonR
 /** 세대 1주택인가 — 비과세 판정이 섰거나(고가주택 초과분 과세 포함), 실제 1세대 1주택. 비거주자는 개정 규정에서 빠진다(소득세법 §121②). */
 function isOneHouseSale(input: TransferTaxInput, r: TransferTaxResult): boolean {
   if (isNonResident(input)) return false;
+  // §155⑳은 임대주택을 함께 보유한 세대다 — 부분 비과세 표지가 있어도 실제 1주택일 때만(수도권 이주 감면 조특법 §71의3①2호는 다른 주택이 없어야 한다).
+  if (r.rentalHousingExceptionDetail?.applied === true) return isActualOneHouse(input);
   if (r.isPartialExempt === true || r.isExemptCore === true) return true;
   return isActualOneHouse(input);
 }
@@ -109,7 +111,8 @@ function isOutsideLongResidenceDeduction(input: TransferTaxInput, r: TransferTax
 
 export function amendment2027NoticesForTransfer(input: TransferTaxInput, r: TransferTaxResult): Amendment2027Notice[] {
   const splitNbl = r.splitDetail?.nonBusinessLandPart;
-  const hasNoGain = r.transferGain <= 0;
+  // 12억원 안분 · 파트 통산 뒤에는 양도차익 합계가 0 이하여도 과세표준이나 기본공제가 있을 수 있다 — 그때는 차손이 아니다.
+  const hasNoGain = r.transferGain <= 0 && r.taxBase <= 0 && r.basicDeduction <= 0;
   const nonResident = isNonResident(input);
   // 단건 차손은 세액이 없어 어느 규정도 닿지 않는다. 집계(`skipBasicDeduction`)는 중과·비사업용 세율이 차손 통산의 세율군을 가르므로 남긴다.
   // 비과세 결과의 양도차익 0은 차손이 아니다 — 비거주자에게는 그 비과세가 적용되지 않을 수 있다.

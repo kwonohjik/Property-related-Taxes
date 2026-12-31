@@ -21,7 +21,7 @@ const JEONJU = (housing: string): J =>
     regionCode: "5211113600", addressJibun: "전북특별자치도 전주시 완산구 효자동1가 1",
     mixedTransferHousingPrice: housing, mixedTransferCommercialBuildingPrice: "44000000", mixedTransferLandPricePerSqm: "100000",
   });
-const EXCEEDS = "지방 저가주택 중과배제를 적용하지 않았습니다";
+const EXCEEDS = "가액기준 지역 · 양도 당시 기준시가 3억원 이하 주택 중과배제를 적용하지 않았습니다"; // SR1225-133 — 「지방」 표기를 고쳤다
 const ANALOGY = "소형주택 판정 기준(양도소득세 집행기준 104-167의10-6)을 유추했습니다 — 확인 필요";
 
 describe("SR1225-73 전주(조정대상지역) · 2022-03-01 양도 — 주택분 2.9억, 건물 전체 3억 초과", () => {

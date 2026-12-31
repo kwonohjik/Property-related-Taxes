@@ -77,7 +77,7 @@ export const maxAnnualBasicDeductionUsed = (transferYear: number): number =>
 type JudgeInput = Pick<
   TransferTaxInput,
   | "transferDate" | "propertyType" | "transferPrice" | "totalPropertyTransferPrice" | "isUnregistered" | "isOneHousehold" | "householdHousingCount"
-  | "houses" | "sellingHouseId" | "presaleRights" | "residencePeriodMonths" | "ownershipRatio" | "soleSplitAcquisition" | "transferType"
+  | "houses" | "sellingHouseId" | "presaleRights" | "undatedRightCount" | "residencePeriodMonths" | "ownershipRatio" | "soleSplitAcquisition" | "transferType"
   | "acquisitionCause" | "longResidenceFacts" | "longResidenceCard" | "transferorNonResidentAtTransfer"
   | "redevelopment" | "decedentSameHouseholdBeforeInheritance" | "decedentCohabitationResidenceMonths" | "giftHouseholdBasis"
   | "rentalHousingException" | "selfOwns" | "buildingOwnerSameHousehold"
@@ -97,7 +97,7 @@ export const isHouseCountedRight = (r: PresaleRight): boolean => presaleRightCou
 export type SoleHouseFacts = Pick<JudgeInput, "selfOwns" | "buildingOwnerSameHousehold"> & {
   rentalHousingException?: { applyException: boolean; rentalUnits?: readonly unknown[] };
 };
-export type ActualOneHouseFacts = Pick<JudgeInput, "isOneHousehold" | "householdHousingCount" | "houses" | "sellingHouseId" | "presaleRights"> & SoleHouseFacts;
+export type ActualOneHouseFacts = Pick<JudgeInput, "isOneHousehold" | "householdHousingCount" | "houses" | "sellingHouseId" | "presaleRights" | "undatedRightCount"> & SoleHouseFacts;
 
 /**
  * 주택 수가 1로 입력돼 있어도 이 세대의 1주택이 아닌가. 화면의 고지 · 질문 범위도 이 함수를 쓴다.
@@ -112,6 +112,7 @@ export const isActualOneHouse = (i: ActualOneHouseFacts): boolean =>
   i.isOneHousehold === true &&
   i.householdHousingCount === 1 &&
   !(i.presaleRights ?? []).some(isHouseCountedRight) &&
+  !((i.undatedRightCount ?? 0) > 0) && // SR1225-36 — 개수만 받은 권리도 주택 수에 들어간다
   (i.houses ?? []).filter((h) => h.id !== i.sellingHouseId).length === 0 &&
   !isNotSoleHouse(i);
 
@@ -211,6 +212,37 @@ export function allocateExcessToHousing(
     left -= amounts[i];
   }
   return { amounts, left };
+}
+
+/**
+ * 파트 배분의 상한 — 주택 파트가 받는 공제(일반분 + 초과분) 합은 «그 주택의 양도소득금액» `houseCap`을 넘지 않는다(§103① 단서).
+ * 건물 차손이 다른 세율 파트에도 통산되면 통산 뒤 주택 파트 소득이 `houseCap`보다 커질 수 있다. 넘는 몫은 **일반분**만 덜어
+ * 주택이 아닌 소득이 남은 파트로 옮긴다 — 배분 합계는 그대로다. `priority`는 배분 순서(앞이 먼저 받는다 — 덜 때는 뒤부터).
+ */
+export function capHouseShare(
+  allocated: readonly number[],
+  parts: readonly { income: number; housing: number; excess: number }[],
+  priority: readonly number[],
+  houseCap: number,
+): number[] {
+  const out = [...allocated];
+  const otherOf = (i: number) => parts[i].income - parts[i].housing;
+  let over = out.reduce((s, v, i) => s + Math.max(0, v - otherOf(i)), 0) - houseCap;
+  if (over <= 0) return out;
+  let moved = 0;
+  for (const i of [...priority].reverse()) {
+    const t = Math.max(0, Math.min(over, out[i] - otherOf(i), out[i] - parts[i].excess));
+    out[i] -= t;
+    over -= t;
+    moved += t;
+  }
+  for (const i of priority) {
+    const t = Math.min(moved, Math.max(0, otherOf(i) - out[i]));
+    out[i] += t;
+    moved -= t;
+  }
+  // 옮길 자리가 모자라면 손대지 않는다 — 배분 합이 기본공제와 달라지면 파트 계산이 통째로 후퇴한다.
+  return over > 0 || moved > 0 ? [...allocated] : out;
 }
 
 /**

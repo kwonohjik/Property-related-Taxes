@@ -8,7 +8,7 @@
  */
 import type { MixedUseGainBreakdown } from "@/lib/tax-engine/types/transfer-mixed-use.types";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
-import { LTHD_EXCLUSION_LABEL } from "@/lib/tax-engine/legal-codes/transfer-house";
+import { lthdExclusionLabel } from "@/lib/tax-engine/legal-codes/transfer-house";
 import { nblExclusionBannerText } from "@/components/calc/results/transfer/nbl-surcharge-exclusion-label";
 import { NBL } from "@/lib/tax-engine/legal-codes";
 import { MIXED_USE } from "@/lib/tax-engine/legal-codes/transfer-mixed-use";
@@ -145,7 +145,7 @@ export function MixedUseNblSection({ nb, landTransferGain, nonBusinessTransferRa
       <Row
         label={unregistered ? "장기보유공제 (배제)" : `장기보유공제 (표1, ${fmtPct(nb.longTermDeductionRate)})`}
         value={`△ ${fmt(nb.longTermDeductionAmount)}`}
-        formula={unregistered ? LTHD_EXCLUSION_LABEL.unregistered : "토지 보유연수×2% (최대 30%)"}
+        formula={unregistered ? lthdExclusionLabel("unregistered", transferDate) : "토지 보유연수×2% (최대 30%)"}
       />
       <DivRow />
       <Row

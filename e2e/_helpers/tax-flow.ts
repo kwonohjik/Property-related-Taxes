@@ -106,6 +106,14 @@ export async function addLandAsset(
   }
 }
 
+/** 카드마다 다른 기본 주민번호 — 같은 번호 두 장은 「같은 사람」으로 계산이 막힌다. 생년월일·성별은 모두 같다 */
+const defaultRrnSeq = new WeakMap<Page, number>();
+function nextDefaultRrn(page: Page): string {
+  const seq = defaultRrnSeq.get(page) ?? 0;
+  defaultRrnSeq.set(page, seq + 1);
+  return `700101-1${String(seq).padStart(6, "0")}`;
+}
+
 /**
  * 상속인 추가 헬퍼 — 2단계 picker(2026-06-10 테이블 뷰 개편 이후).
  *
@@ -128,7 +136,7 @@ export async function addHeir(
   kind: "heir" | "legatee" | "substitute" | "corporate" | "other",
   relation?: "spouse" | "child" | "lineal_ascendant" | "sibling",
   opts: {
-    /** 주민번호(생년월일·성별 의존 케이스). 기본 700101-1000000. corporate는 무시. */
+    /** 주민번호(생년월일·성별 의존 케이스). 기본 700101-1000000, 둘째부터 -1000001… corporate는 무시. */
     residentNumber?: string;
     /**
      * true면 모달을 닫지 않음 — 모달 안에서 상속인 속성(법인 영리 여부·대습 패널·장애인·
@@ -165,7 +173,7 @@ export async function addHeir(
     if (kind !== "corporate") {
       const rrnInput = heirDialog.getByPlaceholder("앞 6자리-뒤 7자리");
       if (await rrnInput.isVisible().catch(() => false)) {
-        await rrnInput.fill(opts.residentNumber ?? "700101-1000000");
+        await rrnInput.fill(opts.residentNumber ?? nextDefaultRrn(page));
       }
     }
     if (!opts.keepModalOpen) {

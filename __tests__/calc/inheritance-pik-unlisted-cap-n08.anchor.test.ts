@@ -202,12 +202,15 @@ describe("사전증여 — 상속인이 미리 증여받은 재산", () => {
     expect(echo({ ...land, giftDate: "2016-05-11" })).toBeUndefined();
     expect(echo({ ...land, giftDate: "2016-05-12" })).toMatchObject({ realEstate: 10 * E });
     expect(echo({ ...land, isHeir: false, beneficiaryType: undefined, doneeId: undefined, giftDate: "2023-05-01" })).toBeUndefined();
-    // 「상속인에게 증여」를 끈 행(사위 등)과 후순위 형제는 beneficiaryType이 "legatee"여도 수유자가 아니다 — 수유자 카드를 고른 행만
-    const echoOf = (doneeId: string | undefined) =>
-      run(items, "2026-05-12", [gift({ ...land, isHeir: false, beneficiaryType: "legatee", doneeId, giftDate: "2023-05-01" })], { heirs: [KID, LEGATEE, SIBLING], deductionInput: { heirs: [KID, LEGATEE, SIBLING] } }).paymentInKindGifts;
+    // 「상속인에게 증여」를 끈 행(사위 등)과 후순위 형제는 beneficiaryType이 "legatee"여도 수유자가 아니다 — 유증받은 수유자 카드를 고른 행만
+    //   (유증이 없으면 수유자가 아니다 — 상증법 §2 5호, 사용자 결정 2026-12-28)
+    const bequest = item("유증", "cash", 1 * E, { heirAllocations: [{ heirId: "g", amount: 1 * E }] });
+    const echoOf = (doneeId: string | undefined, estate = items) =>
+      run(estate, "2026-05-12", [gift({ ...land, isHeir: false, beneficiaryType: "legatee", doneeId, giftDate: "2023-05-01" })], { heirs: [KID, LEGATEE, SIBLING], deductionInput: { heirs: [KID, LEGATEE, SIBLING] } }).paymentInKindGifts;
     expect(echoOf(undefined)).toBeUndefined();
     expect(echoOf("s")).toBeUndefined();
-    expect(echoOf("g")).toMatchObject({ realEstate: 10 * E });
+    expect(echoOf("g")).toBeUndefined();
+    expect(echoOf("g", [...items, bequest])).toMatchObject({ realEstate: 10 * E });
   });
 });
 

@@ -74,6 +74,7 @@ export const baseItemSchema = z.object({
         deemedGiftValue: z.number().nonnegative(),
         giftDeduction: z.number().nonnegative(),
       }),
+      directGift: z.object({ value: z.number().nonnegative(), corpTaxShare: z.number().nonnegative() }).optional(),
     })
     .optional(),
   // 구 §41의2② 초과배당 소득세 상당액 공제 이관분 — ⑫ strip 방지(빠지면 마법사가 공제 없이 계산한다)
@@ -143,6 +144,8 @@ export const baseItemSchema = z.object({
       "other",
     ])
     .optional(),
+  // [개인가업] 임대 부분 가액 — 누락 시 z.object가 strip해 공제에서 빠지지 않는다(⑫)
+  familyBusinessLeasedValue: z.number().nonnegative().optional(),
   // 거주지 자동 검증 좌표 (PR-E F-10, §16②1호나)
   estateLatLng: z.object({ lat: z.number(), lng: z.number() }).optional(),
   fishingAnchorLatLng: z
@@ -159,6 +162,14 @@ export const baseItemSchema = z.object({
       detail: z.string().optional(),
       pnu: z.string().optional(),
     })
+    .optional(),
+  // 별지 9호 부표 8 표시 전용 (strip 방지)
+  artworkInfo: z
+    .object({ workCode: z.string().optional(), artist: z.string().optional(), title: z.string().optional(), year: z.string().optional(), material: z.string().optional(), size: z.string().optional() })
+    .optional(),
+  // 별지 1호 부표 2 표시 전용 (strip 방지)
+  corporateBusinessAssets: z
+    .array(z.object({ kind: z.enum(["land", "building", "equipment"]), name: z.string(), value: z.number().nonnegative().optional() }))
     .optional(),
   // 법인 사업무관자산 (PR-C F-8, 시행령 §15⑤2호 + §16⑤2호)
   corporateNonBusinessAssets: z
@@ -182,6 +193,8 @@ export const baseItemSchema = z.object({
   // D4: 영농 사용 개시일 (D-4, §16⑤1호 자동판정, 2026-06-04) — YYYY-MM-DD string, Date 변환 금지
   // farmingUseStartDate 입력 시 deathDate 대비 자동판정, 미입력 시 farmingUsedTwoYears fallback
   farmingUseStartDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD 형식").optional(),
+  // §16⑤1호 취득일 — 취득 2년 이내 자산은 영농상속재산에서 뺀다
+  farmingAcquisitionDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD 형식").optional(),
   // §74 지정문화유산 등 징수유예 (상증법 §74 / 상증령 §76①) — base 공통(전 variant 전파)
   culturalHeritageType: z
     .enum(["heritage_data", "museum", "designated", "natural_monument"])

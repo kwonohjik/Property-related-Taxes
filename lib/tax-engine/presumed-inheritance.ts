@@ -46,6 +46,7 @@ import type {
   PresumedInheritanceItem,
   PresumedInheritanceItemResult,
   PresumedRowPeriod,
+  PresumedUse,
   CalculationStep,
 } from "./types/inheritance-gift.types";
 
@@ -164,6 +165,15 @@ export function needsVerifiedSplit(item: PresumedInheritanceItem, deathDate: str
   return resolvePresumedAmounts(item, deathDate).needsSplit;
 }
 
+/** 사용처 소명금액 합계 */
+export const presumedUsesTotal = (uses: readonly PresumedUse[]) => uses.reduce((s, u) => s + u.amount, 0);
+
+/** 사용처 상세를 넣었으면 그 합계가 확인 금액과 같아야 부표 4(을)가 (갑)과 맞는다 */
+function usesIssue(name: string, uses: readonly PresumedUse[] | undefined, verified: number): string | null {
+  if (!uses?.length || presumedUsesTotal(uses) === verified) return null;
+  return `${name}의 사용처별 소명금액 합계 ${won(presumedUsesTotal(uses))}이 사용처 확인 금액 ${won(verified)}과 다릅니다. 사용처 소명의 금액을 다시 입력하세요.`;
+}
+
 /** 항목 금액·명세 오류 문구, 없으면 null — ⑧·단계 진행·⑫가 같은 술어를 쓴다. */
 export function presumedItemIssue(item: PresumedInheritanceItem, deathDate: string | undefined): string | null {
   const category = `추정상속재산 「${CATEGORY_LABEL[item.category] ?? item.category}」`;
@@ -178,6 +188,8 @@ export function presumedItemIssue(item: PresumedInheritanceItem, deathDate: stri
     if (row.verifiedUseAmount > row.amount) {
       return `${name}의 사용처 확인 금액 ${won(row.verifiedUseAmount)}이 ${isDebt ? "부담한 금액" : "받은 금액"} ${won(row.amount)}보다 많습니다.`;
     }
+    const mismatch = usesIssue(name, row.uses, row.verifiedUseAmount);
+    if (mismatch) return mismatch;
   }
 
   const name = rows.length > 0 ? `${category} 합계 금액 칸` : category;
@@ -186,6 +198,8 @@ export function presumedItemIssue(item: PresumedInheritanceItem, deathDate: stri
   if (verified > y1 + y2) {
     return `${name}의 사용처 확인 금액 ${won(verified)}이 처분·인출·부담 금액 합계 ${won(y1 + y2)}보다 많습니다.`;
   }
+  const lumpMismatch = usesIssue(name, item.lumpDetail?.uses, verified);
+  if (lumpMismatch) return lumpMismatch;
   if (!needsVerifiedSplit(item, deathDate)) return null;
   if (verified1Y === undefined) {
     return `${name}의 사용처 확인 금액 중 1년 이내분을 입력하세요. 2년 이내 합계가 5억원에 못 미쳐 1년 이내 금액만 소명대상이므로, 1년 이내분의 확인 금액만 뺍니다. 없으면 0을 입력하세요.`;
@@ -310,6 +324,7 @@ export function evaluatePresumedItem(
     verifiedUseAmount,
     ...(amounts.rows.length > 0 ? { rows: amounts.rows } : {}),
     ...(item.lumpLender ? { lumpLender: item.lumpLender } : {}),
+    ...(item.lumpDetail ? { lumpDetail: item.lumpDetail } : {}),
   };
 
   // 임계 판정

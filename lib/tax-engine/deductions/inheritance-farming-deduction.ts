@@ -5,10 +5,11 @@
  * 모든 export는 inheritance-deductions.ts가 re-export하므로 외부 import 경로 무변경.
  */
 
-import { INH } from "../legal-codes";
+import { farmingIncomeArticle, hasFarmingGrossReceiptTest } from "../data/farming-income-article";
 import type {
   CalculationStep,
   EstateItem,
+  Heir,
 } from "../types/inheritance-gift.types";
 import type {
   FarmingDeductionDetail,
@@ -17,17 +18,30 @@ import type {
   FarmingInheritanceInput,
 } from "../types/inheritance-farming.types";
 import { resolveFarmingDeductionLimit } from "../data/farming-deduction-limit";
+import { farmingYearsAnswerHolds, resolveFarmingDecedentYears } from "../data/farming-deduction-limit";
 import { checkFarmingResidenceCompliance } from "@/lib/calc/farming-residence-check";
 import { getAdjacentSigunguCodes } from "@/lib/geo/administrative-district-adjacency";
+import { farmingWholeTransferCheck } from "@/lib/calc/farming-asset-eligibility";
+import { needsFarmingWholeReceiptConfirm } from "@/lib/calc/farming-asset-eligibility";
+import { FARMING_WHOLE_RECEIPT_UNCONFIRMED_REASON } from "@/lib/calc/farming-asset-eligibility";
+import { FRAUD_TRACK_FROM } from "./farming-post-mgmt";
+import { inheritanceDeductionArticles } from "../data/inheritance-deduction-article";
 
 // ============================================================
 // 영농 자격 평가
 // ============================================================
 
+/**
+ * §18의3⑥ 조세포탈·회계부정 배제 — 2023.1.1. 이후 상속개시분 (법률 제19195호 부칙 §8②).
+ * 입력 화면이 칸을 보일지도 이 술어로 정한다. 상속개시일이 비면 현행 규정.
+ */
+export const farmingFraudExclusionApplies = (deathDate?: string): boolean =>
+  !deathDate || deathDate >= FRAUD_TRACK_FROM;
+
 /** 단독으로 공제를 배제하는 사유 — 있으면 다른 요건을 보지 않는다 */
-function standaloneExclusion(input: FarmingInheritanceInput): string | undefined {
+function standaloneExclusion(input: FarmingInheritanceInput, deathDate?: string): string | undefined {
   // §18의3⑥ 조세포탈·회계부정 — 우선 배제
-  if (input.hasTaxFraudConviction) return "§18의3⑥ — 조세포탈·회계부정 형 확정 (공제 배제)";
+  if (input.hasTaxFraudConviction && farmingFraudExclusionApplies(deathDate)) return "§18의3⑥ — 조세포탈·회계부정 형 확정 (공제 배제)";
   // §16② 단서 — 영농상속 후 최대주주 사망 상속 (corporate 전용, F-9 2026-05-21)
   // KoreanLaw MCP 검증: 시행령 §16② 단서 — "제2호에 해당하는 경우로서 영농상속이 이루어진 후에
   // 영농상속 당시 최대주주등에 해당하는 사람(영농상속을 받은 상속인은 제외한다)의 사망으로 상속이
@@ -46,7 +60,7 @@ function standaloneExclusion(input: FarmingInheritanceInput): string | undefined
  * KoreanLaw 검증 2026-06-04: §16⑭1호 = 사업소득금액+총급여 3,700만 이상
  *                             §16⑭2호 = 사업소득 총수입금액 소령§208⑤2호 기준 이상 (2026.2.27 신설)
  *
- * @param who 누구의 소득인지 — 상속인별 평가를 켠 경우의 일괄 칸은 「피상속인 」
+ * @param who 누구의 소득인지 — 상속인별 평가를 켰거나 상속인 쪽을 보지 않는 경우의 일괄 칸은 「피상속인 」
  */
 function disqualifyingReasons(
   type: FarmingInheritanceInput["type"],
@@ -57,13 +71,11 @@ function disqualifyingReasons(
   if (type !== "personal") return [];
   const reasons: string[] = [];
   if (flags.hasDisqualifyingIncome === true) {
-    reasons.push(`§16⑭1호 — ${who}사업소득금액+총급여 3,700만원 이상 과세기간 (직접 종사 부정)`);
+    reasons.push(`${farmingIncomeArticle(deathDate).label} — ${who}사업소득금액+총급여 3,700만원 이상 과세기간 (직접 종사 부정)`);
   }
   // §16⑭2호는 2026.2.27 신설 — 부칙: 영 시행일 이후 상속개시분부터 적용 (P-4).
-  //   구(舊) 상속에 소급 결격 금지. undefined=적용(legacy·엔진은 항상 deathDate 보유).
-  //   suggest G3(§16⑤ 담보채무 2026-02-27) 게이팅과 동일 컨벤션.
-  const grossReceiptEffective = deathDate === undefined || deathDate >= "2026-02-27";
-  if (grossReceiptEffective && flags.hasDisqualifyingGrossReceipt === true) {
+  //   구(舊) 상속에 소급 결격 금지. 상속개시일 미상=적용(legacy·엔진은 항상 deathDate 보유).
+  if (hasFarmingGrossReceiptTest(deathDate) && flags.hasDisqualifyingGrossReceipt === true) {
     reasons.push(
       `§16⑭2호 — ${who}사업소득 총수입금액 소령§208⑤2호 기준 이상 과세기간 (직접 종사 부정, 2026.2.27 신설)`,
     );
@@ -71,15 +83,35 @@ function disqualifyingReasons(
   return reasons;
 }
 
-/** 피상속인 요건 §16② */
-function decedentReasons(input: FarmingInheritanceInput): string[] {
+/**
+ * 상속인 본인의 §16⑭ 소득을 보지 않는 경우 — ⑭은 「직접 영농에 종사하지 않은 것으로 본다」는 규정이라
+ * 직접 종사 요건이 없는 상속인(후계자 — §16③ 후단 · 2년 종사 면제 — §16③1호가목 단서)에게는 판정할 것이 없다.
+ * 피상속인 요건(§16②1호가)에는 면제가 없어 피상속인의 소득은 그대로 본다.
+ *
+ * 2016.2.5. 전 시행본(구 §16⑥)은 범위를 §16①~③ 전체로 적어 그대로 둔다.
+ * 직접 다룬 해석례는 찾지 못했다(확인 필요 — 사용자 결정 2026-12-26).
+ */
+export function isHeirIncomeTestExempt(
+  input: Pick<FarmingInheritanceInput, "decedentEarlyDeath">,
+  heir: Pick<FarmingHeirAssessment, "isDesignatedSuccessor">,
+  deathDate?: string,
+): boolean {
+  if (deathDate && deathDate < "2016-02-05") return false;
+  return heir.isDesignatedSuccessor === true || input.decedentEarlyDeath === true;
+}
+
+/** 피상속인 요건 §16② — 종사·경영 기간 연수는 상속개시일을 따른다 */
+function decedentReasons(input: FarmingInheritanceInput, deathDate?: string): string[] {
+  const years = resolveFarmingDecedentYears(deathDate);
   if (input.type === "corporate") {
-    return input.decedentCorporateMet
+    return farmingYearsAnswerHolds(input.decedentCorporateMet, input.decedentCorporateAnsweredYears, deathDate)
       ? []
-      : ["§16②2호 — 피상속인 법인 8년 경영 + 최대주주 50%+ 미충족"];
+      : [`§16②2호 — 피상속인 법인 ${years}년 경영 + 최대주주 50%+ 미충족`];
   }
   return [
-    ...(input.decedentEightYearFarming ? [] : ["§16②1호가 — 피상속인 8년 직접 영농 종사 미충족"]),
+    ...(farmingYearsAnswerHolds(input.decedentEightYearFarming, input.decedentFarmingAnsweredYears, deathDate)
+      ? []
+      : [`§16②1호가 — 피상속인 ${years}년 직접 영농 종사 미충족`]),
     ...(input.decedentResidenceMet ? [] : ["§16②1호나 — 피상속인 거주지 미충족"]),
   ];
 }
@@ -98,8 +130,8 @@ function heirReasons(
   if (!skip2Year && !heir.heirTwoYearFarming) {
     reasons.push(
       input.type === "personal"
-        ? "§16③1호가 — 상속인 2년 직접 영농 종사 미충족 (피상속인 65세 미만 사망 시 면제)"
-        : "§16③2호가 — 상속인 2년 법인 종사 미충족",
+        ? "§16③1호가 — 상속인 2년 직접 영농 종사 미충족 (피상속인 65세 이전 사망·천재지변 등은 면제)"
+        : "§16③2호가 — 상속인 2년 법인 종사 미충족 (피상속인 65세 이전 사망·천재지변 등은 면제)",
     );
   }
   if (input.type === "personal" && !heir.heirResidenceMet) {
@@ -130,11 +162,13 @@ export function evaluateFarmingEligibility(
   input: FarmingInheritanceInput,
   deathDate?: string,
 ): FarmingEligibilityResult {
-  const excluded = standaloneExclusion(input);
+  const excluded = standaloneExclusion(input, deathDate);
   if (excluded) return toResult([excluded]);
+  // 일괄 칸은 「피상속인 또는 상속인」 — 상속인 쪽을 보지 않는 경우에는 피상속인 것으로 읽는다
+  const who = isHeirIncomeTestExempt(input, input, deathDate) ? "피상속인 " : "";
   return toResult([
-    ...disqualifyingReasons(input.type, input, deathDate),
-    ...decedentReasons(input),
+    ...disqualifyingReasons(input.type, input, deathDate, who),
+    ...decedentReasons(input, deathDate),
     ...heirReasons(input, input),
   ]);
 }
@@ -147,12 +181,12 @@ function commonReasonsForAssessments(
   input: FarmingInheritanceInput,
   deathDate?: string,
 ): { reasons: string[]; standalone: boolean } {
-  const excluded = standaloneExclusion(input);
+  const excluded = standaloneExclusion(input, deathDate);
   if (excluded) return { reasons: [excluded], standalone: true };
   return {
     reasons: [
       ...disqualifyingReasons(input.type, input, deathDate, "피상속인 "),
-      ...decedentReasons(input),
+      ...decedentReasons(input, deathDate),
     ],
     standalone: false,
   };
@@ -178,7 +212,9 @@ export function evaluateFarmingEligibilityForHeir(
   const common = commonReasonsForAssessments(input, deathDate);
   if (common.standalone) return toResult(common.reasons);
   return toResult([
-    ...disqualifyingReasons(input.type, assessment, deathDate),
+    ...(isHeirIncomeTestExempt(input, assessment, deathDate)
+      ? []
+      : disqualifyingReasons(input.type, assessment, deathDate)),
     ...common.reasons,
     ...heirReasons(input, assessment),
   ]);
@@ -188,19 +224,22 @@ export function evaluateFarmingEligibilityForHeir(
  * 공제 여부 최종 판정 — `calcFarmingDeduction`과 입력 화면 미리보기가 함께 쓴다.
  *   - 상속인별 평가를 켜면 공통 사유(피상속인 등)만 보고, 상속인 요건은 자격자 목록으로 본다.
  *   - 자격자가 0명으로 정해지면 받을 상속인이 없으므로 공제하지 않는다(§16⑤ 본문).
+ *   - 2016.2.5. 전 상속은 영농상속재산·상속인(`ctx`)을 주면 「전부」 요건까지 본다.
  */
 export function evaluateFarmingForDeduction(
   input: FarmingInheritanceInput,
   deathDate?: string,
+  ctx?: { estateItems: EstateItem[]; heirs?: Heir[] },
 ): FarmingEligibilityResult {
   const base =
     input.heirAssessments === undefined
       ? evaluateFarmingEligibility(input, deathDate)
       : toResult(commonReasonsForAssessments(input, deathDate).reasons);
   if (!base.eligible) return base;
-  return resolveEffectiveQualifiedHeirIds(input, deathDate)?.length === 0
-    ? toResult(["자격 충족 상속인 0명 — 영농상속재산가액 0 (§16⑤ 본문)"])
-    : base;
+  const qualifiedIds = resolveEffectiveQualifiedHeirIds(input, deathDate);
+  if (qualifiedIds?.length === 0) return toResult(["자격 충족 상속인 0명 — 영농상속재산가액 0 (§16⑤ 본문)"]);
+  const whole = ctx && farmingWholeTransferCheck(ctx.estateItems, input, deathDate, ctx.heirs, qualifiedIds).reason;
+  return whole ? toResult([whole]) : base;
 }
 
 /**
@@ -255,14 +294,29 @@ export function calcFarmingDeduction(
   farming?: FarmingInheritanceInput,
   estateItems?: EstateItem[],
   deathDate?: string,
+  heirs?: Heir[],
+  wholeReceiptConfirmed?: boolean,
 ): {
   deduction: number;
   breakdown: CalculationStep[];
   detail: FarmingDeductionDetail;
 } {
-  const evalResult: FarmingEligibilityResult = farming
-    ? evaluateFarmingForDeduction(farming, deathDate)
-    : { eligible: true, reasons: [] };
+  // 요건을 입력하지 않아도 2016.2.5. 전 「전부」 요건(수유자 수령 등)은 협의분할로 알 수 있다
+  const untypedWhole =
+    !farming && estateItems
+      ? farmingWholeTransferCheck(estateItems, undefined, deathDate, heirs, undefined).reason
+      : null;
+  const baseResult: FarmingEligibilityResult = farming
+    ? evaluateFarmingForDeduction(farming, deathDate, estateItems && { estateItems, heirs })
+    : toResult(untypedWhole ? [untypedWhole] : []);
+  // 2016.2.5. 전 + 분류 자산의 평가액을 넘는 직접 입력액 — 「전부」 확인이 있어야 공제한다
+  const unconfirmed =
+    !wholeReceiptConfirmed &&
+    !!estateItems &&
+    needsFarmingWholeReceiptConfirm(estateItems, farming?.type, deathDate, farmingAssetValue);
+  const evalResult = unconfirmed
+    ? toResult([...baseResult.reasons, FARMING_WHOLE_RECEIPT_UNCONFIRMED_REASON])
+    : baseResult;
   const evaluated = farming !== undefined;
   const safeAssetValue = Math.max(0, farmingAssetValue);
   // G1: 상속개시 연도별 한도 (§18의3① + 부칙) — string 비교, deathDate undefined=현행 30억
@@ -293,6 +347,8 @@ export function calcFarmingDeduction(
             heirAutoMet: r.heirAutoMet,
             decedentMinDistanceKm: r.decedentMinDistanceKm,
             heirMinDistanceKm: r.heirMinDistanceKm,
+            ...(r.decedentOutOfRange && { decedentOutOfRange: r.decedentOutOfRange }),
+            ...(r.heirOutOfRange && { heirOutOfRange: r.heirOutOfRange }),
           };
         })()
       : undefined;
@@ -306,7 +362,7 @@ export function calcFarmingDeduction(
         {
           label: "영농상속공제 (자격 미충족)",
           amount: 0,
-          lawRef: INH.FARMING_DEDUCTION,
+          lawRef: inheritanceDeductionArticles(deathDate).farming,
           note: evalResult.reasons.join(" / "),
         },
       ],
@@ -350,7 +406,7 @@ export function calcFarmingDeduction(
       {
         label: `영농상속공제 (한도 ${(limit / 100_000_000).toLocaleString("ko-KR")}억)`,
         amount: capped,
-        lawRef: INH.FARMING_DEDUCTION,
+        lawRef: inheritanceDeductionArticles(deathDate).farming,
       },
     ],
     detail: {

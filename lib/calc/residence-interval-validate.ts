@@ -40,6 +40,9 @@ const GIFT_PRIOR_HINT =
 const LAND_PART_PRIOR_HINT =
   " 건물 증여 전 증여자와 같은 세대로 거주한 기간은 「건물 증여자와 증여일부터 양도일까지 계속 같은 세대」를 켜고 「건물 증여 전 같은 세대 거주 개월 수」 칸에 입력하세요(토지 파트 거주기간별 공제율과 표2 대상 판정에만 쓰이고 비과세 거주요건에는 쓰이지 않습니다).";
 
+/** 헐고 다시 지은 주택(§154⑧1호) — 「거주기간」 칸은 새 주택 거주만 받고 헐린 주택 거주는 별도 칸이다. */
+const REBUILD_PRIOR_HINT = " 헐린 주택에서 거주한 개월은 「헐린 주택에서 거주한 개월」 칸에 입력하세요.";
+
 /**
  * 기준일이 합가일일 때(`startKind: "merge"`)의 문구 — 토지만 본인 × 같은 세대 합가의 거주기간은 동일세대원으로서 건물 소유자와 함께 거주한 기간만 통산한다
  * (서면인터넷방문상담4팀-331 · 기준-2025-법규재산-0040 · 재산46014-610). 취득일 문구(「취득 전 임차 거주」)는 이 경우 맞지 않는다.
@@ -184,6 +187,8 @@ export function directResidenceMonthsOverflowError(args: {
   giftPriorHint?: boolean;
   /** D2 증여의 「건물 증여 전 같은 세대 거주」 칸이 열려 있으면 true — 상한 초과 오류에 그 칸을 안내한다. */
   landPriorHint?: boolean;
+  /** 「헐린 주택에서 거주한 개월」 칸이 열려 있으면 true(§154⑧1호) — 상한 초과 오류에 그 칸을 안내한다. */
+  rebuildPriorHint?: boolean;
   /** 지분 분할의 첫 카드가 이월과세이고 먼저 취득한 지분이 따로 있으면 true */
   earlierShareHint?: boolean;
   /** 이월과세 증여자 — 기준일이 증여 등기접수일일 때의 문구(`carryoverResidenceBasisText`) */
@@ -207,7 +212,7 @@ export function directResidenceMonthsOverflowError(args: {
   return fieldError(
     field,
     `거주기간: ${months}개월이 취득일(${acquisitionDate})부터 양도일까지의 ${max}개월을 넘습니다. ` +
-      `거주기간은 보유기간 중 거주만 산입됩니다 (소령 §154①·법 §95⑤). 취득 전 임차 거주는 제외하고 입력하세요.${args.giftPriorHint ? GIFT_PRIOR_HINT : args.landPriorHint ? LAND_PART_PRIOR_HINT : ""}`,
+      `거주기간은 보유기간 중 거주만 산입됩니다 (소령 §154①·법 §95⑤). 취득 전 임차 거주는 제외하고 입력하세요.${args.giftPriorHint ? GIFT_PRIOR_HINT : args.landPriorHint ? LAND_PART_PRIOR_HINT : ""}${args.rebuildPriorHint ? REBUILD_PRIOR_HINT : ""}`,
   );
 }
 

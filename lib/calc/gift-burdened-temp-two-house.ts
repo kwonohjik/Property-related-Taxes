@@ -55,6 +55,8 @@ export function giftBurdenedTempTwoHouseRegulatedGate(
   giftDate: string | undefined,
   /** 증여 주택 법정동코드 — ④와 같은 `giftBurdenedRegionCode(item)` */
   regionCode: string | undefined,
+  /** 「양도시 조정대상지역」 실효값(④가 싣는 값) — 직접 입력한 주소로 판정한 값을 받는다. 없으면 저장값 */
+  isRegulatedAtGift?: boolean,
 ): { regulated: RegulatedVerdict; newAcquisitionDate: string } | null {
   const tt = bgt.temporaryTwoHouse;
   if ((bgt.householdHousingCount ?? 1) !== 2 || !tt) return null;
@@ -72,7 +74,7 @@ export function giftBurdenedTempTwoHouseRegulatedGate(
     regionCode,
     // 지정 지구 안인가(#2055 후속) — ④와 같은 값(코드가 있을 때만 의미)
     regionInDesignatedDistrict: regionCode ? bgt.regionInDesignatedDistrict : undefined,
-    isRegulatedArea: bgt.isRegulatedArea === true,
+    isRegulatedArea: isRegulatedAtGift ?? bgt.isRegulatedArea === true,
     // 신규 주택 소재지 코드(E-1 잔여 B) — ④ `toTemporaryTwoHouseEraFacts`와 같은 값
     newHouseRegionCode: tt.newHouseRegionCode || undefined,
     newHouseInDesignatedDistrict: tt.newHouseInDesignatedDistrict,
@@ -234,4 +236,19 @@ export function giftBurdenedDeadlineExceptionPatch(
     out.disposalDelayDisposedByThatMethod = patch.disposalDelayDisposedByThatMethod;
   if (patch.newHouseJibun !== undefined) out.newHouseJibun = patch.newHouseJibun;
   return out;
+}
+
+/**
+ * ⑧ — 취득일·신규 주택 취득일은 증여일(= 양도일)보다 앞서야 한다. 양도 route ⑫(`transfer-tax-schema-refines.ts` ·
+ * `transfer-tax-schema-temp-two-house.ts`)와 같은 규칙이고, 신규 주택은 ④가 싣는 값(유효 취득일)으로 본다. 오류 문구 또는 null.
+ */
+export function giftBurdenedDateOrderError(bgt: BurdenedGiftTransferTaxInput, giftDate: string | undefined, isHousing: boolean): string | null {
+  if (!giftDate) return null;
+  const acquisition = giftBurdenedPreviousAcquisitionDate(bgt);
+  if (acquisition && acquisition >= giftDate) return `취득일(${acquisition})은 증여일(${giftDate})보다 이전이어야 합니다.`;
+  if (!isHousing || !giftBurdenedTempTwoHouseInScope(bgt)) return null;
+  const next = giftBurdenedEffectiveNewAcquisitionDate(bgt);
+  return next && next >= giftDate
+    ? `일시적 2주택(§155①) 신규 주택 취득일(${next})은 증여일(${giftDate})보다 이전이어야 합니다 — 증여일 현재 보유한 주택만 세대 주택 수에 넣으세요.`
+    : null;
 }

@@ -80,12 +80,45 @@ export function publicRentalLandFiledIssue(form: TransferFormData, index: number
   return lateFilingIssue(form, "개정규정 감면율(15%)");
 }
 
-function lateFilingIssue(form: TransferFormData, what: string): { field: "filedFrom2027"; message: string } | undefined {
+/** 신고일이 예정신고기한 안이거나 2026년 귀속 확정신고 기간 안인가(기한이 공휴일이면 다음 날까지) */
+function isOnTimeFiling(form: TransferFormData): boolean {
   const preliminary = getFilingDeadline(form.transferDate, isAllBurdenedGift(form.assets));
-  const onTime =
+  return (
     (!!preliminary && form.filingDate <= extendedFilingDeadline(preliminary)) ||
-    (form.filingDate >= FINAL_RETURN_2026.from && form.filingDate <= extendedFilingDeadline(FINAL_RETURN_2026.until));
-  if (onTime) return undefined;
+    (form.filingDate >= FINAL_RETURN_2026.from && form.filingDate <= extendedFilingDeadline(FINAL_RETURN_2026.until))
+  );
+}
+
+/**
+ * SR1225-120(사용자 결정 Q-47) — 「아니오」인데 신고일이 2027.1.1. 이후 기한 안이면 결과에 확인 필요를 알린다(세액은 답을 따른다 · ⑧은 막지 않는다).
+ * 주택 답이 모두 「아니오」이면 신고 시기가 세액을 바꾸지 않는다. §97의10 토지는 종전 규정(10%)을 고른 경우를 뺀다.
+ */
+export function filedFrom2027NoAnswerNotice(form: TransferFormData): string | undefined {
+  if (form.filedFrom2027 !== "no" || form.amendmentMode || !form.filingDate || form.filingDate < "2027-01-01" || !isOnTimeFiling(form)) return undefined;
+  const house = asksFiledFrom2027(form) && !surchargeReliefAssetIndexes(form).every((i) => form.assets[i].surchargeReliefHouse === "no");
+  const land = form.assets.some(
+    (a, i) => asksFiledFrom2027ForLand(form, i) && !a.reductions?.some((r) => r.type === "public_rental_land" && r.prlRule === "prior"),
+  );
+  if (!house && !land) return undefined;
+  return (
+    `신고 시기를 「아니오」로 답했는데 신고일(${form.filingDate})은 2027.1.1. 이후이고 신고 기한 안입니다. ` +
+    "2027.1.1. 이후 예정신고 또는 확정신고를 하는 것이면 「예」로 답해야 합니다 — 확인 필요."
+  );
+}
+
+export const FILED_FROM_2027_ANSWER_TITLE = "신고 시기 답 — 확인 필요";
+
+/** PDF에 싣는 위 고지 — 건(다건은 건마다 label)별. 줄이 없는 건은 뺀다. */
+export type FiledFrom2027PdfNoteLine = { label?: string; text: string };
+export function filedFrom2027PdfNotes(items: { form: TransferFormData | null | undefined; label?: string }[]): FiledFrom2027PdfNoteLine[] {
+  return items.flatMap(({ form, label }) => {
+    const text = form ? filedFrom2027NoAnswerNotice(form) : undefined;
+    return text ? [{ label, text }] : [];
+  });
+}
+
+function lateFilingIssue(form: TransferFormData, what: string): { field: "filedFrom2027"; message: string } | undefined {
+  if (isOnTimeFiling(form)) return undefined;
   return {
     field: "filedFrom2027",
     message:

@@ -46,7 +46,13 @@ export function GiftRowTaxBaseBlock({
   onBaseTouched,
   needsRoundPriorTaxCredit,
   needsRoundGiftTaxableValue,
-}: BlockProps & { onBaseTouched: () => void; needsRoundPriorTaxCredit: boolean; needsRoundGiftTaxableValue: boolean }) {
+  derivedFarmlandPortion,
+}: BlockProps & {
+  onBaseTouched: () => void;
+  needsRoundPriorTaxCredit: boolean;
+  needsRoundGiftTaxableValue: boolean;
+  derivedFarmlandPortion?: number;
+}) {
   return (
     <>
       {/* ⑤·⑦ — 증여재산가액 흐름에 연속 배치(카드 래퍼 없음) */}
@@ -60,7 +66,7 @@ export function GiftRowTaxBaseBlock({
           // 직접 입력 = 자동 채움 표시 해제(같은 값을 다시 입력해도 「확인함」으로 본다 — ⑧ 자동 채움 게이트)
           set({ giftTaxBase: amountOrUndefined(v), baseTaxPrefilled: undefined });
         }}
-        hint="그 회차 신고서·결정 내역의 과세표준입니다. 그 회차가 더 이전 증여를 합산했으면 합산 후 누적 금액이며, 그 회차분만의 금액이 아닙니다."
+        hint="그 회차 신고서·결정 내역의 과세표준입니다. 더 이전 증여를 합산했으면 합산 후 누적 금액입니다. 같은 날 행이 여럿이면 모든 행에 그 날 합계를 같게 입력합니다."
       />
       <CurrencyInput
         label="산출세액 ⑦"
@@ -70,26 +76,26 @@ export function GiftRowTaxBaseBlock({
           onBaseTouched();
           set({ computedTax: amountOrUndefined(v), baseTaxPrefilled: undefined });
         }}
-        hint="위 과세표준에 대한 산출세액입니다(세대생략 할증·세액공제 반영 전). 납부한 세액이 아닙니다."
+        hint="위 과세표준에 대한 산출세액입니다(세대생략 할증·세액공제 반영 전). 납부한 세액이 아닙니다. 같은 날 행이 여럿이면 모든 행에 그 날 합계를 같게 입력합니다."
       />
-      {/* 겹쳐 쌓이지 않는 합산 회차에서만 — 엔진 Σ(⑦ − 이 값)(재산세과-602). 그 밖에는 엔진이 읽지 않는다(이력 행은 값만 실려 있음) */}
+      {/* 겹쳐 쌓이지 않는 합산 회차·뒤 회차가 합산하지 않은 앞 회차에서만 — 엔진 Σ(⑦ − 이 값)(재산세과-602). 그 밖에는 엔진이 읽지 않는다(이력 행은 값만 실려 있음) */}
       {needsRoundPriorTaxCredit && (
         <CurrencyInput
           label="그 회차 납부세액공제"
           data-testid="gift-prior-round-tax-credit"
           value={gift.roundPriorTaxCredit != null ? String(gift.roundPriorTaxCredit) : ""}
           onChange={(v) => set({ roundPriorTaxCredit: amountOrUndefined(v) })}
-          hint="그 회차 신고서·결정 내역에서 앞 회차 증여세로 공제받은 납부세액공제액입니다. 앞 회차를 합산하지 않은 회차는 0을 입력하세요. 이번 합산기간이 지난 앞 회차가 더 이른 증여까지 합산한 경우에만 씁니다."
+          hint="그 회차 신고서·결정 내역에서 앞 회차 증여세로 공제받은 납부세액공제액입니다. 앞 회차를 합산하지 않은 회차는 0을 입력하세요."
         />
       )}
-      {/* 탈락 회차 역산 공제가 그 회차 한도보다 작을 때만 — 빠진 더 이른 증여 확인용(⑧·⑫). 엔진 세액은 읽지 않는다 */}
+      {/* 그 회차가 앞선 증여를 합산했는지(§47② 1천만원) 입력 행만으로 못 정할 때 · 탈락 회차 역산 공제가 그 회차 한도보다 작을 때 */}
       {needsRoundGiftTaxableValue && (
         <CurrencyInput
           label="그 회차 증여세 과세가액"
           data-testid="gift-prior-round-taxable-value"
           value={gift.roundGiftTaxableValue != null ? String(gift.roundGiftTaxableValue) : ""}
           onChange={(v) => set({ roundGiftTaxableValue: amountOrUndefined(v) })}
-          hint="그 회차 신고서·결정 내역의 증여세 과세가액(앞 회차 가산액 포함)입니다. 증여자가 대납한 증여세를 과세가액에 더했다면 그 금액은 빼고 입력하세요."
+          hint="그 회차 신고서·결정 내역의 증여세 과세가액(앞 회차 가산액 포함)입니다. 증여자가 대신 낸 증여세가 더해져 있으면 그대로 입력하고, 증여재산가액에도 그 금액을 더해 입력하세요(감면 농지 행이면 과세부분 ㉯에도)."
         />
       )}
       {gift.baseTaxPrefilled && (
@@ -120,9 +126,16 @@ export function GiftRowTaxBaseBlock({
         {/* 조특법 §71 합산 배제(이번 증여일 2022.12.31.까지 ⑥ · 2023.1.1.부터 ⑦) 과세부분 ㉯ — 설정 시 §47② 합산에 전액 대신 이 값 사용 (3차+ 증여, 감면농지 prior) */}
         <CurrencyInput
           label="과세부분 농지가액 ㉯ (선택 — 조특법 §71 합산용)"
-          value={gift.farmlandTaxablePortion ? String(gift.farmlandTaxablePortion) : ""}
-          onChange={(v) => set({ farmlandTaxablePortion: parseAmount(v) || undefined })}
-          hint="조특법 §71⑦(이번 증여가 2022.12.31. 이전이면 ⑥) — 이 감면농지를 동일인 합산할 때 감면부분 제외, 과세부분(초과분)만 합산. 결과 화면 ㉯(감면한도 초과분) 값을 입력. 미입력 시 전액 합산."
+          value={gift.farmlandTaxablePortion != null ? String(gift.farmlandTaxablePortion) : ""}
+          onChange={(v) => set({ farmlandTaxablePortion: amountOrUndefined(v) })}
+          hint={
+            "조특법 §71⑦(이번 증여가 2022년 이전이면 ⑥) — 감면받은 농지분을 뺀 합산 가액. 전액 감면 회차는 0. " +
+            "증여자가 대신 낸 증여세는 감면 대상이 아니라 이 금액에도 더합니다 — 대신 낸 세금이 있는 회차는 비워 두지 마세요(비율 계산은 그 세금까지 나눕니다). " +
+            (derivedFarmlandPortion !== undefined
+              ? `비워 두면 감면세액 비율로 계산한 ${derivedFarmlandPortion.toLocaleString("ko-KR")}원을 씁니다. `
+              : "비우면 전액 합산(감면 농지만 받은 단독 회차는 감면세액 비율로 계산). ") +
+            "이번 증여에도 감면 농지가 있으면 앞 농지는 전액 합산."
+          }
         />
       </ToggleCard>
     </>
@@ -150,7 +163,7 @@ export function GiftRowGenerationSkipBlock({ gift, set }: BlockProps) {
               : ""
           }
           onChange={(v) => set({ additionalGenerationSkipSurcharge: amountOrUndefined(v) })}
-          hint="신고서 ⑱ 값. §57 누적 기할증과세액 ⑨ 산정용."
+          hint="신고서 ⑱ 값. §57 누적 기할증과세액 ⑨ 산정용. 같은 날 행이 여럿이면 합계를 한 행에만 입력하고 나머지는 0."
         />
       )}
     </>

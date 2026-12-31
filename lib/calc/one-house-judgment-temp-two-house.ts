@@ -43,6 +43,7 @@ export function judgmentTempTwoHouseVerdict(
     provisoExpropriationDate: form.provisoExpropriationDate,
     provisoBusinessApprovalDate: form.provisoBusinessApprovalDate,
     provisoRentalLeaseResidenceMonths: form.provisoRentalLeaseResidenceMonths,
+    provisoRentalLeaseStartDate: form.provisoRentalLeaseStartDate,
     // 거주 개월 — ④와 같은 정본(OH-56). 폼-전역 `residencePeriodMonths`는 이 메뉴가 쓰지 않는다.
     residencePeriodMonths: String(deriveJudgmentResidenceMonths(form)),
     // S11-6 — §154⑧3호 동일세대 상속 통산: 엔진이 ④의 같은 leaf로 받는 값을 카드도 같은 leaf로 편다.

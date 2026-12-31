@@ -44,6 +44,7 @@ import { parseISO } from "./utc-date";
 import { deriveDoneeRelationFromHeir } from "@/lib/calc/prior-gift-donee-derive";
 import { priorGiftDoneeKey } from "./inheritance-prior-gift-donee-key";
 import { marriageBirthDeductionsByDate } from "@/lib/calc/prior-gift-marriage-birth-cap";
+import { recordedGiftDeduction } from "@/lib/calc/prior-gift-tax-base-rule";
 import {
   toGiftDeductionDonorRelation,
   isDoneeMinorAtGift,
@@ -233,9 +234,9 @@ export function derivePriorGiftTaxBase(
     //   직계존속 성년·미성년은 같은 호라 순차 공제가 10년 안 앞 공제를 뺀다(재산상속46014-1664). 종전에는 첫 자동 행의 관계
     //   하나를 묶음 전체에 써 미성년→성년 혼합에서 과세표준이 입력 순서에 따라 갈렸다(사용자 결정 2026-12-16).
     if (indexes.every((i) => gifts[i].giftTaxBase !== undefined)) continue; // 모두 명시 건 — 도출할 것이 없다
-    // 명시 건이 쓰는 §53 한도 = Min(규칙값, 실제 공제 합계 = 가액 − 과세표준). 규칙값만 쓰면 당시 공제를 덜 받은 회차가 뒤 회차
-    // 한도를 빼앗고(§53 후단 「공제받은 금액」), 합계만 쓰면 거기 섞인 §53의2 공제·§55① 감정평가 수수료까지 §53으로 센다.
-    // 한계: 입력에 없는 다른 증여(다른 직계존속 등)가 §53을 쓴 회차에 §53의2·수수료까지 섞이면 여전히 과다 소비할 수 있다.
+    // 명시 건이 쓰는 §53 한도 = Min(규칙값, 실제 공제 합계 = 가액 − 과세표준 − 감정평가 수수료). 규칙값만 쓰면 당시 공제를 덜 받은
+    // 회차가 뒤 회차 한도를 빼앗고(§53 후단 「공제받은 금액」), 합계만 쓰면 거기 섞인 §53의2 공제까지 §53으로 센다.
+    // 한계: 입력에 없는 다른 증여(다른 직계존속 등)가 §53을 쓴 회차에 §53의2가 섞이거나 수수료 칸이 비면 여전히 과다 소비할 수 있다.
     const rows: DeductionRow[] = indexes.map((i) => {
       const g = gifts[i];
       return {
@@ -244,7 +245,7 @@ export function derivePriorGiftTaxBase(
         rel: resolveDeductionRel(g)!, // 묶음 키가 resolveRel로 정해져 같은 행에서 undefined일 수 없다
         ...(g.giftTaxBase !== undefined
           ? {
-              deductionCap: Math.max(0, g.giftAmount - g.giftTaxBase),
+              deductionCap: recordedGiftDeduction({ ...g, giftTaxBase: g.giftTaxBase }),
               marriageBirth: g.marriageBirthDeduction,
             }
           : {}),
@@ -277,12 +278,14 @@ export function derivePriorGiftTaxBase(
 
   return gifts.map((g, i) => {
     if (g.giftTaxBase !== undefined) return g; // ① 보존
+    // 도출한 과세표준에는 감정평가수수료가 반영되지 않는다 — 행에 남은 값을 두면 §24 3호가 한 번 더 뺀다
+    const { giftAppraisalFee: _fee, giftPriorAppraisalFee: _priorFee, ...row } = g;
     const special = specialDeduction.get(i);
-    if (special !== undefined) return { ...g, giftTaxBase: g.giftAmount - special }; // 조특법 특례 공제
+    if (special !== undefined) return { ...row, giftTaxBase: g.giftAmount - special }; // 조특법 특례 공제
     const deduction = deductionByIndex.get(i);
     if (deduction === undefined) return g; // ④ 도출 불가 — giftAmount 유지
 
     // §53의2(혼인·출산) — branch 2(giftTaxBase 미설정) 자동 도출 시 추가 차감(수증자별 합산 1억 캡 §53의2③).
-    return { ...g, giftTaxBase: Math.max(0, g.giftAmount - deduction - mbDeductions[i]) };
+    return { ...row, giftTaxBase: Math.max(0, g.giftAmount - deduction - mbDeductions[i]) };
   });
 }

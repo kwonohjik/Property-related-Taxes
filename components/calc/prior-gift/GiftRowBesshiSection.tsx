@@ -14,6 +14,8 @@ import {
   GIFT_PRIOR_CATEGORY_LIST,
   GIFT_PRIOR_CATEGORY_LABELS,
 } from "@/components/calc/prior-gift/meta";
+import { BP2_VALUATION_METHOD_LABEL } from "@/components/calc/inheritance/besshi-buppyo-2/besshi-buppyo-2-constants";
+import { priorGiftValuationMethodCode } from "@/lib/calc/gift-valuation-besshi";
 import type {
   PriorGift,
   GiftPriorPropertyCategory,
@@ -30,6 +32,7 @@ interface GiftRowBesshiSectionProps {
 export function GiftRowBesshiSection({ gift, set, index, forInheritance }: GiftRowBesshiSectionProps) {
   // 부표1(신고서 메타) 기본 접힘 (donee-phase2 — 입력 간소화, print 자동 펼침)
   const [besshiOpen, setBesshiOpen] = useState(false);
+  const defaultMethodCode = priorGiftValuationMethodCode({ propertyCategory: gift.propertyCategory });
 
   return (
     <div className="rounded-lg border border-sky-200 bg-sky-50/40 p-3 space-y-3 dark:bg-sky-950/40">
@@ -111,6 +114,34 @@ export function GiftRowBesshiSection({ gift, set, index, forInheritance }: GiftR
           />
         </div>
       )}
+
+      {/* 평가기준코드 — 증여·상속 부표 1 ⑧ · 상속 부표 2 ⑯ */}
+      <div className="space-y-1">
+        <label className="block text-xs font-medium text-sky-700 dark:text-sky-300" htmlFor={`valuationMethodCode-${index}`}>
+          평가방법 — {forInheritance ? "부표 1 ⑧ · 부표 2 ⑯" : "⑧"} 평가기준코드
+        </label>
+        <select
+          id={`valuationMethodCode-${index}`}
+          data-testid="prior-gift-valuation-method"
+          value={gift.valuationMethodCode ?? ""}
+          onChange={(e) =>
+            set({ valuationMethodCode: e.target.value || undefined, valuationMethodCodeByUser: e.target.value ? true : undefined })
+          }
+          className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <option value="">
+            선택 (미입력 시 &quot;{defaultMethodCode} {BP2_VALUATION_METHOD_LABEL[defaultMethodCode]}&quot;으로 표시)
+          </option>
+          {Object.entries(BP2_VALUATION_METHOD_LABEL)
+            .sort(([a], [b]) => a.localeCompare(b))
+            .map(([code, label]) => (
+              <option key={code} value={code}>
+                {code} {label}
+              </option>
+            ))}
+        </select>
+        <p className="text-caption text-sky-700 dark:text-sky-400">당초 증여 때 증여재산가액을 평가한 방법입니다. 세액 계산에는 쓰지 않습니다.</p>
+      </div>
 
       {/* 자산 명칭 */}
       <div className="space-y-1">

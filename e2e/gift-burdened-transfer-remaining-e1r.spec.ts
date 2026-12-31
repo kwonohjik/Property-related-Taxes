@@ -165,6 +165,7 @@ test("[BT-E2E-11] 신규 주택 소재지 → 자동 판정 · 요청 본문 tem
   const count = dialog.getByTestId("bg-transfer-house-count");
   await count.fill("2");
   await expect(count).toHaveValue("2");
+  await dialog.getByTestId("donee-same-household").getByText("별도세대", { exact: true }).click();
   const dateField = (label: string) =>
     dialog.getByText(label, { exact: true }).locator("xpath=ancestor::div[.//input[@aria-label='연도']][1]");
   const fillDate = async (label: string, y: string, m: string, d: string) => {
@@ -212,6 +213,7 @@ test("[BT-E2E-12] §155⑳ 거주주택 특례 · 말소일 → 요청 본문 re
   const count = dialog.getByTestId("bg-transfer-house-count");
   await count.fill("2");
   await expect(count).toHaveValue("2");
+  await dialog.getByTestId("donee-same-household").getByText("별도세대", { exact: true }).click();
 
   await dialog.getByRole("switch", { name: /장기임대주택 보유자 거주주택 비과세 특례 적용/ }).click();
   await fillDateAndVerify(page, { year: "2018", month: "06", day: "01" }, { scope: dialog.getByTestId("rental-biz-reg-date-0") });

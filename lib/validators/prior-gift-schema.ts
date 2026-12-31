@@ -29,6 +29,10 @@ export const priorGiftSchema = z
     giftAmount: z.number().nonnegative(),
     giftTaxPaid: z.number().nonnegative(),
     giftTaxBase: z.number().nonnegative().optional(),
+    // 그 회차 과세표준에서 뺀 감정평가수수료(상속 모드) — 동기화 지점 ⑫(빠지면 침묵 strip → §24 3호가 수수료를 공제로 읽는다)
+    giftAppraisalFee: z.number().nonnegative().optional(),
+    // 음수 = 이력 불러오기에서 10년 밖으로 탈락한 회차의 수수료가 더 큰 경우
+    giftPriorAppraisalFee: z.number().optional(),
     // §28① 단서 전단 — 증여세 부과제척기간 만료(국기법 §26의2④⑤) → 상속세 증여세액공제 제외
     giftTaxTimeBarred: z.boolean().optional(),
     // 상속세 과소신고 — 신고서에 들어 있던 증여세 과세표준(§69 신고분). ⑫ 동기화 지점(빠지면 침묵 strip). 증여 route에서는 엔진이 읽지 않는다
@@ -134,7 +138,7 @@ export const priorGiftSchema = z
   .superRefine((data, ctx) => {
     // 영리법인 사전증여 필수요건 (동기화 지점 ⑨)
     // 공유 헬퍼 checkCorporateGiftRule 단일진실 — client validatePriorGift(⑧)와 동일 규칙
-    // 법령 근거: §13①2호(상속인 아닌 자) · §4의2③(법인세 부과 시 증여세 미부과) · §3의2②(면제 한도)
+    // 법령 근거: §13①2호(상속인 아닌 자) · §4의2③(법인세 부과 시 증여세 미부과) · §3의2①(면제 한도)
     const corpError = checkCorporateGiftRule(data);
     if (corpError !== null) {
       ctx.addIssue({

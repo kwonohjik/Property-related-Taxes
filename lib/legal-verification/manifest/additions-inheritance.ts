@@ -28,7 +28,8 @@ export const INHERITANCE_ADDITIONS: VerificationRule[] = [
   {
     id: "INH.INHERITANCE_TAX_LIABILITY",
     citation: "상증법 §3의2",
-    keywords: ["상속인", "수유자", "각자가 받았거나 받을 재산", "연대하여 납부할 의무"],
+    // 「영리법인은 제외한다」(①) = 화면·신고서가 영리법인 면제 근거로 드는 문언
+    keywords: ["상속인", "수유자", "각자가 받았거나 받을 재산", "연대하여 납부할 의무", "영리법인은 제외한다"],
     keywordMode: "ALL",
   },
   // 납부의무자 범위가 상속개시일로 갈린다(inheritance-corporate-shareholder-era.ts) — 범위가 다시 바뀌면 여기서 잡는다
@@ -56,7 +57,7 @@ export const INHERITANCE_ADDITIONS: VerificationRule[] = [
   {
     id: "INH.NONTAX_ESTATE",
     citation: "상증법 §12",
-    keywords: ["국가, 지방자치단체", "유증", "사내근로복지기금", "상속세를 부과하지 아니한다"],
+    keywords: ["국가, 지방자치단체", "유증", "「정당법」에 따른 정당", "사내근로복지기금", "이재구호금품, 치료비", "국가, 지방자치단체 또는 공공단체에 증여한 재산", "상속세를 부과하지 아니한다"],
     keywordMode: "ALL",
   },
   {
@@ -75,7 +76,14 @@ export const INHERITANCE_ADDITIONS: VerificationRule[] = [
   {
     id: "INH.DEBT_DEDUCTION",
     citation: "상증법 §14",
-    keywords: ["공과금", "장례비용", "채무", "상속재산의 가액에서 뺀다"],
+    // ②2호 담보 범위(임차권) — 비거주자 2004.1.1. 전 게이트(inheritance-collateral-debt.ts)의 현행 쪽
+    keywords: ["공과금", "장례비용", "채무", "상속재산의 가액에서 뺀다", "임차권(사실상 임대차계약이 체결된 경우를 포함한다)"],
+    keywordMode: "ALL",
+  },
+  {
+    id: "INH.NONRESIDENT_BUSINESS_DEBT",
+    citation: "상증법 §14②3호",
+    keywords: ["피상속인의 사망 당시 국내에 사업장이 있는 경우", "장부에 의하여 확인되는 사업상의 공과금 및 채무"],
     keywordMode: "ALL",
   },
   {
@@ -87,7 +95,8 @@ export const INHERITANCE_ADDITIONS: VerificationRule[] = [
   {
     id: "INH.PUBLIC_CORP_EXCLUSION",
     citation: "상증법 §16",
-    keywords: ["공익법인등", "출연한 재산의 가액", "상속세 과세가액에 산입하지 아니한다", "발행주식총수"],
+    // ②2호 비율·다목 — 시기 구분(public-interest-stock-limit.ts)의 현행 쪽
+    keywords: ["공익법인등", "출연한 재산의 가액", "상속세 과세가액에 산입하지 아니한다", "발행주식총수", "출연받은 주식등의 의결권을 행사하지 아니할 것", "제48조제11항 각 호의 요건을 충족하지 못하는 공익법인등"],
     keywordMode: "ALL",
   },
   {
@@ -760,6 +769,13 @@ export const INHERITANCE_ADDITIONS: VerificationRule[] = [
     id: "INH.FILING_FOREIGN_ADDRESS",
     citation: "상증법 §67④",
     keywords: ["피상속인이나 상속인이 외국에 주소를 둔 경우에는 제1항의 기간을 9개월로 한다"],
+    keywordMode: "ALL",
+  },
+  {
+    // 가업 중소기업 안내(FamilyBusinessEligibilitySection) — 2016·2017.2.6. 전 상속. 문언은 당시와 현행이 같다(2026-12-30 실독)
+    id: "INH.SME_CRITERIA_AMENDMENT_GRACE",
+    citation: "조특령 §2⑤",
+    keywords: ["제3조제1항제2호, 별표 1 및 별표 2의 개정으로", "그 다음 3개 과세연도까지 중소기업으로 본다"],
     keywordMode: "ALL",
   },
 ];

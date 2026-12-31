@@ -18,30 +18,31 @@ import {
   parseISO,
 } from "@/lib/tax-engine/utc-date";
 import { filingDeadlineFrom } from "@/lib/calc/inheritance-gift-filing-deadline";
+import { isInstallmentSplitEligible } from "@/lib/tax-engine/credits/installment-split";
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import { ExpandToggleButton } from "@/components/calc/results/shared/ExpandToggleButton";
 import {
-  calcInstallmentSchedule,
   familyBusinessInstallmentEraBlock,
   giftMaxYears,
   inheritanceGeneralMaxYears,
   isInstallmentEligible,
-  CURRENT_SURCHARGE_RATE,
   type InstallmentScheduleInput,
   type SurchargeElections,
 } from "@/lib/tax-engine/credits/installment-payment";
 import type { InheritanceTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
-import { inheritancePayableBaseTax } from "@/lib/calc/inheritance-split-payment";
 import { inheritanceDeferralPayableNotice } from "@/lib/calc/inheritance-split-payment";
 import { inheritanceInstallmentCardShown } from "@/lib/calc/inheritance-split-payment";
 import { inheritanceInstallmentPaymentInKindNotice } from "@/lib/calc/inheritance-split-payment";
 import { inheritancePayableBaseLabel } from "@/lib/calc/inheritance-split-payment";
-import { resolveInheritanceInstallmentFb } from "@/lib/calc/inheritance-installment-family-business";
+import { inheritanceInstallmentBase } from "@/lib/calc/inheritance-installment-schedule";
+import { installmentPermitDateOf } from "@/lib/calc/inheritance-installment-schedule";
+import { parseInstallmentRequest } from "@/lib/calc/inheritance-installment-schedule";
+import { runInstallmentSchedule } from "@/lib/calc/inheritance-installment-schedule";
 import type { InstallmentFbSelection } from "@/lib/calc/inheritance-installment-family-business";
 import { displayDueDate } from "@/lib/calc/inheritance-gift-filing-deadline";
+import { lateFilingSplitBlockReason } from "@/lib/calc/inheritance-gift-filing-deadline";
 import { inheritanceNineMonthReason } from "@/lib/calc/inheritance-gift-filing-deadline";
-import { inheritanceFilingMonths } from "@/lib/tax-engine/inheritance-gift-filing-era";
 import { extendedFilingDeadline } from "@/lib/calc/filing-deadline";
 
 interface CommonProps {
@@ -67,6 +68,8 @@ interface InheritanceProps extends CommonProps {
   familyBusiness?: InstallmentFbSelection;
   /** 물납 신청액(별지9호 ㊸) — 연부연납 대상에서 뺀다 */
   paymentInKindAmount?: number;
+  /** 기한 후 신고일 — 있으면 분납이 없어 분납 안내로 가라고 하지 않는다 */
+  lateFilingDate?: string;
 }
 
 interface GiftProps extends CommonProps {
@@ -94,8 +97,6 @@ const filingAddressOf = (p: InheritanceProps) => ({
   foreignAddressHeir: p.result.foreignAddressHeir,
 });
 
-const permitDateOf = (iso: string | undefined) => (iso && isRealIsoDate(iso) ? parseISO(iso) : undefined);
-
 /** 세목별 엔진 입력 (상속: 상속개시일·말일+6/9개월·가업분 / 증여: 증여일·주어진 신고기한·§30의6) */
 function scheduleBase(props: InstallmentScheduleCardProps): {
   /** §71① 2천만원 초과를 재는 납부세액 (물납 신청액을 빼기 전) */
@@ -121,7 +122,7 @@ function scheduleBase(props: InstallmentScheduleCardProps): {
       props.filingDeadline && isRealIsoDate(props.filingDeadline)
         ? parseISO(props.filingDeadline)
         : filingDeadlineFrom(eventDate, 3);
-    const max = giftMaxYears(filingDeadline, props.giftSpecialTreatment, props.enabled ? permitDateOf(props.permitDate) : undefined);
+    const max = giftMaxYears(filingDeadline, props.giftSpecialTreatment, props.enabled ? installmentPermitDateOf(props.permitDate) : undefined);
     return {
       payable: props.finalTax,
       baseLabel: "결정세액",
@@ -140,18 +141,12 @@ function scheduleBase(props: InstallmentScheduleCardProps): {
     };
   }
   const { result } = props;
-  // 상속개시일 — §71② 기간 상한 시기 구분(2022.1.1.). 미입력이면 오늘(신고기한 산정과 같은 기준)
-  const eventDate = props.deathDate ? parseISO(props.deathDate) : localTodayAsUtc();
+  // 대상·신고기한·가업분 해석은 별지9호 ㊷과 같은 조립(lib/calc/inheritance-installment-schedule.ts)
+  const { eventDate, payable, paymentInKind, fb, input } = inheritanceInstallmentBase(result, props);
   const generalMaxYears = inheritanceGeneralMaxYears(eventDate);
-  // 신고기한 = 상속개시일이 속하는 달의 말일부터 6개월 / 9개월(비거주자·외국 주소 상속인, §67④) — 2009.1.1. 전 개시는 상속개시일부터(`filingDeadlineFrom`)
-  const filingMonths = inheritanceFilingMonths(filingAddressOf(props));
-  const fb = resolveInheritanceInstallmentFb(props.familyBusiness, result, eventDate);
   const useFb = fb.kind === "applied";
-  // 연부연납 대상 = 결정세액 − §74 징수유예(상증법 §70①1호 — 분납·물납과 같은 헬퍼). §71① 「납부세액」 정의는 확인 필요(고지)
-  const payable = inheritancePayableBaseTax(result);
   const hasDeferral = (result.culturalHeritageDeferredTax ?? 0) > 0;
   const baseLabel = hasDeferral ? "납부세액(결정세액 − 문화유산 징수유예)" : "결정세액";
-  const paymentInKind = props.paymentInKindAmount ?? 0;
   const inKindOpts = { paymentInKindRequested: paymentInKind };
   const notices = [
     ...(paymentInKind > 0 ? [inheritanceInstallmentPaymentInKindNotice(paymentInKind)] : []),
@@ -166,13 +161,7 @@ function scheduleBase(props: InstallmentScheduleCardProps): {
     deferralNotice: hasDeferral ? inheritanceDeferralPayableNotice("installment", { familyBusiness: useFb }) : undefined,
     maxYearsLabel: `일반 ${generalMaxYears}년${familyBusinessInstallmentEraBlock(eventDate) ? "" : " / 가업상속 20년"}`,
     stepLabel: "5단계(공제·세액공제) 하단",
-    input: {
-      finalTax: inheritancePayableBaseTax(result, inKindOpts),
-      payableTax: payable,
-      eventDate,
-      filingDeadline: filingDeadlineFrom(eventDate, filingMonths),
-      familyBusiness: fb.kind === "applied" ? fb.input : undefined,
-    },
+    input,
   };
 }
 
@@ -189,17 +178,22 @@ export function InstallmentScheduleCard(props: InstallmentScheduleCardProps) {
   // 상속: 그릴지 여부는 결과뷰 인쇄 선택 등록(installment-guide)과 같은 술어로 정한다(RO2612 별건 4 — drift 방지)
   if (props.taxKind !== "gift" && !inheritanceInstallmentCardShown(props.result, enabled)) return null;
 
-  // 부적격(2천만원 이하)이면 표시 안 함 — 단 상속 연부연납을 켰는데 §74 징수유예를 뺀 납부세액 때문에 대상이 아니면
-  // 사유를 알린다(분납 카드도 연부연납 ON이면 숨겨져 아무 카드도 안 보이는 것을 막는다). 증여는 deferralNotice가 없다
+  // 부적격(2천만원 이하)이면 표시 안 함 — 단 연부연납을 켰으면 대상이 아닌 이유를 적는다(상속·증여 공용.
+  // 상속은 분납 카드도 연부연납 ON이면 숨겨져 아무 카드도 안 보이는 것을 막는다)
   if (!isInstallmentEligible(finalTax)) {
-    if (!base.deferralNotice) return null;
+    if (!enabled) return null;
+    // 상속만 — 연부연납을 끄면 분납 카드가 나오는 금액(1천만원 초과). 증여는 분납 카드가 따로 늘 보인다
+    const splitAvailable =
+      props.taxKind !== "gift" &&
+      !lateFilingSplitBlockReason(props.lateFilingDate) &&
+      isInstallmentSplitEligible(finalTax - (props.paymentInKindAmount ?? 0));
     return (
       <ToneCard tone="amber" title="연부연납 (상증법 §71)">
         <p className="text-xs" data-testid="installment-deferral-ineligible">
-          {base.baseLabel} {formatKRW(finalTax)}이 2천만원 이하라 연부연납 대상이 아닙니다. 연부연납 신청을 끄면 분납
-          (상증법 §70②) 안내를 볼 수 있습니다.
+          {base.baseLabel} {formatKRW(finalTax)}이 2천만원 이하라 연부연납 대상이 아닙니다(상증법 §71①).
+          {splitAvailable && " 연부연납 신청을 끄면 분납(상증법 §70②) 안내를 볼 수 있습니다."}
         </p>
-        <p className="mt-1 text-caption">※ {base.deferralNotice}</p>
+        {base.deferralNotice && <p className="mt-1 text-caption">※ {base.deferralNotice}</p>}
       </ToneCard>
     );
   }
@@ -228,19 +222,8 @@ export function InstallmentScheduleCard(props: InstallmentScheduleCardProps) {
   }
 
   // ── 신청: 일정표 계산 ─────────────────────────────────────────────
-  const reqYears = parseInt(years, 10) || 5;
-  // 0도 입력값이다(0%로 계산) — 빈칸·숫자 아님만 현행 가산율로 대신한다
-  const parsedRate = parseFloat(futureRate);
-  const futureRatePercent = Number.isFinite(parsedRate) && parsedRate >= 0 ? parsedRate : CURRENT_SURCHARGE_RATE * 100;
-
-  const schedule = calcInstallmentSchedule({
-    ...base.input,
-    permitDate: permitDateOf(permitDate),
-    requestedYears: reqYears,
-    futureSurchargeRate: futureRatePercent / 100,
-    surchargeElections,
-    today: new Date(),
-  });
+  const { requestedYears: reqYears, futureRatePercent } = parseInstallmentRequest(years, futureRate);
+  const schedule = runInstallmentSchedule(base.input, { years, futureRate, permitDate, surchargeElections });
   const useFb = base.input.familyBusiness !== undefined;
 
   // 일정표를 만들지 않는 경우(2023.1.1. 전 상속개시 가업상속재산분 · 증여 특례분+일반분 혼합 · 2010.4.1. 전 신청분 ·

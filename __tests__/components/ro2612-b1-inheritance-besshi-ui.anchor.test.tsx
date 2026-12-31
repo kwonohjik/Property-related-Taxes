@@ -143,7 +143,7 @@ describe("pdf-besshi-inheritance-10·13 — 별지9호 PDF 식별정보·안내"
     expect(text).toContain("⑪ 주소");
     expect(text).toContain("[V] 사망");
     expect(text).toContain("⑦ 외국에 주소를 둔 상속인이 있는지 여부");
-    expect(text).toContain("[ ] 거주자 [ ] 비거주자");
+    expect(text).toContain("[V] 거주자 [ ] 비거주자"); // ⑩ = 받은 거주 구분(2026-12-26)
     expect(text).toContain("⑭ 성명");
     expect(text).toContain("⑰ 전화번호");
     expect(text).toContain("신고인이 알고 있는 사실을 그대로 적었음을 확인합니다");
@@ -173,7 +173,7 @@ describe("pdf-besshi-inheritance-01 · r2-print-layout-08 — 부표3 PDF", () =
   const legacy = { funeralExpense: 8_000_000, funeralIncludesBongan: false, debts: 300_000_000 };
   const r = run(legacy);
   const bp3 = buildBuppyo3Data(r, undefined, legacy);
-  const tree = <DeductionBesshiPages bp3={bp3} b5={null} b1={null} />;
+  const tree = <DeductionBesshiPages bp3={bp3} b5={null} b1={null} b2={null} b6_2={null} />;
 
   it("「채무·공과금」 한 행 + 공과금 수기 구분 안내", () => {
     const text = collectText(tree).join("|");
@@ -213,7 +213,7 @@ describe("pdf-besshi-inheritance-14 — 별지5호·별지1호 행 구성", () =
     expect(within(root).getByTestId("b1-가-기준총급여액").textContent).toBe("1,200,000,000");
     expect(within(root).getByTestId("b1-가-기준고용인원").textContent).toBe("35명");
     expect(within(root).getByTestId("b1-라-주소").textContent).toBe("서울특별시 중구 세종대로 110");
-    const pdfText = collectText(<DeductionBesshiPages bp3={buildBuppyo3Data(run(), [])} b5={null} b1={d} />);
+    const pdfText = collectText(<DeductionBesshiPages bp3={buildBuppyo3Data(run(), [])} b5={null} b1={d} b2={null} b6_2={null} />);
     expect(pdfText).toContain("기준총급여액");
     expect(pdfText).toContain("기준고용인원");
     expect(pdfText).toContain("서울특별시 중구 세종대로 110");

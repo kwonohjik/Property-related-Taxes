@@ -11,6 +11,8 @@
  * 컴파일 타임 가드가 키 누락·타입 드리프트를 차단한다.
  */
 
+import { mergerDivisionInputIssue } from "@/lib/tax-engine/acquisition-merger-division";
+import { acquisitionDateFromBody } from "@/lib/calc/acquisition-date-from-body";
 import { natHousingInputIssue } from "@/lib/tax-engine/acquisition-nat-housing-scope";
 import { familySaleInputIssue } from "@/lib/tax-engine/acquisition-family-sale";
 import { NON_REALTY_KINDS, nonRealtyKindIssue } from "@/lib/tax-engine/acquisition-non-realty-rate";
@@ -33,6 +35,10 @@ import { smallHouseRequirementIssue } from "@/lib/tax-engine/acquisition-first-h
 import { smallHouseIssueMessage } from "@/lib/tax-engine/acquisition-first-home-era";
 import { isSmallHouseCheckApplicable } from "@/lib/tax-engine/acquisition-first-home-era";
 import { reductionWholeHouseValue } from "@/lib/tax-engine/acquisition-reduction-whole-value";
+import { giftSurchargeStandardValueIssue } from "@/lib/tax-engine/acquisition-gift-std-value";
+import { giftSurchargeWholeValueIssue } from "@/lib/tax-engine/acquisition-gift-std-value";
+import { houseLandForGiftOnly } from "@/lib/tax-engine/acquisition-gift-std-value";
+import { wholeHouseShare } from "@/lib/tax-engine/acquisition-reduction-whole-value";
 import { determineAcquisitionTiming } from "@/lib/tax-engine/acquisition-timing";
 import { regionalHousingReductionShape } from "@/lib/validators/acquisition-input-regional";
 import { businessReductionShape } from "@/lib/validators/acquisition-input-business";
@@ -405,12 +411,14 @@ export const acquisitionTaxInputSchema = z.object({
   // ─── 취득자 정보 ───
   acquiredBy: acquirerTypeSchema,
   isNonprofitBusinessOperator: z.boolean().optional(),
+  isMergerOrDivision: z.boolean().optional(),
   nonRealtyKind: z.enum(NON_REALTY_KINDS).optional(),
   vehiclePriceException: z.enum(VEHICLE_PRICE_EXCEPTIONS).optional(), // 차량·기계장비 사실상취득가격 인정 사유(영 §18의3①)
   inheritedVehicleExempt: z.enum(INHERITED_VEHICLE_EXEMPTS).optional(), // 사용할 수 없는 차량의 상속 비과세(§9⑦)
   vehicleDeregistrationDate: dateStr.optional(),
   hasOverseasHeir: z.boolean().optional(),
-  isHouseLandOnly: z.boolean().optional(), // 주택의 부속토지만 취득(영 §11의3·§18의2)
+  isHouseLandOnly: z.boolean().optional(), // 주택의 부속토지만 취득(§11①8호 구간 환산 · 영 §11의3·§18의2)
+  isHouseLandBuildingOwner: z.boolean().optional(), // 건물 소유자·배우자·직계가 취득(§11④)
   isRelatedParty: z.boolean().optional(),
 
   // ─── 주택 관련 ───
@@ -658,11 +666,20 @@ export const acquisitionTaxInputSchema = z.object({
   if (vehicleBase) issue(["standardValue"], vehicleBase);
   const vehicleExempt = inheritedVehicleExemptIssue(d);
   if (vehicleExempt) issue(["vehicleDeregistrationDate"], vehicleExempt);
-  const houseLand = houseLandOnlyIssue(d);
+  const houseLand = houseLandForGiftOnly(d) ? null : houseLandOnlyIssue(d);
   if (houseLand) issue(["wholeHouseStandardValue"], houseLand);
+  // 조정대상지역 증여 중과의 3억 판정 — ⑧과 같은 술어
+  // 지분·부속토지만 취득은 전체 주택 값이 필요하다 — 시가표준액도 비었으면 그 안내 하나만
+  const giftWhole = houseLand ? null : giftSurchargeWholeValueIssue(d);
+  const giftStd = giftWhole ? null : giftSurchargeStandardValueIssue(d);
+  if (giftWhole) issue(["wholeHouseStandardValue"], giftWhole);
+  if (giftStd) issue(["standardValue"], giftStd);
   // 부담부증여와 함께 성립하지 않는 §15① 세율특례 — ⑧과 같은 술어
   const burdenedSpecialIssue = burdenedGiftSpecialRateIssue(d);
   if (burdenedSpecialIssue) issue(["specialRateType"], burdenedSpecialIssue);
+  // 법인 합병·분할(§11⑤)을 다른 원인·취득자·연부로 입력 — ⑧과 같은 술어
+  const mergerIssue = mergerDivisionInputIssue({ ...d, acquisitionDate: acquisitionDateFromBody(d.acquisitionCause, d), isInstallment: (d.installments?.length ?? 0) > 0 });
+  if (mergerIssue) issue([mergerIssue.path], mergerIssue.message);
   // 배우자·직계존비속 매매(§7⑪) — ⑧과 같은 술어
   const familySale = familySaleInputIssue({
     ...d, hasInstallments: (d.installments?.length ?? 0) > 0,
@@ -723,7 +740,7 @@ export const acquisitionTaxInputSchema = z.object({
     const small = smallHouseRequirementIssue({
       areaSqm: d.areaSqm,
       // 공유지분은 주택 전체 가액(지분 가액 ÷ 지분율)으로 — 엔진·⑧과 같은 값(조세심판원 2025지2487)
-      acquisitionValue: reductionWholeHouseValue(d.reportedPrice, d.acquisitionOwnershipShare),
+      acquisitionValue: reductionWholeHouseValue(d.reportedPrice, wholeHouseShare(d)),
       isMetropolitanRegion: d.isMetropolitanRegion,
     });
     if (small) {

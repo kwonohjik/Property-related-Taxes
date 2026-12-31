@@ -47,6 +47,8 @@ interface Props {
   provisoBusinessApprovalDate: string;
   /** 1호 — 임차일부터 양도일까지 세대전원 거주 개월(취득 전 임차 포함) */
   provisoRentalLeaseResidenceMonths: string;
+  /** 1호 임차일 — 거주 개월의 상한 */
+  provisoRentalLeaseStartDate: string;
   provisoPreContractNoHouse: boolean;
   /**
    * 삭제 전 4호 입력(OH-38) — 폼을 그대로 넘긴다. 4호가 보이는 맥락이 여럿이라 필수다(빠뜨리면 칸이 비어 ⑧이 영구 차단한다).
@@ -63,6 +65,7 @@ interface Props {
         provisoExpropriationDate: string;
         provisoBusinessApprovalDate: string;
         provisoRentalLeaseResidenceMonths: string;
+        provisoRentalLeaseStartDate: string;
         provisoPreContractNoHouse: boolean;
       } & Omit<Rental4hoFormSlice, "transferDate">
     >,
@@ -123,6 +126,7 @@ export function ExemptionProvisoSection({
   provisoExpropriationDate,
   provisoBusinessApprovalDate,
   provisoRentalLeaseResidenceMonths,
+  provisoRentalLeaseStartDate,
   provisoPreContractNoHouse,
   rental4ho,
   mode,
@@ -140,7 +144,7 @@ export function ExemptionProvisoSection({
   });
 
   return (
-    <div className="rounded-lg border border-violet-200 bg-violet-50/40 p-3 space-y-2 dark:bg-violet-950/40">
+    <div data-field="provisoReason" className="rounded-lg border border-violet-200 bg-violet-50/40 p-3 space-y-2 dark:bg-violet-950/40">
       <div className="flex flex-wrap items-center gap-2">
         <span className="flex h-5 w-5 items-center justify-center rounded-full bg-violet-200 text-micro font-bold text-violet-800 select-none">
           §
@@ -265,6 +269,19 @@ export function ExemptionProvisoSection({
         본문 거주기간(취득일 이후 거주만 — 구간 입력은 취득 전 입주를 막는다)과 따로 받는다. 비우면 엔진은
         본문 거주기간으로 판정한다(취득일 기산이라 이 기간보다 길 수 없다).
       */}
+      {effReason === "rental_5yr_residence" && (
+        <FieldCard
+          field="provisoRentalLeaseStartDate"
+          label="임차일"
+          hint="해당 임대주택을 임차한 날. 거주 개월을 입력하면 필수이고, 개월 수는 임차일부터 양도일까지 안이어야 합니다"
+        >
+          <DateInput
+            value={provisoRentalLeaseStartDate}
+            onChange={(v) => onChange({ provisoRentalLeaseStartDate: v })}
+          />
+        </FieldCard>
+      )}
+
       {effReason === "rental_5yr_residence" && (
         <FieldCard
           field="provisoRentalLeaseResidenceMonths"

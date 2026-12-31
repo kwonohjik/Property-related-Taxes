@@ -287,7 +287,12 @@ describe("§155의3 상생임대주택 — 거주요건 면제 (의제 아님)",
 
   it("①1호 계약 체결 기간 2021-12-20 ~ 2026-12-31 (양 끝 ±1일)", () => {
     const at = (d: string) =>
-      exempt({ ...RESIDENCE_BINDS, winWinRentalHouse: { ...WIN_WIN_OK, winWinContractDate: D(d) } });
+      exempt({
+        ...RESIDENCE_BINDS,
+        // 2026-12-31 체결 + 임대 2년이 끝난 뒤의 양도여야 한다(①3호) — 2028 이후 양도라 종료일도 싣는다
+        transferDate: D("2029-01-15"),
+        winWinRentalHouse: { ...WIN_WIN_OK, winWinContractDate: D(d), winWinLeaseEndDate: D("2028-12-31") },
+      });
     expect(at("2021-12-19")).toBe(false);
     expect(at("2021-12-20")).toBe(true);
     expect(at("2026-12-31")).toBe(true);

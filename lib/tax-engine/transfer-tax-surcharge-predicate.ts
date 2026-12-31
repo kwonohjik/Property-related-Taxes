@@ -57,6 +57,9 @@ import { appurtenantCardHouseSurcharge } from "./appurtenant-card-surcharge";
 import { landOnlyBuildingOwnerOtherHousehold } from "./land-only-owner-household";
 import type { TransferTaxInput } from "./types/transfer.types";
 import { presaleRightCountReason } from "./multi-house-surcharge-count";
+import { INHERITED_HOUSE_SURCHARGE_YEARS } from "./multi-house-surcharge-count";
+import { isWithinDeadline } from "./civil-period";
+import { selfExclusionBasis } from "./surcharge-exclusion-basis";
 import { HOUSE_COUNT_EXCLUSION_RULES } from "./data/transfer-rate-seed";
 import { resolveSurchargeReliefAnswer, resolveSurchargeReliefRate, type SurchargeReliefAnswer } from "./data/multi-house-surcharge-rate-history";
 
@@ -126,10 +129,12 @@ export function isSurchargeFallbackPropertyType(propertyType: string): boolean {
  *    다른 주택이 1호(지방 저가) 등이라 수에서 빠지는지는 모른다 — 모르는 사실은 불리하게 둔다(사용자 결정 2026-10-04 · 2026-11-23).
  * 분양권 산입 시작일은 법률 제17477호 부칙 제4조의 취득일 게이트(시드와 같은 값 — 양도일 연혁과 무관)다.
  */
-export function noRosterCountedRightCount(presaleRights: TransferTaxInput["presaleRights"]): number {
-  if (!presaleRights || presaleRights.length === 0) return 0;
+export function noRosterCountedRightCount(presaleRights: TransferTaxInput["presaleRights"], undatedRightCount?: number): number {
+  // SR1225-36 — 취득일 없이 개수만 받은 권리는 모두 센다(2021.1.1. 전 분양권 · 지방 3억 이하인지 모른다 — 모름 = 불리 + 화면 안내).
+  const undated = Math.max(0, undatedRightCount ?? 0);
+  if (!presaleRights || presaleRights.length === 0) return undated;
   const start = new Date(HOUSE_COUNT_EXCLUSION_RULES.presaleRightStartDate);
-  return presaleRights.filter((r) => presaleRightCountReason(r, start) === "counted").length;
+  return presaleRights.filter((r) => presaleRightCountReason(r, start) === "counted").length + undated;
 }
 
 /** 중과 유형의 세대 구분 라벨 — 계산 단계 · 확인 필요 고지가 함께 쓴다(내부 값을 화면에 내보내지 않는다 — SR1225-95). */
@@ -144,6 +149,8 @@ export interface SurchargeApplicationInput {
   householdHousingCount: number;
   /** 세대 보유 조합원입주권·분양권 — **fallback 전용**(`noRosterCountedRightCount`). 정밀 판정이 있으면 읽지 않는다. */
   presaleRights?: TransferTaxInput["presaleRights"];
+  /** SR1225-36 — 개수만 받은 권리(fallback 전용 · `noRosterCountedRightCount`) */
+  undatedRightCount?: number;
   transferDate: Date;
   /** 반사실 시뮬레이션 — 참이면 정밀·fallback과 무관하게 중과를 닫는다(`TransferTaxInput.forceNoMultiHouseSurcharge`) */
   forceNoMultiHouseSurcharge?: boolean;
@@ -208,6 +215,8 @@ export interface SurchargeApplication {
   rateSurchargeStatutoryExcluded?: boolean;
   /** 취득 경위가 위기취득 세율 배제를 막았다 — 정밀 판정의 같은 이름 필드와 같은 뜻(집행기준 104-0-9·10 · 세액 불변 echo, 판정은 `isRateSurchargeApplied`가 한다). */
   crisisOriginBar?: MultiHouseSurchargeResult["crisisOriginBar"];
+  /** SR1225-55 — fallback 전용: 승계조합원이 같은 세대원에게서 입주권을 받은 주택에 특례를 적용했다(확인 필요 · 정밀 경로는 판정 `warnings`가 싣는다) */
+  crisisSuccessorRightOrigin?: boolean;
   /** 세율 가산에 쓸 중과 유형. 양도 대상 자산이 아니면 `"none"`. */
   effectiveSurchargeType: "none" | "multi_house_2" | "multi_house_3plus";
   effectiveHouseCount: number;
@@ -229,12 +238,12 @@ export interface SurchargeApplication {
  * STEP 0.45 배제 단계를 fallback에서도 남길지 가르는 데 쓴다(정밀 경로는 `houseSet`이 있을 때 남긴다 — 리뷰 US-38).
  */
 export function isFallbackSurchargeCandidate(
-  input: Pick<SurchargeApplicationInput, "propertyType" | "isRegulatedArea" | "householdHousingCount" | "presaleRights">,
+  input: Pick<SurchargeApplicationInput, "propertyType" | "isRegulatedArea" | "householdHousingCount" | "presaleRights" | "undatedRightCount">,
 ): boolean {
   return (
     SURCHARGE_FALLBACK_PROPERTY_TYPES.has(input.propertyType) &&
     input.isRegulatedArea === true &&
-    input.householdHousingCount + noRosterCountedRightCount(input.presaleRights) >= 2
+    input.householdHousingCount + noRosterCountedRightCount(input.presaleRights, input.undatedRightCount) >= 2
   );
 }
 
@@ -301,7 +310,7 @@ export function resolveSurchargeApplication(
     redevelopment: input.redevelopment,
     carryoverHoldingStartDate: input.carryoverHoldingStartDate,
   });
-  const fallbackRightCount = multiHouseSurchargeResult ? 0 : noRosterCountedRightCount(input.presaleRights);
+  const fallbackRightCount = multiHouseSurchargeResult ? 0 : noRosterCountedRightCount(input.presaleRights, input.undatedRightCount);
   const fallbackHouseCount = input.householdHousingCount + fallbackRightCount;
   const isSurchargeCase =
     isSubjectAsset &&
@@ -316,7 +325,7 @@ export function resolveSurchargeApplication(
   // 취득 경위(같은 세대원 증여·상속)가 막으면 세율 배제를 하지 않고 `crisisOriginBar`로 알린다(집행기준 104-0-10 — 정밀 경로와 같은 leaf `judgeCrisisAcquisitionOfInput`).
   const fallbackCrisis =
     !multiHouseSurchargeResult && isSurchargeCase && input.isRegulatedArea === true
-      ? judgeCrisisAcquisitionOfInput(input, redevDates?.crisis.date ?? input.acquisitionDate)
+      ? judgeCrisisAcquisitionOfInput(input, redevDates?.crisis.date ?? input.acquisitionDate, redevDates?.crisis.kind) // SR1225-54 · 55 — 판정일 종류
       : undefined;
   const fallbackRateStatutoryExcluded = fallbackCrisis?.excluded === true;
 
@@ -364,6 +373,7 @@ export function resolveSurchargeApplication(
       : fallbackCrisis?.bar
         ? { crisisOriginBar: fallbackCrisis.bar }
         : {}),
+    ...(fallbackCrisis?.successorRightOrigin && !isSuspended ? { crisisSuccessorRightOrigin: true } : {}),
     // fallback은 **원시 주택수 + 산입 권리 수**(`fallbackHouseCount`)를 쓴다 — 각 호 제외는 모른다(종전 `calcTax` 동작 + 권리).
     effectiveSurchargeType: !isSubjectAsset
       ? "none"
@@ -421,24 +431,59 @@ export function noRosterSurchargeFallbackNotice(args: {
    * 「목록에 입력하면 판정합니다」는 막다른 안내라, 입력 칸이 있는 양도소득세 계산기(부담부증여)로 안내한다(1h-G1-11 · 결정 #25).
    */
   rosterInputUnavailable?: boolean;
+  /** SR1225-79 — 함께 양도 컴패니언: 주 자산에 목록이 있다. 「목록이 입력되지 않아」 대신 「목록은 첫 자산에만 적용되어」로 적는다. */
+  rosterOnPrimaryAsset?: boolean;
   houses?: readonly unknown[];
   householdHousingCount: number;
   /** 세대 보유 조합원입주권·분양권 — fallback이 주택 수에 더한 산입 권리(`noRosterCountedRightCount`)를 문안에 밝힌다 */
   presaleRights?: TransferTaxInput["presaleRights"];
+  /** SR1225-36 — 개수만 받은 권리 */
+  undatedRightCount?: number;
   multiHouseSurchargeResult: MultiHouseSurchargeResult | undefined;
   isSurchargeApplied: boolean;
+  /** SR1225-88 — 양도 주택의 취득 원인 · 취득일(상속이면 상속개시일) · 양도일. 증여세 마법사에서 상속 5년 이내면 7호를 짚는다. */
+  acquisitionCause?: TransferTaxInput["acquisitionCause"];
+  acquisitionDate?: Date;
+  transferDate?: Date;
 }): string | undefined {
+  const notice = noRosterSurchargeFallbackNoticeBody(args);
+  const inherited = notice && inheritedWithin5yNotice(args);
+  return inherited ? `${notice} ${inherited}` : notice;
+}
+
+/**
+ * SR1225-88 — 증여세 마법사(목록 입력 칸 없음)에서 증여하는 주택을 상속받은 날부터 5년이 지나지 않았으면 7호를 짚는다. 세액은 그대로다 —
+ * 7호는 「제155조제2항에 해당하는 상속받은 주택」이라 피상속인의 주택 수 등 이 화면이 받지 않는 사실로 갈린다(「~이면」 조건문).
+ * 호는 세대 구성으로 고른다 — 정밀 경로(`multi-house-surcharge-exclusion.ts`의 `selfBasis`)와 같은 `selfExclusionBasis`.
+ */
+function inheritedWithin5yNotice(args: Parameters<typeof noRosterSurchargeFallbackNotice>[0]): string | undefined {
+  if (!args.rosterInputUnavailable || args.acquisitionCause !== "inheritance" || !args.acquisitionDate || !args.transferDate) return undefined;
+  if (!isWithinDeadline(args.acquisitionDate, INHERITED_HOUSE_SURCHARGE_YEARS, args.transferDate)) return undefined;
+  const r = noRosterCountedRightCount(args.presaleRights, args.undatedRightCount);
+  const seven = MULTI_HOUSE.INHERITED_5Y_EXCLUSION_BASIS;
+  const basis = selfExclusionBasis(seven, { countedRightCount: r, effectiveHouseCount: args.householdHousingCount + r });
+  const cite = basis.startsWith(seven) ? basis : `${seven} · ${basis}`;
+  return (
+    `증여하는 주택은 상속받은 날부터 5년이 지나지 않았습니다. 상속받은 주택(${cite})이면 중과 대상이 아닙니다 — ` +
+    "양도소득세 계산기(부담부증여)에서 확인하세요(확인 필요)."
+  );
+}
+
+function noRosterSurchargeFallbackNoticeBody(args: Parameters<typeof noRosterSurchargeFallbackNotice>[0]): string | undefined {
   if (args.multiHouseSurchargeResult || (args.houses?.length ?? 0) > 0 || !args.isSurchargeApplied) return undefined;
   const n = args.householdHousingCount;
-  const r = noRosterCountedRightCount(args.presaleRights);
+  const r = noRosterCountedRightCount(args.presaleRights, args.undatedRightCount);
   const tail = args.rosterInputUnavailable
     ? `보유 주택이 이에 해당하면 중과가 배제될 수 있으나, 증여세 계산 화면에는 다른 보유 주택 목록 입력 칸이 없어 판정하지 않았습니다. ` +
       `양도소득세 계산기(부담부증여)에서 다른 보유 주택 목록을 입력해 확인하세요(확인 필요)`
-    : `보유 주택이 이에 해당하면 중과가 배제될 수 있으니, 다른 보유 주택 목록에 주택을 입력하면 판정합니다(확인 필요)`;
+    : args.rosterOnPrimaryAsset
+      ? `보유 주택이 이에 해당하면 중과가 배제될 수 있으니, 주택마다 따로 계산해 확인하세요(확인 필요)`
+      : `보유 주택이 이에 해당하면 중과가 배제될 수 있으니, 다른 보유 주택 목록에 주택을 입력하면 판정합니다(확인 필요)`;
+  const lead = args.rosterOnPrimaryAsset ? "다른 보유 주택 목록은 첫 자산에만 적용되어, 이 자산은 " : "다른 보유 주택 목록이 입력되지 않아 ";
   if (r > 0) {
     const total = n + r;
     return (
-      `다른 보유 주택 목록이 입력되지 않아 「세대 보유 주택 수」(${n}채)에 함께 입력한 조합원입주권·분양권 ${r}개를 더한 ${total}개와 ` +
+      `${lead}「세대 보유 주택 수」(${n}채)에 함께 입력한 조합원입주권·분양권 ${r}개를 더한 ${total}개와 ` +
       `조정대상지역 여부만으로 ` +
       (total >= 3 ? "주택과 조합원입주권·분양권 수의 합이 3 이상인 1세대" : "주택과 조합원입주권·분양권을 각각 1개씩 소유한 1세대") +
       ` 중과를 적용했습니다. ${rightClauses(total)} — ${tail}`
@@ -457,7 +502,7 @@ export function noRosterSurchargeFallbackNotice(args: {
         `15호(제155조 또는 「조세특례제한법」에 따라 1세대가 국내에 1개의 주택을 소유하고 있는 것으로 보거나 1세대 1주택으로 보아 ` +
         `제154조제1항이 적용되는 주택으로서 같은 항의 요건을 모두 충족하는 주택) 등에 해당하는 주택을 중과 대상에서 제외합니다`;
   return (
-    `다른 보유 주택 목록이 입력되지 않아 「세대 보유 주택 수」(${n}채)와 조정대상지역 여부만으로 ` +
+    `${lead}「세대 보유 주택 수」(${n}채)와 조정대상지역 여부만으로 ` +
     `${SURCHARGE_HOUSEHOLD_LABEL[n >= 3 ? "multi_house_3plus" : "multi_house_2"]} 중과를 적용했습니다. ${clauses} — ${tail}`
   );
 }

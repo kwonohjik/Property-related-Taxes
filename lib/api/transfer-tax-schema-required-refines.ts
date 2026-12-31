@@ -18,6 +18,7 @@ import { bgRoundMarriageBirthApiIssue } from "@/lib/calc/transfer-bg-round-marri
 import { bgR6PriorGiftIssue } from "@/lib/calc/transfer-bg-r6-gate";
 import type { DonorRelation } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { TRANSFER } from "@/lib/tax-engine/legal-codes";
+import { PRE_DESIGNATION_CONTRACT_EXCLUSION } from "@/lib/tax-engine/legal-codes/transfer-house";
 import { successorAptMaxResidenceMonths } from "@/lib/tax-engine/redevelopment-lthd";
 import { toDate } from "./date-coerce";
 import { refineBgDonorBuilt } from "./transfer-tax-schema-donor-built";
@@ -28,6 +29,7 @@ import { collateralForcesStdAcquisition } from "./transfer-tax-schema-collateral
 import { bgActualAcquisitionMissing } from "./transfer-tax-schema-collateral-win";
 import { refineCarryoverTaxation } from "./transfer-tax-schema-companion-refines";
 import { refineRedevOriginalMemberOrder } from "./transfer-tax-schema-redev-order-refine";
+import { refineRedevApprovalBeforeTransfer } from "./transfer-tax-schema-redev-order-refine";
 import { redevCompletionRequiredMessage } from "@/lib/tax-engine/one-house/redev-apt-judgment-input";
 import { carryoverDebtPiecesUnsupportedReason } from "@/lib/tax-engine/carryover-debt-pieces-scope";
 import {
@@ -81,6 +83,7 @@ type HouseRow = {
   isUnavoidableOutsideCapital?: boolean;
   isRedevelopmentZone?: boolean;
   redevelopmentZoneUnknown?: boolean;
+  saleDepositReceived?: boolean;
 };
 
 /**
@@ -398,6 +401,8 @@ export function refinePrimaryAcquisitionInputs(data: PrimaryLike, ctx: z.Refinem
   //   (출자 자산 기준 §166 · 조특법 §99·§99의3 조합원 갈래)으로 계산됐다. ⑧ `validateRedevelopmentAsset`(주택 출자·토지만 출자 모두)과 같은 술어 —
   //   함께 양도 컴패니언도 같은 leaf를 부른다(`transfer-tax-schema.ts` 컴패니언 루프).
   refineRedevOriginalMemberOrder(data, ctx, []);
+  // 인가일 > 양도일 — 계산기 `redevelopment` · 판정 메뉴 `oneRightExemptionFacts` 두 상자
+  refineRedevApprovalBeforeTransfer(data, ctx, [], data.transferDate);
 
   // 승계조합원 — 취득가액은 승계취득가액(매매 실지거래가액 · 증여 신고가액)이고, 없으면 엔진이 계산을 중단한다(`redevelopment-successor.ts` —
   //   §166④1호 평가액 `rightsValue`로 대신하지 않는다 · 계획서 redev-successor-bg-acq-method Q-2 a) — 컴패니언 arm은 `fixedAcquisitionPrice`로 이미 막는데 주 자산은
@@ -610,6 +615,40 @@ export function refineBgPriorGiftDates(
   (data.generalBuildingShares ?? []).forEach((s, i) => check(s.burdenedGiftInfo, ["generalBuildingShares", i, "burdenedGiftInfo"]));
 }
 
+/**
+ * SR1225-93 — 부담부증여의 채무액 부분은 공고 전 매매계약(영 §167의10①11호 등)에 해당하지 않는다(국세청 회신).
+ * ⑤ · ⑧ · ④는 같은 범위 술어(`pre-designation-contract-scope.ts`)로 칸을 닫는다 — API로 직접 보낸 사실은 여기서 막는다.
+ */
+function refineBurdenedGiftPreDesignationContract(
+  data: { transferType?: string; acquisitionCause?: string; houses?: ReadonlyArray<HouseRow> },
+  ctx: z.RefinementCtx,
+) {
+  if (data.transferType !== "burdened_gift" && data.acquisitionCause !== "burdened_gift") return;
+  const i = (data.houses ?? []).findIndex((h) => h.saleDepositReceived === true);
+  if (i < 0) return;
+  const w = PRE_DESIGNATION_CONTRACT_EXCLUSION;
+  issuer(ctx)(
+    ["houses", i, "saleDepositReceived"],
+    `부담부증여의 채무액 부분은 공고 전 매매계약 중과 배제(${w.TWO_HOUSE_BASIS} 등)에 해당하지 않습니다(${w.BURDENED_GIFT_RULING}) — 계약금 수령 사실을 보내지 마세요.`,
+  );
+}
+
+/**
+ * SR1225-36 — 개수만 받은 권리(`undatedRightCount`). 명부 · 권리 목록이 있으면 정밀 판정이 이 값을 읽지 않고(조용히 버려진다),
+ * 권리 목록과 함께면 같은 권리를 두 번 센다. 엔진은 주택 양도의 fallback에서만 읽는다(겸용 · 재개발 · 비주택은 닿지 않는다).
+ */
+function refineUndatedRightCount(
+  data: { propertyType?: string; undatedRightCount?: number; houses?: ReadonlyArray<unknown>; presaleRights?: ReadonlyArray<unknown> },
+  ctx: z.RefinementCtx,
+) {
+  if (!data.undatedRightCount) return;
+  const issue = issuer(ctx);
+  if ((data.houses?.length ?? 0) > 0 || (data.presaleRights?.length ?? 0) > 0)
+    issue(["undatedRightCount"], "조합원입주권·분양권 수는 보유 주택 목록·분양권·입주권 목록과 함께 보낼 수 없습니다 — 목록에 입력하세요.");
+  else if (data.propertyType !== "housing")
+    issue(["undatedRightCount"], "조합원입주권·분양권 수는 주택 양도에서만 받습니다.");
+}
+
 /** 단건·다건 자산 공용 진입점 — `propertySchema`·`propertyItemSchema` superRefine에서 부른다. */
 export function refinePropertyRequiredInputs(
   data: PrimaryLike &
@@ -618,6 +657,8 @@ export function refinePropertyRequiredInputs(
   ctx: z.RefinementCtx,
 ) {
   refineHouseExclusionInputs(data.houses, ctx, data.transferDate, data.sellingHouseId);
+  refineBurdenedGiftPreDesignationContract(data, ctx); // SR1225-93
+  refineUndatedRightCount(data, ctx); // SR1225-36
   refineBurdenedGiftInputs(data, ctx);
   refineBgPriorGiftDates(data as Parameters<typeof refineBgPriorGiftDates>[0], ctx); // 사전증여 증여일 > 증여일(= 양도일) — 모든 진입점
   refineBgDonorBuilt(data as Parameters<typeof refineBgDonorBuilt>[0], ctx); // 부담부증여 × 증여자 신축·증축 (PR-4)

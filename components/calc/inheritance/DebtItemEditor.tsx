@@ -14,28 +14,38 @@
 import type {
   DebtItem,
   Heir,
+  PublicChargeCode,
+  PersonalDebtKind,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { CurrencyInput, parseAmount } from "@/components/calc/inputs/CurrencyInput";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { DateInput } from "@/components/ui/date-input";
+import { UTILITY_TYPE_CODE_LABEL } from "@/lib/calc/deduction-besshi-data";
+import { PERSONAL_DEBT_KIND_LABEL } from "@/lib/calc/deduction-besshi-data";
 import { HeirAllocationInput } from "./HeirAllocationInput";
 
 export interface DebtItemEditorProps {
   item: DebtItem;
   heirs: Heir[];
   onUpdate: (patch: Partial<DebtItem>) => void;
+  /** 피상속인이 비거주자 — 국내사업장 장부채무(§14②3호) 칸을 보인다 */
+  nonResident?: boolean;
 }
 
-export function DebtItemEditor({ item, heirs, onUpdate }: DebtItemEditorProps) {
+export function DebtItemEditor({ item, heirs, onUpdate, nonResident = false }: DebtItemEditorProps) {
+  const isDebt = item.category === "financial" || item.category === "personal";
+  const nameLabel = isDebt ? "채권자 성명(상호)" : "채권자·내용";
+
   return (
     <div className="space-y-3" data-testid="debt-edit-body">
-      {/* 채권자·내용 + 금액 */}
+      {/* 채권자(채무 — 부표 3 ③) 또는 내용 + 금액 */}
       <div className="flex items-center gap-2">
         <input
           type="text"
-          placeholder="채권자·내용"
+          placeholder={nameLabel}
+          aria-label={nameLabel}
           value={item.name}
           onChange={(e) => onUpdate({ name: e.target.value })}
           className="flex-1 px-2 py-1 text-sm rounded border border-border bg-background"
@@ -51,6 +61,70 @@ export function DebtItemEditor({ item, heirs, onUpdate }: DebtItemEditorProps) {
         </div>
       </div>
 
+      {/* 부표 3 ① 채무종류 — 금융채무는 구분이 곧 종류라 칸이 없다 */}
+      {item.category === "personal" && (
+        <div className="space-y-1">
+          <label className="block space-y-1">
+            <span className="block text-caption font-medium text-slate-600 dark:text-slate-400">
+              채무 종류 (부표 3 ①)
+            </span>
+            <select
+              data-testid="debt-kind"
+              value={item.debtKind ?? ""}
+              onChange={(e) => {
+                const debtKind = (e.target.value || undefined) as PersonalDebtKind | undefined;
+                onUpdate({ debtKind, debtKindText: debtKind === "other" ? item.debtKindText : undefined });
+              }}
+              className="w-full rounded-md border border-input bg-background px-2 py-1.5 text-sm"
+            >
+              <option value="">선택 안 함</option>
+              {Object.entries(PERSONAL_DEBT_KIND_LABEL).map(([value, label]) => (
+                <option key={value} value={value}>{label}</option>
+              ))}
+            </select>
+          </label>
+          {item.debtKind === "other" && (
+            <input
+              type="text"
+              data-testid="debt-kind-text"
+              aria-label="채무 종류 직접 입력"
+              placeholder="채무 종류 직접 입력"
+              value={item.debtKindText ?? ""}
+              onChange={(e) => onUpdate({ debtKindText: e.target.value || undefined })}
+              className="w-full px-2 py-1 text-sm rounded border border-border bg-background"
+            />
+          )}
+          <span className="block text-caption text-muted-foreground">
+            고르지 않거나 기타의 글이 없으면 부표 3의 ① 칸을 비워 둡니다. 세액에는 영향이 없습니다.
+          </span>
+        </div>
+      )}
+
+      {/* 부표 3 ⑧ 공과금종류코드 — 명칭으로 추정하지 않고 고른 값만 싣는다 */}
+      {item.category === "tax" && (
+        <label className="block space-y-1">
+          <span className="block text-caption font-medium text-slate-600 dark:text-slate-400">
+            공과금 종류 (부표 3 ⑧ 코드)
+          </span>
+          <select
+            data-testid="debt-public-charge-code"
+            value={item.publicChargeCode ?? ""}
+            onChange={(e) =>
+              onUpdate({ publicChargeCode: (e.target.value || undefined) as PublicChargeCode | undefined })
+            }
+            className="w-full rounded-md border border-input bg-background px-2 py-1.5 text-sm"
+          >
+            <option value="">선택 안 함</option>
+            {UTILITY_TYPE_CODE_LABEL.map(({ code, label }) => (
+              <option key={code} value={code}>{`${code} ${label}`}</option>
+            ))}
+          </select>
+          <span className="block text-caption text-muted-foreground">
+            고르지 않으면 부표 3의 ⑧ 칸을 비워 둡니다. 세액에는 영향이 없습니다.
+          </span>
+        </label>
+      )}
+
       {/* 사적채무 증명 요건 — 빼는 요건(§14④·상증령 §10①2호)과 산입 요건(§15②·상증령 §11③)이 같은 서류 기준이라
           증명되지 않은 채무를 입력하지 않는 것이 「빼지 않고 산입」과 세액상 같다 → 별도 입력 칸 없이 안내만 둔다. */}
       {item.category === "personal" && (
@@ -61,6 +135,19 @@ export function DebtItemEditor({ item, heirs, onUpdate }: DebtItemEditorProps) {
             빼지 않고 상속세 과세가액에 산입합니다(상증법 §15②·상증령 §11③).
           </p>
         </ToneCard>
+      )}
+
+      {/* 비거주자 — §14②3호에 해당하는 채무만 뺀다. 공과금 항목은 그대로 빼므로 칸이 없다 */}
+      {nonResident && (item.category === "financial" || item.category === "personal") && (
+        <ToggleCard
+          lawLinks="상증법"
+          tone="violet"
+          size="sm"
+          title="국내사업장 장부의 사업상 채무 §14②3호"
+          description="사망 당시 국내에 사업장이 있고, 그 사업장에 갖춰 두고 기록한 장부로 확인되는 사업상 채무만 켭니다. 켜지 않은 채무는 빼지 않습니다. 자산 카드에서 담보채무로 뺀 채무는 다시 넣지 마세요."
+          checked={!!item.isDomesticBusinessDebt}
+          onCheckedChange={(v) => onUpdate({ isDomesticBusinessDebt: v })}
+        />
       )}
 
       {/* 장례비 봉안 토글 — native checkbox 금지, ToggleCard 강제 */}

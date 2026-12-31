@@ -73,6 +73,7 @@ function giftItem(bgt: Partial<BurdenedGiftTransferTaxInput>, pnu?: string): Est
     burdenedGiftTransferTax: {
       standardPriceAtAcquisition: 150_000_000,
       isOneHousehold: true,
+      doneeSameHousehold: false, // 별도세대 수증자 — 같은 세대는 `donee-same-household-155` anchor
       householdHousingCount: 1,
       isRegulatedArea: false,
       wasRegulatedAtAcquisition: false,

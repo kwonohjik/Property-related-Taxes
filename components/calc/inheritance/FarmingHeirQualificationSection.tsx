@@ -8,19 +8,24 @@
 
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { deriveQualifiedHeirIds } from "@/lib/tax-engine/deductions/inheritance-deductions";
+import { farmingRequiresWholeTransfer } from "@/lib/calc/farming-asset-eligibility";
 import type {
   FarmingHeirAssessment,
   FarmingInheritanceInput,
 } from "@/lib/tax-engine/types/inheritance-farming.types";
 import type { Heir } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { heirShortLabel } from "./HeirAllocationInput";
+import { HEIR_RELATION_LABELS } from "./heir-relation-meta";
 import { HeirAssessmentCard } from "./HeirAssessmentCard";
+import { farmingIncomeArticle } from "@/lib/tax-engine/data/farming-income-article";
+
+const HEIR_REQUIREMENT_LAW_REFS = [{ label: "§16③", legalBasis: "상속세및증여세법 시행령 §16③" }];
 
 export interface FarmingHeirQualificationSectionProps {
   farming: FarmingInheritanceInput;
   /** 상속인만 (수유자·뒤 순위 친족 제외) */
   heirs: Heir[];
-  /** 상속개시일 — §16⑭2호(2026.2.27 신설) 게이팅용 */
+  /** 상속개시일 — 소득 기준 조문(상증령 §16)을 가른다 */
   deathDate?: string;
   onUpdate: (patch: Partial<FarmingInheritanceInput>) => void;
 }
@@ -36,6 +41,8 @@ export function FarmingHeirQualificationSection({
   // 상속인을 지워 1명만 남아도 지정이 남아 있으면 보인다 — 숨기면 「자격자 0명」을 되돌릴 길이 없다
   const showAssessments = heirs.length > 1 || (heirs.length > 0 && farming.heirAssessments !== undefined);
   const showQualified = heirs.length > 1 || (heirs.length > 0 && farming.qualifiedHeirIds !== undefined);
+  const wholeTransfer = farmingRequiresWholeTransfer(deathDate);
+  const incomeArticle = farmingIncomeArticle(deathDate);
 
   return (
     <>
@@ -43,14 +50,16 @@ export function FarmingHeirQualificationSection({
       {showAssessments && (
         <div className="space-y-2">
           <ToggleCard
-            lawLinks="상증법"
+            lawLinks="상증령"
+            // 과거분의 소득 기준 항은 현행 본문과 달라 배지를 상속인 요건(§16③)에만 단다
+            lawRefs={incomeArticle.isCurrent || farming.type === "corporate" ? undefined : HEIR_REQUIREMENT_LAW_REFS}
             tone="violet"
             size="sm"
             title="상속인별 자격 분리 평가 (부록 A)"
             description={
               farming.heirAssessments !== undefined
-                ? "활성화 — 각 상속인 카드에서 18세·2년·거주·결격소득 별도 입력. 자격 충족자만 영농상속재산가액 자동 합산"
-                : "체크 시 상속인별 18세·2년·거주·결격소득 분리 평가 (§16③ + §16⑭). 미체크 시 폼-수준 일괄 평가 (기본)"
+                ? `활성화 — 각 상속인 카드에서 ${farming.type === "corporate" ? "18세·2년·임원" : "18세·2년·거주·결격소득"} 별도 입력. 자격 충족자만 영농상속재산가액 자동 합산`
+                : `체크 시 상속인별 ${farming.type === "corporate" ? "18세·2년·임원 분리 평가 (§16③)" : `18세·2년·거주·결격소득 분리 평가 (§16③ + ${incomeArticle.isCurrent ? "§16⑭" : incomeArticle.label})`}. 미체크 시 폼-수준 일괄 평가 (기본)`
             }
             checked={farming.heirAssessments !== undefined}
             onCheckedChange={(v) => {
@@ -134,8 +143,10 @@ export function FarmingHeirQualificationSection({
               ) : (
                 <p className="text-micro text-violet-700 dark:text-violet-300">
                   미선택 시 위 자동 도출 결과를 적용합니다. 직접 선택하면 자동 판정을 무시하고
-                  명시 지정한 자격자 기준으로 영농상속재산가액이 산정됩니다. 협의분할을 입력하지 않은 자산은
-                  자격자의 법정상속분만 합산합니다.
+                  명시 지정한 자격자 기준으로 영농상속재산가액이 산정됩니다. 협의분할을 입력하지 않은{" "}
+                  {wholeTransfer
+                    ? "자산에 비자격 법정상속인 몫이 있으면 공제하지 않습니다."
+                    : "자산은 자격자의 법정상속분만 합산합니다."}
                 </p>
               )}
             </>
@@ -150,12 +161,12 @@ export function FarmingHeirQualificationSection({
                   빈 배열을 그대로 돌려준다). 고정 문구로 전자만 설명하면 후자 상태에서
                   화면이 계산과 반대되는 규칙을 안내하게 된다. */}
               {visibleQualifiedIds?.length === 0 ? (
-                <ZeroQualifiedNotice restore="전체 합산으로" />
+                <ZeroQualifiedNotice restore={wholeTransfer ? "선택 전 상태로" : "전체 합산으로"} />
               ) : (
                 <p className="text-micro text-violet-700 dark:text-violet-300">
-                  미체크 시 전체 상속인이 자격 충족된 것으로 간주 (전체 영농자산 합산). 1명 이상 체크하면
-                  해당 상속인 분배분만 영농상속재산가액에 합산되고, 협의분할을 입력하지 않은 자산은 그
-                  상속인의 법정상속분만 합산됩니다.
+                  {wholeTransfer
+                    ? "영농상속재산을 2명 이상이 받으면 골라야 계산합니다. 고른 상속인이 아닌 사람이 협의분할이나 법정상속분으로 일부라도 받으면 공제하지 않습니다."
+                    : "미체크 시 전체 상속인이 자격 충족된 것으로 간주 (전체 영농자산 합산). 1명 이상 체크하면 해당 상속인 분배분만 영농상속재산가액에 합산되고, 협의분할을 입력하지 않은 자산은 그 상속인의 법정상속분만 합산됩니다."}
                 </p>
               )}
             </>
@@ -170,7 +181,7 @@ export function FarmingHeirQualificationSection({
                 tone="violet"
                 size="sm"
                 title={heirShortLabel(h)}
-                description={`관계: ${h.relation}`}
+                description={`관계: ${HEIR_RELATION_LABELS[h.relation]}`}
                 checked={checked}
                 onCheckedChange={(v) => {
                   const current = visibleQualifiedIds ?? [];
@@ -191,7 +202,9 @@ export function FarmingHeirQualificationSection({
             >
               {farming.heirAssessments !== undefined
                 ? "↺ 자동 도출 결과로 되돌리기"
-                : "↺ 전체 상속인 자격 충족(요건 미입력 방식)으로 되돌리기"}
+                : wholeTransfer
+                  ? "↺ 선택 전 상태로 되돌리기"
+                  : "↺ 전체 상속인 자격 충족(요건 미입력 방식)으로 되돌리기"}
             </button>
           )}
           {/* PR5 — 명시 override가 자동 판정과 다를 때 경고 (중립적 사실) */}

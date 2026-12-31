@@ -6,11 +6,16 @@
  *
  * 2026-09-30 Zod↔엔진 필수 점검 2차(#16·#17·#18 + §4.3 동일인 합산 회차 존재 요구).
  */
+import { isUnrealIsoDate } from "@/lib/calc/prior-gift-date-rule";
 import { isAggregationDonor } from "@/lib/tax-engine/gift-prior-aggregation";
 import { needsSameDonorAnswer } from "@/lib/tax-engine/gift-prior-aggregation";
 import { aggregatePriorGiftsForGift } from "@/lib/tax-engine/gift-prior-aggregation";
-import { roundRowsOn } from "@/lib/tax-engine/gift-prior-aggregation";
+import { roundTaxableValueProblem } from "@/lib/tax-engine/gift-prior-round-rules";
+import { sameDateDeceasedPriors } from "@/lib/tax-engine/gift-prior-round-rules";
+import { priorRowsForCurrentRound } from "@/lib/tax-engine/gift-prior-round-rules";
 import { droppedRoundTaxableValueCheck } from "@/lib/calc/gift-dropped-round-taxable-value";
+import { giftPriorSameDateIssue } from "@/lib/calc/gift-prior-same-date-rule";
+import { mixedFarmlandRoundTaxBaseIssue } from "@/lib/calc/gift-farmland-round-issue";
 import type { DropoutNeedsDirectInput } from "@/lib/tax-engine/gift-prior-aggregation";
 import type { GiftDonorRelation } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
@@ -24,6 +29,9 @@ import { isSameDeductionClause } from "@/lib/tax-engine/deductions/gift-deductio
 import { isSpouseTransitionDate } from "@/lib/tax-engine/deductions/gift-deductions";
 import { resolveGiftDeductionRule } from "@/lib/tax-engine/deductions/gift-deductions";
 import { GIFT } from "@/lib/tax-engine/legal-codes";
+import { APPRAISAL_FEE_ERA_DATES } from "@/lib/tax-engine/legal-codes/inheritance-gift";
+import { isBeforeAppraisalFeeDeductionEra, unlistedAppraisalFeeSum } from "@/lib/tax-engine/deductions/appraisal-fee-deduction";
+import type { AppraisalFeeInput } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { giftDisasterLossApplicable } from "@/lib/tax-engine/deductions/gift-disaster-loss-deduction";
 import { giftDisasterLossDeadlineIso } from "@/lib/tax-engine/deductions/gift-disaster-loss-deduction";
 import type { GiftDisasterLossInput } from "@/lib/tax-engine/types/inheritance-gift.types";
@@ -137,7 +145,7 @@ export interface GiftDisasterLossIssue {
  * 적용 대상(`giftDisasterLossApplicable`)이 아닌 재산은 검사하지 않는다(UI가 숨기고 ④가 strip, 직접 API 입력은 엔진이 무시+경고).
  *
  * 검사 순서(반환은 첫 위반): ① 손실가액 > 0 ② 재난 발생일 필수(상속처럼 「기한 내 가정」 없음) ③ 보전 가능액 ≤ 손실가액
- * (전액 보전 = 같은 값은 허용 — 엔진 max(0, …)와 동기화) ④ 증여일 ≤ 재난일 ≤ 신고기한(§68① 3개월, 연장 전 — 엔진과 같은 `giftDisasterLossDeadlineIso`)
+ * (전액 보전 = 같은 값은 허용 — 엔진 max(0, …)와 동기화) ④ 증여일 ≤ 재난일 ≤ 신고기한(§68① 3개월, 국세기본법 §5① 연장 후 — 엔진과 같은 `giftDisasterLossDeadlineIso`)
  * ⑤ 손실가액 ≤ 그 재산 평가액(`valuatedAmount`를 넘겼을 때만 — 인수 채무를 뺀 상한은 엔진이 자르고 경고 — 서버·화면이 같은 평가를 할 수 있을 때).
  *
  * @param item 재산(손실 입력·표지·인수 채무·이름만 읽는다)
@@ -259,6 +267,27 @@ export function deceasedDonorPriorNeedsUsedDeduction(
 }
 
 /**
+ * 상증법 §53 후단 — 조특법 §71 전액 감면 농지(㉯ 0)라 합산에서 빠진 10년 내 회차가 있는데 「10년 내 기사용 공제」가 공란이면
+ * 그 회차 증여재산가액 합(> 0)을 돌려준다. 해당 없으면 0. 「0」 입력은 통과. 감면돼도 그 회차에서 공제받은 금액은 10년 한도에
+ * 들어간다. ⑧ 전용인 이유는 위 술어들과 같다.
+ */
+export function fullyReducedFarmlandPriorNeedsUsedDeduction(
+  priorGifts: PriorGift[],
+  giftDate: string,
+  donor: GiftDonorRelation | "",
+  priorUsedDeductionText: string,
+): number {
+  if (!giftDate || !donor || priorGifts.length === 0) return 0;
+  if (priorUsedDeductionText.trim() !== "") return 0;
+  return aggregatePriorGiftsForGift(priorGifts, giftDate, donor)
+    .fullyReducedFarmlandPriorGifts.filter((p) => p.giftDate < giftDate)
+    .reduce((s, p) => s + p.giftAmount, 0);
+}
+
+export const FULLY_REDUCED_FARMLAND_USED_DEDUCTION_MESSAGE =
+  "전액 감면 농지 회차에서 새로 공제받은 증여재산공제(앞 회차에서 이미 쓴 금액 제외)를 「10년 내 기사용 공제」에 입력하세요(없으면 0). (상증법 §53 후단)";
+
+/**
  * 명의신탁 증여의제 차단(`nomineeAggregationGate`, ⑫와 같은 함수)의 ⑧ 호출 — 인자는 ④(`gift-api.ts`)와 같은 변환.
  * `includeCreditInputs`가 false면 4단계 입력(과세특례·대납)은 판정하지 않는다 — 그 단계에서만 고칠 수 있어
  * 3단계에서 막으면 「다음」으로 넘어갈 수 없다.
@@ -270,7 +299,7 @@ export function giftNomineeBlockMessage(form: GiftSubFormState, includeCreditInp
     : form.donorHasJointLiability;
   return nomineeAggregationGate({
     giftItems: [...form.giftItems, ...form.stockItems],
-    priorGifts: form.priorGifts,
+    priorGifts: priorRowsForCurrentRound(form.priorGifts, form.giftItems, form.giftDate),
     giftDate: form.giftDate,
     donor: form.donor,
     specialTreatment: includeCreditInputs ? form.specialTreatment || undefined : undefined,
@@ -293,6 +322,14 @@ export const PRE_2000_GIFT_TAX_MESSAGE =
 /** 금번 증여일이 세액 계산 하한 전인가. 상속세의 사전증여일에는 쓰지 않는다. */
 export function giftDateBelowTaxFloor(giftDate: string): boolean {
   return ISO_DATE.test(giftDate) && giftDate < GIFT_TAX_MIN_DATE;
+}
+
+/**
+ * 이번 증여일이 달력에 없는 날짜일 때의 문구 — ⑧(전 단계)·⑫·화면 고지 공통. 해당 없으면 null.
+ * 날짜 칸은 월·일에 「0」만 치면 「2021-00-07」을 내보낸다 — ⑫ 안의 시기 판정이 예외를 던져 요청이 실패했고, 「2021-02-30」은 그대로 계산됐다.
+ */
+export function unrealGiftDateMessage(giftDate: string | undefined): string | null {
+  return isUnrealIsoDate(giftDate) ? `이번 증여일(${giftDate})이 달력에 없는 날짜입니다 — 월·일을 확인하세요.` : null;
 }
 
 /**
@@ -403,12 +440,12 @@ function giftRoundMarriageBirthCumulativeIssue(form: GiftSubFormState, relation:
 
 /**
  * 증여세 §58② drop-out(직전 회차 합산에 들었다가 이번 합산기간이 지난 회차가 있음) — 「가산한 증여재산의 과세표준」
- * (법규과-2208 을설 · 엔진 `resolveEffectivePriorAggregation`)에 쓰는 직전 회차 공제를 입력만으로 구할 수 없는 경우의 문구.
+ * (서일46014-10913 · 법규과-2208 을설 · 엔진 `resolveEffectivePriorAggregation`)에 쓰는 직전 회차 공제를 입력만으로 구할 수 없는 경우의 문구.
  * 엔진 echo(`dropoutPriorRoundDeduction`·`matchedPriorGifts[0]`)를 그대로 읽는다(단일 소스). ⑧(2·3단계)·⑫ 공용.
  *   - 직전 회차 공제(역산) = 직전 회차 합산기간 입력 가액 합 − 직전 회차 ⑤ < 0: ⑤에 든 회차가 빠졌거나 ⑤를 잘못 옮겼다.
- *   - 직전 회차가 조특법 §71 감면 농지 회차(과세부분 ㉯만 합산): 그 회차 ⑤는 농지 전액으로 계산됐는데 이번 합산에는 ㉯만 들어가,
- *     가산 행에 공제가 남으면(가산 행 전액 기준 합 > 직전 ⑤) 그 몫이 ㉯에 얼마인지 나눌 근거가 없다(자동 안분 금지).
- *     공제가 탈락 행에서 다 쓰이면 나눌 일이 없어 통과(엔진 값 = 가산 가액 합). 공제 부호도 ㉮를 더한 전액 기준으로 본다.
+ *   - 직전 회차가 조특법 §71 감면 농지 회차: ⑤·⑦에 감면분이 남아 있으면 막는다(`mixedFarmlandRoundTaxBaseIssue` — 탈락·사망
+ *     보정 앞). 감면분이 그 회차 공제보다 작아 거기서 가려지지 않는 전액 기준 ⑤는, 가산 행에 공제가 남으면(가산 행 전액 기준 합 >
+ *     직전 ⑤) 그 몫이 ㉯에 얼마인지 나눌 근거가 없어 막는다(자동 안분 금지).
  * §58① ⑭ 뺄셈(직전 회차 ⑦ − 탈락 회차 ⑦ — 대법원 97누13146 · 재산세과-421)의 전제가 깨진 경우도 여기서 막는다
  * (엔진 `dropoutNeedsDirectInput` — 입력 오류 문구 다음에 본다):
  *   - farmland_partial: 직전 회차가 일반 증여 회차인데 탈락 회차에 §71 감면 농지(㉯ < 가액)가 있다 — 계산 미지원.
@@ -417,22 +454,41 @@ function giftRoundMarriageBirthCumulativeIssue(form: GiftSubFormState, relation:
  *   - earlier_rows: 탈락 회차 ⑤에 든 더 이른 증여가 입력되지 않아 뺄셈과 602 중 어느 쪽인지 가릴 수 없다 — 그 행 입력을 요구한다.
  * 그 밖에 탈락 회차 역산 공제가 그 회차 §53 한도보다 작으면 「그 회차 증여세 과세가액」으로 빠진 증여를 찾는다
  * (`droppedRoundTaxableValueIssue` — 맨 끝).
+ * 같은 날 행의 ⑤·⑦·⑫ 정합은 맨 먼저 본다(`giftPriorSameDateIssue`).
+ * @param isSubstituteGift §57① 단서(대습 증여) — 할증을 계산하지 않아 ⑫를 읽지 않는다
  */
 export function giftDropoutPriorDeductionIssue(
   giftDate: string,
   donor: GiftDonorRelation | "" | undefined,
   priorGifts: readonly PriorGift[] | undefined,
+  isSubstituteGift?: boolean,
 ): string | undefined {
   if (!giftDate || !donor || !priorGifts?.length) return undefined;
   const agg = aggregatePriorGiftsForGift([...priorGifts], giftDate, donor);
-  const thresholdIssue = roundThresholdValueIssue(agg.roundThresholdValueDate, priorGifts, giftDate, donor);
-  if (thresholdIssue) return thresholdIssue;
+  const sameDate = giftPriorSameDateIssue(giftDate, donor, priorGifts, agg, isSubstituteGift);
+  if (sameDate) return sameDate;
+  if (agg.undecidedRoundDates) {
+    const date = agg.undecidedRoundDates[0];
+    const problem = roundTaxableValueProblem(priorGifts, date, giftDate, donor);
+    return problem === "below_own" || problem === "base_includes_earlier"
+      ? roundTaxableValueConflictIssue(date, problem)
+      : roundThresholdValueIssue(date, date === agg.roundThresholdValueDate);
+  }
+  if (agg.separateRoundCreditMissing) return separateRoundCreditIssue(agg.separateRoundCreditDates ?? []);
+  const mixedFarmland = mixedFarmlandRoundTaxBaseIssue(agg, priorGifts, giftDate, donor);
+  if (mixedFarmland) return mixedFarmland;
   if (agg.dropoutPriorRoundDeduction === undefined) return undefined;
   const latest = agg.matchedPriorGifts[0];
   let deduction = agg.dropoutPriorRoundDeduction;
-  if (latest?.farmlandReductionApplied && latest.farmlandTaxablePortion != null) {
-    // 그 회차 ⑤는 농지 전액 기준 — 공제 역산·가산 행 몫도 감면부분 ㉮를 더한 전액 기준으로 본다
-    const exemptPortion = latest.giftAmount - latest.farmlandTaxablePortion;
+  const latestFarmland = agg.matchedPriorGifts.filter(
+    (g) => g.giftDate === latest?.giftDate && g.farmlandReductionApplied && g.farmlandTaxablePortion != null,
+  );
+  const exemptPortion = latestFarmland.reduce((s, g) => s + g.giftAmount - g.farmlandTaxablePortion!, 0);
+  // ⑤가 농지 전액 기준일 수 있을 때(감면부분 ㉮를 더한 공제가 그 회차 §53 한도 안)만 전액 기준으로 본다 — 한도를 넘으면
+  //   ⑤는 감면분을 뺀 값이라 ㉮를 더하면 없는 공제가 생긴다
+  const limit = latest ? resolveGiftDeductionRule(latest.giftDate).limits[deriveDonorRelation(donor, false)] : 0;
+  if (latestFarmland.length > 0 && deduction + exemptPortion <= limit) {
+    // 전액 기준 ⑤ — 공제 역산·가산 행 몫도 감면부분 ㉮를 더해 본다
     deduction += exemptPortion;
     // 가산 행에 남은 공제 = 가산 행 전액 기준 합 − 직전 ⑤. 0 이하면 공제가 탈락 행에서 다 쓰여 엔진 값(가산 가액 합)이 그대로 맞다
     if (deduction >= 0 && agg.totalAmount + exemptPortion > (latest.giftTaxBase ?? 0)) {
@@ -459,21 +515,32 @@ export function giftDropoutPriorDeductionIssue(
  * 가장 최근 합산 회차가 앞선 증여를 §47②로 합산했는지 입력 행만으로 정할 수 없을 때(그 회차 합산기간 안 앞 행 가액 합 < 1천만 —
  * 엔진 `roundThresholdValueDate`) 그 회차 「그 회차 증여세 과세가액」을 요구한다. 빠진 더 이른 증여·같은 날 다른 행이 있으면 실제로는
  * 합산했을 수 있어, 추정하지 않고 신고서 값으로 정한다(2026-12-22 반박 검토). 같은 날 행끼리 값이 다르면 같은 값을 요구한다.
+ * 값이 비었거나 다른 회차 판정은 엔진(`undecidedRoundDates`) — 만료 회차 대신 쓰는 회차·탈락 회차도 같은 문구로 요구한다.
  */
-function roundThresholdValueIssue(
-  roundDate: string | undefined,
-  priorGifts: readonly PriorGift[],
-  giftDate: string,
-  donor: GiftDonorRelation,
-): string | undefined {
-  if (!roundDate) return undefined;
-  // 엔진과 같은 행 집합(같은 날 특례 행·다른 증여자 행은 그 회차 과세가액 판정에 들지 않는다 — 칸도 없다)
-  const values = roundRowsOn(priorGifts, roundDate, giftDate, donor).map((g) => g.roundGiftTaxableValue);
-  if (values[0] !== undefined && values.every((v) => v === values[0])) return undefined;
+function roundThresholdValueIssue(roundDate: string, isLatest: boolean): string {
   return (
-    `가장 최근 회차(${roundDate})의 합산기간 안에 입력한 앞 증여 합계가 1천만원 미만이라, 그 회차가 앞 증여를 합산했는지(§47② 1천만원 이상) ` +
+    `${isLatest ? "가장 최근 회차" : "앞 회차"}(${roundDate})의 합산기간 안에 입력한 앞 증여 합계가 1천만원 미만이라, 그 회차가 앞 증여를 합산했는지(§47② 1천만원 이상) ` +
     "입력한 행만으로는 알 수 없습니다. 그 회차 행에 「그 회차 증여세 과세가액」을 신고서·결정 내역에서 옮겨 입력하세요(앞 회차 가산액 포함 · " +
-    `같은 날 행은 같은 값 · 증여자가 대납한 증여세는 뺀 금액). (${GIFT.PRIOR_TAX_CREDIT} 납부세액공제)`
+    `같은 날 행은 같은 값 · 증여자가 대신 낸 증여세는 증여재산가액(감면 농지는 과세부분 ㉯에도)과 같이 포함). (${GIFT.PRIOR_TAX_CREDIT} 납부세액공제)`
+  );
+}
+
+/** 입력한 「그 회차 증여세 과세가액」이 같은 회차의 다른 값과 맞지 않는다(엔진 `roundTaxableValueProblem`) */
+function roundTaxableValueConflictIssue(roundDate: string, problem: "below_own" | "base_includes_earlier"): string {
+  return problem === "below_own"
+    ? `앞 회차(${roundDate})의 「그 회차 증여세 과세가액」이 그 회차 사전증여 가액 합계보다 작습니다. 과세가액에는 그 회차 증여재산가액(인수한 채무를 뺀 금액)이 ` +
+        `모두 들어 있어야 합니다. 신고서·결정 내역의 과세가액을 확인하세요. (${GIFT.PRIOR_TAX_CREDIT} 납부세액공제)`
+    : `앞 회차(${roundDate})의 과세표준 ⑤에는 그 앞 증여 가액이 더해져 있는데 「그 회차 증여세 과세가액」에는 빠져 있습니다. 그 회차가 앞 증여를 합산했으면 ` +
+        `과세가액도 앞 회차 가산액을 포함한 금액으로, 합산하지 않았으면 ⑤·⑦을 그 회차분만으로 고치세요. (${GIFT.PRIOR_TAX_CREDIT} 납부세액공제)`;
+}
+
+/** 뒤 회차가 §47② 1천만원 미달로 합산하지 않은 앞 회차의 「그 회차 납부세액공제」 요구(엔진 `separateRoundCreditDates`) */
+function separateRoundCreditIssue(roundDates: readonly string[]): string {
+  return (
+    `앞 회차(${roundDates.join(" · ")})는 뒤 회차가 합산하지 않아(앞선 증여 합계 1천만원 미만) 그 세액이 뒤 회차 산출세액에 들어 있지 않습니다. ` +
+    "그 회차의 「산출세액 ⑦ − 그 회차 납부세액공제」를 따로 계산합니다(재산세과-602). " +
+    "그 회차 행에 「그 회차 납부세액공제」를 신고서·결정 내역에서 옮겨 입력하세요 " +
+    `(앞 회차 합산이 없었으면 0 · 같은 날 행은 같은 값 · 산출세액 ⑦ 이하). (${GIFT.PRIOR_TAX_CREDIT} 납부세액공제)`
   );
 }
 
@@ -499,7 +566,7 @@ function droppedRoundTaxableValueIssue(
   return (
     `앞 회차(${check.droppedDate})의 증여세 과세가액 ${won(check.taxableValue ?? 0)}원이 그 회차 합산기간 안 사전증여 가액 합계 ` +
     `${won(check.rowsSum)}원보다 큽니다. 그 과세가액에 포함된 더 이른 증여를 이번 합산기간 밖이어도 사전증여 행으로 모두 입력하세요 ` +
-    "(증여자가 대납한 증여세를 과세가액에 더했다면 그 금액을 뺀 과세가액을 입력하세요). " +
+    "(과세가액에 증여자가 대신 낸 증여세가 들어 있으면 그 금액을 그 회차 행의 증여재산가액(감면 농지는 과세부분 ㉯에도)에 더하세요). " +
     `(${GIFT.PRIOR_TAX_CREDIT} 납부세액공제)`
   );
 }
@@ -541,7 +608,7 @@ function dropoutCreditPremiseIssue(
  *   - 가장 최근 합산 회차가 만료라 대신 쓰는 앞 회차(만료 안 된 가장 최근 회차)의 ⑦에 이번 합산 밖 회차(합산기간이 지난 drop-out·
  *     금번 전 사망 증여자)가 들어 있음: 그 몫을 따로 정할 근거가 없다(자동 안분 금지 — 엔진 `timeBarredSubstituteNeedsMarginal`).
  *     합산 회차가 모두 만료면 공제할 ⑦이 없어(0) 막지 않는다.
- *   - 같은 증여일 합산 행끼리 만료 표시가 다름: 한 신고서·결정에 함께 든 회차라 일부만 만료일 수 없다
+ *   - 같은 증여일 행(합산 행과, 사망해 합산에서 빠지는 증여자의 행)끼리 만료 표시가 다름: 한 신고서·결정에 함께 든 회차라 일부만 만료일 수 없다
  *     (국기법 §26의2④3호 거짓·누락 부분만 15년인 경우는 행을 나눠 표시할 수 없어 계산하지 않는다).
  */
 export function giftPriorTimeBarredIssue(
@@ -558,10 +625,14 @@ export function giftPriorTimeBarredIssue(
     flags.add(g.giftTaxTimeBarred === true);
     byDate.set(g.giftDate, flags);
   }
+  // 같은 날 사망해 합산에서 빠지는 증여자의 행도 그 회차 신고·결정에 함께 들어 있다
+  for (const [date, flags] of byDate) {
+    for (const g of sameDateDeceasedPriors(priorGifts, date, giftDate, donor)) flags.add(g.giftTaxTimeBarred === true);
+  }
   const mixedDate = [...byDate.entries()].find(([, flags]) => flags.size > 1)?.[0];
   if (mixedDate) {
     return (
-      `같은 증여일(${mixedDate})에 합산되는 사전증여 행끼리 「증여세 부과제척기간 만료」 표시가 다릅니다. ` +
+      `같은 증여일(${mixedDate})의 사전증여 행끼리 「증여세 부과제척기간 만료」 표시가 다릅니다(사망해 합산에서 빠지는 증여자의 행 포함). ` +
       `같은 날 증여는 한 신고·결정에 함께 들어가므로 모두 같게 표시하세요. (${GIFT.PRIOR_TAX_CREDIT_PROVISO})`
     );
   }
@@ -575,3 +646,47 @@ export function giftPriorTimeBarredIssue(
   return undefined;
 }
 
+
+/**
+ * 감정평가수수료 옛 한도(상증령 §46의2 → §20의3) — 신청일·감정일이 있어야 정해지는 증여일 구간. ④·⑤·⑧·⑫ 공용.
+ * 2004.1.1. 전은 공제 규정이 없고, 경계일 이후 증여는 신청·감정도 모두 경계 이후로 본다(칸을 두지 않는다).
+ */
+export function giftAppraisalFeeDateNeeds(
+  giftDate: string,
+  fee: { unlisted: number; tangible: number },
+): { applicationDate: boolean; appraisalDate: boolean } {
+  const deductible = !!giftDate && !isBeforeAppraisalFeeDeductionEra(giftDate);
+  return {
+    applicationDate: deductible && giftDate < APPRAISAL_FEE_ERA_DATES.UNLISTED_PER_UNIT_LIMIT_FROM && fee.unlisted > 0,
+    appraisalDate: deductible && giftDate < APPRAISAL_FEE_ERA_DATES.TANGIBLE_FROM && fee.tangible > 0,
+  };
+}
+
+/**
+ * ⑧·⑫ — 위 구간에서 비어 있는 첫 날짜 칸, 그리고 증여일보다 앞선 2호 신청일. `field`는 엔진 입력(`appraisalFee`)의 필드명.
+ * 2호 신청인은 증여세 납부의무가 있는 자라(상증령 §56의2①) 증여 뒤에만 신청한다 — 선후는 구간 밖 증여일에도 본다
+ * (API로 옛 날짜를 실으면 옛 한도가 적용된다). 3호 감정은 증여 전에도 할 수 있어 선후를 보지 않는다.
+ */
+export function giftAppraisalFeeDateIssue(
+  giftDate: string,
+  fee: AppraisalFeeInput | undefined,
+): { field: "unlistedStockAppraisalApplicationDate" | "tangibleAppraisalDate"; message: string } | null {
+  const needs = giftAppraisalFeeDateNeeds(giftDate, {
+    unlisted: unlistedAppraisalFeeSum(fee),
+    tangible: fee?.tangibleAppraisalFee ?? 0,
+  });
+  if (needs.applicationDate && !fee?.unlistedStockAppraisalApplicationDate) {
+    return { field: "unlistedStockAppraisalApplicationDate", message: "2호 수수료: 평가심의위원회 평가 신청일을 입력하세요." };
+  }
+  const applied = fee?.unlistedStockAppraisalApplicationDate;
+  if (unlistedAppraisalFeeSum(fee) > 0 && applied && applied < giftDate) {
+    return {
+      field: "unlistedStockAppraisalApplicationDate",
+      message: "2호 수수료: 평가심의위원회 평가 신청일이 증여일보다 앞섭니다. 신청일과 증여일을 확인하세요.",
+    };
+  }
+  if (needs.appraisalDate && !fee?.tangibleAppraisalDate) {
+    return { field: "tangibleAppraisalDate", message: "3호 수수료: 감정평가를 한 날을 입력하세요." };
+  }
+  return null;
+}
