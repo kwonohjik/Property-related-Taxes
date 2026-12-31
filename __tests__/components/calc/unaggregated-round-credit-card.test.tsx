@@ -87,3 +87,45 @@ describe("결과 카드 — 증여자 사망 안분과 겹칠 때(2026-12-31)", 
     expect(text).not.toContain("회차마다 (그 회차 산출세액");
   });
 });
+
+describe("결과 카드 — 가장 최근 회차가 만료면 사망 안분을 쓰지 않는다(2026-12-31)", () => {
+  const form = (priorGifts: PriorGift[]) =>
+    ({
+      ...INITIAL_FORM,
+      giftDate: "2024-06-01",
+      donor: "mother",
+      donorRelation: "lineal_ascendant_adult",
+      giftItems: [{ id: "c", category: "cash", name: "c", marketValue: 100_000_000 }],
+      priorUsedDeduction: "50000000",
+      priorGifts,
+    }) as FormState;
+  const prior = (donor: "mother" | "father", giftDate: string, giftTaxBase: number, computedTax: number, extra: Partial<PriorGift> = {}) =>
+    row(giftDate, 100_000_000, computedTax, { donor, giftTaxBase, roundMarriageBirthDeduction: 0, ...extra });
+  const rows = (barred: boolean) => [
+    prior("mother", "2019-03-01", 100_000_000, 10_000_000),
+    prior("father", "2021-03-01", 200_000_000, 30_000_000, { donorDeceasedDate: "2023-01-01" }),
+    prior("mother", "2022-05-01", 300_000_000, 50_000_000, { giftTaxTimeBarred: barred }),
+  ];
+  const view = (barred: boolean) => {
+    const r = calcGiftTax(buildGiftTaxInput(form(rows(barred))));
+    const html = renderToStaticMarkup(
+      <TaxCreditBreakdownCard credit={r.creditDetail} taxBeforeCredit={r.computedTax} priorGiftCreditDetail={r.priorGiftCreditDetail} computedTax={r.computedTax} />,
+    );
+    return { text: html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " "), warnings: r.warnings.join("\n"), r };
+  };
+
+  it("만료 — 비율 산식과 「비율로 나눠」 주의 사항을 내지 않고, 사망 합산 제외 안내는 남긴다", () => {
+    const { text, warnings, r } = view(true);
+    expect(r.priorGiftCreditDetail?.priorComputedTax).toBe(10_000_000);
+    expect(text).not.toContain("부·모 합산 산출세액 ×");
+    expect(text).toContain("증여자가 금번 증여 전 사망");
+    expect(text).toContain("만료되지 않은 회차 산출세액");
+    expect(warnings).not.toContain("비율로 나눠");
+  });
+
+  it("만료가 아니면 비율 산식과 주의 사항을 그대로 낸다", () => {
+    const { text, warnings } = view(false);
+    expect(text).toContain("부·모 합산 산출세액 ×");
+    expect(warnings).toContain("비율로 나눠");
+  });
+});
