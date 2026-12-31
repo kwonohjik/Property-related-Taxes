@@ -35,6 +35,10 @@ registerFonts();
 
 const f = (n: number): string => n.toLocaleString("ko-KR");
 
+/** 부표 3 가. 채무 ①(16%)·③(14%) 칸 안쪽 폭(pt) — 긴 종류·상호가 옆 칸을 덮지 않게 */
+const BP3_KIND_PT = 80;
+const BP3_NAME_PT = 70;
+
 function Buppyo3Page({ d }: { d: Buppyo3Data }) {
   const DE = BP3_COLS.debt;
   const UT = BP3_COLS.utility;
@@ -79,8 +83,8 @@ function Buppyo3Page({ d }: { d: Buppyo3Data }) {
         </View>
         {d.debtRows.map((r, i) => (
           <View key={`d${i}`} style={b1RowS}>
-            <Cell w={DE[0]} kind="val">{r.kindLabel}</Cell><Cell w={DE[1]} kind="val">{r.incurredDate ?? " "}</Cell>
-            <Cell w={DE[2]} kind="val"> </Cell><Cell w={DE[3]} kind="val">{r.creditorName ?? " "}</Cell>
+            <Cell w={DE[0]} kind="val" breakAt={BP3_KIND_PT}>{r.kindLabel}</Cell><Cell w={DE[1]} kind="val">{r.incurredDate ?? " "}</Cell>
+            <Cell w={DE[2]} kind="val"> </Cell><Cell w={DE[3]} kind="val" breakAt={BP3_NAME_PT}>{r.creditorName ?? " "}</Cell>
             <Cell w={DE[4]} kind="val"> </Cell><Cell w={DE[5]} kind="val">{r.creditorAddress ?? " "}</Cell>
             <Cell w={DE[6]} kind="amt">{f(r.amount)}</Cell>
           </View>

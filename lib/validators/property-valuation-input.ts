@@ -271,6 +271,9 @@ export const debtItemSchema = z.object({
   isBongan: z.boolean().optional(),
   // 부표 3 ⑧ 공과금종류코드 — 표시 전용
   publicChargeCode: z.enum(["01", "02", "03", "04", "05", "06"]).optional(),
+  // 부표 3 ① 채무종류 — 표시 전용
+  debtKind: z.enum(["private_loan", "shop_lease", "house_lease", "other"]).optional(),
+  debtKindText: z.string().optional(),
   heirAllocations: z.array(heirAllocationSchema).optional(),
   // §22 순금융재산 차감 채무 여부 (2026-05-21)
   isFinancialDebtForDeduction: z.boolean().optional(),

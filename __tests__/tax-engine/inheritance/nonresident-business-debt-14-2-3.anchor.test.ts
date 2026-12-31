@@ -83,7 +83,7 @@ describe("[Q-16] 비거주자 국내사업장 장부채무 §14②3호", () => {
   it("부표 3 「가. 채무」에 표시한 채무만 싣는다", () => {
     const items = debts(true);
     const r = calcInheritanceTax(inputOf("non_resident", { debtItems: items }));
-    expect(buildBuppyo3Data(r, items).debtRows.map((x) => [x.kindLabel, x.amount])).toEqual([["사업자금 대출", 100_000_000]]);
+    expect(buildBuppyo3Data(r, items).debtRows.map((x) => [x.creditorName, x.amount])).toEqual([["사업자금 대출", 100_000_000]]);
   });
 
   it("합계 칸 금액은 빼지 않고 주의 사항으로 알린다 — 거주자에게는 알리지 않는다", () => {

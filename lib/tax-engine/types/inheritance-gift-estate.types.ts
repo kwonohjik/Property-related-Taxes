@@ -1218,6 +1218,12 @@ export type DebtCategory =
  */
 export type PublicChargeCode = "01" | "02" | "03" | "04" | "05" | "06";
 
+/**
+ * 별지 제9호서식 부표 3 ① 채무종류 — 직접 입력한 사적채무의 종류 (뒤쪽 작성방법 2:
+ * 「금융채무, 개인사채, 상가 임대보증금 등 채무의 종류」). "other"는 debtKindText를 적는다.
+ */
+export type PersonalDebtKind = "private_loan" | "shop_lease" | "house_lease" | "other";
+
 export interface DebtItem {
   id: string;
   category: DebtCategory;
@@ -1228,6 +1234,10 @@ export interface DebtItem {
   isBongan?: boolean;
   /** 공과금 종류 — 부표 3 ⑧ 표시 전용(세액과 무관). 고르지 않으면 칸을 비운다 */
   publicChargeCode?: PublicChargeCode;
+  /** 사적채무의 종류 — 부표 3 ① 표시 전용(세액과 무관). 고르지 않으면 칸을 비운다 */
+  debtKind?: PersonalDebtKind;
+  /** debtKind가 "other"일 때 직접 적은 종류 */
+  debtKindText?: string;
   /** 협의분할 — 상속인별 변제 분배 */
   heirAllocations?: HeirAllocation[];
 
