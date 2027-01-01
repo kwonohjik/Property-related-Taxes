@@ -255,6 +255,7 @@ export function amendment2027Notices(f: Amendment2027Facts): Amendment2027Notice
   if (t >= Y2027 && f.hasTaxCreditReduction) {
     out.push({
       id: "local_tax_reduction",
+      tag: CHECK_TAG,
       label: "감면세액의 개인지방소득세 감면 기한",
       text:
         "소득세 감면액의 10%를 개인지방소득세에서도 감면하는 규정(지방세특례제한법 §167의2)은 2026.12.31. 양도분까지 적용됩니다(법률 제12955호 부칙 제2조). " +

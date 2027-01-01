@@ -175,6 +175,10 @@ describe("leaf", () => {
     isMultiHouseSurchargeApplied: false, isNonBusinessLand: false, isUnregistered: false,
   };
   const of = (o: Partial<Amendment2027Facts>) => amendment2027Notices({ ...base, ...o }).map((n) => n.id);
+  it("지방소득세 감면 고지 — 계산에 반영했으므로 머리표는 「개정 미반영」이 아니라 「확인 필요」다", () => {
+    const [line] = amendment2027Lines(amendment2027Notices({ ...base, hasTaxCreditReduction: true }));
+    expect(line.startsWith("[확인 필요] ")).toBe(true);
+  });
   it("감면·장기임대·분양권·용도변경", () => {
     expect(of({ hasTaxCreditReduction: true })).toEqual(["local_tax_reduction"]);
     expect(of({ hasTaxCreditReduction: true, transferDate: D("2026-12-31") })).toEqual([]);
