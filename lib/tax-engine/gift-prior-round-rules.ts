@@ -400,7 +400,7 @@ export interface FarmlandRoundValue {
 
 /**
  * §71 감면 농지 회차의 가액·공제 — 행 집합(`aggregatedRoundRows`)과 쓴 공제(`usedDeductionBeforeRound`)를 여기서만 구한다.
- * 감면분 제외(`farmlandRoundValue`) · ⑧·⑫ 판정(`mixedFarmlandRoundTaxBaseIssue`) · 양도 부담부증여 요청이 같은 값을 쓴다.
+ * 감면분 제외(`farmlandRoundValue`) · ⑧·⑫ 판정(`mixedFarmlandRoundTaxBaseIssue`)이 같은 값을 쓴다.
  */
 export function farmlandRoundFacts(priorGifts: readonly PriorGift[], roundDate: string, giftDate: string, currentDonor: GiftDonorRelation) {
   const rows = aggregatedRoundRows(priorGifts, roundDate, giftDate, currentDonor);

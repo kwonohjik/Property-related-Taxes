@@ -9,8 +9,8 @@
  *   엔진의 §53의2 게이트는 `deductionInput.donorRelation`이다 — 세대생략(`bgIsGenerationSkip`)은 증여자 donor를 조부모로 바꾸지만 이 게이트를 바꾸지 않는다.
  * - 행 술어(2024.1.1. 이후·§47② 합산기간·이번 증여일 이전)는 증여 화면의 `roundMarriageBirthRequired`를 그대로 재사용한다(재구현 금지).
  *
- * ⚠️ 한계 — 이 경로는 단일 증여자 설계라 앞 회차의 증여자가 이번 증여자와 다른 사람(부↔모)인지 가리지 못한다(엔진 `crossDonor` 판정 불가).
- * 모든 행을 이번 증여자의 것으로 본다.
+ * ⚠️ 한계 — 합산되는 앞 회차의 증여자가 이번 증여자 본인인지 그 배우자(부↔모)인지 가리지 못한다(엔진 `crossDonor` 판정 불가).
+ * 「다른 사람의 증여」(`fromOtherDonor`) 행은 합산하지 않아 이 칸을 쓰지 않는다.
  */
 import { parseAmount } from "@/lib/calc/number-parse";
 import { ROUND_MARRIAGE_BIRTH_LIMIT } from "@/lib/calc/gift-round-marriage-birth";
@@ -19,13 +19,14 @@ import { roundMarriageBirthRequired } from "@/lib/calc/gift-round-marriage-birth
 import { isMarriageBirthEligibleRelation } from "@/lib/tax-engine/deductions/gift-deductions";
 import { isMarriageBirthEraDate } from "@/lib/tax-engine/deductions/gift-deductions";
 import { GIFT } from "@/lib/tax-engine/legal-codes";
+import { isOtherDonorRow } from "@/lib/calc/transfer-bg-prior-gifts";
 import type { AssetForm } from "@/lib/stores/calc-wizard-store";
 import type { DonorRelation } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 type BgRow = AssetForm["bgPriorGifts"][number];
 /** 화면 `bgDonorRelation`(미선택 "")·API `donorRelation`(미입력 undefined) 공용 — 둘 다 엔진 기본값 직계존속(성년) */
 type BgRelation = DonorRelation | "" | undefined;
-type BgRowKeys = Pick<BgRow, "giftDate" | "giftAmount" | "roundMarriageBirthDeduction" | "donorDeceasedDate">;
+type BgRowKeys = Pick<BgRow, "giftDate" | "giftAmount" | "roundMarriageBirthDeduction" | "donorDeceasedDate" | "fromOtherDonor">;
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -54,10 +55,11 @@ function currentGiftReappliesMarriageBirth(
  * 이번 증여의 §47② 합산 대상이고 2024.1.1. 이후 회차인 행.
  */
 export function bgRoundMarriageBirthRequired(
-  row: Pick<BgRow, "giftDate" | "giftAmount" | "donorDeceasedDate">,
+  row: Pick<BgRow, "giftDate" | "giftAmount" | "donorDeceasedDate" | "fromOtherDonor">,
   transferDate: string | undefined,
   donorRelation: BgRelation,
 ): boolean {
+  if (isOtherDonorRow(row, { otherDonor: donorRelation !== "spouse" })) return false;
   return requiredForRow(row.giftDate, parseAmount(row.giftAmount), transferDate, donorRelation, row.donorDeceasedDate);
 }
 
@@ -71,7 +73,7 @@ function requiredForRow(
 ): boolean {
   if (!giftDate || giftAmount <= 0) return false;
   if (!currentGiftReappliesMarriageBirth(transferDate, donorRelation)) return false;
-  // 단일 증여자 설계 — 모든 행이 이번 증여자의 것이다(엔진이 같은 가정으로 합산한다). 이번 증여 전 사망한 배우자 회차는 합산에서 빠져
+  // 여기 오는 행은 이번 증여자(또는 그 배우자)의 것이다(다른 사람의 증여는 앞에서 거른다). 이번 증여 전 사망한 배우자 회차는 합산에서 빠져
   // 엔진이 값을 읽지 않는다(재산-58) — 증여세 마법사와 같이 필수에서 뺀다(관계가 직계존속일 때만 ④가 사망일을 싣는다 — 위 게이트와 같다)
   const deceased = donorDeceasedDate ? { donorDeceasedDate } : {};
   return roundMarriageBirthRequired({ giftDate, donor: "father", ...deceased }, "father", transferDate as string, false);
@@ -115,7 +117,8 @@ export function bgRoundMarriageBirthIssue(
   return roundMarriageBirthRowsIssue(
     rows.map((row) => ({
       giftDate: row.giftDate,
-      giftAmount: parseAmount(row.giftAmount),
+      // 다른 사람의 증여는 합산하지 않아 이 칸을 쓰지 않는다 — 가액 0 행과 같이 건너뛴다(행 번호는 유지)
+      giftAmount: isOtherDonorRow(row, { otherDonor: donorRelation !== "spouse" }) ? 0 : parseAmount(row.giftAmount),
       value: isBgRoundMarriageBirthBlank(row) ? undefined : parseAmount(row.roundMarriageBirthDeduction),
       donorDeceasedDate: donorRelationIsAscendant(donorRelation) ? row.donorDeceasedDate : undefined,
     })),
@@ -127,19 +130,18 @@ export function bgRoundMarriageBirthIssue(
 
 /**
  * ⑫ — 양도 API로 들어온 부담부증여 사전증여 행(숫자) 검증. ⑧과 같은 술어로 「쓰이지 않는 행의 값 > 0」·「합계 > 1억원」을 막는다.
- * 필수 행의 공란은 막지 않는다 — 증여세 마법사 경로(A)는 행 증여자를 이 입력에서 볼 수 없어(단일 증여자 설계)
- * 증여 ⑧이 필수로 보지 않는 행도 여기서는 필수로 보일 수 있기 때문이다. 공란은 엔진이 0으로 읽는다(종전 동작).
- * 사망일 `donorDeceasedDate`(경로 A·화면 행)가 이번 증여일 전이면 그 행은 필수가 아니고 값 > 0은 「쓰이지 않는 값」으로 막는다.
+ * 필수 행의 공란은 막지 않는다 — 공란은 엔진이 0으로 읽는다(종전 동작).
+ * 사망일 `donorDeceasedDate`가 이번 증여일 전이면 그 행은 필수가 아니고 값 > 0은 「쓰이지 않는 값」으로 막는다.
  */
 export function bgRoundMarriageBirthApiIssue(
-  rows: ReadonlyArray<{ giftDate: string; giftAmount?: number; roundMarriageBirthDeduction?: number; donorDeceasedDate?: string }>,
+  rows: ReadonlyArray<{ giftDate: string; giftAmount?: number; roundMarriageBirthDeduction?: number; donorDeceasedDate?: string; fromOtherDonor?: boolean }>,
   transferDate: string | undefined,
   donorRelation: BgRelation,
 ): { index: number; message: string } | undefined {
   return roundMarriageBirthRowsIssue(
     rows.map((r) => ({
       giftDate: r.giftDate,
-      giftAmount: r.giftAmount ?? 0,
+      giftAmount: r.fromOtherDonor ? 0 : (r.giftAmount ?? 0),
       value: r.roundMarriageBirthDeduction,
       donorDeceasedDate: r.donorDeceasedDate,
     })),

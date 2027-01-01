@@ -6,6 +6,7 @@
  * 책임:
  *   - 상증법 §47② 합산 + §58 기납부세액공제 입력
  *   - 동일 증여자(직계존속이면 그 배우자 포함 — §47② 괄호) → 동일 수증자. 배우자 회차는 사망일·만료·할증세액 칸으로 엔진과 같은 규칙
+ *   - 다른 사람의 증여(조부모 등 §53 같은 공제 구분)는 표시하면 증여일·가액만 받아 순차 공제에만 쓴다
  *   - 행 추가·삭제·필드 수정 (useEffect → store 미러링 금지, onChange 직결)
  *
  * 800줄 정책: BurdenedGiftBlock.tsx에서 분리하여 단일 책임 컴포넌트로 유지.
@@ -20,6 +21,7 @@ import { parseAmount } from "@/lib/calc/number-parse";
 import { bgR6PriorInputDates } from "@/lib/calc/transfer-bg-r6-gate";
 import { bgR6InfoFromAsset } from "@/lib/calc/transfer-bg-prior-gifts";
 import { bgPriorRowContext } from "@/lib/calc/transfer-bg-prior-gifts";
+import { isOtherDonorRow } from "@/lib/calc/transfer-bg-prior-gifts";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { GIFT } from "@/lib/tax-engine/legal-codes";
 
@@ -29,6 +31,23 @@ interface Props {
   /** 양도일 = 증여일 — 그 회차 혼인·출산 공제액 칸의 표시·필수 판정 기준(미입력이면 필수 판정을 하지 않는다) */
   transferDate?: string;
 }
+
+type OtherDonorKind = "parent" | "grandparent" | "descendant" | "relative";
+
+/** 이번 증여자에 따라 「다른 사람」이 누구인지 — 배우자 증여에는 이 칸이 없다 */
+function otherDonorKind(asset: Pick<AssetForm, "bgDonorRelation" | "bgIsGenerationSkip">): OtherDonorKind {
+  if (asset.bgDonorRelation === "lineal_descendant") return "descendant";
+  if (asset.bgDonorRelation === "other_relative") return "relative";
+  return asset.bgIsGenerationSkip ? "grandparent" : "parent";
+}
+
+const OTHER_DONOR_TAIL = "합산하지 않고, 앞 사전증여가 그때 받은 공제를 계산하는 데만 씁니다. 10년 안의 증여면 그때 받은 공제를 「10년 내 기사용 증여재산공제 합계」에도 더하세요.";
+const OTHER_DONOR_DESCRIPTION: Record<OtherDonorKind, string> = {
+  parent: `조부모가 한 증여면 켜세요(부와 모는 한 사람으로 봅니다). ${OTHER_DONOR_TAIL}`,
+  grandparent: `부모나 다른 쪽 조부모가 한 증여면 켜세요(조부와 조모는 한 사람으로 봅니다). ${OTHER_DONOR_TAIL}`,
+  descendant: `다른 자녀·손자녀가 한 증여면 켜세요. ${OTHER_DONOR_TAIL}`,
+  relative: `다른 친족이 한 증여면 켜세요. ${OTHER_DONOR_TAIL}`,
+};
 
 export function BurdenedGiftPriorGiftsBlock({ asset, onChange, transferDate }: Props) {
   const rows = asset.bgPriorGifts ?? [];
@@ -92,6 +111,11 @@ export function BurdenedGiftPriorGiftsBlock({ asset, onChange, transferDate }: P
               엉뚱한 곳에서 찾는다(`feedback_blocked_message_is_not_missing_input_path`). */}
         미입력 시 <strong>계산이 차단됩니다</strong>. 행이 필요 없으면 삭제하세요.
         10년이 지났어도 그 뒤 회차가 합산한 증여(그 회차 과세표준에 들어 있는 증여)는 지우지 마세요 — 납부세액공제 계산에 씁니다.
+        {rowCtx.otherDonor && (
+          <>
+            {" "}이번 증여자와 다른 사람(같은 공제 구분)에게서 받은 증여도 이번 증여나 위 사전증여 전 10년 안이면 넣고 표시하세요({GIFT.GIFT_DEDUCTION}).
+          </>
+        )}{" "}
         다만 인수한 채무가 증여가액 이상이면(여러 물건을 함께 증여하면 전체 합계로 비교) 증여받은 재산이 없어 여기 입력한 사전증여를 검사하지도 쓰지도 않습니다({GIFT.ASSUMED_DEBT_IS_TRANSFER}).
       </p>
 
@@ -101,7 +125,9 @@ export function BurdenedGiftPriorGiftsBlock({ asset, onChange, transferDate }: P
         </p>
       ) : (
         <div className="space-y-2">
-          {rows.map((row, idx) => (
+          {rows.map((row, idx) => {
+            const other = isOtherDonorRow(row, rowCtx); // 다른 사람의 증여 — 증여일·가액만 받는다
+            return (
             <div
               key={idx}
               className="rounded-md border border-violet-200 bg-white dark:bg-gray-900 p-2 space-y-1.5"
@@ -118,6 +144,26 @@ export function BurdenedGiftPriorGiftsBlock({ asset, onChange, transferDate }: P
                   삭제
                 </button>
               </div>
+              {rowCtx.otherDonor && (
+                <ToggleCard
+                  tone="violet"
+                  title="이번 증여자와 다른 사람의 증여"
+                  description={OTHER_DONOR_DESCRIPTION[otherDonorKind(asset)]}
+                  checked={other}
+                  onCheckedChange={(v) => updateRow(idx, { fromOtherDonor: v ? true : undefined })}
+                  data-testid={`bg-prior-other-donor-toggle-${idx}`}
+                />
+              )}
+              {other && rowCtx.adultAscendant && (
+                <ToggleCard
+                  tone="violet"
+                  title="그 증여 때 수증자가 미성년"
+                  description={`직계존속 공제 한도가 성년보다 작았던 증여입니다(${GIFT.GIFT_DEDUCTION}).`}
+                  checked={row.doneeWasMinorAtGift === true}
+                  onCheckedChange={(v) => updateRow(idx, { doneeWasMinorAtGift: v ? true : undefined })}
+                  data-testid={`bg-prior-minor-toggle-${idx}`}
+                />
+              )}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <div>
                   <p className="text-micro text-violet-700 mb-0.5 dark:text-violet-300">증여일</p>
@@ -137,18 +183,21 @@ export function BurdenedGiftPriorGiftsBlock({ asset, onChange, transferDate }: P
                     onChange={(v) => updateRow(idx, { giftAmount: v })}
                   />
                 </div>
-                <div>
-                  <p className="text-micro text-violet-700 mb-0.5 dark:text-violet-300">
-                    당시 납부 증여세액
-                  </p>
-                  <CurrencyInput
-                    label=""
-                    hideUnit
-                    value={row.giftTaxPaid}
-                    onChange={(v) => updateRow(idx, { giftTaxPaid: v })}
-                  />
-                </div>
+                {!other && (
+                  <div>
+                    <p className="text-micro text-violet-700 mb-0.5 dark:text-violet-300">
+                      당시 납부 증여세액
+                    </p>
+                    <CurrencyInput
+                      label=""
+                      hideUnit
+                      value={row.giftTaxPaid}
+                      onChange={(v) => updateRow(idx, { giftTaxPaid: v })}
+                    />
+                  </div>
+                )}
               </div>
+              {!other && (<>
               {/* §58 Phase A 안분 필수 — 당시 산출세액·과세표준 (PR3) */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-md border border-violet-200 bg-violet-50/60 p-1.5 dark:bg-violet-950/40">
                 <div>
@@ -278,8 +327,10 @@ export function BurdenedGiftPriorGiftsBlock({ asset, onChange, transferDate }: P
                   </div>
                 );
               })()}
+              </>)}
             </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>

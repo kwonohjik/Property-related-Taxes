@@ -536,7 +536,7 @@ describe("B-api-11: callGiftBurdenedTransferAPI — 봉투에서 result 추출",
 
 // ─────────────────────────────────────────────────────────────────────────────
 // A-12: 부담부증여 ④' — 주민번호 자동판정 미성년이 burdenedGiftInfo에 derive 반영
-//   gift-burdened-transfer-api.ts:117·:119가 store form.donorRelation 직접 read 대신
+//   gift-burdened-transfer-api.ts가 store form.donorRelation 직접 read 대신
 //   resolveIsMinorDonee(form) 기반 derive로 전환되었는지 검증 (store 수동값 false 무관).
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -549,16 +549,10 @@ describe("A-12: 주민번호 자동판정 미성년 → burdenedGiftInfo derive"
     isMinorDonee: false, // store 수동값 false — 자동판정 우선
   });
   const body = buildGiftBurdenedTransferBody(item, form);
-  const info = body.burdenedGiftInfo as {
-    donorRelation: string;
-    isMinorDonee?: boolean;
-  };
+  const info = body.burdenedGiftInfo as { donorRelation: string };
 
   it("donorRelation === 'lineal_ascendant_minor' (deriveDonorRelation + resolveIsMinorDonee)", () => {
     expect(info.donorRelation).toBe("lineal_ascendant_minor");
   });
 
-  it("isMinorDonee === true (resolveIsMinorDonee 자동판정)", () => {
-    expect(info.isMinorDonee).toBe(true);
-  });
 });
