@@ -197,7 +197,7 @@ export function assessUnsoldAptReduction(args: RegionalAssessArgs): RegionalHous
     return fail();
   }
   if (range === "sunset") {
-    reasons.push(`감면 기한 경과 — ${L.SECTION_33_3_4}는 2026년 12월 31일까지 경감합니다 (취득일 ${acq})`);
+    reasons.push(`감면 기한 경과 — ${L.SECTION_33_3_4}는 2027년 12월 31일까지 경감합니다 (취득일 ${acq})`);
     return fail();
   }
   if (input.acquiredBy !== "individual") reasons.push(`${L.SECTION_33_3_4} 2호는 법인·단체가 취득하는 경우를 제외합니다.`);
@@ -243,7 +243,10 @@ export function assessUnsoldAptReduction(args: RegionalAssessArgs): RegionalHous
   const r = calcLimited25(acquisitionTax, { ordinanceRate: ordinance, capped: false });
   warnings.push(
     "지방 미분양 아파트 감면 적용 — 사업주체로부터 최초로 유상거래로 직접 취득한 아파트여야 합니다(분양권 승계 후 잔금 취득은 최초 분양이 아니라는 심판례 조심 2009지0852가 있습니다 · 신탁회사 경유·대물변제 취득은 확인 필요). " +
-    "④⑤에는 추징 규정이 없습니다. 「실제 입주 1년 미만」·미분양 확인 절차에 대한 해석례는 찾지 못했습니다(확인 필요).",
+    (acq >= C.UNSOLD_CLAWBACK_FROM
+      ? `취득일부터 3년 이내에 해당 아파트를 매각·증여하면 경감된 취득세를 추징합니다(${L.SECTION_33_3_6}). `
+      : "④⑤에는 추징 규정이 없습니다. ") +
+    "「실제 입주 1년 미만」·미분양 확인 절차에 대한 해석례는 찾지 못했습니다(확인 필요).",
   );
   return {
     isEligible: true, amount: r.amount, baseAmount: r.base, baseUncapped: r.baseUncapped, ordinanceExtra: r.extra, capApplied: false,

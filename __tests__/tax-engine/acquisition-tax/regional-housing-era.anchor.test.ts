@@ -17,11 +17,11 @@ describe("시점 구간 경계", () => {
     expect(r("2028-12-31").outOfRange).toBeUndefined();
     expect(r("2029-01-01").outOfRange).toBe("sunset");
   });
-  it("§33의3④ — 2025-12-30 범위 밖 · 12-31~2026-12-31 · 2027-01-01 일몰", () => {
+  it("§33의3④ — 2025-12-30 범위 밖 · 12-31~2027-12-31 · 2028-01-01 일몰", () => {
     expect(resolveUnsoldAptRange("2025-12-30")).toBe("before_start");
     expect(resolveUnsoldAptRange("2025-12-31")).toBeUndefined();
-    expect(resolveUnsoldAptRange("2026-12-31")).toBeUndefined();
-    expect(resolveUnsoldAptRange("2027-01-01")).toBe("sunset");
+    expect(resolveUnsoldAptRange("2027-12-31")).toBeUndefined();
+    expect(resolveUnsoldAptRange("2028-01-01")).toBe("sunset");
   });
   it("§16 — 2018-12-31 범위 밖 · 2019~2021 거주 요건 · 2022~2027 현행 · 2028-01-01 일몰", () => {
     expect(resolveRuralHousingRegime("2018-12-31").outOfRange).toBe("before_start");

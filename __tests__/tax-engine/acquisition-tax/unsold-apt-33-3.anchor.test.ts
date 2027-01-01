@@ -38,9 +38,9 @@ describe("§33의3④ — 요건·시점 (U-3~U-5)", () => {
     const none = house(400_000_000, "2026-06-01", unsold({ areaSqm: undefined }));
     expect(none.unsoldAptDetail?.ineligibleReasons.join(" ")).toContain("전용면적");
   });
-  it("U-4 취득일 2025-12-30 불성립 / 2025-12-31 성립 / 2026-12-31 성립 / 2027-01-01 불성립", () => {
+  it("U-4 취득일 2025-12-30 불성립 / 2025-12-31 성립 / 2027-12-31 성립 / 2028-01-01 불성립", () => {
     const ok = (d: string) => house(400_000_000, d, unsold()).unsoldAptDetail?.isEligible;
-    expect([ok("2025-12-30"), ok("2025-12-31"), ok("2026-12-31"), ok("2027-01-01")]).toEqual([false, true, true, false]);
+    expect([ok("2025-12-30"), ok("2025-12-31"), ok("2027-12-31"), ok("2028-01-01")]).toEqual([false, true, true, false]);
   });
   it("U-5 수도권 · 법인 불성립 / 확인 토글 하나라도 꺼지면 불성립", () => {
     expect(house(400_000_000, "2026-06-01", unsold({ regionCode: SGG.capital })).unsoldAptDetail?.isEligible).toBe(false);

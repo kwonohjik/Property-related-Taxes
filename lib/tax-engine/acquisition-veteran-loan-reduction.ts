@@ -58,7 +58,7 @@ export function assessVeteranLoanReduction(args: VeteranLoanArgs): VeteranLoanDe
     return fail();
   }
   if (regime.outOfRange === "sunset") {
-    reasons.push(`감면 기한 경과 — ${L.SECTION_29_1}는 2026년 12월 31일까지 취득하는 부동산에 적용합니다 (취득일 ${acq})`);
+    reasons.push(`감면 기한 경과 — ${L.SECTION_29_1}는 2029년 12월 31일까지 취득하는 부동산에 적용합니다 (취득일 ${acq})`);
     return fail();
   }
   if (input.acquiredBy !== undefined && input.acquiredBy !== "individual") {
