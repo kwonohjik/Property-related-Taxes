@@ -330,7 +330,7 @@ describe("[HSU-W] 모달 — 제외 목록·기간 밖", () => {
     await openWarnings();
     expect(
       screen.getByText(
-        "• hB: 기간 밖 가업승계 특례 (2018-06-01) — 이번 증여가 창업자금 특례면 중복 배제 판정을 위해 직접 입력하세요(조특법 §30의6⑦ 중복 배제)",
+        "• hB: 기간 밖 가업승계 특례 (2018-06-01) — 이번 증여가 창업자금 특례면 중복 배제 판정을 위해 직접 입력하세요(조특법 §30의6⑧ 중복 배제)",
       ),
     ).toBeTruthy();
     fireEvent.click(within(c).getByText("📋 이 회차 선택"));

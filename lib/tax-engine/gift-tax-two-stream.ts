@@ -222,7 +222,7 @@ export function calcGiftTaxTwoStream(
 
   // 특례 미적격 시 일반 스트림으로 폴백 (모든 자산을 일반 처리)
   // 적격이어도 §30의5①·§30의6① 한도 초과 신규분은 특례 대상이 아니므로 일반 스트림 합산
-  // (법문: "창업자금"은 과세가액 50억/100억 한도로 정의, 가업승계 한도는 영위기간별 300/400/600억)
+  // (법문: "창업자금"은 과세가액 50억/100억 한도로 정의, 가업승계 한도는 영위기간별 — 2027.6.30.까지 300/400/600억, 그 뒤 연수 × 20억·50년 이상 1,000억)
   const effectiveOrdinaryGrossValue = specialStream.isEligible
     ? ordinaryItemsGrossValue + specialStream.excessToOrdinary + fbNonBusinessToOrdinary
     : ordinaryItemsGrossValue + specialItemsGrossValue;

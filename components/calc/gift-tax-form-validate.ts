@@ -56,7 +56,7 @@ import { specialTreatmentAgeMissingMessage } from "@/components/calc/gift-tax-fo
 import { giftInstallmentError } from "@/lib/calc/gift-installment";
 import { giftFormSpecialExclusionPriors } from "@/lib/calc/gift-special-treatment-facts";
 import { simultaneousSpecialTypeConflictIndex } from "@/lib/calc/special-treatment-exclusion-rule";
-import { SIMULTANEOUS_SPECIAL_TYPE_CONFLICT_MESSAGE } from "@/lib/calc/special-treatment-exclusion-rule";
+import { simultaneousSpecialTypeConflictMessage } from "@/lib/calc/special-treatment-exclusion-rule";
 import { isLateFilingWithinDeadline } from "@/lib/tax-engine/late-filing-reduction";
 import { lateFilingWithinDeadlineMessage } from "@/lib/tax-engine/late-filing-reduction";
 import { resolveGiftStatutoryDeadline } from "@/lib/calc/gift-api";
@@ -393,7 +393,7 @@ export function validateStep(step: number, form: FormState): string | null {
         if (sub.giftItems.length + sub.stockItems.length === 0) {
           return `동시증여 건 ${i + 1}(${DONOR_LABELS[sub.donor]}): 증여재산을 1개 이상 입력하세요.`;
         }
-        if (specialConflictAt === i + 1) return `동시증여 건 ${i + 1}: ${SIMULTANEOUS_SPECIAL_TYPE_CONFLICT_MESSAGE}`;
+        if (specialConflictAt === i + 1) return `동시증여 건 ${i + 1}: ${simultaneousSpecialTypeConflictMessage(form.giftDate)}`;
         // 추가 건도 ⑩(giftSubFormSchema = giftTaxInputSchema)이 재산 종류·총자산을 같은 술어로 막는다 — UI 통과 ↔ API 400 방지
         const subStockGateErr = stockValuationGateError(sub);
         if (subStockGateErr) return `동시증여 건 ${i + 1}: ${subStockGateErr}`;
