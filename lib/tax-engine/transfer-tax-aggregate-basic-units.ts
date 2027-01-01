@@ -19,7 +19,7 @@ import { aggregateSplitContextOf } from "./transfer-tax-aggregate-group-tax";
 import { appliedPartWiseOf } from "./transfer-tax-aggregate-reduction-per-clause";
 import { keepsDefaultPartOrder, reducedPartKindsOf } from "./reduction-part-wise";
 import { splitPartBasicUnits } from "./transfer-tax-split-part-seeds";
-import { pickFavorableTieRank, tieSearchTruncated } from "./transfer-tax-aggregate-helpers";
+import { pickFavorableTieRank, sortIdOf, tieSearchTruncated } from "./transfer-tax-aggregate-helpers";
 import { beatsTieScore, type TieScore } from "./transfer-tax-aggregate-tie-score";
 import type { AssetRecord, BasicDeductionEligible, TieCandidate } from "./transfer-tax-aggregate-helpers";
 
@@ -101,24 +101,43 @@ export function pickBasicUnitOrder(args: {
 }): TieCandidate {
   const { records, units, tieGroups, reducibleGroups, rateFirst, evaluate } = args;
   if (tieGroups.length === 0 && reducibleGroups.length === 0) return {};
-  const rows =
-    units.partOf.size > 0 && tieSearchTruncated(tieGroups, reducibleGroups) ? new Map(units.eligible.map((e) => [e.idx, e])) : undefined;
+  const truncated = tieSearchTruncated(tieGroups, reducibleGroups);
+  const rows = units.partOf.size > 0 && truncated ? new Map(units.eligible.map((e) => [e.idx, e])) : undefined;
   const rateOf = (idx: number) => rows?.get(idx)?.rate ?? records[unitAssetOf(units, idx)].result.appliedRate;
   const incomeOf = (idx: number) => rows?.get(idx)?.income ?? 0;
   const idOf = (idx: number) => unitIdOf(records, units, idx);
-  const byRate = (a: number, b: number) => rateOf(b) - rateOf(a) || incomeOf(b) - incomeOf(a) || unitAssetOf(units, a) - unitAssetOf(units, b) || a - b;
+  // 같은 일반건물의 카드끼리는 단건 계산기(`PARTS_HIGHEST_RATE`)처럼 소득이 큰 카드부터다.
+  // 묶음은 첫 카드의 자리로 줄 세운다 — 채무분 카드가 목록 끝에 붙어 묶음이 끊겨도 비교가 한 줄(추이적)이다.
+  const groupStart = new Map<string, number>();
+  records.forEach(({ item }, i) => {
+    if (item.orderByPartIncome && !groupStart.has(item.orderGroup!)) groupStart.set(item.orderGroup!, i);
+  });
+  const posOf = (idx: number) => {
+    const asset = unitAssetOf(units, idx);
+    const { orderByPartIncome, orderGroup } = records[asset].item;
+    return orderByPartIncome ? groupStart.get(orderGroup!)! : asset;
+  };
+  const unitIncome = new Map(units.eligible.map((e) => [e.idx, e.income]));
+  const partIncome = (a: number, b: number) => {
+    const x = records[unitAssetOf(units, a)].item;
+    const y = records[unitAssetOf(units, b)].item;
+    return x.orderByPartIncome && y.orderByPartIncome && x.orderGroup === y.orderGroup ? unitIncome.get(b)! - unitIncome.get(a)! : 0;
+  };
+  const byRate = (a: number, b: number) =>
+    rateOf(b) - rateOf(a) || incomeOf(b) - incomeOf(a) || posOf(a) - posOf(b) || partIncome(a, b) || unitAssetOf(units, a) - unitAssetOf(units, b) || a - b;
   const byId = (a: number, b: number) => (idOf(a) < idOf(b) ? -1 : idOf(a) > idOf(b) ? 1 : a - b);
   const pick = (order: typeof byId) => pickFavorableTieRank(tieGroups, order, evaluate, reducibleGroups);
   const best = pick(rateFirst ? byRate : byId);
-  if (rateFirst || !rows) return best;
-  const other = pick(byRate);
+  // 후보 상한에 잘리면 나열 순서가 평가할 후보를 정한다 — 한계세율 순(화면)은 id 순도 함께 본다.
+  if (!truncated || (!rateFirst && !rows)) return best;
+  const other = pick(rateFirst ? byId : byRate);
   return beatsTieScore(evaluate(other), evaluate(best)) ? other : best;
 }
 
-/** 세액이 같은 후보 사이의 순서(propertyId 사전순)에 쓰는 행 식별자 — 파트 행은 `propertyId#파트번호`. */
+/** 세액이 같은 후보 사이의 id 순에 쓰는 행 순서 키 — 파트 행은 `자산 순서 키#파트번호`. */
 export function unitIdOf(records: AssetRecord[], units: BasicDeductionUnits, idx: number): string {
   const p = units.partOf.get(idx);
-  return p ? `${records[p.asset].item.propertyId}#${p.part}` : records[idx].item.propertyId;
+  return p ? `${sortIdOf(records[p.asset])}#${p.part}` : sortIdOf(records[idx]);
 }
 
 /** 행이 속한 자산 인덱스. */
