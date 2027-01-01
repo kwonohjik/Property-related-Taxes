@@ -43,6 +43,7 @@ import { isReplaceablePriorGiftBaseTax } from "@/lib/calc/prior-gift-auto-tax";
 import { isUserEnteredPriorGiftBaseTax } from "@/lib/calc/prior-gift-auto-tax";
 import { isUserEnteredPriorGiftTax } from "@/lib/calc/prior-gift-auto-tax";
 import { priorGiftTaxSourceIsAuto } from "@/lib/calc/prior-gift-auto-tax";
+import { restoreClearedPriorGiftTaxes } from "@/lib/calc/prior-gift-auto-tax";
 import { priorGiftTaxSourceBeforeDoneeClear } from "@/lib/calc/prior-gift-auto-tax";
 import { isInheritancePriorGiftMarriageBirthEligible } from "@/lib/calc/prior-gift-marriage-birth-rule";
 import { isAutoPriorGiftTax } from "@/lib/calc/prior-gift-auto-tax";
@@ -339,7 +340,7 @@ export function GiftRowEditor({
   // 직접 친 값(userTouchedTax)은 그대로 표시한다 — ④도 manual 표지 행은 바꾸지 않아 칸 = 계산 값(RO2612 별건 O)
   const displayGiftTaxPaid =
     siblings && !userTouchedTax && index < siblings.length
-      ? applySpecialPriorGiftTaxMigration(siblings.map((g, i) => (i === index ? gift : g)))[index].giftTaxPaid
+      ? restoreClearedPriorGiftTaxes(applySpecialPriorGiftTaxMigration(siblings.map((g, i) => (i === index ? gift : g))), heirs)[index].giftTaxPaid
       : gift.giftTaxPaid;
   // 특례 행인데 자동값을 계산하지 않는 이유(§30의6② 다수 수증자·수증자 미선택) — ⑧·⑫가 같은 술어로 직접 입력을 요구한다
   const specialDirectTaxReason =
@@ -353,13 +354,25 @@ export function GiftRowEditor({
       : null;
 
   // 세액 입력란 수동 수정 — userTouchedTax 플래그 set 후 자동 덮어쓰기 차단
-  // 표지: 친 값(0 포함 — §54 재해손실공제로 0원인 회차) → manual, 빈칸 → auto(다시 열면 자동 복귀 · 같은 마운트에서는 자동 재계산을
-  // 멈춘다). 영리법인 ⑩a는 0도 auto(0원 복원 — 결정 L1).
+  // 표지: 친 값(0 포함 — §54 재해손실공제로 0원인 회차) → manual, 빈칸 → auto(입력 중에는 채우지 않고 칸을 벗어날 때 자동값 복귀 —
+  // `handleTaxAmountBlur`). 영리법인 ⑩a는 0도 auto(0원 복원 — 결정 L1).
   function handleTaxAmountChange(v: string) {
     setUserTouchedTax(true);
     const amount = parseAmount(v);
     const priorGiftTaxSource = (isCorporate ? amount > 0 : v.trim() !== "") ? "manual" : "auto";
     set(isCorporate ? { corporateGiftComputedTax: amount, priorGiftTaxSource } : { giftTaxPaid: amount, priorGiftTaxSource });
+  }
+
+  // 지운 채 칸을 벗어나면 자동값으로 되돌린다. 영리법인 ⑩a는 수동 플래그만 풀면 진입 fallback이 표시된다
+  function handleTaxAmountBlur() {
+    const value = isCorporate ? gift.corporateGiftComputedTax : gift.giftTaxPaid;
+    if (showGiftPhaseA || gift.priorGiftTaxSource !== "auto" || value) return;
+    setUserTouchedTax(false);
+    if (isCorporate) return;
+    const inList = siblings !== undefined && index < siblings.length;
+    const list = inList ? siblings.map((g, i) => (i === index ? gift : g)) : [gift];
+    const giftTaxPaid = restoreClearedPriorGiftTaxes(list, heirs)[inList ? index : 0].giftTaxPaid;
+    if (giftTaxPaid) set({ giftTaxPaid });
   }
 
   // §30 과세특례 구분 라디오 onChange
@@ -693,6 +706,7 @@ export function GiftRowEditor({
                 : autoComputePriorGiftTax(gift.giftAmount ?? 0, gift.doneeRelation, gift.giftDate)
           }
           onChange={handleTaxAmountChange}
+          onBlur={handleTaxAmountBlur}
         />
       )}
 
@@ -739,6 +753,7 @@ export function GiftRowEditor({
           deathDate={currentDeathDate}
           onTypeChange={handleSpecialTypeChange}
           onSpecialTaxChange={handleSpecialTaxChange}
+          onSpecialTaxBlur={handleTaxAmountBlur}
           onFamilyBusinessYearsChange={(familyBusinessYears) => set({ familyBusinessYears })}
           onStartupNewHiresChange={(startupNewHiresAtLeast10) => set({ startupNewHiresAtLeast10 })}
         />

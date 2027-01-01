@@ -370,11 +370,37 @@ export function applyCorporateGiftTaxBase(gifts: PriorGift[]): PriorGift[] {
 
 /**
  * 상속세 사전증여 — 엔진 입력(④ buildInput)과 결과 화면·PDF가 함께 쓰는 정제본 (store 불변).
- * 영리법인 산출세액 상당액 fallback·과세표준 → 특례 행 예전 일반 산식 자동값 교체. 두 곳이 다른 값을 읽으면 결과 명세의 기납부
+ * 영리법인 산출세액 상당액 fallback·과세표준 → 특례 행 예전 일반 산식 자동값 교체 → 지운 세액 칸 자동값. 두 곳이 다른 값을 읽으면 결과 명세의 기납부
  * 증여세 칸과 §28·§30의5⑩ 공제가 어긋난다.
  */
-export function normalizeInheritancePriorGifts(gifts: PriorGift[]): PriorGift[] {
-  return applySpecialPriorGiftTaxMigration(applyCorporateGiftTaxBase(applyCorporateGiftTaxFallback(gifts)));
+export function normalizeInheritancePriorGifts(gifts: PriorGift[], heirs?: readonly Heir[]): PriorGift[] {
+  const migrated = applySpecialPriorGiftTaxMigration(applyCorporateGiftTaxBase(applyCorporateGiftTaxFallback(gifts)));
+  return restoreClearedPriorGiftTaxes(migrated, heirs);
+}
+
+/** 세액 칸을 지운 행(자동 표지 · 0원) — 「빈칸 = 자동값」. 영리법인 ⑩a는 진입 fallback이 맡는다 */
+function isClearedPriorGiftTax(g: PriorGift): boolean {
+  return g.priorGiftTaxSource === "auto" && g.beneficiaryType !== "corporate" && !g.giftTaxPaid;
+}
+
+/** 지운 세액 칸을 자동값으로 되돌린다. 직접 넣은 0원(manual)·표지 없는 0원(이력·옛 저장분)은 그대로다 */
+export function restoreClearedPriorGiftTaxes(gifts: PriorGift[], heirs?: readonly Heir[]): PriorGift[] {
+  // 자동값이 0보다 커야 지운 칸이다 — 공제 이하라 원래 0원인 자동 행 때문에 다른 행을 다시 계산하지 않는다
+  const cleared = new Set(
+    gifts.flatMap((g, i) => (isClearedPriorGiftTax(g) && autoComputePriorGiftTaxInList(gifts, i, heirs) > 0 ? [i] : [])),
+  );
+  if (cleared.size === 0) return gifts;
+  // 0원을 앞 회차로 합산해 둔 같은 수증자의 뒤 회차 자동값도 함께 고친다 — 계산은 목록 갱신과 같은 함수
+  const donees = new Set([...cleared].map((i) => priorGiftDoneeKey(gifts[i])).filter(Boolean));
+  const refreshed = refreshAggregatedPriorGiftTaxes(gifts, gifts, heirs);
+  const out = gifts.map((g, i) =>
+    cleared.has(i) || (g.priorGiftTaxSource === "auto" && donees.has(priorGiftDoneeKey(g))) ? refreshed[i] : g,
+  );
+  // 목록 갱신 대상이 아닌 행(수증자를 알 수 없는 행)은 여기서 단건 자동값
+  for (const i of cleared) {
+    if (!out[i].giftTaxPaid) out[i] = { ...out[i], giftTaxPaid: autoComputePriorGiftTaxInList(out, i, heirs) };
+  }
+  return out;
 }
 
 /**
@@ -593,6 +619,8 @@ export function priorGiftTaxSourceBeforeDoneeClear(
   return g.priorGiftTaxSource === undefined &&
     !g.sourceCalculationId &&
     g.beneficiaryType !== "corporate" &&
+    // 표지 없는 0원(이력·옛 저장분)에 auto를 붙이면 「지운 칸」으로 읽힌다
+    Boolean(g.giftTaxPaid) &&
     isAutoPriorGiftTax(gifts, index, heirs)
     ? { priorGiftTaxSource: "auto" }
     : {};

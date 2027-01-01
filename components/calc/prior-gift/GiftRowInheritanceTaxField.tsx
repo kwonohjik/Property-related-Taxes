@@ -29,6 +29,7 @@ export function GiftRowInheritanceTaxField({
   specialDirectTaxReason,
   corporateFallbackTax,
   onChange,
+  onBlur,
 }: {
   gift: PriorGift;
   /** 세액 칸 사용자 수동 수정 여부 — 자동 표시·배지 판정 */
@@ -41,6 +42,7 @@ export function GiftRowInheritanceTaxField({
   /** 영리법인 ⑩a 진입 fallback 표시값 — 같은 영리법인의 앞 증여를 §47② 합산한 값(목록이 없으면 단건값) */
   corporateFallbackTax: number;
   onChange: (v: string) => void;
+  onBlur?: () => void;
 }) {
   const isCorporate = gift.beneficiaryType === "corporate";
   const corpNeedsFallback =
@@ -55,8 +57,11 @@ export function GiftRowInheritanceTaxField({
       ? gift.corporateGiftComputedTax ?? 0
       : displayGiftTaxPaid;
   // 이력 행이라도 영리법인 ⑩a 0·빈칸이면 표시값은 이력 값이 아니라 진입 fallback 추정값이다 — 안내를 붙인다(RO2612 별건 M 리뷰)
+  // 지운 칸(auto · 값 없음)은 벗어나면 자동값이 채워진다 — 그동안에도 안내를 남긴다. 벗어나는 순간 안내가 생기면 아래 토글이
+  // 밀려 첫 클릭이 빗나간다
+  const cleared = gift.priorGiftTaxSource === "auto" && !(isCorporate ? gift.corporateGiftComputedTax : gift.giftTaxPaid);
   const showAutoBadge =
-    !userTouchedTax && (!historyTaxLocked || corpNeedsFallback) && taxValue > 0 && specialDirectTaxReason === null;
+    (cleared || (!userTouchedTax && (!historyTaxLocked || corpNeedsFallback) && taxValue > 0)) && specialDirectTaxReason === null;
   return (
     <div className="space-y-1">
       <CurrencyInput
@@ -67,6 +72,7 @@ export function GiftRowInheritanceTaxField({
         }
         value={priorGiftTaxFieldValue(gift, taxValue)}
         onChange={onChange}
+        onBlur={onBlur}
         hint={
           isCorporate
             ? "영리법인 증여세는 비과세(§4의2③). §28 증여세액공제의 증여세 산출세액 상당액 — 증여일·증여재산가액으로 자동 산출(수정 가능). 같은 영리법인에게 이 증여 전 합산기간(10년) 안에 한 앞 증여가 있으면 함께 입력하세요 — 합산한 세액에서 앞 회차 세액을 뺀 값으로 계산합니다(재산상속46014-2182). 앞선 날의 증여 합계가 1천만원 미만이면 합산하지 않습니다(§47② — 확인 필요)."
