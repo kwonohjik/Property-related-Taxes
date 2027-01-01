@@ -172,7 +172,7 @@ describe("대상 물건·원인·취득자", () => {
     expect(facility({ acquiredBy: "corporation" }).agriFacilityDetail?.isEligible).toBe(false);
   });
   it("신축(원시취득)도 시설 취득 — 감면 대상(Q-3)", () => {
-    const r = facility({ acquisitionCause: "new_construction", reportedPrice: undefined, constructionCost: 100_000_000 } as Partial<AcquisitionTaxInput>);
+    const r = facility({ acquisitionCause: "new_construction", reportedPrice: undefined, constructionCost: 100_000_000, usageApprovalDate: "2026-06-01" } as Partial<AcquisitionTaxInput>);
     expect(r.agriFacilityDetail?.ineligibleReasons).toEqual([]);
     expect(r.agriFacilityDetail?.isEligible).toBe(true);
   });
