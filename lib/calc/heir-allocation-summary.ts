@@ -19,6 +19,7 @@ import { corporateShareholderEra } from "@/lib/tax-engine/inheritance-corporate-
 import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
 import { buildFinalRows } from "@/lib/calc/heir-allocation-summary-final-rows";
 import { buildValueRows } from "@/lib/calc/heir-allocation-summary-value-rows";
+import { corporateLegateeTaxableValue } from "@/lib/calc/heir-allocation-summary-value-rows";
 
 import type {
   SummaryTableData,
@@ -150,7 +151,7 @@ export function buildSummaryTable(
 
   const get = (id: string) => perHeirEngine[id];
   // 비납세의무자(§3의2① — 영리법인·후순위 비상속인 자연인, isTaxPayer===false) 셀은 null.
-  //   ⑪·⑫·*1~*4·소계·⑬⑭⑮ 공통 가드(*5는 쓰지 않는다 — 영리법인 유증분 비율을 싣는다). 비상속인 없는 케이스는 모두 true → 동작 불변.
+  //   ⑪·⑫·*3·*4·소계·⑬⑭⑮ 공통 가드(*5는 쓰지 않는다 — 영리법인 유증분 비율을 싣는다. *1·*2는 유증받은 영리법인만 금액을 적는다). 비상속인 없는 케이스는 모두 true → 동작 불변.
   const payerOnly =
     (accessor: (h: Heir) => number | null | undefined) =>
     (h: Heir): number | null =>
@@ -175,15 +176,14 @@ export function buildSummaryTable(
     rowNo: "*1",
     label: "과세표준 배부대상 과세가액",
     total: summary?.distributableTaxBase ?? null,
-    perHeir: buildPerHeir(
-      sorted,
-      payerOnly((h) => {
-        const p = get(h.id);
-        if (!p) return null;
-        // 상속인별 *1 = 과세가액상당액 − 본인 사전증여가액
-        return p.taxableValueShare - p.priorGiftAmount;
-      }),
-    ),
+    perHeir: buildPerHeir(sorted, (h) => {
+      const p = get(h.id);
+      if (!p) return null;
+      // 상속인별 *1 = 과세가액상당액 − 본인 사전증여가액
+      return p.isTaxPayer === false
+        ? corporateLegateeTaxableValue(h, p)?.bequest
+        : p.taxableValueShare - p.priorGiftAmount;
+    }),
   });
 
   // *2 surchargeTargetTaxableValue
@@ -193,10 +193,10 @@ export function buildSummaryTable(
     rowNo: "*2",
     label: "할증과세 대상 과세가액",
     total: summary?.surchargeTargetTaxableValue ?? null,
-    perHeir: buildPerHeir(
-      sorted,
-      payerOnly((h) => get(h.id)?.taxableValueShare),
-    ),
+    perHeir: buildPerHeir(sorted, (h) => {
+      const p = get(h.id);
+      return p?.isTaxPayer === false ? corporateLegateeTaxableValue(h, p)?.total : p?.taxableValueShare;
+    }),
   });
 
   // ⑤ 상속공제 — 합계만

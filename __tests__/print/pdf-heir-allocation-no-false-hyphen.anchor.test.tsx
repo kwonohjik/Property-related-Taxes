@@ -8,10 +8,8 @@ import { it, expect, beforeAll } from "vitest";
 import { Children, isValidElement, type ReactElement, type ReactNode } from "react";
 import { Document, Page, Text, View, renderToBuffer } from "@react-pdf/renderer";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
-import {
-  InheritanceHeirAllocationSection,
-  NO_MID_WORD_BREAK,
-} from "@/lib/pdf/sections/inheritance-heir-allocation-section";
+import { NO_MID_WORD_BREAK } from "@/lib/pdf/besshi-pdf-format";
+import { InheritanceHeirAllocationSection } from "@/lib/pdf/sections/inheritance-heir-allocation-section";
 import { calcInheritanceTax } from "@/lib/tax-engine/inheritance-tax";
 import type { Heir, InheritanceTaxInput } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { registerLocalTestFonts } from "../_helpers/pdf-local-fonts";

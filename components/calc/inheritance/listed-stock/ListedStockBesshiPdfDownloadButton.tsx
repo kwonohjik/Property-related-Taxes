@@ -15,6 +15,7 @@ import {
   ListedStockBesshiPdfDocument,
   generateListedStockBesshiPdfFilename,
 } from "@/lib/pdf/ListedStockBesshiPdfDocument";
+import { stripSoftHyphens } from "@/lib/pdf/besshi-pdf-format";
 import { evaluateListedStock } from "@/lib/tax-engine/property-valuation-stock";
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 
@@ -40,7 +41,9 @@ interface Props {
   valuationDate?: string;
 }
 
-export function ListedStockBesshiPdfDownloadButton({ item, valuationDate }: Props) {
+export function ListedStockBesshiPdfDownloadButton({ item: rawItem, valuationDate }: Props) {
+  // 소프트 하이픈만인 종목명은 PDF 생성을 실패시킨다 — 빼고 만든다(저장값은 그대로)
+  const item = useMemo(() => stripSoftHyphens(rawItem), [rawItem]);
   const canDownload =
     (item.listedStockAvgPrice ?? 0) > 0 &&
     (item.listedStockShares ?? 0) > 0 &&

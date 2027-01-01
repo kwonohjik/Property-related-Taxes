@@ -9,6 +9,7 @@
  */
 import { isForProfitCorporate } from "./inheritance-gift-common";
 import { INH } from "./legal-codes";
+import { corporateExemptionArticleLabel } from "./inheritance-corporate-shareholder-era";
 import type { Heir, HeirAllocation, HeirTaxBreakdown, PriorGift } from "./types/inheritance-gift.types";
 
 type Allocated = { heirAllocations?: HeirAllocation[] };
@@ -47,6 +48,26 @@ export function corporateLegateeIds(heirs: readonly Heir[], s: BequestSource): S
 /** 유증받은 영리법인의 사전증여를 뺀 목록 — 수유자가 아닌 영리법인의 §28② 전단 공제(STEP 10) 대상 */
 export function withoutCorporateLegateeGifts(gifts: readonly PriorGift[], legateeIds: ReadonlySet<string>): PriorGift[] {
   return gifts.filter((g) => !(g.beneficiaryType === "corporate" && g.doneeId !== undefined && legateeIds.has(g.doneeId)));
+}
+
+/**
+ * 재산을 배분하지 않은 영리법인이 있는데 상속인 외 유증 금액을 직접 넣은 경우의 안내 — 면제세액은 배분한 재산으로만 계산한다.
+ * 넣은 금액이 다른 사람에게 배분한 재산(배분에서 구한 금액) 이내면 법인 몫이 아니므로 안내하지 않는다.
+ */
+export function unallocatedCorporateBequestNotice(
+  heirs: readonly Heir[],
+  s: BequestSource,
+  typed: number | undefined,
+  allocated: number,
+  deathDate: string | undefined,
+): string | undefined {
+  if (!typed || typed <= allocated) return undefined;
+  const legatees = corporateLegateeIds(heirs, s);
+  const names = heirs
+    .filter((h) => isForProfitCorporate(h) && !legatees.has(h.id))
+    .map((h) => h.name?.trim() || "이름 없는 영리법인");
+  if (names.length === 0) return undefined;
+  return `「상속외자 유증 금액」에 ${names.join("·")}이(가) 유증받은 재산이 들어 있으면 재산 배분(협의분할)에서 그 법인의 몫을 입력해야 영리법인 면제세액(${corporateExemptionArticleLabel(deathDate)})이 계산됩니다. 배분한 재산이 없어 그 법인의 유증분 면제세액은 계산하지 않습니다.`;
 }
 
 /** 유증 없이 사전증여만 받아 납부의무자에서 뺀 「수유자」·비영리법인 카드 안내. 없으면 undefined */

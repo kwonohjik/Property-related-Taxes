@@ -96,6 +96,8 @@ interface HeirAllocationInputProps {
   includeForProfitCorporate?: boolean;
   /** 상속인만 고른다 — **추정상속재산 전용**(수유자·비영리법인·영리법인 제외, ⑧·⑫와 같은 `presumedNonHeirIds`) */
   heirsOnly?: boolean;
+  /** 아무도 고르지 않았을 때의 안내 — 비우면 법정상속분 자동 배분 문구(법정상속인이 없는 채무는 `unassignedDebtHint`) */
+  emptyNotice?: string;
 }
 
 export function heirShortLabel(h: Heir): string {
@@ -122,6 +124,7 @@ export function HeirAllocationInput({
   flush = false,
   includeForProfitCorporate = false,
   heirsOnly = false,
+  emptyNotice,
 }: HeirAllocationInputProps) {
   const allocs = allocations ?? [];
   const sum = allocs.reduce((s, a) => s + a.amount, 0);
@@ -254,8 +257,12 @@ export function HeirAllocationInput({
 
       {/* 미입력 시 법정상속분 자동 배분 안내 */}
       {!hasInput && (
-        <p className="text-caption text-muted-foreground leading-relaxed">
-          미입력 시 <strong>법정상속분</strong>(배우자 1.5 : 직계비속·직계존속 1)으로 자동 배분됩니다.
+        <p data-testid="heir-allocation-empty-notice" className="text-caption text-muted-foreground leading-relaxed">
+          {emptyNotice ?? (
+            <>
+              미입력 시 <strong>법정상속분</strong>(배우자 1.5 : 직계비속·직계존속 1)으로 자동 배분됩니다.
+            </>
+          )}
         </p>
       )}
 

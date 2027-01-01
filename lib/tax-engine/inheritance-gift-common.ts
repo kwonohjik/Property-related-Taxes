@@ -306,6 +306,8 @@ export function calcGiftGenerationSkipSurchargeWithLimit(
   detail: GenerationSkipSurchargeDetail | null;
   additionalSurcharge: number;
   breakdown: CalculationStep[];
+  /** 종전 할증에서 사망 증여자분을 뺐을 때의 안내 */
+  warnings?: string[];
 } {
   // §57 적용 조건: 그룹 B (조부모 → 손자녀) 만
   if (donorGroup !== "B" || computedTax <= 0) {
@@ -402,6 +404,7 @@ export function calcGiftGenerationSkipSurchargeWithLimit(
     nonParentLinealRatio: ratio,
     surchargeRate,
     priorAdditionalCumulative: priorPaidSurcharge,
+    ...(priorAggregation.surchargeShare ? { priorSurchargeShare: priorAggregation.surchargeShare } : {}),
     surchargeCreditLimit,
     priorSurchargeCredit,
     additionalSurcharge,
@@ -428,6 +431,13 @@ export function calcGiftGenerationSkipSurchargeWithLimit(
     {
       label: "⑨ 누적 기할증과세액 (직전 증여 ⑫의 합계)",
       amount: priorPaidSurcharge,
+      ...(priorAggregation.surchargeShare
+        ? {
+            note:
+              `할증 합계 ${priorAggregation.surchargeShare.total.toLocaleString("ko-KR")}원 × 생존 증여자분 가액 ` +
+              `${priorAggregation.surchargeShare.living.toLocaleString("ko-KR")}원 / ${priorAggregation.surchargeShare.denominator.toLocaleString("ko-KR")}원`,
+          }
+        : {}),
       ...(priorPaidSurcharge !== priorAggregation.totalAdditionalSurcharge
         ? {
             lawRef: GIFT.SURCHARGE_PRIOR_PAID_DEDUCTION,
@@ -465,8 +475,18 @@ export function calcGiftGenerationSkipSurchargeWithLimit(
     },
   ];
 
-  return { detail, additionalSurcharge, breakdown };
+  return {
+    detail,
+    additionalSurcharge,
+    breakdown,
+    ...(priorAggregation.surchargeDeceasedExcluded ? { warnings: [PRIOR_SURCHARGE_DECEASED_NOTICE] } : {}),
+  };
 }
+
+const PRIOR_SURCHARGE_DECEASED_NOTICE =
+  "앞 증여의 세대생략 할증세액 가운데 이번 증여일 전에 사망해 합산에서 빠진 증여자의 몫은 빼지 않았습니다 — 그 회차까지의 할증세액 합계를 " +
+  "산출세액과 같은 가액 비율(서일46014-11750)로 나눠 생존한 증여자의 몫만 공제했습니다. 사망한 증여자의 할증세액을 직접 다룬 해석은 " +
+  "찾지 못했습니다 — 확인 필요.";
 
 // ============================================================
 // 10년 이내 사전증여재산 합산 (§13 / §47)

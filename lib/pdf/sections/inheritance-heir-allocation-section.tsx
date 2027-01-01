@@ -7,7 +7,10 @@
 
 import React, { Fragment, type ComponentProps } from "react";
 import { Text, View, StyleSheet } from "@react-pdf/renderer";
-import { breakLongWord } from "@/lib/pdf/besshi-pdf-format";
+import { NO_MID_WORD_BREAK } from "@/lib/pdf/besshi-pdf-format";
+import { noFalseHyphen } from "@/lib/pdf/besshi-pdf-format";
+import { wordPt } from "@/lib/pdf/besshi-pdf-format";
+import { CONTENT_PT } from "@/lib/pdf/ResultPdfPrimitives";
 import { BESSHI_FONT_STACK } from "@/lib/pdf/fonts";
 import { INH } from "@/lib/tax-engine/legal-codes";
 import type {
@@ -65,18 +68,10 @@ interface Props {
   heirs: Heir[];
 }
 
-/**
- * 「§3①」의 ①처럼 대체 글꼴 글자가 낱말 안에 있으면 react-pdf가 그 자리를 하이픈 줄바꿈 자리로 둔다(「§3-」/「①」).
- * 10000은 textkit의 linebreak.infinity — 그 자리를 줄바꿈 후보에서 뺀다(TextProps 타입에는 없지만 layout이 넘긴다).
- */
-export const NO_MID_WORD_BREAK = { hyphenationPenalty: 10000 };
-
 function CellText(props: ComponentProps<typeof Text>) {
   return <Text {...NO_MID_WORD_BREAK} {...props} />;
 }
 
-/** A4 본문 폭 — 595.28 − 좌우 여백 42 */
-const CONTENT_PT = 511.28;
 /** 7pt 금액 칸에 필요한 폭 — 실측 숫자 4.25pt·콤마 2.1pt(13자 48.8pt, 15자 57.3pt) */
 function amountCellPt(chars: number) {
   const commas = Math.floor(chars / 4);
@@ -100,18 +95,6 @@ export function heirColumnLayout(heirCount: number, longestHeirChars: number, lo
   return { perTable, labelPct, totalPct, heirPct: (100 - labelPct - totalPct) / perTable };
 }
 
-/** 낱말 폭 어림(pt) — 전각·영문 대문자·m·w는 1em(「WWW」가 칸을 넘지 않게), 그 밖의 ASCII 0.55em */
-function wordPt(word: string) {
-  return Array.from(word).reduce((sum, ch) => sum + (ch > "\u007f" || /[A-Zmw@%]/.test(ch) ? 1 : 0.55), 0) * CELL_FONT_PT;
-}
-
-/**
- * 열 머리 이름 — 전역 설정(fonts.ts)은 낱말을 나누지 않아 긴 상호가 옆 칸을 덮는다. 칸보다 넓은 낱말만 글자 단위로 끊는다.
- * breakLongWord(0, …)는 모든 낱말을 끊는다(칸 안 글자 수 0).
- */
-const splitEveryChar = breakLongWord(0, CELL_FONT_PT);
-const breakName = (innerPt: number) => (word: string) => (wordPt(word) > innerPt ? splitEveryChar(word) : [word]);
-
 /**
  * 열 머리에 쓰는 이름 — 공백·줄바꿈은 한 칸으로 합치고 60자에서 줄인다. 상한이 없으면 열 머리가 한 쪽을 넘어
  * 둘째 표의 행이 사라지거나, fixed인 첫 표 머리 때문에 PDF 생성이 끝나지 않는다.
@@ -127,8 +110,8 @@ function nameLines(name: string, innerPt: number) {
   let lines = 1;
   let used = 0;
   for (const word of name.split(" ")) {
-    const width = wordPt(word);
-    const next = used ? used + wordPt(" ") + width : width;
+    const width = wordPt(word, CELL_FONT_PT);
+    const next = used ? used + wordPt(" ", CELL_FONT_PT) + width : width;
     if (next <= innerPt) {
       used = next;
       continue;
@@ -202,7 +185,7 @@ export function InheritanceHeirAllocationSection({ result, heirs }: Props) {
                 <CellText
                   key={id}
                   style={[s.cellNum, { width: heirColWidth }]}
-                  hyphenationCallback={breakName(nameInnerPt)}
+                  {...noFalseHyphen(columnName(id), nameInnerPt, CELL_FONT_PT)}
                 >
                   {columnName(id)}
                 </CellText>
