@@ -14,15 +14,11 @@ import { describe, expect, it } from "vitest";
 import { bgR6InfoFromAsset, toBgPriorGiftsInput, bgPriorRowContext } from "@/lib/calc/transfer-bg-prior-gifts";
 import { burdenedGiftInfoSchema } from "@/lib/api/transfer-tax-burdened-gift-schema";
 import { buildBurdenedGiftGiftTax } from "@/lib/tax-engine/burdened-gift-gift-tax";
-import { buildGiftBurdenedTransferBody } from "@/lib/calc/gift-burdened-transfer-api";
 import { collectStepIssues } from "@/lib/calc/transfer-tax-validate";
 import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
 import { createDefaultTransferFormData } from "@/lib/stores/calc-wizard-store";
 import type { AssetForm, TransferFormData } from "@/lib/stores/calc-wizard-store";
 import type { BurdenedGiftInfo } from "@/lib/tax-engine/types/transfer-burdened-gift.types";
-import type { EstateItem, PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
-import { INITIAL_FORM } from "@/components/calc/gift-tax-form-shared";
-import type { FormState } from "@/components/calc/gift-tax-form-shared";
 import { INITIAL_DEEMED } from "@/components/calc/deemed-gift/deemed-form-state";
 import { buildDeemedGiftInput } from "@/lib/calc/gift-deemed-api";
 import { validateDeemedInput } from "@/lib/calc/gift-deemed-validate";
@@ -97,22 +93,6 @@ describe("BG ③ — 세대생략 「당시 세대생략 할증세액」(상증�
     expect(rows?.[0]).not.toHaveProperty("additionalGenerationSkipSurcharge");
   });
 
-  it("증여세 마법사 → 양도 body도 할증세액을 싣는다", () => {
-    const item = {
-      id: "apt-1", category: "real_estate_apartment", name: "아파트", standardPrice: 400 * M, marketValue: 500 * M,
-      leaseDeposit: 0, mortgageAmount: 200 * M, assumedDebtForGift: 200 * M, monthlyRent: 0,
-      burdenedGiftTransferTax: {
-        acquisitionDate: new Date("2021-01-01"), standardPriceAtAcquisition: 100 * M, isOneHousehold: false, householdHousingCount: 2,
-        isRegulatedArea: false, wasRegulatedAtAcquisition: false, residencePeriodMonths: 0,
-      },
-    } as EstateItem;
-    const priorGifts = [
-      { giftDate: "2020-03-01", giftAmount: 100 * M, giftTaxPaid: 0, donor: "grandparent", giftTaxBase: 50 * M, computedTax: 5 * M, wasGenerationSkip: true, additionalGenerationSkipSurcharge: 1_500_000, isHeir: true },
-    ] as PriorGift[];
-    const body = buildGiftBurdenedTransferBody(item, { ...INITIAL_FORM, giftDate: "2024-06-01", donor: "grandparent", giftItems: [item], priorGifts } as FormState);
-    const rows = (body.burdenedGiftInfo as { priorGiftsWithin10Years: Array<Record<string, unknown>> }).priorGiftsWithin10Years;
-    expect(rows[0].additionalGenerationSkipSurcharge).toBe(1_500_000);
-  });
 });
 
 describe("BG ② — 직계존속의 배우자 회차 「증여자 사망일」", () => {

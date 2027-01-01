@@ -161,7 +161,7 @@ export interface BurdenedGiftInfo {
 
   /**
    * Phase 3 후속 (2026-05-12) — 10년 이내 사전증여 내역 (상증법 §47 ② 합산).
-   * 동일 증여자가 동일 수증자에게 10년 이내 한 증여재산가액을 합산하여 누진세율 적용.
+   * 동일 증여자가 동일 수증자에게 10년 이내 한 증여재산가액을 합산하여 누진세율 적용. 다른 사람의 증여는 `fromOtherDonor`로 구분한다.
    * 각 항목: 증여일·증여가액·당시 납부세액. 미입력 시 빈 배열로 처리(합산 0).
    */
   priorGiftsWithin10Years?: Array<{
@@ -194,12 +194,13 @@ export interface BurdenedGiftInfo {
     roundPriorTaxCredit?: number;
     /** 그 회차 증여세 과세가액 — `PriorGift.roundGiftTaxableValue`와 같은 뜻(탈락 회차 빠진 더 이른 증여 확인 — ⑧·⑫만 읽음). */
     roundGiftTaxableValue?: number;
-    /** 그 회차 조특법 §71 농지 감면 회차 — `PriorGift.farmlandReductionApplied`(증여세 마법사 경로만 싣는다) */
-    farmlandReductionApplied?: boolean;
-    /** 그 회차 §71 과세부분 ㉯ — `PriorGift.farmlandTaxablePortion`(§47② 합산 가액) */
-    farmlandTaxablePortion?: number;
-    /** 감면 농지 회차 전에 합산되지 않은 직계존속 증여가 쓴 공제 — `PriorGift.roundOtherUsedDeduction`(이 목록에는 그 증여 행이 없다) */
-    roundOtherUsedDeduction?: number;
+    /**
+     * 이번 증여자와 다른 사람이 한, §53 같은 공제 구분의 증여(예: 이번 부, 앞 증여 조부). 합산하지 않고 그 증여가 쓴 공제를 앞 회차
+     * 순차 공제(상증령 §46①)에 넣는 데만 쓴다. 배우자 증여에는 없다(⑫ 차단).
+     */
+    fromOtherDonor?: boolean;
+    /** 그 증여 때 수증자가 미성년(`fromOtherDonor` 행 · 지금은 성년) — 그 증여가 쓴 직계존속 공제 한도를 미성년 한도로 본다(§53 2호 단서) */
+    doneeWasMinorAtGift?: boolean;
     /** 당시 세대생략 할증세액 — `PriorGift.additionalGenerationSkipSurcharge`(상증령 §46의3② 종전 납부 할증과세액) */
     additionalGenerationSkipSurcharge?: number;
   }>;
@@ -375,6 +376,12 @@ export interface BurdenedGiftInfo {
    *    `TransferTaxInput.noMergeRosterInputPath`(echo)를 공개 입력으로 열지 않고 이 표식에서 파생한다.
    */
   houseRosterInputUnavailable?: boolean;
+
+  /**
+   * 수증자 증여세를 부르는 화면이 따로 계산한다(증여세 마법사만 `true`) — 엔진은 증여세를 계산하지 않고 `giftTax`를 비운다.
+   * 같은 세액을 두 번 계산하면 입력이 갈릴 때 값이 달라진다.
+   */
+  giftTaxCalculatedByCaller?: boolean;
 
   /**
    * 수증자가 증여자와 같은 세대인가 — `true` 같은 세대 · `false` 별도세대 · 미입력 = 모름. 관계가 배우자면 이 값과 무관하게 같은 세대로 본다.
@@ -702,7 +709,7 @@ export interface TransferBurdenedGiftBreakdown {
    * ⚠️ 종전 주석은 "donorRelation 제공 시만"이라 적혀 있었으나 **부정확**하다 —
    * `burdened-gift-gift-tax.ts`에 `info.donorRelation ?? "lineal_ascendant_adult"` fallback이 있어
    * 관계를 고르지 않아도 채워진다. 채무액이 증여가액 전부를 덮으면(B = C) 무상이전분이
-   * 0이 되어 이 필드가 undefined가 된다(anchor BG-B10-5).
+   * 0이 되어 이 필드가 undefined가 된다(anchor BG-B10-5). `giftTaxCalculatedByCaller`면 계산하지 않아 undefined다.
    */
   giftTax?: {
     /**

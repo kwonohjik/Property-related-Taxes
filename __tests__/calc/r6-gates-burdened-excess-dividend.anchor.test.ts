@@ -33,15 +33,9 @@ import { buildDeemedGiftInput } from "@/lib/calc/gift-deemed-api";
 import { validateDeemedInput } from "@/lib/calc/gift-deemed-validate";
 import { excessDividendR6InputDates } from "@/lib/calc/gift-deemed-excess-dividend-prior";
 import { bgR6PriorInputDates } from "@/lib/calc/transfer-bg-r6-gate";
-import { bgR6PriorGiftIssue } from "@/lib/calc/transfer-bg-r6-gate";
-import { giftDropoutPriorDeductionIssue } from "@/lib/calc/gift-required-inputs";
 import { bgR6InfoFromAsset } from "@/lib/calc/transfer-bg-prior-gifts";
 import { deemedGiftInputSchema } from "@/lib/validators/gift-deemed-input";
 import { calcDeemedGift } from "@/lib/tax-engine/gift-deemed/router";
-import { buildGiftBurdenedTransferBody } from "@/lib/calc/gift-burdened-transfer-api";
-import { INITIAL_FORM } from "@/components/calc/gift-tax-form-shared";
-import type { FormState } from "@/components/calc/gift-tax-form-shared";
-import type { EstateItem, PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 beforeEach(() => {
   vi.mocked(preloadTaxRates).mockResolvedValue(makeMockRates() as never);
@@ -147,63 +141,6 @@ describe("양도세 부담부증여 — 증여세 마법사와 같은 R-6 차단
     const ok = bgForm(bgAsset(rows.map((r) => (r.giftDate === "2011-06-30" ? { ...r, roundGiftTaxableValue: String(15_230 * K) } : r))));
     expect(r6Issues8(ok)).toEqual([]);
     expect((await route(ok)).status).toBe(200);
-  });
-});
-
-// ── 증여세 마법사의 부담부증여 호출(증여 API 통과 뒤 양도 API) ─────────────
-describe("증여세 마법사 부담부증여 → 양도 API body — 새 ⑫ 게이트가 증여 ⑫와 같은 판정을 하도록 두 칸을 싣는다", () => {
-  it("roundPriorTaxCredit·roundGiftTaxableValue가 burdenedGiftInfo 행에 실린다", () => {
-    const item = {
-      id: "apt-1", category: "real_estate_apartment", name: "아파트", standardPrice: 400_000_000, marketValue: 500_000_000,
-      leaseDeposit: 0, mortgageAmount: 200_000_000, assumedDebtForGift: 200_000_000, monthlyRent: 0,
-      burdenedGiftTransferTax: {
-        acquisitionDate: new Date("2021-01-01"), standardPriceAtAcquisition: 100_000_000, isOneHousehold: false, householdHousingCount: 2,
-        isRegulatedArea: false, wasRegulatedAtAcquisition: false, residencePeriodMonths: 0,
-      },
-    } as EstateItem;
-    const priorGifts = [
-      { giftDate: "2011-06-30", giftAmount: 15_230 * K, giftTaxPaid: 0, donor: "father", giftTaxBase: 97_324 * K, computedTax: 9_732_400, roundGiftTaxableValue: 127_324 * K, isHeir: true },
-      { giftDate: "2016-12-23", giftAmount: 57_340 * K, giftTaxPaid: 0, donor: "father", giftTaxBase: 22_570 * K, computedTax: 2_257_000, roundPriorTaxCredit: 1_523_000, isHeir: true },
-    ] as PriorGift[];
-    const body = buildGiftBurdenedTransferBody(item, { ...INITIAL_FORM, giftDate: CURRENT, donor: "father", giftItems: [item], priorGifts } as FormState);
-    const rows = (body.burdenedGiftInfo as { priorGiftsWithin10Years: Array<Record<string, unknown>> }).priorGiftsWithin10Years;
-    expect(rows.map((r) => [r.roundGiftTaxableValue, r.roundPriorTaxCredit])).toEqual([[127_324 * K, undefined], [undefined, 1_523_000]]);
-  });
-
-  /**
-   * 리뷰 반영(2026-12-22) — 창업자금·가업승계 특례 행은 §47② 일반 합산에 들지 않는다(증여 엔진). 일반 행으로 실으면 양도 ⑫만
-   * 2014 일반 회차를 탈락 회차로 읽어 「그 회차 증여세 과세가액」을 요구했다(증여 화면엔 그 칸이 없어 풀 수 없음). 특례 행은 싣지 않는다.
-   * §71 감면 농지 회차·㉯도 같은 행 판정을 위해 싣는다.
-   */
-  it("특례 행은 싣지 않는다 → 양도 ⑫ R-6 통과 · §71 농지 칸은 싣는다", () => {
-    const item = {
-      id: "apt-1", category: "real_estate_apartment", name: "아파트", standardPrice: 400_000_000, marketValue: 500_000_000,
-      leaseDeposit: 0, mortgageAmount: 200_000_000, assumedDebtForGift: 200_000_000, monthlyRent: 0,
-      burdenedGiftTransferTax: {
-        acquisitionDate: new Date("2021-01-01"), standardPriceAtAcquisition: 100_000_000, isOneHousehold: false, householdHousingCount: 2,
-        isRegulatedArea: false, wasRegulatedAtAcquisition: false, residencePeriodMonths: 0,
-      },
-    } as EstateItem;
-    const priorGifts = [
-      { giftDate: "2014-03-01", giftAmount: 100_000_000, giftTaxPaid: 0, donor: "father", giftTaxBase: 80_000_000, computedTax: 6_000_000, isHeir: true },
-      { giftDate: "2018-01-01", giftAmount: 600_000_000, giftTaxPaid: 0, donor: "father", specialTreatmentType: "startup", priorSpecialTaxPaid: 10_000_000, isHeir: true },
-      { giftDate: "2019-01-01", giftAmount: 50_000_000, giftTaxPaid: 0, donor: "father", giftTaxBase: 30_000_000, computedTax: 3_000_000, farmlandReductionApplied: true, farmlandTaxablePortion: 20_000_000, farmlandReductionAmount: 1_000_000, isHeir: true },
-    ] as PriorGift[];
-    const infoOf = (rows: PriorGift[]) =>
-      buildGiftBurdenedTransferBody(item, { ...INITIAL_FORM, giftDate: "2025-06-01", donor: "father", giftItems: [item], priorGifts: rows } as FormState)
-        .burdenedGiftInfo as Parameters<typeof bgR6PriorGiftIssue>[1];
-    const giftSide = (rows: PriorGift[]) => giftDropoutPriorDeductionIssue("2025-06-01", "father", rows);
-
-    // 특례 + 2014 일반: 증여·양도 모두 통과(수정 전: 양도만 「그 회차 증여세 과세가액」 요구)
-    const special = priorGifts.slice(0, 2);
-    expect(infoOf(special)?.priorGiftsWithin10Years?.map((r) => r.giftDate)).toEqual(["2014-03-01"]);
-    expect([giftSide(special), bgR6PriorGiftIssue("2025-06-01", infoOf(special))]).toEqual([undefined, undefined]);
-
-    // §71 농지 회차 칸이 실려 양도 쪽도 증여 쪽과 같은 판정·같은 문구
-    const info = infoOf(priorGifts);
-    expect(info?.priorGiftsWithin10Years?.[1]).toMatchObject({ farmlandReductionApplied: true, farmlandTaxablePortion: 20_000_000 });
-    expect(burdenedGiftInfoSchema.parse(info).priorGiftsWithin10Years?.[1].farmlandTaxablePortion).toBe(20_000_000);
-    expect(bgR6PriorGiftIssue("2025-06-01", info)).toBe(giftSide(priorGifts));
   });
 });
 

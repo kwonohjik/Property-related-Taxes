@@ -14,14 +14,9 @@ import { INITIAL_FORM } from "@/components/calc/gift-tax-form-shared";
 import type { FormState } from "@/components/calc/gift-tax-form-shared";
 import { validateStep } from "@/components/calc/gift-tax-form-validate";
 import { buildGiftTaxInput } from "@/lib/calc/gift-api";
-import { burdenedGiftInfoSchema } from "@/lib/api/transfer-tax-burdened-gift-schema";
-import { buildGiftBurdenedTransferBody } from "@/lib/calc/gift-burdened-transfer-api";
 import { candidateToPriorGifts } from "@/lib/calc/prior-gift-lookup";
 import { filterPriorGiftCandidates } from "@/lib/calc/prior-gift-lookup";
 import type { CalculationRecord } from "@/lib/storage/types";
-import { burdenedGiftPriorGifts } from "@/lib/tax-engine/burdened-gift-gift-tax";
-import { buildBurdenedGiftGiftTax } from "@/lib/tax-engine/burdened-gift-gift-tax";
-import { aggregatePriorGiftsForGift } from "@/lib/tax-engine/gift-prior-aggregation";
 import { calcGiftTax } from "@/lib/tax-engine/gift-tax";
 import { giftTaxInputSchema } from "@/lib/validators/property-valuation-input";
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
@@ -461,7 +456,7 @@ describe("같은 날 행의 「그 회차 증여세 과세가액」이 다르면
   });
 });
 
-describe("값이 이어지는 경로 — 이력 불러오기 · 양도 부담부증여", () => {
+describe("값이 이어지는 경로 — 이력 불러오기", () => {
   const farmItem = { id: "f", category: "real_estate_land", name: "농지", marketValue: 10 * EOK, isFarmlandGiftReduction: true } as unknown as EstateItem;
   const history = (priorUsedDeduction: string) => {
     const f = { ...form("2022-03-01", "father", EOK, []), giftItems: [farmItem], priorUsedDeduction } as FormState;
@@ -481,41 +476,12 @@ describe("값이 이어지는 경로 — 이력 불러오기 · 양도 부담부
     expectPass(x, 29_100_000);
   });
 
-  it("양도 부담부증여 요청에는 조부 행이 없으므로 그 행에서 구한 공제를 값으로 싣는다", () => {
-    const rows = [row("grandparent", "2020-03-01", 5000 * MAN, 0, 0), row("father", "2022-03-01", 3 * EOK, 2.5 * EOK, 40_000_000, farm(2.5 * EOK))];
-    const { info } = burdened(rows, "50000000");
-    expect(info.priorGiftsWithin10Years).toHaveLength(1);
-    const agg = aggregatePriorGiftsForGift(burdenedGiftPriorGifts(info as never), "2025-06-01", "father");
-    // 주 건과 같이 ⑤ 2.5억은 감면분을 이미 뺀 값 — 다시 빼지 않는다
-    expect([agg.farmlandRoundBasis, agg.priorAddedTaxBase, agg.totalComputedTax]).toEqual([undefined, 2.5 * EOK, 40_000_000]);
-  });
-
   // 496만은 합산되지 않아(1천만원 미만) 그 공제만 2022 회차 한도에서 빠진다
-  it("합산되지 않은 앞 행이 있으면 증여세와 양도 쪽 증여세가 같다 — 63,676,620", () => {
+  it("합산되지 않은 앞 행이 쓴 공제를 감면 농지 회차 한도에서 뺀다 — 63,676,620", () => {
     const rows = [
       row("father", "2017-03-01", 496 * MAN, 0, 0),
       row("father", "2022-03-01", 35_150 * MAN, 30_646 * MAN, 51_292_000, farm(30_150 * MAN)),
     ];
-    const { f, info } = burdened(rows, "0");
-    expectPass(layers(f), 63_676_620);
-    expect(info.priorGiftsWithin10Years!.map((p) => p.roundOtherUsedDeduction)).toEqual([undefined, 496 * MAN]);
-    const side = buildBurdenedGiftGiftTax({
-      info: info as never, giftDate: new Date("2025-06-01"), giftValuationMax: 5 * EOK, assumedDebtAmount: 2 * EOK, gratuitousPortion: 3 * EOK,
-    });
-    expect([side!.priorGiftCredit, side!.finalTax]).toEqual([41_292_000, 63_676_620]);
+    expectPass(layers(form("2025-06-01", "father", 3 * EOK, rows, { priorUsedDeduction: "0" })), 63_676_620);
   });
-
-  function burdened(rows: PriorGift[], priorUsedDeduction: string) {
-    const apt = {
-      id: "apt-1", category: "real_estate_apartment", name: "아파트", standardPrice: 4 * EOK, marketValue: 5 * EOK, leaseDeposit: 0,
-      mortgageAmount: 2 * EOK, assumedDebtForGift: 2 * EOK, monthlyRent: 0,
-      burdenedGiftTransferTax: {
-        acquisitionDate: new Date("2021-01-01"), standardPriceAtAcquisition: EOK, acquisitionMethod: "converted", isOneHousehold: false,
-        householdHousingCount: 2, isRegulatedArea: false, wasRegulatedAtAcquisition: false, residencePeriodMonths: 0,
-      },
-    } as unknown as EstateItem;
-    const f = { ...form("2025-06-01", "father", EOK, rows), giftItems: [apt], priorUsedDeduction } as FormState;
-    const body = buildGiftBurdenedTransferBody(apt, f) as { burdenedGiftInfo: unknown };
-    return { f, info: burdenedGiftInfoSchema.parse(JSON.parse(JSON.stringify(body.burdenedGiftInfo))) };
-  }
 });

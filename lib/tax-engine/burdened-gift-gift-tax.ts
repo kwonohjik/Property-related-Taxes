@@ -4,7 +4,8 @@
  * `buildBurdenedGiftBreakdown`(`burdened-gift-apportionment.ts`)의 STEP 7을 **무변경 추출**한 함수다 — 겸용주택 부담부증여
  * (`mixed-use-burdened-gift.ts`)가 같은 증여세 계산을 두 벌로 쓰지 않도록 단일 소스로 만들었다(PR-1, 800줄 정책 겸).
  * 증여세 = 무상이전분(C − B)에 대해 수증자가 납부. 양도자(증여자)와 별도 납세의무자.
- * 증여일은 양도일(= `giftDate`)이며 `giftDate`가 없거나 무상이전분이 0 이하면 `undefined`.
+ * 증여일은 양도일(= `giftDate`)이며 `giftDate`가 없거나 무상이전분이 0 이하면 `undefined`. 부르는 화면이 증여세를 따로
+ * 계산하면(`giftTaxCalculatedByCaller` — 증여세 마법사) 계산하지 않는다.
  */
 import { format } from "./utc-date";
 import { calcGiftTax } from "./gift-tax";
@@ -29,8 +30,16 @@ export function burdenedGiftDonor(info: Pick<BurdenedGiftInfo, "donorRelation" |
 }
 
 /**
- * 부담부증여 사전증여 행 → 증여세 엔진 PriorGift. 입력 모델에 행마다 증여자 칸이 없어 모두 이번 증여자(`burdenedGiftDonor`)의
- * 회차로 본다(단일 증여자 설계). ⑤ 과세표준·⑦ 산출세액은 §58 한도·공제 대상(⑧이 필수로 요구).
+ * 다른 사람의 증여(`fromOtherDonor`) — §47② 합산에서 빠지고 §53 같은 호에는 드는 증여자 값. 부·모는 한 사람으로 합산하므로 조부모로,
+ * 그 밖은 같은 관계의 다른 사람으로 싣는다(증여세 마법사의 「이번 증여자와 다른 사람」과 같은 행).
+ */
+function otherDonorOf(donor: GiftDonorRelation): Pick<PriorGift, "donor" | "sameDonorAsCurrent"> {
+  return donor === "father" ? { donor: "grandparent" } : { donor, sameDonorAsCurrent: false };
+}
+
+/**
+ * 부담부증여 사전증여 행 → 증여세 엔진 PriorGift. `fromOtherDonor` 행을 빼고는 모두 이번 증여자(`burdenedGiftDonor`)의
+ * 회차로 본다. ⑤ 과세표준·⑦ 산출세액은 §58 한도·공제 대상(⑧이 합산 회차에 필수로 요구).
  */
 export function burdenedGiftPriorGifts(
   info: Pick<BurdenedGiftInfo, "donorRelation" | "isGenerationSkip" | "priorGiftsWithin10Years">,
@@ -41,7 +50,7 @@ export function burdenedGiftPriorGifts(
     isHeir: false, // 증여세 §47 합산에서는 isHeir 무관 (상속세 §13 전용 필드)
     giftAmount: p.giftAmount,
     giftTaxPaid: p.giftTaxPaid,
-    donor,
+    ...(p.fromOtherDonor ? { ...otherDonorOf(donor), doneeWasMinorAtGift: p.doneeWasMinorAtGift } : { donor }),
     computedTax: p.computedTax, // §58① 증여 당시 산출세액 (한도 분자·공제 대상)
     giftTaxBase: p.giftTaxBase, // §58 한도 분자 = 가산 증여재산 과세표준
     roundMarriageBirthDeduction: p.roundMarriageBirthDeduction, // 부표 3 ⑨ — §53의2 앞 회차 혼인·출산 공제 재차감
@@ -49,9 +58,6 @@ export function burdenedGiftPriorGifts(
     giftTaxTimeBarred: p.giftTaxTimeBarred, // 부과제척기간 만료 회차 — §58① 단서(공제 제외·합산 유지)
     roundPriorTaxCredit: p.roundPriorTaxCredit, // 그 회차 납부세액공제 — 겹쳐 쌓이지 않는 합산 ⑭(재산세과-602)
     roundGiftTaxableValue: p.roundGiftTaxableValue, // 그 회차 증여세 과세가액 — ⑧·⑫ 빠진 더 이른 증여 확인(세액 불변)
-    farmlandReductionApplied: p.farmlandReductionApplied, // §71 감면 농지 회차 — 합산 가액 ㉯(§71⑥)·R-6 농지 판정
-    farmlandTaxablePortion: p.farmlandTaxablePortion,
-    roundOtherUsedDeduction: p.roundOtherUsedDeduction, // 그 회차 ⑤가 감면분을 뺀 값인지 판정(§53)
     additionalGenerationSkipSurcharge: p.additionalGenerationSkipSurcharge, // §57 — 종전 납부 할증과세액(상증령 §46의3②)
   }));
 }
@@ -68,7 +74,7 @@ export function buildBurdenedGiftGiftTax(params: {
   gratuitousPortion: number;
 }): TransferBurdenedGiftBreakdown["giftTax"] {
   const { info, giftDate, giftValuationMax, assumedDebtAmount, gratuitousPortion } = params;
-  if (!(giftDate && gratuitousPortion > 0)) return undefined;
+  if (info.giftTaxCalculatedByCaller || !(giftDate && gratuitousPortion > 0)) return undefined;
 
   // 관계의 뜻은 §53 그대로 — 「증여자」가 수증자의 무엇인가. 미입력 기본값은 직계존속(성년 수증자).
   const donorRelation = info.donorRelation ?? "lineal_ascendant_adult";

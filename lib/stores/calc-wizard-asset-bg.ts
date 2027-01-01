@@ -193,7 +193,7 @@ export interface BurdenedGiftFormSlice {
 
   // ── 사전증여 합산 (Phase 3 후속, 상증법 §47②·§58) ──
   /**
-   * 10년 이내 사전증여 내역. 동일 증여자→동일 수증자 한정.
+   * 10년 이내 사전증여 내역. 동일 증여자→동일 수증자 — 다른 사람의 증여는 `fromOtherDonor`로 표시한다.
    * 각 항목은 string 폼 보관 (사용자 입력 그대로). 빈 배열은 사전증여 없음.
    */
   bgPriorGifts: Array<{
@@ -230,6 +230,13 @@ export interface BurdenedGiftFormSlice {
      * undefined = 토글 끔, "" = 켬·미입력(⑧ 차단). 관계가 직계존속일 때만 칸이 열리고 ④가 싣는다.
      */
     donorDeceasedDate?: string;
+    /**
+     * 이번 증여자와 다른 사람이 한 같은 공제 구분의 증여(예: 이번 부, 앞 증여 조부). 합산하지 않고 §53 순차 공제에만 넣어 증여일·가액만
+     * 받는다. 관계가 배우자면 칸이 없고 ④가 싣지 않는다. 옛 저장분엔 없다(= 이번 증여자).
+     */
+    fromOtherDonor?: boolean;
+    /** 그 증여 때 수증자가 미성년 — 다른 사람의 증여 행 · 관계가 직계존속(성년 수증자)일 때만 칸이 열리고 ④가 싣는다 */
+    doneeWasMinorAtGift?: boolean;
     /** 그 회차 증여세 부과제척기간 만료(§58① 단서 — 그 세액은 납부세액공제에서 빼고 합산은 유지). true만 싣는다. */
     giftTaxTimeBarred?: boolean;
   }>;
