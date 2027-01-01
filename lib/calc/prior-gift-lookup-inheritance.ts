@@ -32,7 +32,7 @@ import { readFarmlandReduction } from "@/lib/calc/prior-gift-lookup-record";
 import { hasLegacyGrossPriorRound } from "@/lib/calc/prior-gift-lookup-record";
 import { hasLegacyUnpaidTaxPriorRound } from "@/lib/calc/prior-gift-lookup-record";
 import { hasSeparatePaidTaxRow } from "@/lib/calc/prior-gift-lookup-record";
-import { legacyDonorPaidFarmlandMessage } from "@/lib/calc/prior-gift-lookup-record";
+import { legacyFarmlandMessage } from "@/lib/calc/prior-gift-lookup-record";
 import { LEGACY_UNPAID_TAX_PRIOR_ROUND_MESSAGE } from "@/lib/calc/prior-gift-lookup-record";
 import { LEGACY_GROSS_PRIOR_ROUND_MESSAGE } from "@/lib/calc/prior-gift-lookup-record";
 import type { LookupResult } from "@/lib/calc/prior-gift-lookup";
@@ -100,8 +100,8 @@ function addedRoundMessage(
   const aggregationValue = result && readAggregationValue(result);
   if (!input || !result || aggregationValue === undefined) return base;
   // 예전 ㉣으로 구한 감면농지 가액을 안내하지 않는다
-  const legacyFarmland = legacyDonorPaidFarmlandMessage(input, result, records);
-  if (legacyFarmland) return `${title}(증여일 ${input.giftDate}): ${base} — 추가해 둔 행을 삭제하고 다음을 따르세요. ${legacyFarmland}`;
+  const legacyFarmland = legacyFarmlandMessage(input, result, records);
+  if (legacyFarmland) return `${title}(증여일 ${input.giftDate}): ${base} — 추가해 둔 행을 삭제하고 다음을 따르세요. ${legacyFarmland.message}`;
   const farmland = readFarmlandReduction(input, result, aggregationValue);
   const donorPaidTax = readDonorPaidTax(result);
   const head = `${title}(증여일 ${input.giftDate}): ${base}`;
@@ -307,9 +307,9 @@ export function filterInheritancePriorGiftCandidates(
     }
 
     // 예전 ㉣으로 구한 감면농지 가액을 안내하지 않는다
-    const legacyFarmland = legacyDonorPaidFarmlandMessage(input, result, records);
+    const legacyFarmland = legacyFarmlandMessage(input, result, records);
     if (legacyFarmland) {
-      warnings.push({ calculationId: record.id, reason: "legacy_donor_paid_farmland", message: `${record.title}: ${legacyFarmland}` });
+      warnings.push({ calculationId: record.id, reason: legacyFarmland.reason, message: `${record.title}: ${legacyFarmland.message}` });
       continue;
     }
 
