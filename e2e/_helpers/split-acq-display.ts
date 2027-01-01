@@ -10,6 +10,7 @@ import { putCalculationRecord } from "./history-seed";
 import { openHistoryModal } from "./navigation";
 import { DIRECT_RESIDENCE } from "./residence-direct";
 import { seedWithDeclaredRoster } from "./roster-for-declared-count";
+import { pinClockTo2026 } from "./pin-clock-2026";
 
 export type Over = Record<string, unknown>;
 export const won = (n: number) => n.toLocaleString("en-US");
@@ -169,6 +170,7 @@ export const multiProps = (formFor: (acq: Over) => Over) => [
 ];
 
 export async function runMulti(page: Page, id: string, title: string, props: unknown[]) {
+  await pinClockTo2026(page); // 아래 이력이 2026년 과세연도다
   await page.goto("/history");
   await putCalculationRecord(page, {
     id,
