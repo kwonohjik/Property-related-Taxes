@@ -132,8 +132,9 @@ function ReductionRecalculationSection({
             const clauseRows = entry.clauseBasis === "per_clause" ? entry.clauseRows ?? [] : [];
             const multiClause = clauseRows.length > 1;
             const clauseSuffix = clauseRows.length === 1 ? ` (${clauseRows[0].clauseLabel})` : "";
-            const taxLabel = clauseRows.length > 0 ? `해당 호 산출세액${clauseSuffix}` : "합산 산출세액";
-            const baseLabel = clauseRows.length > 0 ? `해당 호 과세표준${clauseSuffix}` : "합산 과세표준";
+            const flat20Suffix = entry.excludesFlat20 ? " (20% 세율 주택 제외)" : "";
+            const taxLabel = clauseRows.length > 0 ? `해당 호 산출세액${clauseSuffix}` : `합산 산출세액${flat20Suffix}`;
+            const baseLabel = clauseRows.length > 0 ? `해당 호 과세표준${clauseSuffix}` : `합산 과세표준${flat20Suffix}`;
             return (
               <div key={entry.type} className="rounded border border-amber-200/60 bg-amber-50/30 p-3 dark:bg-amber-950/40">
                 <p className="text-sm font-medium">

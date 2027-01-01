@@ -69,7 +69,6 @@ import { refineLandRebuild } from "./transfer-tax-schema-land-rebuild";
 import { refineLandSameHousehold } from "./transfer-tax-schema-land-household";
 import { refineSplitAcquisitionInputs } from "./transfer-tax-schema-required-refines-2a";
 import { refineMultiUnsupported } from "./transfer-tax-schema-multi-refines";
-import { refineMultiFlat20WithTaxReduction } from "./transfer-tax-schema-multi-refines";
 import { refineRelatedPartyPrice } from "./transfer-tax-schema-related-party-price";
 import { refineBuyerPaidTax } from "./transfer-tax-schema-buyer-paid-tax";
 import { refineGbBurdenedGiftActualPath } from "./transfer-tax-schema-gb-bg-refines";
@@ -631,7 +630,6 @@ export const multiInputSchema = z
         });
       }
     }
-    refineMultiFlat20WithTaxReduction(data.properties, ctx);
     // propertyId 중복 금지
     const ids = data.properties.map((p) => p.propertyId);
     const seen = new Set<string>();
