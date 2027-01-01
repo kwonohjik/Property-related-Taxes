@@ -558,18 +558,20 @@ export function aggregatePriorGiftsForGift(
   const unverifiedFarmlandBase = () => {
     const value = farmlandRoundValue(priorGifts, mostRecent.giftDate, giftDate, currentDonor);
     if (priorRoundHadDropout) return value?.state !== "excluded";
+    // 만료 회차는 감면분을 뺀 ⑤·⑦을 구하지 않아(위 안내 없음) 감면분이 든 값으로 본 경우도 여기서 알린다
+    if (mostRecent.giftTaxTimeBarred === true && value?.assumedIncludesReduced) return true;
     return value?.state === "unmatched" && !farmlandBaseIsExcluded(priorGifts, mostRecent.giftDate, giftDate, currentDonor);
   };
   if (
     mostRecent &&
-    mostRecent.giftTaxTimeBarred !== true &&
     (mostRecent.computedTax ?? 0) > 0 &&
     roundRowsOn(priorGifts, mostRecent.giftDate, giftDate, currentDonor).some(isReducedFarmlandRow) &&
     unverifiedFarmlandBase()
   ) {
     warnings.push(
       `사전증여 ${mostRecent.giftDate} 감면 농지 회차 — 입력한 과세표준 ⑤·산출세액 ⑦이 감면분을 뺀 값인지 확인되지 않았습니다. 신고서 값을 그대로 ` +
-        "옮겼으면 감면받은 가액을 뺀 ⑤와 그 산출세액 ⑦로 고치세요(조특법 §71) — 확인 필요.",
+        "옮겼으면 감면받은 가액을 뺀 ⑤와 그 산출세액 ⑦로 고치고, 그 회차 전 10년 안에 조부모 등 다른 직계존속의 증여가 있었으면 감면 농지 행의 " +
+        "「그 회차 전에 이미 쓴 증여재산공제」를 입력하세요(조특법 §71) — 확인 필요.",
     );
   }
 

@@ -15,6 +15,7 @@ import { validateStep } from "@/components/calc/gift-tax-form-validate";
 import { buildGiftTaxInput } from "@/lib/calc/gift-api";
 import { burdenedGiftInfoSchema } from "@/lib/api/transfer-tax-burdened-gift-schema";
 import { buildGiftBurdenedTransferBody } from "@/lib/calc/gift-burdened-transfer-api";
+import { r6PriorInputDates } from "@/lib/calc/gift-r6-prior-input-dates";
 import { bgR6PriorGiftIssue } from "@/lib/calc/transfer-bg-r6-gate";
 import { buildBurdenedGiftGiftTax } from "@/lib/tax-engine/burdened-gift-gift-tax";
 import { calcGiftTax } from "@/lib/tax-engine/gift-tax";
@@ -263,13 +264,53 @@ describe("감면분을 뺀 것이 분명한 ⑤는 그때 공제받지 못한 �
   });
 });
 
+describe("감정평가수수료가 빠진 신고서 ⑤를 감면분을 뺀 값으로 보지 않는다", () => {
+  const NOTE = "감면분을 뺀 값인지 확인되지 않았습니다";
+  const barred = { giftTaxTimeBarred: true };
+  it("부 2023 농지 3억(감면분 3천만, 수수료 500만 · 100만) 만료 — 신고서 값이든 감면분을 뺀 값이든 34,920,000", () => {
+    for (const [base, tax] of [[24_500, 3900], [24_900, 3980], [21_500, 3300]]) {
+      expectBoth(1000, [row("father", "2023-04-01", 30_000, base, tax, { ...farm(27_000), ...barred })], 0, 230_000_000, 34_920_000);
+    }
+  });
+  it("만료가 아니면 결과에 알린다", () => {
+    expect(both(3000, [row("father", "2023-04-01", 30_000, 24_500, 3900, farm(27_000))], 0).gift.warnings.join()).toContain(NOTE);
+  });
+  it("앞 회차 ⑤에 수수료 500만원이 빠졌어도 만료 회차의 ⑤로 미공제분을 안다 — 20,370,000", () => {
+    const rows = [
+      row("father", "2018-03-01", 20_000, 19_500, 2900),
+      row("father", "2022-10-01", 20_000, 30_000, 5000, { ...farm(10_000), ...barred }),
+    ];
+    const x = both(1000, rows, 0);
+    expect([x.v8, x.gift.taxBase, x.gift.finalTax, x.transfer.taxBase, x.transfer.finalTax]).toEqual([null, 300_000_000, 20_370_000, 300_000_000, 20_370_000]);
+  });
+  it("만료 회차의 감면분이 공제 한도 이하라 어느 쪽인지 모르면 알린다", () => {
+    const rows = [
+      row("father", "2018-03-01", 20_000, 20_000, 3000),
+      row("father", "2022-10-01", 20_000, 35_000, 6000, { ...farm(15_000), ...barred }),
+    ];
+    expect(both(1000, rows, 0).gift.warnings.join()).toContain(NOTE);
+  });
+});
+
 describe("앞선 증여를 합산했는지 확인되지 않는 감면 농지 회차", () => {
   // 부 2015 900만은 1천만원 미만이라 2024 회차에 합산되지 않았을 수 있다
-  it("「그 회차 증여세 과세가액」이 없으면 막고, 있으면 194,000", () => {
+  it("「그 회차 증여세 과세가액」을 묻고 칸을 연다 — 1.5억을 넣으면 한 행 · 두 행 모두 194,000 / 17,654,000", () => {
     const before = [row("father", "2015-02-20", 900, 0, 0), row("grandparent", "2019-06-01", 15_000, 10_900, 1180)];
-    const dad = (extra: Partial<PriorGift> = {}) => row("father", "2024-09-01", 15_000, 13_500, 1700, { ...farm(13_500), ...extra });
-    expectBlocked(1000, [...before, dad()], 4100, "계산을 지원하지 않습니다");
-    const x = both(1000, [...before, dad({ roundGiftTaxableValue: 15_000 * MAN })], 4100);
-    expect([x.v8, x.gift.finalTax]).toEqual([null, 194_000]);
+    const one = (extra: Partial<PriorGift> = {}) => [row("father", "2024-09-01", 15_000, 13_500, 1700, { ...farm(13_500), ...extra })];
+    const two = (extra: Partial<PriorGift> = {}) => [
+      row("father", "2024-09-01", 1500, 13_500, 1700, { ...farm(0), ...extra }),
+      row("father", "2024-09-01", 13_500, 13_500, 1700, extra),
+    ];
+    const value = { roundGiftTaxableValue: 15_000 * MAN };
+    for (const make of [one, two]) {
+      for (const [amount, finalTax] of [[1000, 194_000], [10_000, 17_654_000]]) {
+        expectBlocked(amount, [...before, ...make()], 4100, "「그 회차 증여세 과세가액」을 신고서·결정 내역에서 옮겨 입력하세요");
+        const x = both(amount, [...before, ...make(value)], 4100);
+        expect([x.v8, x.gift.finalTax]).toEqual([null, finalTax]);
+      }
+      for (const rows of [make(), make(value)]) {
+        expect(r6PriorInputDates(TODAY, "father", [...before, ...rows]).taxableValueDates).toContain("2024-09-01");
+      }
+    }
   });
 });

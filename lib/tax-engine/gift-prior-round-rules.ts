@@ -470,9 +470,13 @@ export function farmlandRoundValue(
   };
 }
 
+/** ⑤에서 공제 말고 더 빠졌을 수 있는 감정평가수수료의 어림 상한(상증령 §46의2 · §20의3 한도 500만원 · 1천만원 가운데 큰 쪽) — 판정 여유로만 쓴다 */
+const APPRAISAL_FEE_MARGIN = 10_000_000;
+
 /**
- * 감면 농지 회차의 ⑤가 감면분을 뺀 값으로 확인되는가. 쓴 공제까지 맞으면(`excluded`) 그렇고, 꼭 맞지 않아도 감면분이 든 값일 수 없고
- * (가액 합 − ⑤가 공제 한도보다 크다) 감면분을 뺀 나머지가 앞 회차까지 받은 공제 이상이면 그렇다 — 모자라면 감정평가수수료가 빠진 신고서 값이다.
+ * 감면 농지 회차의 ⑤가 감면분을 뺀 값으로 확인되는가. 쓴 공제까지 맞으면(`excluded`) 그렇고, 꼭 맞지 않아도 가액 합 − ⑤가 「감면분 + 그 회차
+ * 공제」 이상이거나 「공제 한도 + 감정평가수수료」보다 크면(감면분이 든 값일 수 없다) 그렇다. 감면분을 뺀 나머지가 앞 회차까지 받은 공제에
+ * 못 미치면 감정평가수수료가 빠진 신고서 값이다.
  */
 export function farmlandBaseIsExcluded(
   priorGifts: readonly PriorGift[],
@@ -482,12 +486,14 @@ export function farmlandBaseIsExcluded(
 ): boolean {
   const value = farmlandRoundValue(priorGifts, roundDate, giftDate, currentDonor);
   if (value?.state !== "unmatched") return value?.state === "excluded";
-  const { rows, gap, excludedValue, marriageBirth } = farmlandRoundFacts(priorGifts, roundDate, giftDate, currentDonor);
+  const { rows, gap, excludedValue, marriageBirth, deduction } = farmlandRoundFacts(priorGifts, roundDate, giftDate, currentDonor);
   const earlier = [...new Set(rows.map((g) => g.giftDate).filter((d) => d < roundDate))].map((d) => {
     const before = farmlandRoundFacts(priorGifts, d, giftDate, currentDonor);
     return before.gap - before.excludedValue;
   });
-  return !value.mayIncludeReduced && gap - excludedValue >= Math.max(marriageBirth, ...earlier);
+  const own = gap - excludedValue;
+  if (own < marriageBirth || own + APPRAISAL_FEE_MARGIN < Math.max(0, ...earlier)) return false;
+  return (deduction !== undefined && own >= deduction) || gap > farmlandRoundDeduction(roundDate, marriageBirth) + APPRAISAL_FEE_MARGIN;
 }
 
 // ============================================================

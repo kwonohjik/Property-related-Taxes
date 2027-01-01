@@ -515,11 +515,11 @@ export function giftDropoutPriorDeductionIssue(
     deduction += exemptPortion;
     // 가산 행에 남은 공제 = 가산 행 전액 기준 합 − 직전 ⑤. 0 이하면 공제가 탈락 행에서 다 쓰여 엔진 값(가산 가액 합)이 그대로 맞다
     if (deduction >= 0 && agg.totalAmount + exemptPortion > (latest.giftTaxBase ?? 0)) {
+      if (!aggregatedConfirmed) return roundThresholdValueIssue(latest.giftDate, true);
       return (
         "가장 최근 사전증여 회차가 조특법 §71 감면 농지 회차(과세부분 ㉯만 합산)이고 그 회차의 증여재산공제가 " +
         "이번 합산기간이 지난 앞 회차에서 다 쓰이지 않고 이번에 합산되는 회차까지 적용됐으면 그 공제를 ㉯에 나눌 수 없어 계산을 지원하지 않습니다. " +
-        (aggregatedConfirmed ? "감면분을 이미 뺀 ⑤이면 그 회차 감면 농지 행의 「그 회차 전에 이미 쓴 증여재산공제」를 입력하세요. " : "") +
-        "(상속세 및 증여세법 §58② 가산한 증여재산의 과세표준)"
+        "감면분을 이미 뺀 ⑤이면 그 회차 감면 농지 행의 「그 회차 전에 이미 쓴 증여재산공제」를 입력하세요. (상속세 및 증여세법 §58② 가산한 증여재산의 과세표준)"
       );
     }
   }
