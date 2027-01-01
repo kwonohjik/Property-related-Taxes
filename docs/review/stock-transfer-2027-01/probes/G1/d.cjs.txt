@@ -1,0 +1,24 @@
+const { session, common, SC } = require("./pwlib.cjs"); const F = require("./forms.cjs"); const only = process.argv[2]; const { lot, trn, split, foreign } = F.raw; const fs = require("fs");
+const L2 = [lot("a1", "2020-01-02", "5000", "9000"), lot("a2", "2026-01-02", "5000", "10000")];
+const S = {
+  smeMajor: { ...split, isSmallMediumEnterprise: true },
+  otherAsset: { ...split, marketType: "other_asset", isQualifyingBlockShareholder: true, blockShareholderRealEstateRatio: "60", blockShareholderOwnershipRatio: "60", cumulativeTransferRatio: "60", acquisitionLots: L2, transferLots: [trn("t1", "2026-03-15", "10000", "100000")], transferDate: "2026-03-15", filingDate: "2026-05-31" },
+  majorOver3: { ...split, acquisitionLots: [lot("a1", "2020-01-02", "10000", "10000")], transferLots: [trn("t1", "2026-06-15", "10000", "40100")] },
+  majorTwoLong: { ...split, acquisitionLots: [lot("a1", "2020-01-02", "10000", "10000"), lot("a2", "2021-01-04", "10000", "10000")], transferLots: [trn("t1", "2026-06-15", "20000", "35000")] },
+  exemptSplit: { ...split, selfShareRatio: "0.1", isMajorShareholder: false },
+  capAdj: { ...split, acquisitionLots: [lot("V1StGXR8_Z5jdHi6B-myT", "2020-01-02", "5000", "9000"), lot("b2_kQ7cXw1Zp9RtLmNsD0", "2024-01-02", "5000", "12000")], capitalAdjustments: [{ type: "bonus_capital_reserve", eventDate: "2023-05-01", ratio: "1", notes: "" }], transferLots: [trn("t1", "2026-06-15", "10000", "20000")] },
+  carryExcl: { ...common, acquisitionDate: "2025-08-01", acquisitionCause: "carryover_gift", donorAcquisitionDate: "2015-03-01", donorRelation: "spouse", donorAcquisitionPrice: "12000", donorCapitalExpenditure: "20000000", giftTaxAmount: "30000000", transferredAssetValue: "100000000", giftTaxableValue: "100000000" },
+  carryAppl: { ...common, acquisitionDate: "2025-08-01", acquisitionCause: "carryover_gift", donorAcquisitionDate: "2015-03-01", donorRelation: "spouse", donorAcquisitionPrice: "3000", donorCapitalExpenditure: "20000000", giftTaxAmount: "30000000", transferredAssetValue: "100000000", giftTaxableValue: "100000000" },
+  carryForeignExcl: { ...foreign, acquisitionDate: "2025-08-01", acquisitionCause: "carryover_gift", donorAcquisitionDate: "2018-03-01", donorRelation: "spouse", donorPerShareAcquisitionPriceForeign: "60", donorAcquisitionExchangeRate: "1100", donorCapitalExpenditureForeign: "5000", donorCapitalExpenditureExchangeRate: "1100", giftTaxAmount: "10000000", transferredAssetValue: "60000000", giftTaxableValue: "60000000" },
+  preDeemedLot: { ...split, acquisitionLots: [lot("a1", "1984-05-02", "5000", "500"), lot("a2", "2020-01-02", "5000", "10000")], preDeemedPpiRatio: "1.1" },
+  preDeemedOne: { ...common, acquisitionDate: "1984-05-02", acquisitionTotalPrice: "", acquisitionActualInputMode: "per_share", perShareAcquisitionPrice: "500", preDeemedActualPricePerShare: "500", preDeemedPpiRatio: "1.1" },
+};
+module.exports = { S };
+if (require.main === module) (async () => { for (const k of Object.keys(S).filter((k) => !only || only.split(",").includes(k))) await session(async (h) => {
+  await h.seed(S[k]); try { await h.toResult(); } catch (e) { console.log("막힘", await h.alerts()); return; }
+  const c = h.calls.at(-1); const b = await h.body(); if (!c || c.st !== 200) { console.log("st", c?.st, JSON.stringify(c?.j)?.slice(0, 500), b.slice(b.indexOf("계산 오류"), b.indexOf("계산 오류") + 300)); return; }
+  const r = c.j.result; console.log({ cat: r.taxCategory, tp: r.transferPrice, ap: r.acquisitionPrice, base: r.taxBase, rate: r.appliedRate, ded: r.progressiveDeduction, tax: r.calculatedTax, exempt: r.isExempt });
+  console.log("carry", JSON.stringify(r.carryoverDetail), JSON.stringify(r.foreignCarryover ?? null));
+  const t = (await h.tables()).slice(1); console.log(t.join("\n>> ")); fs.writeFileSync(`${SC}/d-${k}.txt`, b + "\n" + (await h.tables()).join("\n\n")); fs.writeFileSync(`${SC}/d-${k}.json`, JSON.stringify(c, null, 1)); await h.shot("d-" + k);
+  for (const a of ["23. 적용 세율", "자본조정 lot별", "§97의2① 이월과세 — 적용", "의제취득일"]) { const i = b.indexOf(a); if (i >= 0) console.log("·", b.slice(i, i + 700)); }
+}, k); })();

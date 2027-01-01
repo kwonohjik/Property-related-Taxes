@@ -106,6 +106,8 @@ export interface PaymentInKindGiftTotals {
   realEstate: number;
   /** 재산종류를 넣지 않은 것 — 어느 쪽인지 알 수 없어 반영하지 않고 알린다 */
   unknownType: number;
+  /** 합계 가운데 유증받은 영리법인이 받은 것 — 「확인 필요」 고지용. 없으면 생략 */
+  forProfitCorporate?: number;
 }
 
 /** §73④ 비상장주식 한도를 허용한도에 반영한 값 — 비상장주식이 있고 2018.4.1. 이후 신청일 때만 */

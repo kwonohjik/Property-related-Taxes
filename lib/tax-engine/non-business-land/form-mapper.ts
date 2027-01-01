@@ -6,6 +6,7 @@
  * 지목별 서브 빌더는 form-mapper-helpers.ts 에 위임한다.
  */
 
+import { buildPasture } from "./form-mapper-pasture";
 import type {
   NonBusinessLandInput,
   DeemedTransferReason,
@@ -37,7 +38,6 @@ import {
   hasDeclaredUnconditionalExemption,
   buildFarmlandDeeming,
   buildForestDetail,
-  buildPasture,
   resolveInheritanceStartDate,
   isNonHeirBequest,
   buildVilla,

@@ -7,6 +7,7 @@
 import { useState } from "react";
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { render, screen, cleanup, fireEvent } from "@testing-library/react";
+import { PriorGiftInput } from "@/components/calc/PriorGiftInput";
 import { GiftRowTaxBaseBlock } from "@/components/calc/prior-gift/GiftRowGiftAmounts";
 import { GiftPriorGiftAggregationCard } from "@/components/calc/results/GiftPriorGiftAggregationCard";
 import { makeEmptyGift } from "@/components/calc/prior-gift/meta";
@@ -49,6 +50,39 @@ describe("과세부분 농지가액 ㉯ 칸", () => {
     expect(field.value).toBe("0");
     fireEvent.change(field, { target: { value: "" } });
     expect(onSet).toHaveBeenLastCalledWith({ farmlandTaxablePortion: undefined });
+  });
+});
+
+describe("그 회차 전에 이미 쓴 증여재산공제 칸", () => {
+  it("감면 농지 행에서만 보이고 「0」과 빈칸을 구분한다 · 감면 표시를 끄면 함께 비운다", () => {
+    const onSet = vi.fn();
+    render(<Harness onSet={onSet} />);
+    const field = screen.getByTestId("gift-prior-round-other-used-deduction") as HTMLInputElement;
+    fireEvent.change(field, { target: { value: "0" } });
+    expect(onSet).toHaveBeenLastCalledWith({ roundOtherUsedDeduction: 0 });
+    expect(field.value).toBe("0");
+    fireEvent.change(field, { target: { value: "50000000" } });
+    expect(onSet).toHaveBeenLastCalledWith({ roundOtherUsedDeduction: 50_000_000 });
+    fireEvent.click(screen.getByText("이 회차 §71 농지 감면 적용"));
+    expect(onSet.mock.lastCall![0]).toMatchObject({ farmlandReductionApplied: undefined, roundOtherUsedDeduction: undefined });
+    expect(screen.queryByTestId("gift-prior-round-other-used-deduction")).toBeNull();
+  });
+});
+
+describe("사전증여 목록 — 같은 날 나눠 적은 것으로 보이는 과세표준 안내", () => {
+  const sameDay = (giftTaxBase: number): PriorGift[] =>
+    [0, 1].map(() => ({
+      ...makeEmptyGift(), donor: "father", giftDate: "2024-03-01", giftAmount: 200_000_000, giftTaxBase, computedTax: 25_000_000, roundMarriageBirthDeduction: 0,
+    }));
+  const show = (giftTaxBase: number) =>
+    render(<PriorGiftInput mode="gift" gifts={sameDay(giftTaxBase)} onChange={() => {}} currentGiftDate="2025-06-01" currentDonor="father" />);
+
+  it("합계보다 작으면 안내 · 합계면 안내 없음", () => {
+    show(175_000_000);
+    expect(screen.getByTestId("gift-prior-same-date-base-notice").textContent).toContain("그 날 합계를 적었는지");
+    cleanup();
+    show(350_000_000);
+    expect(screen.queryByTestId("gift-prior-same-date-base-notice")).toBeNull();
   });
 });
 

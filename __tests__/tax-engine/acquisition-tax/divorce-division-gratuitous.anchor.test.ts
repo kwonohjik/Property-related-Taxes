@@ -82,13 +82,13 @@ describe("바뀌지 않는 것", () => {
   });
 });
 
-describe("⑥ 사이드바 예상 세율 — 결과의 특례 전 세율 3.5%", () => {
+describe("⑥ 사이드바 예상 세율 — 특례를 적용한 결과 세율 1.5%", () => {
   const form: FormState = { ...INITIAL_FORM, propertyType: "housing", acquisitionCause: "purchase", acquiredBy: "individual", reportedPrice: "1,000,000,000", specialRateType: "divorce_division" };
   it.each([
     ["1주택", {}],
     ["조정 3주택", { houseCountAfter: "3", isRegulatedArea: true }],
     ["토지", { propertyType: "land" }],
   ] as [string, Partial<FormState>][])("%s", (_, p) => {
-    expect(computeAcquisitionSummary({ ...form, ...p }).estimatedBaseRate).toBe("3.5% (재산분할 — 무상취득 표준세율)");
+    expect(computeAcquisitionSummary({ ...form, ...p }).estimatedBaseRate).toBe("1.5% (세율특례)");
   });
 });

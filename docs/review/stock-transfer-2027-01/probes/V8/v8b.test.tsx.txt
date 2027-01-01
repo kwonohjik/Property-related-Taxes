@@ -1,0 +1,38 @@
+import "fake-indexeddb/auto";
+import { it } from "vitest";
+import { appendFileSync } from "node:fs";
+import { NextRequest } from "next/server";
+import { render, cleanup, fireEvent } from "@testing-library/react";
+import { buildGiftStockBurdenedTransferBody } from "@/lib/calc/gift-burdened-transfer-api";
+import { INITIAL_FORM } from "@/components/calc/gift-tax-form-shared";
+import { validateStep } from "@/components/calc/gift-tax-form-validate";
+import { CombinedShareHintsCard } from "@/components/calc/stock-transfer/MajorShareholderCheckpointHints";
+import { OtherAssetBlock } from "@/components/calc/stock-transfer/OtherAssetBlock";
+import { CompanyTypeBlock } from "@/components/calc/stock-transfer/CompanyTypeBlock";
+import { Step3 } from "@/app/calc/stock-transfer-tax/steps/Step3";
+import { createInitialStockFormData } from "@/lib/stores/calc-wizard-stock-form";
+import { POST } from "@/app/api/calc/stock-transfer/route";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const log = (...a: any[]) => appendFileSync("<임시 경로>", a.map((x) => (typeof x === "string" ? x : JSON.stringify(x))).join(" ") + "\n");
+it("gift", async () => {
+  for (const d of ["2019-09-16", "2017-09-15", "2017-02-15"]) {
+    const item: any = { id: "u", name: "비상장", category: "unlisted_stock", marketValue: 1_000_000_000, assumedDebtForGift: 1_000_000_000, unlistedStockData: { totalShares: 100000, ownedShares: 10000 },
+      burdenedGiftStockTransferTax: { marketType: "unlisted", acquisitionDate: "2009-03-02", acquisitionMode: "actual", actualAcquisitionPrice: 100_000_000, isSmallMediumEnterprise: true, selfShareRatioPercent: 10 } };
+    const form: any = { ...INITIAL_FORM, giftDate: d, stockItems: [item] };
+    const body: any = buildGiftStockBurdenedTransferBody(item, form);
+    const res = await POST(new NextRequest("http://localhost/x", { method: "POST", body: JSON.stringify(body), headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" } }));
+    const j: any = await res.json(); const r = j.result;
+    log("gift", d, "⑧", validateStep(1, form) ?? "null", res.status, "filingDate", body.filingDate, r ? [r.taxCategory, r.taxBase, r.appliedRate, r.calculatedTax, r.warnings] : JSON.stringify(j).slice(0, 400));
+  }
+});
+it("render", () => {
+  let c = render(<CombinedShareHintsCard />).container; c.querySelectorAll("button").forEach((b) => fireEvent.click(b)); log("06", c.textContent ?? ""); cleanup();
+  const f: any = { ...createInitialStockFormData(), marketType: "unlisted", transferDate: "2026-09-15", securityName: "가", isBlockShareholder: true };
+  c = render(<CompanyTypeBlock form={f} onChange={() => {}} />).container; log("07", c.textContent ?? ""); cleanup();
+  for (const mt of ["other_asset", "unlisted"]) { let cur: any = { ...f, marketType: mt };
+    c = render(<OtherAssetBlock form={cur} onChange={(p: any) => { cur = { ...cur, ...p }; }} activeClientId={null as any} />).container;
+    const tg = Array.from(c.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')); tg.forEach((x) => { if (!x.checked && /과점주주/.test(x.closest("label")?.textContent ?? "")) fireEvent.click(x); }); cleanup();
+    c = render(<OtherAssetBlock form={cur} onChange={() => {}} activeClientId={null as any} />).container; const t = c.textContent ?? ""; log("08", mt, "과점 펼침", /소급 3년 누적 양도비율/.test(t), "양도시기", /양도시기/.test(t), "162", /162/.test(t), "50% 이상이 (되는|양도되는) 날", /되는 날/.test(t)); cleanup(); }
+  c = render(<Step3 form={{ ...f, marketType: "kospi", transferDate: "2017-02-15" } as any} onChange={() => {}} />).container; log("04 반기 말일 설명 노출", /반기 말일/.test(c.textContent ?? ""), "상반기 상자", /상반기\(1~6월\)/.test(c.textContent ?? "")); cleanup();
+});

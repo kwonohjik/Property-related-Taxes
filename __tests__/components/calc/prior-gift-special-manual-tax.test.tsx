@@ -273,3 +273,23 @@ describe("[O-2] 직접 입력 사유 행 × 표지 × 예전 값 같음/다름 �
     expect([data.preGiftsWithin10Years[0].priorGiftTaxSource, data.creditInput.priorGifts[0].priorGiftTaxSource]).toEqual(["manual", "manual"]);
   });
 });
+
+describe("직접 입력이 필요한 특례 행에 친 0 (사용자 결정 2027-01-01 #26)", () => {
+  it("0을 치면 「0」이 남고 신고서 확인 안내가 나온다 — 지우면 안내가 사라진다", async () => {
+    const onChange = vi.fn();
+    const row = (doneeId: string) =>
+      iRow({ doneeId, giftDate: "2021-06-01", giftAmount: 30 * EOK, specialTreatmentType: "family_business", giftTaxBase: 2_750_000_000, priorGiftTaxBaseInputMode: "manual" });
+    render(<Harness initial={[row("h1"), row("h2")]} onChange={onChange} />);
+    const dialog = await open(0);
+    expect(within(dialog).queryByTestId("prior-gift-special-zero-tax")).toBeNull();
+    fireEvent.change(specialField(dialog), { target: { value: "0" } });
+    fireEvent.blur(specialField(dialog));
+    expect(last(onChange)[0]).toMatchObject({ giftTaxPaid: 0, priorGiftTaxSource: "manual" });
+    expect(specialField(dialog).value).toBe("0");
+    expect(within(dialog).getByTestId("prior-gift-special-zero-tax").textContent).toContain("산출세액이 0원인지 확인하세요");
+    fireEvent.change(specialField(dialog), { target: { value: "" } });
+    fireEvent.blur(specialField(dialog));
+    expect(last(onChange)[0].priorGiftTaxSource).toBe("auto");
+    expect(within(dialog).queryByTestId("prior-gift-special-zero-tax")).toBeNull();
+  });
+});

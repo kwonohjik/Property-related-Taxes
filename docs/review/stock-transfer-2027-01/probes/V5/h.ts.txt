@@ -1,0 +1,22 @@
+import { NextRequest } from "next/server";
+import { appendFileSync } from "node:fs";
+import { POST } from "@/app/api/calc/stock-transfer/route";
+import { useStockTransferStore, normalizeStockFormData, createInitialStockFormData } from "@/lib/stores/calc-wizard-stock-store";
+export const S = () => useStockTransferStore.getState();
+let n = 0;
+export function wire() {
+  globalThis.fetch = (async (_u: string, init: { body: string }) =>
+    POST(new NextRequest("http://localhost/api/calc/stock-transfer", { method: "POST", headers: { "Content-Type": "application/json", "x-forwarded-for": `10.9.${n++ % 250}.${n % 250}` }, body: init.body }))) as never;
+}
+export const log = (...a: unknown[]) => appendFileSync("<임시 경로>", a.map((x) => typeof x === "string" ? x : JSON.stringify(x)).join(" ") + "\n");
+// 비상장 대주주 · 차익 2억(양도 5억, 취득 3억) · 경비 0
+export const dom = (o: Record<string, unknown> = {}) => normalizeStockFormData({
+  ...createInitialStockFormData(), securityName: "가", marketType: "unlisted", isMajorShareholder: true, selfShareRatio: "10", selfMarketCap: "1000000000",
+  priorYearEndDate: "2025-12-31", acquisitionDate: "2019-04-01", transferDate: "2026-02-20", shareCount: "5000", totalIssuedShares: "50000",
+  transferActualInputMode: "total", transferTotalPrice: "500000000", acquisitionMode: "actual", acquisitionActualInputMode: "total", acquisitionTotalPrice: "300000000",
+  filingType: "preliminary", filingDate: "2026-08-31", ...o });
+export const fgn = (o: Record<string, unknown> = {}) => normalizeStockFormData({
+  ...createInitialStockFormData(), securityName: "해외", marketType: "foreign_stock", yearsResidentInKorea: "10", isListedForeignCorp: true, fgCountryCode: "US",
+  acquisitionDate: "2024-01-05", transferDate: "2026-04-10", shareCount: "100", perShareTransferPriceForeign: "1000", transferCurrencyCode: "USD", transferExchangeRate: "1000",
+  perShareAcquisitionPriceForeign: "500", acquisitionCurrencyCode: "USD", acquisitionExchangeRate: "1000", filingType: "final", filingDate: "2027-05-10", ...o });
+export const sum = (r: any) => ({ tax: r.totalCalculatedTax, pen: r.totalUnderReportPenalty, base: r.penaltyBase, late: r.totalLatePaymentPenalty, fin: r.totalFinalTax, loc: r.totalLocalIncomeTax, cr: r.electronicFilingCredit, det: r.totalDeterminedTax });

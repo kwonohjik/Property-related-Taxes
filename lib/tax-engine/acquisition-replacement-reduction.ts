@@ -10,6 +10,7 @@
 import { ACQUISITION, ACQUISITION_REPLACEMENT, ACQUISITION_REPLACEMENT_CONST as C } from "./legal-codes";
 import { resolveReplacementEra } from "./acquisition-replacement-era";
 import { isLuxuryReductionExcluded } from "./acquisition-surcharge/luxury";
+import { reductionExclusionBasis } from "./acquisition-surcharge/luxury";
 import { ruralDecreeListBasis } from "./acquisition-rural-decree-era";
 import type { AdditionalTaxResult } from "./acquisition-tax-rate";
 import { format, parseISO } from "./utc-date";
@@ -73,7 +74,7 @@ export function assessReplacementReduction(args: ReplacementArgs): ReplacementDe
   if (isLuxuryReductionExcluded(input, acquisitionDate)) {
     // 대체취득은 특칙 §73②(「지방세법」 제13조제5항에 따른 과세대상 → 취득세 부과), 환매권(§73③)은 §73②가 걸리지 않아 §177
     const repurchase = input.replacementPath === "repurchase";
-    const basis = repurchase ? ACQUISITION.REDUCTION_EXCLUDED_PROPERTY : ACQUISITION_REPLACEMENT.SECTION_73_2;
+    const basis = repurchase ? reductionExclusionBasis(acquisitionDate) : ACQUISITION_REPLACEMENT.SECTION_73_2;
     reasons.push(repurchase
       ? `고급주택·골프장·고급오락장·고급선박 등 사치성 재산은 ${basis}에 따라 감면 대상에서 제외됩니다.`
       : `${ACQUISITION.LUXURY_SURCHARGE_PROVISION} 과세대상(고급주택·골프장·고급오락장·고급선박 등 사치성 재산)을 대체취득하면 ${basis}에 따라 감면하지 않고 취득세를 부과합니다.`);

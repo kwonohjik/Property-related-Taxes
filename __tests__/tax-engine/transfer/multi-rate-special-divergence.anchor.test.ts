@@ -1,5 +1,5 @@
 /**
- * anchor: 미분양·신축주택 감면의 **세율 특칙**이 다건 합산에서 소실된다 — 차단 유지 근거
+ * anchor: 미분양·신축주택 감면의 **세율 특칙**이 다건 합산에서 소실되지 않는다(종전 차단 근거 → 회귀 방어)
  *         (D11-07 잔여 재현, 2026-09-02)
  *
  * ── 무엇을 잠그나 ──────────────────────────────────────────────────
@@ -26,9 +26,8 @@
  *     `assetTaxOf`의 세율 입력에 심으면 다건 산출세액이 **단건과 원 단위까지 일치**했다
  *     (215,010,000 · 자산 1건 실측). 남는 잔차는 아래 R3의 **감면액 산정 축**이다.
  *
- * ❌ **재제안 금지 — 「그러니 §98의3계만 배선을 이어 차단을 부분 해제한다」.**
- *   차단은 조문 집합(`ALL_INCOME_DEDUCTION_IDS`) 단위이고, 부분 해제는 §98·§99의3 등
- *   같은 집합의 다른 축을 함께 검증해야 성립한다. 감면액 산정 축(R3)도 열려 있다.
+ * 🔁 **2027-01-01 차단 해제** — 두 플래그 모두 리뷰 US-39에서 집계에 되살렸고 감면액 산정 축(R3)도 닫혀, 조문 전체를 함께 검증하고 풀었다
+ *   (`__tests__/api/transfer.route.multi-unsold-98-series.anchor.test.ts`). 아래 R1~R5는 그 세율 특칙이 다시 사라지지 않게 지키는 안전망이다.
  */
 import { describe, it, expect } from "vitest";
 import { calculateTransferTax } from "@/lib/tax-engine/transfer-tax";
@@ -38,7 +37,6 @@ import {
   type TransferTaxItemInput,
 } from "@/lib/tax-engine/transfer-tax-aggregate";
 import { makeMockRates, baseTransferInput } from "../_helpers/mock-rates";
-import { ALL_INCOME_DEDUCTION_IDS } from "@/lib/tax-engine/transfer-reductions/income-deduction-router";
 
 const rates = makeMockRates();
 const D = (s: string) => new Date(s);
@@ -167,14 +165,5 @@ describe("§98의3(5년 내 100% 감면) — 산출세액만 갈리고 총부담
     //    anchor: `__tests__/tax-engine/holding-period-first-day-inclusion.anchor.test.ts`.
     expect(single.totalTax).toBe(29_408_500);
     expect(multi.totalTax).toBe(29_408_500);
-  });
-});
-
-describe("차단이 유일한 방어선이다", () => {
-  it("R6: 세율 특칙 조문 4종이 모두 다건 차단 집합에 있다", () => {
-    // `MULTI_UNSUPPORTED_REDUCTION_TYPES`는 `ALL_INCOME_DEDUCTION_IDS`로 만들어진다.
-    for (const id of ["unsold_98_3", "unsold_98_5", "unsold_98_6", "unsold_98_2"]) {
-      expect(ALL_INCOME_DEDUCTION_IDS, `${id}가 빠지면 다건이 조용히 과대과세한다`).toContain(id);
-    }
   });
 });

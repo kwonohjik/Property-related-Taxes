@@ -1,0 +1,243 @@
+{
+  "axis": "G1 결과 카드·신고서·인쇄·이력 복원(보강)",
+  "findings": [
+    {
+      "id": "G1-01",
+      "title": "2027.1.1. 이후 출국한 국외전출세에서 국외주식(2호)이 있으면 실제 양도 후 조정공제·외국납부세액공제가 지방소득세에서 빠지지 않는다.",
+      "kind": "결함",
+      "severity": "high",
+      "locations": [
+        "lib/tax-engine/stock-transfer/exit-tax.ts:501-507",
+        "lib/tax-engine/stock-transfer/exit-tax-multi-bucket.ts:194-207",
+        "components/calc/results/ExitTaxResultCard.tsx:264"
+      ],
+      "scenario": "① F1 국외주식 1,000주 단독(취득 400 USD × 1,200 · 출국일 1,000 USD × 1,400, 2027-01-01 출국)을 2027-06-01에 1,000 USD × 1,200으로 전량 양도. ② 코스닥 H1 10,000주 + F1 혼합, H1 4,000주를 30,000원, F1 500주를 800 USD × 1,350에 양도하고 외국납부세액 20,000,000 입력.",
+      "expected": "지특법 §167의2① = 공제되는 소득세의 100분의 10을 지방소득세에서도 공제. 결정 C-5의 주값(§103의3⑧ 표 직독)을 그대로 쓰면 ① 21,437,500 − 40,000,000 × 10% = 17,437,500, 총 143,500,000 + 17,437,500 = 160,937,500. ② 29,937,500 − (52,000,000 + 20,000,000) × 10% = 22,737,500, 총 219,112,500. 국내 주식(1호)만 있으면 엔진도 이렇게 계산한다(84,375,000 − 44,875,000 → 지방 3,950,000).",
+      "observed": "① 화면: 조정공제 40,000,000 · 결정세액 143,500,000 · 지방소득세 21,437,500(공제 전과 같음) · 총 납부세액 164,937,500. ② 결정세액 196,375,000 · 지방소득세 29,937,500 · 총 226,312,500. 실제 양도가가 거의 0이라 결정세액이 0이어도 지방소득세 21,437,500이 남는다. 참고 행도 ①은 「산출세액 × 10%」라면서 14,350,000(= 143,500,000 × 10%)을 적어 산출세액 183,500,000과 맞지 않고, 혼합은 반대로 공제 전 26,837,500이다.",
+      "reachable": "화면 실측",
+      "law": "지방세특례제한법 §167의2①(2027.1.1. 시행본): 「소득세가 세액공제ㆍ감면이 되는 경우 … 그 공제ㆍ감면되는 금액 … 의 100분의 10에 해당하는 개인지방소득세를 공제ㆍ감면한다」. 소득세법 §118의12①: 「조정공제액 … 을 산출세액에서 공제한다」. §167의2 적용기한(법률 제12955호 부칙 §2)은 저장소 docs/00-pm/2027-amendment-gap-fix.impact.md:14가 제22178호 개정문(lsiSeq=294285)으로 2029.12.31.까지 연장됐음을 확인했다고 기록한다(이번 리뷰에서 개정문을 다시 읽지는 않음 — 수정 전 재확인 필요).",
+      "prior_check": "계획 C-5·V-3은 세율표 선택(표 직독과 10% 병기)만 정했고 공제 반영은 다루지 않는다. S7은 두 값 병기만 확인했다. 기존 anchor의 2호·혼합 지방소득세 단언은 모두 실제 양도 전 시료다. 1호만 RO2612 X-stock 5(18a4a8166)에서 반영됐다.",
+      "fix": "2호·혼합의 지방소득세 주값과 참고값 모두에서 조정공제·외국납부세액공제·비거주자 세액공제의 10%를 뺀 뒤 10원 미만을 절사한다(0 하한). 재입국 환급액도 같은 값을 읽으므로 함께 바뀐다.",
+      "probe": "__tests__/zz-probe-stock/G1/exit-local.test.ts, h.cjs(exitLocal), b.cjs(exitActual)"
+    },
+    {
+      "id": "G1-02",
+      "title": "계산 중에 이전 단계로 돌아가 입력을 고치면 늦게 도착한 옛 응답이 새 입력의 결과로 표시되고 이력에도 그대로 저장된다.",
+      "kind": "결함",
+      "severity": "medium",
+      "locations": [
+        "app/calc/stock-transfer-tax/StockTransferTaxCalculator.tsx:286-322",
+        "lib/stores/calc-wizard-stock-store.ts(updateFormData)",
+        "app/calc/stock-transfer-tax/steps/Step4.tsx(자동 계산 effect)"
+      ],
+      "scenario": "코스피 대주주(양도 3억 · 취득 1억 · 경비 100만원). 「결과 보기」 직후 응답 전에 「이전」 → 경비를 50,000,000으로 수정 → 응답 도착 → 「결과 보기」.",
+      "expected": "300,000,000 − 100,000,000 − 50,000,000 − 2,500,000 = 147,500,000, × 20% = 29,500,000, 총 32,450,000.",
+      "observed": "응답을 2.5초 늦춘 브라우저: 요청은 경비 1,000,000짜리 1회뿐이고 결과는 필요경비 1,000,000 · 산출세액 39,300,000 · 총 43,230,000. 이력에는 입력 경비 50,000,000과 결과 세액 39,300,000이 한 레코드로 저장됐다. 「다시 계산」을 누르면 32,450,000으로 바뀐다. 지연이 없는 로컬 응답은 77ms라 응답이 느릴 때만 생긴다.",
+      "reachable": "화면 실측",
+      "law": "",
+      "prior_check": "스토어 주석은 「입력이 바뀌면 이전 결과는 무효」라 하지만 진행 중 요청은 다루지 않는다. S1~S9와 주식 계획서에서 같은 지적을 찾지 못했다.",
+      "fix": "요청을 보낼 때의 입력(또는 순번)을 기억해 두고, 응답 시점에 입력이 달라졌으면 결과를 버린다.",
+      "probe": "__tests__/zz-probe-stock/G1/f.cjs(raceClean)"
+    },
+    {
+      "id": "G1-03",
+      "title": "모든 종목을 확정하면 빈 편집기 때문에 결과로 갈 수 없고, 목록에서 편집을 눌러도 빈 종목이 목록에 들어가 계산이 다시 막힌다.",
+      "kind": "결함",
+      "severity": "medium",
+      "locations": [
+        "app/calc/stock-transfer-tax/StockTransferTaxCalculator.tsx:222-275",
+        "app/calc/stock-transfer-tax/StockTransferTaxCalculator.tsx:286-322",
+        "lib/stores/calc-wizard-stock-store.ts(editSavedItem)",
+        "components/calc/stock-transfer/StockItemListCard.tsx"
+      ],
+      "scenario": "한 종목을 입력하고 3단계에서 「+ 이 종목을 확정하고 다음 종목 입력」을 누른 뒤, 더 넣을 종목이 없어 결과를 보려 한다.",
+      "expected": "빈 편집기는 계산에서 제외하거나, 마지막 종목은 확정하지 않아도 된다는 것과 되돌리는 방법을 안내한다.",
+      "observed": "「다음」과 「결과」 모두 「종목명을 입력하세요」(요청 0회). 목록에서 「편집」을 누르면 savedItems가 [\"(빈)\"]이 되고, 끝까지 진행하면 「계산 오류 — 1번째 종목: 종목명을 입력하세요」. 1단계 목록에서 「(종목명 미입력)」 행을 삭제해야 풀리는데 그 방법은 어디에도 적혀 있지 않다.",
+      "reachable": "화면 실측",
+      "law": "",
+      "prior_check": "docs/00-pm/validation-warnings-display.plan.md:66은 빈 편집기 경고 표시만 다룬다. 결과로 가는 길을 현행 유지로 정한 기록은 찾지 못했다.",
+      "fix": "편집기가 초기 상태(승계 필드 제외)이고 확정 종목이 있으면 빈 종목을 빼고 계산·저장하고, editSavedItem도 빈 편집기를 목록에 넣지 않는다.",
+      "probe": "__tests__/zz-probe-stock/G1/c.cjs(empty)"
+    },
+    {
+      "id": "G1-04",
+      "title": "확정한 종목이 있는 상태에서 국외전출세를 고르면 종목 목록이 사라져 지울 수 없고, 결과 단계에서야 합산 불가로 막힌다.",
+      "kind": "결함",
+      "severity": "medium",
+      "locations": [
+        "app/calc/stock-transfer-tax/StockTransferTaxCalculator.tsx(marketType !== \"exit_tax\" 조건의 StockItemListCard 두 곳)",
+        "lib/calc/stock-transfer-tax-api.ts:722-730"
+      ],
+      "scenario": "코스피 종목을 확정한 뒤 다음 종목의 시장 유형을 「국외전출세」로 고르고 끝까지 입력한다.",
+      "expected": "시장 유형을 고를 때 함께 계산할 수 없음을 알리고, 확정 종목을 지우거나 따로 계산하는 길을 준다.",
+      "observed": "국외전출세를 고르면 「양도 종목」 카드와 「삭제」 버튼이 0개가 되고 1단계에 안내가 없다. 1~3단계 검증을 모두 지난 뒤 결과 단계에서 「국외전출세(2번째 종목)는 다종목 합산 대상이 아닙니다 …」(요청 0회). 메시지에 해결 방법이 없고, 시장 유형을 다시 바꿔야 목록이 나온다.",
+      "reachable": "화면 실측",
+      "law": "",
+      "prior_check": "합산 거부 자체는 의도된 설계(assertNoExitTaxItem 주석)다. 목록이 숨어 지울 수 없는 점을 다룬 기록은 찾지 못했다.",
+      "fix": "확정 종목이 있으면 국외전출세에서도 목록을 보이고 1단계 검증에서 안내와 함께 막는다.",
+      "probe": "__tests__/zz-probe-stock/G1/c.cjs(exitSaved), h.cjs(exitSwitch)"
+    },
+    {
+      "id": "G1-05",
+      "title": "로트별 매칭 상세의 「적용세율」 열이 실제로 세액을 계산한 세율과 다르다.",
+      "kind": "결함",
+      "severity": "medium",
+      "locations": [
+        "components/calc/results/LotMatchingDetailCard.tsx:117",
+        "lib/tax-engine/stock-transfer/lot-allocation.ts:148-174"
+      ],
+      "scenario": "① 중소기업 상장 대주주 분할 양도. ② 기타자산(과점주주) 10,000주@100,000. ③ 대주주 한 로트 차익 3.01억 · 과세표준 2.975억. ④ 대주주 두 장기 로트 차익 2.5억씩 · 과세표준 4.965억.",
+      "expected": "① 20%(과세표준 141,500,000, 산출세액 28,300,000). ② §55 누진 42%, 누진공제 35,940,000(산출세액 342,690,000). ③ 20%(59,500,000). ④ 25% − 15,000,000(109,125,000).",
+      "observed": "카드의 적용세율: ① 세 행 모두 10.0% ② 두 행 모두 20.0% ③ 25.0% ④ 두 행 모두 20.0%. 같은 화면의 신고서 23행은 ① 20% ② 42% ③ 20% ④ 25%로 맞다. 세액은 맞고 이 열은 인쇄에도 나온다.",
+      "reachable": "화면 실측",
+      "law": "소득세법 §104①11호 가목(대주주)·§104①1호, §55①",
+      "prior_check": "lot-allocation-tax.ts:25-37 주석(리뷰 #28)은 종목 단위 세율 echo만 고쳤고 로트 행의 appliedRate는 남았다. S9-04는 신고서의 「0.0%」 문제로 다르다.",
+      "fix": "로트 행에는 그 로트가 속한 세율 묶음(단기 30% · 장기 누진 · 기타자산 누진)을 적고, 누진세율은 과세표준 합계에 한 번 적용한다고 밝힌다.",
+      "probe": "__tests__/zz-probe-stock/G1/d.cjs, e.cjs(otherAsset)"
+    },
+    {
+      "id": "G1-06",
+      "title": "이월과세가 배제되면 비교표의 「적용(①)」 열에서 증여자 자본적지출과 증여세 상당액이 빠져 표의 결정세액이 설명되지 않는다.",
+      "kind": "결함",
+      "severity": "low",
+      "locations": [
+        "components/calc/results/StockCarryoverComparisonCard.tsx:192-207",
+        "lib/tax-engine/stock-transfer/stock-transfer-tax.ts:332-344",
+        "lib/tax-engine/stock-transfer/foreign-stock-aggregate-adapter.ts:192-193"
+      ],
+      "scenario": "코스피 대주주, 2025-08-01 배우자 증여, 2026-06-15 양도 3억. 증여자 취득 1주 3,000원 · 증여 당시 10,000원 · 증여자 자본적지출 20,000,000 · 증여세 30,000,000.",
+      "expected": "적용 열 = 300,000,000 − 30,000,000 − 1,000,000 − 20,000,000 − 30,000,000 − 2,500,000 = 216,500,000 × 20% = 43,300,000. 표에도 20,000,000과 30,000,000이 보여야 한다.",
+      "observed": "표에는 「1주당 취득가액 3,000원 / 10,000원」과 「전체 결정세액 43,300,000원 / 58,950,000원」만 나온다. 취득가액이 더 낮은 쪽의 세액이 더 적은 이유가 보이지 않는다(donorCapexIncluded 0 · giftTaxIncluded 0). 국외주식도 같다(취득 57,200,000 / 60,000,000, 세액 7,060,000 / 9,600,000). 판정과 세액은 맞다.",
+      "reachable": "화면 실측",
+      "law": "소득세법 §97의2①2호·3호, ②3호: 「제1항을 적용하여 계산한 양도소득 결정세액이 제1항을 적용하지 아니하고 계산한 양도소득 결정세액보다 적은 경우」",
+      "prior_check": "S8-02는 적용된 경우의 취득가액 문구로 다르다. 주식 이월과세 계획서에서 배제 시 생략을 정한 기록은 찾지 못했다.",
+      "fix": "비교에 쓴 시나리오 A의 자본적지출·증여세 산입액을 echo로 남기고, 적용 열에는 채택 여부와 관계없이 그 값을 적는다.",
+      "probe": "__tests__/zz-probe-stock/G1/d.cjs(carryAppl·carryExcl), e.cjs(carryForeignExcl)"
+    },
+    {
+      "id": "G1-07",
+      "title": "분할 양도한 장내 비대주주 비과세 결과가 「산출세액 (가상) 0」을 적고, 장외·대주주라면 0이 부과된다고 안내한다.",
+      "kind": "결함",
+      "severity": "low",
+      "locations": [
+        "lib/tax-engine/stock-transfer/lot-allocation-tax.ts:116",
+        "lib/tax-engine/stock-transfer/stock-transfer-tax.ts:500-515",
+        "components/calc/results/StockTransferExemptResult.tsx:162-171"
+      ],
+      "scenario": "코스피 장내, 지분율 0.1%, 분할 매수·분할 양도(과세표준 141,500,000).",
+      "expected": "단일 양도와 같이 141,500,000 × 20% = 28,300,000을 가상 산출세액으로 적는다(단일 시료는 196,500,000 → 39,300,000).",
+      "observed": "「과세표준 141,500,000 · 산출세액 (가상) 0」, 「장외 거래·대주주 양도분이라면 산출세액 0이 그대로 부과됩니다」. 실제 납부세액 0은 맞다.",
+      "reachable": "화면 실측",
+      "law": "소득세법 §94①3호가목2), §104①11호나목",
+      "prior_check": "applyStockTaxRate의 treatExemptAsTaxable은 비과세 결과에도 가상 세액을 내려고 만든 인자인데 분할 경로의 호출에는 넘기지 않는다. 기존 anchor는 단일 양도만 본다.",
+      "fix": "분할 경로의 세율 호출에도 비과세 여부를 넘겨 단일 양도와 같은 가상 세액을 낸다.",
+      "probe": "__tests__/zz-probe-stock/G1/d.cjs(exemptSplit), e.cjs(exemptOne)"
+    },
+    {
+      "id": "G1-08",
+      "title": "결과 단계의 계산 오류가 여러 종목의 오류를 한 줄로 붙이고, 통신 실패·요청 초과는 영어 원문을 그대로 보여준다.",
+      "kind": "결함",
+      "severity": "low",
+      "locations": [
+        "app/calc/stock-transfer-tax/steps/Step4.tsx:153",
+        "lib/calc/stock-transfer-tax-api.ts:618-630",
+        "app/api/calc/stock-transfer/route.ts:48-53"
+      ],
+      "scenario": "① 확정 종목 A는 양도가액, B는 취득가액을 비우고 결과를 연다. ② 계산 중 통신이 끊기거나 서버가 JSON이 아닌 500을 준다. ③ 분당 30회를 넘긴다.",
+      "expected": "종목별로 줄을 나누고, 통신 실패·요청 초과는 한국어로 원인과 다음 행동을 알린다.",
+      "observed": "① 「1번째 종목 「A종목」: 양도가액 합계를 입력하세요 2번째 종목 「B종목」: 취득가액 합계를 입력하세요」(white-space: normal — 1~3단계 배너에는 whitespace-pre-line이 있다). ② 「Failed to fetch」, 「Unknown error」. ③ route가 error: \"Too many requests\"를 돌려주고 화면은 error 문자열을 그대로 쓴다(③은 정적 확인). 「다시 계산」으로 복구되는 것은 정상이다.",
+      "reachable": "화면 실측",
+      "law": "",
+      "prior_check": "Calculator의 배너 주석은 줄바꿈 처리를 적었지만 그 배너는 결과 단계에 나오지 않는다. S5-06은 이력 합산 화면의 다른 오류다.",
+      "fix": "Step4 오류 문단에도 줄바꿈을 살리고, 통신 실패·429·JSON이 아닌 응답을 한국어 문구로 바꾼다.",
+      "probe": "__tests__/zz-probe-stock/G1/c.cjs(multiErr·errRecover)"
+    },
+    {
+      "id": "G1-09",
+      "title": "다종목 신고에서 마지막 종목이 국외주식이면 「양도가액 합계 직접 입력 = 원화 금액」이라고 적고 외화와 환율을 보여주지 않는다.",
+      "kind": "결함",
+      "severity": "low",
+      "locations": [
+        "components/calc/results/StockTransferTaxResultViewHelpers.tsx:485",
+        "components/calc/results/StockTransferTaxResultView.tsx:445-450",
+        "app/calc/stock-transfer-tax/steps/Step4.tsx(resultViewProps)"
+      ],
+      "scenario": "코스피 · 비상장 종목을 확정하고 마지막 종목으로 국외주식 1,000주를 1주당 100 USD, 환율 1,300으로 입력해 합산한다.",
+      "expected": "USD 100 × 1,000주 × 1,300 = 130,000,000.",
+      "observed": "「양도가액 산식 — 양도가액 합계 직접 입력 = 130,000,000 · 참고: 역산 1주당 단가 = 130,000」. 사용자는 합계를 입력하지 않았고, 결과 화면 전체에 USD와 환율 1,300이 나오지 않는다. 단건 국외주식 결과는 「USD 100,000 × 1,300 = 130,000,000」을 적는다.",
+      "reachable": "화면 실측",
+      "law": "",
+      "prior_check": "S9-10은 앞 종목 상세를 보는 화면이 없다는 지적이고, 이것은 표시된 산식이 입력과 다른 문제다.",
+      "fix": "국외주식 종목이면 국내용 산식 카드 대신 외화 금액 × 환율 환산 행을 보인다.",
+      "probe": "__tests__/zz-probe-stock/G1/b.cjs(multi)"
+    },
+    {
+      "id": "G1-10",
+      "title": "국외전출자 보유현황 신고서(별지 제104호서식) ⑩란이 국외주식의 국가명을 출력하지 않고, 입력 칸도 ISIN코드를 안내하지 않는다.",
+      "kind": "결함",
+      "severity": "low",
+      "locations": [
+        "components/calc/results/ExitTaxHoldingReportForm.tsx:157",
+        "components/calc/stock-transfer/ExitTaxHoldingsMatrix.tsx:187-195",
+        "components/calc/stock-transfer/ExitTaxForeignHoldingFields.tsx:79"
+      ],
+      "scenario": "2027-01-01 출국, 국외주식(발행국가 US 선택, 종목코드 칸 US0378331005)을 넣고 결과를 연다.",
+      "expected": "⑩란에 ISIN코드와 국가명(예: US0378331005 / 미국).",
+      "observed": "⑩란은 「US0378331005」뿐이다. 발행국가는 이미 입력받아 저장하는데 서식에 쓰지 않는다. 입력 라벨은 「종목코드·사업자등록번호」, placeholder는 「신고서 ⑩ (선택)」이다.",
+      "reachable": "화면 실측",
+      "law": "소득세법 시행규칙 별지 제104호서식(2026.3.20. 개정) ⑩: 「주식등 종목코드 또는 사업자등록번호(해외주식은 ISIN코드와 국가명)」",
+      "prior_check": "stock-transfer-pr3-followup-closeout.plan.md:843은 ⑩ 머리글만 개정본으로 맞췄고, 국외주식을 입력하게 된 2027 개정 이후의 칸 채움은 다루지 않는다.",
+      "fix": "국외주식 행은 코드 뒤에 발행국가명을 붙이고, 국외주식일 때 입력 라벨을 「ISIN코드」로 바꾼다.",
+      "probe": "__tests__/zz-probe-stock/G1/b.cjs(exit)"
+    },
+    {
+      "id": "G1-11",
+      "title": "자본조정 환산 카드가 매수 건을 「매수 #1」이 아니라 내부 식별자로 표시한다.",
+      "kind": "결함",
+      "severity": "low",
+      "locations": [
+        "components/calc/results/LotCapitalAdjustmentsCard.tsx:63",
+        "components/calc/stock-transfer/SplitLotsBlock.tsx:108"
+      ],
+      "scenario": "분할 모드에서 매수 2건과 무상증자 1건을 입력한다. 매수 건 id는 화면에서 nanoid로 만든다.",
+      "expected": "「매수 #1」처럼 입력 화면·의제취득일 카드와 같은 번호.",
+      "observed": "「매수 lot」 열에 「V1StGXR8_Z5jdHi6B-myT」가 그대로 나온다(nanoid 형식 id를 넣은 시료). 수량·단가 값(5,000 → 10,000주, 9,000 → 4,500원)은 맞다.",
+      "reachable": "화면 실측",
+      "law": "",
+      "prior_check": "화면 문구 정책 정리(a37086f6c·a1b28b744)는 고정 문구만 고쳤고 이 값은 데이터라 걸리지 않는다.",
+      "fix": "detail 배열의 원래 순번으로 「매수 #n (취득일)」을 만든다.",
+      "probe": "__tests__/zz-probe-stock/G1/d.cjs(capAdj)"
+    }
+  ],
+  "coverage": {
+    "read": [
+      "brief.md, e2e/CLAUDE.md, S1~S9.json 제목·범위",
+      "components/calc/results/ 의 Lot*·StockCarryoverComparisonCard·PreDeemed*·ExitTax*·ForeignStock*·StockAggregateSummaryCard·StockTransferExemptResult·StockTransferTaxResultView(Helpers 일부)",
+      "StockTransferTaxCalculator, steps/Step4, StockItemListCard, stock-transfer-save-handler",
+      "calc-wizard-stock-store·stock-form, stock-resume-entry, use-auto-save-calculation, title-generator·business-key 주식 부분, HistoryClient 주식 부분",
+      "lot-allocation, lot-allocation-tax, exit-tax 지방소득세 구간, exit-tax-multi-bucket 일부, stock-transfer-exempt-result",
+      "KoreanLaw 본문: 지방세법 §103의3·§103의4·§103의7, 지방세특례제한법 §167의2, 소득세법 §97의2·§118의9·§118의12·§118의15, 시행규칙 별지 제104호서식"
+    ],
+    "not_covered": [
+      "지특법 §167의2 적용기한 연장(법률 제22178호의 제12955호 부칙 §2 개정문)은 저장소 문서 기록만 확인했고 원문을 직접 읽지 못함 — G1-01 수정 전 재확인 필요",
+      "인쇄는 A4 폭(718px) 인쇄 매체 화면의 넘침·잘림 검사와 일부 화면 캡처로 확인했고, PDF 쪽 나눔은 렌더 도구가 없어 보지 못함",
+      "대주주 요건 미충족 국외전출 결과에도 제104호서식이 나오는 것 — exit-tax-holding-report-targets.ts 주석이 출력 불변을 의도로 적어 finding으로 올리지 않음",
+      "K-OTC 비과세의 「정보용 계산 결과」가 양도가액 300,000,000·취득가액 100,000,000에 양도소득금액·과세표준 0을 적는 것 — 별도 조기 반환 설계라 finding으로 올리지 않음",
+      "isLegacyStockAggregateSuspect의 새 단건 레코드 오탐 여부",
+      "계산 중 「초기화」를 누른 경우의 늦은 응답(probe가 확인 대화상자를 통과하지 못함)",
+      "회원권·부담부증여·증여자 로트 이월과세(분할) 결과 카드의 브라우저 확인",
+      "브라우저 입력은 대부분 sessionStorage로 폼을 채운 뒤 「다음」·「결과 보기」를 눌러 진행했으며 모든 칸을 손으로 입력하지는 않음"
+    ]
+  },
+  "verified_ok": [
+    "8개 시나리오(상장 대주주 단건·분할·비상장 환산·국외주식·국외전출 2027 혼합·종목별 실제 양도·다종목 3건·분할+국외+차손 다종목): 결과 → IndexedDB 저장 → 이력 화면 → 편집 → 재계산에서 요청 body·응답·화면 표가 모두 동일하고 이력은 1건으로 유지",
+    "이력에서 편집해 값을 고치면 같은 레코드가 새 결과로 갱신(29,500,000)",
+    "이력 카드 납부세액이 결과 화면 총 납부세액과 일치(43,230,000 · 226,312,500 등)",
+    "국외전출 2027 혼합 결과: 구분별 산출세액 84,375,000 + 184,000,000, 종목별 하락분·조정공제 20,000,000 + 32,000,000이 카드와 별지 제84호서식에서 일치",
+    "별지 제104호서식: 2026 출국에서 제외된 국외주식은 표에서 빠지고, ⑫ 액면총액 = 액면가 × 주식수",
+    "PreDeemed 카드: 단건 5,000,000 × 50.57 ÷ 49.77 = 5,080,369, 로트 508원이 매칭표·취득가액과 일치",
+    "이월과세 적용 시(국외) 비교표의 취득가액·자본적지출·증여세·결정세액 일치",
+    "전체 선택 인쇄 매체에서 다종목 3·6건, 국외전출, 국외, 비상장, 분할, 이월과세의 표 잘림·가로 넘침 없음, 조작 버튼 미출력",
+    "통신 실패·500 뒤 「다시 계산」으로 정상 복구되고 이력은 1건만 저장"
+  ]
+}

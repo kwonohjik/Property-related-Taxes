@@ -64,8 +64,8 @@ export function Step5Farm({ form, set }: Step5FarmProps) {
           title={isForest ? "자경농민의 농지 조성용 임야 50% 감면 신청" : "자경농지 50% 감면 신청"}
           description={
             isForest
-              ? "지방세특례제한법 §6① — 자경농민이 관계 법령에 따라 농지를 조성하기 위하여 취득하는 임야 · 2026.12.31.까지 취득분"
-              : "지방세특례제한법 §6① — 자경농민의 농지 취득 · 2026.12.31.까지 취득분"
+              ? "지방세특례제한법 §6① — 자경농민이 관계 법령에 따라 농지를 조성하기 위하여 취득하는 임야 · 2029.12.31.까지 취득분"
+              : "지방세특례제한법 §6① — 자경농민의 농지 취득 · 2029.12.31.까지 취득분"
           }
           checked={form.isSelfCultivatedFarmer}
           onCheckedChange={(v) => set("isSelfCultivatedFarmer", v)}
@@ -107,7 +107,7 @@ export function Step5Farm({ form, set }: Step5FarmProps) {
           tone="violet"
           data-testid="agri-facility-card"
           title="농업용 시설 50% 감면 신청"
-          description="지방세특례제한법 §6② — 자경농민이 농업용으로 직접 사용할 시설 · 취득세 50% 경감 · 2026.12.31.까지 취득분 (시설의 부지인 토지는 대상이 아닙니다)"
+          description="지방세특례제한법 §6② — 자경농민이 농업용으로 직접 사용할 시설 · 취득세 50% 경감 · 2029.12.31.까지 취득분 (시설의 부지인 토지는 대상이 아닙니다)"
           checked={form.isAgriFacilityReduction}
           onCheckedChange={(v) => set("isAgriFacilityReduction", v)}
           trailing={

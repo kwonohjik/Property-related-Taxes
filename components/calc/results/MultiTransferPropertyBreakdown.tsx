@@ -33,6 +33,7 @@ import { FilingFormTable } from "@/components/calc/results/transfer/FilingFormTa
 import type { FilingFormTableProps } from "@/components/calc/results/transfer/FilingFormTable";
 import { ReductionDetailCards } from "@/components/calc/results/transfer/ReductionDetailCards";
 import { getRefDeterminedTax } from "@/components/calc/results/MultiTransferTaxSummaryCard";
+import { reductionOverRefTaxNote } from "@/components/calc/results/transfer/DetailedStatementFormulaBuilders";
 import { ValuationDetailCards } from "@/components/calc/results/transfer/ValuationDetailCards";
 import { BurdenedGiftDetailCard } from "@/components/calc/results/transfer/BurdenedGiftDetailCard";
 import { isSaleSplitActual } from "@/components/calc/results/transfer/sale-split-unentered-notice";
@@ -53,6 +54,7 @@ import type { RentalHousingExceptionResult } from "@/lib/tax-engine/transfer-tax
 import { Article89ExceptionBasisLine } from "@/components/calc/results/shared/Article89ExceptionBasisLine";
 import { LandExclusionExemptBasisCard } from "@/components/calc/results/shared/LandExclusionExemptBasisCard";
 import { nblCarryoverDeemedBeforeGift } from "@/lib/calc/nbl-carryover-deemed-before-gift";
+import { SelfRebuildBasisNote } from "@/components/calc/results/shared/SelfRebuildBasisNote";
 
 
 /**
@@ -408,9 +410,12 @@ export function PropertyBreakdownAccordion({
               <p>{breakdown.exemptReason ?? "비과세 대상"}</p>
               {/* §89② 예외(§156의2·§156의3) 근거 — 사유 문구는 본체 특례만 말한다(단건 결과와 같은 줄). */}
               <Article89ExceptionBasisLine applied={breakdown.article89ExceptionApplied} className="mt-1" />
+              <SelfRebuildBasisNote steps={breakdown.steps} className="py-2.5 text-left" />
             </div>
           ) : (
             <div className="py-3 space-y-0 text-sm divide-y divide-border/50">
+              <SelfRebuildBasisNote steps={breakdown.steps} className="py-2.5 text-left" />
+
               {/* 양도차익 */}
               <DetailRow
                 label="양도차익"
@@ -557,9 +562,10 @@ export function PropertyBreakdownAccordion({
                 <DetailRow
                   label="결정세액 (참고)"
                   formula={
-                    breakdown.reductionAggregated > 0
+                    reductionOverRefTaxNote(refCalculatedTax, breakdown.reductionAggregated, breakdown.reductionAmount) ??
+                    (breakdown.reductionAggregated > 0
                       ? `산출세액 ${formatKRW(refCalculatedTax)} - 감면 ${formatKRW(breakdown.reductionAggregated)}`
-                      : `산출세액 ${formatKRW(refCalculatedTax)}`
+                      : `산출세액 ${formatKRW(refCalculatedTax)}`)
                   }
                   legalBasis="소득세법 §92③2호"
                   value={refDeterminedTax}

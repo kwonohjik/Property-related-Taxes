@@ -1,0 +1,61 @@
+import { it } from "vitest";
+import { run, post, baseForm, log } from "./_h";
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const show = (k: string, x: any) => log(k, "⑧", x.errs.map((e: any) => e.message.slice(0, 90)), x.status, x.r ? `tp ${x.r.transferPrice} ap ${x.r.acquisitionPrice} ex ${x.r.expenses} inc ${x.r.transferIncome} rate ${x.r.appliedRate} tax ${x.r.calculatedTax} loc ${x.r.localIncomeTax} days ${x.r.holdingPeriodDays} cd ${x.r.carryoverDetail?.outcome} ${x.r.carryoverDetail?.appliedTotalTax}/${x.r.carryoverDetail?.excludedTotalTax}` : JSON.stringify(x.json).slice(0, 300));
+const clot = (o: any) => ({ id: "c1", acquisitionDate: "2025-09-20", acquisitionCause: "carryover_gift", shareCount: "500", perShareAcquisitionPrice: "40000", donorAcquisitionDate: "2018-01-05", donorRelation: "spouse", donorAcquisitionPrice: "10000", ...o });
+const lotsForm = (lots: any[], o: any = {}) => ({ ...baseForm, perShareAcquisitionPrice: "", acquisitionActualInputMode: "lots", acquisitionLots: lots, ...o });
+it("A mixed carryover lots", async () => {
+  const L1 = clot({}), L2 = clot({ id: "c2", donorAcquisitionDate: "2017-01-05", donorRelation: "lineal", donorAcquisitionPrice: "65000" });
+  for (const m of ["kospi", "unlisted"]) { const o = { marketType: m };
+    show(`MIX lots ${m}`, await run(lotsForm([L1, L2], o)));
+    show(`MIX specific ${m}`, await run(lotsForm([L1, L2], { ...o, costAllocationMethod: "specific", specificMatchings: [{ transferLotId: "__synth_single_transfer__", acquisitionLotId: "c1", shareCount: "500" }, { transferLotId: "__synth_single_transfer__", acquisitionLotId: "c2", shareCount: "500" }] })));
+    const one = (l: any) => run({ ...baseForm, ...o, shareCount: "500", transferTotalPrice: "50000000", acquisitionDate: l.acquisitionDate, acquisitionCause: "carryover_gift", donorAcquisitionDate: l.donorAcquisitionDate, donorRelation: l.donorRelation, donorAcquisitionPrice: l.donorAcquisitionPrice, perShareAcquisitionPrice: "40000" });
+    const a = await one(L1), b = await one(L2); show("  item1", a); show("  item2", b);
+    const agg = await post({ items: [a.body, b.body], deductionMode: "aggregate" }); log("  two items", agg.status, agg.json.result?.totalTransferIncome, agg.json.result?.totalTaxBase, agg.json.result?.totalCalculatedTax, agg.json.result?.items?.map((i: any) => i.carryoverDetail?.outcome ?? i.result?.carryoverDetail?.outcome));
+  }
+});
+it("B pre-1986 gift", async () => {
+  for (const [k, o] of Object.entries({ gift: { acquisitionCause: "gift" }, carry: { acquisitionCause: "carryover_gift", donorAcquisitionDate: "1980-01-05", donorRelation: "spouse", donorAcquisitionPrice: "1000" }, purchase: {} } as any)) show("PRE " + k, await run({ ...baseForm, acquisitionDate: "1984-05-01", perShareAcquisitionPrice: "20000", ...(o as any) }));
+});
+it("C date order & calendar", async () => {
+  for (const [k, o] of Object.entries({
+    inhOk: { acquisitionCause: "inheritance", acquisitionDate: "2022-03-10", decedentAcquisitionDate: "2015-09-05" },
+    inhAfter: { acquisitionCause: "inheritance", acquisitionDate: "2022-03-10", decedentAcquisitionDate: "2025-09-05" },
+    mergeAfter: { acquisitionCause: "merger_split", acquisitionDate: "2022-03-10", preMergerAcquisitionDate: "2025-09-05" },
+    carryAfter: { acquisitionCause: "carryover_gift", acquisitionDate: "2025-08-10", donorAcquisitionDate: "2025-12-05", donorRelation: "spouse", donorAcquisitionPrice: "10000" },
+  } as any)) { show("DO " + k, await run({ ...baseForm, ...(o as any) })); }
+  for (const k of ["transferDate", "acquisitionDate", "priorYearEndDate", "filingDate"]) { let m; try { const x = await run({ ...baseForm, [k]: "2026-00-10" }); m = [x.errs.map((e: any) => e.message), x.status]; } catch (e) { m = ["THROW", String(e).slice(0, 120)]; } log("DATE0", k, m); }
+});
+it("D ratio messages", async () => {
+  for (const [k, o] of Object.entries({ over100: { selfShareRatio: "150" }, comb: { isLargestShareholderGroup: true, combinedShareRatio: "120" }, oaNoBase: { marketType: "other_asset", isHeavyRealEstateForRate: true, isMajorShareholder: false, priorYearEndDate: "" }, acqAvg0: { marketType: "kosdaq", acquisitionMode: "estimated", acquisitionStdMode: "monthly_avg", transferDatePriceAvg1Month: "95000", acquisitionDatePriceAvg1Month: "0" } } as any)) { const x = await run({ ...baseForm, ...(o as any) }); log("RATIO", k, x.errs.map((e: any) => e.message), x.status, JSON.stringify(x.json?.issues ?? "").slice(0, 300)); }
+});
+it("E carryover lot × bonus", async () => {
+  const L = clot({ shareCount: "1000", donorCapitalExpenditure: "1000000", donorGiftTaxAmount: "3000000", donorGiftTaxableValue: "40000000", acquisitionDate: "2025-09-20" });
+  const adj = { capitalAdjustments: [{ type: "bonus_capital_reserve", eventDate: "2026-01-05", ratio: "1", notes: "" }] };
+  show("BONUS none", await run(lotsForm([L], { shareCount: "1000", transferTotalPrice: "100000000" })));
+  show("BONUS 1:1 sell 2000", await run(lotsForm([L], { shareCount: "2000", transferTotalPrice: "100000000", ...adj })));
+});
+it("F step1 cause dropped / double", async () => {
+  const car = { acquisitionDate: "2025-09-20", acquisitionCause: "carryover_gift", donorAcquisitionDate: "2018-01-05", donorRelation: "spouse", donorAcquisitionPrice: "10000", donorCapitalExpenditure: "2000000", giftTaxAmount: "3000000", transferredAssetValue: "70000000", giftTaxableValue: "70000000" };
+  const P = { id: "p", acquisitionDate: "2025-09-20", acquisitionCause: "purchase", shareCount: "1000", perShareAcquisitionPrice: "70000" };
+  const C = clot({ shareCount: "1000", perShareAcquisitionPrice: "70000", donorCapitalExpenditure: "2000000", donorGiftTaxAmount: "3000000", donorGiftTaxableValue: "70000000" });
+  show("F single", await run({ ...baseForm, ...car, perShareAcquisitionPrice: "70000" }));
+  show("F step1 carry + lot purchase", await run(lotsForm([P], car)));
+  const dbl = await run(lotsForm([C], car)); show("F step1 carry + lot carry", dbl); log("   body", { c: dbl.body.acquisitionCause, cap: dbl.body.donorCapitalExpenditure, gt: dbl.body.giftTaxAmount, lot: dbl.body.acquisitionLots[0] });
+  const a = await post({ items: [dbl.body], deductionMode: "aggregate" }); log("   agg1", a.json.result?.totalCalculatedTax);
+  show("F step1 purchase + lot carry", await run(lotsForm([C], { acquisitionDate: "2025-09-20" })));
+  const inh = { acquisitionDate: "2025-09-20", acquisitionCause: "inheritance", decedentAcquisitionDate: "2015-01-05" };
+  show("F inh single", await run({ ...baseForm, ...inh, perShareAcquisitionPrice: "70000" }));
+  show("F step1 inh + lot purchase", await run(lotsForm([P], inh)));
+});
+it("G mixed same rate", async () => {
+  const L1 = clot({}), L2 = clot({ id: "c2", donorAcquisitionDate: "2017-01-05", donorRelation: "lineal", donorAcquisitionPrice: "65000" });
+  for (const [k, o] of Object.entries({ minorUnlisted: { marketType: "unlisted", isMajorShareholder: false, selfShareRatio: "0.1", selfMarketCap: "100000000", isOnMarketTransaction: false }, smeMajor: { isSmallMediumEnterprise: true } } as any)) {
+    const s = (q: string, tp: string) => ({ ...(o as any), shareCount: q, transferTotalPrice: tp });
+    show(`MIX2 lots ${k}`, await run(lotsForm([L1, L2], s("1000", "100000000"))));
+    show(`MIX2 split ${k}`, await run({ ...lotsForm([L1, L2], o), acquisitionActualInputMode: "per_share", lotsMode: "split", transferLots: [{ id: "t1", transferDate: "2026-05-10", shareCount: "1000", perShareTransferPrice: "100000" }] }));
+    const one = (l: any) => run({ ...baseForm, ...s("500", "50000000"), acquisitionDate: l.acquisitionDate, acquisitionCause: "carryover_gift", donorAcquisitionDate: l.donorAcquisitionDate, donorRelation: l.donorRelation, donorAcquisitionPrice: l.donorAcquisitionPrice, perShareAcquisitionPrice: "40000" });
+    const a = await one(L1), b = await one(L2);
+    const agg = await post({ items: [a.body, b.body], deductionMode: "aggregate" }); log("  two items", a.errs.length, b.errs.length, agg.status, agg.json.result?.totalTransferIncome, agg.json.result?.totalTaxBase, agg.json.result?.totalCalculatedTax, agg.json.result?.items?.map((i: any) => i.carryoverDetail?.outcome));
+  }
+});

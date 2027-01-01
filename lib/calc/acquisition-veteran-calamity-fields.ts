@@ -52,7 +52,7 @@ export interface VeteranLoanFlags {
   visible: boolean;
   /** 카드 켬 + 취득일이 판정 범위 안 — 칸·body·⑧의 기준 */
   on: boolean;
-  /** 카드는 켜졌으나 취득일이 판정 범위(2011.1.1.~2026.12.31.) 밖 */
+  /** 카드는 켜졌으나 취득일이 판정 범위(2011.1.1.~2029.12.31.) 밖 */
   outOfRange: boolean;
   /** 주택이면 전용면적으로 가른 호(미입력이면 undefined) */
   clause: "ho1" | "ho2" | undefined;

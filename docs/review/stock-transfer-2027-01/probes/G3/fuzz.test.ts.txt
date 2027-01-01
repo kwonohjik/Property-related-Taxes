@@ -1,0 +1,49 @@
+import { it } from "vitest";
+import { form, baseForm, log, post } from "./_h";
+import { buildStockTransferApiBody } from "@/lib/calc/stock-transfer-tax-api";
+import { validateAllSteps } from "@/lib/calc/stock-transfer-tax-validate";
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const lot = (o: any) => ({ id: "a1", acquisitionDate: "2022-03-10", acquisitionCause: "purchase", shareCount: "1000", perShareAcquisitionPrice: "40000", decedentAcquisitionDate: "", ...o });
+const est = { acquisitionMode: "estimated", transferDatePriceAvg1Month: "95000", acquisitionDatePriceAvg1Month: "35000", listingDate: "2024-03-04", listingDatePriceAvg1Month: "60000", unlistedValuationMode: "simple", unlistedDetailMode: "simple",
+  transferYearNetIncomePerShare: "9000", transferYearNetAssetPerShare: "80000", listingYearNetIncomePerShare: "6000", listingYearNetAssetPerShare: "50000", acquisitionYearNetIncomePerShare: "3000", acquisitionYearNetAssetPerShare: "30000" };
+const carry = { acquisitionDate: "2025-08-10", acquisitionCause: "carryover_gift", donorAcquisitionDate: "2018-01-05", donorRelation: "spouse", donorAcquisitionPrice: "10000", donorCapitalExpenditure: "500000", giftTaxAmount: "3000000", transferredAssetValue: "40000000", giftTaxableValue: "40000000" };
+const fs = { marketType: "foreign_stock", yearsResidentInKorea: "10", isListedForeignCorp: true, perShareTransferPriceForeign: "100", transferExchangeRate: "1300", perShareAcquisitionPriceForeign: "50", acquisitionExchangeRate: "1200", filingType: "final", filingDate: "2027-05-31" };
+const bases: Record<string, any> = {
+  single: { ...baseForm, actualExpenses: "100000", combinedShareRatio: "", preliminaryPaidTax: "0" },
+  kosdaqEst: { ...baseForm, marketType: "kosdaq", ...est }, postList: { ...baseForm, marketType: "kosdaq", ...est, acquisitionStdMode: "post_listing" }, haltA: { ...baseForm, marketType: "kosdaq", ...est, acquisitionStdMode: "halt_acquisition" },
+  unlistedEst: { ...baseForm, marketType: "unlisted", ...est, unlistedSameBizYearToggle: false },
+  saleCase: { ...baseForm, marketType: "unlisted", ...est, acquisitionMode: "sale_case", acquisitionMarketSamplePrice: "38000", acquisitionMarketSampleDate: "2022-03-10" },
+  carry: { ...baseForm, ...carry }, carryEst: { ...baseForm, marketType: "kosdaq", ...carry, donorAcquisitionMethod: "estimated", donorAcquisitionStdPrice: "9000", transferDatePriceAvg1Month: "95000" },
+  inh: { ...baseForm, acquisitionCause: "inheritance", decedentAcquisitionDate: "2015-01-05", familyBusinessInheritance: true, fbDecedentPerSharePrice: "5000", fbDecedentCapitalExpenditure: "700000", fbCorpTotalAssets: "1000000000", fbCorpNonBusinessAssets: "300000000" },
+  oa: { ...baseForm, marketType: "other_asset", isQualifyingBlockShareholder: true, isHeavyRealEstateForRate: false, blockShareholderRealEstateRatio: "60", blockShareholderOwnershipRatio: "70", cumulativeTransferRatio: "60", nblRatioOfCorpAssets: "60", aggregationFirstTransferDate: "2025-01-05", priorTransferPrice: "1000", priorAcquisitionPrice: "500", priorExpenses: "10", priorShareCount: "10", priorMajorShareholderTax: "0", crossClause8TaxBase: "0", realEstateGroupBasicDeductionUsed: "0" },
+  under: { ...baseForm, filingType: "revised", filingViolation: "under_report", originalFiledTax: "1000000", priorPaidTax: "100", interestSurcharge: "0", isFraudulent: true, fraudulentPortion: "1000", unpaidTax: "1000", paymentDeadline: "2026-08-31", actualPaymentDate: "2026-10-01" },
+  preDeem: { ...baseForm, acquisitionDate: "1984-05-01", preDeemedActualPricePerShare: "10000", preDeemedPpiRatio: "1.2" },
+  adj: { ...baseForm, capitalAdjustments: [{ type: "bonus_capital_reserve", eventDate: "2024-01-05", ratio: "0.5", notes: "" }] },
+  fbFs: { ...baseForm, ...fs }, fsCarry: { ...baseForm, ...fs, acquisitionDate: "2025-08-10", acquisitionCause: "carryover_gift", donorAcquisitionDate: "2018-01-05", donorRelation: "spouse", donorAcquisitionModeFS: "actual", donorPerShareAcquisitionPriceForeign: "10", donorAcquisitionExchangeRate: "1100", donorCapitalExpenditureForeign: "10", donorCapitalExpenditureExchangeRate: "1100", giftTaxAmount: "1000", transferredAssetValue: "1000", giftTaxableValue: "1000", hasForeignTax: true, foreignTaxPaidForeign: "10", foreignTaxExchangeRate: "1300" },
+  rp: { ...baseForm, rpTransferOn: true, rpAcquisitionOn: true },
+  lots: { ...baseForm, perShareAcquisitionPrice: "", acquisitionActualInputMode: "lots", acquisitionLots: [lot({})] },
+  split: { ...baseForm, perShareAcquisitionPrice: "", lotsMode: "split", costAllocationMethod: "specific", acquisitionLots: [lot({ acquisitionDate: "2025-08-10", acquisitionCause: "carryover_gift", donorAcquisitionDate: "2018-01-05", donorRelation: "spouse", donorAcquisitionPrice: "10000", donorCapitalExpenditure: "5", donorGiftTaxAmount: "5", donorGiftTaxableValue: "50000" }), lot({ id: "a2" }), lot({ id: "a3", acquisitionCause: "inheritance", decedentAcquisitionDate: "2015-01-05", shareCount: "10" }), lot({ id: "a4", acquisitionCause: "merger_split", preMergerAcquisitionDate: "2015-01-05", shareCount: "10" })], transferLots: [{ id: "t1", transferDate: "2026-05-10", shareCount: "1000", perShareTransferPrice: "100000" }], specificMatchings: [{ transferLotId: "t1", acquisitionLotId: "a1", shareCount: "500" }, { transferLotId: "t1", acquisitionLotId: "a2", shareCount: "500" }] },
+};
+const vals = ["", "0", "1.5", "150", "-5", "1,234,567", "99999999999", "999999999999999999999", ".", "0.00001", "2026-13-45", "2026-02-30", "1970-01-01", "2030-01-01", "2026-05-10", "2026-05-09", "2026-05-11"];
+function* mut(b: any): Generator<[string, any]> {
+  for (const k of Object.keys(b)) {
+    if (typeof b[k] === "string") { const isDate = /Date$|Deadline$/.test(k); const isNum = /^[\d.,]+$/.test(b[k]) ; if (!isDate && !isNum && b[k] !== "") continue;
+      for (const v of vals) { const dv = /^\d{4}-/.test(v); if (v !== "" && isDate !== dv) continue; yield [`${k}=${v}`, { ...b, [k]: v }]; } }
+    else if (typeof b[k] === "boolean") yield [`${k}=${!b[k]}`, { ...b, [k]: !b[k] }];
+    else if (Array.isArray(b[k])) for (let i = 0; i < b[k].length; i++) for (const [n, s] of mut(b[k][i])) yield [`${k}[${i}].${n}`, { ...b, [k]: b[k].map((z: any, j: number) => j === i ? s : z) }];
+  }
+}
+it("fuzz", async () => {
+  const tally: any = {};
+  for (const [bn, b] of Object.entries(bases)) for (const [name, o] of [["BASE", b] as [string, any], ...mut(b)]) {
+    const f = form(o); let e8: string[]; try { e8 = validateAllSteps(f).filter((e) => e.severity === "error").map((e) => e.message); } catch (e) { log("THROW8", bn, name, String(e)); continue; }
+    let body; try { body = buildStockTransferApiBody(f); } catch (e) { log(e8.length ? "THROW4b" : "THROW4", bn, name, String(e)); continue; }
+    let r: any; try { r = await post(body); } catch (e) { log(e8.length ? 'ROUTETHROWb' : 'ROUTETHROW', bn, name, String(e).slice(0, 120)); continue; } const k = `${bn} ${e8.length ? "X" : "O"}/${r.status}`; tally[k] = (tally[k] ?? 0) + 1;
+    if (name === "BASE" && (e8.length || r.status !== 200)) log("BASEBAD", bn, e8, r.status, r.json);
+    if (!e8.length && r.status !== 200) log("M8pass", bn, name, r.status, JSON.stringify(r.json.error ?? r.json).slice(0, 260));
+    if (r.status >= 500) log("S500", bn, name, r.status, e8);
+    if (e8.length && r.status === 200) log("M12pass", bn, name, e8[0].slice(0, 90));
+    if (r.status === 200 && !e8.length) { const q = r.json.result; for (const [kk, v] of Object.entries(q)) if (typeof v === "number" && (v < 0 || !Number.isFinite(v)) && !/Income|Gain/.test(kk)) log("NEG", bn, name, kk, v); }
+  }
+  log(tally);
+}, 900000);

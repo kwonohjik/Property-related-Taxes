@@ -1,0 +1,182 @@
+/** @vitest-environment jsdom */
+import React, { useState } from "react";
+import { describe, it, expect, vi, afterEach } from "vitest";
+import { render, cleanup, fireEvent, waitFor, screen } from "@testing-library/react";
+
+vi.mock("@/lib/kiwoom/tr/ka10001", () => ({
+  fetchStockInfo: vi.fn(async ({ stockCode }: { stockCode: string }) => ({
+    stockCode, stockName: "X", marketType: "kospi", marketCap: 1, listedShares: 1,
+    tradingHalt: false, adminIssue: stockCode === "111111",
+  })),
+}));
+vi.mock("@/lib/kiwoom/tr/ka10081", () => ({
+  // 평일 전부 거래, 2015-02-18~20 설 연휴 휴장. 종가 = 10000 + 일(day)*100
+  fetchDailyChart: vi.fn(async ({ baseDateIso, fromDateIso }: { baseDateIso: string; fromDateIso: string }) => {
+    const out: { date: string; close: number }[] = [];
+    const d = new Date(fromDateIso + "T00:00:00Z");
+    while (d.toISOString().slice(0, 10) <= baseDateIso) {
+      const iso = d.toISOString().slice(0, 10);
+      if (![0, 6].includes(d.getUTCDay()) && !["2015-02-18", "2015-02-19", "2015-02-20"].includes(iso))
+        out.push({ date: iso, close: 10000 + d.getUTCDate() * 100 });
+      d.setUTCDate(d.getUTCDate() + 1);
+    }
+    return out;
+  }),
+}));
+
+import { POST } from "@/app/api/kiwoom/transfer-1month/route";
+import { Pre1MonthClosingPriceTable } from "@/components/calc/stock-transfer/Pre1MonthClosingPriceTable";
+import { PostListingValuationCard } from "@/components/calc/stock-transfer/PostListingValuationCard";
+import { TransferStdPriceSection } from "@/components/calc/stock-transfer/TransferStdPriceSection";
+import { createInitialStockFormData } from "@/lib/stores/calc-wizard-stock-form";
+import type { StockTransferFormData } from "@/lib/stores/calc-wizard-stock-form";
+import { buildStockTransferApiBody } from "@/lib/calc/stock-transfer-tax-api";
+import { validateAllSteps } from "@/lib/calc/stock-transfer-tax-validate";
+import { stockTransferInputSchema, addStockRefines } from "@/lib/api/stock-transfer-tax-schema";
+import { coerceDates } from "@/lib/api/date-coerce";
+import { STOCK_DATE_FIELDS } from "@/lib/api/stock-transfer-date-fields";
+import { buildEngineInput } from "@/lib/api/stock-transfer-engine-input";
+import { calculateStockTransferTax } from "@/lib/tax-engine/stock-transfer/stock-transfer-tax";
+import { buildOneMonthAfterListingSlots } from "@/lib/kiwoom/calendar";
+
+afterEach(cleanup);
+
+function full(form: StockTransferFormData) {
+  const v = validateAllSteps(form).filter((e) => e.severity === "error").map((e) => e.field);
+  const body = buildStockTransferApiBody(form);
+  const p = addStockRefines(stockTransferInputSchema).safeParse(body);
+  if (!p.success) return { v, zod: p.error.issues.map((i) => i.path.join(".") + ":" + i.message) };
+  const r = calculateStockTransferTax(buildEngineInput(coerceDates(p.data as Record<string, unknown>, [...STOCK_DATE_FIELDS])));
+  return { v, body: { t: body.transferDatePriceAvg1Month, a: body.acquisitionDatePriceAvg1Month, l: body.listingDatePriceAvg1Month },
+    acq: r.acquisitionPrice, gain: r.capitalGain, tax: r.calculatedTax };
+}
+const base = (o: Partial<StockTransferFormData>): StockTransferFormData => ({
+  ...createInitialStockFormData(), securityName: "테스트", marketType: "kosdaq", isMajorShareholder: true,
+  selfShareRatio: "60", selfMarketCap: "6000000000", priorYearEndDate: "2025-12-31",
+  acquisitionDate: "2020-01-02", transferDate: "2026-06-01", shareCount: "10000", totalIssuedShares: "1000000",
+  transferPriceMode: "actual", transferActualInputMode: "per_share", perShareTransferPrice: "30000", transferTotalPrice: "",
+  filingType: "preliminary", filingDate: "2026-08-31", acquisitionMode: "estimated", ...o,
+}) as StockTransferFormData;
+
+let latest: StockTransferFormData;
+function Host({ init, C }: { init: StockTransferFormData; C: React.ComponentType<{ form: StockTransferFormData; onChange: (p: Partial<StockTransferFormData>) => void }> }) {
+  const [f, set] = useState(init);
+  latest = f;
+  return <C form={f} onChange={(p) => set((s) => ({ ...s, ...p }))} />;
+}
+const typeDate = (c: HTMLElement, y: string, m: string, d: string) => {
+  const inputs = Array.from(c.querySelectorAll("input")).filter((i) => ["YYYY", "MM", "DD", "연도", "월", "일"].includes(i.placeholder) || i.getAttribute("aria-label")?.match(/연도|월|일/));
+  fireEvent.change(inputs[0], { target: { value: y } });
+  fireEvent.change(inputs[1], { target: { value: m } });
+  fireEvent.change(inputs[2], { target: { value: d } });
+};
+
+describe("P1 상장일 변경", () => {
+  it("옛 종가가 새 일자에 위치대로 붙는다", () => {
+    const old = buildOneMonthAfterListingSlots("2021-03-02");
+    const closes = old.map((d) => ([0, 6].includes(new Date(d).getUTCDay()) ? "" : d < "2021-03-16" ? "20000" : "10000"));
+    const init = base({ acquisitionStdMode: "post_listing", unlistedDetailMode: "simple", listingStdInputMode: "daily",
+      listingDate: "2021-03-02", listingPriceDates: old, listingPriceClosing: closes, transferDatePriceAvg1Month: "20000",
+      listingYearNetIncomePerShare: "5000", listingYearNetAssetPerShare: "5000", acquisitionYearNetIncomePerShare: "4000", acquisitionYearNetAssetPerShare: "4000" });
+    console.log("BEFORE", JSON.stringify(full(init)));
+    const { container } = render(<Host init={init} C={PostListingValuationCard} />);
+    typeDate(container, "2021", "06", "01");
+    const pairs = latest.listingPriceDates.map((d, i) => `${d}=${latest.listingPriceClosing[i]}`).filter((s) => !s.endsWith("="));
+    console.log("AFTER date", latest.listingDate, "cells", pairs.length, pairs.slice(0, 3));
+    console.log("AFTER", JSON.stringify(full(latest)));
+  });
+});
+
+describe("P2 휴장 anchor 보정 + 일자별 표", () => {
+  it("표 일자·요약·수정", async () => {
+    const res = await POST(new Request("http://x", { method: "POST", body: JSON.stringify({ stockCode: "005930", baseDate: "2015-02-19", axis: "acquisition" }) }));
+    const data = await res.json();
+    const closings = data.closingPrices.map((c: number | null) => (c ? String(c) : ""));
+    const init = base({ acquisitionDate: "2015-02-19", acquisitionStdInputMode: "daily", acquisitionStdMode: "monthly_avg",
+      acquisitionPriceDates: data.slotDates, acquisitionPriceClosing: closings, acquisitionDatePriceAvg1Month: String(data.average), transferDatePriceAvg1Month: "30000" });
+    console.log("route", data.anchorDate, data.slotDates[0], data.slotDates.at(-1), "avg", data.average, "days", data.tradingDays);
+    console.log("stored", JSON.stringify(full(init)));
+    const T = ({ form, onChange }: any) => <Pre1MonthClosingPriceTable form={form} onChange={onChange} axis="acquisition" />;
+    const { container } = render(<Host init={init} C={T} />);
+    const slots = Array.from(container.querySelectorAll("[data-slot-idx]")).slice(0, 4).map((s) => s.textContent + "|" + (s.querySelector("input")?.value ?? ""));
+    console.log("table head", slots);
+    console.log("summary", container.textContent!.match(/거래일\s*\d+일.{0,80}/)?.[0]);
+    // 표에 보이는 첫 입력칸을 같은 값으로 다시 입력 (값 1원 변경 후 원복)
+    const input = container.querySelector("[data-slot-idx] input") as HTMLInputElement;
+    const orig = input.value.replace(/,/g, "");
+    fireEvent.change(input, { target: { value: String(Number(orig) + 1) } });
+    fireEvent.change(container.querySelector("[data-slot-idx] input")!, { target: { value: orig } });
+    console.log("after touch stored avg", latest.acquisitionDatePriceAvg1Month, "filled", latest.acquisitionPriceClosing.filter(Boolean).length);
+    console.log("after", JSON.stringify(full(latest)));
+  });
+});
+
+describe("P3 daily→direct→daily", () => {
+  it("표 요약 ≠ 저장 평균", () => {
+    const init = base({ acquisitionStdMode: "monthly_avg", acquisitionDatePriceAvg1Month: "10000", transferStdInputMode: "daily" });
+    const { container, getByText } = render(<Host init={init} C={TransferStdPriceSection} />);
+    const input = container.querySelector("[data-slot-idx] input") as HTMLInputElement;
+    fireEvent.change(input, { target: { value: "20000" } });
+    console.log("daily stored", latest.transferDatePriceAvg1Month);
+    fireEvent.click(getByText("직접 입력 (1개월 평균 단일 숫자)"));
+    const direct = Array.from(container.querySelectorAll("input")).find((i) => i.placeholder.includes("1개월 종가평균"))!;
+    fireEvent.change(direct, { target: { value: "25000" } });
+    fireEvent.click(getByText("일자별 입력 (자동 평균 산정)"));
+    console.log("mode", latest.transferStdInputMode, "stored", latest.transferDatePriceAvg1Month, "table", container.textContent!.match(/거래일\s*\d+일.{0,90}/)?.[0]);
+    console.log(JSON.stringify(full(latest)));
+  });
+});
+
+describe("P5 양도일만 거래정지", () => {
+  it("취득측 종가평균 10,000이 무시된다", () => {
+    const common = { transferDatePriceAvg1Month: "30000", acquisitionDatePriceAvg1Month: "10000",
+      transferYearNetIncomePerShare: "20000", transferYearNetAssetPerShare: "20000",
+      acquisitionYearNetIncomePerShare: "2000", acquisitionYearNetAssetPerShare: "2000" };
+    console.log("halt_transfer", JSON.stringify(full(base({ ...common, acquisitionStdMode: "halt_transfer", tradingHaltAtTransfer: true }))));
+  });
+});
+
+describe("P6 KOSPI 관리종목", () => {
+  it("route 409", async () => {
+    const res = await POST(new Request("http://x", { method: "POST", body: JSON.stringify({ stockCode: "111111", baseDate: "2026-06-01" }) }));
+    console.log(res.status, JSON.stringify(await res.json()));
+  });
+});
+
+import { POST as postPL } from "@/app/api/kiwoom/post-listing-1month/route";
+import { KiwoomStockNameAutocomplete } from "@/components/calc/stock-transfer/KiwoomStockNameAutocomplete";
+
+describe("P4 종목 교체", () => {
+  it("옛 종목의 1개월 평균·일자별 종가가 남는다", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => ({ matches: [
+      { stockCode: "222222", stockName: "B종목", marketCode: "10", marketName: "코스닥", marketTypeStore: "kosdaq", tradingHalt: false, adminIssue: false } ] }) })));
+    const init = base({ securityName: "A", securityCode: "111111", acquisitionStdMode: "monthly_avg",
+      transferDatePriceAvg1Month: "25000", acquisitionDatePriceAvg1Month: "10000" });
+    const W = ({ form, onChange }: any) => <KiwoomStockNameAutocomplete value={form.securityName} onChange={onChange} />;
+    const { container, findByText } = render(<Host init={init} C={W} />);
+    const input = container.querySelector("input")!;
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: "B" } });
+    const item = await findByText("B종목", {}, { timeout: 2000 });
+    fireEvent.mouseDown(item); fireEvent.click(item);
+    console.log("code", latest.securityCode, latest.securityName, latest.transferDatePriceAvg1Month, latest.acquisitionDatePriceAvg1Month);
+    console.log(JSON.stringify(full(latest)));
+    vi.unstubAllGlobals();
+  });
+});
+
+describe("P6b post-listing 관리종목", () => {
+  it("409", async () => {
+    const res = await postPL(new Request("http://x", { method: "POST", body: JSON.stringify({ stockCode: "111111", listingDate: "2015-03-02" }) }));
+    console.log("PL", res.status, JSON.stringify(await res.json()));
+  });
+});
+
+describe("P7 순자산 단독 1원", () => {
+  it("Number 곱", () => {
+    const f = base({ marketType: "unlisted", acquisitionMode: "estimated", netAssetOnlyReason: "liquidation_or_owner_death" as any, acquisitionNetAssetOnlyReason: "liquidation_or_owner_death" as any,
+      transferActualInputMode: "total", transferTotalPrice: "20000000001", perShareTransferPrice: "",
+      transferYearNetAssetPerShare: "1000000", acquisitionYearNetAssetPerShare: "999998", shareCount: "100", totalIssuedShares: "1000" });
+    console.log(JSON.stringify(full(f)), "BigInt", String(20000000001n * 999998n / 1000000n));
+  });
+});

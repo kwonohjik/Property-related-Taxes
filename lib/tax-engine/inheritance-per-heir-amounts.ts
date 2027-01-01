@@ -8,6 +8,8 @@ import { resolveAllocationsByHeir } from "./inheritance-allocation-deductions";
 import { computeDebtByHeirWithFuneralCap } from "./inheritance-allocation-deductions";
 import { computeExemptByHeir } from "./inheritance-allocation-deductions";
 import { computePresumedByHeir } from "./inheritance-allocation-deductions";
+import { fillUnassignedDebtsByReceived } from "./inheritance-allocation-deductions";
+import { unassignedDebtRule } from "./inheritance-unassigned-debt";
 import { computeLegalShares } from "./inheritance-legal-share";
 import { allocationDebtItems } from "./inheritance-tax-estate-steps";
 import type { runEstateValuationSteps } from "./inheritance-tax-estate-steps";
@@ -24,24 +26,30 @@ export function aggregatePerHeirAmounts(
 ) {
   const legal = computeLegalShares(input.heirs);
   const valuated = new Map(estate.valuationResults.map((v) => [v.estateItemId, v.valuatedAmount]));
+  const debtItems = allocationDebtItems(input, estate.collateralDebts);
+  const received = resolveAllocationsByHeir(input.estateItems, (it) => valuated.get(it.id) ?? 0, legal);
+  const debts = computeDebtByHeirWithFuneralCap(debtItems, legal, estate.funeralDeduction, estate.legacyAggregateDebts);
+  const presumed = computePresumedByHeir(
+    input.presumedItems ?? [],
+    new Map((estate.presumedDetail?.items ?? []).map((r) => [r.id, r.addedAmount])),
+    legal,
+  );
+  // 법정상속인이 없을 때 배부표(inheritance-allocation.ts)와 같은 금액을 §27 분자·§24 한도에서도 뺀다. 부담자를 고르게 하는 구성에는
+  //   넣지 않은 최소 장례비만 온다(나머지는 ⑧·⑫가 막는다)
+  const rule = unassignedDebtRule(input.heirs, input.estateItems, estate.cutoffFilteredGifts);
+  if (rule !== "legal_share" && rule !== "corporate_bequest") {
+    const receivedAll = new Map(input.heirs.map((h) => [h.id, (received.get(h.id) ?? 0) + (presumed.get(h.id) ?? 0)]));
+    fillUnassignedDebtsByReceived(debts, receivedAll, debtItems, estate.funeralDeduction, estate.legacyAggregateDebts);
+  }
   return {
     /** 받은 상속재산(평가액 — 아무것도 빼지 않은 금액) */
-    received: resolveAllocationsByHeir(input.estateItems, (it) => valuated.get(it.id) ?? 0, legal),
-    debts: computeDebtByHeirWithFuneralCap(
-      allocationDebtItems(input, estate.collateralDebts),
-      legal,
-      estate.funeralDeduction,
-      estate.legacyAggregateDebts,
-    ),
+    received,
+    debts,
     exempt: computeExemptByHeir(
       [...(input.exemptions ?? []), ...estate.legacyCulturalNonTaxable.exemptionItems],
       new Map((estate.exemptionDetail?.itemResults ?? []).map((r) => [r.ruleId, r.exemptAmount])),
       legal,
     ),
-    presumed: computePresumedByHeir(
-      input.presumedItems ?? [],
-      new Map((estate.presumedDetail?.items ?? []).map((r) => [r.id, r.addedAmount])),
-      legal,
-    ),
+    presumed,
   };
 }

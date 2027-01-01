@@ -74,6 +74,7 @@ export {
   deriveFBHeirIsAdult,
   deriveFBHeirOfficerByDeadline,
   deriveFBHeirCEOWithinTwoYears,
+  fbHeirCEODeadline,
   deriveFBHeirEngagement,
   suggestFBOperatingYears,
   resolveFamilyBusinessRequirements,

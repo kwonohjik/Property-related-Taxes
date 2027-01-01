@@ -1,0 +1,32 @@
+import { it } from "vitest";
+import { run, post, baseForm, log } from "./_h";
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const causes: [string, any, any][] = [
+  ["purchase", {}, {}], ["rights_issue", {}, {}], ["bonus_taxed", {}, {}],
+  ["inheritance", { decedentAcquisitionDate: "2015-01-05" }, { decedentAcquisitionDate: "2015-01-05" }],
+  ["inh+fb", { decedentAcquisitionDate: "2015-01-05", familyBusinessInheritance: true, fbDecedentPerSharePrice: "5000", fbDecedentCapitalExpenditure: "700000", fbCorpTotalAssets: "1000000000", fbCorpNonBusinessAssets: "300000000" }, { decedentAcquisitionDate: "2015-01-05", familyBusinessInheritance: true, fbDecedentPerSharePrice: "5000", fbDecedentCapitalExpenditure: "700000", fbCorpTotalAssets: "1000000000", fbCorpNonBusinessAssets: "300000000" }],
+  ["gift", {}, {}],
+  ["carryA", { donorAcquisitionDate: "2018-01-05", donorRelation: "spouse", donorAcquisitionPrice: "1000", donorCapitalExpenditure: "500000", giftTaxAmount: "3000000", transferredAssetValue: "70000000", giftTaxableValue: "90000000" },
+    { donorAcquisitionDate: "2018-01-05", donorRelation: "spouse", donorAcquisitionPrice: "1000", donorCapitalExpenditure: "500000", donorGiftTaxAmount: "3000000", donorGiftTaxableValue: "90000000" }],
+  ["merger_split", { preMergerAcquisitionDate: "2016-02-02" }, { preMergerAcquisitionDate: "2016-02-02" }],
+];
+const pick = (r: any) => r ? { a: r.acquisitionPrice, e: r.expenses, i: r.transferIncome, tb: r.taxBase, rate: r.appliedRate, c: r.calculatedTax, f: r.finalTax, l: r.localIncomeTax, s: r.carryoverDetail?.outcome ?? r.carryoverOutcome } : r;
+it("one lot = single", async () => {
+  let n = 0;
+  for (const m of ["kospi", "kosdaq", "unlisted", "other_asset"]) for (const [c0, co, lo] of causes) for (const acqDate of ["1984-05-01", "2024-07-10", "2025-05-10", "2025-05-11", "2025-09-20"]) for (const price of ["70000", "120000", "70001"]) for (const exp of ["0", "1234567"]) for (const sme of [true, false]) for (const maj of [true, false]) {
+    const c = c0 === "inh+fb" ? "inheritance" : c0 === "carryA" ? "carryover_gift" : c0;
+    const common: any = { ...baseForm, marketType: m, isHeavyRealEstateForRate: m === "other_asset", isOnMarketTransaction: false, isMajorShareholder: maj, ...(maj ? {} : { selfShareRatio: "0.1", selfMarketCap: "100000000" }), isSmallMediumEnterprise: sme, expenseMode: "actual", actualExpenses: exp, acquisitionDate: acqDate };
+    const s = await run({ ...common, acquisitionCause: c, ...co, perShareAcquisitionPrice: price, ...(c0 === "carryA" ? { transferredAssetValue: String(Number(price) * 1000) } : {}) });
+    const lot = [{ id: "a1", acquisitionDate: acqDate, acquisitionCause: c, shareCount: "1000", perShareAcquisitionPrice: price, ...lo }];
+    const L = await run({ ...common, acquisitionActualInputMode: "lots", perShareAcquisitionPrice: "", acquisitionLots: lot });
+    const P = await run({ ...common, lotsMode: "split", perShareAcquisitionPrice: "", acquisitionLots: lot, transferLots: [{ id: "t1", transferDate: "2026-05-10", shareCount: "1000", perShareTransferPrice: "100000" }] });
+    const M = await run({ ...common, lotsMode: "split", costAllocationMethod: "moving_avg", perShareAcquisitionPrice: "", acquisitionLots: lot, transferLots: [{ id: "t1", transferDate: "2026-05-10", shareCount: "400", perShareTransferPrice: "100000" }, { id: "t2", transferDate: "2026-05-10", shareCount: "600", perShareTransferPrice: "100000" }] });
+    const P2 = await run({ ...common, lotsMode: "split", perShareAcquisitionPrice: "", acquisitionLots: lot, transferLots: [{ id: "t1", transferDate: "2026-05-10", shareCount: "400", perShareTransferPrice: "100000" }, { id: "t2", transferDate: "2026-05-10", shareCount: "600", perShareTransferPrice: "100000" }] });
+    n++;
+    const key = [m, c0, acqDate, price, exp, sme, maj].join("|");
+    const js = [s, L, P, M, P2].map((x) => JSON.stringify(x.status === 200 && !x.errs.length ? pick(x.r) : { st: x.status, e: x.errs.map((e) => e.message.slice(0, 90)) }));
+    if (new Set(js).size > 1) log("DIFF", key, "\n  single", js[0], "\n  lots  ", js[1], "\n  split1", js[2], "\n  movavg", js[3], "\n  split2", js[4]);
+  }
+  log("N", n);
+}, 900000);
+void post;

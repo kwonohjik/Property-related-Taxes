@@ -1,0 +1,24 @@
+import { it } from "vitest";
+import { run, post, baseForm, log } from "./_h";
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const p = (x: any) => ({ e8: x.errs.map((e: any) => e.message.slice(0, 60)), st: x.status, tp: x.r?.transferPrice, ap: x.r?.acquisitionPrice, ex: x.r?.expenses, inc: x.r?.transferIncome, tb: x.r?.taxBase, rate: x.r?.appliedRate, tax: x.r?.calculatedTax, loc: x.r?.localIncomeTax, cd: x.r?.carryoverDetail?.outcome });
+it("F1 other_asset lot carryover", async () => {
+  const lot = (o: any = {}) => ({ id: "a1", acquisitionDate: "2025-09-20", acquisitionCause: "carryover_gift", shareCount: "1000", perShareAcquisitionPrice: "70000", donorAcquisitionDate: "2018-01-05", donorRelation: "spouse", donorAcquisitionPrice: "10000", donorGiftTaxAmount: "3000000", donorGiftTaxableValue: "70000000", ...o });
+  const oa = { ...baseForm, marketType: "other_asset", isMajorShareholder: false, selfShareRatio: "", selfMarketCap: "", isHeavyRealEstateForRate: true, perShareAcquisitionPrice: "" };
+  const single = await run({ ...oa, acquisitionDate: "2025-09-20", perShareAcquisitionPrice: "70000", acquisitionCause: "carryover_gift", donorAcquisitionDate: "2018-01-05", donorRelation: "spouse", donorAcquisitionPrice: "10000", giftTaxAmount: "3000000", transferredAssetValue: "70000000", giftTaxableValue: "70000000" });
+  log("F1 단건", p(single));
+  const L = await run({ ...oa, acquisitionActualInputMode: "lots", acquisitionLots: [lot()] }); log("F1 일자별", p(L), L.r?.warnings);
+  const S = await run({ ...oa, lotsMode: "split", acquisitionLots: [lot()], transferLots: [{ id: "t", transferDate: "2026-05-10", shareCount: "1000", perShareTransferPrice: "100000" }] }); log("F1 분할", p(S));
+  const G = await run({ ...oa, acquisitionActualInputMode: "lots", acquisitionLots: [lot({ acquisitionCause: "gift" })] }); log("F1 일자별 단순증여", p(G));
+  const agg = await post({ items: [L.body], deductionMode: "aggregate" }); log("F1 다종목", agg.status, agg.json.result?.totalFinalTax);
+  log("F1 filing", L.r?.lotMatchingDetail?.matched);
+  const st = { ...baseForm, perShareAcquisitionPrice: "" };
+  const A = await run({ ...st, acquisitionActualInputMode: "lots", acquisitionLots: [lot()] }); log("F2 주식 lot 배우자", p(A));
+  const D = await run({ ...st, acquisitionActualInputMode: "lots", acquisitionLots: [lot({ donorDeceased: true })] }); log("F2 주식 lot 배우자 사별(엔진 입력)", p(D), "body", D.body.acquisitionLots[0]);
+  const DS = await run({ ...st, acquisitionDate: "2025-09-20", perShareAcquisitionPrice: "70000", acquisitionCause: "carryover_gift", donorAcquisitionDate: "2018-01-05", donorRelation: "spouse", donorDeceased: true, donorAcquisitionPrice: "10000", giftTaxAmount: "3000000", transferredAssetValue: "70000000", giftTaxableValue: "70000000" }); log("F2 단건 사별", p(DS));
+  const sm = { ...st, isSmallMediumEnterprise: false };
+  void sm;
+});
+it("F3 pre-deemed carryover", async () => {
+  for (const c of ["gift", "carryover_gift"]) for (const d of ["1984-05-01", "2024-07-10"]) { const x = await run({ ...baseForm, acquisitionDate: d, perShareAcquisitionPrice: "70000", acquisitionCause: c, donorAcquisitionDate: "1980-01-05", donorRelation: "spouse" }); log("F3", c, d, p(x), x.r?.warnings?.map((w: any) => String(w.message ?? w).slice(0, 160))); }
+});

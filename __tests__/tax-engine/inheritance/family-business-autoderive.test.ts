@@ -165,3 +165,16 @@ describe("FB-21: 전 요건 자동충족 → eligible=true (통합)", () => {
     expect(r.detail.resolvedRequirements?.filingDeadline).toBe("2024-12-02");
   });
 });
+
+describe("대표이사 2년 기한의 만료일 — 민법 §157·§160·§161", () => {
+  it("말일이 토요일·공휴일이면 다음 날까지", () => {
+    // 2023-10-04 + 2년 = 2025-10-04(토) → 추석 연휴·한글날을 지나 2025-10-10(금)
+    expect(deriveFBHeirCEOWithinTwoYears("2025-10-10", "2023-10-04")).toBe(true);
+    expect(deriveFBHeirCEOWithinTwoYears("2025-10-11", "2023-10-04")).toBe(false);
+  });
+
+  it("기산일이 3월 1일이면 윤년 2월 29일까지(그 날이 토요일이라 3월 2일)", () => {
+    expect(deriveFBHeirCEOWithinTwoYears("2020-03-02", "2018-02-28")).toBe(true);
+    expect(deriveFBHeirCEOWithinTwoYears("2020-03-03", "2018-02-28")).toBe(false);
+  });
+});

@@ -142,6 +142,8 @@ export interface NblOtherFormSlice {
   nblOtherLegacyRelatedReselect: boolean;
   /** §104의3①4호나목 — 건축물(건물·시설물) 부속토지 여부. false=나대지 간주(종합합산 — 단 NBL2611-V1-A: 재산세 분류 «근거»(nblOtherPropertyTaxBasis)가 확인된 비종합합산 선언은 존중). true=시가표준액 2% 비교(지방세령§101①2호나목): 2% 이상이면 사용자 재산세 유형 적용, 2% 미달이면 종합합산 강제(바닥면적분만 별도합산 유지·아래 nblOtherBuildingFloorArea). */
   nblOtherHasBuilding: boolean;
+  /** 「지방세법 시행령」 §101① 단서 — 양도일 현재 건축물이 허가·사용승인 미이행(무허가 용도변경 포함). 별도합산만 배제한다. */
+  nblOtherUnapprovedBuilding: boolean;
   /**
    * NBL-STATE-HISTORY-U0 — 「소유기간 중 이 토지 위 건축물이 새로 생기거나 없어진 적이 있습니까?」 답. `""` = 아직 답하지 않음(⑧만 차단 — ⑫·엔진은 현행).
    * `changed`이면 `nblOtherStateEvents`가 판정에 쓰이고 「건축물 있음」 토글 대신 마지막 사건이 양도일 현재 유무를 정한다(`effectiveOtherHasBuildingOf`).

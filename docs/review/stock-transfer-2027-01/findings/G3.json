@@ -1,0 +1,188 @@
+{
+  "axis": "G3 — ⑧↔⑫ 격자·미정독 파일·안전망",
+  "findings": [
+    {
+      "id": "G3-01",
+      "title": "1단계 취득원인과 매수 건 취득원인이 모두 이월과세이면 증여자 자본적지출과 증여세 상당액이 두 번 공제된다",
+      "kind": "결함",
+      "severity": "high",
+      "locations": [
+        "lib/tax-engine/stock-transfer/stock-transfer-expenses.ts:72-82",
+        "lib/tax-engine/stock-transfer/stock-transfer-expenses.ts:157-168",
+        "lib/tax-engine/stock-transfer/stock-carryover.ts (buildStockScenarioABase)",
+        "lib/calc/stock-acquisition-cause.ts:119-124"
+      ],
+      "scenario": "코스피 대주주, 1,000주를 2026-05-10에 1억원에 양도. 2025-09-20 배우자 증여(평가액 1주 70,000원), 증여자 2018-01-05 취득 1주 10,000원, 증여자 자본적지출 2,000,000원, 증여세 3,000,000원(과세가액 70,000,000원). 1단계에서 취득원인 「이월과세」와 위 값을 넣고, 2단계 입력 방식을 「일자별 다건」으로 바꾼 뒤 매수 건 1건에도 같은 이월과세 값을 넣는다.",
+      "expected": "필요경비는 자본적지출 2,000,000 + 증여세 3,000,000 = 5,000,000원. 양도소득 100,000,000 − 10,000,000 − 5,000,000 = 85,000,000원, 산출세액 (85,000,000 − 2,500,000) × 20% = 16,500,000원(단건 입력 결과와 같아야 한다).",
+      "observed": "단건 입력: 경비 5,000,000 · 산출세액 16,500,000. 1단계 이월과세 + 매수 건 이월과세: ⑧ 오류 0 · route 200 · 경비 10,000,000 · 양도소득 80,000,000 · 산출세액 15,500,000(1,000,000원 적음). 1단계 원인을 「매매」로 두면 16,500,000으로 맞는다. 다종목 1건으로 보내도 15,500,000.",
+      "reachable": "route 도달 실측",
+      "law": "소득세법 §97의2①(2027.1.1. 시행본) 2호 「제97조제1항제2호에 따른 필요경비에는 거주자의 배우자 또는 직계존비속이 해당 자산에 대하여 지출한 같은 호에 따른 금액을 포함한다.」, 3호 「거주자가 해당 자산에 대하여 납부하였거나 납부할 증여세 상당액이 있는 경우 필요경비에 산입한다.」 같은 금액을 두 번 더할 근거가 없다.",
+      "prior_check": "S1~S9·G1·G2 findings와 observations N-01~N-18에 같은 항목 없음. stock-transfer-expenses.ts 주석은 「split은 종목 축 취득원인이 carryover_gift가 아니라 그 경로를 타지 않는다」를 겹치지 않는 근거로 적었다. 이 전제는 분할 모드에서만 참이다. PR-5(stock-split-lots-ui-bugfix.plan.md)가 단건 원인을 「매매」로 파생한 범위도 lotsMode==='split'뿐이라 일자별 다건(lotsMode==='single')은 빠졌다.",
+      "fix": "effectiveSingleAcquisitionCause가 일자별 다건(실가 + acquisitionActualInputMode 'lots')에서도 「매매」를 돌려주게 한다. 엔진에서도 매수 건이 있으면 종목 축의 §97의2①2호·3호 금액을 더하지 않는 가드를 둔다. 회귀 anchor는 「1단계 이월과세 + 매수 건 이월과세 = 단건」 등식.",
+      "probe": "__tests__/zz-probe-stock/G3/final.test.ts (F), __tests__/zz-probe-stock/G3/cause.test.ts"
+    },
+    {
+      "id": "G3-02",
+      "title": "1단계에 상속·이월과세·가업상속을 입력하고 2단계에서 「일자별 다건」을 고르면 그 내용이 안내 없이 버려지고 「매매」로 계산된다",
+      "kind": "결함",
+      "severity": "medium",
+      "locations": [
+        "app/calc/stock-transfer-tax/steps/Step2.tsx:407-411",
+        "lib/calc/stock-acquisition-cause.ts:119-124",
+        "lib/calc/stock-transfer-tax-validate-step2.ts:200-216"
+      ],
+      "scenario": "코스피 대주주 1,000주 1억원 양도. 1단계에서 취득원인 「상속」(상속개시일 2025-09-20, 피상속인 취득일 2015-01-05)을 넣고, 2단계 입력 방식을 「일자별 다건」으로 바꾼다. 자동으로 생긴 매수 행에 취득일·주식수·단가(70,000원)만 채운다. 행의 취득원인 기본값은 「매매」다.",
+      "expected": "상속이므로 보유기간은 피상속인 취득일부터 센다. (30,000,000 − 2,500,000) × 20% = 5,500,000원. 적어도 1단계 원인과 매수 건 원인이 다르다는 안내가 있어야 한다.",
+      "observed": "⑧ 오류·경고 0, route 200, 세율 30%, 산출세액 8,250,000원이고 결과 경고도 없다. 같은 조작으로 이월과세(증여자 단가 10,000원)는 16,500,000 → 8,250,000원이 되면서 비교표만 「배제 6,750,000 / 8,250,000」으로 남고, 가업상속은 14,502,000 → 5,500,000원이 된다. 1단계가 이월과세 + 증여자 환산이면 계산에 쓰이지 않는 양도일 기준시가를 ⑧이 계속 요구하고(⑫는 통과), 매매 매수 건 결과에도 「이월과세 적용」 안내가 붙는다.",
+      "reachable": "route 도달 실측",
+      "law": "소득세법 §104②1호 「상속받은 자산은 피상속인이 그 자산을 취득한 날」, 2호 「제97조의2제1항에 해당하는 자산은 증여자가 그 자산을 취득한 날」을 취득일로 본다.",
+      "prior_check": "S1~S9·G1·G2 findings와 observations N-01~N-18에 같은 항목 없음. S9-07은 다건 → 분할 전환 때 단가가 지워지는 문제, S4-06은 보유기간 표시 문제로 다르다. 분할 모드 전환은 첫 매수 건으로 1단계 값을 옮기는데 일자별 다건 전환만 빈 행을 만든다.",
+      "fix": "「일자별 다건」을 처음 고를 때 분할 전환처럼 1단계 취득일·원인·보조 칸을 첫 매수 행으로 옮긴다. 매수 행이 있는 상태에서 1단계 원인이 매매가 아니고 매수 건 원인과 다르면 안내한다. G3-01의 파생 규칙과 함께 고치면 쓰이지 않는 분모 요구와 「이월과세 적용」 안내도 없어진다.",
+      "probe": "__tests__/zz-probe-stock/G3/final.test.ts (F), __tests__/zz-probe-stock/G3/cause.test.ts, __tests__/zz-probe-stock/G3/both.test.ts, __tests__/zz-probe-stock/G3/stale.test.ts"
+    },
+    {
+      "id": "G3-03",
+      "title": "피상속인·증여자·합병 전 취득일이 상속개시일·증여일·양도일보다 늦어도 막지 않아 단기 30% 세율이나 음수 보유일수로 계산된다",
+      "kind": "결함",
+      "severity": "medium",
+      "locations": [
+        "lib/calc/stock-transfer-tax-validate-step1.ts:405-491",
+        "lib/calc/stock-transfer-required-inputs.ts:112-149",
+        "lib/api/stock-transfer-tax-refines.ts:44-54"
+      ],
+      "scenario": "코스피 대주주, 취득원인 「상속」, 상속개시일 2022-03-10, 양도일 2026-05-10. 피상속인 취득일의 연도를 잘못 쳐 2025-09-05(상속개시일 뒤) 또는 2026-09-05(양도일 뒤)로 넣는다.",
+      "expected": "피상속인은 상속개시일 뒤에 주식을 취득할 수 없으므로 ⑧과 ⑫가 날짜 순서 오류로 막아야 한다. 정상 입력(2015-09-05)은 (60,000,000 − 2,500,000) × 20% = 11,500,000원.",
+      "observed": "모두 ⑧ 오류 0·route 200. 2025-09-05 → 보유 247일·30%·17,250,000원. 2026-09-05 → 보유 −118일·30%·17,250,000원(중소기업이면 20%·11,500,000원이지만 보유 −118일). 매수 건에 같은 날짜를 넣어도 17,250,000원. 합병 전 취득일 2025-09-05 → 17,250,000원. 이월과세 증여일 2025-08-10에 증여자 취득일 2025-12-05 → 보유 156일·30%·26,250,000원.",
+      "reachable": "route 도달 실측",
+      "law": "소득세법 §104② 「보유기간은 해당 자산의 취득일부터 양도일까지로 한다」, 1호 「상속받은 자산은 피상속인이 그 자산을 취득한 날」, 2호 「증여자가 그 자산을 취득한 날」, 3호 합병·분할은 종전 「주식등을 취득한 날」.",
+      "prior_check": "S1~S9·G1·G2 findings와 observations N-01~N-18에 같은 항목 없음. 국외주식 이월과세는 lib/calc/foreign-stock-carryover-required.ts:70이 「증여자 취득일은 수증일보다 늦을 수 없습니다」로 이미 막는다. 국내만 빈칸 검사뿐이다.",
+      "fix": "보조 취득일 ≤ 취득일(상속개시일·증여일·합병일) 검사를 단건·매수 건 공용 술어로 만들어 ⑧과 ⑫에서 함께 쓴다.",
+      "probe": "__tests__/zz-probe-stock/G3/final.test.ts (C), __tests__/zz-probe-stock/G3/net.test.ts, __tests__/zz-probe-stock/G3/carry.test.ts (date order)"
+    },
+    {
+      "id": "G3-04",
+      "title": "지분율 100% 초과 등 네 가지 입력은 화면 검증을 통과한 뒤 결과 단계에서 400으로 막히고, 일부는 영어 원문이 나온다",
+      "kind": "결함",
+      "severity": "low",
+      "locations": [
+        "lib/calc/stock-transfer-tax-validate-step1.ts:135",
+        "lib/calc/stock-transfer-tax-validate-step1.ts:147",
+        "lib/api/stock-transfer-tax-schema.ts:242-247"
+      ],
+      "scenario": "① 본인 지분율에 150(또는 합산 지분율 120)을 넣는다. ② 코스피에서 대주주 판정 기준일을 지운 뒤 시장을 「기타자산」으로 바꾼다. ③ 코스닥 환산에서 취득일 1개월 종가 평균에 0을 넣는다. ④ 단일 모드 주식수에 0을 남긴 채 분할 양도로 바꾼다.",
+      "expected": "1·2단계에서 해당 칸을 가리켜 막아야 한다. ②·④는 화면에 칸이 없으므로 아예 묻지 않아야 한다.",
+      "observed": "네 경우 모두 ⑧ 오류 0·route 400. ① 「Too big: expected number to be <=1」(selfShareRatio·combinedShareRatio, 매수 건 모드도 동일) ② priorYearEndDate 「날짜를 입력하세요」 — 기타자산은 이 칸이 있는 대주주 섹션을 숨겨 어느 날짜인지 알 수 없다 ③ 「상장 환산: 취득일 이전 1개월 종가 평균을 입력하세요 …」 ④ 「Too small: expected number to be >0」(shareCount, 분할 화면에는 이 칸이 없음).",
+      "reachable": "route 도달 실측",
+      "law": "",
+      "prior_check": "S1~S9·G1·G2 findings와 observations N-01~N-18에 같은 항목 없음. S9-02는 반대 방향(숨은 대주주 칸 때문에 ⑧만 막음)이고 S2-03은 교환 양도가액이라 다르다. G1-08은 오류 표시 방식 문제다. 기준일은 양도일을 새로 넣으면 자동 제안되므로 ②는 기준일을 지웠거나 그 값이 없는 이력에서만 생긴다.",
+      "fix": "지분율 상한과 1개월 평균 0을 ⑧에 추가한다. 기타자산의 priorYearEndDate와 분할 모드의 단건 shareCount는 ⑫에서 요구하지 않거나 ④가 보내지 않는다.",
+      "probe": "__tests__/zz-probe-stock/G3/final.test.ts (D), __tests__/zz-probe-stock/G3/net.test.ts, __tests__/zz-probe-stock/G3/fuzz.test.ts"
+    },
+    {
+      "id": "G3-05",
+      "title": "한 종목에 증여 건이 여러 개면 §97의2②3호 비교를 건별이 아니라 종목 전체로 한 번만 해서, 같은 사실을 두 종목으로 나눠 입력한 결과와 세액이 다르다",
+      "kind": "결정필요",
+      "severity": "medium",
+      "locations": [
+        "lib/tax-engine/stock-transfer/stock-carryover.ts:490-560 (resolveStockCarryover)",
+        "lib/tax-engine/stock-transfer/stock-carryover.ts:174-182 (hasCarryoverLot)"
+      ],
+      "scenario": "비상장 비대주주 비중소(또는 중소기업 대주주). 2025-09-20에 배우자에게 500주(증여자 단가 10,000원), 직계존속에게 500주(증여자 단가 65,000원)를 증여받음(평가액 40,000원). 2026-05-10에 1,000주를 1억원에 함께 양도.",
+      "expected": "비교를 증여받은 건별로 하면 배우자분은 적용(양도차익 45,000,000), 직계존속분은 배제(30,000,000)되어 (75,000,000 − 2,500,000) × 20% = 14,500,000원. 종목 단위로 하면 둘 다 적용되어 (62,500,000 − 2,500,000) × 20% = 12,000,000원. 어느 단위가 맞는지 정해야 한다.",
+      "observed": "일자별 다건·분할 입력 모두 한 묶음으로만 비교: 적용 12,000,000 / 배제 11,500,000 → 12,000,000원. 같은 사실을 두 종목으로 나눈 다종목 신고는 outcome [applied, excluded], 산출세액 14,500,000원. 비중소 대주주 시료는 묶음 비교가 전부 배제로 뒤집히지만 세액은 두 방식 모두 17,250,000원이었다.",
+      "reachable": "route 도달 실측",
+      "law": "소득세법 §97의2① 「증여받은 … 자산 … 의 양도차익을 계산할 때」, ②3호 「제1항을 적용하여 계산한 양도소득 결정세액이 제1항을 적용하지 아니하고 계산한 양도소득 결정세액보다 적은 경우」. 비교 단위를 정한 문구는 없고 국세청 회신 검색 2건은 결과 0건이라 해석은 확인 필요.",
+      "prior_check": "S1~S9·G1·G2 findings와 observations N-01~N-18에 같은 항목 없음. stock-carryover-97-2-necessary-expense.plan.md(§6.4·Phase 4·§7.4)는 매도 시점별 요건 판정만 다루고, 한 종목 안 여러 증여 건의 비교 단위는 적지 않았다. 부동산 연간 합산은 자산 단위로 확정된 선례(Q-4 b)가 있다.",
+      "fix": "비교 단위를 먼저 정한다. 증여 건별이면 solveCarryoverCombination의 대상을 종목이 아니라 (종목, 매수 건)으로 넓히고 조합 상한을 다시 정한다. 종목 단위를 유지하면 결과 비교 카드에 그 기준을 적는다.",
+      "probe": "__tests__/zz-probe-stock/G3/final.test.ts (A, G)"
+    },
+    {
+      "id": "G3-06",
+      "title": "매수 건 이월과세의 2024.12.31. 이전 증여 제외(부칙 적용시기)를 지키는 테스트가 없다",
+      "kind": "안전망",
+      "severity": "medium",
+      "locations": [
+        "lib/tax-engine/stock-transfer/stock-carryover.ts:123"
+      ],
+      "scenario": "isLotCarryoverApplicable의 isStockCarryoverEra 검사를 지워도(return false → true) 주식 엔진 테스트가 모두 통과한다. 2025년 양도분에서 2024년에 증여받은 매수 건이 있으면 이월과세가 비교 없이 적용된다.",
+      "expected": "증여 2024-12-31 · 양도 2025-10-10 매수 건은 이월과세를 적용하지 않아 (60,000,000 − 2,500,000) × 30% = 17,250,000원이어야 하고, 이를 고정한 테스트가 있어야 한다.",
+      "observed": "현재 코드는 맞다: 증여 2024-12-31 → 17,250,000원, 증여 2025-01-02 → 적용 17,500,000원. 그러나 뮤테이션이 살아남았고(g3-partial/surv1.txt), 매수 건 이월과세를 다루는 anchor의 증여일은 모두 2025-01-02 이후다. 시기 게이트 테스트(S-2, W-3)는 단건뿐이다.",
+      "reachable": "route 도달 실측",
+      "law": "소득세법 §97의2① 「제94조제1항제3호에 따른 자산의 경우에는 1년」은 2024.12.31. 개정으로 들어왔다. 적용시기(2025.1.1. 이후 증여분)는 코드 data/carryover-scope-era.ts와 기존 S-2 anchor 기준이며 부칙 본문은 이번에 다시 조회하지 않았다.",
+      "prior_check": "S1~S9·G1·G2 findings와 observations N-01~N-18에 같은 항목 없음.",
+      "fix": "일자별 다건·분할 각각에 증여일 2024-12-31과 2025-01-01 쌍 anchor를 추가한다.",
+      "probe": "__tests__/zz-probe-stock/G3/net.test.ts (ERA)"
+    },
+    {
+      "id": "G3-07",
+      "title": "개별법에서 매도일과 같은 날 산 매수 건을 배정하는 경계 테스트가 없다",
+      "kind": "안전망",
+      "severity": "low",
+      "locations": [
+        "lib/tax-engine/stock-transfer/lot-allocation.ts:333"
+      ],
+      "scenario": "취득일 > 매도일 검사를 >=로 바꿔도 테스트가 통과한다. 그렇게 바뀌면 당일 매수·매도분이 배정에서 빠지고, 빠진 매도분은 양도가액이 통째로 사라진다(S4-02와 같은 방식).",
+      "expected": "당일 취득·당일 양도 1,000주(1억원, 취득 4천만원)는 개별법에서도 (60,000,000 − 2,500,000) × 30% = 17,250,000원.",
+      "observed": "현재 코드는 개별법·선입선출 모두 17,250,000원으로 맞다. 뮤테이션은 살아남았고(g3-partial/surv1.txt), specificMatchings를 쓰는 기존 테스트에서 같은 날짜 배정은 찾지 못했다.",
+      "reachable": "route 도달 실측",
+      "law": "소득세법 §104② 「보유기간은 해당 자산의 취득일부터 양도일까지로 한다.」",
+      "prior_check": "S4-02(매도일 뒤 취득분 배정이 통과)의 인접 경계다. S4-02를 고칠 때 비교 연산자를 건드리므로 먼저 고정해 둘 필요가 있다.",
+      "fix": "당일 매수·매도 개별법 anchor 1건을 추가한다.",
+      "probe": "__tests__/zz-probe-stock/G3/net.test.ts (SAMEDAY)"
+    },
+    {
+      "id": "G3-08",
+      "title": "국외주식 이월과세의 「국내 거주 5년」 경계(정확히 5년) 테스트가 없다",
+      "kind": "안전망",
+      "severity": "low",
+      "locations": [
+        "lib/tax-engine/stock-transfer/foreign-stock-carryover.ts:64"
+      ],
+      "scenario": "yearsResidentInKorea < 5를 <= 5로 바꿔도 테스트가 통과한다. 그러면 거주기간을 5로 넣은 사람은 국외주식 양도세는 과세되면서 이월과세만 조용히 빠진다.",
+      "expected": "5년이면 과세 대상이고 이월과세도 판정해야 한다.",
+      "observed": "뮤테이션이 살아남았다(g3-partial/surv1.txt). 기존 테스트의 거주연수는 3·4·7과 10 이상이고 5는 없다(grep). 현재 코드는 <라서 맞다(정적 확인).",
+      "reachable": "정적 확인",
+      "law": "소득세법 §118의2(2027.1.1. 시행본) 「거주자(해당 자산의 양도일까지 계속 5년 이상 국내에 주소 또는 거소를 둔 자만 해당한다)」",
+      "prior_check": "S1~S9·G1·G2 findings와 observations N-01~N-18에 같은 항목 없음.",
+      "fix": "foreign-carryover-97-2-gate.anchor.test.ts의 4년 사례 옆에 5년 사례(적용)를 추가한다.",
+      "probe": ""
+    }
+  ],
+  "coverage": {
+    "read": [
+      "lib/calc/stock-transfer-tax-validate{,-step1,-step2,-unlisted,-related-party,-family-business,-foreign-carryover}.ts",
+      "lib/calc/stock-transfer-required-inputs.ts · foreign-stock-carryover-required.ts",
+      "lib/calc/stock-transfer-tax-api{,-carryover,-acquisition-lot,-related-party}.ts",
+      "lib/calc/stock-related-party-price-{form,scope}.ts · stock-family-business{,-lots}.ts · stock-acquisition-cause.ts",
+      "lib/calc/cross-104-5-{adapter,allocation,api,history,recalc}.ts",
+      "lib/api/stock-transfer-tax-refines{,-single-mode}.ts · stock-transfer-tax-schema.ts(60~590행)",
+      "app/api/calc/stock-transfer/route.ts · app/api/calc/cross-104-5/route.ts",
+      "app/calc/cross-104-5/Cross1045Client.tsx · AllocationResultCard · OutsideBasicDeductionCard",
+      "app/calc/stock-transfer-tax/steps/Step1.tsx · Step2.tsx",
+      "엔진: related-party-price-adjustment, bargain-transfer, comparative-104-5-cross, stock-carryover, foreign-stock-carryover, stock-family-business(-lot, -input-check), stock-related-party-adjust, stock-transfer-split-prepare, stock-transfer-tax, stock-acquisition-basis, stock-transfer-expenses",
+      "컴포넌트: CarryoverDonorConversionSection, CarryoverGateFields, CarryoverGiftTaxFields, ForeignCarryoverBlocks, FamilyBusinessImputedComparisonCard, DateInput",
+      "일부만: stock-carryover-solver(앞부분), AcquisitionInfoBlock, AcquisitionLotsMatrix, lot-allocation(-tax)(뮤테이션 지점 위주)",
+      "앞 에이전트의 대화 기록·probe 출력·surv0.txt·surv1.txt"
+    ],
+    "not_covered": [
+      "브라우저 화면 실측은 하지 않았다 — G3-01~05는 폼→④→⑧→route probe까지다.",
+      "1986.1.1. 전 증여: 취득원인 「증여」는 취득가액 20,000,000·산출세액 15,500,000, 「이월과세」(배제되어 매매로 되돌림)는 생산자물가 가산이 붙어 20,321,478·15,435,700으로 갈린다. 영 §176의2④이 「상속 또는 증여받은 자산을 포함한다」고 하므로 어느 쪽이 맞는지 확인 필요.",
+      "날짜에 「2026-00-10」처럼 없는 달이 저장되면 probe에서 ⑧·route 실행 경로가 「Invalid date string」 예외로 끝난다. 화면에서 그 값으로 다음 단계까지 가는지는 미실측(N-09 인접).",
+      "§163⑩1호 가산과 일자별 다건의 조합: 앞 에이전트 probe의 enum 값이 틀려 무효이고 다시 돌리지 않았다.",
+      "이월과세 매수 건 + 자본조정(무상증자) 때 증여세·자본적지출 안분: 시료에서 두 경우 모두 이월과세가 배제되어 적용 쪽 안분을 확인하지 못했다.",
+      "뮤테이션 stock-carryover.ts:82(기타자산)는 R-3 테스트가 있는데도 살아남아 환경 오류가 의심되나 판정하지 못했다. 나머지 생존 목록은 대부분 0 경계·표시용으로 보여 세액 무관으로 분류했으나 하나씩 증명하지 않았다.",
+      "G3-06~08은 뮤테이션을 다시 돌리지 않고 앞 회차 생존 목록과 기존 테스트 grep으로 판단했다.",
+      "§97의2②3호 비교 단위에 관한 해석례는 찾지 못했다(국세청 회신 검색 0건)."
+    ]
+  },
+  "verified_ok": [
+    "단건 560조합·매수 건 4,830조합 격자(앞 회차): ⑧ 통과인데 ⑫가 막는 조합 0건, 유한한 정수·차익 등식·단건 = 다종목 1건 위반 0건. 이 격자에서 ⑧만 막는 12건은 코스피 + 거래정지 우회다.",
+    "국외주식 이월과세(route): 적용 20,370,000·배제 6,300,000 손계산 일치. 1년 경계(2026-08-10 적용/08-11 배제), 관계·사별, 2025년 전 증여, 외국납부세액공제, 중소 10%, 다종목 1건 일치.",
+    "매수 건 이월과세(400주 승계 + 600주 1년 초과): 선입선출·이동평균·개별법 모두 차익 52,400,000·산출세액 9,980,000 손계산 일치.",
+    "특수관계인 고가양도·저가양수 6사례 손계산 일치(30% 미만 비조정 경계 포함).",
+    "다종목 입력 순서를 바꾼 1,500회에서 세액 차이 0.",
+    "크로스 §104⑤: 기타자산 추출, §94②·§104①9호 분리, 과세기간별 세율표(2017~2022년 56,600,000 / 2026·2027년 56,060,000) 정상.",
+    "1단계 원인이 「매매」이고 매수 건만 이월과세면 단건 이월과세와 세액이 같다(16,500,000).",
+    "매수 건 이월과세 시기 경계(2024-12-31 / 2025-01-02)와 당일 매수·매도(개별법·선입선출)는 현재 코드가 맞다."
+  ]
+}

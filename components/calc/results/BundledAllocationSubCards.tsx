@@ -14,6 +14,7 @@ import { ValuationDetailCards } from "@/components/calc/results/transfer/Valuati
 import { CompanionRightExemptionNote } from "@/components/calc/results/transfer/CompanionRightExemptionNote";
 import { Article89ExceptionBasisLine } from "@/components/calc/results/shared/Article89ExceptionBasisLine";
 import { LandExclusionExemptBasisCard } from "@/components/calc/results/shared/LandExclusionExemptBasisCard";
+import { SelfRebuildBasisNote } from "@/components/calc/results/shared/SelfRebuildBasisNote";
 import type { AggregateTransferResult, PerPropertyBreakdown } from "@/lib/tax-engine/transfer-tax-aggregate";
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import { reductionTypeLabelOf } from "@/lib/tax-engine/transfer-reduction-type-labels";
@@ -142,6 +143,8 @@ export function PropertyCard({
           )}
         </tbody>
       </table>
+      {/* §154⑧1호 통산(헐고 다시 지은 주택) 근거 — 자산 단계에만 있고 합산 단계에는 없다. */}
+      <SelfRebuildBasisNote steps={breakdown.steps} />
       {/* §89② 예외(§156의2·§156의3)로 받은 비과세·고가 부분 비과세의 근거 — 단건 결과·다건 카드와 같은 줄(겸용은 파트 카드마다 echo가 온다).
           부수토지 비과세 제외(G-2·G-3) 자산은 그 줄을 품은 비과세 사유 카드를 대신 그린다(단건·다건과 같은 카드). */}
       {breakdown.housingLandExemptExclusion ? (

@@ -32,9 +32,11 @@ export interface DebtItemEditorProps {
   onUpdate: (patch: Partial<DebtItem>) => void;
   /** 피상속인이 비거주자 — 국내사업장 장부채무(§14②3호) 칸을 보인다 */
   nonResident?: boolean;
+  /** 부담할 사람을 비웠을 때의 안내 — 비우면 법정상속분 문구 */
+  unassignedHint?: string;
 }
 
-export function DebtItemEditor({ item, heirs, onUpdate, nonResident = false }: DebtItemEditorProps) {
+export function DebtItemEditor({ item, heirs, onUpdate, nonResident = false, unassignedHint }: DebtItemEditorProps) {
   const isDebt = item.category === "financial" || item.category === "personal";
   const nameLabel = isDebt ? "채권자 성명(상호)" : "채권자·내용";
 
@@ -227,6 +229,7 @@ export function DebtItemEditor({ item, heirs, onUpdate, nonResident = false }: D
         expectedTotal={item.amount}
         heirs={heirs}
         onChange={(allocs) => onUpdate({ heirAllocations: allocs })}
+        emptyNotice={unassignedHint}
       />
     </div>
   );

@@ -4,8 +4,10 @@
  * TaxCreditBreakdownCard — 세액공제 내역 카드 (#35)
  * 상속세·증여세 결과 화면에서 TaxCreditResult 표시
  *
- * §28·§69 산출근거 펼침 (gift-tax-credit-formula-display feature):
- *   - priorGiftCreditDetail + computedTax prop 전달 시 §28 펼침 활성화
+ * 조문·이름은 세목별로 다르다 — 상속세 증여세액공제 §28·외국납부 §29 / 증여세 납부세액공제 §58·외국납부 §59 (isInheritance)
+ *
+ * §58·§69 산출근거 펼침 (gift-tax-credit-formula-display feature):
+ *   - priorGiftCreditDetail + computedTax prop 전달 시 §58 펼침 활성화(증여세 전용)
  *   - credit.filingCreditBase + credit.totalComputedTaxWithSurcharge 둘 다 있을 때 §69 펼침 활성화
  *   - 상속세·증여세 모두 echo 반환 (PR1, 2026-05-26) → §69 펼침 활성. 상속세는 §30 단기재상속공제 항목 추가 표시.
  */
@@ -55,13 +57,13 @@ function Amt({ val }: { val: number }) {
 }
 
 // ============================================================
-// §28 산식 빌더 (priorGiftCreditDetail + computedTax)
-//   상증법 §28: 증여세액공제 = Min(종전 증여재산에 대한 산출세액, 공제한도)
+// §58 산식 빌더 (priorGiftCreditDetail + computedTax — 증여세 결과만 넘긴다)
+//   상증법 §58: 납부세액공제 = Min(종전 증여재산에 대한 산출세액, 공제한도)
 //   공제한도 = 산출세액 × (가산한 증여재산의 과세표준 ÷ 합산 후 과세표준)
 //   2001.1.1. 전 증여분(echo valueRatio): 산출세액 × (가산한 증여재산가액 ÷ 당해·가산 증여재산가액 합계액) — 구 §58②
 // ============================================================
 
-function buildSection28Formula(
+function buildSection58Formula(
   detail: PriorGiftCreditDetail,
   computedTax: number,
 ): React.ReactNode {
@@ -85,7 +87,7 @@ function buildSection28Formula(
   return (
     <>
       <div>
-        증여세액공제 = Min(종전 증여재산 산출세액, 공제한도)
+        납부세액공제 = Min(종전 증여재산 산출세액, 공제한도)
       </div>
       <div className="flex flex-wrap items-baseline gap-x-1">
         = Min(<Amt val={priorComputedTax} />, <Amt val={creditLimit} />) ={" "}
@@ -357,7 +359,7 @@ function buildSection69Formula(
         <span className="font-semibold"><Amt val={credit.filingCredit} /></span>
       </div>
       <div className="flex flex-wrap items-baseline gap-x-1 text-gray-600 dark:text-gray-400 mt-1">
-        신고분 세액 = (산출세액 + 세대생략 할증) − 증여세액공제
+        신고분 세액 = (산출세액 + 세대생략 할증) − {isInheritance ? "증여세액공제" : "납부세액공제"}
         {corp > 0 && <> − 영리법인 공제·면제</>}
         {cultural > 0 && <> − 문화유산 등 징수유예({INH.CULTURAL_HERITAGE_DEFERRAL})</>}
         {foreign > 0 && <> − 외국납부세액공제</>}
@@ -482,9 +484,9 @@ export interface TaxCreditBreakdownCardProps {
   credit: TaxCreditResult;
   /** 세액공제 전 세액 (공제 효과 계산용) */
   taxBeforeCredit: number;
-  /** §28 산식 노출용 — GiftTaxResult.priorGiftCreditDetail (미전달 시 §28 펼침 미표시) */
+  /** §58 산식 노출용 — GiftTaxResult.priorGiftCreditDetail (미전달 시 §58 펼침 미표시) */
   priorGiftCreditDetail?: PriorGiftCreditDetail | null;
-  /** §28 산식 ⑦(할증 전) — GiftTaxResult.computedTax (미전달 시 §28 펼침 미표시) */
+  /** §58 산식 ⑦(할증 전) — GiftTaxResult.computedTax (미전달 시 §58 펼침 미표시) */
   computedTax?: number;
   /**
    * 영리법인 면제세액 (§3의2①) — §69 신고분 세액 산식에서 차감 항으로 표시.
@@ -503,7 +505,7 @@ export interface TaxCreditBreakdownCardProps {
    * 상속세 전용. 미전달(0) 시 항 미표시 — 이 차감 전에 저장된 옛 이력은 echo가 없어 종전 등식 그대로다.
    */
   culturalDeferral?: number;
-  /** 상속세 결과 카드 여부 — §69 fine-print 끝수 문구(상속세 총액 반올림·상속인별 배분 / 증여세 절사)를 고른다. 미전달 시 증여세 문구. */
+  /** 상속세 결과 카드 여부 — 공제 이름·조문(§28·§29 / §58·§59)과 §69 끝수 문구(상속세 총액 반올림·상속인별 배분 / 증여세 절사)를 고른다. 미전달 시 증여세. */
   isInheritance?: boolean;
 }
 
@@ -541,10 +543,10 @@ export function TaxCreditBreakdownCard({
       ? ((credit.totalCredit / taxBeforeCredit) * 100).toFixed(1)
       : "0";
 
-  // §28 산식 활성 조건: priorGiftCreditDetail + computedTax 모두 전달 시
-  const section28Formula =
+  // §58 산식 활성 조건: priorGiftCreditDetail + computedTax 모두 전달 시
+  const section58Formula =
     priorGiftCreditDetail && computedTax !== undefined
-      ? buildSection28Formula(priorGiftCreditDetail, computedTax)
+      ? buildSection58Formula(priorGiftCreditDetail, computedTax)
       : undefined;
 
   // §29 외국납부세액공제 산식: foreignCreditDetail echo (상증령 §21① 점유비 한도 적용 시)
@@ -609,15 +611,15 @@ export function TaxCreditBreakdownCard({
       {/* 공제 항목 */}
       <div className="p-3 space-y-2">
         <CreditRow
-          label="증여세액공제"
+          label={isInheritance ? "증여세액공제" : "납부세액공제"}
           amount={credit.giftTaxCredit}
-          lawRef="§28"
-          formula={section28Formula}
+          lawRef={isInheritance ? "§28" : "§58"}
+          formula={section58Formula}
         />
         <CreditRow
           label="외국납부세액공제"
           amount={credit.foreignTaxCredit}
-          lawRef="§29 / §59"
+          lawRef={isInheritance ? "§29" : "§59"}
           formula={section29Formula}
         />
         <CreditRow

@@ -3,6 +3,7 @@
  * calc-wizard-asset.ts 800줄 정책에 따라 분리 (2026-05-11).
  */
 
+import type { NblPastureLivestockItem } from "./calc-wizard-asset-nbl-judgment";
 import type { WholesaleItem } from "@/lib/tax-engine/non-business-land/revenue-wholesale-item";
 import type { AssetReductionForm, SpecialHouseExclusionFormItem } from "./calc-wizard-asset-reduction";
 import type { NblOtherStateEventInput } from "./calc-wizard-asset-nbl-other";
@@ -170,6 +171,8 @@ export const NBL_DEFAULTS = {
     nblPastureHasGrassland: false,
     nblPastureHasFodder: false,
   nblPastureLivestockCount: "",
+  nblPastureExtraLivestock: [] as NblPastureLivestockItem[],
+  nblPastureCountUnavailable: false,
   nblPastureLivestockPeriods: [] as GracePeriodInput[],
   nblPastureInheritanceDate: "",
   nblPastureIsSpecialOrgUse: false,
@@ -192,6 +195,7 @@ export const NBL_DEFAULTS = {
   nblOtherIsRelatedToResidence: false,
   nblOtherLegacyRelatedReselect: false,
   nblOtherHasBuilding: false,
+  nblOtherUnapprovedBuilding: false,
   nblOtherStateHistoryMode: "" as StateHistoryMode,
   nblOtherStateEvents: [] as NblOtherStateEventInput[],
   nblOtherHouseholdHouseStatus: "" as NblHouseholdHouseStatus,

@@ -102,7 +102,7 @@ describe("술어 격자 — 카드 노출 (원인 × 취득자 × 물건)", () =
     const f = { ...INITIAL_FORM, propertyType: "housing", acquisitionCause: "purchase", acquiredBy: "individual", ...p } as FormState;
     expect([popDeclineFlags(f).visible, unsoldAptFlags(f).visible, ruralHousingFlags(f).visible, vacantHouseFlags(f).visible]).toEqual([pop, unsold, rural, vacant]);
   });
-  it("범위 — §75의5 2025.1.1.~2028.12.31. · §33의3 2025.12.31.~2026.12.31. · §16 2019.1.1.~2027.12.31.", () => {
+  it("범위 — §75의5 2025.1.1.~2028.12.31. · §33의3 2025.12.31.~2027.12.31. · §16 2019.1.1.~2027.12.31.", () => {
     const at = (d: string, p: Partial<FormState> = {}) => pd({ balancePaymentDate: d, ...p });
     expect(popDeclineFlags(at("2024-12-31")).outOfRange).toBe(true);
     expect(popDeclineFlags(at("2025-01-01")).on).toBe(true);
@@ -110,8 +110,8 @@ describe("술어 격자 — 카드 노출 (원인 × 취득자 × 물건)", () =
     expect(popDeclineFlags(at("2029-01-01")).outOfRange).toBe(true);
     expect(unsoldAptFlags(ua({ balancePaymentDate: "2025-12-30" })).outOfRange).toBe(true);
     expect(unsoldAptFlags(ua({ balancePaymentDate: "2025-12-31" })).on).toBe(true);
-    expect(unsoldAptFlags(ua({ balancePaymentDate: "2026-12-31" })).on).toBe(true);
-    expect(unsoldAptFlags(ua({ balancePaymentDate: "2027-01-01" })).outOfRange).toBe(true);
+    expect(unsoldAptFlags(ua({ balancePaymentDate: "2027-12-31" })).on).toBe(true);
+    expect(unsoldAptFlags(ua({ balancePaymentDate: "2028-01-01" })).outOfRange).toBe(true);
     expect(ruralHousingFlags(rh({ usageApprovalDate: "2018-12-31" })).outOfRange).toBe(true);
     expect(ruralHousingFlags(rh({ usageApprovalDate: "2019-01-01" })).residentAtAcq).toBe(true);
     expect(ruralHousingFlags(rh({ usageApprovalDate: "2021-12-31" })).residentAtAcq).toBe(true);
@@ -170,7 +170,7 @@ describe("④ 변환 — 카드가 보이고 켜진 경우만 · 숨은 칸·꺼
       unsoldAptOccupiedUnderYear: true, regionCode: SGG.nonCapital, areaSqm: 84,
     });
     expect(keys(buildAcquisitionTaxBody(ua({ acquisitionCause: "auction" })))).toEqual([]);
-    expect(keys(buildAcquisitionTaxBody(ua({ balancePaymentDate: "2027-01-01" })))).toEqual([]);
+    expect(keys(buildAcquisitionTaxBody(ua({ balancePaymentDate: "2028-01-01" })))).toEqual([]);
   });
   it("RH — 증축일 때만 기존 연면적 · 과밀 예일 때만 1년 거주 · 2019~2021만 취득일 거주", () => {
     expect(buildAcquisitionTaxBody(rh())).toMatchObject({ isRuralHousingReduction: true, ruralHousingSelected: true, ruralHousingResideIntent: true, ruralHousingOvercrowded: false });
@@ -304,7 +304,7 @@ describe("⑧ 검증 — 엔진 「…입력 필요」 1:1 (범위 밖 값·「�
     expect(validateStep(5, pd({ regionCode: "", acquisitionCause: "gift", contractDate: "2026-06-01" }))).toBeNull();
     expect(validateStep(5, pd({ regionCode: "", isPopDeclineReduction: false }))).toBeNull();
     expect(validateStep(5, pd({ regionCode: "", balancePaymentDate: "2029-01-01" }))).toBeNull();
-    expect(validateStep(5, ua({ unsoldAptConfirmed: false, balancePaymentDate: "2027-01-01" }))).toBeNull();
+    expect(validateStep(5, ua({ unsoldAptConfirmed: false, balancePaymentDate: "2028-01-01" }))).toBeNull();
     expect(validateStep(5, rh({ ruralHousingSelected: false, isRuralHousingReduction: false }))).toBeNull();
     expect(validateStep(5, vh({ vacantHouseConfirmed: false, acquisitionCause: "extension" }))).toBeNull();
   });

@@ -1,0 +1,16 @@
+import { it } from "vitest";
+import { NextRequest } from "next/server";
+import { POST } from "@/app/api/calc/cross-104-5/route";
+import { extractOtherAssetSide } from "@/lib/calc/cross-104-5-adapter";
+import { run, post, baseForm, log } from "./_h";
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const c = async (b: any) => { const r = await POST(new NextRequest("http://localhost/x", { method: "POST", body: JSON.stringify(b), headers: { "x-forwarded-for": Math.random().toString() } })); return { s: r.status, j: await r.json() }; };
+it("cross", async () => {
+  const oa = await run({ ...baseForm, marketType: "other_asset", isHeavyRealEstateForRate: true, transferTotalPrice: "142500000", realEstateGroupBasicDeductionUsed: "0" });
+  const side = (extractOtherAssetSide(oa.r) as any); log("OA", side);
+  const re = { taxBase: 100_000_000, clause1TaxBase: 100_000_000, clause1Tax: 19_560_000, nblClauseTaxBase: 0, nblClauseTax: 0, clause2Tax: 19_560_000 };
+  for (const y of [2017, 2020, 2022, 2026, 2027]) { const r = await c({ taxYear: y, realEstate: re, otherAsset: side.side }); log("X", y, r.s, r.j.data?.calculatedTax, r.j.data?.applied, r.j.data?.currentSum, r.j.data?.difference); }
+  const nine = await run({ ...baseForm, marketType: "other_asset", isHeavyRealEstateForRate: true, nblRatioOfCorpAssets: "60", transferTotalPrice: "142500000" }); log("NINE", nine.errs.map((e) => e.message), extractOtherAssetSide(nine.r));
+  const s94 = await run({ ...baseForm, marketType: "unlisted", isHeavyRealEstateForRate: true, transferTotalPrice: "142500000" }); log("S94②", extractOtherAssetSide(s94.r));
+  const two = await post({ items: [oa.body, nine.body], deductionMode: "aggregate" }); log("agg2", two.status, two.json.result.totalFinalTax, Object.keys(two.json.result));
+});

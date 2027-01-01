@@ -19,39 +19,31 @@
  */
 
 import { determineTaxableObject } from "./acquisition-object";
-import { isRealtyProperty, nonRealtyNotices } from "./acquisition-non-realty-rate";
+import { isRealtyProperty } from "./acquisition-non-realty-rate";
 import { assembleAcquisitionResult } from "./acquisition-tax-result";
 import { applyRate, safeMultiplyThenDivide } from "./tax-utils";
-import { computeDeemedBucketResult } from "./acquisition-deemed-bucket-tax";
 import { selectAcquisitionReduction } from "./acquisition-reduction-select";
+import { resolveBasicRateStep } from "./acquisition-tax-basic-rate-step";
+import { computeMainTaxStep } from "./acquisition-tax-amount-step";
 // 800줄 정책 분리(2026-09-12) — 간주취득 Step 2 + 결과 빌더 2종
 import {
   runDeemedAcquisitionStep,
   buildZeroResult,
-  withDeemedRateBasis,
 } from "./acquisition-tax-helpers";
 import { determineAcquisitionTiming } from "./acquisition-timing";
-import { resolveHousingRateEra } from "./acquisition-housing-rate-era";
 import { determineTaxBase } from "./acquisition-tax-base";
 import { guardInstallmentEraSplit } from "./acquisition-installment-era-split";
 import {
-  decideTaxRate,
   calcLinearInterpolationTax,
-  housingShareRateBasis,
-  housingShareRateBasisWarning,
   calcTaxWithAdditional,
-  isNonprofitBusinessOperatorInput,
-  type AdditionalTaxResult,
 } from "./acquisition-tax-rate";
 import { assessSurcharge, resolveFinalRate } from "./acquisition-tax-surcharge";
 import { resolveBurdenedGiftRelation } from "./acquisition-surcharge/corp-house";
 import { resolveFamilyBurdenedGift } from "./acquisition-burdened-family";
-import { applyFamilySale, FAMILY_SALE_SPLIT_LABEL } from "./acquisition-family-sale";
+import { applyFamilySale } from "./acquisition-family-sale";
 import { burdenedGiftSpecialRateIssue, burdenedGiftWholeSpecialRate, BURDENED_GIFT_WHOLE_SPECIAL_RATE_NOTICE } from "./acquisition-burdened-special-rate";
 import { chooseFirstHomeLiftScenario } from "./acquisition-first-home-lift";
 import { appliesFirstHome } from "./acquisition-first-home-lift";
-import { computeBurdenedGiftResult, type BurdenedGiftComputation } from "./acquisition-tax-burdened";
-import { burdenedPartNotices } from "./acquisition-tax-burdened";
 import { resolveSurchargeTypeForEdu } from "./acquisition-tax-edu-type";
 import { eduSurchargeOverlapNotice } from "./acquisition-tax-edu-type";
 import {
@@ -66,15 +58,13 @@ import { demoteOutrankedCorpSurcharge } from "./acquisition-corp-surcharge";
 import { DIVORCE_DIVISION_GRATUITOUS_NOTICE, isOnerousDivorceDivision } from "./acquisition-divorce-division";
 import { resolveMergerDivisionRate } from "./acquisition-merger-division";
 import { withMergerTaxBase } from "./acquisition-merger-division";
-import { ACQUISITION_MERGER } from "./legal-codes/acquisition-merger";
 import { resolveHouseLandRate } from "./acquisition-house-land-rate";
-import { ACQUISITION_HOUSE_LAND } from "./legal-codes/acquisition-house-land";
 import { applySection15ProvisoToCorp, isLuxuryOutrankingSpecial, resolveCoOwnershipSplitMetroException, section15LuxuryOutrankNotice } from "./acquisition-corp-special-rate";
 import { annotateOutrankedProvisoMessage, section15ProvisoRuralNotice } from "./acquisition-corp-special-rate";
 import {
   assessSelfCultivationReduction,
 } from "./acquisition-self-cultivation-reduction";
-import { ACQUISITION, ACQUISITION_CONST } from "./legal-codes";
+import { ACQUISITION } from "./legal-codes";
 import { resolveNationalHousingScaleArea } from "./acquisition-rural-vacant-reduction";
 import { resolveNatHousingScope, natHousingScopeForExcess } from "./acquisition-nat-housing-scope";
 import { resolveHouseCount } from "./house-count/index";
@@ -88,7 +78,6 @@ import type {
   AcquisitionTaxInput,
   AcquisitionTaxResult,
   AcquisitionCalculationStep,
-  BurdenedGiftBreakdown,
 } from "./types/acquisition.types";
 import type { HouseCountResult } from "./house-count/types";
 import { isLuxuryReductionExcluded } from "./acquisition-surcharge/luxury";
@@ -176,7 +165,6 @@ function calcAcquisitionTaxOnce(rawInput: AcquisitionTaxInput): AcquisitionTaxRe
   const deemedStep = runDeemedAcquisitionStep(input, effectiveInput, targetDate, warnings, legalBasis);
   if (deemedStep.kind === "zero") return deemedStep.result;
   effectiveInput = deemedStep.effectiveInput;
-  let deemedDetailResult = deemedStep.deemedDetail;
 
   // ── Step 3: 취득 시기 확정 ──
   const timingResult = determineAcquisitionTiming({
@@ -267,76 +255,11 @@ function calcAcquisitionTaxOnce(rawInput: AcquisitionTaxInput): AcquisitionTaxRe
   });
   warnings.push(...(houseLand?.warnings ?? []));
   legalBasis.push(...(houseLand?.legalBasis ?? []));
-  const rateBookType = merger?.rate !== undefined || houseLand?.buildingOwner ? "building" : effectiveInput.propertyType;
-
-  // ── Step 5: 기본세율 결정 ──
-  // P1-6 적용 시 effectiveInput.acquisitionCause = "gift"로 fallback되어 일반 무상취득 흐름.
-  // §11①8호 후단 — 지분 취득 주택은 전체 주택의 취득당시가액(지분 가액 ÷ 지분율)으로 세율 판정 (교재 대조 T6)
-  const shareRateBasis = houseLand ? houseLand.rateBasis : housingShareRateBasis({
-    propertyType: rateBookType,
-    acquisitionCause: isFamilySaleSplit ? "purchase" : effectiveInput.acquisitionCause,
-    taxBase,
-    acquisitionOwnershipShare: input.acquisitionOwnershipShare,
-    acquisitionDate: timingResult.acquisitionDate,
+  // ── Step 5: 기본세율 결정 (acquisition-tax-basic-rate-step.ts) ──
+  const { shareRateBasis, housingRateEra, rawBasicRateDecision, isCoSplitStandardRate } = resolveBasicRateStep({
+    input, effectiveInput, taxBaseResult, taxBase, acquisitionDate: timingResult.acquisitionDate,
+    merger, houseLand, isFamilySaleSplit, warnings, legalBasis,
   });
-  if (shareRateBasis !== undefined && !houseLand) {
-    warnings.push(housingShareRateBasisWarning(shareRateBasis, input.acquisitionOwnershipShare ?? 1, effectiveInput.acquisitionCause));
-    legalBasis.push(ACQUISITION.HOUSING_SHARE_RATE_BASIS);
-  }
-  // §11①8호 연혁 — 2020.1.1. 전 취득·법률 제16855호 부칙 제14조면 6억 초과 9억 이하 2% (PR-3)
-  const housingRateEra = resolveHousingRateEra({
-    propertyType: rateBookType,
-    acquisitionCause: effectiveInput.acquisitionCause,
-    acquisitionDate: timingResult.acquisitionDate,
-    rateBasisValue: shareRateBasis ?? taxBase,
-    saleContractDate: input.saleContractDate,
-    isApartmentPresaleContract: input.isApartmentPresaleContract,
-  });
-  warnings.push(...housingRateEra.warnings);
-  legalBasis.push(...housingRateEra.legalBasis);
-  // §11①8호 후단(지분 → 전체가액 기준)은 2015.7.24. 이후 취득분부터 — 그 전 지분 취득은 지분 가액으로 판정
-  const shareBasisIfInForce = housingShareRateBasis({
-    propertyType: rateBookType,
-    acquisitionCause: isFamilySaleSplit ? "purchase" : effectiveInput.acquisitionCause,
-    taxBase,
-    acquisitionOwnershipShare: input.acquisitionOwnershipShare,
-  });
-  if (shareBasisIfInForce !== undefined && shareRateBasis === undefined && !houseLand) {
-    warnings.push(
-      `취득일(${timingResult.acquisitionDate})이 2015.7.24. 전입니다 — 지분 취득 주택을 전체 주택 가액으로 세율 판정하는 §11①8호 후단은 ${ACQUISITION.HOUSING_SHARE_BASIS_13427_APPLICATION}에 따라 그 뒤 취득분부터라 지분 가액으로 판정했습니다.`
-    );
-    legalBasis.push(ACQUISITION.HOUSING_SHARE_BASIS_13427_APPLICATION);
-  }
-  const decidedBasicRate = decideTaxRate({
-    propertyType: rateBookType,
-    acquisitionCause: effectiveInput.acquisitionCause,
-    acquisitionValue: taxBase,
-    rateBasisValue: shareRateBasis,
-    pre16855HousingRate: housingRateEra.era !== undefined,
-    nonprofitBusinessOperator: isNonprofitBusinessOperatorInput(input),
-    nonRealtyKind: input.nonRealtyKind,
-  });
-  // 공유물·합유물 분할(§15①4호)의 표준세율은 §11①5호·6호 1천분의 23 — 매매 표준세율(4% 등)이 아니다(사용자 결정 2026-12-24).
-  // 부담부증여 분리 경로·간주취득은 §15① 특례를 적용하지 않으므로 그대로 둔다. 주택도 5호다 — §11①8호는 「제7호나목에도 불구하고」라
-  // 7호나목만 밀어내고 5호를 밀어내지 않는다. §13의2도 적용하지 않는다(`acquisition-surcharge/co-ownership-split.ts`).
-  const isCoSplitStandardRate = input.specialRateType === "co_ownership_split"
-    && !(effectiveInput.acquisitionCause === "burdened_gift" && taxBaseResult.breakdown)
-    && !effectiveInput.acquisitionCause.startsWith("deemed_")
-    && isRealtyProperty(effectiveInput.propertyType); // §11①은 부동산 세율 — 그 밖의 물건은 §12①
-  const rawBasicRateDecision = isCoSplitStandardRate
-    ? { ...decidedBasicRate, appliedRate: ACQUISITION_CONST.CO_OWNERSHIP_SPLIT_RATE, rateType: "basic" as const, legalBasis: ACQUISITION.RATE_CO_OWNERSHIP_SPLIT }
-    : merger?.rate !== undefined
-      ? { ...decidedBasicRate, appliedRate: merger.rate, rateType: "basic" as const, legalBasis: ACQUISITION_MERGER.STANDARD_RATE }
-      : houseLand?.buildingOwner
-        ? { ...decidedBasicRate, legalBasis: ACQUISITION_HOUSE_LAND.BUILDING_OWNER_EXCLUSION }
-        : decidedBasicRate;
-  const nonRealty = nonRealtyNotices({ propertyType: effectiveInput.propertyType, acquisitionCause: effectiveInput.acquisitionCause, nonRealtyKind: input.nonRealtyKind });
-  warnings.push(...nonRealty.warnings);
-  legalBasis.push(...nonRealty.legalBasis);
-  if (isCoSplitStandardRate) legalBasis.push(ACQUISITION.RATE_CO_OWNERSHIP_SPLIT, ACQUISITION.RATE_JOINT_OWNERSHIP_SPLIT);
-  if (rawBasicRateDecision.legalBasis === ACQUISITION.NONPROFIT_GRATUITOUS_RATE) {
-    legalBasis.push(ACQUISITION.NONPROFIT_GRATUITOUS_RATE, ACQUISITION.NONPROFIT_BUSINESS_SCOPE);
-  }
 
   // ── Step 5a: [P2-2] §13①② 법인·공장 중과 판정 ──
   // §13①②는 §13의2(다주택 중과)와 별개의 중과 체계.
@@ -487,7 +410,7 @@ function calcAcquisitionTaxOnce(rawInput: AcquisitionTaxInput): AcquisitionTaxRe
     standardValue: input.standardValue,
     isMetropolitanRegion: input.isMetropolitanRegion,
     isUrbanRegenerationArea: input.isUrbanRegenerationArea,
-    isUnsoldApt17ho: input.isHansiBenefitUnsoldApt, acquiredHouseExclusion: input.acquiredHouseExclusion, // §28의2 17호 · 2~16·18호
+    isUnsoldApt17ho: input.isHansiBenefitUnsoldApt, acquiredHouseExclusion: input.acquiredHouseExclusion, // §28의2 17호 · 2~16·18·19호
     areaSqm: input.areaSqm,
     // [P1-5] 일시적 2주택
     isTemporaryTwoHouse: input.isTemporaryTwoHouse,
@@ -555,83 +478,16 @@ function calcAcquisitionTaxOnce(rawInput: AcquisitionTaxInput): AcquisitionTaxRe
   const natResolution = resolveNatHousingScope(input, taxBase, scaleArea.areaSqm, timingResult.acquisitionDate);
   warnings.push(...natResolution.notices);
 
-  // ── Step 7: 세액 계산 ──
-  let acquisitionTax: number;
-  let burdenedGiftBreakdown: BurdenedGiftBreakdown | undefined;
-  // [M5] 부담부증여는 부가세도 유상/무상 분리 계산 → 여기에 담아 아래 additional 대체
-  let burdenedAdditional: AdditionalTaxResult | undefined;
-  // 부담부증여 부분별 사치성·법인 중과 — 있으면 최상위 중과 사유를 부분별 서술로 바꾼다
-  let burdenedLuxury: BurdenedGiftComputation["luxury"];
-  let burdenedCorp: BurdenedGiftComputation["corp"];
-  let burdenedParts: BurdenedGiftComputation["parts"] | undefined;
-  // 과점주주 §15② 단서 물건별 구분 — 부담부증여와 같은 「분리 계산 후 합산」 구조
-  let deemedBucketAdditional: AdditionalTaxResult | undefined;
-  const deemedBuckets = deemedDetailResult?.buckets;
-
-  // P1-6 적용 시 effectiveInput.acquisitionCause === "gift"로 변환되어 분기 미진입.
-  if (deemedBuckets && deemedBuckets.length > 0) {
-    /**
-     * 과점주주 물건별 구분 — §15② 단서가 「취득**물건이**」 기준이라 버킷마다 세율이 갈린다.
-     * 단일 세율(`finalRate`) 경로로는 「전부 10%」 or 「전부 2%」밖에 없어 둘 다 틀린다.
-     * ④(`acquisition-tax-api.ts`)가 버킷 모드에서 `isLuxuryProperty`를 strip 하므로
-     * 최상위 사치성 중과와 이중 적용되지 않는다.
-     */
-    const bucketResult = computeDeemedBucketResult(deemedBuckets, effectiveInput.propertyType, {
-      acquisitionCause: effectiveInput.acquisitionCause,
-      areaSqm: input.areaSqm,
-      isRuralRegion: input.isRuralRegion,
-      acquisitionDate: timingResult.acquisitionDate,
-    });
-    warnings.push(...bucketResult.warnings);
-    acquisitionTax = bucketResult.acquisitionTax;
-    deemedBucketAdditional = bucketResult.additional;
-    deemedDetailResult = { ...deemedDetailResult!, buckets: bucketResult.buckets };
-  } else if (effectiveInput.acquisitionCause === "burdened_gift" && taxBaseResult.breakdown) {
-    // 부담부증여: 유상/무상 분리 계산 (§13의2 중과 + 부가세 분리는 헬퍼에 위임)
-    const bgResult = computeBurdenedGiftResult(
-      input,
-      taxBaseResult.breakdown,
-      shareRateBasis ?? taxBase, // 세율 구간 판정 가액 — 지분·부속토지만 취득이면 전체 주택 가액
-      resolvedHouseCount,
-      timingResult.acquisitionDate,
-      effectiveCorpMetro === true,
-      natResolution.scope,
-      isFamilySaleSplit ? { pre17473: pre17473 !== undefined } : undefined,
-      houseLand,
-    );
-    acquisitionTax = bgResult.acquisitionTax;
-    burdenedGiftBreakdown = bgResult.breakdown;
-    burdenedAdditional = bgResult.additional; // [M5] 유상/무상 분리 부가세
-    burdenedLuxury = bgResult.luxury;
-    burdenedCorp = bgResult.corp;
-    burdenedParts = bgResult.parts;
-    if (burdenedLuxury) {
-      // 분리 전 단일 판정(전체를 한 세율로 본 사치성 사유)은 실제 부분별 세율과 다르다 → 부분별 사유로 교체
-      const wholeReasonAt = surchargeDecision.surchargeReason ? warnings.indexOf(surchargeDecision.surchargeReason) : -1;
-      if (wholeReasonAt >= 0) warnings.splice(wholeReasonAt, 1);
-    }
-    const notices = burdenedPartNotices(bgResult, isFamilySaleSplit ? FAMILY_SALE_SPLIT_LABEL : undefined);
-    warnings.push(...notices.warnings);
-    legalBasis.push(...notices.legalBasis);
-    if (isNonprofitBusinessOperatorInput(input) && bgResult.breakdown.gratuitousRate === 0.028) {
-      legalBasis.push(ACQUISITION.NONPROFIT_GRATUITOUS_RATE, ACQUISITION.NONPROFIT_BUSINESS_SCOPE);
-    }
-  } else if (
-    basicRateDecision.rateType === "linear_interpolation" &&
-    !surchargeDecision.isSurcharged &&
-    !specialRateResult.isApplied &&
-    !corpSurchargeResult.isSurcharged
-  ) {
-    // 선형보간 구간 세액 (BigInt 계산) — 세율특례·법인중과 미적용 시에만
-    acquisitionTax = calcLinearInterpolationTax(taxBase, shareRateBasis);
-  } else {
-    // 일반 세액: 과세표준 × 세율 (원 미만 절사) — 선형보간 세율 ± 중과·특례 가감은 double로 정수 경계
-    // 바로 아래에 떨어져(0.0233 + 0.04 = 0.06329999…) `Math.floor` 곱이 1원 과소였다.
-    acquisitionTax = applyRate(taxBase, finalRate);
-  }
-
-  // 간주취득 세율 근거 확정 (「지방세법」 §15② 본문/단서 — 실제 산출 세율에서 역으로 읽는다)
-  deemedDetailResult = withDeemedRateBasis(deemedDetailResult, deemedBuckets, finalRate);
+  // ── Step 7: 세액 계산 (acquisition-tax-amount-step.ts) ──
+  const {
+    acquisitionTax, burdenedGiftBreakdown, burdenedAdditional, burdenedLuxury, burdenedCorp, burdenedParts,
+    deemedBucketAdditional, deemedDetailResult,
+  } = computeMainTaxStep({
+    input, effectiveInput, taxBaseResult, taxBase, shareRateBasis, resolvedHouseCount,
+    acquisitionDate: timingResult.acquisitionDate, effectiveCorpMetro, natHousingScope: natResolution.scope,
+    isFamilySaleSplit, pre17473, houseLand, surchargeDecision, basicRateDecision, specialRateResult,
+    corpSurchargeResult, finalRate, deemedDetail: deemedStep.deemedDetail, warnings, legalBasis,
+  });
 
   // ── 부가세 계산 ──
   // [P4-2] 사치성 교육세 매트릭스 분기 — surchargeDecision의 appliedBranch 사용

@@ -126,6 +126,8 @@ export const priorGiftSchema = z
     farmlandReductionAmount: z.number().nonnegative().optional(),
     /** 조특법 §71⑦(2022.12.31.까지 ⑥) 그 회차 농지 과세부분(㉯) — 설정 시 §47② 합산에 giftAmount 대신 사용 (감면농지 prior) */
     farmlandTaxablePortion: z.number().nonnegative().optional(),
+    /** 감면 농지 회차 전에 합산되지 않은 직계존속 증여가 쓴 증여재산공제 — PriorGift.roundOtherUsedDeduction. 동기화 지점 ⑫(strip 방지 — 빠지면 ⑧ 통과·⑫ 차단) */
+    roundOtherUsedDeduction: z.number().nonnegative().optional(),
     /**
      * 그 회차 증여자 사망일 — 재산-58·서일46014-11750. 금번 증여일 전 사망 시 §47② 합산 제외.
      * 동기화 지점 ⑫ — strip 방지. types/inheritance-prior-gift.types.ts PriorGift.donorDeceasedDate와 동기화.

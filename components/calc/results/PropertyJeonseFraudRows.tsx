@@ -7,6 +7,7 @@ import type { PropertyJeonseFraudReductionEcho } from "@/lib/tax-engine/types/pr
  * 재산세 결과 — 전세사기피해주택 경감(지방세특례제한법 §36의4②) 행.
  * 경감 판정·금액은 엔진 echo(`jeonseFraudReduction`)를 그대로 보여 준다(이 파일은 계산하지 않는다).
  * 불성립(applied=false)이면 사유는 경고 목록이 보여 주므로 행을 그리지 않는다.
+ * 1세대 1주택 특례세율과 겹친 경우(`duplicate`)만 어느 쪽을 적용했는지 한 줄을 남긴다(지방세법 §111의2④).
  */
 export function JeonseFraudTaxRows({
   jf,
@@ -16,10 +17,18 @@ export function JeonseFraudTaxRows({
   /** 경감 후 확정세액 (result.determinedTax) */
   determinedTax: number;
 }) {
-  if (!jf?.applied || jf.reductionRate == null || jf.reductionAmount == null) return null;
+  const duplicateNote = jf?.duplicate && (
+    <p className="px-4 py-2 text-caption text-muted-foreground" data-testid="pt-one-house-duplicate-note">
+      {jf.applied ? "1세대 1주택 특례세율 미적용" : "전세사기피해주택 경감 미적용"} — 지방세법 §111의2④ 중복 배제. 재산세(도시지역분
+      포함) 특례세율 {formatKRW(jf.duplicate.oneHouseSpecialTax)} · 경감 {formatKRW(jf.duplicate.jeonseReductionTax)} 중 적은 쪽을
+      적용했습니다.
+    </p>
+  );
+  if (!jf?.applied || jf.reductionRate == null || jf.reductionAmount == null) return duplicateNote || null;
   const pct = Math.round(jf.reductionRate * 100);
   return (
     <>
+      {duplicateNote}
       <TaxRow
         label={`전세사기피해주택 재산세 경감 (${pct}%)`}
         amount={-jf.reductionAmount}

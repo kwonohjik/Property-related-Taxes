@@ -1,0 +1,25 @@
+import "fake-indexeddb/auto";
+import { it, vi, beforeEach, afterEach } from "vitest";
+import { cleanup } from "@testing-library/react";
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), back: vi.fn() }), usePathname: () => "/calc/stock-transfer-tax", useSearchParams: () => new URLSearchParams() }));
+vi.mock("@/lib/storage/use-auto-save-calculation", () => ({ useAutoSaveCalculation: () => ({ saved: false, error: null }) }));
+import C from "@/app/calc/stock-transfer-tax/StockTransferTaxCalculator";
+import { S, L, wire, calls, results, kospi, fe, seed, wait, find, render, click, act } from "./h";
+beforeEach(wire); afterEach(cleanup);
+const show = async (f: any) => { cleanup(); wire(); render(<C />); seed(f, 3); await wait(300); return results.at(-1)?.j.result; };
+it("비과세 안내 문구 대 대주주 세액", async () => {
+  for (const [n, o] of [["과세표준 4.945억", { transferTotalPrice: "700000000" }], ["중소기업", { isSmallMediumEnterprise: true }], ["단기", { acquisitionDate: "2026-01-10" }]] as any) {
+    const ex = kospi({ ...o, isMajorShareholder: false, selfShareRatio: "0.1", selfMarketCap: "1000000" });
+    const r = await show(ex); const t = find(/장외 거래·대주주 양도분이라면[^.]*\./);
+    const m = await show(kospi(o)); const off = await show({ ...ex, isOnMarketTransaction: false });
+    L("X", n, fe(ex), r?.taxBase, r?.calculatedTax, t, "| 대주주", m?.calculatedTax, "| 장외 소액", off?.calculatedTax, off?.taxCategory);
+  }
+});
+it("G1-04 나가는 길", async () => {
+  const { exitForm, F1 } = await import("../../_helpers/exit-tax-2027-form");
+  render(<C />); seed(exitForm({ etHoldings: [F1()] }), 0, [kospi()]); await wait();
+  const pick = (re: RegExp) => click([...document.querySelectorAll("button,label")].find((e) => re.test(e.textContent ?? ""))!);
+  pick(/^코스피/); await wait(); L("04b", S().formData.marketType, document.querySelectorAll("[data-testid^=stock-item-remove]").length);
+  click(document.querySelector("[data-testid=stock-item-remove-0]")!); await wait(); pick(/국외전출세/); await wait();
+  L("04b", S().formData.marketType, S().formData.etHoldings.map((h: any) => [h.stockName, h.shareCount]), S().formData.etDepartureDate); act(() => S().setStep(3)); await wait(300); L("04b 결과", S().error, (S().result as any)?.incomeTax);
+});

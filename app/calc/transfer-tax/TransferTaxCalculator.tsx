@@ -18,6 +18,7 @@ import { collectWizardStepIssues, filingUnitCorrectionOf } from "@/lib/calc/fili
 import { StepWarningBanner } from "@/components/calc/transfer/StepWarningBanner";
 import { ValidationIssuePanel } from "@/components/calc/transfer/ValidationIssuePanel";
 import { jumpToIssueField } from "@/components/calc/transfer/validation-jump";
+import { redevSettlementServerIssues } from "@/lib/calc/redev-settlement-server-issue";
 import type { StepStatus } from "@/components/calc/StepIndicator";
 import { penaltyPatchOnFormChange } from "@/lib/calc/filing-deadline";
 import { derivedHouseCountPatch } from "@/lib/calc/household-house-count";
@@ -253,6 +254,18 @@ export default function TransferTaxCalculator({
     }, 60);
   }
 
+  /** 계산 오류 표시 — 서버 400이 입력칸을 짚으면 목록 항목으로 옮겨 그 칸으로 이동한다(첫 칸은 바로 이동). */
+  function showCalcError(e: unknown, fallback: string) {
+    const redev = redevSettlementServerIssues(e);
+    const found = redev.length > 0 ? redev : e instanceof ForeignCalcError ? e.issues : [];
+    // 청산금 차단은 목록 항목이 같은 문장을 내므로 문구를 따로 두지 않는다
+    setError(redev.length > 0 ? null : e instanceof Error ? e.message : fallback);
+    if (found.length === 0) return;
+    setServerIssues(found);
+    if (redev.length > 0) setStep(found[0].step);
+    jumpToIssue(found[0]);
+  }
+
   function clearError() {
     setError(null);
     setFailed(null);
@@ -330,12 +343,7 @@ export default function TransferTaxCalculator({
 
       // 이력 저장은 로컬 IndexedDB(useAutoSaveCalculation)에서 처리 — 서버 저장 제거(로컬 일원화)
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : "계산 중 오류가 발생했습니다.");
-      // 서버 400이 가리킨 입력칸 — 목록에서 눌러 이동한다(첫 칸은 바로 이동)
-      if (e instanceof ForeignCalcError && e.issues.length > 0) {
-        setServerIssues(e.issues);
-        jumpToIssue(e.issues[0]);
-      }
+      showCalcError(e, "계산 중 오류가 발생했습니다.");
     } finally {
       setIsLoading(false);
     }
@@ -353,7 +361,7 @@ export default function TransferTaxCalculator({
         setError,
       }, { embeddedInMulti: isEmbeddedInMulti });
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : "가산세 계산 중 오류가 발생했습니다.");
+      showCalcError(e, "가산세 계산 중 오류가 발생했습니다.");
     } finally {
       setIsPenaltyLoading(false);
     }

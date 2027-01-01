@@ -24,6 +24,8 @@ import { requiresDeemedTransferDate } from "@/lib/calc/nbl-deemed-transfer-scope
 import { toOptionalDate } from "@/lib/api/date-coerce";
 import type { ZoneType } from "@/lib/tax-engine/non-business-land/types";
 import { resolveNblUrbanIncorporationDate } from "./non-business-land-request";
+import { buildNonBusinessLandRaw } from "./non-business-land-request";
+import { nblPastureLivestockIssueOf } from "./nbl-pasture-livestock";
 import { validateNblOtherLand } from "./transfer-tax-validate-nbl-other";
 import { validateNblStateHistory } from "./transfer-tax-validate-nbl-state-history";
 import { nblHousingStateHistoryApplies } from "./nbl-other-state-history-scope";
@@ -389,6 +391,15 @@ export function validateNblDetailedJudgment(
       if (kind)
         return fieldError(fieldOf(i, periodRowIssueField(kind)), `${label}: ${periodRowIssueMessage(what, i, kind, r.startDate, r.endDate)}`);
     }
+  }
+
+  // 영 §168의10③ — 목장 기준면적의 축종·두수. 엔진이 기준면적을 읽는 경로에서만 요구한다(⑫와 같은 함수 · 같은 문구).
+  const livestock = asset.nblLandType === "pasture" ? nblPastureLivestockIssueOf(buildNonBusinessLandRaw(asset, formTransferDate ?? "")) : null;
+  if (livestock) {
+    const message = `${label}: ${livestock.message}`;
+    const row = livestock.index - 1;
+    if (livestock.index > 0) return livestock.part === "livestockType" ? fieldError(`nblPastureExtraLivestock.${row}.livestockType`, message) : fieldError(`nblPastureExtraLivestock.${row}.livestockCount`, message);
+    return livestock.part === "livestockType" ? fieldError("nblPastureLivestockType", message) : fieldError("nblPastureLivestockCount", message);
   }
 
   // §168의8③7호 — 토글을 켰는데 임대 기간이 0행이면 의제할 기간이 없다. 보유 전 기간으로 대신 채우지 않는다(자동 fallback 금지).

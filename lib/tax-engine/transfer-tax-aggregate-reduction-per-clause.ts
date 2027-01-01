@@ -20,6 +20,8 @@ import type { ReducibleAfterLoss } from "./transfer-tax-aggregate-reducible-loss
 export interface AggregateAssetRecord {
   item: TransferTaxItemInput;
   result: TransferTaxResult;
+  /** 자산 순서 키(`AssetRecord.sortId`) — 없으면 propertyId. */
+  sortId?: string;
   /** 영 §167의2② 반영 후 B′ — 없으면 통산 전 B(`bucketsOfRecord`). */
   reducibleAfterLoss?: ReducibleAfterLoss;
 }

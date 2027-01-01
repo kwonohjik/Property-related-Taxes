@@ -287,8 +287,23 @@ export function buildCalculatedTaxFormula(p: PerPropertyBreakdown): string {
   return `${fmt(p.taxBaseShare)} × ${pct(p.appliedRate)}%${surcharged} - ${fmt(p.progressiveDeduction)} = ${fmt(p.refCalculatedTax)}`;
 }
 
+/**
+ * 감면이 산출세액(참고)보다 크면 결정은 0이라 「산출 − 감면 = 0」이 등식이 아니다 — 문장으로 적는다(아니면 `undefined`).
+ * 산출세액(참고)은 자산 단독 누진, 감면 배분액은 합산 감면세액의 몫이라 생기는 자리다.
+ */
+export function reductionOverRefTaxNote(refTax: number, reduction: number, standalone: number): string | undefined {
+  // `!(a > b)` — 옛 저장 결과에 한쪽 값이 없어도 문장 분기로 가지 않는다.
+  if (!(reduction > refTax)) return undefined;
+  const than = `산출세액(참고, ${fmt(refTax)})보다 커서 0`;
+  return reduction !== standalone
+    ? `감면 배분액(${fmt(reduction)})이 ${than} — 감면 배분액은 합산 감면세액을 자산에 나눈 값`
+    : `감면세액(${fmt(reduction)})이 ${than}`;
+}
+
 /** 결정세액 = 산출세액 − 감면 (자산별 참고값) */
 export function buildDeterminedTaxFormula(p: PerPropertyBreakdown): string {
+  const over = reductionOverRefTaxNote(p.refCalculatedTax, p.reductionAggregated, p.reductionAmount);
+  if (over) return over;
   if (p.reductionAggregated > 0) {
     return `${fmt(p.refCalculatedTax)} - ${fmt(p.reductionAggregated)} = ${fmt(p.refDeterminedTax)}`;
   }

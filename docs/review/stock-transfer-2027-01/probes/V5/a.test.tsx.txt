@@ -1,0 +1,101 @@
+import { it } from "vitest";
+import { render, cleanup } from "@testing-library/react";
+import { wire, S, log, dom, fgn, sum } from "./h";
+import { callStockTransferTaxAPI as one, callStockTransferTaxAggregateAPI as agg } from "@/lib/calc/stock-transfer-tax-api";
+import { validateAllSteps, validateFilingItems } from "@/lib/calc/stock-transfer-tax-validate";
+import { buildStockAggregateSession, canStockAggregateFromHistory } from "@/lib/calc/stock-aggregate-entry";
+import { buildOtherAssetCandidates } from "@/lib/calc/cross-104-5-history";
+import { recalcOtherAsset } from "@/lib/calc/cross-104-5-recalc";
+import { resolveLateFilingReduction } from "@/lib/tax-engine/late-filing-reduction";
+import { calcPreliminaryDeadline } from "@/lib/calc/stock-filing-type";
+import { buildRows, deriveColumns } from "@/components/calc/stock-transfer/StockFilingFormTableHelpers";
+import { StockAggregateSummaryCard } from "@/components/calc/results/StockAggregateSummaryCard";
+import { Step3 } from "@/app/calc/stock-transfer-tax/steps/Step3";
+const err = (v: any[]) => v.filter((e) => e.severity === "error").map((e) => e.message);
+const rec = (id: string, input: object, result: object) => ({ id, taxType: "stock_transfer", inputData: JSON.parse(JSON.stringify(input)), resultData: JSON.parse(JSON.stringify(result)), clientId: null, title: id }) as never;
+const text = (el: React.ReactElement) => { const { container } = render(el); const t = container.textContent ?? ""; cleanup(); return t; };
+
+it("S5-01", async () => {
+  wire(); const s = S(); s.reset();
+  s.updateFormData(dom({ filingType: "final", filingDate: "2027-06-10", filingViolation: "under_report" })); S().commitCurrentItem();
+  const c = S().formData; log("S5-01 carried", c.filingViolation, c.originalFiledTax, c.unpaidTax);
+  const shared = { filingType: c.filingType, filingDate: c.filingDate, filingViolation: c.filingViolation };
+  S().updateFormData(dom({ ...shared, securityName: "나", transferDate: "2026-05-15", originalFiledTax: "50000000", unpaidTax: "20000000", paymentDeadline: "2027-05-31", actualPaymentDate: "2027-06-10" }));
+  let f = [...S().savedItems, S().formData]; log(" v", err(validateFilingItems(f))); log(" editor-values", sum(await agg(f)));
+  S().editSavedItem(0); f = [...S().savedItems, S().formData]; log(" after edit(0)", f.map((x) => x.securityName), sum(await agg(f)));
+  // B: 첫 종목 정상신고+납부지연, 둘째 과소신고 선언
+  const a = dom({ filingType: "final", filingDate: "2027-05-31", unpaidTax: "20000000", paymentDeadline: "2027-05-31", actualPaymentDate: "2027-06-10" });
+  const b = dom({ securityName: "나", transferDate: "2026-05-15", filingType: "final", filingDate: "2027-05-31", filingViolation: "under_report", originalFiledTax: "50000000" });
+  log(" late on A, declared on B", err(validateFilingItems([a, b])), sum(await agg([a, b])));
+  // 편집기에서 해제
+  log(" editor none", sum(await agg([dom({ filingType: "final", filingDate: "2027-06-10", filingViolation: "under_report" }), dom({ securityName: "나", transferDate: "2026-05-15", filingType: "final", filingDate: "2027-06-10" })])));
+});
+it("S5-02", async () => {
+  wire();
+  const run = async (name: string, forms: any[]) => {
+    const rs = []; for (const [i, x] of forms.entries()) { const v = err(validateAllSteps(x)); if (v.length) log(" v", v); const r = await one(x); rs.push(rec("r" + i, x, r)); log("  ", x.securityName, x.filingDate, (r as any).calculatedTax, r.localIncomeTax); }
+    const ss = buildStockAggregateSession(rs); const f = [...ss.savedItems, ss.formData];
+    const r = await agg(f); log("S5-02", name, "prefill", ss.formData.preliminaryPaidTax, ss.formData.preliminaryPaidLocalTax, err(validateFilingItems(f)), sum(r), (r as any).settlement);
+  };
+  await run("국내예정+해외2(5.10/5.20)", [dom(), fgn(), fgn({ securityName: "해외2", transferDate: "2026-06-10", filingDate: "2027-05-20" })]);
+  await run("국내예정+해외1(확정이 늦음)", [dom(), fgn()]);
+  await run("해외가 먼저", [dom(), fgn({ filingDate: "2026-06-01" })]);
+  log("exit_tax 후보", canStockAggregateFromHistory(rec("x", dom({ marketType: "exit_tax" }), {})));
+});
+it("S5-03", async () => {
+  wire();
+  for (const [t, fd] of [["preliminary", "2026-09-10"], ["preliminary", "2027-02-01"], ["final", "2027-06-05"], ["final", "2027-08-01"], ["preliminary", "2026-08-01"]] as const) {
+    const f = dom({ filingType: t, filingDate: fd, filingViolation: "non_report" });
+    const r: any = await one(f);
+    const red = resolveLateFilingReduction({ statutoryDeadline: t === "final" ? "2027-05-31" : calcPreliminaryDeadline(f.transferDate, f.marketType)!, actualFilingDate: fd, ...(t === "final" ? {} : { finalReturnDeadline: "2027-05-31" }) });
+    log("S5-03", t, fd, err(validateAllSteps(f)), { tax: r.calculatedTax, pen: r.underReportPenalty, base: r.penaltyBase, fin: r.finalTax, w: r.warnings }, "leaf", red);
+  }
+  const t = text(<Step3 form={dom({ filingDate: "2026-09-10", filingViolation: "non_report" })} onChange={() => {}} savedItems={[]} />);
+  log(" Step3 감면/48조 언급", [...t.matchAll(/.{0,40}(감면|제?48조|§48).{0,40}/g)].map((m) => m[0]), "기한후", /기한\s*후/.test(t));
+});
+const DA = { isQualifyingBlockShareholder: true, blockShareholderRealEstateRatio: "60", blockShareholderOwnershipRatio: "60", aggregationFirstTransferDate: "2026-02-20", cumulativeTransferRatio: "60" };
+it("S5-04", async () => {
+  wire();
+  for (const [n, o] of [["라목", { isHeavyRealEstateForRate: true }], ["다목", DA], ["다목 미달", { ...DA, blockShareholderRealEstateRatio: "40" }], ["기본", {}]] as const) {
+    const f = dom(o); const r: any = await one(f);
+    log("S5-04", n, err(validateAllSteps(f)), { cat: r.taxCategory, s94: r.appliedSection94, g: r.basicDeductionGroup }, calcPreliminaryDeadline(f.transferDate, f.marketType));
+    const t = text(<Step3 form={f} onChange={() => {}} savedItems={[]} />);
+    log("  Step3", [...t.matchAll(/(예정신고양도일.{0,45}|예정신고 기한 자동 계산.{0,90}|예정신고 기한 20.{0,40})/g)].map((m) => m[0]));
+    const { columns } = deriveColumns(r, undefined); const row = buildRows(r, columns, undefined).find((x) => x.label.startsWith("32")); log("  신고서32", row?.labelNote, row?.values.total);
+  }
+  const sp = dom({ isHeavyRealEstateForRate: true, lotsMode: "split", transferLots: [{ id: "t1", transferDate: "2026-02-20", shareCount: "2500", perShareTransferPrice: "100000" }, { id: "t2", transferDate: "2026-05-15", shareCount: "2500", perShareTransferPrice: "100000" }], acquisitionLots: [{ id: "a1", acquisitionDate: "2019-04-01", shareCount: "5000", perShareAcquisitionPrice: "60000", acquisitionCause: "purchase" }] });
+  for (const m of ["unlisted", "other_asset"]) { const f = { ...sp, marketType: m } as any; log("  split", m, err(validateAllSteps(f))); try { const r: any = await one(f); log("   route", r.taxCategory, r.calculatedTax); } catch (e) { log("   route err", (e as Error).message); } }
+});
+it("S5-05", async () => {
+  wire();
+  const a = dom({ isElectronicFiling: true }), b = dom({ securityName: "나", transferDate: "2026-05-15", isElectronicFiling: true });
+  const r: any = await agg([a, b]); const ag = { items: r.items, aggregated: r, names: ["가", "나"] } as any;
+  const { columns } = deriveColumns(r.items[1], ag); const rows = buildRows(r.items[1], columns, ag);
+  for (const p of ["25.", "28.", "29.", "31."]) log("S5-05", p, rows.find((x) => x.label.startsWith(p))?.values);
+  const sm = { isElectronicFiling: true, isMajorShareholder: false, selfShareRatio: "0.1", selfMarketCap: "1000000", isSmallMediumEnterprise: true };
+  const r2: any = await agg([dom({ ...sm, transferTotalPrice: "302600000" }), dom({ ...sm, securityName: "나", transferTotalPrice: "300000000", transferDate: "2026-05-15" })]);
+  log(" small", err(validateFilingItems([dom({ ...sm, transferTotalPrice: "302600000" })])), sum(r2));
+  const one1: any = await one(dom({ ...sm, transferTotalPrice: "302600000" })); log(" small single", one1.calculatedTax, one1.electronicFilingCredit, one1.finalTax);
+});
+it("S5-06", async () => {
+  wire();
+  const oa = dom({ marketType: "other_asset", isHeavyRealEstateForRate: true });
+  const old: any = { ...oa }; delete old.fraudulentPortion;
+  for (const [n, i] of [["현행", oa], ["fraudulentPortion 없음", old]] as const) { try { const r: any = await recalcOtherAsset(rec("o", i, {})); log("S5-06", n, "ok", r.calculatedTax); } catch (e) { log("S5-06", n, "ERR", (e as Error).message); } }
+  const m: any = await agg([oa, dom({ marketType: "other_asset", isHeavyRealEstateForRate: true, securityName: "나", transferDate: "2026-05-15" })]);
+  const mr = rec("m", { __multiStock: true, items: [oa, oa] }, m);
+  const fr = rec("f", fgn(), await one(fgn())); const dr = rec("d", dom(), await one(dom()));
+  const ds: any = await agg([dom(), dom({ securityName: "나" })]); const dmr = rec("dm", { __multiStock: true, items: [dom(), dom()] }, ds);
+  log(" candidates", buildOtherAssetCandidates([mr, fr, dr, dmr]).map((c) => [(c.record as any).id, c.taxYear, c.extract]));
+  for (const x of [mr, fr]) { try { const r: any = await recalcOtherAsset(x); log(" recalc ok", r.basicDeductionGroup, r.clause1BucketTaxBase); } catch (e) { log(" recalc ERR", (e as Error).message); } }
+});
+it("S9-03/10", async () => {
+  wire();
+  const o = { marketType: "other_asset", isHeavyRealEstateForRate: true };
+  const r: any = await agg([dom(o), dom({ ...o, securityName: "나", transferDate: "2026-05-15" })]); const ag = { items: r.items, aggregated: r, names: ["가", "나"] } as any;
+  const { columns } = deriveColumns(r.items[1], ag); const rows = buildRows(r.items[1], columns, ag);
+  for (const x of rows) if (/^(2[2-9]|3[01])/.test(x.label)) log("S9-03", x.label, x.labelNote ?? "", x.values);
+  log(" cmp", r.otherAssetComparativeTax);
+  const t = text(<StockAggregateSummaryCard aggregate={r} names={["가", "나"]} {...({} as any)} />);
+  log(" card", t); log(" 104⑤ 언급", /§104⑤|비교과세|기본세율/.test(t));
+});

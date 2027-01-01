@@ -34,13 +34,13 @@ import {
 import type { CarryoverScenarioOverrides } from "./transfer-tax-aggregate-carryover-scope";
 import { buildAssetRecords } from "./transfer-tax-aggregate-asset-records";
 import {
-  beatsTieScore,
   expandSplitBasicUnits,
   foldBasicUnitAllocation,
   pickBasicUnitOrder,
   type BasicDeductionUnits,
 } from "./transfer-tax-aggregate-basic-units";
 import { taxBeforeIncomeDeduction } from "./transfer-tax-aggregate-rural-baseline";
+import { beatsTieScore, tieScoreOf } from "./transfer-tax-aggregate-tie-score";
 import { computeSettlement } from "./transfer-tax-settlement";
 import { TRANSFER } from "./legal-codes";
 import { applyRate } from "./tax-utils";
@@ -718,14 +718,14 @@ export function computeAggregateOnce(
     pickBasicUnitOrder({
       records: assetRecords, units: plan.units, tieGroups: plan.tieGroups, reducibleGroups: plan.reducibleGroups,
       rateFirst: input.sameDayEqualTaxOrder === "marginalRateThenAssetNumber",
-      evaluate: (c) => finishWith(plan, c, [...steps], [...warnings]),
+      evaluate: (c) => tieScoreOf(finishWith(plan, c, [...steps], [...warnings]), input.taxYear),
     });
   let chosen = { plan: expanded, best: bestOf(expanded) };
   // 순서 후보가 상한에 잘리면 펼친 후보가 자산 단위 배분을 담지 못할 수 있다 — 펼치지 않은 배분도 끝까지 계산해 더 유리하면 쓴다.
   if (expanded.units.partOf.size > 0 && tieSearchTruncated(expanded.tieGroups, expanded.reducibleGroups)) {
     const plan = planOf((rows) => ({ eligible: rows, partOf: new Map() }));
     const whole = { plan, best: bestOf(plan) };
-    const scoreOf = (c: typeof chosen) => finishWith(c.plan, c.best, [...steps], [...warnings]);
+    const scoreOf = (c: typeof chosen) => tieScoreOf(finishWith(c.plan, c.best, [...steps], [...warnings]), input.taxYear);
     if (beatsTieScore(scoreOf(whole), scoreOf(chosen))) chosen = whole;
   }
   return finishWith(chosen.plan, chosen.best, steps, warnings);

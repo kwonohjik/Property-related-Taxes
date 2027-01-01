@@ -1,0 +1,30 @@
+import "fake-indexeddb/auto";
+import { it, afterEach } from "vitest";
+import { useState } from "react";
+import { render, cleanup, fireEvent } from "@testing-library/react";
+import { Step1 } from "@/app/calc/stock-transfer-tax/steps/Step1";
+import { createInitialStockFormData } from "@/lib/stores/calc-wizard-stock-form";
+import { validateStep1 } from "@/lib/calc/stock-transfer-tax-validate";
+afterEach(cleanup);
+/* eslint-disable @typescript-eslint/no-explicit-any */
+let cur: any;
+function H({ init }: { init: any }) { const [f, s] = useState<any>({ ...createInitialStockFormData(), ...init }); cur = f; return <Step1 form={f} onChange={(p: any) => s((x: any) => ({ ...x, ...p }))} />; }
+const base = { securityName: "가", marketType: "kospi", transferDate: "2026-05-20", priorYearEndDate: "2025-12-31", acquisitionDate: "2021-03-02", shareCount: "10", totalIssuedShares: "1000", isHeavyRealEstateForRate: true };
+const radio = (c: HTMLElement, name: string, value: string) => c.querySelector<HTMLInputElement>(`input[name="${name}"][value="${value}"]`);
+function click(c: HTMLElement, name: string, value: string) { const r = radio(c, name, value); if (r) fireEvent.click(r); else { console.log("라디오 없음", name, value, c.innerHTML.length); } }
+it("S9-02", () => {
+  const show = (t: string, c: HTMLElement) => console.log(t, "| market", cur.marketType, "| 대주주 섹션", /대주주 판정 \(시행령/.test(c.textContent ?? ""), "|", JSON.stringify(validateStep1(cur).map((e) => `${e.severity}:${e.field}:${e.message}`)));
+  for (const [t, init, pre] of [
+    ["본인 주식수 모드", {}, (c: HTMLElement) => click(c, "selfShareRatioMode", "shares")],
+    ["합산 주식수 모드", { isLargestShareholderGroup: true }, (c: HTMLElement) => click(c, "combinedShareRatioMode", "shares")],
+    ["특수 기준일", { judgmentBasis: "merger" }, () => {}],
+    ["대주주값 잔존(저장 상태)", { isMajorShareholder: true }, () => {}],
+  ] as any) {
+    const { container } = render(<H init={{ ...base, ...init }} />);
+    pre(container); show(t + " 전", container);
+    click(container, "marketType", "other_asset"); show(t + " 기타자산", container);
+    cleanup();
+  }
+  const { container } = render(<H init={base} />);
+  console.log("화면 문구:", /사업연도 중|추가 취득|그 후 취득/.test(container.textContent ?? ""), /포괄적/.test(container.textContent ?? ""), /(ATS[^조]{0,40})/.exec(container.textContent ?? "")?.[0]);
+});

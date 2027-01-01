@@ -1,0 +1,10 @@
+const { session, common, BASE } = require("./pwlib.cjs");
+(async () => {
+  await session(async (h) => {
+    await h.seed(common); await h.toResult(); console.log("alerts", await h.alerts()); console.log("call", h.calls.length, h.calls[0]?.st, (await h.body()).slice(0, 900));
+    const recs = await h.idb(); console.log("idb", recs.map((r) => [r.title, r.taxType, r.businessKey, Object.keys(r.inputData).length]));
+    // 이력 → 편집
+    await h.p.goto(BASE + "/history"); await h.hyd(); await h.p.waitForTimeout(1500); console.log("hist", (await h.body()).slice(0, 1500)); await h.shot("hist1");
+    console.log("btns", await h.p.getByRole("button").allInnerTexts());
+  }, "single-hist");
+})();

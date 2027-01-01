@@ -33,6 +33,18 @@ export interface PropertyJeonseFraudReductionEcho {
   urbanAreaTaxBeforeReduction?: number;
   /** 경감액 — 도시지역분 (원) */
   urbanReductionAmount?: number;
+  /**
+   * 1세대 1주택 특례세율과 겹쳐 하나만 고른 비교(지방세법 §111의2④) — 금액은 본세 + 도시지역분.
+   * `applied=true`면 경감을, `false`면 특례세율을 적용했다.
+   */
+  duplicate?: {
+    oneHouseSpecialTax: number;
+    jeonseReductionTax: number;
+    /** 경감 후보의 세부담상한에 쓴 직전 본세(표준세율 재계산) — 직전 본세·직전 공시가격 입력 시 */
+    priorStandardBaseTax?: number;
+    /** 직전 연도 고지액이 경감 후라 특례 후보의 직전 본세를 특례세율로 다시 계산한 경우 */
+    priorSpecialBaseTax?: number;
+  };
 }
 
 export interface PropertyJeonseFraudResultFields {

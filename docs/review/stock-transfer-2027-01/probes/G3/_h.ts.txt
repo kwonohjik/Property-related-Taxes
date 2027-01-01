@@ -1,0 +1,32 @@
+import { appendFileSync } from "node:fs";
+import { NextRequest } from "next/server";
+import { POST } from "@/app/api/calc/stock-transfer/route";
+import { createInitialStockFormData } from "@/lib/stores/calc-wizard-stock-store";
+import { normalizeStockFormData } from "@/lib/stores/calc-wizard-stock-normalize";
+import { buildStockTransferApiBody } from "@/lib/calc/stock-transfer-tax-api";
+import { validateAllSteps } from "@/lib/calc/stock-transfer-tax-validate";
+/* eslint-disable @typescript-eslint/no-explicit-any */
+let n = 0;
+export const LOG = "<임시 경로>";
+export const log = (...a: unknown[]) => appendFileSync(LOG, a.map((x) => (typeof x === "string" ? x : JSON.stringify(x))).join(" ") + "\n");
+export async function post(body: unknown): Promise<{ status: number; json: any }> {
+  n++;
+  const ip = `10.${(n >> 16) & 255}.${(n >> 8) & 255}.${n & 255}`;
+  const r = await POST(new NextRequest("http://localhost/api/calc/stock-transfer", { method: "POST", body: JSON.stringify(body), headers: { "content-type": "application/json", "x-forwarded-for": ip } }));
+  return { status: r.status, json: await r.json() };
+}
+export const form = (o: Record<string, unknown>) => normalizeStockFormData({ ...createInitialStockFormData(), ...o });
+export async function run(o: Record<string, unknown>) {
+  const f = form(o);
+  const errs = validateAllSteps(f).filter((e) => e.severity === "error");
+  let body: any; let threw = "";
+  try { body = buildStockTransferApiBody(f); } catch (e) { threw = String(e); }
+  const res = threw ? { status: -1, json: threw as any } : await post(body);
+  return { f, errs, body, ...res, r: res.json?.result };
+}
+export const baseForm = {
+  securityName: "가", marketType: "kospi", isMajorShareholder: true, selfShareRatio: "20", selfMarketCap: "6000000000",
+  totalIssuedShares: "1000000", priorYearEndDate: "2025-12-31", shareCount: "1000", transferActualInputMode: "total",
+  transferTotalPrice: "100000000", acquisitionMode: "actual", acquisitionActualInputMode: "per_share", perShareAcquisitionPrice: "40000",
+  acquisitionDate: "2022-03-10", transferDate: "2026-05-10", filingType: "preliminary", filingDate: "2026-08-31",
+};

@@ -3,7 +3,7 @@
  *
  * 영 §5②1호는 직전 연도 「지방세법」에서 §110③·§111③·§112①2호만 제외한다 → §111의2는 제외 목록에 없어
  * 직전연도 재산세상당액(ⓐ 항)에 포함된다. 반면 영 §4의3① 비율안분 분모(⑨)는 「표준세율」이라 특례를 쓰지 않는다.
- * 적용 연도: 직전연도 2021~2026 (법률 제17769호 부칙 제2조 6년·제18294호 부칙 제2조 9억 기준).
+ * 적용 연도: 직전연도 2021~2029 (법률 제17769호 부칙 제2조 2029.12.31.·제18294호 부칙 제2조 9억 기준).
  *
  * anchor 값은 2026-12-16 probe 실측(수치 추정 아님). 수동 계산: 8.8억×60%=5.28억 →
  *   특례 5.28억×0.35%−63만 = 1,218,000 / 표준 5.28억×0.4%−63만 = 1,482,000.
@@ -153,12 +153,15 @@ describe("SPR-4 게이트 OFF·연도 경계", () => {
     });
     expect(r.previousYearEquivalent?.propertyTaxEquiv).toBe(1_482_000);
   });
-  it("직전 2020(귀속 2021) = 표준세율 · 직전 2021 = 특례 · 직전 2026(귀속 2027) = 특례 · 직전 2027(귀속 2028) = 표준세율", () => {
+  it("직전 2020(귀속 2021) = 표준세율 · 직전 2021 = 특례 · 직전 2026(귀속 2027) = 특례 · 직전 2029(귀속 2030) = 특례 · 직전 2030(귀속 2031) = 표준세율", () => {
     const eq = (year: number) => calcPreviousYearEquivalent(auto, year, { oneHouseSpecial: true });
     expect(eq(2021).propertyTaxEquiv).toBe(1_482_000);
     expect(eq(2022).propertyTaxEquiv).toBe(1_218_000);
     expect(eq(2027).propertyTaxEquiv).toBe(756_000); // 직전 2026 FMR 45% × 특례
-    expect(eq(2028).propertyTaxEquiv).toBe(1_482_000);
+    // 직전 2027·2029는 1주택 FMR 특례 없음(60%) → 5.28억 × 특례 = 1,218,000
+    expect(eq(2028).propertyTaxEquiv).toBe(1_218_000);
+    expect(eq(2030).propertyTaxEquiv).toBe(1_218_000);
+    expect(eq(2031).propertyTaxEquiv).toBe(1_482_000);
   });
   it("주택별 §122 경로(buildHousingPropertyTaxWithCap)도 같은 연도 게이트 — 귀속 2021(직전 2020)은 표준세율", () => {
     const cap = (year: number) =>

@@ -11,6 +11,7 @@ import { isReducedFarmlandRow } from "./gift-prior-round-rules";
 import { isWithinSec47Window } from "./gift-prior-round-rules";
 import { priorAggregatedValue } from "./gift-prior-round-rules";
 import { roundAggregatedEarlier } from "./gift-prior-round-rules";
+import { roundCandidateRows } from "./gift-prior-round-rules";
 import type { DropoutNeedsDirectInput } from "./types/gift-prior-aggregation.types";
 import type { GiftDonorRelation, PriorGift } from "./types/inheritance-gift.types";
 
@@ -97,27 +98,14 @@ export function dropoutPremiseBroken(
   return droppedRound.some(isReducedFarmlandRow) ? "farmland_partial" : undefined;
 }
 
-/**
- * 탈락 회차(그 증여일) 합산에 들었을 입력 행 — 그 회차 합산기간 안·그 날 이전의 후보 증여자 행. 그 회차 전에 사망한 증여자 행(재산-58 —
- * 그 회차 합산에서 이미 빠짐)과, 그 회차가 일반 증여 회차면 §71 전액 감면 농지(㉯ 0 — §71⑥ 합산 배제, `collectDroppedSubPriors`와 같은
- * 규칙)는 뺀다.
- */
+/** 탈락 회차(그 증여일) 합산에 들었을 수 있는 입력 행 — `roundCandidateRows`. 실제로 합산된 행은 `aggregatedRoundRows`를 쓴다 */
 export function droppedRoundAggregatedRows(
   priorGifts: readonly PriorGift[],
   dropped: PriorGift,
   giftDate: string,
   currentDonor: GiftDonorRelation,
 ): PriorGift[] {
-  const droppedDate = parseISO(dropped.giftDate);
-  const skipFullyReducedFarmland = !isFarmlandRoundOn(priorGifts, dropped.giftDate, giftDate, currentDonor);
-  return priorGifts.filter(
-    (g) =>
-      isDropoutCandidateDonor(g, giftDate, currentDonor) &&
-      !(g.donorDeceasedDate !== undefined && g.donorDeceasedDate < dropped.giftDate) &&
-      !(skipFullyReducedFarmland && g.farmlandReductionApplied === true && g.farmlandTaxablePortion === 0) &&
-      g.giftDate <= dropped.giftDate &&
-      isWithinSec47Window(g.giftDate, droppedDate),
-  );
+  return roundCandidateRows(priorGifts, dropped.giftDate, giftDate, currentDonor);
 }
 
 /**

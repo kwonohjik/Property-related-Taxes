@@ -40,6 +40,7 @@ import {
 } from "./other-land-area-limit";
 import { applyGraceToNonBusinessRemainder, pickWiderExclusion } from "./other-land-merge";
 import { judgeHoRequirements } from "./other-land-ho-requirements";
+import { withComprehensiveBuildingNotice } from "./other-land-comprehensive-building";
 import {
   bareLandStepDetail,
   buildPropertyTaxBasisEcho,
@@ -64,6 +65,9 @@ import { judgeRevenueStep } from "./other-land-revenue-history";
 import { markRevenueDecided } from "./other-land-revenue-history";
 import { prepareRevenueHistory } from "./other-land-revenue-history";
 import { finishRevenueParcels } from "./other-land-revenue-parcels";
+import { normalizeUnapprovedBuilding } from "./other-land-unapproved-building";
+import { unapprovedBuildingStep } from "./other-land-unapproved-building";
+import { NBL_OTHER_UNAPPROVED_BUILDING_NOTICE } from "../nbl-confirm-notices";
 
 export { isBareLand };
 
@@ -78,7 +82,7 @@ export function judgeOtherLand(
   rules: NonBusinessLandJudgmentRules,
 ): CategoryJudgeResult {
   // NBL-STATE-HISTORY-E3-② — 영위 기간(`revenueHistory`) 입력 정리·고지. OFF는 입력을 그대로 돌려주고 끝의 `finishRevenueHistory`도 결과를 그대로 돌려준다(바이트 동일).
-  const pre = prepareRevenueHistory(rawInput);
+  const pre = prepareRevenueHistory(normalizeUnapprovedBuilding(rawInput));
   const input = pre.input;
   const trace: OtherLandOwnTrace = {};
   const core = judgeOtherLandCore(input, rules, trace);
@@ -90,7 +94,7 @@ export function judgeOtherLand(
     const t: OtherLandOwnTrace = {};
     return { trace: t, isBusiness: judgeOtherLandCore(i, rules, t).isBusiness };
   });
-  if (history.applied) return finishRevenueHistory({ ...history.result, ...basisPart }, trace, pre);
+  if (history.applied) return withComprehensiveBuildingNotice(finishRevenueHistory({ ...history.result, ...basisPart }, trace, pre), input);
   // NBL2611-V2-C1 — 비사업용으로 끝난 잔여분(전량·부분)은 «빈 사업기간 + 유예기간»으로 기간기준을 다시 본다(영 §168의14①). 유예 입력이 없으면 그대로다.
   // E3-② — 영위 기간 사업용 구간 ∪ 유예로 이미 기간기준을 판정한 결과(`decided`)는 다시 보지 않는다(구간을 버리고 유예 단독으로 덮어쓰지 않게).
   // E3-④ — 13호가 세대 주택 소유 기간 행으로 기간기준 미충족을 낸 결과(`decided`)도 같다(그 `r`이 이미 유예와 합집합이다).
@@ -102,7 +106,7 @@ export function judgeOtherLand(
     : graceJudged
       ? { basis: "state_at_transfer", graceJudged }
       : { basis: "state_at_transfer" };
-  return finishRevenueHistory(
+  const finished = finishRevenueHistory(
     {
       ...result,
       periodEvaluation,
@@ -112,6 +116,7 @@ export function judgeOtherLand(
     trace,
     pre,
   );
+  return withComprehensiveBuildingNotice(finished, input);
 }
 
 /**
@@ -120,7 +125,7 @@ export function judgeOtherLand(
  * `rules`는 기간기준 임계만 쓰고 면적 안분은 규칙과 무관하다(3호·수입금액비율 경로의 기간기준만 규칙을 읽는다 — 호출자가 기본 규칙을 넘기면 DB 규칙과 그 경로에서만 갈릴 수 있다).
  */
 export function otherLandAreaIsPartial(rawInput: NonBusinessLandInput, rules: NonBusinessLandJudgmentRules): boolean {
-  const input = prepareRevenueHistory(rawInput).input;
+  const input = prepareRevenueHistory(normalizeUnapprovedBuilding(rawInput)).input;
   if (!input.otherLand) return false;
   return isPartialArea(judgeOtherLandCore(input, rules, {}));
 }
@@ -195,13 +200,20 @@ function judgeOtherLandCoreBody(
   warnings.push(...propertyTaxBasisWarnings(basisRes, keptBasis, declaredLabel, input.transferDate));
   // E3-⑤ E3f-1a — 빈집 3년 셀 고지(근거 «철거ㆍ멸실»을 선언하지 않은 입력용 · 입력 0 · 판정·세액 불변).
   warnings.push(...demolishedVacantHouseCellNotices({ transferDate: input.transferDate, removedOn: [...stateHistoryHouseRemovalDates(input), ...demolitionGraceAnchorDates(input)] }, keptBasis === "demolished"));
-  steps.push({
-    id: "other_bare_land",
-    label: "Step 0 나대지 간주 검증 (2% 기준)",
-    status: bareLand ? "FAIL" : "PASS",
-    detail: bareLandStepDetail({ keptBasis, bareLand, hasBuilding: o.hasBuilding, unconfirmed: basisRes.kind === "unconfirmed", declaredLabel }),
-    legalBasis: keptBasis ? PROPERTY_TAX_BASIS_LEGAL[keptBasis] : NBL.OTHER_LAND_PROPERTY_TAX_EXCLUSION,
-  });
+  // 「지방세법 시행령」 §101① 단서 — 판정 입구(`normalizeUnapprovedBuilding`)가 이미 종합합산으로 접었다. 여기서는 근거·고지만 남긴다.
+  if (o.unapprovedBuilding) {
+    appliedLaws.push(NBL.BUILDING_SITE_SEPARATE_AGG_PROVISO);
+    warnings.push(NBL_OTHER_UNAPPROVED_BUILDING_NOTICE);
+    steps.push(unapprovedBuildingStep(NBL.BUILDING_SITE_SEPARATE_AGG_PROVISO));
+  } else {
+    steps.push({
+      id: "other_bare_land",
+      label: "Step 0 나대지 간주 검증 (2% 기준)",
+      status: bareLand ? "FAIL" : "PASS",
+      detail: bareLandStepDetail({ keptBasis, bareLand, hasBuilding: o.hasBuilding, unconfirmed: basisRes.kind === "unconfirmed", declaredLabel }),
+      legalBasis: keptBasis ? PROPERTY_TAX_BASIS_LEGAL[keptBasis] : NBL.OTHER_LAND_PROPERTY_TAX_EXCLUSION,
+    });
+  }
 
   const fullPeriod: DateInterval[] = [{ start: ownershipStart, end: pjDate }];
 
@@ -710,7 +722,7 @@ function judgeOtherLandCoreBody(
   if (revenue.failedR) markRevenueDecided(trace); // E3-② — 영위 기간 사업용 구간 판정이 이 결과의 기간 수치다
   const failedReason = periodFailedReason ?? revenueStartFailedReason;
   return buildFail(
-    failedReason ? `${failedReason} → 비사업용` : "종합합산 + 거주·사업관련 미해당 → 비사업용",
+    failedReason ? `${failedReason} → 비사업용` : `${o.unapprovedBuilding ? "허가·사용승인 미이행 건축물(별도합산 제외)" : "종합합산"} + 거주·사업관련 미해당 → 비사업용`,
     steps, appliedLaws, warnings, {
       r: dummyR, totalOwnershipDays, revenueTestDetail,
     },

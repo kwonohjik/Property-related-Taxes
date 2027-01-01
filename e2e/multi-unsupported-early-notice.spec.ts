@@ -1,0 +1,98 @@
+/**
+ * 연간 합산(다건) — 계산하지 않는 건을 목록·편집 화면에서 바로 알리고, 미분양주택 감면은 계산한다.
+ *
+ *   MU-E1 겸용주택 건: 목록에 사유 + 편집 화면에 같은 사유(종전에는 「세액 계산」을 눌러야 나왔다). 일반 토지 건에는 없다.
+ *   MU-E2 §98(20%) 주택 + 토지: 안내 없이 「세액 계산」 200 · 결정세액 97,560,000 (종전 차단)
+ *   MU-E3 §98의7 주택(5년 뒤 양도) + 토지: 200 · 감면 카드와 농어촌특별세가 결과에 나온다
+ */
+import { test, expect, type Page } from "@playwright/test";
+import { makeDefaultAsset } from "../lib/stores/calc-wizard-asset-factory";
+import { seedWithDeclaredRoster } from "./_helpers/roster-for-declared-count";
+
+type Loose = Record<string, unknown>;
+const KEY = "multi-transfer-tax-wizard";
+const house = (over: Loose) => ({
+  ...makeDefaultAsset(1), addressJibun: "강원특별자치도 춘천시 테스트동 1-1", addressDong: "101", addressHo: "101", assetKind: "housing", acquisitionCause: "purchase",
+  fixedAcquisitionPrice: "500000000", actualSalePrice: "800000000", fixedSalePrice: "800000000", ...over,
+});
+const LAND = {
+  ...makeDefaultAsset(1), addressJibun: "강원특별자치도 춘천시 테스트동 2-2", assetKind: "land", acquisitionCause: "purchase", acquisitionDate: "2024-03-01",
+  fixedAcquisitionPrice: "1000000000", actualSalePrice: "1200000000", fixedSalePrice: "1200000000",
+};
+const formOf = (asset: Loose, transferDate: string, price: string) => ({
+  assets: [asset], transferDate, filingDate: "", contractTotalPrice: price, totalTransferExpense: "0", householdHousingCount: "2",
+  householdNoOtherHousesConfirmed: true, householdNoPresaleRightsConfirmed: true, isOneHousehold: false, isRegulatedArea: false, wasRegulatedAtAcquisition: false, isUnregistered: false,
+});
+const R98 = { type: "unsold_98", contractDate98: "1996-06-01", isResident98: true, isNationalScale98: true, isOutsideSeoul98: true, isUnsoldConfirmed98: true, isNotRentalHousing98: true, isFirstBuyerNoOccupancy98: true, rentedFor5Years98: true };
+const R987 = {
+  type: "unsold_98_7", isDomestic987: true, contractDate987: "2012-10-15", acquisitionPrice987: "500000000", isUnsoldAtCutoff987: true, isFirstContract987: true, isNotOccupiedAtContract987: true, isNotRecontract987: true,
+  standardPriceAtAcquisition987: "200000000", standardPriceAt5Years987: "300000000", standardPriceAtTransfer987: "500000000",
+};
+
+async function seedMulti(page: Page, forms: Loose[], step: "list" | "settings") {
+  await page.goto("/calc/transfer-tax/multi");
+  await page.waitForFunction((k) => !!sessionStorage.getItem(k), KEY);
+  await page.evaluate(
+    ({ k, fs, st }) => {
+      const parsed = JSON.parse(sessionStorage.getItem(k)!);
+      Object.assign(parsed.state.form, {
+        taxYear: 2026, activePropertyIndex: 0, activeStep: st,
+        properties: fs.map((f, i) => ({ propertyId: `mu-${i + 1}`, propertyLabel: `양도 ${i + 1}번`, form: f, completionPercent: 100 })),
+      });
+      sessionStorage.setItem(k, JSON.stringify(parsed));
+    },
+    { k: KEY, fs: forms.map((f) => seedWithDeclaredRoster(f)), st: step },
+  );
+  await page.reload();
+}
+async function calculate(page: Page) {
+  const button = page.getByRole("button", { name: "세액 계산" });
+  await expect(button).toBeVisible({ timeout: 30_000 });
+  const resp = page.waitForResponse((r) => r.url().includes("/api/calc/transfer/multi") && r.request().method() === "POST", { timeout: 30_000 });
+  await button.click();
+  const r = await resp;
+  const json = (await r.json()) as { data?: { determinedTax: number; ruralSurtax: number } };
+  expect(r.status(), JSON.stringify(json).slice(0, 400)).toBe(200);
+  return json.data!;
+}
+
+test("MU-E1: 겸용주택 건은 목록과 편집 화면에서 바로 사유가 보인다", async ({ page }) => {
+  test.setTimeout(150_000);
+  const MSG = "겸용주택 분리계산은 단건 계산기에서만 지원됩니다.";
+  await seedMulti(page, [formOf(LAND, "2026-09-01", "1200000000"), formOf(house({ acquisitionDate: "2010-01-15", isMixedUseHouse: true }), "2026-06-01", "800000000")], "list");
+  await expect(page.getByTestId("multi-unsupported-list-notice")).toHaveText(MSG, { timeout: 30_000 });
+  await expect(page.getByTestId("multi-unsupported-list-summary")).toBeVisible();
+  await page.screenshot({ path: "e2e/_artifacts/mu-list.png", fullPage: true });
+
+  await page.getByRole("button", { name: "편집" }).nth(1).click();
+  await expect(page.getByTestId("multi-unsupported-edit-notice")).toContainText(MSG);
+  await page.screenshot({ path: "e2e/_artifacts/mu-edit.png" });
+  await page.getByRole("button", { name: "자산 목록으로" }).first().click();
+  await page.getByRole("button", { name: "편집" }).nth(0).click();
+  await expect(page.getByText("편집 중: 양도 1번")).toBeVisible();
+  await expect(page.getByTestId("multi-unsupported-edit-notice")).toHaveCount(0);
+});
+
+test("MU-E2: §98 20% 주택 + 토지 — 안내 없이 계산된다", async ({ page }) => {
+  test.setTimeout(150_000);
+  const forms = [formOf(house({ acquisitionDate: "1996-06-15", reductions: [R98] }), "2026-06-01", "800000000"), formOf(LAND, "2026-09-01", "1200000000")];
+  await seedMulti(page, forms, "list");
+  await expect(page.getByText("양도 2번")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId("multi-unsupported-list-notice")).toHaveCount(0);
+  await seedMulti(page, forms, "settings");
+  expect((await calculate(page)).determinedTax).toBe(97_560_000);
+  await expect(page.getByText("97,560,000").first()).toBeVisible({ timeout: 15_000 });
+  await page.screenshot({ path: "e2e/_artifacts/mu-98.png", fullPage: true });
+});
+
+test("MU-E3: §98의7 주택(5년 뒤 양도) + 토지 — 감면 카드·농어촌특별세가 결과에 나온다", async ({ page }) => {
+  test.setTimeout(150_000);
+  await seedMulti(page, [formOf(house({ acquisitionDate: "2013-01-15", reductions: [R987] }), "2026-06-01", "800000000"), formOf(LAND, "2026-09-01", "1200000000")], "settings");
+  const data = await calculate(page);
+  expect(data.determinedTax).toBe(112_260_000); // (222,000,000 − 74,000,000 + 200,000,000 − 2,500,000) × 40% − 25,940,000
+  expect(data.ruralSurtax).toBe(5_920_000); // 감면 전후 산출세액 차 29,600,000 × 20%
+  await expect(page.getByText("5,920,000").first()).toBeAttached({ timeout: 15_000 });
+  await expect(page.getByText(/§98의7/).first()).toBeAttached();
+  await expect(page.getByText(/별도 토지 카드가 있습니다/)).toHaveCount(0); // 다른 날 판 토지다
+  await page.screenshot({ path: "e2e/_artifacts/mu-987.png", fullPage: true });
+});

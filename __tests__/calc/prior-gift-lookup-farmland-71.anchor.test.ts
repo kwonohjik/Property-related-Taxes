@@ -6,7 +6,8 @@
  * 일부만 감면받은 농지 = 농지가액 × 감면세액 ÷ 농지분 산출세액(사전-2024-법규재산-0291 — 회신에 인수 채무는 없다).
  *
  * 수정 전 실측(보고서 N-04): 농지 4억 전액 감면 이력을 그대로 불러와 결정세액 909,860,000(가산하지 않으면 812,860,000).
- * 일부 감면·다른 재산과 섞인 이력도 자동으로 나누지 않고 제외하고, 문구에 직접 입력할 증여재산가액을 적는다.
+ * 일부 감면·다른 재산과 섞인 이력은 앞 회차와 합산되지 않은 한 회차면 남은 가액 비율로 나눠 불러오고(사용자 결정 2027-01-01 #6),
+ * 합산된 이력·인수 채무·대납이 있는 이력은 제외하고 문구에 직접 입력할 증여재산가액을 적는다.
  * 이력은 화면이 저장하는 모양(inputData = 증여세 폼, resultData = 엔진 결과) 그대로 만든다.
  */
 import { describe, it, expect } from "vitest";
@@ -98,33 +99,77 @@ describe("전액 감면 — 후보에서 빼고 이유를 적는다 (조특법 �
   });
 });
 
-describe("일부 감면·다른 재산과 섞인 이력 — 후보에서 빼고 직접 입력할 금액을 적는다", () => {
-  // 농지 10억 단독: 산출 (10억 − 5천만) × 30% − 6천만 = 225,000,000, 한도 1억
+describe("일부 감면·다른 재산과 섞인 한 회차 이력 — 감면받은 농지를 빼고 남은 가액 비율로 나눠 불러온다 (사용자 결정 2027-01-01)", () => {
+  // 나눈 세액 = 산출세액 − 감면세액. 과세표준 안분은 상증령 §46①2호와 같은 가액 비율
+  const values = (g: PriorGift) => [g.giftAmount, g.giftTaxBase, g.giftTaxPaid];
+  // 농지 10억 단독: 과세표준 9.5억 · 산출 9.5억 × 30% − 6천만 = 225,000,000, 한도 1억
   it.each([
     // 10억 × 1억 ÷ 2.25억 = 444,444,444
-    ["농지 10억(감면 1억)", [farm(10 * EOK)], "444,444,444", "555,555,556", "100,000,000", "225,000,000"],
-    // 농지분 산출세액 225,000,000 × 2억/10억 = 45,000,000 전액 감면 → 농지 2억 전부
-    ["농지 2억(전액 감면) + 현금 8억", [farm(2 * EOK), cash(8 * EOK)], "200,000,000", "800,000,000", "45,000,000", "45,000,000"],
-    // 농지분 산출세액 225,000,000 × 8억/10억 = 180,000,000 · 8억 × 1억 ÷ 1.8억 = 444,444,444
-    ["농지 8억 + 현금 2억(감면 1억)", [farm(8 * EOK), cash(2 * EOK)], "444,444,444", "555,555,556", "100,000,000", "180,000,000"],
+    ["농지 10억(감면 1억)", [farm(10 * EOK)], 444_444_444, [555_555_556, 527_777_778, 125_000_000], ["real_estate_land", "농지"]],
+    // 농지분 산출세액 225,000,000 × 2억/10억 = 45,000,000 전액 감면 → 농지 2억 전부 빠지고 남은 재산은 현금
+    ["농지 2억(전액 감면) + 현금 8억", [farm(2 * EOK), cash(8 * EOK)], 200_000_000, [800_000_000, 760_000_000, 180_000_000], ["cash", "cash"]],
+    // 농지분 산출세액 180,000,000 · 8억 × 1억 ÷ 1.8억 = 444,444,444 → 종류가 섞여 자산 종류는 비운다
+    ["농지 8억 + 현금 2억(감면 1억)", [farm(8 * EOK), cash(2 * EOK)], 444_444_444, [555_555_556, 527_777_778, 125_000_000], [undefined, "농지"]],
+    // (6억 − 5천만) × 30% − 6천만 = 105,000,000 · 농지분 52,500,000 전액 감면
+    ["농지 3억(전액 감면) + 현금 3억", [farm(3 * EOK), cash(3 * EOK)], 300_000_000, [300_000_000, 275_000_000, 52_500_000], ["cash", "cash"]],
+  ] as const)("%s", (_l, items, excluded, row, property) => {
+    const r = lookup([rec("P", gift("2020-03-01", [...items]))]);
+    expect(r.warnings).toEqual([]);
+    expect(r.candidates.map((c) => c.farmlandApportioned?.excludedValue)).toEqual([excluded]);
+    expect(rowsOf(r).map(values)).toEqual([row]);
+    expect(rowsOf(r).map((g) => [g.propertyCategory, g.propertyName])).toEqual([property]);
+    expect(rowsOf(r)[0].farmlandReductionApplied).toBeUndefined();
+  });
+
+  it.each([
+    // (30억 − 500만 + 555,555,556 − 5억) × 50% − 4.6억 − 1.25억 = 940,277,778 × 97%
+    ["농지 10억", [farm(10 * EOK)], 912_069_445],
+    // (30억 − 500만 + 3억 − 5억) × 40% − 1.6억 − 5,250만 = 905,500,000 × 97%
+    ["농지 3억 + 현금 3억", [farm(3 * EOK), cash(3 * EOK)], 878_335_000],
+  ] as const)("결정세액 — 현금 30억·자녀 1명에 %s", (_l, items, expected) => {
+    const r = lookup([rec("P", gift("2022-03-01", [...items]))], { death: "2026-03-01" });
+    expect(finalTax(rowsOf(r), 30 * EOK, "2026-03-01")).toBe(expected);
+  });
+
+  it("감정평가수수료·혼인 공제도 같은 비율로 나눠 「과세표준 + 수수료 ≤ 가액」을 지킨다", () => {
+    const form = { ...gift("2024-06-01", [farm(3 * EOK), cash(3 * EOK)]), marriageExemption: "40,000,000" } as unknown as FormState;
+    const [c] = lookup([rec("M", form)], { death: "2026-03-01" }).candidates;
+    const row = candidateToPriorGifts(c, { forInheritance: true })[0];
+    expect([row.giftAmount, row.giftTaxBase, row.marriageBirthDeduction]).toEqual([300_000_000, 255_000_000, 20_000_000]);
+    expect(row.giftTaxBase! + (row.marriageBirthDeduction ?? 0) + (row.giftAppraisalFee ?? 0)).toBeLessThanOrEqual(row.giftAmount);
+  });
+});
+
+describe("일부 감면·혼합이어도 나누지 않는 이력 — 후보에서 빼고 직접 입력할 금액을 적는다", () => {
+  const message = (id: string, date: string, reduced: string, remain: string, reductionTax: string, farmTax: string, paid = "") =>
+    `${id}(증여일 ${date}): 조특법 §71로 증여세를 감면받은 농지가 들어 있는 이력 — 감면받은 농지가액 ${reduced}원은 상속세 과세가액에 가산하지 않습니다(조특법 §71 ⑥). ` +
+    `「직접 입력하기」로 증여재산가액 ${remain}원${paid}을 넣고, 과세표준과 기납부 증여세도 그 부분에 해당하는 금액을 넣으세요. ` +
+    `감면받은 농지가액 = 농지가액 × 감면세액 ${reductionTax}원 ÷ 농지분 산출세액 ${farmTax}원(사전-2024-법규재산-0291). 농지가액은 인수 채무를 뺀 금액입니다. ` +
+    "과세표준·기납부 증여세를 나누는 방법은 상속세에 대해 직접 답한 회신을 찾지 못했습니다 — 확인 필요. " +
+    "감면세액이 추징된 농지면 그 농지가액도 넣으세요.";
+
+  it("부담부증여 농지 15억·인수 채무 5억(감면 1억)", () => {
     // 과세가액 15억 − 채무 5억 = 10억 → 산출 225,000,000. 순 농지가액 10억 × 1억 ÷ 2.25억 = 444,444,444
     // (채무를 빼지 않은 15억으로 나누면 666,666,666이 빠져 틀린다)
-    ["부담부증여 농지 15억·인수 채무 5억(감면 1억)", [farm(15 * EOK, 5 * EOK)], "444,444,444", "555,555,556", "100,000,000", "225,000,000"],
-  ] as const)("%s", (_l, items, reduced, remain, reductionTax, farmTax) => {
-    const r = lookup([rec("P", gift("2020-03-01", [...items]))]);
+    const r = lookup([rec("P", gift("2020-03-01", [farm(15 * EOK, 5 * EOK)]))]);
     expect(r.candidates).toEqual([]);
     expect(r.warnings).toEqual([
-      {
-        calculationId: "P",
-        reason: "farmland_reduced",
-        message:
-          `P(증여일 2020-03-01): 조특법 §71로 증여세를 감면받은 농지가 들어 있는 이력 — 감면받은 농지가액 ${reduced}원은 상속세 과세가액에 가산하지 않습니다(조특법 §71 ⑥). ` +
-          `「직접 입력하기」로 증여재산가액 ${remain}원을 넣고, 과세표준과 기납부 증여세도 그 부분에 해당하는 금액을 넣으세요. ` +
-          `감면받은 농지가액 = 농지가액 × 감면세액 ${reductionTax}원 ÷ 농지분 산출세액 ${farmTax}원(사전-2024-법규재산-0291). 농지가액은 인수 채무를 뺀 금액입니다. ` +
-          "과세표준·기납부 증여세를 나누는 방법은 상속세에 대해 직접 답한 회신을 찾지 못했습니다 — 확인 필요. " +
-          "감면세액이 추징된 농지면 그 농지가액도 넣으세요.",
-      },
+      { calculationId: "P", reason: "farmland_reduced", message: message("P", "2020-03-01", "444,444,444", "555,555,556", "100,000,000", "225,000,000") },
     ]);
+  });
+
+  it("앞 회차와 합산된 이력 — 2017 현금 1억 → 2020 농지 10억", () => {
+    const src = rec("S", gift("2017-03-01", [cash(1 * EOK)]));
+    const row = candidateToPriorGifts(filterPriorGiftCandidates([src], "2020-03-01", null, [], "father").candidates[0])[0];
+    const r = lookup([rec("P", gift("2020-03-01", [farm(10 * EOK)], "father", [row]))]);
+    expect(r.candidates).toEqual([]);
+    expect(r.warnings.map((w) => w.reason)).toEqual(["farmland_reduced"]);
+    expect(r.warnings[0].message).toContain("「직접 입력하기」로 증여재산가액");
+  });
+
+  it("상속개시일과 같은 날 증여한 이력", () => {
+    const r = lookup([rec("P", gift(DEATH, [farm(10 * EOK)]))]);
+    expect([r.candidates.length, r.warnings[0].reason]).toEqual([0, "farmland_reduced"]);
   });
 
   it("다른 재산에 딸린 인수 채무는 농지가액에서 빼지 않는다 — 농지 5억 + 토지 3억(채무 1억)", () => {
@@ -155,16 +200,16 @@ describe("제외 순서·동시증여 안내", () => {
     expect(lookup([src, farmRound]).warnings.map((w) => w.reason)).toEqual(["farmland_reduced"]);
   });
 
-  it("동시증여 추가 건이 있으면 전액·일부 문구 모두 안내를 붙인다", () => {
+  it("동시증여 추가 건이 있으면 안내를 붙인다 — 제외 문구·후보 카드", () => {
     const sub = { simultaneousGiftForms: [{ ...gift("2020-03-01", [cash(1 * EOK)]), donor: "father" }] } as unknown as Partial<FormState>;
     const note = " 이 이력의 동시증여 추가 건은 옮기지 않습니다 — 피상속인이 증여한 추가 건이 있으면 「직접 입력하기」로 넣으세요.";
     const partial = rec("P", { ...gift("2020-03-01", [farm(10 * EOK)]), ...sub } as FormState);
-    const { warnings } = lookup([full("father", sub), partial]);
-    expect(warnings).toHaveLength(2);
-    for (const w of warnings) {
-      expect(w.reason).toBe("farmland_reduced");
-      expect(w.message.endsWith(note)).toBe(true);
-    }
+    const { warnings, candidates } = lookup([full("father", sub), partial]);
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0].reason).toBe("farmland_reduced");
+    expect(warnings[0].message.endsWith(note)).toBe(true);
+    // 나눠 불러오는 이력은 카드의 동시증여 안내가 대신한다
+    expect(candidates.map((c) => [c.calculationId, c.hasSimultaneousGifts])).toEqual([["P", true]]);
   });
 });
 

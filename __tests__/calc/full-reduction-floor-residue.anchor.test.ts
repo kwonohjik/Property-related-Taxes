@@ -138,9 +138,10 @@ it("둘 다 전액 감면이면 이월과세는 절사 잔액 때문에 배제�
   const r = await file([donated, inheritedNbl(236_528_234, 67_186_237, INHERITED)]);
   const detail = r.properties[0].carryoverTaxationDetail;
   expect(detail.adoptedScenario).toBe("A");
-  expect(detail.filingUnitComparison).toEqual({ determinedTaxWithCarryover: 0, determinedTaxWithout: 0 });
-  // 적용(A) 안의 §104⑤도 감면 후 0원 동률이라 감면 전 큰 쪽(세율군별)
-  expect([r.comparedTaxApplied, r.calculatedTax, r.reductionAmount]).toEqual(["groups", 51_912_377, 51_912_377]);
+  // 두 시나리오 모두 잔액 1원만 남는다 — 「적은 경우」가 아니다
+  expect(detail.filingUnitComparison).toEqual({ determinedTaxWithCarryover: 1, determinedTaxWithout: 1 });
+  // §103② 같은 날 순서는 잔액을 뺀 총 부담이 같은 후보 중 §133 · 산출세액이 적은 쪽(일반 누진). 종전에는 1원 때문에 51,912,377이었다
+  expect([r.comparedTaxApplied, r.calculatedTax, r.reductionAmount]).toEqual(["general", 51_902_419, 51_902_418]);
 });
 
 /**

@@ -20,7 +20,10 @@ import { refreshAggregatedPriorGiftTaxes } from "@/lib/calc/prior-gift-auto-tax"
 import { restoreClearedPriorGiftTaxes } from "@/lib/calc/prior-gift-auto-tax";
 import { PriorGiftTableView } from "@/components/calc/prior-gift/PriorGiftTableView";
 import { AggregationSummary } from "@/components/calc/prior-gift/AggregationSummary";
+import { ToneCard } from "@/components/calc/shared/ToneCard";
+import { aggregatePriorGiftsForGift } from "@/lib/tax-engine/gift-prior-aggregation";
 import { isAggregationDonor } from "@/lib/tax-engine/gift-prior-aggregation";
+import { sameDateTaxBaseNotices } from "@/lib/tax-engine/gift-prior-read-rows";
 import { r6PriorInputDates } from "@/lib/calc/gift-r6-prior-input-dates";
 import {
   Dialog,
@@ -174,6 +177,13 @@ export function PriorGiftInput({
     [mode, gifts, currentGiftDate, currentDonor, currentGiftItems],
   );
 
+  // 같은 날 행에 나눈 과세표준을 적은 것으로 보이면 알린다 — 막지 않는다(결과 「주의 사항」과 같은 함수)
+  const sameDateNotices = useMemo(() => {
+    if (mode !== "gift" || currentGiftDate?.length !== 10 || !currentDonor) return [];
+    const rows = priorRowsForCurrentRound(gifts, currentGiftItems, currentGiftDate).filter((g) => g.giftDate.length === 10);
+    return sameDateTaxBaseNotices(aggregatePriorGiftsForGift(rows, currentGiftDate, currentDonor), rows, currentGiftDate, currentDonor);
+  }, [mode, gifts, currentGiftDate, currentDonor, currentGiftItems]);
+
   const windowYears = mode === "inheritance" ? "10년 / 비상속인 5년" : "10년";
 
   return (
@@ -276,6 +286,16 @@ export function PriorGiftInput({
         currentGiftDate={currentGiftDate}
         decedentGender={decedentGender}
       />
+
+      {sameDateNotices.length > 0 && (
+        <div data-testid="gift-prior-same-date-base-notice">
+          <ToneCard tone="amber">
+            {sameDateNotices.map((n) => (
+              <p key={n} className="text-xs">{n}</p>
+            ))}
+          </ToneCard>
+        </div>
+      )}
 
       {/* 편집 모달 — 행 클릭 또는 추가 직후 자동 오픈. GiftRowEditor 본문 그대로(hideHeader). */}
       <Dialog

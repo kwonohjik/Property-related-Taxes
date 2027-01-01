@@ -1,0 +1,46 @@
+const { session, BASE } = require("./pwlib.cjs"); const F = require("./forms.cjs"); const only = process.argv[2]; const R = F.raw;
+const { common } = require("./pwlib.cjs");
+const seg = (s, a, n = 500) => { const i = s.indexOf(a); return i < 0 ? "(없음) " + s.slice(0, n) : s.slice(i, i + n); };
+const T = {
+  // 모든 종목 확정 뒤 빈 편집기에서 결과
+  empty: async (h) => {
+    await h.seed(common, []); await h.next(); await h.next();
+    const add = h.p.getByRole("button", { name: /종목.*(확정|추가)/ }); console.log("확정버튼", await add.allInnerTexts()); await add.first().click(); await h.p.waitForTimeout(600);
+    let st = await h.store(); console.log("saved", st.savedItems.length, "form", st.formData.securityName);
+    console.log("화면", seg(await h.body(), "자산·시장·대주주", 900));
+    await h.p.getByRole("button", { name: /^다음/ }).last().click(); await h.p.waitForTimeout(500); console.log("다음 →", await h.alerts());
+    const four = h.p.getByRole("button", { name: /결과/ }); console.log("결과 버튼들", await four.allInnerTexts());
+    await four.first().click().catch((e) => console.log("click", e.message.slice(0, 100))); await h.p.waitForTimeout(1500); console.log("결과 점프 →", await h.alerts(), "calls", h.calls.length);
+    const ed = h.p.getByRole("button", { name: "편집", exact: true }); console.log("편집 수", await ed.count()); await ed.first().click(); await h.p.waitForTimeout(500); st = await h.store(); console.log("편집 후 saved", st.savedItems.map((x) => x.securityName || "(빈)"), "form", st.formData.securityName); console.log("목록", seg(await h.body(), "합산", 500));
+    await h.toResult(); console.log("결과", await h.alerts(), h.calls.length, seg(await h.body(), "계산 오류", 300));
+  },
+  // 확정 종목이 있는 상태에서 국외전출세로 바꿈
+  exitSaved: async (h) => {
+    await h.seed(R.exit, [common]); console.log("1단계 목록 카드", (await h.body()).includes("가나전자")); console.log(seg(await h.body(), "자산·시장", 500));
+    await h.toResult(); console.log(h.calls.length, h.calls.at(-1)?.st, JSON.stringify(h.calls.at(-1)?.j)?.slice(0, 500)); console.log(await h.alerts(), seg(await h.body(), "계산 오류", 300), seg(await h.body(), "출력 항목", 300)); await h.shot("exitSaved");
+  },
+  race: async (h) => {
+    await h.p.route("**/api/calc/stock-transfer**", async (r) => { await new Promise((z) => setTimeout(z, 3000)); await r.continue(); });
+    await h.seed(common, []); await h.next(); await h.next(); await h.p.getByRole("button", { name: "결과 보기" }).click(); await h.p.waitForTimeout(500);
+    console.log("로딩 중?", (await h.body()).includes("계산 중"));
+    await h.p.getByRole("button", { name: "이전", exact: true }).last().click(); await h.p.waitForTimeout(200);
+    const inp = h.p.locator('input[value="1,000,000"]').first(); await inp.fill("50000000"); console.log("입력 뒤 경비", (await h.store()).formData.actualExpenses);
+    await h.p.waitForTimeout(3500); await h.p.getByRole("button", { name: "결과 보기" }).click(); await h.p.waitForTimeout(4500);
+    console.log("calls", h.calls.map((c) => c.body.actualExpenses ?? c.body.expenses), "store경비", (await h.store()).formData.actualExpenses); console.log(seg(await h.body(), "계산 결과", 500));
+    console.log("idb", (await h.idb()).map((r) => [r.title, r.inputData.actualExpenses, r.resultData.taxBase, r.resultData.totalExpense]));
+    await h.shot("race");
+  },
+  errRecover: async (h) => {
+    let fail = "abort"; await h.p.route("**/api/calc/stock-transfer**", async (r) => fail === "abort" ? r.abort() : fail === "500" ? r.fulfill({ status: 500, body: "<html>err</html>", contentType: "text/html" }) : fail === "429" ? r.fulfill({ status: 429, body: JSON.stringify({ error: { code: "RATE", message: "요청이 많습니다" } }), contentType: "application/json" }) : r.continue());
+    await h.seed(common, []); await h.toResult(); console.log("끊김", seg(await h.body(), "계산 오류", 120));
+    fail = "500"; await h.p.getByRole("button", { name: "다시 계산" }).click(); await h.p.waitForTimeout(800); console.log("500", seg(await h.body(), "계산 오류", 120));
+    fail = "429"; await h.p.getByRole("button", { name: "다시 계산" }).click(); await h.p.waitForTimeout(800); console.log("429", seg(await h.body(), "계산 오류", 120));
+    fail = ""; await h.p.getByRole("button", { name: "다시 계산" }).click(); await h.p.waitForTimeout(2500); console.log("복구", seg(await h.body(), "계산 결과", 200)); console.log("idb", (await h.idb()).length);
+    fail = "500"; await h.p.getByRole("button", { name: "다시 계산" }).click(); await h.p.waitForTimeout(800); const b = await h.body(); console.log("결과 뒤 실패: 오류", b.includes("계산 오류"), "옛 결과 표시", b.includes("총 납부세액"));
+  },
+  multiErr: async (h) => {
+    await h.seed(common, [{ ...common, securityName: "A종목", transferTotalPrice: "" }, { ...common, securityName: "B종목", acquisitionTotalPrice: "" }]);
+    await h.toResult(); console.log(JSON.stringify(await h.p.locator("p.text-sm.mt-1").allInnerTexts())); console.log("white-space", await h.p.locator("p.text-sm.mt-1").last().evaluate((e) => getComputedStyle(e).whiteSpace)); await h.shot("multiErr");
+  },
+};
+(async () => { for (const k of Object.keys(T).filter((k) => !only || only.split(",").includes(k))) await session(T[k], k); })();
