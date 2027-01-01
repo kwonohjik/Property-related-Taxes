@@ -159,4 +159,20 @@ test.describe("기타토지 재산세 분류 근거 — 풀플로우", () => {
     await expect(page.getByText(/비사업용 토지 — 기본세율 \+10%p 중과/)).toBeVisible();
     await expect(page.getByText(/허가·사용승인 미이행 건축물로 선택한 사실에 따라/).first()).toBeVisible();
   });
+
+  test("종합합산 선언 + 건축물 있음: 혼재 고지서 안내 + 결과에 「별도합산」 확인 고지", async ({ page }) => {
+    test.setTimeout(120_000);
+    await fillUpToTaxType(page);
+    await expect(page.getByTestId("nbl-other-tax-type-mixed-notice")).toContainText("「별도합산」을 선택하고 건축물 바닥면적을 입력하세요");
+    await chooseFromSelect(page, "재산세 과세 분류", "종합합산", "종합합산");
+
+    const building = page.getByRole("switch", { name: /건축물\(건물·시설물\) 있음/ });
+    await building.click();
+    await expect(building).toHaveAttribute("aria-checked", "true");
+    await inputByLabel(page, "건축물 바닥면적").fill("50");
+
+    await calculate(page);
+    await expect(page.getByText(/비사업용 토지 — 기본세율 \+10%p 중과/)).toBeVisible();
+    await expect(page.getByText(/재산세 분류를 「별도합산」으로 바꿔 다시 계산하세요/).first()).toBeVisible();
+  });
 });
