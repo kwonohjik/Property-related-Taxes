@@ -13,6 +13,10 @@
 import { test, expect, type Page } from "@playwright/test";
 
 import { putCalculationRecord } from "./_helpers/history-seed";
+import { pinClockTo2026 } from "./_helpers/pin-clock-2026";
+
+// 시료가 2026년 과세연도다 — 기본 과세연도(올해)가 해마다 바뀌어도 같은 화면을 본다
+test.beforeEach(({ page }) => pinClockTo2026(page));
 
 /** 전체 MultiTransferFormData (B0 이후 이력 inputData 형태) — 재진입 hydration 가능. */
 const MULTI_FORM = {
