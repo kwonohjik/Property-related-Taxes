@@ -508,13 +508,18 @@ export function StockTransferTaxResultView({
 
       {/* 보유기간 */}
       <div className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800/20 px-4 py-3 text-sm text-slate-600 dark:text-slate-400">
-        <span>보유기간: </span>
+        <span>보유기간{result.lotHoldingMix === "mixed" && " (가장 오래 보유한 매수 건)"}: </span>
         <strong>
           {Math.floor(result.holdingPeriodMonths / 12)}년{" "}
           {result.holdingPeriodMonths % 12}개월 ({result.holdingPeriodDays}일)
         </strong>
         {result.isShortTermHolding && (
           <span className="ml-2 px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-xs">단기보유</span>
+        )}
+        {result.lotHoldingMix === "mixed" && (
+          <span className="ml-2 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-xs dark:bg-amber-900/40 dark:text-amber-200">
+            단기·장기 혼합
+          </span>
         )}
         {result.lotMatchingDetail && (
           <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
@@ -575,6 +580,7 @@ export function StockTransferTaxResultView({
         <LotMatchingDetailCard
           detail={result.lotMatchingDetail}
           swapRemovedAcquisition={result.preDeemedLotsDetail?.clause1?.settlement?.swapRemovedAcquisition}
+          capitalAdjusted={result.lotCapitalAdjustmentsDetail?.some((d) => d.beforeShares !== d.afterShares)}
         />
       )}
 

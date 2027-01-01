@@ -176,12 +176,15 @@ describe("L-3 매도일이 2026-02-27을 사이에 두면 차단 문구 · 쌍 �
   });
 });
 
-describe("L-4 단건 카드 — lot 모드에서는 「각 상속 lot 카드」 안내로 전환", () => {
-  it("L-4-1 lots-only + 단건 취득원인 상속이면 disabled + 사유", () => {
-    render(<StockFamilyBusinessCard form={lotsForm({ acquisitionCause: "inheritance" })} onChange={() => {}} />);
-    const toggle = screen.getByTestId("stock-fb-toggle");
-    expect(toggle.textContent).toContain("각 상속 lot 카드");
+describe("L-4 단건 카드 — lot 모드에서는 숨고 상속 lot 카드가 받는다", () => {
+  it("L-4-1 lots-only + 단건 취득원인 상속이면 단건 카드 없음 · lot 카드에 토글 (ST-24)", () => {
+    const initial = lotsForm({ acquisitionCause: "inheritance" });
+    render(<StockFamilyBusinessCard form={initial} onChange={() => {}} />);
+    expect(screen.queryByTestId("stock-fb-toggle")).toBeNull();
     expect(screen.queryByTestId("stock-fb-body")).toBeNull();
+    cleanup();
+    render(<Harness initial={initial} idx={2} />);
+    expect(screen.getByTestId("stock-fb-lot-2-toggle")).toBeTruthy();
   });
 });
 

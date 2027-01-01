@@ -24,6 +24,7 @@ import { isBookLostAtAcquisitionForm } from "./stock-transfer-section94-4-form";
 import { isBeforePpiSeries, PRE_DEEMED_PPI_RATIO_REQUIRED_MESSAGE } from "@/lib/tax-engine/stock-transfer/stock-pre-deemed-acquisition";
 import { isPreDeemedLotBeforePpiSeries, PRE_DEEMED_LOT_BEFORE_PPI_MESSAGE } from "@/lib/tax-engine/stock-transfer/stock-pre-deemed-acquisition";
 import { isSection94_4Form } from "./stock-transfer-section94-4-form";
+import { isCarryoverExcludedBy94_2Form } from "./stock-transfer-section94-4-form";
 import { toEngineAcquisitionCause } from "./stock-acquisition-cause";
 import { STOCK } from "@/lib/tax-engine/legal-codes/stock";
 import {
@@ -138,6 +139,17 @@ export function validateStep2Domestic(form: StockTransferFormData): StockValidat
     }
     // 의제취득일 전 매수 lot ① 비교(영 §176의2④1호) — 분할은 여기서 조기 반환하므로 그 앞에서 부른다
     errors.push(...validatePreDeemedLotClause1(form));
+    // 마지막 매도 뒤의 자본조정은 이 양도에 반영하지 않는다 — 조용히 빠뜨리지 않고 행을 지우게 한다(⑫와 같은 판정)
+    const lastSaleDate = (form.transferLots || []).map((l) => l.transferDate).sort().at(-1);
+    (form.capitalAdjustments || []).forEach((adj, idx) => {
+      if (lastSaleDate && adj.eventDate > lastSaleDate) {
+        errors.push({
+          field: `capitalAdjustments[${idx}].eventDate`,
+          message: `자본조정 #${idx + 1}: 발생일이 마지막 매도일 이후입니다 — 본 양도 산정에 미반영`,
+          severity: "error",
+        });
+      }
+    });
     return errors;
   }
 
@@ -203,7 +215,8 @@ export function validateStep2Domestic(form: StockTransferFormData): StockValidat
             errors.push({ field: `acquisitionLots[${i}].acquisitionDate`, message: `매수 lot #${i + 1}: ${PRE_DEEMED_LOT_BEFORE_PPI_MESSAGE}`, severity: "error" });
           }
           for (const key of missingLotCauseKeys(
-            lot.acquisitionCause,
+            // §94② 제4호 자산은 증여자 칸이 없다 — 분할(step1)·④·⑫와 같은 술어
+            lot.acquisitionCause === "carryover_gift" && isCarryoverExcludedBy94_2Form(form) ? "purchase" : lot.acquisitionCause,
             (k) => !isEmpty(lot[k]),
             (k) => parseI(lot[k] ?? "") > 0,
           )) {

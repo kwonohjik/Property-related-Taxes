@@ -13,7 +13,8 @@
  *   양도소득금액 = 210,000,000 − 5,200,000 = 204,800,000 · 과세표준 202,300,000
  *   그룹 순이익: 장기 A = 160,000,000 − 200,000 / 단기 B = 50,000,000 − 5,000,000 = 45,000,000
  *
- *   ST-1  단기 몫 = floor(과세표준 × 45,000,000 ÷ 204,800,000) — 종전(총이익 50,000,000 ÷ 210,000,000)이 아니다
+ *   ST-1  단기 몫 = floor(양도소득금액 × 45,000,000 ÷ 204,800,000) — 종전(총이익 50,000,000 ÷ 210,000,000)이 아니다
+ *   전부 같은 날 매도 — 기본공제 250만은 30% 단기분에서 먼저 뺀다(§103② · 재일46014-1685 준용)
  *   ST-2  swap(단서) — ① 몫 실비가 크면 ① 환산 취득가액을 되더한 순이익으로 나눈다
  *   ST-3  ① 미선택이면 종전 그대로(총이익 비율)
  *   ST-4  다종목 합산(기본공제 순차 배분 후 재계산) 경로도 같은 안분
@@ -46,8 +47,8 @@ function input(actualExpenses: number, o: Partial<StockTransferInput> = {}): Sto
 }
 
 /** 단기 그룹 몫 → 그룹별 세율 → 합산 → 10원 미만 절사 (안분 비율만 독립 계산) */
-function expectedTax(taxBase: number, shortNet: number, totalNet: number): number {
-  const shortBase = Math.floor((taxBase * shortNet) / totalNet);
+function expectedTax(taxBase: number, shortNet: number, totalNet: number, deduction = 2_500_000): number {
+  const shortBase = Math.max(0, Math.floor(((taxBase + deduction) * shortNet) / totalNet) - deduction);
   const t =
     applyStockTaxRate(shortBase, "listed_major", false, true, new Date("2026-01-01")).calculatedTax +
     applyStockTaxRate(taxBase - shortBase, "listed_major", false, false, new Date("2026-01-01")).calculatedTax;
@@ -55,13 +56,13 @@ function expectedTax(taxBase: number, shortNet: number, totalNet: number): numbe
 }
 
 describe("ST-1 ① 개산공제·실비 귀속을 반영한 단기 몫", () => {
-  it("과세표준 202,300,000 · 단기 순이익 45,000,000 ÷ 204,800,000", () => {
+  it("과세표준 202,300,000 · 단기 순이익 45,000,000 ÷ 204,800,000 → 4,250만 × 30% + 1억 5,980만 × 20%", () => {
     const r = calculateStockTransferTax(input(10_000_000));
     expect(r.acquisitionPrice).toBe(190_000_000);
     expect(r.expenses).toBe(5_200_000);
     expect(r.transferIncome).toBe(204_800_000);
     expect(r.taxBase).toBe(202_300_000);
-    expect(r.calculatedTax).toBe(expectedTax(202_300_000, 45_000_000, 204_800_000));
+    expect(r.calculatedTax).toBe(44_710_000);
     // 종전(총이익 비율)과 실제로 갈리는 사례다
     expect(r.calculatedTax).not.toBe(expectedTax(202_300_000, 50_000_000, 210_000_000));
   });
@@ -106,7 +107,8 @@ describe("ST-4 다종목 집계 엔진 (합산 모드 — 기본공제 순차 �
     const agg = calculateStockTransferTaxAggregate([input(10_000_000), other], "aggregate");
     const r = agg.items[0] as unknown as { taxBase: number; calculatedTax: number };
     expect(r.taxBase).toBe(204_800_000);
-    expect(r.calculatedTax).toBe(expectedTax(204_800_000, 45_000_000, 204_800_000));
+    // 이 종목이 받은 공제 0 — 4,500만 × 30% + 1억 5,980만 × 20%
+    expect(r.calculatedTax).toBe(expectedTax(204_800_000, 45_000_000, 204_800_000, 0));
   });
 });
 

@@ -42,6 +42,16 @@ import { MembershipAcquisitionBlock } from "@/components/calc/stock-transfer/Mem
 import { facilityMarketPatch } from "@/lib/calc/stock-facility-right-form";
 import { isFacilityRight } from "@/lib/tax-engine/stock-transfer/stock-facility-right";
 import { withDeemedBaseReset } from "@/lib/calc/stock-transfer-section94-4-form";
+import { isCarryoverExcludedBy94_2Form } from "@/lib/calc/stock-transfer-section94-4-form";
+import { effectiveSingleAcquisitionCause } from "@/lib/calc/stock-acquisition-cause";
+import { isLotsModeForm } from "@/lib/calc/stock-acquisition-cause";
+import { seedAcquisitionLotFromSingle } from "@/lib/calc/stock-lot-seed-from-single";
+import { restoreSingleCauseFromLot } from "@/lib/calc/stock-lot-seed-from-single";
+import { seedSalePriceFromSingle } from "@/lib/calc/stock-lot-seed-from-single";
+import { hasShareChangingAdjustment } from "@/lib/calc/stock-lot-seed-from-single";
+import { SYNTH_SINGLE_TRANSFER_ID } from "@/lib/stores/calc-wizard-stock-types";
+import { CapitalAdjustmentsBlock } from "@/components/calc/stock-transfer/CapitalAdjustmentsBlock";
+import { CarryoverIgnored942Note } from "@/components/calc/stock-transfer/CarryoverNotices";
 import { useProfessionalStore } from "@/lib/stores/professional-store";
 import { normalizeStockSplitAcqFields } from "@/lib/stores/calc-wizard-stock-split-acq";
 import type {
@@ -108,26 +118,21 @@ export function Step1({ form, onChange }: Step1Props) {
     if (newMode === form.lotsMode) return;
 
     if (newMode === "split") {
+      // 일자별 다건이면 매수 건이 정본이다 — 화면에서 쓰지 않는 1단계 옛 값으로 다시 만들지 않는다 (ST-51)
+      const keepLots = isLotsModeForm(form) && form.acquisitionLots.length > 0;
       // single → split: 폼-전역 값을 첫 lot으로 마이그레이션 (데이터 보존)
-      const newAcqLot: AcquisitionLotForm | null = form.acquisitionDate
-        ? {
-            id: nanoid(),
-            acquisitionDate: form.acquisitionDate,
-            shareCount: form.shareCount,
-            perShareAcquisitionPrice: form.perShareAcquisitionPrice,
-            acquisitionCause: form.acquisitionCause || "purchase",
-            decedentAcquisitionDate: form.decedentAcquisitionDate || undefined,
-            preMergerAcquisitionDate: form.preMergerAcquisitionDate || undefined,
-            // 분할 취득(영 §163①5호) 입력 7필드 — 누락하면 단건→분할 전환 때 입력이 사라진다
-            ...normalizeStockSplitAcqFields({ ...form }),
-          }
-        : null;
+      // 증여자·가업상속·분할취득 칸까지 옮긴다 — Step2 「일자별 다건」 첫 선택과 같은 함수
+      const newAcqLots: AcquisitionLotForm[] = keepLots
+        ? form.acquisitionLots
+        : form.acquisitionDate
+          ? [seedAcquisitionLotFromSingle(form)]
+          : [];
       const newTrnLot: TransferLotForm | null = form.transferDate
         ? {
             id: nanoid(),
             transferDate: form.transferDate,
             shareCount: form.shareCount,
-            perShareTransferPrice: form.perShareTransferPrice,
+            perShareTransferPrice: seedSalePriceFromSingle(form),
           }
         : null;
       // 폼-전역 일자는 비운다 — 분할 모드에는 그 칸이 없어(lot 일자가 정본) 남기면 화면 밖 stale 값이
@@ -135,10 +140,20 @@ export function Step1({ form, onChange }: Step1Props) {
       // (분할→단일 은 `applySingleMode` 가 첫 lot 에서 다시 채운다)
       onChange({
         lotsMode: "split",
-        acquisitionLots: newAcqLot ? [newAcqLot] : [],
+        acquisitionLots: newAcqLots,
         transferLots: newTrnLot ? [newTrnLot] : [],
         acquisitionDate: "",
         transferDate: "",
+        // 다건의 개별법 배정(합성 매도 1건)은 첫 매도 건의 배정이 된다
+        ...(keepLots
+          ? {
+              specificMatchings: newTrnLot
+                ? form.specificMatchings
+                    .filter((m) => m.transferLotId === SYNTH_SINGLE_TRANSFER_ID)
+                    .map((m) => ({ ...m, transferLotId: newTrnLot.id }))
+                : [],
+            }
+          : {}),
       });
     } else {
       /**
@@ -173,6 +188,9 @@ export function Step1({ form, onChange }: Step1Props) {
       preMergerAcquisitionDate: firstAcq?.preMergerAcquisitionDate ?? "",
       // 분할 취득(영 §163①5호) 입력 7필드 — 첫 lot의 값을 단건 폼으로 되돌린다(없으면 기본값)
       ...normalizeStockSplitAcqFields({ ...firstAcq }),
+      // 취득 단가·증여자·가업상속 칸도 되돌린다. 단가는 첫 건의 1주당 단가이므로 입력 방식을 그에 맞춘다
+      ...(firstAcq ? restoreSingleCauseFromLot(form, firstAcq, firstTrn) : {}),
+      ...(firstTrn ? { transferActualInputMode: "per_share" as const } : {}),
       acquisitionLots: [],
       transferLots: [],
       specificMatchings: [],
@@ -357,6 +375,8 @@ export function Step1({ form, onChange }: Step1Props) {
             <>
               {/* lot 일자가 곧 양도일이다 — 단일 양도일 칸과 같은 래퍼(대주주 자동 판정 + 4호 R-1)를 탄다 */}
               <SplitLotsBlock form={form} onChange={syncedChange} />
+              {/* 매도 수량 검사가 자본조정을 반영하므로 1단계에서도 받는다 — 2단계 칸과 같은 값 (ST-46) */}
+              <CapitalAdjustmentsBlock form={form} onChange={onChange} />
               <FieldCard label="발행주식 총수" required>
                 <DecimalInput
                   value={form.totalIssuedShares}
@@ -407,11 +427,19 @@ export function Step1({ form, onChange }: Step1Props) {
     // 해외주식·국외전출세가 위에서 조기 반환하므로(`:175`·`:186`) 실동작 차이가 없지만,
     // 같은 판정을 두 벌 유지하면 조기 반환이 바뀌는 순간 조용히 어긋난다.
     if (isOtherAssetGroup(form)) {
+      // 이월과세를 골라 둔 채(1단계 원인 또는 매수 건) 제4호가 되면 그 자리에서 알린다
+      const carryoverInputIgnored =
+        isCarryoverExcludedBy94_2Form(form) &&
+        (effectiveSingleAcquisitionCause(form) === "carryover_gift" ||
+          (isLotsModeForm(form) && form.acquisitionLots.some((l) => l.acquisitionCause === "carryover_gift")));
       items.push({
         key: "other",
         title: "기타자산 해당 여부 (§94①4)",
         render: () => (
-          <OtherAssetBlock form={form} onChange={deemedSafeChange} activeClientId={activeClientId} />
+          <>
+            <OtherAssetBlock form={form} onChange={deemedSafeChange} activeClientId={activeClientId} />
+            {carryoverInputIgnored && <CarryoverIgnored942Note />}
+          </>
         ),
       });
     }
@@ -432,7 +460,11 @@ export function Step1({ form, onChange }: Step1Props) {
         open={pendingSingle}
         onOpenChange={setPendingSingle}
         title="분할 입력 건을 버리고 단일 모드로 바꿀까요?"
-        description={`입력한 취득 ${form.acquisitionLots.length}건·양도 ${form.transferLots.length}건 중 첫 번째 건만 남고 나머지는 삭제됩니다. 이 동작은 되돌릴 수 없습니다.`}
+        description={`입력한 취득 ${form.acquisitionLots.length}건·양도 ${form.transferLots.length}건 중 첫 번째 건만 남고 나머지는 삭제됩니다. 이 동작은 되돌릴 수 없습니다.${
+          hasShareChangingAdjustment(form)
+            ? " 자본조정이 있어 1주당 취득 금액은 비워집니다 — 증자·감자 뒤 주식수를 기준으로 다시 입력하세요."
+            : ""
+        }`}
         confirmLabel="삭제하고 단일 모드로"
         destructive
         onConfirm={applySingleMode}

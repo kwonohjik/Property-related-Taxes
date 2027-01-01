@@ -1,0 +1,113 @@
+/**
+ * lot 매칭 3종(개별법·선입선출·이동평균) 공용 타입·helper
+ *
+ * `lot-allocation.ts`에서 옮겼다(800줄 정책 — 순수 이동).
+ */
+
+import type { AcquisitionLot } from "./types/stock-transfer.types";
+import {
+  STOCK_SHORT_TERM_RATE,
+  STOCK_NON_MAJOR_SME_RATE,
+  STOCK_NON_MAJOR_NON_SME_RATE,
+} from "@/lib/tax-engine/legal-codes/stock";
+import { STOCK_MAJOR_PROGRESSIVE_BRACKETS } from "./stock-rate-tables";
+import { accrueLotCarryoverExpense } from "./stock-carryover";
+
+/**
+ * §97의2①2호·3호 누적기 — 매칭 3종이 공유한다.
+ * sub-lot이 만들어지는 **모든 지점**에서 한 번씩 호출되어야 한다(한 곳이라도 빠지면
+ * 그 산정방법에서만 조용히 산입이 사라진다).
+ */
+export interface CarryoverExpenseAcc {
+  capex: number;
+  giftTax: number;
+}
+
+export interface RemainingAcqLot extends AcquisitionLot {
+  /** 차감 가능 잔여 수량 (FIFO/avg 매칭 시 변동) */
+  remaining: number;
+  /** §104② 기산일 (resolveLotStartDate 결과 캐시) */
+  startDate: Date;
+}
+
+/**
+ * sub-lot 차익에 세율 적용 (taxBase 안분 시점 적용).
+ * 본 함수는 lot-allocation.ts 내부에서 perLotGain 기반 미리 계산.
+ * 실제 메인 엔진에서 sub-lot taxBase 안분 후 다시 계산해야 정확 — 본 echo는 참조용.
+ *
+ * @param perLotGain 양수 또는 음수 (양도손실 시 음수)
+ * @param isShortTerm 1년 미만 보유(§104② 초일 산입 — `isHeldUnderOneYear`)
+ * @param taxCategory 비대주주는 단일 세율
+ * @param isMajorAndNonSME 대주주+비SME 게이트
+ * @param isSME 중소기업 (비대주주 분기에서 단일 세율 결정용)
+ */
+export function applySubLotRate(
+  perLotGain: number,
+  isShortTerm: boolean,
+  isMajorAndNonSME: boolean,
+  isSME: boolean,
+): { appliedRate: number; subLotTax: number } {
+  if (perLotGain <= 0) {
+    // 양도손실 sub-lot — 세율 적용 안 함 (taxBase 안분 시 0)
+    return { appliedRate: 0, subLotTax: 0 };
+  }
+  if (isMajorAndNonSME) {
+    // 대주주 + 비SME
+    if (isShortTerm) {
+      // §104①11호 가목 1) 단기 30%
+      return {
+        appliedRate: STOCK_SHORT_TERM_RATE,
+        subLotTax: Math.floor(perLotGain * STOCK_SHORT_TERM_RATE),
+      };
+    }
+    // §104①11호 가목 2) 누진 — perLotGain 기반 미리 계산 (taxBase 안분 후 메인 엔진에서 정확 계산)
+    const { rate, tax } = applyProgressive(perLotGain);
+    return { appliedRate: rate, subLotTax: tax };
+  }
+  // 비대주주 — 단일 세율 (sub-lot별 분기 의미 없음, 결과 검산용)
+  const rate = isSME ? STOCK_NON_MAJOR_SME_RATE : STOCK_NON_MAJOR_NON_SME_RATE;
+  return { appliedRate: rate, subLotTax: Math.floor(perLotGain * rate) };
+}
+
+function applyProgressive(amount: number): { rate: number; tax: number; deduction: number } {
+  for (const bracket of STOCK_MAJOR_PROGRESSIVE_BRACKETS) {
+    if (bracket.max === undefined || amount <= bracket.max) {
+      const tax = Math.floor(amount * bracket.rate - bracket.deduction);
+      return { rate: bracket.rate, tax: Math.max(0, tax), deduction: bracket.deduction };
+    }
+  }
+  // unreachable
+  return { rate: 0, tax: 0, deduction: 0 };
+}
+
+/** 매도 수량을 다 배정하지 못했을 때의 경고 — 매칭 3종이 같은 문구를 쓴다. */
+export function shortfallWarning(remainingSaleShares: number): string {
+  return `매도 lot 수량 매칭 부족: 잔여 ${remainingSaleShares}주`;
+}
+
+/**
+ * 매도일 이후 취득한 lot을 그 매도의 원가로 쓰려 할 때의 경고 — 매칭 3종 공통.
+ *
+ * 「매도일 현재 보유하지 않은 주식」을 취득원가로 삼는 산정방법은 없다(명문은 부재하나
+ * 형제 경로가 이미 같은 규칙을 갖고 있다 — 부동산 `transfer-tax-validate-asset.ts`,
+ * 주식 단건 `stock-transfer-tax-validate.ts`). 방치하면 보유일수가 음수가 되고
+ * `isShortTerm`이 참이 되어 세율까지 갈린다.
+ *
+ * ⚠️ 엔진은 **차단하지 않는다** — 자본조정(무상증자)의 정당한 수량 불일치와 충돌한다.
+ *    차단은 ⑧ validate·⑫ Zod의 「매도 시점별 누적 보유수량」 검사가 맡는다.
+ */
+export function futureLotWarning(lotId: string | undefined, saleDate: Date): string {
+  return `매도일(${saleDate.toISOString().slice(0, 10)}) 이후 취득한 매수 lot(${lotId ?? "?"})은 그 매도의 취득원가가 될 수 없습니다 — 매칭에서 제외했습니다.`;
+}
+
+/** ①2호·①3호를 누적기에 더한다 — sub-lot 생성 지점마다 호출한다. */
+export function accrue(
+  acc: CarryoverExpenseAcc,
+  lot: AcquisitionLot,
+  matchedShares: number,
+  saleDate: Date,
+): void {
+  const { capex, giftTax } = accrueLotCarryoverExpense(lot, matchedShares, saleDate);
+  acc.capex += capex;
+  acc.giftTax += giftTax;
+}

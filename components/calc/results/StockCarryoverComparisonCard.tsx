@@ -27,6 +27,14 @@ import { LawArticleModal } from "@/components/ui/law-article-modal";
 
 export type CarryoverCardVariant = "domestic" | "foreign" | "facility";
 
+/** 대상 자산이 아니어서 배제한 사유 코드 → 문구. 이 사유는 두 세액을 견주지 않았다 */
+const EXCLUSION_REASON_TEXT: Record<
+  NonNullable<NonNullable<StockTransferResult["carryoverDetail"]>["exclusionReason"]>,
+  string
+> = {
+  not_eligible_asset: "§94② 제4호(기타자산) 주식은 §97의2① 대상 자산이 아닙니다",
+};
+
 const wonSuffix = (n: number) => `${n.toLocaleString("ko-KR")}원`;
 const plain = (n: number) => n.toLocaleString("ko-KR");
 
@@ -81,7 +89,9 @@ export function StockCarryoverComparisonCard({
   const fmt = foreign || facility ? plain : wonSuffix;
   const applied = detail.outcome === "applied";
   const diff = detail.appliedTotalTax - detail.excludedTotalTax;
-  const hasComparison = comparisonPerformed ?? (detail.appliedTotalTax > 0 || detail.excludedTotalTax > 0);
+  const ineligibleText = detail.exclusionReason && EXCLUSION_REASON_TEXT[detail.exclusionReason];
+  const hasComparison =
+    !ineligibleText && (comparisonPerformed ?? (detail.appliedTotalTax > 0 || detail.excludedTotalTax > 0));
   const fc = foreignCarryover;
   const donorDate = ymd(fc?.donorAcquisitionDate);
 
@@ -99,7 +109,9 @@ export function StockCarryoverComparisonCard({
       bodyClassName="space-y-3"
     >
       <p className="text-xs text-violet-800 dark:text-violet-200">
-        {foreign ? (
+        {ineligibleText ? (
+          <strong>{ineligibleText}</strong>
+        ) : foreign ? (
           applied ? (
             <>
               <strong>이월과세를 적용</strong>했습니다. 취득가액을 증여자가 취득할 당시의 금액(증여자 취득일
@@ -226,7 +238,7 @@ export function StockCarryoverComparisonCard({
         </p>
       )}
       {/* 국내는 종전대로 항상 표시(출력 불변). 국외는 비교표가 있을 때만 — 0원 비교를 설명하는 문장이 되지 않게 */}
-      {(!foreign || hasComparison) && (
+      {!ineligibleText && (!foreign || hasComparison) && (
         <p className="text-caption text-slate-600 dark:text-slate-400">
           {foreign ? (
             <>

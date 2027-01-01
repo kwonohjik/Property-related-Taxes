@@ -175,7 +175,7 @@ export function AcquisitionLotsMatrix({
                 isSpecific ? (
                   <FieldCard
                     label="이 양도에 배정 수량"
-                    hint="이 매수 건에서 양도한 주식수 (개별법)"
+                    hint="이 매수 건에서 양도한 주식수 (개별법) — 그 매도 시점의 주식수(그때까지의 증자·감자 반영)"
                   >
                     <DecimalInput
                       value={getAlloc(lot.id)}

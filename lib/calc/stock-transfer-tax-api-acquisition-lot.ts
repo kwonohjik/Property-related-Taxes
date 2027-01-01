@@ -9,6 +9,7 @@ import type { StockTransferFormData } from "@/lib/stores/calc-wizard-stock-store
 import type { AcquisitionLotForm } from "@/lib/stores/calc-wizard-stock-types";
 import { parseIntOrUndef } from "./stock-transfer-tax-api-parse";
 import { toEngineAcquisitionCause } from "./stock-acquisition-cause";
+import { isCarryoverExcludedBy94_2Form } from "./stock-transfer-section94-4-form";
 import { buildStockFbLotInput, isStockFbLotOn } from "./stock-family-business-lots";
 import { appendSplitAcquisitionLotBody } from "./stock-transfer-tax-api-split-acq";
 
@@ -32,7 +33,7 @@ export function mapAcquisitionLotToBody(lot: AcquisitionLotForm, form: StockTran
   if (lot.acquisitionCause === "inheritance" && lot.decedentAcquisitionDate) {
     o.decedentAcquisitionDate = lot.decedentAcquisitionDate;
   }
-  if (lot.acquisitionCause === "carryover_gift") {
+  if (lot.acquisitionCause === "carryover_gift" && !isCarryoverExcludedBy94_2Form(form)) {
     // §104②2호 세율 기산 + §97의2①1호 취득가액 승계
     if (lot.donorAcquisitionDate) o.donorAcquisitionDate = lot.donorAcquisitionDate;
     const donorPrice = parseIntOrUndef(lot.donorAcquisitionPrice ?? "");

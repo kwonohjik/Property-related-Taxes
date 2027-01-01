@@ -8,7 +8,10 @@
  */
 
 import type { StockTransferInput, StockTransferResult } from "./types/stock-transfer.types";
-import { isForeignStockItem, type AggregateStockItemInput } from "./foreign-stock-aggregate-adapter";
+import { isForeignStockItem, smeFlag, type AggregateStockItemInput } from "./foreign-stock-aggregate-adapter";
+import { holdingGroupGains, isShortTermRateSplit } from "./lot-allocation-tax";
+import { saleUnitsOf, splitIncomeByHolding, type HoldingGroup } from "./lot-deduction-units";
+import type { runStockLossOffset } from "./stock-transfer-aggregate-loss-offset";
 
 /** §103① 각 호별 연간 기본공제 한도. */
 export const BASIC_DEDUCTION_LIMIT = 2_500_000;
@@ -65,4 +68,71 @@ export function resolveRealEstateGroupUsedSeed(inputs: AggregateStockItemInput[]
     isForeignStockItem(i) ? 0 : ((i as StockTransferInput).realEstateGroupBasicDeductionUsed ?? 0),
   );
   return Math.min(BASIC_DEDUCTION_LIMIT, Math.max(0, ...declared, 0));
+}
+
+// ============================================================
+// §103② 배분 단위 — 매도 건
+// ============================================================
+
+/** 기본공제를 받는 단위 — 종목의 한 매도일·한 세율군 */
+export interface DeductionUnit {
+  item: number;
+  group: StockTransferResult["basicDeductionGroup"];
+  /** 매도일(epoch ms) */
+  date: number;
+  holding: HoldingGroup;
+  /** 통산 후 양도소득금액 */
+  income: number;
+}
+
+/** 통산 후 소득을 매도 건·세율군으로 나눈다 — 매수 건이 없는 종목은 하나 */
+export function buildDeductionUnits(
+  inputs: AggregateStockItemInput[],
+  offset: ReturnType<typeof runStockLossOffset>,
+): DeductionUnit[] {
+  return offset.rawItems.flatMap((r, item) => {
+    const income = offset.offsetIncome[item];
+    if (r.isExempt || income <= 0) return [];
+    const base = { item, group: r.basicDeductionGroup };
+    const detail = r.lotMatchingDetail;
+    if (!detail || detail.matched.length === 0) {
+      const holding: HoldingGroup = r.isShortTermHolding ? "short" : "long";
+      return [{ ...base, date: inputs[item].transferDate.getTime(), holding, income }];
+    }
+    if (!isShortTermRateSplit(r.taxCategory, smeFlag(inputs[item]))) {
+      return saleUnitsOf(detail.matched, { short: 0, long: income }, () => "long").map((u) => ({ ...base, ...u }));
+    }
+    const parts = offset.offsetParts[item];
+    let byHolding: Record<HoldingGroup, number>;
+    if (parts) {
+      byHolding = { short: parts[0].incomeAfter, long: parts[1].incomeAfter };
+    } else {
+      const { shortGain, totalGain } = holdingGroupGains(detail, r.preDeemedLotsDetail?.clause1?.settlement);
+      const short = splitIncomeByHolding(income, Math.min(shortGain, totalGain), totalGain).short;
+      const clamped = Math.max(0, Math.min(short, income));
+      byHolding = { short: clamped, long: income - clamped };
+    }
+    return saleUnitsOf(detail.matched, byHolding).map((u) => ({ ...base, ...u }));
+  });
+}
+
+/** 주어진 순서로 그룹별 한도를 소진해 종목별 공제액(과 그중 단기분)을 정한다 */
+export function planBasicDeduction(
+  units: readonly DeductionUnit[],
+  order: readonly number[],
+  itemCount: number,
+  realEstateGroupUsedSeed: number,
+): { total: number; short: number }[] {
+  const plan = Array.from({ length: itemCount }, () => ({ total: 0, short: 0 }));
+  const left = {
+    stock: BASIC_DEDUCTION_LIMIT,
+    real_estate_and_other_asset: Math.max(0, BASIC_DEDUCTION_LIMIT - realEstateGroupUsedSeed),
+  };
+  for (const u of order.map((k) => units[k])) {
+    const take = Math.min(left[u.group], u.income);
+    left[u.group] -= take;
+    plan[u.item].total += take;
+    if (u.holding === "short") plan[u.item].short += take;
+  }
+  return plan;
 }

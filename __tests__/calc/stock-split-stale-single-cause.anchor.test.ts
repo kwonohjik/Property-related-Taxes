@@ -61,6 +61,39 @@ describe("ST-1 분할 모드 — 화면 밖 단건 원인은 막지도, 계산�
   });
 });
 
+describe("ST-1b 일자별 다건 — 매수 건이 정본이라 남은 단건 원인은 막지도, 계산에 싣지도 않는다", () => {
+  /** 같은 매수 3건 · 매도 한 번(1단계 칸) */
+  const multi = (o: Partial<StockTransferFormData> = {}) =>
+    reportedSplitForm({
+      lotsMode: "single",
+      acquisitionActualInputMode: "lots",
+      acquisitionDate: "2024-01-10",
+      transferDate: "2026-05-10",
+      shareCount: "10000",
+      transferActualInputMode: "per_share",
+      perShareTransferPrice: "20000",
+      ...o,
+    });
+  const clean = runFullStack(multi());
+
+  it("기준 — 선입선출 취득가액 104,000,000", () => {
+    expect(clean.acquisitionPrice).toBe(104_000_000); // 8,000 × 10,000 + 2,000 × 12,000
+  });
+
+  it.each(Object.entries(STALE))("%s", (_label, o) => {
+    const f = multi(o);
+    expect(errorFields(f)).toEqual([]);
+    const body = buildStockTransferApiBody(f);
+    expect(body.acquisitionCause).toBe("purchase");
+    expect(body.donorRelation).toBeUndefined();
+    expect(body.giftTaxAmount).toBeUndefined();
+    const r = runFullStack(f);
+    expect(r.acquisitionPrice).toBe(clean.acquisitionPrice);
+    expect(r.calculatedTax).toBe(clean.calculatedTax);
+    expect(r.lotHoldingMix).toBe("long");
+  });
+});
+
 describe("ST-2 긍정 짝 — 단일 모드는 종전대로 막는다", () => {
   it.each([
     ["상속", { acquisitionCause: "inheritance", decedentAcquisitionDate: "" }, "decedentAcquisitionDate"],

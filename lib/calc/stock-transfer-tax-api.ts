@@ -61,6 +61,7 @@ import { isAcquisitionSideFullValuationForm } from "./stock-transfer-acq-side-va
 import { effectiveTransferActualInputMode } from "./stock-transfer-input-mode";
 import { toEngineAcquisitionCause } from "./stock-acquisition-cause";
 import { effectiveSingleAcquisitionCause } from "./stock-acquisition-cause";
+import { isCarryoverExcludedBy94_2Form } from "./stock-transfer-section94-4-form";
 import { effectiveAcquisitionActualInputMode } from "./stock-transfer-input-mode";
 import { effectiveTransferDate } from "@/lib/calc/stock-effective-transfer-date";
 import { appendFamilyBusinessBody } from "./stock-transfer-tax-api-family-business";
@@ -153,7 +154,8 @@ export function buildStockTransferApiBody(form: StockTransferFormData): Record<s
     body.decedentAcquisitionDate = form.decedentAcquisitionDate;
   }
   // §104②2 통산은 **이월과세(carryover_gift)에서만** 일어난다 — 단순 증여(gift)는 수증일 기산.
-  if (acquisitionCause === "carryover_gift") appendCarryoverDonorBody(body, form);
+  //   §94② 제4호(기타자산)는 §97의2① 대상이 아니라 증여자 값을 싣지 않는다(원인은 보낸다 — 결과가 사유를 말한다).
+  if (acquisitionCause === "carryover_gift" && !isCarryoverExcludedBy94_2Form(form)) appendCarryoverDonorBody(body, form);
   if (acquisitionCause === "merger_split" && form.preMergerAcquisitionDate) {
     body.preMergerAcquisitionDate = form.preMergerAcquisitionDate;
   }
