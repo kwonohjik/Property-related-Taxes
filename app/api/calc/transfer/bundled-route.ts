@@ -433,8 +433,11 @@ export function calculateBundledTransfer(
     if (!reverseUnit && data.householdFactsCompanionAssetId === c.assetId) return built.map((it) => asHouseholdFactsCompanionHouse(it, engineInput));
     return built;
   };
-  // 한 자산에서 펼친 카드는 같은 묶음이다(`orderGroup` — 순서 키의 자산 번호).
-  const itemsRaw: TransferTaxItemInput[] = apportioned.flatMap((a, idx) => buildItems(a, idx).map((it) => ({ ...it, orderGroup: a.assetId })));
+  // 한 자산에서 펼친 카드는 같은 묶음이다(`orderGroup` — 순서 키의 자산 번호). 일반건물은 묶음 안 기본공제 순서도 단건과 같게 한다.
+  const itemsRaw: TransferTaxItemInput[] = apportioned.flatMap((a, idx) => {
+    const isGb = (a.assetId === "primary" ? data.propertyType : companions[idx - 1]?.assetKind) === "general_building";
+    return buildItems(a, idx).map((it) => ({ ...it, orderGroup: a.assetId, ...(isGb ? { orderByPartIncome: true } : {}) }));
+  });
 
   // 축 B(같은 물건 지분 분할 — 한 사람이 나눠 취득해 전부 양도)는 서버가 다자산 구성에서 도출해 표시한다(#11 — 공유와 구별).
   const markSole = (it: TransferTaxItemInput): TransferTaxItemInput =>

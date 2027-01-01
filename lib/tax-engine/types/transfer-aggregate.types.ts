@@ -65,6 +65,11 @@ export type TransferTaxItemInput = Omit<
    */
   orderGroup?: string;
   /**
+   * 일반건물 카드 — 같은 묶음 안의 §103② 세액 동순위를 단건 계산기(`PARTS_HIGHEST_RATE`)처럼 소득이 큰 카드부터 본다.
+   * route가 채우고 ⑫로 받지 않는다.
+   */
+  orderByPartIncome?: boolean;
+  /**
    * [표시 전용] 이 item의 취득가액을 **서브엔진이 이미 산정한 방식** — 세액에 관여하지 않는다.
    * 겸용 컴패니언 파트 카드는 겸용 엔진이 환산·감정 등으로 낸 값을 **환산 플래그를 끈 실가 item**으로 되먹이므로
    * (`mixed-use-part-cards.ts`) 결과에 산정방식이 남지 않아 명세서가 「실제 거래가액」·「양도비」로 적었다(2026-10-11 #10).

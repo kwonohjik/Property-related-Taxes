@@ -13,6 +13,7 @@ import { buildTransferTaxRequestBody } from "@/lib/calc/transfer-tax-api";
 import { beatsTieScore, tieScoreOf } from "@/lib/tax-engine/transfer-tax-aggregate-tie-score";
 import { collectStepIssues } from "@/lib/calc/transfer-tax-validate";
 import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
+import { CARRYOVER_DEFAULTS } from "@/lib/stores/calc-wizard-asset-carryover";
 import { createDefaultTransferFormData, type TransferFormData } from "@/lib/stores/calc-wizard-store";
 import { NextRequest } from "next/server";
 import { describe, expect, it, vi } from "vitest";
@@ -146,7 +147,17 @@ describe("자산별 · 유형별 배분도 두 화면이 같다 — 같은 순�
     groups: r.groupTaxes.map((g: J) => [g.groupTaxBase, g.groupCalculatedTax]),
   });
 
+  /** 배우자·직계 이월과세 토지 + 인수 채무 — 채무분이 `…__purchased` 카드로 갈라져 목록 끝에 붙는다. */
+  const debtGift = {
+    ...LAND, addressJibun: "강원 원주시 1-1", acquisitionCause: "carryover_gift", acquisitionDate: "2023-06-01", actualSalePrice: "1000000000", reductions: [],
+    carryover: {
+      ...CARRYOVER_DEFAULTS, giftRegistryDate: "2023-06-01", donorAcquisitionDate: "2000-06-01", donorAcquisitionPrice: "100000000", giftDateValuation: "800000000",
+      giftTaxAmount: "0", donorRelation: "lineal", donorSameHousehold: "no", giftDebtAssumed: true, giftAssumedDebt: "400000000",
+    },
+  };
+
   it.each([
+    { label: "이월과세 채무분 + 같은 소득 토지 + 차손 — 매입분 카드는 부모 자리", assets: [debtGift, plain(500_000_000, 400_000_000, { acquisitionDate: "2023-06-01" }), plain(200_000_000, 230_000_014)] },
     { label: "감면 없는 토지 2건(2억 · 9억)", assets: [plain(200_000_000, 150_000_000), plain(900_000_000, 300_000_000)] },
     { label: "자경 2건 — 감면 배분 잔액", assets: [bought(150_000_000, 80_000_000), bought(130_000_000, 80_000_000)] },
     { label: "§77 직접 경작 + 미경작 — 잔액이 농특세를 가른다", assets: [expro(150_000_000, 31_015_845, true), expro(333_333_333, 63_000_001, false)] },
@@ -178,6 +189,17 @@ describe("자산별 · 유형별 배분도 두 화면이 같다 — 같은 순�
     const cards = (r: J) => Object.fromEntries(r.properties.map((p: J) => [p.propertyId.split("#")[0], p.reductionAggregated]));
     const single = (await together([one])).r;
     expect(cards(single)).toEqual({ land: 3_874_290, building: 65_755_043 });
+    expect(cards(await multi([one]))).toEqual(cards(single));
+  });
+
+  it("일반건물 1건 — 세액이 같으면 단건 계산기처럼 소득이 큰 카드가 기본공제를 받는다", async () => {
+    const one = {
+      ...building(895_664_954, 298_554_984), transferCause: "general", expropriationNoticeDate: "", reductions: [], gbTransferLandPricePerSqm: "2,142,617",
+      gbTransferBuildingValue: "280,421,053", gbAcqLandPricePerSqm: "1,061,798", gbAcqBuildingValue: "161,381,684",
+    };
+    const cards = (r: J) => Object.fromEntries(r.properties.map((p: J) => [p.propertyId.split("#")[0], p.allocatedBasicDeduction]));
+    const single = (await together([one])).r;
+    expect(cards(single)).toEqual({ land: 0, building: 2_500_000 });
     expect(cards(await multi([one]))).toEqual(cards(single));
   });
 

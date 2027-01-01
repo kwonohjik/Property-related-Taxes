@@ -106,7 +106,15 @@ export function pickBasicUnitOrder(args: {
   const rateOf = (idx: number) => rows?.get(idx)?.rate ?? records[unitAssetOf(units, idx)].result.appliedRate;
   const incomeOf = (idx: number) => rows?.get(idx)?.income ?? 0;
   const idOf = (idx: number) => unitIdOf(records, units, idx);
-  const byRate = (a: number, b: number) => rateOf(b) - rateOf(a) || incomeOf(b) - incomeOf(a) || unitAssetOf(units, a) - unitAssetOf(units, b) || a - b;
+  // 같은 일반건물의 카드끼리는 단건 계산기(`PARTS_HIGHEST_RATE`)처럼 소득이 큰 카드부터다.
+  const unitIncome = new Map(units.eligible.map((e) => [e.idx, e.income]));
+  const partIncome = (a: number, b: number) => {
+    const x = records[unitAssetOf(units, a)].item;
+    const y = records[unitAssetOf(units, b)].item;
+    return x.orderByPartIncome && y.orderByPartIncome && x.orderGroup === y.orderGroup ? unitIncome.get(b)! - unitIncome.get(a)! : 0;
+  };
+  const byRate = (a: number, b: number) =>
+    rateOf(b) - rateOf(a) || incomeOf(b) - incomeOf(a) || partIncome(a, b) || unitAssetOf(units, a) - unitAssetOf(units, b) || a - b;
   const byId = (a: number, b: number) => (idOf(a) < idOf(b) ? -1 : idOf(a) > idOf(b) ? 1 : a - b);
   const pick = (order: typeof byId) => pickFavorableTieRank(tieGroups, order, evaluate, reducibleGroups);
   const best = pick(rateFirst ? byRate : byId);
