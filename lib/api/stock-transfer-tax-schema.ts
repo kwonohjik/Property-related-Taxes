@@ -349,11 +349,11 @@ export const stockTransferInputSchema = z.object({
   // 양도가액
   transferPriceMode: transferPriceModeSchema,
   transferActualInputMode: transferActualInputModeSchema.optional().default("total"),  // 3중 패턴 default: "total" (store·normalize·api 일치)
-  perShareTransferPrice: z.number().min(0).optional(),
+  perShareTransferPrice: z.number().int().min(0).optional(),
   transferTotalPrice: z.number().int().min(0).optional(),
-  exchangePropertyValue: z.number().min(0).optional(),
-  exchangeDebtRelief: z.number().min(0).optional(),
-  exchangeCash: z.number().min(0).optional(),
+  exchangePropertyValue: z.number().int().min(0).optional(),
+  exchangeDebtRelief: z.number().int().min(0).optional(),
+  exchangeCash: z.number().int().min(0).optional(),
 
   // 취득가액
   acquisitionMode: acquisitionModeSchema,

@@ -18,9 +18,9 @@
  *    **기준일 제외**로 읽히게 했다. 사실이 아니다(`:88`이 그 builder를 그대로 쓴다).
  *    그 오독 때문에 UI 버튼이 「API는 양도일 미포함」이라는 전제로 창을 다시 만들고 있었다.
  *
- * 거래정지 시 자동조회 차단 (상증령 §52의2③):
- *   - 평균 산정 자체는 수행하되 tradingHalt 플래그 동봉.
- *   - UI에서 사용자에게 안내 후 수동 입력 유도.
+ * 거래정지 시 자동조회 차단 (소득세법 시행령 §165③ — 코스닥·코넥스만):
+ *   - 양도일 쪽에서 코스닥·코넥스(시장을 모르는 경우 포함)는 409로 막고 수동 입력을 안내한다.
+ *   - 코스피와 취득일 쪽은 평균을 내고 currentTradingHalt로 알린다.
  */
 
 import { NextResponse } from "next/server";
@@ -43,8 +43,11 @@ import {
   isStockSpecificGap,
   MARKET_REFERENCE_STOCK_CODE,
 } from "@/lib/kiwoom/market-calendar";
+import { normalizeMarketTypeToStore } from "@/lib/kiwoom/market-mapping";
+import { isTradingHaltMarketScopeViolation } from "@/lib/tax-engine/stock-transfer/trading-halt-market-scope";
 import { handleKiwoomError } from "../search/route";
 import { type KiwoomDailyQuote } from "@/lib/kiwoom/types";
+import { type MarketType } from "@/lib/kiwoom/types";
 
 const RequestSchema = z.object({
   stockCode: z.string().regex(/^[0-9A-Z]{6}$/, "종목코드는 6자리 숫자 또는 대문자입니다 (KONEX 영문 포함)."),
@@ -60,7 +63,7 @@ const RequestSchema = z.object({
   /**
    * 어느 축의 기준시가인가 — 거래정지 게이트가 갈린다.
    *
-   * · `transfer`    (기본·하위호환) — 현재 거래정지·관리종목이면 409로 막는다
+   * · `transfer`    (기본·하위호환) — 현재 거래정지·관리종목이면 409로 막는다(코스피 제외 — 영 §165③)
    * · `acquisition` — **막지 않는다**. 상증령 §52의2③이 문제 삼는 것은
    *   「취득일 이전 1개월 «구간»의 정지」이지 조회 시점의 현재 상태가 아니다.
    *   지금 정지된 종목이라고 10년 전 취득일 평균을 못 낼 이유가 없다.
@@ -107,14 +110,21 @@ export async function POST(req: Request) {
     }
 
     /**
-     * 2. 거래정지 시 자동조회 차단 (상증령 §52의2③) — **양도일 축만**
+     * 2. 거래정지 시 자동조회 차단 — **양도일 축 · 코스피 제외**
+     *
+     * 거래정지·관리종목을 1개월 평균에서 빼는 것은 코스닥·코넥스 상장법인뿐이다(영 §165③).
+     * 시장을 모르면(UNKNOWN) 종전처럼 막는다.
      *
      * ka10001이 주는 `tradingHalt`·`adminIssue`는 **현재 상태**다(V-3 실측 — 과거 정지 이력
      * 필드가 없다). 취득일 축에서 법적으로 문제되는 것은 「취득일 이전 1개월 구간」의
      * 정지이므로, 조회 시점의 현재 상태로 막으면 **과잉 차단**이다.
      * 취득일 축은 통과시키고 `currentTradingHalt`로 알린다.
      */
-    if (axis === "transfer" && (meta.tradingHalt || meta.adminIssue)) {
+    if (
+      axis === "transfer" &&
+      (meta.tradingHalt || meta.adminIssue) &&
+      !isTradingHaltMarketScopeViolation(normalizeMarketTypeToStore(meta.marketType as MarketType))
+    ) {
       return NextResponse.json(
         {
           error: "trading_halted",
@@ -216,7 +226,7 @@ export async function POST(req: Request) {
       marketType: meta.marketType,
       transferDate,
       axis,
-      /** 조회 «시점»의 거래정지·관리종목 — 취득일 축에서 차단 대신 안내로 쓴다 */
+      /** 조회 «시점»의 거래정지·관리종목 — 막지 않은 경우(취득일 축·코스피) 안내로 쓴다 */
       currentTradingHalt: meta.tradingHalt || meta.adminIssue,
       ...result,
       /** B′ — 실제로 쓰인 anchor. `transferDate`와 다르면 휴장 보정이 일어난 것이다. */

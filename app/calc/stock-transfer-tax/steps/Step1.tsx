@@ -207,6 +207,7 @@ export function Step1({ form, onChange }: Step1Props) {
       title: "기본 사항",
       render: () => (
         <SecurityMetadataBlock
+          form={form}
           securityName={form.securityName}
           securityCode={form.securityCode}
           brokerage={form.brokerage}
@@ -214,7 +215,7 @@ export function Step1({ form, onChange }: Step1Props) {
           marketType={form.marketType}
           isFacilityRight={isFacilityRight(form)}
           securityMetaFetchedAt={form.securityMetaFetchedAt}
-          onChange={deemedSafeChange}
+          onChange={syncedChange}
         />
       ),
     });

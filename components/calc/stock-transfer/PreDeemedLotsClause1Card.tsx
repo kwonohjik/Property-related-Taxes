@@ -233,7 +233,10 @@ export function PreDeemedLotsClause1Card({ form, onChange }: Props) {
                           transferDate={lot.transferDate}
                           marketType={form.marketType}
                           tradingHalt={false}
-                          onFill={(p) => updateLotStd(i, p.transferDatePriceAvg1Month ?? "")}
+                          // 거래정지 응답에는 평균이 없다 — 손으로 적은 값을 지우지 않는다
+                          onFill={(p) => {
+                            if (p.transferDatePriceAvg1Month !== undefined) updateLotStd(i, p.transferDatePriceAvg1Month);
+                          }}
                         />
                         <CurrencyInput
                           label="양도일 이전 1개월 종가평균 (1주당)"
@@ -256,7 +259,11 @@ export function PreDeemedLotsClause1Card({ form, onChange }: Props) {
                     transferDate={form.transferDate}
                     marketType={form.marketType}
                     tradingHalt={false}
-                    onFill={(p) => onChange({ transferDatePriceAvg1Month: p.transferDatePriceAvg1Month ?? "" })}
+                    onFill={(p) => {
+                      if (p.transferDatePriceAvg1Month !== undefined) {
+                        onChange({ transferDatePriceAvg1Month: p.transferDatePriceAvg1Month });
+                      }
+                    }}
                   />
                   <CurrencyInput
                     label="양도일 이전 1개월 종가평균 (1주당)"

@@ -113,7 +113,6 @@ describe("키움 자동조회 무한 스피너 anchor", () => {
         securityCode="005930"
         listingDate="2025-06-30"
         marketType="kospi"
-        tradingHalt={false}
         onFill={() => {}}
       />,
     );

@@ -12,6 +12,7 @@ import { useState } from "react";
 vi.mock("@/lib/storage/calculation-repository", () => ({ calculationRepository: { list: vi.fn() } }));
 
 import { PriorGiftInput } from "@/components/calc/PriorGiftInput";
+import { PRIOR_GIFT_DATE_REQUIRED_MESSAGE, priorGiftDateIssue } from "@/lib/calc/prior-gift-date-rule";
 import type { Heir, PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 afterEach(cleanup);
@@ -145,11 +146,17 @@ describe("증여일 월 수정 — 회차 순서가 뒤집힘", () => {
     expect(taxes()).toEqual([60_000_000, 20_000_000]);
   });
 
-  it("달력에 없는 날짜는 칸 아래에 알린다 (월 0 → 2017-00-10)", async () => {
-    render(<Rig initial={initial()} />);
+  it("저장된 달력에 없는 날짜는 칸 아래에 알린다 (2017-00-10)", async () => {
+    const [first, ...rest] = initial();
+    render(<Rig initial={[{ ...first, giftDate: "2017-00-10" }, ...rest]} />);
     const dialog = await open(0);
-    type(dialog, "월", "0");
     expect(within(dialog).getByTestId("gift-prior-date-after-notice").textContent).toContain("달력에 없는 날짜");
+  });
+
+  it("월에 0만 치면 증여일이 비고 ⑧이 입력을 요구한다 (ST-22)", async () => {
+    render(<Rig initial={initial()} />);
+    type(await open(0), "월", "0");
+    expect(priorGiftDateIssue(cur[0].giftDate, "2026-03-01", "inheritance")).toBe(PRIOR_GIFT_DATE_REQUIRED_MESSAGE);
   });
 
   it.each(["2025-00-06", "2025-13-06", "2025-02-30"])("상속개시일이 달력에 없는 날짜(%s)여도 화면이 죽지 않는다", (death) => {

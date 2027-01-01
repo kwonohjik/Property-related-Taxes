@@ -330,7 +330,7 @@ export function giftDateBelowTaxFloor(giftDate: string): boolean {
 
 /**
  * 이번 증여일이 달력에 없는 날짜일 때의 문구 — ⑧(전 단계)·⑫·화면 고지 공통. 해당 없으면 null.
- * 날짜 칸은 월·일에 「0」만 치면 「2021-00-07」을 내보낸다 — ⑫ 안의 시기 판정이 예외를 던져 요청이 실패했고, 「2021-02-30」은 그대로 계산됐다.
+ * 2027-01-02(ST-22) 전에는 날짜 칸이 월·일에 「0」만 치면 「2021-00-07」을 내보냈다(옛 저장 자료에 남아 있을 수 있다) — ⑫ 안의 시기 판정이 예외를 던져 요청이 실패했고, 「2021-02-30」은 그대로 계산됐다.
  */
 export function unrealGiftDateMessage(giftDate: string | undefined): string | null {
   return isUnrealIsoDate(giftDate) ? `이번 증여일(${giftDate})이 달력에 없는 날짜입니다 — 월·일을 확인하세요.` : null;
