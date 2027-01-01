@@ -105,12 +105,28 @@ it.each([0, 300, 495, 600, 710, 715, 720])("상속인 8명 · %ipt 내려간 곳
   expect(items.filter((i) => /^-?[\d,]{5,}$/.test(i.str) && i.y < 40)).toEqual([]);
 }, 30_000);
 
-it.each([0, 100, 200, 300, 400])("상속인 8명 · %ipt 내려간 곳에서 시작해도 둘째 표는 쪽 경계에서 나뉘지 않는다", async (offset) => {
-  const { items } = await render(8, 1_500_000_000, offset);
+/** 둘째 표도 쪽 경계에서 나뉜다 — 통째로 두면 표가 다음 쪽으로 밀려 앞쪽이 거의 비었다 */
+it.each([0, 100, 200, 300, 400, 500, 600])("상속인 8명 · %ipt — 둘째 표의 금액이 있는 쪽마다 그 표의 열 머리가 있다", async (offset) => {
+  const { items } = await render(8, 1_500_000_000, offset, { 5: "abcd ".repeat(11) + "abcd" });
   const from = items.findIndex((i) => i.str.includes("(2/2)"));
-  const second = items.slice(from).filter((i) => i.str.startsWith("H") || /^-?[\d,]{5,}$/.test(i.str));
-  expect(second.length).toBeGreaterThan(20);
-  expect([...new Set(second.map((i) => i.page))]).toEqual([items[from].page]);
+  const second = items.slice(from);
+  for (const page of [...new Set(second.map((i) => i.page))]) {
+    const onPage = second.filter((i) => i.page === page);
+    const heads = onPage.filter((i) => i.str === "H6");
+    const amounts = onPage.filter((i) => /^-?[\d,]{5,}$/.test(i.str));
+    expect(amounts.filter((a) => !heads.some((h) => h.y > a.y))).toEqual([]);
+    expect(heads.filter((h) => !amounts.some((a) => a.y < h.y))).toEqual([]);
+  }
+  // 제목·열 머리·첫 행은 같은 쪽
+  expect(second.find((i) => /^-?[\d,]{5,}$/.test(i.str))!.page).toBe(items[from].page);
+}, 30_000);
+
+it("상속인 8명 — 둘째 표는 첫 표 마지막 행이 있는 쪽에서 시작한다", async () => {
+  const { items } = await render(8, 1_500_000_000);
+  const from = items.findIndex((i) => i.str.includes("(2/2)"));
+  // 바로 앞 글자 조각은 같은 제목의 한글 부분이라, 첫 표의 마지막 «금액»과 비교한다
+  const lastOfFirst = items.slice(0, from).filter((i) => /^-?[\d,]{5,}$/.test(i.str)).at(-1)!;
+  expect(items[from].page).toBe(lastOfFirst.page);
 }, 30_000);
 
 it.each([

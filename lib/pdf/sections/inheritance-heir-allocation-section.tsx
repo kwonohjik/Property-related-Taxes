@@ -194,8 +194,8 @@ export function InheritanceHeirAllocationSection({ result, heirs }: Props) {
         const table = (
           <View style={s.table}>
             {/* 헤더 — 행마다 wrap={false}: 최소 높이(minHeight)가 있는 행이 쪽 경계에서 쪼개지면 react-pdf가 그 앞의 행들을 그리지 않는다 */}
-            {/* 첫 표는 쪽을 넘어 이어질 수 있어 열 머리를 fixed로 다시 그린다(둘째 표부터는 나뉘지 않는다) */}
-            <View style={[s.row, s.headerRow]} wrap={false} fixed={i === 0}>
+            {/* 표는 쪽을 넘어 이어질 수 있어 열 머리를 fixed로 다시 그린다 */}
+            <View style={[s.row, s.headerRow]} wrap={false} fixed>
               <CellText style={[s.cellLabel, { width: labelWidth }]}>구분</CellText>
               <CellText style={[s.cellNum, { width: totalWidth }]}>합계</CellText>
               {heirIds.map((id) => (
@@ -246,12 +246,15 @@ export function InheritanceHeirAllocationSection({ result, heirs }: Props) {
         );
         // 첫 표는 View로 감싸지 않는다 — 열 머리가 쪽 맨 아래에 걸리면 react-pdf가 행을 그리지 않았다
         if (i === 0) return <Fragment key={i}>{table}</Fragment>;
-        // 둘째 표부터는 쪽 경계에서 나뉘지 않게 통째로 둔다(행 수가 고정이고 이름에 상한이 있어 한 쪽보다 낮다)
+        // 둘째 표도 첫 표처럼 흐른다 — 통째로 두면 표 전체가 다음 쪽으로 밀려 앞쪽이 거의 빈다.
+        // 제목은 열 머리와 첫 행이 들어갈 자리가 없으면 함께 넘긴다.
         return (
-          <View key={i} wrap={false} style={{ marginTop: 8 }}>
-            <CellText style={s.title}>{`상속인별 상속세부담액 집계${tableNo(i)}`}</CellText>
+          <Fragment key={i}>
+            <CellText style={[s.title, { marginTop: 8 }]} minPresenceAhead={42 + headerPt}>
+              {`상속인별 상속세부담액 집계${tableNo(i)}`}
+            </CellText>
             {table}
-          </View>
+          </Fragment>
         );
       })}
 

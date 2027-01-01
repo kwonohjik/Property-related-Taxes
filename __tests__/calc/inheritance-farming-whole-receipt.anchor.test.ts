@@ -5,6 +5,7 @@
  */
 import { describe, it, expect } from "vitest";
 import { calcInheritanceTax } from "@/lib/tax-engine/inheritance-tax";
+import { farmingWholeReceiptConfirmApplies } from "@/lib/tax-engine/deductions/inheritance-farming-deduction";
 import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
 import { inheritanceTaxInputSchema } from "@/lib/validators/property-valuation-input";
 import type { EstateItem, Heir, InheritanceTaxInput } from "@/lib/tax-engine/types/inheritance-gift.types";
@@ -123,5 +124,28 @@ describe("2016.1.1.~2.4. 분류 자산 없는 직접 입력", () => {
     const warnings = run("2016-01-15", { farmingWholeReceiptConfirmed: true }).warnings.join("\n");
     expect(warnings).toContain("확인에 따라 계산");
     expect(warnings).not.toContain("누가 받는지 확인하지 못합니다");
+  });
+});
+
+describe("다른 요건이 미충족이면 「전부」 확인을 요구하지 않는다", () => {
+  const farming = {
+    type: "personal",
+    decedentEightYearFarming: false,
+    decedentResidenceMet: true,
+    heirIsAdult: true,
+    heirTwoYearFarming: true,
+    heirResidenceMet: true,
+  };
+
+  it("사유에 확인 칸 문장 없이 원래 사유만 남고, 확인 칸도 적용되지 않는다", () => {
+    const off = run("2016-01-15", { farming });
+    const on = run("2016-01-15", { farming, farmingWholeReceiptConfirmed: true });
+    expect(off.deductionDetail.farmingDeduction).toBe(0);
+    expect(reasons(off)).toEqual(reasons(on));
+    expect(reasons(off).length).toBeGreaterThan(0);
+    const applies = (f: Record<string, unknown>) =>
+      farmingWholeReceiptConfirmApplies(1_000_000_000, f as never, [CASH], "2016-01-15", [A, B]);
+    expect(applies(farming)).toBe(false);
+    expect(applies({ ...farming, decedentEightYearFarming: true })).toBe(true);
   });
 });

@@ -57,6 +57,48 @@ describe("별지 1호 부표 1", () => {
     expect(d.individual!.total).toBe(d.individual!.rows[0].value - 100_000_000);
   });
 
+  // 작성방법 1 「… 사업용 자산의 가액에서 해당 자산에 담보된 채무액을 뺀 금액」 — 임대 부분은 채무가 아니라 ㉮에서 빠진다
+  const building = (extra: Partial<EstateItem>): EstateItem => ({
+    id: "b", category: "real_estate_building", name: "건물", marketValue: 1_000_000_000,
+    familyBusinessCategory: "business_real_estate", heirAllocations: [{ heirId: "c1", amount: 1_000_000_000 }], ...extra,
+  });
+
+  it("임대 부분은 ㉮에서 빼고 ㉯에는 담보채무만 — 주석", () => {
+    const d = build(
+      [building({ familyBusinessLeasedValue: 300_000_000, mortgageAmount: 200_000_000, leaseDeposit: 100_000_000 })],
+      380_000_000,
+    )!;
+    expect(d.individual!.rows[0]).toMatchObject({ value: 700_000_000, debt: 300_000_000, target: 400_000_000 });
+    expect(d.notes.join()).toContain("임대 부분 가액 300,000,000원");
+  });
+
+  it("임대 부분만 있으면 ㉯는 0", () => {
+    const d = build([building({ familyBusinessLeasedValue: 300_000_000, monthlyRent: 1_000_000 })], 380_000_000)!;
+    expect(d.individual!.rows[0]).toMatchObject({ value: 700_000_000, debt: 0, target: 700_000_000 });
+  });
+
+  it("법정상속분 안분 끝수는 ㉯에 섞이지 않는다", () => {
+    const heirs: Heir[] = ["c1", "c2", "c3"].map((id) => ({
+      id, relation: "child", name: id, birthDate: "1973-01-01", isHeir: true,
+    }));
+    const items = [building({ heirAllocations: undefined })];
+    const familyBusiness = {
+      businessType: "individual", operatingYears: 18, enterpriseSize: "sme", totalAssets: 1_000_000_000,
+      isEligibleIndustry: true, decedentCEORequirementMet: true, heirIsAdult: true, heirTwoYearEngagement: true,
+      heirOfficerByFilingDeadline: true, heirCEOWithinTwoYears: true, unrelatedAssetsAcknowledged: true,
+      postManagementAcknowledged: true, heirId: "c3",
+    } as const;
+    const result = calcInheritanceTax({
+      decedentType: "resident", deathDate: DEATH, funeralExpense: 0, funeralIncludesBongan: false, debts: 0,
+      estateItems: items, preGiftsWithin10Years: [], heirs,
+      deductionInput: { heirs, deathDate: DEATH, familyBusiness },
+      creditInput: { isFiledOnTime: true },
+    } as unknown as InheritanceTaxInput);
+    const row = buildBesshi1Buppyo1Data(result, items, familyBusiness, DEATH)!.individual!.rows[0];
+    expect(row.debt).toBe(0);
+    expect(row.value).toBe(row.target);
+  });
+
   it("가업상속공제가 없으면 서식이 없다", () => {
     expect(build([stock()], 0)).toBeNull();
   });

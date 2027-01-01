@@ -413,7 +413,7 @@ export function ListedStockBesshiPdfDocument({ besshi }: Props) {
 
 /**
  * 다운로드 파일명 생성 헬퍼.
- * 우선순위: companyName > listedStockCode > name > "상장주식"
+ * 우선순위: companyName > name > listedStockCode > "상장주식"
  * 평가기준일은 YYYYMMDD (미입력 시 "no-date")
  */
 export function generateListedStockBesshiPdfFilename(
@@ -426,8 +426,8 @@ export function generateListedStockBesshiPdfFilename(
 ): string {
   const id =
     (item.companyName && item.companyName.trim()) ||
-    item.listedStockCode ||
     (item.name && item.name.trim()) ||
+    item.listedStockCode ||
     "상장주식";
   const iso =
     valuationDate instanceof Date

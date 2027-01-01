@@ -10,6 +10,7 @@ import { safeMultiplyThenDivide } from "@/lib/tax-engine/tax-utils";
 import { resolveEstateItemValue } from "@/lib/tax-engine/valuation/resolve-estate-item-value";
 import { resolveNonBusinessAssetLines, calcCorporateStockAdjustedValue } from "@/lib/tax-engine/property-valuation-corporate";
 import { deductFromFamilyBusinessAsset } from "@/lib/tax-engine/deductions/family-business-value";
+import { familyBusinessLeasedValue } from "@/lib/tax-engine/deductions/family-business-value";
 import type { EstateItem, InheritanceTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { FamilyBusinessInheritanceInput } from "@/lib/tax-engine/types/inheritance-family-business.types";
 
@@ -62,16 +63,21 @@ export function buildBesshi1Buppyo1Data(
   const shareOf = new Map((fbd.heirShare?.assets ?? []).map((x) => [x.estateItemId, x]));
   const notes: string[] = [];
 
-  /** 자산 1건 중 가업상속인이 받은 몫 — 평가액(빼기 전)과 담보채무를 뺀 가액 */
+  /** 자산 1건 중 가업상속인이 받은 몫 — 평가액(빼기 전)·그 자산의 담보채무·대상금액(둘 다 뺀 가액) */
   const received = (e: EstateItem) => {
     const valued =
       result.valuationResults.find((v) => v.estateItemId === e.id)?.valuatedAmount ?? resolveEstateItemValue(e, deathDate);
+    // 타인에게 임대한 부분은 가업용 자산의 가액이 아니다(상증령 §15⑤1호) — ㉯에 싣지 않는다
+    const debtWhole =
+      Math.max(0, valued - familyBusinessLeasedValue(e)) - deductFromFamilyBusinessAsset(e, valued, deathDate);
     const share = shareOf.get(e.id);
-    if (!share) return { value: valued, net: deductFromFamilyBusinessAsset(e, valued, deathDate) };
+    if (!share) return { value: valued, debt: debtWhole, net: deductFromFamilyBusinessAsset(e, valued, deathDate) };
     const ids = share.receiverIds ?? fbd.heirShare!.heirIds;
     const part = ids.reduce((sum, id) => sum + (share.weights[id] ?? 0), 0);
+    const ofPart = (n: number) => (part >= share.weightTotal ? n : safeMultiplyThenDivide(n, part, share.weightTotal));
     return {
-      value: part >= share.weightTotal ? valued : safeMultiplyThenDivide(valued, part, share.weightTotal),
+      value: ofPart(valued),
+      debt: ofPart(debtWhole),
       net: ids.reduce((sum, id) => sum + (share.byHeir[id] ?? 0), 0),
     };
   };
@@ -89,13 +95,20 @@ export function buildBesshi1Buppyo1Data(
   } else if (!isCorporate) {
     const sums = new Map<Bfb1AssetKind, { value: number; debt: number; target: number }>();
     for (const e of assets) {
-      const { value, net } = received(e);
+      const { debt, net } = received(e);
       const s = sums.get(assetKind(e)) ?? { value: 0, debt: 0, target: 0 };
-      sums.set(assetKind(e), { value: s.value + value, debt: s.debt + (value - net), target: s.target + net });
+      // ㉮ = 대상금액 + 담보채무 — 안분 끝수가 ㉯에 섞이지 않는다
+      sums.set(assetKind(e), { value: s.value + net + debt, debt: s.debt + debt, target: s.target + net });
     }
     const rows = [...sums].map(([kind, s]) => ({ kind, ...s }));
     if (rows.length > 0) individual = { rows, total: rows.reduce((t, r) => t + r.target, 0) };
     else notes.push("가업으로 분류한 자산이 없어 가. 표를 비웠습니다.");
+    const leasedTotal = assets.reduce((sum, e) => sum + familyBusinessLeasedValue(e), 0);
+    if (leasedTotal > 0) {
+      notes.push(
+        `가. ㉮ 금액은 타인에게 임대한 부분 가액을 뺀 금액입니다(상증령 §15⑤1호 「가업에 직접 사용」). 입력한 임대 부분 가액 ${won(leasedTotal)}(자산 전체 기준).`,
+      );
+    }
   } else if (stocks.length === 1) {
     const item = stocks[0];
     const stockValue = received(item).value;

@@ -281,6 +281,23 @@ export function resolveEffectiveQualifiedHeirIds(
   return deriveQualifiedHeirIds(input, deathDate);
 }
 
+/**
+ * 「전부 상속」 확인이 결과를 바꾸는가 — 확인한 것으로 쳐도 다른 요건이 미충족이면 칸을 보일 이유가 없다.
+ * 화면(Step4)이 쓴다.
+ */
+export function farmingWholeReceiptConfirmApplies(
+  farmingAssetValue: number,
+  farming: FarmingInheritanceInput | undefined,
+  estateItems: EstateItem[],
+  deathDate: string | undefined,
+  heirs: Heir[] | undefined,
+): boolean {
+  return (
+    needsFarmingWholeReceiptConfirm(estateItems, farming?.type, deathDate, farmingAssetValue) &&
+    calcFarmingDeduction(farmingAssetValue, farming, estateItems, deathDate, heirs, true).detail.eligible
+  );
+}
+
 // ============================================================
 // 영농상속공제 계산
 // ============================================================
@@ -313,6 +330,7 @@ export function calcFarmingDeduction(
     : toResult(untypedWhole ? [untypedWhole] : [], deathDate);
   // 2016.2.5. 전 + 분류 자산의 평가액을 넘는 직접 입력액 — 「전부」 확인이 있어야 공제한다
   const unconfirmed =
+    baseResult.eligible &&
     !wholeReceiptConfirmed &&
     !!estateItems &&
     needsFarmingWholeReceiptConfirm(estateItems, farming?.type, deathDate, farmingAssetValue);

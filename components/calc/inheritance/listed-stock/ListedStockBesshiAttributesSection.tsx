@@ -117,7 +117,7 @@ export function ListedStockBesshiAttributesSection({ item, onUpdate, taxKind, va
         description="법인명·대표자·소재지·주식 종류·상장일자 — 갑지 ①②③⑤⑥"
       >
         <div className="space-y-3">
-          <FieldCard label="① 법인명">
+          <FieldCard label="① 법인명" hint="비우면 종목명이 평가조서에 적힙니다.">
             <input
               type="text"
               value={item.companyName ?? ""}

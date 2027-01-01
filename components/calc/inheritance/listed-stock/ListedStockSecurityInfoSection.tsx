@@ -9,7 +9,7 @@
  * Plan: docs/00-pm/listed-stock-security-info-layout-reorder.plan.md §3 Step C-1
  */
 
-import React from "react";
+import React, { useRef } from "react";
 import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { InheritanceStockNameAutocomplete } from "./InheritanceStockNameAutocomplete";
@@ -35,6 +35,8 @@ export function ListedStockSecurityInfoSection({
     ? "증자 신주(미상장) 보유 수 (주)"
     : "보유 주식 수 (주)";
   const shares = item.listedStockShares ?? 0;
+  /** 마지막으로 완성돼 있던 종목코드 — 다시 치는 중간값으로 법인명을 지우지 않는다 */
+  const lastCodeRef = useRef<string | undefined>(undefined);
 
   return (
     <section
@@ -61,7 +63,7 @@ export function ListedStockSecurityInfoSection({
               set({
                 name: m.stockName,
                 listedStockCode: m.stockCode,
-                // 법인명(갑지 ①·별지5 「상호」)은 종목에 딸린 값 — 다른 종목코드를 고르면 지운다(자동조회가 다시 채운다).
+                // 법인명(갑지 ①·별지5 「상호」)은 종목에 딸린 값 — 다른 종목코드를 고르면 지운다.
                 // 종목명 글자만 고치는 것은 종목이 바뀐 것이 아니다.
                 ...(item.listedStockCode && item.listedStockCode !== m.stockCode ? { companyName: undefined } : {}),
               })
@@ -88,7 +90,10 @@ export function ListedStockSecurityInfoSection({
                 .toUpperCase()
                 .replace(/[^0-9A-Z]/g, "")
                 .slice(0, 6);
-              set({ listedStockCode: v });
+              // 다른 6자리 코드가 완성되면 다른 종목이다 — 자동완성과 같이 법인명을 지운다
+              if (item.listedStockCode?.length === 6) lastCodeRef.current = item.listedStockCode;
+              const changed = v.length === 6 && lastCodeRef.current !== undefined && v !== lastCodeRef.current;
+              set({ listedStockCode: v, ...(changed ? { companyName: undefined } : {}) });
             }}
             placeholder="6자리 숫자"
             inputMode="text"

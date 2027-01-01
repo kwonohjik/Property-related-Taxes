@@ -336,7 +336,7 @@ export function evaluateListedStock(
 
   const besshiData: ListedStockBesshiData = {
     page1: {
-      companyName: item.companyName,
+      companyName: item.companyName?.trim() || item.name?.trim() || undefined,
       representative: item.representative,
       companyAddress: item.companyAddress,
       valuationDate: valuationIso,

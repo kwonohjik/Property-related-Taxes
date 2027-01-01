@@ -185,6 +185,8 @@ describe("⑤ 채무 편집 — 채무 종류 · 채권자 칸", () => {
     ] as const) {
       render(<DebtItemEditor item={debt({ category })} heirs={[]} onUpdate={() => {}} />);
       expect(screen.getByPlaceholderText(placeholder)).toBeTruthy();
+      // 값이 있어도 칸의 뜻이 보인다 — 채무만 (옛 이력의 「임대보증금」 같은 글을 알아볼 수 있게)
+      expect(screen.queryByText("채권자 성명(상호) (부표 3 ③)") !== null).toBe(placeholder === "채권자 성명(상호)");
       cleanup();
     }
   });

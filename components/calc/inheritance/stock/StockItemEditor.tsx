@@ -78,12 +78,9 @@ function ListedStockAutoFetchIntegration({
       set({
         listedStockAvgPrice: adapter.listedStockAvgPrice,
         listedStockDailyGroupsInput: adapter.listedStockDailyGroupsInput,
-        // 종목명 동시 mirror (Plan §3 Step C-2):
-        //   name        — 자산 카드 헤더용 별명 (사용자 친화)
-        //   companyName — 갑지 ① 정식 법인명
-        //   키움 stockName 은 정식 법인명이므로 둘 다 정합.
+        // 종목명만 채운다 — companyName(갑지 ①)은 사용자가 적는 칸이다. 복사해 두면 종목명을 고쳐도
+        // 옛 이름이 남고 직접 적은 법인명이 덮인다. 비어 있으면 출력이 종목명을 대신 쓴다.
         name: response.stockName || item.name,
-        ...(adapter.companyName ? { companyName: adapter.companyName } : {}),
         // 상증령 §52의2 anchor shift echo (이미지 13)
         resolvedValuationAnchor: adapter.resolvedValuationAnchor,
         valuationAnchorShifted: adapter.valuationAnchorShifted,
