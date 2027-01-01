@@ -30,6 +30,24 @@ export function PenaltyUnitInfoCard() {
   );
 }
 
+/** 기한 후 신고 감면율이 종목마다 갈릴 때 — 적용한 기준과 직접 입력 방법(Q-22) */
+export function LateFilingRateSplitCard() {
+  return (
+    <ToneCard tone="amber" title="종목마다 신고기한이 다릅니다 (확인 필요)">
+      <div data-testid="stock-late-filing-split-card" className="space-y-1 text-xs leading-relaxed text-amber-700 dark:text-amber-300">
+        <p>
+          기한 후 신고의 감면율이 종목(매도 건)마다 다릅니다. 함께 신고할 때 어느 기한으로 감면하는지 정한 규정을
+          확인하지 못해, 기한이 지난 것 가운데 가장 낮은 감면율로 계산합니다.
+        </p>
+        <p>
+          다르게 계산한 금액이 있으면 아래 「신고불성실가산세 직접 입력」을 켜고 감면한 뒤의 금액을 적으세요. 그
+          금액이 자동 계산한 가산세 대신 쓰입니다.
+        </p>
+      </div>
+    </ToneCard>
+  );
+}
+
 const DESCRIPTION = "직접 계산한 금액이 있으면 켜세요. 자동 계산한 금액 대신 쓰입니다";
 const AMOUNT_HINT =
   "0원이면 0을 적으세요. 10원 미만은 버립니다. 양도소득세 가산세만 적습니다(지방소득세 가산세는 이 계산에 포함하지 않습니다).";

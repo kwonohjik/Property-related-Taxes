@@ -156,20 +156,4 @@ describe("옛 자료 맞춤", () => {
     expect(r.filingUnitNotice).not.toBeNull();
     expect(buildStockResumeState({ __multiStock: true, items: [a, a] }).filingUnitNotice).toBeNull();
   });
-
-  it("새로고침(rehydrate) — 맞추고 안내를 저장하며, 확인하면 지운다", async () => {
-    store().reset();
-    sessionStorage.setItem(
-      "stock-transfer-tax-wizard",
-      JSON.stringify({ state: { formData: a, savedItems: [b] }, version: 0 }),
-    );
-    await useStockTransferStore.persist.rehydrate();
-    expect(penaltyOf(store().formData)).toEqual(penaltyOf(store().savedItems[0]));
-    expect(store().filingUnitNotice?.adopted.length).toBeGreaterThan(0);
-    // 다시 읽어도(이미 같은 값) 안내는 남는다
-    await useStockTransferStore.persist.rehydrate();
-    expect(store().filingUnitNotice).not.toBeNull();
-    store().dismissFilingUnitNotice();
-    expect(store().filingUnitNotice).toBeNull();
-  });
 });

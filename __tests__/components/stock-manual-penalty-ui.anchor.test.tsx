@@ -85,6 +85,35 @@ describe("⑤ 3단계 토글·안내", () => {
     expect(screen.getByText(/감면한 뒤의 금액을 적으세요/)).toBeTruthy();
   });
 
+  it("MP-UI-3b 종목마다 감면율이 갈리는 기한 후 신고 — 안내 카드와 직접 입력 토글이 함께 보인다 (Q-22)", () => {
+    const late = (transferDate: string, filingDate: string) =>
+      form({ filingViolation: "non_report", transferDate, filingDate });
+    // 2026-02-20 → 기한 2026-08-31(6개월 초과, 0%) · 2026-07-10 → 2027-03-02(3~6개월, 20%)
+    render(
+      <Step3 form={late("2026-07-10", "2027-07-01")} savedItems={[late("2026-02-20", "2027-07-01")]} onChange={() => {}} />,
+    );
+    expect(screen.getByTestId("stock-late-filing-split-card").textContent).toContain("가장 낮은 감면율");
+    expect(filingSwitch()).not.toBeNull();
+    cleanup();
+    // 같은 기한 · 한 종목 · 과소신고면 안내가 없다
+    render(
+      <Step3 form={late("2026-03-10", "2027-07-01")} savedItems={[late("2026-02-20", "2027-07-01")]} onChange={() => {}} />,
+    );
+    expect(screen.queryByTestId("stock-late-filing-split-card")).toBeNull();
+    cleanup();
+    render(<Step3 form={late("2026-07-10", "2027-07-01")} onChange={() => {}} />);
+    expect(screen.queryByTestId("stock-late-filing-split-card")).toBeNull();
+    cleanup();
+    render(
+      <Step3
+        form={{ ...late("2026-07-10", "2027-07-01"), ...under }}
+        savedItems={[{ ...late("2026-02-20", "2027-07-01"), ...under }]}
+        onChange={() => {}}
+      />,
+    );
+    expect(screen.queryByTestId("stock-late-filing-split-card")).toBeNull();
+  });
+
   it("MP-UI-4 「해당 없음」을 고르면 신고불성실 직접 입력만 비운다", () => {
     const onChange = vi.fn();
     render(<Step3 form={form({ ...under, latePaymentPenaltyManual: true })} onChange={onChange} />);
@@ -238,5 +267,26 @@ describe("ST-55 맞춤 안내 카드", () => {
     expect(card.textContent).toContain("앞종목에 있던 당초 신고세액 50,000,000은 쓰지 않습니다.");
     fireEvent.click(screen.getByRole("button", { name: "확인" }));
     expect(onDismiss).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("ST-55 새로고침", () => {
+  it("MP-UI-16 rehydrate — 맞추고 안내를 저장하며, 확인하면 지운다", async () => {
+    const store = () => useStockTransferStore.getState();
+    const a = form({ ...under, unpaidTax: "10000000", paymentDeadline: "2027-05-31", actualPaymentDate: "2027-09-30" });
+    store().reset();
+    sessionStorage.setItem(
+      "stock-transfer-tax-wizard",
+      JSON.stringify({ state: { formData: a, savedItems: [form({ securityName: "비" })] }, version: 0 }),
+    );
+    await useStockTransferStore.persist.rehydrate();
+    expect(store().savedItems[0]).toMatchObject({ filingViolation: "under_report", unpaidTax: "10000000" });
+    expect(store().filingUnitNotice?.adopted.length).toBeGreaterThan(0);
+    // 다시 읽어도(이미 같은 값) 안내는 남는다
+    await useStockTransferStore.persist.rehydrate();
+    expect(store().filingUnitNotice).not.toBeNull();
+    store().dismissFilingUnitNotice();
+    expect(store().filingUnitNotice).toBeNull();
+    store().reset();
   });
 });

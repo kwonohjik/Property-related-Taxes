@@ -43,6 +43,8 @@ import {
 } from "@/components/calc/stock-transfer/PenaltyDetailBlock";
 import { ManualPenaltyToggle } from "@/components/calc/stock-transfer/ManualPenaltyToggle";
 import { PenaltyUnitInfoCard } from "@/components/calc/stock-transfer/ManualPenaltyToggle";
+import { LateFilingRateSplitCard } from "@/components/calc/stock-transfer/ManualPenaltyToggle";
+import { isStockLateFilingRateSplit } from "@/lib/calc/stock-late-filing-validate";
 import { effectiveTransferDate } from "@/lib/calc/stock-effective-transfer-date";
 import { judgePrelimMultiPeriod } from "@/lib/calc/stock-prelim-multi-period";
 import { StockPrelimMultiPeriodNotice } from "@/components/calc/stock-transfer/StockPrelimMultiPeriodNotice";
@@ -118,6 +120,7 @@ export function Step3({ form, onChange, savedItems = [] }: Step3Props) {
       ),
     [filingType, savedItems, form],
   );
+  const lateFilingRateSplit = useMemo(() => isStockLateFilingRateSplit([form, ...savedItems]), [form, savedItems]);
 
   /**
    * 이 종목의 예정신고 기한 — 국외주식이면 `undefined`(대상 아님). 감면 판정과 같은 분류 기준이라
@@ -691,6 +694,7 @@ export function Step3({ form, onChange, savedItems = [] }: Step3Props) {
               <div className="pt-2">
                 <PenaltyDetailBlock form={form} onChange={onChange} />
               </div>
+              {lateFilingRateSplit && <LateFilingRateSplitCard />}
               <ManualPenaltyToggle kind="filing" form={form} onChange={onChange} />
             </>
           )}
