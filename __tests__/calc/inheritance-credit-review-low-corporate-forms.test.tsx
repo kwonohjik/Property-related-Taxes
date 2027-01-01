@@ -45,14 +45,14 @@ describe("증여세 산출세액 칸", () => {
   it("이력 행 가액을 고쳐 세액이 0이면 옛 ⑦이 남지 않는다", () => {
     expect(cells(gift({ computedTax: 40_000_000, giftAmount: 50_000_000, giftTaxPaid: 0 }))[0]).toBe("—");
   });
-  it("영리법인 행·특례 행은 종전 그대로", () => {
+  it("영리법인 행은 법인 산출세액, 특례 행은 입력한 특례 증여세액", () => {
     const [corp, corpPaid, note] = cells(
       gift({ beneficiaryType: "corporate", isHeir: false, doneeId: "corp", corporateGiftComputedTax: 30_000_000, giftTaxPaid: 0, giftDate: "2023-03-01" }),
     );
     expect(corp).toContain("30,000,000");
     expect(corpPaid).toContain("비과세");
     expect(note).toContain("§13①2호 · §28 공제");
-    expect(cells(gift({ specialTreatmentType: "startup" }))[0]).toBe("—");
+    expect(cells(gift({ specialTreatmentType: "startup" }))[0]).toContain("35,000,000");
   });
 });
 

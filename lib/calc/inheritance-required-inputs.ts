@@ -359,6 +359,19 @@ export function foreignTaxBaseMissingIssue(
   };
 }
 
+/**
+ * §29 외국납부세액공제 — 위의 반대 방향. 국외 상속재산 과세표준만 있고 외국세액이 없으면 공제할 금액이 없는 입력이다(V-29-3).
+ */
+export function foreignTaxPaidMissingIssue(
+  credit: Pick<InheritanceTaxCreditInput, "foreignTaxPaid" | "foreignInheritanceTaxBase"> | undefined,
+): { path: (string | number)[]; message: string } | null {
+  if (!((credit?.foreignInheritanceTaxBase ?? 0) > 0) || (credit?.foreignTaxPaid ?? 0) > 0) return null;
+  return {
+    path: ["foreignTaxPaid"],
+    message: "외국납부세액공제 §29: 국외 상속재산 과세표준을 입력하려면 외국에서 납부한 상속세액도 입력해야 합니다.",
+  };
+}
+
 // 단기재상속 §30 입력 변환·검증은 `short-term-reinherit-input.ts` — 호출처 import 경로를 바꾸지 않도록 다시 내보낸다
 export { shortTermReinheritAssetsInput, shortTermReinheritIssue } from "./short-term-reinherit-input";
 export type { ShortTermReinheritIssue } from "./short-term-reinherit-input";

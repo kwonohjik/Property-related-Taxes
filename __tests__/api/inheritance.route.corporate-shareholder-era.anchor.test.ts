@@ -163,6 +163,7 @@ describe("차단 범위", () => {
       return input("2022-03-10", heirs, {
         estateItems: [{ id: "e1", category: "real_estate_land", name: "토지", marketValue: 2_000_000_000 }],
         preGiftsWithin10Years: preGifts,
+        creditInput: { priorGifts: preGifts, isFiledOnTime: true },
         deductionInput: { heirs, deathDate: "2022-03-10" },
       });
     };

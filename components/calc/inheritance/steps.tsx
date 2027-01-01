@@ -42,6 +42,7 @@ import { isFuneralBonganSeparateEra } from "@/lib/tax-engine/inheritance-gift-co
 import type { DeductionSuggestion } from "@/lib/calc/inheritance-deduction-suggest";
 import { parseAmount } from "@/components/calc/inputs/CurrencyInput";
 import { isTypedNetFinancialOther } from "@/lib/calc/financial-deduction-form";
+import { unassignedDebtHint } from "@/lib/calc/inheritance-unassigned-debt-issue";
 import { aggregateDebtFinancialNotice } from "@/lib/tax-engine/deductions/financial-deduction-notices";
 import type { FormState, FormSet } from "./shared";
 
@@ -52,6 +53,8 @@ export type Step4Autos = {
   cohabit: DeductionSuggestion & { securedDebt: number };
   farming: DeductionSuggestion;
   legatee: DeductionSuggestion;
+  /** 상속인 외에게 배분한 재산(영리법인 유증 안내의 비교 기준) — legatee는 직접 넣은 2호와 겹치는 금액을 뺀 값이라 쓰지 않는다 */
+  legateeAllocated?: number;
   /** §24 2호 — 상속포기로 다음 순위가 받은 재산 */
   heirWaiver?: number;
 };
@@ -232,6 +235,14 @@ export function Step2({
 
   const nonResident = form.decedentType === "non_resident";
 
+  // 법정상속인이 없으면 부담할 사람을 비운 채무를 법정상속분으로 나누지 않는다 — ⑧·⑫·엔진과 같은 판정
+  const unassignedHint = unassignedDebtHint({
+    heirs: form.heirs,
+    estateItems: [...form.estateItems, ...form.stockItems],
+    deathDate: form.deathDate,
+    preGiftsWithin10Years: form.priorGifts,
+  });
+
   const enterAllocationMode = () => {
     set({
       debtItems: [],
@@ -294,6 +305,7 @@ export function Step2({
           onChange={(items) => set({ debtItems: items })}
           deathDate={form.deathDate || undefined}
           nonResident={nonResident}
+          unassignedHint={unassignedHint}
         />
       ) : nonResident ? (
         // 비거주자 — 합계 금액은 §14② 각 호로 나눌 수 없어 빼지 않는다. 합계 칸 대신 항목 입력을 안내한다(N-21·N-22)

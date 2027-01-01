@@ -115,6 +115,7 @@ export function GiftRowTaxBaseBlock({
             farmlandReductionApplied: on || undefined,
             farmlandReductionAmount: on ? gift.farmlandReductionAmount : undefined,
             farmlandTaxablePortion: on ? gift.farmlandTaxablePortion : undefined,
+            roundOtherUsedDeduction: on ? gift.roundOtherUsedDeduction : undefined,
           })
         }
       >
@@ -136,6 +137,14 @@ export function GiftRowTaxBaseBlock({
               : "비우면 전액 합산(감면 농지만 받은 단독 회차는 감면세액 비율로 계산). ") +
             "이번 증여에도 감면 농지가 있으면 앞 농지는 전액 합산."
           }
+        />
+        {/* 그 회차 ⑤가 감면분을 뺀 값인지 가리고 그때 공제받지 못한 금액을 구하는 데 쓴다 — 이번 증여 기준인 「10년 내 기사용 공제」와 다르다 */}
+        <CurrencyInput
+          label="그 회차 전에 이미 쓴 증여재산공제 (선택)"
+          data-testid="gift-prior-round-other-used-deduction"
+          value={gift.roundOtherUsedDeduction != null ? String(gift.roundOtherUsedDeduction) : ""}
+          onChange={(v) => set({ roundOtherUsedDeduction: amountOrUndefined(v) })}
+          hint="그 회차 전 10년 안의 직계존속 증여 중 그 회차에 합산되지 않은 것(조부모 증여 — 같은 날 포함, 합계 1천만원 미만인 앞 증여 등)에서 공제받은 금액. 그 증여를 행으로 넣었으면 비워 두고, 입력을 요구하면 채웁니다(없었으면 0)."
         />
       </ToggleCard>
     </>

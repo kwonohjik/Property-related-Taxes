@@ -37,9 +37,14 @@ function rec(id: string, items: Partial<EstateItem>[], giftDate = "2021-03-01"):
     inputData: JSON.parse(JSON.stringify(form)), resultData: JSON.parse(JSON.stringify(calcGiftTax(buildGiftTaxInput(form)))),
   } as unknown as CalculationRecord;
 }
-const farm = (v: number): Partial<EstateItem> => ({ id: "farm", category: "real_estate_land", name: "농지", marketValue: v, isFarmlandGiftReduction: true });
+const farm = (v: number, debt?: number): Partial<EstateItem> => ({
+  id: "farm", category: "real_estate_land", name: "농지", marketValue: v, isFarmlandGiftReduction: true, ...(debt ? { assumedDebtForGift: debt } : {}),
+});
 const FULL = rec("FULL", [farm(5 * EOK)]);
-const PARTIAL = rec("PARTIAL", [farm(10 * EOK)]);
+/** 인수 채무가 있어 나눠 불러오지 않는 일부 감면 — 순 농지가액 10억 */
+const PARTIAL = rec("PARTIAL", [farm(15 * EOK, 5 * EOK)]);
+/** 나눠 불러오는 일부 감면(한 회차 · 채무 없음 — 사용자 결정 2027-01-01) */
+const SPLIT = rec("SPLIT", [farm(10 * EOK)]);
 const CASH = rec("CASH", [{ id: "cash", category: "cash", name: "현금", marketValue: 1 * EOK }]);
 
 beforeEach(() => {
@@ -74,6 +79,29 @@ describe("이력 조회 창 — 감면 농지 이력 제외 건수", () => {
     fireEvent.click(screen.getByText(/제외된 이력 2건/));
     // 10억 − 10억 × 감면 1억 ÷ 산출 2.25억 = 555,555,556
     expect(screen.getByText(/• PARTIAL\(증여일 2021-03-01\): .*증여재산가액 555,555,556원을 넣고/)).toBeTruthy();
+  });
+
+  it("상속 모드: 나눠 불러오는 이력은 카드에 뺀 금액·나눈 금액·확인 필요를 적고 그 값으로 행을 만든다", async () => {
+    listMock.mockResolvedValue([SPLIT]);
+    const onSelect = vi.fn();
+    render(
+      <PriorGiftHistoryModal
+        open onOpenChange={() => {}} currentGiftDate="2025-06-01" currentDonor="father" currentClientId={null}
+        excludeCalculationIds={EXCLUDE} onSelect={onSelect} mode="inheritance" enableCorporateOption
+      />,
+    );
+    const card = await screen.findByTestId("prior-gift-candidate-SPLIT");
+    expect(screen.queryByTestId(SUMMARY)).toBeNull();
+    expect(screen.getByTestId("prior-gift-candidate-aggregation-value").textContent).toBe("555,555,556");
+    expect(screen.getByTestId("prior-gift-candidate-farmland-value").textContent).toBe("이 회차 1,000,000,000원 − 감면받은 농지 444,444,444원");
+    const note = screen.getByTestId("prior-gift-candidate-farmland-apportioned").textContent!;
+    for (const part of ["444,444,444원", "조특법 §71 ⑥", "상증령 §46①2호", "확인 필요", "추징된 농지면"]) expect(note).toContain(part);
+    expect(screen.getByTestId("prior-gift-candidate-round-tax").textContent).toContain("125,000,000원");
+    expect(screen.getByTestId("prior-gift-candidate-round-tax-base").textContent).toContain("527,777,778원");
+    // 영농자녀 감면 농지는 영리법인 증여일 수 없다
+    expect(card.textContent).not.toContain("영리법인");
+    fireEvent.click(screen.getByText(/이 회차 선택/));
+    expect(onSelect.mock.calls[0][0]).toMatchObject([{ giftAmount: 555_555_556, giftTaxBase: 527_777_778, giftTaxPaid: 125_000_000 }]);
   });
 
   // 저장소는 최신순으로 준다 — 더 최근에 저장한 다른 제외 이력 21건(증여일 10년 초과)이 앞에 온다

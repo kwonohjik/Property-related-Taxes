@@ -435,7 +435,7 @@ export function GiftTaxResultView({
         burdenedTransferNotices={burdenedTransferNotices}
       />
 
-      {/* 세액공제 상세 — §28·§69 산출근거 펼침 (priorGiftCreditDetail + computedTax 전달).
+      {/* 세액공제 상세 — §58·§69 산출근거 펼침 (priorGiftCreditDetail + computedTax 전달).
           카드는 일반 증여분 공제(creditDetail)만 그린다 → 렌더 술어·⑦·세액 기준도 일반 증여분으로 맞춘다(RO2612 view-gift-05). */}
       {result.creditDetail.totalCredit > 0 && (
         <PrintSection id="tax-credit" selectedIds={selectedPrintIds}>

@@ -23,6 +23,22 @@ export interface RoundNetTax {
  */
 export type DropoutNeedsDirectInput = "farmland_partial" | "round_credit" | "earlier_rows";
 
+/** 종전에 납부한 할증과세액(상증령 §46의3②) — `priorSurchargeCredit` */
+export interface PriorSurcharge {
+  /** paid + 부과제척기간 만료 회차의 할증(안분하지 않은 입력 합계) — 결과 표시용 */
+  all: number;
+  /** 이번 할증에서 빼는 금액(만료 회차 제외) */
+  paid: number;
+  /** 앞 증여를 합산한 날의 값인가 */
+  aggregated?: boolean;
+  /** 할증을 읽은 증여일(같은 날 두 행 이상 입력 차단용) */
+  readDates?: string[];
+  /** 사망 증여자분을 뺐다 — 결과 「확인 필요」 안내 */
+  deceasedExcluded?: boolean;
+  /** 가장 최근 회차까지의 할증 합계(만료 제외)를 나눈 비율 — 생존분 가액 / 그 회차 합산 가액 */
+  share?: { total: number; living: number; denominator: number };
+}
+
 export interface PriorAggregationResult {
   /** 그룹 일치 + 10년 이내 사전증여 (giftDate 내림차순) */
   matchedPriorGifts: PriorGift[];
@@ -49,9 +65,15 @@ export interface PriorAggregationResult {
   timeBarredSubstituteNeedsMarginal?: boolean;
   /**
    * 세대생략 ⑨ 「종전에 납부한 할증과세액」(상증령 §46의3②) — 합산 회차 ⑫ 합계에서 부과제척기간 만료로 부과되지 아니한 회차를 뺀 값.
-   * 만료 표시가 없으면 totalAdditionalSurcharge와 같다.
+   * 만료 표시가 없으면 totalAdditionalSurcharge와 같다. 합산에서 빠지는 사망 증여자분을 뺀다(`priorSurchargeCredit`).
    */
   paidAdditionalSurcharge?: number;
+  /** 할증을 읽은 증여일(⑧·⑫ 같은 날 두 행 입력 차단) */
+  surchargeReadDates?: string[];
+  /** 종전 할증과세액에서 사망 증여자분을 뺐다 — 결과 「확인 필요」 안내 */
+  surchargeDeceasedExcluded?: boolean;
+  /** 사망 증여자분을 나눈 비율(결과 표시) */
+  surchargeShare?: PriorSurcharge["share"];
   /**
    * R-6 재차증여 체인 drop-out: 직전회차(matched[0])가 그 자신의 사전증여를 합산했고,
    * 그 사전증여가 금번 증여의 §47② cutoff(10년)에서 탈락한 경우 true.
@@ -96,6 +118,8 @@ export interface PriorAggregationResult {
     dropped: { netTax: number; taxBase: number };
     creditRounds?: RoundNetTax[];
   };
+  /** 뒤 회차가 합산하지 않은 감면 농지 회차 중 과세부분의 세액을 구할 수 없는 증여일 — ⑧·⑫가 감면분을 뺀 ⑤·⑦을 요구한다 */
+  separateFarmlandValueDates?: string[];
   /** 사망 증여자분을 나눠야 하는데 그 회차에 §71 감면 농지가 있는 증여일 — ⑧·⑫ 차단 */
   deceasedShareFarmlandDates?: string[];
   /** 뺄셈·602 합계가 앞 회차 ⑦을 사망 증여자분 비율로 나눈 증여일 — 이력 불러오기(저장분 검사 · 상속세 직접 입력) */

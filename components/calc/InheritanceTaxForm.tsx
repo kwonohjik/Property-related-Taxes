@@ -269,9 +269,9 @@ export function InheritanceTaxForm() {
     };
     return [
       suggestSpouseActualAmount(items, form.heirs, form.debtItems, { ...extra, legateeAmountNonHeir: typedLegatee }),
-      suggestSection24Amounts(items, form.heirs, form.debtItems, extra, typedHeirWaiver),
+      suggestSection24Amounts(items, form.heirs, form.debtItems, { ...extra, priorGifts: form.priorGifts }, typedHeirWaiver),
     ] as const;
-  }, [form.estateItems, form.stockItems, form.heirs, form.debtItems, form.deathDate, form.decedentType, form.foreignAddressHeir, form.debts, form.exemptionItems, form.presumedItems, form.funeralExpense, form.funeralBonganExpense, typedLegatee, typedHeirWaiver]);
+  }, [form.estateItems, form.stockItems, form.heirs, form.debtItems, form.deathDate, form.decedentType, form.foreignAddressHeir, form.debts, form.exemptionItems, form.presumedItems, form.funeralExpense, form.funeralBonganExpense, form.priorGifts, typedLegatee, typedHeirWaiver]);
   const autos = useMemo(
     () => ({
       spouse: spouseAuto,
@@ -286,6 +286,7 @@ export function InheritanceTaxForm() {
         typedValue: form.farmingAssetValue === "" ? undefined : parseAmount(form.farmingAssetValue),
       }),
       legatee: section24Auto.legatee,
+      legateeAllocated: section24Auto.legateeAllocated,
       heirWaiver: section24Auto.heirWaiver,
     }),
     [spouseAuto, section24Auto, autoAllItems, form.heirs, form.debtItems, form.farming, form.deathDate, form.debts, form.exemptionItems, form.decedentType, form.farmingAssetValue],

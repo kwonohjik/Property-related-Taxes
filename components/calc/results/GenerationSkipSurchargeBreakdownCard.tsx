@@ -155,8 +155,15 @@ export function GenerationSkipSurchargeBreakdownCard({
             amount={detail.priorAdditionalCumulative}
             muted={detail.priorAdditionalCumulative === 0}
             formula={
-              <div>
+              <div data-testid="generation-skip-prior-surcharge-formula">
                 ⑨ = 사전증여 회차들의 추가 할증세액 ⑫ 누계
+                {detail.priorSurchargeShare && (
+                  <>
+                    {" "}<Amt val={detail.priorSurchargeShare.total} /> × 생존한 증여자분{" "}
+                    <Amt val={detail.priorSurchargeShare.living} /> / 그 회차 합산 가액{" "}
+                    <Amt val={detail.priorSurchargeShare.denominator} /> (사망해 합산에서 빠진 증여자분 제외 — 확인 필요)
+                  </>
+                )}
               </div>
             }
           />

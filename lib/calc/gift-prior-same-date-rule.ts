@@ -10,40 +10,16 @@
  */
 import { computePriorGiftBaseTaxPrefill } from "@/lib/calc/prior-gift-auto-tax-single";
 import { aggregatePriorGiftsForGift } from "@/lib/tax-engine/gift-prior-aggregation";
-import { collectDroppedSubPriors } from "@/lib/tax-engine/gift-prior-aggregation";
 import type { PriorAggregationResult } from "@/lib/tax-engine/gift-prior-aggregation";
 import { getDonorGroup } from "@/lib/tax-engine/gift-prior-round-rules";
 import { isReducedFarmlandRow } from "@/lib/tax-engine/gift-prior-round-rules";
 import { priorAggregatedValue } from "@/lib/tax-engine/gift-prior-round-rules";
-import { roundAggregatedEarlier } from "@/lib/tax-engine/gift-prior-round-rules";
+import { roundRowsOn } from "@/lib/tax-engine/gift-prior-round-rules";
 import { sameDateDeceasedPriors } from "@/lib/tax-engine/gift-prior-round-rules";
+import { rowsReadByCalc } from "@/lib/tax-engine/gift-prior-read-rows";
 import { GIFT } from "@/lib/tax-engine/legal-codes";
 import type { GiftDonorRelation } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
-
-/**
- * 계산이 ⑤·⑦을 읽는 행. 보통은 가장 최근 회차와 탈락 회차의 날만 읽는다. 앞 회차까지 읽는 경로(가장 최근 회차가 만료 ·
- * 재산세과-602 · 가장 최근 회차나 탈락 회차가 앞선 증여를 합산하지 않음)에서만 나머지 날도 본다.
- */
-function rowsReadByCalc(
-  agg: PriorAggregationResult,
-  priorGifts: readonly PriorGift[],
-  giftDate: string,
-  donor: GiftDonorRelation,
-): PriorGift[] {
-  const latest = agg.matchedPriorGifts[0];
-  if (!latest) return [];
-  const dropped = collectDroppedSubPriors(priorGifts, latest.giftDate, giftDate, donor);
-  const rows = [...agg.matchedPriorGifts, ...dropped];
-  const notAggregated = (date: string) => !roundAggregatedEarlier(priorGifts, date, giftDate, donor);
-  const readsEarlier =
-    latest.giftTaxTimeBarred === true ||
-    agg.nestedChainRoundDates !== undefined ||
-    notAggregated(latest.giftDate) ||
-    (dropped.length > 0 && notAggregated(dropped[0].giftDate));
-  if (readsEarlier) return rows;
-  return rows.filter((r) => r.giftDate === latest.giftDate || r.giftDate === dropped[0]?.giftDate);
-}
 
 function mismatchedDate(rows: readonly PriorGift[]): string | undefined {
   return rows.find((r) => {
@@ -75,21 +51,29 @@ export function giftPriorSameDateValueIssue(
 
 /**
  * ⑫ 추가 할증세액은 합산 행마다 더한다 — 같은 날 두 행 이상에 값이 있으면 회차 합계를 행마다 적은 것과 행별 몫을 가릴 수 없다.
+ * 사망해 합산에서 빠지는 증여자의 행도 그 날 합계에 든다(생존분은 엔진이 가액 비율로 나눈다 — `priorSurchargeCredit`).
  * 할증을 계산하는 신고(조부모 증여 · 대습 아님)에서만 읽는다.
  */
-function sameDateSurchargeIssue(agg: PriorAggregationResult): string | undefined {
-  const withSurcharge = agg.matchedPriorGifts.filter((g) => (g.additionalGenerationSkipSurcharge ?? 0) > 0);
+function sameDateSurchargeIssue(
+  agg: PriorAggregationResult,
+  priorGifts: readonly PriorGift[],
+  giftDate: string,
+  donor: GiftDonorRelation,
+): string | undefined {
+  const rows = agg.surchargeReadDates?.flatMap((d) => roundRowsOn(priorGifts, d, giftDate, donor)) ?? agg.matchedPriorGifts;
+  const withSurcharge = rows.filter((g) => (g.additionalGenerationSkipSurcharge ?? 0) > 0);
   const date = withSurcharge.find((g, i) => withSurcharge.findIndex((o) => o.giftDate === g.giftDate) !== i)?.giftDate;
   if (date === undefined) return undefined;
   return (
     `같은 증여일(${date})의 사전증여 행에 추가 할증세액 ⑫가 두 행 이상 들어 있습니다. 그 날 할증세액 합계를 한 행에만 입력하고 ` +
-    "나머지 행은 0을 입력하세요(사망해 합산에서 빠지는 증여자의 행이 아닌 곳에). 칸이 보이지 않으면 「그 회차에 세대생략 할증 적용」을 " +
+    "나머지 행은 0을 입력하세요(사망한 증여자의 행이 있어도 그 날 합계를 적으면 생존한 증여자의 몫을 계산합니다). 칸이 보이지 않으면 「그 회차에 세대생략 할증 적용」을 " +
     `켜세요. (${GIFT.SURCHARGE_PRIOR_PAID_DEDUCTION})`
   );
 }
 
 /**
- * 가장 최근 회차에 이번 증여일 전 사망한 증여자의 같은 날 증여가 있고, 그 회차에 합산기간이 지난 앞 증여나 §71 감면 농지도 있다.
+ * 가장 최근 회차에 이번 증여일 전 사망한 증여자의 같은 날 증여가 있고, 그 회차에 합산기간이 지난 앞 증여가 있거나 그 사망한 증여자가 준
+ * 재산이 §71 감면 농지다(생존한 증여자의 감면 농지는 계산한다 — `mixedFarmlandRoundTaxBaseIssue`).
  * 대법원 97누13146 뺄셈·감면분 제외와 서일46014-11750 비율을 겹치는 산식을 정할 근거가 없다(확인 필요).
  */
 function sameDateDeceasedIssue(
@@ -102,13 +86,11 @@ function sameDateDeceasedIssue(
   if (!latest || !((latest.computedTax ?? 0) > 0)) return undefined;
   const deceased = sameDateDeceasedPriors(priorGifts, latest.giftDate, giftDate, donor);
   if (deceased.length === 0) return undefined;
-  const hasFarmland = [...agg.matchedPriorGifts.filter((g) => g.giftDate === latest.giftDate), ...deceased].some(
-    isReducedFarmlandRow,
-  );
+  const hasFarmland = deceased.some(isReducedFarmlandRow);
   if (!agg.droppedSubPrior && !hasFarmland) return undefined;
   return (
     `가장 최근 사전증여 회차(${latest.giftDate})에 이번 증여일 전에 사망한 증여자의 같은 날 증여가 있는데, 그 회차에 ` +
-    `${agg.droppedSubPrior ? "이번 합산기간이 지난 앞 증여도 합산돼" : "감면받은 농지도 함께 들어 있어"} 공제할 산출세액을 정할 수 없습니다. ` +
+    `${agg.droppedSubPrior ? "이번 합산기간이 지난 앞 증여도 합산돼" : "그 증여자가 준 감면받은 농지가 들어 있어"} 공제할 산출세액을 정할 수 없습니다. ` +
     `이 조합은 계산을 지원하지 않습니다. (${GIFT.PRIOR_TAX_CREDIT} 납부세액공제)`
   );
 }
@@ -133,7 +115,7 @@ export function giftPriorSameDateIssue(
 ): string | undefined {
   return (
     giftPriorSameDateValueIssue(giftDate, donor, priorGifts, agg) ??
-    (getDonorGroup(donor) === "B" && !isSubstituteGift ? sameDateSurchargeIssue(agg) : undefined) ??
+    (getDonorGroup(donor) === "B" && !isSubstituteGift ? sameDateSurchargeIssue(agg, priorGifts, giftDate, donor) : undefined) ??
     sameDateDeceasedIssue(agg, priorGifts, giftDate, donor) ??
     deceasedShareFarmlandIssue(agg)
   );

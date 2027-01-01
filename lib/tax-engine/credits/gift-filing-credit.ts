@@ -85,7 +85,8 @@ export function resolveGiftReportedFiling(p: {
     taxBase: p.taxBase,
     ...(allKept ? {} : { priorTaxCredit: kept.length === 0 ? 0 : p.input.creditInput.reportedPriorTaxCredit }),
     surchargeBase: p.surchargeDetail?.surchargeBase ?? 0,
-    priorSurcharge: Math.min(p.surchargeDetail?.priorSurchargeCredit ?? 0, keptSurcharge),
+    // 모두 합산했으면 결정 공제액 그대로(사망 증여자분을 뺀 금액은 행 합계와 다르다)
+    priorSurcharge: Math.min(p.surchargeDetail?.priorSurchargeCredit ?? 0, allKept ? Infinity : keptSurcharge),
   };
 }
 

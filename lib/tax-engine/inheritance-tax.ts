@@ -50,11 +50,14 @@ import { calcInheritanceTaxCredits, CORPORATE_EXEMPTION_CREDIT_LIMIT_NOTICE } fr
 import { allocationDebtItems, isNonResidentExcludedDebt } from "./inheritance-tax-estate-steps";
 import { sumFinancialInstitutionDebtRows } from "./inheritance-tax-financial-rows";
 import { derivePaymentInKindGifts } from "./credits/payment-in-kind";
+import { corporateBequestUnassignedDebtNotice } from "./inheritance-unassigned-debt";
+import { specialPriorGiftZeroTaxWarnings } from "@/lib/calc/prior-gift-auto-tax-special";
 import { buildFamilyBusinessPostMgmtMeta } from "./credits/family-business-postmgmt-orchestrator";
 import { computeCorporateExemptionStep } from "./inheritance-corporate-exemption-step";
 import { addCorporateLegateeGiftCredit, omittedCorporateLegateeGiftTax } from "./inheritance-corporate-exemption-step";
 import { corporateTaxBaseInAllocation } from "./inheritance-allocation-corporate";
 import { corporateLegateeIds, withoutCorporateLegateeGifts } from "./inheritance-bequest-recipients";
+import { INH_FOREIGN_CREDIT_NOT_CROSS_CHECKED_NOTICE } from "./credits/foreign-tax-credit";
 import { assignedHeirIds, giftOnlyLegateeNotice } from "./inheritance-bequest-recipients";
 import { isGiftCreditValueRatioEra } from "./inheritance-gift-credit-value-ratio";
 import { corporateExemptionArticleLabel } from "./inheritance-corporate-shareholder-era";
@@ -443,6 +446,8 @@ function computeInheritanceTax(
     heirAllocationResult = runAllocation();
     const giftOnly = giftOnlyLegateeNotice(input.heirs, heirAllocationResult.perHeir);
     if (giftOnly) allWarnings.push(giftOnly);
+    const corporateDebt = corporateBequestUnassignedDebtNotice(input, estate);
+    if (corporateDebt) allWarnings.push(corporateDebt);
 
     // STEP 13.0: 유증받은 영리법인의 사전증여 — 공제액은 ⑪에만 달려 있어 §29·§30과 무관하다(아래 재배부에도 같은 값)
     const legateeGift = addCorporateLegateeGiftCredit(corporateExemption, heirAllocationResult, input.heirs, {
@@ -529,7 +534,9 @@ function computeInheritanceTax(
   }
 
   if (creditResult.creditLimitCorporateExemption) allWarnings.push(CORPORATE_EXEMPTION_CREDIT_LIMIT_NOTICE);
+  if (creditResult.foreignTaxCredit > 0) allWarnings.push(INH_FOREIGN_CREDIT_NOT_CROSS_CHECKED_NOTICE);
 
+  allWarnings.push(...specialPriorGiftZeroTaxWarnings(input.creditInput.priorGifts));
   const wholeNotice = wholeReinheritNotice(creditResult.shortTermReinheritDetail);
   if (wholeNotice) allWarnings.push(wholeNotice);
 
@@ -703,6 +710,7 @@ function computeInheritanceTax(
     cutoffFilteredGifts ?? [],
     input.heirs,
     new Set(input.heirs.filter((h) => isInheritanceTaxPayer(h, input.heirs, assigned)).map((h) => h.id)),
+    corporateLegateeIds(input.heirs, input), // 위 corporateLegatees는 배부표 없는 입력에서 비어 있다
   );
   // 비거주자의 무담보 채무는 과세가액에서 빼지 않으므로(§14②) 물납 한도②에서도 세지 않는다 — 상증령 §10①은 §14④의 「빼는 채무」를 증명하는 규정이다
   const financialInstitutionDebtRows = sumFinancialInstitutionDebtRows(

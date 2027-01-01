@@ -281,7 +281,8 @@ function InheritanceGiftSection({r, taxType, inputData}: {r: R; taxType: string;
 | row-1-gross / row-a-excluded / row-b-debt / row-3-presumed | "—" (corp는 본래·간주·추정·채무 없음) | perHeir[corp].grossInheritance=0 → fmt(null) |
 | row-2-priorGift (② 사전증여) | **값 700,000,000** | perHeir[corp].priorGiftAmount |
 | row-4-taxableEstate (④ 과세가액) | **값 700,000,000** | perHeir[corp].taxableValueShare (= 사전증여만) |
-| row-s1-distributableBase (*1) / row-s2-surchargeTarget (*2) / row-s3-afterCorpGifts (*3) | "—" (corp 제외 행) | UI 강제 null |
+| row-s1-distributableBase (*1) / row-s2-surchargeTarget (*2) | 사전증여만 받은 corp는 "—" · **유증받은 corp는 금액**(합계에 법인 몫이 들어 있음 — 2027-01-01) | corporateLegateeTaxableValue |
+| row-s3-afterCorpGifts (*3) | "—" (corp 제외 행) | UI 강제 null |
 | row-5-deduction (⑤) | "—" (합계만) | UI 강제 null |
 | row-6a-direct (⑥㉠ 직접배부) | **값 700,000,000** | perHeir[corp].directTaxBaseShare |
 | row-6b-indirect (⑥㉡) | "—" 또는 0 | perHeir[corp].indirectTaxBaseShare=0 |

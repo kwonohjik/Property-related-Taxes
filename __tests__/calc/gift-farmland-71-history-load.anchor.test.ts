@@ -35,7 +35,6 @@ const NOW = "2023-05-10";
 const AUTO_NOTE = "뺀 과세표준";
 const MIXED_BASE = "감면분을 뺀 ⑤와 산출세액 ⑦을 입력하세요";
 const USED_DEDUCTION = "전액 감면 농지 회차에서 새로 공제받은 증여재산공제";
-const DECEASED_UNSUPPORTED = "증여자가 이번 증여일 전에 사망한 증여가 함께 합산돼";
 const DROPPED_UNSUPPORTED = "합산기간이 지난 앞 회차에도 감면 농지가 있어";
 const MB_UNSUPPORTED = "이 조합은 계산을 지원하지 않습니다(확인 필요). 실제로 공제받은 혼인·출산 공제액은";
 
@@ -266,15 +265,20 @@ describe("직전 농지 회차에 탈락 회차·사망 증여자 회차가 섞�
     expectBlocked(run(fix(rows, 550_000_000, 105_000_000), 1 * EOK), DROPPED_UNSUPPORTED);
   });
 
-  it("직전 농지 회차에 그 뒤 사망한 모의 증여가 합산돼 있으면 ⑤를 고쳐도 지원하지 않는다(감면분 제외 × 사망 안분)", () => {
+  it("직전 농지 회차에 그 뒤 사망한 모의 증여가 합산돼 있으면 감면분을 뺀 ⑤·⑦을 가액 비율로 나눈다(사용자 결정 2027-01-01)", () => {
     const mom = rec("MOM", form("2019-03-01", [cash(5 * EOK)], [], { donor: "mother" }));
     const momRows = candidates([mom], "2021-05-10").flatMap((c) => candidateToPriorGifts(c));
     const farmRound = rec("F", form("2021-05-10", [farm(10 * EOK)], momRows, { priorUsedDeduction: "0" }));
     const rows = candidates([mom, farmRound])
       .flatMap((c) => candidateToPriorGifts(c))
       .map((r) => (r.donor === "mother" ? { ...r, donorDeceasedDate: "2022-01-01" } : r));
-    expectBlocked(run(rows, 10 * EOK), DECEASED_UNSUPPORTED);
-    expectBlocked(run(fix(rows, 1_155_882_353, 302_352_941), 10 * EOK), DECEASED_UNSUPPORTED);
+    const raw = run(rows, 10 * EOK);
+    expect(raw.v8).toContain(MIXED_BASE);
+    expect(raw.z).toEqual([raw.v8]);
+    // 302,352,941 × 10억 / 15억 = 201,568,627 · 1,655,882,353 → 502,352,941 − 201,568,627 = 300,784,314 × 97%
+    const x = run(fix(rows, 1_155_882_353, 302_352_941), 10 * EOK);
+    expect([x.v8, x.z]).toEqual([null, []]);
+    expect(x.result.finalTax).toBe(291_760_785);
   });
 });
 

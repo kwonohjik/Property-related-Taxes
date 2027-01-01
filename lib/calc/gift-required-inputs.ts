@@ -10,12 +10,16 @@ import { isUnrealIsoDate } from "@/lib/calc/prior-gift-date-rule";
 import { isAggregationDonor } from "@/lib/tax-engine/gift-prior-aggregation";
 import { needsSameDonorAnswer } from "@/lib/tax-engine/gift-prior-aggregation";
 import { aggregatePriorGiftsForGift } from "@/lib/tax-engine/gift-prior-aggregation";
+import { farmlandRoundFacts } from "@/lib/tax-engine/gift-prior-round-rules";
+import { farmlandRoundValue } from "@/lib/tax-engine/gift-prior-round-rules";
+import { roundAggregatedEarlierConfirmed } from "@/lib/tax-engine/gift-prior-round-rules";
 import { roundTaxableValueProblem } from "@/lib/tax-engine/gift-prior-round-rules";
 import { sameDateDeceasedPriors } from "@/lib/tax-engine/gift-prior-round-rules";
 import { priorRowsForCurrentRound } from "@/lib/tax-engine/gift-prior-round-rules";
 import { droppedRoundTaxableValueCheck } from "@/lib/calc/gift-dropped-round-taxable-value";
 import { giftPriorSameDateIssue } from "@/lib/calc/gift-prior-same-date-rule";
 import { mixedFarmlandRoundTaxBaseIssue } from "@/lib/calc/gift-farmland-round-issue";
+import { separateFarmlandValueIssue } from "@/lib/calc/gift-farmland-round-issue";
 import type { DropoutNeedsDirectInput } from "@/lib/tax-engine/gift-prior-aggregation";
 import type { GiftDonorRelation } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
@@ -456,12 +460,14 @@ function giftRoundMarriageBirthCumulativeIssue(form: GiftSubFormState, relation:
  * (`droppedRoundTaxableValueIssue` — 맨 끝).
  * 같은 날 행의 ⑤·⑦·⑫ 정합은 맨 먼저 본다(`giftPriorSameDateIssue`).
  * @param isSubstituteGift §57① 단서(대습 증여) — 할증을 계산하지 않아 ⑫를 읽지 않는다
+ * @param priorUsedDeduction 「10년 내 기사용 공제」 — 감면 농지 회차가 쓸 수 있던 공제를 물어야 하는지 가리는 데만 쓴다
  */
 export function giftDropoutPriorDeductionIssue(
   giftDate: string,
   donor: GiftDonorRelation | "" | undefined,
   priorGifts: readonly PriorGift[] | undefined,
   isSubstituteGift?: boolean,
+  priorUsedDeduction?: number,
 ): string | undefined {
   if (!giftDate || !donor || !priorGifts?.length) return undefined;
   const agg = aggregatePriorGiftsForGift([...priorGifts], giftDate, donor);
@@ -474,27 +480,46 @@ export function giftDropoutPriorDeductionIssue(
       ? roundTaxableValueConflictIssue(date, problem)
       : roundThresholdValueIssue(date, date === agg.roundThresholdValueDate);
   }
+  if (agg.separateFarmlandValueDates) return separateFarmlandValueIssue(agg.separateFarmlandValueDates[0]);
   if (agg.separateRoundCreditMissing) return separateRoundCreditIssue(agg.separateRoundCreditDates ?? []);
-  const mixedFarmland = mixedFarmlandRoundTaxBaseIssue(agg, priorGifts, giftDate, donor);
+  const mixedFarmland = mixedFarmlandRoundTaxBaseIssue(agg, priorGifts, giftDate, donor, priorUsedDeduction);
   if (mixedFarmland) return mixedFarmland;
   if (agg.dropoutPriorRoundDeduction === undefined) return undefined;
   const latest = agg.matchedPriorGifts[0];
   let deduction = agg.dropoutPriorRoundDeduction;
-  const latestFarmland = agg.matchedPriorGifts.filter(
+  // 전액 감면 농지(㉯ 0)를 따로 넣은 행은 합산 목록에 없다 — 한 행으로 넣은 회차와 같게 본다
+  const latestFarmland = [...agg.matchedPriorGifts, ...agg.fullyReducedFarmlandPriorGifts].filter(
     (g) => g.giftDate === latest?.giftDate && g.farmlandReductionApplied && g.farmlandTaxablePortion != null,
   );
   const exemptPortion = latestFarmland.reduce((s, g) => s + g.giftAmount - g.farmlandTaxablePortion!, 0);
   // ⑤가 농지 전액 기준일 수 있을 때(감면부분 ㉮를 더한 공제가 그 회차 §53 한도 안)만 전액 기준으로 본다 — 한도를 넘으면
   //   ⑤는 감면분을 뺀 값이라 ㉮를 더하면 없는 공제가 생긴다
   const limit = latest ? resolveGiftDeductionRule(latest.giftDate).limits[deriveDonorRelation(donor, false)] : 0;
-  if (latestFarmland.length > 0 && deduction + exemptPortion <= limit) {
+  // 산출세액이 없거나(공제할 세액 없음) 감면분을 뺀 ⑤로 확인되면 나눌 공제가 없다. 감정평가수수료 등이 더 빠졌으면 가액 합 − ⑤가
+  //   감면분 + 그 회차 공제보다 크다
+  const farmlandBaseExcluded = () => {
+    const { gap, excludedValue, deduction: roundDeduction } = farmlandRoundFacts(priorGifts, latest.giftDate, giftDate, donor);
+    return roundDeduction !== undefined && gap >= excludedValue + roundDeduction;
+  };
+  const aggregatedConfirmed = latest !== undefined && roundAggregatedEarlierConfirmed(priorGifts, latest.giftDate, giftDate, donor);
+  const farmlandBaseUnclear =
+    latestFarmland.length > 0 &&
+    (latest.computedTax ?? 0) > 0 &&
+    // 앞선 증여를 합산했는지 확인되지 않으면(합계 1천만원 미만) ⑤가 맞아 보여도 나눌 몫을 모른다
+    !(
+      aggregatedConfirmed &&
+      (farmlandRoundValue(priorGifts, latest.giftDate, giftDate, donor)?.state === "excluded" || farmlandBaseExcluded())
+    );
+  if (farmlandBaseUnclear && deduction + exemptPortion <= limit) {
     // 전액 기준 ⑤ — 공제 역산·가산 행 몫도 감면부분 ㉮를 더해 본다
     deduction += exemptPortion;
     // 가산 행에 남은 공제 = 가산 행 전액 기준 합 − 직전 ⑤. 0 이하면 공제가 탈락 행에서 다 쓰여 엔진 값(가산 가액 합)이 그대로 맞다
     if (deduction >= 0 && agg.totalAmount + exemptPortion > (latest.giftTaxBase ?? 0)) {
+      if (!aggregatedConfirmed) return roundThresholdValueIssue(latest.giftDate, true);
       return (
         "가장 최근 사전증여 회차가 조특법 §71 감면 농지 회차(과세부분 ㉯만 합산)이고 그 회차의 증여재산공제가 " +
-        "이번 합산기간이 지난 앞 회차에서 다 쓰이지 않고 이번에 합산되는 회차까지 적용됐으면 그 공제를 ㉯에 나눌 수 없어 계산을 지원하지 않습니다. (상속세 및 증여세법 §58② 가산한 증여재산의 과세표준)"
+        "이번 합산기간이 지난 앞 회차에서 다 쓰이지 않고 이번에 합산되는 회차까지 적용됐으면 그 공제를 ㉯에 나눌 수 없어 계산을 지원하지 않습니다. " +
+        "감면분을 이미 뺀 ⑤이면 그 회차 감면 농지 행의 「그 회차 전에 이미 쓴 증여재산공제」를 입력하세요. (상속세 및 증여세법 §58② 가산한 증여재산의 과세표준)"
       );
     }
   }

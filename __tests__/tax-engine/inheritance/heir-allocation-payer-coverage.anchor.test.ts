@@ -141,14 +141,16 @@ describe("N-20 — 상속인이 없는 신고", () => {
     expect(sum15(withExemption(5e6, [{ heirId: "l1", amount: 5e6 }]))).toBe(616_920_000);
   });
 
-  it("세대생략 수유자가 있으면 미지정 채무를 나누지 않는다 — §27 분자와 배부표가 어긋나지 않게 종전대로", () => {
+  // ⑧·⑫는 이 구성에서 부담할 사람을 고르게 한다(2027-01-01 #7 — inheritance-unassigned-debt-no-statutory-heir.anchor).
+  //   엔진은 넣지 않은 최소 장례비를 받은 재산 비율로 나누는 같은 함수를 쓰므로, 직접 호출한 미지정 채무도 §27 분자·배부표가 같은 금액을 쓴다
+  it("세대생략 수유자가 있으면 미지정 금액을 §27 분자와 배부표에서 같은 비율로 나눈다", () => {
     const r = calcInheritanceTax({
       decedentType: "resident", deathDate: "2025-05-06", estateItems: [cash("예금1", "g", 1e9), cash("예금2", "l1", 1e9)],
       funeralExpense: 0, funeralIncludesBongan: false, debts: 4e8, preGiftsWithin10Years: [], heirs: [G, L1],
       deductionInput: { heirs: [G, L1] }, creditInput: { priorGifts: [], isFiledOnTime: true },
     } as unknown as InheritanceTaxInput);
-    expect(r.finalTax).toBe(550_868_777);
-    expect([r.heirAllocationResult!.perHeir.g.finalTax, r.heirAllocationResult!.perHeir.l1.finalTax]).toEqual([260_172_853, 290_695_924]);
+    expect(r.finalTax).toBe(533_209_000);
+    expect([r.heirAllocationResult!.perHeir.g.finalTax, r.heirAllocationResult!.perHeir.l1.finalTax]).toEqual([301_379_000, 231_830_000]);
   });
 
   it("법정상속인이 없는 표에는 「법정상속분 안분」이라고 적지 않는다", () => {
