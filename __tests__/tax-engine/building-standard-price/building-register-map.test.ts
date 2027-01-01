@@ -135,9 +135,9 @@ describe("mapUsage", () => {
     expect(mapUsage("28000", undefined, undefined, 2023)).toBeNull(); // prefix 미수록
   });
 
-  it("연도 게이트 — scheme-60(2018~2026) 외 → null", () => {
+  it("연도 게이트 — scheme-60(2018~2027) 외 → null", () => {
     expect(mapUsage("14000", undefined, undefined, 2010)).toBeNull();
-    expect(mapUsage("14000", undefined, undefined, 2027)).toBeNull();
+    expect(mapUsage("14000", undefined, undefined, 2028)).toBeNull();
   });
 
   it("결과 usageNo는 listUsageOptions(year)에 존재", () => {
