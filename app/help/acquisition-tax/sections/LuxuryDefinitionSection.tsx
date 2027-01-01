@@ -32,10 +32,12 @@ export function LuxuryDefinitionSection() {
             <td className="border border-border px-3 py-2 font-medium text-foreground">고급주택</td>
             <td className="border border-border px-3 py-2">
               <div className="space-y-0.5 text-xs">
-                <p>① 공시가격 9억 원 초과 (1세대 1주택)</p>
-                <p>② 전용 300㎡ 초과 + 공시가격 6억 초과</p>
-                <p>③ 에스컬레이터 설치</p>
-                <p>④ 수영장 67㎡ 이상 설치</p>
+                <p>2027.1.1. 이후: 취득 당시 시가표준액 12억 원 초과 + 아래 면적 중 하나 초과(수도권 / 수도권 외)</p>
+                <p>① 건축물 연면적(주차장 제외) 331㎡ / 497㎡</p>
+                <p>② 대지면적 662㎡ / 993㎡</p>
+                <p>③ 공동주택 연면적(공용면적 제외) 245㎡(복층 274㎡) / 368㎡(복층 411㎡)</p>
+                <p>부칙 §8: 시행 전 건축 중·계약분인 수도권 공동주택은 면적 기준을 종전대로 봅니다(12억 원 기준 적용 여부는 확인 필요).</p>
+                <p>2027.1.1. 전: 시가표준액 9억 원 초과 + 연면적 331㎡·대지 662㎡·공동주택 245㎡·엘리베이터 등 (에스컬레이터·67㎡ 이상 수영장은 가액 무관)</p>
               </div>
             </td>
             <td className="border border-border px-3 py-2 text-xs">기본세율 + 8%p</td>
