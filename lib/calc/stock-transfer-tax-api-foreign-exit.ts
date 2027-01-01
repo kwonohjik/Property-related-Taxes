@@ -97,6 +97,10 @@ export function buildForeignStockApiBody(form: StockTransferFormData): Record<st
     isInternationalTransaction: form.isInternationalTransaction,
   };
 
+  // 실제 신고일(§48②2호 기한 후 신고 감면) — 빈 값은 싣지 않는다(오늘로 채우면 감면율이 조용히 바뀐다)
+  if (form.filingDate) body.filingDate = form.filingDate;
+  if (form.filingViolation === "non_report" && form.lateFilingNotified) body.lateFilingNotified = true;
+
   // 가산세 상세 — 0·빈값이면 넣지 않는다(국내 경로와 같은 규칙)
   {
     const originalFiled =

@@ -28,6 +28,7 @@ import {
   isExitTaxCategory,
   isOtherAssetStock,
   filingDeadlineRow,
+  lateFilingNoteSuffix,
 } from "./StockFilingFormLabels";
 
 // ── Props ──────────────────────────────────────────────────────
@@ -486,7 +487,8 @@ export function buildRows(
   //     ⚠️ 10%는 「국세기본법」 §47조의3①2호(일반 과소신고)다 — §47의2 하나로 묶으면 틀린다.
   rows.push({
     label: "26. 신고불성실 가산세",
-    labelNote: "국세기본법 §47조의2·§47조의3",
+    // 금액은 감면 후 — 감면이 있으면 주석에 감면 전 금액을 함께 적는다
+    labelNote: "국세기본법 §47조의2·§47조의3" + lateFilingNoteSuffix(isMulti ? aggregate!.aggregated : result),
     values: val(
       result.underReportPenalty || null,
       (agg) => agg.totalUnderReportPenalty || null,

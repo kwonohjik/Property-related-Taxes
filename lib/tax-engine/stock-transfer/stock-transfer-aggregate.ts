@@ -14,6 +14,7 @@
 
 import type { StockTransferInput, StockTransferResult } from "./types/stock-transfer.types";
 import type { FraudPortionSplit } from "../transfer-tax-penalty";
+import type { StockLateFilingEcho } from "./stock-late-filing";
 import { calculateStockTransferTaxInternal } from "./stock-transfer-tax";
 import { floorTen } from "./stock-transfer-helpers";
 import { calcStockLocalIncomeTax } from "./stock-transfer-helpers";
@@ -23,6 +24,7 @@ import {
   pickFilingAxisInput,
   stripItemPenalties,
   computeFilingUnitPenalty,
+  taxableFilingUnit,
   penaltyEcho,
   penaltyEraEcho,
 } from "./stock-transfer-aggregate-penalty";
@@ -77,7 +79,7 @@ export type { OtherAssetComparativeTax, MajorProgressiveGroupTax };
 // 다자산 합산 결과 타입
 // ============================================================
 
-export interface StockTransferAggregateResult {
+export interface StockTransferAggregateResult extends StockLateFilingEcho {
   /**
    * 종목별 단건 결과 배열.
    *
@@ -518,7 +520,11 @@ function aggregateInOrder(
     0,
     totalCalculatedTax - totalForeignTaxCredit - electronicFilingCredit,
   );
-  const unitPenalty = computeFilingUnitPenalty(determinedTotal, pickFilingAxisInput(inputs));
+  const unitPenalty = computeFilingUnitPenalty(
+    determinedTotal,
+    pickFilingAxisInput(inputs),
+    taxableFilingUnit(inputs, processedItems),
+  );
   const totalUnderReportPenalty = unitPenalty.filing;
   const totalLatePaymentPenalty = unitPenalty.late;
 

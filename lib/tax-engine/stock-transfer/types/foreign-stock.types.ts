@@ -12,6 +12,8 @@
  *   (종전에는 §178의5②를 인용하면서 ①의 결과(수령일별)를 냈다 — 인용 조문과 결과가 반대였다.)
  */
 
+import type { StockLateFilingEcho } from "../stock-late-filing";
+
 // ============================================================
 // FS-09 분할 수령 항목 — 장기할부조건이면 영 §178의5②(양도일 환율 1회), 아니면 ①(수령일별)
 // ============================================================
@@ -248,6 +250,10 @@ export type ForeignStockInput = {
   // ⚠️ 전부 optional 이다 — 미선언은 **정상신고**(가산세 0)로 읽는다. 국내 경로는 Zod 가
   //    `filingViolation` 을 필수로 강제하므로 그쪽 의미는 달라지지 않는다.
   filingViolation?: "none" | "under_report" | "non_report";
+  /** 실제 신고일 — 무신고(기한 후 신고)의 국세기본법 §48②2호 감면 판정 */
+  filingDate?: Date;
+  /** 「결정할 것을 미리 알고 신고」 — 감면 배제 */
+  lateFilingNotified?: boolean;
   isFraudulent?: boolean;
   isInternationalTransaction?: boolean;
   /** 당초 신고한 납부세액 — 「과소신고납부세액등」에서 차감 (국세기본법 §47조의3①) */
@@ -287,7 +293,7 @@ export type ForeignCarryoverDetail = {
 // 해외주식 Result (PR-4A)
 // ============================================================
 
-export type ForeignStockResult = {
+export type ForeignStockResult = StockLateFilingEcho & {
   /**
    * 과세 분류
    * "foreign_stock": 납세의무 충족 정상 과세

@@ -28,8 +28,11 @@ import {
   computeStockFilingPenalty,
   computeStockLatePaymentPenalty,
   stockLatePaymentPeriodNotice,
+  deadlineFactsBySale,
   type FilingAxisFields,
 } from "./stock-transfer-finalize";
+import { isTaxableUnitWithinDeadline, TAXABLE_WITHIN_DEADLINE_NOTICE } from "./stock-late-filing";
+import type { StockDeadlineFacts, StockLateFilingEcho } from "./stock-late-filing";
 
 export /**
  * 가산세 신고축을 들고 있는 종목 하나 — 없으면 `undefined`.
@@ -88,6 +91,12 @@ export function stripItemPenalties(items: StockTransferResult[]): StockTransferR
       ...r,
       underReportPenalty: 0,
       latePaymentPenalty: 0,
+      // 감면 echo 도 신고 단위 값이다
+      grossFilingPenalty: undefined,
+      lateFilingReductionRate: undefined,
+      lateFilingReductionAmount: undefined,
+      lateFilingRuleRef: undefined,
+      lateFilingNotice: undefined,
       // 가산세를 뺀 결정세액으로 되돌린다 — finalize 의 `determinedTax` 와 같은 식이다.
       finalTax: Math.max(0, floorTen(r.calculatedTax - foreignCredit - r.electronicFilingCredit)),
       // 값과 함께 **신고 단위 고지도** 걷는다 — 안 그러면 「가산세 0인데 가산세 고지」가 남는다
@@ -104,6 +113,17 @@ export function stripItemPenalties(items: StockTransferResult[]): StockTransferR
 }
 
 /**
+ * 이 신고의 과세 종목 — 기한 후 신고 감면의 법정신고기한을 정하는 범위(`results[i]`는 `inputs[i]`의 결과).
+ * 분할 매도는 매도 건마다 기한이 다를 수 있어 매도일별로 편다.
+ */
+export function taxableFilingUnit(
+  inputs: AggregateStockItemInput[],
+  results: StockTransferResult[],
+): StockDeadlineFacts[] {
+  return inputs.filter((_, i) => results[i].calculatedTax > 0 && !results[i].isExempt).flatMap(deadlineFactsBySale);
+}
+
+/**
  * 신고 단위 가산세 1회 산정 — 축을 든 종목이 하나도 없으면 0.
  *
  * 🔴 G-46: 금액뿐 아니라 **기준금액·적용 조문·가목나목 분해**도 돌려준다. 종전에는
@@ -115,6 +135,7 @@ export function stripItemPenalties(items: StockTransferResult[]): StockTransferR
 export function computeFilingUnitPenalty(
   determinedTotal: number,
   axis: FilingAxisFields | undefined,
+  unit: readonly StockDeadlineFacts[],
 ): {
   filing: number;
   late: number;
@@ -126,10 +147,22 @@ export function computeFilingUnitPenalty(
   fraudSplit?: FraudPortionSplit;
   /** 납부지연가산세 끝일의 확인 필요 고지 */
   lateNotice?: string;
+  /** 기한 후 신고 감면 echo (§48②2호·3호라목) */
+  lateFilingEcho?: StockLateFilingEcho;
 } {
   if (!axis) return { filing: 0, late: 0, penaltyBase: 0, ruleRef: "" };
-  const filing = computeStockFilingPenalty(determinedTotal, axis);
   const lateNotice = stockLatePaymentPeriodNotice(axis);
+  if (isTaxableUnitWithinDeadline(axis, unit)) {
+    return {
+      filing: 0,
+      late: computeStockLatePaymentPenalty(axis),
+      penaltyBase: 0,
+      ruleRef: "",
+      ...(lateNotice ? { lateNotice } : {}),
+      lateFilingEcho: { lateFilingNotice: TAXABLE_WITHIN_DEADLINE_NOTICE },
+    };
+  }
+  const filing = computeStockFilingPenalty(determinedTotal, axis, unit);
   return {
     filing: filing.penalty,
     late: computeStockLatePaymentPenalty(axis),
@@ -137,26 +170,31 @@ export function computeFilingUnitPenalty(
     ruleRef: filing.ruleRef,
     ...(filing.fraudSplit ? { fraudSplit: filing.fraudSplit } : {}),
     ...(lateNotice ? { lateNotice } : {}),
+    ...(filing.lateFilingEcho ? { lateFilingEcho: filing.lateFilingEcho } : {}),
   };
 }
 
 /**
  * 🔴 G-46: 신고 단위 가산세의 **표시용 echo**만 뽑는다.
  *
- * 가산세가 0이면 아무것도 싣지 않는다 — 「가산세 0인데 기준금액·조문 배지」가 남으면
+ * 가산세가 0이면 왜 0인지의 고지 말고는 싣지 않는다 — 「가산세 0인데 기준금액·조문 배지」가 남으면
  * `stripItemPenalties`가 warnings에서 조문을 걷어내는 것과 반대 방향의 드리프트가 된다
  * (메모리 `feedback_engine_result_display_drift`).
  */
-export function penaltyEcho(u: ReturnType<typeof computeFilingUnitPenalty>): {
+export function penaltyEcho(u: ReturnType<typeof computeFilingUnitPenalty>): StockLateFilingEcho & {
   penaltyBase?: number;
   penaltyRuleRef?: string;
   fraudSplit?: FraudPortionSplit;
 } {
-  if (u.filing <= 0) return {};
+  if (u.filing <= 0) {
+    const notice = u.lateFilingEcho?.lateFilingNotice;
+    return notice ? { lateFilingNotice: notice } : {};
+  }
   return {
     penaltyBase: u.penaltyBase,
     ...(u.ruleRef ? { penaltyRuleRef: u.ruleRef } : {}),
     ...(u.fraudSplit ? { fraudSplit: u.fraudSplit } : {}),
+    ...u.lateFilingEcho,
   };
 }
 

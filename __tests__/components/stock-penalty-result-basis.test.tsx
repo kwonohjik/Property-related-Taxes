@@ -64,3 +64,52 @@ describe("PR-BASIS 정상 신고 + 납부지연", () => {
     expect(screen.getByText(/일반 과소신고 10%/)).toBeTruthy();
   });
 });
+
+/**
+ * ST-57 — 기한 후 신고 감면 표시. 39,500,000 × 20% = 7,900,000, 50% 감면 3,950,000 (§48②3호라목).
+ */
+describe("PR-LATE 단건 가산세 행의 감면 전·감면액", () => {
+  const reduced = {
+    latePaymentPenalty: 0,
+    underReportPenalty: 3_950_000,
+    penaltyBase: 39_500_000,
+    grossFilingPenalty: 7_900_000,
+    lateFilingReductionRate: 0.5,
+    lateFilingReductionAmount: 3_950_000,
+    lateFilingRuleRef: "국세기본법 §48②3호라목 (국세기본법 §45의3)",
+  } as Partial<StockTransferResult>;
+
+  const view = (o: Partial<StockTransferResult>) =>
+    render(<StockTransferPenaltySection result={result(o)} filingViolation="non_report" />);
+
+  it("PR-LATE-1: 감면 전 산식 · 감면 줄 · 감면 후 금액", () => {
+    view(reduced);
+    expect(screen.getByText("기준금액 39,500,000 × 20% = 7,900,000")).toBeTruthy();
+    expect(screen.getByTestId("stock-late-filing-reduction").textContent).toBe(
+      "기한 후 신고 감면 50% (국세기본법 §48②3호라목) −3,950,000",
+    );
+    expect(screen.getByText("3,950,000")).toBeTruthy();
+    expect(screen.queryByTestId("stock-late-filing-notice")).toBeNull();
+  });
+
+  it("PR-LATE-2: 감면이 없으면 감면 줄도 「= 감면 전」도 없다", () => {
+    view({ latePaymentPenalty: 0, underReportPenalty: 7_900_000, penaltyBase: 39_500_000 });
+    expect(screen.getByText("기준금액 39,500,000 × 20%")).toBeTruthy();
+    expect(screen.queryByTestId("stock-late-filing-reduction")).toBeNull();
+    expect(screen.queryByTestId("stock-late-filing-notice")).toBeNull();
+  });
+
+  it("PR-LATE-3: 감면율 0 + 확인 필요 고지 → 고지만 보인다", () => {
+    view({
+      latePaymentPenalty: 0,
+      underReportPenalty: 16_875_000,
+      penaltyBase: 84_375_000,
+      grossFilingPenalty: 16_875_000,
+      lateFilingReductionRate: 0,
+      lateFilingReductionAmount: 0,
+      lateFilingNotice: "기한이 서로 다릅니다 — 확인 필요.",
+    } as Partial<StockTransferResult>);
+    expect(screen.queryByTestId("stock-late-filing-reduction")).toBeNull();
+    expect(screen.getByTestId("stock-late-filing-notice").textContent).toContain("확인 필요");
+  });
+});

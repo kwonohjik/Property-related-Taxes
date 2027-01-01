@@ -152,6 +152,9 @@ export const foreignStockInputSchema = z.object({
   filingViolation: z.enum(["none", "under_report", "non_report"]).optional(),
   isFraudulent: z.boolean().optional(),
   isInternationalTransaction: z.boolean().optional(),
+  /** 실제 신고일 — 무신고(기한 후 신고)면 필수(아래 superRefine) */
+  filingDate: z.union([z.string(), z.date()]).optional(),
+  lateFilingNotified: z.boolean().optional(),
   originalFiledTax: z.number().min(0).optional(),
   priorPaidTax: z.number().min(0).optional(),
   interestSurcharge: z.number().min(0).optional(),
@@ -255,6 +258,11 @@ export const foreignStockInputSchema = z.object({
       path: ["foreignTaxExchangeRate"],
       message: FOREIGN_STOCK_FTC_RATE_REQUIRED,
     });
+  }
+
+  // 기한 후 신고 감면(§48②2호)은 신고일로 정해진다
+  if (d.filingViolation === "non_report" && !d.filingDate) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["filingDate"], message: "신고일을 입력하세요" });
   }
 
   // 납부지연가산세 — 법정납부기한이 경과일수 기산점(국세기본법 §47의4①1호). 비우면 엔진이 0.
