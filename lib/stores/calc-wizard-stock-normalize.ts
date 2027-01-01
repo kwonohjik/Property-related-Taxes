@@ -372,6 +372,7 @@ export function normalizeStockFormData(raw: unknown): StockTransferFormData {
     filingViolation: enumField("filingViolation", ["none", "under_report", "non_report"], defaults.filingViolation),
     isFraudulent: boolField("isFraudulent", defaults.isFraudulent),
     isInternationalTransaction: boolField("isInternationalTransaction", defaults.isInternationalTransaction),
+    lateFilingNotified: boolField("lateFilingNotified", defaults.lateFilingNotified),
     // §111③ 확정신고 기납부세액 — 구 세션에는 없던 필드라 default 로 채운다
     preliminaryPaidTax: strField("preliminaryPaidTax") || defaults.preliminaryPaidTax,
     preliminaryPaidLocalTax:

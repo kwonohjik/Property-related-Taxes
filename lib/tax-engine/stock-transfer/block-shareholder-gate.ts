@@ -51,6 +51,7 @@
 import type {
   BlockShareholderGateEcho,
   BlockShareholderRequirement,
+  StockTransferInput,
 } from "./types/stock-transfer.types";
 
 /**
@@ -170,3 +171,48 @@ export const BLOCK_SHAREHOLDER_REQUIREMENT_LABEL: Record<
   transfer_ratio: "소급 3년 누적 양도비율 50% 이상 (영 §158②)",
   transfer_window: "합산기간 최초 양도일이 양도일로부터 소급 3년 내 (영 §158②)",
 };
+
+/**
+ * §94①4호 다목(게이트 통과) 또는 라목 해당 여부 — 분류와 법정신고기한(§105①1호 · `stock-late-filing.ts`)이 같이 쓴다.
+ *
+ * §94①4 **다목**은 요건 3종(영 §158①②)을 **전부** 통과해야 성립한다.
+ *
+ * 🔴 2026-09-13 신설 — 종전에는 토글 `isQualifyingBlockShareholder` **하나**가 분류를
+ *    결정했고, `cumulativeTransferRatio` 는 폼·④·⑫·⑭ 다섯 층을 통과하는데도
+ *    **엔진 소비처가 0건**이었다. 누적 30% 든 70% 든 undefined 든 똑같이 §55① 누진 45%
+ *    였다(실측 403,860,000 동일). 누적 30% 케이스는 국세+지방 **173,646,000 과다**.
+ *
+ * ⚠️ **라목은 게이트 대상이 아니다** — 법 §94①4 라목은 「자산총액 80% 이상 + 영 §158⑧
+ *    사업」이라 **양도비율을 요건으로 하지 않는다**. 다목이 게이트에서 떨어져도 라목이
+ *    켜져 있으면 4호는 그대로 성립한다(`①4라`).
+ */
+export function resolveSection94_4(
+  facts: Pick<
+    StockTransferInput,
+    | "isQualifyingBlockShareholder"
+    | "blockShareholderRealEstateRatio"
+    | "blockShareholderOwnershipRatio"
+    | "cumulativeTransferRatio"
+    | "aggregationFirstTransferDate"
+    | "transferDate"
+    | "isHeavyRealEstateForRate"
+  >,
+) {
+  const blockShareholderGate = facts.isQualifyingBlockShareholder
+    ? judgeBlockShareholderGate({
+        realEstateRatio: facts.blockShareholderRealEstateRatio,
+        ownershipRatio: facts.blockShareholderOwnershipRatio,
+        cumulativeTransferRatio: facts.cumulativeTransferRatio,
+        firstTransferDate: facts.aggregationFirstTransferDate,
+        transferDate: facts.transferDate,
+      })
+    : undefined;
+  /** 다목이 **실제로** 성립하는가 — 토글 AND 게이트. 하류는 이 값만 본다. */
+  const isQualifyingBlockShareholder = blockShareholderGate?.passed ?? false;
+
+  return {
+    blockShareholderGate,
+    isQualifyingBlockShareholder,
+    hasSection94_4: isQualifyingBlockShareholder || facts.isHeavyRealEstateForRate,
+  };
+}

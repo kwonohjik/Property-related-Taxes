@@ -410,14 +410,14 @@ export function StockSidebar({
           ? "active"
           : i > visitedUpTo
             ? "todo"
-            : validateStepByIndex(formData, i).some((e) => e.severity === "error")
+            : validateStepByIndex(formData, i, savedItems).some((e) => e.severity === "error")
               ? "attention"
               : i < currentStep
                 ? "done"
                 : "todo",
       onClick: () => onStepClick(i),
     }));
-  }, [currentStep, visitedUpTo, formData, onStepClick]);
+  }, [currentStep, visitedUpTo, formData, savedItems, onStepClick]);
 
   return (
     <div className="space-y-3">

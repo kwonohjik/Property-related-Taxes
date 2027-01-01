@@ -13,6 +13,7 @@ import type { Section165_4Model } from "../valuation-165-4-basis";
 import type { Cross1045Adjustment } from "../../comparative-104-5-cross";
 import type { Amendment2027Notice } from "../../data/amendment-2027-notice";
 import type { FraudPortionSplit } from "../../transfer-tax-penalty";
+import type { StockLateFilingEcho } from "../stock-late-filing";
 import type { FacilityStdPriceDetail } from "./facility-std-price.types";
 import type { FacilityStdPriceSource } from "./facility-std-price.types";
 import type {
@@ -664,6 +665,8 @@ export type StockTransferInput = {
   filingViolation: "none" | "under_report" | "non_report";
   isFraudulent: boolean;
   isInternationalTransaction: boolean;
+  /** 「결정할 것을 미리 알고 신고」 — 국세기본법 §48②2호·3호라목 감면 배제(무신고) */
+  lateFilingNotified?: boolean;
 
   // ── 가산세 base 차감 항목 (국세기본법 §47조의3① 「과소신고납부세액등」) ──
   //
@@ -1087,7 +1090,7 @@ export interface LotMatchingDetail {
 // Result
 // ============================================================
 
-export type StockTransferResult = {
+export type StockTransferResult = StockLateFilingEcho & {
   /** §94 분류 결과 (8차 정정 — 비과세·비대주주 케이스 enum 보강) */
   taxCategory:
     | "listed_major"

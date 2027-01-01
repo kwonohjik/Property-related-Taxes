@@ -434,7 +434,7 @@ export function calculateForeignStockTax(input: ForeignStockInput): ForeignStock
   // base 는 「과소신고납부세액등」이라 **외국납부세액공제를 반영한 뒤**의 금액이다
   // (국내 finalize 가 전자신고 세액공제·외국납부세액공제를 뺀 뒤 세율을 곱하는 것과 같은 구조).
   // ──────────────────────────────────────────────────────────
-  const filing = computeStockFilingPenalty(taxAfterCredit, {
+  const filingAxis = {
     filingViolation: input.filingViolation ?? "none",
     isFraudulent: input.isFraudulent ?? false,
     isInternationalTransaction: input.isInternationalTransaction ?? false,
@@ -442,7 +442,13 @@ export function calculateForeignStockTax(input: ForeignStockInput): ForeignStock
     priorPaidTax: input.priorPaidTax,
     interestSurcharge: input.interestSurcharge,
     fraudulentPortion: input.fraudulentPortion,
-  });
+    filingDate: input.filingDate,
+    lateFilingNotified: input.lateFilingNotified,
+    unpaidTax: input.unpaidTax,
+    paymentDeadline: input.paymentDeadline,
+    actualPaymentDate: input.actualPaymentDate,
+  };
+  const filing = computeStockFilingPenalty(taxAfterCredit, filingAxis, [input]);
   const latePaymentPenalty = computeStockLatePaymentPenalty(input);
   const latePeriodNotice = stockLatePaymentPeriodNotice(input);
   if (latePeriodNotice) warnings.push(latePeriodNotice);
@@ -503,6 +509,7 @@ export function calculateForeignStockTax(input: ForeignStockInput): ForeignStock
     underReportPenalty: filing.penalty,
     latePaymentPenalty,
     penaltyBase: filing.penaltyBase,
+    ...filing.lateFilingEcho,
 
     finalTax,
     finalLocalTax,

@@ -13,6 +13,7 @@
 import type { StockTransferResult } from "@/lib/tax-engine/stock-transfer/types/stock-transfer.types";
 import { STOCK } from "@/lib/tax-engine/legal-codes/stock";
 import { resolveStockRateKey } from "@/lib/tax-engine/stock-transfer/stock-transfer-rate-calc";
+import type { StockLateFilingEcho } from "@/lib/tax-engine/stock-transfer/stock-late-filing";
 
 // ── 라벨 헬퍼 ─────────────────────────────────────────────────
 
@@ -309,4 +310,13 @@ export function filingDeadlineRow(
     basis: "§105①2호 (양도일 반기 말일 + 2개월)",
     text: "예정신고: 반기 말일 + 2개월 / 확정신고: 다음연도 5월 31일",
   };
+}
+
+/**
+ * 26행 「신고불성실 가산세」 주석의 꼬리 — 금액은 감면 후라, 기한 후 신고 감면(§48②)이 있으면 감면 전 금액을 함께 적는다.
+ */
+export function lateFilingNoteSuffix(echo: StockLateFilingEcho): string {
+  const rate = echo.lateFilingReductionRate ?? 0;
+  if (rate <= 0) return "";
+  return ` · 기한 후 신고 감면 ${Math.round(rate * 100)}% 반영 (감면 전 ${(echo.grossFilingPenalty ?? 0).toLocaleString("ko-KR")})`;
 }

@@ -15,11 +15,13 @@
  *    화면 인용에서 되살리지 말 것. 계획서 foreign-stock-94-1-3-da-statute-track.plan.md
  */
 
+import type { ReactNode } from "react";
 import type { ForeignStockResult } from "@/lib/tax-engine/stock-transfer/types/foreign-stock.types";
 import { fmtRate, fxFormula } from "@/components/calc/foreign/fx-formula";
 import { STOCK_FOREIGN } from "@/lib/tax-engine/legal-codes/stock";
 import { TRANSFER_FOREIGN_RE } from "@/lib/tax-engine/legal-codes/transfer-foreign-realestate";
 import { StockCarryoverComparisonCard } from "@/components/calc/results/StockCarryoverComparisonCard";
+import { StockLateFilingLines } from "@/components/calc/results/StockLateFilingLines";
 import { CalculationWarningsCard } from "@/components/calc/results/shared/CalculationWarningsCard";
 
 interface ForeignStockResultCardProps {
@@ -46,7 +48,7 @@ function Row({
 }: {
   label: string;
   value: string | number;
-  sub?: string;
+  sub?: ReactNode;
   highlight?: boolean;
   indent?: boolean;
 }) {
@@ -342,9 +344,13 @@ export function ForeignStockResultCard({ result, stockName }: ForeignStockResult
               label="신고불성실 가산세 (국세기본법 §47조의2·§47조의3)"
               value={result.underReportPenalty!}
               sub={
-                result.penaltyBase !== undefined
-                  ? `기준금액 ${fmt(result.penaltyBase)} (과소신고납부세액등) × 가산세율`
-                  : undefined
+                <>
+                  {result.penaltyBase !== undefined &&
+                    ((result.lateFilingReductionRate ?? 0) > 0
+                      ? `기준금액 ${fmt(result.penaltyBase)} (무신고납부세액) × 가산세율 = ${fmt(result.grossFilingPenalty ?? 0)}`
+                      : `기준금액 ${fmt(result.penaltyBase)} (과소신고납부세액등) × 가산세율`)}
+                  <StockLateFilingLines echo={result} />
+                </>
               }
               indent
             />

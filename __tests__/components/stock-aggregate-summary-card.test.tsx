@@ -318,3 +318,32 @@ describe("AS-6 §102② 통산 — 종목별 흡수액 (G-4)", () => {
     expect(screen.queryByText(/타군안분/)).toBeNull();
   });
 });
+
+/** ST-57 — 합산 산출 84,375,000 × 20% = 16,875,000, 50% 감면 → 8,437,500 */
+describe("AS-LATE 합산 신고불성실 항목의 감면", () => {
+  it("AS-LATE-1: 감면 전·감면 줄", () => {
+    render(
+      <StockAggregateSummaryCard
+        aggregate={agg({
+          totalUnderReportPenalty: 8_437_500,
+          penaltyBase: 84_375_000,
+          grossFilingPenalty: 16_875_000,
+          lateFilingReductionRate: 0.5,
+          lateFilingReductionAmount: 8_437_500,
+          lateFilingRuleRef: "국세기본법 §48②3호라목 (국세기본법 §45의3)",
+        })}
+        names={["가", "나"]}
+      />,
+    );
+    expect(screen.getByText("감면 전 16,875,000")).toBeTruthy();
+    expect(screen.getByTestId("stock-late-filing-reduction").textContent).toBe(
+      "기한 후 신고 감면 50% (국세기본법 §48②3호라목) −8,437,500",
+    );
+  });
+
+  it("AS-LATE-2: 감면이 없으면 없다", () => {
+    render(<StockAggregateSummaryCard aggregate={agg()} names={["가", "나"]} />);
+    expect(screen.queryByTestId("stock-late-filing-reduction")).toBeNull();
+    expect(screen.queryByText(/감면 전/)).toBeNull();
+  });
+});
