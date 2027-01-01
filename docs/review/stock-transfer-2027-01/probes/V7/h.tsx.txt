@@ -1,0 +1,43 @@
+import { vi } from "vitest";
+import { appendFileSync } from "node:fs";
+import { NextRequest } from "next/server";
+import { act, render, screen, fireEvent, within } from "@testing-library/react";
+import { POST } from "@/app/api/calc/stock-transfer/route";
+import { createInitialStockFormData, normalizeStockFormData, useStockTransferStore } from "@/lib/stores/calc-wizard-stock-store";
+import { validateAllSteps } from "@/lib/calc/stock-transfer-tax-validate";
+export const S = () => useStockTransferStore.getState();
+export const L = (...a: unknown[]) => appendFileSync("<임시 경로>", a.map((x) => (typeof x === "string" ? x : JSON.stringify(x))).join(" ") + "\n");
+export const calls: any[] = []; export const results: any[] = [];
+export const ctl: { gate: Promise<void> | null; mode: string } = { gate: null, mode: "" };
+let n = 0;
+export function wire() {
+  calls.length = 0; results.length = 0; ctl.gate = null; ctl.mode = "";
+  globalThis.fetch = (async (u: any, init: any) => {
+    if (!String(u).includes("/api/calc/stock-transfer")) return new Response("{}", { status: 404 });
+    calls.push(JSON.parse(init.body));
+    if (ctl.mode === "net") throw new TypeError("Failed to fetch");
+    if (ctl.mode === "html500") return new Response("<html>500</html>", { status: 500 });
+    const ip = ctl.mode === "sameip" ? "10.1.1.1" : `10.7.${n++ % 250}.${n % 250}`;
+    const r = await POST(new NextRequest("http://localhost/api/calc/stock-transfer", { method: "POST", headers: { "Content-Type": "application/json", "x-forwarded-for": ip }, body: init.body }));
+    const t = await r.text(); results.push({ status: r.status, j: JSON.parse(t) });
+    if (ctl.gate) await ctl.gate;
+    return new Response(t, { status: r.status, headers: { "Content-Type": "application/json" } });
+  }) as never;
+  (window as any).scrollTo = vi.fn();
+}
+export const mk = (o: any): any => normalizeStockFormData({ ...createInitialStockFormData(), ...o });
+// 코스피 대주주(비중소) 기준 폼
+export const kospi = (o: any = {}) => mk({ securityName: "가전자", marketType: "kospi", isMajorShareholder: true, isOnMarketTransaction: true, selfShareRatio: "2", selfMarketCap: "6000000000",
+  priorYearEndDate: "2025-12-31", acquisitionDate: "2020-03-10", transferDate: "2026-05-20", shareCount: "10000", totalIssuedShares: "500000",
+  transferActualInputMode: "total", transferTotalPrice: "500000000", acquisitionMode: "actual", acquisitionActualInputMode: "total", acquisitionTotalPrice: "200000000",
+  expenseMode: "actual", actualExpenses: "3000000", filingType: "preliminary", filingDate: "2026-08-31", ...o });
+export const A = (id: string, d: string, c: number, p: number, o = {}) => ({ id, acquisitionDate: d, acquisitionCause: "purchase", shareCount: String(c), perShareAcquisitionPrice: String(p), ...o });
+export const T = (id: string, d: string, c: number, p: number) => ({ id, transferDate: d, shareCount: String(c), perShareTransferPrice: String(p) });
+export const fe = (f: any) => validateAllSteps(f).filter((e) => e.severity === "error").map((e) => e.message);
+export function seed(f: any, step = 0, saved: any[] = []) { act(() => { S().reset(); useStockTransferStore.setState({ formData: f, savedItems: saved, currentStep: step }); }); }
+export const wait = async (ms = 60) => { await act(async () => { await new Promise((r) => setTimeout(r, ms)); }); };
+export const btn = (name: RegExp) => screen.queryAllByRole("button", { name });
+export const click = (el: Element) => act(() => { fireEvent.click(el); });
+export const tables = (root: ParentNode = document) => [...root.querySelectorAll("table")].map((t) => [...t.querySelectorAll("tr")].map((r) => [...r.children].map((c) => (c.textContent ?? "").trim()).join(" | ")));
+export const find = (re: RegExp) => { const t = document.body.textContent ?? ""; const m = t.match(re); return m ? m[0] : null; };
+export { render, screen, within, fireEvent, act };

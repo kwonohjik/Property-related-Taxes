@@ -1,0 +1,52 @@
+import "fake-indexeddb/auto";
+import { it, afterEach } from "vitest";
+import { useState } from "react";
+import { NextRequest } from "next/server";
+import { render, cleanup, fireEvent } from "@testing-library/react";
+import { Step1 } from "@/app/calc/stock-transfer-tax/steps/Step1";
+import { Step2 } from "@/app/calc/stock-transfer-tax/steps/Step2";
+import { createInitialStockFormData } from "@/lib/stores/calc-wizard-stock-form";
+import { normalizeStockFormData } from "@/lib/stores/calc-wizard-stock-normalize";
+import { buildStockTransferApiBody } from "@/lib/calc/stock-transfer-tax-api";
+import { validateAllSteps } from "@/lib/calc/stock-transfer-tax-validate";
+import { POST } from "@/app/api/calc/stock-transfer/route";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+afterEach(cleanup);
+/* eslint-disable @typescript-eslint/no-explicit-any */
+let cur: any;
+function H({ init, S }: { init: any; S: any }) { const [f, s] = useState<any>({ ...createInitialStockFormData(), ...init }); cur = f; return <S form={f} onChange={(p: any) => s((x: any) => ({ ...x, ...p }))} />; }
+const common = { securityName: "가", transferDate: "2026-05-20", priorYearEndDate: "2025-12-31", acquisitionDate: "2021-03-02", shareCount: "20000", totalIssuedShares: "1000000", transferActualInputMode: "total", transferTotalPrice: "500000000", acquisitionActualInputMode: "total", acquisitionTotalPrice: "97500000", actualExpenses: "0", filingDate: "2026-08-31" };
+async function run(name: string, f: any) {
+  const form: any = normalizeStockFormData(f);
+  const res = await POST(new NextRequest("http://localhost/x", { method: "POST", body: JSON.stringify(buildStockTransferApiBody(form)), headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" } }));
+  const r = ((await res.json()) as any);
+  console.log(name, JSON.stringify(validateAllSteps(form).map((e) => e.message)), res.status, r.result ? [r.result.taxCategory, r.result.isExempt, r.result.calculatedTax, r.result.warnings] : JSON.stringify(r).slice(0, 400));
+}
+const q = (c: HTMLElement, n: string, v: string) => c.querySelector<HTMLInputElement>(`input[name="${n}"][value="${v}"]`);
+const near = (c: HTMLElement, s: string, n = 260) => { const t = c.textContent ?? ""; const i = t.indexOf(s); return i < 0 ? "(없음)" : t.slice(i, i + n); };
+it("b", async () => {
+  // S1-01 화면: 지분 30% 상태에서 소액주주 토글이 켜지는지
+  let { container: c } = render(<H S={Step1} init={{ ...common, marketType: "unlisted", isKOTCTrading: true, isSmallMediumEnterprise: true, selfShareRatio: "30", isMajorShareholder: true }} />);
+  const sw = Array.from(c.querySelectorAll<HTMLElement>('input[type="checkbox"],[role="switch"]')).filter((e) => /소액주주 \(대주주 아님\)/.test((e.closest("label") ?? e.parentElement?.parentElement)?.textContent ?? ""));
+  console.log("소액 토글 수", sw.length, near(c, "소액주주 (대주주 아님)", 80));
+  if (sw.length) fireEvent.click(sw[sw.length - 1]);
+  console.log("토글 뒤 폼", cur.isListedSmallShareholder, "isMajor", cur.isMajorShareholder);
+  await run("01 화면 클릭 경로", cur);
+  console.log("S1-03 비상장 문구:", near(c, "본인+특수관계인 합산", 140));
+  cleanup();
+  ({ container: c } = render(<H S={Step1} init={{ ...common, marketType: "kospi", selfShareRatio: "1.2", isMajorShareholder: true, judgmentBasis: "split_new_entity", judgmentDateOverride: "2010-06-30" }} />));
+  console.log("S1-06:", near(c, "특수 판정 기준일", 600));
+  console.log("S1-04:", near(c, "본인 지분율", 200));
+  console.log("S1-02:", near(c, "ATS(다자간", 200));
+  cleanup();
+  ({ container: c } = render(<H S={Step1} init={{ ...common, marketType: "kospi", selfShareRatio: "0.1", isOnMarketTransaction: false }} />));
+  console.log("S1-05:", near(c, "장외", 200));
+  cleanup();
+  ({ container: c } = render(<H S={Step2} init={{ ...common, marketType: "unlisted", selfShareRatio: "1", acquisitionActualInputMode: "lots", acquisitionLots: [{ id: "a", acquisitionDate: "2021-03-02", shareCount: "20000", perShareAcquisitionPrice: "4875", acquisitionCause: "purchase" }] }} />));
+  const ex = Array.from(c.querySelectorAll<HTMLInputElement>('input[type="radio"]')).find((e) => e.value === "exchange");
+  console.log("S2-03 교환 라디오", !!ex, "disabled", ex?.disabled); if (ex) fireEvent.click(ex);
+  console.log("폼", cur.transferPriceMode, cur.acquisitionActualInputMode);
+  cleanup();
+  // 기타자산: 대주주값 잔존의 세액 영향
+  for (const m of [true, false]) await run(`기타자산 isMajor=${m}`, { ...createInitialStockFormData(), ...common, marketType: "other_asset", otherAssetKind: "specific_corp_real_estate", selfShareRatio: "30", isMajorShareholder: m, heavyRealEstateRatio: "85" });
+});

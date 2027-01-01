@@ -1,0 +1,111 @@
+{
+  "axis": "S8",
+  "findings": [
+    {
+      "id": "S8-01",
+      "title": "국내 주식 이월과세에서 증여자 산정 방식을 환산으로 두고 증여자 취득 당시 기준시가를 비우면 취득가액 0으로 이월과세가 적용되어 세액이 크게 늘어난다",
+      "kind": "결함",
+      "severity": "high",
+      "locations": [
+        "lib/calc/stock-transfer-tax-validate-step1.ts:468",
+        "lib/tax-engine/stock-transfer/stock-carryover.ts:400",
+        "lib/tax-engine/stock-transfer/stock-carryover.ts:407",
+        "lib/calc/stock-transfer-tax-api-carryover.ts:46"
+      ],
+      "scenario": "코스닥 비중소 대주주, 2025-06-01 배우자 증여, 2025-12-01 양도 10,000주(1주 100,000), 증여일 평가액 1주 80,000. 증여자 취득가액 산정 방식 「환산」, 양도일 1개월 종가평균 100,000 입력, 증여자 취득 당시 기준시가는 비움. 비상장 환산(순손익·순자산 입력)도 같다. 다종목 경로는 같은 엔진 분기를 쓴다(정적 확인).",
+      "expected": "기준시가가 없으면 환산 취득가액을 정할 수 없으므로 ⑧·⑫에서 오류로 막아야 한다(회원권 경로는 같은 입력을 400으로 막는다). 승계할 금액이 없어 적용하지 않는 경우의 세액은 (1,000,000,000 - 800,000,000 - 2,500,000) x 30% = 59,250,000.",
+      "observed": "est-noStd: warn [\"donorAcquisitionStdPrice\"] status 200 ap 0 exp 0 tax 234,375,000 = (1,000,000,000 - 2,500,000) x 25% - 15,000,000, cd {outcome \"applied\", appliedTotalTax 234375000, excludedTotalTax 59250000}. unl-noStd: {\"status\":200,\"ap\":0,\"tax\":234375000,\"cd\":{\"outcome\":\"applied\"}} (unl-std: ap 800,000,000 tax 59,250,000 excluded). fac-noStd(회원권): status 400 「증여자 취득 당시 시가표준액을 입력하세요」.",
+      "reachable": "route 도달 실측",
+      "law": "소득세법 §97의2①1호 「취득가액은 거주자의 배우자 또는 직계존비속이 해당 자산을 취득할 당시의 제97조제1항제1호에 따른 금액으로 한다」, 같은 조 ②3호 「제1항을 적용하여 계산한 양도소득 결정세액이 제1항을 적용하지 아니하고 계산한 양도소득 결정세액보다 적은 경우」에만 배제. 환산은 시행령 §176의2②1호로 취득 당시 기준시가가 분자다. 취득가액 0으로 하는 근거는 없다.",
+      "prior_check": "brief의 기판정 목록에 없다. ⑧의 warning 수준은 2026-10-03 커밋 9db91868c6에서 의도한 것(값이 없으면 나목 환산이 안 되거나 ②3호 배제일 뿐이라는 전제)이나, 실측상 취득가액 0은 결정세액을 키우므로 ②3호로 배제되지 않고 적용된다. 전제가 성립하지 않는다.",
+      "fix": "donorAcquisitionMethod가 estimated이면 donorAcquisitionStdPrice를 ⑧ error와 ⑫ 필수로 올린다(일자별 lot 경로도 같은 조건). 엔진도 분자가 없으면 취득가액 0의 시나리오 A를 만들지 않게 막는다.",
+      "probe": "__tests__/zz-probe-stock/S8/carry.test.ts"
+    },
+    {
+      "id": "S8-02",
+      "title": "증여자 취득가액을 비운 채 이월과세가 적용으로 판정되면 결과 카드가 취득가액을 증여자 금액으로 승계했다고 적지만 실제 계산은 증여일 평가액을 쓴다",
+      "kind": "결함",
+      "severity": "low",
+      "locations": [
+        "components/calc/results/StockCarryoverComparisonCard.tsx:134",
+        "lib/tax-engine/stock-transfer/stock-carryover.ts:334",
+        "lib/calc/stock-transfer-tax-validate-step1.ts:442"
+      ],
+      "scenario": "중소기업 대주주(세율이 보유기간에 따라 달라지지 않음), 1년 이내 배우자 증여분 양도, 산정 방식 「실지거래가액」에서 증여자 취득가액을 비움(⑧은 warning). 증여자 자본적지출·증여세도 없음.",
+      "expected": "승계할 금액이 없으면 취득가액을 승계했다는 문구를 내지 않아야 한다. 계산상 취득가액은 증여일 평가액 800,000,000이다.",
+      "observed": "sme-blank: {\"warn\":[\"donorAcquisitionPrice\"],\"ap\":800000000,\"tax\":39500000,\"cd\":{\"outcome\":\"applied\",\"appliedTotalTax\":39500000,\"excludedTotalTax\":39500000}}. 카드는 applied이면 「취득가액을 증여자가 취득할 당시의 금액으로 승계하고, 세율 보유기간도 증여자 취득일부터」를 표시하고, donorAcquisitionPricePerShare가 없어 취득가액 행은 숨는다(카드 문구는 코드 확인).",
+      "reachable": "route 도달 실측",
+      "law": "소득세법 §97의2①1호",
+      "prior_check": "stock-carryover-97-2 계획의 warning 설계는 세액 영향이 없다는 전제이며 결과 문구 불일치는 다루지 않았다.",
+      "fix": "증여자 취득가액(또는 매매사례가액)이 없을 때는 카드 문구를 「증여자 취득가액 미입력 — 증여일 평가액으로 계산」으로 가르거나 ⑧에서 필수로 올린다.",
+      "probe": "__tests__/zz-probe-stock/S8/carry.test.ts"
+    },
+    {
+      "id": "S8-03",
+      "title": "주식 부담부증여 양도세 결과 카드가 비상장주식과 상장 대주주에도 과세 근거를 §94①3호가목2)로 적는다",
+      "kind": "결함",
+      "severity": "low",
+      "locations": [
+        "components/calc/results/BurdenedStockTransferTaxResultCard.tsx:203",
+        "components/calc/results/BurdenedStockTransferTaxResultCard.tsx:219"
+      ],
+      "scenario": "비상장주식 또는 상장 대주주 주식을 부담부증여로 계산한 뒤 산식 상세를 펼치거나 인쇄한다.",
+      "expected": "가목2)는 「대주주에 해당하지 아니하는 자가 증권시장에서의 거래에 의하지 아니하고 양도하는 주식등」이다. 비상장은 §94①3호나목, 상장 대주주는 가목1)로 적어야 한다.",
+      "observed": "하단 주석이 종목 구분과 무관하게 「※ 부담부증여(장외양도) — 장내 거래가 아닌 것으로 고정 (§94①3가목2)」를 고정 출력하고, 219행 위 203행의 과세 구분도 상장주식을 대주주 여부 없이 가목2로 적는다.",
+      "reachable": "정적 확인",
+      "law": "소득세법 §94①3호가목 「1) ... 주권상장법인의 대주주가 양도하는 주식등 2) 1)에 따른 대주주에 해당하지 아니하는 자가 증권시장에서의 거래에 의하지 아니하고 양도하는 주식등」, 나목 「주권비상장법인의 주식등」",
+      "prior_check": "gift-stock-burdened-transfer-tax 설계는 장외 고정만 정했고 비상장·대주주의 근거 표기는 다루지 않았다.",
+      "fix": "결과의 taxCategory에 따라 근거 문구를 가른다(하단 주석은 조문 표기를 빼거나 상장 비대주주일 때만 표시).",
+      "probe": ""
+    }
+  ],
+  "coverage": {
+    "read": [
+      "lib/tax-engine/stock-transfer/stock-carryover.ts",
+      "lib/tax-engine/stock-transfer/stock-carryover-solver.ts",
+      "lib/tax-engine/stock-transfer/stock-facility-right-carryover.ts",
+      "lib/tax-engine/stock-transfer/foreign-stock-carryover.ts",
+      "lib/tax-engine/stock-transfer/stock-related-party-adjust.ts",
+      "lib/tax-engine/stock-transfer/stock-related-party-acq-venue.ts",
+      "lib/tax-engine/stock-transfer/stock-deemed-profit-45-3.ts",
+      "lib/tax-engine/stock-transfer/stock-family-business.ts",
+      "lib/tax-engine/stock-transfer/stock-family-business-lot.ts",
+      "lib/tax-engine/stock-transfer/stock-family-business-input-check.ts",
+      "lib/tax-engine/stock-transfer/stock-taxed-gift-163-10.ts",
+      "lib/calc/stock-deemed-profit-45-3-form.ts",
+      "lib/calc/stock-transfer-tax-api-carryover.ts",
+      "lib/calc/stock-transfer-tax-api-related-party.ts",
+      "lib/calc/stock-transfer-tax-api-family-business.ts",
+      "lib/calc/stock-foreign-carryover.ts",
+      "lib/calc/stock-transfer-tax-validate-related-party.ts",
+      "lib/calc/stock-transfer-tax-validate-family-business.ts",
+      "lib/calc/stock-transfer-tax-validate-foreign-carryover.ts",
+      "lib/calc/stock-related-party-price-scope.ts",
+      "lib/calc/gift-burdened-stock-transfer-api.ts",
+      "lib/calc/gift-burdened-stock-unlisted.ts",
+      "components/calc/results/StockCarryoverComparisonCard.tsx",
+      "components/calc/results/BurdenedStockTransferTaxResultCard.tsx",
+      "components/calc/results/StockRelatedPartyPriceResultCard.tsx",
+      "stock-transfer-tax.ts·stock-transfer-aggregate.ts·validate-step1.ts의 이월과세·특수관계 관련 구간(발췌)"
+    ],
+    "not_covered": [
+      "특수관계인 가격 조정 입력 블록·미리보기(RelatedPartyPriceBlock/Preview), 이월과세 입력 카드(CarryoverGateFields/GiftTaxFields/DonorConversionSection), FamilyBusiness 입력 카드·FamilyBusinessImputedComparisonCard: 정독하지 않았다",
+      "lib/calc/stock-related-party-price-form.ts, stock-family-business.ts, stock-family-business-lots.ts: 정독하지 않았다",
+      "related-party-price-adjustment.ts 후반부와 bargain-transfer.ts 후반부",
+      "주식 부담부증여에서 증여자의 상속·합병 취득 기산점(§104②)은 ④가 purchase로 고정하며 설계 문서가 범위 밖으로 둔 항목이라 보고하지 않았다(비중소 대주주 1년 미만 30% 경계에 영향 가능)",
+      "국외주식 이월과세의 route 실측, 일자별 lot 이월과세의 route 실측(S8-01의 lot 경로 영향은 확인 필요)",
+      "§101① 부당행위계산은 특수관계 계획 Q-7에서 고지만 하기로 한 범위 밖, §101②는 별도 판정 계산기(gift-resale)라 화면 로직만 일부 확인",
+      "상증법 §66 담보 제공 주식의 부담부증여 평가",
+      "브라우저 화면 확인"
+    ]
+  },
+  "verified_ok": [
+    "국내 이월과세 게이트: 1년 초과·배우자·직계존비속 외 관계는 적용하지 않고 수증일 기산(route 실측: over1y tax 39,500,000, sibling tax 59,250,000)",
+    "§97의2②3호 비교는 전체 결정세액으로 하고 같으면 적용 유지(route 실측)",
+    "회원권 이월과세의 환산에서 증여자 취득 당시 시가표준액 누락은 ⑫가 400으로 막는다",
+    "증여세 상당액 한도는 영 §163의2②의 잔액 한도 구조와 같다(코드 대조)",
+    "주식 부담부증여 실지거래가액 취득가액은 A x B / C 분수 곱(영 §159①1호), 의제취득일 전 매수는 안분 후 금액에 §176의2④가 적용된다(route 실측 66,679,852)",
+    "주식 부담부증여 비중소 대주주 1년 미만은 30% 적용(route 실측)",
+    "과세받은 증여재산가액 가산(영 §163⑩1호)은 이월과세·의제취득일 전·부담부 등과의 결합을 ⑧·⑫·엔진 공통 함수로 막는다(코드 확인)"
+  ]
+}

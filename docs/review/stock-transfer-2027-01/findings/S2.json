@@ -1,0 +1,131 @@
+{
+  "axis": "S2",
+  "findings": [
+    {
+      "id": "S2-01",
+      "title": "양도가액을 합계로 넣고 취득가액을 일자별 다건으로 넣으면 1주당 단가를 반올림해 되곱하므로 양도가액과 세액이 계약 총액과 달라진다.",
+      "kind": "결정필요",
+      "severity": "medium",
+      "locations": [
+        "lib/calc/stock-transfer-tax-api.ts:250",
+        "app/calc/stock-transfer-tax/steps/Step2.tsx:473"
+      ],
+      "scenario": "비상장 중소 대주주, 주식 300,000주, 양도가액 합계(기본 입력 방식) 1,000,100,000, 취득 다건 1건 300,000주 × 100, 2020-03-02 취득, 2026-05-04 양도.",
+      "expected": "양도가액 = 실지거래가액 1,000,100,000. 과세표준 = 1,000,100,000 - 30,000,000 - 2,500,000 = 967,600,000. 산출세액 = 967,600,000 × 25% - 15,000,000 = 226,900,000.",
+      "observed": "P3 lots+합계 status=200 tp=1000200000 base=967700000 tax=226925000. 같은 값을 다건이 아닌 합계 취득으로 넣은 대조는 tp=1000100000 tax=226900000.",
+      "reachable": "route 도달 실측",
+      "law": "소득세법 §96① 「제94조제1항 각 호에 따른 자산의 양도가액은 그 자산의 양도 당시의 양도자와 양수자 간에 실지거래가액에 따른다.」",
+      "prior_check": "의도된 절충이다. Step2에 「±(양도주식수−1)원 잔돈 오차」 안내가 있고 커밋 dbb2b4184(2026-05-18, 제약 해제·잔돈 사전 고지)로 허용했다. 당초 설계(stock-transfer-acquisition-lots-only R-1)는 이 조합을 차단했다. 안내 문구는 1원 단위로 읽히지만 실측 차이는 양도가액 100,000원, 세액 25,000원이다.",
+      "fix": "lots-only 합성 양도 건에 합계 총액을 함께 실어 엔진이 총액을 정본으로 쓰게 한다(단건 합계 모드와 같은 규약). 유지한다면 사용자 확인이 필요하다.",
+      "probe": "__tests__/zz-probe-stock/S2/probe.test.ts"
+    },
+    {
+      "id": "S2-02",
+      "title": "매매사례가액 모드에서 사례가액을 비우면 화면에서 숨겨진 실가 모드의 1주당 취득가액이 매매사례가액으로 조용히 쓰인다.",
+      "kind": "결함",
+      "severity": "medium",
+      "locations": [
+        "lib/calc/stock-transfer-tax-api.ts:356",
+        "lib/calc/stock-transfer-tax-validate-step2.ts:533",
+        "lib/tax-engine/stock-transfer/stock-acquisition-basis.ts:349"
+      ],
+      "scenario": "실가·1주당 단가 방식에서 30,000을 입력한 뒤 취득가액 방식을 매매사례가액으로 바꾸고 「1주당 취득 매매사례가액」을 비워 둔다. 1주당 취득가액 칸은 이 모드에서 보이지 않는다.",
+      "expected": "매매사례가액 미입력이므로 계산 전에 차단해야 한다(새 폼과 같은 결과).",
+      "observed": "P1-B validate=[] status=200 ap=300000000 est=1000000 tax=39300000 (30,000 × 10,000주를 매매사례가액으로 계산). P1-C 같은 입력에서 잔존값만 없으면 status=400 「취득 매매사례 1주당 가액을 입력하세요」.",
+      "reachable": "route 도달 실측",
+      "law": "소득세법 시행령 §176의2③1호 「양도일 또는 취득일 전후 각 3개월 이내에 해당 자산(주권상장법인의 주식등은 제외한다)과 동일성 또는 유사성이 있는 자산의 매매사례가 있는 경우 그 가액」 (실가 모드에 남은 값은 매매사례가 아니다)",
+      "prior_check": "validate·엔진 주석에 legacy fallback(B11)으로 적혀 있다. 그러나 MarketSampleBlock에는 그 칸이 없어 사용자가 값을 보거나 지울 수 없고, 자동 fallback 금지 정책과도 어긋난다.",
+      "fix": "④⑧⑫에서 perShareAcquisitionPrice fallback을 없애거나, 구 이력 보호가 필요하면 normalize에서 sale_case 이력만 acquisitionMarketSamplePrice로 한 번 옮긴다.",
+      "probe": "__tests__/zz-probe-stock/S2/probe.test.ts"
+    },
+    {
+      "id": "S2-03",
+      "title": "일자별 다건 취득에서 양도가액 「교환」을 고를 수 있고 화면 검증은 통과하지만 서버가 400으로 막는다.",
+      "kind": "결함",
+      "severity": "medium",
+      "locations": [
+        "app/calc/stock-transfer-tax/steps/Step2.tsx:205",
+        "lib/api/stock-transfer-tax-refines.ts:446"
+      ],
+      "scenario": "비상장, 취득 입력 방식 「일자별 다건」 + 양도가액 「교환」(현금 500,000,000) 선택.",
+      "expected": "지원하지 않는 조합이면 화면에서 선택을 막거나 Step2에서 이유를 알려야 하고, 지원한다면 교환 합계로 계산해야 한다.",
+      "observed": "P2 validate=[] status=400, 메시지 transferLots.0.perShareTransferPrice 「Too small: expected number to be >0」 와 「분할 모드에서는 양도가액 모드로 교환을 지원하지 않습니다」. 사용자는 분할 모드를 켠 적이 없다.",
+      "reachable": "route 도달 실측",
+      "law": "",
+      "prior_check": "lots-only 계획·설계에서 합계×다건 조합만 다뤘고 교환×다건의 화면 차단은 찾지 못했다.",
+      "fix": "다건 취득이 켜지면 교환 라디오를 비활성화하고 ⑧에 같은 차단(사용자 말의 메시지)을 둔다.",
+      "probe": "__tests__/zz-probe-stock/S2/probe.test.ts"
+    },
+    {
+      "id": "S2-04",
+      "title": "상장 환산 안내문이 「실비 입력값은 무시됩니다」라고 하지만 실비가 환산취득가와 개산공제 합계보다 크면 실비가 필요경비로 적용된다.",
+      "kind": "결함",
+      "severity": "low",
+      "locations": [
+        "app/calc/stock-transfer-tax/steps/Step2.tsx:665"
+      ],
+      "scenario": "상장주식 환산취득가 모드의 Step2 안내문. Step3는 같은 모드에서 실비를 선택 입력받는다.",
+      "expected": "「(환산취득가+개산공제)보다 실제 경비가 크면 §97②2호 단서에 따라 실제 경비를 필요경비로 한다」고 안내해야 한다.",
+      "observed": "문구는 「실비 입력값은 무시됩니다」. P4(환산, 실비 300,000,000) swap=true exp=300000000 tax=39500000.",
+      "reachable": "정적 확인",
+      "law": "소득세법 §97②2호 단서 「다만, 제1항제1호나목에 따라 취득가액을 환산취득가액으로 하는 경우로서 가목의 금액이 나목의 금액보다 적은 경우에는 나목의 금액을 필요경비로 할 수 있다.」",
+      "prior_check": "Step3의 같은 안내는 단서를 맞게 적었다. Step2 문구만 단서 구현 전 표현으로 남아 있다.",
+      "fix": "Step2 문구를 Step3 안내와 같게 고친다.",
+      "probe": "__tests__/zz-probe-stock/S2/probe.test.ts"
+    },
+    {
+      "id": "S2-05",
+      "title": "매매사례 거래일이 취득일부터 역일 3개월 이내여도 90일을 넘으면 「전후 3개월 초과」 경고가 나온다.",
+      "kind": "결함",
+      "severity": "low",
+      "locations": [
+        "lib/tax-engine/stock-transfer/stock-valuation-market-sample.ts:66"
+      ],
+      "scenario": "취득일 2020-07-01, 매매사례 거래일 2020-10-01(정확히 3개월).",
+      "expected": "3개월 이내이므로 초과 경고가 없어야 한다.",
+      "observed": "P5 acquisitionDeltaDays=92, 경고 「시행령 §176의2③1호 본문 \"전후 3개월\" 초과. 결정·경정 단계 부인 가능성 안내.」 세액에는 영향 없음.",
+      "reachable": "route 도달 실측",
+      "law": "소득세법 시행령 §176의2③1호 「양도일 또는 취득일 전후 각 3개월 이내」",
+      "prior_check": "주석에 90일 기준 안내만 한다고 적힌 단순화다. 다만 문구가 조문 초과를 단정한다.",
+      "fix": "lib/tax-engine/utc-date의 달력 월 가감으로 ±3개월 범위를 판정한다.",
+      "probe": "__tests__/zz-probe-stock/S2/probe.test.ts"
+    }
+  ],
+  "coverage": {
+    "read": [
+      "lib/tax-engine/stock-transfer/stock-acquisition-basis.ts",
+      "lib/tax-engine/stock-transfer/stock-actual-acquisition.ts",
+      "lib/tax-engine/stock-transfer/stock-transfer-expenses.ts",
+      "lib/tax-engine/stock-transfer/stock-split-acquisition.ts",
+      "lib/tax-engine/stock-transfer/stock-split-acquisition-lots.ts",
+      "lib/tax-engine/stock-transfer/stock-taxed-gift-163-10.ts",
+      "lib/tax-engine/stock-transfer/stock-pre-deemed-acquisition.ts",
+      "lib/tax-engine/stock-transfer/stock-pre-deemed-lot-clause1.ts",
+      "lib/tax-engine/stock-transfer/stock-pre-deemed-lot-clause1-check.ts",
+      "lib/tax-engine/stock-transfer/stock-pre-deemed-lots-detail.ts",
+      "lib/tax-engine/stock-transfer/stock-deemed-acquisition-date.ts",
+      "lib/tax-engine/stock-transfer/stock-valuation-market-sample.ts",
+      "lib/tax-engine/stock-transfer/stock-capital-adjustments.ts",
+      "lib/calc/stock-transfer-tax-api.ts",
+      "lib/calc/stock-transfer-tax-validate-step2.ts",
+      "lib/api/stock-transfer-engine-input.ts",
+      "app/calc/stock-transfer-tax/steps/Step2.tsx (압축 전 전체 열람)",
+      "components/calc/stock-transfer/MarketSampleBlock.tsx"
+    ],
+    "not_covered": [
+      "단건 모드의 무상증자·감자 환산은 「표시 전용」 설계라 세액에 반영되지 않는다. 환산취득가 모드에서 취득·양도 시점의 1주당 단위가 다를 때(증자·감자 사이)의 환산 보정 필요 여부는 조문·해석례를 확인하지 못했다.",
+      "증권거래세 계산 모듈(securities-transaction-tax)은 읽지 않았다. probe에서는 빈 필요경비에 거래세가 자동 가산되지 않았다.",
+      "-api-acquisition-lot.ts 전체, related-party·filing·taxed-gift·facility·foreign-exit API 조각, stock-transfer-tax-refines.ts 전체는 읽지 않았다.",
+      "브라우저 화면 조작은 하지 않았다(route POST까지 실측).",
+      "뮤테이션을 통한 안전망 측정은 하지 않았다."
+    ]
+  },
+  "verified_ok": [
+    "환산·매매사례의 개산공제는 취득 당시 기준시가 × 1%이고 매매사례에는 §97②2호 단서(실비 교체)를 적용하지 않는다.",
+    "환산 모드에서 실비가 (환산취득가+개산공제)보다 크면 실비로 교체한다(P4 swap=true, 과세표준 197,500,000).",
+    "빈 필요경비에 증권거래세가 자동으로 더해지지 않아 이중 공제 경로는 probe에서 보이지 않았다.",
+    "의제취득일 전 상속·증여에 ② (생산자물가) 산식을 붙이지 않고 §163⑨ 평가액으로 가는 것은 계획서(Z-1b 재설계)에서 확정한 설계다.",
+    "단건 자본조정이 세액을 바꾸지 않는 것은 화면 힌트 「표시 전용」과 일치하며 주식수 불일치 경고가 나온다.",
+    "분할 취득(영 §163①5호) 계산은 ④⑤⑧과 엔진이 같은 술어로 끄고 켠다(정적 확인)."
+  ]
+}

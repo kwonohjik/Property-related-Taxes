@@ -1,0 +1,65 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(false) }));
+import { F, go, agg } from "./h";
+// 2,000주 × 90,000 = 180,000,000 · 증여 평가 60,000 · 증여자 단가 20,000 · 자본적지출 6,000,000 · 증여세 8,000,000/과세가액 120,000,000
+const CAR = { acquisitionDate: "2025-08-04", acquisitionCause: "carryover_gift", donorRelation: "lineal", donorAcquisitionDate: "2016-02-01", donorAcquisitionPrice: "20000", donorCapitalExpenditure: "6000000", giftTaxAmount: "8000000", transferredAssetValue: "120000000", giftTaxableValue: "120000000", perShareAcquisitionPrice: "60000" };
+const LOTC = { id: "a", acquisitionDate: "2025-08-04", acquisitionCause: "carryover_gift", shareCount: "2000", perShareAcquisitionPrice: "60000", donorRelation: "lineal", donorAcquisitionDate: "2016-02-01", donorAcquisitionPrice: "20000", donorCapitalExpenditure: "6000000", donorGiftTaxAmount: "8000000", donorGiftTaxableValue: "120000000" };
+const LOTP = { id: "a", acquisitionDate: "2025-08-04", acquisitionCause: "purchase", shareCount: "2000", perShareAcquisitionPrice: "60000" };
+const lots = { acquisitionActualInputMode: "lots" };
+it("G3-01", async () => {
+  await go("01 단건", F(CAR));
+  await go("01 매매+lot이월", F({ acquisitionDate: "2025-08-04", ...lots, acquisitionLots: [LOTC] }));
+  for (const m of ["fifo", "moving_avg", "specific"]) await go(`01 양쪽 ${m}`, F({ ...CAR, ...lots, costAllocationMethod: m, acquisitionLots: [LOTC], specificMatchings: m === "specific" ? [{ transferLotId: "x", acquisitionLotId: "a", shareCount: "2000" }] : [] }));
+  await go("01 양쪽 비상장", F({ ...CAR, ...lots, marketType: "unlisted", acquisitionLots: [LOTC] }));
+  await agg("01 양쪽 다종목1", [F({ ...CAR, ...lots, acquisitionLots: [LOTC] })]);
+  await go("01 1단계 이월+lot 매매(다른 취득 섞임)", F({ ...CAR, ...lots, acquisitionLots: [{ ...LOTC, shareCount: "1000" }, { ...LOTP, id: "b", acquisitionDate: "2021-03-02", shareCount: "1000", perShareAcquisitionPrice: "50000" }] }));
+  await go("01 분할전환 대조", F({ ...CAR, lotsMode: "split", costAllocationMethod: "fifo", acquisitionLots: [LOTC], transferLots: [{ id: "t", transferDate: "2026-04-20", shareCount: "2000", perShareTransferPrice: "90000" }] }));
+});
+it("G3-02", async () => {
+  const INH = { acquisitionDate: "2025-08-04", acquisitionCause: "inheritance", decedentAcquisitionDate: "2014-06-02", perShareAcquisitionPrice: "60000" };
+  await go("02 상속 단건", F(INH));
+  await go("02 상속 1단계+lot 매매", F({ ...INH, ...lots, acquisitionLots: [LOTP] }));
+  await go("02 lot 상속(1단계 매매)", F({ acquisitionDate: "2025-08-04", ...lots, acquisitionLots: [{ ...LOTP, acquisitionCause: "inheritance", decedentAcquisitionDate: "2014-06-02" }] }));
+  await go("02 이월 1단계+lot 매매", F({ ...CAR, ...lots, acquisitionLots: [LOTP] }));
+  await go("02 합병 1단계+lot 매매", F({ ...INH, acquisitionCause: "merger_split", preMergerAcquisitionDate: "2014-06-02", ...lots, acquisitionLots: [LOTP] }));
+  await go("02 이월 환산(분모 없음)+lot 매매", F({ ...CAR, donorAcquisitionMethod: "estimated", donorAcquisitionStdPrice: "15000", ...lots, acquisitionLots: [LOTP] }));
+  const r = await go("02 이월 1단계 배제→결과카드", F({ ...CAR, ...lots, acquisitionLots: [LOTP] }));
+  console.log("02 detail", JSON.stringify(r.r.carryoverDetail));
+});
+it("G3-03", async () => {
+  const inh = (d: string, o: any = {}) => F({ acquisitionDate: "2021-03-02", acquisitionCause: "inheritance", decedentAcquisitionDate: d, ...o });
+  await go("03 상속 정상", inh("2012-11-05"));
+  await go("03 상속 뒤", inh("2025-11-05"));
+  await go("03 양도 뒤", inh("2026-11-05"));
+  await go("03 합병 뒤", F({ acquisitionCause: "merger_split", preMergerAcquisitionDate: "2025-11-05" }));
+  await go("03 증여자 뒤", F({ ...CAR, donorAcquisitionDate: "2025-12-05" }));
+  await go("03 lot 상속 뒤", F({ ...lots, acquisitionLots: [{ id: "a", acquisitionDate: "2021-03-02", shareCount: "2000", perShareAcquisitionPrice: "50000", acquisitionCause: "inheritance", decedentAcquisitionDate: "2025-11-05" }] }));
+  await go("03 split lot 양도 뒤", F({ lotsMode: "split", costAllocationMethod: "fifo", acquisitionLots: [{ id: "a", acquisitionDate: "2021-03-02", shareCount: "2000", perShareAcquisitionPrice: "50000", acquisitionCause: "inheritance", decedentAcquisitionDate: "2026-11-05" }], transferLots: [{ id: "t", transferDate: "2026-04-20", shareCount: "2000", perShareTransferPrice: "90000" }] }));
+});
+it("G3-04", async () => {
+  await go("04 지분 130", F({ selfShareRatio: "130" }));
+  await go("04 합산 130", F({ isLargestShareholderGroup: true, combinedShareRatio: "130" }));
+  await go("04 기타자산 기준일 없음", F({ marketType: "other_asset", isHeavyRealEstateForRate: true, isMajorShareholder: false, priorYearEndDate: "" }));
+  await go("04 기타자산 기준일 있음", F({ marketType: "other_asset", isHeavyRealEstateForRate: true, isMajorShareholder: false }));
+  for (const v of ["0", ""]) await go(`04 취득평균 '${v}'`, F({ acquisitionMode: "estimated", acquisitionStdMode: "monthly_avg", transferDatePriceAvg1Month: "88000", acquisitionDatePriceAvg1Month: v }));
+  await go("04 양도평균 0", F({ acquisitionMode: "estimated", acquisitionStdMode: "monthly_avg", transferDatePriceAvg1Month: "0", acquisitionDatePriceAvg1Month: "40000" }));
+  for (const v of ["0", ""]) await go(`04 분할 단건주식수 '${v}'`, F({ lotsMode: "split", costAllocationMethod: "fifo", shareCount: v, acquisitionLots: [{ id: "a", acquisitionDate: "2021-03-02", shareCount: "2000", perShareAcquisitionPrice: "50000", acquisitionCause: "purchase" }], transferLots: [{ id: "t", transferDate: "2026-04-20", shareCount: "2000", perShareTransferPrice: "90000" }] }));
+  const BL = { marketType: "other_asset", isMajorShareholder: false, isQualifyingBlockShareholder: true, cumulativeTransferRatio: "60", blockShareholderRealEstateRatio: "60", blockShareholderOwnershipRatio: "60", aggregationFirstTransferDate: "2026-04-20" };
+  for (const k of ["blockShareholderRealEstateRatio", "blockShareholderOwnershipRatio", "cumulativeTransferRatio", "nblRatioOfCorpAssets"]) await go(`04 ${k} 130`, F({ ...BL, [k]: "130" }));
+});
+it("G3-05", async () => {
+  // 배우자 1,000주(증여자 20,000) · 직계 1,000주(증여자 85,000) · 평가 60,000 · 비상장 비대주주 비중소 20%
+  const o = { marketType: "unlisted", isMajorShareholder: false, selfShareRatio: "0.2", selfMarketCap: "50000000", isOnMarketTransaction: false };
+  const L1 = { id: "a", acquisitionDate: "2025-08-04", acquisitionCause: "carryover_gift", shareCount: "1000", perShareAcquisitionPrice: "60000", donorRelation: "spouse", donorAcquisitionDate: "2016-02-01", donorAcquisitionPrice: "20000" };
+  const L2 = { ...L1, id: "b", donorRelation: "lineal", donorAcquisitionPrice: "85000" };
+  await go("05 다건", F({ ...o, acquisitionDate: "2025-08-04", ...lots, acquisitionLots: [L1, L2] }));
+  await go("05 분할", F({ ...o, lotsMode: "split", costAllocationMethod: "fifo", acquisitionLots: [L1, L2], transferLots: [{ id: "t", transferDate: "2026-04-20", shareCount: "2000", perShareTransferPrice: "90000" }] }));
+  const one = (l: any) => F({ ...o, shareCount: "1000", acquisitionDate: l.acquisitionDate, acquisitionCause: "carryover_gift", perShareAcquisitionPrice: "60000", donorRelation: l.donorRelation, donorAcquisitionDate: l.donorAcquisitionDate, donorAcquisitionPrice: l.donorAcquisitionPrice });
+  await agg("05 두 종목", [one(L1), one(L2)]);
+});
+it("G3-06/07", async () => {
+  const c = (d: string, sale: string) => ({ ...lots, acquisitionDate: d, transferDate: sale, priorYearEndDate: "2024-12-31", filingDate: "2026-02-28", acquisitionLots: [{ id: "a", acquisitionDate: d, acquisitionCause: "carryover_gift", shareCount: "2000", perShareAcquisitionPrice: "60000", donorRelation: "spouse", donorAcquisitionDate: "2016-02-01", donorAcquisitionPrice: "20000" }] });
+  for (const d of ["2024-12-31", "2025-01-01"]) for (const m of ["fifo", "moving_avg", "specific"]) await go(`06 증여 ${d} ${m}`, F({ ...c(d, "2025-11-14"), costAllocationMethod: m, specificMatchings: m === "specific" ? [{ transferLotId: "x", acquisitionLotId: "a", shareCount: "2000" }] : [] }));
+  for (const m of ["fifo", "moving_avg", "specific"]) await go(`07 당일 ${m}`, F({ ...lots, acquisitionDate: "2026-04-20", costAllocationMethod: m, acquisitionLots: [{ ...LOTP, acquisitionDate: "2026-04-20" }], specificMatchings: m === "specific" ? [{ transferLotId: "x", acquisitionLotId: "a", shareCount: "2000" }] : [] }));
+});

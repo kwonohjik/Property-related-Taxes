@@ -1,0 +1,92 @@
+import { it } from "vitest";
+import { run, post, baseForm, log } from "./_h";
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const markets: [string, any][] = [
+  ["kospi", {}], ["kosdaq", {}], ["konex", {}], ["unlisted", {}], ["other_asset", { isQualifyingBlockShareholder: false, isHeavyRealEstateForRate: true }],
+];
+const causes: [string, any, any][] = [
+  ["purchase", {}, {}], ["rights_issue", {}, {}], ["bonus_taxed", {}, {}], ["bonus_untaxed", {}, {}],
+  ["inheritance", { decedentAcquisitionDate: "2015-01-05" }, { decedentAcquisitionDate: "2015-01-05" }],
+  ["gift", {}, {}],
+  ["carryover_gift",
+    { acquisitionDate: "2025-08-10", donorAcquisitionDate: "2018-01-05", donorRelation: "spouse", donorAcquisitionPrice: "10000", donorCapitalExpenditure: "500000", giftTaxAmount: "3000000", transferredAssetValue: "40000000", giftTaxableValue: "40000000" },
+    { acquisitionDate: "2025-08-10", donorAcquisitionDate: "2018-01-05", donorRelation: "spouse", donorAcquisitionPrice: "10000", donorCapitalExpenditure: "500000", donorGiftTaxAmount: "3000000", donorGiftTaxableValue: "40000000" }],
+  ["merger_split", { preMergerAcquisitionDate: "2016-02-02" }, { preMergerAcquisitionDate: "2016-02-02" }],
+];
+const acq: [string, any][] = [
+  ["actual/per", { acquisitionMode: "actual", acquisitionActualInputMode: "per_share" }],
+  ["actual/total", { acquisitionMode: "actual", acquisitionActualInputMode: "total", acquisitionTotalPrice: "40000000", perShareAcquisitionPrice: "" }],
+  ["sale_case", { acquisitionMode: "sale_case", acquisitionMarketSamplePrice: "38000", acquisitionMarketSampleDate: "@acq" }],
+  ...["monthly_avg", "halt_acquisition", "post_listing", "halt_transfer"].map((m) => ["estimated/" + m, {
+    acquisitionMode: "estimated", acquisitionStdMode: m, transferDatePriceAvg1Month: "95000", acquisitionDatePriceAvg1Month: "35000",
+    listingDate: "2024-03-04", listingDatePriceAvg1Month: "60000", unlistedValuationMode: "simple", unlistedDetailMode: "simple",
+    transferYearNetIncomePerShare: "9000", transferYearNetAssetPerShare: "80000", listingYearNetIncomePerShare: "6000", listingYearNetAssetPerShare: "50000",
+    acquisitionYearNetIncomePerShare: "3000", acquisitionYearNetAssetPerShare: "30000",
+  }] as [string, any]),
+];
+it("grid single", async () => {
+  const tally: Record<string, number> = {};
+  for (const [m, mo] of markets) for (const maj of [true, false]) for (const [c, co] of causes) for (const [a, ao] of acq) for (const td of ["2026-05-10"]) {
+    const f: any = { ...baseForm, marketType: m, isMajorShareholder: maj, isOnMarketTransaction: false, ...(maj ? {} : { selfShareRatio: "0.1", selfMarketCap: "100000000" }), ...mo, ...ao, acquisitionCause: c, ...co, transferDate: td };
+    if (f.acquisitionMarketSampleDate === "@acq") f.acquisitionMarketSampleDate = f.acquisitionDate;
+    const x = await run(f);
+    const key = `${m}|${maj ? "대" : "소"}|${c}|${a}`;
+    const ok8 = x.errs.length === 0, ok12 = x.status === 200;
+    tally[`${ok8}/${x.status}`] = (tally[`${ok8}/${x.status}`] ?? 0) + 1;
+    if (ok8 !== ok12) log("MISMATCH", key, ok8 ? "⑧통과" : x.errs.map((e) => e.message), x.status, JSON.stringify(x.json?.error ?? "").slice(0, 300));
+    else if (!ok8) log("BF1", key, x.errs.map((e) => e.message));
+    if (ok12) inv(key, x);
+    if (ok12 && ok8) await one(key, x);
+  }
+  log("TALLY single", tally);
+}, 600000);
+
+export function inv(key: string, x: any) {
+  const r = x.r;
+  for (const k of ["transferPrice", "acquisitionPrice", "expenses", "transferIncome", "taxBase", "calculatedTax", "finalTax", "localIncomeTax"]) {
+    const v = r[k]; if (!Number.isFinite(v) || !Number.isInteger(v)) log("NONINT", key, k, v);
+  }
+  if (r.transferPrice - r.acquisitionPrice - r.expenses !== r.transferIncome) log("GAIN", key, r.transferPrice, r.acquisitionPrice, r.expenses, r.transferIncome, "tb", r.taxBase, "swap", r.expenseSwapApplied ?? "");
+}
+export async function one(key: string, x: any) {
+  const agg = await post({ items: [x.body], deductionMode: "aggregate" });
+  if (agg.status !== 200) { log("AGG-FAIL", key, agg.status, JSON.stringify(agg.json).slice(0, 300)); return; }
+  const R = agg.json.result;
+  if (x.r.finalTax !== R.totalFinalTax || x.r.localIncomeTax !== R.totalLocalIncomeTax || x.r.taxBase !== R.totalTaxBase || x.r.transferIncome !== R.totalTransferIncome) log("AGG-DIFF", key, [x.r.transferIncome, x.r.taxBase, x.r.finalTax, x.r.localIncomeTax], [R.totalTransferIncome, R.totalTaxBase, R.totalFinalTax, R.totalLocalIncomeTax]);
+}
+
+const tl = (k: number) => k === 1 ? [{ id: "t1", transferDate: "2026-05-10", shareCount: "1000", perShareTransferPrice: "100000", transferStdPricePerShare: "95000" }]
+  : [{ id: "t1", transferDate: "2026-02-10", shareCount: "400", perShareTransferPrice: "100000", transferStdPricePerShare: "95000" }, { id: "t2", transferDate: "2026-05-10", shareCount: "600", perShareTransferPrice: "100001", transferStdPricePerShare: "95000" }];
+it("grid lots", async () => {
+  const tally: Record<string, number> = {};
+  for (const [m, mo] of markets) for (const maj of [true, false]) for (const [c, co, lo] of causes) for (const [c2, , lo2] of causes) for (const method of ["fifo", "specific", "moving_avg"]) for (const mode of ["lots1", "split1", "split2"]) for (const staleCause of ["purchase", "carryover_gift"]) {
+    if (c === "bonus_untaxed" || c2 === "bonus_untaxed") continue;
+    if (staleCause !== "purchase" && (c !== "purchase" || method === "specific")) continue;
+    const stale = causes.find((z) => z[0] === staleCause)!;
+    const lots = [
+      { id: "a1", acquisitionDate: "2022-03-10", acquisitionCause: c, shareCount: "500", perShareAcquisitionPrice: "40000", ...lo },
+      { id: "a2", acquisitionDate: "2025-09-20", acquisitionCause: c2, shareCount: "800", perShareAcquisitionPrice: "50001", ...lo2, ...(c2 === "carryover_gift" ? { acquisitionDate: "2025-09-20" } : {}) },
+    ];
+    const ts = tl(mode === "split2" ? 2 : 1);
+    const tid = mode === "lots1" ? "__synth_single_transfer__" : "t1";
+    const match = method !== "specific" ? [] : mode === "split2"
+      ? [{ transferLotId: "t1", acquisitionLotId: "a2", shareCount: "400" }, { transferLotId: "t2", acquisitionLotId: "a1", shareCount: "300" }, { transferLotId: "t2", acquisitionLotId: "a2", shareCount: "300" }]
+      : [{ transferLotId: tid, acquisitionLotId: "a1", shareCount: "300" }, { transferLotId: tid, acquisitionLotId: "a2", shareCount: "700" }];
+    const f: any = { ...baseForm, marketType: m, isMajorShareholder: maj, isOnMarketTransaction: false, ...(maj ? {} : { selfShareRatio: "0.1", selfMarketCap: "100000000" }), ...mo,
+      acquisitionCause: staleCause, ...stale[1], ...(staleCause !== "purchase" ? {} : {}),
+      lotsMode: mode === "lots1" ? "single" : "split", acquisitionActualInputMode: mode === "lots1" ? "lots" : "per_share", perShareAcquisitionPrice: "",
+      costAllocationMethod: method, acquisitionLots: lots, transferLots: mode === "lots1" ? [] : ts, specificMatchings: match, transferDate: "2026-05-10" };
+    const x = await run(f);
+    const key = `${m}|${maj ? "대" : "소"}|${c}+${c2}|${method}|${mode}|${staleCause}`;
+    const ok8 = x.errs.length === 0, ok12 = x.status === 200;
+    tally[`${ok8}/${x.status}`] = (tally[`${ok8}/${x.status}`] ?? 0) + 1;
+    if (ok8 !== ok12) log("MISMATCH", key, ok8 ? "⑧통과" : x.errs.map((e) => e.message), x.status, JSON.stringify(x.json?.error ?? x.json).slice(0, 300));
+    else if (!ok8) log("BOTHFAIL", key, x.errs.map((e) => e.message));
+    if (ok12) inv(key, x);
+    if (ok12 && ok8) await one(key, x);
+    if (m === "unlisted" && maj && ok12) log("VAL", key, x.r.transferPrice, x.r.acquisitionPrice, x.r.expenses, x.r.taxBase, x.r.calculatedTax);
+  }
+  log("TALLY lots", tally);
+}, 900000);
+it("keys", async () => { const x = await run(baseForm); log("KEYS", Object.fromEntries(Object.entries(x.r).filter(([, v]) => typeof v === "number"))); 
+ const agg = await post({ items: [x.body], deductionMode: "aggregate" }); log("AKEYS", Object.fromEntries(Object.entries(agg.json.result ?? {}).filter(([, v]) => typeof v === "number"))); });

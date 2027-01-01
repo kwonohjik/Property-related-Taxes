@@ -1,0 +1,14 @@
+import { it } from "vitest";
+import { run, post, baseForm, log } from "./_h";
+it("rp", async () => {
+  const b = { ...baseForm, marketType: "unlisted", isOnMarketTransaction: false, transferTotalPrice: "200000000" };
+  const c: Record<string, [object, number]> = {
+    "고가양도 특수관계인 시가1억": [{ transferRelatedKind: "related_person", transferMarketValue: "100000000" }, 130_000_000],
+    "고가양도 특수관계없음 시가1억": [{ transferRelatedKind: "unrelated", transferMarketValue: "100000000", transferJustifiableReason: "none" }, 200_000_000],
+    "고가양도 법인 처분 있음": [{ transferRelatedKind: "related_corp", transferMarketValue: "100000000", transferCorpDisposition: "yes" }, 100_000_000],
+    "고가양도 경계 차액=30%": [{ transferRelatedKind: "related_person", transferMarketValue: "153846154" }, 0],
+    "저가양수 특수관계인 시가1억(대가4천)": [{ acqRelatedKind: "related_person", acqMarketValue: "100000000", acqGiftTaxed: "yes", acqWholeSold: "yes" }, 70_000_000],
+    "저가양수 법인 처분 6천": [{ acqRelatedKind: "related_corp", acqMarketValue: "100000000", acqCorpDisposition: "yes", acqCorpDispositionAmount: "60000000" }, 100_000_000],
+  };
+  for (const [k, [o, exp]] of Object.entries(c)) for (const mode of ["per_share", "total"]) { const x = await run({ ...b, ...o, acquisitionActualInputMode: mode, acquisitionTotalPrice: "40000000" }); const a = x.status === 200 ? await post({ items: [x.body], deductionMode: "aggregate" }) : null; log(k, mode, x.errs.map((e) => e.message), x.status, "tp", x.r?.transferPrice, "ap", x.r?.acquisitionPrice, "tax", x.r?.calculatedTax, "agg", a?.json.result?.totalFinalTax, "기대", exp); }
+});

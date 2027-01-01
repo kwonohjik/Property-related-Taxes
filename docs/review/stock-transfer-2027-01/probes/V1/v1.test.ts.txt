@@ -1,0 +1,60 @@
+import { it } from "vitest";
+import { NextRequest } from "next/server";
+import { POST } from "@/app/api/calc/stock-transfer/route";
+import { createInitialStockFormData } from "@/lib/stores/calc-wizard-stock-form";
+import { normalizeStockFormData } from "@/lib/stores/calc-wizard-stock-normalize";
+import { buildStockTransferApiBody } from "@/lib/calc/stock-transfer-tax-api";
+import { validateAllSteps } from "@/lib/calc/stock-transfer-tax-validate";
+import { computeAutoIsMajor } from "@/components/calc/stock-transfer/major-sync";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+
+const common = {
+  securityName: "가나", transferDate: "2026-05-20", priorYearEndDate: "2025-12-31", acquisitionDate: "2021-03-02",
+  shareCount: "20000", totalIssuedShares: "1000000",
+  transferActualInputMode: "total", transferTotalPrice: "500000000",
+  acquisitionActualInputMode: "total", acquisitionTotalPrice: "97500000",
+  actualExpenses: "0", filingDate: "2026-08-31",
+};
+/* eslint-disable @typescript-eslint/no-explicit-any */
+async function run(name: string, over: Record<string, unknown>) {
+  let form: any = normalizeStockFormData({ ...createInitialStockFormData(), ...common, ...over } as any);
+  const auto = computeAutoIsMajor(form, {}); // 화면 동기화와 같은 값
+  if (auto !== undefined) form = { ...form, isMajorShareholder: auto };
+  const v = validateAllSteps(form).map((e) => `${e.severity}:${e.message}`);
+  const body = buildStockTransferApiBody(form);
+  const res = await POST(new NextRequest("http://localhost/api/calc/stock-transfer", { method: "POST", body: JSON.stringify(body), headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" } }));
+  const j: any = await res.json(); const r = j.result;
+  console.log(name, "| auto", auto, "| FE8", JSON.stringify(v), "|", res.status, r ? JSON.stringify({ cat: r.taxCategory, ex: r.isExempt, why: r.exemptReason, s94: r.appliedSection94, base: r.taxBase, tax: r.calculatedTax, fin: r.finalTax, thr: r.appliedThreshold, stx: [r.securitiesTransactionTax?.totalTax, r.securitiesTransactionTax?.appliedRateNum, r.securitiesTransactionTax?.appliedAgriRateNum], w: r.warnings }) : JSON.stringify(j).slice(0, 900));
+}
+it("V1", async () => {
+  const K = { marketType: "unlisted", isKOTCTrading: true, isSmallMediumEnterprise: true };
+  await run("01a K-OTC 중소 30% 소액ON", { ...K, isListedSmallShareholder: true, selfShareRatio: "30" });
+  await run("01b 시총60억 지분1% 소액ON", { ...K, isListedSmallShareholder: true, selfShareRatio: "1", selfMarketCap: "6000000000" });
+  await run("01c 시총20억 지분1% 소액ON (§157③ 비해당=비과세가 맞음)", { ...K, isListedSmallShareholder: true, selfShareRatio: "1", selfMarketCap: "2000000000" });
+  await run("01d 지분3.9% 소액ON", { ...K, isListedSmallShareholder: true, selfShareRatio: "3.9", selfMarketCap: "100000000" });
+  await run("01e 30% 소액OFF", { ...K, selfShareRatio: "30" });
+  await run("01f 지분1% 소액OFF", { ...K, selfShareRatio: "1", selfMarketCap: "100000000" });
+  await run("01g 시총20억 소액OFF", { ...K, selfShareRatio: "1", selfMarketCap: "2000000000" });
+  const L = { marketType: "kospi", selfShareRatio: "0.1", selfMarketCap: "100000000" };
+  await run("02a 기본 장내", L);
+  await run("02b ATS ON", { ...L, isKOTCTrading: true });
+  await run("02c ATS ON+숨은 장외", { ...L, isKOTCTrading: true, isOnMarketTransaction: false });
+  await run("02d ATS ON+벤처", { ...L, isKOTCTrading: true, isVentureCompany: true });
+  await run("02e 대주주 ATS+숨은 장외", { marketType: "kospi", selfShareRatio: "3", isKOTCTrading: true, isOnMarketTransaction: false });
+  await run("02f 2025-04-01 ATS ON", { ...L, isKOTCTrading: true, transferDate: "2025-04-01", priorYearEndDate: "2024-12-31", filingDate: "2025-08-31" });
+  for (const sme of [true, false]) {
+    await run(`03a 비상장 2% sme=${sme}`, { marketType: "unlisted", isSmallMediumEnterprise: sme, selfShareRatio: "2" });
+    await run(`03b 비상장 합산5% sme=${sme}`, { marketType: "unlisted", isSmallMediumEnterprise: sme, selfShareRatio: "2", isLargestShareholderGroup: true, combinedShareRatio: "5" });
+  }
+  await run("04a 코스피 0.5% 장내", { marketType: "kospi", selfShareRatio: "0.5" });
+  await run("04b 코스피 1.2% 장내", { marketType: "kospi", selfShareRatio: "1.2" });
+  await run("05 코스피 장외 2026", { ...L, isOnMarketTransaction: false });
+  await run("05 코스피 장외 2027", { ...L, isOnMarketTransaction: false, transferDate: "2027-01-05", priorYearEndDate: "2026-12-31", filingDate: "2027-08-31" });
+  await run("06 기준일 2000 split_new_entity", { marketType: "kospi", selfShareRatio: "1.2", judgmentBasis: "split_new_entity", judgmentDateOverride: "2010-06-30" });
+  const lot = [{ id: "a", acquisitionDate: "2021-03-02", shareCount: "20000", perShareAcquisitionPrice: "4875", acquisitionCause: "purchase" }];
+  const ex = { marketType: "unlisted", selfShareRatio: "1", transferPriceMode: "exchange", exchangeCash: "500000000", transferTotalPrice: "" };
+  await run("2-03a 다건+교환", { ...ex, acquisitionActualInputMode: "lots", acquisitionLots: lot });
+  await run("2-03b 다건+교환, 실가로 입력했던 총액 남음", { ...ex, transferTotalPrice: "500000000", acquisitionActualInputMode: "lots", acquisitionLots: lot });
+  await run("2-03c 합계+교환", ex);
+  await run("2-03d 다건+실가", { marketType: "unlisted", selfShareRatio: "1", acquisitionActualInputMode: "lots", acquisitionLots: lot });
+});

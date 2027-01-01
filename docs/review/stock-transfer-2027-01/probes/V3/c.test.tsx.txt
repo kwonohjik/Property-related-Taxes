@@ -1,0 +1,23 @@
+/** @vitest-environment jsdom */
+import React, { useState } from "react";
+import { it, vi, afterEach } from "vitest";
+import { render, cleanup, fireEvent, waitFor } from "@testing-library/react";
+vi.mock("@/lib/kiwoom/tr/ka10001", () => ({ fetchStockInfo: vi.fn(async ({ stockCode }: any) => ({ stockCode, stockName: "X", marketType: "kospi", marketCap: 1, listedShares: 1, tradingHalt: false, adminIssue: true })) }));
+vi.mock("@/lib/kiwoom/tr/ka10081", () => ({ fetchDailyChart: vi.fn(async () => []) }));
+import { POST as P1 } from "@/app/api/kiwoom/transfer-1month/route";
+import { KiwoomAutoFetchButton } from "@/components/calc/stock-transfer/KiwoomAutoFetchButton";
+import { log, mk, run } from "./h";
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+it("S6-03 da", async () => {
+  const da = { marketType: "kosdaq", acquisitionMode: "actual", acquisitionActualInputMode: "total", acquisitionTotalPrice: "100000000", transferTotalPrice: "600000000", isQualifyingBlockShareholder: true, blockShareholderRealEstateRatio: "65", blockShareholderOwnershipRatio: "70", cumulativeTransferRatio: "60", aggregationFirstTransferDate: "2025-05-01",
+    priorTransferPrice: "600000000", priorAcquisitionPrice: "100000000", priorExpenses: "0", priorShareCount: "300", shareCount: "300", totalIssuedShares: "1000", transferDate: "2026-03-10", filingDate: "2026-05-31" };
+  for (const t of ["0", "99500000"]) { const x = await run(mk({ ...da, priorMajorShareholderTax: t })); log("S6-03 DA prior", t, x.v, x.s as any); }
+});
+it("S3-05 ui", async () => {
+  let cur: any;
+  vi.stubGlobal("fetch", async (_u: string, i: any) => P1(new Request("http://x", i)));
+  const H = () => { const [f, s] = useState<any>(mk({ marketType: "kospi" })); cur = f; return <KiwoomAutoFetchButton securityCode="900009" transferDate={f.transferDate} marketType={f.marketType} tradingHalt={f.kiwoomTradingHalt} onFill={(p) => s((q: any) => ({ ...q, ...p }))} />; };
+  const { container, getByRole } = render(<H />); fireEvent.click(getByRole("button"));
+  await waitFor(() => { if (!cur.kiwoomTradingHalt) throw 0; });
+  log("S3-05 ui", container.textContent!, "disabled", (getByRole("button") as HTMLButtonElement).disabled);
+});
