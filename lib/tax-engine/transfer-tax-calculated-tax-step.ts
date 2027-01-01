@@ -4,7 +4,7 @@
 import { RATE_SPECIAL_REDUCTION_IDS } from "./transfer-reductions/income-deduction-router";
 import { resolveSplitAwareTax, buildCalculatedTaxStep } from "./transfer-tax-split-rate";
 import { adoptedSplitReductionTiers } from "./transfer-tax-split-reduction-parts";
-import { basicOrdersOf, resolveFavorableTax } from "./transfer-tax-104-5-after-reduction";
+import { basicOrdersOf, resolveFavorableTax, TOTAL_BURDEN_TIE_NOTICE } from "./transfer-tax-104-5-after-reduction";
 import type { BasicOrder } from "./transfer-tax-104-5-after-reduction";
 import { selectActiveIncomeDeduction, applyIncomeDeductionSurtax } from "./transfer-tax-income-deduction-details";
 import { resolveTaxBeforeIncomeDeduction } from "./transfer-tax-income-deduction-surtax-step";
@@ -94,9 +94,16 @@ export function runCalculatedTaxStep(args: {
           after: tax.calculatedTax,
         }).ruralSurtax
       : 0;
+  /** 감면이 산출세액 전부면 1호 · 2호가 감면 후 0원 동률일 수 있다 — 총 납부세액으로 갈라야 한다. */
+  const fullyReduced = () => {
+    const tax = resolveTax({});
+    const { reductionAmount } = reduce(tax);
+    return reductionAmount > 0 && reductionAmount >= tax.calculatedTax;
+  };
   // 감면 순위가 있으면 후보가 하나여도 §104⑤ 감면 차감 후 비교를 거친다.
-  const favorable = partReductionTiers || orders.length > 1 ? resolveFavorableTax(input, orders, resolveTax, reduce, surtaxOf) : undefined;
+  const favorable = partReductionTiers || orders.length > 1 || (!input.skipBasicDeduction && fullyReduced()) ? resolveFavorableTax(input, orders, resolveTax, reduce, surtaxOf) : undefined;
   const taxResult = favorable?.tax ?? resolveTax({});
+  if (favorable?.byTotalBurden) warnings.push(TOTAL_BURDEN_TIE_NOTICE);
   if (splitDetail) splitDetail.partRateBasisApplied = taxResult.partRateBasisApplied; // D1-3 「세율 기산일」 표시 게이트
   if (rateSpecialActive && taxResult.splitPartDetail?.chosen === "per_asset") warnings.push(unsoldExcessLandRateNotice(incomeDeduction.eligibleId!));
   // §98①1호 — 중과 우선(Q-11 (b)) 또는 기본세율 비교(Q-10 (b)) 고지. 비교값은 같은 경로·같은 과세표준에서 20% 강제만 뺀 산출세액이다.

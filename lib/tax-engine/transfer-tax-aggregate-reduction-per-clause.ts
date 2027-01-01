@@ -325,6 +325,49 @@ export function perClauseRowsOf(
   return { rows, weights };
 }
 
+/**
+ * 전액 감면인데 원 미만 절사로 남은 원 — 세액의 크고 작음을 법이 가르는 곳(§104⑤ 감면 후 비교 · §97의2②3호)에서만 뺀다(감면 · 결정세액 금액은 그대로).
+ * 한 과세표준 D를 감면대상소득이 전부 채우면 감면세액의 합은 산출세액 A다(소득세법 §90① — (B − C) ÷ D = 1). 유형 · 호 행마다 원 미만을
+ * 따로 버리면 1~2원이 남아, 정확히는 같은 1호 · 2호를 그 잔액이 골랐다(산출 · 감면세액이 수백만 원 달라진다).
+ * 조특법 §133 한도에 잘리는 유형이 끼면 세액이 실제로 남으므로 세지 않는다.
+ */
+export function truncatedFullCoverageWon(args: {
+  rawByType: ReadonlyMap<string, number>;
+  cappedByType: ReadonlyMap<string, number>;
+  /** 유형별 (B − C) × E — 합산 산식일 때의 분자 */
+  numeratorOf: (type: string) => number;
+  clauseByType: ReadonlyMap<string, { rows: ReductionClauseRow[] }>;
+  calculatedTax: number;
+  taxBase: number;
+}): number {
+  const sharedBase = new Map<string, { tax: number; taxBase: number; numerator: number; raw: number; capped: boolean }>();
+  for (const [type, raw] of args.rawByType) {
+    const capped = (args.cappedByType.get(type) ?? 0) < raw;
+    const rows = args.clauseByType.get(type)?.rows ?? [
+      { clauseLabel: "", calculatedTax: args.calculatedTax, taxBase: args.taxBase, numerator: args.numeratorOf(type), raw },
+    ];
+    for (const row of rows) {
+      const key = `${row.clauseLabel}|${row.calculatedTax}|${row.taxBase}`;
+      const group = sharedBase.get(key) ?? { tax: row.calculatedTax, taxBase: row.taxBase, numerator: 0, raw: 0, capped: false };
+      group.numerator += row.numerator;
+      group.raw += row.raw;
+      group.capped ||= capped;
+      sharedBase.set(key, group);
+    }
+  }
+  return [...sharedBase.values()].reduce(
+    (sum, g) => (g.capped || g.taxBase <= 0 || g.numerator < g.taxBase ? sum : sum + Math.max(0, g.tax - g.raw)),
+    0,
+  );
+}
+
+/**
+ * 두 신고의 결정세액을 「어느 쪽이 적은가」로 가를 때 쓰는 값 — 전액 감면의 절사 잔액을 뺀다. §97의2②3호(「적은 경우」) 판정이 쓴다.
+ * 잔액을 둔 채 견주면 둘 다 정확히는 0원인데 1원 차이로 이월과세가 배제된다.
+ */
+export const comparableDeterminedTaxOf = (r: { determinedTax: number; floorResidueWon?: number }) =>
+  Math.max(0, r.determinedTax - (r.floorResidueWon ?? 0));
+
 /** 호에 귀속된 감면소득 한 조각 — 보통 자산 하나, 파트별 귀속이면 파트 하나다. */
 type ClauseSlice = { i: number; buckets: ReducibleIncomeBucket[]; basic: number };
 
