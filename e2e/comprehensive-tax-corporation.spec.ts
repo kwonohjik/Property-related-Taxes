@@ -1,6 +1,10 @@
 import { test, expect, type Page } from "@playwright/test";
 import { selectAssessmentYear } from "./_helpers/comprehensive-year";
 import { openHouseModal, closeHouseModal } from "./_helpers/tax-flow";
+import { pinClockTo2026 } from "./_helpers/pin-clock-2026";
+
+// 시료가 2026년 과세연도다 — 기본 과세연도(올해)가 해마다 바뀌어도 같은 화면을 본다
+test.beforeEach(({ page }) => pinClockTo2026(page));
 
 /**
  * 종합부동산세 법인 §9② E2E (Phase B → §4의4 자동판정 전환 후)
