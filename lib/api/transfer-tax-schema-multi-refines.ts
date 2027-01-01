@@ -30,8 +30,6 @@ import { MULTI_DEMOLISHED_UNSUPPORTED_MESSAGE } from "@/lib/calc/multi-transfer-
 import { MULTI_USAGE_CHANGED_UNSUPPORTED_MESSAGE } from "@/lib/calc/multi-transfer-support-messages";
 import { MULTI_NEW_HOUSING_PRE_2016_UNSUPPORTED_MESSAGE } from "@/lib/calc/multi-transfer-support-messages";
 import { isMultiBlockedNewHousingReduction } from "@/lib/calc/multi-transfer-support-messages";
-import { MULTI_FLAT20_WITH_TAX_REDUCTION_MESSAGE } from "@/lib/calc/multi-flat20-reduction-scope";
-import { flat20WithTaxReductionIndexes } from "@/lib/calc/multi-flat20-reduction-scope";
 
 /**
  * 키 → 거부 사유(없으면 null). 사유가 나오는 경우는 **단건 route가 그 값으로 다른 경로를 타는 경우**다.
@@ -83,7 +81,6 @@ export const MULTI_REJECT_RULES: Record<string, (v: unknown, data?: Record<strin
   usageChangedBeforeBalance: whenPresent(MULTI_USAGE_CHANGED_UNSUPPORTED_MESSAGE),
   familyBusinessInheritance: whenPresent(MULTI_FAMILY_BUSINESS_UNSUPPORTED_MESSAGE),
   // 미분양주택 감면(§98 계열·§99의2)은 막지 않는다 — 집계가 세율 특칙까지 단건과 같이 계산한다(US-39 · anchor `multi-unsold-98-series`).
-  //   §98 20% 주택 + 다른 건의 세액감면 조합만 신고 단위로 막는다({@link refineMultiFlat20WithTaxReduction}).
   // §99·§99의3은 2016.1.1. 이후 양도분만 연다(NH-72 · Q-16) — ⑧ `validateMultiSupportedMode`와 같은 술어.
   reductions: (v, data) =>
     Array.isArray(v) && v.some((r) => isMultiBlockedNewHousingReduction((r as { type?: string })?.type ?? "", data?.transferDate))
@@ -145,20 +142,5 @@ export function refineMultiUnsupported(data: Record<string, unknown>, ctx: z.Ref
   for (const [key, reasonOf] of Object.entries(MULTI_REJECT_RULES)) {
     const message = reasonOf(data[key], data);
     if (message) ctx.addIssue({ code: z.ZodIssueCode.custom, path: [key], message });
-  }
-}
-
-/** 신고 단위 거부 — §98 20% 주택과 다른 건의 세액감면이 함께 있는 조합. ⑧ `multiPropertyBlockMessages`와 같은 술어·문구. */
-export function refineMultiFlat20WithTaxReduction(
-  properties: readonly { reductions?: readonly { type: string }[]; generalBuildingShares?: readonly { reductions?: readonly { type: string }[] }[]; acquisitionDate?: string; transferDate?: string }[],
-  ctx: z.RefinementCtx,
-): void {
-  const facts = properties.map((p) => ({
-    reductionTypes: [...(p.reductions ?? []), ...(p.generalBuildingShares ?? []).flatMap((s) => s.reductions ?? [])].map((r) => r.type),
-    acquisitionDate: p.acquisitionDate,
-    transferDate: p.transferDate,
-  }));
-  for (const i of flat20WithTaxReductionIndexes(facts)) {
-    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["properties", i, "reductions"], message: MULTI_FLAT20_WITH_TAX_REDUCTION_MESSAGE });
   }
 }

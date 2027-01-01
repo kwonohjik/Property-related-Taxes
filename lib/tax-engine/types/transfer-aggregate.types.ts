@@ -562,6 +562,8 @@ export interface ReductionBreakdownEntry {
    * 호가 둘 이상이면 두 필드는 호별 값의 합이라 산식이 성립하지 않는다 — `clauseRows`로 표시한다.
    */
   clauseBasis?: "per_clause";
+  /** 합산 산식의 A·D에서 조특법 §98 20% 세율 자산의 세액·과세표준을 뺐는가 — 표시용 */
+  excludesFlat20?: true;
   /** 호별 산정 행 — `clauseBasis === "per_clause"`일 때만 있다. */
   clauseRows?: ReductionClauseRow[];
   /**

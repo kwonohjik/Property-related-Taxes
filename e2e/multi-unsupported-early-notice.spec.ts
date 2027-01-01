@@ -4,6 +4,7 @@
  *   MU-E1 겸용주택 건: 목록에 사유 + 편집 화면에 같은 사유(종전에는 「세액 계산」을 눌러야 나왔다). 일반 토지 건에는 없다.
  *   MU-E2 §98(20%) 주택 + 토지: 안내 없이 「세액 계산」 200 · 결정세액 97,560,000 (종전 차단)
  *   MU-E3 §98의7 주택(5년 뒤 양도) + 토지: 200 · 감면 카드와 농어촌특별세가 결과에 나온다
+ *   MU-E4 §98(20%) 주택 + 수용 토지: 안내 없이 200 · 감면세액 7,269,000(20% 주택과 나눠 산정 — 종전 차단)
  */
 import { test, expect, type Page } from "@playwright/test";
 import { makeDefaultAsset } from "../lib/stores/calc-wizard-asset-factory";
@@ -95,4 +96,22 @@ test("MU-E3: §98의7 주택(5년 뒤 양도) + 토지 — 감면 카드·농어
   await expect(page.getByText(/§98의7/).first()).toBeAttached();
   await expect(page.getByText(/별도 토지 카드가 있습니다/)).toHaveCount(0); // 다른 날 판 토지다
   await page.screenshot({ path: "e2e/_artifacts/mu-987.png", fullPage: true });
+});
+
+test("MU-E4: §98 20% 주택 + 수용 토지 — 막지 않고 감면세액을 나눠 산정한다", async ({ page }) => {
+  test.setTimeout(150_000);
+  const expropriated = {
+    ...LAND, acquisitionDate: "2021-09-01",
+    reductions: [{ type: "public_expropriation", expropriationCash: "1200000000", expropriationBond: "0", expropriationApprovalDate: "2026-03-01" }],
+  };
+  const forms = [formOf(house({ acquisitionDate: "1996-06-15", reductions: [R98] }), "2026-06-01", "800000000"), formOf(expropriated, "2026-09-01", "1200000000")];
+  await seedMulti(page, forms, "list");
+  await expect(page.getByText("양도 2번")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId("multi-unsupported-list-notice")).toHaveCount(0);
+  await seedMulti(page, forms, "settings");
+  const data = await calculate(page);
+  expect(data.determinedTax).toBe(82_691_000); // 41,500,000 + 48,460,000 − 7,269,000
+  expect(data.ruralSurtax).toBe(1_453_800);
+  await expect(page.getByText("7,269,000").first()).toBeVisible({ timeout: 15_000 });
+  await page.screenshot({ path: "e2e/_artifacts/mu-98-expro.png", fullPage: true });
 });

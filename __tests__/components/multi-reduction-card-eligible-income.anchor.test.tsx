@@ -245,4 +245,37 @@ describe("다건 감면 카드 — 「합산 감면대상소득」은 §90①의
     expect(map.get("합산 감면대상소득 (감면율 前)")).toBe("28,800,000"); // 종전 필드로 폴백
     expect(map.has("양도소득 기본공제")).toBe(false);
   });
+
+  it("E8: 20% 세율 주택(§98)이 섞인 합산 산식 — A·D 라벨이 그 주택을 뺐다고 밝히고, 보이는 값으로 검산된다", () => {
+    const of = (id: string, over: Record<string, unknown>) => ({
+      ...(baseTransferInput({
+        propertyType: "land", isOneHousehold: false, householdHousingCount: 0, transferPrice: 600_000_000, acquisitionPrice: 150_000_000,
+        acquisitionDate: D("2015-01-01"), transferDate: D("2026-06-01"), ...over,
+      } as never) as object),
+      propertyId: id, propertyLabel: id,
+    });
+    const h98 = of("H", {
+      propertyType: "housing", householdHousingCount: 2, acquisitionDate: D("1996-06-15"), transferDate: D("2026-05-01"),
+      reductions: [{
+        type: "unsold_98", contractDate98: D("1996-06-01"), isResident98: true, isNationalScale98: true, isOutsideSeoul98: true, isUnsoldConfirmed98: true,
+        isNotRentalHousing98: true, isFirstBuyerNoOccupancy98: true, rentedFor5Years98: true,
+      }],
+    });
+    // 일부만 비사업용 + 현금·채권 혼합 → 파트별로 나눌 수 없어 합산 산식을 쓰는 토지
+    const land = of("L", {
+      isNonBusinessLand: true,
+      nonBusinessLandDetails: {
+        landType: "housing_site", landArea: 600, zoneType: "general_residential", acquisitionDate: D("2015-01-01"), transferDate: D("2026-06-01"),
+        housingFootprint: 100, isMetropolitanArea: true, businessUsePeriods: [], gracePeriods: [],
+      },
+      reductions: [{ ...EXPROPRIATION, cashCompensation: 300_000_000, bondCompensation: 300_000_000, businessApprovalDate: D("2018-01-01") }],
+    });
+    const agg = calculateTransferTaxAggregate({ taxYear: 2026, annualBasicDeductionUsed: 0, properties: [h98, land] as never }, rates);
+    const { map } = readCard(agg);
+    const won = (label: string) => Number(map.get(label)!.replaceAll(",", ""));
+    const [a, d] = [won("합산 산출세액 (20% 세율 주택 제외)"), won("합산 과세표준 (20% 세율 주택 제외)")];
+    expect(a).toBeLessThan(agg.calculatedTax);
+    expect(Math.floor((a * agg.reductionBreakdown[0].reducibleIncomeAfterBasicDeduction) / d)).toBe(won("재계산 원시 감면"));
+    expect(map.has("합산 산출세액")).toBe(false);
+  });
 });

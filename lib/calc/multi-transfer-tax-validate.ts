@@ -15,7 +15,6 @@ import { MULTI_FAMILY_BUSINESS_UNSUPPORTED_MESSAGE } from "./multi-transfer-supp
 import { MULTI_COMPANION_UNSUPPORTED_MESSAGE } from "./multi-transfer-support-messages";
 import { MULTI_NEW_HOUSING_PRE_2016_UNSUPPORTED_MESSAGE } from "./multi-transfer-support-messages";
 import { isMultiBlockedNewHousingReduction } from "./multi-transfer-support-messages";
-import { MULTI_FLAT20_WITH_TAX_REDUCTION_MESSAGE, flat20WithTaxReductionIndexes } from "./multi-flat20-reduction-scope";
 import { multiRosterBlockMessage } from "./multi-roster-parity";
 import { isForeignRealEstateForm } from "./transfer-foreign-scope";
 import { primaryAcquisitionDateOf } from "./transfer-tax-api-carryover";
@@ -155,17 +154,9 @@ function isMultiGbSharesForm(form: PropertyItem["form"]): boolean {
 
 /**
  * 건별 «연간 합산이 계산하지 않는» 사유 — 없으면 null. 「세액 계산」(`validateMultiSettings`)과 자산 목록·편집 화면 안내가 같은 판정을 쓴다.
- * 건 하나의 모드({@link validateMultiSupportedMode})와 다른 건과의 조합(§98 20% + 세액감면)을 함께 본다.
  */
 export function multiPropertyBlockMessages(forms: readonly PropertyItem["form"][]): (string | null)[] {
-  const flat20 = flat20WithTaxReductionIndexes(
-    forms.map((f) => ({
-      reductionTypes: (f.assets ?? []).flatMap((a) => (a.reductions ?? []).map((r) => r.type)),
-      acquisitionDate: primaryAcquisitionDateOf(f.assets?.[0]),
-      transferDate: f.transferDate,
-    })),
-  );
-  return forms.map((f, i) => validateMultiSupportedMode(f) ?? (flat20.includes(i) ? MULTI_FLAT20_WITH_TAX_REDUCTION_MESSAGE : null));
+  return forms.map(validateMultiSupportedMode);
 }
 
 /** 건별 편집이 최소 조건을 충족하는지 (다음 단계 이동 가능 여부) */
