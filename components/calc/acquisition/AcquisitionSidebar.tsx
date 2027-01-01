@@ -496,9 +496,9 @@ export function computeAcquisitionSummary(form: FormState): AcquisitionSummary {
   } else {
     estimatedBaseRate = estimateNonHousingRateLabel(form, acqValue ?? 0);
   }
-  // 주택의 무상·원시취득·부담부증여는 위 유상거래 예상값 대신 엔진 값 — 세율특례 라벨(재산분할 등)은 종전대로
+  // 주택의 무상·원시취득과 부담부증여(물건 무관 — 유상분·증여분)는 위 예상값 대신 엔진 값 — 세율특례 라벨(재산분할 등)은 종전대로
   const keepsSpecialLabel = !!acqValue && specialStandardRateLabel(form) !== null;
-  estimatedBaseRate = isNonOnerousHousing(form) && !keepsSpecialLabel
+  estimatedBaseRate = (isNonOnerousHousing(form) || isBurdened) && !keepsSpecialLabel
     ? (engineRateLabel(form)?.label ?? null)
     : (surcharge13RateLabel(form) ?? estimatedBaseRate);
   // 배우자·직계존비속 매매가 전부·일부 증여로 계산되면 유상거래 예상 세율을 보이지 않는다(§7⑪ — 증여와 같은 처리)
