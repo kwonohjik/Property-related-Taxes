@@ -11,6 +11,9 @@ import type { CalculationStep } from "../types/transfer.types";
 type Input = Parameters<typeof describeOneHouseHoldingRequirement>[0] & Parameters<typeof resolveExemptionRequirementResidenceMonths>[0];
 type Rule = Parameters<typeof describeOneHouseHoldingRequirement>[1];
 
+/** 결과 화면이 계산 단계 중에서 이 줄을 찾는 이름 — 다건 「건별 상세」는 단계를 골라 싣는다. */
+export const SELF_REBUILD_BASIS_LABEL = "1세대1주택 보유·거주기간 — 헐린 주택 통산";
+
 export function selfRebuildBasisStep(input: Input, rule: Rule): CalculationStep | undefined {
   const rebuild = selfRebuildAggregation(input);
   if (!rebuild) return undefined;
@@ -22,7 +25,7 @@ export function selfRebuildBasisStep(input: Input, rule: Rule): CalculationStep 
   const rebuiltMonths = input.nonHousingToHousingConversion ? 0 : rebuild.residenceMonths;
   const residence = rebuiltMonths > 0 ? ` · 거주기간 ${resolveExemptionRequirementResidenceMonths(input)}개월(헐린 주택 거주 ${rebuiltMonths}개월 포함)` : "";
   return {
-    label: "1세대1주택 보유·거주기간 — 헐린 주택 통산",
+    label: SELF_REBUILD_BASIS_LABEL,
     formula:
       `헐기 전 주택 취득일 ${rebuild.previousAcquisitionDate.toISOString().slice(0, 10)}부터 헐린 주택과 다시 지은 주택의 기간을 합산했습니다 — ` +
       `보유기간 ${holding.years}년 ${holding.months}개월(${construction})${residence}. 장기보유특별공제와 세율의 취득일은 바뀌지 않습니다.`,
