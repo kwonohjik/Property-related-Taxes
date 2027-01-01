@@ -6,7 +6,7 @@
  * [결정] 신고 산출세액을 자산 과세표준 비율로 나누고(원 미만 절사) 끝자리는 마지막 자산에 붙인다. 세율·누진공제·③ 코드·가산율은
  *   1호 계산의 것이고, 산식 줄은 그 배분을 그대로 적는다. 신고 세액은 바뀌지 않는다. 2호를 채택한 신고의 열은 그대로다.
  */
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { calculateTransferTaxAggregate } from "@/lib/tax-engine/transfer-tax-aggregate";
 import type { AggregateTransferInput, PerPropertyBreakdown } from "@/lib/tax-engine/types/transfer-aggregate.types";
 import type { TransferTaxInput } from "@/lib/tax-engine/types/transfer.types";
@@ -18,6 +18,10 @@ import { buildRows, deriveColumns } from "@/components/calc/results/transfer/Fil
 import { createDefaultTransferFormData } from "@/lib/stores/calc-wizard-store";
 import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
 import { baseTransferInput } from "../_helpers/mock-rates";
+
+// 지방 완화(§103의3⑪)를 끈 전제 — 국세와 지방의 세율이 갈리는 경로의 안전망(helper 머리 주석)
+vi.mock("@/lib/tax-engine/data/local-surcharge-rate-history", async (orig) =>
+  (await import("@/__tests__/tax-engine/_helpers/national-only-relief")).withoutLocalRelief(await orig()));
 
 const TD = new Date("2026-09-18");
 const asset = (gain: number, acquiredOn: string, o: Partial<TransferTaxInput> = {}) =>

@@ -5,6 +5,7 @@
  */
 import { LOCAL_NON_BUSINESS_ADDON_RATE, resolveLocalSurchargeAddonRate } from "./data/local-surcharge-rate-history";
 import { resolveSurchargeAddonRate } from "./data/multi-house-surcharge-rate-history";
+import type { SurchargeReliefAnswer } from "./data/multi-house-surcharge-rate-history";
 import { TRANSFER } from "./legal-codes";
 import { calculateHoldingPeriod } from "./tax-utils";
 import type { MixedUseAssetInput } from "./types/transfer-mixed-use.types";
@@ -146,7 +147,13 @@ export function mixedRateYears(asset: MixedUseAssetInput, transferDate: Date) {
 }
 
 /** §104⑦ 가산율(국세 · 지방) — 중과가 세율에 걸리지 않으면 둘 다 `undefined` */
-export function mixedSurchargeAddons(surchargeApplication: SurchargeApplication, transferDate: Date, assumeLocalCrisisSurcharge = false) {
+export function mixedSurchargeAddons(
+  surchargeApplication: SurchargeApplication,
+  transferDate: Date,
+  assumeLocalCrisisSurcharge = false,
+  /** 위기 취득 병기 계산의 완화 답 — 세율이 배제된 주택은 판정에 `reliefHouse`가 없다(§103의3⑪) */
+  crisisRelief?: SurchargeReliefAnswer,
+) {
   // 「소득세법」 제104조 제7항 가산율 — **주택분 전용**.
   //
   // ⚠️ 세율의 술어는 `surchargeApplicable`이다(장특 배제와 **다르다**). 2008 위기취득
@@ -166,7 +173,8 @@ export function mixedSurchargeAddons(surchargeApplication: SurchargeApplication,
 
   const localSurchargeAddon =
     surchargeAddon !== undefined && surchargeApplication.effectiveSurchargeType !== "none"
-      ? resolveLocalSurchargeAddonRate(transferDate, surchargeApplication.effectiveSurchargeType) ?? undefined
+      ? resolveLocalSurchargeAddonRate(transferDate, surchargeApplication.effectiveSurchargeType, surchargeApplication.reliefHouse ?? (localCrisis ? crisisRelief : undefined)) ??
+        undefined
       : undefined;
   return { surchargeAddon, localSurchargeAddon };
 }

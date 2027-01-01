@@ -208,7 +208,7 @@ function computeRefundClaim(a: AmendmentInput, determinedTax: number, localBasis
   // 참고 근사(지자체 별도 경정청구) — 세율이 갈리고 당초 지방소득세를 알면 지방세액끼리 뺀다.
   const local = resolveLocalCorrection(a, determinedTax, localBasisDelta, reliefPossible);
   const refundLocalIncomeTax = local.kind === "direct" ? Math.max(0, local.original - local.amended) : applyRate(refundTax, 0.1);
-  // 국세는 환급인데 지방소득세는 늘 수 있다 — 완화 가산율은 소득세에만 있다.
+  // 국세는 환급인데 지방소득세는 늘 수 있다 — 지방세법 세율이 소득세와 갈리는 경우다(2026년 완화 소급의 신고 연도 차이 · 2028년 비사업용 토지).
   const additionalLocalIncomeTax = local.kind === "direct" ? Math.max(0, local.amended - local.original) : 0;
   const localIncomeTaxNote = additionalLocalIncomeTax > 0 ? localIncreaseNote(determinedTax - a.originalDeterminedTax) : unknownLocalNote(local);
   const claimDeadline = resolveClaimDeadline(
@@ -294,7 +294,7 @@ export function computeAmendment(
   ruralSurtax = 0,
   /** 지방 기준 결정세액(국세 눈금) − 국세 결정세액. 0이면 지방소득세는 국세의 10%다 */
   localBasisDelta = 0,
-  /** 당초 신고가 중과 가산율 완화였을 수 있는 양도인가(`mayHaveFiledWithRelief`) — 정정으로 중과가 풀리면 `localBasisDelta`로는 알 수 없다 */
+  /** 당초 지방소득세만 중과 가산율 완화였을 수 있는 양도인가(`mayHaveFiledLocalOnlyRelief`) — 정정으로 중과가 풀리면 `localBasisDelta`로는 알 수 없다 */
   reliefPossible = false,
 ): AmendmentDetail {
   // 경정청구(세액 감소·환급) — 방향 분기 (미지정=amend → 기존 경로 바이트 불변)
@@ -309,7 +309,7 @@ type LocalCorrection = { kind: "ten_percent" } | { kind: "unknown"; cause: strin
  * 정정분 지방소득세 — 국세 차액의 10%와 갈리는가.
  *
  * 당초 또는 정정 후의 지방소득세가 소득세의 10%와 다르면 차액의 10%로는 맞지 않는다. 당초 지방 결정세액을 알면 지방세액끼리 뺀다.
- * 모르면 국세 차액의 10%를 참고값으로 두고 확정할 수 없다고 밝힌다(`unknown`) — 정정 뒤에 갈리는 양도와, 당초 신고가 완화였을 수 있는 양도다.
+ * 모르면 국세 차액의 10%를 참고값으로 두고 확정할 수 없다고 밝힌다(`unknown`) — 정정 뒤에 갈리는 양도와, 당초 지방소득세만 완화였을 수 있는 양도다.
  */
 function resolveLocalCorrection(
   a: AmendmentInput,
@@ -326,7 +326,7 @@ function resolveLocalCorrection(
   return { kind: "direct", original, amended: applyRate(determinedTax + localBasisDelta, 0.1) };
 }
 
-const RELIEF_FILED_CAUSE = `당초 신고에서 다주택 중과 가산율 완화(${TRANSFER_AMENDMENT_2027.SURCHARGE_RELIEF})를 적용했다면 지방소득세가 소득세의 10%와 다른데`;
+const RELIEF_FILED_CAUSE = `당초 신고에서 지방소득세만 다주택 중과 가산율 완화(${TRANSFER_AMENDMENT_2027.LOCAL_SURCHARGE_RELIEF})를 적용해 신고했다면 지방소득세가 소득세의 10%와 다른데`;
 const unknownLocalFormulaNote = (local: LocalCorrection): string =>
   local.kind === "unknown" ? ` (참고값 — ${local.cause} 당초 지방소득세를 입력하지 않아 확정할 수 없다. 확인 필요)` : "";
 const unknownLocalNote = (local: LocalCorrection): string | undefined =>

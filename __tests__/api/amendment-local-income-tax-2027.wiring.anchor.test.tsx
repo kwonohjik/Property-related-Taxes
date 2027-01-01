@@ -47,6 +47,12 @@ import { computeAmendment } from "@/lib/tax-engine/transfer-tax-amendment";
 import type { AmendmentDetail, AmendmentInput } from "@/lib/tax-engine/types/transfer-amendment.types";
 import { withIdentityStdInBody } from "../tax-engine/_helpers/mixed-use-identity-std";
 
+// 지방 완화(§103의3⑪)를 끈 전제 — 국세와 지방의 세율이 갈리는 경로의 안전망(helper 머리 주석)
+vi.mock("@/lib/tax-engine/data/local-surcharge-rate-history", async (orig) =>
+  (await import("@/__tests__/tax-engine/_helpers/national-only-relief")).withoutLocalRelief(await orig()));
+vi.mock("@/lib/tax-engine/transfer-amendment-2027", async (orig) =>
+  (await import("@/__tests__/tax-engine/_helpers/national-only-relief")).withWholePeriodAmendmentScope(await orig()));
+
 afterEach(cleanup);
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -104,7 +110,7 @@ function pdfTree(node: unknown, out: string[] = []): string[] {
   return typeof el.type === "function" ? pdfTree((el.type as (p: unknown) => unknown)(el.props), out) : pdfTree(el.props.children, out);
 }
 const pdfText = (taxType: string, resultData: J) => pdfTree(ResultPdfDocument({ taxType, taxTypeLabel: "양도소득세", createdAt: "2029-12-20", resultData } as J)).join(" ");
-const RELIEF_CAUSE = "당초 신고에서 다주택 중과 가산율 완화(소득세법 §104 ⑧)를 적용했다면";
+const RELIEF_CAUSE = "당초 신고에서 지방소득세만 다주택 중과 가산율 완화(지방세법 §103의3 ⑪)를 적용해 신고했다면";
 const SPLIT_CAUSE = "이 양도는 지방소득세가 소득세의 10%와 다른데";
 /** 참고값 표시 — 산출근거 · 결과 카드 · (가산세를 켰으면) 지방 가산세 */
 function expectUnknown(d: AmendmentDetail, cause = RELIEF_CAUSE) {

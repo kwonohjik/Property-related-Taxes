@@ -27,7 +27,8 @@ describe("단건", () => {
       const r = run("yes", "yes", { transferDate: D(d), householdHousingCount: count });
       expect(r.calculatedTax).toBe(tax);
       expect(r.longTermHoldingDeduction).toBe(0);
-      expect(r.localIncomeTax).toBe(count === 2 ? 27_256_000 : 32_231_000);
+      // 지방세법 부칙(법률 제22177호) §10② — 2주택 17,306,000 + 0.5%p · 3주택 17,306,000 + 1.0%p
+      expect(r.localIncomeTax).toBe(count === 2 ? 19_793_500 : 22_281_000);
       expect(notice(r, "surcharge_relief_applied")).toContain("부칙 제14조 ②");
     });
   it.each([["yes", "no"], ["no", "yes"], ["no", "unknown"], ["unknown", "no"]] as const)("S-7 주택 %s · 신고 %s — 원칙 가산율, 고지 없음", (h, f) => {
@@ -39,7 +40,7 @@ describe("단건", () => {
     const r = run(h, f);
     expect(r.calculatedTax).toBe(272_560_000);
     expect(r.localIncomeTax).toBe(27_256_000);
-    expect(r.surchargeReliefReference).toEqual({ determinedTax: 197_935_000, localIncomeTax: 27_256_000, totalTax: 225_191_000 });
+    expect(r.surchargeReliefReference).toEqual({ determinedTax: 197_935_000, localIncomeTax: 19_793_500, totalTax: 217_728_500 });
     expect(notice(r)).toContain("2027.1.1. 이후 예정신고 또는 확정신고");
   });
   it("S-8 2026-05-09(유예)는 답과 무관하게 133,060,000이고 고지도 없다", () => {

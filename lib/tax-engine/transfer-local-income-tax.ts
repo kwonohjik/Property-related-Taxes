@@ -127,6 +127,6 @@ export function localIncomeTaxFormula(o: LocalIncomeTaxOutcome, determinedTax: n
     `${d.reductionAmount > 0 ? ` − 감면 ${won(d.reductionAmount)}` : ""}${penalty}` +
     (d.reliefSunset
       ? ` (참고: 소득세의 10%는 ${won(d.tenPercentReference)} — 지방세특례제한법 §167의2의 감면은 2029.12.31. 양도분까지다)`
-      : ` (참고: 소득세의 10%는 ${won(d.tenPercentReference)} — 2026.12.22. 개정은 소득세 세율만 바꿨다)`)
+      : ` (참고: 소득세의 10%는 ${won(d.tenPercentReference)} — 지방세법 세율은 소득세와 따로 정해져 있어 다르다)`)
   );
 }

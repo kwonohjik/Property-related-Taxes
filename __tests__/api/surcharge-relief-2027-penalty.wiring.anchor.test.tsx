@@ -42,6 +42,11 @@ import { createHouseEntry } from "@/lib/stores/house-entry-factory";
 import { useMultiTransferStore } from "@/lib/stores/multi-transfer-tax-store";
 import { withIdentityStdInBody } from "../tax-engine/_helpers/mixed-use-identity-std";
 
+// 지방 완화(§103의3⑪)를 끈 전제 — 국세와 지방의 세율이 갈리는 경로의 안전망(helper 머리 주석)
+const localRelief = vi.hoisted(() => ({ on: false }));
+vi.mock("@/lib/tax-engine/data/local-surcharge-rate-history", async (orig) =>
+  (await import("@/__tests__/tax-engine/_helpers/national-only-relief")).withoutLocalRelief(await orig(), () => localRelief.on));
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type J = any;
 const M = 1_000_000;
@@ -132,6 +137,17 @@ describe("화면이 채운 미납세액 — 기납부가 없으면 «자동»", 
     await waitFor(() => expect(document.body.textContent).toContain("가산세 합계"), { timeout: 30_000 });
     return store().formData;
   }
+
+  it("LI2-11 지방 완화(§103의3⑪) 적용 — 지방 41,863,500 · 지방 납부지연 1,261,765 · 총 479,996,005", async () => {
+    // (797,500,000 × 57% − 35,940,000) = 418,635,000의 10% = 41,863,500 · × 0.022% × 137일 = 1,261,765
+    localRelief.on = true;
+    try {
+      const r = await single(f("yes"));
+      expect([r.localIncomeTax, r.localIncomePenalty.total, r.totalTax]).toEqual([41_863_500, 1_261_765, 479_996_005]);
+    } finally {
+      localRelief.on = false;
+    }
+  });
 
   it("버튼을 눌러도 지방소득세 납부지연가산세 1,622,315 · 총 492,319,055 그대로다", async () => {
     const before = await single(f("yes"));

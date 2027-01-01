@@ -70,12 +70,12 @@ test("2027년 양도 — 배너·중과 카드·결과에 고지하고, 표지 �
   await expect(page.getByText(BADGE).first()).toBeVisible();
 });
 
-test("완화 대상으로 답하면 완화 가산율로 계산하고 지방소득세는 따로 구한다", async ({ page }) => {
+test("완화 대상으로 답하면 국세·지방소득세 모두 완화 가산율로 계산한다", async ({ page }) => {
   await seed(page, "2027-06-01");
   await page.getByTestId(/^surcharge-relief-/).getByText("완화 대상입니다").click();
   const data = await calculate(page);
   expect(data.result.calculatedTax).toBe(197_935_000);
-  expect(data.result.localIncomeTax).toBe(27_256_000);
+  expect(data.result.localIncomeTax).toBe(19_793_500); // 지방세법 §103의3⑪ — 2027년 +0.5%p
   await expect(page.getByRole("listitem").filter({ hasText: /완화 대상 주택이라고 답해/ })).toHaveCount(1);
 });
 
@@ -85,7 +85,7 @@ test("2026-11-30 양도 — 완화 대상이고 2027년 이후 신고한다고 �
   await page.getByTestId("filed-from-2027-form").getByText("예", { exact: true }).click();
   const data = await calculate(page);
   expect(data.result.calculatedTax).toBe(197_935_000);
-  expect(data.result.localIncomeTax).toBe(27_256_000);
+  expect(data.result.localIncomeTax).toBe(19_793_500); // 지방세법 §103의3⑪ — 2027년 +0.5%p
   await expect(page.getByRole("listitem").filter({ hasText: /두 요건에 모두 해당한다고 답해/ })).toHaveCount(1);
 });
 

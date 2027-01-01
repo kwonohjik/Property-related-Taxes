@@ -88,8 +88,8 @@ describe("leaf — 과세표준 4억 9,750만원 (계획서 §3.4 표 5건)", ()
   it("지방 가산율 표 = 개정 전 국세 표 (전 시행일)", () => {
     for (const d of ["2018-03-31", "2018-04-01", "2021-05-31", "2021-06-01", "2027-06-01"]) {
       const tier = MULTI_HOUSE_SURCHARGE_RATE_HISTORY.find((t) => D(d) >= D(t.from));
-      expect(resolveLocalSurchargeAddonRate(D(d), "multi_house_2")).toBe(tier?.multi_house_2 ?? null);
-      expect(resolveLocalSurchargeAddonRate(D(d), "multi_house_3plus")).toBe(tier?.multi_house_3plus ?? null);
+      expect(resolveLocalSurchargeAddonRate(D(d), "multi_house_2", undefined)).toBe(tier?.multi_house_2 ?? null);
+      expect(resolveLocalSurchargeAddonRate(D(d), "multi_house_3plus", undefined)).toBe(tier?.multi_house_3plus ?? null);
     }
   });
 });
@@ -333,7 +333,9 @@ describe("가산세 · 수정신고", () => {
     expect([known.additionalLocalIncomeTax, localStep(known)]).toEqual([17_256_000, undefined]);
     const after = run({}, "2029-06-01");
     expect([after.additionalLocalIncomeTax, localStep(after)]).toEqual([17_256_000, undefined]);
-    const blank = run({});
+    // 2027년 양도는 국세 · 지방이 함께 완화라 확정값이다. 2026.10.15. 양도는 지방만 2027년에 신고했을 수 있어 참고값이다
+    expect(localStep(run({}))).toBeUndefined();
+    const blank = run({}, "2026-10-15");
     expect(blank.additionalLocalIncomeTax).toBe(17_256_000);
     expect(localStep(blank)?.formula).toContain("확정할 수 없다");
   });

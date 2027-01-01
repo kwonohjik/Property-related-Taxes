@@ -3,7 +3,7 @@
  *
  * 소득세는 소득세법 부칙(2008.12.26.) 제14조①(기획재정부 재산세제과-1422)로 다주택 중과 가산율을 적용하지 않고, 지방소득세도 같은 판정으로 계산한다
  * (`data/local-surcharge-rate-history.ts`). 그런데 지방세법 부칙(2014.3.24.) 제6조는 이 특례를 §103의3①8호 · 9호 자산에만 두고 ⑩의 주택에는 두지 않았다.
- * 계산은 그대로 두고, 같은 계산을 지방세법 §103의3⑩ 가산율로 한 번 더 돌려 **지방소득세만** 가져와 다르면 고지에 병기한다.
+ * 계산은 그대로 두고, 같은 계산을 지방세법 §103의3⑩(완화 대상으로 답한 주택은 ⑪) 가산율로 한 번 더 돌려 **지방소득세만** 가져와 다르면 고지에 병기한다.
  *
  * - 방아쇠는 결과의 `rateSurchargeStatutoryExcluded`가 아니다 — 재개발 완공 아파트 · 명부 없는 겸용 결과에는 그 값이 없다(계획서 E §3.2).
  *   입력 어딘가(취득일 · 토지 · 건물 · 종전주택 · 명부 행)에 위기 취득 창 안 날짜가 있을 때만 다시 계산하고, 지방소득세가 갈릴 때만 싣는다.
@@ -22,7 +22,7 @@ export function hasCrisisWindowDate(value: unknown, depth = 0): boolean {
 export const localCrisisSurchargeNotice = (localIncomeTax: number): string =>
   `위기 취득 주택(${CRISIS_ACQ_SOURCES.ADDENDUM})이라 소득세에 다주택 중과 가산율을 적용하지 않았고, 개인지방소득세도 같은 판정으로 계산했습니다. ` +
   `${LOCAL_CRISIS_HOUSE.ADDENDUM}는 2009.3.16.~2012.12.31. 취득 자산의 특례를 같은 법 §103의3①8호 · 9호 자산에만 두고, 같은 조 ⑩의 주택에는 두지 않았습니다. ` +
-  `${LOCAL_CRISIS_HOUSE.RATE}의 가산율을 적용하면 지방소득세는 ${localIncomeTax.toLocaleString("ko-KR")}원입니다 — 확인 필요.`;
+  `${LOCAL_CRISIS_HOUSE.RATE}의 가산율을 적용하면 지방소득세는 ${localIncomeTax.toLocaleString("ko-KR")}원입니다(완화 대상으로 답한 주택은 같은 조 ⑪의 가산율) — 확인 필요.`;
 
 /**
  * 결과에 병기 고지를 싣는다. `input`은 창 안 날짜를 찾는 데만 쓰고, `recompute`가 플래그를 켠 같은 계산을 돌린다.

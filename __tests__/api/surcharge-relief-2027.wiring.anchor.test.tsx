@@ -104,8 +104,8 @@ describe("화면 → 엔진", () => {
     expect(yy.calculatedTax).toBeLessThan(yn.calculatedTax);
     expect(yn.calculatedTax).toBe(ny.calculatedTax);
     expect(yn.calculatedTax).toBeLessThan(nn.calculatedTax);
-    // 지방소득세는 완화가 없다
-    expect(new Set([yy, yn, ny, nn].map((r) => r.localIncomeTax)).size).toBe(1);
+    // 지방세법 §103의3⑪ — 지방소득세도 같은 비율로 완화된다
+    for (const r of [yy, yn, ny, nn]) expect(r.localIncomeTax).toBe(Math.floor(r.determinedTax / 10));
     expect((await run("", "")).surchargeReliefReference.determinedTax).toBe(yy.determinedTax);
   });
   it("다건 — 자산별 답", async () => {
@@ -123,7 +123,8 @@ describe("화면 → 엔진", () => {
     // 완화하면 §104⑤2호 합계가 1호(합산 누진)보다 작아질 수 있다 — 그때는 1호다.
     expect(yes.total.transferTax).toBe(Math.max(yes.total.taxByBasicRate, no.total.transferTax - (housing.taxBase * 15) / 100));
     expect(yes.total.transferTax).toBeLessThan(no.total.transferTax);
-    expect(yes.total.localTax).toBe(no.total.localTax);
+    // 지방 §103의3⑪ — 주택분 과세표준 × 1.5%p(2.0% − 0.5%)만큼 준다
+    expect([yes.total.localTax, no.total.localTax]).toEqual([65_927_460, 79_643_256]);
     expect(unknown.total.transferTax).toBe(no.total.transferTax);
     expect(unknown.surchargeReliefReference.determinedTax).toBe(yes.total.determinedTax);
     expect(yes.total.partRateClauses.find((p: J) => p.kind === "housing").surchargeReliefRate).toBe(0.05);
@@ -137,7 +138,7 @@ describe("화면 → 엔진", () => {
     const run = (a: string) => gift("2027-06-01", { ...bgt, surchargeReliefHouse: a } as J) as Promise<J>;
     const [yes, no] = [await run("yes"), await run("no")];
     expect([yes.surchargeRate, no.surchargeRate]).toEqual([0.05, 0.2]);
-    expect(yes.localIncomeTax).toBe(no.localIncomeTax);
+    expect([yes.localIncomeTax, no.localIncomeTax]).toEqual([1_461_250, 2_515_000]);
   });
 });
 
@@ -179,7 +180,7 @@ describe("2026.5.10.~12.31. 양도분 소급 — 신고 시기(부칙 §14②)",
     const mixed = async (filedFrom2027: string) => (await mixedPost({ transferDate: "2026-11-30", surchargeReliefHouse: "yes", filedFrom2027 })).total;
     const [my, mn] = [await mixed("yes"), await mixed("no")];
     expect(my.transferTax).toBeLessThan(mn.transferTax);
-    expect(my.localTax).toBe(mn.localTax);
+    expect(my.localTax).toBeLessThan(mn.localTax);
     const bgt = { isHousing: true, acquisitionDate: new Date("2015-01-01"), householdHousingCount: 2, isRegulatedArea: true, isOneHousehold: false, surchargeReliefHouse: "yes" };
     const g = async (filedFrom2027: string) => ((await gift("2026-11-30", { ...bgt, filedFrom2027 } as J)) as J).surchargeRate;
     expect([await g("yes"), await g("no")]).toEqual([0.05, 0.2]);
@@ -188,7 +189,7 @@ describe("2026.5.10.~12.31. 양도분 소급 — 신고 시기(부칙 §14②)",
   it("예정신고를 마친 단건 — 신고일이 2026년이면 가산세 없이 완화 세액이다", async () => {
     const f = form(["yes"], { ...RETRO, filedFrom2027: "yes", filingDate: "2026-12-20" } as J);
     expect(collectStepIssues(1, f).filter((i) => i.field === "filedFrom2027")).toEqual([]);
-    expect((await post(SINGLE, buildTransferTaxRequestBody(f))).result.totalTax).toBe(225_191_000);
+    expect((await post(SINGLE, buildTransferTaxRequestBody(f))).result.totalTax).toBe(217_728_500);
   });
   it("Step4 — 2026년 양도에만 신고 시기를 묻고 폼에 저장한다", () => {
     const onChange = vi.fn();
@@ -247,14 +248,14 @@ describe("수정신고 — 당초 지방소득세", () => {
     expect(sent("0").originalLocalDeterminedTax).toBe(0);
     expect(sent("10,000,000").originalLocalDeterminedTax).toBe(10_000_000);
   });
-  it("알면 지방세액끼리 뺀다 — 27,256,000 − 10,000,000 = 17,256,000", async () => {
+  it("알면 지방세액끼리 뺀다 — 19,793,500 − 10,000,000 = 9,793,500", async () => {
     const known = (await single("yes", amend("10000000"))).amendmentDetail;
-    expect(known.additionalLocalIncomeTax).toBe(17_256_000);
+    expect(known.additionalLocalIncomeTax).toBe(9_793_500);
     const multi = await post(MULTI, {
       taxYear: 2027, annualBasicDeductionUsed: 0, properties: [{ ...buildPropertyPayload(form(["yes"])), propertyId: "p1", propertyLabel: "p1" }],
       amendment: (buildPenaltyAmendmentPayload(form(["yes"], amend("10000000")) as J) as J).amendment,
     });
-    expect(multi.amendmentDetail.additionalLocalIncomeTax).toBe(17_256_000);
+    expect(multi.amendmentDetail.additionalLocalIncomeTax).toBe(9_793_500);
   });
   it("이력 — 갈린 결과는 내역의 결정세액, 아니면 소득세의 10%(가산세가 섞인 총액은 쓰지 않는다)", () => {
     const rec = (resultData: unknown) => ({ taxType: "transfer", resultData }) as CalculationRecord;
