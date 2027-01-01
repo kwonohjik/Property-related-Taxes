@@ -1,0 +1,36 @@
+import { NextRequest } from "next/server";
+import { POST } from "@/app/api/calc/stock-transfer/route";
+import { buildStockTransferApiBody } from "@/lib/calc/stock-transfer-tax-api";
+import { validateAllSteps } from "@/lib/calc/stock-transfer-tax-validate";
+import { normalizeStockFormData } from "@/lib/stores/calc-wizard-stock-normalize";
+import { createInitialStockFormData } from "@/lib/stores/calc-wizard-stock-form";
+
+export const form = (o: Record<string, unknown>): any =>
+  normalizeStockFormData(JSON.parse(JSON.stringify({
+    ...createInitialStockFormData(), securityName: "검증", marketType: "unlisted", isMajorShareholder: true,
+    selfShareRatio: "30", selfMarketCap: "7000000000", totalIssuedShares: "500000", priorYearEndDate: "2025-12-31",
+    isSmallMediumEnterprise: false, filingType: "preliminary", filingDate: "2026-08-31", ...o,
+  })) as any);
+export const A = (id: string, acquisitionDate: string, n: number, p: number) => ({ id, acquisitionDate, acquisitionCause: "purchase", shareCount: String(n), perShareAcquisitionPrice: String(p) });
+export const T = (id: string, transferDate: string, n: number, p: number) => ({ id, transferDate, shareCount: String(n), perShareTransferPrice: String(p) });
+export const M = (t: string, a: string, n: number) => ({ transferLotId: t, acquisitionLotId: a, shareCount: String(n) });
+export const split = (o: any) => form({ lotsMode: "split", costAllocationMethod: "fifo", ...o });
+export const multi = (o: any) => form({ lotsMode: "single", acquisitionActualInputMode: "lots", transferActualInputMode: "per_share", costAllocationMethod: "fifo", ...o });
+export const single = (o: any) => form({ lotsMode: "single", acquisitionActualInputMode: "per_share", transferActualInputMode: "per_share", ...o });
+export const fe = (f: any) => validateAllSteps(f).filter((e) => e.severity === "error").map((e) => e.message);
+export async function call(body: unknown) {
+  const r = await POST(new NextRequest("http://localhost/api/calc/stock-transfer", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
+  const j = await r.json();
+  return { status: r.status, d: j.result ?? j.data ?? j, j };
+}
+export const brief = (r: any) => ({ tp: r.transferPrice, ap: r.acquisitionPrice, ti: r.transferIncome, bd: r.basicDeduction, tb: r.taxBase, tax: r.calculatedTax, rate: r.appliedRate, short: r.isShortTermHolding, mon: r.holdingPeriodMonths, same: r.lossOffsetFromSameGroup, other: r.lossOffsetFromOtherGroup });
+export async function one(name: string, f: any) {
+  const e = fe(f); const r = await call(buildStockTransferApiBody(f));
+  console.log(name, "| fe8=", JSON.stringify(e), "|", r.status, r.status === 200 ? JSON.stringify(brief(r.d)) + " warn=" + JSON.stringify((r.d.warnings ?? []).filter((w: string) => /매칭|보유|세율 상이|발생일/.test(w))) : JSON.stringify(r.j).slice(0, 400));
+  return r.d;
+}
+export async function many(name: string, fs: any[]) {
+  const r = await call({ items: fs.map((f) => buildStockTransferApiBody(f)) });
+  console.log(name, "| fe8=", JSON.stringify(fs.map(fe)), "|", r.status, r.status === 200 ? JSON.stringify(r.d.items.map(brief)) + " total=" + JSON.stringify(Object.fromEntries(Object.entries(r.d).filter(([, v]) => typeof v === "number"))) : JSON.stringify(r.j).slice(0, 500));
+  return r.d;
+}

@@ -1,0 +1,59 @@
+import { describe, it, afterEach } from "vitest";
+import { render, cleanup, fireEvent, act } from "@testing-library/react";
+import { Step1 } from "@/app/calc/stock-transfer-tax/steps/Step1";
+import { Step2 } from "@/app/calc/stock-transfer-tax/steps/Step2";
+import { StockCarryoverComparisonCard } from "@/components/calc/results/StockCarryoverComparisonCard";
+import { BurdenedStockTransferTaxResultCard } from "@/components/calc/results/BurdenedStockTransferTaxResultCard";
+import { validateStepByIndex } from "@/lib/calc/stock-transfer-tax-validate";
+import { F, run } from "./helper";
+afterEach(cleanup);
+const txt = (c: HTMLElement) => c.textContent ?? "";
+const lot = { id: "L1", acquisitionDate: "2019-04-10", shareCount: "8000", perShareAcquisitionPrice: "20000", acquisitionCause: "purchase" };
+describe("view", () => {
+  it("S9-01 표 노출", () => {
+    for (const m of ["lots", "total"]) {
+      const f = F({ acquisitionLots: [lot], acquisitionActualInputMode: m });
+      const a = render(<Step1 form={f} onChange={() => {}} {...({} as any)} />); const t1 = txt(a.container); a.unmount();
+      const b = render(<Step2 form={f} onChange={() => {}} {...({} as any)} />); const t2 = txt(b.container);
+      const vals = [...b.container.querySelectorAll("input")].map((i) => i.value).filter((v) => v.includes("8,000") || v === "8000"); b.unmount();
+      console.log("9V", m, "step1 매수표", /매수 (내역|건)|매수 lot/.test(t1), "step2 8000칸", vals.length, validateStepByIndex(f, 0).filter((e) => e.severity === "error").map((e) => e.message));
+    }
+  });
+  it("S9-01 라디오 전환 patch", () => {
+    const patches: any[] = [];
+    const f = F({ acquisitionLots: [lot], acquisitionActualInputMode: "lots" });
+    const b = render(<Step2 form={f} onChange={(p: any) => patches.push(p)} {...({} as any)} />);
+    const r = b.container.querySelector('input[name="acquisitionActualInputMode"][value="total"]') as HTMLInputElement;
+    act(() => { fireEvent.click(r); });
+    console.log("9P", JSON.stringify(patches));
+  });
+  it("S2-02 전환 patch · 칸", () => {
+    const patches: any[] = [];
+    const f = F({ acquisitionActualInputMode: "per_share", perShareAcquisitionPrice: "40000" });
+    const b = render(<Step2 form={f} onChange={(p: any) => patches.push(p)} {...({} as any)} />);
+    act(() => { fireEvent.click(b.container.querySelector('input[name="acquisitionMode"][value="sale_case"]')!); });
+    console.log("2P", JSON.stringify(patches)); b.unmount();
+    const c = render(<Step2 form={{ ...f, acquisitionMode: "sale_case" } as any} onChange={() => {}} {...({} as any)} />);
+    console.log("2V 40,000칸", [...c.container.querySelectorAll("input")].filter((i) => /40,?000/.test(i.value)).length, "라벨", /1주당 취득 매매사례가액/.test(txt(c.container)), /1주당 취득가액/.test(txt(c.container)));
+  });
+  it("S2-04 / S2-01 문구", () => {
+    const c = render(<Step2 form={F({ marketType: "kosdaq", acquisitionMode: "estimated" })} onChange={() => {}} {...({} as any)} />);
+    console.log("24V", txt(c.container).match(/※ 환산 모드에서는.*?무시됩니다\./)?.[0]); c.unmount();
+    const d = render(<Step2 form={F({ acquisitionActualInputMode: "lots", acquisitionLots: [lot] })} onChange={() => {}} {...({} as any)} />);
+    console.log("21V", txt(d.container).match(/양도가액 합계 \+ 취득 다건.*?있습니다\./)?.[0]);
+  });
+  it("S8-02 카드", async () => {
+    const co = { acquisitionCause: "carryover_gift", acquisitionDate: "2025-07-01", donorRelation: "lineal", donorAcquisitionDate: "2012-01-01", acquisitionTotalPrice: "800000000" };
+    const r = await run("82V", F(co));
+    const c = render(<StockCarryoverComparisonCard detail={r.carryoverDetail} />);
+    console.log("82C", txt(c.container));
+  });
+  it("S8-03 카드", async () => {
+    for (const o of [{}, { marketType: "kosdaq" }, { marketType: "kosdaq", isMajorShareholder: false, selfShareRatio: "0.1", selfMarketCap: "100000000" }]) {
+      const r = await run("83", F(o));
+      const c = render(<BurdenedStockTransferTaxResultCard stockTransferTaxResults={[r]} />);
+      const t = txt(c.container);
+      console.log("83C", r.taxCategory, r.appliedSection94, t.match(/과세 구분:.*?\(전부 과세\)/)?.[0], "|", t.match(/※ 부담부증여.*?\)$/)?.[0] ?? t.slice(-80)); c.unmount();
+    }
+  });
+});

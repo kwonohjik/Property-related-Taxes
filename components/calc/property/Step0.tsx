@@ -197,7 +197,7 @@ export function Step0({
         <ToggleCard
           tone="violet"
           title="1세대 1주택 특례 신청"
-          description="공시가격 9억 이하 시 적용"
+          description="공시가격 9억 이하 시 특례세율 적용 · 지방세특례제한법 재산세 경감과는 중복하지 않고 효과가 큰 것 하나만 적용(지방세법 §111의2④)"
           checked={form.isOneHousehold}
           onCheckedChange={(v) => onChange({ isOneHousehold: v })}
         />

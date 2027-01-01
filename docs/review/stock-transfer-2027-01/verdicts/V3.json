@@ -1,0 +1,109 @@
+{
+ "batch": "V3",
+ "verdicts": [
+  {
+   "id": "S3-01",
+   "verdict": "확정",
+   "severity": "medium",
+   "reproduced": "재현됨. 키움 버튼 클릭(실제 transfer-1month route, 키움 API만 mock) → 폼 → 일자별 표 렌더 → ④·⑧·route 계산. 취득 축(2015-02-19)과 양도 축(2027-02-09, 휴장으로 mock) 둘 다.",
+   "evidence": "__tests__/zz-probe-stock/V3/a.test.tsx S3-01. 취득 축: 버튼 카드 「기간 2015-01-17 ~ 2015-02-17 · 거래일 22일 · 평균 10,347」인데 바로 아래 표는 제목 2015-01-19 ~ 2015-02-19, 「거래일 14일 · 평균 10,332」. 첫 칸을 고쳤다 되돌리면 저장 평균 10,347→10,292, 산출세액 38,599,060→38,710,160. 양도 축: 저장 창 2027-01-05~02-05·평균 9,918, 표 2027-01-09~02-09·9,957, 되돌린 뒤 9,934, 세액 29,151,960→29,200,680. 원인은 표가 저장된 *PriceDates를 무시하고 preTransferAutoFillDates(baseDate)로 창을 다시 만드는 것(Pre1MonthClosingPriceTable.tsx:85). handleCloseChange는 어긋난 날짜의 주말 칸을 지우므로 값이 실제로 사라진다.",
+   "law_check": "소득세법 §99①3(시행 2027-01-01 본문) 「이 경우 \"평가기준일 이전ㆍ이후 각 2개월\"은 \"양도일ㆍ취득일 이전 1개월\"로 본다」, 상증법 §63①1가목 괄호 「평가기준일이 공휴일 등 대통령령으로 정하는 매매가 없는 날인 경우에는 그 전일을 기준으로 한다」, 상증령 §52의2④(공휴일·대체공휴일·토요일) 직접 확인. route의 보정 창이 법에 맞고 표가 틀리다.",
+   "correction": "셀을 건드리지 않으면 세액은 맞다(저장 평균이 전송된다). 어긋남은 기준일 자체가 범위 밖 연도의 평일 휴장일일 때만 생긴다 — 창 안에 휴장일이 있는 것만으로는 생기지 않는다.",
+   "decision_needed": "",
+   "fix_note": "표의 displayDates를 축별 저장 배열(acquisitionPriceDates/transferPriceDates)이 있고 종가 배열과 길이가 같으면 그것으로 쓴다. 제목·anchorShifted 안내·Enter 이동·handleCloseChange가 모두 displayDates를 쓰므로 한 곳에서 바꾸면 함께 맞는다. 날짜 변경 리셋(Step1 양도일, AcquisitionInfoBlock 취득일)이 저장 배열을 비우는 것이 전제다. 상장 후 1개월 표는 휴장 보정이 없어 해당 없음."
+  },
+  {
+   "id": "S3-02",
+   "verdict": "확정",
+   "severity": "medium",
+   "reproduced": "재현됨. PostListingValuationCard의 상장일 칸에 키를 한 글자씩 넣어 월·일만 바꾼 뒤 ④·⑧·route 계산.",
+   "evidence": "__tests__/zz-probe-stock/V3/a.test.tsx S3-02. 2021-03-02→2021-06-01(월 06, 일 01 타이핑): 종가 15칸이 2021-06-01=20000… 으로 옮겨 붙고 ⑧ 오류 0건, 평균 14,166→14,000, 세액 25,277,360→25,676,000. 일만 02→04로 고쳐도 2021-03-05=20000 등 4칸만 남아 평균 15,000, 세액 23,260,000. 연도를 타이핑하면 중간에 빈 날짜가 나와 배열이 비고 ⑧ 「1셀 이상 입력하세요」로 차단된다.",
+   "law_check": "소득세법 시행령 §165⑤ 계산식 첫 항 「코스닥시장 또는 코넥스시장 상장일 이후 1개월간 공표된 매일의 코스닥시장 또는 코넥스시장의 최종시세가액의 평균액」(2026-05-22·2027-01-01 시행본 동일) 직접 확인. 다른 날의 종가가 들어가면 이 항이 틀린다.",
+   "correction": "연도를 다시 치면 재현되지 않는다. 월이나 일만 바꿀 때 생기고, 타이핑 중간의 임시 날짜마다 주말 칸이 한 번 더 지워져 남는 칸 수가 입력 방식에 따라 달라진다(발견자 19칸·세액 25,168,640은 한 번에 바꾼 경우).",
+   "decision_needed": "",
+   "fix_note": "PostListingValuationCard.tsx:211 onChange에서 날짜 키로 맞추는 것만으로는 부족하다 — 타이핑 중 임시 날짜가 먼저 들어와 겹치는 날도 지워진다. 형제 축(Step1 양도일, AcquisitionInfoBlock handleAcqDateChange)과 같이 날짜가 달라지면 listingPriceClosing·listingDatePriceAvg1Month를 비우는 편이 단순하고 규칙이 하나가 된다. 증자·합병 발생일(listingPriceIncreaseDate)·listingPriceBasisDate의 잔존도 같이 확인한다."
+  },
+  {
+   "id": "S3-03",
+   "verdict": "확정",
+   "severity": "medium",
+   "reproduced": "재현됨. SecurityMetadataBlock을 렌더해 종목명 자동완성 선택과 종목코드 직접 입력+blur 두 경로로 종목을 바꾼 뒤 ④·⑧·route 계산.",
+   "evidence": "__tests__/zz-probe-stock/V3/a.test.tsx S3-03. 두 경로 모두 securityCode 222222·종목명은 바뀌고 transferDatePriceAvg1Month 25,000·acquisitionDatePriceAvg1Month 10,000·transferPriceClosing [\"25000\"]은 그대로, ⑧ 오류 0건, 취득가액 120,000,000·세액 35,300,000. 선택 핸들러(KiwoomStockNameAutocomplete.tsx:137-146)와 blur 핸들러(SecurityMetadataBlock.tsx:252-257)는 이름·시장·거래정지만 쓴다. 이 잔존을 알리는 안내는 두 파일에 없다.",
+   "law_check": "소득세법 §99①3은 양도 주식의 「양도일ㆍ취득일 이전 1개월」 최종시세가액 평균을 쓴다(상증법 §63①1가목 준용). 다른 종목의 시세를 쓸 근거는 없다.",
+   "correction": "같은 경로에서 발행주식총수(1,000,000)·시가총액(6,000,000,000)도 이전 종목 값이 남는다(대주주 판정 재료). 2단계 화면에 옛 값이 보이기는 하므로 완전히 숨은 값은 아니다.",
+   "decision_needed": "",
+   "fix_note": "코드가 실제로 달라질 때만 비운다(같은 종목 재선택·이름 라벨 수정은 유지). 대상: transfer/acquisition/listing의 PriceDates·PriceClosing·DatePriceAvg1Month, 상장일(listingDate), 매도 lot별 기준시가(SplitLotsBlock·PreDeemedLotsClause1Card). 코드 입력 onChange 시점이 아니라 선택·조회 성공 시점에 비교하려면 직전 조회 코드를 알아야 한다 — securityCode는 타이핑 중 이미 바뀐다. 발행주식총수·시가총액을 함께 비울지도 같은 자리에서 정한다."
+  },
+  {
+   "id": "S3-04",
+   "verdict": "확정",
+   "severity": "high",
+   "reproduced": "재현됨. 코스닥, 취득일은 정지 아님(1개월 평균 10,000), 양도연도 직전 순손익·순자산가치 20,000, 취득연도 직전 2,000. ④·⑧·route 통과.",
+   "evidence": "__tests__/zz-probe-stock/V3/a.test.tsx S3-04. halt_transfer: 분자 2,000 / 분모 20,000 → 취득가액 30,000,000, 세액 53,460,000. acquisitionDatePriceAvg1Month=10,000은 body에 실리지만 엔진이 읽지 않는다. 시점별 판정 기대값: 300,000,000×10,000/20,000=150,000,000, 개산공제 10,000×10,000주×1%=1,000,000, (149,000,000−2,500,000)×20%=29,300,000. 경고·안내 없음. 종전 기록: trading-halt-165-3.plan.md:38 「양도일·취득일 각각 독립 판정 … 본 PR 스코프는 양도일만」, halt-acquisition-c1.plan.md §1.2 2호 「분류는 평가 시점별로 판정」. 같은 계획서 M-3은 「현행 유지 (PR #150) — 변경 0, 종결 확인」이라고만 적고 근거 조문이 없다. stock-listed-conversion-unification.plan.md Q-2(사용자 결정 2026-09-10)는 배타 4상태로 합치며 「표현력 손실이 없다」를 전제로 했는데, 그 근거는 법이 아니라 당시 엔진이 양·취를 함께 처리한다는 사실이었다. halt-extension-c2-c3 계획서에는 이 쟁점의 결정이 없다.",
+   "law_check": "직접 확인. 영 §165③ 「이 경우 같은 항 중 \"평가기준일 전후 2개월\"은 \"양도일ㆍ취득일 이전 1개월\"로 한다」. 법 §99①4는 「제3호에 따른 대통령령으로 정하는 주권상장법인의 주식등 중 제3호에 해당하지 아니하는 것」만 보충평가로 보낸다. 발견자가 놓친 결정적 문언은 영 §165⑤ 「주식등의 양도일 현재에는 제3항에 따른 주식등에 해당되나 그 취득 당시에는 제3항에 따른 주식등에 해당되지 않는 경우 취득 당시의 기준시가는 제4항에도 불구하고 다음 계산식에 따라 …」 — 3항 해당 여부를 양도일과 취득 당시에 각각 판정한다는 것이 조문 안에 있다. 반대 방향(양도일 비해당·취득 당시 해당)에서 취득 기준시가를 함께 바꾸라는 규정은 §99·§165 어디에도 없으므로 취득 당시는 법 §99①3 그대로다. 2024-05-17·2026-05-22·2027-01-01 시행본의 문언이 같다. 「관리종목」으로 찾은 국세청 해석 3건 중 읽은 재재산46014-95·서면4팀-1720과 조세심판 조심2011서2454는 모두 상증세 평가 사안이라 이 쟁점을 다루지 않는다(사전-2017-법령해석재산-0579는 본문 조회 실패 — 확인 필요).",
+   "correction": "발견자는 「행정해석 확인 필요」라 결함으로 단정하지 않았으나, 영 §165⑤ 문언으로 시점별 판정이 확인된다. 취득일도 정지였던 경우에는 현행 계산이 맞으므로, 결함은 「취득일은 정지 아님」을 고를 수 없고 안내도 없다는 데 있다. 세액은 취득 기준시가의 대소에 따라 커질 수도 작아질 수도 있다.",
+   "decision_needed": "종전 기록이 「현행 유지」이고 화면이 「양·취 모두 보충 평가」라고 밝히고 있어 사용자 결정이 필요하다. (1) 시점별 판정으로 고친다 — 「양도일 거래정지」에서 취득일 이전 1개월에도 정지가 있었는지 묻고, 없었으면 취득일 1개월 평균을 분자로 쓴다. (2) 계산은 그대로 두고 「취득일에는 정지가 없었다면 이 계산이 맞지 않는다」는 안내만 붙인다. 권고: (1) — 영 §165⑤이 시점별 판정을 전제로 하고, 현행은 취득일이 정상이던 경우에 세액이 틀린다. 저장된 이력은 현행 의미(양·취 모두)로 읽어 재계산 값이 말없이 바뀌지 않게 한다.",
+   "fix_note": "함께 바꿀 곳: 엔진 stock-acquisition-basis.ts tradingHaltAtTransfer 분기(분모만 calcUnlistedValuation의 양도측, 분자는 종가평균), 비과세 거울 분기 exempt-informational-acquisition.ts:131, 이월과세 증여자 기준시가 override 경로, §165⑨·소칙 §81④ 같은 기준시가 보정(평가법이 다르면 해당 여부 재확인), ④ stock-transfer-tax-api.ts:415 모드→플래그, ⑧ validate-step2(취득연도 순손익·순자산 대신 취득일 평균 필수), ⑫ refines:249-264(양도일 정지면 취득 평균 면제 중), normalize deriveAcquisitionStdMode, 라디오·TransferStdPriceSection 문구, 결과 카드·신고서 12-1·12-2행. 기존 anchor case-12-18-20-22-24·section-halt-extension-c2-c3·halt-acquisition-c1:123·stock-conversion-branch-matrix는 「취득일도 정지」 전제로 옮긴다."
+  },
+  {
+   "id": "S3-05",
+   "verdict": "확정",
+   "severity": "low",
+   "reproduced": "재현됨. route 2곳과 KiwoomAutoFetchButton 렌더(실제 route 연결).",
+   "evidence": "__tests__/zz-probe-stock/V3/a.test.tsx·c.test.tsx S3-05. 코스피 관리종목: 양도 축 409 「관리종목 — 상증령 §52의2③에 따라 본 평가 미적용. 수동 입력 필요.」, 취득 축 200, 상장 후 1개월 409. 409 뒤 kiwoomTradingHalt=true가 되어 버튼이 「⚠️ 거래정지 종목 — 수동 입력 필요 (상증령 §52의2③)」로 잠긴다. 같은 화면 Step2.tsx:534 배너는 코스피에 「아래 방식을 바꿀 필요가 없습니다」라고 해 두 문구가 서로 다르다.",
+   "law_check": "영 §165③ 「\"대통령령으로 정하는 주권상장법인\"이란 각각 코스닥시장 또는 코넥스시장에 주권을 상장한 법인을 말하며」 직접 확인 — 코스피에 이 제외를 적용하는 문구는 틀리다. 영 §165⑤·⑥의 상장일 이후 1개월 평균에는 거래정지·관리종목 제외 문언이 없다.",
+   "correction": "수동 입력 경로가 있어 막다른 길은 아니다. 상장 후 1개월 route의 차단은 코스피만이 아니라 코스닥·코넥스에도 근거가 없다(조회 시점의 현재 상태로 과거 상장 직후 구간을 막는다 — 취득 축에서 이미 푼 이유와 같다). 코스닥·코넥스 양도 축의 409 유지는 계획서(:308-314)의 결정이라 건드리지 않는다.",
+   "decision_needed": "",
+   "fix_note": "route 두 곳만 풀면 부족하다 — 버튼의 클라이언트 잠금(KiwoomAutoFetchButton haltBlocked, KiwoomPostListingAutoFetchButton canFetch의 !tradingHalt)도 시장 술어(isTradingHaltMarketScopeViolation)로 함께 풀어야 한다. 종목 선택만으로도 kiwoomTradingHalt가 서므로 route까지 가지 못하는 경우가 있다. 상장 후 1개월은 현재 상태를 안내로만 싣는다. 평균 계산 함수는 관리종목 여부를 표시값으로만 돌려주고 평균은 그대로 낸다(취득 축 200 응답에서 평균 13,844 확인)."
+  },
+  {
+   "id": "S3-06",
+   "verdict": "확정",
+   "severity": "medium",
+   "reproduced": "재현됨. TransferStdPriceSection에서 일자별 20,000 입력 → 직접 입력 25,000 → 일자별로 복귀 → ④·⑧·route 계산.",
+   "evidence": "__tests__/zz-probe-stock/V3/a.test.tsx S3-06. 화면 「거래일 1일 · 종가합계 20,000 · 1개월 종가평균 20,000 → 「양도시 1주당 기준시가」로 자동 입력됩니다」, 전송 25,000, 취득가액 120,000,000·세액 35,300,000. 표 값이면 300,000,000×10,000/20,000=150,000,000, 세액 (149,000,000−2,500,000)×20%=29,300,000. 라디오 onChange는 모드만 바꾼다(TransferStdPriceSection.tsx:68). 상장 후 1개월 축은 ④가 종가 배열에서 파생(resolveListingClosingAvg)해 이 문제가 없다.",
+   "law_check": "법령 쟁점 없음(화면이 말하는 값과 계산에 쓰는 값의 불일치).",
+   "correction": "취득일 축(Step2.tsx:594-597)도 같은 구조다(코드 확인). 화면 문구가 「자동 입력됩니다」라고 단언하는데 세액이 6,000,000원 다르므로 low가 아니라 medium.",
+   "decision_needed": "",
+   "fix_note": "일자별로 전환하는 onChange에서 표 평균을 다시 구해 함께 쓴다(종가가 하나도 없으면 저장 평균을 비워 ⑧이 요구하게). 양도·취득 두 축을 같은 헬퍼로 고친다. ④에서 파생하는 방식은 calcMonthlyClosingAverage에 넘길 날짜 창이 S3-01 수정(저장 창 우선)과 같아야 하므로 두 건을 한 PR로 묶는 것이 안전하다. 이월과세 전송(stock-transfer-tax-api-carryover.ts:76)과 의제취득일 전송(stock-transfer-tax-api-pre-deemed.ts:41·52)도 같은 필드를 읽는다."
+  },
+  {
+   "id": "S3-07",
+   "verdict": "확정",
+   "severity": "low",
+   "reproduced": "재현됨. 비상장·양도와 취득 모두 순자산 단독, 폼 → ④ → ⑧ → route.",
+   "evidence": "__tests__/zz-probe-stock/V3/a.test.tsx S3-07. 양도가 20,000,000,001·순자산 1,000,000/999,998 → 취득가액 19,999,960,001(정확한 값 19,999,960,000). 다른 두 조합(300억×699,999/700,000, 12,345,678,901×1,234,566/1,234,567)은 정확한 값과 같았다.",
+   "law_check": "환산 산식의 근거는 영 §176의2②1호(양도당시의 실지거래가액 × 취득당시의 기준시가 / 양도당시의 기준시가)와 순자산 단독 사유 영 §165④3호다 — 직접 확인.",
+   "correction": "발견자가 근거로 적은 「§165④ 환산」은 부정확하다(§165④는 기준시가 평가, 환산은 §176의2②1호). 재현 사례는 차익보다 필요경비가 커서 산출세액이 0원이라 세액은 바뀌지 않았다. 곱이 2^53을 넘고 나머지가 0에 가까울 때만 1원 틀린다.",
+   "decision_needed": "",
+   "fix_note": "stock-valuation-unlisted.ts의 순자산 단독 분기(totalAcquisitionPrice)를 같은 파일 가중평균 분기와 같은 BigInt 나눗셈으로 바꾼다. 비과세 정보용 분기는 calcUnlistedValuation을 그대로 부르므로 함께 고쳐진다."
+  },
+  {
+   "id": "S6-03",
+   "verdict": "확정",
+   "severity": "medium",
+   "reproduced": "재현됨. 비과세 이력을 route로 실제 계산한 결과를 이력 레코드로 만들어 모달이 쓰는 후보·합산 함수에 넣고, 그 값을 다목 양도 폼에 실어 ④·⑧·route 계산.",
+   "evidence": "__tests__/zz-probe-stock/V3/b.test.tsx·c.test.tsx S6-03. 비과세 이력(코스닥·비대주주·장내, isExempt=true, calculatedTax 99,500,000, finalTax 0) → priorMajorShareholderTax 99,500,000. 다목 세액: 기납부 0이면 383,010,000, 모달 값이면 283,510,000. 후보에는 비과세 표시가 없고 모달은 「산출 99,500,000」으로 보여 준다. 형제 stock-aggregate-entry.ts paidTaxOf는 같은 이유로 isExempt면 0을 돌려준다(주석에 명시).",
+   "law_check": "영 §168② 「… 대주주로서 납부하였거나 납부할 세액이 포함되어 있는 경우에는 이를 차감하여 계산한 금액을 양도소득산출세액으로 한다 <신설 2024.12.31>」(시행 2027-01-01 본문) 직접 확인. 비과세로 끝난 건에는 납부하였거나 납부할 세액이 없다.",
+   "correction": "과점주주이면서 직전 회차가 비대주주 비과세로 저장된 이력이 있어야 하므로 실제로는 드물다(대개 대주주 판정을 잘못 저장한 이력). 그 저장이 틀린 것이었더라도 echo 값은 비대주주 단일 20%로 계산한 정보용 값이라 「납부할 세액」과 같지 않다. 「조문별 자동 배제 안 함」 결정과는 충돌하지 않는다 — 건은 합산에 남기고 세액만 0으로 읽는다.",
+   "decision_needed": "",
+   "fix_note": "filterPriorStockTransferCandidates의 calculatedTax 매핑 한 곳에서 result.isExempt === true면 0으로 둔다(양도가액·취득가액·주식수 유지). 모달에는 swap 안내처럼 「비과세로 신고된 건이라 기납부세액은 0」 한 줄을 붙인다. 누적 양도비율·3년 창은 영향 없음. 기존 stock-prior-transfer-lookup anchor에 비과세 케이스를 추가한다."
+  },
+  {
+   "id": "S9-05",
+   "verdict": "확정",
+   "severity": "medium",
+   "reproduced": "재현됨. Step1에서 「분할 양도」를 실제로 눌러 얻은 폼에 매도 2,000주@30,000을 넣고 Step3를 렌더, 같은 폼을 ④·⑧·route로 계산.",
+   "evidence": "__tests__/zz-probe-stock/V3/b.test.tsx S9-05. 전환 뒤 transferTotalPrice 300,000,000이 남고, Step3는 「양도가액 300,000,000 × 0.05%= 150,000 + 농특세 450,000 합계 600,000 … ※ 이 금액을 필요경비에 포함하여 직접 입력하세요 (자동 합산 안 됨)」를 보인다. 결과 엔진은 양도가액 60,000,000·증권거래세 30,000+농특세 90,000=120,000. 처음부터 분할로 입력해 총액이 빈 폼에서는 카드가 나오지 않는다. 미리보기 계산(Step3.tsx:159-201)은 lotsMode를 보지 않는다.",
+   "law_check": "법령 쟁점 없음. 세율 표시는 엔진 공용 함수(calcSecuritiesTransactionTax) 결과이며, 과세표준이 될 양도가액만 틀렸다.",
+   "correction": "세액 자체가 자동으로 틀리는 것은 아니고, 안내대로 적으면 필요경비가 480,000원 많아진다.",
+   "decision_needed": "",
+   "fix_note": "computeFormTransferPrice는 StockSidebar.tsx 안의 비공개 함수라 lib/calc로 옮겨 두 곳이 함께 쓴다. 분할이면 매도 건 합계로 계산하고, useMemo 의존 배열에 form.lotsMode·form.transferLots를 넣는다. 매도일이 세율이 바뀌는 해에 걸치면 가장 이른 매도일 하나의 세율로 계산된다 — 엔진도 총액·단일 양도일로 계산하므로 화면과 엔진은 일치한다(stock-step1-reorder-split-lots.plan.md:578의 알려진 단순화). 교환 방식이 남은 상태에서 분할로 바꾼 경우도 같은 함수로 확인한다."
+  }
+ ],
+ "new_observations": [
+  "S3-01 인접: 휴장일 표(lib/kiwoom/data/krx-holidays-2020-2026)가 2026년에서 끝난다. 2027년 평일 휴장일에 양도·취득한 건을 일자별로 직접 입력하면 표가 기준일을 직전 거래일로 옮기지 못해 1개월 창이 며칠 밀린다(키움 조회는 참조 종목 일봉으로 보정). 주석에 「범위 밖 평일은 판정 불가라 그대로 둔다」고 적혀 있으나 오늘이 2027-01-01이라 2027년 휴장일 추가가 필요하다. 위치: components/calc/stock-transfer/PostListingClosingPriceTable.tsx:60-68, lib/kiwoom/calendar.ts:44-62.",
+  "S3-03 인접: 종목을 바꿔도 발행주식총수·본인 시가총액이 이전 종목 값으로 남는다(실측 1,000,000주·6,000,000,000원). 대주주 판정 재료라 시세와 함께 비울지 정해야 한다. 위치: components/calc/stock-transfer/KiwoomStockNameAutocomplete.tsx:137-146, components/calc/stock-transfer/SecurityMetadataBlock.tsx:252-257.",
+  "S3-02 인접: DateInput은 월에 「0」을 치는 순간 2021-00-02 같은 존재하지 않는 날짜를 onChange로 보낸다(components/ui/date-input.tsx buildDateStr는 자릿수만 본다). 날짜 변경에 파생 처리를 붙인 화면은 중간값으로 한 번 실행된다. 다른 세목 화면의 영향은 확인하지 않았다."
+ ]
+}

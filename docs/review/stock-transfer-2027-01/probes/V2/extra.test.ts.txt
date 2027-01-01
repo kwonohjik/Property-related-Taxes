@@ -1,0 +1,14 @@
+import { describe, it } from "vitest";
+import { F, run } from "./helper";
+const L = (o = {}) => ({ id: "L1", acquisitionDate: "2025-07-01", shareCount: "20000", perShareAcquisitionPrice: "20000", acquisitionCause: "carryover_gift", donorAcquisitionDate: "2008-01-01", donorRelation: "spouse", ...o });
+const split = { acquisitionDate: "", transferDate: "", acquisitionCause: "purchase", lotsMode: "split", isHeavyRealEstateForRate: true, transferLots: [{ id: "T1", transferDate: "2026-04-20", shareCount: "20000", perShareTransferPrice: "50000" }] };
+describe("extra", () => {
+  it("x", async () => {
+    for (const m of ["other_asset", "unlisted"]) for (const p of ["5000", "30000"])
+      await run(`EX split ${m} 증여자${p}`, F({ ...split, marketType: m, acquisitionLots: [L({ donorAcquisitionPrice: p })] }), true);
+    for (const t of ["1000000000"]) for (const d of ["5000","18000"])
+      await run(`EX 단건 kosdaq ${d}`, F({ acquisitionCause: "carryover_gift", acquisitionDate: "2025-07-01", donorRelation: "spouse", donorAcquisitionDate: "2008-01-01", donorAcquisitionPrice: d, transferTotalPrice: t, isHeavyRealEstateForRate: true, marketType: "kosdaq" }));
+    // 다건 입력 뒤 split 잔존 없이 sale_case 로
+    await run("EX 9-01 sale_case", F({ acquisitionLots: [L({ shareCount: "8000", acquisitionCause: "purchase", acquisitionDate: "2019-04-10" })], acquisitionMode: "sale_case", acquisitionMarketSamplePrice: "25000", acquisitionYearNetIncomePerShare: "1000", acquisitionYearNetAssetPerShare: "10000" }));
+  });
+});

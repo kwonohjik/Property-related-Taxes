@@ -1,0 +1,92 @@
+import { describe, it } from "vitest";
+import { F, run, runMulti } from "./helper";
+const lot = (o = {}) => ({ id: "L1", acquisitionDate: "2019-04-10", shareCount: "20000", perShareAcquisitionPrice: "20000", acquisitionCause: "purchase", ...o });
+describe("S2-01", () => {
+  it("x", async () => {
+    // 200,000주 · 합계 1,000,090,000 → 5000.45 → 5000
+    const b = { shareCount: "200000", transferTotalPrice: "1000090000", acquisitionTotalPrice: "400000000" };
+    await run("2-01 lots", F({ ...b, acquisitionActualInputMode: "lots", acquisitionLots: [lot({ shareCount: "200000", perShareAcquisitionPrice: "2000" })] }));
+    await run("2-01 total", F(b));
+    const u = { ...b, transferTotalPrice: "1000110000" };
+    await run("2-01 lots up", F({ ...u, acquisitionActualInputMode: "lots", acquisitionLots: [lot({ shareCount: "200000", perShareAcquisitionPrice: "2000" })] }));
+    const big = { shareCount: "900000", transferTotalPrice: "400000000", acquisitionTotalPrice: "90000000" };
+    await run("2-01 저가주 lots", F({ ...big, acquisitionActualInputMode: "lots", acquisitionLots: [lot({ shareCount: "900000", perShareAcquisitionPrice: "100" })] }));
+    await run("2-01 저가주 total", F(big));
+  });
+});
+describe("S2-02", () => {
+  const s = { acquisitionMode: "sale_case", acquisitionYearNetIncomePerShare: "1000", acquisitionYearNetAssetPerShare: "10000" };
+  it("x", async () => {
+    await run("2-02 잔존40000", F({ ...s, perShareAcquisitionPrice: "40000" }), true);
+    await run("2-02 잔존없음", F(s));
+    await run("2-02 사례25000+잔존", F({ ...s, perShareAcquisitionPrice: "40000", acquisitionMarketSamplePrice: "25000" }));
+  });
+});
+describe("S2-04", () => {
+  it("x", async () => {
+    await run("2-04", F({ marketType: "kosdaq", transferTotalPrice: "1000000000", acquisitionMode: "estimated", transferDatePriceAvg1Month: "50000", acquisitionDatePriceAvg1Month: "5000", actualExpenses: "150000000" }));
+    await run("2-04 실비0", F({ marketType: "kosdaq", transferTotalPrice: "1000000000", acquisitionMode: "estimated", transferDatePriceAvg1Month: "50000", acquisitionDatePriceAvg1Month: "5000" }));
+  });
+});
+describe("S2-05", () => {
+  const s = { acquisitionMode: "sale_case", acquisitionYearNetIncomePerShare: "1000", acquisitionYearNetAssetPerShare: "10000", acquisitionMarketSamplePrice: "25000" };
+  it("x", async () => {
+    for (const [a, d] of [["2019-07-10", "2019-10-10"], ["2019-07-10", "2019-10-11"], ["2019-11-30", "2020-02-29"], ["2019-04-10", "2019-01-10"], ["2018-12-01", "2019-03-01"], ["2018-11-30","2019-03-01"],["2019-01-31","2019-05-01"]]) {
+      const r = await run(`2-05 ${a}~${d}`, F({ ...s, acquisitionDate: a, acquisitionMarketSampleDate: d }));
+      console.log("  경고:", JSON.stringify(r?.warnings?.filter((w: string) => w.includes("3개월"))));
+    }
+    const c = { acquisitionCause: "carryover_gift", acquisitionDate: "2025-06-01", donorRelation: "spouse", donorAcquisitionDate: "2016-07-01", donorAcquisitionMethod: "sale_case", donorAcquisitionMarketSamplePrice: "10000", donorAcquisitionMarketSampleDate: "2016-10-01", donorAcquisitionStdPrice: "8000", transferDate: "2026-04-20", perShareAcquisitionPrice: "20000" };
+    const r = await run("2-05 증여자", F(c)); console.log("  경고:", JSON.stringify(r?.warnings));
+  });
+});
+describe("S6-01", () => {
+  const co = { acquisitionCause: "carryover_gift", acquisitionDate: "2025-07-01", donorRelation: "spouse", donorAcquisitionDate: "2008-01-01", donorAcquisitionMethod: "actual", donorAcquisitionPrice: "5000" };
+  const DA = { isQualifyingBlockShareholder: true, blockShareholderRealEstateRatio: "60", blockShareholderOwnershipRatio: "70", cumulativeTransferRatio: "55", aggregationFirstTransferDate: "2026-04-20" };
+  it("x", async () => {
+    await run("6-01 비상장 일반", F(co));
+    await run("6-01 비상장+라", F({ ...co, isHeavyRealEstateForRate: true }));
+    await run("6-01 기타자산+라", F({ ...co, isHeavyRealEstateForRate: true, marketType: "other_asset" }));
+    await run("6-01 비상장+다", F({ ...co, ...DA }));
+    await run("6-01 기타자산+다", F({ ...co, ...DA, marketType: "other_asset" }));
+    await run("6-01 코스닥+라", F({ ...co, isHeavyRealEstateForRate: true, marketType: "kosdaq" }));
+    await run("6-01 비상장+다 요건미달", F({ ...co, ...DA, blockShareholderRealEstateRatio: "40" }));
+    const l = { acquisitionDate: "", acquisitionCause: "purchase", lotsMode: "split", acquisitionLots: [lot({ acquisitionDate: "2025-07-01", acquisitionCause: "carryover_gift", donorAcquisitionDate: "2008-01-01", donorAcquisitionPrice: "5000", donorRelation: "spouse" })], transferLots: [{ id: "T1", transferDate: "2026-04-20", shareCount: "20000", perShareTransferPrice: "50000" }], transferDate: "" };
+    await run("6-01 분할 비상장+라", F({ ...l, isHeavyRealEstateForRate: true }));
+    await run("6-01 분할 기타자산+라", F({ ...l, isHeavyRealEstateForRate: true, marketType: "other_asset" }));
+    await run("6-01 lots-only 비상장+라", F({ ...l, lotsMode: "single", acquisitionDate: "2025-07-01", transferLots: [], transferDate: "2026-04-20", acquisitionActualInputMode: "lots", isHeavyRealEstateForRate: true }));
+    await run("6-01 분할 기타자산+다", F({ ...l, ...DA, marketType: "other_asset" }));
+    await run("6-01 분할 기타자산+라 승계가 없음", F({ ...l, isHeavyRealEstateForRate: true, marketType: "other_asset", acquisitionLots: [lot({ acquisitionDate: "2025-07-01" })] }));
+    await run("6-01 라 가격역전(취득가 ↑ 증여자 30000)", F({ ...co, donorAcquisitionPrice: "30000", giftTaxAmount: "50000000", transferredAssetValue: "400000000", giftTaxableValue: "400000000", isHeavyRealEstateForRate: true }));
+    await runMulti("6-01 다종목 대조(기타자산)", [F({ ...co, isHeavyRealEstateForRate: true, marketType: "other_asset" }), F({ securityName: "나머지" })]);
+    await runMulti("6-01 다종목", [F({ ...co, isHeavyRealEstateForRate: true }), F({ securityName: "나머지" })]);
+  });
+});
+describe("S8-01/02", () => {
+  const co = { acquisitionCause: "carryover_gift", acquisitionDate: "2025-07-01", donorRelation: "lineal", donorAcquisitionDate: "2012-01-01", isSmallMediumEnterprise: false, acquisitionTotalPrice: "800000000" };
+  it("x", async () => {
+    const k = { ...co, marketType: "kosdaq", donorAcquisitionMethod: "estimated", transferDatePriceAvg1Month: "50000" };
+    await run("8-01 상장 분자없음", F(k), true);
+    await run("8-01 상장 분자0", F({ ...k, donorAcquisitionStdPrice: "0" }));
+    await run("8-01 상장 분자 39000", F({ ...k, donorAcquisitionStdPrice: "39000" }));
+    await run("8-01 상장 분자없음 중소", F({ ...k, isSmallMediumEnterprise: true }));
+    const u = { ...co, donorAcquisitionMethod: "estimated", transferYearNetIncomePerShare: "4000", transferYearNetAssetPerShare: "40000" };
+    await run("8-01 비상장 분자없음", F(u), true);
+    await run("8-01 비상장 분자있음", F({ ...u, donorAcquisitionStdPrice: "20000" }));
+    await runMulti("8-01 다종목", [F(k), F({ securityName: "나머지" })]);
+    await run("8-02 실가 빈칸 중소", F({ ...co, isSmallMediumEnterprise: true }), true);
+    await run("8-02 실가 빈칸 비중소", F({ ...co }), true);
+    await run("8-02 매매사례 빈칸 중소", F({ ...co, isSmallMediumEnterprise: true, donorAcquisitionMethod: "sale_case" }), true);
+  });
+});
+describe("S9-01", () => {
+  it("x", async () => {
+    const d = { acquisitionLots: [lot({ shareCount: "8000" })] };
+    await run("9-01 lots8000→total", F(d));
+    await run("9-01 lots8000→per_share", F({ ...d, acquisitionActualInputMode: "per_share", perShareAcquisitionPrice: "20000" }));
+    await run("9-01 lots20000→주식수 25000", F({ acquisitionLots: [lot()], shareCount: "25000" }));
+    await run("9-01 lot 양도일 뒤→total", F({ acquisitionLots: [lot({ acquisitionDate: "2026-06-01" })] }));
+    await run("9-01 환산", F({ ...d, marketType: "kosdaq", acquisitionMode: "estimated", transferDatePriceAvg1Month: "50000", acquisitionDatePriceAvg1Month: "5000" }));
+    await run("9-01 환산(모드 lots 잔존)", F({ ...d, acquisitionActualInputMode: "lots", marketType: "kosdaq", acquisitionMode: "estimated", transferDatePriceAvg1Month: "50000", acquisitionDatePriceAvg1Month: "5000" }));
+    await run("9-01 기본행 빈 lot", F({ acquisitionLots: [lot({ acquisitionDate: "", shareCount: "" })] }));
+  });
+});

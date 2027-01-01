@@ -1,0 +1,51 @@
+import { describe, it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { run, prep, post, base, lot, trn, pick } from "./_h";
+
+const split = (o: any) => base({ lotsMode: "split", costAllocationMethod: "fifo", ...o });
+const lotsOnly = (o: any) => base({ lotsMode: "single", acquisitionActualInputMode: "lots", transferActualInputMode: "per_share", acquisitionDate: "2024-01-10", costAllocationMethod: "fifo", ...o });
+
+describe("S4", () => {
+  it("P1 capital adj after sale", async () => {
+    const ev = (d: string) => [{ type: "bonus_capital_reserve", eventDate: d, ratio: "1", notes: "" }];
+    await run("P1a split 증자가 두 매도 사이", split({ acquisitionLots: [lot("a1", "2024-01-10", "1000", "100000")], transferLots: [trn("t1", "2026-03-02", "500", "200000"), trn("t2", "2026-06-01", "1000", "100000")], capitalAdjustments: ev("2026-05-01") }));
+    await run("P1b lots-only 증자일이 양도일 뒤", lotsOnly({ acquisitionLots: [lot("a1", "2024-01-10", "1000", "100000")], transferDate: "2026-03-02", shareCount: "1000", perShareTransferPrice: "200000", capitalAdjustments: ev("2026-05-01") }));
+    await run("P1c split 증자일이 모든 매도 뒤", split({ acquisitionLots: [lot("a1", "2024-01-10", "1000", "100000")], transferLots: [trn("t1", "2026-03-02", "1000", "200000")], capitalAdjustments: ev("2026-05-01") }));
+    await run("P1d split 증자 없음(대조)", split({ acquisitionLots: [lot("a1", "2024-01-10", "1000", "100000")], transferLots: [trn("t1", "2026-03-02", "1000", "200000")] }));
+  });
+  it("P2 §103② 순서", async () => {
+    // 매도1(3/2) = 장기 lot, 매도2(6/1) = 단기 lot
+    await run("P2a 먼저 장기", split({ acquisitionLots: [lot("a1", "2024-01-10", "1000", "100000"), lot("a2", "2026-01-05", "1000", "100000")], transferLots: [trn("t1", "2026-03-02", "1000", "200000"), trn("t2", "2026-06-01", "1000", "200000")] }));
+    // 먼저 단기(개별법)
+    await run("P2b 먼저 단기", split({ costAllocationMethod: "specific", acquisitionLots: [lot("a1", "2024-01-10", "1000", "100000"), lot("a2", "2026-01-05", "1000", "100000")], transferLots: [trn("t1", "2026-03-02", "1000", "200000"), trn("t2", "2026-06-01", "1000", "200000")], specificMatchings: [{ transferLotId: "t1", acquisitionLotId: "a2", shareCount: "1000" }, { transferLotId: "t2", acquisitionLotId: "a1", shareCount: "1000" }] }));
+  });
+  it("P3 같은 날 — 한 종목 lot vs 두 종목", async () => {
+    const one = await run("P3a 한 종목 2 lot", lotsOnly({ acquisitionDate: "2024-01-10", acquisitionLots: [lot("a1", "2024-01-10", "1000", "100000"), lot("a2", "2026-01-05", "1000", "100000")], transferDate: "2026-06-01", shareCount: "2000", perShareTransferPrice: "200000" }));
+    const mk = (nm: string, d: string) => prep(base({ securityName: nm, acquisitionDate: d, shareCount: "1000", transferDate: "2026-06-01", transferActualInputMode: "per_share", perShareTransferPrice: "200000", acquisitionActualInputMode: "per_share", perShareAcquisitionPrice: "100000" }));
+    const A = mk("L", "2024-01-10"), B = mk("S", "2026-01-05");
+    const r = await post({ items: [A.body, B.body] });
+    const d = r.json.result ?? r.json.data ?? r.json;
+    console.log("P3b 두 종목", r.status, A.errs.length, B.errs.length, JSON.stringify(d.items?.map(pick) ?? d), d.totalCalculatedTax, d.calculatedTax, d.totalFinalTax);
+    console.log("P3a one", one.calculatedTax);
+  });
+  it("P4 다종목: 분할 종목(단기+장기) + 단기 차손 종목 / stale 취득일", async () => {
+    const sp = prep(split({ securityName: "A", acquisitionLots: [lot("a1", "2024-01-10", "1000", "100000"), lot("a2", "2026-01-05", "1000", "100000")], transferLots: [trn("t1", "2026-06-01", "2000", "200000")] }));
+    const loss = prep(base({ securityName: "B", acquisitionDate: "2026-01-05", shareCount: "1000", transferDate: "2026-06-01", transferActualInputMode: "per_share", perShareTransferPrice: "100000", acquisitionActualInputMode: "per_share", perShareAcquisitionPrice: "200000" }));
+    const r = await post({ items: [sp.body, loss.body] });
+    const d = r.json.result ?? r.json.data ?? r.json;
+    console.log("P4a", r.status, sp.errs.map(e=>e.message), loss.errs.map(e=>e.message), JSON.stringify(d.items?.map((x:any)=>({...pick(x), same: x.lossOffsetFromSameGroup, other: x.lossOffsetFromOtherGroup})) ?? d));
+    // 대조: A 를 두 종목으로 나눔
+    const mk = (nm: string, d2: string) => prep(base({ securityName: nm, acquisitionDate: d2, shareCount: "1000", transferDate: "2026-06-01", transferActualInputMode: "per_share", perShareTransferPrice: "200000", acquisitionActualInputMode: "per_share", perShareAcquisitionPrice: "100000" }));
+    const r2 = await post({ items: [mk("A-장기", "2024-01-10").body, mk("A-단기", "2026-01-05").body, loss.body] });
+    const d2 = r2.json.result ?? r2.json.data ?? r2.json;
+    console.log("P4b", r2.status, JSON.stringify(d2.items?.map(pick) ?? d2));
+  });
+  it("P5 lots-only: 1단계 취득일과 lot 일자 다름", async () => {
+    for (const ad of ["2024-01-10", "2026-01-05"]) {
+      await run(`P5 step1 취득일=${ad}`, lotsOnly({ acquisitionDate: ad, costAllocationMethod: "specific", acquisitionLots: [lot("a1", "2024-01-10", "1000", "100000"), lot("a2", "2026-01-05", "1000", "100000")], specificMatchings: [{ transferLotId: "__synth_single_transfer__", acquisitionLotId: "a2", shareCount: "1000" }], transferDate: "2026-06-01", shareCount: "1000", perShareTransferPrice: "200000" }));
+    }
+  });
+});

@@ -1,0 +1,69 @@
+import { describe, it } from "vitest";
+import { buildStockTransferApiBody } from "@/lib/calc/stock-transfer-tax-api";
+import { createInitialStockFormData } from "@/lib/stores/calc-wizard-stock-store";
+import type { StockTransferFormData } from "@/lib/stores/calc-wizard-stock-store";
+import { validateAllSteps } from "@/lib/calc/stock-transfer-tax-validate";
+import { POST } from "@/app/api/calc/stock-transfer/route";
+import { NextRequest } from "next/server";
+
+export function form(o: Partial<StockTransferFormData> = {}): StockTransferFormData {
+  return {
+    ...createInitialStockFormData(),
+    securityName: "테스트", marketType: "kosdaq", isMajorShareholder: true, selfShareRatio: "10", selfMarketCap: "10000000000",
+    totalIssuedShares: "100000", priorYearEndDate: "2024-12-31", acquisitionDate: "2025-06-01", transferDate: "2025-12-01",
+    shareCount: "10000", transferPriceMode: "actual", transferActualInputMode: "per_share", perShareTransferPrice: "100000",
+    acquisitionMode: "actual", acquisitionActualInputMode: "per_share", perShareAcquisitionPrice: "80000",
+    expenseMode: "actual", actualExpenses: "0", filingType: "preliminary", filingDate: "2026-02-28", ...o,
+  };
+}
+export async function run(label: string, f: StockTransferFormData) {
+  const errs = validateAllSteps(f);
+  const body = buildStockTransferApiBody(f);
+  const res = await POST(new NextRequest("http://localhost/api/calc/stock-transfer", { method: "POST", body: JSON.stringify(body), headers: { "content-type": "application/json", "x-forwarded-for": String(Math.random()) } }));
+  const json: any = await res.json();
+  const r = json.result;
+  console.log(label, JSON.stringify({ err: errs.filter(e=>e.severity==="error").map(e=>e.message), warn: errs.filter(e=>e.severity==="warning").map(e=>e.field), status: res.status,
+    r: r && { tp: r.transferPrice, ap: r.acquisitionPrice, exp: r.expenses, tax: r.calculatedTax, fin: r.finalTax, cd: r.carryoverDetail, rate: r.appliedRate }, e: r ? undefined : json }));
+  return r;
+}
+const C = { acquisitionCause: "carryover_gift" as const, donorAcquisitionDate: "2015-03-01", donorRelation: "spouse" as const };
+describe("carry", () => {
+  it("donor estimated, std missing", async () => {
+    await run("B-only(purchase)", form());
+    await run("est-noStd", form({ ...C, donorAcquisitionMethod: "estimated", transferDatePriceAvg1Month: "100000" }));
+    await run("est-std30k", form({ ...C, donorAcquisitionMethod: "estimated", transferDatePriceAvg1Month: "100000", donorAcquisitionStdPrice: "30000" }));
+  });
+});
+describe("excluded-by-requirement", () => {
+  it("over 1yr / sibling / pre2025", async () => {
+    await run("over1y", form({ ...C, donorAcquisitionPrice: "30000", acquisitionDate: "2025-02-01", transferDate: "2026-06-01", priorYearEndDate: "2025-12-31", filingDate: "2026-08-31" }));
+    await run("sibling", form({ ...C, donorRelation: "other" as any, donorAcquisitionPrice: "30000" }));
+  });
+});
+describe("unlisted donor estimated blank", () => {
+  it("unlisted", async () => {
+    const u = { ...C, marketType: "unlisted" as const, donorAcquisitionMethod: "estimated" as const,
+      transferYearNetIncomePerShare: "5000", transferYearNetAssetPerShare: "50000",
+      acquisitionYearNetIncomePerShare: "2000", acquisitionYearNetAssetPerShare: "20000" };
+    await run("unl-noStd", form(u));
+    await run("unl-std", form({ ...u, donorAcquisitionStdPrice: "30000" }));
+    await run("unl-B", form({ ...u, acquisitionCause: "purchase" }));
+    await run("ls-donorActualBlank", form({ ...C }));
+  });
+});
+describe("facility donor estimated blank", () => {
+  it("fac", async () => {
+    const f = { marketType: "other_asset" as const, otherAssetKind: "facility_right" as const, acquisitionCause: "gift" as const,
+      acquisitionDate: "2024-05-01", transferDate: "2026-02-16", donorRelation: "lineal" as const, donorAcquisitionDate: "2012-09-17",
+      acquisitionMode: "actual" as const, transferTotalPrice: "520000000", acquisitionTotalPrice: "300000000", filingDate: "2026-04-30",
+      donorAcquisitionMethod: "estimated" as const, facilityStdPriceAtTransfer: "390000000" };
+    await run("fac-noStd", form(f as any));
+    await run("fac-std", form({ ...f, donorAcquisitionStdPrice: "270000000" } as any));
+  });
+});
+describe("blank donor price applied", () => {
+  it("sme", async () => {
+    await run("sme-blank", form({ ...C, isSmallMediumEnterprise: true } as any));
+    await run("sme-B", form({ isSmallMediumEnterprise: true, acquisitionCause: "purchase" } as any));
+  });
+});

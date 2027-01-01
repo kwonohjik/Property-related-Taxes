@@ -1,0 +1,23 @@
+import { it } from "vitest";
+import { run, baseForm, log } from "./_h";
+it("1단계 취득원인 × 2단계 일자별 다건", async () => {
+  // eslint-disable-next-line
+  const P = (x: any) => ({ e8: x.errs.length, w8: 0, st: x.status, ap: x.r?.acquisitionPrice, ex: x.r?.expenses, rate: x.r?.appliedRate, tax: x.r?.calculatedTax, cd: x.r?.carryoverDetail, warn: x.r?.warnings, body: x.body?.acquisitionLots?.[0] });
+  const { validateAllSteps } = await import("@/lib/calc/stock-transfer-tax-validate");
+  const inh = { ...baseForm, acquisitionDate: "2025-09-20", acquisitionCause: "inheritance", decedentAcquisitionDate: "2015-01-05" };
+  const car = { ...baseForm, acquisitionDate: "2025-09-20", acquisitionCause: "carryover_gift", donorAcquisitionDate: "2018-01-05", donorRelation: "spouse", donorAcquisitionPrice: "10000", giftTaxAmount: "3000000", transferredAssetValue: "70000000", giftTaxableValue: "70000000" };
+  const lot = (cause: string) => ({ perShareAcquisitionPrice: "", acquisitionActualInputMode: "lots", acquisitionLots: [{ id: "a", acquisitionDate: "2025-09-20", acquisitionCause: cause, shareCount: "1000", perShareAcquisitionPrice: "70000" }] });
+  for (const [k, o] of Object.entries({ inhSingle: { ...inh, perShareAcquisitionPrice: "70000" }, inhLots: { ...inh, ...lot("purchase") }, carSingle: { ...car, perShareAcquisitionPrice: "70000" }, carLots: { ...car, ...lot("purchase") }, carLotsLong: { ...car, ...lot("purchase"), isSmallMediumEnterprise: true } })) { const x = await run(o); log(k, P(x), "⑧warn", validateAllSteps(x.f).filter((e) => e.severity !== "error").map((e) => e.message)); }
+});
+it("1단계 이월과세 + 다건 lot도 이월과세 = 경비 이중?", async () => {
+  const car = { ...baseForm, acquisitionDate: "2025-09-20", acquisitionCause: "carryover_gift", donorAcquisitionDate: "2018-01-05", donorRelation: "spouse", donorAcquisitionPrice: "10000", donorCapitalExpenditure: "2000000", giftTaxAmount: "3000000", transferredAssetValue: "70000000", giftTaxableValue: "70000000", perShareAcquisitionPrice: "70000" };
+  const L = [{ id: "a", acquisitionDate: "2025-09-20", acquisitionCause: "carryover_gift", shareCount: "1000", perShareAcquisitionPrice: "70000", donorAcquisitionDate: "2018-01-05", donorRelation: "spouse", donorAcquisitionPrice: "10000", donorCapitalExpenditure: "2000000", donorGiftTaxAmount: "3000000", donorGiftTaxableValue: "70000000" }];
+  const show = (k: string, x: any) => log(k, x.errs.map((e: any) => e.message), x.status, "ap", x.r?.acquisitionPrice, "ex", x.r?.expenses, "inc", x.r?.transferIncome, "tax", x.r?.calculatedTax, x.r?.carryoverDetail);
+  show("단건", await run(car));
+  const lots = { acquisitionActualInputMode: "lots", perShareAcquisitionPrice: "", acquisitionLots: L };
+  show("1단계 이월과세+다건 이월과세", await run({ ...car, ...lots }));
+  show("1단계 매매+다건 이월과세", await run({ ...car, ...lots, acquisitionCause: "purchase" }));
+  show("혼합: 1단계 이월과세 + 매매 500 + 이월 500", await run({ ...car, ...lots, acquisitionLots: [{ id: "b", acquisitionDate: "2022-01-05", acquisitionCause: "purchase", shareCount: "500", perShareAcquisitionPrice: "40000" }, { ...L[0], shareCount: "500", donorCapitalExpenditure: "1000000" }], transferredAssetValue: "35000000" }));
+  show("혼합: 1단계 매매", await run({ ...car, ...lots, acquisitionCause: "purchase", acquisitionLots: [{ id: "b", acquisitionDate: "2022-01-05", acquisitionCause: "purchase", shareCount: "500", perShareAcquisitionPrice: "40000" }, { ...L[0], shareCount: "500", donorCapitalExpenditure: "1000000" }], transferredAssetValue: "35000000" }));
+  show("1단계만 게이트(필수 칸) + 다건 이월과세", await run({ ...car, ...lots, donorAcquisitionPrice: "", donorCapitalExpenditure: "", giftTaxAmount: "", transferredAssetValue: "", giftTaxableValue: "" }));
+});

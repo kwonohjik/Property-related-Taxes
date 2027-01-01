@@ -1,0 +1,31 @@
+import { it } from "vitest";
+import { A, T, mk, run, log, wire, errs } from "./h";
+import { callStockTransferTaxAggregateAPI as agg } from "@/lib/calc/stock-transfer-tax-api";
+const S = (o: any) => mk({ lotsMode: "split", costAllocationMethod: "fifo", acquisitionDate: "", transferDate: "", ...o });
+it("N-03", async () => {
+  const DA = { isQualifyingBlockShareholder: true };
+  const g = (p: string, k: any) => S({ marketType: "other_asset", ...k, transferLots: [T("t", "2026-03-05", 20000, 50000)], acquisitionLots: [A("a", "2025-09-01", 20000, 20000, { acquisitionCause: "carryover_gift", donorAcquisitionDate: "2015-01-05", donorRelation: "spouse", donorAcquisitionPrice: p })] });
+  for (const [n, k] of [["ra", { isHeavyRealEstateForRate: true }], ["da", DA]] as any) {
+    for (const p of ["4000", "30000"]) await run(`N-03 ${n} ${p}`, g(p, k));
+    await run(`N-03 ${n} purchase`, S({ marketType: "other_asset", ...k, transferLots: [T("t", "2026-03-05", 20000, 50000)], acquisitionLots: [A("a", "2025-09-01", 20000, 20000)] }));
+  }
+  wire(); const f = { ...g("4000", { isHeavyRealEstateForRate: true }), filingType: "final", filingDate: "2027-05-31" };
+  const r: any = await agg([f, mk({ securityName: "나", filingType: "final", filingDate: "2027-05-31" })]); log("N-03 multi", r.items?.map((x: any) => [x.transferIncome ?? x.result?.transferIncome, x.calculatedTax ?? x.result?.calculatedTax]), r.totalCalculatedTax);
+});
+it("N-06", async () => {
+  const f = (o: any) => mk({ marketType: "kosdaq", securityCode: "111111", isSmallMediumEnterprise: true, acquisitionCause: "carryover_gift", acquisitionDate: "2025-09-01", donorRelation: "spouse", donorAcquisitionDate: "2018-01-05", donorAcquisitionMethod: "actual", ...o });
+  const r: any = await run("N-06 sme blank", f({})); log("   ", r?.carryoverComparison ?? r?.carryover ?? Object.keys(r ?? {}).filter((k) => /carry/i.test(k)).map((k) => [k, r[k]]));
+  await run("N-06 sale_case blank", f({ donorAcquisitionMethod: "sale_case" }));
+});
+it("N-10", async () => {
+  const cap = (r: string, d = "2024-06-03", type = "bonus_capital_reserve") => [{ id: "c", type, eventDate: d, ratio: r, notes: "" }];
+  const M = (o: any) => mk({ acquisitionActualInputMode: "lots", acquisitionDate: "2022-02-07", transferActualInputMode: "per_share", perShareTransferPrice: "80000", shareCount: "10000", costAllocationMethod: "fifo", acquisitionLots: [A("a", "2022-02-07", 2000, 20000)], ...o });
+  await run("N-10 M no adj", M({}));
+  await run("N-10 M 0.5 sell10000", M({ capitalAdjustments: cap("0.5") }));
+  await run("N-10 M 0.5 sell3000", M({ capitalAdjustments: cap("0.5"), shareCount: "3000" }));
+  await run("N-10 M typo 0.05 sell3000", M({ capitalAdjustments: cap("0.05"), shareCount: "3000" }));
+  await run("N-10 M adj after sale", M({ capitalAdjustments: cap("0.5", "2026-03-20") }));
+  await run("N-10 M moving", M({ costAllocationMethod: "moving_avg", capitalAdjustments: cap("0.5") }));
+  await run("N-10 M specific", M({ costAllocationMethod: "specific", capitalAdjustments: cap("0.5"), specificMatchings: [{ transferLotId: "synthetic", acquisitionLotId: "a", shareCount: "10000" }] }));
+  for (const t of ["capital_reduction", "paid_capital_reduction", "free_capital_reduction"]) await run(`N-10 split ${t}`, S({ acquisitionLots: [A("a", "2022-02-07", 2000, 20000)], transferLots: [T("t", "2026-03-05", 2000, 80000)], capitalAdjustments: cap("0.5", "2024-06-03", t) }));
+});

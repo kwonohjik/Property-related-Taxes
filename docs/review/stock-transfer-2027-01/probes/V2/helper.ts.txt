@@ -1,0 +1,44 @@
+import { NextRequest } from "next/server";
+import { POST } from "@/app/api/calc/stock-transfer/route";
+import { normalizeStockFormData } from "@/lib/stores/calc-wizard-stock-normalize";
+import { createInitialStockFormData } from "@/lib/stores/calc-wizard-stock-form";
+import { validateStepByIndex, validateFilingItems } from "@/lib/calc/stock-transfer-tax-validate";
+import * as api from "@/lib/calc/stock-transfer-tax-api";
+
+export const F = (o: Record<string, unknown>) =>
+  normalizeStockFormData({
+    ...createInitialStockFormData(),
+    securityName: "검증종목", marketType: "unlisted", priorYearEndDate: "2025-12-31",
+    isMajorShareholder: true, selfShareRatio: "30", totalIssuedShares: "1000000",
+    isSmallMediumEnterprise: true,
+    shareCount: "20000", acquisitionDate: "2019-04-10", transferDate: "2026-04-20",
+    transferActualInputMode: "total", transferTotalPrice: "1000000000",
+    acquisitionMode: "actual", acquisitionActualInputMode: "total", acquisitionTotalPrice: "400000000",
+    actualExpenses: "0", filingType: "preliminary", filingDate: "2026-08-31", ...o,
+  } as any);
+const post = async (body: unknown) => {
+  const res = await POST(new NextRequest("http://localhost/api/calc/stock-transfer", { method: "POST", body: JSON.stringify(body), headers: { "x-forwarded-for": String(Math.random()) } }));
+  return { status: res.status, j: (await res.json()) as any };
+};
+export async function run(label: string, f: any, show = false) {
+  const v = [0, 1, 2].flatMap((s) => validateStepByIndex(f, s).map((e) => ({ ...e, s: s + 1 })));
+  const body = api.buildStockTransferApiBody(f);
+  const { status, j } = await post(body);
+  const r = j.result;
+  console.log(label, JSON.stringify({
+    err: v.filter((e) => e.severity === "error").map((e) => `${e.s}:${e.field}:${e.message}`),
+    warn: v.filter((e) => e.severity === "warning").map((e) => `${e.s}:${e.field}`),
+    status, issues: j.issues?.map((i: any) => i.path.join(".") + ":" + i.message) ?? j.error,
+    ...(r && { tp: r.transferPrice, ap: r.acquisitionPrice, exp: r.expenses, inc: r.transferIncome, base: r.taxBase, tax: r.calculatedTax, loc: r.localIncomeTax, cat: r.taxCategory, s94: r.appliedSection94,
+      cd: r.carryoverDetail && { o: r.carryoverDetail.outcome, a: r.carryoverDetail.appliedTotalTax, b: r.carryoverDetail.excludedTotalTax }, w: show ? r.warnings : undefined }),
+  }));
+  return r;
+}
+export async function runMulti(label: string, fs: any[]) {
+  const errs = validateFilingItems(fs);
+  const body = (api as any).buildStockAggregateBody?.(fs) ?? { items: fs.map((f) => api.buildStockTransferApiBody(f)), deductionMode: "aggregate" };
+  const { status, j } = await post(body);
+  const r = j.result ?? j;
+  console.log(label, JSON.stringify({ errs: errs.map((e) => e.message), status, issues: j.issues?.map((i: any) => i.path.join(".") + ":" + i.message) ?? j.error,
+    items: r.items?.map((i: any) => ({ ap: i.acquisitionPrice, inc: i.transferIncome, tax: i.calculatedTax, cd: i.carryoverDetail?.outcome })), total: r.totalCalculatedTax ?? Object.fromEntries(Object.entries(r).filter(([,v])=>typeof v==="number")) }));
+}

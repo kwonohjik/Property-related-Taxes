@@ -1,0 +1,35 @@
+import "fake-indexeddb/auto";
+import { it, vi, beforeEach, afterEach } from "vitest";
+import { cleanup } from "@testing-library/react";
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), back: vi.fn() }), usePathname: () => "/calc/stock-transfer-tax", useSearchParams: () => new URLSearchParams() }));
+vi.mock("@/lib/storage/use-auto-save-calculation", () => ({ useAutoSaveCalculation: () => ({ saved: false, error: null }) }));
+import C from "@/app/calc/stock-transfer-tax/StockTransferTaxCalculator";
+import { S, L, wire, calls, results, kospi, mk, fe, seed, wait, find, tables, render, A, T } from "./h";
+import { validateStep1ExitTax, validateStep2ExitTax, validateStep3ExitTax } from "@/lib/calc/stock-transfer-tax-validate-exit";
+import { exitForm, exitActual, H1, F1 } from "../../_helpers/exit-tax-2027-form";
+beforeEach(wire); afterEach(cleanup);
+const show = async (f: any) => { cleanup(); wire(); render(<C />); seed(f, 3); await wait(300); const r = results.at(-1); return { st: r?.status, r: r?.j.result ?? r?.j, err: S().error }; };
+// 국외 2,000주 · 취득 100 USD×1,100 · 출국 300 USD×1,400
+const g = (o: any = {}) => F1({ shareCount: "2,000", perShareAcquisitionPriceForeign: "100", acquisitionExchangeRate: "1100", departureDayPriceForeign: "300", departureExchangeRate: "1400", ...o } as any);
+const sold = (o: any) => ({ actualTransfer: exitActual({ shareCount: "2,000", transferDate: "2027-09-15", ...o } as any) });
+const P = { etActualTransferMode: "per_holding" as const };
+const sp = (o: any) => kospi({ lotsMode: "split", costAllocationMethod: "fifo", acquisitionDate: "", transferDate: "", shareCount: "", transferTotalPrice: "", acquisitionTotalPrice: "", ...o });
+it("G1-01b", async () => {
+  const fx = g(sold({ priceForeign: "250", exchangeRate: "1300", foreignTaxInput: "krw", foreignTaxPaid: "10000000" }));
+  L("01b keys", Object.keys(exitActual({} as any)));
+  const AL = { etBasicDeductionAllocClause1: "2,500,000", etBasicDeductionAllocClause2b: "0" };
+  const f = exitForm({ etHoldings: [H1({ actualTransfer: exitActual({ shareCount: "10,000", transferDate: "2027-09-15", pricePerShare: "35,000" } as any) }), fx], ...P, ...AL });
+  const e = [...validateStep1ExitTax(f), ...validateStep2ExitTax(f), ...validateStep3ExitTax(f)].filter((x) => x.severity === "error").map((x) => x.message);
+  const { st, r, err } = await show(f);
+  L("01b 혼합", e, st, err ?? "", { base: r?.taxBase, tax: r?.incomeTax, adj: r?.adjustmentDeduction, ftc: r?.foreignTaxCreditApplied, fin: r?.finalTax, local: r?.localIncomeTax, alt: r?.localIncomeTaxAlternative, total: r?.totalTax, b: r?.bucketDetails?.map((b: any) => [b.bucket, b.taxBase, b.calculatedTax]) }, find(/참고: 산출세액 × 10%로 본 지방소득세 \(10원 미만 절사\)[\d,]*/));
+});
+it("G1-06b 국외", async () => {
+  const f = mk({ securityName: "해외", marketType: "foreign_stock", yearsResidentInKorea: "10", isListedForeignCorp: true, fgCountryCode: "US", acquisitionCause: "carryover_gift", donorRelation: "spouse", donorAcquisitionDate: "2019-02-01", acquisitionDate: "2025-09-01", transferDate: "2026-04-10", shareCount: "500", perShareTransferPriceForeign: "200", transferCurrencyCode: "USD", transferExchangeRate: "1350",
+    perShareAcquisitionPriceForeign: "120", acquisitionCurrencyCode: "USD", acquisitionExchangeRate: "1300", donorAcquisitionModeFS: "actual", donorPerShareAcquisitionPriceForeign: "110", donorAcquisitionCurrencyCode: "USD", donorAcquisitionExchangeRate: "1200", giftTaxAmount: "20000000", transferredAssetValue: "78000000", giftTaxableValue: "78000000", filingType: "final", filingDate: "2027-05-10" });
+  const { st, r, err } = await show(f); L("06b", fe(f), st, err ?? "", r?.incomeTax, r?.carryoverOutcome, r?.carryoverComparison, tables().filter((t) => /적용\(①\)/.test(t[0])));
+});
+it("G1-11", async () => {
+  const { nanoid } = await import("nanoid"); const i1 = nanoid(), i2 = nanoid();
+  const f = sp({ acquisitionLots: [A(i1, "2020-01-10", 2000, 30000), A(i2, "2023-01-10", 3000, 24000)], transferLots: [T("t", "2026-05-20", 4000, 50000)], capitalAdjustments: [{ type: "bonus_capital_reserve", eventDate: "2024-04-15", ratio: "0.5", notes: "" }] });
+  L("11fe", fe(f)); const { st, r, err } = await show(f); L("11", st, err ?? "", r?.lotCapitalAdjustmentsDetail, tables().filter((t) => /매수 lot/.test(t[0])), "ids", i1, i2);
+});

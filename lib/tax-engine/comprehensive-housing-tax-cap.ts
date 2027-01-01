@@ -58,7 +58,7 @@ export function buildHousingPropertyTaxWithCap(
     {
       objectType: "housing",
       publishedPrice: priorAssessedValue,
-      // §111의2 특례세율의 연도 게이트(2021~2026)는 calculatePropertyTax(targetDate=직전연도 과세기준일)가 판정 — 단일 소스
+      // §111의2 특례세율의 연도 게이트(2021~2029)는 calculatePropertyTax(targetDate=직전연도 과세기준일)가 판정 — 단일 소스
       isOneHousehold,
       targetDate: priorTargetDate,
     },

@@ -1,0 +1,21 @@
+import { describe, it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { run, prep, base, lot, trn } from "./_h";
+const split = (o: any) => base({ lotsMode: "split", costAllocationMethod: "fifo", ...o });
+const lotsOnly = (o: any) => base({ lotsMode: "single", acquisitionActualInputMode: "lots", transferActualInputMode: "per_share", acquisitionDate: "2024-01-10", costAllocationMethod: "fifo", ...o });
+const ev = (d: string) => [{ type: "bonus_capital_reserve", eventDate: d, ratio: "1", notes: "" }];
+
+describe("S4q", () => {
+  it("cap adj", async () => {
+    await run("Q1 매도 500 → 증자 100% → 매도 500", split({ acquisitionLots: [lot("a1", "2024-01-10", "1000", "100000")], transferLots: [trn("t1", "2026-03-02", "500", "200000"), trn("t2", "2026-06-01", "500", "100000")], capitalAdjustments: ev("2026-05-01") }));
+    await run("Q2 증자 100% 뒤 2000 전부 매도", split({ acquisitionLots: [lot("a1", "2024-01-10", "1000", "100000")], transferLots: [trn("t1", "2026-06-01", "2000", "100000")], capitalAdjustments: ev("2026-05-01") }));
+    await run("Q2b lots-only 같은 입력", lotsOnly({ acquisitionLots: [lot("a1", "2024-01-10", "1000", "100000")], transferDate: "2026-06-01", shareCount: "2000", perShareTransferPrice: "100000", capitalAdjustments: ev("2026-05-01") }));
+    await run("Q3 개별법+증자: 원주 단위 배정(화면 안내대로)", lotsOnly({ costAllocationMethod: "specific", acquisitionLots: [lot("a1", "2024-01-10", "1000", "100000")], transferDate: "2026-06-01", shareCount: "2000", perShareTransferPrice: "100000", specificMatchings: [{ transferLotId: "__synth_single_transfer__", acquisitionLotId: "a1", shareCount: "1000" }], capitalAdjustments: ev("2026-05-01") }));
+  });
+  it("lots-only step1 stale cause", async () => {
+    await run("Q4 lots-only + 1단계 원인=상속(피상속인일 없음)", lotsOnly({ acquisitionCause: "inheritance", acquisitionLots: [lot("a1", "2024-01-10", "1000", "100000")], transferDate: "2026-06-01", shareCount: "1000", perShareTransferPrice: "200000" }));
+  });
+});

@@ -1,0 +1,30 @@
+import { NextRequest } from "next/server";
+import { POST } from "@/app/api/calc/stock-transfer/route";
+import { buildStockTransferApiBody } from "@/lib/calc/stock-transfer-tax-api";
+import { validateAllSteps } from "@/lib/calc/stock-transfer-tax-validate";
+import { normalizeStockFormData } from "@/lib/stores/calc-wizard-stock-normalize";
+import { createInitialStockFormData } from "@/lib/stores/calc-wizard-stock-store";
+
+export const lot = (id: string, d: string, n: string, p: string, o: any = {}) => ({ id, acquisitionDate: d, acquisitionCause: "purchase", shareCount: n, perShareAcquisitionPrice: p, ...o });
+export const trn = (id: string, d: string, n: string, p: string) => ({ id, transferDate: d, shareCount: n, perShareTransferPrice: p });
+export const base = (o: any = {}): any => ({
+  ...createInitialStockFormData(), securityName: "테스트", marketType: "unlisted", isMajorShareholder: true,
+  selfShareRatio: "20", selfMarketCap: "6000000000", totalIssuedShares: "1000000", priorYearEndDate: "2025-12-31",
+  isSmallMediumEnterprise: false, filingType: "preliminary", filingDate: "2026-08-31", ...o,
+});
+export const prep = (f: any) => {
+  const n = normalizeStockFormData(JSON.parse(JSON.stringify(f))) as any;
+  return { n, errs: validateAllSteps(n).filter((e) => e.severity === "error"), body: buildStockTransferApiBody(n) };
+};
+export async function post(body: unknown) {
+  const res = await POST(new NextRequest("http://localhost/api/calc/stock-transfer", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
+  return { status: res.status, json: await res.json() };
+}
+export const pick = (r: any) => ({ tp: r.transferPrice, ap: r.acquisitionPrice, ti: r.transferIncome, bd: r.basicDeduction, tb: r.taxBase, calc: r.calculatedTax, short: r.isShortTermHolding, hp: r.holdingPeriodMonths, cat: r.taxCategory });
+export async function run(name: string, f: any) {
+  const { errs, body } = prep(f);
+  const r = await post(body);
+  const data = r.json.result ?? r.json.data ?? r.json;
+  console.log(name, JSON.stringify({ fe8: errs.map((e) => e.message), status: r.status, ...(r.status === 200 ? pick(data) : { err: r.json }) }));
+  return data;
+}

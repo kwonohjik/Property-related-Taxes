@@ -1,0 +1,10 @@
+import { it } from "vitest";
+import { run, baseForm, log } from "./_h";
+it("stale single cause in lots-only", async () => {
+  const lots = [{ id: "a1", acquisitionDate: "2022-03-10", acquisitionCause: "purchase", shareCount: "1000", perShareAcquisitionPrice: "40000" }];
+  const b = { ...baseForm, perShareAcquisitionPrice: "", acquisitionActualInputMode: "lots", acquisitionLots: lots };
+  const c: Record<string, object> = { purchase: {}, carry: { acquisitionDate: "2025-08-10", acquisitionCause: "carryover_gift", donorAcquisitionDate: "2018-01-05", donorRelation: "spouse", donorAcquisitionPrice: "1000", giftTaxAmount: "3000000", transferredAssetValue: "40000000", giftTaxableValue: "40000000", donorCapitalExpenditure: "500000" },
+    carryEst: { acquisitionDate: "2025-08-10", acquisitionCause: "carryover_gift", donorAcquisitionDate: "2018-01-05", donorRelation: "spouse", donorAcquisitionMethod: "estimated" , donorAcquisitionStdPrice: "1000", transferDatePriceAvg1Month: "95000" }, carryEstNo: { acquisitionDate: "2025-08-10", acquisitionCause: "carryover_gift", donorAcquisitionDate: "2018-01-05", donorRelation: "spouse", donorAcquisitionMethod: "estimated", donorAcquisitionStdPrice: "1000" },
+    inhFb: { acquisitionCause: "inheritance", decedentAcquisitionDate: "2015-01-05", familyBusinessInheritance: true }, inh: { acquisitionCause: "inheritance", decedentAcquisitionDate: "2015-01-05" }, inhShort: { acquisitionCause: "inheritance", decedentAcquisitionDate: "2026-03-05" }, merge: { acquisitionCause: "merger_split", preMergerAcquisitionDate: "2016-01-01" }, recentDate: { acquisitionDate: "2026-01-05" }, old: { acquisitionDate: "1984-01-05" }, bonusU: { acquisitionCause: "bonus_untaxed" } };
+  for (const m of ["kospi", "other_asset"]) for (const [k, o] of Object.entries(c)) { const x = await run({ ...b, marketType: m, isHeavyRealEstateForRate: m === "other_asset", ...o }); log(m, k, x.errs.map((e) => e.message.slice(0, 110)), x.status, x.r?.acquisitionPrice, x.r?.expenses, x.r?.appliedRate, x.r?.calculatedTax, x.r?.carryoverDetail?.outcome, x.r?.warnings); }
+});

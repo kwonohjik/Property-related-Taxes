@@ -1,0 +1,27 @@
+import { it } from "vitest";
+import { NextRequest } from "next/server";
+import { POST } from "@/app/api/calc/stock-transfer/route";
+import { createInitialStockFormData } from "@/lib/stores/calc-wizard-stock-form";
+import { normalizeStockFormData } from "@/lib/stores/calc-wizard-stock-normalize";
+import { buildStockTransferApiBody } from "@/lib/calc/stock-transfer-tax-api";
+import { validateAllSteps } from "@/lib/calc/stock-transfer-tax-validate";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const common = { securityName: "가", transferDate: "2026-05-20", priorYearEndDate: "2025-12-31", acquisitionDate: "2012-03-02", shareCount: "20000", totalIssuedShares: "1000000", transferActualInputMode: "total", transferTotalPrice: "500000000", acquisitionActualInputMode: "total", acquisitionTotalPrice: "97500000", actualExpenses: "0", filingDate: "2026-08-31" };
+async function run(name: string, o: any) {
+  const form: any = normalizeStockFormData({ ...createInitialStockFormData(), ...common, ...o } as any);
+  const res = await POST(new NextRequest("http://localhost/x", { method: "POST", body: JSON.stringify(buildStockTransferApiBody(form)), headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" } }));
+  const r = ((await res.json()) as any);
+  console.log(name, JSON.stringify(validateAllSteps(form).map((e) => e.message)), res.status, r.result ? JSON.stringify([r.result.taxCategory, r.result.isExempt, r.result.calculatedTax, r.result.warnings]) : JSON.stringify(r).slice(0, 300));
+}
+it("c", async () => {
+  const oa = { marketType: "other_asset", isHeavyRealEstateForRate: true, selfShareRatio: "30" };
+  await run("기타자산 라목 major=true", { ...oa, isMajorShareholder: true });
+  await run("기타자산 라목 major=false", { ...oa, isMajorShareholder: false });
+  await run("기타자산 라목 major=true 지분 빈칸", { ...oa, isMajorShareholder: true, selfShareRatio: "" });
+  await run("기타자산 라목 shares 빈칸", { ...oa, isMajorShareholder: false, selfShareRatioMode: "shares" });
+  await run("기타자산 라목 합산 shares 빈칸", { ...oa, isMajorShareholder: false, isLargestShareholderGroup: true, combinedShareRatioMode: "shares" });
+  await run("기타자산 라목 특수기준일 빈칸", { ...oa, isMajorShareholder: false, judgmentBasis: "merger" });
+  await run("K-OTC 중소 2017-06 비대주주", { marketType: "unlisted", isKOTCTrading: true, isSmallMediumEnterprise: true, isListedSmallShareholder: true, selfShareRatio: "1", transferDate: "2017-06-20", priorYearEndDate: "2016-12-31", filingDate: "2017-08-31" });
+  await run("K-OTC 대주주 2027-01", { marketType: "unlisted", isKOTCTrading: true, isSmallMediumEnterprise: true, isListedSmallShareholder: true, isMajorShareholder: true, selfShareRatio: "30", transferDate: "2027-01-04", priorYearEndDate: "2026-12-31", filingDate: "2027-08-31" });
+});

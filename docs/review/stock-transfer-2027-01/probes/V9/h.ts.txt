@@ -1,0 +1,31 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { NextRequest } from "next/server";
+import { POST } from "@/app/api/calc/stock-transfer/route";
+import { buildStockTransferApiBody } from "@/lib/calc/stock-transfer-tax-api";
+import { validateAllSteps } from "@/lib/calc/stock-transfer-tax-validate";
+import { normalizeStockFormData } from "@/lib/stores/calc-wizard-stock-normalize";
+import { createInitialStockFormData } from "@/lib/stores/calc-wizard-stock-form";
+let n = 0;
+export const F = (o: any = {}): any => normalizeStockFormData(JSON.parse(JSON.stringify({
+  ...createInitialStockFormData(), securityName: "검증주식", marketType: "kosdaq", isMajorShareholder: true,
+  selfShareRatio: "25", selfMarketCap: "9000000000", totalIssuedShares: "400000", priorYearEndDate: "2025-12-31",
+  acquisitionDate: "2021-03-02", transferDate: "2026-04-20", shareCount: "2000",
+  transferActualInputMode: "per_share", perShareTransferPrice: "90000", acquisitionMode: "actual",
+  acquisitionActualInputMode: "per_share", perShareAcquisitionPrice: "50000", filingType: "preliminary", filingDate: "2026-08-31", ...o,
+})) as any);
+export async function post(body: unknown) {
+  n++;
+  const r = await POST(new NextRequest("http://localhost/api/calc/stock-transfer", { method: "POST", headers: { "Content-Type": "application/json", "x-forwarded-for": `10.9.${n >> 8}.${n & 255}` }, body: JSON.stringify(body) }));
+  return { status: r.status, j: (await r.json()) as any };
+}
+export const b = (r: any) => r && { tp: r.transferPrice, ap: r.acquisitionPrice, ex: r.expenses, inc: r.transferIncome, rate: r.appliedRate, tax: r.calculatedTax, days: r.holdingPeriodDays, out: r.carryoverDetail?.outcome ?? r.carryoverOutcome, cmp: [r.carryoverDetail?.appliedTotalTax, r.carryoverDetail?.excludedTotalTax] };
+export async function go(name: string, f: any) {
+  const v = validateAllSteps(f); const body = buildStockTransferApiBody(f); const r = await post(body);
+  console.log(name, "| err", JSON.stringify(v.filter((e) => e.severity === "error").map((e) => `${e.field}: ${e.message}`)), "warn", JSON.stringify(v.filter((e) => e.severity !== "error").map((e) => e.message.slice(0, 60))), "|", r.status, r.status === 200 ? JSON.stringify(b(r.j.result)) + " W=" + JSON.stringify((r.j.result.warnings ?? []).map((w: string) => w.slice(0, 70))) : JSON.stringify((r.j.issues ?? [r.j]).map((i: any) => [i.path, i.message ?? i.error])));
+  return { body, r: r.j.result, status: r.status };
+}
+export async function agg(name: string, fs: any[]) {
+  const errs = fs.map((f) => validateAllSteps(f).filter((e) => e.severity === "error").length);
+  const r = await post({ items: fs.map((f) => buildStockTransferApiBody(f)), deductionMode: "aggregate" }); const d = r.j.result;
+  console.log(name, "| errs", errs, r.status, r.status === 200 ? JSON.stringify({ inc: d.totalTransferIncome, base: d.totalTaxBase, tax: d.totalCalculatedTax, outs: d.items.map((i: any) => i.carryoverDetail?.outcome ?? i.carryoverOutcome) }) : JSON.stringify(r.j).slice(0, 300));
+}

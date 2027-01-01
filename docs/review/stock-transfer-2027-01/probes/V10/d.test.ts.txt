@@ -1,0 +1,9 @@
+import { it } from "vitest";
+import { mk, log, errs, post } from "./h";
+import { buildStockTransferApiBody } from "@/lib/calc/stock-transfer-tax-api";
+it("d", async () => {
+  for (const o of [{ transferDate: "2026-00-05" }, { transferDate: "2026-03-00" }, { acquisitionDate: "2021-00-01" }, { filingDate: "2026-00-31" }]) {
+    const f = mk(o); log("N-09", o, "⑧", errs(f));
+    try { const b = buildStockTransferApiBody(f); log("  ④ ok"); const x = await post(b); log("  route", x.st, JSON.stringify(x.j).slice(0, 300)); } catch (e: any) { log("  throw", e.message, (e.stack ?? "").split("\n").slice(1, 4).map((s: string) => s.replace(/.*stock-review/, ""))); }
+  }
+});

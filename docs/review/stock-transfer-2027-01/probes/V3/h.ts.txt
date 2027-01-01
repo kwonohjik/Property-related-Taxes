@@ -1,0 +1,21 @@
+import { NextRequest } from "next/server";
+import { appendFileSync } from "node:fs";
+import { POST } from "@/app/api/calc/stock-transfer/route";
+import { createInitialStockFormData } from "@/lib/stores/calc-wizard-stock-form";
+import { normalizeStockFormData } from "@/lib/stores/calc-wizard-stock-normalize";
+import { buildStockTransferApiBody } from "@/lib/calc/stock-transfer-tax-api";
+import { validateAllSteps } from "@/lib/calc/stock-transfer-tax-validate";
+export const OUT = "<임시 경로>";
+export const log = (...a: unknown[]) => appendFileSync(OUT, a.map((x) => (typeof x === "string" ? x : JSON.stringify(x))).join(" ") + "\n");
+export const mk = (o: Record<string, unknown> = {}) => normalizeStockFormData({ ...createInitialStockFormData(),
+  securityName: "가나다", securityCode: "111111", marketType: "kosdaq", isMajorShareholder: true, selfShareRatio: "60", selfMarketCap: "6000000000",
+  priorYearEndDate: "2025-12-31", acquisitionDate: "2020-01-02", transferDate: "2026-06-01", shareCount: "10000", totalIssuedShares: "1000000",
+  transferActualInputMode: "total", transferTotalPrice: "300000000", filingType: "preliminary", filingDate: "2026-08-31",
+  acquisitionMode: "estimated", ...o } as never);
+export async function run(form: any) {
+  const v = validateAllSteps(form).filter((e) => e.severity === "error").map((e) => e.field + ":" + e.message);
+  const body: any = buildStockTransferApiBody(form);
+  const res = await POST(new NextRequest("http://localhost/api/calc/stock-transfer", { method: "POST", body: JSON.stringify(body), headers: { "content-type": "application/json", "x-forwarded-for": `10.9.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}` } }));
+  const j: any = await res.json(); const r = j.result;
+  return { v, status: res.status, body, r, s: r ? { tp: r.transferPrice, ap: r.acquisitionPrice, exp: r.expenses, ex: r.isExempt, tax: r.calculatedTax, fin: r.finalTax, loc: r.localIncomeTax, sec: r.appliedSection94, t: body.transferDatePriceAvg1Month, a: body.acquisitionDatePriceAvg1Month, l: body.listingDatePriceAvg1Month } : JSON.stringify(j).slice(0, 700) };
+}

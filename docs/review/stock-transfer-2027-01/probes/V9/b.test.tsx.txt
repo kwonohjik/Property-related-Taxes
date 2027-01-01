@@ -1,0 +1,33 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { it, vi, afterEach } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(false) }));
+import { render, cleanup, fireEvent, act } from "@testing-library/react";
+import { Step1 } from "@/app/calc/stock-transfer-tax/steps/Step1";
+import { Step2 } from "@/app/calc/stock-transfer-tax/steps/Step2";
+import { F, go, post } from "./h";
+import { buildStockTransferApiBody } from "@/lib/calc/stock-transfer-tax-api";
+afterEach(cleanup);
+const CAR = { acquisitionDate: "2025-08-04", acquisitionCause: "carryover_gift", donorRelation: "lineal", donorAcquisitionDate: "2016-02-01", donorAcquisitionPrice: "20000", donorCapitalExpenditure: "6000000", giftTaxAmount: "8000000", transferredAssetValue: "120000000", giftTaxableValue: "120000000", perShareAcquisitionPrice: "60000" };
+const patchOf = (C: any, f: any, sel: string) => { const ps: any[] = []; const a = render(<C form={f} onChange={(p: any) => ps.push(p)} />); const el = a.container.querySelector(sel); act(() => { fireEvent.click(el!); }); a.unmount(); return [!!el, ps] as const; };
+it("화면 전환", async () => {
+  const f = F(CAR);
+  const [ok, ps] = patchOf(Step2, f, 'input[name="acquisitionActualInputMode"][value="lots"]'); console.log("2단계 다건 선택", ok, JSON.stringify(ps));
+  const g = F({ ...f, ...Object.assign({}, ...ps) });
+  for (const C of [Step1, Step2] as any[]) { const a = render(<C form={g} onChange={() => {}} />); const t = a.container.textContent ?? ""; console.log(C.name, "이월", (t.match(/이월과세/g) ?? []).length, "증여자 취득", (t.match(/증여자[^.]{0,12}/g) ?? []).slice(0, 14).join("|"), "|매수건 안내", t.match(/.{0,30}(매수 건|매수 #|일자별 다건).{0,50}/g)); a.unmount(); }
+  const [ok2, qs] = patchOf(Step1, f, 'input[name="lotsMode"][value="split"]'); console.log("분할 전환", ok2, JSON.stringify(qs));
+  if (qs.length) { const h = F({ ...f, ...Object.assign({}, ...qs) }); await go("분할 전환 그대로", h); h.acquisitionLots[0].donorAcquisitionDate = "2016-02-01"; h.acquisitionLots[0].donorRelation = "lineal"; h.acquisitionLots[0].donorAcquisitionPrice = "20000"; await go("전환 뒤 필수 칸만", h); }
+  const k = patchOf(Step1, F({ isLargestShareholderGroup: false }), "x-none-x input, input[name='selfShareRatioMode']"); console.log("지분율 칸", k[0]);
+  const ps3: any[] = []; const a = render(<Step1 form={F({})} onChange={(p: any) => ps3.push(p)} />); const inp = [...a.container.querySelectorAll("input")].find((i) => i.value === "25"); act(() => { fireEvent.change(inp!, { target: { value: "130" } }); }); console.log("지분율 130 입력", !!inp, JSON.stringify(ps3)); a.unmount();
+  const o = render(<Step1 form={F({ marketType: "other_asset", isMajorShareholder: false, priorYearEndDate: "" })} onChange={() => {}} />); console.log("기타자산 화면에 기준일 칸", /직전.{0,12}(종료일|기준일)|판정 기준일/.test(o.container.textContent ?? "")); o.unmount();
+});
+it("02 매매 lot인데 적용 안내", async () => {
+  const LOTP = { id: "a", acquisitionDate: "2025-08-04", acquisitionCause: "purchase", shareCount: "2000", perShareAcquisitionPrice: "60000" };
+  for (const d of ["2016-02-01", "2025-08-01"]) { const r = await go(`capex·증여세 없음 ${d}`, F({ ...CAR, donorAcquisitionDate: d, donorCapitalExpenditure: "", giftTaxAmount: "", transferredAssetValue: "", giftTaxableValue: "", acquisitionActualInputMode: "lots", acquisitionLots: [LOTP] })); console.log(JSON.stringify(r.r?.carryoverDetail)); }
+  await go("01 capex만", F({ ...CAR, giftTaxAmount: "", transferredAssetValue: "", giftTaxableValue: "", acquisitionActualInputMode: "lots", acquisitionLots: [{ ...LOTP, acquisitionCause: "carryover_gift", donorRelation: "lineal", donorAcquisitionDate: "2016-02-01", donorAcquisitionPrice: "20000", donorCapitalExpenditure: "6000000" }] }));
+});
+it("08 국외", async () => {
+  for (const y of ["4", "5", "6"]) {
+    const f = F({ marketType: "foreign_stock", yearsResidentInKorea: y, isListedForeignCorp: true, fgCountryCode: "US", acquisitionDate: "2026-02-10", transferDate: "2026-11-20", shareCount: "50", perShareTransferPriceForeign: "3000", transferCurrencyCode: "USD", transferExchangeRate: "1400", perShareAcquisitionPriceForeign: "1000", acquisitionCurrencyCode: "USD", acquisitionExchangeRate: "1300", acquisitionCause: "carryover_gift", donorAcquisitionDate: "2020-08-03", donorRelation: "spouse", donorAcquisitionModeFS: "actual", donorPerShareAcquisitionPriceForeign: "200", donorAcquisitionCurrencyCode: "USD", donorAcquisitionExchangeRate: "1200" });
+    const r = await post(buildStockTransferApiBody(f)); const d = r.j.result; console.log("08", y, r.status, d ? [d.incomeTax, d.carryoverOutcome, JSON.stringify(d.carryoverComparison)] : JSON.stringify(r.j).slice(0, 200));
+  }
+});

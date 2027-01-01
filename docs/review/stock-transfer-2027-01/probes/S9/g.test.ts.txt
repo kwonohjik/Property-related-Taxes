@@ -1,0 +1,7 @@
+import { it } from "vitest";
+import { mk, post, log } from "./_h";
+import { buildStockTransferApiBody } from "@/lib/calc/stock-transfer-tax-api";
+it("x", async () => {
+  const { j } = await post(buildStockTransferApiBody(mk({ marketType: "foreign_stock", yearsResidentInKorea: "10", perShareTransferPriceForeign: "100", transferExchangeRate: "1300", shareCount: "1000", perShareAcquisitionPriceForeign: "50", acquisitionExchangeRate: "1200", isListedForeignCorp: false, isSmallMediumEnterprise: true })));
+  log(j.result.appliedRate, j.result.incomeTax, JSON.stringify(j.result.appliedRules));
+});

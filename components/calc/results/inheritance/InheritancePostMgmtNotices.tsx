@@ -11,7 +11,7 @@ import { NO_RECAPTURE_INTEREST_NOTE } from "@/lib/tax-engine/data/recapture-inte
 import { farmingPostMgmtDecree } from "@/lib/tax-engine/data/farming-decree-article";
 import { SPOUSE_MIN } from "@/lib/tax-engine/deductions/inheritance-deduction-items";
 import { INH } from "@/lib/tax-engine/legal-codes";
-import { getSpouseDivisionDeadline } from "@/lib/calc/inheritance-gift-filing-deadline";
+import { spouseDivisionNotice } from "@/lib/calc/inheritance-gift-filing-deadline";
 import { extendedFilingDeadline } from "@/lib/calc/filing-deadline";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { originalReturnQuery } from "@/lib/calc/postmgmt-original-return";
@@ -39,8 +39,7 @@ export function InheritancePostMgmtNotices({
 }) {
   // §19② 배우자상속재산분할기한 — 5억원(§19④ 최소 공제)은 분할과 무관하므로 그 초과분이 있을 때만 안내
   const spouseDeduction = result.deductionDetail.spouseDeduction;
-  const spouseDivisionDeadline =
-    spouseDeduction > SPOUSE_MIN ? getSpouseDivisionDeadline(filingDeadline) : undefined;
+  const spouseDivision = spouseDeduction > SPOUSE_MIN ? spouseDivisionNotice(filingDeadline) : undefined;
   // 가업·영농 추징 계산기에 넘기는 당초 신고 내용 — 산입 후 §24 한도를 다시 계산하려면 과세표준 한 값으로는 부족하다
   const originalReturnParams = originalReturnQuery(result);
   // 기업별 공제분을 싣지 않은 저장 결과 — 가업이 둘 이상이었으면 다시 계산해야 위반 기업을 고를 수 있다
@@ -50,7 +49,7 @@ export function InheritancePostMgmtNotices({
       .length ?? 0) >= 2;
   return (
     <>
-      {spouseDivisionDeadline && (
+      {spouseDivision && (
         <ToneCard
           tone="amber"
           title={`배우자상속공제 분할기한 안내 (${INH.SPOUSE_DIVISION_DEADLINE})`}
@@ -59,11 +58,22 @@ export function InheritancePostMgmtNotices({
           <div data-testid="spouse-division-deadline-notice" className="text-sm space-y-1">
             <p>
               배우자상속재산분할기한{" "}
-              <b className="font-mono tabular-nums">{spouseDivisionDeadline}</b>
-              (신고기한 <span className="font-mono tabular-nums">{filingDeadline}</span> 다음날부터 9개월)까지
+              <b className="font-mono tabular-nums">{spouseDivision.deadline}</b>
+              (신고기한 말일 <span className="font-mono tabular-nums">{filingDeadline}</span> 다음날부터 9개월
+              {spouseDivision.calendarDeadline &&
+                ` · ${spouseDivision.calendarDeadline}이 토요일·공휴일이라 다음 날`}
+              )까지
               배우자 몫으로 분할한 재산만 배우자가 실제 상속받은 금액으로 인정됩니다. 등기·등록·명의개서가
               필요한 재산은 그것까지 마쳐야 하고, 분할 사실은 같은 기한까지 관할세무서장에게 신고해야 합니다.
+              {spouseDivision.holidayNote && ` ${spouseDivision.holidayNote}`}
             </p>
+            {spouseDivision.laterDeadline && (
+              <p data-testid="spouse-division-basis-notice">
+                확인 필요 — 신고기한은 말일이 휴일이라 {spouseDivision.extendedFiling}까지입니다. 그날 다음날부터
+                9개월을 세면 {spouseDivision.laterDeadline}입니다. 어느 날부터 세는지 직접 정한 해석은 확인하지
+                못했습니다. {spouseDivision.deadline}까지 분할하고 신고하세요.
+              </p>
+            )}
             <p>
               기한까지 분할하지 않으면 배우자상속공제는 5억원만 적용됩니다(§19④). 소송·심판청구 등 부득이한
               사유로 분할하지 못할 때는 그 사유를 기한까지 신고하고, 기한(소송·심판청구는 그 종료일) 다음날부터

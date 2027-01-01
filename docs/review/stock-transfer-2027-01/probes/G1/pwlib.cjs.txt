@@ -1,0 +1,41 @@
+const { createRequire } = require("module");
+const W = "<작업 폴더>";
+const { chromium } = createRequire(W + "/package.json")("@playwright/test");
+const SC = "<임시 경로>";
+require("fs").mkdirSync(SC, { recursive: true });
+const BASE = "http://localhost:3118";
+const common = {
+  marketType: "kospi", securityName: "가나전자", transferDate: "2026-06-15", priorYearEndDate: "2025-12-31", acquisitionDate: "2020-01-02",
+  selfShareRatio: "2", isMajorShareholder: true, shareCount: "10000", totalIssuedShares: "1000000",
+  transferActualInputMode: "total", transferTotalPrice: "300000000", acquisitionActualInputMode: "total", acquisitionTotalPrice: "100000000",
+  actualExpenses: "1000000", filingDate: "2026-08-31", filingType: "preliminary",
+};
+async function session(fn, name) {
+  const b = await chromium.launch();
+  const ctx = await b.newContext({ locale: "ko-KR", viewport: { width: 1360, height: 1000 }, extraHTTPHeaders: { "x-e2e-rate-limit-bypass": "1" } });
+  const p = await ctx.newPage(); p.setDefaultTimeout(15000);
+  const errs = []; p.on("pageerror", (e) => errs.push("PE " + e.message.slice(0, 300))); p.on("console", (m) => m.type() === "error" && errs.push("CE " + m.text().slice(0, 300)));
+  const calls = []; p.on("response", async (r) => { if (r.url().includes("/api/calc/stock-transfer")) calls.push({ st: r.status(), body: r.request().postDataJSON(), j: await r.json().catch(() => null) }); });
+  const h = {
+    p, ctx, calls, errs,
+    hyd: async () => p.waitForFunction(() => { const e = document.querySelector("main button, button"); return e && Object.keys(e).some((k) => k.startsWith("__react")); }, null, { timeout: 90000 }),
+    seed: async (formData, savedItems = []) => {
+      await p.goto(BASE + "/calc/stock-transfer-tax", { timeout: 120000 }); await h.hyd();
+      await p.evaluate(([f, s]) => sessionStorage.setItem("stock-transfer-tax-wizard", JSON.stringify({ state: { formData: f, savedItems: s }, version: 0 })), [formData, savedItems]);
+      await p.reload(); await h.hyd(); await p.waitForTimeout(500);
+    },
+    next: async () => { await p.getByRole("button", { name: /^다음/ }).last().click(); await p.waitForTimeout(400); },
+    alerts: async () => (await p.locator('div[role="alert"]').allInnerTexts()).filter(Boolean),
+    toResult: async () => { await h.next(); await h.next(); await p.getByRole("button", { name: "결과 보기" }).click(); await p.waitForTimeout(3000); },
+    body: async () => (await p.locator("body").innerText()).replace(/\s+/g, " "),
+    tables: async () => p.locator("table").evaluateAll((ts) => ts.map((t) => [...t.rows].map((r) => [...r.cells].map((c) => c.innerText.trim().replace(/\s+/g, " ")).join("=")).join(" | "))),
+    shot: async (s) => p.screenshot({ path: `${SC}/${s}.png`, fullPage: true }),
+    store: async () => p.evaluate(() => JSON.parse(sessionStorage.getItem("stock-transfer-tax-wizard")).state),
+    idb: async () => p.evaluate(async () => { const dbs = await indexedDB.databases(); const out = []; for (const d of dbs) { const db = await new Promise((r, j) => { const q = indexedDB.open(d.name); q.onsuccess = () => r(q.result); q.onerror = () => j(q.error); }); if (db.objectStoreNames.contains("calculations")) { const all = await new Promise((r) => { const q = db.transaction("calculations").objectStore("calculations").getAll(); q.onsuccess = () => r(q.result); }); out.push(...all); } db.close(); } return out; }),
+  };
+  console.log("=== " + name);
+  try { await fn(h); } catch (e) { console.log("[예외]", e.message.slice(0, 600)); await h.shot("err-" + name); }
+  if (errs.length) console.log("[콘솔]", [...new Set(errs)].slice(0, 6));
+  await b.close();
+}
+module.exports = { session, common, BASE, SC };

@@ -1,0 +1,73 @@
+import { it } from "vitest";
+import { A, T, mk, run, log, wire, errs, post } from "./h";
+import { callStockTransferTaxAPI as one, callStockTransferTaxAggregateAPI as agg, buildStockTransferApiBody } from "@/lib/calc/stock-transfer-tax-api";
+import { validateFilingItems } from "@/lib/calc/stock-transfer-tax-validate";
+import { buildStockAggregateSession } from "@/lib/calc/stock-aggregate-entry";
+const S = (o: any) => mk({ lotsMode: "split", costAllocationMethod: "fifo", acquisitionDate: "", transferDate: "", ...o });
+it("N-01", async () => {
+  for (const [d, py, fd] of [["2017-05-16", "2016-12-31", "2017-08-31"], ["2017-12-29", "2016-12-31", "2018-02-28"], ["2018-01-02", "2017-12-31", "2018-08-31"]])
+    for (const k of [true, false])
+      await run(`N-01 ${d} ${k}`, mk({ isMajorShareholder: false, selfShareRatio: "1", selfMarketCap: "100000000", isSmallMediumEnterprise: true, isKOTCTrading: k, isListedSmallShareholder: k, acquisitionDate: "2014-03-03", transferDate: d, priorYearEndDate: py, filingDate: fd }));
+});
+it("N-03", async () => {
+  const base = { marketType: "other_asset", transferLots: [T("t", "2026-03-05", 20000, 50000)], costAllocationMethod: "fifo" };
+  const g = (p: string) => S({ ...base, acquisitionLots: [A("a", "2025-09-01", 20000, 20000, { acquisitionCause: "carryover_gift", donorAcquisitionDate: "2015-01-05", donorRelation: "spouse", donorAcquisitionPrice: p })] });
+  for (const p of ["4000", "30000"]) { await run(`N-03 lot carry ${p}`, g(p)); await run(`N-03 unlisted ${p}`, { ...g(p), marketType: "unlisted" }); }
+  await run("N-03 purchase same", S({ ...base, acquisitionLots: [A("a", "2025-09-01", 20000, 20000)] }));
+  const keys = Object.keys(mk()).filter((k) => /heavy|other|4ho|HeavyReal|fourth/i.test(k)); log("keys", keys);
+});
+it("N-04", async () => {
+  const f = (a: string, s: string) => mk({ acquisitionMode: "sale_case", acquisitionDate: a, acquisitionMarketSamplePrice: "20000", acquisitionMarketSampleDate: s, acquisitionYearNetIncomePerShare: "3000", acquisitionYearNetAssetPerShare: "20000" });
+  for (const [a, s] of [["2022-01-31", "2022-05-01"], ["2022-01-31", "2022-04-30"], ["2022-01-31", "2022-05-02"], ["2022-07-15", "2022-10-15"]]) await run(`N-04 ${a} ${s}`, f(a, s));
+});
+it("N-05 N-06", async () => {
+  const f = (o: any) => mk({ marketType: "kosdaq", securityCode: "111111", acquisitionCause: "carryover_gift", acquisitionDate: "2025-09-01", donorRelation: "spouse", donorAcquisitionDate: "2018-01-05", ...o });
+  await run("N-05 est 0", f({ donorAcquisitionMethod: "estimated", donorAcquisitionStdPrice: "0", transferDatePriceAvg1Month: "50000" }));
+  await run("N-05 est blank", f({ donorAcquisitionMethod: "estimated", donorAcquisitionStdPrice: "", transferDatePriceAvg1Month: "50000" }));
+  await run("N-05 est 8000", f({ donorAcquisitionMethod: "estimated", donorAcquisitionStdPrice: "8000", transferDatePriceAvg1Month: "50000" }));
+  await run("N-06 actual blank", f({ donorAcquisitionMethod: "actual" }));
+  await run("N-06 actual 100M", f({ donorAcquisitionMethod: "actual", donorAcquisitionPrice: "10000" }));
+});
+it("N-10", async () => {
+  const cap = (r: string, d = "2025-05-02", type = "bonus_capital_reserve") => [{ id: "c", type, eventDate: d, ratio: r, notes: "" }];
+  const f = (o: any) => S({ acquisitionLots: [A("a", "2024-03-04", 2000, 20000)], transferLots: [T("t", "2026-03-05", 10000, 80000)], ...o });
+  await run("N-10 none", f({}));
+  await run("N-10 0.5 sell10000", f({ capitalAdjustments: cap("0.5") }));
+  await run("N-10 ok 3000", f({ transferLots: [T("t", "2026-03-05", 3000, 80000)], capitalAdjustments: cap("0.5") }));
+  await run("N-10 ratio typo 0.05", f({ transferLots: [T("t", "2026-03-05", 3000, 80000)], capitalAdjustments: cap("0.05") }));
+  await run("N-10 event after sale", f({ capitalAdjustments: cap("0.5", "2026-03-10"), transferLots: [T("t", "2026-03-05", 10000, 80000)] }));
+  await run("N-10 moving", f({ costAllocationMethod: "moving_avg", capitalAdjustments: cap("0.5") }));
+});
+it("N-11", async () => {
+  const f = (d: string) => mk({ acquisitionActualInputMode: "lots", acquisitionDate: d, transferActualInputMode: "per_share", perShareTransferPrice: "50000", shareCount: "3000", costAllocationMethod: "fifo",
+    acquisitionLots: [A("a", "2022-02-07", 1000, 10000), A("b", "2025-11-03", 1500, 30000)], capitalAdjustments: [{ id: "c", type: "bonus_capital_reserve", eventDate: "2024-06-03", ratio: "0.5", notes: "" }] });
+  await run("N-11 step1=late", f("2025-11-03")); await run("N-11 step1=early", f("2022-02-07"));
+});
+it("N-12", async () => {
+  const F = { filingType: "final", filingDate: "2027-05-31", acquisitionActualInputMode: "total" };
+  const ga = S({ ...F, acquisitionLots: [A("a", "2020-01-06", 2000, 10000)], transferLots: [T("t1", "2026-01-12", 1000, 11000), T("t2", "2026-06-15", 1000, 70000)] });
+  const na = (o: any) => mk({ ...F, securityName: "나", acquisitionDate: "2025-10-01", transferDate: "2026-03-16", shareCount: "1000", transferTotalPrice: "70000000", acquisitionTotalPrice: "10000000", ...o });
+  const g1 = na({ securityName: "가1", acquisitionDate: "2020-01-06", transferDate: "2026-01-12", transferTotalPrice: "11000000" });
+  const g2 = na({ securityName: "가2", acquisitionDate: "2020-01-06", transferDate: "2026-06-15" });
+  wire();
+  for (const [n, l] of [["split", [ga, na({})]], ["sep", [g1, na({}), g2]]] as any) {
+    log("N-12", n, "⑧", l.flatMap(errs), validateFilingItems(l).map((e: any) => e.message));
+    const r: any = await agg(l); log("  ", { tax: r.totalCalculatedTax, det: r.totalDeterminedTax }, (r.items ?? r.itemResults ?? []).map((x: any) => x.result ? [x.result.transferIncome, x.result.basicDeduction, x.result.taxBase, x.result.calculatedTax] : [x.transferIncome, x.basicDeduction, x.allocatedBasicDeduction, x.taxBase, x.calculatedTax]), Object.keys(r).join(","));
+  }
+});
+it("N-14", async () => {
+  wire();
+  const rec = (id: string, i: any, r: any) => ({ id, taxType: "stock_transfer", inputData: JSON.parse(JSON.stringify(i)), resultData: JSON.parse(JSON.stringify(r)), clientId: null, title: id }) as never;
+  const b = mk({ securityName: "나", transferDate: "2026-09-10", filingDate: "2027-02-26" });
+  for (const v of ["non_report", "under_report", "none"]) {
+    const a = mk({ filingViolation: v, filingDate: "2026-10-05", ...(v === "under_report" ? { originalFiledTax: "0" } : {}) });
+    const ra: any = await one(a), rb: any = await one(b);
+    const s = buildStockAggregateSession([rec("a", a, ra), rec("b", b, rb)]); const l = [...s.savedItems, s.formData];
+    const r: any = await agg(l);
+    log("N-14", v, { a: [ra.calculatedTax, ra.underReportPenalty], b: [rb.calculatedTax, rb.underReportPenalty] }, l.map((x: any) => [x.securityName, x.filingType, x.filingViolation, x.filingDate, x.preliminaryPaidTax]), "⑧", l.flatMap(errs), validateFilingItems(l).map((e: any) => e.message), { tax: r.totalCalculatedTax, pen: r.totalUnderReportPenalty, base: r.penaltyBase, fin: r.totalFinalTax, st: r.settlement });
+  }
+});
+it("N-15", async () => {
+  for (const d of ["2026-07-10", "2026-08-31", "2026-09-01"]) await run(`N-15 dom ${d}`, mk({ filingViolation: "non_report", filingDate: d }));
+  await run("N-15 final in time", mk({ filingType: "final", filingViolation: "non_report", filingDate: "2027-05-31" }));
+});

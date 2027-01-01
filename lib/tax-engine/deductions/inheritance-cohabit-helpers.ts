@@ -11,8 +11,8 @@
  *   G4: 주택부수토지 면적한도 차감 (소득세 시행령 §154⑦ 배율)
  */
 
-import { mergeIntervals, type DateInterval } from "../date-intervals";
-import { addYears, differenceInCalendarDays, differenceInMonths, differenceInYears, subDays, subYears } from "../utc-date";
+import { mergeIntervals } from "../date-intervals";
+import { addYears, differenceInCalendarDays, differenceInMonths, differenceInYears, subDays } from "../utc-date";
 import { birthdayAtAge } from "../civil-adult-age";
 import { civilAdultDate } from "../civil-adult-age";
 import { safeMultiplyThenDivide } from "../tax-utils";
@@ -341,31 +341,16 @@ export function formatCohabitPeriod(years: number, months: number | undefined): 
 const daysBetween = (start: string, end: string) => differenceInCalendarDays(new Date(end), new Date(start));
 
 /**
- * 떨어져 산 구간을 잘라 내고, 그 앞에서 함께 산 기간을 마지막 구간 앞에 이어 붙인 시작일.
- *   함께 산 구간마다 연수와 남은 날수를 재서 따로 모으고, 끝에 한 번만 이어 붙인다. 떨어져 산 날수를 시작일에 더하거나
- *   구간마다 이어 붙여 다시 재면 윤일이 다른 해에 떨어져 하루가 어긋난다(2년 + 8년이 9년 11개월, 9년 364일이 10년).
- */
-function spliceAbsences(countFrom: string, absences: readonly DateInterval[]): Date {
-  let from = new Date(countFrom);
-  let years = 0;
-  let days = 0;
-  for (const { start, end } of absences) {
-    const left = new Date(start);
-    const full = differenceInYears(left, from);
-    years += full;
-    days += differenceInCalendarDays(left, addYears(from, full));
-    from = new Date(end);
-  }
-  return subYears(subDays(from, days), years);
-}
-
-/**
  * §23의2①1호 「상속개시일부터 소급하여 10년 이상(상속인이 미성년자인 기간은 제외한다) 계속하여 … 동거」.
  *
  *   1. 세기 시작하는 날 = max(동거 시작일, 성년일). 미성년 제외는 2016.1.1. 이후 상속개시분, 성년일은 그때 시행되던 민법 §4.
  *   2. 인정되지 않는 사유로 떨어져 살았으면 단절 — 그 기간이 끝난 날부터 다시 센다(사전-2024-법규재산-0419 「동거기간이 단절되어
  *      10년 이상 계속하여 동거하지 못한 경우에는 특례를 적용받을 수 없는 것」). 상속개시일까지 이어졌으면 0년이다.
- *   3. 인정되는 사유로 떨어져 산 구간은 잘라 내고(§23의2② 「산입하지 아니한다」) 앞뒤 동거기간을 이어 센다. 판정과 표시가 같은 값이다.
+ *   3. 인정되는 사유로 떨어져 산 구간은 산입하지 않고(§23의2② 「산입하지 아니한다」) 함께 산 구간의 **날수를 더해** 마지막으로
+ *      함께 산 날에서 거꾸로 센다. 구간이 하나면 그 구간을 달력대로 센 것과 같다. 여러 구간을 합치는 방법을 정한 규정·해석례는
+ *      찾지 못했고 날수 합산은 사용자 결정(2027-01-01)이다 — 구간이 만 연수로 나뉘어도 윤일 때문에 하루 모자랄 수 있다.
+ *      판정과 표시가 같은 값이다.
+ *   4. 사유가 상속개시일까지 이어졌으면 사유가 시작된 날까지의 동거로 10년을 본다(재산세과-177·57, 2010).
  *
  * 연수를 각각 버림한 뒤 빼지 않는다 — 징집 365일이 0년으로 사라져 9년 동거가 10년이 됐다(N-12).
  * 날짜를 아직 넣지 않은 사유 행(빈 문자열)은 세지 않는다 — ⑧이 막는다.
@@ -433,18 +418,22 @@ function countCohabitYears(
   );
 
   const death = new Date(deathDate);
-  const since = (from: Date) => {
-    if (from > death) return { years: 0, months: 0 };
-    const years = differenceInYears(death, from);
-    return { years, months: Math.min(11, differenceInMonths(death, addYears(from, years))) };
+  const since = (from: Date, to: Date = death) => {
+    if (from > to) return { years: 0, months: 0 };
+    const years = differenceInYears(to, from);
+    return { years, months: Math.min(11, differenceInMonths(to, addYears(from, years))) };
   };
   const raw = since(new Date(countFrom));
   const usedLegacyFallback = reasons === undefined && excludedYearsLegacy > 0;
   // 옛 수동 연수는 소수(1.5년)일 수 있어 개월로 뺀다
   const legacyMonths = Math.max(0, raw.years * 12 + raw.months - Math.ceil(excludedYearsLegacy * 12));
+  const absentDays = absences.reduce((sum, iv) => sum + daysBetween(iv.start, iv.end), 0);
+  const trailing = absences.find((iv) => iv.end >= deathDate);
+  const lastDayTogether = trailing ? new Date(trailing.start) : death;
+  const togetherDays = daysBetween(countFrom, deathDate) - absentDays;
   const effective = usedLegacyFallback
     ? { years: Math.floor(legacyMonths / 12), months: legacyMonths % 12 }
-    : since(spliceAbsences(countFrom, absences));
+    : since(subDays(lastDayTogether, togetherDays), lastDayTogether);
 
   return {
     rawYears: raw.years,
@@ -455,7 +444,7 @@ function countCohabitYears(
     effectiveMonths: effective.months,
     meetsRequirement: effective.years >= 10,
     reasonBreakdown,
-    reasonExcludedDays: absences.reduce((sum, iv) => sum + daysBetween(iv.start, iv.end), 0),
+    reasonExcludedDays: absentDays,
     reasonExcludedYears: usedLegacyFallback ? excludedYearsLegacy : 0,
     restartDate,
     hasReconstructionLeaseNote: reasonBreakdown.some((b) => b.effect === "included" && b.clampedDays > 0),

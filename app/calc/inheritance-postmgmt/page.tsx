@@ -48,6 +48,7 @@ import { useInputBoundResult } from "@/lib/hooks/use-input-bound-result";
 import { deathDateBelowTaxFloor } from "@/lib/calc/inheritance-required-inputs";
 import { PRE_2016_POSTMGMT_MESSAGE } from "@/lib/calc/inheritance-required-inputs";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
+import { FarmingPartialUseNotice } from "@/components/calc/inheritance/postmgmt/FarmingPartialUseNotice";
 import { OriginalReturnFields } from "@/components/calc/inheritance/postmgmt/OriginalReturnFields";
 import { RecaptureRecalculationNotices } from "@/components/calc/inheritance/postmgmt/OriginalReturnFields";
 import { ZeroLimitNotice } from "@/components/calc/inheritance/postmgmt/OriginalReturnFields";
@@ -65,7 +66,7 @@ const violationOptions = (
   articles: InheritanceDeductionArticles,
 ): Array<{ value: FarmingPostMgmtViolation; label: string; description: string }> => [
   { value: "asset_disposed", label: "영농상속재산 처분", description: `${shortArticle(articles.farmingDisposal)} (5년 내) — 처분한 비율만큼 산입` },
-  { value: "farming_ceased", label: "영농 종사 중단", description: `${shortArticle(articles.farmingCeased)} (5년 내)` },
+  { value: "farming_ceased", label: "영농 종사 중단", description: `${shortArticle(articles.farmingCeased)} (5년 내) — 상속인이 영농을 그만둔 경우, 공제액 전액 산입` },
   { value: "tax_fraud_conviction", label: "조세포탈 형 확정", description: "§18의3⑥2호 + §15⑲1호 (행위일 요건 있음)" },
   { value: "accounting_fraud", label: "회계부정 형 확정", description: "§18의3⑥2호 + §15⑲2호 (자산총액 5% 이상 · 행위일 요건 있음)" },
 ];
@@ -81,7 +82,7 @@ const JUSTIFIED_REASON_OPTIONS: Array<{
   { value: "government_transfer", label: "국가·지자체 양도·증여", description: "§16⑥4호" },
   { value: "land_exchange", label: "농지 교환·분합·대토", description: "§16⑥5호 (영농상)" },
   { value: "corporate_stock_disposal", label: "법인주식 처분", description: "§16⑥6호 (가·나목 · 최대주주 유지)" },
-  { value: "other_similar", label: "기타 유사 사유", description: "§16⑥7호 (재정경제부령)" },
+  { value: "other_similar", label: "기타 유사 사유", description: "§16⑥7호 (재정경제부령) — 병역의무·질병 요양·취학상 형편 등" },
 ];
 
 /** §18의3⑥ 트랙 — 행위가 대상이 아닌 사유별 문구 (5년 경과·정당사유와 별개) */
@@ -318,6 +319,9 @@ function FarmingPostMgmtPageInner() {
             }
           }}
         />
+        {(violation === "asset_disposed" || violation === "farming_ceased") && (
+          <FarmingPartialUseNotice deathDate={inheritanceStartDate || undefined} />
+        )}
       </section>
 
       {/* 일자·금액·이자율 */}

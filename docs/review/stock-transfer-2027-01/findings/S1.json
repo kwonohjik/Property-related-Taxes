@@ -1,0 +1,154 @@
+{
+ "axis": "S1",
+ "findings": [
+  {
+   "id": "S1-01",
+   "title": "K-OTC 중소·중견 비과세가 대주주 판정 결과를 보지 않아, 대주주도 「소액주주」 토글만 켜면 세액이 0이 된다.",
+   "kind": "결함",
+   "severity": "high",
+   "locations": [
+    "lib/tax-engine/stock-transfer/stock-classification.ts:281",
+    "components/calc/stock-transfer/CompanyTypeBlock.tsx:120"
+   ],
+   "scenario": "비상장, K-OTC ON, 중소기업, 본인 지분율 30%(A3은 4.5%), 「소액주주 (대주주 아님)」 ON. 10,000주, 양도가 300,000,000, 취득가 100,000,000, 양도일 2026-06-15.",
+   "expected": "영 §157③ 대주주(지분 4% 이상 또는 시가총액 50억 이상)이므로 §94①3나 단서 비과세가 아니다. 과세표준 300,000,000-100,000,000-2,500,000=197,500,000, 20% → 39,500,000.",
+   "observed": "A1(30%)·A3(4.5%): cat kotc_sme_mid_exempt, exempt true, tax 0, 경고 '자동 판정과 폼 토글 입력값이 다릅니다 — 자동 산출 우선 적용 (자동: 대주주, 폼: 비대주주)'. ⑧ 오류 []. A2(같은 입력, 토글 OFF): cat unlisted_major, tax 39,500,000.",
+   "reachable": "route 도달 실측",
+   "law": "소득세법 §94①3 나목 단서 「…대통령령으로 정하는 주권비상장법인의 대주주에 해당하지 아니하는 자가 … 장외매매거래에 의하여 양도하는 … 중소기업 및 중견기업의 주식등은 제외한다」; 영 §157③ 「… 비율 합계 또는 … 시가총액이 제2항제2호의 기준에 해당하는 경우의 해당 주주 1인 및 주권비상장법인기타주주를 말한다」(4% 또는 50억).",
+   "prior_check": "K-OTC 가드 추가 금지 결정은 상장 marketType 가드 건(stock-transfer-kotc-listed-exemption-gap.plan.md)이며 대주주 요건은 다루지 않았다. 해당 계획·on-market 계획 grep에서 §157③ 판정 결정 기록 없음. K-OTC 벤처 분기는 !isMajor를 본다.",
+   "fix": "비과세 조건에 §157③ 전용 술어(직전 사업연도 말 합산 4% 또는 50억, 10억 기준의 §167의8 isMajor와 별개)를 엔진에서 판정해 AND 한다. 자동 판정과 토글이 충돌하면 토글로 비과세하지 않는다. §157⑨(사업연도 중 취득)도 같은 술어에 반영한다.",
+   "probe": "__tests__/zz-probe-stock/S1/probe.test.ts"
+  },
+  {
+   "id": "S1-02",
+   "title": "상장주식의 「ATS(다자간매매체결회사) 거래」 토글을 켜면 장내 거래로 의제되지 않고 장외 과세되어, 비대주주에게 양도소득세가 부과된다.",
+   "kind": "결함",
+   "severity": "high",
+   "locations": [
+    "lib/tax-engine/stock-transfer/stock-classification.ts:262",
+    "lib/tax-engine/stock-transfer/stock-classification.ts:468",
+    "components/calc/stock-transfer/CompanyTypeBlock.tsx:91",
+    "components/calc/stock-transfer/TradingVenueBlock.tsx:47"
+   ],
+   "scenario": "코스피 비대주주(지분 0.1%, 시총 1억), ATS 토글 ON. 양도가 300,000,000, 취득가 100,000,000, 2026-06-15. B3: 장내 토글을 껐다가 ATS를 켠 상태(장내 칸은 숨지만 값 false 유지).",
+   "expected": "조특법 §104의4에 따라 증권시장 거래로 보아 §94①3 가목 비대주주 장내 → 과세대상 아님(세액 0). 증권거래세는 코스피 탄력세율 5/10,000+농특세 15/10,000=600,000.",
+   "observed": "B1(ATS OFF): listed_non_major_in_market, exempt true. B2(ATS ON): listed_off_market_non_major, exempt false, base 197,500,000, tax 39,500,000. B3·B4(숨은 isOnMarketTransaction=false): 증권거래세 1,050,000(35/10,000, §8①), 농특세 0. ⑧ 오류 [].",
+   "reachable": "route 도달 실측",
+   "law": "조특법 §104의4 「… 다자간매매체결회사를 통하여 거래되는 주식 중 상장주식은 증권시장에서 거래되는 것으로 보아 「소득세법」 제94조,「증권거래세법」 제8조 및 「농어촌특별세법」 제5조제1항제5호를 적용한다.」",
+   "prior_check": "docs/02-design/features/stock-transfer-tax.engine.design.md:85 이 같은 의제를 적어 두었으나 코드에 구현이 없다(grep: lib/tax-engine에는 legal-codes 상수만). stock-transfer-law-citation-link.plan.md:268은 '§104의4 실제 사용 여부 Phase 2'. 이를 제외하는 결정 기록 없음. 조특법 §14①7호 벤처 상장 ATS는 §104의4로도 비과세 결론은 같다.",
+   "fix": "상장 3시장에서는 isKOTCTrading(ATS)을 장외로 보지 않는다(분류·비과세·증권거래세 모두 장내 취급, 숨은 isOnMarketTransaction=false 무시). K-OTC(비상장) 의미는 유지. 토글 설명의 '증권시장 밖 거래' 문구와 안내 카드를 고친다.",
+   "probe": "__tests__/zz-probe-stock/S1/probe.test.ts"
+  },
+  {
+   "id": "S1-03",
+   "title": "비상장 대주주 판정에서 최대주주가 아닐 때도 필요한 직계존비속·배우자·경영지배관계 합산이 「최대주주그룹」 토글(상장 규정 설명) 뒤에만 있어 과소 판정된다.",
+   "kind": "결함",
+   "severity": "medium",
+   "locations": [
+    "components/calc/stock-transfer/MajorShareholderBlock.tsx:567",
+    "lib/tax-engine/stock-transfer/stock-classification.ts:160"
+   ],
+   "scenario": "비상장, 비최대주주, 본인 2%, 배우자 보유분을 더하면 5%. 화면 설명이 「§157① 단서 — 최대주주그룹」이어서 토글을 켜지 않는다. 양도차익 200,000,000, 일반기업.",
+   "expected": "§167의8①2호가목은 주주 1인+주권비상장법인기타주주(비최대이면 직계존비속·배우자·경영지배)의 합계 4% 이상 → 대주주. 대주주 세율(과세표준 3억 이하 20%, 1년 미만 중소 외 30%, 초과 25%; 중소 비대주주 10%와 구분) 적용.",
+   "observed": "D(토글 OFF, 본인 2%): unlisted_non_major. D2(토글 ON, 합산 5%): unlisted_major. (이 시료는 일반기업·3억 이하라 두 세액 모두 39,500,000; 중소기업·1년 미만·3억 초과에서는 세율이 갈린다.) 비상장에서도 토글 제목·설명은 상장 §157① 문구다.",
+   "reachable": "route 도달 실측",
+   "law": "영 §157③2호 「최대가 아닌 경우: 가. 직계존비속 나. 배우자 … 다. 「국세기본법 시행령」 제1조의2제3항제1호에 해당하는 자」, 영 §167의8①2호가목 「주주 1인 및 주권비상장법인기타주주의 소유주식의 비율 합계가 100분의 4 이상」.",
+   "prior_check": "stock-major-shareholder-*.plan.md의 F-24(본인 미보유 강제 합산)는 본인 0인 경우만 다룬다. 비상장 비최대 합산에 대한 결정 기록을 grep에서 찾지 못했다.",
+   "fix": "비상장에서는 토글 제목·설명과 입력 안내를 §157③(최대/비최대별 합산 범위)로 분기하고, 합산 칸을 토글 없이 항상 묻는다.",
+   "probe": "__tests__/zz-probe-stock/S1/probe.test.ts"
+  },
+  {
+   "id": "S1-04",
+   "title": "직전 사업연도 말에는 지분율 기준 미달이었으나 그 후 취득해 기준에 이른 대주주(영 §157⑨·§167의8①2호가목 후단)를 입력·안내하는 수단이 없다.",
+   "kind": "결함",
+   "severity": "medium",
+   "locations": [
+    "components/calc/stock-transfer/MajorShareholderBlock.tsx:367",
+    "components/calc/stock-transfer/MajorShareholderBlock.tsx:449",
+    "lib/tax-engine/stock-transfer/stock-classification.ts:160"
+   ],
+   "scenario": "코스피 직전 사업연도 말 지분 0.5%, 당해 연도 중 추가 취득해 1.2% 후 장내 양도. 화면은 직전 사업연도 종료일 기준 지분율만 묻는다.",
+   "expected": "취득일 이후 양도분은 대주주 → 과세(장내여도).",
+   "observed": "지분율 칸에 0.5%를 넣으면 기준 1% 미달로 비대주주 장내 비과세가 된다(판정은 입력 지분율만 비교). 화면·힌트에 '사업연도 중 취득' 문구 0건(components/calc/stock-transfer, lib/tax-engine/stock-transfer, lib/calc/stock* grep).",
+   "reachable": "정적 확인",
+   "law": "영 §157⑨ 「… 직전 사업연도 종료일 현재 해당 규정에 따른 기준에 미달하였으나 그 후 주식등을 취득함으로써 그 기준에 해당하게 되는 경우에는 그 취득일 이후의 … 대주주로 본다」, 영 §167의8①2호가목 후단 동지.",
+   "prior_check": "stock-* 계획·설계 grep(157⑨·사업연도 중 취득)에서 결정 기록 없음.",
+   "fix": "사업연도 중 추가 취득으로 지분율 기준에 이르렀는지 묻는 칸(취득일·취득 후 비율)을 두거나 최소한 지분율 칸에 안내를 넣는다. 시가총액 기준에는 후단이 없다.",
+   "probe": ""
+  },
+  {
+   "id": "S1-05",
+   "title": "주식의 포괄적 교환·이전으로 비대주주가 장외 양도하는 경우의 과세 제외가 반영되지 않고 안내도 없다.",
+   "kind": "결함",
+   "severity": "medium",
+   "locations": [
+    "lib/tax-engine/stock-transfer/stock-classification.ts:468",
+    "components/calc/stock-transfer/TradingVenueBlock.tsx:56"
+   ],
+   "scenario": "코스피 비대주주가 상법 §360의2 포괄적 교환으로 주식을 넘겨 「장내」 토글을 OFF(증권시장 밖) 한다.",
+   "expected": "§94①3 가목 2) 단서에 따라 과세대상에서 제외(양도소득세 0).",
+   "observed": "C: listed_off_market_non_major, exempt false, tax 39,500,000. 교환·이전을 표현하는 입력·경고 없음(⑧ [], warnings []).",
+   "reachable": "route 도달 실측",
+   "law": "소득세법 §94①3 가목 2) 단서(2027.1.1. 시행) 「다만, 「상법」 제360조의2 및 제360조의15에 따른 주식의 포괄적 교환ㆍ이전으로 양도하는 주식등은 제외한다」. 2026.7.1. 시행본은 같은 법 §360의5·§360의22 주식매수청구권 행사분도 제외한다.",
+   "prior_check": "stock-transfer-tax.engine.design.md:86 이 이 단서를 적어 두었으나 구현·결정 기록 없음(components·lib grep '포괄적 교환' 무관 1건뿐).",
+   "fix": "장외 선택 시 '주식의 포괄적 교환·이전' 여부를 묻거나 안내해 제외한다. 2027.1.1. 전 양도분은 주식매수청구권 행사분 포함 여부를 양도일로 가른다.",
+   "probe": "__tests__/zz-probe-stock/S1/probe.test.ts"
+  },
+  {
+   "id": "S1-06",
+   "title": "특수 판정 기준일 카드의 조문 인용과 설명이 법령·엔진과 다르다.",
+   "kind": "결함",
+   "severity": "low",
+   "locations": [
+    "components/calc/stock-transfer/MajorShareholderBlock.tsx:402",
+    "components/calc/stock-transfer/MajorShareholderBlock.tsx:414",
+    "components/calc/stock-transfer/MajorShareholderBlock.tsx:426"
+   ],
+   "scenario": "「특수 판정 기준일」 토글을 켠다.",
+   "expected": "합병·분할 근거는 영 §157⑤·⑥(비상장 §167의8③·④), 신설법인은 §157①1호 괄호. 분할신설법인도 분할 전 법인의 분할등기일 현재 보유 현황. 임계 행은 양도일로 정해진다.",
+   "observed": "화면: '시행령 §157④·소령 157⑧'(§157④은 시가 산정, ⑧은 사모펀드), 'split_new_entity: 분할 전 직전사업연도 종료일', '✓ 입력된 기준일로 대주주 기준 매트릭스가 조회됩니다 … 직전 사업연도 종료일은 표시용'. 엔진은 stock-classification.ts:141-143에서 transferDate로 임계를 고른다.",
+   "reachable": "정적 확인",
+   "law": "영 §157④·⑤·⑥·⑧(2027.1.1. 시행본 확인).",
+   "prior_check": "stock-major-shareholder-textbook-alignment.plan.md의 v8 구현(judgmentBasis) 결정은 확인. 엔진이 기준일로 임계를 고르지 않는 것은 코드 주석상 의도이며 화면 문구만 어긋난다.",
+   "fix": "조문 표기를 §157⑤·⑥·①1호로 고치고, split_new_entity 라벨을 '분할등기일'로, 안내 문구를 '임계 행은 양도일로 정해지며 이 기준일은 판정 사실의 기록'으로 고친다.",
+   "probe": ""
+  }
+ ],
+ "coverage": {
+  "read": [
+   "lib/tax-engine/stock-transfer/stock-classification.ts",
+   "lib/tax-engine/stock-transfer/listed-stock-market.ts",
+   "lib/tax-engine/stock-transfer/major-shareholder-judgment-date.ts",
+   "lib/tax-engine/stock-transfer/stock-rate-tables.ts",
+   "lib/tax-engine/stock-transfer/stock-transfer-rate-calc.ts",
+   "lib/tax-engine/stock-transfer/stock-basic-progressive-era.ts",
+   "lib/tax-engine/stock-transfer/stock-amendment-2027.ts",
+   "lib/tax-engine/stock-transfer/stock-local-basis.ts",
+   "lib/tax-engine/stock-transfer/securities-transaction-tax.ts",
+   "lib/tax-engine/stock-transfer/stock-transfer-exempt-result.ts",
+   "lib/tax-engine/stock-transfer/exempt-informational-acquisition.ts",
+   "lib/tax-engine/stock-transfer/stock-transfer-tax.ts",
+   "lib/tax-engine/data/amendment-2027-notice.ts",
+   "lib/tax-engine/data/securities-transaction-tax-rates.ts",
+   "법령: 소득세법 §94(2026.7.1.·2027.1.1.)·§104(2017·2019·2027), 영 §157·§157의2·§167의8, 조특법 §14·§104의4, 증권거래세법 §8·영 §5, 농특세법 §5, 지방세법 §103의3"
+  ],
+  "not_covered": [
+   "2017년 이전·2018년 양도분의 대주주 세율(2019년 전 종전 규정, 3억 초과 25% 적용 시점)은 부칙 미확인이고 계획서상 미구현으로 남아 있어 확인 필요",
+   "2020.4.1. 전 비상장 대주주 임계 연혁(코드 주석도 미검증) — 확인 필요",
+   "증권거래세 2021.1.1. 전 세율(계획서 B-3로 추적 중)",
+   "ATS 도입 전 시점의 ATS 토글 처리, 조특법 §104의4 적용 시작일 — 확인 필요",
+   "국외주식·국외전출세·기타자산 §94①4 분류의 상세 격자",
+   "S1-04·S1-06은 화면 실측 없이 정적 확인",
+   "중소·중견 판정 시점(영 §157의2③) 입력 안내 — 사용자 자기선언이라 별도 검증하지 않음",
+   "브라우저 화면 실측"
+  ]
+ },
+ "verified_ok": [
+  "§104①11 가·나목 세율(대주주 1년 미만 중소 외 30%, 3억 이하 20%/초과 25%·누진공제 1,500만, 비대주주 중소 10%/그 외 20%)과 코드 일치(2027 본문 대조)",
+  "영 §157②·§167의8①2호 임계(코스피 1%·코스닥 2%·코넥스 4% / 50억, 비상장 4%·10억, K-OTC 벤처 40억)와 현행 행 일치",
+  "K-OTC 벤처 비과세의 !isMajor(§167의8 기준)는 조특법 §14①7호 「§104①11가목의 대주주가 아닌 자」와 일치",
+  "증권거래세 2026년~ 코스피 5/코스닥·K-OTC 20/코넥스 10/장외 35(만분율)와 코스피 농특세 15/10,000이 증권거래세법 §8·영 §5·농특세법 §5①5호와 일치",
+  "양도소득 기본공제 §103 그룹2 250만원과 단건 probe 결과 일치",
+  "지방세법 §103의3①11호 주식 세율은 국세의 10분의 1 구조와 일치"
+ ]
+}
