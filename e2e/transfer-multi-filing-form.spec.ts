@@ -16,6 +16,9 @@ import { test, expect, type Page } from "@playwright/test";
 import { putCalculationRecord } from "./_helpers/history-seed";
 import { openHistoryModal } from "./_helpers/navigation";
 
+// 다건 계산기의 기본 과세연도는 올해다 — 2026년 양도 이력을 불러오는 spec은 브라우저 시계를 2026년에 고정한다(해가 바뀌면 이력 버튼이 비활성).
+test.beforeEach(({ page }) => page.clock.setFixedTime(new Date("2026-12-01T00:00:00+09:00")));
+
 /** 단순 토지 자산 폼 (NBL·감면 없음) — API 필수 필드 충족. */
 function landAsset(price: string, area: string) {
   return {

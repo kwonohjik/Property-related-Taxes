@@ -19,6 +19,9 @@ import { createDefaultTransferFormData } from "../lib/stores/calc-wizard-store";
 import { makeDefaultAsset } from "../lib/stores/calc-wizard-asset-factory";
 import { computeInputHash } from "../lib/storage/content-hash";
 
+// 다건 계산기의 기본 과세연도는 올해다 — 2026년 양도 이력을 불러오는 spec은 브라우저 시계를 2026년에 고정한다(해가 바뀌면 이력 버튼이 비활성).
+test.beforeEach(({ page }) => page.clock.setFixedTime(new Date("2026-12-01T00:00:00+09:00")));
+
 const SINGLE_ID = "e2e-rp-single";
 const MULTI_ID = "e2e-rp-multi";
 

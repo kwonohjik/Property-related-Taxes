@@ -21,6 +21,9 @@ import { DIRECT_RESIDENCE } from "./_helpers/residence-direct";
 import { otherHouse } from "./_helpers/transfer-seed";
 import { createDefaultTransferFormData } from "../lib/stores/calc-wizard-store";
 
+// 다건 계산기의 기본 과세연도는 올해다 — 2026년 양도 이력을 불러오는 spec은 브라우저 시계를 2026년에 고정한다(해가 바뀌면 이력 버튼이 비활성).
+test.beforeEach(({ page }) => page.clock.setFixedTime(new Date("2026-12-01T00:00:00+09:00")));
+
 const RECORD_ID = "e2e-multi-spouse-holding-47";
 const RECORD_TITLE = "다건 배우자 보유 질문 (E2E)";
 
