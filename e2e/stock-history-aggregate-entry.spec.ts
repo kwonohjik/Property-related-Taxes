@@ -212,6 +212,10 @@ test.describe("주식 이력 합산 진입점", () => {
       filingViolation: "non_report",
       unpaidTax: "1000000",
       paymentDeadline: "2024-08-31",
+      filingPenaltyManual: true,
+      filingPenaltyManualAmount: "500000",
+      latePaymentPenaltyManual: true,
+      latePaymentPenaltyManualAmount: "30000",
     });
     await putCalculationRecord(page, early);
     await page.reload();
@@ -244,6 +248,9 @@ test.describe("주식 이력 합산 진입점", () => {
       expect(item.filingViolation).toBe("none");
       expect(item).not.toHaveProperty("unpaidTax");
       expect(item).not.toHaveProperty("paymentDeadline");
+      // 직접 입력한 가산세도 함께 비운다(Q-12 · 6)
+      expect(item).not.toHaveProperty("manualFilingPenalty");
+      expect(item).not.toHaveProperty("manualLatePaymentPenalty");
       expect(item.filingDate).toBe("2025-05-30");
     }
     const json = await resp.json();

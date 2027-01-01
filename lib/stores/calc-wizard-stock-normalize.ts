@@ -385,6 +385,11 @@ export function normalizeStockFormData(raw: unknown): StockTransferFormData {
     unpaidTax: strField("unpaidTax") || defaults.unpaidTax,
     paymentDeadline: strField("paymentDeadline"),
     actualPaymentDate: strField("actualPaymentDate"),
+    // 가산세 직접 입력 — 금액에 `|| "0"`을 쓰지 않는다(빈값 ≠ 0)
+    filingPenaltyManual: boolField("filingPenaltyManual", false),
+    filingPenaltyManualAmount: strField("filingPenaltyManualAmount"),
+    latePaymentPenaltyManual: boolField("latePaymentPenaltyManual", false),
+    latePaymentPenaltyManualAmount: strField("latePaymentPenaltyManualAmount"),
     realEstateGroupBasicDeductionUsed: strField("realEstateGroupBasicDeductionUsed") || defaults.realEstateGroupBasicDeductionUsed,
     crossClause8TaxBase: strField("crossClause8TaxBase"),
 

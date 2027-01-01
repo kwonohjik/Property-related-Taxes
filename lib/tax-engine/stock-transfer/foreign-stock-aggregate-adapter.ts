@@ -169,6 +169,8 @@ export function toStockTransferResult(
           lateFilingNotice: r.lateFilingNotice,
         }
       : {}),
+    // 직접 입력 echo도 신고 1건일 때만 — 빠뜨려도 타입 오류가 안 난다
+    ...(opts.filingUnitIsThisItem && r.manualPenalty ? { manualPenalty: r.manualPenalty } : {}),
     // ⚠️ 전자신고 세액공제는 **국외주식 엔진에 개념 자체가 없다**(`foreign-stock.ts` grep 0건) —
     //    가산세와 달리 옵션으로 가를 것이 없어 0 그대로다.
     electronicFilingCredit: 0,

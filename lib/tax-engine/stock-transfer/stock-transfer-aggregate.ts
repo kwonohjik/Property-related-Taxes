@@ -28,6 +28,7 @@ import {
   penaltyEcho,
   penaltyEraEcho,
 } from "./stock-transfer-aggregate-penalty";
+import type { StockManualPenaltyEcho } from "./stock-filing-unit";
 import { electronicFilingCreditScope } from "@/lib/tax-engine/data/electronic-filing-credit-scope";
 import { stockRevisedFilingNoticeOfFiling } from "@/lib/tax-engine/data/revised-filing-notice";
 import {
@@ -79,7 +80,7 @@ export type { OtherAssetComparativeTax, MajorProgressiveGroupTax };
 // 다자산 합산 결과 타입
 // ============================================================
 
-export interface StockTransferAggregateResult extends StockLateFilingEcho {
+export interface StockTransferAggregateResult extends StockLateFilingEcho, StockManualPenaltyEcho {
   /**
    * 종목별 단건 결과 배열.
    *

@@ -618,21 +618,26 @@ export function DeterminedTaxRows({
   foreignCredit,
   electronicFilingCredit,
   penalty,
+  manualPenalty,
   finalTax,
 }: {
   foreignCredit: number;
   electronicFilingCredit: number;
   penalty: number;
+  /** 가산세에 직접 입력(Q-12)이 있다 — 0이어도 행을 둔다(「핵심 결과」만 인쇄해도 표시가 남는다) */
+  manualPenalty?: boolean;
   finalTax: number;
 }) {
-  if (foreignCredit <= 0 && electronicFilingCredit <= 0 && penalty <= 0) return null;
+  if (foreignCredit <= 0 && electronicFilingCredit <= 0 && penalty <= 0 && !manualPenalty) return null;
   return (
     <>
       {foreignCredit > 0 && <ResultRow label="△ 외국납부세액공제 (소득세법 §118의6①1호)" value={-foreignCredit} />}
       {electronicFilingCredit > 0 && (
         <ResultRow label={`△ 전자신고 세액공제 (${STOCK.ELECTRONIC_FILING_CREDIT})`} value={-electronicFilingCredit} />
       )}
-      {penalty > 0 && <ResultRow label="＋ 가산세 (신고불성실·납부지연)" value={penalty} />}
+      {(penalty > 0 || manualPenalty) && (
+        <ResultRow label={manualPenalty ? "＋ 가산세 (직접 입력 포함)" : "＋ 가산세 (신고불성실·납부지연)"} value={penalty} />
+      )}
       <ResultRow label="결정세액 (10원 미만 절사)" value={finalTax} highlight />
     </>
   );
@@ -669,6 +674,7 @@ export function StockAggregateResultTable({ aggregate }: { aggregate: StockTrans
           foreignCredit={foreignCredit}
           electronicFilingCredit={a.electronicFilingCredit}
           penalty={a.totalUnderReportPenalty + a.totalLatePaymentPenalty}
+          manualPenalty={a.manualPenalty !== undefined}
           finalTax={a.totalFinalTax}
         />
         <ResultRow label="지방소득세" value={a.totalLocalIncomeTax} />

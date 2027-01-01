@@ -187,7 +187,7 @@ export function buildStockAggregateSession(
     : {};
   const clearedFrom = isAggregate
     ? forms.flatMap((f, i) =>
-        f.filingViolation !== "none" || parseAmount(f.unpaidTax) > 0
+        f.filingViolation !== "none" || parseAmount(f.unpaidTax) > 0 || f.latePaymentPenaltyManual
           ? [f.securityName.trim() || `${i + 1}번째 종목`]
           : [],
       )
@@ -211,6 +211,8 @@ export function enterStockAggregate(records: CalculationRecord[], router: AppRou
     savedItems: session.savedItems,
     aggregateEntryNotice:
       session.savedItems.length > 0 ? { clearedFrom: session.clearedFrom } : null,
+    // 가산세 칸을 비우고 들어오므로 맞출 것이 없다 — 직전 편집의 안내를 남기지 않는다
+    filingUnitNotice: null,
     result: null,
     aggregateResult: null,
     error: null,

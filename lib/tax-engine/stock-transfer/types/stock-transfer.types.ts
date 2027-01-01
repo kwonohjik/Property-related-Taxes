@@ -14,6 +14,7 @@ import type { Cross1045Adjustment } from "../../comparative-104-5-cross";
 import type { Amendment2027Notice } from "../../data/amendment-2027-notice";
 import type { FraudPortionSplit } from "../../transfer-tax-penalty";
 import type { StockLateFilingEcho } from "../stock-late-filing";
+import type { StockManualPenaltyEcho } from "../stock-filing-unit";
 import type { FacilityStdPriceDetail } from "./facility-std-price.types";
 import type { FacilityStdPriceSource } from "./facility-std-price.types";
 import type {
@@ -695,6 +696,10 @@ export type StockTransferInput = {
   paymentDeadline?: Date;
   /** 실제 납부일 — 미입력 시 계산 기준일(오늘) */
   actualPaymentDate?: Date;
+  /** 신고불성실가산세 직접 입력(Q-12) — 값이 있으면 자동 금액 대신 쓴다(0도 값). 위반 선언이 있어야 적용 */
+  manualFilingPenalty?: number;
+  /** 납부지연가산세 직접 입력 — 미납세액·기한이 없어도 적용 */
+  manualLatePaymentPenalty?: number;
 
   /**
    * 취득가액 **실가** 모드의 입력 방식 — 양도측 `transferActualInputMode`와 대구.
@@ -1090,7 +1095,7 @@ export interface LotMatchingDetail {
 // Result
 // ============================================================
 
-export type StockTransferResult = StockLateFilingEcho & {
+export type StockTransferResult = StockLateFilingEcho & StockManualPenaltyEcho & {
   /** §94 분류 결과 (8차 정정 — 비과세·비대주주 케이스 enum 보강) */
   taxCategory:
     | "listed_major"

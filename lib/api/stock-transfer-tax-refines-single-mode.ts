@@ -211,7 +211,8 @@ export function refineSingleModeRequiredInputs(data: StockInput, ctx: z.Refineme
       issue("prePriorYearNetAssetPerShare", "전전사업연도 1주당 순자산가치를 입력하세요 (소득세법 시행규칙 §81④1호)");
   }
   // 납부지연가산세 — 법정납부기한이 경과일수 기산점이다(국세기본법 §47의4①1호). 없으면 엔진이 0.
-  if ((data.unpaidTax ?? 0) > 0 && !data.paymentDeadline)
+  // 납부지연가산세를 직접 입력하면 자동 계산이 필요 없어 기한을 요구하지 않는다
+  if ((data.unpaidTax ?? 0) > 0 && !data.paymentDeadline && data.manualLatePaymentPenalty === undefined)
     issue("paymentDeadline", "납부지연가산세를 계산하려면 법정납부기한이 필요합니다 (국세기본법 §47의4①1호)");
 
   // ── 2차(B5·B6·B8~B11) — 환산·매매사례 입력. 비우면 엔진이 0으로 읽어 취득가액이 조용히 바뀌었다.

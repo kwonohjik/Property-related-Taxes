@@ -41,6 +41,8 @@ import {
   PenaltyDetailBlock,
   LatePaymentPenaltyBlock,
 } from "@/components/calc/stock-transfer/PenaltyDetailBlock";
+import { ManualPenaltyToggle } from "@/components/calc/stock-transfer/ManualPenaltyToggle";
+import { PenaltyUnitInfoCard } from "@/components/calc/stock-transfer/ManualPenaltyToggle";
 import { effectiveTransferDate } from "@/lib/calc/stock-effective-transfer-date";
 import { judgePrelimMultiPeriod } from "@/lib/calc/stock-prelim-multi-period";
 import { StockPrelimMultiPeriodNotice } from "@/components/calc/stock-transfer/StockPrelimMultiPeriodNotice";
@@ -610,17 +612,7 @@ export function Step3({ form, onChange, savedItems = [] }: Step3Props) {
       <section>
         <SectionTitle n={4} title="가산세 (국세기본법 §47조의2·§47조의3·§47조의4)" />
         <div className="space-y-3">
-          {/* PR-3-c 신규 — 신고-단위 안내 카드 */}
-          <div className="rounded-lg border border-sky-200 bg-sky-50/60 px-4 py-3 text-xs text-sky-800 dark:text-sky-200 dark:bg-sky-950/40">
-            <p className="font-semibold mb-1">ⓘ 신고-단위 적용</p>
-            <p className="leading-relaxed text-sky-700 dark:text-sky-300">
-              가산세(국세기본법 §47조의2 무신고 / §47조의3 과소신고 / §47조의4 납부지연)는{" "}
-              <strong>신고서 1매 단위</strong>로 적용됩니다.
-              다종목 신고에서는 종목마다 매기지 않고 <strong>합산 결정세액에 한 번</strong> 산정하며,
-              국내·국외 종목이 섞여 있어도 같은 신고이므로 함께 계산됩니다(소득세법 §110① 확정신고).
-              신고축은 <strong>위반을 선언한 종목</strong>이 대표가 되므로 어느 종목에서 선언해도 같습니다.
-            </p>
-          </div>
+          <PenaltyUnitInfoCard />
 
           <FieldCard
             label="신고 위반 여부"
@@ -633,8 +625,14 @@ export function Step3({ form, onChange, savedItems = [] }: Step3Props) {
                 onChange({
                   filingViolation: v as "none" | "under_report" | "non_report",
                   // 신고 위반 해제 시 부정행위·국제거래 플래그도 함께 해제 (3중 패턴 일관성)
+                  // 신고불성실 직접 입력도 함께 비운다(Q-12). 납부지연 직접 입력은 위반과 무관해 남긴다.
                   ...(v === "none"
-                    ? { isFraudulent: false, isInternationalTransaction: false }
+                    ? {
+                        isFraudulent: false,
+                        isInternationalTransaction: false,
+                        filingPenaltyManual: false,
+                        filingPenaltyManualAmount: "",
+                      }
                     : {}),
                   // 무신고·정상신고에는 「당초 신고세액」이 없다 — 남겨 두면 가산세 기준금액을
                   // 줄여 **과소산정**된다(§47조의3① base). 축이 바뀔 때 값을 지운다.
@@ -693,6 +691,7 @@ export function Step3({ form, onChange, savedItems = [] }: Step3Props) {
               <div className="pt-2">
                 <PenaltyDetailBlock form={form} onChange={onChange} />
               </div>
+              <ManualPenaltyToggle kind="filing" form={form} onChange={onChange} />
             </>
           )}
 
@@ -702,8 +701,9 @@ export function Step3({ form, onChange, savedItems = [] }: Step3Props) {
             정상 신고 + 납부 지연이 가장 흔한 사안인데 종전에는 입력 경로가 아예 없었다.
             부동산 정본(`transfer-tax/steps/Step6.tsx`)도 같은 배치다.
           */}
-          <div className="pt-2 border-t border-border/50">
+          <div className="pt-2 border-t border-border/50 space-y-3">
             <LatePaymentPenaltyBlock form={form} onChange={onChange} />
+            <ManualPenaltyToggle kind="late" form={form} onChange={onChange} />
           </div>
         </div>
       </section>

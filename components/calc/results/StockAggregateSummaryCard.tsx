@@ -18,6 +18,9 @@ import type { StockTransferAggregateResult } from "@/lib/tax-engine/stock-transf
 import { sumBasicDeductionByGroup } from "@/lib/tax-engine/stock-transfer/stock-basic-deduction-total";
 import { Frac } from "@/components/calc/results/shared/FormulaParts";
 import { StockLateFilingLines } from "@/components/calc/results/StockLateFilingLines";
+import { StockManualPenaltyBadge } from "@/components/calc/results/StockManualPenaltyLines";
+import { StockManualFilingAutoLines } from "@/components/calc/results/StockManualPenaltyLines";
+import { StockManualLateAutoLines } from "@/components/calc/results/StockManualPenaltyLines";
 
 const won = (n: number) => `${n.toLocaleString("ko-KR")}원`;
 
@@ -306,7 +309,22 @@ export function StockAggregateSummaryCard({
             가산세는 **신고 1건 단위 1회**다(국세기본법 §47조의2·§47조의3·§47조의4).
             결정세액에 이미 포함돼 있지만 내역을 보이지 않으면 「왜 이 금액인가」를 알 수 없다.
           */}
-          {(aggregate.totalUnderReportPenalty > 0 || aggregate.lateFilingNotice) && (
+          {/* 직접 입력(Q-12) — 적용 0이어도 행이 남고, 자동 계산 산식은 「자동 계산한 금액」 아래에만 둔다 */}
+          {aggregate.manualPenalty?.filing && (
+            <div data-testid="stock-penalty-manual-filing" className="flex justify-between">
+              <dt>
+                신고불성실 가산세
+                <StockManualPenaltyBadge />
+                <StockManualFilingAutoLines
+                  filing={aggregate.manualPenalty.filing}
+                  className="text-xs text-muted-foreground"
+                />
+              </dt>
+              <dd className="font-mono tabular-nums">{won(aggregate.totalUnderReportPenalty)}</dd>
+            </div>
+          )}
+          {!aggregate.manualPenalty?.filing &&
+            (aggregate.totalUnderReportPenalty > 0 || aggregate.lateFilingNotice) && (
             <div className="flex justify-between">
               {/**
                * 🔴 G-46: **기준금액·세율·조문**을 함께 보인다.
@@ -350,7 +368,18 @@ export function StockAggregateSummaryCard({
               <dd className="font-mono tabular-nums">{won(aggregate.totalUnderReportPenalty)}</dd>
             </div>
           )}
-          {(aggregate.totalLatePaymentPenalty > 0 || aggregate.latePaymentPeriodNotice) && (
+          {aggregate.manualPenalty?.late && (
+            <div data-testid="stock-penalty-manual-late" className="flex justify-between">
+              <dt>
+                납부지연 가산세
+                <StockManualPenaltyBadge />
+                <StockManualLateAutoLines late={aggregate.manualPenalty.late} className="text-xs text-muted-foreground" />
+              </dt>
+              <dd className="font-mono tabular-nums">{won(aggregate.totalLatePaymentPenalty)}</dd>
+            </div>
+          )}
+          {!aggregate.manualPenalty?.late &&
+            (aggregate.totalLatePaymentPenalty > 0 || aggregate.latePaymentPeriodNotice) && (
             <div className="flex justify-between">
               <dt>
                 납부지연 가산세

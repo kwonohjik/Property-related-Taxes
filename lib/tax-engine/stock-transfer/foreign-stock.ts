@@ -52,6 +52,11 @@ import {
   stockLatePaymentPeriodNotice,
 } from "./stock-transfer-finalize";
 import {
+  applyStockManualPenalty,
+  routeStockPenaltyNotices,
+  STOCK_MANUAL_PENALTY_NOT_LIABLE_NOTICE,
+} from "./stock-filing-unit";
+import {
   STOCK_FOREIGN,
   STOCK_FOREIGN_BASIC_DEDUCTION,
   STOCK_FOREIGN_RATE,
@@ -176,7 +181,12 @@ export function calculateForeignStockTax(input: ForeignStockInput): ForeignStock
       transferCostExchangeRateApplied: undefined,
       shareCount: input.shareCount,
       transferReceiptDetail: undefined,
-      warnings: ["§118의2 납세의무 미충족 — 거주기간 5년 미만"],
+      warnings: [
+        "§118의2 납세의무 미충족 — 거주기간 5년 미만",
+        ...(input.manualFilingPenalty !== undefined || input.manualLatePaymentPenalty !== undefined
+          ? [STOCK_MANUAL_PENALTY_NOT_LIABLE_NOTICE]
+          : []),
+      ],
       appliedRules: [STOCK_FOREIGN.SECTION_118_2_RESIDENT_REQUIREMENT],
     };
   }
@@ -447,11 +457,23 @@ export function calculateForeignStockTax(input: ForeignStockInput): ForeignStock
     unpaidTax: input.unpaidTax,
     paymentDeadline: input.paymentDeadline,
     actualPaymentDate: input.actualPaymentDate,
+    manualFilingPenalty: input.manualFilingPenalty,
+    manualLatePaymentPenalty: input.manualLatePaymentPenalty,
   };
   const filing = computeStockFilingPenalty(taxAfterCredit, filingAxis, [input]);
-  const latePaymentPenalty = computeStockLatePaymentPenalty(input);
-  const latePeriodNotice = stockLatePaymentPeriodNotice(input);
-  if (latePeriodNotice) warnings.push(latePeriodNotice);
+  // 직접 입력(Q-12)은 자동 계산을 끝까지 한 뒤 덮는다
+  const applied = applyStockManualPenalty(filingAxis, {
+    filing: filing.penalty,
+    late: computeStockLatePaymentPenalty(input),
+    penaltyBase: filing.penaltyBase,
+    ruleRef: filing.ruleRef,
+    lateFilingEcho: filing.lateFilingEcho,
+  });
+  const latePaymentPenalty = applied.late;
+  const penaltyNotices = routeStockPenaltyNotices(applied.manualPenalty, {
+    periodNotice: stockLatePaymentPeriodNotice(input),
+  });
+  if (penaltyNotices.periodNotice) warnings.push(penaltyNotices.periodNotice);
 
   // §97의2① 이월과세 — 채택 결과 고지 (선언한 종목에서만). 세율·보유기간은 바뀌지 않는다(§104②가 12호 미열거).
   if (input.carryoverOutcome === "applied") {
@@ -478,7 +500,7 @@ export function calculateForeignStockTax(input: ForeignStockInput): ForeignStock
   // ──────────────────────────────────────────────────────────
   // STEP 12: 최종 납부세액
   // ──────────────────────────────────────────────────────────
-  const finalTax = taxAfterCredit + filing.penalty + latePaymentPenalty;
+  const finalTax = taxAfterCredit + applied.filing + latePaymentPenalty;
   const finalLocalTax = localIncomeTax;
   const totalTax = finalTax + finalLocalTax;
 
@@ -506,10 +528,11 @@ export function calculateForeignStockTax(input: ForeignStockInput): ForeignStock
     foreignTaxPaidKrw: foreignTaxPaidKrw > 0 ? foreignTaxPaidKrw : undefined,
     foreignTaxExpenseApplied,
 
-    underReportPenalty: filing.penalty,
+    underReportPenalty: applied.filing,
     latePaymentPenalty,
-    penaltyBase: filing.penaltyBase,
-    ...filing.lateFilingEcho,
+    ...(applied.penaltyBase !== undefined ? { penaltyBase: applied.penaltyBase } : {}),
+    ...applied.lateFilingEcho,
+    ...(penaltyNotices.manualPenalty ? { manualPenalty: penaltyNotices.manualPenalty } : {}),
 
     finalTax,
     finalLocalTax,

@@ -296,6 +296,8 @@ function buildForeignEngineInput(rawInput: Record<string, unknown>): ForeignStoc
     unpaidTax: coerced.unpaidTax as number | undefined,
     paymentDeadline: coerced.paymentDeadline as Date | undefined,
     actualPaymentDate: coerced.actualPaymentDate as Date | undefined,
+    manualFilingPenalty: coerced.manualFilingPenalty as number | undefined,
+    manualLatePaymentPenalty: coerced.manualLatePaymentPenalty as number | undefined,
 
     hasForeignTax: coerced.hasForeignTax as boolean,
     foreignTaxPaidForeign: coerced.foreignTaxPaidForeign as number | undefined,

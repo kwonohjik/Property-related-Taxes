@@ -49,6 +49,9 @@ interface StockSidebarProps {
 
 const STEP_LABELS = ["자산·시장·대주주", "양도·취득가액", "필요경비·신고", "결과"];
 
+/** 「가산세」 행 라벨 — 직접 입력(Q-12)이 섞이면 알린다. 값은 적용한 금액이다 */
+const penaltyLabel = (manual: unknown) => (manual ? "가산세 (직접 입력 포함)" : "가산세");
+
 /**
  * 폼 입력만으로 계산 가능한 양도가액 — **결과 도착 전 추정치**.
  *
@@ -138,7 +141,7 @@ export function StockSidebar({
         // 전자신고 세액공제(신고 단위 1회) — 단건 분기와 같은 규약(0원 제외). 없으면 산출세액 − 결정세액 차이가 설명되지 않는다.
         if (a.electronicFilingCredit > 0)
           items.push({ label: "△ 전자신고 세액공제", value: -a.electronicFilingCredit });
-        if (penalty > 0) items.push({ label: "가산세", value: penalty });
+        if (penalty > 0) items.push({ label: penaltyLabel(a.manualPenalty), value: penalty });
         if (a.totalFinalTax > 0)
           items.push({ label: "결정세액", value: a.totalFinalTax, highlight: true });
         if (a.totalLocalIncomeTax > 0)
@@ -306,7 +309,7 @@ export function StockSidebar({
         items.push({ label: "△ 전자신고 세액공제", value: -result.electronicFilingCredit });
       }
       const penalty = result.underReportPenalty + result.latePaymentPenalty;
-      if (penalty > 0) items.push({ label: "가산세", value: penalty });
+      if (penalty > 0) items.push({ label: penaltyLabel(result.manualPenalty), value: penalty });
       if (result.finalTax > 0 && result.finalTax !== result.calculatedTax) {
         items.push({ label: "결정세액", value: result.finalTax, highlight: true });
       }

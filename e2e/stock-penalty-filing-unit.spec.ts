@@ -15,6 +15,7 @@
 
 import { test, expect, type Page } from "@playwright/test";
 import { chooseAcqPerShare } from "./_helpers/stock-acq-input-mode";
+import { fillItemThroughStep3 } from "./_helpers/stock-item-fill";
 
 async function gotoStockTransferTax(page: Page) {
   await page.goto("/calc/stock-transfer-tax");
@@ -70,6 +71,24 @@ async function fillThroughStep3(page: Page) {
   await page.locator('input[type="text"][aria-label="일"]').nth(0).fill("28");
 }
 
+async function fillCardDate(page: Page, label: string, y: string, m: string, d: string) {
+  const card = page.locator('[data-slot="field-card"]').filter({ hasText: label });
+  await card.locator('input[aria-label="연도"]').fill(y);
+  await card.locator('input[aria-label="월"]').fill(m);
+  await card.locator('input[aria-label="일"]').fill(d);
+}
+
+async function calculate(page: Page) {
+  const response = page.waitForResponse(
+    (r) => r.url().includes("/api/calc/stock-transfer") && r.request().method() === "POST",
+    { timeout: 60_000 },
+  );
+  await page.getByRole("button", { name: "결과 보기" }).click();
+  const resp = await response;
+  expect(resp.ok()).toBeTruthy();
+  return { body: JSON.parse(resp.request().postData() ?? "{}"), json: await resp.json() };
+}
+
 test.describe("가산세 신고-단위 산정", () => {
   test("PE-1: 정상 신고에는 신고위반 상세 칸만 없다 (납부지연 칸은 남는다)", async ({ page }) => {
     test.setTimeout(120_000);
@@ -95,7 +114,7 @@ test.describe("가산세 신고-단위 산정", () => {
 
     await expect(page.getByText("법정납부기한")).toBeVisible();
     await expect(page.getByText(/당초 신고세액/)).toBeVisible();
-    await expect(page.getByText(/합산 결정세액에 한 번/)).toBeVisible();
+    await expect(page.getByText(/신고서 한 장에 한 번 계산합니다/)).toBeVisible();
   });
 
   test("PE-3: 납부지연가산세가 결과 화면에 실제로 렌더된다 (종전 placeholder 0)", async ({ page }) => {
@@ -207,5 +226,83 @@ test.describe("가산세 신고-단위 산정", () => {
       page.getByRole("alert").filter({ hasText: "법정신고기한(2024-09-02) 이내" }),
     ).toBeVisible();
     await expect(page.getByRole("radio", { name: /무신고/ }).first()).toBeChecked();
+  });
+
+  /**
+   * PE-6 (ST-55) — 가산세는 신고 전체에 하나. 두 번째 종목에서 적은 값이 확정한 첫 종목에도 실린다.
+   * 손계산: 두 종목 (50,000,000 + 50,000,000 − 2,500,000) × 20% = 19,500,000
+   *        과소신고 (19,500,000 − 당초 10,000,000) × 10% = 950,000
+   *        납부지연 — 기한 2025-05-31이 토요일이라 6.2.(월)로 밀린다(국세기본법 §5①).
+   *        1,000,000 × 120일(2025-06-03 ~ 09-30) × 10만분의 22 = 26,400
+   */
+  test("PE-6: 두 번째 종목에서 고친 가산세 값이 모든 종목에 실린다", async ({ page }) => {
+    test.setTimeout(300_000);
+    await gotoStockTransferTax(page);
+
+    await fillItemThroughStep3(page, "첫째종목", { y: "2024", m: "02", d: "01" });
+    await page.getByRole("radio", { name: /과소신고/ }).first().click();
+    await page.getByTestId("stock-item-add").click();
+
+    await fillItemThroughStep3(page, "둘째종목", { y: "2024", m: "09", d: "01" });
+    // 앞 종목의 선언이 이어진다
+    await expect(page.getByRole("radio", { name: /과소신고/ }).first()).toBeChecked();
+    await fillByLabel(page, "당초 신고세액", "10000000");
+    await fillByLabel(page, "미납·과소납부세액", "1000000");
+    await fillCardDate(page, "법정납부기한", "2025", "05", "31");
+    await fillCardDate(page, "실제 납부일", "2025", "09", "30");
+
+    const { body, json } = await calculate(page);
+    expect(body.items).toHaveLength(2);
+    for (const item of body.items) {
+      expect(item.filingViolation).toBe("under_report");
+      expect(item.originalFiledTax).toBe(10_000_000);
+      expect(item.unpaidTax).toBe(1_000_000);
+      expect(item.paymentDeadline).toBe("2025-05-31");
+      expect(item.actualPaymentDate).toBe("2025-09-30");
+    }
+    expect(json.result.totalUnderReportPenalty).toBe(950_000);
+    expect(json.result.totalLatePaymentPenalty).toBe(26_400);
+    expect(json.result.totalFinalTax).toBe(20_476_400);
+    await expect(page.getByTestId("stock-aggregate-total-final-tax")).toHaveText("20,476,400원", {
+      timeout: 30_000,
+    });
+  });
+
+  /**
+   * PE-7 (Q-12) — 신고불성실 직접 입력. 손계산: 산출 9,500,000, 자동 과소신고 10% = 950,000,
+   * 직접 200,000 → 결정세액 9,700,000
+   */
+  test("PE-7: 직접 입력한 금액이 결과·신고서·사이드바에 실리고 자동 금액을 병기한다", async ({ page }) => {
+    test.setTimeout(240_000);
+    await gotoStockTransferTax(page);
+    await fillThroughStep3(page);
+    await page.getByRole("radio", { name: /과소신고/ }).first().click();
+    await page.getByRole("switch", { name: /신고불성실가산세 직접 입력/ }).click();
+
+    // 켜고 비우면 3단계에서 막힌다 — 0으로 보지 않는다
+    await page.getByRole("button", { name: "결과 보기" }).click();
+    await expect(
+      page.getByRole("alert").filter({ hasText: "「신고불성실가산세 직접 입력」을 켰습니다" }),
+    ).toBeVisible();
+
+    await page.getByRole("textbox", { name: "신고불성실가산세 (직접 입력)" }).fill("200000");
+    const { body, json } = await calculate(page);
+    expect(body.manualFilingPenalty).toBe(200_000);
+    expect(body).not.toHaveProperty("manualLatePaymentPenalty");
+    expect(json.result.underReportPenalty).toBe(200_000);
+    expect(json.result.finalTax).toBe(9_700_000);
+    expect(json.result.manualPenalty.filing.autoAmount).toBe(950_000);
+
+    const row = page.getByTestId("stock-penalty-manual-filing");
+    await expect(row).toContainText("직접 입력", { timeout: 30_000 });
+    await expect(row).toContainText("200,000");
+    await expect(page.getByTestId("stock-penalty-auto-filing")).toContainText(
+      "자동 계산한 금액 950,000 (적용하지 않음)",
+    );
+    await expect(page.getByRole("row", { name: /26\. 신고불성실 가산세/ })).toContainText("200,000");
+    await expect(page.getByText("＋ 가산세 (직접 입력 포함)")).toBeVisible();
+    await expect(
+      page.getByText("가산세 (직접 입력 포함)", { exact: true }).filter({ visible: true }).first(),
+    ).toBeVisible();
   });
 });

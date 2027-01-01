@@ -72,9 +72,9 @@ describe("PS-1 §47조의3 기준금액은 신고 위반 축에서만, §47조�
 });
 
 describe("PS-2 안내 문구가 신고-단위 1회 산정을 말한다", () => {
-  it("PS-2-1: 「합산 결정세액에 한 번」이 안내에 있다", () => {
+  it("PS-2-1: 「신고서 한 장에 한 번」이 안내에 있다", () => {
     render(<Step3 form={form({ filingViolation: "under_report" })} onChange={() => {}} />);
-    expect(screen.getByText(/합산 결정세액에 한 번/)).toBeTruthy();
+    expect(screen.getByText(/신고서 한 장에 한 번/)).toBeTruthy();
   });
 });
 
