@@ -18,16 +18,18 @@ export function RedevSettlementSeparateCard({
 }) {
   if (!settlementSeparateInScope(asset, transferDate)) return null;
   return (
-    <ToggleCard
-      tone="rose"
-      checked={asset.redevSettlementSeparate === "yes"}
-      onCheckedChange={(v) => onChange({ redevSettlementSeparate: v ? "yes" : "" })}
-      title="청산금분을 빼고 신축주택분만 계산"
-      description="청산금과 신축주택의 다주택 중과 결론이 다르면 켜세요. 청산금분은 「청산금 수령분 단독 신고」로 따로 계산합니다."
-    >
-      <p className="text-caption text-rose-800 leading-relaxed dark:text-rose-200">
-        {REDEV_SETTLEMENT_SEPARATE_FILING_NOTE}
-      </p>
-    </ToggleCard>
+    <div data-field="redevSettlementSeparate">
+      <ToggleCard
+        tone="rose"
+        checked={asset.redevSettlementSeparate === "yes"}
+        onCheckedChange={(v) => onChange({ redevSettlementSeparate: v ? "yes" : "" })}
+        title="청산금분을 빼고 신축주택분만 계산"
+        description="청산금과 신축주택의 다주택 중과 결론이 다르면 켜세요. 청산금분은 「청산금 수령분 단독 신고」로 따로 계산합니다."
+      >
+        <p className="text-caption text-rose-800 leading-relaxed dark:text-rose-200">
+          {REDEV_SETTLEMENT_SEPARATE_FILING_NOTE}
+        </p>
+      </ToggleCard>
+    </div>
   );
 }
