@@ -7,6 +7,7 @@
  * 카드의 <span>·<p> 안에도 들어가므로 span만 쓴다.
  */
 import { StockLateFilingLines } from "@/components/calc/results/StockLateFilingLines";
+import { FormulaText } from "@/components/calc/results/shared/FormulaParts";
 import type { StockManualPenaltyEcho } from "@/lib/tax-engine/stock-transfer/stock-filing-unit";
 
 type ManualPenalty = NonNullable<StockManualPenaltyEcho["manualPenalty"]>;
@@ -43,7 +44,7 @@ export function StockManualFilingAutoLines({
     <span data-testid="stock-penalty-auto-filing" className={`block ${className}`}>
       <span className="block">자동 계산한 금액 {fmt(filing.autoAmount)} (적용하지 않음)</span>
       <span className="block pl-3">
-        {formula && <span className="block">{formula}</span>}
+        {formula && <span className="block"><FormulaText value={formula} /></span>}
         {filing.lateFiling && <StockLateFilingLines echo={filing.lateFiling} showGross className={className} />}
         {filing.eraNotice && (
           <span data-testid="stock-penalty-era-notice" className="block">
