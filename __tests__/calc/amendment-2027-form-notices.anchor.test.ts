@@ -120,12 +120,12 @@ describe("주택이 아닌 자산 · 감면", () => {
     expect(ids(land("2027-06-01", { reductions: [{ type: "self_farming" }] }))).toEqual([]);
     expect(ids(land("2030-01-01", { reductions: [{ type: "self_farming" }] }))).toContain("local_tax_reduction");
     expect(ids(land("2030-01-01", { reductions: [{ type: "public_rental_land" }] }))).toContain("local_tax_reduction");
-    expect(withReduction("rental_97_3")).toEqual(["purchased_rental_apartment"]);
+    expect(withReduction("rental_97_3")).toEqual(["purchased_rental_apartment_97_3"]);
     expect(withReduction("new_99_3")).toEqual([]);
     expect(withReduction("unsold_98_3")).toEqual([]);
   });
   it("분양권 · 입주권(비과세 선언 여부)", () => {
-    expect(ids(form("2027-01-01", { asset: { assetKind: "presale_right" } }))).toEqual(["compensation_presale_right"]);
+    expect(ids(form("2027-01-01", { asset: { assetKind: "presale_right" } }))).toEqual(["compensation_presale_right_asset"]);
     const right = (yes: string, contractTotalPrice: string) => ids(form("2028-01-01", { contractTotalPrice, asset: { assetKind: "right_to_move_in", redevExemptionEligibleAtApproval: yes } }));
     expect(right("no", "1000000000")).toEqual(["long_residence_deduction"]);
     expect(right("yes", "1000000000")).toEqual([]);

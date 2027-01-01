@@ -661,7 +661,7 @@ export function Step5({
 
       {/* 자산별 감면 선택 */}
       <SectionHeader title="자산별 감면·공제" description="여러 개를 고르면 세액 합계를 비교해 하나를 적용합니다 (조특법 §127⑦)" />
-      <Amendment2027NoticeCard form={form} ids={["purchased_rental_apartment", "business_succession"]} />
+      <Amendment2027NoticeCard form={form} ids={["purchased_rental_apartment", "purchased_rental_apartment_97_3", "purchased_rental_apartment_97_4", "business_succession"]} />
       {form.assets.map((asset, i) => (
         <AssetReductionBlock
           key={asset.assetId || i}

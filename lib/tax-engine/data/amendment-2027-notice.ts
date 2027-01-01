@@ -46,9 +46,13 @@ export type Amendment2027NoticeId =
   | "local_tax_reduction"
   | "capital_area_relocation"
   | "purchased_rental_apartment"
+  // §97의3 · §97의4를 고른 자산의 문구는 id를 나눈다 — 합산은 id당 첫 문구만 남겨 자산 순서에 따라 안내가 빠진다
+  | "purchased_rental_apartment_97_3"
+  | "purchased_rental_apartment_97_4"
   | "rental_resident_only"
   | "business_succession"
   | "compensation_presale_right"
+  | "compensation_presale_right_asset"
   | "long_residence_deduction"
   | "non_business_land"
   | "usage_conversion"
@@ -306,7 +310,7 @@ export function amendment2027Notices(f: Amendment2027Facts): Amendment2027Notice
       "이 아파트를 공공지원민간임대주택 등으로 공급하려는 자에게 2027~2028년에 양도하면 양도소득세를 감면하는 규정도 신설됐습니다. ";
     const pending = "대상 주택과 적용기간의 예외를 정하는 시행령이 공포되지 않아 ";
     out.push({
-      id: "purchased_rental_apartment",
+      id: `purchased_rental_apartment_${f.longTermRentalRelief}`,
       label: "조정대상지역 매입임대아파트 특례 변경",
       text:
         (f.longTermRentalRelief === "97_3"
@@ -321,7 +325,7 @@ export function amendment2027Notices(f: Amendment2027Facts): Amendment2027Notice
       label: "조정대상지역 매입임대아파트 특례",
       text:
         "조정대상지역의 매입임대아파트(종전 장기일반·단기 민간매입임대 아파트, 도시형 생활주택 제외)는 공공지원민간임대주택·공공매입임대주택으로 공급하려는 자에게 2027~2028년에 양도하면 양도소득세를 감면하고(2027년 25%·2028년 15%, 거주자별 한도 2억원·1억원), " +
-        "적용기간(원칙 2028년) 중 양도는 다주택 중과 가산율을 10%p(3주택 이상 15%p)로 하고 보유기간 공제를 적용하는 특례가 신설됐습니다. 대상 주택과 양수인을 정하는 시행령이 공포되지 않아 이 계산은 반영하지 않습니다." +
+        "적용기간(원칙 2028년) 중 양도는 다주택 중과 가산율을 10%p(3주택 이상 15%p)로 하고 장기거주 소득공제(소득세법 §95②)를 적용하는 특례가 신설됐습니다. 대상 주택과 양수인을 정하는 시행령이 공포되지 않아 이 계산은 반영하지 않습니다." +
         localRentalSentence,
       legalBasis: rentalBasis,
     });
@@ -340,7 +344,7 @@ export function amendment2027Notices(f: Amendment2027Facts): Amendment2027Notice
 
   if (t >= Y2027 && f.assetClass === "presale_right") {
     out.push({
-      id: "compensation_presale_right",
+      id: "compensation_presale_right_asset",
       label: "공공주택 현물보상분양권 특례",
       text:
         "도심 공공주택 복합사업 등에서 현물보상으로 받은 공공주택 분양권은 일정한 1세대 요건을 갖추면 조합원입주권으로 보아 비과세와 공제를 적용합니다. 이 계산은 일반 분양권으로 계산합니다.",

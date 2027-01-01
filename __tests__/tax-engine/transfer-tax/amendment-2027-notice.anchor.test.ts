@@ -185,8 +185,8 @@ describe("leaf", () => {
     expect(of({ hasTaxCreditReduction: true, transferDate: D("2030-01-01") })).toContain("local_tax_reduction");
     expect(of({ hasTaxCreditReduction: true, transferDate: D("2029-12-31") })).not.toContain("local_tax_reduction");
     expect(of({ hasTaxCreditReduction: true })).toEqual([]);
-    expect(of({ longTermRentalRelief: "97_3" })).toEqual(["purchased_rental_apartment"]);
-    expect(of({ assetClass: "presale_right" })).toEqual(["compensation_presale_right"]);
+    expect(of({ longTermRentalRelief: "97_3" })).toEqual(["purchased_rental_apartment_97_3"]);
+    expect(of({ assetClass: "presale_right" })).toEqual(["compensation_presale_right_asset"]);
     expect(of({ assetClass: "other", usageConversion: "house_to_non_house" })).toEqual([]);
     expect(of({ assetClass: "other", usageConversion: "house_to_non_house", transferDate: D("2028-01-01") })).toEqual(["usage_conversion"]);
   });

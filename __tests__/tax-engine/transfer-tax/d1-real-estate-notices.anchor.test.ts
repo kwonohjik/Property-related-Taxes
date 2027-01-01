@@ -7,7 +7,7 @@
  */
 import { describe, it, expect } from "vitest";
 import { calculateTransferTax } from "@/lib/tax-engine/transfer-tax";
-import { amendment2027Lines, amendment2027Notices, type Amendment2027Facts } from "@/lib/tax-engine/data/amendment-2027-notice";
+import { amendment2027Lines, amendment2027Notices, mergeAmendment2027Notices, type Amendment2027Facts } from "@/lib/tax-engine/data/amendment-2027-notice";
 import type { TransferTaxInput } from "@/lib/tax-engine/types/transfer.types";
 import { loadFallbackTransferRates } from "@/lib/db/tax-rates";
 import { baseTransferInput } from "../_helpers/mock-rates";
@@ -93,7 +93,7 @@ describe("N1-2 매입임대아파트 — 감면을 고르지 않은 조정대상
       transferDate: D(td), assetClass: "housing", isFullyExempt: false, isOneHouse: false, isMultiHouseSurchargeApplied: false,
       isNonBusinessLand: false, isUnregistered: false, longTermRentalRelief: "97_3",
     });
-    const text = (td: string) => amendment2027Notices(facts(td)).find((n) => n.id === "purchased_rental_apartment")!.text;
+    const text = (td: string) => amendment2027Notices(facts(td)).find((n) => n.id === "purchased_rental_apartment_97_3")!.text;
     expect(text("2027-12-31")).not.toContain("지방소득세");
     expect(text("2028-01-01")).toContain("지방소득세");
   });
@@ -126,5 +126,31 @@ describe("N1-3 현물보상분양권을 가진 세대의 주택 양도", () => {
     expect(ids(calc(house("2027-06-01", { presaleRights: [] })))).not.toContain("compensation_presale_right");
     expect(ids(calc(house("2027-06-01", { presaleRights: right("2020-12-31") })))).not.toContain("compensation_presale_right");
     expect(ids(calc(house("2027-06-01", { presaleRights: [{ ...right("2022-01-01")[0], type: "redevelopment_right" }] })))).not.toContain("compensation_presale_right");
+  });
+});
+
+describe("N1-4 합산 — 자산 순서와 무관하게 서로 다른 문구가 모두 남는다", () => {
+  const facts = (o: Partial<Amendment2027Facts>): Amendment2027Facts => ({
+    transferDate: D("2027-06-01"), assetClass: "housing", isFullyExempt: false, isOneHouse: false, isMultiHouseSurchargeApplied: false,
+    isNonBusinessLand: false, isUnregistered: false, isRegulatedArea: true, ...o,
+  });
+  const merged = (...list: Partial<Amendment2027Facts>[]) =>
+    mergeAmendment2027Notices(list.map((o) => amendment2027Notices(facts(o))))!.map((n) => n.text);
+  const textsOf = (o: Partial<Amendment2027Facts>) => amendment2027Notices(facts(o)).map((n) => n.text);
+
+  it.each([
+    ["감면 미선택 + §97의3", {}, { longTermRentalRelief: "97_3" as const }],
+    ["감면 미선택 + §97의4", {}, { longTermRentalRelief: "97_4" as const }],
+    ["§97의3 + §97의4", { longTermRentalRelief: "97_3" as const }, { longTermRentalRelief: "97_4" as const }],
+    ["보유 세대 + 분양권 양도", { holdsPresaleRight: true }, { assetClass: "presale_right" as const }],
+  ])("%s", (_, a, b) => {
+    const expected = new Set([...textsOf(a), ...textsOf(b)]);
+    for (const list of [merged(a, b), merged(b, a)]) expect(new Set(list)).toEqual(expected);
+  });
+
+  it("특례 기간 중 공제는 장기거주 소득공제로 적는다", () => {
+    const general = amendment2027Notices(facts({})).find((n) => n.id === "purchased_rental_apartment")!;
+    expect(general.text).toContain("장기거주 소득공제(소득세법 §95②)를 적용");
+    expect(general.text).not.toContain("보유기간 공제");
   });
 });
