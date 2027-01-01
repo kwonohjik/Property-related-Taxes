@@ -6,6 +6,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { calculateTransferTax, type TransferTaxInput } from "@/lib/tax-engine/transfer-tax";
+import { calculateTransferTaxAggregate, type TransferTaxItemInput } from "@/lib/tax-engine/transfer-tax-aggregate";
 import { resolveLocalSurchargeAddonRate } from "@/lib/tax-engine/data/local-surcharge-rate-history";
 import { baseTransferInput, makeMockRates } from "../_helpers/mock-rates";
 
@@ -77,4 +78,18 @@ describe("단건", () => {
       expect(notice(a)).toContain("27,256,000원");
     });
   });
+});
+
+// LI2-9 — 다건 A(8억−3억)·B(7억−3억), 둘 다 완화: 897,500,000 × 47% − 35,940,000 = 385,885,000의 10%
+it("LI2-9 다건 2027년 두 주택 완화 「예」 → 국세 385,885,000 · 지방 38,588,500 · 총 424,473,500", () => {
+  const item = (id: string, transferPrice: number) =>
+    ({
+      ...baseTransferInput({
+        transferDate: D("2027-06-01"), acquisitionDate: D("2015-01-01"), transferPrice, acquisitionPrice: 300_000_000,
+        householdHousingCount: 2, isRegulatedArea: true, isOneHousehold: false, residencePeriodMonths: 0, surchargeReliefHouse: "yes",
+      }),
+      propertyId: id, propertyLabel: id,
+    }) as unknown as TransferTaxItemInput;
+  const r = calculateTransferTaxAggregate({ taxYear: 2027, properties: [item("A", 800_000_000), item("B", 700_000_000)], annualBasicDeductionUsed: 0 }, rates);
+  expect([r.calculatedTax, r.localIncomeTax, r.totalTax]).toEqual([385_885_000, 38_588_500, 424_473_500]);
 });

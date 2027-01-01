@@ -9,12 +9,12 @@ import { isSurchargeReliefPeriod } from "@/lib/tax-engine/data/multi-house-surch
 type LocalRates = typeof import("@/lib/tax-engine/data/local-surcharge-rate-history");
 type Amendment = typeof import("@/lib/tax-engine/transfer-amendment-2027");
 
-/** 지방 완화율을 끈다 */
-export function withoutLocalRelief(m: LocalRates): LocalRates {
+/** 지방 완화율을 끈다. `keep`이 참인 동안은 실제 완화율을 쓴다(같은 파일에서 실제 법령 기대값을 함께 고정할 때). */
+export function withoutLocalRelief(m: LocalRates, keep: () => boolean = () => false): LocalRates {
   return {
     ...m,
-    resolveLocalSurchargeReliefRate: () => null,
-    resolveLocalSurchargeAddonRate: (d, t) => m.resolveLocalSurchargeAddonRate(d, t, undefined),
+    resolveLocalSurchargeReliefRate: (d, t) => (keep() ? m.resolveLocalSurchargeReliefRate(d, t) : null),
+    resolveLocalSurchargeAddonRate: (d, t, relief) => m.resolveLocalSurchargeAddonRate(d, t, keep() ? relief : undefined),
   };
 }
 
