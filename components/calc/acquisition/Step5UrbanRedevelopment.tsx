@@ -97,9 +97,13 @@ export function Step5UrbanRedevelopment({ form, set }: Props) {
           </ToneCard>
         )}
         {regime.outOfRange === "sunset" && (
-          <ToneCard tone="amber" bodyClassName="text-sm">
-            취득일이 감면 기한(2028.12.31. · ⑥ 협의·수용·매도청구 취득은 2029.12.31.) 뒤입니다 — 감면하지 않습니다.
-          </ToneCard>
+          <div data-testid="urban-redev-sunset">
+            <ToneCard tone="amber" bodyClassName="text-sm">
+              {f.sunsetByPlanDates
+                ? `${regime.compulsory === "mgmt_before" ? "관리처분계획 인가일이 2026.8.13. 전이라" : "사업시행계획 인가일이 2020.1.1. 전이라"} ⑥ 감면율을 적용하지 않고 대지 조성 취득(⑤1호)으로 판정합니다 — ⑤의 감면 기한(2028.12.31.) 뒤 취득이라 감면하지 않습니다. 인가일이 다르면 아래 칸에서 고치세요.`
+                : "취득일이 감면 기한(2028.12.31. · ⑥ 협의·수용·매도청구 취득은 2029.12.31.) 뒤입니다 — 감면하지 않습니다."}
+            </ToneCard>
+          </div>
         )}
         {f.replacementConflict && (
           <div data-testid="urban-redev-replacement-conflict">

@@ -49,3 +49,26 @@ describe("§74⑥ — 폼에서 엔진까지", () => {
     expect(validateStep(5, form({ balancePaymentDate: "2028-03-02" }))).toBeNull();
   });
 });
+
+// 2029년 취득은 인가일 값이 감면 기한(2028.12.31. ↔ 2029.12.31.)을 가른다 — 칸이 사라지면 잘못 넣은 날짜를 고칠 수 없다
+describe("§74⑥ — 2029년 취득에서 인가일 때문에 기한이 지난 경우", () => {
+  const cases = [
+    ["관리처분 인가 2026.8.13. 전", { urbanRedevMgmtPlanDate: "2026-08-12" }],
+    ["사업시행인가 2020.1.1. 전", { urbanRedevPlanApprovalDate: "2019-05-01" }],
+  ] as const;
+  it.each(cases)("%s — 인가일 칸 유지 · body 전송 · 엔진은 일몰 불성립", async (_n, patch) => {
+    const f = form({ balancePaymentDate: "2029-03-02", ...patch });
+    expect(urbanRedevFieldFlags(f)).toMatchObject({ planDate: true, mgmtDate: true, routeKnown: false, sunsetByPlanDates: true });
+    const body = buildAcquisitionTaxBody(f);
+    expect(body).toMatchObject({ urbanRedevMgmtPlanDate: f.urbanRedevMgmtPlanDate, urbanRedevPlanApprovalDate: f.urbanRedevPlanApprovalDate });
+    const r = await post(body);
+    expect(r.status).toBe(200);
+    expect(r.json.data?.reductionAmount ?? 0).toBe(0);
+    expect(JSON.stringify(r.json.data)).toContain("2028.12.31.) 뒤");
+    expect(validateStep(5, f)).toBeNull();
+  });
+  it("2030년 취득은 날짜와 무관한 일몰 — 칸을 열지 않는다", () => {
+    expect(urbanRedevFieldFlags(form({ balancePaymentDate: "2030-01-02", urbanRedevMgmtPlanDate: "2026-08-12" })))
+      .toMatchObject({ planDate: false, mgmtDate: false, sunsetByPlanDates: false });
+  });
+});
