@@ -30,8 +30,6 @@ import { formAcquisitionDate } from "@/lib/calc/acquisition-form-date";
 import { resolveTransitional17473 } from "@/lib/tax-engine/acquisition-surcharge/transitional-17473";
 import { isPre17473FourHouseRuleInForce } from "@/lib/tax-engine/acquisition-surcharge/transitional-17473";
 import { isOnerousHousingCause } from "@/lib/tax-engine/acquisition-surcharge/transitional-17473";
-import { isOnerousDivorceDivision } from "@/lib/tax-engine/acquisition-divorce-division";
-import { burdenedGiftWholeSpecialRate } from "@/lib/tax-engine/acquisition-burdened-special-rate";
 import { resolveHousingRateEra } from "@/lib/tax-engine/acquisition-housing-rate-era";
 import { isPre16855MidBracket } from "@/lib/tax-engine/acquisition-housing-rate-era";
 import { effectiveSaleContractDate } from "@/lib/calc/acquisition-sale-contract-transition";
@@ -45,7 +43,7 @@ import { isAcquiredHouseExclusionCause } from "@/lib/tax-engine/acquisition-surc
 import type { PropertyObjectType, AcquisitionCause } from "@/lib/tax-engine/types/acquisition.types";
 import type { AcquisitionTaxInput } from "@/lib/tax-engine/types/acquisition.types";
 import type { FormState } from "./shared";
-import { visibleStepIndices, stepLabel, isDeemedAcquisitionCause, validateStep } from "./shared";
+import { visibleStepIndices, stepLabel, validateStep } from "./shared";
 import {
   deemedProvisoRate,
   provisoFromLuxuryFlag,
@@ -81,14 +79,14 @@ function pre17473AcquisitionDate(form: FormState): string | null {
 function estimatePre17473HousingRateLabel(form: FormState, acqValue: number, houseCount: number, acquisitionDate: string): string {
   if (
     form.acquiredBy === "individual" &&
-    !specialStandardRateLabel(form) &&
+    !mergerStandardRateLabel(form) &&
     isOnerousHousingCause(form.acquisitionCause) &&
     isPre17473FourHouseRuleInForce(acquisitionDate) &&
     houseCount >= ACQUISITION_CONST.PRE_17473_FOUR_HOUSE_COUNT
   ) {
     return `${pct(ACQUISITION_CONST.PRE_17473_FOUR_HOUSE_RATE)} (2020.8.12. 전 — 종전 4주택 이상)`;
   }
-  return `${estimateHousingRateLabel(acqValue, 1, false, false, isPre16855HousingRateForm(form, acqValue), false, specialStandardRateLabel(form))} (2020.8.12. 전 — §13의2 없음)`;
+  return `${estimateHousingRateLabel(acqValue, 1, false, false, isPre16855HousingRateForm(form, acqValue), false, mergerStandardRateLabel(form))} (2020.8.12. 전 — §13의2 없음)`;
 }
 
 /** §11①8호 연혁(2020.1.1. 전 취득·법률 제16855호 부칙 제14조) — 엔진 `resolveHousingRateEra` 단일 진실 */
@@ -145,23 +143,11 @@ function isSection28_2Excluded(form: FormState, acqValue: number): boolean {
   }).excluded;
 }
 
-/**
- * 공유물·합유물 분할(§15①4호) 표준세율 라벨 — 엔진과 같이 §11①5호·6호 1천분의 23(부담부증여·간주취득은 엔진도 바꾸지 않는다).
- * 매매 표준세율(4% 등)로 적으면 결과 화면(특례 전 세율 2.3%)과 갈린다.
- */
-function specialStandardRateLabel(form: FormState): string | null {
-  // 이혼 재산분할(§15①6호) — 유상 원인으로 입력해도 엔진과 같이 무상취득 표준세율
-  const burdenedWhole = burdenedGiftWholeSpecialRate(form);
-  if (isOnerousDivorceDivision(form.propertyType, form.acquisitionCause, form.specialRateType) || burdenedWhole === "divorce_division") {
-    return `${pct(getBasicRate(form.propertyType as PropertyObjectType, "gift", 0).rate)} (재산분할 — 무상취득 표준세율)`;
-  }
-  // 법인 합병·분할(§11⑤) — 비주택과 중과 제외 주택에 쓴다(주택은 호출부가 법인 중과 라벨을 먼저 고른다)
-  if (form.propertyType !== "housing" || isSection28_2Excluded(form, formReportedPrice(form))) {
-    const mergerRate = formMergerRate(form);
-    if (mergerRate !== null) return `${pct(mergerRate)} (합병·분할 표준세율)`;
-  }
-  if (form.specialRateType !== "co_ownership_split" || form.acquisitionCause === "burdened_gift" || isDeemedAcquisitionCause(form.acquisitionCause)) return null;
-  return `${pct(ACQUISITION_CONST.CO_OWNERSHIP_SPLIT_RATE)} (공유물분할 표준세율)`;
+/** 법인 합병·분할(§11⑤) 표준세율 라벨 — 비주택과 중과 제외 주택에 쓴다(주택은 호출부가 법인 중과 라벨을 먼저 고른다) */
+function mergerStandardRateLabel(form: FormState): string | null {
+  if (form.propertyType === "housing" && !isSection28_2Excluded(form, formReportedPrice(form))) return null;
+  const mergerRate = formMergerRate(form);
+  return mergerRate !== null ? `${pct(mergerRate)} (합병·분할 표준세율)` : null;
 }
 
 /** 주택 유상취득 예상 세율 라벨 — 중과 임계·선형보간 모두 엔진 값 사용 */
@@ -172,14 +158,14 @@ function estimateHousingRateLabel(
   isCorp: boolean,
   pre16855 = false,
   surchargeExcluded = false,
-  specialLabel: string | null = null,
+  mergerLabel: string | null = null,
   buildingOwnerLand = false,
 ): string {
   if (surchargeExcluded) {
-    return `${estimateHousingRateLabel(acqValue, 1, false, false, pre16855, false, specialLabel, buildingOwnerLand)} (중과 제외 §28의2)`;
+    return `${estimateHousingRateLabel(acqValue, 1, false, false, pre16855, false, mergerLabel, buildingOwnerLand)} (중과 제외 §28의2)`;
   }
-  // 공유물분할·이혼 재산분할은 §13의2 주택 중과 대상이 아니다 — 법인·주택 수 라벨보다 먼저
-  if (specialLabel) return specialLabel;
+  // 합병·분할 라벨은 §13의2 중과 대상이 아닐 때만 온다 — 법인·주택 수 라벨보다 먼저
+  if (mergerLabel) return mergerLabel;
   if (isCorp) return `${pct(SURCHARGE_RATES.CORP)} (법인 중과)`;
   if (regulated && houseCount >= 3) return `${pct(SURCHARGE_RATES.MULTI_HOUSE_12)} (조정 3주택+)`;
   if (regulated && houseCount === 2) return `${pct(SURCHARGE_RATES.MULTI_HOUSE_8)} (조정 2주택)`;
@@ -218,8 +204,8 @@ function estimateNonHousingRateLabel(form: FormState, acqValue: number): string 
   if (form.propertyType === "housing") return null;
   if (nonRealtyKindIssue(form)) return null; // 종류를 고르기 전에는 세율을 정할 수 없다
   if (isInheritedVehicleExemptForm(form)) return `비과세 (${ACQUISITION_NON_REALTY.NON_TAXABLE_INHERITED_VEHICLE})`;
-  const special = isRealtyProperty(form.propertyType) ? specialStandardRateLabel(form) : null;
-  if (special) return special;
+  const merger = isRealtyProperty(form.propertyType) ? mergerStandardRateLabel(form) : null;
+  if (merger) return merger;
   const { rate } = getBasicRate(
     form.propertyType as PropertyObjectType,
     form.acquisitionCause as AcquisitionCause,
@@ -247,7 +233,8 @@ function engineRateLabel(form: FormState): { label: string; isSurcharged: boolea
       split?.onerousRate !== undefined && split.gratuitousRate !== undefined
         ? `유상 ${pct(split.onerousRate)} · 증여 ${pct(split.gratuitousRate)}`
         : pct(result.appliedRate);
-    return { label: isSurcharged ? `${rates} (중과)` : rates, isSurcharged };
+    const note = isSurcharged ? " (중과)" : result.specialRateDetail ? " (세율특례)" : "";
+    return { label: `${rates}${note}`, isSurcharged };
   } catch {
     return null;
   }
@@ -441,14 +428,16 @@ export function computeAcquisitionSummary(form: FormState): AcquisitionSummary {
             isCorporateHouseAcquirer(form.acquiredBy),
             isPre16855HousingRateForm(form, housingRateBasisOf(form, acqValue)),
             isSection28_2Excluded(form, acqValue),
-            specialStandardRateLabel(form),
+            mergerStandardRateLabel(form),
             isBuildingOwnerLand(form),
           );
     } else {
       estimatedBaseRate = estimateNonHousingRateLabel(form, acqValue ?? 0);
     }
 
-    estimatedBaseRate = surcharge13RateLabel(form) ?? estimatedBaseRate;
+    estimatedBaseRate = form.specialRateType
+      ? (engineRateLabel(form)?.label ?? null)
+      : (surcharge13RateLabel(form) ?? estimatedBaseRate);
 
     return {
       acquisitionValue: acqValue,
@@ -490,17 +479,19 @@ export function computeAcquisitionSummary(form: FormState): AcquisitionSummary {
           isCorporateHouseAcquirer(form.acquiredBy),
           isPre16855HousingRateForm(form, housingRateBasisOf(form, acqValue)),
           isSection28_2Excluded(form, acqValue),
-          specialStandardRateLabel(form),
+          mergerStandardRateLabel(form),
           isBuildingOwnerLand(form),
         );
   } else {
     estimatedBaseRate = estimateNonHousingRateLabel(form, acqValue ?? 0);
   }
-  // 주택의 무상·원시취득과 부담부증여(물건 무관 — 유상분·증여분)는 위 예상값 대신 엔진 값 — 세율특례 라벨(재산분할 등)은 종전대로
-  const keepsSpecialLabel = !!acqValue && specialStandardRateLabel(form) !== null;
-  estimatedBaseRate = (isNonOnerousHousing(form) || isBurdened) && !keepsSpecialLabel
-    ? (engineRateLabel(form)?.label ?? null)
-    : (surcharge13RateLabel(form) ?? estimatedBaseRate);
+  // 주택의 무상·원시취득, 부담부증여(유상분·증여분), 세율특례(§15①)는 위 예상값 대신 결과와 같은 엔진 값
+  const needsEngineRate = isNonOnerousHousing(form) || isBurdened || !!form.specialRateType;
+  if (needsEngineRate && !isInheritedVehicleExemptForm(form)) {
+    estimatedBaseRate = engineRateLabel(form)?.label ?? null;
+  } else {
+    estimatedBaseRate = surcharge13RateLabel(form) ?? estimatedBaseRate;
+  }
   // 배우자·직계존비속 매매가 전부·일부 증여로 계산되면 유상거래 예상 세율을 보이지 않는다(§7⑪ — 증여와 같은 처리)
   const familySale = formFamilySale(form);
   if (familySale && familySale.outcome !== "onerous") estimatedBaseRate = null;

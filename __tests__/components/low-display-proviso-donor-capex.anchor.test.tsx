@@ -4,7 +4,7 @@
  * 2) 개산공제라 반영되지 않는 증여자 자본적지출을 비교 카드가 「+금액」으로 적던 것.
  */
 import { describe, it, expect } from "vitest";
-import { render } from "@testing-library/react";
+import { fireEvent, render } from "@testing-library/react";
 import { MixedUseResultCard } from "@/components/calc/results/mixed-use/MixedUseResultCard";
 import { mixedUseToFilingResult } from "@/components/calc/results/mixed-use/MixedUseResultCardAdapter";
 import { buildAcquisitionPriceFormula, buildNecessaryExpenseFormula } from "@/components/calc/results/transfer/DetailedStatementAcqExpenseFormulas";
@@ -25,7 +25,8 @@ const mixed = (capex: number) =>
 
 const textOf = (el: React.ReactElement) => {
   const c = render(el).container;
-  c.querySelectorAll("button").forEach((b) => b.click());
+  // act 안에서 누른다 — 밖에서 누르면 남은 렌더가 jsdom이 닫힌 뒤에 돌아 「window is not defined」로 실행 전체가 실패한다.
+  c.querySelectorAll("button").forEach((b) => fireEvent.click(b));
   return c.textContent ?? "";
 };
 
