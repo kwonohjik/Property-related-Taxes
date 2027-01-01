@@ -7,6 +7,7 @@
 import { useMemo } from "react";
 import { DecimalInput } from "@/components/calc/inputs/DecimalInput";
 import { FieldCard } from "@/components/calc/inputs/FieldCard";
+import { TaxHelp } from "@/components/calc/inputs/TaxHelp";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { formAcquisitionDateAnyProperty } from "@/lib/calc/acquisition-form-date";
 import { resolveFirstHomeRegime } from "@/lib/tax-engine/acquisition-first-home-era";
@@ -15,6 +16,7 @@ import { ACQUISITION } from "@/lib/tax-engine/legal-codes";
 import { ACQUISITION_FIRST_HOME } from "@/lib/tax-engine/legal-codes/acquisition-first-home";
 import { warnBannerCls } from "./shared";
 import type { FormState } from "./shared";
+import { FIRST_HOME_DEEMED_NONOWNER_HELP } from "./firstHomeHelp";
 
 interface Props {
   form: FormState;
@@ -34,12 +36,20 @@ export function Step5FirstHomeOfficetel({ form, set }: Props) {
     <ToggleCard
       tone="violet"
       title="생애최초 오피스텔 취득 감면 신청"
-      description={`「주택법」 §2 4호 준주택 중 오피스텔 — 본인·배우자 무주택 · 12억원 이하 · 최대 200만원(300만원 요건 있음) · 본인이 거주할 목적 (${ACQUISITION.FIRST_HOME_REDUCTION}①)`}
+      description={`「주택법」 §2 4호 준주택 중 오피스텔 — 본인·배우자가 주택·오피스텔을 소유한 사실이 없음(간주 사유 있음) · 12억원 이하 · 최대 200만원(300만원 요건 있음) · 본인이 거주할 목적 (${ACQUISITION.FIRST_HOME_REDUCTION}①)`}
       checked={checked}
       onCheckedChange={(v) => {
         set("isFirstHome", v);
         set("isOfficetelFirstHome", v);
       }}
+      trailing={
+        <TaxHelp
+          title="생애최초 오피스텔 감면 (지특법 §36의3)"
+          summary="본인·배우자가 주택·오피스텔을 소유한 사실이 없어야 합니다."
+          details={FIRST_HOME_DEEMED_NONOWNER_HELP}
+          legalBasis={ACQUISITION.FIRST_HOME_REDUCTION}
+        />
+      }
     >
       {!inForce && (
         <div className={warnBannerCls}>

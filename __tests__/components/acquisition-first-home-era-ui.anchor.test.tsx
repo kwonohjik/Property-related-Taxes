@@ -5,6 +5,7 @@
 import { describe, it, expect } from "vitest";
 import { render } from "@testing-library/react";
 import { within } from "@testing-library/react";
+import { fireEvent } from "@testing-library/react";
 import { Step5 } from "@/components/calc/acquisition/Step5";
 import { ReductionPossibilityPanel } from "@/components/calc/results/acquisition/ReductionPossibilityPanel";
 import { buildAcquisitionTaxBody } from "@/lib/calc/acquisition-tax-api";
@@ -149,5 +150,33 @@ describe("⑤ 생애최초 오피스텔 카드 — 건물·개인·2027.1.1. 이
   it("2026 취득에 켜 둔 값 → 카드 + 안내", () => {
     const c = office({ balancePaymentDate: "2026-12-31", isFirstHome: true, isOfficetelFirstHome: true });
     expect(c.textContent).toContain("2027.1.1. 이후 취득분부터입니다");
+  });
+});
+
+describe("⑤ 2027 소유 요건 — 주택·오피스텔 (§36의3①·③)", () => {
+  const openHelp = (f: FormState) => {
+    const view = render(
+      <Step5 form={f} set={() => {}} isHousing={f.propertyType === "housing"} isIndividual isGiftLike={false} />,
+    );
+    fireEvent.click(within(view.container).getByRole("button", { name: /생애최초.*도움말|도움말.*생애최초/ }));
+    const text = document.body.textContent ?? "";
+    view.unmount();
+    return { card: view, text };
+  };
+
+  it("오피스텔 카드 — 「주택·오피스텔을 소유한 사실이 없음」 + §36의3③ 도움말", () => {
+    const f = form({ propertyType: "building", balancePaymentDate: "2027-03-02" });
+    const c = render(<Step5 form={f} set={() => {}} isHousing={false} isIndividual isGiftLike={false} />);
+    expect(c.container.textContent).toContain("주택·오피스텔을 소유한 사실이 없음");
+    expect(c.container.textContent).not.toContain("본인·배우자 무주택");
+    c.unmount();
+    const { text } = openHelp(f);
+    expect(text).toContain("2027.1.1. 전에 취득한");
+    expect(text).toContain("전용 40㎡ 이하");
+  });
+
+  it("주택 카드 — 2027 구간은 2027년 이후 취득 오피스텔도 소유 사실임을 적는다 · 2026은 종전", () => {
+    expect(step5(form({ balancePaymentDate: "2027-03-02" })).textContent).toContain("2027.1.1. 이후 취득한 오피스텔 포함");
+    expect(step5(form({ balancePaymentDate: "2026-03-01" })).textContent).not.toContain("오피스텔 포함");
   });
 });

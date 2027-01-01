@@ -83,3 +83,26 @@ describe("오피스텔 — route 경유 (A4-1) · ⑧ · ⑫", () => {
     expect((await post(body)).status).toBe(400);
   });
 });
+
+describe("소형주택 토글 위반 안내 — ⑧·⑫가 같은 취득일·같은 해결 방법", () => {
+  const message = async (f: FormState) => {
+    const r = await post(buildAcquisitionTaxBody(f));
+    expect(r.status).toBe(400);
+    return JSON.stringify(r.json);
+  };
+  it("잔금일 없이 등기일만 2027-03-02 → ⑫도 마목·바목 안내(라목 아님)", async () => {
+    const f = form({ balancePaymentDate: "", registrationDate: "2027-03-02", isSmallHouseFirstHome: true });
+    expect(validateStep(5, f)).toContain("(마목)");
+    const m = await message(f);
+    expect(m).toContain("(마목)");
+    expect(m).not.toContain("(라목)");
+  });
+  it("84㎡ + 40세 미만·소형주택 둘 다 켬 → 「소형주택」 토글을 끄라고 안내 · 끄면 통과", async () => {
+    const f = form({ isSmallHouseFirstHome: true, isUnder40FirstHome: true });
+    expect(validateStep(5, f)).toContain("「소형주택」 토글을 끄세요");
+    expect(await message(f)).toContain("「소형주택」 토글을 끄세요");
+    // 끄면 소형주택 차단이 풀린다(그 뒤 ⑧은 이 폼의 농특세 서민주택 칸을 본다)
+    expect(validateStep(5, { ...f, isSmallHouseFirstHome: false }) ?? "").not.toContain("소형주택");
+    expect((await post(buildAcquisitionTaxBody({ ...f, isSmallHouseFirstHome: false }))).status).toBe(200);
+  });
+});

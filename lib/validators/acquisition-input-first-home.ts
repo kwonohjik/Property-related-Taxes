@@ -49,6 +49,6 @@ export function refineFirstHome(d: AcquisitionTaxInput, issue: (path: string[], 
   const small = smallHouseRequirementIssue(values);
   if (small) {
     const path = small === "area_missing" || small === "area_over" ? "areaSqm" : small === "metro_missing" ? "isMetropolitanRegion" : "reportedPrice";
-    issue([path], smallHouseIssueMessage(small, d.isMetropolitanRegion, d.balancePaymentDate || undefined));
+    issue([path], smallHouseIssueMessage(small, d.isMetropolitanRegion, acquisitionDate));
   }
 }

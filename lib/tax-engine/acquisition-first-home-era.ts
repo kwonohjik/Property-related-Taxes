@@ -124,21 +124,23 @@ export function smallHouseRequirementIssue(p: {
 /** 위반 사유 문구 — ⑧·⑫·엔진 고지 공용 */
 export function smallHouseIssueMessage(issue: SmallHouseIssue, isMetropolitanRegion?: boolean, acquisitionDate?: string): string {
   const basis = ACQUISITION.FIRST_HOME_SMALL_REDUCTION;
-  const depopHint =
+  // 이 목이 아니면 소형주택 토글을 꺼야 풀린다 — 다른 목 토글을 이미 켠 상태에서도 같다
+  const off = "「소형주택」 토글을 끄세요";
+  const otherItemHint =
     acquisitionDate !== undefined && acquisitionDate.slice(0, 10) >= ACQUISITION_FIRST_HOME_CONST.FROM_22178
-      ? ` 인구감소지역 주택이면 「인구감소지역 주택 (마목)」, 40세 미만이면 「40세 미만 (바목)」을 쓰세요 (${ACQUISITION_FIRST_HOME.DEPOP_HOUSE_2027} · ${ACQUISITION_FIRST_HOME.UNDER40}).`
+      ? ` 인구감소지역 주택이면 「인구감소지역 주택 (마목)」, 40세 미만이면 「40세 미만 (바목)」으로 300만원 한도를 적용합니다 (${ACQUISITION_FIRST_HOME.DEPOP_HOUSE_2027} · ${ACQUISITION_FIRST_HOME.UNDER40}).`
       : ` 2026.1.1. 이후 취득한 인구감소지역 주택이면 「인구감소지역 주택 (라목)」을 쓰세요 (${ACQUISITION.FIRST_HOME_DEPOP_HOUSE}).`;
   switch (issue) {
     case "area_missing":
       return `소형주택(가~다목)은 전용 60㎡ 이하가 요건입니다 — 「물건 상세」에 전용면적을 입력하세요 (${basis})`;
     case "area_over":
-      return `전용면적 60㎡ 초과 — 소형주택(가~다목)이 아닙니다 (${basis}).${depopHint}`;
+      return `전용면적 60㎡ 초과 — 소형주택(가~다목)이 아닙니다 (${basis}). ${off}.${otherItemHint}`;
     case "metro_missing":
       return `취득당시가액 3억원 초과 6억원 이하 — 소형주택(가~다목) 한도가 수도권 6억원·수도권 외 3억원이라 수도권 소재 여부가 필요합니다 (${basis})`;
     case "price_over":
       return isMetropolitanRegion
-        ? `취득당시가액 6억원(수도권) 초과 — 소형주택(가~다목)이 아닙니다 (${basis}).${depopHint}`
-        : `취득당시가액 3억원(수도권 외) 초과 — 소형주택(가~다목)이 아닙니다 (${basis}). 수도권 주택이면 「중과 분기」의 「수도권 소재」를 켜세요(한도 6억원).${depopHint}`;
+        ? `취득당시가액 6억원(수도권) 초과 — 소형주택(가~다목)이 아닙니다 (${basis}). ${off}.${otherItemHint}`
+        : `취득당시가액 3억원(수도권 외) 초과 — 소형주택(가~다목)이 아닙니다 (${basis}). 수도권 주택이면 「중과 분기」의 「수도권 소재」를 켜고(한도 6억원), 아니면 ${off}.${otherItemHint}`;
   }
 }
 
