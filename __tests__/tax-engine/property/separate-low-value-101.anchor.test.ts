@@ -12,6 +12,8 @@ import { describe, it, expect } from "vitest";
 import { calculatePropertyTax } from "../../../lib/tax-engine/property-tax";
 import { isSeparateAggregateLand } from "../../../lib/tax-engine/separate-aggregate-land";
 import { propertyLandSplitRequiredFor } from "../../../lib/tax-engine/property-land-split-tax";
+import { PROPERTY_LAND_SPLIT_TRANSFER_REASON_LABEL } from "../../../lib/tax-engine/property-land-split-tax";
+import { PROPERTY_SEPARATE } from "../../../lib/tax-engine/legal-codes";
 import type { PropertyTaxInput } from "../../../lib/tax-engine/types/property.types";
 
 type Item = NonNullable<PropertyTaxInput["separateAggregateItem"]>;
@@ -94,10 +96,37 @@ describe("PT4 — 2027년 다목·나목 세액", () => {
     expect(r.warnings.join("\n")).toContain("건축물 시가표준액이 입력되지 않아");
   });
 
-  it("PT4-A7 공장용지는 판정하지 않고 확인 필요", () => {
+  it("PT4-A7 공업지역이 아닌 공장용지는 판정하지 않고 확인 필요", () => {
     const r = run({ ...DA, isFactory: true, buildingStandardValue: 50_000_000 });
     expect(r.determinedTax).toBe(12_900_000);
     expect(r.warnings.join("\n")).toContain("공장용");
+  });
+
+  // 영 §101①1호는 읍·면·산업단지·공업지역 «외»의 공장만 — 공업지역 공장은 2호라 나·다목 대상
+  // 공업지역 4배: 기준면적 1,200 → 종전 별도 1,000㎡ 50억×70%=35억×0.4%−120만 = 12,800,000
+  it("PT4-A8 공업지역 공장 — 나·다목 판정", () => {
+    const factory: Partial<Item> = { isFactory: true, zoningDistrict: "industrial" };
+    const na = run({ ...factory, buildingStandardValue: 10_000_000 });
+    expect(na.determinedTax).toBe(15_000_000);
+    expect(reasons(na)).toContain("low_value_building_na");
+    expect(na.warnings.join("\n")).not.toContain("판정하지 않았습니다");
+    expect(run({ ...DA, ...factory }).determinedTax).toBe(15_000_000);
+    expect(run({ ...DA, ...factory, corporateOwned: "no" }).determinedTax).toBe(12_800_000);
+  });
+
+  it("PT4-A8 공업지역 공장 — 다목 2026-12-31 / 2027-01-01, 근거는 2호", () => {
+    const over = { ...ITEM, ...DA, isFactory: true, zoningDistrict: "industrial" as const };
+    expect(isSeparateAggregateLand({ ...over, taxBaseDate: "2026-12-31" }).recognizedArea).toBe(1000);
+    const after = isSeparateAggregateLand({ ...over, taxBaseDate: "2027-01-01" });
+    expect(after.recognizedArea).toBe(300);
+    expect(after.legalBasis).toBe(PROPERTY_SEPARATE.BASE_AREA_GENERAL);
+  });
+
+  it("다목 이관 사유·경고는 「모름」을 사업장 미사용으로 단정하지 않는다", () => {
+    const r = run({ ...DA, corporateOwned: "unknown" });
+    const text = r.warnings.join("\n") + PROPERTY_LAND_SPLIT_TRANSFER_REASON_LABEL.low_value_building_da;
+    expect(text).not.toContain("법인이 사업장으로 사용하지 않는");
+    expect(PROPERTY_LAND_SPLIT_TRANSFER_REASON_LABEL.low_value_building_da).toContain("확인되지 않은");
   });
 
   it("토지 시가표준액은 입력한 공시가격 합계다 — 단가 절사(×면적)로 경계가 바뀌지 않는다", () => {

@@ -68,6 +68,7 @@ export function lowValueFormValues(form: FormState) {
   return {
     demolished: form.saDemolished,
     isFactory: form.saIsFactory,
+    zoningDistrict: form.saZoningDistrict,
     permit: form.saBuildingPermit,
     landArea: parseDecimal(form.saLandArea) || undefined,
     buildingFloorArea: parseDecimal(form.saBuildingFloorArea) || undefined,

@@ -45,7 +45,7 @@ export interface PropertySeparateAggregateItemInput {
    * `yes` = 단서에 걸리지 않음 · `no` = 허가 등 미취득 또는 사용승인 없이 사용 중 · `unknown` = 모름. `yes`가 아니면 별도합산에서 접어 종합합산으로 이관한다 — 이 접힘은 용도지역·바닥면적 읽기보다 앞이라 그 칸이 비어 있어도 같다(PSA-S2).
    */
   buildingPermit?: PropertyRequirementFact;
-  /** 건축물 시가표준액(원) — 영 §101①2호 나목·다목(부속토지 시가표준액의 2%·5%). 비철거 · 바닥면적 밖 토지가 있는 비공장 건축물에 요구 */
+  /** 건축물 시가표준액(원) — 영 §101①2호 나목·다목(부속토지 시가표준액의 2%·5%). 비철거 · 바닥면적 밖 토지가 있을 때 요구(공업지역 밖 공장용지 제외) */
   buildingStandardValue?: number;
   /** 토지가 법인 소유인지 — 2% 이상 5% 미만일 때만 요구(다목 · 2027~). `unknown`은 혜택 불성립 */
   corporateOwned?: PropertyRequirementFact;

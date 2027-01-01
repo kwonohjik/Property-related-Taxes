@@ -217,6 +217,7 @@ export function isSeparateAggregateLand(
   const lowValue = walkLowValueBuilding({
     taxBaseDate: parseISO(taxBaseDate),
     isFactory: land.isFactory,
+    zoningDistrict: land.zoningDistrict,
     permit: land.buildingPermit,
     landArea: land.landArea,
     buildingFloorArea: land.buildingFloorArea,
@@ -293,7 +294,8 @@ interface BaseAreaResult {
 export function calculateBaseArea(land: SeparateAggregateLandItem): BaseAreaResult {
   const floorArea = land.buildingFloorArea ?? 0;
   // 공장용지·공장용 외 모두 같은 산식이다 — 조문 라벨만 호(號)에 맞춰 구분한다.
-  const legalBasis = land.isFactory
+  // 공업지역 공장은 1호가 «제외»하는 지역이라 2호다
+  const legalBasis = land.isFactory && land.zoningDistrict !== "industrial"
     ? PROPERTY_SEPARATE.BASE_AREA_FACTORY   // §101①1호
     : PROPERTY_SEPARATE.BASE_AREA_GENERAL;  // §101①2호
 

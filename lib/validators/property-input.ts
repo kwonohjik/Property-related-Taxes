@@ -603,6 +603,7 @@ export const propertyTaxInputSchema = z
           propertyLowValueFactIssue({
             taxBaseDate: resolvePropertyTaxBaseDate(data.targetDate),
             isFactory: sa.isFactory,
+            zoningDistrict: sa.zoningDistrict,
             permit: sa.buildingPermit,
             landArea: sa.landArea,
             buildingFloorArea: sa.buildingFloorArea,

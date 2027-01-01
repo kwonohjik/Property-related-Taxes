@@ -92,8 +92,23 @@ describe("PT5 — ④ → ⑫ → 엔진", () => {
     expect(r.json.data.determinedTax).toBe(12_900_000);
   });
 
+  it("PT5-A4 공업지역 공장 — 본문에 실려 15,000,000 · 빈칸은 ⑧·⑫ 모두 차단", async () => {
+    const form = { ...FORM, saIsFactory: true, saZoningDistrict: "industrial" };
+    expect(itemOf(form).buildingStandardValue).toBe(150_000_000);
+    const r = await post(buildPropertyTaxRequestBody(form));
+    expect(r.status).toBe(200);
+    expect(r.json.data.determinedTax).toBe(15_000_000);
+    const empty = { ...form, saBuildingStdValue: "" };
+    const message = validateStep(2, empty);
+    expect(message).toBeTruthy();
+    const blocked = await post(buildPropertyTaxRequestBody(empty));
+    expect(blocked.status).toBe(400);
+    const issues = propertyTaxInputSchema.safeParse(buildPropertyTaxRequestBody(empty)).error?.issues ?? [];
+    expect(issues.map((i) => [i.path.join("."), i.message])).toEqual([["separateAggregateItem.buildingStandardValue", message]]);
+  });
+
   it.each([
-    ["공장용지", { saIsFactory: true }],
+    ["공업지역이 아닌 공장용지", { saIsFactory: true }],
     ["토지면적 ≤ 바닥면적", { saLandArea: "300" }],
     ["허가 아니오", { saBuildingPermit: "no" as const }],
   ])("%s — 시가표준액을 묻지 않는다(⑧ 통과 · 미전송)", (_n, over) => {

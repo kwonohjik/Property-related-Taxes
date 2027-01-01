@@ -207,7 +207,7 @@ export interface FormState {
   saDemolishedPublicUsePaid: PropertyRequirementFact;
   /** 본 경로(비철거) 건축물 허가·사용승인 칸(PSA-E3 · 영 §101① 단서 — 공장용·영업용 공통). 과세기준일 2011.6.1.~에 요구, 미선택 `""` = ⑧ 차단 + ⑫ 400, 「모름」 = 혜택 불성립 + 확인 필요 */
   saBuildingPermit: PropertyRequirementFact;
-  /** 건축물 시가표준액(원) — 영 §101①2호 나·다목 비율 판정. 비공장 비철거 · 바닥면적 밖 토지가 있을 때만 요구 */
+  /** 건축물 시가표준액(원) — 영 §101①2호 나·다목 비율 판정. 비철거(공업지역 밖 공장용지 제외) · 바닥면적 밖 토지가 있을 때만 요구 */
   saBuildingStdValue: string;
   /** 토지 법인 소유 여부 — 2% 이상 5% 미만일 때만(2027~) */
   saCorporateOwned: PropertyRequirementFact;

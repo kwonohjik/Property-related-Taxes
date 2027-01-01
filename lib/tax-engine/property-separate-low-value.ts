@@ -4,7 +4,8 @@
  * - 나목: 건축물 시가표준액 < 부속토지 시가표준액 × 2% — 소유자·사용 무관. 2011.5.30. 시행본부터 판정(그 전은 고지만).
  * - 다목: 2% 이상 5% 미만 ∧ 법인 소유 ∧ 그 건축물을 사업장(법 §85①10호)으로 사용하지 않는 토지. 2027.1.1. 이후 납세의무 성립분.
  * - 제외 대상은 «건축물의 바닥면적을 제외한 부속토지» — 바닥면적까지는 별도합산에 남는다.
- * - 두 목은 2호(§101①1호 공장용 건축물 제외)에만 있다. 1호 지역(읍·면·산업단지·공업지역 여부)을 가릴 입력이 없어 공장용지는 판정하지 않고 고지한다.
+ * - 두 목은 2호(§101①1호 공장용 건축물 제외)에만 있다. 1호는 읍·면·산업단지·공업지역 «외»의 공장만 가리키므로 용도지역이 공업지역인 공장은 2호 — 판정한다.
+ *   그 밖의 공장용지는 읍·면·산업단지 소재를 묻지 않아 가릴 수 없다 — 판정하지 않고 고지한다.
  *   철거 경로(§103의2)는 §101②의 배율만 빌려 쓰므로 대상이 아니다.
  *
  * 한 번의 걷기(`walkLowValueBuilding`)가 판정과 «읽는 칸»을 함께 낸다 — ⑤ 노출 · ④ 전송 · ⑧ 차단 · ⑫ 400 · 엔진이 같은 값이다.
@@ -19,6 +20,8 @@ export interface PropertyLowValueInput {
   taxBaseDate: Date;
   demolished?: boolean;
   isFactory?: boolean;
+  /** 용도지역 — `industrial`(공업지역)이면 공장용지도 2호. 필수 키: 호출처가 빠뜨리면 공장이 조용히 판정에서 빠진다 */
+  zoningDistrict: string | undefined;
   /** 허가·사용승인 답(영 §101① 단서) — 불성립이면 전량 이관이 확정이라 읽지 않는다 */
   permit: PropertyRequirementFact | undefined;
   landArea: number | undefined;
@@ -57,7 +60,7 @@ export function walkLowValueBuilding(i: PropertyLowValueInput): PropertyLowValue
   if (i.demolished === true || floor <= 0 || land <= floor) return end("not_applicable");
   if (!propertyBuildingChain({ taxBaseDate: i.taxBaseDate, permit: i.permit }).areaInputs) return end("not_applicable");
   if (isBefore(i.taxBaseDate, parseISO(PROPERTY_SEPARATE_CONST.LOW_VALUE_NA_FROM))) return end("before_clause");
-  if (i.isFactory) return end("factory");
+  if (i.isFactory && i.zoningDistrict !== "industrial") return end("factory");
 
   const asked = { ...NONE, buildingStandardValue: true };
   const building = i.buildingStandardValue;
@@ -118,7 +121,7 @@ export function propertyLowValueNotices(chain: PropertyLowValueChain, excludedAr
   switch (chain.outcome) {
     case "factory":
       return [
-        `공장용 건축물은 소재 지역(읍·면지역·산업단지·공업지역 여부)에 따라 ${PROPERTY_SEPARATE.LOW_VALUE_BUILDING_NA}·다목의 대상인지가 갈리는데, 이 계산기는 지역을 가리지 않아 건축물 시가표준액 비율 요건을 판정하지 않았습니다 — 확인 필요.`,
+        `공업지역이 아닌 곳의 공장용 건축물은 읍·면지역·산업단지 소재 여부에 따라 ${PROPERTY_SEPARATE.LOW_VALUE_BUILDING_NA}·다목의 대상인지가 갈리는데, 이 계산기는 그 소재를 묻지 않아 건축물 시가표준액 비율 요건을 판정하지 않았습니다 — 확인 필요.`,
       ];
     case "before_clause":
       return [
