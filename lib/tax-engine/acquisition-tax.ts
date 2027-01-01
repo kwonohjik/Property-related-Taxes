@@ -76,6 +76,8 @@ import {
 } from "./acquisition-self-cultivation-reduction";
 import { ACQUISITION, ACQUISITION_CONST } from "./legal-codes";
 import { resolveNationalHousingScaleArea } from "./acquisition-rural-vacant-reduction";
+import { sec177ClawbackNotice } from "./acquisition-2027-notices";
+import { mergerSpecialRateFollowUpNotice } from "./acquisition-2027-notices";
 import { resolveNatHousingScope, natHousingScopeForExcess } from "./acquisition-nat-housing-scope";
 import { resolveHouseCount } from "./house-count/index";
 import {
@@ -438,6 +440,7 @@ function calcAcquisitionTaxOnce(rawInput: AcquisitionTaxInput): AcquisitionTaxRe
   if (specialRateResult.isApplied) {
     legalBasis.push(specialRateResult.legalBasis);
     warnings.push(specialRateResult.message);
+    if (input.specialRateType === "corp_merger") warnings.push(mergerSpecialRateFollowUpNotice(timingResult.acquisitionDate));
   }
 
   // §15 세율특례가 적용된 경우 basicRate 보정.
@@ -747,6 +750,8 @@ function calcAcquisitionTaxOnce(rawInput: AcquisitionTaxInput): AcquisitionTaxRe
   const { bestReduction, reductionSurtax, stacked } = reduction;
   warnings.push(...reduction.warnings);
   legalBasis.push(...reduction.legalBasis);
+  const clawback = sec177ClawbackNotice(timingResult.acquisitionDate, reduction, warnings);
+  if (clawback) warnings.push(clawback);
   const eduOverlap = eduSurchargeOverlapNotice(surchargeTypeForEdu, stacked ? undefined : bestReduction.reductionRate, reductionSurtax.localEducationTaxReduction);
   if (eduOverlap) warnings.push(eduOverlap);
 

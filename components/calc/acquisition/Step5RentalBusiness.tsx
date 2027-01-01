@@ -10,6 +10,7 @@ import { TaxHelp } from "@/components/calc/inputs/TaxHelp";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { rentalFieldFlags } from "@/lib/calc/acquisition-rental-fields";
 import { ACQUISITION_RENTAL } from "@/lib/tax-engine/legal-codes";
+import { rentalTenantExceptionText } from "@/lib/tax-engine/acquisition-2027-notices";
 import type { RentalRegistrationType } from "@/lib/tax-engine/types/acquisition-rental.types";
 import type { RentalUnitKind } from "@/lib/tax-engine/types/acquisition-rental.types";
 import { labelCls, rentalUnitKindChoices, type FormState } from "./shared";
@@ -192,7 +193,7 @@ export function Step5RentalBusiness({ form, set }: Props) {
             title={regime.provision === "sec31_3"
               ? "건축주로부터 실제 입주한 사실이 없는 물건을 최초로 유상거래(부담부증여 제외)로 취득"
               : "건축주로부터 최초로 분양받음"}
-            description="선택하지 않으면 감면하지 않습니다"
+            description={`선택하지 않으면 감면하지 않습니다${regime.provision === "sec31_3" && rentalTenantExceptionText(f.acquisitionDate) ? ` ${rentalTenantExceptionText(f.acquisitionDate)}` : ""}`}
             checked={form.rentalFirstFromBuilder}
             onCheckedChange={(v) => set("rentalFirstFromBuilder", v)}
           />
