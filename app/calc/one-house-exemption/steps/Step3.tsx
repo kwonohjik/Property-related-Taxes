@@ -565,6 +565,13 @@ export function Step3({ form, onChange, menu = "one_house" }: Props) {
           deemedStartDate={preDeemedResidenceStart(primary)}
           onChange={patchAsset}
         />
+        {/* 개월 수 직접 입력에는 시점이 없어 용도변경 전 거주를 자를 수 없다(계산기 Step4 C-10b와 같은 안내 · 구간 입력은 ④가 자른다). */}
+        {conversionStart && primary.residenceInputMode === "direct" && (
+          <p data-testid="judgment-conversion-direct-residence-notice" className="mt-2 rounded-lg border border-amber-200 bg-amber-50/40 px-3 py-2 text-caption leading-relaxed text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+            ⚠️ 주거용 사용 개시일({conversionStart}) 이후의 거주기간만 입력하세요. 그 전에는 주택이 아니었고, 거주기간은 주택에 거주한 기간만
+            셉니다(「소득세법 시행령」 제154조 제1항). 입주일·퇴거일 구간으로 입력하면 자동으로 잘라 계산합니다.
+          </p>
+        )}
       </div>
       )}
 

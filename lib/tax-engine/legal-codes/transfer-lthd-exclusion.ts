@@ -28,10 +28,13 @@ export const LTHD_EXCLUSION_LABEL: Record<LthdExclusionReason, string> = {
 /**
  * SR1225-63 — 2028.1.1. 이후 양도(법률 부칙 §1 1호·§11①)의 배제 문구. 근거가 §95② 괄호에서 §95④ 각 호로 옮겨 가고, 공제 이름이 주택은 「장기거주
  * 소득공제」(②) · 그 밖의 토지 · 건물은 「장기보유 소득공제」(③)로 갈린다. 미등기는 토지에도 쓰이므로 두 이름을 함께 적는다.
- * 나머지 사유의 2028년 이후 근거 조문은 확인 필요 — 지금 문구를 그대로 쓴다.
+ * 분양권 · 승계 입주권은 ④의 목록이 아니라 ②·③의 대상에 들지 않는다(두 항은 부동산과 「조합원입주권」만 들고 「조합원으로부터 취득한 것은 제외한다」).
  */
+const RIGHTS_NOT_ELIGIBLE_BASIS_2028 = `${TRANSFER_AMENDMENT_2027.LONG_RESIDENCE_DEDUCTION} · ${TRANSFER_AMENDMENT_2027.LONG_HOLDING_DEDUCTION}`;
 const LTHD_EXCLUSION_LABEL_2028: Partial<Record<LthdExclusionReason, string>> = {
   unregistered: `미등기 양도자산 — 장기거주·장기보유 소득공제 배제 (${TRANSFER_AMENDMENT_2027.LTHD_EXCLUSION_UNREGISTERED})`,
+  presale_right: `분양권 — 장기거주·장기보유 소득공제 대상 아님 (${RIGHTS_NOT_ELIGIBLE_BASIS_2028})`,
+  successor_right_to_move_in: `승계취득 조합원입주권 — 장기거주·장기보유 소득공제 대상 아님 (${RIGHTS_NOT_ELIGIBLE_BASIS_2028})`,
   multi_house_surcharge: `조정대상지역 다주택 중과 대상 — 장기거주 소득공제 배제 (${TRANSFER_AMENDMENT_2027.LTHD_EXCLUSION_SURCHARGE}·§104⑦)`,
 };
 
@@ -46,10 +49,11 @@ export function lthdExclusionLabel(reason: LthdExclusionReason, transferDate?: D
   return (isLthdExclusionClause4Era(transferDate) ? LTHD_EXCLUSION_LABEL_2028[reason] : undefined) ?? LTHD_EXCLUSION_LABEL[reason];
 }
 
-/** 2028.1.1. 이후 배제의 근거(§95④ 각 호) — 그 밖의 사유 · 그 전 양도는 undefined(호출부의 종전 근거를 쓴다). */
+/** 2028.1.1. 이후 배제의 근거(§95④ 각 호 · 권리는 ②·③) — 그 밖의 사유 · 그 전 양도는 undefined(호출부의 종전 근거를 쓴다). */
 export function lthdExclusionBasis(reason: LthdExclusionReason, transferDate?: Date | string): string | undefined {
   if (!isLthdExclusionClause4Era(transferDate)) return undefined;
   if (reason === "unregistered") return TRANSFER_AMENDMENT_2027.LTHD_EXCLUSION_UNREGISTERED;
+  if (reason === "presale_right" || reason === "successor_right_to_move_in") return RIGHTS_NOT_ELIGIBLE_BASIS_2028;
   return reason === "multi_house_surcharge" ? TRANSFER_AMENDMENT_2027.LTHD_EXCLUSION_SURCHARGE : undefined;
 }
 

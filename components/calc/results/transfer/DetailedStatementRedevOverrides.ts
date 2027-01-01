@@ -513,7 +513,8 @@ function applyLthdExclusionOverride(
   const label = lthdExclusionLabel(reason, transferDate);
   ltItem.formula = `0 — ${label}`;
   const clause4 = lthdExclusionBasis(reason, transferDate);
-  ltItem.legalBasis = clause4 ? `${clause4}·§104⑦` : "소득세법 §95② 본문 괄호 · §104⑦";
+  // 승계 입주권은 §104⑦ 자산이 아니라 §95②·③의 대상이 아니다
+  ltItem.legalBasis = clause4 ? (reason === "successor_right_to_move_in" ? clause4 : `${clause4}·§104⑦`) : "소득세법 §95② 본문 괄호 · §104⑦";
   // 분할별 값도 전부 0이므로 「분할별 산식」을 남기면 0%가 보유기간 탓으로 읽힌다.
   ltItem.perAsset = undefined;
   // 보유기간분·거주기간분도 같은 사유다 — 분기별 「전액 (거주기간분 없음)」 행을 남기지 않는다.

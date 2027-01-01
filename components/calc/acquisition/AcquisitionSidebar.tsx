@@ -24,6 +24,8 @@ import { housingShareRateBasis } from "@/lib/tax-engine/acquisition-tax-rate";
 import { SURCHARGE_RATES } from "@/lib/tax-engine/acquisition-surcharge/multi-house";
 import { isCorporateHouseAcquirer } from "@/lib/tax-engine/acquisition-surcharge/multi-house";
 import { resolveFormHouseCount } from "@/lib/calc/acquisition-tax-api";
+import { buildAcquisitionTaxBody } from "@/lib/calc/acquisition-tax-api";
+import { calcAcquisitionTax } from "@/lib/tax-engine/acquisition-tax";
 import { formAcquisitionDate } from "@/lib/calc/acquisition-form-date";
 import { resolveTransitional17473 } from "@/lib/tax-engine/acquisition-surcharge/transitional-17473";
 import { isPre17473FourHouseRuleInForce } from "@/lib/tax-engine/acquisition-surcharge/transitional-17473";
@@ -41,6 +43,7 @@ import { assessUnsoldApt17hoExclusion } from "@/lib/tax-engine/acquisition-surch
 import { assessAcquiredHouseExclusion } from "@/lib/tax-engine/acquisition-surcharge/acquired-house-exclusion";
 import { isAcquiredHouseExclusionCause } from "@/lib/tax-engine/acquisition-surcharge/acquired-house-exclusion";
 import type { PropertyObjectType, AcquisitionCause } from "@/lib/tax-engine/types/acquisition.types";
+import type { AcquisitionTaxInput } from "@/lib/tax-engine/types/acquisition.types";
 import type { FormState } from "./shared";
 import { visibleStepIndices, stepLabel, isDeemedAcquisitionCause, validateStep } from "./shared";
 import {
@@ -226,6 +229,28 @@ function estimateNonHousingRateLabel(form: FormState, acqValue: number): string 
   return pct(rate);
 }
 
+/**
+ * §13 중과(①②⑤⑥⑦)가 걸리는 선택이 있으면 결과와 같은 엔진·같은 요청(④)으로 세율을 낸다 —
+ * 중과 조합(§13⑥·공유물분할·§13의2와의 경합)을 여기서 다시 구현하지 않는다.
+ * null = 중과 없음(화면에 없는 남은 값 포함)이거나 아직 계산할 수 없음 — 호출부의 예상값을 그대로 쓴다.
+ */
+function surcharge13RateLabel(form: FormState): string | null {
+  const chosen =
+    form.isLuxuryProperty || form.isCorpMetroSurcharge || form.isHeadquarterNewBuild ||
+    form.isNonUrbanFactory || form.isWithin5YearsOfEstablishment;
+  if (!chosen) return null;
+  try {
+    const result = calcAcquisitionTax({ reportedPrice: 0, ...buildAcquisitionTaxBody(form) } as AcquisitionTaxInput);
+    if (!result.isSurcharged) return null;
+    const split = result.burdenedGiftBreakdown;
+    return split?.onerousRate !== undefined && split.gratuitousRate !== undefined
+      ? `유상 ${pct(split.onerousRate)} · 증여 ${pct(split.gratuitousRate)} (중과)`
+      : `${pct(result.appliedRate)} (중과)`;
+  } catch {
+    return null;
+  }
+}
+
 /** 간주취득 세율 — 엔진 getBasicRate 단일 진실 (개수 2.8%·지목변경/과점주주 2%) */
 /**
  * 간주취득 세율 — 「지방세법」 §15②: 본문 중과기준세율 2%, 단서(취득물건이 §13⑤) 10%.
@@ -408,6 +433,8 @@ export function computeAcquisitionSummary(form: FormState): AcquisitionSummary {
       estimatedBaseRate = estimateNonHousingRateLabel(form, acqValue ?? 0);
     }
 
+    estimatedBaseRate = surcharge13RateLabel(form) ?? estimatedBaseRate;
+
     return {
       acquisitionValue: acqValue,
       standardValue: stdValue,
@@ -454,6 +481,7 @@ export function computeAcquisitionSummary(form: FormState): AcquisitionSummary {
   } else {
     estimatedBaseRate = estimateNonHousingRateLabel(form, acqValue ?? 0);
   }
+  estimatedBaseRate = surcharge13RateLabel(form) ?? estimatedBaseRate;
   // 배우자·직계존비속 매매가 전부·일부 증여로 계산되면 유상거래 예상 세율을 보이지 않는다(§7⑪ — 증여와 같은 처리)
   const familySale = formFamilySale(form);
   if (familySale && familySale.outcome !== "onerous") estimatedBaseRate = null;

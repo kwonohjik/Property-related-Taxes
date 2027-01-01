@@ -8,6 +8,7 @@
  * 순수 함수. DB 직접 호출 없음.
  */
 
+import { TOTAL_BURDEN_TIE_NOTICE } from "./transfer-tax-104-5-after-reduction";
 import { buildBundleBurdenedGiftWhole } from "./transfer-tax-aggregate-burdened-gift";
 import { withCardAcquisitions } from "./transfer-tax-aggregate-burdened-gift";
 import {
@@ -353,9 +354,43 @@ export function computeAggregateOnce(
     taxYear: input.taxYear,
     priorReductionUsage: input.priorReductionUsage ?? [],
   };
-  const { calculatedTax, comparedTaxApplied, perClause, decidedAfterReduction } =
+  // 지방 기준 산출세액(국세 눈금) — 지방세법 §103의3⑥. 호 버킷 · 1호와 2호의 비교 · 감면 뒤 재선택까지 지방 세액으로 따로 한다.
+  const lb = computeGroupsAndComparison(assetRecords, taxableAfterReduction, allocatedBasic, rates, partBasic, "local", longResidenceBasic, partExcess);
+  const section114_2Penalties = assetRecords.map((r) => (r.result.isExempt ? 0 : r.result.penaltyTax ?? 0));
+  /** 국세가 `side` · 산출 `tax` · 감면 `reduced`일 때의 지방 1호 · 2호 선택과 지방소득세 */
+  const localFor = (side: "groups" | "general" | "none", tax: number, reduced: { reductionAmount: number; reductionParts: { type?: string; amount: number }[]; floorResidueWon: number }) => {
+    const reduction = reduced.reductionAmount;
+    const localReducible = localReducibleAmount(assetRecords[0].item.transferDate, reduced.reductionParts, reduction);
+    const taxOf = (basis: number) =>
+      resolveLocalIncomeTax({ localBasisTax: basis, localReducible, determinedTax: Math.max(0, tax - reduction), reductionAmount: reduction, section114_2Penalties });
+    const choice = choose104_5AfterReduction({
+      base: m8Base,
+      localTransferDate: assetRecords[0].item.transferDate,
+      calculatedTaxByGroups: lb.calculatedTaxByGroups,
+      calculatedTaxByGeneral: lb.calculatedTaxByGeneral,
+      calculatedTax: lb.calculatedTax,
+      comparedTaxApplied: lb.comparedTaxApplied,
+      // 지방도 감면 후 동률이면 지방소득세가 적은 쪽이다. 세액까지 같으면 국세와 같은 쪽(0.5는 2차 기준) — 다르면 있지도 않은 「10%와 다름」이 남는다.
+      // 국세에 낼 세액이 남으면 가르지 않는다 — 국세의 감면액을 지방의 다른 쪽 산출세액에서 빼게 되어 지방소득세가 사라진다.
+      tieBurdenOf: tax - reduction - reduced.floorResidueWon > 0 ? undefined : (s) => taxOf(s === "groups" ? lb.calculatedTaxByGroups : lb.calculatedTaxByGeneral).localIncomeTax + (s === side ? 0 : 0.5),
+      perClause: {
+        clauseTaxes: lb.clauseTaxes, assetClauseKeys: lb.assetClauseKeys, assetPartClauseKeys: lb.assetPartClauseKeys,
+        assetPartBasic: lb.assetPartBasic, assetPartIncome: lb.assetPartIncome, allocatedBasic: general.allocatedBasic, longResidenceExcess: longResidenceBasic,
+      },
+    });
+    const local = taxOf(choice.calculatedTax);
+    /** 지방만 동률 규칙으로 작은 쪽을 골라 지방소득세가 줄었는가 — 국세가 그대로여도 고지한다. */
+    const savedByTie = choice.decidedByTieBurden === true && local.localIncomeTax < taxOf(lb.calculatedTax).localIncomeTax;
+    return { choice, local, savedByTie };
+  };
+  const { calculatedTax, comparedTaxApplied, perClause, decidedAfterReduction, decidedByTieBurden } =
     choose104_5AfterReduction({
       base: m8Base,
+      // 감면 후 세액이 같을 때의 부담 — 농특세(세액감면형 · 소득금액 차감형)와 지방소득세가 갈린다.
+      tieBurdenOf: (side, tax, reductions) =>
+        computeAggregateTaxCreditRuralSurtax(assetRecords, allocateAggregateReductions(assetRecords, reductions.reductionBreakdown), []).surtax +
+        (hasIncomeDeduction ? applyRate(Math.max(0, beforeTax - tax), 0.2) : 0) +
+        localFor(side, tax, reductions).local.localIncomeTax,
       calculatedTaxByGroups,
       calculatedTaxByGeneral,
       calculatedTax: calculatedTaxBeforeReduction,
@@ -368,26 +403,12 @@ export function computeAggregateOnce(
       if (w === SURCHARGE_RELIEF_RATE_SPLIT_NOTICE || w === SURCHARGE_ERA_RATE_SPLIT_NOTICE) warnings[i] = rateSplitNoticeAfterComparison(w, comparedTaxApplied, decidedAfterReduction);
     });
   }
+  if (decidedByTieBurden) warnings.push(TOTAL_BURDEN_TIE_NOTICE);
   const lossKeyNoticeAt = warnings.length; // 차손 통산 고지 자리 — 총 납부세액이 정해진 뒤에 끼운다.
-  // 지방 기준 산출세액(국세 눈금) — 지방세법 §103의3⑥. 호 버킷 · 1호와 2호의 비교 · 감면 뒤 재선택까지 지방 세액으로 따로 한다.
-  const lb = computeGroupsAndComparison(assetRecords, taxableAfterReduction, allocatedBasic, rates, partBasic, "local", longResidenceBasic, partExcess);
-  const localChoice = choose104_5AfterReduction({
-    base: m8Base,
-    localTransferDate: assetRecords[0].item.transferDate,
-    calculatedTaxByGroups: lb.calculatedTaxByGroups,
-    calculatedTaxByGeneral: lb.calculatedTaxByGeneral,
-    calculatedTax: lb.calculatedTax,
-    comparedTaxApplied: lb.comparedTaxApplied,
-    perClause: {
-      clauseTaxes: lb.clauseTaxes, assetClauseKeys: lb.assetClauseKeys, assetPartClauseKeys: lb.assetPartClauseKeys,
-      assetPartBasic: lb.assetPartBasic, assetPartIncome: lb.assetPartIncome, allocatedBasic: general.allocatedBasic, longResidenceExcess: longResidenceBasic,
-    },
-  });
-  const localBasisTax = localChoice.calculatedTax;
 
   steps.push({
     label: "비교과세 (§104⑤)",
-    formula: `세율군별 ${calculatedTaxByGroups.toLocaleString("ko-KR")} vs 전체누진 ${calculatedTaxByGeneral.toLocaleString("ko-KR")} → ${comparedTaxApplied === "none" ? "비교 불필요 (중과·단기 없음)" : decidedAfterReduction ? `감면세액 차감 후 큰 쪽 = ${calculatedTax.toLocaleString("ko-KR")} (${comparedTaxApplied === "groups" ? "세율군별" : "전체누진"})` : `MAX = ${calculatedTax.toLocaleString("ko-KR")} (${comparedTaxApplied === "groups" ? "세율군별" : "전체누진"})`}`,
+    formula: `세율군별 ${calculatedTaxByGroups.toLocaleString("ko-KR")} vs 전체누진 ${calculatedTaxByGeneral.toLocaleString("ko-KR")} → ${comparedTaxApplied === "none" ? "비교 불필요 (중과·단기 없음)" : decidedByTieBurden ? `감면세액 차감 후 같아 총 납부세액이 적은 쪽 = ${calculatedTax.toLocaleString("ko-KR")} (${comparedTaxApplied === "groups" ? "세율군별" : "전체누진"})` : decidedAfterReduction ? `감면세액 차감 후 큰 쪽 = ${calculatedTax.toLocaleString("ko-KR")} (${comparedTaxApplied === "groups" ? "세율군별" : "전체누진"})` : `MAX = ${calculatedTax.toLocaleString("ko-KR")} (${comparedTaxApplied === "groups" ? "세율군별" : "전체누진"})`}`,
     amount: calculatedTax,
     legalBasis: TRANSFER.COMPARATIVE_TAXATION,
   });
@@ -411,7 +432,7 @@ export function computeAggregateOnce(
 
   // M-8: 감면 합산 — 유형별 비율 재계산 + 조특법 §133 한도. 상세는 reduction-step ① 참조.
   // F-9 · Q-2 — 「전체 누진」이 채택되면 산출세액이 한 덩어리라 호별로 나눌 A가 없다(합산 유지).
-  const { reductionBreakdown, reductionAmount, reductionParts } = aggregateReductions({
+  const { reductionBreakdown, reductionAmount, reductionParts, floorResidueWon } = aggregateReductions({
     ...m8Base,
     calculatedTax,
     perClause,
@@ -473,19 +494,13 @@ export function computeAggregateOnce(
   // §114조의2 건물 가산세분은 §103의9②(감정·환산취득가액의 1천분의 5)로 **자산별로 따로** 절사해 더한다
   // (단건 엔진 finalize와 같은 `localIncomeTaxOf`). 합친 뒤 10%를 자르면 끝수가 합쳐져 1원 어긋난다.
   // 신고불성실·납부지연 가산세(국세기본법 §47의2~5)는 §103의2 3호 열거에 없어 대상이 아니다.
-  const localReducible = localReducibleAmount(assetRecords[0].item.transferDate, reductionParts, reductionAmount);
-  const local = resolveLocalIncomeTax({
-    localBasisTax,
-    localReducible,
-    determinedTax: determinedTaxBeforePenalty,
-    reductionAmount,
-    section114_2Penalties: assetRecords.map((r) => (r.result.isExempt ? 0 : r.result.penaltyTax ?? 0)),
-  });
+  const { choice: localChoice, local, savedByTie } = localFor(comparedTaxApplied, calculatedTax, { reductionAmount, reductionParts, floorResidueWon });
+  if (savedByTie && !decidedByTieBurden) warnings.push(TOTAL_BURDEN_TIE_NOTICE);
   const localIncomeTax = local.localIncomeTax;
   if (local.detail) {
     steps.push({ label: "지방소득세", formula: localIncomeTaxFormula(local, determinedTaxBeforePenalty, perAssetBuildingPenalty), amount: localIncomeTax, legalBasis: TRANSFER.LOCAL_INCOME_TAX });
   }
-  if (local.detail && reductionAmount > 0 && localReducible === reductionAmount) {
+  if (local.detail && reductionAmount > 0 && localReducibleAmount(assetRecords[0].item.transferDate, reductionParts, reductionAmount) === reductionAmount) {
     warnings.push(
       "이 신고는 지방소득세 세율이 소득세의 10%와 다르고 감면도 있습니다. 지방소득세는 소득세 감면세액의 10%를 뺀 것으로 계산했습니다 — " +
         "합산 신고에서 세율이 갈릴 때 감면세액을 정하는 방법에 관한 해석례를 확인하지 못했습니다. 확인 필요.",
@@ -665,6 +680,8 @@ export function computeAggregateOnce(
     calculatedTax,
     reductionAmount,
     reductionBreakdown,
+    ...(floorResidueWon > 0 ? { floorResidueWon } : {}),
+    ...(decidedByTieBurden ? { comparedTaxByTotalBurden: true } : {}),
     determinedTax: determinedTaxBeforePenalty,
     priorPaidTax: settlement.priorPaidTax,
     priorPaidLocalTax: settlement.priorPaidLocalTax,
