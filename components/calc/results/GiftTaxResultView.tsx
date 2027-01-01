@@ -13,7 +13,7 @@ import type { GiftDonorRelation } from "@/lib/tax-engine/types/inheritance-gift.
 import type { TransferTaxResult } from "@/lib/tax-engine/types/transfer.types";
 import type { StockTransferResult } from "@/lib/tax-engine/stock-transfer/types/stock-transfer.types";
 import { giftBurdenedNotOneHouseholdNotice } from "@/lib/calc/gift-burdened-household-notice";
-import { giftBurdenedLocalFiledNotice } from "@/lib/calc/gift-burdened-local-filed-notice";
+import { giftBurdenedLocalFiledNoticeOf } from "@/lib/calc/gift-burdened-local-filed-notice";
 import { GiftSimultaneousResultSections } from "@/components/calc/results/GiftSimultaneousResultSections";
 import { DisclaimerBanner } from "@/components/calc/shared/DisclaimerBanner";
 import { GiftPenaltyStreamsCard } from "@/components/calc/results/GiftPenaltyStreamsCard";
@@ -235,7 +235,7 @@ export function GiftTaxResultView({
   const boItem = estateItems.find((it) => it.businessOpportunityDetail?.form);
   const rcItem = estateItems.find(hasRcBesshiForm);
   const burdenedTransferNotice = burdenedItem ? giftBurdenedNotOneHouseholdNotice(burdenedItem) : null;
-  const burdenedLocalFiled = burdenedItem ? giftBurdenedLocalFiledNotice(burdenedItem, giftDate) : null;
+  const burdenedLocalFiled = giftBurdenedLocalFiledNoticeOf(estateItems, giftDate);
   const burdenedNoticeList = [burdenedTransferNotice, burdenedLocalFiled].filter((t): t is string => !!t);
   const burdenedTransferNotices = burdenedNoticeList.length > 0 ? burdenedNoticeList : undefined;
 

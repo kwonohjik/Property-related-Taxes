@@ -17,3 +17,12 @@ export function giftBurdenedLocalFiledNotice(item: EstateItem, giftDate: string 
   if (!giftBurdenedSurchargeReliefInScope(bgt, giftBurdenedRegionCode(item), giftDate, giftBurdenedAddressText(item))) return null;
   return localFiledFrom2027Text(giftDate, true) ?? null;
 }
+
+/** 부담부증여 자산 전체 중 첫 안내 — 문장은 증여일로만 정해져 자산마다 같다. */
+export function giftBurdenedLocalFiledNoticeOf(items: readonly EstateItem[], giftDate: string | undefined): string | null {
+  for (const item of items) {
+    const text = giftBurdenedLocalFiledNotice(item, giftDate);
+    if (text) return text;
+  }
+  return null;
+}

@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import { C, houseForm, type J } from "./_helpers/sr1225-e2-forms";
 import { filedFrom2027ResultNotice, filedFrom2027PdfNotes } from "@/lib/calc/surcharge-relief-scope";
-import { giftBurdenedLocalFiledNotice } from "@/lib/calc/gift-burdened-local-filed-notice";
+import { giftBurdenedLocalFiledNotice, giftBurdenedLocalFiledNoticeOf } from "@/lib/calc/gift-burdened-local-filed-notice";
 import { FiledFrom2027AnswerLine } from "@/components/calc/results/transfer/FiledFrom2027AnswerLine";
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 
@@ -49,6 +49,12 @@ describe("LI5-2 경계 — 지방 예정신고기한이 2027년인 양도일", (
     expect(has("2026-10-15", { amendmentMode: true })).toBe(false);
   });
 
+  it("중과 적용 여부는 폼 답으로 알 수 없어 조건형으로 적는다", () => {
+    const text = filedFrom2027ResultNotice(form("2026-10-15"))!;
+    expect(text).toContain("다주택 중과가 적용되는 경우");
+    expect(text).not.toContain("종전 가산율로 계산했습니다");
+  });
+
   it("신고일이 2027년 기한 안이면 종전 「예」 안내 한 줄만 남는다", () => {
     const text = filedFrom2027ResultNotice(form("2026-11-30", { filingDate: "2027-01-15" }))!;
     expect(text).toContain("「예」로 답해야 합니다");
@@ -77,6 +83,14 @@ describe("증여 마법사 부담부증여 — 같은 안내", () => {
     ["2026-12-31", true],
     ["2027-01-01", false],
   ])("증여일 %s → %s", (d, expected) => expect(giftBurdenedLocalFiledNotice(item(), d) !== null).toBe(expected));
+
+  it("부담부증여 자산이 여럿이면 첫 자산이 해당 없어도 뒤의 주택을 본다", () => {
+    for (const first of [item({ surchargeReliefHouse: "no" }), item({ isHousing: false })]) {
+      const items = [{ id: "cash" } as EstateItem, first, item()];
+      expect(giftBurdenedLocalFiledNoticeOf(items, "2026-10-15")).toBe(giftBurdenedLocalFiledNotice(item(), "2026-10-15"));
+    }
+    expect(giftBurdenedLocalFiledNoticeOf([item({ surchargeReliefHouse: "no" })], "2026-10-15")).toBeNull();
+  });
 
   it("음성 — 「예」 · 주택 답 「아니오」 · 1주택", () => {
     expect(giftBurdenedLocalFiledNotice(item({ filedFrom2027: "yes" }), "2026-10-15")).toBeNull();

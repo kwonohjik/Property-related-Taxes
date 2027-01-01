@@ -20,7 +20,7 @@ export function localFiledFrom2027Text(transferDate: string, isBurdenedGift: boo
   if (local.getUTCFullYear() < 2027) return undefined;
   return (
     `지방소득세 예정신고기한(${local.toISOString().slice(0, 10)})은 2027년입니다. 2027.1.1. 이후에 지방소득세 예정신고 또는 확정신고를 하면 ` +
-    `지방소득세에는 다주택 중과 가산율 완화가 적용될 수 있습니다(${TRANSFER_AMENDMENT_2027.LOCAL_SURCHARGE_RELIEF_RETRO}). ` +
-    "이 계산은 「아니오」 답에 따라 지방소득세도 종전 가산율로 계산했습니다 — 확인 필요."
+    `다주택 중과가 적용되는 경우 지방소득세에는 가산율 완화가 적용될 수 있습니다(${TRANSFER_AMENDMENT_2027.LOCAL_SURCHARGE_RELIEF_RETRO}). ` +
+    "이 계산은 「아니오」 답에 따라, 중과 가산율이 적용되면 지방소득세도 종전 가산율로 계산합니다 — 확인 필요."
   );
 }
