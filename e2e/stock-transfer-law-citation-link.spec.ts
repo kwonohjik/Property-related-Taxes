@@ -19,6 +19,7 @@
  */
 import { test, expect, type Page } from "@playwright/test";
 import { chooseAcqPerShare } from "./_helpers/stock-acq-input-mode";
+import { fillCombinedHolding } from "./_helpers/stock-item-fill";
 
 // ─────────────────────────────────────────────────────────────────
 // 공통 헬퍼 (stock-transfer-securities-tax.spec.ts와 동일 플로우)
@@ -49,6 +50,7 @@ async function fillStep1(
 
   await page.getByPlaceholder("종목명을 입력하세요").fill(opts.securityName);
   await page.getByRole("radio", { name: opts.marketLabel }).first().click();
+  if (opts.marketLabel === "비상장") await fillCombinedHolding(page);
 
   const yearInputs = page.locator('input[type="text"][aria-label="연도"]');
   const monthInputs = page.locator('input[type="text"][aria-label="월"]');

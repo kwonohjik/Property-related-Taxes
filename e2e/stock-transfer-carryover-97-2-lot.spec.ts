@@ -15,6 +15,7 @@
 
 import { test, expect, type Page } from "@playwright/test";
 import { chooseAcqPerShare } from "./_helpers/stock-acq-input-mode";
+import { fillCombinedHolding } from "./_helpers/stock-item-fill";
 
 async function gotoStockTransferTax(page: Page) {
   await page.goto("/calc/stock-transfer-tax");
@@ -42,6 +43,7 @@ test.describe("주식 이월과세 §97의2① — lot 판 필요경비", () => 
     await page.getByPlaceholder("종목명을 입력하세요").fill("이월과세로트주식");
     // 비상장 — 소액주주도 과세된다(상장 비대주주 장내거래는 §94①3가목1) 비과세라 세액이 0이 된다)
     await page.getByRole("radio", { name: "비상장" }).first().click();
+    await fillCombinedHolding(page);
 
     const year = page.locator('input[type="text"][aria-label="연도"]');
     const month = page.locator('input[type="text"][aria-label="월"]');
@@ -145,6 +147,7 @@ test.describe("주식 이월과세 §97의2① — lot 판 필요경비", () => 
 
     await page.getByPlaceholder("종목명을 입력하세요").fill("이월과세이관주식");
     await page.getByRole("radio", { name: "비상장" }).first().click();
+    await fillCombinedHolding(page);
     await page.getByRole("radio", { name: "이월과세(증여)" }).first().click();
 
     // [0] 수증일 · [1] 증여자 취득일 · [2] 양도일

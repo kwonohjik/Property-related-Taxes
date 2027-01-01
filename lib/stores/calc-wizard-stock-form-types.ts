@@ -99,6 +99,8 @@ export interface StockTransferFormData
    * 3중 패턴 default: true (기존 동작 유지).
    */
   isOnMarketTransaction: boolean;
+  /** 주식의 포괄적 교환·이전(매수청구권 행사 포함)으로 양도 — 비대주주 장외 상장만(§94①3 가목 2) 단서). 기본 false */
+  isComprehensiveShareExchange: boolean;
 
   // ── 거래 일자·수량 ──
   acquisitionDate: string;       // "YYYY-MM-DD"

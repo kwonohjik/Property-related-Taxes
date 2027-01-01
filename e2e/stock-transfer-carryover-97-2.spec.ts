@@ -22,6 +22,7 @@
 
 import { test, expect, type Page } from "@playwright/test";
 import { chooseAcqPerShare } from "./_helpers/stock-acq-input-mode";
+import { fillCombinedHolding } from "./_helpers/stock-item-fill";
 
 async function gotoStockTransferTax(page: Page) {
   await page.goto("/calc/stock-transfer-tax");
@@ -47,6 +48,7 @@ test.describe("주식 이월과세 §97의2① — 필요경비 본체", () => {
     // ── Step 1 — 종목·시장·일자·수량 ──
     await page.getByPlaceholder("종목명을 입력하세요").fill("이월과세테스트");
     await page.getByRole("radio", { name: "비상장" }).first().click();
+    await fillCombinedHolding(page);
 
     /**
      * ⚠️ **취득원인을 먼저 고른다** — 「이월과세(증여)」를 고르면 증여자 취득일 카드가
@@ -164,6 +166,7 @@ test.describe("주식 이월과세 §97의2① — 필요경비 본체", () => {
       .first()
       .click();
     await page.getByRole("radio", { name: "비상장" }).first().click();
+    await fillCombinedHolding(page);
     await page.getByRole("radio", { name: "이월과세(증여)" }).first().click();
 
     await expect(page.getByTestId("carryover-94-2-excluded-notice")).toBeVisible();

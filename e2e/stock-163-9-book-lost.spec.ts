@@ -11,6 +11,7 @@
  */
 
 import { test, expect, type Page } from "@playwright/test";
+import { fillCombinedHolding } from "./_helpers/stock-item-fill";
 
 async function gotoStockTransferTax(page: Page) {
   await page.goto("/calc/stock-transfer-tax");
@@ -28,6 +29,7 @@ function cardInput(page: Page, label: string) {
 async function fillStep1Inheritance(page: Page) {
   await page.getByPlaceholder("종목명을 입력하세요").fill("사례49상속");
   await page.getByRole("radio", { name: "비상장" }).first().click();
+  await fillCombinedHolding(page);
   const y = page.locator('input[type="text"][aria-label="연도"]');
   const m = page.locator('input[type="text"][aria-label="월"]');
   const d = page.locator('input[type="text"][aria-label="일"]');

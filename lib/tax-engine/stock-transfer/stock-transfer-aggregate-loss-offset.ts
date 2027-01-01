@@ -16,6 +16,7 @@ import {
 } from "./foreign-stock-aggregate-adapter";
 import { offsetLossesCore } from "@/lib/tax-engine/loss-offset-core";
 import { resolveStockRateKey } from "./stock-transfer-rate-calc";
+import { resolveMajorStockFlatRate } from "./stock-major-rate-era";
 import { holdingGroupGains, isShortTermRateSplit } from "./lot-allocation-tax";
 import { splitIncomeByHolding, type HoldingGroup } from "./lot-deduction-units";
 import { BASIC_DEDUCTION_LIMIT } from "./stock-transfer-aggregate-deduction";
@@ -78,9 +79,14 @@ export function runStockLossOffset(inputs: AggregateStockItemInput[], calcOne: C
    *   된다 — 그래서 배열로 한 번만 만들어 내보낸다.
    *   계획서 `docs/00-pm/cross-engine-102-2-loss-offset.plan.md` §4.3 축 1-b.
    */
-  const rateKeys: string[] = rawItems.map((r, i) =>
-    resolveStockRateKey(r.taxCategory, smeFlag(inputs[i]), r.isShortTermHolding),
-  );
+  // 대주주 연혁 단일세율(ST-10)은 결과 echo 가 아니라 입력의 양도일로 고른다 — 차손 종목(과세표준 0)도 같은 축이어야 한다
+  const rateKeyOf = (i: number, isShortTerm: boolean): string => {
+    const category = rawItems[i].taxCategory;
+    const sme = smeFlag(inputs[i]);
+    const flat = resolveMajorStockFlatRate(inputs[i].transferDate, sme, isShortTerm)?.rate;
+    return resolveStockRateKey(category, sme, isShortTerm, flat);
+  };
+  const rateKeys: string[] = rawItems.map((r, i) => rateKeyOf(i, r.isShortTermHolding));
 
   /** 통산 record — 세율이 보유기간으로 갈리는 매수 건 종목은 (종목, 세율군)으로 펼친다 */
   const recordsOf = (i: number): OffsetRecord[] => {
@@ -99,7 +105,7 @@ export function runStockLossOffset(inputs: AggregateStockItemInput[], calcOne: C
       ...base,
       holding,
       income: income[holding],
-      rateKey: resolveStockRateKey(r.taxCategory, sme, holding === "short"),
+      rateKey: rateKeyOf(i, holding === "short"),
     }));
   };
 

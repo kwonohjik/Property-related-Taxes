@@ -19,6 +19,12 @@
  *    그래도 틀린 기한을 보여 주면 납세자가 그 날짜를 믿는다.
  */
 
+import { toOptionalDate } from "@/lib/api/date-coerce";
+import {
+  stockPreliminaryBasis,
+  stockStatutoryDeadline,
+} from "@/lib/tax-engine/stock-transfer/stock-late-filing";
+
 /** 마법사가 다루는 시장 구분 — `StockTransferFormData["marketType"]`와 같은 축 */
 type MarketTypeLike = string | undefined;
 
@@ -68,23 +74,13 @@ export function resolvePreliminaryClause(marketType: MarketTypeLike): Preliminar
   return "105-1-2";                                            // §94①3호 가·나목 — 반기 말일 +2개월
 }
 
-/** 마지막 날짜를 `YYYY-MM-DD`로 */
-function endOfMonth(year: number, month1: number): string {
-  let y = year;
-  let m = month1;
-  while (m > 12) {
-    m -= 12;
-    y += 1;
-  }
-  const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
-  return `${y}-${String(m).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}`;
-}
-
 /**
  * 예정신고 기한. 대상이 아니면(국외주식) `undefined`.
  *
  * · **1호**(기타자산): 양도일이 속하는 **달**의 말일 + 2개월
- * · **2호**(국내주식 가·나목): 양도일이 속하는 **반기**의 말일 + 2개월
+ * · **2호**(국내주식 가·나목): 양도일이 속하는 **반기**의 말일 + 2개월 (2017.12.31. 이전 양도는 **분기**)
+ *
+ * 날짜 계산은 `stockStatutoryDeadline` 한 곳이다.
  */
 export function calcPreliminaryDeadline(
   transferDate: string | undefined,
@@ -94,8 +90,33 @@ export function calcPreliminaryDeadline(
   const clause = resolvePreliminaryClause(marketType);
   if (clause === "excluded") return undefined;
 
-  const [y, m] = transferDate.split("-").map(Number);
-  // 1호 = 그 달의 말일 / 2호 = 그 반기의 말일
-  const baseMonth = clause === "105-1-1" ? m : m <= 6 ? 6 : 12;
-  return endOfMonth(y, baseMonth + 2);
+  const date = toOptionalDate(transferDate);
+  return date ? stockStatutoryDeadline(clause, date).toISOString().slice(0, 10) : undefined;
+}
+
+export interface PreliminaryPeriod {
+  /** 시간순으로 정렬되는 식별자 */
+  key: string;
+  /** 예: `2025년 3월` · `2017년 1분기` · `2025년 상반기` */
+  label: string;
+  unit: "달" | "분기" | "반기";
+}
+
+/** 양도일이 속하는 예정신고 기간 — 다중 기간 안내와 분할 매도 게이트가 같이 쓴다 */
+export function preliminaryPeriodOf(
+  clause: Exclude<PreliminaryClause, "excluded">,
+  isoDate: string,
+): PreliminaryPeriod | undefined {
+  const date = toOptionalDate(isoDate);
+  const basis = date ? stockPreliminaryBasis(clause, date) : undefined;
+  if (!basis) return undefined;
+  const year = isoDate.slice(0, 4);
+  const month = Number(isoDate.slice(5, 7));
+  if (basis === "month") return { key: isoDate.slice(0, 7), label: `${year}년 ${month}월`, unit: "달" };
+  if (basis === "quarter") {
+    const q = Math.ceil(month / 3);
+    return { key: `${year}-${q}`, label: `${year}년 ${q}분기`, unit: "분기" };
+  }
+  const first = month <= 6;
+  return { key: `${year}-${first ? 1 : 2}`, label: `${year}년 ${first ? "상반기" : "하반기"}`, unit: "반기" };
 }

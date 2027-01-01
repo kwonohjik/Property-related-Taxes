@@ -128,11 +128,14 @@ describe("L-2 — 「합병·분할·간접투자」 hint 카드는 소멸했다
     expect(isBefore(item, dateLabel)).toBe(true);
   });
 
-  it("L-2c 「§178 투자기구」 항목은 합산 hint로 이사했다 (펼쳐서 확인)", () => {
+  it("L-2c 사모집합투자기구 안분 합산 항목은 합산 hint에 있다 (펼쳐서 확인 · ST-07)", () => {
     block({ ...JUDGABLE, isLargestShareholderGroup: true });
-    expect(expandHintCard(/특수관계인 합산/)).toBe(true);
+    expect(expandHintCard(/특수관계인 합산.*4건/)).toBe(true);
     // 라벨 span과 그 조상 li가 함께 매칭되므로 getAllByText로 존재만 단언한다
-    expect(screen.getAllByText(/§178 투자기구/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/사모집합투자기구:/).length).toBeGreaterThan(0);
+    // 「§178 투자기구는 합산하지 않음」이라는 반대 서술은 없다
+    expect(screen.queryByText(/§178 투자기구/)).toBeNull();
+    expect(screen.queryByText(/재산-1237/)).toBeNull();
   });
 
   it("L-2d 「창업투자조합」 항목도 함께 이사했다", () => {

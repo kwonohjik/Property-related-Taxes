@@ -26,10 +26,31 @@
 import { useMemo } from "react";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { computeAutoIsMajor } from "@/components/calc/stock-transfer/major-sync";
+import { effectiveTransferDate } from "@/lib/calc/stock-effective-transfer-date";
+import { isSection94_4Form, type Section94_4FormFields } from "@/lib/calc/stock-transfer-section94-4-form";
 import type { StockTransferFormData } from "@/lib/stores/calc-wizard-stock-store";
 
 type TradingVenueFormSlice = Parameters<typeof computeAutoIsMajor>[0] &
-  Pick<StockTransferFormData, "isOnMarketTransaction" | "isKOTCTrading">;
+  Section94_4FormFields &
+  Pick<StockTransferFormData, "isOnMarketTransaction" | "isKOTCTrading" | "isComprehensiveShareExchange">;
+
+/** ST-05 — 포괄적 교환·이전 과세 제외(§94①3 가목 2) 단서)는 2018.1.1. 이후 양도분부터 */
+const SHARE_EXCHANGE_FROM = "2018-01-01";
+
+/** 2027.1.1.부터 매수청구권 행사는 이 단서에 들지 않는다 */
+function shareExchangeCopy(transferDate: string): { title: string; description: string } {
+  return transferDate >= "2027-01-01"
+    ? {
+        title: "주식의 포괄적 교환·이전으로 양도",
+        description:
+          "2027.1.1. 이후 양도는 매수청구권 행사가 이 단서에 들지 않습니다. 회사가 자기주식으로 취득하는 거래는 결과의 2027 개정 안내를 확인하세요.",
+      }
+    : {
+        title: "주식의 포괄적 교환·이전 또는 그 매수청구권 행사로 양도",
+        description:
+          "상법 §360의2·§360의15 교환·이전, §360의5·§360의22 매수청구권. 비대주주의 장외 양도에서만 과세 제외(§94①3 가목 2) 단서).",
+      };
+}
 
 interface TradingVenueBlockProps {
   form: TradingVenueFormSlice;
@@ -53,7 +74,13 @@ export function TradingVenueBlock({ form, onChange }: TradingVenueBlockProps) {
   // 같은 값으로 떨어진다(그쪽 useMemo도 threshold null이면 isMajor:false).
   const isMajor = useMemo(() => computeAutoIsMajor(form, {}) ?? false, [form]);
 
+  const transferDate = effectiveTransferDate(form);
+  const exchangeRelevant =
+    !form.isOnMarketTransaction && transferDate >= SHARE_EXCHANGE_FROM && !isSection94_4Form(form);
+  const exchange = shareExchangeCopy(transferDate);
+
   return (
+    <div className="space-y-3">
     <ToggleCard
       checked={form.isOnMarketTransaction}
       onCheckedChange={(v) => onChange({ isOnMarketTransaction: v })}
@@ -69,5 +96,20 @@ export function TradingVenueBlock({ form, onChange }: TradingVenueBlockProps) {
       }
       tone="emerald"
     />
+      {exchangeRelevant && !isMajor && (
+        <ToggleCard
+          checked={form.isComprehensiveShareExchange}
+          onCheckedChange={(v) => onChange({ isComprehensiveShareExchange: v })}
+          title={exchange.title}
+          description={exchange.description}
+          tone="emerald"
+        />
+      )}
+      {exchangeRelevant && isMajor && (
+        <p data-testid="share-exchange-major-note" className="text-xs text-emerald-800 dark:text-emerald-200">
+          대주주는 포괄적 교환·이전에도 과세 제외가 없습니다(§94①3 가목 2) 단서는 비대주주에 대한 것).
+        </p>
+      )}
+    </div>
   );
 }

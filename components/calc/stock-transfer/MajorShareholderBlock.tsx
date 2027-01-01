@@ -17,7 +17,7 @@
  *   useEffect → store 미러링 금지(feedback_useeffect_store_mirror_forbidden).
  *   기타자산(other_asset)은 §94①4 별도 트랙 — 사용자 직접 입력.
  *
- * 상장 3시장 근거: §157④ / 비상장 근거: §167의8①2호
+ * 상장 3시장 근거: §157 / 비상장 근거: §167의8①2호
  */
 
 import { useMemo, useState } from "react";
@@ -34,14 +34,16 @@ import { CurrencyInput, parseAmount } from "@/components/calc/inputs/CurrencyInp
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { DateInput } from "@/components/ui/date-input";
 import type { StockTransferFormData } from "@/lib/stores/calc-wizard-stock-store";
-import {
-  getMajorShareholderThreshold,
-  resolveThresholdFromDate,
-} from "@/lib/tax-engine/stock-transfer/stock-rate-tables";
+import { getMajorShareholderThreshold } from "@/lib/tax-engine/stock-transfer/stock-rate-tables";
+import { meetsMajorThreshold } from "@/lib/tax-engine/stock-transfer/stock-rate-tables";
+import { requiresAggregatedHolding } from "@/lib/tax-engine/stock-transfer/aggregated-holding-scope";
+import { toOptionalDate } from "@/lib/api/date-coerce";
+import { isSection94_4Form, type Section94_4FormFields } from "@/lib/calc/stock-transfer-section94-4-form";
 import { MARKET_LABEL } from "@/components/calc/stock-transfer/market-label";
 import { MajorThresholdTimeline } from "@/components/calc/stock-transfer/MajorThresholdTimeline";
 import { computeAutoIsMajor } from "@/components/calc/stock-transfer/major-sync";
-import { CombinedShareInputs } from "@/components/calc/stock-transfer/CombinedShareInputs";
+import { CombinedHoldingCard } from "@/components/calc/stock-transfer/CombinedHoldingCard";
+import { MIDYEAR_ACQUISITION_HINT } from "@/components/calc/stock-transfer/holding-ratio-hints";
 import { IssuedSharesReadout } from "@/components/calc/stock-transfer/IssuedSharesReadout";
 import { computeShareRatioAugmentation } from "@/lib/tax-engine/stock-transfer/stock-classification";
 import { isKotcExclusionForm, type KotcExclusionFormFields } from "@/lib/calc/stock-kotc-exclusion-form";
@@ -52,7 +54,6 @@ import { Frac } from "@/components/calc/results/shared/FormulaParts";
 // Phase C + F-08/12/13 (2026-05-19 · 재배치 2026-09-08) — 교재 Check Point UI hint 그룹
 import {
   MarketCapAndSharesHintsCard,
-  CombinedShareHintsCard,
   ListingConversionHint,
 } from "./MajorShareholderCheckpointHints";
 import { effectiveTransferDate, type EffectiveTransferDateFields } from "@/lib/calc/stock-effective-transfer-date";
@@ -88,7 +89,8 @@ type MajorShareholderFormSlice = Pick<
   | "judgmentBasis"
 > &
   EffectiveTransferDateFields & // 분할 모드 양도일 = 가장 이른 매도 lot 일자
-  KotcExclusionFormFields; // K-OTC 과세 제외 판정(영 §157③) 입력을 여는 조건
+  KotcExclusionFormFields & // K-OTC 과세 제외 판정(영 §157③) 입력을 여는 조건
+  Section94_4FormFields; // 제4호(기타자산)면 합산 값이 필수가 아니다(⑧과 같은 조건)
 
 /**
  * 주식수로부터 지분율(%) 산출.
@@ -150,6 +152,10 @@ export function MajorShareholderBlock({ form, onChange }: MajorShareholderBlockP
   const shareRatioThreshold = threshold?.shareRatioThreshold ?? 0;
   const marketCapThreshold = threshold?.marketCapThreshold ?? Infinity;
 
+  // ST-03 — 비상장·2022.12.31. 이전 상장은 토글 없이 합산한다(엔진·⑧과 같은 술어)
+  const aggregation = requiresAggregatedHolding(form.marketType, toOptionalDate(effTransferDate));
+  const includeCombined = form.isLargestShareholderGroup || aggregation;
+
   // 판정 미리보기 (useMemo — store 미러링 금지)
   // 폼 입력은 % 단위 (예: "3" = 3%). 비교 시 0.01을 곱해 decimal로 정규화.
   const judgment = useMemo(() => {
@@ -171,17 +177,16 @@ export function MajorShareholderBlock({ form, onChange }: MajorShareholderBlockP
 
     const selfRatio = parseDecimal(form.selfShareRatio) * 0.01 + ratioAugment;
     const selfCap = parseAmount(form.selfMarketCap);
-    const combRatio = form.isLargestShareholderGroup
-      ? parseDecimal(form.combinedShareRatio) * 0.01 + ratioAugment
-      : 0;
-    const combCap = form.isLargestShareholderGroup ? parseAmount(form.combinedMarketCap) : 0;
+    const combRatio = includeCombined ? parseDecimal(form.combinedShareRatio) * 0.01 + ratioAugment : 0;
+    const combCap = includeCombined ? parseAmount(form.combinedMarketCap) : 0;
 
     const selfMeetsRatio = selfRatio >= shareRatioThreshold;
     const selfMeetsCap = selfCap > 0 && selfCap >= marketCapThreshold;
     const combMeetsRatio = combRatio >= shareRatioThreshold;
     const combMeetsCap = combCap > 0 && combCap >= marketCapThreshold;
 
-    const isMajor = selfMeetsRatio || selfMeetsCap || combMeetsRatio || combMeetsCap;
+    // 경과조치(종전 기준 동시 충족)까지 엔진과 같은 함수가 본다
+    const isMajor = meetsMajorThreshold(threshold, Math.max(selfRatio, combRatio), Math.max(selfCap, combCap));
     // 판정에 **실제로 쓴 값**을 함께 돌려준다. 결과 박스가 폼 원본값을 다시 읽으면
     // 「지분율 1.50% → 대주주 해당」인데 기준은 2.0%인 자기모순이 화면에 뜬다
     // ([[feedback_engine_result_display_drift]] — 2026-09-08 브라우저 확인에서 실제로 발견).
@@ -192,7 +197,7 @@ export function MajorShareholderBlock({ form, onChange }: MajorShareholderBlockP
   }, [
     form.selfShareRatio,
     form.selfMarketCap,
-    form.isLargestShareholderGroup,
+    includeCombined,
     form.combinedShareRatio,
     form.combinedMarketCap,
     // 가산 축 — 빠뜨리면 대차주식을 입력해도 배지가 갱신되지 않는다
@@ -264,7 +269,7 @@ export function MajorShareholderBlock({ form, onChange }: MajorShareholderBlockP
 
   const kotcExclusion = isKotcExclusionForm(form);
 
-  // 합산 입력은 두 자리(최대주주 토글 안 · K-OTC 카드) 중 한 곳에만 그린다 — 배선은 하나
+  // 합산 입력은 `CombinedHoldingCard` 한 곳에만 그린다 — 배선은 하나
   const combinedInputProps = {
     form,
     kotc: kotcExclusion,
@@ -327,20 +332,23 @@ export function MajorShareholderBlock({ form, onChange }: MajorShareholderBlockP
             </p>
             <p className="text-xs text-violet-700 mt-1 dark:text-violet-400">
               {MARKET_LABEL[form.marketType as keyof typeof MARKET_LABEL]} ·{" "}
-              {resolveThresholdFromDate(
-                form.marketType as "kospi" | "kosdaq" | "konex" | "unlisted",
-                new Date(effTransferDate),
-              )}~ 적용
+              {threshold.from.toISOString().slice(0, 10)}~ 적용
             </p>
             {form.marketType === "unlisted" && threshold.isVentureRule && (
               <p className="text-xs text-violet-700 mt-1 font-semibold flex items-center gap-1 flex-wrap dark:text-violet-300">
-                ✓ 자동 적용 중 — 비상장 벤처기업 시총 기준 <strong>40억</strong>{" "}
+                ✓ 자동 적용 중 — 비상장 벤처기업(K-OTC 거래) 시총 기준{" "}
+                <strong>{(threshold.marketCapThreshold / 100_000_000).toFixed(0)}억</strong>{" "}
                 (<LawArticleModal legalBasis="소득세법 시행령 §167의8 ①" label="§167의8①2호 나목" />)
               </p>
             )}
             {form.marketType === "unlisted" && !threshold.isVentureRule && (
               <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
-                벤처기업 해당 시 회사 분류 토글에서 &quot;벤처기업&quot; 선택 → 시총 기준 40억 적용 (현재: 10억)
+                벤처기업이면서 K-OTC(자본시장법 시행령 §178①)로 거래하는 주식은 별도 기준(2014년 이후 시총 40억)입니다 —
+                회사 분류에서 &quot;벤처기업&quot;과 K-OTC 거래를 켜세요 (현재 시총 기준:{" "}
+                {Number.isFinite(threshold.marketCapThreshold)
+                  ? `${(threshold.marketCapThreshold / 100_000_000).toFixed(0)}억`
+                  : "없음"}
+                )
               </p>
             )}
             {/* 어느 시장의 임계를 쓰는지는 기준을 읽는 순간 필요한 정보다 (C-4) */}
@@ -401,7 +409,7 @@ export function MajorShareholderBlock({ form, onChange }: MajorShareholderBlockP
             })
           }
           title="특수 판정 기준일 (합병·분할·신설법인)"
-          description="합병등기일·분할등기일·설립등기일 등 특수분기 시 위 「직전 사업연도 종료일」 대신 별도 기준일 사용 (시행령 §157④·소령 157⑧)"
+          description="합병등기일·분할등기일·설립등기일 등 특수분기 시 위 「직전 사업연도 종료일」 대신 별도 기준일 사용 (영 §157①1호 괄호·⑤·⑥)"
           tone="rose"
         >
           <div className="mt-3 space-y-3">
@@ -413,8 +421,8 @@ export function MajorShareholderBlock({ form, onChange }: MajorShareholderBlockP
               value={form.judgmentBasis === "default" ? "merger" : form.judgmentBasis}
               options={[
                 { value: "merger", label: "합병 — 피합병법인 합병등기일 기준" },
-                { value: "split", label: "분할 — 분할 전 법인 분할등기일 기준" },
-                { value: "split_new_entity", label: "분할신설법인 — 분할 전 직전사업연도 종료일" },
+                { value: "split", label: "분할법인 주식 — 분할등기일 이후 양도" },
+                { value: "split_new_entity", label: "분할신설법인 신주 — 분할 전 법인 분할등기일" },
                 { value: "incorporation", label: "신설법인 — 설립등기일 기준" },
               ]}
               layout="stack"
@@ -429,7 +437,8 @@ export function MajorShareholderBlock({ form, onChange }: MajorShareholderBlockP
               />
             </FieldCard>
             <p className="text-micro text-rose-700 bg-rose-100/70 px-2 py-1 rounded dark:text-rose-300 dark:bg-rose-900/40">
-              ✓ 입력된 기준일로 대주주 기준 매트릭스가 조회됩니다 (시기별 1%/2%/4% 등). 위 「직전 사업연도 종료일」은 표시용으로만 쓰입니다.
+              이 날짜는 지분율·시가총액을 「직전 사업연도 종료일」 대신 어느 날 현황으로 넣는지 기록합니다. 위 칸에는 이 날 현재 값을 넣으세요.
+              대주주 기준(비율·금액)은 양도일로 고릅니다.
             </p>
           </div>
         </ToggleCard>
@@ -448,7 +457,7 @@ export function MajorShareholderBlock({ form, onChange }: MajorShareholderBlockP
             onChange={(v) => handleRatioModeChange("self", v)}
           />
           {form.selfShareRatioMode === "direct" ? (
-            <FieldCard label="본인 단독 지분율" hint="% 단위 입력 (예: 1.5 = 1.5%, 3 = 3%)" unit="%">
+            <FieldCard label="본인 단독 지분율" hint={`% 단위 입력 (예: 1.5 = 1.5%, 3 = 3%). ${MIDYEAR_ACQUISITION_HINT}`} unit="%">
               <DecimalInput
                 value={form.selfShareRatio}
                 onChange={(v) => handleAutoSyncChange({ selfShareRatio: v })}
@@ -460,7 +469,7 @@ export function MajorShareholderBlock({ form, onChange }: MajorShareholderBlockP
                   **유일한 입력 지점**이다. 여기서 또 받으면 같은 값을 세 곳에서 묻게 된다.
                   산출식의 분모가 무엇인지만 보여준다. */}
               <IssuedSharesReadout total={form.totalIssuedShares} />
-              <FieldCard label="본인 보유 주식수" hint="본인 단독 명의 보유 주식수 (주)">
+              <FieldCard label="본인 보유 주식수" hint={`본인 단독 명의 보유 주식수 (주). ${MIDYEAR_ACQUISITION_HINT}`}>
                 <DecimalInput
                   value={form.selfOwnedShares}
                   onChange={(v) => handleSharesChange("self", { selfOwnedShares: v })}
@@ -505,7 +514,7 @@ export function MajorShareholderBlock({ form, onChange }: MajorShareholderBlockP
           tradingHalt={form.kiwoomTradingHalt}
           selfOwnedShares={form.selfOwnedShares}
           combinedOwnedShares={form.combinedOwnedShares}
-          isLargestShareholderGroup={form.isLargestShareholderGroup}
+          includeCombined={includeCombined}
           onFill={onChange}
         />
 
@@ -542,7 +551,7 @@ export function MajorShareholderBlock({ form, onChange }: MajorShareholderBlockP
           </FieldCard>
           <FieldCard
             label="사모펀드 간접소유 주식 수"
-            hint="본인·기타주주가 사모펀드 통해 간접소유. 양도일 2013.2.15. 이후 자동 합산"
+            hint="사모집합투자기구를 통해 취득한 주식 중 투자비율 안분분. 양도일 2013.2.15. 이후 자동 합산"
             unit="주"
           >
             <DecimalInput
@@ -562,44 +571,17 @@ export function MajorShareholderBlock({ form, onChange }: MajorShareholderBlockP
 
         <MarketCapAndSharesHintsCard />
 
-        {/* 최대주주그룹 합산 토글 */}
-        <ToggleCard
-          checked={form.isLargestShareholderGroup}
-          onCheckedChange={(v) => handleAutoSyncChange({ isLargestShareholderGroup: v })}
-          title="본인+특수관계인 합산 최대주주그룹 여부"
-          description="§157① 단서 — 본인 단독 미달 시 특수관계인과 합산하여 최대주주그룹을 형성하는지"
-          tone="violet"
-        >
-          <div className="mt-3 space-y-3">
-            <CombinedShareInputs
-              {...combinedInputProps}
-              ratioLabel="합산 지분율"
-              sharesLabel="합산 보유 주식수"
-              capLabel="합산 시가총액"
-            />
-
-            {/* 특수관계인 합산 범위 hint 5건 (§178·창업투자조합 합류 — C-4) */}
-            <CombinedShareHintsCard />
-          </div>
-        </ToggleCard>
-
-        {/* K-OTC 중소·중견 과세 제외(§94①3 나목 단서)는 영 §157③ — 최대주주가 아니어도 합산한다(ST-01).
-            토글 ON이면 위 칸이 같은 값을 받으므로 여기는 그리지 않는다. */}
-        {kotcExclusion && !form.isLargestShareholderGroup && (
-          <div data-testid="kotc-exclusion-inputs">
-            <ToneCard tone="violet" title="K-OTC 과세 제외 판정 (영 §157③)" bodyClassName="space-y-3">
-              <p className="text-xs text-violet-700 dark:text-violet-300">
-                최대주주그룹이면 위 토글을 켜세요. 합산할 사람이 없으면 본인 값을 입력합니다.
-              </p>
-              <CombinedShareInputs
-                {...combinedInputProps}
-                ratioLabel="본인+직계존비속·배우자·경영지배관계 합산 지분율"
-                sharesLabel="본인+직계존비속·배우자·경영지배관계 합산 보유 주식수"
-                capLabel="본인+직계존비속·배우자·경영지배관계 합산 시가총액"
-              />
-            </ToneCard>
-          </div>
-        )}
+        {/* 특수관계인 합산 — 비상장·2022.12.31. 이전 상장은 토글 없이, 그 밖은 「최대주주그룹」 토글 안(ST-03).
+            K-OTC 과세 제외(§94①3 나목 단서 · 영 §157③)도 같은 칸을 쓴다(ST-01). */}
+        <CombinedHoldingCard
+          inputProps={combinedInputProps}
+          aggregation={aggregation}
+          required={aggregation && !isSection94_4Form(form)}
+          marketType={form.marketType}
+          transferDate={effTransferDate}
+          isLargestShareholderGroup={form.isLargestShareholderGroup}
+          onToggle={(v) => handleAutoSyncChange({ isLargestShareholderGroup: v })}
+        />
 
         {/* 판정 결과 박스 — 자동 판정 활성(상장 3시장 + 비상장) */}
         {threshold ? (
@@ -651,11 +633,6 @@ export function MajorShareholderBlock({ form, onChange }: MajorShareholderBlockP
               </div>
             );
           })()
-        ) : form.marketType === "other_asset" ? (
-          <div className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/20 px-4 py-3 text-sm text-slate-600 dark:text-slate-400">
-            <p className="font-medium mb-1">자동 판정 미적용 (기타자산은 §94①4 별도 트랙)</p>
-            <p className="text-xs">상단의 &quot;대주주 여부&quot; 토글로 직접 선택하세요.</p>
-          </div>
         ) : null}
 
       </div>

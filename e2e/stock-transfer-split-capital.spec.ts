@@ -14,6 +14,7 @@
  */
 
 import { test, expect, type Locator, type Page } from "@playwright/test";
+import { fillCombinedHolding } from "./_helpers/stock-item-fill";
 
 async function gotoStockTransferTax(page: Page) {
   await page.goto("/calc/stock-transfer-tax");
@@ -115,6 +116,7 @@ test.describe("ST-40 분할 매도 사이의 증자", () => {
     await gotoStockTransferTax(page);
     await page.getByPlaceholder("종목명을 입력하세요").fill("분할증자예제");
     await page.getByRole("radio", { name: "비상장" }).first().click();
+    await fillCombinedHolding(page);
     await page.getByRole("radio", { name: "분할 양도" }).first().click();
 
     await page.getByRole("button", { name: /매수 행 추가/ }).click();

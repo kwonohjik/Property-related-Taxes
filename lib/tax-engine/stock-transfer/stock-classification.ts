@@ -9,7 +9,13 @@
  */
 
 import type { StockTransferInput, StockTransferResult } from "./types/stock-transfer.types";
-import { getMajorShareholderThreshold } from "./stock-rate-tables";
+import { getMajorShareholderThreshold, meetsMajorThreshold } from "./stock-rate-tables";
+import { requiresAggregatedHolding } from "./aggregated-holding-scope";
+import {
+  computeShareRatioAugmentation,
+  isKotcExclusionContext,
+  judgeKotcExclusionMajor,
+} from "./stock-holding-ratio";
 import { STOCK } from "@/lib/tax-engine/legal-codes/stock";
 import { isFacilityRight } from "./stock-facility-right";
 import { isNblRateDeferralWindow } from "@/lib/tax-engine/data/nbl-rate-deferral-era";
@@ -18,9 +24,28 @@ import {
   BLOCK_SHAREHOLDER_REQUIREMENT_LABEL,
 } from "./block-shareholder-gate";
 
+export { computeShareRatioAugmentation, isKotcExclusionContext, judgeKotcExclusionMajor };
+export type { KotcExclusionJudgment } from "./stock-holding-ratio";
+
+/** §94①3 가목 2) 단서(주식의 포괄적 교환·이전 과세 제외) 신설 — 이 날 이후 양도분부터(법률 제15225호) */
+const SHARE_EXCHANGE_EXCLUSION_EFFECTIVE_DATE = new Date("2018-01-01");
+
+const isListedMarket = (m: StockTransferInput["marketType"]) => m === "kospi" || m === "kosdaq" || m === "konex";
+
 // ============================================================
 // 분류 결과 타입
 // ============================================================
+
+export interface AppliedMajorThreshold {
+  shareRatio: number;
+  marketCap: number;
+  /** Phase B 신설 (2026-05-19) — UI 배지·hint 분기용 */
+  isVentureRule?: boolean;
+  /** Phase B 신설 (2026-05-19) — 결과 카드 조문 라벨용 */
+  ruleSource?: "§157" | "§167의8①2호" | "§167의8①2호_벤처";
+  /** 합산 토글이 꺼져 있는데 합산(§167의8①2호 · 2022.12.31. 이전 상장) 때문에 판정이 달라졌다 */
+  aggregatedWithoutToggle?: boolean;
+}
 
 export interface ClassificationResult {
   taxCategory: StockTransferResult["taxCategory"];
@@ -32,14 +57,7 @@ export interface ClassificationResult {
   appliedRules: StockTransferResult["appliedRules"];
   warnings: string[];
   /** §157·§167의8 적용된 임계 (대주주 판정 결과 표시용) */
-  appliedThreshold?: {
-    shareRatio: number;
-    marketCap: number;
-    /** Phase B 신설 (2026-05-19) — UI 배지·hint 분기용 */
-    isVentureRule?: boolean;
-    /** Phase B 신설 (2026-05-19) — 결과 카드 조문 라벨용 */
-    ruleSource?: "§157" | "§167의8①2호" | "§167의8①2호_벤처";
-  };
+  appliedThreshold?: AppliedMajorThreshold;
   /** F-15·F-16 (2026-05-19) — 대차·사모펀드 자동 가산 적용 여부 */
   shareAugmentationApplied?: boolean;
   /** F-15·F-16 (2026-05-19) — 가산된 주식수 echo */
@@ -71,14 +89,7 @@ export interface ClassificationResult {
  */
 function judgeIsMajorShareholder(input: StockTransferInput): {
   isMajor: boolean;
-  threshold: {
-    shareRatio: number;
-    marketCap: number;
-    /** Phase B 신설 — UI 배지·hint 분기용 */
-    isVentureRule?: boolean;
-    /** Phase B 신설 — 결과 카드 조문 라벨용 */
-    ruleSource?: "§157" | "§167의8①2호" | "§167의8①2호_벤처";
-  };
+  threshold: AppliedMajorThreshold;
   /** F-15·F-16 (2026-05-19) — 대차/사모펀드 자동 가산 적용 여부 */
   shareAugmentationApplied: boolean;
   /** F-15·F-16 (2026-05-19) — 자동 가산된 주식수 (lent + pefIndirect) */
@@ -112,7 +123,10 @@ function judgeIsMajorShareholder(input: StockTransferInput): {
     input.selfShareRatio === 0 &&
     input.selfMarketCap === 0 &&
     (input.combinedShareRatio > 0 || input.combinedMarketCap > 0);
-  const effectiveLargestGroup = input.isLargestShareholderGroup || forcedCombinedJudgment;
+  // ST-03 — 비상장·2022.12.31. 이전 상장은 최대주주가 아니어도 합산한다(토글과 무관)
+  const aggregationRequired = requiresAggregatedHolding(marketType, input.transferDate);
+  const effectiveLargestGroup =
+    input.isLargestShareholderGroup || forcedCombinedJudgment || aggregationRequired;
 
   /**
    * F-09/F-10/F-14/F-23 (2026-05-19) — **보유현황 측정 시점** override
@@ -164,9 +178,12 @@ function judgeIsMajorShareholder(input: StockTransferInput): {
     ? Math.max(input.selfMarketCap, input.combinedMarketCap)
     : input.selfMarketCap;
 
-  const byRatio = effectiveShareRatio >= threshold.shareRatioThreshold;
-  const byCap = effectiveMarketCap >= threshold.marketCapThreshold;
-  const isMajor = byRatio || byCap;
+  const isMajor = meetsMajorThreshold(threshold, effectiveShareRatio, effectiveMarketCap);
+  const aggregatedWithoutToggle =
+    aggregationRequired &&
+    !input.isLargestShareholderGroup &&
+    !forcedCombinedJudgment &&
+    isMajor !== meetsMajorThreshold(threshold, input.selfShareRatio + ratioAugment, input.selfMarketCap);
 
   // 폼 토글 vs 자동 산출 불일치 경고 (옵션 A: 자동 산출 우선)
   let mismatchWarning: string | undefined;
@@ -183,79 +200,13 @@ function judgeIsMajorShareholder(input: StockTransferInput): {
       marketCap: threshold.marketCapThreshold,
       isVentureRule: threshold.isVentureRule,
       ruleSource: threshold.ruleSource,
+      ...(aggregatedWithoutToggle ? { aggregatedWithoutToggle: true } : {}),
     },
     shareAugmentationApplied,
     augmentedShares,
     judgmentBasis: input.judgmentBasis ?? "default",
     forcedCombinedJudgment,
     mismatchWarning,
-  };
-}
-
-// ============================================================
-// K-OTC 중소·중견 과세 제외 판정 (§94①3 나목 단서 · 시행령 §157③)
-// ============================================================
-
-/** 나목 단서 시행일 — 이 날 이후 양도분부터(법률 제15225호 부칙 §1·§2②). 그 전 시행본의 나목에는 단서가 없다 */
-const KOTC_EXCLUSION_EFFECTIVE_DATE = new Date("2018-01-01");
-
-/**
- * 나목 단서가 문제되는 맥락인가 — 2018.1.1. 이후 양도 + 비상장 + K-OTC + 중소·중견.
- * 폼에서는 `isKotcExclusionForm`(제4호 제외까지)을 쓴다. 양도일이 아직 없으면 날짜 조건은 보지 않는다.
- */
-export function isKotcExclusionContext(o: {
-  marketType: string;
-  isKOTCTrading?: boolean;
-  isSmallMediumEnterprise?: boolean;
-  isMidsizeEnterprise?: boolean;
-  transferDate?: Date;
-}): boolean {
-  return (
-    !(o.transferDate && o.transferDate < KOTC_EXCLUSION_EFFECTIVE_DATE) &&
-    o.marketType === "unlisted" &&
-    o.isKOTCTrading === true &&
-    (o.isSmallMediumEnterprise === true || o.isMidsizeEnterprise === true)
-  );
-}
-
-export interface KotcExclusionJudgment {
-  /** 판정에 쓴 지분율·시가총액(본인과 합산 중 큰 값) */
-  shareRatio: number;
-  marketCap: number;
-  ratioThreshold: number;
-  capThreshold: number;
-  isMajor: boolean;
-}
-
-/**
- * §157③ 대주주 — 「§167의8①2호에도 불구하고」 합산 비율·시가총액이 §157②2호(코넥스) 기준 이상.
- *
- * 세율용 판정(`judgeIsMajorShareholder` — 10억·벤처 40억, 최대주주그룹일 때만 합산)과 **별개**다.
- * §157③은 최대주주가 아니어도 합산하므로 `isLargestShareholderGroup`을 보지 않는다.
- */
-export function judgeKotcExclusionMajor(
-  input: Pick<
-    StockTransferInput,
-    | "transferDate"
-    | "selfShareRatio"
-    | "selfMarketCap"
-    | "combinedShareRatio"
-    | "combinedMarketCap"
-    | "lentSharesCount"
-    | "pefIndirectSharesCount"
-    | "totalIssuedShares"
-  >,
-): KotcExclusionJudgment {
-  const threshold = getMajorShareholderThreshold("konex", input.transferDate);
-  const { ratioAugment } = computeShareRatioAugmentation(input);
-  const shareRatio = Math.max(input.selfShareRatio, input.combinedShareRatio) + ratioAugment;
-  const marketCap = Math.max(input.selfMarketCap, input.combinedMarketCap);
-  return {
-    shareRatio,
-    marketCap,
-    ratioThreshold: threshold.shareRatioThreshold,
-    capThreshold: threshold.marketCapThreshold,
-    isMajor: shareRatio >= threshold.shareRatioThreshold || marketCap >= threshold.marketCapThreshold,
   };
 }
 
@@ -333,6 +284,17 @@ function judgeExemption(
     (isKOTCTrading || input.isOnMarketTransaction !== false)
   ) {
     return { isExempt: true, reason: "non_major_in_market" };
+  }
+
+  // 1-2. 상장 비대주주 장외라도 주식의 포괄적 교환·이전(2026.12.31. 이전 양도는 그 매수청구권 행사 포함)은
+  //      과세 제외(§94①3 가목 2) 단서 · 2018.1.1. 이후 양도 · ST-05). 분류는 장외 비대주주 그대로다.
+  if (
+    isListedMarket(marketType) &&
+    !isMajor &&
+    input.isComprehensiveShareExchange === true &&
+    input.transferDate >= SHARE_EXCHANGE_EXCLUSION_EFFECTIVE_DATE
+  ) {
+    return { isExempt: true, reason: "share_exchange" };
   }
 
   // 2. 비상장 + K-OTC + 중소·중견 + §157③ 대주주 아님 → §94①3 나목 단서 비과세
@@ -562,38 +524,6 @@ function classifySection94(
  * - `exit_tax` (소득세법 §118의9~§118의16): exit-tax.ts
  * - `out_of_scope_foreign` (legacy): classifyStockTransfer 내 차단 분기 유지
  */
-/**
- * F-15·F-16 — 대차주식·사모펀드 간접소유 **지분율 가산** (시행령 §157, 2013.2.15. 이후).
- * 교재 §3장 이미지 51 Check Point ⑧·⑨.
- *
- * 🔑 이 산식은 **엔진과 화면이 공유한다**. 화면이 따로 구현하면 같은 술어를 다른 인자로
- *    부르게 되어 판정이 갈린다([[feedback_shared_predicate_argument_parity]]) — 비상장 벤처
- *    40억 임계에서 실제로 겪은 사고다. 화면은 `computeAutoIsMajor`·`MajorShareholderBlock`
- *    에서 이 함수를 import해 쓴다.
- *
- * 가산은 **본인·합산 양쪽**에 적용된다(대여자·간접소유 주식이 양측 판정에 동일하게 영향).
- * 시가총액 가산은 가격이 외부 의존이라 사용자 입력 책임이다(UI hint 안내).
- */
-export function computeShareRatioAugmentation(input: {
-  transferDate: Date;
-  lentSharesCount?: number;
-  pefIndirectSharesCount?: number;
-  totalIssuedShares: number;
-}): { applied: boolean; augmentedShares: number; ratioAugment: number } {
-  const F15_F16_EFFECTIVE_DATE = new Date("2013-02-15");
-  const lent = input.lentSharesCount ?? 0;
-  const pef = input.pefIndirectSharesCount ?? 0;
-  const rawAugment = lent + pef;
-  const applied =
-    input.transferDate >= F15_F16_EFFECTIVE_DATE &&
-    rawAugment > 0 &&
-    input.totalIssuedShares > 0;
-  // 적용 안 됐을 때는 augmentedShares 도 0 (UI 결과 카드 혼동 방지)
-  const augmentedShares = applied ? rawAugment : 0;
-  const ratioAugment = applied ? augmentedShares / input.totalIssuedShares : 0;
-  return { applied, augmentedShares, ratioAugment };
-}
-
 export function isForeignTaxCategory(
   marketType: StockTransferInput["marketType"] | string | undefined
 ): boolean {
@@ -652,6 +582,13 @@ export function classifyStockTransfer(input: StockTransferInput): Classification
     appliedRules.push("본인미보유강제합산");
   }
 
+  if (threshold.aggregatedWithoutToggle) {
+    warnings.push(
+      "비상장·2022.12.31. 이전 상장 양도는 최대주주가 아니어도 특수관계인을 합산하므로, " +
+        "합산 지분율·시가총액으로 대주주를 판정했습니다.",
+    );
+  }
+
   // §94① 분류
   const classResult = classifySection94(input, isMajor);
 
@@ -695,6 +632,22 @@ export function classifyStockTransfer(input: StockTransferInput): Classification
 
   // 비과세 분기 — **분류 결과를 넘긴다**. 4호(기타자산) 소득에는 3호 축 비과세가 닿지 않는다.
   const exemptionResult = judgeExemption(input, isMajor, classResult.taxCategory);
+
+  if (exemptionResult.reason === "share_exchange") {
+    warnings.push(
+      `주식의 포괄적 교환·이전에 따른 양도는 과세대상에서 제외합니다 (${STOCK.SECTION_94_1_3_GA_2_SHARE_EXCHANGE}).`,
+    );
+  } else if (
+    isMajor &&
+    input.isOnMarketTransaction === false &&
+    input.isComprehensiveShareExchange === true &&
+    isListedMarket(input.marketType) &&
+    input.transferDate >= SHARE_EXCHANGE_EXCLUSION_EFFECTIVE_DATE
+  ) {
+    warnings.push(
+      "대주주는 포괄적 교환·이전에도 과세 제외가 없습니다(§94①3 가목 2) 단서는 비대주주에 대한 것).",
+    );
+  }
 
   let taxCategory = classResult.taxCategory;
   let appliedSection94 = classResult.appliedSection94;

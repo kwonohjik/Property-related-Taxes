@@ -11,6 +11,7 @@
  *     해당하는 항목이 정작 하나도 없었다.
  *       · 상장 전환   → `ListingConversionHint` (임계 선택 주제 — 기준 박스에 인라인)
  *       · §178 투자기구·창업투자조합 → `CombinedShareHintsCard` (합산 범위 주제)
+ *         (2027-01-02 ST-07: §178 항목은 틀린 서술이라 「사모집합투자기구」 항목에 합쳤다)
  *       · 세율 부칙(§104① 20%/25%)  → **삭제** (대주주 판정 주제가 아니다)
  *   - `MarketCapHintsCard`(4건) + `IssuedSharesHintsCard`(2건) → `MarketCapAndSharesHintsCard`(6건).
  *     둘 다 「지분율 분자·분모에 무엇을 넣나」라는 한 주제다.
@@ -157,13 +158,13 @@ export function MarketCapAndSharesHintsCard() {
 }
 
 // ────────────────────────────────────────────────────────────────
-// 특수관계인 합산 범위 (amber tone · 5건)
-// F-15 대차주식 · F-16 사모펀드 · F-21 비거주자 · F-12 §178 투자기구 · F-13 창업투자조합
+// 특수관계인 합산 범위 (amber tone · 4건)
+// F-15 대차주식 · F-12·F-16 사모집합투자기구 · F-21 비거주자 · F-13 창업투자조합
 // ────────────────────────────────────────────────────────────────
 
 export function CombinedShareHintsCard() {
   return (
-    <CollapsibleHintCard tone="amber" summary="💡 특수관계인 합산 범위 — 포함·제외 항목 (5건)">
+    <CollapsibleHintCard tone="amber" summary="💡 특수관계인 합산 범위 — 포함·제외 항목 (4건)">
       <ul className="space-y-2 pl-2 text-amber-900 dark:text-amber-200">
         <li className="flex items-start gap-2">
           <span className="font-medium text-amber-700 dark:text-amber-300">대차주식:</span>
@@ -174,9 +175,10 @@ export function CombinedShareHintsCard() {
           </span>
         </li>
         <li className="flex items-start gap-2">
-          <span className="font-medium text-amber-700 dark:text-amber-300">사모펀드 간접소유:</span>
+          <span className="font-medium text-amber-700 dark:text-amber-300">사모집합투자기구:</span>
           <span className="flex-1">
-            2013.2.15. 이후 사모펀드 간접소유 주식 합산. 대차주식과 동일하게 지분율만 자동 가산됩니다.
+            2013.2.15. 이후, 투자비율로 안분한 분을 본인 소유로 보아 합산합니다(영 §157⑧·§167의8⑥). 지분율만
+            자동 가산하고 시가총액은 직접 합산합니다.
             <LawArticleModal legalBasis="소득세법 시행령 §157" label="§157 (2013.2.15.)" className="ml-1" />
           </span>
         </li>
@@ -185,13 +187,6 @@ export function CombinedShareHintsCard() {
           <span className="flex-1">
             특수관계 기타주주에 비거주자 <strong>포함</strong>
             <span className="ml-1">부동산거래관리-866</span>
-          </span>
-        </li>
-        <li className="flex items-start gap-2">
-          <span className="font-medium text-amber-700 dark:text-amber-300">§178 투자기구:</span>
-          <span className="flex-1">
-            자본시장법 §178 투자기구를 통한 간접투자 주식은 시총·지분율에 <strong>합산하지 않음</strong>
-            <span className="ml-1">재산-1237</span>
           </span>
         </li>
         <li className="flex items-start gap-2">

@@ -16,6 +16,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { chooseAcqPerShare } from "./_helpers/stock-acq-input-mode";
 import { fillItemThroughStep3 } from "./_helpers/stock-item-fill";
+import { fillCombinedHolding } from "./_helpers/stock-item-fill";
 
 async function gotoStockTransferTax(page: Page) {
   await page.goto("/calc/stock-transfer-tax");
@@ -34,6 +35,7 @@ async function fillByLabel(page: Page, label: string, value: string) {
 async function fillThroughStep3(page: Page) {
   await page.getByPlaceholder("종목명을 입력하세요").fill("가산세종목");
   await page.getByRole("radio", { name: "비상장" }).first().click();
+  await fillCombinedHolding(page);
 
   const y = page.locator('input[type="text"][aria-label="연도"]');
   const m = page.locator('input[type="text"][aria-label="월"]');

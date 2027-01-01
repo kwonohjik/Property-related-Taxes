@@ -208,6 +208,7 @@ describe("BG-MJ — §157 대주주 판정 실입력 축", () => {
         ...base,
         burdenedGiftStockTransferTax: {
           marketType: "unlisted",
+          combinedShareRatioPercent: 0, combinedMarketCap: 0,
           acquisitionDate: "2015-03-02",
           acquisitionMode: "actual",
           actualAcquisitionPrice: 500_000_000,
@@ -358,6 +359,7 @@ describe("BG-VAL — 주식 부담부증여 ⑧ validate", () => {
       1,
       formWith({
         marketType: "unlisted",
+        combinedShareRatioPercent: 0, combinedMarketCap: 0,
         transferYearNetIncomePerShare: 500_000,
         transferYearNetAssetPerShare: 400_000,
         acquisitionYearNetIncomePerShare: 100_000,

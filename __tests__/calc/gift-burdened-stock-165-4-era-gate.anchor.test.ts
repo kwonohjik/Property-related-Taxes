@@ -27,6 +27,7 @@ function item(over: Record<string, unknown>, marketType = "unlisted"): EstateIte
     unlistedStockData: { totalShares: 100_000, ownedShares: 10_000 },
     burdenedGiftStockTransferTax: {
       marketType,
+      combinedShareRatioPercent: 0, combinedMarketCap: 0,
       acquisitionDate: "2015-03-02",
       acquisitionMode: "estimated",
       transferYearNetIncomePerShare: 500_000,

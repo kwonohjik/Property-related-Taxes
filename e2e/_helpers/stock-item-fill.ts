@@ -23,10 +23,20 @@ export async function fillByLabel(page: Page, label: string, value: string) {
   await page.locator(`div:has(> label:has-text('${label}')) input[type="text"]`).first().fill(value);
 }
 
+/**
+ * ST-03 — 비상장(과 2022.12.31. 이전 상장)은 합산 지분율·시가총액이 필수다. 시료에는 합산할 사람이 없어 0을 넣는다 —
+ * 판정은 본인·합산 중 큰 값이라 세액이 바뀌지 않는다.
+ */
+export async function fillCombinedHolding(page: Page) {
+  await page.locator('[data-field="combinedShareRatio"] input').fill("0");
+  await page.locator('[data-field="combinedMarketCap"] input').fill("0");
+}
+
 /** 1단계 — 비상장 종목 (취득 2021-01-02 / 양도 지정일 · 100주) */
 export async function fillStep1(page: Page, name: string, t: { y: string; m: string; d: string }) {
   await page.getByPlaceholder("종목명을 입력하세요").fill(name);
   await page.getByRole("radio", { name: "비상장" }).first().click();
+  await fillCombinedHolding(page);
 
   const y = page.locator('input[type="text"][aria-label="연도"]');
   const m = page.locator('input[type="text"][aria-label="월"]');

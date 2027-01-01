@@ -40,6 +40,8 @@ export interface SplitModeTaxResult {
    * 다종목 합산이 3억 구간을 과세기간 합계에 1회 적용하는 데 쓴다.
    */
   majorProgressiveBase?: number;
+  /** 장기(또는 단일) 몫에 적용한 대주주 연혁 단일세율 — `RateCalcResult.majorFlatRate` */
+  majorFlatRate?: RateCalcResult["majorFlatRate"];
 }
 
 /**
@@ -85,9 +87,10 @@ export function resolveSplitRateResult(
       appliedRate: splitTax.isMixedRate ? 0 : (splitTax.appliedRate ?? 0),
       calculatedTax: splitTax.calculatedTax,
       progressiveDeduction: splitTax.progressiveDeduction,
-      appliedRuleRef: STOCK.SECTION_104_1_11_GA_2_PROGRESSIVE,
+      appliedRuleRef: splitTax.majorFlatRate?.basis ?? STOCK.SECTION_104_1_11_GA_2_PROGRESSIVE,
       isShortTermRate: lotDetail.matched.some((m) => m.isShortTerm),
       majorProgressiveBase: splitTax.majorProgressiveBase,
+      ...(splitTax.majorFlatRate ? { majorFlatRate: splitTax.majorFlatRate } : {}),
     },
     mixedNote: splitTax.mixedNote,
   };
@@ -153,6 +156,7 @@ export function calcSplitModeTax(
       appliedRate: single.appliedRate,
       progressiveDeduction: single.progressiveDeduction,
       majorProgressiveBase: single.majorProgressiveBase,
+      majorFlatRate: single.majorFlatRate,
     };
   }
 
@@ -211,5 +215,6 @@ export function calcSplitModeTax(
     appliedRate: soleGroup?.appliedRate,
     progressiveDeduction: soleGroup?.progressiveDeduction,
     majorProgressiveBase: longResult?.majorProgressiveBase,
+    majorFlatRate: longResult?.majorFlatRate,
   };
 }

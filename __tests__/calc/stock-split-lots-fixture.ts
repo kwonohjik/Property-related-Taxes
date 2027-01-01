@@ -22,6 +22,7 @@ export function reportedSplitForm(o: Partial<StockTransferFormData> = {}): Stock
     ...createInitialStockFormData(),
     securityName: "테스트",
     marketType: "unlisted",
+    combinedShareRatio: "0", combinedMarketCap: "0",
     isMajorShareholder: true,
     selfShareRatio: "20",
     selfMarketCap: "6000000000",

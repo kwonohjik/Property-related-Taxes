@@ -61,18 +61,15 @@ export const KOSPI_MAJOR_THRESHOLDS: MajorShareholderThreshold[] = [
    *    (부칙 §22①의 「이 영 시행 후 양도하는 분」은 **특수관계인 범위** 축이라 임계표와 무관.)
    */
   { from: new Date("2014-01-01"), shareRatioThreshold: 0.02, marketCapThreshold: 5_000_000_000 },
-  // 1999.~ 2013.12.31.
+  // 2000.~ 2013.12.31.
+  { from: new Date("2000-01-01"), shareRatioThreshold: 0.03, marketCapThreshold: 10_000_000_000 },
+  // 1999. (2000년 이전 기준은 확인 필요)
   { from: new Date("1999-01-01"), shareRatioThreshold: 0.05, marketCapThreshold: Infinity },
   // ~1998 (임의 시작일)
   { from: new Date("1900-01-01"), shareRatioThreshold: 0.05, marketCapThreshold: Infinity },
 ];
 
-/**
- * 코스닥 대주주 임계 이력
- *
- * ⚠️ 2013-08-29 행은 제24356호가 아닌 **다른 개정** 축이라 위 부칙 §22② 정정 대상이 아니다.
- *    (KOSPI만 2013-01-01 → 2014-01-01로 옮겼다.)
- */
+/** 코스닥 대주주 임계 이력 */
 export const KOSDAQ_MAJOR_THRESHOLDS: MajorShareholderThreshold[] = [
   // 2024.1.1.~ (현행)
   { from: new Date("2024-01-01"), shareRatioThreshold: 0.02, marketCapThreshold: 5_000_000_000 },
@@ -84,9 +81,14 @@ export const KOSDAQ_MAJOR_THRESHOLDS: MajorShareholderThreshold[] = [
   { from: new Date("2017-01-01"), shareRatioThreshold: 0.02, marketCapThreshold: 2_000_000_000 },
   // 2016.4.1.~ 2016.12.31. (F-02 — 교재 §3장 이미지 48 ⑤, KoreanLaw 미검증)
   { from: new Date("2016-04-01"), shareRatioThreshold: 0.02, marketCapThreshold: 2_000_000_000 },
-  // 2013.8.29.~ 2016.3.31. (구간 단축)
-  { from: new Date("2013-08-29"), shareRatioThreshold: 0.02, marketCapThreshold: 4_000_000_000 },
-  // 2000.~
+  // 2014.1.1.~ 2016.3.31. (제24356호 부칙 §22② — 확대분은 2013.7.1.이 속하는 사업연도 종료일 후 양도분)
+  { from: new Date("2014-01-01"), shareRatioThreshold: 0.04, marketCapThreshold: 4_000_000_000 },
+  // 2006.1.1.~ 2013.12.31.
+  { from: new Date("2006-01-01"), shareRatioThreshold: 0.05, marketCapThreshold: 5_000_000_000 },
+  // 2005.8.5.~ 2005.12.31. — 제18988호는 5%·50억이지만 부칙 ③이 제2호(시가총액)만 그 사업연도 말까지
+  // 종전 100억으로 둔다(새로 해당하게 되는 자). 지분율 5%는 시행일부터 적용된다.
+  { from: new Date("2005-08-05"), shareRatioThreshold: 0.05, marketCapThreshold: 10_000_000_000 },
+  // 2000.~ 2005.8.4.
   { from: new Date("2000-01-01"), shareRatioThreshold: 0.03, marketCapThreshold: 10_000_000_000 },
   // 1999.~
   { from: new Date("1999-01-01"), shareRatioThreshold: 0.05, marketCapThreshold: Infinity },
@@ -109,42 +111,61 @@ export const KONEX_MAJOR_THRESHOLDS: MajorShareholderThreshold[] = [
 // ============================================================
 
 /**
- * 비상장(주권비상장법인) 대주주 임계 이력
+ * 비상장(주권비상장법인) 대주주 임계 이력 — 영 §167의8①2호 (2016.12.31. 이전은 §157 상장 기준 연혁)
  *
- * 법령: 소득세법 시행령 §167의8①2호
- *   가목: 지분율 기준 (주주 1인 및 기타주주 합산)
- *   나목: 시가총액 기준
- *
- * 검증 상태:
- * - 현행(2024.1.1.~): §167의8①2호 가목 4% / 나목 10억 — KoreanLaw MCP 조문 직접 확인 (2026-05-17)
- * - 2020.4.1.~ 2023.12.31.: 4% / 10억 — 현행과 동일 (연혁 API 미지원, 조문 연속성 추정)
- * - 2018.4.1.~ 2020.3.31.: 4% / 15억 — §157 코스닥 개정 패턴 병행 참고 (법제처 연혁 미확인)
- * - 2017.1.1.~ 2018.3.31.: 4% / 25억 — 동일 (법제처 연혁 미확인)
- * - 2013.1.1.~ 2016.12.31.: 2% / 30억 — 동일 (법제처 연혁 미확인)
- * - ~2012.12.31.: 2% / Infinity — fallback (법제처 연혁 미확인)
- *
- * ⚠️ 주의: §157(상장)의 2024.1.1.~ 50억 통일과 달리, §167의8(비상장)은 10억 유지.
- * ⚠️ 2017.1.1.~2023.12.31. 임계는 법제처 연혁 API 미확인 — 실무 필요 시 재검증.
+ * 2017.1.1. 이후 행은 2026-05-17 확인분이다. 2016.12.31. 이전은 시행본·부칙 대조(2027-01-02 · ST-11).
+ * 2000년 이전은 확인 필요. K-OTC 거래 벤처기업은 `VENTURE_KOTC_MAJOR_THRESHOLDS`.
  */
 export const UNLISTED_MAJOR_THRESHOLDS: MajorShareholderThreshold[] = [
-  // 2020.4.1.~ 현재 (현행 §167의8①2호 KoreanLaw MCP 직접 확인 — 2026-05-17 F-6)
-  // 가목: 지분율 4% / 나목: 시총 10억원
-  //   (§178①에 따라 거래되는 벤처기업 주식은 40억원 — `getMajorShareholderThreshold` 분기)
+  // 2020.4.1.~ 현재 — 가목 지분율 4% / 나목 시총 10억원
   { from: new Date("2020-04-01"), shareRatioThreshold: 0.04, marketCapThreshold: 1_000_000_000 },
-  // 2018.4.1.~ 2020.3.31. (시총 25억→15억 완화 — WebSearch 검증 2026-05-17 F-6)
+  // 2018.4.1.~ 2020.3.31.
   { from: new Date("2018-04-01"), shareRatioThreshold: 0.04, marketCapThreshold: 1_500_000_000 },
-  // 2017.1.1.~ 2018.3.31. (시총 50억→25억 완화 — WebSearch 검증 2026-05-17 F-6)
+  // 2017.1.1.~ 2018.3.31.
   { from: new Date("2017-01-01"), shareRatioThreshold: 0.04, marketCapThreshold: 2_500_000_000 },
-  // 2016.4.1.~ 2016.12.31. (F-03 — 교재 §3장 이미지 48 ⑤ 비상장 2%/50억, KoreanLaw 미검증)
-  // 2016.1.1.~3.31. 구간은 교재 미명시 → 추정 금지, 현행 행(4%/50억) 유지
-  { from: new Date("2016-04-01"), shareRatioThreshold: 0.02, marketCapThreshold: 5_000_000_000 },
-  // 2013.1.1.~ 2016.3.31. (구간 단축, 시총 50억 추정·법제처 부칙 미확인)
-  // F-6 정정 (2026-05-17): 지분율 0.02 → 0.04 — 비상장은 §157 코스닥 2% 패턴 잘못 차용 정정
-  { from: new Date("2013-01-01"), shareRatioThreshold: 0.04, marketCapThreshold: 5_000_000_000 },
-  // ~2012.12.31. fallback (법제처 부칙 미확인)
-  // F-6 정정 (2026-05-17): 지분율 0.02 → 0.05 — §94①3 나목 일반 5% 보수적 fallback
+  // 2014.1.1.~ 2016.12.31. (비상장 부분의 2016 개정은 2017.1.1. 시행 — 제26982호 부칙 §1)
+  { from: new Date("2014-01-01"), shareRatioThreshold: 0.02, marketCapThreshold: 5_000_000_000 },
+  // 2000.~ 2013.12.31.
+  { from: new Date("2000-01-01"), shareRatioThreshold: 0.03, marketCapThreshold: 10_000_000_000 },
+  // 2000년 이전 — 확인 필요
   { from: new Date("1900-01-01"), shareRatioThreshold: 0.05, marketCapThreshold: Infinity },
 ];
+
+/**
+ * §178①에 따라 거래되는(K-OTC) 벤처기업 비상장주식의 구간표. 2005.8.4. 이전은 일반 표를 그대로 쓴다.
+ * 2017.1.1. 이후는 지분율이 일반 비상장과 같고 시총만 40억원이다(영 §167의8①2호 나목 괄호).
+ */
+export const VENTURE_KOTC_MAJOR_THRESHOLDS: MajorShareholderThreshold[] = [
+  { from: new Date("2017-01-01"), shareRatioThreshold: 0.04, marketCapThreshold: 4_000_000_000 },
+  { from: new Date("2014-01-01"), shareRatioThreshold: 0.04, marketCapThreshold: 4_000_000_000 },
+  { from: new Date("2006-01-01"), shareRatioThreshold: 0.05, marketCapThreshold: 5_000_000_000 },
+  // 시가총액은 부칙 ③에 따라 그 사업연도 말까지 종전 100억(코스닥 행과 같다)
+  { from: new Date("2005-08-05"), shareRatioThreshold: 0.05, marketCapThreshold: 10_000_000_000 },
+];
+
+/** 지분율·시가총액 중 하나라도 임계에 닿는가 */
+export function meetsMajorThreshold(
+  threshold: Pick<MajorShareholderThreshold, "shareRatioThreshold" | "marketCapThreshold">,
+  shareRatio: number,
+  marketCap: number,
+): boolean {
+  return shareRatio >= threshold.shareRatioThreshold || marketCap >= threshold.marketCapThreshold;
+}
+
+const matchRow = (table: MajorShareholderThreshold[], transferDate: Date) => {
+  const sorted = [...table].sort((a, b) => b.from.getTime() - a.from.getTime());
+  return sorted.find((t) => transferDate >= t.from);
+};
+
+/** 벤처 K-OTC 구간 — 해당하지 않으면 undefined */
+const ventureRow = (
+  marketType: string,
+  transferDate: Date,
+  options?: { isVentureCompany?: boolean; isKOTCTrading?: boolean },
+) =>
+  marketType === "unlisted" && options?.isVentureCompany && options?.isKOTCTrading
+    ? matchRow(VENTURE_KOTC_MAJOR_THRESHOLDS, transferDate)
+    : undefined;
 
 /**
  * 시장 타입 + **양도일**로 대주주 임계 조회 — 시기별 가장 최근 적용 임계를 반환.
@@ -201,18 +222,13 @@ export function getMajorShareholderThreshold(
   }
 
   // 최신 from 순 정렬 후 transferDate >= from인 첫 번째 (그 날을 **포함**한 이후 양도분)
-  const sorted = [...thresholds].sort((a, b) => b.from.getTime() - a.from.getTime());
-  const match = sorted.find((t) => transferDate >= t.from) ?? sorted[sorted.length - 1];
+  const match = matchRow(thresholds, transferDate) ?? thresholds[thresholds.length - 1];
 
   // 비상장 벤처기업 분기 (§167의8①2호 나목 **본문 괄호**)
   //   요건 3개의 곱: 비상장 × 자본시장법령 §178①에 따라 거래 × 벤처기업
-  if (marketType === "unlisted" && options?.isVentureCompany && options?.isKOTCTrading) {
-    return {
-      ...match,
-      marketCapThreshold: 4_000_000_000, // 시총 40억
-      ruleSource: "§167의8①2호_벤처",
-      isVentureRule: true,
-    };
+  const venture = ventureRow(marketType, transferDate, options);
+  if (venture) {
+    return { ...venture, ruleSource: "§167의8①2호_벤처", isVentureRule: true };
   }
 
   // 일반 분기 — ruleSource·isVentureRule 동적 부착
@@ -234,15 +250,9 @@ export function getMajorShareholderThreshold(
 export function resolveThresholdFromDate(
   marketType: "kospi" | "kosdaq" | "konex" | "unlisted",
   transferDate: Date,
+  options?: { isVentureCompany?: boolean; isKOTCTrading?: boolean },
 ): string {
-  const table =
-    marketType === "kospi" ? KOSPI_MAJOR_THRESHOLDS :
-    marketType === "kosdaq" ? KOSDAQ_MAJOR_THRESHOLDS :
-    marketType === "konex" ? KONEX_MAJOR_THRESHOLDS :
-    UNLISTED_MAJOR_THRESHOLDS;
-  const sorted = [...table].sort((a, b) => b.from.getTime() - a.from.getTime());
-  const match = sorted.find((t) => transferDate >= t.from) ?? sorted[sorted.length - 1];
-  return match.from.toISOString().slice(0, 10);
+  return getMajorShareholderThreshold(marketType, transferDate, options).from.toISOString().slice(0, 10);
 }
 
 // ============================================================

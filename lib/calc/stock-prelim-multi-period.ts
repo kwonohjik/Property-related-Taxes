@@ -12,7 +12,7 @@
  * 범위: 국내 주식(§105①2호 반기)만. 국외주식은 예정신고 대상이 아니고(§105① 본문 괄호), 기타자산은 달 단위
  * (§105①1호)라 이번 측정 범위 밖이다 — 기간 판정에서 뺀다.
  */
-import { resolvePreliminaryClause } from "./stock-filing-type";
+import { preliminaryPeriodOf, resolvePreliminaryClause } from "./stock-filing-type";
 
 export interface PrelimPeriodItem {
   /** 양도일 `YYYY-MM-DD` (분할 매도는 가장 이른 매도 lot — `effectiveTransferDate`) */
@@ -21,7 +21,7 @@ export interface PrelimPeriodItem {
 }
 
 export interface PrelimMultiPeriod {
-  /** 합산된 종목이 걸친 반기, 시간순 (예: `2025년 상반기`) */
+  /** 합산된 종목이 걸친 신고기간, 시간순 (예: `2025년 상반기` · 2017.12.31. 이전은 `2017년 1분기`) */
   periods: string[];
 }
 
@@ -32,19 +32,14 @@ export function judgePrelimMultiPeriod(
   // 미지정 = 예정신고 (3중 패턴 default — store·Step3 와 같다)
   if ((filingType || "preliminary") !== "preliminary") return undefined;
 
-  const keys = new Set<string>();
+  const periods = new Map<string, string>();
   for (const it of items) {
     if (resolvePreliminaryClause(it.marketType) !== "105-1-2") continue;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(it.transferDate)) continue;
-    const year = it.transferDate.slice(0, 4);
-    keys.add(`${year}-${Number(it.transferDate.slice(5, 7)) <= 6 ? 1 : 2}`);
+    const period = preliminaryPeriodOf("105-1-2", it.transferDate);
+    if (period) periods.set(period.key, period.label);
   }
-  if (keys.size < 2) return undefined;
+  if (periods.size < 2) return undefined;
 
-  return {
-    periods: [...keys].sort().map((k) => {
-      const [y, h] = k.split("-");
-      return `${y}년 ${h === "1" ? "상반기" : "하반기"}`;
-    }),
-  };
+  return { periods: [...periods.keys()].sort().map((k) => periods.get(k)!) };
 }

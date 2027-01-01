@@ -66,7 +66,7 @@ function renderMarketCapHelper() {
       tradingHalt={false}
       selfOwnedShares="1000"
       combinedOwnedShares="0"
-      isLargestShareholderGroup={false}
+      includeCombined={false}
       onFill={() => {}}
     />,
   );
@@ -164,7 +164,7 @@ describe("키움 자동조회 무한 스피너 anchor", () => {
         tradingHalt={false}
         selfOwnedShares="1000"
         combinedOwnedShares="0"
-        isLargestShareholderGroup={false}
+        includeCombined={false}
         onFill={onFill}
       />,
     );

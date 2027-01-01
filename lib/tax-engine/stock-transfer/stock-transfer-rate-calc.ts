@@ -16,6 +16,8 @@ import {
 } from "@/lib/tax-engine/legal-codes/stock";
 import { STOCK_FOREIGN_RATE, STOCK_FOREIGN_SME_RATE } from "@/lib/tax-engine/legal-codes/stock";
 import { STOCK_FOREIGN } from "@/lib/tax-engine/legal-codes/stock";
+import { resolveMajorStockFlatRate, type MajorFlatRate } from "./stock-major-rate-era";
+import { applyRate } from "../tax-utils";
 
 // ============================================================
 // 세율 적용 결과 타입
@@ -36,6 +38,8 @@ export interface RateCalcResult {
    * 계획서 `docs/00-pm/stock-major-shareholder-bracket-unit.plan.md`.
    */
   majorProgressiveBase?: number;
+  /** 대주주 단일세율(연혁 — ST-10)을 적용했으면 그 세율·근거. 누진공제가 없고 3억 구간 합산 대상이 아니다 */
+  majorFlatRate?: MajorFlatRate;
 }
 
 // ============================================================
@@ -113,11 +117,14 @@ export function applyMajorProgressiveRate(taxBase: number): {
  * 내보내되, 호출자가 **§102① 호 그룹별로 코어를 따로 돌려** 그룹 간 통산을 차단한다.
  *
  * 반환값은 `offsetLossesCore`의 `rateKey`로 그대로 쓰인다.
+ *
+ * `majorFlatRate` — 대주주 단일세율 구간(ST-10)이면 그 세율. 비대주주 10·20%와 「같은 세율」이 된다.
  */
 export function resolveStockRateKey(
   taxCategory: StockTransferResult["taxCategory"],
   isSmallMediumEnterprise: boolean,
   isShortTermHolding: boolean,
+  majorFlatRate?: number,
 ): string {
   switch (taxCategory) {
     // 기타자산 — §55① 누진(§104①9호는 +10%p). §102①1호 그룹이라 주식과 섞이지 않는다.
@@ -138,7 +145,9 @@ export function resolveStockRateKey(
     // 대주주 — 가목1) 비중소 1년미만 30% / 가목2) 20∼25% 누진
     case "listed_major":
     case "unlisted_major":
-      return !isSmallMediumEnterprise && isShortTermHolding ? "30" : "20_25";
+      if (!isSmallMediumEnterprise && isShortTermHolding) return "30";
+      if (majorFlatRate !== undefined) return majorFlatRate === 0.1 ? "10" : "20";
+      return "20_25";
 
     // 국외주식 §104①12호 — 나목 20%. 국내 비대주주 비중소(20%)와 **같은 축**이다
     // (서식 부표 2에서 코드 61과 42·22가 모두 20%, 작성요령 7번 「국내ㆍ국외주식 … 통산액」).
@@ -290,6 +299,17 @@ export function applyStockTaxRate(
           calculatedTax: Math.floor(taxBase * STOCK_SHORT_TERM_RATE),
           appliedRuleRef: STOCK.SECTION_104_1_11_GA_1_SHORT_TERM,
           isShortTermRate: true,
+        };
+      }
+      // 연혁 단일세율(2019.12.31. 이전 중소기업 · 2017.12.31. 이전 중소기업 외) — 누진표를 타지 않는다
+      const flat = resolveMajorStockFlatRate(transferDate, isSmallMediumEnterprise, isShortTermHolding);
+      if (flat) {
+        return {
+          appliedRate: flat.rate,
+          calculatedTax: applyRate(taxBase, flat.rate),
+          appliedRuleRef: flat.basis,
+          isShortTermRate: false,
+          majorFlatRate: flat,
         };
       }
       // §104①11 가목 2): 그 외 대주주 → 누진 (3억 이하 20% / 초과 25%)

@@ -91,8 +91,10 @@ export function rateGroupLabel(r: StockTransferResult): string {
   const key = resolveStockRateKey(
     r.taxCategory,
     // 중소기업 축은 결과에 남지 않는다 — 세율에서 역산한다(10%면 중소, 20%면 비중소).
-    r.appliedRate === 0.1,
+    // 대주주 단일세율(연혁)이 1년 미만에 걸리는 것은 중소기업뿐이다(비중소 1년 미만은 30%).
+    r.appliedRate === 0.1 || (!!r.majorFlatRate && r.isShortTermHolding),
     r.isShortTermHolding,
+    r.majorFlatRate?.rate,
   );
   const LABEL: Record<string, string> = {
     "10": "10% 그룹",
@@ -103,6 +105,9 @@ export function rateGroupLabel(r: StockTransferResult): string {
     other_asset_progressive_nbl: "기타자산 §104①9호 (③란 합산 제외)",
     exempt_or_out_of_scope: "비과세·범위 밖",
   };
+  // 대주주 단일세율의 20%는 비대주주·국외주식과 «같은 세율»이라 한 묶음이다(영 §167의2①1호)
+  if (r.majorFlatRate && key === "20") return "20% 그룹 (대주주 단일세율 포함)";
+  if (r.majorFlatRate && key === "10") return "10% 그룹 (대주주 단일세율 포함)";
   return LABEL[key] ?? key;
 }
 
@@ -232,6 +237,10 @@ export function rateLabel(result: StockTransferResult): string {
   }
   const otherAssetBasis = progressiveBasisLabel(result);
   if (otherAssetBasis) return `${pct}% (${otherAssetBasis})`;
+  // ST-10 — 2019.12.31. 이전 양도의 대주주 단일세율은 현행 가목 라벨과 근거가 다르다
+  if (result.majorFlatRate && result.appliedRate === result.majorFlatRate.rate) {
+    return `${result.majorFlatRate.rate * 100}% (${result.majorFlatRate.basis})`;
+  }
   if (result.appliedRate === 0.30) return "30% (§104①11 가목1) 단기)";
   if (result.appliedRate === 0.20) return "20% (§104①11 가목2) / 나목2))";
   if (result.appliedRate === 0.10) return "10% (§104①11 나목1) 중소)";
@@ -288,6 +297,17 @@ export function filingDeadlineRow(
     };
   }
   const domestic = items.filter((i) => !isForeignStockCategory(i));
+  // 2017.12.31. 이전 양도의 예정신고는 분기 말일 기준(echo가 없는 과거 저장 결과는 반기)
+  const stocks = domestic.filter((i) => !isOtherAssetStock(i));
+  const quarterCount = stocks.filter((i) => i.preliminaryBasis === "quarter").length;
+  const periodEnd =
+    quarterCount === 0
+      ? "반기 말일 + 2개월"
+      : quarterCount === stocks.length
+        ? "분기 말일 + 2개월"
+        : "2017.12.31. 이전 양도분은 분기 말일, 2018.1.1. 이후는 반기 말일 + 2개월";
+  const periodBasisWord =
+    quarterCount === 0 ? "반기" : quarterCount === stocks.length ? "분기" : "분기·반기";
   const otherCount = domestic.filter(isOtherAssetStock).length;
   if (otherCount > 0 && otherCount === domestic.length) {
     return {
@@ -302,13 +322,13 @@ export function filingDeadlineRow(
       basis: "§105①1호·2호 (종목별)",
       text:
         "예정신고: 기타자산 주식(§94①4호)은 양도일이 속하는 달의 말일 + 2개월(§105①1호), " +
-        "그 밖의 주식은 반기 말일 + 2개월(§105①2호) / 확정신고: 다음연도 5월 31일",
+        `그 밖의 주식은 ${periodEnd}(§105①2호) / 확정신고: 다음연도 5월 31일`,
     };
   }
   return {
     label: "32. 신고기한",
-    basis: "§105①2호 (양도일 반기 말일 + 2개월)",
-    text: "예정신고: 반기 말일 + 2개월 / 확정신고: 다음연도 5월 31일",
+    basis: `§105①2호 (양도일 ${periodBasisWord} 말일 + 2개월)`,
+    text: `예정신고: ${periodEnd} / 확정신고: 다음연도 5월 31일`,
   };
 }
 

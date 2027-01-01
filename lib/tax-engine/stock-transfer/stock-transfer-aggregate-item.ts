@@ -144,6 +144,8 @@ export function createAggregateItemProcessor(ctx: {
         taxBase: taxBaseAfterDeduction,
         appliedRate: rateResult.appliedRate,
         progressiveDeduction: rateResult.progressiveDeduction,
+        // 통산·공제 뒤 과세표준이 0이면 종목 단독 계산의 값(같은 양도일 축)을 둔다
+        majorFlatRate: taxBaseAfterDeduction > 0 ? rateResult.majorFlatRate : r.majorFlatRate,
         calculatedTax: newCalculatedTax,
         underReportPenalty: newFinalize.underReportPenalty,
         latePaymentPenalty: newFinalize.latePaymentPenalty,

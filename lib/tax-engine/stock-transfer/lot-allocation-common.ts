@@ -11,6 +11,7 @@ import {
   STOCK_NON_MAJOR_NON_SME_RATE,
 } from "@/lib/tax-engine/legal-codes/stock";
 import { STOCK_MAJOR_PROGRESSIVE_BRACKETS } from "./stock-rate-tables";
+import { resolveMajorStockFlatRate } from "./stock-major-rate-era";
 import { accrueLotCarryoverExpense } from "./stock-carryover";
 
 /**
@@ -40,12 +41,14 @@ export interface RemainingAcqLot extends AcquisitionLot {
  * @param taxCategory 비대주주는 단일 세율
  * @param isMajorAndNonSME 대주주+비SME 게이트
  * @param isSME 중소기업 (비대주주 분기에서 단일 세율 결정용)
+ * @param saleDate 대주주 연혁 단일세율(ST-10) 판정용 양도일
  */
 export function applySubLotRate(
   perLotGain: number,
   isShortTerm: boolean,
   isMajorAndNonSME: boolean,
   isSME: boolean,
+  saleDate: Date,
 ): { appliedRate: number; subLotTax: number } {
   if (perLotGain <= 0) {
     // 양도손실 sub-lot — 세율 적용 안 함 (taxBase 안분 시 0)
@@ -60,6 +63,8 @@ export function applySubLotRate(
         subLotTax: Math.floor(perLotGain * STOCK_SHORT_TERM_RATE),
       };
     }
+    const flat = resolveMajorStockFlatRate(saleDate, isSME, false);
+    if (flat) return { appliedRate: flat.rate, subLotTax: Math.floor(perLotGain * flat.rate) };
     // §104①11호 가목 2) 누진 — perLotGain 기반 미리 계산 (taxBase 안분 후 메인 엔진에서 정확 계산)
     const { rate, tax } = applyProgressive(perLotGain);
     return { appliedRate: rate, subLotTax: tax };

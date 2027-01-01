@@ -87,9 +87,10 @@ describe("ST-01 케이스 매트릭스", () => {
     ["A16 2023년 1%·9.9억", { ...Y2023, selfMarketCap: 9.9 * EOK }, 0],
     ["A17 2023년 1%·10억", { ...Y2023, selfMarketCap: 10 * EOK }, 85_000_000],
     ["A18 2024-01-02 1%·20억", { transferDate: new Date("2024-01-02"), priorYearEndDate: new Date("2023-12-31"), selfMarketCap: 20 * EOK }, 0],
-    ["A19 최대주주 아님 본인 1%·합산 4.5%", { combinedShareRatio: 0.045, combinedMarketCap: EOK }, 40_000_000],
+    // ST-03(Q-2) — 비상장은 최대주주가 아니어도 세율 판정(§167의8①2호)에 합산한다 → 대주주 세율
+    ["A19 최대주주 아님 본인 1%·합산 4.5%", { combinedShareRatio: 0.045, combinedMarketCap: EOK }, 85_000_000],
     ["A20 본인 30%·합산 0", { selfShareRatio: 0.3, combinedShareRatio: 0, combinedMarketCap: 0 }, 85_000_000],
-    ["A21 본인 1%·합산 1%·50억", { combinedShareRatio: 0.01, combinedMarketCap: 50 * EOK }, 40_000_000],
+    ["A21 본인 1%·합산 1%·50억", { combinedShareRatio: 0.01, combinedMarketCap: 50 * EOK }, 85_000_000],
   ] as [string, Partial<StockTransferInput>, number][])("%s", (_n, over, expected) => {
     expect(tax(over)).toBe(expected);
   });

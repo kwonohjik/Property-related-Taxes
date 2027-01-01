@@ -75,6 +75,9 @@ export function stockDeadlineClause(f: StockDeadlineFacts): StockDeadlineClause 
   return f.marketType === "other_asset" || hasSection94_4 ? "105-1-1" : "105-1-2";
 }
 
+/** §105①2호 분기 예정신고의 마지막 양도연도 (2018.1.1.부터 반기 — 법률 제14389호 부칙 §1·§8) */
+const QUARTERLY_PRELIMINARY_LAST_YEAR = 2017;
+
 /** `month1`(1~12, 넘치면 다음 해) 달의 말일 */
 function endOfMonth(year: number, month1: number): Date {
   return new Date(Date.UTC(year, month1, 0));
@@ -90,8 +93,24 @@ export function stockStatutoryDeadline(clause: StockDeadlineClause, transferDate
   if (clause === "110-1") return stockFinalReturnDeadline(transferDate);
   if (clause === "105-1-3") return endOfMonth(y, m + 3);
   if (clause === "105-1-1") return endOfMonth(y, m + 2);
-  const base = y <= 2017 ? Math.ceil(m / 3) * 3 : m <= 6 ? 6 : 12;
+  const base = y <= QUARTERLY_PRELIMINARY_LAST_YEAR ? Math.ceil(m / 3) * 3 : m <= 6 ? 6 : 12;
   return endOfMonth(y, base + 2);
+}
+
+/** 예정신고 기한의 기준 — 표시·안내·분할 게이트가 `stockStatutoryDeadline`과 같은 축을 쓴다. 국외·부담부증여는 없다 */
+export function stockPreliminaryBasis(
+  clause: StockDeadlineClause,
+  transferDate: Date,
+): "month" | "quarter" | "half" | undefined {
+  if (clause === "105-1-1") return "month";
+  if (clause !== "105-1-2") return undefined;
+  return transferDate.getUTCFullYear() <= QUARTERLY_PRELIMINARY_LAST_YEAR ? "quarter" : "half";
+}
+
+/** 결과 echo — 기준이 없으면 키를 싣지 않는다(정상 경로와 비과세 조기 반환이 함께 쓴다) */
+export function stockPreliminaryBasisEcho(f: StockDeadlineFacts): { preliminaryBasis?: "month" | "quarter" | "half" } {
+  const basis = stockPreliminaryBasis(stockDeadlineClause(f), f.transferDate);
+  return basis ? { preliminaryBasis: basis } : {};
 }
 
 /** 가산세 신고축 가운데 감면 판정에 쓰는 값 */

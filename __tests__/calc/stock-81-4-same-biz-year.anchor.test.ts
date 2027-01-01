@@ -92,6 +92,7 @@ function unlisted(acquisitionDate: string, o: Partial<StockTransferFormData> = {
     isMajorShareholder: true,
     selfShareRatio: "20",
     selfMarketCap: "0",
+    combinedShareRatio: "0", combinedMarketCap: "0",
     totalIssuedShares: "40000",
     priorYearEndDate: "2024-12-31",
     acquisitionDate,
@@ -201,6 +202,7 @@ function giftItem(acquisitionDate: string, over: Partial<BurdenedGiftStockTransf
     unlistedStockData: { totalShares: 100_000, ownedShares: 10_000 },
     burdenedGiftStockTransferTax: {
       marketType: "unlisted",
+      combinedShareRatioPercent: 0, combinedMarketCap: 0,
       acquisitionDate,
       acquisitionMode: "estimated",
       transferYearNetIncomePerShare: 150_000,

@@ -314,6 +314,7 @@ describe("비상장 비대주주 — 10%/20% 단일세율", () => {
     const result = calculateStockTransferTax(baseUnlistedInput({
       selfShareRatio: 0.001, // 0.1% → 비대주주 (시총 요건도 미달 가정)
       selfMarketCap: 0,
+      combinedShareRatio: 0.001, // ST-03 — 비상장은 토글 없이 합산값으로도 판정한다
       isSmallMediumEnterprise: true,
       // 비상장은 시총 요건 없음 → isMajorShareholder로 override
       isMajorShareholder: false,
@@ -326,6 +327,7 @@ describe("비상장 비대주주 — 10%/20% 단일세율", () => {
     const result = calculateStockTransferTax(baseUnlistedInput({
       selfShareRatio: 0.001,
       selfMarketCap: 0,
+      combinedShareRatio: 0.001,
       isSmallMediumEnterprise: false,
       isMajorShareholder: false,
     }));

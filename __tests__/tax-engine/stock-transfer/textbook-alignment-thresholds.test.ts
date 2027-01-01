@@ -35,10 +35,10 @@ describe("Phase A — 2016.4.1. 시기 경계 매트릭스 행 신설", () => {
     });
   });
 
-  describe("PHA-03: KOSDAQ 2016-03-31 현행 행 유지 (2013.8.29~ 행 매칭)", () => {
-    it("priorYearEndDate=2016-03-31, kosdaq → 2% / 40억", () => {
+  describe("PHA-03: KOSDAQ 2016-03-31 (2014.1.1.~ 행 — 제24356호 부칙 §22②)", () => {
+    it("priorYearEndDate=2016-03-31, kosdaq → 4% / 40억", () => {
       const t = getMajorShareholderThreshold("kosdaq", new Date("2016-03-31"));
-      expect(t.shareRatioThreshold).toBe(0.02);
+      expect(t.shareRatioThreshold).toBe(0.04);
       expect(t.marketCapThreshold).toBe(4_000_000_000);
     });
   });
@@ -52,10 +52,10 @@ describe("Phase A — 2016.4.1. 시기 경계 매트릭스 행 신설", () => {
     });
   });
 
-  describe("PHA-05: UNLISTED 2016-03-31 현행 행 유지 (★ v3 추정 금지)", () => {
-    it("priorYearEndDate=2016-03-31, unlisted → 4% / 50억 (교재 미명시 — 현행 유지)", () => {
+  describe("PHA-05: UNLISTED 2016-03-31 (2014.1.1.~ 행 — 비상장 2016 개정은 2017.1.1. 시행)", () => {
+    it("priorYearEndDate=2016-03-31, unlisted → 2% / 50억", () => {
       const t = getMajorShareholderThreshold("unlisted", new Date("2016-03-31"));
-      expect(t.shareRatioThreshold).toBe(0.04);
+      expect(t.shareRatioThreshold).toBe(0.02);
       expect(t.marketCapThreshold).toBe(5_000_000_000);
     });
   });

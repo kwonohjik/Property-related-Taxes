@@ -19,6 +19,7 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
 
 import { gotoStockTransferTax, fillItemThroughStep3, fillByLabel } from "./_helpers/stock-item-fill";
+import { fillCombinedHolding } from "./_helpers/stock-item-fill";
 import { chooseAcqPerShare } from "./_helpers/stock-acq-input-mode";
 
 async function fillDate(scope: Locator, ymd: string, nth = 0) {
@@ -177,6 +178,7 @@ test.describe("주식 다종목 합산신고", () => {
 
     await page.getByPlaceholder("종목명을 입력하세요").fill("혼합종목");
     await page.getByRole("radio", { name: "비상장" }).first().click();
+    await fillCombinedHolding(page);
     await page.getByRole("radio", { name: "분할 양도" }).first().click();
     const lots = ["2024-01-10", "2026-01-05"];
     for (const [i, date] of lots.entries()) {
@@ -201,6 +203,7 @@ test.describe("주식 다종목 합산신고", () => {
 
     await page.getByPlaceholder("종목명을 입력하세요").fill("단기차손종목");
     await page.getByRole("radio", { name: "비상장" }).first().click();
+    await fillCombinedHolding(page);
     await fillDate(page.locator("body"), "2026-01-05", 0);
     await fillDate(page.locator("body"), "2026-06-01", 1);
     await fillByLabel(page, "양도 주식수", "1000");

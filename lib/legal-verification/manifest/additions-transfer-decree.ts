@@ -336,6 +336,13 @@ export const TRANSFER_DECREE_ADDITIONS: VerificationRule[] = [
     keywordMode: "ALL",
   },
   {
+    // 중소·중견 판정 기준일(③ 직전 사업연도 종료일 · ② 중견은 양도일) — 주식 화면 안내
+    id: "TRANSFER_DECREE.STOCK_SME_MIDSIZE_SCOPE",
+    citation: "소득세법 시행령 §157의2",
+    keywords: ["중소기업기본법", "직전 사업연도 종료일 현재", "중견기업"],
+    keywordMode: "ALL",
+  },
+  {
     id: "TRANSFER_DECREE.OVERSEAS_STOCK_SCOPE",
     citation: "소득세법 시행령 §157의3",
     keywords: [

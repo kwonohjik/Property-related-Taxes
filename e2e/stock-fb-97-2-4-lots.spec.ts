@@ -22,6 +22,7 @@
 
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import { gotoStockTransferTax, fillByLabel } from "./_helpers/stock-item-fill";
+import { fillCombinedHolding } from "./_helpers/stock-item-fill";
 
 /** 날짜 FieldCard(연·월·일 세 칸) 채우기 — 라벨이 정확히 일치하는 카드로 한정(`e2e/CLAUDE.md` §1) */
 async function fillDateCard(page: Page, label: string, ymd: [string, string, string]) {
@@ -42,6 +43,7 @@ async function waitHydrated(page: Page) {
 async function fillStep1(page: Page) {
   await page.getByPlaceholder("종목명을 입력하세요").fill("가업상속로트예제");
   await page.getByRole("radio", { name: "비상장" }).first().click();
+  await fillCombinedHolding(page);
   await fillDateCard(page, "취득일", ["2023", "01", "10"]);
   await fillDateCard(page, "양도일", ["2026", "06", "01"]);
   await page.locator('[data-slot="field-card"]').filter({ hasText: "본인 단독 지분율" }).locator("input").first().fill("60");

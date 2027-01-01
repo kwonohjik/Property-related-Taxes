@@ -62,15 +62,15 @@ function input(o: Partial<StockTransferInput> = {}): StockTransferInput {
 const roundTrip = (r: StockTransferResult): StockTransferResult => JSON.parse(JSON.stringify(r));
 
 describe("X-01 시총 기준 없는 시기 — echo null · JSON 왕복 · 카드", () => {
-  // 코스피 2010-06-01 양도 · 지분율 6% 대주주 — 임계표 1999.1.1.~2013.12.31. 행(시총 기준 없음)
+  // 코스피 1999-06-01 양도 · 지분율 6% 대주주 — 임계표 1999.1.1.~1999.12.31. 행(시총 기준 없음 · 2000년부터 100억)
   const major2010 = input({
-    transferDate: D("2010-06-01"), acquisitionDate: D("2008-01-01"), priorYearEndDate: D("2009-12-31"),
-    filingDate: D("2010-08-31"), selfShareRatio: 0.06, combinedShareRatio: 0.06,
+    transferDate: D("1999-06-01"), acquisitionDate: D("1998-01-01"), priorYearEndDate: D("1998-12-31"),
+    filingDate: D("1999-08-31"), selfShareRatio: 0.06, combinedShareRatio: 0.06,
   });
   // 같은 시기 장내 소액주주 — 비과세 분기도 같은 카드를 그린다
   const nonMajor2010 = input({
-    transferDate: D("2010-06-01"), acquisitionDate: D("2008-01-01"), priorYearEndDate: D("2009-12-31"),
-    filingDate: D("2010-08-31"), isMajorShareholder: false, selfShareRatio: 0.0001, combinedShareRatio: 0.0001,
+    transferDate: D("1999-06-01"), acquisitionDate: D("1998-01-01"), priorYearEndDate: D("1998-12-31"),
+    filingDate: D("1999-08-31"), isMajorShareholder: false, selfShareRatio: 0.0001, combinedShareRatio: 0.0001,
   });
 
   it("엔진 결과에 NaN·Infinity가 없다(route finiteJson 500 차단 해소) — 시총 기준은 null", () => {

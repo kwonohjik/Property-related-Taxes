@@ -15,6 +15,7 @@ export function domForm(o: Partial<StockTransferFormData> = {}): StockTransferFo
     ...createInitialStockFormData(),
     securityName: "갑비상장",
     marketType: "unlisted",
+    combinedShareRatio: "0", combinedMarketCap: "0",
     selfShareRatio: "30",
     selfMarketCap: "1000000000",
     priorYearEndDate: "2025-12-31",
