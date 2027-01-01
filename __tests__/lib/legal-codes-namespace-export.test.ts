@@ -141,7 +141,7 @@ const MODULES: ReadonlyArray<{
     symbols: [
       "PROPERTY", "PROPERTY_CAL", "PROPERTY_CONST",
       "PROPERTY_EXEMPT", "PROPERTY_INSTALLMENT_SPLIT_ERAS", "PROPERTY_LAND_SPLIT", "PROPERTY_SEPARATE",
-      "PROPERTY_SEPARATE_CONST",
+      "PROPERTY_SEPARATE_CONST", "jeonseFraudPropertyArticle",
     ],
   },
   {
