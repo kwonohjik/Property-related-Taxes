@@ -244,6 +244,8 @@ export function formatFieldErrors(
   for (const [field, msgs] of Object.entries(fieldErrors)) {
     const fieldLabel = translateField(field);
     for (const msg of msgs) {
+      // `INVALID_INPUT` 400은 대표 문구를 필드에도 싣는다(`lib/api/tax-error-response.ts`) — 두 번 내지 않는다.
+      if (msg === baseMessage) continue;
       lines.push(`• ${fieldLabel}: ${translateMessage(msg)}`);
     }
   }

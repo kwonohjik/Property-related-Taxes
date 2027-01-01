@@ -345,7 +345,7 @@ describe("T27-37 감면 둘 — 부담세액을 정하지 못할 때의 안내",
     expect(r.status).toBe(400);
     expect(r.error.message).toBe(NOTICE);
     expect(r.error.fieldErrors).toEqual({ buyerPaysTransferTax: [NOTICE] });
-    expect(r.shown).toBe(`${NOTICE}\n• 매수자 양도소득세 부담: ${NOTICE}`);
+    expect(r.shown).toBe(NOTICE); // 대표 문구와 같은 필드 문구는 다시 붙이지 않는다
   });
 
   it("안내대로 하나만 고르면 계산된다 — 구간 양끝과 가운데", async () => {
