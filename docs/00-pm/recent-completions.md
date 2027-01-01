@@ -3,6 +3,12 @@
 > CLAUDE.md에서 분리된 최근 완료 작업 이력. 시간순(최신→과거).
 > 안정적인 규칙·아키텍처는 `CLAUDE.md` / 메모리(MEMORY.md) 참조.
 
+## 2027-01-01
+
+- **건물 기준시가 — 2027년 고시 반영** (국세청 고시 제2026-40호, 2027.1.1. 이후 상속개시·증여·양도분).
+  신축가격기준액 860,000→890,000 · 구조지수 #6 90→93 · 용도지수 #41 95→100, #53 90→95 · 위치지수 #27~#29 130·132·134→132·134·136. 잔가율·조정률·기계식주차 산식은 2026년과 같다.
+  다음 해 고시 때 고칠 곳: `lib/tax-engine/data/building-standard-price/`의 지수표 5종 + 연도 상한(`*_MAX_YEAR`·`SCHEME60_MAX_YEAR`) + `building-std-price-form.ts` `MAX_YEAR`. 일부만 고치면 `notice-2026-40-year-2027.anchor.test.ts`가 실패한다.
+
 ## 2026-12-24
 
 - **양도세 — 매수자가 부담하는 양도소득세의 양도가액 합산** (계획서 [transfer-buyer-paid-tax.plan.md](transfer-buyer-paid-tax.plan.md)).
