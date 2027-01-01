@@ -87,11 +87,11 @@ export function expandMultiGeneralBuildings(
     const pushCards = (cards: TransferTaxItemInput[]) => {
       const start = properties.length;
       cards.forEach((card, i) =>
-        properties.push(
-          i === 0
-            ? { ...card, filingPenaltyDetails: item.filingPenaltyDetails, delayedPaymentDetails: item.delayedPaymentDetails }
-            : card,
-        ),
+        properties.push({
+          ...card,
+          orderGroup: item.propertyId ?? `property-${index + 1}`,
+          ...(i === 0 ? { filingPenaltyDetails: item.filingPenaltyDetails, delayedPaymentDetails: item.delayedPaymentDetails } : {}),
+        }),
       );
       cardUnits.push(cards.map((_, i) => start + i));
     };

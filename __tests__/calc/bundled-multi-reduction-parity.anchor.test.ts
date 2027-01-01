@@ -119,6 +119,76 @@ it("총 부담이 같으면 산출세액이 커도 §133 5년 한도를 덜 쓰�
   expect([beatsTieScore(lessLimit, smallerTax), beatsTieScore(smallerTax, lessLimit)]).toEqual([true, false]);
 });
 
+/**
+ * 금액이 같아도 **누구에게 배분했는가**가 두 화면에서 달랐다 — ① §103② 동률 순서(다건만 propertyId 사전순)
+ * ② 원 미만 잔액이 붙는 자산(함께 양도 id `primary`가 사전순 마지막).
+ */
+describe("자산별 · 유형별 배분도 두 화면이 같다 — 같은 순서로 넣으면", () => {
+  const plain = (sale: number, acq: number, extra: J = {}) => bought(sale, acq, { reductions: [], ...extra });
+  const expro = (sale: number, acq: number, selfCultivated: boolean) =>
+    bought(sale, acq, {
+      transferCause: "public_expropriation", expropriationNoticeDate: "2025-01-02",
+      reductions: [{ type: "public_expropriation", expropriationCash: String(sale), expropriationBond: "0", expropriationBondHoldingYears: "none", expropriationApprovalDate: "2025-01-02", expropriationSelfCultivated: selfCultivated }],
+    });
+  /** 일반건물 — 토지 · 건물 카드 두 장(`land#<자산 id>` · `building#<자산 id>`)으로 펼친다. */
+  const building = (sale: number, acq: number) => ({
+    ...expro(sale, acq, false), assetKind: "general_building", gbBuildingAcquisitionCause: "purchase", addressJibun: "서울특별시 종로구 청운동 1-1", regionCode: "",
+    acquisitionDate: "2009-03-01", useEstimatedAcquisition: false, landAcqMode: "actual", buildingAcqMode: "actual", gbLandArea: "100", gbBuildingArea: "200",
+    gbBuildingFootprintArea: "50", gbTransferLandPricePerSqm: "2,000,000", gbTransferBuildingValue: "900,000,000", gbAcqLandPricePerSqm: "1,500,000",
+    gbAcqBuildingValue: "50,000,000", gbZoneType: "general_residential",
+  });
+  const attribution = (r: J) => ({
+    total: [r.calculatedTax, r.reductionAmount, r.determinedTax, r.ruralSurtax, r.totalTax],
+    assets: r.properties.map((p: J) => [
+      p.allocatedBasicDeduction, p.lossOffsetFromSameGroup, p.lossOffsetFromOtherGroup, p.taxBaseShare, p.refCalculatedTax, p.reductionAggregated, p.refDeterminedTax,
+    ]),
+    types: r.reductionBreakdown.map((b: J) => [b.type, b.cappedAggregateReduction]),
+    groups: r.groupTaxes.map((g: J) => [g.groupTaxBase, g.groupCalculatedTax]),
+  });
+
+  it.each([
+    { label: "감면 없는 토지 2건(2억 · 9억)", assets: [plain(200_000_000, 150_000_000), plain(900_000_000, 300_000_000)] },
+    { label: "자경 2건 — 감면 배분 잔액", assets: [bought(150_000_000, 80_000_000), bought(130_000_000, 80_000_000)] },
+    { label: "§77 직접 경작 + 미경작 — 잔액이 농특세를 가른다", assets: [expro(150_000_000, 31_015_845, true), expro(333_333_333, 63_000_001, false)] },
+    { label: "차손 통산 잔액", assets: [plain(200_000_000, 100_000_000), plain(200_000_000, 100_000_000), plain(100_000_000, 150_000_001)] },
+    { label: "토지 + 일반건물 — 카드 id가 자산 순서를 바꾸지 않는다", assets: [expro(453_223_934, 374_773_877, true), building(602_755_272, 328_265_472)] },
+    { label: "같은 금액 3건", assets: [bought(150_000_000, 80_000_000), bought(150_000_000, 80_000_000), bought(150_000_000, 80_000_000)] },
+  ])("$label", async ({ assets }) => {
+    for (const order of [assets, [...assets].reverse()]) {
+      expect(attribution(await multi(order))).toEqual(attribution((await together(order)).r));
+    }
+  });
+
+  it("같은 날 5건 이상 — 한계세율 순 후보를 함께 봐 다건도 함께 양도와 같은 총 납부세액을 낸다", async () => {
+    const of = (sale: number, acq: number, acquisitionDate: string, isNonBusinessLand = false) => plain(sale, acq, { acquisitionDate, isNonBusinessLand });
+    const assets = [
+      of(308_936_094, 308_332_440, "2015-01-01"), of(158_328_776, 156_378_697, "2022-02-02", true), of(151_194_511, 149_926_347, "2026-03-01"),
+      of(341_675_720, 340_874_612, "2022-02-02"), of(137_639_692, 135_637_207, "2022-02-02"), of(204_226_290, 202_978_487, "2026-03-01", true),
+    ];
+    const m = await multi(assets);
+    expect(m.totalTax).toBe(525_847); // 수정 전 다건 1,038,347
+    expect(attribution(m)).toEqual(attribution((await together(assets)).r));
+  });
+
+  it("일반건물 1건 — 카드별 감면 잔액의 자리가 단건 계산기와 같다", async () => {
+    const one = {
+      ...building(1_924_832_690, 238_291_220), gbTransferLandPricePerSqm: "1,361,163", gbTransferBuildingValue: "944,177,048",
+      gbAcqLandPricePerSqm: "1,902,752", gbAcqBuildingValue: "114,669,232",
+    };
+    const cards = (r: J) => Object.fromEntries(r.properties.map((p: J) => [p.propertyId.split("#")[0], p.reductionAggregated]));
+    const single = (await together([one])).r;
+    expect(cards(single)).toEqual({ land: 3_874_290, building: 65_755_043 });
+    expect(cards(await multi([one]))).toEqual(cards(single));
+  });
+
+  it("세액이 같으면 두 화면 모두 한계세율이 높은 자산이 기본공제를 받는다", async () => {
+    const assets = [plain(200_000_000, 150_000_000), plain(900_000_000, 300_000_000)];
+    for (const r of [(await together(assets)).r, await multi(assets)]) {
+      expect(r.properties.map((p: J) => p.allocatedBasicDeduction)).toEqual([0, 2_500_000]);
+    }
+  });
+});
+
 describe("합산 신고서 — 자산별 감면세액의 합 = 합계", () => {
   const columnsOf = (r: J, form: TransferFormData, label: string) => {
     const rows = buildAggregateRows(aggregateToFilingResult(r), { properties: r.properties, aggregated: r, ownershipMap: new Map(), landNatureMap: new Map() }, form);
@@ -127,7 +197,7 @@ describe("합산 신고서 — 자산별 감면세액의 합 = 합계", () => {
   it("산출세액(참고)은 자산 단독 누진이라 감면 칸이 그보다 클 수 있다 — 결정 0", async () => {
     const { r, form } = await together([bought(150_000_000, 80_000_000), bought(130_000_000, 80_000_000, { addressJibun: "강원 원주시 5-5" })]);
     const row = (label: string) => Object.entries(columnsOf(r, form, label)).filter(([k]) => k !== "total").map(([, v]) => v);
-    expect([row("산출세액"), row("감면세액"), row("결정세액")]).toEqual([[6_744_000, 4_590_000], [9_592_917, 6_852_083], [0, 0]]);
+    expect([row("산출세액"), row("감면세액"), row("결정세액")]).toEqual([[6_744_000, 4_590_000], [9_592_916, 6_852_084], [0, 0]]);
   });
   const second = (sale: number, acq: number, extra: J = {}) => bought(sale, acq, { addressJibun: "강원 원주시 5-5", ...extra });
   it.each([

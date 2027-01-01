@@ -33,6 +33,7 @@ import { FilingFormTable } from "@/components/calc/results/transfer/FilingFormTa
 import type { FilingFormTableProps } from "@/components/calc/results/transfer/FilingFormTable";
 import { ReductionDetailCards } from "@/components/calc/results/transfer/ReductionDetailCards";
 import { getRefDeterminedTax } from "@/components/calc/results/MultiTransferTaxSummaryCard";
+import { reductionOverRefTaxNote } from "@/components/calc/results/transfer/DetailedStatementFormulaBuilders";
 import { ValuationDetailCards } from "@/components/calc/results/transfer/ValuationDetailCards";
 import { BurdenedGiftDetailCard } from "@/components/calc/results/transfer/BurdenedGiftDetailCard";
 import { isSaleSplitActual } from "@/components/calc/results/transfer/sale-split-unentered-notice";
@@ -557,9 +558,10 @@ export function PropertyBreakdownAccordion({
                 <DetailRow
                   label="결정세액 (참고)"
                   formula={
-                    breakdown.reductionAggregated > 0
+                    reductionOverRefTaxNote(refCalculatedTax, breakdown.reductionAggregated, breakdown.reductionAmount) ??
+                    (breakdown.reductionAggregated > 0
                       ? `산출세액 ${formatKRW(refCalculatedTax)} - 감면 ${formatKRW(breakdown.reductionAggregated)}`
-                      : `산출세액 ${formatKRW(refCalculatedTax)}`
+                      : `산출세액 ${formatKRW(refCalculatedTax)}`)
                   }
                   legalBasis="소득세법 §92③2호"
                   value={refDeterminedTax}

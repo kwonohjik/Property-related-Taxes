@@ -358,8 +358,19 @@ export function buildAssetRecords(
   // ⚠️ `rateGroup`은 **§104⑤2호(비교과세) 합산 단위**다 — 그 축은 예규가 확정한 「**호**」다.
   //    §102② 차손 통산의 축은 영 §167의2①1호가 정한 「**세율**」이라 **다른 키**를 함께 만든다
   //    (`loss-offset-rate-key.ts` — 두 축이 직교한다는 실측·조문 근거가 그 파일 헤더에 있다).
-  const classified = perAsset.map((pa) => ({
+  // 화면 경로는 자산 사이의 순서를 **자산 번호(입력 순서)** 로 본다(`AssetRecord.sortId`) — 함께 양도의 id(`primary` · `asset-…`)와
+  //   카드 id(`building#<자산 id>`)는 사전순이 자산 번호와 어긋나, 같은 자산을 다건에 같은 순서로 넣었을 때와 원 미만 잔액의 자리가 달라진다.
+  //   한 자산에서 펼친 카드(`orderGroup`)는 첫 카드의 자리를 쓰고 그 안은 propertyId 순이다 — 단건 계산기의 카드 순서와 같다.
+  const byAssetNumber = input.sameDayEqualTaxOrder === "marginalRateThenAssetNumber";
+  const groupStart = new Map<string, number>();
+  input.properties.forEach(({ orderGroup }, i) => {
+    if (orderGroup !== undefined && !groupStart.has(orderGroup)) groupStart.set(orderGroup, i);
+  });
+  const sortIdAt = ({ orderGroup, propertyId }: TransferTaxItemInput, i: number) =>
+    `${String((orderGroup !== undefined ? groupStart.get(orderGroup) : undefined) ?? i).padStart(6, "0")}|${propertyId}`;
+  const classified = perAsset.map((pa, assetIdx) => ({
     ...pa,
+    ...(byAssetNumber ? { sortId: sortIdAt(pa.item, assetIdx) } : {}),
     rateGroup: classifyRateGroup(pa.correctedItem, pa.result),
     lossOffsetRateKey: lossOffsetRateKey({
       ...resolveRateFacts(pa, parseRatesFromMap(pa.rates)),

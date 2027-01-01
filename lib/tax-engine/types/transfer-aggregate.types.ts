@@ -60,6 +60,11 @@ export type TransferTaxItemInput = Omit<
   propertyId: string;
   propertyLabel: string;
   /**
+   * 한 자산에서 펼친 카드 묶음(일반건물 토지 · 건물 카드, 배율 초과분 등) — route가 채우고 ⑫로 받지 않는다.
+   * 화면 경로의 순서(`AssetRecord.sortId`)에서 묶음은 첫 카드의 자리를 쓰고, 묶음 안은 propertyId 순이다.
+   */
+  orderGroup?: string;
+  /**
    * [표시 전용] 이 item의 취득가액을 **서브엔진이 이미 산정한 방식** — 세액에 관여하지 않는다.
    * 겸용 컴패니언 파트 카드는 겸용 엔진이 환산·감정 등으로 낸 값을 **환산 플래그를 끈 실가 item**으로 되먹이므로
    * (`mixed-use-part-cards.ts`) 결과에 산정방식이 남지 않아 명세서가 「실제 거래가액」·「양도비」로 적었다(2026-10-11 #10).
@@ -131,10 +136,11 @@ export interface AggregateTransferInput {
    * 같은 날 양도 묶음에서 **세액이 같은 후보** 사이의 순서 — 유불리가 없는 자리라 결정적 표시 규약일 뿐이다
    * (총 부담·결정세액 불변 · 계획서 `transfer-basic-deduction-bulk-equal-tax-order.plan.md`).
    *
-   * · `propertyId`(기본) — propertyId 사전순. 다건 합산의 정본(입력 순서와 무관).
+   * · `propertyId`(기본) — propertyId 사전순(입력 순서와 무관). 옵션 없이 부르는 엔진 직접 호출이 쓴다.
    * · `marginalRateThenAssetNumber` — 한계세율(자산 단독 `appliedRate`) 높은 자산 → 자산 번호(입력 순서).
-   *   **일괄양도 전용**(2026-10-16 사용자 결정) — 일괄양도의 id(`primary` · `asset-<생성 시각>`)는 사전순이
-   *   화면의 자산 번호와 어긋난다.
+   *   **화면 두 경로(함께 양도 · 다건)가 쓴다** — 같은 자산을 같은 순서로 넣으면 배분이 같아야 한다
+   *   (함께 양도 2026-10-16 · 다건 2027-01-01, 계획서 `transfer-tie-attribution-display.plan.md`).
+   *   이 값은 원 미만 잔액 · 차손 통산 행의 순서도 자산 번호로 바꾼다(`AssetRecord.sortId`).
    */
   sameDayEqualTaxOrder?: "propertyId" | "marginalRateThenAssetNumber";
   /** 과거 4개 과세연도 감면 이력 (§133 5년 누적 한도 계산용, 사용자 직접 입력) */
@@ -214,6 +220,8 @@ export interface PerPropertyBreakdown
   extends TransferReductionDetailSource,
     TransferValuationDetailSource {
   propertyId: string;
+  /** [echo] 통산 행 순서 키 — 화면 경로는 자산 번호. 없으면 `propertyId` 순(§94①4호 교차 통산 `cross-102-2-loss-offset.ts`가 엔진과 같은 순서로 돌 때 읽는다). */
+  orderKey?: string;
   propertyLabel: string;
   isExempt: boolean;
   /**

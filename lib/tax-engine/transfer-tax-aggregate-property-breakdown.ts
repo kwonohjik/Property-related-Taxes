@@ -162,6 +162,7 @@ export function buildPropertyBreakdowns({
 
     return {
       propertyId: r.item.propertyId,
+      ...(r.sortId !== undefined ? { orderKey: r.sortId } : {}),
       propertyLabel: r.item.propertyLabel,
       isExempt: r.result.isExempt,
       isPartialExempt: r.result.isPartialExempt, // [echo] §91② 범위 밖 고지 술어용 (표시 전용)

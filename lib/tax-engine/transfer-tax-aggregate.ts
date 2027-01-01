@@ -188,7 +188,9 @@ function aggregateWithUnits(
     const hit = memo.get(key);
     if (hit) return hit;
     const properties = [...engineProperties];
-    for (const u of swapped) properties.splice(u.start, u.cardsA.length, ...u.cardsA);
+    // A 카드도 B 카드와 같은 자산 묶음(`orderGroup`)이다 — 순서 키가 채택 시나리오에 따라 갈리지 않는다.
+    for (const u of swapped)
+      properties.splice(u.start, u.cardsA.length, ...u.cardsA.map((c, i) => ({ ...c, orderGroup: engineProperties[u.start + i]?.orderGroup })));
     // §127⑦ — 겹치는 세액감면은 신고 전체 세액으로 고른다(한도를 자산들이 나눠 쓴다).
     const cardsBeforeChoice = applyDebtUnits(properties, debtUnits, overrides);
     const { result, properties: chosen, partial } = withFilingReductionChoice(

@@ -236,7 +236,7 @@ export function calculateBundledTransfer(
   const onMixedSellingStd = (assetId: string, price: number) => {
     mixedSellingStd[assetId] = price;
   };
-  const itemsRaw: TransferTaxItemInput[] = apportioned.flatMap<TransferTaxItemInput>((a, idx) => {
+  const buildItems = (a: (typeof apportioned)[number], idx: number): TransferTaxItemInput[] => {
     if (a.assetId === "primary") {
       // 주 자산: engineInput을 복제 + 안분 결과로 양도·취득·필요경비 덮어쓰기
       // 지분 모드: data.totalPropertyTransferPrice는 engineInput에서 이미 상속됨 (...engineInput).
@@ -432,7 +432,9 @@ export function calculateBundledTransfer(
     //   G1 짝 주택과 같은 목록이되 소재지·§154① 단서는 뺀다(독립 토지와 소재지가 다르고, 단서는 첫 자산 거주 섹션 입력 — 계획서 §4).
     if (!reverseUnit && data.householdFactsCompanionAssetId === c.assetId) return built.map((it) => asHouseholdFactsCompanionHouse(it, engineInput));
     return built;
-  });
+  };
+  // 한 자산에서 펼친 카드는 같은 묶음이다(`orderGroup` — 순서 키의 자산 번호).
+  const itemsRaw: TransferTaxItemInput[] = apportioned.flatMap((a, idx) => buildItems(a, idx).map((it) => ({ ...it, orderGroup: a.assetId })));
 
   // 축 B(같은 물건 지분 분할 — 한 사람이 나눠 취득해 전부 양도)는 서버가 다자산 구성에서 도출해 표시한다(#11 — 공유와 구별).
   const markSole = (it: TransferTaxItemInput): TransferTaxItemInput =>
