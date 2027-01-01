@@ -19,6 +19,7 @@ import { UNLISTED_MESSAGES } from "@/lib/tax-engine/stock-transfer/unlisted-mess
 // 필수 키 집합은 ⑫(`stock-transfer-tax-refines.ts`)와 공용 술어 — 한쪽만 고치면 3중 패턴이 깨진다.
 import { requiredUnlistedValuationKeys } from "./stock-transfer-required-inputs";
 import { netAssetOnlyReasonSidesRead } from "./stock-transfer-required-inputs";
+import { isTransferHaltMode } from "./stock-acquisition-std-mode";
 import { isDonorConversionForm } from "./stock-transfer-tax-api-carryover";
 import type { UnlistedValuationKey } from "./stock-transfer-required-inputs";
 // 취득측 전용 경로의 「평가액 계산」 — ④와 같은 술어(한쪽만 열리면 막다른 길 또는 침묵 strip)
@@ -141,7 +142,7 @@ export function validateUnlistedValuationFields(
  * Q-4b — 양도기준시가(1주당 보충평가액)가 0 이하면 환산 산식의 분모가 0이다. ⑫와 같은 술어·문구.
  * 입력이 비어 있으면 필수 오류가 따로 뜨므로 여기서는 보지 않는다. 결산서(full) 모드는 ④ 어댑터와 같은 집계로 잰다.
  */
-function validateTransferSupplementaryPositive(
+export function validateTransferSupplementaryPositive(
   form: StockTransferFormData,
   errors: StockValidationError[],
   niSkip: boolean,
@@ -195,7 +196,7 @@ export function validateSection165_4Era(
   const stdMode = form.acquisitionStdMode;
   const uses165_4 =
     (acquisitionMode === "estimated" &&
-      (!isListed || stdMode === "halt_transfer" || stdMode === "halt_acquisition" || stdMode === "post_listing")) ||
+      (!isListed || isTransferHaltMode(stdMode) || stdMode === "halt_acquisition" || stdMode === "post_listing")) ||
     (acquisitionMode === "sale_case" && !isListed);
   if (isSection165_4EraUnsupported(td)) {
     if (uses165_4) {
@@ -206,7 +207,8 @@ export function validateSection165_4Era(
   const reads = netAssetOnlyReasonSidesRead({
     acquisitionMode,
     listed: isListed,
-    haltAtTransfer: stdMode === "halt_transfer",
+    haltAtTransfer: isTransferHaltMode(stdMode),
+    haltTransferOnly: stdMode === "halt_transfer_only",
     haltAtAcquisition: stdMode === "halt_acquisition",
     acqFaceValueOnly: form.acqFaceValueOnly === true,
     donorConversion: isDonorConversionForm(form),

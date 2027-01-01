@@ -7,7 +7,7 @@
  *
  * E-1: 코스피 상장 + 양도가액 입력 → Step3 inline 카드 표시
  * E-2: 비상장 + 전체 입력 → 계산 후 result 카드 표시
- * E-3: K-OTC + 계산 → 비과세 결과뷰 + STX 카드 표시 (S-3 경로)
+ * E-3: K-OTC(§157③ 대주주 아님) + 계산 → 비과세 결과뷰 + STX 카드 표시 (S-3 경로)
  * E-4: 기타자산 + 과점주주 → STX 카드에 비상장주식 세율로 계산한 세액 + 전제 안내 (C-06)
  * E-6: 상장 비대주주 ATS 거래 → 장내와 같은 비과세·증권거래세 (조특법 §104의4)
  *
@@ -269,7 +269,7 @@ test("E-2: 비상장 + 전체 입력 → 계산 후 결과뷰 STX 카드 표시"
 // E-3: K-OTC 비과세 경로 → result STX 카드 표시 (S-3 경로)
 // ─────────────────────────────────────────────────────────────────
 
-test("E-3: K-OTC 중소·중견 소액주주 비과세 경로 → result STX 카드 표시", async ({ page }) => {
+test("E-3: K-OTC 중소·중견 §157③ 대주주 아님 → 비과세 + result STX 카드 표시", async ({ page }) => {
   test.setTimeout(120_000);
 
   await gotoStockTransferTax(page);
@@ -284,19 +284,15 @@ test("E-3: K-OTC 중소·중견 소액주주 비과세 경로 → result STX 카
     totalIssuedShares: "1000000",
   });
 
-  // K-OTC 거래 토글 ON (CompanyTypeBlock 내 Switch)
+  await page.getByRole("radio", { name: /^중소기업/ }).first().click();
   // switch의 aria-name으로 직접 선택 — "K-OTC 거래 §94①3" (벤처기업 K-OTC와 구분)
-  const kotcSwitch = page.getByRole("switch", { name: /K-OTC 거래 §94/ }).first();
-  if (await kotcSwitch.isVisible({ timeout: 5_000 }).catch(() => false)) {
-    await kotcSwitch.click();
-  }
-  // K-OTC 소액주주 비과세 요건 토글도 ON
-  const kotcMinorSwitch = page
-    .getByRole("switch", { name: /K-OTC 중소|소액주주|중소.중견/ })
-    .first();
-  if (await kotcMinorSwitch.isVisible({ timeout: 3_000 }).catch(() => false)) {
-    await kotcMinorSwitch.click();
-  }
+  await page.getByRole("switch", { name: /K-OTC 거래 §94/ }).first().click();
+
+  // §157③ 합산 입력 — 최대주주 토글을 켜지 않아도 열린다. 1%·1억(기준 4%·50억 미달)
+  const kotc = page.getByTestId("kotc-exclusion-inputs");
+  await kotc.locator('[data-field="combinedShareRatio"] input').fill("1");
+  await kotc.locator('[data-field="combinedMarketCap"] input').fill("100000000");
+  await expect(page.getByTestId("kotc-exclusion-preview")).toContainText("대주주 아님");
 
   // Step2: 양도가액 + 취득가액 + Step3 이동
   await fillStep2AndGoToStep3(page, {
@@ -305,10 +301,17 @@ test("E-3: K-OTC 중소·중견 소액주주 비과세 경로 → result STX 카
   });
 
   // Step3: 신고일 입력 + 결과 보기 → API 대기
+  const request = page.waitForRequest(
+    (r) => r.url().includes("/api/calc/stock-transfer") && r.method() === "POST",
+  );
   await fillStep3FilingDateAndGoToResult(page, { filingDate: "2026-08-31" });
+  const body = (await request).postDataJSON();
+  expect(body).not.toHaveProperty("isListedSmallShareholder");
+  expect(body).toMatchObject({ isKOTCTrading: true, combinedMarketCap: 100_000_000 });
 
-  // K-OTC 비과세 결과 확인 (이 경우 isExempt = true)
-  await expect(page.getByText(/비과세|면제/).first()).toBeVisible({ timeout: 20_000 });
+  // K-OTC 비과세 결과 확인
+  await expect(page.getByText(/K-OTC 중소·중견 소액주주 비과세/).first()).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByTestId("kotc-exclusion-result").first()).toContainText("대주주 아님");
 
   // 비과세 경로에도 STX 카드가 표시되는지 확인 (S-3 — buildExemptResult STX echo)
   await expect(page.getByText("증권거래세 (정보용)").first()).toBeVisible({ timeout: 5_000 });

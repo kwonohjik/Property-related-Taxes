@@ -169,10 +169,10 @@ describe("케이스 16 — K-OTC 중소·중견 소액주주 (§94①3 나목 �
     expect(result.isExempt).toBe(true);
   });
 
-  it("C16-06: K-OTC + 중소 + 대주주 → 과세 (소액주주 조건 불충족)", () => {
+  it("C16-06: K-OTC + 중소 + 대주주(영 §157③ 지분 4% 이상) → 과세", () => {
     const result = calculateStockTransferTax({
       ...kotcSmeInput,
-      isListedSmallShareholder: false,
+      selfShareRatio: 0.05,
       isMajorShareholder: true,
     });
     expect(result.isExempt).toBe(false);

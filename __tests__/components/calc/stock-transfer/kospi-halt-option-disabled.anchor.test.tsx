@@ -43,20 +43,22 @@ function stdModeInput(value: string): HTMLInputElement | null {
 }
 
 describe("KHU — 코스피에서 거래정지 옵션은 고를 수 없다", () => {
-  it("KHU-1: 코스피 — halt 2개는 disabled, 나머지 2개는 살아 있다", () => {
+  it("KHU-1: 코스피 — halt 3개는 disabled, 나머지 2개는 살아 있다", () => {
     renderStep2("kospi");
     expect(stdModeInput("halt_transfer")?.disabled).toBe(true);
+    expect(stdModeInput("halt_transfer_only")?.disabled).toBe(true);
     expect(stdModeInput("halt_acquisition")?.disabled).toBe(true);
     // 같은 그룹의 형제까지 함께 막지 않았는지 — 좁히기가 이웃을 먹는 것을 차단
     expect(stdModeInput("monthly_avg")?.disabled).toBe(false);
     expect(stdModeInput("post_listing")?.disabled).toBe(false);
   });
 
-  it("KHU-2: 코스닥·코넥스 — halt 2개가 그대로 살아 있다 (구별력 짝)", () => {
+  it("KHU-2: 코스닥·코넥스 — halt 3개가 살아 있다 (구별력 짝)", () => {
     for (const mt of ["kosdaq", "konex"]) {
       cleanup();
       renderStep2(mt);
       expect(stdModeInput("halt_transfer")?.disabled, mt).toBe(false);
+      expect(stdModeInput("halt_transfer_only")?.disabled, mt).toBe(false);
       expect(stdModeInput("halt_acquisition")?.disabled, mt).toBe(false);
     }
   });

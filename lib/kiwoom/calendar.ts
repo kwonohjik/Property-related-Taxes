@@ -1,14 +1,14 @@
 /**
  * KRX 거래일 캘린더 헬퍼.
  *
- * 1차 판정: 평일(월~금) + KRX_HOLIDAYS_2020_2026 정적 fixture 미포함.
+ * 1차 판정: 평일(월~금) + `data/krx-holidays.ts`의 휴장일(2020~2027) 미포함.
  * 2차 판정(범위 밖 또는 임시휴장 갱신): 키움 ka10081 응답 자체가 거래일만 반환 — 호출 측 책임.
  *
  * 정책: 자동 fallback 채움 금지 (`feedback_no_silent_apportion_fallback`).
  *      여기서는 단순 판정만 제공하며, "잘 모르겠음" 일자는 calendar.ts가 임의로 거래일로 처리하지 않는다.
  */
 
-import { KRX_HOLIDAYS_2020_2026, KRX_HOLIDAY_FIXTURE_RANGE } from "./data/krx-holidays-2020-2026";
+import { KRX_HOLIDAYS, KRX_HOLIDAY_FIXTURE_RANGE } from "./data/krx-holidays";
 import { isYearEndNonTrading } from "./year-end-holiday";
 
 /**
@@ -41,7 +41,7 @@ export function isWeekend(iso: string): boolean {
 }
 
 export function isKrxHolidayInFixture(iso: string): boolean {
-  return KRX_HOLIDAYS_2020_2026.has(iso);
+  return KRX_HOLIDAYS.has(iso);
 }
 
 /**

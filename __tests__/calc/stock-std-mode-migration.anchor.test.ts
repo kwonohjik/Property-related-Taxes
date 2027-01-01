@@ -112,6 +112,7 @@ const ALL_MODES: readonly AcquisitionStdMode[] = [
   "halt_acquisition",
   "post_listing",
   "halt_transfer",
+  "halt_transfer_only",
 ];
 
 /** 상장 + 환산 폼 — ④가 세 boolean을 싣는 최소 조건 */
@@ -136,6 +137,7 @@ function flags(mode: AcquisitionStdMode) {
     post: body.acquiredBeforeListing,
     haltT: body.tradingHaltAtTransfer,
     haltA: body.tradingHaltAtAcquisition,
+    only: body.tradingHaltTransferOnly,
   };
 }
 
@@ -173,8 +175,14 @@ describe("MAP — acquisitionStdMode → 엔진 boolean 3개 (④ 펼침)", () =
     }
   });
 
+  it("MAP-4b: halt_transfer_only → tradingHaltAtTransfer + 「양도일만」 표지 (표지는 이 값에서만)", () => {
+    expect(flags("halt_transfer_only")).toEqual({ post: false, haltT: true, haltA: false, only: true });
+    for (const mode of ALL_MODES.filter((m) => m !== "halt_transfer_only")) expect(flags(mode).only).toBeUndefined();
+  });
+
+  // 옛 저장 자료에는 「양도일만」 표지가 없었다 — 역산 대상은 종전 네 값이다
   it("MAP-6: MIG와 MAP은 서로의 역이다 (왕복 불변)", () => {
-    for (const mode of ALL_MODES) {
+    for (const mode of ALL_MODES.filter((m) => m !== "halt_transfer_only")) {
       const f = flags(mode);
       expect(
         deriveAcquisitionStdMode({

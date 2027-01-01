@@ -60,7 +60,7 @@ export function fmtDate(d: Date): string {
  * 예: 2023-02-26(일) → 2023-02-24(금)
  *     2024-03-01(금·삼일절) → 2024-02-29(목)
  *     2023-12-29(금·납회) → 2023-12-28(목)
- *     ※ 휴장일 픽스처(2020~2026) 범위 밖 평일은 판정 불가라 그대로 둔다.
+ *     ※ 휴장일 표(2020~2027) 밖의 평일은 판정 불가라 그대로 둔다.
  */
 export function resolvePreTransferAnchor(transferDate: string): string {
   if (!transferDate || !/^\d{4}-\d{2}-\d{2}$/.test(transferDate)) return "";

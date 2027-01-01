@@ -41,7 +41,10 @@ import {
 import { MARKET_LABEL } from "@/components/calc/stock-transfer/market-label";
 import { MajorThresholdTimeline } from "@/components/calc/stock-transfer/MajorThresholdTimeline";
 import { computeAutoIsMajor } from "@/components/calc/stock-transfer/major-sync";
+import { CombinedShareInputs } from "@/components/calc/stock-transfer/CombinedShareInputs";
+import { IssuedSharesReadout } from "@/components/calc/stock-transfer/IssuedSharesReadout";
 import { computeShareRatioAugmentation } from "@/lib/tax-engine/stock-transfer/stock-classification";
+import { isKotcExclusionForm, type KotcExclusionFormFields } from "@/lib/calc/stock-kotc-exclusion-form";
 import { KiwoomMarketCapHelper } from "./KiwoomMarketCapHelper";
 // F-06 (2026-05-19) — 직전사업연도 종료일 비거래일 → 직전거래일 적용 안내
 import { isKrxTradingDay, nonTradingLabel } from "@/lib/kiwoom/calendar";
@@ -84,12 +87,13 @@ type MajorShareholderFormSlice = Pick<
   | "judgmentDateOverride"
   | "judgmentBasis"
 > &
-  EffectiveTransferDateFields; // 분할 모드 양도일 = 가장 이른 매도 lot 일자
+  EffectiveTransferDateFields & // 분할 모드 양도일 = 가장 이른 매도 lot 일자
+  KotcExclusionFormFields; // K-OTC 과세 제외 판정(영 §157③) 입력을 여는 조건
 
 /**
  * 주식수로부터 지분율(%) 산출.
  * 분모(total) 0 이하 또는 owned 음수면 null — 자동 0 fallback 금지 정책(no_silent_apportion_fallback) 준수.
- * 반환은 % 단위 문자열 (소수 4자리). selfShareRatio·combinedShareRatio가 % 단위로 사용되는 것과 일치.
+ * 반환은 % 단위 문자열 (소수 4자리 — 그 아래는 버린다. 반올림하면 기준 「이상」에 못 미치는 지분이 기준에 닿는다). selfShareRatio·combinedShareRatio가 % 단위로 사용되는 것과 일치.
  */
 export function computeShareRatioFromShares(
   ownedRaw: string,
@@ -100,30 +104,7 @@ export function computeShareRatioFromShares(
   const total = parseDecimal(totalRaw);
   const owned = parseDecimal(ownedRaw);
   if (!(total > 0) || !(owned >= 0)) return null;
-  return ((owned / total) * 100).toFixed(4);
-}
-
-/**
- * 발행주식 총수 읽기 전용 표시 (C-7).
- *
- * 입력은 「양도·취득 일자 및 주식수」 섹션 한 곳에서만 받는다. 여기서는 지분율 산출식의
- * **분모**가 무엇인지 보여주기만 한다 — 같은 값을 여러 화면에서 묻지 않기 위해서다.
- */
-function IssuedSharesReadout({ total }: { total: string }) {
-  const parsed = total?.trim() ? parseDecimal(total) : 0;
-  return (
-    <p className="text-xs text-violet-700 dark:text-violet-300">
-      발행주식 총수{" "}
-      {parsed > 0 ? (
-        <strong>{parsed.toLocaleString("ko-KR")}주</strong>
-      ) : (
-        <strong className="text-violet-700 dark:text-violet-400">미입력</strong>
-      )}
-      <span className="ml-1 text-violet-700 dark:text-violet-400">
-        — 「양도·취득 일자 및 주식수」 단계에서 입력합니다.
-      </span>
-    </p>
-  );
+  return (Math.floor((owned * 1_000_000) / total) / 10_000).toFixed(4);
 }
 
 interface MajorShareholderBlockProps {
@@ -273,6 +254,27 @@ export function MajorShareholderBlock({ form, onChange }: MajorShareholderBlockP
         : null,
     [form.combinedShareRatioMode, form.combinedOwnedShares, form.totalIssuedShares],
   );
+
+  // 「주식수로 계산」으로 바꾸면 남아 있던 직접 입력 비율 대신 주식수에서 다시 산출한다 — 화면과 전송값이 갈리지 않게
+  const handleRatioModeChange = (scope: "self" | "combined", mode: "direct" | "shares") => {
+    const patch = scope === "self" ? { selfShareRatioMode: mode } : { combinedShareRatioMode: mode };
+    if (mode === "shares") handleSharesChange(scope, patch);
+    else onChange(patch);
+  };
+
+  const kotcExclusion = isKotcExclusionForm(form);
+
+  // 합산 입력은 두 자리(최대주주 토글 안 · K-OTC 카드) 중 한 곳에만 그린다 — 배선은 하나
+  const combinedInputProps = {
+    form,
+    kotc: kotcExclusion,
+    transferDate: effTransferDate,
+    ratioFromShares: combinedRatioFromShares,
+    onModeChange: (v: "direct" | "shares") => handleRatioModeChange("combined", v),
+    onRatioChange: (v: string) => handleAutoSyncChange({ combinedShareRatio: v }),
+    onSharesChange: (v: string) => handleSharesChange("combined", { combinedOwnedShares: v }),
+    onCapChange: (v: string) => handleAutoSyncChange({ combinedMarketCap: v }),
+  };
 
   // 자동 판정 활성 여부 — 자동 모드는 ToggleCard 대신 항상 펼침 카드 + 판정 배지로 렌더.
   // (잠긴 토글이 닫혀 입력 자체에 접근 불가하던 닭-달걀 문제 차단)
@@ -443,7 +445,7 @@ export function MajorShareholderBlock({ form, onChange }: MajorShareholderBlockP
             ]}
             layout="inline"
             tone="violet"
-            onChange={(v) => onChange({ selfShareRatioMode: v })}
+            onChange={(v) => handleRatioModeChange("self", v)}
           />
           {form.selfShareRatioMode === "direct" ? (
             <FieldCard label="본인 단독 지분율" hint="% 단위 입력 (예: 1.5 = 1.5%, 3 = 3%)" unit="%">
@@ -569,62 +571,35 @@ export function MajorShareholderBlock({ form, onChange }: MajorShareholderBlockP
           tone="violet"
         >
           <div className="mt-3 space-y-3">
-            <RadioCardGroup
-              name="combinedShareRatioMode"
-              value={form.combinedShareRatioMode}
-              options={[
-                { value: "direct", label: "지분율 직접 입력 (%)" },
-                { value: "shares", label: "주식수로 계산 (합산보유를 총발행으로 나눔)" },
-              ]}
-              layout="inline"
-              tone="violet"
-              onChange={(v) => onChange({ combinedShareRatioMode: v })}
+            <CombinedShareInputs
+              {...combinedInputProps}
+              ratioLabel="합산 지분율"
+              sharesLabel="합산 보유 주식수"
+              capLabel="합산 시가총액"
             />
-            {form.combinedShareRatioMode === "direct" ? (
-              <FieldCard label="합산 지분율" hint="특수관계인 합산 (% 단위, 예: 3 = 3%)" unit="%">
-                <DecimalInput
-                  value={form.combinedShareRatio}
-                  onChange={(v) => handleAutoSyncChange({ combinedShareRatio: v })}
-                />
-              </FieldCard>
-            ) : (
-              <ToneCard tone="violet" bodyClassName="space-y-3">
-                {/* C-7 — 본인 단독과 동일. 입력 지점은 §「양도·취득 일자 및 주식수」 한 곳이다. */}
-                <IssuedSharesReadout total={form.totalIssuedShares} />
-                <FieldCard label="합산 보유 주식수" hint="본인+특수관계인 — 최대주주그룹 합산 보유 주식수 (주)">
-                  <DecimalInput
-                    value={form.combinedOwnedShares}
-                    onChange={(v) => handleSharesChange("combined", { combinedOwnedShares: v })}
-                    thousandSeparator
-                  />
-                </FieldCard>
-                {combinedRatioFromShares !== null ? (
-                  <div className="rounded-md bg-violet-100/60 px-3 py-2 text-sm text-violet-900 dark:text-violet-200 dark:bg-violet-900/40">
-                    산출 합산 지분율: <strong>{combinedRatioFromShares}%</strong>
-                    <span className="ml-1 text-xs text-violet-700 dark:text-violet-300">
-                      (<Frac top={form.combinedOwnedShares} bottom={form.totalIssuedShares} /> × 100)
-                    </span>
-                  </div>
-                ) : (
-                  <p className="text-xs text-violet-700 dark:text-violet-400">
-                    발행주식 총수와 합산 보유 주식수가 모두 입력되면 지분율이 자동 산출됩니다.
-                  </p>
-                )}
-              </ToneCard>
-            )}
-            <FieldCard label="합산 시가총액" hint="본인+특수관계인 합산" unit="원">
-              <CurrencyInput
-                label=""
-                hideUnit
-                value={form.combinedMarketCap}
-                onChange={(v) => handleAutoSyncChange({ combinedMarketCap: v })}
-              />
-            </FieldCard>
 
             {/* 특수관계인 합산 범위 hint 5건 (§178·창업투자조합 합류 — C-4) */}
             <CombinedShareHintsCard />
           </div>
         </ToggleCard>
+
+        {/* K-OTC 중소·중견 과세 제외(§94①3 나목 단서)는 영 §157③ — 최대주주가 아니어도 합산한다(ST-01).
+            토글 ON이면 위 칸이 같은 값을 받으므로 여기는 그리지 않는다. */}
+        {kotcExclusion && !form.isLargestShareholderGroup && (
+          <div data-testid="kotc-exclusion-inputs">
+            <ToneCard tone="violet" title="K-OTC 과세 제외 판정 (영 §157③)" bodyClassName="space-y-3">
+              <p className="text-xs text-violet-700 dark:text-violet-300">
+                최대주주그룹이면 위 토글을 켜세요. 합산할 사람이 없으면 본인 값을 입력합니다.
+              </p>
+              <CombinedShareInputs
+                {...combinedInputProps}
+                ratioLabel="본인+직계존비속·배우자·경영지배관계 합산 지분율"
+                sharesLabel="본인+직계존비속·배우자·경영지배관계 합산 보유 주식수"
+                capLabel="본인+직계존비속·배우자·경영지배관계 합산 시가총액"
+              />
+            </ToneCard>
+          </div>
+        )}
 
         {/* 판정 결과 박스 — 자동 판정 활성(상장 3시장 + 비상장) */}
         {threshold ? (

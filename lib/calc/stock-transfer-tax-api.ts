@@ -22,6 +22,7 @@ import {
 import type { StockTransferResult } from "@/lib/tax-engine/stock-transfer/types/stock-transfer.types";
 import type { StockTransferAggregateResult } from "@/lib/tax-engine/stock-transfer/stock-transfer-aggregate";
 import { isTradingHaltMarketScopeViolation } from "@/lib/tax-engine/stock-transfer/trading-halt-market-scope";
+import { isTransferHaltMode } from "./stock-acquisition-std-mode";
 import { usesUnlistedSupplementaryValuation } from "@/lib/tax-engine/stock-transfer/supplementary-valuation-market";
 import { isListedStockMarket } from "@/lib/tax-engine/stock-transfer/listed-stock-market";
 // §81④ 월할 가산 토글 효력 — ⑤ 노출·⑧ 필수와 같은 술어(U-16·U-16b)
@@ -125,7 +126,6 @@ export function buildStockTransferApiBody(form: StockTransferFormData): Record<s
     // ── 회사 분류 ──
     isSmallMediumEnterprise: form.isSmallMediumEnterprise,
     isMidsizeEnterprise: form.isMidsizeEnterprise,
-    isListedSmallShareholder: form.isListedSmallShareholder,
     isVentureCompany: form.isVentureCompany,        // 3중 패턴 default: false
     isKOTCTrading: form.isKOTCTrading,              // 3중 패턴 default: false
     isOnMarketTransaction: form.isOnMarketTransaction ?? true, // §94①3 가목 2) 반대해석 — 3중 패턴 default: true (store·normalize·Zod 일치. legacy 폼 undefined 방어)
@@ -383,11 +383,12 @@ export function buildStockTransferApiBody(form: StockTransferFormData): Record<s
   }
 
   /*
-    ④ 산정 방식 enum → 엔진 boolean 3개로 «펼친다».
+    ④ 산정 방식 enum → 엔진 boolean으로 «펼친다».
 
-    폼은 배타적 4상태 하나만 들고 있고, 엔진 input은 종전대로 boolean 3개를 받는다.
+    폼은 배타적 5상태 하나만 들고 있고, 엔진 input은 boolean 3개와 「양도일만」 표지를 받는다.
     이 매핑이 **불가능한 조합을 만들 수 없다**는 것이 축 통합의 핵심 이득이다 —
-    켜지는 boolean은 언제나 **0개 또는 1개**다(anchor MAP-5).
+    종전 boolean 3개 중 켜지는 것은 언제나 **0개 또는 1개**다(anchor MAP-5). 「양도일만」은
+    `tradingHaltAtTransfer`에 `tradingHaltTransferOnly`를 덧붙인다.
 
     ⚠️ ⑫ Zod의 조합 refine(`stock-transfer-tax-schema.ts:419·429`)은 **그대로 둔다.**
        UI가 못 만들 뿐 API 직접 호출은 여전히 만들 수 있다.
@@ -396,9 +397,10 @@ export function buildStockTransferApiBody(form: StockTransferFormData): Record<s
    * 증여자 환산이면 분자 갈래(취득후상장·취득일 거래정지)는 분자가 덮어써져 의미가 없다 —
    * 화면도 분모 두 갈래(1개월 종가평균 / 양도일 거래정지)만 연다. 수증자 환산을 쓰던 때의
    * stale `acquisitionStdMode`가 갈래를 바꾸지 않도록 여기서 두 갈래로 좁힌다.
+   * 「양도일만」도 거래정지 갈래다 — 분자가 덮어써져 양·취 모두와 같다.
    */
   const stdMode = isDonorConversion
-    ? form.acquisitionStdMode === "halt_transfer"
+    ? isTransferHaltMode(form.acquisitionStdMode)
       ? "halt_transfer"
       : "monthly_avg"
     : form.acquisitionStdMode;
@@ -414,7 +416,11 @@ export function buildStockTransferApiBody(form: StockTransferFormData): Record<s
   // 취득 후 상장(영 §165⑤·⑥)은 상장 3시장 전용 — 라디오와 같은 술어. 비상장으로 바꾼 뒤 남은 값은 무시(U-15)
   const postListingAllowed = isListedStockMarket(form.marketType);
   body.acquiredBeforeListing = postListingAllowed && stdMode === "post_listing";
-  body.tradingHaltAtTransfer = haltAllowed && stdMode === "halt_transfer";
+  body.tradingHaltAtTransfer = haltAllowed && isTransferHaltMode(stdMode);
+  // 「양도일만」 — 상장에서만 싣는다(비상장으로 바꾼 뒤 남은 선택값 차단 · ⑫가 거부한다)
+  if (haltAllowed && isListedStockMarket(form.marketType) && stdMode === "halt_transfer_only") {
+    body.tradingHaltTransferOnly = true;
+  }
   body.tradingHaltAtAcquisition = haltAllowed && stdMode === "halt_acquisition";
 
   // [사례 49] 취득시 장부분실 액면가 + 양도시 §165④ 보충 평가 혼합

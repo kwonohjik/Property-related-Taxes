@@ -36,8 +36,10 @@ export type StockConversionMode =
   | "halt_acquisition"
   /** 취득 후 상장 → §165⑤ 환산 */
   | "post_listing"
-  /** 양도일 거래정지 → 양·취 모두 보충 평가 (분모까지 대체) */
-  | "halt_transfer";
+  /** 양도일 거래정지 (취득일도 해당) → 양·취 모두 보충 평가 */
+  | "halt_transfer"
+  /** 양도일만 거래정지 → 분모만 보충 평가, 분자는 취득일 1개월 종가평균 */
+  | "halt_transfer_only";
 
 type ToggleMode = Exclude<StockConversionMode, "monthly_avg">;
 
@@ -48,6 +50,7 @@ type ToggleMode = Exclude<StockConversionMode, "monthly_avg">;
 const MODE_LABEL: Record<ToggleMode, RegExp> = {
   post_listing: /취득 후 상장/,
   halt_transfer: /양도일 거래정지/,
+  halt_transfer_only: /양도일만 거래정지/,
   halt_acquisition: /취득일 거래정지/,
 };
 
@@ -94,7 +97,8 @@ export async function setStockConversionModeByTitle(
 export function conversionToggleTitle(mode: ToggleMode): string {
   return {
     post_listing: "취득 후 상장 → 상장일 이후 1개월 종가평균 환산",
-    halt_transfer: "양도일 거래정지·관리종목 → 양·취 모두 보충 평가",
+    halt_transfer: "양도일 거래정지·관리종목 (취득일도 해당) → 양·취 모두 보충 평가",
+    halt_transfer_only: "양도일만 거래정지·관리종목 → 양도 당시만 보충 평가",
     halt_acquisition: "취득일 거래정지·관리종목 → 보충 평가",
   }[mode];
 }

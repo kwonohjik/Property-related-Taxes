@@ -8,6 +8,7 @@
  * E-1: kosdaq·환산모드 → 거래정지 토글 노출(§163⑨ 블록 앞)
  * E-2: 토글 ON → §163⑨ 블록 숨김 + 비상장 평가 폼 노출 + 모드 라디오 노출(simpleOnly 미적용)
  * E-3: 토글 ON + 평가 입력 + 계산 → 결과 환산취득가 25,000,000 (A-TH-1 동일 입력)
+ * E-4: 「양도일만」 거래정지 → 환산 150,000,000 · 산출 29,300,000 (ST-15)
  *
  * 실행: E2E_PORT=3200 npx playwright test e2e/stock-transfer-trading-halt.spec.ts
  *
@@ -121,5 +122,66 @@ test.describe("거래정지 §165③ UI", () => {
     const json = await resp.json();
     expect(json.result.acquisitionPrice).toBe(25_000_000);
     expect(json.result.appliedRules).toContain("거래정지우회");
+  });
+
+  /*
+    손계산: 코스닥 대주주(5%) 10,000주, 양도 300,000,000, 취득일 1개월 평균 10,000(분자),
+    양도 당시 보충평가 (20,000×3 + 20,000×2)/5 = 20,000(분모) → 환산 150,000,000 · 개산공제 1,000,000
+    → (149,000,000 − 2,500,000) × 20% = 29,300,000
+  */
+  test("E-4: 「양도일만」 거래정지 → 분모만 보충평가", async ({ page }) => {
+    test.setTimeout(120_000);
+    await gotoStockTransferTax(page);
+
+    await page.getByPlaceholder("종목명을 입력하세요").fill("예제양도일정지주식");
+    await page.getByRole("radio", { name: "코스닥" }).first().click();
+    const y = page.locator('input[type="text"][aria-label="연도"]');
+    const m = page.locator('input[type="text"][aria-label="월"]');
+    const d = page.locator('input[type="text"][aria-label="일"]');
+    await y.nth(0).fill("2020");
+    await m.nth(0).fill("01");
+    await d.nth(0).fill("02");
+    await y.nth(1).fill("2026");
+    await m.nth(1).fill("06");
+    await d.nth(1).fill("01");
+    const card = (label: string) =>
+      page.locator('[data-slot="field-card"]').filter({ hasText: label }).locator("input").first();
+    await card("양도 주식수").fill("10000");
+    await card("발행주식 총수").fill("200000");
+    await card("본인 단독 지분율").fill("5");
+
+    await page.getByRole("button", { name: /^다음/ }).click();
+    await expect(page.getByText("양도·취득가액").first()).toBeVisible({ timeout: 10_000 });
+    await fillByLabel(page, "양도가액 합계", "300000000");
+    await page.getByRole("radio", { name: "환산취득가" }).first().click();
+    await setStockConversionModeByTitle(page, "halt_transfer_only");
+
+    await expect(page.getByText("양도 당시 기준시가 — 비상장 보충 평가")).toBeVisible();
+    await fillByLabel(page, "1주당 순손익가치", "20000");
+    await fillByLabel(page, "1주당 순자산가치", "20000");
+    await page.getByPlaceholder("취득일 이전 1개월 종가평균 (1주당)").fill("10000");
+
+    await page.getByRole("button", { name: /^다음/ }).click();
+    await expect(page.getByText("필요경비·신고").first()).toBeVisible({ timeout: 10_000 });
+    await y.nth(0).fill("2026");
+    await m.nth(0).fill("08");
+    await d.nth(0).fill("31");
+
+    const calcResponse = page.waitForResponse(
+      (r) => r.url().includes("/api/calc/stock-transfer") && r.request().method() === "POST",
+      { timeout: 30_000 },
+    );
+    await page.getByRole("button", { name: "결과 보기" }).click();
+    const resp = await calcResponse;
+    expect(resp.ok()).toBeTruthy();
+    expect(resp.request().postDataJSON()).toMatchObject({
+      tradingHaltAtTransfer: true,
+      tradingHaltTransferOnly: true,
+      acquisitionDatePriceAvg1Month: 10_000,
+    });
+    const json = await resp.json();
+    expect(json.result.acquisitionPrice).toBe(150_000_000);
+    expect(json.result.finalTax).toBe(29_300_000);
+    await expect(page.getByText(/취득 당시 1개월 종가평균 \(1주당\)/).first()).toBeVisible();
   });
 });

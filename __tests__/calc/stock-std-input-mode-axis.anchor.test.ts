@@ -87,8 +87,9 @@ describe("FD — transferStdInputMode 축 정합", () => {
     const errors = validateStep2Domestic(
       generalConversionForm({
         transferStdInputMode: "daily",
-        transferPriceDates: ["2025-05-12"],
-        transferPriceClosing: ["56590"],
+        // 표·키움 조회는 구간 전체(첫날~끝날)를 저장한다 — 구간이 다르면 ⑧이 따로 막는다(ST-14)
+        transferPriceDates: ["2025-05-10", "2025-05-12", "2025-06-10"],
+        transferPriceClosing: ["", "56590", ""],
       }),
     );
     expect(errors.filter((e) => e.field.startsWith("transfer"))).toEqual([]);

@@ -9,6 +9,7 @@ import { calculateHoldingPeriod } from "../tax-utils";
 import { applyRate } from "../tax-utils";
 import type { StockTransferInput, StockTransferResult } from "./types/stock-transfer.types";
 import type { ClassificationResult } from "./stock-classification";
+import { isKotcExclusionContext, judgeKotcExclusionMajor, isSection94_4Category } from "./stock-classification";
 import {
   STOCK_BASIC_DEDUCTION,
   STOCK,
@@ -247,6 +248,10 @@ export function buildAppliedThreshold(
     judgmentBasis: classification.judgmentBasis,
     // F-24 (2026-05-19) — 본인 미보유 강제 합산 echo
     forcedCombinedJudgment: classification.forcedCombinedJudgment,
+    // §157③ K-OTC 과세 제외 판정 echo — 4호(기타자산) 소득에는 나목 단서가 닿지 않아 싣지 않는다
+    ...(isKotcExclusionContext(input) && !isSection94_4Category(classification.taxCategory)
+      ? { kotcExclusion: judgeKotcExclusionMajor(input) }
+      : {}),
   };
 }
 

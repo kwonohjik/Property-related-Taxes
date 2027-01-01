@@ -67,11 +67,13 @@ export function EstimatedValuationBreakdown({ result }: { result: StockTransferR
 
   const isTradingHaltBypass = result.appliedRules?.includes("거래정지우회");
   const isHaltAcquisition = detail.method === "halt_acquisition_conversion";
+  // 양도일만 거래정지 — 분모만 보충평가, 분자는 취득 당시 1개월 종가평균(ST-15)
+  const isHaltTransferOnly = detail.method === "halt_transfer_conversion";
   // 제목 근거는 환산 경로별로 다르다 — §165⑤는 «취득 당시 비상장 · 양도 당시 코스닥·코넥스 상장» 환산에만 해당한다
   const titleCitation =
     detail.method === "post_listing_conversion"
       ? "소령 §165⑤"
-      : isHaltAcquisition
+      : isHaltAcquisition || isHaltTransferOnly
         ? "소령 §165③·§165④"
         : detail.method === "monthly_avg_listed"
           ? "소득세법 §99①3호 · 소령 §176의2②1호"
@@ -84,7 +86,13 @@ export function EstimatedValuationBreakdown({ result }: { result: StockTransferR
       <p className="font-semibold text-amber-800 text-sm dark:text-amber-200">
         환산취득가 산식 분해 ({titleCitation})
       </p>
-      {isTradingHaltBypass && (
+      {isHaltTransferOnly && (
+        <p className="text-xs text-rose-700 dark:text-rose-300">
+          양도일 거래정지·관리종목 — 양도 당시 기준시가만 비상장 보충 평가(§165④)로 산정했습니다
+          (취득 당시는 1개월 종가평균).
+        </p>
+      )}
+      {isTradingHaltBypass && !isHaltTransferOnly && (
         <p className="text-xs text-rose-700 dark:text-rose-300">
           양도일 거래정지·관리종목 — 소령 §165③에 따라 1개월 종가평균 대신 비상장 보충 평가(§165④)로 환산했습니다.
         </p>
@@ -140,8 +148,9 @@ export function EstimatedValuationBreakdown({ result }: { result: StockTransferR
             </p>
           </>
         )}
+        {isHaltTransferOnly && <HaltTransferOnlyFormula result={result} />}
         {/* 취득일 거래정지·취득 후 상장·장부분실 액면가는 각자의 산식 줄이 평가 방법을 이미 보여 준다 */}
-        {(detail.method === "weighted_avg" || detail.method === "net_asset_only") &&
+        {(detail.method === "weighted_avg" || detail.method === "net_asset_only" || isHaltTransferOnly) &&
           stockValuationBasisLines(result, { includeFloor: false }).map((line) => <p key={line}>{line}</p>)}
         {result.estimatedBase !== undefined && (
           <p>
@@ -187,6 +196,49 @@ export function EstimatedValuationBreakdown({ result }: { result: StockTransferR
         <SwapComparisonBlock result={result} />
       )}
     </div>
+  );
+}
+
+/** 양도일만 거래정지 — 분자(1개월 평균)·분모(보충평가)·환산취득가. 분모가 0 이하면 echo가 없어 그리지 않는다 */
+function HaltTransferOnlyFormula({ result }: { result: StockTransferResult }) {
+  const d = result.valuationDetail;
+  if (!d || d.conversionAcqStdPerShare === undefined || d.conversionTransferStd === undefined) return null;
+  const isWeighted = !d.netAssetOnlyReason && d.section165_4Model !== "max";
+  const weighted = isWeighted ? (
+    <>
+      <Frac
+        top={
+          <>
+            순손익가치 {fmt(d.niPerShare ?? 0)} × {d.isHeavyRE ? 2 : 3} + 순자산가치 {fmt(d.naPerShare ?? 0)} ×{" "}
+            {d.isHeavyRE ? 3 : 2}
+          </>
+        }
+        bottom="5"
+      />{" "}
+      ={" "}
+    </>
+  ) : null;
+  const floored = d.netAssetFloorApplied;
+
+  return (
+    <>
+      <p>취득 당시 1개월 종가평균 (1주당) = {fmt(d.conversionAcqStdPerShare)}</p>
+      {/* 80% 하한이 걸리면 가중평균과 평가액이 다르다 — 두 줄로 나누고 하한 안내는 아래 공통 줄이 한다 */}
+      {floored && isWeighted && (
+        <p>
+          양도 당시 순손익·순자산 가중평균 (1주당) = {weighted}
+          {fmt(d.weightedAvgPerShare ?? 0)}
+        </p>
+      )}
+      <p>
+        양도 당시 보충평가액 (1주당) = {!floored && weighted}
+        {fmt(d.conversionTransferStd)}
+      </p>
+      <p>
+        환산취득가액 = 양도가액 × <Frac top="취득 당시 1개월 종가평균" bottom="양도 당시 보충평가액" /> ={" "}
+        <strong>{fmt(result.ownAcquisitionPrice ?? result.acquisitionPrice)}</strong>
+      </p>
+    </>
   );
 }
 

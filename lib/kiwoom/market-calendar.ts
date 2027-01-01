@@ -3,7 +3,7 @@
  *
  * ## 왜 필요한가
  *
- * `calendar.ts`의 anchor 시프트는 정적 휴장일 fixture(`KRX_HOLIDAYS_2020_2026`)에 기댄다.
+ * `calendar.ts`의 anchor 시프트는 휴장일 표(`data/krx-holidays.ts`)에 기댄다.
  * 그 **범위 밖**의 평일 공휴일은 거래일로 오판되어, 상증법 §63①1가목 괄호
  * (「평가기준일이 매매가 없는 날이면 **그 전일**을 기준」)의 시프트가 일어나지 않는다.
  *
@@ -30,7 +30,7 @@
  * fetch 책임이 없다. 호출부(route)가 참조 종목 일봉을 받아 `buildMarketDaySet`에 넘긴다.
  */
 
-import { KRX_HOLIDAY_FIXTURE_RANGE } from "./data/krx-holidays-2020-2026";
+import { KRX_HOLIDAY_FIXTURE_RANGE } from "./data/krx-holidays";
 import type { KiwoomDailyQuote } from "./types";
 
 /**

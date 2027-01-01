@@ -133,7 +133,7 @@ export async function POST(req: Request) {
     /**
      * 3. anchor 확정 → 1개월 슬롯 생성 (**기준일 포함**)
      *
-     * 휴장일 fixture는 2020~2026뿐이라 그 밖의 평일 공휴일에서는
+     * 휴장일 표는 2020~2027뿐이라(거래 실적 대조는 ~2026) 그 밖의 평일 공휴일에서는
      * `buildOneMonthBeforeSlots`의 anchor 시프트가 죽는다. 취득일은 대개 수년 전이라
      * 상시 발화하므로, 범위 밖이면 **참조 종목의 일봉으로 시장 거래일**을 얻어 보정한다
      * (계획서 B′안 · `lib/kiwoom/market-calendar.ts`).

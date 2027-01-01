@@ -45,9 +45,16 @@
 
 import { useMemo } from "react";
 import { CurrencyInput, parseAmount } from "@/components/calc/inputs/CurrencyInput";
+import { Button } from "@/components/ui/button";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { calcMonthlyClosingAverage } from "@/lib/tax-engine/stock-transfer/stock-valuation-post-listing";
-import { dayOfWeek, preTransferAutoFillDates, resolvePreTransferAnchor } from "./PostListingClosingPriceTable";
+import { dayOfWeek, resolvePreTransferAnchor } from "./PostListingClosingPriceTable";
+import {
+  alignClosingsByDate,
+  isPre1MonthWindowStale,
+  PRE1_MONTH_WINDOW_STALE_MESSAGE,
+  resolvePre1MonthDisplayDates,
+} from "@/lib/calc/stock-pre1-month-window";
 import { isKrxHolidayInFixture, nonTradingLabel } from "@/lib/kiwoom/calendar";
 import type { StockTransferFormData } from "@/lib/stores/calc-wizard-stock-store";
 
@@ -68,6 +75,9 @@ interface Pre1MonthClosingPriceTableProps {
   axis?: "transfer" | "acquisition";
 }
 
+/** 저장 날짜가 없을 때의 고정 참조 — useMemo 의존값이 매 렌더 바뀌지 않게 */
+const NO_DATES: string[] = [];
+
 export function Pre1MonthClosingPriceTable({
   form,
   onChange,
@@ -79,32 +89,52 @@ export function Pre1MonthClosingPriceTable({
   const roleLabel = isAcq ? "분자" : "분모";
   const targetLabel = isAcq ? "취득시 1주당 기준시가" : "양도시 1주당 기준시가";
   const baseDate = isAcq ? form.acquisitionDate : form.transferDate;
-  const closingCells = isAcq ? form.acquisitionPriceClosing : form.transferPriceClosing;
+  const storedCells = isAcq ? form.acquisitionPriceClosing : form.transferPriceClosing;
+  const storedDates = (isAcq ? form.acquisitionPriceDates : form.transferPriceDates) ?? NO_DATES;
 
-  // 기준일 기반 일자 자동 채움 (UTC + 윤년 처리)
-  const displayDates = useMemo(() => preTransferAutoFillDates(baseDate), [baseDate]);
+  // 기준일 기반 일자 자동 채움 (UTC + 윤년 처리) · 저장 종가는 순번이 아니라 **날짜**로 맞춘다
+  const displayDates = useMemo(
+    () => resolvePre1MonthDisplayDates(storedDates, baseDate),
+    [storedDates, baseDate],
+  );
+  const closingCells = useMemo(
+    () => alignClosingsByDate(storedDates, storedCells, displayDates),
+    [storedDates, storedCells, displayDates],
+  );
+  const isStale = isPre1MonthWindowStale(storedDates, baseDate, storedCells);
 
-  const anchor = useMemo(() => resolvePreTransferAnchor(baseDate), [baseDate]);
+  // 저장 구간을 그대로 그릴 때(키움의 참조 달력 보정)는 그 끝날이 기산점이다
+  const staticAnchor = useMemo(() => resolvePreTransferAnchor(baseDate), [baseDate]);
+  const lastDate = displayDates[displayDates.length - 1] ?? "";
+  const anchor = lastDate !== "" && lastDate < staticAnchor ? lastDate : staticAnchor;
   const anchorShifted = anchor !== "" && anchor !== baseDate;
   const total = displayDates.length;
   const leftCount = Math.ceil(total / 2);
 
   // 표시 순서 — **기준일(양도일)이 왼쪽 맨 위**에 오도록 최신 → 과거 «역순»으로 렌더한다.
-  // 데이터 인덱스(`displayDates[idx]` ↔ `transferPriceClosing[idx]`)는 **오름차순 그대로**다 —
+  // 데이터 인덱스(`displayDates[idx]` ↔ `closingCells[idx]`)는 **오름차순 그대로**다 —
   // 키움 자동조회(`KiwoomAutoFetchButton`)·엔진 전달 배열이 그 순서에 묶여 있으므로
   // 여기서 뒤집는 것은 화면 배치뿐이다. 화면 번호는 표시 위치(pos+1)를 따른다.
   const renderOrder = useMemo(() => Array.from({ length: total }, (_, pos) => total - 1 - pos), [total]);
 
-  // 미리보기 — 자동 평균 산정 (주말 + KRX 휴장일 + 빈문자 자동 제외)
-  const preview = useMemo(() => {
-    const closes = displayDates.map((d, i) => {
-      const dow = dayOfWeek(d);
-      if (dow === 0 || dow === 6) return 0;
-      if (isKrxHolidayInFixture(d)) return 0; // KRX 평일 휴장일 제외 (대선·현충일 등)
-      return parseAmount(closingCells[i] || "0");
-    });
-    return calcMonthlyClosingAverage(displayDates, closes);
-  }, [displayDates, closingCells]);
+  const isNonTrading = (iso: string) => {
+    const dow = dayOfWeek(iso);
+    return dow === 0 || dow === 6 || isKrxHolidayInFixture(iso); // 주말 + KRX 평일 휴장일
+  };
+
+  // 비거래일을 뺀 평균 — 미리보기와 저장이 같은 식을 쓴다
+  const averageOf = (cells: string[]) =>
+    calcMonthlyClosingAverage(
+      displayDates,
+      displayDates.map((d, i) => (isNonTrading(d) ? 0 : parseAmount(cells[i] || "0"))),
+    );
+
+  // 미리보기 — 자동 평균 산정
+  const preview = averageOf(closingCells);
+  // 비어 있는 거래일 — 종전 휴장일 기준으로 조회한 값에는 새 거래일이 비어 있다(차단하지 않고 알린다)
+  const emptyTradingDays = displayDates.filter(
+    (d, i) => !isNonTrading(d) && parseAmount(closingCells[i] || "0") <= 0,
+  ).length;
 
   // Enter 키 → 다음 거래일 셀로 포커스 이동
   const handleGridKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -124,29 +154,12 @@ export function Pre1MonthClosingPriceTable({
     }
   };
 
-  const handleCloseChange = (idx: number, value: string) => {
-    const next = [...closingCells];
-    while (next.length < total) next.push("");
-    next.length = total;
-    // 비거래일 셀 zero-out (transferDate 변경 시 인덱스 misalign 차단)
-    for (let i = 0; i < total; i++) {
-      const dow = dayOfWeek(displayDates[i]);
-      if (dow === 0 || dow === 6) next[i] = "";
-      else if (isKrxHolidayInFixture(displayDates[i])) next[i] = ""; // KRX 평일 휴장일
-    }
-    next[idx] = value;
-
-    // ★ 자동 평균 산정 → transferDatePriceAvg1Month mirror (onChange 단일 호출)
-    const closes = displayDates.map((d, i) => {
-      const dow = dayOfWeek(d);
-      if (dow === 0 || dow === 6) return 0;
-      if (isKrxHolidayInFixture(d)) return 0;
-      return parseAmount(next[i] || "0");
-    });
-    const { avg } = calcMonthlyClosingAverage(displayDates, closes);
+  /** 셀·평균·날짜를 한 번에 저장한다(onChange 단일 호출 — useEffect 미러링 금지) */
+  const commitClosings = (cells: string[]) => {
+    // 비거래일 셀은 비운다
+    const next = cells.map((v, i) => (isNonTrading(displayDates[i]) ? "" : v));
+    const { avg } = averageOf(next);
     const avgText = avg > 0 ? String(avg) : "";
-
-    // ★ 자동 평균 산정 → 축의 저장 필드에 mirror (onChange 단일 호출)
     onChange(
       isAcq
         ? {
@@ -160,6 +173,12 @@ export function Pre1MonthClosingPriceTable({
             transferDatePriceAvg1Month: avgText,
           },
     );
+  };
+
+  const handleCloseChange = (idx: number, value: string) => {
+    const next = [...closingCells];
+    next[idx] = value;
+    commitClosings(next);
   };
 
   if (!baseDate) {
@@ -181,6 +200,19 @@ export function Pre1MonthClosingPriceTable({
         </>
       }
     >
+      {isStale && (
+        <div
+          role="alert"
+          data-testid={`pre1-month-stale-${axis}`}
+          className="rounded border border-amber-300 bg-amber-100/60 px-3 py-2 text-xs text-amber-900 space-y-2 dark:bg-amber-900/40 dark:text-amber-200"
+        >
+          <p>{PRE1_MONTH_WINDOW_STALE_MESSAGE}</p>
+          <Button type="button" variant="outline" size="sm" onClick={() => commitClosings(closingCells)}>
+            현재 구간으로 평균 다시 계산
+          </Button>
+        </div>
+      )}
+
       {anchorShifted && (
         <p className="text-caption text-amber-700 leading-relaxed dark:text-amber-300/90">
           {dateLabel} <strong>{baseDate}</strong>이(가) 휴장일이므로 직전 거래일{" "}
@@ -241,6 +273,11 @@ export function Pre1MonthClosingPriceTable({
           <strong>{preview.sum.toLocaleString("ko-KR")}</strong> · 1개월 종가평균{" "}
           <strong className="text-amber-900 dark:text-amber-200">{preview.avg.toLocaleString("ko-KR")}</strong>
           {" "}→ 「{targetLabel}」로 자동 입력됩니다 (§99①3 환산 {roleLabel})
+          {emptyTradingDays > 0 && (
+            <p data-testid={`pre1-month-empty-days-${axis}`}>
+              종가가 빈 거래일 <strong>{emptyTradingDays}</strong>일 — 거래가 있었던 날이면 종가를 조회하거나 입력하세요.
+            </p>
+          )}
         </div>
       )}
     </ToneCard>

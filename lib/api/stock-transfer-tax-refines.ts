@@ -31,6 +31,8 @@ import {
 import {
   isTradingHaltMarketScopeViolation,
   TRADING_HALT_MARKET_SCOPE_MESSAGE,
+  isTradingHaltBypassMarket,
+  TRANSFER_ONLY_HALT_COMBINATION_MESSAGE,
 } from "@/lib/tax-engine/stock-transfer/trading-halt-market-scope";
 import {
   missingAcquisitionCauseKeys,
@@ -202,6 +204,19 @@ export function addStockRefines(
       });
     }
 
+    // 「양도일만」 거래정지의 조합 — 코스닥·코넥스 · 양도일 정지 ON · 취득일 정지 OFF (④는 만들지 않는다 — 직접 API 방어)
+    if (
+      haltGateApplies &&
+      data.tradingHaltTransferOnly === true &&
+      (!data.tradingHaltAtTransfer || data.tradingHaltAtAcquisition || !isTradingHaltBypassMarket(data.marketType as string))
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["tradingHaltTransferOnly"],
+        message: TRANSFER_ONLY_HALT_COMBINATION_MESSAGE,
+      });
+    }
+
     // 취득 후 상장(영 §165⑤·⑥)은 상장 3시장 전용 — 비상장·기타자산에 플래그가 서면 엔진 if-체인이 §165④
     // 보충평가보다 먼저 §165⑤를 타 분모가 비어 취득가액이 0이 된다(U-15). ④는 같은 술어로 끊으므로 직접 API 전용 방어.
     if (haltGateApplies && data.acquiredBeforeListing && !isListedStockMarket(data.marketType as string | undefined)) {
@@ -255,9 +270,10 @@ export function addStockRefines(
           message: "상장 환산: 양도일 이전 1개월 종가 평균을 입력하세요 (시행령 §176의2②1호 환산비율 분모)",
         });
       }
+      // 「양도일만」 거래정지는 취득 당시가 종가평균 그대로라 분자가 필수다
       if (
         !data.acquiredBeforeListing &&
-        !data.tradingHaltAtTransfer &&
+        (!data.tradingHaltAtTransfer || data.tradingHaltTransferOnly === true) &&
         !data.tradingHaltAtAcquisition &&
         !(data.acquisitionDatePriceAvg1Month ?? 0)
       ) {

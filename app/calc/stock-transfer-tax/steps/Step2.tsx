@@ -47,6 +47,7 @@ import { isBonusTaxedEstimationBlocked } from "@/lib/calc/stock-acquisition-caus
 import { effectiveSingleAcquisitionCause } from "@/lib/calc/stock-acquisition-cause";
 import { isPreDeemedPurchaseForm } from "@/lib/calc/stock-transfer-section94-4-form";
 import { isListedStockMarket } from "@/lib/tax-engine/stock-transfer/listed-stock-market";
+import { isTransferHaltMode, usesAcqMonthlyAvg } from "@/lib/calc/stock-acquisition-std-mode";
 
 interface Step2Props {
   form: StockTransferFormData;
@@ -380,7 +381,7 @@ export function Step2({ form, onChange, isMultiFiling = false }: Step2Props) {
 
                 종전에는 ToggleCard 3개(양도일 정지 · 취득일 정지 · 취득 후 상장)의 조합이었고,
                 그중 둘은 법령상 양립 불가라 ⑧·⑫가 런타임으로 막았다 — 「UI는 통과시키고
-                validate가 막는」 모순이다. 배타적 4상태를 라디오 하나로 표현해 그 조합을
+                validate가 막는」 모순이다. 배타적 5상태를 라디오 하나로 표현해 그 조합을
                 **만들 수 없게** 했다(계획서 Q-2 3안).
 
                 순서: ① 분모(항상) → ② 방식 선택 → ③ 방식별 전용 입력.
@@ -391,7 +392,7 @@ export function Step2({ form, onChange, isMultiFiling = false }: Step2Props) {
                 전용이라 유가증권시장은 §99①3 종가평균 그대로다. 종전 문구는 그 경우에도
                 「거래정지를 고르세요」라고 안내해 이제는 disabled 인 옵션을 가리켰다.
               */}
-              {form.kiwoomTradingHalt && form.acquisitionStdMode !== "halt_transfer" && (
+              {form.kiwoomTradingHalt && !isTransferHaltMode(form.acquisitionStdMode) && (
                 <div className="rounded-lg border border-amber-300 bg-amber-50/70 px-4 py-2 text-xs text-amber-800 dark:text-amber-200 dark:bg-amber-950/40">
                   {isTradingHaltMarketScopeViolation(form.marketType) ? (
                     <>⚠ 키움 조회에서 거래정지·관리종목이 감지되었습니다 — 다만 유가증권시장
@@ -400,15 +401,16 @@ export function Step2({ form, onChange, isMultiFiling = false }: Step2Props) {
                       전용). 아래 방식을 바꿀 필요가 없습니다.</>
                   ) : (
                     <>⚠ 키움 조회에서 거래정지·관리종목이 감지되었습니다 — 해당 시 아래에서
-                      「양도일 거래정지」 또는 「취득일 거래정지」를 고르세요.</>
+                      「양도일 거래정지」 또는 「취득일 거래정지」를 고르세요. 양도일만 정지였다면
+                      「양도일만 거래정지」를 고르세요.</>
                   )}
                 </div>
               )}
 
-              {/* ① 분모 — 네 갈래 중 셋에서 공통. halt_transfer면 안내로 치환된다 */}
+              {/* ① 분모 — 두 거래정지 갈래에서는 안내로 치환된다 */}
               <TransferStdPriceSection form={form} onChange={onChange} />
 
-              {/* ② 산정 방식 — 배타적 4상태 */}
+              {/* ② 산정 방식 — 배타적 5상태 */}
               <AcquisitionStdModeRadio
                 marketType={form.marketType}
                 value={form.acquisitionStdMode}
@@ -429,10 +431,21 @@ export function Step2({ form, onChange, isMultiFiling = false }: Step2Props) {
               />
 
               {/* ③ 방식별 전용 입력 — 케이스 매트릭스와 1:1 */}
-              {form.acquisitionStdMode === "monthly_avg" && (
+              {/* 양도일만 거래정지 — 분모(양도 당시)를 먼저 받고 분자(아래 종가평균)를 받는다 */}
+              {form.acquisitionStdMode === "halt_transfer_only" && (
                 <ToneCard
                   tone="emerald"
                   sectionNum={2}
+                  title="양도 당시 기준시가 — 비상장 보충 평가 (소령 §165③·§165④)"
+                >
+                  <EstimatedUnlistedBlock form={form} onChange={onChange} transferSideOnly />
+                </ToneCard>
+              )}
+
+              {usesAcqMonthlyAvg(form.acquisitionStdMode) && (
+                <ToneCard
+                  tone="emerald"
+                  sectionNum={form.acquisitionStdMode === "halt_transfer_only" ? 3 : 2}
                   title="취득 당시 기준시가 (환산비율의 분자)"
                   bodyClassName="space-y-3"
                 >
@@ -444,7 +457,7 @@ export function Step2({ form, onChange, isMultiFiling = false }: Step2Props) {
                   {/*
                     입력 방식 — 분모 축(`TransferStdPriceSection`)과 **같은 형태**다.
                     종전에는 이 축에 단일 숫자 칸만 있어 두 화면이 크게 달랐다(제보 2026-09-10).
-                    ⚠️ 이 라디오는 `monthly_avg` 카드 «안에만» 있다 — 다른 방식에서 daily가
+                    ⚠️ 이 라디오는 취득일 종가평균 카드 «안에만» 있다 — 다른 방식에서 daily가
                        남으면 되돌릴 UI가 없으므로 normalize가 축을 게이팅한다
                        (`calc-wizard-stock-normalize.ts` — `listingStdInputMode`와 같은 형태).
                   */}

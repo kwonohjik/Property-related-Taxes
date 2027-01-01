@@ -156,8 +156,8 @@ export type StockTransferInput = {
   // 회사 분류
   isSmallMediumEnterprise: boolean;
   isMidsizeEnterprise: boolean;
-  /** K-OTC·벤처 소액주주 */
-  isListedSmallShareholder: boolean;
+  /** @deprecated 읽지 않음 — K-OTC 과세 제외는 지분율·시가총액으로 판정한다(영 §157③). 옛 호출부 호환용 */
+  isListedSmallShareholder?: boolean;
   /** 벤처기업 (조특법 §14①7호 K-OTC 비대주주 비과세) */
   isVentureCompany: boolean;
   /** K-OTC 거래 여부 */
@@ -571,6 +571,12 @@ export type StockTransferInput = {
   acquiredBeforeListing: boolean;
   /** 양도일 거래정지·관리종목 */
   tradingHaltAtTransfer: boolean;
+  /**
+   * 「양도일만」 거래정지(영 §165③·⑤ — 시점별 판정). true면 취득 당시는 취득일 1개월 종가평균을 쓴다.
+   * 없으면 `tradingHaltAtTransfer`는 종전대로 양·취 모두 보충평가(직접 API·저장 이력).
+   * 코스닥·코넥스 + `tradingHaltAtTransfer=true`일 때만 효력(`isTransferOnlyHalt`).
+   */
+  tradingHaltTransferOnly?: boolean;
   /**
    * [C-1] 취득일 거래정지·관리종목 (소령 §165③ 후문 "양도일ㆍ취득일 이전 1개월" — 취득 시점).
    * true 시 취득시 기준시가만 §165④ 보충 평가(취득연도 NI/NA), 양도시 기준시가는 1개월 종가평균 유지.
@@ -1229,6 +1235,8 @@ export type StockTransferResult = {
       | "post_listing_conversion"
       | "monthly_avg_listed"
       | "halt_acquisition_conversion"
+      /** 양도일만 거래정지 — 분자=취득일 1개월 평균 · 분모=양도 당시 §165④ 보충평가 */
+      | "halt_transfer_conversion"
       /** 시설물이용권 — 지방세 시가표준액 비율 환산(영 §165⑧3호·§176의2②1호) */
       | "facility_standard_value";
     weightedAvgPerShare?: number;
@@ -1661,6 +1669,17 @@ export type StockTransferResult = {
      * UI 결과 카드에 "본인 미보유 → 특수관계인 합산 강제" 안내 분기.
      */
     forcedCombinedJudgment?: boolean;
+    /**
+     * K-OTC 중소·중견 과세 제외 판정(영 §157③) — 비상장·K-OTC·중소/중견일 때만.
+     * 위 `shareRatio`·`marketCap`(세율 판정 임계)과 별개다. 지분율·시가총액은 본인과 합산 중 큰 값.
+     */
+    kotcExclusion?: {
+      shareRatio: number;
+      marketCap: number;
+      ratioThreshold: number;
+      capThreshold: number;
+      isMajor: boolean;
+    };
   };
 
   /**

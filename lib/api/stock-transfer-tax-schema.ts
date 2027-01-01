@@ -254,7 +254,8 @@ export const stockTransferInputSchema = z.object({
   // 회사 분류
   isSmallMediumEnterprise: z.boolean(),
   isMidsizeEnterprise: z.boolean(),
-  isListedSmallShareholder: z.boolean(),
+  // 옛 전송 키 — 받되 읽지 않는다(ST-01: 영 §157③ 판정은 지분율·시가총액)
+  isListedSmallShareholder: z.boolean().optional(),
   isVentureCompany: z.boolean(),
   isKOTCTrading: z.boolean(),
   // §94①3 가목 2) 반대해석 — 장내 거래 여부 (default true, 기존 동작 호환)
@@ -402,6 +403,8 @@ export const stockTransferInputSchema = z.object({
   // Round 4 — nested PostListingDetailInput (full/listing_only 모드)
   postListingDetail: postListingDetailSchema.optional(),
   tradingHaltAtTransfer: z.boolean(),
+  // 양도일만 거래정지(영 §165③·⑤ 시점별) — 없으면 tradingHaltAtTransfer는 양·취 모두
+  tradingHaltTransferOnly: z.boolean().optional(),
   // [C-1] 취득일 거래정지 (소령 §165③ 후문 — 취득시 기준시가만 §165④ 보충 평가)
   tradingHaltAtAcquisition: z.boolean().optional(),
 

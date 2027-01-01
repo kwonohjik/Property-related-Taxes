@@ -24,6 +24,7 @@ import {
   judgeBlockShareholderGate,
   BLOCK_SHAREHOLDER_REQUIREMENT_LABEL,
 } from "@/lib/tax-engine/stock-transfer/block-shareholder-gate";
+import { isKotcExclusionForm } from "./stock-kotc-exclusion-form";
 import {
   missingAcquisitionCauseKeys,
   missingLotCauseKeys,
@@ -49,6 +50,11 @@ function parseI(s: string): number {
 function isEmpty(s: string | undefined): boolean {
   return !s || s.trim() === "";
 }
+
+const KOTC_COMBINED_RATIO_REQUIRED_MESSAGE =
+  "K-OTC 과세 제외 판정에 합산 지분율이 필요합니다 (영 §157③). 합산할 사람이 없으면 본인 값을 입력하세요";
+const KOTC_COMBINED_CAP_REQUIRED_MESSAGE =
+  "K-OTC 과세 제외 판정에 합산 시가총액이 필요합니다 (영 §157③). 합산할 사람이 없으면 본인 값을 입력하세요";
 
 /**
  * 분할 모드 시계열 검증 — **매도일 현재 보유하지 않은 주식은 그 매도의 원가가 될 수 없다**.
@@ -390,7 +396,20 @@ export function validateStep1Domestic(form: StockTransferFormData): StockValidat
     }
   }
   const combinedMode = form.combinedShareRatioMode || "direct";
-  if (form.isLargestShareholderGroup && combinedMode === "shares") {
+  /*
+    K-OTC 중소·중견 과세 제외(§94①3 나목 단서)는 영 §157③ — 최대주주가 아니어도 합산 지분율·시가총액으로 본다.
+    0은 입력값이고 빈칸만 막는다(빈칸은 ④가 0으로 보내 «대주주 아님»으로 조용히 통과한다 — ST-01).
+  */
+  const kotcContext = isKotcExclusionForm(form);
+  if (kotcContext) {
+    if (combinedMode === "direct" && isEmpty(form.combinedShareRatio)) {
+      errors.push({ field: "combinedShareRatio", message: KOTC_COMBINED_RATIO_REQUIRED_MESSAGE, severity: "error" });
+    }
+    if (isEmpty(form.combinedMarketCap)) {
+      errors.push({ field: "combinedMarketCap", message: KOTC_COMBINED_CAP_REQUIRED_MESSAGE, severity: "error" });
+    }
+  }
+  if ((form.isLargestShareholderGroup || kotcContext) && combinedMode === "shares") {
     if (isEmpty(form.combinedOwnedShares) || parseI(form.combinedOwnedShares) < 0) {
       errors.push({
         field: "combinedOwnedShares",
