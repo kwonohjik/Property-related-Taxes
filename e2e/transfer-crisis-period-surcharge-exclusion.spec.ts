@@ -91,8 +91,6 @@ async function seedRecord(page: Page, record: unknown) {
 
 test.describe("부칙 §9270호 §14① — 취득기간 중과배제 (E2E)", () => {
   test.beforeEach(async ({ page }) => {
-    // 다건 화면의 과세연도 기본값은 올해다 — 이력(2026년)과 어긋나면 「불러오기」가 비활성이라 시계를 이력 연도에 고정한다.
-    await page.clock.setFixedTime(new Date("2026-07-27T10:00:00+09:00"));
     await page.goto("/history");
     await seedRecord(page, RECORD);
   });
