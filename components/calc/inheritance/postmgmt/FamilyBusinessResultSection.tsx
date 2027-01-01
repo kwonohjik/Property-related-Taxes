@@ -34,12 +34,15 @@ export function FamilyBusinessResultSection({
   violationTypeLabel,
   exemptionText,
   deathDate,
+  hasExcludedPeriods,
 }: {
+  /** 「5년에서 뺄 기간」을 넣었는가 — 넣었으면 다시 넣으라는 안내를 내지 않는다 */
+  hasExcludedPeriods?: boolean;
   /** 상속개시일 — 신고·양도세 공제 항 번호를 가른다 */
   deathDate?: string;
   result: FamilyBusinessPostMgmtResult;
   violationTypeLabel: (type: FamilyBusinessViolationType) => string;
-  exemptionText: (code: JustifiableReasonCode | undefined) => string;
+  exemptionText: (code: JustifiableReasonCode | undefined, periodEnd?: string) => string;
 }) {
   const [amendOpen, setAmendOpen] = useState(false);
   /**
@@ -104,6 +107,14 @@ export function FamilyBusinessResultSection({
           <p className="text-xs" data-testid="fb-postmgmt-zero-amount-filing">{familyRecaptureZeroAmountNotice(deathDate, earliestRecaptureDate)}</p>
         </ToneCard>
       )}
+
+      {!result.managementPeriod &&
+        !hasExcludedPeriods &&
+        result.perViolationDetail.some((d) => d.exemptionReason === "outside_five_year_period") && (
+          <p className="text-xs text-muted-foreground" data-testid="fb-postmgmt-excluded-period-hint">
+            정당한 사유로 가업에 종사하지 못한 기간이 있었다면 「5년에서 뺄 기간」에 넣어 다시 계산하세요.
+          </p>
+        )}
 
       {result.confirmationNeeded && (
         <div data-testid="fb-postmgmt-confirm-needed">
@@ -177,7 +188,7 @@ export function FamilyBusinessResultSection({
                   </td>
                   <td className="break-keep">
                     {d.exempted
-                      ? exemptionText(d.exemptionReason)
+                      ? exemptionText(d.exemptionReason, result.managementPeriod?.end)
                       : result.noDeductionBenefit
                         ? "추징 없음 (공제받은 금액 없음)"
                         : d.note

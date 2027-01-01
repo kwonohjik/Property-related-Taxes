@@ -63,6 +63,9 @@ import {
   type PostMgmtUnitForm,
 } from "@/components/calc/inheritance/postmgmt/FamilyBusinessUnitsFields";
 import { familyBusinessUnitsFromParams } from "@/lib/calc/family-business-postmgmt-units";
+import { ExcludedPeriodFields } from "@/components/calc/inheritance/postmgmt/ExcludedPeriodFields";
+import { toExcludedPeriods } from "@/components/calc/inheritance/postmgmt/ExcludedPeriodFields";
+import type { ExcludedPeriodRow } from "@/components/calc/inheritance/postmgmt/ExcludedPeriodFields";
 import { buildOriginalReturn } from "@/lib/calc/postmgmt-original-return";
 import { originalReturnFormFromParams } from "@/lib/calc/postmgmt-original-return";
 
@@ -134,12 +137,16 @@ const JUSTIFIABLE_REASON_OPTIONS: Array<{
  * 「위반별 상세」 면제 열 — 엔진의 사유 코드를 화면 문구로 바꾼다(내부 영문 코드 노출 금지 · RO2612 r2-aux-results-07).
  * 40% 미만·합산·행위 기간 밖은 면제가 아니라 그 행에 부과액이 없는 것이라 「면제 (…)」로 감싸지 않는다.
  */
-function exemptionText(code: JustifiableReasonCode | undefined): string {
+function exemptionText(code: JustifiableReasonCode | undefined, periodEnd?: string): string {
   if (code === "below_disposal_threshold") return "추징 없음 (정당한 사유 없는 처분 누계가 40% 미만, §18의2⑤1호)";
   if (code === "merged_into_threshold_disposal") return "40% 도달 처분에 합산";
   if (code === "fraud_act_outside_window") return "추징 없음 (행위 기간 밖, 상속개시일 전 10년부터 후 5년까지 · §18의2⑧)";
   if (code === "fraud_act_before_2020") return "추징 없음 (2020.1.1. 전 행위는 적용 대상 아님 · 법률 제16846호 부칙 §4)";
-  if (code === "outside_five_year_period") return "면제 (5년 사후관리기간 경과 · 상증법 §18의2⑤)";
+  if (code === "outside_five_year_period") {
+    return periodEnd
+      ? `면제 (사후관리기간 경과 · 만료일 ${periodEnd} · 상증법 §18의2⑤)`
+      : "면제 (5년 사후관리기간 경과 · 상증법 §18의2⑤)";
+  }
   if (code === "ofz_exemption") return "면제 (기회발전특구 특례 · 상증령 §15㉕)";
   if (code === "payment_in_kind") return `면제 (${INH.FAMILY_BUSINESS_SHARE_PIK_EXCLUSION} 단서 · 상속받은 주식등 물납)`;
   // 나머지 17종은 모두 JUSTIFIABLE_REASON_OPTIONS에 있다(사용자가 고른 §15⑧ 사유)
@@ -248,6 +255,8 @@ function FamilyBusinessPostMgmtPageInner() {
   const [priorAssessedOn, setPriorAssessedOn] = useState(false);
   const [priorAssessedValue, setPriorAssessedValue] = useState("");
   const [pre2023Status, setPre2023Status] = useState<Pre2023AssessmentStatus | "">("");
+  // 5년에서 뺄 기간 — 조세포탈·회계부정 행만 있으면 쓰지 않는다
+  const [excludedRows, setExcludedRows] = useState<ExcludedPeriodRow[]>([]);
 
   const [employmentEnabled, setEmploymentEnabled] = useState(false);
   const [fiveYearAvg, setFiveYearAvg] = useState("");
@@ -256,7 +265,7 @@ function FamilyBusinessPostMgmtPageInner() {
   const [priorTwoYearSalary, setPriorTwoYearSalary] = useState("");
 
   // 입력이 바뀌면 이전 결과를 보이지 않는다 — 화면의 입력과 결과 금액이 어긋나지 않게 (RO2612 r2-aux-results-04)
-  const [result, setResult] = useInputBoundResult<FamilyBusinessPostMgmtResult>([appliedDeduction, originalReturnForm, deathDate, manualFilingDeadline, ofzExemptionActive, cgtCreditAmount, interestRate, violations, employmentEnabled, fiveYearAvg, priorTwoYearAvg, fiveYearSalary, priorTwoYearSalary, totalBusinessAssetValue, priorAssessedOn, priorAssessedValue, pre2023Status, units]);
+  const [result, setResult] = useInputBoundResult<FamilyBusinessPostMgmtResult>([appliedDeduction, originalReturnForm, deathDate, manualFilingDeadline, ofzExemptionActive, cgtCreditAmount, interestRate, violations, employmentEnabled, fiveYearAvg, priorTwoYearAvg, fiveYearSalary, priorTwoYearSalary, totalBusinessAssetValue, priorAssessedOn, priorAssessedValue, pre2023Status, units, excludedRows]);
   const fromMain = !!searchParams.get("originalDeduction");
 
   // 신고기한 자동 채움 (deathDate 입력 시 §67 단일소스)
@@ -318,7 +327,9 @@ function FamilyBusinessPostMgmtPageInner() {
     .map((v, i) => ({ violationRef: i, reasonCode: v.justifiableReasonCode, provisoMet: v.provisoMet }))
     .filter((j): j is { violationRef: number; reasonCode: JustifiableReasonCode; provisoMet: boolean } => j.reasonCode !== "");
 
+  const usesPeriod = violations.some((v) => v.type !== "fraud_conviction");
   const draft: FamilyBusinessPostMgmtDraft = {
+    excludedPeriods: usesPeriod ? toExcludedPeriods(excludedRows) : undefined,
     appliedDeduction: parseAmount(appliedDeduction),
     originalReturn,
     deathDate,
@@ -651,6 +662,16 @@ function FamilyBusinessPostMgmtPageInner() {
             )}
           </div>
         ))}
+        {usesPeriod && (
+          <ExcludedPeriodFields
+            business="가업"
+            reasonArticle="상증령 §15⑧"
+            ruling={INH.FAMILY_BUSINESS_PERIOD_RULING}
+            startDate={deathDate}
+            rows={excludedRows}
+            onChange={setExcludedRows}
+          />
+        )}
       </section>
 
       {/* ③ 정규직·총급여 (간이) */}
@@ -700,7 +721,7 @@ function FamilyBusinessPostMgmtPageInner() {
       {/* ④ 결과 */}
       {result && (
         <>
-          <FamilyBusinessResultSection deathDate={deathDate} result={result} violationTypeLabel={violationTypeLabel} exemptionText={exemptionText} />
+          <FamilyBusinessResultSection deathDate={deathDate} result={result} violationTypeLabel={violationTypeLabel} exemptionText={exemptionText} hasExcludedPeriods={!!draft.excludedPeriods} />
           <BesshiBuppyo6Section
             forms={buildBesshi6FromFamilyBusiness(result, {
               deathDate,

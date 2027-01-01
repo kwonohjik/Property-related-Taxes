@@ -9,6 +9,8 @@
  */
 
 import { addYears, format, isRealIsoDate, parseISO } from "../utc-date";
+import { excludedPeriodError, postMgmtPeriodEnd } from "../deductions/postmgmt-excluded-period";
+import type { PostMgmtExcludedPeriod } from "../deductions/postmgmt-excluded-period";
 
 import type {
   FamilyBusinessPostMgmtInput,
@@ -65,12 +67,15 @@ export function isPerBusinessRecapture(input: Pick<FamilyBusinessPostMgmtInput, 
 }
 
 /**
- * §18의2⑤ "상속개시일부터 5년 이내" 가드 — 위반일이 사망일 + 5년 이내(경계 포함)인가.
- * 5년 초과 위반은 사후관리 대상 아님 → 자동 면제.
+ * §18의2⑤ "상속개시일부터 5년 이내" 가드 — 위반일이 만료일(사망일 + 5년 + 뺀 날수, 경계 포함) 이내인가.
+ * 넘긴 위반은 사후관리 대상 아님 → 자동 면제.
  */
-export function isWithinFiveYears(violationDate: string, deathDate: string): boolean {
-  const fiveYearLimit = addYears(parseISO(deathDate), 5);
-  return parseISO(violationDate) <= fiveYearLimit;
+export function isWithinFiveYears(
+  violationDate: string,
+  deathDate: string,
+  excludedPeriods?: PostMgmtExcludedPeriod[],
+): boolean {
+  return violationDate <= postMgmtPeriodEnd(deathDate, excludedPeriods).end;
 }
 
 /** §18의2⑧ 괄호 — 상속개시일 전 `before`년 ~ 상속개시일부터 `after`년 (경계 포함) */
@@ -96,6 +101,8 @@ export function familyBusinessPostMgmtInputError(input: FamilyBusinessPostMgmtDr
   if (dates.some((d) => d?.length === 10 && !isRealIsoDate(d))) return FB_MESSAGES.invalidDate;
   if (input.filingDeadline.length === 10 && input.filingDeadline < deathDate) return FB_MESSAGES.deadlineBeforeDeath;
   if (violations.some((v) => v.date.length === 10 && v.date < deathDate)) return FB_MESSAGES.violationBeforeDeath;
+  const periodError = excludedPeriodError(input.excludedPeriods, deathDate);
+  if (periodError) return periodError;
   const businesses = isPerBusinessRecapture(input) ? input.businesses : undefined;
   if (businesses && violations.some((v) => !businesses.some((b) => b.key === v.businessKey))) {
     return FB_MESSAGES.businessRequired;
@@ -109,7 +116,7 @@ export function familyBusinessPostMgmtInputError(input: FamilyBusinessPostMgmtDr
     if (!input.pre2023AssessmentStatus) return FB_MESSAGES.pre2023StatusRequired;
     if (input.pre2023AssessmentStatus === "other") return FB_MESSAGES.pre2023Other;
     // 부칙 §7③ — 종전 마목이 더 유리하면 마목. 판정할 수 없어 금액을 내지 않는다
-    if (violations.some((v) => v.type === "employment_drop" && isWithinFiveYears(v.date, deathDate))) {
+    if (violations.some((v) => v.type === "employment_drop" && isWithinFiveYears(v.date, deathDate, input.excludedPeriods))) {
       return FB_MESSAGES.pre2023Employment;
     }
   }
@@ -129,7 +136,7 @@ export function familyBusinessPostMgmtInputError(input: FamilyBusinessPostMgmtDr
   // 처분 누계에 들어가는 행 = 5년 안 · 정당한 사유(단서 확인 포함)가 없는 처분
   const counted = violations.filter((v, i) => {
     if (v.type !== "asset_disposal") return false;
-    if (v.date.length === 10 && !isWithinFiveYears(v.date, deathDate)) return false;
+    if (v.date.length === 10 && !isWithinFiveYears(v.date, deathDate, input.excludedPeriods)) return false;
     return !isJustified(input, i);
   });
   if (!businesses) return disposalValuesError(counted, prior, input.totalBusinessAssetValue);
