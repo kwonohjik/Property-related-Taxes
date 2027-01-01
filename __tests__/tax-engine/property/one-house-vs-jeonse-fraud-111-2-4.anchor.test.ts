@@ -96,4 +96,50 @@ describe("PT2 중복 배제", () => {
     expect(r.determinedTax).toBe(420_000);
     expect(r.jeonseFraudReduction?.duplicate).toBeUndefined();
   });
+
+  it("2년차 도시지역 — 직전 고지액이 경감 후여도 본세·도시지역분을 다시 계산해 이중 경감하지 않는다", () => {
+    // 2026년 고지(50% 경감 후) — 본세 185,000 · 도시지역분 154,000
+    const r = calc(50, "2027-06-01", {
+      isUrbanArea: true,
+      jeonseFraudFirstLiabilityYear: 2026,
+      priorYearPublishedPrice: 5 * EOK,
+      previousYearHousingBaseTax: 185_000,
+      previousYearHousingUrbanTax: 154_000,
+    });
+    expect(r.determinedTax).toBe(203_500);
+    // 직전 도시 220,000×0.14% = 308,000 ×110% = 338,800 → ×50% = 169,400
+    expect(r.surtax.urbanAreaTax).toBe(169_400);
+    expect(r.jeonseFraudReduction?.applied).toBe(true);
+  });
+
+  it("2년차 — 특례 후보의 직전 본세도 다시 계산해, 경감 고지액 입력에도 경감이 선택된다", () => {
+    const r = calc(50, "2027-06-01", {
+      jeonseFraudFirstLiabilityYear: 2026,
+      priorYearPublishedPrice: 5 * EOK,
+      previousYearHousingBaseTax: 185_000,
+    });
+    expect(r.determinedTax).toBe(203_500);
+    expect(r.oneHouseSpecialApplied).toBe(false);
+    expect(r.jeonseFraudReduction?.duplicate).toEqual({
+      oneHouseSpecialTax: 286_000,
+      jeonseReductionTax: 203_500,
+      priorStandardBaseTax: 370_000,
+      priorSpecialBaseTax: 260_000,
+    });
+  });
+
+  it("직전 연도에도 특례 쪽이 적었으면(70㎡) 입력한 고지액을 그대로 쓴다", () => {
+    const r = calc(70, "2027-06-01", {
+      jeonseFraudFirstLiabilityYear: 2026,
+      priorYearPublishedPrice: 5 * EOK,
+      previousYearHousingBaseTax: 250_000,
+    });
+    expect(r.determinedTax).toBe(275_000);
+    expect(r.jeonseFraudReduction?.duplicate?.priorSpecialBaseTax).toBeUndefined();
+  });
+
+  it("주택 세부담상한이 없는 2023년분에는 상한 미비교 고지를 내지 않는다", () => {
+    const r = calc(50, "2023-06-01", { previousYearHousingBaseTax: 185_000 });
+    expect(r.warnings.some((w) => /직전 공시가격이 없어/.test(w))).toBe(false);
+  });
 });

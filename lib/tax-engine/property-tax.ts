@@ -439,13 +439,15 @@ export function calculatePropertyTax(
   return chooseOneHouseSpecialOrReduction(
     input,
     (candidate, standardRateOnly) => computePropertyTax(candidate, rates, standardRateOnly),
-    // 경감 후보의 직전 세액(시행령 §118 3호 — 특례 미적용): 직전 공시가격에 표준세율
-    (priorYear, priorPrice) =>
-      calcHousingTax(
-        calcTaxBase(priorPrice, "housing", rates, { isOneHousehold: true, taxYear: priorYear }).taxBase,
-        priorPrice,
-        false,
-      ).tax,
+    // 직전 연도 세액 재계산(시행령 §118 3호) — 직전 공시가격 기준
+    (priorYear, priorPrice) => {
+      const { taxBase } = calcTaxBase(priorPrice, "housing", rates, { isOneHousehold: true, taxYear: priorYear });
+      return {
+        standardBaseTax: calcHousingTax(taxBase, priorPrice, false).tax,
+        specialBaseTax: calcHousingTax(taxBase, priorPrice, isOneHouseSpecialRateYear(priorYear)).tax,
+        urbanTax: applyRate(taxBase, PROPERTY_CONST.URBAN_AREA_TAX_RATE),
+      };
+    },
   );
 }
 

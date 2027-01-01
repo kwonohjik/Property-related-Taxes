@@ -42,6 +42,8 @@ export interface PropertyJeonseFraudReductionEcho {
     jeonseReductionTax: number;
     /** 경감 후보의 세부담상한에 쓴 직전 본세(표준세율 재계산) — 직전 본세·직전 공시가격 입력 시 */
     priorStandardBaseTax?: number;
+    /** 직전 연도 고지액이 경감 후라 특례 후보의 직전 본세를 특례세율로 다시 계산한 경우 */
+    priorSpecialBaseTax?: number;
   };
 }
 

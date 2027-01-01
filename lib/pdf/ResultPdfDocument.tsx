@@ -340,7 +340,7 @@ function propertyRateText(r: R): string {
   return num(r.appliedRate) === 0 ? "누진세율 (구간별)" : fmtRatePrecise(r.appliedRate);
 }
 
-function PropertyCalcPdf({ r }: { r: R }) {
+export function PropertyCalcPdf({ r }: { r: R }) {
   return (
     <>
       <Text style={s.sectionTitle}>계산 내역</Text>
@@ -378,6 +378,11 @@ function PropertyCalcPdf({ r }: { r: R }) {
       </View>
       {bool(r.oneHouseSpecialApplied) && (
         <Text style={{ fontSize: 8, color: C.success, marginTop: 3 }}>1세대1주택 특례 적용됨</Text>
+      )}
+      {isRecord(r.jeonseFraudReduction) && isRecord(r.jeonseFraudReduction.duplicate) && (
+        <Text style={{ fontSize: 8, marginTop: 3 }}>
+          {`${bool(r.jeonseFraudReduction.applied) ? "1세대 1주택 특례세율 미적용" : "전세사기피해주택 경감 미적용"} — 지방세법 §111의2④ 중복 배제. 재산세(도시지역분 포함) 특례세율 ${fmt(r.jeonseFraudReduction.duplicate.oneHouseSpecialTax)} · 경감 ${fmt(r.jeonseFraudReduction.duplicate.jeonseReductionTax)} 중 적은 쪽을 적용했습니다.`}
+        </Text>
       )}
     </>
   );

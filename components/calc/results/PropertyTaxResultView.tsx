@@ -537,6 +537,8 @@ export function PropertyTaxResultView({ result }: Props) {
                     note={
                       jf?.duplicate?.priorStandardBaseTax != null && jf.applied
                         ? "직전 공시가격에 표준세율로 다시 계산 (지방세법 시행령 §118 3호)"
+                        : jf?.duplicate?.priorSpecialBaseTax != null && !jf.applied
+                        ? "직전 공시가격에 특례세율로 다시 계산 (지방세법 시행령 §118 3호)"
                         : housingTransitionalCap
                         ? "부칙 제15조 — 종전 §122 세부담상한"
                         : capMethodUnstated
@@ -588,7 +590,7 @@ export function PropertyTaxResultView({ result }: Props) {
                 <TaxRow
                   label={`도시지역분 세부담상한 (상한율 ${formatRate(housingTransitionalCap.capRate)})`}
                   amount={urbanBeforeReduction}
-                  note={`직전 도시지역분 ${formatKRW(housingTransitionalCap.previousYearUrbanTax!)} × ${(housingTransitionalCap.capRate * 100).toFixed(0)}% (부칙 제15조·§118 본문)`}
+                  note={`직전 도시지역분${(jf?.applied ? jf.duplicate?.priorStandardBaseTax : jf?.duplicate?.priorSpecialBaseTax) != null ? "(다시 계산)" : ""} ${formatKRW(housingTransitionalCap.previousYearUrbanTax!)} × ${(housingTransitionalCap.capRate * 100).toFixed(0)}% (부칙 제15조·§118 본문)`}
                   sub
                 />
               </>
