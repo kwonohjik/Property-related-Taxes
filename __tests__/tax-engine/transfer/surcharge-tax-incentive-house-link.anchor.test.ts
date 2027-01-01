@@ -104,6 +104,18 @@ describe("3호 ⑥ 확인 필요 고지 — 결론을 가를 때만", () => {
     expect(r.surchargeApplicable).toBe(true);
     expect(r.warnings).toContain(TAX_INCENTIVE_RENTAL_3HO_UNCONFIRMED_NOTICE);
   });
+  it.each([
+    ["비아파트", false, "2031-12-31", "2032-01-01"],
+    ["수도권 아파트", true, "2029-12-31", "2030-01-01"],
+  ] as const)("조특법 양도기한이 지난 양도(%s) → 임대 사실을 입력하라는 안내 대신 기한 경과를 알린다", (_n, isApartment, inside, outside) => {
+    const hs = [SELLING, makeHouse("h2", { isApartment })];
+    const at = (d: string) => withTaxIncentiveRental3hoNotice(judge(hs), hs, [rentalDecl], new Date(d), "h1", judge).warnings;
+    const passed = /보유 주택.*양도기한.*확인 필요/;
+    expect(at(inside)).toContain(TAX_INCENTIVE_RENTAL_3HO_UNCONFIRMED_NOTICE);
+    expect(at(inside).some((w) => passed.test(w))).toBe(false);
+    expect(at(outside)).not.toContain(TAX_INCENTIVE_RENTAL_3HO_UNCONFIRMED_NOTICE);
+    expect(at(outside).filter((w) => passed.test(w))).toHaveLength(1);
+  });
   it("3주택(다른 일반주택 1채 더) → 3호로 봐도 중과 → 고지 없음", () => {
     const three = [...houses, makeHouse("h3")];
     const r = withTaxIncentiveRental3hoNotice(judge(three), three, [rentalDecl], TD, "h1", judge);

@@ -1,5 +1,5 @@
 /**
- * 장기임대주택(소득세법 시행령 §167의3①2호) 판정 고지 — 묶음 C1.
+ * 장기임대주택(소득세법 시행령 §167의3①2호) 판정 고지 — 묶음 C1. 감면대상장기임대주택(①3호)의 조특법 양도기한 고지도 여기 둔다.
  *
  * 결론은 엔진 판정 그대로 두고, 해석을 확인하지 못한 갈림이 결론을 가를 때만(반사실 재계산 · `rentalCancellationNotices`와 같은 방식)
  * 「확인 필요」를 붙인다.
@@ -11,6 +11,8 @@ import { registeredDateOf } from "./rental-article/registered-date";
 import { isRegulatedByBjdCode } from "./data/regulated-areas";
 import { isAcquiredOnOrBefore918, isLongTermRentalDutyPeriodPending, isLongTermRentalHousingExempt } from "./multi-house-surcharge-count";
 import { isSurchargeExemptRental, isTaxIncentiveRentalDutyPeriodPending } from "./multi-house-surcharge-count";
+import { isTaxIncentiveRentalSaleDeadlinePassed } from "./multi-house-surcharge-count";
+import { calcTaxIncentiveRentalPeriodYears } from "./multi-house-rental-period";
 import { differs, houseLabel, rentalCancellationStatus } from "./rental-cancellation-deeming";
 import type {
   HouseInfo,
@@ -187,6 +189,30 @@ function addenda4RetroactiveNotices(input: MultiHouseSurchargeInput, result: Mul
   );
 }
 
+/** 3호 주택이 조특법 양도기한 경과로 빠진 행의 고지 — ⑥ 주택 수 제외 선언만 있는 행(`surcharge-tax-incentive-house-link`)도 같은 문장을 쓴다. */
+export const taxIncentiveRentalSaleDeadlineNotice = (label: string, regionAssumed = false): string =>
+  `${label}: 조특법 감면 임대주택의 양도기한(${MULTI_HOUSE.TAX_INCENTIVE_RENTAL_SALE_DEADLINE} — 2031.12.31., 수도권 소재 아파트는 2029.12.31.)이 지난 양도일이라 ` +
+  `양도소득세가 감면되는 임대주택(${MULTI_HOUSE.TAX_INCENTIVE_RENTAL_3_BASIS})으로 보지 않았습니다` +
+  `${regionAssumed ? "(주소가 없어 수도권 소재로 보았습니다)" : ""}. 이 기한을 중과 배제에 직접 적용한 해석은 확인하지 못했습니다(확인 필요).`;
+
+/**
+ * 조특법 양도기한 경과로 3호에서 빠진 것이 결론을 가를 때. 반사실은 사목 고지처럼 무조건 배제되는 5호 표지로 세운다.
+ * 양도 주택은 5년을 못 채웠으면 기한과 무관하게 3호가 아니다(보유 주택은 ④가 기간을 면제한다).
+ */
+function taxIncentiveRentalSaleDeadlineNotices(input: MultiHouseSurchargeInput, result: MultiHouseSurchargeResult, recompute: Recompute): string[] {
+  const td = input.transferDate;
+  const targets = input.houses.filter(
+    (h) =>
+      h.isTaxIncentiveRental === true && h.isNationalSizeHousing === true && isTaxIncentiveRentalSaleDeadlinePassed(h, td) &&
+      (h.id !== input.sellingHouseId || calcTaxIncentiveRentalPeriodYears(h, td) >= 5),
+  );
+  return noticeIfDecides(
+    input, result, recompute, targets,
+    (h) => ({ ...h, isTaxSpecialExemption: true }),
+    (h) => taxIncentiveRentalSaleDeadlineNotice(houseLabel(h, input.sellingHouseId, input.houses), h.isApartment && h.regionAssumed === true),
+  );
+}
+
 export function rental2hoNotices(
   input: MultiHouseSurchargeInput,
   result: MultiHouseSurchargeResult,
@@ -200,5 +226,6 @@ export function rental2hoNotices(
     ...sellingRentalInputNotices(input, result),
     ...regulatedNewAcquisitionNotices(input),
     ...addenda4RetroactiveNotices(input, result, recompute),
+    ...taxIncentiveRentalSaleDeadlineNotices(input, result, recompute),
   ];
 }
