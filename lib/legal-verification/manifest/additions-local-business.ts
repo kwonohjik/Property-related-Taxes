@@ -128,4 +128,13 @@ export const LOCAL_BUSINESS_ADDITIONS: VerificationRule[] = [
     keywords: ["제73조제1항, 제73조의2, 제74조제3항, 제74조의2제1항"],
     keywordMode: "ALL",
   },
+  {
+    // 성실신고확인 세액공제 예고 안내의 인용 — 2027.7.1. 시행 전이라 공포본(법률 제22178호) 대조. 시행되면 basis·announcedMst를 지운다.
+    id: "LOCAL_SPECIAL.SINCERE_FILING_CREDIT_92_4",
+    citation: "지방세특례제한법 §92의4",
+    basis: "announced",
+    announcedMst: "294285",
+    keywords: ["성실신고확인서를 제출한 경우에는 취득세의 100분의 5에 해당하는 금액을 그 납부하여야 할 세액에서 공제한다"],
+    keywordMode: "ALL",
+  },
 ];

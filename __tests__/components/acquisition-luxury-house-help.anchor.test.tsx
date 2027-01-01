@@ -23,6 +23,9 @@ describe("A8-2 도움말 문구", () => {
     }
     expect(t).not.toContain("아직 그대로");
     expect(t).not.toContain("300㎡");
+    // 부칙 §8 대상은 종전 4호 — 245·274는 같고 공용면적 제외에 한도가 없는 점이 다르다(MST 292159)
+    expect(t).toContain("필수공용면적 한도 없음");
+    expect(t).toContain("한 층이 245㎡를 넘으면 274㎡ 기준은 적용하지 않음");
   });
 });
 

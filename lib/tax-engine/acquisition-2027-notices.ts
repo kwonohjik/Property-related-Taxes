@@ -4,7 +4,7 @@
  *  - 지특법 §31의3②·영 §13의2① (임차인 입주 예외, 부칙 §4)
  *  - 지특령 §3①3호·⑨ — 농림축산식품부 고시 제2026-89호(2026.11.13. 시행) 「농업 외의 종합소득금액 기준」 4,700만원
  */
-import { ACQUISITION, ACQUISITION_CONST } from "./legal-codes";
+import { ACQUISITION, ACQUISITION_BUSINESS, ACQUISITION_CONST } from "./legal-codes";
 
 const REVISION_2027_FROM = "2027-01-01";
 const isFrom2027 = (acquisitionDate: string) => acquisitionDate >= REVISION_2027_FROM;
@@ -19,6 +19,12 @@ export function sec177ClawbackNotice(
   const onlyUrban = reduction.reductionType === "urban_redev" && !reduction.stacked;
   if (onlyUrban && warnings.some((w) => w.startsWith("추징 사유: 취득일부터 5년 이내에"))) return undefined;
   return `감면 추징 — 취득 후 5년 이내에 해당 부동산 등이 골프장·고급주택·고급오락장·고급선박이 되면 그 부분의 감면된 취득세를 추징합니다 (${ACQUISITION.REDUCTION_EXCLUDED_PROPERTY}②, 2027.1.1. 이후 취득분).`;
+}
+
+/** 성실신고확인 세액공제 예고 — 대상 취득·한도를 정할 시행령이 없어 계산하지 않는다 */
+export function sincereFilingCreditNotice(acquisitionDate: string, acquisitionTax: number): string | undefined {
+  if (acquisitionTax <= 0 || acquisitionDate < "2027-07-01") return undefined;
+  return `성실신고확인 세액공제 — 2027.7.1. 이후 취득은 취득세를 신고할 때 성실신고확인서를 제출하면 세액공제가 있을 수 있습니다 (${ACQUISITION_BUSINESS.SINCERE_FILING_CREDIT_92_4}). 대상·한도를 정하는 시행령이 공포되지 않아 이 계산에는 반영하지 않았습니다(확인 필요).`;
 }
 
 /** §15①3호 합병 세율특례의 사후 배제 사유 */

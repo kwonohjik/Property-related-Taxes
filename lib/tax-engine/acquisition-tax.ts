@@ -76,7 +76,7 @@ import {
 } from "./acquisition-self-cultivation-reduction";
 import { ACQUISITION, ACQUISITION_CONST } from "./legal-codes";
 import { resolveNationalHousingScaleArea } from "./acquisition-rural-vacant-reduction";
-import { sec177ClawbackNotice } from "./acquisition-2027-notices";
+import { sec177ClawbackNotice, sincereFilingCreditNotice } from "./acquisition-2027-notices";
 import { mergerSpecialRateFollowUpNotice } from "./acquisition-2027-notices";
 import { resolveNatHousingScope, natHousingScopeForExcess } from "./acquisition-nat-housing-scope";
 import { resolveHouseCount } from "./house-count/index";
@@ -752,6 +752,8 @@ function calcAcquisitionTaxOnce(rawInput: AcquisitionTaxInput): AcquisitionTaxRe
   legalBasis.push(...reduction.legalBasis);
   const clawback = sec177ClawbackNotice(timingResult.acquisitionDate, reduction, warnings);
   if (clawback) warnings.push(clawback);
+  const sincereCredit = sincereFilingCreditNotice(timingResult.acquisitionDate, acquisitionTax);
+  if (sincereCredit) warnings.push(sincereCredit);
   const eduOverlap = eduSurchargeOverlapNotice(surchargeTypeForEdu, stacked ? undefined : bestReduction.reductionRate, reductionSurtax.localEducationTaxReduction);
   if (eduOverlap) warnings.push(eduOverlap);
 

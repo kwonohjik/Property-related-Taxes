@@ -502,7 +502,7 @@ Step 3 「수증자 관점 — 증여자의 신분」에서 배우자·직계존
             onChange={(v) => set("balancePaymentDate", v)}
           />
           <p className="text-xs text-muted-foreground mt-1">
-            상속 신고기한 = 상속개시일이 속하는 달의 말일부터 6개월 ({ACQUISITION.INHERITANCE_DEADLINE})
+            상속 신고기한 = 상속개시일이 속하는 달의 말일부터 6개월, 외국에 주소를 둔 피상속인(2026.7.1. 이후 상속)이나 상속인이 있으면 9개월 ({ACQUISITION.INHERITANCE_DEADLINE})
           </p>
         </div>
       )}

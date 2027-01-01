@@ -81,3 +81,11 @@ describe("§31의3② 임차인 입주 예외", () => {
     expect(said(rental("2027-01-01"))).toContain("임차인이 입주한 사실은 제외");
   });
 });
+
+describe("§92의4 성실신고확인 세액공제 예고(부칙 제22178호 §14) — 계산 미반영", () => {
+  const hit = (r: ReturnType<typeof calcAcquisitionTax>) => r.warnings.filter((w) => w.includes("§92의4")).length;
+  it("2027-06-30 없음 / 2027-07-01 한 번", () => {
+    expect([hit(farm("2027-06-30")), hit(farm("2027-07-01"))]).toEqual([0, 1]);
+    expect(farm("2027-07-01").totalTax).toBe(farm("2027-06-30").totalTax);
+  });
+});

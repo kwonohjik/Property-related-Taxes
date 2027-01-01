@@ -37,6 +37,8 @@ export const ACQUISITION_BUSINESS = {
   DUPLICATE_EXCLUSION_180: "지방세특례제한법 §180",
   /** 지방세특례제한법 §177 — 사치성 재산 감면 제외 */
   REDUCTION_EXCLUDED_PROPERTY: "지방세특례제한법 §177",
+  /** 지방세특례제한법 §92의4 — 성실신고확인 세액공제(2027.7.1. 이후 성립분 · 부칙 제22178호 §14). 계산 미반영, 안내만 */
+  SINCERE_FILING_CREDIT_92_4: "지방세특례제한법 §92의4",
 } as const;
 
 export const ACQUISITION_BUSINESS_CONST = {
