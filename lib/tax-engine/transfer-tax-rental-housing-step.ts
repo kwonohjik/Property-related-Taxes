@@ -11,7 +11,7 @@
 
 import { houseJudgmentView } from "./house-judgment-view";
 import { calculateHoldingPeriod, truncateToWon } from "./tax-utils";
-import { localIncomeTaxDetailEcho, localIncomeTaxFormula, resolveLocalIncomeTax } from "./transfer-local-income-tax";
+import { localIncomeTaxDetailEcho, localIncomeTaxFormula, localReducibleAmount, resolveLocalIncomeTax } from "./transfer-local-income-tax";
 import { TRANSFER_RENTAL_HOUSING } from "./legal-codes/transfer";
 import { TRANSFER } from "./legal-codes/transfer";
 import { calculateRentalHousingException } from "./transfer-tax/rental-housing-exception";
@@ -478,7 +478,8 @@ export function runRentalHousingExceptionStep(
   // L-2 (2026-06-03): 특례 경로는 finalizeTransferTax를 거치지 않으므로
   // 신고불성실·납부지연 가산세를 emitPenaltySteps로 직접 반영 (미입력 시 no-op).
   const rheDeterminedTax = Math.max(0, rheTaxResult.calculatedTax - rheReductionAmount);
-  const rheLocal = resolveLocalIncomeTax({ localBasisTax: rheTaxResult.local.calculatedTax, determinedTax: rheDeterminedTax, reductionAmount: rheReductionAmount });
+  const rheLocal = resolveLocalIncomeTax({ localBasisTax: rheTaxResult.local.calculatedTax, determinedTax: rheDeterminedTax, reductionAmount: rheReductionAmount,
+    localReducible: localReducibleAmount(effectiveInput.transferDate, [{ type: reductionResult.reductionTypeApplied, amount: rheReductionAmount }], rheReductionAmount) });
   const rheLocalIncomeTax = rheLocal.localIncomeTax;
   // 이 경로는 지방소득세 단계를 싣지 않는다 — 소득세의 10%와 갈릴 때만 근거를 남긴다.
   if (rheLocal.detail) steps.push({ label: "지방소득세", formula: localIncomeTaxFormula(rheLocal, rheDeterminedTax), amount: rheLocalIncomeTax, legalBasis: TRANSFER.LOCAL_INCOME_TAX });

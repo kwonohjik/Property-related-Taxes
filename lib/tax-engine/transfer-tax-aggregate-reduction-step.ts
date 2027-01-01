@@ -13,6 +13,7 @@
 import { TRANSFER } from "./legal-codes";
 import { isSec104_5ReductionParenthesisInForceForTaxYear } from "./data/sec104-5-reduction-parenthesis-era";
 import { reductionTypeLabelOf } from "./transfer-reduction-type-labels";
+import { localReducibleAmount } from "./transfer-local-income-tax";
 import { applyRate, safeMultiplyThenDivide } from "./tax-utils";
 import {
   applyAnnualLimits,
@@ -91,6 +92,7 @@ export interface AggregateReductionArgs {
 export interface AggregateReductionResult {
   reductionBreakdown: ReductionBreakdownEntry[];
   reductionAmount: number;
+  reductionParts: { type?: string; amount: number }[];
   /** 전액 감면의 절사 잔액(원) — 비교 전용 {@link truncatedFullCoverageWon} */
   floorResidueWon: number;
 }
@@ -452,6 +454,14 @@ export function aggregateReductions(args: AggregateReductionArgs): AggregateRedu
     legalBasis: TRANSFER.REDUCTION_ANNUAL_LIMIT,
   });
 
+  // 지방소득세가 유형별로 가르는 데 읽는 국세 감면액 — 유형별 재계산분 + 레거시 단순합분.
+  const reductionParts = [
+    ...reductionBreakdown.map((b) => ({ type: b.type as string, amount: b.cappedAggregateReduction })),
+    ...assetRecords
+      .filter((r) => !r.result.isExempt && !(r.result.reductionTypeApplied && (r.result.reducibleIncome ?? 0) > 0))
+      .map((r) => ({ type: r.result.reductionTypeApplied, amount: r.result.reductionAmount ?? 0 })),
+  ];
+
   const floorResidueWon = Math.min(
     calculatedTax - reductionAmount,
     truncatedFullCoverageWon({
@@ -460,7 +470,7 @@ export function aggregateReductions(args: AggregateReductionArgs): AggregateRedu
     }),
   );
 
-  return { reductionBreakdown, reductionAmount, floorResidueWon };
+  return { reductionBreakdown, reductionAmount, reductionParts, floorResidueWon };
 }
 
 /**
@@ -480,6 +490,8 @@ export function choose104_5AfterReduction(args: {
   calculatedTax: number;
   comparedTaxApplied: "groups" | "general" | "none";
   perClause: PerClauseContext;
+  /** 지방 비교 — 지방에서 빼는 감면만 차감한다(`localReducibleAmount`). 국세 비교는 넘기지 않는다. */
+  localTransferDate?: Date;
   /** 감면 후 세액이 같을 때 그 경로의 부담(작은 쪽을 쓴다) — 없으면 감면 전 큰 쪽 */
   tieBurdenOf?: (side: "groups" | "general", calculatedTax: number, reductions: AggregateReductionResult) => number;
 }): {
@@ -512,7 +524,11 @@ export function choose104_5AfterReduction(args: {
   // 전액 감면의 절사 잔액은 비교에서 뺀다 — 정확히는 같은 두 경로를 잔액이 고르면 안 된다.
   const sideOf = (calculatedTax: number, perClause?: PerClauseContext) => {
     const r = aggregateReductions({ ...args.base, calculatedTax, perClause, steps: [], warnings: [] });
-    return { net: calculatedTax - r.reductionAmount - r.floorResidueWon, reductions: r };
+    const reduction = args.localTransferDate
+      ? localReducibleAmount(args.localTransferDate, r.reductionParts, r.reductionAmount)
+      : r.reductionAmount;
+    // 절사 잔액은 감면을 전부 뺄 때만 남는다 — 지방에서 일부를 빼지 않으면 비교에 넣지 않는다.
+    return { net: calculatedTax - reduction - (reduction === r.reductionAmount ? r.floorResidueWon : 0), reductions: r };
   };
   const groups = sideOf(args.calculatedTaxByGroups, args.perClause);
   const general = sideOf(args.calculatedTaxByGeneral);

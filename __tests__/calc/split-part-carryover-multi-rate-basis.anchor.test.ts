@@ -74,7 +74,7 @@ type Amounts = Record<(typeof AMOUNTS)[number], number>;
 const amounts = (r: unknown) => Object.fromEntries(AMOUNTS.map((k) => [k, (r as Amounts)[k]])) as Amounts;
 
 /** 토지분은 감면이 없다(증여일 판정) — 감면 28,995,773은 증여자 취득일로 읽었다면 달라지는 값이다. */
-const SINGLE_77_OF_2 = { calculatedTax: 373_222_236, determinedTax: 344_226_463, reductionAmount: 28_995_773, localIncomeTax: 34_422_646, totalTax: 384_448_263 };
+const SINGLE_77_OF_2 = { calculatedTax: 373_222_236, determinedTax: 344_226_463, reductionAmount: 28_995_773, localIncomeTax: 37_322_223, totalTax: 387_347_840 };
 
 async function both(form: TransferFormData) {
   expect([...collectStepIssues(0, form), ...collectStepIssues(1, form)]).toEqual([]);
@@ -98,7 +98,7 @@ describe("R3T-1 파트 이월과세 × 다건 — 세율 보유기간은 증여�
   it("§77 수용 감면 · 토지 파트", async () => {
     const { s, m, detail } = await both(s77);
     expect(detail.land.carryover?.judgment).toBe("applied");
-    expect(s).toEqual({ calculatedTax: 373_222_236, determinedTax: 306_013_501, reductionAmount: 67_208_735, localIncomeTax: 30_601_350, totalTax: 350_056_598 });
+    expect(s).toEqual({ calculatedTax: 373_222_236, determinedTax: 306_013_501, reductionAmount: 67_208_735, localIncomeTax: 37_322_223, totalTax: 356_777_471 });
     expect(m).toEqual(s);
   });
 

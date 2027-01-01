@@ -37,6 +37,32 @@ export interface LocalIncomeTaxDetail {
   tenPercentReference: number;
   /** 국세 눈금 차이 = 지방 기준 결정세액(×10) − 국세 결정세액. 가산세 · 수정신고 · 예정신고가 읽는다 */
   basisDelta: number;
+  /** 2027년 이후 양도라 국세 감면액 일부를 지방에서 빼지 않았다 */
+  reliefSunset?: true;
+}
+
+/**
+ * 「지방세특례제한법」 §167의2①②(국세 감면액의 10%)는 2026.12.31.까지다(법률 제12955호 부칙 §2). 개인지방소득세는 소득세 납세의무가
+ * 성립하는 때 성립하므로(지방세기본법 §34①7호) **양도일**로 가른다 — 2026년 이전 양도분은 2027년에 계산해도 감면한다.
+ * 그 뒤에는 지특법에 자체 조문이 남은 감면만 뺀다: §129(자경) · §131(대토) · §139 · §140 · §140의2(임대) · §143 · §145~§148(미분양 · 신축).
+ * §132(수용, ~2018) · §133(개발제한구역, ~2017) · §130(축사, ~2017)은 끝났고 §77의2 · §97의10에 대응하는 조문은 없다.
+ * ⚠️ 남는 감면의 금액은 종전처럼 국세 감면액의 10%다 — §129의 자체 산식 · §173 한도는 구현하지 않았다(고지 `local_tax_reduction`).
+ */
+const OWN_LOCAL_RELIEF_TYPES: ReadonlySet<string> = new Set([
+  "self_farming", "self_farming_inherited", "self_farming_incorp", "farmland_substitute_70",
+  "long_term_rental", "rental_97_main", "rental_97_proviso", "rental_97_2", "rental_97_5",
+  "unsold_98_3", "unsold_98_5", "unsold_98_6", "unsold_98_7", "unsold_99_2",
+]);
+
+/** 지방소득세에서 뺄 수 있는 국세 감면액. `parts`는 감면 유형별 국세 감면액, `total`은 국세 최종 감면액(한도). */
+export function localReducibleAmount(
+  transferDate: Date,
+  parts: readonly { type?: string; amount: number }[],
+  total: number,
+): number {
+  if (transferDate.getUTCFullYear() < 2027) return total;
+  const kept = parts.reduce((sum, p) => sum + (p.type && OWN_LOCAL_RELIEF_TYPES.has(p.type) ? p.amount : 0), 0);
+  return Math.min(total, kept);
 }
 
 export interface LocalIncomeTaxOutcome {
@@ -49,8 +75,7 @@ export interface LocalIncomeTaxOutcome {
  * 지방 기준 산출세액(국세 눈금 — `CalcTaxResult.localBasisTax`)에서 지방소득세를 낸다.
  *
  * 10%는 **마지막에 한 번만** 자른다. 산출 · 감면을 따로 자르거나 누진분 · 가산분을 따로 자르면 세율이 같은 양도에서도 1원씩 갈린다.
- * 감면은 국세 **최종** 감면세액을 뺀다 — 산출세액을 한도로 한다. 이 감면의 근거(지방세특례제한법 §167의2①)는 유효기간이
- * 2026.12.31.까지다. 연장 여부가 확인되면 이 함수의 감면 차감만 고친다(계획서 V-3).
+ * 감면은 국세 **최종** 감면세액 중 `localReducible`(위 `localReducibleAmount`)만 뺀다 — 산출세액을 한도로 한다.
  */
 export function resolveLocalIncomeTax(a: {
   localBasisTax: number;
@@ -58,10 +83,12 @@ export function resolveLocalIncomeTax(a: {
   determinedTax: number;
   /** 국세 최종 감면세액 */
   reductionAmount: number;
+  /** 그중 지방소득세에서도 빼는 금액 — `localReducibleAmount` */
+  localReducible: number;
   section114_2Penalties?: readonly number[];
 }): LocalIncomeTaxOutcome {
   const penalties = a.section114_2Penalties ?? [];
-  const determinedBasis = truncateToWon(Math.max(0, a.localBasisTax - a.reductionAmount));
+  const determinedBasis = truncateToWon(Math.max(0, a.localBasisTax - a.localReducible));
   const localIncomeTax = localIncomeTaxOf(determinedBasis, penalties);
   const basisDelta = determinedBasis - a.determinedTax;
   if (basisDelta === 0) return { localIncomeTax, basisDelta };
@@ -76,6 +103,7 @@ export function resolveLocalIncomeTax(a: {
       determinedTax,
       tenPercentReference: localIncomeTaxOf(a.determinedTax, penalties),
       basisDelta,
+      ...(a.localReducible < a.reductionAmount ? { reliefSunset: true as const } : {}),
     },
   };
 }
@@ -94,6 +122,8 @@ export function localIncomeTaxFormula(o: LocalIncomeTaxOutcome, determinedTax: n
   return (
     `지방세법 세율을 과세표준에 직접 적용한 산출세액 ${won(d.calculatedTax)}` +
     `${d.reductionAmount > 0 ? ` − 감면 ${won(d.reductionAmount)}` : ""}${penalty}` +
-    ` (참고: 소득세의 10%는 ${won(d.tenPercentReference)} — 2026.12.22. 개정은 소득세 세율만 바꿨다)`
+    (d.reliefSunset
+      ? ` (참고: 소득세의 10%는 ${won(d.tenPercentReference)} — 지방세특례제한법 §167의2의 감면은 2026.12.31. 양도분까지다)`
+      : ` (참고: 소득세의 10%는 ${won(d.tenPercentReference)} — 2026.12.22. 개정은 소득세 세율만 바꿨다)`)
   );
 }

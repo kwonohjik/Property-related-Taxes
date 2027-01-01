@@ -43,6 +43,6 @@ async function calc(reductions: unknown[]) {
 it("둘 다 고른 신고 = §97의10만 고른 신고", async () => {
   const both = await calc([SELF, PRL]);
   const only = await calc([PRL]);
-  expect([both.determinedTax, both.penaltyTax, both.totalTax]).toEqual([371_394_750, 74_278_950, 503_349_120]);
+  expect([both.determinedTax, both.penaltyTax, both.totalTax]).toEqual([371_394_750, 74_278_950, 511_213_950]);
   expect(both.totalTax).toBe(only.totalTax);
 });

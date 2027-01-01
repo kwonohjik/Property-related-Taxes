@@ -12,7 +12,7 @@
  */
 
 import { truncateToWon } from "./tax-utils";
-import { localIncomeTaxDetailEcho, localIncomeTaxFormula, resolveLocalIncomeTax } from "./transfer-local-income-tax";
+import { localIncomeTaxDetailEcho, localIncomeTaxFormula, localReducibleAmount, resolveLocalIncomeTax } from "./transfer-local-income-tax";
 import type { LocalIncomeTaxDetail } from "./transfer-local-income-tax";
 import { applyReductionStatutoryCap } from "./transfer-tax-reduction-cap";
 import { resolveTaxCreditRuralSurtax, HYBRID_ARTICLE } from "./transfer-tax-rural-surtax";
@@ -316,6 +316,7 @@ export function finalizeTransferTax(args: FinalizeArgs): FinalizeResult {
   // 국세와 지방의 중과 가산율이 갈리는 양도(2027년 다주택 완화 등)는 「지방세법」 세율로 구한 값이 정본이다 — 같으면 종전 「× 10%」와 같은 값이다.
   const local = resolveLocalIncomeTax({
     localBasisTax: taxResult.local.calculatedTax, determinedTax, reductionAmount: cappedReductionAmount, section114_2Penalties: [penaltyTax],
+    localReducible: localReducibleAmount(input.transferDate, [{ type: reductionTypeApplied, amount: cappedReductionAmount }], cappedReductionAmount),
   });
   const localIncomeTax = local.localIncomeTax;
   steps.push({

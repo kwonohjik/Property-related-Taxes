@@ -85,6 +85,7 @@ export function breakdownToFilingResult(b: PerPropertyBreakdown): TransferTaxRes
       ? { localIncomeTax: localIncomeTaxOf(determinedTax, [b.penaltyTax]), basisDelta: 0 }
       : resolveLocalIncomeTax({
           localBasisTax: b.refLocalBasisTax, determinedTax, reductionAmount: b.reductionAggregated, section114_2Penalties: [b.penaltyTax],
+          localReducible: b.refLocalReducible ?? b.reductionAggregated,
         });
   const localIncomeTax = local.localIncomeTax;
   /**

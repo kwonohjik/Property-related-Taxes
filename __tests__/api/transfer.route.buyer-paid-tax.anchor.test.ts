@@ -339,8 +339,8 @@ describe("T27-37 감면 둘 — 부담세액을 정하지 못할 때의 안내",
     }
   };
 
-  // 24억 750만~24억 2,950만 원 미만은 답 자체가 없고, 그 위는 답이 있다 — 안내는 같다
-  it.each([2_407_500_000, 2_420_000_000, 2_450_000_000, 2_459_500_000])("감면 둘 · 매매대금 %i — 감면을 하나만 고르라고 안내한다", async (price) => {
+  // 2027년 이후 양도는 수용·§97의10 감면의 10%를 지방에서 빼지 않고 자경 감면만 뺀다 — 선택이 뒤바뀌는 구간이 26억 2,000만~26억 8,000만 원 부근이다.
+  it.each([2_620_000_000, 2_640_000_000, 2_660_000_000, 2_677_500_000])("감면 둘 · 매매대금 %i — 감면을 하나만 고르라고 안내한다", async (price) => {
     const r = await screen(price, [SELF, PRL]);
     expect(r.status).toBe(400);
     expect(r.error.message).toBe(NOTICE);
@@ -349,13 +349,13 @@ describe("T27-37 감면 둘 — 부담세액을 정하지 못할 때의 안내",
   });
 
   it("안내대로 하나만 고르면 계산된다 — 구간 양끝과 가운데", async () => {
-    for (const price of [2_407_500_000, 2_450_000_000, 2_459_500_000])
+    for (const price of [2_620_000_000, 2_650_000_000, 2_677_500_000])
       for (const one of [SELF, PRL]) expect((await screen(price, [one])).status).toBe(200);
-    expect((await screen(2_450_000_000, [PRL])).result.buyerPaidTaxAddition.buyerPaidTax).toBe(700_475_779);
+    expect((await screen(2_640_000_000, [PRL])).result.buyerPaidTaxAddition.buyerPaidTax).toBe(772_689_414);
   });
 
   it("구간 밖은 감면 둘이어도 종전 세액 그대로 계산된다", async () => {
-    expect((await screen(2_407_000_000, [SELF, PRL])).result.buyerPaidTaxAddition.buyerPaidTax).toBe(714_797_337);
-    expect((await screen(2_460_000_000, [SELF, PRL])).result.buyerPaidTaxAddition.buyerPaidTax).toBe(704_276_497);
+    expect((await screen(2_617_500_000, [SELF, PRL])).result.buyerPaidTaxAddition.buyerPaidTax).toBe(815_687_869);
+    expect((await screen(2_680_000_000, [SELF, PRL])).result.buyerPaidTaxAddition.buyerPaidTax).toBe(787_892_285);
   });
 });

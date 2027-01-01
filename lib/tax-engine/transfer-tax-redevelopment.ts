@@ -51,7 +51,7 @@ import { longResidenceMonthsOf } from "./long-residence-basic-deduction";
 import { spouseCarryoverResidenceBlankNotice } from "./one-house/spouse-carryover-residence";
 import { calcBasicDeduction } from "./transfer-tax-helpers";
 import { truncateToWon } from "./tax-utils";
-import { localIncomeTaxDetailEcho, localIncomeTaxFormula, resolveLocalIncomeTax } from "./transfer-local-income-tax";
+import { localIncomeTaxDetailEcho, localIncomeTaxFormula, localReducibleAmount, resolveLocalIncomeTax } from "./transfer-local-income-tax";
 import { REDEVELOPMENT, TRANSFER } from "./legal-codes";
 import { resolveLTHDStartDate } from "./transfer-tax-finalize";
 import { emitPenaltySteps } from "./transfer-tax-penalty-steps";
@@ -396,7 +396,8 @@ export function calculateRedevelopmentTax(
       legalBasis: TRANSFER.FINAL_TAX,
     });
   }
-  const local = resolveLocalIncomeTax({ localBasisTax: taxResult.local.calculatedTax, determinedTax, reductionAmount: cappedReductionAmount });
+  const local = resolveLocalIncomeTax({ localBasisTax: taxResult.local.calculatedTax, determinedTax, reductionAmount: cappedReductionAmount,
+    localReducible: localReducibleAmount(input.transferDate, [{ type: reductionTypeApplied, amount: cappedReductionAmount }], cappedReductionAmount) });
   const localIncomeTax = local.localIncomeTax;
   if (localIncomeTax > 0 || determinedTax > 0) {
     steps.push({

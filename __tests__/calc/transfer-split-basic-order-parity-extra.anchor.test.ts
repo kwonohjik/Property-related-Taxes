@@ -93,7 +93,7 @@ it("X-2 — §77 감면 파트가 둘 이상이면 단건도 파트 순서를 �
     buildingFootprintArea: 100, appurtenantLandZone: "metropolitan_residential", isUrbanArea: true, acquisitionArea: 900, transferArea: 900, standardPricePerSqmAtTransfer: 128_889,
     reductions: [{ type: "public_expropriation", cashCompensation: 307_000_000, bondCompensation: 0, businessApprovalDate: D("2027-01-01") }],
   });
-  const want = [1_695_547, 263_223, 2_018_612];
+  const want = [1_695_547, 293_144, 2_048_533];
   expect(singleOf(input)).toEqual(want);
   expect(multiOf(input)).toEqual(want);
 });

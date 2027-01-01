@@ -7,6 +7,7 @@
  * 순수 함수. DB 직접 호출 없음.
  */
 
+import { localReducibleAmount } from "./transfer-local-income-tax";
 import { allocationWeightOf } from "./transfer-tax-aggregate-reduction-step";
 import { reducibleIncomeOf, reducibleIncomeOfRecord } from "./transfer-tax-aggregate-reduction-step";
 import { filingDisplayEcho, lthdConversionStartEcho, resolveDisplayAcquisitionAndExpense } from "./transfer-tax-aggregate-display-echo";
@@ -156,6 +157,8 @@ export function buildPropertyBreakdowns({
     //    기본공제 후 `refCalculatedTax`에서 빼면 기준이 섞여 1건에서도 단건·합산 결정세액과 어긋나고 산식 «A − B = C»가 등식이 아니다
     //    (§97 본문 84,030,000 ≠ 84,530,000 — 계획서 multi-per-asset-reduction-display.plan.md Q-1 a). 유형별 재계산 엔트리가 없으면 위에서 `standalone` 그대로다.
     const refDeterminedTax = Math.max(0, refCalculatedTax - reductionAggregated);
+    const refLocalReducible = localReducibleAmount(r.item.transferDate, [{ type: r.result.reductionTypeApplied, amount: reductionAggregated }], reductionAggregated);
+    const localReliefSunset = refLocalReducible < reductionAggregated;
 
     return {
       propertyId: r.item.propertyId,
@@ -224,7 +227,8 @@ export function buildPropertyBreakdowns({
       // [echo] 자산별 부담부증여 §159 명세 — 연간 합산만. 묶음(`burdenedGiftWholeInfo`)은 물건 전체 1건(`burdenedGift`)이 맡는다(타입 주석 · V-BG1).
       ...(input.burdenedGiftWholeInfo || !r.result.transferBurdenedGiftBreakdown ? {} : { transferBurdenedGiftBreakdown: r.result.transferBurdenedGiftBreakdown }),
       refDeterminedTax,
-      ...(!r.result.isExempt && localDelta !== 0 ? { refLocalBasisTax: Math.max(0, refCalculatedTax + localDelta) } : {}),
+      ...(!r.result.isExempt && (localDelta !== 0 || localReliefSunset) ? { refLocalBasisTax: Math.max(0, refCalculatedTax + localDelta) } : {}),
+      ...(!r.result.isExempt && localReliefSunset ? { refLocalReducible } : {}),
       reductionAmount: standalone,
       reductionType,
       reducibleIncome,
