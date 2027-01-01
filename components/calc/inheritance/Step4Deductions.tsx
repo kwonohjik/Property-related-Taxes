@@ -34,7 +34,7 @@ import { isLumpSumFixedByLateFiling } from "@/lib/tax-engine/deductions/inherita
 import { isSpouseSoleHeir } from "@/lib/tax-engine/inheritance-legal-share";
 import { useMemo, useState } from "react";
 import { FarmingEligibilitySection } from "./FarmingEligibilitySection";
-import { needsFarmingWholeReceiptConfirm } from "@/lib/calc/farming-asset-eligibility";
+import { farmingWholeReceiptConfirmApplies } from "@/lib/tax-engine/deductions/inheritance-farming-deduction";
 import { CurrencyInput, parseAmount } from "@/components/calc/inputs/CurrencyInput";
 import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
@@ -399,12 +399,13 @@ export function Step4({
               )}
               {/* 2016.2.5. 전 + 분류 자산의 평가액 합계를 넘는 금액 — 누가 받았는지 알 수 없어 확인해야 공제한다(엔진과 같은 술어) */}
               {form.decedentType !== "non_resident" &&
-                needsFarmingWholeReceiptConfirm(
-                  farmingAllItems,
-                  form.farming?.type,
-                  form.deathDate,
+                farmingWholeReceiptConfirmApplies(
                   // 요청에 싣는 값과 같다 — 칸을 비우면 자동값
                   form.farmingAssetValue === "" ? autos.farming.value : parseAmount(form.farmingAssetValue),
+                  form.farming,
+                  farmingAllItems,
+                  form.deathDate,
+                  form.heirs,
                 ) && (
                   <div data-testid="farming-whole-receipt-confirm">
                     <ToggleCard

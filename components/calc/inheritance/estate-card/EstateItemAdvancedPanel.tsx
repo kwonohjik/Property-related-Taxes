@@ -188,7 +188,7 @@ export function EstateItemAdvancedPanel({
               onChange={(e) =>
                 set({ securedClaimCreditorName: e.target.value || undefined })
               }
-              placeholder="채권자·내용 (미입력 시 자산명 담보채무)"
+              placeholder="채권자 성명(상호) (미입력 시 자산명 담보채무)"
               className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
           </div>

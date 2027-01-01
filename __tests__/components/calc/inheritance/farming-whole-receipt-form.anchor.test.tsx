@@ -92,6 +92,25 @@ describe("영농 전부 수령 확인 칸", () => {
     expect(r.step4).toContain(TITLE);
   });
 
+  it("다른 요건이 미충족이라 이미 0원이면 칸이 없다 — 저장된 확인 값이 있어도 같다", async () => {
+    const farming = {
+      type: "personal" as const,
+      decedentEightYearFarming: false,
+      decedentResidenceMet: true,
+      heirIsAdult: true,
+      heirTwoYearFarming: true,
+      heirResidenceMet: true,
+      qualifiedHeirIds: ["a"],
+    };
+    for (const farmingWholeReceiptConfirmed of [false, true]) {
+      const r = await runInheritanceForm(form({ farming, farmingWholeReceiptConfirmed } as Partial<FormState>));
+      expect(r.step4).not.toContain(TITLE);
+      expect(r.result.deductionDetail.farmingDeduction).toBe(0);
+      cleanup();
+      sessionStorage.clear();
+    }
+  });
+
   it("2016.2.5. 이후 상속에는 칸이 없다", async () => {
     const r = await runInheritanceForm(form({ deathDate: "2016-02-05" }));
     expect(r.step4).not.toContain(TITLE);

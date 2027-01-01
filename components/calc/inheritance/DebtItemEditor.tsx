@@ -41,15 +41,23 @@ export function DebtItemEditor({ item, heirs, onUpdate, nonResident = false }: D
   return (
     <div className="space-y-3" data-testid="debt-edit-body">
       {/* 채권자(채무 — 부표 3 ③) 또는 내용 + 금액 */}
-      <div className="flex items-center gap-2">
-        <input
-          type="text"
-          placeholder={nameLabel}
-          aria-label={nameLabel}
-          value={item.name}
-          onChange={(e) => onUpdate({ name: e.target.value })}
-          className="flex-1 px-2 py-1 text-sm rounded border border-border bg-background"
-        />
+      <div className="flex items-end gap-2">
+        <label className="block flex-1 space-y-1">
+          {/* 채무의 이름 칸은 부표 3에 상호로 찍힌다 — 값이 있어도 칸의 뜻이 보이게 라벨을 둔다 */}
+          {isDebt && (
+            <span className="block text-caption font-medium text-slate-600 dark:text-slate-400">
+              {nameLabel} (부표 3 ③)
+            </span>
+          )}
+          <input
+            type="text"
+            placeholder={nameLabel}
+            aria-label={nameLabel}
+            value={item.name}
+            onChange={(e) => onUpdate({ name: e.target.value })}
+            className="w-full px-2 py-1 text-sm rounded border border-border bg-background"
+          />
+        </label>
         <div className="w-36">
           <CurrencyInput
             label=""

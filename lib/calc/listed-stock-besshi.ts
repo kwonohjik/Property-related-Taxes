@@ -115,7 +115,6 @@ export function applyKiwoomValuationResponse(
   options?: { startOverrideDate?: string; endOverrideDate?: string },
 ): {
   listedStockAvgPrice: number;
-  companyName?: string;
   listedStockDailyGroupsInput: ListedStockMonthGroups;
   resolvedValuationAnchor?: string;
   valuationAnchorShifted?: boolean;
@@ -137,7 +136,6 @@ export function applyKiwoomValuationResponse(
     // Plan: docs/00-pm/listed-stock-besshi-avg-dual-truth-fix.plan.md §1-1
     // (response.average 는 twoMonthSurroundingAvg(D 1회) 산식이라 오답 가능 — 무시).
     listedStockAvgPrice: groups.closingAverage,
-    companyName: response.stockName,
     listedStockDailyGroupsInput: groups,
     resolvedValuationAnchor: response.resolvedAnchor,
     valuationAnchorShifted: response.anchorShifted,
