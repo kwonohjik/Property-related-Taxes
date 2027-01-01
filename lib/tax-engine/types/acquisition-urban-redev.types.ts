@@ -10,9 +10,9 @@
 export type UrbanRedevProject = "housing_improvement" | "redevelopment";
 /**
  * developer_site: 시행자 대지조성 취득(④1·⑤1) · developer_reserved: 시행자 체비지·보류지(④2 · 2020.1.1. 전 인가 재개발 종전 ①) ·
- * developer_plan_house: 재개발 시행자 관리처분계획 주택(⑤2) · owner: 고시일 현재 소유자(④3·⑤3)
+ * developer_plan_house: 재개발 시행자 관리처분계획 주택(⑤2) · developer_compulsory: 재개발 시행자 협의·수용·매도청구 취득(⑥) · owner: 고시일 현재 소유자(④3·⑤3)
  */
-export type UrbanRedevClause = "developer_site" | "developer_reserved" | "developer_plan_house" | "owner";
+export type UrbanRedevClause = "developer_site" | "developer_reserved" | "developer_plan_house" | "developer_compulsory" | "owner";
 export type UrbanRedevOwnerStatus = "owner" | "heir" | "none";
 /** self_improve: 도시정비법 §23①1호 스스로 개량 · method_4: §23①4호 사업 시행 */
 export type UrbanRedevImproveMethod = "self_improve" | "method_4";

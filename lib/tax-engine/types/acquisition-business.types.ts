@@ -41,6 +41,10 @@ export interface BusinessReductionInput {
   startupYouth?: boolean;
   /** 창업 장소 과밀억제권역 외 — 미응답 `""` */
   startupOutsideCongestion?: "" | "yes" | "no";
+  /** 창업지 시·군·구 코드 — 2027.1.1. 이후 취득의 창업중소기업(①)만 */
+  startupFoundedRegionCode?: string;
+  /** 취득 부동산 시·군·구 코드 — 위와 같다 */
+  startupPropertyRegionCode?: string;
   startupIndustry?: StartupIndustry;
   /** 업종 안 제외 항목(정보통신 3종 등) 해당 — 미입력(undefined)은 불성립 + 입력 필요 */
   startupIndustryExcluded?: boolean;
@@ -100,6 +104,8 @@ export interface BusinessReductionDetail {
   path?: "founder" | "first_buyer";
   /** §58의3 취득기간 만료일(YYYY-MM-DD) */
   periodEnd?: string;
+  /** §58의3①1호 단서 — 인구감소지역 취득 부동산 면제(최소납부 전) */
+  exempt?: boolean;
   /** §80 초과액(이번 취득분 몫) · 초과액 세액 · 최소납부 85% 적용 여부 */
   excess?: number;
   excessTax?: number;

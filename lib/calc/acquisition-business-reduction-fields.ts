@@ -24,6 +24,9 @@ import { startupPeriodEnd } from "@/lib/tax-engine/acquisition-business-era";
 import type { BusinessOutOfRange } from "@/lib/tax-engine/acquisition-business-era";
 import type { KnowledgeCenterRegime } from "@/lib/tax-engine/acquisition-business-era";
 import { STARTUP_CAUSES } from "@/lib/tax-engine/acquisition-startup-reduction";
+import { isStartupDeclineArea } from "@/lib/tax-engine/acquisition-startup-region";
+import { startupNeedsCongestionAnswer } from "@/lib/tax-engine/acquisition-startup-region";
+import { startupRegion2027Applies } from "@/lib/tax-engine/acquisition-startup-region";
 import { FACTORY_CAUSES } from "@/lib/tax-engine/acquisition-factory-reloc-reduction";
 import { ACQUISITION_BUSINESS_CONST as C } from "@/lib/tax-engine/legal-codes";
 import { addDays } from "@/lib/tax-engine/utc-date";
@@ -114,16 +117,25 @@ export interface StartupFlags {
   venture: boolean;
   /** 창업중소기업(§58의3①)만 — 「과밀억제권역 외의 지역에서 창업」 질문. 창업벤처(②)에는 지역 요건이 없다 */
   outsideCongestion: boolean;
+  /** 취득일 2027.1.1. 이후 창업중소기업 — 창업지·취득 부동산 시·군·구 칸 */
+  regionInputs: boolean;
+  /** 취득 부동산이 인구감소지역(①1호 단서 면제) — §177의2 합산 세액 칸 */
+  minTaxPrior: boolean;
 }
 
 export function startupFlags(form: FormState, acquisitionDate?: string): StartupFlags {
   const date = dateOf(form, acquisitionDate);
   const visible = bizTaxpayer(form) && isBuildingOrLand(form) && STARTUP_CAUSES.includes(form.acquisitionCause);
   const on = visible && form.isStartupReduction;
+  const sme = on && form.startupKind === "startup_sme";
+  const regionInputs = sme && startupRegion2027Applies(date);
+  const property = form.startupPropertyRegionCode.trim();
   return {
     acquisitionDate: date, visible, on,
     venture: on && form.startupKind === "startup_venture",
-    outsideCongestion: on && form.startupKind === "startup_sme",
+    outsideCongestion: sme && (!regionInputs || startupNeedsCongestionAnswer(form.startupDate.trim() || undefined)),
+    regionInputs,
+    minTaxPrior: regionInputs && isListedSigunguCode(property) && isStartupDeclineArea(property, date),
   };
 }
 

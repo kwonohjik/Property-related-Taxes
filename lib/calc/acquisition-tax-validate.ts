@@ -329,6 +329,7 @@ function validateUrbanRedev(form: FormState): string | null {
   if (!form.urbanRedevClause) return `${head} — 감면 근거 호(시행자 취득 / 고시일 현재 소유자)를 선택하세요.`;
   if (f.planDate && !form.urbanRedevPlanApprovalDate) return `${head} — 사업시행계획 인가일을 입력하세요 (2020.1.1. 전 인가 사업은 종전 규정 적용).`;
   if (f.mgmtDate && !form.urbanRedevMgmtPlanDate) {
+    if (form.urbanRedevClause === "developer_compulsory") return `${head} — 관리처분계획 인가일을 입력하세요 (2026.8.13. 이후 인가 사업만 §74⑥ 대상).`;
     return `${head} — 취득일 2023.1.1. 이후 재개발 소유자는 관리처분계획 인가일을 입력하세요 (2023.1.1. 전 인가는 종전 규정 적용).`;
   }
   if (f.replacementConflict) {

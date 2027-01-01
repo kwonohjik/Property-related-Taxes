@@ -10,7 +10,7 @@ import { notAppliedHeading } from "@/lib/tax-engine/acquisition-reduction-unsele
 import { ACQUISITION_REPLACEMENT } from "@/lib/tax-engine/legal-codes";
 
 const ROUTE_LABEL: Record<string, string> = {
-  current: "현행 §74④⑤",
+  current: "현행 §74④⑤⑥",
   legacy_a: "종전 규정 — 사업시행계획 인가 2020.1.1. 전 (종전 §74①·③)",
   legacy_bc: "종전 규정 — 재개발 소유자 (종전 §74①② + 종전 ⑤3호)",
 };
@@ -18,6 +18,7 @@ const CLAUSE_LABEL: Record<string, string> = {
   developer_site: "시행자 대지조성 취득",
   developer_reserved: "시행자 체비지·보류지 취득",
   developer_plan_house: "시행자 관리처분계획 주택 취득",
+  developer_compulsory: "시행자 협의·수용·매도청구 취득",
   owner: "정비구역지정 고시일 현재 소유자",
 };
 const note = { fontSize: 8, color: C.muted, marginTop: 2 } as const;
@@ -37,7 +38,7 @@ export function AcquisitionUrbanRedevPdf({ r }: { r: R }) {
   const basis = strList(d.legalBasis);
   return (
     <>
-      <Text style={s.sectionTitle}>주거환경개선·재개발 감면 (지특법 §74④⑤)</Text>
+      <Text style={s.sectionTitle}>주거환경개선·재개발 감면 (지특법 §74④⑤⑥)</Text>
       {eligible ? (
         <>
           <Text style={note}>{`구분: ${project}${clause ? ` · ${clause}` : ""}`}</Text>

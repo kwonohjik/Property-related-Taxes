@@ -31,6 +31,8 @@ export const businessReductionShape = {
   ventureConfirmDate: dateOrEmpty,
   startupYouth: z.boolean().optional(),
   startupOutsideCongestion: yesNo,
+  startupFoundedRegionCode: z.string().regex(/^\d{5,10}$/, "시군구 코드 5자리 이상 숫자여야 합니다").optional(),
+  startupPropertyRegionCode: z.string().regex(/^\d{5,10}$/, "시군구 코드 5자리 이상 숫자여야 합니다").optional(),
   startupIndustry: z
     .enum([
       "mining", "manufacturing", "construction", "info_comm", "professional_sci_tech", "facility_mgmt_support",
