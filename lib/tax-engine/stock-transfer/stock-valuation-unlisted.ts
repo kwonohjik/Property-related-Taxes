@@ -435,8 +435,8 @@ export function calcUnlistedValuation(
     warnings.push(...naOnly1659.warningsDelta);
 
     // 환산취득가 = 양도가 × 취득기준시가 / 보정 후 양도기준시가
-    const totalAcquisitionPrice = Math.floor(
-      (transferPrice * acquisitionStdPricePerShare) / naOnly1659.appliedTransferStd,
+    const totalAcquisitionPrice = Number(
+      (BigInt(transferPrice) * BigInt(acquisitionStdPricePerShare)) / BigInt(naOnly1659.appliedTransferStd),
     );
 
     return {

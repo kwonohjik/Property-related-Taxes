@@ -29,12 +29,11 @@ describe("F-04 daily-close — anchor (UI 계산 검증)", () => {
     expect(marketCap >= 5_000_000_000).toBe(true);
   });
 
-  it("K-CAP-04: 2024-12-31 사업연도말 거래일 판정 (납회기간)", () => {
-    // 사용자 명시 (2026-05-28): 납회기간 12-29 / 12-30 / 12-31 year-agnostic
-    // → 셋 다 비거래일
+  it("K-CAP-04: 2024-12-31 사업연도말 거래일 판정 (연말 휴장)", () => {
+    // Q-21(2027-01-02): 실제로 쉰 날만 비거래일 — 종전에는 12-29~31을 모두 뺐다
     expect(isKrxTradingDay("2024-12-31")).toBe(false);
-    expect(isKrxTradingDay("2024-12-30")).toBe(false); // 납회
-    expect(isKrxTradingDay("2024-12-29")).toBe(false); // 납회 + 일요일
+    expect(isKrxTradingDay("2024-12-30")).toBe(true); // 월요일, 거래일
+    expect(isKrxTradingDay("2024-12-29")).toBe(false); // 일요일
     // 2024-12-27 (금) → 거래일 (12-28 토요일 직전)
     expect(isKrxTradingDay("2024-12-27")).toBe(true);
   });

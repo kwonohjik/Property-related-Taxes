@@ -91,7 +91,7 @@ export function familyBusinessPostMgmtInputError(input: FamilyBusinessPostMgmtDr
   const { deathDate, violations } = input;
   if (deathDate.length !== 10) return undefined;
 
-  // 날짜 칸은 월·일을 치는 중에 「…-00」을 올려보낸다 — 달력에 없는 날짜로는 계산하지 않는다
+  // 옛 저장 자료에 「…-00」이 있을 수 있다(2027-01-02 전 날짜 칸) — 달력에 없는 날짜로는 계산하지 않는다
   const dates = [deathDate, input.filingDeadline, ...violations.flatMap((v) => [v.date, v.type === "fraud_conviction" ? v.actDate : undefined])];
   if (dates.some((d) => d?.length === 10 && !isRealIsoDate(d))) return FB_MESSAGES.invalidDate;
   if (input.filingDeadline.length === 10 && input.filingDeadline < deathDate) return FB_MESSAGES.deadlineBeforeDeath;

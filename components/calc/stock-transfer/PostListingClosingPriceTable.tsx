@@ -55,12 +55,12 @@ export function fmtDate(d: Date): string {
  *
  * ⚠️ 판정은 `lib/kiwoom/calendar.ts`의 `resolveValuationAnchor`가 **단일 소스**다.
  *    종전에는 이 파일이 「토·일만」 보는 자체 구현을 갖고 있어 삼일절·현충일 같은 평일 공휴일과
- *    납회기간(12/29~31)에서 시프트가 일어나지 않았다.
+ *    연말 휴장일에서 시프트가 일어나지 않았다.
  *
  * 예: 2023-02-26(일) → 2023-02-24(금)
  *     2024-03-01(금·삼일절) → 2024-02-29(목)
- *     2023-12-29(금·납회) → 2023-12-28(목)
- *     ※ 휴장일 표(2020~2027) 밖의 평일은 판정 불가라 그대로 둔다.
+ *     2023-12-29(금·연말 휴장) → 2023-12-28(목)
+ *     ※ 휴장일 표(2020~2027) 밖의 평일은 연말 휴장일(1990~)을 빼면 판정 불가라 그대로 둔다.
  */
 export function resolvePreTransferAnchor(transferDate: string): string {
   if (!transferDate || !/^\d{4}-\d{2}-\d{2}$/.test(transferDate)) return "";

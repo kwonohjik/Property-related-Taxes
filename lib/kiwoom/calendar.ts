@@ -1,7 +1,7 @@
 /**
  * KRX 거래일 캘린더 헬퍼.
  *
- * 1차 판정: 평일(월~금) + `data/krx-holidays.ts`의 휴장일(2020~2027) 미포함.
+ * 1차 판정: 평일(월~금) + `data/krx-holidays.ts`의 휴장일(2020~2027)·`year-end-holiday.ts`의 연말 휴장일(1990~) 미포함.
  * 2차 판정(범위 밖 또는 임시휴장 갱신): 키움 ka10081 응답 자체가 거래일만 반환 — 호출 측 책임.
  *
  * 정책: 자동 fallback 채움 금지 (`feedback_no_silent_apportion_fallback`).
@@ -40,22 +40,21 @@ export function isWeekend(iso: string): boolean {
   return dow === 0 || dow === 6;
 }
 
+/** 아는 휴장일인가 — 공휴일 표(2020~2027) ∪ 연말 휴장일(1990~). 평균·입력 표·안내·⑧이 이 판정을 함께 쓴다 */
 export function isKrxHolidayInFixture(iso: string): boolean {
-  return KRX_HOLIDAYS.has(iso);
+  return KRX_HOLIDAYS.has(iso) || isYearEndNonTrading(iso);
 }
 
 /**
  * iso 일자가 KRX 거래일인가?
  *
  * - 주말 → false
- * - fixture 범위 내 휴장일 → false
- * - 납회기간 (12-29 / 12-30 / 12-31, year-agnostic) → false
- * - fixture 범위 밖 → 주말·납회만 false (휴장일 판단 보류 — 호출 측이 키움 응답으로 보정)
+ * - 아는 휴장일(`isKrxHolidayInFixture`) → false
+ * - 공휴일 표 범위 밖 → 주말·연말 휴장일만 false (나머지는 판단 보류 — 호출 측이 키움 응답으로 보정)
  */
 export function isKrxTradingDay(iso: string): boolean {
   if (isWeekend(iso)) return false;
   if (isKrxHolidayInFixture(iso)) return false;
-  if (isYearEndNonTrading(iso)) return false;
   return true;
 }
 
@@ -68,22 +67,20 @@ export function nonTradingLabel(iso: string): string {
   if (dow === 6) return "토요일 · 거래일 제외";
   if (dow === 0) return "일요일 · 거래일 제외";
   if (isKrxHolidayInFixture(iso)) return "휴장일 · 거래일 제외";
-  if (isYearEndNonTrading(iso)) return "납회기간 · 거래일 제외";
   return "";
 }
 
 /**
  * 평가기준일을 거래일 anchor로 보정 — 상증령 §52의2.
  *
- * 1) 사용자 명시 (2026-05-28): MM-DD ∈ {12-29, 12-30, 12-31} 납회기간 → 12-28로 jump
- * 2) cursor가 비거래일(토·일·KRX 휴장)이면 -1일씩 거꾸로 search
+ * 비거래일(토·일·KRX 휴장)이면 -1일씩 거꾸로 찾는다. 연말도 실제로 쉰 날만 건너뛴다(Q-21, 2027-01-02).
  *
  * 이미지 13 사례:
  *   ㉮ 2022-12-03(토) → 2022-12-02(금)
  *   ㉯ 2022-12-15(목, 거래일) → 그대로
- *   ㉰ 2001-12-31(납회) → 12.28(금)
- *   AS-07: 2024-12-30(납회) → jump 12.28(토) → search 12.27(금)
- *   AS-08: 2025-12-31(납회) → jump 12.28(일) → search 12.27(토) → 12.26(금)
+ *   ㉰ 2001-12-31(연말 휴장) → 12.30(일) → 12.29(토) → 12.28(금)
+ *   AS-07: 2024-12-30(월, 거래일) → 그대로
+ *   AS-08: 2025-12-31(연말 휴장) → 12.30(화)
  *
  * 무한 루프 가드: 최대 30일 이전까지 search (정상 경로 6일 이내 종료).
  */
@@ -94,12 +91,7 @@ export function resolveValuationAnchor(valuationDateIso: string): string {
   const [y, m, d] = valuationDateIso.split("-").map(Number);
   const cursor = new Date(Date.UTC(y, m - 1, d));
 
-  // Step 1: 납회기간이면 12-28로 jump
-  if (isYearEndNonTrading(valuationDateIso)) {
-    cursor.setUTCFullYear(y, 11, 28); // month=11 (Dec, 0-indexed), day=28
-  }
-
-  // Step 2: cursor가 비거래일이면 -1일씩 거꾸로 search (최대 30 iteration)
+  // cursor가 비거래일이면 -1일씩 거꾸로 search (최대 30 iteration)
   for (let i = 0; i < 30; i++) {
     if (isKrxTradingDay(formatIsoDate(cursor))) {
       return formatIsoDate(cursor);
@@ -244,9 +236,9 @@ export function buildOneMonthBeforeSlots(transferDateIso: string): string[] {
   //       경우에는 **그 전일을 기준으로 한다**」 + 상증령 §52의2④(공휴일·대체공휴일·토요일).
   //       소득세법 §99①3이 이 가목을 준용하므로 양도세에도 그대로 적용된다.
   //
-  // 종전에는 **토·일만** 보아 삼일절·현충일 같은 평일 공휴일과 납회기간(12/29~31)에는
+  // 종전에는 **토·일만** 보아 삼일절·현충일 같은 평일 공휴일과 연말 휴장일에는
   // 시프트가 일어나지 않았다. 같은 조문에서 나온 상증세 평가용 `resolveValuationAnchor`는
-  // 이미 공휴일·납회를 처리하고 있어 **두 세목이 갈려 있었다** — 그 헬퍼를 재사용해 합친다.
+  // 이미 공휴일·연말 휴장을 처리하고 있어 **두 세목이 갈려 있었다** — 그 헬퍼를 재사용해 합친다.
   const anchorIso = resolveValuationAnchor(transferDateIso);
   const [y, m, d] = anchorIso.split("-").map(Number);
   const anchor = new Date(Date.UTC(y, m - 1, d));

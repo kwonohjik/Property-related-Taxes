@@ -188,7 +188,7 @@ describe("키움 자동조회 — 미확인 문구 렌더", () => {
 
   it("[27] 상장 후 1개월 키움 자동조회 — 일자별 종가 펼침의 평균 산식", async () => {
     vi.stubGlobal("fetch", route({ listingDate: "2025-02-17" }));
-    render(<KiwoomPostListingAutoFetchButton securityCode="005930" listingDate="2025-02-17" marketType="kospi" tradingHalt={false} onFill={() => {}} />);
+    render(<KiwoomPostListingAutoFetchButton securityCode="005930" listingDate="2025-02-17" marketType="kospi" onFill={() => {}} />);
     fireEvent.click(screen.getByRole("button", { name: /키움 자동조회/ }));
     await waitFor(() => expect(bodyText()).toContain("일자별 종가"));
     fireEvent.click(screen.getByRole("button", { name: /일자별 종가/ }));

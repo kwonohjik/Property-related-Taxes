@@ -7,7 +7,7 @@
  *   양도가액 모드 → 취득가액 모드 → 환산 (취득 후 상장 / 비상장 보충 평가)
  */
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import { CurrencyInput, parseAmount } from "@/components/calc/inputs/CurrencyInput";
@@ -48,6 +48,8 @@ import { effectiveSingleAcquisitionCause } from "@/lib/calc/stock-acquisition-ca
 import { isPreDeemedPurchaseForm } from "@/lib/calc/stock-transfer-section94-4-form";
 import { isListedStockMarket } from "@/lib/tax-engine/stock-transfer/listed-stock-market";
 import { isTransferHaltMode, usesAcqMonthlyAvg } from "@/lib/calc/stock-acquisition-std-mode";
+import { pre1MonthDailyModePatch } from "@/lib/calc/stock-pre1-month-window";
+import { replacedDirectAverage } from "@/lib/calc/stock-pre1-month-window";
 
 interface Step2Props {
   form: StockTransferFormData;
@@ -68,6 +70,7 @@ function SectionTitle({ n, title }: { n: number; title: string }) {
 }
 
 export function Step2({ form, onChange, isMultiFiling = false }: Step2Props) {
+  const [replacedAcqAvg, setReplacedAcqAvg] = useState("");
   const transferPriceMode = form.transferPriceMode || "actual";
   // 3중 패턴 default — 분할 모드는 lot 단가가 정본이라 per_share 로 파생(④와 같은 leaf · D-4)
   const transferActualInputMode = effectiveTransferActualInputMode(form);
@@ -465,9 +468,14 @@ export function Step2({ form, onChange, isMultiFiling = false }: Step2Props) {
                     <RadioCardGroup
                       name="acquisitionStdInputMode"
                       value={acqInputMode}
-                      onChange={(v) =>
-                        onChange({ acquisitionStdInputMode: v as "direct" | "daily" })
-                      }
+                      onChange={(v) => {
+                        const patch =
+                          v === "daily"
+                            ? pre1MonthDailyModePatch(form, "acquisition", acqStdBaseDate)
+                            : { acquisitionStdInputMode: "direct" as const };
+                        setReplacedAcqAvg(replacedDirectAverage(form, "acquisition", patch));
+                        onChange(patch);
+                      }}
                       tone="emerald"
                       layout="inline"
                       options={[
@@ -503,6 +511,7 @@ export function Step2({ form, onChange, isMultiFiling = false }: Step2Props) {
                       form={{ ...form, acquisitionDate: acqStdBaseDate }}
                       onChange={onChange}
                       axis="acquisition"
+                      replacedAvg={replacedAcqAvg}
                     />
                   )}
                 </ToneCard>
