@@ -5,6 +5,7 @@
 import { toEngineAppurtenantExcessFacts } from "@/lib/api/appurtenant-excess-coerce";
 import { toEngineCommercialBuildingValuation } from "@/lib/api/commercial-valuation-coerce";
 import { toEngineSec163_9Inputs } from "../route-inherited-acquisition";
+import { buildTransferEngineInput } from "../engine-input";
 import { toEngineOneHouseExemptionProviso } from "@/lib/api/exemption-proviso-coerce";
 import { toEngineFinalHouseRestart } from "@/lib/api/final-house-restart-coerce";
 import type { MultiInputSchemaInput } from "@/lib/api/transfer-tax-schema";
@@ -35,6 +36,22 @@ import { toEngineSelfRebuiltHouse } from "@/lib/api/transfer-tax-schema-self-reb
 
 type MultiPropertyInput = MultiInputSchemaInput["properties"][number];
 
+/** 단건 ⑭(`buildTransferEngineInput`) → 합산 엔진 항목. 기본공제 기사용액은 신고 단위라 떼고, 감면주택 선언의 신고 단위 폴백은 아래 매핑과 같다. */
+function viaSingleConversion(
+  p: MultiPropertyInput,
+  formSpecialHouseExclusions: MultiInputSchemaInput["specialHouseExclusions"],
+): TransferTaxItemInput {
+  const specialHouseExclusions = p.specialHouseExclusions?.length ? p.specialHouseExclusions : formSpecialHouseExclusions;
+  const { annualBasicDeductionUsed: _used, ...item } = buildTransferEngineInput(
+    { ...p, specialHouseExclusions, annualBasicDeductionUsed: 0, priorReductionUsage: [] }, // 뒤 두 값은 신고 단위 — 합산 엔진이 `data`에서 읽는다
+    toDate(p.transferDate, "transferDate"),
+    toDate(p.acquisitionDate, "acquisitionDate"),
+    toOptionalDate(p.assetContractDate),
+  );
+  void _used;
+  return { ...item, propertyId: p.propertyId, propertyLabel: p.propertyLabel };
+}
+
 /**
  * ⑭ 다건 건별 엔진 입력 — Zod 통과 본문 1건 → 합산 엔진 항목(Date 변환 포함). `route.ts`(800줄 정책)에서 분리했다(무동작 이동).
  * 일반건물·지분 분할은 이 항목을 받아 `multi-gb-expansion.ts`가 카드로 펼친다.
@@ -45,6 +62,10 @@ export function toMultiEngineItem(
   p: MultiPropertyInput,
   formSpecialHouseExclusions: MultiInputSchemaInput["specialHouseExclusions"],
 ): TransferTaxItemInput {
+  // 다필지(§114⑦)·가업상속(§97의2④) — 단건 ⑭를 그대로 쓴다(④도 단건 본문이다 · `lib/calc/multi-single-conversion.ts` · 계획서 Q-1 a).
+  //   빈 `parcels: []`는 단건 엔진도 다필지로 보지 않으므로 아래 다건 매핑으로 간다.
+  if (p.parcels?.length || p.familyBusinessInheritance) return viaSingleConversion(p, formSpecialHouseExclusions);
+
   const base: Omit<TransferTaxInput, "annualBasicDeductionUsed" | "skipBasicDeduction"> = {
     propertyType: p.propertyType,
     transferPrice: p.transferPrice,
@@ -479,11 +500,6 @@ export function toMultiEngineItem(
       toDate(p.transferDate, "transferDate"),
       p.transferPrice,
     ),
-    parcels: p.parcels?.map((parcel) => ({
-      ...parcel,
-      acquisitionDate: toDate(parcel.acquisitionDate, "parcels.acquisitionDate"),
-      replottingConfirmDate: toOptionalDate(parcel.replottingConfirmDate),
-    })),
     // 자산별 가산세 — 단건 엔진이 자산별 결정세액 기준으로 계산.
     filingPenaltyDetails: p.filingPenaltyDetails,
     delayedPaymentDetails: p.delayedPaymentDetails
