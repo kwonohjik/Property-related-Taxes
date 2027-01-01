@@ -483,7 +483,7 @@ export const acquisitionTaxInputSchema = z.object({
   // 필수값 미입력은 엔진이 감면 불성립 + 「…입력 필요」 사유로 처리한다(차단은 화면 ⑧ 몫)
   isUrbanRedevReduction: z.boolean().optional(),
   urbanRedevProject: z.enum(["housing_improvement", "redevelopment"]).optional(),
-  urbanRedevClause: z.enum(["developer_site", "developer_reserved", "developer_plan_house", "owner"]).optional(),
+  urbanRedevClause: z.enum(["developer_site", "developer_reserved", "developer_plan_house", "developer_compulsory", "owner"]).optional(),
   urbanRedevPlanApprovalDate: dateStrOrEmpty,
   urbanRedevMgmtPlanDate: dateStrOrEmpty,
   urbanRedevOwnerStatus: z.enum(["owner", "heir", "none"]).optional(),

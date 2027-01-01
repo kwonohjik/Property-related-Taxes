@@ -123,6 +123,7 @@ export function urbanRedevFieldFlags(form: FormState, acquisitionDate?: string):
 
   // §177의2 — 면제 경로(④3호 현행·종전 ①·③ 면제 경로)에 2022.1.1. 이후 취득이면 합산분 입력
   const exemptPath = routeKnown && (
+    (regime.compulsory === "apply" && C.RATE_74_6[date.slice(0, 4) as keyof typeof C.RATE_74_6] === 1) ||
     (owner && isHI && housing) || (owner && isRedev && legacy) || (legacy && reservedRedev)
   );
   const minTaxPrior = exemptPath && date.slice(0, 10) >= RC.MIN_TAX_AGGREGATION_FROM;

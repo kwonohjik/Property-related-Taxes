@@ -30,6 +30,7 @@ const CLAUSES: Record<UrbanRedevProject, { value: UrbanRedevClause; label: strin
   redevelopment: [
     { value: "developer_site", label: "시행자 — 대지 조성 취득 (⑤1호)", description: "100분의 50 경감" },
     { value: "developer_plan_house", label: "시행자 — 관리처분계획 주택 (⑤2호)", description: "100분의 50 경감" },
+    { value: "developer_compulsory", label: "시행자 — 협의·수용·매도청구 취득 (⑥)", description: "2027년 100% · 2028년 75% · 2029년 50% — 2026.8.13. 이후 관리처분 인가 사업" },
     { value: "developer_reserved", label: "시행자 — 체비지·보류지 (종전 §74①)", description: "사업시행계획 인가 2020.1.1. 전 사업만" },
     { value: "owner", label: "정비구역지정 고시일 현재 소유자 (⑤3호 · 종전 §74①)", description: "1가구 1주택 75%·50% 또는 종전 규정 면제" },
   ],
@@ -62,29 +63,30 @@ export function Step5UrbanRedevelopment({ form, set }: Props) {
       tone="violet"
       data-testid="urban-redev-card"
       title="주거환경개선·재개발사업 취득세 감면 신청"
-      description="지방세특례제한법 §74④⑤ — 정비사업 시행자 또는 정비구역지정 고시일 현재 소유자가 사업 시행으로 취득 · 2028.12.31.까지 취득분"
+      description="지방세특례제한법 §74④⑤⑥ — 정비사업 시행자 또는 정비구역지정 고시일 현재 소유자가 사업 시행으로 취득 · 2028.12.31.까지 취득분(⑥ 협의·수용·매도청구 취득은 2029.12.31.까지)"
       checked={form.isUrbanRedevReduction}
       onCheckedChange={(v) => set("isUrbanRedevReduction", v)}
       trailing={
         <TaxHelp
-          title="주거환경개선·재개발 취득세 감면 (지특법 §74④⑤)"
+          title="주거환경개선·재개발 취득세 감면 (지특법 §74④⑤⑥)"
           summary="도시정비법에 따른 주거환경개선사업(④)·재개발사업(⑤) 시행으로 취득하는 부동산의 취득세 감면 — 시행자는 75%(④)·50%(⑤) 경감, 고시일 현재 소유자는 호별로 면제 또는 75%·50% 경감."
           details={`## 감면 (현행 §74④⑤)
 - **④ 주거환경개선**: 시행자 대지조성·체비지·보류지 **100분의 75** · 고시일 소유자가 스스로 개량(또는 사업 시행으로 전용 85㎡ 이하 주택) **면제**
 - **⑤ 재개발**: 시행자 대지 조성·관리처분계획 주택 **100분의 50** · 고시일 소유자가 1가구 1주택(일시적 2주택 포함)이 되면 전용 60㎡ 이하 **75%** · 60㎡ 초과 85㎡ 이하 **50%**
+- **⑥ 재개발 시행자의 협의·수용재결·매도청구 취득**: 2027년 **100%** · 2028년 **75%** · 2029년 **50%** — 2026.8.13. 이후 관리처분계획 인가를 받은 사업(법률 제22178호 부칙 제12조). 2년 이내 미착공 시 추징. 감면분 농어촌특별세는 서민주택이 아니면 과세(농특세령 §4④에 ⑥ 없음)
 - 면제 감면은 지방세특례제한법 §177의2로 산출세액(1년 내 합산)이 200만원을 넘으면 **100분의 85** 감면
 
 ## 시점 (어느 규정이 걸리나)
 - 사업시행계획 인가 **2020.1.1. 전** 사업은 종전 §74①·③ (부칙 제16865호 §17)
 - 재개발 소유자 **관리처분계획 인가 2023.1.1. 전**(또는 취득 2022.12.31. 이전)은 종전 §74①②와 종전 ⑤3호 (부칙 제19232호 §11)
-- 그 밖은 현행 ④⑤ — 취득일 2020.1.1.~2028.12.31.만 계산합니다
+- 그 밖은 현행 ④⑤ — 취득일 2020.1.1.~2028.12.31.만 계산합니다(⑥은 2027.1.1.~2029.12.31.)
 
 ## 종전 소유자 면제 (종전 §74①)
 관리처분계획에 따라 취득하는 부동산은 면제하되 **청산금 부담분**(승계취득자는 청산금과 초과액 중 큰 쪽)은 과세합니다.
 
 ## 추징 (계산 범위 밖)
 취득일부터 5년 이내 별장·골프장·고급주택·고급오락장이 되거나 관계 법령을 위반해 건축한 경우 · (⑤) 일시적 2주택으로 경감받고 3년 내 1가구 1주택이 되지 않은 경우`}
-          legalBasis={[ACQUISITION_URBAN_REDEV.SECTION_74_4, ACQUISITION_URBAN_REDEV.SECTION_74_5, ACQUISITION_URBAN_REDEV.DECREE_35_3]}
+          legalBasis={[ACQUISITION_URBAN_REDEV.SECTION_74_4, ACQUISITION_URBAN_REDEV.SECTION_74_5, ACQUISITION_URBAN_REDEV.SECTION_74_6, ACQUISITION_URBAN_REDEV.DECREE_35_3]}
         />
       }
     >
@@ -96,7 +98,7 @@ export function Step5UrbanRedevelopment({ form, set }: Props) {
         )}
         {regime.outOfRange === "sunset" && (
           <ToneCard tone="amber" bodyClassName="text-sm">
-            취득일이 감면 기한(2028.12.31.) 뒤입니다 — 감면하지 않습니다.
+            취득일이 감면 기한(2028.12.31. · ⑥ 협의·수용·매도청구 취득은 2029.12.31.) 뒤입니다 — 감면하지 않습니다.
           </ToneCard>
         )}
         {f.replacementConflict && (
@@ -161,7 +163,20 @@ export function Step5UrbanRedevelopment({ form, set }: Props) {
           <div data-testid="urban-redev-mgmt-date">
             <label className={labelCls}>관리처분계획 인가일</label>
             <DateInput value={form.urbanRedevMgmtPlanDate} onChange={(v) => set("urbanRedevMgmtPlanDate", v)} />
-            <p className={hintCls}>취득일 2023.1.1. 이후 재개발 소유자만 묻습니다 — 2023.1.1. 전 인가는 종전 규정이 적용됩니다</p>
+            <p className={hintCls}>
+              {form.urbanRedevClause === "developer_compulsory"
+                ? "2026.8.13. 이후 인가를 받은 재개발사업만 ⑥ 대상입니다 — 그 전 인가 사업은 대지 조성 취득(⑤1호)으로 계산합니다"
+                : "취득일 2023.1.1. 이후 재개발 소유자만 묻습니다 — 2023.1.1. 전 인가는 종전 규정이 적용됩니다"}
+            </p>
+          </div>
+        )}
+        {form.urbanRedevClause === "developer_compulsory" && (
+          <div data-testid="urban-redev-compulsory-note">
+            <ToneCard tone={regime.compulsory === "overlap" ? "amber" : "sky"} bodyClassName="text-sm">
+              {regime.compulsory === "overlap"
+                ? "사업시행계획 인가 2020.1.1. 전 사업은 종전 규정(부칙 제16865호 §17)과 §74⑥의 적용이 겹칩니다 — 해석례를 찾지 못해 ⑥ 감면율을 적용하지 않고 대지 조성 취득과 같게 계산합니다(확인 필요)."
+                : "협의·수용재결·매도청구 취득은 취득 원인을 「매매」로 선택합니다(지방세법 §6 1호 — 수용재결 취득은 원시취득에서 제외)."}
+            </ToneCard>
           </div>
         )}
         {legacyNote && (
@@ -309,7 +324,7 @@ export function Step5UrbanRedevelopment({ form, set }: Props) {
                 ? `이 취득에는 §180 종전 단서가 적용되어 다른 감면과 함께 적용합니다 — §74 감면을 먼저 하고 남은 세액에 다른 감면 1건을 적용합니다. 순서·계산 방식은 해석례를 찾지 못했습니다(확인 필요). 토지수용 대체취득(§73)과는 함께 켤 수 없습니다.`
                 : `다른 감면과는 감면세액이 큰 것 하나만 적용합니다(${ACQUISITION_REPLACEMENT.DUPLICATE_EXCLUSION_180} 본문).`}
             </li>
-            <li>취득 원인은 신축(원시취득)·매매(분양·체비지 매수)만 대상입니다. 감면은 2028.12.31.까지 취득분입니다.</li>
+            <li>취득 원인은 신축(원시취득)·매매(분양·체비지 매수)만 대상입니다. 감면은 2028.12.31.까지(⑥은 2029.12.31.까지) 취득분입니다.</li>
             <li>사후 추징(5년 내 별장·고급주택 등이 된 경우 등)은 계산하지 않습니다.</li>
           </ul>
         </ToneCard>
