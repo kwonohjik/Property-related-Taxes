@@ -90,3 +90,30 @@ describe("아코디언 — 감면 행·결정세액(참고) 산식이 배분 감
     expect(determined).toContain("87,326,355");
   });
 });
+
+describe("감면 배분액이 산출세액(참고)보다 크면 뺄셈 등식으로 적지 않는다", () => {
+  const over = () => {
+    const a = aggregate().properties.find((p) => p.propertyId === "A")!;
+    return { ...a, refCalculatedTax: 6_744_000, reductionAggregated: 9_592_916, reductionAmount: 7_344_000, refDeterminedTax: 0 };
+  };
+  const NOTE = "감면 배분액(9,592,916)이 산출세액(참고, 6,744,000)보다 커서 0 — 감면 배분액은 합산 감면세액을 자산에 나눈 값";
+
+  it("상세명세서 산식", () => {
+    expect(buildDeterminedTaxFormula(over())).toBe(NOTE);
+  });
+
+  it("아코디언 「결정세액 (참고)」", () => {
+    const { container } = render(<PropertyBreakdownAccordion breakdown={over()} />);
+    const determined = rowText(container, "결정세액 (참고)");
+    expect(determined).toContain(NOTE);
+    expect(determined).not.toContain("- 감면");
+  });
+
+  it("배분하지 않은 감면(단독값)이면 배분 설명을 붙이지 않는다", () => {
+    expect(buildDeterminedTaxFormula({ ...over(), reductionAmount: 9_592_916 })).toBe("감면세액(9,592,916)이 산출세액(참고, 6,744,000)보다 커서 0");
+  });
+
+  it("같으면 등식 그대로", () => {
+    expect(buildDeterminedTaxFormula({ ...over(), reductionAggregated: 6_744_000 })).toBe("6,744,000 - 6,744,000 = 0");
+  });
+});
