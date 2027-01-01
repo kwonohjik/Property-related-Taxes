@@ -237,6 +237,8 @@ export const nonBusinessLandRawBaseSchema = z.object({
   nblOtherLandValue: z.string().optional(),
   nblOtherIsRelatedToResidence: z.boolean().optional(),
   nblOtherHasBuilding: z.boolean().optional(),
+  /** 「지방세법 시행령」 §101① 단서 — 누락 시 침묵 strip → 별도합산이 그대로 인정된다(⑫⑬⑭ TS 미감지). */
+  nblOtherUnapprovedBuilding: z.boolean().optional(),
   // NBL-STATE-HISTORY-E2 — 소유기간 중 건축물 신축·멸실 이력. 누락 시 침묵 strip → 엔진에 이력이 도달하지 않는다(⑫⑬⑭ TS 미감지). `""`·미전송 = 현행(⑧만 질문 필수 — 통합 Q-5).
   nblOtherStateHistoryMode: z.enum(NBL_STATE_HISTORY_MODE_VALUES).optional(),
   nblOtherStateEvents: z.array(nblStateEventRawSchema).optional(),

@@ -395,6 +395,7 @@ export function makeDefaultAsset(index: number = 1): AssetForm {
     nblOtherIsRelatedToResidence: false,
     nblOtherLegacyRelatedReselect: false,
     nblOtherHasBuilding: false,
+    nblOtherUnapprovedBuilding: false,
     nblOtherStateHistoryMode: "",
     nblOtherStateEvents: [],
     nblOtherHouseholdHouseStatus: "",

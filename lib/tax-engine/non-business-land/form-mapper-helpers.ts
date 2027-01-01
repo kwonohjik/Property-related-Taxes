@@ -5,6 +5,7 @@
  * 반복 유틸을 이 파일에 분리한다.
  */
 
+import { unapprovedBuildingApplies } from "./other-land-unapproved-building";
 import type {
   BusinessUsePeriod,
   UnconditionalExemptionInput,
@@ -485,6 +486,8 @@ export function buildOtherLand(
       : undefined,
     ...(demolishedOn ? { demolishedOn } : {}),
     hasBuilding,
+    // 「지방세법 시행령」 §101① 단서 — ⑤·④·⑧과 같은 술어일 때만(꺼짐·대상 아님 = 키 없음 → 종전과 바이트 동일).
+    ...(asBool(a.nblOtherUnapprovedBuilding) && unapprovedBuildingApplies({ declared: propertyTaxType, hasBuilding, isFactory: asBool(a.nblFactoryEnabled) }) ? { unapprovedBuilding: true } : {}),
     buildingFloorArea:              parseNumber(asString(a.nblOtherBuildingFloorArea)),
     /**
      * §168의11⑥ 복합용도 건축물 부속토지 안분 (B) — **「건축물 있음」 토글로 gate한다** (U2-01).
