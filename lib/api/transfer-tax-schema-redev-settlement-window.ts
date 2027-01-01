@@ -4,7 +4,8 @@
  */
 import { z } from "zod";
 import { rightsOwnedAtTransfer } from "@/lib/calc/household-house-count";
-import { redevSettlementWindowIssue } from "@/lib/calc/redev-settlement-window";
+import { REDEV_LAND_SETTLEMENT_MESSAGE, redevSettlementWindowIssue } from "@/lib/calc/redev-settlement-window";
+import { TaxCalculationError, TaxErrorCode } from "@/lib/tax-engine/tax-errors";
 import type { SettlementWindowGracePeriod } from "@/lib/calc/redev-settlement-window";
 
 type RedevLike = {
@@ -31,7 +32,36 @@ interface SettlementWindowData {
   sellingHouseId?: string;
   acquisitionCause?: string;
   redevelopment?: RedevLike;
-  companionAssets?: readonly { assetKind: string; acquisitionCause?: string; isRegulatedArea?: boolean; redevelopment?: RedevLike }[];
+  companionAssets?: readonly { assetId?: string; assetKind: string; acquisitionCause?: string; isRegulatedArea?: boolean; redevelopment?: RedevLike }[];
+}
+
+/** 청산금 수령분을 신축주택과 한 번에 신고하는 원조합원 입력인가 */
+const isSimultaneousSettlement = (rd: NonNullable<RedevLike>) =>
+  rd.subject === "apt" &&
+  rd.settlementDirection === "receive" &&
+  (rd.settlementAmount ?? 0) > 0 &&
+  rd.receiveOnlyMode !== true &&
+  rd.isSuccessorMember !== true;
+
+/**
+ * 토지 출자 동시신고 — 계산이 다주택 중과로 장기보유특별공제를 배제했으면 청산금(종전 토지의 양도)까지 같은 판정을 받은 것이다.
+ * 이월과세는 「소득세법」 §97의2②의 비교에서 적용하지 않는 계산이 채택되면 신축주택 보유기간이 준공일부터라 ⑫가 미리 알 수 없다
+ * ⇒ 계산한 뒤 route가 부른다. 함께 양도의 A/B 시험 계산에는 걸지 않는다(채택된 결과만 본다).
+ */
+export function assertLandSettlementNotSurcharged(
+  data: Pick<SettlementWindowData, "propertyType" | "transferDate" | "redevelopment" | "companionAssets">,
+  results: readonly { propertyId?: string; lthdExclusionReason?: string }[],
+): void {
+  const check = (kind: string, rd: RedevLike | undefined, mine: typeof results, basePath: string) => {
+    if (kind !== "redevelopment_apt" || !rd || !isSimultaneousSettlement(rd) || rd.originalAssetType !== "land") return;
+    if (rd.settlementSeparate === true || rd.settlementSaleDate?.slice(0, 4) !== data.transferDate.slice(0, 4)) return;
+    if (!mine.some((r) => r.lthdExclusionReason === "multi_house_surcharge")) return;
+    throw new TaxCalculationError(TaxErrorCode.INVALID_INPUT, REDEV_LAND_SETTLEMENT_MESSAGE, { path: `${basePath}redevelopment.settlementSaleDate` });
+  };
+  const companions = data.companionAssets ?? [];
+  const companionIds = new Set(companions.map((c) => c.assetId));
+  check(data.propertyType, data.redevelopment, results.filter((r) => r.propertyId === undefined || !companionIds.has(r.propertyId)), "");
+  companions.forEach((c, i) => check(c.assetKind, c.redevelopment, results.filter((r) => r.propertyId === c.assetId), `companionAssets.${i}.`));
 }
 
 /** 세대의 주택 수 + 양도일 현재 보유한 조합원입주권 · 분양권 수 — 완공 APT 카드가 있는 요청에서만 쓴다(⑧ `housingPlusRightsAtTransfer`와 같다) */
@@ -43,12 +73,7 @@ export function refineRedevSettlementWindow(data: SettlementWindowData, ctx: z.R
   const check = (kind: string, rd: RedevLike | undefined, acquisitionCause: string | undefined, isRegulatedArea: boolean, basePath: (string | number)[]) => {
     if (kind !== "redevelopment_apt" || !rd) return;
     const message = redevSettlementWindowIssue({
-      simultaneous:
-        rd.subject === "apt" &&
-        rd.settlementDirection === "receive" &&
-        (rd.settlementAmount ?? 0) > 0 &&
-        rd.receiveOnlyMode !== true &&
-        rd.isSuccessorMember !== true,
+      simultaneous: isSimultaneousSettlement(rd),
       landContributed: rd.originalAssetType === "land",
       settlementSaleDate: rd.settlementSaleDate,
       transferDate: data.transferDate,
