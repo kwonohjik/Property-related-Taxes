@@ -332,7 +332,7 @@ export function GiftCreditChecklist({
       <ToggleCard
         tone="violet"
         title="증여자가 수증자의 증여세를 대납(代納)합니까? (§36)"
-        description="증여자가 수증자 대신 증여세를 납부하면 그 세액 자체도 채무면제이익 증여(§36)로 보아 과세표준에 합산합니다. 수렴할 때까지 반복 계산(gross-up)합니다."
+        description="증여자가 대신 낸 증여세도 증여(§36)로 보아 과세표준에 합산해 반복 계산(gross-up)합니다. 대납일이 증여일과 다르면 대납일의 별도 증여입니다 — 따로 계산하려면 끄고 대납일의 현금 증여로 넣으세요."
         checked={form.donorPaysGiftTax === true}
         onCheckedChange={(v) => set({ donorPaysGiftTax: v, donorHasJointLiability: false })}
       >

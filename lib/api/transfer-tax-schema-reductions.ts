@@ -43,6 +43,8 @@ const rental97UnitCountShape = {
   isUnoccupiedAt1986: z.boolean().optional(),
   /** D1-07 — §97① 단서 나목 「취득 당시 입주된 사실이 없는 주택만 해당」 */
   isUnoccupiedAtAcquisition: z.boolean().optional(),
+  /** §97① 양도기한 — 수도권 소재 아파트 여부 (2030~2031년 양도) */
+  isCapitalAreaApartment: z.boolean().optional(),
 } as const;
 
 export const reductionSchema = z.discriminatedUnion("type", [
@@ -157,6 +159,8 @@ export const reductionSchema = z.discriminatedUnion("type", [
     isMultiUnitHousing972: z.boolean().optional(),
     /** D9-01 — §97의2①1호 나목 「1999.8.20 현재 입주된 사실이 없는 주택」 */
     isUnoccupiedAt19990820: z.boolean().optional(),
+    /** §97의2① 양도기한 — 수도권 소재 아파트 여부 (2030~2031년 양도) */
+    isCapitalAreaApartment: z.boolean().optional(),
   }),
   z.object({
     type: z.literal("rental_97_3"),
@@ -393,6 +397,8 @@ export const reductionSchema = z.discriminatedUnion("type", [
     isUnsoldConfirmed98: z.boolean().optional(),
     isNotRentalHousing98: z.boolean().optional(),
     isFirstBuyerNoOccupancy98: z.boolean().optional(),
+    /** §98①③ 양도기한 — 수도권 소재 아파트 여부 (2030~2031년 양도) */
+    isCapitalAreaApartment: z.boolean().optional(),
     rentedFor5Years98: z.boolean().optional(),
   }),
   // §98의2 — P4 본격 구현 (2026-06-12, ⑫)

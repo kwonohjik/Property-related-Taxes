@@ -27,6 +27,14 @@ export const TRANSFER_AMENDMENT_2027_ADDITIONS: VerificationRule[] = [
     keywordMode: "ALL",
   },
   {
+    id: "TRANSFER_AMENDMENT_2027.LONG_HOLDING_DEDUCTION",
+    citation: "소득세법 §95 ③",
+    basis: "announced",
+    announcedMst: INCOME_TAX_ACT_22151,
+    keywords: ["장기보유 소득공제액", "조합원으로부터 취득한 것은 제외한다"],
+    keywordMode: "ALL",
+  },
+  {
     id: "TRANSFER_AMENDMENT_2027.LTHD_EXCLUSION",
     citation: "소득세법 §95 ④",
     basis: "announced",
@@ -107,14 +115,6 @@ export const TRANSFER_AMENDMENT_2027_ADDITIONS: VerificationRule[] = [
     citation: "소득세법 §94 ①",
     keywords: [
       "해당 주식등의 양도가 법인의 자기주식등의 취득으로 인한 경우에는",
-    ],
-    keywordMode: "ALL",
-  },
-  {
-    id: "TRANSFER_AMENDMENT_2027.EXIT_TAX_REENTRY",
-    citation: "소득세법 §118의17 ⑤",
-    keywords: [
-      "출국일부터 5년 후에 국내에 다시 입국한 거주자가",
     ],
     keywordMode: "ALL",
   },

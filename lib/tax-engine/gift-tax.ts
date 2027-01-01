@@ -448,6 +448,7 @@ export function calcGiftTax(
       //   그 직전 증여(1차) 시의 산출세액을 차감한 금액」 · 대법원 97누13146 · farmland-71-prior-marginal.anchor.test.ts).
       // SCOPE_OUT: 손자+농지 다건 사전증여 시 totalAdditionalSurcharge=Σmatched⑫ over-count
       //   (단일-prior 전제 — gift-farmland-reduction.ts:16). 희소·후속.
+    netCurrentGiftValue,
     options._farmlandBaseWithoutDonorPaid, // 대납 회차 — ㉣의 기준
   );
   const farmlandReduction = farmlandReductionResult?.reductionAmount ?? 0;

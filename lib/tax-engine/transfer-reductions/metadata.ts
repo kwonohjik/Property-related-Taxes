@@ -90,7 +90,7 @@ export const REDUCTION_METADATA: Record<TransferReductionId, ReductionMetadata> 
     category: "rental",
     effectCategory: "tax_amount",
     uiLabel: "§97 ① 본문 — 장기임대 50% 감면",
-    effectLabel: "산출세액 50% 감면 (5년+ 임대)",
+    effectLabel: "산출세액 50% 감면 (5년+ 임대 · 양도기한 2031.12.31, 수도권 아파트 2029.12.31)",
     isFullyImplemented: true,
   },
   rental_97_proviso: {
@@ -99,7 +99,7 @@ export const REDUCTION_METADATA: Record<TransferReductionId, ReductionMetadata> 
     category: "rental",
     effectCategory: "tax_amount",
     uiLabel: "§97 ① 단서 — 100% 면제",
-    effectLabel: "산출세액 100% 면제 (건설/매입 5+ 또는 10년+ 임대)",
+    effectLabel: "산출세액 100% 면제 (건설/매입 5+ 또는 10년+ 임대 · 양도기한 2031.12.31, 수도권 아파트 2029.12.31)",
     isFullyImplemented: true,
   },
   rental_97_2: {
@@ -108,7 +108,7 @@ export const REDUCTION_METADATA: Record<TransferReductionId, ReductionMetadata> 
     category: "rental",
     effectCategory: "tax_amount",
     uiLabel: "§97의2 — 신축임대 100% 면제",
-    effectLabel: "산출세액 100% 면제 (1999.8.20~2001.12.31 신축/취득)",
+    effectLabel: "산출세액 100% 면제 (1999.8.20~2001.12.31 신축/취득 · 양도기한 2031.12.31, 수도권 아파트 2029.12.31)",
     isFullyImplemented: true,
   },
   rental_97_3: {
@@ -188,7 +188,7 @@ export const REDUCTION_METADATA: Record<TransferReductionId, ReductionMetadata> 
     category: "unsold_housing",
     effectCategory: "separated_taxation",
     uiLabel: "§98 — 미분양 국민주택 세율 20% 특례",
-    effectLabel: "양도세 세율 20% 단일 (§104① 불구) — 종합소득 합산 방식(①2호)은 범위 외 — 미분양 국민주택 (취득 1995.11.1~1997.12.31 / 1998.3.1~12.31, 5년+ 보유·임대)",
+    effectLabel: "양도세 세율 20% 단일 (§104① 불구) — 종합소득 합산 방식(①2호)은 범위 외 — 미분양 국민주택 (취득 1995.11.1~1997.12.31 / 1998.3.1~12.31, 5년+ 보유·임대 · 양도기한 2031.12.31, 수도권 아파트 2029.12.31)",
     // P5 (2026-06-12): 본격 구현 — evaluateUnsold98 + forceFlatRate20 (1호 경로. 2호 종합소득은 범위 외 — effectLabel에도 같게 표기)
     isFullyImplemented: true,
   },
@@ -219,7 +219,7 @@ export const REDUCTION_METADATA: Record<TransferReductionId, ReductionMetadata> 
     category: "unsold_housing",
     effectCategory: "tax_amount",
     uiLabel: "§98의4 — 비거주자 일반주택 10%",
-    effectLabel: "산출세액 10% 감면 (2009.3.16~2010.2.11, 비거주자 한정)",
+    effectLabel: "산출세액 10% 감면 (2009.3.16~2010.2.11 취득, 비거주자 한정 · 양도기한 2028.12.31)",
     // P4 (2026-06-12): 본격 구현 — evaluateUnsold984 (10% 단일·중과 배제 비대상)
     isFullyImplemented: true,
   },

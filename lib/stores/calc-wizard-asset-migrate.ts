@@ -6,6 +6,7 @@
  */
 
 import { round2 } from "@/lib/tax-engine/area-utils";
+import { normalizeAreaScenario } from "./calc-wizard-asset-area-scenario";
 import { migrateMixedUseFields } from "./calc-wizard-asset-mixed-use";
 import { migratePreDeemedPurchaseFields } from "./calc-wizard-asset-pre-deemed-purchase";
 import { migrateRelatedPartyPriceFields } from "./calc-wizard-asset-related-party-price";
@@ -372,15 +373,7 @@ export function migrateAsset(raw: unknown): AssetForm {
    *   `assetKind` 미상 → `building` fallback 자산까지 휩쓸어 피해 범위가 더 넓었다.
    */
 
-  /**
-   * `building`의 면적 시나리오가 `["same"]`으로 축소됐다 → stale `partial`을 정규화한다.
-   * `areaResetPatchForAssetKind`는 **assetKind를 바꿀 때만** 동작하므로, 이미 저장된
-   * `building` + `partial` 조합은 이 마이그레이션이 아니면 그대로 남아 Select에 없는 값이
-   * 선택된 상태가 된다(취득·양도 면적 2칸이 렌더되는 죽은 분기).
-   */
-  if (a.assetKind === "building" && a.areaScenario !== "same") {
-    a.areaScenario = "same";
-  }
+  normalizeAreaScenario(a as unknown as AssetForm);
   // ③ 재개발/재건축 redev* 필드 마이그레이션 (sessionStorage 호환 — 신규 필드 누락 보호)
   if (a.redevSubject === undefined) a.redevSubject = "";
   /**

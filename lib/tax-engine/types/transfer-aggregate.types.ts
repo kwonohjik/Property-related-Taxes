@@ -637,6 +637,8 @@ export interface AggregateTransferResult {
   calculatedTaxByGeneral: number;
   /** 비교과세(§104⑤) 적용 결과 */
   comparedTaxApplied: "groups" | "general" | "none";
+  /** 감면 후 세액이 1호 · 2호에서 같아 총 납부세액이 적은 쪽(감면 전 작은 쪽)을 적용했다 */
+  comparedTaxByTotalBurden?: boolean;
   /**
    * §104⑤ **크로스 조정**(부동산 §104①8호 ↔ 주식 §104①9호)용 echo — 본문 후단
    * 「제2호의 금액을 계산할 때 **제1항제8호 및 제9호의 자산은 동일한 자산으로 보고**」.
@@ -671,6 +673,8 @@ export interface AggregateTransferResult {
    * 유형이 지정된 감면은 유형별 비율 재계산을 적용하고, 유형 미지정 감면(레거시 경로)은 건별 단순합.
    */
   reductionAmount: number;
+  /** 전액 감면인데 원 미만 절사로 남은 원(1~2) — 두 신고를 견주는 곳이 빼고 본다. 감면 · 결정세액에는 반영돼 있고 화면에 싣지 않는다. */
+  floorResidueWon?: number;
   /**
    * 감면 유형별 합산 재계산 내역 (UI 표시·디버깅용).
    * self_farming·public_expropriation 등 reducibleIncome을 노출하는 감면에 대해 세부 항목 포함.

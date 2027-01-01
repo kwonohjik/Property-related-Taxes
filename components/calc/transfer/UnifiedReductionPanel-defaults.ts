@@ -209,6 +209,7 @@ export function getReductionDefault(id: TransferReductionId): AssetReductionForm
       isNationalHousing: false,
       // 3-state — 미입력을 「충족」으로 읽지 않는다 (조특령 §97①)
       hasMin5RentalUnits: null,
+      isCapitalAreaApartment: null, // §97① 양도기한
       belowMin5UnitsPeriods: [],
     };
   }
@@ -224,6 +225,7 @@ export function getReductionDefault(id: TransferReductionId): AssetReductionForm
       isNationalHousing: false,
       provisoCase: undefined,
       hasMin5RentalUnits: null,
+      isCapitalAreaApartment: null, // §97① 양도기한
       belowMin5UnitsPeriods: [],
     };
   }
@@ -239,6 +241,7 @@ export function getReductionDefault(id: TransferReductionId): AssetReductionForm
       // D9-01 — §97의2①1호 나목 (1999.8.19 이전 신축 공동주택 · 1999.8.20 현재 미입주)
       isMultiUnitHousing972: null,
       isUnoccupiedAt19990820: null,
+      isCapitalAreaApartment: null, // §97의2① 양도기한
     };
   }
   // §99의4 농어촌·고향주택 (2026-06-11)
@@ -333,6 +336,7 @@ export function getReductionDefault(id: TransferReductionId): AssetReductionForm
       isNotRentalHousing98: false,
       isFirstBuyerNoOccupancy98: false,
       rentedFor5Years98: false,
+      isCapitalAreaApartment: null, // §98①③ 양도기한
     };
   }
   // P4 (2026-06-12): §98의2 / §98의4

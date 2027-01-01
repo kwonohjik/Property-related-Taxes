@@ -426,6 +426,10 @@ export function toEngineReductions(
           ...(r.isUnoccupiedAt19990820 !== null
             ? { isUnoccupiedAt19990820: r.isUnoccupiedAt19990820 }
             : {}),
+          // §97의2① 양도기한 — 옛 저장값에는 키가 없다(undefined = 미선택)
+          ...(typeof r.isCapitalAreaApartment === "boolean"
+            ? { isCapitalAreaApartment: r.isCapitalAreaApartment }
+            : {}),
         };
       }
       // rental_97_main | rental_97_proviso
@@ -442,6 +446,8 @@ export function toEngineReductions(
         ...(r.isUnoccupiedAtAcquisition !== null
           ? { isUnoccupiedAtAcquisition: r.isUnoccupiedAtAcquisition }
           : {}),
+        // §97① 양도기한 — 옛 저장값에는 키가 없다(undefined = 미선택)
+        ...(typeof r.isCapitalAreaApartment === "boolean" ? { isCapitalAreaApartment: r.isCapitalAreaApartment } : {}),
         // 조특령 §97⑤4호 — 5호 미만 기간. 「5호 이상」이 확정된 경우에만 의미가 있다.
         ...(r.belowMin5UnitsPeriods && r.belowMin5UnitsPeriods.length > 0
           ? {

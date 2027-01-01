@@ -7,7 +7,8 @@
  *   예규: 재재산-1454(2022.11.22) · 법규재산-2314(2023.9.21)
  *
  * 재차증여 계산 (정상 §47② 합산·§56 누진 파이프라인 내 산출세액 감면):
- *   ㉣ 농지분 산출세액 = 합산 산출세액 − 가산 증여재산 산출세액 ㉠ (drop-out·사망 보정 뒤 · 한도 미적용 — 안분 분모 전용)
+ *   ㉣ 농지분 산출세액 = (합산 산출세액 − 가산 증여재산 산출세액 ㉠) × 감면농지 순액 / 금번 증여세 과세가액
+ *     (㉠은 drop-out·사망 보정 뒤 · 한도 미적용 — 안분 분모 전용)
  *   ㉤ 농지 감면세액   = min(㉣, 5년 한도 잔여)
  *   ㉮ 감면농지가액(감면범위) = 농지가액 × ㉤ / ㉣
  *   ㉯ 감면한도 초과분 농지가액 = 농지가액 − ㉮ (일반 증여재산과 합산과세)
@@ -15,6 +16,10 @@
  * 증여자가 증여세를 대신 낸 회차: ㉡에는 그 세금(§36① 별개 증여)분 세액이 섞여 있다. §71①은 「해당 농지등의 가액에 대한 증여세」만
  * 감면하므로, 대납액을 더하지 않은 ㉣이 5년 한도 잔여 이상이면 그 값으로 ㉣·㉮를 정한다(㉤은 잔여로 같아 결정세액 불변 · 근거
  * 재재산-521 「전체 농지에 대한 증여세 산출세액」, 대납을 직접 다룬 해석 미확보). 한도 미달이면 종전대로 — 확인 필요.
+ *
+ * 안분 기준은 §47① 과세가액이다: 감면농지 순액 = 농지가액 − 그 농지의 인수 채무, 분모 = 평가액 합계 − 비과세·불산입 − 인수 채무
+ * (§71① 「해당 농지등의 가액에 대한 증여세」 · 재삼46014-240 「전체과세가액에서 면제대상농지 가액이 차지하는 비율」(구법). 현행법에서
+ * 인수 채무를 직접 다룬 해석 미확보). 비과세·불산입은 농지가 아닌 재산의 것으로 본다(항목별 귀속 입력이 없다). ㉮·㉯도 순액을 나눈다.
  *
  * ㉣와 §58 기납부세액공제는 별개 — §58은 한도(min)를 적용한 결정세액 공제, ㉣는 full(한도없음) 안분 분모.
  * Phase 1 전제: 직전 회차 = prior 감면농지, §58 한도 비구속 (설계 R-3·R-9).
@@ -51,10 +56,12 @@ export interface FarmlandGiftReductionInput {
   /** 5년 내 기감면받은 증여세액 합계 (PriorGift 5년 필터 Σ farmlandReductionAmount) */
   priorReductionWithin5Years: number;
   /**
-   * R-2: 금번 증여 총 평가액(농지+비농지). ㉣ 농지분 산출세액 안분 분모.
-   * 단일 농지(=farmlandValue)면 ratio=1 → ㉣=full marginal (무회귀).
+   * R-2: 금번 증여세 과세가액(§47① — 평가액 합계 − 비과세·불산입 − 인수 채무, 농지+비농지). ㉣ 안분 분모.
+   * 단일 농지면 ratio=1 → ㉣=full marginal.
    */
   currentTotalGiftValue: number;
+  /** 감면농지 순액(농지가액 − 그 농지의 인수 채무) — 생략하면 `farmlandValue` */
+  farmlandNetValue?: number;
   /** 한도 조문 인용(증여일 시행본) — 미지정 시 현행 `GIFT.FARMLAND_REDUCTION_LIMIT` */
   limitLawRef?: string;
   /** 증여자가 대신 낸 증여세를 더한 회차만 — 더하지 않고 계산한 ㉡·㉠ */
@@ -82,8 +89,10 @@ export interface FarmlandGiftReductionResult {
   aggregatedComputedTax: number;
   /** ㉠ echo — 엔진이 실제로 쓴 가산 증여재산 산출세액(drop-out·사망 보정 뒤 · 손자 영농자녀면 + Σ 직전 할증) */
   priorComputedTax: number;
-  /** ㉣ 안분 분모 echo — 금번 증여재산 평가액 합계(농지 + 비농지). 농지가액보다 크면 안분 */
+  /** ㉣ 안분 분모 echo — 금번 증여세 과세가액(농지 + 비농지). 농지 순액보다 크면 안분 */
   currentTotalGiftValue: number;
+  /** ㉣ 안분 분자·㉮ 기준 echo — 농지가액에서 인수 채무를 뺀 값. 농지가액과 다를 때만 */
+  farmlandNetValue?: number;
   /** 대납 회차만 — 객체: ㉣을 대납액 없는 ㉡·㉠로 정했다 · null: 한도 미달이라 대납액 포함 ㉡·㉠ (위 머리말) */
   donorPaidExcludedBase?: { aggregatedComputedTax: number; priorComputedTax: number } | null;
   breakdown: CalculationStep[];
@@ -109,17 +118,18 @@ export function calcFarmlandGiftReduction(
     currentTotalGiftValue,
   } = input;
   const limitLawRef = input.limitLawRef ?? GIFT.FARMLAND_REDUCTION_LIMIT;
+  // 과세가액이 채무·비과세로 농지 순액보다 작아지면 분모에 맞춘다(비율 1 이하)
+  const farmlandNet = Math.max(0, Math.min(input.farmlandNetValue ?? farmlandValue, currentTotalGiftValue));
 
   const breakdown: CalculationStep[] = [];
   const warnings: string[] = [];
 
-  // ㉣ 농지분 산출세액 = (합산 − 직전) × 농지가액/금번총가액 (한도 미적용, ≥0 가드)
+  // ㉣ 농지분 산출세액 = (합산 − 직전) × 농지 순액/과세가액 (한도 미적용, ≥0 가드)
   //   R-2: 농지+비농지 혼합 시 농지분으로 가액비례 안분 — §71 감면(㉤)이 비농지분 세액까지
-  //   감면하지 않도록 제한. 단일 증여 내 혼합 직접 예규 부재 → 가액비례(법령 도출).
-  //   단일 농지(농지=총가액)면 ratio=1 → full marginal (무회귀).
+  //   감면하지 않도록 제한(재삼46014-240 — 구법). 단일 농지(농지=과세가액)면 ratio=1 → full marginal.
   const farmlandShare = (aggregated: number, prior: number) => {
     const marginal = Math.max(0, aggregated - prior);
-    return currentTotalGiftValue > 0 ? safeMultiplyThenDivide(marginal, farmlandValue, currentTotalGiftValue) : marginal;
+    return farmlandNet > 0 ? safeMultiplyThenDivide(marginal, farmlandNet, currentTotalGiftValue) : 0;
   };
   // 5년 감면한도 잔여
   const reductionLimitRemaining = Math.max(
@@ -133,16 +143,16 @@ export function calcFarmlandGiftReduction(
   const base = donorPaidExcluded ? withoutDonorPaid : { aggregatedComputedTax, priorComputedTax };
   const farmlandComputedTax = farmlandShare(base.aggregatedComputedTax, base.priorComputedTax);
   const donorPaidNote = donorPaidExcluded ? " — 대신 낸 증여세를 더하지 않은 산출세액" : "";
-  const isMixed = farmlandValue < currentTotalGiftValue;
+  const isMixed = farmlandNet < currentTotalGiftValue;
   breakdown.push({
     label:
       (isMixed
-        ? "농지분 산출세액 ㉣ ((합산 − 직전) × (농지가액) / (금번총가액) 안분)"
+        ? "농지분 산출세액 ㉣ ((합산 − 직전) × (농지가액) / (금번 증여세 과세가액) 안분)"
         : "농지분 산출세액 ㉣ (합산 산출세액 − 직전 회차 산출세액)") + donorPaidNote,
     amount: farmlandComputedTax,
     lawRef: GIFT.FARMLAND_REDUCTION,
     note: isMixed
-      ? `(${base.aggregatedComputedTax.toLocaleString("ko-KR")} − ${base.priorComputedTax.toLocaleString("ko-KR")}) × ${farmlandValue.toLocaleString("ko-KR")}/${currentTotalGiftValue.toLocaleString("ko-KR")}`
+      ? `(${base.aggregatedComputedTax.toLocaleString("ko-KR")} − ${base.priorComputedTax.toLocaleString("ko-KR")}) × ${farmlandNet.toLocaleString("ko-KR")}/${currentTotalGiftValue.toLocaleString("ko-KR")}`
       : `${base.aggregatedComputedTax.toLocaleString("ko-KR")} − ${base.priorComputedTax.toLocaleString("ko-KR")}`,
   });
 
@@ -165,9 +175,9 @@ export function calcFarmlandGiftReduction(
   const reducedFarmlandValue =
     farmlandComputedTax <= 0
       ? 0
-      : safeMultiplyThenDivide(farmlandValue, reductionAmount, farmlandComputedTax);
-  // ㉯ 초과분 = farmlandValue − ㉮
-  const excessFarmlandValue = Math.max(0, farmlandValue - reducedFarmlandValue);
+      : safeMultiplyThenDivide(farmlandNet, reductionAmount, farmlandComputedTax);
+  // ㉯ 초과분 = 농지 순액 − ㉮
+  const excessFarmlandValue = Math.max(0, farmlandNet - reducedFarmlandValue);
 
   if (farmlandComputedTax <= 0) {
     warnings.push(
@@ -179,7 +189,7 @@ export function calcFarmlandGiftReduction(
         label: "감면받은 농지가액(감면범위) ㉮ = 농지가액 × (㉤) / (㉣)",
         amount: reducedFarmlandValue,
         lawRef: GIFT.FARMLAND_REDUCTION,
-        note: `${farmlandValue.toLocaleString("ko-KR")} × ${reductionAmount.toLocaleString("ko-KR")} / ${farmlandComputedTax.toLocaleString("ko-KR")}`,
+        note: `${farmlandNet.toLocaleString("ko-KR")} × ${reductionAmount.toLocaleString("ko-KR")} / ${farmlandComputedTax.toLocaleString("ko-KR")}`,
       },
       {
         label: "감면한도 초과분 농지가액 ㉯ (일반 증여재산과 합산과세)",
@@ -204,6 +214,7 @@ export function calcFarmlandGiftReduction(
     aggregatedComputedTax,
     priorComputedTax,
     currentTotalGiftValue,
+    ...(farmlandNet !== farmlandValue ? { farmlandNetValue: farmlandNet } : {}),
     ...(withoutDonorPaid !== undefined ? { donorPaidExcludedBase: donorPaidExcluded ? withoutDonorPaid : null } : {}),
     breakdown,
     warnings,
@@ -214,6 +225,7 @@ export function calcFarmlandGiftReduction(
  * gift-tax.ts STEP 7.5 orchestrator 헬퍼 — 감면농지 평가액 집계 + 5년 기감면 필터 + 감면 계산.
  *
  * - farmlandValue = Σ valuatedAmounts[idx] (giftItems[idx]가 토지이고 isFarmlandGiftReduction)
+ * - farmlandNetValue = farmlandValue − 그 농지들의 assumedDebtForGift
  * - priorReductionWithin5Years = Σ farmlandReductionAmount (giftDate 전 5년 이내, §133 수증자별 누계)
  * - 감면농지 없으면(farmlandValue=0) null 반환 → 기존 동작 불변.
  *
@@ -223,6 +235,7 @@ export function calcFarmlandGiftReduction(
  * @param giftDate 금번 증여일 (5년 경계 기준)
  * @param aggregatedComputedTax ㉡ 합산 산출세액
  * @param priorComputedTax ㉠ 직전 회차 산출세액 — 가산재산 몫(drop-out·사망 보정 뒤 · §58① 단서 대체 전)
+ * @param netCurrentGiftValue 금번 증여세 과세가액(§47① — 비과세·불산입·인수 채무를 뺀 값)
  */
 export function deriveFarmlandReduction(
   giftItems: EstateItem[],
@@ -231,6 +244,7 @@ export function deriveFarmlandReduction(
   giftDate: string,
   aggregatedComputedTax: number,
   priorComputedTax: number,
+  netCurrentGiftValue: number,
   withoutDonorPaid?: FarmlandGiftReductionInput["withoutDonorPaid"],
 ): FarmlandGiftReductionResult | null {
   // 감면 대상은 토지(real_estate_land)만 — UI 토글 노출 조건과 같은 축. 카테고리를 바꾼 뒤 남은 플래그
@@ -245,8 +259,11 @@ export function deriveFarmlandReduction(
   );
   if (farmlandValue <= 0) return null; // 감면농지 미신청 — 기존 동작 불변
 
-  // R-2: 금번 증여 총 평가액(농지+비농지) — ㉣ 안분 분모
-  const currentTotalGiftValue = valuatedAmounts.reduce((s, v) => s + (v ?? 0), 0);
+  const farmlandDebt = giftItems.reduce(
+    (s, item) =>
+      item.category === "real_estate_land" && item.isFarmlandGiftReduction ? s + (item.assumedDebtForGift ?? 0) : s,
+    0,
+  );
 
   // §133 5년 기감면 누계 (수증자별, donor 무관). §47② 10년 합산과 별개 비대칭.
   // new Date(x) 직접호출 금지(CLAUDE.md) — parseISO 통일 (gift-prior-aggregation §47② 경계와 동일 패턴)
@@ -262,7 +279,8 @@ export function deriveFarmlandReduction(
     aggregatedComputedTax,
     priorComputedTax,
     priorReductionWithin5Years,
-    currentTotalGiftValue,
+    currentTotalGiftValue: netCurrentGiftValue,
+    farmlandNetValue: farmlandValue - farmlandDebt,
     limitLawRef: farmlandReductionLimitLawRef(giftDate),
     withoutDonorPaid,
   });
@@ -284,6 +302,7 @@ export function toFarmlandReductionDetail(
     aggregatedComputedTax: r.aggregatedComputedTax,
     priorComputedTax: r.priorComputedTax,
     currentTotalGiftValue: r.currentTotalGiftValue,
+    ...(r.farmlandNetValue !== undefined ? { farmlandNetValue: r.farmlandNetValue } : {}),
     ...(r.donorPaidExcludedBase !== undefined ? { donorPaidExcludedBase: r.donorPaidExcludedBase } : {}),
   };
 }

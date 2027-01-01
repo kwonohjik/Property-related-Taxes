@@ -52,6 +52,7 @@ import { DepreciationField } from "../DepreciationField";
 import { fractionalEntryBlockedReason as fractionalEntryBlockedReasonOf } from "./fractional-entry-gate";
 import { bgIgnoresCommercialEstimated } from "@/lib/calc/bg-asset-acq-mode-scope";
 import { RelatedPartyAcqPriceSection } from "../RelatedPartyAcqPriceSection";
+import { parcelModeAreaResetPatch } from "@/lib/stores/calc-wizard-asset-area-scenario";
 import { multiParcelSec163_9Proviso1Asset } from "@/lib/calc/multi-parcel-sec163-9";
 import { multiParcelIgnoresAssetSec163_9 } from "@/lib/calc/multi-parcel-sec163-9";
 
@@ -282,6 +283,7 @@ export function AssetSectionAcquisition({
               areaScenario: "same",
             };
             onChange({
+              ...(checked ? parcelModeAreaResetPatch(asset) : {}),
               parcelMode: checked,
               parcels: checked && (!asset.parcels || asset.parcels.length === 0)
                 ? [defaultParcel]
