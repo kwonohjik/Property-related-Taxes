@@ -44,6 +44,7 @@ import {
   VILLA_ABOLISHED_MESSAGE,
   type LuxuryPropertyType,
 } from "./luxury";
+import { reductionExclusionBasis } from "./luxury";
 import {
   isBurdenedGiftExcluded,
   getBurdenedGiftExclusionMessage,
@@ -445,7 +446,7 @@ export function assessSurcharge(input: SurchargeCheckInput): ExtendedSurchargeDe
               isEligible: false,
               reductionAmount: 0,
               warnings: [
-                `생애최초 감면 미적용 — 사치성 재산(${ACQUISITION.LUXURY_SURCHARGE_PROVISION})인 ${input.luxuryType === "villa" ? "별장" : "고급주택"}은 ${ACQUISITION.REDUCTION_EXCLUDED_PROPERTY}에 따라 감면대상에서 제외됩니다.`,
+                `생애최초 감면 미적용 — 사치성 재산(${ACQUISITION.LUXURY_SURCHARGE_PROVISION})인 ${input.luxuryType === "villa" ? "별장" : "고급주택"}은 ${reductionExclusionBasis(input.acquisitionDate ?? input.balanceDate)}에 따라 감면대상에서 제외됩니다.`,
               ],
             },
           }

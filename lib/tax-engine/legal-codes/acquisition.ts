@@ -200,6 +200,8 @@ export const ACQUISITION = {
   FIRST_HOME_JOINT_CAP: "지방세특례제한법 §36의3②",
   /** 지방세특례제한법 §177 — 감면 제외대상(골프장·고급주택·고급오락장·고급선박 — 별장 1호는 2023.3.14. 삭제) */
   REDUCTION_EXCLUDED_PROPERTY: "지방세특례제한법 §177",
+  /** 같은 제외 규정의 2013.12.31.까지 조문 — 2011.1.1. 시행본부터 §93, 법률 제12175호(2014.1.1.)로 §177. 고르는 곳은 `reductionExclusionBasis` */
+  REDUCTION_EXCLUDED_PROPERTY_PRE_2014: "구 지방세특례제한법 §93",
   /** 지방세법 §13⑤ — 사치성 재산 중과세율 (표준세율 + 중과기준세율×400%) */
   LUXURY_SURCHARGE_PROVISION:   "지방세법 §13⑤",
   /** 농어촌특별세법 §5① — 취득세 과세 시 농어촌특별세 세율 근거 */

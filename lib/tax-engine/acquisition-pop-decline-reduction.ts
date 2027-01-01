@@ -8,12 +8,12 @@
  * 시점 게이트는 `acquisition-regional-housing-era.ts` 단일 소스.
  */
 import { ACQUISITION_REGIONAL as L, ACQUISITION_REGIONAL_CONST as C } from "./legal-codes";
-import { ACQUISITION } from "./legal-codes";
 import { isCapitalAreaByRegionCode } from "@/lib/geo/rural-house-location";
 import { classifyPopulationDeclineArea, populationDeclineLocationExcluded, toSigunguCode } from "./data/population-decline-areas";
 import { taxFilteredPopulationDeclineDesignation } from "./data/population-decline-areas";
 import { round2 } from "./area-utils";
 import { isLuxuryReductionExcluded } from "./acquisition-surcharge/luxury";
+import { reductionExclusionBasis } from "./acquisition-surcharge/luxury";
 import { calcLimited25 } from "./acquisition-limited-25";
 import { applyRate } from "./tax-utils";
 import { resolvePopDeclineRegime, resolveUnsoldAptRange } from "./acquisition-regional-housing-era";
@@ -56,8 +56,8 @@ export function readOrdinanceRate(rate: number | undefined, clause: string, reas
  */
 export function pushLuxuryExclusion(input: RegionalAssessArgs["input"], acquisitionDate: string, reasons: string[], legalBasis: string[]): void {
   if (!isLuxuryReductionExcluded(input, acquisitionDate)) return;
-  reasons.push(`고급주택·골프장·고급오락장·고급선박 등 사치성 재산은 ${ACQUISITION.REDUCTION_EXCLUDED_PROPERTY}에 따라 감면 대상에서 제외됩니다.`);
-  legalBasis.push(ACQUISITION.REDUCTION_EXCLUDED_PROPERTY);
+  reasons.push(`고급주택·골프장·고급오락장·고급선박 등 사치성 재산은 ${reductionExclusionBasis(acquisitionDate)}에 따라 감면 대상에서 제외됩니다.`);
+  legalBasis.push(reductionExclusionBasis(acquisitionDate));
 }
 
 function shareOf(input: RegionalAssessArgs["input"]): number | undefined {

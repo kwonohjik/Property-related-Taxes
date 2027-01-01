@@ -7,7 +7,6 @@
  * 감면은 **중과 반영 세액**(`acquisitionTax`)에 건다(Q-3) · 소유자 호는 §177의2 85%(면제 → 산출세액 200만원 초과면 100분의 85).
  * 필수 입력 미입력은 불성립 + 「…입력 필요」 사유(차단은 화면 ⑧ · Zod ⑫ 몫) — 빈칸을 0·false로 메꾸지 않는다. 날짜는 문자열 비교.
  */
-import { ACQUISITION } from "./legal-codes";
 import { ACQUISITION_REPLACEMENT } from "./legal-codes";
 import { ACQUISITION_URBAN_REDEV } from "./legal-codes";
 import { ACQUISITION_URBAN_REDEV_CONST as C } from "./legal-codes";
@@ -20,6 +19,7 @@ import { ruralExemptBasisOf } from "./acquisition-urban-redev-common";
 import type { UrbanRedevArgs, UrbanRedevCtx } from "./acquisition-urban-redev-common";
 import { round2 } from "./area-utils";
 import { isLuxuryReductionExcluded } from "./acquisition-surcharge/luxury";
+import { reductionExclusionBasis } from "./acquisition-surcharge/luxury";
 import { applyRate } from "./tax-utils";
 import type { UrbanRedevDetail } from "./types/acquisition-urban-redev.types";
 
@@ -58,8 +58,8 @@ export function assessUrbanRedevReduction(args: UrbanRedevArgs): UrbanRedevDetai
     return fail();
   }
   if (isLuxuryReductionExcluded(input, acquisitionDate)) {
-    reasons.push("고급주택·골프장·고급오락장·고급선박 등 사치성 재산은 지방세특례제한법 §177에 따라 감면 대상에서 제외됩니다.");
-    legalBasis.push(ACQUISITION.REDUCTION_EXCLUDED_PROPERTY);
+    reasons.push(`고급주택·골프장·고급오락장·고급선박 등 사치성 재산은 ${reductionExclusionBasis(acquisitionDate)}에 따라 감면 대상에서 제외됩니다.`);
+    legalBasis.push(reductionExclusionBasis(acquisitionDate));
     return fail();
   }
   if (regime.needsPlanDate && !input.urbanRedevPlanApprovalDate) reasons.push("사업시행계획 인가일을 입력해야 합니다(2020.1.1. 전 인가 사업은 종전 규정 적용).");

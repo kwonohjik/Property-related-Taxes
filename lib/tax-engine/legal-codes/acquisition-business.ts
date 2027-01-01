@@ -35,8 +35,6 @@ export const ACQUISITION_BUSINESS = {
   MIN_TAX_80: "지방세특례제한법 §177의2①",
   /** 지방세특례제한법 §180 — 중복 특례 배제(큰 1건) */
   DUPLICATE_EXCLUSION_180: "지방세특례제한법 §180",
-  /** 지방세특례제한법 §177 — 사치성 재산 감면 제외 */
-  REDUCTION_EXCLUDED_PROPERTY: "지방세특례제한법 §177",
 } as const;
 
 export const ACQUISITION_BUSINESS_CONST = {

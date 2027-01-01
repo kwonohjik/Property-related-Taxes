@@ -127,6 +127,8 @@ describe("⑤ 카드 노출", () => {
     expect(rep).toContain("사치성 재산(§177)");
     expect(rep).not.toContain("§73②");
     cleanup();
+    expect(step5(form({ replacementPath: "repurchase", balancePaymentDate: "2013-06-10" })).textContent).toContain("사치성 재산(구 §93)");
+    cleanup();
     const none = step5(form({ replacementPath: "" })).textContent ?? "";
     expect(none).toContain("사치성 재산");
     expect(none).not.toContain("사치성 재산(§");
