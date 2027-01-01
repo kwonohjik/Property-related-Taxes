@@ -8,6 +8,16 @@
 import type { VerificationRule } from "../verifier-types";
 
 export const INHERITANCE_POSTMGMT_ADDITIONS: VerificationRule[] = [
+  // 상증칙 §6 — 부득이한 사유에서 재산 처분 제외 (KoreanLaw 2027-01-01 실독, 시행 2026.3.20.)
+  {
+    id: "INH.FARMING_UNAVOIDABLE_REASON_RULE",
+    citation: "상증칙 §6",
+    keywords: [
+      "병역의무의 이행, 질병의 요양, 취학상 형편",
+      "가업상속 또는 영농상속받은 재산을 처분하는 경우를 제외한다",
+    ],
+    keywordMode: "ALL",
+  },
   // §18의2⑤3호 단서 — 물납으로 지분이 감소한 경우 추징 제외 (최대주주·최대출자자)
   {
     id: "INH.FAMILY_BUSINESS_SHARE_PIK_EXCLUSION",
