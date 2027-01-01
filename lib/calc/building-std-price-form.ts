@@ -319,12 +319,12 @@ export const initialBuildingStdPriceForm: BuildingStdPriceFormState = {
 export const APARTMENT_CONVERSION_INDEX_YEAR = 2001;
 
 const MIN_YEAR = 2001;
-export const MAX_YEAR = 2026;
+export const MAX_YEAR = 2027;
 
 /**
  * 연도 Select 옵션(최신 먼저). 데이터 보유 연도 교집합.
- * - 기계식주차: mech-parking-formula 보유 연도(2001~2026).
- * - 일반: 용도지수 + 위치지수 모두 보유(위치지수 2026 부재 → 2001~2025).
+ * - 기계식주차: mech-parking-formula 보유 연도(2001~2027).
+ * - 일반: 용도지수 + 위치지수 모두 보유(2001~2027).
  */
 export function availableYears(isMechanical: boolean): number[] {
   const out: number[] = [];

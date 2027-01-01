@@ -4,7 +4,7 @@
  * 출처: 국세청 「건물 기준시가 계산방법」 고시 — 부록 「연도별 구조지수표」(9p).
  * PDF 전수 실측(2026-06-10).
  *
- * ★ 연도별 분류·값 상이: 2016~2026 = 11행 / 2012~2015 = 8행 / 2001~2011 = 8행(연도군 묶음).
+ * ★ 연도별 분류·값 상이: 2016~2027 = 11행 / 2012~2015 = 8행 / 2001~2011 = 8행(연도군 묶음).
  * ★ 지수표 1행 = 다수 구조 묶음 → 본 데이터는 **개별 구조키 단위로 분해**(같은 행은 동일 지수).
  *   (드롭다운 옵션·잔가율 그룹 결정이 개별 구조 단위여야 하므로 — `structure-group-map.ts` STRUCTURE_META).
  *
@@ -69,9 +69,18 @@ const Y2001_2002: StructureYearIndex = {
   steel_pipe: 30, lime_earth_brick: 30, stone_earth_wall: 30,
 };
 
-/** 연도 → 구조지수 맵. 11행(2016~2026)·8행(2001~2015) */
+/** 연도 → 구조지수 맵. 11행(2016~2027)·8행(2001~2015) */
 const STRUCTURE_INDEX_BY_YEAR: Readonly<Record<number, StructureYearIndex>> = {
-  // ── 11행 체계 (2016~2026) ──
+  // ── 11행 체계 (2016~2027) ──
+  // 2027: 국세청 고시 제2026-40호 제7조. 2026 대비 6행(시멘트벽돌·황토·시멘트블록·와이어패널) 90→93만 변경.
+  2027: {
+    solid_wood: 135, wood_frame: 115, steel_frame_rc: 110,
+    rc: 100, stone: 100, precast_concrete: 100, wood: 100, ramen: 100, alc: 100, steel_house: 100,
+    brick: 95, steel_frame: 95, reinforced_concrete_masonry: 95, reinforced_block: 95,
+    cement_brick: 93, ocher: 93, cement_block: 93, wire_panel: 93,
+    steel_frame_eps: 85, prefab_panel: 80, light_steel_frame: 79,
+    lime_earth_brick: 60, stone_earth_wall: 60, steel_pipe: 59, container: 59,
+  },
   2026: {
     solid_wood: 135, wood_frame: 115, steel_frame_rc: 110,
     rc: 100, stone: 100, precast_concrete: 100, wood: 100, ramen: 100, alc: 100, steel_house: 100,
@@ -207,7 +216,7 @@ const STRUCTURE_INDEX_BY_YEAR: Readonly<Record<number, StructureYearIndex>> = {
 };
 
 export const STRUCTURE_INDEX_MIN_YEAR = 2001;
-export const STRUCTURE_INDEX_MAX_YEAR = 2026;
+export const STRUCTURE_INDEX_MAX_YEAR = 2027;
 
 /** 해당 연도 구조지수표 조회(2000 이전 = 2001년표). 보유 범위 밖이면 undefined */
 function resolveYearMap(year: number): StructureYearIndex | undefined {

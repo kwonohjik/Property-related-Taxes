@@ -4,7 +4,7 @@
  * 출처: 국세청 「건물 기준시가 계산방법」 고시 — 제3장 §3(p.297 본문) + 부록 「연도별 건물신축가격기준액」(1p).
  * PDF 전수 실측(2026-06-10). ⚠️ 본문 표(p.297)는 2025년까지, 부록 표는 2026년(860,000)까지 포함.
  *
- * 2000년 이전 = 2001년값(400,000) 적용(고시 §3 비고). 신규 연도(2027~) 고시 시 1행 추가.
+ * 2000년 이전 = 2001년값(400,000) 적용(고시 §3 비고). 신규 연도 고시 시 1행 추가.
  * 역사적 확정 테이블 → 정적 상수(`land-grade-values.ts` 선례).
  */
 export const NEW_BUILDING_BASE_PRICE: Readonly<Record<number, number>> = Object.freeze({
@@ -34,15 +34,16 @@ export const NEW_BUILDING_BASE_PRICE: Readonly<Record<number, number>> = Object.
   2024: 830_000,
   2025: 850_000,
   2026: 860_000,
+  2027: 890_000, // 국세청 고시 제2026-40호 제6조 (2027.1.1. 시행)
 });
 
 /** 데이터 보유 연도 경계 */
 export const NEW_BUILDING_BASE_PRICE_MIN_YEAR = 2001;
-export const NEW_BUILDING_BASE_PRICE_MAX_YEAR = 2026;
+export const NEW_BUILDING_BASE_PRICE_MAX_YEAR = 2027;
 
 /**
  * 연도별 신축가격기준액 조회. 2000년 이전은 2001년값(400,000) 적용.
- * 보유 범위(2026) 초과 시 undefined 반환(silent fallback 금지 — 호출부에서 검증 오류 처리).
+ * 보유 범위 초과 시 undefined 반환(silent fallback 금지 — 호출부에서 검증 오류 처리).
  */
 export function resolveNewBuildingBasePrice(year: number): number | undefined {
   if (year < NEW_BUILDING_BASE_PRICE_MIN_YEAR) {

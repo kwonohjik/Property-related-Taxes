@@ -102,12 +102,12 @@ describe("합병 × 사치성 고지 — 세율 불변, 근거 표시만 정정"
   });
 });
 
-describe("⑥ 사이드바 예상 세율 — 결과와 같게 2.3%", () => {
+describe("⑥ 사이드바 예상 세율 — 특례를 적용한 결과 세율 0.3%", () => {
   const form: FormState = { ...INITIAL_FORM, propertyType: "housing", acquisitionCause: "purchase", acquiredBy: "individual", reportedPrice: "1,000,000,000", specialRateType: "co_ownership_split" };
   it.each([
     ["법인", { acquiredBy: "corporation" }],
     ["조정 3주택", { houseCountAfter: "3", isRegulatedArea: true }],
   ] as [string, Partial<FormState>][])("%s", (_, p) => {
-    expect(computeAcquisitionSummary({ ...form, ...p }).estimatedBaseRate).toBe("2.3% (공유물분할 표준세율)");
+    expect(computeAcquisitionSummary({ ...form, ...p }).estimatedBaseRate).toBe("0.3% (세율특례)");
   });
 });

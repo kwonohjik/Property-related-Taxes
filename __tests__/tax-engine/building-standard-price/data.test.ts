@@ -41,8 +41,8 @@ describe("D1 신축가격기준액", () => {
     expect(resolveNewBuildingBasePrice(1995)).toBe(400_000);
     expect(resolveNewBuildingBasePrice(1980)).toBe(400_000);
   });
-  it("보유 범위 밖(2027~) = undefined", () => {
-    expect(resolveNewBuildingBasePrice(2027)).toBeUndefined();
+  it("보유 범위 밖(2028~) = undefined", () => {
+    expect(resolveNewBuildingBasePrice(2028)).toBeUndefined();
   });
 });
 

@@ -29,6 +29,7 @@ import {
   type GroupDef,
   type PerAssetValue,
 } from "./DetailedStatementHelpers";
+import { statementGroupTitle } from "./DetailedStatementConfig";
 import type { FilingAnnotation } from "./filing-annotations";
 
 // ── tone → Tailwind 매핑 ─────────────────────────────────────────
@@ -84,7 +85,7 @@ export function DetailedCalculationStatementCard({
 
   // 렌더 대상 그룹만 추출 (빈 그룹 제외).
   const visibleGroups = STATEMENT_GROUPS.map((group) => ({
-    group,
+    group: { ...group, title: statementGroupTitle(group, formData?.transferDate) },
     groupItems: group.itemKeys
       .map((key) => items.get(key))
       .filter((it): it is StatementItem => !!it),

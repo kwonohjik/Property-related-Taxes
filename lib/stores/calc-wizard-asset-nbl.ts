@@ -192,6 +192,7 @@ export const NBL_DEFAULTS = {
   nblOtherIsRelatedToResidence: false,
   nblOtherLegacyRelatedReselect: false,
   nblOtherHasBuilding: false,
+  nblOtherUnapprovedBuilding: false,
   nblOtherStateHistoryMode: "" as StateHistoryMode,
   nblOtherStateEvents: [] as NblOtherStateEventInput[],
   nblOtherHouseholdHouseStatus: "" as NblHouseholdHouseStatus,
