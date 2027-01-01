@@ -27,6 +27,7 @@ import { TRANSFER_AMENDMENT_2027_ADDITIONS } from "./manifest/additions-transfer
 import { TRANSFER_FARMLAND_REORG_ADDITIONS } from "./manifest/additions-transfer-farmland-reorg";
 import { TRANSFER_INHERITANCE_INCIDENTAL_ADDITIONS } from "./manifest/additions-transfer-inheritance-incidental";
 import { INHERITANCE_ADDITIONS } from "./manifest/additions-inheritance";
+import { INHERITANCE_CAPITAL_2027_ADDITIONS } from "./manifest/additions-inheritance-capital-2027";
 import { INHERITANCE_DECREE_ADDITIONS } from "./manifest/additions-inheritance-decree";
 import { INHERITANCE_POSTMGMT_ADDITIONS } from "./manifest/additions-inheritance-postmgmt";
 import { LOCAL_ADDITIONS } from "./manifest/additions-local";
@@ -213,7 +214,7 @@ const BASE_MANIFEST: VerificationRule[] = [
     keywords: ["상속개시일 전 10년 이내 또는 상속개시일부터 5년 이내의 기간 중의 행위로 한정한다", "이하 제18조의3에서 같다"],
     keywordMode: "ALL",
   },
-  // 법률 제22150호(2026.12.22.) 공포본 — 시행(2027.1.1.·2027.7.1.) 전이라 announced. 키워드는 MST 292827 본문(2026-12-26 확인).
+  // 법률 제22150호(2026.12.22.) 공포본 — ① 등은 2027.7.1. 시행 전이라 announced. 키워드는 MST 292827 본문(2026-12-26 확인).
   // 시행되면 basis·announcedMst를 지운다(2027.7.1.부터는 위 「600억」 규칙도 함께 고친다).
   {
     id: "INH.FAMILY_BUSINESS_AMENDMENT_2027",
@@ -224,19 +225,16 @@ const BASE_MANIFEST: VerificationRule[] = [
     keywordMode: "ALL",
   },
   {
+    // ⑩은 2027.1.1. 시행 — 시행본 대조(2027-01-01 확인)
     id: "INH.FAMILY_BUSINESS_CGT_CREDIT_AMENDMENT_2027",
     citation: "상증법 §18의2⑩",
-    basis: "announced",
-    announcedMst: "292827",
     keywords: ["「소득세법」 제17조제5항제2호 및 제97조의2제4항에 따라 납부하였거나 납부할 소득세"],
     keywordMode: "ALL",
   },
-  // 위 ⑩이 가리키는 조문 — 법률 제22151호 공포본(2027.1.1. 시행). 키워드는 MST 292829 본문(2026-12-26 확인). 시행되면 basis·announcedMst를 지운다.
+  // 위 ⑩이 가리키는 조문 — 법률 제22151호(2027.1.1. 시행) 시행본 대조.
   {
     id: "INH.FAMILY_BUSINESS_CGT_INCOME_TAX_17_5_2",
     citation: "소득세법 §17 ⑤ 2호",
-    basis: "announced",
-    announcedMst: "292829",
     keywords: ["적용된 주식 또는 출자지분의 경우: 제97조의2제4항에 따라 계산한 금액"],
     keywordMode: "ALL",
   },
@@ -409,6 +407,7 @@ export const VERIFICATION_MANIFEST: VerificationRule[] = [
   ...TRANSFER_FARMLAND_REORG_ADDITIONS,
   ...TRANSFER_INHERITANCE_INCIDENTAL_ADDITIONS,
   ...INHERITANCE_ADDITIONS,
+  ...INHERITANCE_CAPITAL_2027_ADDITIONS,
   ...INHERITANCE_DECREE_ADDITIONS,
   ...INHERITANCE_POSTMGMT_ADDITIONS,
   ...LOCAL_ADDITIONS,

@@ -39,6 +39,10 @@ import {
   type PreIpoListingInput,
 } from "@/lib/tax-engine/property-valuation/pre-ipo-listing-section-63-2";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
+import { INH } from "@/lib/tax-engine/legal-codes";
+
+/** §63②4호 시행일(2026.12.22. 개정 부칙 §8) */
+const OVERSEAS_LISTING_APPLICATION_FROM = "2027-01-01";
 
 /** Date → "YYYY-MM-DD" (DateInput 인터페이스) */
 function toDateStr(d: Date | undefined): string {
@@ -141,6 +145,15 @@ export function PreIpoListingToggle({
         bodyClassName="space-y-3"
         title="기업공개·상장신청 준비 중 평가 (선택)"
       >
+        {evaluationDate && toDateStr(evaluationDate) >= OVERSEAS_LISTING_APPLICATION_FROM && (
+          <ToneCard tone="amber">
+            <p className="text-xs text-muted-foreground" data-testid="overseas-listing-application-notice">
+              2027.1.1. 이후 상속·증여분부터 해외 시장에 상장신청을 한 법인의 주식도 별도 방법으로 평가합니다(
+              {INH.LISTING_APPLICATION_OVERSEAS}). 대상 시장·기간·방법을 정하는 시행령이 아직 공포되지 않아 이 계산기는 반영하지 않습니다 —
+              확인 필요.
+            </p>
+          </ToneCard>
+        )}
         <ToggleCard
           lawLinks="상증법"
           tone="emerald"
