@@ -145,7 +145,7 @@ function ScenarioAContent({ a, adopted, filingUnit, compared }: {
         {a.donorCapexAddedToExpense > 0 && (
           <InfoRow
             label={`당초 증여자 자본적지출 [§97조의2 ① 2호]${giftTag}`}
-            value={`+${fmt(a.donorCapexAddedToExpense)}`}
+            value={a.donorCapexUnapplied ? "개산공제를 적용해 반영하지 않음" : `+${fmt(a.donorCapexAddedToExpense)}`}
             sub
           />
         )}

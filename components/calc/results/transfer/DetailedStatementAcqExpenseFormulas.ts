@@ -6,6 +6,7 @@
  */
 
 import { separateAcqExpenseText, separateAcqFormulaText } from "@/components/calc/results/mixed-use/mixed-use-separate-acq-text";
+import { standardProvisoDirect, provisoAcqFormula, provisoExpenseFormula } from "@/components/calc/results/mixed-use/mixed-use-proviso-text";
 import { createElement, Fragment, type ReactNode } from "react";
 import { NECESSARY_EXPENSE } from "@/lib/tax-engine/legal-codes/transfer-necessary-expense";
 import { Frac } from "@/components/calc/results/shared/FormulaParts";
@@ -104,6 +105,7 @@ export function buildAcquisitionPriceFormula(
   }
   // B1 — 겸용 별개 취득 파트 모델: 파트별 산정방식·4부분 값을 echo로 그린다. **route·`usedEstimatedAcquisition`보다 먼저** 봐야 한다 —
   // 어댑터가 파트 모델을 「추계」 플래그로 내려 보내므로(값 정합용) 아래 분기로 가면 실거래가 파트도 「환산취득가」로 적힌다.
+  if (standardProvisoDirect(result.mixedUseDetail)) return provisoAcqFormula();
   const sepAcqText = separateAcqFormulaText(result.mixedUseDetail);
   if (sepAcqText) return sepAcqText;
   // 배우자등 이월과세 Scenario A 채택 — 증여자 취득 당시 취득가액 승계 (§97의2①).
@@ -270,6 +272,8 @@ export function buildNecessaryExpenseFormula(
       : AGG_ACTUAL_EXPENSE_HEADING;
   }
   // B1 — 겸용 별개 취득 파트 모델: 실거래가 파트는 실제 필요경비, 그 밖은 개산공제(echo `deemedDeduction`).
+  const proviso = standardProvisoDirect(result.mixedUseDetail);
+  if (proviso) return provisoExpenseFormula(proviso, singleExp);
   const sepExpText = separateAcqExpenseText(result.mixedUseDetail, singleExp);
   if (sepExpText) return sepExpText;
   // 배우자등 이월과세 Scenario A 채택 — 필요경비 = 양도비 등 + 증여세 상당액(§163의2).

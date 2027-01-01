@@ -80,7 +80,7 @@ export function GbBurdenedGiftCarryoverCard({ detail, assetLabel }: { detail: De
           {/* §97의2①2호 — 당초 증여자 자본적지출도 A 필요경비에만 더한다. 채무 비율 안분 전 금액이다. */}
           {(detail.donorCapexAddedToExpense ?? 0) > 0 && (
             <div data-testid="gb-bg-carryover-donor-capex">
-              <InfoRow label="증여자 자본적지출 (채무 비율 안분 전)" value={formatKRW(detail.donorCapexAddedToExpense ?? 0)} />
+              <InfoRow label={detail.donorCapexUnapplied ? "증여자 자본적지출" : "증여자 자본적지출 (채무 비율 안분 전)"} value={detail.donorCapexUnapplied ? "개산공제를 적용해 반영하지 않음" : formatKRW(detail.donorCapexAddedToExpense ?? 0)} />
             </div>
           )}
         </ScenarioCol>

@@ -84,6 +84,8 @@ export function finishScenarios(args: {
   giftTaxLimitCap: number;
   effectiveDonorCapex: number;
   donorCapexGuardApplied: boolean;
+  /** 증여자 자본적지출이 개산공제 때문에 필요경비에 닿지 않는가(입력이 0이면 무시). */
+  donorCapexUnapplied: boolean;
   effectiveCapex: number;
   necessaryExpenseIsLumpDeduction: boolean;
   echoStdAtAcq: number | undefined;
@@ -123,6 +125,7 @@ export function finishScenarios(args: {
     giftTaxApportionment: args.giftTaxApportionment,
     donorCapexAddedToExpense: args.effectiveDonorCapex,
     donorCapexGuardApplied: args.donorCapexGuardApplied,
+    ...(args.effectiveDonorCapex > 0 && args.donorCapexUnapplied ? { donorCapexUnapplied: true } : {}),
     effectiveCapex: args.effectiveCapex,
     acquisitionWasEstimated: ct.useEstimatedAcquisition,
     // 표시 라벨·산식 base echo — UI의 금액 자기일치 역추론을 대체한다(types 주석 참조).

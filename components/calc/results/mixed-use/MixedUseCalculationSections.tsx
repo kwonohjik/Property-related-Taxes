@@ -19,6 +19,7 @@
  */
 
 import { formatLumpRate } from "@/components/calc/results/transfer/split-acq-text";
+import { standardProvisoDirect, provisoGainFormula, provisoPartGainFormula } from "./mixed-use-proviso-text";
 import type { MixedUseGainBreakdown } from "@/lib/tax-engine/types/transfer-mixed-use.types";
 import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
 import { lthdExclusionLabel } from "@/lib/tax-engine/legal-codes/transfer-house";
@@ -113,6 +114,7 @@ export function MixedUseCalculationSections({
    * echo가 있으면 취득가액·양도차익 행은 파트별 산정방식을 그린다(아래 `sep ? … : 종전`).
    */
   const sep = breakdown.separateAcquisition;
+  const proviso = standardProvisoDirect(breakdown);
   // R-c02-02 — 미등기(§104③)면 장특(§95② 본문 괄호)·기본공제·비과세(§91①)가 배제된다. 엔진이 확정한 세율 근거를 읽는다(재도출 금지).
   const unregistered = t.rateBasis === "unregistered";
   const isInheritedAcq = acqRoute === "inheritance_direct" || acqRoute === "inheritance_phd_max";
@@ -292,7 +294,7 @@ export function MixedUseCalculationSections({
           <SeparateAcqPartRows kind="housing" breakdown={breakdown} estimatedFormula={housingAcqFormula()} />
         ) : (
           <Row
-            label={sec163_9 && sec163_9.selected !== "converted" ? `취득가액(§163⑨ 합계 비교${incidentalLabel(h.inheritedAcquisitionDetail)})` : isActualAcq ? "취득 실거래가(취득가액)" : isDeemedAcq ? `${isGiftAcq ? "증여일" : "상속개시일"} 평가액${incidentalLabel(h.inheritedAcquisitionDetail)}(취득가액)` : isAppraisalSalesAcq ? "주택 감정·매매사례 취득가액" : "주택 환산취득가액"}
+            label={sec163_9 && sec163_9.selected !== "converted" ? `취득가액(§163⑨ 합계 비교${incidentalLabel(h.inheritedAcquisitionDetail)})` : isActualAcq ? "취득 실거래가(취득가액)" : isDeemedAcq ? `${isGiftAcq ? "증여일" : "상속개시일"} 평가액${incidentalLabel(h.inheritedAcquisitionDetail)}(취득가액)` : isAppraisalSalesAcq ? "주택 감정·매매사례 취득가액" : proviso ? "주택 환산취득가액(단서 비교용 · 빼지 않음)" : "주택 환산취득가액"}
             value={fmt(h.estimatedAcquisitionPrice)}
             formula={housingAcqFormula()}
           />
@@ -363,7 +365,9 @@ export function MixedUseCalculationSections({
           label="주택 양도차익"
           value={fmt(h.transferGain)}
           formula={
-            bg
+            proviso
+              ? provisoGainFormula(proviso)
+              : bg
               ? "(양도가액 - 취득가액 - 필요경비) — 토지/건물 분리 후 합산, 부분별 채무비율 적용 후 값"
               : sep
               ? "(양도가액 - 취득가액 - 필요경비[실거래가 파트는 실제 필요경비, 그 밖은 개산공제]) — 토지/건물 분리 후 합산"
@@ -377,7 +381,9 @@ export function MixedUseCalculationSections({
           value={fmt(h.landTransferGain)}
           small
           formula={
-            bg
+            proviso
+              ? provisoPartGainFormula(h.landTransferPrice, h.landAppraisalDed)
+              : bg
               ? mixedBgPartGainFormula(bg, "housingLand")
               : sep
               ? separatePartGainFormula(sep, "housingLand", h.landTransferPrice, h.landAcqPrice, h.landAppraisalDed, h.landStdPriceAtAcq)
@@ -391,7 +397,9 @@ export function MixedUseCalculationSections({
           value={fmt(h.buildingTransferGain)}
           small
           formula={
-            bg
+            proviso
+              ? provisoPartGainFormula(h.buildingTransferPrice, h.buildingAppraisalDed)
+              : bg
               ? mixedBgPartGainFormula(bg, "housingBuilding")
               : sep
               ? separatePartGainFormula(sep, "housingBuilding", h.buildingTransferPrice, h.buildingAcqPrice, h.buildingAppraisalDed, h.buildingStdPriceAtAcq)
@@ -524,7 +532,7 @@ export function MixedUseCalculationSections({
           />
         ) : (
           <Row
-            label={sec163_9 && sec163_9.selected !== "converted" ? `취득가액(§163⑨ 합계 비교${incidentalLabel(c.inheritedAcquisitionDetail)})` : isActualAcq ? "취득 실거래가(취득가액)" : isDeemedAcq ? `${isGiftAcq ? "증여일" : "상속개시일"} 평가액${incidentalLabel(c.inheritedAcquisitionDetail)}(취득가액)` : isAppraisalSalesAcq ? "상가 감정·매매사례 취득가액" : "상가 환산취득가액"}
+            label={sec163_9 && sec163_9.selected !== "converted" ? `취득가액(§163⑨ 합계 비교${incidentalLabel(c.inheritedAcquisitionDetail)})` : isActualAcq ? "취득 실거래가(취득가액)" : isDeemedAcq ? `${isGiftAcq ? "증여일" : "상속개시일"} 평가액${incidentalLabel(c.inheritedAcquisitionDetail)}(취득가액)` : isAppraisalSalesAcq ? "상가 감정·매매사례 취득가액" : proviso ? "상가 환산취득가액(단서 비교용 · 빼지 않음)" : "상가 환산취득가액"}
             value={fmt(c.estimatedAcquisitionPrice)}
             formula={(() => {
               if (sec163_9 && sec163_9.selected !== "converted") return withMixedIncidentalNote(mixedSec163_9PartFormula(sec163_9, "commercial", c.estimatedAcquisitionPrice), c.inheritedAcquisitionDetail, "commercial");
@@ -559,7 +567,9 @@ export function MixedUseCalculationSections({
           label="상가 양도차익"
           value={fmt(c.transferGain)}
           formula={
-            bg
+            proviso
+              ? provisoGainFormula(proviso)
+              : bg
               ? "(양도가액 - 취득가액 - 필요경비) — 토지/건물 분리 후 합산, 부분별 채무비율 적용 후 값"
               : sep
               ? "(양도가액 - 취득가액 - 필요경비[실거래가 파트는 실제 필요경비, 그 밖은 개산공제]) — 토지/건물 분리 후 합산"
@@ -573,7 +583,9 @@ export function MixedUseCalculationSections({
           value={fmt(c.landTransferGain)}
           small
           formula={
-            bg
+            proviso
+              ? provisoPartGainFormula(c.landTransferPrice, c.landAppraisalDed)
+              : bg
               ? mixedBgPartGainFormula(bg, "commercialLand")
               : sep
               ? separatePartGainFormula(sep, "commercialLand", c.landTransferPrice, c.landAcqPrice, c.landAppraisalDed, c.landStdPriceAtAcq)
@@ -587,7 +599,9 @@ export function MixedUseCalculationSections({
           value={fmt(c.buildingTransferGain)}
           small
           formula={
-            bg
+            proviso
+              ? provisoPartGainFormula(c.buildingTransferPrice, c.buildingAppraisalDed)
+              : bg
               ? mixedBgPartGainFormula(bg, "commercialBuilding")
               : sep
               ? separatePartGainFormula(sep, "commercialBuilding", c.buildingTransferPrice, c.buildingAcqPrice, c.buildingAppraisalDed, c.buildingStdPriceAtAcq)

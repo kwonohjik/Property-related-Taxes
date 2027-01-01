@@ -316,6 +316,8 @@ export interface CarryoverScenarioADetail {
   donorCapexAddedToExpense: number;
   /** 시행시기 가드 발동 여부 (양도일 < 2024-01-01 로 donorCapex 무시됨) */
   donorCapexGuardApplied: boolean;
+  /** [표시 전용] 증여자 자본적지출이 개산공제 때문에 필요경비에 닿지 않았다 — true일 때만 싣는다. */
+  donorCapexUnapplied?: boolean;
   /** 실제 합산 적용된 capex — 수증자 capitalExpenditure + donorCapexAddedToExpense */
   effectiveCapex: number;
   /**
