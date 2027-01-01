@@ -26,6 +26,8 @@ const Y2027 = Date.UTC(2027, 0, 1);
 const Y2028 = Date.UTC(2028, 0, 1);
 const Y2029 = Date.UTC(2029, 0, 1);
 const Y2031 = Date.UTC(2031, 0, 1);
+/** 국외주식의 국외전출은 2027.1.1. 이후 출국분부터라 「출국일부터 5년 후」 재입국은 2032.1.2.부터 가능하다 */
+const FOREIGN_REENTRY_FROM = Date.UTC(2032, 0, 2);
 /** 소득세법 부칙 §14② — 2026.5.10.~12.31. 양도분도 2027.1.1. 이후 예정·확정신고하면 완화 세율 */
 const SURCHARGE_RETRO_START = Date.UTC(2026, 4, 10);
 
@@ -50,6 +52,9 @@ export type Amendment2027NoticeId =
   | "non_business_land"
   | "usage_conversion"
   | "treasury_stock"
+  | "treasury_stock_foreign"
+  | "treasury_stock_other_asset"
+  | "exit_tax_reentry_foreign"
   | "exit_tax_reentry"
   // 개정 항목이 아니다 — 결과 화면과 PDF가 같은 문장을 싣도록 같은 통로를 쓴다(`farming-limit-remainder-notice.ts`).
   | "farming_limit_remainder";
@@ -391,10 +396,24 @@ export function amendment2027Notices(f: Amendment2027Facts): Amendment2027Notice
   return out;
 }
 
-/** 주식 계산기 — 국내주식·기타자산 주식 양도. `isNonBusinessLandStock`은 §104①9호(비사업용 토지 과다보유 법인 주식). */
+/** 재입국 취득가액(소득세법 §118의17⑤) — 국내 · 기타자산 주식은 입력이 없으면 «해당 없음»으로 계산했다는 확인 필요 */
+const EXIT_TAX_REENTRY_NOTICE: Amendment2027Notice = {
+  id: "exit_tax_reentry",
+  tag: CHECK_TAG,
+  label: "국외전출세를 납부한 주식의 취득가액",
+  text:
+    "국외전출세를 납부하고 출국일부터 5년 후에 다시 입국한 거주자(2027.1.1. 이후 입국)가 그 주식을 출국 당시 양도가액 이상으로 양도하면 출국 당시 양도가액을 취득가액으로 합니다. 이 계산은 해당하지 않는 것으로 보고 입력한 취득가액을 썼습니다.",
+  legalBasis: STOCK_EXIT_TAX.SECTION_118_17_5_REENTRY_ACQ_PRICE,
+};
+
+/** 주식 계산기 — 국내 · 국외 · 기타자산 주식 양도. `isNonBusinessLandStock`은 §104①9호(비사업용 토지 과다보유 법인 주식). */
 export function stockAmendment2027Notices(f: {
   transferDate: Date;
   isDomesticStock: boolean;
+  /** 국내주식이 아닌 주식 — 국외주식(§94①3호다목) 또는 기타자산 주식(§94①4호 다·라목) */
+  stockKind?: "foreign" | "other_asset";
+  /** 기업승계 감면(조특법 §30의8①) 대상일 수 있는 주식 — 대주주 주식 · 기타자산 주식의 양도차익 */
+  mayBeBusinessSuccession?: boolean;
   isNonBusinessLandStock: boolean;
   /** 국외전출세를 납부한 주식인지 입력했는가 — 입력했으면 결과가 적용 여부를 직접 말한다 */
   hasExitTaxReentryInput?: boolean;
@@ -410,16 +429,45 @@ export function stockAmendment2027Notices(f: {
         "2027.1.1. 이후 발행법인이 자기주식으로 취득하는 주식의 양도는 원칙적으로 의제배당으로 보며, 증권시장에서 취득하는 경우 등 의제배당에서 제외되는 거래만 양도소득입니다. 이 계산은 양수인이 발행법인인지 묻지 않고 양도소득으로 계산합니다.",
       legalBasis: LAW.TREASURY_STOCK,
     });
-    if (!f.hasExitTaxReentryInput) {
-      out.push({
-        id: "exit_tax_reentry",
-        tag: CHECK_TAG,
-        label: "국외전출세를 납부한 주식의 취득가액",
-        text:
-          "국외전출세를 납부하고 출국일부터 5년 후에 다시 입국한 거주자(2027.1.1. 이후 입국)가 그 주식을 출국 당시 양도가액 이상으로 양도하면 출국 당시 양도가액을 취득가액으로 합니다. 이 계산은 해당하지 않는 것으로 보고 입력한 취득가액을 썼습니다.",
-        legalBasis: STOCK_EXIT_TAX.SECTION_118_17_5_REENTRY_ACQ_PRICE,
-      });
-    }
+  }
+  if (f.stockKind === "other_asset") {
+    out.push({
+      id: "treasury_stock_other_asset",
+      tag: CHECK_TAG,
+      label: "발행법인에 양도하는 주식(기타자산)",
+      text:
+        "2027.1.1. 이후 발행법인이 자기주식으로 취득하는 주식은 원칙적으로 의제배당으로 봅니다(소득세법 §17②1호의2). 기타자산에 해당하는 주식에도 양도소득에서 빼는 규정(§94①3호 후단)이 적용되는지는 분명하지 않아 확인이 필요합니다. 이 계산은 양도소득으로 계산합니다.",
+      legalBasis: `${LAW.TREASURY_STOCK_DEEMED_DIVIDEND} · ${LAW.TREASURY_STOCK}`,
+    });
+  }
+  if (f.stockKind === "foreign") {
+    out.push({
+      id: "treasury_stock_foreign",
+      tag: CHECK_TAG,
+      label: "발행법인에 양도하는 국외주식",
+      text:
+        "2027.1.1. 이후 발행법인이 자기주식으로 취득하는 주식은 원칙적으로 의제배당으로 보며(소득세법 §17②1호의2), 의제배당에서 제외되는 거래만 양도소득입니다(§94①3호 후단). 외국법인의 자기주식 취득에 이 규정이 적용되는지는 확인이 필요합니다. 이 계산은 양도소득으로 계산합니다.",
+      legalBasis: `${LAW.TREASURY_STOCK_DEEMED_DIVIDEND} · ${LAW.TREASURY_STOCK}`,
+    });
+  }
+  if ((f.isDomesticStock || f.stockKind === "other_asset") && !f.hasExitTaxReentryInput) out.push(EXIT_TAX_REENTRY_NOTICE);
+  if (f.stockKind === "foreign" && t >= FOREIGN_REENTRY_FROM) {
+    out.push({
+      id: "exit_tax_reentry_foreign",
+      label: "국외전출세를 납부한 국외주식의 취득가액",
+      text:
+        "국외전출세를 납부하고 출국일부터 5년 후에 다시 입국한 거주자가 그 국외주식을 출국 당시 양도가액 이상으로 양도하면 출국 당시 양도가액을 취득가액으로 합니다. 이 계산은 반영하지 않습니다.",
+      legalBasis: STOCK_EXIT_TAX.SECTION_118_17_5_REENTRY_ACQ_PRICE,
+    });
+  }
+  if (within(t, Y2028, Y2031) && f.mayBeBusinessSuccession) {
+    out.push({
+      id: "business_succession",
+      label: "기업승계 주식 감면",
+      text:
+        "60세 이상이고 20년 이상 경영한 최대주주가 기업승계를 위해 주식을 양도하면 양도소득세의 20%를 감면하는 규정이 신설됐습니다(2028~2030년 양도, 한도 경영 연수 × 5천만원). 지분 비율과 기업승계의 요건을 정하는 시행령이 공포되지 않아 이 계산은 감면을 반영하지 않습니다.",
+      legalBasis: LAW.BUSINESS_SUCCESSION,
+    });
   }
   if (t >= Y2028 && f.isNonBusinessLandStock) {
     out.push({

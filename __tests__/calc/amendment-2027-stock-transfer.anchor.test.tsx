@@ -1,7 +1,7 @@
 /**
  * 2026.12.22. 공포 개정세법 「개정 미반영」 고지 — 주식 계산기 (계획서 transfer-2027-amendment §6.1 PR-1)
  *
- * route 단건·다종목 응답의 `lawChangeNotices` 경계, 대상이 아닌 자산(장내 소액주주·기타자산·국외주식), 화면 렌더, 세액 불변.
+ * route 단건·다종목 응답의 `lawChangeNotices` 경계, 대상이 아닌 자산(장내 소액주주), 기타자산 · 국외주식의 별도 id(D-2), 화면 렌더, 세액 불변.
  */
 import "fake-indexeddb/auto";
 import { describe, it, expect, afterEach } from "vitest";
@@ -67,31 +67,32 @@ describe("route 단건", () => {
     const before = await calc(unlisted("2027-12-31", NBL_CORP));
     const after = await calc(unlisted("2028-01-01", NBL_CORP));
     expect(before.taxCategory).toBe("other_asset_heavy_re_nbl");
-    expect("lawChangeNotices" in before).toBe(false);
-    expect(ids(after)).toEqual(["non_business_land"]);
+    expect(ids(before)).toEqual(["treasury_stock_other_asset", "exit_tax_reentry"]);
+    expect(ids(after)).toEqual(["treasury_stock_other_asset", "exit_tax_reentry", "business_succession", "non_business_land"]);
     expect(after.calculatedTax).toBe(before.calculatedTax);
   });
-  it("기타자산(1호 세율)·장내 소액주주·국외주식에는 없다", async () => {
+  it("장내 소액주주에는 없다 — 기타자산(1호 세율) · 국외주식은 국내용 id를 쓰지 않는다", async () => {
     const otherAsset = await calc(unlisted("2028-01-01", { ...NBL_CORP, nblRatioOfCorpAssets: 0.4 }));
     const inMarket = await calc(unlisted("2028-01-01", { marketType: "kospi", isOnMarketTransaction: true }));
     expect(otherAsset.taxCategory).toBe("other_asset_heavy_re");
     expect(inMarket.taxCategory).toBe("listed_non_major_in_market");
-    for (const r of [otherAsset, inMarket, await calc(foreign("2027-06-01"))]) expect("lawChangeNotices" in r).toBe(false);
+    expect("lawChangeNotices" in inMarket).toBe(false);
+    expect(ids(otherAsset)).not.toContain("treasury_stock");
+    expect(ids(await calc(foreign("2027-06-01")))).toEqual(["treasury_stock_foreign"]);
   });
 });
 
 describe("route 다종목", () => {
   const agg = (items: unknown[]) => calc({ items, deductionMode: "aggregate" });
 
-  it("합산 결과에 같은 항목은 한 번 — 국외 종목에는 싣지 않는다", async () => {
+  it("합산 결과에 같은 항목은 한 번 — 국외 종목은 국외용 id", async () => {
     const r = await agg([unlisted("2027-01-01"), unlisted("2027-02-01"), foreign("2027-03-01")]);
-    expect(ids(r)).toEqual(DOMESTIC);
-    expect(r.items.map(ids)).toEqual([DOMESTIC, DOMESTIC, []]);
+    expect(ids(r)).toEqual([...DOMESTIC, "treasury_stock_foreign"]);
+    expect(r.items.map(ids)).toEqual([DOMESTIC, DOMESTIC, ["treasury_stock_foreign"]]);
   });
-  it("2026년 합산·국외만 합산에는 없다", async () => {
-    for (const items of [[unlisted("2026-11-01"), unlisted("2026-12-31")], [foreign("2027-02-01"), foreign("2027-03-01")]]) {
-      expect("lawChangeNotices" in (await agg(items))).toBe(false);
-    }
+  it("2026년 합산에는 없고 국외만 합산에는 국외 고지만 있다", async () => {
+    expect("lawChangeNotices" in (await agg([unlisted("2026-11-01"), unlisted("2026-12-31")]))).toBe(false);
+    expect(ids(await agg([foreign("2027-02-01"), foreign("2027-03-01")]))).toEqual(["treasury_stock_foreign"]);
   });
   it("결과 화면은 합산 요약까지 함께 그려도 한 번 — 마지막 종목이 국외여도 나온다", async () => {
     const r = await agg([unlisted("2027-01-01"), foreign("2027-03-01")]);
@@ -103,7 +104,7 @@ describe("route 다종목", () => {
         aggregateSummary={<StockAggregateSummaryCard aggregate={r} names={["A", "B"]} />}
       />,
     );
-    expect(noticeLines(container)).toHaveLength(2);
+    expect(noticeLines(container)).toHaveLength(3); // 국내 2건 + 국외 자기주식 1건
   });
 });
 

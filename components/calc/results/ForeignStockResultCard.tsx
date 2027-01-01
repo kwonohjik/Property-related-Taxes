@@ -20,6 +20,7 @@ import { fmtRate, fxFormula } from "@/components/calc/foreign/fx-formula";
 import { STOCK_FOREIGN } from "@/lib/tax-engine/legal-codes/stock";
 import { TRANSFER_FOREIGN_RE } from "@/lib/tax-engine/legal-codes/transfer-foreign-realestate";
 import { StockCarryoverComparisonCard } from "@/components/calc/results/StockCarryoverComparisonCard";
+import { CalculationWarningsCard } from "@/components/calc/results/shared/CalculationWarningsCard";
 
 interface ForeignStockResultCardProps {
   result: ForeignStockResult;
@@ -421,6 +422,8 @@ export function ForeignStockResultCard({ result, stockName }: ForeignStockResult
           ))}
         </div>
       )}
+
+      <CalculationWarningsCard lawChangeNotices={result.lawChangeNotices} />
 
       {/* 적용 법령 배지 */}
       {result.appliedRules.length > 0 && (

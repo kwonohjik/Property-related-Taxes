@@ -7,6 +7,7 @@
  *
  * ⚠️ 이월과세를 선언하지 않았으면 `resolveStockCarryover`가 입력을 그대로 돌려줘 기존 경로는 바뀌지 않는다.
  */
+import { stockAmendment2027Notices } from "../data/amendment-2027-notice";
 import { calculateForeignStockTax } from "./foreign-stock";
 import { foreignDecidedTax } from "./foreign-stock-carryover";
 import { resolveStockCarryover } from "./stock-carryover";
@@ -18,5 +19,9 @@ export function calculateForeignStockTaxResolved(input: ForeignStockInput): Fore
     (list) => foreignDecidedTax(calculateForeignStockTax(list[0])),
     (i) => calculateForeignStockTax(i).transferGain,
   );
-  return calculateForeignStockTax(resolved);
+  const result = calculateForeignStockTax(resolved);
+  // 2027년 개정 고지(세액 불변) — 납세의무가 없으면(`not_liable`) 싣지 않는다.
+  if (result.taxCategory !== "foreign_stock") return result;
+  const lawChangeNotices = stockAmendment2027Notices({ transferDate: resolved.transferDate, isDomesticStock: false, stockKind: "foreign", isNonBusinessLandStock: false });
+  return lawChangeNotices.length > 0 ? { ...result, lawChangeNotices } : result;
 }

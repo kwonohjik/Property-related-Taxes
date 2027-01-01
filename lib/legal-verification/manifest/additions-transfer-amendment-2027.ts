@@ -195,4 +195,9 @@ export const TRANSFER_AMENDMENT_2027_ADDITIONS: VerificationRule[] = [
     keywords: ["제97조의11제1항에 따라 매입임대아파트를 양도하는 경우로서", "1천분의 15)을 더한 세율을 적용한다"],
     keywordMode: "ALL",
   },
+  {
+    id: "TRANSFER_AMENDMENT_2027.TREASURY_STOCK_DEEMED_DIVIDEND",
+    citation: "소득세법 §17 ②",
+    keywords: ["법인이 자기주식등을 취득함에 따라 주주ㆍ사원이나 출자자가 해당 법인으로부터 취득하는 금전"],
+  },
 ];
