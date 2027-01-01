@@ -11,6 +11,7 @@
  * 컴파일 타임 가드가 키 누락·타입 드리프트를 차단한다.
  */
 
+import { refineFirstHome } from "./acquisition-input-first-home";
 import { mergerDivisionInputIssue } from "@/lib/tax-engine/acquisition-merger-division";
 import { acquisitionDateFromBody } from "@/lib/calc/acquisition-date-from-body";
 import { natHousingInputIssue } from "@/lib/tax-engine/acquisition-nat-housing-scope";
@@ -31,15 +32,9 @@ import {
   TEMPORARY_TWO_HOUSE_REGION_MESSAGE,
   missingTemporaryTwoHouseRegions,
 } from "@/lib/calc/acquisition-required-inputs";
-import { smallHouseRequirementIssue } from "@/lib/tax-engine/acquisition-first-home-era";
-import { smallHouseIssueMessage } from "@/lib/tax-engine/acquisition-first-home-era";
-import { isSmallHouseCheckApplicable } from "@/lib/tax-engine/acquisition-first-home-era";
-import { reductionWholeHouseValue } from "@/lib/tax-engine/acquisition-reduction-whole-value";
 import { giftSurchargeStandardValueIssue } from "@/lib/tax-engine/acquisition-gift-std-value";
 import { giftSurchargeWholeValueIssue } from "@/lib/tax-engine/acquisition-gift-std-value";
 import { houseLandForGiftOnly } from "@/lib/tax-engine/acquisition-gift-std-value";
-import { wholeHouseShare } from "@/lib/tax-engine/acquisition-reduction-whole-value";
-import { determineAcquisitionTiming } from "@/lib/tax-engine/acquisition-timing";
 import { regionalHousingReductionShape } from "@/lib/validators/acquisition-input-regional";
 import { businessReductionShape } from "@/lib/validators/acquisition-input-business";
 
@@ -533,6 +528,8 @@ export const acquisitionTaxInputSchema = z.object({
   isSmallHouseFirstHome: z.boolean().optional(),
   /** 지특법 §36의3①1호 라목 인구감소지역 주택 (2026.1.1. 이후 취득) */
   isDepopulationAreaFirstHome: z.boolean().optional(),
+  isUnder40FirstHome: z.boolean().optional(),
+  isOfficetelFirstHome: z.boolean().optional(),
 
   // ─── [P1] 다주택·중과 정밀화 ───
   isUrbanRegenerationArea: z.boolean().optional(),
@@ -717,37 +714,8 @@ export const acquisitionTaxInputSchema = z.object({
   // 저가주택 중과 배제(「지방세법 시행령」 §28의2 1호) — 가목 수도권 소재 1억 / 나목 수도권 외 2억.
   // 조문에 소재지 추정 규정이 없어 미입력을 한쪽으로 읽을 근거가 없다(엔진은 비수도권 2억으로 읽었다).
   // 엔진은 전체 주택 시가표준액이 있을 때만 이 판정을 한다. ④는 주택이면 토글 값을 항상 싣는다.
-  // 생애최초 소형주택(지특법 §36의3①1호 가~다목) — 전용 60㎡·3억(수도권 6억) 요건과 모순이면 300만원 한도가
-  // 조용히 적용됐다. ⑧(`lib/calc/acquisition-tax-validate.ts`)·엔진과 같은 술어(Q-1 (가) 면적 필수).
-  // 엔진이 요건을 보는 경우(유상거래 · 2025.1.1. 이후 취득)만 — 엔진과 같은 §20 취득일(`acquisition-tax.ts` timingResult).
-  // 개인만 — 엔진은 법인·비영리의 생애최초를 불성립으로 계산한다(§36의3① 「본인 … 및 배우자」 · ⑧ `isFirstHomeReductionVisible`).
-  if (
-    d.propertyType === "housing" && d.acquiredBy === "individual" && d.isFirstHome === true && d.isSmallHouseFirstHome === true &&
-    isSmallHouseCheckApplicable({
-      acquisitionCause: d.acquisitionCause,
-      acquisitionDate: determineAcquisitionTiming({
-        acquisitionCause: d.acquisitionCause,
-        balancePaymentDate: d.balancePaymentDate || undefined,
-        registrationDate: d.registrationDate || undefined,
-        contractDate: d.contractDate || undefined,
-        usageApprovalDate: d.usageApprovalDate || undefined,
-        actualUsageDate: d.actualUsageDate || undefined,
-        deemedAcquisitionDate: d.balancePaymentDate || undefined,
-        installments: d.installments,
-      }).acquisitionDate,
-    })
-  ) {
-    const small = smallHouseRequirementIssue({
-      areaSqm: d.areaSqm,
-      // 공유지분은 주택 전체 가액(지분 가액 ÷ 지분율)으로 — 엔진·⑧과 같은 값(조세심판원 2025지2487)
-      acquisitionValue: reductionWholeHouseValue(d.reportedPrice, wholeHouseShare(d)),
-      isMetropolitanRegion: d.isMetropolitanRegion,
-    });
-    if (small) {
-      const path = small === "area_missing" || small === "area_over" ? "areaSqm" : small === "metro_missing" ? "isMetropolitanRegion" : "reportedPrice";
-      issue([path], smallHouseIssueMessage(small, d.isMetropolitanRegion));
-    }
-  }
+  // 생애최초(지특법 §36의3) 소형주택·오피스텔 요건 대조 — `acquisition-input-first-home.ts`
+  refineFirstHome(d, issue);
   if (d.propertyType === "housing" && (d.wholeHouseStandardValue ?? 0) > 0 && d.isMetropolitanRegion === undefined)
     issue(
       ["isMetropolitanRegion"],

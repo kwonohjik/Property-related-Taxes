@@ -171,6 +171,10 @@ export interface FormState extends VeteranCalamityFormFields, LocalReductionForm
   isSmallHouseFirstHome: boolean;
   /** 생애최초 인구감소지역 주택 (지특법 §36의3①1호 라목 · 2026.1.1. 이후 취득) */
   isDepopulationAreaFirstHome: boolean;
+  /** 지특법 §36의3①1호 바목 취득일 현재 40세 미만 — 2027.1.1. 이후 취득분만 300만원 한도 */
+  isUnder40FirstHome: boolean;
+  /** 지특법 §36의3① 생애최초 대상 건물이 「주택법」 §2 4호 오피스텔 (2027.1.1.~) */
+  isOfficetelFirstHome: boolean;
   /** 종전 지특법 §36의3①(2022.6.20. 이전 취득) — 부부 합산소득 7천만원 이하 */
   firstHomeIncomeWithin70M: boolean;
 
@@ -561,6 +565,8 @@ export const INITIAL_FORM: FormState = {
   isRuralRegion: false,
   isSmallHouseFirstHome: false,
   isDepopulationAreaFirstHome: false,
+  isUnder40FirstHome: false,
+  isOfficetelFirstHome: false,
   firstHomeIncomeWithin70M: false,
 
   // P1 다주택

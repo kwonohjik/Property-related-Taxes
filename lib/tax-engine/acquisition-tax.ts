@@ -394,6 +394,8 @@ function calcAcquisitionTaxOnce(rawInput: AcquisitionTaxInput): AcquisitionTaxRe
     firstHomeIncomeWithin70M: input.firstHomeIncomeWithin70M,
     isSmallHouseFirstHome: input.isSmallHouseFirstHome,
     isDepopulationAreaFirstHome: input.isDepopulationAreaFirstHome,
+    isUnder40FirstHome: input.isUnder40FirstHome,
+    isOfficetelFirstHome: input.isOfficetelFirstHome,
     acquisitionOwnershipShare: input.acquisitionOwnershipShare,
     // [P1-0] 별장 폐지 판단용 잔금일
     balanceDate: input.balancePaymentDate,

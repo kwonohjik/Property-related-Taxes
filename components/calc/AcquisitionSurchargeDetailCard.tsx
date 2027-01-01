@@ -165,7 +165,7 @@ export function AcquisitionSurchargeDetailCard({ result, surchargeDetail }: Prop
       {reductionType === "first_home" && (
         <div className="rounded-md bg-green-50 border border-green-200 dark:bg-green-950 dark:border-green-800 p-3 space-y-2">
           <p className="text-xs font-semibold text-green-800 dark:text-green-200">
-            생애최초 주택 취득 감면 적용 (지방세특례제한법 §36의3)
+            생애최초 취득 감면 적용 (지방세특례제한법 §36의3)
           </p>
           <div className="space-y-1 text-sm">
             <div className="flex justify-between">
