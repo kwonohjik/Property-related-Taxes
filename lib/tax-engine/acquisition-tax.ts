@@ -487,7 +487,7 @@ function calcAcquisitionTaxOnce(rawInput: AcquisitionTaxInput): AcquisitionTaxRe
     standardValue: input.standardValue,
     isMetropolitanRegion: input.isMetropolitanRegion,
     isUrbanRegenerationArea: input.isUrbanRegenerationArea,
-    isUnsoldApt17ho: input.isHansiBenefitUnsoldApt, acquiredHouseExclusion: input.acquiredHouseExclusion, // §28의2 17호 · 2~16·18호
+    isUnsoldApt17ho: input.isHansiBenefitUnsoldApt, acquiredHouseExclusion: input.acquiredHouseExclusion, // §28의2 17호 · 2~16·18·19호
     areaSqm: input.areaSqm,
     // [P1-5] 일시적 2주택
     isTemporaryTwoHouse: input.isTemporaryTwoHouse,

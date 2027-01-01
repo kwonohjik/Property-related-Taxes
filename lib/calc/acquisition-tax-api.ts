@@ -412,7 +412,7 @@ export function buildAcquisitionTaxBody(form: FormState): Record<string, unknown
     if (form.isHansiBenefitNewBuild) body.isHansiBenefitNewBuild = true;
     if (form.isHansiBenefitLeaseRegistered) body.isHansiBenefitLeaseRegistered = true;
     if (form.isHansiBenefitUnsoldApt) body.isHansiBenefitUnsoldApt = true;
-    // §28의2 2~16·18호 — ⑤가 칸을 보여 주는 원인(유상거래·부담부증여)에서만
+    // §28의2 2~16·18·19호 — ⑤가 칸을 보여 주는 원인(유상거래·부담부증여)에서만
     if (form.acquiredHouseExclusion && isAcquiredHouseExclusionCause(form.acquisitionCause)) {
       body.acquiredHouseExclusion = form.acquiredHouseExclusion;
     }

@@ -111,7 +111,7 @@ export interface SurchargeCheckInput {
   isMetropolitanRegion?: boolean;
   /** §28의2 17호 — 취득 주택이 비수도권 미분양 아파트라는 선언 */
   isUnsoldApt17ho?: boolean;
-  /** §28의2 2~16·18호 — 취득 주택 자체가 해당하는 호 (`acquired-house-exclusion.ts`) */
+  /** §28의2 2~16·18·19호 — 취득 주택 자체가 해당하는 호 (`acquired-house-exclusion.ts`) */
   acquiredHouseExclusion?: string;
   /** 취득 주택 전용면적 ㎡ (§28의2 17호 85㎡ 판정) */
   areaSqm?: number;
@@ -332,7 +332,7 @@ export function assessSurcharge(input: SurchargeCheckInput): ExtendedSurchargeDe
     }
   }
 
-  // ── 4.2단계: §28의2 2~16·18호 — 취득 주택 자체의 중과 예외 (§13의2①만 — 사치성·무상취득 중과는 그대로) ──
+  // ── 4.2단계: §28의2 2~16·18·19호 — 취득 주택 자체의 중과 예외 (§13의2①만 — 사치성·무상취득 중과는 그대로) ──
   const acquiredExclusion = isHousing
     ? assessAcquiredHouseExclusion({
         code: input.acquiredHouseExclusion,
@@ -518,7 +518,7 @@ export function assessSurcharge(input: SurchargeCheckInput): ExtendedSurchargeDe
     };
   }
 
-  // ── 6.5단계: §28의2 2~16·18호 중과 예외 (4.2단계 판정) ──
+  // ── 6.5단계: §28의2 2~16·18·19호 중과 예외 (4.2단계 판정) ──
   if (acquiredExclusion.exception) {
     exceptions.push(acquiredExclusion.exception);
     return {
