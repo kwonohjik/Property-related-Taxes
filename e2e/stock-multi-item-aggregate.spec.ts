@@ -134,9 +134,9 @@ test.describe("주식 다종목 합산신고", () => {
    *    점프」해 확정 게이트(종목명+시장 2개)를 통과시켰다. 그 점프는 이제 `handleStepJump`가
    *    막는다 — ③에 가려면 ①②가 유효해야 한다.
    *
-   * 🔑 **그래도 불완전 종목은 만들 수 있다.** 확정 게이트는 여전히 2개뿐이고, ③의 종목별
-   *    필수(미납세액이 있으면 법정납부기한)는 비운 채 「확정」을 누를 수 있다. 신고일은 신고 전체에
-   *    하나라 다음 종목에서 적으면 확정 종목에도 채워지므로 수단이 되지 못한다(ST-56). 즉 이 테스트의 **주제**
+   * 🔑 **그래도 불완전 종목은 만들 수 있다.** 입력하던 종목을 두고 목록의 다른 종목을 「수정」하면,
+   *    입력하던 종목이 빈칸이 있는 채로 목록에 들어간다(`editSavedItem`). ③의 미납세액·납부기한·신고일은
+   *    신고 전체에 하나라 다음 종목의 편집기에서도 막히므로 수단이 되지 못한다(ST-55·ST-56). 이 테스트의 **주제**
    *    (`validateFilingItems`가 몇 번째 종목인지 지목한다)는 그대로 살아 있고,
    *    **수단**만 바뀌었다. 종전 수단으로 다시 쓰면 게이트 회귀를 놓친다
    *    ([[feedback_shared_assertion_reversal_erases_sibling_net]]).
@@ -148,18 +148,19 @@ test.describe("주식 다종목 합산신고", () => {
     test.setTimeout(180_000);
     await gotoStockTransferTax(page);
 
-    // 1) ①②는 유효하게 채워 ③까지 간 뒤, **법정납부기한 없이 미납세액만** 적고 확정한다.
-    await fillItemThroughStep3(page, "빈종목", { y: "2024", m: "02", d: "01" });
-    await fillByLabel(page, "미납·과소납부세액", "1000000");
-
-    await expect(page.getByTestId("stock-item-add")).toBeEnabled();
+    // 1) 완전한 종목을 하나 확정한다.
+    await fillItemThroughStep3(page, "정상종목", { y: "2024", m: "09", d: "01" });
     await page.getByTestId("stock-item-add").click();
 
-    // 2) 목록에 「입력 미완료」 배지
+    // 2) 다음 종목은 이름만 적은 채 확정한 종목을 「수정」한다 → 적던 종목이 목록으로 간다.
+    await page.getByPlaceholder("종목명을 입력하세요").fill("빈종목");
+    await page.getByTestId("stock-item-edit-0").click();
+    await expect(page.getByPlaceholder("종목명을 입력하세요")).toHaveValue("정상종목");
     await expect(page.getByText("입력 미완료")).toBeVisible();
 
-    // 3) 두 번째 종목은 완전하게 채운다 — 편집기가 유효해야 「결과 보기」에 도달한다.
-    await fillItemThroughStep3(page, "정상종목", { y: "2024", m: "09", d: "01" });
+    // 3) 편집기(정상종목)는 유효하므로 「결과 보기」까지 간다.
+    await goNext(page, "양도·취득가액");
+    await goNext(page, "필요경비·신고");
 
     // 4) 계산 시도 → 순번과 종목명으로 지목해 차단 (종전에는 500)
     await page.getByRole("button", { name: "결과 보기" }).click();

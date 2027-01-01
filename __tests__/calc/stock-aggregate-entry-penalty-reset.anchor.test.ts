@@ -148,3 +148,21 @@ describe("ST-56 — 합산 진입 뒤 합산 확정신고의 가산세", () => {
     expect(session.formData.preliminaryPaidLocalTax).toBe("3950000");
   });
 });
+
+describe("Q-12 — 합산 진입은 직접 입력도 비운다", () => {
+  it("직접 입력 4칸을 기본값으로 되돌리고, 비운 종목명을 알린다", () => {
+    const session = buildStockAggregateSession([
+      h1({ filingViolation: "none", latePaymentPenaltyManual: true, latePaymentPenaltyManualAmount: "500000" }),
+      h2({ filingPenaltyManual: true, filingPenaltyManualAmount: "7" }),
+    ]);
+    for (const f of [...session.savedItems, session.formData]) {
+      expect(f).toMatchObject({
+        filingPenaltyManual: false,
+        filingPenaltyManualAmount: "",
+        latePaymentPenaltyManual: false,
+        latePaymentPenaltyManualAmount: "",
+      });
+    }
+    expect(session.clearedFrom).toEqual(["에이"]);
+  });
+});

@@ -11,6 +11,7 @@
 import { z } from "zod";
 import { foreignStockInputSchema } from "./stock-transfer-foreign-schema";
 import { addStockLateFilingIssue } from "./stock-late-filing-refine";
+import { addStockFilingUnitIssues } from "./stock-filing-unit-refine";
 import { stockFamilyBusinessInputSchema } from "./stock-transfer-family-business-schema";
 import { stockRelatedPartyPriceShape } from "./stock-transfer-tax-schema-related-party-price";
 import { stockTaxedGiftAdjustmentSchema } from "./stock-transfer-tax-schema-taxed-gift";
@@ -461,6 +462,9 @@ export const stockTransferInputSchema = z.object({
   unpaidTax: z.number().min(0).optional(),
   paymentDeadline: z.union([z.string(), z.date()]).optional(),
   actualPaymentDate: z.union([z.string(), z.date()]).optional(),
+  // 가산세 직접 입력(Q-12) — 값이 있으면 자동 금액 대신 쓴다(0도 값). 빠지면 조용히 strip
+  manualFilingPenalty: z.number({ error: "신고불성실가산세 직접 입력 금액을 적으세요 (0원이면 0)." }).int().min(0).optional(),
+  manualLatePaymentPenalty: z.number({ error: "납부지연가산세 직접 입력 금액을 적으세요 (0원이면 0)." }).int().min(0).optional(),
 
   // §103① 기본공제 그룹
   realEstateGroupBasicDeductionUsed: z.number().min(0),
@@ -580,6 +584,8 @@ export const stockTransferAggregateInputSchema = z.object({
 }).superRefine((d, ctx) => {
   // 법정신고기한 이내 무신고 — 종목이 아니라 **신고 단위**로 본다
   addStockLateFilingIssue(d.items, ctx, (i) => ["items", i, "filingViolation"]);
+  // 종목마다 다른 가산세 값 — 신고서 1건에 하나다
+  addStockFilingUnitIssues(d.items, ctx);
 });
 
 // ============================================================

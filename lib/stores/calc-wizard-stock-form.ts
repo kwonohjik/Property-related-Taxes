@@ -206,6 +206,10 @@ export function createInitialStockFormData(): StockTransferFormData {
     unpaidTax: "0",                      // 3중 패턴 default
     paymentDeadline: "",
     actualPaymentDate: "",
+    filingPenaltyManual: false,          // 3중 패턴 default — 가산세 직접 입력 OFF
+    filingPenaltyManualAmount: "",       // 빈값 ≠ 0
+    latePaymentPenaltyManual: false,
+    latePaymentPenaltyManualAmount: "",
 
     realEstateGroupBasicDeductionUsed: "0",  // 3중 패턴 default
     crossClause8TaxBase: "",

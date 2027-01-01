@@ -30,6 +30,7 @@ import {
   parseIntOrZero,
 } from "./stock-transfer-tax-api-parse";
 import { appendForeignCarryoverBody } from "./stock-transfer-tax-api-carryover";
+import { appendManualPenaltyBody } from "./stock-transfer-tax-api-filing";
 
 // ============================================================
 // ④⑬ PR-4A 해외주식 전용 API 변환 (buildForeignStockApiBody)
@@ -120,6 +121,7 @@ export function buildForeignStockApiBody(form: StockTransferFormData): Record<st
     if (form.paymentDeadline) body.paymentDeadline = form.paymentDeadline;
     if (form.actualPaymentDate) body.actualPaymentDate = form.actualPaymentDate;
   }
+  appendManualPenaltyBody(body, form);
 
   // 양도가액 — 수령 방식에 따라 분기 (TypeScript 미감지 → 자가 grep 점검 필수)
   if (fsTransferReceiptMode === "installments") {

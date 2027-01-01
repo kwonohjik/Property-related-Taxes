@@ -31,42 +31,39 @@ import {
   deadlineFactsBySale,
   type FilingAxisFields,
 } from "./stock-transfer-finalize";
+import {
+  applyStockManualPenalty,
+  mergeStockFilingAxis,
+  routeStockPenaltyNotices,
+  STOCK_MANUAL_PENALTY_EXEMPT_NOTICE,
+  STOCK_MANUAL_PENALTY_NOT_LIABLE_NOTICE,
+  type StockAppliedPenalty,
+  type StockAutoPenalty,
+  type StockManualPenaltyEcho,
+} from "./stock-filing-unit";
 import { isTaxableUnitWithinDeadline, TAXABLE_WITHIN_DEADLINE_NOTICE } from "./stock-late-filing";
 import type { StockDeadlineFacts, StockLateFilingEcho } from "./stock-late-filing";
 
-export /**
- * 가산세 신고축을 들고 있는 종목 하나 — 없으면 `undefined`.
+/**
+ * 신고 1건의 가산세 축 — 없으면 `undefined`.
  *
  * 가산세는 「국세의 과세표준 **신고**」 단위로 걸리므로(국세기본법 §47조의2·§47조의3·§47조의4)
- * 대표 1건이면 된다. 국내·국외를 가르지 않는다 — 국외주식도 §94① 양도소득이라 **§110①
+ * 신고에 하나다. 국내·국외를 가르지 않는다 — 국외주식도 §94① 양도소득이라 **§110①
  * 확정신고가 직접** 걸려 **같은 신고**이기 때문이다(§118의8 준용이 아니다 — §118의2의
  * 「국외자산」에서 3호·4호가 삭제돼 국외주식은 그 조문의 적용대상이 아니다).
  *
- * 🔑 **「무엇을 선언했는가」로 고른다 — 「국내인가」가 아니다.**
- *    종전에는 국내 종목이 있으면 `filingViolation` 값을 보지 않고 **첫 국내 종목**을 대표로
- *    삼았다. UI는 `[...savedItems, formData]`로 편집 중 종목을 **항상 마지막**에 붙이므로,
- *    확정된 국내 종목이 하나라도 있으면 지금 화면에서 선언한 위반이 결코 축이 되지 못했다
- *    (순서만 뒤집으면 세액이 달라졌다).
- *
- * 🔑 **납부지연은 신고불성실과 독립이다.** §47조의4①1호는 「법정납부기한까지 납부하지
- *    아니하거나 적게 납부한 경우」로 §47조의2·§47조의3을 요건으로 하지 않는다. 그래서
- *    선언이 없어도 납부지연 축을 든 종목을 찾는다 — 종전에는 전(全)국외 「정상신고 +
- *    납부지연」이 축을 못 골라 `computeFilingUnitPenalty`가 **납부지연까지 0**으로 돌렸고,
- *    같은 입력을 단건으로 넣으면 계산돼 **종목 개수만으로 세액이 갈렸다**.
+ * 🔑 **「무엇을 선언했는가」로 고른다 — 「국내인가」가 아니다.** 신고불성실은 위반을 선언한 종목에서,
+ *    납부지연(§47조의4①1호 — §47조의2·§47조의3이 요건이 아니다)은 그 입력을 든 종목에서 **따로** 고른다
+ *    (`mergeStockFilingAxis` — ST-55: 한 종목에서만 고르면 다른 종목의 납부지연이 빠지고 순서에 의존했다).
+ * 둘 다 없으면 정상신고 — 국내 종목을 대표로 돌려도 가산세는 0이다(축 필드 echo용).
  */
-function pickFilingAxisInput(
+export function pickFilingAxisInput(
   inputs: AggregateStockItemInput[],
 ): FilingAxisFields | undefined {
-  // ① 신고 위반을 **선언한** 종목 — 국내·국외를 가르지 않는다
-  const declared = inputs.find(
-    (i) => i.filingViolation !== undefined && i.filingViolation !== "none",
+  return (
+    mergeStockFilingAxis(inputs) ??
+    inputs.find((i): i is StockTransferInput => !isForeignStockItem(i))
   );
-  if (declared) return declared;
-  // ② 선언이 없어도 납부지연 축(§47조의4)을 든 종목이 있으면 그것이 대표다
-  const late = inputs.find((i) => (i.unpaidTax ?? 0) > 0 && i.paymentDeadline !== undefined);
-  if (late) return late;
-  // ③ 둘 다 없으면 정상신고 — 국내 종목을 대표로 돌려도 가산세는 0이다(축 필드 echo용).
-  return inputs.find((i): i is StockTransferInput => !isForeignStockItem(i));
 }
 
 /**
@@ -85,12 +82,20 @@ export function stripItemPenalties(items: StockTransferResult[]): StockTransferR
      * 두었고 `calculatedTax`는 echo 로 남는다(§94①3 가목 2) 반대해석 등). 아래 식으로 다시 쓰면
      * 비과세 종목에 세액이 되살아난다(anchor AG-EX-4가 이 회귀를 잡는다).
      */
-    if (r.isExempt) return r;
+    if (r.isExempt) {
+      // 직접 입력 가산세는 신고 단위에서 적용하므로 「비과세라 반영하지 않았다」는 종목 고지는 걷는다
+      return {
+        ...r,
+        manualPenalty: undefined,
+        warnings: (r.warnings ?? []).filter((w) => w !== STOCK_MANUAL_PENALTY_EXEMPT_NOTICE),
+      };
+    }
     const foreignCredit = r.foreignDetail?.foreignTaxCreditApplied ?? 0;
     return {
       ...r,
       underReportPenalty: 0,
       latePaymentPenalty: 0,
+      manualPenalty: undefined,
       // 감면 echo 도 신고 단위 값이다
       grossFilingPenalty: undefined,
       lateFilingReductionRate: undefined,
@@ -105,6 +110,7 @@ export function stripItemPenalties(items: StockTransferResult[]): StockTransferR
         (w) =>
           w !== FILING_PENALTY_BASE_ERA_NOTICE &&
           w !== LATE_PAYMENT_PERIOD_UNCERTAIN_NOTICE &&
+          w !== STOCK_MANUAL_PENALTY_NOT_LIABLE_NOTICE &&
           w !== ELECTRONIC_FILING_CREDIT_NOT_APPLIED_NOTICE &&
           w !== REVISED_FILING_NOT_COMPUTED_NOTICE,
       ),
@@ -136,42 +142,35 @@ export function computeFilingUnitPenalty(
   determinedTotal: number,
   axis: FilingAxisFields | undefined,
   unit: readonly StockDeadlineFacts[],
-): {
-  filing: number;
-  late: number;
-  /** 「과소신고납부세액등」(국세기본법 §47조의3①) — 표시 산식용 echo */
-  penaltyBase: number;
-  /** 적용 조문 — 가산세가 0이면 빈 문자열 */
-  ruleRef: string;
-  /** §47조의3①1호 가목·나목 분해 — 「부정행위로 인한 과소신고분」 입력 시에만 */
-  fraudSplit?: FraudPortionSplit;
+): StockAppliedPenalty & {
   /** 납부지연가산세 끝일의 확인 필요 고지 */
   lateNotice?: string;
-  /** 기한 후 신고 감면 echo (§48②2호·3호라목) */
-  lateFilingEcho?: StockLateFilingEcho;
 } {
   if (!axis) return { filing: 0, late: 0, penaltyBase: 0, ruleRef: "" };
   const lateNotice = stockLatePaymentPeriodNotice(axis);
+  const late = computeStockLatePaymentPenalty(axis);
+  let auto: StockAutoPenalty;
   if (isTaxableUnitWithinDeadline(axis, unit)) {
-    return {
+    auto = {
       filing: 0,
-      late: computeStockLatePaymentPenalty(axis),
+      late,
       penaltyBase: 0,
       ruleRef: "",
-      ...(lateNotice ? { lateNotice } : {}),
       lateFilingEcho: { lateFilingNotice: TAXABLE_WITHIN_DEADLINE_NOTICE },
     };
+  } else {
+    const filing = computeStockFilingPenalty(determinedTotal, axis, unit);
+    auto = {
+      filing: filing.penalty,
+      late,
+      penaltyBase: filing.penaltyBase,
+      ruleRef: filing.ruleRef,
+      ...(filing.fraudSplit ? { fraudSplit: filing.fraudSplit } : {}),
+      ...(filing.lateFilingEcho ? { lateFilingEcho: filing.lateFilingEcho } : {}),
+    };
   }
-  const filing = computeStockFilingPenalty(determinedTotal, axis, unit);
-  return {
-    filing: filing.penalty,
-    late: computeStockLatePaymentPenalty(axis),
-    penaltyBase: filing.penaltyBase,
-    ruleRef: filing.ruleRef,
-    ...(filing.fraudSplit ? { fraudSplit: filing.fraudSplit } : {}),
-    ...(lateNotice ? { lateNotice } : {}),
-    ...(filing.lateFilingEcho ? { lateFilingEcho: filing.lateFilingEcho } : {}),
-  };
+  // 직접 입력(Q-12)은 자동 계산을 끝까지 한 뒤 덮는다 — 기한 이내라 자동 0이어도 입력 금액이 우선이다
+  return { ...applyStockManualPenalty(axis, auto), ...(lateNotice ? { lateNotice } : {}) };
 }
 
 /**
@@ -191,7 +190,7 @@ export function penaltyEcho(u: ReturnType<typeof computeFilingUnitPenalty>): Sto
     return notice ? { lateFilingNotice: notice } : {};
   }
   return {
-    penaltyBase: u.penaltyBase,
+    ...(u.penaltyBase !== undefined ? { penaltyBase: u.penaltyBase } : {}),
     ...(u.ruleRef ? { penaltyRuleRef: u.ruleRef } : {}),
     ...(u.fraudSplit ? { fraudSplit: u.fraudSplit } : {}),
     ...u.lateFilingEcho,
@@ -209,21 +208,26 @@ export function penaltyEcho(u: ReturnType<typeof computeFilingUnitPenalty>): Sto
 export function penaltyEraEcho(
   u: ReturnType<typeof computeFilingUnitPenalty>,
   inputs: AggregateStockItemInput[],
-): { penaltyEraNotice?: string; latePaymentPeriodNotice?: string } {
+): StockManualPenaltyEcho & { penaltyEraNotice?: string; latePaymentPeriodNotice?: string } {
   const axis = pickFilingAxisInput(inputs);
   let earliest: Date | undefined;
   for (const i of inputs) {
     const d = i.transferDate;
     if (d instanceof Date && (!earliest || d.getTime() < earliest.getTime())) earliest = d;
   }
-  const notice = stockFilingPenaltyEraNotice({
-    filingViolation: axis?.filingViolation,
-    transferDate: earliest,
-    penalty: u.filing,
+  // 직접 입력한 항목의 고지는 `manualPenalty` 안(자동 금액 쪽)에만 둔다 — 적용 금액이 0이어도 echo는 싣는다
+  const notices = routeStockPenaltyNotices(u.manualPenalty, {
+    eraNotice: stockFilingPenaltyEraNotice({
+      filingViolation: axis?.filingViolation,
+      transferDate: earliest,
+      penalty: u.manualPenalty?.filing?.autoAmount ?? u.filing,
+    }),
+    periodNotice: u.lateNotice,
   });
   return {
-    ...(notice ? { penaltyEraNotice: notice } : {}),
-    ...(u.lateNotice ? { latePaymentPeriodNotice: u.lateNotice } : {}),
+    ...(notices.eraNotice ? { penaltyEraNotice: notices.eraNotice } : {}),
+    ...(notices.periodNotice ? { latePaymentPeriodNotice: notices.periodNotice } : {}),
+    ...(notices.manualPenalty ? { manualPenalty: notices.manualPenalty } : {}),
   };
 }
 

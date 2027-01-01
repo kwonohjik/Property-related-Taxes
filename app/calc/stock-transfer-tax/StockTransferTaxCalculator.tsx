@@ -24,6 +24,7 @@ import { callStockTransferTaxAggregateAPI } from "@/lib/calc/stock-transfer-tax-
 import { validateFilingItems } from "@/lib/calc/stock-transfer-tax-validate";
 import { StockItemListCard } from "@/components/calc/stock-transfer/StockItemListCard";
 import { StockAggregateEntryNotice } from "@/components/calc/stock-transfer/StockAggregateEntryNotice";
+import { StockFilingUnitNotice } from "@/components/calc/stock-transfer/StockFilingUnitNotice";
 import { StockAggregateSummaryCard } from "@/components/calc/results/StockAggregateSummaryCard";
 import { StockPrelimMultiPeriodNotice } from "@/components/calc/stock-transfer/StockPrelimMultiPeriodNotice";
 import { judgePrelimMultiPeriod } from "@/lib/calc/stock-prelim-multi-period";
@@ -85,10 +86,11 @@ export default function StockTransferTaxCalculator() {
   const savedItems = useStockTransferStore((s) => s.savedItems);
   const aggregateResult = useStockTransferStore((s) => s.aggregateResult);
   const aggregateEntryNotice = useStockTransferStore((s) => s.aggregateEntryNotice);
+  const filingUnitNotice = useStockTransferStore((s) => s.filingUnitNotice);
 
   const {
     setStep, updateFormData, setResult, setAggregateResult, setError, setLoading, reset,
-    commitCurrentItem, editSavedItem, removeSavedItem,
+    commitCurrentItem, editSavedItem, removeSavedItem, dismissFilingUnitNotice,
   } = useStockTransferStore();
 
   /**
@@ -386,6 +388,9 @@ export default function StockTransferTaxCalculator() {
         <div className="flex gap-8">
           {/* 폼 영역 */}
           <div className="flex-1 min-w-0">
+            {filingUnitNotice && (
+              <StockFilingUnitNotice notice={filingUnitNotice} onDismiss={dismissFilingUnitNotice} />
+            )}
             {aggregateEntryNotice && currentStep < 3 && (
               <StockAggregateEntryNotice clearedFrom={aggregateEntryNotice.clearedFrom} />
             )}

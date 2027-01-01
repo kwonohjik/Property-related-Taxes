@@ -189,6 +189,9 @@ export function buildEngineInput(coerced: Record<string, unknown>): StockTransfe
     unpaidTax: coerced.unpaidTax as number | undefined,
     paymentDeadline: coerced.paymentDeadline as Date | undefined,
     actualPaymentDate: coerced.actualPaymentDate as Date | undefined,
+    // 가산세 직접 입력 (⑭ — TypeScript 미감지)
+    manualFilingPenalty: coerced.manualFilingPenalty as number | undefined,
+    manualLatePaymentPenalty: coerced.manualLatePaymentPenalty as number | undefined,
     // 의제취득일 전 매수 (영 §176의2④ — Z-1)
     preDeemedActualPricePerShare: coerced.preDeemedActualPricePerShare as number | undefined,
     preDeemedPpiRatio: coerced.preDeemedPpiRatio as number | undefined,

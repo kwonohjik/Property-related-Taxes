@@ -483,15 +483,22 @@ export function buildRows(
 
   // ── [H] 가산세·공제 (26~28) ───────────────────────────────────
 
+  // 직접 입력(Q-12) — 합산은 신고 단위 값이 합계에 있다. 직접 입력이면 0도 「0」으로 적고(빈칸이 아니다),
+  // 주석은 조문 대신 자동 계산한 금액을 적는다.
+  const manual = (isMulti ? aggregate!.aggregated : result).manualPenalty;
+  const manualNote = (auto: number | undefined) =>
+    `직접 입력한 금액 (${auto === undefined ? "자동 계산 입력 없음" : `자동 계산한 금액 ${auto.toLocaleString("ko-KR")}`})`;
+
   // 26. 신고불성실 가산세 — 무신고 §47조의2 / 과소신고 §47조의3
   //     ⚠️ 10%는 「국세기본법」 §47조의3①2호(일반 과소신고)다 — §47의2 하나로 묶으면 틀린다.
   rows.push({
     label: "26. 신고불성실 가산세",
     // 금액은 감면 후 — 감면이 있으면 주석에 감면 전 금액을 함께 적는다
     labelNote: "국세기본법 §47조의2·§47조의3" + lateFilingNoteSuffix(isMulti ? aggregate!.aggregated : result),
+    ...(manual?.filing && { labelNote: manualNote(manual.filing.autoAmount) }),
     values: val(
-      result.underReportPenalty || null,
-      (agg) => agg.totalUnderReportPenalty || null,
+      manual?.filing ? result.underReportPenalty : result.underReportPenalty || null,
+      (agg) => (manual?.filing ? agg.totalUnderReportPenalty : agg.totalUnderReportPenalty || null),
       taxable((item) => item.underReportPenalty || null),
     ),
   });
@@ -502,10 +509,11 @@ export function buildRows(
   rows.push({
     label: "27. 납부지연 가산세",
     labelNote: "국세기본법 §47조의4",
+    ...(manual?.late && { labelNote: manualNote(manual.late.autoAmount) }),
     values: val(
-      result.latePaymentPenalty || null,
+      manual?.late ? result.latePaymentPenalty : result.latePaymentPenalty || null,
       // 신고 단위 1회 산정이라 합계 열에만 값이 있다(종목 열은 전부 0 → null)
-      (agg) => agg.totalLatePaymentPenalty || null,
+      (agg) => (manual?.late ? agg.totalLatePaymentPenalty : agg.totalLatePaymentPenalty || null),
       taxable((item) => item.latePaymentPenalty || null),
     ),
   });
