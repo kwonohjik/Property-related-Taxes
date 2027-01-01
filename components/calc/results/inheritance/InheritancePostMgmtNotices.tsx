@@ -6,6 +6,8 @@
  * InheritanceTaxResultView에서 분리(800줄 정책).
  */
 
+import { recaptureInterestApplies } from "@/lib/tax-engine/data/recapture-interest-era";
+import { NO_RECAPTURE_INTEREST_NOTE } from "@/lib/tax-engine/data/recapture-interest-era";
 import { farmingPostMgmtDecree } from "@/lib/tax-engine/data/farming-decree-article";
 import { SPOUSE_MIN } from "@/lib/tax-engine/deductions/inheritance-deduction-items";
 import { INH } from "@/lib/tax-engine/legal-codes";
@@ -79,7 +81,7 @@ export function InheritancePostMgmtNotices({
           </p>
           <p className="text-caption text-blue-700 dark:text-blue-300">
             상속개시일부터 5년 이내에 영농 종사를 중단하면 공제받은 금액 전부를, 영농상속재산을 처분하면
-            처분한 재산가액의 비율만큼을 과세가액에 산입해 상속세를 다시 계산하고 이자상당액이 가산됩니다. 2023.1.1. 이후 상속개시분은 2023.1.1. 이후의 조세포탈·회계부정 행위(상속개시일 전 10년 이내 또는 상속개시일부터 5년 이내)로 형이 확정되어도 추징됩니다.
+            처분한 재산가액의 비율만큼을 과세가액에 산입해 상속세를 다시 계산하고 이자상당액이 가산됩니다.{deathDate && !recaptureInterestApplies(deathDate) && ` ${NO_RECAPTURE_INTEREST_NOTE}`} 2023.1.1. 이후 상속개시분은 2023.1.1. 이후의 조세포탈·회계부정 행위(상속개시일 전 10년 이내 또는 상속개시일부터 5년 이내)로 형이 확정되어도 추징됩니다.
           </p>
           <a
             href={`/calc/inheritance-postmgmt?originalDeduction=${result.deductionDetail.farmingDeduction}${originalReturnParams}${deathDate ? `&deathDate=${deathDate}&filingDeadline=${filingDeadline ? extendedFilingDeadline(filingDeadline) : ""}` : ""}`}
@@ -129,6 +131,7 @@ export function InheritancePostMgmtNotices({
             미달(정규직 수와 총급여 모두 직전 2년 평균의 90% 미달)에 해당하면 공제받은 금액(자산 처분은 처분 비율을
             곱한 금액)을 상속개시 당시 과세가액에 산입해 상속세를 다시 계산하고 이자상당액이 가산됩니다. 사유가 생긴
             날이 속하는 달의 말일부터 6개월 이내에 신고·납부합니다.
+            {!recaptureInterestApplies(result.familyBusinessPostMgmtMeta.deathDate) && ` ${NO_RECAPTURE_INTEREST_NOTE}`}
             {result.familyBusinessPostMgmtMeta.deathDate >= "2020-01-01" &&
               " 가업의 경영과 관련한 2020.1.1. 이후의 조세포탈·회계부정 행위(상속개시일 전 10년 이내 또는 상속개시일부터 5년 이내)로 상속인의 형이 확정되어도 추징됩니다."}
           </p>

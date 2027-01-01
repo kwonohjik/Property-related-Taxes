@@ -71,7 +71,7 @@ function luxuryAdditionalType(
 
 /** 법인·공장 중과 → 지방교육세 유형 (메인 경로 `surchargeTypeForEdu`와 같은 매핑: §13②·§13⑥은 §11①8호 주택 외 가목) */
 function corpAdditionalType(r: CorpSurchargeResult, isOnerousHousing: boolean): AdditionalTaxInput["surchargeType"] {
-  return !isOnerousHousing && (r.surchargeType === "metro_corp_5yr" || r.surchargeType === "headquarters_metro_combined")
+  return !isOnerousHousing && (r.surchargeType === "metro_corp_5yr" || r.surchargeType === "headquarters_metro_combined" || r.surchargeType === "factory_metro_combined")
     ? "section13_gamok"
     : undefined;
 }

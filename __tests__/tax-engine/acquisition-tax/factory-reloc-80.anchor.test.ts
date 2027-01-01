@@ -90,10 +90,10 @@ describe("§80 최소납부 §177의2 (200만원 · 1년 합산 · 중과분 제
     expect(miss.factoryRelocDetail?.ineligibleReasons.join(" ")).toContain("입력 필요");
     expect(bought("land", 1_200_000_000, fr({ minTaxSameOwnerPriorTax: undefined })).factoryRelocDetail?.isEligible).toBe(true);
   });
-  it("법인 과밀억제권역 공장 신설 중과(8%) — 취득 부동산이 과밀억제권역 안이라 §80 불성립(후속 리뷰 Q-2 · 중과분을 빼고 85%를 거는 D-4.4 경로는 §80에서 닿지 않는다)", () => {
+  it("법인 과밀억제권역 공장 신설 중과(§13⑥ 12%) — 취득 부동산이 과밀억제권역 안이라 §80 불성립(후속 리뷰 Q-2 · 중과분을 빼고 85%를 거는 D-4.4 경로는 §80에서 닿지 않는다)", () => {
     const r = bought("land", 500_000_000, { ...fr(), isMetropolitanCongestion: true, isNonUrbanFactory: true, factoryComponent: "land" });
-    expect(r.appliedRate).toBe(0.08);
-    expect(r.acquisitionTax).toBe(40_000_000);
+    expect(r.appliedRate).toBe(0.12);
+    expect(r.acquisitionTax).toBe(60_000_000);
     expect(r.reductionAmount).toBe(0);
     expect(r.factoryRelocDetail?.isEligible).toBe(false);
     expect(r.factoryRelocDetail?.ineligibleReasons.join(" ")).toContain("과밀억제권역 안");

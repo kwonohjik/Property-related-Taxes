@@ -73,10 +73,11 @@ function validateFactoryReloc(form: FormState): string | null {
   if (!form.factoryRelocMovedAfter2022) return `${head} — 2022.1.1. 이후 이전했는지 확인하세요 — ${OFF}`;
   if (!form.factoryRelocIndustryScale) return `${head} — 시행규칙 §8① 공장 업종·생산설비 연면적 200㎡ 이상 요건을 확인하세요 — ${OFF}`;
   if (!answered(form.factoryRelocToOutsideCongestion)) return `${head} — 이전지가 과밀억제권역 밖이고 공장 설치가 금지·제한되지 않는 지역인지 선택하세요.`;
-  // 후속 리뷰 Q-2 — 법인·특수 단계의 「과밀억제권역 소재」·「공장 신설·증설(§13①)」은 취득 부동산이 과밀억제권역 안이라는 답이다(④가 법인일 때 싣고 엔진이 §13①② 중과).
-  // §80 부동산은 과밀억제권역 밖(이전지)에 있으므로 「예」와 함께 성립하지 않는다 — 엔진도 불성립
-  if (form.factoryRelocToOutsideCongestion === "yes" && form.acquiredBy === "corporation" && (form.isMetropolitanCongestion || form.isNonUrbanFactory)) {
-    return `${head} — 「법인·특수」 단계에서 「과밀억제권역 소재」 또는 「공장 신설·증설 (§13①)」을 선택했는데 이전지가 과밀억제권역 밖이라고 답했습니다. 이 감면은 과밀억제권역 외의 지역으로 이전한 후 취득하는 부동산만 대상입니다 — 「법인·특수」 단계의 소재지 또는 이 감면의 이전지 답을 확인하세요.`;
+  // 후속 리뷰 Q-2 — 법인·특수 단계의 「과밀억제권역 소재」는 취득 부동산이 과밀억제권역 안이라는 답이다(④가 개인·법인에게 싣는다).
+  // §80 부동산은 과밀억제권역 밖(이전지)에 있으므로 「예」와 함께 성립하지 않는다 — 엔진도 불성립.
+  // 「공장 신설·증설」은 이 선택이 켜졌을 때만 보이고 적용되므로 따로 보지 않는다(숨은 값으로 막지 않는다)
+  if (form.factoryRelocToOutsideCongestion === "yes" && (form.acquiredBy === "corporation" || form.acquiredBy === "individual") && form.isMetropolitanCongestion) {
+    return `${head} — 「법인·특수」 단계에서 「과밀억제권역 소재」를 선택했는데 이전지가 과밀억제권역 밖이라고 답했습니다. 이 감면은 과밀억제권역 외의 지역으로 이전한 후 취득하는 부동산만 대상입니다 — 「법인·특수」 단계의 소재지 또는 이 감면의 이전지 답을 확인하세요.`;
   }
   if (!form.factoryRelocOldOperationStartDate.trim()) return `${head} — 대도시 공장 조업 시작일을 입력하세요 (시행규칙 §8②2호).`;
   if (!form.factoryRelocOldOperationStopDate.trim()) return `${head} — 대도시 공장 조업 중단일을 입력하세요 (시행규칙 §8②2호).`;

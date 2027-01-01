@@ -19,6 +19,9 @@
  * 정수 연산: 이자상당액 BigInt 단일 floor (applyRate 다중 호출 정밀도 손실 회피)
  */
 
+import { NO_RECAPTURE_INTEREST_NOTE } from "../data/recapture-interest-era";
+import { recaptureInterestConfirmations } from "../data/recapture-interest-era";
+import { recaptureInterestApplies } from "../data/recapture-interest-era";
 import { addYears, differenceInDays, isAfter, isBefore, parseISO, subYears, isRealIsoDate } from "../utc-date";
 import { monthEndPeriodEnd } from "../civil-period";
 
@@ -373,11 +376,9 @@ export function calcFarmingPostMgmt(
   const taxAt = (base: number) => (base < taxBaseMinimum ? 0 : calcInheritanceGiftTax(base));
   const recaptureAmount = Math.max(0, taxAt(recalculation.taxBaseAfter) - taxAt(safeBase));
   // 이자상당액 기준세액 = 재계산 증가분(§16⑧1호 "④ 전단에 따라 결정한 상속세액")
-  const interestAmount = calcInterestAmount(
-    recaptureAmount,
-    interestDays,
-    input.interestRate,
-  );
+  const interestApplies = recaptureInterestApplies(input.violationDate);
+  const interestAmount = interestApplies ? calcInterestAmount(recaptureAmount, interestDays, input.interestRate) : 0;
+  const confirmations = recaptureAmount > 0 ? recaptureInterestConfirmations(input.violationDate, input.inheritanceStartDate) : [];
   const totalRecapture = recaptureAmount + interestAmount;
 
   const breakdown: CalculationStep[] = [
@@ -471,22 +472,26 @@ export function calcFarmingPostMgmt(
       amount: recaptureAmount,
       lawRef: fraudTrack ? INH.FARMING_FRAUD_RECAPTURE : articles.farmingPostMgmt,
     },
-    {
-      label: `이자상당액 산정 일수 (신고기한+1 ~ 위반일)`,
-      amount: interestDays,
-      note: `${input.filingDeadline} + 1일 ~ ${input.violationDate}`,
-    },
-    {
-      // 🔴 G-19: 국세기본법 제43조는 「과세표준신고의 관할」이고 제43조의3은 없다.
-      label: `이자율 (국세기본법 시행령 §43의3② 본문 → 시행규칙 §19의3)`,
-      amount: 0,
-      note: `${(input.interestRate * 100).toFixed(3)}% (사용자 입력)`,
-    },
-    {
-      label: "이자상당액 = 추징세액 × 일수 × (이자율) / (365)",
-      amount: interestAmount,
-      lawRef: fraudTrack ? INH.FARMING_FRAUD_INTEREST : decree.interest,
-    },
+    ...(interestApplies
+      ? [
+      {
+        label: `이자상당액 산정 일수 (신고기한+1 ~ 위반일)`,
+        amount: interestDays,
+        note: `${input.filingDeadline} + 1일 ~ ${input.violationDate}`,
+      },
+      {
+        // 🔴 G-19: 국세기본법 제43조는 「과세표준신고의 관할」이고 제43조의3은 없다.
+        label: `이자율 (국세기본법 시행령 §43의3② 본문 → 시행규칙 §19의3)`,
+        amount: 0,
+        note: `${(input.interestRate * 100).toFixed(3)}% (사용자 입력)`,
+      },
+      {
+        label: "이자상당액 = 추징세액 × 일수 × (이자율) / (365)",
+        amount: interestAmount,
+        lawRef: fraudTrack ? INH.FARMING_FRAUD_INTEREST : decree.interest,
+      },
+        ]
+      : [{ label: "이자상당액", amount: 0, note: NO_RECAPTURE_INTEREST_NOTE }]),
     {
       label: "총 추징액 (세액 + 이자)",
       amount: totalRecapture,
@@ -504,6 +509,8 @@ export function calcFarmingPostMgmt(
     recaptureAmount,
     recalculation,
     interestAmount,
+    ...(interestApplies ? {} : { interestNotApplicable: true as const }),
+    ...(confirmations.length > 0 ? { confirmationNeeded: confirmations } : {}),
     totalRecapture,
     reportDeadline,
     interestDays,
