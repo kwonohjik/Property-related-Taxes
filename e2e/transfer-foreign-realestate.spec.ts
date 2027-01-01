@@ -354,7 +354,7 @@ test.describe("국외자산 부동산 양도소득세 — 화면 입력부터 �
 
     // 건 목록으로 돌아가면 국외 건 옆에도 같은 문구
     await page.getByRole("button", { name: "자산 목록으로" }).click();
-    await expect(page.getByTestId("multi-foreign-list-notice")).toContainText(MSG);
+    await expect(page.getByTestId("multi-unsupported-list-notice")).toContainText(MSG);
   });
 
   test("FRE-E8: 이력 — K-1 계산 뒤 이력 목록에 국외 제목과 총 납부세액 162,646,000", async ({ page, context }) => {

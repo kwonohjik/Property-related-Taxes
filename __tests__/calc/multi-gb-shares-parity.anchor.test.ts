@@ -30,7 +30,7 @@ import { createDefaultTransferFormData } from "@/lib/stores/calc-wizard-store";
 import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
 import { CARRYOVER_DEFAULTS } from "@/lib/stores/calc-wizard-asset-carryover";
 import { MULTI_COMPANION_UNSUPPORTED_MESSAGE } from "@/lib/calc/multi-transfer-support-messages";
-import { MULTI_RATE_SPECIAL_REDUCTION_UNSUPPORTED_MESSAGE } from "@/lib/calc/multi-transfer-support-messages";
+import { MULTI_NEW_HOUSING_PRE_2016_UNSUPPORTED_MESSAGE } from "@/lib/calc/multi-transfer-support-messages";
 import { cardSuffixOf, shareIndexOf, isSameShare, shareCardSuffix, baseCardId } from "@/lib/tax-engine/general-building-share-id";
 import { gbAssetBlockView } from "@/components/calc/results/transfer/gb-result-block-views";
 import { multiFormAssetOf, multiFormPropertyIdOf } from "@/components/calc/results/transfer/multi-result-groups";
@@ -122,8 +122,9 @@ describe("다건 — 일반건물 지분 분할 취득", () => {
     companion.assetSplitMode = "companion";
     expect(validateMultiSupportedMode(companion)).toBe(MULTI_COMPANION_UNSUPPORTED_MESSAGE);
     // 둘째 지분에만 있는 차단 사유도 그 지분 규칙으로 막는다(첫 자산만 보면 새어 나간다).
-    const share2Reduction = sharesForm({ reductions: [{ type: "unsold_98" } as never] });
-    expect(validateMultiSupportedMode(share2Reduction)).toBe(MULTI_RATE_SPECIAL_REDUCTION_UNSUPPORTED_MESSAGE);
+    const share2Reduction = sharesForm({ reductions: [{ type: "new_99" } as never] });
+    share2Reduction.transferDate = "2015-12-31";
+    expect(validateMultiSupportedMode(share2Reduction)).toBe(MULTI_NEW_HOUSING_PRE_2016_UNSUPPORTED_MESSAGE);
   });
 
   it("[GS-2] ④ — 다건 페이로드의 `generalBuildingShares`가 단건 ④와 같다", async () => {

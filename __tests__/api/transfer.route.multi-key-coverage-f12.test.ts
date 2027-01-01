@@ -88,7 +88,8 @@ describe("F-12 다건 키 분류", () => {
     expect(issues({ parcels: [{}] })).toEqual(["parcels"]);
     expect(issues({ parcels: [] })).toEqual([]);
     expect(issues({ reductions: [{ type: "self_farming" }] })).toEqual([]);
-    expect(issues({ reductions: [{ type: "unsold_98" }] })).toEqual(["reductions"]);
+    expect(issues({ reductions: [{ type: "unsold_98" }] })).toEqual([]); // 2027-01-01 차단 해제
+    expect(issues({ reductions: [{ type: "new_99" }], transferDate: "2015-12-31" })).toEqual(["reductions"]);
     expect(issues({ propertyType: "housing" })).toEqual([]);
     expect(issues({ propertyType: "redevelopment_apt" })).toEqual(["propertyType"]);
     expect(issues({ propertyType: "right_to_move_in" })).toEqual(["propertyType"]);

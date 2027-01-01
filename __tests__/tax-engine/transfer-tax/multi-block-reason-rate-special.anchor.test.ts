@@ -24,7 +24,7 @@
  * 이 anchor는 그 **출처 판별**을 고정한다 — 과세표준이 같은데 결정세액만 다르다면 원인은
  * 차감이 아니라 세율이다. 문구를 다시 바꾸려는 사람은 여기서 먼저 걸린다.
  *
- * ⚠️ 차단 자체는 다투지 않는다. 침묵 오산보다 명시 차단이 안전하다.
+ * 🔁 위 소실은 리뷰 US-39(Q-9 b)에서 고쳤고, 2027-01-01에 차단도 풀었다(`transfer.route.multi-unsold-98-series.anchor.test.ts`).
  */
 import { describe, it, expect } from "vitest";
 import { calculateTransferTax } from "@/lib/tax-engine/transfer-tax";
@@ -91,30 +91,13 @@ describe("D11-07 다건 미지원 사유 — 세율 특칙", () => {
     expect(agg98.determinedTax).toBe(single98.determinedTax);
   });
 
-  it("D11-07-4: 🔴 차단 문구가 「차감·세액감면 미반영」이라고 말하지 않는다", () => {
-    const reason = validateMultiSupportedMode({
-      assets: [
-        { assetKind: "housing", acquisitionDate: "1996-06-01", reductions: [{ type: "unsold_98" }] },
-      ],
-      transferDate: "2024-08-01",
-    } as never);
-    expect(reason).not.toBeNull();
-    expect(reason).not.toContain("차감·세액감면이 반영되지 않습니다");
-    expect(reason).toContain("세율 특칙");
-    expect(reason).toContain("§98① 20% 단일세율");
-  });
-
-  it("D11-07-5: 차단 범위 표기가 실제 차단 집합을 담는다 (§99의3은 §99의2보다 뒤 조문)", () => {
-    // NH-72(Q-16): §99의3·§99는 2016.1.1. 이후 양도분부터 다건을 푼다 — 세율 특칙 사유 문구는 §98계 차단(여기서는 §98의3)에 남는다.
-    const reason = validateMultiSupportedMode({
-      assets: [
-        { assetKind: "housing", acquisitionDate: "2009-06-01", reductions: [{ type: "unsold_98_3" }] },
-      ],
-      transferDate: "2024-08-01",
-    } as never);
-    expect(reason).toContain("§99의3");
-    // 종전 표기 「§98~§99의2 시리즈」는 §99의3·§99를 담지 못했다
-    expect(reason).not.toContain("§98~§99의2 시리즈");
+  it("D11-07-4: 🔁 (2027-01-01 차단 해제) 세율 특칙이 살아 있으므로 미분양주택 감면을 막지 않는다", () => {
+    for (const type of ["unsold_98", "unsold_98_3", "unsold_99_2"]) {
+      expect(validateMultiSupportedMode({
+        assets: [{ assetKind: "housing", acquisitionDate: "1996-06-01", reductions: [{ type }] }],
+        transferDate: "2024-08-01",
+      } as never)).toBeNull();
+    }
   });
 
   it("D11-07-6: NH-72 — §99의3은 2016.1.1. 이후 양도분이면 차단하지 않고, 전이면 2016.1.1. 사유로 막는다", () => {

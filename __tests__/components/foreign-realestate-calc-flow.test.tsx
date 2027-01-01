@@ -210,7 +210,7 @@ describe("D-M — 다건(/multi)에서 국외 건 차단 안내", () => {
         onAdd={fn} onLoad={fn} onEdit={fn} onRemove={fn} onNext={fn} onReset={fn}
       />,
     );
-    const notices = screen.getAllByTestId("multi-foreign-list-notice");
+    const notices = screen.getAllByTestId("multi-unsupported-list-notice");
     expect(notices).toHaveLength(1);
     expect(notices[0].textContent).toBe(MULTI_FOREIGN_UNSUPPORTED_MESSAGE);
   });
