@@ -12,6 +12,7 @@ import { needsSameDonorAnswer } from "@/lib/tax-engine/gift-prior-aggregation";
 import { aggregatePriorGiftsForGift } from "@/lib/tax-engine/gift-prior-aggregation";
 import { farmlandRoundFacts } from "@/lib/tax-engine/gift-prior-round-rules";
 import { farmlandRoundValue } from "@/lib/tax-engine/gift-prior-round-rules";
+import { roundAggregatedEarlierConfirmed } from "@/lib/tax-engine/gift-prior-round-rules";
 import { roundTaxableValueProblem } from "@/lib/tax-engine/gift-prior-round-rules";
 import { sameDateDeceasedPriors } from "@/lib/tax-engine/gift-prior-round-rules";
 import { priorRowsForCurrentRound } from "@/lib/tax-engine/gift-prior-round-rules";
@@ -500,11 +501,15 @@ export function giftDropoutPriorDeductionIssue(
     const { gap, excludedValue, deduction: roundDeduction } = farmlandRoundFacts(priorGifts, latest.giftDate, giftDate, donor);
     return roundDeduction !== undefined && gap >= excludedValue + roundDeduction;
   };
+  const aggregatedConfirmed = latest !== undefined && roundAggregatedEarlierConfirmed(priorGifts, latest.giftDate, giftDate, donor);
   const farmlandBaseUnclear =
     latestFarmland.length > 0 &&
     (latest.computedTax ?? 0) > 0 &&
-    farmlandRoundValue(priorGifts, latest.giftDate, giftDate, donor)?.state !== "excluded" &&
-    !farmlandBaseExcluded();
+    // 앞선 증여를 합산했는지 확인되지 않으면(합계 1천만원 미만) ⑤가 맞아 보여도 나눌 몫을 모른다
+    !(
+      aggregatedConfirmed &&
+      (farmlandRoundValue(priorGifts, latest.giftDate, giftDate, donor)?.state === "excluded" || farmlandBaseExcluded())
+    );
   if (farmlandBaseUnclear && deduction + exemptPortion <= limit) {
     // 전액 기준 ⑤ — 공제 역산·가산 행 몫도 감면부분 ㉮를 더해 본다
     deduction += exemptPortion;
@@ -513,7 +518,8 @@ export function giftDropoutPriorDeductionIssue(
       return (
         "가장 최근 사전증여 회차가 조특법 §71 감면 농지 회차(과세부분 ㉯만 합산)이고 그 회차의 증여재산공제가 " +
         "이번 합산기간이 지난 앞 회차에서 다 쓰이지 않고 이번에 합산되는 회차까지 적용됐으면 그 공제를 ㉯에 나눌 수 없어 계산을 지원하지 않습니다. " +
-        "감면분을 이미 뺀 ⑤이면 그 회차 감면 농지 행의 「그 회차 전에 이미 쓴 증여재산공제」를 입력하세요. (상속세 및 증여세법 §58② 가산한 증여재산의 과세표준)"
+        (aggregatedConfirmed ? "감면분을 이미 뺀 ⑤이면 그 회차 감면 농지 행의 「그 회차 전에 이미 쓴 증여재산공제」를 입력하세요. " : "") +
+        "(상속세 및 증여세법 §58② 가산한 증여재산의 과세표준)"
       );
     }
   }

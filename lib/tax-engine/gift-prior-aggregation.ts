@@ -23,7 +23,7 @@ import {
   aggregatedRoundRows,
   farmlandAggregationExclusionLawRef,
   farmlandRoundCreditBasis,
-  farmlandRoundFacts,
+  farmlandBaseIsExcluded,
   farmlandRoundValue,
   getDonorGroup,
   isAggregationDonor,
@@ -558,8 +558,7 @@ export function aggregatePriorGiftsForGift(
   const unverifiedFarmlandBase = () => {
     const value = farmlandRoundValue(priorGifts, mostRecent.giftDate, giftDate, currentDonor);
     if (priorRoundHadDropout) return value?.state !== "excluded";
-    const { gap, excludedValue, deduction } = farmlandRoundFacts(priorGifts, mostRecent.giftDate, giftDate, currentDonor);
-    return value?.state === "unmatched" && gap < excludedValue + (deduction ?? Infinity);
+    return value?.state === "unmatched" && !farmlandBaseIsExcluded(priorGifts, mostRecent.giftDate, giftDate, currentDonor);
   };
   if (
     mostRecent &&

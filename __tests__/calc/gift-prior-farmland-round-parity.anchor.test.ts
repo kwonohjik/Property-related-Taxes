@@ -236,4 +236,40 @@ describe("감면 농지와 같은 날 조부모 증여", () => {
     const x = both(10_000, list, 454.5455);
     expect([x.v8, x.gift.finalTax]).toEqual([null, 19_400_000]);
   });
+  // 농지 3억 : 조부 3억 — 공제는 농지가액 전액으로 나눠 2,500만씩(조부 ⑤ 2.75억과 맞음) · ㉯ 2,500만 미공제 + 이번 1천만
+  it("같은 날 공제는 감면 농지 전액으로 나눈다 — 증여세와 양도 모두 970,000", () => {
+    const dad = (used?: number) => row("father", "2022-03-01", 30_000, 2500, 250, farm(5000, used));
+    const grandpa = row("grandparent", "2022-03-01", 30_000, 27_500, 4500);
+    expectBoth(1000, [dad(), grandpa], 2500, 35_000_000, 970_000);
+    expect(both(1000, [dad(), grandpa], 2500).gift.warnings.join()).not.toContain("감면분을 뺀 값인지 확인되지 않았습니다");
+  });
+});
+
+describe("감면분을 뺀 것이 분명한 ⑤는 그때 공제받지 못한 금액을 드러낸다", () => {
+  const barred = { giftTaxTimeBarred: true };
+  it("조부 5천만 → 부 2018 2억 → 2022 만료 회차(농지 1억 · 현금 1억): 한 행 · 두 행, 조부 행 · 빈칸 · 새 칸 모두 19,400,000", () => {
+    const grandpa = row("grandparent", "2015-03-01", 5000, 0, 0);
+    const dad2018 = row("father", "2018-03-01", 20_000, 20_000, 3000);
+    const two = (used?: number) => [
+      row("father", "2022-10-01", 10_000, 30_000, 5000, { ...farm(0, used), ...barred }),
+      row("father", "2022-10-01", 10_000, 30_000, 5000, barred),
+    ];
+    const one = (used?: number) => [row("father", "2022-10-01", 20_000, 30_000, 5000, { ...farm(10_000, used), ...barred })];
+    for (const make of [one, two]) {
+      expectBoth(1000, [grandpa, dad2018, ...make()], 0, 300_000_000, 19_400_000);
+      expectBoth(1000, [dad2018, ...make()], 0, 300_000_000, 19_400_000);
+      expectBoth(1000, [dad2018, ...make(5000)], 0, 300_000_000, 19_400_000);
+    }
+  });
+});
+
+describe("앞선 증여를 합산했는지 확인되지 않는 감면 농지 회차", () => {
+  // 부 2015 900만은 1천만원 미만이라 2024 회차에 합산되지 않았을 수 있다
+  it("「그 회차 증여세 과세가액」이 없으면 막고, 있으면 194,000", () => {
+    const before = [row("father", "2015-02-20", 900, 0, 0), row("grandparent", "2019-06-01", 15_000, 10_900, 1180)];
+    const dad = (extra: Partial<PriorGift> = {}) => row("father", "2024-09-01", 15_000, 13_500, 1700, { ...farm(13_500), ...extra });
+    expectBlocked(1000, [...before, dad()], 4100, "계산을 지원하지 않습니다");
+    const x = both(1000, [...before, dad({ roundGiftTaxableValue: 15_000 * MAN })], 4100);
+    expect([x.v8, x.gift.finalTax]).toEqual([null, 194_000]);
+  });
 });

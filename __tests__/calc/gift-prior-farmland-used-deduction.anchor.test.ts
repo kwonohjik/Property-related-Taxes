@@ -144,12 +144,13 @@ describe("같은 날 증여의 공제는 가액 비율로 나눈다 — 행 순�
   const farmPair = [row("father", D, 5.5 * EOK, 3 * EOK, 5000 * MAN, farm(2.5 * EOK)), row("mother", D, EOK, 3 * EOK, 5000 * MAN, dead)];
   const plainPair = [row("father", D, 2.5 * EOK, 3 * EOK, 5000 * MAN), row("mother", D, EOK, 3 * EOK, 5000 * MAN, dead)];
   // 부가 받은 공제 = 5천만 × 2.5억/3.5억 = 35,714,286 → 미공제분 214,285,714 = 과세표준(이번 1천만 · 3천만은 남은 한도 안)
-  it("이번 1천만 · 3천만 — 과세표준 214,285,714 / 230,000,000", () => {
-    for (const pair of [farmPair, plainPair]) {
+  // 감면 농지는 과세가액에 든 전액으로 나눈다: 5천만 × 5.5억/6.5억 = 42,307,692 → 미공제분 207,692,308 < 2.6억 − 5천만
+  it("이번 1천만 · 3천만 — 과세표준 210,000,000(농지) · 214,285,714(현금) / 230,000,000", () => {
+    for (const [pair, taxBase] of [[farmPair, 210_000_000], [plainPair, 214_285_714]] as const) {
       const a = anyOrder(1000 * MAN, pair);
       const b = anyOrder(3000 * MAN, pair);
       expect([a.v8, b.v8]).toEqual([null, null]);
-      expect([a.result.taxBase, b.result.taxBase]).toEqual([214_285_714, 230_000_000]);
+      expect([a.result.taxBase, b.result.taxBase]).toEqual([taxBase, 230_000_000]);
     }
   });
   it("조부와 부가 같은 날 증여한 경우도 순서와 무관하다", () => {

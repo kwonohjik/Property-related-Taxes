@@ -470,6 +470,26 @@ export function farmlandRoundValue(
   };
 }
 
+/**
+ * 감면 농지 회차의 ⑤가 감면분을 뺀 값으로 확인되는가. 쓴 공제까지 맞으면(`excluded`) 그렇고, 꼭 맞지 않아도 감면분이 든 값일 수 없고
+ * (가액 합 − ⑤가 공제 한도보다 크다) 감면분을 뺀 나머지가 앞 회차까지 받은 공제 이상이면 그렇다 — 모자라면 감정평가수수료가 빠진 신고서 값이다.
+ */
+export function farmlandBaseIsExcluded(
+  priorGifts: readonly PriorGift[],
+  roundDate: string,
+  giftDate: string,
+  currentDonor: GiftDonorRelation,
+): boolean {
+  const value = farmlandRoundValue(priorGifts, roundDate, giftDate, currentDonor);
+  if (value?.state !== "unmatched") return value?.state === "excluded";
+  const { rows, gap, excludedValue, marriageBirth } = farmlandRoundFacts(priorGifts, roundDate, giftDate, currentDonor);
+  const earlier = [...new Set(rows.map((g) => g.giftDate).filter((d) => d < roundDate))].map((d) => {
+    const before = farmlandRoundFacts(priorGifts, d, giftDate, currentDonor);
+    return before.gap - before.excludedValue;
+  });
+  return !value.mayIncludeReduced && gap - excludedValue >= Math.max(marriageBirth, ...earlier);
+}
+
 // ============================================================
 // §47② 합산기간
 // ============================================================
