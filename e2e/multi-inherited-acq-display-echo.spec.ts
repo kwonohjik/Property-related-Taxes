@@ -9,6 +9,10 @@
 import { test, expect, type Page } from "@playwright/test";
 import { makeDefaultAsset } from "../lib/stores/calc-wizard-asset-factory";
 import { seedWithDeclaredRoster } from "./_helpers/roster-for-declared-count";
+import { pinClockTo2026 } from "./_helpers/pin-clock-2026";
+
+// 시료가 2026년 과세연도다 — 기본 과세연도(올해)가 해마다 바뀌어도 같은 화면을 본다
+test.beforeEach(({ page }) => pinClockTo2026(page));
 
 const HOUSE = {
   ...makeDefaultAsset(1), addressJibun: "서울 강남구 테스트동 9-1", assetKind: "housing", actualSalePrice: "1300000000", fixedSalePrice: "1300000000",

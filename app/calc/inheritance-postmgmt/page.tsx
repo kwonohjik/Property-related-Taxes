@@ -9,6 +9,7 @@
  * 본 마법사(/calc/inheritance)와 시간축 분리 — 별도 페이지.
  */
 
+import { RecaptureInterestNotices } from "@/components/calc/inheritance/postmgmt/RecaptureInterestNotices";
 import { farmingDecreeText } from "@/lib/tax-engine/data/farming-decree-article";
 import { farmingPostMgmtDecree } from "@/lib/tax-engine/data/farming-decree-article";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
@@ -541,6 +542,7 @@ function FarmingPostMgmtPageInner() {
             </div>
           )}
           <RecaptureRecalculationNotices recalculation={result.recalculation} />
+          <RecaptureInterestNotices noInterest={result.interestNotApplicable} confirmations={result.confirmationNeeded} />
           {result.recaptureRequired && result.totalRecapture === 0 && (
             <ToneCard tone="amber">
               <p className="text-xs" data-testid="farming-postmgmt-zero-amount-filing">{farmingRecaptureZeroAmountNotice(inheritanceStartDate || undefined, violationDate || undefined)}</p>
@@ -554,10 +556,12 @@ function FarmingPostMgmtPageInner() {
                 <span className="text-muted-foreground">{reportArticle ? `신고기한 (${shortArticle(reportArticle)})` : "신고기한"}</span>
                 <span className="font-medium">{result.reportDeadline}</span>
               </div>
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">적용 일수</span>
-                <span className="font-medium">{result.interestDays}일</span>
-              </div>
+              {!result.interestNotApplicable && (
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">적용 일수</span>
+                  <span className="font-medium">{result.interestDays}일</span>
+                </div>
+              )}
             </div>
           )}
 
