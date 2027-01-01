@@ -55,6 +55,7 @@ const LIVE_BUILDING = {
   zoningDistrict: "commercial",
   buildingFloorArea: 100,
   buildingPermit: "yes",
+  buildingStandardValue: 500_000_000, // 영 §101①2호 나·다목 — 5% 이상이라 판정 불변
 };
 const land = (item: Json, extra: Json = {}) => ({
   objectType: "land",

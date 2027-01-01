@@ -7,6 +7,7 @@ import { parseDecimal } from "@/components/calc/inputs/DecimalInput";
 import { getZoneAreaMultiplier } from "@/lib/tax-engine/local-tax-zone-multiplier";
 import { buildingWireFields } from "@/lib/calc/property-separate-requirements";
 import { demolishedWireFields } from "@/lib/calc/property-separate-requirements";
+import { lowValueWireFields } from "@/lib/calc/property-separate-requirements";
 import {
   landSplitBodyFields,
   landSplitRequiredFromForm,
@@ -24,6 +25,7 @@ export function landSplitRequired(form: FormState) {
     landTaxType: form.landTaxType,
     separateAggregateItem: form.landTaxType === "separate_aggregate" ? buildSeparateAggregateItem(form) : undefined,
     separateTaxationItem: form.landTaxType === "separated" ? buildSeparateTaxationItem(form) : undefined,
+    publishedPrice: parseAmount(form.publishedPrice) ?? 0,
   });
 }
 
@@ -55,7 +57,24 @@ function buildSeparateAggregateItem(form: FormState) {
             zoningDistrict: form.saZoningDistrict,
             buildingFloorArea: parseDecimal(form.saBuildingFloorArea) || undefined,
           }),
+          // 영 §101①2호 나·다목 — 엔진 걷기가 읽는 칸만
+          ...lowValueWireFields(lowValueFormValues(form)),
         }),
+  };
+}
+
+/** 폼 상태 → 저가 건축물 부속토지 어댑터 입력(④·⑤·⑧ 공용) */
+export function lowValueFormValues(form: FormState) {
+  return {
+    demolished: form.saDemolished,
+    isFactory: form.saIsFactory,
+    permit: form.saBuildingPermit,
+    landArea: parseDecimal(form.saLandArea) || undefined,
+    buildingFloorArea: parseDecimal(form.saBuildingFloorArea) || undefined,
+    buildingStandardValue: parseAmount(form.saBuildingStdValue) || undefined,
+    landStandardValue: parseAmount(form.publishedPrice) || undefined,
+    corporateOwned: form.saCorporateOwned,
+    usedAsWorkplace: form.saUsedAsWorkplace,
   };
 }
 

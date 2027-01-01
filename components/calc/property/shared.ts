@@ -15,8 +15,10 @@ import { URBAN_LAND_CATEGORY_MISSING_MESSAGE } from "@/lib/calc/property-require
 import { firstLandSplitIssue } from "@/lib/calc/property-land-split-inputs";
 import { buildingFactIssueOf } from "@/lib/calc/property-separate-requirements";
 import { demolishedFactIssueOf } from "@/lib/calc/property-separate-requirements";
+import { lowValueFactIssueOf } from "@/lib/calc/property-separate-requirements";
 import { buildPropertyTaxRequestBody, effectiveOwnershipType, isRecomputeTarget, landSplitRequired } from "./request-body";
 import { jeonseFraudInputError } from "./request-body";
+import { lowValueFormValues } from "./request-body";
 // 800줄 분리: 폼 → API 본문 변환을 request-body.ts로 이동 — 외부(테스트·API 호출) import 하위호환 re-export
 export { buildPropertyTaxRequestBody, landSplitRequired } from "./request-body";
 
@@ -205,6 +207,12 @@ export interface FormState {
   saDemolishedPublicUsePaid: PropertyRequirementFact;
   /** 본 경로(비철거) 건축물 허가·사용승인 칸(PSA-E3 · 영 §101① 단서 — 공장용·영업용 공통). 과세기준일 2011.6.1.~에 요구, 미선택 `""` = ⑧ 차단 + ⑫ 400, 「모름」 = 혜택 불성립 + 확인 필요 */
   saBuildingPermit: PropertyRequirementFact;
+  /** 건축물 시가표준액(원) — 영 §101①2호 나·다목 비율 판정. 비공장 비철거 · 바닥면적 밖 토지가 있을 때만 요구 */
+  saBuildingStdValue: string;
+  /** 토지 법인 소유 여부 — 2% 이상 5% 미만일 때만(2027~) */
+  saCorporateOwned: PropertyRequirementFact;
+  /** 그 건축물의 사업장 사용 여부 — 법인(또는 모름)일 때만 */
+  saUsedAsWorkplace: PropertyRequirementFact;
   /** 같은 지방자치단체 관할구역의 타 별도합산과세대상 토지 공시가액 합계(원) — 별도합산분이 있을 때만 요구. 빈칸 = 미입력(차단), 0 = 없음 (PSA-E4) */
   otherSeparateAggregateValue: string;
   /** 같은 관할구역 타 종합합산과세대상 토지 공시가액 합계(원) — 종합합산분(이관분·직접 선택)이 있을 때만 요구 */
@@ -318,6 +326,9 @@ export const INITIAL_FORM: FormState = {
   saDemolishedPublicUse: "",
   saDemolishedPublicUsePaid: "",
   saBuildingPermit: "",
+  saBuildingStdValue: "",
+  saCorporateOwned: "",
+  saUsedAsWorkplace: "",
   otherSeparateAggregateValue: "",
   otherComprehensiveValue: "",
   stSeparatedType: "",
@@ -487,6 +498,9 @@ export function validateStep(step: number, form: FormState): string | null {
           buildingFloorArea: parseDecimal(form.saBuildingFloorArea) || undefined,
         });
         if (buildingIssue) return buildingIssue.message;
+        // 영 §101①2호 나·다목 — ⑫와 같은 `propertyLowValueFactIssue`
+        const lowValueIssue = lowValueFactIssueOf(lowValueFormValues(form));
+        if (lowValueIssue) return lowValueIssue.message;
       }
     }
     if (form.landTaxType === "separated") {

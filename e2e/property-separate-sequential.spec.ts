@@ -246,7 +246,7 @@ test.describe("재산세 별도합산 순차 노출 (PSA-SX)", () => {
     await t(page, "pt-sa-permit-yes").check();
     await expect(status(page)).toHaveText("다음 질문: 건물 바닥면적·용도지역");
     await fillAreaBasis(page, { zoning: BUILDING.zoning, floor: BUILDING.floor, required: true });
-    await expect(status(page)).toHaveText("");
+    await expect(status(page)).toHaveText("다음 질문: 건축물 시가표준액");
     await t(page, "pt-sa-permit-no").check();
     await expect(t(page, "pt-sa-area-basis")).toHaveCount(0);
     await expect(t(page, "pt-sa-seq-settled")).toHaveAttribute("data-reason", "building_permit");

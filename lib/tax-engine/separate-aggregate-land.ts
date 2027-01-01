@@ -15,7 +15,7 @@
  *      결과를 확정하는 접힘이라 건축물 존재·용도지역·바닥면적보다 **먼저** 읽는다(PSA-S2 — 뒤 칸이 없어도 같은 접힘·고지)
  *   3. 건축물 존재 여부 (없으면 → 종합합산)
  *   4. 철거·멸실 후 유예기간 이내 특례 확인 (기간은 과세기준일 시행본 — `demolishedStatusPeriodMonths`)
- *   5. 기준면적 내/초과 면적 분리
+ *   5. 기준면적 내/초과 면적 분리 · 저가 건축물 부속토지 제외(영 §101①2호 나목·다목 — `property-separate-low-value.ts`)
  *
  * 핵심 원칙:
  *   - 합산: 동일 납세자 별도합산 토지 공시지가 합산(이 다필지 함수는 전국 합산 후 지자체 안분 — 법문의 관할구역 단위 부합성 미판정, V-16)
@@ -36,168 +36,30 @@ import { propertyBuildingPermitHolds } from "./property-separate-requirements";
 import { PROPERTY_BUILDING_PERMIT_NO_NOTICE } from "./property-separate-requirements";
 import { PROPERTY_BUILDING_PERMIT_UNKNOWN_NOTICE } from "./property-separate-requirements";
 import { resolvePropertyTaxBaseDate } from "./property-separate-requirements";
-import type { PropertyDemolishedKind } from "./property-separate-requirements";
-import type { PropertyDemolishedVerdict } from "./property-separate-requirements";
-import type { PropertyRequirementFact } from "./property-separate-requirements";
 import { format } from "./utc-date";
+import { round2 } from "./area-utils";
 import { parseISO } from "./utc-date";
+import type {
+  SeparateAggregateLandItem,
+  SeparateAggregateInput,
+  LandSeparateCheckResult,
+  LandDemolishedVerdictEcho,
+  JurisdictionSeparateAllocation,
+  SplitResult,
+  SeparateAggregateResult,
+} from "./separate-aggregate-land.types";
+import { walkLowValueBuilding, propertyLowValueNotices } from "./property-separate-low-value";
 
-// ============================================================
-// 타입 정의
-// ============================================================
-
-/**
- * 용도지역 코드 — 「지방세법 시행령」 제101조 제2항 [표] 구분.
- *
- * 배율 정본은 `local-tax-zone-multiplier.ts`. 주거지역은 전용(5배)·일반(4배)·준주거(3배)가
- * 모두 달라 통합 `residential` 키로는 배율을 결정할 수 없으므로 **세분 값만 허용**한다.
- */
-export type ZoningDistrict =
-  | "exclusive_residential" // 전용주거지역 5배
-  | "semi_residential"      // 준주거지역 3배
-  | "commercial"            // 상업지역 3배
-  | "general_residential"   // 일반주거지역 4배
-  | "industrial"            // 공업지역 4배
-  | "green"                 // 녹지지역 7배
-  | "unplanned"             // 미계획지역 4배
-  | "management"            // 관리지역 (도시지역 외) 7배
-  | "agricultural"          // 농림지역 (도시지역 외) 7배
-  | "nature_preserve";      // 자연환경보전지역 (도시지역 외) 7배
-
-/** 단일 필지 입력 */
-export interface SeparateAggregateLandItem {
-  /** 필지 식별자 */
-  id: string;
-  /** 관할 지자체 코드 */
-  jurisdictionCode: string;
-  /** 토지 면적 (㎡) */
-  landArea: number;
-  /** 개별공시지가 (원/㎡) */
-  officialLandPrice: number;
-  /** 용도지역 — 배율을 읽을 때만 필수(비철거 · 철거 건축물 ∧ 2024.6.1.~ — PSA-E2 Q-8). 읽는데 없으면 입구(⑧·⑫)가 막고 엔진은 던진다 */
-  zoningDistrict?: ZoningDistrict;
-  /** 건축물 바닥면적 (㎡) — 기준면적 계산 기초 */
-  buildingFloorArea?: number;
-  /** 공장용지 여부 */
-  isFactory?: boolean;
-  /** 공장입지기준면적 (㎡) — 공장용지의 별도합산 한도 */
-  factoryStandardArea?: number;
-  /** 건축물 철거 여부 */
-  demolished?: boolean;
-  /** 철거일 (YYYY-MM-DD) */
-  demolishedDate?: string;
-  /**
-   * 철거 요건 입력(PSA-E2 · 영 §103의2) — 철거된 것의 종류와 사실 칸 5종. `demolished`일 때 `demolishedKind`는 필수(없으면 종합합산 + 확인 필요).
-   * 사실 칸은 사슬 걷기(`propertyDemolishedChain`)가 읽는 칸만 읽는다(앞 답이 접힘을 확정한 뒤 칸 등 읽히지 않은 칸의 stale 값은 판정을 바꾸지 못한다).
-   */
-  demolishedKind?: PropertyDemolishedKind;
-  demolishedPermit?: PropertyRequirementFact;
-  demolishedOtherUse?: PropertyRequirementFact;
-  demolishedVacantHouse?: PropertyRequirementFact;
-  demolishedPublicUse?: PropertyRequirementFact;
-  demolishedPublicUsePaid?: PropertyRequirementFact;
-  /**
-   * 본 경로(비철거) 건축물의 허가·사용승인 요건(PSA-E3 · 영 §101① 단서 — 공장용·영업용 건축물 공통). 과세기준일 2011.6.1.~에서 `yes`가 아니면
-   * 별도합산 불성립 → 종합합산 이관(미선택·모름 포함 — 엔진 직접 호출은 던지지 않고 접는다. 입구 차단은 ⑧·⑫). 철거 필지는 `demolishedPermit`이 맡아 읽지 않는다.
-   */
-  buildingPermit?: PropertyRequirementFact;
-  /** 과세기준일 (YYYY-MM-DD, 기본: 당해년도 6월 1일) */
-  taxBaseDate?: string;
-}
-
-/** 별도합산 계산 입력 */
-export interface SeparateAggregateInput {
-  /** 납세자 식별자 */
-  taxpayerId: string;
-  /** 과세연도 */
-  targetYear: number;
-  /** 전국 보유 별도합산 대상 토지 목록 */
-  landList: SeparateAggregateLandItem[];
-  /** 전년도 세부담 상당세액 (세부담상한용, 없으면 상한 미적용) */
-  previousYearTax?: number;
-}
-
-/** 단일 필지 별도합산 판정 결과 */
-export interface LandSeparateCheckResult {
-  landId: string;
-  /** 별도합산 인정 여부 */
-  isSeparateAggregate: boolean;
-  /** 별도합산 인정 면적 (㎡) */
-  recognizedArea: number;
-  /** 종합합산 이관 초과 면적 (㎡) */
-  excessArea: number;
-  /** 적용 기준면적 (㎡) */
-  baseArea: number;
-  /** 적용 배율 (공장: 0 = 공장입지기준면적 직접 적용) */
-  multiplier: number;
-  /** 철거 특례 적용 여부 */
-  demolishedGraceApplied: boolean;
-  /** 판정 근거 법령 상수 */
-  legalBasis: string;
-  /** 경고 메시지 */
-  warnings: string[];
-  /** 본 경로 허가·사용승인 요건에 걸려 종합합산으로 접었는가(PSA-E3 · 영 §101① 단서) — 비철거 필지에서만 true */
-  buildingPermitFolded?: boolean;
-  /** 철거 특례 판정 echo(PSA-E2) — 철거 필지에서만. 접힘 사유·적용 기간·읽은 칸 집합(UI 결과 표시용 — 판정 불변) */
-  demolishedVerdict?: LandDemolishedVerdictEcho;
-}
-
-/** `judgePropertyDemolishedLand` 결과 중 화면·이관 사유 매핑이 읽는 부분 */
-export type LandDemolishedVerdictEcho = Pick<
-  PropertyDemolishedVerdict,
-  "kind" | "foldReason" | "inputAt" | "periodMonths" | "periodAllKinds" | "areaClauseApplied" | "vacantHouseExtensionUnconfirmed" | "required"
->;
-
-/** 지자체별 안분 결과 */
-export interface JurisdictionSeparateAllocation {
-  jurisdictionCode: string;
-  /** 해당 지자체 별도합산 인정분 공시지가 합계 */
-  allocatedOfficialValue: number;
-  /** 안분 비율 (0~1) */
-  allocationRatio: number;
-  /** 안분 세액 (원) */
-  allocatedTax: number;
-}
-
-/** 면적·가액 분리 결과 */
-export interface SplitResult {
-  landId: string;
-  /** 별도합산 인정분 공시지가 (원) */
-  separateOfficialValue: number;
-  /** 종합합산 이관분 공시지가 (원) */
-  excessOfficialValue: number;
-}
-
-/** 별도합산과세 계산 최종 결과 */
-export interface SeparateAggregateResult {
-  // ── 필지별 판정 ──
-  landChecks: LandSeparateCheckResult[];
-
-  // ── 별도합산 집계 ──
-  /** 별도합산 인정분 공시지가 합계 */
-  totalSeparateOfficialValue: number;
-  /** 종합합산 이관분 공시지가 합계 (초과분) */
-  totalExcessOfficialValue: number;
-  /** 공정시장가액비율 (0.70) */
-  fairMarketValueRatio: number;
-  /** 전국 합산 별도합산 과세표준 (원) */
-  taxBase: number;
-
-  // ── 세액 계산 ──
-  /** 산출세액 (누진세율 적용) */
-  grossTax: number;
-  /** 세부담상한 적용 후 세액 */
-  taxAfterCap: number;
-  /** 적용 상한율 (1.50, 미적용 시 undefined) */
-  appliedCapRate?: number;
-
-  // ── 지자체별 안분 ──
-  jurisdictionAllocation: JurisdictionSeparateAllocation[];
-
-  // ── 메타 ──
-  legalBasis: string[];
-  warnings: string[];
-}
+export type {
+  ZoningDistrict,
+  SeparateAggregateLandItem,
+  SeparateAggregateInput,
+  LandSeparateCheckResult,
+  LandDemolishedVerdictEcho,
+  JurisdictionSeparateAllocation,
+  SplitResult,
+  SeparateAggregateResult,
+} from "./separate-aggregate-land.types";
 
 // ============================================================
 // P4-04: isSeparateAggregateLand — 4단계 판정
@@ -351,13 +213,31 @@ export function isSeparateAggregateLand(
     };
   }
 
-  const recognizedArea = Math.min(land.landArea, baseArea);
-  const excessArea = Math.max(0, land.landArea - baseArea);
+  // §101①2호 나목·다목 — 걸리면 바닥면적까지만 별도합산(나머지 부속토지는 종합합산)
+  const lowValue = walkLowValueBuilding({
+    taxBaseDate: parseISO(taxBaseDate),
+    isFactory: land.isFactory,
+    permit: land.buildingPermit,
+    landArea: land.landArea,
+    buildingFloorArea: land.buildingFloorArea,
+    buildingStandardValue: land.buildingStandardValue,
+    // 토지 시가표준액은 입력한 공시가격 합계 — 없으면(다필지 직접 호출) 단가 × 면적
+    landStandardValue: land.landStandardValue ?? safeMultiplyArea(land.officialLandPrice, land.landArea),
+    corporateOwned: land.corporateOwned,
+    usedAsWorkplace: land.usedAsWorkplace,
+  });
+  const excludedByLowValue = lowValue.outcome === "na" || lowValue.outcome === "da";
+
+  const recognizedArea = Math.min(land.landArea, excludedByLowValue ? land.buildingFloorArea! : baseArea);
+  const excessArea = excludedByLowValue
+    ? round2(land.landArea - recognizedArea)
+    : Math.max(0, land.landArea - baseArea);
+  warnings.push(...propertyLowValueNotices(lowValue, excessArea));
 
   if (excessArea > 0) {
     warnings.push(
       `토지 ${land.landArea}㎡ 중 ${recognizedArea}㎡는 별도합산, ` +
-      `${excessArea}㎡는 기준면적 초과로 종합합산에 이관됩니다.`,
+      `${excessArea}㎡는 ${excludedByLowValue ? "건축물 시가표준액 요건으로" : "기준면적 초과로"} 종합합산에 이관됩니다.`,
     );
   }
 
@@ -371,6 +251,7 @@ export function isSeparateAggregateLand(
     demolishedGraceApplied: false, // 철거 필지는 위 철거 특례 분기에서 이미 반환했다
     legalBasis: areaLegal,
     warnings,
+    ...(excludedByLowValue && { lowValueExclusion: lowValue.outcome as "na" | "da" }),
   };
 }
 

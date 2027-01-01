@@ -19,6 +19,7 @@ import { demolishedPeriodTextOf } from "@/lib/calc/property-separate-requirement
 import { SeparateAggregateAreaBasis } from "./SeparateAggregateAreaBasis";
 import { SeparateAggregateBuildingPermit } from "./SeparateAggregateBuildingPermit";
 import { SeparateAggregateDemolishedFacts } from "./SeparateAggregateDemolishedFacts";
+import { SeparateAggregateLowValueBuilding } from "./SeparateAggregateLowValueBuilding";
 import { demolishedFormValues } from "./request-body";
 import { nextConfirmed } from "./separate-sequence";
 import { prevAnswerFieldsOf } from "./separate-sequence";
@@ -121,6 +122,9 @@ export function Step2SeparateAggregate({ form, onChange: onFormChange }: Props) 
 
       {/* 기준면적 판정 정보 — 사슬 끝에서만(요구될 때만 그려진다) */}
       {showAreaBasis && <SeparateAggregateAreaBasis form={form} prev={prev} onConfirm={onConfirm} onChange={onChange} />}
+
+      {/* 영 §101①2호 나·다목 — 바닥면적 다음(비율 판정은 엔진 걷기가 읽는 칸만 연다) */}
+      <SeparateAggregateLowValueBuilding form={form} prev={prev} onConfirm={onConfirm} onChange={onChange} />
     </div>
   );
 }

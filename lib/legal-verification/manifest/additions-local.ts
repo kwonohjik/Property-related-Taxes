@@ -303,6 +303,13 @@ export const LOCAL_ADDITIONS: VerificationRule[] = [
     keywords: ["재산세 과세기준일 현재", "사실상 소유하고 있는 자", "납부할 의무", "수탁자"],
     keywordMode: "ALL",
   },
+  {
+    // A-5 — 영 §101①2호 다목의 「사업장」 정의(`PROPERTY_SEPARATE.WORKPLACE`). 2027.1.1. 시행본 본문 대조(MST 294261).
+    id: "PROPERTY_SEPARATE.WORKPLACE",
+    citation: "지방세법 §85",
+    keywords: ["인적 설비 또는 물적 설비를 갖추고 사업 또는 사무가 이루어지는 장소"],
+    keywordMode: "ALL",
+  },
   // 신탁재산 납세의무자(구 "지방세법 §107의2" 인용)는 현행 §107②5호 → PROPERTY.TAXPAYER(§107)가 검증 커버.
   {
     id: "PROPERTY.NON_TAXABLE",

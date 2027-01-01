@@ -326,6 +326,9 @@ export const LOCAL_DECREE_ADDITIONS: VerificationRule[] = [
     id: "LOCAL_DECREE.SEPARATE_AGGREGATE_LAND",
     citation: "지방세법 시행령 §101",
     keywords: [
+      // A-5 — ①2호 다목(대통령령 제37060호 · 2027.1.1.): `PROPERTY_SEPARATE.LOW_VALUE_BUILDING_DA`
+      "100분의 2 이상 100분의 5 미만인 건축물의 부속토지",
+      "법인이 소유한 토지로서 해당 건축물을 법 제85조제1항제10호에 따른 사업장으로 사용하지 않는 토지만 해당한다",
       "별도합산과세대상 토지의 범위",
       "공장용 건축물의 부속토지",
       "용도지역별 적용배율",
