@@ -57,8 +57,11 @@ export function GiftRowInheritanceTaxField({
       ? gift.corporateGiftComputedTax ?? 0
       : displayGiftTaxPaid;
   // 이력 행이라도 영리법인 ⑩a 0·빈칸이면 표시값은 이력 값이 아니라 진입 fallback 추정값이다 — 안내를 붙인다(RO2612 별건 M 리뷰)
+  // 지운 칸(auto · 값 없음)은 벗어나면 자동값이 채워진다 — 그동안에도 안내를 남긴다. 벗어나는 순간 안내가 생기면 아래 토글이
+  // 밀려 첫 클릭이 빗나간다
+  const cleared = gift.priorGiftTaxSource === "auto" && !(isCorporate ? gift.corporateGiftComputedTax : gift.giftTaxPaid);
   const showAutoBadge =
-    !userTouchedTax && (!historyTaxLocked || corpNeedsFallback) && taxValue > 0 && specialDirectTaxReason === null;
+    (cleared || (!userTouchedTax && (!historyTaxLocked || corpNeedsFallback) && taxValue > 0)) && specialDirectTaxReason === null;
   return (
     <div className="space-y-1">
       <CurrencyInput

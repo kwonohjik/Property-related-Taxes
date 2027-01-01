@@ -85,6 +85,13 @@ test("PGZ-2: 세액 칸을 지우면 자동값이 다시 채워지고 요청에 
   // 지운 채 칸 아래 토글을 바로 눌러도 한 번에 켜진다(벗어나며 안내문이 생겨도 클릭이 빗나가지 않는다)
   const timeBarred = dialog.getByRole("switch", { name: /부과제척기간 만료/ });
   await clear();
+  // 벗어날 때 칸 아래가 밀리면 누르는 도중 토글이 자리를 옮겨 첫 클릭이 사라진다
+  const top = async () => (await timeBarred.boundingBox())!.y;
+  const before = await top();
+  await timeBarred.focus();
+  await expect(taxField).toHaveValue("80,000,000");
+  expect(await top()).toBe(before);
+  await clear();
   await timeBarred.click();
   await expect(timeBarred).toBeChecked();
   await expect(taxField).toHaveValue("80,000,000");
