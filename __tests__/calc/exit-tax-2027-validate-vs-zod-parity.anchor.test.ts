@@ -213,6 +213,34 @@ const GRID: Case[] = [
     }),
     blocked: false,
   },
+  // ── ST-66 2026 출국 종목별 실제 양도 ──
+  {
+    name: "G-31 2026 출국 · 종목별 방식 · 부분 양도 통과",
+    form: exitForm({
+      etDepartureDate: "2026-12-31",
+      etActualTransferMode: "per_holding",
+      etHoldings: [H1({ actualTransfer: act({ shareCount: "5,000", pricePerShare: "40,000" }) })],
+    }),
+    blocked: false,
+  },
+  {
+    name: "G-32 2026 출국 · 종목별 방식 · 보유 주식 수 초과 → 엔진 차단",
+    form: exitForm({
+      etDepartureDate: "2026-12-31",
+      etActualTransferMode: "per_holding",
+      etHoldings: [H1({ actualTransfer: act({ shareCount: "10,001", pricePerShare: "40,000" }) })],
+    }),
+    blocked: true,
+  },
+  {
+    name: "G-33 2026 출국 · 제외 국외종목에 실제 양도 + 종목별 방식 → 엔진 차단",
+    form: exitForm({
+      etDepartureDate: "2026-12-31",
+      etActualTransferMode: "per_holding",
+      etHoldings: [H1(), F1({ actualTransfer: F1_SOLD })],
+    }),
+    blocked: true,
+  },
 ];
 
 /** ⑧이 더 엄격한 합의된 케이스 — ⑫(엔진 판정만)는 통과시킨다 */
@@ -229,7 +257,7 @@ const STRICTER: Case[] = [
     blocked: true,
   },
   {
-    name: "S-6 2026 출국 + 종목별 입력이 남음 — 전역만 쓰는 구간",
+    name: "S-6 2026 출국 + 종목 공통(기본) 방식인데 종목별 입력이 남음 — ④가 싣지 않고 ⑧이 막는다",
     form: exitForm({
       etDepartureDate: "2026-12-31",
       etHoldings: [H1({ actualTransfer: act({ shareCount: "5,000", pricePerShare: "40,000" }) })],

@@ -9,6 +9,7 @@
  * 결과 산식은 한국어 풀어쓰기(변수 약어 없음), 숫자 끝 「원」 표기 없음, 금액 칸은 고정폭·우측정렬(`AmountLine`).
  * 중립 표현만 쓴다 — 하락분이 0이면 «0»이라고만 보이고 유리/불리 표현을 쓰지 않는다.
  * 확인 필요 고지(환산 기준일·혼합 조정공제·하락분 종목별 비교·외국납부세액 한도)는 엔진 `warnings`가 «주의사항»으로 보인다.
+ * 1호·2호 「구분」 표현은 2027.1.1. 이후 출국분(`exitTaxRegime === "from2027"`)에만 쓴다 — 그 전 출국분에는 구분이 없다.
  */
 
 import type { ExitTaxResult } from "@/lib/tax-engine/stock-transfer/types/exit-tax.types";
@@ -23,6 +24,7 @@ export function ExitTaxActualTransferSection({ result }: { result: ExitTaxResult
   const lots = (result.holdingDetails ?? []).filter((d) => d.actualTransfer !== undefined);
   if (lots.length === 0) return null;
   const buckets = (result.bucketDetails ?? []).filter((b) => b.adjustmentDeduction !== undefined);
+  const from2027 = result.exitTaxRegime === "from2027";
 
   return (
     <div
@@ -39,7 +41,7 @@ export function ExitTaxActualTransferSection({ result }: { result: ExitTaxResult
           <div key={d.id} className="space-y-0.5" data-testid={`exit-actual-lot-${d.id}`}>
             <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">
               {d.stockName}
-              {d.rateBucket ? ` · §118의11 ${BUCKET_SHORT[d.rateBucket]}` : ""}
+              {from2027 && d.rateBucket ? ` · §118의11 ${BUCKET_SHORT[d.rateBucket]}` : ""}
             </p>
             <AmountLine label="실제 양도한 주식 수" value={`${a.soldShareCount.toLocaleString("ko-KR")}주`} />
             <AmountLine
@@ -72,15 +74,22 @@ export function ExitTaxActualTransferSection({ result }: { result: ExitTaxResult
       {buckets.length > 0 && (
         <div className="space-y-1 border-t border-emerald-200 pt-2 dark:border-emerald-800/60" data-testid="exit-actual-bucket-adjustments">
           <p className="text-xs font-semibold text-slate-600 dark:text-slate-400">
-            세율 구분별 조정공제 = 구분 산출세액 − (구분 과세표준 − 구분 하락분)에 대한 산출세액
+            {from2027
+              ? "세율 구분별 조정공제 = 구분 산출세액 − (구분 과세표준 − 구분 하락분)에 대한 산출세액"
+              : "조정공제 = 산출세액 − (과세표준 − 하락분 합)에 대한 산출세액 (§118의12①)"}
           </p>
           {buckets.map((b) => (
             <div key={b.bucket} className="space-y-0.5" data-testid={`exit-actual-bucket-${b.bucket}`}>
-              <p className="text-xs font-medium text-slate-700 dark:text-slate-300">§118의11 {BUCKET_SHORT[b.bucket]}</p>
-              <AmountLine label="구분 과세표준" value={b.taxBase} />
-              <AmountLine label="구분 양도가액 하락분 (이 구분 종목의 하락분 합)" value={b.priceDrop ?? 0} />
-              <AmountLine label="구분 산출세액" value={b.calculatedTax} />
-              <AmountLine label="구분 조정공제" value={b.adjustmentDeduction ?? 0} strong />
+              {from2027 && (
+                <p className="text-xs font-medium text-slate-700 dark:text-slate-300">§118의11 {BUCKET_SHORT[b.bucket]}</p>
+              )}
+              <AmountLine label={from2027 ? "구분 과세표준" : "과세표준"} value={b.taxBase} />
+              <AmountLine
+                label={from2027 ? "구분 양도가액 하락분 (이 구분 종목의 하락분 합)" : "양도가액 하락분 (양도한 종목의 하락분 합)"}
+                value={b.priceDrop ?? 0}
+              />
+              <AmountLine label={from2027 ? "구분 산출세액" : "산출세액"} value={b.calculatedTax} />
+              <AmountLine label={from2027 ? "구분 조정공제" : "조정공제"} value={b.adjustmentDeduction ?? 0} strong />
             </div>
           ))}
         </div>

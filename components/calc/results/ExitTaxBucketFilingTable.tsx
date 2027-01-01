@@ -24,6 +24,7 @@ import type {
   ExitTaxResult,
 } from "@/lib/tax-engine/stock-transfer/types/exit-tax.types";
 import { BUCKET_SHORT } from "./ExitTaxBucketCard";
+import { exitForeignLocalTaxNote } from "@/components/calc/stock-transfer/stock-filing-annotations";
 import { fmt } from "./exit-tax-result-parts";
 import { PRINT_LANDSCAPE_SHEET } from "@/lib/print/landscape-sheet";
 
@@ -221,7 +222,12 @@ export function exitBucketFilingAnnotationLines(result: ExitTaxResult): string[]
     ...(has(result.adjustmentDeduction) ? ["⑰ 기신고·결정·경정세액, 조정공제 — §118의12①"] : []),
     ...(result.localIncomeTaxAlternative !== undefined
       ? [
-          `지방소득세: 국외주식(§118의11 2호) 과세분은 지방세법 §103의3⑧ 표를 과세표준에 직독한 값(${fmt(result.localIncomeTax)}), 10원 미만 절사. 참고값 — 산출세액 × 10%는 ${fmt(result.localIncomeTaxAlternative)}이며, 표가 호 구분 없는 단일표라 두 값이 다를 수 있어 확인 필요.`,
+          exitForeignLocalTaxNote({
+            localIncomeTax: result.localIncomeTax,
+            alternative: result.localIncomeTaxAlternative,
+            beforeCredit: result.localIncomeTaxBeforeCredit,
+            credit: result.localIncomeTaxCredit,
+          }),
         ]
       : []),
   ];

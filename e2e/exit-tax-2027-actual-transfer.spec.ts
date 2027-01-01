@@ -8,6 +8,7 @@
  *   F1 단독 · 2027-01-01 출국 → 산출세액 (920,000,000 − 2,500,000) × 20% = 183,500,000
  *   전량 양도 — 외화 1,000 × 실제 양도일 기준환율 1,200 = 1,200,000,000 → 하락분 200,000,000 × 20% = 조정공제 40,000,000 → 경정 후 143,500,000
  *   400주 양도 — 판 부분 560,000,000 · 실제 480,000,000 → 하락분 80,000,000 × 20% = 조정공제 16,000,000
+ *   지방소득세(전량 양도) — §103의3⑧ 표 21,437,500 − 조정공제 40,000,000 × 10% = 17,437,500 → 총 납부세액 160,937,500
  *
  * ⑫⑬⑭는 TypeScript가 못 잡는다 — 요청 body에 `holdings[].actualTransfer`가 실리는지 Network로 직접 본다.
  * 2026 이전 출국 회귀(교재 갑 41,875,000)는 `exit-tax-2026-departure-regression.spec.ts`가 따로 지킨다.
@@ -104,6 +105,15 @@ test.describe("국외전출세 2027.1.1. 이후 출국 — 종목별 실제 양�
     await expect(page.getByTestId("exit-actual-bucket-clause2b")).toContainText("40,000,000");
     await expect(rowOf(page, ADJ_LABEL)).toContainText("40,000,000");
     await expect(rowOf(page, "경정 후 최종세액 = 산출세액 − 조정공제 − 외국납부세액공제")).toContainText("143,500,000");
+    // ST-67 — 지방소득세에도 경정 공제의 10%(지특법 §167의2①)
+    await expect(rowOf(page, "지방 산출세액 = 과세표준에 지방세법 §103의3⑧ 표 적용")).toContainText("21,437,500");
+    await expect(
+      rowOf(page, "지방소득세 세액공제 = (조정공제 + 외국납부세액공제 + 비거주자 세액공제) × 10% (지방세특례제한법 §167의2①)"),
+    ).toContainText("4,000,000");
+    await expect(
+      rowOf(page, "지방소득세 = 지방 산출세액 − 지방소득세 세액공제 (0보다 작으면 0 · 10원 미만 절사)"),
+    ).toContainText("17,437,500");
+    await expect(rowOf(page, "총 납부세액 = 결정세액 + 지방소득세")).toContainText("160,937,500");
     // 엔진 warnings — 환산 기준일 «확인 필요»
     await expect(page.getByText("환산 기준일은 법령").first()).toBeVisible();
 
