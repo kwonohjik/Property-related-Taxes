@@ -13,6 +13,9 @@
  * 값을 바꾸지 않고 막는다(특례 표시를 몰래 일반 증여로 바꾸면 입력과 계산이 달라진다).
  */
 import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
+import { FAMILY_BUSINESS_GIFT_AMENDED_FROM } from "@/lib/calc/family-business-gift-amendment";
+import { FAMILY_BUSINESS_GIFT_AMENDED_MESSAGE } from "@/lib/calc/family-business-gift-amendment";
+import { FAMILY_BUSINESS_GIFT_AMENDED_PRIOR_MESSAGE } from "@/lib/calc/family-business-gift-amendment";
 import { GIFT } from "@/lib/tax-engine/legal-codes";
 import { exclusionClause } from "@/lib/tax-engine/gift-special-exclusion-gate";
 import { STARTUP_FUND_ERAS } from "@/lib/tax-engine/special-treatment-eras";
@@ -57,12 +60,18 @@ const MESSAGES: Record<SpecialTreatmentKind, string> = {
     `(${TAX_CREDIT.FAMILY_BUSINESS_ENACTMENT_ADDENDA}). 증여일을 확인하고, 그 전 증여는 일반 증여로 입력하세요.`,
 };
 
-/** 신설 전이면 차단 문구, 아니면 null */
+/** 2027.7.1. 개정 §30의6 구간의 가업승계 특례인가 */
+function familyBusinessAmendedGift(type: SpecialTreatmentKind | "" | undefined, giftDate: string | undefined): boolean {
+  return type === "family_business" && !!giftDate && ISO_DATE.test(giftDate) && giftDate >= FAMILY_BUSINESS_GIFT_AMENDED_FROM;
+}
+
+/** 금번 증여 — 신설 전이거나 2027.7.1. 개정 가업승계이면 차단 문구, 아니면 null */
 export function specialTreatmentEraMessage(
   type: SpecialTreatmentKind | "" | undefined,
   giftDate: string | undefined,
 ): string | null {
-  return specialTreatmentBeforeEnactment(type, giftDate) ? MESSAGES[type as SpecialTreatmentKind] : null;
+  if (specialTreatmentBeforeEnactment(type, giftDate)) return MESSAGES[type as SpecialTreatmentKind];
+  return familyBusinessAmendedGift(type, giftDate) ? FAMILY_BUSINESS_GIFT_AMENDED_MESSAGE : null;
 }
 
 /** 사전증여 1회차 — 상속 ⑧ `validatePriorGift`와 ⑫ `priorGiftSchema` 공용 */
@@ -70,6 +79,7 @@ export function checkSpecialTreatmentEraRule(gift: {
   giftDate?: string;
   specialTreatmentType?: SpecialTreatmentKind;
 }): string | null {
+  if (familyBusinessAmendedGift(gift.specialTreatmentType, gift.giftDate)) return FAMILY_BUSINESS_GIFT_AMENDED_PRIOR_MESSAGE;
   return specialTreatmentEraMessage(gift.specialTreatmentType, gift.giftDate);
 }
 
