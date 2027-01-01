@@ -108,7 +108,7 @@ function isPre16855HousingRateForm(form: FormState, rateBasisValue: number): boo
 }
 
 /**
- * 시행령 §28의2 중과 제외 주택 여부 — 엔진 판정 함수(1호 저가·17호 미분양·2~16·18호 선택)를 ④와 같은 입력으로 부른다.
+ * 시행령 §28의2 중과 제외 주택 여부 — 엔진 판정 함수(1호 저가·17호 미분양·2~16·18·19호 선택)를 ④와 같은 입력으로 부른다.
  * 취득일을 모르면 판정하지 않는다(엔진은 오늘 날짜로 대신하지만 예상 세율은 입력 전 값을 단정하지 않는다).
  */
 function isSection28_2Excluded(form: FormState, acqValue: number): boolean {

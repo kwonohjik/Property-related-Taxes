@@ -78,10 +78,18 @@ describe("결과 — 중과세율 결정 흐름에 §28의2 단계", () => {
       reportedPrice: 500_000_000, standardValue: 500_000_000, contractDate: "2026-11-01", balancePaymentDate: "2026-11-01",
       ...x,
     }) as AcquisitionTaxInput;
-  const row = () => screen.getByText("중과 제외 주택 (§28의2 2~18호)").closest("button")!.textContent ?? "";
+  const row = () => screen.getByText("중과 제외 주택 (§28의2 2~19호)").closest("button")!.textContent ?? "";
 
   it("5호를 고르면 「배제」", () => {
     render(<SurchargeFlowDiagram result={calcAcquisitionTax(input({ acquiredHouseExclusion: "5" }))} />);
+    expect(row()).toContain("배제");
+    expect(row()).not.toContain("미해당");
+  });
+
+  it("19호(2027.1.1. 신설)를 고르면 2~19호 단계가 「배제」", () => {
+    render(<SurchargeFlowDiagram result={calcAcquisitionTax(input({
+      acquiredHouseExclusion: "19", contractDate: "2027-01-01", balancePaymentDate: "2027-01-01",
+    }))} />);
     expect(row()).toContain("배제");
     expect(row()).not.toContain("미해당");
   });
