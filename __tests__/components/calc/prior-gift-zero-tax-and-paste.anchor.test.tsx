@@ -2,7 +2,7 @@
  * 상속 모드 사전증여 세액 칸 — 직접 넣은 0원 · 증여재산가액을 한 번에 바꾼 때의 과세표준 (2026-12-29)
  *
  * [Z] §54 재해손실공제로 증여세가 0원인 회차: 세액 칸에 0을 넣으면 「직접 넣은 값」(manual)이다. 종전에는 0을 자동값(auto)으로
- *     표시해, 다른 사전증여 행을 고치면 §54를 모르는 자동값으로 돌아갔다. 빈칸(지움)은 종전대로 자동 복귀.
+ *     표시해, 다른 사전증여 행을 고치면 §54를 모르는 자동값으로 돌아갔다. 빈칸(지움)은 자동 복귀(칸을 벗어나거나 닫을 때).
  *     §28① 「증여 당시의 그 증여재산에 대한 증여세산출세액」 — 그 회차 값이 0이면 0이다.
  * [P] 붙여넣기처럼 가액이 한 번에 바뀌어도, 한 글자씩 칠 때와 같은 세액이어야 한다. 종전에는 고치기 전 과세표준(이력 행)이
  *     이번 계산의 §53 공제 상한으로 섞였다.
@@ -89,15 +89,16 @@ describe("[Z] 직접 넣은 0원은 자동값으로 덮지 않는다", () => {
     expect(last(on)[0]).toMatchObject({ giftDate: "2019-06-01", giftTaxPaid: 0, priorGiftTaxSource: "manual" });
   });
 
-  it("빈칸(지움)은 종전대로 auto — 다시 열어 고치면 자동값", async () => {
+  it("빈칸(지움)은 auto — 닫으면 자동값이 채워지고, 가액을 고치면 따라간다", async () => {
     const on = vi.fn();
     render(<Harness initial={[iRow({ giftAmount: 2 * EOK, giftTaxPaid: 35_000_000, priorGiftTaxSource: "manual" })]} onChange={on} />);
     let d = await open(0);
     fireEvent.change(taxField(d), { target: { value: "" } });
     expect(last(on)[0]).toMatchObject({ giftTaxPaid: 0, priorGiftTaxSource: "auto" });
     await close(d);
+    expect(last(on)[0]).toMatchObject({ giftTaxPaid: 20_000_000, priorGiftTaxSource: "auto" });
     d = await open(0);
-    expect(taxField(d).value).toBe("");
+    expect(taxField(d).value).toBe("20,000,000");
     paste(amountField(d), 2.1 * EOK);
     expect(last(on)[0]).toMatchObject({ giftTaxPaid: 22_000_000, priorGiftTaxSource: "auto" });
   });

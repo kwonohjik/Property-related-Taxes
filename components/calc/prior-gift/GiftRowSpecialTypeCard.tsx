@@ -41,6 +41,7 @@ export function GiftRowSpecialTypeCard({
   deathDate,
   onTypeChange,
   onSpecialTaxChange,
+  onSpecialTaxBlur,
   onFamilyBusinessYearsChange,
   onStartupNewHiresChange,
 }: {
@@ -57,6 +58,7 @@ export function GiftRowSpecialTypeCard({
   deathDate?: string;
   onTypeChange: (v: PriorGiftSpecialTypeOption) => void;
   onSpecialTaxChange: (v: string) => void;
+  onSpecialTaxBlur?: () => void;
   /** 2023.1.1. 이후 가업승계 행 영위기간 칸 — 빈칸이면 undefined(한도 검사는 10년 기준) */
   onFamilyBusinessYearsChange: (years: number | undefined) => void;
   /** 2016.1.1. 이후 창업자금 행 신규 고용 토글 — 꺼지면 undefined(한도 검사는 낮은 한도) */
@@ -128,6 +130,7 @@ export function GiftRowSpecialTypeCard({
               : priorGiftTaxFieldValue(gift, displayGiftTaxPaid)
           }
           onChange={onSpecialTaxChange}
+          onBlur={onSpecialTaxBlur}
           hint={
             showGiftPhaseA
               ? `과거 특례분을 합산할 때 그 회차에 낸 특례 증여세 — 합산한 특례 산출세액에서 뺍니다(${GIFT.PRIOR_TAX_CREDIT} 납부세액공제 — ${GIFT.PRIOR_TAX_CREDIT_LIMIT_FORMULA} 한도 안, 음수면 0).`

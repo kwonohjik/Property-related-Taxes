@@ -46,6 +46,8 @@ export interface CurrencyInputProps {
   label: string;
   value: string;
   onChange: (v: string) => void;
+  /** 입력칸을 벗어날 때 */
+  onBlur?: () => void;
   placeholder?: string;
   required?: boolean;
   hint?: string;
@@ -66,6 +68,7 @@ export function CurrencyInput({
   label,
   value,
   onChange,
+  onBlur,
   placeholder = "금액 입력",
   required = false,
   hint,
@@ -115,6 +118,7 @@ export function CurrencyInput({
 
   function handleBlur() {
     setFocused(false);
+    onBlur?.();
   }
 
   return (

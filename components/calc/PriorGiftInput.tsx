@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { GiftRowEditor } from "@/components/calc/prior-gift/GiftRowEditor";
 import { corporateHistoryUnlinkSource } from "@/lib/calc/prior-gift-auto-tax";
 import { refreshAggregatedPriorGiftTaxes } from "@/lib/calc/prior-gift-auto-tax";
+import { restoreClearedPriorGiftTaxes } from "@/lib/calc/prior-gift-auto-tax";
 import { PriorGiftTableView } from "@/components/calc/prior-gift/PriorGiftTableView";
 import { AggregationSummary } from "@/components/calc/prior-gift/AggregationSummary";
 import { isAggregationDonor } from "@/lib/tax-engine/gift-prior-aggregation";
@@ -280,7 +281,11 @@ export function PriorGiftInput({
       <Dialog
         open={selectedGift !== null}
         onOpenChange={(open) => {
-          if (!open) setSelectedIndex(null);
+          if (open) return;
+          // 세액 칸을 지운 채 Esc로 닫으면 blur가 없다 — 닫을 때도 자동값을 채운다
+          const restored = mode === "inheritance" ? restoreClearedPriorGiftTaxes(gifts, heirs) : gifts;
+          if (restored.some((g, i) => g.giftTaxPaid !== gifts[i].giftTaxPaid)) onChange(restored);
+          setSelectedIndex(null);
         }}
       >
         <DialogContent className="sm:max-w-[min(50.4rem,calc(100%-2rem))] w-full p-0" showCloseButton={false}>
@@ -355,7 +360,7 @@ export function PriorGiftInput({
         사전증여 추가
       </button>
 
-      <AggregationSummary gifts={gifts} mode={mode} deathDate={currentDeathDate} />
+      <AggregationSummary gifts={gifts} mode={mode} deathDate={currentDeathDate} heirs={heirs} />
     </div>
   );
 }

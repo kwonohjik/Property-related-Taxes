@@ -382,7 +382,7 @@ export function InheritanceTaxForm() {
     // 특례 행에 남은 예전 일반 산식 자동값 → 증여일 시행본 특례 자동값 (결정 2-2 ② — 표시 GiftRowEditor·AggregationSummary와 같은 헬퍼)
     // 결과 화면·PDF(아래 InheritanceTaxResultView priorGifts)도 같은 정제본을 읽는다 — 명세의 기납부 칸 = 엔진 공제 입력.
     const filingStatus = resolveInheritanceFilingStatus(form);
-    const normalizedPriorGifts = priorGiftsForFiling(filingStatus, form.isUnderReported, normalizeInheritancePriorGifts(form.priorGifts));
+    const normalizedPriorGifts = priorGiftsForFiling(filingStatus, form.isUnderReported, normalizeInheritancePriorGifts(form.priorGifts, form.heirs));
     // ④ creditInput — 수동 항목은 isManualItemActive 게이팅 (⑧ validate와 동기화).
     // foreignTax / shortTermReinherit 비활성 시 해당 필드 undefined → validate §29·§30 검증 통과.
     // validate.ts의 if(foreignCreditInput) / if(shortTermCreditInput) 분기가 undefined를 무시하므로
@@ -554,7 +554,7 @@ export function InheritanceTaxForm() {
           heirs={form.heirs}
           debtItems={form.debtItems}
           estateItems={[...form.estateItems, ...form.stockItems]}
-          priorGifts={normalizeInheritancePriorGifts(form.priorGifts)}
+          priorGifts={normalizeInheritancePriorGifts(form.priorGifts, form.heirs)}
           exemptions={form.exemptionItems}
           deathDate={form.deathDate}
           presumedItems={form.presumedItems}

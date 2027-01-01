@@ -453,8 +453,9 @@ describe("[L1-T] 다시 열어 수증자를 영리법인 ↔ 일반 수증자로
     donee(d, "h1");
     expect(last(on)[0]).toMatchObject({ beneficiaryType: "heir", doneeRelation: "lineal_descendant", giftTaxPaid: 20_000_000 });
     expect(autoNote(d)).toBe(true);
-    // 토지 20억 결정세액 — 수정 전 이 경로가 만든 기납부 0 행은 ⑧ 통과로 조용히 다르다
-    expect([inhFinalTax([last(on)[0]], 20 * EOK, HEIRS_C), inhFinalTax([{ ...last(on)[0], giftTaxPaid: 0 }], 20 * EOK, HEIRS_C)]).toEqual([43_650_000, 63_050_000]);
+    // 토지 20억 결정세액 — 기납부가 실제 0원(직접 넣은 0)이면 세액이 다르다. auto 표지의 0은 지운 칸이라 자동값으로 계산한다
+    const zero = { ...last(on)[0], giftTaxPaid: 0, priorGiftTaxSource: "manual" as const };
+    expect([inhFinalTax([last(on)[0]], 20 * EOK, HEIRS_C), inhFinalTax([zero], 20 * EOK, HEIRS_C)]).toEqual([43_650_000, 63_050_000]);
     amt(d, 3 * EOK);
     expect(last(on)[0].giftTaxPaid).toBe(40_000_000);
   });
