@@ -25,15 +25,15 @@ const farm = (x: Partial<AcquisitionTaxInput> = {}) =>
 const reasons = (r: ReturnType<typeof calcAcquisitionTax>) =>
   (r.selfCultivationReductionDetail?.ineligibleReasons ?? []).join(" / ");
 
-describe("R1 일몰 — §6① 「2026년 12월 31일까지 경감한다」", () => {
-  it("2026-12-31 취득 → 50% 감면 3,000,000", () => {
-    const r = farm({ balancePaymentDate: "2026-12-31" });
+describe("R1 일몰 — §6① 「2029년 12월 31일까지 경감한다」", () => {
+  it("2029-12-31 취득 → 50% 감면 3,000,000", () => {
+    const r = farm({ balancePaymentDate: "2029-12-31" });
     expect(r.reductionType).toBe("self_cultivation");
     expect(r.reductionAmount).toBe(3_000_000);
   });
 
-  it("2027-01-01 취득 → 감면 없음 + 기한 경과 사유 · 농특세 §4 10호 비과세도 없음", () => {
-    const r = farm({ balancePaymentDate: "2027-01-01" });
+  it("2030-01-01 취득 → 감면 없음 + 기한 경과 사유 · 농특세 §4 10호 비과세도 없음", () => {
+    const r = farm({ balancePaymentDate: "2030-01-01" });
     expect(r.reductionAmount).toBe(0);
     expect(reasons(r)).toContain("감면 기한 경과");
     expect(r.ruralSpecialTax).toBeGreaterThan(0);

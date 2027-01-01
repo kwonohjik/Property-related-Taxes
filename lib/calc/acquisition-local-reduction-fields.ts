@@ -132,7 +132,7 @@ export interface UnsoldAptFlags {
   range: RegionalOutOfRange | undefined;
   /** 카드 노출 — 개인 · 주택 · 매매(분양) */
   visible: boolean;
-  /** 카드 켬 + 취득일이 2025.12.31.~2026.12.31. 안 */
+  /** 카드 켬 + 취득일이 2025.12.31.~2027.12.31. 안 */
   on: boolean;
   outOfRange: boolean;
 }

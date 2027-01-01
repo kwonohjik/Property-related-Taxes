@@ -262,15 +262,15 @@ describe("D2·D3 — 법인 주택 공유물분할: §11①5호라 §13② 괄�
   });
 });
 
-describe("⑥ 사이드바 예상 세율 — 공유물분할은 매매 표준세율(4%·주택 1~3%)이 아니라 §11①5호 2.3%(결과 화면 특례 전 세율과 같게)", () => {
+describe("⑥ 사이드바 예상 세율 — 공유물분할은 매매 표준세율(4%·주택 1~3%)이 아니라 특례를 적용한 결과 세율 0.3%", () => {
   const form: FormState = { ...INITIAL_FORM, propertyType: "building", acquisitionCause: "purchase", acquiredBy: "corporation", reportedPrice: "1,000,000,000", specialRateType: "co_ownership_split" };
-  it("건물 → 2.3% (공유물분할 표준세율) · 특례 없으면 4%", () => {
-    expect(computeAcquisitionSummary(form).estimatedBaseRate).toBe("2.3% (공유물분할 표준세율)");
+  it("건물 → 0.3% (세율특례) · 특례 없으면 4%", () => {
+    expect(computeAcquisitionSummary(form).estimatedBaseRate).toBe("0.3% (세율특례)");
     expect(computeAcquisitionSummary({ ...form, specialRateType: "" }).estimatedBaseRate).toBe("4%");
   });
-  it("개인 1주택·조정 3주택 주택 모두 2.3%(§13의2① 미적용)", () => {
+  it("개인 1주택·조정 3주택 주택 모두 0.3%(§13의2① 미적용)", () => {
     const house: FormState = { ...form, propertyType: "housing", acquiredBy: "individual", houseCountAfter: "1" };
-    expect(computeAcquisitionSummary(house).estimatedBaseRate).toBe("2.3% (공유물분할 표준세율)");
-    expect(computeAcquisitionSummary({ ...house, houseCountAfter: "3", isRegulatedArea: true }).estimatedBaseRate).toBe("2.3% (공유물분할 표준세율)");
+    expect(computeAcquisitionSummary(house).estimatedBaseRate).toBe("0.3% (세율특례)");
+    expect(computeAcquisitionSummary({ ...house, houseCountAfter: "3", isRegulatedArea: true }).estimatedBaseRate).toBe("0.3% (세율특례)");
   });
 });

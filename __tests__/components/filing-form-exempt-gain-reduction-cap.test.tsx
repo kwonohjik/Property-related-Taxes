@@ -4,6 +4,8 @@
  * 계획서: docs/02-design/features/transfer-filing-form-exempt-gain-reduction-cap.plan.md
  * 버그①: 비과세 주택 컬럼 전체·비과세 양도차익 0 (엔진 transferGain=0) → exemptGrossGain echo로 정정.
  * 버그②: 감면세액 컬럼이 reductionAggregated(미cap) 표시 → refCalculatedTax−refDeterminedTax로 자기일관.
+ *   2027-01-01 변경: 감면 칸은 배분 감면(reductionAggregated) — 자산 칸의 합 = 합계 열(bundled-multi-reduction-parity.anchor).
+ *   배분이 산출세액(참고) 이하인 이 픽스처에서는 A-3의 「산출 − 감면 = 결정」이 그대로 성립한다.
  */
 import { describe, it, expect } from "vitest";
 import { calculateTransferTax } from "@/lib/tax-engine/transfer-tax";

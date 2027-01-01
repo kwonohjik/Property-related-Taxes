@@ -99,10 +99,10 @@ describe("V-7 2018 취득 — 괄호 신설 전 (수령일 ≤ 취득일)", () =
   });
 });
 
-describe("V-8 일몰 (2026-12-31)", () => {
-  it("취득 2026-12-31 면제 / 2027-01-01 불성립 3,300,000", () => {
-    expect(V(300_000_000, 100_000_000, 59, { balancePaymentDate: "2026-12-31" }).totalTaxAfterReduction).toBe(0);
-    const r = V(300_000_000, 100_000_000, 59, { balancePaymentDate: "2027-01-01" });
+describe("V-8 일몰 (2029-12-31)", () => {
+  it("취득 2029-12-31 면제 / 2030-01-01 불성립 3,300,000", () => {
+    expect(V(300_000_000, 100_000_000, 59, { balancePaymentDate: "2029-12-31" }).totalTaxAfterReduction).toBe(0);
+    const r = V(300_000_000, 100_000_000, 59, { balancePaymentDate: "2030-01-01" });
     expect(r.totalTaxAfterReduction).toBe(r.totalTax);
     expect(reasons(r)).toContain("감면 기한 경과");
   });

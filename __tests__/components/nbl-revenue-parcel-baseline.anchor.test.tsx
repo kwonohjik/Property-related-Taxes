@@ -5,6 +5,7 @@
  *  - 업종 있는 3건(주차장·도소매·영위 기간 ON)은 토글 카드(`nbl-revenue-parcel-toggle`)가 새로 생긴다 — 그 한 노드를 떼고 비교한다(떼고 남은 마크업 = 도입 전).
  *  - 업종 없는 2건은 토글이 노출되지 않으므로(적용 술어 거짓) 떼지 않고 그대로 같아야 한다.
  * 2026-12-16 재생성: 무조건 사업용 «공익사업으로 협의매수·수용» 토글 제목·설명 변경(집행기준 104의3-168의14-35·36)으로 모든 케이스가 같은 +212자 — 그 파일만 되돌리면 종전 해시와 일치함을 확인했다.
+ * 2027-01-01 재생성: 재산세 분류 칸의 혼재 고지서 안내 문구 변경(「허가·사용승인 미이행 건축물」 토글 안내)으로 모든 케이스가 같은 +27자 — 그 문구만 되돌리면 종전 해시와 일치함을 확인했다.
  * 도입 전 값과 계획 단계(master 기준) 실측값은 앞 3건이 일치했다. 4번째(다필지 ON · 업종 없음)는 계획 단계 입력을 재현하지 못해(정확한 필지 값 미상) 같은 뜻의 두 입력을 새로 떴다.
  */
 import { describe, it, expect, afterEach } from "vitest";
@@ -56,23 +57,23 @@ const revenueRows = ["p1", "p2"].map((id, i) => ({ id, landArea: i === 0 ? "600"
 const CASES: Record<string, { asset: AssetForm; expected: { length: number; sha256: string } }> = {
   "업종=주차장 · 필지별 OFF": {
     asset: land({ ...base, nblRevenueBusinessType: "parking_operation" }),
-    expected: { length: 88539, sha256: "6459e9929d509ea6ddd799152c950536b1f76628398928220f1b1917d499ead7" },
+    expected: { length: 88566, sha256: "66423c56a4e9b46ebef44ecac4a4ed3993c58c83feba4b0571292c1dfb83c044" },
   },
   "업종=도소매 · 필지별 OFF": {
     asset: land({ ...base, nblRevenueBusinessType: "wholesale_retail" }),
-    expected: { length: 91293, sha256: "cca7a5953d3d63a9fc24939f76018109298323f8e1df1ae380ee5d8cbe6ea6f2" },
+    expected: { length: 91320, sha256: "3a64cb87e210f737f49cf847740228d6702fe03a192e49b699bc9f6618a57797" },
   },
   "업종=주차장 + 영위 기간 ON · 필지별 OFF": {
     asset: land({ ...base, nblRevenueBusinessType: "parking_operation", nblRevenuePeriodOn: true }),
-    expected: { length: 110912, sha256: "8d58b8e144ac8eed6987bbf9e08d0519a2667c686ac1b9e090fde9941b3ffd36" },
+    expected: { length: 110939, sha256: "be2e68ede22834001045eaf584cbc3324e2a87502fe891579a7c16212ec32dda" },
   },
   "업종 없음 · 필지별 ON 2필지(토글 비노출)": {
     asset: land({ ...base, nblRevenuePerParcel: true, nblRevenueParcels: revenueRows }),
-    expected: { length: 70508, sha256: "e29effb26a780b222270b4c717f7b12a276404563b595646ec8bf5af10fb36c3" },
+    expected: { length: 70535, sha256: "0533ab810d810bd6a4683a3fcf0fb9b046df91b822563edc24dbe7a243119b2c" },
   },
   "업종 없음 · §168의11⑤ 연접 다필지 2필지": {
     asset: land({ ...base, nblOtherUseParcels: true, nblOtherParcels: [parcel("p1", "600", "2015-03-01", true, "100"), parcel("p2", "400", "2016-03-01", false, "")] }),
-    expected: { length: 76181, sha256: "437ede08a16d0ceb7f80fb82f1fd6e2718d184f86c3c097ed62f112e28bde569" },
+    expected: { length: 76208, sha256: "55594a6fc1ad95fda183aad16bc8dbc89538a2361a281028694e94e2e86a4c7a" },
   },
 };
 

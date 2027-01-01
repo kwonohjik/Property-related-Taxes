@@ -16,6 +16,7 @@ import { calculateProgressiveTax } from "./tax-utils";
 import { TaxCalculationError, TaxErrorCode } from "./tax-errors";
 import { resolveRateBasisAcquisitionDate } from "./transfer-rate-holding-basis";
 import { offsetLossesCore } from "./loss-offset-core";
+import { beatsTieScore, type TieScore } from "./transfer-tax-aggregate-tie-score";
 import { crossLossOffsetRateKey } from "./cross-loss-offset-rate-key";
 import type { ReducibleAfterLoss } from "./transfer-tax-aggregate-reducible-loss-share";
 import type { TaxRatesMap } from "@/lib/db/tax-rates";
@@ -584,7 +585,8 @@ export function tieSearchTruncated(...groupSets: number[][][]): boolean {
 
 /**
  * 동순위 묶음의 순서 후보 중 **납세자에게 가장 유리한** 것(재일46014-1685) — 사용자 결정 Q-1:
- * 총 부담(`totalTax`) 최소 → 결정세액 최소 → `order` 순.
+ * 총 부담(`totalTax`) 최소 → 결정세액 최소 → `order` 순. 총 부담 · 결정세액이 같을 때의 §133 · 산출세액 기준과
+ * 절사 잔액 처리는 `beatsTieScore`(`transfer-tax-aggregate-tie-score.ts`).
  *
  * 후보는 묶음 안 순열이고 `order`로 정렬한 뒤 사전식으로 나열한다 — 세액이 같으면 **먼저 나온 후보**(= `order` 순)를
  * 남긴다. `order`는 호출측이 정한다: 다건은 propertyId 사전순(입력 순서와 무관), 일괄양도는 한계세율 ↓ → 자산 번호 ↑
@@ -597,7 +599,7 @@ export function tieSearchTruncated(...groupSets: number[][][]): boolean {
 export function pickFavorableTieRank(
   groups: number[][],
   order: (a: number, b: number) => number,
-  evaluate: (candidate: TieCandidate) => { totalTax: number; determinedTax: number },
+  evaluate: (candidate: TieCandidate) => TieScore,
   reducibleGroups: number[][] = [],
 ): TieCandidate {
   const ranksOf = (gs: number[][]): Map<number, number>[] => {
@@ -629,10 +631,7 @@ export function pickFavorableTieRank(
   let bestScore = evaluate(best);
   for (const cand of candidates.slice(1)) {
     const score = evaluate(cand);
-    if (
-      score.totalTax < bestScore.totalTax ||
-      (score.totalTax === bestScore.totalTax && score.determinedTax < bestScore.determinedTax)
-    ) {
+    if (beatsTieScore(score, bestScore)) {
       best = cand;
       bestScore = score;
     }

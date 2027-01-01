@@ -234,4 +234,36 @@ test.describe("비사업용 토지 판정 메뉴", () => {
     await expect(page.getByTestId("nbl-judgment-carryover-notice")).toContainText("양도소득세 계산기에서 세액 비교로 정해집니다");
     await expect(page.getByText("면책 고지")).toBeVisible();
   });
+
+  test("[NJM-10] 목장용지 — 축종을 비우면 막고, 두 축종의 기준면적을 더해 판정한다", async ({ page }) => {
+    test.setTimeout(120_000);
+    await openMenu(page);
+    await fillLandBasics(page, ["2024", "06", "01"]);
+    await page.getByTestId("nbl-judgment-area").fill("30000");
+    await fillDate(page, "nbl-judgment-acquisition-date", "2014", "01", "10");
+    await next(page, "② 사업용 의제·지목");
+    await chooseSelect(page, "nblLandType", "목장용지", "목장용지");
+    await chooseSelect(page, "nblZoneType", "농림지역", "농림지역");
+    await page.getByRole("switch", { name: "축산업 영위" }).click();
+
+    await page.getByRole("button", { name: "다음" }).click();
+    await expect(page.getByText(/목장용지 — 축종을 선택하세요/).first(), "축종을 비우면 넘어가지 않는다").toBeVisible();
+
+    await chooseSelect(page, "nblPastureLivestockType", "돼지", "돼지");
+    await page.locator('[data-field="nblPastureLivestockCount"] input').fill("100");
+    await page.getByTestId("nbl-pasture-extra-add").click();
+    const row = page.getByTestId("nbl-pasture-extra-0");
+    await chooseSelect(page, "nblPastureExtraLivestock.0.livestockType", "한우·육우 사육", "한우·육우 사육");
+    await page.locator('[data-field="nblPastureExtraLivestock.0.livestockCount"] input').fill("4");
+    for (const name of ["부대시설", "초지 (방목)", "사료포 (사료 재배)"]) await row.getByRole("switch", { name }).click();
+    await next(page, "③ 부득이한 사유·편입·의제일");
+
+    const response = page.waitForResponse((r) => r.url().includes("/api/calc/non-business-land-judgment") && r.request().method() === "POST");
+    await page.getByTestId("nbl-judgment-judge-cta").click();
+    expect((await response).ok()).toBe(true);
+    const result = page.getByTestId("nbl-judgment-result");
+    await expect(result, "돼지 100두(축사 1,000㎡) + 한우 4두(30,050㎡)").toContainText("합계 31050㎡");
+    await expect(result).toContainText("두 축종 이상");
+    await expect(result).not.toContainText("기준면적 초과");
+  });
 });

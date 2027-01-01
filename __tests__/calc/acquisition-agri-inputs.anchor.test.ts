@@ -75,10 +75,10 @@ describe("칸 플래그 — 카드 노출 · 시점 · 공통 블록 (엔진 era
     expect(agriFieldFlags(facility({ agriFacilityKind: "warehouse" })).residence).toBe(true);
     expect(agriFieldFlags(facility({ agriFacilityKind: "" })).residence).toBe(true);
   });
-  it("§6② 2019.1.1. 전 취득은 시설 기준이 없어 위치 칸이 없다 · 일몰(2027.1.1.)은 칸 없이 범위 밖", () => {
+  it("§6② 2019.1.1. 전 취득은 시설 기준이 없어 위치 칸이 없다 · 일몰(2030.1.1.)은 칸 없이 범위 밖", () => {
     expect(agriFieldFlags(facility({ balancePaymentDate: "2018-12-31", agriFacilityKind: "warehouse" }))).toMatchObject({ outsideUrban: false, residence: false });
     expect(agriFieldFlags(facility({ balancePaymentDate: "2019-01-01", agriFacilityKind: "warehouse" })).outsideUrban).toBe(true);
-    const sunset = agriFieldFlags(facility({ balancePaymentDate: "2027-01-01" }));
+    const sunset = agriFieldFlags(facility({ balancePaymentDate: "2030-01-01" }));
     expect(sunset).toMatchObject({ facility: false, facilityOutOfRange: true, facilityKind: false, qualification: false, outsideUrban: false });
   });
   it("귀농인 농지 — 2022.1.1. 이후 위치·면적 칸 · 2021 취득은 칸 없음 · 자격 블록은 §6①·§6②만", () => {
@@ -223,7 +223,7 @@ describe("⑧ 검증 — 엔진 「(확인 필요)」 필수값 1:1", () => {
   it("온실은 거리 미입력이어도 막지 않는다(칸이 없다) · 귀농인 2021 취득은 면적·거리 칸이 없어 막지 않는다 · 일몰은 막지 않는다", () => {
     expect(validateStep(5, facility({ farmlandLocationDistance: "" }))).toBeNull();
     expect(validateStep(5, returnFarm({ balancePaymentDate: "2021-06-01", farmlandArea: "", existingFarmlandArea: "", residesInSameOrAdjacentJurisdiction: false }))).toBeNull();
-    expect(validateStep(5, facility({ balancePaymentDate: "2027-01-01", agriFacilityKind: "" }))).toBeNull();
+    expect(validateStep(5, facility({ balancePaymentDate: "2030-01-01", agriFacilityKind: "" }))).toBeNull();
   });
   it("⑧ 통과 body는 엔진이 입력 누락 사유로 불성립 처리하지 않는다 — 격자", () => {
     const grids: FormState[] = [
