@@ -78,6 +78,12 @@ describe("단건", () => {
     const o = twoHouses("2027-01-01", { isRegulatedArea: false });
     expect(needsLawRevisionRecalc(single("2027-01-01", o, { lawRevisionLevel: 23 }))).toBe(true);
   });
+  // 표지 25 = 지방세법 §103의3⑪ 지방 중과 완화 — 24로 저장한 완화 대상 결과는 지방소득세가 예전 중과세액이다
+  it("표지 24로 저장한 2027년 양도 · 2026.5.10. 이후 중과 양도 → true", () => {
+    const o = twoHouses("2027-01-01", { isRegulatedArea: false });
+    expect(needsLawRevisionRecalc(single("2027-01-01", o, { lawRevisionLevel: 24 }))).toBe(true);
+    expect(needsLawRevisionRecalc(single("2026-11-30", twoHouses("2026-11-30"), { lawRevisionLevel: 24 }))).toBe(true);
+  });
   // 표지 16 = 나중에 취득한 부수토지의 거주요건(#4905) 등 15 뒤의 세액 변경 — 15로 저장한 결과도 다시 계산해야 한다(T27-49)
   it("표지 15로 저장한 2027년 양도 → true", () => {
     const o = twoHouses("2027-01-01", { isRegulatedArea: false });
