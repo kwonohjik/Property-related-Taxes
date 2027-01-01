@@ -65,6 +65,8 @@ import { resolveDeemedProfit453 } from "./stock-deemed-profit-45-3";
 import { resolveTaxedGiftAdjustment } from "./stock-taxed-gift-163-10";
 import { isAutoSection35Applied } from "./stock-taxed-gift-163-10";
 import { stockTaxedGiftExemptNotice } from "./stock-taxed-gift-163-10";
+import { resolveExitTaxReentry } from "./stock-exit-tax-reentry";
+import { exitTaxReentryMessage } from "./stock-exit-tax-reentry";
 import { activeSplitAcquisition } from "./stock-actual-acquisition";
 import { buildSplitAcquisitionDetail } from "./stock-split-acquisition";
 import { STOCK } from "@/lib/tax-engine/legal-codes/stock";
@@ -128,9 +130,13 @@ export function calculateStockTransferTax(
  * 다자산 합산 엔진(`stock-transfer-aggregate.ts`)이 종목별로 재사용.
  * @internal 외부(API·UI)는 오버로드된 `calculateStockTransferTax`를 사용.
  */
-export function calculateStockTransferTaxInternal(input: StockTransferInput): StockTransferResult {
+export function calculateStockTransferTaxInternal(rawInput: StockTransferInput): StockTransferResult {
   const warnings: string[] = [];
   const appliedRules: StockTransferResult["appliedRules"] = [];
+  // §118의17⑤ — 요건을 채우면 취득측이 「실지거래가액 = 출국 당시 양도가액」으로 바뀐 입력이 아래로 흐른다
+  const { input, detail: exitTaxReentryDetail } = resolveExitTaxReentry(rawInput);
+  if (exitTaxReentryDetail) warnings.push(exitTaxReentryMessage(exitTaxReentryDetail));
+  if (exitTaxReentryDetail?.applied) appliedRules.push("§118의17⑤취득가액");
 
   // ──────────────────────────────────────────────────────────
   // STEP 1: 과세대상 판정
@@ -253,7 +259,10 @@ export function calculateStockTransferTaxInternal(input: StockTransferInput): St
   });
   if (taxedGift.echo) appliedRules.push("§163⑩1호증여재산가액가감");
   const baseBasis = addStockAcquisitionDelta(rawBasis, autoDelta + taxedGift.delta);
-  const preDeemed = resolvePreDeemedBasis(input, is94_4, baseBasis, isSplitMode(input));
+  // §118의17⑤는 「제97조제1항에도 불구하고」 취득가액을 정한다 — 의제취득일 전 매수의 ①·② 비교를 다시 하지 않는다
+  const preDeemed = exitTaxReentryDetail?.applied
+    ? undefined
+    : resolvePreDeemedBasis(input, is94_4, baseBasis, isSplitMode(input));
   const basis = preDeemed?.basis ?? baseBasis;
   const acquisitionMode = preDeemed?.acquisitionMode ?? input.acquisitionMode;
   appliedRules.push(...(preDeemed?.appliedRulesDelta ?? []));
@@ -669,6 +678,7 @@ export function calculateStockTransferTaxInternal(input: StockTransferInput): St
     ...(deemedProfit453.echo ? { deemedProfit453Addition: deemedProfit453.echo } : {}),
     ...(taxedGift.echo ? { taxedGiftAdjustmentDetail: taxedGift.echo } : {}),
     ...(splitAcquisitionDetail ? { splitAcquisitionDetail } : {}),
+    ...(exitTaxReentryDetail ? { exitTaxReentryDetail } : {}),
     ...(lotSplitAcquisitionDetails ? { lotSplitAcquisitionDetails } : {}),
     ...(preDeemedLotsDetail ? { preDeemedLotsDetail } : {}),
 

@@ -222,6 +222,8 @@ export type RentalReductionFormVariant =
       hasMin5RentalUnits: boolean | null;
       /** 조특령 §97⑤4호 — 5호 미만으로 임대한 기간 (임대기간 불산입, 유예 없음) */
       belowMin5UnitsPeriods?: VacancyPeriodFormItem[];
+      /** §97① 양도기한 — 수도권 소재 아파트 (3-state, null = 미선택 · 2030~2031년 양도에서만 묻는다) */
+      isCapitalAreaApartment: boolean | null;
     } & RentalCommonFormFields)
   | ({
       type: "rental_97_2";
@@ -236,6 +238,8 @@ export type RentalReductionFormVariant =
       isMultiUnitHousing972: boolean | null;
       /** §97의2①1호 나목 — 1999.8.20 현재 입주 사실 없음 (3-state, D9-01) */
       isUnoccupiedAt19990820: boolean | null;
+      /** §97의2① 양도기한 — 수도권 소재 아파트 (3-state, null = 미선택 · 2030~2031년 양도에서만 묻는다) */
+      isCapitalAreaApartment: boolean | null;
     } & RentalCommonFormFields)
   // ── §99의4 농어촌·고향주택 — 주택수 제외 (2026-06-11) ──
   | {
@@ -412,6 +416,8 @@ export type RentalReductionFormVariant =
       type: "unsold_98";
       /** 매매계약일 (YYYY-MM-DD, 선택 — 계약+계약금 케이스) */
       contractDate98: string;
+      /** §98①③ 양도기한 — 수도권 소재 아파트 (3-state, null = 미선택 · 2030~2031년 양도에서만 묻는다) */
+      isCapitalAreaApartment: boolean | null;
       isNationalScale98: boolean;
       isOutsideSeoul98: boolean;
       isUnsoldConfirmed98: boolean;

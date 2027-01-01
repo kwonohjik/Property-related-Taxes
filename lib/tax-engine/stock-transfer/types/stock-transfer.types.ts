@@ -452,6 +452,19 @@ export type StockTransferInput = {
    */
   taxedGiftAdjustment?: import("./stock-taxed-gift-163-10.types").TaxedGiftAdjustmentInput;
 
+  /**
+   * 국외전출세를 납부한 주식 — 소득세법 §118의17⑤ (`stock-exit-tax-reentry.ts`). 요건을 채우면 취득가액을 출국 당시 양도가액으로 바꾼다.
+   * 범위(국내·기타자산 주식·단건 취득 입력) 밖이면 엔진이 막는다.
+   */
+  exitTaxReentry?: {
+    /** 출국일 */
+    departureDate: Date;
+    /** 국내에 다시 입국해 거주자가 된 날 */
+    reentryDate: Date;
+    /** 출국 당시 1주당 양도가액(§118의10① — 국외전출세 신고 금액, 원) */
+    departurePricePerShare: number;
+  };
+
   // 양도가액 모드
   transferPriceMode: "actual" | "exchange";
   /**
@@ -1643,6 +1656,18 @@ export type StockTransferResult = {
    */
   taxedGiftAdjustmentDetail?: import("./stock-taxed-gift-163-10.types").TaxedGiftAdjustmentDetail;
 
+  /** [echo] 국외전출세를 납부한 주식의 취득가액(소득세법 §118의17⑤) — 입력이 있을 때만. `applied`면 `acquisitionPrice`가 출국 당시 양도가액이다 */
+  exitTaxReentryDetail?: {
+    applied: boolean;
+    /** 적용하지 않은 사유 — `applied`면 없다 */
+    reason?: "within_5_years" | "before_2027" | "price_lower";
+    departurePricePerShare: number;
+    shareCount: number;
+    /** 출국 당시 양도가액 중 양도분 = 1주당 금액 × 양도 주식수 */
+    departureTransferPrice: number;
+    actualTransferPrice: number;
+  };
+
   /**
    * [echo] 분할로 취득한 주식의 1주당 취득원가(소득세법 시행령 §163①5호) — 단건 입력이 적용됐을 때만.
    * 끝수 처리의 법령 근거는 확인 필요(`hasRemainder`).
@@ -1686,6 +1711,8 @@ export type StockTransferResult = {
     | "§163⑩1호증여의제이익가산"
     // 시행령 §163⑩1호 — 과세받은 증여재산가액(또는 그 증·감액) 중 양도분을 취득가액에 더하거나 뺌
     | "§163⑩1호증여재산가액가감"
+    // 소득세법 §118의17⑤ — 국외전출세를 납부하고 5년 뒤 재입국한 거주자: 취득가액 = 출국 당시 양도가액
+    | "§118의17⑤취득가액"
     // 시행령 §163①5호 — 분할로 취득한 주식의 1주당 취득원가를 입력 6필드에서 산출(단건·lot)
     | "§163①5호분할취득원가"
     | "로트개별법"

@@ -6,7 +6,7 @@
  * 재재산-1454 해설 표 재현:
  *   ㉡ 합산 산출세액 − 가산 증여재산 산출세액 ㉠ = 농지분 산출세액 ㉣
  *   ㉤ 감면세액 = min(㉣, 5년 한도 잔여) / 누적 1억 한도(조특법 §133 — 증여일 시행본 항, 엔진 echo `limitLawRef`)
- *   ㉮ 감면범위 = 농지가액 × ㉤ / ㉣ / ㉯ 초과분 = 농지가액 − ㉮ (일반 증여세 합산과세)
+ *   ㉮ 감면범위 = 농지 순액 × ㉤ / ㉣ / ㉯ 초과분 = 농지 순액 − ㉮ (일반 증여세 합산과세) — 순액 = 농지가액 − 인수 채무
  *
  * 차감세액(§69 전) = ㉡ − §58 − ㉤. 결정세액(§69 후)은 본표 참조.
  *
@@ -33,9 +33,12 @@ export function FarmlandReductionCard({ detail, priorTaxCredit }: Props) {
   const excluded = detail.donorPaidExcludedBase;
   const baseAggregated = excluded?.aggregatedComputedTax ?? aggregated;
   const basePrior = excluded?.priorComputedTax ?? prior;
-  // 농지 + 비농지 혼합 — ㉣를 금번 증여재산가액 비율로 안분한다(엔진 R-2)
+  // 농지 + 비농지 혼합 — ㉣를 증여세 과세가액 비율로 안분한다(엔진 R-2)
   const totalGiftValue = detail.currentTotalGiftValue;
-  const isMixed = totalGiftValue != null && detail.farmlandValue < totalGiftValue;
+  // 안분 분자·㉮ 기준 — 농지 인수 채무가 있으면 뺀 값
+  const farmlandNet = detail.farmlandNetValue ?? detail.farmlandValue;
+  const hasNet = detail.farmlandNetValue != null;
+  const isMixed = totalGiftValue != null && farmlandNet < totalGiftValue;
   // 차감세액(§69 전) = ㉡ − §58 − ㉤
   const reducedTax = hasEcho ? aggregated - priorTaxCredit - detail.reductionAmount : null;
   const limitReached = detail.cumulative5yrReduction >= 100_000_000;
@@ -57,6 +60,12 @@ export function FarmlandReductionCard({ detail, priorTaxCredit }: Props) {
           <span>감면농지 평가액</span>
           <span className="font-mono tabular-nums">{formatKRW(detail.farmlandValue)}</span>
         </div>
+        {hasNet && (
+          <div className="flex items-center justify-between px-3 py-2">
+            <span>안분 기준 감면농지 가액 (인수 채무를 빼고 과세가액을 넘지 않는 금액)</span>
+            <span className="font-mono tabular-nums">{formatKRW(farmlandNet)}</span>
+          </div>
+        )}
         {hasEcho && (
           <>
             <div className="flex items-center justify-between px-3 py-2">
@@ -77,8 +86,8 @@ export function FarmlandReductionCard({ detail, priorTaxCredit }: Props) {
           <div className="flex items-center gap-1.5 flex-wrap px-3 text-xs text-emerald-700 dark:text-emerald-300">
             <span>= (㉡ {formatKRW(baseAggregated!)} − ㉠ {formatKRW(basePrior!)}) ×</span>
             <Frac
-              top={`농지가액 ${formatKRW(detail.farmlandValue)}`}
-              bottom={`금번 증여재산가액 ${formatKRW(totalGiftValue)}`}
+              top={`농지가액 ${formatKRW(farmlandNet)}`}
+              bottom={`금번 증여세 과세가액 ${formatKRW(totalGiftValue)}`}
             />
             <span>(농지 외 재산이 함께 증여되어 농지분만 감면 대상)</span>
           </div>
@@ -111,7 +120,7 @@ export function FarmlandReductionCard({ detail, priorTaxCredit }: Props) {
           <span className="font-mono tabular-nums">{formatKRW(detail.reducedFarmlandValue)}</span>
         </div>
         <div className="flex items-center gap-1.5 flex-wrap px-3 text-xs text-emerald-700 dark:text-emerald-300">
-          <span>= 농지가액 {formatKRW(detail.farmlandValue)}</span>
+          <span>= 농지가액 {formatKRW(farmlandNet)}</span>
           <span className="text-emerald-700 dark:text-emerald-300">×</span>
           <Frac
             top={`감면세액 ${formatKRW(detail.reductionAmount)}`}

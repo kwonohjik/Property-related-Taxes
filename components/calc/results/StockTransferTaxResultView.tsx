@@ -50,6 +50,7 @@ import { PreDeemedLotsResultCard } from "@/components/calc/results/PreDeemedLots
 import { LotCapitalAdjustmentsCard } from "@/components/calc/results/LotCapitalAdjustmentsCard";
 import { PostListingDetailCard } from "@/components/calc/results/PostListingDetailCard";
 import { StockRelatedPartyPriceResultCard } from "@/components/calc/results/StockRelatedPartyPriceResultCard";
+import { StockExitTaxReentryResultCard } from "@/components/calc/results/StockExitTaxReentryResultCard";
 import { StockDeemedProfit453ResultCard } from "@/components/calc/results/StockDeemedProfit453ResultCard";
 import { StockTaxedGiftResultCard } from "@/components/calc/results/StockTaxedGiftResultCard";
 import { StockSplitAcquisitionResultCard } from "@/components/calc/results/StockSplitAcquisitionResultCard";
@@ -453,6 +454,8 @@ export function StockTransferTaxResultView({
       {/* 증여의제이익 가산 · 과세받은 증여재산가액 가산·차감 (시행령 §163⑩1호) — 입력했을 때만 */}
       <StockDeemedProfit453ResultCard result={result} />
       <StockTaxedGiftResultCard result={result} />
+      {/* 국외전출세를 납부한 주식의 취득가액 (소득세법 §118의17⑤) — 입력했을 때만 */}
+      <StockExitTaxReentryResultCard result={result} />
       {/* 분할로 취득한 주식의 1주당 취득가액 (영 §163①5호) — 입력했을 때만 */}
       <StockSplitAcquisitionResultCard result={result} />
       {/* 신고서 양식에서 뺀 항목명 괄호·안내(2026-12-18 — 신고서 양식은 항목명·금액만) */}

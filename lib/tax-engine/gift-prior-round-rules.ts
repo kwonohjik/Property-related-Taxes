@@ -226,9 +226,10 @@ export interface FarmlandRoundCreditBasis {
 /**
  * 가장 최근 합산 회차가 §71 감면 농지 회차면 그 회차 ⑤·⑦에서 감면분을 뺀다(조특법 §71⑦ 합산 배제 · §58). 그 회차의
  * 증여재산공제는 전부 과세부분에서 뺀 것으로 본다(사용자 결정 2026-12-30 · 직접 해석은 찾지 못함 — 확인 필요).
- * ⑤′ = ⑤ − 감면분, ⑦′ = 세율(⑤′). ⑤가 감면분을 빼기 전 값(`farmlandRoundDeduction` 일치)일 때만 뺀다. 다음이면
+ * ⑤′ = ⑤ − 감면분(음수면 0 — 감면분이 ⑤보다 크면 남은 ㉯는 공제 안이라 그 회차 산출세액이 없다고 본다, 사용자 결정 2027-01-01),
+ * ⑦′ = 세율(⑤′). ⑤가 감면분을 빼기 전 값(`farmlandRoundDeduction` 일치)일 때만 뺀다. 다음이면
  * undefined(값을 그대로 두고 ⑧·⑫가 판정한다): 부·모가 아닌 행·세대생략 회차 · 같은 날 행의 ⑤·⑦이 다름 · ⑦ ≠ 세율(⑤) ·
- * 전액 감면 행(㉯ 0)에 혼인·출산 공제(그 공제는 다시 빼지 않는다) · 감면분이 ⑤보다 큼.
+ * 전액 감면 행(㉯ 0)에 혼인·출산 공제(그 공제는 다시 빼지 않는다).
  * @param roundRows 그 회차에 합산된 행(같은 날 전액 감면 행 포함)
  */
 export function farmlandRoundCreditBasis(
@@ -243,10 +244,10 @@ export function farmlandRoundCreditBasis(
   if (computedTax !== roundTax(giftTaxBase)) return undefined;
   const grossSum = roundRows.reduce((s, g) => s + g.giftAmount, 0);
   const excludedValue = grossSum - roundRows.reduce((s, g) => s + priorAggregatedValue(g), 0);
-  if (excludedValue <= 0 || excludedValue > giftTaxBase) return undefined;
+  if (excludedValue <= 0) return undefined;
   const marriageBirth = roundRows.reduce((s, g) => s + (g.roundMarriageBirthDeduction ?? 0), 0);
   if (grossSum - giftTaxBase !== farmlandRoundDeduction(roundDate, marriageBirth)) return undefined;
-  const base = giftTaxBase - excludedValue;
+  const base = Math.max(0, giftTaxBase - excludedValue);
   return { giftDate: roundDate, excludedValue, giftTaxBase: base, computedTax: roundTax(base) };
 }
 

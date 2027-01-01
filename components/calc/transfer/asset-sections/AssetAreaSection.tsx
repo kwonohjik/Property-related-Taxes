@@ -241,6 +241,8 @@ interface Props {
 }
 
 export function AssetAreaSection({ asset, onChange, onAddAsset, hasIncrementAsset, transferDate, isNonPrimary, hasAppurtenantCard }: Props) {
+  const isParcelLand = asset.parcelMode === true && asset.assetKind === "land";
+  const scenario = isParcelLand ? "same" : (asset.areaScenario ?? "same");
   return (
     <>
       {/* 면적 정보 — AREA_SCENARIOS_BY_ASSET_KIND 등재 자산유형 + 전용 위젯 보유 자산유형.
@@ -334,61 +336,64 @@ export function AssetAreaSection({ asset, onChange, onAddAsset, hasIncrementAsse
           <>
           <div
             className={cn(
-              (asset.areaScenario ?? "same") === "same" &&
+              scenario === "same" &&
                 "grid grid-cols-1 sm:grid-cols-2 gap-3 items-end",
             )}
           >
+            {/* 여러 필지를 켜면 면적 시나리오는 필지별이다 — 자산 전체 선택은 감춘다(`parcelModeAreaResetPatch`). */}
             {/* data-field — ⑧ D14-5(1990.8.30. 전 상속·증여 토지 + 일부 양도 차단)의 이동 칸 */}
-            <div className="space-y-1.5" data-field="areaScenario">
-              <label className="block text-sm font-medium">
-                면적 입력 방식
-              </label>
-              <Select
-                value={asset.areaScenario ?? "same"}
-                onValueChange={(v) => {
-                  const next = v as AssetForm["areaScenario"];
-                  if (next === "same") {
-                    const val =
-                      asset.transferArea || asset.acquisitionArea || "";
-                    onChange({
-                      areaScenario: next,
-                      acquisitionArea: val,
-                      transferArea: val,
-                      replottingConfirmDate: "",
-                      entitlementArea: "",
-                      allocatedArea: "",
-                      priorLandArea: "",
-                    });
-                  } else if (next === "reduction" || next === "increase") {
-                    onChange({
-                      areaScenario: next,
-                      replottingConfirmDate: "",
-                      entitlementArea: "",
-                      allocatedArea: "",
-                      priorLandArea: "",
-                    });
-                  } else {
-                    onChange({ areaScenario: next });
-                  }
-                }}
-              >
-                <SelectTrigger className="h-9 w-full" data-testid="area-scenario-select">
-                  <span className="text-left">
-                    {AREA_SCENARIO_LABEL[asset.areaScenario ?? "same"]}
-                  </span>
-                </SelectTrigger>
-                <SelectContent>
-                  {areaScenarioOptions(asset).map((sc) => (
-                    <SelectItem key={sc} value={sc}>
-                      {AREA_SCENARIO_LABEL[sc]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+            {!isParcelLand && (
+              <div className="space-y-1.5" data-field="areaScenario">
+                <label className="block text-sm font-medium">
+                  면적 입력 방식
+                </label>
+                <Select
+                  value={asset.areaScenario ?? "same"}
+                  onValueChange={(v) => {
+                    const next = v as AssetForm["areaScenario"];
+                    if (next === "same") {
+                      const val =
+                        asset.transferArea || asset.acquisitionArea || "";
+                      onChange({
+                        areaScenario: next,
+                        acquisitionArea: val,
+                        transferArea: val,
+                        replottingConfirmDate: "",
+                        entitlementArea: "",
+                        allocatedArea: "",
+                        priorLandArea: "",
+                      });
+                    } else if (next === "reduction" || next === "increase") {
+                      onChange({
+                        areaScenario: next,
+                        replottingConfirmDate: "",
+                        entitlementArea: "",
+                        allocatedArea: "",
+                        priorLandArea: "",
+                      });
+                    } else {
+                      onChange({ areaScenario: next });
+                    }
+                  }}
+                >
+                  <SelectTrigger className="h-9 w-full" data-testid="area-scenario-select">
+                    <span className="text-left">
+                      {AREA_SCENARIO_LABEL[asset.areaScenario ?? "same"]}
+                    </span>
+                  </SelectTrigger>
+                  <SelectContent>
+                    {areaScenarioOptions(asset).map((sc) => (
+                      <SelectItem key={sc} value={sc}>
+                        {AREA_SCENARIO_LABEL[sc]}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
 
             {/* same: 단일 면적 입력 */}
-            {(asset.areaScenario ?? "same") === "same" && (
+            {scenario === "same" && (
               <div className="space-y-1" data-field="acquisitionArea">
                 <label className="text-xs text-muted-foreground">
                   {AREA_LABEL_BY_ASSET_KIND[asset.assetKind] ??
@@ -412,7 +417,7 @@ export function AssetAreaSection({ asset, onChange, onAddAsset, hasIncrementAsse
           </div>
 
           {/* partial: 취득·양도 분리 입력 */}
-          {asset.areaScenario === "partial" && (
+          {scenario === "partial" && (
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1" data-field="acquisitionArea">
                 <label className="text-xs text-muted-foreground">
@@ -450,12 +455,12 @@ export function AssetAreaSection({ asset, onChange, onAddAsset, hasIncrementAsse
           )}
 
           {/* reduction: 환지처분 (감환지) — 의제취득면적 자동계산 */}
-          {asset.areaScenario === "reduction" && (
+          {scenario === "reduction" && (
             <ReplotReductionFields asset={asset} onChange={onChange} />
           )}
 
           {/* increase: 환지처분 (증환지) — 경고 + 직접 입력 + 증가분 자동 추가 */}
-          {asset.areaScenario === "increase" && (
+          {scenario === "increase" && (
             <ReplotIncreaseFields
               asset={asset}
               onChange={onChange}

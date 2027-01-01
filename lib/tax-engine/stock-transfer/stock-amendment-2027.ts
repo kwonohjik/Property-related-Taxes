@@ -31,6 +31,7 @@ export function withStockAmendment2027Notices(transferDate: Date, r: StockTransf
     transferDate,
     isDomesticStock: DOMESTIC_STOCK_CATEGORIES.has(r.taxCategory),
     isNonBusinessLandStock: NBL_HEAVY_CORP_CATEGORIES.has(r.taxCategory),
+    hasExitTaxReentryInput: r.exitTaxReentryDetail !== undefined,
   });
   return lawChangeNotices.length > 0 ? { ...r, lawChangeNotices } : r;
 }

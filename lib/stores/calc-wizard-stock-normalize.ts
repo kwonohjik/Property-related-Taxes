@@ -273,6 +273,11 @@ export function normalizeStockFormData(raw: unknown): StockTransferFormData {
     deemedProfit453On: boolField("deemedProfit453On", false),
     deemedProfit453: strField("deemedProfit453"),
     deemedProfit453HeldShares: strField("deemedProfit453HeldShares"),
+    // 국외전출세를 납부한 주식의 취득가액 (§118의17⑤) — 구 이력에는 키가 없다 → 꺼짐
+    exitTaxReentryOn: boolField("exitTaxReentryOn", false),
+    exitTaxReentryDepartureDate: strField("exitTaxReentryDepartureDate"),
+    exitTaxReentryEntryDate: strField("exitTaxReentryEntryDate"),
+    exitTaxReentryPricePerShare: strField("exitTaxReentryPricePerShare"),
     // 과세받은 증여재산가액 가산·차감 (영 §163⑩1호) — 구 이력에는 키가 없다 → 꺼짐
     taxedGiftOn: boolField("taxedGiftOn", false),
     taxedGiftProvision: enumField("taxedGiftProvision", ["", ...TAXED_GIFT_PROVISIONS], ""),

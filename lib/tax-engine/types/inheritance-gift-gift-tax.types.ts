@@ -415,14 +415,16 @@ export interface GiftTaxResult extends TaxResultMeta {
     farmlandComputedTax: number; // ㉣ 농지분 산출세액=합산−직전(한도없음,≥0) — 안분 분모
     reductionLimitRemaining: number; // 5년 한도 잔여=max(0,1억−5년기감면)
     reductionAmount: number; // ㉤ 감면세액=min(㉣,잔여)
-    reducedFarmlandValue: number; // ㉮ 감면범위=farmlandValue×㉤/㉣
-    excessFarmlandValue: number; // ㉯ 초과분=farmlandValue−㉮
+    reducedFarmlandValue: number; // ㉮ 감면범위=농지 순액×㉤/㉣
+    excessFarmlandValue: number; // ㉯ 초과분=농지 순액−㉮
+    /** 감면농지에서 인수 채무를 뺀 값(㉣ 안분 분자·㉮ 기준) — `farmlandValue`와 다를 때만 */
+    farmlandNetValue?: number;
     /** 5년 1억 한도 조문(증여일 시행본 조특법 §133 ②·③·④). 이 필드 도입 전 저장된 결과엔 없음 → 화면은 「조특법 §133」 */
     limitLawRef?: string;
     cumulative5yrReduction: number; // 5년 누적 감면 echo(1억 도달)
     /**
      * ㉡·㉠·㉣ 안분 분모 echo (RO2612 view-gift-01) — 결과 카드는 이 값을 그대로 쓴다(역산 금지).
-     * 손자 영농자녀면 ㉡ = ⑬(⑦ + 할증)·㉠ = 가산재산 ⑦(drop-out·사망 보정 뒤) + Σ 직전 할증, 농지 + 비농지 혼합이면 ㉣ = (㉡ − ㉠) × 농지가액 / currentTotalGiftValue.
+     * 손자 영농자녀면 ㉡ = ⑬(⑦ + 할증)·㉠ = 가산재산 ⑦(drop-out·사망 보정 뒤) + Σ 직전 할증, 농지 + 비농지 혼합이면 ㉣ = (㉡ − ㉠) × 농지 순액 / currentTotalGiftValue(증여세 과세가액 — 2027-01-01 전 저장분은 평가액 합계).
      * 이 필드 도입 전 저장된 결과엔 없다 → 화면은 ㉡·㉠·차감세액 행을 그리지 않는다.
      */
     aggregatedComputedTax?: number;

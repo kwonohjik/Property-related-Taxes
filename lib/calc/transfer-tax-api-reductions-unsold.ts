@@ -76,6 +76,8 @@ export function toUnsold98Payload(r: Extract<AssetReductionForm, { type: "unsold
     isNotRentalHousing98: r.isNotRentalHousing98,
     isFirstBuyerNoOccupancy98: r.isFirstBuyerNoOccupancy98,
     rentedFor5Years98: r.rentedFor5Years98,
+    // §98①③ 양도기한 — 옛 저장값에는 키가 없다(undefined = 미선택)
+    ...(typeof r.isCapitalAreaApartment === "boolean" ? { isCapitalAreaApartment: r.isCapitalAreaApartment } : {}),
   };
 }
 

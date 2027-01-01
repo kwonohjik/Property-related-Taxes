@@ -33,6 +33,7 @@ import {
   propertySchema as inputSchema,
 } from "@/lib/api/transfer-tax-schema";
 import { refinePresaleRightValues } from "@/lib/api/transfer-tax-schema-presale-right-refines";
+import { assertLandSettlementNotSurcharged } from "@/lib/api/transfer-tax-schema-redev-settlement-window";
 import { buildTransferEngineInput } from "./engine-input";
 import { substituteRelatedPartyPrice } from "./related-party-price-substitution";
 import { BUYER_PAID_TAX_MESSAGES, isBuyerPaidTaxRequested } from "@/lib/calc/buyer-paid-tax-scope";
@@ -268,7 +269,10 @@ export async function POST(request: NextRequest) {
 
     // ─── 5-a. 일괄양도 분기 (소득세법 시행령 §166 ⑥) — `bundled-route.ts` ─────────────
     const bundled = calculateBundledTransfer(data, engineInput, rates, transferDate, acquisitionDate);
-    if (bundled) return okJson({ data: bundled });
+    if (bundled) {
+      assertLandSettlementNotSurcharged(data, bundled.aggregated.properties);
+      return okJson({ data: bundled });
+    }
 
     // ─── 5-a-2. 겸용주택 분리계산 경로 (sodt §160①단서, 2022.1.1 이후) ───
     if (data.propertyType === "mixed-use-house" && data.mixedUse) {
@@ -485,6 +489,7 @@ export async function POST(request: NextRequest) {
     //   채무가 없으면 null → 5-b 그대로. 🔴 5-b보다 앞이어야 한다 — 단건 엔진은 채무 키를 받으면 던진다(G1).
     const debtBundle = calculateCarryoverDebtTransfer(engineInput, rates, transferDate);
     if (debtBundle && isBuyerPaidTaxRequested(data as unknown as Record<string, unknown>)) throw new TaxCalculationError(TaxErrorCode.INVALID_INPUT, BUYER_PAID_TAX_MESSAGES.carryover_debt, { path: "buyerPaysTransferTax" });
+    if (debtBundle) assertLandSettlementNotSurcharged(data, debtBundle.aggregated.properties);
     if (debtBundle) return okJson({ data: debtBundle });
 
     // ─── 5-b. 기존 단건 경로 ───────────────────────────────────
@@ -518,6 +523,7 @@ export async function POST(request: NextRequest) {
       calculateTransferTax(withPenaltyBase(solveBuyerPaid ? solveBuyerPaid(vary).input : vary(singleInput)), rates);
     const finalInput = withPenaltyBase(singleInput);
     const computed = calculateTransferTax(finalInput, rates);
+    assertLandSettlementNotSurcharged(data, [computed]); // 토지 출자 청산금 동시신고 — 계산해 봐야 아는 중과(이월과세 비적용 채택)
     // 완화 대상인지 모르는 중과 주택의 병기 세액(§104⑧) — 가산세 기준도 «완화 대상» 결정세액으로 다시 구한다(이미 낸 세액은 그대로).
     const referenced =
       (buyerPaid || finalInput !== singleInput) && hasUnansweredSurchargeRelief(computed)

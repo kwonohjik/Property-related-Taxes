@@ -19,8 +19,11 @@ import {
   unsold983TransferGateReasons,
   unsold986AcquisitionGateReasons,
   unsold987TransferGateReasons,
+  unsold984TransferGateReasons,
 } from "./unsold-98-period-gates";
 import { UNSOLD_98_9_PERIOD_LABEL } from "./unsold-98-9";
+import { saleDeadlinePassed } from "./capital-apartment-sale-deadline";
+import { saleDeadlinePassedMessage } from "./capital-apartment-sale-deadline";
 import { REPLACEMENT_LAND_SUNSET_LABEL } from "../replacement-land-reduction";
 
 interface PeriodRule {
@@ -70,12 +73,14 @@ const RULES: Record<TransferReductionId, PeriodRule> = {
   // ── 장기임대 §97 시리즈 ──
   rental_97_main: {
     label: "임대개시 ~2000.12.31",
-    check: (c) => before(c.rentalStartDate, D("2000-12-31")),
+    check: (c) => before(c.rentalStartDate, D("2000-12-31")) && !saleDeadlinePassed(c.transferDate),
+    failReasonFor: (c) => (saleDeadlinePassed(c.transferDate) ? saleDeadlinePassedMessage("§97 ①") : undefined),
     failReason: "임대개시일이 2000.12.31 이후 — 조특법 §97 ① 본문 적용 시한 외",
   },
   rental_97_proviso: {
     label: "임대개시 ~2000.12.31 (5/10년+ 임대 단서)",
-    check: (c) => before(c.rentalStartDate, D("2000-12-31")),
+    check: (c) => before(c.rentalStartDate, D("2000-12-31")) && !saleDeadlinePassed(c.transferDate),
+    failReasonFor: (c) => (saleDeadlinePassed(c.transferDate) ? saleDeadlinePassedMessage("§97 ①") : undefined),
     failReason: "임대개시일이 2000.12.31 이후 — 조특법 §97 ① 단서 적용 시한 외",
   },
   rental_97_2: {
@@ -107,6 +112,8 @@ const RULES: Record<TransferReductionId, PeriodRule> = {
      *    (없는 입력을 추정해 판정하지 않는다.)
      */
     check: (c) => {
+      // 양도기한 2031.12.31. — 수도권 아파트 2029.12.31.은 주택 유형 답이 있어야 해 `evaluateRental972`가 판정한다.
+      if (saleDeadlinePassed(c.transferDate)) return false;
       // 1호 — 신축일 축. 건설임대는 신축이 곧 취득이므로 취득일을 쓴다.
       // 가목: 1999.8.20~2001.12.31 신축 / 나목: 1999.8.19 이전 신축(하한 없음)
       const built = c.acquisitionDate;
@@ -137,6 +144,7 @@ const RULES: Record<TransferReductionId, PeriodRule> = {
       "신축일(1호) 또는 매매계약일(2호)이 조특법 §97의2① 시한 외 — " +
       "1호 가목 1999.8.20~2001.12.31 신축 / 1호 나목 1999.8.19 이전 신축 공동주택 / " +
       "2호 1999.8.20~2001.12.31 매매계약",
+    failReasonFor: (c) => (saleDeadlinePassed(c.transferDate) ? saleDeadlinePassedMessage("§97의2①") : undefined),
   },
   rental_97_3: {
     label: "장기일반민간임대 등록 ~2027.12.31",
@@ -250,6 +258,7 @@ const RULES: Record<TransferReductionId, PeriodRule> = {
     label: "취득 1995.11.1~1997.12.31 (③항 1998.3.1~1998.12.31)",
     // P5 (2026-06-12): 일자 미입력 시 낙관 통과 — 본 판정은 evaluateUnsold98 (취득 OR 계약 2-트랙)
     check: (c) => {
+      if (saleDeadlinePassed(c.transferDate)) return false; // 수도권 아파트 2029.12.31.은 evaluateUnsold98이 판정
       const contract = articleContract(c, "unsold_98");
       // Q-19 — 조문 칸이 정본이라 UI에서 칸이 비면 계약 트랙을 배제할 수 없다(낙관 통과)
       if (c.articleContractDates && contract === undefined) return true;
@@ -260,6 +269,7 @@ const RULES: Record<TransferReductionId, PeriodRule> = {
       return inTrack(c.acquisitionDate) || inTrack(contract);
     },
     failReason: "미분양 국민주택 취득기간 시한 외 — 조특법 §98 ①·③",
+    failReasonFor: (c) => (saleDeadlinePassed(c.transferDate) ? saleDeadlinePassedMessage("§98 ①·③") : undefined),
   },
   unsold_98_2: {
     label: "취득 2008.11.3~2010.12.31",
@@ -292,6 +302,7 @@ const RULES: Record<TransferReductionId, PeriodRule> = {
     label: "취득 2009.3.16~2010.2.11 (비거주자 일반주택)",
     // P4 (2026-06-12): 일자 미입력 시 낙관 통과 — 본 판정은 evaluateUnsold984 (취득 OR 계약).
     check: (c) => {
+      if (unsold984TransferGateReasons(c.transferDate).length > 0) return false;
       const contract = articleContract(c, "unsold_98_4");
       // Q-19 — 조문 칸이 정본이라 UI에서 칸이 비면 계약 트랙을 배제할 수 없다(낙관 통과)
       if (c.articleContractDates && contract === undefined) return true;
@@ -301,6 +312,7 @@ const RULES: Record<TransferReductionId, PeriodRule> = {
         within(contract, D("2009-03-16"), D("2010-02-11"));
     },
     failReason: "비거주자 일반주택 취득기간(2009.3.16~2010.2.11) 시한 외 — 조특법 §98의4",
+    failReasonFor: (c) => unsold984TransferGateReasons(c.transferDate)[0]?.message,
   },
   unsold_98_5: {
     label: "매매계약 2010.5.14~2011.4.30 (2010.2.11 현재 미분양)",
