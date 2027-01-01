@@ -27,7 +27,7 @@ import { withToday, runJudgment, handoff } from "./_one-house-pr6a-routes";
 import { runMulti } from "./_helpers/single-multi-route-parity";
 
 const TODAY = "2026-06-10";
-const LINE = '[data-testid="multi-self-rebuild-basis"]';
+const LINE = '[data-testid="self-rebuild-basis"]';
 
 beforeEach(() => {
   vi.mocked(preloadTaxRates).mockImplementation(async () => loadFallbackTransferRates(new Date("2026-06-01")) as Awaited<ReturnType<typeof preloadTaxRates>>);
