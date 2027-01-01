@@ -2232,6 +2232,8 @@ export interface TransferTaxInput {
    */
   lawChangeNoticeFacts?: {
     partOfBuildingSale?: true;
+    /** 기업승계 고지(조특법 §30의8②)의 대상 건물 · 상가분인가 — 겸용 파트 카드가 주택분(부수토지 · 배율 초과분 포함)과 상가분을 가른다 */
+    businessAsset?: boolean;
     usageConversion?: "house_to_non_house" | "non_house_to_house";
   };
 }

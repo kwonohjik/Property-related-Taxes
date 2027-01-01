@@ -123,19 +123,19 @@ const aggregate = (transferDate: string) =>
     } as unknown as AggregateTransferInput,
     RATES,
   );
-const SURCHARGE_AND_LAND = ["surcharge_relief", "non_business_land"];
+const SURCHARGE_AND_LAND = ["surcharge_relief", "purchased_rental_apartment", "non_business_land"];
 
 describe("단건 — TransferTaxResultView", () => {
   it("2027년 중과 주택: 화면·PDF에 한 번씩", () => {
     const r = calculateTransferTax(house("2027-06-01"), RATES);
     const { container } = render(<TransferTaxResultView result={r} onReset={vi.fn()} onBack={vi.fn()} />);
-    expectOnce(container.textContent ?? "", r.lawChangeNotices, ["surcharge_relief"]);
-    expectOnce(pdfTextFromView(), r.lawChangeNotices, ["surcharge_relief"]);
+    expectOnce(container.textContent ?? "", r.lawChangeNotices, ["surcharge_relief", "purchased_rental_apartment"]);
+    expectOnce(pdfTextFromView(), r.lawChangeNotices, ["surcharge_relief", "purchased_rental_apartment"]);
   });
   it("PDF 고지는 「계산 내역」을 고르지 않아도 실린다", () => {
     const r = calculateTransferTax(house("2027-06-01"), RATES);
     render(<TransferTaxResultView result={r} onReset={vi.fn()} onBack={vi.fn()} />);
-    expectOnce(pdfTextFromView(["building-std-report"]), r.lawChangeNotices, ["surcharge_relief"]);
+    expectOnce(pdfTextFromView(["building-std-report"]), r.lawChangeNotices, ["surcharge_relief", "purchased_rental_apartment"]);
   });
   it("2025년 양도: 화면·PDF 모두 없다", () => {
     const r = calculateTransferTax(house("2025-06-01"), RATES);
@@ -195,7 +195,7 @@ describe("겸용 — MixedUseResultCard", () => {
   it("2028년: 화면에 한 번", () => {
     const b = calc("2028-06-01");
     const { container } = render(<MixedUseResultCard breakdown={b} />);
-    expectOnce(container.textContent ?? "", b.lawChangeNotices, ["long_residence_deduction"]);
+    expectOnce(container.textContent ?? "", b.lawChangeNotices, ["business_succession", "long_residence_deduction"]);
   });
   it("2025년: 없다", () => {
     expect(render(<MixedUseResultCard breakdown={calc("2025-06-01")} />).container.textContent).not.toContain(MARK);

@@ -64,9 +64,9 @@ describe("다주택 중과 판정", () => {
 
   it.each([
     ["2026-12-31", []],
-    ["2027-01-01", []],
-    ["2027-12-31", []],
-    ["2028-01-01", []],
+    ["2027-01-01", ["purchased_rental_apartment"]],
+    ["2027-12-31", ["purchased_rental_apartment"]],
+    ["2028-01-01", ["purchased_rental_apartment"]],
     ["2029-01-01", []],
   ])("3주택 중과 · %s → %j", async (date, expected) => {
     const d = await judge(form(2, date));
@@ -111,16 +111,17 @@ describe("다주택 중과 판정", () => {
   it("결과 화면·시뮬레이션 화면이 각각 한 번씩 그린다", async () => {
     const f = form(2, "2027-06-01");
     const d = await judge(f, SIM);
-    expect(ids(d.simulation)).toEqual(["surcharge_relief"]);
+    expect(ids(d.simulation)).toEqual(["surcharge_relief", "purchased_rental_apartment"]);
     const view = render(<MultiHouseSurchargeResultView result={d} formHouses={f.houses} formRights={[]} sellingStdPrice="500000000" />);
-    // 판정 결과는 세율 영향 카드 한 줄(`reliefNote`)이 말하고 고지를 또 내지 않는다
-    expect(noticeLines(view.container)).toHaveLength(0);
+    // 판정 결과는 완화를 세율 영향 카드 한 줄(`reliefNote`)로 말한다 — 고지 줄은 매입임대아파트 특례(D-1) 하나다
+    expect(noticeLines(view.container)).toHaveLength(1);
+    expect(noticeLines(view.container)[0].textContent).toContain("매입임대아파트");
     expect(view.getByTestId("surcharge-rate-relief").textContent).toContain("10%p");
     cleanup();
     const step = render(
       <StepSimulation form={f} result={d} input={{ acquisitionPrice: "500000000", expenses: "10000000" }} onInputChange={() => {}} onSimulate={() => {}} isLoading={false} error={null} />,
     );
-    expect(noticeLines(step.container)).toHaveLength(1);
+    expect(noticeLines(step.container)).toHaveLength(2); // 중과 완화 + 매입임대아파트 특례(D-1)
   });
   it("2028년 시뮬레이션은 「중과가 없다면」 쪽 장기보유특별공제 개편도 알린다", async () => {
     expect(ids((await judge(form(2, "2027-12-31"), SIM)).simulation)).not.toContain("long_residence_deduction");

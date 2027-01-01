@@ -69,7 +69,8 @@ describe("SR1225-120 신고 시기 「아니오」 × 2027년 기한 안 신고�
     render(<FiledFrom2027AnswerLine form={A("2027-05-20")} label="자산1" />);
     expect(screen.getByTestId("filed-from-2027-answer-line").textContent).toContain(TEXT("2027-05-20"));
     cleanup();
-    const { container } = render(<FiledFrom2027AnswerLine form={A("")} />);
+    // 고지 없음 — 「예」. 2026-11-30 「아니오」는 지방소득세 예정신고기한이 2027년이라 A-6 안내가 뜬다(local-filed-from-2027-a6-notice)
+    const { container } = render(<FiledFrom2027AnswerLine form={A("", { filedFrom2027: "yes" })} />);
     expect(container.innerHTML).toBe("");
     for (const p of [
       "components/calc/results/TransferTaxResultView.tsx",

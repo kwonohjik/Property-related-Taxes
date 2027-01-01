@@ -57,7 +57,7 @@ describe("Step4 · Step5 배선", () => {
     expect(shown(land.container)).toEqual([]); // 공공매입임대 토지 감면은 PR-7에서 계산한다
     cleanup();
     const house = render(<Step5 form={form({ transferDate: "2027-06-01" }, { reductions: [{ type: "rental_97_4", rentalYears: "" }] })} onChange={noop} />);
-    expect(shown(house.container)).toEqual(["purchased_rental_apartment"]);
+    expect(shown(house.container)).toEqual(["purchased_rental_apartment_97_4"]);
   });
   it("2025년 양도에는 어느 단계에도 없다", () => {
     for (const Step of [Step4, Step5]) {
