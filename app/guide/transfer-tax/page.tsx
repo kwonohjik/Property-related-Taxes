@@ -319,7 +319,7 @@ export default function TransferTaxGuidePage() {
             {SURCHARGE_TRANSITION.MONTHS_DEFAULT}개월(일부 지역 {SURCHARGE_TRANSITION.MONTHS_TABLE_REGION}개월) 이내로서 늦어도{" "}
             {dot(SURCHARGE_TRANSITION.ABSOLUTE_DEADLINE_4M)}(일부 지역 {dot(SURCHARGE_TRANSITION.ABSOLUTE_DEADLINE_6M)})까지 양도하는 등 요건을 갖춘
             양도분도 배제했습니다. 2026.5.10.~12.31. 양도분도 2027.1.1. 이후 신고하면 대통령령으로 정하는 주택은 낮아진 가산율을 적용합니다(대상 주택을 정하는
-            시행령은 아직 공포되지 않았습니다).
+            시행령은 아직 공포되지 않았습니다). 개인지방소득세의 가산율도 같은 비율로 낮아집니다(지방세법 §103의3⑪).
           </div>
 
           <div className="overflow-x-auto">

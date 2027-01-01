@@ -11,7 +11,6 @@ import { amendment2027Notices } from "./data/amendment-2027-notice";
 import type { Amendment2027AssetClass, Amendment2027Facts, Amendment2027Notice } from "./data/amendment-2027-notice";
 import { assumeSurchargeRelief, hasUnansweredSurchargeRelief, surchargeReliefAnswerOf, withSurchargeReliefReference } from "./transfer-surcharge-relief";
 import { withPaidTaxKept } from "./transfer-tax-unpaid-tax";
-import { isSurchargeReliefPeriod } from "./data/multi-house-surcharge-rate-history";
 import { resolveSurchargeReliefAnswer } from "./data/multi-house-surcharge-rate-history";
 import { farmingLimitRemainderNotices } from "./farming-limit-remainder-notice";
 import { isActualOneHouse, meetsLongResidenceBasics, ownSalePriceOf } from "./long-residence-basic-deduction";
@@ -38,12 +37,16 @@ export function amendment2027AssetClassOf(propertyType: TransferTaxInput["proper
 }
 
 /**
- * 정정하는 신고의 **당초** 신고가 중과 가산율 완화(§104⑧ · 부칙 §14②)였을 수 있는가 — 완화 기간에 양도한 주택이 하나라도 있으면 그렇다.
- * 정정한 뒤에 중과가 걸리는지는 묻지 않는다. 비과세 · 비조정지역으로 고쳐 중과가 풀려도 당초 신고는 완화였을 수 있다.
- * 2026년 양도분의 신고 시기 답도 보지 않는다 — 「아니오」는 완화를 잘못 적용해 신고한 사람이 정정하면서 고르는 답이기도 하다.
+ * 정정하는 신고의 **당초** 지방소득세만 중과 가산율 완화였을 수 있는가 — 국세는 2026년(원칙 세율), 지방소득세는 2027년(지방세법 §103의3⑪ ·
+ * 법률 제22177호 부칙 §10②)에 신고했을 수 있는 2026년 주택 양도. 지방소득세 예정신고기한은 국세 기한 + 2개월이라 일반 양도는 9.1.부터,
+ * 부담부증여는 8.1.부터다. 2027년 이후 양도는 국세 · 지방이 함께 완화라 해당 없다. 신고 시기 답은 보지 않는다 — 정정하면서 고친 답일 수 있다.
  */
-export const mayHaveFiledWithRelief = (sold: readonly Pick<TransferTaxInput, "transferDate" | "propertyType">[]): boolean =>
-  sold.some((i) => isSurchargeReliefPeriod(i.transferDate) && amendment2027AssetClassOf(i.propertyType) === "housing");
+export const mayHaveFiledLocalOnlyRelief = (sold: readonly Pick<TransferTaxInput, "transferDate" | "propertyType" | "transferType">[]): boolean =>
+  sold.some((i) => {
+    const t = i.transferDate.getTime();
+    const from = i.transferType === "burdened_gift" ? Date.UTC(2026, 7, 1) : Date.UTC(2026, 8, 1);
+    return t >= from && t < Date.UTC(2027, 0, 1) && amendment2027AssetClassOf(i.propertyType) === "housing";
+  });
 
 /** 고른 감면에서 장기임대 특례를 읽는다 — 둘 다 있으면 바뀌는 폭이 큰 §97의3 */
 export function longTermRentalReliefOf(types: readonly string[]): Amendment2027Facts["longTermRentalRelief"] {

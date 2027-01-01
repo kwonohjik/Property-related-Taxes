@@ -99,7 +99,7 @@ describe("주택 수 칸이 명부와 어긋난 폼 — 질문은 계산에 보�
     expect(questions(f)).toBe(1);
     expect(amendment2027FormNotices(f).map((n) => n.id)).toContain("surcharge_relief_applied");
     const r = (await post(SINGLE, body(f))).result;
-    expect([r.calculatedTax, r.localIncomeTax]).toEqual([197_935_000, 27_256_000]);
+    expect([r.calculatedTax, r.localIncomeTax]).toEqual([197_935_000, 19_793_500]);
     // 「아님」도 닿는다
     const no = { ...f, assets: f.assets.map((a) => ({ ...a, surchargeReliefHouse: "no" as const })) };
     const rNo = (await post(SINGLE, body(no))).result;
@@ -108,7 +108,7 @@ describe("주택 수 칸이 명부와 어긋난 폼 — 질문은 계산에 보�
       taxYear: Number(date.slice(0, 4)), annualBasicDeductionUsed: 0,
       properties: [{ ...(buildPropertyPayload(f) as J), propertyId: "p1", propertyLabel: "p1" }],
     });
-    expect([m.calculatedTax, m.localIncomeTax]).toEqual([197_935_000, 27_256_000]);
+    expect([m.calculatedTax, m.localIncomeTax]).toEqual([197_935_000, 19_793_500]);
   };
   it.each(["2027-06-16", "2026-11-30"])("입주권으로 시작해 명부를 채운 뒤 자산 종류를 주택으로 (%s 양도)", async (date) => {
     const start = withRows(form({ transferDate: date, householdHousingCount: "0", filedFrom2027: "yes" }, [{ ...HOUSE, assetKind: "right_to_move_in", isSuccessorRightToMoveIn: true }]), ["h1"]);

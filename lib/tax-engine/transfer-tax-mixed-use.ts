@@ -12,8 +12,9 @@
 import { estimatedDeductionRate } from "./legal-codes";
 import { withReductionChoice } from "./transfer-reduction-choice";
 import { judgeMixedLongResidence, mixedExcludedLandIncome, mixedLongResidenceOutcome } from "./transfer-tax-mixed-use-long-residence";
-import { mayHaveFiledWithRelief, withMixedUseAmendment2027Notices } from "./transfer-amendment-2027";
+import { mayHaveFiledLocalOnlyRelief, withMixedUseAmendment2027Notices } from "./transfer-amendment-2027";
 import { withLocalCrisisNotice } from "./transfer-tax-local-crisis-notice";
+import { resolveSurchargeReliefAnswer } from "./data/multi-house-surcharge-rate-history";
 import { giftHouseholdPriorResidenceMonths } from "./one-house/gift-household-basis";
 import { mixedTable2BaseResidenceMonths } from "./one-house/gift-table2-notice";
 import type { TaxRatesMap } from "@/lib/db/tax-rates";
@@ -474,7 +475,10 @@ function calcMixedUseCore(
   //
   // 주택분 기산은 건물 취득일이다. 부수토지는 토지·건물 중 **늦은 취득일**부터 센다 — 토지를 나중에 취득했으면 단기세율은 토지에만 걸린다(SR1225-23).
   const { landInherited, landRateYears, buildingRateYears } = mixedRateYears(asset, transferDate);
-  const { surchargeAddon, localSurchargeAddon } = mixedSurchargeAddons(surchargeApplication, transferDate, asset.assumeLocalCrisisSurcharge === true);
+  const { surchargeAddon, localSurchargeAddon } = mixedSurchargeAddons(
+    surchargeApplication, transferDate, asset.assumeLocalCrisisSurcharge === true,
+    resolveSurchargeReliefAnswer(transferDate, asset.surchargeReliefHouse, asset.filedFrom2027),
+  );
 
   // P6(계획서 D-8) — 배율초과 비사업용 토지도 §104⑤2호 파트로 들어가므로 종전의
   // 「중과 세율 가산 미적용」 경고는 더 이상 사실이 아니다. 삭제했다.
@@ -588,7 +592,7 @@ function calcMixedUseCore(
   // ⚠️ buildRejectionResult 경로에는 부착하지 않는다 — 계산 불가 상태이지 '세액 0'이라는 유효한 결과가 아니다
   //    (determinedTax=0으로 부착 시 refundTax = 당초 전액 오표시).
   const amendmentDetail = amendment
-    ? computeAmendment(amendment, total.transferTax, total.ruralSurtax, total.localBasisDelta, mayHaveFiledWithRelief([{ transferDate, propertyType: "mixed-use-house" }]))
+    ? computeAmendment(amendment, total.transferTax, total.ruralSurtax, total.localBasisDelta, mayHaveFiledLocalOnlyRelief([{ transferDate, propertyType: "mixed-use-house" }]))
     : undefined;
   if (amendmentDetail?.latePaymentNotice) warnings.push(amendmentDetail.latePaymentNotice);
   return {

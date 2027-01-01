@@ -37,6 +37,10 @@ import { getReductionDefault } from "@/components/calc/transfer/UnifiedReduction
 import { createDefaultTransferFormData } from "@/lib/stores/calc-wizard-store";
 import type { TransferFormData } from "@/lib/stores/calc-wizard-form.types";
 
+// 지방 완화(§103의3⑪)를 끈 전제 — 국세 최소 순서와 국세+지방 최소 순서가 갈리는 경로의 안전망(helper 머리 주석)
+vi.mock("@/lib/tax-engine/data/local-surcharge-rate-history", async (orig) =>
+  (await import("@/__tests__/tax-engine/_helpers/national-only-relief")).withoutLocalRelief(await orig()));
+
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type J = any;
 

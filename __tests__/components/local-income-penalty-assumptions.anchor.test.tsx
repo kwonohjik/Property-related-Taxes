@@ -37,6 +37,10 @@ import { createDefaultTransferFormData, type TransferFormData } from "@/lib/stor
 import { createHouseEntry } from "@/lib/stores/house-entry-factory";
 import { withIdentityStdInBody } from "../tax-engine/_helpers/mixed-use-identity-std";
 
+// 지방 완화(§103의3⑪)를 끈 전제 — 국세와 지방의 세율이 갈리는 경로의 안전망(helper 머리 주석)
+vi.mock("@/lib/tax-engine/data/local-surcharge-rate-history", async (orig) =>
+  (await import("@/__tests__/tax-engine/_helpers/national-only-relief")).withoutLocalRelief(await orig()));
+
 afterEach(cleanup);
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

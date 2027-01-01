@@ -160,4 +160,21 @@ export const TRANSFER_AMENDMENT_2027_ADDITIONS: VerificationRule[] = [
     keywords: ["100분의 10에 해당하는 개인지방소득세를 공제ㆍ감면한다"],
     keywordMode: "ALL",
   },
+  {
+    // 지방세법 §103의3⑪ — 2027.1.1. 시행 본문(법률 제22177호). 부칙 §10②는 조문 API 대상이 아니다(coverage.ts 참조)
+    id: "TRANSFER_AMENDMENT_2027.LOCAL_SURCHARGE_RELIEF",
+    citation: "지방세법 §103의3",
+    keywords: [
+      "보유기간 등을 고려하여 대통령령으로 정하는 주택을 양도하는 경우에는 다음 각 호의 구분에 따른 세율을 적용한다",
+      "1천분의 5(제10항제3호 및 제4호의 경우 1천분의 10)를 더한 세율",
+      "1천분의 10(제10항제3호 및 제4호의 경우 1천분의 15)을 더한 세율",
+    ],
+    keywordMode: "ALL",
+  },
+  {
+    id: "TRANSFER_AMENDMENT_2027.LOCAL_SURCHARGE_SHORT_TERM_COMPARE",
+    citation: "지방세법 §103의3",
+    keywords: ["제10항 또는 제11항에 따른 세율을 적용하여 계산한"],
+    keywordMode: "ALL",
+  },
 ];

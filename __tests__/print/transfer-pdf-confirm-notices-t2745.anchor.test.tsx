@@ -45,6 +45,10 @@ import { BUYER_PAID_TAX_RELIEF_REFERENCE_NOTE } from "@/lib/tax-engine/transfer-
 import { SURCHARGE_RELIEF_RATE_SPLIT_NOTICE } from "@/lib/tax-engine/transfer-surcharge-relief";
 import { NBL_BUILDING_SITE_EXCESS_UNJUDGED_NOTICE } from "@/lib/tax-engine/nbl-confirm-notices";
 
+// 지방 완화(§103의3⑪)를 끈 전제 — 국세와 지방의 세율이 갈리는 경로의 안전망(helper 머리 주석)
+vi.mock("@/lib/tax-engine/data/local-surcharge-rate-history", async (orig) =>
+  (await import("@/__tests__/tax-engine/_helpers/national-only-relief")).withoutLocalRelief(await orig()));
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type J = any;
 

@@ -7,8 +7,8 @@
  *
  * 손계산 — 3주택 9억/4억 + 토지 8억/2억(2013-01-10 취득 · 장특 26%). 기본공제는 감면이 없는 주택에서 뺀다.
  *   주택 497,500,000 × 50% − 25,940,000 = 222,810,000(원칙 70% 322,310,000) · 토지 444,000,000 × 40% − 25,940,000 = 151,660,000
- *   15%: 감면 22,749,000 · 결정 351,721,000 · 지방 (322,310,000 + 151,660,000 − 22,749,000) ÷ 10 = 45,122,100 · 농특 4,549,800 → 401,392,900
- *   10%: 감면 15,166,000 · 결정 359,304,000 · 지방 45,880,400 · 농특 3,033,200 → 408,217,600
+ *   15%: 감면 22,749,000 · 결정 351,721,000 · 지방 (322,310,000 + 151,660,000 − 22,749,000) ÷ 10 = 45,122,100 · 농특 4,549,800 → 391,442,900
+ *   10%: 감면 15,166,000 · 결정 359,304,000 · 지방 45,880,400 · 농특 3,033,200 → 398,267,600
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, within } from "@testing-library/react";
@@ -107,31 +107,31 @@ const reliefText = (r: J): string => r.lawChangeNotices?.find((n: J) => n.id ===
 const PRIOR_NOTE = "종전 규정(10%)으로 계산했습니다";
 
 describe("완화 가정의 토지 감면 — 신고 시기를 «예»로 놓은 계산", () => {
-  it("함께 양도 — 개정규정(15%)을 골라 두었으면 병기도 15%다: 401,392,900", async () => {
+  it("함께 양도 — 개정규정(15%)을 골라 두었으면 병기도 15%다: 391,442,900", async () => {
     const yes = await bundled("yes", [house(900 * M, 400 * M, "yes"), land("amended")]);
-    expect([yes.determinedTax, yes.localIncomeTax, yes.totalTax]).toEqual([351_721_000, 45_122_100, 401_392_900]);
+    expect([yes.determinedTax, yes.localIncomeTax, yes.totalTax]).toEqual([351_721_000, 35_172_100, 391_442_900]);
     for (const [relief, filed] of [["yes", ""], ["yes", "unknown"], ["", ""]] as const) {
       const r = await bundled(filed, [house(900 * M, 400 * M, relief), land("amended")]);
       expect([r.determinedTax, r.totalTax, r.reductionAmount], "본 세액은 그대로다").toEqual([458_804_000, 507_717_600, 15_166_000]);
-      expect(r.surchargeReliefReference).toEqual({ determinedTax: 351_721_000, localIncomeTax: 45_122_100, totalTax: 401_392_900 });
-      expect(reliefText(r)).toContain("총 납부세액 401,392,900원입니다.");
+      expect(r.surchargeReliefReference).toEqual({ determinedTax: 351_721_000, localIncomeTax: 35_172_100, totalTax: 391_442_900 });
+      expect(reliefText(r)).toContain("총 납부세액 391,442,900원입니다.");
       expect(reliefText(r)).not.toContain(PRIOR_NOTE);
     }
   });
-  it("규정을 고른 적이 없으면 408,217,600이고 종전 규정으로 계산했다고 밝힌다 — 종전 규정을 직접 골랐으면 밝힐 것이 없다", async () => {
+  it("규정을 고른 적이 없으면 398,267,600이고 종전 규정으로 계산했다고 밝힌다 — 종전 규정을 직접 골랐으면 밝힐 것이 없다", async () => {
     const none = await bundled("", [house(900 * M, 400 * M, "yes"), land("")]);
-    expect(none.surchargeReliefReference.totalTax).toBe(408_217_600);
+    expect(none.surchargeReliefReference.totalTax).toBe(398_267_600);
     expect(reliefText(none)).toContain(`조특법 §97의10) 감면은 ${PRIOR_NOTE}`);
     expect(reliefText(none)).toContain("부칙 제59조 ②");
     const prior = await bundled("", [house(900 * M, 400 * M, "yes"), land("prior")]);
-    expect(prior.surchargeReliefReference.totalTax).toBe(408_217_600);
+    expect(prior.surchargeReliefReference.totalTax).toBe(398_267_600);
     expect(reliefText(prior)).not.toContain(PRIOR_NOTE);
   });
   it("다건 — 주택 신고 답이 비어 있어도 토지 감면을 함께 바꾼다. 토지에 「아니오」라고 답했으면 그대로 둔다", async () => {
     const at = async (filedHouse: string, filedLand: string) => (await multi([H("yes", filedHouse), L("amended", filedLand)])).surchargeReliefReference?.totalTax;
-    expect(await at("", "")).toBe(401_392_900);
-    expect(await at("", "yes")).toBe(401_392_900);
-    expect(await at("", "no")).toBe(408_217_600);
+    expect(await at("", "")).toBe(391_442_900);
+    expect(await at("", "yes")).toBe(391_442_900);
+    expect(await at("", "no")).toBe(398_267_600);
     expect(reliefText(await multi([H("yes", ""), L("amended", "no")]))).not.toContain(PRIOR_NOTE);
   });
   it("다건 + 가산세 — 예정신고 세액도 개정규정으로 다시 구한다(모두 「예」로 답한 총액과 같다)", async () => {
@@ -161,9 +161,9 @@ describe("완화 가정의 토지 감면 — 신고 시기를 «예»로 놓은 
   /**
    * 일반건물 부담부증여 × 이월과세(시가 10억 · 채무 3억 · 당초 증여자 2019-01-01 토지 · 건물 각 500만 취득)는 이월과세 적용(A) 카드가 이긴다.
    *   건물 전체 (3억 − 300만) × (1 − 14%) = 255,420,000 → 77,119,600, 토지 절반의 15% = 5,783,970 · 주택(10억/5억) 완화 222,810,000 · 원칙 322,310,000
-   *   결정 294,145,630 · 지방 39,364,563 · 농특 1,156,794 → 334,666,987
+   *   결정 294,145,630 · 지방 29,414,563 · 농특 1,156,794 → 324,716,987
    */
-  it("다건 — 일반건물 부담부증여의 이월과세 적용 카드도 개정규정으로 다시 구한다: 가산세가 없으면 334,666,987, 있으면 416,466,938", async () => {
+  it("다건 — 일반건물 부담부증여의 이월과세 적용 카드도 개정규정으로 다시 구한다: 가산세가 없으면 324,716,987, 있으면 404,192,021", async () => {
     const BG = {
       ...GB, ...prl("amended"), acquisitionCause: "carryover_gift", gbBuildingAcquisitionCause: "carryover_gift", acquisitionDate: "2023-06-01", fixedAcquisitionPrice: "", actualSalePrice: "",
       transferType: "burdened_gift", bgValuationMode: "sangjeungbeop_market", bgDonorRelation: "lineal_descendant", bgMarketValueAtTransfer: "1,000,000,000", bgMortgageDebtAmount: "300,000,000",
@@ -180,7 +180,7 @@ describe("완화 가정의 토지 감면 — 신고 시기를 «예»로 놓은 
     const home = (filed: string, over: object = {}) => form({ transferDate: "2026-09-16", ...HH3, filedFrom2027: filed, ...over }, [{ ...house(1000 * M, 500 * M, "yes"), acquisitionDate: "2014-01-01" }]);
     // 무신고 20% + 납부지연(국세 212일 · 지방 153일) — 주택 예정신고 세액 222,810,000, 일반건물 77,119,600 − 5,783,970
     const PEN = { enablePenalty: true, filingType: "none", penaltyReason: "normal", paymentDeadline: "2027-02-28", actualPaymentDate: "2027-09-30" };
-    for (const [onHouse, onBuilding, total] of [[{}, {}, 334_666_987], [PEN, PEN, 416_466_938], [PEN, {}, 397_151_940], [{}, PEN, 353_981_985]] as const) {
+    for (const [onHouse, onBuilding, total] of [[{}, {}, 324_716_987], [PEN, PEN, 404_192_021], [PEN, {}, 384_877_023], [{}, PEN, 344_031_985]] as const) {
       const yes = await multi([home("yes", onHouse), gift("yes", onBuilding)]);
       const blank = await multi([home("", onHouse), gift("", onBuilding)]);
       expect([yes.determinedTax, yes.reductionAmount, yes.totalTax]).toEqual([294_145_630, 5_783_970, total]);
@@ -215,7 +215,7 @@ describe("완화 가정의 토지 감면 — 신고 시기를 «예»로 놓은 
     fireEvent.click(filed().getByText("모릅니다"));
     const cur: TransferFormData = Object.assign({}, start, ...patches);
     expect([cur.filedFrom2027, (cur.assets[1].reductions[0] as J).prlRule]).toEqual(["unknown", "amended"]);
-    expect((await post(SINGLE, buildTransferTaxRequestBody(cur))).aggregated.surchargeReliefReference.totalTax).toBe(401_392_900);
+    expect((await post(SINGLE, buildTransferTaxRequestBody(cur))).aggregated.surchargeReliefReference.totalTax).toBe(391_442_900);
   });
   it("다른 감면 행과 「아니오」 행은 건드리지 않는다", () => {
     const base = { transferDate: new Date("2026-10-20"), surchargeReliefHouse: undefined, filedFrom2027: undefined };
