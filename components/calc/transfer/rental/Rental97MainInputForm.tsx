@@ -15,6 +15,8 @@ import { DecimalInput } from "@/components/calc/inputs/DecimalInput";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
+import { asksCapitalApartment } from "@/components/calc/transfer/CapitalApartmentDeadlineCard";
+import { CapitalApartmentDeadlineCard } from "@/components/calc/transfer/CapitalApartmentDeadlineCard";
 import { RentalCommonFields, RegistrationFields } from "./RentalCommonFields";
 import type { RentalReductionFormVariant, RentalCommonFormFields } from "@/lib/stores/calc-wizard-asset-reduction";
 
@@ -24,9 +26,11 @@ type BelowPeriod = NonNullable<Rental97MainForm["belowMin5UnitsPeriods"]>[number
 interface Props {
   value: Rental97MainForm;
   onChange: (patch: Partial<Rental97MainForm>) => void;
+  /** 양도일 — 수도권 아파트 양도기한 질문 노출 */
+  transferDate?: string;
 }
 
-export function Rental97MainInputForm({ value, onChange }: Props) {
+export function Rental97MainInputForm({ value, onChange, transferDate }: Props) {
   const patchCommon = (patch: Partial<RentalCommonFormFields>) => {
     onChange(patch as Partial<Rental97MainForm>);
   };
@@ -50,6 +54,7 @@ export function Rental97MainInputForm({ value, onChange }: Props) {
     isProviso, // 단서 분기
     shows1985, // §97①2호 요건
     showsProvisoB, // 단서 나목 요건
+    asksCapitalApartment(transferDate), // 양도기한
     true, // 임대 호수 요건 (항상)
   ];
   // 🔴 이 배열의 순서는 아래 JSX가 **그리는 순서**(§97①2호 → 단서 나목)와 같아야 한다. 종전에는 두 항목이 뒤바뀌어 단서(나)+1985년 이전
@@ -218,10 +223,20 @@ export function Rental97MainInputForm({ value, onChange }: Props) {
         </ToneCard>
       )}
 
+      {/* 양도기한 — §97① 본문·단서 괄호. 2030~2031년 양도에서만 보인다 */}
+      <CapitalApartmentDeadlineCard
+        type={value.type}
+        article="§97①"
+        transferDate={transferDate}
+        value={value.isCapitalAreaApartment}
+        onChange={(v) => onChange({ isCapitalAreaApartment: v })}
+        sectionNum={num(4)}
+      />
+
       {/* 주체 요건 — 조특령 §97① 5호 이상 (D1-01) */}
       <ToneCard
         tone="sky"
-        sectionNum={num(4)}
+        sectionNum={num(5)}
         title="임대 호수 요건"
         bodyClassName="space-y-2"
       >

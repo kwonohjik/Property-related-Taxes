@@ -12,7 +12,18 @@
  *    (실측: `unpaidTax` 매핑을 지워도 그런 테스트는 전건 통과했다).
  */
 import type { StockTransferInput } from "@/lib/tax-engine/stock-transfer/types/stock-transfer.types";
+import { toDate } from "./date-coerce";
 import { toOptionalDate } from "./date-coerce";
+
+function toExitTaxReentry(raw: unknown): StockTransferInput["exitTaxReentry"] {
+  if (!raw) return undefined;
+  const r = raw as { departureDate: unknown; reentryDate: unknown; departurePricePerShare: number };
+  return {
+    departureDate: toDate(r.departureDate, "exitTaxReentry.departureDate"),
+    reentryDate: toDate(r.reentryDate, "exitTaxReentry.reentryDate"),
+    departurePricePerShare: r.departurePricePerShare,
+  };
+}
 
 export function buildEngineInput(coerced: Record<string, unknown>): StockTransferInput {
   return {
@@ -129,6 +140,8 @@ export function buildEngineInput(coerced: Record<string, unknown>): StockTransfe
     taxedGiftAdjustment: coerced.taxedGiftAdjustment as StockTransferInput["taxedGiftAdjustment"],
     // ⑭ §163①5호 분할 취득 1주당 취득원가 — 객체 통째(Date 없음). 누락 시 입력이 엔진에 닿지 않고 1주당 단가로 조용히 계산된다. lot 축은 `acquisitionLots` 통째 전달로 도달한다
     splitAcquisition: coerced.splitAcquisition as StockTransferInput["splitAcquisition"],
+    // ⑭ §118의17⑤ — 중첩 객체라 `coerceDates`가 날짜를 바꾸지 않는다. 여기서 Date로 바꾼다
+    exitTaxReentry: toExitTaxReentry(coerced.exitTaxReentry),
     transferDatePriceAvg1Month: coerced.transferDatePriceAvg1Month as number | undefined,
     acquisitionDatePriceAvg1Month: coerced.acquisitionDatePriceAvg1Month as number | undefined,
     transferStdInputMode: coerced.transferStdInputMode as "direct" | "daily" | undefined,

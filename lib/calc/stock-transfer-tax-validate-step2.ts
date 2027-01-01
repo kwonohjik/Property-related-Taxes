@@ -60,6 +60,7 @@ import {
 import { isPostListingAccrualToggleEffective } from "./stock-transfer-81-4-accrual";
 import { isPriorBizYearMonthsOutOfRange } from "./stock-transfer-81-4-accrual";
 import { PRIOR_BIZ_YEAR_MONTHS_RANGE_MESSAGE } from "./stock-transfer-81-4-accrual";
+import { exitTaxReentryFormIssue } from "./stock-exit-tax-reentry-form";
 import { deemedProfit453FormIssue } from "./stock-deemed-profit-45-3-form";
 import { validateStockTaxedGift } from "./stock-taxed-gift-163-10-form";
 
@@ -113,6 +114,10 @@ export function validateStep2Domestic(form: StockTransferFormData): StockValidat
   const transferPriceMode = form.transferPriceMode || "actual";
   const acquisitionMode = form.acquisitionMode || "actual";
   const lotsMode = form.lotsMode || "single";
+
+  // 국외전출세를 납부한 주식(§118의17⑤) — 카드가 보이고 켜졌을 때만. 분할은 아래에서 조기 반환하므로 그 앞에서 본다(분할이면 «지원 안 함» 사유)
+  const reentryIssue = exitTaxReentryFormIssue(form);
+  if (reentryIssue) errors.push({ ...reentryIssue, severity: "error" });
 
   // 분할 모드 호환성 (Plan v2.2 — UI 사전 차단 외 이중 검증)
   if (lotsMode === "split") {

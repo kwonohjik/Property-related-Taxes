@@ -130,6 +130,11 @@ export function createInitialStockFormData(): StockTransferFormData {
     deemedProfit453On: false,
     deemedProfit453: "",
     deemedProfit453HeldShares: "",
+    // 국외전출세를 납부한 주식의 취득가액 (§118의17⑤)
+    exitTaxReentryOn: false,
+    exitTaxReentryDepartureDate: "",
+    exitTaxReentryEntryDate: "",
+    exitTaxReentryPricePerShare: "",
     // 과세받은 증여재산가액 가산·차감 (영 §163⑩1호)
     taxedGiftOn: false,
     taxedGiftProvision: "",

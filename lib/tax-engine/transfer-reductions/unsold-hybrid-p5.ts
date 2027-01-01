@@ -15,6 +15,9 @@
  *   취득기간 판정 기준은 조문마다 다르다 — `ExclusionWindowBasis` 주석 참조.
  */
 
+import { capitalApartmentDeadlineReasons } from "./capital-apartment-sale-deadline";
+import { saleDeadlinePassed } from "./capital-apartment-sale-deadline";
+import { saleDeadlinePassedMessage } from "./capital-apartment-sale-deadline";
 import { UNSOLD_98_5_CONTRACT_FROM, specialHouseExclusionGateReason } from "./unsold-98-period-gates";
 import { unsold98AcquisitionCauseReason, SPOUSE_SHARE_GIFT_EXCEPTION_NOTE } from "./unsold-98-acquisition-cause";
 import { evaluateNew99AcquisitionGate } from "./new-99-acquisition-cause";
@@ -70,6 +73,8 @@ export interface Unsold98Input {
   isNotRentalHousing?: boolean;
   /** 주택건설사업자로부터 최초 분양 + 완공 후 타인 입주사실 없음 (령①2호·⑤2호) */
   isFirstBuyerNoOccupancy?: boolean;
+  /** 양도기한 — 수도권에 소재하는 아파트인가 (법 §98①③ 괄호 · 2030~2031년 양도에서만 결과를 가른다) */
+  isCapitalAreaApartment?: boolean;
   // 「5년 이상 보유ㆍ임대」(법 §98①)는 **보유 또는 임대**다 — 적용 요건은 보유 5년(일자 검증) 하나이고 임대 사실은
   // 여기서 묻지 않는다(리뷰 US-01: 재일46014-2551·서면4팀-1122·서면5팀-1134, 조특령 §98③은 보유기간 계산만 위임하고
   // ④ 첨부서류에 임대 증빙이 없다). 임대 사실(`rentedFor5Years98`)은 소령 §167의3①3호 중과 배제 판정에만 쓴다
@@ -127,6 +132,10 @@ export function evaluateUnsold98(input: Unsold98Input): UnsoldHybridResult {
       legalBasis,
     });
   }
+  if (saleDeadlinePassed(input.transferDate)) {
+    reasons.push({ code: "TRANSFER_AFTER_DEADLINE", message: `${saleDeadlinePassedMessage("§98 ①·③")}.`, legalBasis });
+  }
+  reasons.push(...capitalApartmentDeadlineReasons(input.transferDate, input.isCapitalAreaApartment, "§98①·③", legalBasis));
   if (input.isNationalScale !== true) {
     reasons.push({
       code: "NOT_NATIONAL_SCALE",
@@ -205,6 +214,7 @@ export function evaluateP5FromReduction(
       isUnsoldConfirmed: r.isUnsoldConfirmed98 as boolean | undefined,
       isNotRentalHousing: r.isNotRentalHousing98 as boolean | undefined,
       isFirstBuyerNoOccupancy: r.isFirstBuyerNoOccupancy98 as boolean | undefined,
+      isCapitalAreaApartment: r.isCapitalAreaApartment as boolean | undefined,
     });
   }
   return undefined;

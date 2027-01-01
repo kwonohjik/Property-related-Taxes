@@ -247,6 +247,13 @@ export interface StockTransferFormData
   deemedProfit453: string;             // 원 — 이 주식으로 과세받은 증여의제이익
   deemedProfit453HeldShares: string;   // 주 — 증여의제이익 계산 당시 보유 주식수
 
+  // ── 국외전출세를 납부한 주식의 취득가액 (소득세법 §118의17⑤) ──
+  //    노출·전송·검증 술어 = `lib/calc/stock-exit-tax-reentry-form.ts` (④⑤⑥⑧ 공유)
+  exitTaxReentryOn: boolean;              // 3중 패턴 default: false
+  exitTaxReentryDepartureDate: string;    // 출국일
+  exitTaxReentryEntryDate: string;        // 재입국일
+  exitTaxReentryPricePerShare: string;    // 원 — 출국 당시 1주당 양도가액
+
   // ── 과세받은 증여재산가액 취득가액 가산·차감 (소득세법 시행령 §163⑩1호) ──
   //    노출·전송 = `lib/calc/stock-transfer-tax-api-taxed-gift.ts` · ⑤⑥⑧ = `lib/calc/stock-taxed-gift-163-10-form.ts`
   taxedGiftOn: boolean;                                // 3중 패턴 default: false

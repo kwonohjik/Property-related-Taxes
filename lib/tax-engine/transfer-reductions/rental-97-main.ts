@@ -9,6 +9,7 @@
  *   (a) 건설임대주택으로 5년 이상 임대
  *   (b) 매입임대주택 중 1995.1.1 이후 취득·임대 개시 (취득 당시 입주 사실 없음) 5년 이상
  *   (c) 10년 이상 임대
+ * - 양도기한(2027.1.1. 시행본): 2031.12.31., 수도권 소재 아파트 2029.12.31. — `capital-apartment-sale-deadline.ts`
  * - §97②: 해당 임대주택은 소법 §89①3호 소유주택 비포함 (본 엔진 범위 외 — 안내만)
  *
  * 단순화: rental_97_main = 본문(50%), rental_97_proviso = 단서(100%) — 별도 ID (UI 라디오 분리).
@@ -17,6 +18,7 @@
 import { applyRate } from "../tax-utils";
 import { TRANSFER_REDUCTION_ARTICLE } from "../legal-codes/transfer";
 import { checkReductionPeriod } from "./period-check";
+import { capitalApartmentDeadlineReasons } from "./capital-apartment-sale-deadline";
 import {
   calculateEffectiveRentalPeriod,
   RENTAL_VACANCY_GRACE_MONTHS_97,
@@ -48,6 +50,9 @@ export function evaluateRental97Main(input: Rental97EvaluationInput): Rental97Re
       legalBasis,
     });
   }
+
+  // 양도기한 — 수도권 소재 아파트는 2029.12.31.까지 (본문·단서 같은 문언)
+  reasons.push(...capitalApartmentDeadlineReasons(input.transferDate, input.isCapitalAreaApartment, "§97①", legalBasis));
 
   // 1) 필수 입력
   if (!input.rentalStartDate) {

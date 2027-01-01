@@ -104,6 +104,10 @@ export function normalizeRentalAndSplitFields(a: Record<string, unknown>): void 
           ...(r.type === "rental_97_2" && r.isMultiUnitHousing972 === undefined
             ? { isMultiUnitHousing972: null, isUnoccupiedAt19990820: null }
             : {}),
+          ...((r.type === "rental_97_2" || r.type === "rental_97_main" || r.type === "rental_97_proviso") &&
+          r.isCapitalAreaApartment === undefined
+            ? { isCapitalAreaApartment: null }
+            : {}),
           ...(r.type === "rental_97_2" && r.hasNewRentalPlus2Units === undefined
             ? { hasNewRentalPlus2Units: null }
             : {}),
@@ -276,6 +280,7 @@ export function normalizeRentalAndSplitFields(a: Record<string, unknown>): void 
           isNotRentalHousing98: false,
           isFirstBuyerNoOccupancy98: false,
           rentedFor5Years98: false,
+          isCapitalAreaApartment: null,
           ...r,
         };
       }

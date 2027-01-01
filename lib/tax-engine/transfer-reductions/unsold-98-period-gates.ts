@@ -14,6 +14,7 @@
  */
 
 import { TRANSFER } from "../legal-codes/transfer";
+import { TRANSFER_REDUCTION_ARTICLE } from "../legal-codes/transfer";
 import { UNSOLD_98_DECREE } from "../legal-codes/transfer-house";
 import type { UnsoldHybridIneligibleReason } from "./unsold-hybrid";
 
@@ -94,6 +95,17 @@ export function unsold986AcquisitionGateReasons(acquisitionDate: Date | undefine
 }
 
 /** §98의7 — 양도일 시행일 게이트(US-75, 법률 제11486호 부칙 제2조). */
+/** §98의4 양도기한 — 「2028년 12월 31일까지 양도함으로써 발생하는 소득」 (2027.1.1. 시행본 신설 · 적용례·경과조치 없음) */
+const UNSOLD_98_4_CLOSED_FROM = new Date("2029-01-01");
+export function unsold984TransferGateReasons(transferDate: Date | undefined): Reason[] {
+  if (!transferDate || t(transferDate) < t(UNSOLD_98_4_CLOSED_FROM)) return [];
+  return [{
+    code: "TRANSFER_AFTER_DEADLINE",
+    message: "양도일이 양도기한(2028.12.31.) 후입니다 (조특법 §98의4).",
+    legalBasis: TRANSFER_REDUCTION_ARTICLE.UNSOLD_98_4,
+  }];
+}
+
 export function unsold987TransferGateReasons(transferDate: Date | undefined): Reason[] {
   if (!transferDate || t(transferDate) >= t(UNSOLD_98_7_TRANSFER_FROM)) return [];
   return [{

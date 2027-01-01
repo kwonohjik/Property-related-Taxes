@@ -13,6 +13,7 @@
 import type { StockTransferResult } from "@/lib/tax-engine/stock-transfer/types/stock-transfer.types";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { STOCK } from "@/lib/tax-engine/legal-codes/stock";
+import { STOCK_EXIT_TAX } from "@/lib/tax-engine/legal-codes/stock";
 import { RELATED_PARTY_PRICE } from "@/lib/tax-engine/legal-codes/related-party-price";
 import { netAssetOnlyCitationLabel } from "@/lib/tax-engine/stock-transfer/net-asset-only-basis";
 import { UNLISTED_MESSAGES } from "@/lib/tax-engine/stock-transfer/unlisted-messages";
@@ -322,6 +323,7 @@ const RULE_BADGE: Record<string, string> = {
   "§163⑩1호증여의제이익가산": "bg-amber-100 text-amber-700 border-amber-200",
   "§163⑩1호증여재산가액가감": "bg-amber-100 text-amber-700 border-amber-200",
   "§163①5호분할취득원가": "bg-amber-100 text-amber-700 border-amber-200",
+  "§118의17⑤취득가액": "bg-amber-100 text-amber-700 border-amber-200",
   "로트개별법": "bg-violet-100 text-violet-700 border-violet-200",
   "로트선입선출": "bg-violet-100 text-violet-700 border-violet-200",
   "로트이동평균": "bg-violet-100 text-violet-700 border-violet-200",
@@ -366,6 +368,7 @@ const RULE_BADGE_LAW_MAP: Record<
   "§163⑩1호증여의제이익가산": RELATED_PARTY_PRICE.DECREE163_10_CLAUSE1,
   "§163⑩1호증여재산가액가감": RELATED_PARTY_PRICE.DECREE163_10_CLAUSE1,
   "§163①5호분할취득원가": STOCK.ENFORCEMENT_DECREE_163_1_5_SPLIT,
+  "§118의17⑤취득가액": STOCK_EXIT_TAX.SECTION_118_17_5_REENTRY_ACQ_PRICE,
   "로트개별법": "소득세법 시행령 §162⑤",
   "로트선입선출": "소득세법 시행령 §162⑤",
   "로트이동평균": "소득세법 시행령 §162⑤",

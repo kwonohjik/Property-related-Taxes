@@ -19,7 +19,7 @@ afterEach(cleanup);
 type J = any;
 const DOMESTIC = ["treasury_stock", "exit_tax_reentry"];
 const ids = (r: J): string[] => (r.lawChangeNotices ?? []).map((n: J) => n.id);
-const noticeLines = (c: HTMLElement) => Array.from(c.querySelectorAll("li")).filter((li) => li.textContent?.startsWith("[개정 미반영]"));
+const noticeLines = (c: HTMLElement) => Array.from(c.querySelectorAll("li")).filter((li) => /^\[(개정 미반영|확인 필요)\]/.test(li.textContent ?? ""));
 
 async function calc(body: unknown): Promise<J> {
   const res = await POST(

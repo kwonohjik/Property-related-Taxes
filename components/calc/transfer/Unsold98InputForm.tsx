@@ -10,6 +10,7 @@
 import { DateInput } from "@/components/ui/date-input";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
+import { CapitalApartmentDeadlineCard } from "@/components/calc/transfer/CapitalApartmentDeadlineCard";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { MULTI_HOUSE } from "@/lib/tax-engine/legal-codes";
 import type { AssetReductionForm } from "@/lib/stores/calc-wizard-asset-reduction";
@@ -19,9 +20,11 @@ type Unsold98Form = Extract<AssetReductionForm, { type: "unsold_98" }>;
 interface Props {
   value: Unsold98Form;
   onChange: (patch: Partial<Unsold98Form>) => void;
+  /** 양도일 — 수도권 아파트 양도기한 질문 노출 */
+  transferDate?: string;
 }
 
-export function Unsold98InputForm({ value, onChange }: Props) {
+export function Unsold98InputForm({ value, onChange, transferDate }: Props) {
   return (
     <div className="mt-2 ml-4 space-y-3">
       <div className="flex flex-wrap items-center gap-1.5">
@@ -39,6 +42,14 @@ export function Unsold98InputForm({ value, onChange }: Props) {
           </p>
         </div>
       </ToneCard>
+
+      <CapitalApartmentDeadlineCard
+        type={value.type}
+        article="§98①·③"
+        transferDate={transferDate}
+        value={value.isCapitalAreaApartment}
+        onChange={(v) => onChange({ isCapitalAreaApartment: v })}
+      />
 
       <ToneCard tone="rose" title="② 자격 요건 확인">
         <ToggleCard
