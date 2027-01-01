@@ -446,6 +446,12 @@ export function hasStaleFarmlandPriorRow(
   });
 }
 
+/** 감면 신청한 농지를 뺀 이력 입력 — 농지가 전부 감면돼 남은 재산만 옮길 때 자산 종류·명칭을 정하는 데 쓴다 */
+export function withoutReducedFarmlandItems(input: Record<string, unknown>): Record<string, unknown> {
+  const items = Array.isArray(input.giftItems) ? (input.giftItems as Partial<EstateItem>[]) : [];
+  return { ...input, giftItems: items.filter((i) => !(i?.category === "real_estate_land" && i.isFarmlandGiftReduction)) };
+}
+
 export function hasSimultaneousGiftForms(input: Record<string, unknown>): boolean {
   return Array.isArray(input.simultaneousGiftForms) && input.simultaneousGiftForms.length > 0;
 }

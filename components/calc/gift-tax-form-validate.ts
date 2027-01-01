@@ -111,6 +111,7 @@ function priorCreditUnresolvedIssue(form: GiftSubFormState): string | undefined 
       form.donor,
       priorGifts,
       form.donor === "grandparent" && form.isSubstituteGift,
+      parseAmount(form.priorUsedDeduction),
     ) ??
     giftPriorTimeBarredIssue(form.giftDate, form.donor, priorGifts) ??
     // ⑧ 전용 — 값이 같아도 자동 채움·이력의 행 단독 값이면 막는다(④가 표지를 떼어 ⑫는 볼 수 없다)

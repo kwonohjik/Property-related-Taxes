@@ -58,6 +58,7 @@ import { hasLegacyUnpaidTaxPriorRound } from "@/lib/calc/prior-gift-lookup-recor
 import { legacyFarmlandMessage } from "@/lib/calc/prior-gift-lookup-record";
 import { LEGACY_UNPAID_TAX_PRIOR_ROUND_MESSAGE } from "@/lib/calc/prior-gift-lookup-record";
 import { LEGACY_GROSS_PRIOR_ROUND_MESSAGE } from "@/lib/calc/prior-gift-lookup-record";
+import { parseAmount } from "@/lib/calc/number-parse";
 
 // 분리한 파일의 공개 이름 — 기존 import 경로(`@/lib/calc/prior-gift-lookup`)를 유지한다
 export { LEGACY_SPECIAL_HISTORY_MESSAGE } from "@/lib/calc/prior-gift-lookup-record";
@@ -95,6 +96,11 @@ export interface PriorGiftCandidate {
    * 증여재산가액 = aggregationValue + 이 값(영리법인 행 제외). 없으면 비운다.
    */
   donorPaidTax?: number;
+  /**
+   * 상속 모드 — 조특법 §71로 감면받은 농지가액을 빼고 과세표준·산출세액을 남은 가액 비율로 나눈 한 회차 이력(사용자 결정 2027-01-01).
+   * 일반 행 증여재산가액 = aggregationValue − excludedValue. roundTaxBase·roundComputedTax·수수료·혼인·출산 공제는 이미 나눈 값이다.
+   */
+  farmlandApportioned?: { excludedValue: number; reductionAmount: number; farmlandComputedTax: number; lawRef: string };
   /** result.finalTax — 그 회차 납부세액(신고세액공제 등 차감 뒤). 카드 표시 전용 — 기납부 증여세는 roundComputedTax */
   finalTax: number;
   /** result.taxBase = ⑤ (그 이력의 §47② 합산 과세표준) — 증여 모드 사전증여 행 giftTaxBase(§58② 분자 = 직전 합산 ⑤) */
@@ -160,7 +166,12 @@ export interface PriorGiftCandidate {
    * 증여 모드 — 그 회차에 조특법 §71 감면세액이 있는 농지. reductionAmount = 감면세액, taxablePortion = 합산 가액 중
    * 감면받지 않은 부분 ㉯(농지가액 × 감면세액 ÷ 농지분 산출세액을 뺀 값 — 재재산-521, 전액 감면이면 0). 채무 있는 농지는 확인 필요.
    */
-  farmland?: { reductionAmount: number; taxablePortion: number };
+  farmland?: {
+    reductionAmount: number;
+    taxablePortion: number;
+    /** 그 이력의 「10년 내 기사용 공제」 — 그 회차에 합산되지 않은 증여가 쓴 공제(사전증여 행 roundOtherUsedDeduction) */
+    otherUsedDeduction: number;
+  };
   /** 증여 모드 — 앞 감면 농지를 지금과 다른 합산 가액으로 계산해 저장한 이력(`hasStaleFarmlandPriorRow`) — 카드 안내 */
   staleFarmlandRound?: boolean;
   hasInnerPriorGifts: boolean;
@@ -513,7 +524,13 @@ export function filterPriorGiftCandidates(
         : {}),
       hasInnerPriorGifts,
       ...(farmland
-        ? { farmland: { reductionAmount: farmland.reductionAmount, taxablePortion: aggregationValue - farmland.excludedValue } }
+        ? {
+            farmland: {
+              reductionAmount: farmland.reductionAmount,
+              taxablePortion: aggregationValue - farmland.excludedValue,
+              otherUsedDeduction: parseAmount(typeof input.priorUsedDeduction === "string" ? input.priorUsedDeduction : ""),
+            },
+          }
         : {}),
       ...(hasStaleFarmlandPriorRow(input, records) ? { staleFarmlandRound: true } : {}),
       ...(droppedSubPriors.length > 0
@@ -599,7 +616,8 @@ export function candidateToPriorGift(
   }
   // 과세표준이 가액까지 잘린 행은 가액 − 과세표준까지만(⑧ 「과세표준 + 수수료 > 가액」)
   const takesFee = options.forInheritance && c.roundTaxBase !== undefined;
-  const gap = takesFee ? c.aggregationValue + (c.donorPaidTax ?? 0) - c.roundTaxBase! : 0;
+  const giftAmount = c.aggregationValue + (c.donorPaidTax ?? 0) - (c.farmlandApportioned?.excludedValue ?? 0);
+  const gap = takesFee ? giftAmount - c.roundTaxBase! : 0;
   const priorFee = takesFee ? Math.max(c.priorAppraisalFee ?? 0, -gap) : 0;
   const appraisalFee = takesFee ? Math.min(c.appraisalFee ?? 0, gap + priorFee) : 0;
   return {
@@ -607,7 +625,8 @@ export function candidateToPriorGift(
     isHeir: true, // 상속세 모드 미사용 시 무영향 (default)
     // 그 회차 과세가액 중 이번 회차분(순액) — 엔진 §47② 합산(priorAggregatedValue)·상속 §13 가산이 그대로 쓴다(사용자 결정 K2-1).
     // 증여자가 대신 낸 증여세도 더한다 — 과세표준·산출세액에는 이미 들어 있다(세액공제 리뷰 N-30 · 증여 모드 2026-12-31)
-    giftAmount: c.aggregationValue + (c.donorPaidTax ?? 0),
+    // 상속: 조특법 §71로 감면받은 농지가액은 뺀다(§71⑥)
+    giftAmount,
     giftTaxPaid: c.roundComputedTax, // 그 회차 증여세산출세액(§28①·§58① 괄호) — 증여 모드는 표시만(§58은 computedTax ⑦)
     // 상속: 그 회차 과세표준(§28② 「가산한 증여재산의 과세표준」 — roundTaxBase) / 증여: 합산 ⑤(§58② 분자 = 직전 합산 과세표준)
     giftTaxBase: options.forInheritance && c.roundTaxBase !== undefined ? c.roundTaxBase : c.taxBase,
@@ -634,6 +653,7 @@ export function candidateToPriorGift(
           farmlandReductionAmount: c.farmland.reductionAmount,
           // 대신 낸 증여세는 농지가 아니라 현금이라 전부 과세부분
           farmlandTaxablePortion: c.farmland.taxablePortion + (c.donorPaidTax ?? 0),
+          roundOtherUsedDeduction: c.farmland.otherUsedDeduction,
         }
       : {}),
     computedTax: c.computedTax, // ⑦
@@ -690,6 +710,7 @@ export function candidateToPriorGifts(
       farmlandReductionApplied: _fra, // §71 감면 농지는 일반 행 몫
       farmlandReductionAmount: _fram,
       farmlandTaxablePortion: _ftp,
+      roundOtherUsedDeduction: _roud,
       ...common
     } = general;
     rows.push({

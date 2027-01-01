@@ -19,6 +19,7 @@ import { inheritancePriorSpecialDoneeIssue } from "@/lib/calc/special-treatment-
 import { inheritancePriorSpecialGrandchildNotice } from "@/lib/calc/special-treatment-relation-rule";
 import { giftPriorSpecialDonorIssue } from "@/lib/calc/special-treatment-relation-rule";
 import type { specialPriorGiftDirectTaxReason } from "@/lib/calc/prior-gift-auto-tax";
+import { specialPriorGiftZeroTaxNotice } from "@/lib/calc/prior-gift-auto-tax";
 import { startupAggregationCitation } from "@/lib/tax-engine/special-treatment-citation";
 import { familyBusinessAppliesStartupCitation } from "@/lib/tax-engine/special-treatment-citation";
 import { specialCreditCitation } from "@/lib/tax-engine/special-treatment-citation";
@@ -58,6 +59,7 @@ export function GiftRowSpecialNotices({
   const nonHeirLimitNotice = showGiftPhaseA ? null : specialTreatmentNonHeirLimitNotice(gift);
   // 수증자 미선택 행은 같은 수증자의 창업자금·가업승계 특례 공존(§30의5⑭·§30의6⑦) 차단 규칙 밖 — 한계만 알림
   const noDoneeExclusionNotice = showGiftPhaseA ? null : inheritancePriorSpecialNoDoneeExclusionNotice(gift);
+  const zeroTaxNotice = specialPriorGiftZeroTaxNotice(gift, specialDirectTaxReason);
   return (
     <>
       {/* 신설 전 증여일 + 특례 — ⑧·⑫가 막는 조합을 미리 알린다(값은 그대로 둔다) */}
@@ -116,6 +118,12 @@ export function GiftRowSpecialNotices({
       {specialDirectTaxReason === "no_donee" && !doneeRequired && (
         <p data-testid="prior-gift-special-no-donee" className="text-caption text-amber-700 dark:text-amber-400">
           ⚠️ {SPECIAL_PRIOR_NO_DONEE_NOTE}
+        </p>
+      )}
+      {/* 직접 친 0 — 막지 않고 신고서 확인을 알린다 */}
+      {zeroTaxNotice && (
+        <p data-testid="prior-gift-special-zero-tax" className="text-caption text-amber-700 dark:text-amber-400">
+          ⚠️ {zeroTaxNotice}
         </p>
       )}
       {nonHeirLimitNotice && (

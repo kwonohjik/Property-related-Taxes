@@ -250,6 +250,8 @@ export function calcGiftTax(
     input.priorGiftsWithin10Years,
     priorAggregation,
     input.deductionInput.donorRelation,
+    input.giftDate,
+    input.donor,
     appliedPriorMarriageBirth(priorMarriageBirth, input.deductionInput.donorRelation, input.giftDate),
   );
 
@@ -408,6 +410,7 @@ export function calcGiftTax(
     input.isSubstituteGift,
   );
   allBreakdown.push(...surchargeResult.breakdown);
+  allWarnings.push(...(surchargeResult.warnings ?? []));
   if (surchargeResult.detail !== null) {
     allLaws.add(GIFT_LAW.GENERATION_SKIP);
     if (surchargeResult.detail.surchargeRate === 0.4) {
