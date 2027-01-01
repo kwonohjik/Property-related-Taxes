@@ -169,7 +169,7 @@ const TAX_AMOUNT_TRACK_IDS: ReadonlyArray<string> = [
 
 /**
  * 차감형·세액감면형 라우터가 처리하는 전체 조문 ID (11종).
- * 다건(multi) 합산 경로는 이 체계를 미지원하므로 `validateMultiSupportedMode`에서 명시 차단에 사용.
+ * 다건(연간 합산)도 단건과 같이 계산한다(차단 해제 2027-01-01 — §99·§99의3의 2016.1.1. 전 양도분만 `isMultiBlockedNewHousingReduction`이 막는다).
  */
 export const ALL_INCOME_DEDUCTION_IDS: ReadonlyArray<IncomeDeductionId> = [
   "new_99_3",

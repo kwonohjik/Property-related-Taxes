@@ -20,9 +20,8 @@ import { AssetTabBar } from "@/components/calc/transfer/AssetTabBar";
 import { ResetButton } from "@/components/calc/shared/ResetButton";
 import { HomeButton } from "@/components/calc/shared/HomeButton";
 import { ASSET_KIND_LABELS } from "@/components/calc/transfer/asset-labels";
-import { areAllPropertiesReady } from "@/lib/calc/multi-transfer-tax-validate";
+import { areAllPropertiesReady, multiPropertyBlockMessages } from "@/lib/calc/multi-transfer-tax-validate";
 import { isForeignRealEstateForm } from "@/lib/calc/transfer-foreign-scope";
-import { MULTI_FOREIGN_UNSUPPORTED_MESSAGE } from "@/lib/calc/transfer-foreign-messages";
 import type { PropertyItem } from "@/lib/stores/multi-transfer-tax-store";
 import TransferTaxCalculator from "../TransferTaxCalculator";
 
@@ -40,6 +39,8 @@ interface StepListProps {
 
 export function StepList({ properties, onAdd, onLoad, onEdit, onRemove, onNext, onReset }: StepListProps) {
   const allReady = areAllPropertiesReady(properties);
+  // 「세액 계산」이 막을 건을 목록에서 먼저 알린다 — 같은 판정을 쓴다(종전에는 국외 건만 안내했다).
+  const blockMessages = multiPropertyBlockMessages(properties.map((p) => p.form));
   return (
     <div className="space-y-6">
       <div className="flex items-start justify-between gap-3">
@@ -92,9 +93,9 @@ export function StepList({ properties, onAdd, onLoad, onEdit, onRemove, onNext, 
                       {p.completionPercent}%
                     </Badge>
                   </div>
-                  {isForeignRealEstateForm(p.form) && (
-                    <p className="mt-1.5 text-xs text-amber-700 dark:text-amber-300" data-testid="multi-foreign-list-notice">
-                      {MULTI_FOREIGN_UNSUPPORTED_MESSAGE}
+                  {blockMessages[i] !== null && (
+                    <p className="mt-1.5 text-xs text-amber-700 dark:text-amber-300" data-testid="multi-unsupported-list-notice">
+                      {blockMessages[i]}
                     </p>
                   )}
                 </div>
@@ -154,6 +155,14 @@ export function StepList({ properties, onAdd, onLoad, onEdit, onRemove, onNext, 
           <AlertDescription className="text-sm">
             일부 자산의 필수 정보가 입력되지 않았습니다. 모든 자산을 편집하여 필수 항목을 완성해야
             다음 단계로 넘어갈 수 있습니다.
+          </AlertDescription>
+        </Alert>
+      )}
+
+      {blockMessages.some((m) => m !== null) && (
+        <Alert data-testid="multi-unsupported-list-summary">
+          <AlertDescription className="text-sm">
+            연간 합산에서 계산하지 않는 건이 있습니다. 이 건이 목록에 있으면 「세액 계산」을 할 수 없습니다. 위 목록에 표시된 사유를 확인하세요.
           </AlertDescription>
         </Alert>
       )}

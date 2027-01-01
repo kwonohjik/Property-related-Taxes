@@ -238,10 +238,6 @@ describe("[H-2] 미지원 고급 모드 명시 차단", () => {
     // "1990토지"는 2026-07-06 지원 전환 — 아래 별도 통과 테스트로 이동.
     ["다필지", (f) => { f.assets[0] = { ...f.assets[0], assetKind: "land", parcelMode: true }; }],
     // "토지건물분리"는 2026-09-19 지원 전환(F-12) — 아래 별도 통과 테스트로 이동.
-    // [리뷰 H-1] 차감형·세액감면형·세율특칙 감면 — 다건 합산 미지원
-    ["§98의7 미분양(차감/세액감면)", (f) => { f.assets[0] = { ...f.assets[0], reductions: [{ type: "unsold_98_7" } as never] }; }],
-    ["§99의2 신축등(하이브리드)", (f) => { f.assets[0] = { ...f.assets[0], reductions: [{ type: "unsold_99_2" } as never] }; }],
-    ["§98 미분양(세율 20% 특칙)", (f) => { f.assets[0] = { ...f.assets[0], reductions: [{ type: "unsold_98" } as never] }; }],
     // §99·§99의3은 2016.1.1. 이후 양도분만 다건을 푼다(NH-72 · Q-16) — 이 폼은 양도 2026이라 아래 별도 테스트로 옮겼다.
     ["§99 신축주택(차감) · 양도 2015.12.31.", (f) => { f.transferDate = "2015-12-31"; f.assets[0] = { ...f.assets[0], reductions: [{ type: "new_99" } as never] }; }],
   ];
@@ -250,6 +246,12 @@ describe("[H-2] 미지원 고급 모드 명시 차단", () => {
     const form = baseForm();
     mutate(form);
     expect(validateMultiSupportedMode(form)).not.toBeNull();
+  });
+
+  it.each(["unsold_98", "unsold_98_7", "unsold_99_2"])("미분양주택 감면 %s은 막지 않는다(2027-01-01 차단 해제)", (type) => {
+    const form = baseForm();
+    form.assets[0] = { ...form.assets[0], reductions: [{ type } as never] };
+    expect(validateMultiSupportedMode(form)).toBeNull();
   });
 
   it("일반건물 부담부증여 × 이월과세 × 당초 증여자 신축은 막지 않는다(트랙 GB-BG-CO-DNB) — 토글 ON·OFF 모두", () => {

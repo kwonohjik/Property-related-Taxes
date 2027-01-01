@@ -10,6 +10,7 @@ import { AssetTabBar } from "@/components/calc/transfer/AssetTabBar";
 import { StaleSourceBanner } from "@/components/calc/transfer/StaleSourceBanner";
 import { AggregateSettingsPanel } from "@/components/calc/transfer/AggregateSettingsPanel";
 import { MultiRosterNotices } from "@/components/calc/transfer/MultiRosterNotices";
+import { MultiUnsupportedEditNotice } from "@/components/calc/transfer/MultiUnsupportedEditNotice";
 import { AmendmentBlock } from "@/components/calc/transfer/AmendmentBlock";
 import { MultiTransferTaxResultView } from "@/components/calc/results/MultiTransferTaxResultView";
 import { DisclaimerBanner } from "@/components/calc/shared/DisclaimerBanner";
@@ -455,6 +456,8 @@ export default function MultiTransferTaxCalculator() {
             onAdd={handleAddProperty}
             onRemove={(i) => removeProperty(i)}
           />
+
+          <MultiUnsupportedEditNotice properties={form.properties} activeIndex={form.activePropertyIndex} />
 
           <TransferTaxCalculator
             onSaveAndAddNext={handleSaveAndAddNext}

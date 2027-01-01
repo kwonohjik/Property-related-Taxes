@@ -92,10 +92,10 @@ describe("합산 엔진 — 주택 카드에 차감형 감면 + 별도 토지 �
     isUnsoldAfterCompletion988: true, isFirstContract988: true, isNotRecontract988: true,
     standardPriceAtAcquisition988: 200_000_000, standardPriceAt5Years988: 300_000_000, standardPriceAtTransfer988: 400_000_000 };
 
-  function warningsOf(red: unknown, acq: string, tr: string, withLand = true): string[] {
+  function warningsOf(red: unknown, acq: string, tr: string, withLand = true, landTr = tr): string[] {
     const common = { transferDate: new Date(tr), acquisitionDate: new Date(acq), householdHousingCount: 2, isOneHousehold: false, residencePeriodMonths: 0, expenses: 0 } as Record<string, unknown>;
     const house = baseTransferInput({ ...common, propertyType: "housing", transferPrice: 600_000_000, acquisitionPrice: 200_000_000, reductions: [red] } as never) as unknown as Record<string, unknown>;
-    const land = baseTransferInput({ ...common, propertyType: "land", transferPrice: 300_000_000, acquisitionPrice: 100_000_000, householdHousingCount: 0 } as never) as unknown as Record<string, unknown>;
+    const land = baseTransferInput({ ...common, transferDate: new Date(landTr), propertyType: "land", transferPrice: 300_000_000, acquisitionPrice: 100_000_000, householdHousingCount: 0 } as never) as unknown as Record<string, unknown>;
     const r = calculateTransferTaxAggregate({ taxYear: Number(tr.slice(0, 4)), annualBasicDeductionUsed: 0,
       properties: [{ ...house, propertyId: "H", propertyLabel: "H" }, ...(withLand ? [{ ...land, propertyId: "L", propertyLabel: "L" }] : [])] } as never, rates) as unknown as { warnings?: string[] };
     return (r.warnings ?? []).filter((w) => w.includes("별도 토지 카드가 있습니다"));
@@ -118,6 +118,11 @@ describe("합산 엔진 — 주택 카드에 차감형 감면 + 별도 토지 �
 
   it("E-4: 대조 — 별도 토지 카드가 없으면 같은 감면도 고지 없음", () => {
     expect(warningsOf(R992, "2013-06-01", "2016-06-01", false)).toEqual([]);
+  });
+
+  it("E-5: 연간 합산 — 토지를 다른 날 팔았으면 그 주택의 부수토지가 아니므로 고지 없음(5년 이내·5년 후)", () => {
+    expect(warningsOf(R992, "2013-06-01", "2016-06-01", true, "2016-09-01")).toEqual([]);
+    expect(warningsOf(R992, "2013-06-01", "2019-06-01", true, "2019-03-01")).toEqual([]);
   });
 
   it("E-2: 🔴 §98의8 — «§98의8» 문구, «2배» 문구 없음", () => {

@@ -1,6 +1,7 @@
 /**
  * NH-72(Q-16) — 다건(연간 합산) ⑧·⑫가 조특법 §99·§99의3을 «세율 특칙» 사유로 막던 것을 **2016.1.1. 이후 양도분만** 푼다.
  *
+ * (미분양주택 감면 §98 계열·§99의2도 2027-01-01에 풀렸다 — `transfer.route.multi-unsold-98-series.anchor.test.ts`.)
  * 두 조문은 소득금액 차감형이라 §98계 세율 특칙(`forceFlatRate20`·`suppressShortTermRate`)의 소실과 무관하다. 합산은 차감·농특세를 이미
  * 지원한다(`aggregate-income-deduction-993.anchor`). 2016.1.1. 전 양도분은 사용자 결정으로 계속 막는다(리뷰: 해제 시 −8,602,567 위험).
  *
@@ -35,7 +36,6 @@ import { validateMultiSupportedMode } from "@/lib/calc/multi-transfer-tax-valida
 import { createDefaultTransferFormData } from "@/lib/stores/calc-wizard-store";
 import {
   MULTI_NEW_HOUSING_PRE_2016_UNSUPPORTED_MESSAGE,
-  MULTI_RATE_SPECIAL_REDUCTION_UNSUPPORTED_MESSAGE,
 } from "@/lib/calc/multi-transfer-support-messages";
 
 const r993 = {
@@ -99,7 +99,7 @@ describe("NH-72 ⑫ route — 2016.1.1. 이후 양도분은 단건 = 합산(원 
   });
 });
 
-describe("NH-72 ⑫ route — 2016.1.1. 전 양도분과 §98계 세율 특칙은 계속 차단", () => {
+describe("NH-72 ⑫ route — 2016.1.1. 전 양도분은 계속 차단", () => {
   it("B1 양도 2015.12.31.의 §99의3·§99: 400 + 2016.1.1. 사유 문구", async () => {
     for (const [red, acq] of [[r993, "2003-09-01"], [r99, "1999-01-01"]] as const) {
       const r = await both("2015-12-31", acq, [red]);
@@ -108,16 +108,12 @@ describe("NH-72 ⑫ route — 2016.1.1. 전 양도분과 §98계 세율 특칙�
     }
   });
 
-  it("B2 짝 — §98의3(하이브리드·세율 특칙)은 2018 양도여도 종전 사유로 400", async () => {
-    const r = await both("2018-06-01", "2009-06-01", [r983]);
-    expect(r.m.status).toBe(400);
-    expect(r.mj.error?.fieldErrors?.["properties.0.reductions"]).toEqual([MULTI_RATE_SPECIAL_REDUCTION_UNSUPPORTED_MESSAGE]);
-  });
-
-  it("B3 짝 — §99의3과 §98의3을 함께 고르면 §98의3 때문에 막힌다", async () => {
-    const r = await both("2018-06-01", "2003-09-01", [r993, r983]);
-    expect(r.m.status).toBe(400);
-    expect(r.mj.error?.fieldErrors?.["properties.0.reductions"]).toEqual([MULTI_RATE_SPECIAL_REDUCTION_UNSUPPORTED_MESSAGE]);
+  it("B2 짝 — §98의3은 막지 않는다(2027-01-01 해제 · 2015 양도도 단건 = 합산)", async () => {
+    for (const td of ["2015-12-31", "2018-06-01"]) {
+      const r = await both(td, "2009-06-01", [r983]);
+      expect(r.m.status).toBe(200);
+      expect(r.mj.data?.totalTax).toBe(r.sj.totalTax);
+    }
   });
 
   it("B4 짝 — 감면 없는 자산은 2015 양도여도 영향 없음(200)", async () => {
@@ -142,8 +138,8 @@ describe("NH-72 ⑧ validateMultiSupportedMode — ⑫와 같은 판정", () => 
     expect(validateMultiSupportedMode(form("2015-12-31", [{ type: "new_99_3" }]))).toBe(MULTI_NEW_HOUSING_PRE_2016_UNSUPPORTED_MESSAGE);
     expect(validateMultiSupportedMode(form("", [{ type: "new_99" }]))).toBe(MULTI_NEW_HOUSING_PRE_2016_UNSUPPORTED_MESSAGE);
   });
-  it("C3 짝 — 하이브리드(§98의3)는 양도일과 무관하게 종전 사유", () => {
-    expect(validateMultiSupportedMode(form("2022-08-01", [{ type: "unsold_98_3" }]))).toBe(MULTI_RATE_SPECIAL_REDUCTION_UNSUPPORTED_MESSAGE);
-    expect(validateMultiSupportedMode(form("2022-08-01", [{ type: "new_99_3" }, { type: "unsold_98_8" }]))).toBe(MULTI_RATE_SPECIAL_REDUCTION_UNSUPPORTED_MESSAGE);
+  it("C3 짝 — 미분양주택 감면(§98의3·§98의8)은 양도일과 무관하게 막지 않는다", () => {
+    expect(validateMultiSupportedMode(form("2022-08-01", [{ type: "unsold_98_3" }]))).toBeNull();
+    expect(validateMultiSupportedMode(form("2015-12-31", [{ type: "unsold_98_8" }]))).toBeNull();
   });
 });

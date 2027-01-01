@@ -28,12 +28,10 @@ import { MULTI_NON_HOUSING_USE_UNSUPPORTED_MESSAGE } from "@/lib/calc/multi-tran
 import { MULTI_NON_RESIDENT_UNSUPPORTED_MESSAGE } from "@/lib/calc/multi-transfer-support-messages";
 import { MULTI_DEMOLISHED_UNSUPPORTED_MESSAGE } from "@/lib/calc/multi-transfer-support-messages";
 import { MULTI_USAGE_CHANGED_UNSUPPORTED_MESSAGE } from "@/lib/calc/multi-transfer-support-messages";
-import { MULTI_RATE_SPECIAL_REDUCTION_UNSUPPORTED_MESSAGE } from "@/lib/calc/multi-transfer-support-messages";
 import { MULTI_NEW_HOUSING_PRE_2016_UNSUPPORTED_MESSAGE } from "@/lib/calc/multi-transfer-support-messages";
-import { isMultiSupportedNewHousingReduction } from "@/lib/calc/multi-transfer-support-messages";
-import { ALL_INCOME_DEDUCTION_IDS } from "@/lib/tax-engine/transfer-reductions/income-deduction-router";
-
-const RATE_SPECIAL_REDUCTIONS: ReadonlySet<string> = new Set(ALL_INCOME_DEDUCTION_IDS);
+import { isMultiBlockedNewHousingReduction } from "@/lib/calc/multi-transfer-support-messages";
+import { MULTI_FLAT20_WITH_TAX_REDUCTION_MESSAGE } from "@/lib/calc/multi-flat20-reduction-scope";
+import { flat20WithTaxReductionIndexes } from "@/lib/calc/multi-flat20-reduction-scope";
 
 /**
  * 키 → 거부 사유(없으면 null). 사유가 나오는 경우는 **단건 route가 그 값으로 다른 경로를 타는 경우**다.
@@ -84,19 +82,13 @@ export const MULTI_REJECT_RULES: Record<string, (v: unknown, data?: Record<strin
   demolishedBeforeBalance: whenPresent(MULTI_DEMOLISHED_UNSUPPORTED_MESSAGE),
   usageChangedBeforeBalance: whenPresent(MULTI_USAGE_CHANGED_UNSUPPORTED_MESSAGE),
   familyBusinessInheritance: whenPresent(MULTI_FAMILY_BUSINESS_UNSUPPORTED_MESSAGE),
-  // ⑭는 감면을 매핑하지만 합산이 §98계 세율 특칙을 잃는다 — 단건 83,500,000 ↔ 다건 141,060,000
-  // (anchor `multi-block-reason-rate-special`). ⑧과 같은 집합(ALL_INCOME_DEDUCTION_IDS)을 막는다.
-  // §99·§99의3은 2016.1.1. 이후 양도분만 푼다(NH-72 · Q-16) — ⑧ `validateMultiSupportedMode`와 같은 술어. 2016 전은 사유 문구를 따로 둔다.
-  reductions: (v, data) => {
-    if (!Array.isArray(v)) return null;
-    const blocked = v
-      .map((r) => (r as { type?: string })?.type ?? "")
-      .find((type) => RATE_SPECIAL_REDUCTIONS.has(type) && !isMultiSupportedNewHousingReduction(type, data?.transferDate));
-    if (blocked === undefined) return null;
-    return blocked === "new_99" || blocked === "new_99_3"
+  // 미분양주택 감면(§98 계열·§99의2)은 막지 않는다 — 집계가 세율 특칙까지 단건과 같이 계산한다(US-39 · anchor `multi-unsold-98-series`).
+  //   §98 20% 주택 + 다른 건의 세액감면 조합만 신고 단위로 막는다({@link refineMultiFlat20WithTaxReduction}).
+  // §99·§99의3은 2016.1.1. 이후 양도분만 연다(NH-72 · Q-16) — ⑧ `validateMultiSupportedMode`와 같은 술어.
+  reductions: (v, data) =>
+    Array.isArray(v) && v.some((r) => isMultiBlockedNewHousingReduction((r as { type?: string })?.type ?? "", data?.transferDate))
       ? MULTI_NEW_HOUSING_PRE_2016_UNSUPPORTED_MESSAGE
-      : MULTI_RATE_SPECIAL_REDUCTION_UNSUPPORTED_MESSAGE;
-  },
+      : null,
   // 단건 route의 일괄양도 분기는 컴패니언이 1건 이상일 때만 선다(`route.ts` `companions.length > 0`).
   companionAssets: (v) => (Array.isArray(v) && v.length > 0 ? MULTI_COMPANION_UNSUPPORTED_MESSAGE : null),
   // 특수관계인 등 고가양도·저가양수 가격 조정(소득세법 §96③·시행령 §163⑩) — 단건 route만 치환한다(v1 · 계획서 Q-9). 상대방을 고른 값만 거부 — 해당 없음(none)은 통과.
@@ -153,5 +145,20 @@ export function refineMultiUnsupported(data: Record<string, unknown>, ctx: z.Ref
   for (const [key, reasonOf] of Object.entries(MULTI_REJECT_RULES)) {
     const message = reasonOf(data[key], data);
     if (message) ctx.addIssue({ code: z.ZodIssueCode.custom, path: [key], message });
+  }
+}
+
+/** 신고 단위 거부 — §98 20% 주택과 다른 건의 세액감면이 함께 있는 조합. ⑧ `multiPropertyBlockMessages`와 같은 술어·문구. */
+export function refineMultiFlat20WithTaxReduction(
+  properties: readonly { reductions?: readonly { type: string }[]; generalBuildingShares?: readonly { reductions?: readonly { type: string }[] }[]; acquisitionDate?: string; transferDate?: string }[],
+  ctx: z.RefinementCtx,
+): void {
+  const facts = properties.map((p) => ({
+    reductionTypes: [...(p.reductions ?? []), ...(p.generalBuildingShares ?? []).flatMap((s) => s.reductions ?? [])].map((r) => r.type),
+    acquisitionDate: p.acquisitionDate,
+    transferDate: p.transferDate,
+  }));
+  for (const i of flat20WithTaxReductionIndexes(facts)) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["properties", i, "reductions"], message: MULTI_FLAT20_WITH_TAX_REDUCTION_MESSAGE });
   }
 }
