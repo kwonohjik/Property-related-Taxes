@@ -14,6 +14,18 @@ import { parcelEffectiveMethod } from "./multi-parcel-sec163-9";
 import { parcelBeforeDeemedDate } from "./transfer-tax-api-parcels";
 import { LAND_PRE_DEEMED_STD_AT_TRANSFER_REQUIRED_MESSAGE } from "@/lib/tax-engine/transfer-split-part-cause";
 
+/**
+ * 여러 필지를 켜기 전에 「증가분 자동 추가」로 만든 자산이 남았는가 — 필지 쪽에도 늘어난 면적을 넣으면 증가분이 두 번 계산된다.
+ * 원본 자산과의 연결 필드가 없어, 원본이 될 「증환지」 자산(여러 필지 아님)이 하나라도 있으면 정상 묶음으로 보고 막지 않는다.
+ */
+export function isLeftoverReplotIncrement(a: AssetForm, assets: AssetForm[]): boolean {
+  if (!a.isReplotIncrement) return false;
+  return assets.some((o) => o.parcelMode === true && o.assetKind === "land") && !assets.some((o) => !o.parcelMode && o.areaScenario === "increase");
+}
+
+export const LEFTOVER_REPLOT_INCREMENT_MESSAGE =
+  "여러 필지를 켠 토지가 있는데 「증가분 자동 추가」로 만든 자산이 남아 있습니다. 늘어난 면적은 필지 목록에 입력하고 이 자산은 삭제하세요. 함께 두면 증가분이 두 번 계산될 수 있습니다.";
+
 /** 다필지 자산 검증 — 첫 자산·함께 양도 자산 공용. `prefix`는 둘째 이후 자산의 「자산 N: 」(첫 자산은 빈 문자열). */
 export function validateParcelMode(primary: AssetForm, formTransferDate?: string, prefix = ""): string | null {
   const parcels = primary.parcels ?? [];

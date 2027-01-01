@@ -30,6 +30,8 @@ import { validateMixedSaleSplit } from "./transfer-tax-validate-mixed-use-sale-s
 import { normalizeBuildingCauseInputs } from "./transfer-land-part-cause";
 import { fieldError } from "./transfer-tax-validate-field";
 import type { IssueField } from "./transfer-tax-validate-field";
+import { isLeftoverReplotIncrement } from "./transfer-tax-validate-parcels";
+import { LEFTOVER_REPLOT_INCREMENT_MESSAGE } from "./transfer-tax-validate-parcels";
 import { sellingStdPriceIssue } from "./selling-std-price-scope";
 import { preDeemedConversionFieldShown } from "./selling-std-price-scope";
 import { collectWithFields } from "./transfer-tax-validate-field";
@@ -186,6 +188,8 @@ export function validateAssetEntry(
   const label = form.assets.length === 1 ? "자산" : `자산 ${index + 1}`;
 
   if (!a.assetKind) return fieldError("assetKind", `${label}: 자산 유형을 선택하세요.`);
+  // 지워야 할 자산이므로 다른 칸을 채우라는 안내보다 먼저 낸다.
+  if (isLeftoverReplotIncrement(a, form.assets)) return fieldError("assetKind", `${label}: ${LEFTOVER_REPLOT_INCREMENT_MESSAGE}`);
 
   /**
    * ⑧ F-7 — 컴패니언 일반건물에 남은 **단일** 「미등기 양도」 값.
