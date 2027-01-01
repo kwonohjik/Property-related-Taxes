@@ -40,11 +40,12 @@ export function amendment2027AssetClassOf(propertyType: TransferTaxInput["proper
  * 정정하는 신고의 **당초** 지방소득세만 중과 가산율 완화였을 수 있는가 — 국세는 2026년(원칙 세율), 지방소득세는 2027년(지방세법 §103의3⑪ ·
  * 법률 제22177호 부칙 §10②)에 신고했을 수 있는 2026년 주택 양도. 지방소득세 예정신고기한은 국세 기한 + 2개월이라 일반 양도는 9.1.부터,
  * 부담부증여는 8.1.부터다. 2027년 이후 양도는 국세 · 지방이 함께 완화라 해당 없다. 신고 시기 답은 보지 않는다 — 정정하면서 고친 답일 수 있다.
+ * 겸용 파트 카드는 `transferType`을 지우므로 부담부증여 여부를 `longResidenceCard`에서도 읽는다.
  */
-export const mayHaveFiledLocalOnlyRelief = (sold: readonly Pick<TransferTaxInput, "transferDate" | "propertyType" | "transferType">[]): boolean =>
+export const mayHaveFiledLocalOnlyRelief = (sold: readonly Pick<TransferTaxInput, "transferDate" | "propertyType" | "transferType" | "longResidenceCard">[]): boolean =>
   sold.some((i) => {
     const t = i.transferDate.getTime();
-    const from = i.transferType === "burdened_gift" ? Date.UTC(2026, 7, 1) : Date.UTC(2026, 8, 1);
+    const from = i.transferType === "burdened_gift" || i.longResidenceCard?.burdenedGift ? Date.UTC(2026, 7, 1) : Date.UTC(2026, 8, 1);
     return t >= from && t < Date.UTC(2027, 0, 1) && amendment2027AssetClassOf(i.propertyType) === "housing";
   });
 
