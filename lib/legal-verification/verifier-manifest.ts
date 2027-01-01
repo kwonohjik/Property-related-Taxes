@@ -27,6 +27,7 @@ import { TRANSFER_AMENDMENT_2027_ADDITIONS } from "./manifest/additions-transfer
 import { TRANSFER_FARMLAND_REORG_ADDITIONS } from "./manifest/additions-transfer-farmland-reorg";
 import { TRANSFER_INHERITANCE_INCIDENTAL_ADDITIONS } from "./manifest/additions-transfer-inheritance-incidental";
 import { INHERITANCE_ADDITIONS } from "./manifest/additions-inheritance";
+import { INHERITANCE_CAPITAL_2027_ADDITIONS } from "./manifest/additions-inheritance-capital-2027";
 import { INHERITANCE_DECREE_ADDITIONS } from "./manifest/additions-inheritance-decree";
 import { INHERITANCE_POSTMGMT_ADDITIONS } from "./manifest/additions-inheritance-postmgmt";
 import { LOCAL_ADDITIONS } from "./manifest/additions-local";
@@ -37,6 +38,7 @@ import { LOCAL_HOUSE_LAND_ADDITIONS } from "./manifest/additions-local-house-lan
 import { LOCAL_RULE_ADDITIONS } from "./manifest/additions-local-rule";
 import { LOCAL_REGIONAL_HOUSING_ADDITIONS } from "./manifest/additions-local-regional-housing";
 import { LOCAL_BUSINESS_ADDITIONS } from "./manifest/additions-local-business";
+import { LOCAL_URBAN_REDEV_ADDITIONS } from "./manifest/additions-local-urban-redev";
 import { LOCAL_NON_REALTY_ADDITIONS } from "./manifest/additions-local-non-realty";
 import { COMPREHENSIVE_ADDITIONS } from "./manifest/additions-comprehensive";
 import { COMMON_ADDITIONS } from "./manifest/additions-common";
@@ -212,7 +214,7 @@ const BASE_MANIFEST: VerificationRule[] = [
     keywords: ["상속개시일 전 10년 이내 또는 상속개시일부터 5년 이내의 기간 중의 행위로 한정한다", "이하 제18조의3에서 같다"],
     keywordMode: "ALL",
   },
-  // 법률 제22150호(2026.12.22.) 공포본 — 시행(2027.1.1.·2027.7.1.) 전이라 announced. 키워드는 MST 292827 본문(2026-12-26 확인).
+  // 법률 제22150호(2026.12.22.) 공포본 — ① 등은 2027.7.1. 시행 전이라 announced. 키워드는 MST 292827 본문(2026-12-26 확인).
   // 시행되면 basis·announcedMst를 지운다(2027.7.1.부터는 위 「600억」 규칙도 함께 고친다).
   {
     id: "INH.FAMILY_BUSINESS_AMENDMENT_2027",
@@ -223,19 +225,16 @@ const BASE_MANIFEST: VerificationRule[] = [
     keywordMode: "ALL",
   },
   {
+    // ⑩은 2027.1.1. 시행 — 시행본 대조(2027-01-01 확인)
     id: "INH.FAMILY_BUSINESS_CGT_CREDIT_AMENDMENT_2027",
     citation: "상증법 §18의2⑩",
-    basis: "announced",
-    announcedMst: "292827",
     keywords: ["「소득세법」 제17조제5항제2호 및 제97조의2제4항에 따라 납부하였거나 납부할 소득세"],
     keywordMode: "ALL",
   },
-  // 위 ⑩이 가리키는 조문 — 법률 제22151호 공포본(2027.1.1. 시행). 키워드는 MST 292829 본문(2026-12-26 확인). 시행되면 basis·announcedMst를 지운다.
+  // 위 ⑩이 가리키는 조문 — 법률 제22151호(2027.1.1. 시행) 시행본 대조.
   {
     id: "INH.FAMILY_BUSINESS_CGT_INCOME_TAX_17_5_2",
     citation: "소득세법 §17 ⑤ 2호",
-    basis: "announced",
-    announcedMst: "292829",
     keywords: ["적용된 주식 또는 출자지분의 경우: 제97조의2제4항에 따라 계산한 금액"],
     keywordMode: "ALL",
   },
@@ -372,13 +371,14 @@ const BASE_MANIFEST: VerificationRule[] = [
   {
     id: "ACQUISITION.FIRST_HOME_REDUCTION",
     citation: "지방세특례제한법 §36의3",
-    // 현행(법률 제21309호, 2026.1.1. 시행) 실독 2026-12-16 — 기한(`FIRST_HOME_UNTIL`)·국민·거주 목적 요건 고지의 근거.
+    // 현행(법률 제22178호, 2027.1.1. 시행) 실독 2027-01-01 — 기한(`FIRST_HOME_UNTIL`)·국민·거주 목적 요건 고지의 근거.
     // 연장·개정되면 여기서 깨진다.
     keywords: [
-      "12억원 이하인 주택을 유상거래(부담부증여는 제외한다)로 취득하는 경우",
+      "12억원 이하인 주택등을 유상거래(부담부증여는 제외한다)로 취득하는 경우",
       "2028년 12월 31일까지 지방세를 감면",
       "본인(대한민국 국민으로 한정한다)",
       "본인이 거주할 목적으로",
+      "준주택 중 오피스텔",
     ],
     keywordMode: "ALL",
   },
@@ -407,6 +407,7 @@ export const VERIFICATION_MANIFEST: VerificationRule[] = [
   ...TRANSFER_FARMLAND_REORG_ADDITIONS,
   ...TRANSFER_INHERITANCE_INCIDENTAL_ADDITIONS,
   ...INHERITANCE_ADDITIONS,
+  ...INHERITANCE_CAPITAL_2027_ADDITIONS,
   ...INHERITANCE_DECREE_ADDITIONS,
   ...INHERITANCE_POSTMGMT_ADDITIONS,
   ...LOCAL_ADDITIONS,
@@ -417,6 +418,7 @@ export const VERIFICATION_MANIFEST: VerificationRule[] = [
   ...LOCAL_RULE_ADDITIONS,
   ...LOCAL_REGIONAL_HOUSING_ADDITIONS,
   ...LOCAL_BUSINESS_ADDITIONS,
+  ...LOCAL_URBAN_REDEV_ADDITIONS,
   ...LOCAL_NON_REALTY_ADDITIONS,
   ...COMPREHENSIVE_ADDITIONS,
   ...COMMON_ADDITIONS,

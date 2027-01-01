@@ -197,7 +197,7 @@ export function Step5Replacement({ form, set }: Props) {
                 value={form.replacementRegion}
                 onChange={(v) => set("replacementRegion", v)}
                 options={[
-                  { value: "same_sido", label: "종전 부동산이 있는 시·도" },
+                  { value: "same_sido", label: "종전 부동산이 있는 시·도", description: "특별시·통합특별시·광역시·특별자치시·도·특별자치도" },
                   { value: "adjacent_sigungu", label: "연접한 시·군·구" },
                   { value: "adjacent_sido", label: "연접한 시·도" },
                   { value: "other", label: "그 밖의 지역", description: f.farm ? "농지는 지정지역을 제외하고 대상" : "농지 외는 대상 아님" },

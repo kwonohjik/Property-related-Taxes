@@ -7,9 +7,10 @@ import { inheritedVehicleExemptIssue } from "@/lib/tax-engine/acquisition-inheri
 import { inheritedVehicleExemptOptions } from "@/lib/tax-engine/acquisition-inherited-vehicle-exempt";
 import { judgeInheritedVehicleExempt } from "@/lib/tax-engine/acquisition-inherited-vehicle-exempt";
 import { acquisitionTimingToday } from "@/lib/tax-engine/acquisition-timing";
+import { overseasInheritanceBody } from "@/lib/calc/acquisition-overseas-inheritance-fields";
 import type { AcquisitionTaxInput } from "@/lib/tax-engine/types/acquisition.types";
 
-type ExemptFields = Pick<AcquisitionTaxInput, "inheritedVehicleExempt" | "vehicleDeregistrationDate" | "hasOverseasHeir">;
+type ExemptFields = Pick<AcquisitionTaxInput, "inheritedVehicleExempt" | "vehicleDeregistrationDate">;
 
 /** 화면에 보이는 선택지 중 고른 사유 */
 export function selectedInheritedVehicleExempt(form: FormState) {
@@ -23,7 +24,6 @@ export function inheritedVehicleExemptBody(form: FormState): ExemptFields {
   return {
     inheritedVehicleExempt: reason,
     ...(form.vehicleDeregistrationDate ? { vehicleDeregistrationDate: form.vehicleDeregistrationDate } : {}),
-    ...(form.hasOverseasHeir ? { hasOverseasHeir: true } : {}),
   };
 }
 
@@ -33,6 +33,7 @@ const engineInput = (form: FormState) => ({
   nonRealtyKind: form.nonRealtyKind as AcquisitionTaxInput["nonRealtyKind"],
   balancePaymentDate: form.balancePaymentDate || undefined,
   ...inheritedVehicleExemptBody(form),
+  ...overseasInheritanceBody(form),
 });
 
 /** 지금 입력으로 비과세인가 — 시가표준액을 요구하지 않고 예상 세율을 보이지 않는다. 값이 빠져 판정할 수 없으면 아니다 */

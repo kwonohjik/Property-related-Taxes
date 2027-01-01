@@ -31,6 +31,9 @@ export interface BusinessReductionFormFields {
   ventureConfirmDate: string;
   startupYouth: YesNo;
   startupOutsideCongestion: YesNo;
+  /** 창업지·취득 부동산 시·군·구 코드(5자리) — 취득일 2027.1.1. 이후 창업중소기업(①)만 */
+  startupFoundedRegionCode: string;
+  startupPropertyRegionCode: string;
   startupIndustry: "" | StartupIndustry;
   startupIndustryExcluded: YesNo;
   startupNotExcludedCase: boolean;
@@ -79,6 +82,8 @@ export const INITIAL_BUSINESS_REDUCTIONS: BusinessReductionFormFields = {
   ventureConfirmDate: "",
   startupYouth: "",
   startupOutsideCongestion: "",
+  startupFoundedRegionCode: "",
+  startupPropertyRegionCode: "",
   startupIndustry: "",
   startupIndustryExcluded: "",
   startupNotExcludedCase: false,

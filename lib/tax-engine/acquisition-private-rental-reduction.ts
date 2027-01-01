@@ -7,6 +7,7 @@
  * 감면은 **중과 반영 세액**(`acquisitionTax`)에 건다(Q-1) — §13의2 등이 함께 걸리면 확인 필요 고지.
  * 시점 게이트는 `acquisition-private-rental-era.ts` 단일 소스. 날짜는 문자열 비교(`new Date` 직접 호출 금지).
  */
+import { rentalTenantExceptionText } from "./acquisition-2027-notices";
 import { ACQUISITION_RENTAL, ACQUISITION_RENTAL_CONST as C } from "./legal-codes";
 import { resolveRentalRegime } from "./acquisition-private-rental-era";
 import { calcMinTax177_2 } from "./acquisition-min-tax-177-2";
@@ -145,7 +146,7 @@ export function assessPrivateRentalReduction(args: PrivateRentalArgs): PrivateRe
   if (path === "presale") {
     if (!input.rentalFirstFromBuilder) {
       reasons.push(regime.provision === "sec31_3"
-        ? "건축주로부터 실제 입주한 사실이 없는 임대형기숙사·공동주택·오피스텔을 최초로 유상거래(부담부증여 제외)로 취득한 경우만 감면 대상입니다."
+        ? `건축주로부터 실제 입주한 사실${rentalTenantExceptionText(acquisitionDate)}이 없는 임대형기숙사·공동주택·오피스텔을 최초로 유상거래(부담부증여 제외)로 취득한 경우만 감면 대상입니다.`
         : "건축주로부터 최초로 분양받은 경우만 감면 대상입니다.");
     }
     if (regime.housingTradeReportExcluded) {

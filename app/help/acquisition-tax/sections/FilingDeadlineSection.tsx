@@ -24,7 +24,7 @@ export function FilingDeadlineSection() {
           <tr className="bg-muted/20">
             <td className="border border-border px-3 py-2 font-medium text-foreground">상속</td>
             <td className="border border-border px-3 py-2">상속개시일이 속한 달 말일로부터 <strong className="text-foreground">6개월</strong></td>
-            <td className="border border-border px-3 py-2 text-xs">외국 거주 상속인: 9개월. 상속개시일 = 피상속인 사망일</td>
+            <td className="border border-border px-3 py-2 text-xs">외국에 주소를 둔 피상속인이나 상속인이 있으면 9개월(피상속인만 외국 주소이면 2026.7.1. 이후 상속부터). 상속개시일 = 피상속인 사망일</td>
           </tr>
           <tr>
             <td className="border border-border px-3 py-2 font-medium text-foreground">증여</td>

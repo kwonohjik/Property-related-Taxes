@@ -2,6 +2,7 @@
  * 주거환경개선·재개발사업 취득세 감면 판정 — 지방세특례제한법 §74④⑤ · 시행령 §35③~⑤ · §177의2
  * (계획: docs/00-pm/acquisition-redevelopment-74.plan.md §3·§5 · 결정 Q-1~Q-6 2026-12-17)
  *
+ * 2027.1.1. 신설 ⑥(협의·수용·매도청구 취득)은 `acquisition-urban-redev-compulsory.ts`.
  * 이 파일은 입구와 현행 ④⑤다. 종전 규정(2020.1.1. 전 사업시행계획 인가 · 2023.1.1. 전 관리처분계획 인가 재개발 소유자 ·
  * 2020~2022 취득)은 `acquisition-urban-redev-legacy.ts`. 시점 게이트는 `acquisition-urban-redev-era.ts` 단일 소스.
  * 감면은 **중과 반영 세액**(`acquisitionTax`)에 건다(Q-3) · 소유자 호는 §177의2 85%(면제 → 산출세액 200만원 초과면 100분의 85).
@@ -12,6 +13,7 @@ import { ACQUISITION_URBAN_REDEV } from "./legal-codes";
 import { ACQUISITION_URBAN_REDEV_CONST as C } from "./legal-codes";
 import { resolveUrbanRedevRegime } from "./acquisition-urban-redev-era";
 import { assessLegacyUrbanRedev } from "./acquisition-urban-redev-legacy";
+import { assessCompulsoryUrbanRedev } from "./acquisition-urban-redev-compulsory";
 import { URBAN_REDEV_CAUSES } from "./acquisition-urban-redev-common";
 import { exemptWithMinTax } from "./acquisition-urban-redev-common";
 import { won } from "./acquisition-urban-redev-common";
@@ -25,8 +27,15 @@ import type { UrbanRedevDetail } from "./types/acquisition-urban-redev.types";
 
 const pct = (r: number) => `${Number((r * 100).toFixed(2))}%`;
 
-export function assessUrbanRedevReduction(args: UrbanRedevArgs): UrbanRedevDetail {
-  const { input, acquisitionDate } = args;
+/** §74⑥을 골랐지만 적용 대상이 아닌 사유 — 대지 조성 취득(⑤1호)으로 계산한다 */
+const NOT_74_6: Record<"overlap" | "before_2027" | "mgmt_before", string> = {
+  before_2027: `${ACQUISITION_URBAN_REDEV.SECTION_74_6}(협의·수용·매도청구 취득 감면)은 2027.1.1. 이후 취득분부터입니다(법률 제22178호 부칙 제12조) — 대지 조성을 위한 취득(⑤1호)으로 판정했습니다.`,
+  mgmt_before: `${ACQUISITION_URBAN_REDEV.SECTION_74_6}은 2026.8.13. 이후 관리처분계획 인가를 받은 재개발사업에 적용합니다(법률 제22178호 부칙 제12조) — 대지 조성을 위한 취득(⑤1호)으로 판정했습니다.`,
+  overlap: `사업시행계획 인가가 2020.1.1. 전인 사업은 법률 제16865호 부칙 제17조(종전 §74 적용)와 ${ACQUISITION_URBAN_REDEV.SECTION_74_6}의 적용 범위가 겹칩니다 — 우선순위를 정한 해석례를 찾지 못해 ⑥ 감면율을 적용하지 않고 대지 조성을 위한 취득과 같게 계산했습니다(확인 필요).`,
+};
+
+export function assessUrbanRedevReduction(rawArgs: UrbanRedevArgs): UrbanRedevDetail {
+  const { input, acquisitionDate } = rawArgs;
   const project = input.urbanRedevProject;
   const clause = input.urbanRedevClause;
   const regime = resolveUrbanRedevRegime({
@@ -34,16 +43,25 @@ export function assessUrbanRedevReduction(args: UrbanRedevArgs): UrbanRedevDetai
   });
   const warnings: string[] = [];
   const reasons: string[] = [];
+  // §74⑥ 대상이 아닌 것으로 정해지면 대지 조성 취득 호로 바꿔 계산한다(사유는 고지)
+  const notApplied = regime.compulsory === undefined || regime.compulsory === "apply" ? undefined : regime.compulsory;
+  const args: UrbanRedevArgs = notApplied ? { ...rawArgs, input: { ...input, urbanRedevClause: "developer_site" } } : rawArgs;
+  if (notApplied) warnings.push(NOT_74_6[notApplied]);
   // 2020.1.1. 전 사업시행인가(ⓐ)는 종전 §74①·③만 — 현행 ④⑤ 라벨을 싣지 않는다(ⓑⓒ의 종전 ⑤3호는 같은 「§74⑤」라 그대로)
   const legalBasis: string[] = regime.route === "legacy_a"
     ? [ACQUISITION_URBAN_REDEV.LEGACY_74_3, ACQUISITION_URBAN_REDEV.LEGACY_74_1]
-    : [project === "housing_improvement" ? ACQUISITION_URBAN_REDEV.SECTION_74_4 : ACQUISITION_URBAN_REDEV.SECTION_74_5];
-  const base = { route: regime.route, project, clause, stackWithOthers: regime.stackWithOthers };
+    : [project === "housing_improvement" ? ACQUISITION_URBAN_REDEV.SECTION_74_4
+      : regime.compulsory === "apply" ? ACQUISITION_URBAN_REDEV.SECTION_74_6 : ACQUISITION_URBAN_REDEV.SECTION_74_5];
+  const base = { route: regime.route, project, clause: args.input.urbanRedevClause, stackWithOthers: regime.stackWithOthers };
   const fail = (): UrbanRedevDetail => ({ ...base, isEligible: false, amount: 0, minTaxApplied: false, warnings, ineligibleReasons: reasons, legalBasis });
   const ctx: UrbanRedevCtx = { args, regime, warnings, reasons, legalBasis, base, fail };
 
   if (regime.outOfRange === "before_2020") {
     reasons.push(`취득일(${acquisitionDate})이 2020.1.1. 전입니다 — 이 계산기는 지방세특례제한법 §74④⑤ 신설(2020.1.15.)에 따른 2020.1.1. 이후 취득분만 판정합니다(그 전 취득은 종전 §74 연혁 — 확인 필요).`);
+    return fail();
+  }
+  if (regime.outOfRange === "sunset" && clause === "developer_compulsory" && project === "redevelopment" && acquisitionDate > C.SECTION_74_6_UNTIL) {
+    reasons.push(`취득일(${acquisitionDate})이 감면 기한(2029.12.31.) 뒤입니다 — ${ACQUISITION_URBAN_REDEV.SECTION_74_6}은 2029년 12월 31일까지 취득분이 대상입니다.`);
     return fail();
   }
   if (regime.outOfRange === "sunset") {
@@ -53,6 +71,10 @@ export function assessUrbanRedevReduction(args: UrbanRedevArgs): UrbanRedevDetai
   if (!project) reasons.push("사업 구분(주거환경개선사업 / 재개발사업)을 선택해야 합니다.");
   if (!clause) reasons.push("감면 근거 호(시행자 취득 / 고시일 현재 소유자)를 선택해야 합니다.");
   if (reasons.length > 0) return fail();
+  if (clause === "developer_compulsory" && project !== "redevelopment") {
+    reasons.push(`${ACQUISITION_URBAN_REDEV.SECTION_74_6}은 재개발사업의 시행자가 취득하는 부동산만 대상입니다.`);
+    return fail();
+  }
   if (!URBAN_REDEV_CAUSES.includes(args.acquisitionCause)) {
     reasons.push("취득 원인이 신축(원시취득)·매매(분양·체비지 매수)가 아니면 주거환경개선·재개발 감면 대상이 아닙니다(증여·상속·경매 등 제외).");
     return fail();
@@ -63,7 +85,8 @@ export function assessUrbanRedevReduction(args: UrbanRedevArgs): UrbanRedevDetai
     return fail();
   }
   if (regime.needsPlanDate && !input.urbanRedevPlanApprovalDate) reasons.push("사업시행계획 인가일을 입력해야 합니다(2020.1.1. 전 인가 사업은 종전 규정 적용).");
-  if (regime.needsMgmtDate && !input.urbanRedevMgmtPlanDate) reasons.push("취득일 2023.1.1. 이후 재개발 소유자는 관리처분계획 인가일을 입력해야 합니다(2023.1.1. 전 인가는 종전 규정 적용).");
+  if (regime.needsMgmtDate && !input.urbanRedevMgmtPlanDate && clause === "developer_compulsory") reasons.push("관리처분계획 인가일을 입력해야 합니다(2026.8.13. 이후 인가 사업만 ⑥ 대상).");
+  else if (regime.needsMgmtDate && !input.urbanRedevMgmtPlanDate) reasons.push("취득일 2023.1.1. 이후 재개발 소유자는 관리처분계획 인가일을 입력해야 합니다(2023.1.1. 전 인가는 종전 규정 적용).");
   if (reasons.length > 0) return fail();
   // 종전 §180 단서 「제73조, 제74조 및 제92조 간에 중복되는 경우에는 그 중 감면율이 높은 것 하나만」 — §73(면제+초과액)과 §74(율)의 비교 방식은 해석례가 없다. §74와 §92의 큰 1건은 `acquisition-reduction-select.ts`가 감면액으로 비교한다(`acquisition-calamity-primary.ts`)
   if (regime.stackWithOthers && args.replacementEligible) {
@@ -78,6 +101,11 @@ export function assessUrbanRedevReduction(args: UrbanRedevArgs): UrbanRedevDetai
     ? "§180 종전 단서에 따라 다른 감면과 함께 적용합니다 — 순서·계산 방식은 해석례를 찾지 못했습니다(확인 필요)."
     : "§180 본문에 따라 다른 감면과는 감면세액이 큰 것 하나만 적용합니다.");
   legalBasis.push(ACQUISITION_REPLACEMENT.DUPLICATE_EXCLUSION_180);
+
+  if (regime.compulsory === "apply") {
+    const d = assessCompulsoryUrbanRedev(ctx);
+    return { ...d, legalBasis: [...new Set(d.legalBasis)] };
+  }
 
   const assessed = regime.route === "current" ? assessCurrentUrbanRedev(ctx) : assessLegacyUrbanRedev(ctx);
   // 현행 ④⑤ 감면분 농특세 근거 — 8호 목록(종전 경로는 판정이 조문별로 정한다)
