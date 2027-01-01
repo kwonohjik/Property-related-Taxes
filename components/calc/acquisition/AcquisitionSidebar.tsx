@@ -229,9 +229,32 @@ function estimateNonHousingRateLabel(form: FormState, acqValue: number): string 
   return pct(rate);
 }
 
+/** 주택의 유상거래가 아닌 취득(증여·상속·원시취득·부담부증여) — 유상거래 예상 세율(1~3%)을 쓸 수 없다 */
+const isNonOnerousHousing = (form: FormState) =>
+  form.propertyType === "housing" && !!form.acquisitionCause && !isOnerousHousingCause(form.acquisitionCause);
+
 /**
- * §13 중과(①②⑤⑥⑦)가 걸리는 선택이 있으면 결과와 같은 엔진·같은 요청(④)으로 세율을 낸다 —
- * 중과 조합(§13⑥·공유물분할·§13의2와의 경합)을 여기서 다시 구현하지 않는다.
+ * 결과와 같은 엔진·같은 요청(④)으로 낸 세율 — 중과 조합(§13⑥·공유물분할·§13의2와의 경합)과
+ * 무상·원시취득 세율을 여기서 다시 구현하지 않는다. null = 아직 계산할 수 없음(가액 미입력 포함).
+ */
+function engineRateLabel(form: FormState): { label: string; isSurcharged: boolean } | null {
+  try {
+    const result = calcAcquisitionTax({ reportedPrice: 0, ...buildAcquisitionTaxBody(form) } as AcquisitionTaxInput);
+    if (result.taxBase <= 0) return null;
+    const { isSurcharged } = result;
+    const split = result.burdenedGiftBreakdown;
+    const rates =
+      split?.onerousRate !== undefined && split.gratuitousRate !== undefined
+        ? `유상 ${pct(split.onerousRate)} · 증여 ${pct(split.gratuitousRate)}`
+        : pct(result.appliedRate);
+    return { label: isSurcharged ? `${rates} (중과)` : rates, isSurcharged };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * §13 중과(①②⑤⑥⑦)가 걸리는 선택이 있을 때의 세율.
  * null = 중과 없음(화면에 없는 남은 값 포함)이거나 아직 계산할 수 없음 — 호출부의 예상값을 그대로 쓴다.
  */
 function surcharge13RateLabel(form: FormState): string | null {
@@ -239,16 +262,8 @@ function surcharge13RateLabel(form: FormState): string | null {
     form.isLuxuryProperty || form.isCorpMetroSurcharge || form.isHeadquarterNewBuild ||
     form.isNonUrbanFactory || form.isWithin5YearsOfEstablishment;
   if (!chosen) return null;
-  try {
-    const result = calcAcquisitionTax({ reportedPrice: 0, ...buildAcquisitionTaxBody(form) } as AcquisitionTaxInput);
-    if (!result.isSurcharged) return null;
-    const split = result.burdenedGiftBreakdown;
-    return split?.onerousRate !== undefined && split.gratuitousRate !== undefined
-      ? `유상 ${pct(split.onerousRate)} · 증여 ${pct(split.gratuitousRate)} (중과)`
-      : `${pct(result.appliedRate)} (중과)`;
-  } catch {
-    return null;
-  }
+  const engine = engineRateLabel(form);
+  return engine?.isSurcharged ? engine.label : null;
 }
 
 /** 간주취득 세율 — 엔진 getBasicRate 단일 진실 (개수 2.8%·지목변경/과점주주 2%) */
@@ -481,7 +496,9 @@ export function computeAcquisitionSummary(form: FormState): AcquisitionSummary {
   } else {
     estimatedBaseRate = estimateNonHousingRateLabel(form, acqValue ?? 0);
   }
-  estimatedBaseRate = surcharge13RateLabel(form) ?? estimatedBaseRate;
+  estimatedBaseRate = isNonOnerousHousing(form)
+    ? (engineRateLabel(form)?.label ?? null)
+    : (surcharge13RateLabel(form) ?? estimatedBaseRate);
   // 배우자·직계존비속 매매가 전부·일부 증여로 계산되면 유상거래 예상 세율을 보이지 않는다(§7⑪ — 증여와 같은 처리)
   const familySale = formFamilySale(form);
   if (familySale && familySale.outcome !== "onerous") estimatedBaseRate = null;
