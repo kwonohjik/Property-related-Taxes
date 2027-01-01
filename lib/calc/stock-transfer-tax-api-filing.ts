@@ -14,6 +14,8 @@ export function appendStockFilingBody(body: Record<string, unknown>, form: Stock
   body.filingViolation = form.filingViolation || "none";      // 3중 패턴 default: "none" — 가산세 게이트
   body.isFraudulent = form.isFraudulent;                      // default: false
   body.isInternationalTransaction = form.isInternationalTransaction;  // default: false
+  // §48② 감면 배제 — 무신고에서만 뜻이 있다(다른 위반으로 바꿔도 폼 값은 남는다)
+  if (form.filingViolation === "non_report" && form.lateFilingNotified) body.lateFilingNotified = true;
 
   // 가산세 상세 — 0·빈값이면 body 에 넣지 않는다(엔진 default 와 같은 뜻이라 payload 를 늘리지 않는다)
   {

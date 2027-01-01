@@ -400,6 +400,11 @@ export function validateStep3Foreign(form: StockTransferFormData): StockValidati
   if (form.marketType !== "foreign_stock") return [];
   const errors: StockValidationError[] = [];
 
+  // 기한 후 신고 감면(§48②2호)은 신고일로 정해진다 — 국내 단계는 신고일이 늘 필수다
+  if (form.filingViolation === "non_report" && isEmpty(form.filingDate)) {
+    errors.push({ field: "filingDate", message: "신고일을 입력하세요", severity: "error" });
+  }
+
   /**
    * 납부지연가산세(국세기본법 §47의4①1호) — 국내 단계(`stock-transfer-tax-validate.ts` validateStep3)와 같은 규칙.
    * 국외주식은 그 함수에 닿기 전에 이 함수로 돌아가서(:122) 이 검증이 빠져 있었다 — 기한 없이 미납세액만

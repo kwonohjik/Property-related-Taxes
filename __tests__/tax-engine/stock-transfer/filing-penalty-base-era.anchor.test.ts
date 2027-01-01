@@ -106,11 +106,15 @@ describe("PE-2 단건 경로 — 고지가 붙고 세액은 그대로", () => {
   });
 
   it("PE-2-2 세액 불변 — 같은 입력을 현행 양도일로 바꿔도 가산세 산식이 같다(양도일만 다르다)", () => {
-    const cur = calculateStockTransferTax(pre({ transferDate: new Date("2015-07-01") }));
+    // 두 날짜는 예정신고기한(분기)이 달라 §48②2호 감면율이 갈린다 — 감면을 끄고 가산세 산식만 비교한다
+    const q2 = calculateStockTransferTax(pre({ lateFilingNotified: true }));
+    const cur = calculateStockTransferTax(
+      pre({ transferDate: new Date("2015-07-01"), lateFilingNotified: true }),
+    );
     expect(cur.warnings.includes(FILING_PENALTY_BASE_ERA_NOTICE)).toBe(false);
     // 세율표 연혁이 같은 두 날짜라 산출세액이 같고, 가산세도 같다
-    expect(cur.calculatedTax).toBe(r.calculatedTax);
-    expect(cur.underReportPenalty).toBe(r.underReportPenalty);
+    expect(cur.calculatedTax).toBe(q2.calculatedTax);
+    expect(cur.underReportPenalty).toBe(q2.underReportPenalty);
   });
 
   it("PE-2-3 정상 신고면 고지 없음", () => {

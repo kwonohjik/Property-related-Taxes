@@ -5,9 +5,7 @@
 
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { farmingDecreeText } from "@/lib/tax-engine/data/farming-decree-article";
-
-/** 상증칙 §6 단서의 어순이 바뀐 날(2016.3.21. 개정) — 그 전 문언은 처분을 사유 종료와 관계없이 제외한다 */
-const RULE6_REWORDED_FROM = "2016-03-21";
+import { RULE6_REWORDED_FROM } from "@/lib/tax-engine/deductions/farming-post-mgmt";
 
 export function FarmingPartialUseNotice({ deathDate }: { deathDate?: string }) {
   return (
@@ -26,10 +24,11 @@ export function FarmingPartialUseNotice({ deathDate }: { deathDate?: string }) {
           </li>
           <li>
             상속인이 병역의무 이행, 질병의 요양, 취학상 형편 등으로 직접 영농에 종사할 수 없는 경우는 추징하지 않는
-            사유입니다({farmingDecreeText("상증령 §16⑥7호", deathDate)}, 상증칙 §6) — 「기타 유사 사유」를 고릅니다.{" "}
+            사유입니다({farmingDecreeText("상증령 §16⑥7호", deathDate)}, 상증칙 §6) — 「영농 종사 중단」에서 「기타 유사 사유」를
+            고릅니다. 상속받은 재산의 처분과, 사유가 끝난 뒤 영농에 종사하지 않는 경우에는 해당하지 않습니다.
             {deathDate && deathDate < RULE6_REWORDED_FROM
-              ? "상속받은 재산을 처분하거나, 사유가 끝난 뒤 영농에 종사하지 않으면 해당하지 않습니다."
-              : "사유가 끝난 뒤 영농에 종사하지 않거나 상속받은 재산을 처분하면 해당하지 않습니다."}
+              ? null
+              : " 현행 단서는 「사유가 끝난 뒤의 처분」만 제외한다고 읽을 여지가 있고, 직접 판단한 해석례는 확인하지 못했습니다."}
           </li>
         </ul>
       </ToneCard>

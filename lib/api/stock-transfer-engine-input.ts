@@ -180,6 +180,7 @@ export function buildEngineInput(coerced: Record<string, unknown>): StockTransfe
     filingViolation: coerced.filingViolation as StockTransferInput["filingViolation"],
     isFraudulent: coerced.isFraudulent as boolean,
     isInternationalTransaction: coerced.isInternationalTransaction as boolean,
+    lateFilingNotified: coerced.lateFilingNotified as boolean | undefined,
     // 가산세 상세 — 국세기본법 §47조의3①「과소신고납부세액등」 차감 · §47조의4 납부지연
     originalFiledTax: coerced.originalFiledTax as number | undefined,
     priorPaidTax: coerced.priorPaidTax as number | undefined,

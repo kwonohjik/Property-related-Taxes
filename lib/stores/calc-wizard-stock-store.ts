@@ -62,6 +62,11 @@ export { createInitialStockFormData, deriveAcquisitionStdMode };
 // ============================================================
 import { normalizeStockFormData } from "./calc-wizard-stock-normalize";
 export { normalizeStockFormData };
+import {
+  alignStockFilingUnit,
+  applyStockFilingUnitSync,
+  pickStockFilingUnitSync,
+} from "./calc-wizard-stock-filing-unit";
 
 // ============================================================
 // 다종목 — 신고 단위 필드 승계
@@ -70,13 +75,14 @@ export { normalizeStockFormData };
 /**
  * 종목을 확정하고 편집기를 비울 때 **신고 단위 필드는 그대로 이어받는다**.
  *
- * 이 7개는 「종목」이 아니라 「그 신고」의 속성이다 — 종목마다 다른 신고일·전자신고 여부를
+ * 아래 목록은 「종목」이 아니라 「그 신고」의 속성이다 — 종목마다 다른 신고일·전자신고 여부를
  * 갖는 것은 성립하지 않는다(하나의 양도소득과세표준 신고서다). 매번 다시 입력하게 하면
  * 사용자가 종목별로 다른 값을 넣어 **가산세가 종목마다 달라지는** 잘못된 결과가 나온다.
  *
  * · `filingType`·`filingDate` — 예정/확정/수정 신고와 그 날짜
  * · `isElectronicFiling` — 조특법 §104의8 전자신고 세액공제(합산 1회)
  * · `filingViolation`·`isFraudulent`·`isInternationalTransaction` — 국세기본법 §47의2~4 가산세 게이트
+ * · `lateFilingNotified` — §48②2호·3호라목 감면 배제(「결정할 것을 미리 알고」)
  * · `preliminaryPaidTax`·`preliminaryPaidLocalTax` — §111③ 확정신고 기납부세액 정산.
  *   신고 1건에서 한 번 빼는 값이라 종목마다 다른 값을 갖는 것이 성립하지 않는다.
  * · `realEstateGroupBasicDeductionUsed` — §103①1호(부동산 그룹) 기소진액
@@ -95,6 +101,7 @@ function carryFilingFields(prev: StockTransferFormData): StockTransferFormData {
     filingViolation: prev.filingViolation,
     isFraudulent: prev.isFraudulent,
     isInternationalTransaction: prev.isInternationalTransaction,
+    lateFilingNotified: prev.lateFilingNotified,
     preliminaryPaidTax: prev.preliminaryPaidTax,
     preliminaryPaidLocalTax: prev.preliminaryPaidLocalTax,
     realEstateGroupBasicDeductionUsed: prev.realEstateGroupBasicDeductionUsed,
@@ -131,6 +138,11 @@ export interface StockTransferStoreState {
    *    과세 트랙 자체가 다르다(양도가 아니라 출국 의제). route도 별도 분기다.
    */
   savedItems: StockTransferFormData[];
+  /**
+   * 이력에서 합산신고로 들어오며 신고일·가산세 칸을 비웠다는 안내(ST-56). `clearedFrom`은 비우기 전에
+   * 위반 선언이나 미납세액이 있던 종목명. 합산 진입이 아니면 `null`.
+   */
+  aggregateEntryNotice: { clearedFrom: string[] } | null;
   result: StockTransferResult | null;
   /** 다종목 계산 결과 (savedItems.length > 0 일 때) */
   aggregateResult: StockTransferAggregateResult | null;
@@ -168,6 +180,7 @@ export const useStockTransferStore = create<StockTransferStore>()(
       currentStep: 0,
       formData: createInitialStockFormData(),
       savedItems: [],
+      aggregateEntryNotice: null,
       result: null,
       aggregateResult: null,
       error: null,
@@ -181,6 +194,8 @@ export const useStockTransferStore = create<StockTransferStore>()(
       updateFormData: (patch) =>
         set((state) => ({
           formData: { ...state.formData, ...patch },
+          // 신고 전체에 하나인 값은 확정 종목에도 같이 쓴다
+          savedItems: applyStockFilingUnitSync(state.savedItems, pickStockFilingUnitSync(patch)),
           result: null,
           aggregateResult: null,
         })),
@@ -193,6 +208,7 @@ export const useStockTransferStore = create<StockTransferStore>()(
           currentStep: 0,
           formData: createInitialStockFormData(),
           savedItems: [],
+          aggregateEntryNotice: null,
           result: null,
           aggregateResult: null,
           error: null,
@@ -214,9 +230,11 @@ export const useStockTransferStore = create<StockTransferStore>()(
           if (!target) return state;
           // 편집 중이던 종목은 잃지 않는다 — 목록 끝으로 확정하고 대상만 편집기로 올린다.
           const rest = state.savedItems.filter((_, i) => i !== index);
+          // 신고 단위 값은 편집기 값으로 맞추되, 편집기 신고일이 비어 있으면 확정 종목에 남은 값을 잃지 않게 그쪽을 쓴다
+          const unit = pickStockFilingUnitSync(state.formData.filingDate ? state.formData : target);
           return {
-            savedItems: [...rest, state.formData],
-            formData: target,
+            savedItems: applyStockFilingUnitSync([...rest, state.formData], unit),
+            formData: { ...target, ...unit },
             result: null,
             aggregateResult: null,
           };
@@ -236,6 +254,7 @@ export const useStockTransferStore = create<StockTransferStore>()(
       partialize: (state) => ({
         formData: state.formData,
         savedItems: state.savedItems,
+        aggregateEntryNotice: state.aggregateEntryNotice,
       }),
       onRehydrateStorage: () => (state) => {
         if (state) {
@@ -245,7 +264,11 @@ export const useStockTransferStore = create<StockTransferStore>()(
           state.formData = normalizeStockFormData(state.formData);
           // ③ 다종목 목록도 **각 항목마다** normalize한다. 구형 sessionStorage에는 이 키가
           //    아예 없으므로 `?? []` 가드가 필수다([[feedback_new_asset_field_stale_sessionstorage_guard]]).
-          state.savedItems = (state.savedItems ?? []).map(normalizeStockFormData);
+          state.savedItems = alignStockFilingUnit(
+            state.formData,
+            (state.savedItems ?? []).map(normalizeStockFormData),
+          );
+          state.aggregateEntryNotice = state.aggregateEntryNotice ?? null;
         }
       },
     }

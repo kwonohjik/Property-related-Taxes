@@ -134,8 +134,9 @@ test.describe("주식 다종목 합산신고", () => {
    *    점프」해 확정 게이트(종목명+시장 2개)를 통과시켰다. 그 점프는 이제 `handleStepJump`가
    *    막는다 — ③에 가려면 ①②가 유효해야 한다.
    *
-   * 🔑 **그래도 불완전 종목은 만들 수 있다.** 확정 게이트는 여전히 2개뿐이고, ③ 자신의
-   *    필수(신고일)는 비운 채 「확정」을 누를 수 있다. 즉 이 테스트의 **주제**
+   * 🔑 **그래도 불완전 종목은 만들 수 있다.** 확정 게이트는 여전히 2개뿐이고, ③의 종목별
+   *    필수(미납세액이 있으면 법정납부기한)는 비운 채 「확정」을 누를 수 있다. 신고일은 신고 전체에
+   *    하나라 다음 종목에서 적으면 확정 종목에도 채워지므로 수단이 되지 못한다(ST-56). 즉 이 테스트의 **주제**
    *    (`validateFilingItems`가 몇 번째 종목인지 지목한다)는 그대로 살아 있고,
    *    **수단**만 바뀌었다. 종전 수단으로 다시 쓰면 게이트 회귀를 놓친다
    *    ([[feedback_shared_assertion_reversal_erases_sibling_net]]).
@@ -147,13 +148,9 @@ test.describe("주식 다종목 합산신고", () => {
     test.setTimeout(180_000);
     await gotoStockTransferTax(page);
 
-    // 1) ①②는 유효하게 채워 ③까지 간 뒤, **신고일을 비운 채** 확정한다.
+    // 1) ①②는 유효하게 채워 ③까지 간 뒤, **법정납부기한 없이 미납세액만** 적고 확정한다.
     await fillItemThroughStep3(page, "빈종목", { y: "2024", m: "02", d: "01" });
-    const filingYear = page.locator('input[type="text"][aria-label="연도"]').nth(0);
-    await filingYear.click();
-    await filingYear.press("ControlOrMeta+a");
-    await filingYear.press("Backspace");
-    await expect(filingYear).toHaveValue("");
+    await fillByLabel(page, "미납·과소납부세액", "1000000");
 
     await expect(page.getByTestId("stock-item-add")).toBeEnabled();
     await page.getByTestId("stock-item-add").click();

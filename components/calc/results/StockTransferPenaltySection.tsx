@@ -16,6 +16,7 @@
 import type { StockTransferResult } from "@/lib/tax-engine/stock-transfer/types/stock-transfer.types";
 import { STOCK } from "@/lib/tax-engine/legal-codes/stock";
 import { isOtherAssetStock } from "@/components/calc/stock-transfer/StockFilingFormLabels";
+import { StockLateFilingLines } from "@/components/calc/results/StockLateFilingLines";
 
 function fmt(n: number): string {
   return n.toLocaleString("ko-KR");
@@ -52,6 +53,9 @@ export function StockTransferPenaltySection({
   const underRate = isFraud && isIntl ? 60 : isFraud ? 40 : isNonReport ? 20 : 10;
   /** 🔴 G-12: §47조의3①1호 가목·나목 분해 — 있으면 세율 파생보다 **우선**한다. */
   const split = result.fraudSplit;
+  /** 기한 후 신고 감면이 있으면 기준금액 산식의 결과는 «감면 전» 금액이다 */
+  const grossText =
+    (result.lateFilingReductionRate ?? 0) > 0 ? ` = ${fmt(result.grossFilingPenalty ?? 0)}` : "";
   // v3: 무신고/과소 별 분기 + 역외 괄호 분리
   //
   // ⚠️ `violation === "none"`을 **먼저** 가른다. 이 카드는 신고불성실가산세 행과 달리
@@ -98,15 +102,16 @@ export function StockTransferPenaltySection({
                 {split ? (
                   <span className="block text-xs text-rose-700 mt-0.5 dark:text-rose-400">
                     가목 {fmt(split.fraudBase)} × {Math.round(split.fraudRate * 100)}% + 나목{" "}
-                    {fmt(split.normalBase)} × {Math.round(split.normalRate * 100)}%
+                    {fmt(split.normalBase)} × {Math.round(split.normalRate * 100)}%{grossText}
                   </span>
                 ) : (
                   result.penaltyBase !== undefined && (
                     <span className="block text-xs text-rose-700 mt-0.5 dark:text-rose-400">
-                      기준금액 {fmt(result.penaltyBase)} × {underRate}%
+                      기준금액 {fmt(result.penaltyBase)} × {underRate}%{grossText}
                     </span>
                   )
                 )}
+                <StockLateFilingLines echo={result} className="text-xs text-rose-700 dark:text-rose-400" />
               </span>
               <span className="font-medium text-rose-900 dark:text-rose-200">{fmt(result.underReportPenalty)}</span>
             </div>

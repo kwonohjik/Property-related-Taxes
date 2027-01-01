@@ -29,7 +29,7 @@ import { STOCK } from "@/lib/tax-engine/legal-codes/stock";
 import type { StockTransferInput } from "@/lib/tax-engine/stock-transfer/types/stock-transfer.types";
 
 /** 가산세 산정이 고른 적용 조문 — 결정세액 19,480,000 */
-const ruleRefOf = (axis: FilingAxisFields) => computeStockFilingPenalty(19_480_000, axis).ruleRef;
+const ruleRefOf = (axis: FilingAxisFields) => computeStockFilingPenalty(19_480_000, axis, []).ruleRef;
 
 // ============================================================
 // 공용 기본 입력 팩토리

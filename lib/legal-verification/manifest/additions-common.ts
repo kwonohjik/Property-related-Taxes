@@ -150,7 +150,8 @@ export const COMMON_ADDITIONS: VerificationRule[] = [
   {
     id: "NTBL.NO_FILING_PENALTY",
     citation: "국세기본법 §47의2",
-    keywords: ["무신고가산세", "무신고납부세액", "100분의 40", "100분의 20"],
+    // ⑤ — 예정신고에서 가산세가 부과되는 부분은 확정신고에서 다시 매기지 않는다(주식 이력 합산 진입)
+    keywords: ["무신고가산세", "무신고납부세액", "100분의 40", "100분의 20", "예정신고 및 중간신고와 관련하여 이 조 또는 제47조의3에 따라 가산세가 부과되는 부분에 대해서는"],
     keywordMode: "ALL",
   },
   {

@@ -196,6 +196,7 @@ export function createInitialStockFormData(): StockTransferFormData {
     filingViolation: "none",             // 3중 패턴 default — 가산세 게이트 OFF
     isFraudulent: false,                 // 3중 패턴 default
     isInternationalTransaction: false,   // 3중 패턴 default
+    lateFilingNotified: false,           // §48② 감면 배제(「미리 알고」) — 기본은 감면 적용
     preliminaryPaidTax: "0",             // 3중 패턴 default — §111③ 신고 단위
     preliminaryPaidLocalTax: "0",        // 3중 패턴 default — §111③ 신고 단위
     originalFiledTax: "0",               // 3중 패턴 default

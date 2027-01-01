@@ -17,6 +17,7 @@ import {
   normalizeStockFormData,
   type StockTransferFormData,
 } from "@/lib/stores/calc-wizard-stock-store";
+import { alignStockFilingUnit } from "@/lib/stores/calc-wizard-stock-filing-unit";
 
 export interface StockResumeState {
   /** 편집기에 올릴 종목 — 다종목이면 **마지막** 항목 */
@@ -41,10 +42,9 @@ export function buildStockResumeState(
 
   if (Array.isArray(items) && items.length > 0) {
     const normalized = items.map((item) => normalizeStockFormData(item));
-    return {
-      savedItems: normalized.slice(0, -1),
-      formData: normalized[normalized.length - 1],
-    };
+    const formData = normalized[normalized.length - 1];
+    // 신고일이 종목마다 갈린 저장분은 편집기 값에 맞춘다
+    return { savedItems: alignStockFilingUnit(formData, normalized.slice(0, -1)), formData };
   }
 
   return { savedItems: [], formData: normalizeStockFormData(input) };

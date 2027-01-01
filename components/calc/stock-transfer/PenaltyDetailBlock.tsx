@@ -22,6 +22,7 @@
 import { useState } from "react";
 import type { StockTransferFormData } from "@/lib/stores/calc-wizard-stock-form";
 import { CurrencyInput } from "@/components/calc/inputs/CurrencyInput";
+import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { DateInput } from "@/components/ui/date-input";
 import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import { SectionHeader } from "@/components/calc/shared/SectionHeader";
@@ -30,9 +31,8 @@ import {
   expandToggleLabel,
 } from "@/components/calc/results/shared/ExpandToggleButton";
 import { LATE_PAYMENT_DATE_HINT, latePaymentPeriodNotice } from "@/lib/tax-engine/late-payment-period";
-import { calcPreliminaryDeadline } from "@/lib/calc/stock-filing-type";
+import { stockFormPreliminaryDeadline } from "@/lib/calc/stock-form-deadline";
 import { displayDueDate } from "@/lib/calc/inheritance-gift-filing-deadline";
-import { effectiveTransferDate } from "@/lib/calc/stock-effective-transfer-date";
 
 export function PenaltyDetailBlock({
   form,
@@ -133,6 +133,23 @@ export function PenaltyDetailBlock({
         )}
       </div>
 
+      {/* 감면 배제 선언 — 계산 순서(기준금액 → 세율 → 감면)대로 기준금액 칸 다음. 감면율은 입력받지 않는다 */}
+      {form.filingViolation === "non_report" && (
+        <>
+          <ToggleCard
+            checked={form.lateFilingNotified}
+            onCheckedChange={(v) => onChange({ lateFilingNotified: v })}
+            title="결정할 것을 미리 알고 신고"
+            description="과세표준과 세액을 결정할 것을 미리 알고 기한 후 신고를 했으면 켜세요. 국세기본법 §48②2호·3호라목의 감면을 적용하지 않습니다."
+            tone="rose"
+          />
+          <p className="text-caption text-muted-foreground">
+            {form.marketType === "foreign_stock"
+              ? "감면율은 신고일과 확정신고기한으로 정합니다."
+              : "감면율은 신고일, 예정신고기한, 확정신고기한으로 정합니다."}
+          </p>
+        </>
+      )}
     </div>
   );
 }
@@ -159,16 +176,13 @@ export function PenaltyDetailBlock({
  * 괄호로 **예정신고 대상에서 제외**된다. 같은 화면 §4 섹션은 처음부터 옳게 표시하고 있었으므로
  * 사용자는 한 화면에서 서로 다른 두 기한을 보고 있었다.
  *
- * ⇒ **규칙을 다시 서술하지 않고 §4가 이미 계산해 둔 것과 같은 leaf로 날짜를 그대로 보여 준다**
- *   (`calcPreliminaryDeadline`). 문구를 두 벌로 적으면 드리프트가 다시 생기고, 같은 화면에
+ * ⇒ **규칙을 다시 서술하지 않고 §4의 기한 상자·감면 판정과 같은 leaf로 날짜를 그대로 보여 준다**
+ *   (`stockFormPreliminaryDeadline`). 문구를 두 벌로 적으면 드리프트가 다시 생기고, 같은 화면에
  *   같은 조문 설명이 두 번 나오기만 한다.
  */
-function paymentDeadlineHint(
-  transferDate: string | undefined,
-  marketType: string | undefined,
-): string {
+function paymentDeadlineHint(form: StockTransferFormData): string {
   const suffix = "④ 신고 유형에서 고른 신고의 기한을 입력하세요";
-  const preliminary = calcPreliminaryDeadline(transferDate, marketType);
+  const preliminary = stockFormPreliminaryDeadline(form)?.deadline;
   if (preliminary) return `예정신고 기한 ${displayDueDate(preliminary)} · 확정신고 기한은 다음 해 5월 31일 — ${suffix}`;
   return `확정신고 기한은 다음 해 5월 31일 — ${suffix}`;
 }
@@ -196,7 +210,7 @@ export function LatePaymentPenaltyBlock({
 
       <FieldCard
         label="법정납부기한"
-        hint={paymentDeadlineHint(effectiveTransferDate(form), form.marketType)}
+        hint={paymentDeadlineHint(form)}
       >
         <DateInput
           value={form.paymentDeadline}
