@@ -52,6 +52,7 @@ import * as acquisitionRegionalHousing from "@/lib/tax-engine/legal-codes/acquis
 import * as acquisitionRental from "@/lib/tax-engine/legal-codes/acquisition-rental";
 import * as acquisitionReplacement from "@/lib/tax-engine/legal-codes/acquisition-replacement";
 import * as acquisitionUrbanRedev from "@/lib/tax-engine/legal-codes/acquisition-urban-redev";
+import * as acquisitionFirstHome from "@/lib/tax-engine/legal-codes/acquisition-first-home";
 
 import { isLegalCitation } from "./coverage";
 import { parseCitations, LAW_ALIAS } from "./citation-parser";
@@ -99,6 +100,7 @@ const MODULES: unknown[] = [
   acquisitionRental,
   acquisitionReplacement,
   acquisitionUrbanRedev,
+  acquisitionFirstHome,
 ];
 
 /** 객체/배열을 재귀 순회하며 모든 문자열 leaf를 수집한다. */
