@@ -15,7 +15,7 @@ import { refineGiftTaxInput } from "./gift-tax-input-refine";
 import { prefixedRefinementCtx } from "./gift-tax-input-refine";
 import { specialExclusionPriorsUnion } from "@/lib/tax-engine/gift-special-exclusion-gate";
 import { simultaneousSpecialTypeConflictIndex } from "@/lib/calc/special-treatment-exclusion-rule";
-import { SIMULTANEOUS_SPECIAL_TYPE_CONFLICT_MESSAGE } from "@/lib/calc/special-treatment-exclusion-rule";
+import { simultaneousSpecialTypeConflictMessage } from "@/lib/calc/special-treatment-exclusion-rule";
 import { earlierSameGroupGifts } from "@/lib/calc/gift-same-donor-answer";
 import { canBeDifferentPerson } from "@/lib/tax-engine/gift-prior-aggregation";
 import { GIFT } from "@/lib/tax-engine/legal-codes";
@@ -694,7 +694,7 @@ export const giftSimultaneousRequestSchema = giftTaxInputObjectSchema
     // 주 건·추가 건이 서로 다른 특례 선택(§30의5⑭·§30의6⑦) — ⑧ validateStep(3)과 같은 술어(0 = 주 건)
     const conflictAt = simultaneousSpecialTypeConflictIndex([main.creditInput?.specialTreatment, ...subs.map((s) => s.creditInput?.specialTreatment)]);
     if (conflictAt > 0)
-      ctx.addIssue({ code: "custom", path: ["simultaneousGiftForms", conflictAt - 1, "creditInput", "specialTreatment"], message: SIMULTANEOUS_SPECIAL_TYPE_CONFLICT_MESSAGE });
+      ctx.addIssue({ code: "custom", path: ["simultaneousGiftForms", conflictAt - 1, "creditInput", "specialTreatment"], message: simultaneousSpecialTypeConflictMessage(main.giftDate) });
     // §47② 동일인 건은 한 건으로 받는다 — ⑧ validateStep(3)과 같은 술어. 엔진의 방어 병합은 감정평가수수료 등을 첫 건 값만 쓴다
     subs.forEach((sub, i) => {
       if (canBeDifferentPerson(sub.donor) && sub.isDifferentDonorFromEarlier === true) return;

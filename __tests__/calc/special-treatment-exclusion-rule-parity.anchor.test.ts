@@ -19,9 +19,9 @@ import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
 import { inheritanceTaxInputSchema } from "@/lib/validators/property-valuation-input";
 import { giftTaxInputSchema } from "@/lib/validators/property-valuation-input";
 import { giftSimultaneousRequestSchema } from "@/lib/validators/property-valuation-input";
-import { PRIOR_SPECIAL_EXCLUSION_MESSAGE } from "@/lib/calc/special-treatment-exclusion-rule";
-import { SIMULTANEOUS_SPECIAL_TYPE_CONFLICT_MESSAGE } from "@/lib/calc/special-treatment-exclusion-rule";
-import { SPECIAL_PRIOR_NO_DONEE_EXCLUSION_NOTE } from "@/lib/calc/special-treatment-exclusion-rule";
+import { priorSpecialExclusionMessage } from "@/lib/calc/special-treatment-exclusion-rule";
+import { simultaneousSpecialTypeConflictMessage } from "@/lib/calc/special-treatment-exclusion-rule";
+import { specialPriorNoDoneeExclusionNote } from "@/lib/calc/special-treatment-exclusion-rule";
 import { inheritancePriorSpecialNoDoneeExclusionNotice } from "@/lib/calc/special-treatment-exclusion-rule";
 import { simultaneousSpecialTypeConflictIndex } from "@/lib/calc/special-treatment-exclusion-rule";
 import { validateStep } from "@/components/calc/gift-tax-form-validate";
@@ -36,8 +36,9 @@ import type { InheritanceTaxInput } from "@/lib/tax-engine/types/inheritance-gif
 import type { PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 const EOK = 100_000_000;
-const MSG = PRIOR_SPECIAL_EXCLUSION_MESSAGE;
-const SIM = SIMULTANEOUS_SPECIAL_TYPE_CONFLICT_MESSAGE;
+// 2027.7.1. 전 증여일의 문구 — 개정 뒤 항 번호는 맨 아래 describe
+const MSG = priorSpecialExclusionMessage("2025-01-15");
+const SIM = simultaneousSpecialTypeConflictMessage("2025-01-15");
 const cash = (id: string, v: number): EstateItem => ({ id, category: "cash", name: id, marketValue: v }) as EstateItem;
 type Issue = { path: string; message: string };
 const issuesOf = (r: { success: boolean; error?: { issues: { path: PropertyKey[]; message: string }[] } }): Issue[] =>
@@ -150,7 +151,7 @@ describe("상속 — 같은 doneeId의 창업자금·가업승계 특례 행 공
     const i = inhInput(gifts);
     expect(validateInheritanceTaxInput(i) ?? "").not.toContain(MSG);
     expect(inhZod(i).map((x) => x.message)).not.toContain(MSG);
-    expect(inheritancePriorSpecialNoDoneeExclusionNotice(gifts[0])).toBe(SPECIAL_PRIOR_NO_DONEE_EXCLUSION_NOTE);
+    expect(inheritancePriorSpecialNoDoneeExclusionNotice(gifts[0])).toBe(specialPriorNoDoneeExclusionNote(gifts[0].giftDate));
     // 수증자를 고른 행·「상속인에게 증여」 켜진 행(수증자 필수 문구가 먼저)·일반 행에는 안내 없음
     expect(inheritancePriorSpecialNoDoneeExclusionNotice(I1[0])).toBeNull();
     expect(inheritancePriorSpecialNoDoneeExclusionNotice({ ...I1[0], doneeId: undefined })).toBeNull();
@@ -287,5 +288,59 @@ describe("동시증여 — 모든 건 목록 합집합(②) · 주 건·추가 �
     expect(simultaneousSpecialTypeConflictIndex(["", "startup", "", "family_business"])).toBe(3);
     expect(simultaneousSpecialTypeConflictIndex(["family_business", "", "family_business"])).toBe(-1);
     expect(simultaneousSpecialTypeConflictIndex(["", undefined, ""])).toBe(-1);
+  });
+});
+
+// ── 2027.7.1. 개정 — §30의6 중복 배제 ⑦ → ⑧ (⑦은 업종 안분 · MST 292831 efYd 20270701 실독) ──
+describe.each([
+  ["2027-06-30", "조특법 §30의6⑦"],
+  ["2027-07-01", "조특법 §30의6⑧"],
+])("문구의 항 번호 — 모순 행 가운데 늦은 증여일 %s → %s", (d, clause) => {
+  const laws = `(조특법 §30의5⑭·${clause})`;
+  const has = (issues: Issue[], path: string) =>
+    expect(issues.find((x) => x.path === path && x.message.includes("함께 받을 수 없습니다"))?.message).toContain(laws);
+
+  it("상속 사전증여 ⑧·⑫ — 어느 유형이 늦은 행이든", () => {
+    for (const gifts of [
+      [row("startup", "2012-06-01", 10 * EOK, 0), row("family_business", d, 20 * EOK, 0)],
+      [row("startup", d, 10 * EOK, 0), row("family_business", "2014-06-01", 20 * EOK, 0)],
+    ]) {
+      const i = { ...inhInput(gifts), deathDate: "2028-01-01" };
+      expect(validateInheritanceTaxInput(i)).toContain(laws);
+      has(inhZod(i), "preGiftsWithin10Years.0.specialTreatmentType");
+      has(inhZod(i), "preGiftsWithin10Years.1.specialTreatmentType");
+    }
+  });
+
+  it("상속 수증자 미선택 안내 — 그 행의 증여일", () => {
+    const g = row("family_business", d, 20 * EOK, 0, { doneeId: undefined, isHeir: false, beneficiaryType: "legatee" });
+    expect(inheritancePriorSpecialNoDoneeExclusionNotice(g)).toContain(laws);
+  });
+
+  it("증여 사전증여 ⑧·⑫", () => {
+    const f: FormState = {
+      ...giftForm([prior("startup", "mother"), prior("family_business", "father", { giftDate: d, giftAmount: 20 * EOK })]),
+      giftDate: "2027-07-15",
+    };
+    expect(validateStep(2, f)).toContain(laws);
+    has(giftZod(f), "priorGiftsWithin10Years.0.specialTreatmentType");
+    has(giftZod(f), "priorGiftsWithin10Years.1.specialTreatmentType");
+  });
+
+  it("동시증여 주 건·추가 건 선택 충돌 ⑧·⑫ — 이번 증여일", () => {
+    const { simultaneousGiftForms: _omit, ...base } = INITIAL_FORM;
+    const f: FormState = {
+      ...giftForm([]),
+      giftDate: d,
+      specialTreatment: "startup",
+      startupInvestmentCompleted: true,
+      specialTreatmentDoneeAge: "30",
+      specialTreatmentDonorAge: "65",
+      simultaneousGiftForms: [
+        { ...base, giftDate: "", donor: "grandparent", giftItems: [cash("g", EOK)], specialTreatment: "family_business" },
+      ],
+    };
+    expect(validateStep(3, f)).toContain(laws);
+    has(simZod(f), "simultaneousGiftForms.0.creditInput.specialTreatment");
   });
 });
