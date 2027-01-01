@@ -15,7 +15,8 @@
 import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
 import { FAMILY_BUSINESS_GIFT_AMENDED_FROM } from "@/lib/calc/family-business-gift-amendment";
 import { FAMILY_BUSINESS_GIFT_AMENDED_MESSAGE } from "@/lib/calc/family-business-gift-amendment";
-import { FAMILY_BUSINESS_GIFT_AMENDED_PRIOR_MESSAGE } from "@/lib/calc/family-business-gift-amendment";
+import { familyBusinessMinYears } from "@/lib/tax-engine/special-treatment-eras";
+import { format, localTodayAsUtc } from "@/lib/tax-engine/utc-date";
 import { GIFT } from "@/lib/tax-engine/legal-codes";
 import { exclusionClause } from "@/lib/tax-engine/gift-special-exclusion-gate";
 import { STARTUP_FUND_ERAS } from "@/lib/tax-engine/special-treatment-eras";
@@ -74,13 +75,14 @@ export function specialTreatmentEraMessage(
   return familyBusinessAmendedGift(type, giftDate) ? FAMILY_BUSINESS_GIFT_AMENDED_MESSAGE : null;
 }
 
-/** 사전증여 1회차 — 상속 ⑧ `validatePriorGift`와 ⑫ `priorGiftSchema` 공용 */
+/** 사전증여 1회차 — 상속 ⑧ `validatePriorGift`와 ⑫ `priorGiftSchema` 공용. 2027.7.1. 개정 구간 회차는 막지 않는다 */
 export function checkSpecialTreatmentEraRule(gift: {
   giftDate?: string;
   specialTreatmentType?: SpecialTreatmentKind;
 }): string | null {
-  if (familyBusinessAmendedGift(gift.specialTreatmentType, gift.giftDate)) return FAMILY_BUSINESS_GIFT_AMENDED_PRIOR_MESSAGE;
-  return specialTreatmentEraMessage(gift.specialTreatmentType, gift.giftDate);
+  return specialTreatmentBeforeEnactment(gift.specialTreatmentType, gift.giftDate)
+    ? MESSAGES[gift.specialTreatmentType as SpecialTreatmentKind]
+    : null;
 }
 
 /** 증여세 사전증여 목록 — 첫 위반 회차를 「사전증여 N: …」으로. ⑫는 회차마다 `priorGiftSchema`가 같은 문구를 낸다. */
@@ -191,13 +193,8 @@ function earlierMultiDoneeFamilyBusinessIndices(gifts: readonly SpecialPriorRow[
     });
 }
 
-/** 2023.1.1. 이후 가업승계 행 영위기간을 비웠을 때 보는 햇수 — 이번 증여 칸(gift-special-stream-by-type.ts `?? 10`)과 같다(사용자 결정 2026-12-21) */
+/** 2023.1.1.~2027.6.30. 가업승계 행 영위기간을 비웠을 때 보는 햇수 — 이번 증여 칸(gift-special-stream-by-type.ts `?? 10`)과 같다(사용자 결정 2026-12-21) */
 const FAMILY_BUSINESS_YEARS_BLANK = 10;
-/** 특례 요건 — 부모가 10년 이상 계속하여 경영(§30의6① 각 호 첫 구간 — 영위기간별 한도 표의 가장 짧은 기간) */
-function familyBusinessMinYears(era: { limitByYears?: readonly { minYears: number }[] }): number {
-  return Math.min(...(era.limitByYears ?? [{ minYears: 10 }]).map((r) => r.minYears));
-}
-
 /**
  * 그 회차 한도가 행 입력(영위기간·신규 고용)에 달린 증여일인가 — 가업승계 2023.1.1. 이후 · 창업자금 2016.1.1. 이후
  * (연혁표 special-treatment-eras.ts — 각 시행본 §30의6① 각 호·§30의5① 괄호).
@@ -219,6 +216,8 @@ function specialRowLimit(g: SpecialPriorRow): { limit: number; basis: string } {
   if (type === "family_business") {
     const era = familyBusinessEraAt(date);
     if (!era.limitByYears) return { limit: era.limit as number, basis: "" };
+    // 빈칸이 필수인 구간(2027.7.1.~)의 빈 행은 그 행 검사가 막는다 — 같은 날 다른 행의 한도를 고를 때는 빼 둔다
+    if (era.yearsRequired && g.familyBusinessYears === undefined) return { limit: Infinity, basis: "" };
     const years = g.familyBusinessYears ?? FAMILY_BUSINESS_YEARS_BLANK;
     return {
       limit: familyBusinessLimit(era, years),
@@ -250,14 +249,16 @@ export function checkSpecialTreatmentLimitRule(gifts: readonly SpecialPriorRow[]
   const g = gifts[index];
   if (!isCountableSpecialRow(g)) return null;
   const type = g.specialTreatmentType as SpecialTreatmentKind;
-  if (
-    type === "family_business" &&
-    familyBusinessEraAt(g.giftDate as string).limitByYears &&
-    g.familyBusinessYears !== undefined &&
-    g.familyBusinessYears < familyBusinessMinYears(familyBusinessEraAt(g.giftDate as string))
-  ) {
+  const fbEra = type === "family_business" ? familyBusinessEraAt(g.giftDate as string) : undefined;
+  if (fbEra?.yearsRequired && g.familyBusinessYears === undefined) {
     return (
-      `가업승계 증여세 과세특례(${TAX_CREDIT.FAMILY_BUSINESS}①)는 부모가 10년 이상 계속하여 경영한 가업에만 적용합니다 — ` +
+      `2027.7.1. 이후 가업승계 특례 증여는 영위기간에 따라 요건(20년 이상)과 한도(${fbEra.limitRuleText})가 정해집니다` +
+      `(${TAX_CREDIT.FAMILY_BUSINESS}①) — 이 행의 「부모 가업 영위기간」을 입력하세요.`
+    );
+  }
+  if (fbEra?.limitByYears && g.familyBusinessYears !== undefined && g.familyBusinessYears < familyBusinessMinYears(fbEra)) {
+    return (
+      `가업승계 증여세 과세특례(${TAX_CREDIT.FAMILY_BUSINESS}①)는 부모가 ${familyBusinessMinYears(fbEra)}년 이상 계속하여 경영한 가업에만 적용합니다 — ` +
       `영위기간 ${g.familyBusinessYears}년이면 특례가 적용되지 않았으므로 이 증여를 「일반 증여」 행으로 입력하세요.`
     );
   }
@@ -292,12 +293,14 @@ export function checkSpecialTreatmentLimitRule(gifts: readonly SpecialPriorRow[]
     byYears || byHires
       ? `${cumulative.toLocaleString("ko-KR")}원으로, 이 증여일의 한도 ${eok(limit)}(${basis})을 넘습니다. `
       : `${cumulative.toLocaleString("ko-KR")}원으로, 이 증여일의 한도 ${eok(limit)}을 넘습니다. `;
-  const tiers = (familyBusinessEraAt(g.giftDate as string).limitByYears ?? [])
-    .filter((r) => r.limit > limit)
-    .slice()
-    .reverse()
-    .map((r) => `${r.minYears}년 이상 ${eok(r.limit)}`)
-    .join(" · ");
+  const tiers =
+    familyBusinessEraAt(g.giftDate as string).limitRuleText ??
+    (familyBusinessEraAt(g.giftDate as string).limitByYears ?? [])
+      .filter((r) => r.limit > limit)
+      .slice()
+      .reverse()
+      .map((r) => `${r.minYears}년 이상 ${eok(r.limit)}`)
+      .join(" · ");
   const yearsHint =
     byYears && limit < specialTreatmentMaxLimit(type, g.giftDate as string)
       ? picked.i !== index
@@ -490,10 +493,17 @@ export function startupLimitNotice(giftDate: string | undefined): string {
     : `이 증여일(2016.1.1. 전)의 창업자금 과세특례 한도는 고용 인원과 관계없이 ${eok(era.limit)}입니다 (${TAX_CREDIT.STARTUP_FUND}① — 증여일 시행본).`;
 }
 
+/** 증여일이 비었을 때의 구간 — 오늘 시행 중인 것(연혁표 마지막 행은 시행 전일 수 있다) */
+const familyBusinessEraOrToday = (giftDate: string | undefined, today: string) =>
+  familyBusinessEraAt(isoOrNull(giftDate) ?? today);
+const todayIso = (): string => format(localTodayAsUtc(), "yyyy-MM-dd");
+
 /** 가업승계 영위기간 칸 안내 문구 — 2023.1.1. 전 증여는 한도가 영위기간과 무관하다 */
-export function familyBusinessYearsHint(giftDate: string | undefined): string {
-  const d = isoOrNull(giftDate);
-  const era = d ? familyBusinessEraAt(d) : FAMILY_BUSINESS_ERAS[FAMILY_BUSINESS_ERAS.length - 1];
+export function familyBusinessYearsHint(giftDate: string | undefined, today: string = todayIso()): string {
+  const era = familyBusinessEraOrToday(giftDate, today);
+  if (era.limitRuleText) {
+    return `부모가 계속하여 경영한 기간(년). 20년 이상일 때만 특례 대상이며 과세가액 한도는 ${era.limitRuleText}입니다.`;
+  }
   const tail = "10년 미만 입력 시 특례 미적용(일반 증여세)으로 계산합니다.";
   if (era.limitByYears) {
     const [y30, y20, y10] = era.limitByYears;
@@ -537,9 +547,14 @@ export function priorStartupNewHiresHint(giftDate: string | undefined): string {
 }
 
 /** 사전증여 가업승계 행 영위기간 칸 안내 — 한도 검사 기준(비우면 10년, 10년 미만은 특례 없음) */
-export function priorFamilyBusinessYearsHint(giftDate: string | undefined): string {
-  const d = isoOrNull(giftDate);
-  const era = d ? familyBusinessEraAt(d) : FAMILY_BUSINESS_ERAS[FAMILY_BUSINESS_ERAS.length - 1];
+export function priorFamilyBusinessYearsHint(giftDate: string | undefined, today: string = todayIso()): string {
+  const era = familyBusinessEraOrToday(giftDate, today);
+  if (era.limitRuleText) {
+    return (
+      `그 증여일 현재 부모가 계속 경영한 기간(완성된 햇수, 필수). 과세가액 한도: ${era.limitRuleText}. ` +
+      "20년 미만이면 일반 증여 행으로 입력하세요."
+    );
+  }
   const tiers = (era.limitByYears ?? []).slice().reverse();
   return (
     `그 증여일 현재 부모가 계속하여 경영한 기간(완성된 햇수). 과세가액 한도(${TAX_CREDIT.FAMILY_BUSINESS}① 각 호): ` +

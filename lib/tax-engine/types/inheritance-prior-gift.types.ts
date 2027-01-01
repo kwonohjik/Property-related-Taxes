@@ -207,7 +207,7 @@ export interface PriorGift {
    * 가업승계 특례 행(specialTreatmentType "family_business") — 그 회차 증여일 현재 부모가 가업을 계속하여 경영한 기간(년, 완성된 햇수).
    * 조특법 §30의6① 각 호(2023.1.1. 이후 증여분 — 법률 제19199호): 10년 이상 20년 미만 300억 · 20년 이상 30년 미만 400억 ·
    * 30년 이상 600억 한도. 그 회차 한도 검사(lib/calc/special-treatment-era-rule.ts `checkSpecialTreatmentLimitRule`)만 읽는다 —
-   * 엔진 계산은 읽지 않는다(한도를 넘는 행은 ⑧·⑫가 막는다). 비우면 10년(이번 증여 칸 `familyBusinessYears`와 같은 기본값 —
+   * 엔진 계산은 읽지 않는다(한도를 넘는 행은 ⑧·⑫가 막는다). 2027.7.1. 이후 증여분은 20년 이상·연수 × 20억(50년 이상 1,000억)이고 빈칸은 ⑧·⑫가 막는다. 그 전은 비우면 10년(이번 증여 칸 `familyBusinessYears`와 같은 기본값 —
    * 사용자 결정 2026-12-21). 2023.1.1. 전 증여는 한도가 영위기간과 무관해 읽지 않는다.
    */
   familyBusinessYears?: number;

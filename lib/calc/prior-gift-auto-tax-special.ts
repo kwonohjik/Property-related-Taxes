@@ -64,7 +64,8 @@ function specialStream(t: PriorGift, priors: PriorGift[]) {
       isFiledOnTime: false, // 특례 스트림은 읽지 않는다(§69는 §30의5⑪(2022.12.31.까지 ⑩)로 배제)
       specialTreatment: t.specialTreatmentType,
       startupNewHiresAtLeast10: true,
-      familyBusinessYears: 30,
+      // 어느 구간에서든 가장 큰 한도가 되는 햇수(2027.7.1.~ 50년 이상 1,000억)
+      familyBusinessYears: 50,
     },
     t.giftDate,
     // 사전증여 행은 「특례로 과세된 회차」의 기록이다 — 증여자·연령 요건(§30의5①·§30의6①)을 다시 묻지 않는다.
@@ -133,7 +134,7 @@ export function priorGiftsSpecialDirectTaxError(gifts: readonly PriorGift[] | un
  * 그 행 증여일로 부른다. 같은 수증자·같은 유형 앞 회차(증여일 순, 같은 날이면 입력 순)는 합산하고 그 행에 입력된
  * 기납부 증여세를 기납부 특례세액으로 뺀다(창업자금 §30의5① 후단. 가업승계 합산 근거는 확인 필요 —
  * `earlierSameDoneeSpecialIndices`).
- * 한도는 증여일 구간에서 가능한 가장 큰 한도(10명 이상 신규 고용·영위 30년)로 둔다 — 그 행의 한도(2016.1.1. 이후 창업은 그 행
+ * 한도는 증여일 구간에서 가능한 가장 큰 한도(10명 이상 신규 고용·영위 50년)로 둔다 — 그 행의 한도(2016.1.1. 이후 창업은 그 행
  * 「10명 이상 신규 고용」 표시 한도 · 2023.1.1. 이후 가업은 그 행 영위기간 한도)를 넘는 금액은 ⑧·⑫가 막고
  * (`checkSpecialTreatmentLimitRule`), 한도 안 금액은 특례 세율 산식이 한도와 무관하므로 어느 한도로 두어도 자동값이 같다
  * (최소 한도로 자르면 고용 표시가 켜진 행이 두 한도 사이에서 과소해진다).
