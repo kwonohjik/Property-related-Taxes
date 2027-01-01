@@ -69,24 +69,25 @@ describe("계산 기준 표지와 고지", () => {
       expect(d.mode).toBe("bundled");
       expect(d.lawRevisionLevel).toBe(CURRENT_LAW_REVISION_LEVEL);
       expect(d.aggregated.properties.length).toBeGreaterThan(1);
-      expect(ids(d.aggregated)).toEqual([]);
+      // D-1 — 2028년부터 주택이 아닌 건물의 기업승계 고지(조특법 §30의8②)
+      expect(ids(d.aggregated)).toEqual(td >= "2028" ? ["business_succession"] : []);
     }
   });
   it("겸용(§163⑨ 비교 경로) 단건과 함께 양도 — 상가 부수토지에 토지 고지가 붙지 않는다", async () => {
     const alone = await calc("2028-06-01", asset(1, MIXED));
     expect(alone.mode).toBe("mixed-use");
     expect(alone.lawRevisionLevel).toBe(CURRENT_LAW_REVISION_LEVEL);
-    expect(ids(alone.result)).toEqual(["long_residence_deduction"]);
+    expect(ids(alone.result)).toEqual(["business_succession", "long_residence_deduction"]);
     const together = await calc("2028-06-01", asset(1, MIXED), asset(2, GB));
     expect(together.mode).toBe("bundled");
-    expect(ids(together.aggregated)).toEqual(["long_residence_deduction"]);
+    expect(ids(together.aggregated)).toEqual(["long_residence_deduction", "business_succession"]);
   });
   it("겸용 일부 용도변경 — 함께 양도해도 용도변경 고지가 남는다", async () => {
     const changed = asset(1, { ...MIXED, acquisitionCause: "purchase", inheritanceStartDate: "", decedentAcquisitionDate: "", mixedHousingInheritedValueOverride: "", mixedCommercialInheritedValueOverride: "", useEstimatedAcquisition: true, hasPartialUsageChange: true, partialChangeDirection: "house_to_commercial", partialChangeDate: "2012-06-01" });
     const alone = await calc("2028-06-01", changed);
-    expect(ids(alone.result)).toEqual(["long_residence_deduction", "usage_conversion"]);
+    expect(ids(alone.result)).toEqual(["business_succession", "long_residence_deduction", "usage_conversion"]);
     const together = await calc("2028-06-01", changed, asset(2, GB));
-    expect(ids(together.aggregated)).toEqual(["long_residence_deduction", "usage_conversion"]);
+    expect(ids(together.aggregated)).toEqual(["long_residence_deduction", "usage_conversion", "business_succession"]);
   });
   it("다건", async () => {
     const body = buildTransferTaxRequestBody(form("2028-06-01", [asset(1, { ...LAND, isNonBusinessLand: true })])) as Record<string, unknown>;

@@ -182,6 +182,8 @@ function surchargeAmendmentNotices(
     isFullyExempt: exemption.isExempt && !exemption.isPartialExempt,
     isOneHouse: false,
     isMultiHouseSurchargeApplied: true,
+    // 가산율이 더해지는 판정은 조정대상지역의 주택이다 — 매입임대아파트 특례 고지(§97의11)
+    isRegulatedArea: true,
     // 완화(§104⑧)는 세율 영향 카드 · 설명문 결론이 `reliefNote`로 이미 말한다
     surchargeRelief: "no",
     isNonBusinessLand: false,

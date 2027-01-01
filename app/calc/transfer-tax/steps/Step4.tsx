@@ -520,7 +520,7 @@ export function Step4({ form, onChange }: { form: TransferFormData; onChange: (d
       )}
 
       {/* 개정 미반영 고지 — 위 1세대·거주기간 입력이 요건인 항목(중과 항목은 ④ 섹션) */}
-      <Amendment2027NoticeCard form={form} ids={["capital_area_relocation", "long_residence_deduction"]} />
+      <Amendment2027NoticeCard form={form} ids={["capital_area_relocation", "long_residence_deduction", "compensation_presale_right"]} />
 
       {/* §103① 단서 — 위 거주기간 입력이 요건이다 */}
       <LongResidenceQuestion

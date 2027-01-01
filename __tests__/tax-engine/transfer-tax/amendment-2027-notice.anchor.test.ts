@@ -63,8 +63,8 @@ describe("단건 — 발동 경계", () => {
   it("다주택 중과: 2026-05-09(유예)·2029 없음, 2026-11-30 부칙, 2027·2028 완화 — 세액 272,560,000 불변", () => {
     expect(ids(calc(twoHouses("2026-05-09")))).toEqual([]);
     expect(ids(calc(twoHouses("2026-11-30")))).toEqual(["surcharge_relief"]);
-    expect(ids(calc(twoHouses("2027-06-01")))).toEqual(["surcharge_relief"]);
-    expect(ids(calc(twoHouses("2028-06-01")))).toEqual(["surcharge_relief"]);
+    expect(ids(calc(twoHouses("2027-06-01")))).toEqual(["surcharge_relief", "purchased_rental_apartment"]);
+    expect(ids(calc(twoHouses("2028-06-01")))).toEqual(["surcharge_relief", "purchased_rental_apartment"]);
     expect(ids(calc(twoHouses("2029-06-01")))).toEqual([]);
     for (const d of ["2026-11-30", "2027-06-01", "2028-06-01", "2029-06-01"]) expect(calc(twoHouses(d)).calculatedTax).toBe(272_560_000);
   });
@@ -82,8 +82,9 @@ describe("단건 — 발동 경계", () => {
     expect(ids(at("2028-01-01"))).toEqual(["non_business_land"]);
     expect(at("2028-01-01").calculatedTax).toBe(at("2027-12-31").calculatedTax);
   });
-  it("상가 건물 2027·2028년 양도에는 고지가 없다", () => {
-    for (const d of ["2027-06-01", "2028-06-01"]) expect(calc(land(d, { propertyType: "building" })).lawChangeNotices).toBeUndefined();
+  it("상가 건물은 2028년부터 기업승계 고지만 있다", () => {
+    expect(calc(land("2027-06-01", { propertyType: "building" })).lawChangeNotices).toBeUndefined();
+    expect(ids(calc(land("2028-06-01", { propertyType: "building" })))).toEqual(["business_succession"]);
   });
   it("주택 공제 개편: 중과가 아닌 주택만 2028-01-01부터, 문구는 2028·2029가 다르다", () => {
     const at = (d: string) => calc(twoHouses(d, { isRegulatedArea: false }));
@@ -110,7 +111,7 @@ describe("고지하지 않아야 하는 사실 조합 (독립 검토 지적)", (
   it("건물·주택에 딸린 토지 카드 — 공공매입임대 토지 고지 없음, 비사업용 고지는 유지", () => {
     for (const o of [{ lawChangeNoticeFacts: { partOfBuildingSale: true as const } }, { landNature: "appurtenant_to_housing" as const }, { oneHouseUnitRole: "appurtenant_excess" as const }])
       expect(ids(calc(land("2027-06-01", o)))).toEqual([]);
-    expect(ids(calc(land("2028-06-01", { lawChangeNoticeFacts: { partOfBuildingSale: true }, isNonBusinessLand: true })))).toEqual(["non_business_land"]);
+    expect(ids(calc(land("2028-06-01", { lawChangeNoticeFacts: { partOfBuildingSale: true }, isNonBusinessLand: true })))).toEqual(["business_succession", "non_business_land"]);
   });
   it("2009.3.16.~2012.12.31. 취득 비사업용 토지 — 가산율 문장을 빼고 공제 배제만 알린다", () => {
     const r = calc(land("2028-06-01", { isNonBusinessLand: true, acquisitionDate: D("2010-06-01") }));
@@ -145,7 +146,7 @@ describe("집계(다건·일괄 공용) — 자산별 고지를 한 번씩만 �
       } as unknown as AggregateTransferInput,
       loadFallbackTransferRates(D(transferDate)),
     );
-  it("2028년 — 같은 항목은 하나", () => expect(ids(agg("2028-06-01"))).toEqual(["surcharge_relief", "non_business_land"]));
+  it("2028년 — 같은 항목은 하나", () => expect(ids(agg("2028-06-01"))).toEqual(["surcharge_relief", "purchased_rental_apartment", "non_business_land"]));
   it("2025년 — 키가 없다", () => expect("lawChangeNotices" in agg("2025-06-01")).toBe(false));
 });
 
@@ -160,7 +161,7 @@ describe("겸용주택", () => {
   it("주택분이 비과세면 주택 항목은 없다", () => {
     const r = run(mixedUseLowHousingPrice());
     expect(r.housingPart.isExempt).toBe(true);
-    expect(ids(r)).toEqual([]);
+    expect(ids(r)).toEqual(["business_succession"]); // 상가분(D-1)
   });
   it("배율 초과 부수토지 — 비사업용 고지", () => {
     const r = run(mixedUseExcessLand());

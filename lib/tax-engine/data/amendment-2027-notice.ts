@@ -25,6 +25,7 @@ import type { SurchargeReliefAnswer } from "./multi-house-surcharge-rate-history
 const Y2027 = Date.UTC(2027, 0, 1);
 const Y2028 = Date.UTC(2028, 0, 1);
 const Y2029 = Date.UTC(2029, 0, 1);
+const Y2031 = Date.UTC(2031, 0, 1);
 /** 소득세법 부칙 §14② — 2026.5.10.~12.31. 양도분도 2027.1.1. 이후 예정·확정신고하면 완화 세율 */
 const SURCHARGE_RETRO_START = Date.UTC(2026, 4, 10);
 
@@ -43,6 +44,7 @@ export type Amendment2027NoticeId =
   | "local_tax_reduction"
   | "capital_area_relocation"
   | "purchased_rental_apartment"
+  | "business_succession"
   | "compensation_presale_right"
   | "long_residence_deduction"
   | "non_business_land"
@@ -96,6 +98,12 @@ export interface Amendment2027Facts {
   usageConversion?: "house_to_non_house" | "non_house_to_house";
   /** 고른 장기임대 특례 — 조특법 §97의3(공제율 70%·50%) 또는 §97의4(추가공제율) */
   longTermRentalRelief?: "97_3" | "97_4";
+  /** 주택이 아닌 건물(함께 양도한 토지 파트 포함) · 겸용주택의 상가분 — 비우면 고지하지 않는다. 주택 부수토지 · 배율 초과 토지는 아니다 */
+  isBusinessBuilding?: boolean;
+  /** 양도일 조정대상지역 — 매입임대아파트 특례(감면을 고르지 않은 주택) */
+  isRegulatedArea?: boolean;
+  /** 세대가 주택 수에 들어가는 분양권을 가졌다 — 현물보상분양권(§97의12②) 고지 */
+  holdsPresaleRight?: boolean;
   /** 보유기간별 공제가 개정 전후 모두 없는 자산(보유 3년 미만·중과 공제 배제·승계 입주권) 또는 토지 출자 입주권 — 주택 공제 개편이 닿지 않는다 */
   isOutsideLongResidenceDeduction?: boolean;
   /** 양도일 현재 비거주자라고 답했다 — 엔진 결과만 싣는다(화면은 질문 카드가 같은 문장을 안내한다) */
@@ -281,6 +289,12 @@ export function amendment2027Notices(f: Amendment2027Facts): Amendment2027Notice
     });
   }
 
+  // 지방세특례제한법 §167의7은 2028.1.1. 시행이라 그 전 양도의 문구에는 넣지 않는다.
+  const localRental = t >= Y2028;
+  const localRentalSentence = localRental
+    ? ` 개인지방소득세도 중과 가산율을 1%p(주택·권리 수 3 이상은 1.5%p)로 하는 특례가 있으나(${LAW.LOCAL_PURCHASED_RENTAL_APARTMENT}) 이 계산은 반영하지 않습니다.`
+    : "";
+  const rentalBasis = localRental ? `${LAW.PURCHASED_RENTAL_APARTMENT} · ${LAW.LOCAL_PURCHASED_RENTAL_APARTMENT}` : LAW.PURCHASED_RENTAL_APARTMENT;
   if (t >= Y2027 && f.longTermRentalRelief) {
     const sale =
       "이 아파트를 공공지원민간임대주택 등으로 공급하려는 자에게 2027~2028년에 양도하면 양도소득세를 감면하는 규정도 신설됐습니다. ";
@@ -289,11 +303,21 @@ export function amendment2027Notices(f: Amendment2027Facts): Amendment2027Notice
       id: "purchased_rental_apartment",
       label: "조정대상지역 매입임대아파트 특례 변경",
       text:
-        f.longTermRentalRelief === "97_3"
+        (f.longTermRentalRelief === "97_3"
           ? "조정대상지역의 매입임대아파트는 조특법 제97조의3 장기임대 공제 특례가 바뀝니다. 적용기간(원칙 2028년) 중 양도는 임대기간분 공제율이 30%이고, 적용기간이 지난 뒤에는 종전 특례를 적용하지 않습니다. " +
             `${sale}${pending}이 계산은 종전 특례로 계산합니다.`
-          : `조정대상지역의 매입임대아파트에 새 특례가 생겼습니다. ${sale}${pending}이 계산은 이 특례를 반영하지 않습니다.`,
-      legalBasis: LAW.PURCHASED_RENTAL_APARTMENT,
+          : `조정대상지역의 매입임대아파트에 새 특례가 생겼습니다. ${sale}${pending}이 계산은 이 특례를 반영하지 않습니다.`) + localRentalSentence,
+      legalBasis: rentalBasis,
+    });
+  } else if (within(t, Y2027, Y2029) && isHousing && f.isRegulatedArea && hasGain) {
+    out.push({
+      id: "purchased_rental_apartment",
+      label: "조정대상지역 매입임대아파트 특례",
+      text:
+        "조정대상지역의 매입임대아파트(종전 장기일반·단기 민간매입임대 아파트, 도시형 생활주택 제외)는 공공지원민간임대주택·공공매입임대주택으로 공급하려는 자에게 2027~2028년에 양도하면 양도소득세를 감면하고(2027년 25%·2028년 15%, 거주자별 한도 2억원·1억원), " +
+        "적용기간(원칙 2028년) 중 양도는 다주택 중과 가산율을 10%p(3주택 이상 15%p)로 하고 보유기간 공제를 적용하는 특례가 신설됐습니다. 대상 주택과 양수인을 정하는 시행령이 공포되지 않아 이 계산은 반영하지 않습니다." +
+        localRentalSentence,
+      legalBasis: rentalBasis,
     });
   }
 
@@ -304,6 +328,24 @@ export function amendment2027Notices(f: Amendment2027Facts): Amendment2027Notice
       text:
         "도심 공공주택 복합사업 등에서 현물보상으로 받은 공공주택 분양권은 일정한 1세대 요건을 갖추면 조합원입주권으로 보아 비과세와 공제를 적용합니다. 이 계산은 일반 분양권으로 계산합니다.",
       legalBasis: LAW.COMPENSATION_PRESALE_RIGHT,
+    });
+  } else if (t >= Y2027 && isHousing && f.holdsPresaleRight && hasGain) {
+    out.push({
+      id: "compensation_presale_right",
+      label: "공공주택 현물보상분양권 특례",
+      text:
+        "도심 공공주택 복합사업 등에서 현물보상으로 받은 분양권을 보유한 세대가 사업 시행기간 중 거주하려고 취득한 주택을 양도하면, 일정한 요건을 갖춘 경우 1세대1주택 비과세를 적용합니다. 이 계산은 보유한 분양권을 일반 분양권으로 보고 계산합니다.",
+      legalBasis: LAW.COMPENSATION_PRESALE_RIGHT,
+    });
+  }
+
+  if (within(t, Y2028, Y2031) && f.isBusinessBuilding && hasGain) {
+    out.push({
+      id: "business_succession",
+      label: "기업승계 사업용 자산 감면",
+      text:
+        "60세 이상이고 20년 이상 경영한 사업자가 기업승계를 위해 사업용 자산을 양도하면 양도소득세의 20%를 감면하는 규정이 신설됐습니다(2028~2030년 양도, 한도 경영 연수 × 5천만원). 사업용 자산의 범위와 기업승계의 요건을 정하는 시행령이 공포되지 않아 이 계산은 감면을 반영하지 않습니다.",
+      legalBasis: LAW.BUSINESS_SUCCESSION,
     });
   }
 

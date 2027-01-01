@@ -56,7 +56,7 @@ describe("장기거주 1주택", () => {
     expect(ids(form("2027-01-01"))).toEqual([]);
   });
   it("수도권 주택이면 수도권 밖 이주 감면도 고지한다", () => {
-    expect(ids(form("2027-06-01", { asset: { regionCode: GANGNAM } }))).toEqual(["capital_area_relocation"]);
+    expect(ids(form("2027-06-01", { asset: { regionCode: GANGNAM } }))).toEqual(["capital_area_relocation", "purchased_rental_apartment"]);
   });
   it("거주기간 미입력 · 119개월 · 30억 초과 · 미등기는 기본공제 고지가 없다", () => {
     expect(ids(form("2027-06-01", { asset: { residencePeriodMonthsAsset: "" } }))).toEqual([]);
@@ -70,7 +70,8 @@ describe("장기거주 1주택", () => {
     expect(ids(form("2028-06-01", { contractTotalPrice: "" }))).toEqual([]);
   });
   it("겸용주택의 1세대1주택 항목은 결과 화면에 맡긴다", () => {
-    expect(ids(form("2028-06-01", { asset: { isMixedUseHouse: true } }))).toEqual([]);
+    // 상가분의 기업승계 고지는 1세대1주택 항목이 아니다(D-1 · 결정 Q-10)
+    expect(ids(form("2028-06-01", { asset: { isMixedUseHouse: true } }))).toEqual(["business_succession"]);
   });
 });
 
@@ -78,7 +79,7 @@ describe("다주택 · 조정대상지역", () => {
   it("2026-05-09 없음 → 2026-11-30 부칙 → 2027년 완화", () => {
     expect(ids(twoHouses("2026-05-09", GANGNAM))).toEqual([]);
     expect(ids(twoHouses("2026-11-30", GANGNAM))).toEqual(["surcharge_relief"]);
-    expect(ids(twoHouses("2027-01-01", GANGNAM))).toEqual(["surcharge_relief"]);
+    expect(ids(twoHouses("2027-01-01", GANGNAM))).toEqual(["surcharge_relief", "purchased_rental_apartment"]);
   });
   it("조정대상지역이 아니면 중과 고지가 없고 2028년부터 공제 개편만 고지한다", () => {
     expect(ids(twoHouses("2026-11-30", JEJU))).toEqual([]);
@@ -99,12 +100,14 @@ describe("다주택 · 조정대상지역", () => {
 });
 
 describe("주택이 아닌 자산 · 감면", () => {
-  it("상가 2027·2028년에는 고지가 없다", () => {
-    for (const assetKind of ["commercial_building", "general_building", "building"])
-      for (const d of ["2027-06-01", "2028-06-01"]) expect(ids(form(d, { asset: { assetKind } }))).toEqual([]);
+  it("상가는 2028년부터 기업승계 고지만 있다", () => {
+    for (const assetKind of ["commercial_building", "general_building", "building"]) {
+      expect(ids(form("2027-06-01", { asset: { assetKind } }))).toEqual([]);
+      expect(ids(form("2028-06-01", { asset: { assetKind } }))).toEqual(["business_succession"]);
+    }
   });
   it("일반건물 주택→상가 용도변경은 2028년부터 고지한다", () => {
-    expect(ids(form("2028-01-01", { asset: { assetKind: "general_building", gbHouseToCommercialConversion: true } }))).toEqual(["usage_conversion"]);
+    expect(ids(form("2028-01-01", { asset: { assetKind: "general_building", gbHouseToCommercialConversion: true } }))).toEqual(["business_succession", "usage_conversion"]);
   });
   it("비사업용 토지 표지는 2028년부터 · 정밀판정 중이면 결과 화면에 맡긴다", () => {
     expect(ids(land("2027-12-31", { isNonBusinessLand: true }))).toEqual([]);
@@ -166,11 +169,12 @@ describe("collectStepWarnings — 양도일 단계 한 줄", () => {
   const messages = (step: number, f: TransferFormData) => collectStepWarnings(step, f).map((w) => w.message).filter((m) => m.startsWith("2026.12.22."));
   it("항목 이름을 「 · 」로 잇는다", () => {
     expect(messages(0, form("2028-06-01", { asset: { regionCode: GANGNAM } }))[0]).toContain(" · ");
-    expect(messages(0, form("2027-06-01", { asset: { regionCode: GANGNAM } }))).toEqual([`${PREFIX}수도권 밖 이주 시 수도권주택 감면`]);
+    expect(messages(0, form("2027-06-01", { asset: { regionCode: GANGNAM } }))).toEqual([`${PREFIX}수도권 밖 이주 시 수도권주택 감면 · 조정대상지역 매입임대아파트 특례`]);
   });
   it("중과 완화는 반영된 항목이라 미반영 목록이 아니라 질문 안내로 알린다", () => {
     for (const d of ["2026-11-30", "2027-06-01"]) {
-      expect(messages(0, twoHouses(d, GANGNAM))).toEqual([]);
+      // 2027년부터 매입임대아파트 특례(D-1)는 미반영 목록에 남는다 — 중과 완화는 이름을 싣지 않는다
+      expect(messages(0, twoHouses(d, GANGNAM))).toEqual(d < "2027" ? [] : [`${PREFIX}조정대상지역 매입임대아파트 특례`]);
       expect(collectStepWarnings(0, twoHouses(d, GANGNAM)).some((w) => w.message.includes("가산율 완화 대상일 수 있습니다"))).toBe(true);
     }
   });
