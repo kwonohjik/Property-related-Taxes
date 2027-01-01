@@ -19,7 +19,17 @@ vi.mock("@/lib/api/rate-limit", async (orig) => ({
   shouldBypassRateLimit: vi.fn().mockReturnValue(true),
 }));
 
+const downloadMock = vi.hoisted(() => vi.fn());
+vi.mock("@/components/calc/results/transfer/TransferTaxResultViewHelpers", async (orig) => ({
+  ...(await orig<typeof import("@/components/calc/results/transfer/TransferTaxResultViewHelpers")>()),
+  downloadSelectedPdf: downloadMock,
+}));
+
 import { PropertyBreakdownAccordion } from "@/components/calc/results/MultiTransferPropertyBreakdown";
+import { MultiTransferTaxResultView } from "@/components/calc/results/MultiTransferTaxResultView";
+import type { AggregateTransferResult } from "@/lib/tax-engine/types/transfer-aggregate.types";
+import type { PropertyItem } from "@/lib/stores/multi-transfer-tax-store";
+import { pdfTextsFromView } from "./_helpers/result-pdf-texts";
 import type { PerPropertyBreakdown } from "@/lib/tax-engine/types/transfer-aggregate.types";
 import { buildCaseForm } from "./one-house-rulings/harness";
 import { mkCase } from "./_one-house-pr3a-judge-route";
@@ -28,13 +38,17 @@ import { runMulti } from "./_helpers/single-multi-route-parity";
 
 const TODAY = "2026-06-10";
 const LINE = '[data-testid="self-rebuild-basis"]';
+const PDF_LINE = "1세대1주택 보유·거주기간 — 헐린 주택 통산";
 
 beforeEach(() => {
   vi.mocked(preloadTaxRates).mockImplementation(async () => loadFallbackTransferRates(new Date("2026-06-01")) as Awaited<ReturnType<typeof preloadTaxRates>>);
 });
-afterEach(() => cleanup());
+afterEach(() => {
+  cleanup();
+  downloadMock.mockReset();
+});
 
-const show = async (asset: Record<string, unknown>, price: string) => {
+const calc = async (asset: Record<string, unknown>, price: string) => {
   const judged = buildCaseForm(
     mkCase(TODAY, {
       isOneHousehold: true,
@@ -51,6 +65,11 @@ const show = async (asset: Record<string, unknown>, price: string) => {
   const form = handoff(judged);
   const m = await withToday(TODAY, () => runMulti([form]));
   expect(m.status).toBe(200);
+  return { form, m };
+};
+
+const show = async (asset: Record<string, unknown>, price: string) => {
+  const { form, m } = await calc(asset, price);
   const breakdown = m.props[0] as unknown as PerPropertyBreakdown;
   const { container } = render(<PropertyBreakdownAccordion breakdown={breakdown} property={{ propertyId: "p1", form } as never} />);
   return { breakdown, line: container.querySelector(LINE) };
@@ -75,5 +94,30 @@ describe("다건 건별 상세 — §154⑧1호 근거 줄", () => {
   it("멸실일이 없어 통산하지 않으면 줄이 없다", async () => {
     const { line } = await show({ selfRebuildDemolitionDate: "" }, "1500000000");
     expect(line).toBeNull();
+  }, 60_000);
+});
+
+describe("다건 「선택 항목 PDF」 — §154⑧1호 근거 줄", () => {
+  const pdf = async (asset: Record<string, unknown>, price: string) => {
+    const { form, m } = await calc(asset, price);
+    const result = (m.json as { data: AggregateTransferResult }).data;
+    const properties = [{ propertyId: "p1", propertyLabel: "p1", form, completionPercent: 100 }] as unknown as PropertyItem[];
+    render(<MultiTransferTaxResultView result={result} properties={properties} taxYear={2026} />);
+    return pdfTextsFromView(downloadMock).filter((t) => t.includes(PDF_LINE));
+  };
+
+  it.each([
+    ["고가주택 일부 과세", { selfRebuildPriorResidenceMonths: "30" }, "1500000000"],
+    ["전액 비과세", {}, "900000000"],
+  ] as [string, Record<string, unknown>, string][])("%s — 자산 라벨이 붙은 줄 1개", async (_n, asset, price) => {
+    const lines = await pdf(asset, price);
+    expect(lines).toHaveLength(1);
+    expect(lines[0].startsWith(`※ [p1] ${PDF_LINE}`)).toBe(true);
+    expect(lines[0]).toContain("헐기 전 주택 취득일 2015-03-01");
+    expect(lines[0]).toContain("⑧1호");
+  }, 60_000);
+
+  it("통산하지 않으면 줄이 없다", async () => {
+    expect(await pdf({ selfRebuildDemolitionDate: "" }, "1500000000")).toEqual([]);
   }, 60_000);
 });
