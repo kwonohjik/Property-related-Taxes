@@ -45,7 +45,7 @@ export function InheritedVehicleExemptField({ form, set }: Props) {
           <>
             <FieldCard
               label="말소등록일"
-              hint="기한은 상속개시일이 속하는 달의 말일부터 6개월(외국에 주소를 둔 피상속인이나 상속인이 있으면 9개월 — 피상속인만 외국 주소이면 2026.7.1. 이후 상속부터)입니다. 2024.6.30. 이전 상속은 상속개시일부터 3개월입니다(외국에 주소를 둔 상속인이 있으면 2024.3.31. 이전 상속)"
+              hint="기한: 상속개시일이 속하는 달의 말일부터 6개월(외국 주소 9개월). 2024.6.30. 이전 상속은 상속개시일부터 3개월(외국 주소 상속인은 2024.3.31. 이전)"
               stacked
             >
               <DateInput value={form.vehicleDeregistrationDate} onChange={(v) => set("vehicleDeregistrationDate", v)} />

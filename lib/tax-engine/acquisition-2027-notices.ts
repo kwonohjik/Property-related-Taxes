@@ -7,7 +7,7 @@
 import { ACQUISITION, ACQUISITION_CONST } from "./legal-codes";
 
 const REVISION_2027_FROM = "2027-01-01";
-const isFrom2027 = (acquisitionDate: string) => acquisitionDate.slice(0, 10) >= REVISION_2027_FROM;
+const isFrom2027 = (acquisitionDate: string) => acquisitionDate >= REVISION_2027_FROM;
 
 /** 감면받은 부동산이 5년 안에 사치성 재산이 되면 추징 — 종전 §74 추징 문구가 이미 같은 내용을 싣고 있으면 생략한다 */
 export function sec177ClawbackNotice(
@@ -15,7 +15,7 @@ export function sec177ClawbackNotice(
   reduction: { reductionAmount: number; reductionType?: string; stacked?: unknown },
   warnings: readonly string[],
 ): string | undefined {
-  if (!isFrom2027(acquisitionDate) || reduction.reductionAmount <= 0) return undefined;
+  if (reduction.reductionAmount <= 0 || !isFrom2027(acquisitionDate)) return undefined;
   const onlyUrban = reduction.reductionType === "urban_redev" && !reduction.stacked;
   if (onlyUrban && warnings.some((w) => w.startsWith("추징 사유: 취득일부터 5년 이내에"))) return undefined;
   return `감면 추징 — 취득 후 5년 이내에 해당 부동산 등이 골프장·고급주택·고급오락장·고급선박이 되면 그 부분의 감면된 취득세를 추징합니다 (${ACQUISITION.REDUCTION_EXCLUDED_PROPERTY}②, 2027.1.1. 이후 취득분).`;
@@ -33,7 +33,7 @@ export function mergerSpecialRateFollowUpNotice(acquisitionDate: string): string
 /** 자경농민·귀농인 — 농업 외 소득 기준 금액 표시 */
 export function nonFarmIncomeLimitText(acquisitionDate: string): string {
   if (isFrom2027(acquisitionDate)) return "농림축산식품부 고시 금액 4,700만원(고시 제2026-89호)";
-  if (acquisitionDate.slice(0, 10) >= ACQUISITION_CONST.SELF_CULTIVATION_INCOME_REF_DELETED_FROM) {
+  if (acquisitionDate >= ACQUISITION_CONST.SELF_CULTIVATION_INCOME_REF_DELETED_FROM) {
     return "3,700만원 또는 고시 제2026-89호의 4,700만원(확인 필요)";
   }
   return "3,700만원";
@@ -45,7 +45,7 @@ export function selfCultivationIncomeNotice(acquisitionDate: string): string | u
   if (isFrom2027(acquisitionDate)) {
     return `농업 외 종합소득금액 기준은 농림축산식품부 고시 금액 4,700만원 미만입니다 (${D}①3호 · 고시 제2026-89호 제2조①).`;
   }
-  if (acquisitionDate.slice(0, 10) >= ACQUISITION_CONST.SELF_CULTIVATION_INCOME_REF_DELETED_FROM) {
+  if (acquisitionDate >= ACQUISITION_CONST.SELF_CULTIVATION_INCOME_REF_DELETED_FROM) {
     return `${D}①3호가 가리키던 「농업ㆍ농촌 공익기능 증진 직접지불제도 운영에 관한 법률 시행령」 제6조제1항(3,700만원)이 2026.11.13. 삭제되었습니다. 같은 날 시행된 농림축산식품부 고시 제2026-89호의 금액은 4,700만원이지만, 2027.1.1. 전 취득분에 이 금액을 적용하는지는 확인 필요입니다.`;
   }
   return undefined;
