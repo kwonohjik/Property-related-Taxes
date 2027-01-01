@@ -27,11 +27,11 @@ const brief = (r: ReturnType<typeof calcCohabitYears>) => [
 describe("인정되는 사유 — 떨어져 산 날수만큼 뺀다", () => {
   it.each([
     // 2010~2012년 2년 + 2014~2024년 10년
-    ["징집 731일", "2010-01-01", "2024-01-01", [reason("conscription", "2012-01-01", "2014-01-01")], [731, "12년", true]],
+    ["징집 731일", "2010-01-01", "2024-01-01", [reason("conscription", "2012-01-01", "2014-01-01")], [731, "11년 11개월", true]],
     ["근무 1,096일", "2011-01-01", "2022-01-01", [reason("work", "2015-01-01", "2018-01-01")], [1096, "8년", false]],
     ["국내 대학 1,461일", "2008-01-01", "2020-01-01", [reason("schooling", "2012-01-01", "2016-01-01")], [1461, "8년", false]],
-    ["징집 366일 + 근무 731일", "2010-01-01", "2022-01-01", [reason("conscription", "2012-01-01", "2013-01-01"), reason("work", "2015-01-01", "2017-01-01")], [1097, "9년", false]],
-    ["소집은 징집과 같다(사용자 결정)", "2010-01-01", "2024-01-01", [reason("mobilization", "2012-01-01", "2014-01-01")], [731, "12년", true]],
+    ["징집 366일 + 근무 731일", "2010-01-01", "2022-01-01", [reason("conscription", "2012-01-01", "2013-01-01"), reason("work", "2015-01-01", "2017-01-01")], [1097, "8년 11개월", false]],
+    ["소집은 징집과 같다(사용자 결정)", "2010-01-01", "2024-01-01", [reason("mobilization", "2012-01-01", "2014-01-01")], [731, "11년 11개월", true]],
   ] as const)("%s", (_t, start, death, reasons, expected) => {
     expect(brief(calc(start, death, [...reasons]))).toEqual(expected);
   });
@@ -43,28 +43,29 @@ describe("인정되는 사유 — 떨어져 산 날수만큼 뺀다", () => {
 
   it("10년 경계 — 정확히 11년 중 1년을 빼면 충족, 하루 모자라면 미달", () => {
     const absent = [reason("conscription", "2018-03-01", "2019-03-01")];
-    expect(calc("2015-06-01", "2026-06-01", absent).meetsRequirement).toBe(true);
-    expect(calc("2015-06-02", "2026-06-01", absent).meetsRequirement).toBe(false);
+    expect(calc("2015-06-02", "2026-06-01", absent).meetsRequirement).toBe(true); // 함께 산 날 3,652일 = 소급 10년
+    expect(calc("2015-06-03", "2026-06-01", absent).meetsRequirement).toBe(false);
   });
 
-  // 떨어져 산 날수를 시작일에 더하면 윤일이 다른 해에 떨어져 하루가 어긋났다 (반박 검증에서 재현)
+  // 함께 산 날수를 더해 상속개시일에서 거꾸로 센다(사용자 결정 2027-01-01) — 만 연수로 나뉘어도 윤일 때문에 하루 모자랄 수 있다
   it.each([
-    ["2년 + 8년", "2010-01-01", "2012-01-01", "2013-01-01", "2021-01-01", "10년", true],
-    ["3년 + 7년", "2009-01-01", "2012-01-01", "2014-01-01", "2021-01-01", "10년", true],
-    ["1년 + 9년에서 하루 모자람", "2012-01-01", "2013-01-01", "2014-01-01", "2022-12-31", "9년 11개월", false],
+    ["2년 + 8년(3,652일 · 소급 10년 3,653일)", "2010-01-01", "2012-01-01", "2013-01-01", "2021-01-01", "9년 11개월", false],
+    ["3년 + 7년(3,652일 · 소급 10년 3,653일)", "2009-01-01", "2012-01-01", "2014-01-01", "2021-01-01", "9년 11개월", false],
+    ["1년 + 9년 — 3,652일", "2012-01-01", "2013-01-01", "2014-01-01", "2022-12-31", "10년", true],
+    ["1년 + 9년에서 하루 모자람", "2012-01-01", "2013-01-01", "2014-01-01", "2022-12-30", "9년 11개월", false],
     ["1년 + 9년", "2012-01-01", "2013-01-01", "2014-01-01", "2023-01-01", "10년", true],
-  ])("앞뒤 동거기간을 이어 센다 — %s", (_t, start, from, to, death, period, met) => {
+  ])("앞뒤 동거기간의 날수를 더한다 — %s", (_t, start, from, to, death, period, met) => {
     const r = calc(start, death, [reason("conscription", from, to)]);
     expect(brief(r).slice(1)).toEqual([period, met]);
   });
 
   it.each([
-    // 7년 270일 + 1년 22일 + 1년 72일 = 9년 364일. 구간마다 이어 붙여 다시 재면 10년으로 나왔다
-    ["하루 모자람", "2010-06-15", [["2018-03-12", "2019-04-19"], ["2020-05-11", "2021-06-15"]], "2022-08-26", false],
-    ["다음 날 충족", "2010-06-15", [["2018-03-12", "2019-04-19"], ["2020-05-11", "2021-06-15"]], "2022-08-27", true],
+    // 함께 산 날 3,651일 / 3,652일 (소급 10년 3,652일)
+    ["하루 모자람", "2010-06-15", [["2018-03-12", "2019-04-19"], ["2020-05-11", "2021-06-15"]], "2022-08-25", false],
+    ["다음 날 충족", "2010-06-15", [["2018-03-12", "2019-04-19"], ["2020-05-11", "2021-06-15"]], "2022-08-26", true],
     // 1년 192일 + 6년 152일 + 2년 22일 = 9년 366일
     ["충족", "2010-06-15", [["2011-12-24", "2012-02-29"], ["2018-07-30", "2020-09-02"]], "2022-09-24", true],
-  ] as const)("떨어져 산 구간이 둘이어도 구간마다 재서 모은다 — %s", (_t, start, absences, death, met) => {
+  ] as const)("떨어져 산 구간이 둘이어도 날수를 더한다 — %s", (_t, start, absences, death, met) => {
     expect(calc(start, death, absences.map(([from, to]) => reason("conscription", from, to))).meetsRequirement).toBe(met);
   });
 
@@ -144,7 +145,7 @@ describe("인정되지 않는 사유 — 단절, 끝난 날부터 다시 센다 
       reason("work", "2015-01-01", "2021-01-01"),
     ]);
     expect(r.restartDate).toBe("2013-01-01");
-    expect(brief(r)).toEqual([2192, "7년 5개월", false]); // 달력으로는 10년 전 단절이지만 근무 기간을 빼면 구간 안이다
+    expect(brief(r)).toEqual([2192, "7년 4개월", false]); // 달력으로는 10년 전 단절이지만 근무 기간을 빼면 구간 안이다
   });
 
   it("상속개시일까지 떨어져 살았으면 0년", () => {
@@ -168,7 +169,7 @@ describe("요양 — 1년 이상 치료·요양이 필요한 질병인가 (칙 �
   ];
   it("예 → 떨어져 산 날수만 뺀다", () => {
     expect(brief(calc("2014-08-01", "2026-06-01", spells(true)))).toEqual([731, "9년 10개월", false]);
-    expect(brief(calc("2014-01-01", "2026-06-01", spells(true)))).toEqual([731, "10년 5개월", true]);
+    expect(brief(calc("2014-01-01", "2026-06-01", spells(true)))).toEqual([731, "10년 4개월", true]);
   });
   it("아니오 → 단절. 답하지 않았어도 인정하지 않는다(⑧이 답을 요구한다)", () => {
     for (const q of [false, undefined]) {
@@ -203,5 +204,28 @@ describe("사유별 입력을 쓰지 않은 경우", () => {
     expect([r.effectiveYears, r.meetsRequirement, r.usedLegacyFallback]).toEqual([10, true, false]);
     expect(calc("2015-01-02", "2025-01-01", []).meetsRequirement).toBe(false);
     expect(calcCohabitYears("2010-01-01", "2023-01-01", undefined, undefined, 0).usedLegacyFallback).toBe(false);
+  });
+});
+
+/** 나뉜 동거 구간은 날수를 더해 마지막으로 함께 산 날에서 거꾸로 센다(사용자 결정 2027-01-01) */
+describe("동거기간 — 날수 합산과 상속개시일까지 이어진 사유", () => {
+  const draft = (start: string, end: string): CohabitReason => ({ type: "conscription", startDate: start, endDate: end });
+
+  it("만 연수(2년 + 8년)로 나뉘어도 합계 날수가 10년에 하루 모자라면 미충족", () => {
+    const r = calc("2005-01-01", "2016-05-15", [draft("2007-01-01", "2008-05-15")], "1960-01-01");
+    expect([r.effectiveYears, r.effectiveMonths, r.meetsRequirement]).toEqual([9, 11, false]);
+  });
+
+  it("월 단위로는 9년 11개월이어도 합계 날수가 10년이면 충족", () => {
+    const r = calc("2008-01-13", "2019-02-28", [draft("2013-10-13", "2014-11-29")], "1960-01-01");
+    expect([r.effectiveYears, r.effectiveMonths, r.meetsRequirement]).toEqual([10, 0, true]);
+  });
+
+  it("사유가 상속개시일까지 이어지면 사유가 시작된 날까지만 센다 — 부재 길이에 좌우되지 않는다", () => {
+    const short = calc("2014-03-03", "2025-04-06", [draft("2024-03-02", "2025-04-06")]);
+    expect([short.effectiveYears, short.effectiveMonths, short.meetsRequirement]).toEqual([9, 11, false]);
+    expect(calc("2014-03-03", "2025-04-06", [draft("2024-03-03", "2025-04-06")]).meetsRequirement).toBe(true);
+    const twoRows = [draft("2024-03-02", "2024-12-01"), draft("2024-12-01", "2025-04-06")];
+    expect(calc("2014-03-03", "2025-04-06", twoRows).meetsRequirement).toBe(false);
   });
 });
