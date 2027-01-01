@@ -97,13 +97,15 @@ describe("별지 제35호서식 부표 각주", () => {
   });
 });
 
-describe("연도 게이트 술어 — 직전연도 2021~2026 (엔진 상수)", () => {
+describe("연도 게이트 술어 — 직전연도 2021~2029 (엔진 상수)", () => {
   it.each([
     [2021, false],
     [2022, true],
     [2026, true],
     [2027, true],
-    [2028, false],
+    [2028, true],
+    [2030, true],
+    [2031, false],
   ] as const)("과세연도 %i → %s", (year, expected) => {
     expect(isPriorOneHouseSpecialRateYear(year)).toBe(expected);
   });
