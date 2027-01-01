@@ -33,6 +33,7 @@ import { resolveHouseCountExclusionAcqDate } from "./transfer-tax-carryover-inpu
 import { assertBgDonorBuiltInput, assertDonorBuiltInput, bgDonorBuiltOf, withDonorBuiltPenalty } from "./transfer-tax-carryover-donor-penalty";
 import { carryoverAppliedHouseholdBasis, spouseCarryoverRateResidence, spouseCarryoverRateResidenceIfLived } from "./one-house/spouse-carryover-residence";
 import { bgRedevFilingAcquisition } from "./burdened-gift-totals";
+import { bgCapexUnapplied } from "./burdened-gift-totals";
 import { finishScenarios } from "./transfer-tax-carryover-finish";
 import { resolveConversionDenominatorAtTransfer } from "./transfer-tax-expropriation-valuation";
 import type { TaxRatesMap } from "@/lib/db/tax-rates";
@@ -408,6 +409,7 @@ function calcCarryoverScenariosCore(
       // §159 경로의 필요경비는 개산공제/실비/환산단서를 breakdown이 이미 확정했다.
       // 시나리오 A 카드가 「개산공제」 라벨을 붙일 근거가 여기엔 없으므로 false.
       necessaryExpenseIsLumpDeduction: false,
+      donorCapexUnapplied: bgBreakdown !== undefined && bgCapexUnapplied(bgBreakdown),
       echoStdAtAcq: undefined,
       echoStdAtTransfer: undefined,
     });
@@ -519,6 +521,12 @@ function calcCarryoverScenariosCore(
     // swap 발동 시 본문 필요경비는 자본적지출+양도비이므로 개산공제가 아니다.
     necessaryExpenseIsLumpDeduction:
       ct.useEstimatedAcquisition === true && resultABeforeGiftTax.swapApplied !== true,
+    // 분리·다필지는 파트별로 단서가 갈려 자산 단위 신호로 단정하지 않는다.
+    donorCapexUnapplied:
+      ct.useEstimatedAcquisition === true &&
+      resultABeforeGiftTax.swapApplied !== true &&
+      !resultABeforeGiftTax.splitDetail &&
+      !rawInput.parcels?.length,
     echoStdAtAcq,
     echoStdAtTransfer,
   });

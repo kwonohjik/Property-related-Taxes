@@ -36,6 +36,8 @@ export interface GbBgCarryoverDetail {
   carryoverParts?: { land: boolean; building: boolean };
   /** §97의2①2호 — A 필요경비에 더한 당초 증여자 자본적지출(채무 비율 안분 전 · 표시 전용). 0이면 싣지 않는다. */
   donorCapexAddedToExpense?: number;
+  /** [표시 전용] 위 금액이 개산공제 때문에 필요경비에 닿지 않았다 — true일 때만 싣는다. */
+  donorCapexUnapplied?: boolean;
 }
 
 /**

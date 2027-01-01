@@ -23,6 +23,7 @@ import type { DonorBuiltPenaltyEcho } from "@/lib/tax-engine/types/transfer-carr
 import { donorBuiltNotAppliedEcho } from "@/lib/tax-engine/transfer-tax-carryover-donor-penalty";
 import { donorBuiltPenaltyNotice } from "@/lib/tax-engine/transfer-tax-carryover-donor-display";
 import { SHARE_ID_SEPARATOR } from "@/lib/tax-engine/general-building-share-id";
+import { bgCapexUnapplied } from "@/lib/tax-engine/burdened-gift-totals";
 import { donorBuiltAppliedEcho } from "./general-building-route-carryover";
 
 const ymd = (d: Date): string => d.toISOString().slice(0, 10);
@@ -80,6 +81,7 @@ export function attachGbCarryoverUnits(
     const adoptedA = o.adoptedScenario === "A";
     const runA = adoptedA ? calc.result : o.counterfactual;
     const runB = adoptedA ? o.counterfactual : calc.result;
+    const bdA = d.cardsA[0]?.gbAssetBurdenedGift?.breakdown;
     out[d.assetId] = {
       assetLabel: d.assetLabel,
       isEligible: true,
@@ -93,6 +95,7 @@ export function attachGbCarryoverUnits(
       scenarioB: summaryOf(runB, unit, d.holdingStartB.land, d.holdingStartB.building),
       carryoverParts: d.carryoverParts,
       ...(d.donorCapex > 0 ? { donorCapexAddedToExpense: d.donorCapex } : {}),
+      ...(d.donorCapex > 0 && bdA && bgCapexUnapplied(bdA) ? { donorCapexUnapplied: true } : {}),
     };
     if (adoptedA && detailsByAsset && d.detailA) detailsByAsset[d.assetId] = d.detailA;
   });

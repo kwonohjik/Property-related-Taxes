@@ -255,7 +255,8 @@ export function mixedPartAcqSum(a: SourceFields): { sum: number; pending: boolea
 export function mixedUseDisplayedAcqPrice(b: MixedUseGainBreakdown): number {
   const sep = b.separateAcquisition;
   if (sep) return Object.values(sep.parts).reduce((sum, x) => sum + x.acquisitionPrice, 0);
-  if ((b.buildingExtras?.commercialBuildingDepreciation ?? 0) > 0) {
+  // §97②2호 단서가 나목을 고르면 4파트 취득가액은 0인데 `estimatedAcquisitionPrice`는 판정 전 값이다.
+  if (b.necessaryExpenseProviso?.chosen === "direct" || (b.buildingExtras?.commercialBuildingDepreciation ?? 0) > 0) {
     const h = b.housingPart;
     const c = b.commercialPart;
     return h.landAcqPrice + h.buildingAcqPrice + c.landAcqPrice + c.buildingAcqPrice;

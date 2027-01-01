@@ -91,7 +91,8 @@ export function InfoRow({ label, value, sub = false }: { label: string; value: s
       <span>{label}</span>
       {/* 금액 칸 정렬 규약 — `font-mono tabular-nums`가 한 쌍이다(components/calc/CLAUDE.md).
           `tabular-nums` 단독은 자릿수만 고정할 뿐 글립 폭이 본문 폰트라 콤마가 세로로 안 선다. */}
-      <span className="font-mono tabular-nums font-medium whitespace-nowrap">{value}</span>
+      {/* 금액 대신 안내 문장이 오면 본문 글꼴 — 고정폭은 한글 띄어쓰기를 벌린다. */}
+      <span className={cn("font-medium whitespace-nowrap", !/^[가-힣]/.test(value) && "font-mono tabular-nums")}>{value}</span>
     </div>
   );
 }
@@ -145,7 +146,7 @@ function ScenarioAContent({ a, adopted, filingUnit, compared }: {
         {a.donorCapexAddedToExpense > 0 && (
           <InfoRow
             label={`당초 증여자 자본적지출 [§97조의2 ① 2호]${giftTag}`}
-            value={`+${fmt(a.donorCapexAddedToExpense)}`}
+            value={a.donorCapexUnapplied ? "개산공제를 적용해 반영하지 않음" : `+${fmt(a.donorCapexAddedToExpense)}`}
             sub
           />
         )}

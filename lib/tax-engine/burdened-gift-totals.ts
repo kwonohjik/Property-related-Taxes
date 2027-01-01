@@ -102,6 +102,16 @@ export function bgPartExpenseNet(bg: TransferBurdenedGiftBreakdown): { land: num
   };
 }
 
+/**
+ * 이월과세 A 명세에 당초 증여자 자본적지출(§97의2①2호)이 닿을 실비 칸이 없는가(표시 전용) —
+ * 양도한 파트가 모두 개산공제이고 §97②2호 단서(나목)도 아니다.
+ */
+export function bgCapexUnapplied(bg: TransferBurdenedGiftBreakdown): boolean {
+  if (bg.necessaryExpenseSwap?.chosen === "direct") return false;
+  const parts = [bg.perAsset.land, bg.perAsset.building].filter((p) => (p?.stdPriceAtAcquisition ?? 0) > 0);
+  return parts.length > 0 && parts.every((p) => p.estimatedDeductionRate !== undefined);
+}
+
 export function bgNecessaryExpenseOf(bg: TransferBurdenedGiftBreakdown): BgNecessaryExpenseView | undefined {
   const { land, building } = bg.perAsset;
   const slot = (land?.estimatedDeduction ?? 0) + (building?.estimatedDeduction ?? 0);

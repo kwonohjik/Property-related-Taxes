@@ -16,6 +16,7 @@ import {
   withCarryoverDonorCapex,
 } from "@/lib/tax-engine/transfer-tax-carryover-burdened-gift";
 import { carryoverDonorCapex } from "@/lib/tax-engine/transfer-tax-carryover";
+import { bgCapexUnapplied } from "@/lib/tax-engine/burdened-gift-totals";
 import { donorBuiltNotAppliedEcho } from "@/lib/tax-engine/transfer-tax-carryover-donor-penalty";
 import { donorBuiltPenaltyNotice } from "@/lib/tax-engine/transfer-tax-carryover-donor-display";
 import { calculateBuildingPenalty } from "@/lib/tax-engine/transfer-tax-building-penalty";
@@ -216,6 +217,9 @@ export function calculateGeneralBuildingActualTransfer(
     scenarioB: scenarioSummary(resultB, startB.land, startB.building),
     carryoverParts: carryoverPartsOf(info),
     ...(donorCapex > 0 ? { donorCapexAddedToExpense: donorCapex } : {}),
+    ...(donorCapex > 0 && resultA.transferBurdenedGiftBreakdown && bgCapexUnapplied(resultA.transferBurdenedGiftBreakdown)
+      ? { donorCapexUnapplied: true }
+      : {}),
   };
   if (donorBuilt)
     attachDonorBuiltEcho(chosen, adopted === "B" ? donorBuiltNotAppliedEcho(donorBuilt, "scenario_b") : donorBuiltAppliedEcho(donorBuilt, resultA.aggregated.properties.find((p) => p.propertyId === "building"), payload.transferDate, info.acquisitionMethod === "appraisal" ? "appraisal" : "estimated"));
