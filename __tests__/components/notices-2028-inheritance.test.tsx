@@ -12,6 +12,8 @@ import { INITIAL_DEEMED } from "@/components/calc/deemed-gift/deemed-form-state"
 import { PaymentInKindCard } from "@/components/calc/results/payment-in-kind/PaymentInKindCard";
 import { EstateBodyFinancial } from "@/components/calc/inheritance/estate-card/variants/EstateBodyFinancial";
 import type { EstateItem, InheritanceTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
+import { calcBargainTransferGift } from "@/lib/tax-engine/gift-deemed/bargain-transfer";
+import { DeemedGiftResultView } from "@/components/calc/results/DeemedGiftResultView";
 
 afterEach(cleanup);
 
@@ -98,5 +100,20 @@ describe("LV-3 예금 조문 번호", () => {
     const { container } = render(<EstateBodyFinancial item={deposit} onUpdate={() => {}} valuationDate={date} mode="inheritance" showCollateralDeductToggle={false} />);
     expect(container.textContent).toContain(shown);
     expect(container.textContent).not.toContain(hidden);
+  });
+});
+
+describe("LV-2 결과 화면 — 이력 복원·인쇄에도 남는다", () => {
+  it("엔진이 실은 고지를 결과 카드에 그린다", () => {
+    const result = calcBargainTransferGift({
+      marketValue: 1_000_000_000,
+      transactionPrice: 100_000_000,
+      isRelatedParty: true,
+      transactionType: "purchase",
+      isExcludedTransaction: true,
+      giftDate: new Date("2028-01-01"),
+    });
+    render(<DeemedGiftResultView result={result} onToGiftTax={() => {}} />);
+    expect(screen.getByTestId("deemed-listed-exclusion-notice").textContent).toContain("§35③");
   });
 });

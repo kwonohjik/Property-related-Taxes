@@ -61,3 +61,37 @@ describe("부표 7 카드 — 경영 연수 입력", () => {
     expect(screen.getByTestId("bp7-sheet").textContent).toContain("1,000,000,000");
   });
 });
+
+describe("부표 7 카드 — 계산할 수 없는 입력은 서식 대신 이유를 보인다", () => {
+  function open(code: string, violation: string[]) {
+    render(<BesshiBuppyo7Calculator />);
+    fireEvent.click(screen.getByRole("switch", { name: /가업상속 납부유예 추징/ }));
+    typeDate(0, ["2027", "07", "01"]);
+    typeDate(2, violation);
+    fireEvent.change(screen.getByRole("textbox", { name: /납부유예 받은 상속세/ }), { target: { value: "1000000000" } });
+    fireEvent.change(screen.getByLabelText("추징사유"), { target: { value: code } });
+    fireEvent.click(screen.getByRole("switch", { name: /재차 납부유예/ }));
+  }
+
+  it("재차 유예 + 03은 두 지분율을 넣어야 한다", () => {
+    open("03", ["2031", "01", "01"]);
+    expect(screen.getByTestId("bp7-block").textContent).toContain("지분율");
+    expect(screen.queryByTestId("bp7-sheet")).toBeNull();
+    fireEvent.change(screen.getByLabelText("감소한 지분율(%)"), { target: { value: "10" } });
+    expect(screen.queryByTestId("bp7-sheet")).toBeNull();
+    fireEvent.change(screen.getByLabelText("상속개시일 현재 지분율(%)"), { target: { value: "50" } });
+    expect(screen.queryByTestId("bp7-block")).toBeNull();
+    expect(screen.getByTestId("bp7-sheet").textContent).toContain("200,000,000");
+  });
+
+  it("재차 유예 + 04는 적용하지 않는 사유", () => {
+    open("04", ["2031", "01", "01"]);
+    expect(screen.getByTestId("bp7-block").textContent).toContain("§72의2⑦");
+    expect(screen.queryByTestId("bp7-sheet")).toBeNull();
+  });
+
+  it("재차 유예 토글 설명이 비율 징수를 알린다", () => {
+    open("03", ["2031", "01", "01"]);
+    expect(screen.getByTestId("bp7-root").textContent).toContain("감소 비율만 징수");
+  });
+});

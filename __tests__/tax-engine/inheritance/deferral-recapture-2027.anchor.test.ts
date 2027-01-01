@@ -61,3 +61,23 @@ describe("§72의2⑦ 후단 — 재차 납부유예분의 지분 감소는 기�
     expect(tax("2027-07-01", "2034-01-01", { ...renewed, code: "05" })).toBe(ALL);
   });
 });
+
+describe("비율 징수 구간은 지분율 두 칸이 있어야 한다 — 미입력을 0원으로 계산하지 않는다", () => {
+  const empty = { decreasedSharePercent: 0, initialSharePercent: 0 };
+  it("재차 유예·전액 징수 기간이 지난 감소 → 계산하지 않는다", () => {
+    expect(() => tax("2027-07-01", "2031-01-01", { ...empty, isRenewedDeferral: true })).toThrow(/지분율/);
+    expect(() => tax("2027-07-01", "2037-07-02", empty)).toThrow(/지분율/);
+    expect(() => tax("2027-07-01", "2037-07-02", { initialSharePercent: 50, decreasedSharePercent: 0 })).toThrow(/지분율/);
+    expect(() => tax("2027-07-01", "2037-07-02", { initialSharePercent: 0, decreasedSharePercent: 10 })).toThrow(/지분율/);
+  });
+  it("전액 징수 기간의 마지막 날은 지분율 없이 전부", () => {
+    expect(tax("2027-07-01", "2037-07-01", empty)).toBe(ALL);
+  });
+});
+
+describe("§72의2⑦ 괄호 — 재차 납부유예분에는 ③4호(고용·총급여 미달)를 준용하지 않는다", () => {
+  it("재차 유예 + 04는 계산하지 않고, 당초 유예의 04는 전부", () => {
+    expect(() => tax("2024-02-10", "2030-01-01", { code: "04", isRenewedDeferral: true })).toThrow(/§72의2⑦/);
+    expect(tax("2024-02-10", "2030-01-01", { code: "04" })).toBe(ALL);
+  });
+});

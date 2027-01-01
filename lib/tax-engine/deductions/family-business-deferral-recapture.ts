@@ -5,6 +5,7 @@
  * 기간 중 이자율이 바뀌면 바뀌기 전 기간에는 바뀌기 전 율(영 §69의3⑦3호). 재차 납부유예분(법 §72의2⑥)은 율의 50%.
  * 지분 감소(③3호)의 전액 징수 기간: 2027.7.1. 전 상속 5년, 이후 10년(경영 20년 이상 30년 미만이면 30 − 경영 연수를 더함 —
  * 법률 제22150호 부칙 §17). 재차 납부유예분은 기간과 관계없이 감소 비율만 징수한다(법 §72의2⑦ 후단).
+ * 재차 납부유예분에는 ③4호를 준용하지 않는다(법 §72의2⑦ 괄호).
  * 정당한 사유(영 §69의3②)는 판정하지 않는다 — 사유에 해당하면 입력하지 않는다.
  */
 
@@ -71,21 +72,38 @@ export function deferralFullRecaptureYears(inheritanceStartDate: Date, managemen
   return 10 + Math.max(0, 30 - Math.floor(managementYears));
 }
 
+/** 지분 감소(03)를 감소 비율로 징수하는 구간인가 — 재차 납부유예분(fullYears 없음)이거나 전액 징수 기간 경과 */
+const usesShareRatio = (i: DeferralRecaptureInput, fullYears: number | undefined) =>
+  i.code === "03" && (fullYears === undefined || i.violationDate > addYears(i.inheritanceStartDate, fullYears));
+
+/** 계산할 수 없는 사유(경영 연수 제외) — 화면 안내와 엔진 throw가 같은 문구를 쓴다 */
+export function deferralRecaptureBlockReason(i: DeferralRecaptureInput): string | null {
+  if (i.code === "04" && i.isRenewedDeferral) {
+    return "고용·총급여액 기준 미달은 재차 납부유예분에 적용하지 않는 사유입니다 (상증법 §72의2⑦ — 제3항제4호 제외).";
+  }
+  const years = i.isRenewedDeferral ? undefined : deferralFullRecaptureYears(i.inheritanceStartDate, i.decedentManagementYears);
+  if (years !== null && usesShareRatio(i, years) && !((i.decreasedSharePercent ?? 0) > 0 && (i.initialSharePercent ?? 0) > 0)) {
+    return "감소 비율로 징수하는 경우입니다 — 감소한 지분율과 상속개시일 현재 지분율을 입력해야 계산합니다 (상증법 §72의2③3호·⑦).";
+  }
+  return null;
+}
+
 function ratioOf(i: DeferralRecaptureInput, fullYears: number | undefined): [number, number] {
   if (i.code === "01") {
     const d = i.disposalPercent ?? 0;
     // 40% 미만 처분은 사유가 아니다 (법 §72의2③1호)
     return d >= 40 ? [scaled(Math.min(d, 100)), 10_000] : [0, 10_000];
   }
-  // 재차 납부유예분(fullYears 없음)은 항상 비율
-  if (i.code === "03" && (fullYears === undefined || i.violationDate > addYears(i.inheritanceStartDate, fullYears))) {
+  if (usesShareRatio(i, fullYears)) {
     const initial = scaled(i.initialSharePercent ?? 0);
-    return initial > 0 ? [Math.min(scaled(i.decreasedSharePercent ?? 0), initial), initial] : [0, 1];
+    return [Math.min(scaled(i.decreasedSharePercent ?? 0), initial), initial];
   }
   return [1, 1];
 }
 
 export function calcDeferralRecapture(i: DeferralRecaptureInput): DeferralRecaptureResult {
+  const blocked = deferralRecaptureBlockReason(i);
+  if (blocked) throw new Error(blocked);
   let fullRecaptureYears: number | undefined;
   if (i.code === "03" && !i.isRenewedDeferral) {
     const years = deferralFullRecaptureYears(i.inheritanceStartDate, i.decedentManagementYears);

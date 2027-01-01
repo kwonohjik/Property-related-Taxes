@@ -14,7 +14,7 @@ import { CurrencyInput, parseAmount } from "@/components/calc/inputs/CurrencyInp
 import { FilingAnnotationList } from "@/components/calc/results/shared/FilingAnnotationList";
 import { calcInheritanceFilingDeadline } from "@/lib/tax-engine/deductions/family-business";
 import { foreignAddressHeirCondition } from "@/lib/calc/inheritance-gift-filing-deadline";
-import { calcDeferralRecapture, deferralFullRecaptureYears, isAmendedDeferralInheritance, type DeferralViolationCode } from "@/lib/tax-engine/deductions/family-business-deferral-recapture";
+import { calcDeferralRecapture, deferralFullRecaptureYears, deferralRecaptureBlockReason, isAmendedDeferralInheritance, type DeferralViolationCode } from "@/lib/tax-engine/deductions/family-business-deferral-recapture";
 import { Blocks } from "../besshi-11/Besshi11Sheets";
 import { BP7, bp7Blocks, bp7Notes, reapplyBlocks, type Besshi7Data } from "./besshi-buppyo-7-table";
 
@@ -54,26 +54,25 @@ export function BesshiBuppyo7Calculator() {
   const decedentManagementYears = managementYears.trim() === "" ? undefined : Math.floor(Number(managementYears));
   const yearsBlocked = needsYears && deferralFullRecaptureYears(new Date(deathDate), decedentManagementYears) === null;
   const ready = deathDate && violationDate && filingDeadline && deferredTax > 0 && violationDate > deathDate && !yearsBlocked;
-  const data: Besshi7Data | null = ready
+  const input = ready
     ? {
-        deathDate,
-        code,
+        inheritanceStartDate: new Date(deathDate),
+        filingDeadline: new Date(filingDeadline),
+        violationDate: new Date(violationDate),
         deferredTax,
-        reapply: reapply && (code === "03" || code === "05"),
-        result: calcDeferralRecapture({
-          inheritanceStartDate: new Date(deathDate),
-          filingDeadline: new Date(filingDeadline),
-          violationDate: new Date(violationDate),
-          deferredTax,
-          code,
-          disposalPercent: Number(disposal) || 0,
-          decreasedSharePercent: Number(decreased) || 0,
-          initialSharePercent: Number(initial) || 0,
-          isRenewedDeferral: renewed,
-          decedentManagementYears,
-        }),
+        code,
+        disposalPercent: Number(disposal) || 0,
+        decreasedSharePercent: Number(decreased) || 0,
+        initialSharePercent: Number(initial) || 0,
+        isRenewedDeferral: renewed,
+        decedentManagementYears,
       }
     : null;
+  const blockReason = input && deferralRecaptureBlockReason(input);
+  const data: Besshi7Data | null =
+    input && !blockReason
+      ? { deathDate, code, deferredTax, reapply: reapply && (code === "03" || code === "05"), result: calcDeferralRecapture(input) }
+      : null;
 
   const percentField = (label: string, value: string, set: (v: string) => void) => (
     <FieldCard label={label}>
@@ -120,7 +119,7 @@ export function BesshiBuppyo7Calculator() {
               {percentField("상속개시일 현재 지분율(%)", initial, setInitial)}
             </>
           )}
-          <ToggleCard tone="sky" size="sm" title="재차 납부유예(§72의2⑥)로 허가받은 유예" description="이자율에 100분의 50을 곱합니다(상증령 §69의3⑦)." checked={renewed} onCheckedChange={setRenewed} />
+          <ToggleCard tone="sky" size="sm" title="재차 납부유예(§72의2⑥)로 허가받은 유예" description="이자율에 100분의 50을 곱합니다(상증령 §69의3⑦). 지분 감소는 기간과 관계없이 감소 비율만 징수합니다(상증법 §72의2⑦)." checked={renewed} onCheckedChange={setRenewed} />
           {(code === "03" || code === "05") && (
             <ToggleCard tone="sky" size="sm" title="다시 납부유예를 신청 (§72의2⑥)" description="과세특례·납부유예 또는 가업상속공제 요건을 갖춘 경우 — 서식 6번 칸에 적습니다." checked={reapply} onCheckedChange={setReapply} />
           )}
@@ -131,6 +130,12 @@ export function BesshiBuppyo7Calculator() {
             {decedentManagementYears === undefined || Number.isNaN(decedentManagementYears)
               ? "피상속인 경영 연수를 입력해야 계산합니다 (상증법 §72의2③3호)."
               : "2027.7.1. 이후 상속의 가업은 피상속인이 20년 이상 계속 경영한 기업입니다 (상증법 §18의2①1호가목) — 경영 연수를 확인하세요."}
+          </p>
+        )}
+
+        {blockReason && (
+          <p role="alert" className="mt-3 text-caption text-destructive" data-testid="bp7-block">
+            {blockReason}
           </p>
         )}
 

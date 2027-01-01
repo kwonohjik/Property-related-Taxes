@@ -115,6 +115,11 @@ export function DeemedGiftResultView({
             {result.annualAggregationNotice}
           </p>
         )}
+        {result.listedExclusionNotice && (
+          <p className="mt-2 text-xs text-amber-800 dark:text-amber-200" data-testid="deemed-listed-exclusion-notice">
+            {result.listedExclusionNotice}
+          </p>
+        )}
         {result.convertibleGateNotice && (
           <p className="mt-2 text-xs text-amber-800 dark:text-amber-200" data-testid="deemed-convertible-gate-notice">
             {result.convertibleGateNotice}
