@@ -14,7 +14,6 @@
 
 import {
   addMonths,
-  addYears,
   differenceInCalendarDays,
   differenceInCalendarMonths,
   differenceInDays,
@@ -26,6 +25,7 @@ import {
   subYears,
 } from "../utc-date";
 import { mergeIntervals, type DateInterval } from "../date-intervals";
+import { deadlineEndFrom, type DeadlineEnd } from "../civil-period";
 import { statutoryHeirIds } from "../inheritance-legal-share";
 import { extendedFilingDeadlineIsoFrom } from "../inheritance-gift-filing-era";
 
@@ -73,16 +73,20 @@ export function deriveFBHeirOfficerByDeadline(
 }
 
 /**
- * §15③2호라 — 신고기한부터 2년 이내 대표이사 취임. limit = 신고기한 + 2년(YYYY-MM-DD).
- * Date<string 혼합 금지 → addYears 결과를 format 후 문자열끼리 비교.
+ * §15③2호라 — 신고기한부터 2년 이내 대표이사 취임의 만료일. 기간 계산은 민법(국세기본법 §4) — 초일 불산입(§157·§160),
+ * 말일이 토요일·공휴일이면 다음 날(§161).
  */
+export function fbHeirCEODeadline(filingDeadline: string): DeadlineEnd {
+  return deadlineEndFrom(parseISO(filingDeadline), 2);
+}
+
+/** Date<string 혼합 금지 → 만료일을 format 후 문자열끼리 비교. */
 export function deriveFBHeirCEOWithinTwoYears(
   ceoAppointDate: string | undefined,
   filingDeadline: string,
 ): boolean {
   if (!ceoAppointDate) return false;
-  const limit = format(addYears(parseISO(filingDeadline), 2), "yyyy-MM-dd");
-  return ceoAppointDate <= limit;
+  return ceoAppointDate <= format(fbHeirCEODeadline(filingDeadline).end, "yyyy-MM-dd");
 }
 
 /**

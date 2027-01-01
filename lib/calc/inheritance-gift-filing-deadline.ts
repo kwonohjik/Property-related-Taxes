@@ -20,6 +20,8 @@
 import { format, parseISO } from "@/lib/tax-engine/utc-date";
 import { addDays } from "@/lib/tax-engine/utc-date";
 import { monthEndPeriodEnd, periodEndFromMonths } from "@/lib/tax-engine/civil-period";
+import { deadlineEnd } from "@/lib/tax-engine/civil-period";
+import { deadlineEndNote } from "@/lib/tax-engine/civil-period";
 import { NATIONAL_TAX_DEADLINE_SPECIAL_5 } from "@/lib/tax-engine/legal-codes/common";
 import { INH } from "@/lib/tax-engine/legal-codes";
 import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
@@ -229,4 +231,37 @@ export function getSpouseDivisionDeadline(filingDeadline?: string): string | und
   const d = parseISO(filingDeadline);
   if (isNaN(d.getTime())) return undefined;
   return format(periodEndFromMonths(d, 9), "yyyy-MM-dd");
+}
+
+export interface SpouseDivisionNotice {
+  /** 안내하는 분할기한 — 말일이 토요일·공휴일이면 다음 날(국세기본법 §4 → 민법 §161) */
+  deadline: string;
+  /** 연장 전 말일 — `deadline`과 다를 때만 */
+  calendarDeadline?: string;
+  /** 휴일 연장된 신고기한(국세기본법 §5①) — 원래 말일과 다를 때만 */
+  extendedFiling?: string;
+  /** 연장된 신고기한 다음날부터 센 분할기한 — `deadline`과 다를 때만. 어느 날부터 세는지 정한 해석은 찾지 못했다 */
+  laterDeadline?: string;
+  /** 공휴일 표 밖·예정 공휴일 고지 */
+  holidayNote?: string;
+}
+
+/**
+ * 분할기한 안내에 쓰는 날짜 (§19②). 표시 전용 — 세액 계산에는 쓰지 않는다.
+ * @param filingDeadline 휴일 연장 **전** 신고기한
+ */
+export function spouseDivisionNotice(filingDeadline?: string): SpouseDivisionNotice | undefined {
+  const calendar = getSpouseDivisionDeadline(filingDeadline);
+  if (!filingDeadline || !calendar) return undefined;
+  const end = deadlineEnd(parseISO(calendar));
+  const deadline = format(end.end, "yyyy-MM-dd");
+  const extended = extendedFilingDeadline(filingDeadline);
+  const later = format(deadlineEnd(parseISO(getSpouseDivisionDeadline(extended)!)).end, "yyyy-MM-dd");
+  return {
+    deadline,
+    calendarDeadline: end.extended ? calendar : undefined,
+    extendedFiling: extended === filingDeadline ? undefined : extended,
+    laterDeadline: later === deadline ? undefined : later,
+    holidayNote: deadlineEndNote(end),
+  };
 }
