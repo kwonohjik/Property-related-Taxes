@@ -18,9 +18,6 @@ import { pinClockTo2026 } from "./_helpers/pin-clock-2026";
 // 시료가 2026년 과세연도다 — 기본 과세연도(올해)가 해마다 바뀌어도 같은 화면을 본다
 test.beforeEach(({ page }) => pinClockTo2026(page));
 
-// 다건 계산기의 기본 과세연도는 올해다 — 2026년 양도 이력을 불러오는 spec은 브라우저 시계를 2026년에 고정한다(해가 바뀌면 이력 버튼이 비활성).
-test.beforeEach(({ page }) => page.clock.setFixedTime(new Date("2026-12-01T00:00:00+09:00")));
-
 /** 자경 농지(사업용 판정) 토지 자산 폼 — 원시 isNonBusinessLand=true. */
 function businessLandAsset(price: string, area: string, transferDate: string) {
   return {
