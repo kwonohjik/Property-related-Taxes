@@ -15,8 +15,8 @@
  *
  * 상장주식의 K-OTC 거래는 **법문상 성립하지 않는다** — 자본시장법 §286①5호가 협회 업무를
  * 「**상장되지 아니한 주권**의 장외매매거래」로 정의한다. 상장 종목에서 그 토글이 뜻하는 것은
- * 실제로는 **ATS**(§8조의2⑤ — 상장주권 대상)이고, 그것도 「증권시장 밖 거래」의 한 갈래다.
- * ⇒ 사실을 그대로 담는 이름은 `listed_off_market_non_major` 하나다.
+ * 실제로는 **ATS**(§8조의2⑤ — 상장주권 대상)이고, 조특법 §104의4가 그것을 증권시장 거래로 본다(ST-02).
+ * ⇒ 장외를 담는 이름은 `listed_off_market_non_major` 하나이고, ATS는 장내 카테고리다.
  *
  * ⚠️ union·라벨은 **지우지 않는다** — 저장된 이력에 `listed_otc_non_major` 가 남아 있다.
  *    새로 만들지 않을 뿐이다.
@@ -76,17 +76,17 @@ describe("LM-1 상장 비대주주 장외 — 한 이름으로 모인다", () =>
     expect(r.appliedSection94).toBe("①3가2)");
   });
 
-  it("LM-1-2: ATS·K-OTC 선언(`isKOTCTrading`)도 **같은 카테고리** — 종전엔 listed_otc_non_major", () => {
+  it("LM-1-2: ATS 선언(`isKOTCTrading`)은 장내 카테고리다 — 조특법 §104의4 (ST-02)", () => {
     const r = calculateStockTransferTax(base({ isKOTCTrading: true }));
-    expect(r.taxCategory).toBe("listed_off_market_non_major");
-    expect(r.appliedSection94).toBe("①3가2)");
+    expect(r.taxCategory).toBe("listed_non_major_in_market");
+    expect(r.appliedSection94).toBe("해당없음");
   });
 
-  it("LM-1-3: 세액은 불변 — 두 이름의 세율·취급이 이미 같았다", () => {
+  it("LM-1-3: 장외는 과세 (1억 − 250만) × 20% = 19,500,000, ATS는 비과세 0", () => {
     const off = calculateStockTransferTax(base({ isOnMarketTransaction: false }));
     const ats = calculateStockTransferTax(base({ isKOTCTrading: true }));
-    expect(ats.finalTax).toBe(off.finalTax);
-    expect(ats.calculatedTax).toBe(off.calculatedTax);
+    expect(off.finalTax).toBe(19_500_000);
+    expect(ats.finalTax).toBe(0);
   });
 
   it("LM-1-4: 어떤 입력으로도 `listed_otc_non_major` 를 새로 만들지 않는다", () => {

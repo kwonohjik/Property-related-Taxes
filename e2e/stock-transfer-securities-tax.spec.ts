@@ -9,6 +9,7 @@
  * E-2: 비상장 + 전체 입력 → 계산 후 result 카드 표시
  * E-3: K-OTC + 계산 → 비과세 결과뷰 + STX 카드 표시 (S-3 경로)
  * E-4: 기타자산 + 과점주주 → STX 카드에 비상장주식 세율로 계산한 세액 + 전제 안내 (C-06)
+ * E-6: 상장 비대주주 ATS 거래 → 장내와 같은 비과세·증권거래세 (조특법 §104의4)
  *
  * 실행: E2E_PORT=3100 npx playwright test e2e/stock-transfer-securities-tax.spec.ts
  *
@@ -425,4 +426,44 @@ test("E-5: 코스피 + 양도일 2025-06-15 → 결과뷰 영세율 안내 + 농
 
   // Phase 1의 과거 거래일 경고가 사라졌는지 — "미지원" 경고 부재 (Phase 2 매트릭스 적용)
   await expect(page.getByText(/미지원/)).toHaveCount(0);
+});
+
+// ─────────────────────────────────────────────────────────────────
+// E-6 (ST-02): 상장 비대주주 ATS 거래 = 증권시장 거래 (조특법 §104의4)
+// ─────────────────────────────────────────────────────────────────
+
+test("E-6: 코스피 장내 토글을 끈 뒤 ATS를 켜면 → 장내와 같은 비과세 · 증권거래세 장내 세율", async ({ page }) => {
+  test.setTimeout(120_000);
+
+  await gotoStockTransferTax(page);
+  await fillStep1(page, {
+    securityName: "예제주식E",
+    marketLabel: "코스피",
+    transferDate: "2026-03-16",
+    acquisitionDate: "2020-01-10",
+    shareCount: "1000",
+    totalIssuedShares: "10000000",
+  });
+
+  // 장외로 바꿔 둔 값이 남은 채 ATS를 켠다 — 장내/장외 칸은 숨고 그 값은 쓰이지 않아야 한다
+  const venue = page.getByRole("switch", { name: /거래소 장내 거래/ });
+  await venue.click();
+  await expect(venue).not.toBeChecked();
+  await page.getByRole("switch", { name: /ATS\(다자간매매체결회사\) 거래/ }).click();
+  await expect(venue).toHaveCount(0);
+  await expect(page.getByText(/증권시장에서 거래한 것으로 봅니다/)).toBeVisible();
+  await expect(page.getByText(/이 토글을 켜세요/)).toHaveCount(0);
+
+  await fillStep2AndGoToStep3(page, { transferTotalPrice: "50000000", perShareAcquisitionPrice: "30000" });
+  await expect(page.getByText(/0\.05%/).first()).toBeVisible({ timeout: 10_000 });
+
+  const response = page.waitForResponse(
+    (r) => r.url().includes("/api/calc/stock-transfer") && r.request().method() === "POST",
+  );
+  await fillStep3FilingDateAndGoToResult(page, { filingDate: "2026-08-31" });
+  const resp = await response;
+  expect(resp.request().postDataJSON()).toMatchObject({ isKOTCTrading: true, isOnMarketTransaction: false });
+  expect(JSON.stringify(await resp.json())).toContain('"exemptReason":"non_major_in_market"');
+  await expect(page.getByText(/비과세/).first()).toBeVisible();
+  await page.screenshot({ path: "e2e/_artifacts/st02-ats-result.png", fullPage: true });
 });

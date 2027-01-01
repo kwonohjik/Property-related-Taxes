@@ -86,36 +86,35 @@ function base(over: Partial<StockTransferInput> = {}): StockTransferInput {
 }
 
 describe("K-1 — 상장주식에는 나목 단서 비과세가 적용되지 않는다", () => {
+  /**
+   * 시료는 **대주주**다(2026-05 기준 kospi 1% · kosdaq 2% · konex 4%). 상장 비대주주의 ATS 거래는 조특법 §104의4로
+   * 장내와 같아 비과세(ST-02)라서 가드를 지워도 결과가 같다 — 감도가 없다. 소액주주 선언을 함께 켜 두어,
+   * 나목 단서의 비상장 가드를 지우면 이 시료들이 비과세로 뒤집힌다.
+   */
+  const MAJOR_RATIO = { kospi: 0.015, kosdaq: 0.025, konex: 0.05 } as const;
   for (const market of ["kospi", "kosdaq", "konex"] as const) {
-    it(`K-1-${market}: ${market} + K-OTC + 중소 + 소액주주 → 과세`, () => {
+    it(`K-1-${market}: ${market} 대주주 + ATS + 중소 + 소액주주 선언 → 과세`, () => {
       const r = calculateStockTransferTax(
-        base({ marketType: market, isKOTCTrading: true, isOnMarketTransaction: false }),
+        base({ marketType: market, isMajorShareholder: true, selfShareRatio: MAJOR_RATIO[market], isKOTCTrading: true }),
       );
       expect(r.isExempt).toBe(false);
       expect(r.exemptReason).toBeUndefined();
-      expect(r.taxCategory).not.toBe("kotc_sme_mid_exempt");
-      expect(r.finalTax).toBeGreaterThan(0);
+      expect(r.taxCategory).toBe("listed_major");
+      expect(r.appliedSection94).toBe("①3가1)");
     });
   }
 
-  it("K-1-세액: kosdaq 조합에서 최종세액 2,725,000 (비과세 적용 시 0)", () => {
+  it("K-1-세액: kosdaq 대주주 → (44,750,000 − 15,000,000 − 2,500,000) × 20% = 5,450,000", () => {
     const r = calculateStockTransferTax(
-      base({ isKOTCTrading: true, isOnMarketTransaction: false }),
+      base({ isMajorShareholder: true, selfShareRatio: 0.025, isKOTCTrading: true }),
     );
-    expect(r.finalTax).toBe(2_725_000);
-  });
-
-  it("K-1-조문: 상장 비대주주 장외이므로 §94①3 가목 2)다 (나목 단서 아님)", () => {
-    const r = calculateStockTransferTax(
-      base({ isKOTCTrading: true, isOnMarketTransaction: false }),
-    );
-    expect(r.appliedSection94).not.toBe("①3나_단서");
+    expect(r.finalTax).toBe(5_450_000);
   });
 
   it("K-1-중견: 중견기업 조합도 동일하게 과세", () => {
     const r = calculateStockTransferTax(
       base({
-        isKOTCTrading: true, isOnMarketTransaction: false,
+        isMajorShareholder: true, selfShareRatio: 0.025, isKOTCTrading: true,
         isSmallMediumEnterprise: false, isMidsizeEnterprise: true,
       }),
     );
@@ -154,7 +153,7 @@ describe("K-2 (대조군) — 비상장 K-OTC 비과세는 그대로 유지된�
   });
 });
 
-describe("K-3 — 벤처 경로(조특법 §14①7호)는 상장이어도 손대지 않는다", () => {
+describe("K-3 — 벤처 비대주주는 상장·비상장 모두 비과세다", () => {
   /**
    * 위임 체인 실측:
    *   조특법 §14①7호 → 증권거래세법 §3조1호나목(「**증권시장 밖에서** 대통령령으로 정하는 방법」)
@@ -164,7 +163,7 @@ describe("K-3 — 벤처 경로(조특법 §14①7호)는 상장이어도 손대
    * ⇒ 벤처 특례는 「거래 장소」로만 한정하며 **상장·비상장을 가리지 않는다**.
    *   나목 단서와 요건 축이 다르므로 marketType 가드를 넣으면 **법 근거 없이 불리하게** 적용된다.
    */
-  it("K-3-1: 상장 + 벤처 + 비대주주 → 비과세 유지 (조특법 §14①7호)", () => {
+  it("K-3-1: 상장 + ATS + 벤처 + 비대주주 → 비과세 유지 (사유는 장내 거래 — 조특법 §104의4)", () => {
     const r = calculateStockTransferTax(
       base({
         isKOTCTrading: true, isOnMarketTransaction: false,
@@ -172,7 +171,7 @@ describe("K-3 — 벤처 경로(조특법 §14①7호)는 상장이어도 손대
       }),
     );
     expect(r.isExempt).toBe(true);
-    expect(r.exemptReason).toBe("kotc_venture");
+    expect(r.exemptReason).toBe("non_major_in_market");
   });
 
   it("K-3-2: 비상장 + 벤처 + 비대주주도 비과세 유지", () => {

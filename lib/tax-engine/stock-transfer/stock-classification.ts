@@ -259,11 +259,11 @@ function judgeExemption(
 
   // 1. 상장 비대주주 장내거래 → 비과세 (§94①3 가목 2) 반대해석)
   //    isOnMarketTransaction이 명시적으로 false면 장외 거래 → 가목 2) 적용 (과세)
+  //    상장에서 `isKOTCTrading`은 ATS 거래다 — 조특법 §104의4가 증권시장 거래로 본다(숨은 장외 false보다 앞선다).
   if (
     (marketType === "kospi" || marketType === "kosdaq" || marketType === "konex") &&
     !isMajor &&
-    !isKOTCTrading &&
-    input.isOnMarketTransaction !== false
+    (isKOTCTrading || input.isOnMarketTransaction !== false)
   ) {
     return { isExempt: true, reason: "non_major_in_market" };
   }
@@ -303,6 +303,7 @@ function judgeExemption(
   //      `marketType` 이 정한다. UI 라벨은 그래서 시장에 따라 갈린다(`CompanyTypeBlock`).
   //    ⇒ 상장·비상장을 가리지 않고 **거래 장소**로만 한정한다. 가드를 넣으면 법 근거 없이
   //      불리하게 적용하는 것이 된다([[feedback_no_unfavorable_application_without_legal_basis]]).
+  //    상장 비대주주의 ATS 거래는 1번(조특법 §104의4)에서 이미 비과세라 여기까지 오지 않는다.
   if (isKOTCTrading && isVentureCompany && !isMajor) {
     return { isExempt: true, reason: "kotc_venture" };
   }
@@ -463,10 +464,10 @@ function classifySection94(
     //    따로 냈는데 **세율·분할모드 취급·조문이 모두 같아** 실질 중복이었다.
     //    게다가 상장주식의 K-OTC 거래는 **법문상 성립하지 않는다** — 자본시장법 §286①5호가
     //    협회 업무를 「**상장되지 아니한 주권**의 장외매매거래」로 정의한다. 상장 종목에서 그
-    //    토글이 뜻하는 것은 실제로 **ATS**(§8조의2⑤ — 상장주권 대상)이고, 그것 역시
-    //    「증권시장 밖 거래」의 한 갈래다. ⇒ 사실을 담는 이름은 하나면 된다.
+    //    토글이 뜻하는 것은 실제로 **ATS**(§8조의2⑤ — 상장주권 대상)이고, 조특법 §104의4는
+    //    ATS에서 거래된 상장주식을 **증권시장에서 거래된 것으로 보아** §94를 적용한다 ⇒ 장내다(ST-02).
     //    (union·라벨은 **저장된 이력** 때문에 남겨 둔다 — 새로 만들지 않을 뿐이다.)
-    if (isKOTCTrading || input.isOnMarketTransaction === false) {
+    if (!isKOTCTrading && input.isOnMarketTransaction === false) {
       return {
         taxCategory: "listed_off_market_non_major",
         appliedSection94: "①3가2)",
