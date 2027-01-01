@@ -19,7 +19,6 @@ interface CompanyTypeBlockProps {
     StockTransferFormData,
     | "isSmallMediumEnterprise"
     | "isMidsizeEnterprise"
-    | "isListedSmallShareholder"
     | "isVentureCompany"
     | "isKOTCTrading"
     // K-OTC는 비상장 전용 시장이라 상장 여부로 안내가 갈린다 (자본시장법 §286①5호)
@@ -92,24 +91,11 @@ export function CompanyTypeBlock({ form, onChange }: CompanyTypeBlockProps) {
           description={
             isListedMarket
               ? "조특법 §104의4 — 다자간매매체결회사에서 거래한 상장주식은 증권시장에서 거래한 것으로 봅니다"
-              : "§94①3 나목 단서 — 비상장 중소·중견 소액주주는 비과세 (자본시장법 시행령 §178①)"
+              : "§94①3 나목 단서 — 중소·중견기업 주식은 영 §157③ 대주주가 아니면 과세하지 않습니다(2018.1.1. 이후 양도분). 아래 대주주 판정에서 합산 지분율·시가총액을 입력합니다"
           }
           tone="emerald"
         />
       </div>
-
-      {/* 소액주주 여부 (K-OTC ON + 비상장 — 나목 단서 요건) */}
-      {form.isKOTCTrading && !isListedMarket && (
-        <div className="mt-3">
-          <ToggleCard
-            checked={form.isListedSmallShareholder}
-            onCheckedChange={(v) => onChange({ isListedSmallShareholder: v })}
-            title="소액주주 (대주주 아님)"
-            description="K-OTC 중소·중견 소액주주 비과세 요건"
-            tone="emerald"
-          />
-        </div>
-      )}
 
       {/* 벤처기업 토글 (조특법 §14①7호 — K-OTC 벤처 비대주주 비과세) */}
       <div className="mt-3">

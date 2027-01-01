@@ -13,6 +13,7 @@ import { FORM_ACQUISITION_CAUSES } from "@/lib/calc/stock-acquisition-cause";
 import { isBonusTaxedEstimationBlocked } from "@/lib/calc/stock-acquisition-cause";
 import { isPreDeemedPurchaseForm } from "@/lib/calc/stock-transfer-section94-4-form";
 import { isBookLostAtAcquisitionForm } from "@/lib/calc/stock-transfer-section94-4-form";
+import { usesAcqMonthlyAvg } from "@/lib/calc/stock-acquisition-std-mode";
 import {
   type AcquisitionStdMode,
   deriveAcquisitionStdMode,
@@ -40,6 +41,7 @@ const STD_MODES: readonly AcquisitionStdMode[] = [
   "halt_acquisition",
   "post_listing",
   "halt_transfer",
+  "halt_transfer_only",
 ];
 
 const NET_ASSET_ONLY_REASONS = [
@@ -105,12 +107,12 @@ export function normalizeStockFormData(raw: unknown): StockTransferFormData {
     defaults.transferStdInputMode,
   );
   /*
-    `acquisitionStdInputMode`는 「취득일 이전 1개월 종가평균」 방식 **전용**이다 —
-    라디오가 그 카드(`acquisitionStdMode === "monthly_avg"`) 안에만 있어,
+    `acquisitionStdInputMode`는 「취득일 이전 1개월 종가평균」을 쓰는 방식 **전용**이다 —
+    라디오가 그 카드(`usesAcqMonthlyAvg`) 안에만 있어,
     다른 방식에서 daily가 남으면 되돌릴 UI가 없다(F-10 dead-end와 같은 형태).
   */
   const acquisitionStdInputMode =
-    acquisitionStdMode === "monthly_avg"
+    usesAcqMonthlyAvg(acquisitionStdMode)
       ? enumField("acquisitionStdInputMode", ["direct", "daily"], defaults.acquisitionStdInputMode)
       : "direct";
   /*
@@ -181,7 +183,6 @@ export function normalizeStockFormData(raw: unknown): StockTransferFormData {
     isHeavyRealEstateForValuation: boolField("isHeavyRealEstateForValuation", false),
     isSmallMediumEnterprise: boolField("isSmallMediumEnterprise", false),
     isMidsizeEnterprise: boolField("isMidsizeEnterprise", false),
-    isListedSmallShareholder: boolField("isListedSmallShareholder", false),
     isVentureCompany: boolField("isVentureCompany", defaults.isVentureCompany),
     isKOTCTrading: boolField("isKOTCTrading", defaults.isKOTCTrading),
     // 마이그레이션: undefined → true (기존 sessionStorage 호환 — silent 비과세 동작 유지)

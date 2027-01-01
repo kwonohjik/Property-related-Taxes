@@ -30,6 +30,7 @@
 
 import { STOCK } from "@/lib/tax-engine/legal-codes/stock";
 import { usesUnlistedSupplementaryValuation } from "./supplementary-valuation-market";
+import { isTransferOnlyHalt } from "./trading-halt-market-scope";
 
 export type GiftLikeCause = "gift" | "carryover_gift" | "inheritance";
 
@@ -46,6 +47,8 @@ export interface BookLostFacts {
   marketType?: string;
   /** 양도일 거래정지·관리종목 우회(영 §165③) — 코스닥·코넥스 */
   tradingHaltAtTransfer?: boolean;
+  /** 「양도일만」이면 취득 당시는 종가평균이라 장부분실 액면가를 읽지 않는다 */
+  tradingHaltTransferOnly?: boolean;
 }
 
 /**
@@ -59,7 +62,10 @@ export interface BookLostFacts {
 export function isBookLostAtAcquisition(facts: BookLostFacts): boolean {
   if (facts.acqFaceValueOnly !== true) return false;
   if (!((facts.acqFaceValuePerShare ?? 0) > 0)) return false;
-  return usesUnlistedSupplementaryValuation(facts.marketType) || facts.tradingHaltAtTransfer === true;
+  return (
+    usesUnlistedSupplementaryValuation(facts.marketType) ||
+    (facts.tradingHaltAtTransfer === true && !isTransferOnlyHalt(facts))
+  );
 }
 
 /**

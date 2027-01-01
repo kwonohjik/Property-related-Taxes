@@ -55,6 +55,7 @@ export function requiredUnlistedValuationKeys(o: {
  * 남은 값을 막으면 고칠 곳이 없다(계획서 `stock-165-4-valuation-followups.plan.md` §13·§14).
  *
  * - 양측: 환산 — 비상장·기타자산 또는 양도일 거래정지(§165③). 취득시 장부분실(사례 49)이면 취득측은 액면가라 취득 사유 없음
+ * - 상장 「양도일만」 거래정지: 양도측만(취득 당시는 1개월 종가평균)
  * - 취득측만: 취득일 거래정지(§165③) · 매매사례가액(비상장 — 개산공제 기준시가)
  * - 양도측만: 이월과세 증여자 기준 환산의 분모(비상장 또는 양도일 거래정지)
  * - 취득 후 상장(§165⑤·⑥ — 상장 환산 · 양도일 거래정지 아님): 분자 = 취득 사유(`acquisition`) ·
@@ -64,17 +65,21 @@ export function netAssetOnlyReasonSidesRead(o: {
   acquisitionMode: string | undefined;
   listed: boolean;
   haltAtTransfer: boolean;
+  /** 「양도일만」 거래정지(④ `tradingHaltTransferOnly`) — 상장에서만 효력 */
+  haltTransferOnly?: boolean;
   haltAtAcquisition: boolean;
   acqFaceValueOnly: boolean;
   donorConversion: boolean;
   /** 취득 후 상장 선택(④ `acquiredBeforeListing`과 같은 값) */
   postListing?: boolean;
 }): { transfer: boolean; acquisition: boolean; listing: boolean } {
-  const bothSides = o.acquisitionMode === "estimated" && (!o.listed || o.haltAtTransfer);
+  const transferOnly =
+    o.acquisitionMode === "estimated" && o.listed && o.haltAtTransfer && o.haltTransferOnly === true;
+  const bothSides = o.acquisitionMode === "estimated" && (!o.listed || o.haltAtTransfer) && !transferOnly;
   const postListing =
     o.acquisitionMode === "estimated" && o.listed && !o.haltAtTransfer && o.postListing === true;
   return {
-    transfer: bothSides || (o.donorConversion && (!o.listed || o.haltAtTransfer)),
+    transfer: bothSides || transferOnly || (o.donorConversion && (!o.listed || o.haltAtTransfer)),
     acquisition:
       (bothSides && !o.acqFaceValueOnly) ||
       (o.acquisitionMode === "estimated" && o.listed && !o.haltAtTransfer && o.haltAtAcquisition) ||

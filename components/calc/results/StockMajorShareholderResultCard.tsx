@@ -7,6 +7,7 @@
 
 import type { StockTransferResult } from "@/lib/tax-engine/stock-transfer/types/stock-transfer.types";
 import { MARKET_LABEL } from "@/components/calc/stock-transfer/market-label";
+import { kotcExclusionLine } from "@/components/calc/stock-transfer/kotc-exclusion-line";
 
 /**
  * 대주주 판정 여부 — exact 비교 필수.
@@ -108,9 +109,17 @@ export function MajorShareholderResultCard({
           </div>
         )}
         <div className="pt-1 font-medium">
-          판정:{" "}
+          {/* K-OTC 과세 제외 판정(영 §157③)이 함께 있으면 이 줄은 세율용이다 — 기준이 다르다 */}
+          {t.kotcExclusion ? "세율 판정:" : "판정:"}{" "}
           <strong>{isMajorTaxCategory(result.taxCategory) ? "대주주 해당" : "비대주주"}</strong>
         </div>
+        {t.kotcExclusion && (
+          <div data-testid="kotc-exclusion-result" className="font-medium">
+            K-OTC 과세 제외 판정 (영 §157③): {kotcExclusionLine(t.kotcExclusion)}
+            {t.kotcExclusion.isMajor && result.exemptReason === "kotc_venture" &&
+              " (중소·중견기업 과세 제외에 대한 판정입니다. 벤처기업 비과세(조세특례제한법 §14①7호)는 따로 적용되었습니다)"}
+          </div>
+        )}
         {/* 비상장 벤처 미적용 시 안내 */}
         {isUnlisted && !t.isVentureRule && (
           <div className="text-xs text-violet-700 mt-1 dark:text-violet-400">

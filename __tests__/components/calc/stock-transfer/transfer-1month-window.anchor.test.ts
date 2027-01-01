@@ -101,7 +101,7 @@ describe("A-7 — 평일 공휴일·납회기간 양도일도 직전 거래일�
 
 describe("A-9 — 휴장일 픽스처 범위 밖은 시프트하지 않는다", () => {
   /**
-   * `isKrxHolidayInFixture`는 KRX_HOLIDAYS_2020_2026 정적 Set 조회다.
+   * `isKrxHolidayInFixture`는 휴장일 표(`lib/kiwoom/data/krx-holidays.ts`) 조회다.
    * 범위 밖 연도는 휴장일을 알 수 없으므로 **모르는 것을 아는 척하지 않는다** —
    * 주말만 보정하고 평일은 그대로 둔다. (화면에서 별도 안내를 띄운다.)
    */

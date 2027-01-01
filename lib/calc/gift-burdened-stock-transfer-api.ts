@@ -198,7 +198,6 @@ export function buildGiftStockBurdenedTransferBody(
     // 위 분류 플래그가 전부 false라 애초에 기타자산으로 분류되지도 않는다.
     isSmallMediumEnterprise: bgt.isSmallMediumEnterprise ?? false,
     isMidsizeEnterprise: false,
-    isListedSmallShareholder: false,
     isVentureCompany: false,
     isKOTCTrading: false,
 

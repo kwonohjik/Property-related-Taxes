@@ -193,13 +193,80 @@ function judgeIsMajorShareholder(input: StockTransferInput): {
 }
 
 // ============================================================
+// K-OTC 중소·중견 과세 제외 판정 (§94①3 나목 단서 · 시행령 §157③)
+// ============================================================
+
+/** 나목 단서 시행일 — 이 날 이후 양도분부터(법률 제15225호 부칙 §1·§2②). 그 전 시행본의 나목에는 단서가 없다 */
+const KOTC_EXCLUSION_EFFECTIVE_DATE = new Date("2018-01-01");
+
+/**
+ * 나목 단서가 문제되는 맥락인가 — 2018.1.1. 이후 양도 + 비상장 + K-OTC + 중소·중견.
+ * 폼에서는 `isKotcExclusionForm`(제4호 제외까지)을 쓴다. 양도일이 아직 없으면 날짜 조건은 보지 않는다.
+ */
+export function isKotcExclusionContext(o: {
+  marketType: string;
+  isKOTCTrading?: boolean;
+  isSmallMediumEnterprise?: boolean;
+  isMidsizeEnterprise?: boolean;
+  transferDate?: Date;
+}): boolean {
+  return (
+    !(o.transferDate && o.transferDate < KOTC_EXCLUSION_EFFECTIVE_DATE) &&
+    o.marketType === "unlisted" &&
+    o.isKOTCTrading === true &&
+    (o.isSmallMediumEnterprise === true || o.isMidsizeEnterprise === true)
+  );
+}
+
+export interface KotcExclusionJudgment {
+  /** 판정에 쓴 지분율·시가총액(본인과 합산 중 큰 값) */
+  shareRatio: number;
+  marketCap: number;
+  ratioThreshold: number;
+  capThreshold: number;
+  isMajor: boolean;
+}
+
+/**
+ * §157③ 대주주 — 「§167의8①2호에도 불구하고」 합산 비율·시가총액이 §157②2호(코넥스) 기준 이상.
+ *
+ * 세율용 판정(`judgeIsMajorShareholder` — 10억·벤처 40억, 최대주주그룹일 때만 합산)과 **별개**다.
+ * §157③은 최대주주가 아니어도 합산하므로 `isLargestShareholderGroup`을 보지 않는다.
+ */
+export function judgeKotcExclusionMajor(
+  input: Pick<
+    StockTransferInput,
+    | "transferDate"
+    | "selfShareRatio"
+    | "selfMarketCap"
+    | "combinedShareRatio"
+    | "combinedMarketCap"
+    | "lentSharesCount"
+    | "pefIndirectSharesCount"
+    | "totalIssuedShares"
+  >,
+): KotcExclusionJudgment {
+  const threshold = getMajorShareholderThreshold("konex", input.transferDate);
+  const { ratioAugment } = computeShareRatioAugmentation(input);
+  const shareRatio = Math.max(input.selfShareRatio, input.combinedShareRatio) + ratioAugment;
+  const marketCap = Math.max(input.selfMarketCap, input.combinedMarketCap);
+  return {
+    shareRatio,
+    marketCap,
+    ratioThreshold: threshold.shareRatioThreshold,
+    capThreshold: threshold.marketCapThreshold,
+    isMajor: shareRatio >= threshold.shareRatioThreshold || marketCap >= threshold.marketCapThreshold,
+  };
+}
+
+// ============================================================
 // 비과세 분기
 // ============================================================
 
 /**
  * 비과세 여부 판정
  * 1. 상장 비대주주 장내거래 (§94①3 가목 2) 반대해석 — 주된 비과세)
- * 2. K-OTC 중소·중견 소액주주 (§94①3 나목 단서)
+ * 2. K-OTC 중소·중견 비대주주(영 §157③) (§94①3 나목 단서 — 2018.1.1. 이후 양도)
  * 3. K-OTC 벤처기업 비대주주 (조특법 §14①7호)
  *
  * 셋 다 **§94①3호 축**이다 — 4호(기타자산)로 분류된 소득에는 적용되지 않는다(아래 인자 주석).
@@ -250,7 +317,7 @@ function judgeExemption(
    */
   taxCategory: StockTransferResult["taxCategory"],
 ): { isExempt: boolean; reason?: StockTransferResult["exemptReason"] } {
-  const { marketType, isKOTCTrading, isVentureCompany, isSmallMediumEnterprise, isMidsizeEnterprise, isListedSmallShareholder } = input;
+  const { marketType, isKOTCTrading, isVentureCompany } = input;
 
   // §94①4호(기타자산)로 분류된 소득 — 3호 축의 비과세는 **진입 전에 일괄 차단**한다.
   if (SECTION_94_4_CATEGORIES.has(taxCategory)) {
@@ -268,7 +335,7 @@ function judgeExemption(
     return { isExempt: true, reason: "non_major_in_market" };
   }
 
-  // 2. 비상장 + K-OTC + 중소·중견 소액주주 → §94①3 나목 단서 비과세
+  // 2. 비상장 + K-OTC + 중소·중견 + §157③ 대주주 아님 → §94①3 나목 단서 비과세
   //
   // 🔑 **비상장 전용이다.** 단서의 대상은 나목 **본문**의 주식, 즉 「주권**비상장**법인의 주식등」이다.
   //    게다가 K-OTC 자체가 비상장 전용 시장이다 — 자본시장법 §286①5호는 협회 업무를
@@ -278,12 +345,7 @@ function judgeExemption(
   // 종전에는 marketType 가드가 없어 상장주식(kospi·kosdaq·konex)에도 이 비과세가 적용됐다
   // (최종세액 2,997,500 → 0). 상장 비대주주의 장외 양도는 §94①3 **가목 2)** 과세대상이다 —
   // 가목 2)와 나목 단서는 「장외면 잡는다」 ↔ 「K-OTC면 빼준다」로 **축이 정반대**다.
-  if (
-    marketType === "unlisted" &&
-    isKOTCTrading &&
-    (isSmallMediumEnterprise || isMidsizeEnterprise) &&
-    isListedSmallShareholder
-  ) {
+  if (isKotcExclusionContext(input) && !judgeKotcExclusionMajor(input).isMajor) {
     return { isExempt: true, reason: "kotc_sme_mid" };
   }
 

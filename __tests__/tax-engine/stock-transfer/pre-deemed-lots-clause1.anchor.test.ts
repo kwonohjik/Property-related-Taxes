@@ -377,7 +377,11 @@ describe("LC1-20 K-OTC 비과세 echo — 정상 경로와 같은 헬퍼 (계획
       isMajorShareholder: false,
       isKOTCTrading: true,
       isSmallMediumEnterprise: true,
-      isListedSmallShareholder: true,
+      // §157③ 대주주 아님(지분 4%·시총 50억 미만) — 나목 단서 비과세
+      selfShareRatio: 0.01,
+      selfMarketCap: 100_000_000,
+      combinedShareRatio: 0.01,
+      combinedMarketCap: 100_000_000,
       costAllocationMethod: "fifo",
       acquisitionMarketSamplePrice: 60_000,
       acquisitionYearNetIncomePerShare: 100_000,

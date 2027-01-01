@@ -330,6 +330,8 @@ export const TRANSFER_DECREE_ADDITIONS: VerificationRule[] = [
       "소유주식의 비율",
       "100분의 1 이상",
       "직전 사업연도 종료일",
+      // ③ 비상장 K-OTC 중소·중견 과세 제외의 대주주(`judgeKotcExclusionMajor`)
+      "주권비상장법인기타주주",
     ],
     keywordMode: "ALL",
   },

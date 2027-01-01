@@ -26,6 +26,8 @@ import {
   calcAcquisitionStdPerShareSupplementary,
 } from "./stock-valuation-unlisted";
 import { haltAcquisitionValuationEcho } from "./stock-valuation-unlisted-single-side";
+import { calcHaltTransferOnlyConversion } from "./stock-valuation-unlisted-single-side";
+import { isTransferOnlyHalt } from "./trading-halt-market-scope";
 
 export interface InformationalAcquisitionResult {
   acquisitionPrice: number;
@@ -126,6 +128,16 @@ export function computeInformationalAcquisition(
             conversionAcqStdPerShare: acqStdPerShare,
             conversionTransferStd: transferStd,
           },
+        };
+      }
+      if (isTransferOnlyHalt(input)) {
+        const r = calcHaltTransferOnlyConversion(input, transferPrice);
+        return {
+          acquisitionPrice: r.acquisitionPrice,
+          usedEstimatedAcquisition: true,
+          estimatedBase: r.estimatedBase,
+          postListingDetail: undefined,
+          valuationDetail: r.valuationDetail,
         };
       }
       if (input.tradingHaltAtTransfer || input.marketType === "unlisted") {

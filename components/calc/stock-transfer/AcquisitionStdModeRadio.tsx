@@ -11,16 +11,14 @@
  * 조합 중 둘은 **법령상 양립 불가**라 ⑧·⑫가 런타임으로 막고 있었는데,
  * 그러면 「UI는 통과시키고 validate가 막는」 모순이 된다.
  *
- * 네 갈래는 실제로 **배타적 4상태**다 — 엔진 if-체인이 이미 그렇게 갈라져 있고
- * (`stock-acquisition-basis.ts:128·165·257·303`), 양도일 거래정지 분기는
- * `calcUnlistedValuation`으로 양·취 양쪽을 함께 처리해 취득일 정지 정보를 쓰지 않는다.
- * ⇒ 축을 합쳐도 **표현력 손실이 없다**.
+ * 갈래는 **배타적 5상태**다. 영 §165③·⑤는 거래정지 해당 여부를 **양도일 현재와 취득 당시에
+ * 따로** 보므로(ST-15) 「양도일만 정지」와 「양·취 모두 정지」가 별개의 값이다.
  *
- * ## 네 번째만 «분모»까지 바꾼다
+ * ## 두 거래정지 값은 «분모»까지 바꾼다
  *
- * 양도일 거래정지는 분자뿐 아니라 **분모(양도 당시 기준시가)도** 보충 평가로 대체한다
- * (소령 §165③). 그래서 그 선택지에만 「①의 분모까지 대체합니다」를 달고,
- * `TransferStdPriceSection`이 안내로 치환된다.
+ * 양도일 거래정지는 **분모(양도 당시 기준시가)를** 보충 평가로 대체하므로
+ * `TransferStdPriceSection`이 안내로 치환된다. `halt_transfer`는 분자도 보충 평가이고,
+ * `halt_transfer_only`의 분자는 취득일 이전 1개월 종가평균 그대로다.
  */
 
 import { FieldCard } from "@/components/calc/inputs/FieldCard";
@@ -79,9 +77,17 @@ export function AcquisitionStdModeRadio({
             description: "취득 당시 비상장이었으나 양도 시점에 상장된 주식 (소령 §165⑤)",
           },
           {
+            value: "halt_transfer_only",
+            label: "양도일만 거래정지·관리종목 → 양도 당시만 보충 평가",
+            description:
+              "분모(양도 당시)만 보충 평가로 대체하고, 분자는 취득일 이전 1개월 종가 평균을 씁니다 (소령 §165③·⑤)",
+            disabled: haltBlocked,
+            hint: haltBlocked ? TRADING_HALT_MARKET_SCOPE_MESSAGE : undefined,
+          },
+          {
             value: "halt_transfer",
-            label: "양도일 거래정지·관리종목 → 양·취 모두 보충 평가",
-            description: "이 방식만 «양도 당시 기준시가(분모)»까지 보충 평가로 대체합니다 (소령 §165③)",
+            label: "양도일 거래정지·관리종목 (취득일도 해당) → 양·취 모두 보충 평가",
+            description: "취득일 이전 1개월도 거래정지·관리종목이거나, 취득 당시 비상장이었던 경우 (소령 §165③)",
             disabled: haltBlocked,
             hint: haltBlocked ? TRADING_HALT_MARKET_SCOPE_MESSAGE : undefined,
           },

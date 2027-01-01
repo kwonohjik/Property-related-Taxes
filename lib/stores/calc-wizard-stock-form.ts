@@ -67,7 +67,6 @@ export function createInitialStockFormData(): StockTransferFormData {
 
     isSmallMediumEnterprise: false,
     isMidsizeEnterprise: false,
-    isListedSmallShareholder: false,
     isVentureCompany: false,             // 3중 패턴 default
     isKOTCTrading: false,                // 3중 패턴 default
     isOnMarketTransaction: true,         // 3중 패턴 default (§94①3 가목 2) 반대해석 — 기존 비과세 동작 보존)

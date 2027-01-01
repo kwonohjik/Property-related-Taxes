@@ -29,6 +29,8 @@ import {
   calcAcquisitionStdPerShareSupplementary,
 } from "./stock-valuation-unlisted";
 import { haltAcquisitionValuationEcho } from "./stock-valuation-unlisted-single-side";
+import { calcHaltTransferOnlyConversion } from "./stock-valuation-unlisted-single-side";
+import { isTransferOnlyHalt } from "./trading-halt-market-scope";
 import { usesUnlistedSupplementaryValuation } from "./supplementary-valuation-market";
 import { isSection165_4_1ReversalCorp } from "./section165-4-reversal-corp";
 import { getValuationWeights } from "./valuation-165-4-basis";
@@ -172,6 +174,15 @@ export function resolveAcquisitionBasis(
       if (postListingResult.monthlyAccrualApplied) {
         appliedRulesDelta.push("월할가산");
       }
+
+    } else if (isTransferOnlyHalt(input)) {
+      // 양도일만 거래정지 — 분모만 §165④ 보충평가, 분자는 취득일 1개월 종가평균 (§165③·⑤ 시점별)
+      appliedRulesDelta.push("거래정지우회");
+      const conversion = calcHaltTransferOnlyConversion(input, transferPrice);
+      ({ acquisitionPrice, estimatedBase, valuationDetail } = conversion);
+      if (valuationDetail.netAssetFloorApplied) appliedRulesDelta.push("80%하한");
+      if (valuationDetail.netAssetOnlyReason) appliedRulesDelta.push("80%하한미적용");
+      warningsDelta.push(...conversion.warnings);
 
     } else if (input.tradingHaltAtTransfer) {
       // 거래정지·관리종목 → 비상장 보충 평가 우회 (§165③)

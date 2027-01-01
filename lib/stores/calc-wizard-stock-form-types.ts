@@ -36,14 +36,16 @@ import type { TaxedGiftDirection } from "@/lib/tax-engine/stock-transfer/types/s
 // ============================================================
 
 /**
- * 상장 환산 기준시가 산정 방식 — 배타적 4상태 (계획서 Q-2 3안).
+ * 상장 환산 기준시가 산정 방식 — 배타적 5상태 (계획서 Q-2 3안 + ST-15 「양도일만」).
  * 값 이름은 엔진 boolean과 1:1로 읽히도록 골랐다.
  */
 export type AcquisitionStdMode =
   | "monthly_avg"
   | "halt_acquisition"
   | "post_listing"
-  | "halt_transfer";
+  | "halt_transfer"
+  /** 양도일만 거래정지 — 분모만 보충평가. `halt_transfer`(양·취 모두)의 뜻은 그대로다 */
+  | "halt_transfer_only";
 
 export interface StockTransferFormData
   extends StockRelatedPartyFormSlice, StockSplitAcqFields, StockFacilityFormSlice {
@@ -84,7 +86,6 @@ export interface StockTransferFormData
   // ── 회사 분류 ──
   isSmallMediumEnterprise: boolean;
   isMidsizeEnterprise: boolean;
-  isListedSmallShareholder: boolean;
   isVentureCompany: boolean;     // 3중 패턴 default: false
   isKOTCTrading: boolean;        // 3중 패턴 default: false
   // F-15·F-16 (default "0"), F-09/F-10/F-14/F-23 판정 기준일 override (2026-05-19)
@@ -302,7 +303,7 @@ export interface StockTransferFormData
    */
   listingStdInputMode: "direct" | "daily";
   /**
-   * 상장 환산의 «기준시가 산정 방식» — **배타적 4상태**.
+   * 상장 환산의 «기준시가 산정 방식» — **배타적 5상태**.
    *
    * 종전에는 boolean 3개(`acquiredBeforeListing`·`tradingHaltAtTransfer`·
    * `tradingHaltAtAcquisition`)의 조합이었다. 조합 중 둘은 **법령상 양립 불가**라
@@ -314,6 +315,7 @@ export interface StockTransferFormData
    *
    *   post_listing     → acquiredBeforeListing     (§165⑤ 취득 후 상장)
    *   halt_transfer    → tradingHaltAtTransfer     (§165③ 양도일 정지 — **분모까지** 대체)
+   *   halt_transfer_only → tradingHaltAtTransfer + tradingHaltTransferOnly (양도일만 — 분모만 대체)
    *   halt_acquisition → tradingHaltAtAcquisition  (§165③ 취득일 정지 — 분자만)
    *   monthly_avg      → 셋 다 false               (일반 §176의2②1호)
    */

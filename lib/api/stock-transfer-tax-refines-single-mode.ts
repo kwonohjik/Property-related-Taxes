@@ -15,6 +15,7 @@ import {
   isGiftLikeEstimationBlocked,
   GIFT_LIKE_ESTIMATION_BLOCKED_MESSAGE,
 } from "@/lib/tax-engine/stock-transfer/gift-acquisition-163-9";
+import { isTransferOnlyHalt } from "@/lib/tax-engine/stock-transfer/trading-halt-market-scope";
 import { z } from "zod";
 import type { stockTransferInputSchema } from "./stock-transfer-tax-schema";
 import { toOptionalDate } from "./date-coerce";
@@ -72,7 +73,8 @@ const POST_LISTING_SIMPLE_REQUIRED = [
  */
 function isSection165_9TriggeredData(data: StockInput, niSkip: { transfer: boolean; acquisition: boolean }): boolean {
   const listed = ["kospi", "kosdaq", "konex"].includes(data.marketType as string);
-  if (listed && !data.tradingHaltAtTransfer) return false;
+  // 상장은 양·취 모두 보충평가인 거래정지만(양도일만이면 취득 당시가 종가평균)
+  if (listed && (!data.tradingHaltAtTransfer || isTransferOnlyHalt(data))) return false;
   if (data.acqFaceValueOnly === true) return false;
   const td = toOptionalDate(data.transferDate);
   if (!td || isSection165_4EraUnsupported(td)) return false;
@@ -155,6 +157,7 @@ export function refineSingleModeRequiredInputs(data: StockInput, ctx: z.Refineme
       acquisitionMode: data.acquisitionMode,
       listed: listedForReason,
       haltAtTransfer: data.tradingHaltAtTransfer === true,
+      haltTransferOnly: data.tradingHaltTransferOnly === true,
       haltAtAcquisition: data.tradingHaltAtAcquisition === true,
       acqFaceValueOnly: data.acqFaceValueOnly === true,
       donorConversion:
@@ -216,12 +219,14 @@ export function refineSingleModeRequiredInputs(data: StockInput, ctx: z.Refineme
   // 순손익가치 0은 적법(결손 법인)이라 **존재**만 본다 — 키 집합은 ⑧과 공용 술어.
   if (!splitOrLots && data.acquisitionMode === "estimated") {
     const listed = ["kospi", "kosdaq", "konex"].includes(data.marketType as string);
-    // 비상장·기타자산 또는 양도일 거래정지 → 양·취 보충평가 / 취득일 거래정지 → 취득측만(시행령 §165③·④)
-    const scope = !listed || data.tradingHaltAtTransfer
-      ? ("both" as const)
-      : data.tradingHaltAtAcquisition
-        ? ("acquisition" as const)
-        : null;
+    // 비상장·기타자산 또는 양도일 거래정지 → 양·취 보충평가 / 취득일 거래정지 → 취득측만 / 양도일만 → 양도측만(시행령 §165③·④)
+    const scope = listed && isTransferOnlyHalt(data)
+      ? ("transfer" as const)
+      : !listed || data.tradingHaltAtTransfer
+        ? ("both" as const)
+        : data.tradingHaltAtAcquisition
+          ? ("acquisition" as const)
+          : null;
     if (eraUnsupported && (scope || (listed && data.acquiredBeforeListing)))
       issue("acquisitionMode", UNLISTED_MESSAGES.SECTION_165_4_ERA_UNSUPPORTED);
     if (scope) {
@@ -236,7 +241,7 @@ export function refineSingleModeRequiredInputs(data: StockInput, ctx: z.Refineme
     }
     // Q-4b — 양도기준시가(1주당 보충평가액) 0 이하면 환산 산식의 분모가 0이다. ⑧과 같은 술어·문구.
     // 결산서 모드도 ④ 어댑터가 집계한 값을 같은 필드로 싣는다.
-    if (scope === "both" && !eraUnsupported) {
+    if ((scope === "both" || scope === "transfer") && !eraUnsupported) {
       const td = toOptionalDate(data.transferDate);
       const na = data.transferYearNetAssetPerShare;
       const ni = data.transferYearNetIncomePerShare;
@@ -329,6 +334,7 @@ export function refineSingleModeRequiredInputs(data: StockInput, ctx: z.Refineme
         acqFaceValuePerShare: data.acqFaceValuePerShare,
         marketType: data.marketType as string | undefined,
         tradingHaltAtTransfer: data.tradingHaltAtTransfer === true,
+        tradingHaltTransferOnly: data.tradingHaltTransferOnly === true,
       }),
     )
   )

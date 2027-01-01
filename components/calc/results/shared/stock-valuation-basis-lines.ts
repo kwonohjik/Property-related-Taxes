@@ -48,6 +48,7 @@ function sidesOf(result: StockTransferResult): ValuationBasis | undefined {
     case "net_asset_only":
       return { sides: [transfer, acquisition], ...model };
     case "acq_face_value_only":
+    case "halt_transfer_conversion": // 양도일만 거래정지 — 취득 당시는 1개월 종가평균이라 보충평가가 없다
       return { sides: [transfer], ...model };
     case "halt_acquisition_conversion":
     case "actual_acquisition": // 매매사례 — 개산공제 기준인 취득 당시 기준시가만 평가한다(실가면 echo가 없어 빈 목록)
