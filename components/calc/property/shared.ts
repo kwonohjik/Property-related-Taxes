@@ -159,7 +159,7 @@ export interface FormState {
   /** 주택 건축물 부분 시가표준액 — 주택 건물분 소방분(§146④ 단서) 과세표준 (주택 전용·선택) */
   housingBuildingValue: string;
   isOneHousehold: boolean;
-  /** 전세사기피해주택 재산세 경감(지방세특례제한법 §36의4②) — 주택 전용 · 토글 ON이면 전용면적·최초 성립 연도 필수 */
+  /** 전세사기피해주택 재산세 경감(지방세특례제한법 §36의4) — 주택 전용 · 토글 ON이면 전용면적·최초 성립 연도 필수 */
   isJeonseFraudVictimHouse: boolean;
   /** 전용면적(㎡) — 60 이하 50% · 초과 25% */
   jeonseFraudExclusiveArea: string;
@@ -382,7 +382,7 @@ export function validateStep(step: number, form: FormState): string | null {
       parseAmount(form.housingBuildingValue) === null
     )
       return "주택 건축물 부분 시가표준액을 올바른 금액으로 입력하세요.";
-    // 전세사기피해주택 재산세 경감(§36의4②): 토글 ON이면 전용면적·최초 성립 연도 필수 — ④와 같은 술어(주택일 때만)
+    // 전세사기피해주택 재산세 경감(§36의4): 토글 ON이면 전용면적·최초 성립 연도 필수 — ④와 같은 술어(주택일 때만)
     const jeonseFraudError = jeonseFraudInputError(form);
     if (jeonseFraudError) return jeonseFraudError;
 

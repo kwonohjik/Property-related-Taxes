@@ -17,6 +17,7 @@ import { needsUrbanLandCategoryAnswer } from "@/lib/calc/property-required-input
 import { URBAN_LAND_CATEGORY_MISSING_MESSAGE } from "@/lib/calc/property-required-inputs";
 import { isNonHousingUrbanCapTarget } from "@/lib/tax-engine/property-tax-urban-cap";
 import { PROPERTY_CONST } from "@/lib/tax-engine/legal-codes";
+import { jeonseFraudPropertyArticle } from "@/lib/tax-engine/legal-codes";
 import {
   PROPERTY_LAND_SPLIT_INPUT_MESSAGE,
   missingLandSplitInputs,
@@ -80,7 +81,7 @@ export const propertyTaxInputSchema = z
     /** 1세대 1주택 특례 여부 (주택 전용) */
     isOneHousehold: z.boolean().optional(),
 
-    /** 전세사기피해주택 재산세 경감 (지방세특례제한법 §36의4② — 주택 전용 · 토글 ON이면 아래 두 칸 필수) */
+    /** 전세사기피해주택 재산세 경감 (지방세특례제한법 §36의4 — 주택 전용 · 토글 ON이면 아래 두 칸 필수) */
     isJeonseFraudVictimHouse: z.boolean().optional(),
     /** 전용면적 ㎡ (60 이하 50% · 초과 25%) */
     jeonseFraudExclusiveArea: z
@@ -393,7 +394,7 @@ export const propertyTaxInputSchema = z
         message: "isOneHousehold는 objectType이 'housing'일 때만 적용됩니다.",
       });
     }
-    // 전세사기피해주택 경감(§36의4②)은 주택 전용 — 3필드 어느 것이든 주택 외에 오면 거부 (④가 안 싣는 값 = 직접 API 방어선)
+    // 전세사기피해주택 경감(§36의4)은 주택 전용 — 3필드 어느 것이든 주택 외에 오면 거부 (④가 안 싣는 값 = 직접 API 방어선)
     if (
       (data.isJeonseFraudVictimHouse === true ||
         data.jeonseFraudExclusiveArea != null ||
@@ -403,7 +404,7 @@ export const propertyTaxInputSchema = z
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["isJeonseFraudVictimHouse"],
-        message: "전세사기피해주택 재산세 경감(지방세특례제한법 §36의4②)은 objectType이 'housing'일 때만 적용됩니다.",
+        message: `전세사기피해주택 재산세 경감(${jeonseFraudPropertyArticle(resolvePropertyTaxBaseDate(data.targetDate).getUTCFullYear())})은 objectType이 'housing'일 때만 적용됩니다.`,
       });
     }
     // 토글 ON이면 전용면적·최초 성립 연도 필수 — ⑧(`jeonseFraudInputError`)과 같은 규칙(자동 추정 금지)

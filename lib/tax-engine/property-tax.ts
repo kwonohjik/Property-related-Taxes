@@ -657,7 +657,7 @@ function computePropertyTax(
     overrideUrbanTax, // 도시지역분 세부담상한 적용 후 값 (주택 부칙 §15 v2 · 비주택 §122 각각 상한) — 미적용 시 undefined
   );
 
-  // ── Step 4.5: 전세사기피해주택 재산세 경감 (지방세특례제한법 §36의4②) — 세부담상한 뒤 · 부가세 재산정 ──
+  // ── Step 4.5: 전세사기피해주택 재산세 경감 (지방세특례제한법 §36의4) — 세부담상한 뒤 · 부가세 재산정 ──
   //   경감 후 본세를 calcSurtax에 다시 넘기면 지방교육세가 감면 후 본세 기준이 된다(지방세법 §151①6호).
   //   토글 OFF·비주택이면 아무 것도 바꾸지 않아 기존 계산 100% 불변.
   const jeonseFraud = applyJeonseFraudPropertyReduction({

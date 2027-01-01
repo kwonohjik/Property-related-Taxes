@@ -1,11 +1,11 @@
 /**
- * 재산세 — 전세사기피해주택 경감(지방세특례제한법 §36의4②) 입력·결과 타입.
+ * 재산세 — 전세사기피해주택 경감(지방세특례제한법 §36의4③) 입력·결과 타입.
  * property.types.ts가 800줄 정책 직하라 별도 파일로 두고 `PropertyTaxInput`·`PropertyTaxResult`가 extends 한다.
  */
 
 /** 입력 3필드 — 주택 전용. 토글 ON이면 나머지 2칸이 필수(미입력은 ⑧이 차단 · 엔진은 불성립 + «확인 필요»). */
 export interface PropertyJeonseFraudInput {
-  /** 전세사기피해자가 보유한 전세사기피해주택 여부 (지방세특례제한법 §36의4②) */
+  /** 전세사기피해자가 보유한 전세사기피해주택 여부 (지방세특례제한법 §36의4③) */
   isJeonseFraudVictimHouse?: boolean;
   /** 전용면적 (㎡) — round2 후 60 이하 50% · 초과 25% */
   jeonseFraudExclusiveArea?: number;

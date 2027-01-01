@@ -326,7 +326,7 @@ export function PropertyTaxResultView({ result }: Props) {
     jeonseFraudReduction: jf,
   } = result;
 
-  // 전세사기피해주택 경감(§36의4②)은 세부담상한 뒤에 적용 — 상한 행·도시지역분 행은 경감 전 값으로 보여 주고 경감 행이 뒤따른다
+  // 전세사기피해주택 경감(§36의4)은 세부담상한 뒤에 적용 — 상한 행·도시지역분 행은 경감 전 값으로 보여 주고 경감 행이 뒤따른다
   const taxBeforeReduction = jf?.applied ? (jf.determinedTaxBeforeReduction ?? determinedTax) : determinedTax;
   const urbanBeforeReduction = jf?.applied ? (jf.urbanAreaTaxBeforeReduction ?? surtax.urbanAreaTax) : surtax.urbanAreaTax;
 
@@ -560,7 +560,7 @@ export function PropertyTaxResultView({ result }: Props) {
           {!capApplied && (
             <TaxRow label={jf?.applied ? "재산세 본세 (경감 전)" : "확정세액"} amount={taxBeforeReduction} highlight={!jf?.applied} />
           )}
-          <JeonseFraudTaxRows jf={jf} determinedTax={determinedTax} />
+          <JeonseFraudTaxRows jf={jf} determinedTax={determinedTax} targetDate={result.targetDate} />
         </div>
       </section>
       </PrintSection>
