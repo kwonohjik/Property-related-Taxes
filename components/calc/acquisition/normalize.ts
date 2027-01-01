@@ -32,6 +32,7 @@ export interface LegacyFormState {
   inheritedVehicleExempt?: string;
   vehicleDeregistrationDate?: string;
   hasOverseasHeir?: boolean;
+  hasOverseasDecedent?: boolean;
   reportedPrice?: string;
   marketValue?: string;
   standardValue?: string;
@@ -124,6 +125,7 @@ export function normalizeAcquisitionForm(
     inheritedVehicleExempt: typeof legacy.inheritedVehicleExempt === "string" ? legacy.inheritedVehicleExempt : INITIAL_FORM.inheritedVehicleExempt,
     vehicleDeregistrationDate: typeof legacy.vehicleDeregistrationDate === "string" ? legacy.vehicleDeregistrationDate : INITIAL_FORM.vehicleDeregistrationDate,
     hasOverseasHeir: typeof legacy.hasOverseasHeir === "boolean" ? legacy.hasOverseasHeir : INITIAL_FORM.hasOverseasHeir,
+    hasOverseasDecedent: typeof legacy.hasOverseasDecedent === "boolean" ? legacy.hasOverseasDecedent : INITIAL_FORM.hasOverseasDecedent,
     reportedPrice: (legacy.reportedPrice as string) ?? INITIAL_FORM.reportedPrice,
     marketValue: (legacy.marketValue as string) ?? INITIAL_FORM.marketValue,
     standardValue: (legacy.standardValue as string) ?? INITIAL_FORM.standardValue,

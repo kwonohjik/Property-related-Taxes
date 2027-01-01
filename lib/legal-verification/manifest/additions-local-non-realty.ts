@@ -121,7 +121,7 @@ export const LOCAL_NON_REALTY_ADDITIONS: VerificationRule[] = [
     /** acquisition-non-realty.ts `NON_TAXABLE_INHERITED_VEHICLE` — 사용할 수 없는 차량의 상속 비과세(시행 2026.7.1. 본문 실독 2026-12-25) */
     id: "ACQUISITION_NON_REALTY.NON_TAXABLE_INHERITED_VEHICLE",
     citation: "지방세법 §9⑦",
-    keywords: ["차량에 대해서는 상속에 따른 취득세를 부과하지 아니한다", "상속으로 인한 이전등록을 하지 아니한 상태에서 폐차함에 따라 상속개시일이 속하는 달의 말일부터 6개월(외국에 주소를 둔 상속인이 있는 경우에는 9개월) 이내에 말소등록된 차량"],
+    keywords: ["차량에 대해서는 상속에 따른 취득세를 부과하지 아니한다", "상속으로 인한 이전등록을 하지 아니한 상태에서 폐차함에 따라 상속개시일이 속하는 달의 말일부터 6개월(외국에 주소를 둔 피상속인이나 상속인이 있는 경우에는 9개월) 이내에 말소등록된 차량"],
     keywordMode: "ALL",
   },
   {

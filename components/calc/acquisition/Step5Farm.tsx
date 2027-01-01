@@ -1,5 +1,6 @@
 "use client";
 
+import { nonFarmIncomeLimitText } from "@/lib/tax-engine/acquisition-2027-notices";
 import { useMemo } from "react";
 import { DateInput } from "@/components/ui/date-input";
 import { DecimalInput } from "@/components/calc/inputs/DecimalInput";
@@ -75,7 +76,7 @@ export function Step5Farm({ form, set }: Step5FarmProps) {
               summary="자경농민이 직접 경작할 목적으로 취득하는 농지와 농지를 조성하기 위하여 취득하는 임야 — 취득세 50% 경감."
               details={`## 자경농민 (지특법 §6① · 시행령 §3①)
 - **2년 이상 영농**에 종사 + 농지 소재 시·군·구(인접 포함) 또는 **30km 이내** 거주(2021.1.1. 전 취득은 20km)
-- 직전 연도 **농업 외 종합소득금액이 기준 금액 미만** (2015.1.1. 이후 취득)
+- 직전 연도 **농업 외 종합소득금액이 기준 금액 미만** (2015.1.1. 이후 취득 — 2027.1.1. 이후는 농식품부 고시 제2026-89호의 4,700만원)
 - 또는 **후계농업경영인·청년창업형 후계농업경영인**
 
 ## 대상 (§6① · 시행령 §3③)
@@ -258,7 +259,7 @@ export function Step5Farm({ form, set }: Step5FarmProps) {
                   tone="violet"
                   size="sm"
                   title="직전 연도 농업 외 종합소득금액이 기준 금액 미만"
-                  description="시행령 §3①3호 — 2015.1.1. 이후 취득에 적용. 선택하지 않으면 감면하지 않습니다"
+                  description={`시행령 §3①3호 — 이 취득일의 기준 금액은 ${nonFarmIncomeLimitText(f.acquisitionDate)}입니다. 2015.1.1. 이후 취득에 적용. 선택하지 않으면 감면하지 않습니다`}
                   checked={form.nonFarmIncomeBelowLimit}
                   onCheckedChange={(v) => set("nonFarmIncomeBelowLimit", v)}
                 />

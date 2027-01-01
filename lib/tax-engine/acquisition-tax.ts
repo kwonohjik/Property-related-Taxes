@@ -66,6 +66,8 @@ import {
 } from "./acquisition-self-cultivation-reduction";
 import { ACQUISITION } from "./legal-codes";
 import { resolveNationalHousingScaleArea } from "./acquisition-rural-vacant-reduction";
+import { sec177ClawbackNotice, sincereFilingCreditNotice } from "./acquisition-2027-notices";
+import { mergerSpecialRateFollowUpNotice } from "./acquisition-2027-notices";
 import { resolveNatHousingScope, natHousingScopeForExcess } from "./acquisition-nat-housing-scope";
 import { resolveHouseCount } from "./house-count/index";
 import {
@@ -176,6 +178,8 @@ function calcAcquisitionTaxOnce(rawInput: AcquisitionTaxInput): AcquisitionTaxRe
     actualUsageDate: input.actualUsageDate,
     deemedAcquisitionDate: input.balancePaymentDate, // 간주취득은 해당 완료일 사용
     installments: input.installments,               // 연부취득 회차별 신고기한 계산용
+    hasOverseasHeir: input.hasOverseasHeir,         // 상속 신고기한 9개월 (§20①)
+    hasOverseasDecedent: input.hasOverseasDecedent,
   });
 
   warnings.push(...timingResult.warnings);
@@ -359,6 +363,7 @@ function calcAcquisitionTaxOnce(rawInput: AcquisitionTaxInput): AcquisitionTaxRe
   if (specialRateResult.isApplied) {
     legalBasis.push(specialRateResult.legalBasis);
     warnings.push(specialRateResult.message);
+    if (input.specialRateType === "corp_merger") warnings.push(mergerSpecialRateFollowUpNotice(timingResult.acquisitionDate));
   }
 
   // §15 세율특례가 적용된 경우 basicRate 보정.
@@ -603,6 +608,10 @@ function calcAcquisitionTaxOnce(rawInput: AcquisitionTaxInput): AcquisitionTaxRe
   const { bestReduction, reductionSurtax, stacked } = reduction;
   warnings.push(...reduction.warnings);
   legalBasis.push(...reduction.legalBasis);
+  const clawback = sec177ClawbackNotice(timingResult.acquisitionDate, reduction, warnings);
+  if (clawback) warnings.push(clawback);
+  const sincereCredit = sincereFilingCreditNotice(timingResult.acquisitionDate, acquisitionTax);
+  if (sincereCredit) warnings.push(sincereCredit);
   const eduOverlap = eduSurchargeOverlapNotice(surchargeTypeForEdu, stacked ? undefined : bestReduction.reductionRate, reductionSurtax.localEducationTaxReduction);
   if (eduOverlap) warnings.push(eduOverlap);
 

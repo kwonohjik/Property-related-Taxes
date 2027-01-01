@@ -135,7 +135,7 @@ export const LOCAL_ADDITIONS: VerificationRule[] = [
   {
     id: "ACQUISITION.RATE_SPECIAL",
     citation: "지방세법 §15",
-    keywords: ["중과기준세율을 뺀 세율", "환매등기", "공유물", "재산분할"],
+    keywords: ["중과기준세율을 뺀 세율", "환매등기", "공유물", "재산분할", "합병등기일부터 3년 이내에"],
     keywordMode: "ALL",
   },
   {
@@ -157,7 +157,7 @@ export const LOCAL_ADDITIONS: VerificationRule[] = [
   {
     id: "ACQUISITION.FILING_PAYMENT",
     citation: "지방세법 §20",
-    keywords: ["60일", "신고하고 납부", "상속개시일이 속하는 달의 말일", "3개월"],
+    keywords: ["60일", "신고하고 납부", "상속개시일이 속하는 달의 말일", "3개월", "외국에 주소를 둔 피상속인이나 상속인이 있는 경우에는 각각 9개월"],
     keywordMode: "ALL",
   },
 
@@ -508,7 +508,7 @@ export const LOCAL_ADDITIONS: VerificationRule[] = [
   {
     id: "LOCAL_SPECIAL.PRIVATE_RENTAL_31_3_CORE",
     citation: "지방세특례제한법 §31의3",
-    keywords: ["임대형기숙사 또는 공동주택을 건축하기 위하여 취득하는 토지", "최초로 유상거래", "3억원(수도권은 6억원으로 한다)을 초과하는 공동주택과 오피스텔은 감면 대상에서 제외한다", "2027년 12월 31일까지"],
+    keywords: ["임대형기숙사 또는 공동주택을 건축하기 위하여 취득하는 토지", "최초로 유상거래", "임차인이 입주한 사실은 제외한다", "3억원(수도권은 6억원으로 한다)을 초과하는 공동주택과 오피스텔은 감면 대상에서 제외한다", "2027년 12월 31일까지"],
     keywordMode: "ALL",
   },
   {
@@ -651,7 +651,7 @@ export const LOCAL_ADDITIONS: VerificationRule[] = [
     /** 사치성 재산(고급주택 등)에 생애최초 감면을 적용하지 않는 근거 — `acquisition-surcharge/index.ts` 사치성 분기 고지 */
     id: "ACQUISITION.REDUCTION_EXCLUDED_PROPERTY",
     citation: "지방세특례제한법 §177",
-    keywords: ["감면대상에서 제외한다", "고급주택", "고급오락장", "고급선박"],
+    keywords: ["감면대상에서 제외한다", "고급주택", "고급오락장", "고급선박", "5년 이내에 해당 부동산 등이"],
     keywordMode: "ALL",
   },
   {

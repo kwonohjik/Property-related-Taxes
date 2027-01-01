@@ -340,8 +340,10 @@ export interface AcquisitionTaxInput extends RentalReductionInput, ReplacementRe
   inheritedVehicleExempt?: InheritedVehicleExempt;
   /** 말소등록일(YYYY-MM-DD) — 상속 뒤 폐차(§9⑦2호)의 기한 판정 */
   vehicleDeregistrationDate?: string;
-  /** 외국에 주소를 둔 상속인이 있음 — §9⑦2호 말소등록 기한 9개월 */
+  /** 외국에 주소를 둔 상속인이 있음 — §9⑦2호 말소등록 기한·§20① 상속 신고기한 9개월 */
   hasOverseasHeir?: boolean;
+  /** 외국에 주소를 둔 피상속인 — 같은 9개월(피상속인만이면 2026.7.1. 이후 상속부터, 부칙 §5) */
+  hasOverseasDecedent?: boolean;
   /** 주택의 부속토지만 취득 — 저가 거래 차액을 전체 주택으로 환산(영 §11의3·§18의2, 2026.6.1. 이후). standardValue(부속토지)·wholeHouseStandardValue(전체 주택) 필수. 증여는 §13의2② 3억원 판정이 갈릴 때 전체 주택 값 필수(영 §28의6①) */
   isHouseLandOnly?: boolean;
   /** 부속토지만 취득 — 신축·증축한 주택의 건물 소유자(배우자·직계존비속 포함)가 취득(§11④) */

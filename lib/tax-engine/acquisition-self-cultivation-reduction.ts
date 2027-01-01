@@ -20,6 +20,7 @@
  *   (취득세는 조특법 §127이 아닌 지특법 §180이 근거 — KoreanLaw 2026-06-11 확인)
  */
 
+import { selfCultivationIncomeNotice } from "./acquisition-2027-notices";
 import { ACQUISITION, ACQUISITION_CONST } from "./legal-codes";
 import { round2 } from "./area-utils";
 import { safeMultiplyThenDivide } from "./tax-utils";
@@ -141,9 +142,8 @@ export function assessFarmerQualification(a: {
     if (acq >= C.SELF_CULTIVATION_INCOME_TEST_FROM && !a.nonFarmIncomeBelowLimit) {
       ineligibleReasons.push(`(확인 필요) 직전 연도 농업 외 종합소득금액이 기준 금액 미만인지 확인되지 않았습니다 (${D}①3호)`);
     }
-    if (acq >= C.SELF_CULTIVATION_INCOME_REF_DELETED_FROM) {
-      warnings.push(`${D}①3호가 가리키는 「농업ㆍ농촌 공익기능 증진 직접지불제도 운영에 관한 법률 시행령」 제6조제1항(3,700만원)이 2026.11.13. 삭제되어, 그 뒤 취득분의 소득 기준 금액은 확인 필요입니다.`);
-    }
+    const incomeNotice = selfCultivationIncomeNotice(acq);
+    if (incomeNotice) warnings.push(incomeNotice);
   }
   return { ineligibleReasons, warnings };
 }
