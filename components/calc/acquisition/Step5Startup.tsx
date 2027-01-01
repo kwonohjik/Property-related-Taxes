@@ -76,7 +76,7 @@ export function Step5Startup({ form, set }: Props) {
       tone="violet"
       data-testid="startup-card"
       title="창업중소기업 감면 (지방세특례제한법 §58의3)"
-      description="수도권 밖(2027년 전 취득분은 과밀억제권역 밖)에서 창업한 중소기업이 창업일부터, 창업벤처중소기업(창업 장소 무관)이 벤처 확인일부터 4년(청년창업 5년) 이내에 사업을 계속 영위하려고 취득하는 부동산 — 취득세 75% 경감(인구감소지역 취득은 면제) · 2029.12.31.까지 창업한 기업"
+      description="수도권 밖(2027년 전 취득분은 과밀억제권역 밖) 창업중소기업·창업벤처중소기업이 4년(청년 5년) 이내 사업용으로 취득 — 75% 경감(창업중소기업의 인구감소지역 취득은 면제) · 2029.12.31.까지 창업"
       checked={form.isStartupReduction}
       onCheckedChange={(v) => set("isStartupReduction", v)}
       trailing={
