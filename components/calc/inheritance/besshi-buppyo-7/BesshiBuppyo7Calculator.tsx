@@ -14,7 +14,7 @@ import { CurrencyInput, parseAmount } from "@/components/calc/inputs/CurrencyInp
 import { FilingAnnotationList } from "@/components/calc/results/shared/FilingAnnotationList";
 import { calcInheritanceFilingDeadline } from "@/lib/tax-engine/deductions/family-business";
 import { foreignAddressHeirCondition } from "@/lib/calc/inheritance-gift-filing-deadline";
-import { calcDeferralRecapture, type DeferralViolationCode } from "@/lib/tax-engine/deductions/family-business-deferral-recapture";
+import { calcDeferralRecapture, deferralFullRecaptureYears, isAmendedDeferralInheritance, type DeferralViolationCode } from "@/lib/tax-engine/deductions/family-business-deferral-recapture";
 import { Blocks } from "../besshi-11/Besshi11Sheets";
 import { BP7, bp7Blocks, bp7Notes, reapplyBlocks, type Besshi7Data } from "./besshi-buppyo-7-table";
 
@@ -44,11 +44,16 @@ export function BesshiBuppyo7Calculator() {
   const [initial, setInitial] = useState("");
   const [renewed, setRenewed] = useState(false);
   const [reapply, setReapply] = useState(false);
+  const [managementYears, setManagementYears] = useState("");
 
   // 이자 기산의 신고기한 — 사후관리 계산기와 같이 국세기본법 §5① 연장 후
   const filingDeadline = deadline || calcInheritanceFilingDeadline(deathDate);
   const deferredTax = parseAmount(tax);
-  const ready = deathDate && violationDate && filingDeadline && deferredTax > 0 && violationDate > deathDate;
+  // 2027.7.1. 이후 상속의 지분 감소(재차 유예 제외)만 경영 연수가 필요하다 (법 §72의2③3호)
+  const needsYears = code === "03" && !renewed && !!deathDate && isAmendedDeferralInheritance(new Date(deathDate));
+  const decedentManagementYears = managementYears.trim() === "" ? undefined : Math.floor(Number(managementYears));
+  const yearsBlocked = needsYears && deferralFullRecaptureYears(new Date(deathDate), decedentManagementYears) === null;
+  const ready = deathDate && violationDate && filingDeadline && deferredTax > 0 && violationDate > deathDate && !yearsBlocked;
   const data: Besshi7Data | null = ready
     ? {
         deathDate,
@@ -65,6 +70,7 @@ export function BesshiBuppyo7Calculator() {
           decreasedSharePercent: Number(decreased) || 0,
           initialSharePercent: Number(initial) || 0,
           isRenewedDeferral: renewed,
+          decedentManagementYears,
         }),
       }
     : null;
@@ -103,6 +109,11 @@ export function BesshiBuppyo7Calculator() {
             </select>
           </FieldCard>
           {code === "01" && percentField("가업용 자산 처분 비율(%)", disposal, setDisposal)}
+          {needsYears && (
+            <FieldCard label="피상속인 경영 연수" hint="1년 미만은 버립니다. 10년 이내(20년 이상 30년 미만이면 30년 − 경영 연수를 더함) 감소는 전부 징수합니다">
+              <input aria-label="피상속인 경영 연수" inputMode="numeric" className={FIELD} value={managementYears} onFocus={(e) => e.target.select()} onChange={(e) => setManagementYears(e.target.value)} />
+            </FieldCard>
+          )}
           {code === "03" && (
             <>
               {percentField("감소한 지분율(%)", decreased, setDecreased)}
@@ -114,6 +125,14 @@ export function BesshiBuppyo7Calculator() {
             <ToggleCard tone="sky" size="sm" title="다시 납부유예를 신청 (§72의2⑥)" description="과세특례·납부유예 또는 가업상속공제 요건을 갖춘 경우 — 서식 6번 칸에 적습니다." checked={reapply} onCheckedChange={setReapply} />
           )}
         </div>
+
+        {yearsBlocked && (
+          <p role="alert" className="mt-3 text-caption text-destructive" data-testid="bp7-years-block">
+            {decedentManagementYears === undefined || Number.isNaN(decedentManagementYears)
+              ? "피상속인 경영 연수를 입력해야 계산합니다 (상증법 §72의2③3호)."
+              : "2027.7.1. 이후 상속의 가업은 피상속인이 20년 이상 계속 경영한 기업입니다 (상증법 §18의2①1호가목) — 경영 연수를 확인하세요."}
+          </p>
+        )}
 
         {data && (
           <div className="mt-3 space-y-2">

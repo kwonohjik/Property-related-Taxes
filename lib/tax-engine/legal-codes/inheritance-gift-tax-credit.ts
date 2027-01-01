@@ -83,6 +83,10 @@ export const TAX_CREDIT = {
   INSTALLMENT_FAMILY_BUSINESS_SHARE: "상증령 §68②",
   /** 상증령 §68③ — 가업상속공제 없이 가업상속재산분 20년이 되는 요건 (중소·중견, 지분 40%/20%·5년, 경영·재직, 상속인) */
   INSTALLMENT_FAMILY_BUSINESS_REQUIREMENTS: "상증령 §68③",
+  /** 상증법 §72의2③ — 가업상속 납부유예 사후관리 추징(지분 감소 3호 — 2027.7.1. 이후 상속은 10년, 경영 20년대 가산) */
+  DEFERRAL_RECAPTURE: "상증법 §72의2③",
+  /** 상증법 §72의2⑦ — 재차 납부유예분의 지분 감소는 감소 비율만 징수 */
+  DEFERRAL_RENEWED: "상증법 §72의2⑦",
   /** 상증법 §73 — 물납 */
   PAYMENT_IN_KIND:     "상증법 §73",
   /** 상증령 §73① — 물납신청의 범위 (허용한도 min 산식) */
