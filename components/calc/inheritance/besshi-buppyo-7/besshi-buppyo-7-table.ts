@@ -2,6 +2,7 @@
  * 별지 제9호서식 부표 7 문안·줄 정의 — 화면·PDF 공유. 항목명은 서식 원문을 그대로 적는다.
  */
 import type { DeferralRecaptureResult, DeferralViolationCode } from "@/lib/tax-engine/deductions/family-business-deferral-recapture";
+import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes/inheritance-gift-tax-credit";
 import type { Bfb1Cell, Bfb1Block } from "../besshi-1-buppyo-1/besshi-1-buppyo-1-table";
 
 export interface Besshi7Data {
@@ -92,6 +93,14 @@ export function bp7Notes(d: Besshi7Data): string[] {
     "㉒·㉓은 당초 신고기한의 다음 날부터 사유 발생일까지입니다. 이자율이 바뀐 구간은 구간별 율로 계산해 합산했습니다(상증령 §69의3⑦).",
     "신고·납부 기한은 사유가 발생한 날이 속하는 달의 말일부터 6개월입니다(법 §72의2④). 정당한 사유(영 §69의3②)가 있으면 추징하지 않으며, 이 화면은 그 해당 여부를 판정하지 않습니다.",
   ];
+  if (d.code === "03") {
+    const years = d.result.fullRecaptureYears;
+    notes.push(
+      years === undefined
+        ? `재차 납부유예분의 지분 감소는 기간과 관계없이 감소한 지분 비율만 징수합니다(${TAX_CREDIT.DEFERRAL_RENEWED}).`
+        : `지분 감소는 상속개시일부터 ${years}년 이내이면 전부, 그 뒤이면 감소한 지분 비율을 징수합니다(${TAX_CREDIT.DEFERRAL_RECAPTURE}3호 — 2027.7.1. 전 상속은 5년, 이후는 10년에 경영 20년대 가산).`,
+    );
+  }
   if (d.result.segments.length > 1) {
     notes.push(`구간별: ${d.result.segments.map((s) => `${s.days}일 × ${pct(s.annualRate * 100)} = ${won(s.interest)}원`).join(", ")}`);
   }

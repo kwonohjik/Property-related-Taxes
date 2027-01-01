@@ -22,6 +22,8 @@ import { inheritanceDeferralPayableNotice } from "@/lib/calc/inheritance-split-p
 import { inheritancePaymentInKindAssessment } from "@/lib/calc/inheritance-split-payment";
 import { classifyForPaymentInKind } from "@/lib/tax-engine/credits/payment-in-kind";
 import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
+import { VALUATION } from "@/lib/tax-engine/legal-codes/inheritance-gift-valuation";
+import { isInhGift2028 } from "@/lib/tax-engine/inheritance-gift-2028";
 import type { UnlistedStockLimit } from "@/lib/tax-engine/types/inheritance-payment-in-kind.types";
 import { inheritanceFilingMonths } from "@/lib/tax-engine/inheritance-gift-filing-era";
 import {
@@ -264,6 +266,12 @@ export function PaymentInKindCard({
               ※ {w}
             </p>
           ))}
+          {isInhGift2028(deathDate) && estateItems.some((i) => i.category === "listed_stock") && (
+            <p className="text-amber-700 dark:text-amber-400" data-testid="pik-listed-2028">
+              ※ 확인 필요: 상속개시일 2028.1.1. 이후 — {VALUATION.LISTED_STOCK_NAV_FLOOR} 본문의 평가방법이 적용되는 상장주식이 있으면 대통령령으로 정하는 경우
+              물납을 신청할 수 있습니다({TAX_CREDIT.PAYMENT_IN_KIND_LISTED_2028}). 요건·방법이 시행령에 위임돼 위 한도 계산에는 반영하지 않았습니다.
+            </p>
+          )}
           <p>실제 허가·수납가액은 관할 세무서 평가·세무사 확인을 권장합니다.</p>
         </div>
       </div>

@@ -72,6 +72,7 @@ const bargainTransferSchema = z.object({
   transactionType: z.enum(["purchase", "sale"]),
   hasJustifiableReason: z.boolean().optional(),
   isExcludedTransaction: z.boolean().optional(),
+  giftDate: z.coerce.date().optional(),
 });
 
 const debtForgivenessSchema = z.object({

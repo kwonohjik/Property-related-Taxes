@@ -17,6 +17,7 @@
  */
 
 import { GIFT as GIFT_LAW } from "./legal-codes";
+import { giftListedPaymentInKindNotice } from "./inheritance-gift-2028";
 import type {
   GiftTaxInput,
   GiftTaxResult,
@@ -97,12 +98,19 @@ export function calcGiftTax(
   input: GiftTaxInput,
   options: GiftTaxEngineOptions = {},
 ): GiftTaxResult {
+  const result = calcGiftTaxStreams(input, options);
+  // §73② 물납 고지(2028.1.1. 이후) — 모든 스트림 경로에 한 번
+  const notice = giftListedPaymentInKindNotice(input.giftDate, input.giftItems);
+  return notice ? { ...result, warnings: [...result.warnings, notice] } : result;
+}
+
+function calcGiftTaxStreams(input: GiftTaxInput, options: GiftTaxEngineOptions): GiftTaxResult {
   const brackets = options.brackets ?? DEFAULT_INHERITANCE_GIFT_BRACKETS;
 
   // 감정평가수수료 옛 한도(신청일·감정일) — 스트림을 나누기 전에 한 번 적용한다
   const feeEra = giftAppraisalFeeEraAdjust(input);
   if (feeEra) {
-    const adjusted = calcGiftTax(feeEra.input, options);
+    const adjusted = calcGiftTaxStreams(feeEra.input, options);
     return { ...adjusted, warnings: [...adjusted.warnings, ...feeEra.notices] };
   }
 
