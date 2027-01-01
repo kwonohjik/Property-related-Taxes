@@ -13,7 +13,7 @@ export function standardProvisoDirect(m: MixedUseGainBreakdown | undefined): Pro
 }
 
 export const provisoGainFormula = (p: Proviso) =>
-  `(양도가액 - 필요경비) — 「소득세법」 §97②2호 단서: 환산취득가액 + 개산공제 ${fmt(p.estimatedSide)}보다 자본적지출·양도비 ${fmt(p.directSide)}이 커서 이 금액만 필요경비로 합니다(환산취득가액은 빼지 않음)`;
+  `(양도가액 - 필요경비) — 「소득세법」 §97②2호 단서: 환산취득가액 + 개산공제 ${fmt(p.estimatedSide)}보다 자본적지출·양도비(${fmt(p.directSide)})가 더 커서 이 금액만 필요경비로 합니다(환산취득가액은 빼지 않음)`;
 
 export const provisoPartGainFormula = (transferPrice: number, expense: number) =>
   `양도가액 ${fmt(transferPrice)} - 필요경비 ${fmt(expense)} (자본적지출·양도비 중 이 부분 몫)`;
