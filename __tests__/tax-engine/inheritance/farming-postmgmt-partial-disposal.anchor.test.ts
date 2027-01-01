@@ -125,3 +125,46 @@ describe("N-30 — 일부 처분은 비율 산입", () => {
     expect(calcFarmingPostMgmt(DEDUCTION, { ...noValues, justifiedReason: "expropriation" }).totalRecapture).toBe(0);
   });
 });
+
+/**
+ * 상증칙 §6 단서 — 「영농상속받은 재산을 처분하는 경우를 제외한다」. §16⑥7호는 처분의 정당한 사유가 아니다.
+ * 2016.3.21. 개정(기획재정부령 제557호, 부칙 §2) 뒤의 어순은 다르게 읽힐 여지가 있어 「확인 필요」를 붙인다
+ * (사용자 결정 2027-01-01).
+ */
+describe("§16⑥7호 — 재산 처분에는 적용되지 않는다", () => {
+  const BEFORE: FarmingPostMgmtInput = {
+    ...BASE,
+    inheritanceStartDate: "2016-03-20",
+    filingDeadline: "2016-09-30",
+    violationDate: "2018-06-01",
+    justifiedReason: "other_similar",
+  };
+  const readingNote = (r: ReturnType<typeof calcFarmingPostMgmt>) =>
+    (r.confirmationNeeded ?? []).some((c) => c.includes("사유가 끝난 뒤의 처분"));
+
+  it.each([
+    ["2016.3.21. 전 상속", {}, false],
+    ["개정 시행일의 상속", { inheritanceStartDate: "2016-03-21" }, true],
+    ["현행 상속", { inheritanceStartDate: "2024-03-10", filingDeadline: "2024-09-30", violationDate: "2026-06-01" }, true],
+  ])("%s — 처분 비율만큼 추징, 확인 필요는 개정 뒤 상속에만", (_label, patch, needsConfirm) => {
+    const r = calcFarmingPostMgmt(DEDUCTION, { ...BEFORE, ...patch });
+    expect(r.recaptureRequired).toBe(true);
+    expect(r.taxableAmountAddback).toBe(234_394_081);
+    const row = r.breakdown.find((s) => s.label.includes("재산 처분에 적용되지 않아 추징"));
+    // 2016.1.1.~2.4. 상속은 당시 령 §16④, 그 뒤는 §16⑥ — 조문 번호는 상속개시일 시행본
+    expect(row?.label).toContain("§16⑥7호");
+    expect(row?.note).toContain("상증칙 §6 단서");
+    expect(readingNote(r)).toBe(needsConfirm);
+  });
+
+  it("처분 가액을 요구한다 (스키마)", () => {
+    const noValues = { ...BEFORE, disposedFarmingAssetValue: undefined, totalFarmingAssetValue: undefined };
+    expect(farmingPostMgmtInputSchema.safeParse(noValues).success).toBe(false);
+  });
+
+  it.each(["2016-03-20", "2024-03-10"])("영농 종사 중단(상속 %s)은 7호로 추징하지 않는다", (inheritanceStartDate) => {
+    const r = calcFarmingPostMgmt(DEDUCTION, { ...BEFORE, inheritanceStartDate, violation: "farming_ceased", violationDate: "2018-06-01" < inheritanceStartDate ? "2026-06-01" : "2018-06-01" });
+    expect(r.recaptureRequired).toBe(false);
+    expect(r.totalRecapture).toBe(0);
+  });
+});
