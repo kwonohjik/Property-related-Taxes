@@ -22,6 +22,7 @@ import { applyRate, applyFairMarketRatio } from "./tax-utils";
 import { calcSurtax, calcInstallment } from "./property-tax-surtax";
 import { installmentWarnings } from "./property-tax-surtax";
 import { applyJeonseFraudPropertyReduction } from "./property-jeonse-fraud-reduction";
+import { chooseOneHouseSpecialOrReduction } from "./property-jeonse-fraud-reduction";
 import { PROPERTY, PROPERTY_CONST } from "./legal-codes";
 import { TaxCalculationError, TaxErrorCode } from "./tax-errors";
 import { calculateLandSplitPropertyTax } from "./property-tax-land-split";
@@ -292,7 +293,7 @@ export function isOneHouseSpecialRateYear(taxYear: number): boolean {
 
 /**
  * §111의2 특례 유효기간이 끝난 연도(2027~)에 1세대 1주택 9억 이하 주택을 계산할 때의 고지 — 해당 없으면 null.
- * 현행법은 부칙 제2조에 따라 2026년 성립분까지만 적용한다(이후 입법 연장 여부는 이 엔진이 알 수 없다).
+ * 현행법은 부칙 제2조에 따라 2029년 성립분까지만 적용한다(이후 입법 연장 여부는 이 엔진이 알 수 없다).
  */
 export function oneHouseSpecialLapsedWarning(
   taxYear: number,
@@ -304,6 +305,20 @@ export function oneHouseSpecialLapsedWarning(
     `1세대 1주택 세율 특례(${PROPERTY.ONE_HOUSE_SPECIAL})는 ${PROPERTY_CONST.ONE_HOUSE_SPECIAL_LAST_YEAR}년 과세기준일까지 ` +
     `성립한 납세의무에만 적용됩니다(${PROPERTY.ONE_HOUSE_SPECIAL_VALIDITY}). ` +
     `${taxYear}년분은 표준세율(${PROPERTY.TAX_RATE})로 계산했습니다 — 이후 연장 여부 확인 필요.`
+  );
+}
+
+/**
+ * 1세대 1주택 공정시장가액비율 특례(영 §109①2호 단서)가 아직 정해지지 않은 연도의 고지 — 해당 없으면 null.
+ * 그 연도가 `ONE_HOUSE_FMR_BRACKET_YEARS`에 들어가면 저절로 사라진다.
+ */
+export function oneHouseFmrNotice(taxYear: number): string | null {
+  const years = PROPERTY_CONST.ONE_HOUSE_FMR_BRACKET_YEARS;
+  const lastYear = years[years.length - 1];
+  if (taxYear <= lastYear) return null;
+  return (
+    `1세대 1주택의 공정시장가액비율 43~45%(${PROPERTY.FAIR_MARKET_RATIO_ONE_HOUSE})는 ${lastYear}년분까지만 정해져 있어 ` +
+    `본칙 ${PROPERTY_CONST.FAIR_MARKET_RATIO_HOUSING * 100}%로 계산했습니다. ${taxYear}년분 특례가 정해지면 재산세가 달라질 수 있습니다 — 확인 필요.`
   );
 }
 
@@ -420,6 +435,26 @@ export function calculatePropertyTax(
   input: PropertyTaxInput,
   rates?: TaxRatesMap,
 ): PropertyTaxResult {
+  // §111의2④ — 특례세율과 전세사기피해주택 경감이 겹치면 두 후보를 끝까지 계산해 하나만 고른다.
+  return chooseOneHouseSpecialOrReduction(
+    input,
+    (candidate, standardRateOnly) => computePropertyTax(candidate, rates, standardRateOnly),
+    // 경감 후보의 직전 세액(시행령 §118 3호 — 특례 미적용): 직전 공시가격에 표준세율
+    (priorYear, priorPrice) =>
+      calcHousingTax(
+        calcTaxBase(priorPrice, "housing", rates, { isOneHousehold: true, taxYear: priorYear }).taxBase,
+        priorPrice,
+        false,
+      ).tax,
+  );
+}
+
+/** 후보 1건 계산. `standardRateOnly` = 1세대 1주택이어도 특례세율 대신 표준세율(공정시장가액비율 특례는 유지). */
+function computePropertyTax(
+  input: PropertyTaxInput,
+  rates: TaxRatesMap | undefined,
+  standardRateOnly = false,
+): PropertyTaxResult {
   const warnings: string[] = [];
   const legalBasis: string[] = [PROPERTY.TAX_BASE, PROPERTY.TAX_BASE_DATE];
   // 미입력 시 과세기준일 6월 1일(지방세법 §114) — 현재 연도 기준.
@@ -464,11 +499,14 @@ export function calculatePropertyTax(
 
   switch (input.objectType) {
     case "housing": {
-      // §111의2 특례세율은 납세의무 성립연도가 유효기간(2021~2026) 안일 때만 — 밖이면 표준세율(부칙 제2조)
-      const oneHouseInYear = (input.isOneHousehold ?? false) && isOneHouseSpecialRateYear(taxYear);
+      // §111의2 특례세율은 납세의무 성립연도가 유효기간(2021~2029) 안일 때만 — 밖이면 표준세율(부칙 제2조)
+      const oneHouseInYear =
+        !standardRateOnly && (input.isOneHousehold ?? false) && isOneHouseSpecialRateYear(taxYear);
       if (input.isOneHousehold) {
         const lapsed = oneHouseSpecialLapsedWarning(taxYear, input.publishedPrice);
         if (lapsed) warnings.push(lapsed);
+        const fmrNotice = oneHouseFmrNotice(taxYear);
+        if (fmrNotice) warnings.push(fmrNotice);
       }
       const housingResult = calcHousingTax(effectiveTaxBase, input.publishedPrice, oneHouseInYear);
       calculatedTax = housingResult.tax;

@@ -70,7 +70,7 @@ export function calcHousingPropertyTaxLines(
     const exclusionResult = exclusionMap.get(prop.propertyId);
     const isExcluded = exclusionResult?.isExcluded ?? false;
 
-    // §111의2 특례 유효기간(2026 성립분까지) 이후 연도 — 자동 산출 경로(고지서 직접입력 제외)의 1세대 1주택 고지.
+    // §111의2 특례 유효기간(2029 성립분까지) 이후 연도 — 자동 산출 경로(고지서 직접입력 제외)의 1세대 1주택 고지.
     //   calculatePropertyTax가 연도 게이트로 표준세율을 쓰므로 그 사실만 알린다. 1세대 1주택 = 아래 isOneHouseholdForProp와 같은 조건.
     if (prop.propertyTaxAmount === undefined && !isCorporate && input.isOneHouseOwner && input.properties.length === 1) {
       const lapsed = oneHouseSpecialLapsedWarning(input.assessmentYear, prop.assessedValue);

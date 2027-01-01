@@ -10,13 +10,14 @@
  *   · 도시지역분도 같은 경감률로 경감 — 지방세법 §112①이 합산액을 «재산세액»으로 부과하는 구조라서(해석례 없음 → «확인 필요» 고지).
  *   · 경감 후 세액 = floor(세액 × (100 − 경감률%) / 100) — 종부세 `reductionRate` 경로(`floor(propTax × (1−rate))`)와 같은 산식.
  *   · 최초 성립 연도는 **연도 직접 입력**(취득일에서 도출하면 6.1. 당일 취득 경계를 추정하게 된다).
+ *   · 1세대 1주택 특례세율(지방세법 §111의2)과는 중복하지 않는다(§111의2④) — `chooseOneHouseSpecialOrReduction`.
  *   · 입력 누락은 불성립 + «확인 필요»(자동 추정·안분 금지). 다가구 일부 호는 계산하지 않고 고지.
  */
 
 import { PROPERTY, PROPERTY_CONST, PROPERTY_EXEMPT } from "./legal-codes";
 import { round2 } from "./area-utils";
 import { applyRateFraction } from "./tax-utils";
-import type { PropertyTaxInput } from "./types/property.types";
+import type { PropertyTaxInput, PropertyTaxResult } from "./types/property.types";
 import type { PropertyJeonseFraudReductionEcho } from "./types/property-jeonse-fraud.types";
 
 export interface JeonseFraudPropertyReductionArgs {
@@ -151,5 +152,96 @@ export function applyJeonseFraudPropertyReduction(
     },
     warnings,
     legalBasis,
+  };
+}
+
+const won = (n: number) => n.toLocaleString("ko-KR");
+
+/**
+ * 지방세법 §111의2④ — 1세대 1주택 특례세율과 전세사기피해주택 경감은 중복하지 않고 경감 효과가 큰 것 하나만.
+ *   (가) 특례세율 · 경감 없음  (나) 표준세율 + 경감
+ * 후보마다 세율 → 세부담상한 → 경감까지 계산한 뒤 **본세 + 도시지역분**(§112① 합산 재산세액)이 적은 쪽을 고른다(같으면 특례).
+ * 상한의 직전 세액은 시행령 §118 3호에 따라 후보마다 다르다 — 입력한 직전 본세(특례세율 고지분)는 (가)에만 쓰고,
+ * (나)는 직전 공시가격에 표준세율을 적용해 다시 계산한다(직전 공시가격이 없으면 상한을 걸지 않고 고지).
+ */
+export function chooseOneHouseSpecialOrReduction(
+  input: PropertyTaxInput,
+  compute: (candidate: PropertyTaxInput, standardRateOnly?: boolean) => PropertyTaxResult,
+  priorStandardBaseTax: (priorYear: number, priorPublishedPrice: number) => number,
+): PropertyTaxResult {
+  if (!input.isJeonseFraudVictimHouse || input.objectType !== "housing" || !input.isOneHousehold) {
+    return compute(input);
+  }
+  const special = compute({ ...input, isJeonseFraudVictimHouse: false });
+  // 9억 초과·유효기간 밖이면 특례가 없어 겹치지 않는다
+  if (!special.oneHouseSpecialApplied) return compute(input);
+
+  const taxYear = Number(special.targetDate.slice(0, 4));
+  const hasPriorBase = (input.previousYearHousingBaseTax ?? 0) > 0;
+  const priorPrice = input.priorYearPublishedPrice;
+  const priorStandard =
+    hasPriorBase && priorPrice != null ? priorStandardBaseTax(taxYear - 1, priorPrice) : undefined;
+  const reduced = compute(
+    hasPriorBase ? { ...input, previousYearHousingBaseTax: priorStandard } : input,
+    true,
+  );
+  // 경감 요건 불성립(면적·연도 미입력, 기간 경과) — 특례세율에 불성립 사유를 붙인 원래 계산
+  const reducedEcho = reduced.jeonseFraudReduction;
+  if (!reducedEcho?.applied) return compute(input);
+
+  const oneHouseSpecialTax = special.determinedTax + special.surtax.urbanAreaTax;
+  const jeonseReductionTax = reduced.determinedTax + reduced.surtax.urbanAreaTax;
+  const priorMissing =
+    hasPriorBase && priorStandard == null && taxYear <= PROPERTY_CONST.HOUSING_TAX_CAP_EXPIRY_YEAR;
+  const compared =
+    `1세대 1주택 특례세율과 전세사기피해주택 경감은 중복 적용하지 않습니다(${PROPERTY.ONE_HOUSE_SPECIAL_NO_DUPLICATE}). ` +
+    `재산세(도시지역분 포함)가 특례세율 ${won(oneHouseSpecialTax)}원 · 경감 ${won(jeonseReductionTax)}원이라 `;
+  const priorMissingNotice = priorMissing
+    ? ["직전 공시가격이 없어 경감 쪽 재산세(표준세율)의 직전 연도 세액을 계산하지 못해 세부담상한을 적용하지 않고 비교했습니다 — 확인 필요."]
+    : [];
+  const duplicate = {
+    oneHouseSpecialTax,
+    jeonseReductionTax,
+    ...(priorStandard != null && { priorStandardBaseTax: priorStandard }),
+  };
+
+  if (jeonseReductionTax < oneHouseSpecialTax) {
+    return {
+      ...reduced,
+      jeonseFraudReduction: { ...reducedEcho, duplicate },
+      legalBasis: [...new Set([...reduced.legalBasis, PROPERTY.ONE_HOUSE_SPECIAL_NO_DUPLICATE])],
+      warnings: [
+        // 직전 본세를 입력했는데 「미입력」이라고 안내하지 않는다 — 아래 고지로 대신
+        ...reduced.warnings.filter((w) => !(priorMissing && w.startsWith("직전연도 본세 미입력"))),
+        ...priorMissingNotice,
+        `${compared}특례세율 대신 표준세율에 경감을 적용했습니다.` +
+          (priorStandard != null
+            ? ` 세부담상한의 직전 연도 본세는 입력값 대신 직전 공시가격에 표준세율을 적용한 ${won(priorStandard)}원입니다(${PROPERTY.TAX_CAP_URBAN_METHOD} 3호).`
+            : ""),
+      ],
+    };
+  }
+  return {
+    ...special,
+    jeonseFraudReduction: {
+      applied: false,
+      exclusiveArea: reducedEcho.exclusiveArea,
+      firstLiabilityYear: reducedEcho.firstLiabilityYear,
+      periodEndYear: reducedEcho.periodEndYear,
+      duplicate,
+    },
+    legalBasis: [
+      ...new Set([
+        ...special.legalBasis,
+        PROPERTY_EXEMPT.JEONSE_FRAUD_VICTIM_HOUSE,
+        PROPERTY.ONE_HOUSE_SPECIAL_NO_DUPLICATE,
+      ]),
+    ],
+    warnings: [
+      ...special.warnings,
+      ...priorMissingNotice,
+      `${compared}특례세율만 적용하고 경감은 적용하지 않았습니다.` +
+        (hasPriorBase ? " 입력한 직전 연도 본세는 특례세율로 고지된 금액으로 보았습니다." : ""),
+    ],
   };
 }

@@ -688,6 +688,12 @@ export const LOCAL_ADDITIONS: VerificationRule[] = [
     keywordMode: "ALL",
   },
   {
+    /** §111의2④ — 특례세율과 지특법 재산세 경감 중복 배제 (MST 294261, 조회 2027-01-01) */
+    id: "PROPERTY.ONE_HOUSE_SPECIAL_NO_DUPLICATE",
+    citation: "지방세법 §111의2",
+    keywords: ["중복하여 적용하지 아니하고 둘 중 경감 효과가 큰 것 하나만을 적용한다"],
+  },
+  {
     /** 전세사기피해주택 재산세 경감(§36의4②) — 최초 납세의무 성립일부터 3년 · 전용 60㎡ 이하 50% / 초과 25% (조회 2026-12-10) */
     id: "PROPERTY.JEONSE_FRAUD_VICTIM_HOUSE",
     citation: "지방세특례제한법 §36의4",
