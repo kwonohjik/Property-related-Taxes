@@ -43,6 +43,8 @@ import { safeMultiplyThenDivide } from "./tax-utils";
 import { sumManualNonHeirGifts } from "./inheritance-allocation-manual-non-heir";
 import { resolveNetShares } from "./inheritance-allocation-net-share";
 import { redistributeNegativeTaxBaseShares } from "./inheritance-allocation-net-share";
+import { allocateUnratedTaxByReceived } from "./inheritance-allocation-residual";
+import { balanceNegativeTax } from "./inheritance-allocation-residual";
 // 800줄 정책 분리 — 기존 import 경로(inheritance-allocation) 유지용 re-export
 export {
   aggregateEstateByHeir,
@@ -319,11 +321,14 @@ export function calcHeirAllocation(
             .filter((h) => isForProfitCorporate(h) || isPayer(h))
             .map((h) => ({
               id: h.id,
+              corporate: isForProfitCorporate(h),
               direct: isForProfitCorporate(h) && !corporateLegatees.has(h.id) ? 0 : directShareOf(taxBaseByDonee.get(h.id) ?? 0),
             })),
           indirectNumerator,
           netShares,
           computedTaxShareDenominator,
+          // 2001.1.1. 전 개시분은 ⑫b 한도 상한이 ⑪을 따라가 결정세액이 달라질 수 있어 직접배부를 줄이지 않는다
+          keepDirectShares: giftCreditValueRatio !== undefined || params.legalRatioOnly === true,
         })
       : null;
   // 0 처리를 한 계산에만 §28② 후단 한도의 비율을 100%로 묶는다
@@ -586,6 +591,7 @@ export function calcHeirAllocation(
     indirectDenominator,
     distributableTax,
     computedTaxShareDenominator,
+    directSharesScaled: redistributed?.directSharesScaled, legalRatioOnly: params.legalRatioOnly,
     isFiledOnTime,
     filingRatePct,
     // §28 공제 재계산 — 증여세는 공제 대상(제척기간 만료 제외) 집계, 한도 분자는 가산한 증여 전부(상속인별 루프와 같은 기준)
@@ -629,6 +635,24 @@ export function calcHeirAllocation(
     creditCutByCap,
     undistributedTax: distributableTax - Object.values(perHeir).reduce((s, h) => s + h.computedTaxShare, 0),
   });
+
+  // 13-11.5: 비율(령 §3①1호 나목·2호 분모)이 0 이하라 나누지 못하고 §29·§30을 빼고도 남은 산출세액 — 받은 순재산 비율
+  const naturalPayerIds = heirs.filter((h) => perHeir[h.id]?.isTaxPayer).map((h) => h.id);
+  const unrated = params.legalRatioOnly ? null : allocateUnratedTaxByReceived({
+    perHeir,
+    payerIds: naturalPayerIds,
+    distributableTax,
+    heldByCredits: otherCredit?.held ?? 0,
+    computedTaxShareDenominator,
+    indirectNumerator,
+    indirectDenominator,
+    netShareOf: netShares.shareOf,
+    isFiledOnTime,
+    filingRatePct,
+  });
+
+  const otherCreditLeft = (otherCredit?.unallocated ?? 0) - (unrated ? (otherCredit?.held ?? 0) : 0);
+  if (!params.legalRatioOnly) balanceNegativeTax(perHeir, naturalPayerIds);
 
   // 13-12 보강: §69①1호 — §74 징수유예 상속인별 몫을 ⑭ 기준에서 뺀다(⑬·⑮ = ⑬ − ⑭ 정의는 그대로)
   const cultural = allocateCulturalDeferral({
@@ -695,6 +719,8 @@ export function calcHeirAllocation(
     ...netShares.echo,
     indirectNumerator,
     ...(redistributed ? { clampedTaxBaseShareByHeir: redistributed.clamped } : {}),
+    ...(redistributed?.directSharesScaled ? { directSharesScaled: true as const } : {}),
+    ...(unrated ? { unratedTax: unrated } : {}),
     ...(indirectNumerator < 0 && hasSpecialGift && priorGifts.some((g) => g.specialTreatmentType === undefined)
       ? { negativeIndirectMixedSpecial: true as const }
       : {}),
@@ -710,7 +736,8 @@ export function calcHeirAllocation(
     ...(otherCreditTotal !== undefined ? { otherCreditTotal } : {}),
     ...((otherCredit?.redistributed ?? 0) > 0 ? { otherCreditRedistributed: otherCredit!.redistributed } : {}),
     ...((otherCredit?.zeroShareCredit ?? 0) > 0 ? { otherCreditZeroShare: otherCredit!.zeroShareCredit } : {}),
-    ...((otherCredit?.unallocated ?? 0) > 0 ? { otherCreditUnallocated: otherCredit!.unallocated } : {}),
+    // 받은 재산 비율 배부를 했으면 held 몫은 이미 반영됐다(그만큼 덜 배부) — 「남아 배부하지 못함」이 아니다
+    ...(otherCreditLeft > 0 ? { otherCreditUnallocated: otherCreditLeft } : {}),
     ...((otherCredit?.specialNonRefundable ?? 0) > 0
       ? { specialCreditNonRefundable: otherCredit!.specialNonRefundable }
       : {}),

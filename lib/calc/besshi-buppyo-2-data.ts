@@ -312,8 +312,11 @@ export function buildBuppyo2Data(
         ? Math.floor((legalShareBase * numerator) / legalForColumn.denominator)
         : null;
     const sectionA: Buppyo2SectionA = {
-      // 수유자 카드가 시트를 갖는 것은 자녀 전원의 포기로 상속인이 된 손자녀뿐이다
-      relation: heir.relation === "legatee" ? "손자녀" : heirRelationToDecedentLabel(heir),
+      // 수유자 카드가 시트를 갖는 것은 자녀 전원의 포기로 상속인이 된 손자녀·증손뿐이다
+      relation:
+        heir.relation === "legatee"
+          ? heir.kinshipDegree === 3 ? "증손" : heir.kinshipDegree === 4 ? "고손" : "손자녀"
+          : heirRelationToDecedentLabel(heir),
       name: heir.name?.trim() ?? "",
       residentId: heir.residentNumber?.trim() || undefined,
       legalShareLabel,

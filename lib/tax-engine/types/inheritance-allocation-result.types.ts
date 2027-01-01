@@ -13,6 +13,18 @@ import type { CalculationStep } from "./inheritance-gift.types";
 // 상속인별 배부 결과
 // ============================================================
 
+export interface UnratedTaxEcho {
+  total: number;
+  /** nonPayerGiftBase = 2호 분모 ≤ 0 · nonPositiveIndirectBase = 1호 나목 ≤ 0 */
+  cause: "nonPayerGiftBase" | "nonPositiveIndirectBase";
+  /** 받은 순재산이 모두 0이라 과세가액 상당액(사전증여 포함) 비율로 나눈 경우 true */
+  byTaxableValue: boolean;
+  /** 비율 분모 = Σ perHeir.unratedTaxWeight */
+  weightTotal: number;
+  /** total을 내기 전에 이미 뺀 §29·§30 등 세액공제(표의 ⑬ 공제 행에 없는 몫) */
+  heldByCredits?: number;
+}
+
 export interface HeirTaxBreakdown {
   heirId: string;
   /** 본래상속재산 직접 분배 */
@@ -33,6 +45,14 @@ export interface HeirTaxBreakdown {
   taxBaseShare: number;
   /** 산출세액상당액 (배부대상 산출세액 × 비율, 할증 전) */
   computedTaxShare: number;
+  /** 위 금액 중 상증령 §3① 비율이 0 이하라 받은 순재산 비율로 배부한 몫(결과 unratedTax). 없으면 undefined */
+  unratedTaxShare?: number;
+  /** 위 몫의 비율 분자(받은 순재산 — unratedTax.byTaxableValue면 과세가액 상당액) */
+  unratedTaxWeight?: number;
+  /** ⑬ 합계가 음수가 되지 않게 ⑫c에서 뺀 금액(priorGiftCredit은 뺀 뒤 값). 없으면 undefined */
+  priorGiftCreditTrimmed?: number;
+  /** ⑬ 합계가 음수가 되지 않게 이 사람의 음수 ⑬을 0 쪽으로 올린 금액. 없으면 undefined */
+  negativeTaxRestored?: number;
   /** 세대생략 할증액 (수유자만) */
   generationSkipSurcharge: number;
   /** 사전증여세액공제 */
@@ -253,6 +273,10 @@ export interface HeirAllocationResult {
    * 직접 규정·해석례 없음(확인 필요). 해당 없거나 옛 이력이면 생략.
    */
   clampedTaxBaseShareByHeir?: Record<string, number>;
+  /** 나목 ≤ 0 · 가목 음수 — 직접배부 과세표준을 2호 분모에 맞춰 비율로 줄였다(고지용) */
+  directSharesScaled?: true;
+  /** 상증령 §3① 비율이 0 이하라 받은 순재산 비율로 배부한 산출세액(perHeir.unratedTaxShare). 없으면 생략 */
+  unratedTax?: UnratedTaxEcho;
   /** 가목 음수 · 특례 증여와 일반 증여가 섞임 — 문언 계산을 그대로 했다(고지용) */
   negativeIndirectMixedSpecial?: true;
   /** 가목 음수 · 0 처리를 하면 결정세액이 늘어나 문언 계산을 그대로 했다(고지용) */

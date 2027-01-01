@@ -131,9 +131,9 @@ export function buildAllocationNotices(data: SummaryTableData, finalTax: number)
     if (data.clampedTaxBaseShares.length > 0) {
       const who = data.clampedTaxBaseShares.map((x) => x.label).join(" · ");
       const over = data.clampedTaxBaseShares.reduce((s, x) => s + x.amount, 0);
-      // 산출세액 배부 분모 ≤ 0(unallocatableComputedTax)이면 나눌 비율이 없어 0 처리만 했다
+      // 산출세액 배부 분모 ≤ 0(나눌 비율 없음)이면 0 처리만 했다
       const shared =
-        data.unallocatableComputedTax === null
+        data.unallocatableComputedTax === null && data.unratedTax?.cause !== "nonPayerGiftBase"
           ? `0원으로 보고, 넘는 금액 ${fmt(over)}원은 나머지 사람의 과세표준상당액 비율로 나눠 뺐습니다. 증여세액공제 한도의 비율은 100%를 넘지 않게 했습니다. 이 처리로 상속인별 증여세액공제 한도가 달라지므로 증여세액공제 합계가 음수를 그대로 둔 계산과 다를 수 있습니다.`
           : "0원으로 보았습니다.";
       out.push({
@@ -161,10 +161,46 @@ export function buildAllocationNotices(data: SummaryTableData, finalTax: number)
     });
   }
 
-  if (data.nonPositiveIndirectBase !== null) {
+  if (data.directSharesScaled && data.nonPositiveIndirectBase !== null) {
+    out.push({
+      key: "direct-shares-scaled-note",
+      text: `채무 등이 상속재산가액 이상이라 ${INH.TAXPAYER_SHARE_RATIO}1호 나목이 ${fmt(data.nonPositiveIndirectBase)}원(0 이하)이고 가산한 증여재산의 과세표준이 상속세 과세표준보다 큽니다. 간접배부로 뺄 순재산이 없어, 상속인·수유자의 ⑥ 직접배부 과세표준을 과세표준상당액 합이 비율의 분모(2호)와 같아지도록 비율로 줄였습니다(㉡ 간접배부 음수). 이렇게 나누는 방법을 정한 규정·직접 해석례를 찾지 못했습니다(확인 필요). 결정세액은 그대로입니다.`,
+    });
+  } else if (data.nonPositiveIndirectBase !== null) {
     out.push({
       key: "nonpositive-indirect-base-note",
-      text: `채무 등이 상속재산가액 이상이라 ${INH.TAXPAYER_SHARE_RATIO}1호 나목(상속세 과세가액에서 가산한 증여재산가액을 뺀 금액)이 ${fmt(data.nonPositiveIndirectBase)}원으로 0 이하입니다 — 나목으로 나누는 간접배부를 할 수 없어 상속인별 배분(⑥·⑪)이 결정세액과 맞지 않을 수 있습니다. 상속인별 배분 확인 필요.`,
+      text: `채무 등이 상속재산가액 이상이라 ${INH.TAXPAYER_SHARE_RATIO}1호 나목(상속세 과세가액에서 가산한 증여재산가액을 뺀 금액)이 ${fmt(data.nonPositiveIndirectBase)}원으로 0 이하입니다 — 나목으로 나누는 간접배부를 할 수 없어 상속인별 ⑥ 과세표준 합이 과세표준과 맞지 않을 수 있습니다. 상속인별 배분 확인 필요.`,
+    });
+  }
+
+  if (data.unratedTax !== null) {
+    const u = data.unratedTax;
+    const why =
+      u.cause === "nonPayerGiftBase"
+        ? `상속세 과세표준에서 상속인·수유자가 아닌 자에게 증여한 재산의 과세표준을 빼면 0원 이하라(${INH.TAXPAYER_SHARE_RATIO}2호 — 상속인별 비율의 분모)`
+        : `상속세 과세가액에서 가산한 증여재산가액을 뺀 금액이 0원 이하라(${INH.TAXPAYER_SHARE_RATIO}1호 나목 — 간접배부의 분모)`;
+    const basis = u.byTaxableValue
+      ? "받은 순재산이 모두 0원이어서 과세가액 상당액(사전증여 포함)의 비율"
+      : "받은 순재산(사전증여 제외)의 비율";
+    const who = u.shares.map((x) => `${x.label} ${fmt(x.amount)}원`).join(" · ");
+    out.push({
+      key: "unrated-tax-by-received-note",
+      text: `${why} 남는 산출세액 ${fmt(u.total)}원${u.heldByCredits ? `(세액공제 ${fmt(u.heldByCredits)}원을 뺀 금액)` : ""}은 법령의 비율로 나눌 수 없습니다. 이 금액은 상속인·수유자에게 ${basis}로 ⑪에 배부했습니다: ${who}. 이때의 배부 방법을 정한 규정·직접 해석례를 찾지 못했습니다(확인 필요). 증여세액공제 한도(⑫b)는 이 배부 전의 ⑪로 계산했고, 결정세액은 달라지지 않습니다.`,
+    });
+  }
+
+  if (data.negativeTaxBalance.creditTrimmed > 0 || data.negativeTaxBalance.restored > 0) {
+    const parts = [
+      data.negativeTaxBalance.creditTrimmed > 0
+        ? `⑪ + *4를 넘는 증여세액공제 ⑫c에서 ${fmt(data.negativeTaxBalance.creditTrimmed)}원을 뺐습니다`
+        : "",
+      data.negativeTaxBalance.restored > 0
+        ? `음수인 ⑬을 0원 쪽으로 ${fmt(data.negativeTaxBalance.restored)}원 올렸습니다`
+        : "",
+    ].filter(Boolean);
+    out.push({
+      key: "negative-tax-balanced-note",
+      text: `상속인별 ⑬ 차가감세액 합계가 음수가 되어(결정세액은 0원 밑으로 내려가지 않습니다) 합계를 0원에 맞췄습니다 — ${parts.join(", ")}. 상속인별로 어떻게 나누는지 정한 규정·직접 해석례를 찾지 못했습니다(확인 필요).`,
     });
   }
 

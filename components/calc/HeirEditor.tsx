@@ -354,6 +354,7 @@ export function HeirEditor({ heir, index, deathDate, allHeirs, onUpdate, onRemov
                 renounced: v ? heir.renounced : undefined,
                 // 켜면 직계비속으로 도출하므로 관계 칸 값은 쓰이지 않는다 — 남기지 않는다
                 legateeKinship: v ? undefined : heir.legateeKinship,
+                kinshipDegree: v ? heir.kinshipDegree : undefined,
               })
             }
           />
@@ -549,7 +550,7 @@ export function HeirEditor({ heir, index, deathDate, allHeirs, onUpdate, onRemov
       )}
 
       {/* 촌수 (민법 §1000②) — 표시 조건을 위 「상속인 여부」가 정한다 */}
-      <HeirKinshipDegreeField heir={heir} index={index} set={set} />
+      <HeirKinshipDegreeField heir={heir} allHeirs={allHeirs} index={index} set={set} />
 
       {/* 선순위 상속인이 있는 형제자매·직계존속·4촌·대습 조카 — 사전증여 화면의 「비상속인」과 같은 판정 */}
       {isLowerRankHeir(heir, allHeirs) && (
