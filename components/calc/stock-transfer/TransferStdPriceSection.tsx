@@ -21,6 +21,7 @@
  * 이 블록이 4갈래 **위에 항상** 있으므로 어느 모드에서도 되돌릴 수 있다.
  */
 
+import { useState } from "react";
 import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { CurrencyInput } from "@/components/calc/inputs/CurrencyInput";
@@ -29,6 +30,8 @@ import type { StockTransferFormData } from "@/lib/stores/calc-wizard-stock-store
 import { KiwoomAutoFetchButton } from "./KiwoomAutoFetchButton";
 import { isTransferHaltMode } from "@/lib/calc/stock-acquisition-std-mode";
 import { Pre1MonthClosingPriceTable } from "./Pre1MonthClosingPriceTable";
+import { pre1MonthDailyModePatch } from "@/lib/calc/stock-pre1-month-window";
+import { replacedDirectAverage } from "@/lib/calc/stock-pre1-month-window";
 
 interface TransferStdPriceSectionProps {
   form: StockTransferFormData;
@@ -36,6 +39,7 @@ interface TransferStdPriceSectionProps {
 }
 
 export function TransferStdPriceSection({ form, onChange }: TransferStdPriceSectionProps) {
+  const [replacedAvg, setReplacedAvg] = useState("");
   /*
     양도일 거래정지(§165③)에서는 1개월 종가평균이 법령상 무효다 — 엔진도 쓰지 않고
     ⑧도 검증을 면제한다. 입력칸을 그대로 두면 「넣어도 안 쓰이는 칸」이 되므로 안내로 바꾼다.
@@ -74,7 +78,14 @@ export function TransferStdPriceSection({ form, onChange }: TransferStdPriceSect
         <RadioCardGroup
           name="transferStdInputMode"
           value={inputMode}
-          onChange={(v) => onChange({ transferStdInputMode: v as "direct" | "daily" })}
+          onChange={(v) => {
+            const patch =
+              v === "daily"
+                ? pre1MonthDailyModePatch(form, "transfer", form.transferDate)
+                : { transferStdInputMode: "direct" as const };
+            setReplacedAvg(replacedDirectAverage(form, "transfer", patch));
+            onChange(patch);
+          }}
           tone="emerald"
           layout="inline"
           options={[
@@ -112,7 +123,7 @@ export function TransferStdPriceSection({ form, onChange }: TransferStdPriceSect
           요약줄은 표 안의 것 **하나만** 둔다 — 저장 필드를 읽는 줄과 매 렌더 재계산하는 줄이
           갈렸던 사고가 있었다(제보 2026-09-01: 16,560 vs 16,559).
         */
-        <Pre1MonthClosingPriceTable form={form} onChange={onChange} />
+        <Pre1MonthClosingPriceTable form={form} onChange={onChange} replacedAvg={replacedAvg} />
       )}
     </ToneCard>
   );

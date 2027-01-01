@@ -12,6 +12,7 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, cleanup, waitFor, fireEvent } from "@testing-library/react";
 import { SecurityMetadataBlock } from "@/components/calc/stock-transfer/SecurityMetadataBlock";
 import type { StockTransferFormData } from "@/lib/stores/calc-wizard-stock-store";
+import { createInitialStockFormData } from "@/lib/stores/calc-wizard-stock-store";
 
 vi.mock("@/lib/storage/use-user-profile", () => ({
   useUserProfile: () => ({
@@ -55,6 +56,7 @@ function Harness({
   });
   return (
     <SecurityMetadataBlock
+      form={{ ...createInitialStockFormData(), ...form }}
       securityName={form.securityName}
       securityCode={form.securityCode}
       brokerage=""

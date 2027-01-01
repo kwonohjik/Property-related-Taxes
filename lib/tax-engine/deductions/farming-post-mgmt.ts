@@ -144,7 +144,7 @@ export function farmingPostMgmtDateError(
   input: Pick<FarmingPostMgmtInput, "violation" | "violationDate" | "actDate" | "inheritanceStartDate" | "filingDeadline">,
 ): string | undefined {
   const { violationDate, actDate, inheritanceStartDate, filingDeadline } = input;
-  // 날짜 칸은 월·일을 치는 중에 「…-00」을 올려보낸다 — 달력에 없는 날짜로는 계산하지 않는다
+  // 옛 저장 자료에 「…-00」이 있을 수 있다(2027-01-02 전 날짜 칸) — 달력에 없는 날짜로는 계산하지 않는다
   const dates = [violationDate, inheritanceStartDate, filingDeadline, isJustifiedReasonApplicable(input.violation) ? undefined : actDate];
   if (dates.some((d) => d?.length === 10 && !isRealIsoDate(d))) return "날짜를 확인하세요. 달력에 없는 날짜가 있습니다.";
   const before = (a: string | undefined, b: string | undefined) =>

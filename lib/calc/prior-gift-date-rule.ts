@@ -23,7 +23,7 @@ const dot = (iso: string) => `${iso.replace(/-/g, ".")}.`;
 
 export const PRIOR_GIFT_DATE_REQUIRED_MESSAGE = "증여일을 입력하세요.";
 
-/** 형식은 맞지만 달력에 없는 날짜인가 — 날짜 칸이 한 자리 「0」을 「00」으로 채워 「2013-00-07」이 나올 수 있다 */
+/** 형식은 맞지만 달력에 없는 날짜인가 — 2027-01-02(ST-22) 전 날짜 칸이 저장한 값과 직접 API에 「2013-00-07」이 있을 수 있다 */
 export function isUnrealIsoDate(date: string | undefined): boolean {
   return !!date && ISO.test(date) && !isRealIsoDate(date);
 }

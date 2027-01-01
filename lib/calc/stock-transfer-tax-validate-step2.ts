@@ -66,35 +66,26 @@ import { PRIOR_BIZ_YEAR_MONTHS_RANGE_MESSAGE } from "./stock-transfer-81-4-accru
 import { exitTaxReentryFormIssue } from "./stock-exit-tax-reentry-form";
 import { deemedProfit453FormIssue } from "./stock-deemed-profit-45-3-form";
 import { validateStockTaxedGift } from "./stock-taxed-gift-163-10-form";
-import { isPre1MonthWindowStale, PRE1_MONTH_WINDOW_STALE_MESSAGE } from "./stock-pre1-month-window";
+import { pre1MonthClosingIssue } from "./stock-pre1-month-window";
+import { isYearEndClosingMissing, POST_LISTING_YEAR_END_MISSING_MESSAGE } from "./stock-pre1-month-window";
 import { isTransferHaltMode, usesAcqMonthlyAvg } from "./stock-acquisition-std-mode";
 
 
 
-/**
- * 저장한 일자별 종가의 구간이 지금 구간과 다르면 알린다 (ST-14).
- * 일자별 입력은 화면 평균(날짜로 다시 짝지은 값)과 전송하는 저장 평균이 갈리므로 차단한다.
- * 직접 입력은 사용자가 평균을 손으로 고쳤을 수 있어 경고만 한다.
- */
+/** 저장한 일자별 종가의 구간·평균이 지금 기준과 어긋나면 알린다 (ST-14·16·19) — 판정은 `pre1MonthClosingIssue` */
 function checkStoredClosingWindow(
   form: StockTransferFormData,
   axis: "transfer" | "acquisition",
   errors: StockValidationError[],
 ): void {
   const isAcq = axis === "acquisition";
-  const storedDates = (isAcq ? form.acquisitionPriceDates : form.transferPriceDates) ?? [];
   // 취득일 축의 표는 의제취득일 전 취득이면 의제취득일 구간을 그린다 — Step2와 같은 기준일
   const baseDate = isAcq
     ? resolveStockDeemedDateString(form.acquisitionDate, isSection94_4Form(form)).effectiveDate
     : form.transferDate;
-  const closings = (isAcq ? form.acquisitionPriceClosing : form.transferPriceClosing) ?? [];
-  if (!isPre1MonthWindowStale(storedDates, baseDate, closings)) return;
   const daily = (isAcq ? form.acquisitionStdInputMode : form.transferStdInputMode) === "daily";
-  errors.push({
-    field: daily ? `${axis}PriceClosing` : `${axis}DatePriceAvg1Month`,
-    message: PRE1_MONTH_WINDOW_STALE_MESSAGE,
-    severity: daily ? "error" : "warning",
-  });
+  const issue = pre1MonthClosingIssue(form, axis, baseDate, daily);
+  if (issue) errors.push(issue);
 }
 
 /**
@@ -543,6 +534,16 @@ export function validateStep2Domestic(form: StockTransferFormData): StockValidat
             if (isEmpty(form.naLiabTotalRow8Acq)) errors.push({ field: "naLiabTotalRow8Acq", message: "취득연도 부채총계를 입력하세요", severity: "error" });
             if (isEmpty(form.naShareCountAcq)) errors.push({ field: "naShareCountAcq", message: "취득연도 순자산 주식수를 입력하세요", severity: "error" });
           }
+        }
+
+        // 2027-01-02 전의 키움 조회는 12-29·30 종가를 버렸다(Q-21) — 저장 자료에 남은 빈칸을 알린다
+        if (isYearEndClosingMissing(form.listingPriceDates ?? [], form.listingPriceClosing ?? [])) {
+          const daily = detailMode !== "simple" || (form.listingStdInputMode || "direct") === "daily";
+          errors.push({
+            field: daily ? "listingPriceClosing" : "listingDatePriceAvg1Month",
+            message: POST_LISTING_YEAR_END_MISSING_MESSAGE,
+            severity: "warning",
+          });
         }
 
         // 소칙 §81④ 1호 월할 가산 — 토글 ON 시 (C-4 차단)

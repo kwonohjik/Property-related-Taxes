@@ -1,35 +1,46 @@
 /**
- * year-end-holiday — KRX 납회기간 판정 (year-agnostic).
+ * year-end-holiday — KRX 연말 휴장일(평일) 판정.
  *
- * 사용자 명시 (2026-05-28):
- *   "납회기간은 12월 29일 ~ 12월 31일이야 그러니까 평가 기준일(상속개시일 증여일)이
- *   납회기간에 속하면 기산일은 12월 28일이 되는거야. 12월 28일이 토요일 또는 일요일이면
- *   그 전 거래가 있는 최초일이고"
+ * 사용자 결정 2027-01-02(Q-21): **실제로 쉰 날만** 뺀다. 종전 2026-05-28 지시(12-29~31을 해마다 모두
+ * 비거래일로 보고 12-28을 기산일로 삼는 규칙)를 바꾼 것이다.
  *
- * → MM-DD ∈ {12-29, 12-30, 12-31} 매년 고정. 모든 연도에 적용.
- *   매년 수동 fixture 등록 불필요.
- *   12.28이 토·일·휴장이면 일반 anchor shift 로직(직전 거래일 search)이 자동 처리.
+ * - 2001년부터: 그 해 마지막 평일 하루 (공개 일봉으로 2001~2026년 대조 · 2027년 이후는 예정값)
+ * - 1990~2000년: 해마다 달라 표로 적는다
+ * - 1989년까지: 확인하지 못했다 — 쉰 날로 단정하지 않는다
  *
- * 신년 휴장(1.1·1.2 등)은 본 모듈 범위 외 — KRX 휴장 fixture (isKrxHolidayInFixture) 가 처리.
- *
- * Plan: docs/00-pm/listed-stock-valuation-anchor-shift-fix.plan.md §3-1
+ * 신년 휴장과 공휴일은 `data/krx-holidays.ts`가 맡는다.
+ * 설계: docs/02-design/features/stock-review-medium-G.design.md §1
  */
 
-const YEAR_END_NON_TRADING_MD = new Set(["12-29", "12-30", "12-31"]);
+/** 시세로 확인한 첫 해 — 이보다 앞은 연말 휴장일을 모른다 */
+export const YEAR_END_CONFIRMED_FROM = 1990;
 
-/**
- * 납회기간 여부 — MM-DD year-agnostic.
- *
- * @param iso "YYYY-MM-DD" 형식
- * @returns 12.29 / 12.30 / 12.31 이면 true
- */
-export function isYearEndNonTrading(iso: string): boolean {
-  const m = iso.match(/^\d{4}-(\d{2})-(\d{2})$/);
-  if (!m) return false;
-  return YEAR_END_NON_TRADING_MD.has(`${m[1]}-${m[2]}`);
+/** 1990~2000년에 쉰 연말 평일 (12월 25일은 공휴일이라 뺐다) */
+const CLOSED_BEFORE_2001: Record<number, readonly string[]> = {
+  1990: ["12-27", "12-28", "12-31"],
+  1991: ["12-27", "12-30", "12-31"],
+  1992: ["12-29", "12-30", "12-31"],
+  1993: ["12-29", "12-30", "12-31"],
+  1994: ["12-29", "12-30"],
+  1995: ["12-28", "12-29"],
+  1996: ["12-30", "12-31"],
+  1997: ["12-29", "12-30", "12-31"],
+  1998: ["12-29", "12-30", "12-31"],
+  1999: ["12-29", "12-30", "12-31"],
+  2000: ["12-27", "12-28", "12-29"],
+};
+
+/** 그 해 마지막 평일의 "MM-DD" */
+function lastWeekdayOf(year: number): string {
+  const dow = new Date(Date.UTC(year, 11, 31)).getUTCDay();
+  return `12-${31 - (dow === 0 ? 2 : dow === 6 ? 1 : 0)}`;
 }
 
-/** 납회 라벨 — `nonTradingLabel` 에서 사용 */
-export function yearEndNonTradingLabel(iso: string): string | undefined {
-  return isYearEndNonTrading(iso) ? "납회기간" : undefined;
+/** 연말 휴장일인가 — 주말은 보지 않는다(`isWeekend`가 맡는다). 형식이 틀리면 false */
+export function isYearEndNonTrading(iso: string): boolean {
+  const m = iso.match(/^(\d{4})-(12-\d{2})$/);
+  if (!m) return false;
+  const year = Number(m[1]);
+  if (year < YEAR_END_CONFIRMED_FROM) return false;
+  return year <= 2000 ? CLOSED_BEFORE_2001[year].includes(m[2]) : m[2] === lastWeekdayOf(year);
 }

@@ -28,8 +28,15 @@ import {
   type KiwoomFetchError,
 } from "@/components/calc/KiwoomFetchErrorBadge";
 import { fetchKiwoomWithTimeout } from "@/lib/kiwoom/fetch-with-timeout";
+import {
+  hasStockLinkedValues,
+  isDifferentStock,
+  stockChangeResetPatch,
+} from "@/lib/calc/stock-security-change";
 
 interface SecurityMetadataBlockProps {
+  /** 종목이 바뀌면 비울 값의 출처 (ST-18) */
+  form: StockTransferFormData;
   securityName: string;
   securityCode: string;
   brokerage: string;
@@ -43,6 +50,7 @@ interface SecurityMetadataBlockProps {
 }
 
 export function SecurityMetadataBlock({
+  form,
   securityName,
   securityCode,
   brokerage,
@@ -66,6 +74,25 @@ export function SecurityMetadataBlock({
   const [nameFetchError, setNameFetchError] = useState<KiwoomFetchError | null>(null);
   const [codeFetchError, setCodeFetchError] = useState<KiwoomFetchError | null>(null);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // 코드 칸에 들어올 때의 코드 — 나갈 때 비교한다(타이핑 중에는 비우지 않는다)
+  const codeOnFocusRef = useRef("");
+  // 조회 응답은 최신 onChange로 보낸다 — 나갈 때 잡힌 onChange는 비우기 전 폼으로 대주주를 다시 판정한다
+  const latestOnChangeRef = useRef(onChange);
+  const latestCodeRef = useRef(securityCode);
+  useEffect(() => {
+    latestOnChangeRef.current = onChange;
+    latestCodeRef.current = securityCode;
+  }, [onChange, securityCode]);
+  /** 값을 비운 직후의 종목코드 — 코드가 다시 달라지면 안내를 걷는다 */
+  const [resetNoticeCode, setResetNoticeCode] = useState<string | null>(null);
+
+  /** 종목이 바뀌었으면 그 종목에 딸린 값을 비우는 patch를 앞에 붙인다 (Q-7) */
+  const withStockReset = (prevCode: string, nextCode: string, patch: Partial<StockTransferFormData>) => {
+    if (!isDifferentStock(prevCode, nextCode)) return patch;
+    setResetNoticeCode(hasStockLinkedValues(form) ? nextCode : null);
+    return { ...stockChangeResetPatch(form), ...patch };
+  };
 
   // 초기 hydrate — mode별 데이터 소스 분기
   useEffect(() => {
@@ -195,7 +222,11 @@ export function SecurityMetadataBlock({
         >
           <KiwoomStockNameAutocomplete
             value={securityName}
-            onChange={onChange}
+            onChange={(patch) =>
+              onChange(
+                patch.securityCode === undefined ? patch : withStockReset(securityCode, patch.securityCode, patch),
+              )
+            }
             placeholder="종목명을 입력하세요"
             className={inputClassName}
             onFetchError={setNameFetchError}
@@ -220,8 +251,14 @@ export function SecurityMetadataBlock({
               const v = e.target.value.toUpperCase().replace(/[^0-9A-Z]/g, "").slice(0, 6);
               onChange({ securityCode: v });
             }}
+            onFocus={() => {
+              codeOnFocusRef.current = securityCode;
+            }}
             onBlur={async (e) => {
               const code = e.target.value.toUpperCase().replace(/[^0-9A-Z]/g, "").slice(0, 6);
+              // 조회와 관계없이 먼저 비운다 — 키움 미설정·오류여도 옛 종목 값이 남지 않는다
+              if (isDifferentStock(codeOnFocusRef.current, code)) onChange(withStockReset(codeOnFocusRef.current, code, {}));
+              codeOnFocusRef.current = code;
               if (!/^[0-9A-Z]{6}$/.test(code)) return;
               try {
                 const res = await fetchKiwoomWithTimeout("/api/kiwoom/search", {
@@ -229,6 +266,8 @@ export function SecurityMetadataBlock({
                   headers: { "Content-Type": "application/json" },
                   body: JSON.stringify({ stockCode: code }),
                 });
+                // 조회하는 동안 다른 종목으로 바뀌었으면 옛 종목의 응답이다
+                if (latestCodeRef.current !== code) return;
                 if (!res.ok) {
                   // 실패를 삼키지 않는다 — 원인을 배지로 드러낸다
                   let errCode: unknown;
@@ -248,8 +287,9 @@ export function SecurityMetadataBlock({
                   marketTypeStore: "kospi" | "kosdaq" | "konex" | "";
                   tradingHalt: boolean;
                 };
+                if (latestCodeRef.current !== code) return;
                 setCodeFetchError(null);
-                onChange({
+                latestOnChangeRef.current({
                   securityName: data.stockName || securityName,
                   marketType: data.marketTypeStore || marketType,
                   kiwoomTradingHalt: data.tradingHalt,
@@ -267,6 +307,17 @@ export function SecurityMetadataBlock({
           />
         </FieldCard>
       </div>
+      )}
+      {resetNoticeCode !== null && resetNoticeCode === securityCode && !isFacilityRight && (
+        <p
+          role="status"
+          data-testid="stock-change-reset-notice"
+          className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200"
+        >
+          종목이 바뀌어 이전 종목의 종가평균·일자별 종가·상장일과 발행주식총수·시가총액·보유주식·지분율을 비웠습니다.
+          새 종목의 값을 입력하세요. 1주당 순손익가치·순자산가치와 재무제표 값은 비우지 않았으니, 입력한 값이 있으면 새
+          종목의 값인지 확인하세요.
+        </p>
       )}
     </div>
   );
