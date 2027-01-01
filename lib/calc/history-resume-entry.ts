@@ -87,7 +87,7 @@ export async function resumeCalculationRecord(
      * (`calc-wizard-stock-store.ts:232`) 비우지 않으면 직전 다종목 작업의 종목들이 이
      * 편집에 섞여 합산된다. 다종목 record면 `items`가 목록+편집기로 되돌아온다.
      */
-    const { formData, savedItems } = buildStockResumeState(
+    const { formData, savedItems, filingUnitNotice } = buildStockResumeState(
       record.inputData as Record<string, unknown> | null,
     );
     useStockTransferStore.setState({
@@ -96,6 +96,7 @@ export async function resumeCalculationRecord(
       savedItems,
       // `setState`는 병합이라 명시하지 않으면 직전 합산 진입의 안내가 남는다
       aggregateEntryNotice: null,
+      filingUnitNotice,
       result: null,
       aggregateResult: null,
       error: null,

@@ -14,6 +14,7 @@ import type {
   StockTransferResult,
 } from "./types/stock-transfer.types";
 import type { classifyStockTransfer } from "./stock-classification";
+import { STOCK_MANUAL_PENALTY_EXEMPT_NOTICE } from "./stock-filing-unit";
 
 export function applyExemptZeroing(
   result: StockTransferResult,
@@ -36,6 +37,10 @@ export function applyExemptZeroing(
     latePaymentPenalty: 0,
     electronicFilingCredit: 0,
     determinedTax: 0,
+    // 직접 입력(Q-12)도 적용하지 않는다 — 조용히 버리지 않고 알린다
+    ...(result.manualPenalty
+      ? { manualPenalty: undefined, warnings: [...result.warnings, STOCK_MANUAL_PENALTY_EXEMPT_NOTICE] }
+      : {}),
     // 중간 산식값(transferPrice·acquisitionPrice·transferIncome·basicDeduction·
     // taxBase·calculatedTax·appliedRate·valuationDetail·postListingDetail 등)은
     // result에 그대로 보존되어 echo

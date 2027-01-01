@@ -24,6 +24,7 @@ import { activeSplitAcquisition } from "./stock-actual-acquisition";
 import { buildSplitAcquisitionDetail } from "./stock-split-acquisition";
 import { computeInformationalAcquisition } from "./exempt-informational-acquisition";
 import { calcSecuritiesTransactionTax } from "./securities-transaction-tax";
+import { STOCK_MANUAL_PENALTY_EXEMPT_NOTICE } from "./stock-filing-unit";
 
 /** 분할 모드 활성 여부 — 비과세 분기에서도 lot 검산용 echo가 필요 */
 function isSplitMode(input: StockTransferInput): boolean {
@@ -159,7 +160,10 @@ export function buildExemptResult(
 
     appliedThreshold: buildAppliedThreshold(input, classification),
 
-    warnings: classification.warnings,
+    warnings:
+      input.manualFilingPenalty !== undefined || input.manualLatePaymentPenalty !== undefined
+        ? [...classification.warnings, STOCK_MANUAL_PENALTY_EXEMPT_NOTICE]
+        : classification.warnings,
     appliedRules:
       splitAcquisitionDetail || lotSplitAcquisitionDetails.length > 0
         ? [...classification.appliedRules, "§163①5호분할취득원가" as const]

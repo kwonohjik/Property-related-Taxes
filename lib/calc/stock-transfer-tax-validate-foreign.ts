@@ -33,6 +33,7 @@ import { FOREIGN_STOCK_FTC_RATE_REQUIRED } from "./foreign-stock-fx-limits";
 import { appendForeignCarryoverBody } from "./stock-transfer-tax-api-carryover";
 import { isForeignCarryoverForm } from "./stock-foreign-carryover";
 import { parseFloatOrUndef, parseIntOrUndef } from "./stock-transfer-tax-api-parse";
+import { stockManualPenaltyErrors } from "./stock-manual-penalty-validate";
 
 function isEmpty(s: string | undefined): boolean {
   return !s || s.trim() === "";
@@ -400,6 +401,8 @@ export function validateStep3Foreign(form: StockTransferFormData): StockValidati
   if (form.marketType !== "foreign_stock") return [];
   const errors: StockValidationError[] = [];
 
+  errors.push(...stockManualPenaltyErrors(form));
+
   // 기한 후 신고 감면(§48②2호)은 신고일로 정해진다 — 국내 단계는 신고일이 늘 필수다
   if (form.filingViolation === "non_report" && isEmpty(form.filingDate)) {
     errors.push({ field: "filingDate", message: "신고일을 입력하세요", severity: "error" });
@@ -410,7 +413,7 @@ export function validateStep3Foreign(form: StockTransferFormData): StockValidati
    * 국외주식은 그 함수에 닿기 전에 이 함수로 돌아가서(:122) 이 검증이 빠져 있었다 — 기한 없이 미납세액만
    * 넣으면 가산세가 조용히 0이었다(2026-09-30).
    */
-  if (parseF(form.unpaidTax ?? "") > 0 && isEmpty(form.paymentDeadline)) {
+  if (!form.latePaymentPenaltyManual && parseF(form.unpaidTax ?? "") > 0 && isEmpty(form.paymentDeadline)) {
     errors.push({
       field: "paymentDeadline",
       message: "납부지연가산세를 계산하려면 법정납부기한을 입력하세요 (경과일수 기산점입니다).",

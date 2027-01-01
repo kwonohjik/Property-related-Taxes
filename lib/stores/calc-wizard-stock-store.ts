@@ -63,9 +63,12 @@ export { createInitialStockFormData, deriveAcquisitionStdMode };
 import { normalizeStockFormData } from "./calc-wizard-stock-normalize";
 export { normalizeStockFormData };
 import {
-  alignStockFilingUnit,
   applyStockFilingUnitSync,
   pickStockFilingUnitSync,
+  reconcileStockFilingUnit,
+  STOCK_FILING_DATE_KEYS,
+  STOCK_FILING_UNIT_SYNC_KEYS,
+  type StockFilingUnitNotice,
 } from "./calc-wizard-stock-filing-unit";
 
 // ============================================================
@@ -79,12 +82,10 @@ import {
  * 갖는 것은 성립하지 않는다(하나의 양도소득과세표준 신고서다). 매번 다시 입력하게 하면
  * 사용자가 종목별로 다른 값을 넣어 **가산세가 종목마다 달라지는** 잘못된 결과가 나온다.
  *
- * · `filingType`·`filingDate` — 예정/확정/수정 신고와 그 날짜
+ * 신고일·신고 유형·가산세·기납부 칸은 `STOCK_FILING_UNIT_SYNC_KEYS`(편집기에서 바꾸면 확정 종목에도 닿는 목록)를
+ * 그대로 승계한다. 그 밖에 아래를 더 이어받는다.
+ *
  * · `isElectronicFiling` — 조특법 §104의8 전자신고 세액공제(합산 1회)
- * · `filingViolation`·`isFraudulent`·`isInternationalTransaction` — 국세기본법 §47의2~4 가산세 게이트
- * · `lateFilingNotified` — §48②2호·3호라목 감면 배제(「결정할 것을 미리 알고」)
- * · `preliminaryPaidTax`·`preliminaryPaidLocalTax` — §111③ 확정신고 기납부세액 정산.
- *   신고 1건에서 한 번 빼는 값이라 종목마다 다른 값을 갖는 것이 성립하지 않는다.
  * · `realEstateGroupBasicDeductionUsed` — §103①1호(부동산 그룹) 기소진액
  * · `foreignTaxMethod` — §118의6① 세액공제(1호)/필요경비 산입(2호) **택일**. 2026-09-01 추가:
  *   법문이 「다음 각 호의 방법 중 **하나를 선택**하여 적용할 수 있다」이고 1호 산식의 A·C가
@@ -95,15 +96,8 @@ function carryFilingFields(prev: StockTransferFormData): StockTransferFormData {
   const fresh = createInitialStockFormData();
   return {
     ...fresh,
-    filingType: prev.filingType,
-    filingDate: prev.filingDate,
+    ...pickStockFilingUnitSync(prev, STOCK_FILING_UNIT_SYNC_KEYS),
     isElectronicFiling: prev.isElectronicFiling,
-    filingViolation: prev.filingViolation,
-    isFraudulent: prev.isFraudulent,
-    isInternationalTransaction: prev.isInternationalTransaction,
-    lateFilingNotified: prev.lateFilingNotified,
-    preliminaryPaidTax: prev.preliminaryPaidTax,
-    preliminaryPaidLocalTax: prev.preliminaryPaidLocalTax,
     realEstateGroupBasicDeductionUsed: prev.realEstateGroupBasicDeductionUsed,
     foreignTaxMethod: prev.foreignTaxMethod,
   };
@@ -143,6 +137,8 @@ export interface StockTransferStoreState {
    * 위반 선언이나 미납세액이 있던 종목명. 합산 진입이 아니면 `null`.
    */
   aggregateEntryNotice: { clearedFrom: string[] } | null;
+  /** 저장분의 종목마다 다른 가산세 값을 하나로 맞췄다는 안내(ST-55). 맞춘 것이 없으면 `null` */
+  filingUnitNotice: StockFilingUnitNotice | null;
   result: StockTransferResult | null;
   /** 다종목 계산 결과 (savedItems.length > 0 일 때) */
   aggregateResult: StockTransferAggregateResult | null;
@@ -165,6 +161,8 @@ export interface StockTransferStoreActions {
   editSavedItem: (index: number) => void;
   /** 목록에서 종목을 제거한다. */
   removeSavedItem: (index: number) => void;
+  /** 가산세 맞춤 안내를 닫는다 */
+  dismissFilingUnitNotice: () => void;
 }
 
 type StockTransferStore = StockTransferStoreState & StockTransferStoreActions;
@@ -181,6 +179,7 @@ export const useStockTransferStore = create<StockTransferStore>()(
       formData: createInitialStockFormData(),
       savedItems: [],
       aggregateEntryNotice: null,
+      filingUnitNotice: null,
       result: null,
       aggregateResult: null,
       error: null,
@@ -209,6 +208,7 @@ export const useStockTransferStore = create<StockTransferStore>()(
           formData: createInitialStockFormData(),
           savedItems: [],
           aggregateEntryNotice: null,
+          filingUnitNotice: null,
           result: null,
           aggregateResult: null,
           error: null,
@@ -231,7 +231,10 @@ export const useStockTransferStore = create<StockTransferStore>()(
           // 편집 중이던 종목은 잃지 않는다 — 목록 끝으로 확정하고 대상만 편집기로 올린다.
           const rest = state.savedItems.filter((_, i) => i !== index);
           // 신고 단위 값은 편집기 값으로 맞추되, 편집기 신고일이 비어 있으면 확정 종목에 남은 값을 잃지 않게 그쪽을 쓴다
-          const unit = pickStockFilingUnitSync(state.formData.filingDate ? state.formData : target);
+          const unit = pickStockFilingUnitSync(
+            state.formData.filingDate ? state.formData : target,
+            STOCK_FILING_DATE_KEYS,
+          );
           return {
             savedItems: applyStockFilingUnitSync([...rest, state.formData], unit),
             formData: { ...target, ...unit },
@@ -239,6 +242,8 @@ export const useStockTransferStore = create<StockTransferStore>()(
             aggregateResult: null,
           };
         }),
+
+      dismissFilingUnitNotice: () => set({ filingUnitNotice: null }),
 
       removeSavedItem: (index) =>
         set((state) => ({
@@ -255,6 +260,7 @@ export const useStockTransferStore = create<StockTransferStore>()(
         formData: state.formData,
         savedItems: state.savedItems,
         aggregateEntryNotice: state.aggregateEntryNotice,
+        filingUnitNotice: state.filingUnitNotice,
       }),
       onRehydrateStorage: () => (state) => {
         if (state) {
@@ -264,10 +270,14 @@ export const useStockTransferStore = create<StockTransferStore>()(
           state.formData = normalizeStockFormData(state.formData);
           // ③ 다종목 목록도 **각 항목마다** normalize한다. 구형 sessionStorage에는 이 키가
           //    아예 없으므로 `?? []` 가드가 필수다([[feedback_new_asset_field_stale_sessionstorage_guard]]).
-          state.savedItems = alignStockFilingUnit(
-            state.formData,
+          // 종목마다 다른 신고 값(옛 저장분)은 하나로 맞추고 알린다. 새로 맞춘 것이 없으면 저장된 안내를 남긴다.
+          const unit = reconcileStockFilingUnit(
             (state.savedItems ?? []).map(normalizeStockFormData),
+            state.formData,
           );
+          state.formData = unit.formData;
+          state.savedItems = unit.savedItems;
+          state.filingUnitNotice = unit.notice ?? state.filingUnitNotice ?? null;
           state.aggregateEntryNotice = state.aggregateEntryNotice ?? null;
         }
       },

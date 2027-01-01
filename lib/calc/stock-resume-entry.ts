@@ -17,13 +17,18 @@ import {
   normalizeStockFormData,
   type StockTransferFormData,
 } from "@/lib/stores/calc-wizard-stock-store";
-import { alignStockFilingUnit } from "@/lib/stores/calc-wizard-stock-filing-unit";
+import {
+  reconcileStockFilingUnit,
+  type StockFilingUnitNotice,
+} from "@/lib/stores/calc-wizard-stock-filing-unit";
 
 export interface StockResumeState {
   /** 편집기에 올릴 종목 — 다종목이면 **마지막** 항목 */
   formData: StockTransferFormData;
   /** 확정 목록 — 다종목이면 앞 N-1건, 단건이면 **빈 배열** */
   savedItems: StockTransferFormData[];
+  /** 종목마다 다른 가산세 값을 맞췄다는 안내 — 맞춘 것이 없으면 `null` */
+  filingUnitNotice: StockFilingUnitNotice | null;
 }
 
 /**
@@ -43,9 +48,10 @@ export function buildStockResumeState(
   if (Array.isArray(items) && items.length > 0) {
     const normalized = items.map((item) => normalizeStockFormData(item));
     const formData = normalized[normalized.length - 1];
-    // 신고일이 종목마다 갈린 저장분은 편집기 값에 맞춘다
-    return { savedItems: alignStockFilingUnit(formData, normalized.slice(0, -1)), formData };
+    // 신고일·가산세가 종목마다 갈린 저장분은 하나로 맞춘다
+    const { notice, ...unit } = reconcileStockFilingUnit(normalized.slice(0, -1), formData);
+    return { ...unit, filingUnitNotice: notice };
   }
 
-  return { savedItems: [], formData: normalizeStockFormData(input) };
+  return { savedItems: [], formData: normalizeStockFormData(input), filingUnitNotice: null };
 }

@@ -41,6 +41,7 @@ import { facilityStepErrors } from "./stock-transfer-tax-validate-facility";
 import { isFacilityRightForm } from "./stock-facility-right-form";
 import { judgeSplitSalePeriods, splitSalePeriodMessage, splitSalePeriodFacts } from "./stock-split-sale-period-gate";
 import { stockLateFilingWithinDeadlineErrors } from "./stock-late-filing-validate";
+import { stockManualPenaltyErrors } from "./stock-manual-penalty-validate";
 
 export interface StockValidationError {
   field: string;
@@ -151,7 +152,11 @@ function validateStep3Own(form: StockTransferFormData): StockValidationError[] {
   if (form.marketType === "exit_tax") return validateStep3ExitTax(form);
 
   const isFacility = isFacilityRightForm(form);
-  const errors: StockValidationError[] = isFacility ? facilityStepErrors(form, 3) : [];
+  // 납부지연가산세를 직접 입력하면 자동 계산이 필요 없어 법정납부기한을 요구하지 않는다(켜고 비운 칸은 따로 막는다)
+  const errors: StockValidationError[] = isFacility
+    ? facilityStepErrors(form, 3).filter((e) => !(form.latePaymentPenaltyManual && e.field === "paymentDeadline"))
+    : [];
+  errors.push(...stockManualPenaltyErrors(form));
 
   // 분할 매도 건이 예정신고 기간(§105①)을 넘는가 — 신고 유형 칸에서 고친다(Step1 은 연도·대주주 축)
   if (!isFacility && form.lotsMode === "split") {
@@ -182,7 +187,12 @@ function validateStep3Own(form: StockTransferFormData): StockValidationError[] {
    * 엔진이 **조용히 0을 반환**하므로, 「입력했는데 안 잡힌다」가 되지 않게 여기서 막는다
    * (자동 fallback 금지 — 미입력은 검증 오류로 차단).
    */
-  if (!isFacility && amountOf(form.unpaidTax) > 0 && isEmpty(form.paymentDeadline)) {
+  if (
+    !isFacility &&
+    !form.latePaymentPenaltyManual &&
+    amountOf(form.unpaidTax) > 0 &&
+    isEmpty(form.paymentDeadline)
+  ) {
     errors.push({
       field: "paymentDeadline",
       message: "납부지연가산세를 계산하려면 법정납부기한을 입력하세요 (경과일수 기산점입니다).",

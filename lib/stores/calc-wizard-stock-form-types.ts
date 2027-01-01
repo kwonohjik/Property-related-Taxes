@@ -396,6 +396,13 @@ export interface StockTransferFormData
   paymentDeadline: string;
   /** 실제 납부일 "YYYY-MM-DD" — 미입력 시 오늘 기준 */
   actualPaymentDate: string;
+  /** 신고불성실가산세 직접 입력(Q-12) — 켜면 금액이 자동 계산을 대신한다. 3중 패턴 default: false */
+  filingPenaltyManual: boolean;
+  /** 직접 입력 금액(원). 빈값 ≠ 0 — 켜고 비우면 ⑧이 막는다 */
+  filingPenaltyManualAmount: string;
+  /** 납부지연가산세 직접 입력. 3중 패턴 default: false */
+  latePaymentPenaltyManual: boolean;
+  latePaymentPenaltyManualAmount: string;
 
   // ── §103① 기본공제 그룹 ──
   realEstateGroupBasicDeductionUsed: string;  // 3중 패턴 default: "0"

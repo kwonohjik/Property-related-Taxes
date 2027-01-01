@@ -17,6 +17,9 @@ import type { StockTransferResult } from "@/lib/tax-engine/stock-transfer/types/
 import { STOCK } from "@/lib/tax-engine/legal-codes/stock";
 import { isOtherAssetStock } from "@/components/calc/stock-transfer/StockFilingFormLabels";
 import { StockLateFilingLines } from "@/components/calc/results/StockLateFilingLines";
+import { StockManualPenaltyBadge } from "@/components/calc/results/StockManualPenaltyLines";
+import { StockManualFilingAutoLines } from "@/components/calc/results/StockManualPenaltyLines";
+import { StockManualLateAutoLines } from "@/components/calc/results/StockManualPenaltyLines";
 
 function fmt(n: number): string {
   return n.toLocaleString("ko-KR");
@@ -35,10 +38,14 @@ export function StockTransferPenaltySection({
   isFraudulent,
   isInternationalTransaction,
 }: PenaltyDetailCardProps) {
+  // 직접 입력(Q-12)은 0을 적용해도 표시가 남아야 한다
+  const manualFiling = result.manualPenalty?.filing;
+  const manualLate = result.manualPenalty?.late;
   if (
     result.underReportPenalty <= 0 &&
     result.latePaymentPenalty <= 0 &&
-    result.electronicFilingCredit <= 0
+    result.electronicFilingCredit <= 0 &&
+    !result.manualPenalty
   ) {
     return null;
   }
@@ -77,6 +84,9 @@ export function StockTransferPenaltySection({
         : isNonReport
           ? "국세기본법 §47조의2 ①2호 — 일반 무신고 20%"
           : "국세기본법 §47조의3 ①2호 — 일반 과소신고 10%";
+  /** 매트릭스의 「적용한 분기」 강조 — 직접 입력이면 적용한 금액이 어느 분기의 것도 아니다 */
+  const applied = (on: boolean) =>
+    on && !manualFiling ? "bg-rose-100/40 font-semibold dark:bg-rose-900/40" : "";
 
   return (
     <div className="space-y-3">
@@ -84,7 +94,21 @@ export function StockTransferPenaltySection({
       <div className="rounded-xl border border-rose-200 bg-rose-50/60 px-5 py-4 space-y-2 dark:bg-rose-950/40">
         <p className="font-semibold text-rose-800 text-sm dark:text-rose-200">가산세·공제 상세</p>
         <div className="divide-y divide-rose-100 text-sm">
-          {result.underReportPenalty > 0 && (
+          {manualFiling && (
+            <div data-testid="stock-penalty-manual-filing" className="flex justify-between py-2">
+              <span className="text-rose-700 dark:text-rose-400">
+                신고불성실 가산세
+                <StockManualPenaltyBadge />
+                <StockManualFilingAutoLines
+                  filing={manualFiling}
+                  ratePercent={underRate}
+                  className="mt-0.5 text-xs text-rose-700 dark:text-rose-400"
+                />
+              </span>
+              <span className="font-medium text-rose-900 dark:text-rose-200">{fmt(result.underReportPenalty)}</span>
+            </div>
+          )}
+          {!manualFiling && result.underReportPenalty > 0 && (
             <div className="flex justify-between py-2">
               <span className="text-rose-700 dark:text-rose-400">
                 {isNonReport ? "무신고" : "과소신고"} 가산세{split ? " (가목·나목 혼합)" : ` (${underRate}%)`}
@@ -116,7 +140,20 @@ export function StockTransferPenaltySection({
               <span className="font-medium text-rose-900 dark:text-rose-200">{fmt(result.underReportPenalty)}</span>
             </div>
           )}
-          {result.latePaymentPenalty > 0 && (
+          {manualLate && (
+            <div data-testid="stock-penalty-manual-late" className="flex justify-between py-2">
+              <span className="text-rose-700 dark:text-rose-400">
+                납부지연 가산세
+                <StockManualPenaltyBadge />
+                <StockManualLateAutoLines
+                  late={manualLate}
+                  className="mt-0.5 text-xs text-rose-700 dark:text-rose-400"
+                />
+              </span>
+              <span className="font-medium text-rose-900 dark:text-rose-200">{fmt(result.latePaymentPenalty)}</span>
+            </div>
+          )}
+          {!manualLate && result.latePaymentPenalty > 0 && (
             <div className="flex justify-between py-2">
               <span className="text-rose-700 dark:text-rose-400">납부지연 가산세 (국세기본법 §47조의4)</span>
               <span className="font-medium text-rose-900 dark:text-rose-200">{fmt(result.latePaymentPenalty)}</span>
@@ -143,7 +180,9 @@ export function StockTransferPenaltySection({
           <div className="flex-1">
             <p className="font-semibold text-rose-800 text-sm dark:text-rose-200">가산세 분기 안내</p>
             <p className="text-xs text-rose-700 mt-1 dark:text-rose-300">
-              현재 적용된 분기:{" "}
+              {manualFiling
+                ? "신고불성실가산세는 직접 입력한 금액을 적용했습니다. 자동 계산의 분기: "
+                : "현재 적용된 분기: "}
               <strong className="text-rose-900 dark:text-rose-200">{underBasis}</strong>
             </p>
           </div>
@@ -161,37 +200,37 @@ export function StockTransferPenaltySection({
               </tr>
             </thead>
             <tbody className="divide-y divide-rose-50">
-              <tr className={isUnderReport && !isFraud ? "bg-rose-100/40 font-semibold dark:bg-rose-900/40" : ""}>
+              <tr className={applied(isUnderReport && !isFraud)}>
                 <td className="px-3 py-2 text-slate-700 dark:text-slate-300">일반 과소신고</td>
                 <td className="px-3 py-2 text-center font-mono">10%</td>
                 <td className="px-3 py-2 text-slate-600 dark:text-slate-400">국세기본법 §47조의3 ①2호</td>
                 <td className="px-3 py-2 text-slate-600 dark:text-slate-400">신고한 세액이 신고하여야 할 세액보다 적은 경우</td>
               </tr>
-              <tr className={isNonReport && !isFraud ? "bg-rose-100/40 font-semibold dark:bg-rose-900/40" : ""}>
+              <tr className={applied(isNonReport && !isFraud)}>
                 <td className="px-3 py-2 text-slate-700 dark:text-slate-300">일반 무신고</td>
                 <td className="px-3 py-2 text-center font-mono">20%</td>
                 <td className="px-3 py-2 text-slate-600 dark:text-slate-400">국세기본법 §47조의2 ①2호</td>
                 <td className="px-3 py-2 text-slate-600 dark:text-slate-400">법정 신고기한까지 신고서 미제출</td>
               </tr>
-              <tr className={isFraud && !isIntl && isUnderReport ? "bg-rose-100/40 font-semibold dark:bg-rose-900/40" : ""}>
+              <tr className={applied(isFraud && !isIntl && isUnderReport)}>
                 <td className="px-3 py-2 text-slate-700 dark:text-slate-300">부정행위 과소</td>
                 <td className="px-3 py-2 text-center font-mono">40%</td>
                 <td className="px-3 py-2 text-slate-600 dark:text-slate-400">국세기본법 §47조의3 ①1호 가목</td>
                 <td className="px-3 py-2 text-slate-600 dark:text-slate-400">부정행위(허위 증빙 등) 동반 과소신고</td>
               </tr>
-              <tr className={isFraud && !isIntl && isNonReport ? "bg-rose-100/40 font-semibold dark:bg-rose-900/40" : ""}>
+              <tr className={applied(isFraud && !isIntl && isNonReport)}>
                 <td className="px-3 py-2 text-slate-700 dark:text-slate-300">부정행위 무신고</td>
                 <td className="px-3 py-2 text-center font-mono">40%</td>
                 <td className="px-3 py-2 text-slate-600 dark:text-slate-400">국세기본법 §47조의2 ①1호</td>
                 <td className="px-3 py-2 text-slate-600 dark:text-slate-400">부정행위 동반 무신고</td>
               </tr>
-              <tr className={isFraud && isIntl && isUnderReport ? "bg-rose-100/40 font-semibold dark:bg-rose-900/40" : ""}>
+              <tr className={applied(isFraud && isIntl && isUnderReport)}>
                 <td className="px-3 py-2 text-slate-700 dark:text-slate-300">역외 + 부정 과소</td>
                 <td className="px-3 py-2 text-center font-mono">60%</td>
                 <td className="px-3 py-2 text-slate-600 dark:text-slate-400">국세기본법 §47조의3 ①1호 가목 (괄호)</td>
                 <td className="px-3 py-2 text-slate-600 dark:text-slate-400">역외거래에서 발생한 부정행위로 인한 과소신고</td>
               </tr>
-              <tr className={isFraud && isIntl && isNonReport ? "bg-rose-100/40 font-semibold dark:bg-rose-900/40" : ""}>
+              <tr className={applied(isFraud && isIntl && isNonReport)}>
                 <td className="px-3 py-2 text-slate-700 dark:text-slate-300">역외 + 부정 무신고</td>
                 <td className="px-3 py-2 text-center font-mono">60%</td>
                 <td className="px-3 py-2 text-slate-600 dark:text-slate-400">국세기본법 §47조의2 ①1호 (괄호)</td>

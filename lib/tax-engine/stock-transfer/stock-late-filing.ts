@@ -105,7 +105,7 @@ export interface StockLateFilingAxis {
 }
 
 const SPLIT_NOTICE =
-  "합산하는 종목·매도 건의 법정신고기한이 서로 달라(또는 아직 지나지 않은 것이 있어) 기한이 지난 것의 감면율 중 가장 낮은 것을 신고 전체에 적용했습니다. 종목별로 감면을 나누어 적용하는지는 확인 필요.";
+  "합산하는 종목·매도 건의 법정신고기한이 서로 달라(또는 아직 지나지 않은 것이 있어) 기한이 지난 것의 감면율 중 가장 낮은 것을 신고 전체에 적용했습니다. 종목별로 감면을 나누어 적용하는지는 확인 필요. 직접 계산한 금액은 신고 단계의 「신고불성실가산세 직접 입력」에 적으면 그 금액을 씁니다.";
 
 /** 세액이 있는 종목은 모두 기한 이내인데 기한이 지난 종목(차손·비과세·기본공제 이하)이 함께 있어 ⑧·⑫를 지난 신고 */
 export const TAXABLE_WITHIN_DEADLINE_NOTICE =
@@ -130,7 +130,7 @@ export function isTaxableUnitWithinDeadline(
 /**
  * 신고 1건의 감면 입력 — **무신고**이고 신고일이 있을 때만.
  *
- * 🔑 **어느 기한을 쓰는지는 이 함수만 정한다**(Q-A 미정): 법정신고기한이 지난 종목 중 감면율이 가장 낮은 것.
+ * 🔑 **어느 기한을 쓰는지는 이 함수만 정한다**(Q-22 확정): 법정신고기한이 지난 종목 중 감면율이 가장 낮은 것.
  *    감면율이 갈리거나 기한이 남은 종목이 있으면 확인 필요 고지를 붙인다. 모든 종목이 기한 이내면 감면 축이 없다
  *    (⑧·⑫가 그 신고를 막는다. 세액 없는 종목만 기한이 지난 합산은 `isTaxableUnitWithinDeadline`이 먼저 거른다).
  *
@@ -139,7 +139,7 @@ export function isTaxableUnitWithinDeadline(
 export function pickStockLateFiling(
   axis: StockLateFilingAxis,
   unit: readonly StockDeadlineFacts[],
-): { lateFiling?: LateFilingReductionInput; ruleRef?: string; notice?: string } {
+): { lateFiling?: LateFilingReductionInput; ruleRef?: string; notice?: string; rateSplit?: true } {
   const filingDate = axis.filingDate;
   if (axis.filingViolation !== "non_report" || !filingDate) return {};
 
@@ -170,5 +170,6 @@ export function pickStockLateFiling(
     lateFiling: lowest.lateFiling,
     ruleRef: lowest.reduction.ruleRef,
     ...(notice ? { notice } : {}),
+    ...(split ? { rateSplit: true as const } : {}),
   };
 }

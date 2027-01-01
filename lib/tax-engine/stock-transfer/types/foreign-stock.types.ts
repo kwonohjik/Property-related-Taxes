@@ -13,6 +13,7 @@
  */
 
 import type { StockLateFilingEcho } from "../stock-late-filing";
+import type { StockManualPenaltyEcho } from "../stock-filing-unit";
 
 // ============================================================
 // FS-09 분할 수령 항목 — 장기할부조건이면 영 §178의5②(양도일 환율 1회), 아니면 ①(수령일별)
@@ -270,6 +271,10 @@ export type ForeignStockInput = {
   paymentDeadline?: Date;
   /** 실제 납부일 */
   actualPaymentDate?: Date;
+  /** 신고불성실가산세 직접 입력(Q-12) — 값이 있으면 자동 금액 대신 쓴다(0도 값). 위반 선언이 있어야 적용 */
+  manualFilingPenalty?: number;
+  /** 납부지연가산세 직접 입력 — 미납세액·기한이 없어도 적용 */
+  manualLatePaymentPenalty?: number;
 };
 
 /**
@@ -293,7 +298,7 @@ export type ForeignCarryoverDetail = {
 // 해외주식 Result (PR-4A)
 // ============================================================
 
-export type ForeignStockResult = StockLateFilingEcho & {
+export type ForeignStockResult = StockLateFilingEcho & StockManualPenaltyEcho & {
   /**
    * 과세 분류
    * "foreign_stock": 납세의무 충족 정상 과세

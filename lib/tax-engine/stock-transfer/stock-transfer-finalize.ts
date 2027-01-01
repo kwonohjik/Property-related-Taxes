@@ -39,12 +39,13 @@ import {
   type StockDeadlineFacts,
   type StockLateFilingEcho,
 } from "./stock-late-filing";
+import { applyStockManualPenalty, type StockManualPenaltyEcho } from "./stock-filing-unit";
 import { resolveLatePaymentPeriod } from "@/lib/tax-engine/late-payment-period";
 import { todayKstDate } from "@/lib/korean-law/today";
 import { floorTen, floorLocalTax, calcElectronicFilingCredit } from "./stock-transfer-helpers";
 import { isElectronicFilingCreditApplicable } from "@/lib/tax-engine/data/electronic-filing-credit-scope";
 
-export interface FinalizeStockResult {
+export interface FinalizeStockResult extends StockManualPenaltyEcho {
   underReportPenalty: number;
   latePaymentPenalty: number;
   electronicFilingCredit: number;
@@ -128,6 +129,10 @@ export interface FilingAxisFields {
   filingDate?: Date;
   /** 「결정할 것을 미리 알고」 — 감면 배제 */
   lateFilingNotified?: boolean;
+  /** 신고불성실가산세 직접 입력 — 값이 있으면 자동 금액 대신 쓴다(0도 값) */
+  manualFilingPenalty?: number;
+  /** 납부지연가산세 직접 입력 */
+  manualLatePaymentPenalty?: number;
 }
 
 /** 신고불성실가산세 결과 — 신고 단위 1회 산정용으로 aggregate 도 쓴다 */
@@ -265,12 +270,20 @@ export function finalizeStockTax(
   const filing = computeStockFilingPenalty(determinedTax, input, deadlineFactsBySale(input));
 
   // STEP 10.5: 납부지연 가산세
-  const latePaymentPenalty = computeStockLatePaymentPenalty(input);
+  // 직접 입력(Q-12)은 자동 계산을 끝까지 한 뒤 덮는다
+  const applied = applyStockManualPenalty(input, {
+    filing: filing.penalty,
+    late: computeStockLatePaymentPenalty(input),
+    penaltyBase: filing.penaltyBase,
+    ruleRef: filing.ruleRef,
+    fraudSplit: filing.fraudSplit,
+    lateFilingEcho: filing.lateFilingEcho,
+  });
 
   // 최종세액 = 결정세액 + 가산세 (10원 미만 절사 — 국고금 관리법 §47①)
   const finalTax = Math.max(
     0,
-    floorTen(determinedTax + filing.penalty + latePaymentPenalty),
+    floorTen(determinedTax + applied.filing + applied.late),
   );
 
   // STEP 12: 지방소득세 = 산출세액 × 10% + 10원 미만 절사 (§47③ 지자체 준용)
@@ -278,14 +291,15 @@ export function finalizeStockTax(
   const localIncomeTax = floorLocalTax(Math.floor(localBasisTax * 0.10));
 
   return {
-    underReportPenalty: filing.penalty,
-    latePaymentPenalty,
+    underReportPenalty: applied.filing,
+    latePaymentPenalty: applied.late,
     electronicFilingCredit,
     determinedTax,
     finalTax,
     localIncomeTax,
-    penaltyBase: filing.penaltyBase,
-    ...(filing.fraudSplit ? { fraudSplit: filing.fraudSplit } : {}),
-    ...(filing.lateFilingEcho ? { lateFilingEcho: filing.lateFilingEcho } : {}),
+    ...(applied.penaltyBase !== undefined ? { penaltyBase: applied.penaltyBase } : {}),
+    ...(applied.fraudSplit ? { fraudSplit: applied.fraudSplit } : {}),
+    ...(applied.lateFilingEcho ? { lateFilingEcho: applied.lateFilingEcho } : {}),
+    ...(applied.manualPenalty ? { manualPenalty: applied.manualPenalty } : {}),
   };
 }

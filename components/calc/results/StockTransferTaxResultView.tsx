@@ -418,6 +418,7 @@ export function StockTransferTaxResultView({
             foreignCredit={0}
             electronicFilingCredit={result.electronicFilingCredit}
             penalty={result.underReportPenalty + result.latePaymentPenalty}
+            manualPenalty={result.manualPenalty !== undefined}
             finalTax={result.finalTax}
           />
           <ResultRow label={result.localBasis ? "지방소득세 (지방세법 §103의3 세율 직접 적용)" : "지방소득세 (10%)"} value={result.localIncomeTax} />

@@ -20,6 +20,7 @@ import { refineStockRelatedPartyPrice } from "./stock-transfer-tax-schema-relate
 import { refineStockTaxedGift } from "./stock-transfer-tax-schema-taxed-gift";
 import { refineSplitAcquisition } from "./stock-transfer-split-acquisition-schema";
 import { refineFacilityRight } from "./stock-transfer-tax-refines-facility";
+import { STOCK_MANUAL_FILING_WITHOUT_VIOLATION } from "./stock-filing-unit-refine";
 import { isSplitMode } from "@/lib/tax-engine/stock-transfer/stock-transfer-helpers";
 import { isFacilityRight } from "@/lib/tax-engine/stock-transfer/stock-facility-right";
 import { isSection94_4Asset } from "@/lib/tax-engine/stock-transfer/stock-deemed-acquisition-date";
@@ -150,6 +151,15 @@ export function addStockRefines(
         code: z.ZodIssueCode.custom,
         path: ["filingViolation"],
         message: "부정행위·국제거래 가산세는 신고 위반(과소신고 또는 무신고)이 전제됩니다. 신고 위반 여부를 선택하세요.",
+      });
+    }
+
+    // 신고불성실가산세 직접 입력(Q-12)은 신고 위반 선언이 전제 — 조용히 버리지 않는다
+    if (data.filingViolation === "none" && data.manualFilingPenalty !== undefined) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["manualFilingPenalty"],
+        message: STOCK_MANUAL_FILING_WITHOUT_VIOLATION,
       });
     }
 
