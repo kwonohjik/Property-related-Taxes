@@ -121,10 +121,12 @@ describe("PSA-S2 — T1 판정 동치 격자 (동결 복제본 vs 새 엔진 · 
             for (const buildingFloorArea of FLOORS)
               for (const landArea of LAND_AREAS) {
                 cells++;
-                const item = { id: "p1", jurisdictionCode: "000000", landArea, officialLandPrice: 1_000_000, taxBaseDate, isFactory, zoningDistrict, buildingFloorArea, buildingPermit: permit } as SeparateAggregateLandItem & { taxBaseDate: string };
+                const item = { id: "p1", jurisdictionCode: "000000", landArea, officialLandPrice: 1_000_000, taxBaseDate, isFactory, zoningDistrict, buildingFloorArea, buildingPermit: permit, buildingStandardValue: 500_000_000 } as SeparateAggregateLandItem & { taxBaseDate: string };
                 const tag = JSON.stringify({ taxBaseDate, permit, isFactory, zoningDistrict, buildingFloorArea, landArea });
                 const before = run(frozenIsSeparateAggregateLandNonDemolished, item);
-                const after = run(isSeparateAggregateLand as typeof frozenIsSeparateAggregateLandNonDemolished, item);
+                const raw = run(isSeparateAggregateLand as typeof frozenIsSeparateAggregateLandNonDemolished, item);
+                // A-5 — 비율 요건(영 §101①2호 나목) «미판정» 고지(2011.5.30. 전 · 공장용지)만 덧붙는다(판정 불변). 그 한 줄을 빼고 비교
+                const after = "ok" in raw ? { ok: { ...(raw.ok as { warnings: string[] }), warnings: (raw.ok as { warnings: string[] }).warnings.filter((w) => !((taxBaseDate < "2011-05-30" || isFactory) && w.includes("건축물 시가표준액 비율 요건"))) } } : raw;
                 if (permitHolds(taxBaseDate, permit)) {
                   if (JSON.stringify(before) !== JSON.stringify(after)) bad.push(`바이트 불일치 ${tag}\n  전 ${JSON.stringify(before)}\n  후 ${JSON.stringify(after)}`);
                   else identical++;
@@ -167,7 +169,7 @@ describe("PSA-S2 — T2 완화만(강화 0건) · ⑫ Zod 비철거: 새 400은 
         for (const zoningDistrict of [undefined, "commercial"])
           for (const buildingFloorArea of [undefined, 100])
             for (const isFactory of [false, true]) {
-              const item = { id: "p", jurisdictionCode: "000000", landArea: 300, officialLandPrice: 1_000_000, ...(buildingPermit !== undefined ? { buildingPermit } : {}), ...(zoningDistrict ? { zoningDistrict } : {}), ...(buildingFloorArea ? { buildingFloorArea } : {}), ...(isFactory ? { isFactory: true } : {}) };
+              const item = { id: "p", jurisdictionCode: "000000", landArea: 300, officialLandPrice: 1_000_000, buildingStandardValue: 500_000_000, ...(buildingPermit !== undefined ? { buildingPermit } : {}), ...(zoningDistrict ? { zoningDistrict } : {}), ...(buildingFloorArea ? { buildingFloorArea } : {}), ...(isFactory ? { isFactory: true } : {}) };
               const body = { objectType: "land", landTaxType: "separate_aggregate", publishedPrice: 300_000_000, targetDate, otherSeparateAggregateValue: 0, otherComprehensiveValue: 0, separateAggregateItem: item };
               const tag = JSON.stringify({ targetDate, buildingPermit, zoningDistrict, buildingFloorArea });
               const r = propertyTaxInputSchema.safeParse(body);

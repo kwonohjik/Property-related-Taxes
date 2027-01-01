@@ -52,6 +52,10 @@ function transferReasonsOf(
   check: ReturnType<typeof isSeparateAggregateLand>,
 ): PropertyLandSplitTransferReason[] {
   if (check.excessArea <= 0) return [];
+  if (check.lowValueExclusion) {
+    const baseExcess = item.landArea > check.baseArea;
+    return [`low_value_building_${check.lowValueExclusion}` as const, ...(baseExcess ? (["area_excess"] as const) : [])];
+  }
   if (check.isSeparateAggregate) return ["area_excess"];
   if (check.buildingPermitFolded) return ["building_permit"];
   const foldReason = check.demolishedVerdict?.foldReason;
@@ -78,7 +82,8 @@ export function calculateLandSplitPropertyTax(ctx: LandSplitBranchContext): Prop
       );
     }
     // 과세기준일은 6.1.(지방세법 §114) — ⑧·⑫와 같은 `landSplitTaxBaseDate`라 철거 요건 요구 칸과 판정이 같은 시행본을 본다
-    const land = { ...input.separateAggregateItem, taxBaseDate: landSplitTaxBaseDate(targetDate) };
+    // 토지 시가표준액(영 §101①2호 나·다목 비교)은 입력한 공시가격 합계 — 단가 절사분이 경계를 바꾸지 않게 한다
+    const land = { ...input.separateAggregateItem, landStandardValue: input.publishedPrice, taxBaseDate: landSplitTaxBaseDate(targetDate) };
     const check = isSeparateAggregateLand(land);
     const split = splitByBaseArea(land, check);
     separateOwnValue = split.separateOfficialValue;

@@ -16,7 +16,7 @@ import { GiftCreditChecklist } from "@/components/calc/gift/GiftCreditChecklist"
 import { GiftRowSpecialNotices } from "@/components/calc/prior-gift/GiftRowSpecialNotices";
 import { INITIAL_FORM } from "@/components/calc/gift-tax-form-shared";
 import type { FormState } from "@/components/calc/gift-tax-form-shared";
-import { SPECIAL_PRIOR_NO_DONEE_EXCLUSION_NOTE } from "@/lib/calc/special-treatment-exclusion-rule";
+import { specialPriorNoDoneeExclusionNote } from "@/lib/calc/special-treatment-exclusion-rule";
 import type { PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 afterEach(cleanup);
@@ -69,7 +69,7 @@ describe("GiftRowSpecialNotices — 수증자 미선택 특례 행의 중복 배
   const props = { showSpecialType: true, specialDirectTaxReason: null } as const;
   it("상속세 「상속인에게 증여」 꺼진 특례 행 → 안내", () => {
     render(<GiftRowSpecialNotices gift={{ ...fbRow, beneficiaryType: "legatee" }} heirs={[]} showGiftPhaseA={false} {...props} />);
-    expect(screen.getByTestId("prior-gift-special-no-donee-exclusion").textContent).toContain(SPECIAL_PRIOR_NO_DONEE_EXCLUSION_NOTE);
+    expect(screen.getByTestId("prior-gift-special-no-donee-exclusion").textContent).toContain(specialPriorNoDoneeExclusionNote("2025-01-15"));
   });
   it("수증자를 고른 행·증여세 행은 안내 없음", () => {
     render(<GiftRowSpecialNotices gift={{ ...fbRow, isHeir: true, doneeId: "a" }} heirs={[]} showGiftPhaseA={false} {...props} />);

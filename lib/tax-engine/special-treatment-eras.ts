@@ -25,7 +25,10 @@
  *               부칙 §35① 그 전 증여는 종전 규정.
  *     2024.1.1. 제19936호(MST 257993) — 120억 초과분 20%. 부칙 §38① 「이 법 시행 전에 증여를 받은 경우에 대한 증여세
  *               세율의 적용에 관하여는 … 종전의 규정에 따른다」(세율만).
- *   가업 영위 10년 이상 요건은 전 구간에 있다(2008~2014 본문 「10년 이상 계속하여 경영한」, 2015~ 상증법 §18② 가업).
+ *     2027.7.1. 제22152호(MST 292831, 2027-01-02 실독) — 가업 = 상증법 §18의2①1호(20년 이상), 한도 20년 이상 50년 미만
+ *               「경영 연수(年數, 1년 미만의 기간은 산입하지 아니한다) × 20억원」·50년 이상 1천억원. 공제·세율 불변.
+ *               부칙 §49 그 전 증여는 종전 규정. ⑦ 업종 안분(대통령령 위임)은 반영하지 않는다.
+ *   가업 영위 10년 이상 요건은 2027.6.30.까지 전 구간에 있다(2008~2014 본문 「10년 이상 계속하여 경영한」, 2015~ 상증법 §18② 가업).
  *
  * 표 첫 구간보다 앞선 증여일(신설 전)은 ⑧·⑫가 막는다(lib/calc/special-treatment-era-rule.ts). 엔진을 직접 부르면
  * 첫 구간 값을 쓴다.
@@ -52,6 +55,10 @@ export interface FamilyBusinessEra {
   limit?: number;
   /** 영위기간별 한도 (긴 기간부터) — 2023.1.1. 이후 */
   limitByYears?: readonly { minYears: number; limit: number }[];
+  /** 영위기간을 비운 입력을 10년으로 보지 않는다 — 2027.7.1. 이후(한도가 연수마다 다르다) */
+  yearsRequired?: boolean;
+  /** 표 행을 나열하지 않고 쓰는 한도 문구 — 2027.7.1. 이후 */
+  limitRuleText?: string;
   deduction: number;
   lowRate: number;
   /** 과세표준이 이 금액을 넘으면 넘는 부분에 highRate — 없으면 단일 세율 */
@@ -75,6 +82,12 @@ const LIMIT_BY_YEARS_2023 = [
   { minYears: 10, limit: 300 * BILLION },
 ] as const;
 
+/** 2027.7.1. 이후 — 50년 이상 1,000억, 20~49년은 연수 × 20억 (1년 미만은 「이상」 비교라 버려진다) */
+const LIMIT_BY_YEARS_2027 = [
+  { minYears: 50, limit: 1_000 * BILLION },
+  ...Array.from({ length: 30 }, (_, i) => ({ minYears: 49 - i, limit: (49 - i) * 20 * BILLION })),
+];
+
 export const FAMILY_BUSINESS_ERAS: readonly FamilyBusinessEra[] = [
   { from: "2008-01-01", limit: 30 * BILLION, deduction: 5 * BILLION, lowRate: 0.1, assetEquivalent: false },
   { from: "2014-01-01", limit: 30 * BILLION, deduction: 5 * BILLION, lowRate: 0.1, assetEquivalent: true },
@@ -89,6 +102,11 @@ export const FAMILY_BUSINESS_ERAS: readonly FamilyBusinessEra[] = [
   {
     from: "2024-01-01", limitByYears: LIMIT_BY_YEARS_2023, deduction: 10 * BILLION,
     lowRate: 0.1, highRateThreshold: 120 * BILLION, highRate: 0.2, assetEquivalent: true,
+  },
+  {
+    from: "2027-07-01", limitByYears: LIMIT_BY_YEARS_2027, deduction: 10 * BILLION,
+    lowRate: 0.1, highRateThreshold: 120 * BILLION, highRate: 0.2, assetEquivalent: true,
+    yearsRequired: true, limitRuleText: "경영 연수 × 20억원(50년 이상 1000억원)",
   },
 ];
 
@@ -112,7 +130,12 @@ export function startupFundLimit(era: StartupFundEra, newHiresAtLeast10: boolean
   return newHiresAtLeast10 && era.limitHighHires !== undefined ? era.limitHighHires : era.limit;
 }
 
-/** 가업승계 한도 — 영위 10년 미만(특례 불가)은 호출부가 먼저 거른다 */
+/** 특례 요건인 가업 영위 최소 햇수 — 표의 가장 짧은 기간(2027.7.1. 이후 20년), 표가 없는 구간은 10년 */
+export function familyBusinessMinYears(era: FamilyBusinessEra): number {
+  return Math.min(...(era.limitByYears ?? [{ minYears: 10 }]).map((r) => r.minYears));
+}
+
+/** 가업승계 한도 — 최소 햇수 미만(특례 불가)은 호출부가 먼저 거른다 */
 export function familyBusinessLimit(era: FamilyBusinessEra, businessYears: number): number {
   if (era.limitByYears) {
     const row = era.limitByYears.find((r) => businessYears >= r.minYears);

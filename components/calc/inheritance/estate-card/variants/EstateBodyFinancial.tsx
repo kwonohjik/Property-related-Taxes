@@ -26,6 +26,7 @@ import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { DateInput } from "@/components/ui/date-input";
+import { depositClause } from "@/lib/tax-engine/inheritance-gift-2028";
 import { computeSavingsAccrual } from "@/lib/tax-engine/property-valuation";
 import { EstateBodySection } from "./EstateBodySection";
 import { makePatcher } from "./EstateBodyHelpers";
@@ -40,7 +41,7 @@ function fmtKRW(n: number): string {
   return n.toLocaleString("ko-KR");
 }
 
-const VALUATION_MODE_OPTIONS = [
+const valuationModeOptions = (clause: string) => [
   {
     value: "balance" as const,
     label: "잔액평가",
@@ -48,7 +49,7 @@ const VALUATION_MODE_OPTIONS = [
   },
   {
     value: "precise" as const,
-    label: "§63④ 정밀평가",
+    label: `${clause} 정밀평가`,
     description: "예입원금 + 미수이자 − 원천징수세액",
   },
 ];
@@ -68,6 +69,8 @@ const ACCRUAL_METHOD_OPTIONS = [
 
 export function EstateBodyFinancial({ item, onUpdate, valuationDate, ...rest }: VariantBodyProps) {
   const set = makePatcher(item, onUpdate);
+  // 예금 평가 조항 번호 — 평가기준일 2028.1.1.부터 §63⑦
+  const clause = depositClause(valuationDate);
 
   // 외부 모드 ("balance" vs "precise")
   const mode = item.savingsValuationMode ?? "balance";
@@ -118,7 +121,7 @@ export function EstateBodyFinancial({ item, onUpdate, valuationDate, ...rest }: 
 
   // 집합투자증권(상증령 §58③) — 기준가격 × 좌수. §63④ 정밀평가(원천징수 차감) 칸을 보여 주지 않는다.
   if (item.financialKind === "collective_investment") {
-    return <EstateBodyFinancialFund item={item} onUpdate={onUpdate} {...rest} />;
+    return <EstateBodyFinancialFund item={item} onUpdate={onUpdate} valuationDate={valuationDate} {...rest} />;
   }
 
   return (
@@ -128,7 +131,7 @@ export function EstateBodyFinancial({ item, onUpdate, valuationDate, ...rest }: 
     >
       <EstateBodySection
         title="예금·저금·적금 평가"
-        subtitle="상증법 §63④ — 예입원금 + 미수이자 − 원천징수세액"
+        subtitle={`상증법 ${clause} — 예입원금 + 미수이자 − 원천징수세액`}
       >
         {/* 자산명 */}
         <FieldCard label="자산 명칭">
@@ -141,16 +144,16 @@ export function EstateBodyFinancial({ item, onUpdate, valuationDate, ...rest }: 
           />
         </FieldCard>
 
-        <FinancialKindField item={item} set={set} />
+        <FinancialKindField item={item} set={set} valuationDate={valuationDate} />
 
         {/* ① 평가 방법 선택 */}
         <FieldCard
           label="평가 방법"
-          hint="잔액평가: 평가기준일 잔액 직접 입력. §63④ 정밀평가: 미수이자·원천징수세액 포함 정밀 산출"
+          hint={`잔액평가: 평가기준일 잔액 직접 입력. ${clause} 정밀평가: 미수이자·원천징수세액 포함 정밀 산출`}
         >
           <RadioCardGroup
             name={`savings-valuation-mode-${item.id}`}
-            options={VALUATION_MODE_OPTIONS}
+            options={valuationModeOptions(clause)}
             value={outerMode}
             onChange={handleOuterChange}
             tone="emerald"
@@ -162,7 +165,7 @@ export function EstateBodyFinancial({ item, onUpdate, valuationDate, ...rest }: 
         {mode === "balance" && (
           <>
             <p className="text-xs text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/20 rounded px-3 py-2">
-              상증법 §63④ — 평가기준일 현재 잔액. 미수이자·원천징수세액 정밀반영은 §63④ 정밀평가 모드. §22 금융재산공제 적용 대상 — 노란우산공제금·국외 금융회사 예금·신고기한까지 신고하지 않은 타인 명의 재산(2016년 이후 상속)은 대상이 아니니 카드 위 「금융재산 공제」를 끄세요.
+              상증법 {clause} — 평가기준일 현재 잔액. 미수이자·원천징수세액 정밀반영은 {clause} 정밀평가 모드. §22 금융재산공제 적용 대상 — 노란우산공제금·국외 금융회사 예금·신고기한까지 신고하지 않은 타인 명의 재산(2016년 이후 상속)은 대상이 아니니 카드 위 「금융재산 공제」를 끄세요.
             </p>
             <FieldCard
               label="잔액 또는 시가"
@@ -181,7 +184,7 @@ export function EstateBodyFinancial({ item, onUpdate, valuationDate, ...rest }: 
           </>
         )}
 
-        {/* §63④ 정밀평가 모드 */}
+        {/* 정밀평가 모드 */}
         {outerMode === "precise" && (
           <>
             {/* 미수이자 산정 방법 */}
@@ -203,7 +206,7 @@ export function EstateBodyFinancial({ item, onUpdate, valuationDate, ...rest }: 
             <FieldCard
               label="㉠ 예입원금"
               unit="원"
-              hint="원금 납입 총액 (상증법 §63④㉠)"
+              hint={`원금 납입 총액 (상증법 ${clause}㉠)`}
             >
               <CurrencyInput
                 label="예입원금"
@@ -287,7 +290,7 @@ export function EstateBodyFinancial({ item, onUpdate, valuationDate, ...rest }: 
                 {/* 자동 계산 미리보기 */}
                 {autoPreview && (
                   <div className="rounded-md border border-sky-200 dark:border-sky-800 bg-sky-50 dark:bg-sky-900/20 px-3 py-2 text-xs space-y-1">
-                    <p className="font-medium text-sky-800 dark:text-sky-300">§63④ 자동 계산 미리보기</p>
+                    <p className="font-medium text-sky-800 dark:text-sky-300">{clause} 자동 계산 미리보기</p>
                     <div className="flex justify-between text-gray-600 dark:text-gray-300">
                       <span>경과일수</span>
                       <span>{autoPreview.elapsedDays} 일</span>

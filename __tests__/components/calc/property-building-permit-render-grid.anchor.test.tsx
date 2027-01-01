@@ -35,6 +35,7 @@ const base = (year: number, over: Partial<FormState>): FormState => ({
   saLandArea: "300",
   saZoningDistrict: "commercial",
   saBuildingFloorArea: "100",
+  saBuildingStdValue: "500,000,000", // 영 §101①2호 나·다목 — 5% 이상이라 이 격자(허가 칸)의 판정 불변
   otherSeparateAggregateValue: "0",
   otherComprehensiveValue: "0",
   // 철거 ON 셀은 철거 경로가 자기 칸을 모두 채워 통과하게 한다(이 격자의 관심은 본 경로 허가 칸이 숨는지)
@@ -237,5 +238,34 @@ describe("PSA-E3 위젯 — 쓰기·문구·숨은 값", () => {
     rerender(<Step2SeparateAggregate form={{ ...on, saDemolished: false }} onChange={onChange} />);
     expect((screen.getByTestId("pt-sa-permit-no") as HTMLInputElement).checked).toBe(true);
     expect(onChange).not.toHaveBeenCalled();
+  });
+});
+
+describe("A-5 위젯 — 건축물 시가표준액 → 법인 → 사업장 순차 노출(영 §101①2호 나·다목)", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2027-07-15T00:00:00Z"));
+  });
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+  });
+
+  const cases: [string, Partial<FormState>, boolean[]][] = [
+    ["빈칸", { saBuildingStdValue: "" }, [true, false, false]],
+    ["2% 미달(나목)", { saBuildingStdValue: "1,000,000" }, [true, false, false]],
+    ["2~5% · 법인 미선택", { saBuildingStdValue: "9,000,000" }, [true, true, false]],
+    ["2~5% · 법인 예", { saBuildingStdValue: "9,000,000", saCorporateOwned: "yes" }, [true, true, true]],
+    ["2~5% · 법인 아니오", { saBuildingStdValue: "9,000,000", saCorporateOwned: "no" }, [true, true, false]],
+    ["5% 이상", { saBuildingStdValue: "15,000,000", saCorporateOwned: "yes" }, [true, false, false]],
+    ["공장용지", { saIsFactory: true }, [false, false, false]],
+    ["토지면적 ≤ 바닥면적", { saLandArea: "100" }, [false, false, false]],
+  ];
+  it.each(cases)("%s", (_n, over, [std, corp, use]) => {
+    const { container } = render(<Step2SeparateAggregate form={base(2027, { saBuildingPermit: "yes", ...over })} onChange={() => {}} />);
+    const has = (sel: string) => container.querySelector(sel) !== null;
+    expect(has('[data-testid="pt-sa-building-std"]')).toBe(std);
+    expect(has('input[name="saCorporateOwned"]')).toBe(corp);
+    expect(has('input[name="saUsedAsWorkplace"]')).toBe(use);
   });
 });

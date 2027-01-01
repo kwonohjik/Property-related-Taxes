@@ -11,6 +11,7 @@ import { multiplyByArea, round2 } from "../area-utils";
 import { resolveReceivableDiscountRate } from "../data/gift-deemed-rates";
 import { fxViolation, toKrwOrNull } from "../fx-krw";
 import { VALUATION } from "../legal-codes";
+import { depositLawRef } from "../inheritance-gift-2028";
 import {
   discountInstallments,
   RECEIVABLE_FIVE_YEAR_START,
@@ -153,7 +154,7 @@ function evaluateBase(calc: AccountCalc, valISO: string | null): AccountCalcOutc
           { label: "(+) 미수이자", amount: interest },
           { label: "(−) 원천징수세액", amount: -tax },
         ],
-        lawRef: VALUATION.DEPOSIT,
+        lawRef: depositLawRef(valISO ?? undefined),
       };
     }
     case "receivable": {

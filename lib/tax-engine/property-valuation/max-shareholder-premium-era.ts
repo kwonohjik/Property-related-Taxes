@@ -33,6 +33,7 @@
  * 확인 필요(범위 밖): 2009.1.1.부터 §60②(시가) 인정액에도 가산(MST 90469).
  */
 
+import { isInhGift2028 } from "../inheritance-gift-2028";
 import { isBefore } from "../utc-date";
 import { isValid } from "../utc-date";
 import { parseISO } from "../utc-date";
@@ -321,6 +322,10 @@ export interface PremiumEraNoticeInput {
   smeExcludedBy?: "decree_53_8_9" | "tax_special";
 }
 
+/** §63④ 저평가 상장주식 — 순자산가치·업종 구분·대상 최대주주가 대통령령 위임이라 계산하지 않는다 */
+export const LISTED_STOCK_NAV_FLOOR_2028_NOTICE =
+  `확인 필요: 평가기준일 2028.1.1. 이후 — 대통령령으로 정하는 최대주주등의 상장주식은 평가액이 순자산가치의 80%보다 낮으면 비상장주식 방식으로 평가합니다(${VALUATION.LISTED_STOCK_NAV_FLOOR}, 주가순자산비율 순위·밸류업 요건·자본잠식·조세회피 목적 없음 증명 등 예외). 순자산가치 계산 등이 시행령에 위임돼 이 평가액에는 반영하지 않았습니다.`;
+
 /** 상장·비상장 공용 연혁 고지 문구 (문구 이원화 방지 — 단일 소스) */
 export function maxShareholderPremiumEraNotices(p: PremiumEraNoticeInput): string[] {
   const notices: string[] = [];
@@ -389,6 +394,7 @@ export function maxShareholderPremiumEraNotices(p: PremiumEraNoticeInput): strin
       `평가기준일 2003.1.1.~2004.12.31. — 중소기업 최대주주등 주식은 100분의 10(50% 초과 100분의 15)을 가산합니다(${VALUATION.MAX_SHAREHOLDER_PREMIUM} 괄호, ${VALUATION.PREMIUM_SME_RATE_ADDENDA}). 중소기업 정의는 당시 상증령 §53⑥이 인용한 ${isBefore(d, SME_DEF_167_4_FROM) ? VALUATION.PREMIUM_SME_DEF_2003 : VALUATION.PREMIUM_SME_DEF_2004}(직전 사업연도 종료일 현재 「중소기업기본법」 §2에 따른 중소기업)입니다.`,
     );
   }
+  if (p.isListed && isInhGift2028(d)) notices.push(LISTED_STOCK_NAV_FLOOR_2028_NOTICE);
   if (p.smeExcludedBy === "tax_special") {
     notices.push(
       `평가기준일 2005.1.1.~2019.12.31. — 중소기업 최대주주등 주식은 ${VALUATION.SME_PREMIUM_TAX_SPECIAL}에 따라 할증하지 않습니다(§63③ 본문 100분의 10·15 대신). 이 구간의 근거는 상증령 §53⑧9호가 아닙니다.`,

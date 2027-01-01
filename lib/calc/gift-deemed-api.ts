@@ -220,6 +220,7 @@ function buildDeemedGiftInputByType(form: DeemedFormState): DeemedGiftInput {
         transactionType: form.bargType,
         hasJustifiableReason: form.bargJustifiable,
         isExcludedTransaction: form.bargExcluded,
+        giftDate: toOptionalDate(form.giftDate || undefined),
       };
     case "debt_forgiveness":
       return {

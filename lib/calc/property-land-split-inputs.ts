@@ -30,11 +30,13 @@ export function landSplitRequiredFromForm(p: {
   landTaxType: LandTaxType | "" | undefined;
   separateAggregateItem: unknown;
   separateTaxationItem?: unknown;
+  publishedPrice?: number;
 }): PropertyLandSplitRequired {
   return propertyLandSplitRequiredFor({
     landTaxType: p.landTaxType === "" ? undefined : p.landTaxType,
     separateAggregateItem: p.separateAggregateItem as SeparateAggregateLandItem | undefined,
     separateTaxationItem: p.separateTaxationItem as Omit<SeparateTaxationInput, "assessedValue"> | undefined,
+    publishedPrice: p.publishedPrice,
   });
 }
 

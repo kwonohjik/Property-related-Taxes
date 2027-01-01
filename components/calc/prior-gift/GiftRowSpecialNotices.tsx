@@ -23,6 +23,8 @@ import { specialPriorGiftZeroTaxNotice } from "@/lib/calc/prior-gift-auto-tax";
 import { startupAggregationCitation } from "@/lib/tax-engine/special-treatment-citation";
 import { familyBusinessAppliesStartupCitation } from "@/lib/tax-engine/special-treatment-citation";
 import { specialCreditCitation } from "@/lib/tax-engine/special-treatment-citation";
+import { FAMILY_BUSINESS_GIFT_AMENDED_FROM } from "@/lib/calc/family-business-gift-amendment";
+import { FAMILY_BUSINESS_GIFT_AMENDED_PRIOR_NOTE } from "@/lib/calc/family-business-gift-amendment";
 import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
 
 interface Props {
@@ -97,6 +99,11 @@ export function GiftRowSpecialNotices({
           {showGiftPhaseA
             ? "가업승계 특례 주식은 앞서 같은 특례를 적용받은 가업승계 주식의 과세가액과 합산합니다(증여세 신고서 부표 2 ⑦ 「기 과세특례적용분」 — 합산 근거 조문은 확인 필요). 일반 증여재산과는 합산하지 않습니다."
             : `${familyBusinessAppliesStartupCitation(deathDate)} — 가업승계 주식은 창업자금 규정(${startupAggregationCitation(deathDate)} 등)을 준용합니다. §13 기간과 관계없이 상속세 과세가액에 가산됩니다. 이 주식도 가업상속공제를 받으려면 조특령 §27의6⑨ 요건을 확인하고 4단계 「가업상속재산가액」에 직접 더해 넣으세요.`}
+        </p>
+      )}
+      {gift.specialTreatmentType === "family_business" && gift.giftDate >= FAMILY_BUSINESS_GIFT_AMENDED_FROM && (
+        <p data-testid="prior-gift-special-fb-2027" className="text-caption text-amber-700 dark:text-amber-400">
+          ⚠️ {FAMILY_BUSINESS_GIFT_AMENDED_PRIOR_NOTE}
         </p>
       )}
       {/* 상속세 모드 — 특례 prior의 §28/§30의5⑩ 공제액 입력 (증여 당시의 증여세 산출세액 — 상증법 §28① 괄호) */}

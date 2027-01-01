@@ -28,6 +28,8 @@ import { TRANSFER_FARMLAND_REORG_ADDITIONS } from "./manifest/additions-transfer
 import { TRANSFER_INHERITANCE_INCIDENTAL_ADDITIONS } from "./manifest/additions-transfer-inheritance-incidental";
 import { INHERITANCE_ADDITIONS } from "./manifest/additions-inheritance";
 import { INHERITANCE_CAPITAL_2027_ADDITIONS } from "./manifest/additions-inheritance-capital-2027";
+import { INHERITANCE_FAMILY_BUSINESS_2027_ADDITIONS } from "./manifest/additions-inheritance-family-business-2027";
+import { INHERITANCE_ANNOUNCED_2027_ADDITIONS } from "./manifest/additions-inheritance-2027-announced";
 import { INHERITANCE_DECREE_ADDITIONS } from "./manifest/additions-inheritance-decree";
 import { INHERITANCE_POSTMGMT_ADDITIONS } from "./manifest/additions-inheritance-postmgmt";
 import { LOCAL_ADDITIONS } from "./manifest/additions-local";
@@ -408,6 +410,8 @@ export const VERIFICATION_MANIFEST: VerificationRule[] = [
   ...TRANSFER_INHERITANCE_INCIDENTAL_ADDITIONS,
   ...INHERITANCE_ADDITIONS,
   ...INHERITANCE_CAPITAL_2027_ADDITIONS,
+  ...INHERITANCE_FAMILY_BUSINESS_2027_ADDITIONS,
+  ...INHERITANCE_ANNOUNCED_2027_ADDITIONS,
   ...INHERITANCE_DECREE_ADDITIONS,
   ...INHERITANCE_POSTMGMT_ADDITIONS,
   ...LOCAL_ADDITIONS,

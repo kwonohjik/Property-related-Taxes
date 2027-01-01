@@ -349,7 +349,7 @@ describe("[HSP] 기간 창 — 창업=증여·상속 기간 무관 · 가업=상
     expect(warnings).toHaveLength(1);
     expect(warnings[0]).toMatchObject({ calculationId: "hB", reason: "special_outside_window" });
     expect(warnings[0].message).toBe(
-      "hB: 기간 밖 가업승계 특례 (2018-06-01) — 이번 증여가 창업자금 특례면 중복 배제 판정을 위해 직접 입력하세요(조특법 §30의6⑦ 중복 배제)",
+      "hB: 기간 밖 가업승계 특례 (2018-06-01) — 이번 증여가 창업자금 특례면 중복 배제 판정을 위해 직접 입력하세요(조특법 §30의6⑧ 중복 배제)",
     );
   });
 
