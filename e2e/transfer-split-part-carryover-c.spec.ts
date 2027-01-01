@@ -23,6 +23,10 @@ import { landStandalone, multiForm } from "./_helpers/split-acq-display";
 import { openHistoryModal } from "./_helpers/navigation";
 import { putCalculationRecord } from "./_helpers/history-seed";
 import { seedWithDeclaredRoster } from "./_helpers/roster-for-declared-count";
+import { pinClockTo2026 } from "./_helpers/pin-clock-2026";
+
+// 시료가 2026년 과세연도다 — 기본 과세연도(올해)가 해마다 바뀌어도 같은 화면을 본다
+test.beforeEach(({ page }) => pinClockTo2026(page));
 
 type Over = Record<string, unknown>;
 

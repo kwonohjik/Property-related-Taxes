@@ -46,6 +46,10 @@ import { createDefaultTransferFormData } from "../lib/stores/calc-wizard-store";
 import { putCalculationRecord } from "./_helpers/history-seed";
 import { openHistoryModal } from "./_helpers/navigation";
 import { DIRECT_RESIDENCE } from "./_helpers/residence-direct";
+import { pinClockTo2026 } from "./_helpers/pin-clock-2026";
+
+// 시료가 2026년 과세연도다 — 기본 과세연도(올해)가 해마다 바뀌어도 같은 화면을 본다
+test.beforeEach(({ page }) => pinClockTo2026(page));
 
 interface Combo {
   name: string;
