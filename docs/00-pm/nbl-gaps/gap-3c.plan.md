@@ -48,7 +48,7 @@
 
 **OUT (후속 분리):**
 - **(E-2)** per-head 8축종 수치 정합 — 별표 1의3 정본 확보 blocker. 정본 확인 후 ① 단일 ㎡/두 유지 적정성 판단 또는 ② 다열(축사+부대시설+초지+사료포) 산식 재설계. numeric 영향 발생 시 임계 경계 anchor(landArea = standardArea ±1㎡) 동반. → **별도 PR.**
-- **(E-3)** `standardArea`(가축별 기준면적) 직접입력 UI/Zod/store/form-mapper 신설 — 현행 자동산출 단일경로(직접입력 진입점 전무, 확인됨). `nbl-detailed-input-restoration.engine.design.md:33`이 '출처정정 후속'으로 이미 deferred 기록. (E-2) 산식 결정 후 재판단. → **별도 PR.**
+- **(E-3)** `standardArea`(가축별 기준면적) 직접입력 UI/Zod/store/form-mapper 신설 — 현행 자동산출 단일경로(직접입력 진입점 전무, 확인됨). `nbl-detailed-input-restoration.engine.design.md:33`이 '출처정정 후속'으로 이미 deferred 기록. (E-2) 산식 결정 후 재판단. → **별도 PR.** → ✅ **종결(2027-01-01 사용자 결정): 만들지 않는다** — 영 §168의10③이 기준면적을 별표 1의3 산식으로 정한다. 대신 여러 축종 입력을 추가했다(`../nbl-unapproved-building-and-pasture-area.plan.md` Q-3).
 
 ### 3. 데이터 모델 변경
 - **없음.** (E-1은 문자열 2곳 정정뿐.) `PastureUsage`(types.ts:178-192) 무변경, `LIVESTOCK_STANDARD_AREA` 키·값 무변경.
