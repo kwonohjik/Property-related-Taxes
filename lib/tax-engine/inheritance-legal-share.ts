@@ -174,6 +174,7 @@ export function kinshipDegreeMissingIssue(heirs: readonly Heir[]): string | null
       "4촌 이내 방계혈족(「기타」 상속인)",
       heirs.filter((h) => h.relation === "other" && h.substituteGroupId == null && h.isHeir !== false),
     ],
+    ["세대생략 손자녀·증손", heirs.filter(isGrandchildCard)],
   ];
   const ranked = [...computeLegalShares([...heirs]).shares, ...computeLegalShares(heirsAsIfNotRenounced([...heirs])).shares];
   const active = new Set(ranked.map((s) => s.heirId));
@@ -181,6 +182,18 @@ export function kinshipDegreeMissingIssue(heirs: readonly Heir[]): string | null
     if (group.length >= 2 && group.some((h) => h.kinshipDegree === undefined) && group.some((h) => active.has(h.id)))
       return `${label}이 2명 이상이면 각 카드의 「촌수」를 고르세요. 촌수가 가까운 사람이 선순위입니다 (${INH.CIVIL_NEAREST_KIN}).`;
   return null;
+}
+
+/**
+ * 세대생략 카드에 촌수를 물어야 하는가 — 2장 이상이고 그중 누가 상속 순위에 드는 사건(자녀 전원 포기). 화면 표시 조건.
+ * `kinshipDegreeMissingIssue`의 「활성」 판정과 같다.
+ */
+export function grandchildDegreeApplies(heirs: readonly Heir[]): boolean {
+  const group = heirs.filter(isGrandchildCard);
+  if (group.length < 2) return false;
+  const ranked = [...computeLegalShares([...heirs]).shares, ...computeLegalShares(heirsAsIfNotRenounced([...heirs])).shares];
+  const active = new Set(ranked.map((s) => s.heirId));
+  return group.some((h) => active.has(h.id));
 }
 
 /** 원래 상속순위를 고르지 않은 대습상속인이 있어 법정상속분을 정할 수 없으면 오류 문구 */
@@ -213,7 +226,8 @@ export function undividedWithoutHeirIssue(
 
 /**
  * 자녀(대습상속인 포함) 전원이 상속을 포기한 1순위 — 배우자가 있으면 배우자 단독(대법원 2020그42. 대습상속인이 포기한 경우를
- * 직접 다룬 판례는 없어 확인 필요), 없으면 손자녀가 1순위로 상속한다(민법 §1000②). 손자녀도 모두 포기하면 2순위로 넘어간다.
+ * 직접 다룬 판례는 없어 확인 필요), 없으면 손자녀가 1순위로 상속한다(민법 §1000②). 손자녀와 증손이 함께 있으면 촌수가
+ * 가까운 손자녀가 선순위다(같은 항). 손자녀도 모두 포기하면 증손, 증손도 없으면 2순위로 넘어간다.
  * @param substituteGroupCount 포기하지 않은 사람이 남은 대습 그룹 수(있으면 1순위가 남아 있다)
  */
 function renouncedChildRank(
@@ -226,7 +240,7 @@ function renouncedChildRank(
   const childrenAllRenounced = substituteGroupCount === 0 && hadFirstRank && children.every(isRenouncedHeir);
   return {
     childrenAllRenounced,
-    grandchildren: childrenAllRenounced ? heirs.filter((h) => isGrandchildCard(h) && !isRenouncedHeir(h)) : [],
+    grandchildren: childrenAllRenounced ? nearestKin(heirs.filter((h) => isGrandchildCard(h) && !isRenouncedHeir(h))) : [],
   };
 }
 

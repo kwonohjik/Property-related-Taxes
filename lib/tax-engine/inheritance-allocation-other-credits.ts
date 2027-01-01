@@ -70,6 +70,8 @@ export interface OtherCreditAllocationResult {
   zeroShareCredit: number;
   /** 납세의무자 ⑬을 모두 0으로 만들어도 남은 금액(§29·§30 + 비환급이 아닌 ⑫c 초과분, 배부 불가) */
   unallocated: number;
+  /** 위 금액 중 ⑪로 배부되지 않은 산출세액에서 빠진 것으로 본 몫(held…) */
+  held: number;
   /** 특례 ⑫c 중 요약 경로의 비환급 특례 증여세(specialNonRefundableCap)까지 — 배부 대상이 아니다 */
   specialNonRefundable: number;
   /** 특례 ⑫c가 수증 상속인 세액을 넘어 다른 납세의무자에게 배부한 ⑫c 초과분 합(아래 unlistedSpecial 포함) */
@@ -246,6 +248,7 @@ export function allocateOtherCredits(
     zeroShareCredit: creditRes.remaining - zeroShareRes.remaining,
     unallocated: heldOverflow + heldBack + zeroShareRes.remaining + overflowRes.remaining - lateNonRefundable,
     specialNonRefundable: nonRefundable + lateNonRefundable,
+    held: heldOverflow + heldBack,
     overflow: overflowPool - heldOverflow - overflowRes.remaining,
     unlistedSpecial: Math.min(unlisted, overflowPool - heldOverflow - overflowRes.remaining),
   };

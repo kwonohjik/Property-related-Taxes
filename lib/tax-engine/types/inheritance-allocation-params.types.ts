@@ -13,6 +13,8 @@ import type {
 } from "./inheritance-gift.types";
 
 export interface HeirAllocationParams {
+  /** 령 §3① 비율 계산까지만 — 결과를 판정에 쓰는 호출(가업상속 200%)은 배부표 표시 조정을 건너뛴다 */
+  legalRatioOnly?: boolean;
   heirs: Heir[];
   estateItems: EstateItem[];
   presumedItems: PresumedInheritanceItem[];

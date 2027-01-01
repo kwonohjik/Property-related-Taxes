@@ -197,6 +197,10 @@ export interface BalanceInput {
   indirectDenominator: number;
   distributableTax: number;
   computedTaxShareDenominator: number;
+  /** 나목 ≤ 0인데 직접배부를 비율로 줄여 끝수가 생기는 구성 */
+  directSharesScaled?: boolean;
+  /** 판정용 호출 — 끝수를 옮기지 않는다 */
+  legalRatioOnly?: boolean;
   isFiledOnTime: boolean;
   filingRatePct: number;
   /** §28 공제 대상 증여세 — §28① 단서 전단(제척기간 만료) 증여를 뺀 집계 */
@@ -221,6 +225,28 @@ export interface BalanceInput {
 }
 
 /**
+ * ⑪ 끝수(±N원)만 옮긴다. ⑫c가 한도(=⑪)에 걸린 사람에게 옮기면 증여세액공제가 같이 움직여 결정세액이 달라지므로,
+ * 낸 증여세가 한도보다 작은 사람에게만 옮긴다 — 그런 사람이 없으면 그대로 둔다(합계 1원 경고).
+ */
+function moveRoundingRemainder(b: BalanceInput, payers: string[], corps: string[]): void {
+  const { perHeir } = b;
+  const residual = b.distributableTax - [...payers, ...corps].reduce((s, id) => s + perHeir[id].computedTaxShare, 0);
+  if (residual === 0 || Math.abs(residual) > payers.length + corps.length) return;
+  const uncapped = payers.filter((id) => {
+    const paid = (b.computedTaxByDonee.get(id) ?? 0) - (b.specialTaxByDonee?.get(id) ?? 0);
+    return paid <= 0 || paid <= (perHeir[id].priorGiftCreditLimit ?? 0) - Math.abs(residual);
+  });
+  if (uncapped.length === 0) return;
+  const ab = perHeir[uncapped.reduce((a, c) => (perHeir[c].taxBaseShare > perHeir[a].taxBaseShare ? c : a))];
+  ab.computedTaxShare += residual;
+  ab.preFilingCreditTax += residual;
+  ab.filingCredit = b.isFiledOnTime
+    ? bigIntRoundDiv(BigInt(ab.preFilingCreditTax) * BigInt(b.filingRatePct), 100n)
+    : 0;
+  ab.finalTax = ab.preFilingCreditTax - ab.filingCredit;
+}
+
+/**
  * T10 (N4) 배부 총액 보존 + D-5 영리법인 유증 상한.
  *
  * 간접배부·산출세액 배부는 행별 독립 round라 Σ가 분자와 ±N원 어긋난다 → 최다 과세표준상당액 납부의무자가 흡수.
@@ -237,7 +263,12 @@ export function balanceAllocationTotals(b: BalanceInput): number {
   const { perHeir } = b;
   const payers = b.payerIds.filter((id) => perHeir[id]);
   const corps = b.corporateBequestIds.filter((id) => perHeir[id]);
-  if (b.indirectDenominator <= 0 || b.computedTaxShareDenominator <= 0) return 0;
+  if (b.computedTaxShareDenominator <= 0) return 0;
+  // 나목 ≤ 0이면 나눌 비율이 없다(inheritance-allocation-residual.ts). 가목이 0이면 ⑪ 끝수만 옮긴다
+  if (b.indirectDenominator <= 0 && !b.directSharesScaled) {
+    if (b.indirectNumerator === 0 && !b.legalRatioOnly) moveRoundingRemainder(b, payers, corps);
+    return 0;
+  }
   if (payers.length === 0 && corps.length === 0) return 0;
 
   const sumOf = (ids: string[], f: (h: HeirTaxBreakdown) => number) =>

@@ -72,6 +72,11 @@ export function HeirGiftCreditDetailCard({
             const specialKept = p.priorGiftSpecialCredit ?? 0;
             const specialFull = specialKept + specialCut;
             const name = labelOf(h.id, heirs);
+            // ⓑ 한도는 비율로 배부한 ⑪로 낸다 — 비율 없이 나눠 더한 몫(unratedTaxShare)은 뺀다(엔진과 같음)
+            const ratioTax = p.computedTaxShare - (p.unratedTaxShare ?? 0);
+            // ⑬ 합계 음수 조정으로 ⑫c에서 뺀 금액 — ⓒ는 빼기 전, ⑫c는 뺀 후
+            const trimmed = p.priorGiftCreditTrimmed ?? 0;
+            const creditBeforeTrim = p.priorGiftCredit + trimmed;
             // ⓑ 각자가 납부할 상속세액 = ⑪ + 그 상속인 §27 할증(*4) — 할증이 있으면 두 항을 나눠 보인다(엔진 ⑫b와 같음).
             // ⓑ 분자 = 일반 증여 과세표준. 특례 과세표준이 있으면 직접배부에서 뺀 값을 보인다(엔진 ⑫b 분자와 같음).
             // §28① 단서 전단: 제척기간 만료 증여는 증여세(ⓐ에서 뺌)만 공제 밖 — 한도 분자(가산한 증여재산의 과세표준)에는 남는다(엔진 ⑫b·⑫c와 같음)
@@ -143,12 +148,12 @@ export function HeirGiftCreditDetailCard({
                           ...valueRatio,
                           surcharge: p.generationSkipSurcharge,
                           heirValue: p.taxableValueShare,
-                          payableTax: p.computedTaxShare + p.generationSkipSurcharge,
+                          payableTax: ratioTax + p.generationSkipSurcharge,
                         },
                         p.priorGiftCreditValueRatioGiftValue ?? 0,
                       ).cappedAtPayable && (
                         <DetailRow
-                          label={`→ 비율이 1을 넘거나 위 금액이 각자가 납부할 상속세액(산출세액 배부 ${formatKRW(p.computedTaxShare)}${p.generationSkipSurcharge > 0 ? ` + 세대생략 할증 ${formatKRW(p.generationSkipSurcharge)}` : ""})을 넘어 그 금액을 한도로 함 — 분모 구성 확인 필요`}
+                          label={`→ 비율이 1을 넘거나 위 금액이 각자가 납부할 상속세액(산출세액 배부 ${formatKRW(ratioTax)}${p.generationSkipSurcharge > 0 ? ` + 세대생략 할증 ${formatKRW(p.generationSkipSurcharge)}` : ""})을 넘어 그 금액을 한도로 함 — 분모 구성 확인 필요`}
                           value=""
                           indent
                           muted
@@ -175,8 +180,8 @@ export function HeirGiftCreditDetailCard({
                         <>
                           ={" "}
                           {p.generationSkipSurcharge > 0
-                            ? `(산출세액 배부 ${formatKRW(p.computedTaxShare)} + 세대생략 할증 ${formatKRW(p.generationSkipSurcharge)})`
-                            : `산출세액 배부 ${formatKRW(p.computedTaxShare)}`}{" "}
+                            ? `(산출세액 배부 ${formatKRW(ratioTax)} + 세대생략 할증 ${formatKRW(p.generationSkipSurcharge)})`
+                            : `산출세액 배부 ${formatKRW(ratioTax)}`}{" "}
                           ×{" "}
                           <Frac
                             top={numerator}
@@ -193,7 +198,7 @@ export function HeirGiftCreditDetailCard({
                       <>
                         <DetailRow
                           label={`${name} ⓒ 일반 증여세액공제 = ${aLessBarred} ⓑ 중 작은 금액`}
-                          value={formatKRW(p.priorGiftCredit - specialKept)}
+                          value={formatKRW(creditBeforeTrim - specialKept)}
                         />
                         <DetailRow
                           label={`${name} ⓓ 특례 증여세액(${startupTaxCreditCitation(result.appliedLawDate)}·${familyBusinessAppliesStartupCitation(result.appliedLawDate)} — ⓑ 한도 없음)`}
@@ -215,11 +220,20 @@ export function HeirGiftCreditDetailCard({
                             muted
                           />
                         )}
+                        {trimmed > 0 && (
+                          <DetailRow label={`${name} ⓖ ⑬ 합계가 음수가 되지 않게 뺀 금액`} value={`−${formatKRW(trimmed)}`} indent muted />
+                        )}
                         <DetailRow
-                          label={`${name} ⑫c 사전증여세액공제 = ⓒ + ⓓ${specialMoved > 0 ? " − ⓔ" : ""}${specialNonRefundable > 0 ? " − ⓕ" : ""}`}
+                          label={`${name} ⑫c 사전증여세액공제 = ⓒ + ⓓ${specialMoved > 0 ? " − ⓔ" : ""}${specialNonRefundable > 0 ? " − ⓕ" : ""}${trimmed > 0 ? " − ⓖ" : ""}`}
                           value={formatKRW(p.priorGiftCredit)}
                           deduction
                         />
+                      </>
+                    ) : trimmed > 0 ? (
+                      <>
+                        <DetailRow label={`${name} ⓒ ${aLessBarred} ⓑ 중 작은 금액`} value={formatKRW(creditBeforeTrim)} />
+                        <DetailRow label={`${name} ⓓ ⑬ 합계가 음수가 되지 않게 뺀 금액`} value={`−${formatKRW(trimmed)}`} indent muted />
+                        <DetailRow label={`${name} ⑫c 사전증여세액공제 = ⓒ − ⓓ`} value={formatKRW(p.priorGiftCredit)} deduction />
                       </>
                     ) : (
                       <DetailRow

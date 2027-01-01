@@ -173,7 +173,7 @@ describe("과세표준 0원 × 사전증여 — 상속인별 ⑥ 칸 Σ열 = 합
 });
 
 describe("*5 합계 — 과세표준 양수 · 분모 0 (영리법인 증여 과세표준 = 과세표준)", () => {
-  it("현금 400,000,000 + 영리법인 증여 300,000,000 → *5 합계 0 · 상속인 열 0 · 배부 불가 고지", () => {
+  it("현금 400,000,000 + 영리법인 증여 300,000,000 → *5 합계 0 · 상속인 열 0 · 받은 재산 비율 배부 고지", () => {
     const heirs = [C1, MSA];
     const corpGift: PriorGift = {
       giftDate: "2024-05-21",
@@ -192,7 +192,8 @@ describe("*5 합계 — 과세표준 양수 · 분모 0 (영리법인 증여 과
     expect(s5?.total).toBe(0);
     expect(s5?.perHeir["c1"]).toBe(0);
     const keys = buildAllocationNotices(table, r.finalTax).map((n) => n.key);
-    expect(keys).toContain("unallocatable-computed-tax-note");
+    // ⑪은 받은 순재산 비율로 배부(사용자 결정 2027-01-01) — *5(령 §3① 비율)는 여전히 0
+    expect(keys).toContain("unrated-tax-by-received-note");
   });
 });
 

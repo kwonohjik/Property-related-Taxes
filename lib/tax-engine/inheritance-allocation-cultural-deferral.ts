@@ -71,7 +71,9 @@ export function allocateCulturalDeferral(
   for (const [id, v] of i.deductedByHeir ?? []) received.set(id, (received.get(id) ?? 0) - v);
   const recipients = [...received.keys()].filter((id) => (received.get(id) ?? 0) > 0);
   const surchargeTotal = (i.surchargeShares ?? []).reduce((s, r) => s + r.share, 0);
-  const baseTax = i.deferredTax - surchargeTotal;
+  // 납세의무자 ⑬ 합(0 하한)보다 많이 나누지 않는다 — 특례 등으로 ⑬ 합이 0원이면 뺄 세액이 없다
+  const taxSum = payers.reduce((s, id) => s + i.perHeir[id].preFilingCreditTax, 0);
+  const baseTax = Math.max(0, Math.min(i.deferredTax, taxSum) - surchargeTotal);
   const primaryRaw = recipients.length > 0 ? proRata(baseTax, recipients, received) : new Map<string, number>();
   for (const r of i.surchargeShares ?? []) primaryRaw.set(r.heirId, (primaryRaw.get(r.heirId) ?? 0) + r.share);
 

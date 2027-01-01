@@ -81,6 +81,7 @@ export function computeFamilyBusinessGuards(args: FamilyBusinessGuardArgs): Fami
     corporateGiftTaxBase: corporate.corporateGiftTaxBase,
     isFiledOnTime: false,
     filingCreditRate: 0,
+    legalRatioOnly: true, // 배부표 표시 조정(받은 재산 비율 배부·음수 정리)은 200% 판정에 넣지 않는다
   });
 
   const manualMain = input.deductionInput.familyBusinessValue;

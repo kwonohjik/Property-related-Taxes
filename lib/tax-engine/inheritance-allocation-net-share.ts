@@ -79,12 +79,14 @@ export function resolveNetShares(i: NetSharesInput): NetShares {
 
 export interface NegativeShareInput {
   /** 다목을 가진 사람 — 직접배부 과세표준(영리법인은 0 — 사전증여분은 배부 분모 밖) */
-  rows: { id: string; direct: number }[];
+  rows: { id: string; direct: number; corporate?: boolean }[];
   /** 가목 */
   indirectNumerator: number;
   netShares: NetShares;
   /** 상증령 §3①2호 분모. 0 이하면 음수를 0으로만 하고 나누지 않는다 */
   computedTaxShareDenominator: number;
+  /** true면 나목 ≤ 0일 때도 직접배부를 줄이지 않는다 */
+  keepDirectShares?: boolean;
 }
 
 /**
@@ -92,13 +94,16 @@ export interface NegativeShareInput {
  * 넘는 금액을 나머지 사람에게 과세표준 상당액 비율로 나눠 뺀다(사용자 결정 2026-12-26). 특례 증여가 있으면 부르지 않는다
  * (문언 계산). 음수 처리 규정·직접 해석례는 찾지 못했다(확인 필요 — 결과 고지).
  *
- * @returns 음수인 사람이 없거나 간접배부 분모가 없으면 null(종전 계산). 있으면 바꿔 쓸 간접배부와 0으로 본 사람별 넘는 금액.
+ * 간접배부 분모(나목)가 0 이하면 나눌 순재산이 없다 — 직접배부 합이 2호 분모를 넘을 때(Σ⑪ > 배부대상)는 직접배부를
+ * 2호 분모에 맞춰 비율로 줄인다. 영리법인 직접배부가 있으면 법인 몫이 바뀌어 결정세액이 달라지므로 손대지 않는다.
+ *
+ * @returns 바꿀 것이 없으면 null(종전 계산). 있으면 바꿔 쓸 간접배부와 0으로 본 사람별 넘는 금액.
  */
 export function redistributeNegativeTaxBaseShares(
   i: NegativeShareInput,
-): { indirectOf: Map<string, number>; clamped: Record<string, number> } | null {
+): { indirectOf: Map<string, number>; clamped: Record<string, number>; directSharesScaled?: true } | null {
   const denom = i.netShares.indirectDenominator;
-  if (denom <= 0) return null;
+  if (denom <= 0) return scaleDirectShares(i);
   const values = i.rows.map(({ id, direct }) => ({
     id,
     direct,
@@ -142,4 +147,14 @@ export function keepLiteralWhenTaxIncreases<
     ...literal,
     heirAllocationResult: { ...literal.heirAllocationResult, negativeShareKeptLiteral: true },
   };
+}
+
+function scaleDirectShares(i: NegativeShareInput) {
+  const sum = i.rows.reduce((s, r) => s + r.direct, 0);
+  const d = i.computedTaxShareDenominator;
+  if (i.keepDirectShares || i.indirectNumerator >= 0 || d <= 0 || sum <= d || i.rows.some((r) => r.corporate && r.direct > 0)) return null;
+  const indirectOf = new Map(
+    i.rows.map(({ id, direct }) => [id, bigIntRoundDiv(BigInt(direct) * BigInt(d), BigInt(sum)) - direct]),
+  );
+  return { indirectOf, clamped: {} as Record<string, number>, directSharesScaled: true as const };
 }

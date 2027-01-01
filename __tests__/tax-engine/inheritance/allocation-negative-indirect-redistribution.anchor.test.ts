@@ -206,15 +206,16 @@ describe("18번 — 특례 증여가 없으면 음수 과세표준 상당액을 
     expect(r.finalTax).toBe(48_500_000);
     expect(r.heirAllocationResult!.computedTaxShareDenominator).toBeLessThanOrEqual(0);
     expect(per(r, "a").taxBaseShare).toBe(0);
-    expect(per(r, "a").finalTax).toBe(0);
+    // 비율로 나눌 수 없는 산출세액은 받은 순재산 비율로 배부한다(사용자 결정 2027-01-01) — 받는 사람이 자녀a뿐
+    expect(per(r, "a").finalTax).toBe(48_500_000);
     expect(keys(r, heirs)).toEqual(
-      expect.arrayContaining(["negative-indirect-redistributed-note", "unallocatable-computed-tax-note"]),
+      expect.arrayContaining(["negative-indirect-redistributed-note", "unrated-tax-by-received-note"]),
     );
     const t = textOf(r, heirs);
     expect(t).toContain("(자녀a)은 0원으로 보았습니다.");
     expect(t).not.toContain("비율로 나눠");
     expect(t).not.toContain("100%");
-    expect(gapWarning(r)).toHaveLength(1);
+    expect(gapWarning(r)).toHaveLength(0);
   });
 });
 

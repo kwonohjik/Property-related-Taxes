@@ -87,7 +87,8 @@ export function heirGiftCreditBasisFrom(
       taxBaseShare: p.taxBaseShare,
       capAtTaxBaseShare: allocation.clampedTaxBaseShareByHeir !== undefined,
       capAtTaxDue: allocation.indirectNumerator >= 0,
-      computedTaxShare: p.computedTaxShare,
+      // 비율 없이 배부한 몫(unratedTaxShare)은 한도에 넣지 않는다 — 배부표 조정이 결정세액을 바꾸지 않게
+      computedTaxShare: p.computedTaxShare - (p.unratedTaxShare ?? 0),
       ...(vr
         ? {
             valueRatio: {
@@ -95,7 +96,7 @@ export function heirGiftCreditBasisFrom(
               heirsEstateValue: vr.heirsEstateValue,
               surcharge: p.generationSkipSurcharge,
               heirValue: p.taxableValueShare,
-              payableTax: p.computedTaxShare + p.generationSkipSurcharge,
+              payableTax: p.computedTaxShare - (p.unratedTaxShare ?? 0) + p.generationSkipSurcharge,
             },
           }
         : {}),

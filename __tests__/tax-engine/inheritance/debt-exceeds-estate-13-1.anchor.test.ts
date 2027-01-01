@@ -238,15 +238,16 @@ describe("§27 세대생략 수유자 + 넘는 채무 — 할증 분모(과세�
     expect(r.finalTax).toBe(533_112_000);
   });
 
-  // 결정 B(2026-12-09, 안내만)는 1997~1999 개시분 배부 분모 ≤ 0에 대한 결정이다. 2000+ 개시분에서 수유자 몫이
-  // 넘는 채무에 흡수돼 나목 0 · 가목 > 0이 남아 가목이 배부되지 않는 처리를 같은 「안내만」으로 둔 것은 사용자 결정 없음 — 확인 필요.
-  //   아래 값은 현행 동작을 고정한 것이지 정답으로 확정한 것이 아니다.
-  it("2000+ 잔여 사례(결정 B는 1997~1999 범위 — 2000+ 동일 처리는 확인 필요) — 나목 0 · 가목 50,000,000 → ⑮ 경고(15,520,000원 적음)와 나목 고지가 함께 뜸", () => {
+  // 나목 0 · 가목 > 0이라 비율로 나누지 못한 몫은 받은 순재산 비율로 배부한다(사용자 결정 2027-01-01).
+  //   결정 B(2026-12-09, 안내만)의 대상이던 「확인 필요」 표시는 그대로다.
+  it("2000+ — 나목 0 · 가목 50,000,000 → 남는 산출세액을 받은 순재산 비율로 배부 · Σ⑮ = 결정세액", () => {
     expect(r.heirAllocationResult!.indirectDistributionBase).toBe(0);
     expect(r.heirAllocationResult!.indirectNumerator).toBe(50_000_000);
-    expect(gapWarnings(r)[0]).toContain("15,520,000원 적습니다");
+    expect(r.heirAllocationResult!.unratedTax?.cause).toBe("nonPositiveIndirectBase");
+    expect(s15(r)).toBe(r.finalTax);
+    expect(gapWarnings(r)).toHaveLength(0);
     const keys = noticeKeys(r, heirs);
-    expect(keys).toContain("nonpositive-indirect-base-note");
+    expect(keys).toEqual(expect.arrayContaining(["nonpositive-indirect-base-note", "unrated-tax-by-received-note"]));
     expect(keys).not.toContain("negative-indirect-note");
   });
 });
@@ -285,9 +286,10 @@ describe("상속인 외 수증자 증여분만 과세표준에 남는 2000+ 사�
     expect(r.finalTax).toBe(33_300_000);
   });
 
-  it("분모 0 · 배부할 산출세액 37,000,000 → Σ⑮ 0 · 분모 고지(수정 전 고지 없음) · ⑮ 경고는 원인을 특정하지 않음", () => {
+  it("분모 0 · 받은 순재산 0원 → 나눌 비율이 없어 Σ⑮ 0 · 분모 고지 · ⑮ 경고는 그 이유를 적음", () => {
     expect(r.heirAllocationResult!.computedTaxShareDenominator).toBe(0);
     expect(r.heirAllocationResult!.distributableTax).toBe(37_000_000);
+    expect(r.heirAllocationResult!.unratedTax).toBeUndefined();
     expect(s15(r)).toBe(0);
     const t = buildSummaryTable(r, heirs);
     expect(t.unallocatableComputedTax).toBe(37_000_000);
@@ -295,7 +297,8 @@ describe("상속인 외 수증자 증여분만 과세표준에 남는 2000+ 사�
     expect(keys).toContain("unallocatable-computed-tax-note");
     expect(keys).not.toContain("nonpositive-indirect-base-note");
     expect(gapWarnings(r)).toHaveLength(1);
-    expect(gapWarnings(r)[0]).toContain("33,300,000원 적습니다 — 원인 확인 필요");
+    expect(gapWarnings(r)[0]).toContain("재산이 0원이라 나눌 비율이 없습니다");
+    expect(gapWarnings(r)[0]).toContain("33,300,000원 적습니다");
     expect(gapWarnings(r)[0]).not.toContain("사전증여 수증자 지정");
   });
 

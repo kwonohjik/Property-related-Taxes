@@ -134,8 +134,10 @@ describe("N-18 — ㉚은 산출세액을 넘지 않고 ㉜은 음수가 아니�
     expectFormSums(v, result.finalTax);
   });
 
-  it("배부표 합계(224,682,540)와 다른 이유를 ㉚ 주석에 적는다", () => {
-    expect(note("㉚")).toContain("224,682,540");
+  it("배부표 ⑫c 합계도 ㉕까지다(종전 224,682,540 — ⑬ 합계 음수 조정) · ⑮ 합계 0", () => {
+    const payers = Object.values(result.heirAllocationResult!.perHeir).filter((h) => h.isTaxPayer !== false);
+    expect(payers.reduce((s, h) => s + h.priorGiftCredit, 0)).toBe(223_500_000);
+    expect(payers.reduce((s, h) => s + h.finalTax, 0)).toBe(0);
   });
 
   it("영리법인 증여만으로 넘는 경우에도 ㉚은 ㉕까지다", () => {

@@ -69,6 +69,18 @@ export function buildFinalRows({ result, sumByHeirNoCorp, perHeirOf, get }: Fina
     });
   }
 
+  // ⑬ 합계가 음수가 되는 구성에서 음수 ⑬을 0 쪽으로 올린 금액
+  const restoredTotal = sumByHeirNoCorp((id) => get(id)?.negativeTaxRestored);
+  if (restoredTotal > 0) {
+    rows.push({
+      rowId: "row-negative-tax-restored",
+      groupId: "final",
+      label: "음수 ⑬ 조정 (합계 0원까지)",
+      total: restoredTotal,
+      perHeir: perHeirOf((id) => get(id)?.negativeTaxRestored),
+    });
+  }
+
   // ⑬ 차가감세액
   rows.push({
     rowId: "row-13-preFiling",
@@ -76,7 +88,7 @@ export function buildFinalRows({ result, sumByHeirNoCorp, perHeirOf, get }: Fina
     rowNo: "⑬",
     label: `차가감세액 (⑪ + *4 − ⑫c${priorGiftOverflowShareTotal > 0 ? " − 특례 초과분 재배부" : ""}${
       otherCreditAllocatedTotal > 0 ? ` − ${TAX_CREDIT.INH_FOREIGN_SHORT_TERM} 안분` : ""
-    }${overDistributedTotal > 0 ? " − ⑪ 조정" : ""})`,
+    }${overDistributedTotal > 0 ? " − ⑪ 조정" : ""}${restoredTotal > 0 ? " + 음수 ⑬ 조정" : ""})`,
     total: sumByHeirNoCorp((id) => get(id)?.preFilingCreditTax) || null,
     perHeir: perHeirOf((id) => get(id)?.preFilingCreditTax),
   });

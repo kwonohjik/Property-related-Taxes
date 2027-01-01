@@ -105,6 +105,22 @@ export function ComputedTaxDetailCard({
                   label={`${labelOf(h.id, heirs)} ⑪ 산출세액 배부${isBequestCorp ? ` (영리법인 유증분${legateeGiftTax > 0 ? "·사전증여분" : ` — ${corporateExemptionArticleLabel(result.appliedLawDate)} 면제세액`})` : ""}`}
                   value={formatKRW(p.computedTaxShare)}
                 />
+                {p.unratedTaxShare !== undefined && a?.unratedTax && (
+                  <DetailRow
+                    label={
+                      <>
+                        = {p.computedTaxShare > p.unratedTaxShare ? `비율 배부 ${formatKRW(p.computedTaxShare - p.unratedTaxShare)} + ` : ""}
+                        받은 재산 비율 배부 {formatKRW(p.unratedTaxShare)} (= 남는 산출세액 {formatKRW(a.unratedTax.total)} ×{" "}
+                        <Frac top={formatKRW(p.unratedTaxWeight ?? 0)} bottom={formatKRW(a.unratedTax.weightTotal)} />
+                        {" "}— 확인 필요)
+                      </>
+                    }
+                    value=""
+                    indent
+                    muted
+                  />
+                )}
+                {p.unratedTaxShare === undefined && (
                 <DetailRow
                   label={
                     <>
@@ -120,6 +136,7 @@ export function ComputedTaxDetailCard({
                   indent
                   muted
                 />
+                )}
                 {legateeGiftTax > 0 && (
                   <DetailRow
                     label={`= 유증분 ${formatKRW(p.corporateBequestExemption ?? 0)}(${corporateExemptionArticleLabel(result.appliedLawDate)} 면제세액) + 사전증여분 ${formatKRW(legateeGiftTax)}`}
