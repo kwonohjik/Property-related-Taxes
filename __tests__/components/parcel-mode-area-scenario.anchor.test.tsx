@@ -10,6 +10,8 @@ import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
 import { migrateAsset } from "@/lib/stores/calc-wizard-asset-migrate";
 import { parcelModeAreaResetPatch } from "@/lib/stores/calc-wizard-asset-area-scenario";
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
+import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
+import { validateAssetEntry } from "@/lib/calc/transfer-tax-validate-asset";
 
 afterEach(cleanup);
 const LAND = (over: Partial<AssetForm> = {}) =>
@@ -49,5 +51,15 @@ describe("다필지 토지 — 자산 전체 면적 시나리오", () => {
     };
     expect(click(LAND({ parcelMode: false }))).toMatchObject({ parcelMode: true, areaScenario: "same", acquisitionArea: "130", allocatedArea: "" });
     expect("areaScenario" in click(LAND({ parcelMode: true, parcels: [] }))).toBe(false);
+  });
+  it("[PA-5] 켜기 전에 자동 추가한 증가분 자산이 남으면 그 자산에서 막는다 — 원본 「증환지」 자산이 따로 있으면 막지 않는다", () => {
+    const parcel = LAND({ parcelMode: true, areaScenario: "same" });
+    const increment = LAND({ areaScenario: "same", isReplotIncrement: true });
+    const issue = (assets: AssetForm[]) =>
+      validateAssetEntry(assets[assets.length - 1], assets.length - 1, { assets } as unknown as TransferFormData) ?? "";
+    expect(issue([parcel, increment])).toMatch(/^자산 2: .*증가분 자동 추가.*삭제하세요/);
+    expect(issue([LAND(), increment])).not.toMatch(/증가분 자동 추가/); // 여러 필지 없음 — 정상 증환지 묶음
+    expect(issue([parcel, LAND(), increment])).not.toMatch(/증가분 자동 추가/); // 원본 증환지 자산이 따로 있다
+    expect(issue([parcel, LAND({ areaScenario: "same" })])).not.toMatch(/증가분 자동 추가/); // 직접 만든 자산
   });
 });
