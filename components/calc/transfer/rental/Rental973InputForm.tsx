@@ -140,7 +140,7 @@ export function Rental973InputForm({ value, onChange, transferDate, acquisitionD
       )}
       {/* ① 등록·신분 */}
       <ToneCard tone="violet" sectionNum="①" title="등록·신분">
-        <RentalResidentOnlyNotice article="§97의3" />
+        <RentalResidentOnlyNotice article="§97의3" transferDate={transferDate} />
 
         {/* PR-C — 단기민간임대 → 장기일반 변경신고. 이 선택이 아래 「임대사업자 등록일」의 의미를 바꾸므로
             (변경신고 주택 = 단기 지자체 등록일) 그 입력 **직전**에 둔다(입력 화면 작성 원칙 「모드 토글은 영향 필드 직전」).

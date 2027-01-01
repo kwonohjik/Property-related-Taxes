@@ -46,6 +46,7 @@ export type Amendment2027NoticeId =
   | "local_tax_reduction"
   | "capital_area_relocation"
   | "purchased_rental_apartment"
+  | "rental_resident_only"
   | "business_succession"
   | "compensation_presale_right"
   | "long_residence_deduction"
@@ -323,6 +324,17 @@ export function amendment2027Notices(f: Amendment2027Facts): Amendment2027Notice
         "적용기간(원칙 2028년) 중 양도는 다주택 중과 가산율을 10%p(3주택 이상 15%p)로 하고 보유기간 공제를 적용하는 특례가 신설됐습니다. 대상 주택과 양수인을 정하는 시행령이 공포되지 않아 이 계산은 반영하지 않습니다." +
         localRentalSentence,
       legalBasis: rentalBasis,
+    });
+  }
+
+  // 조특법 §97의4① — 2029.1.1.부터 거주자만(부칙 §1 3호). 거주 여부는 묻지 않는다(2026-11-14 결정).
+  if (t >= Y2029 && f.longTermRentalRelief === "97_4") {
+    out.push({
+      id: "rental_resident_only",
+      tag: CHECK_TAG,
+      label: "장기임대 추가공제의 거주자 요건",
+      text: "2029.1.1. 이후 양도분부터 이 특례(조특법 §97의4①)는 거주자에게만 적용됩니다. 이 계산은 양도자를 거주자로 보고 계산했습니다.",
+      legalBasis: LAW.RENTAL_LTHD_EXTRA_RESIDENT,
     });
   }
 

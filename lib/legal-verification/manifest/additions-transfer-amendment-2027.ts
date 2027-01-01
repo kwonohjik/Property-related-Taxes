@@ -200,4 +200,13 @@ export const TRANSFER_AMENDMENT_2027_ADDITIONS: VerificationRule[] = [
     citation: "소득세법 §17 ②",
     keywords: ["법인이 자기주식등을 취득함에 따라 주주ㆍ사원이나 출자자가 해당 법인으로부터 취득하는 금전"],
   },
+  {
+    // 개정 문언은 2029.1.1. 시행 — 공포본과 대조한다(「거주자 또는 비거주자가」 → 「거주자가」)
+    id: "TRANSFER_AMENDMENT_2027.RENTAL_LTHD_EXTRA_RESIDENT",
+    citation: "조특법 §97의4",
+    basis: "announced",
+    announcedMst: SPECIAL_TAX_ACT_22152,
+    keywords: ["거주자가 「민간임대주택에 관한 특별법」 제2조제2호에 따른 민간건설임대주택"],
+    keywordMode: "ALL",
+  },
 ];
