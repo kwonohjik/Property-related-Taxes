@@ -6,7 +6,8 @@
  * 두 기한 모두 2027.1.1. 뒤라 시행일 게이트는 따로 두지 않는다(그 전 양도일은 언제나 기한 안이다).
  *
  * 기한은 «그 주택을 양도하는 경우»에만 붙는다 — §97②(§97의2②가 준용)·영 §98②⑥의 주택 수 제외는 임대·취득 요건으로 정의되므로
- * 보유 감면주택 선언(`resolveSpecialHouseExclusions`)에는 걸지 않는다.
+ * 보유 감면주택 선언(`resolveSpecialHouseExclusions`)에는 걸지 않는다. 다주택 중과의 영 §167의3①3호는 «감면되는 임대주택»이라
+ * 기한을 함께 본다(`saleDeadlinePassedFor` · `isTaxIncentiveRentalSaleDeadlinePassed`).
  */
 
 /** 그 밖의 주택 — 이 날부터 양도하면 기한 밖 */
@@ -17,6 +18,11 @@ const CAPITAL_APARTMENT_CLOSED_FROM = Date.UTC(2030, 0, 1);
 /** 소재지·주택 유형과 무관하게 양도기한이 지났는가 */
 export function saleDeadlinePassed(transferDate: Date | undefined): boolean {
   return transferDate !== undefined && transferDate.getTime() >= CLOSED_FROM;
+}
+
+/** 수도권 소재 아파트인지 아는 주택의 기한 경과 — 수도권 아파트는 2030.1.1., 그 밖은 2032.1.1. 양도부터 기한 밖 */
+export function saleDeadlinePassedFor(transferDate: Date, isCapitalAreaApartment: boolean): boolean {
+  return saleDeadlinePassed(transferDate) || (isCapitalAreaApartment && capitalApartmentAnswerRequired(transferDate));
 }
 
 /** 시한 사유 문구 — `article`은 「§97 ①」처럼 조·항 */

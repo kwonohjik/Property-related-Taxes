@@ -20,6 +20,7 @@ import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { AptDeadlineExtensionFields } from "@/components/calc/transfer/AptDeadlineExtensionFields";
 import { RentalPeriodDatesFields } from "@/components/calc/transfer/RentalPeriodDatesFields";
+import { MULTI_HOUSE } from "@/lib/tax-engine/legal-codes/transfer-house";
 import type {
   TaxIncentiveRentalFacts,
   TaxIncentiveRentalRegistrationType,
@@ -65,6 +66,10 @@ export function TaxIncentiveRentalFields({
 
   return (
     <div className="space-y-3 pt-1">
+      <p className={HINT}>
+        2031.12.31.(수도권 소재 아파트는 2029.12.31.)까지 양도해야 감면되는 주택입니다({MULTI_HOUSE.TAX_INCENTIVE_RENTAL_SALE_DEADLINE}).
+        양도일이 그 뒤이면 이 주택이나 다른 주택을 양도할 때 감면 임대주택(3호)으로 보지 않습니다.
+      </p>
       {rentalPeriodSharedWith2ho ? (
         <p className={HINT}>
           임대개시일·종료일·아파트 여부는 위 「장기임대주택」 칸에 적은 값을 함께 씁니다(3호는 등록일로 자르지 않고 셉니다) (같은 주택의 같은 사실).

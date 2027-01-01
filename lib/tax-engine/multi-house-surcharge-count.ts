@@ -23,6 +23,7 @@ import { isHeirInheritedRight } from "./transfer-inheritance-exclusion";
 import { isWithinDeadline } from "./civil-period";
 import { isSmallNewHouseSpecial, resolvePopulationDeclineSecondHome } from "./multi-house-surcharge-12ho";
 import { isCapitalAreaHouse } from "./multi-house-surcharge-12ho";
+import { saleDeadlinePassedFor } from "./transfer-reductions/capital-apartment-sale-deadline";
 import { isEupMyeonByRegionCode } from "./multi-house-surcharge-region-criteria";
 import { classifyRegionCriteriaByCode } from "./multi-house-surcharge-region-criteria";
 import { regionCriteriaOf } from "./multi-house-surcharge-region-criteria";
@@ -304,9 +305,23 @@ export function getRentalTypeLabel(rentalType?: RentalHousingType): string {
 // ③ 조특법 감면 임대주택 판정
 // ============================================================
 
-/** 3호 선언 — 기간을 뺀 요건(국민주택 · 양도일까지 임대개시 · SR1225-14). 5년 판정과 ④ 의제(SR1225-17)가 함께 쓴다. */
+/**
+ * 조특법 §97①·§97의2①·§98①③의 양도기한이 지났는가 — 수도권 소재 아파트 2029.12.31. · 그 밖 2031.12.31.
+ *
+ * 3호는 「… 에 따라 양도소득세가 **감면되는** 임대주택」이고 양도기한은 2027.1.1. 시행본이 그 감면의 요건으로 넣었다 ⇒ 기한 뒤 양도는 3호가 아니다.
+ * 보유 중인 주택도 **일반주택의 양도일**로 본다(감면요건은 양도되는 자산의 양도시기 기준 — 대법원 2010두12675 · 비과세 사건).
+ * 3호에 직접 적용한 해석례는 확인하지 못했다(사용자 결정 2027-01-01) — 결론을 가르면 `taxIncentiveRentalSaleDeadlineNotices`가 알린다.
+ */
+export function isTaxIncentiveRentalSaleDeadlinePassed(house: HouseInfo, transferDate: Date): boolean {
+  return saleDeadlinePassedFor(transferDate, house.isApartment && isCapitalAreaHouse(house));
+}
+
+/** 3호 선언 — 기간을 뺀 요건(국민주택 · 양도일까지 임대개시 · SR1225-14 · 조특법 양도기한). 5년 판정과 ④ 의제(SR1225-17)가 함께 쓴다. */
 function isTaxIncentiveRentalDeclared(house: HouseInfo, transferDate: Date): boolean {
-  return !!(house.isTaxIncentiveRental && house.isNationalSizeHousing && !isTaxIncentiveRentalStartedAfterTransfer(house, transferDate));
+  return (
+    !!(house.isTaxIncentiveRental && house.isNationalSizeHousing && !isTaxIncentiveRentalStartedAfterTransfer(house, transferDate)) &&
+    !isTaxIncentiveRentalSaleDeadlinePassed(house, transferDate)
+  );
 }
 
 function isTaxIncentiveRentalBaseEligible(house: HouseInfo, transferDate: Date): boolean {
@@ -320,7 +335,7 @@ function isTaxIncentiveRentalBaseEligible(house: HouseInfo, transferDate: Date):
 function passesTaxIncentiveRentalAptDeadline(house: HouseInfo, transferDate: Date): boolean {
   if (!house.isApartment) return true; // 후단은 아파트에만 걸린다
   if (transferDate.getTime() <= APT_TRANSFER_DEADLINE_FLOOR) return true;
-  // false(대상 아님)만 기한 없이 3호. undefined(모름)는 대상으로 본다(불리 적용).
+  // false(대상 아님)만 ⑪ 기한 없이 3호. undefined(모름)는 대상으로 본다(불리 적용).
   if (isTaxIncentiveRentalAptGateApplicable(house) === false) return true;
   // 연장 사실 전무(NO_FACT)면 기한 = 2027.12.31.(경과). 3호 인가 시점·단서도 같은 함수가 본다.
   return judgeAptTransferDeadline(transferDate, house.taxIncentiveRentalAptDeadlineExtension).within;
