@@ -20,6 +20,7 @@ import { appliedPartWiseOf } from "./transfer-tax-aggregate-reduction-per-clause
 import { keepsDefaultPartOrder, reducedPartKindsOf } from "./reduction-part-wise";
 import { splitPartBasicUnits } from "./transfer-tax-split-part-seeds";
 import { pickFavorableTieRank, tieSearchTruncated } from "./transfer-tax-aggregate-helpers";
+import { beatsTieScore, type TieScore } from "./transfer-tax-aggregate-tie-score";
 import type { AssetRecord, BasicDeductionEligible, TieCandidate } from "./transfer-tax-aggregate-helpers";
 
 export interface BasicDeductionUnits {
@@ -84,11 +85,6 @@ export function foldBasicUnitAllocation(
   }
   return { allocatedBasic, partBasic };
 }
-
-/** 순서 후보의 우열 — 총 부담이 작은 것, 같으면 결정세액이 작은 것(재일46014-1685). */
-export type TieScore = { totalTax: number; determinedTax: number };
-export const beatsTieScore = (a: TieScore, b: TieScore): boolean =>
-  a.totalTax < b.totalTax || (a.totalTax === b.totalTax && a.determinedTax < b.determinedTax);
 
 /**
  * 배분 행 모양 하나의 순서 선택. 세액이 같은 후보 사이의 순서(표시 규약)는 다건이 propertyId 사전순, 일괄양도(`rateFirst`)가
