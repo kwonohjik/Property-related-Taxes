@@ -177,7 +177,7 @@ export function matchMovingAvg(
       const fbc = fbSubLotCost(acq, matchedShares, trn.transferDate);
       if (fbc) addFb(fbAcc, acq, matchedShares, fbc);
       const perLotGain = (trn.perShareTransferPrice - movingAvgPrice) * matchedShares;
-      const { appliedRate, subLotTax } = applySubLotRate(perLotGain, isShortTerm, isMajorAndNonSME, isSME);
+      const { appliedRate, subLotTax } = applySubLotRate(perLotGain, isShortTerm, isMajorAndNonSME, isSME, trn.transferDate);
       matched.push({
         saleDate: trn.transferDate,
         saleShares: matchedShares,

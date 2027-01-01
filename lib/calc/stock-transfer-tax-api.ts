@@ -65,6 +65,8 @@ import { effectiveSingleAcquisitionCause } from "./stock-acquisition-cause";
 import { isCarryoverExcludedBy94_2Form } from "./stock-transfer-section94-4-form";
 import { effectiveAcquisitionActualInputMode } from "./stock-transfer-input-mode";
 import { effectiveTransferDate } from "@/lib/calc/stock-effective-transfer-date";
+import { toOptionalDate } from "@/lib/api/date-coerce";
+import { usesCombinedHolding } from "@/lib/tax-engine/stock-transfer/aggregated-holding-scope";
 import { appendFamilyBusinessBody } from "./stock-transfer-tax-api-family-business";
 import { mapAcquisitionLotToBody } from "./stock-transfer-tax-api-acquisition-lot";
 
@@ -100,6 +102,12 @@ export function buildStockTransferApiBody(form: StockTransferFormData): Record<s
   /** 이월과세 증여자 기준 환산 — 수증자 모드가 실가여도 A가 환산을 탄다(`stock-transfer-tax-api-carryover.ts`) */
   const isDonorConversion = isDonorConversionForm(form);
   const filingType = form.filingType || "preliminary";
+  // 합산 칸이 숨은 상태면 남은 값을 보내지 않는다(⑤ 표시 조건과 같은 술어)
+  const combinedUsed = usesCombinedHolding(
+    form.isLargestShareholderGroup,
+    form.marketType,
+    toOptionalDate(effectiveTransferDate(form)),
+  );
 
   const body: Record<string, unknown> = {
     // ── 시장 분류 ──
@@ -111,8 +119,8 @@ export function buildStockTransferApiBody(form: StockTransferFormData): Record<s
     selfShareRatio: (parseFloatOrUndef(form.selfShareRatio) ?? 0) * 0.01,
     selfMarketCap: parseIntOrZero(form.selfMarketCap),
     isLargestShareholderGroup: form.isLargestShareholderGroup,   // 3중 패턴
-    combinedShareRatio: (parseFloatOrUndef(form.combinedShareRatio) ?? 0) * 0.01,
-    combinedMarketCap: parseIntOrZero(form.combinedMarketCap),
+    combinedShareRatio: combinedUsed ? (parseFloatOrUndef(form.combinedShareRatio) ?? 0) * 0.01 : 0,
+    combinedMarketCap: combinedUsed ? parseIntOrZero(form.combinedMarketCap) : 0,
     // 미입력 시 오늘 날짜로 채우지 않는다 — 대주주 임계는 시기별로 달라(코스피 시총
     // 2020-04~ 10억 / 2024-01~ 50억) 사건과 무관한 오늘을 쓰면 판정이 조용히 뒤집힌다.
     // 미입력은 validate가 차단하고, 양도일에서 도출한 제안값이 폼에 미리 채워진다.
@@ -129,6 +137,10 @@ export function buildStockTransferApiBody(form: StockTransferFormData): Record<s
     isVentureCompany: form.isVentureCompany,        // 3중 패턴 default: false
     isKOTCTrading: form.isKOTCTrading,              // 3중 패턴 default: false
     isOnMarketTransaction: form.isOnMarketTransaction ?? true, // §94①3 가목 2) 반대해석 — 3중 패턴 default: true (store·normalize·Zod 일치. legacy 폼 undefined 방어)
+    // §94①3 가목 2) 단서 — 상장에서만 싣는다(비대주주·장외·시행일 판정은 엔진)
+    ...(isListedStockMarket(form.marketType)
+      ? { isComprehensiveShareExchange: form.isComprehensiveShareExchange === true }
+      : {}),
     // F-15·F-16 (2026-05-19) — 대차주식·사모펀드 간접소유 자동 가산 (시행령 §157 2013.2.15.~)
     lentSharesCount: parseIntOrUndef(form.lentSharesCount) ?? 0,
     pefIndirectSharesCount: parseIntOrUndef(form.pefIndirectSharesCount) ?? 0,

@@ -12,6 +12,7 @@ import type {
   LotMatchingDetail,
 } from "./types/stock-transfer.types";
 import { classifyStockTransfer } from "./stock-classification";
+import { stockPreliminaryBasisEcho } from "./stock-late-filing";
 import { isSection94_4Category } from "./stock-classification";
 import {
   buildAppliedThreshold,
@@ -96,6 +97,7 @@ export function buildExemptResult(
     : rawHolding;
 
   return {
+    ...stockPreliminaryBasisEcho(input),
     taxCategory: classification.taxCategory,
     appliedSection94: classification.appliedSection94,
     section94_2Applied: classification.section94_2Applied,

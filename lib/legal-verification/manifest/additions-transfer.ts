@@ -140,7 +140,7 @@ export const TRANSFER_ADDITIONS: VerificationRule[] = [
   {
     id: "TRANSFER.SCOPE_OF_INCOME",
     citation: "소득세법 §94",
-    keywords: ["양도소득", "토지", "건물", "파생상품등"],
+    keywords: ["양도소득", "토지", "건물", "파생상품등", "주식의 포괄적 교환"],
     keywordMode: "ALL",
   },
   {

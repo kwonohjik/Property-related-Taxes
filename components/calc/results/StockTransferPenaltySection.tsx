@@ -253,6 +253,8 @@ export function StockTransferPenaltySection({
           <p className="text-sky-700 leading-relaxed dark:text-sky-300">
             {otherAsset ? (
               <>예정신고: <strong>양도일이 속하는 달의 말일 + 2개월</strong> (기타자산 주식 — 소득세법 §94①4호)</>
+            ) : result.preliminaryBasis === "quarter" ? (
+              <>예정신고: <strong>양도일이 속하는 분기 말일 + 2개월</strong> (2017.12.31. 이전 양도)</>
             ) : (
               <>예정신고: <strong>양도일이 속한 반기 말일 + 2개월</strong> (상반기 양도→8.31 / 하반기 양도→다음해 2월 말)</>
             )}

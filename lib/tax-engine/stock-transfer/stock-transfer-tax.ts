@@ -43,6 +43,8 @@ import { NBL_HEAVY_CORP_CATEGORIES } from "./stock-rate-tables";
 import { nblHeavyCorpBracketsFor } from "./stock-basic-progressive-era";
 import { stockLocalBasisOf } from "./stock-local-basis";
 import { applyStockTaxRate } from "./stock-transfer-rate-calc";
+import { majorFlatRateOf, majorStockRateNotices } from "./stock-major-rate-era";
+import { stockPreliminaryBasisEcho } from "./stock-late-filing";
 import { finalizeStockTax } from "./stock-transfer-finalize";
 import { stockLatePaymentPeriodNotice } from "./stock-transfer-finalize";
 import { routeStockPenaltyNotices } from "./stock-filing-unit";
@@ -498,6 +500,13 @@ export function calculateStockTransferTaxInternal(rawInput: StockTransferInput):
     );
   }
 
+  // 대주주 세율 연혁(ST-10) — 과세표준이 0이면 세율 계산이 echo 를 주지 않아 분류에서 다시 고른다
+  const { taxCategory: cat } = classification;
+  const sme = input.isSmallMediumEnterprise;
+  const majorFlatRate =
+    taxBase > 0 ? rateResult.majorFlatRate : majorFlatRateOf(cat, input.transferDate, sme, isShortTermHolding);
+  warnings.push(...majorStockRateNotices(cat, input.transferDate, sme));
+
   // ──────────────────────────────────────────────────────────
   // STEP 9: 산출세액 (10원 미만 절사 §47①)
   // ──────────────────────────────────────────────────────────
@@ -680,6 +689,8 @@ export function calculateStockTransferTaxInternal(rawInput: StockTransferInput):
     appliedRate: rateResult.appliedRate,
     progressiveDeduction: rateResult.progressiveDeduction,
     calculatedTax,
+    ...(majorFlatRate ? { majorFlatRate } : {}),
+    ...stockPreliminaryBasisEcho(input),
 
     underReportPenalty: finalizeResult.underReportPenalty,
     latePaymentPenalty: finalizeResult.latePaymentPenalty,

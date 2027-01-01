@@ -21,6 +21,7 @@
 
 import { test, expect, type Page } from "@playwright/test";
 import { gotoStockTransferTax, fillByLabel } from "./_helpers/stock-item-fill";
+import { fillCombinedHolding } from "./_helpers/stock-item-fill";
 import { chooseAcqPerShare } from "./_helpers/stock-acq-input-mode";
 
 /** 날짜 FieldCard(연·월·일 세 칸) 채우기 — 라벨이 정확히 일치하는 카드로 한정(`e2e/CLAUDE.md` §1) */
@@ -42,6 +43,7 @@ async function waitHydrated(page: Page) {
 async function fillStep1(page: Page, transferYmd: [string, string, string]) {
   await page.getByPlaceholder("종목명을 입력하세요").fill("가업상속예제");
   await page.getByRole("radio", { name: "비상장" }).first().click();
+  await fillCombinedHolding(page);
   await page.getByRole("radio", { name: /^상속/ }).first().click();
   await fillDateCard(page, "취득일", ["2024", "03", "01"]);
   await fillDateCard(page, "피상속인 취득일 (§104②1)", ["2015", "01", "01"]);

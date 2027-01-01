@@ -51,7 +51,7 @@ export function CompanyTypeBlock({ form, onChange }: CompanyTypeBlockProps) {
   };
 
   return (
-    <FieldCard label="회사 규모" hint="법인세법·조세특례제한법 기준 (중소기업·중견기업·일반 대기업)">
+    <FieldCard label="회사 규모" hint="중소기업: 중소기업기본법 §2, 직전 사업연도 종료일 현재(그 해 신설법인은 양도일). 중견기업: 양도일 현재(영 §157의2). 2020.2.10. 이전 양도는 중소기업도 양도일 현재.">
       <RadioCardGroup
         name="companyType"
         value={companyType}

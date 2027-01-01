@@ -27,6 +27,7 @@ import { test, expect, type Page } from "@playwright/test";
 
 import { fillBlockShareholderRequirements } from "./_helpers/block-shareholder-gate-fill";
 import { chooseAcqPerShare } from "./_helpers/stock-acq-input-mode";
+import { fillCombinedHolding } from "./_helpers/stock-item-fill";
 
 // ─────────────────────────────────────────────────────────────────
 // 공통 헬퍼
@@ -84,6 +85,8 @@ async function fillStep1(
     .getByRole("radio", { name: opts.marketLabel })
     .first()
     .click();
+  // E-3(K-OTC)는 합산 값을 따로 넣는다 — 여기서 넣은 0을 덮어쓴다
+  if (opts.marketLabel === "비상장") await fillCombinedHolding(page);
 
   // Step1 DateInput 순서 (AcquisitionInfoBlock이 양도 정보 block보다 먼저 렌더됨):
   //   nth(0) = 취득일 (AcquisitionInfoBlock)

@@ -24,6 +24,7 @@ function stockItem(over: Record<string, unknown> = {}): EstateItem {
     unlistedStockData: { totalShares: 100_000, ownedShares: 10_000 },
     burdenedGiftStockTransferTax: {
       marketType: "unlisted",
+      combinedShareRatioPercent: 0, combinedMarketCap: 0,
       acquisitionDate: "2015-03-02",
       acquisitionMode: "estimated",
       transferYearNetIncomePerShare: 500_000,

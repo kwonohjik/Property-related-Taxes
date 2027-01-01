@@ -25,6 +25,8 @@ import {
   BLOCK_SHAREHOLDER_REQUIREMENT_LABEL,
 } from "@/lib/tax-engine/stock-transfer/block-shareholder-gate";
 import { isKotcExclusionForm } from "./stock-kotc-exclusion-form";
+import { requiresAggregatedHolding } from "@/lib/tax-engine/stock-transfer/aggregated-holding-scope";
+import { toOptionalDate } from "@/lib/api/date-coerce";
 import {
   missingAcquisitionCauseKeys,
   missingLotCauseKeys,
@@ -55,6 +57,10 @@ const KOTC_COMBINED_RATIO_REQUIRED_MESSAGE =
   "K-OTC 과세 제외 판정에 합산 지분율이 필요합니다 (영 §157③). 합산할 사람이 없으면 본인 값을 입력하세요";
 const KOTC_COMBINED_CAP_REQUIRED_MESSAGE =
   "K-OTC 과세 제외 판정에 합산 시가총액이 필요합니다 (영 §157③). 합산할 사람이 없으면 본인 값을 입력하세요";
+const AGGREGATED_RATIO_REQUIRED_MESSAGE =
+  "비상장·2022.12.31. 이전 상장 양도는 특수관계인을 합산해 판정합니다. 합산 지분율(본인 포함)을 입력하세요.";
+const AGGREGATED_CAP_REQUIRED_MESSAGE =
+  "비상장·2022.12.31. 이전 상장 양도는 특수관계인을 합산해 판정합니다. 합산 시가총액(본인 포함)을 입력하세요.";
 
 /**
  * 분할 모드 시계열 검증 — **매도일 현재 보유하지 않은 주식은 그 매도의 원가가 될 수 없다**.
@@ -131,7 +137,7 @@ export function validateStep1Domestic(form: StockTransferFormData): StockValidat
     }
   }
 
-  // 대주주 판정 기준일 — 판정 대상 시장에서 필수 (시행령 §157④ "직전 사업연도 종료일 현재")
+  // 대주주 판정 기준일 — 판정 대상 시장에서 필수 (시행령 §157①·§167의8①2호 "직전 사업연도 종료일 현재")
   // FieldCard는 이미 required로 표시하고 있었으나 검증이 없어 표시/검증이 어긋나 있었다.
   // 미입력을 통과시키면 API가 오늘 날짜로 채워 과거 양도 건에 현재 임계를 적용한다.
   if (
@@ -143,7 +149,7 @@ export function validateStep1Domestic(form: StockTransferFormData): StockValidat
     if (isEmpty(form.priorYearEndDate)) {
       errors.push({
         field: "priorYearEndDate",
-        message: "대주주 판정 기준일(직전 사업연도 종료일)을 입력하세요 (시행령 §157④)",
+        message: "대주주 판정 기준일(직전 사업연도 종료일)을 입력하세요 (시행령 §157①·§167의8①2호)",
         severity: "error",
       });
     }
@@ -400,16 +406,31 @@ export function validateStep1Domestic(form: StockTransferFormData): StockValidat
     K-OTC 중소·중견 과세 제외(§94①3 나목 단서)는 영 §157③ — 최대주주가 아니어도 합산 지분율·시가총액으로 본다.
     0은 입력값이고 빈칸만 막는다(빈칸은 ④가 0으로 보내 «대주주 아님»으로 조용히 통과한다 — ST-01).
   */
+  /*
+    ST-03 — 비상장·2022.12.31. 이전 상장은 최대주주가 아니어도 합산해 대주주를 판정하므로 토글 없이 묻는다(0 허용).
+    제4호(기타자산) 주식은 대주주 판정을 쓰지 않아 묻지 않는다.
+  */
   const kotcContext = isKotcExclusionForm(form);
-  if (kotcContext) {
+  const aggregationRequired =
+    requiresAggregatedHolding(form.marketType, toOptionalDate(effectiveTransferDate(form))) && !isSection94_4Form(form);
+  const combinedRequired = kotcContext || aggregationRequired;
+  if (combinedRequired) {
     if (combinedMode === "direct" && isEmpty(form.combinedShareRatio)) {
-      errors.push({ field: "combinedShareRatio", message: KOTC_COMBINED_RATIO_REQUIRED_MESSAGE, severity: "error" });
+      errors.push({
+        field: "combinedShareRatio",
+        message: kotcContext ? KOTC_COMBINED_RATIO_REQUIRED_MESSAGE : AGGREGATED_RATIO_REQUIRED_MESSAGE,
+        severity: "error",
+      });
     }
     if (isEmpty(form.combinedMarketCap)) {
-      errors.push({ field: "combinedMarketCap", message: KOTC_COMBINED_CAP_REQUIRED_MESSAGE, severity: "error" });
+      errors.push({
+        field: "combinedMarketCap",
+        message: kotcContext ? KOTC_COMBINED_CAP_REQUIRED_MESSAGE : AGGREGATED_CAP_REQUIRED_MESSAGE,
+        severity: "error",
+      });
     }
   }
-  if ((form.isLargestShareholderGroup || kotcContext) && combinedMode === "shares") {
+  if ((form.isLargestShareholderGroup || combinedRequired) && combinedMode === "shares") {
     if (isEmpty(form.combinedOwnedShares) || parseI(form.combinedOwnedShares) < 0) {
       errors.push({
         field: "combinedOwnedShares",

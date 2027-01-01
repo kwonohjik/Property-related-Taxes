@@ -31,6 +31,7 @@ function form(o: Partial<StockTransferFormData> = {}): StockTransferFormData {
     ...createInitialStockFormData(),
     securityName: "예제법인",
     marketType: "unlisted",
+    combinedShareRatio: "0", combinedMarketCap: "0",
     isMajorShareholder: false,
     selfShareRatio: "0.1",
     selfMarketCap: "100000000",

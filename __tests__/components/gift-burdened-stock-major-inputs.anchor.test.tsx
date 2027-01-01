@@ -17,7 +17,9 @@
  * 상장 3시장과 **비상장 모두**(§167의8①2호)가 대상이다.
  */
 import { describe, it, expect, afterEach, vi } from "vitest";
+import { useState } from "react";
 import { render, cleanup, screen, fireEvent } from "@testing-library/react";
+import { PercentNumberInput } from "@/components/calc/gift/PercentNumberInput";
 import { StockBurdenedDebtSection } from "@/components/calc/gift/StockBurdenedDebtSection";
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { BurdenedGiftStockTransferTaxInput } from "@/lib/tax-engine/types/inheritance-gift-estate.types";
@@ -154,5 +156,29 @@ describe("BG-UI-MJ — §157·§167의8 대주주 판정 실입력", () => {
     renderSection({ isLargestShareholderGroup: true });
     expect(screen.queryByTestId(`stock-bg-combined-ratio-${ID}`)).not.toBeNull();
     expect(screen.queryByTestId(`stock-bg-combined-cap-${ID}`)).not.toBeNull();
+  });
+});
+
+describe("BG-UI-RATIO — 지분율 소수 입력", () => {
+  function Harness() {
+    const [value, setValue] = useState<number | undefined>(undefined);
+    return (
+      <>
+        <PercentNumberInput data-testid="ratio" value={value} onChange={setValue} />
+        <button onClick={() => setValue(7)}>밖에서 변경</button>
+        <output data-testid="stored">{String(value)}</output>
+      </>
+    );
+  }
+  it("「1.」에서 점이 지워지지 않아 1.5가 1.5로 저장된다 · 밖에서 바뀐 값은 그대로 보인다", () => {
+    render(<Harness />);
+    const input = screen.getByTestId("ratio") as HTMLInputElement;
+    for (const [typed, stored] of [["1", "1"], ["1.", "1"], ["1.5", "1.5"], ["1.0", "1"], ["1.05", "1.05"], ["", "undefined"]]) {
+      fireEvent.change(input, { target: { value: typed } });
+      expect(input.value).toBe(typed);
+      expect(screen.getByTestId("stored").textContent).toBe(stored);
+    }
+    fireEvent.click(screen.getByText("밖에서 변경"));
+    expect(input.value).toBe("7");
   });
 });

@@ -41,25 +41,29 @@ const modeRadios = () => document.querySelectorAll('input[name="combinedShareRat
 const preview = () => screen.queryByTestId("kotc-exclusion-preview")?.textContent ?? null;
 
 describe("ST-01 ⑤ — 합산 입력은 한 곳에만", () => {
-  it("최대주주 토글 OFF — 토글 밖 카드에 합산 범위 라벨로 보인다", () => {
+  it("비상장은 토글 없이 합산 카드 하나 — 합산 범위 라벨·제목 (ST-03)", () => {
     renderBlock({ isLargestShareholderGroup: false });
     expect(card()).not.toBeNull();
+    expect(card()!.textContent).toContain("K-OTC 과세 제외·대주주 판정 — 합산 (영 §157③)");
     expect(card()!.textContent).toContain("본인+직계존비속·배우자·경영지배관계 합산 지분율");
-    expect(card()!.textContent).toContain("최대주주그룹이면 위 토글을 켜세요");
+    expect(screen.queryByText("본인+특수관계인 합산 최대주주그룹 여부")).toBeNull();
     expect(modeRadios()).toHaveLength(2); // 라디오 한 벌
   });
 
-  it("토글 ON — 토글 안에만 있고 밖 카드는 없다", () => {
+  it("저장값에 토글이 켜져 있어도 카드는 하나다", () => {
     renderBlock({ isLargestShareholderGroup: true });
-    expect(card()).toBeNull();
+    expect(card()).not.toBeNull();
     expect(modeRadios()).toHaveLength(2);
     expect(preview()).not.toBeNull();
   });
 
-  it("K-OTC 맥락이 아니면(대기업) 카드도 미리보기도 없다", () => {
+  it("K-OTC 맥락이 아니면(대기업 비상장) K-OTC 카드·미리보기는 없고 합산 카드만 남는다", () => {
     renderBlock({ isSmallMediumEnterprise: false });
     expect(card()).toBeNull();
-    expect(modeRadios()).toHaveLength(0);
+    expect(screen.getByTestId("aggregated-holding-inputs").textContent).toContain(
+      "특수관계인 합산 (영 §167의8①2호)",
+    );
+    expect(modeRadios()).toHaveLength(2);
     expect(preview()).toBeNull();
   });
 
@@ -169,10 +173,14 @@ describe("판정이 필요 없는 주식에는 합산 값을 묻지 않는다", 
     expect(asked({})).toEqual(["combinedShareRatio", "combinedMarketCap"]);
   });
 
-  it.each([
-    ["부동산과다보유법인(§94①4 라목)", { isHeavyRealEstateForRate: true }],
-    ["2017-12-31 양도(단서 시행 전)", { transferDate: "2017-12-31", priorYearEndDate: "2016-12-31" }],
-  ])("%s", (_, o) => {
+  it("2017-12-31 양도(단서 시행 전) — 과세 제외 판정은 없지만 비상장이라 대주주 합산 값은 요구한다 (ST-03)", () => {
+    const o = { transferDate: "2017-12-31", priorYearEndDate: "2016-12-31" };
+    expect(asked(o)).toEqual(["combinedShareRatio", "combinedMarketCap"]);
+    renderBlock(o);
+    expect(preview()).toBeNull();
+  });
+
+  it.each([["부동산과다보유법인(§94①4 라목)", { isHeavyRealEstateForRate: true }]])("%s", (_, o) => {
     expect(asked(o)).toEqual([]);
     renderBlock(o);
     expect(card()).toBeNull();

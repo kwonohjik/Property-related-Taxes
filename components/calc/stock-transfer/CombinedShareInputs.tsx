@@ -3,9 +3,9 @@
 /**
  * CombinedShareInputs — 합산 지분율·합산 시가총액 입력
  *
- * 한 화면에 **한 곳만** 그린다(`MajorShareholderBlock`):
- *   · 「최대주주그룹」 토글 ON — 토글 안 (세율 판정 + K-OTC 판정)
- *   · 토글 OFF + K-OTC 중소·중견 — 토글 밖 카드 (K-OTC 판정만. 세율 판정은 합산을 세지 않는다)
+ * 한 화면에 **한 곳만** 그린다(`CombinedHoldingCard`):
+ *   · 비상장 · 2022.12.31. 이전 상장 — 토글 없는 합산 카드 (ST-03)
+ *   · 그 밖의 상장 — 「최대주주그룹」 토글 안
  *
  * K-OTC 과세 제외(§94①3 나목 단서)는 같은 법 시행령 §157③ — 최대주주가 아니어도 합산한다(ST-01).
  * 세 폼 필드(`combinedShareRatio`·`combinedOwnedShares`·`combinedMarketCap`)는 두 자리가 같다.
@@ -22,6 +22,7 @@ import { judgeKotcExclusionMajor } from "@/lib/tax-engine/stock-transfer/stock-c
 import type { StockTransferFormData } from "@/lib/stores/calc-wizard-stock-store";
 import { IssuedSharesReadout } from "./IssuedSharesReadout";
 import { kotcExclusionLine } from "./kotc-exclusion-line";
+import { AGGREGATED_VALUE_HINT, MIDYEAR_ACQUISITION_HINT } from "./holding-ratio-hints";
 
 interface CombinedShareInputsProps {
   form: Pick<
@@ -38,6 +39,10 @@ interface CombinedShareInputsProps {
   >;
   /** K-OTC 과세 제외 판정이 필요한 폼인가(`isKotcExclusionForm`) */
   kotc: boolean;
+  /** 토글 없이 합산하는 양도인가 — 본인 포함 합계를 적는다는 안내가 붙는다 */
+  aggregation?: boolean;
+  /** ⑧이 값을 요구하는가(K-OTC는 항상) */
+  required?: boolean;
   /** 분할 모드까지 반영한 양도일 — ④가 엔진에 싣는 값과 같다 */
   transferDate: string;
   /** 주식수 모드 산출 비율(%) — null이면 아직 산출 불가 */
@@ -55,6 +60,8 @@ interface CombinedShareInputsProps {
 export function CombinedShareInputs({
   form,
   kotc,
+  aggregation = false,
+  required = false,
   transferDate,
   ratioFromShares,
   ratioLabel,
@@ -94,12 +101,14 @@ export function CombinedShareInputs({
     form.totalIssuedShares,
   ]);
 
-  const ratioHint = kotc
-    ? "직전 사업연도 종료일 현재. 사업연도 중 취득으로 기준에 이르렀다면 취득일 이후 양도분은 취득 후 비율을 입력합니다 (영 §157⑨)"
-    : "특수관계인 합산 (% 단위, 예: 3 = 3%)";
+  const valueHint = aggregation ? AGGREGATED_VALUE_HINT : "특수관계인 합산 (% 단위, 예: 3 = 3%)";
+  const ratioHint = `${kotc ? `직전 사업연도 종료일 현재. ${AGGREGATED_VALUE_HINT}` : valueHint} ${MIDYEAR_ACQUISITION_HINT}`;
   const capHint = kotc
     ? "직전 사업연도 종료일 현재 §165④ 평가액 × 보유주식 수 (영 §157④2호)"
-    : "본인+특수관계인 합산";
+    : aggregation
+      ? AGGREGATED_VALUE_HINT
+      : "본인+특수관계인 합산";
+  const isRequired = kotc || required;
 
   return (
     <>
@@ -115,7 +124,7 @@ export function CombinedShareInputs({
         onChange={onModeChange}
       />
       {form.combinedShareRatioMode === "direct" ? (
-        <FieldCard label={ratioLabel} hint={ratioHint} unit="%" required={kotc} field="combinedShareRatio">
+        <FieldCard label={ratioLabel} hint={ratioHint} unit="%" required={isRequired} field="combinedShareRatio">
           <DecimalInput value={form.combinedShareRatio} onChange={onRatioChange} />
         </FieldCard>
       ) : (
@@ -124,8 +133,8 @@ export function CombinedShareInputs({
           <IssuedSharesReadout total={form.totalIssuedShares} />
           <FieldCard
             label={sharesLabel}
-            hint={kotc ? ratioHint : "본인+특수관계인 — 최대주주그룹 합산 보유 주식수 (주)"}
-            required={kotc}
+            hint={kotc || aggregation ? ratioHint : `본인+특수관계인 — 최대주주그룹 합산 보유 주식수 (주). ${MIDYEAR_ACQUISITION_HINT}`}
+            required={isRequired}
             field="combinedOwnedShares"
           >
             <DecimalInput value={form.combinedOwnedShares} onChange={onSharesChange} thousandSeparator />
@@ -144,7 +153,7 @@ export function CombinedShareInputs({
           )}
         </ToneCard>
       )}
-      <FieldCard label={capLabel} hint={capHint} unit="원" required={kotc} field="combinedMarketCap">
+      <FieldCard label={capLabel} hint={capHint} unit="원" required={isRequired} field="combinedMarketCap">
         <CurrencyInput label="" hideUnit value={form.combinedMarketCap} onChange={onCapChange} />
       </FieldCard>
       {preview && (

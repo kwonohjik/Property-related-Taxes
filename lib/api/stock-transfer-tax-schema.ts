@@ -262,6 +262,8 @@ export const stockTransferInputSchema = z.object({
   isKOTCTrading: z.boolean(),
   // §94①3 가목 2) 반대해석 — 장내 거래 여부 (default true, 기존 동작 호환)
   isOnMarketTransaction: z.boolean().optional().default(true),
+  // §94①3 가목 2) 단서 — 포괄적 교환·이전. 키 없음 = 아니오
+  isComprehensiveShareExchange: z.boolean().optional().default(false),
   // F-15·F-16 (2026-05-19) — 대차주식·사모펀드 간접소유 자동 가산 (§157 2013.2.15.~)
   lentSharesCount: z.number().int().nonnegative().optional().default(0),
   pefIndirectSharesCount: z.number().int().nonnegative().optional().default(0),

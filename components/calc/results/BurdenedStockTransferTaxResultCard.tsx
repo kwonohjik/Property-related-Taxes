@@ -34,6 +34,7 @@ import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import { ExpandToggleButton } from "@/components/calc/results/shared/ExpandToggleButton";
 import { Frac } from "@/components/calc/results/shared/FormulaParts";
 import { stockValuationBasisLines } from "@/components/calc/results/shared/stock-valuation-basis-lines";
+import { MajorFlatRateBasisLines } from "@/components/calc/results/StockTransferTaxResultViewHelpers";
 import { CalculationWarningsCard } from "@/components/calc/results/shared/CalculationWarningsCard";
 import { mergeAmendment2027Notices } from "@/lib/tax-engine/data/amendment-2027-notice";
 
@@ -155,6 +156,7 @@ function SingleStockTransferResultCard({
           }
           value={formatKRW(result.calculatedTax)}
         />
+        <MajorFlatRateBasisLines items={[result]} />
         <Row label="결정세액" value={formatKRW(result.finalTax)} highlight />
         <Row label="지방소득세 (10%)" value={formatKRW(result.localIncomeTax)} sub />
         <Row label="총 납부세액" value={formatKRW(totalTax)} highlight />

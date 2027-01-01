@@ -12,6 +12,7 @@
  */
 
 import { test, expect, type Page } from "@playwright/test";
+import { fillCombinedHolding } from "./_helpers/stock-item-fill";
 
 const ACCRUAL_TOGGLE_TITLE = "같은 사업연도에 취득·양도 (소칙 §81④ 1호)";
 
@@ -28,6 +29,7 @@ async function gotoStockTransferTax(page: Page) {
 async function fillStep1(page: Page) {
   await page.getByPlaceholder("종목명을 입력하세요").fill("예제동일사업연도주식");
   await page.getByRole("radio", { name: "비상장" }).first().click();
+  await fillCombinedHolding(page);
 
   const yearInputs = page.locator('input[type="text"][aria-label="연도"]');
   const monthInputs = page.locator('input[type="text"][aria-label="월"]');

@@ -7,10 +7,10 @@
  * 단일 진실로 사용 — 이중 정의 금지.
  *
  * 현재 시점 행은 violet highlight.
- * 비상장: 벤처 40억 안내 + 부칙 미확인 경고 표시.
+ * 비상장: K-OTC 거래 벤처기업 구간표(`VENTURE_KOTC_MAJOR_THRESHOLDS`)를 함께 표시.
  * 기타자산(other_asset)은 null 반환 — 별도 트랙.
  *
- * 법령: 상장 §157④ / 비상장 §167의8①2호
+ * 법령: 상장 §157 / 비상장 §167의8①2호
  */
 
 import {
@@ -18,6 +18,7 @@ import {
   KOSDAQ_MAJOR_THRESHOLDS,
   KONEX_MAJOR_THRESHOLDS,
   UNLISTED_MAJOR_THRESHOLDS,
+  VENTURE_KOTC_MAJOR_THRESHOLDS,
   type MajorShareholderThreshold,
 } from "@/lib/tax-engine/stock-transfer/stock-rate-tables";
 
@@ -31,9 +32,9 @@ interface Props {
 
 // 시장별 매트릭스 + 라벨 매핑
 const TABLES: Record<SupportedMarket, { label: string; legal: string; rows: MajorShareholderThreshold[] }> = {
-  kospi:    { label: "코스피",  legal: "§157④",        rows: KOSPI_MAJOR_THRESHOLDS },
-  kosdaq:   { label: "코스닥",  legal: "§157④",        rows: KOSDAQ_MAJOR_THRESHOLDS },
-  konex:    { label: "코넥스",  legal: "§157④",        rows: KONEX_MAJOR_THRESHOLDS },
+  kospi:    { label: "코스피",  legal: "§157",          rows: KOSPI_MAJOR_THRESHOLDS },
+  kosdaq:   { label: "코스닥",  legal: "§157",          rows: KOSDAQ_MAJOR_THRESHOLDS },
+  konex:    { label: "코넥스",  legal: "§157",          rows: KONEX_MAJOR_THRESHOLDS },
   unlisted: { label: "비상장", legal: "§167의8①2호",  rows: UNLISTED_MAJOR_THRESHOLDS },
 } as const;
 
@@ -73,61 +74,81 @@ function formatMarketCap(cap: number): string {
   return `${(cap / 100_000_000).toFixed(0)}억`;
 }
 
+/** 값(지분율·시총)이 같은 이웃 구간은 한 줄로 합친다 */
+function mergeSameRows(sorted: MajorShareholderThreshold[]): MajorShareholderThreshold[] {
+  return sorted.reduce<MajorShareholderThreshold[]>((acc, row) => {
+    const newer = acc[acc.length - 1];
+    const same =
+      newer !== undefined &&
+      newer.shareRatioThreshold === row.shareRatioThreshold &&
+      newer.marketCapThreshold === row.marketCapThreshold;
+    return same ? [...acc.slice(0, -1), row] : [...acc, row];
+  }, []);
+}
+
+function ThresholdRows({ sorted }: { sorted: MajorShareholderThreshold[] }) {
+  return (
+    <table className="w-full text-xs">
+      <thead>
+        <tr className="text-slate-600 dark:text-slate-400 border-b border-slate-200">
+          <th className="text-left py-1 font-medium">시기</th>
+          <th className="text-right py-1 font-medium">지분율</th>
+          <th className="text-right py-1 font-medium">시총</th>
+        </tr>
+      </thead>
+      <tbody>
+        {sorted.map((row, idx) => {
+          const fromISO = row.from.toISOString().slice(0, 10);
+          const isCurrent = idx === 0;
+          return (
+            <tr
+              key={fromISO}
+              className={
+                isCurrent
+                  ? "bg-violet-50/70 text-violet-900 font-medium dark:text-violet-200 dark:bg-violet-950/40"
+                  : "text-slate-700 dark:text-slate-300"
+              }
+            >
+              <td className="py-1 pr-2">{formatPeriodLabel(sorted, idx)}</td>
+              <td className="text-right py-1 pr-2">{(row.shareRatioThreshold * 100).toFixed(1)}%</td>
+              <td className="text-right py-1">{formatMarketCap(row.marketCapThreshold)}</td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  );
+}
+
+const newestFirst = (rows: MajorShareholderThreshold[]) =>
+  [...rows].sort((a, b) => b.from.getTime() - a.from.getTime());
+
 /** 해당 시장의 임계 이력 표 */
 function ThresholdTable({ market }: { market: SupportedMarket }) {
   const { label, legal, rows } = TABLES[market];
-  const sorted = [...rows].sort((a, b) => b.from.getTime() - a.from.getTime());
 
   return (
     <div className="rounded-lg border border-slate-200 bg-white dark:bg-gray-900 p-3">
       <p className="text-sm font-semibold mb-2 text-slate-800 dark:text-slate-200">
         {label} ({legal}) — 시기별 기준 이력
       </p>
-      <table className="w-full text-xs">
-        <thead>
-          <tr className="text-slate-600 dark:text-slate-400 border-b border-slate-200">
-            <th className="text-left py-1 font-medium">시기</th>
-            <th className="text-right py-1 font-medium">지분율</th>
-            <th className="text-right py-1 font-medium">시총</th>
-          </tr>
-        </thead>
-        <tbody>
-          {sorted.map((row, idx) => {
-            const fromISO = row.from.toISOString().slice(0, 10);
-            const isCurrent = idx === 0;
-            return (
-              <tr
-                key={fromISO}
-                className={
-                  isCurrent
-                    ? "bg-violet-50/70 text-violet-900 font-medium dark:text-violet-200 dark:bg-violet-950/40"
-                    : "text-slate-700 dark:text-slate-300"
-                }
-              >
-                <td className="py-1 pr-2">{formatPeriodLabel(sorted, idx)}</td>
-                <td className="text-right py-1 pr-2">
-                  {(row.shareRatioThreshold * 100).toFixed(1)}%
-                </td>
-                <td className="text-right py-1">
-                  {formatMarketCap(row.marketCapThreshold)}
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+      <ThresholdRows sorted={newestFirst(rows)} />
 
-      {/* 비상장 전용 안내 */}
+      {/* 비상장 전용 — K-OTC 거래 벤처기업 구간표 */}
       {market === "unlisted" && (
-        <>
-          <p className="text-xs text-slate-600 dark:text-slate-400 mt-2">
-            ※ 벤처기업은 시총 기준 40억 (조특법 §16, 시행령 §167의8①2호 나목)
+        <div data-testid="venture-kotc-threshold-table" className="mt-3">
+          <p className="text-xs font-semibold mb-1 text-slate-800 dark:text-slate-200">
+            K-OTC(자본시장법 시행령 §178①) 거래 벤처기업
           </p>
-          <p className="text-xs text-amber-700 mt-1 dark:text-amber-300">
-            ※ 2017.1.1.~2019.12.31. 기준은 법제처 연혁 API 미확인 — 추정값
+          <ThresholdRows sorted={mergeSameRows(newestFirst(VENTURE_KOTC_MAJOR_THRESHOLDS))} />
+          <p className="text-xs text-amber-700 mt-2 dark:text-amber-300">
+            ※ 2000년 이전 기준은 확인 필요
           </p>
-        </>
+        </div>
       )}
+      <p className="text-xs text-slate-600 dark:text-slate-400 mt-2">
+        ※ 사업연도가 1.1.~12.31.이 아닌 법인은 경계일이 다를 수 있습니다.
+      </p>
     </div>
   );
 }

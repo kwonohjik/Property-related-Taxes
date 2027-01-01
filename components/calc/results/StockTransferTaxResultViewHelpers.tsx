@@ -21,6 +21,7 @@ import { Frac } from "@/components/calc/results/shared/FormulaParts";
 import { stockValuationBasisLines } from "@/components/calc/results/shared/stock-valuation-basis-lines";
 import { STX_CUTOFF_DATE } from "@/lib/tax-engine/data/securities-transaction-tax-rates";
 import { progressiveBasisLabel } from "@/components/calc/stock-transfer/StockFilingFormLabels";
+import { isMixedRateHolding } from "@/components/calc/stock-transfer/StockFilingFormLabels";
 import type { StockTransferAggregateResult } from "@/lib/tax-engine/stock-transfer/stock-transfer-aggregate";
 import { sumBasicDeductionByGroup } from "@/lib/tax-engine/stock-transfer/stock-basic-deduction-total";
 
@@ -643,6 +644,38 @@ export function DeterminedTaxRows({
   );
 }
 
+// ── MajorFlatRateBasisLines ──
+
+/** 산출세액 아래 — 2019.12.31. 이전 양도의 대주주 단일세율 근거(ST-10 · Q-5). 같은 근거는 한 번만 */
+export function MajorFlatRateBasisLines({ items }: { items: StockTransferResult[] }) {
+  const lines = [
+    ...new Set(
+      items.flatMap((r) =>
+        r.majorFlatRate
+          ? [
+              `${r.majorFlatRate.rate * 100}% — ${r.majorFlatRate.basis}` +
+                // 매수 건이 1년 미만·이상으로 섞이면 세율이 둘이다(§104①11호 가목 1)의 30%)
+                (isMixedRateHolding(r) ? " · 1년 미만 보유분은 30%" : ""),
+            ]
+          : [],
+      ),
+    ),
+  ];
+  return (
+    <>
+      {lines.map((line) => (
+        <p
+          key={line}
+          data-testid="major-flat-rate-basis"
+          className="px-4 py-2 text-caption text-slate-600 dark:text-slate-400"
+        >
+          적용 세율 {line}
+        </p>
+      ))}
+    </>
+  );
+}
+
 // ── StockAggregateResultTable ──
 
 /**
@@ -670,6 +703,7 @@ export function StockAggregateResultTable({ aggregate }: { aggregate: StockTrans
           value={a.totalCalculatedTax}
           highlight
         />
+        <MajorFlatRateBasisLines items={a.items} />
         <DeterminedTaxRows
           foreignCredit={foreignCredit}
           electronicFilingCredit={a.electronicFilingCredit}

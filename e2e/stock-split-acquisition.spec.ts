@@ -18,6 +18,7 @@
  */
 import { test, expect, type Page } from "@playwright/test";
 import { gotoStockTransferTax, fillByLabel } from "./_helpers/stock-item-fill";
+import { fillCombinedHolding } from "./_helpers/stock-item-fill";
 
 async function fillDateCard(page: Page, label: string, ymd: [string, string, string]) {
   const card = page.locator('[data-slot="field-card"]').filter({ has: page.getByText(label, { exact: true }) }).first();
@@ -37,6 +38,7 @@ async function waitHydrated(page: Page) {
 async function fillStep1(page: Page) {
   await page.getByPlaceholder("종목명을 입력하세요").fill("분할취득예제");
   await page.getByRole("radio", { name: "비상장" }).first().click();
+  await fillCombinedHolding(page);
   await page.getByRole("radio", { name: /^합병·분할/ }).first().click();
   await fillDateCard(page, "취득일", ["2002", "01", "01"]);
   await fillDateCard(page, "종전 주식 취득일 (§104②3)", ["2000", "01", "01"]);

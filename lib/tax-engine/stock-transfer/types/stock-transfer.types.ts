@@ -182,6 +182,11 @@ export type StockTransferInput = {
    * @default true (기존 동작 호환)
    */
   isOnMarketTransaction?: boolean;
+  /**
+   * 주식의 포괄적 교환·이전(2026.12.31. 이전 양도는 그 주식매수청구권 행사 포함)으로 양도 — §94①3 가목 2) 단서.
+   * 상장 비대주주 장외 양도에서만 과세 제외(2018.1.1. 이후 양도). 미입력 = 아니오.
+   */
+  isComprehensiveShareExchange?: boolean;
 
   // 거래 일자·수량
   acquisitionDate: Date;
@@ -1156,7 +1161,7 @@ export type StockTransferResult = StockLateFilingEcho & StockManualPenaltyEcho &
 
   section94_2Applied: boolean;
   isExempt: boolean;
-  exemptReason?: "kotc_sme_mid" | "kotc_venture" | "non_major_in_market";
+  exemptReason?: "kotc_sme_mid" | "kotc_venture" | "non_major_in_market" | "share_exchange";
 
   /**
    * 그 회차에 **양도한** 주식수 echo — `input.shareCount` 그대로. 산식에는 쓰이지 않는다.
@@ -1620,6 +1625,14 @@ export type StockTransferResult = StockLateFilingEcho & StockManualPenaltyEcho &
   // 부동산 엔진 호환
   lthdStartDate: null;
 
+  /** [echo] 대주주 연혁 단일세율(§104①11호 · ST-10)을 적용한 경우 그 세율과 근거. 현행 규칙이면 없다 */
+  majorFlatRate?: { rate: 0.1 | 0.2; basis: string };
+
+  /**
+   * [echo] 예정신고 기한의 기준(§105①) — 1호 달 / 2호 반기(2017.12.31. 이전 양도는 분기). 국외·부담부증여는 없다
+   */
+  preliminaryBasis?: "month" | "quarter" | "half";
+
   /**
    * §157/§167의8 대주주 판정에 적용된 임계 echo
    * - 상장 3시장(kospi/kosdaq/konex): §157 임계
@@ -1653,6 +1666,8 @@ export type StockTransferResult = StockLateFilingEcho & StockManualPenaltyEcho &
      * - "§167의8①2호_벤처": 비상장 벤처기업
      */
     ruleSource?: "§157" | "§167의8①2호" | "§167의8①2호_벤처";
+    /** 합산 토글 없이 합산(비상장 · 2022.12.31. 이전 상장)을 적용해 판정이 달라졌다 */
+    aggregatedWithoutToggle?: boolean;
     /**
      * F-15·F-16 (2026-05-19) — 대차주식·사모펀드 간접소유 자동 가산 적용 여부.
      * `transferDate >= 2013-02-15 && (lentSharesCount > 0 || pefIndirectSharesCount > 0)` 시 true.

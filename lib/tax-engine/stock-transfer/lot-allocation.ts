@@ -290,7 +290,7 @@ function matchSpecific(
     const perLotGain = fbc
       ? trn.perShareTransferPrice * m.shareCount - fbc.buyCost
       : (trn.perShareTransferPrice - perShareBuyPrice) * m.shareCount;
-    const { appliedRate, subLotTax } = applySubLotRate(perLotGain, isShortTerm, isMajorAndNonSME, isSME);
+    const { appliedRate, subLotTax } = applySubLotRate(perLotGain, isShortTerm, isMajorAndNonSME, isSME, trn.transferDate);
     done.push({ index, sub: {
       saleDate: trn.transferDate,
       saleShares: m.shareCount,
@@ -382,6 +382,7 @@ function matchFifo(
         isShortTerm,
         isMajorAndNonSME,
         isSME,
+        trn.transferDate,
       );
       matched.push({
         saleDate: trn.transferDate,

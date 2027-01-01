@@ -25,6 +25,7 @@ export function majorForm(o: Partial<StockTransferFormData> = {}): StockTransfer
     ...createInitialStockFormData(),
     securityName: "테스트종목",
     marketType: "unlisted",
+    combinedShareRatio: "0", combinedMarketCap: "0",
     isMajorShareholder: true,
     isSmallMediumEnterprise: false,
     selfShareRatio: "10",

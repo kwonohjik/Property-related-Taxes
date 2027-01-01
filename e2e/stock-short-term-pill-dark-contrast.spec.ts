@@ -10,6 +10,7 @@
 import { test, expect } from "@playwright/test";
 import { expectDarkContrast } from "./_helpers/dark-contrast";
 import { gotoStockTransferTax, fillByLabel } from "./_helpers/stock-item-fill";
+import { fillCombinedHolding } from "./_helpers/stock-item-fill";
 import { chooseAcqPerShare } from "./_helpers/stock-acq-input-mode";
 
 test("단기보유 알약 — 다크 모드 글자 대비 4.5 이상", async ({ page }) => {
@@ -18,6 +19,7 @@ test("단기보유 알약 — 다크 모드 글자 대비 4.5 이상", async ({ 
 
   await page.getByPlaceholder("종목명을 입력하세요").fill("단기종목");
   await page.getByRole("radio", { name: "비상장" }).first().click();
+  await fillCombinedHolding(page);
   const y = page.locator('input[type="text"][aria-label="연도"]');
   const m = page.locator('input[type="text"][aria-label="월"]');
   const d = page.locator('input[type="text"][aria-label="일"]');

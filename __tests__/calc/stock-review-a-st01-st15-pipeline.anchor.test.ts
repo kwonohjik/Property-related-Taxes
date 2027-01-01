@@ -126,8 +126,10 @@ describe("ST-01 — K-OTC 과세 제외는 지분율·시가총액으로 (옛 �
     expect(m.some((x) => x.startsWith("combinedOwnedShares:"))).toBe(true);
   });
 
-  it("K-OTC가 아니면 합산 칸을 요구하지 않는다", () => {
-    expect(messages(kotcForm({ isKOTCTrading: false, combinedShareRatio: "", combinedMarketCap: "" }))).toEqual([]);
+  it("K-OTC가 아니어도 비상장은 합산 칸을 요구하되, 문구는 §157③이 아니라 합산 판정이다 (ST-03)", () => {
+    const m = messages(kotcForm({ isKOTCTrading: false, combinedShareRatio: "", combinedMarketCap: "" }));
+    expect(m.map((x) => x.split(":")[0])).toEqual(["combinedShareRatio", "combinedMarketCap"]);
+    expect(m.every((x) => x.includes("합산해 판정") && !x.includes("§157③"))).toBe(true);
   });
 });
 

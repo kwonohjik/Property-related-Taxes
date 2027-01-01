@@ -76,6 +76,7 @@ import {
   TransferPriceFormulaCard,
   DeterminedTaxRows,
   StockAggregateResultTable,
+  MajorFlatRateBasisLines,
 } from "@/components/calc/results/StockTransferTaxResultViewHelpers";
 
 interface StockTransferTaxResultViewProps {
@@ -414,6 +415,7 @@ export function StockTransferTaxResultView({
             </>
           ) : null}
           <ResultRow label="산출세액" value={result.calculatedTax} highlight />
+          <MajorFlatRateBasisLines items={[result]} />
           <DeterminedTaxRows
             foreignCredit={0}
             electronicFilingCredit={result.electronicFilingCredit}

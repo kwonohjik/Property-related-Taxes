@@ -25,6 +25,9 @@ function stockRecord(id: string, name: string, transferDate: string, finalTax: n
     inputData: {
       securityName: name,
       marketType: "unlisted",
+      // ST-03 — 비상장은 합산값이 필수(합산할 사람 없음 = 0)
+      combinedShareRatio: "0",
+      combinedMarketCap: "0",
       isMajorShareholder: true,
       // 영 §157 — 대주주면 지분율·시가총액 중 하나가 필수다. 빠뜨리면 ⑧이 종목을 지목해
       // 차단한다(실측: 「1번째 종목 「SK하이닉스」: … 1개 이상 입력하세요」).

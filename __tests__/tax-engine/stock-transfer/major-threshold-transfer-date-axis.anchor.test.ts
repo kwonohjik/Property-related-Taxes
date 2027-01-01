@@ -194,8 +194,8 @@ describe("MT-BD — 시행일 경계 (그 날을 포함한 이후 양도분부�
     const after = calculateStockTransferTax(
       makeInput({ transferDate: new Date("2014-01-01"), filingDate: new Date("2014-08-31") }),
     );
-    expect(before.appliedThreshold?.fromDate).toBe("1999-01-01");
-    expect(before.appliedThreshold?.shareRatio).toBe(0.05);
+    expect(before.appliedThreshold?.fromDate).toBe("2000-01-01");
+    expect(before.appliedThreshold?.shareRatio).toBe(0.03);
     expect(after.appliedThreshold?.fromDate).toBe("2014-01-01");
     expect(after.appliedThreshold?.shareRatio).toBe(0.02);
   });
