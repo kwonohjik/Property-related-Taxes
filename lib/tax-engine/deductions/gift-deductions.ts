@@ -192,8 +192,13 @@ export function sequentialRelationDeductions(rows: SequentialDeductionRow[]): nu
  * `sequentialRelationDeductions`와 같은 순차 공제 + 각 행 앞에 남은 §53 한도(그 행 증여일 한도 − 앞 행들이 쓴 같은 호 공제, 가액·상한
  * 적용 전). 과세표준 명시 행이 당시 받은 공제를 입력으로 설명할 수 있는지 판정할 때 쓴다(`prior-gift-window-caps.ts`).
  * 증여일이 비어 있는 행의 남은 한도는 0.
+ * @param apportionSameDate 같은 날·같은 호 행은 입력 순서가 아니라 가액 비율로 나눈다(상증령 §46①2호) — 증여세 합산만 쓴다.
+ *   상속세 사전증여는 같은 날 앞 행까지만 따로 합산해 세액을 구하므로(`derivePriorGiftTaxBase`) 입력 순서 공제가 전제다.
  */
-export function sequentialRelationDeductionsWithRemaining(rows: readonly SequentialDeductionRow[]): {
+export function sequentialRelationDeductionsWithRemaining(
+  rows: readonly SequentialDeductionRow[],
+  apportionSameDate = false,
+): {
   deductions: number[];
   remaining: number[];
 } {
@@ -203,20 +208,49 @@ export function sequentialRelationDeductionsWithRemaining(rows: readonly Sequent
     .map((_, i) => i)
     .filter((i) => rows[i].giftDate)
     .sort((a, b) => rows[a].giftDate.localeCompare(rows[b].giftDate));
-  order.forEach((i, position) => {
+  const remainingFor = (i: number, before: readonly number[]) => {
     const row = rows[i];
     const ref = parseISO(row.giftDate);
-    const used = order
-      .slice(0, position)
+    const used = before
       .filter(
         (j) =>
           isWithinSec47Window(rows[j].giftDate, ref) &&
           isSameDeductionClause(rows[j].donorRelation, row.donorRelation, row.giftDate),
       )
       .reduce((s, j) => s + deductions[j], 0);
-    const remaining = Math.max(0, relationDeductionLimit(row.donorRelation, row.giftDate) - used);
-    remainingBefore[i] = remaining;
-    deductions[i] = Math.max(0, Math.min(row.giftAmount, remaining, row.deductionCap ?? Infinity));
+    return Math.max(0, relationDeductionLimit(row.donorRelation, row.giftDate) - used);
+  };
+  const capacityOf = (i: number) => Math.max(0, Math.min(rows[i].giftAmount, rows[i].deductionCap ?? Infinity));
+  const settled = new Set<number>();
+  order.forEach((i, position) => {
+    if (settled.has(i)) return;
+    const group = apportionSameDate
+      ? order.filter(
+          (j) =>
+            rows[j].giftDate === rows[i].giftDate &&
+            isSameDeductionClause(rows[j].donorRelation, rows[i].donorRelation, rows[i].giftDate),
+        )
+      : [i];
+    const before = apportionSameDate ? order.filter((j) => rows[j].giftDate < rows[i].giftDate) : order.slice(0, position);
+    for (const j of group) {
+      settled.add(j);
+      remainingBefore[j] = remainingFor(j, before);
+    }
+    if (group.length === 1) {
+      deductions[i] = Math.min(capacityOf(i), remainingBefore[i]);
+      return;
+    }
+    const shares = allocatePool(
+      group.map((j) => ({ value: rows[j].giftAmount, priorDeduction: 0, remaining: remainingBefore[j], capacity: capacityOf(j) })),
+    ).final;
+    group.forEach((j, k) => (deductions[j] = Math.min(shares[k], capacityOf(j))));
+    // 원 미만 절사로 남은 몫 — 입력 배열에서 앞선 행이 받는다
+    let rest = Math.min(...group.map((j) => remainingBefore[j])) - group.reduce((s, j) => s + deductions[j], 0);
+    for (const j of group) {
+      const extra = Math.max(0, Math.min(rest, capacityOf(j) - deductions[j]));
+      deductions[j] += extra;
+      rest -= extra;
+    }
   });
   return { deductions, remaining: remainingBefore };
 }

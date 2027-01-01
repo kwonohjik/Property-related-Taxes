@@ -56,6 +56,8 @@ interface DebtAllocationInputProps {
   deathDate?: string;
   /** 피상속인이 비거주자 — §14② 안내와 국내사업장 장부채무 칸 */
   nonResident?: boolean;
+  /** 법정상속인이 없을 때 부담할 사람을 비운 항목의 안내(`unassignedDebtHint`) — 비우면 법정상속분 문구 */
+  unassignedHint?: string;
 }
 
 export function DebtAllocationInput({
@@ -65,6 +67,7 @@ export function DebtAllocationInput({
   derivedCollateralDebts = [],
   deathDate,
   nonResident = false,
+  unassignedHint,
 }: DebtAllocationInputProps) {
   // 편집 모달 대상 (UI ephemeral — zustand store 금지)
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
@@ -180,6 +183,7 @@ export function DebtAllocationInput({
                 heirs={heirs}
                 onUpdate={(patch) => update(selectedIndex, patch)}
                 nonResident={nonResident}
+                unassignedHint={unassignedHint}
               />
             )}
           </div>

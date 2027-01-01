@@ -38,8 +38,10 @@ import { exemptionOverEstateIssue } from "@/lib/calc/inheritance-validate-exempt
 import { exemptRecipientUnassignedIssue } from "@/lib/calc/inheritance-validate-exemption";
 import { exemptOverReceivedIssue } from "@/lib/calc/inheritance-validate-exemption";
 import { directDeductionOverEstateIssue } from "@/lib/calc/inheritance-estate-ceiling";
+import { unassignedDebtIssue } from "@/lib/calc/inheritance-unassigned-debt-issue";
 import { spouseActualOverCapIssue } from "@/lib/calc/spouse-actual-cap-issue";
 import { buildInheritanceEngineItems } from "@/lib/calc/inheritance-engine-items";
+import { buildLegacyFuneralDebtInput } from "@/lib/calc/inheritance-legacy-funeral-debt";
 import { validateFinancialSavingsFields } from "@/lib/calc/inheritance-validate";
 import { validateCryptoFields } from "@/lib/calc/inheritance-validate";
 import { validateReceivableItem } from "@/lib/calc/estate-item-receivable-validate";
@@ -263,6 +265,19 @@ export function formatInheritanceApiError(data: { error?: string; issues?: ApiIs
 // 단계별 유효성 검사
 // ============================================================
 
+/** 부담자 미지정 채무 술어의 입력 — ④(buildInput)와 같은 장례비·채무 출처 */
+function unassignedDebtInputOf(form: FormState) {
+  return {
+    heirs: form.heirs,
+    estateItems: [...form.estateItems, ...form.stockItems],
+    deathDate: form.deathDate,
+    decedentType: form.decedentType,
+    preGiftsWithin10Years: form.priorGifts,
+    debtItems: form.debtItems,
+    ...buildLegacyFuneralDebtInput(form),
+  };
+}
+
 /**
  * 한 단계에서 발견되는 모든 차단 오류를 수집한다(첫 오류에서 멈추지 않음).
  *
@@ -448,6 +463,9 @@ export function collectStepErrors(step: number, form: FormState): string[] {
         (iss) => iss.message,
       ),
     );
+    // 법정상속인 없는 신고의 부담자 미지정 채무·공과금·장례비 — 칸이 이 단계에 있다. 최종 ⑧·⑫와 같은 술어
+    const unassignedDebt = unassignedDebtIssue(unassignedDebtInputOf(form));
+    if (unassignedDebt) errors.push(unassignedDebt.message);
     // 방안 C — 협의분할 ON 모드일 때만 항목 검증
     if (form.debtItems !== undefined) {
       if (form.debtItems.length === 0) {
@@ -494,6 +512,9 @@ export function collectStepErrors(step: number, form: FormState): string[] {
     // 수증자인 수유자의 관계 — 수증자를 이 단계에서 고르므로 여기서도 알린다. 칸은 1단계 수유자 카드
     const legateeKinshipErr = inheritancePriorGiftsLegateeKinshipError(form.priorGifts, form.heirs);
     if (legateeKinshipErr) errors.push(legateeKinshipErr);
+    // 사전증여를 이 단계에서 넣으면 부담자를 골라야 하는 구성이 될 수 있다 — 칸은 앞 단계 「채무·공과·장례비」
+    const unassignedDebt = unassignedDebtIssue(unassignedDebtInputOf(form));
+    if (unassignedDebt) errors.push(unassignedDebt.message);
   }
   if (step === 4) {
     // 2016.2.5. 전 상속의 영농 상속인 미상 — 빈칸(자동값)이 주 경로라 ④와 같은 자동값을 채워 ⑧·⑫와 같은 술어로 본다

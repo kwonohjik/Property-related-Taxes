@@ -32,6 +32,7 @@ import type {
   UnlistedStockValuationResult,
 } from "@/lib/tax-engine/types/unlisted-stock-valuation.types";
 import { toDate } from "@/lib/api/date-coerce";
+import { stripSoftHyphens } from "@/lib/pdf/besshi-pdf-format";
 import { reviveUnlistedV2Dates } from "@/lib/calc/unlisted-v2-restore-dates";
 import dynamic from "next/dynamic";
 import { Page1CoverSection } from "./besshi/Page1CoverSection";
@@ -76,8 +77,10 @@ function normalizeBesshiInput(input: UnlistedStockValuationInput): UnlistedStock
   };
 }
 
-export function BesshiForm4Buppyo3PrintView({ input, taxKind }: BesshiForm4Buppyo3PrintViewProps) {
+export function BesshiForm4Buppyo3PrintView({ input: rawInput, taxKind }: BesshiForm4Buppyo3PrintViewProps) {
   const [open, setOpen] = useState(false);
+  // 소프트 하이픈만인 법인명은 PDF 생성을 실패시킨다 — 빼면 빈칸이라 PDF 버튼이 법인명을 요구한다(저장값은 그대로)
+  const input = stripSoftHyphens(rawInput);
 
   // F-8: 미완성 입력(날짜 공란 등)은 toDate가 throw → 원본 fallback. 어차피 아래 가드·PDF 버튼이 막음.
   let safe = input;

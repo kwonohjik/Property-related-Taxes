@@ -2,7 +2,7 @@
 
 /**
  * ① 과세표준 배부대상 과세가액 (*1) — DistributableTaxBaseDetailCard
- * 산식: 상속세 과세가액 − Σ가산 증여재산 / 상속인별 = 과세가액상당액 − 사전증여가액 (영리법인 제외)
+ * 산식: 상속세 과세가액 − Σ가산 증여재산 / 상속인별 = 과세가액상당액 − 사전증여가액 (유증받은 영리법인 포함)
  * echo: summaryTable.distributableTaxBase · perHeir[h].taxableValueShare/priorGiftAmount · negativeNetShareByHeir
  */
 
@@ -10,6 +10,7 @@ import { useState } from "react";
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import type { Heir, InheritanceTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { sortHeirs, labelOf } from "@/lib/calc/heir-allocation-summary";
+import { corporateLegateeTaxableValue } from "@/lib/calc/heir-allocation-summary-value-rows";
 import { DetailTable, DetailRow, SubTotalRow, ExpandButton } from "../deduction-breakdown/shared";
 import { NegativeNetShareRow } from "./NegativeNetShareRow";
 
@@ -23,8 +24,10 @@ export function DistributableTaxBaseDetailCard({
   const [open, setOpen] = useState(false);
   const total = result.summaryTable?.distributableTaxBase ?? 0;
   const perHeir = result.heirAllocationResult?.perHeir ?? {};
-  // 납세의무자만 (엔진 isTaxPayer — 집계표 payerOnly와 같은 판정, RO2612 view-inheritance-07)
-  const rows = sortHeirs(heirs).filter((h) => perHeir[h.id]?.isTaxPayer !== false);
+  // 납세의무자(엔진 isTaxPayer, RO2612 view-inheritance-07) + 유증받은 영리법인 — 집계표 *1과 같은 집합
+  const rows = sortHeirs(heirs).filter(
+    (h) => perHeir[h.id]?.isTaxPayer !== false || corporateLegateeTaxableValue(h, perHeir[h.id]) !== null,
+  );
 
   return (
     <div data-testid="calc-basis-card-distributable-base">

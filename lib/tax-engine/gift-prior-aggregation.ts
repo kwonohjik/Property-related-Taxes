@@ -20,8 +20,11 @@ import { GIFT } from "./legal-codes";
 import { safeMultiplyThenDivide } from "./tax-utils";
 import type { GiftDonorRelation, PriorGift, CalculationStep } from "./types/inheritance-gift.types";
 import {
+  aggregatedRoundRows,
   farmlandAggregationExclusionLawRef,
   farmlandRoundCreditBasis,
+  farmlandBaseIsExcluded,
+  farmlandRoundValue,
   getDonorGroup,
   isAggregationDonor,
   isFarmlandRoundOn,
@@ -46,13 +49,13 @@ import { collectDroppedSubPriors } from "./gift-prior-dropout-rounds";
 import { droppedSubPriorCandidates } from "./gift-prior-dropout-rounds";
 import { findDroppedSubPrior } from "./gift-prior-dropout-rounds";
 import { dropoutPremiseBroken } from "./gift-prior-dropout-rounds";
-import { droppedRoundAggregatedRows } from "./gift-prior-dropout-rounds";
 import { droppedRoundAggregatedSum } from "./gift-prior-dropout-rounds";
 import { droppedRoundChainKind } from "./gift-prior-dropout-rounds";
 import { collectDeceasedDroppedPriors } from "./gift-prior-dropout-rounds";
 import { deceasedDroppedCandidates } from "./gift-prior-dropout-rounds";
+import { priorSurchargeCredit } from "./gift-prior-deceased-surcharge";
 import { separateRoundsBefore, sumNetTaxes } from "./gift-prior-separate-rounds";
-import type { PriorAggregationResult, DropoutNeedsDirectInput } from "./types/gift-prior-aggregation.types";
+import type { PriorAggregationResult, DropoutNeedsDirectInput, PriorSurcharge } from "./types/gift-prior-aggregation.types";
 
 // 회차 규칙 — gift-prior-round-rules.ts로 분리(파일 크기 정책)
 export {
@@ -267,31 +270,12 @@ export function aggregatePriorGiftsForGift(
   let deceasedSurvivingPriorAmount = 0;
   let deceasedAggregationDenominator = 0;
   if (mostRecent) {
-    // 같은 날 회차의 사망분은 탈락 뺄셈이 없을 때만 안분에 넣는다 — 겹치는 조합은 ⑧·⑫가 막는다(`giftPriorSameDateIssue`)
-    const deceasedDropped = [
-      ...collectDeceasedDroppedPriors(priorGifts, mostRecent.giftDate, giftDate, currentDonor),
-      ...(droppedSubPrior ? [] : sameDateDeceasedPriors(priorGifts, mostRecent.giftDate, giftDate, currentDonor)),
-    ];
-    if (deceasedDropped.length > 0) {
+    const roundShare = deceasedRoundShare(priorGifts, mostRecent.giftDate, giftDate, currentDonor, droppedSubPrior !== undefined);
+    if (roundShare) {
       priorRoundHadDeceasedExclusion = true;
-      // 그 회차 ⑦에 든 금액: 그 회차 증여일 행은 가액 그대로, 더 이른 행은 일반 증여 회차면 §71 과세부분 ㉯(농지 회차면 전액)
-      const farmlandRound = isFarmlandRoundOn(priorGifts, mostRecent.giftDate, giftDate, currentDonor);
-      const sumInRound = (rows: readonly PriorGift[]) =>
-        rows.reduce(
-          (s, g) =>
-            s + (g.giftDate === mostRecent.giftDate || farmlandRound ? g.giftAmount : (g.pastRoundTaxablePortion ?? priorAggregatedValue(g))),
-          0,
-        );
-      // matched의 더 이른 행은 그 회차 합산기간 안이다 — 그 회차가 앞 증여를 합산했을 때만 그 ⑦에 있다.
-      // 입력 합이 1천만원 미만이면 「그 회차 증여세 과세가액」으로 확인될 때만 넣는다
-      const aggregatedEarlier = roundAggregatedEarlierConfirmed(priorGifts, mostRecent.giftDate, giftDate, currentDonor);
-      const survivors = matched.filter((g) => g.giftDate === mostRecent.giftDate || aggregatedEarlier);
-      // 합산기간이 지나 이번에 가산하지 않는 생존분도 그 ⑦에는 있다 — 분모에만 넣는다
-      const droppedSurvivors = collectDroppedSubPriors(priorGifts, mostRecent.giftDate, giftDate, currentDonor).filter(
-        (g) => !deceasedDropped.includes(g),
-      );
-      deceasedSurvivingPriorAmount = sumInRound(survivors);
-      deceasedAggregationDenominator = deceasedSurvivingPriorAmount + sumInRound(deceasedDropped) + sumInRound(droppedSurvivors);
+      const { survivors, droppedSurvivors } = roundShare;
+      deceasedSurvivingPriorAmount = roundShare.living;
+      deceasedAggregationDenominator = roundShare.total;
       // 가장 최근 회차가 만료면 그 ⑦을 공제하지 않아 안분도 쓰지 않는다
       const prorationUsed = mostRecent.giftTaxTimeBarred !== true;
       if (prorationUsed && (droppedSurvivors.length > 0 || survivors.some((g) => g.giftDate !== mostRecent.giftDate))) {
@@ -299,6 +283,13 @@ export function aggregatePriorGiftsForGift(
           `증여자 사망 합산제외 — 가장 최근 회차(${mostRecent.giftDate}) 산출세액을 그 회차에 합산된 증여재산가액 비율로 나눠 ` +
             "생존 증여자의 증여 전부에 해당하는 금액을 공제 대상으로 했습니다(서일46014-11750). 생존 증여자의 앞 증여가 " +
             "2건 이상이거나 합산기간이 지난 증여가 섞인 사안을 직접 다룬 해석은 찾지 못했습니다 — 확인 필요.",
+        );
+      }
+      if (prorationUsed && roundRowsOn(priorGifts, mostRecent.giftDate, giftDate, currentDonor).some(isReducedFarmlandRow)) {
+        warnings.push(
+          `사전증여 ${mostRecent.giftDate} 감면 농지 회차 — 감면분을 뺀 과세표준·산출세액으로 입력한 값을 사망한 증여자의 증여까지 합산된 ` +
+            "가액 비율(감면 농지는 농지가액 전액)로 나눴습니다(서일46014-11750의 비율). 감면 농지와 사망한 증여자의 증여가 함께 합산된 " +
+            "사안을 직접 다룬 해석은 찾지 못했습니다 — 확인 필요.",
         );
       }
       deceasedMarginalComputedTax =
@@ -359,10 +350,7 @@ export function aggregatePriorGiftsForGift(
   let droppedRoundNotInLatest: PriorAggregationResult["droppedRoundNotInLatest"];
   if (mostRecent && droppedSubPrior && !priorRoundHadDeceasedExclusion) {
     const date = droppedSubPrior.giftDate;
-    const aggregatedEarlier = roundAggregatedEarlierConfirmed(priorGifts, date, giftDate, currentDonor);
-    const roundRows = droppedRoundAggregatedRows(priorGifts, droppedSubPrior, giftDate, currentDonor).filter(
-      (g) => g.giftDate === date || aggregatedEarlier,
-    );
+    const roundRows = aggregatedRoundRows(priorGifts, date, giftDate, currentDonor);
     const gone = (g: PriorGift) => g.donorDeceasedDate !== undefined && g.donorDeceasedDate < mostRecent.giftDate;
     const latestDate = parseISO(mostRecent.giftDate);
     const sum = (rows: readonly PriorGift[]) => rows.reduce((s, g) => s + priorAggregatedValue(g), 0);
@@ -412,8 +400,13 @@ export function aggregatePriorGiftsForGift(
   // 사망 안분(서일46014-11750)은 가장 최근 회차 ⑦만 나눈다 — 그 회차가 합산하지 않은 앞 회차 세액은 따로 더한다
   const latestRoundTax = priorRoundHadDeceasedExclusion ? deceasedMarginalComputedTax : totalComputedTax;
   if (priorRoundHadDeceasedExclusion) deceasedMarginalComputedTax += addedNet;
+  // 대신 쓰는 회차가 §71 감면 농지 회차여도 그 ⑦에서 감면분을 뺀다(가장 최근 회차와 같은 규칙 — `farmlandRoundBasis`)
+  const substituteFarmlandBasis =
+    substitute && !timeBarredSubstituteNeedsMarginal
+      ? farmlandRoundCreditBasis(priorGifts, substitute.giftDate, giftDate, currentDonor)
+      : undefined;
   if (substitute && timeBarredCreditComputedTax !== undefined) {
-    timeBarredCreditComputedTax += creditedNet;
+    timeBarredCreditComputedTax = (substituteFarmlandBasis?.computedTax ?? timeBarredCreditComputedTax) + creditedNet;
   } else if (mostRecent && creditLatest === mostRecent && creditedNet !== addedNet) {
     timeBarredCreditComputedTax = latestRoundTax + creditedNet;
   }
@@ -444,6 +437,15 @@ export function aggregatePriorGiftsForGift(
   const requiredSeparate = [credited, dropped];
   const separateRoundCreditDates = [...new Set(requiredSeparate.flatMap((x) => x?.creditDates ?? []))].sort();
   const separateRoundCreditMissing = requiredSeparate.some((x) => x !== undefined && x.netTaxes === undefined);
+  const separateFarmlandValueDates = [...new Set(requiredSeparate.flatMap((x) => x?.farmlandValueDates ?? []))].sort();
+  const separateFarmlandDates = [...new Set(requiredSeparate.flatMap((x) => x?.farmlandDates ?? []))].sort();
+  if (separateFarmlandDates.length > 0) {
+    warnings.push(
+      `사전증여 ${separateFarmlandDates.join(" · ")} 감면 농지 회차 — §47② 1천만원 미만이라 뒤 회차가 합산하지 않은 과세부분의 증여세액을, ` +
+        "감면받은 가액을 뺀 과세표준에 세율을 적용해 납부세액공제에 넣었습니다(그 회차 증여재산공제는 과세부분에서 뺀 것으로 봄). " +
+        "그 과세부분의 세액을 정한 직접 해석은 찾지 못했습니다 — 확인 필요.",
+    );
+  }
 
   // §58② drop-out 가산 과세표준 — 가산 행에 적용된 공제를 뺀다(서일46014-10913 전단 · 법규과-2208 을설). 사망 안분 분기는 resolveEffectivePriorAggregation.
   //   직전 회차 공제(역산) 가운데 가산 행 몫 = 탈락 행 가액을 넘는 부분(상증령 §46①1호 순차 공제)과, 탈락 회차 당시 공제보다
@@ -470,14 +472,31 @@ export function aggregatePriorGiftsForGift(
     if (appliedToAdded === 0) dropoutUnappliedDeductionCap = Math.max(0, dropoutPriorRoundDeduction);
   }
 
-  const totalAdditionalSurcharge = matched.reduce(
-    (s, p) => s + (p.additionalGenerationSkipSurcharge ?? 0),
-    0,
-  );
-  // 부과제척기간 만료로 부과되지 아니한 회차의 할증세액은 「납부한」 할증과세액이 아니다(상증령 §46의3② — §58① 단서와 같은 취지)
-  const paidAdditionalSurcharge = matched
-    .filter((p) => p.giftTaxTimeBarred !== true)
-    .reduce((s, p) => s + (p.additionalGenerationSkipSurcharge ?? 0), 0);
+  // 종전에 납부한 할증과세액(상증령 §46의3②) — 사망 증여자분을 산출세액과 같은 비율로 뺀다. 그 회차 전 증여가 뺀 금액은 같은 함수로 구한다.
+  //   가장 최근 회차가 만료면 산출세액과 같이 대신 쓰는 회차(`creditLatest`)가 기준이고, 만료 회차의 비율은 쓰지 않는다
+  //   (만료 안 된 회차가 대신 쓰이는데 사망분이 있으면 ⑧·⑫가 막는다 — 앞 회차가 뺀 할증을 구할 때는 그 회차 비율로 나눈다)
+  const surchargeShare = creditLatest && deceasedRoundShare(priorGifts, creditLatest.giftDate, giftDate, currentDonor, substitute === undefined && droppedSubPrior !== undefined);
+  const surcharge: PriorSurcharge = priorSurchargeCredit({
+    priorGifts,
+    matched,
+    giftDate,
+    donor: currentDonor,
+    latest: creditLatest && {
+      giftDate: creditLatest.giftDate,
+      aggregatedEarlier: roundAggregatedEarlierConfirmed(priorGifts, creditLatest.giftDate, giftDate, currentDonor),
+      ...(surchargeShare ? { living: surchargeShare.living, total: surchargeShare.total } : {}),
+    },
+    hasDropout: droppedSubPrior !== undefined && creditLatest === mostRecent,
+    surchargePaidBefore: (rows, date) => {
+      const before = aggregatePriorGiftsForGift(rows, date, currentDonor);
+      return {
+        all: before.totalAdditionalSurcharge,
+        paid: before.paidAdditionalSurcharge ?? before.totalAdditionalSurcharge,
+        aggregated: before.matchedPriorGifts.length > 0,
+        readDates: before.surchargeReadDates ?? before.matchedPriorGifts.map((g) => g.giftDate),
+      };
+    },
+  });
   const nonParentLinealAmount =
     getDonorGroup(currentDonor) === "B" ? totalAmount : 0;
   const nonParentLinealPre2016Amount =
@@ -517,13 +536,45 @@ export function aggregatePriorGiftsForGift(
   //   빼는 순서를 정할 근거가 없어 입력값 그대로 둔다(⑧·⑫가 판정)
   const farmlandRoundBasis =
     mostRecent && !priorRoundHadDropout && !priorRoundHadDeceasedExclusion && mostRecent.giftTaxTimeBarred !== true && !separateRounds
-      ? farmlandRoundCreditBasis(droppedRoundAggregatedRows(priorGifts, mostRecent, giftDate, currentDonor), mostRecent.giftDate)
+      ? farmlandRoundCreditBasis(priorGifts, mostRecent.giftDate, giftDate, currentDonor)
       : undefined;
-  if (farmlandRoundBasis) {
+  for (const basis of [farmlandRoundBasis, substituteFarmlandBasis]) {
+    if (!basis) continue;
     warnings.push(
-      `사전증여 ${farmlandRoundBasis.giftDate} 감면 농지 회차 — 감면받은 가액 ${farmlandRoundBasis.excludedValue.toLocaleString("ko-KR")}원을 ` +
-        `뺀 과세표준 ${farmlandRoundBasis.giftTaxBase.toLocaleString("ko-KR")}원·산출세액 ${farmlandRoundBasis.computedTax.toLocaleString("ko-KR")}원으로 ` +
+      `사전증여 ${basis.giftDate} 감면 농지 회차 — 감면받은 가액 ${basis.excludedValue.toLocaleString("ko-KR")}원을 ` +
+        `뺀 과세표준 ${basis.giftTaxBase.toLocaleString("ko-KR")}원·산출세액 ${basis.computedTax.toLocaleString("ko-KR")}원으로 ` +
         `납부세액공제를 계산했습니다(그 회차 증여재산공제는 과세부분에서 뺀 것으로 봄 — 직접 해석은 찾지 못함, 확인 필요)`,
+    );
+    if (farmlandRoundValue(priorGifts, basis.giftDate, giftDate, currentDonor)?.assumedIncludesReduced) {
+      warnings.push(
+        `사전증여 ${basis.giftDate} 감면 농지 회차 — 입력한 과세표준 ⑤를 감면분이 든 값으로 보고 계산했습니다. 그 회차 전 10년 안에 ` +
+          "조부모 등 다른 직계존속의 증여가 있었으면(이번 증여일 전 10년이 지난 증여 포함) 그 증여를 행으로 넣거나, 그 증여에서 공제받은 금액을 " +
+          "감면 농지 행의 「그 회차 전에 이미 쓴 증여재산공제」에 입력하세요 — 확인 필요.",
+      );
+    }
+  }
+  // 합산기간이 지난 앞 회차가 섞이면 감면분을 자동으로 빼지 않는다 — 감면분이 든 값으로 확인되면 ⑧·⑫가 막고(`mixedFarmlandRoundTaxBaseIssue`),
+  //   어느 쪽인지 확인되지 않으면 알린다. 섞이지 않아도 ⑤가 어느 쪽과도 맞지 않으면(감정평가수수료가 빠진 신고서 값 등) 알린다
+  const unverifiedFarmlandBase = () => {
+    const value = farmlandRoundValue(priorGifts, mostRecent.giftDate, giftDate, currentDonor);
+    if (priorRoundHadDropout) return value?.state !== "excluded";
+    // 만료 회차는 감면분을 뺀 ⑤·⑦을 구하지 않아(위 안내 없음) 감면분이 든 값으로 본 경우도 여기서 알린다
+    if (mostRecent.giftTaxTimeBarred === true && value?.assumedIncludesReduced) return true;
+    return value?.state === "unmatched" && !farmlandBaseIsExcluded(priorGifts, mostRecent.giftDate, giftDate, currentDonor);
+  };
+  if (
+    mostRecent &&
+    (mostRecent.computedTax ?? 0) > 0 &&
+    roundRowsOn(priorGifts, mostRecent.giftDate, giftDate, currentDonor).some(isReducedFarmlandRow) &&
+    unverifiedFarmlandBase()
+  ) {
+    warnings.push(
+      `사전증여 ${mostRecent.giftDate} 감면 농지 회차 — 입력한 과세표준 ⑤·산출세액 ⑦이 감면분을 뺀 값인지 확인되지 않았습니다. ` +
+        "그 회차 전 10년 안에 조부모 등 다른 직계존속의 증여가 있었으면 감면 농지 행의 「그 회차 전에 이미 쓴 증여재산공제」를 입력하세요" +
+        (mostRecent.giftTaxTimeBarred === true
+          ? "(만료 회차라 그 세액은 공제하지 않고, 그때 공제받지 못한 금액을 정하는 데만 씁니다)"
+          : ". 신고서 값을 그대로 옮겼으면 감면받은 가액을 뺀 ⑤와 그 산출세액 ⑦로 고치세요(조특법 §71)") +
+        " — 확인 필요.",
     );
   }
 
@@ -541,6 +592,7 @@ export function aggregatePriorGiftsForGift(
     ...(droppedRoundNotInLatest ? { droppedRoundNotInLatest } : {}),
     ...(separateRoundCreditDates.length > 0 ? { separateRoundCreditDates } : {}),
     ...(separateRoundCreditMissing ? { separateRoundCreditMissing } : {}),
+    ...(separateFarmlandValueDates.length > 0 ? { separateFarmlandValueDates } : {}),
     totalAmount,
     totalTaxPaid,
     totalComputedTax: farmlandRoundBasis?.computedTax ?? totalComputedTax,
@@ -550,7 +602,10 @@ export function aggregatePriorGiftsForGift(
           ...(timeBarredLatestRoundDate !== undefined ? { timeBarredLatestRoundDate, timeBarredSubstituteNeedsMarginal } : {}),
         }
       : {}),
-    paidAdditionalSurcharge,
+    paidAdditionalSurcharge: surcharge.paid,
+    ...(surcharge.readDates ? { surchargeReadDates: surcharge.readDates } : {}),
+    ...(surcharge.deceasedExcluded ? { surchargeDeceasedExcluded: true } : {}),
+    ...(surcharge.share ? { surchargeShare: surcharge.share } : {}),
     priorRoundHadDropout,
     droppedSubPrior,
     ...(dropoutNeedsDirectInput !== undefined && !priorRoundHadDeceasedExclusion ? { dropoutNeedsDirectInput } : {}),
@@ -565,7 +620,7 @@ export function aggregatePriorGiftsForGift(
     deceasedSurvivingPriorAmount,
     deceasedAggregationDenominator,
     priorAddedTaxBase: farmlandRoundBasis?.giftTaxBase ?? priorAddedTaxBase,
-    totalAdditionalSurcharge,
+    totalAdditionalSurcharge: surcharge.all,
     nonParentLinealAmount,
     nonParentLinealPre2016Amount,
     belowThresholdExcludedAmount,
@@ -576,6 +631,41 @@ export function aggregatePriorGiftsForGift(
     breakdown,
     warnings,
   };
+}
+
+/**
+ * 그 회차 ⑦에 이번 증여일 전에 사망한 증여자의 증여가 들어 있을 때 생존분 비율(서일46014-11750) — 없으면 undefined.
+ * 그 회차 ⑦에 든 금액: 그 회차 증여일 행은 가액 그대로(감면 농지는 농지가액 전액 — 전액 감면 행도 넣는다), 더 이른 행은 일반 증여
+ * 회차면 §71 과세부분 ㉯(농지 회차면 전액).
+ * @param hasDropout 탈락 뺄셈이 있는 회차 — 같은 날 사망분은 안분에 넣지 않는다(겹치는 조합은 ⑧·⑫ `giftPriorSameDateIssue`가 막는다)
+ */
+function deceasedRoundShare(
+  priorGifts: readonly PriorGift[],
+  roundDate: string,
+  giftDate: string,
+  currentDonor: GiftDonorRelation,
+  hasDropout: boolean,
+): { survivors: PriorGift[]; droppedSurvivors: PriorGift[]; living: number; total: number } | undefined {
+  const roundRows = aggregatedRoundRows(priorGifts, roundDate, giftDate, currentDonor);
+  const deceased = [
+    ...collectDeceasedDroppedPriors(priorGifts, roundDate, giftDate, currentDonor),
+    ...(hasDropout ? [] : sameDateDeceasedPriors(priorGifts, roundDate, giftDate, currentDonor)),
+  ].filter((g) => roundRows.includes(g));
+  if (deceased.length === 0) return undefined;
+  const farmlandRound = isFarmlandRoundOn(priorGifts, roundDate, giftDate, currentDonor);
+  const sum = (rows: readonly PriorGift[]) =>
+    rows.reduce(
+      (s, g) => s + (g.giftDate === roundDate || farmlandRound ? g.giftAmount : (g.pastRoundTaxablePortion ?? priorAggregatedValue(g))),
+      0,
+    );
+  const current = parseISO(giftDate);
+  const survivors = roundRows.filter(
+    (g) => isWithinSec47Window(g.giftDate, current) && !(g.donorDeceasedDate && g.donorDeceasedDate < giftDate),
+  );
+  // 합산기간이 지나 이번에 가산하지 않는 생존분도 그 ⑦에는 있다 — 분모에만 넣는다
+  const droppedSurvivors = collectDroppedSubPriors(priorGifts, roundDate, giftDate, currentDonor).filter((g) => !deceased.includes(g));
+  const living = sum(survivors);
+  return { survivors, droppedSurvivors, living, total: living + sum(deceased) + sum(droppedSurvivors) };
 }
 
 // 가산재산 산출세액·과표 보정(사망 안분 / R-6 drop-out / §58① 단서) — gift-prior-effective.ts로 분리(파일 크기 정책)

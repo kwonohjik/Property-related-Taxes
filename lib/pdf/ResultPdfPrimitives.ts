@@ -18,6 +18,9 @@ export const C = {
   success: "#059669",
 };
 
+/** A4 본문 폭 — 595.28 − 좌우 여백 42 (아래 page 스타일) */
+export const CONTENT_PT = 511.28;
+
 export const s = StyleSheet.create({
   page: {
     // NanumGothic에 없는 원문자(①②…)·㎡는 글자별로 대체 글꼴을 쓴다 — 없으면 낮은 바이트로 잘려 「a」「c」로 찍힌다.

@@ -198,6 +198,8 @@ export interface BurdenedGiftInfo {
     farmlandReductionApplied?: boolean;
     /** 그 회차 §71 과세부분 ㉯ — `PriorGift.farmlandTaxablePortion`(§47② 합산 가액) */
     farmlandTaxablePortion?: number;
+    /** 감면 농지 회차 전에 합산되지 않은 직계존속 증여가 쓴 공제 — `PriorGift.roundOtherUsedDeduction`(이 목록에는 그 증여 행이 없다) */
+    roundOtherUsedDeduction?: number;
     /** 당시 세대생략 할증세액 — `PriorGift.additionalGenerationSkipSurcharge`(상증령 §46의3② 종전 납부 할증과세액) */
     additionalGenerationSkipSurcharge?: number;
   }>;

@@ -89,23 +89,24 @@ function expectFormSums(v: Record<string, number>, finalTax: number) {
 }
 
 describe("N-17 — ㉚과 ㊲은 같은 금액을 기준으로 한다", () => {
-  // 세대생략 수유자 2명, 채무를 배분하지 않아 증여받은 손자의 과세표준 상당액이 음수
+  // 세대생략 수유자 2명 + 영리법인 유증, 채무를 배분하지 않아 증여받은 손자의 과세표준 상당액이 음수.
+  // 영리법인 유증이 없으면 ⑧·⑫가 부담할 사람을 고르게 하고(2027-01-01 #7), 고르면 두 값이 갈리지 않는다
   const { result, v, note } = run(
-    [G(0), G(1)],
-    [land("a", "g0", 2_000_000_000), land("b", "g1", 1_000_000_000)],
+    [G(0), G(1), CO],
+    [land("a", "g0", 2_000_000_000), land("b", "g1", 1_000_000_000), land("c", "co", 100_000_000)],
     [{ giftDate: "2022-03-01", giftAmount: 200_000_000, giftTaxPaid: 0, doneeId: "g0", isHeir: false, beneficiaryType: "legatee", doneeRelation: "lineal_descendant" } as PriorGift],
     { debtItems: [{ id: "d", category: "financial", name: "은행채무", amount: 2_500_000_000 }] } as Partial<InheritanceTaxInput>,
   );
 
   it("전제 — 결정세액은 그대로이고 배부표 ⑫c에는 결정세액에서 빼지 않은 공제가 있다", () => {
-    expect(result.finalTax).toBe(187_258_500);
+    expect(result.finalTax).toBe(225_088_500);
     expect(result.creditDetail.giftTaxCredit).toBe(0);
     expect(result.heirAllocationResult!.perHeir.g0.priorGiftCredit).toBe(20_000_000);
   });
 
   it("㉚ = 결정세액에서 뺀 증여세액공제, ㉕ − ㉘ = ㊲", () => {
     expect(v["㉚"]).toBe(0);
-    expect(v["㊲"]).toBe(187_258_500);
+    expect(v["㊲"]).toBe(225_088_500);
     expectFormSums(v, result.finalTax);
   });
 
