@@ -18,6 +18,10 @@ import { putCalculationRecord } from "./_helpers/history-seed";
 import { openHistoryModal } from "./_helpers/navigation";
 import { DIRECT_RESIDENCE } from "./_helpers/residence-direct";
 import { createDefaultTransferFormData } from "../lib/stores/calc-wizard-store";
+import { pinClockTo2026 } from "./_helpers/pin-clock-2026";
+
+// 시료가 2026년 과세연도다 — 기본 과세연도(올해)가 해마다 바뀌어도 같은 화면을 본다
+test.beforeEach(({ page }) => pinClockTo2026(page));
 
 const RECORD_ID = "e2e-multi-gift-household-38-3";
 const RECORD_TITLE = "다건 증여 세대 사실 (E2E)";

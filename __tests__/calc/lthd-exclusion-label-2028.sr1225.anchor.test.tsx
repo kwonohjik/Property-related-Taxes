@@ -4,10 +4,13 @@
  * 2028.1.1. 이후 양도는 배제 근거가 「소득세법」 §95② 괄호에서 §95④로 옮겨 간다 — 1호 미등기양도자산 · 2호 §104⑦ 각 호 자산. 공제 이름도
  * 주택은 「장기거주 소득공제」(②), 그 밖의 토지 · 건물은 「장기보유 소득공제」(③)로 갈린다(공포본 확인 2026-12-25). 종전에는 양도일과 무관하게 §95②로 적었다.
  * 미등기 사유는 토지에도 쓰이므로 두 이름을 함께 적는다. 공제액 · 세액은 그대로다.
+ *
+ * 분양권 · 승계조합원 입주권은 2028.1.1. 시행본에서 §95④(배제 목록)가 아니라 ②·③의 대상에 들지 않는다 — 두 항은 부동산(§94①1호)과
+ * 「조합원입주권」만 들고 「조합원으로부터 취득한 것은 제외한다」.
  */
 import { describe, it, expect, afterEach } from "vitest";
 import { render, screen, cleanup } from "@testing-library/react";
-import { lthdExclusionLabel } from "@/lib/tax-engine/legal-codes/transfer-house";
+import { lthdExclusionLabel, lthdExclusionBasis } from "@/lib/tax-engine/legal-codes/transfer-house";
 import { LTHD_EXCLUSION_LABEL } from "@/lib/tax-engine/legal-codes/transfer-house";
 import { SurchargeRateImpactCard } from "@/components/calc/results/surcharge/SurchargeRateImpactCard";
 import { buildLthdFallbackFormulas } from "@/components/calc/results/transfer/DetailedStatementLthdFormulas";
@@ -24,6 +27,7 @@ const BEFORE = "2027-12-31";
 const AFTER = "2028-01-01";
 const SURCHARGE_2028 = "조정대상지역 다주택 중과 대상 — 장기거주 소득공제 배제 (소득세법 §95 ④2호·§104⑦)";
 const UNREGISTERED_2028 = "미등기 양도자산 — 장기거주·장기보유 소득공제 배제 (소득세법 §95 ④1호)";
+const RIGHTS_BASIS_2028 = "소득세법 §95 ② · 소득세법 §95 ③";
 
 describe("SR1225-63 라벨 — 양도일 경계", () => {
   it("LB-1 2027-12-31까지는 지금 문구, 2028-01-01부터 §95④", () => {
@@ -37,10 +41,17 @@ describe("SR1225-63 라벨 — 양도일 경계", () => {
     }
   });
 
-  it("나머지 사유는 양도일과 무관하다(2028년 이후 근거 조문은 확인 필요)", () => {
-    for (const r of ["presale_right", "successor_right_to_move_in", "non_business_land_pre_2016"] as const) {
-      expect(lthdExclusionLabel(r, AFTER)).toBe(LTHD_EXCLUSION_LABEL[r]);
+  it("분양권 · 승계 입주권 — 2028.1.1.부터 §95②·③의 대상이 아니다", () => {
+    for (const [reason, name] of [["presale_right", "분양권"], ["successor_right_to_move_in", "승계취득 조합원입주권"]] as const) {
+      expect(lthdExclusionLabel(reason, BEFORE)).toBe(LTHD_EXCLUSION_LABEL[reason]);
+      expect(lthdExclusionLabel(reason, AFTER)).toBe(`${name} — 장기거주·장기보유 소득공제 대상 아님 (${RIGHTS_BASIS_2028})`);
+      expect(lthdExclusionBasis(reason, BEFORE)).toBeUndefined();
+      expect(lthdExclusionBasis(reason, AFTER)).toBe(RIGHTS_BASIS_2028);
     }
+  });
+
+  it("나머지 사유는 양도일과 무관하다", () => {
+    expect(lthdExclusionLabel("non_business_land_pre_2016", AFTER)).toBe(LTHD_EXCLUSION_LABEL.non_business_land_pre_2016);
   });
 });
 
@@ -56,6 +67,12 @@ describe("SR1225-63 엔진 산식 — 장기보유특별공제 줄", () => {
   it("다주택 중과", () => {
     expect(formula(BEFORE, TWO_HOUSES)).toEqual(["multi_house_surcharge", `0 — ${LTHD_EXCLUSION_LABEL.multi_house_surcharge}`]);
     expect(formula(AFTER, TWO_HOUSES)).toEqual(["multi_house_surcharge", `0 — ${SURCHARGE_2028}`]);
+  });
+  it("분양권 — 산식과 근거", () => {
+    const d = new Date(AFTER);
+    const input = { ...baseTransferInput(), transferDate: d, acquisitionDate: new Date("2015-01-01"), transferPrice: 1_000_000_000, acquisitionPrice: 500_000_000, propertyType: "presale_right" } as TransferTaxInput;
+    const step = calculateTransferTax(input, loadFallbackTransferRates(d)).steps.find((s) => s.label === "장기보유특별공제");
+    expect([step?.formula, step?.legalBasis]).toEqual([`0 — 분양권 — 장기거주·장기보유 소득공제 대상 아님 (${RIGHTS_BASIS_2028})`, RIGHTS_BASIS_2028]);
   });
   it("LB-2 미등기 토지 — 「장기보유 소득공제」가 들어간다", () => {
     const land: Partial<TransferTaxInput> = { propertyType: "land", isUnregistered: true };

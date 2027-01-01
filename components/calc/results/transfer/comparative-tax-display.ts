@@ -17,13 +17,13 @@ export interface ComparativeTaxView {
   applied: "groups" | "general";
   /** 채택된 방법의 감면 전 금액 */
   chosenAmount: number;
-  /** `larger` = 채택액이 두 금액 중 큰 쪽 · `after_reduction` = 감면세액을 뺀 세액이 더 커서 채택 */
-  reason: "larger" | "after_reduction";
+  /** `larger` = 채택액이 두 금액 중 큰 쪽 · `after_reduction` = 감면세액을 뺀 세액이 더 커서 채택 · `lower_burden` = 그 세액이 같아 총 납부세액이 적은 쪽 */
+  reason: "larger" | "after_reduction" | "lower_burden";
 }
 
 /** 비교과세가 적용되지 않은 합산(`none`)이거나 두 금액이 없으면 `null`. */
 export function comparativeTaxView(
-  r: Pick<AggregateTransferResult, "calculatedTaxByGeneral" | "calculatedTaxByGroups" | "comparedTaxApplied">,
+  r: Pick<AggregateTransferResult, "calculatedTaxByGeneral" | "calculatedTaxByGroups" | "comparedTaxApplied" | "comparedTaxByTotalBurden">,
 ): ComparativeTaxView | null {
   const applied = r.comparedTaxApplied;
   const methodA = r.calculatedTaxByGeneral;
@@ -37,7 +37,7 @@ export function comparativeTaxView(
     methodB,
     applied,
     chosenAmount,
-    reason: chosenAmount >= Math.max(methodA, methodB) ? "larger" : "after_reduction",
+    reason: chosenAmount >= Math.max(methodA, methodB) ? "larger" : r.comparedTaxByTotalBurden ? "lower_burden" : "after_reduction",
   };
 }
 
@@ -45,9 +45,11 @@ const METHOD_LABEL = { general: "전체 누진세율", groups: "세율군별" } 
 
 /** 결정 사유 한 문장 — 5단계 산출세액 행과 세율군 카드가 같이 쓴다. */
 export function describeComparativeDecision(v: ComparativeTaxView): string {
-  return v.reason === "larger"
-    ? `두 금액 중 큰 금액인 ${METHOD_LABEL[v.applied]} ${v.chosenAmount.toLocaleString("ko-KR")}을(를) 산출세액으로 결정했습니다`
-    : `감면세액을 뺀 세액이 더 큰 ${METHOD_LABEL[v.applied]} ${v.chosenAmount.toLocaleString("ko-KR")}을(를) 산출세액으로 결정했습니다(§104⑤ 괄호)`;
+  const chosen = `${METHOD_LABEL[v.applied]} ${v.chosenAmount.toLocaleString("ko-KR")}을(를) 산출세액으로 결정했습니다`;
+  if (v.reason === "larger") return `두 금액 중 큰 금액인 ${chosen}`;
+  return v.reason === "lower_burden"
+    ? `감면세액을 뺀 세액이 같아 총 납부세액이 적은 ${chosen}(§104⑤ 확인 필요)`
+    : `감면세액을 뺀 세액이 더 큰 ${chosen}(§104⑤ 괄호)`;
 }
 
 /** 5단계 산출세액 행의 산식 문구 — A·B 두 금액과 결정 사유. */

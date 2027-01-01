@@ -41,6 +41,7 @@ import {
   reducibleIncomeOfRecord,
   reductionSpansClauses,
   sumBucketIncome,
+  truncatedFullCoverageWon,
   type AggregateAssetRecord,
   type PartKind,
   type PerClauseContext,
@@ -90,6 +91,8 @@ export interface AggregateReductionArgs {
 export interface AggregateReductionResult {
   reductionBreakdown: ReductionBreakdownEntry[];
   reductionAmount: number;
+  /** 전액 감면의 절사 잔액(원) — 비교 전용 {@link truncatedFullCoverageWon} */
+  floorResidueWon: number;
 }
 
 /** ① M-8 — 유형별 감면 재계산 + 조특법 §133 한도. */
@@ -449,7 +452,15 @@ export function aggregateReductions(args: AggregateReductionArgs): AggregateRedu
     legalBasis: TRANSFER.REDUCTION_ANNUAL_LIMIT,
   });
 
-  return { reductionBreakdown, reductionAmount };
+  const floorResidueWon = Math.min(
+    calculatedTax - reductionAmount,
+    truncatedFullCoverageWon({
+      rawByType, cappedByType, clauseByType, calculatedTax, taxBase: aggregateTaxBase,
+      numeratorOf: (type) => displayByType.get(type)!.numerator,
+    }),
+  );
+
+  return { reductionBreakdown, reductionAmount, floorResidueWon };
 }
 
 /**
@@ -459,7 +470,7 @@ export function aggregateReductions(args: AggregateReductionArgs): AggregateRedu
  * 감면 전에 골랐다(계획서 `transfer-104-5-proviso-mixed-use-rate-gaps.plan.md` D-6 증명).
  * 호별 산정(F-9)은 세율군별 경로의 감면만 호의 세액으로 잡으므로 **그 전제가 깨진다**
  * (감면율 100% 자산이 높은 세율 호에 있으면 세율군별 순세액이 전체 누진보다 항상 작다).
- * ⇒ 호 버킷이 둘 이상일 때만 두 경로의 감면 후 세액을 비교해 고른다. 호가 하나면 D-6 그대로다.
+ * ⇒ 호 버킷이 둘 이상일 때만 두 경로의 감면 후 세액을 비교해 고른다. 호가 하나면 D-6 그대로이고, 감면 후 동률만 부담으로 가른다.
  * 전체 누진 경로의 감면은 합산 산식이다(Q-2).
  */
 export function choose104_5AfterReduction(args: {
@@ -469,12 +480,16 @@ export function choose104_5AfterReduction(args: {
   calculatedTax: number;
   comparedTaxApplied: "groups" | "general" | "none";
   perClause: PerClauseContext;
+  /** 감면 후 세액이 같을 때 그 경로의 부담(작은 쪽을 쓴다) — 없으면 감면 전 큰 쪽 */
+  tieBurdenOf?: (side: "groups" | "general", calculatedTax: number, reductions: AggregateReductionResult) => number;
 }): {
   calculatedTax: number;
   comparedTaxApplied: "groups" | "general" | "none";
   perClause?: PerClauseContext;
   /** 감면 차감 후 비교로 감면 전 MAX와 **다른** 경로를 골랐는가 */
   decidedAfterReduction: boolean;
+  /** 그 선택이 「감면 후 세액이 같아 부담이 작은 쪽」이었는가 */
+  decidedByTieBurden?: boolean;
 } {
   const pre = { calculatedTax: args.calculatedTax, comparedTaxApplied: args.comparedTaxApplied };
   const keepPre = {
@@ -484,26 +499,51 @@ export function choose104_5AfterReduction(args: {
   };
   // 괄호는 2020.1.1. 양도분부터다(제16834호 부칙 제2조②) — 그 전 과세기간은 감면 전 MAX를 유지한다.
   if (!isSec104_5ReductionParenthesisInForceForTaxYear(args.base.taxYear)) return keepPre;
-  if (args.perClause.clauseTaxes.size <= 1) return keepPre;
-  const reductionOf = (calculatedTax: number, perClause?: PerClauseContext) =>
-    aggregateReductions({ ...args.base, calculatedTax, perClause, steps: [], warnings: [] })
-      .reductionAmount;
-  const netGroups = args.calculatedTaxByGroups - reductionOf(args.calculatedTaxByGroups, args.perClause);
-  const netGeneral = args.calculatedTaxByGeneral - reductionOf(args.calculatedTaxByGeneral);
-  if (pre.comparedTaxApplied !== "general" && netGeneral > netGroups) {
+  // 호가 하나여도 전액 감면이면 두 경로가 감면 후 같다 — 그때는 동률 규칙만 적용한다(자산 1건의 단건 계산과 같게).
+  const tieOnly = args.perClause.clauseTaxes.size <= 1;
+  // 자산 하나(같은 물건의 지분 카드 여럿 포함)뿐이고 파트도 없으면 §104⑤(둘 이상의 자산)의 동률 규칙을 적용하지 않는다 —
+  // 중과 주택 1채의 중과가 빠지거나 카드를 나눠 적었다고 세액이 달라지면 안 된다.
+  const { assetRecords } = args.base;
+  const oneAsset =
+    (assetRecords.length === 1 || assetRecords.every((r) => r.item.soleSplitAcquisition === true)) &&
+    (args.perClause.assetPartClauseKeys ?? []).every((keys) => Object.keys(keys).length === 0);
+  const tieBurdenOf = oneAsset ? undefined : args.tieBurdenOf;
+  if (tieOnly && !tieBurdenOf) return keepPre;
+  // 전액 감면의 절사 잔액은 비교에서 뺀다 — 정확히는 같은 두 경로를 잔액이 고르면 안 된다.
+  const sideOf = (calculatedTax: number, perClause?: PerClauseContext) => {
+    const r = aggregateReductions({ ...args.base, calculatedTax, perClause, steps: [], warnings: [] });
+    return { net: calculatedTax - r.reductionAmount - r.floorResidueWon, reductions: r };
+  };
+  const groups = sideOf(args.calculatedTaxByGroups, args.perClause);
+  const general = sideOf(args.calculatedTaxByGeneral);
+  // 감면 후 세액이 같으면 어느 쪽도 「더 큰 경우」가 아니다 — 부담이 작은 쪽, 그것도 같으면 감면 전 큰 쪽(transfer-tax-104-5-after-reduction.ts).
+  // 부담에 결정세액은 넣지 않는다 — 비교에서 뺀 절사 잔액 1원이 다시 선택을 가르게 된다.
+  let burdens: { groups: number; general: number } | undefined;
+  if (tieBurdenOf && groups.net === general.net && args.calculatedTaxByGroups !== args.calculatedTaxByGeneral) {
+    burdens = {
+      groups: tieBurdenOf("groups", args.calculatedTaxByGroups, groups.reductions),
+      general: tieBurdenOf("general", args.calculatedTaxByGeneral, general.reductions),
+    };
+  }
+  const toGeneral = pre.comparedTaxApplied !== "general" && ((!tieOnly && general.net > groups.net) || (!!burdens && burdens.general < burdens.groups));
+  const toGroups = pre.comparedTaxApplied === "general" && ((!tieOnly && groups.net > general.net) || (!!burdens && burdens.groups < burdens.general));
+  const byTie = burdens ? { decidedByTieBurden: true } : {};
+  if (toGeneral) {
     return {
       calculatedTax: args.calculatedTaxByGeneral,
       comparedTaxApplied: "general",
       perClause: undefined,
       decidedAfterReduction: true,
+      ...byTie,
     };
   }
-  if (pre.comparedTaxApplied === "general" && netGroups > netGeneral) {
+  if (toGroups) {
     return {
       calculatedTax: args.calculatedTaxByGroups,
       comparedTaxApplied: "groups",
       perClause: args.perClause,
       decidedAfterReduction: true,
+      ...byTie,
     };
   }
   return keepPre;
