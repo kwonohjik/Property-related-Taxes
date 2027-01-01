@@ -340,8 +340,10 @@ export interface AcquisitionTaxInput extends RentalReductionInput, ReplacementRe
   inheritedVehicleExempt?: InheritedVehicleExempt;
   /** 말소등록일(YYYY-MM-DD) — 상속 뒤 폐차(§9⑦2호)의 기한 판정 */
   vehicleDeregistrationDate?: string;
-  /** 외국에 주소를 둔 상속인이 있음 — §9⑦2호 말소등록 기한 9개월 */
+  /** 외국에 주소를 둔 상속인이 있음 — §9⑦2호 말소등록 기한·§20① 상속 신고기한 9개월 */
   hasOverseasHeir?: boolean;
+  /** 외국에 주소를 둔 피상속인 — 같은 9개월(피상속인만이면 2026.7.1. 이후 상속부터, 부칙 §5) */
+  hasOverseasDecedent?: boolean;
   /** 주택의 부속토지만 취득 — 저가 거래 차액을 전체 주택으로 환산(영 §11의3·§18의2, 2026.6.1. 이후). standardValue(부속토지)·wholeHouseStandardValue(전체 주택) 필수. 증여는 §13의2② 3억원 판정이 갈릴 때 전체 주택 값 필수(영 §28의6①) */
   isHouseLandOnly?: boolean;
   /** 부속토지만 취득 — 신축·증축한 주택의 건물 소유자(배우자·직계존비속 포함)가 취득(§11④) */
@@ -407,6 +409,10 @@ export interface AcquisitionTaxInput extends RentalReductionInput, ReplacementRe
    * 생애최초 인구감소지역 주택 (지방세특례제한법 §36의3①1호 라목 · 2026.1.1. 이후 취득) — 면적·가액 요건 없이 300만원
    */
   isDepopulationAreaFirstHome?: boolean;
+  /** 생애최초 취득일 현재 40세 미만 (지특법 §36의3①1호 바목 · 2027.1.1. 이후 취득) — 300만원 한도 */
+  isUnder40FirstHome?: boolean;
+  /** 생애최초 대상 건물이 「주택법」 §2 4호 오피스텔 (지특법 §36의3① · 2027.1.1. 이후 취득) */
+  isOfficetelFirstHome?: boolean;
 
   // ─── [P1] 다주택·중과 정밀화 ───
   /** [P1-4] 정비구역(재개발·재건축·소규모정비) 소재 여부 — 1억/2억 이하 중과 배제 시 제외 */
@@ -679,7 +685,7 @@ export interface SurchargeDecision {
     /** §36의3 연혁 구간 (`acquisition-first-home-era.ts`) */
     regime?: FirstHomeRegime;
     /** 300만원 한도 근거 — ①1호 가~다목 소형주택 / 라목 인구감소지역 */
-    smallTierBasis?: "small_house" | "depopulation_area";
+    smallTierBasis?: "small_house" | "officetel" | "depopulation_area" | "under_40";
     /** 감면 요건 충족으로 적용하지 않은 §13의2① 다주택 중과세율(지특법 §36의3① 괄호) */
     liftedSurchargeRate?: number;
     warnings: string[];          // 추징 주의사항

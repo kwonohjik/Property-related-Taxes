@@ -10,14 +10,14 @@
  * 이 파일은 그 결과를 «모드»로 접는 순수 함수만 둔다(api-foreign-exit과의 순환 import를 피하려고 분류 결과를 인자로 받는다).
  *
  * 모드 규칙
- *   · 출국일 2026 이전 · 판정 불가(입력 미완) · 과세 종목 없음 → `global`, 선택 없음
- *   · 2027 이후 + 과세 구분에 2호가 있음(구분 ≥2도 포함) → `per_holding`, **강제**(선택 없음)
- *   · 2027 이후 + 과세 구분이 1호뿐 → 사용자가 고른 값(`etActualTransferMode`, 기본 `global`), 선택 가능
+ *   · 출국일 미입력 · 판정 불가(입력 미완) · 과세 종목 없음 → `global`, 선택 없음
+ *   · 과세 구분에 2호가 있음(구분 ≥2도 포함 — 2027 이후 출국분에만 생긴다) → `per_holding`, **강제**(선택 없음)
+ *   · 과세 구분이 1호뿐(2026 이전 출국 포함) → 사용자가 고른 값(`etActualTransferMode`, 기본 `global`), 선택 가능
+ *     §118의12①의 조정공제는 «실제 양도»가 있는 주식에만 있으므로 출국연도와 무관하게 종목별 입력을 연다(ST-66).
  * 반대쪽 모드의 값이 남아 있어도 **지우지 않는다** — ④가 보내지 않고 ⑧이 막고 안내한다(숨은 값이 조용히 계산에 들어가거나 사라지지 않게).
  */
 
 import type { ExitTaxHoldingForm, StockTransferFormData } from "@/lib/stores/calc-wizard-stock-store";
-import { isExitTaxFrom2027 } from "@/lib/tax-engine/data/exit-tax-2027-era";
 import type { ExitTaxClassificationPreview } from "./stock-transfer-exit-tax-buckets";
 
 export type ExitTaxActualMode = "global" | "per_holding";
@@ -27,7 +27,7 @@ export type ExitTaxActualModeInfo = {
   mode: ExitTaxActualMode;
   /** 2호 과세 종목이 있어 종목별만 쓸 수 있는가 */
   forced: boolean;
-  /** 사용자가 방식을 고를 수 있는가 (2027 이후 + 과세 구분 1호뿐) */
+  /** 사용자가 방식을 고를 수 있는가 (과세 구분 1호뿐) */
   selectable: boolean;
   /** 엔진이 «과세»로 분류한 종목 id — 종목별 토글은 이 종목에만 보인다 */
   taxedIds: ReadonlySet<string>;
@@ -39,7 +39,7 @@ export function resolveExitTaxActualMode(
   form: Pick<StockTransferFormData, "etDepartureDate" | "etActualTransferMode">,
   cls: ExitTaxClassificationPreview | null,
 ): ExitTaxActualModeInfo {
-  if (!isExitTaxFrom2027(form.etDepartureDate) || !cls || cls.taxedIds.size === 0) {
+  if (!form.etDepartureDate || !cls || cls.taxedIds.size === 0) {
     return { mode: "global", forced: false, selectable: false, taxedIds: cls?.taxedIds ?? NONE };
   }
   if (cls.buckets.some((b) => b !== "clause1")) {

@@ -5,7 +5,7 @@ import type { AcquisitionTaxInput } from "../../../lib/tax-engine/types/acquisit
 const common = { acquiredBy: "corporation", houseCountAfter: 1, isRegulatedArea: false } as const;
 
 /** 시군구 코드 시료 — 강릉시(비수도권) · 수원(수도권) · 연천군(수도권 접경 인구감소지역) */
-export const SGG = { nonCapital: "51150", capital: "41110", capitalDecline: "41800" } as const;
+export const SGG = { nonCapital: "51150", capital: "41110", capitalDecline: "41800", nonCapitalDecline: "51230" } as const;
 
 /** 매매(유상) — 잔금일 2026-12-15 · 등기일 2026-12-20 (계획 §1 공통) */
 export const bought = (propertyType: "land" | "building", price: number, x: Partial<AcquisitionTaxInput> = {}) =>
@@ -29,7 +29,8 @@ export const kc = (x: Partial<AcquisitionTaxInput> = {}): Partial<AcquisitionTax
 export const su = (x: Partial<AcquisitionTaxInput> = {}): Partial<AcquisitionTaxInput> => ({
   isStartupReduction: true, startupKind: "startup_sme", startupDate: "2022-03-01", startupYouth: true, startupOutsideCongestion: "yes",
   startupIndustry: "manufacturing", startupIndustryExcluded: false, startupNotExcludedCase: true, startupSameBusiness: true,
-  startupSme: true, startupDirectUseWhole: true, ...x,
+  startupSme: true, startupDirectUseWhole: true,
+  startupFoundedRegionCode: SGG.nonCapital, startupPropertyRegionCode: SGG.nonCapital, ...x,
 });
 /** §80 공장 지방 이전 공통 입력 — 요건 날짜 모두 충족(취득 2026-12-15 · 토지만 취득(동시 취득 아님) · 착공 2027-02-01 · 사업 시작 2027-01-10) */
 export const fr = (x: Partial<AcquisitionTaxInput> = {}): Partial<AcquisitionTaxInput> => ({

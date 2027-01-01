@@ -18,6 +18,15 @@ export function floorTen(n: number): number {
   return Math.floor(n / 10) * 10;
 }
 
+/**
+ * 지방 산출세액 − 소득세에서 공제한 금액 합계(조정·외국납부·비거주자)의 10%.
+ * 지특법 §167의2①(공제ㆍ감면되는 금액의 100분의 10) → 0 하한(지방세법 §103의4) → 10원 미만 절사.
+ * 공제는 구분별로 나누지 않고 합계에서 한 번 뺀다(외국납부·비거주자 공제 한도가 총액 기준이다).
+ */
+export function applyLocalCredit(localCalculated: number, incomeTaxCredit: number): number {
+  return floorTen(Math.max(0, localCalculated - applyRate(Math.max(0, incomeTaxCredit), 0.1)));
+}
+
 /** 구분별 산출세액. 1호는 종전 표(`applyExitTaxRate`) 그대로, 2호는 단일 세율이라 누진공제 0이다. */
 export function calcBucketTax(
   bucket: ExitTaxRateBucket,

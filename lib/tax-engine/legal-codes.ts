@@ -7,6 +7,7 @@
  *   - ./legal-codes/transfer-house   — MULTI_HOUSE, INHERITED_HOUSE, TRANSFER_RENTAL_HOUSING,
  *                                      TRANSFER_REDUCTION_ARTICLE, REDEVELOPMENT, LTHD_*
  *   - ./legal-codes/acquisition      — ACQUISITION, ACQUISITION_CONST
+ *   - ./legal-codes/acquisition-first-home — ACQUISITION_FIRST_HOME, ACQUISITION_FIRST_HOME_CONST (생애최초 §36의3 2027 개정분)
  *   - ./legal-codes/acquisition-rental — ACQUISITION_RENTAL, ACQUISITION_RENTAL_CONST (민간임대사업자 §31·§31의3·§177의2)
  *   - ./legal-codes/acquisition-agri — ACQUISITION_AGRI, ACQUISITION_AGRI_CONST (농업용 시설·귀농인·서민주택 §6②·§6④·§33②)
  *   - ./legal-codes/acquisition-business — ACQUISITION_BUSINESS, ACQUISITION_BUSINESS_CONST (지식산업센터 §58의2·창업중소기업 §58의3·공장 지방 이전 §80)
@@ -33,6 +34,7 @@ export * from "./legal-codes/transfer";
 export * from "./legal-codes/surcharge-transition";
 export * from "./legal-codes/surcharge-co-inherited-self";
 export * from "./legal-codes/acquisition";
+export * from "./legal-codes/acquisition-first-home";
 export * from "./legal-codes/acquisition-agri";
 export * from "./legal-codes/acquisition-business";
 export * from "./legal-codes/acquisition-veteran-calamity";

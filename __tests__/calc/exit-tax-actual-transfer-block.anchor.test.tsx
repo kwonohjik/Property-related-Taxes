@@ -3,7 +3,7 @@
  *
  * 국외전출세 3단계 — 종목별 실제 양도 블록(⑤ · PR-7b) anchor
  *
- *   U-1 2026 출국 → 블록 없음 · 종전 «실양도 정보»(전역) 그대로
+ *   U-1 2026 출국 → 방식 선택(기본 전역 · 전량 전제 문구) + 종전 «실양도 정보»(전역) (ST-66)
  *   U-2 2027 + 2호 과세(강제) → 종목별 토글만 — 전역 실양도·외국납부세액·원천징수 입력은 그려지지 않는다
  *   U-3 토글 ON → 국외는 외화+환율 칸(원화 단가 칸 없음) · 국내는 원화 칸 · 외국법인 발행에는 원천징수 칸 없음
  *   U-4 토글 OFF → 그 종목의 실제 양도 값 전부 초기화(null) · 다시 켜면 빈 입력
@@ -50,9 +50,15 @@ const soldSwitch = (name: string) => screen.getByRole("switch", { name: new RegE
 const at = (i = 0) => seen.form.etHoldings[i].actualTransfer;
 
 describe("U-1 · U-2 블록 노출", () => {
-  it("U-1 2026 출국 → 블록 없음 · 전역 «실양도 정보» 그대로", () => {
+  it("U-1 2026 출국 → 방식 선택 · 기본 전역 · 전량 전제 문구 · 전역 «실양도 정보» 그대로", () => {
     const { container } = mount(exitForm({ etDepartureDate: "2026-09-01", etHoldings: [H1()] }));
-    expect(container.querySelector('[data-testid="exit-actual-transfer-block"]')).toBeNull();
+    expect(container.querySelector('[data-testid="exit-actual-transfer-block"]')).not.toBeNull();
+    const checked = container.querySelector<HTMLInputElement>('input[name="etActualTransferMode"]:checked');
+    expect(checked?.value).toBe("global");
+    expect(container.textContent).toContain(
+      "보유한 종목 전부를 전량, 같은 1주당 단가로 양도한 경우에만 맞습니다. 일부만 양도했거나 종목마다 단가가 다르면 「종목별로 입력」을 고르세요",
+    );
+    expect(screen.queryAllByRole("switch", { name: /실제 양도함/ })).toHaveLength(0);
     expect(screen.queryAllByText("실양도 정보 — 경정청구용 (§118의12, 선택)")).toHaveLength(1);
     expect(screen.queryAllByText("외국납부세액 있음 (§118의13)")).toHaveLength(1);
   });
@@ -161,15 +167,39 @@ describe("U-6 · U-7 방식 선택과 충돌", () => {
     expect(at()).toBeNull();
   });
 
-  it("U-7 2026 출국 + 종목별 입력이 남음: 선택 불가 안내가 뜬다", () => {
+  it("U-7 2026 출국 + 종목별 입력이 남음: 방식 선택이 보이고 남은 값 안내는 유지", () => {
     const { container } = mount(
       exitForm({
         etDepartureDate: "2026-09-01",
         etHoldings: [H1({ actualTransfer: exitActual({ shareCount: "5" }) })],
       }),
     );
-    expect(container.querySelector('[data-testid="exit-actual-stale-holding"]')).not.toBeNull();
-    expect(container.querySelector('[data-testid="exit-actual-mode-radio"]')).toBeNull();
+    expect(container.querySelector('[data-testid="exit-actual-stale-holding"]')?.textContent).toContain(
+      "입력 방식을 종목별로 바꾸거나",
+    );
+    expect(container.querySelector('[data-testid="exit-actual-mode-radio"]')).not.toBeNull();
+  });
+
+  it("U-9 2026 출국 종목별 + 전역 값이 남음: 지우기와 「종목 공통」으로 되돌리는 길을 함께 안내", () => {
+    const { container } = mount(
+      exitForm({
+        etDepartureDate: "2026-09-01",
+        etActualTransferMode: "per_holding",
+        etActualTransferPricePerShare: "40,000",
+        etHoldings: [H1()],
+      }),
+    );
+    expect(container.querySelector('[data-testid="exit-actual-stale-global"]')?.textContent).toContain(
+      "아래 버튼으로 지우세요. 종목 공통으로 계산하려면 위에서 입력 방식을 「종목 공통」으로 바꾸세요.",
+    );
+    expect(seen.form.etActualTransferPricePerShare).toBe("40,000");
+  });
+
+  it("U-9 선택이 없는 강제 모드에서는 「종목 공통」으로 바꾸라고 하지 않는다", () => {
+    const { container } = mount(exitForm({ etActualTransferPricePerShare: "40,000" }));
+    const card = container.querySelector('[data-testid="exit-actual-stale-global"]');
+    expect(card).not.toBeNull();
+    expect(card?.textContent).not.toContain("「종목 공통」으로 바꾸세요");
   });
 });
 

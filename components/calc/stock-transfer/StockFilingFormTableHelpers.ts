@@ -7,6 +7,7 @@
 
 import { pushAssetAndCostRows } from "./StockFilingFormAssetCostRows";
 import { pushExitCreditRows, pushExitDeferralRows } from "./StockFilingFormExitRows";
+import { exitLocalTaxLabelNote } from "./StockFilingFormExitRows";
 import type { StockTransferResult } from "@/lib/tax-engine/stock-transfer/types/stock-transfer.types";
 import type { StockTransferAggregateResult } from "@/lib/tax-engine/stock-transfer/stock-transfer-tax";
 import { sumBasicDeductionByGroup } from "@/lib/tax-engine/stock-transfer/stock-basic-deduction-total";
@@ -651,23 +652,18 @@ export function buildRows(
 
   // 30. 지방소득세 §103의3 — 라벨은 엔진이 실제로 곱한 기준 금액을 적는다(값과 라벨이 갈리지 않게).
   //     공제가 있으면 지방세법 §103의2 순서(지방 산출세액 − 공제액의 10%)로 적는다(RO2612 X-stock 5).
-  const exitD = isExit ? result.exitDetail : undefined;
-  const exitCredited =
-    (exitD?.adjustmentDeduction ?? 0) + (exitD?.foreignTaxCreditApplied ?? 0) + (exitD?.domesticTaxCreditApplied ?? 0) > 0;
+  const exitNote = isExit ? exitLocalTaxLabelNote(result) : undefined;
   rows.push({
     label: "30. 지방소득세",
     labelNote:
-      exitD?.localIncomeTaxAlternative !== undefined
-        ? "지방세법 §103의3 — 과세표준에 지방세법 §103의3⑧ 표 적용, 10원 절사"
-        : filingItems.some((i) => i.localBasis)
-          ? "지방세법 §103의3 — 비사업용 토지 과다보유 법인 주식은 과세표준에 지방세법 세율 적용(소득세의 10%와 다름), 그 밖의 종목은 산출세액 × 10%, 10원 절사"
-        : exitCredited
-          ? "지방세법 §103의3 — 산출세액 × 10% − 조정·외국납부·비거주자 공제 × 10%, 10원 절사"
-          : has168_2
-            ? "지방세법 §103의3 — 영 §168② 차감 «후» 산출세액 × 10%, 10원 절사"
-            : hasForeignCredit
-              ? "지방세법 §103의3 — 산출세액 × 10% − 외국납부세액공제 × 10%, 10원 절사"
-              : "지방세법 §103의3 — 산출세액 × 10%, 10원 절사",
+      exitNote ??
+      (filingItems.some((i) => i.localBasis)
+        ? "지방세법 §103의3 — 비사업용 토지 과다보유 법인 주식은 과세표준에 지방세법 세율 적용(소득세의 10%와 다름), 그 밖의 종목은 산출세액 × 10%, 10원 절사"
+        : has168_2
+          ? "지방세법 §103의3 — 영 §168② 차감 «후» 산출세액 × 10%, 10원 절사"
+          : hasForeignCredit
+            ? "지방세법 §103의3 — 산출세액 × 10% − 외국납부세액공제 × 10%, 10원 절사"
+            : "지방세법 §103의3 — 산출세액 × 10%, 10원 절사"),
     values: val(
       result.localIncomeTax,
       (agg) => agg.totalLocalIncomeTax,

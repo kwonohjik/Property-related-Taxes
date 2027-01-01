@@ -1,6 +1,6 @@
 /**
  * 창업중소기업·창업벤처중소기업 감면(지특법 §58의3) anchor — 계획 §8 A · D · N1 · N2 · N5
- * 75% 경감 · 창업일 2021.1.1.~2026.12.31. · 창업일(벤처 확인일)부터 4년(청년 5년) 이내 취득 · 감면분 농특세 비과세
+ * 75% 경감 · 창업일 2021.1.1.~2029.12.31.(2027 이후 취득의 지역·면제는 startup-58-3-2027.anchor.test.ts) · 창업일(벤처 확인일)부터 4년(청년 5년) 이내 취득 · 감면분 농특세 비과세
  */
 import { describe, it, expect } from "vitest";
 import { built, bought, su, kc, SGG } from "./business-fixtures";
@@ -40,10 +40,10 @@ describe("§58의3 창업일·기간 (N1·N2)", () => {
     expect(old.reductionAmount).toBe(0);
     expect(built(1_000_000_000, { ...su({ startupDate: "2021-01-01" }), usageApprovalDate: "2025-12-15" }).startupDetail?.isEligible).toBe(true);
   });
-  it("창업일 2026-12-31 성립(취득 2027-01-15) · 2027-01-01 일몰 불성립", () => {
-    const at = (d: string) => built(1_000_000_000, { ...su({ startupDate: d }), usageApprovalDate: "2027-01-15" }).startupDetail?.isEligible;
-    expect(at("2026-12-31")).toBe(true);
-    expect(at("2027-01-01")).toBe(false);
+  it("창업일 2029-12-31 성립(취득 2030-01-15) · 2030-01-01 일몰 불성립", () => {
+    const at = (d: string) => built(1_000_000_000, { ...su({ startupDate: d }), usageApprovalDate: "2030-01-15" }).startupDetail?.isEligible;
+    expect(at("2029-12-31")).toBe(true);
+    expect(at("2030-01-01")).toBe(false);
   });
   it("N2 창업 2022-03-01 · 청년 아님 · 취득 2026-12-15 → 4년(2026-03-01) 초과 불성립", () => {
     const r = built(1_000_000_000, su({ startupYouth: false }));
@@ -94,8 +94,8 @@ describe("§58의3 창업벤처 (Q-4)", () => {
     expect(r.startupDetail?.ineligibleReasons.join(" ")).not.toContain("수도권과밀억제권역");
     expect(built(1_000_000_000, su({ startupDate: "2020-06-01" })).startupDetail?.ineligibleReasons.join(" ")).toContain("수도권과밀억제권역");
     // 일몰 사유도 ②를 인용한다
-    const late = built(1_000_000_000, { ...su({ ...venture, startupDate: "2027-01-01", ventureConfirmDate: "2027-02-01" }), usageApprovalDate: "2027-03-01" });
-    expect(late.startupDetail?.ineligibleReasons.join(" ")).toContain("§58의3②는 2026년 12월 31일까지");
+    const late = built(1_000_000_000, { ...su({ ...venture, startupDate: "2030-01-01", ventureConfirmDate: "2030-02-01" }), usageApprovalDate: "2030-03-01" });
+    expect(late.startupDetail?.ineligibleReasons.join(" ")).toContain("§58의3②는 2029년 12월 31일까지");
   });
   it("영 §29의2④ 대상 기업 미확인 · 확인일 미입력 → 불성립 입력 필요", () => {
     expect(built(1_000_000_000, su({ ...venture, startupVentureQualified: undefined })).startupDetail?.isEligible).toBe(false);

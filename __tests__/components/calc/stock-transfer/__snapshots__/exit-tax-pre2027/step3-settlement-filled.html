@@ -3,6 +3,44 @@
 <h2 class="flex items-center gap-2 text-lg font-semibold text-slate-800 dark:text-slate-200 mb-4">
 <span class="flex h-6 w-6 items-center justify-center rounded-full bg-violet-600 text-white text-xs font-bold">1</span>정산·신고 항목 (§118의12~§118의17)</h2>
 <div class="space-y-5">
+<div class="space-y-5">
+<div class="space-y-4" data-testid="exit-actual-transfer-block" data-field="etActualTransferMode">
+<div data-slot="field-card" class="rounded-lg border bg-card px-4 py-3 grid gap-1.5">
+<label class="flex items-start gap-1 text-sm font-medium pt-1">
+<span class="leading-tight">실제 양도 입력 방식</span>
+</label>
+<div class="min-w-0 space-y-1.5">
+<div class="flex items-center gap-2">
+<div class="flex-1 min-w-0">
+<div data-slot="radio-card-group" data-layout="stack" data-testid="exit-actual-mode-radio" class="space-y-2">
+<label data-checked="true" class="rounded-lg border transition-colors select-none flex items-start gap-3 p-3 border-emerald-200/70 bg-emerald-50/70 hover:border-emerald-300 dark:border-emerald-800/40 dark:bg-emerald-950/20 has-[:checked]:border-emerald-300 has-[:checked]:bg-emerald-100/70 has-[:checked]:ring-1 has-[:checked]:ring-emerald-200/50 dark:has-[:checked]:border-emerald-700/60 dark:has-[:checked]:bg-emerald-950/40 dark:has-[:checked]:ring-emerald-800/30 has-[:checked]:text-emerald-900 has-[:checked]:font-semibold dark:has-[:checked]:text-emerald-200 cursor-pointer">
+<input type="radio" class="mt-0.5 h-4 w-4 shrink-0 accent-emerald-600" name="etActualTransferMode" checked="" value="global"/>
+<div class="flex-1 min-w-0 space-y-0.5">
+<div class="flex items-center justify-between gap-2">
+<p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium leading-tight">
+<span>종목 공통 단가 하나로 입력 (현행)</span>
+</p>
+</div>
+<p class="text-xs text-muted-foreground leading-snug">보유한 종목 전부를 전량, 같은 1주당 단가로 양도한 경우에만 맞습니다. 일부만 양도했거나 종목마다 단가가 다르면 「종목별로 입력」을 고르세요</p>
+</div>
+</label>
+<label class="rounded-lg border transition-colors select-none flex items-start gap-3 p-3 border-emerald-200/70 bg-emerald-50/70 hover:border-emerald-300 dark:border-emerald-800/40 dark:bg-emerald-950/20 has-[:checked]:border-emerald-300 has-[:checked]:bg-emerald-100/70 has-[:checked]:ring-1 has-[:checked]:ring-emerald-200/50 dark:has-[:checked]:border-emerald-700/60 dark:has-[:checked]:bg-emerald-950/40 dark:has-[:checked]:ring-emerald-800/30 has-[:checked]:text-emerald-900 has-[:checked]:font-semibold dark:has-[:checked]:text-emerald-200 cursor-pointer">
+<input type="radio" class="mt-0.5 h-4 w-4 shrink-0 accent-emerald-600" name="etActualTransferMode" value="per_holding"/>
+<div class="flex-1 min-w-0 space-y-0.5">
+<div class="flex items-center justify-between gap-2">
+<p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium leading-tight">
+<span>종목별로 입력</span>
+</p>
+</div>
+<p class="text-xs text-muted-foreground leading-snug">양도한 종목마다 양도 주식 수·1주당 양도가·외국납부세액을 입력합니다 — 일부만 양도했거나 종목마다 가격이 다를 때</p>
+</div>
+</label>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
 <div class="rounded-lg border space-y-3 border-emerald-200 bg-emerald-50/40 dark:border-emerald-800 dark:bg-emerald-900/15 p-4">
 <div class="flex items-center gap-2">
 <p class="text-xs font-semibold text-emerald-700 dark:text-emerald-300">실양도 정보 — 경정청구용 (§118의12, 선택)</p>
@@ -37,12 +75,13 @@
 <div class="flex-1 min-w-0">
 <div class="space-y-1.5">
 <div class="relative">
-<input id="_R_ml32_" type="text" inputMode="numeric" placeholder="없으면 비워두세요" class="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-right ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 pr-3" value="45,000"/>
+<input id="_R_2ql32_" type="text" inputMode="numeric" placeholder="없으면 비워두세요" class="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-right ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 pr-3" value="45,000"/>
 </div>
 </div>
 </div>
 </div>
 <p class="text-xs text-muted-foreground">실제 양도한 1주당 원화 환산 단가. §118의12 조정공제 계산에 사용됩니다.</p>
+</div>
 </div>
 </div>
 </div>

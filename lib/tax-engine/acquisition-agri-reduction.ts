@@ -7,6 +7,7 @@
  * 필수 입력 미입력은 불성립 + 「(확인 필요)」 사유(차단은 화면 ⑧ · Zod ⑫ 몫) — 빈칸을 false·0으로 메꾸지 않는다.
  * 시점 게이트는 `acquisition-agri-era.ts` 단일 소스.
  */
+import { nonFarmIncomeLimitText } from "./acquisition-2027-notices";
 import { ACQUISITION, ACQUISITION_AGRI, ACQUISITION_AGRI_CONST as C } from "./legal-codes";
 import { round2 } from "./area-utils";
 
@@ -269,7 +270,7 @@ export function assessReturnFarmerReduction(args: AgriArgs): AgriReductionDetail
     warnings.push("상속·증여로 취득한 경우도 「직접 경작 또는 직접 사용할 목적으로 … 취득」하는 경우로 보아 계산했습니다 — 취득자가 직접 경작·사용할 목적인지는 확인 필요입니다(해석례 미확인).");
   }
   warnings.push(
-    `귀농인 감면 적용 — ${L}. 귀농일부터 3년 이내 주민등록 주소지를 농지·임야 소재지 시·군·구(연접) 또는 30km 밖으로 이전하거나, 농업 외 소득(영 §3⑧⑨ 3,700만원)이 3년 안에 기준 이상이거나, 농지는 2년 내 미경작·임야는 2년 내 농지 미조성·시설은 1년 내 미사용, 직접 경작·사용 3년 미만 매각·증여·다른 용도 사용이면 경감된 취득세를 추징합니다.`,
+    `귀농인 감면 적용 — ${L}. 귀농일부터 3년 이내 주민등록 주소지를 농지·임야 소재지 시·군·구(연접) 또는 30km 밖으로 이전하거나, 농업 외 소득(영 §3⑧⑨ ${nonFarmIncomeLimitText(acquisitionDate)})이 3년 안에 기준 이상이거나, 농지는 2년 내 미경작·임야는 2년 내 농지 미조성·시설은 1년 내 미사용, 직접 경작·사용 3년 미만 매각·증여·다른 용도 사용이면 경감된 취득세를 추징합니다.`,
   );
   const amount = applyRate(eligibleBaseTax, C.RATE_50);
   return {

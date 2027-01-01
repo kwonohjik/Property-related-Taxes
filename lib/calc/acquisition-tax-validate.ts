@@ -13,6 +13,8 @@
 import type { FormState } from "@/components/calc/acquisition/shared";
 import { isFixedDeductionReductionVisible } from "@/components/calc/acquisition/shared";
 import { isFirstHomeReductionVisible } from "@/components/calc/acquisition/shared";
+import { isOfficetelFirstHomeSelected } from "@/components/calc/acquisition/shared";
+import { isOfficetelCheckApplicable, officetelInputIssue, officetelInputIssueMessage } from "@/lib/tax-engine/acquisition-first-home-era";
 import { agriFieldFlags } from "@/lib/calc/acquisition-agri-fields";
 import { seominFieldFlags } from "@/lib/calc/acquisition-seomin-fields";
 import { calamityFlags } from "@/lib/calc/acquisition-veteran-calamity-fields";
@@ -40,6 +42,7 @@ import { smallHouseIssueMessage } from "@/lib/tax-engine/acquisition-first-home-
 import { reductionWholeHouseValue } from "@/lib/tax-engine/acquisition-reduction-whole-value";
 import { isSmallHouseCheckApplicable } from "@/lib/tax-engine/acquisition-first-home-era";
 import { formAcquisitionDate } from "@/lib/calc/acquisition-form-date";
+import { formAcquisitionDateAnyProperty } from "@/lib/calc/acquisition-form-date";
 import { rentalFieldFlags } from "@/lib/calc/acquisition-rental-fields";
 import { isRentalReductionVisible } from "@/components/calc/acquisition/shared";
 import { isReplacementReductionVisible } from "@/components/calc/acquisition/shared";
@@ -135,7 +138,24 @@ export function validateAcquisitionCrossFields(
       acquisitionValue: reductionWholeHouseValue(formReportedPrice(form), formWholeHouseShare(form)),
       isMetropolitanRegion: form.isMetropolitanRegion,
     });
-    if (small) return smallHouseIssueMessage(small, form.isMetropolitanRegion);
+    if (small) return smallHouseIssueMessage(small, form.isMetropolitanRegion, formAcquisitionDate(form) ?? acquisitionTimingToday());
+  }
+
+  // ── step 5 (감면) — 생애최초 오피스텔(지특법 §36의3①): 면적·수도권 미입력 차단 (⑫·엔진과 같은 술어) ──
+  if (
+    step === 5 && isOfficetelFirstHomeSelected(form) &&
+    isOfficetelCheckApplicable({
+      acquisitionCause: form.acquisitionCause,
+      acquisitionDate: formAcquisitionDateAnyProperty(form) ?? acquisitionTimingToday(),
+    })
+  ) {
+    const area = parseFloat(form.areaSqm);
+    const office = officetelInputIssue({
+      areaSqm: Number.isFinite(area) ? area : undefined,
+      acquisitionValue: reductionWholeHouseValue(formReportedPrice(form), formWholeHouseShare(form)),
+      isMetropolitanRegion: form.isMetropolitanRegion,
+    });
+    if (office) return officetelInputIssueMessage(office);
   }
 
   // ── step 5 (감면) — 출산·양육(지특법 §36의5①): 출산일 없이는 기간 요건을 판정할 수 없다 (⑫와 같은 술어) ──
@@ -309,6 +329,7 @@ function validateUrbanRedev(form: FormState): string | null {
   if (!form.urbanRedevClause) return `${head} — 감면 근거 호(시행자 취득 / 고시일 현재 소유자)를 선택하세요.`;
   if (f.planDate && !form.urbanRedevPlanApprovalDate) return `${head} — 사업시행계획 인가일을 입력하세요 (2020.1.1. 전 인가 사업은 종전 규정 적용).`;
   if (f.mgmtDate && !form.urbanRedevMgmtPlanDate) {
+    if (form.urbanRedevClause === "developer_compulsory") return `${head} — 관리처분계획 인가일을 입력하세요 (2026.8.13. 이후 인가 사업만 §74⑥ 대상).`;
     return `${head} — 취득일 2023.1.1. 이후 재개발 소유자는 관리처분계획 인가일을 입력하세요 (2023.1.1. 전 인가는 종전 규정 적용).`;
   }
   if (f.replacementConflict) {

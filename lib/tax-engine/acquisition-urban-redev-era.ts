@@ -37,6 +37,11 @@ export interface UrbanRedevRegime {
   stackWithOthers: boolean;
   /** 부칙 제16865호 §17과 제19232호 §11이 겹치는 경우(계획서 V-10) */
   overlapV10: boolean;
+  /**
+   * §74⑥(재개발 시행자 협의·수용·매도청구 취득)을 고른 경우의 판정 — `apply`만 ⑥을 적용한다. 그 밖은 대지 조성 취득(⑤1호)으로 계산하고 사유를 고지한다.
+   * `overlap` = 사업시행계획 인가 2020.1.1. 전(부칙 제16865호 §17)과 겹침 — 해석례가 없어 계산을 바꾸지 않는다(V-3). 날짜 미입력이면 undefined
+   */
+  compulsory?: "apply" | "overlap" | "before_2027" | "mgmt_before";
 }
 
 export function resolveUrbanRedevRegime(a: {
@@ -47,11 +52,20 @@ export function resolveUrbanRedevRegime(a: {
   mgmtPlanDate?: string;
 }): UrbanRedevRegime {
   const d = a.acquisitionDate.slice(0, 10);
-  const outOfRange: UrbanRedevOutOfRange | undefined = d < C.FROM ? "before_2020" : d > C.SUNSET ? "sunset" : undefined;
+  const isCompulsory = a.project === "redevelopment" && a.clause === "developer_compulsory";
+  const compulsory: UrbanRedevRegime["compulsory"] = !isCompulsory ? undefined
+    : d < C.SECTION_74_6_FROM ? "before_2027"
+      : a.mgmtPlanDate === undefined ? undefined
+        : a.mgmtPlanDate < C.SECTION_74_6_MGMT_FROM ? "mgmt_before"
+          : a.planApprovalDate === undefined ? undefined
+            : a.planApprovalDate < C.PLAN_APPROVAL_FROM ? "overlap" : "apply";
+  // ⑥은 2029.12.31.까지 — ⑥ 대상이 아닌 것으로 정해지면 ④⑤ 기한(2028.12.31.)을 따른다
+  const until = isCompulsory && compulsory !== "mgmt_before" && compulsory !== "overlap" ? C.SECTION_74_6_UNTIL : C.SUNSET;
+  const outOfRange: UrbanRedevOutOfRange | undefined = d < C.FROM ? "before_2020" : d > until ? "sunset" : undefined;
   const reservedHI = a.project === "housing_improvement" && a.clause === "developer_reserved";
   const redevOwner = a.project === "redevelopment" && a.clause === "owner";
   const needsPlanDate = !reservedHI;
-  const needsMgmtDate = redevOwner && d >= C.MGMT_PLAN_FROM;
+  const needsMgmtDate = (redevOwner && d >= C.MGMT_PLAN_FROM) || (isCompulsory && d >= C.SECTION_74_6_FROM);
   const plan = a.planApprovalDate;
   const mgmt = a.mgmtPlanDate;
   const mgmtBefore2023 = redevOwner && mgmt !== undefined && mgmt < C.MGMT_PLAN_FROM;
@@ -68,7 +82,7 @@ export function resolveUrbanRedevRegime(a: {
   // 상속인 — 종전 §74①(2023.3.14. 삭제) 「(상속인을 포함한다. 이하 이 조에서 같다)」가 있던 취득(~2022.12.31.)과 종전 규정 경로, 그리고 2026.1.1. 이후 본문 문언
   const heirAllowed = route === "legacy_a" || route === "legacy_bc" || d <= C.LEGACY_180_UNTIL || d >= C.HEIR_FROM;
   const overlapV10 = route === "legacy_a" && redevOwner && mgmtBefore2023 && d >= C.MGMT_PLAN_FROM;
-  return { outOfRange, needsPlanDate, needsMgmtDate, route, heirAllowed, stackWithOthers, overlapV10 };
+  return { outOfRange, needsPlanDate, needsMgmtDate, route, heirAllowed, stackWithOthers, overlapV10, compulsory };
 }
 
 /**

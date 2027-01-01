@@ -10,7 +10,7 @@
  * |  | 2018.1.1.~2022.12.31. | ① 35% · ② 50% |
  * |  | 2023.1.1.~2025.12.31. | ① 35% · ② 35% |
  * |  | 2026.1.1.~2028.12.31. | ① 35%(수도권·인구감소지역 제외 + 설립승인일 ≥ 2026.1.1.이면 15%) · ② 35% |
- * | §58의3 | 창업일 2021.1.1.~2026.12.31. | 취득일은 창업일(벤처는 확인일)부터 4년(청년 5년) 이내 · 벤처는 취득일 2024.1.1. 이후 |
+ * | §58의3 | 창업일 2021.1.1.~2029.12.31. | 취득일은 창업일(벤처는 확인일)부터 4년(청년 5년) 이내 · 벤처는 취득일 2024.1.1. 이후 |
  * | §80 | 취득일·이전일 2022.1.1.~2027.12.31. | 최소납부는 2019.1.1.부터라 이 구간에서는 항상 적용 |
  */
 import { ACQUISITION_BUSINESS_CONST as C } from "./legal-codes";
@@ -44,7 +44,7 @@ export function resolveKnowledgeCenterRegime(acquisitionDate: string): Knowledge
   };
 }
 
-/** §58의3 창업일 게이트 — 창업일 2021.1.1.~2026.12.31. */
+/** §58의3 창업일 게이트 — 창업일 2021.1.1.~2029.12.31. */
 export function resolveStartupFounded(foundedDate: string): BusinessOutOfRange | undefined {
   const d = foundedDate.slice(0, 10);
   return d < C.SU_FOUNDED_FROM ? "before_start" : d > C.SU_FOUNDED_UNTIL ? "sunset" : undefined;

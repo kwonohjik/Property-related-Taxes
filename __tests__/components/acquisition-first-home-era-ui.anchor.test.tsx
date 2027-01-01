@@ -5,6 +5,7 @@
 import { describe, it, expect } from "vitest";
 import { render } from "@testing-library/react";
 import { within } from "@testing-library/react";
+import { fireEvent } from "@testing-library/react";
 import { Step5 } from "@/components/calc/acquisition/Step5";
 import { ReductionPossibilityPanel } from "@/components/calc/results/acquisition/ReductionPossibilityPanel";
 import { buildAcquisitionTaxBody } from "@/lib/calc/acquisition-tax-api";
@@ -111,5 +112,71 @@ describe("⑤ 인구감소지역 주택(§36의3①1호 라목) 토글 — 2026.
     const smallCard = within(c).getByRole("switch", { name: /^소형주택/ }).closest("[class]")?.parentElement?.textContent ?? "";
     expect(c.textContent).toContain("가~다목");
     expect(smallCard).not.toContain("또는 인구감소지역 주택");
+  });
+});
+
+describe("⑤ 40세 미만(§36의3①1호 바목) 토글 — 2027.1.1. 이후 취득만", () => {
+  const under40 = (c: HTMLElement) => within(c).queryByRole("switch", { name: /^40세 미만/ });
+
+  it("잔금 2026-12-31 → 없음 · 2027-01-01 → 있음 · 인구감소지역은 마목", () => {
+    const before = step5(form({ balancePaymentDate: "2026-12-31" }));
+    expect(under40(before)).toBeNull();
+    expect(before.textContent).toContain("§36의3①1호 라목");
+    const after = step5(form({ balancePaymentDate: "2027-01-01" }));
+    expect(under40(after)).not.toBeNull();
+    expect(after.textContent).toContain("§36의3①1호 마목");
+  });
+
+  it("구간 밖에서 켜 둔 값 → 토글 + 안내", () => {
+    const c = step5(form({ balancePaymentDate: "2026-12-31", isUnder40FirstHome: true }));
+    expect(under40(c)).not.toBeNull();
+    expect(c.textContent).toContain("2027.1.1. 이후 취득분부터입니다");
+  });
+});
+
+describe("⑤ 생애최초 오피스텔 카드 — 건물·개인·2027.1.1. 이후 취득", () => {
+  const office = (over: Partial<FormState>) =>
+    render(<Step5 form={form({ propertyType: "building", isFirstHome: false, ...over })} set={() => {}} isHousing={false} isIndividual isGiftLike={false} />).container;
+  const card = (c: HTMLElement) => within(c).queryByRole("switch", { name: /^생애최초 오피스텔/ });
+
+  it("잔금 2026-12-31 → 없음 · 2027-01-01 → 있음 · 켜면 전용면적·40세 미만 칸", () => {
+    expect(card(office({ balancePaymentDate: "2026-12-31" }))).toBeNull();
+    expect(card(office({ balancePaymentDate: "2027-01-01" }))).not.toBeNull();
+    const on = office({ balancePaymentDate: "2027-01-01", isFirstHome: true, isOfficetelFirstHome: true });
+    expect(on.textContent).toContain("오피스텔 전용면적");
+    expect(on.textContent).toContain("40세 미만");
+  });
+
+  it("2026 취득에 켜 둔 값 → 카드 + 안내", () => {
+    const c = office({ balancePaymentDate: "2026-12-31", isFirstHome: true, isOfficetelFirstHome: true });
+    expect(c.textContent).toContain("2027.1.1. 이후 취득분부터입니다");
+  });
+});
+
+describe("⑤ 2027 소유 요건 — 주택·오피스텔 (§36의3①·③)", () => {
+  const openHelp = (f: FormState) => {
+    const view = render(
+      <Step5 form={f} set={() => {}} isHousing={f.propertyType === "housing"} isIndividual isGiftLike={false} />,
+    );
+    fireEvent.click(within(view.container).getByRole("button", { name: /생애최초.*도움말|도움말.*생애최초/ }));
+    const text = document.body.textContent ?? "";
+    view.unmount();
+    return { card: view, text };
+  };
+
+  it("오피스텔 카드 — 「주택·오피스텔을 소유한 사실이 없음」 + §36의3③ 도움말", () => {
+    const f = form({ propertyType: "building", balancePaymentDate: "2027-03-02" });
+    const c = render(<Step5 form={f} set={() => {}} isHousing={false} isIndividual isGiftLike={false} />);
+    expect(c.container.textContent).toContain("주택·오피스텔을 소유한 사실이 없음");
+    expect(c.container.textContent).not.toContain("본인·배우자 무주택");
+    c.unmount();
+    const { text } = openHelp(f);
+    expect(text).toContain("2027.1.1. 전에 취득한");
+    expect(text).toContain("전용 40㎡ 이하");
+  });
+
+  it("주택 카드 — 2027 구간은 2027년 이후 취득 오피스텔도 소유 사실임을 적는다 · 2026은 종전", () => {
+    expect(step5(form({ balancePaymentDate: "2027-03-02" })).textContent).toContain("2027.1.1. 이후 취득한 오피스텔 포함");
+    expect(step5(form({ balancePaymentDate: "2026-03-01" })).textContent).not.toContain("오피스텔 포함");
   });
 });

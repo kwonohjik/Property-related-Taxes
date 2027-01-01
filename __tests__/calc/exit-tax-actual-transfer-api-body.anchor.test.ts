@@ -10,6 +10,7 @@
  *   B-7 외국납부세액 배제 사유는 종목별 외국납부세액이 있을 때만(종목별 모드)
  *   B-8 body는 ⑫ Zod를 통과해 엔진 input의 `holdings[].actualTransfer`(Date 변환 포함)에 도달한다
  *   B-9 엔진 결과 — F1 전량 양도 조정공제 40,000,000 → 경정 후 143,500,000 · 400주 부분 양도 16,000,000
+ *   B-10 2026 이전 출국 + 종목별(ST-66) — `actualTransfer`가 실리고 전역 키는 없다
  */
 import { describe, it, expect } from "vitest";
 import { buildExitTaxApiBody } from "@/lib/calc/stock-transfer-tax-api-foreign-exit";
@@ -185,5 +186,21 @@ describe("④ 종목별 실제 양도 body", () => {
     const r = calculateExitTax(buildExitTaxEngineInput(body(exitForm({ etHoldings: [F1({ actualTransfer: a })] }))));
     expect(r.adjustmentDeduction).toBe(16_000_000);
     expect(r.holdingDetails[0].actualTransfer?.priceDrop).toBe(80_000_000);
+  });
+});
+
+describe("④ 2026 이전 출국 — 종목별 (ST-66)", () => {
+  it("B-10 2026-04-10 출국 + per_holding → actualTransfer 실림 · 전역 키 없음", () => {
+    const b = body(
+      exitForm({
+        etDepartureDate: "2026-04-10",
+        etActualTransferMode: "per_holding",
+        etHoldings: [H1({ actualTransfer: exitActual({ shareCount: "1,000", pricePerShare: "40,000" }) })],
+      }),
+    );
+    expect(b.holdings[0].actualTransfer).toEqual({ shareCount: 1000, pricePerShare: 40000 });
+    for (const k of ["actualTransferDate", "actualTransferPricePerShare", "foreignTaxPaid", "domesticSourceTaxWithheld"]) {
+      expect(b).not.toHaveProperty(k);
+    }
   });
 });

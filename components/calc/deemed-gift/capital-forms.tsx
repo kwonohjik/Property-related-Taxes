@@ -18,6 +18,8 @@ export { ConvertibleStockFields } from "./convertible-stock-form";
 export { MergerFields } from "./merger-form";
 import { CI_SHARES_LABEL, CI_POST_PRICE_HINT, ciSharesHint, ciIssuedSharesHint, ciRatioDenomHint, ListedAvgAutoFetch, ALLOCATION_METHOD_OPTIONS, allocationMethodHint } from "./capital-forms-shared";
 import { CiGiftDateEraNotice } from "./capital-forms-shared";
+import { TreasuryDisposalNotice } from "./capital-forms-shared";
+import { TreasuryAcquisitionNotice } from "./capital-forms-shared";
 import { ciRelatedPerDonorHint } from "./capital-forms-shared";
 import { THIRD_PARTY_UNDERWRITER_NOTE } from "./capital-forms-shared";
 import { CAPITAL_MARKETS_OFFERING_REFS } from "./capital-forms-shared";
@@ -41,6 +43,7 @@ export function CapitalIncreaseFields({ form, set }: Props) {
     <ToneCard tone="sky" bodyClassName="space-y-3">
       {/* #95 — 증여일(이익 계산 기준일) 규정은 시점마다 다르다. 아래 「권리락일」 안내는 현행 §29① 기준 */}
       <CiGiftDateEraNotice giftDate={form.giftDate} />
+      <TreasuryDisposalNotice giftDate={form.giftDate} />
       <RadioCardGroup
         lawLinks="상증법"
         name="ci-direction"
@@ -241,6 +244,7 @@ export function CapitalIncreaseAllocationFields({ form, set }: Props) {
     <div className="space-y-3">
       {/* #95 — 단건과 같은 §39 증자다. 이 날짜로 엔진이 §29③ 시기 게이트·적용 법령 기준일을 판정한다 */}
       <CiGiftDateEraNotice giftDate={form.giftDate} />
+      <TreasuryDisposalNotice giftDate={form.giftDate} />
       <ToneCard tone="sky" sectionNum={1} title="증자 개요" bodyClassName="space-y-2">
         <RadioCardGroup
           lawLinks="상증법"
@@ -444,6 +448,7 @@ export function CapitalDecreaseFields({ form, set }: Props) {
   const isMulti = form.cdMode === "multi";
   return (
     <ToneCard tone="amber" bodyClassName="space-y-3">
+      <TreasuryAcquisitionNotice giftDate={form.giftDate} />
       <RadioCardGroup
         lawLinks="상증법"
         name="cd-mode"

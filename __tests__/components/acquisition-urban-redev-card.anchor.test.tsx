@@ -165,3 +165,16 @@ describe("⑦ 결과 카드", () => {
     expect(r.queryByTestId("replacement-reduction-detail")).toBeNull();
   });
 });
+
+describe("§74⑥ — 2029년 취득 · 인가일이 기한을 가르는 경우", () => {
+  const compulsory = (over: Partial<FormState>) => rd({
+    propertyType: "land", urbanRedevClause: "developer_compulsory", balancePaymentDate: "2029-03-02",
+    urbanRedevPlanApprovalDate: "2025-05-01", ...over,
+  });
+  it("관리처분 인가 2026.8.13. 전 — 인가일 두 칸 유지 + 사유 고지", () => {
+    const c = step5(compulsory({ urbanRedevMgmtPlanDate: "2026-08-12" }));
+    expect(c.querySelector('[data-testid="urban-redev-plan-date"]')).not.toBeNull();
+    expect(c.querySelector('[data-testid="urban-redev-mgmt-date"]')).not.toBeNull();
+    expect(c.querySelector('[data-testid="urban-redev-sunset"]')?.textContent).toContain("관리처분계획 인가일이 2026.8.13. 전이라");
+  });
+});

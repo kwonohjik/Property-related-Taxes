@@ -42,4 +42,11 @@ export const LOCAL_RULE_ADDITIONS: VerificationRule[] = [
     ],
     keywordMode: "ALL",
   },
+  {
+    // 고급주택 공동주택 연면적의 필수공용면적 — 취득세 도움말(시행령 §28④4호 위임). 2027.1.1. 시행본 실독.
+    id: "LOCAL_RULE.LUXURY_HOUSE_REQUIRED_COMMON_AREA",
+    citation: "지방세법 시행규칙 §6의2",
+    keywords: ["필수공용면적의 산정기준", "세대당 주차면적: 25㎡", "최소 10㎡"],
+    keywordMode: "ALL",
+  },
 ];

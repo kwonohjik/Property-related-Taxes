@@ -43,7 +43,7 @@ export function collectBusinessCandidates(args: FactoryRelocAssessArgs): Busines
     if (d.isEligible) {
       out.candidates.push({
         amount: d.amount, type: "startup", legalBasis: input.startupKind === "startup_venture" ? L.SECTION_58_3_2 : L.SECTION_58_3_1,
-        label: "창업중소기업 감면 (75%)", formula: d.formula, reductionRate: d.reductionRate,
+        label: d.exempt ? "창업중소기업 감면 (인구감소지역 면제)" : "창업중소기업 감면 (75%)", formula: d.formula, reductionRate: d.reductionRate,
       });
     }
   }

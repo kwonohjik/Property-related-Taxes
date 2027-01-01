@@ -38,11 +38,12 @@ describe("§58의2 era", () => {
 });
 
 describe("§58의3 era (창업일 게이트 · 4년/5년 기간)", () => {
-  it("창업일 2021-01-01~2026-12-31만", () => {
+  it("창업일 2021-01-01~2029-12-31만", () => {
     expect(resolveStartupFounded("2020-12-31")).toBe("before_start");
     expect(resolveStartupFounded("2021-01-01")).toBeUndefined();
     expect(resolveStartupFounded("2026-12-31")).toBeUndefined();
-    expect(resolveStartupFounded("2027-01-01")).toBe("sunset");
+    expect(resolveStartupFounded("2029-12-31")).toBeUndefined();
+    expect(resolveStartupFounded("2030-01-01")).toBe("sunset");
   });
   it("기간 만료일 — 창업일 2022-03-01: 4년 2026-03-01 · 청년 5년 2027-03-01 (초일 불산입)", () => {
     expect(startupPeriodEnd("2022-03-01", false)).toBe("2026-03-01");
