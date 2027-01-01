@@ -10,6 +10,9 @@ import type { PropertyValuationResult } from "@/lib/tax-engine/types/inheritance
 import { filterSpecialPriors } from "@/lib/tax-engine/gift-special-stream";
 import { aggregatePriorGiftsForGift } from "@/lib/tax-engine/gift-prior-aggregation";
 import { safeMultiplyThenDivide } from "@/lib/tax-engine/tax-utils";
+import { isBefore } from "@/lib/tax-engine/utc-date";
+import { parseISO } from "@/lib/tax-engine/utc-date";
+import { subYears } from "@/lib/tax-engine/utc-date";
 import { GIFT } from "@/lib/tax-engine/legal-codes";
 import { specialTreatmentDeductionAt } from "@/lib/tax-engine/special-treatment-eras";
 import { innerPriorRows } from "@/lib/calc/prior-gift-round-tax";
@@ -212,7 +215,7 @@ const FARMLAND_GIFT_REDUCTION_FROM = "2007-01-01";
 /**
  * 이력에 든 「조특법 §71로 증여세를 감면받은 농지」 — 상속세 과세가액에 가산하지 않는 가액(그 회차 순액 `aggregationValue` 기준).
  * excludedValue = 농지가액 × 감면세액 ÷ 농지분 산출세액(사전-2024-법규재산-0291). 회신은 인수 채무를 다루지 않는다 — 순액 기준에 맞춰
- * 농지가액에서 채무를 뺀다. 저장된 `reducedFarmlandValue`는 채무를 빼기 전 가액으로 나눈 값이라 쓰지 않는다.
+ * 농지가액에서 채무를 뺀다. 저장된 `reducedFarmlandValue`는 쓰지 않는다(2027-01-01 전 저장분은 채무를 빼기 전 가액으로 나눈 값).
  * 감면세액이 0이거나 2007.1.1. 전 증여이거나 농지의 순액이 0이면 undefined.
  */
 export function readFarmlandReduction(
@@ -227,13 +230,11 @@ export function readFarmlandReduction(
   if (typeof input.giftDate !== "string" || input.giftDate < FARMLAND_GIFT_REDUCTION_FROM) return undefined;
   // 감면 대상 자산 조건은 엔진 deriveFarmlandReduction과 같다
   const items = Array.isArray(input.giftItems) ? (input.giftItems as Partial<EstateItem>[]) : [];
-  const farmlandDebt = items.reduce(
-    (s, i) => (i.category === "real_estate_land" && i.isFarmlandGiftReduction ? s + (i.assumedDebtForGift ?? 0) : s),
-    0,
-  );
+  // 엔진이 ㉮를 나눈 기준액 — echo가 있으면 그 값(채무를 빼고 과세가액을 넘지 않게), 없으면 채무를 뺀 농지가액
+  const farmlandNet = detail?.farmlandNetValue ?? Math.max(0, Math.min(farmlandValue - reducedFarmlandDebt(items), aggregationValue));
   const excludedValue = Math.min(
     aggregationValue,
-    safeMultiplyThenDivide(Math.max(0, farmlandValue - farmlandDebt), reductionAmount, farmlandComputedTax),
+    safeMultiplyThenDivide(farmlandNet, reductionAmount, farmlandComputedTax),
   );
   return excludedValue > 0 ? { reductionAmount, farmlandComputedTax, excludedValue } : undefined;
 }
@@ -272,27 +273,95 @@ export const LEGACY_UNPAID_TAX_PRIOR_ROUND_MESSAGE =
   "앞 회차 행에 증여자가 대신 낸 증여세가 빠진 채 계산한 이력입니다 — 그 이력의 사전증여 행을 삭제하고 앞 회차를 다시 불러와 " +
   "계산·저장한 뒤 불러오세요";
 
-/** 대납 회차의 감면 농지 ㉣에 대신 낸 증여세분 세액이 섞인 채 저장한 이력 — 문구 */
+/** 예전 방식으로 저장한 감면 농지 이력의 문구 — 대납 회차 · 인수 채무·비과세 안분 · 그런 회차를 합산한 뒤 회차 */
 export const LEGACY_DONOR_PAID_FARMLAND_MESSAGE =
   "감면 농지의 증여세를 증여자가 대신 낸 이력을 예전 방식으로 저장해 감면받은 농지가액이 다를 수 있습니다 — " +
   "다시 계산해 저장한 뒤 불러오세요";
 
+export const LEGACY_FARMLAND_SHARE_MESSAGE =
+  "감면 농지와 인수 채무·비과세가 함께 있는 이력을 예전 방식으로 저장해 감면세액과 감면받은 농지가액이 다를 수 있습니다 — " +
+  "다시 계산해 저장한 뒤 불러오세요";
+
 /** 그런 앞 회차의 값(㉯)으로 합산해 저장한 뒤 회차 이력 — 다시 계산만 해서는 행이 그대로라 풀리지 않는다 */
-export const LEGACY_DONOR_PAID_FARMLAND_PRIOR_MESSAGE =
-  "앞 회차(감면 농지·증여자 대납)를 예전 방식 값으로 합산해 계산한 이력입니다 — 앞 회차를 다시 계산해 저장하고, " +
-  "이 이력의 사전증여 행을 삭제해 다시 불러와 계산·저장한 뒤 불러오세요";
+export const LEGACY_FARMLAND_PRIOR_MESSAGE =
+  "앞 감면 농지 회차를 예전 방식 값으로 합산해 계산한 이력입니다 — 앞 회차를 다시 계산해 저장하고, " +
+  "이 이력의 사전증여 행을 삭제해 다시 불러와 계산·저장한 뒤 불러오세요. 그래도 같은 안내가 나오면 예전에 저장한 앞 회차 " +
+  "이력을 삭제하세요";
 
 /** 이 이력(또는 이 이력이 합산한 앞 회차)이 예전 ㉣으로 저장됐으면 그 문구. 이번 증여가 감면 농지면 앞 농지는 전액 합산이라 ㉯를 쓰지 않는다 */
-export function legacyDonorPaidFarmlandMessage(
+export function legacyFarmlandMessage(
   input: Record<string, unknown>,
   result: Record<string, unknown>,
-  records: ReadonlyArray<{ id: string; taxType: string; resultData?: unknown }>,
-): string | undefined {
-  if (hasLegacyDonorPaidFarmlandBase(result)) return LEGACY_DONOR_PAID_FARMLAND_MESSAGE;
-  if (hasReducedFarmlandItem(input.giftItems)) return undefined;
-  return someAggregatedSourceRow(input, records, (_rowAmount, source) => hasLegacyDonorPaidFarmlandBase(source))
-    ? LEGACY_DONOR_PAID_FARMLAND_PRIOR_MESSAGE
-    : undefined;
+  records: ReadonlyArray<{ id: string; taxType: string; inputData?: unknown; resultData?: unknown }>,
+): { reason: "legacy_donor_paid_farmland" | "legacy_farmland_share"; message: string } | undefined {
+  // 둘 다면 안분 문구 — 다시 계산하면 함께 풀린다
+  if (hasLegacyFarmlandShare(input, result)) return { reason: "legacy_farmland_share", message: LEGACY_FARMLAND_SHARE_MESSAGE };
+  if (hasLegacyDonorPaidFarmlandBase(result)) {
+    return { reason: "legacy_donor_paid_farmland", message: LEGACY_DONOR_PAID_FARMLAND_MESSAGE };
+  }
+  if (hasReducedFarmlandItem(input.giftItems)) {
+    // 앞 농지는 전액 합산이라 ㉯는 쓰지 않지만, 5년 1억 한도에 넣은 앞 감면세액이 예전 안분이면 이 회차 감면세액이 틀린다
+    return hasLegacyShareInReductionLimit(input, records)
+      ? { reason: "legacy_farmland_share", message: LEGACY_FARMLAND_PRIOR_MESSAGE }
+      : undefined;
+  }
+  let reason: "legacy_donor_paid_farmland" | "legacy_farmland_share" | undefined;
+  someAggregatedSourceRow(input, records, (_rowAmount, source, row) => {
+    const sourceInput = records.find((r) => r.id === row.sourceCalculationId)?.inputData as Record<string, unknown> | undefined;
+    if (sourceInput && hasLegacyFarmlandShare(sourceInput, source)) reason = "legacy_farmland_share";
+    else if (hasLegacyDonorPaidFarmlandBase(source)) reason = "legacy_donor_paid_farmland";
+    // 출처가 감면 농지 회차면 그 회차의 5년 한도 누계가 예전 안분일 수 있다
+    else if (sourceInput && hasReducedFarmlandItem(sourceInput.giftItems) && hasLegacyShareInReductionLimit(sourceInput, records)) {
+      reason = "legacy_farmland_share";
+    }
+    return reason !== undefined;
+  });
+  return reason ? { reason, message: LEGACY_FARMLAND_PRIOR_MESSAGE } : undefined;
+}
+
+/** 5년 감면한도 누계에 든 앞 감면 농지 행(증여자 무관 — §133은 수증자별) 가운데 출처가 예전 안분인 것이 있는가 */
+function hasLegacyShareInReductionLimit(
+  input: Record<string, unknown>,
+  records: ReadonlyArray<{ id: string; taxType: string; inputData?: unknown; resultData?: unknown }>,
+): boolean {
+  if (typeof input.giftDate !== "string") return false;
+  const from = subYears(parseISO(input.giftDate), 5);
+  return innerPriorRows(input).some((row) => {
+    if (!row.farmlandReductionApplied || !row.giftDate || isBefore(parseISO(row.giftDate), from)) return false;
+    const source = records.find((r) => r.id === row.sourceCalculationId && r.taxType === "gift");
+    const sourceInput = source?.inputData as Record<string, unknown> | undefined;
+    const raw = source?.resultData as Record<string, unknown> | undefined;
+    const result = raw && typeof raw === "object" && "result" in raw ? (raw.result as Record<string, unknown>) : raw;
+    return !!sourceInput && !!result && hasLegacyFarmlandShare(sourceInput, result);
+  });
+}
+
+/**
+ * 저장된 ㉣ 안분 비율이 과세가액 기준과 다른가(2027-01-01 전 저장분 — 분모·분자에서 인수 채무·비과세를 빼지 않았다). 다르면 그 회차
+ * 감면세액이나 ㉮가 틀릴 수 있다. 5년 한도 잔여가 0이던 회차는 감면이 없어 남긴다.
+ */
+function hasLegacyFarmlandShare(input: Record<string, unknown>, result: Record<string, unknown>): boolean {
+  const d = result.farmlandReductionDetail as Partial<NonNullable<GiftTaxResult["farmlandReductionDetail"]>> | undefined;
+  const net = readAggregationValue(result);
+  // 농지분 산출세액이 0이면 감면이 없어 값이 같다
+  if (!d || typeof d.farmlandValue !== "number" || !net || (d.farmlandComputedTax ?? 0) <= 0) return false;
+  // 분모 칸이 없는 저장분(2026-12-08 전)은 일반 증여재산 평가액 합계가 분모였다
+  const valuations = Array.isArray(result.valuationResults) ? (result.valuationResults as PropertyValuationResult[]) : [];
+  const total = d.currentTotalGiftValue ?? valuations.reduce((s, v) => s + (v.valuatedAmount ?? 0), 0);
+  if (!total) return false;
+  if ((d.reductionLimitRemaining ?? 0) <= 0) return false;
+  const items = Array.isArray(input.giftItems) ? (input.giftItems as Partial<EstateItem>[]) : [];
+  const farmNet = Math.max(0, Math.min(d.farmlandValue - reducedFarmlandDebt(items), net));
+  const used = d.farmlandNetValue ?? d.farmlandValue;
+  return BigInt(used) * BigInt(net) !== BigInt(farmNet) * BigInt(total);
+}
+
+/** 감면 신청한 농지에 담보된 인수 채무 합 — 엔진 deriveFarmlandReduction의 대상 자산 조건과 같다 */
+function reducedFarmlandDebt(items: ReadonlyArray<Partial<EstateItem>>): number {
+  return items.reduce(
+    (s, i) => (i.category === "real_estate_land" && i.isFarmlandGiftReduction ? s + (i.assumedDebtForGift ?? 0) : s),
+    0,
+  );
 }
 
 /**
