@@ -10,7 +10,7 @@
  * | 2022.6.21.~2024.12.31. | 12억 · 200만원 (법률 제19232호 부칙 제5조) |
  * | 2025.1.1.~2025.12.31. | + ①1호 소형주택 300만원 (법률 제20632호) |
  * | 2026.1.1.~2026.12.31. | + ①1호 라목 인구감소지역 (법률 제21309호) |
- * | 2027.1.1.~2028.12.31. | + ①1호 바목 40세 미만 · 인구감소지역은 마목 (법률 제22178호) |
+ * | 2027.1.1.~2028.12.31. | + ①1호 바목 40세 미만 · 라목 오피스텔 · 인구감소지역은 마목 (법률 제22178호) |
  * | 2029.1.1.~ | 현행 ① 「2028년 12월 31일까지」 경과 |
  *
  * 화면(`components/calc/acquisition/Step5.tsx` — PR-2)도 이 파일을 직접 import한다 — 구간 재정의 금지.
@@ -52,6 +52,38 @@ export function isFirstHomeDepopTierInForce(regime: FirstHomeRegime): boolean {
 /** 인구감소지역 목 표기 — 취득일이 2027.1.1. 이후면 마목(40세 미만·오피스텔 신설로 목 이동) */
 export function firstHomeDepopBasis(regime: FirstHomeRegime): string {
   return regime === "small_300_under40" ? ACQUISITION_FIRST_HOME.DEPOP_HOUSE_2027 : ACQUISITION.FIRST_HOME_DEPOP_HOUSE;
+}
+
+/** ① 「주택등」 — 주택, 또는 「주택법」 §2 4호 준주택 중 오피스텔로 표시한 건물(2027.1.1. 이후 · 취득일은 판정에서 본다) */
+export function isFirstHomeTargetProperty(input: { propertyType: string; isOfficetelFirstHome?: boolean }): boolean {
+  return input.propertyType === "housing" || (input.propertyType === "building" && input.isOfficetelFirstHome === true);
+}
+
+/** ⑧·⑫가 오피스텔 칸(면적·수도권)을 확인하는 조건 — 엔진이 오피스텔 감면을 판정하는 경우와 같다 */
+export function isOfficetelCheckApplicable(p: { acquisitionCause: string; acquisitionDate: string }): boolean {
+  return (
+    FIRST_HOME_ONEROUS_CAUSES.includes(p.acquisitionCause) &&
+    resolveFirstHomeRegime(p.acquisitionDate) === "small_300_under40"
+  );
+}
+
+/**
+ * 오피스텔 라목(300만원) 판정에 필요한 값이 빠졌는가 — 면적·수도권 미입력만 차단한다.
+ * 60㎡·3억(6억) 초과는 2호 200만원이라 오류가 아니다.
+ */
+export function officetelInputIssue(p: {
+  areaSqm?: number;
+  acquisitionValue: number;
+  isMetropolitanRegion?: boolean;
+}): "area_missing" | "metro_missing" | undefined {
+  const issue = smallHouseRequirementIssue(p);
+  return issue === "area_missing" || issue === "metro_missing" ? issue : undefined;
+}
+
+export function officetelInputIssueMessage(issue: "area_missing" | "metro_missing"): string {
+  return issue === "area_missing"
+    ? `생애최초 오피스텔 감면은 전용면적이 필요합니다 — 60㎡ 이하 여부로 한도(300만원·200만원)가 갈립니다 (${ACQUISITION_FIRST_HOME.OFFICETEL})`
+    : `취득당시가액 3억원 초과 6억원 이하 오피스텔은 수도권 소재 여부가 필요합니다 — 300만원 한도가 수도권 6억원·수도권 외 3억원입니다 (${ACQUISITION_FIRST_HOME.OFFICETEL})`;
 }
 
 /** ① 「유상거래(부담부증여는 제외한다)」 — 엔진이 생애최초 감면을 판정하는 취득원인 */
@@ -115,7 +147,7 @@ export interface FirstHomeEligibility {
   /** 감면 한도 — 종전 구간은 한도가 없어 undefined (면제 또는 50%) */
   maxReductionAmount?: number;
   /** 300만원 한도 근거 — 가~다목 소형주택 / 인구감소지역 / 40세 미만 (여럿 충족이면 앞의 것) */
-  smallTierBasis?: "small_house" | "depopulation_area" | "under_40";
+  smallTierBasis?: "small_house" | "officetel" | "depopulation_area" | "under_40";
   warnings: string[];
 }
 
@@ -149,6 +181,8 @@ export function judgeFirstHomeEligibility(args: {
   isMetropolitanRegion?: boolean;
   /** 종전 ① 부부 합산소득 7천만원 이하 — 미입력 = 미충족(확인 필요) */
   incomeWithin70M?: boolean;
+  /** 「주택법」 §2 4호 오피스텔 취득 — 라목은 면적·가액으로 자동 판정(소형주택 토글은 보지 않는다) */
+  isOfficetel?: boolean;
   /** ①1호 가~다목 소형주택 토글 — 면적·가액을 `smallHouseRequirementIssue`로 대조 */
   isSmallHouseFirstHome?: boolean;
   /** ①1호 인구감소지역 주택(2026년 라목 · 2027년 마목) 토글 — 2026.1.1. 이후 취득만 */
@@ -173,6 +207,14 @@ export function judgeFirstHomeEligibility(args: {
       isEligible: false,
       warnings: [
         `생애최초 감면 미적용 — 현행 ${ACQUISITION.FIRST_HOME_REDUCTION}①은 2028.12.31.까지 취득분을 감면합니다. 그 뒤 취득은 감면 기한 연장 여부를 확인하세요.`,
+      ],
+    };
+  }
+  if (args.isOfficetel && regime !== "small_300_under40") {
+    return {
+      isEligible: false,
+      warnings: [
+        `생애최초 감면 미적용 — 오피스텔은 2027.1.1. 이후 취득분부터 감면 대상입니다 (${ACQUISITION.FIRST_HOME_REDUCTION}① · ${ACQUISITION_FIRST_HOME.APPLICATION_22178}).`,
       ],
     };
   }
@@ -215,7 +257,8 @@ export function judgeFirstHomeEligibility(args: {
   }
   const smallInForce = isFirstHomeSmallTierInForce(regime);
   const warnings: string[] = [];
-  if (args.isSmallHouseFirstHome && !smallInForce) {
+  const isSmallHouseClaim = args.isSmallHouseFirstHome === true && !args.isOfficetel;
+  if (isSmallHouseClaim && !smallInForce) {
     warnings.push(
       `소형주택 300만원 한도는 2025.1.1. 이후 취득분부터입니다 (${ACQUISITION.FIRST_HOME_20632_APPLICATION}) — 200만원 한도로 계산했습니다.`,
     );
@@ -229,7 +272,7 @@ export function judgeFirstHomeEligibility(args: {
   const under40Met = args.isUnder40FirstHome === true && under40InForce;
   // ①1호 가~다목 — 면적·가액 대조(모순이면 200만원 + 고지 · 다른 목을 충족하면 그 목 300만원)
   let smallHouseMet = false;
-  if (args.isSmallHouseFirstHome && smallInForce) {
+  if (isSmallHouseClaim && smallInForce) {
     const issue = smallHouseRequirementIssue(args);
     if (issue) {
       warnings.push(
@@ -244,6 +287,15 @@ export function judgeFirstHomeEligibility(args: {
     } else {
       smallHouseMet = true;
     }
+  }
+  // ①1호 라목 — 오피스텔: 전용 60㎡·3억(수도권 6억) 이하
+  const officetelMet = args.isOfficetel === true && smallHouseRequirementIssue(args) === undefined;
+  if (args.isOfficetel) {
+    const missing = officetelInputIssue(args);
+    if (missing) warnings.push(`${officetelInputIssueMessage(missing)} — 라목은 판정하지 않았습니다.`);
+    warnings.push(
+      `오피스텔은 본인이 거주할 목적으로 취득해야 감면합니다. 「주택법」의 주택이 아니라 농어촌특별세 서민주택 비과세 대상이 아니므로 감면세액의 20%를 감면분 농어촌특별세로 과세했습니다(조세심판원 조심 2021지2081).`,
+    );
   }
   if (args.isDepopulationAreaFirstHome && !depopInForce) {
     warnings.push(
@@ -267,11 +319,11 @@ export function judgeFirstHomeEligibility(args: {
       `2026.1.1. 이후 취득은 본인이 대한민국 국민이고 본인이 거주할 목적으로 취득해야 감면합니다 (${ACQUISITION.FIRST_HOME_REDUCTION}① · ${ACQUISITION.FIRST_HOME_21309_APPLICATION}①) — 이 계산은 두 요건을 갖춘 것으로 보고 감면했습니다.`,
     );
   }
-  warnings.push(`생애최초 주택 취득 감면 적용. ${clawbackNotice(args.acquisitionDate)}`);
+  warnings.push(`생애최초 ${args.isOfficetel ? "오피스텔" : "주택"} 취득 감면 적용. ${clawbackNotice(args.acquisitionDate)}`);
   return {
     isEligible: true,
-    maxReductionAmount: smallHouseMet || depopMet || under40Met ? C.FIRST_HOME_MAX_REDUCTION_SMALL : C.FIRST_HOME_MAX_REDUCTION,
-    smallTierBasis: smallHouseMet ? "small_house" : depopMet ? "depopulation_area" : under40Met ? "under_40" : undefined,
+    maxReductionAmount: smallHouseMet || officetelMet || depopMet || under40Met ? C.FIRST_HOME_MAX_REDUCTION_SMALL : C.FIRST_HOME_MAX_REDUCTION,
+    smallTierBasis: smallHouseMet ? "small_house" : officetelMet ? "officetel" : depopMet ? "depopulation_area" : under40Met ? "under_40" : undefined,
     warnings,
   };
 }

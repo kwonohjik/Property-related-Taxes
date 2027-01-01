@@ -26,6 +26,7 @@ import { knowledgeCenterFlags } from "@/lib/calc/acquisition-business-reduction-
 import { startupFlags } from "@/lib/calc/acquisition-business-reduction-fields";
 import { factoryRelocFlags } from "@/lib/calc/acquisition-business-reduction-fields";
 import { Step5BirthJeonse } from "./Step5BirthJeonse";
+import { Step5FirstHomeOfficetel } from "./Step5FirstHomeOfficetel";
 import { Step5Farm } from "./Step5Farm";
 import { Step5Seomin } from "./Step5Seomin";
 import { Step5Calamity } from "./Step5Calamity";
@@ -228,6 +229,9 @@ export function Step5({
           법인·국가·비영리법인 취득은 생애최초·출산·양육·전세사기피해자 주택 감면 대상이 아닙니다.
         </div>
       ) : null}
+
+      {/* 생애최초 오피스텔(§36의3 · 2027.1.1.~) — 건물·개인 */}
+      {form.propertyType === "building" && isIndividual && <Step5FirstHomeOfficetel form={form} set={set} />}
 
       {/* 출산·양육(§36의5) · 전세사기피해자(§36의4) — 정액 공제형 */}
       {isHousing && isIndividual && <Step5BirthJeonse form={form} set={set} />}

@@ -132,3 +132,22 @@ describe("⑤ 40세 미만(§36의3①1호 바목) 토글 — 2027.1.1. 이후 �
     expect(c.textContent).toContain("2027.1.1. 이후 취득분부터입니다");
   });
 });
+
+describe("⑤ 생애최초 오피스텔 카드 — 건물·개인·2027.1.1. 이후 취득", () => {
+  const office = (over: Partial<FormState>) =>
+    render(<Step5 form={form({ propertyType: "building", isFirstHome: false, ...over })} set={() => {}} isHousing={false} isIndividual isGiftLike={false} />).container;
+  const card = (c: HTMLElement) => within(c).queryByRole("switch", { name: /^생애최초 오피스텔/ });
+
+  it("잔금 2026-12-31 → 없음 · 2027-01-01 → 있음 · 켜면 전용면적·40세 미만 칸", () => {
+    expect(card(office({ balancePaymentDate: "2026-12-31" }))).toBeNull();
+    expect(card(office({ balancePaymentDate: "2027-01-01" }))).not.toBeNull();
+    const on = office({ balancePaymentDate: "2027-01-01", isFirstHome: true, isOfficetelFirstHome: true });
+    expect(on.textContent).toContain("오피스텔 전용면적");
+    expect(on.textContent).toContain("40세 미만");
+  });
+
+  it("2026 취득에 켜 둔 값 → 카드 + 안내", () => {
+    const c = office({ balancePaymentDate: "2026-12-31", isFirstHome: true, isOfficetelFirstHome: true });
+    expect(c.textContent).toContain("2027.1.1. 이후 취득분부터입니다");
+  });
+});

@@ -17,6 +17,7 @@
  * 지방세법 §13⑤·§13의2·시행령 §28의2~§28의6
  */
 
+import { isFirstHomeTargetProperty } from "../acquisition-first-home-era";
 import { isRealtyProperty } from "../acquisition-non-realty-rate";
 import { ACQUISITION, ACQUISITION_CONST } from "../legal-codes";
 import type { SurchargeDecision } from "../types/acquisition.types";
@@ -165,6 +166,8 @@ export interface SurchargeCheckInput {
   isSmallHouseFirstHome?: boolean;
   /** §36의3①1호 라목 인구감소지역 주택 (2026.1.1. 이후 취득분만 300만원) */
   isDepopulationAreaFirstHome?: boolean;
+  /** §36의3① 「주택법」 §2 4호 오피스텔 (건물 · 2027.1.1. 이후 취득분만) */
+  isOfficetelFirstHome?: boolean;
   /** §36의3①1호 바목 40세 미만 (2027.1.1. 이후 취득분만) */
   isUnder40FirstHome?: boolean;
   /** 취득 지분율 (0~1) — 1 미만이면 §36의3② 공동취득 총 감면액 한도를 본다 */
@@ -624,7 +627,7 @@ export function assessSurcharge(input: SurchargeCheckInput): ExtendedSurchargeDe
   }
 
   // ── 9단계: 생애최초 감면 (다주택 중과 미해당) ──
-  const firstHomeReduction = isHousing ? calcFirstHomeReduction(input) : undefined;
+  const firstHomeReduction = isFirstHomeTargetProperty(input) ? calcFirstHomeReduction(input) : undefined;
 
   return {
     isSurcharged: false,

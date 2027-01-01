@@ -179,6 +179,9 @@ export function normalizeAcquisitionForm(
     isUnder40FirstHome: typeof legacy.isUnder40FirstHome === "boolean"
       ? (legacy.isUnder40FirstHome as boolean)
       : INITIAL_FORM.isUnder40FirstHome,
+    isOfficetelFirstHome: typeof legacy.isOfficetelFirstHome === "boolean"
+      ? (legacy.isOfficetelFirstHome as boolean)
+      : INITIAL_FORM.isOfficetelFirstHome,
     firstHomeIncomeWithin70M: typeof legacy.firstHomeIncomeWithin70M === "boolean"
       ? (legacy.firstHomeIncomeWithin70M as boolean)
       : INITIAL_FORM.firstHomeIncomeWithin70M,

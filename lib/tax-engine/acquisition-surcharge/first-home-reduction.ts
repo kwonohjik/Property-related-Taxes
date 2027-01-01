@@ -3,6 +3,7 @@ import { judgeFirstHomeEligibility } from "../acquisition-first-home-era";
 import { calcFirstHomeReductionAmount } from "../acquisition-first-home-era";
 import { reductionWholeHouseValue, reductionWholeHouseValueNotice, wholeHouseShare } from "../acquisition-reduction-whole-value";
 import { FIRST_HOME_ONEROUS_CAUSES } from "../acquisition-first-home-era";
+import { isFirstHomeTargetProperty } from "../acquisition-first-home-era";
 import { ACQUISITION } from "../legal-codes";
 import { applyRate } from "../tax-utils";
 import type { ExtendedSurchargeDecision, SurchargeCheckInput } from "./index";
@@ -14,12 +15,13 @@ export function calcFirstHomeReduction(
   input: Pick<SurchargeCheckInput,
     | "isFirstHome" | "propertyType" | "acquisitionCause" | "acquisitionValue" | "acquisitionTax"
     | "acquisitionDate" | "balanceDate" | "isMetropolitanRegion" | "firstHomeIncomeWithin70M" | "isSmallHouseFirstHome"
-    | "isDepopulationAreaFirstHome" | "isUnder40FirstHome" | "areaSqm" | "acquisitionOwnershipShare" | "acquiredBy"
+    | "isDepopulationAreaFirstHome" | "isUnder40FirstHome" | "isOfficetelFirstHome" | "areaSqm" | "acquisitionOwnershipShare" | "acquiredBy"
     | "isHouseLandOnly" | "standardValue" | "wholeHouseStandardValue"
   >,
 ): ExtendedSurchargeDecision["firstHomeReduction"] {
   if (!input.isFirstHome) return undefined;
-  if (input.propertyType !== "housing") return undefined;
+  if (!isFirstHomeTargetProperty(input)) return undefined;
+  const isOfficetel = input.propertyType === "building";
 
   // §36의3① 「주택 취득일 현재 본인(대한민국 국민으로 한정한다) 및 배우자 … 가 주택 … 을 소유한 사실이 없는 경우」 — 개인만.
   // 법인·비영리에 성립시키면 아래 §13의2 중과 해제(「제13조의2의 세율을 적용하지 아니한다」)까지 따라온다.
@@ -38,7 +40,7 @@ export function calcFirstHomeReduction(
       isEligible: false,
       reductionAmount: 0,
       warnings: [
-        `생애최초 감면 미적용 — ${ACQUISITION.FIRST_HOME_REDUCTION}①은 주택을 유상거래(부담부증여는 제외한다)로 취득하는 경우에만 감면합니다.`,
+        `생애최초 감면 미적용 — ${ACQUISITION.FIRST_HOME_REDUCTION}①은 ${isOfficetel ? "오피스텔" : "주택"}을 유상거래(부담부증여는 제외한다)로 취득하는 경우에만 감면합니다.`,
       ],
     };
   }
@@ -63,6 +65,7 @@ export function calcFirstHomeReduction(
     isSmallHouseFirstHome: input.isSmallHouseFirstHome,
     isDepopulationAreaFirstHome: input.isDepopulationAreaFirstHome,
     isUnder40FirstHome: input.isUnder40FirstHome,
+    isOfficetel,
     areaSqm: input.areaSqm,
   });
   if (!judged.isEligible) {
@@ -78,7 +81,7 @@ export function calcFirstHomeReduction(
   if (maxReductionAmount !== undefined && share !== undefined && share > 0 && share < 1) {
     const total = maxReductionAmount;
     maxReductionAmount = applyRate(total, share);
-    warnings.push(`공동취득 — 그 주택의 총 감면액 한도 ${total.toLocaleString("ko-KR")}원에 취득 지분 ${share}를 곱한 ${maxReductionAmount.toLocaleString("ko-KR")}원이 이 취득자의 한도입니다. 다른 공동취득자가 감면을 받는지와 관계없습니다 (${ACQUISITION.FIRST_HOME_JOINT_CAP} · 조세심판원 2025지2487).`);
+    warnings.push(`공동취득 — 그 ${isOfficetel ? "오피스텔" : "주택"}의 총 감면액 한도 ${total.toLocaleString("ko-KR")}원에 취득 지분 ${share}를 곱한 ${maxReductionAmount.toLocaleString("ko-KR")}원이 이 취득자의 한도입니다. 다른 공동취득자가 감면을 받는지와 관계없습니다 (${ACQUISITION.FIRST_HOME_JOINT_CAP} · 조세심판원 2025지2487).`);
     if (judged.smallTierBasis === "under_40") {
       warnings.push("공동취득자 가운데 40세 이상인 사람이 있을 때 300만원 총 한도를 어떻게 나누는지는 법문이 따로 정하지 않았습니다 — 이 취득자의 지분 비례 한도로 계산했습니다(확인 필요).");
     }

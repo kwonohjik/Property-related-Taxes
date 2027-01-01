@@ -18,6 +18,7 @@ import type { FormState, OwnedHouseInfo as FormOwnedHouseInfo } from "@/componen
 // 간주취득 판별 leaf — ⑤·⑧과 같은 술어를 쓴다(손술어 사본 금지)
 import { isFixedDeductionReductionVisible } from "@/components/calc/acquisition/shared";
 import { isFirstHomeReductionVisible } from "@/components/calc/acquisition/shared";
+import { officetelFirstHomeBody } from "./acquisition-tax-api-first-home";
 import { rentalReductionBody } from "@/lib/calc/acquisition-tax-api-rental";
 import { replacementReductionBody } from "@/lib/calc/acquisition-tax-api-replacement";
 import { urbanRedevReductionBody } from "@/lib/calc/acquisition-tax-api-urban-redev";
@@ -485,6 +486,9 @@ export function buildAcquisitionTaxBody(form: FormState): Record<string, unknown
     // 종전 §36의3①(2022.6.20. 이전 취득) 소득 요건 — 엔진은 그 구간에서만 읽는다(구간 판정은 엔진 단일 소스)
     if (form.firstHomeIncomeWithin70M) body.firstHomeIncomeWithin70M = true;
   }
+
+  // ─── 생애최초 오피스텔(지특법 §36의3 · 2027.1.1.~) — 건물 경로의 면적·수도권·지분 포함 ───
+  Object.assign(body, officetelFirstHomeBody(form));
 
   // ─── 출산·양육(지특법 §36의5) · 전세사기피해자(§36의4) 감면 — 칸이 보이는 경우(주택·개인·간주취득 아님)만 ───
   const showFixedDeduction = isFixedDeductionReductionVisible(form);

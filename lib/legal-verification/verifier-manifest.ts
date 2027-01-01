@@ -379,6 +379,7 @@ const BASE_MANIFEST: VerificationRule[] = [
       "2028년 12월 31일까지 지방세를 감면",
       "본인(대한민국 국민으로 한정한다)",
       "본인이 거주할 목적으로",
+      "준주택 중 오피스텔",
     ],
     keywordMode: "ALL",
   },

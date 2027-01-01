@@ -8,6 +8,7 @@
  * 숨은 칸의 남은 값은 ④ body에 싣지 않고 ⑧도 막지 않는다(3중 패턴). 취득일은 화면 입력으로 정한 §20 취득일(비면 엔진처럼 오늘).
  * ④가 body 조립 도중 부를 때는 `acquisitionDate`를 넘겨 폼 body 재조립 순환을 피한다.
  */
+import { isOfficetelFirstHomeSelected } from "@/components/calc/acquisition/shared";
 import { acquisitionTimingToday } from "@/lib/tax-engine/acquisition-timing";
 import { formAcquisitionDateAnyProperty } from "@/lib/calc/acquisition-form-date";
 import type { FormState } from "@/components/calc/acquisition/shared";
@@ -156,6 +157,7 @@ export function otherReductionNames(form: FormState, opts: { withUrbanRedev: boo
   const names: string[] = [];
   const housingIndividual = form.propertyType === "housing" && form.acquiredBy === "individual";
   if (housingIndividual && form.isFirstHome) names.push("생애최초 주택");
+  if (isOfficetelFirstHomeSelected(form)) names.push("생애최초 오피스텔");
   if (housingIndividual && form.isBirthChildcare) names.push("출산·양육");
   if (housingIndividual && form.isJeonseFraudVictim) names.push("전세사기피해자");
   if (isRentalReductionVisible(form) && form.isPrivateRentalReduction) names.push("민간임대사업자");

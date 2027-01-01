@@ -199,6 +199,8 @@ function collectOtherCandidates(
       legalBasis: ACQUISITION.FIRST_HOME_REDUCTION,
       label: firstHomeInfo.smallTierBasis === "small_house"
         ? "생애최초 감면 (소형주택 300만 한도)"
+        : firstHomeInfo.smallTierBasis === "officetel"
+          ? "생애최초 감면 (오피스텔 300만 한도)"
         : firstHomeInfo.smallTierBasis === "depopulation_area"
           ? "생애최초 감면 (인구감소지역 300만 한도)"
           : firstHomeInfo.smallTierBasis === "under_40"
