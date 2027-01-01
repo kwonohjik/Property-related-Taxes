@@ -27,6 +27,7 @@ import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
 import { migrateAsset } from "@/lib/stores/calc-wizard-asset-migrate";
 import { buildStateHistoryPreview } from "@/lib/calc/nbl-other-state-history-preview";
 import { NBL } from "@/lib/tax-engine/legal-codes";
+import { NBL_COMPREHENSIVE_WITH_BUILDING_NOTICE } from "@/lib/tax-engine/nbl-confirm-notices";
 import type { AssetForm, TransferFormData } from "@/lib/stores/calc-wizard-store";
 
 vi.mocked(preloadTaxRates).mockResolvedValue(makeMockRates() as never);
@@ -166,5 +167,38 @@ describe("기타토지 허가·사용승인 미이행 건축물 — 이력·검�
     const { nblOtherUnapprovedBuilding: _drop, ...old } = asset(SEPARATE) as AssetForm & { nblOtherUnapprovedBuilding?: boolean };
     void _drop;
     expect((migrateAsset(old as AssetForm) as AssetForm).nblOtherUnapprovedBuilding).toBe(false);
+  });
+});
+
+describe("기타토지 종합합산 선언 + 건축물 있음 — 확인 고지(세액 불변)", () => {
+  const noticeCount = (r: Awaited<ReturnType<typeof run>>) => (r.nbl?.warnings ?? []).filter((w) => w === NBL_COMPREHENSIVE_WITH_BUILDING_NOTICE).length;
+  const history = {
+    nblOtherStateHistoryMode: "changed",
+    nblOtherStateEvents: [{ kind: "tax_type_changed", date: "2016-06-01", propertyTaxTypeBefore: "separate" }],
+  } as unknown as Partial<AssetForm>;
+
+  it.each([
+    ["2% 이상", [COMPREHENSIVE], NON_BUSINESS],
+    ["시가표준액 미입력", [COMPREHENSIVE, { nblOtherBuildingValue: "", nblOtherLandValue: "" }], NON_BUSINESS],
+    ["이력 경로", [COMPREHENSIVE, history], NON_BUSINESS],
+  ] as Array<[string, Array<Partial<AssetForm>>, number]>)("%s: 고지 1건 · 세액 종전 그대로", async (_n, parts, total) => {
+    const r = await run(...parts);
+    expect(r.total).toBe(total);
+    expect(noticeCount(r)).toBe(1);
+  });
+
+  it.each([
+    ["별도합산 선언(배율 초과)", [SEPARATE, { nblOtherBuildingFloorArea: "100" }]],
+    ["2% 미달 — 바닥면적분을 이미 나눈다", [COMPREHENSIVE, UNDER_2]],
+    ["§101① 단서 토글", [COMPREHENSIVE, ON]],
+    ["건축물 없음", [COMPREHENSIVE, { nblOtherHasBuilding: false }]],
+    ["다목으로 전량 사업용", [COMPREHENSIVE, { nblOtherRelatedBusinessType: "hatchang", nblOtherMaxAnnualArea: "500" }]],
+  ] as Array<[string, Array<Partial<AssetForm>>]>)("%s: 고지 없음", async (_n, parts) => {
+    expect(noticeCount(await run(...parts))).toBe(0);
+  });
+
+  it("고지가 안내하는 대로 「별도합산」으로 바꾸면 배율 초과분만 비사업용이다 — 부동산납세과-68 사실관계(200.7㎡ · 바닥 36㎡ · 4배)", async () => {
+    const r = await run(SEPARATE, { acquisitionArea: "200.7", transferArea: "200.7", nblOtherBuildingFloorArea: "36" });
+    expect(r.nbl?.areaProportioning).toMatchObject({ businessArea: 144, nonBusinessArea: 56.7 });
   });
 });
