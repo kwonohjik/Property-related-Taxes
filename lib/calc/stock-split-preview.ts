@@ -5,8 +5,8 @@
  * 무시하고 **팔지 않은 잔량의 원가까지** 더했다(계획서 `stock-split-lots-ui-bugfix.plan.md` D-3).
  *
  * 🔑 매칭을 여기서 다시 구현하지 않는다(single-source-engine-helper). 엔진 경로와 **같은 함수**를
- *    같은 순서로 부른다: ④ body → 날짜 강제 → ⑭ 엔진 input → 의제취득일 전 매수 lot ② → 자본조정 lot 희석 → `allocateLots`
- *    (`stock-transfer-tax.ts`의 split 분기와 동일). ⑫ Zod 는 거치지 않는다 — 입력 도중의 미리보기라
+ *    부른다: ④ body → 날짜 강제 → ⑭ 엔진 input → `prepareSplitLots`
+ *    (의제취득일 전 매수 lot ② · 자본조정 커서 · `allocateLots` — `stock-transfer-tax.ts`의 split 분기와 같다). ⑫ Zod 는 거치지 않는다 — 입력 도중의 미리보기라
  *    검증 오류는 각 단계 validate 가 따로 보여준다.
  *
  * 입력이 덜 채워졌으면 `null` — 0원이나 부분 합계를 「취득가액」으로 보여주지 않는다.
@@ -17,14 +17,10 @@ import { isSplitLotsMode } from "./stock-transfer-input-mode";
 import { coerceDates } from "@/lib/api/date-coerce";
 import { STOCK_DATE_FIELDS } from "@/lib/api/stock-transfer-date-fields";
 import { buildEngineInput } from "@/lib/api/stock-transfer-engine-input";
-import { allocateLots } from "@/lib/tax-engine/stock-transfer/lot-allocation";
-import { applyCapitalAdjustmentsToLots } from "@/lib/tax-engine/stock-transfer/lot-capital-adjustments";
-import { applyPreDeemedToLots } from "@/lib/tax-engine/stock-transfer/stock-pre-deemed-acquisition";
-import { buildPreDeemedLotClause1Context } from "@/lib/tax-engine/stock-transfer/stock-pre-deemed-lot-clause1";
+import { prepareSplitLots } from "@/lib/tax-engine/stock-transfer/stock-transfer-split-prepare";
 import { isLotsModeForm, isSection94_4Form } from "./stock-transfer-section94-4-form";
 import { isStockFbLotOn, stockFbLotInputGaps } from "./stock-family-business-lots";
 import { isSplitAcqLotOn, splitAcqPerShareFromFields } from "./stock-split-acquisition-form";
-import { resolveSplitAcquisitionLots } from "@/lib/tax-engine/stock-transfer/stock-split-acquisition-lots";
 import type { LotMatchingDetail } from "@/lib/tax-engine/stock-transfer/types/stock-transfer.types";
 import type { StockTransferFormData } from "@/lib/stores/calc-wizard-stock-form";
 
@@ -77,27 +73,16 @@ export function previewSplitAllocation(form: StockTransferFormData): LotMatching
   try {
     const coerced = coerceDates(buildStockTransferApiBody(form), [...STOCK_DATE_FIELDS]);
     const rawInput = buildEngineInput(coerced);
-    // 엔진 split 분기(`prepareSplitLots`)와 같은 순서 — ⓪ 분할 취득원가(영 §163①5호) lot 단가 치환이 맨 앞이다
-    const splitLots = resolveSplitAcquisitionLots(rawInput.acquisitionLots ?? [], rawInput.acquisitionMode);
-    const input = splitLots.details.length > 0 ? { ...rawInput, acquisitionLots: splitLots.lots } : rawInput;
-    // → 의제취득일 전 매수 lot ②(영 §176의2④2호) + ① ctx → 자본조정 희석
-    const is94_4 = isSection94_4Form(form);
-    const clause1 = buildPreDeemedLotClause1Context(input, is94_4);
-    const preDeemed = applyPreDeemedToLots(input.acquisitionLots ?? [], input.marketType, is94_4, clause1.ctx !== undefined);
-    let lots = preDeemed.lots;
-    if (input.capitalAdjustments && input.capitalAdjustments.length > 0) {
-      lots = applyCapitalAdjustmentsToLots(lots, input.capitalAdjustments).adjustedLots;
-    }
-    detail = allocateLots(
-      lots,
-      input.transferLots ?? [],
-      input.costAllocationMethod ?? "fifo",
-      // 단기 30% 게이트는 sub-lot 세율만 가른다 — 양도가액·취득가액 합계와 무관하다
-      false,
-      input.isSmallMediumEnterprise,
-      input.specificMatchings,
-      preDeemed.applied ? clause1.ctx : undefined,
-    );
+    detail = prepareSplitLots(
+      {
+        ...rawInput,
+        acquisitionLots: rawInput.acquisitionLots ?? [],
+        transferLots: rawInput.transferLots ?? [],
+        costAllocationMethod: rawInput.costAllocationMethod ?? "fifo",
+      },
+      null, // 단기 30% 게이트는 sub-lot 세율만 가른다 — 양도가액·취득가액 합계와 무관하다
+      isSection94_4Form(form),
+    ).lotMatchingDetail;
   } catch {
     // 보조 입력(상속 피상속인 취득일 등)의 날짜가 입력 도중이면 강제 변환이 실패한다.
     // §97의2④ 가업상속 lot도 같은 방어선이다 — 입력이 덜 찼거나 매도 배정 뒤에야 드러나는 법정량 시대 불일치는

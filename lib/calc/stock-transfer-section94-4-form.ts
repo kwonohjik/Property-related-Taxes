@@ -20,7 +20,12 @@ import { isSection165_4_1ReversalCorp } from "@/lib/tax-engine/stock-transfer/se
 import { reversalCorpDerivedBasis } from "@/lib/tax-engine/stock-transfer/section165-4-reversal-corp";
 import { parseFloatOrUndef } from "./stock-transfer-tax-api-parse";
 import { toEngineAcquisitionCause } from "./stock-acquisition-cause";
+import { isLotsModeForm } from "./stock-acquisition-cause";
+import { isFacilityRightForm } from "./stock-facility-right-form";
 import { effectiveTransferDate, type EffectiveTransferDateFields } from "@/lib/calc/stock-effective-transfer-date";
+
+// 정의는 취득원인 leaf에 있다(`effectiveSingleAcquisitionCause`가 같은 판정을 쓴다 — 순환 import 방지)
+export { isLotsModeForm };
 
 export type Section94_4FormFields = Pick<
   StockTransferFormData,
@@ -82,6 +87,16 @@ export function isSection94_4Form(form: Section94_4FormFields): boolean {
     aggregationFirstTransferDate: toOptionalDate(form.aggregationFirstTransferDate),
     transferDate: toOptionalDate(effectiveTransferDate(form)),
   });
+}
+
+/**
+ * 이월과세 대상이 아닌 §94② 제4호 자산인가 — 엔진 `isCarryoverAssetExcluded`의 폼 판.
+ * 참이면 ④는 증여자 키를 싣지 않고 ⑧은 증여자 칸을 요구하지 않는다(취득원인 「이월과세」는 그대로 보낸다).
+ */
+export function isCarryoverExcludedBy94_2Form(
+  form: Section94_4FormFields & Pick<StockTransferFormData, "otherAssetKind">,
+): boolean {
+  return !isFacilityRightForm(form) && isSection94_4Form(form);
 }
 
 /**
@@ -154,13 +169,6 @@ export function isPreDeemedPurchaseForm(
     is94_4: isSection94_4Form(form),
     isSplitOrLots,
   });
-}
-
-/** 분할·다건 lot 모드인가 — `isPreDeemedPurchaseForm` 의 `isSplitOrLots` 와 같은 정의(단일 소스) */
-export function isLotsModeForm(
-  form: Pick<StockTransferFormData, "lotsMode" | "acquisitionMode" | "acquisitionActualInputMode">,
-): boolean {
-  return form.lotsMode === "split" || ((form.acquisitionMode || "actual") === "actual" && form.acquisitionActualInputMode === "lots");
 }
 
 /**

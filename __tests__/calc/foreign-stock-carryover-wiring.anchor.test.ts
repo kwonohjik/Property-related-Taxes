@@ -27,7 +27,7 @@ import { buildStockTransferApiBody } from "@/lib/calc/stock-transfer-tax-api";
 import { validateAllSteps } from "@/lib/calc/stock-transfer-tax-validate";
 import type { StockValidationError } from "@/lib/calc/stock-transfer-tax-validate";
 import { normalizeStockFormData } from "@/lib/stores/calc-wizard-stock-normalize";
-import { createInitialStockFormData } from "@/lib/stores/calc-wizard-stock-store";
+import { createInitialStockFormData, createEmptyAcquisitionLot } from "@/lib/stores/calc-wizard-stock-store";
 import type { StockTransferFormData } from "@/lib/stores/calc-wizard-stock-store";
 
 async function post(body: unknown) {
@@ -142,6 +142,28 @@ describe("FW-1 폼 → body → route → 엔진 — 이월과세 입력이 세�
     const r = await post({ items: [buildStockTransferApiBody(form(CARRY))], deductionMode: "aggregate" });
     expect(r.status, JSON.stringify(r.json).slice(0, 300)).toBe(200);
     expect(r.json.result.items[0].carryoverDetail.outcome).toBe("applied");
+  });
+});
+
+describe("FW-1b 국내에서 쓰던 매수 건·다건 설정이 남아 있어도 국외 이월과세는 전송된다", () => {
+  // 국내의 `effectiveSingleAcquisitionCause`는 매수 건 모드면 「매매」다 — 국외에는 그 모드가 없다
+  it.each<[string, Partial<StockTransferFormData>]>([
+    ["분할 양도 잔존", { lotsMode: "split" }],
+    ["일자별 다건 잔존", { acquisitionActualInputMode: "lots" }],
+  ])("%s → 49,500,000", async (_l, left) => {
+    const f = form({
+      ...CARRY,
+      ...left,
+      acquisitionLots: [{ ...createEmptyAcquisitionLot(), id: "a", acquisitionDate: "2025-01-02", shareCount: "100" }],
+    });
+    const body = buildStockTransferApiBody(f);
+    expect(body.acquisitionCause).toBe("carryover_gift");
+    expect(body.donorPerShareAcquisitionPriceForeign).toBe(400);
+    expect(uiErrors(f)).toEqual([]);
+    const r = await post(body);
+    expect(r.status, JSON.stringify(r.json).slice(0, 300)).toBe(200);
+    expect(r.json.result.incomeTax).toBe(49_500_000);
+    expect(r.json.result.carryoverOutcome).toBe("applied");
   });
 });
 

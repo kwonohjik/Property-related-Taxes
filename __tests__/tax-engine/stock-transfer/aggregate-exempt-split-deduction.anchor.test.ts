@@ -20,7 +20,6 @@
 import { describe, it, expect } from "vitest";
 import { calculateStockTransferTax } from "@/lib/tax-engine/stock-transfer/stock-transfer-tax";
 import { calculateStockTransferTaxAggregate } from "@/lib/tax-engine/stock-transfer/stock-transfer-aggregate";
-import { calcSplitModeTax } from "@/lib/tax-engine/stock-transfer/lot-allocation-tax";
 import { applyStockTaxRate } from "@/lib/tax-engine/stock-transfer/stock-transfer-rate-calc";
 import type {
   StockTransferInput,
@@ -221,15 +220,10 @@ describe("AG-SPLIT (#5): 다종목 합산이 lot 단기·장기 세율 분기를
     const agg = calculateStockTransferTaxAggregate([SPLIT_MIXED, PLAIN_TAXABLE]);
     const splitItem = agg.items[0];
 
-    // 기본공제가 어느 종목에 붙든, 세율 구조는 lot 축을 따라야 한다.
-    // 단기·장기 그룹을 각각 계산한 값과 일치하는지 정본 헬퍼로 대조한다.
-    const expected = calcSplitModeTax(
-      splitItem.taxBase,
-      splitItem.lotMatchingDetail!,
-      splitItem.taxCategory,
-      false,
-    );
-    expect(splitItem.calculatedTax).toBe(Math.floor(expected.calculatedTax / 10) * 10);
+    // 먼저(07-01) 양도한 이 종목이 기본공제를 받고, 같은 날 매도분 안에서는 30% 단기분부터 뺀다.
+    // 단기 (4억 − 250만) × 30% = 119,250,000 · 장기 4억 × 25% − 1,500만 = 85,000,000
+    expect(splitItem.basicDeduction).toBe(2_500_000);
+    expect(splitItem.calculatedTax).toBe(204_250_000);
     // 혼합이면 appliedRate 는 0(UI "혼합" 라벨) — 단일세율로 접히면 안 된다.
     expect(splitItem.appliedRate).toBe(0);
   });

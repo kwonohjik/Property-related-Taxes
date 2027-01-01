@@ -32,6 +32,8 @@ import { actualAcquisitionPerShare } from "./stock-actual-acquisition";
 import { isCarryoverRelationExcluded } from "../carryover-donor-death";
 import { isStockCarryoverEra, isWithinCarryoverPeriod } from "../data/carryover-scope-era";
 import { isFacilityRight } from "./stock-facility-right";
+import { isSplitMode } from "./stock-transfer-helpers";
+import { isSection94_4Asset, type Section94_4Facts } from "./stock-deemed-acquisition-date";
 import { isWithinFacilityCarryoverPeriod } from "./stock-facility-right-carryover";
 import { isBookLostAtAcquisition } from "./gift-acquisition-163-9";
 import { isGiftLikeEstimationBlocked } from "./gift-acquisition-163-9";
@@ -55,10 +57,21 @@ export const MAX_CARRYOVER_ITEMS = 10;
 // ============================================================
 
 /**
+ * §94② 제4호(기타자산) 자산은 §97의2① 대상이 아니다. 시설물이용권(4호 나목)만 영 §163의2①로 대상.
+ *
+ * §97의2① 대상은 §94①1호·3호와 영 §163의2①의 §94①2호가목·4호나목이고, §94②는 3호·4호에 모두
+ * 해당하면 4호를 적용한다 — 그래서 시장 선택(`marketType`)이 아니라 **분류와 같은 leaf**로 본다.
+ * ⑫(`stock-transfer-tax-refines-single-mode.ts`)가 같은 함수를 쓴다.
+ */
+export function isCarryoverAssetExcluded(f: Section94_4Facts & Parameters<typeof isFacilityRight>[0]): boolean {
+  return !isFacilityRight(f) && isSection94_4Asset(f);
+}
+
+/**
  * §97의2① 대상 여부. **다섯 축을 모두 통과해야 한다.**
  *
  *   ⓐ 취득원인이 `carryover_gift`     — 사용자의 §97의2① 해당 **선언**
- *   ⓑ 기타자산이 아닐 것              — 영 §163의2①(계획서 §1.2). 나목 시설물이용권은 별도 기간으로 판정
+ *   ⓑ §94② 제4호(기타자산)가 아닐 것  — 영 §163의2①(`isCarryoverAssetExcluded`). 나목 시설물이용권은 별도 기간으로 판정
  *   ⓒ 증여일 ≥ 2025-01-01             — 부칙 제20615호 §8 「시행 이후 **증여받는 자산**부터」
  *   ⓓ 양도일 − 증여일 ≤ **1년**        — §97의2① 괄호(주식은 10년이 아니다)
  *   ⓔ **관계 요건**                    — 배우자 사별 제외 · 직계존비속 양도 당시 사망 제외 ·
@@ -79,7 +92,7 @@ export function isStockCarryoverEligible(input: StockTransferInput): boolean {
       !isCarryoverRelationExcluded(input.donorRelation, input.donorDeceased, input.transferDate)
     );
   }
-  if (input.marketType === "other_asset") return false; // ⓑ
+  if (isCarryoverAssetExcluded(input)) return false; // ⓑ
   if (!input.donorAcquisitionDate) return false;
   if (!isStockCarryoverEra(input.acquisitionDate)) return false; // ⓒ
   if (!isWithinCarryoverPeriod(input.acquisitionDate, input.transferDate, "stock")) return false; // ⓓ
@@ -171,7 +184,7 @@ export function accrueLotCarryoverExpense(
  * 무조건 소급**됐다(P-10 — 단건 `isStockCarryoverEligible`은 날짜만 요구해 비대칭이었다).
  */
 export function hasCarryoverLot(input: StockTransferInput): boolean {
-  if (input.marketType === "other_asset") return false; // 계획서 §1.2
+  if (isCarryoverAssetExcluded(input)) return false;
   return (input.acquisitionLots ?? []).some(
     (l) =>
       l.acquisitionCause === "carryover_gift" &&
@@ -183,6 +196,42 @@ export function hasCarryoverLot(input: StockTransferInput): boolean {
   );
   // 1년 요건(ⓓ)은 매도일을 알아야 하므로 여기서 보지 않는다 — 매칭 시점의
   // `isLotCarryoverApplicable`이 판정하며, 넘기지 못하면 A와 B가 같아져 동률로 수렴한다.
+}
+
+/**
+ * 매수 건(분할·일자별 다건)이 있는 국내 종목의 **종목 축** 이월과세 입력을 떼어 낸다.
+ *
+ * 두 축이 함께 오면 증여자 자본적지출·증여세 상당액이 두 번 빠진다(ST-24). ④는 다건에서 종목 축을
+ * 싣지 않으므로 여기는 직접 API·저장 이력의 방어선이다 — 400으로 막지 않고 경고로 알린다.
+ * ⚠️ `buildStockScenarioB`를 쓰지 않는다(매수 건까지 되돌린다). 상속·합병 원인은 금액 이중 반영이 없어 둔다.
+ */
+function dropItemCarryoverForLots(input: StockTransferInput): StockTransferInput {
+  if (input.acquisitionCause !== "carryover_gift" || !isSplitMode(input)) return input;
+  return {
+    ...input,
+    acquisitionCause: "purchase",
+    donorRelation: undefined,
+    donorDeceased: undefined,
+    donorAcquisitionDate: undefined,
+    donorAcquisitionPrice: undefined,
+    donorAcquisitionStdPrice: undefined,
+    donorAcquisitionMethod: undefined,
+    donorAcquisitionMarketSamplePrice: undefined,
+    donorAcquisitionMarketSampleDate: undefined,
+    donorCapitalExpenditure: undefined,
+    giftTaxAmount: undefined,
+    transferredAssetValue: undefined,
+    giftTaxableValue: undefined,
+    itemCarryoverIgnoredForLots: true,
+  };
+}
+
+/** 종목 축이든 매수 건이든 이월과세를 선언했는가 */
+function declaresCarryover(input: StockTransferInput): boolean {
+  return (
+    input.acquisitionCause === "carryover_gift" ||
+    (input.acquisitionLots ?? []).some((l) => l.acquisitionCause === "carryover_gift")
+  );
 }
 
 // ============================================================
@@ -490,6 +539,9 @@ export function resolveStockCarryover<T extends AggregateStockItemInput>(
   calcTransferIncome: (i: T) => number,
 ): T[] {
   const isForeign = (v: T): v is T & ForeignStockInput => isForeignStockItem(v);
+  // 매수 건이 있으면 이월과세는 매수 건이 정본이다 — 이후 대상 판정·A/B·base는 떼어 낸 배열을 읽는다
+  inputs = inputs.map((v) => (isForeign(v) ? v : (dropItemCarryoverForLots(v as StockTransferInput) as T)));
+
   const targets: number[] = [];
   for (let i = 0; i < inputs.length; i++) {
     const v = inputs[i];
@@ -512,6 +564,10 @@ export function resolveStockCarryover<T extends AggregateStockItemInput>(
     if (targets.includes(i)) return v;
     if (isForeign(v)) return v.acquisitionCause === "carryover_gift" ? (buildForeignScenarioB(v) as T) : v;
     const d = v as StockTransferInput;
+    // 제4호 자산은 매수 건의 선언도 되돌려야 한다 — `hasCarryoverLot`이 거짓이라 남겨 두면 lot 엔진이 승계한다
+    if (isCarryoverAssetExcluded(d) && declaresCarryover(d)) {
+      return { ...buildStockScenarioB(d), carryoverExclusionReason: "not_eligible_asset" } as T;
+    }
     return d.acquisitionCause === "carryover_gift" || hasCarryoverLot(d) ? (buildStockScenarioB(d) as T) : v;
   });
 

@@ -19,6 +19,8 @@ import { z } from "zod";
 import type { stockTransferInputSchema } from "./stock-transfer-tax-schema";
 import { toOptionalDate } from "./date-coerce";
 import { isSection94_4Asset } from "@/lib/tax-engine/stock-transfer/stock-deemed-acquisition-date";
+import type { Section94_4Facts } from "@/lib/tax-engine/stock-transfer/stock-deemed-acquisition-date";
+import { isCarryoverAssetExcluded } from "@/lib/tax-engine/stock-transfer/stock-carryover";
 import { resolveNetAssetOnlyBasis } from "@/lib/tax-engine/stock-transfer/net-asset-only-basis";
 import { isNetAssetOnlyReasonInEra } from "@/lib/tax-engine/stock-transfer/net-asset-only-basis";
 import { netAssetOnlyReasonSidesRead } from "@/lib/calc/stock-transfer-required-inputs";
@@ -96,6 +98,28 @@ function isSection165_9TriggeredData(data: StockInput, niSkip: { transfer: boole
   );
 }
 
+/** 4호(기타자산) 판정 재료 — ⑫의 의제취득일 축과 이월과세 대상 판정이 같은 조립을 쓴다 */
+export function section94_4FactsOf(data: StockInput): Section94_4Facts {
+  return {
+    marketType: data.marketType as string | undefined,
+    isHeavyRealEstateForRate: data.isHeavyRealEstateForRate as boolean | undefined,
+    isQualifyingBlockShareholder: data.isQualifyingBlockShareholder as boolean | undefined,
+    blockShareholderRealEstateRatio: data.blockShareholderRealEstateRatio as number | undefined,
+    blockShareholderOwnershipRatio: data.blockShareholderOwnershipRatio as number | undefined,
+    cumulativeTransferRatio: data.cumulativeTransferRatio as number | undefined,
+    aggregationFirstTransferDate: toOptionalDate(data.aggregationFirstTransferDate),
+    transferDate: toOptionalDate(data.transferDate),
+  };
+}
+
+/** §94② 제4호 자산인가(§97의2① 대상 아님) — 엔진·⑧·④와 같은 술어 */
+export function isCarryoverAssetExcludedData(data: StockInput): boolean {
+  return isCarryoverAssetExcluded({
+    ...section94_4FactsOf(data),
+    otherAssetKind: data.otherAssetKind,
+  } as Parameters<typeof isCarryoverAssetExcluded>[0]);
+}
+
 /**
  * 단일 모드(분할·다건 lot이 아닌 입력)의 필수 입력과 §165④ 연혁 차단.
  * 분할/다건 lot 모드는 `splitOrLots`로 건너뛴다 — 그쪽은 lot별 규칙이 따로 있다.
@@ -135,6 +159,7 @@ export function refineSingleModeRequiredInputs(data: StockInput, ctx: z.Refineme
       acqFaceValueOnly: data.acqFaceValueOnly === true,
       donorConversion:
         data.acquisitionCause === "carryover_gift" &&
+        !isCarryoverAssetExcludedData(data) &&
         data.donorAcquisitionMethod === "estimated" &&
         data.acquisitionMode !== "estimated",
       postListing: data.acquiredBeforeListing === true,
@@ -255,16 +280,7 @@ export function refineSingleModeRequiredInputs(data: StockInput, ctx: z.Refineme
   )
     issue("acquisitionMarketSamplePrice", "취득 매매사례 1주당 가액을 입력하세요 (소득세법 시행령 §176의2③1호)");
   // 의제취득일 축(영 §162⑦) — 입력은 엔진 단위(0~1 소수)라 leaf에 그대로 넘기고 날짜만 Date화한다
-  const is94_4 = isSection94_4Asset({
-    marketType: data.marketType as string | undefined,
-    isHeavyRealEstateForRate: data.isHeavyRealEstateForRate as boolean | undefined,
-    isQualifyingBlockShareholder: data.isQualifyingBlockShareholder as boolean | undefined,
-    blockShareholderRealEstateRatio: data.blockShareholderRealEstateRatio as number | undefined,
-    blockShareholderOwnershipRatio: data.blockShareholderOwnershipRatio as number | undefined,
-    cumulativeTransferRatio: data.cumulativeTransferRatio as number | undefined,
-    aggregationFirstTransferDate: toOptionalDate(data.aggregationFirstTransferDate),
-    transferDate: toOptionalDate(data.transferDate),
-  });
+  const is94_4 = isSection94_4Asset(section94_4FactsOf(data));
   // 영 §176의2④2호 — 1965.01 이전 취득의 ②는 PPI 계열 밖이라 직접 입력 배율이 필요하다(Z-1). ⑧ step2와 같은 규칙.
   if (
     !splitOrLots &&
@@ -318,7 +334,10 @@ export function refineSingleModeRequiredInputs(data: StockInput, ctx: z.Refineme
   )
     issue("acquisitionMode", GIFT_LIKE_ESTIMATION_BLOCKED_MESSAGE);
   // 이월과세 증여자 매매사례 — 상장 제외(영 §176의2③1호 본문 괄호) · ⑧ step1과 같은 규칙
+  // §94② 제4호 자산은 증여자 칸 자체가 없다 — 아래 두 검사도 걸지 않는다
+  const donorInputUsed = !splitOrLots && !isCarryoverAssetExcludedData(data);
   if (
+    donorInputUsed &&
     data.acquisitionCause === "carryover_gift" &&
     data.donorAcquisitionMethod === "sale_case" &&
     ["kospi", "kosdaq", "konex"].includes(data.marketType as string)
@@ -326,7 +345,7 @@ export function refineSingleModeRequiredInputs(data: StockInput, ctx: z.Refineme
     issue("donorAcquisitionMethod", "상장주식은 매매사례가액을 쓸 수 없습니다 (소득세법 시행령 §176의2③1호 — 주권상장법인 주식등 제외)");
   // 이월과세 증여자 기준 환산의 분모 — ⑧ step2와 같은 조건(비면 A 취득가액 0 → 조용한 과대과세)
   if (
-    !splitOrLots &&
+    donorInputUsed &&
     data.acquisitionCause === "carryover_gift" &&
     data.donorAcquisitionMethod === "estimated" &&
     data.acquisitionMode !== "estimated"

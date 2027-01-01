@@ -31,9 +31,11 @@ interface Props {
    * 이 표의 매수단가·합계는 총액이라 결과의 취득가액과 이만큼 다르다(`transferPrice − 취득가액 − 필요경비 = 양도소득금액`이 결과 기준).
    */
   swapRemovedAcquisition?: number;
+  /** 자본조정으로 수량이 환산된 매수 건이 있다 — 매수단가 열의 뜻을 각주로 알린다 */
+  capitalAdjusted?: boolean;
 }
 
-export function LotMatchingDetailCard({ detail, swapRemovedAcquisition }: Props) {
+export function LotMatchingDetailCard({ detail, swapRemovedAcquisition, capitalAdjusted }: Props) {
   const [expanded, setExpanded] = useState(true);
   // §97의2④ 가업 lot이 섞이면 sub-lot 취득원가 **총액**(`buyCost`)이 정본이다 — 1주당(표시용 절사) × 주식수와 다를 수 있어 열을 따로 보인다.
   const showCostColumn = detail.matched.some((m) => m.buyCost !== undefined);
@@ -139,6 +141,12 @@ export function LotMatchingDetailCard({ detail, swapRemovedAcquisition }: Props)
             </tbody>
           </table>
       </div>
+
+      {capitalAdjusted && (
+        <p className="mt-2 text-xs text-violet-700 dark:text-violet-300">
+          ※ 발생일 뒤 매도분의 매수단가는 자본조정을 반영한 환산 단가입니다.
+        </p>
+      )}
 
       {swapRemovedAcquisition !== undefined && swapRemovedAcquisition > 0 && (
         <p className="mt-3 rounded bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 p-2 text-xs text-amber-900 dark:text-amber-200" data-testid="lot-swap-removed-note">

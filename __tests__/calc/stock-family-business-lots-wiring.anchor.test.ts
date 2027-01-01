@@ -207,10 +207,10 @@ describe("A. ④ body — 술어 통과한 lot에만, 매도일 era의 쌍만, �
     }
   });
 
-  it("A-7 술어 — 단건과 lot은 배타(lot 모드면 단건 사유 문구가 「각 상속 lot 카드」로 안내)", () => {
+  it("A-7 술어 — 단건과 lot은 배타(lot 모드면 단건 원인이 「매매」로 파생돼 단건 카드·사유가 없다 — ST-24)", () => {
     const f = lotsForm({ acquisitionCause: "inheritance" });
     expect(allowsStockFamilyBusiness(f)).toBe(false);
-    expect(stockFbBlockedReason(f)).toContain("각 상속 lot 카드");
+    expect(stockFbBlockedReason(f)).toBeNull();
     const lotB = f.acquisitionLots[2];
     expect(allowsStockFbLot(f, lotB)).toBe(true);
     expect(stockFbLotBlockedReason(f, lotB)).toBeNull();

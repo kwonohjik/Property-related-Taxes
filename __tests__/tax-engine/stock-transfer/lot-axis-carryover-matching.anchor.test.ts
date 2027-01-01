@@ -4,7 +4,7 @@
  * 네 결함이 전부 **매수 lot을 매도에 배정하는 축**에 있다.
  *
  * ── #6 자본조정 희석이 `donorAcquisitionPrice`를 건드리지 않는다 ─────────────────
- *   `applyCapitalAdjustmentsToLots`는 `perShareAcquisitionPrice`만 환산하는데,
+ *   `applyAdjustmentsToLot`(옛 전 매수 건 일괄 환산)는 `perShareAcquisitionPrice`만 환산했는데,
  *   매칭 3종은 전부 `resolveLotAcquisitionPrice`(= 이월과세면 `donorAcquisitionPrice`)를
  *   1주당 단가로 쓴다. 희석된 주식수 × 희석 안 된 증여자 단가 = **총원가가 배로 뛴다**.
  *   무상증자는 과소, 형식감자는 **과대**(납세자 불리)로 갈린다.

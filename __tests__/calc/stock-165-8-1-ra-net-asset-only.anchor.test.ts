@@ -391,9 +391,16 @@ describe("RA-9: ⑧·⑫·④ 부수 경로 — 라목 후단이면 순손익을
       transferYearNetIncomePerShare: "",
       ...o,
     } as Partial<StockTransferFormData>);
-  it("이월과세 증여자 기준 환산의 분모(⑧ :657 · ⑫ :468) — 양도연도 순손익", () => {
+  // 라목은 §94①4호라 §97의2① 대상이 아니다 — 증여자 환산 자체가 없어 양도 날짜와 무관하게 분모를 요구하지 않는다
+  it("라목(4호) — 이월과세 증여자 환산이 없다 (ST-23)", () => {
     expect(demanded(donor(), "transferYearNetIncomePerShare")).toEqual({ step2: false, zod: false });
-    expect(demanded(donor(PRE), "transferYearNetIncomePerShare")).toEqual({ step2: true, zod: true });
+    expect(demanded(donor(PRE), "transferYearNetIncomePerShare")).toEqual({ step2: false, zod: false });
+  });
+  it("3호 비상장 증여자 환산의 분모 — §165④3 사유(순자산 단독)면 순손익을 요구하지 않는다", () => {
+    const listed3: Partial<StockTransferFormData> = { marketType: "unlisted", isHeavyRealEstateForRate: false };
+    const reason = donor({ ...listed3, netAssetOnlyReason: "liquidation_or_owner_death" });
+    expect(demanded(reason, "transferYearNetIncomePerShare")).toEqual({ step2: false, zod: false });
+    expect(demanded(donor(listed3), "transferYearNetIncomePerShare")).toEqual({ step2: true, zod: true });
   });
 
   it("④ 결산서(full) 모드 — 라목이면 어댑터가 순손익을 싣지 않는다 (순자산은 싣는다)", () => {

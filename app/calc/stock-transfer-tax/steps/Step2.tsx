@@ -22,31 +22,26 @@ import { MarketSampleBlock } from "@/components/calc/stock-transfer/MarketSample
 import { PreDeemedAcquisitionCard } from "@/components/calc/stock-transfer/PreDeemedAcquisitionCard";
 import { PreDeemedLotsClause1Card } from "@/components/calc/stock-transfer/PreDeemedLotsClause1Card";
 import { CapitalAdjustmentsBlock } from "@/components/calc/stock-transfer/CapitalAdjustmentsBlock";
-import { AcquisitionLotsMatrix } from "@/components/calc/stock-transfer/AcquisitionLotsMatrix";
 import { ForeignStockPriceBlock } from "@/components/calc/stock-transfer/ForeignStockPriceBlock";
 import { ExitTaxHoldingsBlock } from "@/components/calc/stock-transfer/ExitTaxHoldingsBlock";
 import { MembershipPriceBlock } from "@/components/calc/stock-transfer/MembershipPriceBlock";
 import { isFacilityRight } from "@/lib/tax-engine/stock-transfer/stock-facility-right";
 import { RelatedPartyPriceBlock } from "@/components/calc/stock-transfer/RelatedPartyPriceBlock";
 import { AcquisitionAddBackCards } from "@/components/calc/stock-transfer/AcquisitionAddBackCards";
-import { evaluateStockTaxedGiftForm } from "@/lib/calc/stock-taxed-gift-163-10-form";
-import {
-  createEmptyAcquisitionLot,
-  type StockTransferFormData,
-} from "@/lib/stores/calc-wizard-stock-store";
+import type { StockTransferFormData } from "@/lib/stores/calc-wizard-stock-store";
+import { AcquisitionActualSingleSection } from "@/components/calc/stock-transfer/AcquisitionActualSingleSection";
+import { ReversePerShareNote, reversePerShare } from "@/components/calc/stock-transfer/ReversePerShareNote";
 import { isTradingHaltBypassMarket } from "@/lib/tax-engine/stock-transfer/trading-halt-market-scope";
 import { usesUnlistedSupplementaryValuation } from "@/lib/tax-engine/stock-transfer/supplementary-valuation-market";
 import { isTradingHaltMarketScopeViolation } from "@/lib/tax-engine/stock-transfer/trading-halt-market-scope";
 import { isGiftLikeCause } from "@/lib/tax-engine/stock-transfer/gift-acquisition-163-9";
 import { resolveStockDeemedDateString } from "@/lib/tax-engine/stock-transfer/stock-deemed-acquisition-date";
 import { isSection94_4Form } from "@/lib/calc/stock-transfer-section94-4-form";
+import { isCarryoverExcludedBy94_2Form } from "@/lib/calc/stock-transfer-section94-4-form";
 import { CarryoverDonorConversionSection } from "@/components/calc/stock-transfer/CarryoverDonorConversionSection";
 import { StockFamilyBusinessCard } from "@/components/calc/stock-transfer/StockFamilyBusinessCard";
-import { MERGER_SPLIT_PER_SHARE_HINT, SplitAcquisitionCostCard } from "@/components/calc/stock-transfer/SplitAcquisitionCostCard";
-import { isSplitAcqOn } from "@/lib/calc/stock-split-acquisition-form";
 import { SplitAllocationPreviewCard } from "@/components/calc/stock-transfer/SplitAllocationPreviewCard";
 import { effectiveTransferActualInputMode } from "@/lib/calc/stock-transfer-input-mode";
-import { effectiveAcquisitionActualInputMode } from "@/lib/calc/stock-transfer-input-mode";
 import { BONUS_TAXED_ACTUAL_ONLY_MESSAGE } from "@/lib/calc/stock-acquisition-cause";
 import { isBonusTaxedEstimationBlocked } from "@/lib/calc/stock-acquisition-cause";
 import { effectiveSingleAcquisitionCause } from "@/lib/calc/stock-acquisition-cause";
@@ -76,14 +71,11 @@ export function Step2({ form, onChange, isMultiFiling = false }: Step2Props) {
   // 3중 패턴 default — 분할 모드는 lot 단가가 정본이라 per_share 로 파생(④와 같은 leaf · D-4)
   const transferActualInputMode = effectiveTransferActualInputMode(form);
   const acquisitionMode = form.acquisitionMode || "actual";
-  const acquisitionActualInputMode = effectiveAcquisitionActualInputMode(form);
   // 취득 당시 기준시가 입력 방식 — 3중 패턴 default(분모 축 `transferStdInputMode`와 같은 형태)
   const acqInputMode = form.acquisitionStdInputMode || "direct";
   // ④ `acquiredBeforeListing`·⑫ 차단과 같은 술어 — 상장 환산 블록(취득 후 상장 라디오)의 표시 조건(U-15)
   const isListed = isListedStockMarket(form.marketType);
   const isSplitMode = form.lotsMode === "split";
-  // 분할 취득(영 §163①5호) 계산이 켜졌는가 — ④·⑧·카드가 같은 술어(`isSplitAcqOn`)를 쓴다. 켜지면 단가·합계 칸은 쓰이지 않는다
-  const splitAcqOn = isSplitAcqOn(form);
   /**
    * 영 §163⑨ — 증여·상속 원인이면 취득가액은 평가액(실지거래가액 의제)이다. 그래서
    *  · 매매사례가액은 언제나 막는다.
@@ -92,50 +84,22 @@ export function Step2({ form, onChange, isMultiFiling = false }: Step2Props) {
    *    시장(비상장·기타자산·코스닥·코넥스 거래정지 — `isBookLostAtAcquisition`)에서만 연다. 켜지 않은 환산은 ⑧·⑫가 막는다.
    * 날짜는 보지 않는다 — 종전 «의제취득일 전이면 통과»는 평가액 확인 가능성의 대리 지표라 양방향으로 틀렸다.
    */
-  // 단건 취득원인 — 분할 모드는 화면 밖 잔존값이라 「매매」로 파생한다(④·⑧과 같은 leaf)
+  // 단건 취득원인 — 분할·일자별 다건은 화면 밖 잔존값이라 「매매」로 파생한다(④·⑧과 같은 leaf)
   const singleCause = effectiveSingleAcquisitionCause(form);
   const giftLikeCause = isGiftLikeCause(singleCause);
   const bookLostMarket = usesUnlistedSupplementaryValuation(form.marketType) || isTradingHaltBypassMarket(form.marketType);
   const giftEstimatedDisabled = giftLikeCause && !bookLostMarket;
   // 과세 무상주 — 취득가액은 액면가액(법정)이라 추계 모드를 열지 않는다(⑧·③과 같은 술어).
   // 의제취득일 전 취득이면 영 §176의2④ ①·② 비교를 위해 연다(`isBonusTaxedEstimationBlocked`).
-  const bonusTaxed = singleCause === "bonus_taxed";
   const bonusTaxedEstimationClosed = isBonusTaxedEstimationBlocked(singleCause, "estimated", isPreDeemedPurchaseForm(form));
   const is94_4 = isSection94_4Form(form);
+  // §94② 제4호(기타자산)는 §97의2① 대상이 아니다 — 증여자 취득가액 안내·환산 분모를 그리지 않는다
+  const carryoverExcluded = isCarryoverExcludedBy94_2Form(form);
   /**
    * 환산 분자(취득일 이전 1개월 종가)의 기준일 — 의제취득일 «전» 취득이면 의제취득일이다
    * (영 §176의2④ · 사전-2015-법령해석재산-0242). 저장값은 사용자가 입력한 날짜 그대로라 여기서 파생한다.
    */
   const acqStdBaseDate = resolveStockDeemedDateString(form.acquisitionDate, is94_4).effectiveDate;
-  // 증여 취득 + 가산·차감 카드가 보일 때만 — 과세받은 증여재산가액을 평가액 칸에 합쳐 넣지 않게(이월과세에는 붙이지 않는다)
-  const taxedGiftHint =
-    singleCause === "gift" && evaluateStockTaxedGiftForm(form).visible
-      ? " · 과세받은 증여재산가액은 이 칸에 더하지 말고 아래 칸에 입력하세요"
-      : "";
-  // 단건 「1주당 취득가액」 안내 — 분할 lot 카드(`AcquisitionLotCard.tsx`)와 같은 원인별 문구
-  const perShareAcqHint =
-    singleCause === "inheritance"
-      ? "상속개시일 「상속세 및 증여세법」 §60~66 평가가액 (원) — 소득세법 시행령 §163⑨"
-      : singleCause === "gift" || singleCause === "carryover_gift"
-        ? `증여일 「상속세 및 증여세법」 §60~66 평가가액 (원) — 소득세법 시행령 §163⑨${taxedGiftHint}`
-        : singleCause === "rights_issue"
-          ? "1주당 신주 발행가액 — 납입한 인수가액 (원)"
-          : singleCause === "bonus_taxed"
-            ? "1주당 액면가액 — 의제배당으로 과세된 금액 (원) · 소득세법 시행령 §27①1호 가목"
-            : singleCause === "merger_split"
-              ? MERGER_SPLIT_PER_SHARE_HINT
-              : "실제 취득가액 (원)";
-  const totalAcqHint =
-    singleCause === "inheritance"
-      ? "상속개시일 「상속세 및 증여세법」 §60~66 평가가액 합계 (원) — 소득세법 시행령 §163⑨"
-      : singleCause === "gift" || singleCause === "carryover_gift"
-        ? `증여일 「상속세 및 증여세법」 §60~66 평가가액 합계 (원) — 소득세법 시행령 §163⑨${taxedGiftHint}`
-        : singleCause === "rights_issue"
-          ? "납입한 신주 인수대금 합계 (원)"
-          : singleCause === "bonus_taxed"
-            ? "무상주 액면가액 합계 — 의제배당으로 과세된 금액 (원) · 소득세법 시행령 §27①1호 가목"
-            : "계약서·거래내역 등에 기재된 총 취득대금 (원)";
-
   // 실가 양도가 합계 미리보기 (per_share 모드)
   const transferTotal = useMemo(() => {
     const perShare = parseAmount(form.perShareTransferPrice);
@@ -148,12 +112,6 @@ export function Step2({ form, onChange, isMultiFiling = false }: Step2Props) {
   const reversedPerShare = useMemo(
     () => reversePerShare(form.transferTotalPrice, form.shareCount),
     [form.transferTotalPrice, form.shareCount],
-  );
-
-  // 취득가액 total 모드의 같은 미리보기 — **같은 헬퍼**를 쓴다(산식 복제 금지)
-  const reversedAcqPerShare = useMemo(
-    () => reversePerShare(form.acquisitionTotalPrice, form.shareCount),
-    [form.acquisitionTotalPrice, form.shareCount],
   );
 
   // 교환 양도가 합계 미리보기
@@ -368,7 +326,7 @@ export function Step2({ form, onChange, isMultiFiling = false }: Step2Props) {
                 ? "매매사례가액은 쓸 수 없습니다. 환산취득가는 장부 분실 등으로 취득 당시 기준시가를 확인할 수 없을 때에만 쓸 수 있으니, 환산취득가를 고른 뒤 「취득시점 장부분실」을 켜세요"
                 : "환산취득가·매매사례가액은 쓸 수 없습니다"}{" "}
               (소득세법 §99①4 후단 · 시행령 §163⑨).
-              {singleCause === "carryover_gift" &&
+              {singleCause === "carryover_gift" && !carryoverExcluded &&
                 " 이월과세 적용 시의 증여자 취득가액은 1단계 「증여자 취득가액 산정 방식」에서 정합니다."}
               {singleCause === "gift" &&
                 " 다만 「상속세 및 증여세법」 제34조~제39조·제39조의2·제39조의3·제40조·제41조의2~제41조의5·제42조·제42조의2·제42조의3에 따른 증여로 받은 주식은 이 평가액 의제 대상이 아닙니다(시행령 §163⑨ 괄호). 증여세를 과세받은 증여재산가액은 평가액에 합치지 않고 시행령 §163⑩1호에 따라 따로 가산·차감합니다."}
@@ -393,106 +351,7 @@ export function Step2({ form, onChange, isMultiFiling = false }: Step2Props) {
             </>
           )}
           {acquisitionMode === "actual" && !isSplitMode && (
-            <div className="space-y-3">
-              {/* 분할로 취득한 주식(영 §163①5호) — 토글은 영향받는 입력 방식·단가 칸 직전. 켜지면 아래 입력 방식·단가·합계 칸은 숨긴다(엔진이 입력 6필드에서 산출) */}
-              <SplitAcquisitionCostCard form={form} onChange={onChange} />
-              {/* 서브 입력 방식 (per_share / lots) */}
-              {!splitAcqOn && (
-                <FieldCard label="입력 방식">
-                  <RadioCardGroup
-                    name="acquisitionActualInputMode"
-                    value={acquisitionActualInputMode}
-                    onChange={(v) => {
-                      const mode = v as "per_share" | "lots" | "total";
-                      if (mode === "lots" && form.acquisitionLots.length === 0) {
-                        // 자동 1행 추가 — useEffect 미러링 금지, onChange 내 cross-field
-                        onChange({
-                          acquisitionActualInputMode: mode,
-                          acquisitionLots: [createEmptyAcquisitionLot()],
-                        });
-                      } else {
-                        onChange({ acquisitionActualInputMode: mode });
-                      }
-                    }}
-                    tone="amber"
-                    layout="inline"
-                    options={[
-                      {
-                        value: "total",
-                        label: "합계 직접 입력",
-                        description: "취득가액 총액을 원 단위로 직접 입력 (§97① 실지거래가액)",
-                      },
-                      {
-                        value: "per_share",
-                        label: "1주당 단가",
-                        description: "1주당 취득가액 × 양도 주식수",
-                      },
-                      {
-                        value: "lots",
-                        label: "일자별 다건",
-                        description: "여러 시점 분할 매수 건별 입력 (§97① 실지거래가액)",
-                      },
-                    ]}
-                  />
-                </FieldCard>
-              )}
-
-              {!splitAcqOn && acquisitionActualInputMode === "per_share" && (
-                <CurrencyInput
-                  label={bonusTaxed ? "1주당 액면가액" : "1주당 취득가액"}
-                  required
-                  hint={perShareAcqHint}
-                  value={form.perShareAcquisitionPrice}
-                  onChange={(v) => onChange({ perShareAcquisitionPrice: v })}
-                />
-              )}
-
-              {!splitAcqOn && acquisitionActualInputMode === "total" && (
-                <>
-                  <CurrencyInput
-                    label={bonusTaxed ? "액면가액 합계" : "취득가액 합계"}
-                    required
-                    hint={totalAcqHint}
-                    value={form.acquisitionTotalPrice}
-                    onChange={(v) => onChange({ acquisitionTotalPrice: v })}
-                  />
-                  {reversedAcqPerShare && (
-                    <ReversePerShareNote info={reversedAcqPerShare} tone="amber" />
-                  )}
-                </>
-              )}
-
-              {acquisitionActualInputMode === "lots" && (
-                <>
-                  {transferActualInputMode === "total" && (
-                    <div className="rounded-lg border border-amber-200 bg-amber-50/60 px-4 py-3 text-xs text-amber-700 dark:text-amber-300 dark:bg-amber-950/40">
-                      <p className="font-medium mb-1">⚠️ 양도가액 합계 + 취득 다건 조합 안내</p>
-                      <p>
-                        양도가액을 합계로 입력하고 취득가액을 다건으로 입력하면 양도 1주당 단가를{" "}
-                        <code className="bg-amber-100 px-1 rounded dark:bg-amber-900/40">round(합계 ÷ 양도 주식수)</code> 로 역산합니다.
-                        합계가 양도 주식수로 정확히 나누어 떨어지지 않으면 결과 양도가액에 ±(양도주식수−1)원 잔돈 오차가 발생할 수 있습니다.
-                      </p>
-                    </div>
-                  )}
-                  <AcquisitionLotsMatrix
-                    lots={form.acquisitionLots}
-                    onChange={(lots) => onChange({ acquisitionLots: lots })}
-                    costAllocationMethod={form.costAllocationMethod}
-                    onCostMethodChange={(method) =>
-                      onChange({ costAllocationMethod: method })
-                    }
-                    specificMatchings={form.specificMatchings}
-                    onMatchingsChange={(matchings) =>
-                      onChange({ specificMatchings: matchings })
-                    }
-                    transferShareCount={parseInt(form.shareCount || "0", 10)}
-                    form={form}
-                  />
-                  {/* lots-only — 매트릭스 아래: 취득일을 입력하는 동안 카드가 위에 생겨 입력 위치가 밀리지 않게 한다 */}
-                  <PreDeemedLotsClause1Card form={form} onChange={onChange} />
-                </>
-              )}
-            </div>
+            <AcquisitionActualSingleSection form={form} onChange={onChange} />
           )}
 
           {/* 특수관계인 등으로부터 시가보다 낮게 취득 — 영 §163⑩ (취득가액 입력 바로 뒤) */}
@@ -508,6 +367,7 @@ export function Step2({ form, onChange, isMultiFiling = false }: Step2Props) {
           {acquisitionMode === "actual" &&
             !isSplitMode &&
             singleCause === "carryover_gift" &&
+            !carryoverExcluded &&
             (form.donorAcquisitionMethod || "actual") === "estimated" && (
               <CarryoverDonorConversionSection form={form} onChange={onChange} />
             )}
@@ -707,48 +567,6 @@ export function Step2({ form, onChange, isMultiFiling = false }: Step2Props) {
           <CapitalAdjustmentsBlock form={form} onChange={onChange} />
         </div>
       </section>
-    </div>
-  );
-}
-
-
-/**
- * 합계 ÷ 주식수 **역산 미리보기** (표시 전용 — store 미러링 금지).
- *
- * 양도가액·취득가액 두 축이 **같은 산식**을 쓴다. 복제하면 한쪽만 고쳐져 조용히 어긋난다.
- * `isExact`는 잔돈이 0일 때만 참이고, 떨어지지 않아도 **총액이 정본**이라 계산에는 영향이 없다.
- */
-function reversePerShare(
-  totalStr: string,
-  countStr: string,
-): { perShare: number; isExact: boolean; total: number; count: number } | null {
-  const total = parseAmount(totalStr);
-  const count = parseInt(countStr || "0", 10);
-  if (total <= 0 || count <= 0) return null;
-  return { perShare: total / count, isExact: total % count === 0, total, count };
-}
-
-function ReversePerShareNote({
-  info,
-  tone,
-}: {
-  info: NonNullable<ReturnType<typeof reversePerShare>>;
-  tone: "emerald" | "amber";
-}) {
-  const ok =
-    tone === "emerald"
-      ? "border-emerald-200 bg-emerald-50/60 text-emerald-700 dark:text-emerald-300 dark:bg-emerald-950/40"
-      : "border-amber-200 bg-amber-50/60 text-amber-700 dark:text-amber-300 dark:bg-amber-950/40";
-  return info.isExact ? (
-    <div className={`rounded border px-3 py-2 text-sm ${ok}`}>
-      참고: 1주당 단가 = <strong>{info.perShare.toLocaleString("ko-KR")}</strong>{" "}
-      ({info.total.toLocaleString("ko-KR")} ÷ {info.count.toLocaleString("ko-KR")}주)
-    </div>
-  ) : (
-    <div className="rounded border border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800/20 px-3 py-2 text-sm text-slate-600 dark:text-slate-400">
-      참고: 1주당 단가 = <strong>{info.perShare.toFixed(4)}</strong>{" "}
-      ({info.total.toLocaleString("ko-KR")} ÷ {info.count.toLocaleString("ko-KR")}주) — 정확히 떨어지지 않음.
-      총액 그대로 사용합니다.
     </div>
   );
 }

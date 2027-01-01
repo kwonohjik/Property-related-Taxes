@@ -16,9 +16,36 @@
  * 정책: [[feedback_browser_verify_with_playwright]] · [[feedback_worktree_e2e_port_isolation]]
  */
 
-import { test, expect } from "@playwright/test";
+import { test, expect, type Locator, type Page } from "@playwright/test";
 
-import { gotoStockTransferTax, fillItemThroughStep3 } from "./_helpers/stock-item-fill";
+import { gotoStockTransferTax, fillItemThroughStep3, fillByLabel } from "./_helpers/stock-item-fill";
+import { chooseAcqPerShare } from "./_helpers/stock-acq-input-mode";
+
+async function fillDate(scope: Locator, ymd: string, nth = 0) {
+  const [y, m, d] = ymd.split("-");
+  await scope.locator('input[type="text"][aria-label="연도"]').nth(nth).fill(y);
+  await scope.locator('input[type="text"][aria-label="월"]').nth(nth).fill(m);
+  await scope.locator('input[type="text"][aria-label="일"]').nth(nth).fill(d);
+}
+
+/** 비상장 비중소 대주주 — 1년 미만 30% 가 걸리는 축 */
+async function fillMajor(page: Page) {
+  await page.locator('[data-slot="field-card"]').filter({ hasText: "본인 단독 지분율" }).locator("input").first().fill("5");
+}
+
+async function goNext(page: Page, heading: string) {
+  await page.getByRole("button", { name: /^다음/ }).click();
+  await expect(page.getByText(heading).first()).toBeVisible({ timeout: 10_000 });
+}
+
+async function fillIssuedShares(page: Page) {
+  await page
+    .locator('[data-slot="field-card"]')
+    .filter({ hasText: "발행주식 총수" })
+    .locator("input")
+    .first()
+    .fill("100000");
+}
 
 test.describe("주식 다종목 합산신고", () => {
   test("MI-E2E-1: 1단계 목록 카드는 **확정 버튼 없이** 현황만 보인다", async ({ page }) => {
@@ -140,5 +167,63 @@ test.describe("주식 다종목 합산신고", () => {
     // 4) 계산 시도 → 순번과 종목명으로 지목해 차단 (종전에는 500)
     await page.getByRole("button", { name: "결과 보기" }).click();
     await expect(page.getByText(/1번째 종목 「빈종목」/)).toBeVisible({ timeout: 15_000 });
+  });
+
+  /**
+   * MI-E2E-6 (ST-41) — 분할 종목의 장기분 1억·단기분 1억 + 다른 종목의 단기 차손 1억.
+   * 차손은 단기분에서 먼저 빠진다 → 남은 장기 1억: (1억 − 250만) × 20% = 19,500,000
+   */
+  test("MI-E2E-6: 혼합 분할 종목의 단기분에서 차손을 먼저 통산한다", async ({ page }) => {
+    test.setTimeout(240_000);
+    await gotoStockTransferTax(page);
+
+    await page.getByPlaceholder("종목명을 입력하세요").fill("혼합종목");
+    await page.getByRole("radio", { name: "비상장" }).first().click();
+    await page.getByRole("radio", { name: "분할 양도" }).first().click();
+    const lots = ["2024-01-10", "2026-01-05"];
+    for (const [i, date] of lots.entries()) {
+      await page.getByRole("button", { name: /매수 행 추가/ }).click();
+      const card = page.locator("div.border-amber-300").filter({ hasText: `매수 #${i + 1}` });
+      await fillDate(card, date);
+      await card.locator('[data-slot="field-card"]').filter({ hasText: "주식수" }).locator("input").first().fill("1000");
+      await card.locator(`div:has(> label:has-text('1주당 단가')) input[type="text"]`).first().fill("100000");
+    }
+    await page.getByRole("button", { name: /매도 행 추가/ }).click();
+    const sale = page.locator("div.border-emerald-300").filter({ hasText: "매도 #1" });
+    await fillDate(sale, "2026-06-01");
+    await sale.locator('[data-slot="field-card"]').filter({ hasText: "주식수" }).locator("input").first().fill("2000");
+    await sale.locator(`div:has(> label:has-text('1주당 단가')) input[type="text"]`).first().fill("200000");
+    await page.getByText("선입선출법", { exact: true }).click();
+    await fillIssuedShares(page);
+    await fillMajor(page);
+    await goNext(page, "양도·취득가액");
+    await goNext(page, "필요경비·신고");
+    await fillDate(page.locator("body"), "2026-08-31");
+    await page.getByTestId("stock-item-add").click();
+
+    await page.getByPlaceholder("종목명을 입력하세요").fill("단기차손종목");
+    await page.getByRole("radio", { name: "비상장" }).first().click();
+    await fillDate(page.locator("body"), "2026-01-05", 0);
+    await fillDate(page.locator("body"), "2026-06-01", 1);
+    await fillByLabel(page, "양도 주식수", "1000");
+    await fillIssuedShares(page);
+    await fillMajor(page);
+    await goNext(page, "양도·취득가액");
+    await fillByLabel(page, "양도가액 합계", "100000000");
+    await chooseAcqPerShare(page);
+    await fillByLabel(page, "1주당 취득가액", "200000");
+    await goNext(page, "필요경비·신고");
+
+    const calcResponse = page.waitForResponse(
+      (r) => r.url().includes("/api/calc/stock-transfer") && r.request().method() === "POST",
+      { timeout: 60_000 },
+    );
+    await page.getByRole("button", { name: "결과 보기" }).click();
+    const resp = await calcResponse;
+    expect(resp.status()).toBe(200);
+    const json = await resp.json();
+    expect(json.result.items[0].calculatedTax).toBe(19_500_000);
+    expect(json.result.totalCalculatedTax).toBe(19_500_000);
+    await expect(page.getByText("단기분 동일그룹 -100,000,000원")).toBeVisible({ timeout: 30_000 });
   });
 });

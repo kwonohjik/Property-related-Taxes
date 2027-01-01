@@ -27,7 +27,7 @@ type SplitAcqFieldSlice = Partial<StockSplitAcqFields>;
 
 // ── 단건 술어 ──
 
-/** 카드를 보이는 조건 — 국내 시장 ∧ 단건 취득원인이 합병·분할(분할 모드는 lot 원인이 정본이라 「매매」로 파생 → 안 보임) */
+/** 카드를 보이는 조건 — 국내 시장 ∧ 단건 취득원인이 합병·분할(분할·일자별 다건은 lot 원인이 정본이라 「매매」로 파생 → 안 보임) */
 export function isSplitAcqCardVisible(form: SplitAcqForm): boolean {
   return isStockFbDomesticMarket(form.marketType) && effectiveSingleAcquisitionCause(form) === "merger_split";
 }

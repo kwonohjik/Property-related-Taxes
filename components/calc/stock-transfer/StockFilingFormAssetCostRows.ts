@@ -23,6 +23,7 @@ import {
   taxCategoryLabel,
   splitBasis,
   basisNoteOf,
+  isMixedRateHolding,
 } from "./StockFilingFormLabels";
 import {
   deductedAcquisitionPrice,
@@ -126,11 +127,13 @@ export function pushAssetAndCostRows(
       // §118의11은 §104①11**가목2)**만 준용한다 — 단기 30%(가목1))가 오지 않는다.
       isExitTaxCategory(result)
         ? "-"
-        : result.isShortTermHolding
-          ? "해당 (30% 적용)"
-          : "해당없음",
+        : isMixedRateHolding(result)
+          ? "일부 해당 (단기·장기 혼합)"
+          : result.isShortTermHolding
+            ? "해당 (30% 적용)"
+            : "해당없음",
       () => "— (종목별 상이)",
-      (item) => (item.isShortTermHolding ? "해당" : "해당없음"),
+      (item) => (isMixedRateHolding(item) ? "일부 해당" : item.isShortTermHolding ? "해당" : "해당없음"),
     ),
     separatorAfter: true,
   });

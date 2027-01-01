@@ -13,6 +13,7 @@
  */
 
 import { useMemo } from "react";
+import { checkHeldSharesForm } from "@/lib/calc/stock-held-shares-check";
 import { nanoid } from "nanoid";
 import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import { suggestPriorYearEndDateFromLots } from "@/lib/tax-engine/stock-transfer/major-shareholder-judgment-date";
@@ -68,12 +69,15 @@ export function SplitLotsBlock({ form, onChange }: SplitLotsBlockProps) {
       }, 0);
       weightedAvg = Math.floor(totalCost / totalAcq);
     }
+    // 자본조정이 있으면 증자분까지 파는 것이 정상 — ⑧과 같은 날짜별 보유 수량으로 본다(매수 합계·평균단가는 조정 전 값)
+    const held = (form.capitalAdjustments || []).length > 0 ? checkHeldSharesForm(form) : undefined;
     return {
       totalAcq,
       totalTrn,
       remaining: totalAcq - totalTrn,
-      excess: totalTrn > totalAcq,
-      weightedAvg,
+      excess: held ? held.shortfalls.length + held.overAllocations.length > 0 : totalTrn > totalAcq,
+      capitalAdjusted: held !== undefined,
+      weightedAvg: held ? null : weightedAvg,
     };
   }, [form]);
 
@@ -247,10 +251,19 @@ export function SplitLotsBlock({ form, onChange }: SplitLotsBlockProps) {
       {/* ⓒ 합계 미리보기 */}
       <div className={`rounded-lg border p-3 text-sm ${summary.excess ? "border-red-300 bg-red-50/60 text-red-800 dark:text-red-200 dark:bg-red-950/40" : "border-sky-200 bg-sky-50/40 text-sky-900 dark:text-sky-200 dark:bg-sky-950/40"}`}>
         <p>
-          총 매수 <strong>{summary.totalAcq.toLocaleString("ko-KR")}주</strong> / 총 매도{" "}
-          <strong>{summary.totalTrn.toLocaleString("ko-KR")}주</strong> / 잔량{" "}
-          <strong>{summary.remaining.toLocaleString("ko-KR")}주</strong>{" "}
-          {summary.excess ? "⚠️ 매도 > 매수 (FIFO 매칭 불가)" : "✓"}
+          총 매수 <strong>{summary.totalAcq.toLocaleString("ko-KR")}주</strong>
+          {summary.capitalAdjusted && " (자본조정 반영 전)"} / 총 매도{" "}
+          <strong>{summary.totalTrn.toLocaleString("ko-KR")}주</strong>
+          {!summary.capitalAdjusted && (
+            <>
+              {" "}/ 잔량 <strong>{summary.remaining.toLocaleString("ko-KR")}주</strong>
+            </>
+          )}{" "}
+          {!summary.excess
+            ? "✓"
+            : summary.capitalAdjusted
+              ? "⚠️ 매도 > 그 시점 보유 수량 (자본조정 반영)"
+              : "⚠️ 매도 > 매수 (FIFO 매칭 불가)"}
         </p>
         {summary.weightedAvg !== null && (
           <p className="text-xs mt-1 text-sky-700 dark:text-sky-300">
@@ -324,7 +337,7 @@ export function SplitLotsBlock({ form, onChange }: SplitLotsBlockProps) {
                     </SelectContent>
                   </Select>
                 </FieldCard>
-                <FieldCard label="매칭 주식수">
+                <FieldCard label="매칭 주식수" hint="그 매도 시점의 주식수(그때까지의 증자·감자 반영)">
                   <DecimalInput
                     value={m.shareCount}
                     onChange={(v) => updateMatching(idx, { shareCount: v })}

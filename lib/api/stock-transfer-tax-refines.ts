@@ -14,11 +14,13 @@ import type { stockTransferInputSchema } from "./stock-transfer-tax-schema";
 import { toOptionalDate } from "./date-coerce";
 import { refinePreDeemedLotClause1 } from "./stock-transfer-tax-refines-lot-clause1";
 import { refineSingleModeRequiredInputs } from "./stock-transfer-tax-refines-single-mode";
+import { section94_4FactsOf, isCarryoverAssetExcludedData } from "./stock-transfer-tax-refines-single-mode";
 import { refineStockFamilyBusiness } from "./stock-transfer-tax-refines-family-business";
 import { refineStockRelatedPartyPrice } from "./stock-transfer-tax-schema-related-party-price";
 import { refineStockTaxedGift } from "./stock-transfer-tax-schema-taxed-gift";
 import { refineSplitAcquisition } from "./stock-transfer-split-acquisition-schema";
 import { refineFacilityRight } from "./stock-transfer-tax-refines-facility";
+import { isSplitMode } from "@/lib/tax-engine/stock-transfer/stock-transfer-helpers";
 import { isFacilityRight } from "@/lib/tax-engine/stock-transfer/stock-facility-right";
 import { isSection94_4Asset } from "@/lib/tax-engine/stock-transfer/stock-deemed-acquisition-date";
 import { isPreDeemedLotBeforePpiSeries, PRE_DEEMED_LOT_BEFORE_PPI_MESSAGE } from "@/lib/tax-engine/stock-transfer/stock-pre-deemed-acquisition";
@@ -370,7 +372,14 @@ export function addStockRefines(
 
     // ── 2차(B13~B17) — 취득원인 보조 입력(소득세법 §104② · §97의2①). ⑧ step1과 공용 술어.
     // 비우면 상속·합병은 단기 세율로, 이월과세는 누락(날짜) 또는 배우자 취급(관계)으로, 증여세 안분은 0으로 갔다.
-    for (const key of missingAcquisitionCauseKeys(data.acquisitionCause, (k) => {
+    // 매수 건(분할·일자별 다건)이 있으면 종목 축 원인은 입력이 아니다(매수 건이 정본 — 엔진·⑧과 같음).
+    // §94② 제4호 자산의 이월과세는 증여자 값을 받지 않는다(④가 싣지 않는다). 둘 다 「매매」로 읽는다.
+    const donorInputExcluded = isCarryoverAssetExcludedData(data);
+    const itemCause =
+      isSplitMode(data) || (data.acquisitionCause === "carryover_gift" && donorInputExcluded)
+        ? "purchase"
+        : data.acquisitionCause;
+    for (const key of missingAcquisitionCauseKeys(itemCause, (k) => {
       const v = data[k];
       return v !== undefined && v !== "";
     })) {
@@ -472,16 +481,7 @@ export function addStockRefines(
       // 2차(B18): 이월과세 lot의 관계·증여자 취득일·증여세 짝을 더했다(종전엔 상속·합병만 —
       // 관계를 비우면 배우자로, 증여자 취득일을 비우면 가액만 승계되고 세율은 단기로 갔다).
       // 의제취득일 전 매수 lot ②(영 §176의2④2호) — 1965.01 이전이면 산정 불가(⑧ step1·step2와 공용 술어)
-      const is94_4 = isSection94_4Asset({
-        marketType: data.marketType as string | undefined,
-        isHeavyRealEstateForRate: data.isHeavyRealEstateForRate as boolean | undefined,
-        isQualifyingBlockShareholder: data.isQualifyingBlockShareholder as boolean | undefined,
-        blockShareholderRealEstateRatio: data.blockShareholderRealEstateRatio as number | undefined,
-        blockShareholderOwnershipRatio: data.blockShareholderOwnershipRatio as number | undefined,
-        cumulativeTransferRatio: data.cumulativeTransferRatio as number | undefined,
-        aggregationFirstTransferDate: toOptionalDate(data.aggregationFirstTransferDate),
-        transferDate: toOptionalDate(data.transferDate),
-      });
+      const is94_4 = isSection94_4Asset(section94_4FactsOf(data));
       data.acquisitionLots?.forEach((lot, i) => {
         if (isPreDeemedLotBeforePpiSeries({ acquisitionCause: lot.acquisitionCause, acquisitionDate: lot.acquisitionDate as string | Date | undefined }, data.marketType as string | undefined, is94_4)) {
           ctx.addIssue({
@@ -491,7 +491,7 @@ export function addStockRefines(
           });
         }
         for (const key of missingLotCauseKeys(
-          lot.acquisitionCause,
+          lot.acquisitionCause === "carryover_gift" && donorInputExcluded ? "purchase" : lot.acquisitionCause,
           (k) => !!lot[k],
           (k) => (lot[k] ?? 0) > 0,
         )) {
@@ -545,6 +545,23 @@ export function addStockRefines(
           code: z.ZodIssueCode.custom,
           path: ["transferLots"],
           message: `총 매도 수량(${totalTrn})이 총 매수 수량(${totalAcq})을 초과합니다`,
+        });
+      }
+      /**
+       * 마지막 매도 뒤의 자본조정 — 이 양도의 취득가액과 무관하다(⑧ step2와 같은 판정).
+       * 매수 건이 있는 입력만 본다 — 단건(매수 건 없음)의 자본조정은 표시 전용이라 ⑫가 막지 않는다.
+       */
+      if (data.acquisitionLots && data.acquisitionLots.length > 0) {
+        const saleTimes = (data.transferLots ?? []).flatMap((l) => toOptionalDate(l.transferDate)?.getTime() ?? []);
+        data.capitalAdjustments?.forEach((adj, i) => {
+          const eventTime = toOptionalDate(adj.eventDate)?.getTime();
+          if (saleTimes.length > 0 && eventTime !== undefined && eventTime > Math.max(...saleTimes)) {
+            ctx.addIssue({
+              code: z.ZodIssueCode.custom,
+              path: ["capitalAdjustments", i, "eventDate"],
+              message: `자본조정 #${i + 1}: 발생일이 마지막 매도일 이후입니다 — 본 양도 산정에 미반영`,
+            });
+          }
         });
       }
       // 매도 건이 한 계산에 담길 수 없는 기간(과세기간·예정신고 기간·대주주 기준 변경일)에 걸쳤는가 — ⑧과 같은 leaf

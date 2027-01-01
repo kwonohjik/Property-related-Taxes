@@ -70,6 +70,11 @@ export function exitProgressiveDeductionBasis(result: StockTransferResult): stri
   return "§118의11 → §104①11 가목2) 준용";
 }
 
+/** 단기·장기 매수 건이 섞였고 그 보유기간이 세율을 가르는 종목인가 (중소기업·비대주주는 섞여도 세율이 하나다) */
+export function isMixedRateHolding(r: StockTransferResult): boolean {
+  return r.lotHoldingMix === "mixed" && r.lotHoldingSplitsRate === true;
+}
+
 /**
  * ③ 세율구분 그룹 라벨 — 별지 제84호서식 작성요령 4번의 「세율이 같은 자산」 축.
  *
@@ -79,6 +84,9 @@ export function exitProgressiveDeductionBasis(result: StockTransferResult): stri
  */
 export function rateGroupLabel(r: StockTransferResult): string {
   if (r.isExempt) return "비과세 (합산 제외)";
+  // 매수 건이 단기·장기로 섞인 종목은 세율군이 하나가 아니다. 한 군만 남았으면(30%) 그 군으로 적는다
+  if (isMixedRateHolding(r) && r.appliedRate === 0) return "단기·장기 혼합";
+  if (isMixedRateHolding(r) && r.appliedRate === 0.3) return "30% 그룹 (비중소 대주주 1년 미만)";
   const key = resolveStockRateKey(
     r.taxCategory,
     // 중소기업 축은 결과에 남지 않는다 — 세율에서 역산한다(10%면 중소, 20%면 비중소).

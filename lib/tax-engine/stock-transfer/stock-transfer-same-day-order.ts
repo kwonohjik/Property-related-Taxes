@@ -11,18 +11,19 @@
  * ## 후보
  *
  * 순서가 바꾸는 것은 **기본공제 배분**뿐이고(통산 후 소득·세율은 순서와 무관), 배분은 그룹(주식 / 기타자산)·양도일 묶음마다
- * 「공제를 전부 받는 종목 집합 + 나머지를 일부 받는 한 종목」으로 정해진다. 그래서 순열 전체가 아니라 **서로 다른 배분**만 후보로
- * 만든다(같은 날 7종목 = 순열 5,040 → 배분 최대 448). 각 후보는 그 배분을 실현하는 순서 하나로 본체를 돌려 평가한다 —
+ * 「공제를 전부 받는 매도 건 집합 + 나머지를 일부 받는 한 건」으로 정해진다. 그래서 순열 전체가 아니라 **서로 다른 배분**만 후보로
+ * 만든다(같은 날 7건 = 순열 5,040 → 배분 최대 448). 배분 단위는 종목이 아니라 (종목, 매도일, 세율군)이다(`DeductionUnit`). 각 후보는 그 배분을 실현하는 순서 하나로 본체를 돌려 평가한다 —
  * 외국납부세액공제 한도·기타자산 §104⑤ 비교·가산세가 신고 단위라 종목 세액의 합으로는 고를 수 없다.
  *
  * ## 고르는 기준
  *
  * (결정세액 + 지방소득세) → 결정세액 → **후보 생성 순서**(정준 순서에서 먼저 나온 것). 정준 순서는 양도일 → 입력 내용(키 정렬
- * 직렬화)이다 — 주식 입력에는 부동산 `propertyId` 같은 고정 식별자가 없어서, 세액이 같은 후보 사이에서도 입력 순서가 표시
+ * 직렬화)보다 단기분(30%)이 앞선다 — 후보가 한도를 넘어 정준 순서로 돌아갈 때도 같은 날은 30%분부터 공제한다 — 주식 입력에는 부동산 `propertyId` 같은 고정 식별자가 없어서, 세액이 같은 후보 사이에서도 입력 순서가 표시
  * (종목별 기본공제)를 바꾸지 않게 하려면 내용으로 정할 수밖에 없다(계획서 Q-2).
  */
 import type { AggregateStockItemInput } from "./foreign-stock-aggregate-adapter";
 import type { StockTransferAggregateResult } from "./stock-transfer-aggregate";
+import type { DeductionUnit } from "./stock-transfer-aggregate-deduction";
 
 const BASIC_DEDUCTION_LIMIT = 2_500_000;
 
@@ -47,17 +48,22 @@ function stableKey(v: unknown): string {
   return JSON.stringify(v) ?? "null";
 }
 
-/** 정준 순서 — 양도일 오름차순 → 입력 내용. 같은 내용이면 입력 인덱스(그때는 어느 쪽이든 표시가 같다). */
-export function canonicalOrder(inputs: AggregateStockItemInput[]): number[] {
+/** 정준 순서(단위 인덱스) — 매도일 → 단기분 먼저 → 입력 내용 → 입력 인덱스(같은 내용이면 어느 쪽이든 표시가 같다) */
+function canonicalOrder(inputs: AggregateStockItemInput[], units: readonly DeductionUnit[]): number[] {
   const keys = inputs.map(stableKey);
-  return inputs
-    .map((input, i) => ({ i, t: input.transferDate.getTime(), k: keys[i] }))
-    .sort((a, b) => a.t - b.t || (a.k < b.k ? -1 : a.k > b.k ? 1 : a.i - b.i))
-    .map((x) => x.i);
+  return units
+    .map((u, n) => ({ ...u, n, k: keys[u.item] }))
+    .sort(
+      (a, b) =>
+        a.date - b.date ||
+        Number(a.holding === "long") - Number(b.holding === "long") ||
+        (a.k < b.k ? -1 : a.k > b.k ? 1 : a.item - b.item),
+    )
+    .map((x) => x.n);
 }
 
 interface Block {
-  /** 정준 순서의 이 묶음 종목(공제 대상 — 비과세 아님, 통산 후 소득 > 0) */
+  /** 정준 순서의 이 묶음 단위(공제 대상 — 비과세 아님, 통산 후 소득 > 0) */
   items: number[];
   income: number[];
   /** 이 묶음 앞에서 남은 그룹 한도 */
@@ -97,32 +103,32 @@ function allocationPrefixes(block: Block, cap: number): number[][] | null {
 
 /**
  * @param inputs   다종목 입력(이월과세 확정 후)
- * @param evaluate 주어진 §103② 순회 순서(입력 인덱스 배열)로 본체를 돌린다. 결과 `items`는 입력 순서다.
+ * @param units    공제 대상 매도 건(통산 후 — 순서와 무관하다)
+ * @param evaluate 주어진 §103② 순회 순서(단위 인덱스 배열)로 본체를 돌린다
  * @param otherAssetSeed §103①1호 기소진액(부동산 등) — 기타자산 그룹 한도의 출발점
  */
 export function evaluateSameDayOrder(
   inputs: AggregateStockItemInput[],
+  units: readonly DeductionUnit[],
   evaluate: (order: number[]) => StockTransferAggregateResult,
   otherAssetSeed: number,
 ): StockTransferAggregateResult {
-  const canon = canonicalOrder(inputs);
+  const canon = canonicalOrder(inputs, units);
   const base = evaluate(canon);
 
-  // 그룹·양도일 묶음 — 통산 후 소득·그룹·비과세는 순서와 무관하므로 정준 실행 결과에서 읽는다.
-  const remaining = { stock: BASIC_DEDUCTION_LIMIT, other: Math.max(0, BASIC_DEDUCTION_LIMIT - otherAssetSeed) };
+  const remaining = {
+    stock: BASIC_DEDUCTION_LIMIT,
+    real_estate_and_other_asset: Math.max(0, BASIC_DEDUCTION_LIMIT - otherAssetSeed),
+  };
   const blocks: Block[] = [];
   let k = 0;
   while (k < canon.length) {
-    const t = inputs[canon[k]].transferDate.getTime();
+    const t = units[canon[k]].date;
     const day: number[] = [];
-    while (k < canon.length && inputs[canon[k]].transferDate.getTime() === t) day.push(canon[k++]);
-    for (const g of ["stock", "other"] as const) {
-      const items = day.filter((i) => {
-        const r = base.items[i];
-        const group = r.basicDeductionGroup === "stock" ? "stock" : "other";
-        return group === g && !r.isExempt && r.transferIncome > 0;
-      });
-      const income = items.map((i) => base.items[i].transferIncome);
+    while (k < canon.length && units[canon[k]].date === t) day.push(canon[k++]);
+    for (const g of ["stock", "real_estate_and_other_asset"] as const) {
+      const items = day.filter((n) => units[n].group === g);
+      const income = items.map((n) => units[n].income);
       blocks.push({ items, income, remaining: remaining[g] });
       remaining[g] = Math.max(0, remaining[g] - income.reduce((s, x) => s + x, 0));
     }
@@ -139,7 +145,7 @@ export function evaluateSameDayOrder(
   }
   if (count === 1) return base;
 
-  // 후보 순서: 양도일 순으로 각 묶음의 앞부분 → 묶음의 나머지(정준) → 공제 대상 아닌 종목(정준).
+  // 후보 순서: 매도일 순으로 각 묶음의 앞부분 → 묶음의 나머지(정준).
   const pos = new Map(canon.map((i, n) => [i, n]));
   const orderOf = (choice: number[][]): number[] => {
     const rank = new Map<number, number>();
@@ -150,7 +156,7 @@ export function evaluateSameDayOrder(
     });
     return [...canon].sort(
       (a, b) =>
-        inputs[a].transferDate.getTime() - inputs[b].transferDate.getTime() ||
+        units[a].date - units[b].date ||
         (rank.get(a) ?? Infinity) - (rank.get(b) ?? Infinity) ||
         pos.get(a)! - pos.get(b)!,
     );

@@ -35,6 +35,24 @@ const LOSS_OFFSET_GROUPS = [
   label: string;
 }>;
 
+/**
+ * 종목의 통산 줄. 단기·장기가 섞인 종목(`lossOffsetParts`)은 세율군별로 적는다 —
+ * 그 안에는 종목 안 통산도 들어 있어 합이 종목 합계와 다를 수 있으므로 더해서 쓰지 않는다.
+ */
+function offsetLines(r: StockTransferAggregateResult["items"][number]): string[] {
+  const rows = r.lossOffsetParts
+    ? r.lossOffsetParts.map((p) => ({
+        prefix: p.holding === "short" ? "단기분 " : "장기분 ",
+        same: p.fromSameGroup,
+        other: p.fromOtherGroup,
+      }))
+    : [{ prefix: "", same: r.lossOffsetFromSameGroup ?? 0, other: r.lossOffsetFromOtherGroup ?? 0 }];
+  return rows.flatMap((row) => [
+    ...(row.same > 0 ? [`${row.prefix}동일그룹 ${won(-row.same)}`] : []),
+    ...(row.other > 0 ? [`${row.prefix}타군안분 ${won(-row.other)}`] : []),
+  ]);
+}
+
 export function StockAggregateSummaryCard({
   aggregate,
   names,
@@ -110,16 +128,11 @@ export function StockAggregateSummaryCard({
                       값이 0이면 행을 만들지 않는다 — `undefined`(통산 없음)와 구분할 필요가 없는
                       「0원 흡수」 행은 표만 늘린다.
                     */}
-                    {(r.lossOffsetFromSameGroup ?? 0) > 0 && (
-                      <div className="text-caption text-amber-700 dark:text-amber-300">
-                        동일그룹 {won(-r.lossOffsetFromSameGroup!)}
+                    {offsetLines(r).map((line) => (
+                      <div key={line} className="text-caption text-amber-700 dark:text-amber-300">
+                        {line}
                       </div>
-                    )}
-                    {(r.lossOffsetFromOtherGroup ?? 0) > 0 && (
-                      <div className="text-caption text-amber-700 dark:text-amber-300">
-                        타군안분 {won(-r.lossOffsetFromOtherGroup!)}
-                      </div>
-                    )}
+                    ))}
                   </td>
                   <td className="py-1.5 text-right font-mono tabular-nums whitespace-nowrap align-top">
                     {won(r.basicDeduction)}
@@ -128,7 +141,10 @@ export function StockAggregateSummaryCard({
                     {won(r.taxBase)}
                   </td>
                   <td className="py-1.5 text-right font-mono tabular-nums whitespace-nowrap align-top">
-                    {(r.appliedRate * 100).toFixed(r.appliedRate * 100 % 1 === 0 ? 0 : 1)}%
+                    {/* 단기·장기 세율이 섞인 종목은 엔진이 세율을 0으로 싣는다 */}
+                    {r.lotHoldingMix === "mixed" && r.appliedRate === 0 && r.calculatedTax > 0
+                      ? "혼합"
+                      : `${(r.appliedRate * 100).toFixed(r.appliedRate * 100 % 1 === 0 ? 0 : 1)}%`}
                   </td>
                   <td className="py-1.5 text-right font-mono tabular-nums whitespace-nowrap align-top">
                     {won(r.calculatedTax)}

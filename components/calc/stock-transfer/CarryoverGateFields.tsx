@@ -85,21 +85,36 @@ export function CarryoverGateFields({
         />
       </FieldCard>
 
-      <ToggleCard
-        title={
-          form.donorRelation === "lineal"
-            ? "증여자가 양도 당시 사망"
-            : "사망으로 혼인관계가 소멸"
-        }
+      <DonorDeceasedToggle
+        relation={form.donorRelation}
         checked={form.donorDeceased}
-        onCheckedChange={(v: boolean) => onChange({ donorDeceased: v })}
-        tone="amber"
-        description={
-          form.donorRelation === "lineal"
-            ? "직계존비속이 양도 당시 사망했다면 §97의2①이 적용되지 않습니다 (2026.1.1. 이후 양도분)"
-            : "사별이면 §97의2① 미적용입니다. 이혼으로 혼인관계가 소멸한 경우는 그대로 적용됩니다"
-        }
+        onChange={(v) => onChange({ donorDeceased: v })}
       />
     </>
+  );
+}
+
+/** §97의2① 본문 괄호 — 증여자 사망. 1단계 카드와 매수 건 카드(`AcquisitionLotCard`)가 함께 쓴다 */
+export function DonorDeceasedToggle({
+  relation,
+  checked,
+  onChange,
+}: {
+  relation: string | undefined;
+  checked: boolean;
+  onChange: (v: boolean) => void;
+}) {
+  return (
+    <ToggleCard
+      title={relation === "lineal" ? "증여자가 양도 당시 사망" : "사망으로 혼인관계가 소멸"}
+      checked={checked}
+      onCheckedChange={onChange}
+      tone="amber"
+      description={
+        relation === "lineal"
+          ? "직계존비속이 양도 당시 사망했다면 §97의2①이 적용되지 않습니다 (2026.1.1. 이후 양도분)"
+          : "사별이면 §97의2① 미적용입니다. 이혼으로 혼인관계가 소멸한 경우는 그대로 적용됩니다"
+      }
+    />
   );
 }

@@ -298,6 +298,15 @@ export type StockTransferInput = {
   carryoverOutcome?: "applied" | "excluded";
 
   /**
+   * 🔒 엔진 내부 전용 — 결정세액 비교가 아니라 **대상 자산이 아니어서** 배제한 사유.
+   * `"not_eligible_asset"` = §94② 제4호(기타자산) 자산(§97의2① · 영 §163의2①).
+   */
+  carryoverExclusionReason?: "not_eligible_asset";
+
+  /** 🔒 엔진 내부 전용 — 매수 건이 있어 종목 축 이월과세 입력을 계산에서 뺐다(경고용) */
+  itemCarryoverIgnoredForLots?: boolean;
+
+  /**
    * 🔒 **엔진 내부 전용** — ②3호 비교의 **두 세액**. `resolveStockCarryover`가 채운다.
    * 「그 종목만 A/B로 토글했을 때의 **전체(그룹 합산) 결정세액**」이며, 조문이 실제로
    * 견주는 두 숫자 그대로다(Q-2 — 「자산별 결정세액」은 조문에 없다).
@@ -1002,6 +1011,16 @@ export interface SupplementaryStdBasis {
   floorApplied: boolean;
 }
 
+export interface StockLossOffsetPart {
+  holding: "short" | "long";
+  incomeBefore: number;
+  fromSameGroup: number;
+  fromOtherGroup: number;
+  givenAway: number;
+  expired: number;
+  incomeAfter: number;
+}
+
 export interface LotMatchingDetail {
   method: "specific" | "fifo" | "moving_avg";
   matched: MatchedSubLot[];
@@ -1394,6 +1413,11 @@ export type StockTransferResult = {
   // [A-2] 분할 모드 lot별 자본조정 detail (단일 모드 capitalAdjustmentsDetail과 별개)
   lotCapitalAdjustmentsDetail?: {
     lotId?: string;
+    /** 매수 건 취득일 (YYYY-MM-DD) */
+    acquisitionDate?: string;
+    /** 발생일 (YYYY-MM-DD) — (매수 건 × 발생) 1행. 반영한 발생이 없는 매수 건의 행에는 없다 */
+    eventDate?: string;
+    /** 발생일에 남아 있던 주식수 */
     beforeShares: number;
     afterShares: number;
     baseTotalCost: number;
@@ -1478,6 +1502,11 @@ export type StockTransferResult = {
   lossOffsetGivenAway?: number;
   /** 통산되지 못하고 **소멸**한 차손 (이월 불인정). 소멸이 있을 때만 실린다. */
   lossOffsetExpired?: number;
+  /**
+   * 단기·장기가 섞인 종목이 **다른 종목과** 통산한 경우의 세율군별 내역.
+   * 종목 안 통산 행도 들어 있어 합이 위 종목 합계(종목 간 행만)와 다를 수 있다 — 합산해 종목 값을 만들지 않는다.
+   */
+  lossOffsetParts?: StockLossOffsetPart[];
   /**
    * §102② 통산의 **세율축**(영 §167의2①1호) — `resolveStockRateKey`의 값.
    * 크로스 통산이 `cross-loss-offset-rate-key.ts`로 번역해 부동산 축과 맞춘다. §4.3 축 1-b.
@@ -1564,6 +1593,13 @@ export type StockTransferResult = {
   holdingPeriodMonths: number;
   holdingPeriodDays: number;
   isShortTermHolding: boolean;
+  /**
+   * 매수 건이 있는 종목(분할·일자별 다건)만 — 매칭된 매수 건의 보유기간 구성.
+   * `mixed`면 `isShortTermHolding`은 false지만 단기분에는 30%가 적용될 수 있다. `holdingPeriod*`는 가장 오래 보유한 매수 건.
+   */
+  lotHoldingMix?: "long" | "short" | "mixed";
+  /** `lotHoldingMix`와 함께 — 세율이 보유기간으로 갈리는 종목인가(비중소기업 대주주). 아니면 혼합이어도 단기 30%와 무관하다 */
+  lotHoldingSplitsRate?: boolean;
 
   // 부동산 엔진 호환
   lthdStartDate: null;
@@ -1756,6 +1792,8 @@ export type StockTransferResult = {
   carryoverDetail?: {
     /** 채택 결과 — `"applied"` = ① 적용 / `"excluded"` = ②3호 등으로 배제 */
     outcome: "applied" | "excluded";
+    /** 대상 자산이 아니어서 배제 — 이 값이 있으면 A/B 비교를 하지 않았다(두 세액 0). 문구는 결과 화면이 코드로 고른다 */
+    exclusionReason?: "not_eligible_asset";
     /** ① 적용 시 전체 결정세액 */
     appliedTotalTax: number;
     /** ① 미적용 시 전체 결정세액 */
