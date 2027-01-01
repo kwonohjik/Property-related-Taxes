@@ -37,6 +37,10 @@ import { getReductionDefault } from "@/components/calc/transfer/UnifiedReduction
 import { createDefaultTransferFormData } from "@/lib/stores/calc-wizard-store";
 import type { TransferFormData } from "@/lib/stores/calc-wizard-form.types";
 
+// 지방 완화(§103의3⑪)를 끈 전제 — 국세 최소 순서와 국세+지방 최소 순서가 갈리는 경로의 안전망(helper 머리 주석)
+vi.mock("@/lib/tax-engine/data/local-surcharge-rate-history", async (orig) =>
+  (await import("@/__tests__/tax-engine/_helpers/national-only-relief")).withoutLocalRelief(await orig()));
+
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type J = any;
 
@@ -93,7 +97,7 @@ it("X-2 — §77 감면 파트가 둘 이상이면 단건도 파트 순서를 �
     buildingFootprintArea: 100, appurtenantLandZone: "metropolitan_residential", isUrbanArea: true, acquisitionArea: 900, transferArea: 900, standardPricePerSqmAtTransfer: 128_889,
     reductions: [{ type: "public_expropriation", cashCompensation: 307_000_000, bondCompensation: 0, businessApprovalDate: D("2027-01-01") }],
   });
-  const want = [1_695_547, 293_144, 2_048_533];
+  const want = [1_695_547, 263_223, 2_018_612];
   expect(singleOf(input)).toEqual(want);
   expect(multiOf(input)).toEqual(want);
 });

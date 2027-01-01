@@ -1,5 +1,5 @@
 /**
- * 이력 재계산 안내 — 2026.12.22. 공포 개정세법을 지금보다 덜 반영한 때(계산 기준 표지가 낮거나 없는) 저장한 양도세 결과.
+ * 이력 재계산 안내 — 2026.12.22.·12.31. 공포 개정세법을 지금보다 덜 반영한 때(계산 기준 표지가 낮거나 없는) 저장한 양도세 결과.
  *
  * 저장된 결과만 읽는다. 자동 재계산도, 저장값 변경도 하지 않는다.
  * 개정이 닿는 양도인지는 `isAffectedByAmendment2027` 한 곳이 정하고, 중과 여부는 저장된 결과에서 읽는다(다시 판정하지 않는다).
@@ -16,7 +16,7 @@ import type { TransferTaxResult } from "@/lib/tax-engine/types/transfer-result.t
 
 export const LAW_REVISION_STALE_BADGE = "개정 전 기준 계산";
 export const LAW_REVISION_STALE_NOTICE =
-  "저장한 뒤 계산기의 2026.12.22. 공포 개정세법 반영 상태가 바뀌었습니다. 다시 계산해 확인하세요.";
+  "저장한 뒤 계산기의 2026.12.22.·12.31. 공포 개정세법 반영 상태가 바뀌었습니다. 다시 계산해 확인하세요.";
 
 type Row = Partial<AggregateTransferResult["properties"][number]>;
 

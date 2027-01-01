@@ -112,8 +112,8 @@ describe("Q-6 — 3주택, 토지는 1~2년 전 · 건물은 10년 넘게 보유
   it("완화 「해당」 — 지방소득세의 절벽도 없다 (종전: 71,832,000 → 75,718,500)", async () => {
     const yes = (buildingGain: number) => three(TD, 2, house({ ...LATER, landGain: 600_000_000, buildingGain, extra: { surchargeReliefHouse: "yes" } }));
     const [at, over] = [await yes(500_000_000), await yes(500_000_001)];
-    // 토지 지방 = max(국세 누진 + 30%p, 60%)의 10% = 39,426,000 · 건물 = 5억 × (40% + 30%p) − 2,594만 = 324,060,000의 10%
-    expect([at.single[1], over.single[1]]).toEqual([71_832_000, 71_832_000]);
+    // 완화(지방세법 §103의3⑪): 토지 지방 = max((누진 + 10%p)의 10%, 6%) = 35,850,000 · 건물 = (5억 × (40% + 10%p) − 2,594만)의 10% = 22,406,000
+    expect([at.single[1], over.single[1]]).toEqual([58_256_000, 58_256_000]);
     for (const r of [at, over]) {
       expect(r.multi).toEqual(r.single);
       expect(r.bundled).toEqual(r.single);

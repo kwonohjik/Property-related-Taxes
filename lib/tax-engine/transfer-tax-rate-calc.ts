@@ -27,7 +27,8 @@ import { APPURTENANT_LAND_HOUSING_RATE_FROM } from "./appurtenant-land-rate";
 import { appurtenantCardHouseHoldingMonths } from "./land-only-owner-household";
 import { rateHoldingBasis } from "./rate-holding-months";
 import { resolveSurchargeAddonRate, resolveSurchargeReliefRate } from "./data/multi-house-surcharge-rate-history";
-import { LOCAL_NON_BUSINESS_ADDON_RATE, resolveLocalSurchargeAddonRate } from "./data/local-surcharge-rate-history";
+import { resolveSurchargeReliefAnswer } from "./data/multi-house-surcharge-rate-history";
+import { LOCAL_NON_BUSINESS_ADDON_RATE, resolveLocalSurchargeAddonRate, resolveLocalSurchargeReliefRate } from "./data/local-surcharge-rate-history";
 import { resolveShortTermRate, type ShortTermAssetClass } from "./data/short-term-rate-history";
 // re-export — 기존 import 경로 하위 호환 유지
 export {
@@ -257,14 +258,18 @@ export function calcTax(
   //   `multiHouseSurchargeResult.surchargeApplicable`을 **직접** 읽어 leaf를 우회했고,
   //   그래서 자산 게이트(§104⑦ 「주택」)가 세율에 닿지 못했다(실측: 입주권 정밀 경로 0.68).
   const application = resolveSurchargeApplication(input, multiHouseSurchargeResult, surchargeSpecialRules);
-  const { isSuspended: suspended, effectiveSurchargeType, reliefHouse } = application;
+  const { isSuspended: suspended, effectiveSurchargeType } = application;
   // SR1225-58 — 지방 기준 병기 계산(`transfer-tax-local-crisis-notice.ts`)만 다주택 중과의 위기 취득 세율 배제를 무시한다(지방세법 §103의3⑩ — Q-35).
-  const surchargeApplicable =
-    application.isRateSurchargeApplied || (isLocal && input.assumeLocalCrisisSurcharge === true && application.rateSurchargeStatutoryExcluded === true && !suspended);
-  // §104⑧ 완화 가산율 — 소득세에만 있다(지방세법 §103의3은 그대로).
+  const localCrisis = isLocal && input.assumeLocalCrisisSurcharge === true && application.rateSurchargeStatutoryExcluded === true && !suspended;
+  const surchargeApplicable = application.isRateSurchargeApplied || localCrisis;
+  // 세율이 배제된 위기 취득 주택에는 판정이 완화 답을 싣지 않는다 — 병기 계산에서는 답을 직접 읽는다(§103의3⑪).
+  const reliefHouse =
+    application.reliefHouse ??
+    (localCrisis ? resolveSurchargeReliefAnswer(input.transferDate, input.surchargeReliefHouse, input.filedFrom2027) : undefined);
+  // 완화 가산율 — 소득세 §104⑧ · 지방세법 §103의3⑪(2026.12.31. 신설)
   const reliefRate =
-    !isLocal && reliefHouse === "yes" && effectiveSurchargeType !== "none"
-      ? (resolveSurchargeReliefRate(input.transferDate, effectiveSurchargeType) ?? undefined)
+    reliefHouse === "yes" && effectiveSurchargeType !== "none"
+      ? ((isLocal ? resolveLocalSurchargeReliefRate : resolveSurchargeReliefRate)(input.transferDate, effectiveSurchargeType) ?? undefined)
       : undefined;
   const reliefEcho = reliefRate === undefined ? {} : { surchargeReliefRate: reliefRate };
 

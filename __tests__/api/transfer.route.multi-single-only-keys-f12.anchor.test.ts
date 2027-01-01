@@ -313,7 +313,7 @@ describe("F-12 API 직접 호출 — 합산 미지원 서브객체 모드는 ⑫
     expect(r.status, r.text.slice(0, 400)).toBe(200);
   });
 
-  it("F12-R4 §98 미분양 감면(세율 20% 특칙) → 400 — ⑭는 옮기지만 합산이 특칙을 잃는다", async () => {
+  it("F12-R4 §98 미분양 감면(세율 20% 특칙) → 200 — 2027-01-01 차단 해제(집계가 특칙을 되살린다 · US-39)", async () => {
     const r = await call({
       propertyType: "housing",
       acquisitionDate: "1996-06-01",
@@ -334,8 +334,7 @@ describe("F-12 API 직접 호출 — 합산 미지원 서브객체 모드는 ⑫
         },
       ],
     });
-    expect(r.status).toBe(400);
-    expect(r.text).toContain("미분양·신축주택 감면(조특법 §98");
+    expect(r.status, r.text.slice(0, 300)).toBe(200);
   });
 
   it("F12-R3 (대조) 부담부증여가 아닌 transferType은 통과", async () => {

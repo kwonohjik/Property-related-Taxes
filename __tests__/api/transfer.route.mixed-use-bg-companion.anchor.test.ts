@@ -78,6 +78,24 @@ const gainOfSingle = (j: Loose): number => {
   return r.housingPart ? r.housingPart.transferGain + r.commercialPart.transferGain : r.transferGain;
 };
 
+describe("정정 신고 — 당초 지방소득세를 모르는 겸용 부담부증여는 2026.8.1.부터 «확인 필요»(예정신고기한이 2027년)", () => {
+  const AMEND = { originalDeterminedTax: 0, applyUnderReportingPenalty: false, underReportingReason: "normal", underReductionMode: "auto_48_2", applyLatePaymentPenalty: false };
+  const noteAt = async (transferDate: string, assets: AssetForm[]) => {
+    const base = bundle(assets, { transferDate, filingDate: "2027-05-01" });
+    const f = assets.length > 1 ? base : (Object.assign(base, { assetSplitMode: single(assets[0]).assetSplitMode }) as TransferFormData);
+    const r = await postBody({ ...((await captureBody(f)) as Loose), amendment: AMEND });
+    expect(r.status).toBe(200);
+    const detail = r.j.data.result?.amendmentDetail ?? r.j.data.aggregated.amendmentDetail;
+    expect(detail.additionalTax).toBeGreaterThan(0);
+    return (detail.localIncomeTaxNote ?? "") as string;
+  };
+  // 겸용 2건 묶음은 두 자산 모두 파트 카드다 — 카드에는 transferType이 없다
+  it.each([["단건", () => [mixed(1, "600000000")]], ["겸용 2건 묶음", () => [mixed(1, "300000000"), mixed(2, "600000000")]]] as const)("%s", async (_n, assets) => {
+    expect(await noteAt("2026-07-31", assets())).not.toContain("확인 필요");
+    expect(await noteAt("2026-08-15", assets())).toContain("지방소득세만 다주택 중과 가산율 완화");
+  });
+});
+
 describe("묶음 안 겸용 BG — 오라클: 자산별 단건(자기 채무 = B_i) 합", () => {
   it("[CP-1] 주택 BG(채무 2억) + 겸용 BG(채무 6억 불분명) — ⑧ 통과 · 200 · B_i = [266,666,666, 533,333,334] · 양도차익 합 = 단건 합 · 증여가액 18억", async () => {
     const f = bundle([house(1, "200000000"), mixed(2, "600000000")]);

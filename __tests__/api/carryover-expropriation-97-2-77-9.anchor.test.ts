@@ -87,11 +87,11 @@ describe.each(["lineal", "spouse"])("이월과세를 적용한 토지의 감면 
   const G = gift(relation, "2024-03-15", "2012-05-01", 300_000_000, 700_000_000);
   const NOTICE = "2025-02-01";
 
-  it("§77 — 증여자 취득일로 성립한다: 감면 34,141,500 · 총 223,057,800 (비교용 A와 최종 계산이 같다)", async () => {
+  it("§77 — 증여자 취득일로 성립한다: 감면 34,141,500 · 총 219,643,650 (비교용 A와 최종 계산이 같다)", async () => {
     const { s, m } = await both(form("2027-09-10", [land(1_200_000_000, { ...G, ...taken(NOTICE), reductions: [cash(1_200_000_000, NOTICE)] })]));
     expect(carryoverOf(s)).toMatchObject({ adoptedScenario: "A", scenarioA: { determinedTax: 193_468_500 }, scenarioB: { determinedTax: 161_060_000 } });
-    expect(s).toMatchObject({ reductionAmount: 34_141_500, determinedTax: 193_468_500, totalTax: 223_057_800 });
-    expect(m.totalTax).toBe(223_057_800);
+    expect(s).toMatchObject({ reductionAmount: 34_141_500, determinedTax: 193_468_500, totalTax: 219_643_650 });
+    expect(m.totalTax).toBe(219_643_650);
   });
 
   it.each([
@@ -104,11 +104,11 @@ describe.each(["lineal", "spouse"])("이월과세를 적용한 토지의 감면 
     expect(m.totalTax).toBe(250_371_000);
   });
 
-  it("함께 양도 둘째 자산도 §77이 성립한다 — 소득 740만 + 6.3억, 감면 34,340,606 · 총 226,317,315", async () => {
+  it("함께 양도 둘째 자산도 §77이 성립한다 — 소득 740만 + 6.3억, 감면 34,340,606 · 총 222,883,254", async () => {
     const first = land(100_000_000, { acquisitionCause: "purchase", acquisitionDate: "2014-05-01", fixedAcquisitionPrice: "90000000" });
     const f = form("2027-09-10", [first, land(1_200_000_000, { ...G, ...taken(NOTICE), reductions: [cash(1_200_000_000, NOTICE)] })]);
     const r = (await post(SINGLE, buildTransferTaxRequestBody(f))).aggregated;
-    expect(r).toMatchObject({ calculatedTax: 230_718_000, reductionAmount: 34_340_606, totalTax: 226_317_315 });
+    expect(r).toMatchObject({ calculatedTax: 230_718_000, reductionAmount: 34_340_606, totalTax: 222_883_254 });
   });
 
   it.each(["2015-01-01", "2024-01-01"])("주택 26.1억 × §77의3(지정일 %s) — 단건도 다건처럼 A: 결정세액 119,622,206", async (designation) => {
@@ -128,18 +128,18 @@ describe("§97의2②1호 — 고시일과 증여 등기접수일로 자동 판�
     land(880_000_000, { ...gift("lineal", date, "2001-04-02", 150_000_000, 650_000_000, 40_000_000, { exclusionDeclared: { ...CARRYOVER_DEFAULTS.exclusionDeclared, expropriationWithin2Years: declared } }), ...o });
   const expropriated = (notice: string) => ({ ...taken(notice), reductions: [cash(880_000_000, notice)] });
 
-  it("고시일 2년 이전 증여 → 선택 없이 배제: 총 58,327,640 · §77은 증여 등기접수일로 성립", async () => {
+  it("고시일 2년 이전 증여 → 선택 없이 배제: 총 57,434,870 · §77은 증여 등기접수일로 성립", async () => {
     const { s, m } = await both(form(T, [parcel("2023-02-01", expropriated("2025-08-01"))]));
     expect(carryoverOf(s)).toMatchObject({ isEligible: false, exclusionReason: "expropriation", expropriationExclusionSource: "auto" });
-    expect(s).toMatchObject({ calculatedTax: 59_518_000, reductionAmount: 8_927_700, totalTax: 58_327_640 });
-    expect(m.totalTax).toBe(58_327_640);
+    expect(s).toMatchObject({ calculatedTax: 59_518_000, reductionAmount: 8_927_700, totalTax: 57_434_870 });
+    expect(m.totalTax).toBe(57_434_870);
   });
 
-  it("고시일 2년 안 증여 → 옛 선택값이 있어도 배제하지 않고, §77은 증여자 취득일로 성립: 166,260,000 × 85% → 총 162,934,800", async () => {
+  it("고시일 2년 안 증여 → 옛 선택값이 있어도 배제하지 않고, §77은 증여자 취득일로 성립: 166,260,000 × 85% → 총 160,440,900", async () => {
     const { s, m } = await both(form(T, [parcel("2024-05-01", expropriated("2025-08-01"), true)]));
     expect(carryoverOf(s)).toMatchObject({ isEligible: true, adoptedScenario: "A", scenarioA: { determinedTax: 141_321_000 }, scenarioB: { determinedTax: 66_510_000 } });
-    expect(s).toMatchObject({ reductionAmount: 24_939_000, totalTax: 162_934_800 });
-    expect(m.totalTax).toBe(162_934_800);
+    expect(s).toMatchObject({ reductionAmount: 24_939_000, totalTax: 160_440_900 });
+    expect(m.totalTax).toBe(160_440_900);
   });
 
   it("고시일 2년 안 증여 · 감면 신청 없음 → 총 182,886,000", async () => {
@@ -148,9 +148,9 @@ describe("§97의2②1호 — 고시일과 증여 등기접수일로 자동 판�
   });
 
   it.each([
-    ["2023-07-31", "expropriation", 60_040_680],
-    ["2023-08-01", "expropriation", 60_040_680],
-    ["2023-08-02", undefined, 162_934_800],
+    ["2023-07-31", "expropriation", 59_121_690],
+    ["2023-08-01", "expropriation", 59_121_690],
+    ["2023-08-02", undefined, 160_440_900],
   ])("고시 2025-08-01의 2년 되는 날 경계 — 증여 %s", async (date, reason, total) => {
     const { s, m } = await both(form(T, [parcel(date, expropriated("2025-08-01"))]));
     expect(carryoverOf(s).exclusionReason).toBe(reason);
@@ -187,7 +187,7 @@ describe("§97의2②1호 — 고시일과 증여 등기접수일로 자동 판�
     expect([s.totalTax, m.totalTax]).toEqual([100_100_000, 100_100_000]);
   });
 
-  it("지분 분할 — 둘째 지분은 첫 카드의 양도원인·고시일로 판정한다: 두 지분 합 58,327,640", async () => {
+  it("지분 분할 — 둘째 지분은 첫 카드의 양도원인·고시일로 판정한다: 두 지분 합 57,434,870", async () => {
     const half = { ownershipNumerator: "1", ownershipDenominator: "2" };
     const f = form(T, [
       parcel("2023-02-01", { ...half, ...taken("2025-08-01"), reductions: [cash(440_000_000, "2025-08-01")] }),
@@ -195,7 +195,7 @@ describe("§97의2②1호 — 고시일과 증여 등기접수일로 자동 판�
     ], { assetSplitMode: "fractional", contractTotalPrice: "880000000" });
     const r = (await post(SINGLE, buildTransferTaxRequestBody(f))).aggregated;
     expect(r.properties.map((p: J) => p.carryoverTaxationDetail.exclusionReason)).toEqual(["expropriation", "expropriation"]);
-    expect(r.totalTax).toBe(58_327_640);
+    expect(r.totalTax).toBe(57_434_870);
   });
 });
 
@@ -208,8 +208,8 @@ describe("토지·건물 파트 이월과세 · 일반건물", () => {
     const { s, m } = await both(cForm(DATE, cAsset({ ...taken(NOTICE), reductions: [cash(1_200_000_000, NOTICE)] })));
     expect(s.splitDetail.land.carryover).toMatchObject({ judgment: "excluded", exclusionReason: "tax_comparison", comparison: { determinedTaxWithCarryover: 245_119_260, determinedTaxWithout: 259_229_673 } });
     expect(s.splitDetail.building.carryover.judgment).toBe("applied");
-    expect(s).toMatchObject({ reductionAmount: 18_141_927, determinedTax: 259_229_673, totalTax: 290_595_218 });
-    expect([m.reductionAmount, m.totalTax]).toEqual([18_141_927, 290_595_218]);
+    expect(s).toMatchObject({ reductionAmount: 18_141_927, determinedTax: 259_229_673, totalTax: 288_781_025 });
+    expect([m.reductionAmount, m.totalTax]).toEqual([18_141_927, 288_781_025]);
   });
 
   it("통째 이월과세 × §77의2 · §77의3(지정 2010-01-01) — 증여 등기접수일이라 감면이 없고 감면을 고르지 않은 것과 같다: 317,213,160", async () => {
@@ -219,25 +219,25 @@ describe("토지·건물 파트 이월과세 · 일반건물", () => {
     expect([none, comp, belt].flatMap(({ s, m }) => [s.totalTax, m.totalTax])).toEqual(Array(6).fill(317_213_160));
   });
 
-  it("토지만 이월과세 × §77의2 — 본인이 산 건물분만 감면하고 단건 = 다건: 404,378,535", async () => {
+  it("토지만 이월과세 × §77의2 — 본인이 산 건물분만 감면하고 단건 = 다건: 402,110,726", async () => {
     const { s, m } = await both(cForm(DATE, aAsset("purchase", { ...taken(NOTICE), reductions: [landComp(1_200_000_000)] })));
     // 건물 1억 × 88% × 40% = 35,200,000 → 384,110,000 × 35,200,000 ÷ 과세표준
-    expect([s.reductionAmount, s.totalTax, m.reductionAmount, m.totalTax]).toEqual([22_678_081, 404_378_535, 22_678_081, 404_378_535]);
+    expect([s.reductionAmount, s.totalTax, m.reductionAmount, m.totalTax]).toEqual([22_678_081, 402_110_726, 22_678_081, 402_110_726]);
   });
 
-  it("토지만 이월과세 × §77 — 증여자 취득일로 토지만 요건을 채우면 기본공제는 감면이 없는 건물에서 먼저 뺀다(소득세법 §103②): 405,390,000", async () => {
+  it("토지만 이월과세 × §77 — 증여자 취득일로 토지만 요건을 채우면 기본공제는 감면이 없는 건물에서 먼저 뺀다(소득세법 §103②): 400,170,000", async () => {
     // 건물 2026-03-01 매수 → 1년 이상 2년 미만 주택 60%. 토지 7억 − 1억 − 2천만 = 5.8억 × 60% = 348,000,000 · 건물 (1억 − 250만) × 60% = 58,500,000
     // 감면 5.8억 × 15% × 60% = 52,200,000 → 결정세액 354,300,000 + 35,430,000 + 10,440,000. 토지에서 빼면 감면이 51,975,000이 된다.
     const asset = aAsset("purchase", { ...taken(NOTICE), acquisitionDate: "2026-03-01", reductions: [cash(1_200_000_000, NOTICE)] });
     const { s, m } = await both(cForm(DATE, asset));
     expect(s.splitDetail.land.carryover.judgment).toBe("applied");
-    expect([s.reductionAmount, s.totalTax, m.reductionAmount, m.totalTax]).toEqual([52_200_000, 405_390_000, 52_200_000, 405_390_000]);
+    expect([s.reductionAmount, s.totalTax, m.reductionAmount, m.totalTax]).toEqual([52_200_000, 400_170_000, 52_200_000, 400_170_000]);
   });
 
   it("파트 이월과세도 고시일로 배제한다(두 파트 같은 판정) · 고시일이 비면 고지는 한 번", async () => {
     const ex = await both(cForm(DATE, cAsset({ ...taken("2025-06-01"), reductions: [cash(1_200_000_000, "2025-06-01")] })));
     for (const k of ["land", "building"]) expect(ex.s.splitDetail[k].carryover).toMatchObject({ judgment: "excluded", exclusionReason: "expropriation" });
-    expect([ex.s.totalTax, ex.m.totalTax]).toEqual([77_543_480, 77_543_480]);
+    expect([ex.s.totalTax, ex.m.totalTax]).toEqual([76_356_590, 76_356_590]);
     const blank = await both(cForm(DATE, cAsset({ ...taken(""), reductions: [] })));
     expect(mentions(blank.s, CARRYOVER_EXPROPRIATION_UNDETERMINED_NOTICE)).toBe(1);
   });
@@ -250,11 +250,11 @@ describe("토지·건물 파트 이월과세 · 일반건물", () => {
     gbLandArea: "100", gbBuildingArea: "200", gbBuildingFootprintArea: "50", gbTransferLandPricePerSqm: "2,000,000", gbTransferBuildingValue: "200,000,000", gbAcqLandPricePerSqm: "1,000,000", gbAcqBuildingValue: "100,000,000", gbZoneType: "general_residential", ...o,
   });
 
-  it("일반건물 카드 — §77 감면 29,731,500(194,245,800) · §77의2 감면 없음(218,031,000) · 고시일 2년 이전 증여면 배제(117,854,800)", async () => {
+  it("일반건물 카드 — §77 감면 29,731,500(191,272,650) · §77의2 감면 없음(218,031,000) · 고시일 2년 이전 증여면 배제(116,050,900)", async () => {
     const cases: [string, J[], number, number][] = [
-      [NOTICE, [cash(1_000_000_000, NOTICE)], 29_731_500, 194_245_800],
+      [NOTICE, [cash(1_000_000_000, NOTICE)], 29_731_500, 191_272_650],
       [NOTICE, [landComp(1_000_000_000)], 0, 218_031_000],
-      ["2025-06-01", [cash(1_000_000_000, "2025-06-01")], 18_039_000, 117_854_800],
+      ["2025-06-01", [cash(1_000_000_000, "2025-06-01")], 18_039_000, 116_050_900],
     ];
     for (const [notice, reductions, reduction, total] of cases) {
       const { s, m } = await both(form("2027-06-30", [building({ ...taken(notice), reductions })]));
@@ -267,6 +267,6 @@ describe("토지·건물 파트 이월과세 · 일반건물", () => {
     const f = form("2027-06-30", [building({ ...half, ...taken("2025-06-01"), reductions: [cash(1_000_000_000, "2025-06-01")] }), building({ ...half, reductions: [cash(1_000_000_000, "")] })], { assetSplitMode: "fractional", contractTotalPrice: "1000000000" });
     const r = (await post(SINGLE, buildTransferTaxRequestBody(f))).aggregated;
     expect(r.properties.map((p: J) => p.carryoverTaxationDetail.exclusionReason)).toEqual(Array(4).fill("expropriation"));
-    expect(r.totalTax).toBe(117_854_800);
+    expect(r.totalTax).toBe(116_050_900);
   });
 });

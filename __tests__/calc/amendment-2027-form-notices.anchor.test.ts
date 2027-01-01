@@ -113,8 +113,10 @@ describe("주택이 아닌 자산 · 감면", () => {
   });
   it("세액감면 · §97의3은 고지하고 차감형(§99의3)은 고지하지 않는다", () => {
     const withReduction = (type: string, asset = {}) => ids(form("2027-06-01", { householdHousingCount: "3", asset: { reductions: [{ type }], ...asset } }));
-    expect(ids(land("2027-06-01", { reductions: [{ type: "self_farming" }] }))).toEqual(["local_tax_reduction"]);
-    expect(ids(land("2027-06-01", { reductions: [{ type: "public_rental_land" }] }))).toEqual(["local_tax_reduction"]);
+    // 지방소득세 감면 고지는 2030.1.1. 이후 양도부터(지특법 §167의2 — 2029.12.31.까지)
+    expect(ids(land("2027-06-01", { reductions: [{ type: "self_farming" }] }))).toEqual([]);
+    expect(ids(land("2030-01-01", { reductions: [{ type: "self_farming" }] }))).toContain("local_tax_reduction");
+    expect(ids(land("2030-01-01", { reductions: [{ type: "public_rental_land" }] }))).toContain("local_tax_reduction");
     expect(withReduction("rental_97_3")).toEqual(["purchased_rental_apartment"]);
     expect(withReduction("new_99_3")).toEqual([]);
     expect(withReduction("unsold_98_3")).toEqual([]);

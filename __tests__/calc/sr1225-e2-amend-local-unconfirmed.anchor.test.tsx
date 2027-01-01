@@ -19,6 +19,12 @@ import type { AmendmentDetail } from "@/lib/tax-engine/types/transfer-amendment.
 import { runSingle } from "./_helpers/single-multi-route-parity";
 import { C, houseForm, stepIssues, type J } from "./_helpers/sr1225-e2-forms";
 
+// 지방 완화(§103의3⑪)를 끈 전제 — 국세와 지방의 세율이 갈리는 경로의 안전망(helper 머리 주석)
+vi.mock("@/lib/tax-engine/data/local-surcharge-rate-history", async (orig) =>
+  (await import("@/__tests__/tax-engine/_helpers/national-only-relief")).withoutLocalRelief(await orig()));
+vi.mock("@/lib/tax-engine/transfer-amendment-2027", async (orig) =>
+  (await import("@/__tests__/tax-engine/_helpers/national-only-relief")).withWholePeriodAmendmentScope(await orig()));
+
 beforeEach(() => {
   vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never);
 });

@@ -33,7 +33,7 @@ describe("SR1225-76 완화 주택 「모름」", () => {
     const r = await run(mkForm({ assets: [MIX({ surchargeReliefHouse: "unknown" })] }));
     expect(r.tax).toBe(705_060_744);
     expect(r.localTax).toBe(70_506_074);
-    expect(r.result.surchargeReliefReference).toMatchObject({ determinedTax: 557_101_530, localIncomeTax: 70_506_074, totalTax: 627_607_604 });
+    expect(r.result.surchargeReliefReference).toMatchObject({ determinedTax: 557_101_530, localIncomeTax: 55_710_153, totalTax: 612_811_683 });
   });
 });
 

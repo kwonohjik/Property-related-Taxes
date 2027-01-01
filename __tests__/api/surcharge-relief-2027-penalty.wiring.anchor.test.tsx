@@ -42,6 +42,11 @@ import { createHouseEntry } from "@/lib/stores/house-entry-factory";
 import { useMultiTransferStore } from "@/lib/stores/multi-transfer-tax-store";
 import { withIdentityStdInBody } from "../tax-engine/_helpers/mixed-use-identity-std";
 
+// 지방 완화(§103의3⑪)를 끈 전제 — 국세와 지방의 세율이 갈리는 경로의 안전망(helper 머리 주석)
+const localRelief = vi.hoisted(() => ({ on: false }));
+vi.mock("@/lib/tax-engine/data/local-surcharge-rate-history", async (orig) =>
+  (await import("@/__tests__/tax-engine/_helpers/national-only-relief")).withoutLocalRelief(await orig(), () => localRelief.on));
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type J = any;
 const M = 1_000_000;
@@ -132,6 +137,17 @@ describe("화면이 채운 미납세액 — 기납부가 없으면 «자동»", 
     await waitFor(() => expect(document.body.textContent).toContain("가산세 합계"), { timeout: 30_000 });
     return store().formData;
   }
+
+  it("LI2-11 지방 완화(§103의3⑪) 적용 — 지방 41,863,500 · 지방 납부지연 1,261,765 · 총 479,996,005", async () => {
+    // (797,500,000 × 57% − 35,940,000) = 418,635,000의 10% = 41,863,500 · × 0.022% × 137일 = 1,261,765
+    localRelief.on = true;
+    try {
+      const r = await single(f("yes"));
+      expect([r.localIncomeTax, r.localIncomePenalty.total, r.totalTax]).toEqual([41_863_500, 1_261_765, 479_996_005]);
+    } finally {
+      localRelief.on = false;
+    }
+  });
 
   it("버튼을 눌러도 지방소득세 납부지연가산세 1,622,315 · 총 492,319,055 그대로다", async () => {
     const before = await single(f("yes"));
@@ -258,12 +274,12 @@ describe("병기 세액 — 직접 입력한 미납세액은 «낸 세액»을 �
     const LATE = { enablePenalty: true, filingType: "correct", paymentDeadline: "2027-12-31", actualPaymentDate: "2028-06-30" };
     const second = (relief: string, over: object) => form({ transferDate: "2027-10-10", ...household(2), ...LATE, ...over }, [{ ...house(900 * M, 300 * M, relief), ...taken(900 * M) }]);
     // ①의 감면은 완화면 (2,297,500,000 × 55% − 65,940,000) × 15% = 179,652,750 → ②의 남은 한도 20,347,250(원칙이면 0).
-    // ②의 예정신고 세액: «아니오» 336,060,000 → 315,712,750, «예» 246,060,000 → 225,712,750. 국세 182일 · 지방 122일(직접 입력한 지방 미납 = 국세 미납의 10%).
+    // ②의 예정신고 세액: «아니오» 336,060,000 → 315,712,750, «예» 246,060,000 → 225,712,750. 국세 182일 · 지방 122일(지방 미납 = 국세 미납의 10%).
     // 가산세 밖: 결정세액 + 지방소득세 179,324,500 + 농특세 40,000,000 + 농특세 납부지연 162,940
-    const NO = 1_333_745_000 + 199_324_500 + 40_000_000 + 162_940; // 2027년 양도 — 수용 감면 2억의 10%를 지방에서 빼지 않는다
+    const NO = 1_333_745_000 + 179_324_500 + 40_000_000 + 162_940;
     const YES = NO - 90_000_000;
     const cases = [
-      ["no", {}, NO + 12_641_138 + 901_985], // 전액 미납(자동)은 지방 결정세액 차이까지 가산세 기준에 든다
+      ["no", {}, NO + 12_641_138 + 847_373],
       ["no", manual(336_060_000), NO + 12_641_138 + 847_373],
       ["no", manual(286_060_000), NO + 10_639_138 + 713_173], // 5천만원을 냈다
       ["no", manual(346_060_000), NO + 13_041_538 + 874_213], // 1천만원을 더 적었다

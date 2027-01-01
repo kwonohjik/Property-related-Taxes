@@ -50,8 +50,9 @@ describe("단건 (계획서 S-1~S-5 · S-9)", () => {
     expect(r.calculatedTax).toBe(tax);
     // S-9 — 완화돼도 장기보유특별공제는 없다(12년 보유)
     expect(r.longTermHoldingDeduction).toBe(0);
-    // 지방세법에는 완화가 없다
-    expect(r.localIncomeTax).toBe(count === 2 ? 27_256_000 : 32_231_000);
+    // 지방세법 §103의3⑪ — 17,306,000 + 2027년 0.5/1.0%p · 2028년 1.0/1.5%p(2029년부터 2.0/3.0%p)
+    const local = { "2027": [19_793_500, 22_281_000], "2028": [22_281_000, 24_768_500], "2029": [27_256_000, 32_231_000] }[d.slice(0, 4) as "2027"];
+    expect(r.localIncomeTax).toBe(local[count - 2]);
   });
   it("S-5 아님 — 원칙 세율, 고지 없음", () => {
     const r = run("no");
@@ -63,8 +64,8 @@ describe("단건 (계획서 S-1~S-5 · S-9)", () => {
     const r = run(a);
     expect(r.calculatedTax).toBe(272_560_000);
     expect(r.localIncomeTaxDetail).toBeUndefined();
-    expect(r.surchargeReliefReference).toEqual({ determinedTax: 197_935_000, localIncomeTax: 27_256_000, totalTax: 225_191_000 });
-    expect(noticeOf(r)?.text).toContain("225,191,000원");
+    expect(r.surchargeReliefReference).toEqual({ determinedTax: 197_935_000, localIncomeTax: 19_793_500, totalTax: 217_728_500 });
+    expect(noticeOf(r)?.text).toContain("217,728,500원");
   });
   it("완화가 닿지 않는 양도에는 병기도 고지도 없다 — 유예 기간 · 2029년 · 비조정지역 · 1주택 · 미등기", () => {
     for (const o of [
@@ -107,8 +108,8 @@ describe("다건 — §104⑤2호", () => {
     // 기본공제 250만원은 세율이 높은 비완화 주택에서: 5억 × (40%+5%) − 25,940,000 + 397,500,000 × (40%+20%) − 25,940,000
     expect([r1.calculatedTax, r2.calculatedTax]).toEqual([411_620_000, 411_620_000]);
     expect(r1.warnings.some((w) => w.includes("가산율별로"))).toBe(true);
-    // 지방세법 §103의3에는 완화가 없어 두 주택을 합산한다: 520,510,000의 1/10
-    expect([r1.localIncomeTax, r2.localIncomeTax]).toEqual([52_051_000, 52_051_000]);
+    // 지방세법 §103의3⑪도 국세와 같이 가산율별로 따로 계산한다: 411,620,000의 1/10
+    expect([r1.localIncomeTax, r2.localIncomeTax]).toEqual([41_162_000, 41_162_000]);
   });
   it("S-11 과세표준이 완화 4억 9,750만원 · 비완화 4억원이면 197,935,000 + 214,060,000 = 411,995,000", () => {
     const a = A("yes", { transferPrice: 797_500_000 });
@@ -196,7 +197,8 @@ describe("국세 파트 합치기 — 3주택 완화 +10%p와 비사업용 토�
     const kinds = r.splitPartRateClauses?.map((p) => [p.kind, p.rateClause]);
     expect(kinds).toEqual(no.splitPartRateClauses?.map((p) => [p.kind, p.rateClause]));
     expect(kinds).toContainEqual(["non_business_land", "104-1-8"]);
-    expect(r.localIncomeTax).toBe(no.localIncomeTax);
+    // 지방 완화 폭도 국세의 1/10이다(§103의3⑪)
+    expect(no.localIncomeTax - r.localIncomeTax).toBe(Math.floor((no.calculatedTax - r.calculatedTax) / 10));
     expect(r.calculatedTax).toBeLessThan(no.calculatedTax);
   });
 });

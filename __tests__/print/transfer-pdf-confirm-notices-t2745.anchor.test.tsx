@@ -45,6 +45,10 @@ import { BUYER_PAID_TAX_RELIEF_REFERENCE_NOTE } from "@/lib/tax-engine/transfer-
 import { SURCHARGE_RELIEF_RATE_SPLIT_NOTICE } from "@/lib/tax-engine/transfer-surcharge-relief";
 import { NBL_BUILDING_SITE_EXCESS_UNJUDGED_NOTICE } from "@/lib/tax-engine/nbl-confirm-notices";
 
+// 지방 완화(§103의3⑪)를 끈 전제 — 국세와 지방의 세율이 갈리는 경로의 안전망(helper 머리 주석)
+vi.mock("@/lib/tax-engine/data/local-surcharge-rate-history", async (orig) =>
+  (await import("@/__tests__/tax-engine/_helpers/national-only-relief")).withoutLocalRelief(await orig()));
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type J = any;
 
@@ -192,11 +196,10 @@ describe("다건", () => {
     expect(expectParity(c).some((l) => l.includes("답이 자산마다 다릅니다"))).toBe(true);
   });
 
-  // 2027.1.1. 이후 양도는 수용 감면을 지방에서 빼지 않아(지특법 §167의2) 이 고지가 없다 — 국세만 완화되는 2026년 소급분으로 잰다.
   it("지방소득세 세율이 갈리면서 감면이 있음", async () => {
     const c = await renderMulti([
-      house({ surchargeReliefHouse: "yes" }, { transferDate: "2026-06-10", filedFrom2027: "yes" }),
-      form([{ ...LAND, reductions: [EXPROPRIATION] }], { ...threeHouses, transferDate: "2026-09-10", filedFrom2027: "yes" }),
+      house({ surchargeReliefHouse: "yes" }, { transferDate: "2027-02-10" }),
+      form([{ ...LAND, reductions: [EXPROPRIATION] }], { ...threeHouses, transferDate: "2027-09-10" }),
     ]);
     expect(expectParity(c).some((l) => l.includes("감면세액의 10%를 뺀 것으로"))).toBe(true);
   });

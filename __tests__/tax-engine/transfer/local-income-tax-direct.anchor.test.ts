@@ -88,8 +88,8 @@ describe("leaf — 과세표준 4억 9,750만원 (계획서 §3.4 표 5건)", ()
   it("지방 가산율 표 = 개정 전 국세 표 (전 시행일)", () => {
     for (const d of ["2018-03-31", "2018-04-01", "2021-05-31", "2021-06-01", "2027-06-01"]) {
       const tier = MULTI_HOUSE_SURCHARGE_RATE_HISTORY.find((t) => D(d) >= D(t.from));
-      expect(resolveLocalSurchargeAddonRate(D(d), "multi_house_2")).toBe(tier?.multi_house_2 ?? null);
-      expect(resolveLocalSurchargeAddonRate(D(d), "multi_house_3plus")).toBe(tier?.multi_house_3plus ?? null);
+      expect(resolveLocalSurchargeAddonRate(D(d), "multi_house_2", undefined)).toBe(tier?.multi_house_2 ?? null);
+      expect(resolveLocalSurchargeAddonRate(D(d), "multi_house_3plus", undefined)).toBe(tier?.multi_house_3plus ?? null);
     }
   });
 });
@@ -165,12 +165,12 @@ describe("단건 — 국세 가산율만 바뀌면 지방소득세는 그대로�
     expect(before.rentalHousingExceptionDetail?.applied).toBe(true);
     check(before, calculateTransferTax(i, nbl28));
   });
-  it("2027년 이후 양도의 수용 · 대토 감면은 지방에서 빼지 않는다(지특법 §167의2 적용기한)", () => {
+  it("감면이 있으면 국세 감면세액의 10%를 뺀다", () => {
     // SR1225-60 — 전액 §77이면 5호로 중과가 빠진다. 중과가 남는 대토보상 혼합으로 잰다.
     const i = house2({ reductions: [{ type: "public_expropriation", cashCompensation: 400_000_000, bondCompensation: 0, businessApprovalDate: D("2020-01-01") }, { type: "replacement_land_comp", transferCause: "public_expropriation", cashCompensation: 0, replacementLandComp: 300_000_000, businessApprovalDate: D("2020-01-01") }] as TransferTaxInput["reductions"] });
     const r = withRelief(() => calculateTransferTax(i, rates));
     expect(r.reductionAmount).toBeGreaterThan(0);
-    expect(r.localIncomeTax).toBe(27_256_000);
+    expect(r.localIncomeTax).toBe(Math.floor((272_560_000 - r.reductionAmount) / 10));
     expect(r.localIncomeTaxDetail).toMatchObject({ calculatedTax: 27_256_000, determinedTax: r.localIncomeTax });
   });
 });
@@ -207,14 +207,14 @@ describe("다건 — 비교과세(§104⑤ · 지방세법 §103의3⑥)를 국�
     expect(r.localIncomeTax).toBe(21_406_000);
     expect(r.calculatedTax).toBe(154_060_000);
   });
-  it("2027년 이후 수용 · 대토 감면은 지방 세액에서 빼지 않는다 — 10%를 뺐다는 고지도 없다", () => {
+  it("감면이 있으면 지방 세액으로 경로를 다시 고르고 확인 필요를 알린다", () => {
     // SR1225-60 — 전액 §77이면 5호로 중과가 빠진다. 중과가 남는 대토보상 혼합으로 잰다.
     const red = [{ type: "public_expropriation", cashCompensation: 100_000_000, bondCompensation: 0, businessApprovalDate: D("2020-01-01") }, { type: "replacement_land_comp", transferCause: "public_expropriation", cashCompensation: 0, replacementLandComp: 100_000_000, businessApprovalDate: D("2020-01-01") }] as TransferTaxInput["reductions"];
     const items = [item("H", { transferPrice: 200_000_000, acquisitionPrice: 0, reductions: red }), plainLand("L", 200_000_000, "2027-06-01")];
     const r = withRelief(() => agg(2027, items));
     expect(r.reductionAmount).toBeGreaterThan(0);
-    expect(r.localIncomeTax).toBe(15_212_000);
-    expect(r.warnings.some((w) => w.includes("지방소득세는 소득세 감면세액의 10%를 뺀 것으로"))).toBe(false);
+    expect(r.localIncomeTax).toBe(Math.floor((152_120_000 - r.reductionAmount) / 10));
+    expect(r.warnings.some((w) => w.includes("지방소득세는 소득세 감면세액의 10%를 뺀 것으로"))).toBe(true);
     expect(agg(2027, items).warnings.some((w) => w.includes("지방소득세는 소득세 감면세액의 10%"))).toBe(false);
   });
 });
@@ -333,7 +333,9 @@ describe("가산세 · 수정신고", () => {
     expect([known.additionalLocalIncomeTax, localStep(known)]).toEqual([17_256_000, undefined]);
     const after = run({}, "2029-06-01");
     expect([after.additionalLocalIncomeTax, localStep(after)]).toEqual([17_256_000, undefined]);
-    const blank = run({});
+    // 2027년 양도는 국세 · 지방이 함께 완화라 확정값이다. 2026.10.15. 양도는 지방만 2027년에 신고했을 수 있어 참고값이다
+    expect(localStep(run({}))).toBeUndefined();
+    const blank = run({}, "2026-10-15");
     expect(blank.additionalLocalIncomeTax).toBe(17_256_000);
     expect(localStep(blank)?.formula).toContain("확정할 수 없다");
   });

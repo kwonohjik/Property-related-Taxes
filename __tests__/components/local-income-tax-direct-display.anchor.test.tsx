@@ -32,10 +32,10 @@ const run = <T,>(on: boolean, f: () => T): T => {
 };
 
 describe("표시", () => {
-  it("2027년 수용 · 대토 감면은 지방 감면 0 (§167의2 적용기한) · 산식에 직접 적용과 10% 참고값", () => {
+  it("산출 − 감면 = 결정 (감면 있음) · 산식에 직접 적용과 10% 참고값", () => {
     const r = run(true, () => calculateTransferTax(house(true), rates));
     const rows = localTaxRowsOf(r);
-    expect(rows.reduction).toBe(0);
+    expect(rows.reduction).toBeGreaterThan(0);
     expect(rows.calculated - rows.reduction).toBe(rows.determined);
     expect(rows.calculated).toBe(27_256_000);
     const f = localCalculatedTaxFormula(r.determinedTax, 0, r.localIncomeTaxDetail);
@@ -44,7 +44,7 @@ describe("표시", () => {
     expect(f).not.toContain("결정세액");
   });
   it("갈리지 않으면 종전 문구 · 감면 0", () => {
-    const r = calculateTransferTax(house(false), rates);
+    const r = calculateTransferTax(house(true), rates);
     expect(localTaxRowsOf(r)).toEqual({ calculated: r.localIncomeTax, reduction: 0, determined: r.localIncomeTax });
     expect(localCalculatedTaxFormula(r.determinedTax, 0, r.localIncomeTaxDetail)).toContain("× 10%");
   });
