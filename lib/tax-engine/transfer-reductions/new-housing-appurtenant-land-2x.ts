@@ -71,7 +71,7 @@ export const SEPARATE_LAND_TAX_REDUCTION_IDS: ReadonlySet<string> = new Set([
 
 /**
  * 일괄양도(합산) 경로에서 주택 카드에 감면이 적용됐는데 별도 토지 카드가 함께 있으면, 토지 카드가 감면에서 빠진다는 고지(계산 불변).
- * 별도 토지 카드(`propertyType === "land"`)가 있고 아래 둘 중 하나일 때만 낸다.
+ * 감면 카드와 **같은 날 양도한** 별도 토지 카드(`propertyType === "land"`)가 있고 아래 둘 중 하나일 때만 낸다.
  *  - 소득금액 차감형: `incomeDeductionReducibles[i] > 0` — 5년 후 안분(§99의3 · §99 · §98의8 · 하이브리드 5년 후).
  *  - 5년 이내 세액감면: `taxReductionIds[i]`가 있는 카드(`SEPARATE_LAND_TAX_REDUCTION_IDS`) — 2026-11-11 이전에는 고지가 없었다
  *    (실측 §99의2 5년 이내: 한 장 카드 결정세액 0 · 주택+별도 토지 62,681,442, 고지 없음).
@@ -83,20 +83,22 @@ export const SEPARATE_LAND_TAX_REDUCTION_IDS: ReadonlySet<string> = new Set([
  * 둘 다 생략하면 종전과 같이 §99 계열 소득금액 차감 문구다.
  */
 export function separateLandCardReductionNotice(
-  items: ReadonlyArray<{ propertyType?: string; lawChangeNoticeFacts?: { partOfBuildingSale?: true } }>,
+  items: ReadonlyArray<{ propertyType?: string; transferDate?: Date; lawChangeNoticeFacts?: { partOfBuildingSale?: true } }>,
   incomeDeductionReducibles: ReadonlyArray<number>,
   articleIds?: ReadonlyArray<string | undefined>,
   taxReductionIds?: ReadonlyArray<string | undefined>,
 ): string | undefined {
   // 겸용·일반건물의 토지 파트 카드는 별도로 입력한 토지가 아니다 — 겸용의 배율 초과 토지 카드는 감면 대상 여부를 따로 정하고 안내한다(`excess-land-scope.ts`).
-  if (!items.some((i) => i.propertyType === "land" && !i.lawChangeNoticeFacts?.partOfBuildingSale)) return undefined;
+  const lands = items.filter((i) => i.propertyType === "land" && !i.lawChangeNoticeFacts?.partOfBuildingSale);
+  // 연간 합산은 양도일이 다른 건도 한 신고에 모인다 — 감면주택과 다른 날 판 토지는 그 주택과 함께 양도한 부수토지가 아니다.
+  const hasSameDayLand = (i: number) => lands.some((l) => l.transferDate?.getTime() === items[i].transferDate?.getTime());
   type Mech = "deduction" | "tax";
   const entries: { id: string | undefined; mech: Mech }[] = [];
   incomeDeductionReducibles.forEach((v, i) => {
-    if (v > 0) entries.push({ id: articleIds?.[i], mech: "deduction" });
+    if (v > 0 && hasSameDayLand(i)) entries.push({ id: articleIds?.[i], mech: "deduction" });
   });
-  taxReductionIds?.forEach((id) => {
-    if (id !== undefined) entries.push({ id, mech: "tax" });
+  taxReductionIds?.forEach((id, i) => {
+    if (id !== undefined && hasSameDayLand(i)) entries.push({ id, mech: "tax" });
   });
   if (entries.length === 0) return undefined;
 

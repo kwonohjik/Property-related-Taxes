@@ -37,13 +37,13 @@ export interface LocalIncomeTaxDetail {
   tenPercentReference: number;
   /** 국세 눈금 차이 = 지방 기준 결정세액(×10) − 국세 결정세액. 가산세 · 수정신고 · 예정신고가 읽는다 */
   basisDelta: number;
-  /** 2027년 이후 양도라 국세 감면액 일부를 지방에서 빼지 않았다 */
+  /** 2030년 이후 양도라 국세 감면액 일부를 지방에서 빼지 않았다(§167의2 적용기한 경과) */
   reliefSunset?: true;
 }
 
 /**
- * 「지방세특례제한법」 §167의2①②(국세 감면액의 10%)는 2026.12.31.까지다(법률 제12955호 부칙 §2). 개인지방소득세는 소득세 납세의무가
- * 성립하는 때 성립하므로(지방세기본법 §34①7호) **양도일**로 가른다 — 2026년 이전 양도분은 2027년에 계산해도 감면한다.
+ * 「지방세특례제한법」 §167의2(국세 감면액의 10%)는 2029.12.31.까지다(법률 제12955호 부칙 §2 — 법률 제22178호가 2026.12.31.에서 연장).
+ * 개인지방소득세는 소득세 납세의무가 성립하는 때 성립하므로(지방세기본법 §34①7호) **양도일**로 가른다 — 2029년 이전 양도분은 2030년에 계산해도 감면한다.
  * 그 뒤에는 지특법에 자체 조문이 남은 감면만 뺀다: §129(자경) · §131(대토) · §139 · §140 · §140의2(임대) · §143 · §145~§148(미분양 · 신축).
  * §132(수용, ~2018) · §133(개발제한구역, ~2017) · §130(축사, ~2017)은 끝났고 §77의2 · §97의10에 대응하는 조문은 없다.
  * ⚠️ 남는 감면의 금액은 종전처럼 국세 감면액의 10%다 — §129의 자체 산식 · §173 한도는 구현하지 않았다(고지 `local_tax_reduction`).
@@ -54,13 +54,16 @@ const OWN_LOCAL_RELIEF_TYPES: ReadonlySet<string> = new Set([
   "unsold_98_3", "unsold_98_5", "unsold_98_6", "unsold_98_7", "unsold_99_2",
 ]);
 
+/** §167의2 적용기한(2029.12.31.)의 다음 날 — 이 날 이후 양도분은 위 유형만 뺀다. 고지 `local_tax_reduction`이 같은 값을 읽는다. */
+export const LOCAL_RELIEF_EXPIRED_FROM = Date.UTC(2030, 0, 1);
+
 /** 지방소득세에서 뺄 수 있는 국세 감면액. `parts`는 감면 유형별 국세 감면액, `total`은 국세 최종 감면액(한도). */
 export function localReducibleAmount(
   transferDate: Date,
   parts: readonly { type?: string; amount: number }[],
   total: number,
 ): number {
-  if (transferDate.getUTCFullYear() < 2027) return total;
+  if (transferDate.getTime() < LOCAL_RELIEF_EXPIRED_FROM) return total;
   const kept = parts.reduce((sum, p) => sum + (p.type && OWN_LOCAL_RELIEF_TYPES.has(p.type) ? p.amount : 0), 0);
   return Math.min(total, kept);
 }
@@ -123,7 +126,7 @@ export function localIncomeTaxFormula(o: LocalIncomeTaxOutcome, determinedTax: n
     `지방세법 세율을 과세표준에 직접 적용한 산출세액 ${won(d.calculatedTax)}` +
     `${d.reductionAmount > 0 ? ` − 감면 ${won(d.reductionAmount)}` : ""}${penalty}` +
     (d.reliefSunset
-      ? ` (참고: 소득세의 10%는 ${won(d.tenPercentReference)} — 지방세특례제한법 §167의2의 감면은 2026.12.31. 양도분까지다)`
+      ? ` (참고: 소득세의 10%는 ${won(d.tenPercentReference)} — 지방세특례제한법 §167의2의 감면은 2029.12.31. 양도분까지다)`
       : ` (참고: 소득세의 10%는 ${won(d.tenPercentReference)} — 2026.12.22. 개정은 소득세 세율만 바꿨다)`)
   );
 }

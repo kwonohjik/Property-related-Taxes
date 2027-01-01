@@ -153,7 +153,8 @@ export const TRANSFER_AMENDMENT_2027_ADDITIONS: VerificationRule[] = [
     keywordMode: "ALL",
   },
   {
-    // 현행 시행 조문이라 basis 없음. 본문만 대조한다 — 유효기간(부칙)은 조문 API 대상이 아니라 2027.1.1. 직후 직접 확인한다(계획서 V-3).
+    // 현행 시행 조문이라 basis 없음. 본문만 대조한다 — 유효기간(법률 제12955호 부칙 §2 · 제22178호로 2029.12.31.)은 조문 API 대상이 아니라
+    // 다음 기한이 끝나는 2029년 말에 직접 확인한다.
     id: "TRANSFER_AMENDMENT_2027.LOCAL_TAX_REDUCTION",
     citation: "지방세특례제한법 §167의2",
     keywords: ["100분의 10에 해당하는 개인지방소득세를 공제ㆍ감면한다"],
