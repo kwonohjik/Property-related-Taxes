@@ -119,14 +119,6 @@ export const TRANSFER_AMENDMENT_2027_ADDITIONS: VerificationRule[] = [
     keywordMode: "ALL",
   },
   {
-    id: "TRANSFER_AMENDMENT_2027.EXIT_TAX_REENTRY",
-    citation: "소득세법 §118의17 ⑤",
-    keywords: [
-      "출국일부터 5년 후에 국내에 다시 입국한 거주자가",
-    ],
-    keywordMode: "ALL",
-  },
-  {
     id: "TRANSFER_AMENDMENT_2027.CAPITAL_AREA_RELOCATION",
     citation: "조특법 §71의3",
     keywords: [
