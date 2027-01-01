@@ -480,6 +480,8 @@ export function buildAcquisitionTaxBody(form: FormState): Record<string, unknown
     if (form.isSmallHouseFirstHome) body.isSmallHouseFirstHome = true;
     // §36의3①1호 라목 — 2026.1.1. 전 취득이면 엔진이 200만원으로 계산·고지(구간 판정은 엔진 단일 소스)
     if (form.isDepopulationAreaFirstHome) body.isDepopulationAreaFirstHome = true;
+    // §36의3①1호 바목 40세 미만 — 2027.1.1. 전 취득이면 엔진이 고지(구간 판정은 엔진 단일 소스)
+    if (form.isUnder40FirstHome) body.isUnder40FirstHome = true;
     // 종전 §36의3①(2022.6.20. 이전 취득) 소득 요건 — 엔진은 그 구간에서만 읽는다(구간 판정은 엔진 단일 소스)
     if (form.firstHomeIncomeWithin70M) body.firstHomeIncomeWithin70M = true;
   }

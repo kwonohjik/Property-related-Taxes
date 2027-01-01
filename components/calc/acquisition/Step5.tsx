@@ -9,6 +9,9 @@ import { formAcquisitionDate } from "@/lib/calc/acquisition-form-date";
 import { formNeedsGiftWholeValue } from "@/lib/calc/acquisition-gift-std-fields";
 import { resolveFirstHomeRegime } from "@/lib/tax-engine/acquisition-first-home-era";
 import { isFirstHomeSmallTierInForce } from "@/lib/tax-engine/acquisition-first-home-era";
+import { isFirstHomeDepopTierInForce } from "@/lib/tax-engine/acquisition-first-home-era";
+import { firstHomeDepopBasis } from "@/lib/tax-engine/acquisition-first-home-era";
+import { ACQUISITION_FIRST_HOME } from "@/lib/tax-engine/legal-codes/acquisition-first-home";
 import { acquisitionTimingToday } from "@/lib/tax-engine/acquisition-timing";
 import { ACQUISITION } from "@/lib/tax-engine/legal-codes";
 import { agriFieldFlags } from "@/lib/calc/acquisition-agri-fields";
@@ -50,6 +53,7 @@ import {
 const SMALL_TIER_REASON =
   "소형주택 300만원 한도는 2025.1.1. 이후 취득분부터입니다 (법률 제20632호) — 이 취득일은 해당하지 않습니다.";
 const DEPOP_TIER_REASON = `인구감소지역 주택(${ACQUISITION.FIRST_HOME_DEPOP_HOUSE})은 2026.1.1. 이후 취득분부터입니다 — 이 취득일은 해당하지 않습니다.`;
+const UNDER40_TIER_REASON = `40세 미만 300만원 한도(${ACQUISITION_FIRST_HOME.UNDER40})는 2027.1.1. 이후 취득분부터입니다 — 이 취득일은 해당하지 않습니다.`;
 
 interface Step5Props {
   form: FormState;
@@ -86,7 +90,8 @@ export function Step5({
     [form],
   );
   const smallTierInForce = isFirstHomeSmallTierInForce(firstHomeRegime);
-  const depopTierInForce = firstHomeRegime === "small_300_depop";
+  const depopTierInForce = isFirstHomeDepopTierInForce(firstHomeRegime);
+  const under40TierInForce = firstHomeRegime === "small_300_under40";
   const firstHomeUnavailable = firstHomeRegime === "before_36_3" || firstHomeRegime === "sunset";
   const agri = useMemo(() => agriFieldFlags(form), [form]);
   const seomin = useMemo(() => seominFieldFlags(form), [form]);
@@ -109,6 +114,8 @@ export function Step5({
           description={
             firstHomeRegime === "pre_19232"
               ? "지방세특례제한법 §36의3 — 2022.6.20. 이전 취득: 1억5천만원 이하 면제 · 초과 50% 경감"
+              : firstHomeRegime === "small_300_under40"
+                ? "지방세특례제한법 §36의3 — 최대 200만원 (소형·인구감소지역 주택·40세 미만 300만원) · 본인(대한민국 국민)이 거주할 목적으로 취득"
               : firstHomeRegime === "small_300_depop"
                 ? "지방세특례제한법 §36의3 — 최대 200만원 (소형·인구감소지역 주택 300만원) · 본인(대한민국 국민)이 거주할 목적으로 취득"
                 : "지방세특례제한법 §36의3 — 최대 200만원 (소형주택 300만원)"
@@ -125,15 +132,18 @@ export function Step5({
 - **2022.6.21.~**: 본인·배우자 무주택 + **12억 원 이하** → 최대 **200만 원** 감면 (법률 제19232호 부칙 제5조)
 - **2025.1.1.~**: 소형주택(전용 60㎡ 이하·3억 원(수도권 6억 원) 이하 아파트 외 공동주택·도시형 생활주택·다가구 호수) 최대 **300만 원**
 - **2026.1.1.~**: 인구감소지역 주택도 300만 원 · 본인(대한민국 국민)이 거주할 목적 · 2028.12.31.까지
+- **2027.1.1.~**: **40세 미만**인 사람이 취득하는 주택도 300만 원(면적·지역 요건 없음) — 취득일 현재 나이로 판정
 - 미성년자(2021년까지 20세 미만) 취득은 제외
 
 ## 주택이 있어도 「소유한 사실이 없는 경우」로 보는 경우 (§36의3③)
-- 상속으로 받은 주택 공유지분(부속토지 지분 포함)을 모두 처분한 경우
-- 도시지역 밖 또는 면 지역(수도권 제외)의 20년 이상 된 단독주택·85㎡ 이하 단독주택·상속 주택을 가진 사람이 그 지역에 살다가 다른 지역으로 이주한 경우 — 감면 주택 취득 전 또는 취득일부터 3개월 이내에 처분한 경우만
+- 상속으로 받은 주택 공유지분(부속토지 지분 포함)을 모두 처분한 경우 (2027.1.1. 이후 취득분은 취득 전 또는 취득일부터 6개월 이내 처분)
+- 도시지역 밖 또는 면 지역(수도권 제외)의 20년 이상 된 단독주택·85㎡ 이하 단독주택·상속 주택을 가진 사람이 그 지역에 살다가 다른 지역으로 이주한 경우 — 감면 주택 취득 전 또는 취득일부터 3개월(2027.1.1. 이후 취득분은 6개월) 이내에 처분한 경우만
 - 전용면적 20㎡ 이하 주택을 소유하고 있거나 처분한 경우 (둘 이상이면 제외)
 - 시가표준액 100만원 이하 주택을 소유하고 있거나 처분한 경우
 - 전세사기피해주택(§36의4①)을 소유하고 있거나 처분한 경우
 - 임차인으로 1년 이상 상시 거주한 소형주택(①1호, 2억 원·수도권 3억 원 이하)을 2024.1.1.~2025.12.31.에 취득해 이 감면을 받은 경우 (추징된 경우 제외)
+- (2027.1.1. 이후 취득분) 2027.1.1. 전에 취득한 주거용 오피스텔(준주택)을 소유하고 있거나 처분한 경우
+- (2027.1.1. 이후 취득분) 전용 40㎡ 이하·시가표준액 2억 원(수도권 4억 원) 이하인 아파트 외 주택·오피스텔(오피스텔은 2027.1.1. 이후 취득분만)을 감면 주택 취득 전 또는 취득일부터 6개월 이내에 처분한 경우 (둘 이상 처분하면 제외)
 
 ## 추징 사유 (§36의3④)
 - **2026.1.1. 이후 취득**: 취득일부터 **3년 이내** 매각·증여(배우자 지분 제외)·다른 용도(임대 포함) 사용 — 임대인 지위를 승계했고 그 임차인이 계속 거주하며 남은 임대차기간이 1년 이내이면 그 만료일부터 3년
@@ -180,7 +190,7 @@ export function Step5({
             tone="violet"
             size="sm"
             title="인구감소지역 주택 (감면 한도 300만원)"
-            description={`인구감소지역에 있는 주택 — 면적·가액 요건 없음 · 2026.1.1. 이후 취득 (${ACQUISITION.FIRST_HOME_DEPOP_HOUSE})`}
+            description={`인구감소지역에 있는 주택 — 면적·가액 요건 없음 · 2026.1.1. 이후 취득 (${firstHomeDepopBasis(firstHomeRegime)})`}
             checked={form.isDepopulationAreaFirstHome}
             onCheckedChange={(v) => set("isDepopulationAreaFirstHome", v)}
             // 소형주택 토글과 같은 패턴 — 구간 밖에서 켜 둔 값은 끌 수 있게 열어 둔다(엔진은 200만원으로 계산·고지)
@@ -191,9 +201,24 @@ export function Step5({
             <div className={warnBannerCls}>{DEPOP_TIER_REASON} 끄면 이 안내가 사라집니다.</div>
           )}
 
+          {/* 구간 밖이면 숨긴다 — 다른 취득일에서 켜 둔 값은 끌 수 있게 남긴다(엔진은 200만원으로 계산·고지) */}
+          {(under40TierInForce || form.isUnder40FirstHome) && (
+            <ToggleCard
+              tone="violet"
+              size="sm"
+              title="40세 미만 (감면 한도 300만원)"
+              description={`취득일 현재 40세 미만 — 면적·지역 요건 없음 · 2027.1.1. 이후 취득 (${ACQUISITION_FIRST_HOME.UNDER40})`}
+              checked={form.isUnder40FirstHome}
+              onCheckedChange={(v) => set("isUnder40FirstHome", v)}
+            />
+          )}
+          {!under40TierInForce && form.isUnder40FirstHome && (
+            <div className={warnBannerCls}>{UNDER40_TIER_REASON} 끄면 이 안내가 사라집니다.</div>
+          )}
+
           <div className={warnBannerCls}>
             <strong>추징 주의사항</strong><br />
-            {firstHomeRegime === "small_300_depop"
+            {depopTierInForce
               ? "취득일부터 3년 이내 매각·증여하거나 다른 용도(임대 포함)로 사용하면 감면세액이 추징됩니다 (§36의3④)."
               : "취득일부터 3개월 내 상시 거주 시작 + 상시 거주 3년 미만 상태의 매각·증여·다른 용도 사용 금지. 위반 시 감면세액이 추징됩니다 (§36의3④)."}
           </div>

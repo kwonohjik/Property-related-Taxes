@@ -533,6 +533,7 @@ export const acquisitionTaxInputSchema = z.object({
   isSmallHouseFirstHome: z.boolean().optional(),
   /** 지특법 §36의3①1호 라목 인구감소지역 주택 (2026.1.1. 이후 취득) */
   isDepopulationAreaFirstHome: z.boolean().optional(),
+  isUnder40FirstHome: z.boolean().optional(),
 
   // ─── [P1] 다주택·중과 정밀화 ───
   isUrbanRegenerationArea: z.boolean().optional(),
@@ -745,7 +746,7 @@ export const acquisitionTaxInputSchema = z.object({
     });
     if (small) {
       const path = small === "area_missing" || small === "area_over" ? "areaSqm" : small === "metro_missing" ? "isMetropolitanRegion" : "reportedPrice";
-      issue([path], smallHouseIssueMessage(small, d.isMetropolitanRegion));
+      issue([path], smallHouseIssueMessage(small, d.isMetropolitanRegion, d.balancePaymentDate || undefined));
     }
   }
   if (d.propertyType === "housing" && (d.wholeHouseStandardValue ?? 0) > 0 && d.isMetropolitanRegion === undefined)

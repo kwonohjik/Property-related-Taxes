@@ -9,12 +9,13 @@
  * | 2020.7.10.~2022.6.20. | 종전 ①: 합산소득 7천만원 이하 · 3억(수도권 4억) 이하 · 1.5억 이하 면제 · 초과 50% |
  * | 2022.6.21.~2024.12.31. | 12억 · 200만원 (법률 제19232호 부칙 제5조) |
  * | 2025.1.1.~2025.12.31. | + ①1호 소형주택 300만원 (법률 제20632호) |
- * | 2026.1.1.~2028.12.31. | + ①1호 라목 인구감소지역 (법률 제21309호) |
+ * | 2026.1.1.~2026.12.31. | + ①1호 라목 인구감소지역 (법률 제21309호) |
+ * | 2027.1.1.~2028.12.31. | + ①1호 바목 40세 미만 · 인구감소지역은 마목 (법률 제22178호) |
  * | 2029.1.1.~ | 현행 ① 「2028년 12월 31일까지」 경과 |
  *
  * 화면(`components/calc/acquisition/Step5.tsx` — PR-2)도 이 파일을 직접 import한다 — 구간 재정의 금지.
  */
-import { ACQUISITION, ACQUISITION_CONST } from "./legal-codes";
+import { ACQUISITION, ACQUISITION_CONST, ACQUISITION_FIRST_HOME, ACQUISITION_FIRST_HOME_CONST } from "./legal-codes";
 import { applyRate } from "./tax-utils";
 
 export type FirstHomeRegime =
@@ -23,6 +24,7 @@ export type FirstHomeRegime =
   | "cap_200"
   | "small_300"
   | "small_300_depop"
+  | "small_300_under40"
   | "sunset";
 
 /** 취득일(YYYY-MM-DD) → §36의3 구간. 경계 당일은 새 체계(부칙 「이후」). */
@@ -32,13 +34,24 @@ export function resolveFirstHomeRegime(acquisitionDate: string): FirstHomeRegime
   if (d < ACQUISITION_CONST.FIRST_HOME_19232_FROM) return "pre_19232";
   if (d < ACQUISITION_CONST.FIRST_HOME_SMALL_FROM) return "cap_200";
   if (d < ACQUISITION_CONST.FIRST_HOME_DEPOP_FROM) return "small_300";
-  if (d <= ACQUISITION_CONST.FIRST_HOME_UNTIL) return "small_300_depop";
+  if (d < ACQUISITION_FIRST_HOME_CONST.FROM_22178) return "small_300_depop";
+  if (d <= ACQUISITION_CONST.FIRST_HOME_UNTIL) return "small_300_under40";
   return "sunset";
 }
 
 /** ①1호 소형주택(300만원) 구간인가 — 2025.1.1. 이후 · 일몰 전 */
 export function isFirstHomeSmallTierInForce(regime: FirstHomeRegime): boolean {
-  return regime === "small_300" || regime === "small_300_depop";
+  return regime === "small_300" || isFirstHomeDepopTierInForce(regime);
+}
+
+/** ①1호 인구감소지역(2026년 라목 · 2027년 마목) 구간인가 — 2026.1.1. 이후 · 일몰 전 */
+export function isFirstHomeDepopTierInForce(regime: FirstHomeRegime): boolean {
+  return regime === "small_300_depop" || regime === "small_300_under40";
+}
+
+/** 인구감소지역 목 표기 — 취득일이 2027.1.1. 이후면 마목(40세 미만·오피스텔 신설로 목 이동) */
+export function firstHomeDepopBasis(regime: FirstHomeRegime): string {
+  return regime === "small_300_under40" ? ACQUISITION_FIRST_HOME.DEPOP_HOUSE_2027 : ACQUISITION.FIRST_HOME_DEPOP_HOUSE;
 }
 
 /** ① 「유상거래(부담부증여는 제외한다)」 — 엔진이 생애최초 감면을 판정하는 취득원인 */
@@ -77,9 +90,12 @@ export function smallHouseRequirementIssue(p: {
 }
 
 /** 위반 사유 문구 — ⑧·⑫·엔진 고지 공용 */
-export function smallHouseIssueMessage(issue: SmallHouseIssue, isMetropolitanRegion?: boolean): string {
+export function smallHouseIssueMessage(issue: SmallHouseIssue, isMetropolitanRegion?: boolean, acquisitionDate?: string): string {
   const basis = ACQUISITION.FIRST_HOME_SMALL_REDUCTION;
-  const depopHint = ` 2026.1.1. 이후 취득한 인구감소지역 주택이면 「인구감소지역 주택 (라목)」을 쓰세요 (${ACQUISITION.FIRST_HOME_DEPOP_HOUSE}).`;
+  const depopHint =
+    acquisitionDate !== undefined && acquisitionDate.slice(0, 10) >= ACQUISITION_FIRST_HOME_CONST.FROM_22178
+      ? ` 인구감소지역 주택이면 「인구감소지역 주택 (마목)」, 40세 미만이면 「40세 미만 (바목)」을 쓰세요 (${ACQUISITION_FIRST_HOME.DEPOP_HOUSE_2027} · ${ACQUISITION_FIRST_HOME.UNDER40}).`
+      : ` 2026.1.1. 이후 취득한 인구감소지역 주택이면 「인구감소지역 주택 (라목)」을 쓰세요 (${ACQUISITION.FIRST_HOME_DEPOP_HOUSE}).`;
   switch (issue) {
     case "area_missing":
       return `소형주택(가~다목)은 전용 60㎡ 이하가 요건입니다 — 「물건 상세」에 전용면적을 입력하세요 (${basis})`;
@@ -98,8 +114,8 @@ export interface FirstHomeEligibility {
   isEligible: boolean;
   /** 감면 한도 — 종전 구간은 한도가 없어 undefined (면제 또는 50%) */
   maxReductionAmount?: number;
-  /** 300만원 한도 근거 — 가~다목 소형주택 / 라목 인구감소지역 (둘 다 충족이면 가~다) */
-  smallTierBasis?: "small_house" | "depopulation_area";
+  /** 300만원 한도 근거 — 가~다목 소형주택 / 인구감소지역 / 40세 미만 (여럿 충족이면 앞의 것) */
+  smallTierBasis?: "small_house" | "depopulation_area" | "under_40";
   warnings: string[];
 }
 
@@ -135,8 +151,10 @@ export function judgeFirstHomeEligibility(args: {
   incomeWithin70M?: boolean;
   /** ①1호 가~다목 소형주택 토글 — 면적·가액을 `smallHouseRequirementIssue`로 대조 */
   isSmallHouseFirstHome?: boolean;
-  /** ①1호 라목 인구감소지역 주택 토글 — 2026.1.1. 이후 취득만 */
+  /** ①1호 인구감소지역 주택(2026년 라목 · 2027년 마목) 토글 — 2026.1.1. 이후 취득만 */
   isDepopulationAreaFirstHome?: boolean;
+  /** ①1호 바목 — 취득일 현재 40세 미만 토글 — 2027.1.1. 이후 취득만 */
+  isUnder40FirstHome?: boolean;
   /** 전용면적 (㎡) — 가~다목 60㎡ 요건 */
   areaSqm?: number;
 }): FirstHomeEligibility {
@@ -202,17 +220,25 @@ export function judgeFirstHomeEligibility(args: {
       `소형주택 300만원 한도는 2025.1.1. 이후 취득분부터입니다 (${ACQUISITION.FIRST_HOME_20632_APPLICATION}) — 200만원 한도로 계산했습니다.`,
     );
   }
-  // ①1호 라목 — 인구감소지역 주택 (2026.1.1. 이후 취득)
-  const depopInForce = regime === "small_300_depop";
+  // ①1호 — 인구감소지역 주택 (2026.1.1. 이후 취득)
+  const depopInForce = isFirstHomeDepopTierInForce(regime);
   const depopMet = args.isDepopulationAreaFirstHome === true && depopInForce;
-  // ①1호 가~다목 — 면적·가액 대조(모순이면 200만원 + 고지 · 라목을 충족하면 라목 300만원)
+  const depopItem = regime === "small_300_under40" ? "마목" : "라목";
+  // ①1호 바목 — 40세 미만 (2027.1.1. 이후 취득)
+  const under40InForce = regime === "small_300_under40";
+  const under40Met = args.isUnder40FirstHome === true && under40InForce;
+  // ①1호 가~다목 — 면적·가액 대조(모순이면 200만원 + 고지 · 다른 목을 충족하면 그 목 300만원)
   let smallHouseMet = false;
   if (args.isSmallHouseFirstHome && smallInForce) {
     const issue = smallHouseRequirementIssue(args);
     if (issue) {
       warnings.push(
-        `소형주택(가~다목) 요건 불충족 — ${smallHouseIssueMessage(issue, args.isMetropolitanRegion)} — ${
-          depopMet ? "인구감소지역 주택(라목)으로 300만원 한도를 적용했습니다." : "200만원 한도로 계산했습니다."
+        `소형주택(가~다목) 요건 불충족 — ${smallHouseIssueMessage(issue, args.isMetropolitanRegion, args.acquisitionDate)} — ${
+          depopMet
+            ? `인구감소지역 주택(${depopItem})으로 300만원 한도를 적용했습니다.`
+            : under40Met
+              ? "40세 미만(바목)으로 300만원 한도를 적용했습니다."
+              : "200만원 한도로 계산했습니다."
         }`,
       );
     } else {
@@ -224,6 +250,18 @@ export function judgeFirstHomeEligibility(args: {
       `인구감소지역 주택(${ACQUISITION.FIRST_HOME_DEPOP_HOUSE})은 2026.1.1. 이후 취득분부터입니다 (${ACQUISITION.FIRST_HOME_21309_APPLICATION}) — 200만원 한도로 계산했습니다.`,
     );
   }
+  if (args.isUnder40FirstHome && !under40InForce) {
+    warnings.push(
+      `40세 미만인 사람의 300만원 한도(${ACQUISITION_FIRST_HOME.UNDER40})는 2027.1.1. 이후 취득분부터입니다 (${ACQUISITION_FIRST_HOME.APPLICATION_22178}) — ${
+        smallHouseMet || depopMet ? "이 근거는 적용하지 않았습니다." : "200만원 한도로 계산했습니다."
+      }`,
+    );
+  }
+  if (under40Met) {
+    warnings.push(
+      `40세 미만 300만원 한도(${ACQUISITION_FIRST_HOME.UNDER40}) — 취득일 현재 나이로 판정했습니다. 행정안전부 「생애최초 주택 구입에 대한 취득세 감면 운영기준」(고시 제2026-3호)은 2027년 개정 전이라 나이 판정 기준을 정하고 있지 않습니다(확인 필요).`,
+    );
+  }
   if (depopInForce) {
     warnings.push(
       `2026.1.1. 이후 취득은 본인이 대한민국 국민이고 본인이 거주할 목적으로 취득해야 감면합니다 (${ACQUISITION.FIRST_HOME_REDUCTION}① · ${ACQUISITION.FIRST_HOME_21309_APPLICATION}①) — 이 계산은 두 요건을 갖춘 것으로 보고 감면했습니다.`,
@@ -232,8 +270,8 @@ export function judgeFirstHomeEligibility(args: {
   warnings.push(`생애최초 주택 취득 감면 적용. ${clawbackNotice(args.acquisitionDate)}`);
   return {
     isEligible: true,
-    maxReductionAmount: smallHouseMet || depopMet ? C.FIRST_HOME_MAX_REDUCTION_SMALL : C.FIRST_HOME_MAX_REDUCTION,
-    smallTierBasis: smallHouseMet ? "small_house" : depopMet ? "depopulation_area" : undefined,
+    maxReductionAmount: smallHouseMet || depopMet || under40Met ? C.FIRST_HOME_MAX_REDUCTION_SMALL : C.FIRST_HOME_MAX_REDUCTION,
+    smallTierBasis: smallHouseMet ? "small_house" : depopMet ? "depopulation_area" : under40Met ? "under_40" : undefined,
     warnings,
   };
 }

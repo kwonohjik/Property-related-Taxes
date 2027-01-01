@@ -113,3 +113,22 @@ describe("⑤ 인구감소지역 주택(§36의3①1호 라목) 토글 — 2026.
     expect(smallCard).not.toContain("또는 인구감소지역 주택");
   });
 });
+
+describe("⑤ 40세 미만(§36의3①1호 바목) 토글 — 2027.1.1. 이후 취득만", () => {
+  const under40 = (c: HTMLElement) => within(c).queryByRole("switch", { name: /^40세 미만/ });
+
+  it("잔금 2026-12-31 → 없음 · 2027-01-01 → 있음 · 인구감소지역은 마목", () => {
+    const before = step5(form({ balancePaymentDate: "2026-12-31" }));
+    expect(under40(before)).toBeNull();
+    expect(before.textContent).toContain("§36의3①1호 라목");
+    const after = step5(form({ balancePaymentDate: "2027-01-01" }));
+    expect(under40(after)).not.toBeNull();
+    expect(after.textContent).toContain("§36의3①1호 마목");
+  });
+
+  it("구간 밖에서 켜 둔 값 → 토글 + 안내", () => {
+    const c = step5(form({ balancePaymentDate: "2026-12-31", isUnder40FirstHome: true }));
+    expect(under40(c)).not.toBeNull();
+    expect(c.textContent).toContain("2027.1.1. 이후 취득분부터입니다");
+  });
+});

@@ -165,6 +165,8 @@ export interface SurchargeCheckInput {
   isSmallHouseFirstHome?: boolean;
   /** §36의3①1호 라목 인구감소지역 주택 (2026.1.1. 이후 취득분만 300만원) */
   isDepopulationAreaFirstHome?: boolean;
+  /** §36의3①1호 바목 40세 미만 (2027.1.1. 이후 취득분만) */
+  isUnder40FirstHome?: boolean;
   /** 취득 지분율 (0~1) — 1 미만이면 §36의3② 공동취득 총 감면액 한도를 본다 */
   acquisitionOwnershipShare?: number;
 }

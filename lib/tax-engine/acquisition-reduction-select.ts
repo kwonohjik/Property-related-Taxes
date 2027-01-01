@@ -201,7 +201,9 @@ function collectOtherCandidates(
         ? "생애최초 감면 (소형주택 300만 한도)"
         : firstHomeInfo.smallTierBasis === "depopulation_area"
           ? "생애최초 감면 (인구감소지역 300만 한도)"
-          : "생애최초 감면",
+          : firstHomeInfo.smallTierBasis === "under_40"
+            ? "생애최초 감면 (40세 미만 300만 한도)"
+            : "생애최초 감면",
       formula,
       reductionRate,
     });

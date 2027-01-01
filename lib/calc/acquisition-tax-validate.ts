@@ -135,7 +135,7 @@ export function validateAcquisitionCrossFields(
       acquisitionValue: reductionWholeHouseValue(formReportedPrice(form), formWholeHouseShare(form)),
       isMetropolitanRegion: form.isMetropolitanRegion,
     });
-    if (small) return smallHouseIssueMessage(small, form.isMetropolitanRegion);
+    if (small) return smallHouseIssueMessage(small, form.isMetropolitanRegion, formAcquisitionDate(form) ?? acquisitionTimingToday());
   }
 
   // ── step 5 (감면) — 출산·양육(지특법 §36의5①): 출산일 없이는 기간 요건을 판정할 수 없다 (⑫와 같은 술어) ──

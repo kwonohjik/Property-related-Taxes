@@ -407,6 +407,8 @@ export interface AcquisitionTaxInput extends RentalReductionInput, ReplacementRe
    * 생애최초 인구감소지역 주택 (지방세특례제한법 §36의3①1호 라목 · 2026.1.1. 이후 취득) — 면적·가액 요건 없이 300만원
    */
   isDepopulationAreaFirstHome?: boolean;
+  /** 생애최초 취득일 현재 40세 미만 (지특법 §36의3①1호 바목 · 2027.1.1. 이후 취득) — 300만원 한도 */
+  isUnder40FirstHome?: boolean;
 
   // ─── [P1] 다주택·중과 정밀화 ───
   /** [P1-4] 정비구역(재개발·재건축·소규모정비) 소재 여부 — 1억/2억 이하 중과 배제 시 제외 */
@@ -679,7 +681,7 @@ export interface SurchargeDecision {
     /** §36의3 연혁 구간 (`acquisition-first-home-era.ts`) */
     regime?: FirstHomeRegime;
     /** 300만원 한도 근거 — ①1호 가~다목 소형주택 / 라목 인구감소지역 */
-    smallTierBasis?: "small_house" | "depopulation_area";
+    smallTierBasis?: "small_house" | "depopulation_area" | "under_40";
     /** 감면 요건 충족으로 적용하지 않은 §13의2① 다주택 중과세율(지특법 §36의3① 괄호) */
     liftedSurchargeRate?: number;
     warnings: string[];          // 추징 주의사항

@@ -14,7 +14,7 @@ export function calcFirstHomeReduction(
   input: Pick<SurchargeCheckInput,
     | "isFirstHome" | "propertyType" | "acquisitionCause" | "acquisitionValue" | "acquisitionTax"
     | "acquisitionDate" | "balanceDate" | "isMetropolitanRegion" | "firstHomeIncomeWithin70M" | "isSmallHouseFirstHome"
-    | "isDepopulationAreaFirstHome" | "areaSqm" | "acquisitionOwnershipShare" | "acquiredBy"
+    | "isDepopulationAreaFirstHome" | "isUnder40FirstHome" | "areaSqm" | "acquisitionOwnershipShare" | "acquiredBy"
     | "isHouseLandOnly" | "standardValue" | "wholeHouseStandardValue"
   >,
 ): ExtendedSurchargeDecision["firstHomeReduction"] {
@@ -62,6 +62,7 @@ export function calcFirstHomeReduction(
     incomeWithin70M: input.firstHomeIncomeWithin70M,
     isSmallHouseFirstHome: input.isSmallHouseFirstHome,
     isDepopulationAreaFirstHome: input.isDepopulationAreaFirstHome,
+    isUnder40FirstHome: input.isUnder40FirstHome,
     areaSqm: input.areaSqm,
   });
   if (!judged.isEligible) {
@@ -78,6 +79,9 @@ export function calcFirstHomeReduction(
     const total = maxReductionAmount;
     maxReductionAmount = applyRate(total, share);
     warnings.push(`공동취득 — 그 주택의 총 감면액 한도 ${total.toLocaleString("ko-KR")}원에 취득 지분 ${share}를 곱한 ${maxReductionAmount.toLocaleString("ko-KR")}원이 이 취득자의 한도입니다. 다른 공동취득자가 감면을 받는지와 관계없습니다 (${ACQUISITION.FIRST_HOME_JOINT_CAP} · 조세심판원 2025지2487).`);
+    if (judged.smallTierBasis === "under_40") {
+      warnings.push("공동취득자 가운데 40세 이상인 사람이 있을 때 300만원 총 한도를 어떻게 나누는지는 법문이 따로 정하지 않았습니다 — 이 취득자의 지분 비례 한도로 계산했습니다(확인 필요).");
+    }
   }
 
   // §36의3① 단서 「취득자가 미성년자인 경우는 제외한다」(2022.1.1.~ · 그 전은 「20세 미만」) — 입력 칸이 없어 성년 취득으로 계산(리뷰 AR-10)

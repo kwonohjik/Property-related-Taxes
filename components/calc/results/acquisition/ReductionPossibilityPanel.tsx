@@ -63,7 +63,9 @@ export function reductionPossibilityItems(result: AcquisitionTaxResult, isIndivi
         : {
             id: "first_home",
             label: "생애최초 주택 감면",
-            description: "본인·배우자 모두 무주택이면 최대 200만원(소형 300만원) 감면",
+            description: firstHomeRegime === "small_300_under40"
+              ? "본인·배우자 모두 무주택이면 최대 200만원(소형·인구감소지역·40세 미만 300만원) 감면"
+              : "본인·배우자 모두 무주택이면 최대 200만원(소형 300만원) 감면",
             step: 5,
             badge: "최대 200만원",
           },
