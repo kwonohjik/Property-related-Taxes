@@ -21,7 +21,7 @@ import type {
 import { TaxCalculationError, TaxErrorCode } from "@/lib/tax-engine/tax-errors";
 import { STOCK_EXIT_TAX_CONSTS } from "@/lib/tax-engine/legal-codes/stock";
 import { applyRate } from "@/lib/tax-engine/tax-utils";
-import { calcBucketTax, calcLocalIncomeTaxTable, floorTen } from "./exit-tax-bucket";
+import { applyLocalCredit, calcBucketTax, calcLocalIncomeTaxTable, floorTen } from "./exit-tax-bucket";
 
 const BUCKET_ORDER: readonly ExitTaxRateBucket[] = ["clause1", "clause2a", "clause2b"];
 
@@ -179,6 +179,8 @@ export function calcBuckets(input: ExitTaxInput, taxedDetails: ExitTaxHoldingRes
 }
 
 export type MultiBucketLocalTax = {
+  /** 주값의 세액공제 전 합(지방 산출세액) — 아래 세 값은 모두 세액공제를 뺀 값이다 */
+  calculated: number;
   /** 주값 — 1호 구분은 소득세 산출세액의 10%, 2호 구분은 지방세법 §103의3⑧ 표를 그 구분 과세표준에 직독 (구분별 10원 미만 절사 후 합) */
   primary: number;
   /** 참고값 — 모든 구분을 소득세 산출세액의 10%로 본 값 (구분별 10원 미만 절사 후 합) */
@@ -191,7 +193,11 @@ export type MultiBucketLocalTax = {
  * 구분별 지방소득세. 지방세법 §103의3⑧은 호 구분이 없는 단일표이고 구분 간 적용 방식(구분별 vs 합산 과세표준)도
  * 명시하지 않는다 — 사용자 결정 C-5에 따라 구분별을 주값으로 하고 합산 직독은 비교값으로 고지한다(확인 필요).
  */
-export function calcMultiBucketLocalTax(details: ExitTaxBucketDetail[]): MultiBucketLocalTax {
+export function calcMultiBucketLocalTax(
+  details: ExitTaxBucketDetail[],
+  /** 소득세에서 공제한 금액 합계 — 지특법 §167의2①의 10%를 세 비교값에서 똑같이 한 번 뺀다 */
+  incomeTaxCredit = 0,
+): MultiBucketLocalTax {
   let primary = 0;
   let alternative = 0;
   for (const d of details) {
@@ -200,9 +206,13 @@ export function calcMultiBucketLocalTax(details: ExitTaxBucketDetail[]): MultiBu
     primary += d.bucket === "clause1" ? tenth : calcLocalIncomeTaxTable(d.taxBase);
   }
   return {
-    primary,
-    alternative,
-    aggregateTable: calcLocalIncomeTaxTable(details.reduce((s, d) => s + d.taxBase, 0)),
+    calculated: primary,
+    primary: applyLocalCredit(primary, incomeTaxCredit),
+    alternative: applyLocalCredit(alternative, incomeTaxCredit),
+    aggregateTable: applyLocalCredit(
+      calcLocalIncomeTaxTable(details.reduce((s, d) => s + d.taxBase, 0)),
+      incomeTaxCredit,
+    ),
   };
 }
 
@@ -210,12 +220,14 @@ export function calcMultiBucketLocalTax(details: ExitTaxBucketDetail[]): MultiBu
 export function multiBucketNotices(
   details: ExitTaxBucketDetail[],
   local: MultiBucketLocalTax,
+  /** 지방소득세 고지 끝에 덧붙이는 문장(경정 세액공제가 있을 때) */
+  localSuffix = "",
 ): string[] {
   const notices = [
     `과세 구분이 둘 이상이라 §118의10④ 기본공제 250만원을 구분별로 나눈 값(${details
       .map((d) => `${BUCKET_LABEL[d.bucket]} ${d.basicDeductionAllocated.toLocaleString("ko-KR")}원`)
       .join(", ")})으로 계산했습니다 — 법령에 구분별 배분 규정이 없어 입력값 기준이며, 배분에 따라 산출세액이 달라집니다`,
-    `지방소득세는 구분별로 계산했습니다(1호 구분은 소득세 산출세액의 10%, 2호 구분은 지방세법 §103의3⑧ 표를 그 구분 과세표준에 적용) ${local.primary.toLocaleString("ko-KR")}원 — §103의3⑧ 표를 합산 과세표준에 한 번 적용하면 ${local.aggregateTable.toLocaleString("ko-KR")}원, 모두 소득세 산출세액의 10%로 보면 ${local.alternative.toLocaleString("ko-KR")}원으로 달라지므로 확인 필요`,
+    `지방소득세는 구분별로 계산했습니다(1호 구분은 소득세 산출세액의 10%, 2호 구분은 지방세법 §103의3⑧ 표를 그 구분 과세표준에 적용) ${local.primary.toLocaleString("ko-KR")}원 — §103의3⑧ 표를 합산 과세표준에 한 번 적용하면 ${local.aggregateTable.toLocaleString("ko-KR")}원, 모두 소득세 산출세액의 10%로 보면 ${local.alternative.toLocaleString("ko-KR")}원으로 달라지므로 확인 필요${localSuffix}`,
   ];
   if (details.some((d) => d.bucket === "clause1")) {
     notices.push(

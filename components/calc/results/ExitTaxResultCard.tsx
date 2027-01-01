@@ -171,6 +171,8 @@ export function ExitTaxResultCard({ result }: ExitTaxResultCardProps) {
   const showBuckets = shouldShowBucketBreakdown(result);
   const multiBucket = isMultiBucketResult(result);
   const hasLocalAlt = result.localIncomeTaxAlternative !== undefined;
+  // 지특법 §167의2① — 2호·혼합의 지방 세액공제 echo가 있으면 «산출 − 공제 = 납부» 3줄로 보인다(화면에서 다시 계산하지 않는다)
+  const hasLocalCredit = (result.localIncomeTaxCredit ?? 0) > 0;
   const hasExcluded = result.foreignExclusion?.applied === true;
   // 종목별 실제 양도(PR-7b) 엔진 echo — 있을 때만 근거 섹션과 종목별 산식 라벨을 쓴다(전역 입력·옛 이력은 종전 라벨·마크업 그대로)
   const hasLots = hasActualTransferEcho(result);
@@ -252,16 +254,42 @@ export function ExitTaxResultCard({ result }: ExitTaxResultCardProps) {
         {hasLocalAlt ? (
           <>
             {/* 지방세법 §103의3⑧ 표는 호 구분이 없어 2호 세율(10%·20%)과 어긋날 수 있다 — 주값과 참고값을 둘 다 보인다(확인 필요) */}
+            {hasLocalCredit ? (
+              <>
+                <Row
+                  label={
+                    multiBucket
+                      ? "지방 산출세액 = 1호 구분은 산출세액 × 10%, 2호 구분은 지방세법 §103의3⑧ 표 — 구분별 10원 미만 절사의 합"
+                      : "지방 산출세액 = 과세표준에 지방세법 §103의3⑧ 표 적용"
+                  }
+                  value={result.localIncomeTaxBeforeCredit!}
+                />
+                <Row
+                  label="지방소득세 세액공제 = (조정공제 + 외국납부세액공제 + 비거주자 세액공제) × 10% (지방세특례제한법 §167의2①)"
+                  value={result.localIncomeTaxCredit!}
+                  indent
+                />
+                <Row
+                  label="지방소득세 = 지방 산출세액 − 지방소득세 세액공제 (0보다 작으면 0 · 10원 미만 절사)"
+                  value={result.localIncomeTax}
+                />
+              </>
+            ) : (
+              <Row
+                label={
+                  multiBucket
+                    ? "지방소득세 = 1호 구분은 산출세액 × 10%, 2호 구분은 지방세법 §103의3⑧ 표 적용 (구분별 10원 미만 절사의 합)"
+                    : "지방소득세 = 과세표준에 지방세법 §103의3⑧ 표 적용 (10원 미만 절사)"
+                }
+                value={result.localIncomeTax}
+              />
+            )}
             <Row
               label={
-                multiBucket
-                  ? "지방소득세 = 1호 구분은 산출세액 × 10%, 2호 구분은 지방세법 §103의3⑧ 표 적용 (구분별 10원 미만 절사의 합)"
-                  : "지방소득세 = 과세표준에 지방세법 §103의3⑧ 표 적용 (10원 미만 절사)"
+                hasLocalCredit
+                  ? "참고: (산출세액 − 경정 공제) × 10%로 본 지방소득세 (10원 미만 절사)"
+                  : "참고: 산출세액 × 10%로 본 지방소득세 (10원 미만 절사)"
               }
-              value={result.localIncomeTax}
-            />
-            <Row
-              label="참고: 산출세액 × 10%로 본 지방소득세 (10원 미만 절사)"
               value={result.localIncomeTaxAlternative!}
               indent
               sub="지방세법 §103의3⑧ 표가 호 구분 없는 단일표라 두 값이 다를 수 있습니다 — 확인 필요"
@@ -333,7 +361,9 @@ export function ExitTaxResultCard({ result }: ExitTaxResultCardProps) {
               <Row
                 label={
                   hasLots
-                    ? "조정공제 (§118의12①) = 세율 구분별 조정공제의 합"
+                    ? from2027
+                      ? "조정공제 (§118의12①) = 세율 구분별 조정공제의 합"
+                      : "조정공제 (§118의12①) = 산출세액 − (과세표준 − 실제 양도 하락분 합)에 대한 산출세액"
                     : "조정공제 (§118의12①) = (출국일 양도가액 − 실제 양도가액) × §118의11 세율 — 출국일 기준 산출세액 − 실제 양도가액 기준 산출세액"
                 }
                 value={result.adjustmentDeduction!}

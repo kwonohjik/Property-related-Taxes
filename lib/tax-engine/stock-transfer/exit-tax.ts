@@ -44,7 +44,7 @@ import { toKrwExact } from "./exit-tax-fx";
 import { fxRateProblem } from "./exit-tax-fx";
 import { TaxCalculationError } from "@/lib/tax-engine/tax-errors";
 import { TaxErrorCode } from "@/lib/tax-engine/tax-errors";
-import { calcLocalIncomeTaxTable, floorTen } from "./exit-tax-bucket";
+import { applyLocalCredit, calcLocalIncomeTaxTable, floorTen } from "./exit-tax-bucket";
 import { calcStockLocalIncomeTax } from "./stock-transfer-helpers";
 import { calcBuckets } from "./exit-tax-multi-bucket";
 import { assertHoldingActualInputs } from "./exit-tax-actual-transfer";
@@ -496,15 +496,21 @@ export function calculateExitTax(input: ExitTaxInput): ExitTaxResult {
   // 즉시 납부 케이스: (경정 후 세액 or 산출세액) × 10%
   const taxForLocal = finalTaxAfterAdjustment ?? incomeTax;
   // 2호(국외주식)는 지방세법 §103의3⑧ 표를 과세표준에 직독한 값이 주값이고 소득세 10%는 참고값이다(C-5, V-3).
-  // 1호는 종전 그대로 — 소득세 표의 정확히 10%와 같다. 구분이 둘 이상이면 구분별로 계산해 더한다.
-  const multiLocal = isMultiBucket ? calcMultiBucketLocalTax(calc.details) : undefined;
-  const localIncomeTax = multiLocal
-    ? multiLocal.primary
+  // 1호는 소득세 표의 정확히 10%와 같다. 구분이 둘 이상이면 구분별로 계산해 더한다.
+  // 세 경로 모두 지방세법 §103의2 순서: 지방 산출세액 → 경정 공제(조정·외국납부·비거주자) 합계의 10%(지특법 §167의2①) → 10원 미만 절사.
+  const incomeTaxCredit = incomeTax - taxForLocal; // 한도·0 하한까지 반영된 실제 공제액
+  const multiLocal = isMultiBucket ? calcMultiBucketLocalTax(calc.details, incomeTaxCredit) : undefined;
+  /** 2호·혼합의 세액공제 전 지방 산출세액 (1호 단일은 화면이 종전 라벨을 쓰므로 싣지 않는다) */
+  const localBeforeCredit = multiLocal
+    ? multiLocal.calculated
     : isClause2
       ? calcLocalIncomeTaxTable(taxBase)
-      : // 1호 — 지방세법 §103의2 순서: 지방 산출세액(§103의3⑧ = 산출세액의 1/10) − 경정 공제(조정·외국납부·비거주자)의 10%
-        //        (지특법 §167의2①) → 10원 미만 절사(RO2612 X-stock 5). 공제가 없으면 종전과 같다.
-        calcStockLocalIncomeTax(incomeTax, incomeTax - taxForLocal);
+      : undefined;
+  const localIncomeTax = multiLocal
+    ? multiLocal.primary
+    : localBeforeCredit != null
+      ? applyLocalCredit(localBeforeCredit, incomeTaxCredit)
+      : calcStockLocalIncomeTax(incomeTax, incomeTaxCredit);
   const localIncomeTaxAlternative = multiLocal
     ? multiLocal.alternative
     : isClause2
@@ -512,12 +518,29 @@ export function calculateExitTax(input: ExitTaxInput): ExitTaxResult {
       : undefined;
   appliedRules.push(STOCK_EXIT_TAX.LOCAL_TAX_103_3);
   if (isClause2) appliedRules.push(STOCK_EXIT_TAX_2027.LOCAL_103_3_8);
+  const localCreditEcho =
+    localBeforeCredit != null && incomeTaxCredit > 0
+      ? {
+          localIncomeTaxBeforeCredit: localBeforeCredit,
+          localIncomeTaxCredit: applyRate(incomeTaxCredit, 0.1),
+        }
+      : undefined;
+  if (localCreditEcho) appliedRules.push(STOCK_EXIT_TAX_2027.LOCAL_CREDIT_167_2);
+
+  // C-5 「확인 필요」 고지에 덧붙이는 문장 — 공제가 있을 때만(없으면 종전 문구 그대로)
+  const creditSentence = !localCreditEcho
+    ? ""
+    : ` · 비교한 값은 모두 소득세에서 공제한 금액 합계의 10% ${localCreditEcho.localIncomeTaxCredit.toLocaleString("ko-KR")}원(지방세특례제한법 §167의2①)을 뺀 값입니다`;
+  const leftoverSentence =
+    localCreditEcho && finalTaxAfterAdjustment === 0 && localIncomeTax > 0
+      ? " · 경정 후 세액이 0이어도 지방소득세가 남습니다. 지방세법 §103의3⑧ 표의 산출세액이 소득세 산출세액의 10%보다 크기 때문이며 확인 필요"
+      : "";
   if (multiLocal) {
     // 구분별 지방소득세·배분·3억 구간 기준 고지가 2호 단일 고지를 대신한다
-    warnings.push(...multiBucketNotices(calc.details, multiLocal));
+    warnings.push(...multiBucketNotices(calc.details, multiLocal, creditSentence + leftoverSentence));
   } else if (isClause2) {
     warnings.push(
-      `2호(국외주식) 지방소득세는 지방세법 §103의3⑧ 표를 과세표준에 직독한 ${localIncomeTax.toLocaleString("ko-KR")}원이 주값이고, 소득세 산출세액의 10%는 ${(localIncomeTaxAlternative ?? 0).toLocaleString("ko-KR")}원입니다 — 표가 호 구분 없는 단일표라 두 값이 다를 수 있어 확인 필요`,
+      `2호(국외주식) 지방소득세는 지방세법 §103의3⑧ 표를 과세표준에 직독한${localCreditEcho ? " 값에서 세액공제를 뺀" : ""} ${localIncomeTax.toLocaleString("ko-KR")}원이 주값이고, 소득세 ${localCreditEcho ? "(산출세액 − 경정 공제)" : "산출세액"}의 10%는 ${(localIncomeTaxAlternative ?? 0).toLocaleString("ko-KR")}원입니다 — 표가 호 구분 없는 단일표라 두 값이 다를 수 있어 확인 필요${creditSentence}${leftoverSentence}`,
     );
   }
 
@@ -588,6 +611,7 @@ export function calculateExitTax(input: ExitTaxInput): ExitTaxResult {
     ...(flatRateBefore2019 ? { flatRateBefore2019: true as const } : {}),
     localIncomeTax,
     ...(localIncomeTaxAlternative != null ? { localIncomeTaxAlternative } : {}),
+    ...localCreditEcho,
 
     deferralYears,
     deferredTaxAmount,

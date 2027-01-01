@@ -74,11 +74,18 @@ describe("⑧ 방식 충돌 — 지우지 않고 막는다", () => {
     expect(e[0].message).toContain("입력 방식을 종목별로 바꾸거나");
   });
 
-  it("V-2 2026 출국 + 종목별 입력 → 선택 불가 안내", () => {
+  it("V-2 2026 출국 + 종목별 입력(기본 «종목 공통») → 방식을 바꾸라고 안내 (Q-16)", () => {
     const f = exitForm({
       etDepartureDate: "2026-09-01",
       etHoldings: [H1({ actualTransfer: exitActual({ shareCount: "1", pricePerShare: "1" }) })],
     });
+    const e = errs(f);
+    expect(e).toHaveLength(1);
+    expect(e[0].message).toContain("입력 방식을 종목별로 바꾸거나");
+  });
+
+  it("V-2 과세 종목이 없는 구성(2026 · 국외 행만) + 종목별 입력 → 선택 불가 안내", () => {
+    const f = exitForm({ etDepartureDate: "2026-09-01", etHoldings: [F1({ actualTransfer: F1_SOLD })] });
     const e = errs(f);
     expect(e).toHaveLength(1);
     expect(e[0].message).toContain("종목 공통(전역) 입력만 씁니다");

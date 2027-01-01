@@ -86,4 +86,12 @@ export const TRANSFER_EXIT_2027_ADDITIONS: VerificationRule[] = [
     keywords: ["양도소득으로 보는 주식 등의 평가이익"],
     keywordMode: "ALL",
   },
+  {
+    // STOCK_EXIT_TAX_2027.LOCAL_CREDIT_167_2 — 2호·혼합 지방소득세의 경정 공제 10%(ST-67). 현행 조문이라 basis 없음.
+    // 적용기한(부칙)은 조문 API 대상이 아니다.
+    id: "LOCAL.EXIT_TAX_LOCAL_CREDIT_167_2",
+    citation: "지방세특례제한법 §167의2 ①",
+    keywords: ["100분의 10에 해당하는 개인지방소득세를 공제ㆍ감면한다"],
+    keywordMode: "ALL",
+  },
 ];

@@ -47,6 +47,25 @@ export function pushExitCreditRows(
 }
 
 /**
+ * ── 30행 지방소득세 — 국외전출세 전용 `labelNote` ──────────────
+ *
+ * 2호(국외주식)는 §103의3⑧ 표 직독, 1호는 산출세액의 10%다. 경정 공제(조정·외국납부·비거주자)가 있으면
+ * 지방세법 §103의2 순서(지방 산출세액 − 공제액의 10%)로 적는다. 해당 없으면 `undefined` — 공용 문구를 쓴다.
+ */
+export function exitLocalTaxLabelNote(result: StockTransferResult): string | undefined {
+  const d = result.exitDetail;
+  if (!d) return undefined;
+  if (d.localIncomeTaxAlternative !== undefined) {
+    return (d.localIncomeTaxCredit ?? 0) > 0
+      ? "지방세법 §103의3 — 과세표준에 지방세법 §103의3⑧ 표 적용 − 조정·외국납부·비거주자 공제 × 10% (지방세특례제한법 §167의2①), 10원 절사"
+      : "지방세법 §103의3 — 과세표준에 지방세법 §103의3⑧ 표 적용, 10원 절사";
+  }
+  const credited =
+    (d.adjustmentDeduction ?? 0) + (d.foreignTaxCreditApplied ?? 0) + (d.domesticTaxCreditApplied ?? 0) > 0;
+  return credited ? "지방세법 §103의3 — 산출세액 × 10% − 조정·외국납부·비거주자 공제 × 10%, 10원 절사" : undefined;
+}
+
+/**
  * ── §118의16 납부유예 (31-E1~E3 · 조건부) ─────────────────────
  *
  * 🔑 납부유예는 **세액을 줄이지 않는다** — 출국일부터 실제 양도까지 납부 **시기**를 미루는
