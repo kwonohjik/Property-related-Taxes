@@ -8,6 +8,16 @@
  */
 import type { NblBusinessUsePeriod, ResidenceHistoryInput, NblGracePeriodInput, NblSickRentalPeriod } from "./calc-wizard-asset-nbl";
 
+/** 목장용지 추가 축종 1행 */
+export interface NblPastureLivestockItem {
+  id: string;
+  livestockType: string;
+  livestockCount: string;
+  hasFacility: boolean;
+  hasGrassland: boolean;
+  hasFodder: boolean;
+}
+
 export interface NblJudgmentFormSlice {
   // ── 비사업용 토지 정밀 판정 (assetKind === "land" 전용) ──
   /** 단순 체크박스 경로 — 상세 판정 없이 플래그만 전달 */
@@ -102,6 +112,10 @@ export interface NblJudgmentFormSlice {
   nblPastureHasGrassland: boolean;
   nblPastureHasFodder: boolean;
   nblPastureLivestockCount: string;
+  /** 둘째 축종부터 — 축종별 기준면적을 더한다([별표 1의3]). 자산마다 새 배열 인스턴스. */
+  nblPastureExtraLivestock: NblPastureLivestockItem[];
+  /** [별표 1의3] 제2호의 3가지 방법으로 두수를 산정할 수 없음 — 면적기준 미적용 + 확인 필요 */
+  nblPastureCountUnavailable: boolean;
   nblPastureLivestockPeriods: NblBusinessUsePeriod[];
   nblPastureInheritanceDate: string;
   nblPastureIsSpecialOrgUse: boolean;

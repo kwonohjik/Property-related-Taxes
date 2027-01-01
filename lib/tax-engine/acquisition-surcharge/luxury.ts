@@ -76,6 +76,13 @@ export function isLuxuryReductionExcluded(
   return !(p.luxuryType === "villa" && !isVillaLuxurySurchargeApplicable(acquisitionDate));
 }
 
+/** 감면 제외 근거 조문 — 취득일 당시 번호(2013.12.31.까지 §93 · 2014.1.1.부터 §177). 취득일을 모르면 현행 */
+export function reductionExclusionBasis(acquisitionDate: string | undefined): string {
+  return acquisitionDate && acquisitionDate.slice(0, 10) < "2014-01-01"
+    ? ACQUISITION.REDUCTION_EXCLUDED_PROPERTY_PRE_2014
+    : ACQUISITION.REDUCTION_EXCLUDED_PROPERTY;
+}
+
 /** 별장 중과 폐지 안내 — 중과 판정·사치성 세율 두 경로가 같은 문구를 쓴다 */
 export const VILLA_ABOLISHED_MESSAGE =
   `별장은 2023년 3월 14일 이후 취득분부터 ${ACQUISITION.LUXURY_SURCHARGE} 중과 대상에서 빠졌습니다(${ACQUISITION.VILLA_ABOLITION_ADDENDA} — 취득일 기준). 기본세율 적용.`;

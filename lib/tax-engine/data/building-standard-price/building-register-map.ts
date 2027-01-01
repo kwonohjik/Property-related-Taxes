@@ -30,9 +30,9 @@ export interface UsageMapResult {
   confidence: RegisterMapConfidence;
 }
 
-/** scheme-60(2018~2026) 적용 연도 — 용도번호 체계 기준. 그 외 연도는 용도 자동채움 비활성. */
+/** scheme-60(2018~2027) 적용 연도 — 용도번호 체계 기준. 그 외 연도는 용도 자동채움 비활성. */
 const SCHEME60_MIN_YEAR = 2018;
-const SCHEME60_MAX_YEAR = 2026;
+const SCHEME60_MAX_YEAR = 2027;
 
 /**
  * 대장 strctCd(2자리) → 국세청 대표 구조키. 9코드 완결 소표.
@@ -180,7 +180,7 @@ function housingTextSignal(etcPurps: string | undefined): "dorm" | "row" | "mixe
 /**
  * 대장 mainPurpsCd(5자리) → 국세청 usageNo.
  * ① 미대응 prefix → null ② 목욕장 면적의존 ③ 5자리 override ④ 공동주택 층수 derive
- * ⑤ 앞2자리 default ⑥ 미수록 → null. year ∉ 2018~2026 → null(scheme-60 한정).
+ * ⑤ 앞2자리 default ⑥ 미수록 → null. year ∉ 2018~2027 → null(scheme-60 한정).
  */
 export function mapUsage(
   mainPurpsCd: string,

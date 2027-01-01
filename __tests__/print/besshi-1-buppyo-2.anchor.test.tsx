@@ -33,7 +33,7 @@ const STOCK: EstateItem = {
 };
 const LAND: EstateItem = {
   id: "l", category: "real_estate_land", name: "공장용지", marketValue: 300_000_000,
-  familyBusinessCategory: "business_real_estate", familyBusinessLeasedValue: 100_000_000,
+  familyBusinessCategory: "business_real_estate", familyBusinessLeasedValue: 100_000_000, monthlyRent: 1_000_000,
 };
 
 const build = (items: EstateItem[]) => buildBesshi1Buppyo2Data(RESULT, items, undefined, "2026-02-10")!;
@@ -42,6 +42,10 @@ describe("가업 부표 2", () => {
   it("법인은 입력한 목록, 개인 자산은 임대 부분을 뺀 평가액", () => {
     expect(build([STOCK]).rows).toEqual([{ code: "②", name: "공장", value: 500_000_000 }]);
     expect(build([LAND]).rows).toEqual([{ code: "①", name: "공장용지", value: 200_000_000 }]);
+  });
+
+  it("임대료·보증금을 지운 자산에 남은 임대 부분 값은 빼지 않는다(부표 1·공제와 같음)", () => {
+    expect(build([{ ...LAND, monthlyRent: undefined }]).rows).toEqual([{ code: "①", name: "공장용지", value: 300_000_000 }]);
   });
 
   it("법인 목록이 없으면 빈 서식과 안내", () => {

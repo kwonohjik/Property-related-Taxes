@@ -148,14 +148,14 @@ describe("F-8 미입력·자격 미충족", () => {
   });
 });
 
-describe("F-9 일몰 — 2026.12.31.", () => {
-  it("2026-12-31 → 감면 2,300,000", () => {
-    const r = facility({ balancePaymentDate: "2026-12-31" });
+describe("F-9 일몰 — 2029.12.31.", () => {
+  it("2029-12-31 → 감면 2,300,000", () => {
+    const r = facility({ balancePaymentDate: "2029-12-31" });
     expect(r.reductionAmount).toBe(2_000_000);
     expect(r.totalTaxAfterReduction).toBe(2_300_000);
   });
-  it("2027-01-01 → 0(일몰) · 4,600,000", () => {
-    const r = facility({ balancePaymentDate: "2027-01-01" });
+  it("2030-01-01 → 0(일몰) · 4,600,000", () => {
+    const r = facility({ balancePaymentDate: "2030-01-01" });
     expect(r.reductionAmount).toBe(0);
     expect(r.totalTaxAfterReduction).toBe(4_600_000);
     expect(reasons(r)).toContain("감면 기한 경과");

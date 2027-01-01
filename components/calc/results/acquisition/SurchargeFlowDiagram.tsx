@@ -85,13 +85,13 @@ function buildFlowSteps(result: AcquisitionTaxResult): FlowStep[] {
       : "해당 없음 (한도 초과 또는 비해당)",
   });
 
-  // [3-2] 시행령 §28의2 2~16·18호 — 취득 주택 자체의 중과 예외(엔진 4.2단계 문구)
+  // [3-2] 시행령 §28의2 2~16·18·19호 — 취득 주택 자체의 중과 예외(엔진 4.2단계 문구)
   const acquiredHouseExclusion = (result.surchargeDetail?.surchargeExceptions ?? []).find((e) =>
     e.includes(ACQUIRED_HOUSE_EXCLUSION_MARKER)
   );
   steps.push({
     id: "acquired_house",
-    label: "중과 제외 주택 (§28의2 2~18호)",
+    label: "중과 제외 주택 (§28의2 2~19호)",
     legalBasis: ACQUISITION.SURCHARGE_EXCLUSION,
     status: acquiredHouseExclusion ? "excluded" : "irrelevant",
     detail: acquiredHouseExclusion ?? "해당 없음",

@@ -28,6 +28,7 @@ import { sumSplitLthdAmounts } from "@/lib/tax-engine/transfer-tax-split-display
 import { buildLthdFallbackFormulas } from "./DetailedStatementLthdFormulas";
 import { LTHD_982_RESIDENCE_FORMULA } from "./DetailedStatementLthdFormulas";
 import { lthdExclusionBasis } from "@/lib/tax-engine/legal-codes/transfer-lthd-exclusion";
+import { lthdDeductionName } from "./DetailedStatementConfig";
 import { unsold982RateText } from "@/lib/tax-engine/transfer-reductions/unsold-hybrid-p4";
 import { TRANSFER_REDUCTION_ARTICLE } from "@/lib/tax-engine/legal-codes/transfer";
 import {
@@ -98,8 +99,8 @@ const LTHD_TABLE_GROUP_LAND_982 = `토지 ${TRANSFER_REDUCTION_ARTICLE.UNSOLD_98
 const LTHD_TABLE_GROUP_EXCESS_982 = `${TRANSFER_REDUCTION_ARTICLE.UNSOLD_98_2}① 특칙 · 배율 초과 부수토지분 표1(자산별 펼침 참고)`;
 
 /** 공제액 0원·엔진 sub-step 없음 — 어느 표로도 계산하지 않은 결과의 보유·거주 기간분 표시 */
-const NO_LTHD_NOTE = "장기보유특별공제 없음 (공제액 0원)";
-const NO_LTHD_FORMULA = "0 (장기보유특별공제 없음)";
+const noLthdNoteOf = (transferDate: string) => `${lthdDeductionName(transferDate)} 없음 (공제액 0원)`;
+const noLthdFormulaOf = (transferDate: string) => `0 (${lthdDeductionName(transferDate)} 없음)`;
 
 /** 3단계 항목(`ltDeduction` 외 부분별 행)을 `items`에 set 한다. */
 export function setLongTermDeductionItems(
@@ -125,7 +126,7 @@ export function setLongTermDeductionItems(
   const lthStep = findStepByLabel(onlyAsset?.steps, "장기보유") ?? findStepByLabel(result.steps, "장기보유");
   const pct = (r: number | undefined) => `${((r ?? 0) * 100).toFixed(0)}%`;
   items.set("ltDeduction", {
-    label: "장기보유특별공제",
+    label: lthdDeductionName(transferDate),
     value: isAggregate
       ? properties.reduce((s, p) => s + p.longTermHoldingDeduction, 0)
       : result.longTermHoldingDeduction,
@@ -295,8 +296,8 @@ export function setLongTermDeductionItems(
    * 2주택 양도차손에도 「1세대1주택 … 표2」·근거 §95② 표2·표2 산식이 붙었다. 표1·표2를 단정하지 않는다(배제 사유가 있으면 그것이 먼저).
    */
   const noLthd = totalLth <= 0 && !lthHoldingStep && !lthResidenceStep && lthd982Echo === undefined && !lthdExclusionLabel;
-  const lthHoldingFallbackFormula = noLthd ? NO_LTHD_FORMULA : lthHoldingTableFormula;
-  const lthResidenceFallbackFormula = noLthd ? NO_LTHD_FORMULA : lthResidenceTableFormula;
+  const lthHoldingFallbackFormula = noLthd ? noLthdFormulaOf(transferDate) : lthHoldingTableFormula;
+  const lthResidenceFallbackFormula = noLthd ? noLthdFormulaOf(transferDate) : lthResidenceTableFormula;
   // 배제 사유(미등기·중과 등)로 0원인 결과도 어느 표로 계산한 것이 아니다 — 근거는 표 없이 §95②(비고가 배제 사유를 말한다).
   const exclusionBasis = result.lthdExclusionReason && lthdExclusionBasis(result.lthdExclusionReason, transferDate); // 2028.1.1. 이후 §95④
   // 합산·함께 양도 — 어댑터 결과에는 배제 사유가 없다. 배제 자산만 있는 신고는 자산별 사유의 근거를 쓴다(2028.1.1. 이후 §95④).
@@ -321,7 +322,7 @@ export function setLongTermDeductionItems(
       // §95⑤ — 보유분이 표2 단독이 아니라 「비주택 기간 표1 + 주택 기간 표2」다.
       ? `비주택 → 주택 용도변경 (§95⑤) — 비주택 ${result.usageConversionDetail.nonHousingYears}년 표1 ${result.usageConversionDetail.table1Pct}% + 주택 ${result.usageConversionDetail.housingYears}년 표2 ${result.usageConversionDetail.table2HoldingPct}%`
       : noLthd
-        ? NO_LTHD_NOTE
+        ? noLthdNoteOf(transferDate)
       // 「고가주택」·「(거주 ≥ 24개월)」은 쓰지 않는다 — 법문(§95② 단서)에 고가주택 한정이 없고, 2019.12.31. 이전 양도분은
       // 거주 요건이 없으며(영 §159의3 · 대통령령 제29242호 부칙 제3조), 2020.1.1. 이후에도 상생임대(영 §155의3①)·동일세대 통산
       // (사전-2025-법규재산-0506)으로 본인 거주 2년 미만인 표2가 있다(2026-12-24 조사 · 사용자 결정 A).

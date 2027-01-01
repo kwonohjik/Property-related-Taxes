@@ -97,7 +97,9 @@ describe("화면 동기화", () => {
     expect(natHousingFieldFlags(f).burdenedTwo).toBe(true);
     expect(natHousingFieldFlags({ ...f, specialRateType: "divorce_division" }).burdenedTwo).toBe(false);
   });
-  it("사이드바 예상 세율은 무상취득 표준세율", () => {
-    expect(computeAcquisitionSummary({ ...f, reportedPrice: "1000000000", specialRateType: "divorce_division" }).estimatedBaseRate).toMatch(/^3\.5% \(재산분할/);
+  it("사이드바 예상 세율은 특례를 적용한 결과 세율", () => {
+    // 일부만 서민주택이면 과세표준을 직접 넣기 전에는 계산할 수 없어 세율을 비운다 — 여기서는 서민주택 판정을 끈다
+    const filled = { ...f, natHousingKind: "", natHousingLandRatio: "", specialRateType: "divorce_division" } as FormState;
+    expect(computeAcquisitionSummary(filled).estimatedBaseRate).toBe("1.5% (세율특례)");
   });
 });

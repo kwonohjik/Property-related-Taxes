@@ -31,6 +31,7 @@ import { housePriorNeedsMetropolitanOf } from "./nbl-other-state-history-scope";
 import { nblStateEventsInUse } from "./nbl-other-state-history-scope";
 import { nblStateHistoryApplies } from "./nbl-other-state-history-scope";
 import { stateEventWireRow } from "./nbl-other-state-history-scope";
+import { nblOtherUnapprovedBuildingOn } from "./nbl-other-state-history-scope";
 
 export interface StateHistoryPreviewRow {
   /** 시작일(포함) ISO */
@@ -177,7 +178,8 @@ export function buildStateHistoryPreview(asset: AssetForm, transferDate: string 
       ? { hasBuilding: true, propertyTaxType: "unknown", buildingKind: "house", houseCtx: houseIntervalCtxOf(asset, transfer) }
       : {
           hasBuilding: asset.nblOtherHasBuilding,
-          propertyTaxType: (asset.nblOtherPropertyTaxType || "comprehensive") as LandStateInterval["propertyTaxType"],
+          // §101① 단서 토글이 켜져 있으면 엔진이 꼬리를 종합합산으로 읽는다(`normalizeUnapprovedBuilding`).
+          propertyTaxType: (nblOtherUnapprovedBuildingOn(asset) ? "comprehensive" : asset.nblOtherPropertyTaxType || "comprehensive") as LandStateInterval["propertyTaxType"],
           // E3-③ B — «철거된 건축물 = 주택» 행이 있으면 판정 맥락(배율·토지 면적·수도권 — apply와 같은 값)이 필수다(없으면 leaf가 던진다). 주택 행이 없으면 leaf가 읽지 않는다(종전과 바이트 동일).
           houseCtx: houseIntervalCtxOf(asset, transfer),
         },

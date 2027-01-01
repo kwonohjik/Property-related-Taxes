@@ -623,7 +623,7 @@ export const acquisitionTaxInputSchema = z.object({
   isHansiBenefitNewBuild: z.boolean().optional(),
   isHansiBenefitLeaseRegistered: z.boolean().optional(),
   isHansiBenefitUnsoldApt: z.boolean().optional(),
-  acquiredHouseExclusion: z.enum(ACQUIRED_HOUSE_EXCLUSION_CODES).optional(), // 시행령 §28의2 2~16·18호
+  acquiredHouseExclusion: z.enum(ACQUIRED_HOUSE_EXCLUSION_CODES).optional(), // 시행령 §28의2 2~16·18·19호
   isMultiHouseholdWithUnitArea: z.boolean().optional(),
   separateHouseholdReason: z.enum([
     "under30_income", "over65_cohabitation", "overseas_90days", "relocate_60days",

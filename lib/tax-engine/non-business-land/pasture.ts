@@ -31,8 +31,7 @@ import { getOwnershipStart, threeYearsFrom } from "./utils/period-math";
 import { getPeriodEnd } from "./utils/period-math";
 import { isAreaOver } from "../area-limit";
 import { computeAreaProportioning } from "./utils/area-proportioning";
-import { getLivestockStandardArea } from "./data/livestock-standards";
-import { includedFacilityLabels, livestockCountUnit, livestockDisplayName } from "../livestock-standard-area";
+import { resolvePastureStandardArea } from "./pasture-livestock";
 
 function getLivestockPeriods(input: NonBusinessLandInput): DateInterval[] {
   const p = input.pasture;
@@ -176,38 +175,9 @@ export function judgePasture(
   const p = input.pasture;
   let areaProportioning: AreaProportioning | undefined;
 
-  // 기준면적 결정: 직접 입력 > getLivestockStandardArea 자동 계산 > 미확정
-  let resolvedStandardArea: number | undefined = p?.standardArea;
-  if (resolvedStandardArea === undefined && p?.livestockType && p.livestockCount !== undefined) {
-    // 별표1의3의 4개 열은 **항목별 인정 한도**다 — 보유하지 않은 시설의 몫은 얹지 않는다
-    // (축사는 축산업의 전제이므로 항상 포함). 무엇이 반영됐는지 warning에 드러낸다.
-    const facilities = {
-      hasFacility: p.hasFacility ?? false,
-      hasGrassland: p.hasGrassland ?? false,
-      hasFodder: p.hasFodder ?? false,
-    };
-    resolvedStandardArea = getLivestockStandardArea(p.livestockType, p.livestockCount, facilities);
-    if (resolvedStandardArea > 0) {
-      // E2-08 — 두수는 기준면적에 **선형으로** 곱해지므로 산정방법이 곧 한도를 가른다.
-      // 별표 1의3 제2호는 3가지 중 납세자가 선택하도록 정하는데 엔진은 입력값을 그대로 쓴다.
-      // 어떤 전제로 산출됐는지 warning에 드러내 사용자가 대조할 수 있게 한다.
-      warnings.push(
-        `기준면적 미입력 — 축종(${livestockDisplayName(p.livestockType)}) × 사육두수(${p.livestockCount}${livestockCountUnit(p.livestockType)}) × ` +
-        `보유시설(${includedFacilityLabels(facilities).join("·")}) = ${resolvedStandardArea}㎡ ` +
-        "자동 산출 (소득세법 시행령 별표 1의3 §168조의10③). " +
-        "사육두수는 입력값을 그대로 사용했습니다 — 별표 1의3 제2호의 3가지 산정방법(6과세기간 중 3 · " +
-        "4과세기간 중 2 · 영위기간 2년 이하) 중 납세자가 선택한 방법으로 산정한 값인지 확인하세요.",
-      );
-    } else {
-      // 별표 1의3에 없는 축종·두수 0 등으로 자동산출이 0을 낸 경우 — 그 0을 기준면적으로 채택하면
-      // 토지 전량이 초과분이 되어 조용히 비사업용으로 붕괴한다. 채택하지 않고 사유를 드러낸다 (E2-03).
-      resolvedStandardArea = undefined;
-      warnings.push(
-        `축산용 토지 기준면적을 산출하지 못했습니다(축종 ${livestockDisplayName(p.livestockType)} · 사육두수 ${p.livestockCount}${livestockCountUnit(p.livestockType)}) — ` +
-          "면적기준을 적용하지 않았습니다. 기준면적을 직접 입력하거나 축종·두수를 확인하세요 (소득세법 시행령 별표 1의3).",
-      );
-    }
-  }
+  const resolved = resolvePastureStandardArea(p);
+  const resolvedStandardArea = resolved.area;
+  warnings.push(...resolved.warnings);
 
   if (resolvedStandardArea !== undefined && isAreaOver(input.landArea, resolvedStandardArea)) {
     appliedLaws.push(NBL.PASTURE_AREA);
@@ -239,7 +209,7 @@ export function judgePasture(
     status: "PASS",
     detail: resolvedStandardArea !== undefined
       ? `${input.landArea}㎡ ≤ ${resolvedStandardArea}㎡`
-      : "기준면적 미제공 (검증 생략)",
+      : "기준면적을 산출하지 못해 면적기준을 적용하지 않음 — 확인 필요",
     legalBasis: NBL.PASTURE_AREA,
   });
 
@@ -314,6 +284,14 @@ export function judgePasture(
   return buildFail("도시지역 內 목장 + 편입유예 외 → 비사업용", steps, appliedLaws, warnings, {
     r: r1, totalOwnershipDays,
   });
+}
+
+/**
+ * 이 입력의 판정이 **기준면적(Step 3-2)까지 가는가** — ⑧·⑫가 «엔진이 읽을 때만» 축종·두수를 요구하는 게이트. 판정을 그대로 돌려 얻는다(조건을 따로 근사하지 않는다).
+ * 축산업 미영위 · 상속 3년 · 종중 · 사회복지법인등은 그 전에 끝난다. 무조건 의제(영 §168의14③)는 호출자가 먼저 거른다.
+ */
+export function pastureAreaIsRead(input: NonBusinessLandInput, rules: NonBusinessLandJudgmentRules): boolean {
+  return input.pasture !== undefined && judgePasture(input, rules).steps.some((s) => s.id === "pasture_area");
 }
 
 interface Ctx {

@@ -7,6 +7,7 @@
  */
 
 import { buildBesshi1Buppyo1Data } from "./besshi-1-buppyo-1-data";
+import { familyBusinessLeasedValue } from "@/lib/tax-engine/deductions/family-business-value";
 import { resolveEstateItemValue } from "@/lib/tax-engine/valuation/resolve-estate-item-value";
 import type { EstateItem, InheritanceTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { FamilyBusinessInheritanceInput } from "@/lib/tax-engine/types/inheritance-family-business.types";
@@ -39,7 +40,7 @@ export function buildBesshi1Buppyo2Data(
     rows.push({
       code: e.category === "real_estate_land" ? "①" : e.category === "real_estate_building" ? "②" : "③",
       name: e.name,
-      value: Math.max(0, valued - (e.familyBusinessLeasedValue ?? 0)),
+      value: Math.max(0, valued - familyBusinessLeasedValue(e)),
     });
   }
   for (const stock of corporate) {

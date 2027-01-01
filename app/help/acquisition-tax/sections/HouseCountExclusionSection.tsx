@@ -30,7 +30,7 @@ export function HouseCountExclusionSection() {
               ["8", "노인복지주택", "1년 내 직접 사용 예정", "§28의2 3호"],
               ["9", "문화유산·천연기념물", "지정 주택", "§28의2 4호"],
               ["10", "사원임대용 60㎡", "1년 내 직접 사용", "§28의2 12호"],
-              ["11", "인구감소지역 임대주택", "60일 내 등록 — 2026년 한시", "§28의2 18호"],
+              ["11", "인구감소지역 임대주택", "60일 내 등록 — 2026~2027년 한시", "§28의2 18호"],
             ].map(([num, type, req, basis], i) => (
               <tr key={i} className={i % 2 === 0 ? "" : "bg-muted/20"}>
                 <td className="border border-border px-2 py-2 text-center">{num}</td>

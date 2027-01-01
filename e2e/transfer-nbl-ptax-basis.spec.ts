@@ -137,4 +137,26 @@ test.describe("기타토지 재산세 분류 근거 — 풀플로우", () => {
     await expect(page.getByTestId("nbl-property-tax-basis-unconfirmed-echo")).toContainText("확인 필요");
     await expect(page.getByText(/비사업용 토지 — 기본세율 \+10%p 중과/)).toBeVisible();
   });
+
+  test("허가·사용승인 미이행 건축물(§101① 단서): 토글 ON → body 도달 + 전량 비사업용 + 근거 표시", async ({ page }) => {
+    test.setTimeout(120_000);
+    await fillUpToTaxType(page);
+    const toggle = page.getByRole("switch", { name: /허가·사용승인 미이행 건축물/ });
+    await expect(toggle, "건축물이 없으면 묻지 않는다").toHaveCount(0);
+
+    const building = page.getByRole("switch", { name: /건축물\(건물·시설물\) 있음/ });
+    await building.click();
+    await expect(building).toHaveAttribute("aria-checked", "true");
+    await expect(page.getByText("건축물 바닥면적", { exact: true })).toBeVisible();
+
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-checked", "true");
+    await expect(page.getByTestId("nbl-other-unapproved-building-note")).toContainText("재산세 과세 구분 변경");
+    await expect(page.getByText("건축물 바닥면적", { exact: true }), "배율을 쓰지 않아 칸을 숨긴다").toHaveCount(0);
+
+    const raw = await calculate(page);
+    expect(raw?.nblOtherUnapprovedBuilding, "⑬ 전송").toBe(true);
+    await expect(page.getByText(/비사업용 토지 — 기본세율 \+10%p 중과/)).toBeVisible();
+    await expect(page.getByText(/허가·사용승인 미이행 건축물로 선택한 사실에 따라/).first()).toBeVisible();
+  });
 });

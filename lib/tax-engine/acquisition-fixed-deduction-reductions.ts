@@ -13,6 +13,7 @@
 import { ACQUISITION, ACQUISITION_CONST } from "./legal-codes";
 import { FIRST_HOME_ONEROUS_CAUSES } from "./acquisition-first-home-era";
 import { isLuxuryReductionExcluded } from "./acquisition-surcharge/luxury";
+import { reductionExclusionBasis } from "./acquisition-surcharge/luxury";
 import { reductionWholeHouseValue, reductionWholeHouseValueNotice, type WholeHouseShare } from "./acquisition-reduction-whole-value";
 import type { ReductionWarningSource } from "./acquisition-reduction-unselected";
 
@@ -113,7 +114,7 @@ export function calcBirthChildcareReduction(args: {
     return none([`출산·양육 감면 미적용 — ${L}①은 자녀를 출산한 부모(개인)의 취득에만 적용합니다.`]);
   }
   if (isLuxuryReductionExcluded(args, args.acquisitionDate)) {
-    return none([`출산·양육 감면 미적용 — 사치성 재산(${ACQUISITION.LUXURY_SURCHARGE_PROVISION})인 ${luxuryNoun(args.luxuryType)}은 ${ACQUISITION.REDUCTION_EXCLUDED_PROPERTY}에 따라 감면대상에서 제외됩니다.`]);
+    return none([`출산·양육 감면 미적용 — 사치성 재산(${ACQUISITION.LUXURY_SURCHARGE_PROVISION})인 ${luxuryNoun(args.luxuryType)}은 ${reductionExclusionBasis(args.acquisitionDate)}에 따라 감면대상에서 제외됩니다.`]);
   }
   const regime = resolveBirthChildcareRegime(args.acquisitionDate);
   if (regime === "before_2024") {
@@ -203,7 +204,7 @@ export function calcJeonseFraudReduction(args: {
     return none([`전세사기피해자 감면 미적용 — ${L}①은 전세사기피해자(개인)의 취득에만 적용합니다.`]);
   }
   if (isLuxuryReductionExcluded(args, args.acquisitionDate)) {
-    return none([`전세사기피해자 감면 미적용 — 사치성 재산(${ACQUISITION.LUXURY_SURCHARGE_PROVISION})인 ${luxuryNoun(args.luxuryType)}은 ${ACQUISITION.REDUCTION_EXCLUDED_PROPERTY}에 따라 감면대상에서 제외됩니다.`]);
+    return none([`전세사기피해자 감면 미적용 — 사치성 재산(${ACQUISITION.LUXURY_SURCHARGE_PROVISION})인 ${luxuryNoun(args.luxuryType)}은 ${reductionExclusionBasis(args.acquisitionDate)}에 따라 감면대상에서 제외됩니다.`]);
   }
   if (args.acquisitionDate.slice(0, 10) > ACQUISITION_CONST.JEONSE_FRAUD_UNTIL) {
     return none([`전세사기피해자 감면 미적용 — ${L}①은 ${ACQUISITION_CONST.JEONSE_FRAUD_UNTIL}까지 취득한 경우에 적용합니다(일몰).`]);
@@ -218,6 +219,9 @@ export function calcJeonseFraudReduction(args: {
     ...calc,
     warnings: [
       `「전세사기피해자 지원 및 주거안정에 관한 특별법」에 따른 전세사기피해자 결정과 전세사기피해주택 해당 여부는 입력값을 그대로 믿고 계산합니다(확인 필요, ${L}①).`,
+      ...(args.acquisitionDate.slice(0, 10) >= ACQUISITION_CONST.JEONSE_FRAUD_CLAWBACK_FROM
+        ? [`추징 — 전세사기피해자 결정이 같은 법 제15조의2제1항제1호 또는 제3호에 해당하여 취소되면 감면된 취득세를 추징합니다(${ACQUISITION.JEONSE_FRAUD_CLAWBACK}).`]
+        : []),
     ],
   };
 }
