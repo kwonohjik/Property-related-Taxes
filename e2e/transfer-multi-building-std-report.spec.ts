@@ -20,6 +20,10 @@ import { test, expect, type Page } from "@playwright/test";
 import { putCalculationRecord } from "./_helpers/history-seed";
 import { openHistoryModal } from "./_helpers/navigation";
 import { phdBatchToSnapshots } from "../lib/calc/phd-batch-snapshots";
+import { pinClockTo2026 } from "./_helpers/pin-clock-2026";
+
+// 시료가 2026년 과세연도다 — 기본 과세연도(올해)가 해마다 바뀌어도 같은 화면을 본다
+test.beforeEach(({ page }) => pinClockTo2026(page));
 
 /** 스냅샷 소속 판정 대상 — 건1의 자산 id */
 const ASSET_ID = "multi-bsp-asset-1";
