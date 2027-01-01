@@ -92,7 +92,7 @@ export function assessAgriFacilityReduction(args: AgriArgs): AgriReductionDetail
     return fail(legalBasis, reasons, warnings);
   }
   if (regime.outOfRange === "sunset") {
-    reasons.push(`감면 기한 경과 — ${L}는 2026년 12월 31일까지 취득하는 시설에 적용합니다 (취득일 ${acq})`);
+    reasons.push(`감면 기한 경과 — ${L}는 2029년 12월 31일까지 취득하는 시설에 적용합니다 (취득일 ${acq})`);
   }
   if (input.acquiredBy !== undefined && input.acquiredBy !== "individual") {
     reasons.push(`${L}는 자경농민(개인)이 취득하는 경우에 적용합니다.`);

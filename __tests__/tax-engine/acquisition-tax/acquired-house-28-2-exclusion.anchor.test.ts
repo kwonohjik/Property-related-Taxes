@@ -116,9 +116,9 @@ describe("G3. 호별 시행 시점 (신설 개정령 적용례)", () => {
     expect(calc({ ...purchase("2021-04-27"), acquiredHouseExclusion: "8_na_6" }).acquisitionTax).toBe(5_000_000);
   });
 
-  it("16호(기업구조조정 리츠)는 2026.12.31.까지 · 수도권 외만", () => {
-    expect(calc({ ...purchase("2026-11-01"), acquiredHouseExclusion: "16" }).acquisitionTax).toBe(5_000_000);
-    expect(calc({ ...purchase("2027-01-05"), acquiredHouseExclusion: "16" }).acquisitionTax).toBe(60_000_000);
+  it("16호(기업구조조정 리츠)는 2027.12.31.까지 · 수도권 외만", () => {
+    expect(calc({ ...purchase("2027-11-01"), acquiredHouseExclusion: "16" }).acquisitionTax).toBe(5_000_000);
+    expect(calc({ ...purchase("2028-01-05"), acquiredHouseExclusion: "16" }).acquisitionTax).toBe(60_000_000);
     expect(calc({ ...purchase("2026-11-01"), isMetropolitanRegion: true, acquiredHouseExclusion: "16" }).acquisitionTax).toBe(60_000_000);
   });
 

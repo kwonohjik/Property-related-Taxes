@@ -218,6 +218,9 @@ export function calcJeonseFraudReduction(args: {
     ...calc,
     warnings: [
       `「전세사기피해자 지원 및 주거안정에 관한 특별법」에 따른 전세사기피해자 결정과 전세사기피해주택 해당 여부는 입력값을 그대로 믿고 계산합니다(확인 필요, ${L}①).`,
+      ...(args.acquisitionDate.slice(0, 10) >= ACQUISITION_CONST.JEONSE_FRAUD_CLAWBACK_FROM
+        ? [`추징 — 전세사기피해자 결정이 같은 법 제15조의2제1항제1호 또는 제3호에 해당하여 취소되면 감면된 취득세를 추징합니다(${ACQUISITION.JEONSE_FRAUD_CLAWBACK}).`]
+        : []),
     ],
   };
 }

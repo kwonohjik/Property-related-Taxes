@@ -43,7 +43,7 @@ export function Step5VeteranLoan({ form, set }: Props) {
       tone="violet"
       data-testid="veteran-loan-card"
       title="국가유공자 등 대부금 감면 (지방세특례제한법 §29①)"
-      description="국가유공자법·보훈보상대상자법·5·18민주유공자법·특수임무유공자법에 따른 대부금으로 취득 · 전용 85㎡ 이하 주택은 전액 면제, 그 밖은 대부금 범위만 면제 · 2026.12.31.까지"
+      description="국가유공자법·보훈보상대상자법·5·18민주유공자법·특수임무유공자법에 따른 대부금으로 취득 · 전용 85㎡ 이하 주택은 전액 면제, 그 밖은 대부금 범위만 면제 · 2029.12.31.까지"
       checked={form.isVeteranLoanReduction}
       onCheckedChange={(v) => set("isVeteranLoanReduction", v)}
       trailing={
@@ -68,7 +68,7 @@ export function Step5VeteranLoan({ form, set }: Props) {
 - §177의2 최소납부 100분의 85는 적용하지 않고 면제 · 감면분 농어촌특별세는 비과세 · 지방교육세·농특세 6호는 초과분으로 다시 계산
 
 ## 일몰
-- 2026.12.31.까지 취득분(그 뒤 취득은 감면 기한 연장 여부를 확인)`}
+- 2029.12.31.까지 취득분(그 뒤 취득은 감면 기한 연장 여부를 확인)`}
           legalBasis={[ACQUISITION_VETERAN_CALAMITY.SECTION_29_1, ACQUISITION_VETERAN_CALAMITY.MIN_TAX_EXCLUDED_177_2]}
         />
       }
@@ -78,7 +78,7 @@ export function Step5VeteranLoan({ form, set }: Props) {
           <div data-testid="veteran-loan-out-of-range" className={warnBannerCls}>
             {f.regime.outOfRange === "before_2011"
               ? "취득일이 2011.1.1. 전입니다 — 이 계산기는 2011.1.1. 이후 취득분만 판정하므로 감면하지 않습니다(확인 필요)."
-              : "취득일이 감면 기한(2026.12.31.) 뒤입니다 — 감면하지 않습니다."}
+              : "취득일이 감면 기한(2029.12.31.) 뒤입니다 — 감면하지 않습니다."}
           </div>
         )}
 

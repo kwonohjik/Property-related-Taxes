@@ -240,8 +240,8 @@ export const ACQUIRED_HOUSE_EXCLUSION_CLAUSES: Record<AcquiredHouseExclusionCode
   },
   "16": {
     ho: "16호", label: "기업구조조정 부동산투자회사 — 수도권 외 준공 후 미분양 아파트",
-    requirement: "기업구조조정 부동산투자회사가 2024.3.28.~2026.12.31. 최초로 유상승계취득하는 수도권 외 사용검사 후 미분양 아파트",
-    from: "2024-03-28", fromBasis: ACQUISITION_28_2.ADDENDA_34528, until: "2026-12-31",
+    requirement: "기업구조조정 부동산투자회사가 2024.3.28.~2027.12.31. 최초로 유상승계취득하는 수도권 외 사용검사 후 미분양 아파트",
+    from: "2024-03-28", fromBasis: ACQUISITION_28_2.ADDENDA_34528, until: "2027-12-31",
     check: (c) =>
       c.isMetropolitanRegion === false
         ? undefined
@@ -250,9 +250,9 @@ export const ACQUIRED_HOUSE_EXCLUSION_CLAUSES: Record<AcquiredHouseExclusionCode
           : "수도권 소재 아파트는 해당하지 않습니다",
   },
   "18": {
-    ho: "18호", label: "인구감소지역 — 임대주택 등록용 취득 (2026년)",
-    requirement: "2026.1.1.~2026.12.31. 인구감소지역에서 취득하고 60일 이내 임대주택으로 등록(임대사업자가 아니면 60일 이내 사업자 등록 후 임대주택 등록)",
-    from: "2026-01-01", fromBasis: ACQUISITION_28_2.ADDENDA_36043, until: "2026-12-31",
+    ho: "18호", label: "인구감소지역 — 임대주택 등록용 취득 (2026~2027년)",
+    requirement: "2026.1.1.~2027.12.31. 인구감소지역에서 취득하고 60일 이내 임대주택으로 등록(임대사업자가 아니면 60일 이내 사업자 등록 후 임대주택 등록)",
+    from: "2026-01-01", fromBasis: ACQUISITION_28_2.ADDENDA_36043, until: "2027-12-31",
     clawback: () => "임대의무기간에 임대 외 용도로 사용·매각·증여하거나, 허용 사유가 아닌 사유로 임대사업자 등록이 말소",
   },
 };

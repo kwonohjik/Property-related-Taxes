@@ -1,7 +1,7 @@
 /**
  * 자경농지 취득세 감면 — 지방세특례제한법 §6
  *
- * [P2-5] 자경농민이 직접 경작할 목적으로 취득하는 농지 취득세 50% 경감 (지특법 §6①, 2026.12.31.까지)
+ * [P2-5] 자경농민이 직접 경작할 목적으로 취득하는 농지 취득세 50% 경감 (지특법 §6①, 2029.12.31.까지)
  *
  * 감면 요건:
  *   - 본문(§6①): 자경농민(2년 이상 영농 — 시행령 §3① · 또는 후계농업경영인·청년창업형 후계농업경영인)
@@ -275,10 +275,10 @@ export function assessSelfCultivationReduction(
   const kindLabel = SELF_CULTIVATION_LAND_KIND_LABEL[kind ?? "field"];
   const isForest = kind === "forest";
 
-  // 일몰: §6① 「2026년 12월 31일까지 경감한다」
+  // 일몰: §6① 「2029년 12월 31일까지 경감한다」
   if (input.acquisitionDate.slice(0, 10) > ACQUISITION_CONST.SELF_CULTIVATION_UNTIL) {
     ineligibleReasons.push(
-      `감면 기한 경과 — ${ACQUISITION.SELF_CULTIVATION_REDUCTION}①은 2026년 12월 31일까지 취득하는 농지에 적용합니다 (취득일 ${input.acquisitionDate.slice(0, 10)})`
+      `감면 기한 경과 — ${ACQUISITION.SELF_CULTIVATION_REDUCTION}①은 2029년 12월 31일까지 취득하는 농지에 적용합니다 (취득일 ${input.acquisitionDate.slice(0, 10)})`
     );
   }
 

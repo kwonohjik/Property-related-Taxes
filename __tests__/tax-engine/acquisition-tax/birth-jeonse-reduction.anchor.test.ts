@@ -204,9 +204,9 @@ describe("전세사기피해자 §36의4", () => {
     expect(over.localEducationTaxReduction ?? 0).toBe(0);
   });
 
-  it("A8 취득일 2026-12-31 → 감면 · 2027-01-01 → 일몰 불성립", () => {
-    expect(buy(300_000_000, "2026-12-31", victim()).reductionType).toBe("jeonse_fraud");
-    const late = buy(300_000_000, "2027-01-01", victim());
+  it("A8 취득일 2029-12-31 → 감면 · 2030-01-01 → 일몰 불성립", () => {
+    expect(buy(300_000_000, "2029-12-31", victim()).reductionType).toBe("jeonse_fraud");
+    const late = buy(300_000_000, "2030-01-01", victim());
     expect(late.reductionAmount).toBe(0);
     expect(notes(late)).toContain("일몰");
   });
