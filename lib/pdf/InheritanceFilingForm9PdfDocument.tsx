@@ -13,6 +13,7 @@ import React from "react";
 import { Document, Page, View, Text, StyleSheet } from "@react-pdf/renderer";
 import { registerFonts } from "./fonts";
 import { s, C } from "./besshi-pdf-styles";
+import { noFalseHyphen } from "./besshi-pdf-format";
 import type { FilingFormRow } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { FilingForm9Data } from "@/lib/calc/filing-form-9-data";
 import { besshiNoteLines } from "@/lib/tax-engine/gift-tax-filing-form-besshi10";
@@ -118,14 +119,19 @@ const f = StyleSheet.create({
   running: { position: "absolute", top: 14, left: 30, right: 30, fontSize: 7, textAlign: "right" },
 });
 
+/** 식별정보 값 칸 안쪽 폭(pt) — 본문 535 − 라벨 100(칸마다) − 안여백 5 */
+const PAIR_VALUE_PT = 162;
+const FULL_VALUE_PT = 430;
+const META_FONT_PT = 7.5;
+
 /** 식별정보 한 줄 — 칸 둘 (화면 표의 「라벨 | 값 | 라벨 | 값」) */
 function MetaPair({ a, av, b, bv }: { a: string; av: string; b: string; bv: string }) {
   return (
     <View style={[s.metaRow, f.metaRow]}>
       <Text style={[s.metaLabel, f.meta]}>{a}</Text>
-      <Text style={[s.metaValue, f.meta]}>{av}</Text>
+      <Text {...noFalseHyphen(av, PAIR_VALUE_PT, META_FONT_PT)} style={[s.metaValue, f.meta]}>{av}</Text>
       <Text style={[s.metaLabel, f.meta]}>{b}</Text>
-      <Text style={[s.metaValue, f.meta]}>{bv}</Text>
+      <Text {...noFalseHyphen(bv, PAIR_VALUE_PT, META_FONT_PT)} style={[s.metaValue, f.meta]}>{bv}</Text>
     </View>
   );
 }
@@ -135,7 +141,7 @@ function MetaFull({ a, av }: { a: string; av: string }) {
   return (
     <View style={[s.metaRow, f.metaRow]}>
       <Text style={[s.metaLabel, f.meta]}>{a}</Text>
-      <Text style={[s.metaValue, f.meta]}>{av}</Text>
+      <Text {...noFalseHyphen(av, FULL_VALUE_PT, META_FONT_PT)} style={[s.metaValue, f.meta]}>{av}</Text>
     </View>
   );
 }
@@ -249,7 +255,7 @@ export function FilingForm9PdfPage({ data }: { data: FilingForm9Data }) {
           ...besshiNoteLines([...data.leftRows, ...data.rightRows]),
           ...FF9_HANDWRITE_NOTES,
         ].map((line) => (
-          <Text key={line} style={[s.footer, f.note]}>{`※ ${line}`}</Text>
+          <Text key={line} {...noFalseHyphen(line, 535, 7)} style={[s.footer, f.note]}>{`※ ${line}`}</Text>
         ))}
       </Page>
   );

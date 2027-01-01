@@ -60,6 +60,7 @@ import { InheritanceReviewSummary } from "./InheritanceReviewSummary";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { specialAggregationCitation } from "@/lib/tax-engine/special-treatment-citation";
 import { Step4DeductionChecklist } from "./Step4DeductionChecklist";
+import { unallocatedCorporateBequestNotice } from "@/lib/tax-engine/inheritance-bequest-recipients";
 import { isManualItemActive } from "@/lib/calc/inheritance-deduction-checklist";
 import { isAppraisalFeeChipVisible } from "@/lib/calc/inheritance-deduction-checklist";
 import { isForeignTaxChipVisible } from "@/lib/calc/inheritance-deduction-checklist";
@@ -153,6 +154,15 @@ export function Step4({
   const farmingAllItems = useMemo(
     () => [...form.estateItems, ...form.stockItems],
     [form.estateItems, form.stockItems],
+  );
+
+  /** 결과 「주의 사항」과 같은 안내 — 배분하지 않은 영리법인 + 직접 넣은 유증 금액 */
+  const corporateBequestNotice = unallocatedCorporateBequestNotice(
+    form.heirs,
+    { estateItems: farmingAllItems, exemptions: form.exemptionItems, presumedItems: form.presumedItems },
+    parseAmount(form.legateeAmountNonHeir),
+    autos.legateeAllocated ?? 0,
+    form.deathDate,
   );
 
   // ── 자동 감지 boolean 4개 — 체크리스트 패널 표시용 (useMemo — autos 의존) ──
@@ -498,6 +508,11 @@ export function Step4({
                 onChange={(v) => set({ legateeAmountNonHeir: v })}
                 hint="상속인이 아닌 사람이 유증받은 재산에서 그 사람이 맡은 채무·공과금과 비과세·불산입 재산을 뺀 금액. 비우면 협의분할에서 자동 계산합니다"
               />
+            )}
+            {manualActive.legatee && corporateBequestNotice && (
+              <ToneCard tone="amber" className="py-2">
+                <p data-testid="corporate-bequest-unallocated-notice" className="text-xs">{corporateBequestNotice}</p>
+              </ToneCard>
             )}
 
             {/* §24 2호 선순위 상속포기 → 후순위 수령 (대습상속 제외) */}

@@ -64,8 +64,8 @@ describe("비율이 0 이하라 못 나누던 산출세액 — 받은 순재산 
   it.each<[string, Case, number]>([
     ["2호 분모 ≤ 0 — 며느리 증여가 과세표준 이상", { heirs: [child(), dil], items: [cash(300e6)], gifts: [gift("dil", 400e6, 65_960_000)] }, 1_978_800],
     ["2호 분모 ≤ 0 — 카드 없는 수증자", { heirs: [child()], items: [cash(300e6)], gifts: [gift(null, 400e6, 0)] }, 67_900_000],
-    ["2호 분모 ≤ 0 — 수유자 + 영리법인 사전증여", { heirs: [legatee, corp], items: [cash(50e6, "leg")], gifts: [corpGift(100e6, 10e6)] }, 4_850_000],
-    ["1호 나목 ≤ 0 — 채무 > 상속재산(손자 수유)", { heirs: [grandson], items: [cash(50e6, "gk")], gifts: [gift("gk", 10e6, 0)], debts: 600e6 }, 1_261_000],
+    ["2호 분모 ≤ 0 — 수유자 + 영리법인 사전증여", { heirs: [legatee, corp], items: [cash(50e6, "leg")], gifts: [corpGift(100e6, 10e6)] }, 4_365_000], // 한 명뿐인 수유자가 최소 장례비 500만원을 맡아 §24 한도가 그만큼 커진다
+    ["1호 나목 ≤ 0 — 채무 > 상속재산(손자 수유)", { heirs: [child(), grandson], items: [cash(50e6, "gk")], gifts: [gift("gk", 10e6, 0)], debts: 600e6 }, 1_261_000], // 손자뿐이면 채무를 손자가 맡아 결정세액이 0원이다
     ["문화유산 징수유예만 있고 경고가 없던 구성", { heirs: [child()], items: [heritage(50e6)], gifts: [gift(null, 500e6, 88e6)] }, 2_000_000],
   ])("%s", (_label, c, finalTax) => {
     const r = run(c);

@@ -11,6 +11,7 @@ import { FAMILY_BUSINESS_MULTI_DONEE_FROM } from "@/lib/calc/special-treatment-e
 import { familyBusinessMultiDonee } from "@/lib/calc/inheritance-required-inputs";
 import { SPECIAL_PRIOR_MULTI_DONEE_NOTE } from "@/lib/calc/special-treatment-era-rule";
 import { SPECIAL_PRIOR_NO_DONEE_NOTE } from "@/lib/calc/special-treatment-era-rule";
+import { SPECIAL_PRIOR_ZERO_TAX_NOTE } from "@/lib/calc/special-treatment-era-rule";
 import type {
   PriorGift,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
@@ -83,15 +84,36 @@ function specialStreamTax(t: PriorGift, priors: PriorGift[]): number {
  * ⑧·⑫ 단일 술어 — 자동값을 계산하지 않는 특례 행의 기납부 증여세가 비었거나 예전 일반 산식 자동값이면 직접 입력을 요구하는 문구.
  * 빈 값은 그 행 혼자 특례 세액이 0보다 클 때만 막는다 — 같은 수증자 합산 세액(앞 회차 공제 사용)이나 1인 의제 안분 세액은
  * 그보다 작을 수 없어 0이 될 수 없고, 혼자 세액이 0인 금액(공제 이하)은 0이 맞을 수 있다.
- * 이력에서 불러온 행·직접 입력한 값은 막지 않는다.
+ * 이력에서 불러온 행·직접 입력한 값은 막지 않는다. 직접 친 0(manual 표지)도 직접 입력한 값이다 — 통과시키고
+ * 신고서 확인을 알린다(`specialPriorGiftZeroTaxNotice`).
  */
 export function specialPriorGiftDirectTaxIssue(gifts: readonly PriorGift[], index: number): string | null {
   const reason = specialPriorGiftDirectTaxReason(gifts, index);
   if (!reason) return null;
   const g = gifts[index];
+  if (isManualZeroTax(g)) return null;
   const stale = g.giftTaxPaid ? isLegacyGeneralAutoTax(g) : specialStreamTax(g, []) > 0;
   if (!stale) return null;
   return reason === "multi_donee" ? SPECIAL_PRIOR_MULTI_DONEE_NOTE : SPECIAL_PRIOR_NO_DONEE_NOTE;
+}
+
+/** 세액 칸에 사용자가 직접 친 0 — 빈칸(auto)·표지 없는 0(이력·옛 저장분)은 아니다 */
+function isManualZeroTax(g: PriorGift): boolean {
+  return g.priorGiftTaxSource === "manual" && g.giftTaxPaid === 0;
+}
+
+/** ⑤ 그 행 안내 — 자동값이 없는 특례 행에 직접 친 0. 혼자 세액이 0원인 금액(공제 이하)은 0이 맞으므로 알리지 않는다 */
+export function specialPriorGiftZeroTaxNotice(g: PriorGift, reason: SpecialPriorDirectTaxReason | null): string | null {
+  return reason !== null && isManualZeroTax(g) && specialStreamTax(g, []) > 0 ? SPECIAL_PRIOR_ZERO_TAX_NOTE : null;
+}
+
+/** 결과 「주의 사항」 — 위 안내를 증여일과 함께(행마다 1건) */
+export function specialPriorGiftZeroTaxWarnings(gifts: readonly PriorGift[] | undefined): string[] {
+  return (gifts ?? []).flatMap((g, i, list) => {
+    if (g.giftTaxTimeBarred) return []; // 만료 회차는 공제하지 않는다
+    const note = specialPriorGiftZeroTaxNotice(g, specialPriorGiftDirectTaxReason(list, i));
+    return note ? [`${g.giftDate.replaceAll("-", ".")}. 특례 증여의 기납부 증여세를 0원으로 계산했습니다. ${note}`] : [];
+  });
 }
 
 /** 사전증여 목록 — 첫 위반 회차를 「사전증여 N: …」으로 (⑧). ⑫는 회차 경로마다 같은 문구 */

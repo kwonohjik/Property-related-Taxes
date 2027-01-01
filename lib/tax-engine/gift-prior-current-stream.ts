@@ -10,6 +10,7 @@
  * 증여자가 대납한 세액은 일반 증여라 그 금액이 있으면 합산한다(gift-tax-grossup.ts).
  */
 import { aggregatePriorGiftsForGift } from "./gift-prior-aggregation";
+import { sameDateTaxBaseNotices } from "./gift-prior-read-rows";
 import { GIFT } from "./legal-codes";
 import type { PriorAggregationResult } from "./gift-prior-aggregation";
 import type { EstateItem, GiftDonorRelation, PriorGift } from "./types/inheritance-gift.types";
@@ -79,7 +80,9 @@ export function aggregatePriorGiftsForOrdinaryStream(p: {
   const aggregation = aggregatePriorGiftsForGift(p.priorGifts, p.giftDate, p.donor);
   const count = aggregation.matchedPriorGifts.length;
   if (count === 0 || p.donorPaidTaxAddition > 0 || (p.hasCurrentGift && !p.nothingTaxable)) {
-    return { aggregation: withSameDateUsedDeductionNotice(aggregation, p.giftDate, p.priorUsedDeduction), skipped: false };
+    const noted = withSameDateUsedDeductionNotice(aggregation, p.giftDate, p.priorUsedDeduction);
+    const baseNotices = sameDateTaxBaseNotices(aggregation, p.priorGifts, p.giftDate, p.donor);
+    return { aggregation: { ...noted, warnings: [...noted.warnings, ...baseNotices] }, skipped: false };
   }
   const reason = {
     debt: { text: "인수한 채무가 증여재산가액 이상이라 이번에 증여받은 재산이 없어", lawRef: GIFT.ASSUMED_DEBT_IS_TRANSFER },

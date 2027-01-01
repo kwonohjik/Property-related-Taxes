@@ -9,6 +9,7 @@ import {
 } from "./types";
 import { computeContentHash, computeInputHash } from "./content-hash";
 import { extractBusinessKey } from "./business-key";
+import { generateTitle } from "./title-generator";
 
 export type CalculationSaveInput = Omit<
   CalculationRecord,
@@ -19,8 +20,8 @@ export interface CalculationRepository {
   /** @deprecated `saveOrUpdateByContent` 사용 — dedup 차단을 위해 신규 코드에서 직접 호출 금지 */
   save(input: CalculationSaveInput): Promise<string>;
   /**
-   * 동일 입력+결과+의뢰인 조합이면 `updatedAt`만 갱신 (created: false),
-   * 다르면 신규 record 추가 (created: true).
+   * 동일 입력+결과+의뢰인 조합이면 기존 record의 입력·결과·`updatedAt`을 새 값으로 갱신 (created: false),
+   * 다르면 신규 record 추가 (created: true). 해시는 `…Id` 값을 무시하므로 「같은 내용」이어도 출처 번호가 다를 수 있다.
    *
    * dedup 키: `(userId, taxType, clientId ?? null, contentHash)`
    */
@@ -72,6 +73,17 @@ export interface CalculationRepository {
   remove(id: string): Promise<void>;
   clearAll(): Promise<void>;
   count(): Promise<number>;
+}
+
+/**
+ * 같은 내용으로 기존 record를 다시 쓸 때의 제목 — 사용자가 이력 화면에서 붙인 제목은 지키고, 자동 제목만 새로 짓는다.
+ * 자동 제목인지는 저장된 입력으로 다시 지어 대조한다(날짜가 들어가는 제목은 생성일·마지막 저장일 둘 다 본다).
+ */
+function titleOnReuse(existing: CalculationRecord, incoming: string): string {
+  const isAuto = [existing.createdAt, existing.updatedAt].some(
+    (at) => generateTitle(existing.taxType, existing.inputData, at) === existing.title
+  );
+  return isAuto ? incoming : existing.title;
 }
 
 /**
@@ -150,12 +162,14 @@ export function createCalculationRepository(uid: UserId): CalculationRepository 
       );
 
       if (existing) {
+        // 입력·결과는 한 벌로 바꾼다 — 행 id로 이어진 결과 echo가 어긋나지 않게
         await db.calculations.update(existing.id, {
-          title: input.title,
+          inputData: input.inputData,
+          resultData: input.resultData,
+          title: titleOnReuse(existing, input.title),
           taxLawVersion: input.taxLawVersion,
           linkedCalculationId: input.linkedCalculationId,
-          // v4: 기존 record가 inputHash 없으면 함께 부여
-          ...(existing.inputHash ? {} : { inputHash }),
+          inputHash,
           updatedAt: new Date().toISOString(),
         });
         return { id: existing.id, created: false };
@@ -222,14 +236,15 @@ export function createCalculationRepository(uid: UserId): CalculationRepository 
         const hasIncoming = Object.keys(incoming).length > 0;
         // 결과 보존 가드: draft(빈 결과)는 기존 계산 결과를 덮어쓰지 않음
         const nextResult = hasIncoming ? incoming : existing.resultData;
+        const contentHash = await computeContentHash(input.inputData, nextResult);
         await db.calculations.update(existing.id, {
           inputData: input.inputData,
           resultData: nextResult,
-          title: input.title,
+          title: contentHash === existing.contentHash ? titleOnReuse(existing, input.title) : input.title,
           taxLawVersion: input.taxLawVersion,
           linkedCalculationId: input.linkedCalculationId,
           businessKey: key,
-          contentHash: await computeContentHash(input.inputData, nextResult),
+          contentHash,
           inputHash: await computeInputHash(input.inputData),
           updatedAt: new Date().toISOString(),
         });
@@ -285,7 +300,8 @@ export function createCalculationRepository(uid: UserId): CalculationRepository 
 
       if (existing) {
         await db.calculations.update(existing.id, {
-          title: input.title,
+          inputData: input.inputData,
+          title: titleOnReuse(existing, input.title),
           taxLawVersion: input.taxLawVersion,
           linkedCalculationId: input.linkedCalculationId,
           updatedAt: new Date().toISOString(),

@@ -34,6 +34,8 @@ import { resolveIsMinorDonee } from "@/lib/calc/gift-donee-minor";
 import { giftEngineItems } from "@/lib/calc/gift-api";
 import { priorGiftsNotUsed } from "@/lib/calc/gift-prior-not-used";
 import { priorRowsForCurrentRound } from "@/lib/tax-engine/gift-prior-round-rules";
+import { isReducedFarmlandRow } from "@/lib/tax-engine/gift-prior-round-rules";
+import { farmlandRoundFacts } from "@/lib/tax-engine/gift-prior-round-rules";
 import { giftBurdenedValuationBasis } from "@/lib/calc/gift-burdened-valuation-basis";
 import { buildGiftBgPreDeemedPayload } from "@/lib/calc/gift-burdened-pre-deemed";
 import { giftBgEffectiveStdAtAcquisition } from "@/lib/calc/gift-burdened-pre-deemed";
@@ -67,6 +69,7 @@ import {
 } from "@/lib/calc/gift-burdened-one-house";
 import { giftDoneeSameHouseholdPayload } from "@/lib/calc/gift-burdened-donee-household";
 import type { GiftDonorRelation } from "@/lib/tax-engine/types/inheritance-gift.types";
+import type { PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { isAggregationDonor } from "@/lib/tax-engine/gift-prior-aggregation";
 import { parseAmount } from "@/lib/calc/number-parse";
 
@@ -207,8 +210,16 @@ export function buildGiftBurdenedTransferBody(
   const engineItems = giftEngineItems({ giftItems: form.giftItems ?? [], stockItems: form.stockItems ?? [], giftDate: form.giftDate });
   const priorsUnused = priorGiftsNotUsed(engineItems, form.giftDate, form.donorPaysGiftTax, form.exemptionItems);
   // 증여 ④·⑧·⑫와 같은 행 — 이번 증여에 §71 감면 농지가 있으면 앞 농지의 과세부분 ㉯를 뗀다(양도 ⑫만 막지 않게)
+  const currentPriorRows = priorRowsForCurrentRound(form.priorGifts, form.giftItems, form.giftDate);
+  // 아래 목록에는 조부모 등 합산되지 않는 증여 행이 없다 — 감면 농지 회차가 쓸 수 있던 공제(§53)는 전체 행에서 구해 값으로 싣는다
+  const roundOtherUsedDeductionOf = (p: PriorGift) =>
+    isReducedFarmlandRow(p)
+      ? farmlandRoundFacts(currentPriorRows, p.giftDate, form.giftDate, form.donor as GiftDonorRelation).used
+      : p.farmlandReductionApplied === true
+        ? p.roundOtherUsedDeduction
+        : undefined;
   const priorGiftsWithin10Years = !priorsUnused && form.priorGifts.some((p) => p.giftDate)
-    ? priorRowsForCurrentRound(form.priorGifts, form.giftItems, form.giftDate)
+    ? currentPriorRows
         // 조특법 §30의5·§30의6 특례 행은 §47② 일반 합산에 들지 않는다(엔진 `aggregatePriorGiftsForGift` — 특례 스트림 별도 합산).
         //   일반 행으로 실으면 양도 쪽 합산·R-6 판정이 증여 쪽과 갈린다(양도 ⑫만 막고 증여 화면엔 풀 칸이 없음 — 2026-12-22 리뷰)
         .filter((p) => p.giftDate && p.specialTreatmentType === undefined && isAggregationDonor(p, form.donor as GiftDonorRelation))
@@ -231,6 +242,7 @@ export function buildGiftBurdenedTransferBody(
           // 조특법 §71 감면 농지 회차 — 주 건처럼 합산 가액 = 과세부분 ㉯(§71⑥)·R-6 농지 판정. 빠지면 양도 쪽만 총액으로 합산한다
           ...(p.farmlandReductionApplied === true ? { farmlandReductionApplied: true } : {}),
           ...(p.farmlandTaxablePortion !== undefined ? { farmlandTaxablePortion: p.farmlandTaxablePortion } : {}),
+          ...(roundOtherUsedDeductionOf(p) !== undefined ? { roundOtherUsedDeduction: roundOtherUsedDeductionOf(p) } : {}),
           // §57 — 그 회차 세대생략 할증세액(상증령 §46의3② 종전 납부 할증과세액). 증여세 마법사 ⑧이 세대생략 회차에 요구한다
           ...(p.additionalGenerationSkipSurcharge !== undefined
             ? { additionalGenerationSkipSurcharge: p.additionalGenerationSkipSurcharge }

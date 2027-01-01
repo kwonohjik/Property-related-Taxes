@@ -2,7 +2,7 @@
 
 /**
  * ② 할증과세 대상 과세가액 (*2) — SurchargeTargetDetailCard (§27)
- * 산식: 상속세 과세가액 − 상속인·수유자 외 자(영리법인) 사전증여가액 / 상속인별 = 과세가액상당액 (영리법인 제외)
+ * 산식: 상속세 과세가액 − 상속인·수유자 외 자(영리법인) 사전증여가액 / 상속인별 = 과세가액상당액 (유증받은 영리법인 포함)
  * echo: summaryTable.surchargeTargetTaxableValue · perHeir[h].taxableValueShare
  */
 
@@ -10,6 +10,7 @@ import { useState } from "react";
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import type { Heir, InheritanceTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { sortHeirs, labelOf } from "@/lib/calc/heir-allocation-summary";
+import { corporateLegateeTaxableValue } from "@/lib/calc/heir-allocation-summary-value-rows";
 import { DetailTable, DetailRow, SubTotalRow, ExpandButton } from "../deduction-breakdown/shared";
 import { NegativeNetShareRow } from "./NegativeNetShareRow";
 
@@ -23,8 +24,10 @@ export function SurchargeTargetDetailCard({
   const [open, setOpen] = useState(false);
   const total = result.summaryTable?.surchargeTargetTaxableValue ?? 0;
   const perHeir = result.heirAllocationResult?.perHeir ?? {};
-  // 납세의무자만 (엔진 isTaxPayer — 집계표 payerOnly와 같은 판정, RO2612 view-inheritance-07)
-  const rows = sortHeirs(heirs).filter((h) => perHeir[h.id]?.isTaxPayer !== false);
+  // 납세의무자(엔진 isTaxPayer, RO2612 view-inheritance-07) + 유증받은 영리법인 — 집계표 *2와 같은 집합
+  const rows = sortHeirs(heirs).filter(
+    (h) => perHeir[h.id]?.isTaxPayer !== false || corporateLegateeTaxableValue(h, perHeir[h.id]) !== null,
+  );
 
   return (
     <div data-testid="calc-basis-card-surcharge-target">
@@ -48,7 +51,7 @@ export function SurchargeTargetDetailCard({
               <div key={h.id}>
                 <DetailRow
                   label={`${labelOf(h.id, heirs)} 과세가액상당액`}
-                  value={formatKRW(p.taxableValueShare)}
+                  value={formatKRW(corporateLegateeTaxableValue(h, p)?.total ?? p.taxableValueShare)}
                 />
                 <NegativeNetShareRow result={result} heirId={h.id} />
               </div>

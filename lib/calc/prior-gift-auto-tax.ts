@@ -62,6 +62,7 @@ export { specialPriorGiftDirectTaxReason } from "@/lib/calc/prior-gift-auto-tax-
 export { specialPriorGiftAutoTaxApplies } from "@/lib/calc/prior-gift-auto-tax-special";
 export { specialPriorGiftDirectTaxIssue } from "@/lib/calc/prior-gift-auto-tax-special";
 export { priorGiftsSpecialDirectTaxError } from "@/lib/calc/prior-gift-auto-tax-special";
+export { specialPriorGiftZeroTaxNotice } from "@/lib/calc/prior-gift-auto-tax-special";
 export { specialPriorGiftTaxAt } from "@/lib/calc/prior-gift-auto-tax-special";
 export { applySpecialPriorGiftTaxMigration } from "@/lib/calc/prior-gift-auto-tax-special";
 

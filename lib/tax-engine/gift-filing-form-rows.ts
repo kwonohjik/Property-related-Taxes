@@ -196,7 +196,7 @@ export function buildFilingFormRows(input: FilingFormRowsInput): FilingFormRow[]
       label: "누적 기할증과세액",
       amount: d.priorAdditionalCumulative,
       display: "amount", // priorGifts=0 이면 0 표기 (옵션 A)
-      formula: "직전 ⑫의 합계",
+      formula: d.priorSurchargeShare ? "⑫의 합계 × 생존 증여자분 가액 비율" : "직전 ⑫의 합계",
     });
     // 2016.2.5. 이후 증여는 ⑩ 한도 없음(상증령 §46의3②) — ⑩ 빈칸, ⑪ = ⑨
     const noLimit = d.surchargeCreditLimit === null;

@@ -9,6 +9,7 @@ import { familyBusinessInputIssues } from "@/lib/calc/family-business-input-issu
 import { familyBusinessLeasedValueIssues } from "@/lib/calc/family-business-input-issues";
 import { familyBusinessYearsIssue } from "@/lib/calc/family-business-input-issues";
 import { validateFamilyBusinessEnterpriseSize } from "@/lib/calc/inheritance-validate-items";
+import { validateDebtItemAllocations } from "@/lib/calc/inheritance-validate-items";
 import { usesPriorYearRevenue } from "@/lib/tax-engine/deductions/family-business";
 import { statutoryHeirIds } from "@/lib/tax-engine/inheritance-legal-share";
 import { kinshipDegreeMissingIssue } from "@/lib/tax-engine/inheritance-legal-share";
@@ -32,6 +33,10 @@ import {
 import { foreignTaxResidencyIssue } from "@/lib/calc/inheritance-required-inputs";
 import { cohabitantBirthDateIssues } from "@/lib/calc/inheritance-required-inputs";
 import { foreignTaxBaseMissingIssue } from "@/lib/calc/inheritance-required-inputs";
+import { foreignTaxPaidMissingIssue } from "@/lib/calc/inheritance-required-inputs";
+import { PRIOR_GIFT_LISTS_MISMATCH_MESSAGE } from "@/lib/calc/prior-gift-lists-match";
+import { priorGiftListsMismatch } from "@/lib/calc/prior-gift-lists-match";
+import { unassignedDebtIssue } from "@/lib/calc/inheritance-unassigned-debt-issue";
 import {
   foreignGiftTaxBaseMissing,
   missingPriorRoundInputs,
@@ -96,6 +101,7 @@ import { premiumEraInputIssues } from "@/lib/tax-engine/property-valuation/max-s
 import { stockAppraisalNotMarketValue } from "@/lib/tax-engine/property-valuation/stock-market-value-premium";
 import { STOCK_APPRAISAL_NOT_MARKET_MESSAGE } from "@/lib/tax-engine/property-valuation/stock-market-value-premium";
 import type {
+  DebtItem,
   EstateItem,
   GiftDonorRelation,
   Heir,
@@ -238,6 +244,9 @@ export function refineInheritanceRequiredInputs(d: InheritanceRequiredShape, ctx
   }
   if (inheritancePre2000GiftsOver30B(d.deathDate, d.preGiftsWithin10Years as PriorGift[] | undefined))
     add(ctx, ["preGiftsWithin10Years"], PRE_2000_GIFTS_OVER_30B_MESSAGE);
+  // 가산용·세액공제용 사전증여 목록이 다른 요청 — 화면(④)은 한 배열을 두 곳에 싣는다
+  if (priorGiftListsMismatch(d.preGiftsWithin10Years, d.creditInput?.priorGifts))
+    add(ctx, ["creditInput", "priorGifts"], PRIOR_GIFT_LISTS_MISMATCH_MESSAGE);
   // 사전증여 행 증여일 공란·상속개시일보다 뒤(상증법 §13① 「상속개시일 전」 — 같은 날은 허용) — ⑧ validateInheritanceTaxInput과 같은 술어
   refinePriorGiftDates(d.preGiftsWithin10Years as PriorGift[] | undefined, d.deathDate, ["preGiftsWithin10Years"], ctx);
   refinePriorGiftDates(d.creditInput?.priorGifts as PriorGift[] | undefined, d.deathDate, ["creditInput", "priorGifts"], ctx);
@@ -361,6 +370,14 @@ export function refineInheritanceRequiredInputs(d: InheritanceRequiredShape, ctx
   // 상속인·수유자가 아닌 사람에게 배분(자산·채무·추정·비과세) — ⑧ validateInheritanceTaxInput·단계 진행과 같은 술어
   const allocated = d as unknown as Parameters<typeof nonPayerAllocationIssues>[0];
   for (const iss of nonPayerAllocationIssues(allocated)) add(ctx, iss.path, iss.message);
+  // 채무·공과금의 배분 합계 ≠ 금액 — ⑧·단계 진행과 같은 규칙
+  (d.debtItems as DebtItem[] | undefined)?.forEach((item, i) => {
+    const message = validateDebtItemAllocations(item);
+    if (message) add(ctx, ["debtItems", i, "heirAllocations"], message);
+  });
+  // 법정상속인 없는 신고의 부담자 미지정 채무·공과금·장례비 — ⑧·단계 진행과 같은 술어
+  const unassignedDebt = unassignedDebtIssue(d as unknown as Parameters<typeof unassignedDebtIssue>[0]);
+  if (unassignedDebt) add(ctx, unassignedDebt.path, unassignedDebt.message);
   // 추정상속재산의 상속인 아닌 배분 — ⑧과 같은 술어 (N-20 · Q-19)
   for (const iss of presumedNonHeirAllocationIssues(allocated)) add(ctx, iss.path, iss.message);
   // §16② 확정 불가 구간의 출연받은 사업연도 — ⑧·단계 진행과 같은 술어
@@ -393,8 +410,11 @@ export function refineInheritanceRequiredInputs(d: InheritanceRequiredShape, ctx
   // §69 과소신고 — 신고한 과세표준 (⑧과 같은 술어)
   const reported = reportedTaxBaseIssue(d as unknown as Parameters<typeof reportedTaxBaseIssue>[0]);
   if (reported) add(ctx, ["creditInput", "reportedTaxBase"], reported);
-  // §29 외국납부세액공제 — 거주자의 사망 요건 · 국외 상속재산 과세표준 필수(⑧과 같은 술어)
-  const fr = foreignTaxResidencyIssue(d.creditInput, d.decedentType) ?? foreignTaxBaseMissingIssue(d.creditInput, d.decedentType);
+  // §29 외국납부세액공제 — 거주자의 사망 요건 · 국외 상속재산 과세표준·외국세액은 함께(⑧과 같은 술어)
+  const fr =
+    foreignTaxResidencyIssue(d.creditInput, d.decedentType) ??
+    foreignTaxBaseMissingIssue(d.creditInput, d.decedentType) ??
+    foreignTaxPaidMissingIssue(d.creditInput);
   if (fr) add(ctx, ["creditInput", ...fr.path], fr.message);
 }
 
@@ -425,7 +445,8 @@ interface GiftRequiredShape {
   };
   deductionInput: Pick<
     GiftDeductionInput,
-    "donorRelation" | "spouseDeductedBefore2003" | "marriageExemption" | "birthExemption" | "priorUsedMarriageBirthDeduction"
+    | "donorRelation" | "priorUsedDeduction" | "spouseDeductedBefore2003" | "marriageExemption" | "birthExemption"
+    | "priorUsedMarriageBirthDeduction"
   >;
   donorPaysGiftTax?: boolean;
   donorHasJointLiability?: boolean;
@@ -482,7 +503,9 @@ export function refineGiftRequiredInputs(
   const engineItems = injectSavingsAccrualForItems(data.giftItems, data.giftDate, "giftDate");
   const usedPriors = priorGiftsNotUsed(engineItems, data.giftDate, data.donorPaysGiftTax, data.exemptions) ? [] : (data.priorGiftsWithin10Years as PriorGift[]);
   const substitute = data.donor === "grandparent" && data.isSubstituteGift;
-  const dropoutIssue = giftDropoutPriorDeductionIssue(data.giftDate, data.donor, usedPriors, substitute);
+  const dropoutIssue = giftDropoutPriorDeductionIssue(
+    data.giftDate, data.donor, usedPriors, substitute, data.deductionInput.priorUsedDeduction,
+  );
   if (dropoutIssue) add(ctx, ["priorGiftsWithin10Years"], dropoutIssue);
   // §58① 단서(부과제척기간 만료 회차) 계산 불가 조합 — ⑧ `gift-tax-form-validate.ts`(2·3단계·동시증여 추가 건)와 같은 술어
   const timeBarredIssue = giftPriorTimeBarredIssue(data.giftDate, data.donor, usedPriors);

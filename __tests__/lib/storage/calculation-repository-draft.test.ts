@@ -101,7 +101,8 @@ describe("saveDraftByContent — draft 전용 저장", () => {
 
     const all = await repo.list();
     expect(all).toHaveLength(1);
-    expect(all[0].title).toBe("갱신된 타이틀");
+    // 자동으로 지은 제목이 아니면(사용자가 붙인 제목) 같은 내용의 재저장이 덮어쓰지 않는다 (2027-01-01 #25)
+    expect(all[0].title).toBe("임시 작업");
     expect(all[0].updatedAt).not.toBe(firstUpdatedAt);
   });
 

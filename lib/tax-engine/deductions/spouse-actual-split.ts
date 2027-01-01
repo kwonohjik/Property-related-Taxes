@@ -27,6 +27,8 @@ import { computeLegalShares } from "../inheritance-legal-share";
 import { computeBequestAmounts } from "./section24-bequest";
 import { SPOUSE_MIN } from "./inheritance-deduction-items";
 import { scaleMapToTotal } from "../inheritance-allocation-deductions";
+import { aggregatePerHeirAmounts } from "../inheritance-per-heir-amounts";
+import { unassignedDebtRule } from "../inheritance-unassigned-debt";
 import { safeMultiplyThenDivide } from "../tax-utils";
 import type { runEstateValuationSteps } from "../inheritance-tax-estate-steps";
 
@@ -47,6 +49,11 @@ export interface SpouseActualSplitArgs {
   recognizedExemptByRuleId: Map<string, number>;
   /** 금액만 직접 넣은 유증 — §19① B에서 자산 배분으로 도출한 유증을 뺀 나머지(나누지 않은 재산에서 나간 것으로 본다) */
   legateeFromUndivided: number;
+  /**
+   * 법정상속인이 없는 신고(배우자도 상속포기)에서 배우자가 맡는 공과금·채무 — 부담할 사람을 정하지 않은 몫까지 배부표와 같은 금액.
+   * 법정상속분이 0이라 아래 산식만으로는 정하지 않은 채무가 하나도 빠지지 않는다.
+   */
+  spouseDebtWithoutLegalHeirs?: number;
 }
 
 /** 엔진 STEP 1~5 산출물 → 인자. 본 계산과 4단계 제안(`suggestSpouseActualAmount`)이 함께 쓴다 */
@@ -56,7 +63,9 @@ export function spouseSplitArgsFrom(
   /** §19① B (직접 입력 우선) */
   legateeNonHeir: number,
 ): SpouseActualSplitArgs {
+  const spouseDebt = spouseDebtWithoutLegalHeirs(input, estate);
   return {
+    ...(spouseDebt !== undefined ? { spouseDebtWithoutLegalHeirs: spouseDebt } : {}),
     heirs: input.heirs,
     estateItems: input.estateItems,
     valuatedAmountById: new Map(estate.valuationResults.map((v) => [v.estateItemId, v.valuatedAmount])),
@@ -69,6 +78,18 @@ export function spouseSplitArgsFrom(
     ),
     legateeFromUndivided: Math.max(0, legateeNonHeir - computeBequestAmounts(input, estate).nonHeirForSpouse),
   };
+}
+
+function spouseDebtWithoutLegalHeirs(
+  input: Parameters<typeof spouseSplitArgsFrom>[0],
+  estate: ReturnType<typeof runEstateValuationSteps>,
+): number | undefined {
+  const spouse = input.heirs.find((h) => h.relation === "spouse");
+  if (!spouse) return undefined;
+  const rule = unassignedDebtRule(input.heirs, input.estateItems, estate.cutoffFilteredGifts);
+  if (rule === "legal_share" || rule === "corporate_bequest") return undefined;
+  const { debts } = aggregatePerHeirAmounts(input, estate);
+  return [debts.debtPrincipalByHeir, debts.publicChargeByHeir, debts.aggregateDebtByHeir].reduce((s, m) => s + (m.get(spouse.id) ?? 0), 0);
 }
 
 type Allocs = HeirAllocation[] | undefined;
@@ -108,6 +129,10 @@ export function computeSpouseActualBySplit(
   for (const d of debts) {
     if (isDivided(d.heirAllocations)) spouseDebtDeducted += spousePart(d.heirAllocations);
     else undividedDebt += d.amount;
+  }
+  if (args.spouseDebtWithoutLegalHeirs !== undefined) {
+    spouseDebtDeducted = args.spouseDebtWithoutLegalHeirs;
+    undividedDebt = 0;
   }
 
   let spouseExemptDeducted = 0;
@@ -160,7 +185,7 @@ export function computeSpouseActualBySplit(
 export function spouseReceivableMax(args: SpouseActualSplitArgs, estateValue: number): number {
   // 상속을 포기한 배우자는 나누지 않은 재산을 받지 못한다 — 유증·보험금처럼 본인에게 배분된 것만
   const takesUndivided = isSharingSpouse(args.heirs);
-  const table = computeSpouseActualBySplit({ ...args, collateralDebts: [] });
+  const table = computeSpouseActualBySplit({ ...args, collateralDebts: [], spouseDebtWithoutLegalHeirs: undefined });
   if (!table) return takesUndivided ? Math.max(0, estateValue - args.legateeFromUndivided) : 0;
   const u = takesUndivided ? table.undivided : undefined;
   return Math.max(

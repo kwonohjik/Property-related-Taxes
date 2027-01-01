@@ -237,6 +237,14 @@ export interface PriorGift {
    * 결과 화면 FarmlandReductionCard의 ㉯(excessFarmlandValue) 출력을 다음 회차 입력으로 사용.
    */
   farmlandTaxablePortion?: number;
+  /**
+   * 증여세 모드 감면 농지 행 — 그 회차 전 10년 안에, 그 회차에 합산되지 않은 직계존속 증여(조부모 · 그 회차 전에 사망한 부·모)에서 이미
+   * 공제받은 증여재산공제(혼인·출산 제외). 그 회차 ⑤가 감면분을 뺀 값인지 가리고(`usedDeductionBeforeRound`) 그때 공제받지 못한 금액을
+   * 구하는 데 쓴다(`priorUndeductedAmount`) — 이번 증여 기준인 「10년 내 기사용 공제」와 다르다. undefined = 그 증여 행의 가액 − ⑤로 구한다. 이력 불러오기는 그 회차 입력값을 옮긴다.
+   */
+  roundOtherUsedDeduction?: number;
+  /** 내부값 — ㉯가 빈 감면 농지 행인데 다른 직계존속 증여가 쓴 공제를 알 수 없어 채우지 못했다(⑧·⑫가 묻는다) */
+  farmlandPortionNeedsUsedDeduction?: boolean;
   /** 내부값 — 이번 증여가 감면 농지라 ㉯를 지운 행의 원래 ㉯(`priorRowsForCurrentRound`). 지난 회차가 합산한 금액에만 쓴다 */
   pastRoundTaxablePortion?: number;
 

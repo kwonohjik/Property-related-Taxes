@@ -153,9 +153,9 @@ test.describe("증여자 사망 합산제외 + 곱셈 안분", () => {
     // 계산 통과 = 사망 토글(donorDeceasedDate)이 폼→Zod→엔진 도달 + validate 차단 없음
     await calcAndWaitResult(page, { taxType: "gift" });
 
-    // §28 증여세액공제 산출근거 펼침 → 사망 안분 표기 (TaxCreditBreakdownCard deceasedExclusion 분기)
+    // §58 납부세액공제 산출근거 펼침 → 사망 안분 표기 (TaxCreditBreakdownCard deceasedExclusion 분기)
     await page
-      .getByRole("button", { name: /증여세액공제 산출근거 펼치기/ })
+      .getByRole("button", { name: /^납부세액공제 산출근거 펼치기/ })
       .click();
     await expect(
       page.getByText(/증여자가 금번 증여 전 사망|생전 증여재산.*합산 제외/).first(),

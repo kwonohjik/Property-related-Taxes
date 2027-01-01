@@ -315,7 +315,8 @@ export function calcShortTermReinheritCredit(
 
   if (prorationApplied) {
     breakdown.push({
-      label: `재상속분 안분 (재산 ${perAsset.length}건, 전의 상속재산가액 ${priorEstateValue!.toLocaleString("ko-KR")}) — §30②1호`,
+      // 구 §30③ 구간은 합계 한 줄(perAsset 1행)이라 입력한 재산 수로 센다
+      label: `재상속분 안분 (재산 ${normalizedAssets.length || perAsset.length}건, 전의 상속재산가액 ${priorEstateValue!.toLocaleString("ko-KR")}) — §30②1호`,
       amount: rawCredit,
       lawRef: TAX_CREDIT.SHORT_TERM_REINH,
     });
@@ -493,17 +494,18 @@ export function calcLimitedShortTermReinheritCredit(
   const pre2020 = isShortTermReinheritPre2020Regime(deathDate);
   const breakdown = computed.flatMap((c) => c.breakdown);
   const appliedLaws: string[] = [];
+  // 영리법인 면제를 뺀 한도는 §30③ 문언에 없는 계산이라 근거를 §30으로만 적는다
+  const limitRef = corporateExempted > 0 ? TAX_CREDIT.SHORT_TERM_REINH : TAX_CREDIT.SHORT_TERM_REINH_LIMIT;
   if (credit < totalCredit) {
     breakdown.push({
-      // 영리법인 면제를 뺀 한도는 §30③ 문언에 없는 계산이라 조문 번호를 붙이지 않는다
       label: `${pre2020 || corporateExempted > 0 ? "공제 한도" : `${TAX_CREDIT.SHORT_TERM_REINH_LIMIT} 한도`} 적용 — 산출세액(세대생략 할증 제외) − 증여세액공제${
         corporateBound && corporateCredit > 0 ? "(영리법인 사전증여분 포함)" : ""
       } − 외국납부세액공제${corporateExempted > 0 ? " − 영리법인 면제" : ""}`,
       amount: credit,
-      ...(pre2020 ? {} : { lawRef: TAX_CREDIT.SHORT_TERM_REINH_LIMIT }),
+      ...(pre2020 ? {} : { lawRef: limitRef }),
       note: `한도 ${limit.toLocaleString("ko-KR")}${pre2020 ? " (2019.12.31. 이전 상속개시분 — §30① 「상속세산출세액에서 공제」·서일46014-10996)" : ""}`,
     });
-    if (!pre2020) appliedLaws.push(TAX_CREDIT.SHORT_TERM_REINH_LIMIT);
+    if (!pre2020) appliedLaws.push(limitRef);
   }
   if (credit > 0) appliedLaws.push(TAX_CREDIT.SHORT_TERM_REINH);
   const perAssetTotal = computed.reduce((s, c) => s + c.block.creditAmount, 0);

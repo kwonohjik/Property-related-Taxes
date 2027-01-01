@@ -46,6 +46,7 @@ import { spouseTypedOverNetNotice } from "./deductions/spouse-actual-split";
 import { spouseActualAssumptionNotices } from "./deductions/spouse-actual-split";
 import { spouseDefaultDebtNotices } from "./deductions/spouse-actual-split";
 import { spouseSplitArgsFrom } from "./deductions/spouse-actual-split";
+import { unallocatedCorporateBequestNotice } from "./inheritance-bequest-recipients";
 import { computeBequestAmounts } from "./deductions/section24-bequest";
 import { resolveSection24Amounts } from "./deductions/section24-bequest";
 import { spouseLimitBequestNotice } from "./deductions/section24-bequest";
@@ -107,6 +108,14 @@ export function runInheritanceDeductionStep(
     const notice = spouseLimitBequestNotice(bequestAuto);
     if (notice) allWarnings.push(notice);
   }
+  const corporateNotice = unallocatedCorporateBequestNotice(
+    input.heirs,
+    input,
+    input.deductionInput.legateeAmountNonHeir,
+    bequestAuto.nonHeirForSpouse, // 칸 설명(채무·공과금·비과세를 뺀 금액)과 같은 기준 — 장례비는 빼기 전. 4단계 안내도 같은 값
+    input.deathDate,
+  );
+  if (corporateNotice) allWarnings.push(corporateNotice);
   const wantsAutoSpouseLegalShare =
     input.deductionInput.spouseLegalShareOverride === undefined;
 

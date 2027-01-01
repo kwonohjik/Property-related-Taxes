@@ -69,8 +69,10 @@ const INH_BASE = {
 describe("상속세", () => {
   it("#1 🟢 isHeir true 1,248,875,000 / 🔴 생략 400 (종전 5년으로 읽어 812,860,000)", async () => {
     const g = { giftDate: "2017-06-01", giftAmount: 1e9, giftTaxPaid: 0, doneeId: "h1", beneficiaryType: "heir" };
-    expect(await finalTax(INH, { ...INH_BASE, preGiftsWithin10Years: [{ ...g, isHeir: true }] })).toBe(1_248_875_000);
-    await expectRejected(INH, { ...INH_BASE, preGiftsWithin10Years: [g] }, "preGiftsWithin10Years.0.isHeir");
+    // 가산용·공제용 두 목록은 화면처럼 같은 배열을 싣는다 (다르면 ⑫가 막는다 — 2027-01-01 #4가)
+    const both = (rows: object[]) => ({ ...INH_BASE, preGiftsWithin10Years: rows, creditInput: { ...INH_BASE.creditInput, priorGifts: rows } });
+    expect(await finalTax(INH, both([{ ...g, isHeir: true }]))).toBe(1_248_875_000);
+    await expectRejected(INH, both([g]), "preGiftsWithin10Years.0.isHeir");
   });
 
   it("#2 🟢 중소기업 자산총액 6천억 → 2,218,875,000 / 🔴 생략 400 (종전 0으로 읽어 86,330,000)", async () => {

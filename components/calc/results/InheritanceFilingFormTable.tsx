@@ -202,13 +202,9 @@ function renderGiftRow(
   const categoryLabel = getPropertyCategoryLabel(gift);
   // 조특법 특례(§30의5 A23·§30의6 A24) 재산구분코드 — specialTreatmentType 전달 필수
   const kindCode = inferPropertyKindCode(gift, gift.specialTreatmentType);
-  // 일반 행은 그 회차 산출세액(giftTaxPaid — 엔진 ⑫a·형제 표 PriorGiftSummaryTable과 같은 값). computedTax는 이력에서만 채워지는
-  // 앞 회차 합산 ⑦이라 쓰지 않는다. 특례 행은 종전대로 둔다.
-  const computedTax = isCorporate
-    ? gift.corporateGiftComputedTax ?? 0
-    : gift.specialTreatmentType
-      ? gift.computedTax ?? 0
-      : gift.giftTaxPaid;
+  // 그 회차 산출세액(giftTaxPaid — 엔진 ⑫a·형제 표 PriorGiftSummaryTable과 같은 값). computedTax는 이력에서만 채워지는
+  // 앞 회차 합산 ⑦이라 쓰지 않는다. 특례 행도 입력한 특례 증여세액이 giftTaxPaid에 있다.
+  const computedTax = isCorporate ? gift.corporateGiftComputedTax ?? 0 : gift.giftTaxPaid;
   // §28① 단서 — 부과제척기간 만료분은 공제하지 않는다(기간 도과 행은 가산·공제 대상이 아니라 표시하지 않음)
   const timeBarred = !dimmed && gift.giftTaxTimeBarred === true;
 

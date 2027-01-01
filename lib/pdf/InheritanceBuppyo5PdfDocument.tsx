@@ -8,7 +8,7 @@
 import React from "react";
 import { Document, Page, View, Text, StyleSheet } from "@react-pdf/renderer";
 import { registerFonts, BESSHI_FONT_STACK } from "./fonts";
-import { breakLongWord } from "./besshi-pdf-format";
+import { noFalseHyphen } from "./besshi-pdf-format";
 import type { Buppyo5Data } from "@/lib/calc/besshi-buppyo-5-data";
 import {
   BP5,
@@ -59,7 +59,7 @@ function PdfRow({ cells }: { cells: Bp5Cell[] }) {
         <View key={i} style={[st.cell, { width: `${c.w}%` }]}>
           <Text
             style={{ textAlign: ALIGN[c.kind] }}
-            hyphenationCallback={c.kind === "amount" ? undefined : breakLongWord(innerWidth(c.w), 8)}
+            {...(c.kind === "amount" ? {} : noFalseHyphen(c.text, innerWidth(c.w), 8))}
           >
             {c.text || " "}
           </Text>
@@ -106,7 +106,7 @@ export function Buppyo5Pages({ data }: { data: Buppyo5Data }) {
               <View>
                 <Text style={st.noteTitle}>신고서 항목 주석</Text>
                 {data.notes.map((n) => (
-                  <Text key={n} style={st.note}>{`※ ${n}`}</Text>
+                  <Text key={n} {...noFalseHyphen(n, 595 - 56, 7)} style={st.note}>{`※ ${n}`}</Text>
                 ))}
               </View>
             )}
