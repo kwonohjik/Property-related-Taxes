@@ -5,6 +5,8 @@
  * DeemedGiftCalculator 오케스트레이터가 import.
  */
 
+import { VALUATION } from "@/lib/tax-engine/legal-codes/inheritance-gift-valuation";
+import { isInhGift2028 } from "@/lib/tax-engine/inheritance-gift-2028";
 import type { DeemedGiftType } from "@/lib/tax-engine/gift-deemed/types";
 import { DEEMED_TYPE_META } from "@/lib/calc/gift-deemed-type-meta";
 import { CurrencyInput } from "@/components/calc/inputs/CurrencyInput";
@@ -379,6 +381,13 @@ function BargainFields({ form, set }: { form: DeemedFormState; set: SetFn }) {
         title="과세제외 거래 (§35③)"
         description="법인세법 §52② 시가 해당·거래소 상장 시가거래 등"
       />
+      {form.bargRelated && form.bargExcluded && isInhGift2028(form.giftDate) && (
+        <p className="text-caption text-amber-700 dark:text-amber-300" data-testid="barg-excluded-2028">
+          확인 필요: 2028.1.1. 이후 양수·양도분은 대통령령으로 정하는 특수관계인 간에 §63④ 평가방법이 적용되는 상장주식을 거래하면
+          과세제외하지 않습니다({VALUATION.BARGAIN_EXCLUSION_LISTED}, 강제집행 등 시행령 사유 제외). 범위가 시행령에 위임돼 자동 판정하지 않습니다 —
+          해당하면 이 항목을 끄고 시가에는 §63④에 따른 평가액을 넣어야 합니다.
+        </p>
+      )}
     </ToneCard>
   );
 }

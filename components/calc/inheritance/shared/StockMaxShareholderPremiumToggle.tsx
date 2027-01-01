@@ -93,7 +93,7 @@ export function StockMaxShareholderPremiumToggle({ item, set, taxKind, valuation
       description="최대주주 보유 주식 — 평가기준일별 가산율(100분의 10·15·20·30) · 중소·중견기업(연혁별)·배제 사유 해당 시 가산 없음"
     >
       <div className="space-y-3">
-        <MaxShareholderEraNotice subject={item} date={date} />
+        <MaxShareholderEraNotice subject={item} date={date} listed={item.category === "listed_stock"} />
         {sizeRelevant && (
           <FieldCard label="기업 규모 (§53④)">
             <RadioCardGroup
