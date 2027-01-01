@@ -11,6 +11,7 @@ import { ACQUISITION_RENTAL, ACQUISITION_RENTAL_CONST as C } from "./legal-codes
 import { resolveRentalRegime } from "./acquisition-private-rental-era";
 import { calcMinTax177_2 } from "./acquisition-min-tax-177-2";
 import { isLuxuryReductionExcluded } from "./acquisition-surcharge/luxury";
+import { reductionExclusionBasis } from "./acquisition-surcharge/luxury";
 import { applyRate } from "./tax-utils";
 import { reductionWholeHouseValue, reductionWholeHouseValueNotice } from "./acquisition-reduction-whole-value";
 import { addDays, addMonths, format, parseISO } from "./utc-date";
@@ -88,7 +89,7 @@ export function assessPrivateRentalReduction(args: PrivateRentalArgs): PrivateRe
     return fail();
   }
   if (isLuxuryReductionExcluded(args, acquisitionDate)) {
-    reasons.push("고급주택·골프장·고급오락장·고급선박 등 사치성 재산은 지방세특례제한법 §177에 따라 감면 대상에서 제외됩니다.");
+    reasons.push(`고급주택·골프장·고급오락장·고급선박 등 사치성 재산은 ${reductionExclusionBasis(acquisitionDate)}에 따라 감면 대상에서 제외됩니다.`);
     return fail();
   }
 

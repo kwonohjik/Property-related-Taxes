@@ -31,6 +31,13 @@ const nbl = (patch: Record<string, unknown> = {}) => () =>
     ...patch,
   });
 
+/** 목장 — 첫 축종(돼지 100두)은 채우고 추가 축종 1행에 결함을 둔다 */
+const pastureExtra = (row: Record<string, unknown>) =>
+  nbl({
+    nblLandType: "pasture", nblPastureIsLivestockOperator: true, nblPastureLivestockType: "pig", nblPastureLivestockCount: "100",
+    nblPastureExtraLivestock: [{ id: "x1", livestockType: "hanwoo_breeding", livestockCount: "4", hasFacility: true, hasGrassland: true, hasFodder: true, ...row }],
+  });
+
 /** 도시지역 농지 — 소재지가 「시」라 읍·면 구분이 판정을 가른다(안성시) */
 const urbanFarm = (patch: Record<string, unknown> = {}) =>
   nbl({ nblZoneType: "general_residential", nblLandSigunguCode: "41550", nblLandSigunguName: "안성시", ...patch });
@@ -193,6 +200,11 @@ export const NBL_FIELD_JUMP_CASES: FieldJumpCase[] = [
   { name: "nbl: 부득이한 사유 임대 — 종료일", field: "nblFarmlandSickRentalPeriods.0.endDate", step: 1, message: /^자산: 부득이한 사유 임대 기간\(시작일은 사유 발생일\) 1번째 행 — 종료일/, form: nbl({ nblFarmlandIsSickElderlyRental: true, nblFarmlandSickRentalPeriods: [{ startDate: "2017-01-01", endDate: "" }] }) },
   { name: "nbl: 축산기간 시작일", field: "nblPastureLivestockPeriods.0.startDate", step: 1, message: /^자산: 목장 축산기간 1번째 행 — 시작일/, form: nbl({ nblLandType: "pasture", nblPastureLivestockPeriods: [{ ...emptyRow }] }) },
   { name: "nbl: 축산기간 종료일", field: "nblPastureLivestockPeriods.0.endDate", step: 1, message: /^자산: 목장 축산기간 1번째 행 — 종료일/, form: nbl({ nblLandType: "pasture", nblPastureLivestockPeriods: [{ ...emptyRow, startDate: "2016-01-01" }] }) },
+  // 영 §168의10③ 기준면적 — 엔진이 기준면적을 읽을 때만(축산업 영위 ON)
+  { name: "nbl: 목장 축종", field: "nblPastureLivestockType", step: 1, message: /^자산: 목장용지 — 축종을 선택하세요/, form: nbl({ nblLandType: "pasture", nblPastureIsLivestockOperator: true }) },
+  { name: "nbl: 목장 사육 두수", field: "nblPastureLivestockCount", step: 1, message: /^자산: 목장용지 — 사육 두수를 입력하세요/, form: nbl({ nblLandType: "pasture", nblPastureIsLivestockOperator: true, nblPastureLivestockType: "pig" }) },
+  { name: "nbl: 목장 추가 축종 — 축종", field: "nblPastureExtraLivestock.0.livestockType", step: 1, message: /^자산: 목장용지 추가 축종 1번째 — 축종을 선택하세요/, form: pastureExtra({ livestockType: "" }) },
+  { name: "nbl: 목장 추가 축종 — 두수", field: "nblPastureExtraLivestock.0.livestockCount", step: 1, message: /^자산: 목장용지 추가 축종 1번째 — 사육 두수를 입력하세요/, form: pastureExtra({ livestockCount: "" }) },
   { name: "nbl: 별장 사용기간 시작일", field: "nblVillaUsePeriods.0.startDate", step: 1, message: /^자산: 별장 사용기간 1번째 행 — 시작일/, form: nbl({ nblLandType: "villa_land", nblHousingFootprint: "100", nblVillaUsePeriods: [{ ...emptyRow }] }) },
   { name: "nbl: 별장 사용기간 종료일", field: "nblVillaUsePeriods.0.endDate", step: 1, message: /^자산: 별장 사용기간 1번째 행 — 종료일/, form: nbl({ nblLandType: "villa_land", nblHousingFootprint: "100", nblVillaUsePeriods: [{ ...emptyRow, startDate: "2016-01-01" }] }) },
   {

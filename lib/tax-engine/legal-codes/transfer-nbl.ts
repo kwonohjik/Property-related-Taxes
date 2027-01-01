@@ -194,7 +194,7 @@ export const NBL = {
   BUILDING_SITE_SEPARATE_AGG_LIST: "지방세법 시행령 §101 ③",
   /**
    * 「지방세법 시행령」 §101 ① 단서 — 허가 등을 받아야 할 건축물로서 허가 등을 받지 아니한 건축물, 사용승인을 받아야 할 건축물로서 사용승인 없이 사용 중인 건축물의
-   * 부속토지는 별도합산에서 제외된다. 엔진은 이 단서를 판정하지 않는다(리뷰 Q-2 (가) — 고지만, NBL2611-V1-OL06).
+   * 부속토지는 별도합산에서 제외된다. 기타토지는 사용자 선언(`unapprovedBuilding`)으로 판정한다(`other-land-unapproved-building.ts`).
    */
   BUILDING_SITE_SEPARATE_AGG_PROVISO: "지방세법 시행령 §101 ① 단서",
   // 공장용 건축물 부속토지 기준면적 — 소재 지역에 따라 배타 분기(cross-statute)

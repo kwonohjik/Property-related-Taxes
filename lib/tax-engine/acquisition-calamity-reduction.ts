@@ -8,9 +8,10 @@
  * 필수 입력 미입력은 불성립 + 「…입력 필요」 사유(차단은 화면 ⑧ · Zod ⑫ 몫).
  * 시점 게이트는 `acquisition-veteran-calamity-era.ts` 단일 소스. 날짜는 문자열 비교·`utc-date`.
  */
-import { ACQUISITION, ACQUISITION_VETERAN_CALAMITY as L } from "./legal-codes";
+import { ACQUISITION_VETERAN_CALAMITY as L } from "./legal-codes";
 import { round2 } from "./area-utils";
 import { isLuxuryReductionExcluded } from "./acquisition-surcharge/luxury";
+import { reductionExclusionBasis } from "./acquisition-surcharge/luxury";
 import { ruralDecreeListBasis } from "./acquisition-rural-decree-era";
 import { calamityDeadline, resolveCalamityRegime } from "./acquisition-veteran-calamity-era";
 import type { ReplacementRecalc } from "./acquisition-replacement-reduction";
@@ -69,8 +70,8 @@ export function assessCalamityReduction(args: CalamityArgs): CalamityDetail {
     return fail();
   }
   if (isLuxuryReductionExcluded(input, args.acquisitionDate)) {
-    reasons.push("고급주택·골프장·고급오락장·고급선박 등 사치성 재산은 지방세특례제한법 §177에 따라 감면 대상에서 제외됩니다.");
-    legalBasis.push(ACQUISITION.REDUCTION_EXCLUDED_PROPERTY);
+    reasons.push(`고급주택·골프장·고급오락장·고급선박 등 사치성 재산은 ${reductionExclusionBasis(args.acquisitionDate)}에 따라 감면 대상에서 제외됩니다.`);
+    legalBasis.push(reductionExclusionBasis(args.acquisitionDate));
     return fail();
   }
   const props = bereaved ? ["housing", "building", "land", "land_farmland"] : ["housing", "building"];

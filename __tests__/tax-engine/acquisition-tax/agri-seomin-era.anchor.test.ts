@@ -12,11 +12,11 @@ import { acquisitionTaxInputSchema } from "@/lib/validators/acquisition-input";
 import type { AcquisitionTaxInput } from "../../../lib/tax-engine/types/acquisition.types";
 
 describe("§6② 시점 게이트", () => {
-  it("2011-01-01 전 범위 밖 / 일몰 2026-12-31 · 2027-01-01", () => {
+  it("2011-01-01 전 범위 밖 / 일몰 2029-12-31 · 2030-01-01", () => {
     expect(resolveAgriFacilityRegime("2010-12-31").outOfRange).toBe("before_2011");
     expect(resolveAgriFacilityRegime("2011-01-01").outOfRange).toBeUndefined();
-    expect(resolveAgriFacilityRegime("2026-12-31").outOfRange).toBeUndefined();
-    expect(resolveAgriFacilityRegime("2027-01-01").outOfRange).toBe("sunset");
+    expect(resolveAgriFacilityRegime("2029-12-31").outOfRange).toBeUndefined();
+    expect(resolveAgriFacilityRegime("2030-01-01").outOfRange).toBe("sunset");
   });
   it("영 §3④ 시설 기준 2019-01-01 · 20km → 30km 2021-01-01 · 축산 목록 2021-01-01", () => {
     expect(resolveAgriFacilityRegime("2018-12-31").criteriaApplies).toBe(false);

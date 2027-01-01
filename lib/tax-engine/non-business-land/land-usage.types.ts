@@ -12,19 +12,28 @@ import type { EmployeeSportsFacilityUsage } from "../factory-employee-sports-sta
 import type { PropertyTaxBasis } from "./property-tax-basis";
 import type { UnconfirmedReason } from "./property-tax-basis";
 
-export interface PastureUsage {
-  isLivestockOperator: boolean;
+/** 축종 1건 — [별표 1의3]의 «구분·사업» 키, 두수, 보유 시설. */
+export interface PastureLivestock {
   livestockType?: string;
   livestockCount?: number;
-  standardArea?: number;
   /**
    * 부대시설·초지·사료포 **보유 여부** — 별표1의3의 4개 열은 항목별 인정 한도라
    * 없는 시설의 몫을 얹으면 기준면적이 근거 없이 커진다(축사는 항상 포함).
-   * `standardArea` 직접입력 시에는 쓰이지 않는다(자동 산출 fallback 전용).
    */
   hasFacility?: boolean;
   hasGrassland?: boolean;
   hasFodder?: boolean;
+}
+
+/** 첫 축종은 이 객체 자신(`PastureLivestock`), 둘째부터는 `extraLivestock`이다. */
+export interface PastureUsage extends PastureLivestock {
+  isLivestockOperator: boolean;
+  /** 엔진 직접 호출 전용 — 화면·API 경로는 채우지 않는다(기준면적은 별표 1의3 산식으로만 정한다). */
+  standardArea?: number;
+  /** 둘째 축종부터 — 기준면적을 축종별로 계산해 더한다. */
+  extraLivestock?: PastureLivestock[];
+  /** [별표 1의3] 제2호의 3가지 방법으로 가축두수를 산정할 수 없음(사용자 확인) — 면적기준을 적용하지 않고 «확인 필요»로 남긴다. */
+  livestockCountUnavailable?: boolean;
   /** 축산업 영위 기간 (여러 구간 가능) — v2 신규 */
   livestockPeriods?: BusinessUsePeriod[];
   /** §168-10 ②1호 상속 3년 이내 목장용지 (상속개시일) — v2 신규 */
@@ -197,6 +206,8 @@ export interface OtherLandUsage {
    */
   demolishedOn?: Date;
   hasBuilding: boolean;
+  /** 「지방세법 시행령」 §101① 단서 — 양도일 현재 건축물이 허가·사용승인 미이행(무허가 용도변경 포함). 별도합산만 배제한다(`other-land-unapproved-building.ts`). */
+  unapprovedBuilding?: boolean;
   /**
    * 공장용 건축물 부속토지 기준면적 판정(§102①1호 별표6 / §101①1호 배율).
    * 미설정 = 공장 아님(기존 동작). 설정 시 Step 0.5에서 한도 초과분을 비사업용으로 안분한다.

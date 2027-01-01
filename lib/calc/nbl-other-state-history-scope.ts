@@ -10,6 +10,7 @@
  *
  * 이 파일은 서버 모듈(`non-business-land-request.ts`)도 import하므로 React 컴포넌트를 import하지 않는다.
  */
+import { unapprovedBuildingApplies } from "@/lib/tax-engine/non-business-land/other-land-unapproved-building";
 import { toOptionalDate } from "@/lib/api/date-coerce";
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 import type { NblOtherStateEventInput } from "@/lib/stores/calc-wizard-asset-nbl-other";
@@ -115,6 +116,19 @@ export function effectiveOtherHasBuildingOf(asset: AssetForm): boolean {
   const events = asset.nblOtherStateEvents ?? [];
   if (!eventKindsComplete(events)) return asset.nblOtherHasBuilding;
   return effectiveOtherHasBuilding(asset.nblOtherHasBuilding, "changed", events);
+}
+
+/** 「허가·사용승인 미이행 건축물」 토글이 판정에 걸리는 자산인가 — ⑤ 노출·④ 전송·⑧·미리보기 공용(엔진 술어 `unapprovedBuildingApplies`). */
+export function nblOtherUnapprovedBuildingAskable(asset: AssetForm): boolean {
+  return (
+    asset.nblLandType === "other_land" &&
+    unapprovedBuildingApplies({ declared: asset.nblOtherPropertyTaxType, hasBuilding: effectiveOtherHasBuildingOf(asset), isFactory: asset.nblFactoryEnabled })
+  );
+}
+
+/** 토글이 걸리고 켜져 있는가 — 숨은 stale 값은 거짓. */
+export function nblOtherUnapprovedBuildingOn(asset: AssetForm): boolean {
+  return asset.nblOtherUnapprovedBuilding && nblOtherUnapprovedBuildingAskable(asset);
 }
 
 /**

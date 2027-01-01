@@ -9,6 +9,7 @@ import { TaxHelp } from "@/components/calc/inputs/TaxHelp";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { formAcquisitionDateAnyProperty } from "@/lib/calc/acquisition-form-date";
 import { isLuxuryReductionExcluded } from "@/lib/tax-engine/acquisition-surcharge/luxury";
+import { reductionExclusionBasis } from "@/lib/tax-engine/acquisition-surcharge/luxury";
 import { replacementFieldFlags } from "@/lib/calc/acquisition-replacement-fields";
 import { ACQUISITION_REPLACEMENT } from "@/lib/tax-engine/legal-codes";
 import type { ReplacementBasisKind } from "@/lib/tax-engine/types/acquisition-replacement.types";
@@ -282,7 +283,7 @@ export function Step5Replacement({ form, set }: Props) {
         {f.visible && (
           <p className="text-sm">
             <span className="text-xs text-muted-foreground mr-2">
-              고급주택·골프장 등 사치성 재산{form.replacementPath === "replacement" ? "(§73②)" : form.replacementPath === "repurchase" ? "(§177)" : ""}
+              고급주택·골프장 등 사치성 재산{form.replacementPath === "replacement" ? "(§73②)" : form.replacementPath === "repurchase" ? `(${reductionExclusionBasis(formAcquisitionDateAnyProperty(form) ?? undefined).replace("지방세특례제한법 ", "")})` : ""}
             </span>
             <span className="rounded-md border border-sky-200 bg-sky-50 px-2 py-1 dark:border-sky-800/40 dark:bg-sky-950/20">
               {luxuryExcluded ? "해당 — 감면 제외" : "해당 없음"}

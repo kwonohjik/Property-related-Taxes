@@ -430,7 +430,7 @@ export interface FormState extends VeteranCalamityFormFields, LocalReductionForm
   isHansiBenefitLeaseRegistered: boolean;
   /** 취득 주택 한시 특례 미분양 아파트 여부 */
   isHansiBenefitUnsoldApt: boolean;
-  /** 시행령 §28의2 2~16·18호 — 취득 주택 자체의 중과 예외 호 ("" = 해당 없음) */
+  /** 시행령 §28의2 2~16·18·19호 — 취득 주택 자체의 중과 예외 호 ("" = 해당 없음) */
   acquiredHouseExclusion: AcquiredHouseExclusionCode | "";
   /** 다가구주택 호별 전용면적 구분 기재 여부 */
   isMultiHouseholdWithUnitArea: boolean;

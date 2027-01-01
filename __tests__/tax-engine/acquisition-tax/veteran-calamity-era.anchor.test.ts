@@ -8,11 +8,11 @@ import {
 import { ACQUISITION_REDUCTION_NAMES } from "../../../lib/tax-engine/acquisition-reduction-names";
 
 describe("§29① 시점 게이트", () => {
-  it("2011-01-01 전 범위 밖 / 일몰 2026-12-31 · 2027-01-01", () => {
+  it("2011-01-01 전 범위 밖 / 일몰 2029-12-31 · 2030-01-01", () => {
     expect(resolveVeteranLoanRegime("2010-12-31").outOfRange).toBe("before_2011");
     expect(resolveVeteranLoanRegime("2011-01-01").outOfRange).toBeUndefined();
-    expect(resolveVeteranLoanRegime("2026-12-31").outOfRange).toBeUndefined();
-    expect(resolveVeteranLoanRegime("2027-01-01").outOfRange).toBe("sunset");
+    expect(resolveVeteranLoanRegime("2029-12-31").outOfRange).toBeUndefined();
+    expect(resolveVeteranLoanRegime("2030-01-01").outOfRange).toBe("sunset");
   });
   it("60일 괄호 2019-01-01", () => {
     expect(resolveVeteranLoanRegime("2018-12-31").within60Days).toBe(false);

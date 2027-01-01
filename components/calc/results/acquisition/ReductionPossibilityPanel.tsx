@@ -92,7 +92,7 @@ export function reductionPossibilityItems(result: AcquisitionTaxResult, isIndivi
     result.reductionType !== "self_cultivation" &&
     result.reductionAmount === 0 &&
     result.selfCultivationReductionDetail?.isEligible === false &&
-    // 일몰(§6① 2026.12.31.) 뒤 취득은 요건을 채워도 감면이 없다 — 가능성으로 안내하지 않는다
+    // 일몰(§6① 2029.12.31.) 뒤 취득은 요건을 채워도 감면이 없다 — 가능성으로 안내하지 않는다
     !result.selfCultivationReductionDetail.ineligibleReasons?.some((r) => r.startsWith("감면 기한 경과"))
   ) {
     items.push({

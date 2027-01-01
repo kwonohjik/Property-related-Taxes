@@ -85,11 +85,11 @@ describe("술어 격자 — §29① 카드 노출 (원인 × 취득자 × 물건
     expect(veteranLoanFlags(vet({ areaSqm: "" })).clause).toBeUndefined();
     expect(veteranLoanFlags(vet({ areaSqm: "" })).loanAmount).toBe(false);
   });
-  it("D-8 시점 — 2010-12-31 범위 밖 · 2011-01-01 · 2026-12-31 안 · 2027-01-01 일몰(칸 없음)", () => {
+  it("D-8 시점 — 2010-12-31 범위 밖 · 2011-01-01 · 2029-12-31 안 · 2030-01-01 일몰(칸 없음)", () => {
     expect(veteranLoanFlags(vet({ balancePaymentDate: "2010-12-31" }))).toMatchObject({ on: false, outOfRange: true, receiptDate: false });
     expect(veteranLoanFlags(vet({ balancePaymentDate: "2011-01-01" })).on).toBe(true);
-    expect(veteranLoanFlags(vet({ balancePaymentDate: "2026-12-31" })).on).toBe(true);
-    expect(veteranLoanFlags(vet({ balancePaymentDate: "2027-01-01" }))).toMatchObject({ on: false, outOfRange: true });
+    expect(veteranLoanFlags(vet({ balancePaymentDate: "2029-12-31" })).on).toBe(true);
+    expect(veteranLoanFlags(vet({ balancePaymentDate: "2030-01-01" }))).toMatchObject({ on: false, outOfRange: true });
   });
   it("토글 OFF면 칸·범위 밖 표시가 없다", () => {
     expect(veteranLoanFlags(vet({ isVeteranLoanReduction: false }))).toMatchObject({ visible: true, on: false, outOfRange: false });
@@ -184,7 +184,7 @@ describe("④ 변환 — §29①", () => {
     expect(vetKeys(buildAcquisitionTaxBody(vet({ ...base, propertyType: "ship" })))).toEqual([]);
   });
   it("범위 밖 취득일(일몰) — 토글만 가고 칸 값은 안 간다(엔진이 사유)", () => {
-    const b = buildAcquisitionTaxBody(vet({ balancePaymentDate: "2027-01-01", areaSqm: "100", veteranLoanAmount: "100000000" }));
+    const b = buildAcquisitionTaxBody(vet({ balancePaymentDate: "2030-01-01", areaSqm: "100", veteranLoanAmount: "100000000" }));
     expect(vetKeys(b)).toEqual(["isVeteranLoanReduction"]);
   });
 });
@@ -221,7 +221,7 @@ describe("④ 변환 — §92", () => {
 
 describe("⑫ Zod — body가 strip 없이 통과한다", () => {
   it("격자", () => {
-    for (const f of [vet(), vet({ areaSqm: "100", veteranLoanAmount: "200000000" }), calBuild(), calBuy(), calInherit(), vet({ balancePaymentDate: "2027-01-01" })]) {
+    for (const f of [vet(), vet({ areaSqm: "100", veteranLoanAmount: "200000000" }), calBuild(), calBuy(), calInherit(), vet({ balancePaymentDate: "2030-01-01" })]) {
       const { body, data } = parse(f);
       for (const k of Object.keys(body)) expect(data, k).toHaveProperty(k);
     }
@@ -240,7 +240,7 @@ describe("엔진 결과 — 화면 body로 계산 (케이스 매트릭스)", () 
   it("V-6 수령 +60일 성립 · +61일 불성립 · V-8 일몰", () => {
     expect(engineOf(vet({ veteranLoanReceiptDate: "2026-07-31" })).veteranLoanDetail?.isEligible).toBe(true);
     expect(engineOf(vet({ veteranLoanReceiptDate: "2026-08-01" })).veteranLoanDetail?.isEligible).toBe(false);
-    expect(engineOf(vet({ balancePaymentDate: "2027-01-01" })).veteranLoanDetail?.isEligible).toBe(false);
+    expect(engineOf(vet({ balancePaymentDate: "2030-01-01" })).veteranLoanDetail?.isEligible).toBe(false);
   });
   it("C-1 신축 연면적 같음 — 합계 0 · C-2 100→120 — 1,053,332", () => {
     expect(engineOf(calBuild({ calamityNewFloorArea: "100" })).totalTaxAfterReduction).toBe(0);
@@ -286,7 +286,7 @@ describe("⑧ 검증 — 엔진 「…입력해야 합니다」 1:1 (범위 밖 
     expect(validateStep(5, vet({ isVeteranLoanReduction: false, veteranLoanReceiptDate: "" }))).toBeNull();
     expect(validateStep(5, vet({ acquisitionCause: "gift", contractDate: "2026-06-01", veteranLoanReceiptDate: "" }))).toBeNull();
     expect(validateStep(5, vet({ acquiredBy: "corporation", veteranLoanReceiptDate: "" }))).toBeNull();
-    expect(validateStep(5, vet({ balancePaymentDate: "2027-01-01", veteranLoanReceiptDate: "" }))).toBeNull();
+    expect(validateStep(5, vet({ balancePaymentDate: "2030-01-01", veteranLoanReceiptDate: "" }))).toBeNull();
     expect(validateStep(5, calBuild({ isCalamityReduction: false, calamityLossDate: "" }))).toBeNull();
     expect(validateStep(5, calBuild({ acquisitionCause: "gift", contractDate: "2026-06-01", calamityLossDate: "" }))).toBeNull();
     expect(validateStep(5, calInherit({ balancePaymentDate: "2023-12-31", calamityBereavedRelation: "" }))).toBeNull();

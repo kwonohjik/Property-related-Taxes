@@ -22,7 +22,7 @@ describe("사이드바 예상 세율 — 주택 무상·원시취득·부담부�
     expect(rate({ acquisitionCause: "gift", ...std })).toBe("3.5%");
     expect(rate({ acquisitionCause: "donation", ...std })).toBe("3.5%");
     expect(rate({ acquisitionCause: "inheritance", ...std })).toBe("2.8%");
-    expect(rate({ acquisitionCause: "gift", ...std, specialRateType: "divorce_division" })).toBe("1.5%");
+    expect(rate({ acquisitionCause: "gift", ...std, specialRateType: "divorce_division" })).toBe("1.5% (세율특례)");
   });
   it("조정대상지역 증여 12% (중과)", () => {
     expect(rate({ acquisitionCause: "gift", ...std, isRegulatedArea: true })).toBe("12% (중과)");
@@ -63,3 +63,29 @@ describe("사이드바 예상 세율 — 주택이 아닌 부담부증여", () =
     expect(rate({ ...burdened, propertyType: "vehicle", nonRealtyKind: "car_passenger" })).toBe("유상 7% · 증여 7%");
   });
 });
+
+describe("사이드바 예상 세율 — 세율특례(§15①)는 적용한 결과 세율", () => {
+  const bought = { acquisitionCause: "purchase", reportedPrice: "500000000", ...std } as const;
+
+  it("매매 주택·토지 — 공유물분할·환매·재산분할·합병", () => {
+    for (const [type, before] of [["housing", "0.5%"], ["land", "2%"]] as const) {
+      expect(rate({ ...bought, propertyType: type, specialRateType: "redemption" })).toBe(`${before} (세율특례)`);
+      expect(rate({ ...bought, propertyType: type, specialRateType: "co_ownership_split" })).toBe("0.3% (세율특례)");
+      expect(rate({ ...bought, propertyType: type, specialRateType: "divorce_division" })).toBe("1.5% (세율특례)");
+    }
+    expect(rate({ ...bought, specialRateType: "corp_merger" })).toBe("0% (세율특례)");
+  });
+  it("연부취득도 같다", () => {
+    const installments = [{ amount: "500000000", date: "2026-06-10", paymentDate: "2026-06-10" }];
+    expect(rate({ ...bought, isInstallmentAcquisition: true, installments, specialRateType: "co_ownership_split" } as unknown as Partial<FormState>))
+      .toBe("0.3% (세율특례)");
+  });
+  it("요건을 못 채운 특례는 종전 세율 — 표시 없음", () => {
+    expect(rate({ acquisitionCause: "inheritance", ...std, specialRateType: "inheritance_one_house" })).toBe("2.8%");
+  });
+  it("상속 차량 비과세는 특례를 골라도 비과세", () => {
+    expect(rate({ propertyType: "vehicle", nonRealtyKind: "car_passenger", acquisitionCause: "inheritance", ...std, specialRateType: "inheritance_one_house", inheritedVehicleExempt: "destroyed" } as unknown as Partial<FormState>))
+      .toMatch(/^비과세/);
+  });
+});
+

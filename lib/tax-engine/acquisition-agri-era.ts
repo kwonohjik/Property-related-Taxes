@@ -12,7 +12,7 @@
  * | 2011.1.1.~2018.12.31. | 영 §3④ 시설 기준 없음 |
  * | 2019.1.1.~2020.12.31. | 영 §3④ — 소재지 도시지역 밖 · 주소지 20km |
  * | 2021.1.1.~ | 주소지 30km · 영 §3⑤ 축산 시설 목록 |
- * | 2027.1.1.~ | 일몰(2026.12.31.까지) |
+ * | 2030.1.1.~ | 일몰(2029.12.31.까지) |
  *
  * §6④ 귀농인
  * | 취득일 | 바뀐 것 |
@@ -28,7 +28,7 @@ import { periodEndFromMonths } from "./civil-period";
 export type AgriOutOfRange = "before_2011" | "sunset";
 
 export interface AgriFacilityRegime {
-  /** 판정 범위(2011.1.1.~2026.12.31.) 밖 */
+  /** 판정 범위(2011.1.1.~2029.12.31.) 밖 */
   outOfRange?: AgriOutOfRange;
   /** 영 §3④ 시설 기준(소재지 도시지역 밖·주소지 거리) 적용 — 2019.1.1.~ */
   criteriaApplies: boolean;

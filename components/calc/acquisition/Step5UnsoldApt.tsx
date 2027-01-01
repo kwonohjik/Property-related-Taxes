@@ -20,7 +20,7 @@ const SELF = "지방 미분양 아파트";
 /**
  * Step 5 보조: 지방 준공 후 미분양 아파트 취득세 25% 경감 — 지방세특례제한법 §33의3④⑤
  * (계획: docs/00-pm/acquisition-pop-decline-unsold-rural-vacant.plan.md §7). 칸 노출 술어는 `lib/calc/acquisition-local-reduction-fields.ts`
- * (④·⑧과 같은 소스), 시점 구간은 엔진 `acquisition-regional-housing-era.ts`(취득일 2025.12.31.~2026.12.31.).
+ * (④·⑧과 같은 소스), 시점 구간은 엔진 `acquisition-regional-housing-era.ts`(취득일 2025.12.31.~2027.12.31.).
  * 입력 순서 = 엔진 판정 순서(아파트 → 미분양 확인 → 최초 직접 취득 → 입주 1년 미만 → 수도권 외·면적·가액 대조 → 조례).
  */
 export function Step5UnsoldApt({ form, set }: Props) {
@@ -33,7 +33,7 @@ export function Step5UnsoldApt({ form, set }: Props) {
       tone="violet"
       data-testid="unsold-apt-card"
       title="지방 미분양 아파트 감면 (지방세특례제한법 §33의3④)"
-      description="수도권 외 지역의 준공 후 미분양 아파트를 사업주체로부터 최초로 유상 취득 — 취득세 25% 경감 · 전용 85㎡ 이하 · 가액 6억원 이하 · 2026.12.31.까지 취득분"
+      description="수도권 외 지역의 준공 후 미분양 아파트를 사업주체로부터 최초로 유상 취득 — 취득세 25% 경감 · 전용 85㎡ 이하 · 가액 6억원 이하 · 2027.12.31.까지 취득분"
       checked={form.isUnsoldAptReduction}
       onCheckedChange={(v) => set("isUnsoldAptReduction", v)}
       trailing={
@@ -46,14 +46,14 @@ export function Step5UnsoldApt({ form, set }: Props) {
 - **실제 입주한 기간이 1년 미만**인 아파트(임차인이 입주한 기간은 제외)
 - **수도권 외**의 지역에 있을 것
 - **전용면적 85㎡ 이하**이고 취득 당시의 가액 **6억원 이하**
-- 취득일 2025.12.31.부터 2026.12.31.까지
+- 취득일 2025.12.31.부터 2027.12.31.까지
 
 ## 조례 (§33의3⑤)
 조례로 25% 범위에서 추가 경감할 수 있습니다 — 합산 한도는 없습니다.
 
 ## 추징
-④⑤에는 취득세 추징 규정이 없습니다.`}
-          legalBasis={[ACQUISITION_REGIONAL.SECTION_33_3_4, ACQUISITION_REGIONAL.SECTION_33_3_5]}
+**2027.1.1. 이후 취득분**은 취득일부터 3년 이내에 매각·증여하면 경감된 취득세를 추징합니다 (§33의3⑥). 2026년까지 취득분에는 추징 규정이 없습니다.`}
+          legalBasis={[ACQUISITION_REGIONAL.SECTION_33_3_4, ACQUISITION_REGIONAL.SECTION_33_3_5, ACQUISITION_REGIONAL.SECTION_33_3_6]}
         />
       }
     >
@@ -62,7 +62,7 @@ export function Step5UnsoldApt({ form, set }: Props) {
           <div data-testid="unsold-apt-out-of-range" className={warnBannerCls}>
             {f.range === "before_start"
               ? "취득일이 2025.12.31. 전입니다 — 이 감면은 2025.12.31. 이후 납세의무가 성립하는 경우부터 적용하므로 감면하지 않습니다."
-              : "취득일이 감면 기한(2026.12.31.) 뒤입니다 — 감면하지 않습니다."}
+              : "취득일이 감면 기한(2027.12.31.) 뒤입니다 — 감면하지 않습니다."}
           </div>
         )}
         {f.on && (
