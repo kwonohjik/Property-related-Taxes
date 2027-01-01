@@ -33,7 +33,8 @@ test("2027년 양도 — 배너·중과 카드·결과에 고지하고, 표지 �
   await seed(page, "2027-06-01");
   await expect(page.getByTestId(/^surcharge-relief-/)).toHaveCount(1);
   await page.getByRole("button", { name: "자산 목록" }).first().click();
-  await expect(page.getByText(BANNER)).toHaveCount(0); // 완화는 반영됐다 — 미반영 배너가 아니라 질문 안내가 뜬다
+  // 완화는 반영됐다 — 배너에는 매입임대아파트 특례(조특법 §97의11)만 남고 완화는 질문 안내가 뜬다
+  await expect(page.getByText(`⚠️ ${BANNER}: 조정대상지역 매입임대아파트 특례`, { exact: true })).toBeVisible();
   await expect(page.getByText(/가산율 완화 대상일 수 있습니다/)).toBeVisible();
   await page.getByRole("button", { name: "보유 상황" }).first().click();
 

@@ -18,7 +18,7 @@ function renderRows(area: number) {
     jeonseFraudExclusiveArea: area,
     jeonseFraudFirstLiabilityYear: 2027,
   });
-  render(<JeonseFraudTaxRows jf={r.jeonseFraudReduction} determinedTax={r.determinedTax} />);
+  render(<JeonseFraudTaxRows jf={r.jeonseFraudReduction} determinedTax={r.determinedTax} targetDate={r.targetDate} />);
   return screen.getByTestId("pt-one-house-duplicate-note").textContent ?? "";
 }
 

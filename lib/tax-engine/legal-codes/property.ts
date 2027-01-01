@@ -22,8 +22,10 @@ export const PROPERTY_EXEMPT = {
   MULTI_CHILD_FAMILY:        "지방세특례제한법 §36의2",
   /** 지방세특례제한법 §58 — 중소기업 공장 재산세 감면 (35%) */
   SMALL_BUSINESS_FACTORY:    "지방세특례제한법 §58",
-  /** 지방세특례제한법 §36의4② — 전세사기피해주택 재산세 경감 (최초 납세의무 성립일부터 3년 · 전용 60㎡ 이하 50% / 초과 25%) */
-  JEONSE_FRAUD_VICTIM_HOUSE: "지방세특례제한법 §36의4②",
+  /** 지방세특례제한법 §36의4③ — 전세사기피해주택 재산세 경감 (최초 납세의무 성립일부터 3년 · 전용 60㎡ 이하 50% / 초과 25%) */
+  JEONSE_FRAUD_VICTIM_HOUSE: "지방세특례제한법 §36의4③",
+  /** 2026년까지의 항 번호 — 법률 제22178호가 ②(취득세 추징)를 신설하기 전. 조문 선택은 `jeonseFraudPropertyArticle` */
+  JEONSE_FRAUD_VICTIM_HOUSE_BEFORE_2027: "지방세특례제한법 §36의4②",
   /** 법률 제19422호 부칙 제2조① — §36의4①~③ 개정규정은 2023.6.1. 시행 전에 전세사기피해주택을 취득한 경우에도 적용 */
   JEONSE_FRAUD_VICTIM_HOUSE_APPLICATION: "지방세특례제한법 법률 제19422호 부칙 제2조①",
 } as const;
@@ -587,3 +589,10 @@ export const PROPERTY_SEPARATE_CONST = {
   /** 과세표준 절사 단위 (천원) */
   TAX_BASE_TRUNCATION: 1000,
 } as const;
+
+/** 전세사기피해주택 재산세 경감의 항 번호 — 과세연도 2027년부터 ③, 2026년까지 ② (경감률·기간은 같다) */
+export function jeonseFraudPropertyArticle(taxYear: number): string {
+  return taxYear >= 2027
+    ? PROPERTY_EXEMPT.JEONSE_FRAUD_VICTIM_HOUSE
+    : PROPERTY_EXEMPT.JEONSE_FRAUD_VICTIM_HOUSE_BEFORE_2027;
+}

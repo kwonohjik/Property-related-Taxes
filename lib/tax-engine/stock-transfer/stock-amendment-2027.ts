@@ -1,8 +1,8 @@
 /**
  * 「개정 미반영」 고지를 **주식 엔진 결과에 싣는** 어댑터 — 문구·시행일은 `data/amendment-2027-notice.ts`가 정한다(세액 불변).
  *
- * 붙이는 곳은 둘뿐이다: 국내 단건 진입부(`calculateStockTransferTax`)와 다종목 진입부(`calculateStockTransferTaxAggregate`).
- * 국외주식·국외전출세는 단건 진입부에서 먼저 갈라져 나가고, 다종목에 섞인 국외 종목은 분류(`foreign_stock`)로 걸러진다.
+ * 붙이는 곳: 국내 단건 진입부(`calculateStockTransferTax`) · 국외 단건 진입부(`calculateForeignStockTaxResolved`) · 다종목 진입부(`calculateStockTransferTaxAggregate`).
+ * 국외전출세는 단건 진입부에서 먼저 갈라져 나가 싣지 않는다.
  */
 import { mergeAmendment2027Notices } from "../data/amendment-2027-notice";
 import { stockAmendment2027Notices } from "../data/amendment-2027-notice";
@@ -25,11 +25,24 @@ const DOMESTIC_STOCK_CATEGORIES: ReadonlySet<StockTransferResult["taxCategory"]>
   "kotc_venture_exempt",
 ]);
 
+/** §94①4호 다·라목 주식 — 회원권(`other_asset_facility_right`)은 주식 개정이 닿지 않는다 */
+const OTHER_ASSET_STOCK_CATEGORIES: ReadonlySet<StockTransferResult["taxCategory"]> = new Set([
+  "other_asset_block_shareholder",
+  "other_asset_block_shareholder_nbl",
+  "other_asset_heavy_re",
+  "other_asset_heavy_re_nbl",
+]);
+
+/** 기업승계 감면(조특법 §30의8①)의 양도인은 최대주주라 대주주 주식과 기타자산 주식만 */
+const SUCCESSION_CATEGORIES: ReadonlySet<StockTransferResult["taxCategory"]> = new Set(["listed_major", "unlisted_major", ...OTHER_ASSET_STOCK_CATEGORIES]);
+
 /** 해당 항목이 없으면 결과를 그대로 돌려준다(키를 만들지 않는다). */
 export function withStockAmendment2027Notices(transferDate: Date, r: StockTransferResult): StockTransferResult {
   const lawChangeNotices = stockAmendment2027Notices({
     transferDate,
     isDomesticStock: DOMESTIC_STOCK_CATEGORIES.has(r.taxCategory),
+    stockKind: r.taxCategory === "foreign_stock" ? "foreign" : OTHER_ASSET_STOCK_CATEGORIES.has(r.taxCategory) ? "other_asset" : undefined,
+    mayBeBusinessSuccession: SUCCESSION_CATEGORIES.has(r.taxCategory) && r.transferIncome > 0,
     isNonBusinessLandStock: NBL_HEAVY_CORP_CATEGORIES.has(r.taxCategory),
     hasExitTaxReentryInput: r.exitTaxReentryDetail !== undefined,
   });

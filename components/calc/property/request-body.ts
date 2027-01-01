@@ -13,6 +13,8 @@ import {
 } from "@/lib/calc/property-land-split-inputs";
 import { sendsPriorNonHousingUrbanTaxFor } from "@/lib/calc/property-required-inputs";
 import { PROPERTY_CONST } from "@/lib/tax-engine/legal-codes";
+import { jeonseFraudPropertyArticle } from "@/lib/tax-engine/legal-codes";
+import { resolvePropertyTaxBaseDate } from "@/lib/tax-engine/property-separate-requirements";
 import { needsUrbanLandCategoryAnswer } from "@/lib/calc/property-required-inputs";
 import type { FormState } from "./shared";
 
@@ -185,14 +187,17 @@ export function jeonseFraudWireFields(form: FormState): Record<string, unknown> 
   };
 }
 
+/** 화면은 `targetDate`를 보내지 않으므로 올해 과세기준일의 항 번호 */
+const currentArticle = () => jeonseFraudPropertyArticle(resolvePropertyTaxBaseDate().getUTCFullYear());
+
 /** ⑧ — 토글 ON ∧ 칸이 보일 때 전용면적·최초 성립 연도 필수(자동 추정 금지) */
 export function jeonseFraudInputError(form: FormState): string | null {
   if (!isJeonseFraudInputVisible(form) || !form.isJeonseFraudVictimHouse) return null;
   const area = parseDecimal(form.jeonseFraudExclusiveArea);
   if (!(area > 0 && area <= PROPERTY_CONST.JEONSE_FRAUD_PROPERTY_AREA_MAX))
-    return "전세사기피해주택 재산세 경감(지방세특례제한법 §36의4②)은 전용면적이 필요합니다 — 60㎡ 이하 50%·초과 25%라서 추정하지 않습니다.";
+    return `전세사기피해주택 재산세 경감(${currentArticle()})은 전용면적이 필요합니다 — 60㎡ 이하 50%·초과 25%라서 추정하지 않습니다.`;
   if (parseLiabilityYear(form.jeonseFraudFirstLiabilityYear) === undefined)
-    return "전세사기피해주택 재산세 경감(지방세특례제한법 §36의4②)은 재산세 납세의무가 최초로 성립한 과세기준일(6월 1일)의 연도 4자리가 필요합니다(2000~2100).";
+    return `전세사기피해주택 재산세 경감(${currentArticle()})은 재산세 납세의무가 최초로 성립한 과세기준일(6월 1일)의 연도 4자리가 필요합니다(2000~2100).`;
   return null;
 }
 
@@ -205,7 +210,7 @@ export function buildPropertyTaxRequestBody(form: FormState): Record<string, unk
     isOneHousehold: form.objectType === "housing" && form.isOneHousehold,
     // 도시지역분은 §112① 「토지등」만 — 선박·항공기는 토글이 숨으므로 다른 물건에서 남은 값(stale)을 보내지 않는다
     isUrbanArea: form.isUrbanArea && form.objectType !== "vessel" && form.objectType !== "aircraft",
-    // 전세사기피해주택 재산세 경감(§36의4②) — 주택 ∧ 토글 ON일 때만(stale 미전송)
+    // 전세사기피해주택 재산세 경감(§36의4) — 주택 ∧ 토글 ON일 때만(stale 미전송)
     ...jeonseFraudWireFields(form),
   };
 

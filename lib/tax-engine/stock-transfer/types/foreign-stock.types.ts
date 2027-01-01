@@ -415,4 +415,7 @@ export type ForeignStockResult = {
   // ── 디버그·경고 ──
   warnings: string[];
   appliedRules: string[];
+
+  /** 2027년 개정 고지(세액 불변) — 해당 항목이 없으면 키를 만들지 않는다 */
+  lawChangeNotices?: import("../../data/amendment-2027-notice").Amendment2027Notice[];
 };

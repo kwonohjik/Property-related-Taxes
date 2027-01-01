@@ -17,6 +17,7 @@ import { isActualOneHouse, meetsLongResidenceBasics, ownSalePriceOf } from "./lo
 import { calculateHoldingPeriod } from "./tax-utils";
 import type { MixedUseAssetInput, MixedUseGainBreakdown } from "./types/transfer-mixed-use.types";
 import type { TransferTaxInput } from "./types/transfer.types";
+import { isHouseCountedRight } from "./long-residence-basic-deduction";
 import type { TransferTaxResult } from "./types/transfer-result.types";
 
 export function amendment2027AssetClassOf(propertyType: TransferTaxInput["propertyType"]): Amendment2027AssetClass {
@@ -94,6 +95,19 @@ function assetClassOf(input: TransferTaxInput): Amendment2027AssetClass {
   return assetClass === "land" && isPart ? "other" : assetClass;
 }
 
+/** 주택이 아닌 건물 · 그 딸린 토지인가(결정 Q-10) — 단독 토지, 주택 부수토지 · 배율 초과분은 아니다 */
+function isBusinessBuildingOf(input: TransferTaxInput): boolean {
+  const declared = input.lawChangeNoticeFacts?.businessAsset;
+  if (declared !== undefined) return declared;
+  if (input.landNature === "appurtenant_to_housing" || input.oneHouseUnitRole === "appurtenant_land" || input.oneHouseUnitRole === "appurtenant_excess") return false;
+  const assetClass = amendment2027AssetClassOf(input.propertyType);
+  return assetClass === "other" || (assetClass === "land" && input.lawChangeNoticeFacts?.partOfBuildingSale === true);
+}
+
+/** 세대가 주택 수에 들어가는 분양권을 가졌는가(조특법 §97의12② 고지) */
+const holdsCountedPresaleRight = (rights: TransferTaxInput["presaleRights"]): boolean =>
+  (rights ?? []).some((x) => x.type === "presale_right" && isHouseCountedRight(x));
+
 /** 양도일 현재 비거주자인가 — 판정 메뉴가 넘긴 사실이거나 장기거주 기본공제 질문의 답 */
 const isNonResident = (input: TransferTaxInput): boolean => input.transferorNonResidentAtTransfer === true || input.longResidenceFacts?.nonResident === "yes";
 
@@ -118,6 +132,9 @@ export function amendment2027NoticesForTransfer(input: TransferTaxInput, r: Tran
   // 12억원 안분 · 파트 통산 뒤에는 양도차익 합계가 0 이하여도 과세표준이나 기본공제가 있을 수 있다 — 그때는 차손이 아니다.
   const hasNoGain = r.transferGain <= 0 && r.taxBase <= 0 && r.basicDeduction <= 0;
   const nonResident = isNonResident(input);
+  // 주택분은 비과세이고 배율 초과 부수토지만 과세된 결과 — 주택 항목은 닿지 않는다.
+  const landExclusion = r.housingLandExemptExclusion;
+  const onlyExcessLandTaxed = r.isExemptCore === true && landExclusion?.excessLand === true && !landExclusion.laterLand && !landExclusion.extensionLand;
   // 단건 차손은 세액이 없어 어느 규정도 닿지 않는다. 집계(`skipBasicDeduction`)는 중과·비사업용 세율이 차손 통산의 세율군을 가르므로 남긴다.
   // 비과세 결과의 양도차익 0은 차손이 아니다 — 비거주자에게는 그 비과세가 적용되지 않을 수 있다.
   if (hasNoGain && input.skipBasicDeduction !== true && !(r.isExempt && nonResident)) return [];
@@ -147,15 +164,15 @@ export function amendment2027NoticesForTransfer(input: TransferTaxInput, r: Tran
           ? "non_house_to_house"
           : undefined),
     longTermRentalRelief: longTermRentalReliefOf(reliefTypes(input.reductions)),
+    isBusinessBuilding: isBusinessBuildingOf(input),
+    isRegulatedArea: !onlyExcessLandTaxed && input.isRegulatedArea === true,
+    holdsPresaleRight: !onlyExcessLandTaxed && holdsCountedPresaleRight(input.presaleRights),
     isOutsideLongResidenceDeduction: isOutsideLongResidenceDeduction(input, r),
     hasTaxCreditReduction: r.reductionAmount > 0,
     hasNoGain,
     nonResident,
     longResidence: hasNoGain ? undefined : r.longResidenceDeduction,
   });
-  // 주택분은 비과세이고 배율 초과 부수토지만 과세된 결과 — 주택 항목은 닿지 않는다.
-  const landExclusion = r.housingLandExemptExclusion;
-  const onlyExcessLandTaxed = r.isExemptCore === true && landExclusion?.excessLand === true && !landExclusion.laterLand && !landExclusion.extensionLand;
   return onlyExcessLandTaxed ? notices.filter((n) => !HOUSE_ONLY_IDS.has(n.id)) : notices;
 }
 
@@ -217,6 +234,10 @@ export function withMixedUseAmendment2027Notices(
     isCapitalArea: isCapitalAreaByRegionCode(asset.regionCode),
     usageConversion: r.partialUsageChange && mixedUsageConversionOf(r.partialUsageChange.direction),
     longTermRentalRelief: longTermRentalReliefOf(reliefTypes(asset.reductions)),
+    // §154③ 본문으로 건물 전부가 주택이면 상가분이 없다.
+    isBusinessBuilding: r.commercialPart.deemedHouseBy154_3Main !== true && r.commercialPart.transferGain > 0,
+    isRegulatedArea: !r.housingPart.isExempt && (asset.surchargeFallback?.isRegulatedArea ?? asset.multiHouse?.isRegulatedArea) === true,
+    holdsPresaleRight: !r.housingPart.isExempt && holdsCountedPresaleRight(asset.article89Clause2Facts?.presaleRights ?? asset.multiHouse?.presaleRights),
     isOutsideLongResidenceDeduction:
       r.surchargeLthdExclusion !== undefined || calculateHoldingPeriod(asset.buildingAcquisitionDate, transferDate).years < 3,
     hasTaxCreditReduction: (r.total.reductionAmount ?? 0) > 0,

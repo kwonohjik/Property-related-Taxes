@@ -14,6 +14,7 @@
  */
 
 import { useMemo } from "react";
+import { RentalResidentOnlyNotice } from "./RentalResidentOnlyNotice";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { CurrencyInput } from "@/components/calc/inputs/CurrencyInput";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
@@ -70,6 +71,7 @@ export function Rental974InputForm({ value, onChange, transferDate }: Props) {
     <div className="mt-2 ml-4 space-y-3">
       {/* ① 등록·신분 */}
       <ToneCard tone="violet" sectionNum="①" title="등록·신분">
+        <RentalResidentOnlyNotice article="§97의4" transferDate={transferDate} />
 
         {/* 상속 여부가 아래 등록·임대일의 주체(상속인 본인)를 바꾸므로 그 입력 직전에 둔다 (모드 토글은 영향 필드 직전) */}
         <ToggleCard

@@ -143,6 +143,7 @@ export function amendment2027FormFacts(form: TransferFormData): AssetNoticeFacts
   const surchargeCount = !oneHouseContext && housePlusRights;
   const twoOrMore = housePlusRights || companionHousePlusRights(sent, head) >= 2;
   const primaryRegulated = calcEffectiveIsRegulatedAtTransfer(form);
+  const holdsPresaleRight = heldRightsForEngine(view).some((x) => x.type === "presale_right" && isHouseCountedRight(x));
   const residenceMonths = clampResidenceToHousingPeriod(
     head,
     form.transferDate,
@@ -185,6 +186,12 @@ export function amendment2027FormFacts(form: TransferFormData): AssetNoticeFacts
       isCapitalArea: isCapitalAreaByRegionCode(asset.regionCode || (i === 0 ? form.regionCode : undefined)),
       usageConversion: usageConversionOf(asset, isHeadHouse, residenceMonths),
       longTermRentalRelief: longTermRentalReliefOf(types),
+      // 겸용은 주택 면적이 더 큰 1세대1주택이면 건물 전부가 주택일 수 있어(§154③ 본문) 화면에서는 싣지 않는다 — 결과가 계산으로 가른다.
+      isBusinessBuilding: isMixed
+        ? !(isHeadHouse && (parseFloat(asset.residentialFloorArea) || 0) > (parseFloat(asset.nonResidentialFloorArea) || 0))
+        : assetClass === "other",
+      isRegulatedArea: isSurchargeAsset && !(isHeadHouse && isMixed) && regulated,
+      holdsPresaleRight: isHousing && holdsPresaleRight,
       hasTaxCreditReduction: types.some(isTaxCreditReduction),
     };
     return { facts, isMixedHead: isHeadHouse && isMixed, surchargePossible: isSurchargeAsset && twoOrMore && regulated };

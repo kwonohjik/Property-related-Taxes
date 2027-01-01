@@ -13,6 +13,8 @@ import type { VerificationRule } from "../verifier-types";
 
 /** 법령일련번호 — 시행 전 공포본은 검색으로 닿지 않아 직접 지정한다(`verifier-types.ts` `announcedMst`) */
 const INCOME_TAX_ACT_22151 = "292829";
+const SPECIAL_TAX_ACT_22152 = "292831";
+const LOCAL_SPECIAL_ACT_22178 = "294285";
 
 export const TRANSFER_AMENDMENT_2027_ADDITIONS: VerificationRule[] = [
   {
@@ -175,6 +177,36 @@ export const TRANSFER_AMENDMENT_2027_ADDITIONS: VerificationRule[] = [
     id: "TRANSFER_AMENDMENT_2027.LOCAL_SURCHARGE_SHORT_TERM_COMPARE",
     citation: "지방세법 §103의3",
     keywords: ["제10항 또는 제11항에 따른 세율을 적용하여 계산한"],
+    keywordMode: "ALL",
+  },
+  {
+    id: "TRANSFER_AMENDMENT_2027.BUSINESS_SUCCESSION",
+    citation: "조특법 §30의8",
+    basis: "announced",
+    announcedMst: SPECIAL_TAX_ACT_22152,
+    keywords: ["2028년 1월 1일부터 2030년 12월 31일까지", "양도소득세의 100분의 20에 상당하는 세액"],
+    keywordMode: "ALL",
+  },
+  {
+    id: "TRANSFER_AMENDMENT_2027.LOCAL_PURCHASED_RENTAL_APARTMENT",
+    citation: "지방세특례제한법 §167의7",
+    basis: "announced",
+    announcedMst: LOCAL_SPECIAL_ACT_22178,
+    keywords: ["제97조의11제1항에 따라 매입임대아파트를 양도하는 경우로서", "1천분의 15)을 더한 세율을 적용한다"],
+    keywordMode: "ALL",
+  },
+  {
+    id: "TRANSFER_AMENDMENT_2027.TREASURY_STOCK_DEEMED_DIVIDEND",
+    citation: "소득세법 §17 ②",
+    keywords: ["법인이 자기주식등을 취득함에 따라 주주ㆍ사원이나 출자자가 해당 법인으로부터 취득하는 금전"],
+  },
+  {
+    // 개정 문언은 2029.1.1. 시행 — 공포본과 대조한다(「거주자 또는 비거주자가」 → 「거주자가」)
+    id: "TRANSFER_AMENDMENT_2027.RENTAL_LTHD_EXTRA_RESIDENT",
+    citation: "조특법 §97의4",
+    basis: "announced",
+    announcedMst: SPECIAL_TAX_ACT_22152,
+    keywords: ["거주자가 「민간임대주택에 관한 특별법」 제2조제2호에 따른 민간건설임대주택"],
     keywordMode: "ALL",
   },
 ];
