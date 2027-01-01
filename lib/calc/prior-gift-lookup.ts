@@ -24,6 +24,7 @@
  * Plan:   docs/00-pm/gift-tax-prior-gift-history-lookup.plan.md
  */
 
+import { resolveIsMinorDonee } from "@/lib/calc/gift-donee-minor";
 import { isBefore, subYears } from "@/lib/tax-engine/utc-date";
 import { isWithinSec47Window } from "@/lib/tax-engine/gift-prior-aggregation";
 import { collectDroppedSubPriors } from "@/lib/tax-engine/gift-prior-aggregation";
@@ -470,10 +471,19 @@ export function filterPriorGiftCandidates(
     }
 
     const donorRelationRaw = input.donorRelation;
+    // 직계존속 이력의 성년·미성년은 그 계산이 쓴 판정(주민등록번호 우선)으로 정한다 — 저장된 관계 값은 주민등록번호 입력을 따라가지 않는다
     const donorRelation: DonorRelation | undefined =
-      typeof donorRelationRaw === "string"
-        ? (donorRelationRaw as DonorRelation)
-        : undefined;
+      donorRelationRaw === "lineal_ascendant_adult" || donorRelationRaw === "lineal_ascendant_minor"
+        ? resolveIsMinorDonee({
+            doneeResidentNumber: input.doneeResidentNumber as string | undefined,
+            giftDate: inputGiftDate,
+            isMinorDonee: donorRelationRaw === "lineal_ascendant_minor",
+          })
+          ? "lineal_ascendant_minor"
+          : "lineal_ascendant_adult"
+        : typeof donorRelationRaw === "string"
+          ? (donorRelationRaw as DonorRelation)
+          : undefined;
 
     const farmland = makesGeneralRow(result, specialHistory, ordinaryOutsideWindow)
       ? readFarmlandReduction(input, result, aggregationValue)
@@ -576,8 +586,8 @@ export function filterPriorGiftCandidates(
  *       (사용자 결정 R-1, RO2612 별건 R: 상증법 §28① 「증여 당시의 그 증여재산에 대한 증여세산출세액」·재산세과-7 갑설 — 영리법인이 증여받을 때
  *       계산되는 산출세액·§53 「거주자가」)
  *     · 자연인 enum 필드(donor·doneeRelation)는 set 안 함
- *   - `forInheritance: true` — 상속세 사전증여. `doneeRelation`은 피상속인 관점이므로 뒤집고,
- *     미성년 직계존속 증여였으면 `doneeWasMinorAtGift`를 남긴다.
+ *   - `forInheritance: true` — 상속세 사전증여. `doneeRelation`은 피상속인 관점이므로 뒤집는다.
+ *   - 상속·증여 모두 미성년 직계존속 증여였으면 `doneeWasMinorAtGift`를 남긴다.
  *   - 옵션 없음 — 자연인 사전증여 (기존 동작 보존)
  */
 export function candidateToPriorGift(
@@ -634,9 +644,7 @@ export function candidateToPriorGift(
       options.forInheritance && c.donorRelation
         ? toDoneeRelationFromGiftDonorRelation(c.donorRelation)
         : c.donorRelation,
-    ...(options.forInheritance && c.donorRelation === "lineal_ascendant_minor"
-      ? { doneeWasMinorAtGift: true }
-      : {}),
+    ...(c.donorRelation === "lineal_ascendant_minor" ? { doneeWasMinorAtGift: true } : {}),
     // 상속: 그 회차에 적용된 §53의2 — 과세표준(roundTaxBase)에 이미 반영. 같은 수증자 다른 회차 1억 한도에서 뺀다(별건 ②)
     ...(options.forInheritance && c.marriageBirthDeduction ? { marriageBirthDeduction: c.marriageBirthDeduction } : {}),
     ...(appraisalFee > 0 ? { giftAppraisalFee: appraisalFee } : {}),

@@ -9,13 +9,14 @@
  *      (합산·공제 한도 통산으로 ⑤·⑦이 달라진다. 실측: 교재 재재산-1454 2019 회차 — 차감세액 10,000,000원 과다).
  *   2. 과거 세율 — 그 회차 증여일이 2000.1.1. 전(과거 §53 한도는 추정에 반영하므로 막지 않는다 — 사용자 결정 2026-12-04).
  *   3. 낡은 값 — 저장된 ⑤·⑦이 지금 산식의 추정과 다르다(종전 산식으로 채워 둔 이력·저장분).
- *   4. 미성년 — 직계존속 회차인데 그 증여일에 수증자가 미성년(자동 채움은 그 증여일의 성년 한도 기준).
+ *   4. 미성년 — 직계존속 회차이고 그 증여일에 수증자가 미성년인데 값이 성년 한도 기준이다(채운 뒤에 미성년으로 바꿈).
  *
  * ⑧ 전용: `baseTaxPrefilled`는 UI 메타라 ④에서 strip된다(⑫는 볼 수 없다).
  */
 import { computePriorGiftBaseTaxPrefill } from "@/lib/calc/prior-gift-auto-tax";
 import { deriveDonorRelation } from "@/lib/calc/prior-gift-donee-derive";
-import { computeAutoMinor } from "@/lib/calc/gift-donee-minor";
+import { priorDoneeAge } from "@/lib/calc/gift-donee-minor";
+import type { DoneeAgeFacts } from "@/lib/calc/gift-donee-minor";
 import { resolveIsMinorDonee } from "@/lib/calc/gift-donee-minor";
 import { isSameDonorGroup } from "@/lib/tax-engine/gift-prior-aggregation";
 import { isAnsweredDifferentDonor } from "@/lib/tax-engine/gift-prior-aggregation";
@@ -45,13 +46,15 @@ function manWon(amount: number): string {
  * 증여세 모드 ⑤·⑦ 자동 채움 patch — 금액·증여자가 바뀔 때 미터치 회차에 store commit.
  * 공제 이하 회차도 0으로 채운다(⑧은 존재만 요구 — 빈칸이면 「⑤을 입력하세요」로 막혔다).
  * 게이트 미충족(증여자·금액·증여일 없음)이면 빈 patch.
+ * @param minor 그 증여 때 수증자가 미성년(`priorDoneeAge`)
  */
-export function buildPriorBaseTaxPrefillPatch(next: PriorGift): Partial<PriorGift> {
+export function buildPriorBaseTaxPrefillPatch(next: PriorGift, minor = false): Partial<PriorGift> {
   const prefill = computePriorGiftBaseTaxPrefill(
     next.donor,
     next.giftAmount ?? 0,
     next.giftDate,
     next.roundMarriageBirthDeduction,
+    minor,
   );
   if (!prefill) return {};
   return {
@@ -70,7 +73,7 @@ export function buildPriorBaseTaxPrefillPatch(next: PriorGift): Partial<PriorGif
 export function prefilledPriorRoundIssue(
   priorGifts: PriorGift[],
   index: number,
-  donee: { residentNumber?: string; isMinorNow: boolean },
+  donee: DoneeAgeFacts,
 ): string | null {
   const g = priorGifts[index];
   if (!g?.baseTaxPrefilled || g.specialTreatmentType || !g.donor || !g.giftDate) return null;
@@ -110,24 +113,22 @@ export function prefilledPriorRoundIssue(
     );
   }
 
+  const minorThen = priorDoneeAge(priorGifts, index, donee)?.minor === true;
+  const matches = (minor: boolean) => {
+    const p = computePriorGiftBaseTaxPrefill(g.donor, g.giftAmount ?? 0, g.giftDate, g.roundMarriageBirthDeduction, minor);
+    return p !== null && p.giftTaxBase === (g.giftTaxBase ?? 0) && p.computedTax === (g.computedTax ?? 0);
+  };
+  if (matches(minorThen)) return null;
+  // 4. 직계존속 회차 당시 미성년인데 성년 한도로 채운 값
+  if (minorThen && matches(false)) {
+    const { limits } = resolveGiftDeductionRule(g.giftDate);
+    return (
+      `${label}: 그 증여일에 수증자가 미성년이라 공제 한도가 ${manWon(limits.lineal_ascendant_minor)}인데 ` +
+      `자동 채움 값은 성년 한도(${manWon(limits.lineal_ascendant_adult)}) 기준입니다. 증여재산가액을 다시 입력하거나, ${ask} (상증법 §53)`
+    );
+  }
   // 3. 지금 산식의 추정과 다른 저장값
-  const fresh = computePriorGiftBaseTaxPrefill(g.donor, g.giftAmount ?? 0, g.giftDate, g.roundMarriageBirthDeduction);
-  if (!fresh || fresh.giftTaxBase !== (g.giftTaxBase ?? 0) || fresh.computedTax !== (g.computedTax ?? 0)) {
-    return `${label}: 저장된 자동 채움 값이 증여일 기준 추정과 다릅니다. 증여재산가액을 다시 입력하거나, ${ask}`;
-  }
-
-  // 4. 직계존속 회차 당시 미성년 (자동 채움은 성년 한도 기준)
-  if (pool === "lineal_ascendant_adult") {
-    const minorThen = computeAutoMinor(donee.residentNumber, g.giftDate) ?? (donee.isMinorNow ? true : null);
-    if (minorThen === true) {
-      const { limits } = resolveGiftDeductionRule(g.giftDate);
-      return (
-        `${label}: 그 증여일에 수증자가 미성년이라 공제 한도가 ${manWon(limits.lineal_ascendant_minor)}인데 ` +
-        `자동 채움 값은 성년 한도(${manWon(limits.lineal_ascendant_adult)}) 기준입니다. ${ask} (상증법 §53)`
-      );
-    }
-  }
-  return null;
+  return `${label}: 저장된 자동 채움 값이 증여일 기준 추정과 다릅니다. 증여재산가액을 다시 입력하거나, ${ask}`;
 }
 
 /**

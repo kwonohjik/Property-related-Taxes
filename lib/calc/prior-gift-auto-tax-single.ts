@@ -113,7 +113,6 @@ export function autoComputePriorGiftTax(
  * 실제 store에 set하여 validate(동일그룹 ⑤·⑦ 필수)를 통과시킨다.
  *
  * 게이트: donor 미선택·giftAmount ≤ 0·증여일 공란 → null (prefill 안 함).
- * 미성년 직계존속 공제는 성인 기준 추정 — 사용자 수정으로 커버.
  * 그 회차가 또 합산됐거나 2000.1.1. 전 세율이면 실제 신고서 ⑤·⑦로 수정 필요(⑧ `gift-prior-prefill-gate.ts`).
  *
  * @returns { giftTaxBase, computedTax } 또는 null (게이트 미충족)
@@ -124,10 +123,12 @@ export function computePriorGiftBaseTaxPrefill(
   giftDate: string,
   /** 그 회차 혼인·출산 공제액(`roundMarriageBirthDeduction`) — 그 회차 과세표준에서 §53과 함께 뺀다. 공란은 0 */
   roundMarriageBirthDeduction = 0,
+  /** 그 증여 때 수증자가 미성년 — 직계존속 증여의 §53 한도만 바꾼다 */
+  minor = false,
 ): { giftTaxBase: number; computedTax: number } | null {
   if (!donor || giftAmount <= 0 || !giftDate) return null;
   // deriveDonorRelation은 이미 수증자 관점 — 다시 뒤집지 않는다.
-  const giftTaxBase = estimateTaxBase(giftAmount, deriveDonorRelation(donor, false), giftDate, roundMarriageBirthDeduction);
+  const giftTaxBase = estimateTaxBase(giftAmount, deriveDonorRelation(donor, minor), giftDate, roundMarriageBirthDeduction);
   return { giftTaxBase, computedTax: estimateTax(giftTaxBase, giftDate) };
 }
 
@@ -149,17 +150,21 @@ export function isReplaceablePriorGiftTax(
 
 /** `isReplaceablePriorGiftTax`의 증여세 모드 ⑤·⑦ 판 */
 export function isReplaceablePriorGiftBaseTax(
-  current: { giftTaxBase?: number; computedTax?: number; roundMarriageBirthDeduction?: number },
+  current: { giftTaxBase?: number; computedTax?: number; roundMarriageBirthDeduction?: number; baseTaxPrefilled?: boolean },
   donor: GiftDonorRelation | undefined,
   giftAmount: number,
 ): boolean {
   if (!current.giftTaxBase && !current.computedTax) return true;
-  return DEDUCTION_ERA_SAMPLES.some((d) => {
-    const p = computePriorGiftBaseTaxPrefill(donor, giftAmount, d, current.roundMarriageBirthDeduction);
-    return (
-      p !== null &&
-      (p.giftTaxBase || undefined) === (current.giftTaxBase || undefined) &&
-      (p.computedTax || undefined) === (current.computedTax || undefined)
-    );
-  });
+  // 미성년 한도 추정값은 자동 채움 표시가 있는 행만 본다 — 표시 없이 같은 값이면 신고서에서 옮긴 값이다(미성년 추정은 표시가 생긴 뒤 도입)
+  const ages = current.baseTaxPrefilled ? [false, true] : [false];
+  return DEDUCTION_ERA_SAMPLES.some((d) =>
+    ages.some((minor) => {
+      const p = computePriorGiftBaseTaxPrefill(donor, giftAmount, d, current.roundMarriageBirthDeduction, minor);
+      return (
+        p !== null &&
+        (p.giftTaxBase || undefined) === (current.giftTaxBase || undefined) &&
+        (p.computedTax || undefined) === (current.computedTax || undefined)
+      );
+    }),
+  );
 }

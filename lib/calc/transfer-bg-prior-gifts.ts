@@ -23,7 +23,7 @@ export interface BgPriorRowContext {
   ascendant: boolean;
   /** 배우자가 아닌 관계 — 같은 §53 공제 구분에 다른 증여자가 있을 수 있다(조부모·다른 친족 등) 「다른 사람의 증여」 칸 */
   otherDonor: boolean;
-  /** 지금 성년인 직계존속 증여(미선택 포함) — 다른 사람의 증여 때 미성년이었는지 묻는다(§53 2호 단서) */
+  /** 지금 성년인 직계존속 증여(미선택 포함) — 앞 증여 때 미성년이었는지 묻는다(§53 2호 단서) */
   adultAscendant: boolean;
 }
 
@@ -55,7 +55,7 @@ export function bgDonorChangePatch(
     burdenedGiftDonor({ donorRelation: a.bgDonorRelation || undefined, isGenerationSkip: a.bgIsGenerationSkip });
   const rows = asset.bgPriorGifts ?? [];
   if (donorOf(asset) === donorOf({ ...asset, ...change }) || !rows.some((r) => r.fromOtherDonor)) return change;
-  return { ...change, bgPriorGifts: rows.map((r) => ({ ...r, fromOtherDonor: undefined, doneeWasMinorAtGift: undefined })) };
+  return { ...change, bgPriorGifts: rows.map((r) => ({ ...r, fromOtherDonor: undefined })) };
 }
 
 /** 증여일·가액 > 0 행만 싣는다(나머지는 ⑧이 막는다) */
@@ -67,15 +67,16 @@ export function toBgPriorGiftsInput(
   return rows
     .filter((p) => p.giftDate && parseAmount(p.giftAmount) > 0)
     .map((p): BgPriorInput => {
+      const minor = ctx.adultAscendant && p.doneeWasMinorAtGift === true ? { doneeWasMinorAtGift: true } : {};
       // 다른 사람의 증여 — 증여일·가액만 쓴다(§53 순차 공제). 숨은 칸에 남은 값은 싣지 않는다
       if (isOtherDonorRow(p, ctx)) {
-        return { giftDate: p.giftDate, giftAmount: parseAmount(p.giftAmount), giftTaxPaid: 0, fromOtherDonor: true,
-          ...(ctx.adultAscendant && p.doneeWasMinorAtGift === true ? { doneeWasMinorAtGift: true } : {}) };
+        return { giftDate: p.giftDate, giftAmount: parseAmount(p.giftAmount), giftTaxPaid: 0, fromOtherDonor: true, ...minor };
       }
       return {
         giftDate: p.giftDate,
         giftAmount: parseAmount(p.giftAmount) || 0,
         giftTaxPaid: parseAmount(p.giftTaxPaid) || 0,
+        ...minor,
         // §58 Phase A — 당시 산출세액·과세표준 (미입력 시 undefined → §58 미적용, validate에서 강제)
         computedTax: parseAmount(p.computedTax) || undefined,
         giftTaxBase: parseAmount(p.giftTaxBase) || undefined,

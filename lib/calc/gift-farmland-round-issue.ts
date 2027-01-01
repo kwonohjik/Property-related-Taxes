@@ -145,7 +145,7 @@ export function mixedFarmlandRoundTaxBaseIssue(
     // 사망 안분은 감면분을 뺀 ⑤만 받는다 — 그 ⑤면 가액 합 − ⑤가 감면분 + 그 회차 공제 이상이다(감정평가수수료 등이 더 빠지면 커진다).
     // 합산기간이 지난 앞 회차가 섞이면 엔진이 감면분을 빼지 않으므로, 감면분이 든 ⑤로 확인되면(가액 합 − ⑤ = 그 회차 공제) 막는다
     const tooHigh = deceased
-      ? facts.gap < facts.excludedValue + (facts.deduction ?? farmlandRoundDeduction(latest.giftDate, facts.marriageBirth))
+      ? facts.gap < facts.excludedValue + (facts.deduction ?? farmlandRoundDeduction(latest.giftDate, facts.marriageBirth, 0, facts.minor))
       : agg.priorRoundHadDropout && farmlandRoundValue(priorGifts, latest.giftDate, giftDate, donor)?.state === "includes_reduced";
     if (
       unknownUse(latest.giftDate) ||
@@ -183,7 +183,7 @@ function unresolvedRoundIssue(
   const ownDeduction = facts.gap - facts.excludedValue;
   const alreadyExcluded =
     facts.deduction === undefined
-      ? ownDeduction <= farmlandRoundDeduction(round.giftDate, facts.marriageBirth) && ownDeduction >= facts.marriageBirth
+      ? ownDeduction <= farmlandRoundDeduction(round.giftDate, facts.marriageBirth, 0, facts.minor) && ownDeduction >= facts.marriageBirth
       : ownDeduction === facts.deduction;
   return alreadyExcluded
     ? undefined

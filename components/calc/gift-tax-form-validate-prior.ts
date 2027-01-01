@@ -22,7 +22,7 @@ import { ROUND_MARRIAGE_BIRTH_MISSING_MESSAGE } from "@/lib/calc/gift-round-marr
 import { fullyReducedFarmlandPriorNeedsUsedDeduction } from "@/lib/calc/gift-required-inputs";
 import { FULLY_REDUCED_FARMLAND_USED_DEDUCTION_MESSAGE } from "@/lib/calc/gift-required-inputs";
 import { hasReducedFarmlandItem } from "@/lib/tax-engine/gift-prior-round-rules";
-import { priorRowsForCurrentRound } from "@/lib/tax-engine/gift-prior-round-rules";
+import { currentPriorRows } from "@/lib/calc/gift-donee-minor";
 
 /**
  * 사전증여 회차별 필수 입력·값 범위. 문제가 없으면 null.
@@ -36,7 +36,7 @@ export function priorGiftRowsError(form: GiftSubFormState, exclusionPriors: Read
   // D2: 조특법 특례(§30의5/6) 회차는 §47 합산 제외 → §47 카드 미노출 → ⑤·⑦ 검증 면제(술어 안).
   const nomineeGeneral = isNomineeGeneralStreamFiling([...form.giftItems, ...form.stockItems], form.giftDate);
   // 비어 있는 ㉯는 엔진·⑫와 같이 채워서 본다
-  const currentRows = priorRowsForCurrentRound(form.priorGifts, form.giftItems, form.giftDate);
+  const currentRows = currentPriorRows(form);
   for (let i = 0; i < form.priorGifts.length; i++) {
     const p = form.priorGifts[i];
     // 증여일 공란·이번 증여일보다 뒤(상증법 §47② 「해당 증여일 전」 — 같은 날은 허용) — ⑫ refineGiftRequiredInputs와 같은 술어·문구
@@ -101,7 +101,7 @@ export function priorUsedDeductionError(form: GiftSubFormState): string | null {
   // 이번 증여가 감면 농지면 앞 감면 농지도 전액 합산한다 — 엔진과 같은 행으로 판정한다.
   const priorGiftsFor53 = isNomineeGeneralStreamFiling([...form.giftItems, ...form.stockItems], form.giftDate)
     ? []
-    : priorRowsForCurrentRound(form.priorGifts, form.giftItems, form.giftDate);
+    : currentPriorRows(form);
 
   // 상증법 §53 후단 — §47② 미달로 합산에서 빠진 동일인 회차의 공제는 10년 한도에 들어간다.
   //   공란이면 엔진이 한도 전액을 다시 공제한다(조용한 과소과세) → 차단. 「0」 입력은 통과.

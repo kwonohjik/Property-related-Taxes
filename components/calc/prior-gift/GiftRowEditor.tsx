@@ -18,10 +18,6 @@ import {
 import { DateInput } from "@/components/ui/date-input";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { GIFT } from "@/lib/tax-engine/legal-codes";
-import {
-  GIFT_DONOR_LABELS,
-  GIFT_DONOR_LIST,
-} from "@/components/calc/prior-gift/meta";
 import type {
   PriorGift,
   DonorRelation,
@@ -66,6 +62,10 @@ import type { PriorGiftSpecialTypeOption } from "@/components/calc/prior-gift/Gi
 import { GiftRowDoneeSelect } from "@/components/calc/prior-gift/GiftRowDoneeSelect";
 import { GiftRowOtherParentBlock } from "@/components/calc/prior-gift/GiftRowOtherParentBlock";
 import { GiftRowInheritanceTaxField } from "@/components/calc/prior-gift/GiftRowInheritanceTaxField";
+import { GiftRowDoneeAgeBlock } from "@/components/calc/prior-gift/GiftRowDoneeAgeBlock";
+import { GiftRowDonorField } from "@/components/calc/prior-gift/GiftRowDonorField";
+import type { PriorDoneeAge } from "@/lib/calc/gift-donee-minor";
+import { isAscendantGiftRow } from "@/lib/tax-engine/gift-prior-round-rules";
 import { GiftRowPre1999Notice } from "@/components/calc/prior-gift/GiftRowGiftAmounts";
 import { GiftRowDateNotice } from "@/components/calc/prior-gift/GiftRowDateNotice";
 import { GiftRowTaxBaseBlock } from "@/components/calc/prior-gift/GiftRowGiftAmounts";
@@ -112,6 +112,8 @@ export interface GiftRowEditorProps {
   needsRoundPriorTaxCredit?: boolean;
   /** 증여세 모드 — 이 행이 역산 공제가 한도보다 작은 탈락 회차: 「그 회차 증여세 과세가액」 칸을 연다 */
   needsRoundGiftTaxableValue?: boolean;
+  /** 증여세 모드 — 고친 이 행 기준으로 그 증여 때 수증자가 미성년이었는지 판정한다(`priorDoneeAge`) */
+  doneeAgeOf?: (row: PriorGift) => PriorDoneeAge | null;
   /** 상속세 모드 — 상속개시일. 증여일 칸 아래 개시일 뒤·같은 날 안내 */
   currentDeathDate?: string;
 }
@@ -134,6 +136,7 @@ export function GiftRowEditor({
   derivedFarmlandPortion,
   needsRoundPriorTaxCredit = false,
   needsRoundGiftTaxableValue = false,
+  doneeAgeOf,
   currentDeathDate,
 }: GiftRowEditorProps) {
   const set = (patch: Partial<PriorGift>) => onUpdate({ ...gift, ...patch });
@@ -198,14 +201,32 @@ export function GiftRowEditor({
    *   donor + 증여재산가액에서 §53 관계 도출 → 단순 1건 ⑤·⑦ 추정값을 실제 store에 반영.
    *   표시 fallback이 아니라 store commit이라야 validate(동일그룹 ⑤·⑦ 필수)를 통과한다.
    *   게이트: 증여세 모드 + 미터치 + 비특례 + donor·가액 존재 (buildPriorBaseTaxPrefillPatch).
-   *   공제 이하 회차도 0으로 채우고 `baseTaxPrefilled` 표시 — ⑧이 앞 회차 합산·2000.1.1. 전·미성년 회차면
+   *   공제 이하 회차도 0으로 채우고 `baseTaxPrefilled` 표시 — ⑧이 앞 회차 합산·2000.1.1. 전 회차이거나 채운 뒤 미성년 여부가 바뀌었으면
    *   신고서 값 입력을 요구한다(`lib/calc/gift-prior-prefill-gate.ts`).
    *   명의신탁 일반 스트림은 추정하지 않는다 — 추정값은 §53 공제를 뺀 현행 세율 단건값이라 누적 ⑤·⑦이 아니다.
    */
   function computeBaseTaxPatch(next: PriorGift): Partial<PriorGift> {
     if (!showGiftPhaseA || nomineeAggregation || userTouchedBaseTax) return {};
     if (next.specialTreatmentType) return {}; // 특례는 §47 합산 제외 → prefill 불필요
-    return buildPriorBaseTaxPrefillPatch(next);
+    return buildPriorBaseTaxPrefillPatch(next, doneeAgeOf?.(next)?.minor === true);
+  }
+
+  /** 증여자 onChange — 새 증여자에서 사라지는 칸의 값을 같은 onChange에서 비우고 ⑤·⑦ 추정값을 다시 계산한다 */
+  function handleDonorChange(donor: GiftDonorRelation | undefined) {
+    const next = { ...gift, donor };
+    const cleared: Partial<PriorGift> = {
+      // 직계존속이 아니면 「그 회차 혼인·출산 공제액」·「그 증여 때 수증자가 미성년」 칸이 없다
+      ...(roundMarriageBirthShouldClear(next) ? { roundMarriageBirthDeduction: undefined } : {}),
+      ...(isAscendantGiftRow(next) ? {} : { doneeWasMinorAtGift: undefined }),
+    };
+    set({
+      donor,
+      sameDonorAsCurrent: undefined,
+      // 증여자 사망 카드는 증여자를 골라야 보인다 — 「선택」으로 되돌리면 지울 칸이 없어 ⑫가 막는다(IG-139)
+      ...(donor ? {} : { donorDeceasedDate: undefined }),
+      ...cleared,
+      ...computeBaseTaxPatch({ ...next, ...cleared }),
+    });
   }
 
   /**
@@ -471,48 +492,7 @@ export function GiftRowEditor({
       {/* 증여자(donor) — 증여세 모드 전용. 증여일 직후 배치 = "누가 줬나" 단일 입력.
        *  §47 동일인 합산 그룹 판정 + §53 증여재산공제 관계(deriveDonorRelation)를 모두 이 값에서 도출.
        *  구 "수증인과의 관계"(doneeRelation) Select 폐지 — donor와 중복·증여세 엔진 미사용. */}
-      {showGiftPhaseA && (
-        <div className="space-y-1">
-          <label className="block text-xs font-medium text-gray-600 dark:text-gray-400">
-            증여자 (동일인 그룹 판정) <span className="text-destructive">*</span>
-          </label>
-          <select
-            data-testid="gift-prior-donor-select"
-            value={gift.donor ?? ""}
-            onChange={(e) => {
-              const donor = (e.target.value || undefined) as
-                | GiftDonorRelation
-                | undefined;
-              // 증여자 사망 ToggleCard는 `showGiftPhaseA && gift.donor` 게이트 안에 있다.
-              // 증여자를 「선택」으로 되돌리면 카드가 언마운트되는데 종전엔 `donorDeceasedDate`가
-              // `""`로 남아 서버 Zod가 「증여자 사망일을 입력하세요」로 400을 냈다 —
-              // 그 날짜를 넣거나 토글을 끌 UI가 화면에 없는 상태로. (IG-139)
-              // 직계존속이 아닌 증여자로 바꾸면 「그 회차 혼인·출산 공제액」 칸이 사라지므로 같은 onChange에서 비운다
-              const clearRound = roundMarriageBirthShouldClear({ ...gift, donor })
-                ? { roundMarriageBirthDeduction: undefined }
-                : {};
-              set({
-                donor,
-                sameDonorAsCurrent: undefined,
-                ...(donor ? {} : { donorDeceasedDate: undefined }),
-                ...clearRound,
-                ...computeBaseTaxPatch({ ...gift, donor, ...clearRound }),
-              });
-            }}
-            className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <option value="">선택</option>
-            {GIFT_DONOR_LIST.map((d) => (
-              <option key={d} value={d}>
-                {GIFT_DONOR_LABELS[d]}
-              </option>
-            ))}
-          </select>
-          <p className="text-caption text-gray-600 dark:text-gray-400">
-            §47② 합산은 같은 사람(직계존속은 그 배우자 포함)의 증여만 대상입니다. §53 증여재산공제 관계도 이 값에서 자동 도출됩니다.
-          </p>
-        </div>
-      )}
+      {showGiftPhaseA && <GiftRowDonorField donor={gift.donor} onChange={handleDonorChange} />}
 
       {showGiftPhaseA && (
         <GiftRowSameDonorBlock
@@ -521,6 +501,18 @@ export function GiftRowEditor({
           currentDonor={currentDonor}
           currentGiftDate={currentGiftDate}
           set={set}
+        />
+      )}
+
+      {/* 그 증여 때 수증자가 미성년 — 직계존속 증여의 §53 한도. ⑤·⑦ 자동 채움이 이 답을 읽으므로 같은 onChange에서 다시 계산한다 */}
+      {showGiftPhaseA && !nomineeAggregation && (
+        <GiftRowDoneeAgeBlock
+          giftDate={gift.giftDate}
+          doneeAge={doneeAgeOf?.(gift) ?? null}
+          onChange={(minor) => {
+            const patch = { doneeWasMinorAtGift: minor ? true : undefined };
+            set({ ...patch, ...computeBaseTaxPatch({ ...gift, ...patch }) });
+          }}
         />
       )}
 

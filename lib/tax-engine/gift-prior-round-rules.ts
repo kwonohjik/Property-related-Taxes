@@ -149,28 +149,57 @@ type CurrentRoundRow = Pick<PriorGift, "giftDate" | "farmlandTaxablePortion"> &
       | "wasGenerationSkip"
       | "additionalGenerationSkipSurcharge"
       | "roundOtherUsedDeduction"
+      | "doneeWasMinorAtGift"
     >
   >;
 
 /** 회차 산출세액 ⑦ = 세율(⑤) */
 export const roundTax = (taxBase: number) => calcInheritanceGiftTax(taxBase, DEFAULT_INHERITANCE_GIFT_BRACKETS);
 
-/** 성년 직계비속의 직계존속 §53 한도 — 2014.1.1. 전 3천만(`resolveGiftDeductionRule`과 같은 값) */
-const ascendantLimit = (giftDate: string) => (giftDate < "2014-01-01" ? 30_000_000 : 50_000_000);
+/** 직계존속에게서 받은 증여의 §53 한도 — 2014.1.1. 전 3천만(미성년 1,500만) · 이후 5천만(2천만)(`resolveGiftDeductionRule`과 같은 값) */
+const ascendantLimit = (giftDate: string, minor: boolean) =>
+  giftDate < "2014-01-01" ? (minor ? 15_000_000 : 30_000_000) : minor ? 20_000_000 : 50_000_000;
+
+const ASCENDANT_DONORS: ReadonlySet<GiftDonorRelation | undefined> = new Set<GiftDonorRelation>(["father", "mother", "grandparent"]);
+
+/** 직계존속의 일반 증여 행인가 — 수증자가 그때 미성년이었는지(§53 2호 단서)에 따라 한도가 갈리는 행 */
+export function isAscendantGiftRow(g: Pick<CurrentRoundRow, "donor" | "specialTreatmentType">): boolean {
+  return ASCENDANT_DONORS.has(g.donor) && g.specialTreatmentType === undefined;
+}
+
+/** 「그 증여 때 수증자가 미성년」으로 표시한 행 가운데 가장 늦은 증여일 */
+export function latestMinorGiftDate(rows: readonly Pick<PriorGift, "giftDate" | "doneeWasMinorAtGift">[]): string | undefined {
+  return rows.reduce<string | undefined>(
+    (last, g) => (g.doneeWasMinorAtGift === true && g.giftDate && (last === undefined || g.giftDate > last) ? g.giftDate : last),
+    undefined,
+  );
+}
+
+/** 어느 증여 때 미성년이었으면 같은 날과 그 전 증여 때도 미성년이다 — 표시가 빠진 직계존속 행을 채운다 */
+export function withEarlierMinorRows<T extends CurrentRoundRow>(priorGifts: readonly T[]): T[] {
+  const last = latestMinorGiftDate(priorGifts.filter(isAscendantGiftRow));
+  return priorGifts.map((g) =>
+    last !== undefined && g.giftDate <= last && g.doneeWasMinorAtGift !== true && isAscendantGiftRow(g) ? { ...g, doneeWasMinorAtGift: true } : g,
+  );
+}
 
 /**
- * §71 감면 농지 회차의 증여재산공제를 다 쓴 값 — 성년 직계비속 §53 한도에서 그 회차에 합산되지 않은 직계존속 증여가 이미 쓴 공제를
+ * §71 감면 농지 회차의 증여재산공제를 다 쓴 값 — 직계비속의 §53 한도(`minor` — 그때 만 18세 미성년이면 미성년 한도)에서 그 회차에 합산되지 않은 직계존속 증여가 이미 쓴 공제를
  * 뺀 금액 + 그 회차 혼인·출산 공제. ⑤가 감면분을 빼기 전(신고서) 값이면 가액 합 − ⑤가 이 값과 꼭 같다. 범위가 아니라 일치로 보는 것은
  * 앞 증여 행이 빠졌거나(차이가 줄어든다) 감면분을 이미 뺀 ⑤(차이가 감면분만큼 늘어난다)를 감면 전 값으로 읽지 않기 위해서다.
  * 공제를 일부만 쓴 회차는 일치하지 않아 직접 입력으로 남는다.
  * @param otherUsed `usedDeductionBeforeRound` — 증여재산공제는 먼저 받은 증여부터 차례로 쓴다(상증법 §53 · 상증령 §46①1호 · 재삼46014-3310)
  */
-export function farmlandRoundDeduction(giftDate: string, marriageBirth: number, otherUsed = 0): number {
-  return Math.max(0, ascendantLimit(giftDate) - otherUsed) + Math.min(marriageBirth, 100_000_000);
+export function farmlandRoundDeduction(giftDate: string, marriageBirth: number, otherUsed = 0, minor = false): number {
+  return Math.max(0, ascendantLimit(giftDate, minor) - otherUsed) + Math.min(marriageBirth, 100_000_000);
 }
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
-type UsedDeductionRow = Pick<CurrentRoundRow, "giftDate" | "donor" | "specialTreatmentType" | "giftAmount" | "giftTaxBase" | "farmlandReductionApplied" | "farmlandTaxablePortion" | "roundMarriageBirthDeduction" | "roundOtherUsedDeduction">;
+type UsedDeductionRow = Pick<CurrentRoundRow, "giftDate" | "donor" | "specialTreatmentType" | "giftAmount" | "giftTaxBase" | "farmlandReductionApplied" | "farmlandTaxablePortion" | "roundMarriageBirthDeduction" | "roundOtherUsedDeduction" | "doneeWasMinorAtGift">;
+
+/** 그 증여일의 행에 「그 증여 때 수증자가 미성년」 표시가 있는가 */
+const isMinorOn = (rows: readonly Pick<PriorGift, "giftDate" | "doneeWasMinorAtGift">[], date: string) =>
+  rows.some((g) => g.giftDate === date && g.doneeWasMinorAtGift === true);
 
 /** 감면 농지 회차(`roundDate`) 전 10년 안의, 그 회차에 합산되지 않은 직계존속 일반 증여(조부모 · 그 회차 전에 사망한 부·모) */
 export function otherAscendantRowsBefore<T extends UsedDeductionRow>(priorGifts: readonly T[], roundRows: readonly T[], roundDate: string): T[] {
@@ -206,7 +235,7 @@ export function usedDeductionBeforeRound<T extends UsedDeductionRow>(
     if (values === undefined) return undefined;
     totals = [...new Set(totals.flatMap((t) => values.map((v) => t + v)))];
   }
-  const known = totals.filter((v) => v <= ascendantLimit(roundDate));
+  const known = totals.filter((v) => v <= ascendantLimit(roundDate, isMinorOn(roundRows, roundDate)));
   return known.length === 1 ? known[0] : undefined;
 }
 
@@ -270,7 +299,7 @@ export function usedDeductionsByDate<T extends UsedDeductionRow>(
         const marriageBirth = rows.reduce((s, g) => s + (g.roundMarriageBirthDeduction ?? 0), 0);
         const values = possible
           .map((p) => amount - marriageBirth + p.previousRaw - p.raw)
-          .filter((v) => v >= 0 && v <= ascendantLimit(date))
+          .filter((v) => v >= 0 && v <= ascendantLimit(date, isMinorOn(rows, date)))
           // 한도가 오른 뒤의 회차는 앞 증여 몫까지 더 공제받는다 — 그 행이 쓴 공제는 그 행 가액까지다
           .map((v) => Math.min(v, amount));
         result.push({ values: known ? [...new Set(values)] : undefined, reducedUnknown });
@@ -318,10 +347,11 @@ function withFarmlandTaxablePortion<T extends CurrentRoundRow>(row: T, rows: rea
   );
   if (!alone) return row;
   const marriageBirth = row.roundMarriageBirthDeduction ?? 0;
+  const minor = row.doneeWasMinorAtGift === true;
   const used = usedDeductionBeforeRound(rows, [row], row.giftDate);
   if (used === undefined)
-    return couldIncludeReducedValue(row.giftDate, marriageBirth, giftAmount - giftTaxBase) ? { ...row, farmlandPortionNeedsUsedDeduction: true } : row;
-  if (giftAmount - giftTaxBase !== farmlandRoundDeduction(row.giftDate, marriageBirth, used)) return row;
+    return couldIncludeReducedValue(row.giftDate, marriageBirth, giftAmount - giftTaxBase, minor) ? { ...row, farmlandPortionNeedsUsedDeduction: true } : row;
+  if (giftAmount - giftTaxBase !== farmlandRoundDeduction(row.giftDate, marriageBirth, used, minor)) return row;
   return { ...row, farmlandTaxablePortion: giftAmount - safeMultiplyThenDivide(giftAmount, reduction, computedTax) };
 }
 
@@ -331,12 +361,14 @@ function withFarmlandTaxablePortion<T extends CurrentRoundRow>(row: T, rows: rea
  * 직전 회차가 일반 증여였으면 ㉯가 있어야 그 회차에 합산되지 않았음을 알 수 있다.
  * 감면 표시는 남긴다(§71 5년 한도 누계·농지 회차 판정). ⑧·⑫·엔진·결과 표시가 같이 쓴다.
  * 이번 증여가 감면 농지가 아니면 비어 있는 ㉯를 채운다(`withFarmlandTaxablePortion`).
+ * 「그 증여 때 수증자가 미성년」 표시는 그 전 증여에도 채운다(`withEarlierMinorRows`).
  */
 export function priorRowsForCurrentRound<T extends CurrentRoundRow>(
-  priorGifts: readonly T[],
+  rows: readonly T[],
   currentItems: unknown,
   giftDate: string,
 ): T[] {
+  const priorGifts = withEarlierMinorRows(rows);
   if (!hasReducedFarmlandItem(currentItems)) return priorGifts.map((p) => withFarmlandTaxablePortion(p, priorGifts));
   const current = parseISO(giftDate);
   return priorGifts.map((p) =>
@@ -376,8 +408,8 @@ export function farmlandRoundCreditBasis(
 }
 
 /** 가액 합 − ⑤(`gap`)가 쓴 공제(0~한도)에 따라 감면분을 빼기 전 값일 수 있는가 */
-const couldIncludeReducedValue = (giftDate: string, marriageBirth: number, gap: number) =>
-  gap >= farmlandRoundDeduction(giftDate, marriageBirth, ascendantLimit(giftDate)) && gap <= farmlandRoundDeduction(giftDate, marriageBirth);
+const couldIncludeReducedValue = (giftDate: string, marriageBirth: number, gap: number, minor: boolean) =>
+  gap >= farmlandRoundDeduction(giftDate, marriageBirth, ascendantLimit(giftDate, minor), minor) && gap <= farmlandRoundDeduction(giftDate, marriageBirth, 0, minor);
 
 export interface FarmlandRoundValue {
   giftTaxBase: number;
@@ -408,8 +440,11 @@ export function farmlandRoundFacts(priorGifts: readonly PriorGift[], roundDate: 
   const grossSum = rows.reduce((s, g) => s + g.giftAmount, 0);
   const marriageBirth = rows.reduce((s, g) => s + (g.roundMarriageBirthDeduction ?? 0), 0);
   const used = usedDeductionBeforeRound(priorGifts, rows, roundDate);
+  const minor = isMinorOn(rows, roundDate);
   return {
     rows,
+    /** 그 회차 때 수증자가 미성년 */
+    minor,
     giftTaxBase,
     /** 합산에서 빠지는 감면분 가액 Σ(가액 − ㉯) */
     excludedValue: grossSum - rows.reduce((s, g) => s + priorAggregatedValue(g), 0),
@@ -422,7 +457,7 @@ export function farmlandRoundFacts(priorGifts: readonly PriorGift[], roundDate: 
     /** 그 회차에 합산되지 않은 직계존속 증여 행(그 회차 전 10년 안) */
     otherRows: otherAscendantRowsBefore(priorGifts, rows, roundDate),
     /** 그 회차 공제(`farmlandRoundDeduction`) — 쓴 공제를 모르면 undefined */
-    deduction: used === undefined ? undefined : farmlandRoundDeduction(roundDate, marriageBirth, used),
+    deduction: used === undefined ? undefined : farmlandRoundDeduction(roundDate, marriageBirth, used, minor),
   };
 }
 
@@ -434,18 +469,18 @@ export function farmlandRoundValue(
   currentDonor: GiftDonorRelation,
 ): FarmlandRoundValue | undefined {
   const facts = farmlandRoundFacts(priorGifts, roundDate, giftDate, currentDonor);
-  const { rows, giftTaxBase, excludedValue, marriageBirth, gap, deduction } = facts;
+  const { rows, giftTaxBase, excludedValue, marriageBirth, gap, deduction, minor } = facts;
   const latestRows = rows.filter((g) => g.giftDate === roundDate);
   if (!latestRows.some(isReducedFarmlandRow) || !rows.every(isParentRoundRow)) return undefined;
   if (rows.some((g) => g.farmlandTaxablePortion === 0 && (g.roundMarriageBirthDeduction ?? 0) > 0)) return undefined;
   const { computedTax = 0 } = latestRows[0];
   if (latestRows.some((g) => (g.giftTaxBase ?? 0) !== giftTaxBase || (g.computedTax ?? 0) !== computedTax)) return undefined;
   if (computedTax !== roundTax(giftTaxBase)) return undefined;
-  const mayIncludeReduced = couldIncludeReducedValue(roundDate, marriageBirth, gap);
+  const mayIncludeReduced = couldIncludeReducedValue(roundDate, marriageBirth, gap, minor);
   // 감면분을 뺀 ⑤면 가액 합 − ⑤가 적어도 감면분 + 혼인·출산 공제다
   const mayBeExcluded = gap - excludedValue >= Math.min(marriageBirth, 100_000_000);
   // 감면분을 뺀 값일 수 없고 공제 한도를 다 쓴 값과 꼭 같으면 쓴 공제와 관계없이 감면분이 든 값이다
-  if (!mayBeExcluded && gap === farmlandRoundDeduction(roundDate, marriageBirth)) {
+  if (!mayBeExcluded && gap === farmlandRoundDeduction(roundDate, marriageBirth, 0, minor)) {
     return { giftTaxBase, excludedValue, state: "includes_reduced", ambiguous: false, mayIncludeReduced, mayBeExcluded, assumedIncludesReduced: false };
   }
   const state =
@@ -486,14 +521,14 @@ export function farmlandBaseIsExcluded(
 ): boolean {
   const value = farmlandRoundValue(priorGifts, roundDate, giftDate, currentDonor);
   if (value?.state !== "unmatched") return value?.state === "excluded";
-  const { rows, gap, excludedValue, marriageBirth, deduction } = farmlandRoundFacts(priorGifts, roundDate, giftDate, currentDonor);
+  const { rows, gap, excludedValue, marriageBirth, deduction, minor } = farmlandRoundFacts(priorGifts, roundDate, giftDate, currentDonor);
   const earlier = [...new Set(rows.map((g) => g.giftDate).filter((d) => d < roundDate))].map((d) => {
     const before = farmlandRoundFacts(priorGifts, d, giftDate, currentDonor);
     return before.gap - before.excludedValue;
   });
   const own = gap - excludedValue;
   if (own < marriageBirth || own + APPRAISAL_FEE_MARGIN < Math.max(0, ...earlier)) return false;
-  return (deduction !== undefined && own >= deduction) || gap > farmlandRoundDeduction(roundDate, marriageBirth) + APPRAISAL_FEE_MARGIN;
+  return (deduction !== undefined && own >= deduction) || gap > farmlandRoundDeduction(roundDate, marriageBirth, 0, minor) + APPRAISAL_FEE_MARGIN;
 }
 
 // ============================================================

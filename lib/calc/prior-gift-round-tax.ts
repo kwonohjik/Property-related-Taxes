@@ -76,7 +76,7 @@ import { priorAggregatedValue } from "@/lib/tax-engine/gift-prior-aggregation";
 import type { PriorAggregationResult } from "@/lib/tax-engine/gift-prior-aggregation";
 import type { GiftDonorRelation } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
-import { priorRowsForCurrentRound } from "@/lib/tax-engine/gift-prior-round-rules";
+import { currentPriorRows } from "@/lib/calc/gift-donee-minor";
 import { resolveEffectivePriorAggregation } from "@/lib/tax-engine/gift-prior-effective";
 import { giftPriorSameDateValueIssue } from "@/lib/calc/gift-prior-same-date-rule";
 
@@ -327,7 +327,13 @@ export function innerPriorRows(input: Record<string, unknown>): PriorGift[] {
 
 /** 이력 계산이 §47② 합산에 쓴 행 — 그 이력의 증여가 §71 감면 농지였으면 앞 농지 전액 합산(엔진 `calcGiftTax`와 같은 함수) */
 export function historyPriorRows(input: Record<string, unknown>): PriorGift[] {
-  return priorRowsForCurrentRound(innerPriorRows(input), input.giftItems, input.giftDate as string);
+  return currentPriorRows({
+    priorGifts: innerPriorRows(input),
+    giftItems: input.giftItems,
+    giftDate: input.giftDate as string,
+    doneeResidentNumber: input.doneeResidentNumber as string | undefined,
+    isMinorDonee: input.isMinorDonee === true,
+  });
 }
 
 /**

@@ -235,7 +235,7 @@ export interface BurdenedGiftFormSlice {
      * 받는다. 관계가 배우자면 칸이 없고 ④가 싣지 않는다. 옛 저장분엔 없다(= 이번 증여자).
      */
     fromOtherDonor?: boolean;
-    /** 그 증여 때 수증자가 미성년 — 다른 사람의 증여 행 · 관계가 직계존속(성년 수증자)일 때만 칸이 열리고 ④가 싣는다 */
+    /** 그 증여 때 수증자가 미성년 — 관계가 직계존속(성년 수증자)일 때만 칸이 열리고 ④가 싣는다 */
     doneeWasMinorAtGift?: boolean;
     /** 그 회차 증여세 부과제척기간 만료(§58① 단서 — 그 세액은 납부세액공제에서 빼고 합산은 유지). true만 싣는다. */
     giftTaxTimeBarred?: boolean;
