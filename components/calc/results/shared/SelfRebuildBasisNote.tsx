@@ -6,8 +6,8 @@ import { FormulaText } from "@/components/calc/results/shared/FormulaParts";
 import { SELF_REBUILD_BASIS_LABEL } from "@/lib/tax-engine/one-house/self-rebuild-step";
 import type { CalculationStep } from "@/lib/tax-engine/types/transfer.types";
 
-export function SelfRebuildBasisNote({ steps, className }: { steps: readonly CalculationStep[]; className?: string }) {
-  const step = steps.find((s) => s.label === SELF_REBUILD_BASIS_LABEL);
+export function SelfRebuildBasisNote({ steps, className }: { steps?: readonly CalculationStep[]; className?: string }) {
+  const step = steps?.find((s) => s.label === SELF_REBUILD_BASIS_LABEL);
   if (!step) return null;
   return (
     <div className={className} data-testid="self-rebuild-basis">
