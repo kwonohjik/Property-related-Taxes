@@ -583,7 +583,7 @@ export interface AcquisitionTaxInput extends RentalReductionInput, ReplacementRe
    */
   isHansiBenefitUnsoldApt?: boolean;
   /**
-   * 지방세법 시행령 §28의2 2~16·18호 — 취득하는 주택 자체가 해당하는 「중과세 대상으로 보지 않는」 호.
+   * 지방세법 시행령 §28의2 2~16·18·19호 — 취득하는 주택 자체가 해당하는 「중과세 대상으로 보지 않는」 호.
    * §13의2①(주택 유상거래 중과)만 뺀다. 판정: `acquisition-surcharge/acquired-house-exclusion.ts`
    */
   acquiredHouseExclusion?: AcquiredHouseExclusionCode;

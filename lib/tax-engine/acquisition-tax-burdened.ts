@@ -165,7 +165,7 @@ export function computeBurdenedGiftResult(
       newHouseRegion: input.newHouseRegion,
     }).isExcluded;
 
-    // §28의2 2~16·18호 — 유상분도 §13의2①이라 같은 예외(안내 문구는 메인 assessSurcharge가 낸다)
+    // §28의2 2~16·18·19호 — 유상분도 §13의2①이라 같은 예외(안내 문구는 메인 assessSurcharge가 낸다)
     const acquiredExcluded = assessAcquiredHouseExclusion({
       code: input.acquiredHouseExclusion,
       acquisitionCause: onerousCause,
