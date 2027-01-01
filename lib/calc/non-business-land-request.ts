@@ -26,6 +26,7 @@ import { revenueParcelWireFields } from "./nbl-revenue-parcel-scope";
 import { housePriorNeedsMetropolitanOf } from "./nbl-other-state-history-scope";
 import { nblHousingStateHistoryApplies } from "./nbl-other-state-history-scope";
 import { nblOtherStateEventsInUse } from "./nbl-other-state-history-scope";
+import { nblOtherUnapprovedBuildingOn } from "./nbl-other-state-history-scope";
 import { stateHistoryWireFields } from "./nbl-other-state-history-scope";
 import { householdHouseWireFields } from "./nbl-vacant-lot-household-scope";
 import { demolishedTailWireFields } from "./nbl-demolished-tail-scope";
@@ -219,6 +220,8 @@ function buildNonBusinessLandRawBase(
      */
     ...stateHistoryWireFields(asset),
     ...(nblOtherStateEventsInUse(asset) ? { nblOtherHasBuilding: effectiveOtherHasBuildingOf(asset) } : {}),
+    /** 「지방세법 시행령」 §101① 단서 토글 — ⑤·⑧과 같은 술어. 숨은 stale 값은 싣지 않는다. */
+    nblOtherUnapprovedBuilding: nblOtherUnapprovedBuildingOn(asset),
     /** E3-③ A — 주택부수토지 카드는 «건축물 있음» 토글이 없다: 질문이 적용되면 양도일 현재 주택을 `true`로 고정해 싣는다(⑭ `tailHasBuilding = true` · 화면 «주택: 있음(지목에서 정함)»과 같은 값 — 기타토지 stale 토글이 새지 않는다). */
     ...(nblHousingStateHistoryApplies(asset) ? { nblOtherHasBuilding: true } : {}),
     /**

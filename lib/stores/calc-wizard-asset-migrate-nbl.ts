@@ -32,6 +32,8 @@ export function migrateNblB1Fields(a: Record<string, unknown>): void {
   if (a.nblOtherDemolishedFloorArea === undefined) a.nblOtherDemolishedFloorArea = "";
   // E3-⑤ E3f-1b — 철거ㆍ멸실일 칸: 구 이력에는 없다 → 빈 값. 날짜를 추정해 채우지 않는다(자동 fallback 금지) — 근거 «철거ㆍ멸실» 구 세션은 ⑧이 칸을 요구·안내한다.
   if (a.nblOtherDemolishedOn === undefined) a.nblOtherDemolishedOn = "";
+  // 「지방세법 시행령」 §101① 단서 — 구 이력에는 칸이 없다 → 꺼짐(종전 세액 그대로).
+  if (a.nblOtherUnapprovedBuilding === undefined) a.nblOtherUnapprovedBuilding = false;
   if (a.nblVillaNoUseConfirmed === undefined) a.nblVillaNoUseConfirmed = false;
   if (a.nblOtherLegacyRelatedReselect === undefined) a.nblOtherLegacyRelatedReselect = false;
   if (a.nblOtherIsRelatedToResidence === true) {

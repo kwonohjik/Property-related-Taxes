@@ -36,6 +36,8 @@ import {
 import type { AssetForm } from "@/lib/stores/calc-wizard-store";
 import { nblAcquisitionDateOf } from "@/lib/calc/nbl-unconditional-exemption-status";
 import { effectiveOtherHasBuildingOf } from "@/lib/calc/nbl-other-state-history-scope";
+import { nblOtherUnapprovedBuildingAskable } from "@/lib/calc/nbl-other-state-history-scope";
+import { nblOtherUnapprovedBuildingOn } from "@/lib/calc/nbl-other-state-history-scope";
 import { nblOtherBuildingToggleHidden } from "@/lib/calc/nbl-other-state-history-scope";
 import { nblOtherStateEventsInUse } from "@/lib/calc/nbl-other-state-history-scope";
 import { nblOtherStateHistoryApplies } from "@/lib/calc/nbl-other-state-history-scope";
@@ -110,7 +112,9 @@ export function OtherLandDetailSection({
   const buildingToggleHidden = nblOtherBuildingToggleHidden(asset);
   const buildingVal = parseFloat(asset.nblOtherBuildingValue || "0") || 0;
   const landVal = parseFloat(asset.nblOtherLandValue || "0") || 0;
-  const isLikelyBareground = landVal > 0 && buildingVal < landVal * 0.02;
+  // §101① 단서 — 켜지면 배율·2% 비교를 읽지 않으므로 그 칸들을 숨긴다(값은 보존).
+  const unapprovedOn = nblOtherUnapprovedBuildingOn(asset);
+  const isLikelyBareground = !unapprovedOn && landVal > 0 && buildingVal < landVal * 0.02;
   // §168의11③3호 당해 연환산 preview — 엔진 헬퍼 단일 진실 (재구현 금지)
   const nblAcq = nblAcquisitionDateOf(asset); // 이월과세는 증여자 취득일 — 판정(④)과 같은 값
   // E3-② 「영위 기간」 — 켜지면 개시일 칸은 위 영위 기간 블록으로 옮겨 가고(같은 키 한 인스턴스), 당해 영위일수는 영위 기간(개시·폐업)에서 계산한 값이다.
@@ -211,7 +215,36 @@ export function OtherLandDetailSection({
       {/* NBL2611-V1-A (Q-1) — 재산세 분류 «근거». 선택지·표시 조건은 엔진 술어(`property-tax-basis.ts`)가 정한다. */}
       <OtherLandPropertyTaxBasisField asset={asset} onAssetChange={onAssetChange} transferDate={transferDate} />
 
-      {hasBuilding && (
+      {nblOtherUnapprovedBuildingAskable(asset) && (
+        <div className="space-y-1.5">
+          <ToggleCard
+            data-testid="nbl-other-unapproved-building-toggle"
+            tone="rose"
+            title="허가·사용승인 미이행 건축물"
+            description="양도일 현재 건축허가·사용승인을 받지 않았거나, 용도변경 허가·사용승인 없이 용도를 바꿔 사용 중인 건축물. 부속토지 전체가 재산세 별도합산에서 제외됩니다."
+            checked={asset.nblOtherUnapprovedBuilding}
+            onCheckedChange={(v) => onAssetChange({ nblOtherUnapprovedBuilding: v })}
+          />
+          {unapprovedOn && (
+            <ToneCard tone="rose">
+              <div className="space-y-1.5 text-caption leading-snug" data-testid="nbl-other-unapproved-building-note">
+                <p>
+                  재산세 분류를 무엇으로 골랐든 종합합산으로 보아 판정하며, 시가표준액·바닥면적은 쓰지 않습니다. 아래 호별 용도(§168의11①)나 수입금액비율에 해당하면 그 기준으로 사업용이 될 수 있습니다.
+                </p>
+                <p>
+                  소유기간 중 허가·사용승인을 받은 적이 있거나 중간에 용도를 바꿨다면, 위 소유기간 이력에서 그 날짜를 「재산세 과세 구분 변경」으로 입력하세요.
+                </p>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <LawArticleModal legalBasis="소득세법 §104의3 ① 4호 나목" label="§104의3①4호나목" />
+                  <LawArticleModal legalBasis="지방세법 시행령 §101 ① 단서" label="지방세법시행령 §101①단서" />
+                </div>
+              </div>
+            </ToneCard>
+          )}
+        </div>
+      )}
+
+      {hasBuilding && !unapprovedOn && (
         <>
           {/* NBL2611-V10-OL11 — 법문 기준은 「시가표준액」(지방세법 시행령 §101①2호나목)이다. 「가액」은 시가·실거래가로 읽힌다. */}
           <FieldCard label="건축물 시가표준액" unit="원">
@@ -502,13 +535,15 @@ export function OtherLandDetailSection({
         </div>
       )}
 
-      <div className="rounded-md bg-muted/50 border px-3 py-2 text-xs text-muted-foreground space-y-1">
-        <p>건축물 시가표준액이 부속토지 시가표준액의 2% 미만이면 건축물 바닥면적분 토지는 별도합산(사업용) 유지, 그 외 부속토지만 종합합산되어 비사업용으로 부분 안분됩니다(바닥면적 미입력 시 전량 비사업용).</p>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <LawArticleModal legalBasis="소득세법 §104의3 ① 4호 나목" label="§104의3①4호나목" />
-          <LawArticleModal legalBasis="지방세법 시행령 §101 ① 2호 나목" label="지방세법시행령 §101①2호나목" />
+      {!unapprovedOn && (
+        <div className="rounded-md bg-muted/50 border px-3 py-2 text-xs text-muted-foreground space-y-1">
+          <p>건축물 시가표준액이 부속토지 시가표준액의 2% 미만이면 건축물 바닥면적분 토지는 별도합산(사업용) 유지, 그 외 부속토지만 종합합산되어 비사업용으로 부분 안분됩니다(바닥면적 미입력 시 전량 비사업용).</p>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <LawArticleModal legalBasis="소득세법 §104의3 ① 4호 나목" label="§104의3①4호나목" />
+            <LawArticleModal legalBasis="지방세법 시행령 §101 ① 2호 나목" label="지방세법시행령 §101①2호나목" />
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

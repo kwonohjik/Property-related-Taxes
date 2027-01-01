@@ -12,6 +12,7 @@ import { getZoneAreaMultiplier } from "@/lib/tax-engine/local-tax-zone-multiplie
 import { resortAreaIssue } from "@/lib/tax-engine/non-business-land/resort-area-issue";
 import { hoRequiredInputIssue } from "@/lib/tax-engine/non-business-land/other-land-ho-meta";
 import { effectiveOtherHasBuildingOf } from "./nbl-other-state-history-scope";
+import { nblOtherUnapprovedBuildingOn } from "./nbl-other-state-history-scope";
 import { demolishedTailInputIssueOf } from "./nbl-demolished-tail-scope";
 import { validateNblStateHistory } from "./transfer-tax-validate-nbl-state-history";
 import { validateNblVacantLotHousehold } from "./transfer-tax-validate-nbl-vacant-lot";
@@ -66,6 +67,7 @@ export function validateNblOtherLand(asset: AssetForm, label: string, stateHisto
    */
   if (
     effectiveOtherHasBuildingOf(asset) &&
+    !nblOtherUnapprovedBuildingOn(asset) && // §101① 단서 — 배율·2%를 읽지 않는다(⑤가 칸을 숨긴다)
     (!asset.nblOtherBuildingFloorArea || parseDecimal(asset.nblOtherBuildingFloorArea) <= 0)
   )
     return fieldError("nblOtherBuildingFloorArea", `${label}: 기타토지 — 건축물 바닥면적(㎡)을 입력하세요. 부속토지 배율 한도(지방세법 시행령 제101조 제1항 제2호) 판정에 쓰이며, 미입력 시 한도 초과분이 사업용으로 남습니다.`);

@@ -197,6 +197,8 @@ export interface OtherLandUsage {
    */
   demolishedOn?: Date;
   hasBuilding: boolean;
+  /** 「지방세법 시행령」 §101① 단서 — 양도일 현재 건축물이 허가·사용승인 미이행(무허가 용도변경 포함). 별도합산만 배제한다(`other-land-unapproved-building.ts`). */
+  unapprovedBuilding?: boolean;
   /**
    * 공장용 건축물 부속토지 기준면적 판정(§102①1호 별표6 / §101①1호 배율).
    * 미설정 = 공장 아님(기존 동작). 설정 시 Step 0.5에서 한도 초과분을 비사업용으로 안분한다.
