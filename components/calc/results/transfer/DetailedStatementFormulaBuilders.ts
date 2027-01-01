@@ -452,7 +452,7 @@ export function buildSurtaxAndLocalTaxItems(
     value: localRows.reduction,
     formula: result.localIncomeTaxDetail
       ? result.localIncomeTaxDetail.reliefSunset
-      ? "지방세특례제한법에 별도 감면 조문이 있는 감면만 뺐다 (§167의2①은 2026.12.31. 양도분까지)"
+      ? "지방세특례제한법에 별도 감면 조문이 있는 감면만 뺐다 (§167의2①은 2029.12.31. 양도분까지)"
       : "소득세 감면세액의 10% (지방세특례제한법 §167의2①)"
       : "현재 미구현 (지방세 감면 정책 미반영)",
     /**

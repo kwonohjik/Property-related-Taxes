@@ -192,11 +192,10 @@ describe("다건", () => {
     expect(expectParity(c).some((l) => l.includes("답이 자산마다 다릅니다"))).toBe(true);
   });
 
-  // 2027.1.1. 이후 양도는 수용 감면을 지방에서 빼지 않아(지특법 §167의2) 이 고지가 없다 — 국세만 완화되는 2026년 소급분으로 잰다.
   it("지방소득세 세율이 갈리면서 감면이 있음", async () => {
     const c = await renderMulti([
-      house({ surchargeReliefHouse: "yes" }, { transferDate: "2026-06-10", filedFrom2027: "yes" }),
-      form([{ ...LAND, reductions: [EXPROPRIATION] }], { ...threeHouses, transferDate: "2026-09-10", filedFrom2027: "yes" }),
+      house({ surchargeReliefHouse: "yes" }, { transferDate: "2027-02-10" }),
+      form([{ ...LAND, reductions: [EXPROPRIATION] }], { ...threeHouses, transferDate: "2027-09-10" }),
     ]);
     expect(expectParity(c).some((l) => l.includes("감면세액의 10%를 뺀 것으로"))).toBe(true);
   });

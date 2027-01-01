@@ -176,12 +176,14 @@ describe("leaf", () => {
   };
   const of = (o: Partial<Amendment2027Facts>) => amendment2027Notices({ ...base, ...o }).map((n) => n.id);
   it("지방소득세 감면 고지 — 계산에 반영했으므로 머리표는 「개정 미반영」이 아니라 「확인 필요」다", () => {
-    const [line] = amendment2027Lines(amendment2027Notices({ ...base, hasTaxCreditReduction: true }));
+    const [line] = amendment2027Lines(amendment2027Notices({ ...base, transferDate: D("2030-01-01"), hasTaxCreditReduction: true }));
     expect(line.startsWith("[확인 필요] ")).toBe(true);
   });
   it("감면·장기임대·분양권·용도변경", () => {
-    expect(of({ hasTaxCreditReduction: true })).toEqual(["local_tax_reduction"]);
-    expect(of({ hasTaxCreditReduction: true, transferDate: D("2026-12-31") })).toEqual([]);
+    // 지특법 §167의2는 2029.12.31. 양도분까지 — 다음 날부터 고지한다
+    expect(of({ hasTaxCreditReduction: true, transferDate: D("2030-01-01") })).toContain("local_tax_reduction");
+    expect(of({ hasTaxCreditReduction: true, transferDate: D("2029-12-31") })).not.toContain("local_tax_reduction");
+    expect(of({ hasTaxCreditReduction: true })).toEqual([]);
     expect(of({ longTermRentalRelief: "97_3" })).toEqual(["purchased_rental_apartment"]);
     expect(of({ assetClass: "presale_right" })).toEqual(["compensation_presale_right"]);
     expect(of({ assetClass: "other", usageConversion: "house_to_non_house" })).toEqual([]);

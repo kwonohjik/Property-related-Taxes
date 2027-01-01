@@ -20,7 +20,7 @@ import { buildTransferTaxRequestBody } from "@/lib/calc/transfer-tax-api";
 import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
 import { createDefaultTransferFormData, type TransferFormData } from "@/lib/stores/calc-wizard-store";
 
-it.each([["2026-12-01", 349_362_679], ["2027-06-01", 345_551_092]])("%s 양도 → 총 %i, 8호 감면은 산출세액 × 15% 이하", async (transferDate, total) => {
+it.each([["2026-12-01", 349_362_679], ["2027-06-01", 340_469_718]])("%s 양도 → 총 %i, 8호 감면은 산출세액 × 15% 이하", async (transferDate, total) => {
   const form = {
     ...createDefaultTransferFormData(), transferDate, contractTotalPrice: "2000000000", bundledSaleMode: "actual", isOneHousehold: false, householdHousingCount: "0",
     assets: [{

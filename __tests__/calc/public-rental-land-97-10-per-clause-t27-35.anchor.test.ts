@@ -61,9 +61,9 @@ const spanWarnings = (r: J) => r.warnings.filter((w: string) => w.includes("호�
 describe("§97의10 — 취득일이 다른 필지가 두 호에 걸치면 호별로 산정한다", () => {
   // 1호: 3.5억 + 1.48억 − 250만 = 4.955억 → 172,260,000 × 52,500,000 ÷ 495,500,000 = 18,251,564
   // 3호(50%): 3억 → 150,000,000 × 45,000,000 ÷ 300,000,000 = 22,500,000
-  const expected = [322_260_000, 40_751_564, 281_508_436, 8_150_312, 321_884_748];
+  const expected = [322_260_000, 40_751_564, 281_508_436, 8_150_312, 317_809_591];
 
-  it("다른 토지와 함께 양도 — 감면 40,751,564 · 총 321,884,748", async () => {
+  it("다른 토지와 함께 양도 — 감면 40,751,564 · 총 317,809,591", async () => {
     const r = await file("2027-09-10", [parcels("2026-11-15", "500000000"), OTHER]);
     expect(spanWarnings(r)).toEqual([]);
     expect(rows(r)).toEqual([["public_rental_land", "per_clause", [[172_260_000, 495_500_000, 18_251_564], [150_000_000, 300_000_000, 22_500_000]]]]);
@@ -79,7 +79,7 @@ describe("§97의10 — 취득일이 다른 필지가 두 호에 걸치면 호�
   it("감면 없는 단기 토지와 함께 — 그 토지의 50% 세액은 감면에 섞이지 않는다", async () => {
     const short = { ...LAND, addressJibun: "강원 원주시 9-9", acquisitionDate: "2026-11-15", fixedAcquisitionPrice: "300000000", actualSalePrice: "600000000" };
     const r = await file("2027-09-10", [parcels("2026-11-15", "700000000"), short]);
-    expect(money(r)).toEqual([312_810_000, 24_609_000, 288_201_000, 4_921_800, 324_403_800]);
+    expect(money(r)).toEqual([312_810_000, 24_609_000, 288_201_000, 4_921_800, 321_942_900]);
   });
   // 2026-07-10 — 1호: 4.995억 → 173,860,000 × 35,000,000 ÷ 499,500,000 = 12,182,382 · 3호: 15,000,000
   it("종전 규정 10% 적용분(public_rental_land_prior)도 같다", async () => {
@@ -92,7 +92,7 @@ describe("§97의10 — 취득일이 다른 필지가 두 호에 걸치면 호�
 describe("§97의10 — 일부만 비사업용인 한 필지가 두 호에 걸쳐도 호별로 산정한다", () => {
   // 주택 부수토지 300㎡ · 정착 42㎡ × 5배 = 210㎡ 안 → 초과 30%. 양도소득 7억 전부가 50%(1년 미만) 두 호
   //   245,000,000 × 15% = 36,750,000 · 105,000,000 × 15% = 15,750,000 → 52,500,000
-  it("감면 52,500,000 · 총 382,033,500", async () => {
+  it("감면 52,500,000 · 총 376,783,500", async () => {
     const half = {
       ...LAND, acquisitionDate: "2026-11-15", fixedAcquisitionPrice: "300000000", actualSalePrice: "1000000000", reductions: [PRL],
       isNonBusinessLand: true, nblUseDetailedJudgment: true, nblLandType: "housing_site", nblZoneType: "general_residential",
@@ -100,7 +100,7 @@ describe("§97의10 — 일부만 비사업용인 한 필지가 두 호에 걸�
     };
     const r = await file("2027-09-10", [half, OTHER]);
     expect(spanWarnings(r)).toEqual([]);
-    expect(money(r)).toEqual([385_485_000, 52_500_000, 332_985_000, 10_500_000, 382_033_500]);
+    expect(money(r)).toEqual([385_485_000, 52_500_000, 332_985_000, 10_500_000, 376_783_500]);
   });
 });
 

@@ -47,13 +47,12 @@ async function calc(transferDate: string, reduction: object) {
 }
 
 describe("R-1 §77 공익수용 — 양도기한 2028.12.31.", () => {
-  // 2027.1.1.부터는 감면액의 10%를 지방소득세에서 빼지 않는다(지특법 §167의2 적용기한) — 총부담이 6,554,025원 늘어난다.
-  it.each([["2026-12-31", 421_642_275], ["2027-01-01", 428_196_300], ["2028-12-31", 428_196_300]] as const)("%s 양도 → 감면 65,540,250 · 총부담 %i", async (d, total) => {
+  it.each(["2026-12-31", "2027-01-01", "2028-12-31"])("%s 양도 → 감면 65,540,250 · 총부담 421,642,275", async (d) => {
     const o = await calc(d, cash);
     expect(o.reduction).toBe(65_540_250);
-    expect(o.total).toBe(total);
-    // 감면이 걸린 2027년 이후 양도 — 지방소득세 감면 기한(2026.12.31.) 고지가 함께 나간다
-    expect(o.notices.includes("local_tax_reduction")).toBe(d >= "2027-01-01");
+    expect(o.total).toBe(421_642_275);
+    // 지특법 §167의2가 2029.12.31.까지 연장됐다(법률 제22178호) — 지방소득세 감면 기한 고지는 나가지 않는다
+    expect(o.notices.includes("local_tax_reduction")).toBe(false);
   });
   it("2029-01-01 양도 → 감면 0 · 총부담 480,628,500", async () => {
     const o = await calc("2029-01-01", cash);
@@ -64,10 +63,10 @@ describe("R-1 §77 공익수용 — 양도기한 2028.12.31.", () => {
 });
 
 describe("R-2 §77의2 대토보상 — 양도기한 2028.12.31.", () => {
-  it.each([["2026-12-31", 401_804_253], ["2027-01-01", 410_562_503], ["2028-12-31", 410_562_503]] as const)("%s 양도 → 감면 87,582,496 · 총부담 %i", async (d, total) => {
+  it.each(["2026-12-31", "2027-01-01", "2028-12-31"])("%s 양도 → 감면 87,582,496 · 총부담 401,804,253", async (d) => {
     const o = await calc(d, swap);
     expect(o.reduction).toBe(87_582_496);
-    expect(o.total).toBe(total);
+    expect(o.total).toBe(401_804_253);
   });
   it("2029-01-01 양도 → 감면 0 · 총부담 480,628,500", async () => {
     const o = await calc("2029-01-01", swap);

@@ -82,44 +82,44 @@ describe("이월과세를 적용한 수용 토지 두 건을 같은 해에 양�
     await single(form([a, b])),
   ];
 
-  it("감면 합산액이 §133 한도 2억원을 넘으면 신고 전체에서 한 번 깎는다 — 감면 200,000,000 · 총 1,637,328,500", async () => {
+  it("감면 합산액이 §133 한도 2억원을 넘으면 신고 전체에서 한 번 깎는다 — 감면 200,000,000 · 총 1,617,328,500", async () => {
     // (30억 − 3억) × 70% × 2건 − 250만 = 3,777,500,000 → 1,633,935,000 × 15% = 245,090,250
     const a = giftLand(3_000_000_000, "2024-03-15", 2_000_000_000);
     for (const r of await pairs(a, a)) {
       expect(r.properties.map((p: J) => p.carryoverTaxationDetail.adoptedScenario)).toEqual(["A", "A"]);
       expect(r.reductionBreakdown.map((b: J) => [b.type, b.rawAggregateReduction, b.cappedAggregateReduction])).toEqual([["public_expropriation", 245_090_250, 200_000_000]]);
-      expect(amounts(r)).toEqual([1_633_935_000, 200_000_000, 1_433_935_000, 1_637_328_500]);
+      expect(amounts(r)).toEqual([1_633_935_000, 200_000_000, 1_433_935_000, 1_617_328_500]);
       // 비교에 쓴 «적용한» 세액이 최종 결정세액이다 — 비교와 최종 계산이 같은 취득일과 같은 한도를 쓴다
       expect(r.properties.map((p: J) => p.carryoverTaxationDetail.filingUnitComparison.determinedTaxWithCarryover)).toEqual([1_433_935_000, 1_433_935_000]);
     }
   });
 
-  it("한도 안 — 두 토지 모두 증여자 취득일로 성립한다: 감면 74,990,250 · 총 489,936,300", async () => {
+  it("한도 안 — 두 토지 모두 증여자 취득일로 성립한다: 감면 74,990,250 · 총 482,437,275", async () => {
     // (12억 − 3억) × 70% × 2건 − 250만 = 1,257,500,000 → 499,935,000 × 15%
     const a = giftLand(1_200_000_000, "2024-03-15", 700_000_000);
-    for (const r of await pairs(a, a)) expect(amounts(r)).toEqual([499_935_000, 74_990_250, 424_944_750, 489_936_300]);
+    for (const r of await pairs(a, a)) expect(amounts(r)).toEqual([499_935_000, 74_990_250, 424_944_750, 482_437_275]);
   });
 
-  it("한 토지는 §97의2②1호로 배제 · 한 토지는 적용 — 둘 다 §77이 성립한다: 감면 63,515,250 · 총 414,966,300", async () => {
+  it("한 토지는 §97의2②1호로 배제 · 한 토지는 적용 — 둘 다 §77이 성립한다: 감면 63,515,250 · 총 408,614,775", async () => {
     // 배제: (12억 − 7억) × 92%(증여부터 4년) = 460,000,000 · 적용: 630,000,000 → 1,087,500,000 → 423,435,000 × 15%
     for (const r of await pairs(giftLand(1_200_000_000, "2023-01-15", 700_000_000), giftLand(1_200_000_000, "2024-03-15", 700_000_000))) {
       expect(r.properties.map((p: J) => p.carryoverTaxationDetail.exclusionReason)).toEqual(["expropriation", undefined]);
-      expect(amounts(r)).toEqual([423_435_000, 63_515_250, 359_919_750, 414_966_300]);
+      expect(amounts(r)).toEqual([423_435_000, 63_515_250, 359_919_750, 408_614_775]);
     }
   });
 });
 
 describe("신고 형태가 달라도 같은 세액", () => {
-  it("단건 = 다건 한 건 = 함께 양도 — 이월과세 적용 × §133 5년 한도(2026년에 2억원을 감면받아 남은 1억원) — 총 781,778,500", async () => {
+  it("단건 = 다건 한 건 = 함께 양도 — 이월과세 적용 × §133 5년 한도(2026년에 2억원을 감면받아 남은 1억원) — 총 771,778,500", async () => {
     // 1,890,000,000 − 250만 = 1,887,500,000 → 783,435,000 × 15% = 117,515,250 → 1억원
     const prior = { priorReductionUsage: [{ year: 2026, type: "public_expropriation", amount: 200_000_000 }] };
     for (const r of await three(giftLand(3_000_000_000, "2024-03-15", 2_000_000_000), prior)) {
       expect(carryoverOf(r).adoptedScenario).toBe("A");
-      expect(amounts(r)).toEqual([783_435_000, 100_000_000, 683_435_000, 781_778_500]);
+      expect(amounts(r)).toEqual([783_435_000, 100_000_000, 683_435_000, 771_778_500]);
     }
   });
 
-  it("단건 = 다건 한 건 — 토지만 배우자 이월과세인 장기거주 1주택 — 토지를 증여자 취득일에 산 것과 같다: 감면 6,037,632 · 총 31,023,294", async () => {
+  it("단건 = 다건 한 건 — 토지만 배우자 이월과세인 장기거주 1주택 — 토지를 증여자 취득일에 산 것과 같다: 감면 6,037,632 · 총 30,419,530", async () => {
     // 토지 과세소득 161,200,000(고시일 2년 이전 취득) · 건물 1,040,000 → 과세표준 137,240,000 → 32,594,000. 초과분은 감면율이 낮은 현금분에서 뺀다
     // (`long-residence-split-part-reduction.wiring.anchor.test.ts`의 첫 사례와 같은 물건). 토지 파트 이월과세는 함께 양도를 ⑧이 막는다.
     const NOTICE = "2015-05-05";
@@ -136,7 +136,7 @@ describe("신고 형태가 달라도 같은 세액", () => {
     const f = form([house], { transferDate: "2027-08-20", filingDate: "2027-11-10", isOneHousehold: true, householdHousingCount: "1" });
     for (const r of [await single(f), await multi([f])]) {
       expect((r.splitDetail ?? r.properties[0].splitDetail).land.carryover.judgment).toBe("applied");
-      expect([r.taxBase, r.calculatedTax, r.reductionAmount, r.totalTax]).toEqual([137_240_000, 32_594_000, 6_037_632, 31_023_294]);
+      expect([r.taxBase, r.calculatedTax, r.reductionAmount, r.totalTax]).toEqual([137_240_000, 32_594_000, 6_037_632, 30_419_530]);
     }
   });
 });
