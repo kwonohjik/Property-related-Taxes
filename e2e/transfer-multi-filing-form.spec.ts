@@ -15,6 +15,10 @@ import { test, expect, type Page } from "@playwright/test";
 
 import { putCalculationRecord } from "./_helpers/history-seed";
 import { openHistoryModal } from "./_helpers/navigation";
+import { pinClockTo2026 } from "./_helpers/pin-clock-2026";
+
+// 시료가 2026년 과세연도다 — 기본 과세연도(올해)가 해마다 바뀌어도 같은 화면을 본다
+test.beforeEach(({ page }) => pinClockTo2026(page));
 
 /** 단순 토지 자산 폼 (NBL·감면 없음) — API 필수 필드 충족. */
 function landAsset(price: string, area: string) {

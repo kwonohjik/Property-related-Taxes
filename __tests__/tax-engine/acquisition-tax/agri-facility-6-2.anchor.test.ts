@@ -172,7 +172,6 @@ describe("대상 물건·원인·취득자", () => {
     expect(facility({ acquiredBy: "corporation" }).agriFacilityDetail?.isEligible).toBe(false);
   });
   it("신축(원시취득)도 시설 취득 — 감면 대상(Q-3)", () => {
-    // 취득일은 사용승인일 — 비우면 오늘 날짜라 감면 기한(2026.12.31.)이 지난 뒤 실패한다
     const r = facility({ acquisitionCause: "new_construction", reportedPrice: undefined, constructionCost: 100_000_000, usageApprovalDate: "2026-06-01" } as Partial<AcquisitionTaxInput>);
     expect(r.agriFacilityDetail?.ineligibleReasons).toEqual([]);
     expect(r.agriFacilityDetail?.isEligible).toBe(true);
