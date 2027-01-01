@@ -155,8 +155,10 @@ export function separateRoundsBefore(
     undecided: taxed,
     netTaxes,
     creditDates,
-    // 사망자 행이 감면 농지면 나눌 금액을 정할 근거가 없다 — ⑧·⑫가 막는다
-    deceasedFarmlandDates: creditDates.filter((d) => deceasedOn(d).some(isReducedFarmlandRow)),
+    // 사망자 행이 감면 농지면 나눌 금액을 정할 근거가 없다 — ⑧·⑫가 막는다. 만료 회차는 공제할 세액이 없어 나눌 것도 없다(§58① 단서)
+    deceasedFarmlandDates: creditDates.filter(
+      (d) => deceasedOn(d).some(isReducedFarmlandRow) && !rowsOn(d).every((g) => g.giftTaxTimeBarred === true),
+    ),
     taxBase: dates.reduce((s, d) => {
       const base = rowsOn(d)[0].giftTaxBase ?? 0;
       return s + Math.min(shareOn(d, base)?.netTax ?? base, valueSum(rowsOn(d)));
