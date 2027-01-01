@@ -168,7 +168,7 @@ export const PROPERTY_LAND_SPLIT_TRANSFER_REASON_LABEL: Record<PropertyLandSplit
   area_excess: "기준면적(바닥면적 × 용도지역 배율)을 초과한 토지",
   low_value_building_na: "건축물 시가표준액이 부속토지의 2%에 미달하는 건축물의 바닥면적 밖 부속토지(영 §101①2호 나목)",
   // 「모름」 답도 이 사유로 온다 — 법인 소유·사업장 미사용을 단정하지 않는다
-  low_value_building_da: "건축물 시가표준액이 부속토지의 2% 이상 5% 미만이고, 법인 소유 아님·사업장 사용 어느 쪽도 확인되지 않은 건축물의 바닥면적 밖 부속토지(영 §101①2호 다목)",
+  low_value_building_da: "건축물 시가표준액이 부속토지의 2% 이상 5% 미만이고, 법인 소유(모름 포함)이고 사업장 사용이 확인되지 않은 건축물의 바닥면적 밖 부속토지(영 §101①2호 다목)",
   factory_area_excess: "공장입지기준면적(「지방세법 시행규칙」 제50조 [별표 6])을 초과한 공장 부속토지",
   pasture_area_excess: "가축별 기준면적(「지방세법 시행령」 제102조제1항제3호 [표])을 초과한 목장용지",
   direct_type: "과세 유형을 종합합산으로 직접 선택한 토지",
