@@ -93,6 +93,8 @@ export function propertyLandSplitRequiredFor(i: {
   /** 분리과세 선택 시 판정 입력(공장용지·목장용지 면적 한도) — 엔진과 같은 `separatedAreaExcessOf` 경로 */
   separateTaxationItem?: Omit<SeparateTaxationInput, "assessedValue">;
   targetDate?: string;
+  /** 이 토지의 공시가격 합계 — 별도합산의 건축물 시가표준액 비율 판정(영 §101①2호)이 읽는다 */
+  publishedPrice?: number;
 }): PropertyLandSplitRequired {
   // 분리과세: 한도 판정이 던지거나 한도가 없는 유형이면 `null`(요구 없음) — 던지는 입력은 ⑧·⑫·엔진이 같은 판정에서 따로 막는다(침묵 0원 경로 없음)
   if (i.landTaxType === "separated") {
@@ -106,6 +108,7 @@ export function propertyLandSplitRequiredFor(i: {
   try {
     const check = isSeparateAggregateLand({
       ...i.separateAggregateItem,
+      landStandardValue: i.publishedPrice,
       taxBaseDate: landSplitTaxBaseDate(i.targetDate),
     });
     return propertyLandSplitRequired({
@@ -163,6 +166,9 @@ export const PROPERTY_LAND_SPLIT_TRANSFER_REASON_LABEL: Record<PropertyLandSplit
   public_use_unpaid: "국가 등이 무상으로 공용·공공용 사용하는 부속토지(비과세 가능성 — 계산기는 비과세를 판정하지 않음)",
   building_permit: "허가·사용승인을 받지 않았거나 확인되지 않은 건축물의 부속토지(영 §101① 단서)",
   area_excess: "기준면적(바닥면적 × 용도지역 배율)을 초과한 토지",
+  low_value_building_na: "건축물 시가표준액이 부속토지의 2%에 미달하는 건축물의 바닥면적 밖 부속토지(영 §101①2호 나목)",
+  // 「모름」 답도 이 사유로 온다 — 법인 소유·사업장 미사용을 단정하지 않는다
+  low_value_building_da: "건축물 시가표준액이 부속토지의 2% 이상 5% 미만이고, 법인 소유 아님·사업장 사용 어느 쪽도 확인되지 않은 건축물의 바닥면적 밖 부속토지(영 §101①2호 다목)",
   factory_area_excess: "공장입지기준면적(「지방세법 시행규칙」 제50조 [별표 6])을 초과한 공장 부속토지",
   pasture_area_excess: "가축별 기준면적(「지방세법 시행령」 제102조제1항제3호 [표])을 초과한 목장용지",
   direct_type: "과세 유형을 종합합산으로 직접 선택한 토지",

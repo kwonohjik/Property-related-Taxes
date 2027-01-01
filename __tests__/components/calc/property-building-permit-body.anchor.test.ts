@@ -19,6 +19,7 @@ const form = (over: Partial<FormState>): FormState => ({
   saLandArea: "300",
   saZoningDistrict: "commercial",
   saBuildingFloorArea: "100",
+  saBuildingStdValue: "500,000,000",
   otherSeparateAggregateValue: "0",
   otherComprehensiveValue: "0",
   ...over,

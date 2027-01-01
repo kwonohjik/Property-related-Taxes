@@ -4,6 +4,7 @@
  * POST /api/calc/property 요청 본문 검증
  */
 
+import { propertyLowValueFactIssue } from "@/lib/tax-engine/property-separate-low-value";
 import { z } from "zod";
 import {
   HOUSE_SPLIT_MISSING_MESSAGE,
@@ -221,6 +222,14 @@ export const propertyTaxInputSchema = z
          * 과세기준일 2011.6.1.~이고 철거가 아닐 때 비어 있으면 아래 superRefine이 400(`propertyBuildingFactIssue` — ⑧과 같은 함수 · 허가 «예»일 때만 용도지역·바닥면적도 요구). 철거 필지가 보내면 무시.
          */
         buildingPermit: demolishedFactSchema.optional(),
+        /** 저가 건축물 부속토지(영 §101①2호 나·다목) 3칸 — ⚠️ 선언이 빠지면 Zod가 조용히 제거해 요건이 판정되지 않는다. 요구 칸은 `propertyLowValueFactIssue`(⑧과 같은 함수) */
+        buildingStandardValue: z
+          .number()
+          .int({ message: "건축물 시가표준액은 원 단위 정수여야 합니다." })
+          .nonnegative({ message: "건축물 시가표준액은 0원 이상이어야 합니다." })
+          .optional(),
+        corporateOwned: demolishedFactSchema.optional(),
+        usedAsWorkplace: demolishedFactSchema.optional(),
       })
       .optional(),
 
@@ -588,11 +597,26 @@ export const propertyTaxInputSchema = z
           zoningDistrict: sa.zoningDistrict,
           buildingFloorArea: sa.buildingFloorArea,
         });
-        if (buildingIssue) {
+        // 저가 건축물 부속토지 3칸은 앞 칸(허가·용도지역·바닥면적)이 채워진 뒤에만 — 화면 순서와 같다
+        const issue =
+          buildingIssue ??
+          propertyLowValueFactIssue({
+            taxBaseDate: resolvePropertyTaxBaseDate(data.targetDate),
+            isFactory: sa.isFactory,
+            zoningDistrict: sa.zoningDistrict,
+            permit: sa.buildingPermit,
+            landArea: sa.landArea,
+            buildingFloorArea: sa.buildingFloorArea,
+            buildingStandardValue: sa.buildingStandardValue,
+            landStandardValue: data.publishedPrice,
+            corporateOwned: sa.corporateOwned,
+            usedAsWorkplace: sa.usedAsWorkplace,
+          });
+        if (issue) {
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
-            path: ["separateAggregateItem", buildingIssue.field],
-            message: buildingIssue.message,
+            path: ["separateAggregateItem", issue.field],
+            message: issue.message,
           });
         }
       }
@@ -606,6 +630,7 @@ export const propertyTaxInputSchema = z
         // PSE — 분리과세(공장·목장)는 면적 한도 초과가 있을 때만 종합합산 칸을 요구한다(⑧·엔진과 같은 술어)
         separateTaxationItem: data.separateTaxationItem,
         targetDate: data.targetDate,
+        publishedPrice: data.publishedPrice,
       });
       for (const key of missingLandSplitInputs(required, data)) {
         ctx.addIssue({

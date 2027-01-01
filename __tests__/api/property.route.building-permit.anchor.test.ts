@@ -33,7 +33,7 @@ async function post(body: Record<string, unknown>) {
 const itemErrors = (json: { error?: { details?: Record<string, string[]> } }) => json.error?.details?.separateAggregateItem ?? [];
 
 /** 비철거 건축물 300㎡ 상업(3배) · 바닥 100 — 별도합산 430,000 / 516,000 */
-const ITEM = { id: "p1", jurisdictionCode: "000000", landArea: 300, officialLandPrice: 1_000_000, zoningDistrict: "commercial", buildingFloorArea: 100 };
+const ITEM = { id: "p1", jurisdictionCode: "000000", landArea: 300, officialLandPrice: 1_000_000, zoningDistrict: "commercial", buildingFloorArea: 100, buildingStandardValue: 500_000_000 };
 const land = (item: Record<string, unknown>, extra: Record<string, unknown> = {}) => ({
   objectType: "land",
   landTaxType: "separate_aggregate",

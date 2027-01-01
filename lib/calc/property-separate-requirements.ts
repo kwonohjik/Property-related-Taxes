@@ -23,6 +23,8 @@ import type {
   PropertyDemolishedKind,
   PropertyRequirementFact,
 } from "@/lib/tax-engine/property-separate-requirements";
+import { propertyLowValueFactIssue, walkLowValueBuilding } from "@/lib/tax-engine/property-separate-low-value";
+import type { PropertyLowValueInput } from "@/lib/tax-engine/property-separate-low-value";
 import { demolishedStatusPeriodMonths } from "@/lib/tax-engine/data/nbl-historical-values-era";
 import { isValid } from "@/lib/tax-engine/utc-date";
 import { parseISO } from "@/lib/tax-engine/utc-date";
@@ -167,5 +169,28 @@ export function buildingWireFields(
   return {
     ...(chain.permit ? { buildingPermit: v.permit } : {}),
     ...(chain.areaInputs ? { zoningDistrict: v.zoningDistrict, buildingFloorArea: v.buildingFloorArea } : {}),
+  };
+}
+
+/** 저가 건축물 부속토지(영 §101①2호 나·다목) — 폼이 가진 값. 과세기준일·철거·공장 판정은 엔진 leaf가 한다 */
+export type PropertyLowValueFormValues = Omit<PropertyLowValueInput, "taxBaseDate">;
+
+/** ⑤ 노출 · ④ 전송 · ⑧ 차단이 같은 엔진 걷기 하나를 읽는다 */
+export function lowValueChainOf(v: PropertyLowValueFormValues, taxBaseDate: Date = resolvePropertyTaxBaseDate()) {
+  return walkLowValueBuilding({ ...v, taxBaseDate });
+}
+
+/** ⑧ — ⑫와 같은 `propertyLowValueFactIssue` */
+export function lowValueFactIssueOf(v: PropertyLowValueFormValues, taxBaseDate: Date = resolvePropertyTaxBaseDate()) {
+  return propertyLowValueFactIssue({ ...v, taxBaseDate });
+}
+
+/** ④ — 읽은 칸만 싣는다(숨은 stale 값 미전송) */
+export function lowValueWireFields(v: PropertyLowValueFormValues, taxBaseDate: Date = resolvePropertyTaxBaseDate()) {
+  const { asked } = lowValueChainOf(v, taxBaseDate);
+  return {
+    ...(asked.buildingStandardValue && v.buildingStandardValue ? { buildingStandardValue: v.buildingStandardValue } : {}),
+    ...(asked.corporateOwned && v.corporateOwned ? { corporateOwned: v.corporateOwned } : {}),
+    ...(asked.usedAsWorkplace && v.usedAsWorkplace ? { usedAsWorkplace: v.usedAsWorkplace } : {}),
   };
 }
