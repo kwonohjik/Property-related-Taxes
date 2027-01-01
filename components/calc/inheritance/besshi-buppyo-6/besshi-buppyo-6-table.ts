@@ -38,7 +38,7 @@ function assetRows(key: string, heads: string[]): Bfb1Row[] {
 export function bp6Blocks(d: Besshi6Data): Bfb1Block[] {
   const fb = d.kind === "familyBusiness";
   const on = (mine: boolean, v: string) => (mine ? v : "");
-  const percent = `${Number((d.rate * 100).toFixed(3))}%`;
+  const percent = d.noInterest ? "" : `${Number((d.rate * 100).toFixed(3))}%`;
   return [
     {
       title: "",
@@ -76,7 +76,7 @@ export function bp6Blocks(d: Besshi6Data): Bfb1Block[] {
       title: "5. 이자상당액",
       rows: [
         twoHead,
-        pair("r29", ["㉙ 일수", on(fb, amount(d.days))], ["㉜ 일수", on(!fb, amount(d.days))]),
+        pair("r29", ["㉙ 일수", on(fb, d.noInterest ? "" : amount(d.days))], ["㉜ 일수", on(!fb, d.noInterest ? "" : amount(d.days))]),
         pair("r30", ["㉚ 이자율", on(fb, percent)], ["㉝ 이자율", on(!fb, percent)]),
         pair("r31", ["㉛ 이자상당액 (㉗ × ㉙ × ㉚/365)", on(fb, amount(d.interest))], ["㉞ 이자상당액 (㉘ × ㉜ × ㉝/365)", on(!fb, amount(d.interest))]),
       ],

@@ -97,6 +97,13 @@ export const LOCAL_NON_REALTY_ADDITIONS: VerificationRule[] = [
     keywordMode: "ALL",
   },
   {
+    /** acquisition-non-realty.ts `FACTORY_SCOPE_CRITERIA` — 중과 대상 공장의 범위(본문 실독 2027-01-01) */
+    id: "ACQUISITION_NON_REALTY.FACTORY_SCOPE_CRITERIA",
+    citation: "지방세법 시행규칙 §7①",
+    keywords: ["별표 2에 규정된 업종의 공장", "도시형 공장은 제외한다", "500제곱미터 이상"],
+    keywordMode: "ALL",
+  },
+  {
     /** acquisition-non-realty.ts `FACTORY_OBJECT_SCOPE` — 공장 신설·증설 중과 대상 물건 */
     id: "ACQUISITION_NON_REALTY.FACTORY_OBJECT_SCOPE",
     citation: "지방세법 시행규칙 §7②",

@@ -122,14 +122,14 @@ describe("AF-06 건축물 취득에도 규칙 §8②4호 단서 「정당한 사
   });
 });
 
-describe("Q-2 — 법인·특수 단계 「과밀억제권역 소재」·「공장 신설·증설(§13①)」과 §80 「이전지 과밀억제권역 밖=예」는 모순 → ⑧ 차단", () => {
-  it("법인 — 과밀억제권역 소재 또는 공장 신설·증설을 켜고 이전지 「예」면 차단", () => {
+describe("Q-2 — 법인·특수 단계 「과밀억제권역 소재」와 §80 「이전지 과밀억제권역 밖=예」는 모순 → ⑧ 차단", () => {
+  it("법인·개인 — 과밀억제권역 소재를 켜고 이전지 「예」면 차단", () => {
     expect(validateStep(5, fr({ isMetropolitanCongestion: true }))).toMatch(/법인·특수/);
-    expect(validateStep(5, fr({ isNonUrbanFactory: true, factoryComponent: "land" }))).toMatch(/법인·특수/);
+    expect(validateStep(5, fr({ isMetropolitanCongestion: true, acquiredBy: "individual" }))).toMatch(/법인·특수/);
   });
-  it("막지 않는 경우 — 이전지 「아니오」(엔진 불성립) · 개인(법인·특수 칸이 없고 전송도 안 함) · 카드 꺼짐", () => {
+  it("막지 않는 경우 — 이전지 「아니오」(엔진 불성립) · 소재지 선택 없이 숨은 공장 값만 남음 · 카드 꺼짐", () => {
     expect(validateStep(5, fr({ isMetropolitanCongestion: true, factoryRelocToOutsideCongestion: "no" }))).toBeNull();
-    expect(validateStep(5, fr({ isMetropolitanCongestion: true, acquiredBy: "individual" }))).toBeNull();
+    expect(validateStep(5, fr({ isNonUrbanFactory: true, factoryComponent: "land" }))).toBeNull();
     expect(validateStep(5, fr({ isMetropolitanCongestion: true, isFactoryRelocReduction: false }))).toBeNull();
   });
 });

@@ -312,6 +312,10 @@ export interface FarmingPostMgmtResult {
   recalculation?: RecaptureRecalculation;
   /** 이자상당액 (§16⑧) */
   interestAmount: number;
+  /** 2017.1.1. 전 사유 — 이자상당액 규정이 없다 */
+  interestNotApplicable?: true;
+  /** 법령 본문이 확정해 주지 않는 해석 */
+  confirmationNeeded?: string[];
   /** 합계 */
   totalRecapture: number;
   /** 신고 기한 (사유 발생일 속하는 달 말일 + 6개월, §18의3⑦) */
