@@ -33,7 +33,7 @@ describe("자경농지 결과 상세 — 근거 조문", () => {
     expect(render(<SelfCultivationDetailCard detail={d} />).container.textContent).toContain(LINE);
   });
   it("불성립(기한 경과)에도 근거를 보인다", () => {
-    const d = selfFarm({ balancePaymentDate: "2027-01-01" }).selfCultivationReductionDetail!;
+    const d = selfFarm({ balancePaymentDate: "2030-01-01" }).selfCultivationReductionDetail!;
     expect(d.isEligible).toBe(false);
     expect(d.legalBasis).toEqual(BASIS);
     expect(render(<SelfCultivationDetailCard detail={d} />).container.textContent).toContain(LINE);

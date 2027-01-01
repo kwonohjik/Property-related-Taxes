@@ -3,8 +3,8 @@
  * 1) 겸용 §97②2호 단서(나목 채택)인데 카드·명세서가 「개산공제」·단서 적용 전 취득가액으로 적던 것.
  * 2) 개산공제라 반영되지 않는 증여자 자본적지출을 비교 카드가 「+금액」으로 적던 것.
  */
-import { describe, it, expect } from "vitest";
-import { render } from "@testing-library/react";
+import { describe, it, expect, afterAll } from "vitest";
+import { cleanup, fireEvent, render } from "@testing-library/react";
 import { MixedUseResultCard } from "@/components/calc/results/mixed-use/MixedUseResultCard";
 import { mixedUseToFilingResult } from "@/components/calc/results/mixed-use/MixedUseResultCardAdapter";
 import { buildAcquisitionPriceFormula, buildNecessaryExpenseFormula } from "@/components/calc/results/transfer/DetailedStatementAcqExpenseFormulas";
@@ -25,9 +25,16 @@ const mixed = (capex: number) =>
 
 const textOf = (el: React.ReactElement) => {
   const c = render(el).container;
-  c.querySelectorAll("button").forEach((b) => b.click());
+  // act 안에서 누른다 — 밖에서 누르면 남은 렌더가 jsdom이 닫힌 뒤에 돌아 「window is not defined」로 실행 전체가 실패한다.
+  c.querySelectorAll("button").forEach((b) => fireEvent.click(b));
   return c.textContent ?? "";
 };
+
+// 자동 정리가 꺼져 있어 직접 떼어내고, 예약된 React 작업이 jsdom이 닫히기 전에 돌게 잠깐 기다린다
+afterAll(async () => {
+  cleanup();
+  await new Promise((resolve) => setTimeout(resolve, 50));
+});
 
 describe("겸용 §97②2호 단서 표시", { timeout: 30_000 }, () => {
   it("나목 채택 — 「개산공제」 산식 대신 필요경비, 취득가액 0", () => {

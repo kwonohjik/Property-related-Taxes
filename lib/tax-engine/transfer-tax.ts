@@ -7,6 +7,7 @@
  * P0-2 원칙: 세율 × 금액 곱셈은 반드시 applyRate() 사용.
  */
 import { TRANSFER } from "./legal-codes";
+import { selfRebuildBasisStep } from "./one-house/self-rebuild-step";
 import { buildLossTransferTaxResult } from "./transfer-tax-loss-return";
 import { buildNormalTransferTaxResult } from "./transfer-tax-normal-return";
 import { resolveSurchargeApplication } from "./transfer-tax-surcharge-predicate";
@@ -244,6 +245,11 @@ function calculateTransferTaxCore(
       oneHouseRules: parsedRates.oneHouseSpecialRules,
     }),
   );
+
+  // §154⑧1호 통산 근거 줄 — 비과세(전액·일부)가 그 기간으로 선 때
+  const oneHouseRule = parsedRates.oneHouseSpecialRules?.one_house_exemption;
+  const rebuildStep = oneHouseRule && (exemptionResult.isExempt || exemptionResult.isPartialExempt) ? selfRebuildBasisStep(exemptionJudgeInput, oneHouseRule) : undefined;
+  if (rebuildStep) steps.push(rebuildStep);
 
   // STEP 1a: 전액 비과세 조기 반환. §155⑳ B는 억제(→STEP 2.5 §161 안분 — 불성립이어도 영 §154⑩) · A 불성립은 임대주택을 센 판정이 정본(F-1).
   // G-2·G-3: 부수토지 중 배율 초과분(비사업용 토지)·보유 2년 미만분은 비과세 대상이 아니다 —

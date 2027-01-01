@@ -13,7 +13,7 @@ export interface UsageScheme {
   maxGeneralNo: number;
   /**
    * 고시 용도지수표 **구분 I(주거용 건물)** 의 마지막 번호 — `1 <= no <= residentialMaxNo` 가 주거다.
-   * 체계마다 다르다: 2001~2002 = 2 · 2003~2013 = 3 · 2014~2026 = 2.
+   * 체계마다 다르다: 2001~2002 = 2 · 2003~2013 = 3 · 2014~2027 = 2.
    * 조정률 구분 II 는 「주거용건물은 아파트에 한해 최고층수기준만 적용」이라 이 경계가 필요하다.
    */
   residentialMaxNo: number;

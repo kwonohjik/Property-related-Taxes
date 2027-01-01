@@ -363,14 +363,13 @@ describe("building-std-price 고급 케이스 검증 (⑧) — 미입력 차단"
 });
 
 describe("building-std-price 연도 옵션 — 데이터 보유 교집합", () => {
-  it("일반 모드: 2026 위치지수 확보 → 2026~2001 전 연도", () => {
+  it("일반 모드: 2027~2001 전 연도", () => {
     const ys = availableYears(false);
-    expect(ys[0]).toBe(2026);
-    expect(ys).toContain(2025);
+    expect(ys).toEqual(Array.from({ length: 27 }, (_, i) => 2027 - i));
     expect(ys[ys.length - 1]).toBe(2001);
   });
-  it("기계식 모드: 2026 포함", () => {
-    expect(availableYears(true)).toContain(2026);
+  it("기계식 모드: 2027 포함", () => {
+    expect(availableYears(true)).toContain(2027);
   });
 });
 

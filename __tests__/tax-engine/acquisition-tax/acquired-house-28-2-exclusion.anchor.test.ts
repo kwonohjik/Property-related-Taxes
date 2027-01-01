@@ -116,9 +116,9 @@ describe("G3. 호별 시행 시점 (신설 개정령 적용례)", () => {
     expect(calc({ ...purchase("2021-04-27"), acquiredHouseExclusion: "8_na_6" }).acquisitionTax).toBe(5_000_000);
   });
 
-  it("16호(기업구조조정 리츠)는 2026.12.31.까지 · 수도권 외만", () => {
-    expect(calc({ ...purchase("2026-11-01"), acquiredHouseExclusion: "16" }).acquisitionTax).toBe(5_000_000);
-    expect(calc({ ...purchase("2027-01-05"), acquiredHouseExclusion: "16" }).acquisitionTax).toBe(60_000_000);
+  it("16호(기업구조조정 리츠)는 2027.12.31.까지 · 수도권 외만", () => {
+    expect(calc({ ...purchase("2027-11-01"), acquiredHouseExclusion: "16" }).acquisitionTax).toBe(5_000_000);
+    expect(calc({ ...purchase("2028-01-05"), acquiredHouseExclusion: "16" }).acquisitionTax).toBe(60_000_000);
     expect(calc({ ...purchase("2026-11-01"), isMetropolitanRegion: true, acquiredHouseExclusion: "16" }).acquisitionTax).toBe(60_000_000);
   });
 
@@ -189,7 +189,7 @@ describe("8호 단서 사후 요건 — 취득일별 (제34080호 부칙 제5조
     expect(clawback("8_na_5", "2024-01-01")).toContain("6년이 지날 때까지 주택을 신축하지 않음");
   });
 
-  it("형제: 나목6) 2021.4.27. 취득도 현행 단서(5년 판매)", () => {
-    expect(clawback("8_na_6", "2021-04-27")).toContain("5년이 지날 때까지 신축 주택을 판매하지 않음");
+  it("형제: 나목6) 2021.4.27. 취득도 현행 단서(7년 판매 — 제37060호 부칙 §5①1호)", () => {
+    expect(clawback("8_na_6", "2021-04-27")).toContain("7년이 지날 때까지 신축 주택을 판매하지 않음");
   });
 });

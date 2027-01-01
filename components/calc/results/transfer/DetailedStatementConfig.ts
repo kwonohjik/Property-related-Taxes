@@ -4,6 +4,7 @@
  * 하위 호환: DetailedStatementHelpers.ts가 이 파일을 re-export하므로 기존 import 경로 유지.
  */
 import type { ReactNode } from "react";
+import { isLthdExclusionClause4Era } from "@/lib/tax-engine/legal-codes/transfer-lthd-exclusion";
 
 // ── 자산별 분해 ──────────────────────────────────────────────────
 
@@ -46,6 +47,17 @@ export interface GroupDef {
 }
 
 // ── 그룹 정의 ────────────────────────────────────────────────────
+
+/** 2028.1.1. 이후 양도는 장기보유특별공제가 「장기거주 소득공제」(§95②)·「장기보유 소득공제」(§95③)로 바뀐다. */
+export function lthdDeductionName(transferDate: string | undefined): string {
+  return isLthdExclusionClause4Era(transferDate) ? "장기거주·장기보유 소득공제" : "장기보유특별공제";
+}
+
+/** 2단계 제목 — 양도일에 맞는 공제 이름과 근거. */
+export function statementGroupTitle(group: GroupDef, transferDate: string | undefined): string {
+  if (group.id !== "ltDeduction" || !isLthdExclusionClause4Era(transferDate)) return group.title;
+  return `2단계 — ${lthdDeductionName(transferDate)} (§95②·③)`;
+}
 
 export const STATEMENT_GROUPS: GroupDef[] = [
   // 일자·기간 그룹은 신고서 양식 표 헤더에 이미 표시되므로 명세서에서는 생략 (사용자 요청 2026-05-12).

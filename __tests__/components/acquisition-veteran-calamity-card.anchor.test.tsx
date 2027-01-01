@@ -60,8 +60,8 @@ describe("⑤ §29① 카드", () => {
     expect(tid(off, "veteran-loan-card")).not.toBeNull();
     expect(tid(off, "veteran-loan-receipt-date")).toBeNull();
     cleanup();
-    const sunset = step5(vet({ balancePaymentDate: "2027-01-01" }));
-    expect(tid(sunset, "veteran-loan-out-of-range")?.textContent).toContain("2026.12.31.");
+    const sunset = step5(vet({ balancePaymentDate: "2030-01-01" }));
+    expect(tid(sunset, "veteran-loan-out-of-range")?.textContent).toContain("2029.12.31.");
     expect(tid(sunset, "veteran-loan-receipt-date")).toBeNull();
   });
   it("생애최초 ON이면 §180 배너", () => {

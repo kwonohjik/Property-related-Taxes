@@ -26,6 +26,7 @@ import { revenueParcelWireFields } from "./nbl-revenue-parcel-scope";
 import { housePriorNeedsMetropolitanOf } from "./nbl-other-state-history-scope";
 import { nblHousingStateHistoryApplies } from "./nbl-other-state-history-scope";
 import { nblOtherStateEventsInUse } from "./nbl-other-state-history-scope";
+import { nblOtherUnapprovedBuildingOn } from "./nbl-other-state-history-scope";
 import { stateHistoryWireFields } from "./nbl-other-state-history-scope";
 import { householdHouseWireFields } from "./nbl-vacant-lot-household-scope";
 import { demolishedTailWireFields } from "./nbl-demolished-tail-scope";
@@ -165,6 +166,9 @@ export function buildNonBusinessLandRaw(
      * `nbl*` prefix-pick은 저장된 stale 값(철거 행이 날짜를 대는데 남은 새 칸 값 · 종전 시행본으로 바뀐 뒤 남은 바닥면적)을 그대로 싣고, 숨은 값이 닿으면 ⑧은 건너뛰는데 ⑫′가 400을 만드는 막다른 길이 된다.
      */
     ...demolishedTailWireFields(asset, transferDate),
+    /** 목장 추가 축종 · 두수 산정 불가 — 목장이 아니거나 산정 불가를 켜면 숨은 행을 싣지 않는다(⑤ 노출과 같은 조건). */
+    nblPastureExtraLivestock: asset.nblLandType === "pasture" && !asset.nblPastureCountUnavailable ? (asset.nblPastureExtraLivestock ?? []) : [],
+    nblPastureCountUnavailable: asset.nblLandType === "pasture" && !!asset.nblPastureCountUnavailable,
   };
 }
 
@@ -219,6 +223,8 @@ function buildNonBusinessLandRawBase(
      */
     ...stateHistoryWireFields(asset),
     ...(nblOtherStateEventsInUse(asset) ? { nblOtherHasBuilding: effectiveOtherHasBuildingOf(asset) } : {}),
+    /** 「지방세법 시행령」 §101① 단서 토글 — ⑤·⑧과 같은 술어. 숨은 stale 값은 싣지 않는다. */
+    nblOtherUnapprovedBuilding: nblOtherUnapprovedBuildingOn(asset),
     /** E3-③ A — 주택부수토지 카드는 «건축물 있음» 토글이 없다: 질문이 적용되면 양도일 현재 주택을 `true`로 고정해 싣는다(⑭ `tailHasBuilding = true` · 화면 «주택: 있음(지목에서 정함)»과 같은 값 — 기타토지 stale 토글이 새지 않는다). */
     ...(nblHousingStateHistoryApplies(asset) ? { nblOtherHasBuilding: true } : {}),
     /**

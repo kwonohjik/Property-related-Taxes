@@ -44,6 +44,7 @@ import {
   VILLA_ABOLISHED_MESSAGE,
   type LuxuryPropertyType,
 } from "./luxury";
+import { reductionExclusionBasis } from "./luxury";
 import {
   isBurdenedGiftExcluded,
   getBurdenedGiftExclusionMessage,
@@ -111,7 +112,7 @@ export interface SurchargeCheckInput {
   isMetropolitanRegion?: boolean;
   /** §28의2 17호 — 취득 주택이 비수도권 미분양 아파트라는 선언 */
   isUnsoldApt17ho?: boolean;
-  /** §28의2 2~16·18호 — 취득 주택 자체가 해당하는 호 (`acquired-house-exclusion.ts`) */
+  /** §28의2 2~16·18·19호 — 취득 주택 자체가 해당하는 호 (`acquired-house-exclusion.ts`) */
   acquiredHouseExclusion?: string;
   /** 취득 주택 전용면적 ㎡ (§28의2 17호 85㎡ 판정) */
   areaSqm?: number;
@@ -332,7 +333,7 @@ export function assessSurcharge(input: SurchargeCheckInput): ExtendedSurchargeDe
     }
   }
 
-  // ── 4.2단계: §28의2 2~16·18호 — 취득 주택 자체의 중과 예외 (§13의2①만 — 사치성·무상취득 중과는 그대로) ──
+  // ── 4.2단계: §28의2 2~16·18·19호 — 취득 주택 자체의 중과 예외 (§13의2①만 — 사치성·무상취득 중과는 그대로) ──
   const acquiredExclusion = isHousing
     ? assessAcquiredHouseExclusion({
         code: input.acquiredHouseExclusion,
@@ -445,7 +446,7 @@ export function assessSurcharge(input: SurchargeCheckInput): ExtendedSurchargeDe
               isEligible: false,
               reductionAmount: 0,
               warnings: [
-                `생애최초 감면 미적용 — 사치성 재산(${ACQUISITION.LUXURY_SURCHARGE_PROVISION})인 ${input.luxuryType === "villa" ? "별장" : "고급주택"}은 ${ACQUISITION.REDUCTION_EXCLUDED_PROPERTY}에 따라 감면대상에서 제외됩니다.`,
+                `생애최초 감면 미적용 — 사치성 재산(${ACQUISITION.LUXURY_SURCHARGE_PROVISION})인 ${input.luxuryType === "villa" ? "별장" : "고급주택"}은 ${reductionExclusionBasis(input.acquisitionDate ?? input.balanceDate)}에 따라 감면대상에서 제외됩니다.`,
               ],
             },
           }
@@ -518,7 +519,7 @@ export function assessSurcharge(input: SurchargeCheckInput): ExtendedSurchargeDe
     };
   }
 
-  // ── 6.5단계: §28의2 2~16·18호 중과 예외 (4.2단계 판정) ──
+  // ── 6.5단계: §28의2 2~16·18·19호 중과 예외 (4.2단계 판정) ──
   if (acquiredExclusion.exception) {
     exceptions.push(acquiredExclusion.exception);
     return {

@@ -370,8 +370,9 @@ export function buildAggregateRows(
       setNum("totalDeterminedTax", col, null);
     } else {
       setNum("calculatedTax", col, p.refCalculatedTax);
-      // 감면세액 ≤ 산출세액, «산출 − 감면 = 결정» 자기일관 (reductionAggregated 미cap 표시 정정).
-      setNum("reductionTax", col, Math.max(0, p.refCalculatedTax - p.refDeterminedTax));
+      // 감면세액은 합산 산출세액에서 나온 이 자산의 몫이다 — 자산 칸의 합이 합계 열과 같다(상세명세서 · 건별 신고서와 같은 값).
+      // 산출세액(참고)은 자산 단독 누진이라 감면이 그보다 클 수 있고, 그때 결정세액은 0이다.
+      setNum("reductionTax", col, p.reductionAggregated);
       setNum("determinedTax", col, p.refDeterminedTax);
       setNum("penaltyTax", col, assetPenalty);
       setNum("totalDeterminedTax", col, p.refDeterminedTax + assetPenalty);

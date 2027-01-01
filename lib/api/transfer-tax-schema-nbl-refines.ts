@@ -15,6 +15,7 @@ import { z } from "zod";
 import { isNblRawUnconditionallyExempt } from "@/lib/calc/non-business-land-request";
 import { nblBusinessUsePeriodsApply, nblResidenceHistoryApplies } from "@/lib/calc/nbl-period-rows-scope";
 import { parseAmount, parseDecimal } from "@/lib/calc/number-parse";
+import { nblPastureLivestockIssueOf } from "@/lib/calc/nbl-pasture-livestock";
 import { getZoneAreaMultiplier } from "@/lib/tax-engine/local-tax-zone-multiplier";
 import { resortAreaIssue } from "@/lib/tax-engine/non-business-land/resort-area-issue";
 import { demolishedInputIssue } from "@/lib/tax-engine/non-business-land/demolished-input-issue";
@@ -61,6 +62,10 @@ export interface NblRawRefineInput {
   nblFarmlandIsSickElderlyRental?: boolean;
   nblFarmlandSickRentalPeriods?: DatedRow[];
   nblPastureLivestockPeriods?: DatedRow[];
+  nblPastureLivestockType?: string;
+  nblPastureLivestockCount?: string;
+  nblPastureExtraLivestock?: { livestockType: string; livestockCount: string }[];
+  nblPastureCountUnavailable?: boolean;
   nblVillaUsePeriods?: DatedRow[];
   nblResidenceHistories?: DatedRow[];
   nblVillaNoUseConfirmed?: boolean;
@@ -178,6 +183,14 @@ export function refineNonBusinessLandRaw(raw: NblRawRefineInput, ctx: z.Refineme
     const gIssue = graceRowIssue(g, gi, { transferDate: raw.transferDate });
     if (gIssue) issue(["nblGracePeriods", gi, gIssue.part], gIssue.message);
   });
+
+  // 영 §168의10③ — 목장 기준면적의 축종·두수: 엔진이 읽을 때만(⑧과 같은 함수 · 같은 문구). 비우면 면적기준이 조용히 생략돼 전량 사업용이 된다.
+  const livestock = nblPastureLivestockIssueOf(raw);
+  if (livestock)
+    issue(
+      livestock.index > 0 ? ["nblPastureExtraLivestock", livestock.index - 1, livestock.part] : [livestock.part === "livestockType" ? "nblPastureLivestockType" : "nblPastureLivestockCount"],
+      livestock.message,
+    );
 
   // NBL2611-Q-12 (a) — 별장 사용기간 0행은 «사용 없음» 명시 확인이 있어야 한다
   if (raw.nblLandType === "villa_land" && (raw.nblVillaUsePeriods ?? []).length === 0 && !raw.nblVillaNoUseConfirmed)

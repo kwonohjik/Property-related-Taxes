@@ -8,9 +8,10 @@
  * 필수 입력 미입력은 불성립 + 「…입력 필요」 사유(차단은 화면 ⑧ · Zod ⑫ 몫) — 빈칸을 0·false로 메꾸지 않는다.
  * 시점 게이트는 `acquisition-veteran-calamity-era.ts` 단일 소스. 날짜는 문자열 비교.
  */
-import { ACQUISITION, ACQUISITION_VETERAN_CALAMITY as L, ACQUISITION_VETERAN_CALAMITY_CONST as C } from "./legal-codes";
+import { ACQUISITION_VETERAN_CALAMITY as L, ACQUISITION_VETERAN_CALAMITY_CONST as C } from "./legal-codes";
 import { round2 } from "./area-utils";
 import { isLuxuryReductionExcluded } from "./acquisition-surcharge/luxury";
+import { reductionExclusionBasis } from "./acquisition-surcharge/luxury";
 import { ruralDecreeListBasis } from "./acquisition-rural-decree-era";
 import { resolveVeteranLoanRegime, veteranLoanReceiptDeadline } from "./acquisition-veteran-calamity-era";
 import type { ReplacementRecalc } from "./acquisition-replacement-reduction";
@@ -58,7 +59,7 @@ export function assessVeteranLoanReduction(args: VeteranLoanArgs): VeteranLoanDe
     return fail();
   }
   if (regime.outOfRange === "sunset") {
-    reasons.push(`감면 기한 경과 — ${L.SECTION_29_1}는 2026년 12월 31일까지 취득하는 부동산에 적용합니다 (취득일 ${acq})`);
+    reasons.push(`감면 기한 경과 — ${L.SECTION_29_1}는 2029년 12월 31일까지 취득하는 부동산에 적용합니다 (취득일 ${acq})`);
     return fail();
   }
   if (input.acquiredBy !== undefined && input.acquiredBy !== "individual") {
@@ -71,8 +72,8 @@ export function assessVeteranLoanReduction(args: VeteranLoanArgs): VeteranLoanDe
     reasons.push("물건 유형이 주택·토지·농지·건물이 아니면 대상이 아닙니다.");
   }
   if (isLuxuryReductionExcluded(input, acquisitionDate)) {
-    reasons.push("고급주택·골프장·고급오락장·고급선박 등 사치성 재산은 지방세특례제한법 §177에 따라 감면 대상에서 제외됩니다.");
-    legalBasis.push(ACQUISITION.REDUCTION_EXCLUDED_PROPERTY);
+    reasons.push(`고급주택·골프장·고급오락장·고급선박 등 사치성 재산은 ${reductionExclusionBasis(acquisitionDate)}에 따라 감면 대상에서 제외됩니다.`);
+    legalBasis.push(reductionExclusionBasis(acquisitionDate));
   }
 
   // 1호(전용 85㎡ 이하 주택) 판정 — 주택은 면적 미입력이면 1호·2호를 가를 수 없다

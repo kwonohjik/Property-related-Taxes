@@ -1,5 +1,5 @@
 /**
- * 지방세법 시행령 §28의2 2~16·18호 — **취득하는 주택 자체**가 §13의2①(주택 유상거래 중과)의
+ * 지방세법 시행령 §28의2 2~16·18·19호 — **취득하는 주택 자체**가 §13의2①(주택 유상거래 중과)의
  * 「중과세 대상으로 보지 않는」 주택인지 판정한다. (1호 저가주택은 `exclusion.ts` 4단계,
  * 17호 미분양 아파트는 `assessUnsoldApt17hoExclusion`이 따로 본다.)
  *
@@ -19,8 +19,8 @@ import { ACQUISITION, ACQUISITION_28_2 } from "../legal-codes";
 
 export const ACQUIRED_HOUSE_EXCLUSION_CODES = [
   "2_ga", "2_na", "2_2", "2_3", "3", "3_2", "4_national_registered", "4_other", "5", "6", "7",
-  "8_ga", "8_na_1to4", "8_na_5", "8_na_6", "8_da", "9", "10", "11", "12", "12_metro_depop",
-  "13", "13_2", "13_3", "14", "15_ga_na", "15_da_ma", "16", "18",
+  "8_ga", "8_na_1to4", "8_na_5", "8_na_6", "8_na_7", "8_da", "8_ra", "9", "10", "11", "12", "12_metro_depop",
+  "13", "13_2", "13_3", "14", "15_ga_na", "15_da_ma", "16", "18", "19",
 ] as const;
 export type AcquiredHouseExclusionCode = (typeof ACQUIRED_HOUSE_EXCLUSION_CODES)[number];
 
@@ -57,24 +57,30 @@ const PUBLIC_SUPPLY_CLAWBACK = (what: string) => () =>
   `정당한 사유 없이 취득일부터 2년이 지날 때까지 ${what}으로 공급하지 않거나, ${what}으로 공급한 기간이 3년 미만인 상태에서 매각·증여하거나 다른 용도로 사용`;
 const DIRECT_USE_CLAWBACK = () =>
   "정당한 사유 없이 취득일부터 1년이 지날 때까지 해당 용도에 직접 사용하지 않거나, 직접 사용한 기간이 3년 미만인 상태에서 매각·증여하거나 다른 용도로 사용";
-/** 8호 단서 — 2021.4.27. 이후 취득분은 현행 단서(대통령령 제35177호 부칙 제2조①이 2021.4.27.~2024.12.31. 취득분에도 적용) */
 /**
  * 8호 단서 — 취득일별 사후 요건.
- * - 나목6): 2021.4.27. 이후 취득분 전부 현행 단서(1년 멸실·3년 신축·5년 판매 — 제35177호 부칙 제2조①이 2021.4.27.~2024.12.31. 취득분에도 적용).
- * - 나목6) 외: 신축 기한(7년, 나목5) 6년)은 2024.1.1. 이후 취득분부터(제34080호 부칙 제5조). 그 전은 멸실 기한만(3년, 나목5) 2년).
+ * - 나목6): 2021.4.27. 이후 취득분 전부 1년 멸실·3년 신축·7년 판매 — 제37060호 부칙 제5조①1호가 2021.4.27.~2026.12.31. 취득분에도 적용.
+ * - 라목: 3년 멸실만(2027.1.1. 이후 취득분).
+ * - 가목: 2027.1.1. 이후 3년 멸실만. 그 전 취득도 「주택건설사업이 아닌 공익사업」이면 같다(제37060호 부칙 제5조①2호) —
+ *   주택건설사업이었는지는 입력에 없어, 종전 단서가 신축 기한을 둔 2024.1.1.~2026.12.31. 취득분은 두 경우를 함께 안내한다.
+ * - 그 밖: 신축 기한(7년, 나목5) 6년)은 2024.1.1. 이후 취득분부터(제34080호 부칙 제5조). 그 전은 멸실 기한만(3년, 나목5) 2년).
  */
-const demolitionClawback = (variant: "general" | "na5" | "na6") => (d: string) => {
-  if (d < "2021-04-27") return "정당한 사유 없이 취득일부터 3년이 지날 때까지 해당 주택을 멸실시키지 않음";
+const demolitionClawback = (variant: "general" | "ga" | "na5" | "na6" | "ra") => (d: string): string => {
+  const demolishOnly = "정당한 사유 없이 취득일부터 3년이 지날 때까지 해당 주택을 멸실시키지 않음";
+  if (d < "2021-04-27" || variant === "ra") return demolishOnly;
   if (variant === "na6")
-    return "정당한 사유 없이 취득일부터 1년이 지날 때까지 멸실시키지 않거나, 3년이 지날 때까지 주택을 신축하지 않거나, 5년이 지날 때까지 신축 주택을 판매하지 않음";
+    return "정당한 사유 없이 취득일부터 1년이 지날 때까지 멸실시키지 않거나, 3년이 지날 때까지 주택을 신축하지 않거나, 7년이 지날 때까지 신축 주택을 판매하지 않음";
   const withBuild = d >= "2024-01-01";
   if (variant === "na5")
     return withBuild
       ? "정당한 사유 없이 취득일부터 2년이 지날 때까지 멸실시키지 않거나 6년이 지날 때까지 주택을 신축하지 않음"
       : "정당한 사유 없이 취득일부터 2년이 지날 때까지 해당 주택을 멸실시키지 않음";
-  return withBuild
+  const general = withBuild
     ? "정당한 사유 없이 취득일부터 3년이 지날 때까지 멸실시키지 않거나 7년이 지날 때까지 주택을 신축하지 않음"
-    : "정당한 사유 없이 취득일부터 3년이 지날 때까지 해당 주택을 멸실시키지 않음";
+    : demolishOnly;
+  if (variant !== "ga") return general;
+  if (d >= "2027-01-01" || !withBuild) return demolishOnly;
+  return `주택건설사업이 아닌 공익사업: ${demolishOnly} · 주택건설사업: ${general}`;
 };
 
 /** 12호 면적 한도 — 2026.6.1. 이후 취득분은 수도권 외·수도권 인구감소지역 85㎡ (대통령령 제36364호 부칙 제3조) */
@@ -153,8 +159,8 @@ export const ACQUIRED_HOUSE_EXCLUSION_CLAUSES: Record<AcquiredHouseExclusionCode
   },
   "8_ga": {
     ho: "8호 가목", label: "멸실 목적 — 공공기관·지방공기업의 공익사업",
-    requirement: "공공기관·지방공기업이 공익사업을 위하여 멸실시킬 목적으로 취득",
-    from: BASE, clawback: demolitionClawback("general"),
+    requirement: "공공기관·지방공기업이 공익사업을 위하여 멸실시킬 목적으로 취득 (2027.1.1. 이후 취득분은 주택건설사업 제외 — 나목7)을 고르세요)",
+    from: BASE, clawback: demolitionClawback("ga"),
   },
   "8_na_1to4": {
     ho: "8호 나목", label: "멸실 목적 — 정비사업시행자·소규모정비 사업시행자·주택조합·등록 주택건설사업자",
@@ -171,11 +177,21 @@ export const ACQUIRED_HOUSE_EXCLUSION_CLAUSES: Record<AcquiredHouseExclusionCode
     requirement: "주택신축판매업을 영위할 목적으로 사업자등록을 한 자가 주택건설사업을 위하여 멸실시킬 목적으로 취득",
     from: "2021-04-27", fromBasis: ACQUISITION_28_2.ADDENDA_31646, clawback: demolitionClawback("na6"),
   },
+  "8_na_7": {
+    ho: "8호 나목7)", label: "멸실 목적 — 공공기관·지방공기업의 주택건설사업",
+    requirement: "공익사업을 시행하는 공공기관·지방공기업이 주택건설사업을 위하여 멸실시킬 목적으로 취득 (주택·비주택 함께 신축하면 주택 부분 한정)",
+    from: "2027-01-01", fromBasis: ACQUISITION_28_2.ADDENDA_37060, clawback: demolitionClawback("general"),
+  },
   "8_da": {
     ho: "8호 다목", label: "멸실 목적 — 공공매입임대주택 건설 약정자",
     requirement: "공공주택사업자와 공공매입임대주택을 건설해 양도하기로 약정한 자가 그 건설을 위하여 멸실시킬 목적으로 취득",
     from: "2025-01-01", fromBasis: ACQUISITION_28_2.ADDENDA_35177,
     clawback: (d) => `약정이 해제·해지되거나 약정대로 건설·양도하지 않음 · ${demolitionClawback("general")(d)}`,
+  },
+  "8_ra": {
+    ho: "8호 라목", label: "멸실 목적 — 개발사업시행자의 토지 조성·공급 사업",
+    requirement: "「도시개발법」 등 개발 관련 법령에 따른 사업시행자가 토지를 조성 또는 공급하는 사업을 위하여 해당 사업구역 내에서 멸실시킬 목적으로 취득",
+    from: "2027-01-01", fromBasis: ACQUISITION_28_2.ADDENDA_37060, clawback: demolitionClawback("ra"),
   },
   "9": {
     ho: "9호", label: "시공자 — 공사대금으로 받은 미분양 주택",
@@ -240,8 +256,8 @@ export const ACQUIRED_HOUSE_EXCLUSION_CLAUSES: Record<AcquiredHouseExclusionCode
   },
   "16": {
     ho: "16호", label: "기업구조조정 부동산투자회사 — 수도권 외 준공 후 미분양 아파트",
-    requirement: "기업구조조정 부동산투자회사가 2024.3.28.~2026.12.31. 최초로 유상승계취득하는 수도권 외 사용검사 후 미분양 아파트",
-    from: "2024-03-28", fromBasis: ACQUISITION_28_2.ADDENDA_34528, until: "2026-12-31",
+    requirement: "기업구조조정 부동산투자회사가 2024.3.28.~2027.12.31. 최초로 유상승계취득하는 수도권 외 사용검사 후 미분양 아파트",
+    from: "2024-03-28", fromBasis: ACQUISITION_28_2.ADDENDA_34528, until: "2027-12-31",
     check: (c) =>
       c.isMetropolitanRegion === false
         ? undefined
@@ -250,10 +266,15 @@ export const ACQUIRED_HOUSE_EXCLUSION_CLAUSES: Record<AcquiredHouseExclusionCode
           : "수도권 소재 아파트는 해당하지 않습니다",
   },
   "18": {
-    ho: "18호", label: "인구감소지역 — 임대주택 등록용 취득 (2026년)",
-    requirement: "2026.1.1.~2026.12.31. 인구감소지역에서 취득하고 60일 이내 임대주택으로 등록(임대사업자가 아니면 60일 이내 사업자 등록 후 임대주택 등록)",
-    from: "2026-01-01", fromBasis: ACQUISITION_28_2.ADDENDA_36043, until: "2026-12-31",
+    ho: "18호", label: "인구감소지역 — 임대주택 등록용 취득 (2026~2027년)",
+    requirement: "2026.1.1.~2027.12.31. 인구감소지역에서 취득하고 60일 이내 임대주택으로 등록(임대사업자가 아니면 60일 이내 사업자 등록 후 임대주택 등록)",
+    from: "2026-01-01", fromBasis: ACQUISITION_28_2.ADDENDA_36043, until: "2027-12-31",
     clawback: () => "임대의무기간에 임대 외 용도로 사용·매각·증여하거나, 허용 사유가 아닌 사유로 임대사업자 등록이 말소",
+  },
+  "19": {
+    ho: "19호", label: "공항소음 매수청구 — 공항시설관리자·공항개발사업시행자",
+    requirement: "「공항소음 방지 및 소음대책지역 지원에 관한 법률」 §15의2에 따른 구분소유권 매수청구에 따라 공항시설관리자나 공항개발사업시행자가 취득",
+    from: "2027-01-01", fromBasis: ACQUISITION_28_2.ADDENDA_37060,
   },
 };
 
