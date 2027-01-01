@@ -38,6 +38,9 @@ import {
   type SpecialHouseExclusionInput,
 } from "./transfer-reductions/unsold-hybrid-p5";
 import { isPresaleRightCounted } from "./multi-house-surcharge-count";
+import { isTaxIncentiveRentalSaleDeadlinePassed } from "./multi-house-surcharge-count";
+import { taxIncentiveRentalSaleDeadlineNotice } from "./rental-2ho-notices";
+import { houseLabel } from "./rental-cancellation-deeming";
 import type {
   HouseCountExclusionRules,
   HouseInfo,
@@ -121,7 +124,16 @@ export function withTaxIncentiveRental3hoNotice(
   const targets = rental3hoTargets(houses, declarations, transferDate, sellingHouseId);
   if (targets.length === 0) return result;
   if (judge(flipToUnsold(houses, targets)).surchargeApplicable) return result;
-  return { ...result, warnings: [...result.warnings, TAX_INCENTIVE_RENTAL_3HO_UNCONFIRMED_NOTICE] };
+  return { ...result, warnings: [...result.warnings, ...rental3hoNotices(targets, houses, transferDate, sellingHouseId)] };
+}
+
+/** 대상 행의 고지 — 조특법 양도기한이 지난 행은 임대 사실을 입력해도 3호가 아니므로 입력 안내 대신 기한을 알린다. */
+function rental3hoNotices(targets: HouseInfo[], houses: HouseInfo[], transferDate: Date, sellingHouseId: string): string[] {
+  const passed = targets.filter((h) => isTaxIncentiveRentalSaleDeadlinePassed(h, transferDate));
+  return [
+    ...(passed.length < targets.length ? [TAX_INCENTIVE_RENTAL_3HO_UNCONFIRMED_NOTICE] : []),
+    ...passed.map((h) => taxIncentiveRentalSaleDeadlineNotice(houseLabel(h, sellingHouseId, houses))),
+  ];
 }
 
 /** 대상 행만 5호 표시로 세운 명부 — 반사실 재판정용(`isGroupExcludable`에서 3호·5호 모두 무조건 배제). */
@@ -243,7 +255,7 @@ export function withTaxIncentiveHouseNotices(
     ...single,
     warnings: [
       ...single.warnings,
-      TAX_INCENTIVE_RENTAL_3HO_UNCONFIRMED_NOTICE,
+      ...rental3hoNotices(rental, houses, transferDate, sellingHouseId),
       house5hoUnconfirmedNotice(reasons),
       TAX_INCENTIVE_HOUSE_3HO_5HO_COMBINED_NOTICE,
     ],

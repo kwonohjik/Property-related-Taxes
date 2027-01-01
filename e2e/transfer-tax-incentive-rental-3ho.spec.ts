@@ -17,7 +17,7 @@ import { DIRECT_RESIDENCE } from "./_helpers/residence-direct";
 
 const GANGNAM = "1168010100";
 
-function seedForm() {
+function seedForm(transferDate: string) {
   return {
     state: {
       formData: {
@@ -35,7 +35,7 @@ function seedForm() {
             regionCode: GANGNAM,
           },
         ],
-        transferDate: "2026-08-01",
+        transferDate,
         contractTotalPrice: "1,500,000,000",
         householdHousingCount: "2",
         isOneHousehold: true,
@@ -64,13 +64,39 @@ function seedForm() {
   };
 }
 
-async function openHolding(page: Page) {
+async function openHolding(page: Page, transferDate = "2026-08-01") {
   await page.goto("/calc/transfer-tax");
   await page.getByRole("heading", { name: "양도소득세 계산기" }).waitFor();
-  await page.evaluate((s) => sessionStorage.setItem("transfer-tax-wizard", JSON.stringify(s)), seedForm());
+  await page.evaluate((s) => sessionStorage.setItem("transfer-tax-wizard", JSON.stringify(s)), seedForm(transferDate));
   await page.reload();
   await page.getByRole("heading", { name: "양도소득세 계산기" }).waitFor();
   await page.getByRole("button", { name: "보유 상황" }).first().click();
+}
+
+/** 양도 주택 3호 칸을 켜고 임대개시일 2020-08-01 · 국민주택을 넣은 뒤 계산한다 */
+async function declareAndCalc(page: Page) {
+  const card = page.getByTestId("selling-tax-incentive-rental-toggle");
+  await expect(card).toBeVisible();
+  await card.getByRole("switch", { name: /^양도 주택이 조특법 감면 임대주택/ }).click();
+  // PR-2 Q-3 — 「임대기간 (년)」 대신 임대개시일(양도 2026-08-01까지 6년)
+  const period = card.getByTestId("selling-tax-incentive-period");
+  await period.getByRole("textbox", { name: "연도" }).first().fill("2020");
+  await period.getByRole("textbox", { name: "월" }).first().fill("8");
+  await period.getByRole("textbox", { name: "일" }).first().fill("1");
+  await card.getByRole("switch", { name: /^국민주택/ }).click();
+
+  for (const step of ["감면·공제", "가산세"]) {
+    await page.getByRole("button", { name: step }).first().click();
+  }
+  const calcResponse = page.waitForResponse(
+    (r) => r.url().includes("/api/calc/transfer") && r.request().method() === "POST",
+    { timeout: 30_000 },
+  );
+  await page.getByRole("button", { name: /계산하기/ }).click();
+  const resp = await calcResponse;
+  const errText = resp.ok() ? "" : (await resp.text()).slice(0, 600);
+  expect(resp.ok(), `계산 API 비정상 응답 ${resp.status()} ${errText}`).toBe(true);
+  return resp;
 }
 
 test.describe("§167의3①3호 감면대상장기임대주택 — 입력 → 요청 → 결과", () => {
@@ -78,27 +104,7 @@ test.describe("§167의3①3호 감면대상장기임대주택 — 입력 → �
     test.setTimeout(90_000);
     await openHolding(page);
 
-    const card = page.getByTestId("selling-tax-incentive-rental-toggle");
-    await expect(card).toBeVisible();
-    await card.getByRole("switch", { name: /^양도 주택이 조특법 감면 임대주택/ }).click();
-    // PR-2 Q-3 — 「임대기간 (년)」 대신 임대개시일(양도 2026-08-01까지 6년)
-    const period = card.getByTestId("selling-tax-incentive-period");
-    await period.getByRole("textbox", { name: "연도" }).first().fill("2020");
-    await period.getByRole("textbox", { name: "월" }).first().fill("8");
-    await period.getByRole("textbox", { name: "일" }).first().fill("1");
-    await card.getByRole("switch", { name: /^국민주택/ }).click();
-
-    for (const step of ["감면·공제", "가산세"]) {
-      await page.getByRole("button", { name: step }).first().click();
-    }
-    const calcResponse = page.waitForResponse(
-      (r) => r.url().includes("/api/calc/transfer") && r.request().method() === "POST",
-      { timeout: 30_000 },
-    );
-    await page.getByRole("button", { name: /계산하기/ }).click();
-    const resp = await calcResponse;
-    const errText = resp.ok() ? "" : (await resp.text()).slice(0, 600);
-    expect(resp.ok(), `계산 API 비정상 응답 ${resp.status()} ${errText}`).toBe(true);
+    const resp = await declareAndCalc(page);
 
     const sent = resp.request().postDataJSON() as { houses?: Record<string, unknown>[] };
     expect(sent.houses?.[0]).toMatchObject({
@@ -113,5 +119,15 @@ test.describe("§167의3①3호 감면대상장기임대주택 — 입력 → �
     const reasons = (body.data.result.multiHouseSurchargeEvaluation?.exclusionReasons ?? []) as { type: string }[];
     expect(reasons.map((r) => r.type)).toEqual(["tax_incentive_rental"]);
     await expect(page.getByText("조특법 감면 임대주택", { exact: true }).first()).toBeVisible();
+  });
+
+  test("조특법 양도기한(2031.12.31.)이 지난 양도는 3호를 선언해도 중과이고, 결과에 기한 경과를 알린다", async ({ page }) => {
+    test.setTimeout(90_000);
+    await openHolding(page, "2032-01-05");
+    const resp = await declareAndCalc(page);
+    const ev = (await resp.json()).data.result.multiHouseSurchargeEvaluation;
+    expect(ev.exclusionReasons).toEqual([]);
+    expect(ev.surchargeApplicable).toBe(true);
+    await expect(page.getByText(/조특법 감면 임대주택의 양도기한.*지난 양도일이라/).first()).toBeVisible();
   });
 });

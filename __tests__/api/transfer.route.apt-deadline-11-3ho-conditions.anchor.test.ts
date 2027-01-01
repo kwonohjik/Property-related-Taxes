@@ -356,18 +356,27 @@ describe("⑪3호 조건 — 감면대상장기임대주택(3호 후단) 경로"
       },
     });
 
+  // 강남 아파트라 2030.1.1.부터는 조특법 양도기한(수도권 아파트 2029.12.31.)이 먼저 3호를 닫는다 — ⑪ 조건은 그 전 양도일로 본다.
   it("C3-i1 인가 기한 뒤 → 3호 불인정(중과) / 기한 앞 → 배제 / 인가 모름 → 중과 + 고지 / 수용 예 → 배제", async () => {
-    const late = await single(tir(HAS({ relocationAuthorizationDate: "2028-03-01", relocationAnnouncementDate: "2033-05-01" }), "2030-01-01"));
-    const early = await single(tir(HAS({ relocationAuthorizationDate: "2027-06-01", relocationAnnouncementDate: "2033-05-01" }), "2030-01-01"));
-    const unknown = await single(tir(HAS({ relocationAnnouncementDate: "2033-05-01" }), "2030-01-01"));
-    const exprop = await single(
-      tir(HAS({ relocationAuthorizationDate: "2027-06-01", relocationAnnouncementDate: "2033-05-01", relocationExpropriationTransfer: true }), "2035-01-01"),
-    );
+    const late = await single(tir(HAS({ relocationAuthorizationDate: "2028-03-01", relocationAnnouncementDate: "2033-05-01" }), "2029-06-01"));
+    const early = await single(tir(HAS({ relocationAuthorizationDate: "2027-06-01", relocationAnnouncementDate: "2033-05-01" }), "2029-06-01"));
+    const unknown = await single(tir(HAS({ relocationAnnouncementDate: "2033-05-01" }), "2029-06-01"));
+    // 이전고시일 + 1년(2029-05-01)이 지난 양도 — 수용이면 기한 안으로 본다
+    const ended = { relocationAuthorizationDate: "2027-06-01", relocationAnnouncementDate: "2028-05-01" };
+    const exprop = await single(tir(HAS({ ...ended, relocationExpropriationTransfer: true }), "2029-12-31"));
+    const notExprop = await single(tir(HAS({ ...ended, relocationExpropriationTransfer: false }), "2029-12-31"));
     expect(late.surcharge).toBe(true);
     expect(early.surcharge).toBe(false);
     expect(unknown.surcharge).toBe(true);
     expect(has(unknown.mhWarnings, AUTH_NOTICE)).toBe(true);
     expect(exprop.surcharge).toBe(false);
+    expect(notExprop.surcharge).toBe(true);
+  });
+
+  it("C3-i2 ⑪ 기한이 남았어도 조특법 양도기한(수도권 아파트 2029.12.31.)이 지나면 3호가 아니다", async () => {
+    const ext = HAS({ relocationAuthorizationDate: "2027-06-01", relocationAnnouncementDate: "2033-05-01" });
+    expect((await single(tir(ext, "2029-12-31"))).surcharge).toBe(false);
+    expect((await single(tir(ext, "2030-01-01"))).surcharge).toBe(true);
   });
 });
 

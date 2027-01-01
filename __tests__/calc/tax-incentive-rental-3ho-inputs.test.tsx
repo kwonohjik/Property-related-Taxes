@@ -60,6 +60,8 @@ describe("⑤ 양도 주택 3호 섹션", () => {
     expect(sw("국민주택")).not.toBeNull();
     expect(sw("임대주택이 아파트")).not.toBeNull();
     expect(screen.queryByTestId("tax-incentive-rental-apt-gate-selling")).toBeNull();
+    // 조특법 양도기한 — 지나면 3호가 아니다
+    expect(screen.getByText(/2031\.12\.31\.\(수도권 소재 아파트는 2029\.12\.31\.\)까지 양도해야 감면되는 주택/)).toBeTruthy();
 
     rerender(
       <SellingHouseTaxIncentiveRentalSection
