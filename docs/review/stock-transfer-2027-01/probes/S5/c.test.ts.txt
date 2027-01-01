@@ -1,0 +1,49 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(true),
+}));
+import { stubFetch, item } from "./helpers";
+import { callStockTransferTaxAPI, callStockTransferTaxAggregateAPI } from "@/lib/calc/stock-transfer-tax-api";
+import { validateAllSteps, validateFilingItems } from "@/lib/calc/stock-transfer-tax-validate";
+import { buildStockAggregateSession } from "@/lib/calc/stock-aggregate-entry";
+import { buildOtherAssetCandidates } from "@/lib/calc/cross-104-5-history";
+import { recalcOtherAsset } from "@/lib/calc/cross-104-5-recalc";
+import { createInitialStockFormData } from "@/lib/stores/calc-wizard-stock-store";
+
+const fg = () => ({ ...createInitialStockFormData(), securityName: "F", marketType: "foreign_stock" as const, yearsResidentInKorea: "7", isListedForeignCorp: true, fgCountryCode: "US", acquisitionDate: "2025-01-05", transferDate: "2026-04-10", shareCount: "100", perShareTransferPriceForeign: "2000", transferCurrencyCode: "USD", transferExchangeRate: "1500", perShareAcquisitionPriceForeign: "800", acquisitionCurrencyCode: "USD", acquisitionExchangeRate: "1250", filingDate: "2026-05-01" });
+const rec = (id: string, input: object, result: object) => ({ id, taxType: "stock_transfer", inputData: input, resultData: result, clientId: null, title: id }) as never;
+
+it("P4b real flow: history aggregate domestic + foreign", async () => {
+  stubFetch();
+  const dom = item({ filingType: "preliminary", filingDate: "2026-08-20" });
+  const f = fg();
+  console.log("v", JSON.stringify([validateAllSteps(dom), validateAllSteps(f)]));
+  const rd = await callStockTransferTaxAPI(dom);
+  const rf = await callStockTransferTaxAPI(f);
+  console.log("dom calc", rd.calculatedTax, rd.localIncomeTax, "fg calc", rf.calculatedTax, rf.localIncomeTax);
+  const s = buildStockAggregateSession([rec("d", dom, rd), rec("f", f, rf)]);
+  const forms = [...s.savedItems, s.formData];
+  console.log("prefill", s.formData.preliminaryPaidTax, s.formData.preliminaryPaidLocalTax, JSON.stringify(validateFilingItems(forms)));
+  const agg = await callStockTransferTaxAggregateAPI(forms);
+  console.log("agg", agg.totalCalculatedTax, agg.totalFinalTax, agg.totalLocalIncomeTax, JSON.stringify(agg.settlement));
+});
+
+it("P3 §94② deadline", async () => {
+  stubFetch();
+  const f = item({ filingType: "preliminary", isQualifyingBlockShareholder: true, blockShareholderRealEstateRatio: "60", blockShareholderOwnershipRatio: "60", aggregationFirstTransferDate: "2026-03-10", cumulativeTransferRatio: "60" } as never);
+  console.log("v", JSON.stringify(validateAllSteps(f)));
+  try {
+    const r = await callStockTransferTaxAPI(f);
+    console.log("result", r.taxCategory, r.basicDeductionGroup, r.appliedSection94, r.calculatedTax);
+  } catch (e) { console.log("err", (e as Error).message); }
+});
+
+it("P6 recalc multi / foreign history", async () => {
+  stubFetch();
+  const multi = rec("m", { __multiStock: true, items: [item(), item()] }, { items: [] });
+  try { console.log(await recalcOtherAsset(multi)); } catch (e) { console.log("multi recalc err:", (e as Error).message.slice(0, 300)); }
+  const rf = await callStockTransferTaxAPI(fg());
+  console.log(buildOtherAssetCandidates([rec("f", fg(), rf)]).map((c) => [c.record.id, c.extract]));
+});

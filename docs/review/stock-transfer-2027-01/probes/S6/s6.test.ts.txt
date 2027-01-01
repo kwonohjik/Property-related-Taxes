@@ -1,0 +1,74 @@
+import { describe, it } from "vitest";
+import { NextRequest } from "next/server";
+import { POST } from "@/app/api/calc/stock-transfer/route";
+import { normalizeStockFormData } from "@/lib/stores/calc-wizard-stock-normalize";
+import { createInitialStockFormData } from "@/lib/stores/calc-wizard-stock-form";
+import { validateAllSteps } from "@/lib/calc/stock-transfer-tax-validate";
+import { buildStockTransferApiBody } from "@/lib/calc/stock-transfer-tax-api";
+import { calcPreliminaryDeadline } from "@/lib/calc/stock-filing-type";
+import { judgeSplitSalePeriods } from "@/lib/calc/stock-split-sale-period-gate";
+import { filterPriorStockTransferCandidates, aggregatePriorStockTransfers } from "@/lib/calc/stock-prior-transfer-lookup";
+
+const base = (o: Record<string, unknown>) =>
+  normalizeStockFormData({
+    ...createInitialStockFormData(),
+    securityName: "테스트",
+    marketType: "unlisted",
+    priorYearEndDate: "2025-12-31",
+    isMajorShareholder: true,
+    selfShareRatio: "70",
+    totalIssuedShares: "1000",
+    shareCount: "600",
+    acquisitionDate: "2015-03-01",
+    transferDate: "2026-03-10",
+    transferActualInputMode: "total",
+    transferTotalPrice: "1000000000",
+    acquisitionMode: "actual",
+    acquisitionActualInputMode: "total",
+    acquisitionTotalPrice: "400000000",
+    filingType: "preliminary",
+    filingDate: "2026-05-30",
+    ...o,
+  });
+
+async function run(label: string, o: Record<string, unknown>) {
+  const f = base(o);
+  const errs = validateAllSteps(f).filter((e) => e.severity === "error");
+  const body = buildStockTransferApiBody(f);
+  const res = await POST(new NextRequest("http://localhost/api/calc/stock-transfer", { method: "POST", body: JSON.stringify(body) }));
+  const j = await res.json();
+  const r = j.result;
+  console.log(label, JSON.stringify({
+    v: errs.map((e) => e.field), status: res.status, issues: j.issues?.map((i: any) => i.path.join(".") + " " + i.message) ?? j.error,
+    ...(r && { cat: r.taxCategory, s94: r.appliedSection94, ex: r.isExempt, inc: r.transferIncome, base: r.taxBase, tax: r.calculatedTax, fin: r.finalTax, loc: r.localIncomeTax, acq: r.acquisitionPrice, cd: r.carryoverDetail?.outcome }),
+  }));
+  return r;
+}
+
+const RA = { isHeavyRealEstateForRate: true };
+
+describe("S6", () => {
+  it("carryover §94② vs other_asset", async () => {
+    const co = { ...RA, acquisitionCause: "carryover_gift", acquisitionDate: "2025-06-01", donorRelation: "spouse", donorAcquisitionDate: "2010-01-01", donorAcquisitionMethod: "actual", donorAcquisitionPrice: "100000" };
+    await run("CO-unlisted+라목", co);
+    await run("CO-other_asset+라목", { ...co, marketType: "other_asset" });
+  });
+  it("deadline §94②", () => {
+    console.log("DL unlisted+라목 2026-03-10", calcPreliminaryDeadline("2026-03-10", "unlisted"), "other_asset", calcPreliminaryDeadline("2026-03-10", "other_asset"));
+    console.log("SPLIT", JSON.stringify(judgeSplitSalePeriods({ saleDates: ["2026-02-10", "2026-05-10"], marketType: "unlisted", filingType: "preliminary" })), JSON.stringify(judgeSplitSalePeriods({ saleDates: ["2026-02-10", "2026-05-10"], marketType: "other_asset", filingType: "preliminary" })));
+  });
+  it("prior exempt", async () => {
+    const r = await run("PRIOR-exempt", { marketType: "kosdaq", isMajorShareholder: false, selfShareRatio: "0.5", selfMarketCap: "100000000", isOnMarketTransaction: true, shareCount: "300", totalIssuedShares: "1000000", transferDate: "2025-05-01", priorYearEndDate: "2024-12-31" });
+    const rec: any = { id: "a", taxType: "stock_transfer", clientId: null, createdAt: "2025-05-02", title: "t", inputData: { securityName: "테스트", transferDate: "2025-05-01", shareCount: "300" }, resultData: r };
+    const { candidates } = filterPriorStockTransferCandidates([rec], { transferDate: new Date("2026-03-10"), securityName: "테스트", clientId: null });
+    console.log("AGG", JSON.stringify(aggregatePriorStockTransfers(candidates)));
+  });
+});
+describe("S6-B", () => {
+  it("168-2 exempt prior", async () => {
+    const da = { isQualifyingBlockShareholder: true, blockShareholderRealEstateRatio: "65", blockShareholderOwnershipRatio: "70", cumulativeTransferRatio: "70", aggregationFirstTransferDate: "2025-05-01",
+      priorTransferPrice: "1000000000", priorAcquisitionPrice: "400000000", priorExpenses: "0", priorShareCount: "300", shareCount: "300", transferDate: "2026-03-10" };
+    await run("DA-priorTax0", da);
+    await run("DA-priorTax=modal", { ...da, priorMajorShareholderTax: "119500000" });
+  });
+});

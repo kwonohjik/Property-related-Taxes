@@ -1,0 +1,17 @@
+import { describe, it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { run, base, lot, trn } from "./_h";
+const split = (o: any) => base({ lotsMode: "split", costAllocationMethod: "specific", ...o });
+const lotsOnly = (o: any) => base({ lotsMode: "single", acquisitionActualInputMode: "lots", transferActualInputMode: "per_share", acquisitionDate: "2024-01-10", costAllocationMethod: "specific", ...o });
+const S = "__synth_single_transfer__";
+describe("S4r", () => {
+  it("specific future lot", async () => {
+    const r = await run("R1 split 개별법: 3/2 매도에 5/4 취득분 배정", split({ acquisitionLots: [lot("a1", "2024-01-10", "1000", "100000"), lot("a2", "2026-05-04", "1000", "100000")], transferLots: [trn("t1", "2026-03-02", "1000", "200000"), trn("t2", "2026-06-01", "1000", "200000")], specificMatchings: [{ transferLotId: "t1", acquisitionLotId: "a2", shareCount: "1000" }, { transferLotId: "t2", acquisitionLotId: "a1", shareCount: "1000" }] }));
+    console.log("R1w", JSON.stringify(r.warnings));
+    const r2 = await run("R2 lots-only 개별법: 양도일 뒤 취득분 배정", lotsOnly({ acquisitionLots: [lot("a1", "2024-01-10", "500", "100000"), lot("a0", "2025-01-10", "500", "100000"), lot("a2", "2026-07-01", "1000", "100000")], transferDate: "2026-03-02", shareCount: "1000", perShareTransferPrice: "200000", specificMatchings: [{ transferLotId: S, acquisitionLotId: "a2", shareCount: "1000" }] }));
+    console.log("R2w", JSON.stringify(r2.warnings));
+  });
+});

@@ -1,0 +1,66 @@
+/** @vitest-environment jsdom */
+import React, { useState } from "react";
+import { it, vi, afterEach } from "vitest";
+import { render, cleanup, fireEvent, waitFor } from "@testing-library/react";
+const close = (iso: string) => (iso === "2026-06-08" ? 50000 : 80000);
+vi.mock("@/lib/kiwoom/tr/ka10001", () => ({ fetchStockInfo: vi.fn(async ({ stockCode }: any) => ({ stockCode, stockName: "X", marketType: "kosdaq", marketCap: 1, listedShares: 1, tradingHalt: false, adminIssue: false })) }));
+vi.mock("@/lib/kiwoom/tr/ka10081", () => ({ fetchDailyChart: vi.fn(async ({ baseDateIso, fromDateIso }: any) => { const out: any[] = []; const d = new Date(fromDateIso + "T00:00:00Z"); for (; d.toISOString().slice(0, 10) <= baseDateIso; d.setUTCDate(d.getUTCDate() + 1)) { const i = d.toISOString().slice(0, 10); if (![0, 6].includes(d.getUTCDay()) && !["2026-06-03", "2026-05-25", "2026-07-17", "2026-05-05", "2026-05-01"].includes(i)) out.push({ date: i, close: close(i) }); } return out; }) }));
+import { POST as P1 } from "@/app/api/kiwoom/transfer-1month/route";
+import { Pre1MonthClosingPriceTable } from "@/components/calc/stock-transfer/Pre1MonthClosingPriceTable";
+import { MajorShareholderBlock } from "@/components/calc/stock-transfer/MajorShareholderBlock";
+import { SplitLotsBlock } from "@/components/calc/stock-transfer/SplitLotsBlock";
+import { ExitTaxSettlementBlock } from "@/components/calc/stock-transfer/ExitTaxSettlementBlock";
+import { ForeignUnsupportedNotice } from "@/components/calc/transfer/foreign/ForeignUnsupportedNotice";
+import { DateInput } from "@/components/ui/date-input";
+import { Step1 } from "@/app/calc/stock-transfer-tax/steps/Step1";
+import { resolveValuationAnchor, buildOneMonthBeforeSlots } from "@/lib/kiwoom/calendar";
+import { KRX_HOLIDAYS_2020_2026 as K } from "@/lib/kiwoom/data/krx-holidays-2020-2026";
+import { PUBLIC_HOLIDAYS_KR as P } from "@/lib/tax-engine/data/public-holidays-kr";
+import { log, mk, run, A, T } from "./h";
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+let cur: any;
+function Host({ init, C }: any) { const [f, set] = useState(init); cur = f; return <C form={f} onChange={(p: any) => set((s: any) => ({ ...s, ...p }))} />; }
+it("N-02", () => {
+  for (const m of ["other_asset", "unlisted"]) { const { container } = render(<Host init={mk({ marketType: m, isHeavyRealEstateForRate: m === "other_asset" })} C={Step1} />); const t = container.textContent!; log("N-02 Step1", m, t.length, "토글문구", t.includes("대주주 여부") , t.match(/.{0,30}토글로 직접.{0,30}/)?.[0] ?? "-"); cleanup(); }
+  const { container } = render(<Host init={mk({ marketType: "other_asset" })} C={MajorShareholderBlock} />); log("N-02 block direct", container.textContent!.match(/.{0,60}토글로 직접.{0,30}/)?.[0] ?? "-");
+});
+it("N-07", async () => {
+  for (const d of ["2027-01-01", "2027-02-08", "2027-02-09", "2027-03-01", "2026-07-17", "2026-06-08", "2026-10-02", "2025-01-27", "2026-08-17"]) { const s = buildOneMonthBeforeSlots(d); log("N-07", d, resolveValuationAnchor(d), s[0], s.at(-1)); }
+  const wd = (i: string) => ![0, 6].includes(new Date(i + "T00:00:00Z").getUTCDay());
+  const pub = Object.keys(P).filter((d) => d >= "2020" && d < "2027" && wd(d));
+  log("N-07 missing in KRX", pub.filter((d) => !K.has(d)).map((d) => d + P[d]), "extra", [...K].filter((d) => !P[d]));
+  const { container } = render(<Host init={mk({ marketType: "kosdaq", securityCode: "111111", transferDate: "2027-02-09", transferStdInputMode: "daily", acquisitionMode: "estimated" })} C={(p: any) => <Pre1MonthClosingPriceTable {...p} axis="transfer" />} />);
+  log("N-07 table 2027-02-09", container.textContent!.slice(0, 220)); cleanup();
+  // 2026-06-08 (개장일) 제외 여부 — 키움 조회 경로
+  const r = await (await P1(new Request("http://x", { method: "POST", body: JSON.stringify({ stockCode: "111111", transferDate: "2026-06-10" }) }))).json(); const i = r.slotDates?.indexOf("2026-06-08");
+  log("N-07 auto 2026-06-10", { avg: r.average, days: r.tradingDays, c: r.closingPrices?.[i], l: r.weekendLabels?.[i], keys: Object.keys(r) });
+  const q = buildOneMonthBeforeSlots("2026-06-10").filter((d) => wd(d) && !["2026-06-03", "2026-05-25"].includes(d)); log("   expect", q.length, Math.floor(q.reduce((s, d) => s + close(d), 0) / q.length));
+  for (const a of [r.average, Math.floor(q.reduce((s, d) => s + close(d), 0) / q.length)]) await run(`   est tax avg ${a}`, mk({ marketType: "kosdaq", securityCode: "111111", transferDate: "2026-06-10", acquisitionMode: "estimated", transferDatePriceAvg1Month: String(a), acquisitionDatePriceAvg1Month: "20000" }));
+});
+it("N-08", async () => {
+  vi.stubGlobal("fetch", async (u: string) => new Response(JSON.stringify(String(u).includes("search-by-name") ? { matches: [{ stockCode: "222222", stockName: "새종목", marketCode: "0", marketName: "KOSDAQ", marketTypeStore: "kosdaq", tradingHalt: false, adminIssue: false }] } : {}), { status: 200 }));
+  const init = mk({ securityName: "옛종목", securityCode: "111111", marketType: "kosdaq", selfShareRatio: "0.5", selfMarketCap: "6000000000", totalIssuedShares: "1000000", selfShareRatioMode: "shares", selfOwnedShares: "5000", isMajorShareholder: true, isOnMarketTransaction: true });
+  const { container, getByText } = render(<Host init={init} C={Step1} />);
+  const inp = [...container.querySelectorAll("input")].find((x) => x.value === "옛종목")!; fireEvent.focus(inp); fireEvent.change(inp, { target: { value: "새" } });
+  await waitFor(() => getByText("새종목"), { timeout: 2000 }); const el = getByText("새종목"); fireEvent.mouseDown(el); fireEvent.click(el);
+  log("N-08", cur.securityName, cur.securityCode, { tot: cur.totalIssuedShares, cap: cur.selfMarketCap, own: cur.selfOwnedShares, ratio: cur.selfShareRatio, major: cur.isMajorShareholder }, container.textContent!.match(/.{0,20}이전 종목.{0,30}/)?.[0] ?? "안내 없음");
+  await run("N-08 stale", cur); await run("N-08 cap 1e8", { ...cur, selfMarketCap: "100000000", isMajorShareholder: false });
+});
+it("N-09", async () => {
+  const em: string[] = []; const H = () => { const [v, s] = useState("2021-03-02"); return <DateInput value={v} onChange={(x) => { em.push(x); s(x); }} />; };
+  const { container } = render(<H />); const g = (l: string) => container.querySelector(`input[aria-label="${l}"]`)!;
+  fireEvent.change(g("월"), { target: { value: "0" } }); fireEvent.change(g("월"), { target: { value: "07" } }); em.push("|"); fireEvent.change(g("일"), { target: { value: "0" } }); fireEvent.change(g("일"), { target: { value: "05" } }); log("N-09 emits", em);
+  for (const d of ["2026-00-05", "2026-03-00"]) await run(`N-09 left ${d}`, mk({ transferDate: d }));
+});
+it("N-13 16 17", () => {
+  let c = render(<Host init={mk({ lotsMode: "split", costAllocationMethod: "moving_avg", acquisitionLots: [A("a", "2022-01-03", 1000, 10000), A("b", "2026-06-01", 1000, 30000)], transferLots: [T("t", "2026-03-05", 1000, 50000)] })} C={SplitLotsBlock} />).container;
+  log("N-13", c.textContent!.match(/전체 매수 건.{0,60}/g), c.textContent!.match(/가중평균 단가: .{0,12}/g)); cleanup();
+  c = render(<ForeignUnsupportedNotice />).container; log("N-16", c.textContent!.match(/외화를 차입.{0,160}/)?.[0]!); cleanup();
+  c = render(<Host init={mk({ marketType: "exit_tax" })} C={ExitTaxSettlementBlock} />).container; log("N-17", c.textContent!.match(/납부유예 후.{0,120}/)?.[0]!, "|", c.textContent!.match(/해외에서 실제 주식.{0,20}/)?.[0]!, "| N-18 2년:", /2년/.test(c.textContent!), "경정청구", /경정청구/.test(c.textContent!));
+});
+it("N-13 engine / N-03 da / N-10 reduction", async () => {
+  await run("N-13 moving", mk({ lotsMode: "split", costAllocationMethod: "moving_avg", acquisitionLots: [A("a", "2022-01-03", 1000, 10000), A("b", "2026-06-01", 1000, 30000)], transferLots: [T("t", "2026-03-05", 1000, 50000)] }));
+  const DA = { marketType: "other_asset", isQualifyingBlockShareholder: true, blockShareholderRealEstateRatio: "60", blockShareholderOwnershipRatio: "70", cumulativeTransferRatio: "55", aggregationFirstTransferDate: "2026-03-05" };
+  for (const p of ["4000", "30000"]) await run(`N-03 da ${p}`, mk({ ...DA, lotsMode: "split", costAllocationMethod: "fifo", transferLots: [T("t", "2026-03-05", 20000, 50000)], acquisitionLots: [A("a", "2025-09-01", 20000, 20000, { acquisitionCause: "carryover_gift", donorAcquisitionDate: "2015-01-05", donorRelation: "spouse", donorAcquisitionPrice: p })] }));
+  await run("N-10 split 감자", mk({ lotsMode: "split", costAllocationMethod: "fifo", acquisitionLots: [A("a", "2022-02-07", 2000, 20000)], transferLots: [T("t", "2026-03-05", 2000, 80000)], capitalAdjustments: [{ type: "reduction_proportional", eventDate: "2024-06-03", ratio: "0.5", notes: "" }] }));
+});

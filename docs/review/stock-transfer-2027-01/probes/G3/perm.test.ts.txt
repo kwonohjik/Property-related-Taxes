@@ -1,0 +1,16 @@
+import { it } from "vitest";
+import { form, post, baseForm, log } from "./_h";
+import { buildStockTransferApiBody } from "@/lib/calc/stock-transfer-tax-api";
+/* eslint-disable @typescript-eslint/no-explicit-any */
+let s = 12345; const R = () => (s = (s * 1103515245 + 12345) % 2147483648) / 2147483648; const P = <T,>(a: T[]) => a[Math.floor(R() * a.length)];
+const gen = (i: number) => { const m = P(["kospi", "kosdaq", "unlisted", "other_asset", "foreign_stock"]); const q = P([100, 777, 1000]); const sale = P([5e7, 1e8, 333333333, 9e8]); const ratio = P([0.2, 0.7, 1.4]);
+  const base: any = { ...baseForm, securityName: "S" + i, marketType: m, filingType: "final", filingDate: "2027-05-31", isOnMarketTransaction: false, isMajorShareholder: P([true, false]), isSmallMediumEnterprise: P([true, false]), shareCount: String(q), transferTotalPrice: String(sale), acquisitionActualInputMode: "total", acquisitionTotalPrice: String(Math.floor(sale * ratio)), perShareAcquisitionPrice: "", acquisitionDate: P(["2020-01-05", "2026-02-01"]), transferDate: P(["2026-03-10", "2026-06-10", "2026-06-10", "2026-11-20"]), isHeavyRealEstateForRate: m === "other_asset", nblRatioOfCorpAssets: m === "other_asset" ? P(["", "60"]) : "" };
+  if (m === "foreign_stock") Object.assign(base, { yearsResidentInKorea: "10", isListedForeignCorp: P([true, false]), perShareTransferPriceForeign: String(Math.floor(sale / q / 1000)), transferExchangeRate: "1000", perShareAcquisitionPriceForeign: String(Math.floor(sale * ratio / q / 1000)), acquisitionExchangeRate: "1000", hasForeignTax: P([true, false]), foreignTaxPaidForeign: "1000", foreignTaxExchangeRate: "1000" });
+  return buildStockTransferApiBody(form(base)); };
+it("perm", async () => { let n = 0, bad = 0;
+  for (let k = 0; k < 1500; k++) { const items = Array.from({ length: P([2, 3, 4]) }, (_, i) => gen(i)); const a = await post({ items, deductionMode: "aggregate" }); const b = await post({ items: [...items].reverse(), deductionMode: "aggregate" }); n++;
+    if (a.status !== 200 || b.status !== 200) { log("ST", a.status, b.status, JSON.stringify(a.json).slice(0, 200)); continue; }
+    const g = (x: any) => ["totalTransferIncome", "totalTaxBase", "totalFinalTax", "totalLocalIncomeTax"].map((q) => x.json.result[q]); const ga = g(a), gb = g(b);
+    if (ga.some((v: any) => !Number.isFinite(v) || v < 0 && false)) log("NF", ga);
+    if (JSON.stringify(ga) !== JSON.stringify(gb)) { bad++; if (bad < 12 || Math.abs(ga[2] - gb[2]) > 100 && bad < 60) log("PERM", ga, gb, items.map((i: any) => [i.marketType, i.isMajorShareholder, i.isSmallMediumEnterprise, i.shareCount, i.transferTotalPrice, i.acquisitionTotalPrice, i.acquisitionDate, i.transferDate, i.nblRatioOfCorpAssets, i.hasForeignTax])); }
+  } log("N", n, "bad", bad); }, 900000);

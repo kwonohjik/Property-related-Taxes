@@ -1,0 +1,60 @@
+import { it } from "vitest";
+import { mk, run, post, log } from "./_h";
+import { buildRows, deriveColumns } from "@/components/calc/stock-transfer/StockFilingFormTableHelpers";
+import { validateFilingItems } from "@/lib/calc/stock-transfer-tax-validate";
+import { buildStockTransferApiBody } from "@/lib/calc/stock-transfer-tax-api";
+const num = (v: any) => (typeof v === "number" ? v : 0);
+function rowsOf(result: any, aggregate?: any) {
+  const { columns } = deriveColumns(result, aggregate);
+  return buildRows(result, columns, aggregate);
+}
+function single(name: string, r: any) {
+  const rows = rowsOf(r); const g = (p: string) => num(rows.find((x) => x.label.startsWith(p))?.values.total);
+  const bad: string[] = [];
+  if (g("07.") - g("11.") - g("14.") !== g("18.")) bad.push(`07-11-14=${g("07.") - g("11.") - g("14.")} ≠18 ${g("18.")}`);
+  if (Math.max(0, g("19.") - g("20.")) !== g("22.")) bad.push(`19-20≠22 ${g("19.")} ${g("20.")} ${g("22.")}`);
+  const cr = rows.filter((x) => /^25-/.test(x.label)).reduce((s, x) => s + num(x.values.total), 0);
+  const e29 = g("25.") - cr + g("26.") + g("27.") + g("28.");
+  if (Math.abs(e29 - g("29.")) > 10) bad.push(`25..28→${e29}≠29 ${g("29.")}`);
+  if (g("29.") + g("30.") !== g("31.")) bad.push("29+30≠31");
+  log("  [신고서]", name, "06:", rows.find((x) => x.label.startsWith("06."))?.values.total, "23:", rows.find((x) => x.label.startsWith("23."))?.values.total, "24:", g("24."), "25:", g("25."), bad.length ? "불일치 " + bad.join(" / ") : "일치");
+}
+async function multi(name: string, items: Record<string, unknown>[], extra: Record<string, unknown> = {}) {
+  const forms = items.map((i) => mk(i));
+  const v = validateFilingItems(forms as any);
+  const { status, j } = await post({ items: forms.map((f) => buildStockTransferApiBody(f)), deductionMode: "aggregate", ...extra });
+  const a = j.aggregated ?? j.result ?? j.aggregateResult;
+  if (status !== 200) return log(name, "⑧", JSON.stringify(v).slice(0, 300), status, JSON.stringify(j).slice(0, 600));
+  const agg = { items: a.items, aggregated: a };
+  const rows = rowsOf(a.items[a.items.length - 1], agg);
+  log("== " + name, "⑧", JSON.stringify(v).slice(0, 200), "총납부", a.totalFinalTax, a.totalLocalIncomeTax, "비교", JSON.stringify(a.otherAssetComparativeTax), "3억", JSON.stringify(a.majorProgressiveGroupTax));
+  for (const r of rows) {
+    const t = r.values.total; const cols = Object.entries(r.values).filter(([k]) => k !== "total").map(([, x]) => x);
+    if (typeof t !== "number") continue;
+    const s = cols.reduce((p: number, x) => p + num(x), 0);
+    if (s !== t) log("   합≠", r.label, "합계", t, "종목합", s, cols);
+  }
+  return a;
+}
+const unl = { marketType: "unlisted", selfMarketCap: "100000000", selfShareRatio: "1", isMajorShareholder: false };
+const short = { acquisitionDate: "2026-01-05" };
+const oa = { marketType: "other_asset", isHeavyRealEstateForRate: true, isMajorShareholder: false, selfShareRatio: "0", selfMarketCap: "0" };
+it("single", async () => {
+  for (const [n, o] of Object.entries({
+    대주주: {}, 대주주단기: short, 대주주단기중소: { ...short, isSmallMediumEnterprise: true },
+    비상장소액단기: { ...unl, ...short }, 비상장소액단기중소: { ...unl, ...short, isSmallMediumEnterprise: true }, 비상장대주주중소단기: { ...unl, ...short, selfShareRatio: "10", isMajorShareholder: true, isSmallMediumEnterprise: true },
+    기타자산단기: { ...oa, ...short }, 차손: { transferTotalPrice: "50000000" },
+    교환: { transferPriceMode: "exchange", exchangePropertyValue: "200000000", exchangeDebtRelief: "100000000" },
+    환산: { acquisitionMode: "estimated", transferDatePriceAvg1Month: "30000", acquisitionDatePriceAvg1Month: "10000", actualExpenses: "0" },
+    환산swap: { acquisitionMode: "estimated", transferDatePriceAvg1Month: "30000", acquisitionDatePriceAvg1Month: "1000", actualExpenses: "50000000" },
+    무신고: { filingViolation: "non_report" }, 전자: { isElectronicFiling: true },
+  })) { const x = await run(n, o as any); if (x?.r) single(n, x.r); }
+});
+it("multi", async () => {
+  await multi("기타자산 2건", [oa, { ...oa, transferDate: "2026-06-20" }]);
+  await multi("대주주 2건", [{}, { transferDate: "2026-06-20" }]);
+  await multi("대주주+비과세", [{}, { selfShareRatio: "0.1", selfMarketCap: "1", isMajorShareholder: false }]);
+  await multi("대주주+기타", [{}, oa]);
+  await multi("손익", [{}, { transferTotalPrice: "50000000" }]);
+  await multi("기타자산+nbl", [oa, { ...oa, nblRatioOfCorpAssets: "60" }]);
+});

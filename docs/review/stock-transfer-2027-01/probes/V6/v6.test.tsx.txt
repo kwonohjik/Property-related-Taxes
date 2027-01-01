@@ -1,0 +1,104 @@
+import { it } from "vitest";
+import { render, cleanup } from "@testing-library/react";
+import { NextRequest } from "next/server";
+import { writeFileSync, appendFileSync } from "node:fs";
+import { POST } from "@/app/api/calc/stock-transfer/route";
+import { buildStockTransferApiBody } from "@/lib/calc/stock-transfer-tax-api";
+import { validateAllSteps } from "@/lib/calc/stock-transfer-tax-validate";
+import { normalizeStockFormData } from "@/lib/stores/calc-wizard-stock-normalize";
+import { createInitialStockFormData } from "@/lib/stores/calc-wizard-stock-form";
+import { createEmptyExitTaxHolding, useStockTransferStore } from "@/lib/stores/calc-wizard-stock-store";
+import { StockSidebar } from "@/components/calc/stock-transfer/StockSidebar";
+import { ExitTaxSettlementBlock } from "@/components/calc/stock-transfer/ExitTaxSettlementBlock";
+import { ForeignStockPriceBlock } from "@/components/calc/stock-transfer/ForeignStockPriceBlock";
+import { StockTransferTaxResultView } from "@/components/calc/results/StockTransferTaxResultView";
+import { ExitTaxResultCard } from "@/components/calc/results/ExitTaxResultCard";
+import { ForeignStockResultCard } from "@/components/calc/results/ForeignStockResultCard";
+
+const OUT = "<임시 경로>";
+writeFileSync(OUT, "");
+const log = (...a: unknown[]) => appendFileSync(OUT, a.map((x) => (typeof x === "string" ? x : JSON.stringify(x))).join(" ") + "\n");
+const mk = (o: any) => normalizeStockFormData({ ...createInitialStockFormData(), securityName: "V", ...o } as any);
+async function post(body: unknown) {
+  const res = await POST(new NextRequest("http://localhost/api/calc/stock-transfer", { method: "POST", body: JSON.stringify(body), headers: { "content-type": "application/json" } }));
+  return { status: res.status, j: (await res.json()) as any };
+}
+async function run(f: any) {
+  const v = validateAllSteps(f).filter((e) => e.severity === "error").map((e) => e.message);
+  const body = JSON.parse(JSON.stringify(buildStockTransferApiBody(f)));
+  const { status, j } = await post(body);
+  return { v, body, status, j, r: j.result };
+}
+const side = (f: any, r: any) => { useStockTransferStore.setState({ formData: f, result: r, savedItems: [], aggregateResult: null } as any); const { container } = render(<StockSidebar currentStep={3} onStepClick={() => {}} />); const t = container.textContent; cleanup(); return t; };
+const card = (r: any) => { const { container } = render(r.taxCategory === "exit_tax" ? <ExitTaxResultCard result={r} /> : r.taxCategory === "foreign_stock" ? <ForeignStockResultCard result={r} /> : <StockTransferTaxResultView result={r} shareCount={1000} transferDate="2026-06-15" />); const t = container.textContent ?? ""; cleanup(); return t; };
+const h = (id: string, n: string, price: string, o: any = {}) => ({ ...createEmptyExitTaxHolding(), id, stockName: id, marketType: "kosdaq", shareCount: n, acquisitionDate: "2016-02-01", perShareAcquisitionPrice: "20,000", departureDayValuationMode: "market_price", departureDayMarketPrice: price, ...o });
+const ex = (o: any) => mk({ marketType: "exit_tax", etYearsResidentLast10: "10", etDepartureDate: "2026-04-10", etIsMajorShareholder: true, etHasFiledHoldingsReport: true, ...o });
+const pick = (r: any) => r && { base: r.taxBase, tax: r.incomeTax, adj: r.adjustmentDeduction, ftc: r.foreignTaxCreditApplied, dom: r.domesticTaxCreditApplied, faa: r.finalTaxAfterAdjustment, pen: r.holdingsReportPenalty, fin: r.finalTax, loc: r.localIncomeTax, tot: r.totalTax, yrs: r.deferralYears, w: r.warnings };
+const render3 = (f: any) => { const { container } = render(<ExitTaxSettlementBlock form={f} onChange={() => {}} /> as any); const t = container.textContent ?? ""; cleanup(); return t; };
+
+it("S7-01", async () => {
+  const sold = { etActualTransferDate: "2026-10-05", etActualTransferPricePerShare: "40,000" };
+  // 1종목 20,000주 취득 20,000 시가 60,000 중 1,000주만 40,000에 양도
+  const f1 = ex({ etHoldings: [h("a", "20,000", "60,000")], ...sold });
+  const a = await run(f1); log("1a 일부양도 화면", a.v, a.status, pick(a.r));
+  const d = { ...a.body }; delete d.actualTransferPricePerShare; delete d.actualTransferDate;
+  d.holdings = d.holdings.map((x: any) => ({ ...x, actualTransfer: { shareCount: 1000, pricePerShare: 40000 } }));
+  const a2 = await post(d); log("1a 종목별 직접", a2.status, pick(a2.j.result) ?? a2.j);
+  // 혼합단가 우회: (1000*40000+19000*60000)/20000 = 59000
+  const a3 = await run(ex({ etHoldings: [h("a", "20,000", "60,000")], ...sold, etActualTransferPricePerShare: "59,000" })); log("1a 가중평균단가 우회", pick(a3.r));
+  // 2종목, A만 양도
+  const f2 = ex({ etHoldings: [h("a", "10,000", "60,000"), h("b", "10,000", "30,000")], ...sold });
+  const b = await run(f2); log("1b 2종목 화면", b.v, b.status, pick(b.r));
+  const e = { ...b.body }; delete e.actualTransferPricePerShare; delete e.actualTransferDate;
+  e.holdings = e.holdings.map((x: any) => x.id === "a" ? { ...x, actualTransfer: { shareCount: 10000, pricePerShare: 40000 } } : x);
+  const b2 = await post(e); log("1b 종목별 직접", b2.status, pick(b2.j.result) ?? b2.j);
+  // 2026 폼에 per_holding 강제 저장값
+  const f3 = ex({ etActualTransferMode: "per_holding", etHoldings: [h("a", "20,000", "60,000")], ...sold });
+  const c = await run(f3); log("1c per_holding 저장값 + 2026", c.v, c.status, c.body.holdings[0].actualTransfer ?? null, c.body.actualTransferPricePerShare);
+  const t = render3(f1); log("1 화면문구", t.slice(0, 330)); log("1 전량/일부/전 종목 문구", t.match(/.{0,30}(전량|일부|전 종목|한 종류).{0,30}/g));
+  const t27 = render3(ex({ etDepartureDate: "2027-02-01", etHoldings: [h("a", "20,000", "60,000")] })); log("1 2027 화면문구", t27.slice(0, 260));
+  log("1 결과카드 전제문구", card(a.r).match(/.{0,40}(전량|일부 양도|전 종목).{0,40}/g));
+});
+it("S7-02", async () => {
+  for (const reason of ["none", "study_abroad", "other_10yr"]) {
+    const f = ex({ etHoldings: [h("a", "20,000", "60,000")], etDeferralRequested: true, etDeferralReason: reason });
+    const a = await run(f); log("2", reason, a.v, a.status, pick(a.r)); if (reason !== "none") log(card(a.r).match(/납부유예.{0,120}/g));
+    if (reason === "other_10yr") log("2 화면", render3(f).match(/납부유예 사유.{0,260}/)?.[0]);
+  }
+});
+const fs = { marketType: "foreign_stock", yearsResidentInKorea: "8", transferCurrencyCode: "USD", acquisitionCurrencyCode: "USD", fgTransferPriceMode: "per_share", perShareTransferPriceForeign: "200", transferExchangeRate: "1400", shareCount: "1000", perShareAcquisitionPriceForeign: "100", acquisitionExchangeRate: "1100", transferDate: "2026-05-20", acquisitionDate: "2021-03-02", filingDate: "2027-05-31" };
+it("S7-03 S9-06 S9-09 국외", async () => {
+  const a = await run(mk({ ...fs, perShareTransferPriceForeign: "100" })); log("3", a.v, a.status, a.r?.transferGain, a.r?.taxBase, a.r?.incomeTax, a.r?.warnings);
+  log("3 결과 환차익 언급", /환차익|차입/.test(card(a.r)));
+  { const { container } = render(<ForeignStockPriceBlock form={mk(fs)} onChange={() => {}} /> as any); log("3 입력화면 환차익 언급", /환차익|차입/.test(container.textContent ?? "")); cleanup(); }
+  const b = await run(mk({ ...fs, hasForeignTax: true, foreignTaxPaidForeign: "5000", foreignTaxExchangeRate: "1400", filingViolation: "under_report" }));
+  log("6-1", b.v, b.status, b.r && { i: b.r.incomeTax, c: b.r.foreignTaxCreditApplied, p: b.r.underReportPenalty, l: b.r.latePaymentPenalty, f: b.r.finalTax, loc: b.r.localIncomeTax, t: b.r.totalTax }); log("6-1 사이드바", side(mk(fs), b.r));
+  const c = await run(mk({ ...fs, isListedForeignCorp: false, isSmallMediumEnterprise: true }));
+  log("9", c.v, c.status, c.r?.appliedRate, c.r?.incomeTax, c.r?.appliedRules); const t = card(c.r); log("9 카드", t.match(/.{0,60}104①12호.{0,40}/g));
+  const d = await run(mk(fs)); log("9 대조 20%", d.r?.appliedRate, card(d.r).match(/.{0,60}104①12호.{0,40}/g));
+});
+it("S9-06 2·3 / S9-08", async () => {
+  const b = await run(ex({ etHoldings: [h("a", "20,000", "60,000")], etActualTransferDate: "2026-10-05", etActualTransferPricePerShare: "50,000", etDomesticSourceTaxWithheld: "30,000,000" }));
+  log("6-2", b.v, b.status, pick(b.r)); log("6-2 사이드바", side(ex({ etHoldings: [h("a", "20,000", "60,000")] }), b.r));
+  const p = await run(ex({ etHoldings: [h("a", "20,000", "60,000")], etActualTransferDate: "2026-10-05", etActualTransferPricePerShare: "50,000", etHasFiledHoldingsReport: false, etTotalFaceValue: "100,000,000" }));
+  log("8", p.v, p.status, pick(p.r)); log("8 카드", card(p.r).match(/경정 후 최종세액.{0,400}/)?.[0]); log("8 사이드바", side(ex({ etHoldings: [h("a", "20,000", "60,000")] }), p.r));
+  const q = await run(ex({ etHoldings: [h("a", "20,000", "60,000")], etHasFiledHoldingsReport: false, etTotalFaceValue: "100,000,000" })); log("8 대조(가산세만)", pick(q.r), card(q.r).match(/결정세액.{0,80}/)?.[0]);
+  const e = await run(mk({ marketType: "kospi", transferDate: "2026-06-15", priorYearEndDate: "2025-12-31", acquisitionDate: "2020-01-02", selfShareRatio: "5", selfMarketCap: "6000000000", isMajorShareholder: true, shareCount: "1000", totalIssuedShares: "20000", transferActualInputMode: "total", transferTotalPrice: "200000000", acquisitionMode: "estimated", transferDatePriceAvg1Month: "200000", acquisitionDatePriceAvg1Month: "20000", actualExpenses: "40000000", filingDate: "2026-08-31" }));
+  log("6-3", e.v, e.status, e.r && { tp: e.r.transferPrice, ap: e.r.acquisitionPrice, ex: e.r.expenses, gain: e.r.transferGain, inc: e.r.transferIncome, keys: Object.keys(e.r).filter((k) => /swap|97|estimat|proviso|applied/i.test(k)) }); log("6-3 사이드바", side(mk({ marketType: "kospi" }), e.r)); log("6-3 카드", card(e.r).match(/취득가액.{0,120}/g)?.slice(0, 5));
+});
+it("S7-01 외국납부 안분", async () => {
+  const f = ex({ etHoldings: [h("a", "10,000", "60,000"), h("b", "10,000", "30,000")], etActualTransferDate: "2026-10-05", etActualTransferPricePerShare: "80,000", etHasForeignTax: true, etForeignTaxPaid: "30,000,000" });
+  const b = await run(f); log("1f 화면", b.v, b.status, pick(b.r));
+  const e = { ...b.body }; for (const k of ["actualTransferPricePerShare", "actualTransferDate", "foreignTaxPaid"]) delete e[k];
+  e.holdings = e.holdings.map((x: any) => x.id === "a" ? { ...x, actualTransfer: { shareCount: 10000, pricePerShare: 80000, foreignTaxPaid: 30000000 } } : x);
+  const d = await post(e); log("1f 직접", d.status, pick(d.j.result) ?? d.j);
+});
+it("S9-09 다종목 배지", async () => {
+  const dom = mk({ marketType: "kospi", transferDate: "2026-06-15", priorYearEndDate: "2025-12-31", acquisitionDate: "2020-01-02", selfShareRatio: "5", selfMarketCap: "6000000000", isMajorShareholder: true, shareCount: "1000", totalIssuedShares: "20000", transferActualInputMode: "total", transferTotalPrice: "200000000", acquisitionActualInputMode: "total", acquisitionTotalPrice: "100000000", filingDate: "2027-05-31" });
+  const fo = mk({ ...fs, isListedForeignCorp: false, isSmallMediumEnterprise: true });
+  const { status, j } = await post({ items: [dom, fo].map((x) => JSON.parse(JSON.stringify(buildStockTransferApiBody(x)))), deductionMode: "aggregate" });
+  const agg = j.result; log("9agg", status, agg?.items?.map((i: any) => [i.taxCategory, i.appliedRate]) ?? j);
+  if (!agg?.items) return;
+  const { container } = render(<StockTransferTaxResultView result={agg.items.at(-1)} shareCount={1000} transferDate="2026-05-20" aggregate={{ items: agg.items, aggregated: agg } as any} />);
+  log("9agg 배지", (container.textContent ?? "").match(/.{0,40}12호?.{0,1}[가나]목.{0,30}/g)); cleanup();
+});

@@ -1,0 +1,8 @@
+const { session, common, SC } = require("./pwlib.cjs"); const F = require("./forms.cjs"); const { foreign, lot, trn, split } = F.raw; const { S } = require("./d.cjs");
+const cases = { multi: F.multi, multi6: [common, [1, 2, 3, 4, 5].map((i) => ({ ...common, securityName: "종목" + i, transferDate: `2026-0${i}-15` }))], exitActual: F.exitActual, foreign: F.foreign, unl: F.unl, lots: [S.preDeemedLot, []], carry: [S.carryExcl, []] };
+session(async (h) => { for (const k of Object.keys(cases)) {
+  await h.p.setViewportSize({ width: 1360, height: 1000 }); await h.seed(...cases[k]); try { await h.toResult(); } catch { console.log(k, await h.alerts()); continue; }
+  await h.p.getByRole("button", { name: "전체 선택" }).first().click(); await h.p.emulateMedia({ media: "print" }); await h.p.setViewportSize({ width: 718, height: 1000 }); await h.p.waitForTimeout(500);
+  const over = await h.p.evaluate(() => { const out = []; for (const e of document.querySelectorAll("main *, body *")) { const r = e.getBoundingClientRect(); if (r.width && r.right > 720 && e.tagName === "TABLE") out.push([e.innerText.slice(0, 24).replace(/\s+/g, " "), Math.round(r.right)]); const cs = getComputedStyle(e); if (["auto", "hidden", "scroll"].includes(cs.overflowX) && e.scrollWidth > e.clientWidth + 2 && e.clientWidth > 50) out.push(["잘림", e.tagName, e.className.toString().slice(0, 60), e.scrollWidth, e.clientWidth]); } return out; });
+  console.log("##", k, JSON.stringify(over)); await h.shot("p-" + k); await h.p.emulateMedia({ media: "screen" });
+} }, "print718");

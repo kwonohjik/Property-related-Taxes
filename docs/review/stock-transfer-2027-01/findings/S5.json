@@ -1,0 +1,176 @@
+{
+ "axis": "S5",
+ "findings": [
+  {
+   "id": "S5-01",
+   "title": "합산신고의 가산세 입력이 종목마다 따로 저장되고 «위반을 선언한 첫 종목» 것만 쓰여, 나중 종목(편집기)에 넣은 값은 버려지고 종목 순서로 세액이 바뀐다",
+   "kind": "결함",
+   "severity": "high",
+   "locations": [
+    "lib/tax-engine/stock-transfer/stock-transfer-aggregate-penalty.ts:60",
+    "lib/stores/calc-wizard-stock-store.ts:88",
+    "app/calc/stock-transfer-tax/steps/Step3.tsx:614",
+    "lib/calc/stock-transfer-tax-validate.ts:212"
+   ],
+   "scenario": "마법사에서 A 종목(대주주, 차익 2억, 확정신고, 과소신고)을 확정한 뒤 B 종목(차익 2억)을 입력한다. carryFilingFields가 filingViolation=under_report는 승계하지만 당초 신고세액·기납부세액·이자상당가산액·부정행위분·미납세액·납부기한·납부일은 승계하지 않는다. 사용자가 마지막 화면(B)에서 당초 신고세액 60,000,000, 미납 10,000,000(기한 2027-05-31, 납부 2027-09-30)을 넣는다. B에서 «해당 없음»으로 되돌려도 A의 선언이 남아 가산세가 그대로다.",
+   "expected": "(84,375,000 − 60,000,000) × 10% = 2,437,500, 납부지연 268,400 → 결정세액+가산세 87,080,900. 입력 순서와 무관해야 한다. 화면도 «어느 종목에서 선언해도 같습니다»라고 안내한다.",
+   "observed": "[A,B] 가산세 8,437,500(기준 84,375,000)·납부지연 0·최종 92,812,500. [B,A] 가산세 2,437,500(기준 24,375,000)·납부지연 268,400·최종 87,080,900. 편집기에서 위반 해제: 가산세 8,437,500 그대로. ⑧ validateFilingItems 오류 0건.",
+   "reachable": "route 도달 실측",
+   "law": "국세기본법 §47조의3①(«과소신고한 납부세액 … »을 신고 단위로 적용 — 이 저장소의 신고 1건 1회 설계 전제). 조문 해석 문제가 아니라 같은 신고의 입력이 버려지는 결함이다.",
+   "prior_check": "메모리 project_stock_penalty_axis_unify_with_realestate·major_bracket(V-13/V-17)에는 «신고 단위 1회 산정»만 있고 종목별 가산세 입력의 우선순위·미승계는 닫힌 기록이 없다. anchor penalty-axis-pick-and-late-gate는 축 선택만 고정. git 주석(pickFilingAxisInput)은 «선언한 종목»을 고르는 것까지만 의도.",
+   "fix": "가산세 입력(신고 단위 필드)을 carryFilingFields로 전 종목에 동기화하거나 ④에서 편집기(마지막) 종목의 신고축을 신고 옵션으로 한 번만 보낸다. filingType·preliminaryPaidTax도 editSavedItem 후 옛 값이 축이 되므로 같은 단일 소스로 묶는다.",
+   "probe": "__tests__/zz-probe-stock/S5/a.test.ts"
+  },
+  {
+   "id": "S5-02",
+   "title": "이력 합산 진입이 국외주식 이력의 지방소득세를 «예정신고 기납부 지방소득세»로 자동 채워 추가납부액이 줄어든다",
+   "kind": "결함",
+   "severity": "high",
+   "locations": [
+    "lib/calc/stock-aggregate-entry.ts:115",
+    "lib/calc/stock-aggregate-entry.ts:140",
+    "lib/calc/stock-transfer-tax-api.ts:697",
+    "lib/calc/stock-preliminary-paid.ts:38"
+   ],
+   "scenario": "국내 대주주 이력(신고일 2026-08-20) + 국외주식 이력(신고일 2026-05-01)을 이력 화면에서 합산. paidTaxOf가 calculatedTax/localIncomeTax를 읽는데 ForeignStockResult의 산출세액 필드는 incomeTax라 국세는 0, 지방세만 3,950,000이 기납부로 들어간다.",
+   "expected": "국외주식(§94①3다)은 예정신고 대상이 아니므로 기납부 0/0 → 지방소득세 추가납부 7,950,000, 총 납부 87,450,000.",
+   "observed": "prefill 국세 0 / 지방 3,950,000, ⑧ 통과, settlement {preliminaryPaidLocalTax:3,950,000, settlementLocalPayable:4,000,000, settlementTotalDue:83,500,000} (3,950,000 과소).",
+   "reachable": "route 도달 실측",
+   "law": "소득세법 §105① «제94조제1항 각 호(같은 항 제3호다목 및 같은 항 제5호는 제외한다)…», §111③ «확정신고납부를 하는 경우 제107조에 따른 예정신고 산출세액 … 을 공제하여 납부한다».",
+   "prior_check": "project_stock_history_aggregate_filing은 «국외만인 신고는 기납부 부존재» 게이트만 다룬다(국내·국외 혼합의 자동값은 기록 없음). V-19(#3220)는 finalTax→calculatedTax 정정으로 국외 결과 필드명은 다루지 않았다.",
+   "fix": "computeStockAutoPriorPaid에 넣기 전에 foreign_stock 이력을 0으로(또는 제외) 하고 anchor에 혼합 시료를 추가한다.",
+   "probe": "__tests__/zz-probe-stock/S5/c.test.ts"
+  },
+  {
+   "id": "S5-03",
+   "title": "무신고(기한 후 신고)에 신고일을 받고도 §48② 감면을 적용하지 않아 무신고가산세가 과대하다",
+   "kind": "결함",
+   "severity": "high",
+   "locations": [
+    "lib/tax-engine/stock-transfer/stock-transfer-finalize.ts:148",
+    "app/calc/stock-transfer-tax/steps/Step3.tsx:600"
+   ],
+   "scenario": "양도 2026-03-10(예정신고기한 2026-08-31), 무신고 선택, 신고일 2026-09-01(예정 기한 후, 확정신고기한 2027-05-31 이내).",
+   "expected": "§48②3호라목 50% 감면: 7,900,000 × 50% = 3,950,000 → 최종 43,450,000(결정할 것을 미리 알고 한 신고가 아닌 경우).",
+   "observed": "가산세 7,900,000, 최종 47,400,000. 감면 입력·고지 없음.",
+   "reachable": "route 도달 실측",
+   "law": "국세기본법(2027.1.1. 시행) §48②3호라목 «…예정신고기한 및 중간신고기한까지 예정신고 및 중간신고를 하지 아니하였으나 확정신고기한까지 제45조의3에 따른 기한 후 신고를 한 경우(… 제47조의2에 따른 가산세만 해당 …)» → «해당 가산세액의 100분의 50», §48②2호 가~라목(75/50/30/20%).",
+   "prior_check": "docs/00-pm/transfer-late-filing-reduction-g05.plan.md:133이 «주식양도세 경로 … 별건»으로 미룬 항목이며 «안 함» 결정은 아니다. V-14의 «정산·감면 미계산» 고지는 수정신고(§48②1호)에만 있고 무신고에는 없다.",
+   "fix": "부동산과 같은 resolveLateFilingReduction 축(예정신고기한·실제 신고일·확정신고기한·미리 안 경우)을 computeStockFilingPenalty의 lateFiling에 배선한다.",
+   "probe": "__tests__/zz-probe-stock/S5/b.test.ts"
+  },
+  {
+   "id": "S5-04",
+   "title": "§94②로 기타자산(§94①4호)이 되는 주식의 예정신고 기한을 반기 말+2개월로 안내한다",
+   "kind": "결함",
+   "severity": "high",
+   "locations": [
+    "lib/calc/stock-filing-type.ts:67",
+    "app/calc/stock-transfer-tax/steps/Step3.tsx:122",
+    "components/calc/stock-transfer/PenaltyDetailBlock.tsx:171",
+    "lib/calc/stock-aggregate-entry.ts:100",
+    "lib/calc/stock-prelim-multi-period.ts:35"
+   ],
+   "scenario": "시장 «코스피» + 과점주주(§94①4 다목) 요건 입력, 양도 2026-03-10, 예정신고.",
+   "expected": "§105①1호: 2026-05-31(일요일 → 6월 1일), 화면 설명 «§105①1호».",
+   "observed": "isOtherAssetGroup=true, 결과 other_asset_block_shareholder(①4다)인데 calcPreliminaryDeadline=2026-08-31, Step3 라디오·기한 상자·납부기한 hint가 «반기 말일+2개월(§105①2호)».",
+   "reachable": "route 도달 실측",
+   "law": "소득세법 §105①1호 «제94조제1항제1호ㆍ제2호ㆍ제4호 및 제6호에 따른 자산을 양도한 경우에는 그 양도일이 속하는 달의 말일부터 2개월».",
+   "prior_check": "stock-other-asset-scope.ts는 §94② 경로를 기본공제 게이트에만 쓴다. stock-filing-type.ts 주석은 «기타자산은 1호»를 의도했으나 marketType만 본다. 메모리·계획서에서 닫힌 기록을 찾지 못했다.",
+   "fix": "resolvePreliminaryClause에 marketType 대신 isOtherAssetGroup(form) 판정을 넘긴다(Step3·hint·이력 fallback·다반기 안내 공용).",
+   "probe": "__tests__/zz-probe-stock/S5/c.test.ts"
+  },
+  {
+   "id": "S5-05",
+   "title": "합산 신고서 종목 열마다 전자신고 세액공제 20,000원이 빠져 표시되고, 합계 열은 산출세액보다 큰 공제액을 적을 수 있다",
+   "kind": "결함",
+   "severity": "medium",
+   "locations": [
+    "lib/tax-engine/stock-transfer/stock-transfer-aggregate-penalty.ts:97",
+    "components/calc/stock-transfer/StockFilingFormTableHelpers.ts:633",
+    "lib/tax-engine/stock-transfer/stock-transfer-aggregate.ts:650"
+   ],
+   "scenario": "예정신고·전자신고 2종목 합산. 추가로 합산 산출세액 10,000원인 2종목.",
+   "expected": "신고 1건 1회 공제이므로 종목 열의 28행은 비우고 29행에서 빼지 않는다. 공제액은 산출세액 한도(단건 calcElectronicFilingCredit = min(20,000, 산출세액)).",
+   "observed": "items: finalTax 39,480,000·39,980,000, 각 electronicFilingCredit 20,000 / 합계 credit 20,000 (28행에 −20,000이 3번). 산출세액 10,000 합산에서 credit 20,000, 결정 0.",
+   "reachable": "route 도달 실측",
+   "law": "조세특례제한법 §104의8①·영 §104의5②2호(2만원, 납부세액 한도 — 한도 문구는 확인 필요).",
+   "prior_check": "G-45(신고 단위 1회)는 합계만 다뤘고 종목 echo 표시는 닫힌 기록이 없다. 합계 세액 자체는 맞다(종목 합≠합계는 누진 합산과 별개).",
+   "fix": "stripItemPenalties에서 electronicFilingCredit도 0으로 하고 finalTax를 다시 내며, 합산 공제액은 min(20,000, 산출세액 합)으로 한다.",
+   "probe": "__tests__/zz-probe-stock/S5/a.test.ts"
+  },
+  {
+   "id": "S5-06",
+   "title": "합산(크로스) 화면의 «다시 계산»이 구 이력·다종목 이력에서 TypeError 원문을 띄우고, 다종목·국외주식 이력을 기타자산 후보로 나열한다",
+   "kind": "결함",
+   "severity": "medium",
+   "locations": [
+    "lib/calc/cross-104-5-recalc.ts:180",
+    "lib/calc/cross-104-5-history.ts:71",
+    "app/calc/cross-104-5/Cross1045Client.tsx:420"
+   ],
+   "scenario": "(a) fraudulentPortion 등 나중에 생긴 폼 칸이 없는 옛 기타자산 이력에서 «다시 계산». (b) __multiStock 이력 또는 국외주식 이력이 3단계 후보에 «다시 계산 필요»로 뜨고 누름.",
+   "expected": "저장 폼을 normalizeStockFormData로 채운 뒤 재계산. 다종목·국외주식 이력은 후보에서 제외(또는 사유 안내).",
+   "observed": "(a) \"Cannot read properties of undefined (reading 'trim')\". (b) 다종목: \"Cannot read properties of undefined (reading 'replace')\"; 국외 이력은 후보에 «기타자산 계산에 §104① 호별 값이 없습니다(구 버전 이력)»로 나열(재계산해도 같은 결과).",
+   "reachable": "route 도달 실측",
+   "law": "",
+   "prior_check": "cross-104-5-c3d-recalc 설계는 «주식은 폼을 다시 태우면 항상 가능»을 전제했고 canRecalc가 항상 ok. 메모리에 닫힌 기록 없음.",
+   "fix": "recalcOtherAsset에서 normalizeStockFormData를 거치고, buildOtherAssetCandidates에서 __multiStock·foreign_stock·exit_tax 이력을 거른다.",
+   "probe": "__tests__/zz-probe-stock/S5/e.test.ts"
+  },
+  {
+   "id": "S5-07",
+   "title": "Step3 기납부세액 안내가 자동값을 «결정세액»이라고 설명하지만 실제로는 산출세액이다",
+   "kind": "결함",
+   "severity": "low",
+   "locations": [
+    "app/calc/stock-transfer-tax/steps/Step3.tsx:556",
+    "app/calc/stock-transfer-tax/steps/Step3.tsx:560"
+   ],
+   "scenario": "이력에서 합산 진입 후 3단계 «예정신고 기납부세액» 카드를 읽는다.",
+   "expected": "«예정신고 산출세액»(§111③, buildStockAggregateSession이 calculatedTax를 채움).",
+   "observed": "«이력의 결정세액이지 … 신고분의 결정세액이 자동으로 채워집니다».",
+   "reachable": "정적 확인",
+   "law": "소득세법 §111③ «제107조에 따른 예정신고 산출세액 … 을 공제하여 납부한다».",
+   "prior_check": "V-19(#3220)가 값만 산출세액으로 바꿨고 문구는 남았다.",
+   "fix": "문구를 «산출세액»으로 고친다.",
+   "probe": ""
+  }
+ ],
+ "coverage": {
+  "read": [
+   "lib/tax-engine/stock-transfer/stock-transfer-aggregate.ts",
+   "…/stock-transfer-aggregate-{deduction,each-item,loss-offset,major-bracket,other-asset,penalty,104-5}.ts",
+   "…/stock-transfer-same-day-order.ts",
+   "…/stock-basic-deduction-total.ts",
+   "…/stock-transfer-finalize.ts",
+   "…/stock-local-basis.ts",
+   "lib/calc/cross-102-2-{apply,loss-offset}.ts",
+   "lib/calc/cross-104-5-{adapter,allocation,api,history,recalc}.ts",
+   "lib/calc/stock-{prior-filed,preliminary-paid,prelim-multi-period,filing-type,aggregate-entry,legacy-aggregate-suspect,transfer-tax-api-filing}.ts",
+   "lib/calc/stock-other-asset-scope.ts",
+   "app/api/calc/stock-transfer/route.ts",
+   "components/calc/stock-transfer/PenaltyDetailBlock.tsx",
+   "app/calc/stock-transfer-tax/steps/Step3.tsx",
+   "data/electronic-filing-credit-scope.ts",
+   "data/filing-penalty-base-era.ts",
+   "late-payment-period.ts"
+  ],
+  "not_covered": [
+   "app/calc/stock-transfer-tax/steps/Step4.tsx·StockTransferTaxCalculator.tsx는 계산·합산 관련 부분 위주로 읽음, app/calc/cross-104-5/Cross1045Client.tsx·/api/calc/cross-104-5 라우트는 일부만",
+   "화면(Playwright) 실측 안 함 — route 핸들러까지만",
+   "stock-prior-transfer-lookup(§158② 기신고 합산)·국외전출세 신고 축",
+   "무신고 + 전자신고 공제 동시 적용(메모리의 기존 잔여) — 판단 보류",
+   "기타자산 예정신고(1호) 달 단위 다기간 합산의 기납부(§107②) 경로",
+   "이력에 filingType=final로 저장된 건도 paidTaxOf가 예정신고분으로 세는 점 — 참고값 설계 범위로 보고 보고하지 않음",
+   "크로스 §103 2안 배분 근사(알려진 한계)"
+  ]
+ },
+ "verified_ok": [
+  "무작위 400건(국내·국외·손실·비대주주·단기 혼합) 입력 순서를 바꿔도 합계 양도소득·과세표준·산출·결정·지방세·통산 소멸액 동일, 소득−기본공제=과세표준=Σ종목 과세표준",
+  "§105① 1호/2호 기한 산식(달·반기 말+2개월)과 국외주식 제외는 marketType 기준으로는 법문과 일치",
+  "§102② 통산을 §102① 호별로 따로 돌리고 비과세 행 제외",
+  "전자신고 공제의 예정신고·2021-02-17 게이트(단건·합산 공용)",
+  "납부지연 끝일 시기 분기가 leaf 주석의 표와 코드가 일치(법 원문 재조회는 안 함)"
+ ]
+}

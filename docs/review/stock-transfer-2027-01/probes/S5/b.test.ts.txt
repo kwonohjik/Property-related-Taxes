@@ -1,0 +1,53 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(true),
+}));
+import { stubFetch, item } from "./helpers";
+import { callStockTransferTaxAPI } from "@/lib/calc/stock-transfer-tax-api";
+import { validateAllSteps } from "@/lib/calc/stock-transfer-tax-validate";
+import { calcPreliminaryDeadline } from "@/lib/calc/stock-filing-type";
+import { judgePrelimMultiPeriod } from "@/lib/calc/stock-prelim-multi-period";
+import { isOtherAssetGroup } from "@/lib/calc/stock-other-asset-scope";
+import { buildStockAggregateSession, selectStockAggregateCandidates } from "@/lib/calc/stock-aggregate-entry";
+import { buildOtherAssetCandidates } from "@/lib/calc/cross-104-5-history";
+import { createInitialStockFormData } from "@/lib/stores/calc-wizard-stock-store";
+
+it("P2 late filing non_report", async () => {
+  stubFetch();
+  const f = item({ filingViolation: "non_report", filingType: "preliminary", transferDate: "2026-03-10", filingDate: "2026-09-01" });
+  console.log("v", JSON.stringify(validateAllSteps(f)));
+  const r = await callStockTransferTaxAPI(f);
+  console.log("non_report filed 2026-09-01 (prelim deadline 2026-08-31)", r.calculatedTax, r.underReportPenalty, r.finalTax);
+});
+
+it("P3 prelim deadline for §94② other asset", async () => {
+  stubFetch();
+  const f = item({ marketType: "kospi", isQualifyingBlockShareholder: true, cumulativeTransferRatio: "60", blockShareholderRatio: "60", transferRatio: "60", selfShareRatio: "60", realEstateRatio: "60", totalShareRatioBeforeTransfer: "60", transferDate: "2026-03-10", filingType: "preliminary" } as never);
+  console.log("isOtherAssetGroup", isOtherAssetGroup(f), "deadline", calcPreliminaryDeadline(f.transferDate, f.marketType));
+  console.log("v", JSON.stringify(validateAllSteps(f)));
+  try {
+    const r = await callStockTransferTaxAPI(f);
+    console.log("result", r.taxCategory, r.basicDeductionGroup, r.appliedSection94, r.calculatedTax);
+  } catch (e) { console.log("err", (e as Error).message); }
+});
+
+it("P4 aggregate entry counts foreign tax as preliminary paid", () => {
+  const dom = item({ filingType: "preliminary", filingDate: "2026-08-20" });
+  const fg = { ...createInitialStockFormData(), securityName: "F", marketType: "foreign_stock" as const, transferDate: "2026-04-10", filingDate: "2026-05-01", filingType: "preliminary" as const };
+  const rec = (id: string, input: object, result: object) => ({ id, taxType: "stock_transfer", inputData: input, resultData: result, clientId: null, title: id }) as never;
+  const base = rec("d", dom, { calculatedTax: 39500000, localIncomeTax: 3950000 });
+  const f = rec("f", fg, { calculatedTax: 7000000, localIncomeTax: 700000 });
+  console.log("cands", selectStockAggregateCandidates([base, f], base).map(c => [c.record.id, c.disabledReason]));
+  const s = buildStockAggregateSession([base, f]);
+  console.log("prefill", s.formData.preliminaryPaidTax, s.formData.preliminaryPaidLocalTax, s.formData.marketType, s.formData.filingType);
+  // 실제 이력: 국외주식 폼에 filingDate 를 적지 않은 경우
+  const s2 = buildStockAggregateSession([base, rec("f2", { ...fg, filingDate: "" }, { calculatedTax: 7000000, localIncomeTax: 700000 })]);
+  console.log("prefill(no filingDate)", s2.formData.preliminaryPaidTax);
+});
+
+it("P6 cross candidates: multi-stock history", () => {
+  const rec = { id: "m", taxType: "stock_transfer", inputData: { __multiStock: true, items: [item(), item()] }, resultData: { items: [], totalTransferIncome: 1 }, title: "m" } as never;
+  console.log(buildOtherAssetCandidates([rec]).map(c => [c.record.id, c.taxYear, c.extract]));
+});

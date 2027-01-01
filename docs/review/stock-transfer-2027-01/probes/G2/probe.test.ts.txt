@@ -1,0 +1,57 @@
+import { it } from "vitest";
+import { NextRequest } from "next/server";
+import { POST } from "@/app/api/calc/stock-transfer/route";
+import { createInitialStockFormData } from "@/lib/stores/calc-wizard-stock-form";
+import { normalizeStockFormData } from "@/lib/stores/calc-wizard-stock-normalize";
+import { buildStockTransferApiBody } from "@/lib/calc/stock-transfer-tax-api";
+import { calcPreliminaryDeadline } from "@/lib/calc/stock-filing-type";
+import { validateAllSteps } from "@/lib/calc/stock-transfer-tax-validate";
+const common = { securityName: "A", acquisitionDate: "2010-01-04", shareCount: "10000", totalIssuedShares: "1000000",
+  transferActualInputMode: "total", transferTotalPrice: "1102500000", acquisitionActualInputMode: "total", acquisitionTotalPrice: "100000000", actualExpenses: "0" };
+async function run(label: string, over: Record<string, unknown>) {
+  const y = Number(String(over.transferDate).slice(0, 4));
+  const form = normalizeStockFormData({ ...createInitialStockFormData(), ...common, priorYearEndDate: `${y - 1}-12-31`, filingDate: `${y}-08-31`, ...over } as never);
+  const v = validateAllSteps(form) as never as { errors?: { message: string; severity: string }[] };
+  const errs = JSON.stringify(v).slice(0, 700);
+  const body = buildStockTransferApiBody(form);
+  const res = await POST(new NextRequest("http://localhost/api/calc/stock-transfer", { method: "POST", body: JSON.stringify(body), headers: { "content-type": "application/json" } }));
+  const j = await res.json(); const r = j.result ?? j;
+  console.log(`## ${label}\n status=${res.status} ⑧=${errs}\n cat=${r.taxCategory} exempt=${r.isExempt} major=${r.isMajorShareholderResolved ?? r.majorShareholderDetail?.isMajor} base=${r.taxBase} rate=${r.appliedRate} calc=${r.calculatedTax} total=${r.totalTax ?? r.finalTax} thr=${JSON.stringify(r.appliedThreshold ?? r.majorShareholderDetail?.appliedThreshold)} warn=${JSON.stringify(r.warnings)} ${res.status !== 200 ? JSON.stringify(j).slice(0, 400) : ""}`);
+}
+const listed = { marketType: "kospi", isMajorShareholder: true, selfShareRatio: "5", selfMarketCap: "20000000000" };
+it("A rates", async () => {
+  await run("A1 2017 kospi 대주주 10억", { ...listed, transferDate: "2017-06-15" });
+  await run("A2 2015 kospi 대주주 중소 10억", { ...listed, transferDate: "2015-06-15", isSmallMediumEnterprise: true });
+  await run("A2b 2016 kospi 대주주 중소", { ...listed, transferDate: "2016-06-15", isSmallMediumEnterprise: true });
+  await run("A3 2018 unlisted 중소 대주주", { ...listed, marketType: "unlisted", transferDate: "2018-06-15", isSmallMediumEnterprise: true });
+  await run("A4 2019 unlisted 중소 대주주", { ...listed, marketType: "unlisted", transferDate: "2019-06-15", isSmallMediumEnterprise: true });
+  await run("A5 2018 kospi 대주주", { ...listed, transferDate: "2018-06-15" });
+});
+it("B thresholds", async () => {
+  await run("B1 2015 kosdaq 3% 1억 장내", { marketType: "kosdaq", transferDate: "2015-06-15", selfShareRatio: "3", selfMarketCap: "1000000000" });
+  await run("B2 2012 kospi 4% 장내", { marketType: "kospi", transferDate: "2012-06-15", selfShareRatio: "4", selfMarketCap: "20000000000" });
+  await run("B3 2016-02 unlisted 중소 3%", { marketType: "unlisted", transferDate: "2016-02-15", selfShareRatio: "3", selfMarketCap: "1000000000", isSmallMediumEnterprise: true });
+  await run("B3b 2016-05 unlisted 중소 3%", { marketType: "unlisted", transferDate: "2016-05-15", selfShareRatio: "3", selfMarketCap: "1000000000", isSmallMediumEnterprise: true });
+  await run("B4 2013-10 kosdaq 3%", { marketType: "kosdaq", transferDate: "2013-10-15", selfShareRatio: "3", selfMarketCap: "1000000000" });
+  await run("B5 2012 kosdaq 4%", { marketType: "kosdaq", transferDate: "2012-10-15", selfShareRatio: "4", selfMarketCap: "1000000000" });
+  await run("B6 2012 unlisted 4% 단기 비중소", { marketType: "unlisted", transferDate: "2012-10-15", acquisitionDate: "2012-02-01", selfShareRatio: "4", selfMarketCap: "1000000000" });
+});
+it("C exempt start", async () => {
+  await run("C1 2017 KOTC 중소", { marketType: "unlisted", transferDate: "2017-06-15", selfShareRatio: "1", selfMarketCap: "100000000", isSmallMediumEnterprise: true, isKOTCTrading: true });
+  await run("C2 2015 KOTC 중견", { marketType: "unlisted", transferDate: "2015-06-15", selfShareRatio: "1", selfMarketCap: "100000000", isMidsizeEnterprise: true, isKOTCTrading: true });
+  await run("C3 2013 KOTC 벤처", { marketType: "unlisted", transferDate: "2013-06-15", selfShareRatio: "1", selfMarketCap: "100000000", isVentureCompany: true, isKOTCTrading: true });
+});
+it("D filing", async () => {
+  await run("D1 2017 예정 분기", { ...listed, transferDate: "2017-02-15", filingType: "preliminary", filingDate: "2017-08-20" });
+});
+it("E 2022 non-largest spouse", async () => {
+  const b = { marketType: "kospi", selfShareRatio: "0.6", selfMarketCap: "600000000", isOnMarketTransaction: true };
+  await run("E1 2022 toggle off", { ...b, transferDate: "2022-06-15" });
+  await run("E2 2022 toggle on 1.2%", { ...b, transferDate: "2022-06-15", isLargestShareholderGroup: true, combinedShareRatio: "1.2", combinedMarketCap: "1200000000" });
+  await run("E3 2022 toggle off + combined 1.2%", { ...b, transferDate: "2022-06-15", combinedShareRatio: "1.2", combinedMarketCap: "1200000000" });
+  await run("F1 venture only 20억 2026", { marketType: "unlisted", transferDate: "2026-06-15", selfShareRatio: "1", selfMarketCap: "2000000000", isVentureCompany: true });
+  await run("F2 2016-06 KOTC venture 3%", { marketType: "unlisted", transferDate: "2016-06-15", selfShareRatio: "3", selfMarketCap: "1000000000", isVentureCompany: true, isKOTCTrading: true });
+  await run("F3 2017 kospi 3억이하", { ...listed, transferDate: "2017-06-15", transferTotalPrice: "300000000" });
+  await run("F4 2015 sme 3억이하", { ...listed, transferDate: "2015-06-15", transferTotalPrice: "300000000", isSmallMediumEnterprise: true });
+  for (const d of ["2017-02-15", "2017-08-15", "2018-02-15"]) console.log("## DL", d, calcPreliminaryDeadline(d, "kospi"));
+});

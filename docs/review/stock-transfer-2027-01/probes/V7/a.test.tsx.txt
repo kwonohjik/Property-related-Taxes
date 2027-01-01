@@ -1,0 +1,75 @@
+import "fake-indexeddb/auto";
+import { it, vi, beforeEach, afterEach } from "vitest";
+import { cleanup } from "@testing-library/react";
+const saved: any[] = [];
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), back: vi.fn() }), usePathname: () => "/calc/stock-transfer-tax", useSearchParams: () => new URLSearchParams() }));
+vi.mock("@/lib/storage/use-auto-save-calculation", () => ({ useAutoSaveCalculation: (a: any) => { if (a.resultData) saved.push(a); return { saved: false, error: null }; } }));
+import C from "@/app/calc/stock-transfer-tax/StockTransferTaxCalculator";
+import { S, L, wire, calls, results, ctl, kospi, mk, fe, seed, wait, btn, click, find, tables, render, act, fireEvent } from "./h";
+beforeEach(() => { wire(); saved.length = 0; }); afterEach(cleanup);
+const alertText = () => [...document.querySelectorAll('[role=alert]')].map((e) => e.textContent);
+it("G1-02 지연 응답", async () => {
+  const f = kospi(); L("02 fe", fe(f)); render(<C />); seed(f, 2);
+  let open!: () => void; ctl.gate = new Promise((r) => { open = r; });
+  click(btn(/^결과 보기/)[0]); await wait(150);
+  L("02 로딩", S().isLoading, "calls", calls.length, "step", S().currentStep);
+  click(btn(/이전/)[0]); await wait();
+  const inp = [...document.querySelectorAll("input")].filter((i) => i.value.replace(/,/g, "") === "3000000"); L("02 경비칸", inp.length, "step", S().currentStep);
+  act(() => { fireEvent.change(inp[0], { target: { value: "40000000" } }); }); await wait();
+  L("02 폼 경비", S().formData.actualExpenses, "result", S().result === null);
+  open(); await wait(150);
+  L("02 응답 후 result", (S().result as any)?.calculatedTax, (S().result as any)?.expenses);
+  ctl.gate = null; click(btn(/^결과 보기/)[0]); await wait(200);
+  L("02 결과화면", "calls", calls.length, find(/총 납부세액 \(양도세 \+ 지방세\)[\d,]+/), "폼 경비", S().formData.actualExpenses, "이력", saved.at(-1)?.inputData.actualExpenses, (saved.at(-1)?.resultData as any)?.calculatedTax);
+  click(btn(/다시 계산/)[0]); await wait(200);
+  L("02 다시계산", calls.length, (S().result as any)?.calculatedTax, find(/총 납부세액 \(양도세 \+ 지방세\)[\d,]+/));
+});
+it("G1-02b 계산 중 초기화", async () => {
+  render(<C />); seed(kospi(), 2); let open!: () => void; ctl.gate = new Promise((r) => { open = r; });
+  click(btn(/^결과 보기/)[0]); await wait(150); act(() => S().reset()); await wait(); open(); await wait(150);
+  L("02b reset 후 result", (S().result as any)?.calculatedTax, "name", S().formData.securityName, "step", S().currentStep);
+});
+it("G1-03 빈 편집기", async () => {
+  render(<C />); seed(kospi(), 2); click(document.querySelector('[data-testid=stock-item-add]')!); await wait();
+  L("03 saved", S().savedItems.map((x) => x.securityName), "step", S().currentStep, "카드문구", find(/양도 종목 \(\d건\).*?번째 종목입니다\./));
+  click(btn(/^다음/)[0]); await wait(); L("03 다음", alertText(), S().currentStep);
+  const nav = document.querySelector('nav[aria-label="진행 단계"]'); const r = [...(nav?.querySelectorAll("button") ?? [])].find((b) => /결과/.test(b.textContent ?? "")); if (r) { click(r); await wait(); } L("03 결과 점프", !!r, alertText(), S().currentStep, calls.length);
+  click(document.querySelector('[data-testid=stock-item-edit-0]')!); await wait(); L("03 편집 뒤", S().savedItems.map((x) => x.securityName || "(빈)"), S().formData.securityName, find(/\(종목명 미입력\)입력 미완료/));
+  for (let i = 0; i < 2; i++) { click(btn(/^다음/)[0]); await wait(); } click(btn(/^결과 보기/)[0]); await wait(200);
+  L("03 결과", S().currentStep, find(/계산 오류.*?다시 계산/), calls.length);
+  act(() => S().setStep(0)); await wait(); click(document.querySelector('[data-testid=stock-item-remove-0]')!); await wait();
+  act(() => S().setStep(2)); await wait(); click(btn(/^결과 보기/)[0]); await wait(200); L("03 빈 행 삭제 뒤", S().error, (S().result as any)?.calculatedTax, calls.length);
+});
+it("G1-04 확정 + 국외전출세", async () => {
+  const { exitForm, F1 } = await import("../../_helpers/exit-tax-2027-form");
+  render(<C />); seed(kospi(), 2); click(document.querySelector('[data-testid=stock-item-add]')!); await wait();
+  L("04 전 목록", document.querySelectorAll('[data-testid^=stock-item-remove]').length);
+  const radio = [...document.querySelectorAll("button,label,input")].filter((e) => /국외전출세/.test(e.textContent ?? "")); L("04 라디오", radio.length); click(radio[0]); await wait();
+  L("04 market", S().formData.marketType, "목록", document.querySelectorAll('[data-testid^=stock-item-remove]').length, "화면 문구", find(/합산 대상이 아[^.]*|함께 계산할 수 없[^.]*/), find(/양도 종목 \(/));
+  const ex = exitForm({ etHoldings: [F1()] }); act(() => S().updateFormData(ex)); await wait();
+  for (let i = 0; i < 2; i++) { click(btn(/^다음/)[0]); await wait(); L("04 step", S().currentStep, alertText(), "목록", document.querySelectorAll('[data-testid^=stock-item-remove]').length); }
+  click(btn(/^결과 보기/)[0]); await wait(200); L("04 결과", S().currentStep, find(/계산 오류.*?다시 계산/), calls.length);
+});
+it("G1-08 오류 문구", async () => {
+  const a = kospi({ securityName: "에이", transferTotalPrice: "" }), b = kospi({ securityName: "비이", acquisitionTotalPrice: "" });
+  render(<C />); seed(kospi(), 3, [a, b]); await wait(200);
+  const p = [...document.querySelectorAll("p")].find((x) => x.textContent === "계산 오류")?.nextElementSibling; L("08 다종목", JSON.stringify(p?.textContent), p?.className, p?.parentElement?.className, calls.length);
+  for (const m of ["net", "html500"]) { cleanup(); wire(); ctl.mode = m; render(<C />); seed(kospi(), 3); await wait(200); L("08", m, find(/계산 오류.*?다시 계산/)); }
+  cleanup(); wire(); ctl.mode = "sameip"; render(<C />); seed(kospi(), 3); await wait(200);
+  for (let i = 0; i < 32; i++) { if (S().error) break; click(btn(/다시 계산/)[0]); await wait(25); } L("08 429", results.at(-1)?.status, results.length, S().error, find(/계산 오류.*?다시 계산/));
+}, 30000);
+it("G1-09 다종목 마지막 국외", async () => {
+  const fg = mk({ securityName: "해외", marketType: "foreign_stock", yearsResidentInKorea: "10", isListedForeignCorp: true, fgCountryCode: "US", acquisitionDate: "2024-01-05", transferDate: "2026-04-10", shareCount: "500", perShareTransferPriceForeign: "200", transferCurrencyCode: "USD", transferExchangeRate: "1350",
+    perShareAcquisitionPriceForeign: "120", acquisitionCurrencyCode: "USD", acquisitionExchangeRate: "1300", filingType: "preliminary", filingDate: "2026-08-31" });
+  L("09 fe", fe(fg), "입력방식", fg.transferActualInputMode);
+  render(<C />); seed(fg, 3, [kospi()]); await wait(300); const t = document.body.textContent ?? "";
+  L("09 다종목", S().error, find(/양도가액 산식 \(§96① 실지거래가액\).{0,120}/), "USD", /USD/.test(t), "1,350", /1,350/.test(t), find(/마지막[^.]{0,100}\./));
+  cleanup(); wire(); render(<C />); seed(fg, 3); await wait(300); L("09 단건", find(/USD.{0,80}/), /1,350/.test(document.body.textContent ?? ""));
+});
+it("G1-10 별지 104", async () => {
+  const { exitForm, F1 } = await import("../../_helpers/exit-tax-2027-form");
+  const f = exitForm({ etHoldings: [F1({ stockCodeOrBizNumber: "US5949181045" } as any)] }); render(<C />); seed(f, 3); await wait(300);
+  L("10", S().error, [...document.querySelectorAll('[data-testid=row-data-1] td')].map((x) => x.textContent), "미국", /미국/.test(document.querySelector('[data-testid=table-data-tbody]')?.textContent ?? ""));
+  act(() => S().setStep(1)); await wait(); let ph = [...document.querySelectorAll('input[placeholder*="⑩"]')]; if (!ph.length) { act(() => S().setStep(0)); await wait(); ph = [...document.querySelectorAll('input[placeholder*="⑩"]')]; }
+  L("10 입력", S().currentStep, ph.map((i) => [i.parentElement?.textContent, (i as HTMLInputElement).placeholder]), "ISIN", /ISIN/i.test(document.body.textContent ?? ""));
+});

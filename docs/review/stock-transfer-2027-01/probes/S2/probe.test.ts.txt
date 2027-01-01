@@ -1,0 +1,73 @@
+import { it } from "vitest";
+import { NextRequest } from "next/server";
+import { POST } from "@/app/api/calc/stock-transfer/route";
+import { buildStockTransferApiBody } from "@/lib/calc/stock-transfer-tax-api";
+import { validateAllSteps } from "@/lib/calc/stock-transfer-tax-validate";
+import { createInitialStockFormData } from "@/lib/stores/calc-wizard-stock-store";
+
+const base = (p: Record<string, unknown>) => ({
+  ...createInitialStockFormData(),
+  marketType: "unlisted",
+  isSmallMediumEnterprise: true,
+  acquisitionDate: "2020-03-02",
+  transferDate: "2026-05-04",
+  priorYearEndDate: "2025-12-31",
+  filingDate: "2026-08-31",
+  shareCount: "10000",
+  totalIssuedShares: "100000",
+  selfShareRatio: "10",
+  isMajorShareholder: true, securityName: "probe",
+  ...p,
+}) as never;
+
+async function run(label: string, patch: Record<string, unknown>) {
+  const form = base(patch);
+  const v = validateAllSteps(form).filter((e) => e.severity === "error");
+  const body = buildStockTransferApiBody(form);
+  const res = await POST(new NextRequest("http://localhost/api/calc/stock-transfer", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
+  const j = await res.json();
+  const r = j.result;
+  console.log(label, "validate=", JSON.stringify(v.map((e) => `${e.field}:${e.message}`)), "status=", res.status,
+    r ? JSON.stringify({ tp: r.transferPrice, ap: r.acquisitionPrice, exp: r.expenses, est: r.estimatedDeduction, gain: r.capitalGain, base: r.taxBase, tax: r.calculatedTax, swap: r.swapApplied, val: r.valuationDetail?.method, ps: r.valuationDetail?.finalPerShareValue, ms: r.marketSampleDetail, warn: r.warnings }) : JSON.stringify(j));
+}
+
+const sale = {
+  transferTotalPrice: "500000000",
+  acquisitionYearNetIncomePerShare: "10000",
+  acquisitionYearNetAssetPerShare: "10000",
+  actualExpenses: "3000000",
+};
+
+it("P1 sale_case stale perShare", async () => {
+  await run("P1-A actual(per_share)", { ...sale, acquisitionMode: "actual", acquisitionActualInputMode: "per_share", perShareAcquisitionPrice: "30000" });
+  await run("P1-B sale_case, 사례가 미입력", { ...sale, acquisitionMode: "sale_case", acquisitionActualInputMode: "per_share", perShareAcquisitionPrice: "30000" });
+  await run("P1-C 새 폼 sale_case, 사례가 미입력", { ...sale, acquisitionMode: "sale_case" });
+});
+
+const lots = {
+  acquisitionMode: "actual", acquisitionActualInputMode: "lots",
+  acquisitionLots: [{ id: "a", acquisitionDate: "2020-03-02", shareCount: "300000", perShareAcquisitionPrice: "100", acquisitionCause: "purchase" }],
+  shareCount: "300000", totalIssuedShares: "3000000",
+};
+
+it("P2 lots-only exchange", async () => {
+  await run("P2 lots+교환", { ...lots, transferPriceMode: "exchange", exchangeCash: "500000000" });
+});
+
+it("P3 lots-only total rounding", async () => {
+  await run("P3 lots+합계", { ...lots, transferTotalPrice: "1000100000" });
+  await run("P3' per_share 실가 합계(대조)", { shareCount: "300000", totalIssuedShares: "3000000", transferTotalPrice: "1000100000", acquisitionActualInputMode: "total", acquisitionTotalPrice: "30000000" });
+});
+
+it("P4 estimated swap", async () => {
+  await run("P4 환산+실비>환산+개산", { acquisitionMode: "estimated", transferTotalPrice: "500000000", actualExpenses: "300000000",
+    transferYearNetIncomePerShare: "40000", transferYearNetAssetPerShare: "40000", acquisitionYearNetIncomePerShare: "10000", acquisitionYearNetAssetPerShare: "10000" });
+});
+
+it("P5 sale sample date within 3 months", async () => {
+  await run("P5 92일(역일 3개월 이내)", { acquisitionMode: "sale_case", transferTotalPrice: "500000000", acquisitionDate: "2020-07-01", acquisitionMarketSamplePrice: "10000", acquisitionMarketSampleDate: "2020-10-01", acquisitionYearNetIncomePerShare: "10000", acquisitionYearNetAssetPerShare: "10000" });
+});
+
+it("P6 capital adjustments single estimated/actual", async () => {
+  await run("P6-A actual per_share + 무상증자 1.0", { transferTotalPrice: "500000000", acquisitionActualInputMode: "per_share", perShareAcquisitionPrice: "30000", capitalAdjustments: [{ type: "bonus_capital_reserve", eventDate: "2022-01-03", ratio: "1" }] });
+});

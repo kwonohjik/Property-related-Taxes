@@ -1,0 +1,23 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(true),
+}));
+import { stubFetch, item } from "./helpers";
+import { callStockTransferTaxAggregateAPI } from "@/lib/calc/stock-transfer-tax-api";
+import { recalcOtherAsset } from "@/lib/calc/cross-104-5-recalc";
+
+it("small aggregate e-credit", async () => {
+  stubFetch();
+  const s = item({ filingType: "preliminary", isElectronicFiling: true, isMajorShareholder: false, selfShareRatio: "0.01", marketCapAtPriorYearEnd: "100000000", isOnMarketTransaction: false, isSmallMediumEnterprise: true, transferTotalPrice: "102600000" });
+  const a = await callStockTransferTaxAggregateAPI([s, item({ securityName: "B", filingType: "preliminary", isElectronicFiling: true, transferTotalPrice: "100000000", isMajorShareholder: false, selfShareRatio: "0.01", marketCapAtPriorYearEnd: "100000000", isOnMarketTransaction: false })]);
+  console.log("tax", a.totalCalculatedTax, "credit", a.electronicFilingCredit, "det", a.totalDeterminedTax);
+});
+
+it("recalc old history without later form fields", async () => {
+  stubFetch();
+  const old: Record<string, unknown> = { ...item({ marketType: "other_asset" }) };
+  delete old.fraudulentPortion;
+  try { await recalcOtherAsset({ id: "o", inputData: old } as never); console.log("ok"); } catch (e) { console.log("err", (e as Error).message); }
+});

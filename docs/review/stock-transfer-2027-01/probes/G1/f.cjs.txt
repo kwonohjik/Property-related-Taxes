@@ -1,0 +1,29 @@
+const { session, common, SC } = require("./pwlib.cjs"); const F = require("./forms.cjs"); const only = process.argv[2]; const seg = (s, a, n = 300) => { const i = s.indexOf(a); return i < 0 ? "(없음)" : s.slice(i, i + n); };
+const T = {
+  raceClean: async (h) => {
+    await h.p.route("**/api/calc/stock-transfer**", async (r) => { await new Promise((z) => setTimeout(z, 2500)); await r.continue(); });
+    await h.seed(common); await h.next(); await h.next(); await h.p.getByRole("button", { name: "결과 보기" }).click(); await h.p.waitForTimeout(300);
+    await h.p.getByRole("button", { name: "이전", exact: true }).last().click(); await h.p.waitForTimeout(150);
+    const inp = h.p.locator('input[value="1,000,000"]').first(); await inp.click(); await h.p.keyboard.press("Meta+A"); await h.p.keyboard.type("50000000"); console.log("경비", (await h.store()).formData.actualExpenses);
+    await h.p.waitForTimeout(3000); await h.p.getByRole("button", { name: "결과 보기" }).click(); await h.p.waitForTimeout(4000);
+    const b = await h.body(); console.log("요청 경비들", h.calls.map((c) => c.body.actualExpenses ?? c.body.expenses)); console.log(seg(b, "계산 결과 양도가액", 260)); console.log("이력", (await h.idb()).map((r) => [r.inputData.actualExpenses, r.resultData.expenses, r.resultData.finalTax]));
+    await h.p.getByRole("button", { name: "다시 계산" }).click(); await h.p.waitForTimeout(4000); console.log("다시 계산 뒤", seg(await h.body(), "계산 결과 양도가액", 260));
+  },
+  // 계산 중에 「초기화」
+  raceReset: async (h) => {
+    await h.p.route("**/api/calc/stock-transfer**", async (r) => { await new Promise((z) => setTimeout(z, 2500)); await r.continue(); });
+    await h.seed(common); await h.next(); await h.next(); await h.p.getByRole("button", { name: "결과 보기" }).click(); await h.p.waitForTimeout(300);
+    await h.p.getByRole("button", { name: "초기화" }).first().click(); await h.p.waitForTimeout(300); const dlg = h.p.getByRole("button", { name: /^(확인|초기화)$/ }); console.log("대화상자", await dlg.allInnerTexts()); await dlg.last().click().catch(() => {}); await h.p.waitForTimeout(3500);
+    console.log("종목", (await h.store()).formData.securityName, "|", (await h.body()).slice(0, 400)); console.log("이력", (await h.idb()).length);
+  },
+  latency: async (h) => { await h.seed(common); await h.next(); await h.next(); const t = Date.now(); const w = h.p.waitForResponse(/calc\/stock-transfer/); await h.p.getByRole("button", { name: "결과 보기" }).click(); await w; console.log("ms", Date.now() - t); },
+  noSelectPrint: async (h) => {
+    for (const k of ["multi", "exitActual", "foreign", "unl"]) {
+      await h.seed(...F[k]); await h.toResult(); await h.p.getByRole("button", { name: "전체 선택" }).first().click(); await h.p.waitForTimeout(300); await h.p.emulateMedia({ media: "print" }); await h.p.waitForTimeout(300);
+      const b = await h.body(); const over = await h.p.evaluate(() => [...document.querySelectorAll("table")].filter((t) => t.offsetParent).map((t) => [t.innerText.slice(0, 20).replace(/\s+/g, " "), t.scrollWidth, t.parentElement.clientWidth]));
+      console.log("##", k, over, "펼침 글자", ["접기", "펼치기", "다시 계산", "출력 항목 선택"].filter((x) => b.includes(x)));
+      require("fs").writeFileSync(`${SC}/print-${k}.txt`, b); await h.p.pdf({ path: `${SC}/print-${k}.pdf`, format: "A4" }); await h.p.emulateMedia({ media: "screen" });
+    }
+  },
+};
+(async () => { for (const k of Object.keys(T).filter((k) => !only || only.split(",").includes(k))) await session(T[k], k); })();

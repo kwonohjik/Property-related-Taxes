@@ -1,0 +1,17 @@
+const { S } = require("./d.cjs"); const { lot, trn, split, foreign, unl, act, dom, fgn, exit } = require("./forms.cjs").raw; const { session, common, SC } = require("./pwlib.cjs"); const only = process.argv[2];
+Object.assign(S, {
+  otherAsset: { ...S.otherAsset, aggregationFirstTransferDate: "2026-03-15" },
+  exemptOne: { ...common, selfShareRatio: "0.1", isMajorShareholder: false },
+  exemptKotc: { ...common, marketType: "unlisted", securityName: "K비상장", selfShareRatio: "0.1", isMajorShareholder: false, isKOTCTrading: true, isSmallMediumEnterprise: true, isListedSmallShareholder: true },
+  carryForeignExcl: { ...S.carryForeignExcl, acquisitionDate: "2025-11-01", donorPerShareAcquisitionPriceForeign: "52" },
+  carryForeignAppl: { ...S.carryForeignExcl, acquisitionDate: "2025-11-01", donorPerShareAcquisitionPriceForeign: "10" },
+  carryApplReal: { ...S.carryAppl, donorCapitalExpenditure: "2000000", giftTaxAmount: "3000000", donorAcquisitionPrice: "500" },
+});
+const ks = ["otherAsset", "exemptOne", "exemptKotc", "carryForeignExcl", "carryForeignAppl", "carryApplReal"];
+(async () => { for (const k of ks.filter((k) => !only || only.split(",").includes(k))) await session(async (h) => {
+  await h.seed(S[k]); try { await h.toResult(); } catch (e) { console.log("막힘", await h.alerts()); return; }
+  const c = h.calls.at(-1); const b = await h.body(); if (!c || c.st !== 200) { console.log("st", c?.st, JSON.stringify(c?.j)?.slice(0, 500), b.slice(b.indexOf("계산 오류"), b.indexOf("계산 오류") + 300)); return; }
+  const r = c.j.result; console.log({ cat: r.taxCategory, base: r.taxBase, rate: r.appliedRate, ded: r.progressiveDeduction, tax: r.calculatedTax ?? r.incomeTax, exempt: r.isExempt });
+  console.log("carry", JSON.stringify(r.carryoverDetail), JSON.stringify(Object.fromEntries(Object.entries(r).filter(([k]) => /arry/.test(k)))));
+  console.log((await h.tables()).slice(1).join("\n>> ")); for (const a of ["정보용 계산 결과", "§97의2① 이월과세 — 적용", "산출세액 계산"]) { const i = b.indexOf(a); if (i >= 0) console.log("·", b.slice(i, i + 800)); } await h.shot("e-" + k);
+}, k); })();

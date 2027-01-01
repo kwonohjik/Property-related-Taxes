@@ -1,0 +1,238 @@
+{
+  "axis": "S9 — 입력 파이프라인 14지점·화면 흐름·결과·신고서",
+  "findings": [
+    {
+      "id": "S9-01",
+      "title": "일자별 다건 매수를 넣었다가 취득가액 입력 방식을 합계·1주당·환산으로 바꾸면, 숨겨진 매수 행 때문에 계산이 막히고 고칠 칸이 화면에 없다",
+      "kind": "결함",
+      "severity": "medium",
+      "locations": [
+        "lib/calc/stock-transfer-tax-validate-step1.ts:64",
+        "lib/calc/stock-transfer-tax-validate-step1.ts:342",
+        "app/calc/stock-transfer-tax/steps/Step2.tsx:403"
+      ],
+      "scenario": "코스피 대주주 10,000주(취득 2020-01-02·양도 2026-06-15). 2단계 취득가액 방식에서 「일자별 다건」으로 1행(2020-01-02, 5,000주, 9,000원)을 넣은 뒤 「합계 직접 입력」으로 바꿔 100,000,000을 넣고 3단계 「결과 보기」를 누른다. 다건 10,000주를 넣은 뒤 1단계 양도 주식수를 12,000으로 고쳐도 같다.",
+      "expected": "합계 모드에서는 매수 행이 계산에 쓰이지 않으므로 통과해야 한다. 서버(⑫)도 같은 본문을 받는다.",
+      "observed": "브라우저: 「결과 보기」가 1단계로 되돌리며 「양도일: 이 양도일까지 누적 매도(10000)가 그 시점 보유 수량(5000)을 초과합니다…」를 띄운다. 1·2단계 어디에도 매수 표가 없다(다건 라디오를 다시 골라야만 보인다). 요청은 전송되지 않는다. 같은 폼의 본문을 route로 보내면 200, 산출세액 39,300,000(경비 1,000,000 시료). 매수일이 양도일 뒤인 행이 남으면 「이 양도일 이전에 취득한 매수 lot이 없습니다」로 막힌다.",
+      "reachable": "화면 실측",
+      "law": "법령 해당 없음 (⑧↔⑫ 정합, CLAUDE.md ⑧ 규칙)",
+      "prior_check": "pushLotTimelineErrors는 2026-08-30 bf2f20c1e에서 도입, 2026-09-25 a60ba800f에서 파일만 이동. stock-split-stale-single-dates·stock-split-stale-single-cause anchor는 반대 방향(단건 잔존값 → 분할)만 본다. 다건 → 합계 방향을 의도로 적은 기록은 찾지 못했다.",
+      "fix": "pushLotTimelineErrors를 분할 모드이거나 일자별 다건 모드(isLotsModeForm 등 ④와 같은 술어)일 때만 부른다. 「다건 입력 뒤 합계 전환」 ⑧·⑫ 대조 anchor를 추가한다.",
+      "probe": "__tests__/zz-probe-stock/S9/c.test.ts (A1~A3), __tests__/zz-probe-stock/S9/pw.cjs (F2, F2b)"
+    },
+    {
+      "id": "S9-02",
+      "title": "상장·비상장에서 대주주 칸을 입력하다 시장을 기타자산으로 바꾸면, 숨은 대주주 블록의 빈 칸 때문에 1단계를 넘어가지 못한다",
+      "kind": "결함",
+      "severity": "medium",
+      "locations": [
+        "lib/calc/stock-transfer-tax-validate-step1.ts:145",
+        "lib/calc/stock-transfer-tax-validate-step1.ts:352",
+        "lib/calc/stock-transfer-tax-validate-step1.ts:371",
+        "app/calc/stock-transfer-tax/steps/Step1.tsx:379"
+      ],
+      "scenario": "코스피를 고르고 대주주 판정의 본인 지분율 입력 방식을 「주식수」로 바꾼 뒤(값은 비움) 시장을 「기타자산」으로 바꾸고 §94①4 라목을 선택, 「다음」을 누른다.",
+      "expected": "기타자산은 대주주 판정을 쓰지 않아 블록을 숨기므로 그 칸을 검사하지 않아야 한다.",
+      "observed": "브라우저: 대주주 블록이 사라진 상태에서 「본인 보유 주식수를 입력하세요」로 차단된다. 같은 갈래의 ⑧ 메시지 4종을 probe로 확인: 본인 보유 주식수, 합산 보유 주식수, 대주주인 경우 지분율 또는 시가총액, 특수 판정 기준일자. 네 경우 모두 route는 200(산출세액 54,730,000). 나가려면 상장·비상장으로 되돌려 대주주 칸을 고쳐야 한다. 회원권으로 바꾼 경우는 막히지 않는다.",
+      "reachable": "화면 실측",
+      "law": "소득세법 §104①11호가목은 대주주를 「제94조제1항제3호가목 및 나목에 따른 자산」의 세율에만 쓴다. 기타자산은 §104①1호·9호가 적용된다.",
+      "prior_check": "Step1.tsx 주석이 「other_asset 트랙은 대주주 무관 → 섹션 숨김」이라고 적고 있어 검증만 따라오지 않은 상태다. S1~S8 findings에 없음.",
+      "fix": "대주주 관련 ⑧ 검사를 화면의 majorShareholderApplicable과 같은 술어(공유 함수)로 묶는다.",
+      "probe": "__tests__/zz-probe-stock/S9/c.test.ts (B1~B4), __tests__/zz-probe-stock/S9/pw.cjs (F3a, F3b)"
+    },
+    {
+      "id": "S9-03",
+      "title": "기타자산 주식을 2종목 이상 신고하면 신고서 합계 산출세액이 종목 열 합과 크게 다른데, 신고서와 합산 요약 카드 어디에도 이유가 없다",
+      "kind": "결함",
+      "severity": "medium",
+      "locations": [
+        "components/calc/stock-transfer/StockFilingFormTableHelpers.ts:506",
+        "components/calc/stock-transfer/StockFilingFormTableHelpers.ts:531",
+        "components/calc/results/StockAggregateSummaryCard.tsx:174"
+      ],
+      "scenario": "§94①4 라목 기타자산 2종목(각 양도 300,000,000·취득 100,000,000·필요경비 0, 2026-06-15 양도)을 다종목으로 계산한다.",
+      "expected": "합계 산출세액 397,500,000×40%−25,940,000=133,060,000(엔진 값은 맞다). 종목 합 55,110,000+56,060,000=111,170,000과의 차이 21,890,000이 §104⑤ 계산에서 나온다는 행이나 안내가 있어야 한다. 대주주 3억 구간에는 24-3행과 설명 카드가 이미 있다.",
+      "observed": "브라우저 신고서: 25행 합계 133,060,000 / 종목 55,110,000 · 56,060,000, 31행 합계 146,366,000 / 60,621,000 · 61,666,000. 합산 요약 카드도 종목 산출세액 두 줄 아래 합계 133,060,000만 적는다. 엔진 결과의 otherAssetComparativeTax는 영 §168② 차감이 있을 때의 24-1행 계산에만 쓰인다. 결과의 §104⑤ 안내는 부동산을 함께 양도한 경우만 설명한다.",
+      "reachable": "화면 실측",
+      "law": "소득세법 §104⑤(2027.1.1. 시행본): 「해당 과세기간에 제94조제1항제1호ㆍ제2호 및 제4호에서 규정한 자산을 둘 이상 양도하는 경우 양도소득 산출세액은 다음 각 호의 금액 중 큰 것 … 으로 한다.」 1호 「해당 과세기간의 양도소득과세표준 합계액에 대하여 제55조제1항에 따른 세율을 적용하여 계산한 양도소득 산출세액」",
+      "prior_check": "docs/00-pm/multi-per-asset-display-followup3.plan.md §3.1이 이 차이(4억 2건 31,890,000)를 측정했지만 엔진 주석의 서술이 맞는지만 판단했고 화면 안내는 다루지 않았다. stock-major-shareholder-bracket-unit.plan.md는 대주주 보정만 화면에 넣었다. 표시를 일부러 뺀 기록은 찾지 못했다.",
+      "fix": "24-3행과 같은 방식으로 합계 열에만 「기타자산 §104⑤ 산출세액 조정」(aggregatedTax − itemSumTax) 행을 넣고, 합산 요약 카드에 설명을 붙인다. 세액은 바꾸지 않는다.",
+      "probe": "__tests__/zz-probe-stock/S9/b.test.ts (다종목), __tests__/zz-probe-stock/S9/pw.cjs (M2)"
+    },
+    {
+      "id": "S9-04",
+      "title": "대주주 주식에서 1년 미만·이상 매수분을 함께 팔면 신고서 적용 세율이 「0.0% (§55 누진)」으로 나온다",
+      "kind": "결함",
+      "severity": "medium",
+      "locations": [
+        "lib/tax-engine/stock-transfer/lot-allocation-tax.ts:73",
+        "components/calc/stock-transfer/StockFilingFormLabels.ts:230",
+        "components/calc/results/StockAggregateSummaryCard.tsx:131"
+      ],
+      "scenario": "코스피 대주주 분할 양도(선입선출): 매수 2020-01-02 5,000주@9,000, 2026-01-02 5,000주@10,000, 매도 2026-06-15 10,000주@30,000.",
+      "expected": "23행은 「30%·20~25% 혼합(매수분별)」처럼 두 세율이 적용됐음을 적고, 근거는 §104①11호가목 1)·2)여야 한다.",
+      "observed": "브라우저 신고서 23행 「0.0%」, 25행 산출세액 50,378,040. jsdom 렌더의 신고서 항목 주석 「23. 적용 세율 — 0.0% (§55 누진)」. 다종목 신고서의 해당 종목 열도 「0.0%」이고, 합산 요약 카드의 세율 열도 같은 appliedRate(0)를 그대로 쓴다(카드는 코드 확인).",
+      "reachable": "화면 실측",
+      "law": "소득세법 §104①11호가목 「1) 1년 미만 보유한 주식등으로서 중소기업 외의 법인의 주식등: 양도소득과세표준의 100분의 30」 · 「2) 1)에 해당하지 아니하는 주식등」 3억원 이하 20퍼센트 / 초과 25퍼센트. §55①은 이 자산의 세율이 아니다.",
+      "prior_check": "엔진은 혼합이면 appliedRate를 0으로 두는 규약이고 결과 경고에 「세율 상이」를 싣지만, 신고서 라벨이 그 규약을 읽지 않는다. S4-06은 보유기간·단기 표시만, S4-03·S4-04는 세액만 다룬다.",
+      "fix": "혼합 여부를 결과에 echo하거나 lotMatchingDetail에서 판정해 rateLabel·rateValue·요약 카드에 혼합 세율 문구를 낸다. 국내 주식의 마지막 기본값 「§55 누진」도 없앤다.",
+      "probe": "__tests__/zz-probe-stock/S9/d.test.tsx, __tests__/zz-probe-stock/S9/e.test.tsx, __tests__/zz-probe-stock/S9/f.test.tsx, __tests__/zz-probe-stock/S9/pw.cjs (3split)"
+    },
+    {
+      "id": "S9-05",
+      "title": "합계로 양도가액을 넣은 뒤 분할 양도로 바꾸면 3단계 증권거래세 참고 금액이 옛 총액 기준이고, 그 금액을 필요경비에 넣으라고 안내한다",
+      "kind": "결함",
+      "severity": "medium",
+      "locations": [
+        "app/calc/stock-transfer-tax/steps/Step3.tsx:159",
+        "app/calc/stock-transfer-tax/steps/Step3.tsx:311"
+      ],
+      "scenario": "코스피 대주주, 양도가액 합계 300,000,000을 넣은 뒤 1단계로 돌아가 「분할 양도」로 바꾸고 매도 2,000주@30,000(양도가액 60,000,000)으로 고친다. 3단계를 연다.",
+      "expected": "60,000,000×(0.05%+0.15%)=120,000, 또는 미표시.",
+      "observed": "브라우저: 「양도가액 300,000,000 × 0.05%= 150,000 + 농특세 450,000 합계 600,000 … ※ 이 금액을 필요경비에 포함하여 직접 입력하세요」. 결과의 양도가액은 60,000,000. 안내대로 넣으면 필요경비가 480,000 많아진다. 처음부터 분할로 입력하면 카드가 아예 나오지 않는다.",
+      "reachable": "화면 실측",
+      "law": "증권거래세율 자체는 화면 표시값을 그대로 썼다. 쟁점은 과세표준이 되는 양도가액이다.",
+      "prior_check": "stock-split-lots-ui-bugfix.plan.md F-3은 2단계 미리보기를 엔진 매칭(previewSplitAllocation)으로 바꿨지만 3단계 증권거래세 미리보기는 다루지 않았다. Step3 주석도 total·1주당·교환만 적는다.",
+      "fix": "미리보기 양도가액을 computeFormTransferPrice(사이드바와 같은 함수)로 구한다.",
+      "probe": "__tests__/zz-probe-stock/S9/pw.cjs (F4, 3split)"
+    },
+    {
+      "id": "S9-06",
+      "title": "사이드바 요약에 차감·가산 행이 빠져 국외주식·국외전출세·환산취득가 단서 결과에서 숫자가 서로 맞지 않는다",
+      "kind": "결함",
+      "severity": "low",
+      "locations": [
+        "components/calc/stock-transfer/StockSidebar.tsx"
+      ],
+      "scenario": "① 국외주식 양도 130,000,000·취득 60,000,000·외국납부세액 3,900,000(세액공제). ② 국외전출세 경정청구에 §156①7호 원천징수액 20,000,000. ③ 상장 환산취득가 10,000,000인데 실제 경비 50,000,000이 더 커 §97②2호 단서 적용.",
+      "expected": "결과 카드·신고서와 같은 차감 행이 있거나(①②), 취득가액이 차감되지 않았음이 표시되어야 한다(③ 취득가액 0).",
+      "observed": "① 브라우저 사이드바: 산출세액 13,500,000 · 지방소득세 960,000 · 총 납부세액 10,560,000 — 외국납부세액공제 3,900,000 행이 없다. 과소신고 가산세 960,000이 붙은 경우도 가산세 행이 없다(총 11,520,000). ② 산출세액 84,375,000 · 지방소득세 5,187,500 · 조정공제 12,500,000 · 총 57,062,500 — 비거주자 세액공제 20,000,000 행이 없다. ③ 양도가액 300,000,000 · 취득가액 10,000,000 · 필요경비 50,000,000 · 양도소득금액 250,000,000 (300−10−50=240). 본문 결과 표와 신고서는 취득가액 0으로 맞다.",
+      "reachable": "화면 실측",
+      "law": "소득세법 §118의6①1호 · §118의14 · §97②2호 단서 (본문 재조회 안 함, 표시 정합 문제)",
+      "prior_check": "국내 단건·다종목은 2026-12-08 수정에서 전자신고 공제·가산세 행을 이미 넣었고, 전출세는 조정공제·외국납부세액공제·보유현황 가산세 행이 있다. 이 세 갈래만 남았다. stock-transfer-listed-estimated-fix.plan.md R-12는 단서 적용 시 사이드바 표시를 추가하도록 적었다. ①만 브라우저, ②③은 route 응답을 jsdom에서 렌더했다.",
+      "fix": "국외주식에 외국납부세액공제·가산세·결정세액 행, 전출세에 비거주자 세액공제 행을 추가하고, 단서 적용 결과의 취득가액을 0(차감 제외 부기)으로 표시한다.",
+      "probe": "__tests__/zz-probe-stock/S9/d.test.tsx, __tests__/zz-probe-stock/S9/f.test.tsx, __tests__/zz-probe-stock/S9/pw.cjs (G)"
+    },
+    {
+      "id": "S9-07",
+      "title": "일자별 다건으로 매수 내역을 넣은 뒤 1단계에서 분할 양도를 고르면 확인 없이 매수 행이 1건으로 바뀌고 단가가 지워진다",
+      "kind": "결함",
+      "severity": "low",
+      "locations": [
+        "app/calc/stock-transfer-tax/steps/Step1.tsx:107"
+      ],
+      "scenario": "비상장 단일 양도, 2단계에서 매수 2행(2020-01-02 5,000주@9,000, 2021-03-04 5,000주@12,000)을 넣고 1단계로 돌아가 「분할 양도」를 누른다.",
+      "expected": "이미 있는 매수 행을 그대로 쓰거나, 반대 방향(분할→단일)처럼 확인 대화상자를 띄운다.",
+      "observed": "브라우저: 대화상자 0건. 저장된 매수 행이 [[2020-01-02, 5000, 9000],[2021-03-04, 5000, 12000]]에서 [[2020-01-02, 10000, \"\"]]로 바뀐다. 단가가 비어 있어 바로 잘못된 세액이 나오지는 않지만 입력이 사라진다.",
+      "reachable": "화면 실측",
+      "law": "법령 해당 없음",
+      "prior_check": "코드 주석은 이 전환을 「폼-전역 값을 첫 lot으로 마이그레이션 (데이터 보존)」이라 적고, 다건 매수가 이미 있는 경우는 언급하지 않는다.",
+      "fix": "일자별 다건 모드이면 기존 acquisitionLots를 그대로 넘긴다.",
+      "probe": "__tests__/zz-probe-stock/S9/pw.cjs (F5)"
+    },
+    {
+      "id": "S9-08",
+      "title": "국외전출세 결과 카드에서 경정 공제와 보유현황 미신고 가산세가 함께 있으면 결정세액 산식과 금액이 맞지 않는다",
+      "kind": "결함",
+      "severity": "low",
+      "locations": [
+        "components/calc/results/ExitTaxResultCard.tsx:396"
+      ],
+      "scenario": "2026-09-01 출국, 산출세액 84,375,000, 실제 양도 45,000원(조정공제 12,500,000), 보유현황 미신고·액면총액 50,000,000.",
+      "expected": "「결정세액 = 경정 후 최종세액 + 보유현황 미신고 가산세」 71,875,000+1,000,000=72,875,000.",
+      "observed": "「결정세액 = 산출세액 + 보유현황 미신고 가산세 (§118의15④) 72,875,000」. 적힌 산식대로면 85,375,000이다. 세액은 맞다.",
+      "reachable": "route 도달 실측",
+      "law": "소득세법 §118의15④ 「… 금액의 100분의 2에 상당하는 금액을 산출세액에 더한다」",
+      "prior_check": "exit-tax-total-display anchor는 가산세만 있는 경우를 본다. 공제가 함께 있는 경우의 라벨 검사는 찾지 못했다.",
+      "fix": "finalTaxAfterAdjustment가 있으면 라벨을 「경정 후 최종세액 + 가산세」로 바꾼다.",
+      "probe": "__tests__/zz-probe-stock/S9/f.test.tsx"
+    },
+    {
+      "id": "S9-09",
+      "title": "국외 상장 중소기업 주식(10%) 결과 카드가 세율 근거를 §104①12호나목(20%)으로 적는다",
+      "kind": "결함",
+      "severity": "low",
+      "locations": [
+        "components/calc/results/ForeignStockResultCard.tsx:298",
+        "components/calc/results/StockTransferTaxResultView.tsx:141"
+      ],
+      "scenario": "해외주식에서 내국법인 발행 해외상장 + 중소기업을 켠다. 과세표준 67,500,000.",
+      "expected": "§104①12호가목.",
+      "observed": "카드 「세율 적용 (§104①12호나목) 적용 세율: 10.0%」, 산출세액 6,750,000. 같은 결과의 적용 규칙은 「소득세법 §104①12호가목 (중소기업 10%)」이라 화면 안에서 서로 다르다.",
+      "reachable": "route 도달 실측",
+      "law": "소득세법 §104①12호 「가. 중소기업의 주식등 양도소득과세표준의 100분의 10 / 나. 그 밖의 주식등 양도소득과세표준의 100분의 20」",
+      "prior_check": "foreign-stock-sme-toggle anchor가 10% 입력 경로를 의도된 기능으로 고정한다. 신고서 라벨(StockFilingFormLabels.ts:221)은 이미 가목으로 갈린다. 카드 제목만 고정값이다.",
+      "fix": "appliedRate에 따라 가목·나목을 고른다.",
+      "probe": "__tests__/zz-probe-stock/S9/d.test.tsx, __tests__/zz-probe-stock/S9/g.test.ts"
+    },
+    {
+      "id": "S9-10",
+      "title": "다종목 합산 카드가 「종목별 계산 근거는 각 종목 결과 화면에서 볼 수 있습니다」라고 안내하지만 그런 화면이 없다",
+      "kind": "개선",
+      "severity": "low",
+      "locations": [
+        "components/calc/results/StockAggregateSummaryCard.tsx:489"
+      ],
+      "scenario": "2종목을 합산 계산한다.",
+      "expected": "실제로 있는 곳(신고서 종목 열)을 안내한다.",
+      "observed": "브라우저 결과에는 마지막 종목의 상세 카드만 있고, 같은 화면 위쪽은 「다른 종목의 금액은 신고서 종목 열에 있습니다」라고 적는다. 앞 종목의 산식·판정 카드를 여는 길이 결과 화면에 없다.",
+      "reachable": "화면 실측",
+      "law": "법령 해당 없음",
+      "prior_check": "2026-08-27 3ff15a392에서 들어간 문구. 2026-12-08 수정에서 위쪽 안내가 추가됐지만 이 문구는 남았다.",
+      "fix": "문구를 「신고서의 종목 열」로 고친다.",
+      "probe": "__tests__/zz-probe-stock/S9/pw.cjs (M1)"
+    },
+    {
+      "id": "S9-11",
+      "title": "주식 양도세 화면 머리글의 시행일이 「2026.4.21. 시행」으로 고정되어 현행 시행일과 다르다",
+      "kind": "결함",
+      "severity": "low",
+      "locations": [
+        "app/calc/stock-transfer-tax/StockTransferTaxCalculator.tsx:338"
+      ],
+      "scenario": "계산기를 연다(인쇄에도 나온다).",
+      "expected": "현행 소득세법은 2026.12.22. 공포, 2027.1.1. 시행본이다.",
+      "observed": "「소득세법 §94①3·4 · 2026.4.21. 시행」",
+      "reachable": "화면 실측",
+      "law": "국가법령정보 조회: 소득세법 MST 292829, 공포일 20261222, 시행일 20270101 [현행]",
+      "prior_check": "2026-05-17 137d83a8f에서 들어간 뒤 바뀌지 않았다.",
+      "fix": "고정 시행일을 지운다(양도일별로 적용 시행본이 다르다).",
+      "probe": "__tests__/zz-probe-stock/S9/pw.cjs (1major)"
+    }
+  ],
+  "coverage": {
+    "read": [
+      "lib/calc/stock-transfer-tax-api.ts, -api-filing.ts, -api-foreign-exit.ts(앞부분과 국외전출 본문 생성부)",
+      "app/api/calc/stock-transfer/route.ts, lib/api/stock-transfer-{engine-input,tax-schema,tax-refines(전체), foreign-schema, exit-tax-schema, exit-tax-engine-input}.ts, -refines-single-mode.ts",
+      "lib/stores/calc-wizard-stock-{form,form-types,types,normalize,store}.ts",
+      "lib/calc/stock-transfer-tax-validate{,-step1,-step2,-exit}.ts, stock-filing-type·effective-transfer-date·resume-entry·input-mode·prelim-multi-period·aggregate-entry·preliminary-paid 등 보조 파일",
+      "app/calc/stock-transfer-tax/StockTransferTaxCalculator.tsx, steps/Step1~4.tsx, StockSidebar.tsx, StockItemListCard.tsx",
+      "components/calc/results/Stock*·ForeignStock*·ExitTax*(요약한 주요 카드), StockFilingFormTable·Helpers·Labels·AssetCostRows·ExitRows, stock-filing-annotations.ts, useStockFilingHeaderMeta.ts, stock-transfer-print-sections.ts",
+      "엔진 stock-transfer-aggregate.ts, -aggregate-penalty.ts, -aggregate-deduction.ts, exit-tax-filing-adapter.ts",
+      "브라우저(포트 3117, 처음부터 결과까지): 상장 대주주 단건, 비상장 환산, 분할 매수·양도, 다종목 2건(대주주+비상장 / 기타자산 2건), 국외주식(외국납부세액공제), 국외전출세 2026 출국(경정청구)"
+    ],
+    "not_covered": [
+      "lib/calc/stock-transfer-tax-validate-foreign.ts는 일부만, -validate-unlisted.ts와 stock-transfer-required-inputs.ts는 읽지 않음",
+      "StockCarryoverComparisonCard, ExitTaxHoldingReport(별지 제104호서식) 내부, MajorShareholderBlock·SplitLotsBlock·AcquisitionInfoBlock·PenaltyDetailBlock은 전체를 읽지 않고 필요한 부분만 확인",
+      "국외전출세 2027.1.1. 이후 출국(국외주식 포함·종목별 실제 양도)은 브라우저로 밟지 않음",
+      "⑧↔⑫ 대조는 전환 잔존 30여 종과 결과 시료만 했고 모든 입력 조합의 격자 전수는 하지 않음",
+      "이력은 저장 객체를 JSON으로 왕복시켜 확인함. 실제 IndexedDB 저장→이력 화면→편집 복원은 브라우저로 확인하지 않음",
+      "인쇄는 상장 단건만 인쇄 매체로 텍스트를 확인. 페이지 나눔과 PDF 모양은 확인하지 않음. 비상장·다종목·국외 인쇄는 미확인",
+      "모든 종목을 확정한 뒤 편집기가 빈 상태에서 결과를 여는 흐름과 결과 화면의 오류 복구 흐름은 실측하지 않음",
+      "S9-03의 별지 제84호서식 작성방법 원문은 조회하지 않음. 소득세법 §97②·§118의6·§118의14 본문도 이번에 다시 조회하지 않음"
+    ]
+  },
+  "verified_ok": [
+    "폼 키 418개 추적: ④가 보내는 키 중 ⑫에 없는 것 0개, ⑫ 키 중 엔진 입력에 없는 것은 검증 전용 acquisitionCauseDetail 하나",
+    "신고서 단건 13종(대주주·단기·중소·비상장·기타자산·차손·교환·환산·단서·무신고·전자신고 등): 07−11−14=18, 19−20=22, 25~28→29, 29+30=31 일치",
+    "다종목 신고서: 대주주+비상장, 국외+국내, 분할혼합+비상장은 모든 금액 행에서 종목 열 합=합계. 대주주 여러 건은 24-3 보정행으로 이어짐",
+    "다종목 사이드바·계산 결과 표·요약 카드·신고서 합계가 같은 값(브라우저: 76,450,000)",
+    "K-OTC·교환·비상장평가·거래정지·가업상속·의제이익·증여가산·재입국을 끈 뒤 남은 값은 세액을 바꾸지 않음. 기타자산 전환 뒤 남은 다목·영 §168②·기신고 값도 같음",
+    "취득원인을 매매로 되돌린 뒤 남은 이월과세 값은 세액에 영향 없음",
+    "이력 저장 객체 JSON 왕복 후 normalize·재계산: 기본·분할·국외·환산·기타자산·교환·가산세·상속·이월과세 9종과 다종목 3건에서 요청 본문 동일, 9종은 응답도 동일",
+    "국외전출세 브라우저: 84,375,000−12,500,000−30,000,000=41,875,000, 지방소득세 4,187,500, 총 46,062,500이 카드·신고서·사이드바에서 일치",
+    "국외주식 신고서: 13,500,000−3,900,000=9,600,000, 지방소득세 960,000, 총 10,560,000 일치",
+    "비상장 환산 브라우저: 300,000,000×6,400÷24,000=80,000,000, 개산공제 640,000, 산출세액 43,372,000 일치",
+    "상장 단건 인쇄 매체에서 신고서·결과 표·주석·사이드바 합계가 화면과 같은 금액"
+  ]
+}

@@ -1,0 +1,15 @@
+import { it } from "vitest";
+import { run, baseForm, log } from "./_h";
+it("단건 칸 + 다건 칸 함께", async () => {
+  const fb = { familyBusinessInheritance: true, fbDecedentPerSharePrice: "5000", fbDecedentCapitalExpenditure: "700000", fbCorpTotalAssets: "1000000000", fbCorpNonBusinessAssets: "300000000" };
+  const show = (k: string, x: any) => log(k, x.errs.map((e: any) => e.message), x.status, "ap", x.r?.acquisitionPrice, "ex", x.r?.expenses, "tax", x.r?.calculatedTax, JSON.stringify(x.json?.issues ?? "").slice(0, 200));
+  const b = { ...baseForm, marketType: "unlisted", acquisitionDate: "2024-07-10", acquisitionCause: "inheritance", decedentAcquisitionDate: "2015-01-05", perShareAcquisitionPrice: "70000" };
+  const L = (o: object) => ({ acquisitionActualInputMode: "lots", acquisitionLots: [{ id: "a", acquisitionDate: "2024-07-10", acquisitionCause: "inheritance", decedentAcquisitionDate: "2015-01-05", shareCount: "1000", perShareAcquisitionPrice: "70000", ...o }] });
+  show("fb 단건", await run({ ...b, ...fb })); show("fb 단건칸+lot", await run({ ...b, ...fb, ...L(fb) })); show("fb lot만", await run({ ...b, ...L(fb) })); show("fb 단건칸만+lot일반", await run({ ...b, ...fb, ...L({}) }));
+  const extra = { deemedProfit453On: true, deemedProfit453: "10000000", deemedProfit453HeldShares: "1000", taxedGiftOn: true, taxedGiftProvision: "art39", taxedGiftAmount: "5000000", taxedGiftTargetShares: "1000" };
+  show("가산 단건", await run({ ...b, acquisitionCause: "purchase", ...extra })); show("가산+lot", await run({ ...b, acquisitionCause: "purchase", ...extra, ...L({ acquisitionCause: "purchase" }) }));
+  const adj = { capitalAdjustments: [{ type: "bonus_capital_reserve", eventDate: "2025-01-05", ratio: "0.5", notes: "" }] };
+  show("자본조정 단건", await run({ ...b, acquisitionCause: "purchase", ...adj })); show("자본조정 lot", await run({ ...b, acquisitionCause: "purchase", ...adj, ...L({ acquisitionCause: "purchase" }) }));
+  const pd = { acquisitionCause: "purchase", acquisitionDate: "1984-05-01", perShareAcquisitionPrice: "10000" };
+  show("의제 단건", await run({ ...b, ...pd })); show("의제 단건칸+lot", await run({ ...b, ...pd, ...L({ acquisitionCause: "purchase", acquisitionDate: "1984-05-01", perShareAcquisitionPrice: "10000" }) })); show("의제 lot만", await run({ ...b, ...pd, acquisitionDate: "2020-01-01", ...L({ acquisitionCause: "purchase", acquisitionDate: "1984-05-01", perShareAcquisitionPrice: "10000" }) }));
+});

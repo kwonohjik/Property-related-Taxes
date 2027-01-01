@@ -1,0 +1,31 @@
+import { it } from "vitest";
+import { render, cleanup } from "@testing-library/react";
+import { mk, post, log } from "./_h";
+import { useStockTransferStore } from "@/lib/stores/calc-wizard-stock-store";
+import { StockSidebar } from "@/components/calc/stock-transfer/StockSidebar";
+import { StockTransferTaxResultView } from "@/components/calc/results/StockTransferTaxResultView";
+import { ForeignStockResultCard } from "@/components/calc/results/ForeignStockResultCard";
+import { buildRows, deriveColumns } from "@/components/calc/stock-transfer/StockFilingFormTableHelpers";
+import { validateAllSteps } from "@/lib/calc/stock-transfer-tax-validate";
+import { buildStockTransferApiBody } from "@/lib/calc/stock-transfer-tax-api";
+const calc = async (o: any) => { const f = mk(o); const v = validateAllSteps(f); const { status, j } = await post(buildStockTransferApiBody(f)); return { f, v, status, j, r: j.result }; };
+const side = (f: any, r: any, saved: any[] = [], agg: any = null) => { useStockTransferStore.setState({ formData: f, result: r, savedItems: saved, aggregateResult: agg }); const { container } = render(<StockSidebar currentStep={3} onStepClick={() => {}} /> as any); const t = container.textContent; cleanup(); return t; };
+const rows = (r: any) => buildRows(r, deriveColumns(r).columns).filter((x) => x.values.total !== null).map((x) => `${x.label}=${x.values.total}`).join(" | ");
+const fs = { marketType: "foreign_stock", yearsResidentInKorea: "10", fgTransferPriceMode: "per_share", perShareTransferPriceForeign: "100", transferExchangeRate: "1300", shareCount: "1000", perShareAcquisitionPriceForeign: "50", acquisitionExchangeRate: "1200", transferDate: "2026-06-15", acquisitionDate: "2020-01-02" };
+it("x", async () => {
+  let c = await calc({ acquisitionMode: "estimated", transferDatePriceAvg1Month: "30000", acquisitionDatePriceAvg1Month: "1000", actualExpenses: "50000000" });
+  log("swap 사이드바", side(c.f, c.r)); log(rows(c.r));
+  c = await calc({ selfShareRatio: "0.1", selfMarketCap: "1", isMajorShareholder: false });
+  log("비과세 단건", c.v, rows(c.r));
+  c = await calc({ ...fs }); log("국외 기본", c.v.map((x) => x.message), c.status, JSON.stringify(c.j).slice(0, 700));
+  c = await calc({ ...fs, hasForeignTax: true, foreignTaxPaidForeign: "3000", foreignTaxExchangeRate: "1300", filingViolation: "under_report" });
+  log("국외 공제+가산", c.v.map((x) => x.message), c.status, c.r && JSON.stringify({ i: c.r.incomeTax, c: c.r.foreignTaxCreditApplied, p: c.r.underReportPenalty, f: c.r.finalTax, l: c.r.localIncomeTax, t: c.r.totalTax }));
+  log("국외 사이드바", side(c.f, c.r));
+  c = await calc({ ...fs, isListedForeignCorp: false, isSmallMediumEnterprise: true });
+  log("국외 중소", c.status, c.r?.appliedRate, c.r?.incomeTax);
+  if (c.r) { const { container } = render(<ForeignStockResultCard result={c.r} />); log(container.textContent?.match(/세율 적용.{0,80}/)?.[0]); cleanup(); }
+  const lots = { lotsMode: "split", acquisitionLots: [{ id: "a", acquisitionDate: "2020-01-02", shareCount: "5000", perShareAcquisitionPrice: "9000", acquisitionCause: "purchase" }, { id: "b", acquisitionDate: "2026-01-02", shareCount: "5000", perShareAcquisitionPrice: "10000", acquisitionCause: "purchase" }], transferLots: [{ id: "t", transferDate: "2026-06-15", shareCount: "10000", perShareTransferPrice: "90000" }], acquisitionDate: "", transferDate: "" };
+  c = await calc(lots); log("분할 혼합", c.v.map((x) => x.message), c.status, c.r ? rows(c.r) : JSON.stringify(c.j));
+  if (c.r) { const { container } = render(<StockTransferTaxResultView result={c.r} shareCount={10000} transferDate="2026-06-15" />); const t = container.textContent ?? ""; log("누진 분해:", t.match(/누진세율 산식 분해.{0,260}/)?.[0]); log("보유", t.match(/보유기간: .{0,90}/)?.[0]); cleanup(); log("사이드바", side(c.f, c.r)); }
+  c = await calc({ ...lots, transferLots: [{ ...lots.transferLots[0], perShareTransferPrice: "30000" }] }); if (c.r) log("분할 혼합 3억미만", rows(c.r));
+});

@@ -1,0 +1,54 @@
+import "fake-indexeddb/auto";
+import { it, vi, beforeEach, afterEach } from "vitest";
+import { cleanup } from "@testing-library/react";
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), back: vi.fn() }), usePathname: () => "/calc/stock-transfer-tax", useSearchParams: () => new URLSearchParams() }));
+vi.mock("@/lib/storage/use-auto-save-calculation", () => ({ useAutoSaveCalculation: () => ({ saved: false, error: null }) }));
+import C from "@/app/calc/stock-transfer-tax/StockTransferTaxCalculator";
+import { S, L, wire, calls, results, kospi, mk, fe, seed, wait, find, tables, render, A, T } from "./h";
+import { validateStep1ExitTax, validateStep2ExitTax, validateStep3ExitTax } from "@/lib/calc/stock-transfer-tax-validate-exit";
+import { exitForm, exitActual, H1, F1 } from "../../_helpers/exit-tax-2027-form";
+beforeEach(wire); afterEach(cleanup);
+const show = async (f: any) => { cleanup(); wire(); render(<C />); seed(f, 3); await wait(300); const r = results.at(-1); return { st: r?.status, r: r?.j.result ?? r?.j, err: S().error }; };
+// 국외 2,000주 · 취득 100 USD×1,100 · 출국 300 USD×1,400
+const g = (o: any = {}) => F1({ shareCount: "2,000", perShareAcquisitionPriceForeign: "100", acquisitionExchangeRate: "1100", departureDayPriceForeign: "300", departureExchangeRate: "1400", ...o } as any);
+const sold = (o: any) => ({ actualTransfer: exitActual({ shareCount: "2,000", transferDate: "2027-09-15", ...o } as any) });
+const P = { etActualTransferMode: "per_holding" as const };
+it("G1-01", async () => {
+  const cases: [string, any][] = [
+    ["2호나 매도 전", exitForm({ etHoldings: [g()] })],
+    ["2호나 실제 양도 250×1300", exitForm({ etHoldings: [g(sold({ priceForeign: "250", exchangeRate: "1300" }))], ...P })],
+    ["2호나 거의 0", exitForm({ etHoldings: [g(sold({ priceForeign: "1", exchangeRate: "1300" }))], ...P })],
+    ["2호가(중소) 실제 양도", exitForm({ etHoldings: [g({ isListedForeignCorp: false, isSmallMediumEnterprise: true, ...sold({ priceForeign: "250", exchangeRate: "1300" }) })], ...P })],
+    ["1호 2027 실제 양도", exitForm({ etHoldings: [H1({ actualTransfer: exitActual({ shareCount: "10,000", transferDate: "2027-09-15", pricePerShare: "35,000" } as any) })], ...P })],
+    ["1호 2026 출국 전역 실제 양도", exitForm({ etDepartureDate: "2026-06-30", etHoldings: [H1()], etActualTransferDate: "2027-02-10", etActualTransferPricePerShare: "35,000" } as any)],
+    ["재입국 2호 실제 양도", exitForm({ etHoldings: [g(sold({ priceForeign: "250", exchangeRate: "1300" }))], ...P, etReenteredWithin5Years: true } as any)],
+  ];
+  for (const [n, f] of cases) {
+    const e = [...validateStep1ExitTax(f), ...validateStep2ExitTax(f), ...validateStep3ExitTax(f)].filter((x) => x.severity === "error").map((x) => x.message);
+    const { st, r, err } = await show(f);
+    L("01", n, e, st, err ?? "", { base: r.taxBase, tax: r.incomeTax, adj: r.adjustmentDeduction, ftc: r.foreignTaxCreditApplied, fin: r.finalTax, local: r.localIncomeTax, alt: r.localIncomeTaxAlternative, total: r.totalTax, re: r.reentryRefund?.amount }, find(/참고: 산출세액 × 10%로 본 지방소득세 \(10원 미만 절사\)[\d,]*/));
+  }
+}, 30000);
+const sp = (o: any) => kospi({ lotsMode: "split", costAllocationMethod: "fifo", acquisitionDate: "", transferDate: "", shareCount: "", transferTotalPrice: "", acquisitionTotalPrice: "", ...o });
+const lotTable = () => tables().filter((t) => /적용세율/.test(t[0])).map((t) => t.slice(1, -1).map((r) => r.split(" | ").slice(-2).join(" / ")));
+const row23 = () => tables().flat().filter((r) => /2[34]\. /.test(r)).slice(0, 4);
+it("G1-05", async () => {
+  const two = { acquisitionLots: [A("a", "2020-01-10", 1000, 100000), A("b", "2021-01-10", 1000, 100000)], transferLots: [T("t", "2026-05-20", 2000, 300000)], actualExpenses: "0" };
+  const cs: [string, any][] = [
+    ["중소 대주주", sp({ ...two, isSmallMediumEnterprise: true })],
+    ["비중소 두 장기 로트 2억씩", sp(two)],
+    ["한 로트 차익 3.02억(과세표준 2.995억)", sp({ acquisitionLots: [A("a", "2020-01-10", 1000, 100000)], transferLots: [T("t", "2026-05-20", 1000, 402000)], actualExpenses: "0" })],
+    ["혼합 장기+단기", sp({ acquisitionLots: [A("a", "2020-01-10", 1000, 100000), A("b", "2026-01-10", 1000, 100000)], transferLots: [T("t", "2026-05-20", 2000, 300000)], actualExpenses: "0" })],
+  ];
+  for (const [n, f] of cs) { const { st, r, err } = await show(f); L("05", n, fe(f), st, err ?? "", r.taxBase, r.calculatedTax, r.appliedRate, r.progressiveDeduction, "| 로트표", lotTable(), "| 신고서", row23()); }
+}, 30000);
+it("G1-06", async () => {
+  const c = kospi({ acquisitionCause: "carryover_gift", acquisitionDate: "2025-09-01", donorAcquisitionDate: "2018-02-01", donorRelation: "spouse", donorAcquisitionPrice: "15000", donorAcquisitionMethod: "actual", acquisitionActualInputMode: "per_share", perShareAcquisitionPrice: "20000", donorCapitalExpenditure: "30000000", giftTaxAmount: "40000000", transferredAssetValue: "200000000", giftTaxableValue: "200000000" });
+  const { st, r, err } = await show(c); L("06", fe(c), st, err ?? "", r.transferIncome, r.calculatedTax, r.carryoverDetail, tables().filter((t) => /적용\(①\)/.test(t[0])), r.warnings?.filter((w: string) => /97의2/.test(w)), find(/적용 시 결정세액이[^.]*\./));
+});
+it("G1-07", async () => {
+  const ex = { isMajorShareholder: false, selfShareRatio: "0.1", selfMarketCap: "1000000" };
+  const one = kospi({ ...ex }); const a = await show(one); L("07 단일", fe(one), a.st, a.r.isExempt, a.r.taxBase, a.r.calculatedTax, a.r.finalTax, find(/장외 거래·대주주 양도분이라면[^.]*\./));
+  const s2 = sp({ ...ex, acquisitionLots: [A("a", "2020-01-10", 5000, 20000), A("b", "2021-01-10", 5000, 20000)], transferLots: [T("t", "2026-05-20", 10000, 50000)] });
+  const b = await show(s2); L("07 분할", fe(s2), b.st, b.r.isExempt, b.r.exemptReason, b.r.taxBase, b.r.calculatedTax, b.r.finalTax, find(/산출세액 \(가상\)[\d,]+/), find(/장외 거래·대주주 양도분이라면[^.]*\./));
+});
