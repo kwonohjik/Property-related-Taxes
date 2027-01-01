@@ -34,6 +34,9 @@ export function migrateNblB1Fields(a: Record<string, unknown>): void {
   if (a.nblOtherDemolishedOn === undefined) a.nblOtherDemolishedOn = "";
   // 「지방세법 시행령」 §101① 단서 — 구 이력에는 칸이 없다 → 꺼짐(종전 세액 그대로).
   if (a.nblOtherUnapprovedBuilding === undefined) a.nblOtherUnapprovedBuilding = false;
+  // 목장 추가 축종·두수 산정 불가 — 구 이력에는 칸이 없다 → 한 축종 · 꺼짐(종전 산식 그대로).
+  if (!Array.isArray(a.nblPastureExtraLivestock)) a.nblPastureExtraLivestock = [];
+  if (a.nblPastureCountUnavailable === undefined) a.nblPastureCountUnavailable = false;
   if (a.nblVillaNoUseConfirmed === undefined) a.nblVillaNoUseConfirmed = false;
   if (a.nblOtherLegacyRelatedReselect === undefined) a.nblOtherLegacyRelatedReselect = false;
   if (a.nblOtherIsRelatedToResidence === true) {

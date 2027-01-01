@@ -527,3 +527,13 @@ export const NBL_EXPROPRIATION_CARRYOVER_BASIS_NOTICE =
 export const NBL_STATE_HISTORY_BUILDING_KIND_HINT_NOTICE =
   `주택에는 재산세 토지 구분(별도합산·분리과세·비과세)이 없습니다. 철거된 건축물이 주택이었다면 「주택」을 고르고 철거 직전 정착면적을 입력하세요 — ` +
   `주택을 별도합산 등으로 입력하면 사실과 다른 판정이 됩니다 — 확인 필요.`;
+
+/** 목장용지 — 사용자가 «가축두수를 산정할 수 없음»을 확인해 면적기준을 적용하지 않았다는 고지(계획서 Q-4 (가)). */
+export const NBL_PASTURE_COUNT_UNAVAILABLE_NOTICE =
+  `가축두수를 산정할 수 없다고 선택해 축산용 토지 기준면적(${NBL.PASTURE_AREA} · 별표 1의3)을 계산하지 않았고, 면적기준을 적용하지 않은 채 판정했습니다. ` +
+  `별표 1의3 제2호의 3가지 산정방법 중 어느 것도 쓸 수 없는 경우의 기준면적은 확인하지 못했습니다 — 확인 필요.`;
+
+/** 목장용지 — 두 축종 이상의 기준면적을 더했다는 고지(계획서 Q-5 (가) · V-2). */
+export const NBL_PASTURE_MULTI_LIVESTOCK_NOTICE =
+  `두 축종 이상을 사육해 축종별 기준면적을 더했습니다(${NBL.PASTURE_AREA} · 별표 1의3 — 가축별 기준면적과 가축두수를 적용하여 계산). ` +
+  `여러 축종의 합산이나 같은 초지·사료포를 함께 쓰는 경우를 직접 다룬 해석은 확인하지 못했습니다 — 확인 필요.`;

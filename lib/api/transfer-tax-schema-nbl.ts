@@ -1,3 +1,4 @@
+import { PASTURE_EXTRA_LIVESTOCK_MAX } from "@/lib/tax-engine/non-business-land/pasture-livestock";
 import { z } from "zod";
 import { NBL_PROPERTY_TAX_TYPE_VALUES, NBL_RELATED_BUSINESS_TYPE_VALUES } from "@/lib/tax-engine/non-business-land/nbl-enum-values";
 import { NBL_STATE_HISTORY_MODE_VALUES } from "@/lib/tax-engine/non-business-land/nbl-enum-values";
@@ -39,6 +40,16 @@ const nblOtherParcelRawSchema = z.object({
   acquisitionDate: z.string(),
   hasBuilding: z.boolean(),
   buildingFootprintArea: z.string().optional(),
+});
+
+/** raw 목장 추가 축종 행 */
+const nblPastureLivestockRawSchema = z.object({
+  id: z.string().optional(),
+  livestockType: z.string(),
+  livestockCount: z.string(),
+  hasFacility: z.boolean().optional(),
+  hasGrassland: z.boolean().optional(),
+  hasFodder: z.boolean().optional(),
 });
 
 /** raw 거주이력 항목 */
@@ -209,6 +220,9 @@ export const nonBusinessLandRawBaseSchema = z.object({
   nblPastureHasGrassland: z.boolean().optional(),
   nblPastureHasFodder: z.boolean().optional(),
   nblPastureLivestockCount: z.string().optional(),
+  /** 둘째 축종부터 · 두수 산정 불가 — 누락 시 침묵 strip → 기준면적이 첫 축종만으로 계산된다(⑫⑬⑭ TS 미감지). */
+  nblPastureExtraLivestock: z.array(nblPastureLivestockRawSchema).max(PASTURE_EXTRA_LIVESTOCK_MAX).optional(),
+  nblPastureCountUnavailable: z.boolean().optional(),
   nblPastureLivestockPeriods: z.array(nblPeriodRawSchema).optional(),
   nblPastureInheritanceDate: z.string().optional(),
   nblPastureIsSpecialOrgUse: z.boolean().optional(),

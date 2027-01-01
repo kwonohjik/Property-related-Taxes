@@ -373,6 +373,8 @@ export function makeDefaultAsset(index: number = 1): AssetForm {
     nblPastureHasGrassland: false,
     nblPastureHasFodder: false,
     nblPastureLivestockCount: "",
+    nblPastureExtraLivestock: [],
+    nblPastureCountUnavailable: false,
     nblPastureLivestockPeriods: [],
     nblPastureInheritanceDate: "",
     nblPastureIsSpecialOrgUse: false,

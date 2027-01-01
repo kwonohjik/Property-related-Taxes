@@ -11,7 +11,6 @@ import type {
   UnconditionalExemptionInput,
   FarmlandDeemingInput,
   ForestUsageDetail,
-  PastureUsage,
   VillaUsage,
   OtherLandUsage,
   FactoryLandUsage,
@@ -271,27 +270,6 @@ export function buildForestDetail(
     isForestSuccessor:           asBool(a.nblForestIsSuccessor),
     inheritedForestWithin3Years: inheritanceStartDate !== undefined,
     forestInheritanceDate:       inheritanceStartDate,
-  };
-}
-
-export function buildPasture(
-  a: Record<string, unknown>,
-  landType: LandType,
-  parseDate: ParseDate,
-  parseNumber: ParseNumber,
-  inheritanceStartDate: Date | undefined,
-): PastureUsage | undefined {
-  if (landType !== "pasture") return undefined;
-  return {
-    isLivestockOperator: asBool(a.nblPastureIsLivestockOperator),
-    livestockType:       asString(a.nblPastureLivestockType) || undefined,
-    hasFacility:         asBool(a.nblPastureHasFacility),
-    hasGrassland:        asBool(a.nblPastureHasGrassland),
-    hasFodder:           asBool(a.nblPastureHasFodder),
-    livestockCount:      parseNumber(asString(a.nblPastureLivestockCount)),
-    livestockPeriods:    mapBusinessUsePeriods(asArray<NblBusinessUsePeriod>(a.nblPastureLivestockPeriods), parseDate),
-    inheritanceDate:     inheritanceStartDate,
-    isSpecialOrgUse:     asBool(a.nblPastureIsSpecialOrgUse),
   };
 }
 
