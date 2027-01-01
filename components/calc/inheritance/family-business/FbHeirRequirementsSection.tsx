@@ -16,6 +16,8 @@
 
 import { useMemo, useState } from "react";
 import { differenceInYears, parseISO } from "@/lib/tax-engine/utc-date";
+import { format } from "@/lib/tax-engine/utc-date";
+import { deadlineEndNote } from "@/lib/tax-engine/civil-period";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { DateInput } from "@/components/ui/date-input";
 import {
@@ -26,6 +28,7 @@ import {
   deriveFBHeirIsAdult,
   deriveFBHeirOfficerByDeadline,
   deriveFBHeirCEOWithinTwoYears,
+  fbHeirCEODeadline,
   deriveFBHeirEngagement,
 } from "@/lib/tax-engine/deductions/family-business";
 import type { FamilyBusinessInheritanceInput } from "@/lib/tax-engine/types/inheritance-gift.types";
@@ -124,8 +127,14 @@ export function FbHeirRequirementsSection({
   }, [fb.heirCEOAppointDate, filingDeadline]);
 
   const ceoFormula = useMemo(() => {
-    if (!fb.heirCEOAppointDate) return `대표이사 취임일을 입력하면 자동판정 (신고기한+2년 이내)`;
-    return `대표이사 취임 ${fb.heirCEOAppointDate} ≤ 신고기한 ${filingDeadline} + 2년`;
+    if (!filingDeadline) return `대표이사 취임일을 입력하면 자동판정 (신고기한+2년 이내)`;
+    const d = fbHeirCEODeadline(filingDeadline);
+    // 고지는 완결된 문장이라 산식 뒤에 따로 붙인다
+    const note = deadlineEndNote(d);
+    const tail = note ? ` · ${note}` : "";
+    const until = `${format(d.end, "yyyy-MM-dd")}(신고기한 ${filingDeadline} + 2년${d.extended ? " · 말일이 토요일·공휴일이라 다음 날" : ""})`;
+    if (!fb.heirCEOAppointDate) return `대표이사 취임일을 입력하면 자동판정 (${until}까지)${tail}`;
+    return `대표이사 취임 ${fb.heirCEOAppointDate} · 기한 ${until}${tail}`;
   }, [fb.heirCEOAppointDate, filingDeadline]);
 
   return (

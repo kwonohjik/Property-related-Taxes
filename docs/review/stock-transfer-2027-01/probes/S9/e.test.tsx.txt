@@ -1,0 +1,14 @@
+import { it } from "vitest";
+import { render, cleanup } from "@testing-library/react";
+import { mk, post, log } from "./_h";
+import { StockTransferTaxResultView } from "@/components/calc/results/StockTransferTaxResultView";
+import { buildStockTransferApiBody } from "@/lib/calc/stock-transfer-tax-api";
+it("x", async () => {
+  const lots = { lotsMode: "split", acquisitionLots: [{ id: "a", acquisitionDate: "2020-01-02", shareCount: "5000", perShareAcquisitionPrice: "9000", acquisitionCause: "purchase" }, { id: "b", acquisitionDate: "2026-01-02", shareCount: "5000", perShareAcquisitionPrice: "10000", acquisitionCause: "purchase" }], transferLots: [{ id: "t", transferDate: "2026-06-15", shareCount: "10000", perShareTransferPrice: "30000" }], acquisitionDate: "", transferDate: "" };
+  for (const o of [lots, { acquisitionMode: "estimated", transferDatePriceAvg1Month: "30000", acquisitionDatePriceAvg1Month: "1000", actualExpenses: "50000000" }]) {
+    const { j } = await post(buildStockTransferApiBody(mk(o as any))); const r = j.result;
+    log(JSON.stringify({ a: r.appliedRate, t: r.calculatedTax, acq: r.acquisitionPrice, e: r.expenses, inc: r.transferIncome, rb: r.rateBreakdown ?? r.rateGroups, keys: Object.keys(r).filter((k) => /rate|swap|97/i.test(k)) }));
+    const { container } = render(<StockTransferTaxResultView result={r} shareCount={10000} transferDate="2026-06-15" />);
+    log((container.textContent ?? "").slice(0, 6500)); cleanup();
+  }
+});

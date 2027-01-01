@@ -198,6 +198,8 @@ export async function POST(request: NextRequest) {
     properties: gbExpansion.properties,
     annualBasicDeductionUsed: data.annualBasicDeductionUsed,
     basicDeductionAllocation: data.basicDeductionAllocation,
+    // §103② 같은 날 · 세액 동순위의 표시 규약 — 함께 양도와 같다(한계세율 ↓ → 목록 순서). 세액은 같고 배분만 정한다.
+    sameDayEqualTaxOrder: "marginalRateThenAssetNumber",
     // 확정신고 기납부세액 정산 (§111③) — filing-level. finalInput 스프레드로 2-pass 모두 반영.
     priorPaidTax: data.priorPaidTax,
     priorPaidLocalTax: data.priorPaidLocalTax,

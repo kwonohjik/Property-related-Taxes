@@ -73,10 +73,10 @@ describe("단건", () => {
   it("2025년 양도 → false", () => {
     expect(needsLawRevisionRecalc(single("2025-06-01", twoHouses("2025-06-01")))).toBe(false);
   });
-  // 표지 25 = §167의2 기한 연장(법률 제22178호) — 24로 저장한 2027년 결과는 지방소득세가 달라질 수 있다
-  it("표지 24로 저장한 2027-01-01 양도 → true", () => {
+  // 표지 26 = §167의2 기한 연장(법률 제22178호) — 25로 저장한 2027년 결과는 지방소득세가 달라질 수 있다
+  it("표지 25로 저장한 2027-01-01 양도 → true", () => {
     const o = twoHouses("2027-01-01", { isRegulatedArea: false });
-    expect(needsLawRevisionRecalc(single("2027-01-01", o, { lawRevisionLevel: 24 }))).toBe(true);
+    expect(needsLawRevisionRecalc(single("2027-01-01", o, { lawRevisionLevel: 25 }))).toBe(true);
   });
   // 표지 16 = 나중에 취득한 부수토지의 거주요건(#4905) 등 15 뒤의 세액 변경 — 15로 저장한 결과도 다시 계산해야 한다(T27-49)
   it("표지 15로 저장한 2027년 양도 → true", () => {

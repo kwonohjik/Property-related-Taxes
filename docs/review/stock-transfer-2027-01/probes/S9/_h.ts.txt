@@ -1,0 +1,32 @@
+import { NextRequest } from "next/server";
+import { POST } from "@/app/api/calc/stock-transfer/route";
+import { createInitialStockFormData } from "@/lib/stores/calc-wizard-stock-form";
+import { normalizeStockFormData } from "@/lib/stores/calc-wizard-stock-normalize";
+import { buildStockTransferApiBody } from "@/lib/calc/stock-transfer-tax-api";
+import { validateAllSteps } from "@/lib/calc/stock-transfer-tax-validate";
+export const common = {
+  marketType: "kospi", securityName: "A", transferDate: "2026-06-15", priorYearEndDate: "2025-12-31", acquisitionDate: "2020-01-02",
+  selfShareRatio: "5", selfMarketCap: "6000000000", isMajorShareholder: true,
+  shareCount: "10000", totalIssuedShares: "100000",
+  transferActualInputMode: "total", transferTotalPrice: "300000000",
+  acquisitionActualInputMode: "total", acquisitionTotalPrice: "100000000",
+  actualExpenses: "1000000", filingDate: "2026-08-31",
+};
+export const mk = (over: Record<string, unknown> = {}) => normalizeStockFormData({ ...createInitialStockFormData(), ...common, ...over });
+export async function post(body: unknown) {
+  const res = await POST(new NextRequest("http://localhost/api/calc/stock-transfer", { method: "POST", body: JSON.stringify(body), headers: { "content-type": "application/json", "x-forwarded-for": `10.0.${Math.floor(Math.random()*250)}.${Math.floor(Math.random()*250)}` } }));
+  return { status: res.status, j: (await res.json()) as any };
+}
+export async function run(name: string, over: Record<string, unknown> = {}, pick?: (r: any) => unknown) {
+  const form = mk(over);
+  const v = validateAllSteps(form);
+  let body: any; try { body = buildStockTransferApiBody(form); } catch (e) { log(name, "④ throw", String(e)); return undefined; }
+  const { status, j } = await post(body);
+  const r = j.result;
+  log(name, "| ⑧", JSON.stringify(v.map((e) => e.message)), "|", status, r ? JSON.stringify(pick ? pick(r) : { cat: r.taxCategory, tp: r.transferPrice, ap: r.acquisitionPrice, gain: r.transferGain, base: r.taxBase, tax: r.calculatedTax, pen: r.penaltyAmount, total: r.totalTax, w: r.warnings }) : JSON.stringify(j).slice(0, 900));
+  return { form, v, body, status, r, j };
+}
+import { appendFileSync } from "node:fs";
+import { format } from "node:util";
+export const OUT = "<임시 경로>";
+export const log = (...a: unknown[]) => appendFileSync(OUT, format(...a) + "\n");

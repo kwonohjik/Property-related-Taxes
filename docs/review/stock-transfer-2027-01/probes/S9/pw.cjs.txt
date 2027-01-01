@@ -1,0 +1,111 @@
+const { createRequire } = require("module");
+const W = "<작업 폴더>";
+const { chromium } = createRequire(W + "/package.json")("@playwright/test");
+const S = __dirname;
+const URLB = "http://localhost:3117/calc/stock-transfer-tax";
+const only = process.argv[2];
+(async () => {
+  const b = await chromium.launch();
+  const run = async (name, fn) => {
+    if (only && !name.startsWith(only)) return;
+    const ctx = await b.newContext({ locale: "ko-KR", viewport: { width: 1360, height: 1000 }, extraHTTPHeaders: { "x-e2e-rate-limit-bypass": "1" } });
+    const p = await ctx.newPage(); p.setDefaultTimeout(12000);
+    const errs = []; p.on("pageerror", (e) => errs.push("PE " + e.message.slice(0, 200))); p.on("console", (m) => m.type() === "error" && errs.push("CE " + m.text().slice(0, 200)));
+    let last = null; p.on("response", async (r) => { if (r.url().endsWith("/api/calc/stock-transfer")) last = { st: r.status(), body: r.request().postDataJSON(), j: await r.json().catch(() => null) }; });
+    console.log("=== " + name);
+    try {
+      for (let i = 0; i < 2; i++) { await p.goto(URLB, { timeout: 90000 }); await p.waitForFunction(() => { const e = document.querySelector('input[placeholder="종목명을 입력하세요"]'); return e && Object.keys(e).some((k) => k.startsWith("__react")); }, null, { timeout: 60000 }); if (!i) await p.evaluate(() => sessionStorage.clear()); }
+      const h = {
+        p, last: () => last,
+        lab: async (l, v) => p.locator(`div:has(> label:has-text('${l}')) input[type="text"]`).first().fill(v),
+        card: async (l, v) => p.locator('[data-slot="field-card"]').filter({ hasText: l }).locator("input").first().fill(v),
+        date: async (n, s) => { const [y, m, d] = s.split("-"); await p.locator('input[aria-label="연도"]').nth(n).fill(y); await p.locator('input[aria-label="월"]').nth(n).fill(m); await p.locator('input[aria-label="일"]').nth(n).fill(d); },
+        sdate: async (sc, s) => { const [y, m, d] = s.split("-"); await sc.locator('input[aria-label="연도"]').first().fill(y); await sc.locator('input[aria-label="월"]').first().fill(m); await sc.locator('input[aria-label="일"]').first().fill(d); },
+        radio: async (n) => { const r = p.getByRole("radio", { name: n }).first(); await r.click(); },
+        next: async () => { await p.getByRole("button", { name: /^다음/ }).click(); await p.waitForTimeout(500); const a = await p.locator('div[role="alert"]').allInnerTexts(); if (a.filter(Boolean).length) console.log("  [차단]", a.filter(Boolean).join(" / ").slice(0, 400)); },
+        head: async () => console.log("  [h]", (await p.locator("h1,h2").allInnerTexts()).join(" | ").slice(0, 200)),
+        side: async () => console.log("  [사이드]", (await p.locator("aside").first().innerText().catch(() => "없음")).replace(/\n+/g, " ").slice(0, 700)),
+        result: async () => { await p.getByRole("button", { name: "결과 보기" }).click(); await p.waitForTimeout(3500); const a = await p.locator('div[role="alert"]').allInnerTexts(); if (a.filter(Boolean).length) console.log("  [alert]", a.join(" / ").slice(0, 400)); console.log("  [res]", last && last.st, last && JSON.stringify(last.j).slice(0, 260)); },
+        table: async () => { const t = await p.locator('[data-print-section="stock-form-table"] tr').evaluateAll((rs) => rs.map((r) => [...r.cells].map((c) => c.innerText.trim()).join("=")).filter((x) => !/=-(=-)*$/.test(x))); console.log("  [신고서]", t.join(" | ")); },
+        main: async (n = 3000) => console.log("  [본문]", (await p.locator("main").first().innerText().catch(async () => p.locator("body").innerText())).replace(/\s+/g, " ").slice(0, n)),
+        shot: async (s) => p.screenshot({ path: `${S}/${s}.png`, fullPage: true }),
+      };
+      await fn(h);
+    } catch (e) { console.log("  [예외]", e.message.slice(0, 500)); await p.screenshot({ path: `${S}/err-${name.replace(/\W/g, "")}.png`, fullPage: true }); }
+    if (errs.length) console.log("  [콘솔]", [...new Set(errs)].slice(0, 5));
+    await ctx.close();
+  };
+  const base = async (h, mkt, acq = "2020-01-02", tr = "2026-06-15") => { await h.p.getByPlaceholder("종목명을 입력하세요").fill("리뷰종목"); await h.radio(mkt); await h.date(0, acq); await h.date(1, tr); await h.card("양도 주식수", "10000"); await h.card("발행주식 총수", "1000000"); };
+  await run("1major", async (h) => {
+    await base(h, "코스피"); console.log((await h.p.getByRole("switch").allInnerTexts()).join("|").slice(0, 500));
+    await h.lab("본인 단독 지분율", "2"); await h.next(); await h.head();
+    await h.lab("양도가액 합계", "300000000"); await h.p.locator('input[name="acquisitionActualInputMode"][value="total"]').check({ force: true }); await h.lab("취득가액 합계", "100000000"); await h.next(); await h.date(0, "2026-08-31"); await h.side(); await h.result(); await h.side(); await h.table(); await h.main(5000); await h.shot("r1");
+    await h.p.getByRole("button", { name: /^전체 선택/ }).first().click(); await h.p.emulateMedia({ media: "print" }); console.log("  [인쇄]", (await h.p.locator("body").innerText()).replace(/\s+/g, " ").slice(0, 5000));
+  });
+  await run("2unlisted", async (h) => {
+    await base(h, "비상장"); await h.next(); await h.lab("양도가액 합계", "300000000"); await h.radio("환산취득가"); await h.p.waitForTimeout(300);
+    console.log("  라벨", (await h.p.locator("label").allInnerTexts()).join("|").replace(/\n/g, " ").slice(0, 900)); await h.shot("r2s2");
+    await h.p.getByRole("textbox", { name: /1주당 순손익가치/ }).first().fill("20000"); await h.p.getByRole("textbox", { name: "1주당 순자산가치", exact: true }).first().fill("30000");
+    await h.p.getByRole("textbox", { name: /순손익가치 \(취득시점\)/ }).fill("5000"); await h.p.getByRole("textbox", { name: "1주당 순자산가치 (취득시점)", exact: true }).fill("8000"); await h.next(); await h.date(0, "2026-08-31"); await h.result(); await h.side(); await h.table(); await h.shot("r2");
+  });
+  await run("3split", async (h) => {
+    const p = h.p; await p.getByPlaceholder("종목명을 입력하세요").fill("분할"); await h.radio("코스피"); await h.radio("분할 양도");
+    for (let i = 0; i < 2; i++) await p.getByRole("button", { name: /매수 행 추가/ }).click();
+    const lot = async (c, k, d, n, pr) => { const s = p.locator(c).filter({ hasText: k }); await h.sdate(s, d); await s.locator('[data-slot="field-card"]').filter({ hasText: "주식수" }).locator("input").first().fill(n); await s.locator(`div:has(> label:has-text('1주당 단가')) input[type="text"]`).first().fill(pr); };
+    await lot("div.border-amber-300", "매수 #1", "2020-01-02", "5000", "9000"); await lot("div.border-amber-300", "매수 #2", "2026-01-02", "5000", "10000");
+    await p.getByRole("button", { name: /매도 행 추가/ }).click(); await lot("div.border-emerald-300", "매도 #1", "2026-06-15", "10000", "30000");
+    await p.getByText("선입선출법", { exact: true }).click(); await h.card("발행주식 총수", "1000000"); await h.lab("본인 단독 지분율", "2"); await h.next(); await h.next(); console.log("  거래세카드", await p.getByText(/증권거래세.*0\.05/).count()); await h.date(0, "2026-08-31"); await h.result(); await h.side(); await h.table(); await h.shot("r3");
+  });
+  await run("F2", async (h) => {
+    const p = h.p; await base(h, "코스피"); await h.lab("본인 단독 지분율", "2"); await h.next(); await h.lab("양도가액 합계", "300000000");
+    await p.locator('input[name="acquisitionActualInputMode"][value="lots"]').check({ force: true }); await p.waitForTimeout(300); await h.shot("f2a");
+    console.log("  버튼", (await p.getByRole("button").allInnerTexts()).filter((x) => /추가/.test(x)).join("|"));
+     await p.waitForTimeout(200);
+    console.log("  연도칸", await p.locator('input[aria-label="연도"]').count()); await h.date(0, "2020-01-02"); const ins = p.locator('tr:has(input[aria-label="연도"]), div.border-amber-300, div.border-amber-200').first(); console.log("  행입력", await ins.locator("input").count(), (await p.locator("body").innerText()).replace(/\s+/g, " ").match(/매수 행 추가.{0,50}|매수일.{0,200}/g)); const all = await p.locator('input[type="text"]').evaluateAll((e) => e.map((x, i) => i + ":" + (x.getAttribute("aria-label") || x.placeholder) + "=" + x.value)); console.log("  ", all.join(" , ")); const g = process.env.IDX.split(","); await p.locator('input[type="text"]').nth(+g[0]).fill("5000"); await p.locator('input[type="text"]').nth(+g[1]).fill("9000");
+    await p.locator('input[name="acquisitionActualInputMode"][value="total"]').check({ force: true }); await p.waitForTimeout(200); await h.lab("취득가액 합계", "100000000"); await h.next(); await h.head(); await h.date(0, "2026-08-31"); await h.result(); await h.head(); await h.shot("f2b"); console.log("  [body]", (await p.locator("body").innerText()).replace(/\s+/g, " ").match(/매수 행|누적 매도.{0,80}/g));
+    console.log("  lot표 보임?", await p.getByText(/매수 행 추가|매수 추가|취득 행 추가/).count());
+  });
+  for (const [mk2, nm] of [["기타자산", "F3a"], ["회원권", "F3b"]]) await run(nm, async (h) => {
+    const p = h.p; await base(h, "코스피"); await p.locator('input[name="selfShareRatioMode"][value="shares"]').check({ force: true }); await p.waitForTimeout(200);
+    await h.radio(new RegExp(mk2)); await p.waitForTimeout(300);
+    console.log("  대주주 블록 보임?", await p.getByText("본인 보유 주식수").count(), await p.getByText("본인 단독 지분율").count());
+    if (mk2 === "기타자산") await p.getByText(/§94①4 라목 — 부동산과다보유법인/).first().click();
+    await h.next(); await h.head(); await h.shot(nm);
+  });
+  await run("F4", async (h) => {
+    const p = h.p; await base(h, "코스피"); await h.lab("본인 단독 지분율", "2"); await h.next(); await h.lab("양도가액 합계", "300000000"); await p.locator('input[name="acquisitionActualInputMode"][value="total"]').check({ force: true }); await h.lab("취득가액 합계", "100000000");
+    await p.getByRole("button", { name: /^이전/ }).last().click(); await h.radio("분할 양도"); const t = p.locator("div.border-emerald-300").filter({ hasText: "매도 #1" }); await t.locator('[data-slot="field-card"]').filter({ hasText: "주식수" }).locator("input").first().fill("2000"); await t.locator(`div:has(> label:has-text('1주당 단가')) input[type="text"]`).first().fill("30000");
+    const a = p.locator("div.border-amber-300").filter({ hasText: "매수 #1" }); await a.locator(`div:has(> label:has-text('1주당 단가')) input[type="text"]`).first().fill("10000"); await p.getByText("선입선출법", { exact: true }).click(); await h.next(); await h.next(); await h.head();
+    console.log("  [거래세]", (await p.locator("body").innerText()).replace(/\s+/g, " ").match(/증권거래세.{0,400}/g)?.slice(0, 2)); await h.date(0, "2026-08-31"); await h.result(); await h.side(); await h.shot("f4");
+  });
+  await run("M1", async (h) => {
+    const p = h.p; await base(h, "코스피"); await h.lab("본인 단독 지분율", "2"); await h.next(); await h.lab("양도가액 합계", "300000000"); await p.locator('input[name="acquisitionActualInputMode"][value="total"]').check({ force: true }); await h.lab("취득가액 합계", "100000000"); await h.next(); await h.date(0, "2026-08-31");
+    await p.getByTestId("stock-item-add").click(); await p.waitForTimeout(400); await base(h, "비상장"); await h.next(); await h.lab("양도가액 합계", "200000000"); await p.locator('input[name="acquisitionActualInputMode"][value="total"]').check({ force: true }); await h.lab("취득가액 합계", "50000000"); await h.next(); await h.side(); await h.result(); await h.side(); await h.table(); await h.main(7000); await h.shot("m1");
+  });
+  await run("M2", async (h) => {
+    const p = h.p; const one = async (f) => { await p.getByPlaceholder("종목명을 입력하세요").fill("기타"); await h.radio("기타자산"); await h.date(0, "2010-01-02"); await h.date(1, "2026-06-15"); await h.card("양도 주식수", "10000"); await h.card("발행주식 총수", "1000000"); await p.getByText("§94①4 라목 — 부동산과다보유법인").first().click(); await h.next(); await h.lab("양도가액 합계", "300000000"); await p.locator('input[name="acquisitionActualInputMode"][value="total"]').check({ force: true }); await h.lab("취득가액 합계", "100000000"); await h.next(); if (f) { await h.date(0, "2026-08-31"); await p.getByTestId("stock-item-add").click(); await p.waitForTimeout(400); } };
+    await one(true); await one(false); await h.result(); await h.side(); await h.table(); await h.main(7000); await h.shot("m2");
+  });
+  await run("F5", async (h) => {
+    const p = h.p; await base(h, "비상장"); await h.next(); await h.lab("양도가액 합계", "300000000"); await p.locator('input[name="acquisitionActualInputMode"][value="lots"]').check({ force: true }); await p.waitForTimeout(200);
+    const t = p.locator('input[type="text"]'); await h.date(0, "2020-01-02"); await t.nth(4).fill("5000"); await t.nth(5).fill("9000"); await p.getByRole("button", { name: /매수 행 추가/ }).click(); await h.date(1, "2021-03-04"); await t.nth(9).fill("5000"); await t.nth(10).fill("12000");
+    const st = async () => p.evaluate(() => { for (const k of Object.keys(sessionStorage)) { const v = sessionStorage.getItem(k); if (v && v.includes("acquisitionLots")) return JSON.stringify(JSON.parse(v).state.formData.acquisitionLots.map((l) => [l.acquisitionDate, l.shareCount, l.perShareAcquisitionPrice])); } });
+    await p.waitForTimeout(600); console.log("  전", await st()); await p.getByRole("button", { name: /^이전/ }).last().click(); await p.waitForTimeout(300); await h.radio("분할 양도"); await p.waitForTimeout(700); console.log("  대화상자", await p.getByRole("alertdialog").count(), await p.getByRole("dialog").count()); console.log("  후", await st()); await h.shot("f5");
+  });
+  await run("F2b", async (h) => {
+    const p = h.p; await base(h, "코스피"); await h.lab("본인 단독 지분율", "2"); await h.next(); await h.lab("양도가액 합계", "300000000"); await p.locator('input[name="acquisitionActualInputMode"][value="lots"]').check({ force: true }); const t = p.locator('input[type="text"]'); await h.date(0, "2020-01-02"); await t.nth(4).fill("10000"); await t.nth(5).fill("9000");
+    await p.locator('input[name="acquisitionActualInputMode"][value="total"]').check({ force: true }); await h.lab("취득가액 합계", "100000000"); await p.getByRole("button", { name: /^이전/ }).last().click(); await h.card("양도 주식수", "12000"); await h.next(); await h.head();
+  });
+  await run("X", async (h) => {
+    const p = h.p; await p.getByPlaceholder("종목명을 입력하세요").fill("전출"); await h.radio("국외전출세 (§118의9)"); await h.lab("출국일 전 10년 중 국내 거주 연수", "10"); await h.date(0, process.env.DEP || "2026-09-01"); await p.getByText("직전 연도말 대주주 해당").first().click(); await h.next(); await p.getByRole("button", { name: "+ 종목 추가" }).click();
+    await p.getByPlaceholder("종목명 입력").first().fill("코스닥 A"); await p.locator('div:has(> label:text-is("시장")) button', { hasText: "코스닥" }).click(); await p.getByPlaceholder("보유 주식수 (주)").first().fill("10000"); await p.getByPlaceholder("1주당 취득가액").first().fill("10000"); await h.date(0, "2015-01-01"); await p.getByPlaceholder("출국일 실제 거래가액 (주당)").first().fill("50000"); await h.next();
+    console.log("  스위치", (await p.getByRole("switch").evaluateAll((e) => e.map((x) => x.getAttribute("aria-label") || x.innerText))).join("|"));
+    await p.getByRole("switch", { name: /외국납부세액 있음/ }).click(); await h.lab("외국납부세액 (원화 환산)", "30000000"); await h.date(0, "2027-03-01"); await h.lab("실양도 1주당 단가", "45000"); const pen = p.getByRole("switch", { name: /보유현황/ }); if (await pen.count()) { await pen.first().click(); } await p.waitForTimeout(300); const pen2 = await p.locator("label").allInnerTexts(); console.log("  라벨", pen2.join("|").replace(/\n/g, " ").slice(0, 900));
+    await h.result(); await h.side(); await h.table(); await h.main(6500); await h.shot("x1");
+  });
+  await run("G", async (h) => {
+    const p = h.p; await p.getByPlaceholder("종목명을 입력하세요").fill("FX"); await h.radio("해외주식"); await h.lab("국내 거주 연수", "10"); await h.date(0, "2021-03-15"); await h.date(1, "2026-09-30"); await h.lab("양도 주식수", "1000"); await h.next(); await h.lab("양도일 기준환율", "1300"); await h.lab("1주당 양도가액 (외화)", "100"); await h.lab("취득일 기준환율", "1200"); await h.lab("1주당 취득가액 (외화)", "50"); await h.next();
+    await h.date(0, "2027-05-31"); console.log("  스위치", (await p.getByRole("switch").evaluateAll((e) => e.map((x) => x.getAttribute("aria-label") || x.innerText))).join("|")); await p.getByRole("switch", { name: /외국납부|외국.*세/ }).first().click(); await p.waitForTimeout(300); console.log("  라벨", (await p.locator("label").allInnerTexts()).join("|").replace(/\n/g, " ").slice(0, 1200)); await h.lab("외국납부세액 (외화)", "3000").catch(async () => {}); await h.lab("기준환율", "1300").catch(() => {}); await h.result(); await h.side(); await h.table(); await h.main(5000); await h.shot("g1");
+  });
+  await b.close();
+})();

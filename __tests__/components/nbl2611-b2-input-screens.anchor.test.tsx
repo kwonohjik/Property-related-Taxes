@@ -44,6 +44,8 @@ describe("V1-OL06 — 재산세 분류 칸 안내", () => {
     const n = screen.getByTestId("nbl-other-tax-type-mixed-notice").textContent ?? "";
     expect(n).toBe(NBL_PROPERTY_TAX_TYPE_MIXED_NOTICE);
     expect(n).toContain("별도합산과 종합합산");
+    expect(n).toContain("「별도합산」을 선택하고 건축물 바닥면적을 입력하세요"); // 배율 이내·초과를 엔진이 나눈다(부동산납세과-68)
+    expect(n).toContain(NBL.BUILDING_SITE_MULTIPLIER);
     expect(n).toContain(NBL.BUILDING_SITE_SEPARATE_AGG_PROVISO);
     expect(n).toContain("확인 필요");
   });

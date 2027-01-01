@@ -47,6 +47,7 @@ import {
   type PartKind,
   type PerClauseContext,
 } from "./transfer-tax-aggregate-reduction-per-clause";
+import { sortIdOf } from "./transfer-tax-aggregate-helpers";
 
 export {
   bucketsOf,
@@ -607,13 +608,14 @@ export function allocateAggregateReductions(
   // 정책: 안분은 마지막 항목이 잔액을 흡수해 `Σ = 전체` 불변식을 지킨다
   // (memory `feedback_floor_residual_absorption`). 총 감면액(capped) 자체는 불변이다.
   //
-  // 「마지막」은 **propertyId 순**이다(입력 순서가 아니다). 잔액 1원이 농특세 비과세 자산(§77 직접 경작 토지)과
-  // 과세 자산 사이를 넘나들면 농특세가 1원 갈린다 — 입력 순서만 바꿔 총 부담이 달라지면 안 된다
+  // 「마지막」은 **자산 순서 키 순**이다(`sortIdOf` — 화면 경로는 자산 번호, 옵션 없는 호출은 propertyId). 잔액 1원이 농특세 비과세 자산(§77 직접 경작 토지)과
+  // 과세 자산 사이를 넘나들면 농특세가 1원 갈린다. 화면 경로는 자산 번호 순이라 같은 자산을 같은 순서로 넣으면 두 화면이 같고,
+  // 목록 순서를 바꾸면 잔액의 자리가 바뀔 수 있다. 옵션 없는 호출은 입력 순서와 무관하다
   // (계획서 `transfer-split-basic-deduction-units-and-order-rounding.plan.md` §5).
   const reductionAllocations = new Map<number, number>();
-  const idOf = (idx: number) => assetRecords[idx].item.propertyId;
+  const idOf = (idx: number) => sortIdOf(assetRecords[idx]);
   {
-    /** 감면유형 → 그 유형에 속하는 자산 인덱스(아래에서 propertyId 순으로 정렬한다) */
+    /** 감면유형 → 그 유형에 속하는 자산 인덱스(아래에서 자산 순서 키 순으로 정렬한다) */
     const groupIdx = new Map<string, number[]>();
     assetRecords.forEach((r, idx) => {
       const type = r.result.reductionTypeApplied;

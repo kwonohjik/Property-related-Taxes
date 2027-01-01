@@ -14,6 +14,7 @@
 import React from "react";
 import { Document, Page, View, Text, StyleSheet } from "@react-pdf/renderer";
 import { registerFonts, BESSHI_FONT_STACK } from "./fonts";
+import { noFalseHyphen } from "./besshi-pdf-format";
 import type {
   Buppyo2HeirData,
   Buppyo2ItemRow,
@@ -74,14 +75,18 @@ function Cell({
   children,
   align = "left",
   head = false,
+  wrapPt,
 }: {
   w: number;
   children?: React.ReactNode;
   align?: "left" | "center" | "right";
   head?: boolean;
+  /** 사용자가 적은 이름·주소 칸 — 칸 안쪽 폭(pt). 낱말 중간 가짜 하이픈을 막는다 */
+  wrapPt?: number;
 }) {
   return (
     <Text
+      {...(wrapPt !== undefined && typeof children === "string" ? noFalseHyphen(children, wrapPt, 7) : {})}
       style={[
         bp.cell,
         { flexGrow: w },
@@ -98,6 +103,8 @@ function Cell({
 // 가 8칼럼 / 나 10칼럼 비례폭
 const GA_W = [1.2, 1, 1.3, 1.5, 1, 1.5, 1, 1.5];
 const NA_W = [0.9, 1.3, 0.8, 1, 2, 1.4, 1, 1.2, 1.4, 0.9];
+/** 칸 안쪽 폭(pt) — 본문 811(A4 가로 − 여백 30)에서 칸마다 안여백·테두리 5를 뺀 나머지를 비례폭으로 나눈다 */
+const innerPt = (widths: number[], i: number) => ((811 - widths.length * 5) * widths[i]) / widths.reduce((s, w) => s + w, 0);
 
 function GaBlock({ a }: { a: Buppyo2HeirData["sectionA"] }) {
   return (
@@ -115,9 +122,9 @@ function GaBlock({ a }: { a: Buppyo2HeirData["sectionA"] }) {
       </View>
       <View style={bp.row}>
         <Cell w={GA_W[0]} align="center">{a.relation}</Cell>
-        <Cell w={GA_W[1]} align="center">{a.name}</Cell>
+        <Cell w={GA_W[1]} align="center" wrapPt={innerPt(GA_W, 1)}>{a.name}</Cell>
         <Cell w={GA_W[2]} align="center">{a.residentId}</Cell>
-        <Cell w={GA_W[3]} align="center">{a.address}</Cell>
+        <Cell w={GA_W[3]} align="center" wrapPt={innerPt(GA_W, 3)}>{a.address}</Cell>
         <Cell w={GA_W[4]} align="center">{a.legalShareLabel ?? " "}</Cell>
         <Cell w={GA_W[5]} align="right">{a.legalShareAmount != null ? fmt(a.legalShareAmount) : " "}</Cell>
         <Cell w={GA_W[6]} align="center">{pct(a.actualShareRatio)}</Cell>
@@ -149,7 +156,7 @@ function NaRow({ r }: { r: Buppyo2ItemRow }) {
       <Cell w={NA_W[1]} align="center">{r.typeCode} {BP2_PROPERTY_TYPE_LABEL[r.typeCode] ?? ""}</Cell>
       <Cell w={NA_W[2]} align="center">{OVERSEAS_CHK}</Cell>
       <Cell w={NA_W[3]} align="center">{r.overseasCountry ?? " "}</Cell>
-      <Cell w={NA_W[4]}>{r.locationOrName}</Cell>
+      <Cell w={NA_W[4]} wrapPt={innerPt(NA_W, 4)}>{r.locationOrName}</Cell>
       <Cell w={NA_W[5]} align="center">{r.ownershipShareLabel ?? " "}</Cell>
       <Cell w={NA_W[6]} align="right">{r.quantityOrArea != null ? fmt(r.quantityOrArea) : " "}</Cell>
       <Cell w={NA_W[7]} align="right">{r.unitPrice != null ? fmt(r.unitPrice) : " "}</Cell>
@@ -289,7 +296,7 @@ function FilingNotes({ notes }: { notes: string[] }) {
     <View wrap={false} style={{ marginTop: 4 }}>
       <Text style={{ fontSize: 7, color: "#374151" }}>신고서 항목 주석</Text>
       {notes.map((n) => (
-        <Text key={n} style={{ fontSize: 7, color: "#374151" }}>※ {n}</Text>
+        <Text key={n} {...noFalseHyphen(n, 811, 7)} style={{ fontSize: 7, color: "#374151" }}>※ {n}</Text>
       ))}
     </View>
   );
@@ -309,7 +316,7 @@ export function Buppyo2Pages({ data }: { data: Buppyo2HeirData[] }) {
             <Page size="A4" orientation="landscape" style={bp.page}>
               <Text style={bp.subtitle}>{BP2_FORM_SUBTITLE}</Text>
               <Text style={bp.title}>{BP2_FORM_TITLE}</Text>
-              <Text style={bp.sheetTitle}>{who}</Text>
+              <Text {...noFalseHyphen(who, 811, 9)} style={bp.sheetTitle}>{who}</Text>
               <GaBlock a={d.sectionA} />
               <NaPage1Block rows={page1Rows} needsContinuation={needsContinuation} />
               <KyeBlock t={d.sectionTotal} />
@@ -320,7 +327,7 @@ export function Buppyo2Pages({ data }: { data: Buppyo2HeirData[] }) {
             {needsPage2 && (
               <Page size="A4" orientation="landscape" style={bp.page}>
                 <Text style={bp.title}>{BP2_NA_SECTION_TITLE}</Text>
-                <Text style={bp.sheetTitle}>{who} (1쪽에서 계속)</Text>
+                <Text {...noFalseHyphen(who, 811, 9)} style={bp.sheetTitle}>{who} (1쪽에서 계속)</Text>
                 <NaBlock rows={page2Rows} total={d.itemRowsTotal} />
                 <Text style={bp.footer}>{FOOTER_NOTE}</Text>
                 {idx === data.length - 1 && <FilingNotes notes={d.notes} />}

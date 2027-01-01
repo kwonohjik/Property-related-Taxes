@@ -5,10 +5,12 @@
 import { runEstateValuationSteps } from "@/lib/tax-engine/inheritance-tax-estate-steps";
 import { computeBequestAmounts } from "@/lib/tax-engine/deductions/section24-bequest";
 import { resolveSection24Amounts } from "@/lib/tax-engine/deductions/section24-bequest";
+import { isWithin13Cutoff } from "@/lib/tax-engine/inheritance-gift-common";
 import { statutoryHeirIds } from "@/lib/tax-engine/inheritance-legal-share";
 import { buildInheritanceEngineItems } from "@/lib/calc/inheritance-engine-items";
 import type { DeductionSuggestion } from "@/lib/calc/inheritance-deduction-suggest";
 import type { DebtItem, EstateItem, ExemptionCheckedItem, Heir } from "@/lib/tax-engine/types/inheritance-gift.types";
+import type { PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { PresumedInheritanceItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 export interface EstateSuggestExtra {
@@ -23,6 +25,8 @@ export interface EstateSuggestExtra {
   /** 장례비 합계 칸 (채무 명세가 있으면 엔진이 쓰지 않는다) */
   funeralExpense?: number;
   funeralBonganExpense?: number;
+  /** §24 전용 — 법정상속인 없는 신고에서 넣지 않은 최소 장례비를 나누는지가 가산하는 사전증여 유무로 갈린다 */
+  priorGifts?: PriorGift[];
 }
 
 /** 4단계 제안용 엔진 STEP 1~5 — 입력 중인 카드(금액 없는 전세보증금 등)가 있으면 null */
@@ -64,6 +68,8 @@ export interface Section24Suggestion {
   legatee: DeductionSuggestion;
   /** 2호 상속포기로 다음 순위가 받은 재산 */
   heirWaiver: number;
+  /** 상속인 외에게 배분한 재산(§24 2호와 겹치는 금액을 빼기 전) — 엔진의 영리법인 유증 안내와 같은 비교 기준 */
+  legateeAllocated: number;
 }
 
 export function suggestSection24Amounts(
@@ -77,10 +83,12 @@ export function suggestSection24Amounts(
   const none = (reason: string): Section24Suggestion => ({
     legatee: { value: 0, reason, breakdown: [], isApplicable: false },
     heirWaiver: 0,
+    legateeAllocated: 0,
   });
   const steps = estateForSuggest(estateItems, heirs, debtItems, extra);
   if (!steps) return none("입력 중인 재산이 있어 아직 계산할 수 없음");
-  const auto = computeBequestAmounts(steps.input, steps.estate);
+  const cutoffFilteredGifts = (extra.priorGifts ?? []).filter((g) => isWithin13Cutoff(g, extra.deathDate ?? ""));
+  const auto = computeBequestAmounts(steps.input, { ...steps.estate, cutoffFilteredGifts });
   const resolved = resolveSection24Amounts(auto, { heirWaiver: typedHeirWaiver });
 
   const statutory = statutoryHeirIds(heirs);
@@ -91,7 +99,7 @@ export function suggestSection24Amounts(
       .map((a) => `${it.name} → ${nameOf.get(a.heirId)}: ${won(a.amount)}`),
   );
   if (breakdown.length === 0) {
-    return { ...none(nameOf.size === 0 ? "상속외자 미지정" : "상속외자가 받은 재산 없음"), heirWaiver: resolved.heirWaiver };
+    return { ...none(nameOf.size === 0 ? "상속외자 미지정" : "상속외자가 받은 재산 없음"), heirWaiver: resolved.heirWaiver, legateeAllocated: auto.nonHeirForSpouse };
   }
   const deducted = auto.nonHeirGross - resolved.legateeForLimit;
   if (deducted > 0) breakdown.push(`그 사람이 맡은 채무·공과금·장례비와 비과세·불산입 재산: −${won(deducted)}`);
@@ -104,5 +112,6 @@ export function suggestSection24Amounts(
       isApplicable: true,
     },
     heirWaiver: resolved.heirWaiver,
+    legateeAllocated: auto.nonHeirForSpouse,
   };
 }

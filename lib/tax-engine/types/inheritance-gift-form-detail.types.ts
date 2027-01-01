@@ -55,6 +55,11 @@ export interface GenerationSkipSurchargeDetail {
   /** ⑨ 누적 기할증과세액 = Σ⑫_prior (사전증여 회차들의 추가할증 누계) */
   priorAdditionalCumulative: number;
   /**
+   * ⑨에서 합산에서 빠지는 사망 증여자분을 뺀 경우 — ⑨ = total(가장 최근 회차까지의 할증 합계) × living / denominator
+   * (생존분 가액 / 그 회차 합산 가액, 원 미만 절사). 사망 증여자가 없으면 없다.
+   */
+  priorSurchargeShare?: { total: number; living: number; denominator: number };
+  /**
    * ⑩ 공제한도 = ⑦ × ⑤_prior / ⑤ × 할증율 — 2016.2.5. 전 증여만.
    * null = 2016.2.5. 이후 증여라 한도 없음(상증령 §46의3②) → ⑪ = ⑨.
    */

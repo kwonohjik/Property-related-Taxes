@@ -44,6 +44,7 @@ import type { DecedentGender } from "@/lib/calc/prior-gift-lookup";
 import { TEN_YEAR_PERIOD_FROM } from "@/lib/tax-engine/gift-prior-aggregation";
 import { GRANDPARENT_MIX_NOTICE } from "@/lib/calc/prior-gift-round-tax";
 import { LATER_PARENT_MIX_NOTICE } from "@/lib/calc/prior-gift-round-tax";
+import { GIFT } from "@/lib/tax-engine/legal-codes";
 import type {
   GiftDonorRelation,
   PriorGift,
@@ -190,6 +191,7 @@ function CandidateCard({
   const [expandInnerInfo, setExpandInnerInfo] = useState(false);
 
   const special = candidate.special;
+  const farmlandApportioned = candidate.farmlandApportioned;
   const specialAllRoundsNote = isInheritanceMode ? SPECIAL_ALL_ROUNDS_NOTE_INHERITANCE : SPECIAL_ALL_ROUNDS_NOTE_GIFT;
   const mixedNotice = isInheritanceMode ? mixedDonorNotice(candidate.donor) : null;
 
@@ -300,6 +302,14 @@ function CandidateCard({
             ))}
         </div>
       )}
+      {/* 상속 모드 — 일부만 감면받은 농지·다른 재산과 섞인 한 회차 이력을 남은 가액 비율로 나눈 값(사용자 결정 2027-01-01) */}
+      {farmlandApportioned && (
+        <div data-testid="prior-gift-candidate-farmland-apportioned" className="text-caption text-amber-700 dark:text-amber-300">
+          <p>{`• 조특법 §71로 증여세를 감면받은 농지가액 ${formatKRW(farmlandApportioned.excludedValue)}원은 상속재산에 더하지 않으므로 뺐습니다(${farmlandApportioned.lawRef}). 농지가액에 「감면세액 ${formatKRW(farmlandApportioned.reductionAmount)}원이 농지분 산출세액 ${formatKRW(farmlandApportioned.farmlandComputedTax)}원에서 차지하는 비율」을 곱한 금액입니다(사전-2024-법규재산-0291)`}</p>
+          <p>{`• 과세표준과 기납부 증여세는 남은 가액의 비율로 나눈 금액입니다(${GIFT.SIMULTANEOUS_APPORTIONMENT}). 감면 농지가 든 증여를 이렇게 나누는지 직접 답한 회신은 찾지 못했습니다(확인 필요)`}</p>
+          <p>• 감면세액이 추징된 농지면 불러온 뒤 그 농지가액도 넣으세요</p>
+        </div>
+      )}
       {candidate.staleFarmlandRound && (
         <p data-testid="prior-gift-candidate-stale-farmland" className="text-caption text-amber-700 dark:text-amber-300">
           • 앞 감면 농지를 지금과 다른 가액으로 합산해 계산한 이력입니다 — 다시 계산해 저장한 뒤 불러오세요
@@ -315,8 +325,13 @@ function CandidateCard({
           {`${special?.ordinaryOutsideWindow ? "" : "옮기는 "}증여재산가액(인수 채무·비과세 차감 후)`}
         </span>
         <span data-testid="prior-gift-candidate-aggregation-value" className={AMOUNT_CELL}>
-          {formatKRW(candidate.aggregationValue + (candidate.donorPaidTax ?? 0))}
+          {formatKRW(candidate.aggregationValue + (candidate.donorPaidTax ?? 0) - (farmlandApportioned?.excludedValue ?? 0))}
         </span>
+        {farmlandApportioned && (
+          <p data-testid="prior-gift-candidate-farmland-value" className="col-span-2 text-right text-caption text-muted-foreground font-mono tabular-nums">
+            {`이 회차 ${formatKRW(candidate.aggregationValue)}원 − 감면받은 농지 ${formatKRW(farmlandApportioned.excludedValue)}원`}
+          </p>
+        )}
         {candidate.aggregationValue !== candidate.grossGiftValue && (
           <p data-testid="prior-gift-candidate-net-breakdown" className="col-span-2 text-right text-caption text-muted-foreground font-mono tabular-nums">
             {`증여재산가액 ${formatKRW(candidate.grossGiftValue)}원 − 인수 채무·비과세 ${formatKRW(candidate.grossGiftValue - candidate.aggregationValue)}원`}
@@ -422,8 +437,8 @@ function CandidateCard({
         >
           📋 이 회차 선택
         </button>
-        {/* 영리법인은 조특법 §30의5①·§30의6①의 「거주자」가 아니다 — 특례 후보에서는 숨긴다 */}
-        {showCorporateOption && onSelectAsCorporate && !special && (
+        {/* 영리법인은 조특법 §30의5①·§30의6①의 「거주자」·§71①의 영농자녀가 아니다 — 특례·감면 농지 후보에서는 숨긴다 */}
+        {showCorporateOption && onSelectAsCorporate && !special && !farmlandApportioned && (
           <button
             type="button"
             onClick={() => onSelectAsCorporate(candidate)}

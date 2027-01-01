@@ -196,15 +196,17 @@ describe("이력 불러오기 행 — 정상 입력을 막지 않는다 · 수�
     expect(layers(iInput(rows))).toEqual({ v8: null, z: [] });
   });
 
-  it("§71 감면 농지 F1: 상속 후보에서 빠진다(조특법 §71⑥) · 일부 감면 이력의 제외 문구대로 직접 입력한 행은 통과", () => {
+  it("§71 감면 농지 — 전액 감면 F1은 상속 후보에서 빠지고(조특법 §71⑥), 일부 감면 F2는 나눠 불러온 행도 직접 입력한 행도 통과", () => {
     // 2026-12-25(상속세액공제 리뷰 N-04) 전에는 F1 행 [300,000,000 · 250,000,000]을 그대로 불러왔다
     expect((F1.resultData as { farmlandReductionDetail?: unknown }).farmlandReductionDetail).toBeTruthy();
     const { candidates, warnings } = filterInheritancePriorGiftCandidates([F1, F2], DEATH, [], "male");
-    expect(candidates).toEqual([]);
-    expect(warnings.map((w) => w.reason)).toEqual(["farmland_reduced", "farmland_reduced"]);
-    // F2 농지 10억: 10억 − 10억 × 감면 1억 ÷ 산출 2.25억 = 555,555,556
-    expect(warnings[1].message).toContain("증여재산가액 555,555,556원을 넣고");
-    // 과세표준은 증여재산공제 5천만원을 이 부분에서 모두 뺀 값 505,555,556부터 가액 555,555,556까지 어느 쪽이든 막지 않는다
+    expect(warnings.map((w) => w.reason)).toEqual(["farmland_reduced"]);
+    // F2 농지 10억: 10억 − 10억 × 감면 1억 ÷ 산출 2.25억 = 555,555,556 · 과세표준은 같은 가액 비율(사용자 결정 2027-01-01)
+    expect(candidates.map((c) => c.calculationId)).toEqual(["F2"]);
+    const [loaded] = candidateToPriorGifts(candidates[0], { forInheritance: true });
+    expect([loaded.giftAmount, loaded.giftTaxBase, loaded.giftTaxPaid]).toEqual([555_555_556, 527_777_778, 125_000_000]);
+    expect(layers(iInput([row({ giftDate: "2020-03-01", giftAmount: 555_555_556, giftTaxBase: 527_777_778, giftTaxPaid: 125_000_000 })]))).toEqual({ v8: null, z: [] });
+    // 직접 입력할 때의 과세표준은 증여재산공제 5천만원을 이 부분에서 모두 뺀 값 505,555,556부터 가액 555,555,556까지 어느 쪽이든 막지 않는다
     for (const giftTaxBase of [505_555_556, 555_555_556]) {
       expect(layers(iInput([row({ giftDate: "2020-03-01", giftAmount: 555_555_556, giftTaxBase, giftTaxPaid: 125_000_000 })]))).toEqual({ v8: null, z: [] });
     }

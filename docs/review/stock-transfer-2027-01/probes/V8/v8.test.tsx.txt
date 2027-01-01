@@ -1,0 +1,98 @@
+import "fake-indexeddb/auto";
+import { it, afterEach, vi } from "vitest";
+import { appendFileSync } from "node:fs";
+import { NextRequest } from "next/server";
+import { render, cleanup, fireEvent } from "@testing-library/react";
+import { createInitialStockFormData } from "@/lib/stores/calc-wizard-stock-form";
+import { normalizeStockFormData } from "@/lib/stores/calc-wizard-stock-normalize";
+import { buildStockTransferApiBody, callStockTransferTaxAggregateAPI } from "@/lib/calc/stock-transfer-tax-api";
+import { validateAllSteps } from "@/lib/calc/stock-transfer-tax-validate";
+import { calcPreliminaryDeadline } from "@/lib/calc/stock-filing-type";
+import { computeAutoIsMajor } from "@/components/calc/stock-transfer/major-sync";
+import { MajorShareholderResultCard } from "@/components/calc/results/StockMajorShareholderResultCard";
+import { POST } from "@/app/api/calc/stock-transfer/route";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { Step1 } from "@/app/calc/stock-transfer-tax/steps/Step1";
+import { Step3 } from "@/app/calc/stock-transfer-tax/steps/Step3";
+afterEach(cleanup);
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const log = (...a: any[]) => appendFileSync("<임시 경로>", a.map((x) => (typeof x === "string" ? x : JSON.stringify(x))).join(" ") + "\n");
+const base = { securityName: "검증", acquisitionDate: "2009-03-02", shareCount: "10000", totalIssuedShares: "1000000",
+  transferActualInputMode: "total", transferTotalPrice: "702500000", acquisitionMode: "actual", acquisitionActualInputMode: "total",
+  acquisitionTotalPrice: "100000000", expenseMode: "actual", actualExpenses: "0", filingType: "preliminary" }; // 과표 600,000,000
+const req = (u: string, body: any) => new NextRequest(u, { method: "POST", body: typeof body === "string" ? body : JSON.stringify(body), headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" } });
+function mk(date: string, over: any) {
+  const y = Number(date.slice(0, 4));
+  let f: any = normalizeStockFormData({ ...createInitialStockFormData(), ...base, transferDate: date, priorYearEndDate: `${y - 1}-12-31`, filingDate: calcPreliminaryDeadline(date, over.marketType) ?? "", ...over } as any);
+  const auto = computeAutoIsMajor(f, {});
+  if (auto !== undefined) f = { ...f, isMajorShareholder: auto };
+  return f;
+}
+async function run(name: string, date: string, over: any) {
+  const f = mk(date, over);
+  const v = validateAllSteps(f).map((e) => `${e.severity}:${e.message}`);
+  const res = await POST(req("http://localhost/x", buildStockTransferApiBody(f)));
+  const r = ((await res.json()) as any); const q = r.result;
+  log(name, "| auto", f.isMajorShareholder, "| 8:", v, "|", res.status, q ? { cat: q.taxCategory, ex: q.isExempt, base: q.taxBase, rate: q.appliedRate, tax: q.calculatedTax, thr: q.appliedThreshold, w: q.warnings } : JSON.stringify(r).slice(0, 500));
+  return { f, q };
+}
+const K = { marketType: "kospi", isOnMarketTransaction: true };
+it("rate", async () => {
+  await run("01a 2017 코스피 3%", "2017-09-15", { ...K, selfShareRatio: "3" });
+  await run("01b 2015 코스피중소 3%", "2015-09-15", { ...K, selfShareRatio: "3", isSmallMediumEnterprise: true });
+  await run("01c 2016 코스피중소 3%", "2016-09-15", { ...K, selfShareRatio: "3", isSmallMediumEnterprise: true });
+  await run("01d 2018 비상장중소 5%", "2018-09-14", { marketType: "unlisted", selfShareRatio: "5", isSmallMediumEnterprise: true });
+  const a = await run("01e 2019 비상장중소 5%", "2019-09-16", { marketType: "unlisted", selfShareRatio: "5", isSmallMediumEnterprise: true });
+  await run("01f 2019 비상장중소외 5%(대조)", "2019-09-16", { marketType: "unlisted", selfShareRatio: "5" });
+  await run("01g 2020 비상장중소 5%(대조)", "2020-09-16", { marketType: "unlisted", selfShareRatio: "5", isSmallMediumEnterprise: true });
+  await run("01h 2019 비상장중소 과표2억", "2019-09-16", { marketType: "unlisted", selfShareRatio: "5", isSmallMediumEnterprise: true, transferTotalPrice: "302500000" });
+  await run("01j 2019 코스피중소 3%", "2019-09-16", { ...K, selfShareRatio: "3", isSmallMediumEnterprise: true });
+  log("01e 결과카드:", a.q.steps?.map?.((s: any) => s.formula ?? s.label)?.join(" / ") ?? "");
+  vi.stubGlobal("fetch", async (u: any, i: any) => POST(req("http://localhost/x", i.body)));
+  const two = [mk("2019-03-15", { marketType: "unlisted", selfShareRatio: "5", isSmallMediumEnterprise: true, filingType: "final", filingDate: "2020-05-29" }), mk("2019-09-16", { securityName: "둘", marketType: "unlisted", selfShareRatio: "5", isSmallMediumEnterprise: true, filingType: "final", filingDate: "2020-05-29" })];
+  try { const g: any = await callStockTransferTaxAggregateAPI(two as any); log("01i 합산 2019 비상장중소 2종목", { base: g.totalTaxBase ?? g.taxBase, tax: g.totalCalculatedTax ?? g.calculatedTax, keys: Object.keys(g) }); } catch (e: any) { log("01i err", String(e.message)); }
+  vi.unstubAllGlobals();
+});
+it("threshold", async () => {
+  const c = { marketType: "kosdaq", isOnMarketTransaction: true };
+  await run("02a 2015 코스닥 3% 20억", "2015-09-15", { ...c, selfShareRatio: "3", selfMarketCap: "2000000000" });
+  await run("02b 2012 코스피 4% 30억", "2012-09-14", { ...K, selfShareRatio: "4", selfMarketCap: "3000000000" });
+  await run("02c 2016-03 비상장중소 3%", "2016-03-15", { marketType: "unlisted", selfShareRatio: "3", isSmallMediumEnterprise: true });
+  await run("02d 2013-11 코스닥 3%", "2013-11-15", { ...c, selfShareRatio: "3", selfMarketCap: "2000000000" });
+  await run("02e 2012 코스닥 4%", "2012-09-14", { ...c, selfShareRatio: "4", selfMarketCap: "2000000000" });
+  await run("02f 2012 비상장 4% 8개월", "2012-09-14", { marketType: "unlisted", selfShareRatio: "4", acquisitionDate: "2012-01-16" });
+  await run("02g 2016-09 비상장벤처 K-OTC 3%", "2016-09-15", { marketType: "unlisted", selfShareRatio: "3", selfMarketCap: "1000000000", isVentureCompany: true, isKOTCTrading: true });
+  await run("02h 2016-09 비상장 3%(대조)", "2016-09-15", { marketType: "unlisted", selfShareRatio: "3" });
+});
+it("combine", async () => {
+  const l = { ...K, selfShareRatio: "0.6", selfMarketCap: "600000000" };
+  await run("03a 2022 OFF", "2022-09-15", l);
+  await run("03b 2022 OFF+합산값", "2022-09-15", { ...l, combinedShareRatio: "1.2", combinedMarketCap: "1200000000" });
+  await run("03c 2022 ON+합산값", "2022-09-15", { ...l, isLargestShareholderGroup: true, combinedShareRatio: "1.2", combinedMarketCap: "1200000000" });
+  await run("03d 2023 OFF(대조)", "2023-09-15", l);
+  await run("05f 비상장벤처, K-OTC OFF 20억", "2026-09-15", { marketType: "unlisted", selfShareRatio: "1", selfMarketCap: "2000000000", isVentureCompany: true });
+});
+const near = (t: string, s: string, n = 200, b = 0) => { const i = t.indexOf(s); return i < 0 ? `(없음:${s})` : t.slice(Math.max(0, i - b), i + n); };
+it("render", async () => {
+  for (const d of ["2017-02-15", "2017-05-15", "2017-08-15", "2017-11-15", "2018-02-15"]) log("04 함수", d, calcPreliminaryDeadline(d, "kospi") ?? "");
+  let f = mk("2017-02-15", { ...K, selfShareRatio: "3", filingViolation: "no_report" });
+  let t = render(<Step3 form={f} onChange={() => {}} />).container.textContent ?? "";
+  log("04 Step3:", near(t, "양도일 속하는", 60), "||", near(t, "예정신고 기한 자동", 160), "||", near(t, "예정신고 기한 2017", 60, 40)); cleanup();
+  const lots = [{ id: "a", transferDate: "2017-02-15", shareCount: "5000", perSharePrice: "70250" }, { id: "b", transferDate: "2017-05-15", shareCount: "5000", perSharePrice: "70250" }];
+  const { judgeSplitSalePeriods } = await import("@/lib/calc/stock-split-sale-period-gate");
+  log("04 분할 게이트 2·5월 2017:", judgeSplitSalePeriods({ saleDates: lots.map((l) => l.transferDate), marketType: "kospi", filingType: "preliminary" }));
+  f = mk("2022-09-15", { ...K, selfShareRatio: "0.6", selfMarketCap: "600000000" });
+  let r = render(<Step1 form={f} onChange={() => {}} />); t = r.container.textContent ?? "";
+  log("03 Step1 토글:", near(t, "본인+특수관계인 합산", 160), "| 2022.12·2023.1 언급:", /2022\.12|2023\.1/.test(t)); cleanup();
+  for (const [d, m] of [["2026-09-15", "unlisted"], ["2014-09-15", "kosdaq"]] as const) {
+    f = mk(d, { marketType: m, selfShareRatio: "1", selfMarketCap: "2000000000", isVentureCompany: m === "unlisted" });
+    r = render(<Step1 form={f} onChange={() => {}} />);
+    r.container.querySelectorAll("details").forEach((x) => (x.open = true));
+    r.container.querySelectorAll("button").forEach((b) => { if (/펼치|보기|이력|시기별|범위/.test(b.textContent ?? "")) fireEvent.click(b); });
+    t = document.body.textContent ?? "";
+    for (const s of ['"벤처기업" 선택', "조특법 §16", "추정값", "§157④", "§178 투자기구", "사모펀드", "회사 규모", "중소기업기본법 기준", "직전 사업연도 종료일 현재"]) log("05", d, m, "::", near(t, s, 190, 60));
+    cleanup();
+  }
+  const g = await run("05 카드용 2017", "2017-09-15", { ...K, selfShareRatio: "3" });
+  try { const P: any = MajorShareholderResultCard; t = render(<P result={g.q} />).container.textContent ?? ""; log("05 결과카드:", t.slice(0, 900)); } catch (e: any) { log("card err", String(e.message).slice(0, 200)); }
+});

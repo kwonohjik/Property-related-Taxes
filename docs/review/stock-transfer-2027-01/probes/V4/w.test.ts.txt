@@ -1,0 +1,6 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(false) }));
+import { A, T, M, split, one } from "./_k";
+it("S4-04 상한", async () => {
+  await one("04d 단기 1천만 먼저 + 장기 1.9억", split({ costAllocationMethod: "specific", acquisitionLots: [A("a", "2023-03-02", 1000, 60000), A("b", "2026-01-20", 1000, 60000)], transferLots: [T("t1", "2026-02-10", 1000, 70000), T("t2", "2026-06-10", 1000, 250000)], specificMatchings: [M("t1", "b", 1000), M("t2", "a", 1000)] }));
+});

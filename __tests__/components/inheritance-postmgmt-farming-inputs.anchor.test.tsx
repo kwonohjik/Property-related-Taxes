@@ -180,3 +180,20 @@ describe("결과 화면 — 가업 사후관리 안내", () => {
     expect(notice("2019-12-31")).not.toContain("조세포탈");
   });
 });
+
+describe("영농 일부 임대·미사용 안내", () => {
+  it("처분·종사 중단에서만 보이고, 조세포탈을 고르면 사라진다", () => {
+    render(<FarmingPostMgmtPage />);
+    expect(screen.getByTestId("fp-partial-use-notice").textContent).toContain("재삼46014-1766");
+    fireEvent.click(screen.getByText("영농 종사 중단"));
+    expect(screen.getByTestId("fp-partial-use-notice")).toBeTruthy();
+    fireEvent.click(screen.getByText("조세포탈 형 확정"));
+    expect(screen.queryByTestId("fp-partial-use-notice")).toBeNull();
+  });
+
+  it("2016.3.21. 전 상속은 당시 단서 문언 — 처분은 사유 종료와 관계없이 제외", () => {
+    mockParams = new URLSearchParams("deathDate=2016-02-01");
+    render(<FarmingPostMgmtPage />);
+    expect(screen.getByTestId("fp-partial-use-notice").textContent).toContain("상속받은 재산을 처분하거나, 사유가 끝난 뒤");
+  });
+});

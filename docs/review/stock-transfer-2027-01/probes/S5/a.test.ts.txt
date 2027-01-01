@@ -1,0 +1,44 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(true),
+}));
+import { stubFetch, item, store } from "./helpers";
+import { callStockTransferTaxAggregateAPI, callStockTransferTaxAPI } from "@/lib/calc/stock-transfer-tax-api";
+import { validateFilingItems, validateAllSteps } from "@/lib/calc/stock-transfer-tax-validate";
+
+const pick = (r: any) => ({ tax: r.totalCalculatedTax, det: r.totalDeterminedTax, pen: r.totalUnderReportPenalty, late: r.totalLatePaymentPenalty, base: r.penaltyBase, fin: r.totalFinalTax, loc: r.totalLocalIncomeTax, credit: r.electronicFilingCredit, items: r.items.map((i: any) => [i.transferIncome, i.basicDeduction, i.calculatedTax, i.finalTax, i.electronicFilingCredit]) });
+
+it("sanity", async () => {
+  stubFetch();
+  console.log("validate", JSON.stringify(validateAllSteps(item())));
+  const r = await callStockTransferTaxAPI(item());
+  console.log("single", r.transferIncome, r.taxBase, r.calculatedTax, r.finalTax, r.classification);
+});
+
+it("P1 penalty axis across items", async () => {
+  stubFetch();
+  store().reset();
+  store().updateFormData(item({ filingViolation: "under_report" }));
+  store().commitCurrentItem();
+  const carried = store().formData;
+  console.log("carried", carried.filingViolation, carried.originalFiledTax);
+  store().updateFormData({ ...item({ securityName: "B", filingViolation: carried.filingViolation, transferDate: "2026-04-10" }), originalFiledTax: "60000000", unpaidTax: "10000000", paymentDeadline: "2027-05-31", actualPaymentDate: "2027-09-30" });
+  const forms = [...store().savedItems, store().formData];
+  console.log("validate", JSON.stringify(validateFilingItems(forms)));
+  console.log("entered-on-2nd", JSON.stringify(pick(await callStockTransferTaxAggregateAPI(forms))));
+  console.log("reversed-order", JSON.stringify(pick(await callStockTransferTaxAggregateAPI([forms[1], forms[0]]))));
+  // cancel violation on editor
+  const cancel = [forms[0], { ...forms[1], filingViolation: "none" as const, originalFiledTax: "0", unpaidTax: "0" }];
+  console.log("cancel-on-editor", JSON.stringify(pick(await callStockTransferTaxAggregateAPI(cancel))));
+});
+
+it("P5 electronic credit display / small", async () => {
+  stubFetch();
+  const a = item({ filingType: "preliminary", isElectronicFiling: true });
+  const b = item({ securityName: "B", filingType: "preliminary", isElectronicFiling: true, transferDate: "2026-04-10" });
+  console.log("ecredit", JSON.stringify(pick(await callStockTransferTaxAggregateAPI([a, b]))));
+  const s = item({ filingType: "preliminary", isElectronicFiling: true, isMajorShareholder: false, isOnMarketTransaction: false, transferTotalPrice: "102600000" });
+  console.log("small", JSON.stringify(pick(await callStockTransferTaxAggregateAPI([s, { ...s, securityName: "B", transferTotalPrice: "100000000" }]))));
+});

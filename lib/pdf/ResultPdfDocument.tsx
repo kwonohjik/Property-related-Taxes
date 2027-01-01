@@ -10,6 +10,8 @@ import {
 } from "@react-pdf/renderer";
 import { type R, C, s, fmt, fmtRate, num, str, bool } from "./ResultPdfPrimitives";
 import { isRecord } from "./ResultPdfPrimitives";
+import { noFalseHyphen } from "./besshi-pdf-format";
+import { stripSoftHyphens } from "./besshi-pdf-format";
 import { InheritanceGiftSection } from "./sections/inheritance-gift-section";
 import { InheritanceCulturalDeferralPdfNotes } from "./sections/inheritance-cultural-deferral-notes";
 import { InheritanceWarningPdfNotes } from "./sections/inheritance-warning-notes";
@@ -340,7 +342,7 @@ function propertyRateText(r: R): string {
   return num(r.appliedRate) === 0 ? "누진세율 (구간별)" : fmtRatePrecise(r.appliedRate);
 }
 
-function PropertyCalcPdf({ r }: { r: R }) {
+export function PropertyCalcPdf({ r }: { r: R }) {
   return (
     <>
       <Text style={s.sectionTitle}>계산 내역</Text>
@@ -378,6 +380,11 @@ function PropertyCalcPdf({ r }: { r: R }) {
       </View>
       {bool(r.oneHouseSpecialApplied) && (
         <Text style={{ fontSize: 8, color: C.success, marginTop: 3 }}>1세대1주택 특례 적용됨</Text>
+      )}
+      {isRecord(r.jeonseFraudReduction) && isRecord(r.jeonseFraudReduction.duplicate) && (
+        <Text style={{ fontSize: 8, marginTop: 3 }}>
+          {`${bool(r.jeonseFraudReduction.applied) ? "1세대 1주택 특례세율 미적용" : "전세사기피해주택 경감 미적용"} — 지방세법 §111의2④ 중복 배제. 재산세(도시지역분 포함) 특례세율 ${fmt(r.jeonseFraudReduction.duplicate.oneHouseSpecialTax)} · 경감 ${fmt(r.jeonseFraudReduction.duplicate.jeonseReductionTax)} 중 적은 쪽을 적용했습니다.`}
+        </Text>
       )}
     </>
   );
@@ -549,13 +556,18 @@ function InputSection({ taxType, inputData }: { taxType: string; inputData: R })
 const STEPS_HEAD = { borderBottomWidth: 0, borderBottomLeftRadius: 0, borderBottomRightRadius: 0 };
 const STEPS_TAIL = { borderTopWidth: 0, borderTopLeftRadius: 0, borderTopRightRadius: 0 };
 
+/** 계산 단계 글 칸 안쪽 폭(pt) — 본문 511에서 안여백 30과 가장 긴 금액(1조 이상) 자리를 뺀 값 */
+const STEP_TEXT_PT = 380;
+
 function StepCells({ step }: { step: CalcStep }) {
+  const detail = step.formula ?? step.note;
+  const basis = step.legalBasis ?? step.lawRef;
   return (
     <>
       <View style={s.stepInfo}>
-        <Text style={s.stepLabel}>{step.label}</Text>
-        <Text style={s.stepFormula}>{step.formula ?? step.note}</Text>
-        {(step.legalBasis ?? step.lawRef) && <Text style={s.stepLegal}>{step.legalBasis ?? step.lawRef}</Text>}
+        <Text {...noFalseHyphen(step.label, STEP_TEXT_PT, 8)} style={s.stepLabel}>{step.label}</Text>
+        <Text {...noFalseHyphen(detail ?? "", STEP_TEXT_PT, 7)} style={s.stepFormula}>{detail}</Text>
+        {basis && <Text {...noFalseHyphen(basis, STEP_TEXT_PT, 7)} style={s.stepLegal}>{basis}</Text>}
       </View>
       <Text style={s.stepAmount}>{fmt(step.amount)}</Text>
     </>
@@ -580,10 +592,13 @@ export function ResultPdfDocument({
   taxType,
   taxTypeLabel,
   createdAt,
-  resultData: r,
-  inputData,
+  resultData,
+  inputData: rawInputData,
   selectedSectionIds,
 }: ResultPdfProps) {
+  // 소프트 하이픈만인 이름은 PDF 생성을 실패시킨다 — 모든 섹션·별지가 이 두 값만 읽으므로 여기 한 곳에서 뺀다
+  const r = stripSoftHyphens(resultData);
+  const inputData = stripSoftHyphens(rawInputData);
   // 맨 위 금액 — 세목별 정본(화면·이력과 같은 축). 비과세 경정청구는 비과세 카드 대신 환급 금액을 싣는다.
   const headline = resolveHeadlineTax(taxType, r);
   const isExempt = headline?.kind === "exempt";

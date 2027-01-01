@@ -1,0 +1,21 @@
+import { describe, it } from "vitest";
+import { buildGiftStockBurdenedTransferBody } from "@/lib/calc/gift-burdened-transfer-api";
+import { POST } from "@/app/api/calc/stock-transfer/route";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+
+const item = (bgt: any) => ({ id: "s1", name: "T", category: "listed_stock", marketValue: 1_000_000_000, listedStockShares: 10000,
+  assumedDebtForGift: 500_000_000, burdenedGiftStockTransferTax: { marketType: "kospi", transferDatePriceAvg1Month: 100000, ...bgt } }) as any;
+async function run(label: string, bgt: any) {
+  try {
+    const body = buildGiftStockBurdenedTransferBody(item(bgt), { giftDate: "2026-06-02" } as any);
+    const res = await POST(new Request("http://localhost/x", { method: "POST", headers: { "Content-Type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" }, body: JSON.stringify(body) }) as never);
+    const j: any = await res.json();
+    const r = j.result ?? {};
+    console.log(label, JSON.stringify({ status: res.status, issues: j.issues ?? j.error, tp: r.transferPrice, ap: r.acquisitionPrice, exp: r.expenses, tax: r.finalTax, rate: r.appliedRate, cat: r.taxCategory, warn: r.warnings, pre: r.preDeemedAcquisitionDetail ?? r.preDeemedDetail }));
+  } catch (e: any) { console.log(label, "throw", e.message); }
+}
+describe("b", () => { it("b", async () => {
+  await run("pre-actual", { acquisitionDate: "1980-03-02", acquisitionMode: "actual", actualAcquisitionPrice: 100_000_000 });
+  await run("pre-est", { acquisitionDate: "1980-03-02", acquisitionMode: "estimated", acquisitionDatePriceAvg1Month: 1000 });
+  await run("short-nonSME-major", { acquisitionDate: "2026-01-05", acquisitionMode: "actual", actualAcquisitionPrice: 600_000_000, selfShareRatioPercent: 5, selfMarketCap: 6_000_000_000, isMajorShareholder: true });
+}); });

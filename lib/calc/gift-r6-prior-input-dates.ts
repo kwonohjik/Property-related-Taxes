@@ -4,6 +4,10 @@
  * 증여세 마법사(`components/calc/PriorGiftInput.tsx`)와 같은 판정을 양도세 부담부증여·초과배당 의제 화면이 쓴다.
  */
 import { aggregatePriorGiftsForGift } from "@/lib/tax-engine/gift-prior-aggregation";
+import { isReducedFarmlandRow } from "@/lib/tax-engine/gift-prior-round-rules";
+import { roundCandidateRows } from "@/lib/tax-engine/gift-prior-round-rules";
+import { roundEnteredEarlierMeetsThreshold } from "@/lib/tax-engine/gift-prior-round-rules";
+import { roundRowsOn } from "@/lib/tax-engine/gift-prior-round-rules";
 import { droppedRoundTaxableValueCheck } from "@/lib/calc/gift-dropped-round-taxable-value";
 import type { GiftDonorRelation } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
@@ -28,10 +32,20 @@ export function r6PriorInputDates(
   if (!giftDate || giftDate.length !== 10 || !donor || priorGifts.length === 0) return { roundCreditDates: [], taxableValueDates: [] };
   const agg = aggregatePriorGiftsForGift([...priorGifts], giftDate, donor);
   const droppedDate = droppedRoundTaxableValueCheck(giftDate, donor, priorGifts)?.droppedDate;
+  // 감면 농지 회차 — 앞 증여 합계가 1천만원 미만이면 ⑧·⑫가 이 값을 묻는다(값을 넣은 뒤에도 고칠 수 있게 계속 연다)
+  const latestDate = agg.matchedPriorGifts[0]?.giftDate;
+  const latestRows = latestDate === undefined ? [] : roundRowsOn(priorGifts, latestDate, giftDate, donor);
+  const farmlandDate =
+    latestDate !== undefined &&
+    latestRows.some(isReducedFarmlandRow) &&
+    roundCandidateRows(priorGifts, latestDate, giftDate, donor).some((g) => g.giftDate < latestDate) &&
+    !roundEnteredEarlierMeetsThreshold(priorGifts, latestDate, giftDate, donor)
+      ? latestDate
+      : undefined;
   return {
     roundCreditDates: [...new Set([...(agg.nestedChainRoundDates ?? []), ...(agg.separateRoundCreditDates ?? [])])],
     taxableValueDates: [
-      ...new Set([agg.roundThresholdValueDate, ...(agg.extraThresholdValueDates ?? []), droppedDate].filter((d): d is string => d !== undefined)),
+      ...new Set([agg.roundThresholdValueDate, ...(agg.extraThresholdValueDates ?? []), droppedDate, farmlandDate].filter((d): d is string => d !== undefined)),
     ],
     ...(agg.undecidedRoundDates ? { unresolvedValueDate: agg.undecidedRoundDates[0] } : {}),
   };

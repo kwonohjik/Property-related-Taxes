@@ -164,6 +164,11 @@ export function classifyRateGroup(
 export interface AssetRecord {
   item: TransferTaxItemInput;
   /**
+   * 자산 사이의 순서 키 — 화면 경로(`sameDayEqualTaxOrder: "marginalRateThenAssetNumber"`)는 **입력 순서(자산 번호)**,
+   * 없으면 `propertyId`(`sortIdOf`). 원 미만 잔액을 받는 자산 · 차손 통산 행 · id 순 후보가 이 키를 쓴다.
+   */
+  sortId?: string;
+  /**
    * 정밀 NBL 판정(result.nonBusinessLandJudgmentDetail)으로 교정한 입력.
    * 원시 isNonBusinessLand는 사용자 체크박스라 정밀판정과 어긋날 수 있어,
    * 그룹 분류·세율 재계산은 반드시 이 교정본을 사용한다(사업용 오중과 방지).
@@ -251,14 +256,14 @@ export function offsetLosses(
   const translate = (key: string) => (cross ? crossLossOffsetRateKey("real_estate", key) ?? key : key);
 
   // 파트 단위 자산(Q-F3a)은 코어에 **파트 행**으로 펼치고 결과를 자산으로 접는다 — 코어(세목 중립)는 그대로다.
-  // 행은 **propertyId 순**으로 넘긴다(자산 안 파트 순서는 그대로). 코어의 동률 처리(잔액 1원이 같은 소수부 중 앞 행으로,
+  // 행은 **자산 순서 키 순**(`sortIdOf`)으로 넘긴다(자산 안 파트 순서는 그대로). 코어의 동률 처리(잔액 1원이 같은 소수부 중 앞 행으로,
   // 그룹은 최초 등장 순)가 입력 순서를 따르면 같은 신고가 순서만 바꿔 1~3원 갈린다(계획서
   // `transfer-split-basic-deduction-units-and-order-rounding.plan.md` §6 — 3건 격자 391·395행).
   const byId = records
     .map((_, i) => i)
     .sort((a, b) => {
-      const x = records[a].item.propertyId;
-      const y = records[b].item.propertyId;
+      const x = sortIdOf(records[a]);
+      const y = sortIdOf(records[b]);
       return x < y ? -1 : x > y ? 1 : a - b;
     });
   const owner: number[] = [];
@@ -578,6 +583,9 @@ function permutations<T>(xs: T[]): T[][] {
   return xs.flatMap((x, i) => permutations([...xs.slice(0, i), ...xs.slice(i + 1)]).map((rest) => [x, ...rest]));
 }
 
+/** 자산 순서 키(`AssetRecord.sortId`) — 지정이 없으면 propertyId. */
+export const sortIdOf = (r: Pick<AssetRecord, "sortId" | "item">): string => r.sortId ?? r.item.propertyId;
+
 /** 순서 후보가 상한에 잘리는가 — 잘리면 모든 순서를 평가하지 못한다. */
 export function tieSearchTruncated(...groupSets: number[][][]): boolean {
   return groupSets.some((gs) => gs.reduce((n, g) => n * factorial(g.length), 1) > TIE_CANDIDATE_LIMIT);
@@ -589,7 +597,7 @@ export function tieSearchTruncated(...groupSets: number[][][]): boolean {
  * 절사 잔액 처리는 `beatsTieScore`(`transfer-tax-aggregate-tie-score.ts`).
  *
  * 후보는 묶음 안 순열이고 `order`로 정렬한 뒤 사전식으로 나열한다 — 세액이 같으면 **먼저 나온 후보**(= `order` 순)를
- * 남긴다. `order`는 호출측이 정한다: 다건은 propertyId 사전순(입력 순서와 무관), 일괄양도는 한계세율 ↓ → 자산 번호 ↑
+ * 남긴다. `order`는 호출측이 정한다: 기본은 propertyId 순, 화면(함께 양도 · 다건)은 한계세율 ↓ → 자산 번호 ↑
  * (`AggregateTransferInput.sameDayEqualTaxOrder`).
  * 후보 수가 `TIE_CANDIDATE_LIMIT`을 넘으면 묶음마다 첫째 자산만 바꾸고 나머지는 `order` 순으로 채운다(Q-2).
  *

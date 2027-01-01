@@ -1,0 +1,15 @@
+const { session, BASE } = require("./pwlib.cjs"); const F = require("./forms.cjs"); const only = process.argv[2]; const fs = require("fs"); const { SC } = require("./pwlib.cjs");
+const strip = (o) => JSON.stringify(o);
+(async () => {
+  for (const k of Object.keys(F).filter((k) => k !== "raw" && (!only || only.split(",").includes(k)))) await session(async (h) => {
+    await h.seed(...F[k]); await h.toResult(); console.log("alerts", await h.alerts());
+    const c1 = h.calls.at(-1); if (!c1) { console.log("no call", (await h.body()).slice(0, 700)); return; } console.log("st", c1.st, c1.st !== 200 ? JSON.stringify(c1.j).slice(0, 600) : "");
+    fs.writeFileSync(`${SC}/${k}.json`, JSON.stringify(c1, null, 1)); fs.writeFileSync(`${SC}/${k}.txt`, (await h.body()) + "\n\n" + (await h.tables()).join("\n\n")); await h.shot(k);
+    const before = (await h.tables()).join("\n");
+    const recs = await h.idb(); console.log("idb", recs.map((r) => [r.title, r.businessKey]));
+    await h.p.goto(BASE + "/history"); await h.hyd(); await h.p.waitForTimeout(1200); console.log("card", (await h.body()).match(/전체 \d+건.*?(합산|편집)/)?.[0]);
+    await h.p.getByRole("button", { name: "편집" }).first().click(); await h.p.waitForURL(/stock-transfer-tax/); await h.p.waitForTimeout(1000); const n = h.calls.length;
+    await h.toResult(); console.log("alerts2", await h.alerts()); const c2 = h.calls.at(-1);
+    console.log("재계산", h.calls.length - n, "body 동일", strip(c1.body) === strip(c2.body), "응답 동일", strip(c1.j) === strip(c2.j), "표 동일", before === (await h.tables()).join("\n")); console.log("idb2", (await h.idb()).length);
+  }, k);
+})();

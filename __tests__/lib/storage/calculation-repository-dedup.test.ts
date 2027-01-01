@@ -49,7 +49,8 @@ describe("saveOrUpdateByContent — dedup 정책", () => {
 
     const all = await repo.list();
     expect(all).toHaveLength(1);
-    expect(all[0].title).toBe("변경된 타이틀");
+    // 자동으로 지은 제목이 아니면(사용자가 붙인 제목) 같은 내용의 재저장이 덮어쓰지 않는다 (2027-01-01 #25)
+    expect(all[0].title).toBe("테스트");
     expect(all[0].updatedAt).not.toBe(firstUpdatedAt);
   });
 

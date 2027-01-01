@@ -1,0 +1,14 @@
+import { it } from "vitest";
+import { wire, log, dom, sum } from "./h";
+import { callStockTransferTaxAPI as one, callStockTransferTaxAggregateAPI as agg } from "@/lib/calc/stock-transfer-tax-api";
+import { validateFilingItems } from "@/lib/calc/stock-transfer-tax-validate";
+import { buildStockAggregateSession, canStockAggregateFromHistory } from "@/lib/calc/stock-aggregate-entry";
+const rec = (id: string, input: object, result: object) => ({ id, taxType: "stock_transfer", inputData: JSON.parse(JSON.stringify(input)), resultData: JSON.parse(JSON.stringify(result)), clientId: null, title: id }) as never;
+it("history violation carry", async () => {
+  wire();
+  const a = dom({ filingViolation: "non_report", filingDate: "2026-09-10" }), b = dom({ securityName: "나", transferDate: "2026-08-15", filingDate: "2027-02-28" });
+  const ra: any = await one(a), rb: any = await one(b); log("NEW 단건", ra.calculatedTax, ra.underReportPenalty, rb.calculatedTax);
+  const s = buildStockAggregateSession([rec("a", a, ra), rec("b", b, rb)]); const f = [...s.savedItems, s.formData];
+  const r: any = await agg(f); log(" 합산", f.map((x) => [x.securityName, x.filingType, x.filingViolation, x.filingDate]), validateFilingItems(f).length, sum(r), r.settlement);
+  log(" exit 양도일 빈", canStockAggregateFromHistory(rec("x", dom({ marketType: "exit_tax", transferDate: "", etDepartureDate: "2026-05-01" }), {})));
+});

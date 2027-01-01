@@ -10,6 +10,8 @@
  */
 import { View, Text } from "@react-pdf/renderer";
 import { C } from "@/lib/pdf/ResultPdfPrimitives";
+import { CONTENT_PT } from "@/lib/pdf/ResultPdfPrimitives";
+import { noFalseHyphen } from "@/lib/pdf/besshi-pdf-format";
 import { inheritanceResidualWarnings } from "@/lib/calc/inheritance-result-warnings";
 import { inheritancePdfCardWarningGroups } from "@/lib/calc/inheritance-result-warnings";
 import type { EstateItem, InheritanceTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
@@ -28,13 +30,13 @@ export function InheritanceWarningPdfNotes({
     <View style={{ marginTop: 8 }}>
       <Text style={{ fontSize: 8, fontWeight: 700, color: C.muted, marginBottom: 2 }}>주의 사항</Text>
       {warnings.map((w, i) => (
-        <Text key={i} style={{ fontSize: 7, color: C.muted, marginBottom: 2 }}>※ {w}</Text>
+        <Text key={i} {...noFalseHyphen(w, CONTENT_PT, 7)} style={{ fontSize: 7, color: C.muted, marginBottom: 2 }}>※ {w}</Text>
       ))}
       {groups.map((g, i) => (
         <View key={`g${i}`} style={{ marginTop: 2 }}>
-          <Text style={{ fontSize: 7, fontWeight: 700, color: C.muted, marginBottom: 1 }}>{g.title}</Text>
+          <Text {...noFalseHyphen(g.title, CONTENT_PT, 7)} style={{ fontSize: 7, fontWeight: 700, color: C.muted, marginBottom: 1 }}>{g.title}</Text>
           {g.warnings.map((w, j) => (
-            <Text key={j} style={{ fontSize: 7, color: C.muted, marginBottom: 2 }}>※ {w}</Text>
+            <Text key={j} {...noFalseHyphen(w, CONTENT_PT, 7)} style={{ fontSize: 7, color: C.muted, marginBottom: 2 }}>※ {w}</Text>
           ))}
         </View>
       ))}

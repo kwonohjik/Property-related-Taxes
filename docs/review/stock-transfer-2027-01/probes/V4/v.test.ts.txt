@@ -1,0 +1,52 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(false) }));
+import { A, T, M, split, multi, single, one, many } from "./_k";
+const ca = (type: string, eventDate: string, ratio: string) => [{ type, eventDate, ratio, notes: "" }];
+it("S4-01", async () => {
+  const L = [A("a", "2024-02-01", 2000, 50000)];
+  for (const m of ["fifo", "moving_avg"]) await one(`01a ${m} 매도1200→증자0.5→매도800`, split({ costAllocationMethod: m, acquisitionLots: L, transferLots: [T("t1", "2026-02-10", 1200, 90000), T("t2", "2026-06-10", 800, 70000)], capitalAdjustments: ca("bonus_capital_reserve", "2026-04-15", "0.5") }));
+  await one("01b 매도1000→감자0.5→매도500", split({ acquisitionLots: L, transferLots: [T("t1", "2026-02-10", 1000, 90000), T("t2", "2026-06-10", 500, 70000)], capitalAdjustments: ca("reduction_proportional", "2026-04-15", "0.5") }));
+  await one("01c split 전량매도 뒤 증자", split({ acquisitionLots: L, transferLots: [T("t1", "2026-02-10", 2000, 90000)], capitalAdjustments: ca("bonus_capital_reserve", "2026-04-15", "0.5") }));
+  await one("01c' 증자 없음", split({ acquisitionLots: L, transferLots: [T("t1", "2026-02-10", 2000, 90000)] }));
+  await one("01d 다건취득 양도 뒤 증자", multi({ acquisitionDate: "2024-02-01", transferDate: "2026-02-10", shareCount: "2000", perShareTransferPrice: "90000", acquisitionLots: L, capitalAdjustments: ca("bonus_capital_reserve", "2026-04-15", "0.5") }));
+});
+it("S4-02", async () => {
+  await one("02a 분할 개별법 미래lot", split({ costAllocationMethod: "specific", acquisitionLots: [A("a", "2023-03-02", 600, 40000), A("b", "2026-05-20", 600, 80000)], transferLots: [T("t1", "2026-02-10", 600, 100000), T("t2", "2026-06-10", 600, 110000)], specificMatchings: [M("t1", "b", 600), M("t2", "a", 600)] }));
+  await one("02b 다건 개별법 전량 미래lot", multi({ costAllocationMethod: "specific", acquisitionDate: "2023-03-02", transferDate: "2026-02-10", shareCount: "600", perShareTransferPrice: "100000", acquisitionLots: [A("a", "2023-03-02", 600, 40000), A("b", "2026-05-20", 600, 80000)], specificMatchings: [M("__synth_single_transfer__", "b", 600)] }));
+  await one("02c 다건 개별법+증자 배정 초과", multi({ costAllocationMethod: "specific", acquisitionDate: "2023-03-02", transferDate: "2026-06-10", shareCount: "3000", perShareTransferPrice: "100000", acquisitionLots: [A("a", "2023-03-02", 1000, 40000), A("b", "2024-03-02", 1000, 80000)], specificMatchings: [M("__synth_single_transfer__", "a", 2000), M("__synth_single_transfer__", "b", 1000)], capitalAdjustments: ca("bonus_capital_reserve", "2025-04-15", "0.5") }));
+  await one("02d 선입선출+증자 수량 부족", multi({ acquisitionDate: "2023-03-02", transferDate: "2026-06-10", shareCount: "9000", perShareTransferPrice: "100000", acquisitionLots: [A("a", "2023-03-02", 1000, 40000)], capitalAdjustments: ca("bonus_capital_reserve", "2025-04-15", "0.5") }));
+});
+it("S4-03/04", async () => {
+  const mixed = split({ securityName: "갑", acquisitionLots: [A("a", "2023-03-02", 1000, 60000), A("b", "2026-01-20", 1000, 60000)], transferLots: [T("t1", "2026-06-10", 2000, 140000)] });
+  const mk = (n: string, d: string, p: number, s: number, t = "2026-06-10") => single({ securityName: n, acquisitionDate: d, transferDate: t, shareCount: "1000", perShareAcquisitionPrice: String(p), perShareTransferPrice: String(s) });
+  const loss = mk("을", "2026-01-20", 150000, 90000);
+  await many("03a 분할(장기8천+단기8천)+단기차손6천", [mixed, loss]);
+  await many("03a' 세 종목", [mk("갑장", "2023-03-02", 60000, 140000), mk("갑단", "2026-01-20", 60000, 140000), loss]);
+  const inner = split({ securityName: "병", acquisitionLots: [A("a", "2023-03-02", 1000, 60000), A("b", "2026-01-20", 1000, 200000)], transferLots: [T("t1", "2026-06-10", 2000, 140000)] }); // 장기 +8천, 단기 -6천
+  const gainS = mk("정", "2026-01-20", 50000, 110000); // 단기 +6천
+  await many("03b 분할 안 단기차손 + 단기이익 종목", [inner, gainS]);
+  await many("03b' 세 종목", [mk("병장", "2023-03-02", 60000, 140000), mk("병단", "2026-01-20", 200000, 140000), gainS]);
+  const acq = [A("a", "2023-03-02", 1000, 60000), A("b", "2026-01-20", 1000, 60000)];
+  const trn = [T("t1", "2026-02-10", 1000, 140000), T("t2", "2026-06-10", 1000, 140000)];
+  await one("04a 먼저 장기", split({ acquisitionLots: acq, transferLots: trn }));
+  await one("04b 먼저 단기", split({ costAllocationMethod: "specific", acquisitionLots: acq, transferLots: trn, specificMatchings: [M("t1", "b", 1000), M("t2", "a", 1000)] }));
+  await one("04c 같은 날", split({ acquisitionLots: acq, transferLots: [T("t1", "2026-06-10", 2000, 140000)] }));
+  await many("04a' 두 종목 먼저 장기", [mk("장", "2023-03-02", 60000, 140000, "2026-02-10"), mk("단", "2026-01-20", 60000, 140000, "2026-06-10")]);
+  await many("04c' 두 종목 같은 날", [mk("장", "2023-03-02", 60000, 140000), mk("단", "2026-01-20", 60000, 140000)]);
+});
+it("S4-05/06/07", async () => {
+  const c = ca("bonus_capital_reserve", "2026-04-15", "0.5"); const L = [A("a", "2024-02-01", 1000, 60000)];
+  await one("05a 분할+증자분 매도", split({ acquisitionLots: L, transferLots: [T("t1", "2026-06-10", 1500, 70000)], capitalAdjustments: c }));
+  await one("05b 분할 개별법+증자분", split({ costAllocationMethod: "specific", acquisitionLots: [...L, A("b", "2024-03-01", 1000, 60000)], transferLots: [T("t1", "2026-06-10", 1500, 70000)], specificMatchings: [M("t1", "a", 1500)], capitalAdjustments: c }));
+  await one("05c 다건+증자분", multi({ acquisitionDate: "2024-02-01", transferDate: "2026-06-10", shareCount: "1500", perShareTransferPrice: "70000", acquisitionLots: L, capitalAdjustments: c }));
+  for (const n of [1000, 1500]) await one(`07 다건 개별법 배정=${n}`, multi({ costAllocationMethod: "specific", acquisitionDate: "2024-02-01", transferDate: "2026-06-10", shareCount: "1500", perShareTransferPrice: "70000", acquisitionLots: L, specificMatchings: [M("__synth_single_transfer__", "a", n)], capitalAdjustments: c }));
+  const acq = [A("a", "2023-03-02", 1000, 60000), A("b", "2026-01-20", 1000, 60000)];
+  for (const d of ["2023-03-02", "2026-01-20"]) for (const lotId of ["a", "b"]) await one(`06 1단계취득일=${d} 판 lot=${lotId}`, multi({ costAllocationMethod: "specific", acquisitionDate: d, transferDate: "2026-06-10", shareCount: "1000", perShareTransferPrice: "140000", acquisitionLots: acq, specificMatchings: [M("__synth_single_transfer__", lotId, 1000)] }));
+  await one("06s 분할 개별법 단기 lot만", split({ costAllocationMethod: "specific", acquisitionLots: acq, transferLots: [T("t1", "2026-06-10", 1000, 140000)], specificMatchings: [M("t1", "b", 1000)] }));
+});
+it("06 다종목 통산 — 1단계 취득일이 세액을 바꾸나", async () => {
+  const acq = [A("a", "2023-03-02", 1000, 60000), A("b", "2026-01-20", 1000, 60000)];
+  const L = single({ securityName: "장기차손", acquisitionDate: "2023-03-02", transferDate: "2026-06-10", shareCount: "1000", perShareAcquisitionPrice: "150000", perShareTransferPrice: "90000" });
+  const G = single({ securityName: "장기이익", acquisitionDate: "2023-03-02", transferDate: "2026-06-10", shareCount: "1000", perShareAcquisitionPrice: "60000", perShareTransferPrice: "140000" });
+  for (const d of ["2023-03-02", "2026-01-20"]) await many(`06m 1단계=${d}`, [multi({ costAllocationMethod: "specific", acquisitionDate: d, transferDate: "2026-06-10", shareCount: "1000", perShareTransferPrice: "140000", acquisitionLots: acq, specificMatchings: [M("__synth_single_transfer__", "b", 1000)] }), L, G]);
+});

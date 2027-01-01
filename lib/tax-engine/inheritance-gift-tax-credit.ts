@@ -12,6 +12,7 @@
  */
 
 import { TAX_CREDIT } from "./legal-codes";
+import { INH } from "./legal-codes";
 import { isWithin13Cutoff } from "./inheritance-gift-common";
 import { startupTaxCreditCitation } from "./special-treatment-citation";
 import type {
@@ -332,7 +333,7 @@ export function calcInheritanceTaxCredits(
     {
       label: "산출세액 (할증 포함)",
       amount: totalComputedTax,
-      lawRef: TAX_CREDIT.GIFT_TAX_CREDIT,
+      lawRef: generationSkipSurcharge > 0 ? `${INH.TAX_RATE} · ${INH.GENERATION_SKIP}` : INH.TAX_RATE,
     },
   ];
   const appliedLaws: Set<string> = new Set();

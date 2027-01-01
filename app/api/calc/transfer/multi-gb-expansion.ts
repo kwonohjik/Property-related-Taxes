@@ -87,18 +87,20 @@ export function expandMultiGeneralBuildings(
     const pushCards = (cards: TransferTaxItemInput[]) => {
       const start = properties.length;
       cards.forEach((card, i) =>
-        properties.push(
-          i === 0
-            ? { ...card, filingPenaltyDetails: item.filingPenaltyDetails, delayedPaymentDetails: item.delayedPaymentDetails }
-            : card,
-        ),
+        properties.push({
+          ...card,
+          orderGroup: item.propertyId ?? `property-${index + 1}`,
+          orderByPartIncome: true,
+          ...(i === 0 ? { filingPenaltyDetails: item.filingPenaltyDetails, delayedPaymentDetails: item.delayedPaymentDetails } : {}),
+        }),
       );
       cardUnits.push(cards.map((_, i) => start + i));
     };
 
     const gb = gbOf(index);
     if (!gb) {
-      properties.push(item);
+      // 묶음 표시는 한 장인 자산에도 싣는다 — 인수 채무분 카드(`…__purchased`)가 목록 끝에 붙어도 부모 자리에 선다(함께 양도와 같다).
+      properties.push({ ...item, orderGroup: item.propertyId });
       return;
     }
     if (gb.shares) {

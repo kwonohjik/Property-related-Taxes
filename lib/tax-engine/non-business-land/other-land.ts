@@ -40,6 +40,7 @@ import {
 } from "./other-land-area-limit";
 import { applyGraceToNonBusinessRemainder, pickWiderExclusion } from "./other-land-merge";
 import { judgeHoRequirements } from "./other-land-ho-requirements";
+import { withComprehensiveBuildingNotice } from "./other-land-comprehensive-building";
 import {
   bareLandStepDetail,
   buildPropertyTaxBasisEcho,
@@ -93,7 +94,7 @@ export function judgeOtherLand(
     const t: OtherLandOwnTrace = {};
     return { trace: t, isBusiness: judgeOtherLandCore(i, rules, t).isBusiness };
   });
-  if (history.applied) return finishRevenueHistory({ ...history.result, ...basisPart }, trace, pre);
+  if (history.applied) return withComprehensiveBuildingNotice(finishRevenueHistory({ ...history.result, ...basisPart }, trace, pre), input);
   // NBL2611-V2-C1 — 비사업용으로 끝난 잔여분(전량·부분)은 «빈 사업기간 + 유예기간»으로 기간기준을 다시 본다(영 §168의14①). 유예 입력이 없으면 그대로다.
   // E3-② — 영위 기간 사업용 구간 ∪ 유예로 이미 기간기준을 판정한 결과(`decided`)는 다시 보지 않는다(구간을 버리고 유예 단독으로 덮어쓰지 않게).
   // E3-④ — 13호가 세대 주택 소유 기간 행으로 기간기준 미충족을 낸 결과(`decided`)도 같다(그 `r`이 이미 유예와 합집합이다).
@@ -105,7 +106,7 @@ export function judgeOtherLand(
     : graceJudged
       ? { basis: "state_at_transfer", graceJudged }
       : { basis: "state_at_transfer" };
-  return finishRevenueHistory(
+  const finished = finishRevenueHistory(
     {
       ...result,
       periodEvaluation,
@@ -115,6 +116,7 @@ export function judgeOtherLand(
     trace,
     pre,
   );
+  return withComprehensiveBuildingNotice(finished, input);
 }
 
 /**

@@ -182,6 +182,15 @@ function unknownGiftNotices(gifts: PaymentInKindGiftTotals | undefined): string[
     : [];
 }
 
+/** 유증받은 영리법인의 사전증여를 넣은 경우 — 요건을 못 채워도 알린다 */
+function forProfitCorporateGiftNotices(gifts: PaymentInKindGiftTotals | undefined): string[] {
+  return gifts?.forProfitCorporate
+    ? [
+        `유증받은 영리법인이 받은 증여 ${won(gifts.forProfitCorporate)}을 물납 요건과 한도의 상속재산에 넣었습니다 — ${TAX_CREDIT.PAYMENT_IN_KIND}①1호 「상속인 및 수유자가 받은 증여재산」에 영리법인을 빼는 문구가 없습니다. 영리법인을 직접 다룬 해석례는 찾지 못했습니다(확인 필요).`,
+      ]
+    : [];
+}
+
 /** 요건·한도 판정에 쓴 가정 — 요건을 못 채워도 알린다 */
 function assetNotices(input: PaymentInKindInput, fill: FillableAssets, rules: PaymentInKindRules): string[] {
   const { ineligibleManagementValue: fromStart, laterIneligibleValue: later } = input.assets;
@@ -402,6 +411,8 @@ export function calcPaymentInKindAssessment(
     warnings.push("충당순서 표의 금액은 부적당 재산을 빼기 전입니다.");
   }
   warnings.push(...assetNotices(input, fill, rules), ...(eligible ? limitNotices : unknownGiftNotices(gifts)));
+  // 2016~2017년 신청분은 받은 사람과 관계없이 전부 넣는 법문이라 알리지 않는다
+  if (!rules.allDoneeGifts) warnings.push(...forProfitCorporateGiftNotices(gifts));
   // 비상장주식이 없거나 적용 시기 전이면 §73④ 한도가 걸리지 않으므로 안내하지 않는다
   if (assets.section73_4LeaseDepositDeducted && unlistedLimit) {
     warnings.push(
@@ -472,7 +483,8 @@ function sumGiftTotals(gifts: readonly PriorGift[]): PaymentInKindGiftTotals | u
  * 과세가액에 가산한 사전증여를 물납 요건·한도에서 쓰는 종류로 나눈다.
  *   - `gifts` = 상속인·수유자가 받은 것(상증법 §73①1호 괄호). `beneficiaryType: "legatee"`는 상속인이 아닌 사람 전부(사위·후순위 형제 등)라
  *     쓰지 않는다 — 수유자는 수증자로 고른 카드의 관계로 가리되, 유증 없이 사전증여만 받은 카드는 수유자가 아니다(상증법 §2 5호 —
- *     `payerIds` = 배부 엔진과 같은 판정의 납부의무자). 유증받은 법인이 받은 증여는 넣지 않는다(종전 그대로 — 확인 필요).
+ *     `payerIds` = 배부 엔진과 같은 판정의 납부의무자). 유증받은 법인도 수유자라 그 법인이 받은 증여를 넣는다 — 비영리법인은 `payerIds`,
+ *     영리법인은 `forProfitLegatees`(납부의무만 §3의2①이 따로 뺀다). 영리법인 직접 해석례는 없어 확인 필요로 알린다(사용자 결정 2027-01-01).
  *   - `giftsAllDonees` = 받은 사람과 관계없이 전부(2016.1.1.~2017.12.31. 신청분의 법문). `gifts`와 합계가 같으면 생략.
  * `aggregatedGifts` = §13 합산 기간 안의 증여(엔진 STEP 4.5 `cutoffFilteredGifts`).
  */
@@ -480,12 +492,17 @@ export function derivePaymentInKindGifts(
   aggregatedGifts: readonly PriorGift[],
   heirs: readonly Pick<Heir, "id" | "relation">[],
   payerIds: ReadonlySet<string>,
+  forProfitLegatees: ReadonlySet<string> = new Set(),
 ): { gifts?: PaymentInKindGiftTotals; giftsAllDonees?: PaymentInKindGiftTotals } {
-  const legateeIds = new Set(heirs.filter((h) => h.relation === "legatee" && payerIds.has(h.id)).map((h) => h.id));
+  const legateeIds = new Set([
+    ...heirs.filter((h) => (h.relation === "legatee" || h.relation === "corporate") && payerIds.has(h.id)).map((h) => h.id),
+    ...forProfitLegatees,
+  ]);
   const gifts = sumGiftTotals(aggregatedGifts.filter((g) => g.isHeir || (g.doneeId !== undefined && legateeIds.has(g.doneeId))));
+  const forProfitCorporate = aggregatedGifts.reduce((s, g) => (g.doneeId !== undefined && forProfitLegatees.has(g.doneeId) ? s + g.giftAmount : s), 0);
   const all = sumGiftTotals(aggregatedGifts);
   return {
-    ...(gifts ? { gifts } : {}),
+    ...(gifts ? { gifts: { ...gifts, ...(forProfitCorporate > 0 ? { forProfitCorporate } : {}) } } : {}),
     ...(all && all.total !== gifts?.total ? { giftsAllDonees: all } : {}),
   };
 }

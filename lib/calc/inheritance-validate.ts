@@ -77,6 +77,8 @@ import { MULTIPLE_SPOUSE_MESSAGE } from "@/lib/calc/inheritance-required-inputs"
 import { fetusAndBirthDateIssues } from "@/lib/calc/inheritance-required-inputs";
 import { ancillaryLandMissingKeys } from "@/lib/calc/inheritance-required-inputs";
 import { foreignTaxBaseMissingIssue } from "@/lib/calc/inheritance-required-inputs";
+import { foreignTaxPaidMissingIssue } from "@/lib/calc/inheritance-required-inputs";
+import { unassignedDebtIssue } from "@/lib/calc/inheritance-unassigned-debt-issue";
 import { shortTermReinheritIssue } from "@/lib/calc/inheritance-required-inputs";
 import { foreignTaxResidencyIssue } from "@/lib/calc/inheritance-required-inputs";
 import { validateAllExemptionInputs } from "./inheritance-validate-exemption";
@@ -394,6 +396,9 @@ export function validateInheritanceTaxInput(
   // 상속인·수유자가 아닌 사람에게 배분 — ⑫·단계 진행과 같은 술어. 상속인 id·대습 입력 검사 뒤에 본다
   const nonPayerErr = nonPayerAllocationIssues(input)[0];
   if (nonPayerErr) return nonPayerErr.message;
+  // 법정상속인 없는 신고의 부담자 미지정 채무·공과금·장례비 — ⑫·단계 진행과 같은 술어
+  const unassignedDebt = unassignedDebtIssue(input);
+  if (unassignedDebt) return unassignedDebt.message;
   // 추정상속재산의 상속인 아닌 배분(영리법인·수유자·비영리법인) — ⑫와 같은 술어 (N-20 · Q-19)
   const nonHeirPresumedErr = presumedNonHeirAllocationIssues(input)[0];
   if (nonHeirPresumedErr) return nonHeirPresumedErr.message;
@@ -423,21 +428,15 @@ export function validateInheritanceTaxInput(
 
   // §29 외국납부세액공제 교차검증 (상증령 §21①)
   // ⑧ 체크리스트 "foreignTax" 비활성 시 buildInput에서 foreignTaxPaid·foreignInheritanceTaxBase
-  //    모두 undefined 전달 → 아래 if(base != null) / if(paid == null) 분기 전부 미진입.
+  //    모두 undefined 전달 → 아래 두 검사 모두 미해당.
   //    UI 통과 ↔ validate 차단 모순 없음 (CLAUDE.md ⑧).
-  const foreignCreditInput = input.creditInput;
-  if (foreignCreditInput) {
-    const base = foreignCreditInput.foreignInheritanceTaxBase;
-    const paid = foreignCreditInput.foreignTaxPaid;
-    // V-29-2: 음수 차단 (Zod nonnegative 동기화)
-    if (base != null && base < 0) {
-      return "외국납부세액공제 §29: 국외 상속재산 과세표준은 0 이상이어야 합니다.";
-    }
-    // V-29-3: 과세표준만 입력 + 외국납부세액 미입력 → 무의미 입력 차단 (역방향은 위 foreignTaxBaseMissingIssue)
-    if (base != null && base > 0 && (paid == null || paid <= 0)) {
-      return "외국납부세액공제 §29: 국외 상속재산 과세표준을 입력하려면 외국에서 납부한 상속세액도 입력해야 합니다.";
-    }
+  // V-29-2: 음수 차단 (Zod nonnegative 동기화)
+  if ((input.creditInput?.foreignInheritanceTaxBase ?? 0) < 0) {
+    return "외국납부세액공제 §29: 국외 상속재산 과세표준은 0 이상이어야 합니다.";
   }
+  // V-29-3: 과세표준만 입력 + 외국납부세액 미입력 → 무의미 입력 차단 — ⑫와 같은 leaf (역방향은 위 foreignTaxBaseMissingIssue)
+  const foreignPaid = foreignTaxPaidMissingIssue(input.creditInput);
+  if (foreignPaid) return foreignPaid.message;
 
   // §23 재해손실공제 — ⑫와 같은 술어
   const casualtyIssue = casualtyLossIssues(input.deductionInput?.casualtyLoss, input)[0];

@@ -69,6 +69,7 @@ import { FILING_CREDIT_NOT_ON_TIME_LABEL } from "@/lib/tax-engine/credits/filing
 import { InheritanceValuationDetailCard } from "./inheritance/InheritanceValuationDetailCard";
 import { type InheritanceTaxResultViewProps } from "./InheritanceTaxResultView.types";
 import { useInheritanceResultDerived } from "./useInheritanceResultDerived";
+import { stripSoftHyphens } from "@/lib/pdf/besshi-pdf-format";
 import { resolveActiveUnlistedValuation } from "@/lib/calc/unlisted-valuation-mode";
 import { STEPS as INHERITANCE_STEPS } from "@/components/calc/inheritance/shared";
 // re-export 보존 — shared.tsx 에서 실제 구현
@@ -82,7 +83,12 @@ export { Row, formatBillion, LawBadge } from "./deduction-breakdown/shared";
 // 메인 컴포넌트
 // ============================================================
 
-export function InheritanceTaxResultView({
+/** 소프트 하이픈만인 이름은 서식마다 있는 PDF 버튼의 생성을 실패시킨다 — 결과 화면에 넘길 때 뺀다(저장값은 그대로) */
+export function InheritanceTaxResultView(props: InheritanceTaxResultViewProps) {
+  return <InheritanceTaxResultBody {...stripSoftHyphens(props)} />;
+}
+
+function InheritanceTaxResultBody({
   result,
   onReset,
   onBack,

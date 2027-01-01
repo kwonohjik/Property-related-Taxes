@@ -1,0 +1,55 @@
+{
+ "axis": "S6",
+ "findings": [
+  {
+   "id": "S6-01",
+   "title": "§94② 주식(상장·비상장 + 과점주주·부동산과다보유 = 기타자산)에 §97의2 이월과세가 적용됨",
+   "kind": "결함",
+   "severity": "high",
+   "locations": ["lib/tax-engine/stock-transfer/stock-carryover.ts:73-92 (isStockCarryoverEligible, 82행 marketType만 검사)", "lib/tax-engine/stock-transfer/stock-carryover.ts:173-186 (hasCarryoverLot, 174행)"],
+   "scenario": "비상장 선택 + '부동산과다보유법인' 켬(§94②로 제4호), 600주. 2025-06-01 배우자 증여(증여 평가액 합계 4억), 증여자 2010-01-01 취득 1주당 100,000원, 2026-03-10 양도 10억. 예정신고.",
+   "expected": "§94②로 제4호(라목) 자산이고 §97의2① 대상(§94①1호·3호, 영 §163의2① 2호가목·4호나목)이 아니다. 취득가 400,000,000, 양도소득금액 600,000,000, 산출세액 215,010,000, 지방소득세 21,501,000 (같은 사실을 '기타자산'으로 입력한 결과와 같다).",
+   "observed": "CO-unlisted+라목 status 200, s94 ①4라, inc 940000000, tax 357810000, loc 35781000, acq 60000000, cd applied / CO-other_asset+라목 inc 600000000, tax 215010000, loc 21501000, acq 400000000, cd excluded",
+   "reachable": "route 도달 실측",
+   "law": "소득세법 §94② '제1항제3호 및 제4호에 모두 해당되는 경우에는 제4호를 적용한다' · §97의2① '...증여받은 제94조제1항제1호 및 제3호에 따른 자산이나 그 밖에 대통령령으로 정하는 자산' · 소득세법 시행령 §163의2① '법 제94조제1항제2호가목 및 같은 항 제4호나목의 자산' (2027-01-01 시행본 조회)",
+   "prior_check": "계획서 stock-carryover-97-2-necessary-expense.plan.md §1.2가 '다·라목은 §97의2 대상이 아니다'로 결정했으나 구현은 marketType === 'other_asset'만 막는다. anchor carryover-97-2-lots-regression R-3도 marketType other_asset만 고정하고 §94② 경로는 없다.",
+   "fix": "두 게이트를 marketType이 아니라 §94 분류 결과(제4호 다·라목: 과점주주 게이트 통과 또는 라목, §94② 포함)로 판정한다. 분할 lot 경로(resolveLotAcquisitionPrice·배분)도 같은 술어를 타게 한다. 화면 이월과세 선택지·⑧도 같은 술어로 안내한다.",
+   "probe": "__tests__/zz-probe-stock/S6/s6.test.ts 'carryover §94② vs other_asset' (form → normalize → validateAllSteps → buildStockTransferApiBody → route POST)"
+  },
+  {
+   "id": "S6-02",
+   "title": "§94② 주식의 예정신고 기한을 반기 기준(§105①2호)으로 안내하고 분할 매도 월 분리 게이트도 통과시킴",
+   "kind": "결함",
+   "severity": "high",
+   "locations": ["lib/calc/stock-filing-type.ts:65-100 (resolvePreliminaryClause·calcPreliminaryDeadline이 marketType만 사용)", "app/calc/stock-transfer-tax/steps/Step3.tsx:121-125, 457-459, 486-508", "components/calc/stock-transfer/PenaltyDetailBlock.tsx:171", "lib/calc/stock-split-sale-period-gate.ts:47", "lib/calc/stock-prelim-multi-period.ts:37", "lib/calc/stock-aggregate-entry.ts:100"],
+   "scenario": "비상장(또는 상장) + 과점주주·라목으로 기타자산이 되는 주식을 2026-03-10 양도, 예정신고.",
+   "expected": "제4호 자산이므로 §105①1호: 양도월 말일부터 2개월 = 2026-05-31. 2월·5월 매도를 한 예정신고로 담는 것은 차단.",
+   "observed": "DL unlisted+라목 2026-03-10 2026-08-31 other_asset 2026-05-31 / SPLIT [] (unlisted) vs [{code:preliminary_period, clause:105-1-1, periods:[2026년 2월, 2026년 5월]}] (other_asset). Step3는 이 함수 값을 '§105①2호' 문구와 함께 표시한다. 결과 신고서(filingDeadlineRow)는 결과의 기타자산 여부로 1호를 써 화면끼리 어긋난다(코드 확인).",
+   "reachable": "정적 확인",
+   "law": "소득세법 §105①1호 '제94조제1항제1호ㆍ제2호ㆍ제4호 및 제6호에 따른 자산을 양도한 경우에는 그 양도일이 속하는 달의 말일부터 2개월' · 2호(3호가목·나목, 반기) · §94②",
+   "prior_check": "c6ec0529f '기타자산은 1호' 수정은 marketType other_asset만 반영. StockFilingFormLabels.ts:171 주석·결과 행은 §94②를 4호로 처리하므로 의도된 설계가 아니다.",
+   "fix": "기한·조항 함수에 §94② 사실(과점주주 게이트 통과 또는 라목)을 넘기는 폼 술어(isOtherAssetGroup과 같은 leaf, 단 게이트 통과 반영)를 두고 Step3·PenaltyDetailBlock·split/다기간 게이트·이력 합산 진입이 함께 쓴다.",
+   "probe": "__tests__/zz-probe-stock/S6/s6.test.ts 'deadline §94②' (calcPreliminaryDeadline·judgeSplitSalePeriods)"
+  },
+  {
+   "id": "S6-03",
+   "title": "기신고 불러오기가 비과세 이력의 산출세액 echo를 §168② 공제액에 더함",
+   "kind": "결함",
+   "severity": "medium",
+   "locations": ["lib/calc/stock-prior-transfer-lookup.ts:313 (calculatedTax = result.calculatedTax, isExempt 미확인)", "lib/calc/stock-prior-transfer-lookup.ts:378", "components/calc/stock-transfer/BlockShareholderPriorTransferModal.tsx:194 (비과세 건에도 '산출' 금액 표시)"],
+   "scenario": "같은 종목의 비과세 이력(예: 코스닥 비대주주 장내, 2025-05-01, 300주)을 2026-03-10 다목 양도에서 모달로 선택한다. 범위 주의: 과점주주(50% 초과)는 통상 대주주이므로 비과세 이력이 섞이는 것은 대주주 판정을 비대주주로 저장한 이력 등 제한된 경우다.",
+   "expected": "비과세 건은 납부하였거나 납부할 세액이 없으므로 priorMajorShareholderTax에 0. 다목 산출세액 472,935,000.",
+   "observed": "PRIOR-exempt ex true, tax 119500000, fin 0 / AGG priorMajorShareholderTax 119500000 / DA-priorTax0 tax 472935000, loc 47293500 / DA-priorTax=modal tax 353435000, loc 35343500",
+   "reachable": "route 도달 실측",
+   "law": "소득세법 시행령 §168② '...양도소득산출세액에 대주주로서 납부하였거나 납부할 세액이 포함되어 있는 경우에는 이를 차감하여 계산한 금액을 양도소득산출세액으로 한다'",
+   "prior_check": "비대주주 과세분을 자동 배제하지 않는 것은 확정된 설계(재보고 아님). 비과세 echo는 별건이며 같은 저장값을 읽는 stock-aggregate-entry.ts:114-117 paidTaxOf는 isExempt면 0으로 둔다(누락된 형제 경로).",
+   "fix": "filterPriorStockTransferCandidates에서 result.isExempt면 calculatedTax를 0으로 매핑한다(양도가액·취득가액·주식수 합산은 유지).",
+   "probe": "__tests__/zz-probe-stock/S6/s6.test.ts 'prior exempt', '168-2 exempt prior'"
+  }
+ ],
+ "coverage": {
+  "read": ["lib/tax-engine/stock-transfer/stock-transfer-aggregate-104-5.ts", "lib/tax-engine/stock-transfer/stock-transfer-aggregate-other-asset.ts", "lib/tax-engine/stock-transfer/stock-facility-right.ts", "lib/tax-engine/stock-transfer/stock-facility-right-carryover.ts", "lib/tax-engine/stock-transfer/stock-facility-right-valuation.ts", "lib/tax-engine/stock-transfer/stock-facility-std-price.ts", "lib/tax-engine/stock-transfer/block-shareholder-gate.ts", "lib/tax-engine/stock-transfer/net-asset-only-basis.ts", "lib/tax-engine/stock-transfer/section165-4-reversal-corp.ts", "lib/tax-engine/stock-transfer/stock-classification.ts", "lib/tax-engine/stock-transfer/stock-transfer-tax.ts", "lib/tax-engine/stock-transfer/apply-exempt-zeroing.ts", "lib/calc/stock-other-asset-scope.ts", "lib/calc/stock-transfer-section94-4-form.ts", "lib/calc/stock-prior-transfer-lookup.ts", "lib/calc/stock-facility-*.ts 및 api/validate-facility", "lib/calc/stock-filing-type.ts", "components/calc/stock-transfer/OtherAssetBlock.tsx, BlockShareholderPriorTransferModal.tsx, ReversalCorpToggle.tsx, Membership*.tsx"],
+  "not_covered": ["브라우저 화면 실측 미실시(S6-02 Step3 표시는 코드+함수 실측)", "영 §162①10(50% 도달일 = 양도시기) 화면 안내 부재는 세액 영향 실측을 하지 않아 보고 제외", "2027 §103① 장기거주주택 2,500만원 단서와 기타자산 기본공제 잔액의 상호작용 미실측", "영 §158③(과점주주 간 양도)·⑥⑦(간접보유)·④(자산총액) 는 사용자 입력 비율이라 계산 검증 대상 없음(안내 문구만)", "회원권(시설물이용권) 경로는 코드 정독만, probe 미실시"]
+ },
+ "verified_ok": ["과점주주 게이트: 소유비율 50% 초과(2020-02-11 이후, 이전 이상)·누적 50% 이상·3년 창 (영 §158①②)", "§94② 우선 분류와 3호 비과세(비대주주 장내·K-OTC) 차단", "기타자산 단기 30% 미적용·9호(비사업용토지 과다법인) 세율표 16~55%", "§104⑤ 비교는 기타자산(1호·9호)만, 주식 제외", "기본공제 그룹: 기타자산은 §103①1호(부동산과 같은 그룹)", "4호 개산공제 1%(영 §163⑥4호 verbatim 확인)", "기타자산 의제취득일 1985.1.1.", "시설물이용권 증권거래세 제외·주주회원권은 비상장 세율", "§168② 공제가 단건 STEP 9·합산 경로 모두에 반영", "warning 심각도는 마법사 진행을 막지 않음"]
+}

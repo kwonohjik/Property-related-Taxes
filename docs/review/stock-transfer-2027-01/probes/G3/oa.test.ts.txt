@@ -1,0 +1,6 @@
+import { it } from "vitest";
+import { run, baseForm, log } from "./_h";
+it("oa", async () => {
+  for (const [k, o] of Object.entries({ noYE: { priorYearEndDate: "" }, yeOnly: { priorYearEndDate: "2025-12-31", selfShareRatio: "", selfMarketCap: "" }, noTotal: { totalIssuedShares: "" } } as Record<string, object>))
+    for (const m of ["other_asset", "kospi", "unlisted"]) for (const maj of [false, true]) { const x = await run({ ...baseForm, marketType: m, isHeavyRealEstateForRate: m === "other_asset", isMajorShareholder: maj, isOnMarketTransaction: false, ...o }); log(k, m, maj, x.errs.map((e) => e.message), x.status, x.json?.error ?? "", "PYE", x.body?.priorYearEndDate); }
+});

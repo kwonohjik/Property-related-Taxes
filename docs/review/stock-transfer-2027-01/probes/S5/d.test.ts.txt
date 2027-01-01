@@ -1,0 +1,48 @@
+import { it, expect, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(true),
+}));
+import { stubFetch, item } from "./helpers";
+import { callStockTransferTaxAggregateAPI } from "@/lib/calc/stock-transfer-tax-api";
+import { validateFilingItems } from "@/lib/calc/stock-transfer-tax-validate";
+import { createInitialStockFormData } from "@/lib/stores/calc-wizard-stock-store";
+
+let seed = 7;
+const rnd = (n: number) => { seed = (seed * 48271) % 2147483647; return seed % n; };
+const fg = (sell: number, buy: number, date: string, ftax: number) => ({ ...createInitialStockFormData(), securityName: "F" + sell, marketType: "foreign_stock" as const, yearsResidentInKorea: "7", isListedForeignCorp: true, fgCountryCode: "US", acquisitionDate: "2025-01-05", transferDate: date, shareCount: "100", perShareTransferPriceForeign: String(sell), transferCurrencyCode: "USD", transferExchangeRate: "1500", perShareAcquisitionPriceForeign: String(buy), acquisitionCurrencyCode: "USD", acquisitionExchangeRate: "1500", ...(ftax ? { hasForeignTax: true, foreignTaxPaidForeign: String(ftax), foreignTaxCurrencyCode: "USD", foreignTaxExchangeRate: "1500" } : {}) });
+
+function gen(i: number) {
+  const date = ["2026-02-10", "2026-03-10", "2026-03-10", "2026-09-10"][rnd(4)];
+  const sell = (1 + rnd(40)) * 12345670;
+  const buy = (1 + rnd(20)) * 11111110;
+  const kind = rnd(6);
+  if (kind === 5) return fg(100 + rnd(3000), 100 + rnd(1500), date, rnd(2) ? rnd(20000) : 0);
+  return item({
+    securityName: "S" + i + "_" + sell, transferDate: date, transferTotalPrice: String(sell), acquisitionTotalPrice: String(buy),
+    isMajorShareholder: kind !== 1 && kind !== 2, selfShareRatio: kind === 1 || kind === 2 ? "0.01" : "5", marketCapAtPriorYearEnd: kind === 1 || kind === 2 ? "100000000" : "10000000000",
+    isOnMarketTransaction: kind !== 2, isSmallMediumEnterprise: rnd(2) === 0, acquisitionDate: kind === 3 ? "2025-10-01" : "2020-01-02",
+  } as never);
+}
+const key = (a: any) => [a.totalTransferIncome, a.totalTaxBase, a.totalCalculatedTax, a.totalFinalTax, a.totalLocalIncomeTax, a.basicDeductionByGroup.stock, a.lossOffset?.stock?.unusedLoss ?? 0].join("|");
+
+it("order invariance + sum invariants", async () => {
+  stubFetch();
+  let bad = 0, run = 0;
+  for (let t = 0; t < 400; t++) {
+    const forms = Array.from({ length: 2 + rnd(3) }, (_, i) => gen(i));
+    const errs = validateFilingItems(forms as never);
+    if (errs.length) { if (t < 3) console.log(errs[0].message); continue; }
+    run++;
+    const a = await callStockTransferTaxAggregateAPI(forms as never);
+    const shuffled = [...forms].reverse(); if (forms.length > 2) { [shuffled[0], shuffled[1]] = [shuffled[1], shuffled[0]]; }
+    const b = await callStockTransferTaxAggregateAPI(shuffled as never);
+    const sumBase = a.items.reduce((s, r) => s + (r.isExempt ? 0 : r.taxBase), 0);
+    const income = a.totalTransferIncome - a.basicDeductionByGroup.stock;
+    if (key(a) !== key(b) || income !== a.totalTaxBase || sumBase !== a.totalTaxBase) {
+      if (bad++ < 5) console.log("DIFF", t, key(a), key(b), income, sumBase, JSON.stringify(forms.map((f: any) => [f.marketType, f.transferDate, f.transferTotalPrice, f.acquisitionTotalPrice, f.isMajorShareholder, f.perShareTransferPriceForeign])));
+    }
+  }
+  console.log("run", run, "bad", bad);
+});

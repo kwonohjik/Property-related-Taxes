@@ -1,0 +1,42 @@
+import { it } from "vitest";
+import { render, cleanup } from "@testing-library/react";
+import { mk, post, log } from "./_h";
+import { exitForm, H1, F1 } from "../../_helpers/exit-tax-2027-form";
+import { buildStockTransferApiBody } from "@/lib/calc/stock-transfer-tax-api";
+import { buildExitTaxApiBody } from "@/lib/calc/stock-transfer-tax-api-foreign-exit";
+import { buildStockResumeState } from "@/lib/calc/stock-resume-entry";
+import { validateAllSteps, validateFilingItems } from "@/lib/calc/stock-transfer-tax-validate";
+import { ExitTaxResultCard } from "@/components/calc/results/ExitTaxResultCard";
+import { useStockTransferStore } from "@/lib/stores/calc-wizard-stock-store";
+import { StockSidebar } from "@/components/calc/stock-transfer/StockSidebar";
+import { buildRows, deriveColumns } from "@/components/calc/stock-transfer/StockFilingFormTableHelpers";
+const side = (f: any, r: any) => { useStockTransferStore.setState({ formData: f, result: r, savedItems: [], aggregateResult: null }); const { container } = render(<StockSidebar currentStep={3} onStepClick={() => {}} /> as any); const t = container.textContent; cleanup(); return t; };
+it("전출", async () => {
+  for (const [n, o] of Object.entries({
+    보유현황: { etHasFiledHoldingsReport: false, etHoldingsFaceValueTotal: "50000000", etTotalFaceValue: "50000000", etHoldingsTotalFaceValue: "50000000", etActualTransferDate: "2027-06-01", etActualTransferPricePerShare: "45000" },
+    원천: { etActualTransferDate: "2027-06-01", etActualTransferPricePerShare: "45000", etDomesticSourceTaxWithheld: "20000000" },
+  })) {
+    const f = exitForm({ etDepartureDate: "2026-09-01", etHoldings: [H1({ faceValuePerShare: "5000" } as any)], ...(o as any) } as any);
+    const b = buildExitTaxApiBody(f); log(n, "⑧", validateAllSteps(f).map((e) => e.severity + e.message), JSON.stringify(b).slice(0, 900));
+    const { status, j } = await post(b); const r = j.result; if (!r) { log(status, JSON.stringify(j).slice(0, 400)); continue; }
+    log(JSON.stringify({ inc: r.incomeTax, adj: r.adjustmentDeduction, fc: r.foreignTaxCreditApplied, dc: r.domesticTaxCreditApplied, faa: r.finalTaxAfterAdjustment, pen: r.holdingsReportPenalty, fin: r.finalTax, loc: r.localIncomeTax, tot: r.totalTax }));
+    const { container } = render(<ExitTaxResultCard result={r} />); log((container.textContent ?? "").match(/산출세액 계산.*적용 규칙/)?.[0]); cleanup(); log(side(f, r));
+  }
+});
+const lots = { lotsMode: "split", acquisitionLots: [{ id: "a", acquisitionDate: "2020-01-02", shareCount: "5000", perShareAcquisitionPrice: "9000", acquisitionCause: "purchase" }, { id: "b", acquisitionDate: "2026-01-02", shareCount: "5000", perShareAcquisitionPrice: "10000", acquisitionCause: "purchase" }], transferLots: [{ id: "t", transferDate: "2026-06-15", shareCount: "10000", perShareTransferPrice: "30000" }], acquisitionDate: "", transferDate: "" };
+const fs = { marketType: "foreign_stock", yearsResidentInKorea: "10", fgTransferPriceMode: "per_share", perShareTransferPriceForeign: "100", transferExchangeRate: "1300", shareCount: "1000", perShareAcquisitionPriceForeign: "50", acquisitionExchangeRate: "1200", hasForeignTax: true, foreignTaxPaidForeign: "3000", foreignTaxExchangeRate: "1300" };
+it("복원 동일", async () => {
+  const S: Record<string, any> = { 기본: {}, 분할: lots, 국외: fs, 환산: { acquisitionMode: "estimated", transferDatePriceAvg1Month: "30000", acquisitionDatePriceAvg1Month: "1000" }, 기타: { marketType: "other_asset", isHeavyRealEstateForRate: true }, 교환: { transferPriceMode: "exchange", exchangePropertyValue: "300000000" }, 가산: { filingViolation: "under_report", unpaidTaxAmount: "1000000", paymentDeadline: "2026-08-31", actualPaymentDate: "2026-10-01" }, 상속: { acquisitionCause: "inheritance", decedentAcquisitionDate: "2010-01-01" }, 이월: { acquisitionCause: "gift", isCarryoverTaxation: true, donorAcquisitionDate: "2015-01-01" } };
+  for (const [n, o] of Object.entries(S)) {
+    const f = mk(o); const rec = JSON.parse(JSON.stringify(f)); const back = buildStockResumeState(rec).formData;
+    const a = JSON.stringify(buildStockTransferApiBody(f)), b = JSON.stringify(buildStockTransferApiBody(back)); const ra = await post(JSON.parse(a)), rb = await post(JSON.parse(b));
+    log(n, a === b, JSON.stringify(ra.j) === JSON.stringify(rb.j), ra.status);
+  }
+  const items = [mk(), mk(lots), mk(S.기타)]; const st = buildStockResumeState(JSON.parse(JSON.stringify({ __multiStock: true, items })));
+  const B = (x: any[]) => JSON.stringify(x.map(buildStockTransferApiBody)); log("다종목", B(items) === B([...st.savedItems, st.formData]));
+  for (const [n, its] of Object.entries({ "국외+국내": [mk(fs), mk()], "분할혼합+비상장": [mk(lots), mk({ marketType: "unlisted", isMajorShareholder: false, selfShareRatio: "1", selfMarketCap: "1000" })], 삼: items } as Record<string, any[]>)) {
+    const v = validateFilingItems(its as any); const { status, j } = await post({ items: its.map(buildStockTransferApiBody), deductionMode: "aggregate" }); const agg = j.result; if (!agg?.items) { log(n, v, status, JSON.stringify(j).slice(0, 400)); continue; }
+    const meta = { items: agg.items, aggregated: agg } as any; const cols = deriveColumns(agg.items.at(-1), meta).columns; log("== " + n, JSON.stringify(v).slice(0, 200), agg.totalFinalTax, "비교", JSON.stringify(agg.otherAssetComparativeTax ?? null).slice(0, 200));
+    for (const r of buildRows(agg.items.at(-1), cols, meta)) { const e = Object.entries(r.values); if (typeof r.values.total !== "number") { if (/^23/.test(r.label)) log("  ", r.label, JSON.stringify(r.values)); continue; } const s = e.filter(([k]) => k !== "total").reduce((p, [, x]) => p + (typeof x === "number" ? x : 0), 0); if (s !== r.values.total) log("  합≠", r.label, JSON.stringify(r.values)); }
+  }
+});

@@ -7,6 +7,18 @@
 
 import type { Heir, HeirTaxBreakdown, InheritanceTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { SummaryTableRow } from "@/lib/calc/heir-allocation-summary";
+import { isForProfitCorporate } from "@/lib/tax-engine/inheritance-gift-common";
+
+/**
+ * 유증받은 영리법인의 *1·*2 금액 — 합계에 법인 몫이 들어 있어 칸에도 적는다(사용자 결정 2027-01-01). 유증 없이 사전증여만 받은 법인은 null.
+ * *2의 사전증여 몫은 수유자로 본 결과(corporateLegateeGiftTaxShare echo)에만 합계에 들어 있다.
+ */
+export function corporateLegateeTaxableValue(h: Heir, p: HeirTaxBreakdown | undefined) {
+  if (!p || p.isTaxPayer !== false || !isForProfitCorporate(h) || p.directEstateAmount + p.presumedAmount <= 0) return null;
+  const gift = p.corporateLegateeGiftTaxShare === undefined ? 0 : p.priorGiftAmount;
+  const bequest = p.taxableValueShare - p.priorGiftAmount;
+  return { bequest, gift, total: bequest + gift };
+}
 
 export interface ValueRowsContext {
   result: InheritanceTaxResult;

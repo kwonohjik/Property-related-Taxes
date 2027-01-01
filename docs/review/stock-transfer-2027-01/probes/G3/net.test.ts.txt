@@ -1,0 +1,23 @@
+import { it, vi } from "vitest";
+const sw = vi.hoisted(() => ({ era: false, res5: false }));
+vi.mock("@/lib/tax-engine/stock-transfer/stock-carryover", async (orig) => { const m = await orig<Record<string, unknown>>(); return m; });
+import { run, baseForm, log } from "./_h";
+/* eslint-disable @typescript-eslint/no-explicit-any */
+void sw;
+const show = (k: string, x: any) => log(k, "⑧", x.errs.map((e: any) => e.message.slice(0, 90)), x.status, x.r ? `tp ${x.r.transferPrice} ap ${x.r.acquisitionPrice} inc ${x.r.transferIncome} rate ${x.r.appliedRate} tax ${x.r.calculatedTax} days ${x.r.holdingPeriodDays} cd ${x.r.carryoverDetail?.outcome} w ${JSON.stringify(x.r.warnings)?.slice(0, 200)}` : JSON.stringify(x.json).slice(0, 300));
+const lots = (ls: any[], o: any = {}) => ({ ...baseForm, perShareAcquisitionPrice: "", acquisitionActualInputMode: "lots", acquisitionLots: ls, ...o });
+it("net", async () => {
+  const g = (d: string) => ({ id: "c", acquisitionDate: d, acquisitionCause: "carryover_gift", shareCount: "1000", perShareAcquisitionPrice: "40000", donorAcquisitionDate: "2018-01-05", donorRelation: "spouse", donorAcquisitionPrice: "10000" });
+  const o25 = { transferDate: "2025-10-10", priorYearEndDate: "2024-12-31", filingDate: "2026-02-28" };
+  show("ERA lot gift 2024-12-31", await run(lots([g("2024-12-31")], o25)));
+  show("ERA lot gift 2025-01-02", await run(lots([g("2025-01-02")], o25)));
+  const p = { id: "a", acquisitionDate: "2026-05-10", acquisitionCause: "purchase", shareCount: "1000", perShareAcquisitionPrice: "40000" };
+  show("SAMEDAY specific", await run(lots([p], { costAllocationMethod: "specific", specificMatchings: [{ transferLotId: "__synth_single_transfer__", acquisitionLotId: "a", shareCount: "1000" }] })));
+  show("SAMEDAY fifo", await run(lots([p])));
+  show("RATIO lots 150", await run(lots([{ ...p, acquisitionDate: "2022-03-10" }], { selfShareRatio: "150" })));
+  for (const [k, l] of Object.entries({ inhAfterTransfer: { ...p, acquisitionDate: "2022-03-10", acquisitionCause: "inheritance", decedentAcquisitionDate: "2026-09-05" }, inhAfterStart: { ...p, acquisitionDate: "2022-03-10", acquisitionCause: "inheritance", decedentAcquisitionDate: "2025-09-05" } })) show("LOT DO " + k, await run(lots([l])));
+  show("SINGLE DO inhAfterTransfer", await run({ ...baseForm, acquisitionCause: "inheritance", acquisitionDate: "2022-03-10", decedentAcquisitionDate: "2026-09-05" }));
+  show("SINGLE DO inhAfterTransfer SME", await run({ ...baseForm, isSmallMediumEnterprise: true, acquisitionCause: "inheritance", acquisitionDate: "2022-03-10", decedentAcquisitionDate: "2026-09-05" }));
+  show("SPLIT shareCount 0", await run({ ...baseForm, shareCount: "0", lotsMode: "split", acquisitionLots: [{ ...p, acquisitionDate: "2022-03-10" }], transferLots: [{ id: "t1", transferDate: "2026-05-10", shareCount: "1000", perShareTransferPrice: "100000" }] }));
+  show("KOSPI halt bypass", await run({ ...baseForm, stockName: "", donorRelation: "" }));
+});

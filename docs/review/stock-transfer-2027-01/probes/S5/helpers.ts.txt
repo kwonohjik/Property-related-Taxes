@@ -1,0 +1,35 @@
+import { NextRequest } from "next/server";
+import { POST } from "@/app/api/calc/stock-transfer/route";
+import { createInitialStockFormData, useStockTransferStore } from "@/lib/stores/calc-wizard-stock-store";
+import type { StockTransferFormData } from "@/lib/stores/calc-wizard-stock-store";
+
+export function stubFetch() {
+  globalThis.fetch = (async (_u: string, init: { body: string }) => {
+    const res = await POST(new NextRequest("http://localhost/api/calc/stock-transfer", { method: "POST", headers: { "Content-Type": "application/json" }, body: init.body }));
+    return res;
+  }) as never;
+}
+
+export function item(o: Partial<StockTransferFormData> = {}): StockTransferFormData {
+  return {
+    ...createInitialStockFormData(),
+    securityName: "A",
+    marketType: "kospi",
+    isMajorShareholder: true,
+    selfShareRatio: "5",
+    marketCapAtPriorYearEnd: "10000000000",
+    priorYearEndDate: "2025-12-31",
+    acquisitionDate: "2020-01-02",
+    transferDate: "2026-03-10",
+    shareCount: "1000",
+    totalIssuedShares: "100000",
+    transferActualInputMode: "total",
+    transferTotalPrice: "300000000",
+    acquisitionActualInputMode: "total",
+    acquisitionTotalPrice: "100000000",
+    filingType: "final",
+    filingDate: "2027-05-20",
+    ...o,
+  } as StockTransferFormData;
+}
+export const store = () => useStockTransferStore.getState();

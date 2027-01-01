@@ -1,0 +1,36 @@
+/** @vitest-environment jsdom */
+import React, { useState } from "react";
+import { it, afterEach } from "vitest";
+import { render, cleanup, fireEvent } from "@testing-library/react";
+import { Step3 } from "@/app/calc/stock-transfer-tax/steps/Step3";
+import { Step1 } from "@/app/calc/stock-transfer-tax/steps/Step1";
+import { filterPriorStockTransferCandidates, aggregatePriorStockTransfers } from "@/lib/calc/stock-prior-transfer-lookup";
+import { log, mk, run } from "./h";
+afterEach(cleanup);
+let cur: any;
+function Host({ init, C }: any) { const [f, set] = useState(init); cur = f; return <C form={f} onChange={(p: any) => set((s: any) => ({ ...s, ...p }))} />; }
+it("S6-03", async () => {
+  const pf = mk({ isMajorShareholder: false, selfShareRatio: "0.5", selfMarketCap: "100000000", transferDate: "2025-05-01", priorYearEndDate: "2024-12-31", filingDate: "2025-08-31", shareCount: "300", totalIssuedShares: "1000", transferTotalPrice: "600000000",
+    acquisitionMode: "actual", acquisitionActualInputMode: "total", acquisitionTotalPrice: "100000000", isOnMarketTransaction: true });
+  const p = await run(pf); log("S6-03 prior", p.v, p.s as any);
+  const rec: any = { id: "r1", taxType: "stock_transfer", clientId: null, createdAt: "2025-05-02", title: "t", inputData: pf, resultData: p.r };
+  const { candidates, warnings } = filterPriorStockTransferCandidates([rec], { transferDate: new Date("2026-03-10"), securityName: "가나다", securityCode: "111111", clientId: null });
+  log(" cand", candidates, warnings);
+  const agg = aggregatePriorStockTransfers(candidates); log(" agg", agg);
+});
+it("S9-05", async () => {
+  const init = mk({ marketType: "kospi", transferTotalPrice: "300000000", acquisitionMode: "actual", acquisitionActualInputMode: "total", acquisitionTotalPrice: "100000000" });
+  const a = render(<Host init={init} C={Step1} />);
+  const radio = a.container.querySelectorAll('[name="lotsMode"]'); log("S9-05 radios", radio.length);
+  const btn = Array.from(a.container.querySelectorAll("button,label,[role=radio]")).filter((e) => /분할/.test(e.textContent ?? "")); log(" btns", btn.map((b) => b.tagName + ":" + b.textContent!.slice(0, 40)));
+  fireEvent.click(btn[0]!);
+  log(" mode", cur.lotsMode, "total left", cur.transferTotalPrice, "lots", cur.transferLots, cur.acquisitionLots);
+  const f = { ...cur, acquisitionLots: [{ ...cur.acquisitionLots[0], acquisitionDate: "2020-01-02", shareCount: "10000", perShareAcquisitionPrice: "10000" }], transferLots: [{ ...cur.transferLots[0], transferDate: "2026-06-01", shareCount: "2000", perShareTransferPrice: "30000" }] };
+  cleanup();
+  const b = render(<Host init={f} C={Step3} />);
+  log(" step3", b.container.textContent!.match(/증권거래세.{0,20}미리.*|.{0,200}농특세.{0,260}/)?.[0] ?? "none");
+  log(" hint", /필요경비에 포함/.test(b.container.textContent!) );
+  const x = await run(f); log(" route", x.v, x.s as any, "stx", x.r?.securitiesTransactionTax);
+  cleanup();
+  const g = { ...f, transferTotalPrice: "" }; const c = render(<Host init={g} C={Step3} />); log(" fresh split card", /농특세/.test(c.container.textContent!));
+});
