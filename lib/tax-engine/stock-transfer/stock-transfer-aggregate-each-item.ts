@@ -26,6 +26,7 @@ import {
   pickFilingAxisInput,
   stripItemPenalties,
   computeFilingUnitPenalty,
+  taxableFilingUnit,
   penaltyEcho,
   penaltyEraEcho,
 } from "./stock-transfer-aggregate-penalty";
@@ -89,7 +90,11 @@ export function aggregateEachItem(
     0,
     totalCalculatedTax - totalForeignTaxCreditShort - electronicFilingCredit,
   );
-  const unitPenalty = computeFilingUnitPenalty(determinedTotal, pickFilingAxisInput(inputs));
+  const unitPenalty = computeFilingUnitPenalty(
+    determinedTotal,
+    pickFilingAxisInput(inputs),
+    taxableFilingUnit(inputs, items),
+  );
   const totalUnderReportPenalty = unitPenalty.filing;
   const totalLatePaymentPenalty = unitPenalty.late;
   // 결정세액 10원 미만 절사 — 단건 finalizeStockTax·aggregate 분기와 대칭

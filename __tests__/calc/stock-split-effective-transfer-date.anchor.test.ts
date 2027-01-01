@@ -128,7 +128,8 @@ describe("ET-7 배선 가드", () => {
   it.each([
     "components/calc/stock-transfer/MajorShareholderBlock.tsx",
     "components/calc/stock-transfer/OtherAssetBlock.tsx",
-    "components/calc/stock-transfer/PenaltyDetailBlock.tsx",
+    // 납부기한 안내(`PenaltyDetailBlock`)와 3단계 기한 상자가 날짜를 읽는 곳
+    "lib/calc/stock-form-deadline.ts",
     "components/calc/stock-transfer/major-sync.ts",
     "app/calc/stock-transfer-tax/steps/Step3.tsx",
     "lib/calc/stock-transfer-tax-validate-unlisted.ts",

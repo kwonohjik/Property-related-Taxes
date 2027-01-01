@@ -368,6 +368,8 @@ export interface StockTransferFormData
   filingViolation: "none" | "under_report" | "non_report";  // 3중 패턴 default: "none" — 가산세 게이트
   isFraudulent: boolean;                 // 3중 패턴 default: false
   isInternationalTransaction: boolean;   // 3중 패턴 default: false
+  /** 「결정할 것을 미리 알고 신고」 — §48②2호·3호라목 감면 배제. 무신고일 때만 전송한다 */
+  lateFilingNotified: boolean;           // 3중 패턴 default: false
 
   // ── 확정신고 기납부세액 정산 (소득세법 §111③) — **신고 단위** ──
   //

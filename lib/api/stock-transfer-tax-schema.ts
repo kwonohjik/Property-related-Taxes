@@ -10,6 +10,7 @@
 
 import { z } from "zod";
 import { foreignStockInputSchema } from "./stock-transfer-foreign-schema";
+import { addStockLateFilingIssue } from "./stock-late-filing-refine";
 import { stockFamilyBusinessInputSchema } from "./stock-transfer-family-business-schema";
 import { stockRelatedPartyPriceShape } from "./stock-transfer-tax-schema-related-party-price";
 import { stockTaxedGiftAdjustmentSchema } from "./stock-transfer-tax-schema-taxed-gift";
@@ -449,6 +450,8 @@ export const stockTransferInputSchema = z.object({
   filingViolation: filingViolationSchema,
   isFraudulent: z.boolean(),
   isInternationalTransaction: z.boolean(),
+  /** 「결정할 것을 미리 알고 신고」 — §48② 감면 배제 */
+  lateFilingNotified: z.boolean().optional(),
 
   // 가산세 상세 — 국세기본법 §47조의3①「과소신고납부세액등」 차감 항목 · §47조의4 납부지연
   originalFiledTax: z.number().min(0).optional(),
@@ -574,6 +577,9 @@ export const stockTransferAggregateInputSchema = z.object({
    */
   preliminaryPaidTax: z.number().int().nonnegative().optional(),
   preliminaryPaidLocalTax: z.number().int().nonnegative().optional(),
+}).superRefine((d, ctx) => {
+  // 법정신고기한 이내 무신고 — 종목이 아니라 **신고 단위**로 본다
+  addStockLateFilingIssue(d.items, ctx, (i) => ["items", i, "filingViolation"]);
 });
 
 // ============================================================

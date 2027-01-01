@@ -680,6 +680,7 @@ export function calculateStockTransferTaxInternal(rawInput: StockTransferInput):
     latePaymentPenalty: finalizeResult.latePaymentPenalty,
     penaltyBase: finalizeResult.penaltyBase,
     ...(finalizeResult.fraudSplit ? { fraudSplit: finalizeResult.fraudSplit } : {}),
+    ...finalizeResult.lateFilingEcho,
     electronicFilingCredit: finalizeResult.electronicFilingCredit,
     determinedTax: finalizeResult.determinedTax,
 

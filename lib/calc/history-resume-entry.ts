@@ -94,6 +94,8 @@ export async function resumeCalculationRecord(
       currentStep: 0,
       formData,
       savedItems,
+      // `setState`는 병합이라 명시하지 않으면 직전 합산 진입의 안내가 남는다
+      aggregateEntryNotice: null,
       result: null,
       aggregateResult: null,
       error: null,

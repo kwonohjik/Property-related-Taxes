@@ -23,6 +23,7 @@ import { callStockTransferTaxAPI } from "@/lib/calc/stock-transfer-tax-api";
 import { callStockTransferTaxAggregateAPI } from "@/lib/calc/stock-transfer-tax-api";
 import { validateFilingItems } from "@/lib/calc/stock-transfer-tax-validate";
 import { StockItemListCard } from "@/components/calc/stock-transfer/StockItemListCard";
+import { StockAggregateEntryNotice } from "@/components/calc/stock-transfer/StockAggregateEntryNotice";
 import { StockAggregateSummaryCard } from "@/components/calc/results/StockAggregateSummaryCard";
 import { StockPrelimMultiPeriodNotice } from "@/components/calc/stock-transfer/StockPrelimMultiPeriodNotice";
 import { judgePrelimMultiPeriod } from "@/lib/calc/stock-prelim-multi-period";
@@ -61,11 +62,12 @@ const INPUT_STEP_COUNT = STEPS.length - 1;
  */
 function firstInvalidStep(
   form: StockTransferFormData,
+  savedItems: StockTransferFormData[],
   upTo?: number,
 ): { step: number; message: string } | null {
   const limit = Math.min(upTo ?? INPUT_STEP_COUNT, INPUT_STEP_COUNT);
   for (let s = 0; s < limit; s++) {
-    const err = validateStepByIndex(form, s).find((e) => e.severity === "error");
+    const err = validateStepByIndex(form, s, savedItems).find((e) => e.severity === "error");
     if (err) return { step: s, message: err.message };
   }
   return null;
@@ -82,6 +84,7 @@ export default function StockTransferTaxCalculator() {
 
   const savedItems = useStockTransferStore((s) => s.savedItems);
   const aggregateResult = useStockTransferStore((s) => s.aggregateResult);
+  const aggregateEntryNotice = useStockTransferStore((s) => s.aggregateEntryNotice);
 
   const {
     setStep, updateFormData, setResult, setAggregateResult, setError, setLoading, reset,
@@ -214,8 +217,8 @@ export default function StockTransferTaxCalculator() {
    *    개념이 없어 결과 화면에도 띄운다 — 두 마법사가 갈리는 유일한 지점이다.
    */
   const currentStepErrors = useMemo(
-    () => validateStepByIndex(formData, currentStep),
-    [currentStep, formData],
+    () => validateStepByIndex(formData, currentStep, savedItems),
+    [currentStep, formData, savedItems],
   );
 
   // 다음 단계 진행 (validation 체크)
@@ -253,7 +256,7 @@ export default function StockTransferTaxCalculator() {
   const handleStepJump = useCallback(
     (target: number) => {
       if (target > currentStep) {
-        const blocking = firstInvalidStep(formData, target);
+        const blocking = firstInvalidStep(formData, savedItems, target);
         if (blocking) {
           setStep(blocking.step);
           setError(blocking.message);
@@ -266,7 +269,7 @@ export default function StockTransferTaxCalculator() {
       setError(null);
       visitStep(target);
     },
-    [currentStep, formData, setError, setStep, visitStep],
+    [currentStep, formData, savedItems, setError, setStep, visitStep],
   );
 
   const handleBack = useCallback(() => {
@@ -303,7 +306,7 @@ export default function StockTransferTaxCalculator() {
         // ⑧ 단건 백스톱 — 다종목은 위 `validateFilingItems`가 막는데 **단건만 무검증**으로
         //    API에 갔다. 점프 게이트가 앞에서 막지만, 게이트를 거치지 않는 경로(스토어
         //    직접 조작·이력 복원 등)가 생겨도 틀린 숫자가 나가지 않게 한 겹 더 둔다.
-        const blocking = firstInvalidStep(formData);
+        const blocking = firstInvalidStep(formData, savedItems);
         if (blocking) {
           setStep(blocking.step);
           setError(blocking.message);
@@ -383,6 +386,9 @@ export default function StockTransferTaxCalculator() {
         <div className="flex gap-8">
           {/* 폼 영역 */}
           <div className="flex-1 min-w-0">
+            {aggregateEntryNotice && currentStep < 3 && (
+              <StockAggregateEntryNotice clearedFrom={aggregateEntryNotice.clearedFrom} />
+            )}
             {currentStep === 0 && (
               <>
                 {/*
@@ -491,7 +497,7 @@ export default function StockTransferTaxCalculator() {
               {currentStep === 2 && (
                 <CtaButton
                   onClick={() => {
-                    const errs = validateStep3(formData).filter((e) => e.severity === "error");
+                    const errs = validateStep3(formData, savedItems).filter((e) => e.severity === "error");
                     if (errs.length > 0) {
                       setError(errs[0].message);
                       return;

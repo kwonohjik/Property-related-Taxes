@@ -12,6 +12,9 @@
 import type { useRouter } from "next/navigation";
 import type { CalculationRecord } from "@/lib/storage/types";
 import { useProfessionalStore } from "@/lib/stores/professional-store";
+import { createInitialStockFormData } from "@/lib/stores/calc-wizard-stock-form";
+import { STOCK_FILING_PENALTY_KEYS } from "@/lib/stores/calc-wizard-stock-filing-unit";
+import { parseAmount } from "./number-parse";
 import {
   useStockTransferStore,
   normalizeStockFormData,
@@ -88,6 +91,20 @@ export function selectStockAggregateCandidates(
 export interface StockAggregateSession {
   savedItems: StockTransferFormData[];
   formData: StockTransferFormData;
+  /** 가산세 칸을 비우기 전에 위반 선언이나 미납세액이 있던 종목명 — 1건 진입이면 빈 배열 */
+  clearedFrom: string[];
+}
+
+/**
+ * 합산 진입 때 되돌리는 값 — 이력의 선언은 **예정신고**에 관한 것이라 합산 확정신고에 싣지 않는다
+ * (국세기본법 §47의2⑤·§47의3⑥). 신고일도 비워 ⑧이 확정신고일을 다시 받게 한다.
+ */
+function filingPenaltyReset(): Partial<StockTransferFormData> {
+  const initial = createInitialStockFormData();
+  return {
+    filingDate: "",
+    ...Object.fromEntries(STOCK_FILING_PENALTY_KEYS.map((k) => [k, initial[k]])),
+  };
 }
 
 /** 이력 record 의 신고일 — 없으면 §105① **법정 예정신고 기한**으로 대체한다. */
@@ -138,7 +155,7 @@ export function buildStockAggregateSession(
   const sorted = [...list].sort((a, b) => transferDateOf(a).localeCompare(transferDateOf(b)));
   const forms = sorted.map((r) => normalizeStockFormData(r.inputData ?? {}));
   if (forms.length === 0) {
-    return { savedItems: [], formData: normalizeStockFormData({}) };
+    return { savedItems: [], formData: normalizeStockFormData({}), clearedFrom: [] };
   }
 
   /**
@@ -165,12 +182,20 @@ export function buildStockAggregateSession(
         filingType: "final",
         preliminaryPaidTax: String(auto.national),
         preliminaryPaidLocalTax: String(auto.local),
+        ...filingPenaltyReset(),
       }
     : {};
+  const clearedFrom = isAggregate
+    ? forms.flatMap((f, i) =>
+        f.filingViolation !== "none" || parseAmount(f.unpaidTax) > 0
+          ? [f.securityName.trim() || `${i + 1}번째 종목`]
+          : [],
+      )
+    : [];
   // 신고 단위 필드라 **전 종목에 같은 값**을 싣는다(`carryFilingFields`와 같은 규약).
   const patched = forms.map((f) => ({ ...f, ...filingPatch }));
 
-  return { savedItems: patched.slice(0, -1), formData: patched[patched.length - 1] };
+  return { savedItems: patched.slice(0, -1), formData: patched[patched.length - 1], clearedFrom };
 }
 
 /** 편입 + 마법사로 이동. 부수효과는 여기만 — 판정·조립은 위 순수 함수들이 한다. */
@@ -184,6 +209,8 @@ export function enterStockAggregate(records: CalculationRecord[], router: AppRou
     currentStep: 0,
     formData: session.formData,
     savedItems: session.savedItems,
+    aggregateEntryNotice:
+      session.savedItems.length > 0 ? { clearedFrom: session.clearedFrom } : null,
     result: null,
     aggregateResult: null,
     error: null,

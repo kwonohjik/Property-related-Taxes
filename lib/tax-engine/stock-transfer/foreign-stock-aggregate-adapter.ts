@@ -160,6 +160,15 @@ export function toStockTransferResult(
     // 가산세는 **신고 1건 단위 1회**라 쓰임에 따라 갈린다(`ToStockTransferResultOptions`).
     underReportPenalty: opts.filingUnitIsThisItem ? (r.underReportPenalty ?? 0) : 0,
     latePaymentPenalty: opts.filingUnitIsThisItem ? (r.latePaymentPenalty ?? 0) : 0,
+    ...(opts.filingUnitIsThisItem && r.lateFilingReductionRate !== undefined
+      ? {
+          grossFilingPenalty: r.grossFilingPenalty,
+          lateFilingReductionRate: r.lateFilingReductionRate,
+          lateFilingReductionAmount: r.lateFilingReductionAmount,
+          lateFilingRuleRef: r.lateFilingRuleRef,
+          lateFilingNotice: r.lateFilingNotice,
+        }
+      : {}),
     // ⚠️ 전자신고 세액공제는 **국외주식 엔진에 개념 자체가 없다**(`foreign-stock.ts` grep 0건) —
     //    가산세와 달리 옵션으로 가를 것이 없어 0 그대로다.
     electronicFilingCredit: 0,

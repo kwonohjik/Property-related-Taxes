@@ -17,6 +17,7 @@ import { ToneCard } from "@/components/calc/shared/ToneCard";
 import type { StockTransferAggregateResult } from "@/lib/tax-engine/stock-transfer/stock-transfer-aggregate";
 import { sumBasicDeductionByGroup } from "@/lib/tax-engine/stock-transfer/stock-basic-deduction-total";
 import { Frac } from "@/components/calc/results/shared/FormulaParts";
+import { StockLateFilingLines } from "@/components/calc/results/StockLateFilingLines";
 
 const won = (n: number) => `${n.toLocaleString("ko-KR")}원`;
 
@@ -305,7 +306,7 @@ export function StockAggregateSummaryCard({
             가산세는 **신고 1건 단위 1회**다(국세기본법 §47조의2·§47조의3·§47조의4).
             결정세액에 이미 포함돼 있지만 내역을 보이지 않으면 「왜 이 금액인가」를 알 수 없다.
           */}
-          {aggregate.totalUnderReportPenalty > 0 && (
+          {(aggregate.totalUnderReportPenalty > 0 || aggregate.lateFilingNotice) && (
             <div className="flex justify-between">
               {/**
                * 🔴 G-46: **기준금액·세율·조문**을 함께 보인다.
@@ -335,6 +336,7 @@ export function StockAggregateSummaryCard({
                     </span>
                   )
                 )}
+                <StockLateFilingLines echo={aggregate} showGross className="text-xs text-muted-foreground" />
                 {/* V-18 — 2015.7.1. 전 양도분: 종전 가산세 규정과 다를 수 있다는 시기 고지(세액 불변) */}
                 {aggregate.penaltyEraNotice && (
                   <span

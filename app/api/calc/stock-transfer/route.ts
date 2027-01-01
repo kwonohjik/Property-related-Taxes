@@ -23,6 +23,7 @@ import {
   foreignStockInputSchema,
 } from "@/lib/api/stock-transfer-tax-schema";
 import { coerceDates } from "@/lib/api/date-coerce";
+import { addStockLateFilingIssue } from "@/lib/api/stock-late-filing-refine";
 import { STOCK_DATE_FIELDS } from "@/lib/api/stock-transfer-date-fields";
 import { buildEngineInput } from "@/lib/api/stock-transfer-engine-input";
 import { checkRateLimit, getClientIp, shouldBypassRateLimit } from "@/lib/api/rate-limit";
@@ -93,7 +94,10 @@ export async function POST(req: NextRequest) {
   }
 
   // ⑨ Zod 검증 + ⑩ addStockRefines
-  const refinedSchema = addStockRefines(stockTransferInputSchema);
+  // 법정신고기한 이내 무신고 차단은 단건·합산이 신고 단위로 따로 건다(`stock-late-filing-refine.ts`)
+  const refinedSchema = addStockRefines(stockTransferInputSchema).superRefine((d, ctx) =>
+    addStockLateFilingIssue([d], ctx),
+  );
   const parsed = refinedSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
@@ -184,6 +188,8 @@ const FOREIGN_STOCK_DATE_FIELDS = [
   // 가산세 §47조의4 — 경과일수 기산에 쓰인다
   "paymentDeadline",
   "actualPaymentDate",
+  // 기한 후 신고 감면(§48②2호) 판정
+  "filingDate",
 ] as const;
 
 /**
@@ -195,7 +201,9 @@ const FOREIGN_STOCK_DATE_FIELDS = [
  */
 async function handleForeignStock(body: unknown): Promise<NextResponse> {
   // ⑫ Zod 검증 (foreignStockInputSchema)
-  const parsed = foreignStockInputSchema.safeParse(body);
+  const parsed = foreignStockInputSchema
+    .superRefine((d, ctx) => addStockLateFilingIssue([d], ctx))
+    .safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
       { error: "Validation failed", issues: parsed.error.issues },
@@ -279,6 +287,8 @@ function buildForeignEngineInput(rawInput: Record<string, unknown>): ForeignStoc
     filingViolation: coerced.filingViolation as ForeignStockInput["filingViolation"],
     isFraudulent: coerced.isFraudulent as boolean | undefined,
     isInternationalTransaction: coerced.isInternationalTransaction as boolean | undefined,
+    filingDate: coerced.filingDate as Date | undefined,
+    lateFilingNotified: coerced.lateFilingNotified as boolean | undefined,
     originalFiledTax: coerced.originalFiledTax as number | undefined,
     priorPaidTax: coerced.priorPaidTax as number | undefined,
     interestSurcharge: coerced.interestSurcharge as number | undefined,

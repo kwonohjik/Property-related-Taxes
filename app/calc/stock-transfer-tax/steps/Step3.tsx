@@ -16,8 +16,8 @@ import {
   isForeignOnlyFiling,
   resolveStockFilingType,
   resolvePreliminaryClause,
-  calcPreliminaryDeadline,
 } from "@/lib/calc/stock-filing-type";
+import { stockFormPreliminaryDeadline } from "@/lib/calc/stock-form-deadline";
 import {
   calcSecuritiesTransactionTax,
 } from "@/lib/tax-engine/stock-transfer/securities-transaction-tax";
@@ -117,12 +117,15 @@ export function Step3({ form, onChange, savedItems = [] }: Step3Props) {
     [filingType, savedItems, form],
   );
 
-  /** 이 종목의 예정신고 기한 — 국외주식이면 `undefined`(대상 아님) */
-  const filingDeadline = useMemo(
-    () => calcPreliminaryDeadline(effTransferDate, form.marketType),
-    [effTransferDate, form.marketType],
-  );
-  const preliminaryClause = resolvePreliminaryClause(form.marketType);
+  /**
+   * 이 종목의 예정신고 기한 — 국외주식이면 `undefined`(대상 아님). 감면 판정과 같은 분류 기준이라
+   * §94② 주식은 §105①1호가 된다. 양도일이 아직 없으면 호는 시장 구분으로만 안내한다.
+   */
+  const preliminary = stockFormPreliminaryDeadline(form);
+  const filingDeadline = preliminary?.deadline;
+  const preliminaryClause = preliminary?.clause ?? resolvePreliminaryClause(form.marketType);
+  /** 2017.12.31. 이전 양도분의 §105①2호는 분기 단위(법률 제14389호 부칙 §8) */
+  const isQuarterBasis = effTransferDate !== "" && effTransferDate < "2018-01-01";
   /**
    * 🔴 G-24: 국외전출세(§118의9~§118의15)는 **신고·가산세 축이 다르다**.
    *
@@ -456,7 +459,7 @@ export function Step3({ form, onChange, savedItems = [] }: Step3Props) {
                       description:
                         preliminaryClause === "105-1-1"
                           ? "양도일 속하는 달의 말일 + 2개월 (§105①1호)"
-                          : "양도일 속하는 반기 말일 + 2개월 (§105①2호)",
+                          : `양도일 속하는 ${isQuarterBasis ? "분기" : "반기"} 말일 + 2개월 (§105①2호)`,
                     },
                   ]),
               {
@@ -500,9 +503,11 @@ export function Step3({ form, onChange, savedItems = [] }: Step3Props) {
                 {preliminaryClause === "105-1-1"
                   ? "그 달의 말일 +2개월"
                   : `${
-                      new Date(effTransferDate).getUTCMonth() + 1 <= 6
-                        ? "상반기(1~6월)"
-                        : "하반기(7~12월)"
+                      isQuarterBasis
+                        ? `${Math.ceil((new Date(effTransferDate).getUTCMonth() + 1) / 3)}분기`
+                        : new Date(effTransferDate).getUTCMonth() + 1 <= 6
+                          ? "상반기(1~6월)"
+                          : "하반기(7~12월)"
                     } 말일 +2개월`}{" "}
                 = <strong>{displayDueDate(filingDeadline)}</strong>
               </p>
@@ -653,7 +658,8 @@ export function Step3({ form, onChange, savedItems = [] }: Step3Props) {
                 {
                   value: "non_report",
                   label: "무신고 (국세기본법 §47조의2 ①2호)",
-                  description: "법정 신고기한까지 신고서 미제출 — 20% (부정행위 동반 시 40%/60%)",
+                  description:
+                    "법정 신고기한까지 신고서 미제출 — 20% (부정행위 동반 시 40%/60%). 기한 후 신고는 시기에 따라 감면됩니다",
                 },
               ]}
             />

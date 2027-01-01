@@ -150,4 +150,62 @@ test.describe("가산세 신고-단위 산정", () => {
     // 기준금액 echo — 「산출세액 × 세율」이 아니라는 것을 화면이 말한다
     await expect(page.getByText(/기준금액/)).toBeVisible();
   });
+
+  /**
+   * PE-4 (ST-57) — 양도 2024-02-01 → 예정신고기한 2024-08-31(토)이라 9.2., 신고일 2025-02-28은 그 뒤이고
+   * 확정신고기한(2025-05-31) 전이라 §48②3호라목 50%.
+   * 손계산: 100,000,000 − 50,000,000 − 2,500,000 = 47,500,000 × 20%(비상장 중소기업 아닌 소액주주)
+   *        = 9,500,000 → 무신고 20% = 1,900,000 → 50% 감면 950,000
+   */
+  test("PE-4: 기한 후 신고 감면 줄이 보이고, 「미리 알고 신고」를 켜면 사라진다", async ({ page }) => {
+    test.setTimeout(240_000);
+    await gotoStockTransferTax(page);
+    await fillThroughStep3(page);
+    await page.getByRole("radio", { name: /무신고/ }).first().click();
+
+    const calculate = async () => {
+      const response = page.waitForResponse(
+        (r) => r.url().includes("/api/calc/stock-transfer") && r.request().method() === "POST",
+        { timeout: 60_000 },
+      );
+      await page.getByRole("button", { name: "결과 보기" }).click();
+      const resp = await response;
+      expect(resp.ok()).toBeTruthy();
+      return { body: JSON.parse(resp.request().postData() ?? "{}"), json: await resp.json() };
+    };
+
+    const first = await calculate();
+    expect(first.body).not.toHaveProperty("lateFilingNotified");
+    expect(first.json.result.underReportPenalty).toBe(950_000);
+    await expect(page.getByTestId("stock-late-filing-reduction")).toContainText(
+      "기한 후 신고 감면 50% (국세기본법 §48②3호라목) −950,000",
+      { timeout: 30_000 },
+    );
+    await expect(page.getByText("기준금액 9,500,000 × 20% = 1,900,000")).toBeVisible();
+
+    await page.getByRole("button", { name: "이전 단계로 이동" }).click();
+    await page.getByRole("switch", { name: /결정할 것을 미리 알고 신고/ }).click();
+
+    const second = await calculate();
+    expect(second.body.lateFilingNotified).toBe(true);
+    expect(second.json.result.underReportPenalty).toBe(1_900_000);
+    await expect(page.getByText("기준금액 9,500,000 × 20%", { exact: true })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId("stock-late-filing-reduction")).toHaveCount(0);
+  });
+
+  test("PE-5: 법정신고기한 이내 신고일 + 무신고는 3단계에서 막힌다", async ({ page }) => {
+    test.setTimeout(180_000);
+    await gotoStockTransferTax(page);
+    await fillThroughStep3(page);
+    await page.locator('input[type="text"][aria-label="연도"]').nth(0).fill("2024");
+    await page.locator('input[type="text"][aria-label="월"]').nth(0).fill("08");
+    await page.locator('input[type="text"][aria-label="일"]').nth(0).fill("30");
+    await page.getByRole("radio", { name: /무신고/ }).first().click();
+
+    await page.getByRole("button", { name: "결과 보기" }).click();
+    await expect(
+      page.getByRole("alert").filter({ hasText: "법정신고기한(2024-09-02) 이내" }),
+    ).toBeVisible();
+    await expect(page.getByRole("radio", { name: /무신고/ }).first()).toBeChecked();
+  });
 });
