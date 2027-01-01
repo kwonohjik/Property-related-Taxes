@@ -13,6 +13,8 @@ import { ReferenceSiteLinks, REFERENCE_SITES } from "@/components/calc/inputs/Re
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { SaleContractTransitionBlock } from "./SaleContractTransitionBlock";
 import { NonRealtyKindField } from "./NonRealtyKindField";
+import { OverseasInheritanceToggles } from "./OverseasInheritanceToggles";
+import { isInheritanceCause } from "@/lib/calc/acquisition-overseas-inheritance-fields";
 import { ACQUISITION } from "@/lib/tax-engine/legal-codes";
 import { usesMarketValueInput } from "@/lib/calc/acquisition-tax-base-fields";
 import { isGiftLikeCause } from "@/lib/calc/acquisition-cause-group";
@@ -254,6 +256,7 @@ export function Step0({
             </p>
           </ToneCard>
         )}
+        {isInheritanceCause(form.acquisitionCause) && <OverseasInheritanceToggles form={form} set={set} />}
       </ToneCard>
 
       {/* 소재지 (공시가격 조회용) */}

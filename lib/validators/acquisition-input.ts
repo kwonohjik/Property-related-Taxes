@@ -417,6 +417,7 @@ export const acquisitionTaxInputSchema = z.object({
   inheritedVehicleExempt: z.enum(INHERITED_VEHICLE_EXEMPTS).optional(), // 사용할 수 없는 차량의 상속 비과세(§9⑦)
   vehicleDeregistrationDate: dateStr.optional(),
   hasOverseasHeir: z.boolean().optional(),
+  hasOverseasDecedent: z.boolean().optional(),
   isHouseLandOnly: z.boolean().optional(), // 주택의 부속토지만 취득(§11①8호 구간 환산 · 영 §11의3·§18의2)
   isHouseLandBuildingOwner: z.boolean().optional(), // 건물 소유자·배우자·직계가 취득(§11④)
   isRelatedParty: z.boolean().optional(),

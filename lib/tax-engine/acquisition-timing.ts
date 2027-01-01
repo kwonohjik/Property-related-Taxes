@@ -10,6 +10,8 @@
 
 import { ACQUISITION, ACQUISITION_CONST } from "./legal-codes";
 import { sortInstallmentsByDate } from "./acquisition-installment-util";
+import { hasOverseasAddressForDeadline } from "./acquisition-overseas-inheritance";
+import { INHERITANCE_FILING_MONTHS_OVERSEAS } from "./acquisition-overseas-inheritance";
 import type { AcquisitionCause, InstallmentPayment } from "./types/acquisition.types";
 import { parseISO } from "./utc-date";
 import { format } from "./utc-date";
@@ -99,6 +101,9 @@ interface AcquisitionTimingInput {
   deemedAcquisitionDate?: string;
   /** 연부취득 회차 목록 (시행령 §20⑤ — 각 지급일이 취득시기) */
   installments?: InstallmentPayment[];
+  /** 외국에 주소를 둔 상속인·피상속인 — 상속 신고기한 9개월 (§20①) */
+  hasOverseasHeir?: boolean;
+  hasOverseasDecedent?: boolean;
 }
 
 /**
@@ -210,10 +215,16 @@ export function determineAcquisitionTiming(
       };
     }
 
+    const overseas = hasOverseasAddressForDeadline(input, inheritanceDate);
+    const months = overseas ? INHERITANCE_FILING_MONTHS_OVERSEAS : ACQUISITION_CONST.INHERITANCE_FILING_MONTHS;
+    if (overseas) {
+      warnings.push(`외국에 주소를 둔 피상속인이나 상속인이 있어 신고기한을 상속개시일이 속하는 달의 말일부터 ${months}개월로 계산했습니다 (${ACQUISITION.FILING_DEADLINE}).`);
+    }
+
     return {
       acquisitionDate: inheritanceDate,
-      // 상속: 상속개시일이 속하는 달의 말일부터 6개월 이내 신고 (지방세법 §20①)
-      filingDeadline: deadlineFromMonthEnd(inheritanceDate, ACQUISITION_CONST.INHERITANCE_FILING_MONTHS),
+      // 상속: 상속개시일이 속하는 달의 말일부터 6개월(외국 주소 9개월) 이내 신고 (지방세법 §20①)
+      filingDeadline: deadlineFromMonthEnd(inheritanceDate, months),
       timingBasis: `상속개시일(${inheritanceDate}) — 피상속인 사망일`,
       legalBasis: ACQUISITION.ACQUISITION_TIMING,
       warnings,

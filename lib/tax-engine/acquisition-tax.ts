@@ -188,6 +188,8 @@ function calcAcquisitionTaxOnce(rawInput: AcquisitionTaxInput): AcquisitionTaxRe
     actualUsageDate: input.actualUsageDate,
     deemedAcquisitionDate: input.balancePaymentDate, // 간주취득은 해당 완료일 사용
     installments: input.installments,               // 연부취득 회차별 신고기한 계산용
+    hasOverseasHeir: input.hasOverseasHeir,         // 상속 신고기한 9개월 (§20①)
+    hasOverseasDecedent: input.hasOverseasDecedent,
   });
 
   warnings.push(...timingResult.warnings);

@@ -131,6 +131,8 @@ export interface FormState extends VeteranCalamityFormFields, LocalReductionForm
   inheritedVehicleExempt: string;
   vehicleDeregistrationDate: string;
   hasOverseasHeir: boolean;
+  /** 외국에 주소를 둔 피상속인 — 상속 신고·말소등록 기한 9개월(§9⑦·§20①) */
+  hasOverseasDecedent: boolean;
   reportedPrice: string;
   marketValue: string;
   standardValue: string;
@@ -531,6 +533,7 @@ export const INITIAL_FORM: FormState = {
   inheritedVehicleExempt: "",
   vehicleDeregistrationDate: "",
   hasOverseasHeir: false,
+  hasOverseasDecedent: false,
   reportedPrice: "",
   marketValue: "",
   standardValue: "",

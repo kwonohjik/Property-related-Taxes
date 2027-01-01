@@ -157,7 +157,7 @@ export const LOCAL_ADDITIONS: VerificationRule[] = [
   {
     id: "ACQUISITION.FILING_PAYMENT",
     citation: "지방세법 §20",
-    keywords: ["60일", "신고하고 납부", "상속개시일이 속하는 달의 말일", "3개월"],
+    keywords: ["60일", "신고하고 납부", "상속개시일이 속하는 달의 말일", "3개월", "외국에 주소를 둔 피상속인이나 상속인이 있는 경우에는 각각 9개월"],
     keywordMode: "ALL",
   },
 
