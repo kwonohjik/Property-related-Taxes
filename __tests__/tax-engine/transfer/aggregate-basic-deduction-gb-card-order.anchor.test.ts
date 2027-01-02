@@ -15,7 +15,7 @@ describe("일반건물 카드 묶음이 끊겨도 순서가 하나로 정해진�
   const units = { eligible: [1_000_000, 5_000_000, 2_000_000].map((income, idx) => ({ idx, income })), partOf: new Map() } as unknown as Args["units"];
 
   it.each([[[0, 1, 2]], [[2, 1, 0]], [[1, 2, 0]], [[1, 0, 2]]])("나열 %j", (group) => {
-    const picked = pickBasicUnitOrder({ records, units, tieGroups: [group], reducibleGroups: [], rateFirst: true, evaluate: () => ({}) as never });
+    const picked = pickBasicUnitOrder({ records, units, tieGroups: [group], reducibleGroups: [], rateFirst: true, available: 2_500_000, strategy: "EARLIEST_TRANSFER", evaluate: () => ({}) as never });
     const order = [...(picked.tieRank ?? new Map())].sort((a, b) => a[1] - b[1]).map(([idx]) => idx);
     expect(order).toEqual([2, 0, 1]);
   });

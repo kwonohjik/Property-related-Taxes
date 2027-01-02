@@ -32,10 +32,10 @@ export const COMMON_ADDITIONS: VerificationRule[] = [
     keywordMode: "ALL",
   },
   {
-    // common.ts CIVIL_FIRST_DAY_157 — 초일 불산입(사후관리 5년에서 빼는 기간의 날수, postmgmt-excluded-period.ts)
-    id: "CIVIL.FIRST_DAY_EXCLUDED",
+    // common.ts CIVIL_FIRST_DAY_157 — 0시 시작 기간의 첫날 산입(사후관리 5년에서 빼는 기간의 날수, postmgmt-excluded-period.ts)
+    id: "CIVIL.FIRST_DAY_FROM_MIDNIGHT",
     citation: "민법 §157",
-    keywords: ["기간의 초일은 산입하지 아니한다"],
+    keywords: ["기간의 초일은 산입하지 아니한다", "그 기간이 오전 영시로부터 시작하는 때에는 그러하지 아니하다"],
     keywordMode: "ALL",
   },
   {

@@ -24,7 +24,8 @@ import { computeAggregateOnce } from "./transfer-tax-aggregate-once";
 import { withPaidTaxKept } from "./transfer-tax-unpaid-tax";
 import { withLocalCrisisNotice } from "./transfer-tax-local-crisis-notice";
 import { transferPenaltyNotices } from "./transfer-tax-penalty-format";
-import { REDUCTION_CHOICE_PARTIAL_NOTICE, withFilingReductionChoice } from "./transfer-reduction-choice";
+import { REDUCTION_CHOICE_PARTIAL_NOTICE, REDUCTION_CHOICE_PENALTY_PARTIAL_NOTICE, withFilingReductionChoice } from "./transfer-reduction-choice";
+import { contentOrderOfCards } from "./transfer-reduction-choice";
 import { applyDebtUnits, attachPurchasedPartSplit, deriveCarryoverDebtUnits, stripDebtKey } from "./transfer-tax-aggregate-debt-units";
 
 export { classifyRateGroup };
@@ -196,11 +197,10 @@ function aggregateWithUnits(
       }));
     // §127⑦ — 겹치는 세액감면은 신고 전체 세액으로 고른다(한도를 자산들이 나눠 쓴다).
     const cardsBeforeChoice = applyDebtUnits(properties, debtUnits, overrides);
-    const { result, properties: chosen, partial } = withFilingReductionChoice(
+    const { result, properties: chosen, partial, penaltyPartial } = withFilingReductionChoice(
       cardsBeforeChoice,
       (cards) => computeAggregateOnce({ ...input, properties: [...cards] }, rates, engineOverrides, ratesByTransferDate, undefined, cardsBeforeChoice),
-      (r) => r.determinedTax + r.localIncomeTax + r.ruralSurtax,
-      (r) => r.properties.map((p) => p.reductionType),
+      input.reductionPenaltyOf,
     );
     // 신고서 단위 가산세·수정신고의 확인 필요 고지(자산별 가산세 고지는 단건 결과 경고로 이미 모였다)
     const penaltyNotices = transferPenaltyNotices({
@@ -208,7 +208,7 @@ function aggregateWithUnits(
       ruralSurtaxDelayedPenalty: result.filingUnitRuralSurtaxDelayedPenalty,
       amendmentDetail: result.amendmentDetail,
     }).filter((n) => !result.warnings.includes(n));
-    const added = [...penaltyNotices, ...(partial ? [REDUCTION_CHOICE_PARTIAL_NOTICE] : [])];
+    const added = [...penaltyNotices, ...(partial ? [REDUCTION_CHOICE_PARTIAL_NOTICE] : []), ...(penaltyPartial ? [REDUCTION_CHOICE_PENALTY_PARTIAL_NOTICE] : [])];
     const computed = added.length > 0 ? { ...result, warnings: [...result.warnings, ...added] } : result;
     chosenOf.set(computed, chosen);
     memo.set(key, computed);
@@ -221,7 +221,7 @@ function aggregateWithUnits(
   const eligible = [
     ...baseline.properties.flatMap((p, idx) => (p.carryoverTaxationDetail?.isEligible === true ? [idx] : [])),
     ...externalStarts,
-  ].sort((a, b) => a - b);
+  ].sort(contentOrderOfCards(input.properties));
   if (eligible.length === 0) return { result: baseline, units: {}, chosen: chosenOf.get(baseline)! };
 
   // 2) 신고단위 비교로 채택 시나리오 확정

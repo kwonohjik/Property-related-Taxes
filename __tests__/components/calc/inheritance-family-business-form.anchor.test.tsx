@@ -185,7 +185,7 @@ describe("입력 화면", () => {
     let last = FB();
     const two = [{ startDate: "1996-06-01", endDate: "2008-06-01" }, { startDate: "2020-06-01", endDate: "2024-06-01" }];
     render(<Section init={FB({ businessType: "corporate", openingDate: "1996-06-01", decedentCEOPeriods: two })} onFb={(v) => (last = v)} />);
-    expect(screen.getByTestId("fb-preview-decedent-ceo").textContent).toContain("53.3% — 1) 충족");
+    expect(screen.getByTestId("fb-preview-decedent-ceo").textContent).toContain("53.4% — 1) 충족");
     fireEvent.change(within(screen.getByTestId("fb-ceo-period-0")).getAllByLabelText("연도")[0], { target: { value: "1997" } });
     expect(last.decedentCEOPeriods).toHaveLength(2);
     expect(last.decedentCEOPeriods![1]).toEqual(two[1]);

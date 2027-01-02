@@ -219,7 +219,8 @@ describe("합산 신고서 — 자산별 감면세액의 합 = 합계", () => {
   it("산출세액(참고)은 자산 단독 누진이라 감면 칸이 그보다 클 수 있다 — 결정 0", async () => {
     const { r, form } = await together([bought(150_000_000, 80_000_000), bought(130_000_000, 80_000_000, { addressJibun: "강원 원주시 5-5" })]);
     const row = (label: string) => Object.entries(columnsOf(r, form, label)).filter(([k]) => k !== "total").map(([, v]) => v);
-    expect([row("산출세액"), row("감면세액"), row("결정세액")]).toEqual([[6_744_000, 4_590_000], [9_592_916, 6_852_084], [0, 0]]);
+    // 원 미만 잔액 1원은 배분 가중치가 큰 자산(첫 자산)이 받는다 — 목록 위치로 정하지 않는다(종전 9,592,916 · 6,852,084)
+    expect([row("산출세액"), row("감면세액"), row("결정세액")]).toEqual([[6_744_000, 4_590_000], [9_592_917, 6_852_083], [0, 0]]);
   });
   const second = (sale: number, acq: number, extra: J = {}) => bought(sale, acq, { addressJibun: "강원 원주시 5-5", ...extra });
   it.each([

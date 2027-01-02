@@ -9,6 +9,7 @@
  */
 import { differenceInDays, differenceInYears, format, parseISO, subYears } from "../utc-date";
 import { clipDays } from "../deductions/family-business-autoderive";
+import { exclusiveEnd } from "../date-intervals";
 
 export type InstallmentFbBusinessType = "individual" | "unlisted" | "listed";
 
@@ -53,7 +54,7 @@ function atLeastYears(from: string | undefined, to: string, years: number): bool
 function ceoTenureMet(f: InstallmentFbRequirementFacts): boolean {
   if (!f.managedSince || !f.ceoFrom) return false;
   const death = f.deathDate;
-  const to = f.ceoTo || death;
+  const to = f.ceoTo ? exclusiveEnd(f.ceoTo, death) : death; // 퇴임일까지 센다
   const operating = differenceInDays(parseISO(death), parseISO(f.managedSince));
   if (operating <= 0) return false;
   const inOperating = clipDays(f.ceoFrom, to, f.managedSince, death);
@@ -63,7 +64,7 @@ function ceoTenureMet(f: InstallmentFbRequirementFacts): boolean {
   // 3년은 역(曆)으로 센다(국세기본법 §4 · 민법 §160) — 일수로 비교하면 윤일 위치에 따라 만 3년이 하루 모자라게 나온다
   const fiveYearsAgo = format(subYears(parseISO(death), 5), "yyyy-MM-dd");
   const windowFrom = f.ceoFrom > fiveYearsAgo ? f.ceoFrom : fiveYearsAgo;
-  return atLeastYears(windowFrom, to < death ? to : death, 3);
+  return atLeastYears(windowFrom, to, 3);
 }
 
 /** 상증령 §68③ 각 호 요건 중 갖추지 못한 것 (빈 배열 = 모두 갖춤) */

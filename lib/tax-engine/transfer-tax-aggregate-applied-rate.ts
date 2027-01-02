@@ -29,7 +29,7 @@ export interface BucketShare {
   calc: BucketCalc;
   bucketBase: number;
   share: number;
-  /** 끝자리를 받는 몫(버킷의 마지막 자산) */
+  /** 끝자리를 받는 몫(버킷의 자산 순서 키가 마지막인 자산) */
   takesRemainder: boolean;
 }
 
@@ -52,20 +52,23 @@ export interface AppliedUnit {
 /**
  * 합산 승자 호가 단독 승자와 다른 자산·파트가 있는 버킷의 몫 — 없으면 `undefined`(종전 자산 단독 참고값).
  * 몫은 원 미만 절사하고 남는 끝자리는 과세표준이 있는 마지막 자산에 붙인다 — Σ 몫 = 버킷 산출세액.
+ * 「마지막」은 `orderKeys`(자산 순서 키 — 화면 경로는 내용 순) 순이고, 키가 없거나 같으면(한 자산의 파트) 배열 순이다.
  */
 export function bucketSharesWhenWinnerDiffers(
   members: readonly { taxBase: number; rateClause?: RateClause }[],
   calc: BucketCalc,
+  orderKeys: readonly (string | undefined)[] = [],
 ): (BucketShare | undefined)[] | undefined {
   if (!members.some((m) => m.taxBase > 0 && m.rateClause !== calc.rateClause)) return undefined;
   const bucketBase = members.reduce((s, m) => s + m.taxBase, 0);
-  return sharesByTaxBase(calc.calculatedTax, members.map((m) => m.taxBase)).map((s) => s && { calc, bucketBase, ...s });
+  return sharesByTaxBase(calc.calculatedTax, members.map((m) => m.taxBase), orderKeys).map((s) => s && { calc, bucketBase, ...s });
 }
 
-/** 세액을 과세표준 비율로 나눈다 — 원 미만 절사, 남는 끝자리는 과세표준이 있는 마지막 몫에 붙인다. 과세표준 0원은 `undefined`. */
-function sharesByTaxBase(tax: number, bases: readonly number[]) {
+/** 세액을 과세표준 비율로 나눈다 — 원 미만 절사, 남는 끝자리는 과세표준이 있는 마지막 몫(`orderKeys` 순)에 붙인다. 과세표준 0원은 `undefined`. */
+function sharesByTaxBase(tax: number, bases: readonly number[], orderKeys: readonly (string | undefined)[] = []) {
   const total = bases.reduce((s, v) => s + v, 0);
-  const last = bases.reduce((found, v, i) => (v > 0 ? i : found), -1);
+  const keyOf = (i: number) => orderKeys[i] ?? "";
+  const last = bases.reduce((found, v, i) => (v > 0 && (found < 0 || keyOf(i) >= keyOf(found)) ? i : found), -1);
   const floors = bases.map((v, i) => (i === last || v <= 0 ? 0 : safeMultiplyThenDivide(tax, v, total)));
   const rest = tax - floors.reduce((s, v) => s + v, 0);
   return bases.map((v, i) => (v > 0 ? { share: i === last ? rest : floors[i], takesRemainder: i === last } : undefined));
@@ -110,8 +113,8 @@ export interface GeneralComparisonCalc {
  * 1호를 채택한 신고의 자산 열 — 1호 산출세액을 자산 과세표준 비율로 나눈 몫과 1호의 세율·누진공제·호.
  * `bases`의 `undefined`는 1호 계산에 들지 않은 자산(비과세 · 100분의 20 · 차손)이라 종전 값을 둔다.
  */
-export function generalAssetViews(bases: readonly (number | undefined)[], calc: GeneralComparisonCalc) {
-  const shares = sharesByTaxBase(calc.tax, bases.map((v) => v ?? 0));
+export function generalAssetViews(bases: readonly (number | undefined)[], calc: GeneralComparisonCalc, orderKeys: readonly (string | undefined)[] = []) {
+  const shares = sharesByTaxBase(calc.tax, bases.map((v) => v ?? 0), orderKeys);
   const total = bases.reduce<number>((s, v) => s + (v ?? 0), 0);
   const deduction = calc.progressiveDeduction > 0 ? `, 누진공제 ${won(calc.progressiveDeduction)}원` : "";
   const head =

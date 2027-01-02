@@ -4,6 +4,7 @@
  */
 import type { TransferTaxItemInput } from "@/lib/tax-engine/types/transfer-aggregate.types";
 import type { MixedUseBurdenedGiftBreakdown } from "@/lib/tax-engine/types/mixed-use-burdened-gift.types";
+import type { MixedUseAssetInput } from "@/lib/tax-engine/types/transfer-mixed-use.types";
 import type { TransferTaxInput } from "@/lib/tax-engine/types/transfer.types";
 import type { TaxRatesMap } from "@/lib/db/tax-rates";
 import { pickArticle89Clause2Facts } from "@/lib/tax-engine/transfer-tax-89-2-consequences";
@@ -96,7 +97,8 @@ export function buildMixedUseCompanionItems(
      * 연간 합산의 독립 신고 건 — 함께 양도 묶음이 아니라 겸용 엔진을 **단건과 같은 입력**으로 돌린다(부담부증여 채무 재배분·「증여세는 계약 단위 1회」 없음).
      * `onWarnings`는 단건 겸용 결과가 보이는 고지 전부를 돌려준다.
      */
-    standalone?: { onWarnings: (warnings: string[]) => void };
+    /** `onMixedAsset` — 겸용 엔진에 넣은 입력(연간 합산 「건별 단독감면」이 같은 입력으로 다시 계산한다) */
+    standalone?: { onWarnings: (warnings: string[]) => void; onMixedAsset: (mixedAsset: MixedUseAssetInput) => void };
   },
 ): TransferTaxItemInput[] {
   /**
@@ -216,6 +218,7 @@ export function buildMixedUseCompanionItems(
     // NBL2611-C5 — 배율 초과분 수용 의제·유예 사실도 그 자산의 item 값이다(주 자산 묶음은 primary item = `...engineInput`).
     appurtenantExcessFacts: companionEngine.appurtenantExcessFacts,
   });
+  asset.standalone?.onMixedAsset(mixedAsset);
   return buildMixedUsePartCards(
     companionEngine,
     mixedAsset,

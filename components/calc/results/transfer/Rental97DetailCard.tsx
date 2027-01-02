@@ -425,18 +425,21 @@ export function Rental97DetailCard({ detail, effectLabel, calculatedTax, aggrega
               {formatRate(taxEffect.reductionRate)}
             </span>
           </div>
-          <div className="flex justify-between border-t border-emerald-100 dark:border-emerald-800/30 pt-1.5 mt-0.5">
-            <span className="text-muted-foreground">감면세액</span>
-            {excludedByOverlap ? (
-              <span data-testid="rental97-overlap-excluded" className="text-muted-foreground">
-                조특법 §127⑦ 중복배제로 <b>적용되지 않았습니다</b>
-              </span>
-            ) : (
-              <span className="font-mono tabular-nums whitespace-nowrap text-right font-semibold text-emerald-900 dark:text-emerald-200">
-                {formatN(taxEffect.reductionAmount)}
-              </span>
-            )}
-          </div>
+          {/* 합산 문맥의 자산 단독 감면세액은 기본공제 전 값이라 적지 않는다 — 아래 산출근거가 합산 재계산을 안내한다. */}
+          {(excludedByOverlap || !aggregatedContext) && (
+            <div className="flex justify-between border-t border-emerald-100 dark:border-emerald-800/30 pt-1.5 mt-0.5">
+              <span className="text-muted-foreground">감면세액</span>
+              {excludedByOverlap ? (
+                <span data-testid="rental97-overlap-excluded" className="text-muted-foreground">
+                  조특법 §127⑦ 중복배제로 <b>적용되지 않았습니다</b>
+                </span>
+              ) : (
+                <span className="font-mono tabular-nums whitespace-nowrap text-right font-semibold text-emerald-900 dark:text-emerald-200">
+                  {formatN(taxEffect.reductionAmount)}
+                </span>
+              )}
+            </div>
+          )}
           {taxEffect.rentalGainRatio < 1 && (
             <div className="flex justify-between">
               <span className="text-muted-foreground">임대기간 분 비율</span>
@@ -471,7 +474,7 @@ export function Rental97DetailCard({ detail, effectLabel, calculatedTax, aggrega
             </p>
           ) : aggregatedContext ? (
             <p className="text-muted-foreground">
-              감면세액은 여러 건 합산 재계산(§133 한도) 후 확정 — 「감면세액 합산 재계산 내역」 참조
+              감면세액은 여러 건 합산 재계산(§133 한도) 후 확정 — 합산 결과의 감면세액 참조
             </p>
           ) : s90 ? (
             <>

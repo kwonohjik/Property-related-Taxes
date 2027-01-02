@@ -11,6 +11,8 @@ import type { TaxRatesMap } from "@/lib/db/tax-rates";
 import type { MixedUseBurdenedGiftBreakdown } from "@/lib/tax-engine/types/mixed-use-burdened-gift.types";
 import type { AggregateTransferResult, TransferTaxItemInput } from "@/lib/tax-engine/transfer-tax-aggregate";
 import type { TransferTaxInput } from "@/lib/tax-engine/transfer-tax";
+import { calcMixedUseTransferTax } from "@/lib/tax-engine/transfer-tax-mixed-use";
+import type { PriorReductionRecord } from "@/lib/tax-engine/aggregate-reduction-limits";
 import { buildMixedUseCompanionItems, mixedUseContextOf } from "./mixed-use-companion-items";
 import { withMixedCardSellingStd } from "./mixed-use-roster-facts";
 
@@ -18,6 +20,8 @@ import { withMixedCardSellingStd } from "./mixed-use-roster-facts";
 export interface MultiMixedUseEchoes {
   notices: string[];
   bgDetailsByAsset: Record<string, MixedUseBurdenedGiftBreakdown>;
+  /** 자산 id → 그 겸용주택만 단건 계산기에 넣었을 때의 감면세액(올해 기본공제 기사용액 · 감면 이력 반영) */
+  standaloneReductionByAsset: Record<string, (annualBasicDeductionUsed: number, priorReductionUsage: readonly PriorReductionRecord[]) => number>;
 }
 
 export function multiMixedUseCards(
@@ -50,7 +54,13 @@ export function multiMixedUseCards(
         sellingStd[assetId] = price;
       },
       rentalResidence: { input: engineInput, onNotices: () => {} }, // 고지는 아래 `onWarnings`에 함께 온다
-      standalone: { onWarnings: (ws) => push(ws.map((w) => `[${p.propertyLabel}] ${w}`)) },
+      standalone: {
+        onWarnings: (ws) => push(ws.map((w) => `[${p.propertyLabel}] ${w}`)),
+        onMixedAsset: (mixedAsset) => {
+          echoes.standaloneReductionByAsset[p.propertyId] = (annualBasicDeductionUsed, priorReductionUsage) =>
+            calcMixedUseTransferTax(p.transferPrice, item.transferDate, { ...mixedAsset, annualBasicDeductionUsed, priorReductionUsage: [...priorReductionUsage] }, rates).total.reductionAmount;
+        },
+      },
     },
   );
   return cards.map((c) => withMixedCardSellingStd(c, sellingStd));
