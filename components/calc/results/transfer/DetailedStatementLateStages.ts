@@ -40,6 +40,7 @@ import { redevValuedBasisText } from "./inherited-acq-text";
 import { redevLabelContext } from "./DetailedStatementRedevOverrides";
 import { TRANSFER_REDUCTION_ARTICLE } from "@/lib/tax-engine/legal-codes/transfer";
 import { findStepByLabel, buildPerAssetWithFormula } from "./DetailedStatementLeaf";
+import { findTransferStep } from "@/lib/tax-engine/transfer-step-key";
 import type { StatementItem } from "./DetailedStatementConfig";
 import type { SplitGainResult } from "@/lib/tax-engine/types/transfer-split-gain.types";
 import { splitCarryoverNotices, splitCarryoverView } from "@/lib/tax-engine/transfer-tax-split-carryover-display";
@@ -48,10 +49,6 @@ import { splitCarryoverDateText, splitCarryoverRateDateText, splitCauseDateText,
 import { localTaxablePenaltyOf } from "@/components/calc/results/transfer/local-income-tax-display";
 import { assetOfProperty } from "./sale-split-unentered-notice";
 import { isGbPartCard } from "./gb-part-card";
-
-/** 엔진 재개발 장특 특례 단계 라벨 앞부분(적용된 경우만) — `lib/tax-engine/transfer-tax-redevelopment-steps.ts`. */
-const REDEV_RENTAL_SPECIAL_APPLIED_97_3 = "장기보유특별공제 특례 — 장기일반민간임대주택";
-const REDEV_RENTAL_SPECIAL_APPLIED_97_4 = "장기보유특별공제 특례 — 장기임대주택 추가공제율";
 
 /** 후반 단계 — `items` 에 **append 만** 한다(반환 없음 · out 0 실측). */
 export function appendLateStageItems(
@@ -278,10 +275,10 @@ export function appendLateStageItems(
     applyRedevelopmentOverrides(items, result.redevelopmentDetail, totalTransferPrice, redevSubject, redevSettlementDir, result.lthdExclusionReason, carryoverDonor, redevValuedBasisText(result), formData?.transferDate);
     // 조특법 §97의3·§97의4 특례를 적용한 재개발 결과 — 분기별 공제액(아래 자산 행)은 이미 특례가 반영된 값인데 머리 행은 일반 §166⑤ 문구뿐이었다.
     //   엔진 특례 단계(적용된 경우만 — 「미적용」·「미가산」 안내 단계는 제외)의 산식을 덧붙이고 근거에 특례 조문을 더한다.
-    const special = findStepByLabel(result.steps, REDEV_RENTAL_SPECIAL_APPLIED_97_3, REDEV_RENTAL_SPECIAL_APPLIED_97_4);
+    const special = findTransferStep(result.steps, ["lthd_rental_97_3", "lthd_rental_97_4"]);
     const ltItem = items.get("ltDeduction");
     if (special && ltItem) {
-      const article = special.label.includes(REDEV_RENTAL_SPECIAL_APPLIED_97_3)
+      const article = findTransferStep([special], "lthd_rental_97_3")
         ? `${TRANSFER_REDUCTION_ARTICLE.RENTAL_97_3}①`
         : `${TRANSFER_REDUCTION_ARTICLE.RENTAL_97_4}①`;
       ltItem.formula = `${ltItem.formula} · ${article} 특례 — ${special.formula}`;

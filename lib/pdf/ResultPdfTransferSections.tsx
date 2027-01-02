@@ -10,6 +10,7 @@ import { splitPartIncidentalNote } from "@/components/calc/results/transfer/spli
 import { gbPartIncidentalNote } from "@/components/calc/results/transfer/split-acq-text";
 import { type R, C, s, fmt, fmtRate, num, str, bool } from "./ResultPdfPrimitives";
 import { PdfNoteSection } from "./ResultPdfNoteSection";
+import { FILING_CODE_ROW_LABEL } from "@/components/calc/results/transfer/FilingFormTableRowDefs";
 import { donorBuiltPenaltyView, resultDonorBuiltEchoes } from "@/lib/tax-engine/transfer-tax-carryover-donor-display";
 import { carryoverPurchasedPartLine } from "@/lib/tax-engine/transfer-tax-carryover-purchased-part-display";
 import type { PurchasedPartEchoEntry } from "@/lib/tax-engine/result-purchased-part-echoes";
@@ -207,7 +208,7 @@ export function TransferSection({ r, selectedSectionIds, phdApartment, headRows,
         <View style={s.row}><Text style={s.lbl}>전체 양도차익</Text><Text style={s.val}>{fmt(grossGain)}</Text></View>
         {taxableGain !== grossGain && (<View style={s.row}><Text style={s.lblSub}>과세대상 양도차익</Text><Text style={s.val}>{fmt(taxableGain)}</Text></View>)}
         {num(r.longTermHoldingRate) !== undefined && (<View style={s.row}>{showLthRate ? <Text style={s.lbl}>장기보유특별공제 ({rental973RateLabel(r) ?? fmtRate(r.longTermHoldingRate)})</Text> : <Text style={s.lbl}>장기보유특별공제</Text>}<Text style={s.val}>{ltdAmount > 0 ? `- ${fmt(ltdAmount)}` : "해당없음"}</Text></View>)}
-        {codeLines("장기보유특별공제 코드")}
+        {codeLines(FILING_CODE_ROW_LABEL.lthdCode)}
         <View style={s.row}><Text style={s.lbl}>양도소득금액</Text><Text style={s.val}>{fmt(incomeAmountShown)}</Text></View>
         {showLossOffset && (<View style={s.row}><Text style={s.lbl}>통산 후 양도소득금액</Text><Text style={s.val}>{fmt((aggIncomeAfterOffset ?? 0) + nontaxableIncome)}</Text></View>)}
         {showLossOffset && aggUnusedLoss > 0 && (<View style={s.row}><Text style={s.lblSub}>소멸 차손 (이월 불인정)</Text><Text style={s.val}>- {fmt(aggUnusedLoss)}</Text></View>)}
@@ -599,7 +600,7 @@ export function TransferMultiSection({ r, selectedSectionIds, codeRows, filingNo
           <View style={s.row}><Text style={s.lbl}>총 양도차익</Text><Text style={s.val}>{fmt(r.totalTransferGain)}</Text></View>
         )}
         {num(r.totalLongTermHoldingDeduction) !== undefined && (r.totalLongTermHoldingDeduction as number) > 0 && (<View style={s.row}><Text style={s.lbl}>장기보유특별공제</Text><Text style={s.val}>- {fmt(r.totalLongTermHoldingDeduction)}</Text></View>)}
-        {codeLines("장기보유특별공제 코드")}
+        {codeLines(FILING_CODE_ROW_LABEL.lthdCode)}
         {/* §155⑳ 부분과세 자산의 양도소득금액은 비과세 양도소득금액 차감 전이다(화면 합산 신고서·요약 카드와 같은 축) — 그 몫은 아래 행에서 뺀다. */}
         <View style={s.row}><Text style={s.lbl}>통산 후 양도소득금액</Text><Text style={s.val}>{fmt(totalIncomeAfterOffset + aggGains.nontaxableIncome)}</Text></View>
         {(num(r.unusedLoss) ?? 0) > 0 && (<View style={s.row}><Text style={s.lblSub}>소멸 차손 (이월 불인정)</Text><Text style={s.val}>- {fmt(r.unusedLoss)}</Text></View>)}

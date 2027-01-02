@@ -7,7 +7,7 @@
 import type { TransferTaxInput, TransferTaxResult } from "./types/transfer.types";
 import type { PerPropertyBreakdown } from "./types/transfer-aggregate.types";
 import { summarizeSplitGain, sumSplitLthdAmounts } from "./transfer-tax-split-display";
-import { LTHD_HOLDING_STEP_LABEL, LTHD_RESIDENCE_STEP_LABEL } from "./transfer-tax-lthd-steps";
+import { findTransferStep } from "./transfer-step-key";
 import { redevFilingTotals } from "./redev-acquisition-inverse";
 import { burdenedGiftPerAssetTotals } from "./burdened-gift-totals";
 import { calculateHoldingPeriod, safeMultiplyThenDivide } from "./tax-utils";
@@ -278,8 +278,8 @@ export function resolveDisplayAcquisitionAndExpense(r: {
  * 두 표가 같은 값이 된다. 종전에는 휴리스틱이 거주 개월수로 다시 나눠 완공 아파트 지분 1건이 보유분 121,347,367 → 104,814,034로 보였다.
  */
 export function resolveLthdPartsEcho(result: TransferTaxResult): { holding?: number; residence?: number } {
-  const holding = result.steps?.find((st) => st.label === LTHD_HOLDING_STEP_LABEL)?.amount;
-  const residence = result.steps?.find((st) => st.label === LTHD_RESIDENCE_STEP_LABEL)?.amount;
+  const holding = findTransferStep(result.steps, "lthd_holding")?.amount;
+  const residence = findTransferStep(result.steps, "lthd_residence")?.amount;
   if (holding !== undefined || residence !== undefined) return { holding, residence };
   const rd = result.redevelopmentDetail;
   if (rd) {

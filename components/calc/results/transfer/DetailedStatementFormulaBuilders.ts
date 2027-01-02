@@ -333,6 +333,7 @@ import type { TransferTaxResult } from "@/lib/tax-engine/transfer-tax";
 import type { StatementItem } from "./DetailedStatementHelpers";
 // 순환 차단 — `DetailedStatementIncomeItems.ts`(원본에서 분리)가 이 파일을 import하므로 원본 재수출이 아니라 leaf에서 가져온다.
 import { findStepByLabel } from "./DetailedStatementLeaf";
+import { findTransferStep } from "@/lib/tax-engine/transfer-step-key";
 import { resolveRuralSurtax } from "./reduction-eligible-income";
 import {
   localCalculatedTaxFormula,
@@ -370,7 +371,7 @@ export function setAggregateProcedureItems(
     });
   }
 
-  const basicAggregateStep = findStepByLabel(result.steps, "기본공제");
+  const basicAggregateStep = findTransferStep(result.steps, "basic_deduction");
   if (basicAggregateStep) {
     items.set("basicDeductionAggregate", {
       label: "기본공제 배분 (다건)",

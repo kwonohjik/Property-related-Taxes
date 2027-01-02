@@ -293,6 +293,7 @@ export function computeAggregateOnce(
   ].join("");
   steps.push({
     label: "기본공제",
+    stepKey: "basic_deduction",
     formula: `${basicDeductionFormula(annualLimit, input.annualBasicDeductionUsed, totalBasicDeduction - longResidenceTotal, longResidenceTotal)} = ${totalBasicDeduction.toLocaleString("ko-KR")} (${BASIC_DEDUCTION_ALLOCATION_LABEL[allocationAxis]} 배분)${basicDeductionTieNote}`,
     amount: totalBasicDeduction,
     legalBasis: TRANSFER.BASIC_DEDUCTION,

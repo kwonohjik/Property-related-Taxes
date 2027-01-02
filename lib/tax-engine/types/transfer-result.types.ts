@@ -249,6 +249,11 @@ export interface TransferTaxResult {
    */
   lthdTable2OneHouseAxis?: boolean;
   /**
+   * 장특에 **실제로 적용한 공제표**(§95② 표1·표2) — 엔진이 보유·거주분을 낸 경로가 싣는다. 있으면 표시 계층은
+   * sub-step 존재로 추정하지 않는다(`lthd-split-display.ts` `isTable2Applied`). 재개발·겸용·다필지와 옛 이력에는 없다.
+   */
+  lthdAppliedTable?: "table1" | "table2";
+  /**
    * 이 자산에 푼 다주택 중과 판정(`resolveSurchargeApplication`) echo — 짝 부수토지 카드가 그대로 따른다(`toHouseVerdict` · `appurtenant-card-surcharge.ts`).
    * 재판정하지 않고 싣는다(이중 진실 금지).
    */

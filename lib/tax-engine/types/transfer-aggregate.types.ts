@@ -481,6 +481,8 @@ export interface PerPropertyBreakdown
   ruralSurtaxDelayedPenalty?: import("../transfer-tax-rural-surtax-penalty").RuralSurtaxDelayedPenaltyDetail;
   /** US-29 — 건별 지방소득세 가산세(지방세기본법 §53~§55). 단건 엔진이 자산 결과에 산정한 값 */
   localIncomePenalty?: import("../transfer-tax-local-income-penalty").LocalIncomePenaltyDetail;
+  /** 자산에 적용한 장특 공제표 — 단건 `TransferTaxResult.lthdAppliedTable` 그대로(옛 이력 없음). */
+  lthdAppliedTable?: "table1" | "table2";
   /** 건별 세부 계산 steps (단건 엔진에서 생성) */
   steps: CalculationStep[];
   /**

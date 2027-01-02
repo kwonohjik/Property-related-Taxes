@@ -166,7 +166,7 @@ export function handleMultiParcelBranch(
     })
     .join("");
   steps.push({ label: "양도차익 합계", formula: mpGainFormula, amount: mpTaxableGain, legalBasis: TRANSFER.TRANSFER_GAIN });
-  steps.push({ label: "장기보유특별공제 합계", formula: mpResult.nblPartLthd?.formula ?? "필지별 합산", amount: mpLtd, legalBasis: TRANSFER.LONG_TERM_DEDUCTION, sub: true });
+  steps.push({ label: "장기보유특별공제 합계", stepKey: "lthd_parcels_total", formula: mpResult.nblPartLthd?.formula ?? "필지별 합산", amount: mpLtd, legalBasis: TRANSFER.LONG_TERM_DEDUCTION, sub: true });
   steps.push({ label: "양도소득금액 합계", formula: `${mpTaxableGain.toLocaleString("ko-KR")} - ${mpLtd.toLocaleString("ko-KR")}`, amount: mpTransferIncome });
 
   const mpBasicDeduction = input.skipBasicDeduction
@@ -175,7 +175,7 @@ export function handleMultiParcelBranch(
   const mpTaxBase = Math.max(0, mpTransferIncome - mpBasicDeduction);
   // 집계가 skipBasicDeduction으로 부르면 단계를 넣지 않는다 — 일반(`transfer-tax-income-steps.ts`)·재개발 경로와 같다(결과뷰 리뷰 후속 4번).
   if (!input.skipBasicDeduction) {
-    steps.push({ label: "기본공제", formula: `${mpBasicDeduction.toLocaleString("ko-KR")}`, amount: mpBasicDeduction, legalBasis: TRANSFER.BASIC_DEDUCTION });
+    steps.push({ label: "기본공제", stepKey: "basic_deduction", formula: `${mpBasicDeduction.toLocaleString("ko-KR")}`, amount: mpBasicDeduction, legalBasis: TRANSFER.BASIC_DEDUCTION });
   }
   steps.push({ label: "과세표준", formula: `${mpTransferIncome.toLocaleString("ko-KR")} - ${mpBasicDeduction.toLocaleString("ko-KR")}`, amount: mpTaxBase, legalBasis: TRANSFER.TAX_BASE_CALC });
 

@@ -221,6 +221,7 @@ export function pushRentalTaxStageSteps(a: RentalTaxStageStepsArgs): {
   if (surchargeLthdNotice) {
     steps.push({
       label: "장기보유특별공제 배제 — 다주택 중과",
+      stepKey: "lthd_excluded",
       formula: surchargeLthdNotice,
       amount: 0,
       legalBasis: rentalSurchargeLthdExcluded(effectiveInput.transferDate).basis,
