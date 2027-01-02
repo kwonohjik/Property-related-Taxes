@@ -23,7 +23,8 @@ import {
   selectStockAggregateCandidates,
   enterStockAggregate,
 } from "@/lib/calc/stock-aggregate-entry";
-import { extractStockSecurityName, extractStockTransferDate } from "@/lib/storage/title-generator";
+import { extractStockSecurityName, formatDate } from "@/lib/storage/title-generator";
+import { stockRecordTransferDate } from "@/lib/calc/cross-104-5-history";
 import { useStockTransferStore } from "@/lib/stores/calc-wizard-stock-store";
 
 interface Props {
@@ -37,7 +38,7 @@ interface Props {
 function stockItemLabel(record: CalculationRecord): string {
   const input = (record.inputData ?? {}) as Record<string, unknown>;
   const name = extractStockSecurityName(input);
-  const date = extractStockTransferDate(input);
+  const date = formatDate(stockRecordTransferDate(record)); // 과세연도 판정과 같은 날짜
   if (name && date) return `${name} (양도 ${date})`;
   return name ?? (date ? `양도 ${date}` : "종목 미상");
 }

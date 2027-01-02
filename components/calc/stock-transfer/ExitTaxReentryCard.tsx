@@ -8,11 +8,14 @@
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import { CurrencyInput } from "@/components/calc/inputs/CurrencyInput";
+import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { DateInput } from "@/components/ui/date-input";
 import type { StockTransferFormData } from "@/lib/stores/calc-wizard-stock-form-types";
 import { exitTaxReentryBlockedReason } from "@/lib/calc/stock-exit-tax-reentry-form";
 import { isExitTaxReentryCardVisible } from "@/lib/calc/stock-exit-tax-reentry-form";
+import { isReentryStudyFieldVisible } from "@/lib/calc/stock-exit-tax-reentry-form";
 import { previewExitTaxReentry } from "@/lib/calc/stock-exit-tax-reentry-form";
+import { STOCK_EXIT_TAX_2027 as X } from "@/lib/tax-engine/legal-codes/stock-exit-tax-2027";
 import { exitTaxReentryMessage } from "@/lib/tax-engine/stock-transfer/stock-exit-tax-reentry";
 
 interface Props {
@@ -30,7 +33,7 @@ export function ExitTaxReentryCard({ form, onChange }: Props) {
       checked={form.exitTaxReentryOn}
       onCheckedChange={(v) => onChange({ exitTaxReentryOn: v })}
       title="국외전출세를 납부한 주식 (소득세법 §118의17⑤)"
-      description="출국할 때 이 주식에 국외전출세를 납부했고, 출국일부터 5년이 지난 뒤 2027.1.1. 이후에 다시 입국했으면 켜세요 — 실제 양도가액이 출국 당시 양도가액 이상이면 출국 당시 양도가액을 취득가액으로 합니다"
+      description="출국할 때 이 주식에 국외전출세를 납부했고, 출국일부터 5년(국외유학이면 10년)이 지난 뒤 2027.1.1. 이후에 다시 입국했으면 켜세요 — 실제 양도가액이 출국 당시 양도가액 이상이면 출국 당시 양도가액을 취득가액으로 합니다"
       // 이미 켠 상태는 언제나 끌 수 있어야 한다 — 범위 밖 사유는 아래 문장과 ⑧이 말한다
       disabled={blocked !== null && !form.exitTaxReentryOn}
       disabledReason={blocked ?? undefined}
@@ -52,6 +55,27 @@ export function ExitTaxReentryCard({ form, onChange }: Props) {
             data-field="exitTaxReentryEntryDate"
           />
         </FieldCard>
+        {isReentryStudyFieldVisible(form) && (
+          <FieldCard
+            label="유학으로 출국했나요?"
+            required
+            field="exitTaxReentryStudyAbroad"
+            hint={`유학이면 기간이 5년이 아니라 10년입니다(${X.DEFERRAL_TERM_118_16_2}). 유학은 외국의 교육·연구·연수기관에서 6개월 이상 수학·연구·연수하는 것입니다(${X.STUDY_ABROAD_REG_2_1}). 출국한 뒤에 시작한 유학도 해당하는지는 확인 필요입니다`}
+          >
+            <RadioCardGroup<"yes" | "no">
+              name="exitTaxReentryStudyAbroad"
+              tone="amber"
+              layout="inline"
+              value={form.exitTaxReentryStudyAbroad}
+              onChange={(v) => onChange({ exitTaxReentryStudyAbroad: v })}
+              aria-label="유학 출국 여부"
+              options={[
+                { value: "yes", label: "유학", testId: "et-reentry-study-yes" },
+                { value: "no", label: "유학 아님", testId: "et-reentry-study-no" },
+              ]}
+            />
+          </FieldCard>
+        )}
         <CurrencyInput
           label="출국 당시 1주당 양도가액"
           required

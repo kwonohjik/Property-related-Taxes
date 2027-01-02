@@ -43,7 +43,7 @@ const SECTION_94_3_MARKETS: ReadonlySet<StockTransferFormData["marketType"]> = n
   "unlisted",
 ]);
 
-type OtherAssetScopeForm = Pick<
+export type OtherAssetScopeForm = Pick<
   StockTransferFormData,
   "marketType" | "isQualifyingBlockShareholder" | "isHeavyRealEstateForRate"
 > & { otherAssetKind?: StockTransferFormData["otherAssetKind"] };

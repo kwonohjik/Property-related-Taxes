@@ -27,6 +27,7 @@ import {
 import { useCallback, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { BlockShareholderPriorTransferModal } from "./BlockShareholderPriorTransferModal";
+import { totalSaleShares } from "@/lib/calc/stock-prior-transfer-lookup";
 import {
   computeCumulativeTransferRatioPercent,
   type BlockShareholderAggregation,
@@ -36,6 +37,11 @@ import { STOCK_BLOCK_SHAREHOLDER } from "@/lib/tax-engine/legal-codes/stock-bloc
 import { isRaMokNetAssetOnly } from "@/lib/tax-engine/stock-transfer/net-asset-only-basis";
 import { usesUnlistedSupplementaryValuation } from "@/lib/tax-engine/stock-transfer/supplementary-valuation-market";
 import { effectiveTransferDate, type EffectiveTransferDateFields } from "@/lib/calc/stock-effective-transfer-date";
+import { asksBlockShareholderCrossingDate } from "@/lib/calc/stock-effective-transfer-date";
+import { earliestSaleDate } from "@/lib/calc/stock-effective-transfer-date";
+import { BLOCK_SHAREHOLDER_CROSSING_GATE_FAILED } from "@/lib/tax-engine/stock-transfer/block-shareholder-gate";
+import { ownHalfSoldBeforeCrossing } from "@/lib/calc/stock-block-shareholder-dates";
+import { blockShareholderDateConflict } from "@/lib/calc/stock-block-shareholder-dates";
 import { isBlockShareholderInputShown } from "@/lib/calc/stock-other-asset-scope";
 import { isNblRatioInputShown } from "@/lib/calc/stock-other-asset-scope";
 
@@ -64,7 +70,7 @@ interface OtherAssetBlockProps {
     | "shareCount"
     | "totalIssuedShares"
   > &
-    EffectiveTransferDateFields; // 분할 모드 양도일 = 가장 이른 매도 lot 일자
+    EffectiveTransferDateFields; // 분할 모드 양도일 = 가장 이른 매도 lot 일자 · 다목이면 50% 도달일
   /** 세무사 모드 의뢰인 격리 — 이력 후보 필터 축 */
   activeClientId?: string | null;
   onChange: (patch: Partial<StockTransferFormData>) => void;
@@ -78,8 +84,17 @@ function pctToRatio(v: string): number | undefined {
 
 export function OtherAssetBlock({ form, onChange, activeClientId }: OtherAssetBlockProps) {
   const [lookupOpen, setLookupOpen] = useState(false);
-  // 분할 모드는 가장 이른 매도 lot 일자 — ④가 엔진에 싣는 양도일과 같은 leaf
+  // 분할 모드는 가장 이른 매도 lot 일자(다목이면 50% 도달일) — ④가 엔진에 싣는 양도일과 같은 leaf
   const effTransferDate = effectiveTransferDate(form);
+  const asksCrossingDate = asksBlockShareholderCrossingDate(form);
+  const dateConflict = blockShareholderDateConflict(form); // ⑧과 같은 판정
+  /** 50% 도달 뒤에 처음 팔았는가 — 그 양도시기는 조문이 정하지 않는다 */
+  const soldOnlyAfterCrossing =
+    !dateConflict &&
+    asksCrossingDate &&
+    !!form.blockShareholderCrossingDate &&
+    form.blockShareholderCrossingDate < effTransferDate;
+  const ownHalfSoldDate = ownHalfSoldBeforeCrossing(form);
 
   /**
    * 자동 채움 이후 **사용자가 값을 고치면 출처 배지를 지운다**(`history-lookup-modal` 규약).
@@ -175,7 +190,8 @@ export function OtherAssetBlock({ form, onChange, activeClientId }: OtherAssetBl
 
       const ratioPct = computeCumulativeTransferRatioPercent(
         agg.priorShareCount,
-        cur(form.shareCount),
+        // 분할 모드에는 폼 전체의 주식수 칸이 없다
+        form.lotsMode === "split" ? totalSaleShares(form.transferLots) : cur(form.shareCount),
         cur(form.totalIssuedShares),
       );
 
@@ -185,7 +201,11 @@ export function OtherAssetBlock({ form, onChange, activeClientId }: OtherAssetBl
         priorAcquisitionPrice: String(agg.priorAcquisitionPrice),
         priorExpenses: String(agg.priorExpenses),
         priorShareCount: String(agg.priorShareCount),
-        aggregationFirstTransferDate: agg.aggregationFirstTransferDate,
+        // 분할이면 이번 매도 건이 앞 회차보다 이를 수 있다
+        aggregationFirstTransferDate:
+          form.lotsMode === "split"
+            ? ([agg.aggregationFirstTransferDate, earliestSaleDate(form.transferLots)].filter(Boolean).sort()[0] ?? "")
+            : agg.aggregationFirstTransferDate,
         priorMajorShareholderTax: String(agg.priorMajorShareholderTax),
         blockShareholderSourceIds: agg.sourceIds,
         ...(ratioPct !== undefined
@@ -193,7 +213,7 @@ export function OtherAssetBlock({ form, onChange, activeClientId }: OtherAssetBl
           : {}),
       });
     },
-    [form.shareCount, form.totalIssuedShares, onChange],
+    [form.lotsMode, form.transferLots, form.shareCount, form.totalIssuedShares, onChange],
   );
 
   /** 게이트 미리보기 — 4칸이 다 차야 의미가 있다. 한쪽만으로 추정하지 않는다. */
@@ -305,17 +325,13 @@ export function OtherAssetBlock({ form, onChange, activeClientId }: OtherAssetBl
               value={form.cumulativeTransferRatio}
               onChange={(v) => onChangeResettingBadge({ cumulativeTransferRatio: v })}
             />
-            <p className="mt-1 text-caption text-muted-foreground">
-              여러 번 나누어 양도했다면 양도일은 본인과 기타주주의 양도분이 주식등 합계액의 50% 이상이 되는 날입니다.
-              양도가액은 회차마다 실제로 양도한 날의 가액으로 합니다.{" "}
-              <LawArticleModal legalBasis={STOCK_BLOCK_SHAREHOLDER.TRANSFER_TIMING_162_1_10} label="영§162①10" />
-            </p>
           </FieldCard>
 
           {/* 합산창 — 최초 양도일 (영 §158② 후단) */}
           <FieldCard
             label="합산기간 최초 양도일"
             required
+            field="aggregationFirstTransferDate"
             hint="영 §158② — 양도일부터 소급 3년 내에 과점주주가 양도한 주식을 합산한다. 이 날짜가 3년을 넘으면 누적비율이 50% 이상이어도 다목은 성립하지 않는다. 위 부동산등 비율·소유비율도 이 날 현재 값이다."
           >
             <DateInput
@@ -323,6 +339,38 @@ export function OtherAssetBlock({ form, onChange, activeClientId }: OtherAssetBl
               onChange={(v) => onChangeResettingBadge({ aggregationFirstTransferDate: v })}
             />
           </FieldCard>
+
+          {/* 양도시기 — 누적 양도가 50% 이상이 된 날 (영 §162①10호) */}
+          {asksCrossingDate ? (
+            <FieldCard
+              label="누적 양도가 50% 이상이 된 날"
+              required
+              field="blockShareholderCrossingDate"
+              hint="과점주주 전원이 판 주식을 더해 50% 이상이 된 날입니다. 그 전에 판 주식도 이 날 양도한 것으로 보고, 양도가액은 실제로 판 날의 가액으로 합니다."
+              trailing={
+                <LawArticleModal legalBasis={STOCK_BLOCK_SHAREHOLDER.TRANSFER_TIMING_162_1_10} label="영§162①10호" />
+              }
+              warning={
+                soldOnlyAfterCrossing
+                  ? "50%를 넘긴 뒤 판 주식의 양도시기는 확인 필요입니다. 본인의 첫 매도일을 양도시기로 봅니다."
+                  : ownHalfSoldDate
+                    ? `본인이 판 주식만으로 ${ownHalfSoldDate}에 50% 이상입니다. 과점주주에게 판 주식이 없다면 이 날짜를 확인하세요.`
+                    : undefined
+              }
+            >
+              <DateInput
+                value={form.blockShareholderCrossingDate ?? ""}
+                onChange={(v) => onChange({ blockShareholderCrossingDate: v })}
+                data-testid="block-shareholder-crossing-date"
+              />
+            </FieldCard>
+          ) : (
+            <p className="text-xs text-slate-600 dark:text-slate-400" data-testid="block-shareholder-crossing-note">
+              주식을 여러 번 나누어 판 과점주주라면 양도일에는 누적 양도가 50% 이상이 된 날을 적습니다. 양도가액은 회차마다
+              실제로 판 날의 가액으로 합니다.{" "}
+              <LawArticleModal legalBasis={STOCK_BLOCK_SHAREHOLDER.TRANSFER_TIMING_162_1_10} label="영§162①10호" />
+            </p>
+          )}
 
           {/* Phase C — 기신고 이력에서 합산 (영 §158②) */}
           <ToneCard tone="sky" title="기신고분 합산 (영 §158②)">
@@ -439,8 +487,14 @@ export function OtherAssetBlock({ form, onChange, activeClientId }: OtherAssetBl
             </FieldCard>
           </ToneCard>
 
+          {dateConflict && (
+            <ToneCard tone="amber" title="입력한 날짜를 확인하세요">
+              <p className="text-xs" data-testid="block-shareholder-date-conflict">{dateConflict.message}</p>
+            </ToneCard>
+          )}
+
           {/* 게이트 판정 미리보기 — 엔진 leaf 단일 소스 */}
-          {gate && (
+          {gate && !dateConflict && (
             <ToneCard
               tone={gate.passed ? "emerald" : "amber"}
               title={
@@ -464,6 +518,8 @@ export function OtherAssetBlock({ form, onChange, activeClientId }: OtherAssetBl
                   <p className="mt-1">
                     {form.marketType === "other_asset" && !form.isHeavyRealEstateForRate
                       ? "시장 유형에서 상장·비상장을 선택해 §94①3호(주식) 세율로 계산하세요."
+                      : asksCrossingDate && effTransferDate > earliestSaleDate(form.transferLots)
+                      ? `${BLOCK_SHAREHOLDER_CROSSING_GATE_FAILED}.`
                       : "기타자산이 아니라 §94①3호(주식) 세율로 계산됩니다."}
                   </p>
                 </div>

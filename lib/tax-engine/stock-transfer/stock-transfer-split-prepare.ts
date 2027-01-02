@@ -11,6 +11,7 @@ import { createLotCapitalCursor } from "./lot-capital-adjustments";
 import { allocateLots } from "./lot-allocation";
 import { withSaleTotal } from "./lot-sale-amount";
 import { resolveSplitAcquisitionLots } from "./stock-split-acquisition-lots";
+import { blockShareholderSplitNotices } from "./block-shareholder-split-notices";
 import type { classifyStockTransfer } from "./stock-classification";
 import type { LotMatchingDetail, StockTransferInput, StockTransferResult } from "./types/stock-transfer.types";
 
@@ -34,7 +35,7 @@ export function prepareSplitLots(
   // ⓪ 분할 취득원가(영 §163①5호) — 의제취득일·자본조정·매칭보다 앞서 lot 단가를 확정한다
   const splitLots = resolveSplitAcquisitionLots(rawInput.acquisitionLots!, rawInput.acquisitionMode);
   const input: StockTransferInput = splitLots.details.length > 0 ? { ...rawInput, acquisitionLots: splitLots.lots } : rawInput;
-  const warnings: string[] = [];
+  const warnings: string[] = classification?.blockShareholderGate?.passed ? blockShareholderSplitNotices(input) : [];
   const appliedRules: StockTransferResult["appliedRules"] = [];
   const isMajorAndNonSME =
     !input.isSmallMediumEnterprise &&

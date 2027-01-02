@@ -175,6 +175,8 @@ export interface StockTransferFormData
   blockShareholderOwnershipRatio: string;
   /** 영 §158② 합산기간 **최초 양도일** (ISO YYYY-MM-DD) */
   aggregationFirstTransferDate: string;
+  /** 영 §162①10호 누적 양도가 50% 이상이 된 날 (ISO) — 분할 모드의 다목만 묻는다. body에는 `transferDate`로 실린다 */
+  blockShareholderCrossingDate: string;
   /** 영 §168② 「대주주로서 납부하였거나 납부할 세액」 (원 — 정수 문자열) */
   priorMajorShareholderTax: string;
   /** Phase C — 합산에 쓴 기신고 이력 id 배열. **엔진에 보내지 않는다**(출처 배지 전용) */
@@ -256,6 +258,7 @@ export interface StockTransferFormData
   exitTaxReentryDepartureDate: string;    // 출국일
   exitTaxReentryEntryDate: string;        // 재입국일
   exitTaxReentryPricePerShare: string;    // 원 — 출국 당시 1주당 양도가액
+  exitTaxReentryStudyAbroad: "" | "yes" | "no"; // 유학 출국 여부 — 5년 초과 10년 이내 재입국에서만 묻는다
 
   // ── 과세받은 증여재산가액 취득가액 가산·차감 (소득세법 시행령 §163⑩1호) ──
   //    노출·전송 = `lib/calc/stock-transfer-tax-api-taxed-gift.ts` · ⑤⑥⑧ = `lib/calc/stock-taxed-gift-163-10-form.ts`
@@ -534,7 +537,7 @@ export interface StockTransferFormData
   etHasFiledHoldingsReport: boolean;
   /** 보유현황 미신고 가산세 계산용 액면금액 합계 (원) */
   etTotalFaceValue: string;
-  /** [B-1②b] 5년 이내 미양도 재입국 거주자 §118의17①1호 (환급/취소 정보성) */
+  /** [B-1②b] 5년(국외유학이면 10년) 이내 미양도 재입국 거주자 §118의17①1호 (환급/취소 정보성) */
   etReenteredWithin5Years: boolean;
   /** [B-1②a] 납부유예 이자상당액 — 유예 일수 (§178의12③) */
   etDeferralInterestDays: string;

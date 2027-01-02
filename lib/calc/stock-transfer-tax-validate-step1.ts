@@ -32,6 +32,11 @@ import {
   DONOR_CONVERSION_STD_PRICE_REQUIRED_MESSAGE,
 } from "./stock-transfer-required-inputs";
 import { effectiveTransferDate } from "@/lib/calc/stock-effective-transfer-date";
+import { earliestSaleDate } from "@/lib/calc/stock-effective-transfer-date";
+import { isBlockShareholderCrossingDateMissing } from "@/lib/calc/stock-effective-transfer-date";
+import { BLOCK_SHAREHOLDER_CROSSING_DATE_REQUIRED } from "@/lib/calc/stock-effective-transfer-date";
+import { blockShareholderDateConflict } from "@/lib/calc/stock-block-shareholder-dates";
+import { BLOCK_SHAREHOLDER_CROSSING_GATE_FAILED } from "@/lib/tax-engine/stock-transfer/block-shareholder-gate";
 import { holdingRatioErrors } from "./stock-transfer-tax-validate-major";
 import { majorShareholderErrors } from "./stock-transfer-tax-validate-major";
 import { validateStockFamilyBusinessLots } from "./stock-transfer-tax-validate-family-business";
@@ -242,7 +247,9 @@ export function validateStep1Domestic(form: StockTransferFormData): StockValidat
     // 매도 건이 한 계산에 담길 수 없는 기간에 걸쳤는가 — 연도·대주주 기준 변경일은 이 칸에서 고친다
     //   (예정신고 기간은 신고 유형으로도 풀리므로 Step3 — ⑫와 같은 leaf)
     //   그래서 §105①의 호를 넘기지 않는다(예정신고 기간 축이 나오지 않는다)
-    for (const v of judgeSplitSalePeriods(splitSalePeriodFacts(form, undefined))) {
+    //   과점주주(다목)의 50% 도달일이 비었으면 보지 않는다 — 그 날을 알아야 어느 해의 양도인지 정해진다
+    const periods = isBlockShareholderCrossingDateMissing(form) ? [] : judgeSplitSalePeriods(splitSalePeriodFacts(form, undefined));
+    for (const v of periods) {
       errors.push({ field: "transferLots", message: splitSalePeriodMessage(v), severity: "error" });
     }
     // 자본조정 행이 덜 차면 아래 수량 검사도 그 행을 빼고 센다 — 원인을 먼저 알린다
@@ -476,6 +483,12 @@ export function validateStep1Domestic(form: StockTransferFormData): StockValidat
       });
     }
 
+    if (isBlockShareholderCrossingDateMissing(form)) {
+      errors.push({ field: "blockShareholderCrossingDate", message: BLOCK_SHAREHOLDER_CROSSING_DATE_REQUIRED, severity: "error" });
+    }
+    const dateConflict = blockShareholderDateConflict(form);
+    if (dateConflict) errors.push({ ...dateConflict, severity: "error" });
+
     /**
      * 영 §158② 기신고분 합산 축 — **음수·비수치 차단**.
      *
@@ -511,7 +524,8 @@ export function validateStep1Domestic(form: StockTransferFormData): StockValidat
     const firstDate = form.aggregationFirstTransferDate
       ? new Date(form.aggregationFirstTransferDate)
       : undefined;
-    if (transferDate && !Number.isNaN(transferDate.getTime()) && firstDate) {
+    // 날짜가 서로 맞지 않으면 요건을 판정하지 않는다 — 고칠 칸은 위 오류가 가리킨다
+    if (!dateConflict && transferDate && !Number.isNaN(transferDate.getTime()) && firstDate) {
       const gate = judgeBlockShareholderGate({
         realEstateRatio: parseF(form.blockShareholderRealEstateRatio) * 0.01,
         ownershipRatio: parseF(form.blockShareholderOwnershipRatio) * 0.01,
@@ -530,6 +544,12 @@ export function validateStep1Domestic(form: StockTransferFormData): StockValidat
             message:
               `§94①4 다목 요건 미충족(${labels}) — ` +
               "시장 유형에서 상장·비상장을 선택해 §94①3호(주식) 세율로 계산하세요.",
+            severity: "error",
+          });
+        } else if (form.lotsMode === "split" && transferDateStr > earliestSaleDate(form.transferLots)) {
+          errors.push({
+            field: "blockShareholderCrossingDate",
+            message: `${BLOCK_SHAREHOLDER_CROSSING_GATE_FAILED} (${labels})`,
             severity: "error",
           });
         } else {

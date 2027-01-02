@@ -34,6 +34,7 @@
 import type { CalculationRecord } from "@/lib/storage/types";
 import { isWithinAggregationWindow } from "@/lib/tax-engine/stock-transfer/block-shareholder-gate";
 import { parseIntOrUndef } from "./stock-transfer-tax-api-parse";
+import { earliestSaleDate } from "./stock-effective-transfer-date";
 
 // ============================================================
 // 공개 타입
@@ -122,8 +123,22 @@ function str(v: unknown): string {
   return typeof v === "string" ? v : "";
 }
 
+/** 매도 건 수량 합 — 분할 모드의 양도 주식수 */
+export function totalSaleShares(lots: readonly { shareCount: string }[] | undefined): number {
+  return (lots ?? []).reduce((sum, l) => sum + (parseIntOrUndef(l.shareCount) ?? 0), 0);
+}
+
+/** 분할로 계산한 이력의 매도 건 — 분할이 아니면 undefined */
+function splitSaleLots(input: Record<string, unknown>): { transferDate: string; shareCount: string }[] | undefined {
+  if (input.lotsMode !== "split" || !Array.isArray(input.transferLots)) return undefined;
+  return (input.transferLots as Record<string, unknown>[]).map((l) => ({
+    transferDate: isoDate(l?.transferDate),
+    shareCount: str(l?.shareCount),
+  }));
+}
+
 /**
- * 양도 주식수 — **2단 소스**로 읽는다.
+ * 양도 주식수 — 분할 이력은 매도 건 수량의 합, 그 밖은 **2단 소스**로 읽는다.
  *
  * | 순위 | 소스 | 형태 |
  * |---|---|---|
@@ -141,6 +156,9 @@ function resolveShareCount(
   result: Record<string, unknown>,
   input: Record<string, unknown>,
 ): number {
+  // 분할 결과의 `shareCount`는 1이다(금액이 매도 건 합계라 수량 칸을 쓰지 않는다)
+  const lots = splitSaleLots(input);
+  if (lots) return totalSaleShares(lots);
   const fromResult = num(result.shareCount);
   if (fromResult > 0) return fromResult;
   return parseIntOrUndef(str(input.shareCount)) ?? 0;
@@ -257,7 +275,9 @@ export function filterPriorStockTransferCandidates(
       continue;
     }
 
-    const dateStr = isoDate(input.transferDate);
+    // 분할 이력은 폼 전체의 양도일이 비어 있다. 이 날짜는 「합산기간 최초 양도일」로 쓰이므로 50% 도달일이 아니라 첫 매도일이다
+    const lots = splitSaleLots(input);
+    const dateStr = lots ? earliestSaleDate(lots) : isoDate(input.transferDate);
     const d = dateStr ? new Date(dateStr) : undefined;
     if (!d || Number.isNaN(d.getTime())) {
       warnings.push({

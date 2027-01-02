@@ -37,6 +37,8 @@ test("요건 충족 → 취득가액 500,000,000 (미리보기 · 본문 · 결�
   await fillDate(page, "출국일", ["2021", "06", "01"]);
   await fillDate(page, "재입국일", ["2027", "01", "02"]);
   await page.getByTestId("et-reentry-price").fill("500000");
+  // 5년 초과 10년 이내 재입국 — 유학이면 10년이라 유학 여부가 필수다(§118의16②)
+  await page.getByTestId("et-reentry-study-no").click();
   await expect(page.getByTestId("et-reentry-preview")).toContainText("출국 당시 양도가액 500,000,000원으로 계산했습니다");
   await expect(page.getByText("취득가액 (§118의17⑤ 출국 당시 양도가액)").first()).toBeVisible();
 
@@ -49,7 +51,7 @@ test("요건 충족 → 취득가액 500,000,000 (미리보기 · 본문 · 결�
   await page.getByRole("button", { name: "결과 보기" }).click();
   const res = await resP;
   expect(res.status(), await res.text()).toBe(200);
-  expect(res.request().postData()).toContain('"exitTaxReentry":{"departureDate":"2021-06-01","reentryDate":"2027-01-02","departurePricePerShare":500000}');
+  expect(res.request().postData()).toContain('"exitTaxReentry":{"departureDate":"2021-06-01","reentryDate":"2027-01-02","departurePricePerShare":500000,"studyAbroad":false}');
   const { result } = (await res.json()) as { result: Record<string, unknown> };
   expect(result.acquisitionPrice).toBe(500_000_000);
   await expect(page.getByTestId("et-reentry-result-card")).toContainText("적용 (소득세법 §118의17⑤)");

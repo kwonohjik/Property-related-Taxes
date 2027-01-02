@@ -81,6 +81,8 @@ export function resolveSplitRateResult(
   taxCategory: StockTransferResult["taxCategory"],
   isSME: boolean,
   opts: {
+    /** 이 계산의 양도일 — 세율표를 고른다(다목 분할은 50% 도달일이라 첫 매도일과 해가 다를 수 있다) */
+    transferDate: Date;
     /** ① 정산(의제취득일 전 매수 lot) — 있으면 단기·장기 안분을 그룹 순이익으로 한다(`settledGroupGains`) */
     clause1Settlement?: LotClause1Settlement;
     /** 다종목 통산에 참여한 혼합 종목의 통산 후 군별 소득금액 */
@@ -91,7 +93,7 @@ export function resolveSplitRateResult(
     shortDeduction?: number;
     /** 비과세 종목의 가상 산출세액을 낸다 — 단일 양도와 같은 echo(`applyStockTaxRate`의 `treatExemptAsTaxable`) */
     isExempt?: boolean;
-  } = {},
+  },
 ): { rate: RateCalcResult; mixedNote?: string } {
   const { clause1Settlement, partsAfterOffset } = opts;
   const groupGains = partsAfterOffset
@@ -102,7 +104,7 @@ export function resolveSplitRateResult(
   const splitTax = calcSplitModeTax(taxBase, lotDetail, taxCategory, isSME, groupGains, {
     total: opts.basicDeduction ?? 0,
     short: opts.shortDeduction,
-  }, opts.isExempt);
+  }, opts.isExempt, opts.transferDate);
   return {
     rate: {
       // 혼합이면 0 — 세율은 `mixedRateDetail`이 단기분·장기분으로 나눠 싣는다.
@@ -151,13 +153,16 @@ export function calcSplitModeTax(
   basic: { total: number; short?: number } = { total: 0 },
   /** 비과세 분류를 과세 세율로 본다 — 비과세는 대주주가 아니라 아래 단일 세율 갈래만 탄다 */
   treatExemptAsTaxable = false,
+  /** 세율표를 고를 양도일 — 없으면 첫 매도일 */
+  rateDate?: Date,
 ): SplitModeTaxResult {
   const totalGain = groupGains?.totalGain ?? lotDetail.totalGain;
   if (taxBase <= 0 || totalGain <= 0) {
     return { calculatedTax: 0, isMixedRate: false };
   }
-  // 분할 매도는 한 과세기간 안이라 어느 매도일로 골라도 세율표가 같다(`stock-split-sale-period-gate`)
-  const transferDate = lotDetail.matched[0].saleDate;
+  // 다목이 아닌 분할은 한 과세기간 안이라 어느 매도일로 골라도 세율표가 같다(`stock-split-sale-period-gate`).
+  // 다목은 50% 도달일이 양도시기라(영 §162①10호) 호출부가 그 날을 넘긴다.
+  const transferDate = rateDate ?? lotDetail.matched[0].saleDate;
 
   // §104①11호 가목 1) 단기 30%는 "**중소기업 외**의 법인의 주식등"에만 적용된다.
   //   ⇒ 단기/장기 구분이 세율을 가르는 경우는 **대주주 + 비중소기업**뿐이다.

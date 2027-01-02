@@ -634,7 +634,17 @@ export function CrossResult({ result, realEstateResult }: { result: CrossCalcRes
           />
           <Row label="2호 — 각 호별로 합산한 산출세액" value={won(result.clause2Tax)} strong={!applied1} />
           <div className="border-t border-violet-300/60 pt-1" />
-          <Row label="채택" value={`${applied1 ? "1호" : "2호"} · ${won(result.calculatedTax)}`} strong />
+          <Row
+            label="채택"
+            value={`${applied1 ? "1호" : "2호"} · ${won(applied1 ? result.clause1Tax : result.clause2Tax)}`}
+            strong
+          />
+          {(result.clause168_2Deducted ?? 0) > 0 && (
+            <>
+              <Row label="대주주로서 납부한 세액 차감 (영 §168②)" value={`-${won(result.clause168_2Deducted ?? 0)}`} />
+              <Row label="산출세액 (영 §168② 차감 후 · 10원 미만 절사)" value={won(result.calculatedTax)} strong />
+            </>
+          )}
         </dl>
       </div>
 

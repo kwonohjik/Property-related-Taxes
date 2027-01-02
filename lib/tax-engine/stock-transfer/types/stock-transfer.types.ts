@@ -489,6 +489,8 @@ export type StockTransferInput = {
     reentryDate: Date;
     /** 출국 당시 1주당 양도가액(§118의10① — 국외전출세 신고 금액, 원) */
     departurePricePerShare: number;
+    /** 유학으로 출국했는가(§118의16② — 5년이 아니라 10년). 5년 초과 10년 이내 재입국이면 필수 */
+    studyAbroad?: boolean;
   };
 
   // 양도가액 모드
@@ -1798,7 +1800,7 @@ export type StockTransferResult = StockLateFilingEcho & StockManualPenaltyEcho &
   exitTaxReentryDetail?: {
     applied: boolean;
     /** 적용하지 않은 사유 — `applied`면 없다 */
-    reason?: "within_5_years" | "before_2027" | "price_lower";
+    reason?: "within_5_years" | "within_10_years_study" | "before_2027" | "price_lower";
     departurePricePerShare: number;
     shareCount: number;
     /** 출국 당시 양도가액 중 양도분 = 1주당 금액 × 양도 주식수 */

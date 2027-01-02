@@ -20,11 +20,11 @@ import {
   normalizeStockFormData,
   type StockTransferFormData,
 } from "@/lib/stores/calc-wizard-stock-store";
-import { extractStockTransferDate } from "@/lib/storage/title-generator";
 import { stockFormPreliminaryDeadline } from "./stock-form-deadline";
 import { isForeignStockMarket } from "./stock-filing-type";
 import { computeStockAutoPriorPaid } from "./stock-prior-filed";
 import { extractTaxYear } from "./cross-104-5-history";
+import { stockRecordTransferDate } from "./cross-104-5-history";
 import type { AggregateCandidate } from "./aggregate-candidate";
 
 export type { AggregateCandidate };
@@ -46,11 +46,6 @@ export function canStockAggregateFromHistory(record: CalculationRecord): boolean
   if ((record.inputData as Record<string, unknown> | null)?.__multiStock === true) return false;
   // 과세연도를 못 뽑으면 「같은 과세연도」 요건 자체를 판정할 수 없다 → 진입시키지 않는다.
   return extractTaxYear(record) !== null;
-}
-
-/** 이력 record 의 양도일(정렬 키). 없으면 빈 문자열 — 정렬에서 맨 앞으로 간다. */
-function transferDateOf(record: CalculationRecord): string {
-  return extractStockTransferDate((record.inputData ?? {}) as Record<string, unknown>) ?? "";
 }
 
 /** 의뢰인(양도인) 동일성 — 개인 모드는 양쪽 null 이라 자동으로 같은 그룹이 된다 */
@@ -152,7 +147,8 @@ export function buildStockAggregateSession(
   records: CalculationRecord[],
 ): StockAggregateSession {
   const list = records.filter(canStockAggregateFromHistory);
-  const sorted = [...list].sort((a, b) => transferDateOf(a).localeCompare(transferDateOf(b)));
+  // 양도일이 없으면 빈 문자열이라 맨 앞으로 간다
+  const sorted = [...list].sort((a, b) => stockRecordTransferDate(a).localeCompare(stockRecordTransferDate(b)));
   const forms = sorted.map((r) => normalizeStockFormData(r.inputData ?? {}));
   if (forms.length === 0) {
     return { savedItems: [], formData: normalizeStockFormData({}), clearedFrom: [] };

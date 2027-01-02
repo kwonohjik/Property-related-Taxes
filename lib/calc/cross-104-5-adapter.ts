@@ -33,7 +33,7 @@ import type { Cross1045Input } from "@/lib/tax-engine/comparative-104-5-cross";
 import { isSec104_5LatterClauseInForceForTaxYear } from "@/lib/tax-engine/data/sec104-5-latter-clause-era";
 import { isSec104_5ReductionParenthesisInForceForTaxYear } from "@/lib/tax-engine/data/sec104-5-reduction-parenthesis-era";
 
-/** 한쪽 엔진에서 뽑아낸 §104⑤ 재료 */
+/** 한쪽 엔진에서 뽑아낸 §104⑤ 재료 — 세액은 모두 영 §168② 차감 **전** 금액이다 */
 export interface CrossSide {
   /** 그 엔진의 양도소득과세표준 합계 */
   taxBase: number;
@@ -48,6 +48,8 @@ export interface CrossSide {
    * ⚠️ 부동산은 `calculatedTaxByGroups`이지 `calculatedTax`가 아니다(후자는 이미 비교 후).
    */
   clause2Tax: number;
+  /** 영 §168② — 다목 주식 산출세액 안에서 이미 확정된 차감액. 없으면 키를 싣지 않는다 */
+  clause168_2Deducted?: number;
 }
 
 /** 어댑터 결과 — 재계산이 필요하면 `needsRecalc` */
@@ -123,6 +125,8 @@ export function otherAssetItemsOf(result: OtherAssetResult): StockTransferResult
   );
 }
 
+const deductedOf = (n: number | undefined) => ((n ?? 0) > 0 ? { clause168_2Deducted: n } : {});
+
 /**
  * 주식 이력 `resultData` → `CrossSide`.
  *
@@ -148,6 +152,7 @@ export function extractOtherAssetSide(resultData: Record<string, unknown>): Cros
           nblClauseTax: c.clause9Tax,
           // MAX 전 값 — 큰 쪽(`aggregatedTax`)은 부동산까지 합친 뒤 고른다
           clause2Tax: c.clause2Tax,
+          ...deductedOf(agg.totalClause168_2Deducted),
         },
       };
     }
@@ -165,16 +170,19 @@ export function extractOtherAssetSide(resultData: Record<string, unknown>): Cros
     };
   }
   if (r.basicDeductionGroup !== "real_estate_and_other_asset") return NOT_OTHER_ASSET;
+  // 결과의 호별 세액은 영 §168② 차감 후 금액이다 — 차감 전으로 되돌리고 차감액은 따로 싣는다
+  const gross = r.clause168_2Credit?.grossCalculatedTax;
   return {
     ok: true,
     side: {
       taxBase: r.taxBase,
       clause1TaxBase: r.clause1BucketTaxBase,
-      clause1Tax: r.clause1BucketTax,
+      clause1Tax: r.clause1BucketTaxBase > 0 ? (gross ?? r.clause1BucketTax) : r.clause1BucketTax,
       nblClauseTaxBase: r.clause9TaxBase,
-      nblClauseTax: r.clause9Tax,
+      nblClauseTax: r.clause9TaxBase > 0 ? (gross ?? r.clause9Tax) : r.clause9Tax,
       // 단건이라 §104⑤ 비교 자체가 없다 — 산출세액이 곧 2호다.
-      clause2Tax: r.calculatedTax,
+      clause2Tax: gross ?? r.calculatedTax,
+      ...deductedOf(r.clause168_2Credit?.deducted),
     },
   };
 }
@@ -207,6 +215,7 @@ export function buildCross1045Input(args: {
     clause8TaxBase: re.nblClauseTaxBase,
     clause9TaxBase: oa.nblClauseTaxBase,
     otherClausesTax,
+    ...deductedOf(oa.clause168_2Deducted),
     basicBrackets,
     nbl89Brackets,
     merge89AsSameAsset: isSec104_5LatterClauseInForceForTaxYear(taxYear),

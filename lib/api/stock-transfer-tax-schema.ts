@@ -380,6 +380,7 @@ export const stockTransferInputSchema = z.object({
       departureDate: z.string().date(),
       reentryDate: z.string().date(),
       departurePricePerShare: z.number().int().positive(),
+      studyAbroad: z.boolean().optional(),
     })
     .optional(),
 

@@ -413,7 +413,7 @@ describe("ST-83 오류 문구", () => {
 });
 
 describe("ST-85 나누어 양도할 때의 양도시기", () => {
-  const TIMING = "양도일은 본인과 기타주주의 양도분이 주식등 합계액의 50% 이상이 되는 날입니다";
+  const TIMING = "양도일에는 누적 양도가 50% 이상이 된 날을 적습니다"; // 단일 모드. 분할은 도달일 칸이 말한다
   const block = (o: Partial<StockTransferFormData>) => {
     const form = { ...createInitialStockFormData(), ...o };
     render(<OtherAssetBlock form={form} onChange={() => {}} />);

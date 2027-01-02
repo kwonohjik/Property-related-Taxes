@@ -22,6 +22,7 @@ import { finiteJson } from "@/lib/api/non-finite-guard";
 import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
 import { parseRatesFromMap } from "@/lib/tax-engine/transfer-tax";
 import { computeCross1045 } from "@/lib/tax-engine/comparative-104-5-cross";
+import { applyClause168_2 } from "@/lib/tax-engine/stock-transfer/stock-transfer-helpers";
 import { buildCross1045Input, type CrossSide } from "@/lib/calc/cross-104-5-adapter";
 import { amendment2027Notices } from "@/lib/tax-engine/data/amendment-2027-notice";
 import { stockAmendment2027Notices } from "@/lib/tax-engine/data/amendment-2027-notice";
@@ -34,6 +35,8 @@ const sideSchema = z.object({
   nblClauseTaxBase: z.number().int().min(0),
   nblClauseTax: z.number().int().min(0),
   clause2Tax: z.number().int().min(0),
+  /** 영 §168② 차감액 — 차감이 있는 다목 주식에만 실린다 */
+  clause168_2Deducted: z.number().int().min(0).optional(),
 });
 
 const bodySchema = z.object({
@@ -152,8 +155,11 @@ export async function POST(request: NextRequest) {
 
     const result = computeCross1045(input);
 
-    // 「현행(교차 미적용)」 = 두 계산기가 각각 낸 §104⑤2호의 단순합.
-    const currentSum = realEstate.clause2Tax + otherAsset.clause2Tax;
+    // 「현행(교차 미적용)」 = 두 계산기가 각각 낸 §104⑤2호의 단순합(영 §168② 차감 후).
+    // 차감이 있으면 주식 계산기가 낸 세액(10원 미만 절사)으로 더한다
+    const deducted = otherAsset.clause168_2Deducted ?? 0;
+    const otherAssetTax = deducted > 0 ? applyClause168_2(otherAsset.clause2Tax, true, deducted).calculatedTax : otherAsset.clause2Tax;
+    const currentSum = realEstate.clause2Tax + otherAssetTax;
     const lawChangeNotices = crossAmendmentNotices(rateDate, input.clause8TaxBase, input.clause9TaxBase);
 
     return finiteJson(

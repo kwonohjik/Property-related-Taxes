@@ -98,7 +98,8 @@ export const TRANSFER_EXIT_2027_ADDITIONS: VerificationRule[] = [
   {
     id: "TRANSFER.EXIT_TAX_DEFERRAL_TERM",
     citation: "소득세법 §118의16 ②",
-    keywords: ["국외전출자의 국외유학 등 대통령령으로 정하는 사유에 해당하는 경우에는 10년으로 한다"],
+    // 「이하 이 절에서 같다」 — §118의17①⑤의 「5년」도 유학이면 10년인 근거
+    keywords: ["국외전출자의 국외유학 등 대통령령으로 정하는 사유에 해당하는 경우에는 10년으로 한다", "이하 이 절에서 같다"],
     keywordMode: "ALL",
   },
   {

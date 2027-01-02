@@ -563,7 +563,7 @@ export function calculateExitTax(input: ExitTaxInput): ExitTaxResult {
   const totalTax = finalTax + localIncomeTax;
 
   // ──────────────────────────────────────────────────────────
-  // STEP 8.5: 재전입 환급 §118의17①1호 (5년 이내 미양도 재입국 거주자)
+  // STEP 8.5: 재전입 환급 §118의17①1호 (5년 — 국외유학이면 10년 — 이내 미양도 재입국 거주자)
   //   납부유예 중 → 유예 세액 취소 / 납부 완료 → 환급(미신고 가산세는 환급 제외 ③)
   // ──────────────────────────────────────────────────────────
   let reentryRefund: ExitTaxResult["reentryRefund"];

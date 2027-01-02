@@ -10,6 +10,7 @@ import {
   EXIT_TAX_REENTRY_START,
   exitTaxReentryIssue,
   exitTaxReentryScopeMessage,
+  isExitTaxReentryStudyAsked,
   judgeExitTaxReentry,
   type ExitTaxReentryDetail,
 } from "@/lib/tax-engine/stock-transfer/stock-exit-tax-reentry";
@@ -26,6 +27,7 @@ const FIELD_OF = {
   departureDate: "exitTaxReentryDepartureDate",
   reentryDate: "exitTaxReentryEntryDate",
   departurePricePerShare: "exitTaxReentryPricePerShare",
+  studyAbroad: "exitTaxReentryStudyAbroad",
 } as const;
 
 /** ⑤ 카드를 띄우는가 — 국내·기타자산 주식 ∧ 2027.1.1. 이후 양도(재입국이 그날 이후여야 하므로 그 전 양도는 해당할 수 없다) */
@@ -50,8 +52,24 @@ function isOn(form: Form): boolean {
   return form.exitTaxReentryOn === true && isExitTaxReentryCardVisible(form);
 }
 
+/** 유학 여부를 묻는 칸을 보이는가 — 답이 결과를 바꾸는 구간에서만 */
+export function isReentryStudyFieldVisible(form: Form): boolean {
+  return isExitTaxReentryStudyAsked({
+    departureDate: toOptionalDate(form.exitTaxReentryDepartureDate || undefined),
+    reentryDate: toOptionalDate(form.exitTaxReentryEntryDate || undefined),
+  });
+}
+
+/** 묻는 구간의 답만 읽는다 — 구간 밖에 남은 답은 쓰지 않고, 답이 없으면 undefined(⑧이 막는다) */
+function studyAbroadOf(form: Form): { studyAbroad?: boolean } {
+  return form.exitTaxReentryStudyAbroad && isReentryStudyFieldVisible(form)
+    ? { studyAbroad: form.exitTaxReentryStudyAbroad === "yes" }
+    : {};
+}
+
 function facts(form: Form) {
   return {
+    ...studyAbroadOf(form),
     departureDate: toOptionalDate(form.exitTaxReentryDepartureDate || undefined),
     reentryDate: toOptionalDate(form.exitTaxReentryEntryDate || undefined),
     departurePricePerShare: parseIntOrUndef(form.exitTaxReentryPricePerShare),
@@ -77,6 +95,7 @@ export function appendExitTaxReentryBody(body: Record<string, unknown>, form: Fo
     departureDate: form.exitTaxReentryDepartureDate,
     reentryDate: form.exitTaxReentryEntryDate,
     departurePricePerShare: parseIntOrUndef(form.exitTaxReentryPricePerShare),
+    ...studyAbroadOf(form),
   };
 }
 
@@ -98,7 +117,7 @@ export function previewExitTaxReentry(form: Form): ExitTaxReentryDetail | null {
   const price = shareCount ? actualTransferPrice(form, shareCount) : undefined;
   if (!shareCount || !price) return null;
   return judgeExitTaxReentry(
-    { departureDate: f.departureDate!, reentryDate: f.reentryDate!, departurePricePerShare: f.departurePricePerShare! },
+    { ...studyAbroadOf(form), departureDate: f.departureDate!, reentryDate: f.reentryDate!, departurePricePerShare: f.departurePricePerShare! },
     shareCount,
     price,
   );
