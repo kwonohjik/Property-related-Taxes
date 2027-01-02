@@ -69,7 +69,7 @@ export function landHoldingMonthsOf(landAcquisitionDate: Date | string, transfer
  */
 export function landResidenceCountsInRate(a: { useTable2: boolean; transferDate?: Date | string; appurtenantTable1Applied?: boolean }): boolean {
   if (!a.useTable2 || a.appurtenantTable1Applied) return false;
-  if (!a.transferDate) return true; // 양도일 미제공(겸용 경로는 2022 이후만) — 현행 표2로 본다(`calcLongTermRate`와 같은 규약)
+  if (!a.transferDate) return true; // 양도일 미제공(겸용 경로는 2022 이후만) — 현행 표2로 본다
   return !isLthdTable2HoldingOnlyEra(a.transferDate instanceof Date ? a.transferDate : parseISO(a.transferDate.slice(0, 10)));
 }
 

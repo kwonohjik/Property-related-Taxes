@@ -514,7 +514,7 @@ describe("calculateRentalHousingException — 미충족 시 applied=false", () =
         }),
       ],
     };
-    const result = calculateRentalHousingException(input, 100_000_000, 800_000_000, 10, 5, 5, 5, 1_200_000_000);
+    const result = calculateRentalHousingException(input, 100_000_000, 800_000_000, 10, 5, 5, 5, 1_200_000_000, false, undefined, new Date("2025-06-01"));
     expect(result.applied).toBe(false);
     expect(result.eligibility.passed).toBe(false);
   });
@@ -531,7 +531,7 @@ describe("calculateRentalHousingException — 미충족 시 applied=false", () =
         }),
       ],
     };
-    const result = calculateRentalHousingException(input, 100_000_000, 800_000_000, 10, 5, 5, 5, 1_200_000_000);
+    const result = calculateRentalHousingException(input, 100_000_000, 800_000_000, 10, 5, 5, 5, 1_200_000_000, false, undefined, new Date("2025-06-01"));
     expect(result.applied).toBe(true);
     expect(result.eligibility.periodPendingUnitIndexes).toEqual([0]);
   });

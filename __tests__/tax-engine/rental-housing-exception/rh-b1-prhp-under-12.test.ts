@@ -119,13 +119,13 @@ describe("RH-B1: PDF#1 사례 25 — anchor 17개 (원단위 toBe)", () => {
 
   // ─── anchor #2: 장기보유공제 표1 (26%) ───────────────────
   it("anchor #2: ltc_T1 (표1 26%) = 80,860,000", () => {
-    const { ltcTable1 } = calculateGain95BothTables(GAIN, HOLD_YEARS, LIVE_YEARS);
+    const { ltcTable1 } = calculateGain95BothTables(GAIN, HOLD_YEARS, LIVE_YEARS, new Date("2025-06-01"));
     expect(ltcTable1).toBe(LTC_T1);
   });
 
   // ─── anchor #3: gain95(표1) ───────────────────────────────
   it("anchor #3: gain95T1 = 230,140,000", () => {
-    const { gain95Table1 } = calculateGain95BothTables(GAIN, HOLD_YEARS, LIVE_YEARS);
+    const { gain95Table1 } = calculateGain95BothTables(GAIN, HOLD_YEARS, LIVE_YEARS, new Date("2025-06-01"));
     expect(gain95Table1).toBe(GAIN95_T1);
   });
 
@@ -160,7 +160,7 @@ describe("RH-B1: PDF#1 사례 25 — anchor 17개 (원단위 toBe)", () => {
     const result = calculateRentalHousingException(
       makePdf1Input(),
       GAIN, S, HOLD_YEARS, LIVE_YEARS,
-      RESIDENCE_HOLD_YEARS, RESIDENCE_LIVE_YEARS, 1_200_000_000,
+      RESIDENCE_HOLD_YEARS, RESIDENCE_LIVE_YEARS, 1_200_000_000, false, undefined, new Date("2025-06-01"),
     );
     expect(result.exemptGain).toBe(EXEMPT_GAIN);
   });
@@ -170,7 +170,7 @@ describe("RH-B1: PDF#1 사례 25 — anchor 17개 (원단위 toBe)", () => {
     const result = calculateRentalHousingException(
       makePdf1Input(),
       GAIN, S, HOLD_YEARS, LIVE_YEARS,
-      RESIDENCE_HOLD_YEARS, RESIDENCE_LIVE_YEARS, 1_200_000_000,
+      RESIDENCE_HOLD_YEARS, RESIDENCE_LIVE_YEARS, 1_200_000_000, false, undefined, new Date("2025-06-01"),
     );
     expect(result.appliedTable).toBe("table-1");
   });
@@ -180,7 +180,7 @@ describe("RH-B1: PDF#1 사례 25 — anchor 17개 (원단위 toBe)", () => {
     const result = calculateRentalHousingException(
       makePdf1Input(),
       GAIN, S, HOLD_YEARS, LIVE_YEARS,
-      RESIDENCE_HOLD_YEARS, RESIDENCE_LIVE_YEARS, 1_200_000_000,
+      RESIDENCE_HOLD_YEARS, RESIDENCE_LIVE_YEARS, 1_200_000_000, false, undefined, new Date("2025-06-01"),
     );
     expect(result.scenarioId).toBe("RH-B1");
   });
@@ -190,7 +190,7 @@ describe("RH-B1: PDF#1 사례 25 — anchor 17개 (원단위 toBe)", () => {
     const result = calculateRentalHousingException(
       makePdf1Input(),
       GAIN, S, HOLD_YEARS, LIVE_YEARS,
-      RESIDENCE_HOLD_YEARS, RESIDENCE_LIVE_YEARS, 1_200_000_000,
+      RESIDENCE_HOLD_YEARS, RESIDENCE_LIVE_YEARS, 1_200_000_000, false, undefined, new Date("2025-06-01"),
     );
     expect(result.formulaTrace.capApplied).toBe(false);
   });
@@ -235,7 +235,7 @@ describe("RH-B1: PDF#1 사례 25 — anchor 17개 (원단위 toBe)", () => {
     const result = calculateRentalHousingException(
       makePdf1Input(),
       GAIN, S, HOLD_YEARS, LIVE_YEARS,
-      RESIDENCE_HOLD_YEARS, RESIDENCE_LIVE_YEARS, 1_200_000_000,
+      RESIDENCE_HOLD_YEARS, RESIDENCE_LIVE_YEARS, 1_200_000_000, false, undefined, new Date("2025-06-01"),
     );
     expect(result.applied).toBe(true);
     expect(result.eligibility.passed).toBe(true);
@@ -244,7 +244,7 @@ describe("RH-B1: PDF#1 사례 25 — anchor 17개 (원단위 toBe)", () => {
 
   // ─── 표1 공제율 검증 (보조) ───────────────────────────────
   it("보조: 표1 공제율 = 0.26 (13년 × 2%)", () => {
-    const rate = calcTable1Rate(13);
+    const rate = calcTable1Rate(13, new Date("2025-06-01"));
     expect(rate).toBe(0.26);
   });
 });

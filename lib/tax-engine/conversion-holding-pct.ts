@@ -31,16 +31,18 @@ import { calcLongTermRate } from "./transfer-tax-mixed-use-inheritance";
  *
  * @param nonHousingYears 비주택으로 보유한 완성연수 (취득일 ~ 주거용 사용 개시일)
  * @param housingYears    주택으로 보유한 완성연수 (주거용 사용 개시일 ~ 양도일, §95⑥)
+ * @param transferDate    양도일 — 표1·표2 연혁 축
  */
 export function calcConversionHoldingPct(
   nonHousingYears: number,
   housingYears: number,
+  transferDate: Date,
 ): { table1Pct: number; table2HoldingPct: number; holdingPct: number; capped: boolean } {
   // Math.round는 정본의 소수 rate를 정수 분자로 되돌리는 변환일 뿐이다
   // (0.02·0.04 배수라 항상 정확한 정수 — 0~30년 전 구간 무오차 실증).
   // 금액 절사가 아니므로 "세법은 floor" 원칙과 무관하다.
-  const table1Pct = Math.round(calcLongTermRate(nonHousingYears, 0, false) * 100);
-  const table2HoldingPct = Math.round(calcLongTermRate(housingYears, 0, true) * 100);
+  const table1Pct = Math.round(calcLongTermRate(nonHousingYears, 0, false, false, transferDate) * 100);
+  const table2HoldingPct = Math.round(calcLongTermRate(housingYears, 0, true, false, transferDate) * 100);
   const raw = table1Pct + table2HoldingPct;
   return {
     table1Pct,

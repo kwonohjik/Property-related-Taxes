@@ -353,6 +353,7 @@ export function calcLongTermHoldingDeduction(
     const { table1Pct, table2HoldingPct, holdingPct, capped } = calcConversionHoldingPct(
       info.t1HoldingYears,
       info.t2HoldingYears,
+      input.transferDate,
     );
 
     // 거주분 — 표2 거주 8% 칸의 "(보유기간 3년 이상에 한정함)"은 **총 보유기간** 기준이다(V-4 확정).
@@ -363,7 +364,7 @@ export function calcLongTermHoldingDeduction(
     // 반대해석(주택 보유기간 기준)은 ⑤1호가 표2 보유기간 열에 주택 기간을 대입하는 점을 근거로 하나,
     // 명문 없이 공제를 8%p 줄이는 방향이라 채택하지 않는다. 예규·심판례는 2026-08-05 현재 0건.
     const totalHolding = calculateHoldingPeriod(input.acquisitionDate, input.transferDate);
-    const residencePct = totalHolding.years < 3 ? 0 : table2ResidencePct(residenceYears);
+    const residencePct = totalHolding.years < 3 ? 0 : table2ResidencePct(residenceYears, input.transferDate);
 
     const totalPct = holdingPct + residencePct;
     return {

@@ -399,8 +399,9 @@ export function landContributedExistingLthdRate(p: {
     const { table1Pct, table2HoldingPct, holdingPct, capped } = calcConversionHoldingPct(
       info.t1HoldingYears,
       info.t2HoldingYears,
+      p.transferDate,
     );
-    const residencePct = totalYears < 3 ? 0 : table2ResidencePct(p.residenceYears);
+    const residencePct = totalYears < 3 ? 0 : table2ResidencePct(p.residenceYears, p.transferDate);
     // 유추 적용이 표1(토지 전체 보유기간)보다 낮아지면 표1 — 1세대1주택이 아닌 사람보다 불리해질 근거가 없다
     // (구간마다 「3년 이상」 하한이 따로 걸리는 단기 사례 · 기본통칙 95-0…1 「큰 공제율」).
     const wholeTable1 = computeLthdRateSplit(totalYears, false, 0, 0, p.transferDate);
@@ -442,8 +443,8 @@ export function computeRightLthd(args: {
   isSuccessorRightToMoveIn: boolean;
   isOneHouseSingle: boolean;
   residencePeriodMonths: number;
-  /** 양도일 — 표2 연혁 축(2009~2020 양도분은 보유 연 8% 단일축). 미전달 = 현행 식 */
-  transferDate?: Date;
+  /** 양도일 — 표2 연혁 축(2009~2020 양도분은 보유 연 8% 단일축) */
+  transferDate: Date;
 }): RedevelopmentLthdResult {
   const {
     acquisitionDate,
@@ -682,7 +683,7 @@ export function redevUsesTable2(input: {
   /** `RedevelopmentLthdInput.carriedResidenceMonths`와 같은 값 */
   carriedResidenceMonths?: number;
   isSuccessorRightToMoveIn?: boolean;
-  transferDate?: Date;
+  transferDate: Date;
 }): boolean {
   const r = input.redevelopment;
   const months = {

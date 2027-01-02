@@ -220,7 +220,7 @@ export function pushRentalLthdDisplaySteps(
   }
   const holdingOnlyEra = isLthdTable2HoldingOnlyEra(transferDate);
   const holdPct = Math.round((holdingOnlyEra ? table2HoldingOnlyRate(holdYears) : table2HoldingColumnRate(holdYears)) * 100);
-  const resPct = holdingOnlyEra || holdYears < 3 ? 0 : table2ResidencePct(liveYears);
+  const resPct = holdingOnlyEra || holdYears < 3 ? 0 : table2ResidencePct(liveYears, transferDate);
   const totalPct = holdPct + resPct;
   const direct = !partsSplit && totalPct > 0 && housingLtd === applyRateFraction(housingGain, totalPct, 100);
   const residence = holdingOnlyEra

@@ -38,6 +38,8 @@ import {
 import { buildLthFormula } from "./DetailedStatementFormulaBuilders";
 import { lthdConversionFormulaTail, lthdConversionRowNote } from "./lthd-conversion-display";
 import { buildPerAssetWithFormula } from "./DetailedStatementHelpers";
+import { LTHD_TABLE2_SPLIT_TRANSFER_START } from "@/lib/tax-engine/data/lthd-table2-era";
+import { toOptionalDate } from "@/lib/api/date-coerce";
 import { findTransferStep } from "@/lib/tax-engine/transfer-step-key";
 import { LTHD_ANY_KEYS } from "@/lib/tax-engine/transfer-step-key";
 import type { StatementItem } from "./DetailedStatementConfig";
@@ -343,10 +345,12 @@ export function setLongTermDeductionItems(
     const hBasis = hT2 ? "소득세법 §95② 표2" : "소득세법 §95② 표1";
     const hHoldYears = h.holdingYears ?? Math.floor(totalHoldingMs / 12);
     const hResYears = h.residenceYears ?? (hT2 ? Math.floor(residenceMs / 12) : 0);
-    const hHoldRate = h.holdingDeductionRate ?? calcLongTermRate(hHoldYears, 0, hT2);
+    // 양도일이 없는 옛 결과는 2021~2027년 식으로 나눈다(`splitLtDeduction`과 같다)
+    const hRateDate = toOptionalDate(transferDate) ?? LTHD_TABLE2_SPLIT_TRANSFER_START;
+    const hHoldRate = h.holdingDeductionRate ?? calcLongTermRate(hHoldYears, 0, hT2, false, hRateDate);
     const hResRate =
       h.residenceDeductionRate ??
-      calcLongTermRate(hHoldYears, hResYears, hT2) - calcLongTermRate(hHoldYears, 0, hT2);
+      calcLongTermRate(hHoldYears, hResYears, hT2, false, hRateDate) - calcLongTermRate(hHoldYears, 0, hT2, false, hRateDate);
     const hSplit =
       h.holdingDeductionAmount !== undefined && h.residenceDeductionAmount !== undefined
         ? { holdingAmount: h.holdingDeductionAmount, residenceAmount: h.residenceDeductionAmount }

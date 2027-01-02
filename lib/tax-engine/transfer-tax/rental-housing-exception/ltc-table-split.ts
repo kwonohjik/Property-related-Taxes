@@ -24,7 +24,7 @@ import { resolveAppurtenantLandLthdRate, resolveAppurtenantLthdNoticeBasis } fro
  * 표1 — 일반 장기보유공제율
  * 양도일 시행본(2019-01-01 전 단계표, 이후 보유연수 × 2%·최대 30%), 최소 보유기간 3년
  */
-export function calcTable1Rate(holdYears: number, transferDate?: Date): number {
+export function calcTable1Rate(holdYears: number, transferDate: Date): number {
   return table1RateAt(holdYears, transferDate);
 }
 
@@ -72,7 +72,7 @@ export function calculateGain95BothTables(
   gain: number,
   holdYears: number,
   liveYears: number,
-  transferDate?: Date,
+  transferDate: Date,
 ): Gain95BothTables {
   const rateTable1 = calcTable1Rate(holdYears, transferDate);
   const rateTable2 = calcLongTermRate(holdYears, liveYears, true, false, transferDate);
@@ -159,7 +159,7 @@ function sameRate(a: number, b: number): boolean {
 export function calculateGain95BothTablesByParts(
   parts: RentalLthdParts,
   liveYears: number,
-  transferDate?: Date,
+  transferDate: Date,
 ): Gain95BothTablesByParts {
   // 토지 파트의 거주 연수 — 토지를 건물보다 나중에 취득했으면 토지 보유기간 중 거주(일반 경로 split 분기와 같은 leaf). 건물 파트는 자산 단위 그대로.
   const landLiveYears = parts.land.liveYears ?? liveYears;

@@ -171,9 +171,9 @@ describe("US-11 장기보유특별공제 표1 연혁 leaf", () => {
     expect([3, 4, 9, 10, 14, 15, 20].map((y) => table1RateAt(y, d))).toEqual([0.06, 0.08, 0.18, 0.2, 0.28, 0.3, 0.3]);
   });
 
-  it("양도일 생략은 현행(연 2%) — 종전 호출부와 같다", () => {
-    expect(table1RateAt(4)).toBe(0.08);
-    expect(calcLongTermRate(4, 0, false)).toBe(0.08);
+  it("2019년 이후 양도는 연 2%", () => {
+    expect(table1RateAt(4, new Date("2025-06-01"))).toBe(0.08);
+    expect(calcLongTermRate(4, 0, false, false, new Date("2025-06-01"))).toBe(0.08);
   });
 
   it("2008-01-01 경계: 전날은 3단계표(4년 10), 당일부터 8단계표(4년 12)", () => {

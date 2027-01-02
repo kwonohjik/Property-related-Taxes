@@ -28,7 +28,7 @@ export function earlierShareResidenceNotices(
     // 표2 대상이 될 수 있고 공제가 걸린 지분만 — 전액 비과세 · 2주택 이상 과세면 거주기간이 공제율에 닿지 않는다.
     const oneHouse = p.isPartialExempt === true || p.rentalHousingApplied === true || (item.isOneHousehold && item.householdHousingCount === 1);
     if (p.isExempt || !oneHouse || p.longTermHoldingDeduction <= 0) continue;
-    const pct = (months: number) => table2ResidencePct(Math.floor(months / 12));
+    const pct = (months: number) => table2ResidencePct(Math.floor(months / 12), item.transferDate);
     // 이 지분도 배우자 이월과세를 적용했으면 공제율에는 이 지분의 증여 전 거주도 들어간다.
     const carriedOver = p.carryoverTaxationDetail?.adoptedScenario === "A" || p.rentalHousingExceptionDetail?.spouseCarryoverApplied === true;
     const own = item.residencePeriodMonths + ((carriedOver && item.carryoverTaxation && spouseCarryoverRateResidence(item, item.carryoverTaxation)?.building) || 0);

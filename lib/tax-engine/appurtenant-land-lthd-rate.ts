@@ -36,7 +36,7 @@ export interface AppurtenantLandLthdRateInput {
   /** 1세대1주택 표2 **대상**인가(영 §159의4) — 호출부가 정한 술어를 그대로 받는다 */
   useTable2: boolean;
   /** 양도일 — 표2 연혁. 생략하면 현행 식(`calcLongTermRate` 계약) */
-  transferDate?: Date;
+  transferDate: Date;
 }
 
 export interface AppurtenantLandLthdRate {

@@ -52,18 +52,17 @@ export function calcLongTermRate(
    *   §104⑦ 각 호 자산     → 「**주택**(이에 딸린 토지 포함)」 **한정** — 상가분·비사토는 유지
    * 따라서 어느 사유가 걸리는지는 **호출부가 판단**해 넘긴다. 이 leaf는 결과만 받는다.
    */
-  lthdExcluded = false,
+  lthdExcluded: boolean,
   /**
    * 양도일 — 표2 **연혁**(OH-31, `data/lthd-table2-era.ts`). 2009-01-01~2020-12-31 양도분은 보유 연 8%
-   * (10년 80%) 단일축이라 거주분이 없다. 미제공이면 현행 식(보유 4% + 거주 4%) — 겸용주택 경로는
-   * 2022-01-01 이후 양도만 받으므로(`isMixedUseSplitTransfer`) 넘기지 않아도 값이 같다.
+   * (10년 80%) 단일축이라 거주분이 없다. **필수** — 빠뜨리면 2028 개정 표가 조용히 종전 율이 된다.
    * 2009-01-01 전(미지원)도 현행 식으로 계산하고 호출부가 고지한다.
    */
-  transferDate?: Date,
+  transferDate: Date,
 ): number {
   if (lthdExcluded) return 0;
   if (holdingYears < 3) return 0;
-  if (useTable2 && transferDate) {
+  if (useTable2) {
     const era = resolveLthdTable2Era(transferDate);
     if (era === "holding_8pct" || era === "holding_8pct_residence_2y") {
       return table2HoldingOnlyRate(holdingYears);

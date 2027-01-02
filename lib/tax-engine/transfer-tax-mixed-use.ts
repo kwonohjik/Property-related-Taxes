@@ -388,7 +388,7 @@ function calcMixedUseCore(
   if (usageChangeSurchargeNotice) for (const list of [warnings, lthdSpecialNotices]) list.push(usageChangeSurchargeNotice); // SR1225-136(결정 14) — 함께 양도 카드도 받는다
   // ⚠️ 상가분에는 `surchargeLthdExcluded`를 넘기지 않는다 — §104⑦의 대상은
   //    「주택(이에 딸린 토지 포함)」이라 상가건물·상가부수토지는 그 자산이 아니다.
-  const splitCommercialPart = buildCommercialPart(commercialGainSplit, isUnregistered);
+  const splitCommercialPart = buildCommercialPart(commercialGainSplit, transferDate, isUnregistered);
   // 상가 부수토지가 «건축물 부속토지»로 남는 경로(1동 · 주거 < 50% 1구 · 단서 · OH-17 1동) — 건축물 바닥면적 × §101② 배율 초과 비율(입력이 있을 때만 · 계획서 PR-A1·A3).
   const nblRate = resolveMixedNblRate(asset, transferDate); // NBL2611-C5 — 수용 의제·유예도 같은 자리에서(가산율 0 + deemedBusiness)
   const siteJudgement = resolveMixedCommercialSite(asset, derived.commercialLandArea, nblUnitWhole, wholeBuildingDeemedHouse, nblRate, oh17Dong);
@@ -399,9 +399,9 @@ function calcMixedUseCore(
     ? exemptCommercialPartAsHouse(splitCommercialPart, excessResult.nonBizRatio, laterLandExclusionCause !== null, extensionLand, oh17Dong, oh17SiteRatio)
     : undefined;
   // §106②2호(1구) — 비과세가 아니므로 상가 건물·잔여 토지는 그대로 과세하고 상가 토지분의 배율 초과 몫만 비사업용 토지로 옮긴다(`exemptCommercialPartAsHouse`와 다르다).
-  const unitCarve = nblUnitWhole ? carveCommercialLandForUnit(commercialGainSplit, excessResult.nonBizRatio, isUnregistered) : undefined;
+  const unitCarve = nblUnitWhole ? carveCommercialLandForUnit(commercialGainSplit, excessResult.nonBizRatio, transferDate, isUnregistered) : undefined;
   const siteCarve = !commercialAsHouse && siteJudgement.site && siteJudgement.site.nonBizRatio > 0
-    ? carveCommercialLandForUnit(commercialGainSplit, siteJudgement.site.nonBizRatio, isUnregistered)
+    ? carveCommercialLandForUnit(commercialGainSplit, siteJudgement.site.nonBizRatio, transferDate, isUnregistered)
     : undefined;
   // OH-17 · 1동 — 판정 echo에 비과세 한도와의 겹침(실제로 옮긴 비율)을 싣는다. 결과 산식·함께 양도 카드가 이 비율을 그대로 쓴다.
   const siteEcho = siteJudgement.site

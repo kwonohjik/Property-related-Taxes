@@ -444,7 +444,7 @@ export function applyRedevelopmentOverrides(
         ? "소득세법 §95② 본문 괄호 · §94①2호 · 시행령 §166⑤1호"
         : "소득세법 §95② · 시행령 §166⑤";
     }
-    ltItem.perAsset = buildRedevPerAssetForLthd(redev, subject, settlementDirection);
+    ltItem.perAsset = buildRedevPerAssetForLthd(redev, subject, settlementDirection, transferDate);
   }
 
   // 보유분/거주분 — 분기별 엔진 분해의 합. 신고서 표(`FilingFormTableRedevRows.ts`)와 같은 값이다.

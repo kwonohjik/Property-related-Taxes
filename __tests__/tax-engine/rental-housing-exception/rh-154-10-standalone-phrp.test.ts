@@ -257,7 +257,7 @@ describe("§154⑩ 표준 경로(I-5) — rentalUnits 0호인 시나리오 B", (
       HOLD_YEARS, LIVE_YEARS,
       1_200_000_000,
       false,
-      makeCtx(),
+      makeCtx(), new Date("2025-06-01"),
     );
     expect(result.applied).toBe(true);
     expect(result.eligibility.passed).toBe(true);
@@ -273,7 +273,7 @@ describe("§154⑩ 표준 경로(I-5) — rentalUnits 0호인 시나리오 B", (
       HOLD_YEARS, LIVE_YEARS,
       1_200_000_000,
       false,
-      makeCtx({ wasRegisteredRentalOrChildcare: false }),
+      makeCtx({ wasRegisteredRentalOrChildcare: false }), new Date("2025-06-01"),
     );
     expect(result.applied).toBe(false);
     expect(result.eligibility.passed).toBe(false);

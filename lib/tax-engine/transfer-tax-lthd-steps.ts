@@ -76,7 +76,7 @@ export interface LthdStepArgs {
    * 양도일 — 표2 연혁(OH-31). 2009~2020 양도분 표2는 보유 연 8%(80% 한도) **단일축**이라 산식 문구를
    * 「보유 N년×8%」로 쓰고 거주분 sub-step을 내지 않는다(거주분 공제율 개념이 없다).
    */
-  transferDate?: Date;
+  transferDate: Date;
   /**
    * 토지·건물 분리(split) 결과 — 있으면 문구를 **파트별**로 풀어 쓴다(Phase C, 표시 전용).
    * 공제 금액·율은 이미 파트별로 확정돼 있어 단일 공제율·건물 보유연수 하나로는 설명되지 않는다.
@@ -169,9 +169,9 @@ export function pushLongTermHoldingSteps(args: LthdStepArgs): "table1" | "table2
     // 분리취득이 아닌데 §98의2 공제율로 바꿨으면 거주분이 없다(겸용 파트 카드의 주택 부수토지). 분리취득은 파트 echo가 가른다.
     !(lthd982Applied && !splitDetail);
   // 2009~2020 양도분 표2 — 보유 연 8% 단일축(OH-31). 계산 축(`calcLongTermRate`)과 같은 leaf로 가른다.
-  const era = transferDate ? resolveLthdTable2Era(transferDate) : undefined;
+  const era = resolveLthdTable2Era(transferDate);
   const table2Era982 = era;
-  const singleAxisTable2 = isOneHouseSpecial && !conv && transferDate !== undefined && isLthdTable2HoldingOnlyEra(transferDate);
+  const singleAxisTable2 = isOneHouseSpecial && !conv && isLthdTable2HoldingOnlyEra(transferDate);
   // 보유분 공제율 — §95⑤이면 표1(비주택 기간) + 표2(주택 기간)의 합(40% 한도)이고,
   // 그 외 표2 경로는 총 보유기간 × 4%(단일축 시기는 × 8%, 80% 한도)다. sub-step 안분도 이 값을 기준으로 한다.
   const holdingPct = conv
@@ -185,7 +185,7 @@ export function pushLongTermHoldingSteps(args: LthdStepArgs): "table1" | "table2
     ? conv.residencePct
     : singleAxisTable2
       ? 0
-      : table2ResidencePct(residenceYearsForStep);
+      : table2ResidencePct(residenceYearsForStep, transferDate);
 
   // 표2 거주기간 열은 2년 이상부터다 — 2년 미만이면 「N년×4%」로 쓰지 않는다(합과 어긋난다).
   const residenceTerm =

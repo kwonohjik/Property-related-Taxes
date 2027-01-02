@@ -84,7 +84,11 @@ export function table2HoldingRateAt(transferDate: Date, holdingYears: number): n
 export const LTHD_TABLE2_RESIDENCE_MIN_YEARS = 2;
 
 /** 표2 거주분 공제율(정수 %) — 거주 2년 미만 0, 2년 이상 연 4%·40% 한도. 거주분 표시·분해가 이 값을 쓴다. */
-export function table2ResidencePct(residenceYears: number): number {
+export function table2ResidencePct(
+  residenceYears: number,
+  // 2027년까지는 값에 쓰지 않는다 — 2028 개정 표(PR-11)가 양도일로 가른다. 호출처가 빠뜨리지 않게 지금 필수화했다.
+  _transferDate: Date,
+): number {
   if (residenceYears < LTHD_TABLE2_RESIDENCE_MIN_YEARS) return 0;
   return Math.min(residenceYears * 4, 40);
 }

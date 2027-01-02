@@ -142,24 +142,24 @@ describe("S08-2 anchor — 표2 거주분은 2년 미만이면 0", () => {
 
 describe("S08-2 anchor — 정본 leaf calcLongTermRate · table2ResidencePct", () => {
   it("표2 거주분: 0·1년 = 0, 2년 8%, 3년 12%, 10년·15년 40%", () => {
-    expect(table2ResidencePct(0)).toBe(0);
-    expect(table2ResidencePct(1)).toBe(0);
-    expect(table2ResidencePct(2)).toBe(8);
-    expect(table2ResidencePct(3)).toBe(12);
-    expect(table2ResidencePct(10)).toBe(40);
-    expect(table2ResidencePct(15)).toBe(40);
+    expect(table2ResidencePct(0, new Date("2025-06-01"))).toBe(0);
+    expect(table2ResidencePct(1, new Date("2025-06-01"))).toBe(0);
+    expect(table2ResidencePct(2, new Date("2025-06-01"))).toBe(8);
+    expect(table2ResidencePct(3, new Date("2025-06-01"))).toBe(12);
+    expect(table2ResidencePct(10, new Date("2025-06-01"))).toBe(40);
+    expect(table2ResidencePct(15, new Date("2025-06-01"))).toBe(40);
   });
   it("calcLongTermRate 표2: 보유 3년 + 거주 1년 = 12%, 거주 2년 = 20%(보유 12 + 거주 8)", () => {
-    expect(calcLongTermRate(3, 1, true)).toBeCloseTo(0.12, 10);
-    expect(calcLongTermRate(3, 2, true)).toBeCloseTo(0.20, 10);
+    expect(calcLongTermRate(3, 1, true, false, new Date("2025-06-01"))).toBeCloseTo(0.12, 10);
+    expect(calcLongTermRate(3, 2, true, false, new Date("2025-06-01"))).toBeCloseTo(0.20, 10);
   });
   it("calcLongTermRate 표2: 보유 10년 + 거주 1년 = 40%, 거주 10년 = 80%", () => {
-    expect(calcLongTermRate(10, 1, true)).toBeCloseTo(0.40, 10);
-    expect(calcLongTermRate(10, 10, true)).toBeCloseTo(0.80, 10);
+    expect(calcLongTermRate(10, 1, true, false, new Date("2025-06-01"))).toBeCloseTo(0.40, 10);
+    expect(calcLongTermRate(10, 10, true, false, new Date("2025-06-01"))).toBeCloseTo(0.80, 10);
   });
   it("표1은 거주와 무관, 보유 3년 미만은 0", () => {
-    expect(calcLongTermRate(5, 5, false)).toBeCloseTo(0.10, 10);
-    expect(calcLongTermRate(2, 5, true)).toBe(0);
+    expect(calcLongTermRate(5, 5, false, false, new Date("2025-06-01"))).toBeCloseTo(0.10, 10);
+    expect(calcLongTermRate(2, 5, true, false, new Date("2025-06-01"))).toBe(0);
   });
 });
 

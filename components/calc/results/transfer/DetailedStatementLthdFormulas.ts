@@ -13,7 +13,7 @@
 
 import { lthdExclusionLabel } from "@/lib/tax-engine/legal-codes/transfer";
 import { TRANSFER_REDUCTION_ARTICLE } from "@/lib/tax-engine/legal-codes/transfer";
-import { isLthdTable2HoldingOnlyEra, table2ResidencePct } from "@/lib/tax-engine/data/lthd-table2-era";
+import { LTHD_TABLE2_SPLIT_TRANSFER_START, isLthdTable2HoldingOnlyEra, table2ResidencePct } from "@/lib/tax-engine/data/lthd-table2-era";
 import { toOptionalDate } from "@/lib/api/date-coerce";
 import { unsold982RateText } from "@/lib/tax-engine/transfer-reductions/unsold-hybrid-p4";
 import type { Unsold982LthdEcho } from "@/lib/tax-engine/transfer-reductions/unsold-hybrid-p4";
@@ -68,7 +68,8 @@ export function buildLthdFallbackFormulas(args: LthdFallbackArgs): LthdFallbackF
   const holdingYears = Math.floor(totalHoldingMs / 12);
   const residenceYears = Math.floor(residenceMs / 12);
   const holdingPct = Math.min(holdingYears * 4, 40);
-  const residencePct = table2ResidencePct(residenceYears);
+  const transferAt = toOptionalDate(transferDate);
+  const residencePct = table2ResidencePct(residenceYears, transferAt ?? LTHD_TABLE2_SPLIT_TRANSFER_START);
 
   // 배제 케이스(§95② 본문 괄호 — 미등기·분양권·승계입주권·§104⑦ 중과): 산식 대신 사유 표시
   const exclusionLabel =
@@ -77,7 +78,6 @@ export function buildLthdFallbackFormulas(args: LthdFallbackArgs): LthdFallbackF
       : undefined;
 
   // 2020.12.31. 이전 양도분 표2 — 보유기간별 연 8%(80% 한도) 한 열뿐: 보유분 전액·거주분 0 (엔진 sub-step이 없는 옛 이력).
-  const transferAt = toOptionalDate(transferDate);
   const holdingOnlyTable2 = useTable2 && transferAt !== undefined && isLthdTable2HoldingOnlyEra(transferAt);
 
   const holdingFormula = exclusionLabel

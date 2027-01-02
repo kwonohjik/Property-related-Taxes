@@ -42,9 +42,9 @@ export function isTable2HoldingOnlyEra(transferDate?: Date): boolean {
  * ⚠️ 보유기간(3년) 게이트는 여기 넣지 않는다. 표2 **대상**인지와 공제율이 0인지는 다른 축이고,
  *   §97의4 단서는 「표2 대상이면 가산하지 않는다」이지 「공제율이 있으면」이 아니다.
  */
-export function usesTable2(isOneHouseSingle: boolean, residenceYears: number, transferDate?: Date): boolean {
+export function usesTable2(isOneHouseSingle: boolean, residenceYears: number, transferDate: Date): boolean {
   if (!isOneHouseSingle) return false;
-  if (transferDate && resolveLthdTable2Era(transferDate) === "holding_8pct") return true;
+  if (resolveLthdTable2Era(transferDate) === "holding_8pct") return true;
   return residenceYears >= LTHD_TABLE2_RESIDENCE_MIN_YEARS;
 }
 
@@ -59,15 +59,15 @@ export function usesTable2(isOneHouseSingle: boolean, residenceYears: number, tr
  * @param isOneHouseSingle 1세대1주택 여부
  * @param residenceYears 거주 연수 (정수) — 표2 **대상 판정**용
  * @param rateResidenceYears 거주분 공제율에 쓰는 거주 연수 — 표2 **대상 판정**(`residenceYears`)과 갈릴 때만 준다(입주권: 인가 후 거주 제외).
- *   생략하면 같은 값. 표2 거주기간 열은 「2년 이상」부터라(§95② 표2) 공제율용 거주가 2년 미만이면 거주분은 0이다.
- * @param transferDate 양도일 — 표2 연혁 축. 생략하면 현행 식.
+ *   갈리지 않으면 `residenceYears`를 그대로 준다. 표2 거주기간 열은 「2년 이상」부터라(§95② 표2) 공제율용 거주가 2년 미만이면 거주분은 0이다.
+ * @param transferDate 양도일 — 표1·표2 연혁 축.
  */
 export function computeLthdRateSplit(
   years: number,
   isOneHouseSingle: boolean,
   residenceYears: number,
-  rateResidenceYears: number = residenceYears,
-  transferDate?: Date,
+  rateResidenceYears: number,
+  transferDate: Date,
 ): LthdRateSplit {
   if (years < 3) return { holding: 0, residence: 0, total: 0 };
 
