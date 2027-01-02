@@ -11,10 +11,7 @@
 import { TOTAL_BURDEN_TIE_NOTICE } from "./transfer-tax-104-5-after-reduction";
 import { buildBundleBurdenedGiftWhole } from "./transfer-tax-aggregate-burdened-gift";
 import { withCardAcquisitions } from "./transfer-tax-aggregate-burdened-gift";
-import {
-  parseRatesFromMap,
-  type CalculationStep,
-} from "./transfer-tax";
+import type { CalculationStep } from "./transfer-tax";
 import { mayHaveFiledLocalOnlyRelief } from "./transfer-amendment-2027";
 import { computeAmendment } from "./transfer-tax-amendment";
 import { resolveUnpaidTax } from "./transfer-tax-unpaid-tax";
@@ -53,6 +50,7 @@ import {
   sameDayTieGroups,
   sameDayReducibleRateGroups,
   tieSearchTruncated,
+  parsedRatesOnce,
   sameDayReducibleRatesDiffer,
   type TieCandidate,
   type AssetRecord,
@@ -176,7 +174,7 @@ export function computeAggregateOnce(
   });
 
   // M-4: 기본공제 배분 (미등기·exempt 제외)
-  const parsedRates = parseRatesFromMap(rates);
+  const parsedRates = parsedRatesOnce(rates);
   const annualLimit = parsedRates.basicDeductionRules.annualLimit;
   const availableThisCalc = Math.max(0, annualLimit - input.annualBasicDeductionUsed);
 
@@ -249,12 +247,16 @@ export function computeAggregateOnce(
   };
   const expanded = planOf(unitsOf);
 
-  /** M-4 배분부터 끝까지 — 동순위 순서(`TieCandidate`)만 바꿔 다시 돌릴 수 있게 감싼다. `steps`·`warnings`는 호출마다 사본이다. */
+  /**
+   * M-4 배분부터 끝까지 — 동순위 순서(`TieCandidate`)만 바꿔 다시 돌릴 수 있게 감싼다. `steps`·`warnings`는 호출마다 사본이다.
+   * `scoring`(순서 후보 평가)은 우열(`tieScoreOf`)에 쓰는 세액만 구한다 — 표시 전용(자산별 행 · 개정 고지 · 통산 고지)은 후보 수만큼 만들지 않는다.
+   */
   const finishWith = (
     { beforeTax, units, tieGroups }: ReturnType<typeof planOf>,
     { tieRank, reducibleRank }: TieCandidate,
     steps: CalculationStep[],
     warnings: string[],
+    scoring = false,
   ): AggregateTransferResult => {
   const allocation =
     allocationAxis === "PARTS_HIGHEST_RATE"
@@ -590,7 +592,7 @@ export function computeAggregateOnce(
 
   // 영 §167의2①1호 「같은 세율」의 판정 시점 — 통산 뒤 적용 세율로 읽으면 배분이 달라질 수 있는 신고만.
   // 1호 채택이면 바꾼 키로 다시 계산해 산출세액·결정세액·총 납부세액 중 하나라도 달라져야 한다.
-  const lossKeyNotice = lossKeys
+  const lossKeyNotice = lossKeys || scoring
     ? undefined
     : lossOffsetRateBasisNotice(assetRecords, assetApplied, { incomeAfterOffset, partIncomeAfterOffset }, input.crossLossOffsetExternal,
         comparedTaxApplied === "general"
@@ -598,8 +600,7 @@ export function computeAggregateOnce(
               const { result: alt } = withFilingReductionChoice(
                 beforeReductionChoice,
                 (cards) => computeAggregateOnce({ ...input, properties: [...cards] }, rates, carryoverOverrides, ratesByTransferDate, alternative),
-                (r) => r.determinedTax + r.localIncomeTax + r.ruralSurtax,
-                (r) => r.properties.map((p) => p.reductionType),
+                input.reductionPenaltyOf,
               );
               return alt.calculatedTax !== calculatedTax || alt.determinedTax !== determinedTaxBeforePenalty || alt.totalTax !== totalTax;
             }
@@ -629,7 +630,7 @@ export function computeAggregateOnce(
 
 
   // properties breakdown 조립 — 800줄 정책 분리(`transfer-tax-aggregate-property-breakdown.ts`)
-  const properties = buildPropertyBreakdowns({
+  const properties = scoring ? [] : buildPropertyBreakdowns({
     input,
     assetRecords,
     reductionBreakdown,
@@ -648,7 +649,7 @@ export function computeAggregateOnce(
     localGroupsAdopted: localChoice.comparedTaxApplied !== "general",
   });
 
-  const noticesRaw = aggregateLawChangeNotices(assetRecords, longResidence, reductionAmount > 0, reductionBreakdown, { ...m8Base, calculatedTax, perClause, incomeAfterOffset, partIncomeAfterOffset });
+  const noticesRaw = scoring ? undefined : aggregateLawChangeNotices(assetRecords, longResidence, reductionAmount > 0, reductionBreakdown, { ...m8Base, calculatedTax, perClause, incomeAfterOffset, partIncomeAfterOffset });
   // SR1225-85 — 자산별 완화 고지도 §104⑤1호가 채택되면 「비교했지만」 문장으로 바꾼다.
   const comparedSentence = decidedAfterReduction ? RELIEF_RATE_COMPARED_GENERAL_AFTER_REDUCTION_SENTENCE : RELIEF_RATE_COMPARED_GENERAL_SENTENCE;
   const noticesOut =
@@ -721,14 +722,15 @@ export function computeAggregateOnce(
     pickBasicUnitOrder({
       records: assetRecords, units: plan.units, tieGroups: plan.tieGroups, reducibleGroups: plan.reducibleGroups,
       rateFirst: input.sameDayEqualTaxOrder === "marginalRateThenAssetNumber",
-      evaluate: (c) => tieScoreOf(finishWith(plan, c, [...steps], [...warnings]), input.taxYear),
+      available: availableThisCalc, strategy: allocationAxis === "FIRST" ? "FIRST" : "EARLIEST_TRANSFER",
+      evaluate: (c) => tieScoreOf(finishWith(plan, c, [...steps], [...warnings], true), input.taxYear),
     });
   let chosen = { plan: expanded, best: bestOf(expanded) };
   // 순서 후보가 상한에 잘리면 펼친 후보가 자산 단위 배분을 담지 못할 수 있다 — 펼치지 않은 배분도 끝까지 계산해 더 유리하면 쓴다.
   if (expanded.units.partOf.size > 0 && tieSearchTruncated(expanded.tieGroups, expanded.reducibleGroups)) {
     const plan = planOf((rows) => ({ eligible: rows, partOf: new Map() }));
     const whole = { plan, best: bestOf(plan) };
-    const scoreOf = (c: typeof chosen) => tieScoreOf(finishWith(c.plan, c.best, [...steps], [...warnings]), input.taxYear);
+    const scoreOf = (c: typeof chosen) => tieScoreOf(finishWith(c.plan, c.best, [...steps], [...warnings], true), input.taxYear);
     if (beatsTieScore(scoreOf(whole), scoreOf(chosen))) chosen = whole;
   }
   return finishWith(chosen.plan, chosen.best, steps, warnings);

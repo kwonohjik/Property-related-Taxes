@@ -32,6 +32,8 @@ import { multiInputSchema } from "@/lib/api/transfer-tax-schema";
 import { toMultiEngineItem } from "./route-property-input";
 import type { TransferTaxInput } from "@/lib/tax-engine/transfer-tax";
 import { computePreliminaryFilingTaxes } from "@/lib/tax-engine/transfer-tax-preliminary-filing";
+import type { PreliminaryFilingTax, PreliminaryRuns } from "@/lib/tax-engine/transfer-tax-preliminary-filing";
+import { preliminaryPenaltyTotal } from "@/lib/tax-engine/transfer-tax-preliminary-penalty";
 import { copyReductionChoice } from "@/lib/tax-engine/transfer-reduction-choice";
 import { GB_BG_SELF_BUILT_NOTICE } from "@/lib/tax-engine/general-building-bg-penalty-signal";
 import { MULTI_SPLIT_CARRYOVER_ASSET_SCOPE_NOTICE } from "@/lib/calc/multi-transfer-support-messages";
@@ -43,6 +45,7 @@ import type { MultiMixedUseEchoes } from "../multi-mixed-use-expansion";
 import { aggregateCarryoverDebtAlone, carryoverDebtPreliminaryUnits, isCarryoverDebtItem } from "../multi-carryover-debt-units";
 import { toGbCarryoverUnits } from "../bundled-gb-carryover-units";
 import { attachGbCarryoverUnits } from "../bundled-gb-carryover-units";
+import { withStandaloneReductions } from "../multi-standalone-reduction";
 import { attachGbDonorBuiltEchoes } from "../bundled-gb-carryover-units";
 import { calculateTransferTax } from "@/lib/tax-engine/transfer-tax";
 import { resolveUnpaidTax } from "@/lib/tax-engine/transfer-tax-unpaid-tax";
@@ -174,7 +177,7 @@ export async function POST(request: NextRequest) {
   // ⑭ 일반건물 — 단건 route처럼 토지·건물 카드로 펼친다(`multi-gb-expansion.ts` · 계획서 multi-building-valuation-support 트랙 G).
   //    지분 분할 취득(`generalBuildingShares`)은 단건 지분 경로와 같은 지분 조각으로 펼친다(트랙 GS — 단건 `route.ts`와 같은 진입 조건·같은 총양도가).
   //    겸용주택도 여기서 펼친다(`multi-mixed-use-expansion.ts`) — 겸용 엔진이 거부하는 입력(2022.1.1. 전 양도 등)은 400이다.
-  const mixedEchoes: MultiMixedUseEchoes = { notices: [], bgDetailsByAsset: {} };
+  const mixedEchoes: MultiMixedUseEchoes = { notices: [], bgDetailsByAsset: {}, standaloneReductionByAsset: {} };
   let gbExpansion: MultiGbExpansion;
   try {
     gbExpansion = expandMultiGeneralBuildings(properties, (i) => {
@@ -254,11 +257,6 @@ export async function POST(request: NextRequest) {
     // 자산별 가산세 2-pass — 자산별 단건 엔진 호출 시 결정세액을 사전 계산해 주입.
     // 1차: 가산세 미주입 상태로 자산별 결정세액 산출.
     const computeFiling = (filing: AggregateTransferInput, units: typeof gbCarryoverUnits) => {
-      // 가산세가 있으면 병기 비교는 아래에서 가산세까지 바꾼 신고 전체로 한 번만 한다.
-      const { result: baseResult, chosen } = calculateTransferTaxAggregateWithUnits(filing, rates, ratesByTransferDate, units, !hasPenalty);
-      // 가산세 기준(예정신고 세액)도 이 신고가 채택한 감면으로 계산한다(조특법 §127⑦).
-      const preliminaryInputs = filing.properties.map((p, i) => copyReductionChoice(p, chosen[i])) as unknown as TransferTaxInput[];
-
       /**
        * 🔴 가산세 base는 **예정신고 세액**이다 — 집계 1차 pass의 자산별 standalone 값이 아니다(F03).
        *
@@ -271,28 +269,13 @@ export async function POST(request: NextRequest) {
        * 기본공제 배분 순서는 §103②이 「먼저 양도한 자산부터 순서대로」로 **명문화**했다.
        * 같은 날 양도한 건끼리는 공제로 세액이 가장 많이 줄어드는 건부터다(재일46014-1685) — 입력 순서와 무관하다.
        */
-      const preliminary = computePreliminaryFilingTaxes(
-        preliminaryInputs,
-        rates,
-        filing.annualBasicDeductionUsed,
-        filing.priorReductionUsage,
-        calculateTransferTax,
-        ratesByTransferDate,
-        // 일반건물 1건 = 예정신고 1건 — 카드 묶음을 한 번에 계산한다(`multi-gb-expansion.ts`).
-        // 이월과세 × 채무 인수분 자산은 카드 1장짜리 신고 단위 집계로(단건 `carryover-debt-route.ts`와 같은 계산 · 단건 엔진은 채무 키에서 멈춘다).
-        [
-          ...gbPreliminaryUnits(gbExpansion.cardUnits, data.taxYear, rates, ratesByTransferDate, units),
-          // 일반건물 카드(채무가 파트 카드에 실린다)는 위 물건 단위가 이미 계산한다 — 카드 하나만 따로 세면 그 물건의 신고가 쪼개진다.
-          ...carryoverDebtPreliminaryUnits(preliminaryInputs, data.taxYear, rates, ratesByTransferDate, new Set(gbExpansion.cardUnits.flat())),
-        ],
-      );
-
-      // 자산별 결정세액·미납세액 주입 후 2차 계산 (가산세 자산별 합산 반영).
-      const filingTaxes = filing.properties.map((_, idx) => preliminary.get(idx)?.determinedTax ?? baseResult.properties[idx]?.determinedTax ?? 0);
-      const enrichedProperties = filing.properties.map((p, idx) => {
-        const pre = preliminary.get(idx);
-        const breakdown = baseResult.properties[idx];
-        const determinedTax = filingTaxes[idx];
+      /** 예정신고 값을 가산세 입력에 주입한 자산 — 감면 조합의 가산세 비교와 2차 계산이 같은 주입을 쓴다. */
+      const enrich = (
+        p: TransferTaxItemInput,
+        pre: PreliminaryFilingTax | undefined,
+        breakdown?: { determinedTax: number; reductionAmount: number },
+      ): TransferTaxItemInput => {
+        const determinedTax = pre?.determinedTax ?? breakdown?.determinedTax ?? 0;
         const reductionAmount = pre?.reductionAmount ?? breakdown?.reductionAmount ?? 0;
         const enriched: TransferTaxItemInput = { ...p };
         if (p.filingPenaltyDetails) {
@@ -312,9 +295,52 @@ export async function POST(request: NextRequest) {
           };
         }
         return enriched;
-      });
+      };
 
-      const finalInput: AggregateTransferInput = { ...filing, properties: enrichedProperties };
+      const penaltyOfUnit = (idx: number, pre: PreliminaryFilingTax) => preliminaryPenaltyTotal(enrich(filing.properties[idx], pre), pre);
+      const preliminaryRuns: PreliminaryRuns = new Map();
+      /** 가산세 기준(예정신고 세액) — 신고가 채택한 감면으로 계산한다(조특법 §127⑦). */
+      const preliminaryOf = (chosen: readonly TransferTaxItemInput[]) => {
+        const inputs = filing.properties.map((p, i) => copyReductionChoice(p, chosen[i])) as unknown as TransferTaxInput[];
+        return computePreliminaryFilingTaxes(
+          inputs,
+          rates,
+          filing.annualBasicDeductionUsed,
+          filing.priorReductionUsage,
+          calculateTransferTax,
+          ratesByTransferDate,
+          // 일반건물 1건 = 예정신고 1건 — 카드 묶음을 한 번에 계산한다(`multi-gb-expansion.ts`).
+          // 이월과세 × 채무 인수분 자산은 카드 1장짜리 신고 단위 집계로(단건 `carryover-debt-route.ts`와 같은 계산 · 단건 엔진은 채무 키에서 멈춘다).
+          [
+            ...gbPreliminaryUnits(gbExpansion.cardUnits, data.taxYear, rates, ratesByTransferDate, units),
+            // 일반건물 카드(채무가 파트 카드에 실린다)는 위 물건 단위가 이미 계산한다 — 카드 하나만 따로 세면 그 물건의 신고가 쪼개진다.
+            ...carryoverDebtPreliminaryUnits(inputs, data.taxYear, rates, ratesByTransferDate, new Set(gbExpansion.cardUnits.flat())),
+          ],
+          preliminaryRuns,
+        );
+      };
+      // §127⑦ — 세액이 같은 감면 조합은 가산세 합계가 적은 쪽. 1차 · 2차 계산이 같은 함수를 써 같은 조합을 고른다.
+      const penaltySums = new Map<string, number>();
+      const reductionPenaltyOf = (chosen: readonly TransferTaxItemInput[]) => {
+        const key = JSON.stringify(chosen.map((c) => c.reductions));
+        let sum = penaltySums.get(key);
+        if (sum === undefined) {
+          sum = [...preliminaryOf(chosen)].reduce((s, [idx, pre]) => s + penaltyOfUnit(idx, pre), 0);
+          penaltySums.set(key, sum);
+        }
+        return sum;
+      };
+      const choosing: AggregateTransferInput = hasPenalty ? { ...filing, reductionPenaltyOf } : filing;
+
+      // 가산세가 있으면 병기 비교는 아래에서 가산세까지 바꾼 신고 전체로 한 번만 한다.
+      const { result: baseResult, chosen } = calculateTransferTaxAggregateWithUnits(choosing, rates, ratesByTransferDate, units, !hasPenalty);
+      const preliminary = preliminaryOf(chosen);
+
+      // 자산별 결정세액·미납세액 주입 후 2차 계산 (가산세 자산별 합산 반영).
+      const filingTaxes = filing.properties.map((_, idx) => preliminary.get(idx)?.determinedTax ?? baseResult.properties[idx]?.determinedTax ?? 0);
+      const enrichedProperties = filing.properties.map((p, idx) => enrich(p, preliminary.get(idx), baseResult.properties[idx]));
+
+      const finalInput: AggregateTransferInput = { ...choosing, properties: enrichedProperties };
       // A 카드도 같은 자리 B 카드의 가산세 입력(첫 카드에만 · 예정신고 세액 주입 뒤)을 받는다 — 채택 시나리오와 무관하게 같은 가산세 입력으로 비교한다.
       const finalUnits = units.map((u) => ({
         ...u,
@@ -382,10 +408,22 @@ export async function POST(request: NextRequest) {
     attachGbDonorBuiltEchoes(calc, result, gbExpansion.carryoverDrafts, finalUnits, gbExpansion.donorBuiltExcluded);
     if (Object.keys(gbExpansion.detailsByAsset).length > 0) result.generalBuildingDetailsByAsset = gbExpansion.detailsByAsset;
     attachMultiMixedUseEchoes(result, mixedEchoes);
+    // 「건별 단독감면」 — 그 물건만 단건 계산기에 넣었을 때의 감면세액(표시 전용 · 세액 불변).
+    const displayed = withStandaloneReductions(result, {
+      items: engineInput.properties,
+      cardUnits: gbExpansion.cardUnits,
+      carryoverUnits: gbCarryoverUnits,
+      mixedReductionByAsset: mixedEchoes.standaloneReductionByAsset,
+      taxYear: data.taxYear,
+      annualBasicDeductionUsed: data.annualBasicDeductionUsed,
+      priorReductionUsage: data.priorReductionUsage ?? [],
+      rates,
+      ratesByTransferDate,
+    });
     // NaN·Infinity는 JSON에서 null이 되어 200으로 나간다 — 반환 전에 끊는다(E-14l).
-    assertFiniteResponse(result);
+    assertFiniteResponse(displayed);
     // 계산 기준 표지 — 단건 route `okJson`과 같다(세액 불변)
-    return NextResponse.json({ data: { ...result, lawRevisionLevel: CURRENT_LAW_REVISION_LEVEL } }, { status: 200 });
+    return NextResponse.json({ data: { ...displayed, lawRevisionLevel: CURRENT_LAW_REVISION_LEVEL } }, { status: 200 });
   } catch (err) {
     // INVALID_INPUT → 400 (+ details.path가 있으면 fieldErrors) — `lib/api/tax-error-response.ts`
     if (err instanceof TaxCalculationError) return taxCalculationErrorResponse(err);

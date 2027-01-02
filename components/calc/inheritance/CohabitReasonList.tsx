@@ -149,6 +149,7 @@ function ReasonRow({ reason, index, onUpdate, onRemove }: ReasonRowProps) {
             onChange={(v) => onUpdate({ endDate: v })}
             data-testid={`cohabit-reason-end-${index}`}
           />
+          <p className="text-micro text-muted-foreground">상속개시일까지 떨어져 살았으면 상속개시일을 넣습니다.</p>
         </div>
       </div>
 

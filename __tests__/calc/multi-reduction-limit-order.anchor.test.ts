@@ -2,7 +2,7 @@
  * anchor — 조특법 §133 감면 한도를 쓰는 순서(연간 합산).
  *
  * §133①·② 후단: 감면세액의 합계액은 「자산양도의 순서에 따라 합산한다」. 같은 날 2필지 이상을 양도하면 「당해 거주자가 선택하는 순서에 따라 합산」한다(재산세과-355, 2009.10.1.).
- *  ① 같은 날 — 예정신고 세액의 합이 같으면 가산세가 가장 적은 순서(사용자 결정 2027-01-02). 종전: 기본공제를 다 쓴 신고는 입력 순서(최대 24,791,800 차이),
+ *  ① 같은 날 — 가산세가 가장 적은 순서(사용자 결정 2027-01-02). 종전: 기본공제를 다 쓴 신고는 입력 순서(최대 24,791,800 차이),
  *     남은 신고는 세율이 높은 건이 한도까지 먼저 썼다.
  *  ② 2024년 이전 양도 — 자경과 수용이 1억을 함께 쓴다. 종전: 감면세액 비율로 나눠 자경을 먼저 팔아도 수용 몫에 농어촌특별세가 붙었다(2,007,168).
  */
@@ -82,6 +82,21 @@ describe("① 같은 날 — 가산세가 가장 적은 순서로 한도를 쓴�
     const filed: Item[] = Array.from({ length: n - 1 }, (_, k) => [`F${k}`, land(String(200_000_000 + k * 50_000_000), String(20 + k), FARM)]);
     const r = await calc([...filed, ["U", { ...C38, ...UNFILED }]], USED);
     expect(r.penaltyTax).toBe(0);
+  });
+  it("1원당 가산세가 큰 건이 먼저가 아닐 수 있다 — 감면 건이 적으면 모든 순서를 견준다", async () => {
+    // A는 이미 낸 세액 2천만원을 넘는 부분에만 가산세가 붙어, 한도를 먼저 쓰면 일부가 가산세를 줄이지 못한다(순위만 쓰면 125,935,637)
+    const A = { ...land("750000000", "9", FARM), ...UNDER, penaltyReason: "fraudulent", priorPaidTax: "20000000", originalFiledTax: "20000000" };
+    const B = { ...land("850000000", "10", FARM), ...UNFILED };
+    for (const items of [[["A", A], ["B", B]], [["B", B], ["A", A]]] as Item[][]) {
+      const r = await calc(items);
+      expect([r.totalTax, penalties(r)]).toEqual([124_224_037, { A: 14_810_496, B: 0 }]);
+    }
+  });
+  it("가산세율이 모두 같은 6건 — 자산별 가산세도 입력 순서와 무관하다", async () => {
+    const six: Item[] = Array.from({ length: 6 }, (_, i) => [`P${i}`, { ...land(String(200_000_000 + i * 90_000_000), String(20 + i), FARM), ...UNFILED }]);
+    const [ab, ba] = [await calc(six, USED), await calc([...six].reverse(), USED)];
+    expect(penalties(ab)).toEqual(penalties(ba));
+    expect([ab.totalTax, ba.totalTax]).toEqual([1_690_194_900, 1_690_194_900]);
   });
 });
 

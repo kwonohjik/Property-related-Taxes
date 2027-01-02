@@ -64,7 +64,7 @@ import { runStockLossOffset } from "./stock-transfer-aggregate-loss-offset";
 import { evaluateSameDayOrder } from "./stock-transfer-same-day-order";
 import { createAggregateItemProcessor } from "./stock-transfer-aggregate-item";
 import { withStockAggregateAmendment2027Notices } from "./stock-amendment-2027";
-import { withCommonExpenseSplit } from "./stock-common-expense-split";
+import { saleDateBasisOf, withCommonExpenseSplit, withSaleDateSplit } from "./stock-common-expense-split";
 
 import {
   computeOtherAssetComparativeTax,
@@ -268,7 +268,10 @@ export function calculateStockTransferTaxAggregate(
       list,
       // ⚠️ 이월과세 ②3호 비교용 재계산에는 정산을 넣지 않는다 — 비교 대상은 「결정세액」이고
       //    §111③ 정산은 그 뒤 「납부할 세액」 축이다. 넣으면 비교 기준이 기납부액에 흔들린다.
-      (l) => aggregateCore(l, deductionMode).totalFinalTax,
+      (l) => {
+        const r = aggregateCore(l, deductionMode);
+        return { tax: r.totalFinalTax, commonExpenseBasis: saleDateBasisOf(r.items) };
+      },
       (i) =>
         isForeignStockItem(i)
           ? foreignCarryoverFigures(calculateForeignStockTax(i))
@@ -295,12 +298,15 @@ function aggregateCore(
   // 통산과 매도 건 단위는 배분 순서와 무관하므로 한 번만 만든다
   const offset = runStockLossOffset(inputs, calcOne);
   const units = buildDeductionUnits(inputs, offset);
-  return evaluateSameDayOrder(
+  const seed = resolveRealEstateGroupUsedSeed(inputs);
+  const result = evaluateSameDayOrder(
     inputs,
     units,
     (order) => aggregateInOrder(inputs, filing, offset, units, order),
-    resolveRealEstateGroupUsedSeed(inputs),
+    seed,
   );
+  const limits = { stock: BASIC_DEDUCTION_LIMIT, real_estate_and_other_asset: BASIC_DEDUCTION_LIMIT - seed };
+  return { ...result, items: withSaleDateSplit(inputs, result.items, units, limits) };
 }
 
 /** 종목 1건 단건 계산 — 국내·국외 엔진을 갈라 부르고 결과 타입을 하나로 맞춘다. */

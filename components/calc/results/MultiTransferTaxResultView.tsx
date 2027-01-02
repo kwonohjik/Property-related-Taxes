@@ -111,6 +111,18 @@ function ReductionRecalculationSection({
   const cappedLimits = result.reductionBreakdown.filter((e) => e.cappedByLimit).map((e) => e.annualLimit);
   const sharesLimit = new Set(cappedLimits).size < cappedLimits.length;
 
+  /**
+   * 「건별 단독감면」은 **물건** 단위 값이라(`standaloneReduction`) 카드가 여러 장인 물건(일반건물·지분)은 표 전체에서 첫 행에만 그린다.
+   * key = 폼 항목 id, value = 그 첫 행의 결과 행 id.
+   */
+  const standaloneRowOf = new Map<string, string>();
+  for (const entry of result.reductionBreakdown)
+    for (const p of result.properties) {
+      const formId = multiFormPropertyIdOf(p.propertyId);
+      if (p.reductionType === entry.type && !standaloneRowOf.has(formId)) standaloneRowOf.set(formId, p.propertyId);
+    }
+  const isCardUnit = (formId: string) => result.properties.filter((p) => multiFormPropertyIdOf(p.propertyId) === formId).length > 1;
+
   return (
     <Card>
       <div className="p-4 space-y-3">
@@ -301,7 +313,20 @@ function ReductionRecalculationSection({
                               {resolveRefCalculatedTax(p).toLocaleString("ko-KR")}
                             </td>
                             <td className="text-right font-mono tabular-nums whitespace-nowrap">
-                              {p.reductionAmount.toLocaleString("ko-KR")}
+                              {standaloneRowOf.get(multiFormPropertyIdOf(p.propertyId)) === p.propertyId && (
+                                <>
+                                  {/* 옛 저장 결과에는 값이 없다 — 기준이 다른 `reductionAmount`로 대신하지 않는다. */}
+                                  {p.standaloneReduction?.amount.toLocaleString("ko-KR") ?? "—"}
+                                  {isCardUnit(multiFormPropertyIdOf(p.propertyId)) && (
+                                    <span className="block font-sans text-muted-foreground">물건 전체</span>
+                                  )}
+                                  {p.standaloneReduction?.types.some((t) => t !== entry.type) && (
+                                    <span className="block font-sans text-muted-foreground whitespace-normal">
+                                      {p.standaloneReduction.types.map((t) => reductionTypeLabelOf(t)).join(" · ")}
+                                    </span>
+                                  )}
+                                </>
+                              )}
                             </td>
                             {/*
                               🔴 `p.reducibleIncome`을 직접 그리면 §77 계열에서 **감면율이 곱해진**
@@ -331,6 +356,10 @@ function ReductionRecalculationSection({
             );
           })}
         </div>
+        <p className="text-xs text-muted-foreground" data-testid="standalone-reduction-note">
+          「건별 단독감면」은 이 자산만 신고한다고 가정해 계산한 감면세액입니다(이미 쓴 기본공제·과거 감면 이력 반영, 가산세 제외).
+          합산하기 전 값이라 옆의 「건별 산출세액」보다 클 수 있고, 열의 합은 최종 감면세액과 다를 수 있습니다.
+        </p>
       </div>
     </Card>
   );

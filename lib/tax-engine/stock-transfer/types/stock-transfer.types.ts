@@ -1046,6 +1046,11 @@ export interface MatchedSubLot {
   };
   /** 이 행에 양도가액 비율로 나눈 공통 필요경비 — 단기·장기 세율이 갈리는 혼합 종목만(결정 Q-25). 옛 저장 결과에는 없다 */
   commonExpense?: number;
+  /**
+   * 매도일별 기본공제 몫에만 쓰는 금액 — 세율군별 소득과 세액 계산은 읽지 않는다(결정 Q-26·Q-27). 옛 저장 결과에는 없다
+   * `common` 한 세율만 적용되는 종목의 공통 필요경비를 양도가액 비율로 나눈 몫 · `clause1` ① 정산액(음수면 차익을 늘린다)
+   */
+  saleDateExpense?: { common?: number; clause1?: number };
   preDeemedSelected?: "clause1" | "clause2";
   /** ① 1주당(이 매도 lot 기준) — 산정됐을 때만 */
   preDeemedClause1PerShare?: number;
@@ -1069,7 +1074,7 @@ export interface CarryoverComparisonFigures {
    */
   applied: { donorCapex: number; giftTax: number; rates: number[] };
   excluded: { rates: number[] };
-  /** 견준 세액 중 공통 필요경비를 단기분·장기분에 나눠 구한 것이 있다 — 나눈 기준(「확인 필요」 · 결정 Q-25) */
+  /** 견준 세액 중 공통 필요경비를 보유기간이나 매도일에 따라 나눠 구한 것이 있다 — 나눈 기준(「확인 필요」 · 결정 Q-25·Q-26) */
   commonExpenseBasis?: "sale" | "shares_and_sale";
 }
 
@@ -1926,8 +1931,14 @@ export type StockTransferResult = StockLateFilingEcho & StockManualPenaltyEcho &
   /**
    * 공통 필요경비를 단기분·장기분에 나눈 금액 — 몫이 두 세율군이나 두 매도일 이상에 걸치고 산출세액이 있어 「확인 필요」를 표시할 때만(결정 Q-25).
    * `basis`가 있으면 의제취득일 전 매수 건의 몫을 양도 주식수 비율로 먼저 갈랐다.
+   * `saleDates`가 있으면 한 세율만 적용되는 종목이다 — 매도일(`YYYY-MM-DD`)마다 나눈 몫이고 기본공제 배분에만 쓴다(결정 Q-26).
    */
-  commonExpenseSplit?: { short: number; long: number; basis?: "shares_and_sale" };
+  commonExpenseSplit?: {
+    short: number;
+    long: number;
+    basis?: "shares_and_sale";
+    saleDates?: { date: string; amount: number }[];
+  };
 
   /**
    * §97의2① 이월과세 — **왜 이 세액인가**를 결과 카드가 나란히 보여 주기 위한 상세.

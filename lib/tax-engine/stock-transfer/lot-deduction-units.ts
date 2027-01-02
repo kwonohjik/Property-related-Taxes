@@ -22,6 +22,10 @@ export interface SaleUnit {
 export const netLotGain = (m: MatchedSubLot): number =>
   m.perLotGain - (m.carryoverExpense?.deducted ?? 0) - (m.commonExpense ?? 0);
 
+/** 매도일별 기본공제 몫을 잡는 행 순차익 — 세율군별 소득에는 쓰지 않는다 (결정 Q-26·Q-27) */
+export const saleDateGain = (m: MatchedSubLot): number =>
+  netLotGain(m) - (m.saleDateExpense?.common ?? 0) - (m.saleDateExpense?.clause1 ?? 0);
+
 /** floor(a × b ÷ c) — 음수에서도 아래로. c ≠ 0 */
 function floorMulDiv(a: number, b: number, c: number): number {
   const n = BigInt(a) * BigInt(b);
@@ -48,7 +52,7 @@ export function splitIncomeByHolding(
 }
 
 /**
- * 세율군별 소득금액을 매도일에 나눈다 — 그 군에서 차익이 난 매도일의 차익 비율(잔액은 마지막 날).
+ * 세율군별 소득금액을 매도일에 나눈다 — 그 군에서 차익이 난 매도일의 순차익(`saleDateGain`) 비율(잔액은 마지막 날).
  * `holdingOf`가 한 군만 주면(세율이 보유기간으로 갈리지 않는 종목) 매도일별 합계가 된다.
  */
 export function saleUnitsOf(
@@ -64,7 +68,7 @@ export function saleUnitsOf(
     for (const sub of matched) {
       if (holdingOf(sub) !== holding) continue;
       const date = sub.saleDate.getTime();
-      gainByDate.set(date, (gainByDate.get(date) ?? 0) + netLotGain(sub));
+      gainByDate.set(date, (gainByDate.get(date) ?? 0) + saleDateGain(sub));
     }
     const gains = [...gainByDate].filter(([, g]) => g > 0).sort((a, b) => a[0] - b[0]);
     // 차익이 난 날이 없는데 소득이 있으면(매칭 밖 가산) 마지막 매도일에 둔다

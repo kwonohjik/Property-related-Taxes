@@ -470,7 +470,6 @@ export function calcInheritanceDeductions(
           ...familyBusinessRequirementMeta(resolved),
           ...(resolved.ceoHalfDependsOnUnit ? { ceoHalfDependsOnUnit: true } : {}),
           ...(resolved.ceoFiveYearsDependsOnMethod ? { ceoFiveYearsDependsOnMethod: true } : {}),
-          ...(resolved.ceoFiveYearsDependsOnFirstDay ? { ceoFiveYearsDependsOnFirstDay: true } : {}),
         },
       });
     }
