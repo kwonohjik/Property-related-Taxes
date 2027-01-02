@@ -174,11 +174,12 @@ describe("양도 신고서 격자(r2-print-layout-04 · r2-transfer-new-02) — 
     expect(isFilingGridPrintWide(3, 230, 150)).toBe(true);
   });
 
-  it("세로 격자는 인쇄 클래스 없이 종전 그대로(width:auto · 열 px)", () => {
+  it("세로 격자 — 인쇄는 종전 그대로(width:auto · 열 px), 화면은 열 폭의 합까지 펼친다", () => {
     const { container } = render(<FilingFormGrid columns={cols(3)} rows={rows(3)} />);
     const t = container.querySelector("table")!;
     expect(classes(t)).not.toContain("print:w-full!");
-    expect(t.style.width).toBe("auto");
+    expect(classes(t)).toContain("print:w-auto!");
+    expect(t.style.width).toBe("max-content"); // auto면 좁은 상자에서 항목 열만 51px로 눌렸다
     expect((t.querySelector("col") as HTMLElement).style.width).toBe("160px");
   });
 
