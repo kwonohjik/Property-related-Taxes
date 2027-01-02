@@ -36,6 +36,7 @@
  * · **같은 날 양도** — 조문이 선후를 정하지 않는다. 「세율이 서로 다르게 적용되는 부동산을 양도한 경우로서 어느 부동산을 먼저
  *   양도하였는지의 여부가 불분명한 경우에는 납세자에게 유리하다고 판단되는 양도자산의 양도소득금에서부터 순차로 공제」(재일46014-1685).
  *   집계 기본공제와 같은 해석례를 예정신고 세액에도 쓴다 — 기본공제 1원이 세액을 가장 많이 줄이는(세율이 높은) 건부터(사용자 결정 2027-01-02).
+ *   줄어드는 세액이 같으면(같은 세율) 그 세액에 붙는 가산세가 더 많이 줄어드는(가산세율이 높은) 건부터다.
  *   종전에는 입력 순서라 같은 두 건의 가산세가 목록 순서에 따라 갈렸다.
  *
  * ⇒ 양도일 오름차순으로 단건 엔진을 돌리되, 앞선 자산이 쓴 기본공제를 `annualBasicDeductionUsed`로
@@ -47,6 +48,8 @@ import type { TaxRatesMap } from "@/lib/db/tax-rates";
 import { ratesForTransferDate, type RatesByTransferDate } from "./transfer-tax-item-rates";
 import { GENERAL_BASIC_DEDUCTION } from "./long-residence-basic-deduction";
 import type { PriorReductionRecord } from "./aggregate-reduction-limits";
+import { calculateTransferTaxPenalty } from "./transfer-tax-penalty";
+import { resolveUnpaidTax } from "./transfer-tax-unpaid-tax";
 import type { TransferTaxInput } from "./types/transfer.types";
 
 /** 자산 index → 그 자산의 예정신고 결정세액(§107① 산출세액 − 감면세액). */
@@ -115,8 +118,16 @@ export function computePreliminaryFilingTaxes(
 ): PreliminaryFilingTaxes {
   const unitOf = new Map<number, PreliminaryCardUnit>();
   for (const u of cardUnits) for (const i of u.indices) unitOf.set(i, u);
-  const isPenalized = (index: number) =>
-    (unitOf.get(index)?.indices ?? [index]).some((i) => !!properties[i].filingPenaltyDetails || !!properties[i].delayedPaymentDetails);
+  /** 예정신고 세액이 `determinedTax`일 때 그 건의 국세 가산세(신고불성실 + 납부지연) — 순서 비교용. 묶음 자산은 가산세 입력이 카드 한 장에만 있다. */
+  const penaltyOn = (index: number, determinedTax: number) =>
+    (unitOf.get(index)?.indices ?? [index]).reduce((sum, i) => {
+      const { filingPenaltyDetails: filing, delayedPaymentDetails: delayed } = properties[i];
+      if (!filing && !delayed) return sum;
+      return sum + calculateTransferTaxPenalty({
+        ...(filing ? { filing: { ...filing, determinedTax } } : {}),
+        ...(delayed ? { delayedPayment: { ...delayed, unpaidTax: resolveUnpaidTax(delayed, determinedTax) } } : {}),
+      }).totalPenalty;
+    }, 0);
 
   /** 그 건만의 예정신고 — 앞선 건이 쓴 기본공제·감면한도를 받는다. */
   const fileAlone = (index: number, used: number, usage: readonly PriorReductionRecord[]): ReturnType<PreliminaryCardUnit["calculate"]> => {
@@ -156,7 +167,7 @@ export function computePreliminaryFilingTaxes(
 
   /**
    * 같은 날 양도한 건들의 순서(재일46014-1685) — 기본공제 1원당 줄어드는 세액이 큰 건부터.
-   * 명목 세율이 아니라 공제 전후 세액 차이로 잰다 — 중과·누진 구간·감면이 모두 반영된다. 줄어드는 세액이 같으면 가산세가 붙는 건부터다.
+   * 명목 세율이 아니라 공제 전후 세액 차이로 잰다 — 중과·누진 구간·감면이 모두 반영된다. 줄어드는 세액이 같으면 가산세가 더 많이 줄어드는 건부터다.
    */
   const sameDayOrder = (indices: number[]): number[] => {
     if (indices.length < 2 || used >= GENERAL_BASIC_DEDUCTION) return indices;
@@ -166,10 +177,14 @@ export function computePreliminaryFilingTaxes(
         const without = fileAlone(index, GENERAL_BASIC_DEDUCTION, usage);
         const deduction = withDeduction.basicDeduction - without.basicDeduction;
         // 0.01% 단위 순위 값(금액 아님) — 원 미만 절사 1원 차이로 같은 세율이 갈리지 않게 한다.
-        return [index, deduction > 0 ? Math.floor(((without.determinedTax - withDeduction.determinedTax) * 10_000) / deduction + 0.5) : 0] as const;
+        const rank = (saved: number) => (deduction > 0 ? Math.floor((saved * 10_000) / deduction + 0.5) : 0);
+        return [index, {
+          tax: rank(without.determinedTax - withDeduction.determinedTax),
+          penalty: rank(penaltyOn(index, without.determinedTax) - penaltyOn(index, withDeduction.determinedTax)),
+        }] as const;
       }),
     );
-    return [...indices].sort((a, b) => savings.get(b)! - savings.get(a)! || Number(isPenalized(b)) - Number(isPenalized(a)) || a - b);
+    return [...indices].sort((a, b) => savings.get(b)!.tax - savings.get(a)!.tax || savings.get(b)!.penalty - savings.get(a)!.penalty || a - b);
   };
 
   for (let i = 0; i < order.length; ) {
