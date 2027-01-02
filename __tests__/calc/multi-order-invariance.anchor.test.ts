@@ -71,7 +71,7 @@ async function multi(entries: Entry[], order: number[], transferDate = "2026-12-
   return json.data as J;
 }
 
-// 같은 날 순서 = 공제로 세액이 가장 많이 줄어드는 건부터, 같으면 가산세가 붙는 건 → 자산 내용 순(재일46014-1685)
+// 같은 날 순서 = 공제는 세액이 가장 많이 줄어드는 건부터(재일46014-1685), 감면 한도는 가산세가 가장 적은 순서(재산세과-355). 같으면 자산 내용 순
 describe("원인 1 — 가산세 기준(예정신고 세액)의 같은 날 순서는 목록 위치를 타지 않는다", () => {
   it("자경 2건 중 1건만 무신고 — 가산세 자산이 기본공제 · 감면 한도를 먼저 쓴다", async () => {
     const own = bought("2015-01-01", 1_000_000_000, 400_000_000, { reductions: [OWN] });
@@ -120,7 +120,19 @@ describe("원인 1 — 같은 날 9건 이상에도 목록 위치가 결과를 �
     const orders = [[0, 1, 2, 3, 4, 5, 6, 7, 8, 9], [9, 8, 7, 6, 5, 4, 3, 2, 1, 0], [2, 5, 7, 1, 6, 4, 3, 0, 9, 8]];
     const totals = [];
     for (const order of orders) totals.push((await multi(entries, order)).totalTax);
-    expect(totals).toEqual([171_766_122, 171_766_122, 171_766_122]);
+    // 감면 한도 순서까지 전수 탐색한 최소(종전 171,766,122는 한도를 공제와 같은 순서로 썼다)
+    expect(totals).toEqual([168_515_495, 168_515_495, 168_515_495]);
+  }, 60_000);
+
+  it("20건 — 예정신고 세액 합계 몇천 원 때문에 가산세가 큰 한도 순서를 고르지 않는다", async () => {
+    const many: Entry[] = Array.from({ length: 20 }, (_, i) => {
+      const own = expro(900_000_000 + i * 7_001_000, 300_000_000 + i * 3_001, true);
+      const asset = i < 7 ? { ...own, reductions: [own.reductions[0], OWN] } : expro(700_000_000 + i * 5_003_000, 200_000_000 + i * 2_003, i % 2 === 0);
+      return { asset, form: { ...LATE, penaltyReason: i % 3 ? "normal" : "fraudulent" } };
+    });
+    const ids = many.map((_, i) => i);
+    // 세액 합계를 먼저 견주면 4,846,884,484
+    for (const order of [ids, [...ids].reverse()]) expect((await multi(many, order)).totalTax).toBe(4_834_054_688);
   }, 60_000);
 });
 
@@ -260,7 +272,7 @@ describe("가산세 비교 상한 — 가산세 물건의 감면 배정이 다�
   ];
 
   it("7건 — 동률 조합을 전부 계산한 값과 같다", async () => {
-    for (const order of [[0, 1, 2, 3, 4, 5, 6], [6, 5, 4, 3, 2, 1, 0]]) expect((await multi(entries, order)).totalTax).toBe(22_226_243_622);
+    for (const order of [[0, 1, 2, 3, 4, 5, 6], [6, 5, 4, 3, 2, 1, 0]]) expect((await multi(entries, order)).totalTax).toBe(22_213_155_822);
   }, 60_000);
 });
 

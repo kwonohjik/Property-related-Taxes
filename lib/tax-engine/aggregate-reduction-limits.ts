@@ -325,12 +325,44 @@ export function lookupLimit(
   return { annualLimit: Number.POSITIVE_INFINITY, legalBasis: "", groupTypes: [] };
 }
 
+/** 한도를 쓰는 순서대로 늘어놓은 자산별 감면세액 — §133①·② 후단 「자산양도의 순서에 따라 합산한다」. */
+export type ReductionSequence = readonly { type: string; amount: number }[];
+
+/**
+ * 그룹 한도 `total`을 유형별로 나눈다. `sequence`가 있으면 앞선 자산부터 채우고(유형마다 `amounts`를 넘지 않는다), 없으면 감면세액 비율로 나눈다.
+ * 비율로 나누면 먼저 양도한 자경 감면이 1억을 다 쓴 신고에도 수용 몫이 남아 농어촌특별세가 붙는다.
+ */
+function shareGroupLimit(types: readonly string[], amounts: ReadonlyMap<string, number>, total: number, sequence?: ReductionSequence): Map<string, number> {
+  const sum = types.reduce((s, t) => s + (amounts.get(t) ?? 0), 0);
+  if (sequence && total < sum) {
+    const out = new Map(types.map((t) => [t, 0]));
+    let left = total;
+    for (const { type, amount } of sequence) {
+      const used = out.get(type);
+      if (used === undefined) continue;
+      const take = Math.min(amount, left, (amounts.get(type) ?? 0) - used);
+      out.set(type, used + take);
+      left -= take;
+    }
+    return out;
+  }
+  const out = new Map<string, number>();
+  let accumulated = 0;
+  types.forEach((t, i) => {
+    // 원 미만 절사, 말단 보정. 한도 3억 × 원시감면 10억 = 3e17 > 2^53이라 `safeMultiplyThenDivide`가 BigInt로 우회한다(D8-09).
+    const v = i === types.length - 1 ? total - accumulated : safeMultiplyThenDivide(total, amounts.get(t) ?? 0, sum);
+    accumulated += v;
+    out.set(t, v);
+  });
+  return out;
+}
+
 /**
  * 유형별 감면액 Map에 §133 연간 한도를 적용하여 capping된 Map을 반환한다.
  *
  * 주의: 그룹 내 여러 유형이 동시에 존재하면 **그룹 전체 합계가 한도를 공유**한다.
  * 예: self_farming + self_farming_incorp 동시 존재 시 두 값의 합이 1억원을 넘으면
- *     비율대로 안분하여 capping한다.
+ *     `sequence`(양도 순서)대로 채워 capping한다. 순서를 주지 않으면 비율대로 안분한다.
  *
  * @param rawByType - 재계산된 원시 감면세액 Map (유형 → 금액)
  * @param groups - 한도 그룹 정의. 기본값은 DEFAULT_LIMIT_GROUPS.
@@ -342,6 +374,7 @@ export function applyAnnualLimits(
   groups: readonly LimitGroup[] = DEFAULT_LIMIT_GROUPS,
   lowRateShare?: ReadonlyMap<string, number>,
   usage: readonly PriorReductionRecord[] = [],
+  sequence?: ReductionSequence,
 ): {
   cappedByType: Map<string, number>;
   capInfoByType: Map<string, { annualLimit: number; legalBasis: string; cappedByLimit: boolean }>;
@@ -383,20 +416,7 @@ export function applyAnnualLimits(
       continue;
     }
 
-    // 비율 안분 (원 미만 절사, 말단 보정)
-    let accumulated = 0;
-    for (let i = 0; i < typesInGroup.length; i++) {
-      const t = typesInGroup[i];
-      const raw = workRaw.get(t) ?? 0;
-      let capped: number;
-      if (i === typesInGroup.length - 1) {
-        capped = totalCapped - accumulated;
-      } else {
-        // 한도 3억 × 원시감면 10억 = 3e17 > 2^53 → 부동소수 정밀도 손실.
-        // `safeMultiplyThenDivide`가 초과 시 BigInt로 우회한다 (D8-09).
-        capped = safeMultiplyThenDivide(totalCapped, raw, totalRaw);
-        accumulated += capped;
-      }
+    for (const [t, capped] of shareGroupLimit(typesInGroup, workRaw, totalCapped, sequence)) {
       cappedByType.set(t, capped);
       capInfoByType.set(t, {
         annualLimit: group.annualLimit,
@@ -470,7 +490,7 @@ export interface FiveYearCapInfo {
  * - 대상 연도: `transferYear - 4` ~ `transferYear - 1` (양도연도 포함 5년 윈도우에서 과거 4년)
  * - 그룹 단위로 과거 누적액을 합산하여 잔여 한도를 계산한다.
  * - 잔여 한도가 당해 연간 capping 금액보다 작으면 잔여 한도로 추가 capping.
- * - 그룹 내 복수 유형은 비율 안분한다(연간 한도 처리와 동일 방식).
+ * - 그룹 내 복수 유형은 연간 한도와 같은 방식으로 나눈다(`shareGroupLimit`).
  *
  * @param annuallyCappedByType - `applyAnnualLimits` 결과 (연간 한도 적용 완료 Map)
  * @param priorReductionUsage  - 과거 감면 이력 (사용자 직접 입력)
@@ -483,6 +503,7 @@ export function applyFiveYearLimits(
   transferYear: number,
   groups: readonly LimitGroup[] = DEFAULT_LIMIT_GROUPS,
   lowRateShare?: ReadonlyMap<string, number>,
+  sequence?: ReductionSequence,
 ): {
   fiveYearCappedByType: Map<string, number>;
   fiveYearCapInfoByType: Map<string, FiveYearCapInfo>;
@@ -554,20 +575,9 @@ export function applyFiveYearLimits(
       continue;
     }
 
-    // 비율 안분 (원 미만 절사, 말단 보정)
-    let accumulated = 0;
-    for (let i = 0; i < typesInGroup.length; i++) {
-      const t = typesInGroup[i];
+    // `workAnnual` = 저율 몫 하위 한도 반영 후 (없으면 연간 한도 적용분과 같다)
+    for (const [t, capped] of shareGroupLimit(typesInGroup, workAnnual, fiveYearGroupCapped, sequence)) {
       const annual = annuallyCappedByType.get(t) ?? 0;
-      const annualWork = workAnnual.get(t) ?? 0; // 저율 몫 하위 한도 반영 후 (없으면 annual과 같다)
-      let capped: number;
-      if (i === typesInGroup.length - 1) {
-        capped = fiveYearGroupCapped - accumulated;
-      } else {
-        // 동상 — 5년 한도 안분도 같은 자릿수 위험이 있다 (D8-09).
-        capped = safeMultiplyThenDivide(fiveYearGroupCapped, annualWork, currentGroupTotal);
-        accumulated += capped;
-      }
       fiveYearCappedByType.set(t, capped);
       fiveYearCapInfoByType.set(t, {
         annuallyCapped: annual,

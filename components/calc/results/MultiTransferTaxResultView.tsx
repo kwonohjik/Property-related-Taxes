@@ -107,6 +107,9 @@ function ReductionRecalculationSection({
   if (!hasReductionRecalc(result)) return null;
 
   const labelMap = new Map(properties.map((p) => [p.propertyId, p.propertyLabel]));
+  // 한도에 걸린 유형 둘이 같은 한도를 함께 쓰는가(2024년 이전 자경·수용 1억). 2025년부터는 한도가 따로다.
+  const cappedLimits = result.reductionBreakdown.filter((e) => e.cappedByLimit).map((e) => e.annualLimit);
+  const sharesLimit = new Set(cappedLimits).size < cappedLimits.length;
 
   /**
    * 「건별 단독감면」은 **물건** 단위 값이라(`standaloneReduction`) 카드가 여러 장인 물건(일반건물·지분)은 표 전체에서 첫 행에만 그린다.
@@ -133,6 +136,11 @@ function ReductionRecalculationSection({
           산출세액 × (감면대상 양도소득금액 / 과세표준)으로 재계산한 뒤 유형별 연간 한도를 적용합니다.
           세율이 다른 호의 자산이 섞이면 감면 자산이 속한 호의 산출세액·과세표준으로 계산합니다.
         </p>
+        {sharesLimit && (
+          <p className="text-xs text-muted-foreground" data-testid="reduction-limit-order-note">
+            아래 감면은 한도 하나를 함께 씁니다. 먼저 양도한 자산부터 한도를 쓰고, 같은 날 양도했으면 농어촌특별세가 없는 감면부터 씁니다(조특법 §133 · 재산세과-355).
+          </p>
+        )}
         <div className="space-y-3">
           {result.reductionBreakdown.map((entry) => {
             const perAsset = result.properties.filter(

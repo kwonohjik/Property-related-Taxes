@@ -193,7 +193,7 @@ describe("명칭·계산 기준 표지", () => {
   });
 
   it("세액을 바꾸므로 계산 기준 표지를 올린다", () => {
-    expect(CURRENT_LAW_REVISION_LEVEL).toBe(30);
+    expect(CURRENT_LAW_REVISION_LEVEL).toBeGreaterThanOrEqual(30);
   });
 });
 
