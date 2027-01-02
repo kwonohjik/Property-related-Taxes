@@ -38,6 +38,9 @@
  *   집계 기본공제와 같은 해석례를 예정신고 세액에도 쓴다 — 기본공제 1원이 세액을 가장 많이 줄이는(세율이 높은) 건부터(사용자 결정 2027-01-02).
  *   줄어드는 세액이 같으면(같은 세율) 그 세액에 붙는 가산세가 더 많이 줄어드는(가산세율이 높은) 건부터다.
  *   종전에는 입력 순서라 같은 두 건의 가산세가 목록 순서에 따라 갈렸다.
+ * · **같은 날 양도 × 감면 한도** — 「2필지 이상의 토지를 같은 날 양도하여 각각의 감면규정을 적용받는 경우 감면받는 양도소득세액의 합계액은 당해 거주자가
+ *   선택하는 순서에 따라 합산」(재산세과-355, 2009.10.1.). 가산세가 가장 적은 순서를 쓴다(사용자 결정 2027-01-02). 기본공제 순서와는 따로 정한다 —
+ *   종전에는 한 순서로 묶어, 세율이 높은 정상 신고 건이 한도까지 먼저 써 무신고 건의 가산세가 커졌다.
  *
  * ⇒ 양도일 오름차순으로 단건 엔진을 돌리되, 앞선 자산이 쓴 기본공제를 `annualBasicDeductionUsed`로
  *   누적해 넘기고, 앞선 자산의 감면세액은 `priorReductionUsage`에 `earlierInSamePeriod` 행으로 더한다. 집계의 `MAX_BENEFIT` 배분(확정신고 축)과는 **다른 축**이라 서로 간섭하지 않는다.
@@ -50,6 +53,7 @@ import { GENERAL_BASIC_DEDUCTION } from "./long-residence-basic-deduction";
 import type { PriorReductionRecord } from "./aggregate-reduction-limits";
 import { calculateTransferTaxPenalty } from "./transfer-tax-penalty";
 import { resolveUnpaidTax } from "./transfer-tax-unpaid-tax";
+import { computeRuralSurtaxDelayedPenalty } from "./transfer-tax-rural-surtax-penalty";
 import type { TransferTaxInput } from "./types/transfer.types";
 
 /** 자산 index → 그 자산의 예정신고 결정세액(§107① 산출세액 − 감면세액). */
@@ -118,15 +122,21 @@ export function computePreliminaryFilingTaxes(
 ): PreliminaryFilingTaxes {
   const unitOf = new Map<number, PreliminaryCardUnit>();
   for (const u of cardUnits) for (const i of u.indices) unitOf.set(i, u);
-  /** 예정신고 세액이 `determinedTax`일 때 그 건의 국세 가산세(신고불성실 + 납부지연) — 순서 비교용. 묶음 자산은 가산세 입력이 카드 한 장에만 있다. */
-  const penaltyOn = (index: number, determinedTax: number) =>
+  type Filed = ReturnType<PreliminaryCardUnit["calculate"]>;
+  const reduced = (index: number) => (unitOf.get(index)?.indices ?? [index]).some((i) => (properties[i].reductions ?? []).length > 0);
+  const penalized = (index: number) =>
+    (unitOf.get(index)?.indices ?? [index]).some((i) => !!properties[i].filingPenaltyDetails || !!properties[i].delayedPaymentDetails);
+
+  /** 그 예정신고에 붙는 국세 가산세(신고불성실 + 납부지연 · 농어촌특별세분 포함) — 순서 비교용. 묶음 자산은 가산세 입력이 카드 한 장에만 있다. */
+  const penaltyOf = (index: number, { determinedTax, ruralSurtax }: Filed) =>
     (unitOf.get(index)?.indices ?? [index]).reduce((sum, i) => {
       const { filingPenaltyDetails: filing, delayedPaymentDetails: delayed } = properties[i];
       if (!filing && !delayed) return sum;
-      return sum + calculateTransferTaxPenalty({
+      const { totalPenalty } = calculateTransferTaxPenalty({
         ...(filing ? { filing: { ...filing, determinedTax } } : {}),
         ...(delayed ? { delayedPayment: { ...delayed, unpaidTax: resolveUnpaidTax(delayed, determinedTax) } } : {}),
-      }).totalPenalty;
+      });
+      return sum + totalPenalty + (computeRuralSurtaxDelayedPenalty(delayed, ruralSurtax)?.penalty ?? 0);
     }, 0);
 
   /** 그 건만의 예정신고 — 앞선 건이 쓴 기본공제·감면한도를 받는다. */
@@ -163,40 +173,73 @@ export function computePreliminaryFilingTaxes(
 
   const result: PreliminaryFilingTaxes = new Map();
   let used = annualBasicDeductionUsed;
-  const usage: PriorReductionRecord[] = [...(priorReductionUsage ?? [])];
+  let usage: PriorReductionRecord[] = [...(priorReductionUsage ?? [])];
+
+  /** 기본공제는 `basicOrder`, 감면 한도는 `limitOrder` 순으로 써서 그날의 예정신고를 계산한다 — 두 순서는 근거가 다르다(§103② · 조특법 §133). */
+  const fileSameDay = (basicOrder: readonly number[], limitOrder: readonly number[], compute: typeof fileAlone) => {
+    const usedBefore = new Map<number, number>();
+    let u = used;
+    for (const index of basicOrder) {
+      usedBefore.set(index, u);
+      u += compute(index, u, usage).basicDeduction;
+    }
+    const records = [...usage];
+    const filed = new Map<number, Filed>();
+    for (const index of limitOrder) {
+      const r = compute(index, usedBefore.get(index)!, records);
+      filed.set(index, r);
+      for (const { type, amount } of r.reductionByType)
+        if (amount > 0) records.push({ year: properties[index].transferDate.getUTCFullYear(), type, amount, earlierInSamePeriod: true });
+    }
+    return { filed, used: u, usage: records };
+  };
 
   /**
-   * 같은 날 양도한 건들의 순서(재일46014-1685) — 기본공제 1원당 줄어드는 세액이 큰 건부터.
-   * 명목 세율이 아니라 공제 전후 세액 차이로 잰다 — 중과·누진 구간·감면이 모두 반영된다. 줄어드는 세액이 같으면 가산세가 더 많이 줄어드는 건부터다.
+   * 같은 날 양도한 건들 — 조문이 선후를 정하지 않는다(재일46014-1685 · 재산세과-355).
+   * 예정신고 세액의 합이 가장 작은 순서(= 기본공제로 세액이 가장 많이 줄어드는 건부터), 그 가운데 가산세가 가장 적은 순서다.
    */
-  const sameDayOrder = (indices: number[]): number[] => {
-    if (indices.length < 2 || used >= GENERAL_BASIC_DEDUCTION) return indices;
-    const savings = new Map(
-      indices.map((index) => {
-        const withDeduction = fileAlone(index, used, usage);
-        const without = fileAlone(index, GENERAL_BASIC_DEDUCTION, usage);
-        const deduction = withDeduction.basicDeduction - without.basicDeduction;
-        // 0.01% 단위 순위 값(금액 아님) — 원 미만 절사 1원 차이로 같은 세율이 갈리지 않게 한다.
-        const rank = (saved: number) => (deduction > 0 ? Math.floor((saved * 10_000) / deduction + 0.5) : 0);
-        return [index, {
-          tax: rank(without.determinedTax - withDeduction.determinedTax),
-          penalty: rank(penaltyOn(index, without.determinedTax) - penaltyOn(index, withDeduction.determinedTax)),
-        }] as const;
+  const fileBest = (indices: number[]) => {
+    // 가산세가 없는 날은 순서가 결과에 쓰이지 않는다.
+    if (indices.length < 2 || !indices.some(penalized)) return fileSameDay(indices, indices, fileAlone);
+    const memo = new Map<string, Filed>();
+    const compute: typeof fileAlone = (index, u, records) => {
+      const key = `${index}|${u}|${records.slice(usage.length).map((r) => `${r.type}:${r.amount}`).sort().join()}`;
+      const hit = memo.get(key) ?? fileAlone(index, u, records);
+      memo.set(key, hit);
+      return hit;
+    };
+    // 공제는 대개 첫 건이 다 쓰므로 「누가 먼저인가」만 바꿔 본다. 한도는 감면 건이 5건 이하면 모든 순서를, 넘으면 「누가 먼저인가」만 본다.
+    const firstOnes = (list: readonly number[]) => list.map((x) => [x, ...list.filter((y) => y !== x)]);
+    const permutations = (list: readonly number[]): number[][] =>
+      list.length < 2 ? [[...list]] : list.flatMap((x) => permutations(list.filter((y) => y !== x)).map((rest) => [x, ...rest]));
+    const withReduction = indices.filter(reduced);
+    const others = indices.filter((i) => !reduced(i));
+    const basicOrders = used < GENERAL_BASIC_DEDUCTION ? firstOnes(indices) : [indices];
+    const limitOrders = (withReduction.length <= 5 ? permutations(withReduction) : firstOnes(withReduction)).map((o) => [...o, ...others]);
+    const candidates = (limitOrders.length > 0 ? limitOrders : [others]).flatMap((limitOrder) =>
+      basicOrders.map((basicOrder) => {
+        const day = fileSameDay(basicOrder, limitOrder, compute);
+        const sum = (of: (index: number, r: Filed) => number) => [...day.filed].reduce((s, [index, r]) => s + of(index, r), 0);
+        // 세액도 가산세도 같으면 큰 세액부터 늘어놓은 값으로 가른다 — 입력 순서로 가르면 행별 절사가 달라져 총세액이 1원 갈린다.
+        const rows = [...day.filed.values()].map((r) => r.determinedTax).sort((a, b) => b - a);
+        return { day, tax: sum((_, r) => r.determinedTax), penalty: sum(penaltyOf), rows };
       }),
     );
-    return [...indices].sort((a, b) => savings.get(b)!.tax - savings.get(a)!.tax || savings.get(b)!.penalty - savings.get(a)!.penalty || a - b);
+    // 건마다 원 미만을 절사하므로 건수만큼의 원 차이는 같은 세액으로 본다.
+    const least = Math.min(...candidates.map((c) => c.tax)) + indices.length;
+    return candidates
+      .filter((c) => c.tax <= least)
+      .sort((a, b) => a.penalty - b.penalty || a.tax - b.tax || (a.rows.map((v, k) => v - b.rows[k]).find((d) => d !== 0) ?? 0))[0].day;
   };
 
   for (let i = 0; i < order.length; ) {
     const sameDay = order.slice(i).filter((o) => o.at === order[i].at).map((o) => o.index);
     i += sameDay.length;
-    for (const index of sameDayOrder(sameDay)) {
-      const { determinedTax, reductionAmount, ruralSurtax, localBasisDelta, basicDeduction, reductionByType } = fileAlone(index, used, usage);
+    const day = fileBest(sameDay);
+    for (const [index, { determinedTax, reductionAmount, ruralSurtax, localBasisDelta }] of day.filed)
       result.set(index, { determinedTax, reductionAmount, ruralSurtax, localBasisDelta });
-      used += basicDeduction;
-      for (const { type, amount } of reductionByType)
-        if (amount > 0) usage.push({ year: properties[index].transferDate.getUTCFullYear(), type, amount, earlierInSamePeriod: true });
-    }
+    used = day.used;
+    usage = day.usage;
   }
 
   return result;

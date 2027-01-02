@@ -48,6 +48,7 @@ import {
   type PerClauseContext,
 } from "./transfer-tax-aggregate-reduction-per-clause";
 import { sortIdOf } from "./transfer-tax-aggregate-helpers";
+import { reductionSequenceOf } from "./transfer-tax-aggregate-reduction-sequence";
 
 export {
   bucketsOf,
@@ -230,6 +231,8 @@ export function aggregateReductions(args: AggregateReductionArgs): AggregateRedu
   // 조특법 §133 유형별 연간 한도 — `aggregate-reduction-limits.ts` 모듈 사용.
   // 유형별 원시 감면세액을 계산한 뒤 그룹 단위로 capping.
   const rawByType = new Map<string, number>();
+  /** 유형 → 자산별(`entry.idx` 순) 감면세액 가중치 — 한도를 양도 순서로 채울 때 자산별 몫을 낸다. */
+  const pieceWeights = new Map<string, number[]>();
   /** 유형별 §90① 표시 항 — B · C · (B − C) × E. 화면 자기일관성 전용(세액 무관). */
   const displayByType = new Map<
     string,
@@ -272,19 +275,23 @@ export function aggregateReductions(args: AggregateReductionArgs): AggregateRedu
         numerator: pc.rows.reduce((t, row) => t + row.numerator, 0),
       });
       rawByType.set(type, pc.rows.reduce((t, row) => t + row.raw, 0));
+      pieceWeights.set(type, pc.weights);
       continue;
     }
     const entryGross = sumBucketIncome(entry.buckets);
     let cApplied = 0;
     let numerator = 0;
+    const weights: number[] = [];
     for (const i of entry.idx) {
       const own = bucketsOfRecord(assetRecords[i]);
       const c = basicOnReducibleOf(i);
       const excess = excessOnReducible.get(i) ?? 0;
       cApplied += Math.min(c, sumBucketIncome(own)) + excess;
       // §90①은 `(B − C) × E` — **C를 뺀 뒤** 율을 곱한다. 그래서 버킷 안에서 절사한다.
-      numerator += absorbBasicDeduction(reducibleAfterBasicOf(assetRecords[i], c, args.assetPartBasic[i]), excess);
+      weights.push(absorbBasicDeduction(reducibleAfterBasicOf(assetRecords[i], c, args.assetPartBasic[i]), excess));
+      numerator += weights[weights.length - 1];
     }
+    pieceWeights.set(type, weights);
     displayByType.set(type, {
       eligibleIncomeBeforeRate: entryGross,
       basicDeductionApplied: cApplied,
@@ -313,7 +320,9 @@ export function aggregateReductions(args: AggregateReductionArgs): AggregateRedu
     }
     if (all > 0) lowRateShare.set("public_expropriation", low / all);
   }
-  const { cappedByType: annuallyCapped, capInfoByType } = applyAnnualLimits(rawByType, limitGroups, lowRateShare, input.priorReductionUsage);
+  // 여러 유형이 한도를 함께 쓰면(2024년 이전 자경·§77 계열) 먼저 양도한 자산부터 채운다 — 같은 날이면 농어촌특별세가 없는 감면부터(거주자가 선택하는 순서 · 재산세과-355).
+  const sequence = reductionSequenceOf([...reducibleByType].map(([type, e]) => ({ type, idx: e.idx, raw: rawByType.get(type) ?? 0, weights: pieceWeights.get(type) ?? [] })), assetRecords);
+  const { cappedByType: annuallyCapped, capInfoByType } = applyAnnualLimits(rawByType, limitGroups, lowRateShare, input.priorReductionUsage, sequence);
 
   // §133 5년 누적 한도 추가 capping
   const { fiveYearCappedByType, fiveYearCapInfoByType } = applyFiveYearLimits(
@@ -322,6 +331,7 @@ export function aggregateReductions(args: AggregateReductionArgs): AggregateRedu
     transferYear,
     limitGroups,
     lowRateShare,
+    sequence,
   );
   const cappedByType = fiveYearCappedByType;
 
