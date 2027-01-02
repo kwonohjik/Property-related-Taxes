@@ -14,6 +14,7 @@
 
 import type { StockLateFilingEcho } from "../stock-late-filing";
 import type { StockManualPenaltyEcho } from "../stock-filing-unit";
+import type { CarryoverComparisonFigures } from "./stock-transfer.types";
 
 // ============================================================
 // FS-09 분할 수령 항목 — 장기할부조건이면 영 §178의5②(양도일 환율 1회), 아니면 ①(수령일별)
@@ -224,6 +225,10 @@ export type ForeignStockInput = {
   carryoverOutcome?: "applied" | "excluded";
   /** ②3호가 견준 **두 세액**(그 종목만 토글한 전체 결정세액) */
   carryoverComparison?: { appliedTotalTax: number; excludedTotalTax: number };
+  /** 위 두 세액을 만든 필요경비·세율 */
+  carryoverComparisonFigures?: CarryoverComparisonFigures;
+  /** 신고 전체의 비교 단위 수 (결정 Q-9) */
+  carryoverFilingUnitCount?: number;
   /** ①2호 — 시나리오 A가 산입한 증여자 자본적지출 원화액 */
   carryoverDonorCapexKrw?: number;
   /** ①3호 — 시나리오 A가 산입한 증여세 상당액 (안분·한도 반영 후, 필요경비 확정 후 가산) */
@@ -408,6 +413,10 @@ export type ForeignStockResult = StockLateFilingEcho & StockManualPenaltyEcho & 
   carryoverOutcome?: "applied" | "excluded";
   /** ②3호가 견준 두 세액 — 이 종목만 토글한 **전체 결정세액**(단건은 산출세액 − 외국납부세액공제) */
   carryoverComparison?: { appliedTotalTax: number; excludedTotalTax: number };
+  /** 위 두 세액을 만든 필요경비·세율 */
+  carryoverComparisonFigures?: CarryoverComparisonFigures;
+  /** 신고 전체의 비교 단위 수 (결정 Q-9) */
+  carryoverFilingUnitCount?: number;
   /** 적용(A) 열 — 증여자 취득 당시 취득가액 (원화 환산) */
   carryoverDonorAcquisitionPriceKrw?: number;
   /** 미적용(B) 열 — 수증일 기준 취득가액 (원화 환산) */

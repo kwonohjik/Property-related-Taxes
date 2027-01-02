@@ -25,6 +25,7 @@ import { isCarryoverAssetExcluded } from "@/lib/tax-engine/stock-transfer/stock-
 import { resolveNetAssetOnlyBasis } from "@/lib/tax-engine/stock-transfer/net-asset-only-basis";
 import { isNetAssetOnlyReasonInEra } from "@/lib/tax-engine/stock-transfer/net-asset-only-basis";
 import { netAssetOnlyReasonSidesRead } from "@/lib/calc/stock-transfer-required-inputs";
+import { DONOR_CONVERSION_STD_PRICE_REQUIRED_MESSAGE } from "@/lib/calc/stock-transfer-required-inputs";
 import { isTransferSupplementaryNonPositive } from "@/lib/tax-engine/stock-transfer/valuation-165-4-basis";
 import { isSection165_4EraUnsupported } from "@/lib/tax-engine/stock-transfer/valuation-165-4-basis";
 import { isSupplementarySameStdPrice } from "@/lib/tax-engine/stock-transfer/valuation-165-4-basis";
@@ -277,7 +278,7 @@ export function refineSingleModeRequiredInputs(data: StockInput, ctx: z.Refineme
       }
     }
   }
-  // 매매사례가액(시행령 §176의2③1호) — 사례가액 또는 1주당 취득가액 중 하나(⑧ step2 R-1').
+  // 매매사례가액(시행령 §176의2③1호) — 사례가액 또는 1주당 취득가액 중 하나(API 직접 호출 계약 — 화면은 ④가 사례가액만 싣고 ⑧도 그것만 본다).
   if (
     !splitOrLots &&
     data.acquisitionMode === "sale_case" &&
@@ -350,6 +351,14 @@ export function refineSingleModeRequiredInputs(data: StockInput, ctx: z.Refineme
     ["kospi", "kosdaq", "konex"].includes(data.marketType as string)
   )
     issue("donorAcquisitionMethod", "상장주식은 매매사례가액을 쓸 수 없습니다 (소득세법 시행령 §176의2③1호 — 주권상장법인 주식등 제외)");
+  // 이월과세 증여자 기준 환산의 분자(결정 Q-8) — ⑧ step1과 같은 조건(수증자 모드와 무관하게 엔진 A가 쓴다)
+  if (
+    donorInputUsed &&
+    data.acquisitionCause === "carryover_gift" &&
+    data.donorAcquisitionMethod === "estimated" &&
+    !((data.donorAcquisitionStdPrice ?? 0) > 0)
+  )
+    issue("donorAcquisitionStdPrice", DONOR_CONVERSION_STD_PRICE_REQUIRED_MESSAGE);
   // 이월과세 증여자 기준 환산의 분모 — ⑧ step2와 같은 조건(비면 A 취득가액 0 → 조용한 과대과세)
   if (
     donorInputUsed &&

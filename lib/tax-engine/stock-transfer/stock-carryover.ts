@@ -8,7 +8,7 @@
  * 1. **「§97의2①에 해당하는 자산」인가** (`isStockCarryoverEligible`) — 게이트 5축
  * 2. 해당하면 **필요경비를 증여자 기준으로 재구성**한 입력(시나리오 A)
  * 3. 해당하지 않거나 ②3호로 배제되면 **수증자 기준**(시나리오 B)
- * 4. **②3호 비교** — 판정은 **자산별**, 비교 금액은 **전체 결정세액**
+ * 4. ②3호 비교는 `stock-carryover-resolve.ts` — 판정은 **증여 건별**, 비교 금액은 **신고 전체 결정세액**
  *
  * ## 🔑 배제되면 세율도 함께 돌아간다
  *
@@ -41,16 +41,6 @@ import { assertStockRelatedPartyAcquisitionBeforeCarryoverReset } from "./stock-
 import { resolveDeemedProfit453 } from "./stock-deemed-profit-45-3";
 import { assertTaxedGiftBeforeCarryoverReset } from "./stock-taxed-gift-163-10";
 import type { StockTransferInput, AcquisitionLot } from "./types/stock-transfer.types";
-import type { ForeignStockInput } from "./types/foreign-stock.types";
-import { isForeignStockItem, type AggregateStockItemInput } from "./foreign-stock-aggregate-adapter";
-import { isForeignCarryoverEligible, buildForeignScenarioA, buildForeignScenarioB } from "./foreign-stock-carryover";
-import { solveCarryoverCombination } from "./stock-carryover-solver";
-
-/**
- * carryover 대상 종목 수 상한 — 2ⁿ 조합을 전수 계산하므로 방어선이 필요하다.
- * 실무상 1~2건이다. 초과는 입력 오류로 본다(⑧ validate가 먼저 막아야 한다).
- */
-export const MAX_CARRYOVER_ITEMS = 10;
 
 // ============================================================
 // 1. 게이트 — 「§97의2①에 해당하는 자산」인가
@@ -174,6 +164,18 @@ export function accrueLotCarryoverExpense(
   return { capex, giftTax };
 }
 
+/** 매수 건이 §97의2① 대상인가 — 1년 요건(ⓓ)을 뺀 축. 1년 요건은 매도일마다 갈린다 */
+export function isLotCarryoverGated(l: AcquisitionLot, transferDate: Date): boolean {
+  return (
+    l.acquisitionCause === "carryover_gift" &&
+    l.donorAcquisitionDate !== undefined &&
+    isStockCarryoverEra(l.acquisitionDate) &&
+    // 관계 요건의 직계존비속 사망 기준일은 양도일이다. 분할 매도는 한 과세기간 안이라(`stock-split-sale-period-gate`)
+    // 대표 양도일(가장 이른 매도일)로 판정해도 2026.1.1. 경계를 넘나들지 않는다.
+    !isCarryoverRelationExcluded(l.donorRelation, l.donorDeceased, transferDate)
+  );
+}
+
 /**
  * split 종목에 §97의2①이 걸릴 lot이 하나라도 있는가 — ②3호 비교 대상 판정용.
  *
@@ -185,17 +187,9 @@ export function accrueLotCarryoverExpense(
  */
 export function hasCarryoverLot(input: StockTransferInput): boolean {
   if (isCarryoverAssetExcluded(input)) return false;
-  return (input.acquisitionLots ?? []).some(
-    (l) =>
-      l.acquisitionCause === "carryover_gift" &&
-      l.donorAcquisitionDate !== undefined &&
-      isStockCarryoverEra(l.acquisitionDate) &&
-      // 관계 요건의 직계존비속 사망 기준일은 양도일이다. 분할 매도는 한 과세기간 안이라(`stock-split-sale-period-gate`)
-      // 대표 양도일(가장 이른 매도일)로 판정해도 2026.1.1. 경계를 넘나들지 않는다.
-      !isCarryoverRelationExcluded(l.donorRelation, l.donorDeceased, input.transferDate),
-  );
-  // 1년 요건(ⓓ)은 매도일을 알아야 하므로 여기서 보지 않는다 — 매칭 시점의
-  // `isLotCarryoverApplicable`이 판정하며, 넘기지 못하면 A와 B가 같아져 동률로 수렴한다.
+  return (input.acquisitionLots ?? []).some((l) => isLotCarryoverGated(l, input.transferDate));
+  // 1년 요건(ⓓ)은 여기서 보지 않는다 — 비교 단위(`listCarryoverUnits`)가 판 주식의 매도일로 보고,
+  // 단위가 없으면 시나리오 B로 되돌린다. 매도별 판정은 `isLotCarryoverApplicable`이 한다.
 }
 
 /**
@@ -205,7 +199,7 @@ export function hasCarryoverLot(input: StockTransferInput): boolean {
  * 싣지 않으므로 여기는 직접 API·저장 이력의 방어선이다 — 400으로 막지 않고 경고로 알린다.
  * ⚠️ `buildStockScenarioB`를 쓰지 않는다(매수 건까지 되돌린다). 상속·합병 원인은 금액 이중 반영이 없어 둔다.
  */
-function dropItemCarryoverForLots(input: StockTransferInput): StockTransferInput {
+export function dropItemCarryoverForLots(input: StockTransferInput): StockTransferInput {
   if (input.acquisitionCause !== "carryover_gift" || !isSplitMode(input)) return input;
   return {
     ...input,
@@ -227,7 +221,7 @@ function dropItemCarryoverForLots(input: StockTransferInput): StockTransferInput
 }
 
 /** 종목 축이든 매수 건이든 이월과세를 선언했는가 */
-function declaresCarryover(input: StockTransferInput): boolean {
+export function declaresCarryover(input: StockTransferInput): boolean {
   return (
     input.acquisitionCause === "carryover_gift" ||
     (input.acquisitionLots ?? []).some((l) => l.acquisitionCause === "carryover_gift")
@@ -257,6 +251,19 @@ export function apportionStockGiftTax(input: StockTransferInput): number {
 // ============================================================
 // 3. 시나리오 빌더
 // ============================================================
+
+/** 매수 건 하나를 §97의2① 미적용으로 되돌린다 — 시나리오 B와 「일부만 적용」 조합이 함께 쓴다 */
+export function revertLotToPurchase(lot: AcquisitionLot): AcquisitionLot {
+  return {
+    ...lot,
+    acquisitionCause: "purchase",
+    donorAcquisitionDate: undefined,
+    donorAcquisitionPrice: undefined,
+    donorCapitalExpenditure: undefined,
+    donorGiftTaxAmount: undefined,
+    donorGiftTaxableValue: undefined,
+  };
+}
 
 /**
  * 시나리오 B — §97의2① **미적용**.
@@ -310,19 +317,7 @@ export function buildStockScenarioB(input: StockTransferInput): StockTransferInp
      * split 모드 — **lot도 함께** 되돌린다. 종목 축만 바꾸면 `allocateLots`가 lot의
      * `carryover_gift`를 보고 계속 승계해 「배제됐는데 취득가액은 승계」가 된다.
      */
-    acquisitionLots: input.acquisitionLots?.map((l) =>
-      l.acquisitionCause === "carryover_gift"
-        ? {
-            ...l,
-            acquisitionCause: "purchase" as const,
-            donorAcquisitionDate: undefined,
-            donorAcquisitionPrice: undefined,
-            donorCapitalExpenditure: undefined,
-            donorGiftTaxAmount: undefined,
-            donorGiftTaxableValue: undefined,
-          }
-        : l,
-    ),
+    acquisitionLots: input.acquisitionLots?.map((l) => (l.acquisitionCause === "carryover_gift" ? revertLotToPurchase(l) : l)),
     acquisitionCause: "purchase",
     donorAcquisitionDate: undefined,
     donorAcquisitionPrice: undefined,
@@ -403,6 +398,7 @@ function buildStockScenarioABase(
       carryoverDonorCapexApplied: donorCapex,
       carryoverGiftDateValuationPerShare: actualAcquisitionPerShare(input),
       carryoverDonorPricePerShare: input.donorAcquisitionPrice,
+      carryoverPriceInherited: true,
     };
   }
 
@@ -432,6 +428,7 @@ function buildStockScenarioABase(
       carryoverDonorCapexApplied: 0,
       carryoverGiftDateValuationPerShare: actualAcquisitionPerShare(input),
       carryoverDonorPricePerShare: input.donorAcquisitionMarketSamplePrice,
+      carryoverPriceInherited: true,
     };
   }
 
@@ -472,6 +469,8 @@ function buildStockScenarioABase(
     carryoverOutcome: "applied",
     carryoverDonorCapexApplied: donorCapex,
     carryoverGiftDateValuationPerShare: actualAcquisitionPerShare(input),
+    // 증여자 값이 실제로 취득가액에 들어가는 것은 환산 분자뿐이다 — 아니면 평가액으로 계산된다(ST-35)
+    carryoverPriceInherited: (method === "estimated" || input.acquisitionMode === "estimated") && (donorStd ?? 0) > 0,
   };
 }
 
@@ -494,111 +493,4 @@ export function buildStockScenarioA(
 
   const cap = Math.max(0, calcTransferIncome(buildStockScenarioABase(input, 0)));
   return buildStockScenarioABase(input, Math.min(apportioned, cap));
-}
-
-// ============================================================
-// 4. ②3호 비교 — 자산별 판정 · 전체 결정세액
-// ============================================================
-
-/**
- * carryover 종목의 A/B를 확정해 **그대로 계산에 넘길 수 있는 입력 배열**을 돌려준다.
- *
- * ## ②3호를 조건으로 옮기면
- *
- * > 3. 제1항을 적용하여 계산한 양도소득 **결정세액**이 제1항을 적용하지 아니하고 계산한
- * >    양도소득 **결정세액**보다 **적은 경우**
- *
- * 자산 *i* 는 `T(i=적용) < T(i=미적용)` 이면 배제된다. 나머지 자산의 상태는 그대로 둔다.
- * ⇒ 최종 조합은 **자기 자신을 재생산하는 조합**이어야 한다:
- *
- * ```
- *   모든 i:  (i가 적용 상태인가)  ===  (T(i=적용) ≥ T(i=미적용))
- * ```
- *
- * (동률은 「적은 경우」가 아니므로 **적용을 유지**한다 — 그래서 `≥`다.)
- *
- * ## 왜 전체 결정세액인가 (Q-2)
- *
- * 「결정세액」은 §92의 계산 순서를 거친 **과세기간 단위** 개념이고, 조문에 「자산별 결정세액」은
- * 없다. 주식은 §103① 기본공제가 **그룹 단위 연 1회**라 종목 단위로 비교하면 실제로 판정이
- * 뒤집힌다(실측 격자 56건 중 4건 · 계획서 §4 Q-2).
- *
- * ## 복수해 (Q-2b)
- *
- * 조건을 만족하는 조합이 여럿이면 **적용(A)이 가장 많은 것**을 택한다. 실측 24건에서
- * 복수해는 **전부 세액 동률**이었다 — 이 규칙은 세액이 아니라 표시·세율 축을 결정론적으로
- * 고정하기 위한 것이다.
- *
- * @param inputs          종목 배열 (그대로의 사용자 입력)
- * @param computeTotalTax 배열 전체의 **결정세액** 합계 (순환 방지를 위해 주입)
- * @param calcTransferIncome 단건 양도소득금액 (증여세 한도 계산용)
- */
-export function resolveStockCarryover<T extends AggregateStockItemInput>(
-  inputs: T[],
-  computeTotalTax: (list: T[]) => number,
-  calcTransferIncome: (i: T) => number,
-): T[] {
-  const isForeign = (v: T): v is T & ForeignStockInput => isForeignStockItem(v);
-  // 매수 건이 있으면 이월과세는 매수 건이 정본이다 — 이후 대상 판정·A/B·base는 떼어 낸 배열을 읽는다
-  inputs = inputs.map((v) => (isForeign(v) ? v : (dropItemCarryoverForLots(v as StockTransferInput) as T)));
-
-  const targets: number[] = [];
-  for (let i = 0; i < inputs.length; i++) {
-    const v = inputs[i];
-    // 국외주식(§94①3호다목)은 같은 §97의2①이지만 필요경비 틀이 §118의4라 게이트·시나리오를 따로 둔다.
-    // 국내 split 종목은 종목 축 `acquisitionCause`가 아니라 **lot**에 이월과세가 실린다.
-    const eligible = isForeign(v)
-      ? isForeignCarryoverEligible(v)
-      : isStockCarryoverEligible(v as StockTransferInput) || hasCarryoverLot(v as StockTransferInput);
-    if (eligible) targets.push(i);
-  }
-
-  /**
-   * 게이트를 못 넘은 `carryover_gift`는 **여기서 B로 되돌린다**.
-   *
-   * 🔑 이것이 계획서 **P-6**의 수정이다 — 종전에는 `calcHoldingPeriod`가 게이트 중
-   * ⓒ·ⓓ만 보고 **관계 요건(ⓔ)을 판정하지 않아**, 배우자 사별·직계존비속 사망·관계
-   * 부적격인데도 증여자 취득일로 소급했다(과소과세).
-   */
-  const base = inputs.map((v, i) => {
-    if (targets.includes(i)) return v;
-    if (isForeign(v)) return v.acquisitionCause === "carryover_gift" ? (buildForeignScenarioB(v) as T) : v;
-    const d = v as StockTransferInput;
-    // 제4호 자산은 매수 건의 선언도 되돌려야 한다 — `hasCarryoverLot`이 거짓이라 남겨 두면 lot 엔진이 승계한다
-    if (isCarryoverAssetExcluded(d) && declaresCarryover(d)) {
-      return { ...buildStockScenarioB(d), carryoverExclusionReason: "not_eligible_asset" } as T;
-    }
-    return d.acquisitionCause === "carryover_gift" || hasCarryoverLot(d) ? (buildStockScenarioB(d) as T) : v;
-  });
-
-  if (targets.length === 0) return base;
-  if (targets.length > MAX_CARRYOVER_ITEMS) {
-    throw new Error(
-      `이월과세 대상 종목이 ${targets.length}건입니다 — ${MAX_CARRYOVER_ITEMS}건을 초과하면 ` +
-        `§97의2②3호 조합 비교를 계산할 수 없습니다.`,
-    );
-  }
-
-  // 시나리오는 종목마다 한 번만 만든다(조합 수와 무관).
-  const scenarioA = new Map<number, T>();
-  const scenarioB = new Map<number, T>();
-  for (const i of targets) {
-    const v = inputs[i];
-    if (isForeign(v)) {
-      scenarioA.set(i, buildForeignScenarioA(v, (x) => calcTransferIncome(x as unknown as T)) as T);
-      scenarioB.set(i, buildForeignScenarioB(v) as T);
-    } else {
-      scenarioA.set(i, buildStockScenarioA(v as StockTransferInput, (x) => calcTransferIncome(x as unknown as T)) as T);
-      scenarioB.set(i, buildStockScenarioB(v as StockTransferInput) as T);
-    }
-  }
-
-  return solveCarryoverCombination<T>({
-    targets,
-    base,
-    scenarioA,
-    scenarioB,
-    computeTotalTax,
-    attachComparison: (item, comparison) => ({ ...item, carryoverComparison: comparison }),
-  });
 }

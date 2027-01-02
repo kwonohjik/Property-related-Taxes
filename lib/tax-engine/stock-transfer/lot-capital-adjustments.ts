@@ -23,6 +23,8 @@ type CapitalAdjustment = NonNullable<StockTransferInput["capitalAdjustments"]>[n
 
 export interface LotCapitalAdjustmentDetail {
   lotId?: string;
+  /** 이월과세 비교 단위인 매수 건의 번호 — 비교표가 조정 뒤 주식수·1주당 금액을 읽는다 */
+  carryoverLotIndex?: number;
   /** 매수 건 취득일 (YYYY-MM-DD) — 화면의 매수 건 표시용 */
   acquisitionDate?: string;
   /** 발생일 (YYYY-MM-DD) — 반영한 발생이 없는 매수 건의 행에는 없다 */
@@ -126,6 +128,7 @@ export function applyAdjustmentsToLot<T extends AcquisitionLot>(
 
   const detail: LotCapitalAdjustmentDetail = {
     lotId: lot.id,
+    ...(lot.carryoverLotIndex === undefined ? {} : { carryoverLotIndex: lot.carryoverLotIndex }),
     acquisitionDate: formatDate(lot.acquisitionDate),
     beforeShares: lot.shareCount,
     afterShares: shares,

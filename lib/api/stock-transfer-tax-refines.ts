@@ -39,8 +39,10 @@ import {
   missingAcquisitionCauseKeys,
   missingLotCauseKeys,
   lotCauseMessage,
+  misorderedCauseDate,
   type AcquisitionCauseKey,
 } from "@/lib/calc/stock-transfer-required-inputs";
+import { refineLotsOnlyHeldShares } from "./stock-transfer-tax-refines-held-shares";
 import { judgeSplitSalePeriods, splitSalePeriodMessage } from "@/lib/calc/stock-split-sale-period-gate";
 import { isListedStockMarket } from "@/lib/tax-engine/stock-transfer/listed-stock-market";
 import { POST_LISTING_UNLISTED_MARKET_MESSAGE } from "@/lib/tax-engine/stock-transfer/listed-stock-market";
@@ -415,6 +417,8 @@ export function addStockRefines(
         message: `${ACQUISITION_CAUSE_LABEL[key]} 입력하세요 (${ACQUISITION_CAUSE_BASIS[key]})`,
       });
     }
+    const late = misorderedCauseDate(itemCause, data);
+    if (late) ctx.addIssue({ code: z.ZodIssueCode.custom, path: [late.key], message: late.message });
 
     // ── lots-only 모드 (취득 다건 입력 + 양도 단일) refine 3건 ──
     // 기존 isSplit 게이트와 독립 작용 (API 합성 후 body는 isSplit도 통과)
@@ -429,9 +433,7 @@ export function addStockRefines(
           message: "취득가액 다건 입력 모드: 매수 lot을 1행 이상 입력하세요",
         });
       }
-      // (Refine 2 폐기) total + lots 조합 차단 제거 — 2026-05-18 사용자 요청.
-      // API 변환에서 perShareTransferPrice를 Math.round(transferTotalPrice / shareCount)로 역산.
-      // UI 안내 카드(Step2)에서 잔돈 오차 가능 사전 고지.
+      // (Refine 2 폐기) total + lots 조합 차단 제거 — 총액이 정본이고 엔진이 매칭 행에 나눈다(`lot-sale-amount.ts`).
       // (Refine 3 폐기 — A-1) specific 차단 제거 → 합성 매도 lot 1건에 대한 매수 lot별 매칭 지원.
       //   무결성(매칭 합 = 합성 매도 수량, 매수 lot별 ≤ 잔여)은 아래 isSplit 매칭 무결성 체크가 담당.
     }
@@ -474,11 +476,31 @@ export function addStockRefines(
           message: "분할 모드에서는 취득가 산정방법으로 실가(actual)만 지원합니다",
         });
       }
+      // 일자별 다건(매도 1건)은 합계·교환 총액이 정본이다. 그 밖의 매도 건은 1주당 단가가 필수이고 교환을 받지 않는다
+      const isSingleSaleOfLots = isLotsOnlyMode && (data.transferLots?.length ?? 0) <= 1;
       if (data.transferPriceMode === "exchange") {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ["transferPriceMode"],
-          message: "분할 모드에서는 양도가액 모드로 교환을 지원하지 않습니다",
+        if (!isSingleSaleOfLots) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ["transferPriceMode"],
+            message: "분할 모드에서는 양도가액 모드로 교환을 지원하지 않습니다",
+          });
+        } else if (!((data.exchangePropertyValue ?? 0) + (data.exchangeDebtRelief ?? 0) + (data.exchangeCash ?? 0) > 0)) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ["exchangePropertyValue"],
+            message: "교환 양도가액: 부동산 가액·채무면제액·현금 중 1개 이상 양수로 입력하세요",
+          });
+        }
+      } else if (!(isSingleSaleOfLots && data.transferActualInputMode === "total")) {
+        data.transferLots?.forEach((lot, i) => {
+          if (lot.perShareTransferPrice === undefined) {
+            ctx.addIssue({
+              code: z.ZodIssueCode.custom,
+              path: ["transferLots", i, "perShareTransferPrice"],
+              message: `매도 lot #${i + 1}의 1주당 양도가액을 입력하세요`,
+            });
+          }
         });
       }
       // 분할 모드에서 total 직접 입력 차단 (UI disabled의 Zod 방어선)
@@ -516,8 +538,17 @@ export function addStockRefines(
             message: `매수 lot #${i + 1}: ${PRE_DEEMED_LOT_BEFORE_PPI_MESSAGE}`,
           });
         }
+        const lotCause = lot.acquisitionCause === "carryover_gift" && donorInputExcluded ? "purchase" : lot.acquisitionCause;
+        const lateLot = misorderedCauseDate(lotCause, lot);
+        if (lateLot) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ["acquisitionLots", i, lateLot.key],
+            message: `매수 lot #${i + 1}: ${lateLot.message}`,
+          });
+        }
         for (const key of missingLotCauseKeys(
-          lot.acquisitionCause === "carryover_gift" && donorInputExcluded ? "purchase" : lot.acquisitionCause,
+          lotCause,
           (k) => !!lot[k],
           (k) => (lot[k] ?? 0) > 0,
         )) {
@@ -563,7 +594,8 @@ export function addStockRefines(
         }
       }
       // 매도 수량 합 ≤ 매수 수량 합
-      // [A-2] 자본조정 시 매수 수량이 희석 전이라 무상증자로 매도>매수가 정당 → 엔진 allocateLots 가드에 위임.
+      // 자본조정이 있으면 증자분까지 파는 것이 정상이다 — 일자별 다건은 날짜별 보유 수량으로 본다(⑧ step2와 같은 leaf)
+      if (isLotsOnlyMode) refineLotsOnlyHeldShares(data, ctx);
       const totalTrn = data.transferLots?.reduce((s, l) => s + l.shareCount, 0) ?? 0;
       const totalAcq = data.acquisitionLots?.reduce((s, l) => s + l.shareCount, 0) ?? 0;
       if (totalTrn > totalAcq && !hasCapitalAdjustments) {

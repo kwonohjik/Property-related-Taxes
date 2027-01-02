@@ -41,6 +41,7 @@ import type {
   TransferLot,
 } from "@/lib/tax-engine/stock-transfer/types/stock-transfer.types";
 import { validateStep1 } from "@/lib/calc/stock-transfer-tax-validate";
+import { validateStep2 } from "@/lib/calc/stock-transfer-tax-validate";
 import { validateStep2Domestic } from "@/lib/calc/stock-transfer-tax-validate-step2";
 import {
   stockTransferInputSchema,
@@ -481,8 +482,11 @@ describe("LOT-VAL (#22·#23): 차단은 ⑧ validate·⑫ Zod가 한다", () => 
         },
       ],
     });
-    const errors = validateStep1(form).filter((e) => e.severity === "error");
-    expect(errors.some((e) => e.message.includes("이전에 취득한 매수 lot이 없습니다"))).toBe(true);
+    const blocked = (es: { severity: string; message: string }[]) =>
+      es.some((e) => e.severity === "error" && e.message.includes("이전에 취득한 매수 lot이 없습니다"));
+    // 매수 건 칸이 2단계에 있다 — 1단계에서 막으면 고칠 칸이 없는 화면에 갇힌다
+    expect(blocked(validateStep1(form))).toBe(false);
+    expect(blocked(validateStep2(form))).toBe(true);
   });
 
   it("LOT-VAL-4 (#23): 분할 모드 — 매도 시점 누적 보유수량 초과를 차단한다", () => {

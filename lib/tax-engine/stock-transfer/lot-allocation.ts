@@ -57,11 +57,13 @@ import {
 import {
   accrue,
   applySubLotRate,
+  carryoverLotEcho,
   futureLotWarning,
   shortfallWarning,
   type CarryoverExpenseAcc,
   type RemainingAcqLot,
 } from "./lot-allocation-common";
+import { createSaleLedger } from "./lot-sale-amount";
 import { matchMovingAvg } from "./lot-allocation-moving-avg";
 import type { LotCapitalCursor } from "./lot-capital-adjustments";
 
@@ -197,7 +199,7 @@ export function allocateLots(
   }
 
   // 합계 산출
-  const totalTransferPrice = matched.reduce((s, m) => s + m.saleShares * m.perShareSalePrice, 0);
+  const totalTransferPrice = matched.reduce((s, m) => s + (m.saleAmount ?? m.saleShares * m.perShareSalePrice), 0);
   // 가업 lot sub-lot은 취득원가 **총액**(`buyCost`)이 정본이다 — 1주당으로 나누면 항별 절사가 사라진다.
   const totalAcquisitionPrice = matched.reduce((s, m) => s + (m.buyCost ?? m.buyShares * m.perShareBuyPrice), 0);
   const totalGain = totalTransferPrice - totalAcquisitionPrice;
@@ -253,6 +255,7 @@ function matchSpecific(
   const trnById = new Map(trnLots.map((l) => [l.id ?? "", l]));
   /** 매도 lot별 실제 배정 수량 — 루프 종료 후 매도 수량과 대조한다 */
   const allocatedByTrn = new Map<string, number>();
+  const takeSale = createSaleLedger();
 
   const saleTime = (m: SpecificMatching) =>
     trnById.get(m.transferLotId)?.transferDate.getTime() ?? Number.MAX_SAFE_INTEGER;
@@ -287,14 +290,13 @@ function matchSpecific(
     const perShareBuyPrice = fbc ? fbc.perShare : sp.perShare;
     addClause1(clause1Acc, sp, m.shareCount);
     accrue(carryover, acq, m.shareCount, trn.transferDate); // ①2호·①3호
-    const perLotGain = fbc
-      ? trn.perShareTransferPrice * m.shareCount - fbc.buyCost
-      : (trn.perShareTransferPrice - perShareBuyPrice) * m.shareCount;
+    const sale = takeSale(trn, m.shareCount);
+    const perLotGain = sale.amount - (fbc ? fbc.buyCost : perShareBuyPrice * m.shareCount);
     const { appliedRate, subLotTax } = applySubLotRate(perLotGain, isShortTerm, isMajorAndNonSME, isSME, trn.transferDate);
     done.push({ index, sub: {
       saleDate: trn.transferDate,
       saleShares: m.shareCount,
-      perShareSalePrice: trn.perShareTransferPrice,
+      ...sale.echo,
       acquisitionDate: acq.startDate,
       buyShares: m.shareCount,
       perShareBuyPrice,
@@ -305,6 +307,7 @@ function matchSpecific(
       appliedRate,
       subLotTax,
       ...subLotEcho(acq, trn, sp),
+      ...carryoverLotEcho(acq),
     } });
   }
 
@@ -345,6 +348,7 @@ function matchFifo(
   const sortedTrn = [...trnLots].sort((a, b) => a.transferDate.getTime() - b.transferDate.getTime());
 
   const matched: MatchedSubLot[] = [];
+  const takeSale = createSaleLedger();
   let acqIdx = 0;
 
   for (const trn of sortedTrn) {
@@ -374,9 +378,8 @@ function matchFifo(
       const perShareBuyPrice = fbc ? fbc.perShare : sp.perShare;
       addClause1(clause1Acc, sp, matchedShares);
       accrue(carryover, acq, matchedShares, trn.transferDate); // ①2호·①3호
-      const perLotGain = fbc
-        ? trn.perShareTransferPrice * matchedShares - fbc.buyCost
-        : (trn.perShareTransferPrice - perShareBuyPrice) * matchedShares;
+      const sale = takeSale(trn, matchedShares);
+      const perLotGain = sale.amount - (fbc ? fbc.buyCost : perShareBuyPrice * matchedShares);
       const { appliedRate, subLotTax } = applySubLotRate(
         perLotGain,
         isShortTerm,
@@ -387,7 +390,7 @@ function matchFifo(
       matched.push({
         saleDate: trn.transferDate,
         saleShares: matchedShares,
-        perShareSalePrice: trn.perShareTransferPrice,
+        ...sale.echo,
         acquisitionDate: acq.startDate,
         buyShares: matchedShares,
         perShareBuyPrice,
@@ -398,6 +401,7 @@ function matchFifo(
         appliedRate,
         subLotTax,
         ...subLotEcho(acq, trn, sp),
+      ...carryoverLotEcho(acq),
       });
       if (acq.remaining === 0) acqIdx += 1;
     }

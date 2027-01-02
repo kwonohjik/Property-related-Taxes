@@ -319,6 +319,16 @@ export type StockTransferInput = {
    * 견주는 두 숫자 그대로다(Q-2 — 「자산별 결정세액」은 조문에 없다).
    */
   carryoverComparison?: { appliedTotalTax: number; excludedTotalTax: number };
+  /** 🔒 엔진 내부 전용 — 위 두 세액을 만든 필요경비·세율(비교 단위가 1개인 종목만) */
+  carryoverComparisonFigures?: CarryoverComparisonFigures;
+  /** 🔒 엔진 내부 전용 — 매수 건별 비교 echo */
+  carryoverUnits?: CarryoverUnitDetail[];
+  /** 🔒 엔진 내부 전용 — 신고 전체의 비교 단위 수 */
+  carryoverFilingUnitCount?: number;
+  /** 🔒 엔진 내부 전용 — 팔았지만 §97의2① 요건을 못 넘어 비교하지 않은 이월과세 매수 건의 번호(0부터) */
+  carryoverUnmetLots?: number[];
+  /** 🔒 엔진 내부 전용 — 증여자 취득 당시 금액이 실제로 취득가액에 쓰였는가(시나리오 A만) */
+  carryoverPriceInherited?: boolean;
   /** 🔒 엔진 내부 전용 — 시나리오 A가 산입한 증여자 자본적지출(①2호) echo. 표시 전용. */
   carryoverDonorCapexApplied?: number;
   /**
@@ -944,6 +954,8 @@ export interface AcquisitionLot {
    * 의제취득일 전 «매수» lot 임을 뜻하며 ①(영 §176의2④1호) 비교 대상이다. 입력(Zod)이 아니다 — 밖에서 주입하지 않는다.
    */
   preDeemedClause2PerShare?: number;
+  /** 🔒 엔진 내부 표지 — 이월과세 비교 단위인 매수 건의 번호(0부터). `resolveStockCarryover`가 달고 매칭 행이 echo한다 */
+  carryoverLotIndex?: number;
   /**
    * §97의2④ 가업상속공제 자산 의제 취득가액 특례 — 이 lot이 상속 원인(`inheritance`)일 때만 받는다.
    * 상속개시일 = 이 lot의 `acquisitionDate`, 상속개시일 현재 평가액 = 이 lot의 `perShareAcquisitionPrice`.
@@ -964,7 +976,10 @@ export interface TransferLot {
   id?: string;
   transferDate: Date;
   shareCount: number;
-  perShareTransferPrice: number;
+  /** 1주당 양도가액 — 합계·교환으로 입력한 일자별 다건(합성 매도 1건)에는 없다(총액이 정본) */
+  perShareTransferPrice?: number;
+  /** 🔒 엔진 내부 — `prepareSplitLots`가 싣는 매도 건 총액(`lot-sale-amount.ts`). 입력(Zod)이 아니다 */
+  saleTotalPrice?: number;
   /**
    * 양도 당시 **1주당 기준시가** — 의제취득일 전 매수 lot ① 환산의 분모(영 §176의2②1호 · ③3호).
    * 상장: 양도일 이전 1개월 종가평균(법 §99①3). lots-only(합성 매도 lot)는 ④가 폼 전역 `transferDatePriceAvg1Month` 를 싣는다.
@@ -989,7 +1004,10 @@ export interface SpecificMatching {
 export interface MatchedSubLot {
   saleDate: Date;
   saleShares: number;
+  /** 1주당 양도가액 — 총액 입력이면 `floor(총액 ÷ 주식수)` 표시용이다(양도가액은 `saleAmount`) */
   perShareSalePrice: number;
+  /** 이 행의 양도가액 — 총액(합계·교환) 입력일 때만. 행 합계가 총액과 같다 */
+  saleAmount?: number;
   /** §104② lot별 기산점 적용된 일자 (purchase=취득일, inheritance=피상속인취득일, gift=수증일, merger_split=종전주식취득일) */
   acquisitionDate: Date;
   buyShares: number;
@@ -1003,7 +1021,7 @@ export interface MatchedSubLot {
   holdingDays: number;
   /** < 365일 */
   isShortTerm: boolean;
-  /** (saleP - buyP) × matchedShares (음수 가능 — 양도손실) */
+  /** 양도가액 − 취득가액 (음수 가능 — 양도손실) */
   perLotGain: number;
   /** sub-lot별 적용 세율 (단기 0.30 / 누진 / 단일 등) */
   appliedRate: number;
@@ -1015,6 +1033,8 @@ export interface MatchedSubLot {
    */
   acquisitionLotId?: string;
   transferLotId?: string;
+  /** 이월과세 비교 단위인 매수 건의 번호(0부터) — 그 매수 건에서 온 행에만 */
+  carryoverLotIndex?: number;
   preDeemedSelected?: "clause1" | "clause2";
   /** ① 1주당(이 매도 lot 기준) — 산정됐을 때만 */
   preDeemedClause1PerShare?: number;
@@ -1028,6 +1048,38 @@ export interface SupplementaryStdBasis {
   section165_4Model: Section165_4Model;
   netAssetOnlyReason?: string;
   floorApplied: boolean;
+}
+
+/** §97의2②3호 비교표 — 적용·미적용 계산에 실제로 들어간 값 */
+export interface CarryoverComparisonFigures {
+  /**
+   * 자본적지출·증여세 상당액은 이 단위를 적용해서 늘어난 금액이다(한도 반영 후).
+   * 증여세가 음수면 이 건을 적용해 종목 한도가 줄어 다른 증여 건의 산입액이 준 것이다.
+   */
+  applied: { donorCapex: number; giftTax: number; rates: number[] };
+  excluded: { rates: number[] };
+}
+
+/** 매수 건 하나의 §97의2②3호 판정 */
+export interface CarryoverUnitDetail {
+  /** 매수 건 번호(0부터) */
+  lotIndex: number;
+  giftDate: Date;
+  /** 증여 주식수 — 자본조정이 있으면 조정 뒤 기준(1주당 금액·`soldShares`도 같다) */
+  shareCount: number;
+  /** 이번에 양도한 주식수(매칭 합계) */
+  soldShares: number;
+  /** 주식수·1주당 금액이 자본조정 뒤 기준인가 */
+  capitalAdjusted?: true;
+  outcome: "applied" | "excluded";
+  /** 증여자 취득가액이 입력돼 승계할 수 있는가 */
+  priceInherited: boolean;
+  donorAcquisitionPricePerShare?: number;
+  giftDateValuationPerShare: number;
+  /** 이 건만 켜고 끈 신고 전체 결정세액 */
+  appliedTotalTax: number;
+  excludedTotalTax: number;
+  figures: CarryoverComparisonFigures;
 }
 
 export interface StockLossOffsetPart {
@@ -1434,6 +1486,8 @@ export type StockTransferResult = StockLateFilingEcho & StockManualPenaltyEcho &
   // [A-2] 분할 모드 lot별 자본조정 detail (단일 모드 capitalAdjustmentsDetail과 별개)
   lotCapitalAdjustmentsDetail?: {
     lotId?: string;
+    /** 이월과세 비교 단위인 매수 건의 번호(0부터) */
+    carryoverLotIndex?: number;
     /** 매수 건 취득일 (YYYY-MM-DD) */
     acquisitionDate?: string;
     /** 발생일 (YYYY-MM-DD) — (매수 건 × 발생) 1행. 반영한 발생이 없는 매수 건의 행에는 없다 */
@@ -1856,6 +1910,16 @@ export type StockTransferResult = StockLateFilingEcho & StockManualPenaltyEcho &
     donorCapexIncluded: number;
     /** ①3호 — 실제 산입된 증여세 상당액 (안분·한도 반영 후. A 채택 시에만 > 0) */
     giftTaxIncluded: number;
+    /** 두 세액을 만든 필요경비·세율 — 비교 단위가 1개인 종목만. 배제돼도 「적용」 열 값을 담는다(옛 저장 결과에는 없다) */
+    figures?: CarryoverComparisonFigures;
+    /** 매수 건별 판정 — 매수 건이 있는 종목만. 둘 이상이면 두 세액·비교표는 건별 값이 정본이다 */
+    units?: CarryoverUnitDetail[];
+    /** 신고 전체의 비교 단위 수 — 2 이상이면 비교 순서가 확인되지 않았음을 알린다(결정 Q-9) */
+    filingUnitCount?: number;
+    /** 적용됐지만 증여자 취득가액이 없어 평가액(장부분실이면 환산취득가액)으로 계산했으면 `false`(옛 저장 결과에는 없다) */
+    priceInherited?: boolean;
+    /** 채택한 계산의 취득가액이 환산취득가액이다 — 「증여받은 날의 평가액」이라고 쓰지 않는다 */
+    acquisitionEstimated?: true;
   };
 
   /**

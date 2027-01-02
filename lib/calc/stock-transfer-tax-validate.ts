@@ -35,6 +35,8 @@ import {
   validateStep3ExitTax,
 } from "./stock-transfer-tax-validate-exit";
 import { validateStep1Domestic } from "./stock-transfer-tax-validate-step1";
+import { pushLotTimelineErrors } from "./stock-transfer-tax-validate-step1";
+import { isLotsInStep2Form } from "./stock-transfer-input-mode";
 import { validateStep2Domestic } from "./stock-transfer-tax-validate-step2";
 import { validateStockRelatedPartyFiling } from "./stock-transfer-tax-validate-related-party";
 import { facilityStepErrors } from "./stock-transfer-tax-validate-facility";
@@ -42,6 +44,9 @@ import { isFacilityRightForm } from "./stock-facility-right-form";
 import { judgeSplitSalePeriods, splitSalePeriodMessage, splitSalePeriodFacts } from "./stock-split-sale-period-gate";
 import { stockLateFilingWithinDeadlineErrors } from "./stock-late-filing-validate";
 import { stockManualPenaltyErrors } from "./stock-manual-penalty-validate";
+import { buildStockTransferApiBody } from "./stock-transfer-tax-api";
+import { stockCarryoverUnitLimitMessage } from "@/lib/api/stock-carryover-unit-limit";
+import { MAX_CARRYOVER_UNITS } from "@/lib/tax-engine/stock-transfer/stock-carryover-units";
 
 export interface StockValidationError {
   field: string;
@@ -111,8 +116,20 @@ export function validateStep1(form: StockTransferFormData): StockValidationError
 
   // 국내주식 본체 → validate-step1.ts (800줄 정책 분리)
   errors.push(...validateStep1Domestic(form));
+  if (!isLotsInStep2Form(form)) errors.push(...carryoverUnitLimitErrors([form]));
 
   return errors;
+}
+
+/** 이월과세 비교 단위 상한 — ⑫와 같은 함수를 ④ body로 부른다 */
+function carryoverUnitLimitErrors(forms: StockTransferFormData[]): StockValidationError[] {
+  // 단위는 종목(단건) 또는 매수 건 1개씩이라 입력 건수가 상한 이하면 볼 것이 없다
+  const maxUnits = forms.reduce((n, f) => n + Math.max(1, f.acquisitionLots?.length ?? 0), 0);
+  if (maxUnits <= MAX_CARRYOVER_UNITS) return [];
+  const message = stockCarryoverUnitLimitMessage(
+    forms.filter((f) => f.marketType !== "exit_tax").map(buildStockTransferApiBody),
+  );
+  return message ? [{ field: "acquisitionLots", message, severity: "error" }] : [];
 }
 
 /**
@@ -125,7 +142,13 @@ export function validateStep2(form: StockTransferFormData): StockValidationError
   if (form.marketType === "exit_tax") return validateStep2ExitTax(form);
   if (isFacilityRightForm(form)) return facilityStepErrors(form, 2);
   // 국내주식 본체 → validate-step2.ts (800줄 정책 분리)
-  return validateStep2Domestic(form);
+  const errors = validateStep2Domestic(form);
+  // 매수 건 칸이 이 단계에 있다 — 1단계에서 막으면 고칠 칸이 없는 화면에 갇힌다
+  if (isLotsInStep2Form(form)) {
+    pushLotTimelineErrors(form, errors);
+    errors.push(...carryoverUnitLimitErrors([form]));
+  }
+  return errors;
 }
 
 /**
@@ -260,6 +283,8 @@ export function validateFilingItems(
   if (forms.length >= 2) errors.push(...stockLateFilingWithinDeadlineErrors(forms));
   errors.push(...validateForeignTaxMethodUnity(forms));
   errors.push(...validateStockRelatedPartyFiling(forms));
+  // 종목 하나가 상한을 넘으면 위 종목 검사가 이미 지목했다
+  if (forms.length >= 2 && errors.length === 0) errors.push(...carryoverUnitLimitErrors(forms));
   return errors;
 }
 

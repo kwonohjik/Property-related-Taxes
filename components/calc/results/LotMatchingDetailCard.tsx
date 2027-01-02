@@ -24,6 +24,10 @@ function formatDate(d: Date): string {
   return iso.slice(0, 10);
 }
 
+/** 매도단가 × 주식수가 양도가액과 다르다 = 단가는 버림한 참고값 */
+const isSalePriceRounded = (m: LotMatchingDetail["matched"][number]) =>
+  m.saleAmount !== undefined && m.saleAmount !== m.saleShares * m.perShareSalePrice;
+
 interface Props {
   detail: LotMatchingDetail;
   /**
@@ -39,6 +43,9 @@ export function LotMatchingDetailCard({ detail, swapRemovedAcquisition, capitalA
   const [expanded, setExpanded] = useState(true);
   // §97의2④ 가업 lot이 섞이면 sub-lot 취득원가 **총액**(`buyCost`)이 정본이다 — 1주당(표시용 절사) × 주식수와 다를 수 있어 열을 따로 보인다.
   const showCostColumn = detail.matched.some((m) => m.buyCost !== undefined);
+  // 합계 총액·교환으로 판 경우 양도가액은 매칭별 `saleAmount`가 정본이다 — 매도단가(버림) × 주식수와 다를 수 있다.
+  const showSaleColumn = detail.matched.some((m) => m.saleAmount !== undefined);
+  const inexactSalePrice = detail.matched.some(isSalePriceRounded);
 
   return (
     <div className="rounded-lg border border-violet-200 bg-violet-50/40 p-4 my-4 dark:bg-violet-950/40">
@@ -78,6 +85,7 @@ export function LotMatchingDetailCard({ detail, swapRemovedAcquisition, capitalA
                 <th className="border border-violet-300 p-1.5 text-right">매수단가</th>
                 {showCostColumn && <th className="border border-violet-300 p-1.5 text-right">취득원가</th>}
                 <th className="border border-violet-300 p-1.5 text-right">매도단가</th>
+                {showSaleColumn && <th className="border border-violet-300 p-1.5 text-right">양도가액</th>}
                 <th className="border border-violet-300 p-1.5 text-right">보유일수</th>
                 <th className="border border-violet-300 p-1.5 text-center">구분</th>
                 <th className="border border-violet-300 p-1.5 text-right">sub양도차익</th>
@@ -102,7 +110,18 @@ export function LotMatchingDetailCard({ detail, swapRemovedAcquisition, capitalA
                       {(sub.buyCost ?? sub.buyShares * sub.perShareBuyPrice).toLocaleString("ko-KR")}
                     </td>
                   )}
-                  <td className="border border-violet-200 p-1.5 text-right">{sub.perShareSalePrice.toLocaleString("ko-KR")}</td>
+                  <td className="border border-violet-200 p-1.5 text-right">
+                    {inexactSalePrice && "약 "}
+                    {sub.perShareSalePrice.toLocaleString("ko-KR")}
+                  </td>
+                  {showSaleColumn && (
+                    <td
+                      className="border border-violet-200 p-1.5 text-right font-mono tabular-nums whitespace-nowrap"
+                      data-testid="lot-detail-row-sale"
+                    >
+                      {(sub.saleAmount ?? sub.saleShares * sub.perShareSalePrice).toLocaleString("ko-KR")}
+                    </td>
+                  )}
                   <td className="border border-violet-200 p-1.5 text-right">{sub.holdingDays}</td>
                   <td className="border border-violet-200 p-1.5 text-center">
                     {sub.isShortTerm ? (
@@ -127,7 +146,7 @@ export function LotMatchingDetailCard({ detail, swapRemovedAcquisition, capitalA
                 <td className="border border-violet-400 p-1.5 text-right">
                   {detail.matched.reduce((s, m) => s + m.buyShares, 0).toLocaleString("ko-KR")}
                 </td>
-                <td colSpan={showCostColumn ? 3 : 2} className="border border-violet-400 p-1.5 text-right">
+                <td colSpan={2 + (showCostColumn ? 1 : 0) + (showSaleColumn ? 1 : 0)} className="border border-violet-400 p-1.5 text-right">
                   {detail.totalTransferPrice.toLocaleString("ko-KR")} − {detail.totalAcquisitionPrice.toLocaleString("ko-KR")}
                 </td>
                 <td colSpan={2} className="border border-violet-400 p-1.5 text-center">단기 {detail.shortTermGain.toLocaleString("ko-KR")} · 장기 {detail.longTermGain.toLocaleString("ko-KR")}</td>
@@ -141,6 +160,12 @@ export function LotMatchingDetailCard({ detail, swapRemovedAcquisition, capitalA
             </tbody>
           </table>
       </div>
+
+      {inexactSalePrice && (
+        <p className="mt-2 text-xs text-violet-700 dark:text-violet-300" data-testid="lot-detail-sale-price-note">
+          ※ 매도단가는 양도가액 합계를 주식수로 나눈 참고값입니다(원 미만 버림). 계산에는 합계를 썼습니다.
+        </p>
+      )}
 
       {capitalAdjusted && (
         <p className="mt-2 text-xs text-violet-700 dark:text-violet-300">

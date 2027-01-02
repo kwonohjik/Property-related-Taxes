@@ -53,7 +53,9 @@ function isLotsOnlyInputComplete(form: StockTransferFormData): boolean {
   if (form.acquisitionLots.length === 0) return false;
   const acqOk = form.acquisitionLots.every((l) => isAcqLotComplete(form, l));
   const priceOk =
-    (form.transferActualInputMode || "total") === "total"
+    form.transferPriceMode === "exchange"
+      ? toInt(form.exchangePropertyValue) + toInt(form.exchangeDebtRelief) + toInt(form.exchangeCash) > 0
+      : (form.transferActualInputMode || "total") === "total"
       ? toInt(form.transferTotalPrice) > 0
       : toInt(form.perShareTransferPrice) > 0;
   return acqOk && isFullDate(form.transferDate) && toInt(form.shareCount) > 0 && priceOk;

@@ -351,6 +351,7 @@ export function AcquisitionInfoBlock({ form, onChange }: AcquisitionInfoBlockPro
           {donorMethod !== "actual" && (
             <FieldCard
               label="증여자 취득 당시 기준시가 (1주당 · §97의2①1호 나목)"
+              required={donorMethod === "estimated"}
               hint={
                 donorMethod === "sale_case"
                   ? "개산공제 기준입니다 — 필요경비 = 취득가액 + 이 기준시가 × 주식수 × 1% (§97②2호 본문 · 시행령 §163⑥4). 증여자 자본적지출은 매매사례가액에서는 필요경비가 되지 않습니다"

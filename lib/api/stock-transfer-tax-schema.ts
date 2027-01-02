@@ -11,6 +11,7 @@
 import { z } from "zod";
 import { foreignStockInputSchema } from "./stock-transfer-foreign-schema";
 import { addStockLateFilingIssue } from "./stock-late-filing-refine";
+import { addStockCarryoverUnitLimitIssue } from "./stock-carryover-unit-limit";
 import { addStockFilingUnitIssues } from "./stock-filing-unit-refine";
 import { stockFamilyBusinessInputSchema } from "./stock-transfer-family-business-schema";
 import { stockRelatedPartyPriceShape } from "./stock-transfer-tax-schema-related-party-price";
@@ -195,7 +196,8 @@ export const transferLotSchema = z.object({
   id: z.string().optional(),
   transferDate: requiredDateSchema,
   shareCount: z.number().int().positive(),
-  perShareTransferPrice: z.number().int().positive(),
+  /** 합계·교환으로 입력한 일자별 다건에는 없다 — 그 밖의 매도 건 필수는 refine이 본다 */
+  perShareTransferPrice: z.number().int().positive().optional(),
   /**
    * 양도 당시 1주당 기준시가 — 의제취득일 전 매수 lot ① 환산의 분모(영 §176의2②1호 · 상장은 양도일 이전 1개월 종가평균).
    * `preDeemedLotClause1: "estimated"` 일 때만 읽는다. ⚠️ 누락하면 Zod 가 침묵으로 strip 한다(⑫ — grep 자가점검).
@@ -588,6 +590,8 @@ export const stockTransferAggregateInputSchema = z.object({
   addStockLateFilingIssue(d.items, ctx, (i) => ["items", i, "filingViolation"]);
   // 종목마다 다른 가산세 값 — 신고서 1건에 하나다
   addStockFilingUnitIssues(d.items, ctx);
+  // 이월과세 비교 단위 — 신고 전체에서 센다
+  addStockCarryoverUnitLimitIssue(d.items, ctx, ["items"]);
 });
 
 // ============================================================

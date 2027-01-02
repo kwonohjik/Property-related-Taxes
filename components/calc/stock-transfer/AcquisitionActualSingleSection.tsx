@@ -22,7 +22,6 @@ import { seedAcquisitionLotFromSingle } from "@/lib/calc/stock-lot-seed-from-sin
 import { isSplitAcqOn } from "@/lib/calc/stock-split-acquisition-form";
 import { evaluateStockTaxedGiftForm } from "@/lib/calc/stock-taxed-gift-163-10-form";
 import { effectiveSingleAcquisitionCause } from "@/lib/calc/stock-acquisition-cause";
-import { effectiveTransferActualInputMode } from "@/lib/calc/stock-transfer-input-mode";
 import { effectiveAcquisitionActualInputMode } from "@/lib/calc/stock-transfer-input-mode";
 import type { StockTransferFormData } from "@/lib/stores/calc-wizard-stock-store";
 
@@ -33,7 +32,6 @@ interface Props {
 
 export function AcquisitionActualSingleSection({ form, onChange }: Props) {
   // 3중 패턴 default — `Step2`와 같은 leaf
-  const transferActualInputMode = effectiveTransferActualInputMode(form);
   const acquisitionActualInputMode = effectiveAcquisitionActualInputMode(form);
   // 분할 취득(영 §163①5호) 계산이 켜졌는가 — ④·⑧·카드가 같은 술어(`isSplitAcqOn`)를 쓴다. 켜지면 단가·합계 칸은 쓰이지 않는다
   const splitAcqOn = isSplitAcqOn(form);
@@ -147,16 +145,6 @@ export function AcquisitionActualSingleSection({ form, onChange }: Props) {
 
       {acquisitionActualInputMode === "lots" && (
         <>
-          {transferActualInputMode === "total" && (
-            <div className="rounded-lg border border-amber-200 bg-amber-50/60 px-4 py-3 text-xs text-amber-700 dark:text-amber-300 dark:bg-amber-950/40">
-              <p className="font-medium mb-1">⚠️ 양도가액 합계 + 취득 다건 조합 안내</p>
-              <p>
-                양도가액을 합계로 입력하고 취득가액을 다건으로 입력하면 양도 1주당 단가를{" "}
-                <strong>합계를 양도 주식수로 나눈 값(원 단위 반올림)</strong>으로 역산합니다.
-                합계가 양도 주식수로 정확히 나누어 떨어지지 않으면 결과 양도가액에 ±(양도주식수−1)원 잔돈 오차가 발생할 수 있습니다.
-              </p>
-            </div>
-          )}
           <SingleCauseUnusedInLotsNotice form={form} onChange={onChange} />
           <AcquisitionLotsMatrix
             lots={form.acquisitionLots}

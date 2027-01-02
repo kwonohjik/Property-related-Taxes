@@ -157,8 +157,8 @@ describe("LO: 취득가액 다건 입력 모드", () => {
         { id: "a", acquisitionDate: "2022-01-10", shareCount: 1200, perShareAcquisitionPrice: 10_000, acquisitionCause: "purchase" },
       ],
       transferLots: [
-        // API 변환이 Math.round(21_600_000 / 1200) = 18000 으로 합성
-        { id: "__synth_single_transfer__", transferDate: "2025-07-01", shareCount: 1200, perShareTransferPrice: 18_000 },
+        // 합계 입력이면 ④가 단가를 싣지 않는다 — 총액이 정본이다(결정 Q-10)
+        { id: "__synth_single_transfer__", transferDate: "2025-07-01", shareCount: 1200 },
       ],
       costAllocationMethod: "fifo",
     });
@@ -184,24 +184,24 @@ describe("LO: 취득가액 다건 입력 모드", () => {
     expect(result.acquisitionPrice).toBe(12_400_000); // FIFO: 1000*10000 + 200*12000
   });
 
-  it("LO-T-2: total + lots — 정확히 안 떨어지는 케이스 잔돈 ≤ shareCount-1원 (21,600,001 ÷ 1200 → round 18,000, 1원 손실)", () => {
-    // 21,600,001 / 1200 = 18000.0008... → round 18000
-    // transferPrice = 18000 × 1200 = 21,600,000 (사용자 입력 21,600,001 대비 1원 손실)
+  // 결정 Q-10 — 총액이 정본이라 종전의 「1주당 반올림 손실」을 허용하지 않는다(ST-32)
+  it("LO-T-2: total + lots — 안 나누어떨어지는 합계도 그대로 양도가액이 된다 (21,600,001 ÷ 1200)", () => {
     const acquisitionLots: AcquisitionLot[] = [
       { id: "a", acquisitionDate: new Date("2022-01-10"), shareCount: 1200, perShareAcquisitionPrice: 10_000, acquisitionCause: "purchase" },
     ];
     const result = calculateStockTransferTax(
       baseInput({
         shareCount: 1200,
+        transferActualInputMode: "total",
+        transferTotalPrice: 21_600_001,
+        acquisitionActualInputMode: "lots",
         acquisitionLots,
-        transferLots: [synthTransferLot(1200, 18_000)], // round 결과
+        transferLots: [{ id: "__synth_single_transfer__", transferDate: new Date("2025-07-01"), shareCount: 1200 }],
         costAllocationMethod: "fifo",
       }),
     );
-    // 잔돈 손실 ≤ shareCount - 1 = 1199원 한계 내
-    const userIntent = 21_600_001;
-    const diff = Math.abs(result.transferPrice - userIntent);
-    expect(diff).toBeLessThan(1200);
+    expect(result.transferPrice).toBe(21_600_001);
+    expect(result.lotMatchingDetail?.matched[0].perShareSalePrice).toBe(18_000); // 표시용 floor
   });
 
   // --------------------------------------------------------

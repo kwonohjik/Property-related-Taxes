@@ -27,9 +27,9 @@ export function hasShareChangingAdjustment(form: Pick<StockTransferFormData, "ca
   );
 }
 
-/** 1단계 1주당 양도가액 → 첫 매도 건 — 「합계 직접 입력」이면 화면에 없는 옛 값이라 비운다 */
+/** 1단계 1주당 양도가액 → 첫 매도 건 — 「합계 직접 입력」·교환이면 화면에 없는 옛 값이라 비운다 */
 export function seedSalePriceFromSingle(form: StockTransferFormData): string {
-  return effectiveTransferActualInputMode(form) === "total" ? "" : form.perShareTransferPrice;
+  return form.transferPriceMode === "exchange" || effectiveTransferActualInputMode(form) === "total" ? "" : form.perShareTransferPrice;
 }
 
 export function seedAcquisitionLotFromSingle(form: StockTransferFormData): AcquisitionLotForm {

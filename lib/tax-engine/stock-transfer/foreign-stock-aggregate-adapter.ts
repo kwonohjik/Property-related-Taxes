@@ -202,6 +202,8 @@ export function toStockTransferResult(
           comparisonPerformed: r.carryoverComparison !== undefined,
           donorCapexIncluded: r.carryoverDonorCapexKrw ?? 0,
           giftTaxIncluded: r.carryoverGiftTaxIncluded ?? 0,
+          ...(r.carryoverComparisonFigures ? { figures: r.carryoverComparisonFigures } : {}),
+          ...(r.carryoverFilingUnitCount !== undefined ? { filingUnitCount: r.carryoverFilingUnitCount } : {}),
         }
       : undefined,
 
