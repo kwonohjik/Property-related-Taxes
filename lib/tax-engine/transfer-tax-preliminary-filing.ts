@@ -33,6 +33,11 @@
  * · **조특법 §133①·② 후단** 감면한도의 합계액은 「**자산양도의 순서에 따라** 합산한다」 —
  *   앞선 자산이 쓴 감면한도는 다음 자산의 예정신고 감면세액에서 다시 쓸 수 없다.
  *
+ * · **같은 날 양도** — 조문이 선후를 정하지 않는다. 「세율이 서로 다르게 적용되는 부동산을 양도한 경우로서 어느 부동산을 먼저
+ *   양도하였는지의 여부가 불분명한 경우에는 납세자에게 유리하다고 판단되는 양도자산의 양도소득금에서부터 순차로 공제」(재일46014-1685).
+ *   집계 기본공제와 같은 해석례를 예정신고 세액에도 쓴다 — 기본공제 1원이 세액을 가장 많이 줄이는(세율이 높은) 건부터(사용자 결정 2027-01-02).
+ *   종전에는 입력 순서라 같은 두 건의 가산세가 목록 순서에 따라 갈렸다.
+ *
  * ⇒ 양도일 오름차순으로 단건 엔진을 돌리되, 앞선 자산이 쓴 기본공제를 `annualBasicDeductionUsed`로
  *   누적해 넘기고, 앞선 자산의 감면세액은 `priorReductionUsage`에 `earlierInSamePeriod` 행으로 더한다. 집계의 `MAX_BENEFIT` 배분(확정신고 축)과는 **다른 축**이라 서로 간섭하지 않는다.
  *
@@ -40,6 +45,7 @@
  */
 import type { TaxRatesMap } from "@/lib/db/tax-rates";
 import { ratesForTransferDate, type RatesByTransferDate } from "./transfer-tax-item-rates";
+import { GENERAL_BASIC_DEDUCTION } from "./long-residence-basic-deduction";
 import type { PriorReductionRecord } from "./aggregate-reduction-limits";
 import type { TransferTaxInput } from "./types/transfer.types";
 
@@ -109,7 +115,36 @@ export function computePreliminaryFilingTaxes(
 ): PreliminaryFilingTaxes {
   const unitOf = new Map<number, PreliminaryCardUnit>();
   for (const u of cardUnits) for (const i of u.indices) unitOf.set(i, u);
-  // §103② — 「먼저 양도한 자산」부터. 같은 날이면 입력 순서를 유지한다(안정 정렬). 카드 묶음은 첫 카드 자리 1번만 센다.
+  const isPenalized = (index: number) =>
+    (unitOf.get(index)?.indices ?? [index]).some((i) => !!properties[i].filingPenaltyDetails || !!properties[i].delayedPaymentDetails);
+
+  /** 그 건만의 예정신고 — 앞선 건이 쓴 기본공제·감면한도를 받는다. */
+  const fileAlone = (index: number, used: number, usage: readonly PriorReductionRecord[]): ReturnType<PreliminaryCardUnit["calculate"]> => {
+    // 신고서 단위 정정은 예정신고 세액과 무관하고(집계 결정세액에 1회만 적용된다), 가산세 입력은 재귀 방지로 뺀다 — 여기서 구하는 것이 그 base다.
+    const bare = (p: TransferTaxInput): TransferTaxInput => ({ ...p, amendment: undefined, filingPenaltyDetails: undefined, delayedPaymentDetails: undefined });
+    const unit = unitOf.get(index);
+    if (unit) return unit.calculate(unit.indices.map((i) => bare(properties[i])), used, [...usage]);
+    const asset = properties[index];
+    /**
+     * ⚠️ **집계 컨텍스트를 빼고 부른다.** 예정신고는 그 건만의 신고이므로
+     * §102② 차손통산·§104⑤ 비교과세·집계 기본공제 배분이 들어가면 안 된다.
+     * `skipBasicDeduction`을 **끄는 것**이 이 함수의 존재 이유다(§107① C 항).
+     */
+    const r = calculateTransferTax(
+      { ...bare(asset), annualBasicDeductionUsed: used, priorReductionUsage: [...usage], skipBasicDeduction: false },
+      ratesForTransferDate(asset.transferDate, rates, ratesByTransferDate),
+    );
+    return {
+      determinedTax: r.determinedTax,
+      reductionAmount: r.reductionAmount ?? 0,
+      ruralSurtax: r.ruralSurtax ?? 0,
+      basicDeduction: r.basicDeduction ?? 0,
+      localBasisDelta: r.localIncomeTaxDetail?.basisDelta ?? 0,
+      reductionByType: r.reductionTypeApplied ? [{ type: r.reductionTypeApplied, amount: r.reductionAmount ?? 0 }] : [],
+    };
+  };
+
+  // §103② — 「먼저 양도한 자산」부터. 카드 묶음은 첫 카드 자리 1번만 센다.
   const order = properties
     .map((p, index) => ({ index, at: p.transferDate?.getTime?.() ?? 0 }))
     .filter(({ index }) => !unitOf.has(index) || unitOf.get(index)!.indices[0] === index)
@@ -118,51 +153,35 @@ export function computePreliminaryFilingTaxes(
   const result: PreliminaryFilingTaxes = new Map();
   let used = annualBasicDeductionUsed;
   const usage: PriorReductionRecord[] = [...(priorReductionUsage ?? [])];
-  const addUsage = (at: Date, type: string, amount: number) => {
-    if (amount > 0) usage.push({ year: at.getUTCFullYear(), type, amount, earlierInSamePeriod: true });
+
+  /**
+   * 같은 날 양도한 건들의 순서(재일46014-1685) — 기본공제 1원당 줄어드는 세액이 큰 건부터.
+   * 명목 세율이 아니라 공제 전후 세액 차이로 잰다 — 중과·누진 구간·감면이 모두 반영된다. 줄어드는 세액이 같으면 가산세가 붙는 건부터다.
+   */
+  const sameDayOrder = (indices: number[]): number[] => {
+    if (indices.length < 2 || used >= GENERAL_BASIC_DEDUCTION) return indices;
+    const savings = new Map(
+      indices.map((index) => {
+        const withDeduction = fileAlone(index, used, usage);
+        const without = fileAlone(index, GENERAL_BASIC_DEDUCTION, usage);
+        const deduction = withDeduction.basicDeduction - without.basicDeduction;
+        // 0.01% 단위 순위 값(금액 아님) — 원 미만 절사 1원 차이로 같은 세율이 갈리지 않게 한다.
+        return [index, deduction > 0 ? Math.floor(((without.determinedTax - withDeduction.determinedTax) * 10_000) / deduction + 0.5) : 0] as const;
+      }),
+    );
+    return [...indices].sort((a, b) => savings.get(b)! - savings.get(a)! || Number(isPenalized(b)) - Number(isPenalized(a)) || a - b);
   };
 
-  for (const { index } of order) {
-    const unit = unitOf.get(index);
-    if (unit) {
-      const cards = unit.indices.map((i) => ({
-        ...properties[i],
-        amendment: undefined,
-        filingPenaltyDetails: undefined,
-        delayedPaymentDetails: undefined,
-      }));
-      const r = unit.calculate(cards, used, [...usage]);
-      result.set(index, { determinedTax: r.determinedTax, reductionAmount: r.reductionAmount, ruralSurtax: r.ruralSurtax, localBasisDelta: r.localBasisDelta });
-      used += r.basicDeduction;
-      for (const x of r.reductionByType) addUsage(properties[index].transferDate, x.type, x.amount);
-      continue;
+  for (let i = 0; i < order.length; ) {
+    const sameDay = order.slice(i).filter((o) => o.at === order[i].at).map((o) => o.index);
+    i += sameDay.length;
+    for (const index of sameDayOrder(sameDay)) {
+      const { determinedTax, reductionAmount, ruralSurtax, localBasisDelta, basicDeduction, reductionByType } = fileAlone(index, used, usage);
+      result.set(index, { determinedTax, reductionAmount, ruralSurtax, localBasisDelta });
+      used += basicDeduction;
+      for (const { type, amount } of reductionByType)
+        if (amount > 0) usage.push({ year: properties[index].transferDate.getUTCFullYear(), type, amount, earlierInSamePeriod: true });
     }
-    const asset = properties[index];
-    /**
-     * ⚠️ **집계 컨텍스트를 빼고 부른다.** 예정신고는 그 건만의 신고이므로
-     * §102② 차손통산·§104⑤ 비교과세·집계 기본공제 배분이 들어가면 안 된다.
-     * `skipBasicDeduction`을 **끄는 것**이 이 함수의 존재 이유다(§107① C 항).
-     */
-    const single: TransferTaxInput = {
-      ...asset,
-      annualBasicDeductionUsed: used,
-      priorReductionUsage: [...usage],
-      skipBasicDeduction: false,
-      // 신고서 단위 정정은 예정신고 세액과 무관하다(집계 결정세액에 1회만 적용된다).
-      amendment: undefined,
-      // 가산세 재귀 방지 — 여기서 구하는 것이 그 가산세의 base다.
-      filingPenaltyDetails: undefined,
-      delayedPaymentDetails: undefined,
-    };
-    const r = calculateTransferTax(single, ratesForTransferDate(asset.transferDate, rates, ratesByTransferDate));
-    result.set(index, {
-      determinedTax: r.determinedTax,
-      reductionAmount: r.reductionAmount ?? 0,
-      ruralSurtax: r.ruralSurtax ?? 0,
-      localBasisDelta: r.localIncomeTaxDetail?.basisDelta ?? 0,
-    });
-    used += r.basicDeduction ?? 0;
-    if (r.reductionTypeApplied) addUsage(asset.transferDate, r.reductionTypeApplied, r.reductionAmount ?? 0);
   }
 
   return result;
