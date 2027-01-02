@@ -18,6 +18,7 @@ import { resolveHighValueHouseThreshold } from "./one-house/threshold";
 import { applyFairMarketRatio } from "./tax-utils";
 import { applyRentalGainShare } from "./transfer-reductions/rental-97-shared-helpers";
 import { isLandContributedNewBuild } from "./redevelopment-lthd";
+import { resolveAptResidenceMonths } from "./redevelopment-lthd";
 import { existingBuildingLthdBases } from "./redevelopment-existing-netting";
 
 export function zeroLthdParts(b: RedevelopmentBranchDetail): Partial<RedevelopmentBranchDetail> {
@@ -304,6 +305,8 @@ export function applyHighValueAllocation(
    * (인가전 분 + 인가후 기존건물분)만**으로 산정한다. 청산금분은 Step A.6이 판정한다.
    */
   keepSettlement = false,
+  /** Step4 거주개월 — 종전·신축 분리 입력이 없으면 공제율이 이 값을 쓴다. 표시(`lthdResidenceAttribution`) 전용. */
+  residencePeriodMonths?: number,
 ): RedevelopmentResult {
   const threshold = resolveHighValueHouseThreshold(transferDate);
   const taxableRatio = (transferPrice - threshold) / transferPrice;
@@ -359,12 +362,16 @@ export function applyHighValueAllocation(
   // #12 — 토지만 출자한 원조합원은 종전 거주를 세지 않는다(`computeRedevelopmentLthd`와 같은 규칙 — 표시가 적용 공제율과 어긋나지 않게).
   const landNewBuild = isLandContributedNewBuild(redevInfo);
   const priorInput = landNewBuild ? undefined : redevInfo.priorHouseResidenceMonths;
-  const prior = priorInput ?? 0;
   const newMonths = redevInfo.newHouseResidenceMonths ?? 0;
+  // 공제율과 같은 leaf로 구한다 — 종전에는 분리 입력만 읽어 Step4 거주로 표2 80%를 받은 건이 「거주 0개월」로 나왔다.
   const existingResidenceMonths = redevRaw.carriedResidence?.existingMonths ??
-    (priorInput !== undefined || redevInfo.newHouseResidenceMonths !== undefined
-      ? prior + newMonths
-      : 0);
+    resolveAptResidenceMonths({
+      isSuccessorMember: landNewBuild || redevInfo.isSuccessorMember === true,
+      successorGiftSameHousehold: redevInfo.successorGiftSameHousehold,
+      priorHouseResidenceMonths: priorInput,
+      newHouseResidenceMonths: redevInfo.newHouseResidenceMonths,
+      residencePeriodMonths,
+    });
   const payResidenceMonths =
     priorInput !== undefined || redevInfo.newHouseResidenceMonths !== undefined
       ? newMonths

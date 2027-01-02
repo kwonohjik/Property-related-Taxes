@@ -158,6 +158,8 @@ export function runSuccessorMember(
   );
   const lthdRate = lthdSplit.total;
   const lthdAmount = gain > 0 && lthdRate > 0 ? applyLthdToGain(gain, lthdRate) : 0;
+  // 보유분·거주분(표시용) — 원조합원 분기(`splitLthdAmount`)와 같은 식이다. 종전에는 표2 80%도 전액 보유분이라 카드가 「표1 (보유만)」으로 적었다.
+  const lthdHoldingPart = lthdAmount > 0 ? applyLthdToGain(gain, lthdSplit.holding) : 0;
 
   // ─ Step 4: 단기세율 구간 표지 — 적용 세율은 결과의 `appliedRate` · `rateClause`가 말한다(SR1225-39 — 보유 개월만 본 라벨은 중과 · 2021.6.1. 전 세율과 어긋났다) ─
   const totalMonthsForRate = holdingPeriod.years * 12 + holdingPeriod.months;
@@ -190,8 +192,9 @@ export function runSuccessorMember(
     branchAcqDate: completionDate, // ★ 보유기간 기산일 = 준공일
     branchTransferDate: transferDate,
     expenses: postApprovalExpenses,
-    lthdHoldingPart: lthdAmount, // 표1 단독 — 거주분 0
-    lthdResidencePart: 0,
+    ...(lthdSplit.holdingOnly ? { lthdHoldingOnlyTable2: true as const } : {}),
+    lthdHoldingPart,
+    lthdResidencePart: lthdAmount - lthdHoldingPart,
   };
 
   // ─ Step 6: 합계 ─

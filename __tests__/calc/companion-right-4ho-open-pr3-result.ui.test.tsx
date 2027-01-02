@@ -26,13 +26,15 @@ const BASE = {
   refCalculatedTax: 0,
   taxBaseShare: 0,
 };
+/** §166 분기 — 전체 양도차익(안분·비과세 전)은 분기 합에서 읽는다 */
+const branches = (pre: Record<string, number>) => ({ preApproval: { gain: 0, ...pre }, postApprovalExistingHouse: { gain: 0 }, settlement: { gain: 0 } });
 const EXEMPT = {
   ...BASE,
   isExempt: true,
   transferPrice: 500_000_000,
   transferGain: 0,
   income: 0,
-  redevelopmentDetail: { oneRightExemptionApplied: true, oneRightExemptionClause: "ga" },
+  redevelopmentDetail: { ...branches({ gainAfterAllocation: 200_000_000 }), oneRightExemptionApplied: true, oneRightExemptionClause: "ga" },
 } as unknown as PerPropertyBreakdown;
 const PARTIAL = {
   ...BASE,
@@ -41,7 +43,9 @@ const PARTIAL = {
   transferPrice: 1_500_000_000,
   transferGain: 240_000_000,
   income: 240_000_000,
+  steps: [],
   redevelopmentDetail: {
+    ...branches({ gain: 240_000_000, gainBeforeAllocation: 1_200_000_000 }),
     oneRightHighValueApplied: true,
     oneRightExemptionClause: "ga",
     highValueAllocation: { nontaxableGain: 960_000_000, taxableGain: 240_000_000, taxableRatio: 0.2, nontaxableThreshold: 1_200_000_000 },
@@ -53,7 +57,7 @@ const TAXED = {
   transferPrice: 500_000_000,
   transferGain: 200_000_000,
   income: 200_000_000,
-  redevelopmentDetail: {},
+  redevelopmentDetail: branches({ gain: 200_000_000 }),
 } as unknown as PerPropertyBreakdown;
 
 const show = (b: PerPropertyBreakdown) => render(<PropertyCard breakdown={b} assetKind="right_to_move_in" houses={[]} />);
@@ -81,7 +85,7 @@ describe("컴패니언 입주권 PR-3 V-5 — 일괄 자산 카드의 4호 근�
   });
 
   it("나목이면 «나목»으로 뜬다", () => {
-    show({ ...EXEMPT, redevelopmentDetail: { oneRightExemptionApplied: true, oneRightExemptionClause: "na" } } as unknown as PerPropertyBreakdown);
+    show({ ...EXEMPT, redevelopmentDetail: { ...branches({ gainAfterAllocation: 200_000_000 }), oneRightExemptionApplied: true, oneRightExemptionClause: "na" } } as unknown as PerPropertyBreakdown);
     expect(document.body.textContent).toContain("§89①4호 나목");
   });
 
