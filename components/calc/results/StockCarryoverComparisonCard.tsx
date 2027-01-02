@@ -23,6 +23,7 @@ import type { StockTransferResult } from "@/lib/tax-engine/stock-transfer/types/
 import type { ForeignCarryoverDetail } from "@/lib/tax-engine/stock-transfer/types/foreign-stock.types";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { fmtRate } from "@/components/calc/foreign/fx-formula";
+import { afterOneYearSalesText } from "@/lib/tax-engine/stock-transfer/stock-transfer-carryover-echo";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 
 export type CarryoverCardVariant = "domestic" | "foreign" | "facility";
@@ -276,6 +277,11 @@ export function StockCarryoverComparisonCard({
           </>
         )}
       </p>
+      {detail.afterOneYearSales && (
+        <p className="text-xs text-violet-800 dark:text-violet-200" data-testid="carryover-after-one-year">
+          {afterOneYearSalesText(detail.afterOneYearSales)}
+        </p>
+      )}
 
       {hasComparison && !multiUnits && (
         <ComparisonTable

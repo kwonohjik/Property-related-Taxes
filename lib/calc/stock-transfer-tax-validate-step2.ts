@@ -21,6 +21,9 @@ import { validateSplitAcquisition, validateSplitAcquisitionLots } from "./stock-
 import { isSplitAcqLotOn, isSplitAcqOn } from "./stock-split-acquisition-form";
 import { validateStockRelatedParty } from "./stock-transfer-tax-validate-related-party";
 import { checkHeldSharesForm } from "./stock-held-shares-check";
+import { capitalAdjustmentRowErrors } from "./stock-capital-adjustment-check";
+import { isLotsInStep2Form } from "./stock-transfer-input-mode";
+import { invalidAllocationMessages } from "@/lib/tax-engine/stock-transfer/lot-held-shares";
 import { lotsOnlyOverAllocationMessage } from "@/lib/tax-engine/stock-transfer/lot-held-shares";
 import { lotsOnlyShortfallMessage } from "@/lib/tax-engine/stock-transfer/lot-held-shares";
 import { isBookLostAtAcquisitionForm } from "./stock-transfer-section94-4-form";
@@ -188,6 +191,8 @@ export function validateStep2Domestic(form: StockTransferFormData): StockValidat
     // 마지막 매도 뒤의 자본조정은 이 양도에 반영하지 않는다 — 조용히 빠뜨리지 않고 행을 지우게 한다(⑫와 같은 판정)
     const lastSaleDate = (form.transferLots || []).map((l) => l.transferDate).sort().at(-1);
     (form.capitalAdjustments || []).forEach((adj, idx) => {
+      // 카드가 이 단계에도 있다 — 여기서 추가한 빈 행은 여기서 막는다(1단계와 같은 검사)
+      errors.push(...capitalAdjustmentRowErrors(adj, idx));
       if (lastSaleDate && adj.eventDate > lastSaleDate) {
         errors.push({
           field: `capitalAdjustments[${idx}].eventDate`,
@@ -291,8 +296,11 @@ export function validateStep2Domestic(form: StockTransferFormData): StockValidat
             severity: "error",
           });
         }
+        const held = checkHeldSharesForm(form);
+        for (const message of invalidAllocationMessages(held.invalidAllocations, form.acquisitionLots, false)) {
+          errors.push({ field: "specificMatchings", message, severity: "error" });
+        }
         if (hasCapitalAdj) {
-          const held = checkHeldSharesForm(form);
           for (const s of held.shortfalls) {
             errors.push({ field: "shareCount", message: lotsOnlyShortfallMessage(transferShareCount, s.heldShares), severity: "error" });
           }
@@ -323,10 +331,11 @@ export function validateStep2Domestic(form: StockTransferFormData): StockValidat
         }
         // 매수 lot별 배정 ≤ lot 보유 수량
         if (!hasCapitalAdj) {
-          form.specificMatchings.forEach((m) => {
-            const lot = form.acquisitionLots.find((l) => l.id === m.acquisitionLotId);
-            const alloc = parseI(m.shareCount);
-            if (lot && alloc > parseI(lot.shareCount)) {
+          (form.acquisitionLots || []).forEach((lot) => {
+            const alloc = form.specificMatchings
+              .filter((m) => m.acquisitionLotId === lot.id)
+              .reduce((s, m) => s + parseI(m.shareCount), 0);
+            if (alloc > parseI(lot.shareCount)) {
               errors.push({
                 field: "specificMatchings",
                 message: `개별법: 매수 lot에 배정한 수량(${alloc})이 해당 lot 보유 수량(${parseI(lot.shareCount)})을 초과합니다`,
@@ -680,28 +689,21 @@ export function validateStep2Domestic(form: StockTransferFormData): StockValidat
 
   // ── R-2 자본조정 ──
   if (form.capitalAdjustments && form.capitalAdjustments.length > 0) {
-    // [A-2] split 차단 제거 (단일·분할 공통). 분할은 lot별 희석 전처리로 지원.
-    const isSplit = (form.lotsMode || "single") === "split";
-    const acqDateStr = form.acquisitionDate;
+    // 분할은 위에서 먼저 반환한다 — 여기는 단건·일자별 다건이다
+    // 일자별 다건은 매수 건이 정본이다 — 1단계 취득일은 계산에 쓰이지 않는다
+    const isLotsOnly = isLotsInStep2Form(form);
+    const acqDateStr = isLotsOnly
+      ? ((form.acquisitionLots || []).map((l) => l.acquisitionDate).filter((d) => !isEmpty(d)).sort()[0] ?? "")
+      : form.acquisitionDate;
     const trnDateStr = form.transferDate;
     form.capitalAdjustments.forEach((adj, idx) => {
-      const ratio = parseF(adj.ratio);
-      if (ratio <= 0) {
-        errors.push({ field: `capitalAdjustments[${idx}].ratio`, message: `자본조정 #${idx + 1}: 비율은 0보다 커야 합니다`, severity: "error" });
-      }
-      if ((adj.type === "reduction_proportional" || adj.type === "reduction_capital_return") && ratio >= 1) {
-        errors.push({ field: `capitalAdjustments[${idx}].ratio`, message: `자본조정 #${idx + 1}: 감자비율은 1 미만이어야 합니다 (100% 감자는 청산)`, severity: "error" });
-      }
-      if (adj.type.startsWith("bonus_") && ratio > 10) {
+      errors.push(...capitalAdjustmentRowErrors(adj, idx));
+      if (adj.type.startsWith("bonus_") && parseF(adj.ratio) > 10) {
         errors.push({ field: `capitalAdjustments[${idx}].ratio`, message: `자본조정 #${idx + 1}: 무상증자 배정비율 10 초과 — 입력 확인 권장`, severity: "warning" });
       }
-      if (isEmpty(adj.eventDate)) {
-        errors.push({ field: `capitalAdjustments[${idx}].eventDate`, message: `자본조정 #${idx + 1}: 발생일을 입력하세요`, severity: "error" });
-      } else if (!isSplit) {
-        // [A-2 STEP13-17] 폼-전역 취득일·양도일 대비 검증은 단일 모드 전용.
-        //   분할 모드는 lot별 취득일이라 글로벌 날짜 비교 부적합 → 엔진이 lot별 skip-with-warning 처리.
+      if (!isEmpty(adj.eventDate)) {
         if (!isEmpty(acqDateStr) && adj.eventDate <= acqDateStr) {
-          errors.push({ field: `capitalAdjustments[${idx}].eventDate`, message: `자본조정 #${idx + 1}: 발생일이 취득일 이전입니다 — 종전 보유자에게만 영향`, severity: "error" });
+          errors.push({ field: `capitalAdjustments[${idx}].eventDate`, message: `자본조정 #${idx + 1}: ${isLotsOnly ? "발생일이 가장 이른 매수일 이전입니다 — 반영할 주식이 없습니다" : "발생일이 취득일 이전입니다 — 종전 보유자에게만 영향"}`, severity: "error" });
         }
         if (!isEmpty(trnDateStr) && adj.eventDate > trnDateStr) {
           errors.push({ field: `capitalAdjustments[${idx}].eventDate`, message: `자본조정 #${idx + 1}: 발생일이 양도일 이후입니다 — 본 양도 산정에 미반영`, severity: "error" });

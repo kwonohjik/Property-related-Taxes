@@ -334,7 +334,7 @@ export function calculateStockTransferTaxInternal(rawInput: StockTransferInput):
     donorCapexDeducted,
     singleGiftTax,
     lotGiftTax,
-  });
+  }, lotMatchingDetail?.matched);
   warnings.push(...carryoverWarnings);
 
   /**
@@ -692,6 +692,7 @@ export function calculateStockTransferTaxInternal(rawInput: StockTransferInput):
 
     appliedRate: rateResult.appliedRate,
     progressiveDeduction: rateResult.progressiveDeduction,
+    mixedRateDetail: rateResult.mixedRateDetail,
     calculatedTax,
     ...(majorFlatRate ? { majorFlatRate } : {}),
     ...stockPreliminaryBasisEcho(input),

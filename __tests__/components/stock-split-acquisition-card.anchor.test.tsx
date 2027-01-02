@@ -241,16 +241,16 @@ describe("W lot 합계 가중평균 단가 — 분할 취득 lot은 산출값(�
     expect(screen.getByText(/참고용 평균단가/).textContent).not.toContain("5,000");
   });
 
-  it("W-2 SplitLotsBlock(이동평균) — 가중평균 단가 = 7,800원", () => {
+  it("W-2 SplitLotsBlock(이동평균) — 참고용 평균단가 = 7,800", () => {
     const f = form({ lotsMode: "split", costAllocationMethod: "moving_avg", acquisitionLots: [splitLot], transferLots: [] });
     render(<SplitLotsBlock form={f} onChange={() => {}} />);
-    expect(screen.getByText(/가중평균 단가:/).textContent).toContain("7,800");
+    expect(screen.getByText(/참고용 평균단가/).textContent).toContain("7,800");
   });
 
   it("W-3 대조 — 토글 OFF lot은 폼 단가 칸(5,000)을 그대로 쓴다", () => {
     const f = form({ lotsMode: "split", costAllocationMethod: "moving_avg", acquisitionLots: [{ ...splitLot, splitAcqOn: false }], transferLots: [] });
     render(<SplitLotsBlock form={f} onChange={() => {}} />);
-    expect(screen.getByText(/가중평균 단가:/).textContent).toContain("5,000");
+    expect(screen.getByText(/참고용 평균단가/).textContent).toContain("5,000");
   });
 });
 

@@ -9,7 +9,7 @@ import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
-import { CurrencyInput, parseAmount } from "@/components/calc/inputs/CurrencyInput";
+import { CurrencyInput } from "@/components/calc/inputs/CurrencyInput";
 import { DateInput } from "@/components/ui/date-input";
 import type { StockTransferFormData } from "@/lib/stores/calc-wizard-stock-store";
 import {
@@ -21,9 +21,7 @@ import { stockFormPreliminaryDeadline } from "@/lib/calc/stock-form-deadline";
 import {
   calcSecuritiesTransactionTax,
 } from "@/lib/tax-engine/stock-transfer/securities-transaction-tax";
-import {
-  calcTransferPriceSimple,
-} from "@/lib/tax-engine/stock-transfer/stock-transfer-exempt-result";
+import { computeFormTransferPrice } from "@/lib/calc/stock-form-transfer-price";
 import type { StockTransferInput } from "@/lib/tax-engine/stock-transfer/types/stock-transfer.types";
 import { SecuritiesTransactionTaxCard } from "@/components/calc/stock-transfer/SecuritiesTransactionTaxCard";
 import { isOtherAssetGroup } from "@/lib/calc/stock-other-asset-scope";
@@ -162,34 +160,10 @@ export function Step3({ form, onChange, savedItems = [] }: Step3Props) {
   /** §104①9호(비사업용토지 과다소유법인) 해당 — §104⑤ 후단 크로스 조정 칸의 축. */
   const clause9Applicable = isClause9Applicable(form);
 
-  // 증권거래세 미리보기 — 엔진 단일 진실 (dual-truth 해소 — feedback_ui_engine_dual_truth_avoidance)
-  // total/per_share/exchange 모드 모두 지원 (폼 default "total"에서 미리보기 안 뜨던 기존 갭 해소)
+  // 증권거래세 미리보기 — 양도가액은 사이드바와 같은 함수(분할이면 매도 건 합계), 세율은 엔진 함수
   const stxPreview = useMemo(() => {
-    // 폼 문자열 → 엔진 입력 부분 객체 (calcTransferPriceSimple에 필요한 필드만)
-    const priceMode = form.transferPriceMode || "actual";
-    const actualMode = form.transferActualInputMode || "total";
-    const partial: Pick<
-      StockTransferInput,
-      | "transferPriceMode"
-      | "transferActualInputMode"
-      | "transferTotalPrice"
-      | "perShareTransferPrice"
-      | "shareCount"
-      | "exchangePropertyValue"
-      | "exchangeDebtRelief"
-      | "exchangeCash"
-    > = {
-      transferPriceMode: priceMode,
-      transferActualInputMode: actualMode,
-      transferTotalPrice: parseAmount(form.transferTotalPrice),
-      perShareTransferPrice: parseAmount(form.perShareTransferPrice),
-      shareCount: parseInt(form.shareCount || "0", 10),
-      exchangePropertyValue: parseAmount(form.exchangePropertyValue),
-      exchangeDebtRelief: parseAmount(form.exchangeDebtRelief),
-      exchangeCash: parseAmount(form.exchangeCash),
-    };
-    const transferPrice = calcTransferPriceSimple(partial as StockTransferInput);
-    if (transferPrice <= 0) return null;
+    const transferPrice = computeFormTransferPrice(form);
+    if (transferPrice === null) return null;
 
     if (!form.marketType) return null; // 시장 유형 미선택 — 세율을 정할 수 없다
     const marketType = form.marketType as StockTransferInput["marketType"];
@@ -208,20 +182,7 @@ export function Step3({ form, onChange, savedItems = [] }: Step3Props) {
     // 표시 게이트: totalTax > 0 || warning
     if (stx.totalTax <= 0 && !stx.warning) return null;
     return { stx, transferPrice };
-  }, [
-    form.transferPriceMode,
-    form.transferActualInputMode,
-    form.transferTotalPrice,
-    form.perShareTransferPrice,
-    form.shareCount,
-    form.exchangePropertyValue,
-    form.exchangeDebtRelief,
-    form.exchangeCash,
-    form.marketType,
-    form.isKOTCTrading,
-    form.isOnMarketTransaction,
-    effTransferDate,
-  ]);
+  }, [form, effTransferDate]);
 
   const isDeadlineNear = useMemo(() => {
     if (!filingDeadline) return false;

@@ -144,16 +144,13 @@ export function Step1({ form, onChange }: Step1Props) {
         transferLots: newTrnLot ? [newTrnLot] : [],
         acquisitionDate: "",
         transferDate: "",
-        // 다건의 개별법 배정(합성 매도 1건)은 첫 매도 건의 배정이 된다
-        ...(keepLots
-          ? {
-              specificMatchings: newTrnLot
-                ? form.specificMatchings
-                    .filter((m) => m.transferLotId === SYNTH_SINGLE_TRANSFER_ID)
-                    .map((m) => ({ ...m, transferLotId: newTrnLot.id }))
-                : [],
-            }
-          : {}),
+        // 다건의 개별법 배정(합성 매도 1건)은 첫 매도 건의 배정이 된다. 매수 건을 새로 만들면 옛 배정은 가리킬 곳이 없다
+        specificMatchings:
+          keepLots && newTrnLot
+            ? form.specificMatchings
+                .filter((m) => m.transferLotId === SYNTH_SINGLE_TRANSFER_ID)
+                .map((m) => ({ ...m, transferLotId: newTrnLot.id }))
+            : [],
       });
     } else {
       /**

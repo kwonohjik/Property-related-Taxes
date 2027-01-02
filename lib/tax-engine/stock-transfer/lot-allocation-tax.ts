@@ -16,6 +16,14 @@ import { applyStockTaxRate, type RateCalcResult } from "./stock-transfer-rate-ca
 import { settledGroupGains, type PreDeemedLotSettlement } from "./stock-pre-deemed-lot-clause1";
 import { saleUnitsOf, shortDeductionBySaleOrder, splitIncomeByHolding } from "./lot-deduction-units";
 
+const MIXED_RATE_NOTE = "1년 미만 보유분(30%)과 1년 이상 보유분의 세율이 달라 나눠 계산했습니다 — 로트별 매칭 상세 참조";
+
+/** 단독 계산의 경고에서 혼합 세율 안내를 통산 뒤 결과(`mixedNote`)에 맞춘다 */
+export function syncMixedRateNote(warnings: string[], mixedNote: string | undefined): string[] {
+  if (mixedNote) return warnings.includes(mixedNote) ? warnings : [...warnings, mixedNote];
+  return warnings.filter((w) => w !== MIXED_RATE_NOTE);
+}
+
 export interface SplitModeTaxResult {
   calculatedTax: number;
   isMixedRate: boolean;
@@ -30,7 +38,7 @@ export interface SplitModeTaxResult {
    * 결과뷰 산식 카드의 「과세표준 × 세율 − 누진공제 = 산출세액」 항등식이 깨졌다.
    * 세액 자체는 정확했으므로 표시 전용 결함이다.
    *
-   * 혼합 세율이면 하나로 말할 수 없으므로 `undefined`(호출부가 0 = "혼합" 라벨로 표기).
+   * 혼합 세율이면 하나로 말할 수 없으므로 `undefined`(호출부가 0으로 두고 `mixedRateDetail`을 싣는다).
    */
   appliedRate?: number;
   progressiveDeduction?: number;
@@ -42,6 +50,7 @@ export interface SplitModeTaxResult {
   majorProgressiveBase?: number;
   /** 장기(또는 단일) 몫에 적용한 대주주 연혁 단일세율 — `RateCalcResult.majorFlatRate` */
   majorFlatRate?: RateCalcResult["majorFlatRate"];
+  mixedRateDetail?: RateCalcResult["mixedRateDetail"];
 }
 
 /**
@@ -83,7 +92,7 @@ export function resolveSplitRateResult(
   });
   return {
     rate: {
-      // 혼합이면 0 — UI 가 "혼합" 라벨로 읽는 기존 규약을 유지한다.
+      // 혼합이면 0 — 세율은 `mixedRateDetail`이 단기분·장기분으로 나눠 싣는다.
       appliedRate: splitTax.isMixedRate ? 0 : (splitTax.appliedRate ?? 0),
       calculatedTax: splitTax.calculatedTax,
       progressiveDeduction: splitTax.progressiveDeduction,
@@ -91,6 +100,7 @@ export function resolveSplitRateResult(
       isShortTermRate: lotDetail.matched.some((m) => m.isShortTerm),
       majorProgressiveBase: splitTax.majorProgressiveBase,
       ...(splitTax.majorFlatRate ? { majorFlatRate: splitTax.majorFlatRate } : {}),
+      mixedRateDetail: splitTax.mixedRateDetail,
     },
     mixedNote: splitTax.mixedNote,
   };
@@ -191,8 +201,8 @@ export function calcSplitModeTax(
   const shortBase = Math.max(0, Math.min(taxBase, shortIncome - shortDeducted));
   const longBase = taxBase - shortBase;
 
-  const shortTax =
-    shortBase > 0 ? applyStockTaxRate(shortBase, taxCategory, isSME, true, transferDate).calculatedTax : 0;
+  const shortResult = shortBase > 0 ? applyStockTaxRate(shortBase, taxCategory, isSME, true, transferDate) : undefined;
+  const shortTax = shortResult?.calculatedTax ?? 0;
   const longResult = longBase > 0 ? applyStockTaxRate(longBase, taxCategory, isSME, false, transferDate) : undefined;
   const longTax = longResult?.calculatedTax ?? 0;
 
@@ -200,21 +210,28 @@ export function calcSplitModeTax(
 
   // 한쪽 그룹만 남은 경우는 세율이 하나로 확정된다 → 그 계산의 세율·누진공제를 echo 한다.
   // (혼합이면 하나로 말할 수 없으므로 undefined 를 남긴다.)
-  const soleGroup = isMixedRate
-    ? undefined
-    : shortBase > 0
-      ? applyStockTaxRate(shortBase, taxCategory, isSME, true, transferDate)
-      : longBase > 0
-        ? applyStockTaxRate(longBase, taxCategory, isSME, false, transferDate)
-        : undefined;
+  const soleGroup = isMixedRate ? undefined : (shortResult ?? longResult);
 
   return {
     calculatedTax: shortTax + longTax,
     isMixedRate,
-    mixedNote: isMixedRate ? "단기(가목 1)·장기(가목 2) 세율 상이 (lotMatchingDetail 참조)" : undefined,
+    mixedNote: isMixedRate ? MIXED_RATE_NOTE : undefined,
     appliedRate: soleGroup?.appliedRate,
     progressiveDeduction: soleGroup?.progressiveDeduction,
     majorProgressiveBase: longResult?.majorProgressiveBase,
     majorFlatRate: longResult?.majorFlatRate,
+    ...(shortResult && longResult
+      ? {
+          mixedRateDetail: {
+            short: { taxBase: shortBase, rate: shortResult.appliedRate, tax: shortTax },
+            long: {
+              taxBase: longBase,
+              rate: longResult.appliedRate,
+              progressiveDeduction: longResult.progressiveDeduction ?? 0,
+              tax: longTax,
+            },
+          },
+        }
+      : {}),
   };
 }

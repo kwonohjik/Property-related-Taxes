@@ -40,6 +40,8 @@ export interface RateCalcResult {
   majorProgressiveBase?: number;
   /** 대주주 단일세율(연혁 — ST-10)을 적용했으면 그 세율·근거. 누진공제가 없고 3억 구간 합산 대상이 아니다 */
   majorFlatRate?: MajorFlatRate;
+  /** 매수 건이 단기·장기로 갈려 두 세율을 쓴 종목만 (`lot-allocation-tax.ts`) */
+  mixedRateDetail?: StockTransferResult["mixedRateDetail"];
 }
 
 // ============================================================

@@ -23,6 +23,7 @@ import { StockFilingAnnotations } from "@/components/calc/stock-transfer/StockFi
 import { stockFilingAnnotationLines } from "@/components/calc/stock-transfer/stock-filing-annotations";
 import type { StockAggregateMeta } from "@/components/calc/stock-transfer/StockFilingFormTableHelpers";
 import { taxCategoryLabel } from "@/components/calc/stock-transfer/StockFilingFormLabels";
+import { lotRateGroupLabels } from "@/components/calc/stock-transfer/StockFilingFormLabels";
 import { TAX_CATEGORY_LABEL } from "@/components/calc/results/stock-tax-category-label";
 import { StockTaxpayerHeaderCard } from "@/components/calc/stock-transfer/StockTaxpayerHeaderCard";
 import { KiwoomFetchSourceBadge } from "@/components/calc/KiwoomFetchSourceBadge";
@@ -564,6 +565,8 @@ export function StockTransferTaxResultView({
           detail={result.lotMatchingDetail}
           swapRemovedAcquisition={result.preDeemedLotsDetail?.clause1?.settlement?.swapRemovedAcquisition}
           capitalAdjusted={result.lotCapitalAdjustmentsDetail?.some((d) => d.beforeShares !== d.afterShares)}
+          rateGroups={lotRateGroupLabels(result)}
+          mixedRateDetail={result.mixedRateDetail}
         />
       )}
 

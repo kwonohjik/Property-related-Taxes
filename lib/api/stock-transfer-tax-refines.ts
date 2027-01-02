@@ -42,7 +42,8 @@ import {
   misorderedCauseDate,
   type AcquisitionCauseKey,
 } from "@/lib/calc/stock-transfer-required-inputs";
-import { refineLotsOnlyHeldShares } from "./stock-transfer-tax-refines-held-shares";
+import { refineHeldShares } from "./stock-transfer-tax-refines-held-shares";
+import { fullReductionMessage, isFullReduction } from "@/lib/calc/stock-capital-adjustment-check";
 import { judgeSplitSalePeriods, splitSalePeriodMessage } from "@/lib/calc/stock-split-sale-period-gate";
 import { isListedStockMarket } from "@/lib/tax-engine/stock-transfer/listed-stock-market";
 import { POST_LISTING_UNLISTED_MARKET_MESSAGE } from "@/lib/tax-engine/stock-transfer/listed-stock-market";
@@ -420,6 +421,12 @@ export function addStockRefines(
     const late = misorderedCauseDate(itemCause, data);
     if (late) ctx.addIssue({ code: z.ZodIssueCode.custom, path: [late.key], message: late.message });
 
+    // 자본조정 — 감자 비율 1 이상(발생일·비율의 형식은 스키마가 본다). 입력 방식과 상관없이 ⑧과 같은 기준
+    data.capitalAdjustments?.forEach((adj, i) => {
+      if (!isFullReduction(adj.type, adj.ratio)) return;
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["capitalAdjustments", i, "ratio"], message: fullReductionMessage(i) });
+    });
+
     // ── lots-only 모드 (취득 다건 입력 + 양도 단일) refine 3건 ──
     // 기존 isSplit 게이트와 독립 작용 (API 합성 후 body는 isSplit도 통과)
     const isLotsOnlyMode =
@@ -562,9 +569,10 @@ export function addStockRefines(
       // 의제취득일 전 매수 lot ① 비교(영 §176의2④1호) — ⑧ step2 와 같은 검사 함수
       refinePreDeemedLotClause1(data, ctx, is94_4);
       // specific 매칭 무결성 — 매도 lot별 매칭 합 = 매도 수량
-      if (data.costAllocationMethod === "specific" && data.specificMatchings && data.transferLots) {
+      if (data.costAllocationMethod === "specific" && data.transferLots) {
+        const matchings = data.specificMatchings ?? []; // 배정이 없으면 합계 0으로 막힌다
         for (const trn of data.transferLots) {
-          const sum = data.specificMatchings
+          const sum = matchings
             .filter((m) => m.transferLotId === trn.id)
             .reduce((s, m) => s + m.shareCount, 0);
           if (sum !== trn.shareCount) {
@@ -580,7 +588,7 @@ export function addStockRefines(
         //   엔진 matchSpecific의 lot 잔여 가드에 위임(초과 시 warning·skip). 정적 검증 면제.
         if (data.acquisitionLots && !hasCapitalAdjustments) {
           for (const acq of data.acquisitionLots) {
-            const sum = data.specificMatchings
+            const sum = matchings
               .filter((m) => m.acquisitionLotId === acq.id)
               .reduce((s, m) => s + m.shareCount, 0);
             if (sum > acq.shareCount) {
@@ -594,8 +602,8 @@ export function addStockRefines(
         }
       }
       // 매도 수량 합 ≤ 매수 수량 합
-      // 자본조정이 있으면 증자분까지 파는 것이 정상이다 — 일자별 다건은 날짜별 보유 수량으로 본다(⑧ step2와 같은 leaf)
-      if (isLotsOnlyMode) refineLotsOnlyHeldShares(data, ctx);
+      // 자본조정이 있으면 증자분까지 파는 것이 정상이라 날짜별 보유 수량으로 본다. 개별법 배정의 날짜도 여기서 본다(⑧과 같은 leaf)
+      refineHeldShares(data, ctx, isSingleSaleOfLots);
       const totalTrn = data.transferLots?.reduce((s, l) => s + l.shareCount, 0) ?? 0;
       const totalAcq = data.acquisitionLots?.reduce((s, l) => s + l.shareCount, 0) ?? 0;
       if (totalTrn > totalAcq && !hasCapitalAdjustments) {

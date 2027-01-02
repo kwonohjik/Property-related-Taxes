@@ -235,7 +235,7 @@ export function createLotCapitalCursor(adjustments: CapitalAdjustment[]): LotCap
     const { lot: adjusted, detail } = applyAdjustmentsToLot(state.base, state.events);
     Object.assign(lot, adjusted, { remaining: adjusted.shareCount });
     if (adjusted.shareCount <= 0) {
-      warnings.push(`매수 lot(${lot.id ?? "?"}) 자본조정 후 주식수 ${adjusted.shareCount}주 — 비율을 확인하세요.`);
+      warnings.push(`매수 #${registered.indexOf(lot) + 1} 자본조정 후 주식수 ${adjusted.shareCount}주 — 비율을 확인하세요.`);
     }
     const row: LotCapitalAdjustmentDetail = {
       ...detail,

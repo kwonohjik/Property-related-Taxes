@@ -13,6 +13,7 @@ import {
 import { STOCK_MAJOR_PROGRESSIVE_BRACKETS } from "./stock-rate-tables";
 import { resolveMajorStockFlatRate } from "./stock-major-rate-era";
 import { accrueLotCarryoverExpense } from "./stock-carryover";
+import { isLotCarryoverApplicable } from "./stock-carryover";
 
 /**
  * §97의2①2호·3호 누적기 — 매칭 3종이 공유한다.
@@ -27,8 +28,28 @@ export interface CarryoverExpenseAcc {
 export interface RemainingAcqLot extends AcquisitionLot {
   /** 차감 가능 잔여 수량 (FIFO/avg 매칭 시 변동) */
   remaining: number;
-  /** §104② 기산일 (resolveLotStartDate 결과 캐시) */
-  startDate: Date;
+}
+
+/**
+ * lot별 §104② 보유기간 기산일 — 매도 행마다 그 매도일로 구한다.
+ * - purchase · gift: 취득일(수증일)
+ * - inheritance: 피상속인 취득일 · merger_split: 종전 주식 취득일 (없으면 취득일 — 필수는 ⑧·⑫가 본다)
+ * - carryover_gift: §97의2①이 이 매도에 걸릴 때만 증여자 취득일(§104②2호). 연혁·1년·관계 요건은
+ *   취득단가가 쓰는 판정(`isLotCarryoverApplicable`)과 같다 — 한 증여 건이 1년 안팎의 두 매도에 걸치면 행마다 갈린다
+ */
+export function resolveLotStartDate(lot: AcquisitionLot, saleDate: Date): Date {
+  switch (lot.acquisitionCause) {
+    case "inheritance":
+      return lot.decedentAcquisitionDate ?? lot.acquisitionDate;
+    case "merger_split":
+      return lot.preMergerAcquisitionDate ?? lot.acquisitionDate;
+    case "carryover_gift":
+      return lot.donorAcquisitionDate && isLotCarryoverApplicable(lot, saleDate)
+        ? lot.donorAcquisitionDate
+        : lot.acquisitionDate;
+    default:
+      return lot.acquisitionDate;
+  }
 }
 
 /**
@@ -99,7 +120,7 @@ export function shortfallWarning(remainingSaleShares: number): string {
  * `isShortTerm`이 참이 되어 세율까지 갈린다.
  *
  * ⚠️ 엔진은 **차단하지 않는다** — 자본조정(무상증자)의 정당한 수량 불일치와 충돌한다.
- *    차단은 ⑧ validate·⑫ Zod의 「매도 시점별 누적 보유수량」 검사가 맡는다.
+ *    차단은 ⑧·⑫가 함께 쓰는 `checkHeldShares`(보유 수량·배정 날짜)가 맡는다.
  */
 export function futureLotWarning(lotId: string | undefined, saleDate: Date): string {
   return `매도일(${saleDate.toISOString().slice(0, 10)}) 이후 취득한 매수 lot(${lotId ?? "?"})은 그 매도의 취득원가가 될 수 없습니다 — 매칭에서 제외했습니다.`;

@@ -17,6 +17,7 @@ import { ToneCard } from "@/components/calc/shared/ToneCard";
 import type { StockTransferAggregateResult } from "@/lib/tax-engine/stock-transfer/stock-transfer-aggregate";
 import { sumBasicDeductionByGroup } from "@/lib/tax-engine/stock-transfer/stock-basic-deduction-total";
 import { Frac } from "@/components/calc/results/shared/FormulaParts";
+import { holdingMixOf } from "@/components/calc/stock-transfer/StockFilingFormLabels";
 import { StockLateFilingLines } from "@/components/calc/results/StockLateFilingLines";
 import { StockManualPenaltyBadge } from "@/components/calc/results/StockManualPenaltyLines";
 import { StockManualFilingAutoLines } from "@/components/calc/results/StockManualPenaltyLines";
@@ -146,7 +147,7 @@ export function StockAggregateSummaryCard({
                   </td>
                   <td className="py-1.5 text-right font-mono tabular-nums whitespace-nowrap align-top">
                     {/* 단기·장기 세율이 섞인 종목은 엔진이 세율을 0으로 싣는다 */}
-                    {r.lotHoldingMix === "mixed" && r.appliedRate === 0 && r.calculatedTax > 0
+                    {holdingMixOf(r).twoRates
                       ? "혼합"
                       : `${(r.appliedRate * 100).toFixed(r.appliedRate * 100 % 1 === 0 ? 0 : 1)}%`}
                   </td>

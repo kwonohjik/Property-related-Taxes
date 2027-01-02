@@ -5,7 +5,8 @@
  */
 
 import { isFacilityRight } from "./stock-facility-right";
-import type { StockTransferInput, StockTransferResult } from "./types/stock-transfer.types";
+import { isWithinCarryoverPeriod } from "../data/carryover-scope-era";
+import type { MatchedSubLot, StockTransferInput, StockTransferResult } from "./types/stock-transfer.types";
 
 /** 적용 안내 — 증여자 취득가액이 없어 평가액으로 계산했으면 「승계」라고 쓰지 않는다(ST-35) */
 function appliedNotice(input: StockTransferInput): string {
@@ -31,12 +32,33 @@ function appliedNotice(input: StockTransferInput): string {
   );
 }
 
+type AfterOneYearSales = NonNullable<NonNullable<StockTransferResult["carryoverDetail"]>["afterOneYearSales"]>;
+
+/** 이월과세를 적용한 증여 건에서 1년이 지나 판 주식 — 그 몫은 증여받은 날 기준으로 계산된다(§97의2① 괄호) */
+function afterOneYearSales(input: StockTransferInput, matched: readonly MatchedSubLot[]): AfterOneYearSales {
+  return (input.acquisitionLots ?? []).flatMap((lot) => {
+    // 배제된 건은 매매로 되돌려져 있다
+    if (lot.acquisitionCause !== "carryover_gift" || lot.carryoverLotIndex === undefined) return [];
+    const shares = matched
+      .filter((m) => m.carryoverLotIndex === lot.carryoverLotIndex && !isWithinCarryoverPeriod(lot.acquisitionDate, m.saleDate, "stock"))
+      .reduce((s, m) => s + m.saleShares, 0);
+    return shares > 0 ? [{ lotIndex: lot.carryoverLotIndex, shares }] : [];
+  });
+}
+
+/** 위 매도분의 계산 기준 한 줄 — 상단 안내와 이월과세 카드가 함께 쓴다 */
+export const afterOneYearSalesText = (sales: AfterOneYearSales): string =>
+  `증여받은 날부터 1년이 지나 판 주식(${sales.map((s) => `매수 건 #${s.lotIndex + 1} ${s.shares.toLocaleString("ko-KR")}주`).join(" · ")})에는 ` +
+  "이월과세를 적용하지 않고, 취득가액 계산에는 증여받은 날의 평가액을, 보유기간 계산에는 증여받은 날을 썼습니다.";
+
 export function buildCarryoverEcho(
   input: StockTransferInput,
   applied: { lotDonorCapex: number; donorCapexDeducted: boolean; singleGiftTax: number; lotGiftTax: number },
+  matched: readonly MatchedSubLot[] = [],
 ): { carryoverDetail: StockTransferResult["carryoverDetail"]; warnings: string[] } {
   const { lotDonorCapex, donorCapexDeducted, singleGiftTax, lotGiftTax } = applied;
   const estimated = input.acquisitionMode === "estimated";
+  const lateSales = input.carryoverOutcome === "applied" ? afterOneYearSales(input, matched) : [];
 
   /**
    * §97의2① 채택 결과 안내 — **왜 이 세액인가**를 결과 계층이 설명할 수 있게 한다.
@@ -72,11 +94,12 @@ export function buildCarryoverEcho(
           ? { priceInherited: input.carryoverPriceInherited }
           : {}),
         ...(estimated ? { acquisitionEstimated: true as const } : {}),
+        ...(lateSales.length > 0 ? { afterOneYearSales: lateSales } : {}),
       }
     : undefined;
 
   if (input.carryoverOutcome === "applied") {
-    warnings.push(appliedNotice(input));
+    warnings.push(appliedNotice(input) + (lateSales.length > 0 ? ` ${afterOneYearSalesText(lateSales)}` : ""));
   } else if (input.carryoverExclusionReason === "not_eligible_asset") {
     warnings.push(
       "§94② — 제4호(기타자산) 자산은 §97의2① 이월과세 대상이 아닙니다(영 §163의2①). " +
