@@ -10,7 +10,7 @@
  */
 
 import type { CarryoverGiftTaxCap, StockTransferInput, StockTransferResult, LotMatchingDetail } from "./types/stock-transfer.types";
-import { capLotGiftTax } from "./stock-carryover-gift-tax-cap";
+import { capLotGiftTax, withLotDeducted } from "./stock-carryover-gift-tax-cap";
 import {
   settlePreDeemedLotExpenses,
   type PreDeemedLotSettlement,
@@ -47,6 +47,8 @@ export interface StockExpensesResolved {
   lotGiftTax: number;
   /** 증여 건마다 건 증여세 상당액 한도 — `lotGiftTax`는 그 산입액 합 */
   giftTaxCaps: CarryoverGiftTaxCap[];
+  /** 행마다 실제로 뺀 금액(`carryoverExpense.deducted`)을 채운 매칭 결과 */
+  lotMatchingDetail: LotMatchingDetail | undefined;
   lotClause1Settlement: PreDeemedLotSettlement | undefined;
   preDeemedLotsDetail: ReturnType<typeof buildPreDeemedLotsDetail>["detail"];
   appliedRulesDelta: StockTransferResult["appliedRules"];
@@ -191,6 +193,10 @@ export function resolveStockExpenses(args: StockExpensesArgs): StockExpensesReso
     singleGiftTax,
     lotGiftTax,
     giftTaxCaps,
+    lotMatchingDetail: lotMatchingDetail && {
+      ...lotMatchingDetail,
+      matched: withLotDeducted(matched, giftTaxCaps, donorCapexDeducted),
+    },
     lotClause1Settlement,
     preDeemedLotsDetail: preDeemedLots.detail,
     appliedRulesDelta: appliedRules,

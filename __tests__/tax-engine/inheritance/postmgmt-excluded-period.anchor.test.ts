@@ -1,7 +1,7 @@
 /**
  * 영농·가업 사후관리 — 정당한 사유로 종사하지 못한 기간은 5년 계산에서 뺀다
  * (상증법 기본통칙 18의3-16…1① · 18의2-15…1, 사용자 결정 2027-01-02).
- * 세는 방법: 시작일·끝날을 모두 센 날수를 만료일에 더한다(겹치면 한 번).
+ * 세는 방법: 민법 §157 초일 불산입·말일 산입(사용자 결정 2027-01-02). 겹치거나 이어지는 줄은 한 기간.
  */
 import { describe, expect, it } from "vitest";
 
@@ -19,7 +19,7 @@ import type { FamilyBusinessPostMgmtInput, ViolationEvent } from "@/lib/tax-engi
 
 const 억 = 100_000_000;
 const p = (from: string, to: string) => ({ from, to });
-const YEAR_2021 = p("2021-01-01", "2021-12-31"); // 365일
+const YEAR_2021 = p("2021-01-01", "2021-12-31"); // 364일(첫날 제외)
 
 describe("postMgmtPeriodEnd — 만료일", () => {
   it("기간이 없으면 상속개시일 + 5년", () => {
@@ -30,20 +30,31 @@ describe("postMgmtPeriodEnd — 만료일", () => {
     expect(postMgmtPeriodEnd("2020-02-29").end).toBe("2025-02-28");
     expect(farm({ inheritanceStartDate: "2019-02-28", filingDeadline: "2019-08-31", violationDate: "2024-02-29" }).recaptureRequired).toBe(true);
   });
-  it("시작일·끝날을 모두 센 365일을 더한다", () => {
-    expect(postMgmtPeriodEnd("2020-03-10", [YEAR_2021])).toEqual({ end: "2026-03-10", excludedDays: 365 });
+  it("첫날은 빼고 끝날은 넣어 센다(민법 §157) — 2021년 한 해는 364일", () => {
+    expect(postMgmtPeriodEnd("2020-03-10", [YEAR_2021])).toEqual({ end: "2026-03-09", excludedDays: 364 });
+  });
+  it("이어지는 줄은 한 기간 — 나눠 넣어도 같은 날수", () => {
+    const split = [p("2021-07-01", "2021-12-31"), p("2021-01-01", "2021-06-30")];
+    expect(postMgmtPeriodEnd("2020-03-10", split)).toEqual(postMgmtPeriodEnd("2020-03-10", [YEAR_2021]));
+  });
+  it("하루 비면 두 기간 — 각각 첫날을 뺀다", () => {
+    const periods = [p("2021-01-01", "2021-01-10"), p("2021-01-12", "2021-01-20")];
+    expect(postMgmtPeriodEnd("2020-03-10", periods).excludedDays).toBe(9 + 8);
+  });
+  it("시작일과 끝날이 같으면 0일", () => {
+    expect(postMgmtPeriodEnd("2020-03-10", [p("2021-01-01", "2021-01-01")])).toEqual({ end: "2025-03-10", excludedDays: 0 });
   });
   it("만료일 뒤에 시작한 기간은 더하지 않고, 만료일에 시작한 기간은 더한다", () => {
     expect(postMgmtPeriodEnd("2020-03-10", [p("2025-03-11", "2025-12-31")]).excludedDays).toBe(0);
-    expect(postMgmtPeriodEnd("2020-03-10", [p("2025-03-10", "2025-03-19")])).toEqual({ end: "2025-03-20", excludedDays: 10 });
+    expect(postMgmtPeriodEnd("2020-03-10", [p("2025-03-10", "2025-03-19")])).toEqual({ end: "2025-03-19", excludedDays: 9 });
   });
   it("늘어난 기간 안에서 시작한 다음 기간도 더한다(입력 순서 무관)", () => {
     const periods = [p("2025-04-01", "2025-04-10"), p("2025-01-01", "2025-01-31")];
-    expect(postMgmtPeriodEnd("2020-03-10", periods)).toEqual({ end: "2025-04-20", excludedDays: 41 });
+    expect(postMgmtPeriodEnd("2020-03-10", periods)).toEqual({ end: "2025-04-18", excludedDays: 39 });
   });
   it("겹치는 날은 한 번만 센다", () => {
     const periods = [p("2021-01-01", "2021-01-31"), p("2021-01-16", "2021-02-14"), p("2021-01-05", "2021-01-06")];
-    expect(postMgmtPeriodEnd("2020-03-10", periods)).toEqual({ end: "2025-04-24", excludedDays: 45 });
+    expect(postMgmtPeriodEnd("2020-03-10", periods)).toEqual({ end: "2025-04-23", excludedDays: 44 });
   });
   it("덜 채운 줄·거꾸로 된 줄·달력에 없는 날짜는 세지 않는다", () => {
     const periods = [p("2021-01-01", ""), p("2021-02-10", "2021-02-01"), p("2021-02-30", "2021-03-05")];
@@ -78,22 +89,23 @@ describe("영농 사후관리", () => {
     expect(r.managementPeriod).toBeUndefined();
     expect(r.confirmationNeeded).toBeUndefined();
   });
-  it("365일을 빼면 추징 대상 — 만료일과 확인 필요를 함께 낸다", () => {
+  it("364일을 빼면 추징 대상 — 만료일과 확인 필요를 함께 낸다", () => {
     const r = farm({ excludedPeriods: [YEAR_2021] });
     expect(r.recaptureRequired).toBe(true);
     expect(r.recaptureAmount).toBeGreaterThan(0);
-    expect(r.managementPeriod).toEqual({ end: "2026-03-10", excludedDays: 365 });
-    expect(r.confirmationNeeded?.join()).toContain("2026-03-10");
+    expect(r.managementPeriod).toEqual({ end: "2026-03-09", excludedDays: 364 });
+    expect(r.confirmationNeeded?.join()).toContain("2026-03-09");
+    expect(r.confirmationNeeded?.join()).toContain("민법 §157");
     expect(r.confirmationNeeded?.join()).toContain("18의3-16…1①");
-    expect(r.breakdown.some((s) => s.label.startsWith("사후관리 만료일") && s.note === "2026-03-10")).toBe(true);
+    expect(r.breakdown.some((s) => s.label.startsWith("사후관리 만료일") && s.note === "2026-03-09")).toBe(true);
   });
   it("경계 — 늘어난 만료일까지는 안, 다음 날은 밖", () => {
-    expect(farm({ excludedPeriods: [YEAR_2021], violationDate: "2026-03-10" }).recaptureRequired).toBe(true);
-    const out = farm({ excludedPeriods: [YEAR_2021], violationDate: "2026-03-11" });
+    expect(farm({ excludedPeriods: [YEAR_2021], violationDate: "2026-03-09" }).recaptureRequired).toBe(true);
+    const out = farm({ excludedPeriods: [YEAR_2021], violationDate: "2026-03-10" });
     expect(out.outsideManagementPeriod).toBe(true);
-    expect(out.managementPeriod?.end).toBe("2026-03-10");
-    expect(out.confirmationNeeded?.join()).toContain("2026-03-10");
-    expect(out.breakdown.map((s) => s.note).join()).toContain("2026-03-10 < 위반일 2026-03-11");
+    expect(out.managementPeriod?.end).toBe("2026-03-09");
+    expect(out.confirmationNeeded?.join()).toContain("2026-03-09");
+    expect(out.breakdown.map((s) => s.note).join()).toContain("2026-03-09 < 위반일 2026-03-10");
   });
   it("5년 안의 위반은 빼는 기간이 결과를 바꾸지 않아 확인 필요를 붙이지 않는다", () => {
     const r = farm({ excludedPeriods: [YEAR_2021], violationDate: "2024-06-01" });
@@ -145,7 +157,7 @@ const fb = (violations: ViolationEvent[], over: Partial<FamilyBusinessPostMgmtIn
   annualInterestRate: 0.031,
   ...over,
 });
-const YEAR_2025 = p("2025-01-01", "2025-12-31"); // 365일 → 2029-03-10 + 365 = 2030-03-10
+const YEAR_2025 = p("2025-01-01", "2025-12-31"); // 364일 → 2029-03-10 + 364 = 2030-03-09
 
 describe("가업 사후관리", () => {
   it("빼는 기간이 없으면 5년 경과 면제", () => {
@@ -153,16 +165,16 @@ describe("가업 사후관리", () => {
     expect(r.perViolationDetail[0].exemptionReason).toBe("outside_five_year_period");
     expect(r.managementPeriod).toBeUndefined();
   });
-  it("365일을 빼면 추징 대상", () => {
+  it("364일을 빼면 추징 대상", () => {
     const r = calcFamilyBusinessPostMgmt(fb([ceased("2029-09-01")], { excludedPeriods: [YEAR_2025] }));
     expect(r.perViolationDetail[0].exempted).toBe(false);
     expect(r.totalRecapture).toBeGreaterThan(0);
-    expect(r.managementPeriod).toEqual({ end: "2030-03-10", excludedDays: 365 });
+    expect(r.managementPeriod).toEqual({ end: "2030-03-09", excludedDays: 364 });
     expect(r.confirmationNeeded?.join()).toContain("18의2-15…1");
   });
   it("경계 — 만료일 안/밖", () => {
     const r = calcFamilyBusinessPostMgmt(
-      fb([ceased("2030-03-10"), ceased("2030-03-11")], { excludedPeriods: [YEAR_2025] }),
+      fb([ceased("2030-03-09"), ceased("2030-03-10")], { excludedPeriods: [YEAR_2025] }),
     );
     expect(r.perViolationDetail.map((d) => d.exempted)).toEqual([false, true]);
   });

@@ -266,3 +266,6 @@ export const NATIONAL_TAX_DEADLINE_SPECIAL_5 = "국세기본법 §5①";
  * 그 전 시행본(2012.2.10.)은 「만20세로 성년이 된다」(KoreanLaw 실독 2026-12-04) — 판정은 `civil-adult-age.ts`.
  */
 export const CIVIL_ADULT_AGE_4 = "민법 §4";
+
+/** 민법 §157 — 기간을 일·주·월·연으로 정한 때 초일 불산입(KoreanLaw 실독 2027-01-02). 특별 규정이 없는 날수 계산에 쓴다 */
+export const CIVIL_FIRST_DAY_157 = "민법 §157";

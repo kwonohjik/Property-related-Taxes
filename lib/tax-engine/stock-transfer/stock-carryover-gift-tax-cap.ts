@@ -11,6 +11,58 @@
 
 import type { CarryoverGiftTaxCap, MatchedSubLot } from "./types/stock-transfer.types";
 
+/**
+ * 산입액을 행의 안분 증여세 비율로 나누되 행마다 여유(`rooms`)까지만 — 넘친 금액은 여유가 남은 행에 다시 같은 비율로.
+ * 누적 금액을 내림하므로 몫의 합이 산입액과 같다(여유의 합 ≥ 산입액).
+ */
+function spreadWithin(included: number, giftTaxes: readonly number[], rooms: readonly number[]): number[] {
+  const out = giftTaxes.map(() => 0);
+  let left = included;
+  let open = out.map((_, i) => i).filter((i) => rooms[i] > 0);
+  while (left > 0 && open.length > 0) {
+    // 여유가 남은 행의 안분 증여세가 모두 0원(1원 미만 절사)이면 똑같이 나눈다
+    const even = open.every((i) => giftTaxes[i] === 0);
+    const weight = (i: number) => BigInt(even ? 1 : giftTaxes[i]);
+    const total = open.reduce((s, i) => s + weight(i), 0n);
+    const amount = BigInt(left);
+    let sum = 0n;
+    for (const i of open) {
+      const before = (amount * sum) / total;
+      sum += weight(i);
+      const add = Math.min(Number((amount * sum) / total - before), rooms[i] - out[i]);
+      out[i] += add;
+      left -= add;
+    }
+    open = open.filter((i) => out[i] < rooms[i]);
+  }
+  return out;
+}
+
+/**
+ * 행마다 실제로 뺀 금액(`deducted`)을 채운 새 행 — 세율군·매도일별 소득이 읽는다 (법 §97의2① 「해당 자산」 · 결정 Q-24)
+ *
+ * 건별 산입액은 그 건의 행에만 나누고, 증여세가 행에 차손을 만들지 않게 행의 남은 차익을 넘기지 않는다.
+ */
+export function withLotDeducted(
+  matched: readonly MatchedSubLot[],
+  caps: readonly CarryoverGiftTaxCap[],
+  donorCapexDeducted: boolean,
+): MatchedSubLot[] {
+  const capexOf = (m: MatchedSubLot) => (donorCapexDeducted ? m.carryoverExpense!.donorCapex : 0);
+  const included = new Map<MatchedSubLot, number>();
+  for (const cap of caps) {
+    const rows = matched.filter((m) => m.carryoverExpense && m.carryoverLotIndex === cap.lotIndex);
+    const rooms = rows.map((m) => Math.max(0, m.perLotGain - capexOf(m)));
+    const shares = spreadWithin(cap.included, rows.map((m) => m.carryoverExpense!.giftTax), rooms);
+    rows.forEach((m, i) => included.set(m, shares[i]));
+  }
+  return matched.map((m) =>
+    m.carryoverExpense
+      ? { ...m, carryoverExpense: { ...m.carryoverExpense, deducted: capexOf(m) + (included.get(m) ?? 0) } }
+      : m,
+  );
+}
+
 const saleAmountOf = (m: MatchedSubLot) => m.saleAmount ?? m.saleShares * m.perShareSalePrice;
 
 /** 행별 공통 필요경비 — 누적 금액을 내림해 앞까지의 합을 뺀다(합계 = 총액) */

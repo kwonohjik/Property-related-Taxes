@@ -2,10 +2,11 @@
  * 사후관리 5년에서 빼는 기간 — 정당한 사유로 직접 영농·가업에 종사하지 못한 기간
  * (상증법 기본통칙 18의3-16…1① 영농 · 18의2-15…1 가업). 영농·가업 사후관리 화면·스키마·엔진 공용.
  *
- * 법률·시행령에는 이 제외 규정이 없고, 세는 방법을 정한 자료는 확인하지 못했다(확인 필요).
- * 사용자 결정(2027-01-02): 시작일·끝날을 모두 센 날수를 5년 만료일에 더한다.
+ * 법률·시행령에는 이 제외 규정이 없다(확인 필요). 날수를 세는 특별 규정이 없어 일반원칙인 민법 §157
+ * (초일 불산입·말일 산입)로 센 날수를 5년 만료일에 더한다(사용자 결정 2027-01-02).
  */
 import { INH } from "../legal-codes";
+import { CIVIL_FIRST_DAY_157 } from "../legal-codes/common";
 import { periodEndFrom } from "../civil-period";
 import { addDays, differenceInCalendarDays, format, isRealIsoDate, parseISO } from "../utc-date";
 
@@ -44,26 +45,34 @@ export function excludedPeriodError(
 
 const iso = (d: Date) => format(d, "yyyy-MM-dd");
 
+/** 겹치거나 이어지는 줄은 한 기간이다 — 초일 불산입은 기간마다 한 번만 한다 */
+function mergePeriods(periods: PostMgmtExcludedPeriod[]): PostMgmtExcludedPeriod[] {
+  const merged: PostMgmtExcludedPeriod[] = [];
+  for (const p of [...periods].sort((a, b) => a.from.localeCompare(b.from))) {
+    const last = merged.at(-1);
+    if (last && p.from <= iso(addDays(parseISO(last.to), 1))) {
+      if (p.to > last.to) last.to = p.to;
+    } else merged.push({ ...p });
+  }
+  return merged;
+}
+
 /**
- * 만료일 = 상속개시일 + 5년(민법 §157·§160②) + 뺀 날수.
- * 그때까지의 만료일 뒤에 시작한 기간은 사후관리가 끝난 뒤이므로 더하지 않는다. 겹치는 날은 한 번만 센다.
+ * 만료일 = 상속개시일 + 5년(민법 §157·§160②) + 뺀 날수(기간마다 시작일 다음 날부터 끝날까지).
+ * 그때까지의 만료일 뒤에 시작한 기간은 사후관리가 끝난 뒤이므로 더하지 않는다.
  */
 export function postMgmtPeriodEnd(startDate: string, periods?: PostMgmtExcludedPeriod[]): PostMgmtPeriod {
   if (!isRealIsoDate(startDate)) return { end: "", excludedDays: 0 };
   let end = iso(periodEndFrom(parseISO(startDate), 5));
   let excludedDays = 0;
-  let countedTo = "";
-  const sorted = (periods ?? [])
-    .filter((p) => isRealIsoDate(p.from) && isRealIsoDate(p.to) && p.from <= p.to && p.from >= startDate)
-    .sort((a, b) => a.from.localeCompare(b.from));
-  for (const p of sorted) {
+  const valid = (periods ?? []).filter(
+    (p) => isRealIsoDate(p.from) && isRealIsoDate(p.to) && p.from <= p.to && p.from >= startDate,
+  );
+  for (const p of mergePeriods(valid)) {
     if (p.from > end) break;
-    const from = countedTo && p.from <= countedTo ? iso(addDays(parseISO(countedTo), 1)) : p.from;
-    if (from > p.to) continue;
-    const days = differenceInCalendarDays(parseISO(p.to), parseISO(from)) + 1;
+    const days = differenceInCalendarDays(parseISO(p.to), parseISO(p.from));
     excludedDays += days;
     end = iso(addDays(parseISO(end), days));
-    countedTo = p.to;
   }
   return { end, excludedDays };
 }
@@ -81,5 +90,5 @@ export function excludedPeriodMatters(startDate: string, violationDate: string, 
 
 export function excludedPeriodConfirm(business: "영농" | "가업", period: PostMgmtPeriod): string {
   const ruling = business === "영농" ? INH.FARMING_PERIOD_RULING : INH.FAMILY_BUSINESS_PERIOD_RULING;
-  return `확인 필요: 정당한 사유로 직접 ${business}에 종사하지 못한 기간 ${period.excludedDays.toLocaleString("ko-KR")}일을 5년에서 빼서 사후관리 만료일을 ${period.end}로 계산했습니다(${ruling}). 법률·시행령에는 이 제외 규정이 없고, 세는 방법을 정한 자료를 확인하지 못해 시작일과 끝날을 모두 센 날수를 더했습니다.`;
+  return `확인 필요: 정당한 사유로 직접 ${business}에 종사하지 못한 기간 ${period.excludedDays.toLocaleString("ko-KR")}일을 5년에서 빼서 사후관리 만료일을 ${period.end}로 계산했습니다(${ruling}). 법률·시행령에는 이 제외 규정이 없습니다. 날수는 ${CIVIL_FIRST_DAY_157}에 따라 첫날은 빼고 끝날은 넣어 셌습니다.`;
 }

@@ -29,6 +29,7 @@ import type { TransferTaxResult } from "@/lib/tax-engine/transfer-tax";
 import { sumFilingStageGains } from "@/components/calc/results/transfer/DetailedStatementRhPartialFormulas";
 import { filingTaxableGainOf } from "@/components/calc/results/transfer/DetailedStatementRhPartialFormulas";
 import { filingNontaxableIncomeOf } from "@/components/calc/results/transfer/DetailedStatementRhPartialFormulas";
+import { effectiveGrossGain } from "@/components/calc/results/transfer/exempt-gross-gain";
 import type { PerPropertyBreakdown } from "@/lib/tax-engine/types/transfer-aggregate.types";
 import { isGbPartCard } from "@/components/calc/results/transfer/gb-part-card";
 import { multiFormPropertyIdOf } from "@/components/calc/results/transfer/multi-result-groups";
@@ -571,6 +572,7 @@ export function TransferMultiSection({ r, selectedSectionIds, codeRows, filingNo
     rentalHousingApplied: bool(p.rentalHousingApplied),
     rentalHousingScenarioId: str(p.rentalHousingScenarioId),
     splitDetail: p.splitDetail,
+    redevelopmentDetail: p.redevelopmentDetail, // §166 결과의 `transferGain`은 안분 후 값 — 전체 양도차익 leaf가 분기 합을 읽는다
   }) as unknown as PerPropertyBreakdown;
   const aggGains = sumFilingStageGains(props.map(stageOf));
   const totalIncomeAfterOffset = (num(r.totalIncomeAfterOffset) ?? 0) as number;
@@ -652,11 +654,11 @@ export function TransferMultiSection({ r, selectedSectionIds, codeRows, filingNo
             const np = p.new993Detail as { isEligible?: boolean; reducibleTransferIncome?: number; ruralSurtax?: number } | undefined;
             const propIncome = (num(p.income) ?? 0) as number;
             /**
-             * 고가주택 안분 후 과세대상 양도차익 (OH-62 형제) — `transferGain`은 안분 전 전체 차익이고
+             * 고가주택 안분 후 과세대상 양도차익 (OH-62 형제) — `propGrossGain`은 안분 전 전체 차익이고
              * `income`은 안분 후 차익 − 장특공제다. 이 행이 없으면 「전체 양도차익 − 장특공제 ≠
              * 양도소득금액」이 된다. 역산은 화면 아코디언·신고서 어댑터와 같은 leaf다(#019).
              */
-            const propTransferGain = (num(p.transferGain) ?? 0) as number;
+            const propGrossGain = effectiveGrossGain(stageOf(p));
             // 자산 열 leaf — §155⑳ 부분과세 자산은 단건 규약(과세대상 = 전체 양도차익 · 양도소득금액은 비과세 양도소득금액 차감 전 · R-c06-04).
             const propTaxableGain = filingTaxableGainOf(stageOf(p));
             const propNontaxableIncome = filingNontaxableIncomeOf(stageOf(p));
@@ -690,8 +692,8 @@ export function TransferMultiSection({ r, selectedSectionIds, codeRows, filingNo
                     {/* 필요경비 — 엔진 자산별 표시 echo(`PerPropertyBreakdown.necessaryExpense`, 양도가액 − 취득가액 − 양도차익과 같은 축).
                         종전엔 빠져 이 표가 「양도가액 − 취득가액 ≠ 양도차익」이었다(2026-10-11 #9). */}
                     {num(p.necessaryExpense) !== undefined && (<View style={s.row}><Text style={s.lbl}>필요경비</Text><Text style={s.val}>{fmt(p.necessaryExpense)}</Text></View>)}
-                    <View style={s.row}><Text style={s.lbl}>전체 양도차익</Text><Text style={s.val}>{fmt(p.transferGain)}</Text></View>
-                    {propTaxableGain !== propTransferGain && (<View style={s.row}><Text style={s.lblSub}>과세대상 양도차익</Text><Text style={s.val}>{fmt(propTaxableGain)}</Text></View>)}
+                    <View style={s.row}><Text style={s.lbl}>전체 양도차익</Text><Text style={s.val}>{fmt(propGrossGain)}</Text></View>
+                    {propTaxableGain !== propGrossGain && (<View style={s.row}><Text style={s.lblSub}>과세대상 양도차익</Text><Text style={s.val}>{fmt(propTaxableGain)}</Text></View>)}
                     {(num(p.longTermHoldingDeduction) ?? 0) > 0 && (<View style={s.row}><Text style={s.lbl}>{lthdNameOf(p)}</Text><Text style={s.val}>- {fmt(p.longTermHoldingDeduction)}</Text></View>)}
                     <View style={s.row}><Text style={s.lbl}>양도소득금액</Text><Text style={s.val}>{fmt(propIncome + propNontaxableIncome)}</Text></View>
                     {(num(p.lossOffsetFromSameGroup) ?? 0) > 0 && (<View style={s.row}><Text style={s.lblSub}>차손 통산 (동일그룹)</Text><Text style={s.val}>- {fmt(p.lossOffsetFromSameGroup)}</Text></View>)}
