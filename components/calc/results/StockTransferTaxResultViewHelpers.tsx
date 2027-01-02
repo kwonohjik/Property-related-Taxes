@@ -19,6 +19,7 @@ import { netAssetOnlyCitationLabel } from "@/lib/tax-engine/stock-transfer/net-a
 import { UNLISTED_MESSAGES } from "@/lib/tax-engine/stock-transfer/unlisted-messages";
 import { Frac } from "@/components/calc/results/shared/FormulaParts";
 import { stockValuationBasisLines } from "@/components/calc/results/shared/stock-valuation-basis-lines";
+import { FOREIGN_STOCK_FX_BORROW_TEXT } from "@/lib/calc/transfer-foreign-messages";
 import { STX_CUTOFF_DATE } from "@/lib/tax-engine/data/securities-transaction-tax-rates";
 import { progressiveBasisLabel } from "@/components/calc/stock-transfer/StockFilingFormLabels";
 import { isMixedRateHolding } from "@/components/calc/stock-transfer/StockFilingFormLabels";
@@ -499,7 +500,7 @@ export function Warnings({ warnings }: { warnings: string[] }) {
  *       전부 국외인 신고도 신고 단위 1회로 산정된다(anchor FP-2-2). **삭제**.
  *    ⇒ 항목을 **추가**할 때만이 아니라 기능을 **구현**할 때도 이 목록을 역방향으로 훑을 것.
  */
-export function UnsupportedItemsCard() {
+export function UnsupportedItemsCard({ hasForeignStock = false }: { hasForeignStock?: boolean }) {
   const items: { title: string; detail: string }[] = [
     {
       // 🔑 날짜를 손으로 적지 않는다 — 매트릭스가 커버를 넓히면 이 문구가 **자동으로** 따라간다.
@@ -512,6 +513,7 @@ export function UnsupportedItemsCard() {
       title: "국외전출세 — 기준환율",
       detail: "한국은행 고시 기준환율을 자동으로 가져오지 않습니다. 직접 입력해야 합니다.",
     },
+    ...(hasForeignStock ? [{ title: "국외주식 — 외화차입 환차익", detail: FOREIGN_STOCK_FX_BORROW_TEXT }] : []),
   ];
 
   return (

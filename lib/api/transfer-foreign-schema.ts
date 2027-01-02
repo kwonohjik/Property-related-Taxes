@@ -55,8 +55,8 @@ export const foreignRealEstateAssetSchema = z.object({
    * 미입력은 매매와 같다.
    */
   acquisitionCause: z.literal("purchase", { error: "국외 부동산은 매매 취득만 계산합니다 (상속·증여 취득가액 근거 미확인)" }).optional(),
-  /** 외화 차입 취득 환차익 제외(법 §118의2 단서)의 계산식이 법령에 없어 계산하지 않는다(엔진 계획 V-14). 엔진에 칸이 없어 Zod가 막는다. */
-  foreignBorrowAcquired: z.literal(false, { error: "외화 차입 취득 자산의 환차익 제외는 계산하지 않습니다 (법령에 계산식 없음)" }).optional(),
+  /** 외화 차입 취득 환차익 제외(법 §118의2 단서)는 차입금 잔액·환율 칸이 없어 계산하지 않는다(엔진 계획 V-14). 엔진에 칸이 없어 Zod가 막는다. */
+  foreignBorrowAcquired: z.literal(false, { error: "외화 차입 취득 자산의 환차익 제외는 계산하지 않습니다 (차입금 잔액·환율 입력 미지원)" }).optional(),
 });
 
 export const foreignRealEstateForeignTaxSchema = z.object({

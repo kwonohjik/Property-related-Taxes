@@ -75,7 +75,7 @@
 | 소득세법 §118의13 | 외국납부세액공제 | 한도: 산출세액 − 조정공제액. **§118의13②적용 배제 사유**: 1호 — 외국정부가 출국세 산출세액에 대해 외국납부세액공제를 허용하는 경우, 2호 — 외국정부가 취득가액을 출국일 시가로 조정해주는 경우 (계획서 R1-05: 1호 누락 정정 계승) |
 | 소득세법 §118의14 | 비거주자 세액공제 | 실양도 후 §119①11 비거주자 과세 시 §156①7 원천징수액을 산출세액−조정공제 한도로 공제 |
 | 소득세법 §118의15 | 신고·납부·가산세 | 납세관리인·보유현황: 출국일 전날까지 신고. **보유현황 작성 기준일: 신고일의 전날** (①후단). 과세표준: 출국월 말일+3개월. 보유현황 미신고 가산세: 출국일 전날 액면금액(무액면: 자본금÷발행총수) 또는 출자가액 × 2%. 경정청구 근거: **§118의15⑤** (실양도일로부터 2년 이내 — §178의10은 신청서 제출 절차, 기한 귀속 조문은 §118의15⑤임) |
-| 소득세법 §118의16 | 납부유예 | 납세담보 또는 납세관리인 요건 충족 시 신청. 원칙 5년 (국외유학 등 대통령령 사유 시 10년). 5년 내 미양도 시 5년째 말일+3개월 납부. 유예기간 이자상당액 가산 |
+| 소득세법 §118의16 | 납부유예 | 납세담보 제공과 납세관리인 신고를 모두 갖춰 신청(영 §178의12①). 원칙 5년 (유학이면 10년 — 영 §178의12②). 5년 내 미양도 시 5년째 말일+3개월 납부. 유예기간 이자상당액 가산 |
 | 시행령 §178의10 | 세액공제 신청 절차 | 조정공제·외국납부세액공제·비거주자 세액공제 신청서 제출: 실양도일로부터 2년 이내 |
 
 ---
@@ -298,7 +298,7 @@ export type ExitTaxInput = {
 
   // ── 납부유예 (§118의16) ──
   deferralRequested: boolean;
-  deferralReason: "none" | "study_abroad" | "other_10yr"; // 10년 연장 사유
+  deferralReason: "none" | "study_abroad"; // 10년 사유는 유학뿐(영 §178의12②, ST-68)
 
   // ── 납부유예 후 실제 양도 (경정청구용 입력) ──
   actualTransferDate?: Date;             // 실제 양도일
@@ -449,7 +449,7 @@ export const ExitTaxInputSchema = z.object({
   isMajorShareholder: z.boolean(),
   holdings: z.array(ExitTaxHoldingSchema).min(1),
   deferralRequested: z.boolean(),
-  deferralReason: z.enum(["none", "study_abroad", "other_10yr"]),
+  deferralReason: z.enum(["none", "study_abroad"]),
   actualTransferDate: z.string().optional(),
   actualTransferPricePerShare: z.number().min(0).optional(),
   foreignTaxPaid: z.number().min(0).optional(),

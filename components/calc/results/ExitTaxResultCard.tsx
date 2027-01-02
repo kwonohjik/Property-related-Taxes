@@ -17,6 +17,8 @@ import type {
   ExitTaxResult,
   ExitTaxHoldingResult,
 } from "@/lib/tax-engine/stock-transfer/types/exit-tax.types";
+import { EXIT_TAX_CORRECTION_CLAIM_TEXT } from "@/lib/calc/exit-tax-actual-transfer-texts";
+import { FormulaText } from "./shared/FormulaParts";
 import { fmt, Row, Divider } from "./exit-tax-result-parts";
 import { ExitTaxActualTransferSection, hasActualTransferEcho } from "./ExitTaxActualTransferSection";
 import {
@@ -163,6 +165,8 @@ export function ExitTaxResultCard({ result }: ExitTaxResultCardProps) {
     result.foreignTaxCreditApplied !== undefined && result.foreignTaxCreditApplied > 0;
   const hasDomesticCredit =
     result.domesticTaxCreditApplied !== undefined && result.domesticTaxCreditApplied > 0;
+  // 공제액이 모두 0이면 「경정 후 최종세액」 행이 없다 — 결정세액 산식도 같은 조건을 쓴다
+  const hasCreditRows = hasAdjDeduction || hasForeignCredit || hasDomesticCredit;
   const hasFinalAdj = result.finalTaxAfterAdjustment !== undefined;
   const hasPenalty =
     result.holdingsReportPenalty !== undefined && result.holdingsReportPenalty > 0;
@@ -353,10 +357,11 @@ export function ExitTaxResultCard({ result }: ExitTaxResultCardProps) {
         )}
 
         {/* ── 경정 후 조정 (실양도 완료 시) ── */}
-        {(hasAdjDeduction || hasForeignCredit || hasDomesticCredit) && (
+        {hasCreditRows && (
           <>
             <Divider />
             <p className="text-xs font-semibold text-slate-600 dark:text-slate-400 pt-1">경정청구 공제 (실양도 완료 시)</p>
+            <p className="text-xs text-slate-600 dark:text-slate-400 px-1 leading-relaxed">{EXIT_TAX_CORRECTION_CLAIM_TEXT}</p>
             {hasAdjDeduction && (
               <Row
                 label={
@@ -422,9 +427,13 @@ export function ExitTaxResultCard({ result }: ExitTaxResultCardProps) {
         <Divider />
         <Row
           label={
-            hasPenalty
-              ? "결정세액 = 산출세액 + 보유현황 미신고 가산세 (§118의15④)"
-              : "결정세액"
+            hasPenalty ? (
+              <FormulaText
+                value={`결정세액 = ${hasCreditRows ? "경정 후 최종세액" : "산출세액"} + 보유현황 미신고 가산세 (§118의15④)`}
+              />
+            ) : (
+              "결정세액"
+            )
           }
           value={result.finalTax}
           highlight

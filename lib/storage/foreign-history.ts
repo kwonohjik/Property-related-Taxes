@@ -30,7 +30,7 @@ const asRows = (v: unknown): Row[] =>
 const text = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
 
 /** `미국 (USD)` → `미국`. `기타`·모르는 코드는 null — 국가가 정보가 아닌 값은 제목에 싣지 않는다. */
-function countryName(code: string): string | null {
+export function countryName(code: string): string | null {
   if (!code || code === "OTHER") return null;
   const label = COUNTRY_OPTIONS.find((o) => o.value === code)?.label;
   return label ? label.replace(/\s*\(.*\)\s*$/, "") : null;

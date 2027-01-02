@@ -495,14 +495,14 @@ export interface StockTransferFormData
   etDeferralRequested: boolean;
   /**
    * 납부유예 사유 (3중 패턴 default: "none")
-   * "none"         → 납부유예 미신청
-   * "study_abroad" → 국외유학 등 10년 유예 사유
-   * "other_10yr"   → 기타 10년 사유
+   * "none"         → 미신청이거나 유학이 아닌 경우(5년)
+   * "study_abroad" → 유학(10년)
+   * "other_10yr"   → 옛 저장값 — 새로 만들지 않는다. 다시 고르게 한다(⑧이 막는다)
    */
   etDeferralReason: "none" | "study_abroad" | "other_10yr";
-  /** 납부유예 후 실양도일 (경정청구 §118의12용) */
+  /** 출국 후 실제 양도일 (경정청구 §118의12용) */
   etActualTransferDate: string;
-  /** 납부유예 후 실양도 1주당 단가 (원) */
+  /** 출국 후 실제 양도 1주당 단가 (원) */
   etActualTransferPricePerShare: string;
   /**
    * 「외국납부세액 있음 (§118의13)」 켜짐 여부 — 입력칸 값과 **별개로** 저장한다.

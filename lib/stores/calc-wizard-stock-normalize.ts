@@ -535,6 +535,7 @@ export function normalizeStockFormData(raw: unknown): StockTransferFormData {
     etIsMajorShareholder: boolField("etIsMajorShareholder", defaults.etIsMajorShareholder),
     etHoldings: normalizeExitTaxHoldings(d.etHoldings),
     etDeferralRequested: boolField("etDeferralRequested", defaults.etDeferralRequested),
+    // other_10yr는 옛 저장값 — 빼면 조용히 5년(none)이 된다
     etDeferralReason: enumField("etDeferralReason", ["none", "study_abroad", "other_10yr"], defaults.etDeferralReason),
     etActualTransferDate: strField("etActualTransferDate"),
     etActualTransferPricePerShare: strField("etActualTransferPricePerShare"),

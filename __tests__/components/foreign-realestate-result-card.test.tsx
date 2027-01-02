@@ -153,7 +153,7 @@ describe("확인 필요 — 엔진이 돌려준 것은 하나도 버리지 않�
     expect(domestic).toContain("국심2005서3759");
     expect(domestic).toContain(TRANSFER_FOREIGN_RE.SECTION_118_7_BASIC_DEDUCTION);
     const scope = text("foreign-confirm-UNSUPPORTED_SITUATIONS_NOT_EVALUATED");
-    for (const phrase of ["상속·증여로 취득한 국외자산", "외화를 차입해 취득한 자산의 환차익", "장기할부조건", "시가로 계산하는 경우", "1세대1주택 비과세"]) {
+    for (const phrase of ["상속·증여로 취득한 국외자산", "국외에서 외화를 차입해 취득한 자산의 환차익", "장기할부조건", "시가로 계산하는 경우", "1세대1주택 비과세"]) {
       expect(scope, phrase).toContain(phrase);
     }
     for (const cite of [

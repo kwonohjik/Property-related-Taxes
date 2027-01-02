@@ -14,6 +14,8 @@
 import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import { CURRENCY_OPTIONS } from "./currency-options";
 import { TRANSFER_FOREIGN_RE } from "@/lib/tax-engine/legal-codes/transfer-foreign-realestate";
+import { STOCK_EXIT_TAX_2027 as X } from "@/lib/tax-engine/legal-codes/stock-exit-tax-2027";
+import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { DecimalInput } from "@/components/calc/inputs/DecimalInput";
@@ -22,32 +24,30 @@ import { DateInput } from "@/components/ui/date-input";
 import { SectionBox, type StockStepBlockProps } from "./stock-section-box";
 import { createInitialStockFormData } from "@/lib/stores/calc-wizard-stock-store";
 import { previewExitTaxActualMode } from "@/lib/calc/stock-transfer-tax-api-foreign-exit";
+import { EXIT_TAX_CORRECTION_CLAIM_TEXT } from "@/lib/calc/exit-tax-actual-transfer-texts";
 import { FOREIGN_TAX_EXCLUSION_OPTIONS } from "./exit-tax-foreign-tax-options";
 import { ExitTaxActualTransferBlock, exitTaxActualBlockVisible } from "./ExitTaxActualTransferBlock";
 
 
-// ── 납부유예 사유 옵션 (§118의16) ──
+// ── 납부유예 사유 옵션 (§118의16②) — 10년은 유학뿐이다(영 §178의12②) ──
 const DEFERRAL_REASON_OPTIONS = [
   {
     value: "study_abroad",
-    label: "국외유학 등 (10년 유예)",
-    description: "§118의16② — 국외유학·취업·사업 등 대통령령에서 정하는 사유: 10년 연장",
-  },
-  {
-    value: "other_10yr",
-    label: "기타 10년 연장 사유",
-    description: "§118의16② — 대통령령 기타 10년 유예 사유",
+    label: "유학 (10년 유예)",
+    description: `${X.DEFERRAL_TERM_118_16_2} · ${X.DEFERRAL_STUDY_ABROAD_178_12_2} — ${X.STUDY_ABROAD_REG_2_1}의 유학(외국의 교육·연구·연수기관에서 6개월 이상 수학·연구·연수)입니다. 취업·사업은 해당하지 않습니다.`,
   },
   {
     value: "default_5yr",
-    label: "일반 사유 (5년 유예)",
-    description: "§118의16① — 위에 해당하지 않는 경우: 기본 5년 납부유예",
+    label: "그 밖의 경우 (5년 유예)",
+    description: `${X.DEFERRAL_TERM_118_16_2} — 유학이 아니면 모두 5년입니다.`,
   },
 ];
 
 export function ExitTaxSettlementBlock({ form, onChange }: StockStepBlockProps) {
   // 3중 패턴 default (factory default와 동일값)
   const deferralReason = form.etDeferralReason;         // factory: "none"
+  // 옛 저장값 — 선택지에 없어 아무것도 고르지 않은 상태로 보이고, ⑧이 막는다
+  const isLegacyReason = deferralReason === "other_10yr";
   const foreignTaxExclusionReason = form.etForeignTaxExclusionReason; // factory: "none"
   // 경정청구 입력 방식 — 종목별이면 «종목 공통» 입력 3곳(실양도·외국납부세액·원천징수)은 그리지 않는다(종목별 블록이 대신한다)
   const actualInfo = previewExitTaxActualMode(form);
@@ -58,14 +58,14 @@ export function ExitTaxSettlementBlock({ form, onChange }: StockStepBlockProps) 
   const globalActualSection = (
     <SectionBox label="실양도 정보 — 경정청구용 (§118의12, 선택)" tone="emerald">
       <p className="text-xs text-emerald-700 leading-relaxed dark:text-emerald-300">
-        납부유예 후 해외에서 실제로 양도한 경우, 실양도가액이 출국일 시가보다 낮으면
-        §118의12 조정공제를 통해 환급청구할 수 있습니다.
-        아직 실양도하지 않은 경우 비워두세요.
+        출국한 뒤 실제로 양도했고 실제 양도가액이 출국일 양도가액보다 낮으면 조정공제(§118의12)를 적용합니다.
+        아직 양도하지 않았으면 비워두세요.
       </p>
+      <p className="text-xs text-emerald-700 leading-relaxed dark:text-emerald-300">{EXIT_TAX_CORRECTION_CLAIM_TEXT}</p>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
         <FieldCard
           label="실양도일"
-          hint="해외에서 실제 주식을 양도한 날 (없으면 비워두세요)"
+          hint="출국한 뒤 주식을 실제로 양도한 날 (없으면 비워두세요)"
         >
           <DateInput
             value={form.etActualTransferDate}
@@ -107,7 +107,7 @@ export function ExitTaxSettlementBlock({ form, onChange }: StockStepBlockProps) 
       {/* ── 섹션 6: 납부유예 (§118의16) ── */}
       <ToggleCard
         title="납부유예 신청 (§118의16)"
-        description="§118의16 — 비거주자가 된 날로부터 5년(또는 10년) 범위에서 납부 유예 가능. 유예 신청 시 이자상당액 부담."
+        description="출국일부터 5년(유학이면 10년) 범위에서 실제로 양도할 때까지 납부를 유예합니다. 납세담보 제공과 납세관리인 신고가 모두 필요하며, 납부할 때 이자상당액을 더합니다."
         checked={form.etDeferralRequested}
         onCheckedChange={(v) =>
           onChange({
@@ -125,16 +125,18 @@ export function ExitTaxSettlementBlock({ form, onChange }: StockStepBlockProps) 
         }
       >
         <div className="space-y-3 mt-3">
-          <FieldCard label="납부유예 사유" required>
+          {isLegacyReason && (
+            <ToneCard tone="amber">
+              <p className="text-xs leading-relaxed text-amber-700 dark:text-amber-300">
+                이전에 고른 「기타 10년 연장 사유」는 법령에 없는 사유라 선택지에서 뺐습니다. 유예 사유를 다시 골라 주세요.
+              </p>
+            </ToneCard>
+          )}
+          <FieldCard label="납부유예 사유" required field="etDeferralReason">
             <RadioCardGroup
               name="etDeferralReason"
-              value={deferralReason === "none" ? "default_5yr" : deferralReason}
-              onChange={(v) =>
-                onChange({
-                  etDeferralReason:
-                    v === "default_5yr" ? "none" : (v as "study_abroad" | "other_10yr"),
-                })
-              }
+              value={isLegacyReason ? "" : deferralReason === "none" ? "default_5yr" : deferralReason}
+              onChange={(v) => onChange({ etDeferralReason: v === "study_abroad" ? "study_abroad" : "none" })}
               tone="sky"
               layout="stack"
               options={DEFERRAL_REASON_OPTIONS}
@@ -178,7 +180,7 @@ export function ExitTaxSettlementBlock({ form, onChange }: StockStepBlockProps) 
       {!perHolding && (
       <ToggleCard
         title="외국납부세액 있음 (§118의13)"
-        description="§118의13 — 납부유예 후 해외에서 실양도 시 외국에서 납부한 세액이 있는 경우. 배제 사유 없으면 산출세액에서 공제."
+        description="출국한 뒤 실제로 양도해 그 양도소득에 대해 외국정부에 세액을 냈거나 낼 것이 있는 경우. 배제 사유가 없으면 산출세액에서 공제합니다."
         checked={form.etHasForeignTax}
         onCheckedChange={(v) => {
           // 켜짐 여부는 값과 별개로 저장 — 값이 비어 있어도 켜야 입력칸이 마운트된다.
@@ -207,7 +209,7 @@ export function ExitTaxSettlementBlock({ form, onChange }: StockStepBlockProps) 
         <div className="space-y-3 mt-3">
           <FieldCard
             label="외국납부세액 (원화 환산)"
-            hint="해외에서 실양도 시 납부한 세액 (원화 환산). 공제 한도 초과분은 무시."
+            hint="실제 양도에 대해 외국정부에 낸 세액 (원화 환산). 공제 한도를 넘는 금액은 공제하지 않습니다."
             required
           >
             <CurrencyInput
@@ -324,7 +326,7 @@ export function ExitTaxSettlementBlock({ form, onChange }: StockStepBlockProps) 
           비거주자 세액공제 (§118의14, 선택)
         </p>
         <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-          납부유예 후 국내에서 비거주자로 실양도 시 §156①7에 따라 원천징수된 세액이 있는 경우 입력하세요.
+          출국한 뒤 실제로 양도해 비거주자의 국내원천소득(§119 11호)으로 과세되고 §156①7호에 따라 원천징수된 세액이 있으면 입력하세요.
         </p>
         <FieldCard
           label="§156①7 국내원천 원천징수액 (원)"

@@ -13,6 +13,7 @@
 import { describe, it, expect, afterEach } from "vitest";
 import { render, screen, cleanup } from "@testing-library/react";
 import { ExitTaxHoldingReportForm } from "@/components/calc/results/ExitTaxHoldingReportForm";
+import { ExitTaxHoldingsMatrix } from "@/components/calc/stock-transfer/ExitTaxHoldingsMatrix";
 import { createEmptyExitTaxHolding } from "@/lib/stores/calc-wizard-stock-types";
 import type { ExitTaxHoldingForm } from "@/lib/stores/calc-wizard-stock-types";
 
@@ -109,5 +110,39 @@ describe("HR-3 채우는 칸", () => {
       .getByTestId("row-data-1")
       .querySelector('[data-testid="col-face-total"]')!;
     expect(cell.textContent!.trim()).toBe("");
+  });
+});
+
+/** ST-71 — 서식 ⑩ 「해외주식은 ISIN코드와 국가명」. 국가명은 이미 고른 발행국가에서 붙인다(Q-20) */
+describe("HR-4 ⑩ 국외주식 — ISIN코드와 국가명", () => {
+  const code = (o: Partial<ExitTaxHoldingForm>) => {
+    render(<ExitTaxHoldingReportForm holdings={[holding(o)]} departureDate="2027-01-01" />);
+    return screen.getByTestId("row-data-1").querySelector('[data-testid="col-stock-code"]')!.textContent!.trim();
+  };
+  const FOREIGN = { marketType: "foreign_stock", stockCodeOrBizNumber: "US0378331005", countryCode: "US" } as const;
+
+  it.each<[string, Partial<ExitTaxHoldingForm>, string]>([
+    ["국내 종목은 코드만(발행국가 기본값 US를 찍지 않는다)", { countryCode: "US" }, "005930"],
+    ["국외 + 미국", FOREIGN, "US0378331005 (미국)"],
+    ["발행국가가 기본값 US 그대로인데 ISIN이 다른 나라면 붙이지 않는다", { ...FOREIGN, stockCodeOrBizNumber: "JP3633400001" }, "JP3633400001"],
+    ["직접 고른 나라는 ISIN 앞자리와 달라도 붙인다(ADR)", { ...FOREIGN, countryCode: "JP" }, "US0378331005 (일본)"],
+    ["국외 + 기타는 국가명이 아니다", { ...FOREIGN, countryCode: "OTHER" }, "US0378331005"],
+    ["국외 + 코드 칸에 이미 국가명이 있으면 두 번 찍지 않는다", { ...FOREIGN, stockCodeOrBizNumber: "US0378331005 미국" }, "US0378331005 미국"],
+    ["국외 + 코드 빈칸은 빈칸", { ...FOREIGN, stockCodeOrBizNumber: "" }, ""],
+  ])("%s", (_, o, expected) => {
+    expect(code(o)).toBe(expected);
+  });
+
+  it("입력 라벨 — 국외 행만 「ISIN코드」", () => {
+    render(
+      <ExitTaxHoldingsMatrix
+        holdings={[holding({ id: "d" }), holding({ id: "f", ...FOREIGN })]}
+        onChange={() => {}}
+        departureDate="2027-01-01"
+      />,
+    );
+    expect(screen.getAllByText("종목코드·사업자등록번호")).toHaveLength(1);
+    expect(screen.getAllByText("ISIN코드")).toHaveLength(1);
+    expect(screen.getByPlaceholderText("신고서 ⑩ (선택) · 국가명은 자동으로 붙습니다")).toBeTruthy();
   });
 });

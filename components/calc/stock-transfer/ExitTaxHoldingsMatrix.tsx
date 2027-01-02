@@ -184,7 +184,9 @@ export function ExitTaxHoldingsMatrix({ holdings, onChange, departureDate }: Exi
           */}
           <div className="grid grid-cols-3 gap-2">
             <div className="space-y-1">
-              <label className="text-xs font-medium text-gray-700 dark:text-gray-300">종목코드·사업자등록번호</label>
+              <label className="text-xs font-medium text-gray-700 dark:text-gray-300">
+                {holding.marketType === "foreign_stock" ? "ISIN코드" : "종목코드·사업자등록번호"}
+              </label>
               <input
                 type="text"
                 value={holding.stockCodeOrBizNumber ?? ""}
@@ -192,7 +194,11 @@ export function ExitTaxHoldingsMatrix({ holdings, onChange, departureDate }: Exi
                   updateHolding(holding.id, { stockCodeOrBizNumber: e.target.value })
                 }
                 onFocus={(e) => e.target.select()}
-                placeholder="신고서 ⑩ (선택)"
+                placeholder={
+                  holding.marketType === "foreign_stock"
+                    ? "신고서 ⑩ (선택) · 국가명은 자동으로 붙습니다"
+                    : "신고서 ⑩ (선택)"
+                }
                 className="w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-amber-400"
               />
             </div>

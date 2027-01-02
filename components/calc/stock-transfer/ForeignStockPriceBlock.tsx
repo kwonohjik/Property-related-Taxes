@@ -16,6 +16,8 @@ import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { DecimalInput, parseDecimal } from "@/components/calc/inputs/DecimalInput";
 import { isForeignCarryoverForm } from "@/lib/calc/stock-foreign-carryover";
 import { perShareKrwPreview, totalKrwPreview } from "@/components/calc/foreign/krw-of";
+import { ToneCard } from "@/components/calc/shared/ToneCard";
+import { FOREIGN_STOCK_FX_BORROW_TEXT } from "@/lib/calc/transfer-foreign-messages";
 import { ForeignCarryoverDonorPriceSection } from "./ForeignCarryoverBlocks";
 import {
   InstallmentReceiptsMatrix,
@@ -267,6 +269,10 @@ export function ForeignStockPriceBlock({ form, onChange }: ForeignStockSectionPr
             </div>
           );
         })()}
+
+        <ToneCard tone="amber">
+          <p className="text-xs leading-relaxed text-amber-700 dark:text-amber-300">{FOREIGN_STOCK_FX_BORROW_TEXT}</p>
+        </ToneCard>
       </SectionBox>
 
       {/* ── 섹션 3: §97의2① 이월과세 — 증여자 취득가액 (1단계 게이트 토글이 ON일 때만) ── */}
