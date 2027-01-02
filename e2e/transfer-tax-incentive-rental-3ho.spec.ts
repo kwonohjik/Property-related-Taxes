@@ -25,6 +25,7 @@ function seedForm(transferDate: string) {
         assets: [
           {
             ...makeDefaultAsset(1), ...DIRECT_RESIDENCE,
+            noResidenceDeclared: true, // 2028.1.1. 이후 양도는 거주 0이면 「거주한 적 없음」을 밝혀야 계산된다
             addressJibun: "서울 강남구 테스트동 1-1",
             assetKind: "housing",
             acquisitionCause: "purchase",
