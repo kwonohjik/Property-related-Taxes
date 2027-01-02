@@ -24,6 +24,7 @@
 import { Button } from "@/components/ui/button";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { isFacilityRight } from "@/lib/tax-engine/stock-transfer/stock-facility-right";
+import { EXIT_TAX_AGGREGATE_BLOCK_MESSAGE } from "@/lib/calc/stock-exit-tax-aggregate-block";
 import type { StockTransferFormData } from "@/lib/stores/calc-wizard-stock-form";
 
 const MARKET_LABEL: Record<string, string> = {
@@ -61,6 +62,8 @@ export function StockItemListCard({
    */
   showAddButton = false,
   incompleteIndexes = [],
+  editorBlank = false,
+  exitTaxConflict = false,
 }: {
   savedItems: StockTransferFormData[];
   onAddCurrent: () => void;
@@ -77,8 +80,12 @@ export function StockItemListCard({
    * 목록에서 바로 보여야 한다.
    */
   incompleteIndexes?: number[];
+  /** 편집기에 아무것도 적지 않았는가 — 모두 확정한 상태면 결과로 가는 방법을 안내한다 */
+  editorBlank?: boolean;
+  /** 편집기가 국외전출세인가 — 합산할 수 없어 이유를 보이고 「삭제」만 남긴다 */
+  exitTaxConflict?: boolean;
 }) {
-  const total = savedItems.length + 1; // 목록 + 편집 중 1건
+  const total = savedItems.length + (exitTaxConflict ? 0 : 1); // 목록 + 편집 중 1건
 
   return (
     <ToneCard tone="sky" title={`양도 종목 (${total}건)`}>
@@ -111,15 +118,17 @@ export function StockItemListCard({
                 )}
               </div>
               <div className="flex shrink-0 gap-1">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="xs"
-                  onClick={() => onEdit(i)}
-                  data-testid={`stock-item-edit-${i}`}
-                >
-                  편집
-                </Button>
+                {!exitTaxConflict && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="xs"
+                    onClick={() => onEdit(i)}
+                    data-testid={`stock-item-edit-${i}`}
+                  >
+                    편집
+                  </Button>
+                )}
                 <Button
                   type="button"
                   variant="outline"
@@ -135,13 +144,23 @@ export function StockItemListCard({
         </ul>
       )}
 
-      <div className="rounded-md border border-dashed border-sky-300 bg-white/50 dark:bg-white/5 px-3 py-2">
-        <p className="text-caption text-muted-foreground">
-          아래 입력 영역이 <strong>{savedItems.length + 1}번째 종목</strong>입니다.
-        </p>
-      </div>
+      {exitTaxConflict ? (
+        <p className="text-caption text-amber-700 dark:text-amber-300">{EXIT_TAX_AGGREGATE_BLOCK_MESSAGE}</p>
+      ) : (
+        <div className="rounded-md border border-dashed border-sky-300 bg-white/50 dark:bg-white/5 px-3 py-2">
+          <p className="text-caption text-muted-foreground">
+            아래 입력 영역이 <strong>{savedItems.length + 1}번째 종목</strong>입니다.
+          </p>
+          {savedItems.length > 0 && editorBlank && (
+            <p className="mt-1 text-caption text-muted-foreground" data-testid="stock-item-all-committed">
+              더 넣을 종목이 없으면 위 목록에서 마지막 종목의 「편집」을 누른 뒤 「결과 보기」까지 진행하세요.
+              마지막 종목은 확정하지 않아도 합산에 포함됩니다.
+            </p>
+          )}
+        </div>
+      )}
 
-      {showAddButton && (
+      {showAddButton && !exitTaxConflict && (
         <>
           <Button
             type="button"

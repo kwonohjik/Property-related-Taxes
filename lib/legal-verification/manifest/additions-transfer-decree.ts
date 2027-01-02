@@ -86,10 +86,13 @@ export const TRANSFER_DECREE_ADDITIONS: VerificationRule[] = [
     keywordMode: "ALL",
   },
   {
-    /** 10호 — 과점주주 주식의 양도시기(`STOCK_BLOCK_SHAREHOLDER.TRANSFER_DATE`). */
-    id: "TRANSFER_DECREE.BLOCK_SHAREHOLDER_TRANSFER_DATE",
-    citation: "소득세법 시행령 §162",
-    keywords: ["100분의 50 이상이 양도되는 날", "사실상 주식등을 양도한 날의 양도가액에 의한다"],
+    /** 10호 — 과점주주 특정주식을 나누어 양도한 경우의 양도시기·양도가액(`STOCK_BLOCK_SHAREHOLDER`). */
+    id: "TRANSFER_DECREE.BLOCK_SHAREHOLDER_SALE_DATE",
+    citation: "소득세법 시행령 §162 ①",
+    keywords: [
+      "주식등의 합계액의 100분의 50 이상이 양도되는 날",
+      "그들이 사실상 주식등을 양도한 날의 양도가액에 의한다",
+    ],
     keywordMode: "ALL",
   },
   {

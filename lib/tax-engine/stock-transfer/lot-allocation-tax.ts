@@ -89,6 +89,8 @@ export function resolveSplitRateResult(
     basicDeduction?: number;
     /** 그중 단기분에서 뺀 금액 — 다종목은 종목 사이 매도 순서로 정해 넘긴다. 없으면 이 종목의 매도 순서 */
     shortDeduction?: number;
+    /** 비과세 종목의 가상 산출세액을 낸다 — 단일 양도와 같은 echo(`applyStockTaxRate`의 `treatExemptAsTaxable`) */
+    isExempt?: boolean;
   } = {},
 ): { rate: RateCalcResult; mixedNote?: string } {
   const { clause1Settlement, partsAfterOffset } = opts;
@@ -100,7 +102,7 @@ export function resolveSplitRateResult(
   const splitTax = calcSplitModeTax(taxBase, lotDetail, taxCategory, isSME, groupGains, {
     total: opts.basicDeduction ?? 0,
     short: opts.shortDeduction,
-  });
+  }, opts.isExempt);
   return {
     rate: {
       // 혼합이면 0 — 세율은 `mixedRateDetail`이 단기분·장기분으로 나눠 싣는다.
@@ -147,6 +149,8 @@ export function calcSplitModeTax(
   groupGains?: { shortGain: number; totalGain: number },
   /** `taxBase`에서 이미 뺀 기본공제 — 단기분에서 뺀 금액(`short`)이 없으면 매도 순서로 정한다 */
   basic: { total: number; short?: number } = { total: 0 },
+  /** 비과세 분류를 과세 세율로 본다 — 비과세는 대주주가 아니라 아래 단일 세율 갈래만 탄다 */
+  treatExemptAsTaxable = false,
 ): SplitModeTaxResult {
   const totalGain = groupGains?.totalGain ?? lotDetail.totalGain;
   if (taxBase <= 0 || totalGain <= 0) {
@@ -169,7 +173,7 @@ export function calcSplitModeTax(
     //     과세표준 5천만: 10,000,000 → 6,240,000 (과대), 10억: 384,060,000 (과소).
     // 재구현 대신 정본 `applyStockTaxRate`에 위임해 드리프트 자체를 없앤다
     // (memory `feedback_ui_engine_dual_truth_avoidance`).
-    const single = applyStockTaxRate(taxBase, taxCategory, isSME, false, transferDate);
+    const single = applyStockTaxRate(taxBase, taxCategory, isSME, false, transferDate, treatExemptAsTaxable);
     return {
       calculatedTax: single.calculatedTax,
       isMixedRate: false,

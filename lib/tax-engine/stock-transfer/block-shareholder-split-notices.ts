@@ -12,7 +12,7 @@ const isoDay = (d: Date) => d.toISOString().slice(0, 10);
 
 /** @param input 다목 요건을 충족한 분할 입력 — `transferDate`는 50% 도달일(도달 뒤에 처음 팔았으면 첫 매도일) */
 export function blockShareholderSplitNotices(input: StockTransferInput): string[] {
-  const law = STOCK_BLOCK_SHAREHOLDER.TRANSFER_DATE;
+  const law = STOCK_BLOCK_SHAREHOLDER.TRANSFER_TIMING_162_1_10;
   const { transferDate } = input;
   const saleDates = (input.transferLots ?? []).map((l) => l.transferDate);
   const notices: string[] = [];
