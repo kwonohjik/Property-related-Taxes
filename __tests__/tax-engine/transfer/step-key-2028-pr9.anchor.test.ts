@@ -14,6 +14,8 @@ import { isTable2Applied, resolveLthdSplit } from "@/components/calc/results/tra
 import { resolveLthdFilingCode } from "@/components/calc/results/transfer/filing-form-codes";
 import { basicDeductionStepFormula } from "@/components/calc/results/MultiTransferPropertyBreakdown";
 import { baseTransferInput, makeMockRates } from "../_helpers/mock-rates";
+import { buildStatementItems } from "@/components/calc/results/transfer/DetailedStatementHelpers";
+import { createDefaultTransferFormData } from "@/lib/stores/calc-wizard-store";
 
 const BOUNDARY = ["2027-12-31", "2028-01-01"] as const;
 
@@ -95,6 +97,41 @@ describe("명시 적용 표가 sub-step 추정보다 우선한다", () => {
   });
 });
 
+describe.each(BOUNDARY)("명세서 전체 — 장특·기본공제 단계 명칭만 바뀐 결과 (양도일 %s)", (transferDate) => {
+  /** 식별자가 있는 단계의 라벨만 바꾼다 — 산출세액 등 개명 대상이 아닌 라벨 조회는 그대로 둔다. */
+  const renamedKeyed = (r: TransferTaxResult): TransferTaxResult => ({
+    ...r,
+    steps: r.steps.map((s) => (s.stepKey ? { ...s, label: `개정 명칭 ${s.stepKey}` } : s)),
+  });
+  const items = (r: TransferTaxResult) =>
+    [...buildStatementItems(r, createDefaultTransferFormData(), undefined, undefined, undefined)].map(([k, v]) => [k, v.value, v.formula, v.legalBasis, v.note]);
+
+  it.each(["table1", "table2"] as const)("%s: 개명 결과와 식별자 없는 옛 결과가 원본과 같은 행을 낸다", (table) => {
+    const r = calc(transferDate, table);
+    expect(items(renamedKeyed(r))).toEqual(items(r));
+    expect(items(legacy(r))).toEqual(items(r));
+  });
+});
+
+describe.each(BOUNDARY)("§98의2 특칙 — 적용 표를 표1로 단정하지 않는다 (양도일 %s)", (transferDate) => {
+  it("표2 보유기간별 공제율(거주분 없음)이면 lthdAppliedTable을 비운다", () => {
+    const r = calculateTransferTax(
+      baseTransferInput({
+        transferPrice: 800_000_000,
+        acquisitionPrice: 500_000_000,
+        acquisitionDate: new Date("2009-06-15"),
+        transferDate: new Date(transferDate),
+        householdHousingCount: 2,
+        reductions: [{ type: "unsold_98_2", isNonCapitalUnsold982: true, isFirstOrFcfsContract982: true, occupiedAtContract982: "no" }],
+      }),
+      makeMockRates(),
+    );
+    expect(r.unsold982Detail?.lthd982Echo?.outcome).toBe("table2_holding");
+    expect(r.lthdAppliedTable).toBeUndefined();
+    expect(resolveLthdFilingCode(r)).toBe("06");
+  });
+});
+
 // ─── 전수 가드 ─────────────────────────────────────────────────
 
 const ROOT = join(__dirname, "../../..");
@@ -105,7 +142,7 @@ const sources = (dir: string): string[] =>
 
 describe("소스 가드", () => {
   it("장특·기본공제 단계를 라벨 문자열로 찾는 코드가 없다", () => {
-    const literal = /(findStepByLabel|getStep|findStep)\([^)]*["'`][^"'`]*(장기보유|장특|기본공제)|\.label\s*[!=]==?\s*(["'`][^"'`]*(장기보유|장특|기본공제)|LTHD_(HOLDING|RESIDENCE)_STEP_LABEL)/;
+    const literal = /(findStepByLabel|getStep|findStep)\([^)]*["'`][^"'`]*(장기보유|장특|기본공제)|\.label\??\.(includes|startsWith|endsWith|match)\(\s*["'`/][^"'`]*(장기보유|장특|기본공제)|\.label\s*[!=]==?\s*(["'`][^"'`]*(장기보유|장특|기본공제)|LTHD_(HOLDING|RESIDENCE)_STEP_LABEL)/;
     const hits = [...sources("components"), ...sources("lib"), ...sources("app")].flatMap((file) =>
       readFileSync(join(ROOT, file), "utf8")
         .split("\n")

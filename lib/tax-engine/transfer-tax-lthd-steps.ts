@@ -125,7 +125,8 @@ function resolveRentalLthdView(d: Rental97Result | undefined): RentalLthdView | 
 
 /**
  * STEP 4 + 4.1 + 4.2 — 장특공제 본 step과 보유분/거주분 sub-step을 push한다.
- * 반환 = 실제 적용한 공제표(`TransferTaxResult.lthdAppliedTable`) — 거주 기간분을 냈으면 표2, 공제가 있는데 내지 않았으면 표1.
+ * 반환 = 실제 적용한 공제표(`TransferTaxResult.lthdAppliedTable`) — 거주 기간분을 냈으면 표2, 공제가 있는데 내지 않았으면 표1
+ * (§98의2 특칙으로 거주분 없이 공제했으면 undefined).
  */
 export function pushLongTermHoldingSteps(args: LthdStepArgs): "table1" | "table2" | undefined {
   const {
@@ -418,7 +419,9 @@ export function pushLongTermHoldingSteps(args: LthdStepArgs): "table1" | "table2
     }
   }
   if (longTermHoldingDeduction <= 0) return undefined;
-  return steps.slice(firstOwnStep).some((s) => s.stepKey === "lthd_residence") ? "table2" : "table1";
+  if (steps.slice(firstOwnStep).some((s) => s.stepKey === "lthd_residence")) return "table2";
+  // §98의2 특칙은 표2 **보유기간별** 공제율이다(거주분 없음) — 「표1」로 단정하지 않고 비워 둔다(`lthd982Echo`가 정본).
+  return lthd982Applied ? undefined : "table1";
 }
 
 /** SR1225-27 — 중과 배제 아래에서도 배율 초과 토지분(비사업용 토지)에 적용한 표1 공제를 산식에 함께 적는다(합계 공제액과 문구가 맞게). */
