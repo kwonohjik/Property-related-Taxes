@@ -18,6 +18,7 @@ import { Step2 } from "./steps/Step2";
 import { Step3 } from "./steps/Step3";
 import { Step4 } from "./steps/Step4";
 import { useStockTransferStore } from "@/lib/stores/calc-wizard-stock-store";
+import { isBlankStockItem } from "@/lib/stores/calc-wizard-stock-store";
 import { useResetOnNewParam } from "@/lib/hooks/use-reset-on-new-param";
 import { callStockTransferTaxAPI } from "@/lib/calc/stock-transfer-tax-api";
 import { callStockTransferTaxAggregateAPI } from "@/lib/calc/stock-transfer-tax-api";
@@ -135,6 +136,7 @@ export default function StockTransferTaxCalculator() {
         .filter((i) => i >= 0),
     [savedItems],
   );
+  const editorBlank = useMemo(() => isBlankStockItem(formData), [formData]);
   // 홈 카드(?new=1) 진입 = 새 계산 → 빈 폼으로 초기화 (작업 중 새로고침은 보존)
   useResetOnNewParam(reset);
 
@@ -259,6 +261,8 @@ export default function StockTransferTaxCalculator() {
    */
   const handleStepJump = useCallback(
     (target: number) => {
+      // 지금 단계를 다시 누르면 그대로 둔다 — 결과 단계의 오류와 「다시 계산」이 사라지지 않게
+      if (target === currentStep) return;
       if (target > currentStep) {
         const blocking = firstInvalidStep(formData, savedItems, target);
         if (blocking) {
@@ -291,6 +295,11 @@ export default function StockTransferTaxCalculator() {
   //    §103①2호 기본공제가 종목마다 250만원씩 적용되고(과소과세), §102② 통산과
   //    §118의6①1호 B/C 안분이 아예 계산되지 않는다.
   const handleCalculate = useCallback(async () => {
+    // 응답은 그 요청을 만든 입력에만 쓴다 — 기다리는 동안 입력·종목이 바뀌면 결과와 오류를 버린다
+    const isCurrent = () => {
+      const s = useStockTransferStore.getState();
+      return s.formData === formData && s.savedItems === savedItems;
+    };
     setLoading(true);
     setError(null);
     try {
@@ -303,6 +312,7 @@ export default function StockTransferTaxCalculator() {
           return;
         }
         const agg = await callStockTransferTaxAggregateAPI([...savedItems, formData]);
+        if (!isCurrent()) return;
         setAggregateResult(agg);
         // 결과 화면·이력이 단건 `result`를 전제하므로 **마지막(편집 중이던) 종목**을 대표로 둔다.
         setResult(agg.items[agg.items.length - 1] ?? null);
@@ -317,13 +327,16 @@ export default function StockTransferTaxCalculator() {
           return;
         }
         const res = await callStockTransferTaxAPI(formData);
+        if (!isCurrent()) return;
         setAggregateResult(null);
         setResult(res);
       }
     } catch (e) {
+      if (!isCurrent()) return;
       const msg = e instanceof Error ? e.message : "계산 오류가 발생했습니다.";
       setError(msg);
     } finally {
+      // 버린 응답에서도 로딩은 푼다 — 그래야 결과 화면이 새 입력으로 다시 계산한다
       setLoading(false);
     }
   }, [formData, savedItems, setStep, setLoading, setError, setResult, setAggregateResult]);
@@ -342,7 +355,7 @@ export default function StockTransferTaxCalculator() {
               <h1 className="text-2xl font-bold tracking-tight">주식 양도소득세</h1>
             </div>
             <p className="text-sm text-muted-foreground mt-1">
-              소득세법 §94①3·4 · 2026.4.21. 시행
+              소득세법 §94①3·4
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -400,9 +413,10 @@ export default function StockTransferTaxCalculator() {
               <>
                 {/*
                   다종목 합산신고 — §103①2호 기본공제는 국내·국외주식 통산액에서 연 1회이므로
-                  여러 종목을 **한 계산**에 담아야 한다. 국외전출세는 별도 트랙이라 제외한다.
+                  여러 종목을 **한 계산**에 담아야 한다. 국외전출세는 별도 트랙이라 제외하되,
+                  이미 확정한 종목이 있으면 지울 수 있게 목록을 보인다.
                 */}
-                {formData.marketType !== "exit_tax" && (
+                {(formData.marketType !== "exit_tax" || savedItems.length > 0) && (
                   <div className="mb-8">
                     {/* 1단계는 **목록만** — 확정 버튼은 마지막 입력 단계(3단계)에 있다. */}
                     <StockItemListCard
@@ -413,6 +427,8 @@ export default function StockTransferTaxCalculator() {
                       canAddCurrent={canCommitCurrentItem}
                       addDisabledReason={commitDisabledReason}
                       incompleteIndexes={incompleteIndexes}
+                      editorBlank={editorBlank}
+                      exitTaxConflict={formData.marketType === "exit_tax"}
                     />
                   </div>
                 )}
@@ -446,6 +462,7 @@ export default function StockTransferTaxCalculator() {
                       canAddCurrent={canCommitCurrentItem}
                       addDisabledReason={commitDisabledReason}
                       incompleteIndexes={incompleteIndexes}
+                      editorBlank={editorBlank}
                       showAddButton
                     />
                   </div>

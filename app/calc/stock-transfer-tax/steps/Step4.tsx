@@ -58,7 +58,7 @@ export function Step4({ result, form, error, isLoading, onCalculate, aggregate, 
   const isFacility = isFacilityRight(form);
   const shareCount = isFacility ? 0 : parseInt(form.shareCount || "0", 10);
 
-  // 결과 화면 진입 시 자동 계산 — result/error/loading 모두 비어 있을 때 1회 실행.
+  // 결과 화면 진입 시 자동 계산 — result/error/loading 모두 비어 있을 때 입력마다 1회 실행.
   // 사용자 액션(다음·결과 보기·사이드바 4 클릭)으로 step 3 도달 시 즉시 결과 표시.
   /**
    * 결과뷰 prop — **단건·다종목이 같은 객체를 쓴다**.
@@ -122,10 +122,12 @@ export function Step4({ result, form, error, isLoading, onCalculate, aggregate, 
     />
   );
 
-  const autoTriggerredRef = useRef(false);
+  // 마지막으로 저절로 계산한 입력 — onCalculate는 폼이나 확정 종목이 바뀔 때만 새로 만들어진다.
+  // 계산하는 사이(또는 결과가 나온 뒤) 입력이 바뀌면 다시 계산하고, 같은 입력은 되풀이하지 않는다.
+  const autoCalculatedRef = useRef<(() => void) | null>(null);
   useEffect(() => {
-    if (!result && !isLoading && !error && !autoTriggerredRef.current) {
-      autoTriggerredRef.current = true;
+    if (!result && !isLoading && !error && autoCalculatedRef.current !== onCalculate) {
+      autoCalculatedRef.current = onCalculate;
       onCalculate();
     }
   }, [result, isLoading, error, onCalculate]);
@@ -150,7 +152,7 @@ export function Step4({ result, form, error, isLoading, onCalculate, aggregate, 
       {error && !isLoading && (
         <div className="rounded-lg border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/30 px-4 py-3 text-rose-700 dark:text-rose-300">
           <p className="font-medium">계산 오류</p>
-          <p className="text-sm mt-1">{error}</p>
+          <p className="text-sm mt-1 whitespace-pre-line">{error}</p>
           <button
             onClick={onCalculate}
             className="mt-3 print:hidden px-4 py-1.5 rounded bg-rose-100 dark:bg-rose-950/30 text-rose-700 dark:text-rose-300 text-sm hover:bg-rose-200 dark:hover:bg-rose-900/50 transition-colors"

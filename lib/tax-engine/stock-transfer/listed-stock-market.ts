@@ -14,6 +14,14 @@ export function isListedStockMarket(marketType: string | undefined): boolean {
   return marketType === "kospi" || marketType === "kosdaq" || marketType === "konex";
 }
 
+/**
+ * 대주주 판정을 쓰는 시장 — 상장 3시장·비상장(소득세법 §94①3호 가·나목). 대주주 세율은 이 자산에만 있다(§104①11호 가목).
+ * Step1의 대주주 구역 표시 · ⑧ 그 칸의 검사 · ④ 그 칸의 전송이 같은 함수를 부른다.
+ */
+export function isMajorShareholderMarket(marketType: string | undefined): boolean {
+  return marketType === "unlisted" || isListedStockMarket(marketType);
+}
+
 /** ⑫ 직접 API 차단 문구 — 비상장·기타자산에 `acquiredBeforeListing = true` */
 export const POST_LISTING_UNLISTED_MARKET_MESSAGE =
   "취득 후 상장 환산(소득세법 시행령 §165⑤·⑥)은 양도일 현재 상장된 주식(유가증권·코스닥·코넥스)에만 적용됩니다. 비상장·기타자산은 시행령 §165④ 보충적 평가로 환산합니다.";

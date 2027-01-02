@@ -103,6 +103,17 @@ function carryFilingFields(prev: StockTransferFormData): StockTransferFormData {
   };
 }
 
+/**
+ * 승계 값을 빼면 아무것도 적지 않은 편집기인가 — 종목을 모두 확정한 상태.
+ * 시장 선택은 다시 비울 수 없어 시장만 고른 것도 빈 편집기로 본다(회원권은 `otherAssetKind`까지 바뀐다).
+ */
+export function isBlankStockItem(form: StockTransferFormData): boolean {
+  const fresh = { ...carryFilingFields(form), marketType: form.marketType, otherAssetKind: form.otherAssetKind };
+  return (Object.keys(fresh) as (keyof StockTransferFormData)[]).every(
+    (k) => JSON.stringify(form[k]) === JSON.stringify(fresh[k]),
+  );
+}
+
 // ============================================================
 // Store 상태·액션
 // ============================================================
@@ -157,7 +168,7 @@ export interface StockTransferStoreActions {
 
   /** 편집 중인 종목을 목록에 확정하고 편집기를 비운다(신고 단위 필드는 승계). */
   commitCurrentItem: () => void;
-  /** 목록의 종목을 편집기로 되돌린다(편집 중이던 것은 목록 끝에 확정). */
+  /** 목록의 종목을 편집기로 되돌린다(편집 중이던 것은 목록 끝에 확정, 빈 편집기는 버린다). */
   editSavedItem: (index: number) => void;
   /** 목록에서 종목을 제거한다. */
   removeSavedItem: (index: number) => void;
@@ -227,7 +238,8 @@ export const useStockTransferStore = create<StockTransferStore>()(
       editSavedItem: (index) =>
         set((state) => {
           const target = state.savedItems[index];
-          if (!target) return state;
+          // 국외전출세는 합산 대상이 아니라 목록에 넣을 수 없다 — 화면도 「편집」을 숨긴다
+          if (!target || state.formData.marketType === "exit_tax") return state;
           // 편집 중이던 종목은 잃지 않는다 — 목록 끝으로 확정하고 대상만 편집기로 올린다.
           const rest = state.savedItems.filter((_, i) => i !== index);
           // 신고 단위 값은 편집기 값으로 맞추되, 편집기 신고일이 비어 있으면 확정 종목에 남은 값을 잃지 않게 그쪽을 쓴다
@@ -236,10 +248,11 @@ export const useStockTransferStore = create<StockTransferStore>()(
             STOCK_FILING_DATE_KEYS,
           );
           return {
-            savedItems: applyStockFilingUnitSync([...rest, state.formData], unit),
+            savedItems: applyStockFilingUnitSync(isBlankStockItem(state.formData) ? rest : [...rest, state.formData], unit),
             formData: { ...target, ...unit },
             result: null,
             aggregateResult: null,
+            error: null,
           };
         }),
 
@@ -250,6 +263,7 @@ export const useStockTransferStore = create<StockTransferStore>()(
           savedItems: state.savedItems.filter((_, i) => i !== index),
           result: null,
           aggregateResult: null,
+          error: null, // 지운 종목 때문에 막혔던 문구를 남기지 않는다
         })),
     }),
     {

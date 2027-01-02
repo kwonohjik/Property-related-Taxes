@@ -32,9 +32,12 @@ import {
   type BlockShareholderAggregation,
 } from "@/lib/calc/stock-prior-transfer-lookup";
 import type { StockTransferFormData } from "@/lib/stores/calc-wizard-stock-store";
+import { STOCK_BLOCK_SHAREHOLDER } from "@/lib/tax-engine/legal-codes/stock-block-shareholder";
 import { isRaMokNetAssetOnly } from "@/lib/tax-engine/stock-transfer/net-asset-only-basis";
 import { usesUnlistedSupplementaryValuation } from "@/lib/tax-engine/stock-transfer/supplementary-valuation-market";
 import { effectiveTransferDate, type EffectiveTransferDateFields } from "@/lib/calc/stock-effective-transfer-date";
+import { isBlockShareholderInputShown } from "@/lib/calc/stock-other-asset-scope";
+import { isNblRatioInputShown } from "@/lib/calc/stock-other-asset-scope";
 
 interface OtherAssetBlockProps {
   form: Pick<
@@ -249,7 +252,7 @@ export function OtherAssetBlock({ form, onChange, activeClientId }: OtherAssetBl
 
       {/* 다목: 과점주주 */}
       <ToggleCard
-        checked={form.isQualifyingBlockShareholder}
+        checked={isBlockShareholderInputShown(form)}
         onCheckedChange={(v) => onChange({ isQualifyingBlockShareholder: v })}
         title="§94①4 다목 — 과점주주"
         description="세 요건 모두 충족해야 한다 — ① 자산총액 중 부동산등 50% 이상 ② 과점주주 소유비율(영 §158①) ③ 소급 3년 내 과점주주 외의 자에게 누적 50% 이상 양도"
@@ -302,6 +305,11 @@ export function OtherAssetBlock({ form, onChange, activeClientId }: OtherAssetBl
               value={form.cumulativeTransferRatio}
               onChange={(v) => onChangeResettingBadge({ cumulativeTransferRatio: v })}
             />
+            <p className="mt-1 text-caption text-muted-foreground">
+              여러 번 나누어 양도했다면 양도일은 본인과 기타주주의 양도분이 주식등 합계액의 50% 이상이 되는 날입니다.
+              양도가액은 회차마다 실제로 양도한 날의 가액으로 합니다.{" "}
+              <LawArticleModal legalBasis={STOCK_BLOCK_SHAREHOLDER.TRANSFER_TIMING_162_1_10} label="영§162①10" />
+            </p>
           </FieldCard>
 
           {/* 합산창 — 최초 양도일 (영 §158② 후단) */}
@@ -497,7 +505,7 @@ export function OtherAssetBlock({ form, onChange, activeClientId }: OtherAssetBl
         시행령 §167의7이 「§94①4호 **다목 또는 라목**」을 대상으로 하므로 두 토글 **바깥**에 둔다.
         분류(다목/라목)와 독립된 축이라 amber로 구분한다.
       */}
-      {(form.isQualifyingBlockShareholder || form.isHeavyRealEstateForRate) && (
+      {isNblRatioInputShown(form) && (
         <div className="mt-3">
           <ToneCard tone="amber" title="§104①9호 — 비사업용 토지 과다소유법인 여부">
             <FieldCard
