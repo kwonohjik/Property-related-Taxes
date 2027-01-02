@@ -1,8 +1,8 @@
 /**
  * @vitest-environment jsdom
  *
- * 단기·장기 혼합 대주주 종목 — 공통 필요경비를 나눈 기준의 「확인 필요」 카드 (결정 Q-25)
- * 설계서: docs/02-design/features/stock-mixed-holding-expense.design.md §10.5 · 결과 값은 화면과 같은 경로(④ → route)로 만든다.
+ * 공통 필요경비를 나눈 기준의 「확인 필요」 카드 (결정 Q-25·Q-26)
+ * 설계서: docs/02-design/features/stock-mixed-holding-expense.design.md §10.5·§12.5 · 결과 값은 화면과 같은 경로(④ → route)로 만든다.
  */
 import "fake-indexeddb/auto";
 import { afterEach, describe, expect, it } from "vitest";
@@ -91,7 +91,7 @@ describe("공통 필요경비 「확인 필요」 카드", () => {
     expect(r.finalTax).toBe(5_799_900);
     show(r);
     expect(cards()).toEqual([]);
-    expect(comparedNote()?.textContent).toContain("필요경비를 양도가액 비율로 1년 미만 보유분과 1년 이상 보유분에 나눠 구한 것이 있습니다.");
+    expect(comparedNote()?.textContent).toContain("필요경비를 양도가액 비율로 보유기간이나 매도일에 따라 나눠 구한 것이 있습니다.");
   });
 
   it("한 군의 몫만 매도일에 나눴으면 매도일마다 뺐다고 적는다", async () => {
@@ -115,6 +115,43 @@ describe("공통 필요경비 「확인 필요」 카드", () => {
     render(<StockTransferTaxResultView result={agg.items[1]} aggregate={{ items: agg.items, aggregated: agg }} shareCount={1_000} />);
     expect(cards()).toHaveLength(1);
     expect(cards()[0]).toContain("종목 1 (");
+  });
+
+  describe("한 세율만 적용되는 종목 — 매도일마다 나눈 금액 (결정 Q-26)", () => {
+    const sale = (id: string, transferDate: string, price: number) => ({ id, transferDate, shareCount: "1000", perShareTransferPrice: String(price) });
+    const twoDays = (lot: AcquisitionLotForm) =>
+      form([{ ...lot, shareCount: "2000" }], {
+        lotsMode: "split",
+        shareCount: "2000",
+        transferLots: [sale("t1", "2026-03-05", 42_000), sale("t2", "2026-06-20", 60_000)],
+      });
+    const showWithShort = async (f: StockTransferFormData) => {
+      const agg: StockTransferAggregateResult = await post({
+        items: [f, form([short(40_000)], { actualExpenses: "0" })].map((i) => buildStockTransferApiBody(i)),
+        deductionMode: "aggregate",
+      });
+      render(<StockTransferTaxResultView result={agg.items[1]} aggregate={{ items: agg.items, aggregated: agg }} shareCount={1_000} />);
+      return agg;
+    };
+
+    it("매도일별 산식과 양도소득금액이 바뀌지 않는다는 안내를 적는다 (5,885,290)", async () => {
+      expect((await showWithShort(twoDays(long(40_000)))).totalFinalTax).toBe(5_885_290);
+      expect(cards()).toHaveLength(1);
+      expect(cards()[0]).toContain("종목 1 (");
+      expect(cards()[0]).toContain("나눈 공통 필요경비 4,000,000 = 2026-03-05 매도분 1,647,058 + 2026-06-20 매도분 2,352,942");
+      expect(cards()[0]).toContain("이 종목의 양도소득금액은 바뀌지 않습니다.");
+      expect(cards()[0]).not.toContain("1년 미만 보유분");
+      // 세율이 같아도 외국납부세액 · 대주주로서 낸 세액 때문에 나올 수 있어 세율을 이유로 적지 않는다
+      expect(cards()[0]).toContain("다른 종목과 함께 신고하므로 나누는 기준에 따라 전체 세액이 달라질 수 있습니다.");
+      expect(cards()[0]).not.toContain("세율이 다른 종목");
+    });
+
+    it("이월과세가 배제되어 견주기만 한 세액에 쓰였으면 비교 카드가 알린다 — 적용 6,385,290 · 배제 6,450,000", async () => {
+      const g = { ...gift("38000"), perShareAcquisitionPrice: "42000", donorGiftTaxAmount: "2000000", donorGiftTaxableValue: "84000000" };
+      expect((await showWithShort(twoDays(g))).totalFinalTax).toBe(6_450_000);
+      expect(cards()).toEqual([]);
+      expect(comparedNote()?.textContent).toContain("보유기간이나 매도일에 따라 나눠 구한 것이 있습니다.");
+    });
   });
 
   it("새 필드가 없는 옛 결과는 카드가 없고 이월과세 카드의 문구가 그대로 나온다", async () => {

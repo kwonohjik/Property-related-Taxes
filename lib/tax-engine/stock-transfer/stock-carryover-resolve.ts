@@ -51,7 +51,10 @@ import {
 } from "./stock-carryover-units";
 import { isSplitMode } from "./stock-transfer-helpers";
 import type { ForeignStockInput } from "./types/foreign-stock.types";
-import type { CarryoverUnitDetail, StockTransferInput } from "./types/stock-transfer.types";
+import type { CarryoverComparisonFigures, CarryoverUnitDetail, StockTransferInput } from "./types/stock-transfer.types";
+
+/** 배열 전체의 결정세액 — 다종목은 그 세액에 매도일별 공통 필요경비 몫이 쓰인 기준을 함께 준다 (결정 Q-26) */
+type TotalTax = number | { tax: number; commonExpenseBasis: CarryoverComparisonFigures["commonExpenseBasis"] };
 
 /**
  * carryover 종목의 A/B를 확정해 **그대로 계산에 넘길 수 있는 입력 배열**을 돌려준다.
@@ -62,7 +65,7 @@ import type { CarryoverUnitDetail, StockTransferInput } from "./types/stock-tran
  */
 export function resolveStockCarryover<T extends AggregateStockItemInput>(
   rawInputs: T[],
-  computeTotalTax: (list: T[]) => number,
+  computeTotalTax: (list: T[]) => TotalTax,
   evaluateItem: (i: T) => CarryoverItemFigures,
 ): T[] {
   const isForeign = (v: T): v is T & ForeignStockInput => isForeignStockItem(v);
@@ -145,7 +148,17 @@ export function resolveStockCarryover<T extends AggregateStockItemInput>(
     return item;
   };
   const materialize = (mask: number): T[] => base.map((v, i) => (unitsOf.has(i) ? buildItem(i, mask) : v));
-  const { mask: solved, taxOf } = solveCarryoverCombination({ unitCount: units.length, materialize, computeTotalTax });
+  const saleDateBasis = new Map<number, CarryoverComparisonFigures["commonExpenseBasis"]>();
+  const { mask: solved, taxOf } = solveCarryoverCombination({
+    unitCount: units.length,
+    materialize,
+    computeTotalTax: (list: T[], mask) => {
+      const total = computeTotalTax(list);
+      if (typeof total === "number") return total;
+      saleDateBasis.set(mask, total.commonExpenseBasis);
+      return total.tax;
+    },
+  });
 
   /**
    * (이동평균) 이번에 팔지 않아 세액을 바꾸지 않는 매수 건은 동률로 「적용」이 된다. 켜 둔 채로 두면 실제로 판 건이
@@ -171,7 +184,9 @@ export function resolveStockCarryover<T extends AggregateStockItemInput>(
     const off = best & ~bits;
     const a = evaluateItem(buildItem(i, on));
     const b = evaluateItem(buildItem(i, off));
-    const commonExpenseBasis = (taxOf(on) > 0 && a.commonExpenseBasis) || (taxOf(off) > 0 && b.commonExpenseBasis) || undefined;
+    const basis = (mask: number, own: CarryoverItemFigures) =>
+      taxOf(mask) > 0 ? (own.commonExpenseBasis ?? saleDateBasis.get(mask)) : undefined;
+    const commonExpenseBasis = basis(on, a) ?? basis(off, b);
     return {
       appliedTotalTax: taxOf(on),
       excludedTotalTax: taxOf(off),

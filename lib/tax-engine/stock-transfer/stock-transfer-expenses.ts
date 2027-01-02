@@ -12,6 +12,7 @@
 import type { CarryoverGiftTaxCap, MatchedSubLot, StockTransferInput, StockTransferResult, LotMatchingDetail } from "./types/stock-transfer.types";
 import { apportionBySale, capLotGiftTax, withLotDeducted } from "./stock-carryover-gift-tax-cap";
 import {
+  clause1RowExpenses,
   settlePreDeemedLotExpenses,
   type PreDeemedLotSettlement,
 } from "./stock-pre-deemed-lot-clause1";
@@ -34,10 +35,7 @@ export interface StockExpensesArgs {
   holdingSplitsRate: boolean;
 }
 
-/**
- * 공통 필요경비를 양도가액 비율로 나눠 행에 싣는다 — 세율이 갈리고 단기·장기 행이 모두 있는 종목만 (결정 Q-25)
- * 그 밖의 종목에 실으면 기신고분을 합산하는 기타자산의 세액이 0이 될 수 있다.
- */
+/** 공통 필요경비를 양도가액 비율로 나눠 행에 싣는다 (결정 Q-25·Q-26) */
 function withCommonExpense(
   matched: readonly MatchedSubLot[],
   amount: number,
@@ -49,6 +47,14 @@ function withCommonExpense(
     const share = shares.get(m);
     return share === undefined ? m : { ...m, commonExpense: share };
   });
+}
+
+/**
+ * 단기·장기 혼합 대주주 종목이 아니면 공통 몫을 매도일별 기본공제 몫으로 옮긴다 (결정 Q-26)
+ * `commonExpense`로 두면 세액 계산이 이번 회차의 순차익만 보아, 기신고분을 합산하는 기타자산의 세액이 0이 될 수 있다.
+ */
+function toSaleDateExpense({ commonExpense, ...m }: MatchedSubLot): MatchedSubLot {
+  return commonExpense ? { ...m, saleDateExpense: { common: commonExpense } } : m;
 }
 
 export interface StockExpensesResolved {
@@ -206,15 +212,20 @@ export function resolveStockExpenses(args: StockExpensesArgs): StockExpensesReso
   const lotGiftTax = giftTaxCaps.reduce((s, c) => s + c.included, 0);
   expenses += singleGiftTax + lotGiftTax;
 
-  // 행에 싣는 것은 입력 실비뿐이다 — ① 정산의 개산공제 · 되돌린 취득가액은 `settledGroupGains`가 주식수 비율로 가른다
+  // 나누는 것은 입력 실비뿐이다 — ① 정산의 개산공제 · 되돌린 취득가액은 세율군에서는 `settledGroupGains`, 매도일에서는 `clause1RowExpenses`가 가른다
   const commonForRows = lotClause1Settlement ? lotClause1Settlement.otherSideActual : commonForCap;
   const splitsCommon =
-    holdingSplitsRate && commonForRows > 0 && matched.some((m) => m.isShortTerm) && matched.some((m) => !m.isShortTerm);
-  const rows = withLotDeducted(
-    splitsCommon ? withCommonExpense(matched, commonForRows, takesCommon) : matched,
+    holdingSplitsRate && matched.some((m) => m.isShortTerm) && matched.some((m) => !m.isShortTerm);
+  let rows = withLotDeducted(
+    commonForRows > 0 ? withCommonExpense(matched, commonForRows, takesCommon) : matched,
     giftTaxCaps,
     donorCapexDeducted,
   );
+  if (!splitsCommon) rows = rows.map(toSaleDateExpense);
+  if (lotClause1Settlement) {
+    const clause1 = clause1RowExpenses(rows, lotMatchingDetail!.preDeemedClause1Summary!, lotClause1Settlement);
+    rows = rows.map((m, i) => (clause1[i] ? { ...m, saleDateExpense: { ...m.saleDateExpense, clause1: clause1[i] } } : m));
+  }
 
   return {
     expenses,

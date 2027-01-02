@@ -370,3 +370,39 @@ export function settledGroupGains(
     totalGain: lotDetail.matched.reduce((s, m) => s + netLotGain(m), 0) - commonExpenses + settlement.swapRemovedAcquisition,
   };
 }
+
+/**
+ * 행마다 ① 정산액 — 매도일별 기본공제 몫이 읽는다 (결정 Q-27). ① 몫이 없는 행은 0
+ *
+ *   정산액 = 개산공제 몫. 단서(법 §97②2호)면 ① 몫 실비의 몫 − 그 행이 뺀 환산취득가액
+ *
+ * 금액은 ① 행의 주식수 비율로 나눈다(사용자 결정 A안). 단기 행부터 누적 내림하므로 단기 행의 합이 `settledGroupGains`와 같다.
+ * 환산취득가액은 매도일마다 1주당 금액이 달라 행이 실제로 뺀 금액을 쓴다. 이동평균은 행마다 ①을 고르지 않아 주식수 비율이다.
+ */
+export function clause1RowExpenses(
+  matched: readonly MatchedSubLot[],
+  summary: NonNullable<LotMatchingDetail["preDeemedClause1Summary"]>,
+  settlement: Pick<PreDeemedLotSettlement, "clause1SideActual" | "estimatedDeduction" | "swapApplied" | "swapRemovedAcquisition">,
+): number[] {
+  const out = matched.map(() => 0);
+  const targets = matched.flatMap((m, i) => (summary.pooled || m.preDeemedSelected === "clause1" ? [i] : []));
+  const ordered = [...targets.filter((i) => matched[i].isShortTerm), ...targets.filter((i) => !matched[i].isShortTerm)];
+  const total = BigInt(ordered.reduce((s, i) => s + matched[i].saleShares, 0));
+  /** 부호를 붙여 주식수 비율로 더한다 */
+  const spread = (amount: number, sign: 1 | -1) => {
+    let shares = 0n;
+    let given = 0n;
+    for (const i of ordered) {
+      shares += BigInt(matched[i].saleShares);
+      const upTo = (BigInt(amount) * shares) / total;
+      out[i] += sign * Number(upTo - given);
+      given = upTo;
+    }
+  };
+  spread(settlement.swapApplied ? settlement.clause1SideActual : settlement.estimatedDeduction, 1);
+  if (settlement.swapApplied) {
+    if (summary.pooled) spread(settlement.swapRemovedAcquisition, -1);
+    else for (const i of ordered) out[i] -= matched[i].saleShares * matched[i].perShareBuyPrice;
+  }
+  return out;
+}

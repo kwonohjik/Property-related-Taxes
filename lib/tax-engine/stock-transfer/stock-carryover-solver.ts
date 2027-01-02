@@ -20,7 +20,7 @@ export interface SolveCarryoverArgs<T> {
   /** 조합 하나를 종목 배열로 만든다 */
   materialize: (mask: number) => T[];
   /** 배열 전체의 **결정세액** 합계 (순환 방지를 위해 주입) */
-  computeTotalTax: (list: T[]) => number;
+  computeTotalTax: (list: T[], mask: number) => number;
 }
 
 export interface CarryoverSolution {
@@ -35,7 +35,7 @@ export function solveCarryoverCombination<T>(args: SolveCarryoverArgs<T>): Carry
   const size = 1 << n;
 
   const tax: number[] = new Array(size);
-  for (let mask = 0; mask < size; mask++) tax[mask] = computeTotalTax(materialize(mask));
+  for (let mask = 0; mask < size; mask++) tax[mask] = computeTotalTax(materialize(mask), mask);
 
   const popcount = (m: number) => {
     let c = 0;
