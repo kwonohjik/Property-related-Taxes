@@ -9,7 +9,8 @@
  * 신호 = 역산 공제(그 회차 합산 행 가액 합 − ⑤)가 그 회차 증여일의 §53 한도보다 작다. 합산 회차는 매번 한도 전액을 공제받으므로
  * (법규과-2208 사실관계 표 — 2·3·4차 증여재산공제 3천만·5천만·5천만) 작으면 빠진 증여가 의심된다. 다만 미성년 한도·10년 안 합산하지
  * 않은 같은 호 증여(§53 후단)로도 작아지므로 막지 않고 그 회차 신고서의 「그 회차 증여세 과세가액」을 요구한다(사용자 결정 2026-12-22
- * 「1번으로 구현해」). 과세가액 > 합산 행 가액 합이면 빠진 증여를 행으로 입력하게 한다. 한도는 성년 직계존속(큰 쪽)으로 본다.
+ * 「1번으로 구현해」). 과세가액 > 합산 행 가액 합이면 빠진 증여를 행으로 입력하게 한다. 한도는 그 증여 때 미성년이었다는 표시가
+ * 없으면 성년 직계존속(큰 쪽)으로 본다.
  * 과세가액은 행 가액과 같은 기준이다 — 증여자가 대신 낸 증여세(§36 재차증여 가산)는 과세가액과 행 가액 둘 다에 든다
  * (화면 hint · 이력 불러오기 2026-12-31). 그 회차 §47② 1천만 미달로 합산되지 않은 소액 행도 합에 넣는다 —
  * 그 행이 쓴 §53 후단 공제가 역산 공제를 줄인 만큼을 상쇄해 불필요한 요구를 막는다(2026-12-22 검토 실측 — 빼면 오히려 요구가 생김).
@@ -29,7 +30,7 @@ export interface DroppedRoundTaxableValueCheck {
   rowsSum: number;
   /** 역산 공제 = rowsSum − 탈락 회차 ⑤ */
   derivedDeduction: number;
-  /** 그 회차 증여일 §53 한도(성년 직계존속 등 큰 쪽) */
+  /** 그 회차 증여일 §53 한도(직계존속은 미성년 표시가 없으면 성년 한도) */
   limit: number;
   /** needs_value: 과세가액 공란·같은 날 행끼리 다름 / missing_rows: 과세가액 > rowsSum / ok: 과세가액 ≤ rowsSum */
   status: "needs_value" | "missing_rows" | "ok";
@@ -56,7 +57,7 @@ export function droppedRoundTaxableValueCheck(
   const rows = droppedRoundAggregatedRows(priorGifts, dropped, giftDate, donor);
   const rowsSum = droppedRoundAggregatedSum(priorGifts, dropped, giftDate, donor);
   const derivedDeduction = rowsSum - base;
-  const limit = resolveGiftDeductionRule(dropped.giftDate).limits[deriveDonorRelation(donor, false)];
+  const limit = resolveGiftDeductionRule(dropped.giftDate).limits[deriveDonorRelation(donor, dropped.doneeWasMinorAtGift === true)];
   if (derivedDeduction >= limit) return undefined;
   const values = rows.filter((g) => g.giftDate === dropped.giftDate).map((g) => g.roundGiftTaxableValue);
   const taxableValue = values[0];

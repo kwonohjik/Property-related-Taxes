@@ -203,7 +203,7 @@ export function Step0({
         />
       )}
 
-      {/* 전세사기피해주택 재산세 경감 (지방세특례제한법 §36의4② — 주택 전용) */}
+      {/* 전세사기피해주택 재산세 경감 (지방세특례제한법 §36의4 — 주택 전용) */}
       {isJeonseFraudInputVisible(form) && <Step0JeonseFraud form={form} onChange={onChange} />}
 
       {/* 건축물 유형 (건축물 전용) */}

@@ -4,7 +4,7 @@
  * anchor — §97의3·§97의5 적용 주체 「거주자 전제」 안내 (사용자 결정 2026-11-14 · 거주 여부 칸은 만들지 않는다)
  *
  * 조특법 §97의3① 「대통령령으로 정하는 거주자가」 · §97의5① 「거주자가」 · §97의4① 「거주자 또는 비거주자가」.
- * 세액 변경 없음 — 문구 존재·위치만 고정한다.
+ * 세액 변경 없음 — 문구 존재·위치만 고정한다. 2029.1.1. 이후 양도의 문구는 `rental-97-4-resident-2029.anchor.test.tsx`.
  */
 import { describe, it, expect, afterEach } from "vitest";
 import { render, cleanup, screen } from "@testing-library/react";
@@ -15,7 +15,7 @@ import { getReductionDefault } from "@/components/calc/transfer/UnifiedReduction
 
 afterEach(cleanup);
 
-const common = { onChange: () => {}, acquisitionDate: "2016-03-10", transferDate: "2029-12-01", assetContractDate: "" };
+const common = { onChange: () => {}, acquisitionDate: "2016-03-10", transferDate: "2028-12-01", assetContractDate: "" };
 
 describe("거주자 전제 안내", () => {
   it("§97의3 폼 ① 등록·신분 카드 안에 §97의3① 거주자 안내", () => {

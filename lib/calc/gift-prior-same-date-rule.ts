@@ -144,7 +144,7 @@ export function giftPriorSameDatePerRowIssue(
     const fromSeveralHistories = new Set(round.flatMap((r) => r.sourceCalculationId ?? [])).size > 1;
     for (const r of own) {
       if (!r.baseTaxPrefilled && !(fromSeveralHistories && r.sourceCalculationId)) continue;
-      const total = computePriorGiftBaseTaxPrefill(r.donor, amount, date, marriageBirth);
+      const total = computePriorGiftBaseTaxPrefill(r.donor, amount, date, marriageBirth, r.doneeWasMinorAtGift === true);
       if (!total || (total.giftTaxBase === (r.giftTaxBase ?? 0) && total.computedTax === (r.computedTax ?? 0))) continue;
       return (
         `사전증여 ${priorGifts.indexOf(r) + 1}: 같은 증여일(${date})에 사전증여 행이 또 있는데 이 행의 ⑤·⑦은 자동 채움·이력 ` +

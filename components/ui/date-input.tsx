@@ -9,6 +9,7 @@
  * - 포커스 시 전체 선택 (select-on-focus)
  * - 내부 onChange로 촉발된 useEffect 동기화는 건너뜀
  *   (backspace로 일 필드가 비워질 때 연·월 필드가 초기화되는 버그 방지)
+ * - 빈 값을 보낸 직후 부모가 대체값(`저장값 || 다른 날짜`)을 돌려줘도 입력 중인 숫자를 덮지 않는다 — 위젯을 벗어날 때 맞춘다
  */
 
 import { useRef, useState, useEffect } from "react";
@@ -46,8 +47,9 @@ function parseDateStr(value: string): { year: string; month: string; day: string
   return { year: "", month: "", day: "" };
 }
 
+/** 월·일이 0이면 아직 입력 중이다 — 「2026-00-05」 같은 없는 날짜 대신 빈 값을 보낸다 */
 function buildDateStr(year: string, month: string, day: string): string {
-  if (year.length === 4 && month.length >= 1 && day.length >= 1) {
+  if (year.length === 4 && Number(month) >= 1 && Number(day) >= 1) {
     const m = month.padStart(2, "0");
     const d = day.padStart(2, "0");
     return `${year}-${m}-${d}`;
@@ -88,6 +90,7 @@ export function DateInput({ value, onChange, onBlur, className, disabled, "data-
   const [month, setMonth] = useState(parsed.month);
   const [day, setDay] = useState(parsed.day);
 
+  const rootRef = useRef<HTMLDivElement>(null);
   const monthRef = useRef<HTMLInputElement>(null);
   const dayRef = useRef<HTMLInputElement>(null);
 
@@ -106,6 +109,13 @@ export function DateInput({ value, onChange, onBlur, className, disabled, "data-
    */
   const syncedValueRef = useRef<string>(value);
 
+  function showValue(v: string) {
+    const p = parseDateStr(v);
+    setYear(p.year);
+    setMonth(p.month);
+    setDay(p.day);
+  }
+
   useEffect(() => {
     if (value === syncedValueRef.current) return;
     syncedValueRef.current = value;
@@ -113,12 +123,11 @@ export function DateInput({ value, onChange, onBlur, className, disabled, "data-
       pendingInternal.current -= 1;
       // 외부에서 emit한 값과 다르면 클램핑/변환된 것 → 강제 동기화
       if (value === lastEmittedRef.current) return;
+      // 입력 중(월·일 0, 연도 미완성)에 빈 값을 보냈고 부모가 대체값을 돌려줬다 — 벗어날 때 맞춘다
+      if (lastEmittedRef.current === "" && rootRef.current?.contains(document.activeElement)) return;
     }
-    const p = parseDateStr(value);
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setYear(p.year);
-    setMonth(p.month);
-    setDay(p.day);
+    showValue(value);
   }, [value]);
 
   /** onChange 를 호출하기 전에 내부 변경임을 표시 */
@@ -170,6 +179,7 @@ export function DateInput({ value, onChange, onBlur, className, disabled, "data-
 
   return (
     <div
+      ref={rootRef}
       data-testid={dataTestid}
       data-field={dataField}
       {...(labelledBy ? { role: "group", "aria-labelledby": labelledBy } : {})}
@@ -180,9 +190,10 @@ export function DateInput({ value, onChange, onBlur, className, disabled, "data-
       )}
       onBlur={(e) => {
         // 연·월·일 필드 간 포커스 이동은 무시하고 위젯 전체를 벗어날 때만 발생
-        if (onBlur && !e.currentTarget.contains(e.relatedTarget as Node)) {
-          onBlur();
-        }
+        if (e.currentTarget.contains(e.relatedTarget as Node)) return;
+        // 입력을 끝내지 않고 벗어났는데 대체값이 쓰이고 있으면 그 날짜를 보인다
+        if (value !== "" && lastEmittedRef.current === "" && buildDateStr(year, month, day) === "") showValue(value);
+        onBlur?.();
       }}
     >
       <input

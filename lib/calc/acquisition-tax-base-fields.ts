@@ -22,6 +22,7 @@ import { wholeHouseShare } from "@/lib/tax-engine/acquisition-reduction-whole-va
 import type { WholeHouseShare } from "@/lib/tax-engine/acquisition-reduction-whole-value";
 import { inheritedVehicleExemptBody } from "@/lib/calc/acquisition-inherited-vehicle-fields";
 import { validateInheritedVehicleExempt } from "@/lib/calc/acquisition-inherited-vehicle-fields";
+import { overseasInheritanceBody } from "@/lib/calc/acquisition-overseas-inheritance-fields";
 
 const isInstallment = (form: FormState) => form.acquisitionCause === "purchase" && form.isInstallmentAcquisition === true;
 
@@ -102,7 +103,7 @@ export function landHouseNoticeVisible(form: FormState): boolean {
 
 /** ④ body — 보이는 칸의 값만. 전체 주택 시가표준액은 기존 칸(wholeHouseStandardValue)을 함께 쓴다 */
 export function taxBaseBody(form: FormState): Record<string, unknown> {
-  const body: Record<string, unknown> = { ...inheritedVehicleExemptBody(form) };
+  const body: Record<string, unknown> = { ...inheritedVehicleExemptBody(form), ...overseasInheritanceBody(form) };
   if (vehiclePriceExceptionVisible(form) && isVehiclePriceException(form.vehiclePriceException)) {
     body.vehiclePriceException = form.vehiclePriceException;
   }

@@ -74,7 +74,9 @@ export function StockTransferExemptResult({
         ? "K-OTC 벤처기업 소액주주 비과세 (조특법 §14①7호)"
         : result.exemptReason === "non_major_in_market"
           ? "상장주식 장내거래 비대주주 비과세 (§94①3 가목 2) 반대해석)"
-          : "비과세";
+          : result.exemptReason === "share_exchange"
+            ? "주식의 포괄적 교환·이전 과세 제외 (§94①3 가목 2) 단서)"
+            : "비과세";
 
   return (
     <div className="space-y-6">
@@ -170,6 +172,8 @@ export function StockTransferExemptResult({
               ※ §94①3 가목 2) 반대해석(비대주주의 장내 양도는 과세대상 아님)에 따라 위 산출세액은 면제 — 최종 납부세액 <strong>0</strong>.
               {" "}장외 거래·대주주 양도분이라면 산출세액 <strong>{fmt(result.calculatedTax)}</strong>이 그대로 부과됩니다.
             </>
+          ) : result.exemptReason === "share_exchange" ? (
+            <>※ {exemptReasonLabel} — 과세대상이 아니어서 부과되지 않습니다. 최종 납부세액 <strong>0</strong>.</>
           ) : (
             <>※ {exemptReasonLabel}에 따라 위 산출세액은 부과되지 않습니다 — 최종 납부세액 <strong>0</strong>.</>
           )}

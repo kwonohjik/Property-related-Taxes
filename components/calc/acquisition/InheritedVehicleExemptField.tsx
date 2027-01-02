@@ -2,7 +2,6 @@
 
 import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
-import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { DateInput } from "@/components/ui/date-input";
 import { selectedInheritedVehicleExempt } from "@/lib/calc/acquisition-inherited-vehicle-fields";
@@ -10,6 +9,7 @@ import { INHERITED_VEHICLE_EXEMPT_LABEL } from "@/lib/tax-engine/acquisition-inh
 import { inheritedVehicleExemptOptions } from "@/lib/tax-engine/acquisition-inherited-vehicle-exempt";
 import { VEHICLE_AGE_LIMIT_TEXT } from "@/lib/tax-engine/acquisition-inherited-vehicle-exempt";
 import { ACQUISITION_NON_REALTY as L } from "@/lib/tax-engine/legal-codes";
+import { OverseasInheritanceToggles } from "./OverseasInheritanceToggles";
 import type { FormState } from "./shared";
 
 interface Props {
@@ -45,18 +45,12 @@ export function InheritedVehicleExemptField({ form, set }: Props) {
           <>
             <FieldCard
               label="말소등록일"
-              hint="기한은 상속개시일이 속하는 달의 말일부터 6개월(외국에 주소를 둔 상속인이 있으면 9개월)입니다. 2024.6.30. 이전 상속은 상속개시일부터 3개월입니다(외국에 주소를 둔 상속인이 있으면 2024.3.31. 이전 상속)"
+              hint="기한: 상속개시일이 속하는 달의 말일부터 6개월(외국 주소 9개월). 2024.6.30. 이전 상속은 상속개시일부터 3개월(외국 주소 상속인은 2024.3.31. 이전)"
               stacked
             >
               <DateInput value={form.vehicleDeregistrationDate} onChange={(v) => set("vehicleDeregistrationDate", v)} />
             </FieldCard>
-            <ToggleCard
-              tone="emerald"
-              title="외국에 주소를 둔 상속인이 있음"
-              description="2024.4.1. 이후 상속이면 말소등록 기한이 6개월이 아니라 9개월입니다"
-              checked={form.hasOverseasHeir}
-              onCheckedChange={(v) => set("hasOverseasHeir", v)}
-            />
+            <OverseasInheritanceToggles form={form} set={set} />
           </>
         )}
       </div>

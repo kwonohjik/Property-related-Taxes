@@ -10,8 +10,8 @@
  *    도달을 뜻하지 않는다(메모리 `feedback_leaf_anchor_skips_zod_layer` 의 UI 판).
  */
 
-import { describe, it, expect, afterEach } from "vitest";
-import { render, screen, cleanup } from "@testing-library/react";
+import { describe, it, expect, afterEach, vi } from "vitest";
+import { render, screen, cleanup, fireEvent } from "@testing-library/react";
 import { Step3 } from "@/app/calc/stock-transfer-tax/steps/Step3";
 import { createInitialStockFormData } from "@/lib/stores/calc-wizard-stock-store";
 import type { StockTransferFormData } from "@/lib/stores/calc-wizard-stock-form";
@@ -72,9 +72,9 @@ describe("PS-1 §47조의3 기준금액은 신고 위반 축에서만, §47조�
 });
 
 describe("PS-2 안내 문구가 신고-단위 1회 산정을 말한다", () => {
-  it("PS-2-1: 「합산 결정세액에 한 번」이 안내에 있다", () => {
+  it("PS-2-1: 「신고서 한 장에 한 번」이 안내에 있다", () => {
     render(<Step3 form={form({ filingViolation: "under_report" })} onChange={() => {}} />);
-    expect(screen.getByText(/합산 결정세액에 한 번/)).toBeTruthy();
+    expect(screen.getByText(/신고서 한 장에 한 번/)).toBeTruthy();
   });
 });
 
@@ -107,5 +107,58 @@ describe("PS-3 §47조의3①1호 나목 — 「부정행위로 인한 과소신
       />,
     );
     expect(screen.queryByText(/부정행위로 인한 과소신고분/)).toBeNull();
+  });
+});
+
+describe("PS-4 「결정할 것을 미리 알고 신고」(§48② 감면 배제)는 무신고에만 있다", () => {
+  const TITLE = "결정할 것을 미리 알고 신고";
+
+  it("PS-4-1: 무신고면 토글이 있고, 켜면 폼 값만 바꾼다", () => {
+    const onChange = vi.fn();
+    render(<Step3 form={form({ filingViolation: "non_report" })} onChange={onChange} />);
+    expect(screen.getByText("감면율은 신고일, 예정신고기한, 확정신고기한으로 정합니다.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("switch", { name: new RegExp(TITLE) }));
+    expect(onChange).toHaveBeenCalledWith({ lateFilingNotified: true });
+  });
+
+  it("PS-4-2: 정상·과소신고에는 토글이 없다 (폼에 값이 남아 있어도)", () => {
+    for (const v of ["none", "under_report"] as const) {
+      cleanup();
+      render(<Step3 form={form({ filingViolation: v, lateFilingNotified: true })} onChange={() => {}} />);
+      expect(screen.queryByText(TITLE)).toBeNull();
+    }
+  });
+
+  it("PS-4-3: 무신고 선택지 설명이 기한 후 신고 감면을 말한다", () => {
+    render(<Step3 form={form()} onChange={() => {}} />);
+    expect(screen.getByText(/기한 후 신고는 시기에 따라 감면됩니다/)).toBeTruthy();
+  });
+});
+
+describe("PS-5 예정신고 기한은 감면 판정과 같은 분류 기준이다", () => {
+  const unlisted = (o: Partial<StockTransferFormData> = {}) =>
+    form({ marketType: "unlisted", transferDate: "2026-02-20", filingViolation: "non_report", ...o });
+
+  /** 2026-02-20 양도 — §105①2호면 상반기 말 + 2개월 = 8.31. */
+  it("PS-5-1: 일반 비상장 → §105①2호 2026-08-31", () => {
+    render(<Step3 form={unlisted()} onChange={() => {}} />);
+    expect(screen.getByText(/예정신고 기한 자동 계산 \(\s*§105①2호\)/)).toBeTruthy();
+    expect(screen.getByText("2026-08-31")).toBeTruthy();
+    expect(screen.getByText(/예정신고 기한 2026-08-31 · 확정신고 기한은/)).toBeTruthy();
+  });
+
+  /** §94② 과다보유(라목) 주식은 §94①4호라 §105①1호 — 2월 말 + 2개월 = 4.30. */
+  it("PS-5-2: 라목 주식 → §105①1호 2026-04-30 (기한 상자·납부기한 안내 모두)", () => {
+    render(<Step3 form={unlisted({ isHeavyRealEstateForRate: true })} onChange={() => {}} />);
+    expect(screen.getByText(/예정신고 기한 자동 계산 \(\s*§105①1호\)/)).toBeTruthy();
+    expect(screen.getByText("2026-04-30")).toBeTruthy();
+    expect(screen.getByText(/예정신고 기한 2026-04-30 · 확정신고 기한은/)).toBeTruthy();
+  });
+
+  /** 2017.12.31. 이전 양도 — 분기 말(3.31.) + 2개월 = 5.31. (법률 제14389호 부칙 §8) */
+  it("PS-5-3: 2017년 양도는 분기 단위", () => {
+    render(<Step3 form={unlisted({ transferDate: "2017-02-01" })} onChange={() => {}} />);
+    expect(screen.getByText(/1분기 말일 \+2개월/)).toBeTruthy();
+    expect(screen.getByText("2017-05-31")).toBeTruthy();
   });
 });

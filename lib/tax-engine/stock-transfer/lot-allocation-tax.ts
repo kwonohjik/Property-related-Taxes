@@ -1,8 +1,8 @@
 /**
  * 주식 양도세 split 모드 sub-lot 세율 적용 헬퍼 (stock-transfer-tax.ts 800줄 정책 분리)
  *
- * basicDeduction 안분 산식: subLotTaxBase = floor(taxBase × subLotGain / totalGain)
- *   ① 정산(의제취득일 전 매수 lot — `settledGroupGains`)이 있으면 subLotGain·totalGain 은 필요경비를 그룹별로 뺀 순이익
+ * - 단기·장기 소득금액은 차익 비율(`splitIncomeByHolding`), 기본공제는 먼저 매도한 자산부터(법 §103② · `lot-deduction-units.ts`)
+ *   ① 정산(의제취득일 전 매수 lot — `settledGroupGains`)이 있으면 차익은 필요경비를 그룹별로 뺀 순이익
  * - 차손 sub-lot 은 영 §167의2① 순서로 통산 — 같은 세율 그룹 안에서 먼저, 남으면 다른 그룹에서 (`calcSplitModeTax`)
  * - 대주주+비SME: 단기 30% / 누진 (§104①11호 가목 1)·2))
  * - 비대주주: 단일 세율 (§104①11호 나목)
@@ -14,6 +14,15 @@ import {
 } from "@/lib/tax-engine/legal-codes/stock";
 import { applyStockTaxRate, type RateCalcResult } from "./stock-transfer-rate-calc";
 import { settledGroupGains, type PreDeemedLotSettlement } from "./stock-pre-deemed-lot-clause1";
+import { saleUnitsOf, shortDeductionBySaleOrder, splitIncomeByHolding } from "./lot-deduction-units";
+
+const MIXED_RATE_NOTE = "1년 미만 보유분(30%)과 1년 이상 보유분의 세율이 달라 나눠 계산했습니다 — 로트별 매칭 상세 참조";
+
+/** 단독 계산의 경고에서 혼합 세율 안내를 통산 뒤 결과(`mixedNote`)에 맞춘다 */
+export function syncMixedRateNote(warnings: string[], mixedNote: string | undefined): string[] {
+  if (mixedNote) return warnings.includes(mixedNote) ? warnings : [...warnings, mixedNote];
+  return warnings.filter((w) => w !== MIXED_RATE_NOTE);
+}
 
 export interface SplitModeTaxResult {
   calculatedTax: number;
@@ -29,7 +38,7 @@ export interface SplitModeTaxResult {
    * 결과뷰 산식 카드의 「과세표준 × 세율 − 누진공제 = 산출세액」 항등식이 깨졌다.
    * 세액 자체는 정확했으므로 표시 전용 결함이다.
    *
-   * 혼합 세율이면 하나로 말할 수 없으므로 `undefined`(호출부가 0 = "혼합" 라벨로 표기).
+   * 혼합 세율이면 하나로 말할 수 없으므로 `undefined`(호출부가 0으로 두고 `mixedRateDetail`을 싣는다).
    */
   appliedRate?: number;
   progressiveDeduction?: number;
@@ -39,6 +48,9 @@ export interface SplitModeTaxResult {
    * 다종목 합산이 3억 구간을 과세기간 합계에 1회 적용하는 데 쓴다.
    */
   majorProgressiveBase?: number;
+  /** 장기(또는 단일) 몫에 적용한 대주주 연혁 단일세율 — `RateCalcResult.majorFlatRate` */
+  majorFlatRate?: RateCalcResult["majorFlatRate"];
+  mixedRateDetail?: RateCalcResult["mixedRateDetail"];
 }
 
 /**
@@ -57,28 +69,62 @@ export function resolveSplitRateResult(
   lotDetail: LotMatchingDetail,
   taxCategory: StockTransferResult["taxCategory"],
   isSME: boolean,
-  /** ① 정산(의제취득일 전 매수 lot) — 있으면 단기·장기 안분을 그룹 순이익으로 한다(`settledGroupGains`) */
-  clause1Settlement?: Pick<PreDeemedLotSettlement, "clause1SideActual" | "estimatedDeduction" | "swapApplied" | "swapRemovedAcquisition" | "expenses">,
+  opts: {
+    /** ① 정산(의제취득일 전 매수 lot) — 있으면 단기·장기 안분을 그룹 순이익으로 한다(`settledGroupGains`) */
+    clause1Settlement?: LotClause1Settlement;
+    /** 다종목 통산에 참여한 혼합 종목의 통산 후 군별 소득금액 */
+    partsAfterOffset?: { short: number; long: number };
+    /** 이 종목의 기본공제액 — `taxBase`에서 이미 빠진 금액 */
+    basicDeduction?: number;
+    /** 그중 단기분에서 뺀 금액 — 다종목은 종목 사이 매도 순서로 정해 넘긴다. 없으면 이 종목의 매도 순서 */
+    shortDeduction?: number;
+  } = {},
 ): { rate: RateCalcResult; mixedNote?: string } {
-  const splitTax = calcSplitModeTax(
-    taxBase,
-    lotDetail,
-    taxCategory,
-    isSME,
-    clause1Settlement ? settledGroupGains(lotDetail, clause1Settlement) : undefined,
-  );
+  const { clause1Settlement, partsAfterOffset } = opts;
+  const groupGains = partsAfterOffset
+    ? { shortGain: partsAfterOffset.short, totalGain: partsAfterOffset.short + partsAfterOffset.long }
+    : clause1Settlement
+      ? settledGroupGains(lotDetail, clause1Settlement)
+      : undefined;
+  const splitTax = calcSplitModeTax(taxBase, lotDetail, taxCategory, isSME, groupGains, {
+    total: opts.basicDeduction ?? 0,
+    short: opts.shortDeduction,
+  });
   return {
     rate: {
-      // 혼합이면 0 — UI 가 "혼합" 라벨로 읽는 기존 규약을 유지한다.
+      // 혼합이면 0 — 세율은 `mixedRateDetail`이 단기분·장기분으로 나눠 싣는다.
       appliedRate: splitTax.isMixedRate ? 0 : (splitTax.appliedRate ?? 0),
       calculatedTax: splitTax.calculatedTax,
       progressiveDeduction: splitTax.progressiveDeduction,
-      appliedRuleRef: STOCK.SECTION_104_1_11_GA_2_PROGRESSIVE,
+      appliedRuleRef: splitTax.majorFlatRate?.basis ?? STOCK.SECTION_104_1_11_GA_2_PROGRESSIVE,
       isShortTermRate: lotDetail.matched.some((m) => m.isShortTerm),
       majorProgressiveBase: splitTax.majorProgressiveBase,
+      ...(splitTax.majorFlatRate ? { majorFlatRate: splitTax.majorFlatRate } : {}),
+      mixedRateDetail: splitTax.mixedRateDetail,
     },
     mixedNote: splitTax.mixedNote,
   };
+}
+
+type LotClause1Settlement = Pick<
+  PreDeemedLotSettlement,
+  "clause1SideActual" | "estimatedDeduction" | "swapApplied" | "swapRemovedAcquisition" | "expenses"
+>;
+
+/** 세율이 보유기간으로 갈리는가 — §104①11호 가목 1)의 30%는 「중소기업 외의 법인」 대주주만 */
+export function isShortTermRateSplit(taxCategory: StockTransferResult["taxCategory"], isSME: boolean): boolean {
+  return !isSME && (taxCategory === "listed_major" || taxCategory === "unlisted_major");
+}
+
+/** 매수 건 매칭의 단기·전체 차익 — ① 정산이 있으면 필요경비를 그룹별로 뺀 순이익 */
+export function holdingGroupGains(
+  lotDetail: LotMatchingDetail,
+  clause1Settlement?: LotClause1Settlement,
+): { shortGain: number; totalGain: number } {
+  const settled = clause1Settlement && settledGroupGains(lotDetail, clause1Settlement);
+  if (settled) return settled;
+  const shortGain = lotDetail.matched.reduce((s, m) => (m.isShortTerm ? s + m.perLotGain : s), 0);
+  return { shortGain, totalGain: lotDetail.totalGain };
 }
 
 export function calcSplitModeTax(
@@ -88,6 +134,8 @@ export function calcSplitModeTax(
   isSME: boolean,
   /** 안분 비율 override — ① 정산이 있으면 필요경비를 그룹별로 뺀 순이익(없으면 sub-lot 총이익) */
   groupGains?: { shortGain: number; totalGain: number },
+  /** `taxBase`에서 이미 뺀 기본공제 — 단기분에서 뺀 금액(`short`)이 없으면 매도 순서로 정한다 */
+  basic: { total: number; short?: number } = { total: 0 },
 ): SplitModeTaxResult {
   const totalGain = groupGains?.totalGain ?? lotDetail.totalGain;
   if (taxBase <= 0 || totalGain <= 0) {
@@ -99,10 +147,7 @@ export function calcSplitModeTax(
   // §104①11호 가목 1) 단기 30%는 "**중소기업 외**의 법인의 주식등"에만 적용된다.
   //   ⇒ 단기/장기 구분이 세율을 가르는 경우는 **대주주 + 비중소기업**뿐이다.
   //   중소기업 대주주는 단기 lot이 있어도 전액 가목 2)로 간다.
-  const shortTermSplitsRate =
-    !isSME && (taxCategory === "listed_major" || taxCategory === "unlisted_major");
-
-  if (!shortTermSplitsRate) {
+  if (!isShortTermRateSplit(taxCategory, isSME)) {
     // 세율이 lot에 따라 갈리지 않는다 → **정상(단건) 경로와 완전히 동일**해야 한다.
     //
     // 2026-07-29 정정(#591 감사 R7 — **세액 변경**): 종전에는 이 분기가 "비대주주 단일세율"로
@@ -121,6 +166,7 @@ export function calcSplitModeTax(
       appliedRate: single.appliedRate,
       progressiveDeduction: single.progressiveDeduction,
       majorProgressiveBase: single.majorProgressiveBase,
+      majorFlatRate: single.majorFlatRate,
     };
   }
 
@@ -140,18 +186,23 @@ export function calcSplitModeTax(
   //   · 단기 그룹이 순차손이면 0 (장기 이익에서 공제됨) · 장기 그룹이 순차손이면 전체 순이익 (단기 이익에서 공제됨)
   // 종전에는 양(+)인 단기 sub-lot 만 더해 단기 몫이 과세표준을 넘을 수 있었다
   // (장기 −80,000,000·단기 +100,000,000 → 과세표준 17,500,000 에 세액 26,250,000 — 전액 30% 여도 5,250,000).
-  let shortNet = 0;
-  for (const sub of lotDetail.matched) {
-    if (sub.isShortTerm) shortNet += sub.perLotGain;
-  }
-  if (groupGains) shortNet = groupGains.shortGain;
-  const shortGain = Math.min(shortNet, totalGain); // 음수(단기 순차손)는 아래 `shortGain > 0` 가드가 0 으로 둔다
-  // 안분 잔액은 장기 그룹이 흡수 — Σ = taxBase 불변식 (memory `feedback_floor_residual_absorption`).
-  const shortBase = shortGain > 0 ? Math.floor((taxBase * shortGain) / totalGain) : 0;
+  const shortNet = (groupGains ?? holdingGroupGains(lotDetail)).shortGain;
+  const income = taxBase + basic.total;
+  const split = splitIncomeByHolding(income, Math.min(shortNet, totalGain), totalGain);
+  // 종목 안 통산 뒤의 몫 — 한 군이 순차손이면 이익 군만 남는다
+  const shortIncome = Math.max(0, Math.min(split.short, income));
+  const shortDeducted =
+    basic.short ??
+    shortDeductionBySaleOrder(
+      saleUnitsOf(lotDetail.matched, { short: shortIncome, long: income - shortIncome }),
+      basic.total,
+    );
+  // 장기분은 잔액 — Σ = taxBase 불변식 (memory `feedback_floor_residual_absorption`).
+  const shortBase = Math.max(0, Math.min(taxBase, shortIncome - shortDeducted));
   const longBase = taxBase - shortBase;
 
-  const shortTax =
-    shortBase > 0 ? applyStockTaxRate(shortBase, taxCategory, isSME, true, transferDate).calculatedTax : 0;
+  const shortResult = shortBase > 0 ? applyStockTaxRate(shortBase, taxCategory, isSME, true, transferDate) : undefined;
+  const shortTax = shortResult?.calculatedTax ?? 0;
   const longResult = longBase > 0 ? applyStockTaxRate(longBase, taxCategory, isSME, false, transferDate) : undefined;
   const longTax = longResult?.calculatedTax ?? 0;
 
@@ -159,20 +210,28 @@ export function calcSplitModeTax(
 
   // 한쪽 그룹만 남은 경우는 세율이 하나로 확정된다 → 그 계산의 세율·누진공제를 echo 한다.
   // (혼합이면 하나로 말할 수 없으므로 undefined 를 남긴다.)
-  const soleGroup = isMixedRate
-    ? undefined
-    : shortBase > 0
-      ? applyStockTaxRate(shortBase, taxCategory, isSME, true, transferDate)
-      : longBase > 0
-        ? applyStockTaxRate(longBase, taxCategory, isSME, false, transferDate)
-        : undefined;
+  const soleGroup = isMixedRate ? undefined : (shortResult ?? longResult);
 
   return {
     calculatedTax: shortTax + longTax,
     isMixedRate,
-    mixedNote: isMixedRate ? "단기(가목 1)·장기(가목 2) 세율 상이 (lotMatchingDetail 참조)" : undefined,
+    mixedNote: isMixedRate ? MIXED_RATE_NOTE : undefined,
     appliedRate: soleGroup?.appliedRate,
     progressiveDeduction: soleGroup?.progressiveDeduction,
     majorProgressiveBase: longResult?.majorProgressiveBase,
+    majorFlatRate: longResult?.majorFlatRate,
+    ...(shortResult && longResult
+      ? {
+          mixedRateDetail: {
+            short: { taxBase: shortBase, rate: shortResult.appliedRate, tax: shortTax },
+            long: {
+              taxBase: longBase,
+              rate: longResult.appliedRate,
+              progressiveDeduction: longResult.progressiveDeduction ?? 0,
+              tax: longTax,
+            },
+          },
+        }
+      : {}),
   };
 }

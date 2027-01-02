@@ -57,6 +57,13 @@ export function businessReductionBody(form: FormState, body: Record<string, unkn
     if (su.venture) set("ventureConfirmDate", text(form.ventureConfirmDate));
     set("startupYouth", yesNoBool(form.startupYouth));
     if (su.outsideCongestion) set("startupOutsideCongestion", yesNoText(form.startupOutsideCongestion));
+    if (su.regionInputs) {
+      // 목록에 없는 코드(저장본 이상값)는 싣지 않는다 — ⑧이 막는다
+      const listed = (v: string) => (isListedSigunguCode(v.trim()) ? v.trim() : undefined);
+      set("startupFoundedRegionCode", listed(form.startupFoundedRegionCode));
+      set("startupPropertyRegionCode", listed(form.startupPropertyRegionCode));
+    }
+    if (su.minTaxPrior && body.minTaxSameOwnerPriorTax === undefined) set("minTaxSameOwnerPriorTax", amount(form.minTaxSameOwnerPriorTax));
     set("startupIndustry", form.startupIndustry || undefined);
     set("startupIndustryExcluded", yesNoBool(form.startupIndustryExcluded));
     out.startupNotExcludedCase = form.startupNotExcludedCase;

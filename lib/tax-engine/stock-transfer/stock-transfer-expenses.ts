@@ -41,6 +41,8 @@ export interface StockExpensesResolved {
   lotSwapRemoved: number;
   /** split 모드 증여자 자본적지출(§97의2①2호) */
   lotDonorCapex: number;
+  /** 증여자 자본적지출이 필요경비에 들어갔는가 — 개산공제(§97②2호 본문)를 택하면 거짓 */
+  donorCapexDeducted: boolean;
   singleGiftTax: number;
   lotGiftTax: number;
   lotClause1Settlement: PreDeemedLotSettlement | undefined;
@@ -68,6 +70,7 @@ export function resolveStockExpenses(args: StockExpensesArgs): StockExpensesReso
   let expenses = 0;
   let swapApplied = false;
   let swapComparison: StockTransferResult["swapComparison"];
+  let donorCapexDeducted = false;
 
   /**
    * §97의2①**2호** — split 모드의 증여자 자본적지출. lot마다 「매도된 몫」만 안분해
@@ -102,6 +105,7 @@ export function resolveStockExpenses(args: StockExpensesArgs): StockExpensesReso
 
   if (lotClause1Settlement) {
     expenses = lotClause1Settlement.expenses;
+    donorCapexDeducted = true;
     lotSwapRemoved = lotClause1Settlement.swapRemovedAcquisition;
     if (lotClause1Settlement.swapApplied) appliedRules.push("§97②단서swap");
   } else if (usedEstimatedAcquisition && estimatedDeduction !== undefined && estimatedDeduction > 0) {
@@ -111,6 +115,7 @@ export function resolveStockExpenses(args: StockExpensesArgs): StockExpensesReso
       // 단서 발동 — "적은 경우" 문리상 동률(==)은 본문
       swapApplied = true;
       expenses = directSide;
+      donorCapexDeducted = true;
       swapComparison = { estimatedSide, directSide, chosen: "direct" };
       appliedRules.push("§97②단서swap");
       warnings.push(
@@ -129,6 +134,7 @@ export function resolveStockExpenses(args: StockExpensesArgs): StockExpensesReso
     // sale_case는 expenseMode와 무관하게 아래 개산공제 — §97②2호 본문(취득가액 + 개산공제). 실비로 갈아타는
     // 단서는 「환산취득가액으로 하는 경우」 한정이라 매매사례가액에는 없다(엔진 직접 호출 방어).
     expenses = directExpenses;
+    donorCapexDeducted = true;
   } else {
     /**
      * 개산공제 모드 — ①2호를 **더하지 않는다**. §97②2호 본문은 「취득가액 + 개산공제」이고
@@ -171,6 +177,7 @@ export function resolveStockExpenses(args: StockExpensesArgs): StockExpensesReso
     swapComparison,
     lotSwapRemoved,
     lotDonorCapex,
+    donorCapexDeducted,
     singleGiftTax,
     lotGiftTax,
     lotClause1Settlement,

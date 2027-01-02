@@ -8,6 +8,7 @@ import { parseDecimal } from "@/components/calc/inputs/DecimalInput";
 import { buildingChainOf } from "@/lib/calc/property-separate-requirements";
 import { buildingFactIssueOf } from "@/lib/calc/property-separate-requirements";
 import { demolishedChainOf } from "@/lib/calc/property-separate-requirements";
+import { lowValueChainOf, lowValueFactIssueOf } from "@/lib/calc/property-separate-requirements";
 import { PROPERTY_ASK_FIELD_NAME } from "@/lib/calc/property-demolished-verdict-text";
 import { PROPERTY_BUILDING_PERMIT_NO_NOTICE } from "@/lib/tax-engine/property-separate-requirements";
 import { PROPERTY_BUILDING_PERMIT_UNKNOWN_NOTICE } from "@/lib/tax-engine/property-separate-requirements";
@@ -17,10 +18,20 @@ import type {
   PropertyRequirementFact,
 } from "@/lib/tax-engine/property-separate-requirements";
 import { demolishedFormValues } from "./request-body";
+import { lowValueFormValues } from "./request-body";
 import type { FormState } from "./shared";
 
 /** 답 칸 id — 철거 사슬 칸(엔진 `PropertyDemolishedAskField`) + 비철거 허가 칸. 용도지역·바닥면적 쌍은 `buildingFloorArea` 하나. */
-export type SequenceField = PropertyDemolishedAskField | "buildingPermit";
+export type SequenceField = PropertyDemolishedAskField | "buildingPermit" | LowValueField;
+
+/** 저가 건축물 부속토지(영 §101①2호) 답 칸 */
+export type LowValueField = "buildingStandardValue" | "corporateOwned" | "usedAsWorkplace";
+
+const LOW_VALUE_NAME: Record<LowValueField, string> = {
+  buildingStandardValue: "건축물 시가표준액",
+  corporateOwned: "법인 소유 여부",
+  usedAsWorkplace: "사업장 사용 여부",
+};
 
 /** 확정 사유 — 철거 접힘 사유 + 비철거 허가(철거 판정 사유가 아니라 UI 전용 — 엔진 문서 E-S7). */
 export type SettledReason = PropertyDemolishedFoldReason | "building_permit";
@@ -103,7 +114,10 @@ export function sequenceStatusText(form: FormState): string {
     zoningDistrict: form.saZoningDistrict,
     buildingFloorArea: parseDecimal(form.saBuildingFloorArea) || undefined,
   });
-  if (!issue) return "";
+  if (!issue) {
+    const low = lowValueFactIssueOf(lowValueFormValues(form));
+    return low ? `다음 질문: ${LOW_VALUE_NAME[low.field]}` : "";
+  }
   return `다음 질문: ${issue.field === "buildingPermit" ? PROPERTY_ASK_FIELD_NAME.demolishedPermit : BUILDING_AREA_NAME}`;
 }
 
@@ -118,6 +132,9 @@ const FIELD_OF_FORM_KEY: Partial<Record<keyof FormState, SequenceField>> = {
   saZoningDistrict: "buildingFloorArea",
   saBuildingFloorArea: "buildingFloorArea",
   saBuildingPermit: "buildingPermit",
+  saBuildingStdValue: "buildingStandardValue",
+  saCorporateOwned: "corporateOwned",
+  saUsedAsWorkplace: "usedAsWorkplace",
 };
 
 /** 이 패치가 건드린 답 칸들 */
@@ -129,7 +146,12 @@ export function answerFieldsOfPatch(patch: Partial<FormState>): SequenceField[] 
 export function drawnAnswerFieldsOf(form: FormState): SequenceField[] {
   if (form.saDemolished) return demolishedChainOf(demolishedFormValues(form)).order;
   const chain = buildingChainOf(form.saBuildingPermit);
-  return [...(chain.permit ? (["buildingPermit"] as const) : []), ...(chain.areaInputs ? (["buildingFloorArea"] as const) : [])];
+  const { asked } = lowValueChainOf(lowValueFormValues(form));
+  return [
+    ...(chain.permit ? (["buildingPermit"] as const) : []),
+    ...(chain.areaInputs ? (["buildingFloorArea"] as const) : []),
+    ...(Object.keys(asked) as LowValueField[]).filter((k) => asked[k]),
+  ];
 }
 
 /** 그 칸이 저장값을 가지고 있는가 — 종류·3지선다는 값이 있으면, 면적 쌍은 용도지역·바닥면적 중 하나라도 */
@@ -143,6 +165,9 @@ function storedAnswerOf(form: FormState, field: SequenceField): boolean {
     case "demolishedPublicUsePaid": return form.saDemolishedPublicUsePaid !== "";
     case "buildingPermit": return form.saBuildingPermit !== "";
     case "buildingFloorArea": return form.saZoningDistrict !== "" || form.saBuildingFloorArea !== "";
+    case "buildingStandardValue": return form.saBuildingStdValue !== "";
+    case "corporateOwned": return form.saCorporateOwned !== "";
+    case "usedAsWorkplace": return form.saUsedAsWorkplace !== "";
   }
 }
 

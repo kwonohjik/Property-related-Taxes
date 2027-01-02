@@ -41,10 +41,11 @@ async function gotoStep2(page: Page, market: "유가증권" | "코스닥") {
 const haltRadio = (page: Page, value: string) =>
   page.locator(`input[name="acquisitionStdMode"][value="${value}"]`);
 
-test("코스피 — 거래정지 2모드가 막히고 사유가 보인다", async ({ page }) => {
+test("코스피 — 거래정지 3모드가 막히고 사유가 보인다", async ({ page }) => {
   test.setTimeout(120_000);
   await gotoStep2(page, "유가증권");
   await expect(haltRadio(page, "halt_transfer")).toBeDisabled();
+  await expect(haltRadio(page, "halt_transfer_only")).toBeDisabled();
   await expect(haltRadio(page, "halt_acquisition")).toBeDisabled();
   // 형제는 살아 있다 — 좁히기가 이웃을 먹지 않았다
   await expect(haltRadio(page, "monthly_avg")).toBeEnabled();
@@ -57,6 +58,7 @@ test("코스닥 — 종전대로 고를 수 있다 (구별력 짝)", async ({ pa
   test.setTimeout(120_000);
   await gotoStep2(page, "코스닥");
   await expect(haltRadio(page, "halt_transfer")).toBeEnabled();
+  await expect(haltRadio(page, "halt_transfer_only")).toBeEnabled();
   await expect(haltRadio(page, "halt_acquisition")).toBeEnabled();
   await haltRadio(page, "halt_transfer").click();
   await expect(haltRadio(page, "halt_transfer")).toBeChecked();

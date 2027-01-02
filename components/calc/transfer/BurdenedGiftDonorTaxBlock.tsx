@@ -16,6 +16,7 @@ import { formatDeductionLimit } from "@/lib/calc/gift-deduction-era-notes";
 import { hasGiftDate } from "@/lib/calc/gift-deduction-era-notes";
 import { resolveGiftDeductionRule } from "@/lib/tax-engine/deductions/gift-deductions";
 import { filingCreditPercent } from "@/lib/tax-engine/credits/filing-credit";
+import { bgDonorChangePatch } from "@/lib/calc/transfer-bg-prior-gifts";
 import { bgDoneeHouseholdAsked } from "@/lib/calc/transfer-bg-donee-household";
 import { DoneeSameHouseholdField } from "./DoneeSameHouseholdField";
 import { DONOR_RELATION_OPTIONS } from "./burdened-gift-block-options";
@@ -76,7 +77,7 @@ export function BurdenedGiftDonorTaxBlock({ asset, onChange, transferDate }: Pro
               columns={3}
               value={asset.bgDonorRelation || ""}
               onChange={(v) =>
-                onChange({ bgDonorRelation: v as AssetForm["bgDonorRelation"] })
+                onChange(bgDonorChangePatch(asset, { bgDonorRelation: v as AssetForm["bgDonorRelation"] }))
               }
               options={DONOR_RELATION_OPTIONS.map((o) => ({
                 value: o.value,
@@ -104,7 +105,7 @@ export function BurdenedGiftDonorTaxBlock({ asset, onChange, transferDate }: Pro
           <FieldCard
             field="bgPriorUsedDeduction"
             label="10년 내 기사용 증여재산공제 합계"
-            hint="합산되지 않는 증여(같은 공제 구분의 다른 증여자분, 1천만원 미만분, 아래 목록에서 사망을 표시한 회차)에서 10년 안에 이미 받은 공제. 목록의 합산 회차분은 자동 계산합니다. 없으면 비워 두세요."
+            hint="합산되지 않는 증여(같은 공제 구분의 다른 증여자분, 1천만원 미만분, 아래 목록에서 사망을 표시한 회차)에서 10년 안에 이미 받은 공제. 목록의 합산 회차분은 자동 계산합니다. 없으면 0."
           >
             <CurrencyInput
               label=""
@@ -122,7 +123,7 @@ export function BurdenedGiftDonorTaxBlock({ asset, onChange, transferDate }: Pro
               title="세대생략 증여"
               description="§57 — 30% 또는 미성년 20억 초과 40% 할증"
               checked={asset.bgIsGenerationSkip}
-              onCheckedChange={(v) => onChange({ bgIsGenerationSkip: v })}
+              onCheckedChange={(v) => onChange(bgDonorChangePatch(asset, { bgIsGenerationSkip: v }))}
             >
               <ToggleCard
                 variant="card"

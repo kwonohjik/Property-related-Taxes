@@ -14,6 +14,8 @@
 
 import type { StockTransferFormData } from "@/lib/stores/calc-wizard-stock-store";
 import { getMajorShareholderThreshold } from "@/lib/tax-engine/stock-transfer/stock-rate-tables";
+import { meetsMajorThreshold } from "@/lib/tax-engine/stock-transfer/stock-rate-tables";
+import { usesCombinedHolding } from "@/lib/tax-engine/stock-transfer/aggregated-holding-scope";
 import { computeShareRatioAugmentation } from "@/lib/tax-engine/stock-transfer/stock-classification";
 import { parseDecimal } from "@/components/calc/inputs/DecimalInput";
 import { parseAmount } from "@/components/calc/inputs/CurrencyInput";
@@ -83,19 +85,17 @@ export function computeAutoIsMajor(
 
   const selfRatio = parseDecimal(merged.selfShareRatio) * 0.01 + ratioAugment;
   const selfCap = parseAmount(merged.selfMarketCap);
-  const combRatio = merged.isLargestShareholderGroup
-    ? parseDecimal(merged.combinedShareRatio) * 0.01 + ratioAugment
-    : 0;
-  const combCap = merged.isLargestShareholderGroup
-    ? parseAmount(merged.combinedMarketCap)
-    : 0;
-
-  return (
-    selfRatio >= t.shareRatioThreshold ||
-    (selfCap > 0 && selfCap >= t.marketCapThreshold) ||
-    combRatio >= t.shareRatioThreshold ||
-    (combCap > 0 && combCap >= t.marketCapThreshold)
+  // ST-03 — 비상장·2022.12.31. 이전 상장은 토글 없이 합산한다(엔진과 같은 술어)
+  const includeCombined = usesCombinedHolding(
+    merged.isLargestShareholderGroup,
+    merged.marketType,
+    new Date(transferDate),
   );
+  const combRatio = includeCombined ? parseDecimal(merged.combinedShareRatio) * 0.01 + ratioAugment : 0;
+  const combCap = includeCombined ? parseAmount(merged.combinedMarketCap) : 0;
+
+  // 지분율·시총은 본인과 합산 중 큰 값 — 엔진과 같은 함수가 본다
+  return meetsMajorThreshold(t, Math.max(selfRatio, combRatio), Math.max(selfCap, combCap));
 }
 
 /**

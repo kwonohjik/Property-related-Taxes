@@ -330,7 +330,16 @@ export const TRANSFER_DECREE_ADDITIONS: VerificationRule[] = [
       "소유주식의 비율",
       "100분의 1 이상",
       "직전 사업연도 종료일",
+      // ③ 비상장 K-OTC 중소·중견 과세 제외의 대주주(`judgeKotcExclusionMajor`)
+      "주권비상장법인기타주주",
     ],
+    keywordMode: "ALL",
+  },
+  {
+    // 중소·중견 판정 기준일(③ 직전 사업연도 종료일 · ② 중견은 양도일) — 주식 화면 안내
+    id: "TRANSFER_DECREE.STOCK_SME_MIDSIZE_SCOPE",
+    citation: "소득세법 시행령 §157의2",
+    keywords: ["중소기업기본법", "직전 사업연도 종료일 현재", "중견기업"],
     keywordMode: "ALL",
   },
   {

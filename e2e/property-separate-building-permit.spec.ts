@@ -37,7 +37,7 @@ test.describe("재산세 별도합산 건축물 허가·사용승인 칸 (PSA-E3
   test("K-27 허가 «예» → 516,000 · 이관 사유 없음 · body에 buildingPermit yes", async ({ page }) => {
     const box = captureBody(page);
     await toDetail(page);
-    await fillSeparateDetail(page, { areaBasis: "required", ...BUILDING, permit: "yes" });
+    await fillSeparateDetail(page, { areaBasis: "required", ...BUILDING, permit: "yes", buildingStd: "500000000" });
     await fillSplitInputsZero(page);
     await calc(page);
     await expect(totalPayable(page)).toHaveText(exact("516,000"));

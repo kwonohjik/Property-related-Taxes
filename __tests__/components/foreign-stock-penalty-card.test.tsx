@@ -106,3 +106,31 @@ describe("FC-1 가산세 행", () => {
     expect(screen.getByText("7,800,000")).toBeTruthy();
   });
 });
+
+/** ST-57 — 산출 9,500,000 × 20% = 1,900,000, 75% 감면 1,425,000 → 475,000 (§48②2호) */
+describe("FC-2 국외 기한 후 신고 감면", () => {
+  it("FC-2-1: 감면 전 산식과 감면 줄", () => {
+    render(
+      <ForeignStockResultCard
+        result={res({
+          underReportPenalty: 475_000,
+          penaltyBase: 9_500_000,
+          grossFilingPenalty: 1_900_000,
+          lateFilingReductionRate: 0.75,
+          lateFilingReductionAmount: 1_425_000,
+          lateFilingRuleRef: "국세기본법 §48②2호 (국세기본법 §45의3)",
+        })}
+      />,
+    );
+    expect(screen.getByText("기준금액 9,500,000 (무신고납부세액) × 가산세율 = 1,900,000")).toBeTruthy();
+    expect(screen.getByTestId("stock-late-filing-reduction").textContent).toBe(
+      "기한 후 신고 감면 75% (국세기본법 §48②2호) −1,425,000",
+    );
+    expect(screen.getByText("475,000")).toBeTruthy();
+  });
+
+  it("FC-2-2: 감면이 없으면 감면 줄이 없다", () => {
+    render(<ForeignStockResultCard result={res({ underReportPenalty: 1_900_000, penaltyBase: 9_500_000 })} />);
+    expect(screen.queryByTestId("stock-late-filing-reduction")).toBeNull();
+  });
+});

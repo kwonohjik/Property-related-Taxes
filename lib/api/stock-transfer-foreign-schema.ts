@@ -17,6 +17,7 @@ import {
   FOREIGN_STOCK_TRACK_START,
   isBeforeForeignStockTrack,
 } from "@/lib/tax-engine/data/foreign-stock-track-era";
+import { STOCK_MANUAL_FILING_WITHOUT_VIOLATION } from "./stock-filing-unit-refine";
 
 // ============================================================
 // ⑫ PR-4A 해외주식 양도소득세 Zod 입력 스키마 (14지점 ⑨⑫)
@@ -152,6 +153,9 @@ export const foreignStockInputSchema = z.object({
   filingViolation: z.enum(["none", "under_report", "non_report"]).optional(),
   isFraudulent: z.boolean().optional(),
   isInternationalTransaction: z.boolean().optional(),
+  /** 실제 신고일 — 무신고(기한 후 신고)면 필수(아래 superRefine) */
+  filingDate: z.union([z.string(), z.date()]).optional(),
+  lateFilingNotified: z.boolean().optional(),
   originalFiledTax: z.number().min(0).optional(),
   priorPaidTax: z.number().min(0).optional(),
   interestSurcharge: z.number().min(0).optional(),
@@ -159,6 +163,9 @@ export const foreignStockInputSchema = z.object({
   unpaidTax: z.number().min(0).optional(),
   paymentDeadline: z.union([z.string(), z.date()]).optional(),
   actualPaymentDate: z.union([z.string(), z.date()]).optional(),
+  // 가산세 직접 입력(Q-12) — 값이 있으면 자동 금액 대신 쓴다(0도 값). 빠지면 조용히 strip
+  manualFilingPenalty: z.number({ error: "신고불성실가산세 직접 입력 금액을 적으세요 (0원이면 0)." }).int().min(0).optional(),
+  manualLatePaymentPenalty: z.number({ error: "납부지연가산세 직접 입력 금액을 적으세요 (0원이면 0)." }).int().min(0).optional(),
 }).superRefine((d, ctx) => {
   // 납세의무 요건 — 5년 미만은 not_liable 처리이므로 차단하지 않음 (엔진 내부 처리)
 
@@ -257,8 +264,23 @@ export const foreignStockInputSchema = z.object({
     });
   }
 
+  // 신고불성실가산세 직접 입력은 신고 위반 선언이 전제 — 조용히 버리지 않는다
+  if ((d.filingViolation ?? "none") === "none" && d.manualFilingPenalty !== undefined) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["manualFilingPenalty"],
+      message: STOCK_MANUAL_FILING_WITHOUT_VIOLATION,
+    });
+  }
+
+  // 기한 후 신고 감면(§48②2호)은 신고일로 정해진다
+  if (d.filingViolation === "non_report" && !d.filingDate) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["filingDate"], message: "신고일을 입력하세요" });
+  }
+
   // 납부지연가산세 — 법정납부기한이 경과일수 기산점(국세기본법 §47의4①1호). 비우면 엔진이 0.
-  if ((d.unpaidTax ?? 0) > 0 && !d.paymentDeadline) {
+  // 납부지연가산세를 직접 입력하면 자동 계산이 필요 없어 기한을 요구하지 않는다
+  if ((d.unpaidTax ?? 0) > 0 && !d.paymentDeadline && d.manualLatePaymentPenalty === undefined) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
       path: ["paymentDeadline"],

@@ -8,10 +8,10 @@
  * 정책:
  * - useEffect → store 미러링 금지 (`feedback_useeffect_store_mirror_forbidden`). onClick 핸들러 내 직접 onChange.
  * - 자동 fallback 금지 (`feedback_no_silent_apportion_fallback`). 응답 실패 시 사용자 안내, 자동 채움 금지.
- * - 거래정지 종목은 활성화 조건 자체에서 차단 (상증령 §52의2③).
+ * - 거래정지 종목은 활성화 조건 자체에서 차단 (상증령 §52의2③). 코스피·취득일 축은 막지 않는다(소령 §165③).
  *
  * 활성화 조건 (UI design v2 §4.3.4):
- *   securityCode 6자리 + transferDate + marketType ∈ {kospi, kosdaq, konex} + !tradingHalt
+ *   securityCode 6자리 + transferDate + marketType ∈ {kospi, kosdaq, konex} + !(tradingHalt && 코스닥·코넥스)
  *
  * 비상장(`unlisted`)은 키움 API 미지원 → 자동조회 불가 안내 (F-14 후속).
  */
@@ -25,6 +25,11 @@ import type { StockTransferFormData } from "@/lib/stores/calc-wizard-stock-store
 import { isKiwoomFetchable, type StoreMarketType } from "@/lib/kiwoom/market-mapping";
 import { fetchKiwoomWithTimeout } from "@/lib/kiwoom/fetch-with-timeout";
 import { Frac } from "@/components/calc/results/shared/FormulaParts";
+import {
+  isTradingHaltMarketScopeViolation,
+  TRADING_HALT_MARKET_SCOPE_MESSAGE,
+} from "@/lib/tax-engine/stock-transfer/trading-halt-market-scope";
+import { STALE_RESPONSE_MESSAGE, useStaleResponseGuard } from "./useStaleResponseGuard";
 
 /**
  * 축 — 양도일(환산 분모 — 영 §176의2②1호) / 취득일(분자).
@@ -71,13 +76,16 @@ export function KiwoomAutoFetchButton({
     currentTradingHalt: boolean;
   } | null>(null);
   const [showDetail, setShowDetail] = useState(false);
+  const startRequest = useStaleResponseGuard(`${axis}|${securityCode}|${transferDate}`);
 
   const codeValid = /^[0-9A-Z]{6}$/.test(securityCode);
   const dateValid = /^\d{4}-\d{2}-\d{2}$/.test(transferDate);
   // foreign_stock 등 키움 미지원 시장은 본 함수 외부에서 차단
   const marketValid = isKiwoomFetchable(marketType as StoreMarketType);
+  // 코스피는 거래정지·관리종목이어도 1개월 종가평균 그대로다(소령 §165③) — route와 같은 술어
+  const haltExempt = isTradingHaltMarketScopeViolation(marketType);
   // 취득일 축은 «현재» 정지로 막지 않는다 (F-4·F-5 — route도 같은 축으로 분기한다)
-  const haltBlocked = tradingHalt && !isAcquisition;
+  const haltBlocked = tradingHalt && !isAcquisition && !haltExempt;
 
   const canFetch = codeValid && dateValid && marketValid && !haltBlocked && !loading;
 
@@ -97,6 +105,16 @@ export function KiwoomAutoFetchButton({
     if (!canFetch) return;
     setLoading(true);
     setError(null);
+    const freshness = startRequest();
+    /** 조회하는 동안 입력이 바뀌었으면 응답을 버린다 */
+    const isOutdated = () => {
+      const state = freshness();
+      if (state === "stale") {
+        setInfo(null);
+        setError(STALE_RESPONSE_MESSAGE);
+      }
+      return state !== "fresh";
+    };
     try {
       const res = await fetchKiwoomWithTimeout("/api/kiwoom/transfer-1month", {
         method: "POST",
@@ -105,6 +123,7 @@ export function KiwoomAutoFetchButton({
       });
       if (!res.ok) {
         const body = (await res.json().catch(() => ({}))) as { error?: string; message?: string };
+        if (isOutdated()) return;
         const userMsg =
           res.status === 503
             ? "키움 API 미설정 — 관리자에게 환경변수 등록 요청 필요 (수동 입력 가능)"
@@ -135,6 +154,7 @@ export function KiwoomAutoFetchButton({
         marketCalendarUnavailable?: boolean;
         stockSpecificGapAtAnchor?: boolean;
       };
+      if (isOutdated()) return;
 
       /**
        * route 응답을 **그대로** 쓴다 — 창도 평균도 여기서 다시 만들지 않는다.
@@ -283,17 +303,24 @@ export function KiwoomAutoFetchButton({
             {info.stockSpecificGapAtAnchor && (
               <p className="rounded border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/30 px-2 py-1 text-rose-800 dark:text-rose-200">
                 ⚠️ {info.anchorDate}에 시장은 열렸으나 이 종목의 종가가 없습니다 — 거래정지·관리종목
-                또는 상장 이전일 수 있습니다. 해당하면 §165③ 보충 평가 토글을 사용하세요
-                (상증령 §52의2③).
+                또는 상장 이전일 수 있습니다.{" "}
+                {haltExempt
+                  ? TRADING_HALT_MARKET_SCOPE_MESSAGE
+                  : "해당하면 §165③ 보충 평가 토글을 사용하세요 (상증령 §52의2③)."}
               </p>
             )}
 
             {/* A-6 — 취득일 축은 «현재» 정지로 막지 않고 안내만 한다 */}
-            {isAcquisition && info.currentTradingHalt && (
+            {isAcquisition && !haltExempt && info.currentTradingHalt && (
               <p className="rounded border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 px-2 py-1 text-amber-800 dark:text-amber-200">
                 ⚠️ 이 종목은 <strong>현재</strong> 거래정지·관리종목입니다. 위 평균은 취득일
                 기준이라 그대로 쓸 수 있으나, <strong>취득일 이전 1개월 구간</strong>에 정지가
                 있었다면 §165③ 보충 평가로 가야 합니다 (상증령 §52의2③).
+              </p>
+            )}
+            {haltExempt && info.currentTradingHalt && (
+              <p className="rounded border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 px-2 py-1 text-amber-800 dark:text-amber-200">
+                ⚠️ 이 종목은 <strong>현재</strong> 거래정지·관리종목입니다. {TRADING_HALT_MARKET_SCOPE_MESSAGE}
               </p>
             )}
 

@@ -52,7 +52,7 @@ export function buildSpecialTreatmentFacts(form: SpecialTreatmentFormSlice): Spe
     // G-M7: startupInvestmentCompleted — startup 선택 시에만 전달
     startupInvestmentCompleted: type === "startup" ? form.startupInvestmentCompleted : undefined,
     // §30의6① 가업 영위기간 — family_business 선택 + 입력 시에만 전달.
-    // 빈값 → undefined → 엔진 기본 10년(300억 한도). 10 미만 명시 입력(0 포함)은 그대로 전달 → 엔진이 특례 불가 판정(일반 스트림 폴백)
+    // 빈값 → undefined → 엔진 기본 10년(300억 한도, 2027.7.1. 이후 증여분은 특례 없음). 10 미만 명시 입력(0 포함)은 그대로 전달 → 엔진이 특례 불가 판정(일반 스트림 폴백)
     familyBusinessYears:
       type === "family_business" && (form.familyBusinessYears ?? "") !== ""
         ? parseDecimal(form.familyBusinessYears)

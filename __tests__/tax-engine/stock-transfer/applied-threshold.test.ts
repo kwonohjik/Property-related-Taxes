@@ -237,16 +237,15 @@ describe("AT-4 kospi 2018-04-01 임계 — 양도일 2020-03-01", () => {
 // AT-5: 코스닥 2013.8.29.~ 임계 (2013-09-01 기준 / 지분율 2.5%)
 // ============================================================
 
-describe("AT-5 kosdaq 2013-08-29 임계 — 양도일 2013-09-01", () => {
+describe("AT-5 kosdaq 2006.1.1.~2013.12.31. 임계 — 양도일 2013-09-01", () => {
   /**
    * marketType="kosdaq" / 양도일 2013-09-01 · 직전 사업연도 종료일 2012-12-31 / selfShareRatio=0.025
-   * → 2013.8.29.~ 행 적용: shareRatioThreshold=0.02 / fromDate="2013-08-29"
-   * Design v2 AT-5 anchor
+   * → 2006.1.1.~ 행 적용: shareRatioThreshold=0.05 / fromDate="2006-01-01" (ST-11)
    */
-  it("양도일 2013-09-01 / selfRatio=2.5% → threshold.fromDate=2013-08-29 + shareRatio=0.02", () => {
+  it("양도일 2013-09-01 / selfRatio=2.5% → threshold.fromDate=2006-01-01 + shareRatio=0.05", () => {
     const input = makeInput({
       marketType: "kosdaq",
-      selfShareRatio: 0.025,   // 2.5% > 2% 임계 → 대주주
+      selfShareRatio: 0.025,   // 2.5% < 5% 임계 → 비대주주
       selfMarketCap: 0,
       isMajorShareholder: true,
       isKOTCTrading: false,
@@ -258,8 +257,8 @@ describe("AT-5 kosdaq 2013-08-29 임계 — 양도일 2013-09-01", () => {
 
     const result = calculateStockTransferTax(input);
 
-    expect(result.appliedThreshold?.fromDate).toBe("2013-08-29");
-    expect(result.appliedThreshold?.shareRatio).toBe(0.02);
+    expect(result.appliedThreshold?.fromDate).toBe("2006-01-01");
+    expect(result.appliedThreshold?.shareRatio).toBe(0.05);
     expect(result.appliedThreshold?.marketType).toBe("kosdaq");
   });
 });
@@ -542,12 +541,10 @@ describe("AT-14 unlisted 1900-01-01 행 — 양도일 1998-06-01", () => {
 
 describe("AT-16 unlisted — 양도일 2015-06-01, 지분율 4% 임계 (F-6 정정)", () => {
   /**
-   * F-6 정정 회귀 차단: 2013-01-01 행 지분율 2% → 4%
    * marketType="unlisted" / 양도일 2015-06-01 · 직전 사업연도 종료일 2014-12-31 / selfShareRatio=0.03
-   * → 변경 전: 3% ≥ 2% → 대주주 (오판)
-   * → 변경 후: 3% < 4% → 비대주주 (정정)
+   * → 2014.1.1.~ 행 2%·50억 (ST-11 — 시행본 대조) → 3% ≥ 2% → 대주주
    */
-  it("양도일 2015-06-01 / selfRatio=3% → byRatio=false (비대주주)", () => {
+  it("양도일 2015-06-01 / selfRatio=3% → 2% 기준 → 대주주", () => {
     const input = makeInput({
       marketType: "unlisted",
       selfShareRatio: 0.03,
@@ -563,9 +560,9 @@ describe("AT-16 unlisted — 양도일 2015-06-01, 지분율 4% 임계 (F-6 정�
 
     const result = calculateStockTransferTax(input);
 
-    expect(result.taxCategory).toBe("unlisted_non_major");
-    expect(result.appliedThreshold?.fromDate).toBe("2013-01-01");
-    expect(result.appliedThreshold?.shareRatio).toBe(0.04);
+    expect(result.taxCategory).toBe("unlisted_major");
+    expect(result.appliedThreshold?.fromDate).toBe("2014-01-01");
+    expect(result.appliedThreshold?.shareRatio).toBe(0.02);
     expect(result.appliedThreshold?.marketCap).toBe(5_000_000_000);
   });
 });
@@ -574,14 +571,12 @@ describe("AT-16 unlisted — 양도일 2015-06-01, 지분율 4% 임계 (F-6 정�
 // AT-17 (F-6 신설): 2010년 비상장 회귀 차단 — 1900 fallback 5% 정정 (2%→5%)
 // ============================================================
 
-describe("AT-17 unlisted — 양도일 2011-06-01, fallback 5% 임계 (F-6 정정)", () => {
+describe("AT-17 unlisted — 양도일 2011-06-01, 2000.1.1.~2013.12.31. 임계 3%·100억", () => {
   /**
-   * F-6 정정 회귀 차단: 1900-01-01 fallback 지분율 2% → 5%
    * marketType="unlisted" / 양도일 2011-06-01 · 직전 사업연도 종료일 2010-12-31 / selfShareRatio=0.04
-   * → 변경 전: 4% ≥ 2% → 대주주 (오판)
-   * → 변경 후: 4% < 5% → 비대주주 (정정)
+   * → 2000.1.1.~ 행 3%·100억 (ST-11) → 4% ≥ 3% → 대주주
    */
-  it("양도일 2011-06-01 / selfRatio=4% → byRatio=false (fallback 5% 기준)", () => {
+  it("양도일 2011-06-01 / selfRatio=4% → 3% 기준 → 대주주", () => {
     const input = makeInput({
       marketType: "unlisted",
       selfShareRatio: 0.04,
@@ -597,9 +592,9 @@ describe("AT-17 unlisted — 양도일 2011-06-01, fallback 5% 임계 (F-6 정�
 
     const result = calculateStockTransferTax(input);
 
-    expect(result.taxCategory).toBe("unlisted_non_major");
-    expect(result.appliedThreshold?.fromDate).toBe("1900-01-01");
-    expect(result.appliedThreshold?.shareRatio).toBe(0.05);
+    expect(result.taxCategory).toBe("unlisted_major");
+    expect(result.appliedThreshold?.fromDate).toBe("2000-01-01");
+    expect(result.appliedThreshold?.shareRatio).toBe(0.03);
   });
 });
 

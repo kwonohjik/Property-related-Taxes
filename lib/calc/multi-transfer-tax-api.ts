@@ -6,14 +6,21 @@
  */
 
 import { parseAmount } from "@/lib/calc/number-parse";
+import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
 import type { MultiTransferFormData, PropertyItem } from "@/lib/stores/multi-transfer-tax-store";
 import type { AggregateTransferResult } from "@/lib/tax-engine/transfer-tax-aggregate";
 import type { CrossLossExternalAsset } from "@/lib/tax-engine/types/transfer-aggregate.types";
 import { computeAutoPriorPaid } from "@/lib/calc/multi-prior-filed";
 import { originalLocalTaxPayload, ruralSurtaxAmountPayload } from "./transfer-unpaid-tax-mode";
 import { buildPropertyPayload } from "./multi-transfer-property-payload";
+import { singleConversionPayload, usesSingleConversion } from "./multi-single-conversion";
 
 export { buildPropertyPayload };
+
+/** 건별 항목 ④ — 다필지·가업상속 자산은 단건 ④ 본문을 그대로 쓰고(`multi-single-conversion.ts`), 나머지는 다건 빌더가 만든다. */
+export function buildMultiItemPayload(form: TransferFormData, filingUnitAmendment = false): Record<string, unknown> {
+  return usesSingleConversion(form) ? singleConversionPayload(form, filingUnitAmendment) : buildPropertyPayload(form, filingUnitAmendment);
+}
 
 /**
  * §133 5년 이력 — 다건 top-level 합성.
@@ -50,7 +57,7 @@ export async function callMultiTransferTaxAPI(
   const propertiesPayload = properties.map((p) => ({
     propertyId: p.propertyId,
     propertyLabel: p.propertyLabel,
-    ...buildPropertyPayload(p.form, Boolean(multiForm.amendmentMode)),
+    ...buildMultiItemPayload(p.form, Boolean(multiForm.amendmentMode)),
   }));
 
   // 확정신고 기납부세액 정산 (§111③) — 미편집 시 신고일 필터 자동 파생(computeAutoPriorPaid),

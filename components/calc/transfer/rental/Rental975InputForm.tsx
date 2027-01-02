@@ -152,7 +152,7 @@ export function Rental975InputForm({ value, onChange, acquisitionDate, transferD
     <div className="mt-2 ml-4 space-y-3">
       {/* ① 등록·신분 */}
       <ToneCard tone="violet" sectionNum="①" title="등록·신분">
-        <RentalResidentOnlyNotice article="§97의5" />
+        <RentalResidentOnlyNotice article="§97의5" transferDate={transferDate} />
 
         {/* §97의5①1호 — 매입임대주택을 취득하고 3개월 내 등록 (취득 유형 → 등록일 순서) */}
         <div>

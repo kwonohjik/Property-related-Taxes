@@ -9,7 +9,7 @@ import { ResultPdfDocument } from "@/lib/pdf/ResultPdfDocument";
 import { filedFrom2027NoAnswerNotice, filedFrom2027PdfNotes } from "@/lib/calc/surcharge-relief-scope";
 import { C, houseForm } from "./_helpers/sr1225-e2-forms";
 
-const form = (filingDate: string) => houseForm("2014-01-01", "2026-11-30", [C()], { filedFrom2027: "no", filingDate }, { surchargeReliefHouse: "yes" });
+const form = (filingDate: string, filedFrom2027 = "no") => houseForm("2014-01-01", "2026-11-30", [C()], { filedFrom2027, filingDate }, { surchargeReliefHouse: "yes" });
 
 function collectPdf(node: unknown, out: string[] = []): string[] {
   if (node === null || node === undefined || typeof node === "boolean") return out;
@@ -35,7 +35,7 @@ describe("신고 시기 확인 필요 줄 — PDF", () => {
   });
 
   it("대조 — 고지할 것이 없으면 그리지 않는다", () => {
-    const notes = filedFrom2027PdfNotes([{ form: form("2026-12-31") }, { form: null }]);
+    const notes = filedFrom2027PdfNotes([{ form: form("2026-12-31", "yes") }, { form: null }]);
     expect(notes).toEqual([]);
     expect(pdfText("transfer", { filedFrom2027Notes: notes })).not.toContain("신고 시기 답");
   });

@@ -10,6 +10,9 @@
 
 import { z } from "zod";
 import { foreignStockInputSchema } from "./stock-transfer-foreign-schema";
+import { addStockLateFilingIssue } from "./stock-late-filing-refine";
+import { addStockCarryoverUnitLimitIssue } from "./stock-carryover-unit-limit";
+import { addStockFilingUnitIssues } from "./stock-filing-unit-refine";
 import { stockFamilyBusinessInputSchema } from "./stock-transfer-family-business-schema";
 import { stockRelatedPartyPriceShape } from "./stock-transfer-tax-schema-related-party-price";
 import { stockTaxedGiftAdjustmentSchema } from "./stock-transfer-tax-schema-taxed-gift";
@@ -193,7 +196,8 @@ export const transferLotSchema = z.object({
   id: z.string().optional(),
   transferDate: requiredDateSchema,
   shareCount: z.number().int().positive(),
-  perShareTransferPrice: z.number().int().positive(),
+  /** 합계·교환으로 입력한 일자별 다건에는 없다 — 그 밖의 매도 건 필수는 refine이 본다 */
+  perShareTransferPrice: z.number().int().positive().optional(),
   /**
    * 양도 당시 1주당 기준시가 — 의제취득일 전 매수 lot ① 환산의 분모(영 §176의2②1호 · 상장은 양도일 이전 1개월 종가평균).
    * `preDeemedLotClause1: "estimated"` 일 때만 읽는다. ⚠️ 누락하면 Zod 가 침묵으로 strip 한다(⑫ — grep 자가점검).
@@ -254,11 +258,14 @@ export const stockTransferInputSchema = z.object({
   // 회사 분류
   isSmallMediumEnterprise: z.boolean(),
   isMidsizeEnterprise: z.boolean(),
-  isListedSmallShareholder: z.boolean(),
+  // 옛 전송 키 — 받되 읽지 않는다(ST-01: 영 §157③ 판정은 지분율·시가총액)
+  isListedSmallShareholder: z.boolean().optional(),
   isVentureCompany: z.boolean(),
   isKOTCTrading: z.boolean(),
   // §94①3 가목 2) 반대해석 — 장내 거래 여부 (default true, 기존 동작 호환)
   isOnMarketTransaction: z.boolean().optional().default(true),
+  // §94①3 가목 2) 단서 — 포괄적 교환·이전. 키 없음 = 아니오
+  isComprehensiveShareExchange: z.boolean().optional().default(false),
   // F-15·F-16 (2026-05-19) — 대차주식·사모펀드 간접소유 자동 가산 (§157 2013.2.15.~)
   lentSharesCount: z.number().int().nonnegative().optional().default(0),
   pefIndirectSharesCount: z.number().int().nonnegative().optional().default(0),
@@ -344,11 +351,11 @@ export const stockTransferInputSchema = z.object({
   // 양도가액
   transferPriceMode: transferPriceModeSchema,
   transferActualInputMode: transferActualInputModeSchema.optional().default("total"),  // 3중 패턴 default: "total" (store·normalize·api 일치)
-  perShareTransferPrice: z.number().min(0).optional(),
+  perShareTransferPrice: z.number().int().min(0).optional(),
   transferTotalPrice: z.number().int().min(0).optional(),
-  exchangePropertyValue: z.number().min(0).optional(),
-  exchangeDebtRelief: z.number().min(0).optional(),
-  exchangeCash: z.number().min(0).optional(),
+  exchangePropertyValue: z.number().int().min(0).optional(),
+  exchangeDebtRelief: z.number().int().min(0).optional(),
+  exchangeCash: z.number().int().min(0).optional(),
 
   // 취득가액
   acquisitionMode: acquisitionModeSchema,
@@ -402,6 +409,8 @@ export const stockTransferInputSchema = z.object({
   // Round 4 — nested PostListingDetailInput (full/listing_only 모드)
   postListingDetail: postListingDetailSchema.optional(),
   tradingHaltAtTransfer: z.boolean(),
+  // 양도일만 거래정지(영 §165③·⑤ 시점별) — 없으면 tradingHaltAtTransfer는 양·취 모두
+  tradingHaltTransferOnly: z.boolean().optional(),
   // [C-1] 취득일 거래정지 (소령 §165③ 후문 — 취득시 기준시가만 §165④ 보충 평가)
   tradingHaltAtAcquisition: z.boolean().optional(),
 
@@ -446,6 +455,8 @@ export const stockTransferInputSchema = z.object({
   filingViolation: filingViolationSchema,
   isFraudulent: z.boolean(),
   isInternationalTransaction: z.boolean(),
+  /** 「결정할 것을 미리 알고 신고」 — §48② 감면 배제 */
+  lateFilingNotified: z.boolean().optional(),
 
   // 가산세 상세 — 국세기본법 §47조의3①「과소신고납부세액등」 차감 항목 · §47조의4 납부지연
   originalFiledTax: z.number().min(0).optional(),
@@ -455,6 +466,9 @@ export const stockTransferInputSchema = z.object({
   unpaidTax: z.number().min(0).optional(),
   paymentDeadline: z.union([z.string(), z.date()]).optional(),
   actualPaymentDate: z.union([z.string(), z.date()]).optional(),
+  // 가산세 직접 입력(Q-12) — 값이 있으면 자동 금액 대신 쓴다(0도 값). 빠지면 조용히 strip
+  manualFilingPenalty: z.number({ error: "신고불성실가산세 직접 입력 금액을 적으세요 (0원이면 0)." }).int().min(0).optional(),
+  manualLatePaymentPenalty: z.number({ error: "납부지연가산세 직접 입력 금액을 적으세요 (0원이면 0)." }).int().min(0).optional(),
 
   // §103① 기본공제 그룹
   realEstateGroupBasicDeductionUsed: z.number().min(0),
@@ -571,6 +585,13 @@ export const stockTransferAggregateInputSchema = z.object({
    */
   preliminaryPaidTax: z.number().int().nonnegative().optional(),
   preliminaryPaidLocalTax: z.number().int().nonnegative().optional(),
+}).superRefine((d, ctx) => {
+  // 법정신고기한 이내 무신고 — 종목이 아니라 **신고 단위**로 본다
+  addStockLateFilingIssue(d.items, ctx, (i) => ["items", i, "filingViolation"]);
+  // 종목마다 다른 가산세 값 — 신고서 1건에 하나다
+  addStockFilingUnitIssues(d.items, ctx);
+  // 이월과세 비교 단위 — 신고 전체에서 센다
+  addStockCarryoverUnitLimitIssue(d.items, ctx, ["items"]);
 });
 
 // ============================================================

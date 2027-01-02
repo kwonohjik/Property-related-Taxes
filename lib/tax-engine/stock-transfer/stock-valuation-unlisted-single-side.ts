@@ -64,7 +64,7 @@ export function calcFaceValueTransferEstimated(
  */
 export function calcTransferStdPriceForFaceValue(
   input: StockTransferInput,
-): { perShare: number; netAssetFloorApplied: boolean; netAssetFloorValue?: number } {
+): { perShare: number; weightedRaw: number; netAssetFloorApplied: boolean; netAssetFloorValue?: number } {
   const { transferDate } = input;
   // §165④1호 괄호(2:3) 대상 법인 — 양측 경로와 같은 leaf(S-1c-2)
   const isHeavyRealEstateForValuation = isSection165_4_1ReversalCorp(input);
@@ -82,14 +82,16 @@ export function calcTransferStdPriceForFaceValue(
    */
   // §165⑧1호 후단(라목)도 같은 단독이다 — 근거는 `resolveNetAssetOnlyBasis` 하나. 양도 당시 평가라 양도 사유.
   if (resolveNetAssetOnlyBasis(input, "transfer")) {
-    return { perShare: calcNetAssetOnlyValue(transferNa, transferDate), netAssetFloorApplied: false };
+    const perShare = calcNetAssetOnlyValue(transferNa, transferDate);
+    return { perShare, weightedRaw: transferNa, netAssetFloorApplied: false };
   }
 
   // 가중평균·연혁·80% 하한·0 하한 — §165④ 정본(종전 인라인 사본은 0 하한이 빠졌다 · anchor ZM-8)
   const evaluated = calcSection165_4Value(transferNi, transferNa, isHeavyRealEstateForValuation, transferDate);
+  const { value: perShare, weightedRaw } = evaluated;
   return evaluated.floorApplied
-    ? { perShare: evaluated.value, netAssetFloorApplied: true, netAssetFloorValue: evaluated.value }
-    : { perShare: evaluated.value, netAssetFloorApplied: false };
+    ? { perShare, weightedRaw, netAssetFloorApplied: true, netAssetFloorValue: perShare }
+    : { perShare, weightedRaw, netAssetFloorApplied: false };
 }
 
 // ============================================================
@@ -219,5 +221,70 @@ export function haltAcquisitionValuationEcho(
     section165_4Model: getValuationWeights(input.transferDate).model,
     // 결과뷰가 «순자산 단독» 산식을 고르는 신호 — 엔진 분기와 같은 근거(라목 후단 포함). 취득 당시 평가뿐이다
     acquisitionNetAssetOnlyReason: resolveNetAssetOnlyBasis(input, "acquisition"),
+  };
+}
+
+// ============================================================
+// 양도일만 거래정지 — 분모만 보충평가 (영 §165③·⑤)
+// ============================================================
+
+export interface HaltTransferOnlyConversion {
+  acquisitionPrice: number;
+  estimatedBase: number;
+  valuationDetail: NonNullable<StockTransferResult["valuationDetail"]>;
+  warnings: string[];
+}
+
+/**
+ * 환산취득가 = 양도가 × 취득일 1개월 종가평균 ÷ 양도 당시 §165④ 보충평가액.
+ * 취득 당시에는 §165③ 주식이 아니므로 기준시가는 법 §99①3 그대로다(이월과세면 증여자 취득 당시 값).
+ * 본체(`stock-acquisition-basis`)와 비과세 참고(`exempt-informational-acquisition`)가 함께 쓴다.
+ */
+export function calcHaltTransferOnlyConversion(
+  input: StockTransferInput,
+  transferPrice: number,
+): HaltTransferOnlyConversion {
+  const transfer = calcTransferStdPriceForFaceValue(input);
+  const acqStd = input.acquisitionStdPriceOverridePerShare ?? Math.floor(input.acquisitionDatePriceAvg1Month ?? 0);
+  const computable = acqStd > 0 && transfer.perShare > 0;
+  const warnings: string[] = [];
+  if (acqStd <= 0) warnings.push("취득일 이전 1개월 종가평균이 0 이하 — 환산취득가 산출 불가");
+  if (transfer.perShare <= 0) {
+    warnings.push("양도 당시 보충평가액이 0 이하 — 양도연도 순손익·순자산가치를 확인하세요");
+  }
+  // 두 시점의 평가방법이 달라 §165⑨·소칙 §81④를 준용하는지 확인되지 않았다 — 보정하지 않고 알리기만 한다.
+  if (computable && acqStd === transfer.perShare) {
+    warnings.push(
+      "§165⑨ — 양도·취득 기준시가가 같습니다. 두 시점의 평가방법이 다른 경우의 §165⑨·소칙 §81④ 적용은 확인 필요라 보정하지 않았습니다.",
+    );
+  }
+  const estimatedBase = computable ? acqStd * input.shareCount : 0;
+  const floored = zeroFlooredSection165_4Inputs(
+    input.transferYearNetIncomePerShare ?? 0,
+    input.transferYearNetAssetPerShare ?? 0,
+    input.transferDate,
+  );
+  return {
+    // 총액 1회 절사(BigInt) — 취득일 거래정지 분기와 같은 방식
+    acquisitionPrice: computable
+      ? Number((BigInt(transferPrice) * BigInt(acqStd)) / BigInt(transfer.perShare))
+      : 0,
+    estimatedBase,
+    valuationDetail: {
+      method: "halt_transfer_conversion",
+      netAssetFloorApplied: transfer.netAssetFloorApplied,
+      netAssetFloorValue: transfer.netAssetFloorValue,
+      finalPerShareValue: transfer.perShare,
+      weightedAvgPerShare: Math.floor(transfer.weightedRaw),
+      niPerShare: floored.netIncomeValue,
+      naPerShare: floored.netAssetValue,
+      isHeavyRE: isSection165_4_1ReversalCorp(input),
+      section165_4Model: getValuationWeights(input.transferDate).model,
+      netAssetOnlyReason: resolveNetAssetOnlyBasis(input, "transfer"),
+      acquisitionStdPriceTotal: estimatedBase,
+      // 신고서 12-1·12-2 — 환산이 성립한 때만
+      ...(computable ? { conversionAcqStdPerShare: acqStd, conversionTransferStd: transfer.perShare } : {}),
+    },
+    warnings,
   };
 }

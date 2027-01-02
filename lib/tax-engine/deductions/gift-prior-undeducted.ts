@@ -93,7 +93,7 @@ function sameDayGifts(priorGifts: readonly PriorGift[], currentRelation: DonorRe
 
 /**
  * 묶음마다 받았을 수 있는 공제의 상한 — 합산 가액(감면 농지는 ㉯). 감면 농지 회차는 그 회차 공제(한도 − 그 회차 전에 이미 쓴 공제,
- * `farmlandRoundFacts`)도 넘지 못한다: 쓴 공제를 칸에 적거나 양도 부담부증여 요청에 값으로만 실리면 조부모 행이 없어 순차 공제가 모른다.
+ * `farmlandRoundFacts`)도 넘지 못한다: 쓴 공제를 칸에만 적으면 조부모 행이 없어 순차 공제가 모른다.
  * 상한만 준다 — 앞뒤 회차의 공제를 ⑤로 다시 맞추면 줄인 몫이 다른 회차로 넘어간다.
  */
 function deductionCaps(

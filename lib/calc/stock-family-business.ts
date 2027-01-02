@@ -43,7 +43,7 @@ export function isStockFbDomesticMarket(marketType: StockFbForm["marketType"]): 
   );
 }
 
-/** 카드를 보이는 조건 — 국내 시장 ∧ 단건 취득원인이 상속(분할 모드는 lot 원인이 정본이라 「매매」로 파생 → 안 보임) */
+/** 카드를 보이는 조건 — 국내 시장 ∧ 단건 취득원인이 상속(분할·일자별 다건은 lot 원인이 정본이라 「매매」로 파생 → 안 보임) */
 export function isStockFbCardVisible(form: StockFbForm): boolean {
   // 회원권(시설물이용권)은 가업상속 재산(상증령 §15⑤2호의 주식등)이 아니다
   if (isFacilityRight(form)) return false;
@@ -67,10 +67,8 @@ export function allowsStockFamilyBusiness(form: StockFbForm): boolean {
 /** 카드는 보이지만 입력을 받을 수 없을 때의 사유 — 받을 수 있거나 카드가 안 보이면 null */
 export function stockFbBlockedReason(form: StockFbForm): string | null {
   if (!isStockFbCardVisible(form) || allowsStockFamilyBusiness(form)) return null;
-  if ((form.acquisitionMode || "actual") !== "actual") {
-    return "취득가액을 실지거래가액(상속개시일 현재 평가액)으로 입력한 경우에만 적용합니다 — 환산취득가·매매사례가액에서는 쓸 수 없습니다";
-  }
-  return "취득 lot 단위(일자별 다건) 입력에서는 가업상속 칸이 각 상속 lot 카드에 있습니다 — 해당 lot 카드에서 입력하세요";
+  // 남는 사유는 하나다 — 분할·일자별 다건은 단건 원인이 「매매」로 파생돼 카드 자체가 안 보인다(lot 카드가 받는다)
+  return "취득가액을 실지거래가액(상속개시일 현재 평가액)으로 입력한 경우에만 적용합니다 — 환산취득가·매매사례가액에서는 쓸 수 없습니다";
 }
 
 /** 술어 통과 + 토글 ON — 「가업상속 입력이 실제로 쓰이는 상태」 */

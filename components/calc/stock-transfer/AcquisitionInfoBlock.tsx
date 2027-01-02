@@ -40,9 +40,13 @@ import type { StockTransferFormData } from "@/lib/stores/calc-wizard-stock-store
 import { resolveStockDeemedDateString } from "@/lib/tax-engine/stock-transfer/stock-deemed-acquisition-date";
 import { isSection94_4Form, type Section94_4FormFields } from "@/lib/calc/stock-transfer-section94-4-form";
 import { BONUS_UNTAXED_BLOCK_MESSAGE } from "@/lib/calc/stock-acquisition-cause";
+import { effectiveSingleAcquisitionCause } from "@/lib/calc/stock-acquisition-cause";
+import { isLotsModeForm } from "@/lib/calc/stock-acquisition-cause";
+import { isCarryoverExcludedBy94_2Form } from "@/lib/calc/stock-transfer-section94-4-form";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { CarryoverGateFields } from "./CarryoverGateFields";
 import { CarryoverGiftTaxFields } from "./CarryoverGiftTaxFields";
+import { CarryoverExcluded942Notice } from "./CarryoverNotices";
 
 /** 영 §162⑥⑦ — 주식(3호) / 기타자산(4호) 의제취득일 표기 */
 const DEEMED_LABEL = {
@@ -85,6 +89,10 @@ interface AcquisitionInfoBlockProps {
     | "transferredAssetValue"
     | "giftTaxableValue"
     | "preMergerAcquisitionDate"
+    // 일자별 다건 판정 · 회원권 제외
+    | "acquisitionMode"
+    | "acquisitionActualInputMode"
+    | "otherAssetKind"
     // 의제취득일 축(§94①3호/4호) 판정용
     | keyof Section94_4FormFields
   >;
@@ -92,8 +100,11 @@ interface AcquisitionInfoBlockProps {
 }
 
 export function AcquisitionInfoBlock({ form, onChange }: AcquisitionInfoBlockProps) {
-  // 3중 패턴 default — store factory와 일치
-  const cause = form.acquisitionCause || "purchase";
+  // 일자별 다건은 매수 건의 원인이 정본 — 이 카드의 원인·보조 칸은 쓰이지 않는다(④⑧과 같은 leaf)
+  const lotsMode = isLotsModeForm(form);
+  const cause = effectiveSingleAcquisitionCause(form);
+  // §94② 제4호(기타자산)는 §97의2① 대상이 아니라 증여자 칸을 그리지 않는다(저장값은 남긴다)
+  const carryoverExcluded = cause === "carryover_gift" && isCarryoverExcludedBy94_2Form(form);
   const isGiftLike = cause === "gift" || cause === "carryover_gift";
   // 3중 패턴 default — store factory·④·⑧과 일치
   const donorMethod = form.donorAcquisitionMethod || "actual";
@@ -107,7 +118,9 @@ export function AcquisitionInfoBlock({ form, onChange }: AcquisitionInfoBlockPro
     cause === "gift"
       ? "수증일 기산 — §97의2① 미적용 (§104② 본문)"
       : cause === "carryover_gift"
-        ? "증여받은 날 — 이 날짜가 2025.1.1. 이후여야 §104②2호가 적용됩니다"
+        ? carryoverExcluded
+          ? "증여받은 날"
+          : "증여받은 날 — 이 날짜가 2025.1.1. 이후여야 §104②2호가 적용됩니다"
         : cause === "rights_issue"
           ? "신주 인수대금을 납입한 날 — 소득세법 §98 대금청산일"
           : cause === "bonus_taxed"
@@ -159,7 +172,16 @@ export function AcquisitionInfoBlock({ form, onChange }: AcquisitionInfoBlockPro
         <DeemedDateNotice date={form.acquisitionDate} is94_4={is94_4} subject={`입력하신 ${dateLabel}`} />
       </FieldCard>
 
-      {/* 취득원인 RadioCardGroup */}
+      {/* 취득원인 RadioCardGroup — 일자별 다건이면 안내만 */}
+      {lotsMode ? (
+        <div data-testid="single-cause-moved-to-lots">
+          <ToneCard tone="amber">
+            <p className="text-xs text-amber-800 dark:text-amber-200">
+              취득원인과 그 보조 입력은 2단계 「일자별 다건」의 매수 건에서 정합니다.
+            </p>
+          </ToneCard>
+        </div>
+      ) : (
       <FieldCard
         label="취득원인"
         hint="§104② 단기 30% 기산점 — 취득원인에 따라 단기 보유기간 기산점이 달라집니다"
@@ -196,6 +218,7 @@ export function AcquisitionInfoBlock({ form, onChange }: AcquisitionInfoBlockPro
           ]}
         />
       </FieldCard>
+      )}
 
       {/* 의제배당 비과세 무상주 — 취득 건이 아니다. ⑧이 막는다 (`stock-acquisition-cause.ts`) */}
       {cause === "bonus_untaxed" && (
@@ -240,7 +263,12 @@ export function AcquisitionInfoBlock({ form, onChange }: AcquisitionInfoBlockPro
       )}
 
       {/* carryover_gift nested 카드 — §104②2호 */}
-      {cause === "carryover_gift" && (
+      {carryoverExcluded && (
+        <div className="ml-4">
+          <CarryoverExcluded942Notice />
+        </div>
+      )}
+      {cause === "carryover_gift" && !carryoverExcluded && (
         <div className="ml-4 rounded-lg border border-amber-300 bg-amber-100/60 p-3 space-y-2 dark:bg-amber-900/40">
           <CarryoverGateFields
             form={form}
@@ -323,6 +351,7 @@ export function AcquisitionInfoBlock({ form, onChange }: AcquisitionInfoBlockPro
           {donorMethod !== "actual" && (
             <FieldCard
               label="증여자 취득 당시 기준시가 (1주당 · §97의2①1호 나목)"
+              required={donorMethod === "estimated"}
               hint={
                 donorMethod === "sale_case"
                   ? "개산공제 기준입니다 — 필요경비 = 취득가액 + 이 기준시가 × 주식수 × 1% (§97②2호 본문 · 시행령 §163⑥4). 증여자 자본적지출은 매매사례가액에서는 필요경비가 되지 않습니다"

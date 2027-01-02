@@ -5,12 +5,48 @@
 import type { TransferTaxItemInput } from "@/lib/tax-engine/types/transfer-aggregate.types";
 import type { MixedUseBurdenedGiftBreakdown } from "@/lib/tax-engine/types/mixed-use-burdened-gift.types";
 import type { TransferTaxInput } from "@/lib/tax-engine/types/transfer.types";
+import type { TaxRatesMap } from "@/lib/db/tax-rates";
 import { pickArticle89Clause2Facts } from "@/lib/tax-engine/transfer-tax-89-2-consequences";
 import { buildMixedUseAssetInput } from "./mixed-use-asset-input";
 import { sameHouseholdInheritanceOf } from "./mixed-use-asset-input";
 import type { MixedUseZodPayload } from "./mixed-use-asset-input";
 import type { MixedHouseholdFacts, MixedUseCompanionContext } from "./bundled-companion-types";
 import { buildMixedUsePartCards } from "./mixed-use-part-cards";
+
+/**
+ * ⑭ 겸용 서브엔진 컨텍스트 — 함께 양도 묶음(주 자산·컴패니언)과 연간 합산이 **같은 함수**로 만든다.
+ *
+ * 폼-전역 값이라 자산마다 달라질 수 없다. 두 곳에서 따로 조립하면 한쪽만 필드를 빠뜨리는 순간 「같은 물건이 자리에 따라 다른 값」이 된다.
+ * `globals` 타입은 `MixedUseAssetInputSources`에서 **파생**한다 — leaf에 폼-전역 필드가 늘면 여기서 컴파일이 실패한다.
+ * ⚠️ 날짜를 갖는 값은 전부 `engineInput` 변환본이다(Zod 출력은 string) — 원본에서 읽는 것은 `raw` 세 키뿐이다.
+ */
+export function mixedUseContextOf(
+  engineInput: TransferTaxInput,
+  raw: { isSelfCultivatedExpropriatedLand?: MixedUseCompanionContext["globals"]["isSelfCultivatedExpropriatedLand"]; houses?: MixedUseCompanionContext["globals"]["rawHouses"]; sellingHouseId?: string },
+  rates: TaxRatesMap,
+): MixedUseCompanionContext {
+  return {
+    rates,
+    globals: {
+      oneHouseExemptionProviso: engineInput.oneHouseExemptionProviso,
+      temporaryTwoHouse: engineInput.temporaryTwoHouse,
+      rightThreeYearException: engineInput.rightThreeYearException, // SR1225-04
+      // §155의3 상생임대 (P5-c) — ⚠️ Date 변환본(`engineInput`).
+      winWinRentalHouse: engineInput.winWinRentalHouse,
+      specialHouseExclusions: engineInput.specialHouseExclusions,
+      isSelfCultivatedExpropriatedLand: raw.isSelfCultivatedExpropriatedLand,
+      rawHouses: raw.houses,
+      houses: engineInput.houses,
+      sellingHouseId: raw.sellingHouseId,
+      marriageMerge: engineInput.marriageMerge,
+      parentalCareMerge: engineInput.parentalCareMerge,
+      mergedHouseholdFirstHouse: engineInput.mergedHouseholdFirstHouse, // MHS2612-MS-09
+      isFirstTransferredInMerge: engineInput.isFirstTransferredInMerge,
+      gracePeriod: engineInput.gracePeriod,
+      unavoidableOutsideCapitalHouse: engineInput.unavoidableOutsideCapitalHouse,
+    },
+  };
+}
 
 /**
  * ⑭ 컴패니언 겸용 자산 1건 → 파트 item 4~5개.
@@ -56,6 +92,11 @@ export function buildMixedUseCompanionItems(
     rentalResidence?: { input: TransferTaxInput; onNotices: (notices: string[]) => void };
     /** 빌드 뒤 route가 카드에 덮어쓸 세대 사실(`CompanionBuildContext.mixedHouseholdFacts`) — 주 자산 · 덮어쓰지 않는 컴패니언은 undefined. */
     householdFacts?: MixedHouseholdFacts;
+    /**
+     * 연간 합산의 독립 신고 건 — 함께 양도 묶음이 아니라 겸용 엔진을 **단건과 같은 입력**으로 돌린다(부담부증여 채무 재배분·「증여세는 계약 단위 1회」 없음).
+     * `onWarnings`는 단건 겸용 결과가 보이는 고지 전부를 돌려준다.
+     */
+    standalone?: { onWarnings: (warnings: string[]) => void };
   },
 ): TransferTaxItemInput[] {
   /**
@@ -164,7 +205,7 @@ export function buildMixedUseCompanionItems(
     //   `transferType`이 부담부증여인 item만 싣는다 — info는 ④가 컴패니언·주 자산 모두 `buildBurdenedGiftInfo`로 만들고 묶음이면 override를 얹는다.
     //   증여자의 취득원인(MB-5·8·9·15가 읽는 값)은 아래 `acquisitionCause`(= item의 취득원인) 그대로다 — 단건의 `data.acquisitionCause`와 같은 출처.
     burdenedGift: companionEngine.transferType === "burdened_gift" ? companionEngine.burdenedGiftInfo : undefined,
-    burdenedGiftInBundle: companionEngine.transferType === "burdened_gift" ? true : undefined,
+    burdenedGiftInBundle: companionEngine.transferType === "burdened_gift" && !asset.standalone ? true : undefined,
     burdenedGiftAxisB: companionEngine.transferType === "burdened_gift" && asset.isAxisB === true ? true : undefined,
     acquisitionCause: companionEngine.acquisitionCause,
     // US-07 — 분양권 상속 답도 그 자산의 것이다(컴패니언 item은 상속일 때만 싣는다 — `bundled-split-helpers.ts`). 취득 원인과 함께 있어야 STEP 0.45 게이트가 카드 판정과 갈리지 않는다.
@@ -189,5 +230,6 @@ export function buildMixedUseCompanionItems(
     asset.rentalResidence?.onNotices,
     asset.onMixedSellingStd ? (price) => asset.onMixedSellingStd!(asset.assetId, price) : undefined,
     (n) => asset.onMixedSkippedDeduction?.(asset.assetId, asset.assetLabel ? `[${asset.assetLabel}] ${n}` : n),
+    asset.standalone?.onWarnings,
   );
 }

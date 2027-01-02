@@ -24,6 +24,7 @@ import { TransferStdPriceSection } from "./TransferStdPriceSection";
 import { EstimatedUnlistedBlock } from "./EstimatedUnlistedBlock";
 import type { StockTransferFormData } from "@/lib/stores/calc-wizard-stock-store";
 import { isTradingHaltMarketScopeViolation } from "@/lib/tax-engine/stock-transfer/trading-halt-market-scope";
+import { isTransferHaltMode } from "@/lib/calc/stock-acquisition-std-mode";
 
 interface Props {
   form: StockTransferFormData;
@@ -35,8 +36,8 @@ export function CarryoverDonorConversionSection({ form, onChange }: Props) {
   // 거래정지 우회(영 §165③)는 코스닥·코넥스 전용 — 단일 정본 술어
   const haltAllowed =
     isListed && !isTradingHaltMarketScopeViolation(form.marketType);
-  const haltAtTransfer =
-    haltAllowed && form.acquisitionStdMode === "halt_transfer";
+  // 「양도일만」도 분모는 보충 평가다 — 분자는 증여자 값으로 덮여 「양·취 모두」와 같다
+  const haltAtTransfer = haltAllowed && isTransferHaltMode(form.acquisitionStdMode);
 
   // ToneCard는 data-testid를 전달하지 않는다(JSX의 하이픈 속성은 타입 검사도 안 받는다) — 바깥 div에 단다
   return (
@@ -76,10 +77,10 @@ export function CarryoverDonorConversionSection({ form, onChange }: Props) {
         )}
 
         {isListed && !haltAtTransfer ? (
-          /* 코스피 등에서 남은 `halt_transfer`는 이 갈래가 아니다(④도 같은 술어로 끊는다) — 표시용으로만 정상화 */
+          /* 코스피 등에서 남은 거래정지 선택은 이 갈래가 아니다(④도 같은 술어로 끊는다) — 표시용으로만 정상화 */
           <TransferStdPriceSection
             form={
-              form.acquisitionStdMode === "halt_transfer"
+              isTransferHaltMode(form.acquisitionStdMode)
                 ? { ...form, acquisitionStdMode: "monthly_avg" }
                 : form
             }

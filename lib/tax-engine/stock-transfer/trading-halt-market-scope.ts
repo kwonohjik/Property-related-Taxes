@@ -1,3 +1,5 @@
+import { isListedStockMarket } from "./listed-stock-market";
+
 /**
  * 거래정지·관리종목 우회(영 §165③)가 적용되는 **시장 범위** — 단일 정본
  *
@@ -59,6 +61,23 @@ export function isTradingHaltMarketScopeViolation(marketType: string | undefined
   const isListed = marketType === "kospi" || marketType === "kosdaq" || marketType === "konex";
   return isListed && !isTradingHaltBypassMarket(marketType);
 }
+
+/**
+ * 「양도일만」 거래정지 — 취득 당시는 §3항 주식이 아니라 1개월 종가평균 그대로다(영 §165⑤ — 두 시점을 따로 본다).
+ * 분자(취득)는 취득일 1개월 평균, 분모(양도)만 §165④ 보충평가. `tradingHaltTransferOnly`가 없으면
+ * `tradingHaltAtTransfer`는 종전대로 양·취 모두를 뜻한다(직접 API·저장 이력).
+ */
+export function isTransferOnlyHalt(o: {
+  marketType?: string;
+  tradingHaltAtTransfer?: boolean;
+  tradingHaltTransferOnly?: boolean;
+}): boolean {
+  return isListedStockMarket(o.marketType) && o.tradingHaltAtTransfer === true && o.tradingHaltTransferOnly === true;
+}
+
+/** ⑫ 직접 API 차단 문구 — `tradingHaltTransferOnly`의 조합 규칙 */
+export const TRANSFER_ONLY_HALT_COMBINATION_MESSAGE =
+  "「양도일만 거래정지」는 코스닥·코넥스에서 양도일 거래정지를 함께 선택하고 취득일 거래정지를 선택하지 않아야 합니다 (소득세법 시행령 §165③)";
 
 /** 코스피에서 거래정지 모드를 막을 때 쓰는 공용 사유 문구 (⑤ hint · ⑧ message 공유) */
 export const TRADING_HALT_MARKET_SCOPE_MESSAGE =

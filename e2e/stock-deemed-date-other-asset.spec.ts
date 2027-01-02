@@ -13,6 +13,7 @@
 
 import { test, expect, type Page } from "@playwright/test";
 import { chooseAcqPerShare } from "./_helpers/stock-acq-input-mode";
+import { fillCombinedHolding } from "./_helpers/stock-item-fill";
 
 async function gotoStockTransferTax(page: Page) {
   await page.goto("/calc/stock-transfer-tax");
@@ -40,6 +41,7 @@ test("DD-1: 입력 날짜는 그대로 · 의제취득일은 분류로 파생 (�
 
   await page.getByPlaceholder("종목명을 입력하세요").fill("의제취득일테스트");
   await page.getByRole("radio", { name: "비상장" }).first().click();
+  await fillCombinedHolding(page);
   await fillDate(page, 0, "1984-06-01");
 
   // 비상장(§94①3호) — 의제취득일 1986.1.1. · 입력칸은 바뀌지 않는다

@@ -25,6 +25,7 @@
 import { STOCK } from "@/lib/tax-engine/legal-codes/stock";
 import { calcAcquisitionStdPerShareSupplementary } from "./stock-valuation-unlisted-single-side";
 import { evaluateMarketSample, isMarketSampleAllowedMarket } from "./stock-valuation-market-sample";
+import { scaledSalePerShare } from "./lot-sale-amount";
 import { resolveLotAcquisitionPrice } from "./stock-carryover";
 import { stockDeemedAcquisitionDate } from "./stock-deemed-acquisition-date";
 import { isSection165_4_1ReversalCorp } from "./section165-4-reversal-corp";
@@ -130,7 +131,7 @@ export function buildPreDeemedLotClause1Context(
           const std = Math.floor(trn.transferStdPricePerShare ?? 0);
           if (!(std > 0)) return undefined;
           // 환산 = 양도가 × (의제취득일 기준시가 ÷ 양도 당시 기준시가) — 1주당 floor (②와 같은 한계, 계획서 Q-3)
-          return Number((BigInt(trn.perShareTransferPrice) * BigInt(deemedStd)) / BigInt(std));
+          return scaledSalePerShare(trn, deemedStd, std);
         },
       },
       warnings,

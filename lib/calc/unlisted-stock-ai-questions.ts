@@ -96,7 +96,7 @@ export function questionText(p: PendingItem): QuestionText {
     case "J-10":
       return { title: "각 사업연도 법인세를 경정·수정신고했습니까?", detail: "상증령 §56④2가 — 경정 후 세액이 ⑧·⑨를 대신합니다" };
     case "J-11":
-      return { title: "선급비용 중 평가기준일 현재 비용으로 확정된 금액 · 예금의 경과 미수이자(장부 미계상분)·원천징수세액 상당액", detail: "상증칙 §17의2 2호 · 상증법 §63④ — 없으면 0" };
+      return { title: "선급비용 중 평가기준일 현재 비용으로 확정된 금액 · 예금의 경과 미수이자(장부 미계상분)·원천징수세액 상당액", detail: "상증칙 §17의2 2호 · 상증법 §63 예금 평가 — 없으면 0" };
     case "J-12":
       return { title: `검산이 맞지 않습니다${where(p)} — ${p.note ?? (p.quote ? `인쇄 「${p.quote}」` : "")}`, detail: "값을 고쳐 넣지 않습니다. 원본을 보고 쓸 값을 정하세요." };
     case "J-13":

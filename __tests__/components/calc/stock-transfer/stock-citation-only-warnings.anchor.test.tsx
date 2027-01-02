@@ -61,7 +61,8 @@ describe("CW-1: 정상 입력이면 경고가 없다 · 세액 불변", () => {
     ["비상장 80% 하한", { transferYearNetIncomePerShare: 100, acquisitionYearNetIncomePerShare: 100 }, 1_269_770],
     ["비상장 순자산 단독 양측", { netAssetOnlyReason: GA, acquisitionNetAssetOnlyReason: GA }, 1_267_770],
     ["비상장 순자산 단독 취득만", { acquisitionNetAssetOnlyReason: NA }, 1_638_140],
-    ["비상장 2007.2.27. 이전", PRE_2007, 1_488_000],
+    // 2015.12.31. 이전 중소기업 대주주 10% 단일세율(ST-10) — 과세표준 7,440,000
+    ["비상장 2007.2.27. 이전", PRE_2007, 744_000],
     ["취득시 장부분실 액면가", { acqFaceValueOnly: true, acqFaceValuePerShare: 5_000 }, 1_638_140],
     ["양도일 거래정지", { ...LISTED, tradingHaltAtTransfer: true }, 1_414_720],
     ["취득일 거래정지", { ...LISTED, tradingHaltAtAcquisition: true }, 1_248_800],

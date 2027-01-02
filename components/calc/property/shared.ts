@@ -15,8 +15,10 @@ import { URBAN_LAND_CATEGORY_MISSING_MESSAGE } from "@/lib/calc/property-require
 import { firstLandSplitIssue } from "@/lib/calc/property-land-split-inputs";
 import { buildingFactIssueOf } from "@/lib/calc/property-separate-requirements";
 import { demolishedFactIssueOf } from "@/lib/calc/property-separate-requirements";
+import { lowValueFactIssueOf } from "@/lib/calc/property-separate-requirements";
 import { buildPropertyTaxRequestBody, effectiveOwnershipType, isRecomputeTarget, landSplitRequired } from "./request-body";
 import { jeonseFraudInputError } from "./request-body";
+import { lowValueFormValues } from "./request-body";
 // 800줄 분리: 폼 → API 본문 변환을 request-body.ts로 이동 — 외부(테스트·API 호출) import 하위호환 re-export
 export { buildPropertyTaxRequestBody, landSplitRequired } from "./request-body";
 
@@ -159,7 +161,7 @@ export interface FormState {
   /** 주택 건축물 부분 시가표준액 — 주택 건물분 소방분(§146④ 단서) 과세표준 (주택 전용·선택) */
   housingBuildingValue: string;
   isOneHousehold: boolean;
-  /** 전세사기피해주택 재산세 경감(지방세특례제한법 §36의4②) — 주택 전용 · 토글 ON이면 전용면적·최초 성립 연도 필수 */
+  /** 전세사기피해주택 재산세 경감(지방세특례제한법 §36의4) — 주택 전용 · 토글 ON이면 전용면적·최초 성립 연도 필수 */
   isJeonseFraudVictimHouse: boolean;
   /** 전용면적(㎡) — 60 이하 50% · 초과 25% */
   jeonseFraudExclusiveArea: string;
@@ -205,6 +207,12 @@ export interface FormState {
   saDemolishedPublicUsePaid: PropertyRequirementFact;
   /** 본 경로(비철거) 건축물 허가·사용승인 칸(PSA-E3 · 영 §101① 단서 — 공장용·영업용 공통). 과세기준일 2011.6.1.~에 요구, 미선택 `""` = ⑧ 차단 + ⑫ 400, 「모름」 = 혜택 불성립 + 확인 필요 */
   saBuildingPermit: PropertyRequirementFact;
+  /** 건축물 시가표준액(원) — 영 §101①2호 나·다목 비율 판정. 비철거(공업지역 밖 공장용지 제외) · 바닥면적 밖 토지가 있을 때만 요구 */
+  saBuildingStdValue: string;
+  /** 토지 법인 소유 여부 — 2% 이상 5% 미만일 때만(2027~) */
+  saCorporateOwned: PropertyRequirementFact;
+  /** 그 건축물의 사업장 사용 여부 — 법인(또는 모름)일 때만 */
+  saUsedAsWorkplace: PropertyRequirementFact;
   /** 같은 지방자치단체 관할구역의 타 별도합산과세대상 토지 공시가액 합계(원) — 별도합산분이 있을 때만 요구. 빈칸 = 미입력(차단), 0 = 없음 (PSA-E4) */
   otherSeparateAggregateValue: string;
   /** 같은 관할구역 타 종합합산과세대상 토지 공시가액 합계(원) — 종합합산분(이관분·직접 선택)이 있을 때만 요구 */
@@ -318,6 +326,9 @@ export const INITIAL_FORM: FormState = {
   saDemolishedPublicUse: "",
   saDemolishedPublicUsePaid: "",
   saBuildingPermit: "",
+  saBuildingStdValue: "",
+  saCorporateOwned: "",
+  saUsedAsWorkplace: "",
   otherSeparateAggregateValue: "",
   otherComprehensiveValue: "",
   stSeparatedType: "",
@@ -382,7 +393,7 @@ export function validateStep(step: number, form: FormState): string | null {
       parseAmount(form.housingBuildingValue) === null
     )
       return "주택 건축물 부분 시가표준액을 올바른 금액으로 입력하세요.";
-    // 전세사기피해주택 재산세 경감(§36의4②): 토글 ON이면 전용면적·최초 성립 연도 필수 — ④와 같은 술어(주택일 때만)
+    // 전세사기피해주택 재산세 경감(§36의4): 토글 ON이면 전용면적·최초 성립 연도 필수 — ④와 같은 술어(주택일 때만)
     const jeonseFraudError = jeonseFraudInputError(form);
     if (jeonseFraudError) return jeonseFraudError;
 
@@ -487,6 +498,9 @@ export function validateStep(step: number, form: FormState): string | null {
           buildingFloorArea: parseDecimal(form.saBuildingFloorArea) || undefined,
         });
         if (buildingIssue) return buildingIssue.message;
+        // 영 §101①2호 나·다목 — ⑫와 같은 `propertyLowValueFactIssue`
+        const lowValueIssue = lowValueFactIssueOf(lowValueFormValues(form));
+        if (lowValueIssue) return lowValueIssue.message;
       }
     }
     if (form.landTaxType === "separated") {
@@ -505,10 +519,10 @@ export function validateStep(step: number, form: FormState): string | null {
       if (form.stSeparatedType === "factory" && !form.stFactoryLocation)
         return "공장 입지 유형을 선택하세요.";
       // 「지방세법 시행령」 §102①1호는 §101①1호 각 목(읍·면·산업단지·공업지역)으로 한정한다.
-      // 그 밖의 시지역 공장용지는 §101①1호 본문 → 별도합산이다(2026-08-06 정정).
+      // 읍·면지역·산업단지·공업지역 밖의 공장용지는 §101①1호 본문 → 별도합산이다(2026-08-06 정정).
       // 엔진도 이 경우 분리과세 비해당으로 throw한다 — 여기서 먼저 막아 같은 판정을 유지한다.
       if (form.stSeparatedType === "factory" && form.stFactoryLocation === "urban")
-        return "그 밖의 시지역 공장용지는 분리과세가 아닙니다 — 「토지 과세 유형」을 별도합산으로 선택하세요.";
+        return "읍·면지역, 산업단지, 공업지역이 아닌 그 밖의 지역의 공장용지는 분리과세가 아닙니다 — 「토지 과세 유형」을 별도합산으로 선택하세요.";
       // §102①1호은 "공장입지기준면적 **범위의** 토지"로 한정한다 — 범위를 모르면 대상 판정이
       // 불가능하다. 엔진도 미입력 시 던지므로 여기서 먼저 막아 같은 판정을 유지한다(⑧).
       // 단서(허가·사용승인 미이행)에 해당하면 면적과 무관하게 제외이므로 면적을 묻지 않는다.

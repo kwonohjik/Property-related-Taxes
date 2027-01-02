@@ -21,6 +21,7 @@ import { Frac } from "@/components/calc/results/shared/FormulaParts";
 import { stockValuationBasisLines } from "@/components/calc/results/shared/stock-valuation-basis-lines";
 import { STX_CUTOFF_DATE } from "@/lib/tax-engine/data/securities-transaction-tax-rates";
 import { progressiveBasisLabel } from "@/components/calc/stock-transfer/StockFilingFormLabels";
+import { isMixedRateHolding } from "@/components/calc/stock-transfer/StockFilingFormLabels";
 import type { StockTransferAggregateResult } from "@/lib/tax-engine/stock-transfer/stock-transfer-aggregate";
 import { sumBasicDeductionByGroup } from "@/lib/tax-engine/stock-transfer/stock-basic-deduction-total";
 
@@ -67,11 +68,13 @@ export function EstimatedValuationBreakdown({ result }: { result: StockTransferR
 
   const isTradingHaltBypass = result.appliedRules?.includes("거래정지우회");
   const isHaltAcquisition = detail.method === "halt_acquisition_conversion";
+  // 양도일만 거래정지 — 분모만 보충평가, 분자는 취득 당시 1개월 종가평균(ST-15)
+  const isHaltTransferOnly = detail.method === "halt_transfer_conversion";
   // 제목 근거는 환산 경로별로 다르다 — §165⑤는 «취득 당시 비상장 · 양도 당시 코스닥·코넥스 상장» 환산에만 해당한다
   const titleCitation =
     detail.method === "post_listing_conversion"
       ? "소령 §165⑤"
-      : isHaltAcquisition
+      : isHaltAcquisition || isHaltTransferOnly
         ? "소령 §165③·§165④"
         : detail.method === "monthly_avg_listed"
           ? "소득세법 §99①3호 · 소령 §176의2②1호"
@@ -84,7 +87,13 @@ export function EstimatedValuationBreakdown({ result }: { result: StockTransferR
       <p className="font-semibold text-amber-800 text-sm dark:text-amber-200">
         환산취득가 산식 분해 ({titleCitation})
       </p>
-      {isTradingHaltBypass && (
+      {isHaltTransferOnly && (
+        <p className="text-xs text-rose-700 dark:text-rose-300">
+          양도일 거래정지·관리종목 — 양도 당시 기준시가만 비상장 보충 평가(§165④)로 산정했습니다
+          (취득 당시는 1개월 종가평균).
+        </p>
+      )}
+      {isTradingHaltBypass && !isHaltTransferOnly && (
         <p className="text-xs text-rose-700 dark:text-rose-300">
           양도일 거래정지·관리종목 — 소령 §165③에 따라 1개월 종가평균 대신 비상장 보충 평가(§165④)로 환산했습니다.
         </p>
@@ -140,8 +149,9 @@ export function EstimatedValuationBreakdown({ result }: { result: StockTransferR
             </p>
           </>
         )}
+        {isHaltTransferOnly && <HaltTransferOnlyFormula result={result} />}
         {/* 취득일 거래정지·취득 후 상장·장부분실 액면가는 각자의 산식 줄이 평가 방법을 이미 보여 준다 */}
-        {(detail.method === "weighted_avg" || detail.method === "net_asset_only") &&
+        {(detail.method === "weighted_avg" || detail.method === "net_asset_only" || isHaltTransferOnly) &&
           stockValuationBasisLines(result, { includeFloor: false }).map((line) => <p key={line}>{line}</p>)}
         {result.estimatedBase !== undefined && (
           <p>
@@ -187,6 +197,49 @@ export function EstimatedValuationBreakdown({ result }: { result: StockTransferR
         <SwapComparisonBlock result={result} />
       )}
     </div>
+  );
+}
+
+/** 양도일만 거래정지 — 분자(1개월 평균)·분모(보충평가)·환산취득가. 분모가 0 이하면 echo가 없어 그리지 않는다 */
+function HaltTransferOnlyFormula({ result }: { result: StockTransferResult }) {
+  const d = result.valuationDetail;
+  if (!d || d.conversionAcqStdPerShare === undefined || d.conversionTransferStd === undefined) return null;
+  const isWeighted = !d.netAssetOnlyReason && d.section165_4Model !== "max";
+  const weighted = isWeighted ? (
+    <>
+      <Frac
+        top={
+          <>
+            순손익가치 {fmt(d.niPerShare ?? 0)} × {d.isHeavyRE ? 2 : 3} + 순자산가치 {fmt(d.naPerShare ?? 0)} ×{" "}
+            {d.isHeavyRE ? 3 : 2}
+          </>
+        }
+        bottom="5"
+      />{" "}
+      ={" "}
+    </>
+  ) : null;
+  const floored = d.netAssetFloorApplied;
+
+  return (
+    <>
+      <p>취득 당시 1개월 종가평균 (1주당) = {fmt(d.conversionAcqStdPerShare)}</p>
+      {/* 80% 하한이 걸리면 가중평균과 평가액이 다르다 — 두 줄로 나누고 하한 안내는 아래 공통 줄이 한다 */}
+      {floored && isWeighted && (
+        <p>
+          양도 당시 순손익·순자산 가중평균 (1주당) = {weighted}
+          {fmt(d.weightedAvgPerShare ?? 0)}
+        </p>
+      )}
+      <p>
+        양도 당시 보충평가액 (1주당) = {!floored && weighted}
+        {fmt(d.conversionTransferStd)}
+      </p>
+      <p>
+        환산취득가액 = 양도가액 × <Frac top="취득 당시 1개월 종가평균" bottom="양도 당시 보충평가액" /> ={" "}
+        <strong>{fmt(result.ownAcquisitionPrice ?? result.acquisitionPrice)}</strong>
+      </p>
+    </>
   );
 }
 
@@ -566,22 +619,59 @@ export function DeterminedTaxRows({
   foreignCredit,
   electronicFilingCredit,
   penalty,
+  manualPenalty,
   finalTax,
 }: {
   foreignCredit: number;
   electronicFilingCredit: number;
   penalty: number;
+  /** 가산세에 직접 입력(Q-12)이 있다 — 0이어도 행을 둔다(「핵심 결과」만 인쇄해도 표시가 남는다) */
+  manualPenalty?: boolean;
   finalTax: number;
 }) {
-  if (foreignCredit <= 0 && electronicFilingCredit <= 0 && penalty <= 0) return null;
+  if (foreignCredit <= 0 && electronicFilingCredit <= 0 && penalty <= 0 && !manualPenalty) return null;
   return (
     <>
       {foreignCredit > 0 && <ResultRow label="△ 외국납부세액공제 (소득세법 §118의6①1호)" value={-foreignCredit} />}
       {electronicFilingCredit > 0 && (
         <ResultRow label={`△ 전자신고 세액공제 (${STOCK.ELECTRONIC_FILING_CREDIT})`} value={-electronicFilingCredit} />
       )}
-      {penalty > 0 && <ResultRow label="＋ 가산세 (신고불성실·납부지연)" value={penalty} />}
+      {(penalty > 0 || manualPenalty) && (
+        <ResultRow label={manualPenalty ? "＋ 가산세 (직접 입력 포함)" : "＋ 가산세 (신고불성실·납부지연)"} value={penalty} />
+      )}
       <ResultRow label="결정세액 (10원 미만 절사)" value={finalTax} highlight />
+    </>
+  );
+}
+
+// ── MajorFlatRateBasisLines ──
+
+/** 산출세액 아래 — 2019.12.31. 이전 양도의 대주주 단일세율 근거(ST-10 · Q-5). 같은 근거는 한 번만 */
+export function MajorFlatRateBasisLines({ items }: { items: StockTransferResult[] }) {
+  const lines = [
+    ...new Set(
+      items.flatMap((r) =>
+        r.majorFlatRate
+          ? [
+              `${r.majorFlatRate.rate * 100}% — ${r.majorFlatRate.basis}` +
+                // 매수 건이 1년 미만·이상으로 섞이면 세율이 둘이다(§104①11호 가목 1)의 30%)
+                (isMixedRateHolding(r) ? " · 1년 미만 보유분은 30%" : ""),
+            ]
+          : [],
+      ),
+    ),
+  ];
+  return (
+    <>
+      {lines.map((line) => (
+        <p
+          key={line}
+          data-testid="major-flat-rate-basis"
+          className="px-4 py-2 text-caption text-slate-600 dark:text-slate-400"
+        >
+          적용 세율 {line}
+        </p>
+      ))}
     </>
   );
 }
@@ -613,10 +703,12 @@ export function StockAggregateResultTable({ aggregate }: { aggregate: StockTrans
           value={a.totalCalculatedTax}
           highlight
         />
+        <MajorFlatRateBasisLines items={a.items} />
         <DeterminedTaxRows
           foreignCredit={foreignCredit}
           electronicFilingCredit={a.electronicFilingCredit}
           penalty={a.totalUnderReportPenalty + a.totalLatePaymentPenalty}
+          manualPenalty={a.manualPenalty !== undefined}
           finalTax={a.totalFinalTax}
         />
         <ResultRow label="지방소득세" value={a.totalLocalIncomeTax} />

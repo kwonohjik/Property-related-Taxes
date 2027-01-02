@@ -11,6 +11,7 @@
  *   R-3 외국납부세액 안분 echo
  *   R-4 전역 입력 결과(echo 없음)는 종전 라벨 그대로 · 섹션 없음
  *   R-5 사이드바 — 하락분 합 줄(엔진 echo)
+ *   R-6 2026 이전 출국 종목별(ST-66) — 「1호」·「구분」 표현이 없다 (2027 이후에는 있다)
  */
 
 import "fake-indexeddb/auto";
@@ -137,5 +138,43 @@ describe("R-5 사이드바 (⑥)", () => {
     });
     render(<StockSidebar currentStep={1} onStepClick={() => {}} />);
     expect(screen.queryByText("실제 양도 하락분 (종목별 합)")).toBeNull();
+  });
+});
+
+describe("R-6 2026 이전 출국 — 종목별 결과에는 호·구분 표현이 없다", () => {
+  // 코스닥 10,000주 · 취득 20,000 · 시가 60,000 → 과세표준 397,500,000 · 산출세액 84,375,000. 1,000주만 40,000에 양도 → 조정공제 5,000,000
+  const sold = (etDepartureDate: string) =>
+    resultOf(
+      exitForm({
+        etDepartureDate,
+        etActualTransferMode: "per_holding",
+        etHoldings: [
+          H1({
+            perShareAcquisitionPrice: "20,000",
+            departureDayMarketPrice: "60,000",
+            actualTransfer: exitActual({ shareCount: "1,000", pricePerShare: "40,000" }),
+          }),
+        ],
+      }),
+    );
+
+  it("2026-04-10 출국", () => {
+    const r = sold("2026-04-10");
+    expect(r.adjustmentDeduction).toBe(5_000_000);
+    const out = html(<ExitTaxResultCard result={r} />);
+    expect(out).toContain('data-testid="exit-actual-bucket-clause1"');
+    expect(out).toContain("조정공제 (§118의12①) = 산출세액 − (과세표준 − 실제 양도 하락분 합)에 대한 산출세액");
+    expect(out).toContain("조정공제 = 산출세액 − (과세표준 − 하락분 합)에 대한 산출세액 (§118의12①)");
+    expect(out).toContain("양도가액 하락분 (양도한 종목의 하락분 합)");
+    expect(out).toContain("79,375,000");
+    expect(out).not.toContain("1호");
+    expect(out).not.toContain("구분");
+  });
+
+  it("2027-01-01 출국은 구분 표현을 유지한다", () => {
+    const out = html(<ExitTaxResultCard result={sold("2027-01-01")} />);
+    expect(out).toContain("§118의11 1호");
+    expect(out).toContain("조정공제 (§118의12①) = 세율 구분별 조정공제의 합");
+    expect(out).toContain("세율 구분별 조정공제 = 구분 산출세액 − (구분 과세표준 − 구분 하락분)에 대한 산출세액");
   });
 });

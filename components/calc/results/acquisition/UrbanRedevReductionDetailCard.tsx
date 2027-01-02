@@ -11,7 +11,7 @@ const won = (n: number) => n.toLocaleString("ko-KR");
 const AMOUNT_CLS = "text-right font-mono tabular-nums whitespace-nowrap";
 
 const ROUTE_LABEL: Record<UrbanRedevRoute, string> = {
-  current: "현행 §74④⑤",
+  current: "현행 §74④⑤⑥",
   legacy_a: "종전 규정 — 사업시행계획 인가 2020.1.1. 전 (종전 §74①·③)",
   legacy_bc: "종전 규정 — 재개발 소유자 (종전 §74①② + 종전 ⑤3호)",
 };
@@ -19,6 +19,7 @@ const CLAUSE_LABEL: Record<UrbanRedevClause, string> = {
   developer_site: "시행자 대지조성 취득",
   developer_reserved: "시행자 체비지·보류지 취득",
   developer_plan_house: "시행자 관리처분계획 주택 취득",
+  developer_compulsory: "시행자 협의·수용·매도청구 취득",
   owner: "정비구역지정 고시일 현재 소유자",
 };
 
@@ -31,7 +32,7 @@ export function UrbanRedevReductionDetailCard({ detail, stacked }: { detail: Urb
   const split = detail.exemptTax !== undefined;
   return (
     <div data-testid="urban-redev-reduction-detail">
-      <ToneCard tone="violet" title="주거환경개선·재개발 감면 (지특법 §74④⑤)" bodyClassName="space-y-1 text-sm">
+      <ToneCard tone="violet" title="주거환경개선·재개발 감면 (지특법 §74④⑤⑥)" bodyClassName="space-y-1 text-sm">
       <div className="space-y-1 text-muted-foreground text-xs">
         {detail.isEligible ? (
           <>

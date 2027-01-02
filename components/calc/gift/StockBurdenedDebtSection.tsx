@@ -25,7 +25,7 @@ import { useState } from "react";
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { BurdenedGiftStockTransferTaxInput } from "@/lib/tax-engine/types/inheritance-gift-estate.types";
 import { CurrencyInput, parseAmount } from "@/components/calc/inputs/CurrencyInput";
-import { DecimalInput } from "@/components/calc/inputs/DecimalInput";
+import { PercentNumberInput } from "@/components/calc/gift/PercentNumberInput";
 import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
@@ -34,6 +34,12 @@ import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { computeAutoIsMajor } from "@/components/calc/stock-transfer/major-sync";
 import { getMajorShareholderThreshold } from "@/lib/tax-engine/stock-transfer/stock-rate-tables";
+import { requiresAggregatedHolding } from "@/lib/tax-engine/stock-transfer/aggregated-holding-scope";
+import { toOptionalDate } from "@/lib/api/date-coerce";
+import {
+  AGGREGATED_VALUE_HINT,
+  MIDYEAR_ACQUISITION_HINT,
+} from "@/components/calc/stock-transfer/holding-ratio-hints";
 import { resolveBurdenedGiftJudgmentDate } from "@/lib/calc/gift-burdened-transfer-api";
 import { Frac } from "@/components/calc/results/shared/FormulaParts";
 import { StockBurdenedUnlistedValuationBlock } from "@/components/calc/gift/StockBurdenedUnlistedValuationBlock";
@@ -150,6 +156,44 @@ export function StockBurdenedDebtSection({
   };
 
   if (mode !== "gift") return null;
+
+  /** ST-03 — 비상장·2022.12.31. 이전 상장 증여는 토글 없이 합산한다(엔진·⑧과 같은 술어) */
+  const aggregation = requiresAggregatedHolding(bgt?.marketType ?? "", toOptionalDate(transferDate));
+
+  const combinedFields = (
+    <div className="space-y-3">
+      <FieldCard
+        label="합산 소유주식의 비율"
+        unit="%"
+        required={aggregation}
+        hint={`본인+기타주주 합계 지분율. ${aggregation ? `${AGGREGATED_VALUE_HINT} ` : ""}${MIDYEAR_ACQUISITION_HINT}`}
+      >
+        <PercentNumberInput
+          data-testid={`stock-bg-combined-ratio-${item.id}`}
+          value={bgt?.combinedShareRatioPercent}
+          onChange={(v) => setBgtWithMajorSync({ combinedShareRatioPercent: v })}
+        />
+      </FieldCard>
+      <FieldCard
+        label="합산 시가총액"
+        unit="원"
+        required={aggregation}
+        hint={`본인+기타주주 합계 시가총액.${aggregation ? ` ${AGGREGATED_VALUE_HINT}` : ""}`}
+      >
+        <CurrencyInput
+          label="합산 시가총액"
+          value={bgt?.combinedMarketCap != null ? String(bgt.combinedMarketCap) : ""}
+          // 0도 입력값이다 — 빈 칸만 미입력(⑧이 막는다)
+          onChange={(v) =>
+            setBgtWithMajorSync({ combinedMarketCap: v === "" ? undefined : parseAmount(v) })
+          }
+          hideLabel
+          hideUnit
+          data-testid={`stock-bg-combined-cap-${item.id}`}
+        />
+      </FieldCard>
+    </div>
+  );
 
   return (
     <ToggleCard
@@ -428,7 +472,7 @@ export function StockBurdenedDebtSection({
               <ToggleCard
                 tone="amber"
                 title="중소기업의 주식등 (§104①11)"
-                description="비대주주는 중소 10% / 그 밖 20%(나목), 대주주는 1년 미만 보유 시 중소가 아니면 30%(가목1)로 갈립니다."
+                description="비대주주는 중소 10% / 그 밖 20%(나목), 대주주는 1년 미만 보유 시 중소가 아니면 30%(가목1)로 갈립니다. 중소기업 여부는 직전 사업연도 종료일 현재(신설법인은 증여일) 중소기업기본법 §2로 판단합니다."
                 checked={bgt?.isSmallMediumEnterprise === true}
                 onCheckedChange={(v) => setBgt({ isSmallMediumEnterprise: v || undefined })}
                 data-testid="bg-stock-sme-toggle"
@@ -472,21 +516,12 @@ export function StockBurdenedDebtSection({
                   <FieldCard
                     label="본인 소유주식의 비율"
                     unit="%"
-                    hint="판정 기준일 현재 본인 단독 지분율. 예: 1.5 (= 1.5%)"
+                    hint={`판정 기준일 현재 본인 단독 지분율. 예: 1.5 (= 1.5%). ${MIDYEAR_ACQUISITION_HINT}`}
                   >
-                    <DecimalInput
+                    <PercentNumberInput
                       data-testid={`stock-bg-self-ratio-${item.id}`}
-                      value={
-                        bgt?.selfShareRatioPercent != null
-                          ? String(bgt.selfShareRatioPercent)
-                          : ""
-                      }
-                      onChange={(v) =>
-                        setBgtWithMajorSync({
-                          selfShareRatioPercent: v === "" ? undefined : Number(v),
-                        })
-                      }
-                      unit="%"
+                      value={bgt?.selfShareRatioPercent}
+                      onChange={(v) => setBgtWithMajorSync({ selfShareRatioPercent: v })}
                     />
                   </FieldCard>
 
@@ -507,49 +542,29 @@ export function StockBurdenedDebtSection({
                     />
                   </FieldCard>
 
-                  <ToggleCard
-                    tone="amber"
-                    size="sm"
-                    title="본인+특수관계인 지분 합계가 최대주주 (§157①1호 단서)"
-                    description="ON이면 합산 지분율·시가총액도 판정에 들어갑니다."
-                    checked={bgt?.isLargestShareholderGroup ?? false}
-                    onCheckedChange={(v) =>
-                      setBgtWithMajorSync({ isLargestShareholderGroup: v || undefined })
-                    }
-                  >
-                    <div className="space-y-3">
-                      <FieldCard label="합산 소유주식의 비율" unit="%" hint="본인+기타주주 합계 지분율.">
-                        <DecimalInput
-                          data-testid={`stock-bg-combined-ratio-${item.id}`}
-                          value={
-                            bgt?.combinedShareRatioPercent != null
-                              ? String(bgt.combinedShareRatioPercent)
-                              : ""
-                          }
-                          onChange={(v) =>
-                            setBgtWithMajorSync({
-                              combinedShareRatioPercent: v === "" ? undefined : Number(v),
-                            })
-                          }
-                          unit="%"
-                        />
-                      </FieldCard>
-                      <FieldCard label="합산 시가총액" unit="원" hint="본인+기타주주 합계 시가총액.">
-                        <CurrencyInput
-                          label="합산 시가총액"
-                          value={
-                            bgt?.combinedMarketCap != null ? String(bgt.combinedMarketCap) : ""
-                          }
-                          onChange={(v) =>
-                            setBgtWithMajorSync({ combinedMarketCap: parseAmount(v) || undefined })
-                          }
-                          hideLabel
-                          hideUnit
-                          data-testid={`stock-bg-combined-cap-${item.id}`}
-                        />
-                      </FieldCard>
+                  {aggregation ? (
+                    <div data-testid={`stock-bg-aggregated-${item.id}`} className="space-y-2">
+                      <p className="text-caption text-amber-700 dark:text-amber-400">
+                        {bgt?.marketType === "unlisted"
+                          ? "비상장 주식은 최대주주가 아니어도 특수관계인 지분을 합산합니다(영 §167의8①2호)."
+                          : "2022.12.31. 이전 양도는 최대주주가 아니어도 특수관계인 지분을 합산합니다."}
+                      </p>
+                      {combinedFields}
                     </div>
-                  </ToggleCard>
+                  ) : (
+                    <ToggleCard
+                      tone="amber"
+                      size="sm"
+                      title="본인+특수관계인 지분 합계가 최대주주 (§157①1호 단서)"
+                      description="ON이면 합산 지분율·시가총액도 판정에 들어갑니다."
+                      checked={bgt?.isLargestShareholderGroup ?? false}
+                      onCheckedChange={(v) =>
+                        setBgtWithMajorSync({ isLargestShareholderGroup: v || undefined })
+                      }
+                    >
+                      {combinedFields}
+                    </ToggleCard>
+                  )}
 
                   {threshold && (
                     <div
@@ -565,7 +580,8 @@ export function StockBurdenedDebtSection({
                           ? "해당 없음"
                           : `${(threshold.marketCapThreshold / 100_000_000).toLocaleString("ko-KR")}억원`}
                       </strong>{" "}
-                      ({threshold.ruleSource}) → 현재 입력은{" "}
+                      ({threshold.ruleSource}){" "}
+                      → 현재 입력은{" "}
                       <strong>{autoIsMajor ? "대주주" : "대주주 아님"}</strong>
                     </div>
                   )}

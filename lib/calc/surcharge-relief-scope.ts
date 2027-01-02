@@ -11,6 +11,7 @@ import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
 import { toOptionalDate } from "@/lib/api/date-coerce";
 import { isPublicRentalLandRetroPeriod } from "@/lib/tax-engine/public-rental-land-reduction";
 import { extendedFilingDeadline, getFilingDeadline, isAllBurdenedGift } from "./filing-deadline";
+import { localFiledFrom2027Text } from "./local-filed-from-2027-notice";
 import { isRetroSurchargeReliefPeriod, isSurchargeReliefPeriod, type SurchargeReliefAnswer } from "@/lib/tax-engine/data/multi-house-surcharge-rate-history";
 
 /**
@@ -106,13 +107,28 @@ export function filedFrom2027NoAnswerNotice(form: TransferFormData): string | un
   );
 }
 
+/**
+ * A-6 — 국세 「아니오」인데 지방소득세 예정신고기한이 2027년이면 알린다(세액 불변 · ⑧은 막지 않는다). 주택 답이 모두 「아니오」면 해당 없다.
+ * 부담부증여 자산이 있으면 3개월 기한(2026.8.1.부터 해당)을 쓴다.
+ */
+export function localFiledFrom2027Notice(form: TransferFormData): string | undefined {
+  if (form.filedFrom2027 !== "no" || form.amendmentMode || !asksFiledFrom2027(form)) return undefined;
+  if (surchargeReliefAssetIndexes(form).every((i) => form.assets[i].surchargeReliefHouse === "no")) return undefined;
+  return localFiledFrom2027Text(form.transferDate, form.assets.some((a) => a.transferType === "burdened_gift"));
+}
+
+/** 결과 화면 줄 · PDF가 싣는 신고 시기 안내. 국세 답을 「예」로 바꾸라는 안내가 있으면 지방 안내는 따로 싣지 않는다. */
+export function filedFrom2027ResultNotice(form: TransferFormData): string | undefined {
+  return filedFrom2027NoAnswerNotice(form) ?? localFiledFrom2027Notice(form);
+}
+
 export const FILED_FROM_2027_ANSWER_TITLE = "신고 시기 답 — 확인 필요";
 
 /** PDF에 싣는 위 고지 — 건(다건은 건마다 label)별. 줄이 없는 건은 뺀다. */
 export type FiledFrom2027PdfNoteLine = { label?: string; text: string };
 export function filedFrom2027PdfNotes(items: { form: TransferFormData | null | undefined; label?: string }[]): FiledFrom2027PdfNoteLine[] {
   return items.flatMap(({ form, label }) => {
-    const text = form ? filedFrom2027NoAnswerNotice(form) : undefined;
+    const text = form ? filedFrom2027ResultNotice(form) : undefined;
     return text ? [{ label, text }] : [];
   });
 }

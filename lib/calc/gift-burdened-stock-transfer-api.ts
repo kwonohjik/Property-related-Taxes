@@ -17,6 +17,8 @@ import { extractShares } from "@/lib/calc/stock-valuation-tool";
 import { resolveUnlistedDisplayMode } from "@/lib/tax-engine/valuation/resolve-estate-item-value";
 import { getFilingDeadline } from "@/lib/calc/filing-deadline";
 import { resolveActiveUnlistedValuation } from "@/lib/calc/unlisted-valuation-mode";
+import { toOptionalDate } from "@/lib/api/date-coerce";
+import { usesCombinedHolding } from "@/lib/tax-engine/stock-transfer/aggregated-holding-scope";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // § 4. 주식 부담부증여 body 구성 (순수 함수)
@@ -134,6 +136,12 @@ export function buildGiftStockBurdenedTransferBody(
   const transferDate = form.giftDate ?? "";
 
   const priorYearEnd = resolveBurdenedGiftJudgmentDate(bgt, transferDate);
+  // 합산 칸이 숨은 상태면 남은 값을 보내지 않는다(⑤ 표시 조건과 같은 술어)
+  const combinedUsed = usesCombinedHolding(
+    bgt.isLargestShareholderGroup,
+    bgt.marketType,
+    toOptionalDate(transferDate),
+  );
 
   // §105①3호 — 부담부증여의 채무액 부분은 「양도일이 속하는 달의 말일부터 3개월」(2017.1.1. 전 증여는 종전 2호).
   // 기한 내 신고를 전제한 값이다(filingViolation="none"과 짝) — 지연 가산세가 붙지 않는다.
@@ -182,8 +190,8 @@ export function buildGiftStockBurdenedTransferBody(
     selfShareRatio: (bgt.selfShareRatioPercent ?? 0) * 0.01,
     selfMarketCap: bgt.selfMarketCap ?? 0,
     isLargestShareholderGroup: bgt.isLargestShareholderGroup ?? false,
-    combinedShareRatio: (bgt.combinedShareRatioPercent ?? 0) * 0.01,
-    combinedMarketCap: bgt.combinedMarketCap ?? 0,
+    combinedShareRatio: combinedUsed ? (bgt.combinedShareRatioPercent ?? 0) * 0.01 : 0,
+    combinedMarketCap: combinedUsed ? (bgt.combinedMarketCap ?? 0) : 0,
     priorYearEndDate: priorYearEnd,
 
     // 분류 플래그
@@ -198,7 +206,6 @@ export function buildGiftStockBurdenedTransferBody(
     // 위 분류 플래그가 전부 false라 애초에 기타자산으로 분류되지도 않는다.
     isSmallMediumEnterprise: bgt.isSmallMediumEnterprise ?? false,
     isMidsizeEnterprise: false,
-    isListedSmallShareholder: false,
     isVentureCompany: false,
     isKOTCTrading: false,
 

@@ -15,11 +15,18 @@
  *    화면 인용에서 되살리지 말 것. 계획서 foreign-stock-94-1-3-da-statute-track.plan.md
  */
 
+import type { ReactNode } from "react";
 import type { ForeignStockResult } from "@/lib/tax-engine/stock-transfer/types/foreign-stock.types";
 import { fmtRate, fxFormula } from "@/components/calc/foreign/fx-formula";
 import { STOCK_FOREIGN } from "@/lib/tax-engine/legal-codes/stock";
 import { TRANSFER_FOREIGN_RE } from "@/lib/tax-engine/legal-codes/transfer-foreign-realestate";
 import { StockCarryoverComparisonCard } from "@/components/calc/results/StockCarryoverComparisonCard";
+import { StockLateFilingLines } from "@/components/calc/results/StockLateFilingLines";
+import { StockManualPenaltyBadge } from "@/components/calc/results/StockManualPenaltyLines";
+import { StockManualFilingAutoLines } from "@/components/calc/results/StockManualPenaltyLines";
+import { StockManualLateAutoLines } from "@/components/calc/results/StockManualPenaltyLines";
+import { STOCK_MANUAL_PENALTY_NOT_LIABLE_NOTICE } from "@/lib/tax-engine/stock-transfer/stock-filing-unit";
+import { CalculationWarningsCard } from "@/components/calc/results/shared/CalculationWarningsCard";
 
 interface ForeignStockResultCardProps {
   result: ForeignStockResult;
@@ -42,15 +49,18 @@ function Row({
   sub,
   highlight,
   indent,
+  testId,
 }: {
-  label: string;
+  label: ReactNode;
   value: string | number;
-  sub?: string;
+  sub?: ReactNode;
   highlight?: boolean;
   indent?: boolean;
+  testId?: string;
 }) {
   return (
     <div
+      data-testid={testId}
       className={`flex items-start justify-between py-1.5 ${
         indent ? "pl-4" : ""
       } ${highlight ? "font-semibold text-sky-800 dark:text-sky-200" : "text-slate-700 dark:text-slate-300"}`}
@@ -157,6 +167,11 @@ export function ForeignStockResultCard({ result, stockName }: ForeignStockResult
           {result.ineligibleReason ?? "국내 거주 기간이 5년 미만이어서 §118의2에 따라 납세의무가 없습니다."}
         </p>
         <p className="text-xs text-amber-700 mt-2 dark:text-amber-400">세액: 0</p>
+        {result.warnings?.includes(STOCK_MANUAL_PENALTY_NOT_LIABLE_NOTICE) && (
+          <p className="text-xs text-amber-700 mt-1 leading-relaxed dark:text-amber-300">
+            {STOCK_MANUAL_PENALTY_NOT_LIABLE_NOTICE}
+          </p>
+        )}
       </div>
     );
   }
@@ -334,22 +349,57 @@ export function ForeignStockResultCard({ result, stockName }: ForeignStockResult
           국외주식은 §118의8의 적용대상이 아니다.
           종전에는 국외 경로에 신고축이 아예 없어 가산세가 통째로 빠졌다.
         */}
-        {(result.underReportPenalty ?? 0) > 0 && (
+        {result.manualPenalty?.filing && (
+          <>
+            <Divider />
+            <Row
+              testId="stock-penalty-manual-filing"
+              label={
+                <>
+                  신고불성실 가산세
+                  <StockManualPenaltyBadge />
+                </>
+              }
+              value={result.underReportPenalty ?? 0}
+              sub={<StockManualFilingAutoLines filing={result.manualPenalty.filing} />}
+              indent
+            />
+          </>
+        )}
+        {!result.manualPenalty?.filing && (result.underReportPenalty ?? 0) > 0 && (
           <>
             <Divider />
             <Row
               label="신고불성실 가산세 (국세기본법 §47조의2·§47조의3)"
               value={result.underReportPenalty!}
               sub={
-                result.penaltyBase !== undefined
-                  ? `기준금액 ${fmt(result.penaltyBase)} (과소신고납부세액등) × 가산세율`
-                  : undefined
+                <>
+                  {result.penaltyBase !== undefined &&
+                    ((result.lateFilingReductionRate ?? 0) > 0
+                      ? `기준금액 ${fmt(result.penaltyBase)} (무신고납부세액) × 가산세율 = ${fmt(result.grossFilingPenalty ?? 0)}`
+                      : `기준금액 ${fmt(result.penaltyBase)} (과소신고납부세액등) × 가산세율`)}
+                  <StockLateFilingLines echo={result} />
+                </>
               }
               indent
             />
           </>
         )}
-        {(result.latePaymentPenalty ?? 0) > 0 && (
+        {result.manualPenalty?.late && (
+          <Row
+            testId="stock-penalty-manual-late"
+            label={
+              <>
+                납부지연 가산세
+                <StockManualPenaltyBadge />
+              </>
+            }
+            value={result.latePaymentPenalty ?? 0}
+            sub={<StockManualLateAutoLines late={result.manualPenalty.late} />}
+            indent
+          />
+        )}
+        {!result.manualPenalty?.late && (result.latePaymentPenalty ?? 0) > 0 && (
           <Row
             label="납부지연 가산세 (국세기본법 §47조의4)"
             value={result.latePaymentPenalty!}
@@ -401,6 +451,8 @@ export function ForeignStockResultCard({ result, stockName }: ForeignStockResult
             excludedTotalTax: result.carryoverComparison?.excludedTotalTax ?? 0,
             donorCapexIncluded: carryoverDonorCapex,
             giftTaxIncluded: carryoverGiftTax,
+            figures: result.carryoverComparisonFigures,
+            filingUnitCount: result.carryoverFilingUnitCount,
           }}
           foreignCarryover={{
             donorAcquisitionPriceKrw: result.carryoverDonorAcquisitionPriceKrw,
@@ -421,6 +473,8 @@ export function ForeignStockResultCard({ result, stockName }: ForeignStockResult
           ))}
         </div>
       )}
+
+      <CalculationWarningsCard lawChangeNotices={result.lawChangeNotices} />
 
       {/* 적용 법령 배지 */}
       {result.appliedRules.length > 0 && (

@@ -190,7 +190,7 @@ describe("⑩ — 요구된 칸이 비면 400(⑧과 같은 문구) · 요구되
   });
 
   it("철거 OFF — 철거 칸이 와도 무시(요구 0 · 판정 불변)", async () => {
-    const off = { ...BUILDING, demolished: false, demolishedDate: undefined, demolishedPermit: "no", demolishedKind: "house", buildingPermit: "yes" };
+    const off = { ...BUILDING, demolished: false, demolishedDate: undefined, demolishedPermit: "no", demolishedKind: "house", buildingPermit: "yes", buildingStandardValue: 500_000_000 };
     const r = await post(land(off));
     expect(r.status).toBe(200);
     expect(r.json.data.determinedTax).toBe(430_000);

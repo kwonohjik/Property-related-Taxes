@@ -50,7 +50,8 @@ it.each([
 
 it("숨은 칸에 남은 값은 보내지 않는다", () => {
   expect(sent(car({ hasOverseasHeir: true }))).toEqual(["scrapped_after", "2026-09-30", true]);
-  expect(sent(car({ inheritedVehicleExempt: "destroyed", hasOverseasHeir: true }))).toEqual(["destroyed", undefined, undefined]);
+  // 외국 주소는 차량 사유와 무관하게 상속 전체에 보낸다(§20① 신고기한)
+  expect(sent(car({ inheritedVehicleExempt: "destroyed", hasOverseasHeir: true }))).toEqual(["destroyed", undefined, true]);
   for (const p of [
     { acquisitionCause: "purchase" }, { propertyType: "machinery", nonRealtyKind: "machinery_registered" },
     { nonRealtyKind: "vehicle_non_car" }, { nonRealtyKind: "car_motorcycle_small" }, { nonRealtyKind: "" },

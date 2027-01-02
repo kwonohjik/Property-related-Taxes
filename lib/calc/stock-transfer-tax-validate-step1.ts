@@ -18,19 +18,33 @@ import { BONUS_UNTAXED_BLOCK_MESSAGE } from "./stock-acquisition-cause";
 import { effectiveSingleAcquisitionCause } from "./stock-acquisition-cause";
 import { toEngineAcquisitionCause } from "./stock-acquisition-cause";
 import { isSection94_4Form } from "./stock-transfer-section94-4-form";
+import { isCarryoverExcludedBy94_2Form } from "./stock-transfer-section94-4-form";
 import { isPreDeemedLotBeforePpiSeries, PRE_DEEMED_LOT_BEFORE_PPI_MESSAGE } from "@/lib/tax-engine/stock-transfer/stock-pre-deemed-acquisition";
 import {
   judgeBlockShareholderGate,
   BLOCK_SHAREHOLDER_REQUIREMENT_LABEL,
 } from "@/lib/tax-engine/stock-transfer/block-shareholder-gate";
+import { isKotcExclusionForm } from "./stock-kotc-exclusion-form";
+import { requiresAggregatedHolding } from "@/lib/tax-engine/stock-transfer/aggregated-holding-scope";
+import { toOptionalDate } from "@/lib/api/date-coerce";
 import {
   missingAcquisitionCauseKeys,
   missingLotCauseKeys,
   lotCauseMessage,
+  misorderedCauseDate,
+  DONOR_CONVERSION_STD_PRICE_REQUIRED_MESSAGE,
 } from "./stock-transfer-required-inputs";
 import { effectiveTransferDate } from "@/lib/calc/stock-effective-transfer-date";
 import { validateStockFamilyBusinessLots } from "./stock-transfer-tax-validate-family-business";
 import { validateSplitAcquisitionLots } from "./stock-transfer-tax-validate-split-acq";
+import { checkHeldSharesForm } from "./stock-held-shares-check";
+import { capitalAdjustmentRowErrors } from "./stock-capital-adjustment-check";
+import { hasUnknownSaleAllocation } from "@/lib/tax-engine/stock-transfer/lot-held-shares";
+import { UNKNOWN_SALE_ALLOCATION_MESSAGE } from "@/lib/tax-engine/stock-transfer/lot-held-shares";
+import { invalidAllocationMessages } from "@/lib/tax-engine/stock-transfer/lot-held-shares";
+import { splitOverAllocationMessage } from "@/lib/tax-engine/stock-transfer/lot-held-shares";
+import { splitShortfallMessage } from "@/lib/tax-engine/stock-transfer/lot-held-shares";
+import { isSplitLotsMode } from "./stock-transfer-input-mode";
 import { isSplitAcqLotOn } from "./stock-split-acquisition-form";
 import { judgeSplitSalePeriods, splitSalePeriodMessage, splitSalePeriodFacts } from "./stock-split-sale-period-gate";
 
@@ -48,6 +62,15 @@ function isEmpty(s: string | undefined): boolean {
   return !s || s.trim() === "";
 }
 
+const KOTC_COMBINED_RATIO_REQUIRED_MESSAGE =
+  "K-OTC 과세 제외 판정에 합산 지분율이 필요합니다 (영 §157③). 합산할 사람이 없으면 본인 값을 입력하세요";
+const KOTC_COMBINED_CAP_REQUIRED_MESSAGE =
+  "K-OTC 과세 제외 판정에 합산 시가총액이 필요합니다 (영 §157③). 합산할 사람이 없으면 본인 값을 입력하세요";
+const AGGREGATED_RATIO_REQUIRED_MESSAGE =
+  "비상장·2022.12.31. 이전 상장 양도는 특수관계인을 합산해 판정합니다. 합산 지분율(본인 포함)을 입력하세요.";
+const AGGREGATED_CAP_REQUIRED_MESSAGE =
+  "비상장·2022.12.31. 이전 상장 양도는 특수관계인을 합산해 판정합니다. 합산 시가총액(본인 포함)을 입력하세요.";
+
 /**
  * 분할 모드 시계열 검증 — **매도일 현재 보유하지 않은 주식은 그 매도의 원가가 될 수 없다**.
  *
@@ -61,15 +84,16 @@ function isEmpty(s: string | undefined): boolean {
  *  · 누적 수량 검사는 매수 수량이 희석 **전** 단위라 무상증자 시 정당하게 초과할 수 있어
  *    기존 총수량 검사와 같은 기준으로 면제한다(엔진 `allocateLots`의 경고가 백스톱).
  */
-function pushLotTimelineErrors(
+export function pushLotTimelineErrors(
   form: StockTransferFormData,
   errors: StockValidationError[],
 ): void {
   const buys = (form.acquisitionLots || [])
     .filter((l) => !isEmpty(l.acquisitionDate) && parseI(l.shareCount) > 0)
     .map((l) => ({ time: new Date(l.acquisitionDate).getTime(), shares: parseI(l.shareCount) }));
-  // lots-only 모드(매수 다건 · 매도 단건)는 `transferLots`가 비어 있고 폼-전역 양도일 1건뿐이다.
-  const saleForms = (form.transferLots || []).length > 0
+  // 일자별 다건(매수 다건 · 매도 단건)은 폼-전역 양도일 1건뿐이다 — 분할에서 남은 매도 행은 읽지 않는다.
+  const isSynthSingleSale = !isSplitLotsMode(form);
+  const saleForms = !isSynthSingleSale
     ? (form.transferLots || []).map((l) => ({ date: l.transferDate, shareCount: l.shareCount }))
     : [{ date: form.transferDate, shareCount: form.shareCount }];
   const sales = saleForms
@@ -80,7 +104,6 @@ function pushLotTimelineErrors(
     }))
     .filter((s) => Number.isFinite(s.time) && s.shares > 0);
   if (buys.length === 0 || sales.length === 0) return;
-  const isSynthSingleSale = (form.transferLots || []).length === 0;
 
   const hasCapitalAdj = !!(form.capitalAdjustments && form.capitalAdjustments.length > 0);
   let cumulativeSold = 0;
@@ -123,7 +146,7 @@ export function validateStep1Domestic(form: StockTransferFormData): StockValidat
     }
   }
 
-  // 대주주 판정 기준일 — 판정 대상 시장에서 필수 (시행령 §157④ "직전 사업연도 종료일 현재")
+  // 대주주 판정 기준일 — 판정 대상 시장에서 필수 (시행령 §157①·§167의8①2호 "직전 사업연도 종료일 현재")
   // FieldCard는 이미 required로 표시하고 있었으나 검증이 없어 표시/검증이 어긋나 있었다.
   // 미입력을 통과시키면 API가 오늘 날짜로 채워 과거 양도 건에 현재 임계를 적용한다.
   if (
@@ -135,7 +158,7 @@ export function validateStep1Domestic(form: StockTransferFormData): StockValidat
     if (isEmpty(form.priorYearEndDate)) {
       errors.push({
         field: "priorYearEndDate",
-        message: "대주주 판정 기준일(직전 사업연도 종료일)을 입력하세요 (시행령 §157④)",
+        message: "대주주 판정 기준일(직전 사업연도 종료일)을 입력하세요 (시행령 §157①·§167의8①2호)",
         severity: "error",
       });
     }
@@ -269,15 +292,21 @@ export function validateStep1Domestic(form: StockTransferFormData): StockValidat
       if (isPreDeemedLotBeforePpiSeries({ acquisitionCause: toEngineAcquisitionCause(lot.acquisitionCause), acquisitionDate: lot.acquisitionDate }, form.marketType, isSection94_4Form(form))) {
         errors.push({ field: `acquisitionLots[${i}].acquisitionDate`, message: `매수 lot #${i + 1}: ${PRE_DEEMED_LOT_BEFORE_PPI_MESSAGE}`, severity: "error" });
       }
+      // §94② 제4호 자산은 §97의2① 대상이 아니라 증여자 칸이 없다 — 필수·경고를 걸지 않는다(④·⑫와 같은 술어)
+      const donorInputCause = lot.acquisitionCause === "carryover_gift" && isCarryoverExcludedBy94_2Form(form) ? "purchase" : lot.acquisitionCause;
       for (const key of missingLotCauseKeys(
-        lot.acquisitionCause,
+        donorInputCause,
         (k) => !isEmpty(lot[k]),
         (k) => parseI(lot[k] ?? "") > 0,
       )) {
         errors.push({ field: `acquisitionLots[${i}].${key}`, message: lotCauseMessage(key, i), severity: "error" });
       }
+      const late = misorderedCauseDate(donorInputCause, lot);
+      if (late) {
+        errors.push({ field: `acquisitionLots[${i}].${late.key}`, message: `매수 lot #${i + 1}: ${late.message}`, severity: "error" });
+      }
       // 승계 효과가 0이면 ②3호로 배제된다 — 차단이 아니라 경고다.
-      if (lot.acquisitionCause === "carryover_gift" && isEmpty(lot.donorAcquisitionPrice)) {
+      if (donorInputCause === "carryover_gift" && isEmpty(lot.donorAcquisitionPrice)) {
         errors.push({ field: `acquisitionLots[${i}].donorAcquisitionPrice`, message: `매수 lot #${i + 1} (이월과세): 증여자 취득가액이 없으면 취득가액이 승계되지 않습니다 (§97의2①1호)`, severity: "warning" });
       }
     });
@@ -302,15 +331,29 @@ export function validateStep1Domestic(form: StockTransferFormData): StockValidat
       if (v.code === "preliminary_period") continue;
       errors.push({ field: "transferLots", message: splitSalePeriodMessage(v), severity: "error" });
     }
-    // 매도 ≤ 매수
+    // 자본조정 행이 덜 차면 아래 수량 검사도 그 행을 빼고 센다 — 원인을 먼저 알린다
+    (form.capitalAdjustments || []).forEach((adj, i) => errors.push(...capitalAdjustmentRowErrors(adj, i)));
+    // 매도 ≤ 매수 — 자본조정이 있으면 증자분까지 파는 것이 정상이라 날짜별 보유 수량(엔진과 같은 커서)으로 본다
     const totalAcq = (form.acquisitionLots || []).reduce((s, l) => s + parseI(l.shareCount), 0);
     const totalTrn = (form.transferLots || []).reduce((s, l) => s + parseI(l.shareCount), 0);
-    if (totalTrn > totalAcq) {
+    const check = checkHeldSharesForm(form);
+    const held = (form.capitalAdjustments || []).length > 0 ? check : undefined;
+    if (held) {
+      const first = held.shortfalls[0];
+      if (first) {
+        errors.push({ field: "transferLots", message: splitShortfallMessage(totalTrn, first), severity: "error" });
+      }
+    } else if (totalTrn > totalAcq) {
       errors.push({ field: "transferLots", message: `총 매도 수량(${totalTrn})이 총 매수 수량(${totalAcq})을 초과합니다`, severity: "error" });
     }
     // specific 매칭 검증
     const costMethod = form.costAllocationMethod || "fifo";
     if (costMethod === "specific") {
+      // 수량이 빈 배정은 ④가 싣지 않는다
+      const allocated = (form.specificMatchings || []).filter((m) => parseI(m.shareCount) > 0);
+      if (hasUnknownSaleAllocation(allocated, form.transferLots || [])) {
+        errors.push({ field: "specificMatchings", message: UNKNOWN_SALE_ALLOCATION_MESSAGE, severity: "error" });
+      }
       (form.transferLots || []).forEach((trn, i) => {
         const matchedSum = (form.specificMatchings || [])
           .filter((m) => m.transferLotId === trn.id)
@@ -323,7 +366,16 @@ export function validateStep1Domestic(form: StockTransferFormData): StockValidat
           });
         }
       });
-      (form.acquisitionLots || []).forEach((acq, i) => {
+      // 매도일 뒤에 취득했거나 목록에 없는 매수 건 — 그 배정은 매칭에서 빠져 양도가액 일부만 과세된다
+      for (const message of invalidAllocationMessages(check.invalidAllocations, form.acquisitionLots || [], true)) {
+        errors.push({ field: "specificMatchings", message, severity: "error" });
+      }
+      // 자본조정이 있으면 배정 수량은 매도 시점 주식수다 — 그 시점 잔여와 매도 건별로 대조한다
+      for (const over of held?.overAllocations ?? []) {
+        const i = (form.acquisitionLots || []).findIndex((l) => l.id === over.acquisitionLotId);
+        errors.push({ field: "specificMatchings", message: splitOverAllocationMessage(i, over), severity: "error" });
+      }
+      (held ? [] : form.acquisitionLots || []).forEach((acq, i) => {
         const matchedSum = (form.specificMatchings || [])
           .filter((m) => m.acquisitionLotId === acq.id)
           .reduce((s, m) => s + parseI(m.shareCount), 0);
@@ -338,8 +390,8 @@ export function validateStep1Domestic(form: StockTransferFormData): StockValidat
     }
   }
 
-  // 매수 lot 시계열 — 분할 모드·lots-only 모드 양쪽에 건다(매도 축의 형태만 다르다)
-  pushLotTimelineErrors(form, errors);
+  // 매수 lot 시계열 — 분할만. 일자별 다건은 매수 건 칸이 2단계에 있어 `validateStep2`가 부른다
+  if (isSplitLotsMode(form)) pushLotTimelineErrors(form, errors);
 
   // 발행주식총수 필수
   if (isEmpty(form.totalIssuedShares) || parseI(form.totalIssuedShares) <= 0) {
@@ -367,7 +419,35 @@ export function validateStep1Domestic(form: StockTransferFormData): StockValidat
     }
   }
   const combinedMode = form.combinedShareRatioMode || "direct";
-  if (form.isLargestShareholderGroup && combinedMode === "shares") {
+  /*
+    K-OTC 중소·중견 과세 제외(§94①3 나목 단서)는 영 §157③ — 최대주주가 아니어도 합산 지분율·시가총액으로 본다.
+    0은 입력값이고 빈칸만 막는다(빈칸은 ④가 0으로 보내 «대주주 아님»으로 조용히 통과한다 — ST-01).
+  */
+  /*
+    ST-03 — 비상장·2022.12.31. 이전 상장은 최대주주가 아니어도 합산해 대주주를 판정하므로 토글 없이 묻는다(0 허용).
+    제4호(기타자산) 주식은 대주주 판정을 쓰지 않아 묻지 않는다.
+  */
+  const kotcContext = isKotcExclusionForm(form);
+  const aggregationRequired =
+    requiresAggregatedHolding(form.marketType, toOptionalDate(effectiveTransferDate(form))) && !isSection94_4Form(form);
+  const combinedRequired = kotcContext || aggregationRequired;
+  if (combinedRequired) {
+    if (combinedMode === "direct" && isEmpty(form.combinedShareRatio)) {
+      errors.push({
+        field: "combinedShareRatio",
+        message: kotcContext ? KOTC_COMBINED_RATIO_REQUIRED_MESSAGE : AGGREGATED_RATIO_REQUIRED_MESSAGE,
+        severity: "error",
+      });
+    }
+    if (isEmpty(form.combinedMarketCap)) {
+      errors.push({
+        field: "combinedMarketCap",
+        message: kotcContext ? KOTC_COMBINED_CAP_REQUIRED_MESSAGE : AGGREGATED_CAP_REQUIRED_MESSAGE,
+        severity: "error",
+      });
+    }
+  }
+  if ((form.isLargestShareholderGroup || combinedRequired) && combinedMode === "shares") {
     if (isEmpty(form.combinedOwnedShares) || parseI(form.combinedOwnedShares) < 0) {
       errors.push({
         field: "combinedOwnedShares",
@@ -401,7 +481,12 @@ export function validateStep1Domestic(form: StockTransferFormData): StockValidat
    *   여기서 막지 않으면 사용자가 모른 채 적용받는다.
    * - 증여세 산출세액을 넣었으면 영 §163의2② 안분 분자·분모가 함께 있어야 계산된다.
    */
-  const missingCause = missingAcquisitionCauseKeys(acquisitionCause, (k) => !isEmpty(form[k]));
+  // §94② 제4호 자산의 이월과세는 증여자 칸이 화면에 없다 — 보조 입력을 「매매」로 읽는다(④·⑫와 같은 술어)
+  const donorInputCause =
+    acquisitionCause === "carryover_gift" && isCarryoverExcludedBy94_2Form(form) ? "purchase" : acquisitionCause;
+  const missingCause = missingAcquisitionCauseKeys(donorInputCause, (k) => !isEmpty(form[k]));
+  const lateCauseDate = misorderedCauseDate(donorInputCause, form);
+  if (lateCauseDate) errors.push({ field: lateCauseDate.key, message: lateCauseDate.message, severity: "error" });
   if (missingCause.includes("decedentAcquisitionDate")) {
     errors.push({
       field: "decedentAcquisitionDate",
@@ -409,7 +494,7 @@ export function validateStep1Domestic(form: StockTransferFormData): StockValidat
       severity: "error",
     });
   }
-  if (acquisitionCause === "carryover_gift") {
+  if (donorInputCause === "carryover_gift") {
     if (missingCause.includes("donorAcquisitionDate")) {
       errors.push({
         field: "donorAcquisitionDate",
@@ -434,7 +519,7 @@ export function validateStep1Domestic(form: StockTransferFormData): StockValidat
      */
     /**
      * 증여자 취득가액 **산정 방식**별 입력(§97의2①1호 → §97①1호 가목/나목) — 2026-10-03 방식 축 신설.
-     * 정책은 종전과 같다: 비어 있으면 **경고**만 한다(승계 효과가 줄 뿐 계산은 성립한다).
+     * 비어 있으면 **경고**만 한다(승계 효과가 줄 뿐 계산은 성립한다). 환산의 분자만 오류다(Q-8).
      */
     const donorMethod = form.donorAcquisitionMethod || "actual";
     if (donorMethod === "actual" && isEmpty(form.donorAcquisitionPrice)) {
@@ -465,15 +550,17 @@ export function validateStep1Domestic(form: StockTransferFormData): StockValidat
         });
       }
     }
-    if (donorMethod !== "actual" && isEmpty(form.donorAcquisitionStdPrice)) {
+    if (donorMethod === "sale_case" && isEmpty(form.donorAcquisitionStdPrice)) {
       errors.push({
         field: "donorAcquisitionStdPrice",
         message:
-          donorMethod === "sale_case"
-            ? "증여자 취득 당시 기준시가(1주당)를 입력하세요 — 개산공제(소득세법 시행령 §163⑥4) 기준이며 없으면 개산공제를 적용하지 않습니다"
-            : "증여자 취득 당시 기준시가(1주당)를 입력하세요 — 증여자 기준 환산의 분자입니다 (§97의2①1호 · 시행령 §176의2②1호)",
+          "증여자 취득 당시 기준시가(1주당)를 입력하세요 — 개산공제(소득세법 시행령 §163⑥4) 기준이며 없으면 개산공제를 적용하지 않습니다",
         severity: "warning",
       });
+    }
+    // 분자가 없으면 취득가액을 정할 수 없어 이월과세가 조용히 빠진다 — 오류로 막는다(결정 Q-8, ⑫와 같은 조건)
+    if (donorMethod === "estimated" && parseI(form.donorAcquisitionStdPrice) <= 0) {
+      errors.push({ field: "donorAcquisitionStdPrice", message: DONOR_CONVERSION_STD_PRICE_REQUIRED_MESSAGE, severity: "error" });
     }
     // 영 §163의2② 안분 — 증여세를 넣었으면 분자·분모가 함께 있어야 계산된다.
     if (missingCause.includes("transferredAssetValue") || missingCause.includes("giftTaxableValue")) {

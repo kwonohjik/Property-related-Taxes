@@ -12,20 +12,20 @@ import type {
   LotMatchingDetail,
 } from "./types/stock-transfer.types";
 import { classifyStockTransfer } from "./stock-classification";
+import { stockPreliminaryBasisEcho } from "./stock-late-filing";
 import { isSection94_4Category } from "./stock-classification";
 import {
   buildAppliedThreshold,
   calcHoldingPeriod,
   applyDeemedAcquisitionDate,
 } from "./stock-transfer-helpers";
-import { allocateLots } from "./lot-allocation";
-import { applyPreDeemedToLots } from "./stock-pre-deemed-acquisition";
-import { resolveSplitAcquisitionLots } from "./stock-split-acquisition-lots";
+import { summarizeLotHolding } from "./lot-holding";
+import { prepareSplitLots } from "./stock-transfer-split-prepare";
 import { activeSplitAcquisition } from "./stock-actual-acquisition";
 import { buildSplitAcquisitionDetail } from "./stock-split-acquisition";
-import { buildPreDeemedLotClause1Context } from "./stock-pre-deemed-lot-clause1";
 import { computeInformationalAcquisition } from "./exempt-informational-acquisition";
 import { calcSecuritiesTransactionTax } from "./securities-transaction-tax";
+import { STOCK_MANUAL_PENALTY_EXEMPT_NOTICE } from "./stock-filing-unit";
 
 /** 분할 모드 활성 여부 — 비과세 분기에서도 lot 검산용 echo가 필요 */
 function isSplitMode(input: StockTransferInput): boolean {
@@ -63,26 +63,12 @@ export function buildExemptResult(
   input: StockTransferInput,
   classification: ReturnType<typeof classifyStockTransfer>,
 ): StockTransferResult {
-  // 비과세 분기에서도 split 모드면 lotMatchingDetail 검산용 echo
-  let lotMatchingDetail: LotMatchingDetail | undefined;
-  let lotSplitAcquisitionDetails: ReturnType<typeof resolveSplitAcquisitionLots>["details"] = [];
-  if (isSplitMode(input)) {
-    // 정상 경로와 같은 헬퍼 — 의제취득일 전 매수 lot ②(영 §176의2④2호) 후 ① 비교 ctx (single-source · 계획서 Q-10)
-    const is94_4 = isSection94_4Category(classification.taxCategory);
-    const clause1 = buildPreDeemedLotClause1Context(input, is94_4);
-    const splitLots = resolveSplitAcquisitionLots(input.acquisitionLots!, input.acquisitionMode);
-    lotSplitAcquisitionDetails = splitLots.details;
-    const preDeemed = applyPreDeemedToLots(splitLots.lots, input.marketType, is94_4, clause1.ctx !== undefined);
-    lotMatchingDetail = allocateLots(
-      preDeemed.lots,
-      input.transferLots!,
-      input.costAllocationMethod!,
-      false, // 비과세 분기에서 단기 30% 게이트 무의미
-      input.isSmallMediumEnterprise,
-      input.specificMatchings,
-      preDeemed.applied ? clause1.ctx : undefined,
-    );
-  }
+  // 비과세 분기에서도 split 모드면 lotMatchingDetail 검산용 echo — 정상 경로와 같은 헬퍼(single-source · 계획서 Q-10)
+  const split = isSplitMode(input)
+    ? prepareSplitLots(input, null, isSection94_4Category(classification.taxCategory))
+    : undefined;
+  const lotMatchingDetail: LotMatchingDetail | undefined = split?.lotMatchingDetail;
+  const lotSplitAcquisitionDetails = split?.lotSplitAcquisitionDetails ?? [];
 
   // 비과세더라도 사용자가 입력한 데이터로 취득가액·평가 상세를 정보용으로 계산해 echo (실 세액은 0 유지)
   const transferPrice = calcTransferPriceSimple(input);
@@ -97,6 +83,10 @@ export function buildExemptResult(
    * 형제 비과세 경로(`applyExemptZeroing`)는 spread라 전부 보존한다 — 같은 비과세인데
    * 두 경로가 비대칭이었다. 정상 경로와 **같은 헬퍼**를 쓴다(의제취득일 영 §162⑦ 포함).
    */
+  // 매수 건이 있으면 매칭된 매수 건이 보유기간을 정한다(정상 경로와 같은 leaf)
+  const lotHolding = lotMatchingDetail
+    ? summarizeLotHolding(lotMatchingDetail.matched, isSection94_4Category(classification.taxCategory))
+    : undefined;
   const rawHolding = calcHoldingPeriod(input);
   const { effectiveDate: holdingStartDate, isDeemedApplied } = applyDeemedAcquisitionDate(
     rawHolding.startDate,
@@ -107,6 +97,7 @@ export function buildExemptResult(
     : rawHolding;
 
   return {
+    ...stockPreliminaryBasisEcho(input),
     taxCategory: classification.taxCategory,
     appliedSection94: classification.appliedSection94,
     section94_2Applied: classification.section94_2Applied,
@@ -161,8 +152,9 @@ export function buildExemptResult(
     finalTax: 0,
     localIncomeTax: 0,
 
-    holdingPeriodMonths: holding.months,
-    holdingPeriodDays: holding.days,
+    holdingPeriodMonths: (lotHolding ?? holding).months,
+    holdingPeriodDays: (lotHolding ?? holding).days,
+    ...(lotHolding ? { lotHoldingMix: lotHolding.mix } : {}),
     // 단기 30%는 세율 축이라 비과세에서는 항상 false다 — 표시용 보유기간과는 별개.
     isShortTermHolding: false,
 
@@ -170,13 +162,17 @@ export function buildExemptResult(
 
     appliedThreshold: buildAppliedThreshold(input, classification),
 
-    warnings: classification.warnings,
+    warnings:
+      input.manualFilingPenalty !== undefined || input.manualLatePaymentPenalty !== undefined
+        ? [...classification.warnings, STOCK_MANUAL_PENALTY_EXEMPT_NOTICE]
+        : classification.warnings,
     appliedRules:
       splitAcquisitionDetail || lotSplitAcquisitionDetails.length > 0
         ? [...classification.appliedRules, "§163①5호분할취득원가" as const]
         : classification.appliedRules,
     ...(splitAcquisitionDetail ? { splitAcquisitionDetail } : {}),
     ...(lotSplitAcquisitionDetails.length > 0 ? { lotSplitAcquisitionDetails } : {}),
+    ...(split?.lotCapitalAdjustmentsDetail ? { lotCapitalAdjustmentsDetail: split.lotCapitalAdjustmentsDetail } : {}),
     // Round 4 C-02: 비과세 분기에서도 echo (UI 결과 카드 게이트 일관성)
     acquiredBeforeListing: input.acquiredBeforeListing,
     // E5-ⓑ: K-OTC 비과세 조기 반환 경로에도 증권거래세 echo (설계 STX-11)

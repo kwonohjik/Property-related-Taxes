@@ -23,9 +23,18 @@ import type { StockTransferResult } from "@/lib/tax-engine/stock-transfer/types/
 import type { ForeignCarryoverDetail } from "@/lib/tax-engine/stock-transfer/types/foreign-stock.types";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { fmtRate } from "@/components/calc/foreign/fx-formula";
+import { afterOneYearSalesText } from "@/lib/tax-engine/stock-transfer/stock-transfer-carryover-echo";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 
 export type CarryoverCardVariant = "domestic" | "foreign" | "facility";
+
+/** 대상 자산이 아니어서 배제한 사유 코드 → 문구. 이 사유는 두 세액을 견주지 않았다 */
+const EXCLUSION_REASON_TEXT: Record<
+  NonNullable<NonNullable<StockTransferResult["carryoverDetail"]>["exclusionReason"]>,
+  string
+> = {
+  not_eligible_asset: "§94② 제4호(기타자산) 주식은 §97의2① 대상 자산이 아닙니다",
+};
 
 const wonSuffix = (n: number) => `${n.toLocaleString("ko-KR")}원`;
 const plain = (n: number) => n.toLocaleString("ko-KR");
@@ -55,6 +64,110 @@ function Amount({
 const ymd = (d: Date | string | undefined) =>
   d === undefined ? undefined : d instanceof Date ? d.toISOString().slice(0, 10) : String(d).slice(0, 10);
 
+type Figures = NonNullable<NonNullable<StockTransferResult["carryoverDetail"]>["figures"]>;
+
+const ratesText = (rates: number[]) =>
+  rates.length === 0 ? "—" : rates.map((r) => `${Number((r * 100).toFixed(1))}%`).join(" · ");
+
+/** 적용 / 미적용 비교표 — 종목 1건 또는 증여 건 1건 */
+function ComparisonTable({
+  applied,
+  fmt,
+  priceRow,
+  donorCapex,
+  giftTax,
+  figures,
+  appliedTotalTax,
+  excludedTotalTax,
+}: {
+  applied: boolean;
+  fmt: (n: number) => string;
+  priceRow: { label: string; note?: string; applied: number; excluded: number } | false | undefined;
+  /** 적용했을 때 필요경비에 드는 금액 — 배제돼도 적용 열의 세액을 설명한다 */
+  donorCapex: number;
+  giftTax: number;
+  figures?: Figures;
+  appliedTotalTax: number;
+  excludedTotalTax: number;
+}) {
+  const diff = appliedTotalTax - excludedTotalTax;
+  return (
+    <>
+      <div className="overflow-x-auto">
+        <table className="w-full text-xs">
+          <thead>
+            <tr className="border-b border-violet-200 text-violet-700 dark:text-violet-300">
+              <th className="px-3 py-2 text-left font-semibold">구분</th>
+              <th className="px-3 py-2 text-right font-semibold">적용(①){applied && " ← 채택"}</th>
+              <th className="px-3 py-2 text-right font-semibold">미적용{!applied && " ← 채택"}</th>
+            </tr>
+          </thead>
+          <tbody className="text-slate-700 dark:text-slate-300">
+            {priceRow && (
+              <tr className="border-b border-violet-100">
+                <td className="px-3 py-2">
+                  {priceRow.label}
+                  {priceRow.note && (
+                    <span className="block text-caption text-violet-700 dark:text-violet-400">{priceRow.note}</span>
+                  )}
+                </td>
+                <Amount value={priceRow.applied} fmt={fmt} />
+                <Amount value={priceRow.excluded} fmt={fmt} />
+              </tr>
+            )}
+            {donorCapex > 0 && (
+              <tr className="border-b border-violet-100">
+                <td className="px-3 py-2">증여자 자본적지출 산입 (①2호)</td>
+                <Amount value={donorCapex} fmt={fmt} />
+                <Amount value={0} fmt={fmt} />
+              </tr>
+            )}
+            {giftTax > 0 && (
+              <tr className="border-b border-violet-100">
+                <td className="px-3 py-2">증여세 상당액 산입 (①3호)</td>
+                <Amount value={giftTax} fmt={fmt} />
+                <Amount value={0} fmt={fmt} />
+              </tr>
+            )}
+            {giftTax < 0 && (
+              <tr className="border-b border-violet-100">
+                <td className="px-3 py-2">다른 증여 건의 증여세 상당액 한도가 줄어듦 (①3호)</td>
+                <Amount value={giftTax} fmt={fmt} />
+                <Amount value={0} fmt={fmt} />
+              </tr>
+            )}
+            {figures && (
+              <tr className="border-b border-violet-100" data-testid="carryover-rate-row">
+                <td className="px-3 py-2">적용세율</td>
+                <td className="px-3 py-2 text-right font-mono tabular-nums whitespace-nowrap">
+                  {ratesText(figures.applied.rates)}
+                </td>
+                <td className="px-3 py-2 text-right font-mono tabular-nums whitespace-nowrap">
+                  {ratesText(figures.excluded.rates)}
+                </td>
+              </tr>
+            )}
+            <tr className="bg-violet-100/60 dark:bg-violet-900/40">
+              <td className="px-3 py-2 font-semibold">
+                전체 결정세액 <span className="font-normal">(비교 기준)</span>
+              </td>
+              <Amount value={appliedTotalTax} strong={applied} fmt={fmt} />
+              <Amount value={excludedTotalTax} strong={!applied} fmt={fmt} />
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p className="text-caption text-violet-700 dark:text-violet-300">
+        {diff === 0
+          ? "두 결정세액이 같습니다 — §97의2②3호는 「적은 경우」에만 배제하므로 적용을 유지합니다."
+          : diff > 0
+            ? `적용 시 결정세액이 ${fmt(diff)} 많아 배제 사유(§97의2②3호)에 해당하지 않습니다.`
+            : `적용 시 결정세액이 ${fmt(-diff)} 적어 §97의2②3호로 배제했습니다.`}
+      </p>
+    </>
+  );
+}
+
 export function StockCarryoverComparisonCard({
   detail,
   variant = "domestic",
@@ -80,8 +193,15 @@ export function StockCarryoverComparisonCard({
   const facility = variant === "facility";
   const fmt = foreign || facility ? plain : wonSuffix;
   const applied = detail.outcome === "applied";
-  const diff = detail.appliedTotalTax - detail.excludedTotalTax;
-  const hasComparison = comparisonPerformed ?? (detail.appliedTotalTax > 0 || detail.excludedTotalTax > 0);
+  const ineligibleText = detail.exclusionReason && EXCLUSION_REASON_TEXT[detail.exclusionReason];
+  const hasComparison =
+    !ineligibleText && (comparisonPerformed ?? (detail.appliedTotalTax > 0 || detail.excludedTotalTax > 0));
+  /** 증여 건이 둘 이상이면 건마다 적용 여부가 다르다 — 표도 건마다 그린다 */
+  const multiUnits = !ineligibleText && detail.units && detail.units.length >= 2 ? detail.units : undefined;
+  // 옛 결과에는 이 값이 없다 — 명시적으로 거짓일 때만 「승계」 문장을 바꾼다
+  const notInherited = applied && detail.priceInherited === false;
+  // 취득시점 장부분실이면 취득가액이 평가액이 아니라 환산취득가액이다
+  const estimated = detail.acquisitionEstimated === true;
   const fc = foreignCarryover;
   const donorDate = ymd(fc?.donorAcquisitionDate);
 
@@ -99,7 +219,23 @@ export function StockCarryoverComparisonCard({
       bodyClassName="space-y-3"
     >
       <p className="text-xs text-violet-800 dark:text-violet-200">
-        {foreign ? (
+        {ineligibleText ? (
+          <strong>{ineligibleText}</strong>
+        ) : multiUnits ? (
+          <>
+            <strong>
+              증여 건 {multiUnits.length}건 중 {multiUnits.filter((u) => u.outcome === "applied").length}건에 이월과세를
+              적용했습니다.
+            </strong>{" "}
+            적용한 건은 세율 보유기간을 증여자 취득일부터 계산하고(§104②2호), 적용하지 않은 건은 증여받은 날의 평가액과
+            증여받은 날로 계산합니다.
+          </>
+        ) : notInherited ? (
+          <>
+            <strong>이월과세를 적용</strong>했습니다. 증여자 취득가액이 입력되지 않아 취득가액은{" "}
+            {estimated ? "환산취득가액" : "증여받은 날의 평가액"}으로 계산했{facility ? "습니다." : "고, 세율 보유기간은 증여자 취득일부터 계산합니다(§104②2호)."}
+          </>
+        ) : foreign ? (
           applied ? (
             <>
               <strong>이월과세를 적용</strong>했습니다. 취득가액을 증여자가 취득할 당시의 금액(증여자 취득일
@@ -136,99 +272,89 @@ export function StockCarryoverComparisonCard({
         ) : (
           <>
             <strong>이월과세를 적용하지 않았습니다.</strong> 적용했을 때의 결정세액이 더 적어
-            §97의2②3호로 배제되었거나, §97의2① 요건을 충족하지 않습니다. 취득가액은 증여 당시
-            평가액이고 세율 보유기간도 증여받은 날부터 계산합니다.
+            §97의2②3호로 배제되었거나, §97의2① 요건을 충족하지 않습니다. 취득가액은{" "}
+            {estimated ? "환산취득가액" : "증여 당시 평가액"}이고 세율 보유기간도 증여받은 날부터 계산합니다.
           </>
         )}
       </p>
-
-      {hasComparison && (
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs">
-            <thead>
-              <tr className="border-b border-violet-200 text-violet-700 dark:text-violet-300">
-                <th className="px-3 py-2 text-left font-semibold">구분</th>
-                <th className="px-3 py-2 text-right font-semibold">
-                  적용(①){applied && " ← 채택"}
-                </th>
-                <th className="px-3 py-2 text-right font-semibold">
-                  미적용{!applied && " ← 채택"}
-                </th>
-              </tr>
-            </thead>
-            <tbody className="text-slate-700 dark:text-slate-300">
-              {foreign &&
-                fc?.donorAcquisitionPriceKrw !== undefined &&
-                fc.giftDateAcquisitionPriceKrw !== undefined && (
-                  <tr className="border-b border-violet-100">
-                    <td className="px-3 py-2">
-                      취득가액 (원화 환산)
-                      {donorDate && fc.donorExchangeRate !== undefined && (
-                        <span className="block text-caption text-violet-700 dark:text-violet-400">
-                          적용: 증여자 취득일 {donorDate} 기준환율 {fmtRate(fc.donorExchangeRate)}
-                          {fc.donorAcquisitionCurrencyCode ? ` (${fc.donorAcquisitionCurrencyCode})` : ""}
-                        </span>
-                      )}
-                    </td>
-                    <Amount value={fc.donorAcquisitionPriceKrw} fmt={fmt} />
-                    <Amount value={fc.giftDateAcquisitionPriceKrw} fmt={fmt} />
-                  </tr>
-                )}
-              {!foreign &&
-                detail.donorAcquisitionPricePerShare !== undefined &&
-                detail.giftDateValuationPerShare !== undefined && (
-                  <tr className="border-b border-violet-100">
-                    <td className="px-3 py-2">
-                      {facility ? "취득가액" : "1주당 취득가액"}
-                      {!facility && detail.donorAcquisitionMethod === "sale_case" && (
-                        <span className="block text-caption text-violet-700 dark:text-violet-400">
-                          적용: 증여자 취득일 전후 3개월 매매사례가액 (시행령 §176의2③1호)
-                        </span>
-                      )}
-                    </td>
-                    <Amount value={detail.donorAcquisitionPricePerShare} fmt={fmt} />
-                    <Amount value={detail.giftDateValuationPerShare} fmt={fmt} />
-                  </tr>
-                )}
-              {detail.donorCapexIncluded > 0 && (
-                <tr className="border-b border-violet-100">
-                  <td className="px-3 py-2">증여자 자본적지출 산입 (①2호)</td>
-                  <Amount value={applied ? detail.donorCapexIncluded : 0} fmt={fmt} />
-                  <Amount value={0} fmt={fmt} />
-                </tr>
-              )}
-              {detail.giftTaxIncluded > 0 && (
-                <tr className="border-b border-violet-100">
-                  <td className="px-3 py-2">증여세 상당액 산입 (①3호)</td>
-                  <Amount value={applied ? detail.giftTaxIncluded : 0} fmt={fmt} />
-                  <Amount value={0} fmt={fmt} />
-                </tr>
-              )}
-              <tr className="bg-violet-100/60 dark:bg-violet-900/40">
-                <td className="px-3 py-2 font-semibold">
-                  전체 결정세액 <span className="font-normal">(비교 기준)</span>
-                </td>
-                <Amount value={detail.appliedTotalTax} strong={applied} fmt={fmt} />
-                <Amount value={detail.excludedTotalTax} strong={!applied} fmt={fmt} />
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      {hasComparison && (
-        <p className="text-caption text-violet-700 dark:text-violet-300">
-          {diff === 0
-            ? "두 결정세액이 같습니다 — §97의2②3호는 「적은 경우」에만 배제하므로 적용을 유지합니다."
-            : diff > 0
-              ? `적용 시 결정세액이 ${fmt(diff)} 많아 배제 사유(§97의2②3호)에 해당하지 않습니다.`
-              : `적용 시 결정세액이 ${fmt(-diff)} 적어 §97의2②3호로 배제했습니다.`}
+      {detail.afterOneYearSales && (
+        <p className="text-xs text-violet-800 dark:text-violet-200" data-testid="carryover-after-one-year">
+          {afterOneYearSalesText(detail.afterOneYearSales)}
         </p>
       )}
+
+      {hasComparison && !multiUnits && (
+        <ComparisonTable
+          applied={applied}
+          fmt={fmt}
+          appliedTotalTax={detail.appliedTotalTax}
+          excludedTotalTax={detail.excludedTotalTax}
+          // 옛 결과에는 비교값이 없다 — 그때는 채택한 계산에 든 금액만 안다
+          donorCapex={detail.figures ? detail.figures.applied.donorCapex : detail.donorCapexIncluded}
+          giftTax={detail.figures ? detail.figures.applied.giftTax : detail.giftTaxIncluded}
+          figures={detail.figures}
+          priceRow={
+            foreign
+              ? fc?.donorAcquisitionPriceKrw !== undefined &&
+                fc.giftDateAcquisitionPriceKrw !== undefined && {
+                  label: "취득가액 (원화 환산)",
+                  note:
+                    donorDate && fc.donorExchangeRate !== undefined
+                      ? `적용: 증여자 취득일 ${donorDate} 기준환율 ${fmtRate(fc.donorExchangeRate)}${
+                          fc.donorAcquisitionCurrencyCode ? ` (${fc.donorAcquisitionCurrencyCode})` : ""
+                        }`
+                      : undefined,
+                  applied: fc.donorAcquisitionPriceKrw,
+                  excluded: fc.giftDateAcquisitionPriceKrw,
+                }
+              : detail.donorAcquisitionPricePerShare !== undefined &&
+                detail.giftDateValuationPerShare !== undefined && {
+                  label: facility ? "취득가액" : "1주당 취득가액",
+                  note:
+                    !facility && detail.donorAcquisitionMethod === "sale_case"
+                      ? "적용: 증여자 취득일 전후 3개월 매매사례가액 (시행령 §176의2③1호)"
+                      : undefined,
+                  applied: detail.donorAcquisitionPricePerShare,
+                  excluded: detail.giftDateValuationPerShare,
+                }
+          }
+        />
+      )}
+
+      {multiUnits?.map((u) => (
+        <section key={u.lotIndex} className="space-y-1" data-testid="carryover-unit">
+          <p className="text-xs font-semibold text-violet-800 dark:text-violet-200">
+            매수 건 #{u.lotIndex + 1} — {ymd(u.giftDate)} 증여 {plain(u.shareCount)}주
+            {u.capitalAdjusted && "(자본조정 뒤 기준)"}
+            {u.soldShares < u.shareCount && ` (이번 양도 ${plain(u.soldShares)}주)`}
+          </p>
+          <ComparisonTable
+            applied={u.outcome === "applied"}
+            fmt={fmt}
+            appliedTotalTax={u.appliedTotalTax}
+            excludedTotalTax={u.excludedTotalTax}
+            donorCapex={u.figures.applied.donorCapex}
+            giftTax={u.figures.applied.giftTax}
+            figures={u.figures}
+            priceRow={{
+              label: "1주당 취득가액",
+              note: u.priceInherited ? undefined : "증여자 취득가액이 입력되지 않아 적용해도 증여받은 날의 평가액입니다",
+              applied: u.donorAcquisitionPricePerShare ?? u.giftDateValuationPerShare,
+              excluded: u.giftDateValuationPerShare,
+            }}
+          />
+        </section>
+      ))}
+
       {/* 국내는 종전대로 항상 표시(출력 불변). 국외는 비교표가 있을 때만 — 0원 비교를 설명하는 문장이 되지 않게 */}
-      {(!foreign || hasComparison) && (
+      {!ineligibleText && (!foreign || hasComparison) && (
         <p className="text-caption text-slate-600 dark:text-slate-400">
-          {foreign ? (
+          {multiUnits ? (
+            <>
+              ※ 표마다 두 세액은 그 증여 건만 적용·미적용으로 바꾼 <strong>같은 과세기간 전체의 결정세액</strong>
+              입니다 — §97의2②3호가 「양도소득 결정세액」을 견주기 때문입니다.
+            </>
+          ) : foreign ? (
             <>
               ※ 위 두 세액은 이 종목의 이월과세만 적용·미적용으로 바꾼 <strong>전체 결정세액</strong>입니다 —
               §97의2②3호가 「양도소득 결정세액」을 견주기 때문입니다.
@@ -239,6 +365,13 @@ export function StockCarryoverComparisonCard({
               입니다 — §97의2②3호가 「양도소득 결정세액」을 견주기 때문입니다.
             </>
           )}
+        </p>
+      )}
+      {!ineligibleText && (detail.filingUnitCount ?? 0) >= 2 && (
+        <p className="text-caption text-slate-600 dark:text-slate-400" data-testid="carryover-multi-unit-note">
+          확인 필요: 이월과세를 비교할 증여 건이 둘 이상입니다. 증여 건마다 적용 여부를 정하고, 세액은 신고 전체의
+          결정세액으로 비교했습니다(소득세법 §97의2②3호). 증여 건이 여럿일 때 비교하는 순서를 정한 법령이나 해석례는
+          확인하지 못했습니다.
         </p>
       )}
     </ToneCard>

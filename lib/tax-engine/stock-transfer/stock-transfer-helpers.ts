@@ -9,6 +9,7 @@ import { calculateHoldingPeriod } from "../tax-utils";
 import { applyRate } from "../tax-utils";
 import type { StockTransferInput, StockTransferResult } from "./types/stock-transfer.types";
 import type { ClassificationResult } from "./stock-classification";
+import { isKotcExclusionContext, judgeKotcExclusionMajor, isSection94_4Category } from "./stock-classification";
 import {
   STOCK_BASIC_DEDUCTION,
   STOCK,
@@ -236,7 +237,11 @@ export function buildAppliedThreshold(
     priorYearEndDate: input.priorYearEndDate.toISOString().slice(0, 10),
     // 🔑 임계 수치와 **같은 날짜**(양도일)로 조회한다 — 두 값이 다른 날짜에서 나오면
     //    「임계 50억인데 fromDate 2020-04-01(그 행의 시총은 10억)」 모순이 화면에 나간다.
-    fromDate: resolveThresholdFromDate(marketType, input.transferDate),
+    fromDate: resolveThresholdFromDate(marketType, input.transferDate, {
+      isVentureCompany: input.isVentureCompany,
+      isKOTCTrading: input.isKOTCTrading,
+    }),
+    ...(t.aggregatedWithoutToggle ? { aggregatedWithoutToggle: true } : {}),
     // Phase B (2026-05-19) — 비상장 벤처기업 임계 분기 전파
     isVentureRule: t.isVentureRule,
     ruleSource: t.ruleSource,
@@ -247,6 +252,10 @@ export function buildAppliedThreshold(
     judgmentBasis: classification.judgmentBasis,
     // F-24 (2026-05-19) — 본인 미보유 강제 합산 echo
     forcedCombinedJudgment: classification.forcedCombinedJudgment,
+    // §157③ K-OTC 과세 제외 판정 echo — 4호(기타자산) 소득에는 나목 단서가 닿지 않아 싣지 않는다
+    ...(isKotcExclusionContext(input) && !isSection94_4Category(classification.taxCategory)
+      ? { kotcExclusion: judgeKotcExclusionMajor(input) }
+      : {}),
   };
 }
 

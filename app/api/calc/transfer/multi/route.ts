@@ -39,6 +39,9 @@ import { GB_BG_SELF_BUILT_NOTICE } from "@/lib/tax-engine/general-building-bg-pe
 import { MULTI_SPLIT_CARRYOVER_ASSET_SCOPE_NOTICE } from "@/lib/calc/multi-transfer-support-messages";
 import { expandMultiGeneralBuildings } from "../multi-gb-expansion";
 import { gbPreliminaryUnits } from "../multi-gb-expansion";
+import type { MultiGbExpansion } from "../multi-gb-expansion";
+import { attachMultiMixedUseEchoes, multiMixedUseCards } from "../multi-mixed-use-expansion";
+import type { MultiMixedUseEchoes } from "../multi-mixed-use-expansion";
 import { aggregateCarryoverDebtAlone, carryoverDebtPreliminaryUnits, isCarryoverDebtItem } from "../multi-carryover-debt-units";
 import { toGbCarryoverUnits } from "../bundled-gb-carryover-units";
 import { attachGbCarryoverUnits } from "../bundled-gb-carryover-units";
@@ -173,27 +176,38 @@ export async function POST(request: NextRequest) {
 
   // ⑭ 일반건물 — 단건 route처럼 토지·건물 카드로 펼친다(`multi-gb-expansion.ts` · 계획서 multi-building-valuation-support 트랙 G).
   //    지분 분할 취득(`generalBuildingShares`)은 단건 지분 경로와 같은 지분 조각으로 펼친다(트랙 GS — 단건 `route.ts`와 같은 진입 조건·같은 총양도가).
-  const gbExpansion = expandMultiGeneralBuildings(properties, (i) => {
-    const p = data.properties[i];
-    if (p.propertyType === "general_building" && p.generalBuildingShares && p.generalBuildingShares.length > 1) {
-      return {
-        shares: {
-          list: p.generalBuildingShares as never,
-          // 물건 전체(100%) 양도가액 — 단건 지분 경로와 같은 정본(`totalPropertyTransferPrice ?? transferPrice`).
-          totalTransferPrice: p.totalPropertyTransferPrice ?? p.transferPrice,
-          // 부담부증여 — 물건 전체 §159 정보(표시 전용 · 단건 축 B와 같은 키). ⑫는 지분 × 부담부증여일 때만 받는다.
-          burdenedGiftWholeInfo: p.burdenedGiftWholeInfo as never,
-        },
-      };
-    }
-    return p.propertyType === "general_building" && p.generalBuildingValuation
-      ? {
-          valuation: p.generalBuildingValuation as Record<string, unknown>,
-          ownershipRatio: p.ownershipRatio,
-          totalPropertyTransferPrice: p.totalPropertyTransferPrice,
-        }
-      : undefined;
-  });
+  //    겸용주택도 여기서 펼친다(`multi-mixed-use-expansion.ts`) — 겸용 엔진이 거부하는 입력(2022.1.1. 전 양도 등)은 400이다.
+  const mixedEchoes: MultiMixedUseEchoes = { notices: [], bgDetailsByAsset: {} };
+  let gbExpansion: MultiGbExpansion;
+  try {
+    gbExpansion = expandMultiGeneralBuildings(properties, (i) => {
+      const p = data.properties[i];
+      if (p.propertyType === "mixed-use-house" && p.mixedUse) {
+        return { cards: (item) => multiMixedUseCards(p, item, ratesForTransferDate(item.transferDate, rates, ratesByTransferDate), mixedEchoes) };
+      }
+      if (p.propertyType === "general_building" && p.generalBuildingShares && p.generalBuildingShares.length > 1) {
+        return {
+          shares: {
+            list: p.generalBuildingShares as never,
+            // 물건 전체(100%) 양도가액 — 단건 지분 경로와 같은 정본(`totalPropertyTransferPrice ?? transferPrice`).
+            totalTransferPrice: p.totalPropertyTransferPrice ?? p.transferPrice,
+            // 부담부증여 — 물건 전체 §159 정보(표시 전용 · 단건 축 B와 같은 키). ⑫는 지분 × 부담부증여일 때만 받는다.
+            burdenedGiftWholeInfo: p.burdenedGiftWholeInfo as never,
+          },
+        };
+      }
+      return p.propertyType === "general_building" && p.generalBuildingValuation
+        ? {
+            valuation: p.generalBuildingValuation as Record<string, unknown>,
+            ownershipRatio: p.ownershipRatio,
+            totalPropertyTransferPrice: p.totalPropertyTransferPrice,
+          }
+        : undefined;
+    });
+  } catch (err) {
+    if (err instanceof TaxCalculationError) return taxCalculationErrorResponse(err);
+    throw err;
+  }
 
   // 엔진 입력 구성 (가산세 제외 1차)
   const engineInput: AggregateTransferInput = {
@@ -394,6 +408,7 @@ export async function POST(request: NextRequest) {
     // 당초 증여자 신축·증축(§114조의2) — 자산별 적용 여부 echo + 단건과 같은 고지(트랙 GB-BG-CO-DNB).
     attachGbDonorBuiltEchoes(calc, result, gbExpansion.carryoverDrafts, finalUnits, gbExpansion.donorBuiltExcluded);
     if (Object.keys(gbExpansion.detailsByAsset).length > 0) result.generalBuildingDetailsByAsset = gbExpansion.detailsByAsset;
+    attachMultiMixedUseEchoes(result, mixedEchoes);
     // 「건별 단독감면」 — 그 물건만 단건 계산기에 넣었을 때의 감면세액(표시 전용 · 세액 불변).
     const displayed = withStandaloneReductions(result, {
       items: engineInput.properties,

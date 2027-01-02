@@ -28,7 +28,16 @@ export const LOCAL_DECREE_ADDITIONS: VerificationRule[] = [
       "제7항에 따른 귀농일을 기준으로 1년 이전부터",
       "귀농일 전까지 계속하여 1년 이상",
       "새로 이주한 해당 농촌으로 전입신고를 하고 거주를 시작한 날",
+      // 2027.1.1. 개정 — ①3호·⑨ 농업 외 소득 기준이 농식품부 고시 금액으로
+      "제9조제3항제1호에 따라 농림축산식품부장관이 고시하는 금액",
     ],
+    keywordMode: "ALL",
+  },
+  {
+    // §31의3② 「실제 입주한 사실」에서 빼는 임대주택(2027.1.1. 신설 ①) — 2027-01-01 시행본 실독
+    id: "LOCAL_DECREE.PRIVATE_RENTAL_TENANT_EXCEPTION_13_2",
+    citation: "지방세특례제한법 시행령 §13의2",
+    keywords: ["법 제31조의3제2항 각 호 외의 부분 본문에서", "제13조제2항 각 호의 임대주택을 말한다"],
     keywordMode: "ALL",
   },
   {
@@ -317,6 +326,9 @@ export const LOCAL_DECREE_ADDITIONS: VerificationRule[] = [
     id: "LOCAL_DECREE.SEPARATE_AGGREGATE_LAND",
     citation: "지방세법 시행령 §101",
     keywords: [
+      // A-5 — ①2호 다목(대통령령 제37060호 · 2027.1.1.): `PROPERTY_SEPARATE.LOW_VALUE_BUILDING_DA`
+      "100분의 2 이상 100분의 5 미만인 건축물의 부속토지",
+      "법인이 소유한 토지로서 해당 건축물을 법 제85조제1항제10호에 따른 사업장으로 사용하지 않는 토지만 해당한다",
       "별도합산과세대상 토지의 범위",
       "공장용 건축물의 부속토지",
       "용도지역별 적용배율",
@@ -458,6 +470,9 @@ export const LOCAL_DECREE_ADDITIONS: VerificationRule[] = [
       "고급오락장",
       "331제곱미터",
       "662제곱미터",
+      "497제곱미터",
+      "993제곱미터",
+      "12억원을 초과하는 경우",
     ],
     keywordMode: "ALL",
   },

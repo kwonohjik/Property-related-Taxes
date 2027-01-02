@@ -35,6 +35,9 @@ import { ReductionDetailCards } from "@/components/calc/results/transfer/Reducti
 import { getRefDeterminedTax } from "@/components/calc/results/MultiTransferTaxSummaryCard";
 import { reductionOverRefTaxNote } from "@/components/calc/results/transfer/DetailedStatementFormulaBuilders";
 import { ValuationDetailCards } from "@/components/calc/results/transfer/ValuationDetailCards";
+import { MultiRedevelopmentDetail } from "@/components/calc/results/transfer/MultiRedevelopmentDetail";
+import { multiGainFormula } from "@/components/calc/results/transfer/multi-gain-formula";
+import { ParcelDisclosureList } from "@/components/calc/results/transfer/ParcelDisclosure";
 import { BurdenedGiftDetailCard } from "@/components/calc/results/transfer/BurdenedGiftDetailCard";
 import { isSaleSplitActual } from "@/components/calc/results/transfer/sale-split-unentered-notice";
 import { isPhdApartment } from "@/components/calc/results/transfer/phd-housing-term";
@@ -420,7 +423,7 @@ export function PropertyBreakdownAccordion({
               {/* 양도차익 */}
               <DetailRow
                 label="양도차익"
-                formula={gainStep?.formula}
+                formula={multiGainFormula(breakdown, gainStep?.formula)}
                 legalBasis={gainStep?.legalBasis}
                 value={breakdown.transferGain}
               />
@@ -641,6 +644,12 @@ export function PropertyBreakdownAccordion({
             houses={property?.form?.houses}
             transferDate={property?.form?.transferDate}
           />
+          <MultiRedevelopmentDetail breakdown={breakdown} property={property} />
+          {breakdown.parcelDetails && (
+            <div className="mt-3">
+              <ParcelDisclosureList parcels={breakdown.parcelDetails} />
+            </div>
+          )}
           {/* 부담부증여 §159·증여세 명세 — 단건(`SingleDetailCards`)과 같은 카드. 연간 합산은 자산마다 다른 증여라 자산 행에 그린다(트랙 BG · Q-3 a).
               경고 배너는 합산 결과 화면이 한 번 그리므로 넘기지 않는다. */}
           {breakdown.transferBurdenedGiftBreakdown && (

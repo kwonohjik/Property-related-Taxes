@@ -25,6 +25,9 @@ import type { SurchargeReliefAnswer } from "./multi-house-surcharge-rate-history
 const Y2027 = Date.UTC(2027, 0, 1);
 const Y2028 = Date.UTC(2028, 0, 1);
 const Y2029 = Date.UTC(2029, 0, 1);
+const Y2031 = Date.UTC(2031, 0, 1);
+/** 국외주식의 국외전출은 2027.1.1. 이후 출국분부터라 「출국일부터 5년 후」 재입국은 2032.1.2.부터 가능하다 */
+const FOREIGN_REENTRY_FROM = Date.UTC(2032, 0, 2);
 /** 소득세법 부칙 §14② — 2026.5.10.~12.31. 양도분도 2027.1.1. 이후 예정·확정신고하면 완화 세율 */
 const SURCHARGE_RETRO_START = Date.UTC(2026, 4, 10);
 
@@ -43,11 +46,20 @@ export type Amendment2027NoticeId =
   | "local_tax_reduction"
   | "capital_area_relocation"
   | "purchased_rental_apartment"
+  // §97의3 · §97의4를 고른 자산의 문구는 id를 나눈다 — 합산은 id당 첫 문구만 남겨 자산 순서에 따라 안내가 빠진다
+  | "purchased_rental_apartment_97_3"
+  | "purchased_rental_apartment_97_4"
+  | "rental_resident_only"
+  | "business_succession"
   | "compensation_presale_right"
+  | "compensation_presale_right_asset"
   | "long_residence_deduction"
   | "non_business_land"
   | "usage_conversion"
   | "treasury_stock"
+  | "treasury_stock_foreign"
+  | "treasury_stock_other_asset"
+  | "exit_tax_reentry_foreign"
   | "exit_tax_reentry"
   // 개정 항목이 아니다 — 결과 화면과 PDF가 같은 문장을 싣도록 같은 통로를 쓴다(`farming-limit-remainder-notice.ts`).
   | "farming_limit_remainder";
@@ -96,6 +108,12 @@ export interface Amendment2027Facts {
   usageConversion?: "house_to_non_house" | "non_house_to_house";
   /** 고른 장기임대 특례 — 조특법 §97의3(공제율 70%·50%) 또는 §97의4(추가공제율) */
   longTermRentalRelief?: "97_3" | "97_4";
+  /** 주택이 아닌 건물(함께 양도한 토지 파트 포함) · 겸용주택의 상가분 — 비우면 고지하지 않는다. 주택 부수토지 · 배율 초과 토지는 아니다 */
+  isBusinessBuilding?: boolean;
+  /** 양도일 조정대상지역 — 매입임대아파트 특례(감면을 고르지 않은 주택) */
+  isRegulatedArea?: boolean;
+  /** 세대가 주택 수에 들어가는 분양권을 가졌다 — 현물보상분양권(§97의12②) 고지 */
+  holdsPresaleRight?: boolean;
   /** 보유기간별 공제가 개정 전후 모두 없는 자산(보유 3년 미만·중과 공제 배제·승계 입주권) 또는 토지 출자 입주권 — 주택 공제 개편이 닿지 않는다 */
   isOutsideLongResidenceDeduction?: boolean;
   /** 양도일 현재 비거주자라고 답했다 — 엔진 결과만 싣는다(화면은 질문 카드가 같은 문장을 안내한다) */
@@ -281,29 +299,74 @@ export function amendment2027Notices(f: Amendment2027Facts): Amendment2027Notice
     });
   }
 
+  // 지방세특례제한법 §167의7은 2028.1.1. 시행이라 그 전 양도의 문구에는 넣지 않는다.
+  const localRental = t >= Y2028;
+  const localRentalSentence = localRental
+    ? ` 개인지방소득세도 중과 가산율을 1%p(주택·권리 수 3 이상은 1.5%p)로 하는 특례가 있으나(${LAW.LOCAL_PURCHASED_RENTAL_APARTMENT}) 이 계산은 반영하지 않습니다.`
+    : "";
+  const rentalBasis = localRental ? `${LAW.PURCHASED_RENTAL_APARTMENT} · ${LAW.LOCAL_PURCHASED_RENTAL_APARTMENT}` : LAW.PURCHASED_RENTAL_APARTMENT;
   if (t >= Y2027 && f.longTermRentalRelief) {
     const sale =
       "이 아파트를 공공지원민간임대주택 등으로 공급하려는 자에게 2027~2028년에 양도하면 양도소득세를 감면하는 규정도 신설됐습니다. ";
     const pending = "대상 주택과 적용기간의 예외를 정하는 시행령이 공포되지 않아 ";
     out.push({
-      id: "purchased_rental_apartment",
+      id: `purchased_rental_apartment_${f.longTermRentalRelief}`,
       label: "조정대상지역 매입임대아파트 특례 변경",
       text:
-        f.longTermRentalRelief === "97_3"
+        (f.longTermRentalRelief === "97_3"
           ? "조정대상지역의 매입임대아파트는 조특법 제97조의3 장기임대 공제 특례가 바뀝니다. 적용기간(원칙 2028년) 중 양도는 임대기간분 공제율이 30%이고, 적용기간이 지난 뒤에는 종전 특례를 적용하지 않습니다. " +
             `${sale}${pending}이 계산은 종전 특례로 계산합니다.`
-          : `조정대상지역의 매입임대아파트에 새 특례가 생겼습니다. ${sale}${pending}이 계산은 이 특례를 반영하지 않습니다.`,
-      legalBasis: LAW.PURCHASED_RENTAL_APARTMENT,
+          : `조정대상지역의 매입임대아파트에 새 특례가 생겼습니다. ${sale}${pending}이 계산은 이 특례를 반영하지 않습니다.`) + localRentalSentence,
+      legalBasis: rentalBasis,
+    });
+  } else if (within(t, Y2027, Y2029) && isHousing && f.isRegulatedArea && hasGain) {
+    out.push({
+      id: "purchased_rental_apartment",
+      label: "조정대상지역 매입임대아파트 특례",
+      text:
+        "조정대상지역의 매입임대아파트(종전 장기일반·단기 민간매입임대 아파트, 도시형 생활주택 제외)는 공공지원민간임대주택·공공매입임대주택으로 공급하려는 자에게 2027~2028년에 양도하면 양도소득세를 감면하고(2027년 25%·2028년 15%, 거주자별 한도 2억원·1억원), " +
+        "적용기간(원칙 2028년) 중 양도는 다주택 중과 가산율을 10%p(3주택 이상 15%p)로 하고 장기거주 소득공제(소득세법 §95②)를 적용하는 특례가 신설됐습니다. 대상 주택과 양수인을 정하는 시행령이 공포되지 않아 이 계산은 반영하지 않습니다." +
+        localRentalSentence,
+      legalBasis: rentalBasis,
+    });
+  }
+
+  // 조특법 §97의4① — 2029.1.1.부터 거주자만(부칙 §1 3호). 거주 여부는 묻지 않는다(2026-11-14 결정).
+  if (t >= Y2029 && f.longTermRentalRelief === "97_4") {
+    out.push({
+      id: "rental_resident_only",
+      tag: CHECK_TAG,
+      label: "장기임대 추가공제의 거주자 요건",
+      text: "2029.1.1. 이후 양도분부터 이 특례(조특법 §97의4①)는 거주자에게만 적용됩니다. 이 계산은 양도자를 거주자로 보고 계산했습니다.",
+      legalBasis: LAW.RENTAL_LTHD_EXTRA_RESIDENT,
     });
   }
 
   if (t >= Y2027 && f.assetClass === "presale_right") {
     out.push({
-      id: "compensation_presale_right",
+      id: "compensation_presale_right_asset",
       label: "공공주택 현물보상분양권 특례",
       text:
         "도심 공공주택 복합사업 등에서 현물보상으로 받은 공공주택 분양권은 일정한 1세대 요건을 갖추면 조합원입주권으로 보아 비과세와 공제를 적용합니다. 이 계산은 일반 분양권으로 계산합니다.",
       legalBasis: LAW.COMPENSATION_PRESALE_RIGHT,
+    });
+  } else if (t >= Y2027 && isHousing && f.holdsPresaleRight && hasGain) {
+    out.push({
+      id: "compensation_presale_right",
+      label: "공공주택 현물보상분양권 특례",
+      text:
+        "도심 공공주택 복합사업 등에서 현물보상으로 받은 분양권을 보유한 세대가 사업 시행기간 중 거주하려고 취득한 주택을 양도하면, 일정한 요건을 갖춘 경우 1세대1주택 비과세를 적용합니다. 이 계산은 보유한 분양권을 일반 분양권으로 보고 계산합니다.",
+      legalBasis: LAW.COMPENSATION_PRESALE_RIGHT,
+    });
+  }
+
+  if (within(t, Y2028, Y2031) && f.isBusinessBuilding && hasGain) {
+    out.push({
+      id: "business_succession",
+      label: "기업승계 사업용 자산 감면",
+      text:
+        "60세 이상이고 20년 이상 경영한 사업자가 기업승계를 위해 사업용 자산을 양도하면 양도소득세의 20%를 감면하는 규정이 신설됐습니다(2028~2030년 양도, 한도 경영 연수 × 5천만원). 사업용 자산의 범위와 기업승계의 요건을 정하는 시행령이 공포되지 않아 이 계산은 감면을 반영하지 않습니다.",
+      legalBasis: LAW.BUSINESS_SUCCESSION,
     });
   }
 
@@ -349,10 +412,24 @@ export function amendment2027Notices(f: Amendment2027Facts): Amendment2027Notice
   return out;
 }
 
-/** 주식 계산기 — 국내주식·기타자산 주식 양도. `isNonBusinessLandStock`은 §104①9호(비사업용 토지 과다보유 법인 주식). */
+/** 재입국 취득가액(소득세법 §118의17⑤) — 국내 · 기타자산 주식은 입력이 없으면 «해당 없음»으로 계산했다는 확인 필요 */
+const EXIT_TAX_REENTRY_NOTICE: Amendment2027Notice = {
+  id: "exit_tax_reentry",
+  tag: CHECK_TAG,
+  label: "국외전출세를 납부한 주식의 취득가액",
+  text:
+    "국외전출세를 납부하고 출국일부터 5년 후에 다시 입국한 거주자(2027.1.1. 이후 입국)가 그 주식을 출국 당시 양도가액 이상으로 양도하면 출국 당시 양도가액을 취득가액으로 합니다. 이 계산은 해당하지 않는 것으로 보고 입력한 취득가액을 썼습니다.",
+  legalBasis: STOCK_EXIT_TAX.SECTION_118_17_5_REENTRY_ACQ_PRICE,
+};
+
+/** 주식 계산기 — 국내 · 국외 · 기타자산 주식 양도. `isNonBusinessLandStock`은 §104①9호(비사업용 토지 과다보유 법인 주식). */
 export function stockAmendment2027Notices(f: {
   transferDate: Date;
   isDomesticStock: boolean;
+  /** 국내주식이 아닌 주식 — 국외주식(§94①3호다목) 또는 기타자산 주식(§94①4호 다·라목) */
+  stockKind?: "foreign" | "other_asset";
+  /** 기업승계 감면(조특법 §30의8①) 대상일 수 있는 주식 — 대주주 주식 · 기타자산 주식의 양도차익 */
+  mayBeBusinessSuccession?: boolean;
   isNonBusinessLandStock: boolean;
   /** 국외전출세를 납부한 주식인지 입력했는가 — 입력했으면 결과가 적용 여부를 직접 말한다 */
   hasExitTaxReentryInput?: boolean;
@@ -368,16 +445,45 @@ export function stockAmendment2027Notices(f: {
         "2027.1.1. 이후 발행법인이 자기주식으로 취득하는 주식의 양도는 원칙적으로 의제배당으로 보며, 증권시장에서 취득하는 경우 등 의제배당에서 제외되는 거래만 양도소득입니다. 이 계산은 양수인이 발행법인인지 묻지 않고 양도소득으로 계산합니다.",
       legalBasis: LAW.TREASURY_STOCK,
     });
-    if (!f.hasExitTaxReentryInput) {
-      out.push({
-        id: "exit_tax_reentry",
-        tag: CHECK_TAG,
-        label: "국외전출세를 납부한 주식의 취득가액",
-        text:
-          "국외전출세를 납부하고 출국일부터 5년 후에 다시 입국한 거주자(2027.1.1. 이후 입국)가 그 주식을 출국 당시 양도가액 이상으로 양도하면 출국 당시 양도가액을 취득가액으로 합니다. 이 계산은 해당하지 않는 것으로 보고 입력한 취득가액을 썼습니다.",
-        legalBasis: STOCK_EXIT_TAX.SECTION_118_17_5_REENTRY_ACQ_PRICE,
-      });
-    }
+  }
+  if (f.stockKind === "other_asset") {
+    out.push({
+      id: "treasury_stock_other_asset",
+      tag: CHECK_TAG,
+      label: "발행법인에 양도하는 주식(기타자산)",
+      text:
+        "2027.1.1. 이후 발행법인이 자기주식으로 취득하는 주식은 원칙적으로 의제배당으로 봅니다(소득세법 §17②1호의2). 기타자산에 해당하는 주식에도 양도소득에서 빼는 규정(§94①3호 후단)이 적용되는지는 분명하지 않아 확인이 필요합니다. 이 계산은 양도소득으로 계산합니다.",
+      legalBasis: `${LAW.TREASURY_STOCK_DEEMED_DIVIDEND} · ${LAW.TREASURY_STOCK}`,
+    });
+  }
+  if (f.stockKind === "foreign") {
+    out.push({
+      id: "treasury_stock_foreign",
+      tag: CHECK_TAG,
+      label: "발행법인에 양도하는 국외주식",
+      text:
+        "2027.1.1. 이후 발행법인이 자기주식으로 취득하는 주식은 원칙적으로 의제배당으로 보며(소득세법 §17②1호의2), 의제배당에서 제외되는 거래만 양도소득입니다(§94①3호 후단). 외국법인의 자기주식 취득에 이 규정이 적용되는지는 확인이 필요합니다. 이 계산은 양도소득으로 계산합니다.",
+      legalBasis: `${LAW.TREASURY_STOCK_DEEMED_DIVIDEND} · ${LAW.TREASURY_STOCK}`,
+    });
+  }
+  if ((f.isDomesticStock || f.stockKind === "other_asset") && !f.hasExitTaxReentryInput) out.push(EXIT_TAX_REENTRY_NOTICE);
+  if (f.stockKind === "foreign" && t >= FOREIGN_REENTRY_FROM) {
+    out.push({
+      id: "exit_tax_reentry_foreign",
+      label: "국외전출세를 납부한 국외주식의 취득가액",
+      text:
+        "국외전출세를 납부하고 출국일부터 5년 후에 다시 입국한 거주자가 그 국외주식을 출국 당시 양도가액 이상으로 양도하면 출국 당시 양도가액을 취득가액으로 합니다. 이 계산은 반영하지 않습니다.",
+      legalBasis: STOCK_EXIT_TAX.SECTION_118_17_5_REENTRY_ACQ_PRICE,
+    });
+  }
+  if (within(t, Y2028, Y2031) && f.mayBeBusinessSuccession) {
+    out.push({
+      id: "business_succession",
+      label: "기업승계 주식 감면",
+      text:
+        "60세 이상이고 20년 이상 경영한 최대주주가 기업승계를 위해 주식을 양도하면 양도소득세의 20%를 감면하는 규정이 신설됐습니다(2028~2030년 양도, 한도 경영 연수 × 5천만원). 지분 비율과 기업승계의 요건을 정하는 시행령이 공포되지 않아 이 계산은 감면을 반영하지 않습니다.",
+      legalBasis: LAW.BUSINESS_SUCCESSION,
+    });
   }
   if (t >= Y2028 && f.isNonBusinessLandStock) {
     out.push({

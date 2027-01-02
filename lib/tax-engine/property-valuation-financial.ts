@@ -8,6 +8,7 @@
  */
 
 import { VALUATION } from "./legal-codes";
+import { depositLawRef } from "./inheritance-gift-2028";
 import { TaxCalculationError, TaxErrorCode } from "./tax-errors";
 import type {
   EstateItem,
@@ -53,7 +54,11 @@ export function evaluateCash(item: EstateItem): PropertyValuationResult {
 // 금융재산 평가 (§62·§63④ — 예금·채권·펀드)
 // ============================================================
 
-export function evaluateFinancial(item: EstateItem): PropertyValuationResult {
+export function evaluateFinancial(
+  item: EstateItem,
+  /** 평가기준일 — 근거 조문 번호(§63④/⑦)에만 쓴다 */
+  valuationDate?: string,
+): PropertyValuationResult {
   if (item.category !== "financial") {
     throw new TaxCalculationError(
       TaxErrorCode.INVALID_INPUT,
@@ -84,7 +89,9 @@ export function evaluateFinancial(item: EstateItem): PropertyValuationResult {
     };
   }
 
-  // ── 2·3순위: auto·manual — §63④ 법정평가 (원금+미수이자−원천징수세액)
+  const lawRef = depositLawRef(valuationDate);
+
+  // ── 2·3순위: auto·manual — §63④(2028.1.1. 이후 ⑦) 법정평가 (원금+미수이자−원천징수세액)
   // 엔진은 날짜 연산 미수행. auto 모드는 클라이언트가 injectSavingsAccrualIfAuto로 pre-inject 후 전달.
   const principal = item.savingsPrincipal ?? item.marketValue ?? 0;
   const accrued = item.savingsAccruedInterest ?? null;
@@ -100,7 +107,7 @@ export function evaluateFinancial(item: EstateItem): PropertyValuationResult {
         {
           label: "예입원금 (미수이자 미산정·평가기준일 확인 필요)",
           amount: principal,
-          lawRef: VALUATION.DEPOSIT,
+          lawRef,
         },
       ],
       warnings: ["미수이자 미주입 — 잔액으로 평가 (평가기준일 누락 가능)"],
@@ -114,9 +121,9 @@ export function evaluateFinancial(item: EstateItem): PropertyValuationResult {
     method: "deposit_statutory",
     valuatedAmount,
     breakdown: [
-      { label: "㉠ 예입금액", amount: principal, lawRef: VALUATION.DEPOSIT },
-      { label: "㉡ 미수이자", amount: accrued ?? 0, lawRef: VALUATION.DEPOSIT },
-      { label: "㉢ 원천징수세액", amount: -(wht ?? 0), lawRef: VALUATION.DEPOSIT },
+      { label: "㉠ 예입금액", amount: principal, lawRef },
+      { label: "㉡ 미수이자", amount: accrued ?? 0, lawRef },
+      { label: "㉢ 원천징수세액", amount: -(wht ?? 0), lawRef },
     ],
     warnings: valuatedAmount <= 0 ? ["예금 평가액이 0원 이하 — 입력 확인"] : [],
   };

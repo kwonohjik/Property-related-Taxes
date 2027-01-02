@@ -49,10 +49,10 @@ export function buildEngineInput(coerced: Record<string, unknown>): StockTransfe
     isHeavyRealEstateForValuation: coerced.isHeavyRealEstateForValuation as boolean,
     isSmallMediumEnterprise: coerced.isSmallMediumEnterprise as boolean,
     isMidsizeEnterprise: coerced.isMidsizeEnterprise as boolean,
-    isListedSmallShareholder: coerced.isListedSmallShareholder as boolean,
     isVentureCompany: coerced.isVentureCompany as boolean,
     isKOTCTrading: coerced.isKOTCTrading as boolean,
     isOnMarketTransaction: coerced.isOnMarketTransaction as boolean,
+    isComprehensiveShareExchange: coerced.isComprehensiveShareExchange as boolean,
     // F-15·F-16 (2026-05-19) §157 2013.2.15.~ — 대차/사모펀드 자동 가산
     lentSharesCount: coerced.lentSharesCount as number,
     pefIndirectSharesCount: coerced.pefIndirectSharesCount as number,
@@ -151,6 +151,7 @@ export function buildEngineInput(coerced: Record<string, unknown>): StockTransfe
     acquiredBeforeListing: coerced.acquiredBeforeListing as boolean,
     postListingDetail: coerced.postListingDetail as import("@/lib/tax-engine/stock-transfer/types/stock-transfer.types").PostListingDetailInput | undefined,
     tradingHaltAtTransfer: coerced.tradingHaltAtTransfer as boolean,
+    tradingHaltTransferOnly: coerced.tradingHaltTransferOnly as boolean | undefined,
     tradingHaltAtAcquisition: coerced.tradingHaltAtAcquisition as boolean | undefined,
     transferYearNetIncomePerShare: coerced.transferYearNetIncomePerShare as number | undefined,
     transferYearNetAssetPerShare: coerced.transferYearNetAssetPerShare as number | undefined,
@@ -180,6 +181,7 @@ export function buildEngineInput(coerced: Record<string, unknown>): StockTransfe
     filingViolation: coerced.filingViolation as StockTransferInput["filingViolation"],
     isFraudulent: coerced.isFraudulent as boolean,
     isInternationalTransaction: coerced.isInternationalTransaction as boolean,
+    lateFilingNotified: coerced.lateFilingNotified as boolean | undefined,
     // 가산세 상세 — 국세기본법 §47조의3①「과소신고납부세액등」 차감 · §47조의4 납부지연
     originalFiledTax: coerced.originalFiledTax as number | undefined,
     priorPaidTax: coerced.priorPaidTax as number | undefined,
@@ -188,6 +190,9 @@ export function buildEngineInput(coerced: Record<string, unknown>): StockTransfe
     unpaidTax: coerced.unpaidTax as number | undefined,
     paymentDeadline: coerced.paymentDeadline as Date | undefined,
     actualPaymentDate: coerced.actualPaymentDate as Date | undefined,
+    // 가산세 직접 입력 (⑭ — TypeScript 미감지)
+    manualFilingPenalty: coerced.manualFilingPenalty as number | undefined,
+    manualLatePaymentPenalty: coerced.manualLatePaymentPenalty as number | undefined,
     // 의제취득일 전 매수 (영 §176의2④ — Z-1)
     preDeemedActualPricePerShare: coerced.preDeemedActualPricePerShare as number | undefined,
     preDeemedPpiRatio: coerced.preDeemedPpiRatio as number | undefined,

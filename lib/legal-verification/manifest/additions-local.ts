@@ -135,7 +135,7 @@ export const LOCAL_ADDITIONS: VerificationRule[] = [
   {
     id: "ACQUISITION.RATE_SPECIAL",
     citation: "지방세법 §15",
-    keywords: ["중과기준세율을 뺀 세율", "환매등기", "공유물", "재산분할"],
+    keywords: ["중과기준세율을 뺀 세율", "환매등기", "공유물", "재산분할", "합병등기일부터 3년 이내에"],
     keywordMode: "ALL",
   },
   {
@@ -157,7 +157,7 @@ export const LOCAL_ADDITIONS: VerificationRule[] = [
   {
     id: "ACQUISITION.FILING_PAYMENT",
     citation: "지방세법 §20",
-    keywords: ["60일", "신고하고 납부", "상속개시일이 속하는 달의 말일", "3개월"],
+    keywords: ["60일", "신고하고 납부", "상속개시일이 속하는 달의 말일", "3개월", "외국에 주소를 둔 피상속인이나 상속인이 있는 경우에는 각각 9개월"],
     keywordMode: "ALL",
   },
 
@@ -301,6 +301,13 @@ export const LOCAL_ADDITIONS: VerificationRule[] = [
     id: "PROPERTY.TAXPAYER",
     citation: "지방세법 §107",
     keywords: ["재산세 과세기준일 현재", "사실상 소유하고 있는 자", "납부할 의무", "수탁자"],
+    keywordMode: "ALL",
+  },
+  {
+    // A-5 — 영 §101①2호 다목의 「사업장」 정의(`PROPERTY_SEPARATE.WORKPLACE`). 2027.1.1. 시행본 본문 대조(MST 294261).
+    id: "PROPERTY_SEPARATE.WORKPLACE",
+    citation: "지방세법 §85",
+    keywords: ["인적 설비 또는 물적 설비를 갖추고 사업 또는 사무가 이루어지는 장소"],
     keywordMode: "ALL",
   },
   // 신탁재산 납세의무자(구 "지방세법 §107의2" 인용)는 현행 §107②5호 → PROPERTY.TAXPAYER(§107)가 검증 커버.
@@ -461,7 +468,7 @@ export const LOCAL_ADDITIONS: VerificationRule[] = [
     /** acquisition.ts `FIRST_HOME_JOINT_CAP` — 공동취득 총 감면액 한도(현행 실독 2026-12-16) */
     id: "ACQUISITION.FIRST_HOME_JOINT_CAP",
     citation: "지방세특례제한법 §36의3②",
-    keywords: ["2인 이상이 공동으로 주택을 취득하는 경우에는 해당 주택에 대한 제1항제1호에 따른 총 감면액은 300만원 이하로 하고"],
+    keywords: ["2인 이상이 공동으로 주택등을 취득하는 경우에는 해당 주택등에 대한 제1항제1호에 따른 총 감면액은 300만원 이하로 하고"],
   },
   {
     /** acquisition.ts `SELF_CULTIVATION_CRITERIA` — 자경농민·경감 기준(2026.12.3. 시행본 실독 2026-12-16) */
@@ -508,7 +515,7 @@ export const LOCAL_ADDITIONS: VerificationRule[] = [
   {
     id: "LOCAL_SPECIAL.PRIVATE_RENTAL_31_3_CORE",
     citation: "지방세특례제한법 §31의3",
-    keywords: ["임대형기숙사 또는 공동주택을 건축하기 위하여 취득하는 토지", "최초로 유상거래", "3억원(수도권은 6억원으로 한다)을 초과하는 공동주택과 오피스텔은 감면 대상에서 제외한다", "2027년 12월 31일까지"],
+    keywords: ["임대형기숙사 또는 공동주택을 건축하기 위하여 취득하는 토지", "최초로 유상거래", "임차인이 입주한 사실은 제외한다", "3억원(수도권은 6억원으로 한다)을 초과하는 공동주택과 오피스텔은 감면 대상에서 제외한다", "2027년 12월 31일까지"],
     keywordMode: "ALL",
   },
   {
@@ -632,15 +639,18 @@ export const LOCAL_ADDITIONS: VerificationRule[] = [
   },
   {
     /**
-     * 생애최초 소형주택 300만원 한도(①1호) — 가~다목 60㎡·3억(수도권 6억) 요건과 라목 인구감소지역
+     * 생애최초 300만원 한도(①1호) — 가~다목 60㎡·3억(수도권 6억) 요건, 마목 인구감소지역, 바목 40세 미만
      * (`acquisition-first-home-era.ts` `smallHouseRequirementIssue` · 계획 acquisition-first-home-small-house-check.plan.md).
-     * 면적·가액이나 라목이 개정되면 ⑧·⑫·엔진 대조가 조용히 어긋난다.
+     * 면적·가액이나 마·바목이 개정되면 ⑧·⑫·엔진 대조가 조용히 어긋난다.
      */
     id: "ACQUISITION.FIRST_HOME_SMALL_TIER",
     citation: "지방세특례제한법 §36의3①1호",
     keywords: [
       "전용면적이 60제곱미터 이하이고 취득당시가액이 3억원(수도권은 6억원으로 한다) 이하인 공동주택(아파트는 제외한다)",
-      "인구감소지역에 소재하는 주택",
+      "인구감소지역에 소재하는 주택등",
+      "40세 미만인 사람이 취득하는 주택등",
+      "취득당시가액이 3억원(수도권은 6억원으로 한다) 이하인 「주택법」 제2조제4호에 따른 준주택 중 오피스텔",
+      "제11조제1항제7호나목 또는 같은 항 제8호의 세율",
     ],
     keywordMode: "ALL",
   },
@@ -648,13 +658,13 @@ export const LOCAL_ADDITIONS: VerificationRule[] = [
     /** 사치성 재산(고급주택 등)에 생애최초 감면을 적용하지 않는 근거 — `acquisition-surcharge/index.ts` 사치성 분기 고지 */
     id: "ACQUISITION.REDUCTION_EXCLUDED_PROPERTY",
     citation: "지방세특례제한법 §177",
-    keywords: ["감면대상에서 제외한다", "고급주택", "고급오락장", "고급선박"],
+    keywords: ["감면대상에서 제외한다", "고급주택", "고급오락장", "고급선박", "5년 이내에 해당 부동산 등이"],
     keywordMode: "ALL",
   },
   {
     id: "ACQUISITION.FIRST_HOME_CLAWBACK",
     citation: "지방세특례제한법 §36의3④",
-    keywords: ["감면받은 사람이 해당 주택을 취득한 날", "3년 이내에 해당 주택을 매각ㆍ증여", "감면된 취득세를 추징한다"],
+    keywords: ["감면받은 사람이 해당 주택등을 취득한 날", "3년 이내에 해당 주택등을 매각ㆍ증여", "감면된 취득세를 추징한다"],
     keywordMode: "ALL",
   },
   {
@@ -695,7 +705,7 @@ export const LOCAL_ADDITIONS: VerificationRule[] = [
     keywords: ["중복하여 적용하지 아니하고 둘 중 경감 효과가 큰 것 하나만을 적용한다"],
   },
   {
-    /** 전세사기피해주택 재산세 경감(§36의4②) — 최초 납세의무 성립일부터 3년 · 전용 60㎡ 이하 50% / 초과 25% (조회 2026-12-10) */
+    /** 전세사기피해주택 재산세 경감(§36의4③ · 2026년 시행본은 ②) — 최초 납세의무 성립일부터 3년 · 전용 60㎡ 이하 50% / 초과 25% (조회 2026-12-10) */
     id: "PROPERTY.JEONSE_FRAUD_VICTIM_HOUSE",
     citation: "지방세특례제한법 §36의4",
     keywords: [

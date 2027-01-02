@@ -30,6 +30,7 @@ import { calcFarmingPostMgmt } from "@/lib/tax-engine/deductions/farming-post-mg
 import { needsFarmingDisposalValues } from "@/lib/tax-engine/deductions/farming-post-mgmt";
 import { farmingPostMgmtDateError } from "@/lib/tax-engine/deductions/farming-post-mgmt";
 import { farmingStockGroundNeedsProviso } from "@/lib/tax-engine/deductions/farming-post-mgmt";
+import { isOtherSimilarBarredForDisposal } from "@/lib/tax-engine/deductions/farming-post-mgmt";
 import { calcInheritanceFilingDeadline } from "@/lib/tax-engine/deductions/family-business";
 import { NATIONAL_TAX_DEADLINE_SPECIAL_5 } from "@/lib/tax-engine/legal-codes/common";
 import { CorporateStockGroundFields } from "@/components/calc/inheritance/postmgmt/CorporateStockGroundFields";
@@ -450,7 +451,13 @@ function FarmingPostMgmtPageInner() {
               { value: "", label: "해당 없음", description: "정당사유 없음 (추징 적용)" },
               ...JUSTIFIED_REASON_OPTIONS.filter(
                 (o) => o.value !== "corporate_stock_disposal" || violation === "asset_disposed",
-              ).map((o) => ({ ...o, description: d(o.description) })),
+              ).map((o) => ({
+                ...o,
+                description:
+                  o.value === "other_similar" && isOtherSimilarBarredForDisposal(violation)
+                    ? `${d(o.description)}. 재산 처분에는 적용되지 않습니다(상증칙 §6 단서)`
+                    : d(o.description),
+              })),
             ]}
             onChange={(v) => {
               setJustifiedReason(v);

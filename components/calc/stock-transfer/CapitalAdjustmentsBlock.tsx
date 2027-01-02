@@ -4,7 +4,8 @@
  * CapitalAdjustmentsBlock — R-2 자본조정(무상증자·감자) 입력 블록
  *
  * 법§17② 단서 + 소득세법 시행령 §27②(무상주 1주당 환산) · 집행기준 97-163-10(무상감자).
- * 4-state type 분기. split 모드에서는 disabled.
+ * 4-state type 분기. 매수 건 모드(분할·일자별 다건)는 발생일에 남아 있던 주식에만 반영한다.
+ * 분할 양도는 1단계(수량 검사)와 2단계 양쪽에 그린다 — 같은 값이다.
  */
 
 import { useMemo } from "react";
@@ -13,6 +14,7 @@ import { DecimalInput } from "@/components/calc/inputs/DecimalInput";
 import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
+import { isLotsModeForm } from "@/lib/calc/stock-acquisition-cause";
 import type {
   StockTransferFormData,
   CapitalAdjustmentForm,
@@ -39,10 +41,8 @@ function emptyAdjustment(): CapitalAdjustmentForm {
 }
 
 export function CapitalAdjustmentsBlock({ form, onChange }: CapitalAdjustmentsBlockProps) {
-  // [A-2] 엔진 split(lot 희석) 모드 = 분할 양도(split) OR 취득 다건(lots-only). 둘 다 lot별 희석 적용.
-  const isLotMode =
-    (form.lotsMode || "single") === "split" ||
-    (form.acquisitionActualInputMode || "per_share") === "lots";
+  // [A-2] 매수 건 모드 = 분할 양도 OR 실가 일자별 다건 — ④·⑧과 같은 술어
+  const isLotMode = isLotsModeForm(form);
 
   // 🔑 미입력이면 매 렌더 «새 빈 배열»이라 아래 `sorted` useMemo가 무효가 된다.
   const rows = useMemo(() => form.capitalAdjustments || [], [form.capitalAdjustments]);
@@ -101,8 +101,9 @@ export function CapitalAdjustmentsBlock({ form, onChange }: CapitalAdjustmentsBl
 
       {isLotMode && (
         <div className="rounded border border-violet-200 bg-violet-50/70 px-3 py-2 text-xs text-violet-700 dark:text-violet-300 dark:bg-violet-950/40">
-          매수 다건/분할 모드: 발생일 이전 보유한 매수 건만 희석됩니다. 무상주 보유기간은 원주 취득일로 통산되며(국세청 서면-2019-자본거래-1671),
-          각 매수 건의 총취득원가는 불변·1주당 단가만 환산됩니다. 배정 수량은 매수 당시(원주) 기준으로 입력하세요.
+          무상증자·감자는 발생일에 남아 있던 매수 건 주식에만 반영합니다. 그 전에 판 주식은 바뀌지 않습니다.
+          매수 건의 주식수·단가는 매수 당시(원주) 기준, 개별법 배정 수량과 매도 주식수는 그 매도 시점 주식수 기준으로
+          입력하세요. 무상주 보유기간은 원주 취득일로 통산합니다(국세청 서면-2019-자본거래-1671).
         </div>
       )}
 
@@ -168,6 +169,11 @@ export function CapitalAdjustmentsBlock({ form, onChange }: CapitalAdjustmentsBl
                       value={r.eventDate}
                       onChange={(v) => update(idx, { eventDate: v })}
                     />
+                    {isLotMode && (
+                      <p className="text-caption text-muted-foreground">
+                        매도일과 같은 날이면 자본조정을 먼저 반영합니다 (법령상 선후는 확인 필요)
+                      </p>
+                    )}
                   </div>
                   <FieldCard
                     label="비율"

@@ -43,6 +43,26 @@ describe("BurdenedGiftPriorGiftsBlock — 남은 칸", () => {
     fireEvent.click(q(container, "bg-prior-time-barred-toggle-0")!.querySelector("[role=\"switch\"]")!);
     expect(onChange.mock.calls.at(-1)?.[0].bgPriorGifts[0].giftTaxTimeBarred).toBe(true);
   });
+
+  it("「이번 증여자와 다른 사람의 증여」를 켜면 증여일·가액만 남는다 · 배우자 관계면 토글이 없다", () => {
+    const onChange = vi.fn();
+    const { container } = render(<BurdenedGiftPriorGiftsBlock asset={bgAsset()} onChange={onChange} transferDate="2024-06-01" />);
+    expect(container.textContent).toContain("조부모가 한 증여면 켜세요");
+    fireEvent.click(q(container, "bg-prior-other-donor-toggle-0")!.querySelector("[role=\"switch\"]")!);
+    expect(onChange.mock.calls.at(-1)?.[0].bgPriorGifts[0].fromOtherDonor).toBe(true);
+    cleanup();
+
+    const on = (over: Partial<AssetForm> = {}) =>
+      render(<BurdenedGiftPriorGiftsBlock asset={bgAsset({ bgPriorGifts: [{ ...bgRow, fromOtherDonor: true }], ...over })} onChange={vi.fn()} transferDate="2024-06-01" />).container;
+    const fields = (c: HTMLElement) => [...c.querySelectorAll("[data-field]")].map((e) => e.getAttribute("data-field"));
+    const shown = on();
+    expect(fields(shown)).toEqual(["bgPriorGifts.0.giftDate", "bgPriorGifts.0.giftAmount"]);
+    expect([q(shown, "bg-prior-deceased-toggle-0"), q(shown, "bg-prior-time-barred-toggle-0")]).toEqual([null, null]);
+    cleanup();
+    const spouse = on({ bgDonorRelation: "spouse" });
+    expect(q(spouse, "bg-prior-other-donor-toggle-0")).toBeNull();
+    expect(fields(spouse)).toContain("bgPriorGifts.0.computedTax");
+  });
 });
 
 const edRow: EdPriorGiftRow = { id: "a", giftDate: "2024-05-01", giftAmount: "200000000", giftTaxBase: "50000000", computedTax: "5000000", surcharge: "" };

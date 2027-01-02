@@ -22,8 +22,10 @@ export const PROPERTY_EXEMPT = {
   MULTI_CHILD_FAMILY:        "지방세특례제한법 §36의2",
   /** 지방세특례제한법 §58 — 중소기업 공장 재산세 감면 (35%) */
   SMALL_BUSINESS_FACTORY:    "지방세특례제한법 §58",
-  /** 지방세특례제한법 §36의4② — 전세사기피해주택 재산세 경감 (최초 납세의무 성립일부터 3년 · 전용 60㎡ 이하 50% / 초과 25%) */
-  JEONSE_FRAUD_VICTIM_HOUSE: "지방세특례제한법 §36의4②",
+  /** 지방세특례제한법 §36의4③ — 전세사기피해주택 재산세 경감 (최초 납세의무 성립일부터 3년 · 전용 60㎡ 이하 50% / 초과 25%) */
+  JEONSE_FRAUD_VICTIM_HOUSE: "지방세특례제한법 §36의4③",
+  /** 2026년까지의 항 번호 — 법률 제22178호가 ②(취득세 추징)를 신설하기 전. 조문 선택은 `jeonseFraudPropertyArticle` */
+  JEONSE_FRAUD_VICTIM_HOUSE_BEFORE_2027: "지방세특례제한법 §36의4②",
   /** 법률 제19422호 부칙 제2조① — §36의4①~③ 개정규정은 2023.6.1. 시행 전에 전세사기피해주택을 취득한 경우에도 적용 */
   JEONSE_FRAUD_VICTIM_HOUSE_APPLICATION: "지방세특례제한법 법률 제19422호 부칙 제2조①",
 } as const;
@@ -517,6 +519,12 @@ export const PROPERTY_SEPARATE = {
   DEMOLISHED_HOUSE_SITE: "지방세법 시행령 §105",
   /** 지방세법 시행령 §101① 단서 — 허가 등을 받지 아니한 건축물·사용승인을 받지 아니하고 사용 중인 건축물의 부속토지 제외(2011.6.1. 과세기준일~) */
   BUILDING_PERMIT_101:  "지방세법 시행령 §101① 단서",
+  /** 지방세법 시행령 §101①2호 나목 — 건축물 시가표준액이 부속토지 시가표준액의 2% 미달 → 바닥면적 밖 부속토지 제외(2011.5.30. 시행본부터 판정) */
+  LOW_VALUE_BUILDING_NA: "지방세법 시행령 §101①2호 나목",
+  /** 지방세법 시행령 §101①2호 다목 — 2% 이상 5% 미만 ∧ 법인 소유 ∧ 사업장 미사용(대통령령 제37060호 · 2027.1.1. 이후 납세의무 성립분) */
+  LOW_VALUE_BUILDING_DA: "지방세법 시행령 §101①2호 다목",
+  /** 지방세법 §85①10호 — 사업장: 인적 설비 또는 물적 설비를 갖추고 사업 또는 사무가 이루어지는 장소(다목이 인용) */
+  WORKPLACE:            "지방세법 §85①10호",
   /** 지방세법 §111①1호 나목 — 별도합산 토지 누진세율 (0.2%~0.4%) */
   RATE:                 "지방세법 §111①1호 나목",
   /** 지방세법 §113 — 합산 원칙: 납세의무자가 소유한 «해당 지방자치단체 관할구역» 안의 같은 분류 토지 가액을 합산(인별 전국 합산은 종부세 개념 — Q-17 정정) */
@@ -553,6 +561,16 @@ export const PROPERTY_SEPARATE_CONST = {
   /** 토지 공정시장가액비율 (70%) */
   FAIR_MARKET_RATIO: 0.70,
 
+  // ── 저가 건축물 부속토지 제외(시행령 §101①2호 나목·다목) ──
+  /** 나목 — 건축물 시가표준액이 부속토지 시가표준액의 이 비율(%)에 미달 */
+  LOW_VALUE_NA_PERCENT: 2,
+  /** 다목 — 이 비율(%) 미만(하한은 나목 비율 «이상») */
+  LOW_VALUE_DA_PERCENT: 5,
+  /** 나목 판정 첫 시행본(2% 문언을 확인한 시행본 — 그 전 과세기준일은 판정하지 않고 고지) */
+  LOW_VALUE_NA_FROM: "2011-05-30",
+  /** 다목 시행일(부칙 제37060호 제7조 — 시행 이후 납세의무 성립분) */
+  LOW_VALUE_DA_FROM: "2027-01-01",
+
   // ── 용도지역별 기준면적 배율 ──
   // 「지방세법 시행령」 제101조 제2항 [표]는 **`lib/tax-engine/local-tax-zone-multiplier.ts`가
   // 정본**이다(양도세 건축물 부수토지 판정과 공유). 여기에 재선언하지 말 것 —
@@ -587,3 +605,10 @@ export const PROPERTY_SEPARATE_CONST = {
   /** 과세표준 절사 단위 (천원) */
   TAX_BASE_TRUNCATION: 1000,
 } as const;
+
+/** 전세사기피해주택 재산세 경감의 항 번호 — 과세연도 2027년부터 ③, 2026년까지 ② (경감률·기간은 같다) */
+export function jeonseFraudPropertyArticle(taxYear: number): string {
+  return taxYear >= 2027
+    ? PROPERTY_EXEMPT.JEONSE_FRAUD_VICTIM_HOUSE
+    : PROPERTY_EXEMPT.JEONSE_FRAUD_VICTIM_HOUSE_BEFORE_2027;
+}

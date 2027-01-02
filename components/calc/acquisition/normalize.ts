@@ -32,6 +32,7 @@ export interface LegacyFormState {
   inheritedVehicleExempt?: string;
   vehicleDeregistrationDate?: string;
   hasOverseasHeir?: boolean;
+  hasOverseasDecedent?: boolean;
   reportedPrice?: string;
   marketValue?: string;
   standardValue?: string;
@@ -124,6 +125,7 @@ export function normalizeAcquisitionForm(
     inheritedVehicleExempt: typeof legacy.inheritedVehicleExempt === "string" ? legacy.inheritedVehicleExempt : INITIAL_FORM.inheritedVehicleExempt,
     vehicleDeregistrationDate: typeof legacy.vehicleDeregistrationDate === "string" ? legacy.vehicleDeregistrationDate : INITIAL_FORM.vehicleDeregistrationDate,
     hasOverseasHeir: typeof legacy.hasOverseasHeir === "boolean" ? legacy.hasOverseasHeir : INITIAL_FORM.hasOverseasHeir,
+    hasOverseasDecedent: typeof legacy.hasOverseasDecedent === "boolean" ? legacy.hasOverseasDecedent : INITIAL_FORM.hasOverseasDecedent,
     reportedPrice: (legacy.reportedPrice as string) ?? INITIAL_FORM.reportedPrice,
     marketValue: (legacy.marketValue as string) ?? INITIAL_FORM.marketValue,
     standardValue: (legacy.standardValue as string) ?? INITIAL_FORM.standardValue,
@@ -176,6 +178,12 @@ export function normalizeAcquisitionForm(
     isDepopulationAreaFirstHome: typeof legacy.isDepopulationAreaFirstHome === "boolean"
       ? (legacy.isDepopulationAreaFirstHome as boolean)
       : INITIAL_FORM.isDepopulationAreaFirstHome,
+    isUnder40FirstHome: typeof legacy.isUnder40FirstHome === "boolean"
+      ? (legacy.isUnder40FirstHome as boolean)
+      : INITIAL_FORM.isUnder40FirstHome,
+    isOfficetelFirstHome: typeof legacy.isOfficetelFirstHome === "boolean"
+      ? (legacy.isOfficetelFirstHome as boolean)
+      : INITIAL_FORM.isOfficetelFirstHome,
     firstHomeIncomeWithin70M: typeof legacy.firstHomeIncomeWithin70M === "boolean"
       ? (legacy.firstHomeIncomeWithin70M as boolean)
       : INITIAL_FORM.firstHomeIncomeWithin70M,

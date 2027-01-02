@@ -9,19 +9,27 @@
  * **구조분해로 받아** 하류 참조가 하나도 바뀌지 않는다([[feedback_800line_split_playbook]]).
  */
 
-import type { StockTransferResult } from "./types/stock-transfer.types";
+import type { StockLossOffsetPart, StockTransferResult } from "./types/stock-transfer.types";
 import {
   smeFlag,
   type AggregateStockItemInput,
 } from "./foreign-stock-aggregate-adapter";
 import { offsetLossesCore } from "@/lib/tax-engine/loss-offset-core";
 import { resolveStockRateKey } from "./stock-transfer-rate-calc";
+import { resolveMajorStockFlatRate } from "./stock-major-rate-era";
+import { holdingGroupGains, isShortTermRateSplit } from "./lot-allocation-tax";
+import { splitIncomeByHolding, type HoldingGroup } from "./lot-deduction-units";
 import { BASIC_DEDUCTION_LIMIT } from "./stock-transfer-aggregate-deduction";
 import type { CalcOneFn } from "./stock-transfer-aggregate-each-item";
 
-/** 그룹 코어 결과의 흡수 총액 — `lossOffset` echo 가 네 자리에서 쓴다. */
-export const sumOffset = (o: ReturnType<typeof offsetLossesCore>) =>
-  o.rows.reduce((s, row) => s + row.amount, 0);
+/** 통산 단위 — 종목 하나, 단기·장기가 섞인 매수 건 종목은 세율군마다 하나 */
+interface OffsetRecord {
+  item: number;
+  holding?: HoldingGroup;
+  income: number;
+  rateKey: string;
+  exempt: boolean;
+}
 
 export function runStockLossOffset(inputs: AggregateStockItemInput[], calcOne: CalcOneFn) {
   // STEP 1: 각 종목 기본공제 최대 소진으로 단건 계산 (순수 소득금액 파악)
@@ -71,25 +79,37 @@ export function runStockLossOffset(inputs: AggregateStockItemInput[], calcOne: C
    *   된다 — 그래서 배열로 한 번만 만들어 내보낸다.
    *   계획서 `docs/00-pm/cross-engine-102-2-loss-offset.plan.md` §4.3 축 1-b.
    */
-  const rateKeys: string[] = rawItems.map((r, i) =>
-    resolveStockRateKey(r.taxCategory, smeFlag(inputs[i]), r.isShortTermHolding),
-  );
+  // 대주주 연혁 단일세율(ST-10)은 결과 echo 가 아니라 입력의 양도일로 고른다 — 차손 종목(과세표준 0)도 같은 축이어야 한다
+  const rateKeyOf = (i: number, isShortTerm: boolean): string => {
+    const category = rawItems[i].taxCategory;
+    const sme = smeFlag(inputs[i]);
+    const flat = resolveMajorStockFlatRate(inputs[i].transferDate, sme, isShortTerm)?.rate;
+    return resolveStockRateKey(category, sme, isShortTerm, flat);
+  };
+  const rateKeys: string[] = rawItems.map((r, i) => rateKeyOf(i, r.isShortTermHolding));
 
-  const runOffset = (idx: number[]) =>
-    offsetLossesCore(
-      idx.map((i) => ({
-        income: rawItems[i].transferIncome,
-        rateKey: rateKeys[i],
-        exempt: rawItems[i].isExempt,
-      })),
+  /** 통산 record — 세율이 보유기간으로 갈리는 매수 건 종목은 (종목, 세율군)으로 펼친다 */
+  const recordsOf = (i: number): OffsetRecord[] => {
+    const r = rawItems[i];
+    const base = { item: i, income: r.transferIncome, rateKey: rateKeys[i], exempt: r.isExempt };
+    const sme = smeFlag(inputs[i]);
+    if (r.isExempt || r.lotHoldingMix !== "mixed" || !r.lotMatchingDetail || !isShortTermRateSplit(r.taxCategory, sme)) {
+      return [base];
+    }
+    const { shortGain, totalGain } = holdingGroupGains(
+      r.lotMatchingDetail,
+      r.preDeemedLotsDetail?.clause1?.settlement,
     );
+    const income = splitIncomeByHolding(r.transferIncome, shortGain, totalGain);
+    return (["short", "long"] as const).map((holding) => ({
+      ...base,
+      holding,
+      income: income[holding],
+      rateKey: rateKeyOf(i, holding === "short"),
+    }));
+  };
 
-  const stockIdx = groupIdx("stock");
-  const otherAssetIdx = groupIdx("real_estate_and_other_asset");
-  const stockOffset = runOffset(stockIdx);
-  const otherAssetOffset = runOffset(otherAssetIdx);
-
-  /** 통산 후 양도소득금액 — 그룹별 코어 결과로 갈아끼운다. */
+  /** 통산 후 양도소득금액 — 그룹별 코어 결과를 종목으로 다시 묶는다. */
   const offsetIncome: number[] = rawItems.map((r) => r.transferIncome);
   /**
    * 종목별 **흡수한 차손** — 영 §167의2①1호(같은 세율군) / 2호(다른 세율군 안분).
@@ -100,11 +120,13 @@ export function runStockLossOffset(inputs: AggregateStockItemInput[], calcOne: C
    *
    * ⚠️ **통산이 실제로 일어난 종목에만 싣는다**(`undefined` 유지). 0을 채우면 결과 화면이
    *   「0원 흡수」 행을 만들어 「통산 자체가 없음」과 구분되지 않는다.
+   *
+   * 🔑 **종목이 다른 행만** 센다 — 종목 안 통산은 양도소득금액에 이미 반영돼 있다.
    */
   const offsetFromSame: (number | undefined)[] = rawItems.map(() => undefined);
   const offsetFromOther: (number | undefined)[] = rawItems.map(() => undefined);
   /**
-   * 차손을 **내보낸** 쪽 — 흡수의 반대편이다.
+   * 차손을 **내보낸** 쪽 — 흡수의 반대편이다. 혼합 종목은 순이익이어도 내보낼 수 있다.
    *
    * 🔑 종전에는 흡수(`fromSame`/`fromOther`)만 echo 했다. 그러면 신고서 18-1행이 흡수한
    *   종목에만 값을 싣고 차손 종목은 비어, **가로 합계가 맞지 않는다**
@@ -116,29 +138,52 @@ export function runStockLossOffset(inputs: AggregateStockItemInput[], calcOne: C
   const offsetGivenAway: (number | undefined)[] = rawItems.map(() => undefined);
   /** 통산되지 못하고 **소멸**한 차손 (양도소득에 결손금 이월 없음) */
   const offsetExpired: (number | undefined)[] = rawItems.map(() => undefined);
+  /** 종목 간 통산에 참여한 혼합 종목의 세율군별 결과 — 세액과 화면이 읽는다 */
+  const offsetParts: (StockLossOffsetPart[] | undefined)[] = rawItems.map(() => undefined);
 
-  const applyOffset = (idx: number[], core: ReturnType<typeof offsetLossesCore>) => {
-    const touched = core.rows.length > 0;
-    idx.forEach((globalIdx, localIdx) => {
-      offsetIncome[globalIdx] = core.incomeAfterOffset[localIdx];
-      if (!touched) return;
-      offsetFromSame[globalIdx] = core.fromSame[localIdx];
-      offsetFromOther[globalIdx] = core.fromOther[localIdx];
+  const runOffset = (idx: number[]) => {
+    const records = idx.flatMap(recordsOf);
+    const core = offsetLossesCore(records);
+    /** ⚠️ `core.rows` 의 from/to 는 **record 인덱스**다 */
+    const cross = core.rows.filter((row) => records[row.from].item !== records[row.to].item);
+    const total = (rows: typeof cross) => rows.reduce((s, row) => s + row.amount, 0);
 
-      // ⚠️ `core.rows` 의 from/to 는 **그룹 내 로컬 인덱스**다 — 코어를 그룹마다 따로
-      //    돌리기 때문이다. 전역 인덱스로 바꿔 싣는다.
-      const income = rawItems[globalIdx].transferIncome;
-      if (income >= 0) return;               // 차손 종목에만 싣는다
-      const given = core.rows
-        .filter((r) => r.from === localIdx)
-        .reduce((s, r) => s + r.amount, 0);
-      offsetGivenAway[globalIdx] = given;
-      const expired = Math.abs(income) - given;
-      if (expired > 0) offsetExpired[globalIdx] = expired;
+    idx.forEach((i) => {
+      const own = records.map((rec, k) => ({ rec, k })).filter((x) => x.rec.item === i);
+      offsetIncome[i] = own.reduce((s, x) => s + core.incomeAfterOffset[x.k], 0);
+      if (cross.length === 0) return;
+
+      const received = cross.filter((row) => records[row.to].item === i);
+      const given = total(cross.filter((row) => records[row.from].item === i));
+      offsetFromSame[i] = total(received.filter((row) => row.scope === "same_group"));
+      offsetFromOther[i] = total(received.filter((row) => row.scope === "other_group"));
+
+      const income = rawItems[i].transferIncome;
+      if (income < 0 || given > 0) offsetGivenAway[i] = given;
+      const expired = offsetIncome[i] - income + total(received) - given;
+      if (expired > 0) offsetExpired[i] = expired;
+
+      if (own.length < 2 || (received.length === 0 && given === 0)) return;
+      offsetParts[i] = own.map(({ rec, k }) => {
+        const out = total(core.rows.filter((row) => row.from === k));
+        return {
+          holding: rec.holding!,
+          incomeBefore: rec.income,
+          fromSameGroup: core.fromSame[k],
+          fromOtherGroup: core.fromOther[k],
+          givenAway: out,
+          expired: Math.max(0, -rec.income - out),
+          incomeAfter: core.incomeAfterOffset[k],
+        };
+      });
     });
+    return { totalOffset: total(cross), unusedLoss: core.unusedLoss };
   };
-  applyOffset(stockIdx, stockOffset);
-  applyOffset(otherAssetIdx, otherAssetOffset);
+
+  const stockIdx = groupIdx("stock");
+  const otherAssetIdx = groupIdx("real_estate_and_other_asset");
+  const stockOffset = runOffset(stockIdx);
+  const otherAssetOffset = runOffset(otherAssetIdx);
 
   /** 종목별 흡수액 echo — 통산이 없던 그룹이면 아무것도 싣지 않는다. */
   const lossOffsetEcho = (i: number) =>
@@ -147,11 +192,11 @@ export function runStockLossOffset(inputs: AggregateStockItemInput[], calcOne: C
       : {
           lossOffsetFromSameGroup: offsetFromSame[i],
           lossOffsetFromOtherGroup: offsetFromOther[i],
-          // 차손 종목에만 실린다(이익 종목은 `undefined` 유지 — 「0원 유출」 행을 만들지 않는다)
+          // 내보낸 종목에만 실린다(흡수만 한 이익 종목은 `undefined` 유지 — 「0원 유출」 행을 만들지 않는다)
           lossOffsetGivenAway: offsetGivenAway[i],
           lossOffsetExpired: offsetExpired[i],
+          ...(offsetParts[i] ? { lossOffsetParts: offsetParts[i] } : {}),
         };
-
 
   return {
     rawItems,
@@ -160,6 +205,7 @@ export function runStockLossOffset(inputs: AggregateStockItemInput[], calcOne: C
     otherAssetOffset,
     offsetIncome,
     lossOffsetEcho,
+    offsetParts,
     rateKeys,
   };
 }

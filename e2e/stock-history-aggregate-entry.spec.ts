@@ -25,6 +25,9 @@ function stockRecord(id: string, name: string, transferDate: string, finalTax: n
     inputData: {
       securityName: name,
       marketType: "unlisted",
+      // ST-03 — 비상장은 합산값이 필수(합산할 사람 없음 = 0)
+      combinedShareRatio: "0",
+      combinedMarketCap: "0",
       isMajorShareholder: true,
       // 영 §157 — 대주주면 지분율·시가총액 중 하나가 필수다. 빠뜨리면 ⑧이 종목을 지목해
       // 차단한다(실측: 「1번째 종목 「SK하이닉스」: … 1개 이상 입력하세요」).
@@ -54,6 +57,27 @@ function stockRecord(id: string, name: string, transferDate: string, finalTax: n
     createdAt: `${transferDate}T00:00:00.000Z`,
     updatedAt: `${transferDate}T00:00:00.000Z`,
   };
+}
+
+/** 3단계 「신고일」 칸 — 합산 진입은 신고일을 비우므로(ST-56) 계산 전에 확정신고일을 다시 적는다 */
+function filingDateCard(page: Page) {
+  return page
+    .locator('[data-slot="field-card"]')
+    .filter({ has: page.locator("label", { hasText: /^\*?신고일$/ }) });
+}
+
+async function openStep3(page: Page) {
+  await page.getByRole("button", { name: "필요경비·신고 단계로 이동" }).click();
+  await expect(filingDateCard(page)).toBeVisible({ timeout: 30_000 });
+}
+
+/** 2024년 양도분의 확정신고기한(2025-05-31) 안의 날 */
+async function enterFinalFilingDate(page: Page) {
+  await openStep3(page);
+  const card = filingDateCard(page);
+  await card.locator('input[aria-label="연도"]').fill("2025");
+  await card.locator('input[aria-label="월"]').fill("05");
+  await card.locator('input[aria-label="일"]').fill("30");
 }
 
 /** 같은 과세연도 2건 + 다른 연도 1건 */
@@ -116,12 +140,14 @@ test.describe("주식 이력 합산 진입점", () => {
     await page.getByTestId("aggregate-confirm").click();
     await expect(page.getByText(/양도 종목 \(2건\)/)).toBeVisible({ timeout: 30_000 });
 
+    await enterFinalFilingDate(page);
+
     const calcResponse = page.waitForResponse(
       (r) => r.url().includes("/api/calc/stock-transfer") && r.request().method() === "POST",
       { timeout: 60_000 },
     );
     // 사이드바 4단계(결과)로 바로 이동
-    await page.getByRole("button", { name: /결과/ }).first().click();
+    await page.getByRole("button", { name: "결과 단계로 이동" }).click();
     const resp = await calcResponse;
     expect(resp.ok()).toBeTruthy();
 
@@ -143,6 +169,9 @@ test.describe("주식 이력 합산 진입점", () => {
     await page.getByRole("button", { name: "필요경비·신고 단계로 이동" }).click();
     await expect(page.getByText("예정신고 기납부세액 (§111③)")).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole("radio", { name: "확정신고" }).first()).toBeChecked();
+    // ST-56 — 예정신고의 신고일·가산세 선언은 확정신고에 싣지 않는다
+    await expect(filingDateCard(page).locator('input[aria-label="연도"]')).toHaveValue("");
+    await expect(page.getByRole("radio", { name: /해당 없음/ })).toBeChecked();
 
     // 🔴 SK하이닉스(2024-02 양도 → 신고 2024-08-31)만 기신고분.
     //    삼성전자(2024-09 양도 → 신고 2025-02-28)는 마지막 신고서라 제외된다.
@@ -162,6 +191,7 @@ test.describe("주식 이력 합산 진입점", () => {
     await page.getByTestId("aggregate-record-s-early").click();
     await page.getByTestId("aggregate-confirm").click();
     await expect(page.getByText(/양도 종목 \(2건\)/)).toBeVisible({ timeout: 30_000 });
+    await enterFinalFilingDate(page);
 
     const calcResponse = page.waitForResponse(
       (r) => r.url().includes("/api/calc/stock-transfer") && r.request().method() === "POST",
@@ -174,5 +204,62 @@ test.describe("주식 이력 합산 진입점", () => {
     expect(body.preliminaryPaidLocalTax).toBe(500_000);
 
     await expect(page.getByTestId("stock-aggregate-settlement")).toBeVisible({ timeout: 30_000 });
+  });
+
+  test("SA-7: 🔴 예정신고의 무신고·미납 입력은 합산 확정신고에 싣지 않고 안내한다 (ST-56)", async ({ page }) => {
+    test.setTimeout(180_000);
+    await page.goto("/history");
+    await putCalculationRecord(page, stockRecord("s-late", "삼성전자", "2024-09-01", 9_000_000));
+    const early = stockRecord("s-early", "SK하이닉스", "2024-02-01", 5_000_000);
+    Object.assign(early.inputData, {
+      filingViolation: "non_report",
+      unpaidTax: "1000000",
+      paymentDeadline: "2024-08-31",
+      filingPenaltyManual: true,
+      filingPenaltyManualAmount: "500000",
+      latePaymentPenaltyManual: true,
+      latePaymentPenaltyManualAmount: "30000",
+    });
+    await putCalculationRecord(page, early);
+    await page.reload();
+    await page.waitForLoadState("networkidle");
+
+    await page.getByTestId("aggregate-s-late").click();
+    await expect(page.getByTestId("history-aggregate-modal")).toBeVisible({ timeout: 30_000 });
+    await page.getByTestId("aggregate-record-s-early").click();
+    await page.getByTestId("aggregate-confirm").click();
+
+    const notice = page.getByTestId("stock-aggregate-entry-notice");
+    await expect(notice).toBeVisible({ timeout: 30_000 });
+    await expect(notice).toContainText("가산세 입력을 비운 종목: SK하이닉스");
+
+    // 신고일을 적기 전에는 3단계에서 막힌다
+    await page.getByRole("button", { name: "결과 단계로 이동" }).click();
+    await expect(page.getByRole("alert").filter({ hasText: "신고일을 입력하세요" })).toBeVisible();
+
+    await enterFinalFilingDate(page);
+    const calcResponse = page.waitForResponse(
+      (r) => r.url().includes("/api/calc/stock-transfer") && r.request().method() === "POST",
+      { timeout: 60_000 },
+    );
+    await page.getByRole("button", { name: "결과 단계로 이동" }).click();
+    const resp = await calcResponse;
+    expect(resp.ok()).toBeTruthy();
+
+    const body = JSON.parse(resp.request().postData() ?? "{}");
+    for (const item of body.items) {
+      expect(item.filingViolation).toBe("none");
+      expect(item).not.toHaveProperty("unpaidTax");
+      expect(item).not.toHaveProperty("paymentDeadline");
+      // 직접 입력한 가산세도 함께 비운다(Q-12 · 6)
+      expect(item).not.toHaveProperty("manualFilingPenalty");
+      expect(item).not.toHaveProperty("manualLatePaymentPenalty");
+      expect(item.filingDate).toBe("2025-05-30");
+    }
+    const json = await resp.json();
+    expect(json.result.totalUnderReportPenalty).toBe(0);
+    expect(json.result.totalLatePaymentPenalty).toBe(0);
+    await expect(page.getByTestId("stock-aggregate-total-final-tax")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole("term").filter({ hasText: "신고불성실 가산세" })).toHaveCount(0);
   });
 });

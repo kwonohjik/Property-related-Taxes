@@ -36,7 +36,7 @@ import { SelfBuiltPenaltyCard } from "@/components/calc/results/transfer/SelfBui
 import { RelatedPartyPriceAdjustmentCard } from "@/components/calc/results/transfer/RelatedPartyPriceAdjustmentCard";
 import { saleDisplayPrice } from "@/lib/tax-engine/transfer-buyer-paid-tax-display";
 import { BuyerPaidTaxCard } from "./transfer/BuyerPaidTaxCard";
-import { ParcelDisclosure } from "@/components/calc/results/transfer/ParcelDisclosure";
+import { ParcelDisclosureList } from "@/components/calc/results/transfer/ParcelDisclosure";
 import { SingleDetailCards, hasSingleDetailCards } from "@/components/calc/results/transfer/SingleDetailCards";
 import { CarryoverComparisonCard } from "@/components/calc/results/transfer/CarryoverComparisonCard";
 import { CarryoverScenarioBFilingCard } from "@/components/calc/results/transfer/CarryoverScenarioBFilingCard";
@@ -468,14 +468,7 @@ export function TransferTaxResultView({
         )}
 
         {/* 필지별 계산 내역 */}
-        {result.parcelDetails && result.parcelDetails.length > 0 && (
-          <div className="space-y-2">
-            <h3 className="text-sm font-semibold text-muted-foreground">필지별 계산 내역</h3>
-            {result.parcelDetails.map((pr, idx) => (
-              <ParcelDisclosure key={pr.id} pr={pr} idx={idx} />
-            ))}
-          </div>
-        )}
+        <ParcelDisclosureList parcels={result.parcelDetails} />
 
         {/* 이월과세 비교과세 결과 카드 */}
         {result.carryoverTaxationDetail && (

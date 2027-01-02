@@ -92,7 +92,7 @@ export function ExitTaxSettlementBlock({ form, onChange }: StockStepBlockProps) 
     <div className="space-y-5">
       {/*
         섹션 5 자리(첫 자식) — 종목별 실제 양도(PR-7b) 블록이 필요하면 그 블록을 앞세운 래퍼로, 아니면 종전 «실양도 정보» 상자 **그 자체**를 그린다.
-        ⚠️ 2026 이전·1호 단일 구분 전역 모드는 종전과 같은 요소를 같은 자리에 둬야 한다 — React `useId`는 형제 자리·개수로 정해져
+        ⚠️ 그 블록이 없을 때(출국일 미입력·판정 불가·과세 종목 없음)는 종전과 같은 요소를 같은 자리에 둬야 한다 — React `useId`는 형제 자리·개수로 정해져
         (SSR 기준선 `exit-tax-pre2027-ssr-baseline`의 `id="_R_…_"`), 첫 자식으로 널 컴포넌트를 하나 끼워도 아래 입력 id가 전부 바뀐다.
       */}
       {showActualBlock ? (

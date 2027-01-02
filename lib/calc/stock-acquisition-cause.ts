@@ -105,20 +105,27 @@ export const BONUS_TAXED_ACTUAL_ONLY_MESSAGE =
   "의제배당으로 과세된 무상주의 취득가액은 액면가액(의제배당 금액)으로 정해져 있어 환산취득가·매매사례가액을 쓸 수 없습니다(의제취득일 전에 받은 무상주는 예외) — " +
   "「실가」를 고르고 1주당 액면가액을 입력하세요 (소득세법 시행령 §27①1호 가목)";
 
+/** 분할·다건 lot 모드인가 — `isPreDeemedPurchaseForm` 의 `isSplitOrLots` 와 같은 정의(단일 소스) */
+export function isLotsModeForm(
+  form: Pick<StockTransferFormData, "lotsMode" | "acquisitionMode" | "acquisitionActualInputMode">,
+): boolean {
+  return form.lotsMode === "split" || ((form.acquisitionMode || "actual") === "actual" && form.acquisitionActualInputMode === "lots");
+}
+
 /**
- * **단건** 취득원인의 유효값 — 분할 모드에서는 「매매」(= 입력 없음).
+ * **단건** 취득원인의 유효값 — 분할·일자별 다건(`isLotsModeForm`)에서는 「매매」(= 입력 없음).
  *
- * 분할 모드(`lotsMode === "split"`)는 단건 취득원인 칸과 그 보조 칸(피상속인 취득일·증여자 정보·
- * 종전 주식 취득일)을 **렌더하지 않는다** — lot 마다의 원인이 정본이다. 그런데 단일에서 고른 값은
- * 분할 전환 뒤에도 폼에 남는다. 그 값을 그대로 읽으면 ⑧·⑫가 화면에 없는 칸으로 막아, 사용자가
- * 벗어나려면 단일로 되돌려 lot 을 버려야 했다(2026-10-06 재현 — `stock-split-stale-single-cause.anchor`).
+ * 두 모드는 **매수 건마다의 원인이 정본**이다. 그런데 단건에서 고른 값은 전환 뒤에도 폼에 남는다.
+ * 분할 모드는 그 칸을 렌더하지 않으므로, 그대로 읽으면 ⑧·⑫가 화면에 없는 칸으로 막았다
+ * (2026-10-06 재현 — `stock-split-stale-single-cause.anchor`). 일자별 다건에서는 ④가 단건 이월과세를
+ * 함께 실어 증여자 자본적지출·증여세가 **두 번** 빠졌다(ST-24).
  *
- * 저장값은 바꾸지 않고 **쓰는 곳에서 파생**한다 — 단일로 되돌릴 때는 첫 lot 에서 다시 채운다(Step1).
+ * 저장값은 바꾸지 않고 **쓰는 곳에서 파생**한다 — 단건으로 되돌리면 저장값이 다시 보인다.
  * ④ · ⑧(step1·step2) · ⑤ Step2 · 이월과세 증여자 환산 술어가 공유한다.
  */
 export function effectiveSingleAcquisitionCause(
-  form: Pick<StockTransferFormData, "lotsMode" | "acquisitionCause">,
+  form: Pick<StockTransferFormData, "lotsMode" | "acquisitionCause" | "acquisitionMode" | "acquisitionActualInputMode">,
 ): FormAcquisitionCause {
-  if (form.lotsMode === "split") return "purchase";
+  if (isLotsModeForm(form)) return "purchase";
   return form.acquisitionCause || "purchase"; // 3중 패턴 default
 }

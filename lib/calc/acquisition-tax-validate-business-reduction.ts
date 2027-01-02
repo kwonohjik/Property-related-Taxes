@@ -55,6 +55,8 @@ function validateStartup(form: FormState): string | null {
   if (f.venture && !form.ventureConfirmDate.trim()) return `${head} — 벤처기업 최초 확인일을 입력하세요.`;
   if (!answered(form.startupYouth)) return `${head} — 청년창업기업(대표자 15~34세)인지 선택하세요.`;
   if (f.outsideCongestion && !answered(form.startupOutsideCongestion)) return `${head} — 창업 장소가 과밀억제권역 밖인지 선택하세요.`;
+  if (f.regionInputs && !isListedSigunguCode(form.startupFoundedRegionCode.trim())) return `${head} — 창업한 곳의 시·군·구를 고르세요 (2027.1.1. 이후 취득).`;
+  if (f.regionInputs && !isListedSigunguCode(form.startupPropertyRegionCode.trim())) return `${head} — 취득 부동산이 있는 시·군·구를 고르세요 (2027.1.1. 이후 취득).`;
   if (!form.startupIndustry) return `${head} — 창업 업종(§58의3④ 12종)을 선택하세요.`;
   if (!answered(form.startupIndustryExcluded)) return `${head} — 업종 안 제외 항목(비디오물 감상실·뉴스 제공·가상자산 매매중개 등)에 해당하는지 선택하세요.`;
   if (!form.startupNotExcludedCase) return `${head} — 창업으로 보지 않는 경우(§58의3⑥)가 아닌지 확인하세요 — ${OFF}`;
@@ -62,6 +64,8 @@ function validateStartup(form: FormState): string | null {
   if (!form.startupSme) return `${head} — 「중소기업기본법」 §2 중소기업인지 확인하세요 — ${OFF}`;
   if (f.venture && !form.startupVentureQualified) return `${head} — 창업벤처 대상 기업(시행령 §29의2④)인지 확인하세요 — ${OFF}`;
   if (!form.startupDirectUseWhole) return `${head} — 취득 부동산 전부를 직접 사용하는지 확인하세요(일부 임대는 이 계산기 범위 밖) — ${OFF}`;
+  if (f.minTaxPrior && !form.minTaxSameOwnerPriorTax.trim()) return `${head} — 1년 이내 동일 소유자·연접 부동산에서 산출한 취득세 합계를 입력하세요 (없으면 0, 지방세특례제한법 §177의2①).`;
+  if (f.minTaxPrior && negative(form.minTaxSameOwnerPriorTax)) return `${head} — 1년 이내 동일 소유자·연접 부동산에서 산출한 취득세 합계는 0 이상으로 입력하세요.`;
   return null;
 }
 

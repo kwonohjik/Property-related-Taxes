@@ -133,6 +133,16 @@ export function isFirstHomeReductionVisible(form: Pick<FormState, "propertyType"
 }
 
 /**
+ * 생애최초 오피스텔(§36의3 · 2027.1.1.~)을 켠 상태인가 — 건물 · 개인. ④·⑧이 같이 쓴다(3중 패턴).
+ * 취득일 구간은 엔진이 판정한다(2026.12.31. 이전이면 감면 없이 고지).
+ */
+export function isOfficetelFirstHomeSelected(
+  form: Pick<FormState, "propertyType" | "acquiredBy" | "isFirstHome" | "isOfficetelFirstHome">,
+): boolean {
+  return form.propertyType === "building" && form.acquiredBy === "individual" && form.isFirstHome && form.isOfficetelFirstHome;
+}
+
+/**
  * 출산·양육(§36의5)·전세사기(§36의4) 칸이 화면에 보이는가 — Step5 노출 조건(주택 · 개인 · 간주취득 아님)과 같은 술어.
  * ④(body)·⑧(validate)이 이것을 써서, 법인·간주취득으로 바꾼 뒤 숨은 토글 값이 계산을 막거나 body에 실리지 않게 한다(3중 패턴).
  */

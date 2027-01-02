@@ -21,6 +21,7 @@ import { familyBusinessCrossEraTax } from "./gift-family-business-cross-era-tax"
 import { portionRatesText } from "./gift-family-business-cross-era-tax";
 import type { FamilyBusinessRatePortion } from "./gift-family-business-cross-era-tax";
 import { familyBusinessLimit } from "./special-treatment-eras";
+import { familyBusinessMinYears } from "./special-treatment-eras";
 import { startupFundEraAt } from "./special-treatment-eras";
 import { startupFundLimit } from "./special-treatment-eras";
 import { specialTreatmentAgeIssue } from "./gift-special-age-gate";
@@ -341,6 +342,7 @@ export function calcStartupStream(
  * 한도·공제·세율: 증여일 구간(familyBusinessEraAt)
  *   2008~2014 한도 30억·공제 5억·단일 10% / 2015~2022 한도 100억·5억·과세표준 30억 초과분 20%
  *   2023 영위기간별 300/400/600억·10억·60억 초과분 20% / 2024~ 120억 초과분 20%
+ *   2027.7.1.~ 영위 20년 이상, 경영 연수 × 20억(50년 이상 1,000억)
  * 영위 10년 미만은 전 구간 특례 불가(일반 과세 폴백)
  * §69 배제: 호출자(gift-tax.ts)가 처리
  */
@@ -369,15 +371,23 @@ export function calcFamilyBusinessStream(
   const ageIssue = options.ageRequirementRecorded ? null : specialTreatmentAgeIssue("family_business", creditInput, giftDate);
   if (ageIssue) return ineligibleStream(ageIssue.reason, ageIssue.warning);
 
-  const businessYears = creditInput.familyBusinessYears ?? 10;
-  const limit = familyBusinessLimit(era, businessYears);
-  if (businessYears < 10) {
-    // 10년 미만 특례 불가 — 폴백
+  // 2027.7.1. 이후 구간은 빈칸을 10년으로 보지 않는다(⑧·⑫가 앞서 막는다 — 직접 호출 대비)
+  if (era.yearsRequired && creditInput.familyBusinessYears === undefined) {
     return ineligibleStream(
-      "가업 영위기간 10년 미만 (§30의6①)",
-      "가업승계 특례 불가 — 가업 영위기간 10년 미만 (§30의6①)",
+      "가업 영위기간 미입력 (§30의6①)",
+      "가업승계 특례 불가 — 가업 영위기간이 없어 요건과 한도를 정할 수 없습니다 (§30의6①)",
     );
   }
+  const businessYears = creditInput.familyBusinessYears ?? 10;
+  const minYears = familyBusinessMinYears(era);
+  if (businessYears < minYears) {
+    // 최소 햇수 미만 특례 불가 — 폴백
+    return ineligibleStream(
+      `가업 영위기간 ${minYears}년 미만 (§30의6①)`,
+      `가업승계 특례 불가 — 가업 영위기간 ${minYears}년 미만 (§30의6①)`,
+    );
+  }
+  const limit = familyBusinessLimit(era, businessYears);
 
   // 과거 특례분 합산 — 별지 제10호의2서식 부표 2 ⑦(위 함수 주석). 기간 제한 없이 더한다
   const priorSpecialValue = specialPriors.reduce((s, p) => s + p.giftAmount, 0);

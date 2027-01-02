@@ -28,7 +28,8 @@ interface Props {
   tradingHalt: boolean;
   selfOwnedShares: string;
   combinedOwnedShares: string;
-  isLargestShareholderGroup: boolean;
+  /** 합산 값을 쓰는 폼인가 — 「최대주주그룹」 토글 또는 토글 없는 합산(ST-03) */
+  includeCombined: boolean;
   onFill: (patch: Partial<StockTransferFormData>) => void;
 }
 
@@ -39,7 +40,7 @@ export function KiwoomMarketCapHelper({
   tradingHalt,
   selfOwnedShares,
   combinedOwnedShares,
-  isLargestShareholderGroup,
+  includeCombined,
   onFill,
 }: Props) {
   const [loading, setLoading] = useState(false);
@@ -56,7 +57,7 @@ export function KiwoomMarketCapHelper({
   const dateValid = /^\d{4}-\d{2}-\d{2}$/.test(priorYearEndDate);
   const marketValid = isKiwoomFetchable(marketType as StoreMarketType);
   const selfShares = parseDecimal(selfOwnedShares);
-  const combinedShares = isLargestShareholderGroup ? parseDecimal(combinedOwnedShares) : 0;
+  const combinedShares = includeCombined ? parseDecimal(combinedOwnedShares) : 0;
   const hasShares = selfShares > 0 || combinedShares > 0;
 
   const canFetch =
@@ -100,14 +101,15 @@ export function KiwoomMarketCapHelper({
 
       const close = data.close;
       const selfCap = Math.floor(close * selfShares);
-      const combinedCap = isLargestShareholderGroup ? Math.floor(close * combinedShares) : 0;
+      const combinedCap = Math.floor(close * combinedShares);
 
       const patch: Partial<StockTransferFormData> = {
         selfMarketCap: selfCap > 0 ? String(selfCap) : "",
         kiwoomLastFetchedAt: new Date().toISOString(),
       };
-      if (isLargestShareholderGroup) {
-        patch.combinedMarketCap = combinedCap > 0 ? String(combinedCap) : "";
+      // 합산 주식수가 없으면 직접 적은 합산 시가총액을 건드리지 않는다
+      if (combinedShares > 0) {
+        patch.combinedMarketCap = String(combinedCap);
       }
       onFill(patch);
 
@@ -190,7 +192,7 @@ export function KiwoomMarketCapHelper({
                 <p className="text-emerald-700 text-right dark:text-emerald-300">→ 50억 미만 → 임계 미달</p>
               )}
             </div>
-            {isLargestShareholderGroup && (
+            {combinedShares > 0 && (
               <div className="space-y-0.5 font-mono text-caption pt-1 border-t border-emerald-100">
                 <div className="flex justify-between">
                   <span>종가 × 합산 보유 주식수</span>

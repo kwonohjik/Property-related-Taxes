@@ -164,6 +164,7 @@ type BurdenedGiftLike = {
     parts?: { land?: boolean; building?: boolean };
   };
   donorRelation?: string;
+  giftTaxCalculatedByCaller?: boolean;
 };
 
 /**
@@ -264,7 +265,8 @@ export function refineBurdenedGiftInputs(
       }
     }
   }
-  if (!bg.donorRelation)
+  // 증여세를 부르는 화면이 계산하면(증여세 마법사) §53 관계를 쓰지 않는다 — 타인 증여는 공제 구분이 없어 관계 없이 온다
+  if (!bg.donorRelation && !bg.giftTaxCalculatedByCaller)
     issue(["burdenedGiftInfo", "donorRelation"], "부담부증여는 증여자-수증자 관계가 필요합니다 (상증법 §53)");
 }
 
@@ -576,7 +578,7 @@ function successorResidenceZodMessage(months: number, max: number, subjectLabel 
 type BgPriorRows =
   | {
       donorRelation?: DonorRelation;
-      priorGiftsWithin10Years?: ReadonlyArray<{ giftDate: string; giftAmount?: number; roundMarriageBirthDeduction?: number }>;
+      priorGiftsWithin10Years?: ReadonlyArray<{ giftDate: string; giftAmount?: number; roundMarriageBirthDeduction?: number; fromOtherDonor?: boolean }>;
     }
   | null
   | undefined;
@@ -601,6 +603,9 @@ export function refineBgPriorGiftDates(
     (info?.priorGiftsWithin10Years ?? []).forEach((p, i) => {
       const m = priorGiftDateAfterIssue(p.giftDate, data.transferDate, "gift");
       if (m) issue([...base, "priorGiftsWithin10Years", i, "giftDate"], m);
+      // 배우자에게는 「같은 공제 구분의 다른 증여자」가 없다 — 엔진이 이번 배우자의 증여로 합산하므로 막는다
+      if (p.fromOtherDonor && info?.donorRelation === "spouse")
+        issue([...base, "priorGiftsWithin10Years", i, "fromOtherDonor"], "배우자에게서 받은 증여에는 「이번 증여자와 다른 사람의 증여」를 쓸 수 없습니다.");
     });
     // 부표 3 ⑨ 그 회차 혼인·출산 공제액 — 쓰이지 않는 행의 값·합계 1억 초과(⑧ `bgRoundMarriageBirthIssue`와 같은 술어·문구)
     const mb = bgRoundMarriageBirthApiIssue(info?.priorGiftsWithin10Years ?? [], data.transferDate, info?.donorRelation);

@@ -26,7 +26,7 @@ export function GiftUnderReportedFields({ form, set }: { form: FormState; set: (
   // 특례 신고는 요건 미충족이면 일반분이 되므로 칸을 둔다
   const onlyExcluded = isOnlyAggregationExcluded(items, form.giftDate);
   const classIssue = onlyExcluded ? excludedClassesReportedIssue(items) : null;
-  const matched = onlyExcluded ? [] : aggregatedPriorGifts(form.priorGifts, form.giftDate, form.donor, form.giftItems);
+  const matched = onlyExcluded ? [] : aggregatedPriorGifts(form);
   const setOmitted = (gift: FormState["priorGifts"][number], omitted: boolean) =>
     set({ priorGifts: form.priorGifts.map((g) => (g === gift ? { ...g, filedGiftTaxBase: omitted ? 0 : undefined } : g)) });
 

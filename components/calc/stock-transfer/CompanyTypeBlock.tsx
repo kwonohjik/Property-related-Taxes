@@ -9,17 +9,16 @@
 
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
-import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import type { StockTransferFormData } from "@/lib/stores/calc-wizard-stock-store";
+import { STOCK } from "@/lib/tax-engine/legal-codes/stock";
 
 interface CompanyTypeBlockProps {
   form: Pick<
     StockTransferFormData,
     | "isSmallMediumEnterprise"
     | "isMidsizeEnterprise"
-    | "isListedSmallShareholder"
     | "isVentureCompany"
     | "isKOTCTrading"
     // K-OTC는 비상장 전용 시장이라 상장 여부로 안내가 갈린다 (자본시장법 §286①5호)
@@ -52,7 +51,7 @@ export function CompanyTypeBlock({ form, onChange }: CompanyTypeBlockProps) {
   };
 
   return (
-    <FieldCard label="회사 규모" hint="법인세법·조세특례제한법 기준 (중소기업·중견기업·일반 대기업)">
+    <FieldCard label="회사 규모" hint="중소기업: 중소기업기본법 §2, 직전 사업연도 종료일 현재(그 해 신설법인은 양도일). 중견기업: 양도일 현재(영 §157의2). 2020.2.10. 이전 양도는 중소기업도 양도일 현재.">
       <RadioCardGroup
         name="companyType"
         value={companyType}
@@ -67,7 +66,7 @@ export function CompanyTypeBlock({ form, onChange }: CompanyTypeBlockProps) {
       />
 
       {/*
-        증권시장 밖 거래 토글 — **시장에 따라 갈래가 다르다**.
+        ATS·K-OTC 거래 토글 — **시장에 따라 갈래가 다르다**.
 
         조특법 §14①7호가 가리키는 「방법」은 증권거래세법 시행령 §1조의2① 이 정한
         「자본시장법 시행령 **§78 또는 §178①** 에 따른 기준」인데, 그 둘은 대상 시장이 갈린다:
@@ -75,14 +74,14 @@ export function CompanyTypeBlock({ form, onChange }: CompanyTypeBlockProps) {
           · **§178① K-OTC**(협회) — 자본시장법 §286①5호 「**상장되지 아니한 주권**의 장외매매거래」 ⇒ 비상장 전용
 
         ⇒ 시장 축과 1:1 이라 입력은 하나면 된다(「그 방법으로 거래했다」는 자기선언).
-        다만 **라벨이 한 갈래만 말하면** 상장 벤처 사용자가 「K-OTC 거래」를 사실과 다르다고
-        보고 켜지 않아 §14①7호 비과세를 놓친다 — 납세자에게 불리하다.
+        라벨은 시장에 맞는 갈래를 적는다. 상장 ATS 거래는 조특법 §104의4가 증권시장 거래로 보므로
+        벤처기업 여부와 관계없이 장내와 같다 — 켜면 아래 장내/장외 칸이 숨고 그 값은 쓰이지 않는다.
       */}
       <div className="mt-4">
         <div className="flex flex-wrap gap-1.5 mb-1">
           <LawArticleModal
-            legalBasis={isListedMarket ? "조세특례제한법 §14 ① 7호" : "소득세법 §94 ① 3호 나목"}
-            label={isListedMarket ? "조특법§14①7호" : "§94①3 나목 단서"}
+            legalBasis={isListedMarket ? STOCK.TAX_SPECIAL_104_4_ATS : "소득세법 §94 ① 3호 나목"}
+            label={isListedMarket ? "조특법§104의4" : "§94①3 나목 단서"}
           />
         </div>
         <ToggleCard
@@ -91,43 +90,12 @@ export function CompanyTypeBlock({ form, onChange }: CompanyTypeBlockProps) {
           title={isListedMarket ? "ATS(다자간매매체결회사) 거래" : "K-OTC 거래"}
           description={
             isListedMarket
-              ? "증권시장 밖 거래 — 조특법 §14①7호 벤처기업 비과세 요건 (자본시장법 시행령 §78)"
-              : "§94①3 나목 단서 — 비상장 중소·중견 소액주주는 비과세 (자본시장법 시행령 §178①)"
+              ? "조특법 §104의4 — 다자간매매체결회사에서 거래한 상장주식은 증권시장에서 거래한 것으로 봅니다"
+              : "§94①3 나목 단서 — 중소·중견기업 주식은 영 §157③ 대주주가 아니면 과세하지 않습니다(2018.1.1. 이후 양도분). 아래 대주주 판정에서 합산 지분율·시가총액을 입력합니다"
           }
           tone="emerald"
         />
       </div>
-
-      {/*
-        ⚠️ 상장에서도 토글을 숨기지는 않는다: 조특법 §14①7호(벤처) 비과세는
-        「증권시장 밖에서 거래되는」 벤처기업 주식이라 **상장주식도 포섭**하고,
-        지금 그 유일한 입력 경로가 이 토글이다
-        ([[feedback_ui_gate_removes_sole_input_path]]).
-        나목 단서 오적용은 엔진 가드가 막는다.
-      */}
-      {isListedMarket && (
-        <div className="mt-2">
-          <ToneCard tone="amber">
-            <p className="text-xs leading-relaxed">
-              <strong>벤처기업</strong>을 다자간매매체결회사(ATS)에서 양도했다면 조특법 §14①7호
-              비과세 대상이므로 이 토글을 켜세요.
-            </p>
-          </ToneCard>
-        </div>
-      )}
-
-      {/* 소액주주 여부 (K-OTC ON + 비상장 — 나목 단서 요건) */}
-      {form.isKOTCTrading && !isListedMarket && (
-        <div className="mt-3">
-          <ToggleCard
-            checked={form.isListedSmallShareholder}
-            onCheckedChange={(v) => onChange({ isListedSmallShareholder: v })}
-            title="소액주주 (대주주 아님)"
-            description="K-OTC 중소·중견 소액주주 비과세 요건"
-            tone="emerald"
-          />
-        </div>
-      )}
 
       {/* 벤처기업 토글 (조특법 §14①7호 — K-OTC 벤처 비대주주 비과세) */}
       <div className="mt-3">

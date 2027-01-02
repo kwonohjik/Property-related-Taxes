@@ -52,7 +52,12 @@ async function fillStep1(page: Page) {
 
 /** 직전 사업연도 종료일 — 이 값이 있어야 대주주 자동 판정이 활성화된다 */
 async function fillPriorYearEnd(page: Page, y: string, m: string, d: string) {
-  const card = page.locator('[data-slot="field-card"]').filter({ hasText: "직전 사업연도 종료일" }).first();
+  // 회사 규모 안내문에도 같은 말이 있어 날짜 칸이 있는 카드로 좁힌다
+  const card = page
+    .locator('[data-slot="field-card"]')
+    .filter({ hasText: "직전 사업연도 종료일" })
+    .filter({ has: page.locator('input[aria-label="연도"]') })
+    .first();
   await card.locator('input[aria-label="연도"]').fill(y);
   await card.locator('input[aria-label="월"]').fill(m);
   await card.locator('input[aria-label="일"]').fill(d);

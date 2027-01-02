@@ -26,7 +26,6 @@ import type { ExitTaxInput, ExitTaxResult } from "./types/exit-tax.types";
 import { calculateForeignStockTaxResolved } from "./foreign-stock-resolved";
 import { calculateExitTax } from "./exit-tax";
 import { classifyStockTransfer } from "./stock-classification";
-import { isFacilityRight } from "./stock-facility-right";
 import { withFacilityStdPrice } from "./stock-facility-std-price";
 import { facilityStdPriceEcho } from "./stock-facility-std-price";
 import { isSection94_4Category } from "./stock-classification";
@@ -44,18 +43,24 @@ import { NBL_HEAVY_CORP_CATEGORIES } from "./stock-rate-tables";
 import { nblHeavyCorpBracketsFor } from "./stock-basic-progressive-era";
 import { stockLocalBasisOf } from "./stock-local-basis";
 import { applyStockTaxRate } from "./stock-transfer-rate-calc";
+import { majorFlatRateOf, majorStockRateNotices } from "./stock-major-rate-era";
+import { stockPreliminaryBasisEcho } from "./stock-late-filing";
 import { finalizeStockTax } from "./stock-transfer-finalize";
 import { stockLatePaymentPeriodNotice } from "./stock-transfer-finalize";
+import { routeStockPenaltyNotices } from "./stock-filing-unit";
 import { buildPr2Detail } from "./stock-transfer-pr2-detail";
 import { resolvePreDeemedBasis } from "./stock-pre-deemed-acquisition";
 import { isPreDeemedPurchase } from "./stock-pre-deemed-acquisition";
 import { resolveStockExpenses } from "./stock-transfer-expenses";
 import { prepareSplitLots, type SplitPrepared } from "./stock-transfer-split-prepare";
 import { resolveSplitRateResult } from "./lot-allocation-tax";
+import { summarizeLotHolding } from "./lot-holding";
 import { buildExemptResult } from "./stock-transfer-exempt-result";
 import { applyExemptZeroing } from "./apply-exempt-zeroing";
 import { calcSecuritiesTransactionTax } from "./securities-transaction-tax";
-import { resolveStockCarryover } from "./stock-carryover";
+import { resolveStockCarryover } from "./stock-carryover-resolve";
+import { stockCarryoverFigures } from "./stock-carryover-units";
+import { buildCarryoverEcho } from "./stock-transfer-carryover-echo";
 import { calculateStockFamilyBusiness } from "./stock-family-business";
 import { resolveAcquisitionBasis } from "./stock-acquisition-basis";
 import { resolveStockRelatedParty } from "./stock-related-party-adjust";
@@ -70,6 +75,7 @@ import { exitTaxReentryMessage } from "./stock-exit-tax-reentry";
 import { activeSplitAcquisition } from "./stock-actual-acquisition";
 import { buildSplitAcquisitionDetail } from "./stock-split-acquisition";
 import { STOCK } from "@/lib/tax-engine/legal-codes/stock";
+import { STOCK_SHORT_TERM_RATE } from "@/lib/tax-engine/legal-codes/stock";
 import { stockLossOffsetNotice } from "./loss-offset-notice";
 import { withStockAmendment2027Notices } from "./stock-amendment-2027";
 
@@ -114,7 +120,7 @@ export function calculateStockTransferTax(
     const [resolved] = resolveStockCarryover(
       [single],
       (list) => calculateStockTransferTaxInternal(list[0]).finalTax,
-      (i) => calculateStockTransferTaxInternal(i).transferIncome,
+      (i) => stockCarryoverFigures(calculateStockTransferTaxInternal(i)),
     );
     return calculateStockTransferTaxInternal(resolved);
   };
@@ -206,12 +212,13 @@ export function calculateStockTransferTaxInternal(rawInput: StockTransferInput):
     } else {
       transferPrice = (input.perShareTransferPrice ?? 0) * shareCount;
     }
-  } else {
-    // exchange — 부동산 + 채무면제 + 현금
+  }
+  if (input.transferPriceMode === "exchange") {
+    // exchange — 부동산 + 채무면제 + 현금 (일자별 다건이면 lot 합계가 이미 이 총액이다)
     const property = input.exchangePropertyValue ?? 0;
     const debt = input.exchangeDebtRelief ?? 0;
     const cash = input.exchangeCash ?? 0;
-    transferPrice = property + debt + cash;
+    if (!lotMatchingDetail) transferPrice = property + debt + cash;
     transferPriceBreakdown = { property, debt, cash };
   }
 
@@ -299,6 +306,7 @@ export function calculateStockTransferTaxInternal(rawInput: StockTransferInput):
     swapComparison,
     lotSwapRemoved,
     lotDonorCapex,
+    donorCapexDeducted,
     singleGiftTax,
     lotGiftTax,
     lotClause1Settlement,
@@ -320,44 +328,14 @@ export function calculateStockTransferTaxInternal(rawInput: StockTransferInput):
   appliedRules.push(...expenseRulesDelta);
   warnings.push(...expenseWarningsDelta);
 
-  /**
-   * §97의2① 채택 결과 안내 — **왜 이 세액인가**를 결과 계층이 설명할 수 있게 한다.
-   * 시나리오 B는 `acquisitionCause`를 `"purchase"`로 되돌리므로, 이 문구가 없으면
-   * 「이월과세를 골랐는데 적용되지 않았다」는 사실 자체가 결과에서 사라진다.
-   */
-  /**
-   * ⑦ 결과 계층 — ②3호가 견준 **두 세액**과 ①1·2·3호의 실제 반영값을 나란히 남긴다.
-   * 시나리오 B는 `acquisitionCause`를 `"purchase"`로 되돌리므로 이 detail이 없으면
-   * 「비교가 있었다」는 사실 자체가 결과에서 사라진다.
-   */
-  const carryoverDetail: StockTransferResult["carryoverDetail"] = input.carryoverOutcome
-    ? {
-        outcome: input.carryoverOutcome,
-        appliedTotalTax: input.carryoverComparison?.appliedTotalTax ?? 0,
-        excludedTotalTax: input.carryoverComparison?.excludedTotalTax ?? 0,
-        donorAcquisitionPricePerShare: input.carryoverDonorPricePerShare,
-        donorAcquisitionMethod: input.donorAcquisitionMethod,
-        giftDateValuationPerShare: input.carryoverGiftDateValuationPerShare,
-        donorCapexIncluded: (input.carryoverDonorCapexApplied ?? 0) + lotDonorCapex,
-        giftTaxIncluded: singleGiftTax + lotGiftTax,
-      }
-    : undefined;
-
-  if (input.carryoverOutcome === "applied") {
-    warnings.push(
-      isFacilityRight(input)
-        ? "§97의2① 이월과세 적용 — 취득가액을 증여자 취득 당시 금액으로 계산했습니다."
-        : "§97의2① 이월과세 적용 — 취득가액을 증여자 취득 당시 금액으로 승계하고, " +
-            "세율 보유기간도 증여자 취득일부터 계산합니다(§104②2호).",
-    );
-  } else if (input.carryoverOutcome === "excluded") {
-    warnings.push(
-      "§97의2② — 이월과세를 적용하지 않습니다(적용 시 결정세액이 더 적거나 요건 미충족). " +
-        (isFacilityRight(input)
-          ? "취득가액은 증여 당시 평가액입니다."
-          : "취득가액은 증여 당시 평가액이고 세율 보유기간도 증여받은 날부터 계산합니다."),
-    );
-  }
+  // §97의2① 채택 결과 echo·안내 → `stock-transfer-carryover-echo.ts` (800줄 정책 분할)
+  const { carryoverDetail, warnings: carryoverWarnings } = buildCarryoverEcho(input, {
+    lotDonorCapex,
+    donorCapexDeducted,
+    singleGiftTax,
+    lotGiftTax,
+  }, lotMatchingDetail?.matched);
+  warnings.push(...carryoverWarnings);
 
   /**
    * 영 §168② · §158② **공통 술어** — 「§94①4 **다목**으로 분류되고 비과세가 아닐 것」.
@@ -466,12 +444,14 @@ export function calculateStockTransferTaxInternal(rawInput: StockTransferInput):
   // ──────────────────────────────────────────────────────────
 
   // 의제취득일 처리 (영 §162⑦ — 주식 1986.1.1. · 기타자산 1985.1.1., 4호는 분류 결과로 판정)
+  // 매수 건이 있으면 1단계 취득일·원인이 아니라 매칭된 매수 건이 보유기간을 정한다(`lot-holding.ts`)
+  const lotHolding = lotMatchingDetail ? summarizeLotHolding(lotMatchingDetail.matched, is94_4) : undefined;
   const rawHoldingResult = calcHoldingPeriod(input);
   const { effectiveDate: holdingStartDate, isDeemedApplied } = applyDeemedAcquisitionDate(
     rawHoldingResult.startDate,
     is94_4,
   );
-  if (isDeemedApplied) {
+  if (lotHolding?.isDeemedApplied ?? isDeemedApplied) {
     appliedRules.push(is94_4 ? "의제취득일적용(기타자산)" : "의제취득일적용");
   }
 
@@ -479,17 +459,17 @@ export function calculateStockTransferTaxInternal(rawInput: StockTransferInput):
   const holdingResult = isDeemedApplied
     ? calcHoldingPeriod({ ...input, acquisitionDate: holdingStartDate })
     : rawHoldingResult;
+  const holding = lotHolding ?? holdingResult;
 
   // 단기보유 판정 (비중소기업 대주주 1년 미만 → 30%)
-  const isShortTermHolding =
-    holdingResult.isShortTerm &&
+  const shortTermSplitsRate =
     !input.isSmallMediumEnterprise &&
     (classification.taxCategory === "listed_major" ||
       classification.taxCategory === "unlisted_major");
+  const isShortTermHolding =
+    (lotHolding ? lotHolding.mix === "short" : holdingResult.isShortTerm) && shortTermSplitsRate;
 
-  if (isShortTermHolding) {
-    appliedRules.push("단기30%");
-  }
+  if (isShortTermHolding) appliedRules.push("단기30%");
 
   let rateResult: ReturnType<typeof applyStockTaxRate>;
   if (lotMatchingDetail) {
@@ -502,9 +482,16 @@ export function calculateStockTransferTaxInternal(rawInput: StockTransferInput):
       lotMatchingDetail,
       classification.taxCategory,
       input.isSmallMediumEnterprise,
-      lotClause1Settlement,
+      { clause1Settlement: lotClause1Settlement, basicDeduction },
     );
     rateResult = split.rate;
+    // 섞인 종목은 단기분이 순이익으로 남아 30%가 실제로 쓰였을 때만 적는다(혼합이면 세율 echo가 0, 단기분만 남으면 0.3)
+    const mixedShortTaxed =
+      lotHolding?.mix === "mixed" &&
+      shortTermSplitsRate &&
+      split.rate.calculatedTax > 0 &&
+      (split.rate.appliedRate === 0 || split.rate.appliedRate === STOCK_SHORT_TERM_RATE);
+    if (mixedShortTaxed) appliedRules.push("단기30%");
     if (split.mixedNote) warnings.push(split.mixedNote);
   } else {
     rateResult = applyStockTaxRate(
@@ -516,6 +503,13 @@ export function calculateStockTransferTaxInternal(rawInput: StockTransferInput):
       classification.isExempt, // 비과세 분기에서도 산식 echo
     );
   }
+
+  // 대주주 세율 연혁(ST-10) — 과세표준이 0이면 세율 계산이 echo 를 주지 않아 분류에서 다시 고른다
+  const { taxCategory: cat } = classification;
+  const sme = input.isSmallMediumEnterprise;
+  const majorFlatRate =
+    taxBase > 0 ? rateResult.majorFlatRate : majorFlatRateOf(cat, input.transferDate, sme, isShortTermHolding);
+  warnings.push(...majorStockRateNotices(cat, input.transferDate, sme));
 
   // ──────────────────────────────────────────────────────────
   // STEP 9: 산출세액 (10원 미만 절사 §47①)
@@ -559,14 +553,18 @@ export function calculateStockTransferTaxInternal(rawInput: StockTransferInput):
   });
   const finalizeResult = finalizeStockTax(calculatedTax, input, 0, localBasis?.calculatedTax);
   // 2015.7.1. 전 양도분은 종전 가산세 규정(산출세액 기준 등) — 현행 기준 계산임을 세액 불변으로 고지한다(V-18).
-  const penaltyEraNotice = stockFilingPenaltyEraNotice({
-    filingViolation: input.filingViolation,
-    transferDate: input.transferDate,
-    penalty: finalizeResult.underReportPenalty,
+  // 직접 입력한 항목의 시기·기간 고지는 `manualPenalty` 안(자동 금액 쪽)에만 둔다.
+  // 납부지연 기간 고지: 끝일을 개정 부칙이 정하지 않은 건(기한 2026.6.30. 이전 + 납부 2026.7.1. 이후) — 비과세는 가산세가 0이라 싣지 않는다
+  const penaltyNotices = routeStockPenaltyNotices(finalizeResult.manualPenalty, {
+    eraNotice: stockFilingPenaltyEraNotice({
+      filingViolation: input.filingViolation,
+      transferDate: input.transferDate,
+      penalty: finalizeResult.manualPenalty?.filing?.autoAmount ?? finalizeResult.underReportPenalty,
+    }),
+    periodNotice: classification.isExempt ? undefined : stockLatePaymentPeriodNotice(input),
   });
+  const { eraNotice: penaltyEraNotice, periodNotice: latePeriodNotice } = penaltyNotices;
   if (penaltyEraNotice) warnings.push(penaltyEraNotice);
-  // 납부지연 끝일을 개정 부칙이 정하지 않은 건(기한 2026.6.30. 이전 + 납부 2026.7.1. 이후) — 비과세는 가산세가 0이라 싣지 않는다
-  const latePeriodNotice = classification.isExempt ? undefined : stockLatePaymentPeriodNotice(input);
   if (latePeriodNotice) warnings.push(latePeriodNotice);
   // 전자신고를 켰는데 공제 대상이 아니면(확정·수정신고 또는 2021-02-17 전 양도) 0원이 된 사실을 알린다(V-21) — 조용한 0 금지.
   const electronicCreditNotice = electronicFilingCreditNotice({
@@ -694,12 +692,17 @@ export function calculateStockTransferTaxInternal(rawInput: StockTransferInput):
 
     appliedRate: rateResult.appliedRate,
     progressiveDeduction: rateResult.progressiveDeduction,
+    mixedRateDetail: rateResult.mixedRateDetail,
     calculatedTax,
+    ...(majorFlatRate ? { majorFlatRate } : {}),
+    ...stockPreliminaryBasisEcho(input),
 
     underReportPenalty: finalizeResult.underReportPenalty,
     latePaymentPenalty: finalizeResult.latePaymentPenalty,
-    penaltyBase: finalizeResult.penaltyBase,
+    ...(finalizeResult.penaltyBase !== undefined ? { penaltyBase: finalizeResult.penaltyBase } : {}),
     ...(finalizeResult.fraudSplit ? { fraudSplit: finalizeResult.fraudSplit } : {}),
+    ...finalizeResult.lateFilingEcho,
+    ...(penaltyNotices.manualPenalty ? { manualPenalty: penaltyNotices.manualPenalty } : {}),
     electronicFilingCredit: finalizeResult.electronicFilingCredit,
     determinedTax: finalizeResult.determinedTax,
 
@@ -707,9 +710,10 @@ export function calculateStockTransferTaxInternal(rawInput: StockTransferInput):
     localIncomeTax: finalizeResult.localIncomeTax,
     ...(localBasis ? { localBasis } : {}),
 
-    holdingPeriodMonths: holdingResult.months,
-    holdingPeriodDays: holdingResult.days,
+    holdingPeriodMonths: holding.months,
+    holdingPeriodDays: holding.days,
     isShortTermHolding,
+    ...(lotHolding ? { lotHoldingMix: lotHolding.mix, lotHoldingSplitsRate: shortTermSplitsRate } : {}),
 
     lthdStartDate: null,
 

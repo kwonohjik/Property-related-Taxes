@@ -31,6 +31,8 @@ export interface UrbanRedevFieldFlags {
   housing: boolean;
   /** 전용면적(㎡) — 주택 · 미입력·0이면 undefined (④ 본 body와 같은 규약) */
   area: number | undefined;
+  /** 2029년 §74⑥ 취득이 인가일 값 때문에 기한(2028.12.31.) 뒤가 된 경우 — 날짜를 고칠 수 있게 인가일 칸을 유지한다 */
+  sunsetByPlanDates: boolean;
   /** 사업시행계획 인가일 칸 */
   planDate: boolean;
   /** 관리처분계획 인가일 칸 */
@@ -85,8 +87,10 @@ export function urbanRedevFieldFlags(form: FormState, acquisitionDate?: string):
   // 엔진은 `round2(areaSqm)` 뒤 비교한다 — 화면도 같은 값으로 본다
   const area = housing && Number.isFinite(parsed) && parsed > 0 ? round2(parsed) : undefined;
 
-  const planDate = picked && regime.needsPlanDate;
-  const mgmtDate = picked && regime.needsMgmtDate;
+  const sunsetByPlanDates = visible && regime.outOfRange === "sunset" && date.slice(0, 10) <= C.SECTION_74_6_UNTIL
+    && (regime.compulsory === "mgmt_before" || regime.compulsory === "overlap");
+  const planDate = (picked || sunsetByPlanDates) && regime.needsPlanDate;
+  const mgmtDate = (picked || sunsetByPlanDates) && regime.needsMgmtDate;
   const routeKnown = picked && regime.route !== undefined;
   const route = routeKnown ? regime.route : undefined;
   const legacy = route === "legacy_a" || route === "legacy_bc";
@@ -123,13 +127,14 @@ export function urbanRedevFieldFlags(form: FormState, acquisitionDate?: string):
 
   // §177의2 — 면제 경로(④3호 현행·종전 ①·③ 면제 경로)에 2022.1.1. 이후 취득이면 합산분 입력
   const exemptPath = routeKnown && (
+    (regime.compulsory === "apply" && C.RATE_74_6[date.slice(0, 4) as keyof typeof C.RATE_74_6] === 1) ||
     (owner && isHI && housing) || (owner && isRedev && legacy) || (legacy && reservedRedev)
   );
   const minTaxPrior = exemptPath && date.slice(0, 10) >= RC.MIN_TAX_AGGREGATION_FROM;
 
   return {
     visible, regime, acquisitionDate: date, isHI, isRedev, owner, housing, area,
-    planDate, mgmtDate, routeKnown, ownerStatus, improveMethod, areaForMethod4, household, oldScopeType,
+    sunsetByPlanDates, planDate, mgmtDate, routeKnown, ownerStatus, improveMethod, areaForMethod4, household, oldScopeType,
     successor, shortcut4, liquidation, successorPriorBase, reliefHousehold, minTaxPrior,
     showArea: areaForMethod4 || household || reliefHousehold || shortcut4,
     replacementInStackConflict: taxablePossible && !regime.stackWithOthers && form.isReplacementReduction && isReplacementReductionVisible(form) && form.replacementPath === "replacement",

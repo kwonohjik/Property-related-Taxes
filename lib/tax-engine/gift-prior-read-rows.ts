@@ -40,9 +40,9 @@ export function rowsReadByCalc(
   return rows.filter((r) => r.giftDate === latest.giftDate || r.giftDate === dropped[0]?.giftDate);
 }
 
-/** 증여자 → §53 관계 중 한도가 가장 큰 것(수증자 성년) */
-function deductionRelation(donor: GiftDonorRelation): DonorRelation {
-  if (donor === "father" || donor === "mother" || donor === "grandparent") return "lineal_ascendant_adult";
+/** 증여자 → §53 관계 — 그 증여 때 미성년이었다는 표시가 없으면 한도가 큰 쪽(수증자 성년) */
+function deductionRelation(donor: GiftDonorRelation, minor: boolean): DonorRelation {
+  if (donor === "father" || donor === "mother" || donor === "grandparent") return minor ? "lineal_ascendant_minor" : "lineal_ascendant_adult";
   if (donor === "spouse" || donor === "lineal_descendant") return donor;
   return donor === "other" ? "none" : "other_relative";
 }
@@ -69,7 +69,7 @@ export function sameDateTaxBaseNotices(
     // 감면 농지는 감면분을 뺀 가액으로 본다
     const total = round.reduce((s, g) => s + priorAggregatedValue(g), 0);
     const deduction =
-      resolveGiftDeductionRule(date).limits[deductionRelation(donor)] +
+      resolveGiftDeductionRule(date).limits[deductionRelation(donor, sameDay.some((g) => g.doneeWasMinorAtGift === true))] +
       Math.min(round.reduce((s, g) => s + (g.roundMarriageBirthDeduction ?? 0), 0), 100_000_000);
     if (base >= total - deduction) return [];
     return [

@@ -13,6 +13,8 @@ import type { Section165_4Model } from "../valuation-165-4-basis";
 import type { Cross1045Adjustment } from "../../comparative-104-5-cross";
 import type { Amendment2027Notice } from "../../data/amendment-2027-notice";
 import type { FraudPortionSplit } from "../../transfer-tax-penalty";
+import type { StockLateFilingEcho } from "../stock-late-filing";
+import type { StockManualPenaltyEcho } from "../stock-filing-unit";
 import type { FacilityStdPriceDetail } from "./facility-std-price.types";
 import type { FacilityStdPriceSource } from "./facility-std-price.types";
 import type {
@@ -156,8 +158,8 @@ export type StockTransferInput = {
   // 회사 분류
   isSmallMediumEnterprise: boolean;
   isMidsizeEnterprise: boolean;
-  /** K-OTC·벤처 소액주주 */
-  isListedSmallShareholder: boolean;
+  /** @deprecated 읽지 않음 — K-OTC 과세 제외는 지분율·시가총액으로 판정한다(영 §157③). 옛 호출부 호환용 */
+  isListedSmallShareholder?: boolean;
   /** 벤처기업 (조특법 §14①7호 K-OTC 비대주주 비과세) */
   isVentureCompany: boolean;
   /** K-OTC 거래 여부 */
@@ -180,6 +182,11 @@ export type StockTransferInput = {
    * @default true (기존 동작 호환)
    */
   isOnMarketTransaction?: boolean;
+  /**
+   * 주식의 포괄적 교환·이전(2026.12.31. 이전 양도는 그 주식매수청구권 행사 포함)으로 양도 — §94①3 가목 2) 단서.
+   * 상장 비대주주 장외 양도에서만 과세 제외(2018.1.1. 이후 양도). 미입력 = 아니오.
+   */
+  isComprehensiveShareExchange?: boolean;
 
   // 거래 일자·수량
   acquisitionDate: Date;
@@ -298,11 +305,30 @@ export type StockTransferInput = {
   carryoverOutcome?: "applied" | "excluded";
 
   /**
+   * 🔒 엔진 내부 전용 — 결정세액 비교가 아니라 **대상 자산이 아니어서** 배제한 사유.
+   * `"not_eligible_asset"` = §94② 제4호(기타자산) 자산(§97의2① · 영 §163의2①).
+   */
+  carryoverExclusionReason?: "not_eligible_asset";
+
+  /** 🔒 엔진 내부 전용 — 매수 건이 있어 종목 축 이월과세 입력을 계산에서 뺐다(경고용) */
+  itemCarryoverIgnoredForLots?: boolean;
+
+  /**
    * 🔒 **엔진 내부 전용** — ②3호 비교의 **두 세액**. `resolveStockCarryover`가 채운다.
    * 「그 종목만 A/B로 토글했을 때의 **전체(그룹 합산) 결정세액**」이며, 조문이 실제로
    * 견주는 두 숫자 그대로다(Q-2 — 「자산별 결정세액」은 조문에 없다).
    */
   carryoverComparison?: { appliedTotalTax: number; excludedTotalTax: number };
+  /** 🔒 엔진 내부 전용 — 위 두 세액을 만든 필요경비·세율(비교 단위가 1개인 종목만) */
+  carryoverComparisonFigures?: CarryoverComparisonFigures;
+  /** 🔒 엔진 내부 전용 — 매수 건별 비교 echo */
+  carryoverUnits?: CarryoverUnitDetail[];
+  /** 🔒 엔진 내부 전용 — 신고 전체의 비교 단위 수 */
+  carryoverFilingUnitCount?: number;
+  /** 🔒 엔진 내부 전용 — 팔았지만 §97의2① 요건을 못 넘어 비교하지 않은 이월과세 매수 건의 번호(0부터) */
+  carryoverUnmetLots?: number[];
+  /** 🔒 엔진 내부 전용 — 증여자 취득 당시 금액이 실제로 취득가액에 쓰였는가(시나리오 A만) */
+  carryoverPriceInherited?: boolean;
   /** 🔒 엔진 내부 전용 — 시나리오 A가 산입한 증여자 자본적지출(①2호) echo. 표시 전용. */
   carryoverDonorCapexApplied?: number;
   /**
@@ -563,6 +589,12 @@ export type StockTransferInput = {
   /** 양도일 거래정지·관리종목 */
   tradingHaltAtTransfer: boolean;
   /**
+   * 「양도일만」 거래정지(영 §165③·⑤ — 시점별 판정). true면 취득 당시는 취득일 1개월 종가평균을 쓴다.
+   * 없으면 `tradingHaltAtTransfer`는 종전대로 양·취 모두 보충평가(직접 API·저장 이력).
+   * 코스닥·코넥스 + `tradingHaltAtTransfer=true`일 때만 효력(`isTransferOnlyHalt`).
+   */
+  tradingHaltTransferOnly?: boolean;
+  /**
    * [C-1] 취득일 거래정지·관리종목 (소령 §165③ 후문 "양도일ㆍ취득일 이전 1개월" — 취득 시점).
    * true 시 취득시 기준시가만 §165④ 보충 평가(취득연도 NI/NA), 양도시 기준시가는 1개월 종가평균 유지.
    * §165⑤ 비적용 판정(계산식이 상장일 기반 취득 후 상장 전제 — plan §1.2). optional — 기존 호출부 보존.
@@ -649,6 +681,8 @@ export type StockTransferInput = {
   filingViolation: "none" | "under_report" | "non_report";
   isFraudulent: boolean;
   isInternationalTransaction: boolean;
+  /** 「결정할 것을 미리 알고 신고」 — 국세기본법 §48②2호·3호라목 감면 배제(무신고) */
+  lateFilingNotified?: boolean;
 
   // ── 가산세 base 차감 항목 (국세기본법 §47조의3① 「과소신고납부세액등」) ──
   //
@@ -677,6 +711,10 @@ export type StockTransferInput = {
   paymentDeadline?: Date;
   /** 실제 납부일 — 미입력 시 계산 기준일(오늘) */
   actualPaymentDate?: Date;
+  /** 신고불성실가산세 직접 입력(Q-12) — 값이 있으면 자동 금액 대신 쓴다(0도 값). 위반 선언이 있어야 적용 */
+  manualFilingPenalty?: number;
+  /** 납부지연가산세 직접 입력 — 미납세액·기한이 없어도 적용 */
+  manualLatePaymentPenalty?: number;
 
   /**
    * 취득가액 **실가** 모드의 입력 방식 — 양도측 `transferActualInputMode`와 대구.
@@ -727,7 +765,7 @@ export type StockTransferInput = {
   acquisitionLots?: AcquisitionLot[];
   /** 분할 매도 lot 배열 */
   transferLots?: TransferLot[];
-  /** 취득가 산정방법 — split 모드 필수 (specific=개별법, fifo=선입선출법, moving_avg=총평균법) */
+  /** 취득가 산정방법 — split 모드 필수 (specific=개별법, fifo=선입선출법, moving_avg=이동평균법) */
   costAllocationMethod?: "specific" | "fifo" | "moving_avg";
   /** 개별법(specific) 모드 사용자 명시 매칭 */
   specificMatchings?: SpecificMatching[];
@@ -916,6 +954,8 @@ export interface AcquisitionLot {
    * 의제취득일 전 «매수» lot 임을 뜻하며 ①(영 §176의2④1호) 비교 대상이다. 입력(Zod)이 아니다 — 밖에서 주입하지 않는다.
    */
   preDeemedClause2PerShare?: number;
+  /** 🔒 엔진 내부 표지 — 이월과세 비교 단위인 매수 건의 번호(0부터). `resolveStockCarryover`가 달고 매칭 행이 echo한다 */
+  carryoverLotIndex?: number;
   /**
    * §97의2④ 가업상속공제 자산 의제 취득가액 특례 — 이 lot이 상속 원인(`inheritance`)일 때만 받는다.
    * 상속개시일 = 이 lot의 `acquisitionDate`, 상속개시일 현재 평가액 = 이 lot의 `perShareAcquisitionPrice`.
@@ -936,7 +976,10 @@ export interface TransferLot {
   id?: string;
   transferDate: Date;
   shareCount: number;
-  perShareTransferPrice: number;
+  /** 1주당 양도가액 — 합계·교환으로 입력한 일자별 다건(합성 매도 1건)에는 없다(총액이 정본) */
+  perShareTransferPrice?: number;
+  /** 🔒 엔진 내부 — `prepareSplitLots`가 싣는 매도 건 총액(`lot-sale-amount.ts`). 입력(Zod)이 아니다 */
+  saleTotalPrice?: number;
   /**
    * 양도 당시 **1주당 기준시가** — 의제취득일 전 매수 lot ① 환산의 분모(영 §176의2②1호 · ③3호).
    * 상장: 양도일 이전 1개월 종가평균(법 §99①3). lots-only(합성 매도 lot)는 ④가 폼 전역 `transferDatePriceAvg1Month` 를 싣는다.
@@ -961,7 +1004,10 @@ export interface SpecificMatching {
 export interface MatchedSubLot {
   saleDate: Date;
   saleShares: number;
+  /** 1주당 양도가액 — 총액 입력이면 `floor(총액 ÷ 주식수)` 표시용이다(양도가액은 `saleAmount`) */
   perShareSalePrice: number;
+  /** 이 행의 양도가액 — 총액(합계·교환) 입력일 때만. 행 합계가 총액과 같다 */
+  saleAmount?: number;
   /** §104② lot별 기산점 적용된 일자 (purchase=취득일, inheritance=피상속인취득일, gift=수증일, merger_split=종전주식취득일) */
   acquisitionDate: Date;
   buyShares: number;
@@ -975,9 +1021,9 @@ export interface MatchedSubLot {
   holdingDays: number;
   /** < 365일 */
   isShortTerm: boolean;
-  /** (saleP - buyP) × matchedShares (음수 가능 — 양도손실) */
+  /** 양도가액 − 취득가액 (음수 가능 — 양도손실) */
   perLotGain: number;
-  /** sub-lot별 적용 세율 (단기 0.30 / 누진 / 단일 등) */
+  /** sub-lot 차익만 보고 고른 세율 — 실제 세율은 과세표준 합계로 정하므로 화면에 세율로 표시하지 않는다 */
   appliedRate: number;
   /** sub-lot별 산출세액 (절사 전, 비대주주 분기에서는 0 — 합산 단일 세율) */
   subLotTax: number;
@@ -987,6 +1033,8 @@ export interface MatchedSubLot {
    */
   acquisitionLotId?: string;
   transferLotId?: string;
+  /** 이월과세 비교 단위인 매수 건의 번호(0부터) — 그 매수 건에서 온 행에만 */
+  carryoverLotIndex?: number;
   preDeemedSelected?: "clause1" | "clause2";
   /** ① 1주당(이 매도 lot 기준) — 산정됐을 때만 */
   preDeemedClause1PerShare?: number;
@@ -1000,6 +1048,48 @@ export interface SupplementaryStdBasis {
   section165_4Model: Section165_4Model;
   netAssetOnlyReason?: string;
   floorApplied: boolean;
+}
+
+/** §97의2②3호 비교표 — 적용·미적용 계산에 실제로 들어간 값 */
+export interface CarryoverComparisonFigures {
+  /**
+   * 자본적지출·증여세 상당액은 이 단위를 적용해서 늘어난 금액이다(한도 반영 후).
+   * 증여세가 음수면 이 건을 적용해 종목 한도가 줄어 다른 증여 건의 산입액이 준 것이다.
+   */
+  applied: { donorCapex: number; giftTax: number; rates: number[] };
+  excluded: { rates: number[] };
+}
+
+/** 매수 건 하나의 §97의2②3호 판정 */
+export interface CarryoverUnitDetail {
+  /** 매수 건 번호(0부터) */
+  lotIndex: number;
+  giftDate: Date;
+  /** 증여 주식수 — 자본조정이 있으면 조정 뒤 기준(1주당 금액·`soldShares`도 같다) */
+  shareCount: number;
+  /** 이번에 양도한 주식수(매칭 합계) */
+  soldShares: number;
+  /** 주식수·1주당 금액이 자본조정 뒤 기준인가 */
+  capitalAdjusted?: true;
+  outcome: "applied" | "excluded";
+  /** 증여자 취득가액이 입력돼 승계할 수 있는가 */
+  priceInherited: boolean;
+  donorAcquisitionPricePerShare?: number;
+  giftDateValuationPerShare: number;
+  /** 이 건만 켜고 끈 신고 전체 결정세액 */
+  appliedTotalTax: number;
+  excludedTotalTax: number;
+  figures: CarryoverComparisonFigures;
+}
+
+export interface StockLossOffsetPart {
+  holding: "short" | "long";
+  incomeBefore: number;
+  fromSameGroup: number;
+  fromOtherGroup: number;
+  givenAway: number;
+  expired: number;
+  incomeAfter: number;
 }
 
 export interface LotMatchingDetail {
@@ -1062,7 +1152,7 @@ export interface LotMatchingDetail {
 // Result
 // ============================================================
 
-export type StockTransferResult = {
+export type StockTransferResult = StockLateFilingEcho & StockManualPenaltyEcho & {
   /** §94 분류 결과 (8차 정정 — 비과세·비대주주 케이스 enum 보강) */
   taxCategory:
     | "listed_major"
@@ -1123,7 +1213,7 @@ export type StockTransferResult = {
 
   section94_2Applied: boolean;
   isExempt: boolean;
-  exemptReason?: "kotc_sme_mid" | "kotc_venture" | "non_major_in_market";
+  exemptReason?: "kotc_sme_mid" | "kotc_venture" | "non_major_in_market" | "share_exchange";
 
   /**
    * 그 회차에 **양도한** 주식수 echo — `input.shareCount` 그대로. 산식에는 쓰이지 않는다.
@@ -1210,6 +1300,8 @@ export type StockTransferResult = {
       | "post_listing_conversion"
       | "monthly_avg_listed"
       | "halt_acquisition_conversion"
+      /** 양도일만 거래정지 — 분자=취득일 1개월 평균 · 분모=양도 당시 §165④ 보충평가 */
+      | "halt_transfer_conversion"
       /** 시설물이용권 — 지방세 시가표준액 비율 환산(영 §165⑧3호·§176의2②1호) */
       | "facility_standard_value";
     weightedAvgPerShare?: number;
@@ -1394,6 +1486,13 @@ export type StockTransferResult = {
   // [A-2] 분할 모드 lot별 자본조정 detail (단일 모드 capitalAdjustmentsDetail과 별개)
   lotCapitalAdjustmentsDetail?: {
     lotId?: string;
+    /** 이월과세 비교 단위인 매수 건의 번호(0부터) */
+    carryoverLotIndex?: number;
+    /** 매수 건 취득일 (YYYY-MM-DD) */
+    acquisitionDate?: string;
+    /** 발생일 (YYYY-MM-DD) — (매수 건 × 발생) 1행. 반영한 발생이 없는 매수 건의 행에는 없다 */
+    eventDate?: string;
+    /** 발생일에 남아 있던 주식수 */
     beforeShares: number;
     afterShares: number;
     baseTotalCost: number;
@@ -1479,6 +1578,11 @@ export type StockTransferResult = {
   /** 통산되지 못하고 **소멸**한 차손 (이월 불인정). 소멸이 있을 때만 실린다. */
   lossOffsetExpired?: number;
   /**
+   * 단기·장기가 섞인 종목이 **다른 종목과** 통산한 경우의 세율군별 내역.
+   * 종목 안 통산 행도 들어 있어 합이 위 종목 합계(종목 간 행만)와 다를 수 있다 — 합산해 종목 값을 만들지 않는다.
+   */
+  lossOffsetParts?: StockLossOffsetPart[];
+  /**
    * §102② 통산의 **세율축**(영 §167의2①1호) — `resolveStockRateKey`의 값.
    * 크로스 통산이 `cross-loss-offset-rate-key.ts`로 번역해 부동산 축과 맞춘다. §4.3 축 1-b.
    */
@@ -1498,8 +1602,14 @@ export type StockTransferResult = {
   taxBase: number;
 
   // 세율·세액
+  /** 단기분·장기분에 다른 세율이 적용된 종목은 0이다 — `mixedRateDetail`을 읽는다 */
   appliedRate: number;
   progressiveDeduction?: number;
+  /** 단기분·장기분에 다른 세율이 적용된 종목만 — 세율구분별 과세표준과 세액(10원 절사 전) */
+  mixedRateDetail?: {
+    short: { taxBase: number; rate: number; tax: number };
+    long: { taxBase: number; rate: number; progressiveDeduction: number; tax: number };
+  };
   /**
    * 양도소득 산출세액. **영 §168② 차감 «후»** 값이다 — 그 조항이
    * 「차감하여 계산한 금액을 **양도소득산출세액으로 한다**」로 산출세액 자체를 정의하기 때문이다.
@@ -1564,9 +1674,24 @@ export type StockTransferResult = {
   holdingPeriodMonths: number;
   holdingPeriodDays: number;
   isShortTermHolding: boolean;
+  /**
+   * 매수 건이 있는 종목(분할·일자별 다건)만 — 매칭된 매수 건의 보유기간 구성.
+   * `mixed`면 `isShortTermHolding`은 false지만 단기분에는 30%가 적용될 수 있다. `holdingPeriod*`는 가장 오래 보유한 매수 건.
+   */
+  lotHoldingMix?: "long" | "short" | "mixed";
+  /** `lotHoldingMix`와 함께 — 세율이 보유기간으로 갈리는 종목인가(비중소기업 대주주). 아니면 혼합이어도 단기 30%와 무관하다 */
+  lotHoldingSplitsRate?: boolean;
 
   // 부동산 엔진 호환
   lthdStartDate: null;
+
+  /** [echo] 대주주 연혁 단일세율(§104①11호 · ST-10)을 적용한 경우 그 세율과 근거. 현행 규칙이면 없다 */
+  majorFlatRate?: { rate: 0.1 | 0.2; basis: string };
+
+  /**
+   * [echo] 예정신고 기한의 기준(§105①) — 1호 달 / 2호 반기(2017.12.31. 이전 양도는 분기). 국외·부담부증여는 없다
+   */
+  preliminaryBasis?: "month" | "quarter" | "half";
 
   /**
    * §157/§167의8 대주주 판정에 적용된 임계 echo
@@ -1601,6 +1726,8 @@ export type StockTransferResult = {
      * - "§167의8①2호_벤처": 비상장 벤처기업
      */
     ruleSource?: "§157" | "§167의8①2호" | "§167의8①2호_벤처";
+    /** 합산 토글 없이 합산(비상장 · 2022.12.31. 이전 상장)을 적용해 판정이 달라졌다 */
+    aggregatedWithoutToggle?: boolean;
     /**
      * F-15·F-16 (2026-05-19) — 대차주식·사모펀드 간접소유 자동 가산 적용 여부.
      * `transferDate >= 2013-02-15 && (lentSharesCount > 0 || pefIndirectSharesCount > 0)` 시 true.
@@ -1625,6 +1752,17 @@ export type StockTransferResult = {
      * UI 결과 카드에 "본인 미보유 → 특수관계인 합산 강제" 안내 분기.
      */
     forcedCombinedJudgment?: boolean;
+    /**
+     * K-OTC 중소·중견 과세 제외 판정(영 §157③) — 비상장·K-OTC·중소/중견일 때만.
+     * 위 `shareRatio`·`marketCap`(세율 판정 임계)과 별개다. 지분율·시가총액은 본인과 합산 중 큰 값.
+     */
+    kotcExclusion?: {
+      shareRatio: number;
+      marketCap: number;
+      ratioThreshold: number;
+      capThreshold: number;
+      isMajor: boolean;
+    };
   };
 
   /**
@@ -1756,6 +1894,8 @@ export type StockTransferResult = {
   carryoverDetail?: {
     /** 채택 결과 — `"applied"` = ① 적용 / `"excluded"` = ②3호 등으로 배제 */
     outcome: "applied" | "excluded";
+    /** 대상 자산이 아니어서 배제 — 이 값이 있으면 A/B 비교를 하지 않았다(두 세액 0). 문구는 결과 화면이 코드로 고른다 */
+    exclusionReason?: "not_eligible_asset";
     /** ① 적용 시 전체 결정세액 */
     appliedTotalTax: number;
     /** ① 미적용 시 전체 결정세액 */
@@ -1776,6 +1916,18 @@ export type StockTransferResult = {
     donorCapexIncluded: number;
     /** ①3호 — 실제 산입된 증여세 상당액 (안분·한도 반영 후. A 채택 시에만 > 0) */
     giftTaxIncluded: number;
+    /** 두 세액을 만든 필요경비·세율 — 비교 단위가 1개인 종목만. 배제돼도 「적용」 열 값을 담는다(옛 저장 결과에는 없다) */
+    figures?: CarryoverComparisonFigures;
+    /** 매수 건별 판정 — 매수 건이 있는 종목만. 둘 이상이면 두 세액·비교표는 건별 값이 정본이다 */
+    units?: CarryoverUnitDetail[];
+    /** 신고 전체의 비교 단위 수 — 2 이상이면 비교 순서가 확인되지 않았음을 알린다(결정 Q-9) */
+    filingUnitCount?: number;
+    /** 적용됐지만 증여자 취득가액이 없어 평가액(장부분실이면 환산취득가액)으로 계산했으면 `false`(옛 저장 결과에는 없다) */
+    priceInherited?: boolean;
+    /** 채택한 계산의 취득가액이 환산취득가액이다 — 「증여받은 날의 평가액」이라고 쓰지 않는다 */
+    acquisitionEstimated?: true;
+    /** 적용한 증여 건에서 증여받은 날부터 1년이 지나 판 주식(매수 건 번호는 0부터) — 그 몫은 증여받은 날 기준으로 계산했다. 없으면 싣지 않는다 */
+    afterOneYearSales?: { lotIndex: number; shares: number }[];
   };
 
   /**
@@ -1885,8 +2037,12 @@ export type StockTransferResult = {
     deferralYears: number;
     /** §118의16④ 납부유예 기간에 대한 이자상당액. 일수·이자율 미입력 시 undefined */
     deferralInterest?: number;
+    /** 지방 산출세액(세액공제 전) echo — `ExitTaxResult.localIncomeTaxBeforeCredit` (2호·혼합 + 경정 공제) */
+    localIncomeTaxBeforeCredit?: number;
+    /** 지특법 §167의2① 지방소득세 세액공제 echo — `ExitTaxResult.localIncomeTaxCredit` */
+    localIncomeTaxCredit?: number;
     /**
-     * 참고값 — 2호(국외주식) 과세 시에만. 소득세 산출세액의 10%(10원 미만 절사).
+     * 참고값 — 2호(국외주식) 과세 시에만. 소득세 (산출세액 − 경정 공제)의 10%(10원 미만 절사).
      * 2호는 `localIncomeTax`가 지방세법 §103의3⑧ 표 직독 주값이라 서식 하단의 «산출세액 × 10%» 주석이 맞지 않는다 —
      * 이 값이 있을 때만 서식이 주석을 바꾼다(1호만이면 없다 → 종전 마크업 그대로).
      */

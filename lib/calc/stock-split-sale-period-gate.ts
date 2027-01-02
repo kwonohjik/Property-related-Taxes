@@ -6,7 +6,7 @@
  *
  * · **과세기간**(소득세법 §5 — 1.1.~12.31.) — 기본공제는 「해당 과세기간」마다 연 250만원(§103①)이고
  *   세율·대주주 판정 기준일(직전 사업연도 종료일)도 연도마다 다르다 ⇒ 연도가 갈리면 막는다.
- * · **예정신고 기간**(§105①) — 주식(1항 2호)은 반기, 기타자산(1항 1호)은 달마다 따로 신고한다 ⇒ 예정신고에서
+ * · **예정신고 기간**(§105①) — 주식(1항 2호)은 반기(2017.12.31. 이전 양도는 분기), 기타자산(1항 1호)은 달마다 따로 신고한다 ⇒ 예정신고에서
  *   기간이 갈리면 막는다. 확정·수정신고는 과세기간 전체를 합치므로 통과다.
  * · **대주주 기준 변경일** — 임계표 행은 양도일로 고른다(부칙 「양도하는 분부터」). 같은 해 안에서 기준이
  *   바뀐 날(2016.4.1.·2018.4.1.·2020.4.1. 등)을 사이에 두면 판정 기준이 둘이다 ⇒ 기준값이 실제로 다를 때 막는다.
@@ -14,7 +14,7 @@
  * 일자가 비었거나 형식이 덜 찬 매도 lot 은 무시한다(그 누락은 lot 단위 검증이 따로 막는다).
  */
 
-import { resolvePreliminaryClause } from "./stock-filing-type";
+import { preliminaryPeriodOf, resolvePreliminaryClause } from "./stock-filing-type";
 import { getMajorShareholderThreshold, resolveThresholdFromDate } from "@/lib/tax-engine/stock-transfer/stock-rate-tables";
 import type { StockTransferFormData } from "@/lib/stores/calc-wizard-stock-form";
 
@@ -46,28 +46,32 @@ export function judgeSplitSalePeriods(f: SplitSalePeriodFacts): SplitSalePeriodV
   const out: SplitSalePeriodViolation[] = [];
   const clause = resolvePreliminaryClause(f.marketType);
   if ((f.filingType || "preliminary") === "preliminary" && clause !== "excluded") {
-    const periodOf = (d: string) =>
-      clause === "105-1-1"
-        ? `${d.slice(0, 4)}년 ${Number(d.slice(5, 7))}월`
-        : `${d.slice(0, 4)}년 ${Number(d.slice(5, 7)) <= 6 ? "상반기" : "하반기"}`;
-    const periods = [...new Set(dates.map(periodOf))];
+    // 같은 과세연도 안이라 기간 단위는 하나다(2017.12.31. 이전 = 분기 · 이후 = 반기)
+    const found = dates.flatMap((d) => preliminaryPeriodOf(clause, d) ?? []);
+    const periods = [...new Set(found.map((p) => p.label))];
     if (periods.length > 1) out.push({ code: "preliminary_period", clause, periods });
   }
 
   if (f.marketType && THRESHOLD_MARKETS.has(f.marketType)) {
     const market = f.marketType as ThresholdMarket;
     const opts = { isVentureCompany: f.isVentureCompany, isKOTCTrading: f.isKOTCTrading };
-    const first = getMajorShareholderThreshold(market, new Date(dates[0]), opts);
-    for (const d of dates.slice(1)) {
+    const keyOf = (d: string) => {
       const t = getMajorShareholderThreshold(market, new Date(d), opts);
-      if (t.shareRatioThreshold !== first.shareRatioThreshold || t.marketCapThreshold !== first.marketCapThreshold) {
-        out.push({ code: "major_threshold", boundary: resolveThresholdFromDate(market, new Date(d)) });
+      return JSON.stringify([t.shareRatioThreshold, String(t.marketCapThreshold)]);
+    };
+    const first = keyOf(dates[0]);
+    for (const d of dates.slice(1)) {
+      if (keyOf(d) !== first) {
+        out.push({ code: "major_threshold", boundary: resolveThresholdFromDate(market, new Date(d), opts) });
         break;
       }
     }
   }
   return out;
 }
+
+/** 기간 라벨(`preliminaryPeriodOf`)의 단위 */
+const periodUnit = (label: string) => (label.endsWith("월") ? "달" : label.endsWith("분기") ? "분기" : "반기");
 
 export function splitSalePeriodMessage(v: SplitSalePeriodViolation): string {
   switch (v.code) {
@@ -78,7 +82,7 @@ export function splitSalePeriodMessage(v: SplitSalePeriodViolation): string {
       );
     case "preliminary_period":
       return (
-        `예정신고는 신고기간마다 따로 합니다 — 매도 건이 서로 다른 ${v.clause === "105-1-1" ? "달" : "반기"}` +
+        `예정신고는 신고기간마다 따로 합니다 — 매도 건이 서로 다른 ${periodUnit(v.periods[0])}` +
         `(${v.periods.join("·")})에 걸쳐 있습니다. 기간별로 나눠 계산하거나, 한 해 전체를 합쳐 신고하려면 ` +
         `신고 유형을 확정신고로 바꾸세요 (소득세법 §105①${v.clause === "105-1-1" ? "1호" : "2호"})`
       );

@@ -16,7 +16,9 @@ import { giftPriorTimeBarredIssue } from "@/lib/calc/gift-required-inputs";
 import { r6PriorInputDates } from "@/lib/calc/gift-r6-prior-input-dates";
 import type { R6PriorInputDates } from "@/lib/calc/gift-r6-prior-input-dates";
 import type { BurdenedGiftInfo } from "@/lib/tax-engine/types/transfer-burdened-gift.types";
+import { bgPriorRowContext } from "@/lib/calc/transfer-bg-prior-gifts";
 import { bgR6InfoFromAsset } from "@/lib/calc/transfer-bg-prior-gifts";
+import { isOtherDonorRow } from "@/lib/calc/transfer-bg-prior-gifts";
 import type { AssetForm } from "@/lib/stores/calc-wizard-store";
 
 type BgR6Info = Pick<BurdenedGiftInfo, "donorRelation" | "isGenerationSkip" | "priorGiftsWithin10Years">;
@@ -40,7 +42,9 @@ export function bgR6PriorGiftFieldIssue(
   const info = bgR6InfoFromAsset(asset);
   const message = bgR6PriorGiftIssue(transferDate, info);
   if (!message) return undefined;
-  const rows = asset.bgPriorGifts ?? [];
+  // 다른 사람의 증여 행에는 이 칸들이 없다 — 같은 날이어도 그 행으로 보내지 않게 날짜를 비운다(행 번호는 유지)
+  const ctx = bgPriorRowContext(asset);
+  const rows = (asset.bgPriorGifts ?? []).map((r) => (isOtherDonorRow(r, ctx) ? { ...r, giftDate: "" } : r));
   const dates = bgR6PriorInputDates(transferDate, info);
   // 과세가액 요구·모순 문구면 그 회차 칸으로(같은 날 행 중 빈 칸 먼저)
   const onUnresolved = rows.map((r, i) => ({ r, i })).filter(({ r }) => r.giftDate === dates.unresolvedValueDate);
@@ -55,7 +59,7 @@ export function bgR6PriorGiftFieldIssue(
   if (creditIdx >= 0) return { field: `bgPriorGifts.${creditIdx}.roundPriorTaxCredit`, message };
   const valueIdx = dates.taxableValueDates[0] ? rows.findIndex((r) => r.giftDate === dates.taxableValueDates[0]) : -1;
   if (valueIdx >= 0) return { field: `bgPriorGifts.${valueIdx}.roundGiftTaxableValue`, message };
-  return { field: "bgPriorGifts.0.giftTaxBase", message };
+  return { field: `bgPriorGifts.${Math.max(0, rows.findIndex((r) => r.giftDate))}.giftTaxBase`, message };
 }
 
 /** 화면 칸 노출 — 증여세 마법사와 같은 판정(`r6PriorInputDates`) */

@@ -12,6 +12,10 @@
  *   (종전에는 §178의5②를 인용하면서 ①의 결과(수령일별)를 냈다 — 인용 조문과 결과가 반대였다.)
  */
 
+import type { StockLateFilingEcho } from "../stock-late-filing";
+import type { StockManualPenaltyEcho } from "../stock-filing-unit";
+import type { CarryoverComparisonFigures } from "./stock-transfer.types";
+
 // ============================================================
 // FS-09 분할 수령 항목 — 장기할부조건이면 영 §178의5②(양도일 환율 1회), 아니면 ①(수령일별)
 // ============================================================
@@ -221,6 +225,10 @@ export type ForeignStockInput = {
   carryoverOutcome?: "applied" | "excluded";
   /** ②3호가 견준 **두 세액**(그 종목만 토글한 전체 결정세액) */
   carryoverComparison?: { appliedTotalTax: number; excludedTotalTax: number };
+  /** 위 두 세액을 만든 필요경비·세율 */
+  carryoverComparisonFigures?: CarryoverComparisonFigures;
+  /** 신고 전체의 비교 단위 수 (결정 Q-9) */
+  carryoverFilingUnitCount?: number;
   /** ①2호 — 시나리오 A가 산입한 증여자 자본적지출 원화액 */
   carryoverDonorCapexKrw?: number;
   /** ①3호 — 시나리오 A가 산입한 증여세 상당액 (안분·한도 반영 후, 필요경비 확정 후 가산) */
@@ -248,6 +256,10 @@ export type ForeignStockInput = {
   // ⚠️ 전부 optional 이다 — 미선언은 **정상신고**(가산세 0)로 읽는다. 국내 경로는 Zod 가
   //    `filingViolation` 을 필수로 강제하므로 그쪽 의미는 달라지지 않는다.
   filingViolation?: "none" | "under_report" | "non_report";
+  /** 실제 신고일 — 무신고(기한 후 신고)의 국세기본법 §48②2호 감면 판정 */
+  filingDate?: Date;
+  /** 「결정할 것을 미리 알고 신고」 — 감면 배제 */
+  lateFilingNotified?: boolean;
   isFraudulent?: boolean;
   isInternationalTransaction?: boolean;
   /** 당초 신고한 납부세액 — 「과소신고납부세액등」에서 차감 (국세기본법 §47조의3①) */
@@ -264,6 +276,10 @@ export type ForeignStockInput = {
   paymentDeadline?: Date;
   /** 실제 납부일 */
   actualPaymentDate?: Date;
+  /** 신고불성실가산세 직접 입력(Q-12) — 값이 있으면 자동 금액 대신 쓴다(0도 값). 위반 선언이 있어야 적용 */
+  manualFilingPenalty?: number;
+  /** 납부지연가산세 직접 입력 — 미납세액·기한이 없어도 적용 */
+  manualLatePaymentPenalty?: number;
 };
 
 /**
@@ -287,7 +303,7 @@ export type ForeignCarryoverDetail = {
 // 해외주식 Result (PR-4A)
 // ============================================================
 
-export type ForeignStockResult = {
+export type ForeignStockResult = StockLateFilingEcho & StockManualPenaltyEcho & {
   /**
    * 과세 분류
    * "foreign_stock": 납세의무 충족 정상 과세
@@ -397,6 +413,10 @@ export type ForeignStockResult = {
   carryoverOutcome?: "applied" | "excluded";
   /** ②3호가 견준 두 세액 — 이 종목만 토글한 **전체 결정세액**(단건은 산출세액 − 외국납부세액공제) */
   carryoverComparison?: { appliedTotalTax: number; excludedTotalTax: number };
+  /** 위 두 세액을 만든 필요경비·세율 */
+  carryoverComparisonFigures?: CarryoverComparisonFigures;
+  /** 신고 전체의 비교 단위 수 (결정 Q-9) */
+  carryoverFilingUnitCount?: number;
   /** 적용(A) 열 — 증여자 취득 당시 취득가액 (원화 환산) */
   carryoverDonorAcquisitionPriceKrw?: number;
   /** 미적용(B) 열 — 수증일 기준 취득가액 (원화 환산) */
@@ -415,4 +435,7 @@ export type ForeignStockResult = {
   // ── 디버그·경고 ──
   warnings: string[];
   appliedRules: string[];
+
+  /** 2027년 개정 고지(세액 불변) — 해당 항목이 없으면 키를 만들지 않는다 */
+  lawChangeNotices?: import("../../data/amendment-2027-notice").Amendment2027Notice[];
 };

@@ -19,7 +19,13 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
   usePathname: () => "/calc/transfer-tax",
 }));
+const downloadMock = vi.hoisted(() => vi.fn());
+vi.mock("@/components/calc/results/transfer/TransferTaxResultViewHelpers", async (orig) => ({
+  ...(await orig<typeof import("@/components/calc/results/transfer/TransferTaxResultViewHelpers")>()),
+  downloadSelectedPdf: downloadMock,
+}));
 import { preloadTaxRates } from "@/lib/db/tax-rates";
+import { pdfTextsFromView } from "./_helpers/result-pdf-texts";
 import { runCalc, redevAptForm, allIssues } from "./_helpers/redev-one-house-route";
 import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
 import { BundledAllocationCard } from "@/components/calc/results/BundledAllocationCard";
@@ -29,10 +35,15 @@ import type { PerPropertyBreakdown } from "@/lib/tax-engine/transfer-tax-aggrega
 beforeEach(() => {
   vi.mocked(preloadTaxRates).mockResolvedValue(makeMockRates());
 });
-afterEach(() => cleanup());
+afterEach(() => {
+  cleanup();
+  downloadMock.mockReset();
+});
 
 const LINE = '[data-testid="self-rebuild-basis"]';
 const LAND_PRICE = 300_000_000;
+/** PDF 「계산 상세 주석」의 통산 근거 줄 — 줄 머리에 「※ 」와 자산 라벨이 붙는다. */
+const PDF_LINE = "1세대1주택 보유·거주기간 — 헐린 주택 통산";
 
 /** 헐고 다시 지은 주택(주 자산) + 나대지 — 구분 기재 함께 양도. */
 function bundle(price: string, demolitionDate: string): TransferFormData {
@@ -92,5 +103,24 @@ describe("함께 양도 자산 카드 — §154⑧1호 근거 줄", () => {
   it("멸실일이 없어 통산하지 않으면 줄이 없다", async () => {
     const { lines } = await show("1500000000", "");
     expect(lines).toEqual([]);
+  }, 60_000);
+});
+
+describe("함께 양도 「선택 항목 PDF」 — §154⑧1호 근거 줄", () => {
+  it.each([
+    ["고가주택 일부 과세", "1500000000"],
+    ["전액 비과세", "900000000"],
+  ])("%s — 주 자산 라벨이 붙은 줄 1개", async (_n, price) => {
+    const { house } = await show(price, "2021-03-01");
+    const lines = pdfTextsFromView(downloadMock).filter((t) => t.includes(PDF_LINE));
+    expect(lines).toHaveLength(1);
+    expect(lines[0].startsWith(`※ [${house.propertyLabel}] ${PDF_LINE}`)).toBe(true);
+    expect(lines[0]).toContain("헐기 전 주택 취득일 2015-03-01");
+    expect(lines[0]).toContain("⑧1호");
+  }, 60_000);
+
+  it("통산하지 않으면 줄이 없다", async () => {
+    await show("1500000000", "");
+    expect(pdfTextsFromView(downloadMock).filter((t) => t.includes(PDF_LINE))).toEqual([]);
   }, 60_000);
 });

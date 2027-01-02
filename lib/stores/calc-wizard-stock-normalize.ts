@@ -13,6 +13,7 @@ import { FORM_ACQUISITION_CAUSES } from "@/lib/calc/stock-acquisition-cause";
 import { isBonusTaxedEstimationBlocked } from "@/lib/calc/stock-acquisition-cause";
 import { isPreDeemedPurchaseForm } from "@/lib/calc/stock-transfer-section94-4-form";
 import { isBookLostAtAcquisitionForm } from "@/lib/calc/stock-transfer-section94-4-form";
+import { usesAcqMonthlyAvg } from "@/lib/calc/stock-acquisition-std-mode";
 import {
   type AcquisitionStdMode,
   deriveAcquisitionStdMode,
@@ -40,6 +41,7 @@ const STD_MODES: readonly AcquisitionStdMode[] = [
   "halt_acquisition",
   "post_listing",
   "halt_transfer",
+  "halt_transfer_only",
 ];
 
 const NET_ASSET_ONLY_REASONS = [
@@ -105,12 +107,12 @@ export function normalizeStockFormData(raw: unknown): StockTransferFormData {
     defaults.transferStdInputMode,
   );
   /*
-    `acquisitionStdInputMode`는 「취득일 이전 1개월 종가평균」 방식 **전용**이다 —
-    라디오가 그 카드(`acquisitionStdMode === "monthly_avg"`) 안에만 있어,
+    `acquisitionStdInputMode`는 「취득일 이전 1개월 종가평균」을 쓰는 방식 **전용**이다 —
+    라디오가 그 카드(`usesAcqMonthlyAvg`) 안에만 있어,
     다른 방식에서 daily가 남으면 되돌릴 UI가 없다(F-10 dead-end와 같은 형태).
   */
   const acquisitionStdInputMode =
-    acquisitionStdMode === "monthly_avg"
+    usesAcqMonthlyAvg(acquisitionStdMode)
       ? enumField("acquisitionStdInputMode", ["direct", "daily"], defaults.acquisitionStdInputMode)
       : "direct";
   /*
@@ -181,11 +183,12 @@ export function normalizeStockFormData(raw: unknown): StockTransferFormData {
     isHeavyRealEstateForValuation: boolField("isHeavyRealEstateForValuation", false),
     isSmallMediumEnterprise: boolField("isSmallMediumEnterprise", false),
     isMidsizeEnterprise: boolField("isMidsizeEnterprise", false),
-    isListedSmallShareholder: boolField("isListedSmallShareholder", false),
     isVentureCompany: boolField("isVentureCompany", defaults.isVentureCompany),
     isKOTCTrading: boolField("isKOTCTrading", defaults.isKOTCTrading),
     // 마이그레이션: undefined → true (기존 sessionStorage 호환 — silent 비과세 동작 유지)
     isOnMarketTransaction: boolField("isOnMarketTransaction", defaults.isOnMarketTransaction),
+    // 옛 저장 자료에는 칸이 없다 → false(종전과 같은 과세)
+    isComprehensiveShareExchange: boolField("isComprehensiveShareExchange", false),
     // F-15·F-16 (2026-05-19) 자동 가산 — undefined → "0" 마이그레이션
     lentSharesCount: strField("lentSharesCount") || defaults.lentSharesCount,
     pefIndirectSharesCount: strField("pefIndirectSharesCount") || defaults.pefIndirectSharesCount,
@@ -371,6 +374,7 @@ export function normalizeStockFormData(raw: unknown): StockTransferFormData {
     filingViolation: enumField("filingViolation", ["none", "under_report", "non_report"], defaults.filingViolation),
     isFraudulent: boolField("isFraudulent", defaults.isFraudulent),
     isInternationalTransaction: boolField("isInternationalTransaction", defaults.isInternationalTransaction),
+    lateFilingNotified: boolField("lateFilingNotified", defaults.lateFilingNotified),
     // §111③ 확정신고 기납부세액 — 구 세션에는 없던 필드라 default 로 채운다
     preliminaryPaidTax: strField("preliminaryPaidTax") || defaults.preliminaryPaidTax,
     preliminaryPaidLocalTax:
@@ -383,6 +387,11 @@ export function normalizeStockFormData(raw: unknown): StockTransferFormData {
     unpaidTax: strField("unpaidTax") || defaults.unpaidTax,
     paymentDeadline: strField("paymentDeadline"),
     actualPaymentDate: strField("actualPaymentDate"),
+    // 가산세 직접 입력 — 금액에 `|| "0"`을 쓰지 않는다(빈값 ≠ 0)
+    filingPenaltyManual: boolField("filingPenaltyManual", false),
+    filingPenaltyManualAmount: strField("filingPenaltyManualAmount"),
+    latePaymentPenaltyManual: boolField("latePaymentPenaltyManual", false),
+    latePaymentPenaltyManualAmount: strField("latePaymentPenaltyManualAmount"),
     realEstateGroupBasicDeductionUsed: strField("realEstateGroupBasicDeductionUsed") || defaults.realEstateGroupBasicDeductionUsed,
     crossClause8TaxBase: strField("crossClause8TaxBase"),
 

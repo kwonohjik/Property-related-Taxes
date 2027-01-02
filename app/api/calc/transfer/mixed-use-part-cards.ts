@@ -77,6 +77,14 @@ function reductionsForCommercialCard(
   return kind ? reductions?.filter((r) => isReductionAllowedForAssetKind(r.type, kind)) : reductions;
 }
 
+/** 겸용 파트 카드 중 상가분 */
+const COMMERCIAL_PART_IDS: ReadonlySet<string> = new Set([
+  MIXED_USE_PART_IDS.commercialLand,
+  MIXED_USE_PART_IDS.commercialBuilding,
+  MIXED_USE_PART_IDS.commercialLandExcess,
+  MIXED_USE_PART_IDS.commercialLandExtension,
+]);
+
 /** 파트 카드 id 접미사 — 정의는 `mixed-use-part-card-overrides.ts`(카드 후처리와 함께 쓴다) */
 export { MIXED_USE_PART_IDS };
 
@@ -103,9 +111,12 @@ export function buildMixedUsePartCards(
   onSellingStd?: (price: number) => void,
   /** D1-V8 — 겸용 엔진의 §99의3 등 소득 차감 «적용 불가» 사유. 주택 카드가 비과세로 끝나면 카드 엔진은 평가하지 않아 호출부가 결과 `warnings`에 싣는다. */
   onSkippedDeduction?: (notice: string) => void,
+  /** 연간 합산(독립 신고 건) — 서브엔진 `warnings` 전부. 단건 겸용 결과가 보이는 고지와 같게 하려고 호출부가 결과 `warnings`에 싣는다. */
+  onWarnings?: (warnings: string[]) => void,
 ): TransferTaxItemInput[] {
   const r = calcMixedUseTransferTax(partTransferPrice, transferDate, mixedAsset, rates);
   if (r.burdenedGift) onBgDetail?.(r.burdenedGift);
+  onWarnings?.(r.warnings);
   if (r.nonBusinessLandPart) onNblDeemNotices?.(mixedNblDeemNotices(mixedAsset, transferDate));
   if (r.lthdSpecialNotices) onNblDeemNotices?.(r.lthdSpecialNotices); // 조특법 §97의3·§97의4·§98의2 주택분 장특 특례 고지 — 같은 sink(자산명 접두)
   if (r.surchargeSellingStd) {
@@ -367,6 +378,8 @@ export function buildMixedUsePartCards(
     // 고지 전용(세액 불변) — 겸용 단건 결과와 같은 고지가 나오게 카드가 잃는 사실을 싣는다.
     lawChangeNoticeFacts: {
       partOfBuildingSale: true,
+      // 기업승계 고지는 상가분만 — 주택 부수토지 · 배율 초과분, §154③ 본문으로 주택이 된 상가 카드는 아니다(결정 Q-10).
+      businessAsset: propertyType !== "housing" && COMMERCIAL_PART_IDS.has(idBase),
       ...(r.partialUsageChange ? { usageConversion: mixedUsageConversionOf(r.partialUsageChange.direction) } : {}),
     },
     longResidenceCard,

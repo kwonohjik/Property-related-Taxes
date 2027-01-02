@@ -35,11 +35,18 @@ import {
   validateStep3ExitTax,
 } from "./stock-transfer-tax-validate-exit";
 import { validateStep1Domestic } from "./stock-transfer-tax-validate-step1";
+import { pushLotTimelineErrors } from "./stock-transfer-tax-validate-step1";
+import { isLotsInStep2Form } from "./stock-transfer-input-mode";
 import { validateStep2Domestic } from "./stock-transfer-tax-validate-step2";
 import { validateStockRelatedPartyFiling } from "./stock-transfer-tax-validate-related-party";
 import { facilityStepErrors } from "./stock-transfer-tax-validate-facility";
 import { isFacilityRightForm } from "./stock-facility-right-form";
 import { judgeSplitSalePeriods, splitSalePeriodMessage, splitSalePeriodFacts } from "./stock-split-sale-period-gate";
+import { stockLateFilingWithinDeadlineErrors } from "./stock-late-filing-validate";
+import { stockManualPenaltyErrors } from "./stock-manual-penalty-validate";
+import { buildStockTransferApiBody } from "./stock-transfer-tax-api";
+import { stockCarryoverUnitLimitMessage } from "@/lib/api/stock-carryover-unit-limit";
+import { MAX_CARRYOVER_UNITS } from "@/lib/tax-engine/stock-transfer/stock-carryover-units";
 
 export interface StockValidationError {
   field: string;
@@ -109,8 +116,20 @@ export function validateStep1(form: StockTransferFormData): StockValidationError
 
   // 국내주식 본체 → validate-step1.ts (800줄 정책 분리)
   errors.push(...validateStep1Domestic(form));
+  if (!isLotsInStep2Form(form)) errors.push(...carryoverUnitLimitErrors([form]));
 
   return errors;
+}
+
+/** 이월과세 비교 단위 상한 — ⑫와 같은 함수를 ④ body로 부른다 */
+function carryoverUnitLimitErrors(forms: StockTransferFormData[]): StockValidationError[] {
+  // 단위는 종목(단건) 또는 매수 건 1개씩이라 입력 건수가 상한 이하면 볼 것이 없다
+  const maxUnits = forms.reduce((n, f) => n + Math.max(1, f.acquisitionLots?.length ?? 0), 0);
+  if (maxUnits <= MAX_CARRYOVER_UNITS) return [];
+  const message = stockCarryoverUnitLimitMessage(
+    forms.filter((f) => f.marketType !== "exit_tax").map(buildStockTransferApiBody),
+  );
+  return message ? [{ field: "acquisitionLots", message, severity: "error" }] : [];
 }
 
 /**
@@ -123,20 +142,44 @@ export function validateStep2(form: StockTransferFormData): StockValidationError
   if (form.marketType === "exit_tax") return validateStep2ExitTax(form);
   if (isFacilityRightForm(form)) return facilityStepErrors(form, 2);
   // 국내주식 본체 → validate-step2.ts (800줄 정책 분리)
-  return validateStep2Domestic(form);
+  const errors = validateStep2Domestic(form);
+  // 매수 건 칸이 이 단계에 있다 — 1단계에서 막으면 고칠 칸이 없는 화면에 갇힌다
+  if (isLotsInStep2Form(form)) {
+    pushLotTimelineErrors(form, errors);
+    errors.push(...carryoverUnitLimitErrors([form]));
+  }
+  return errors;
 }
 
 /**
  * Step 3 검증 — 필요경비·신고
+ *
+ * @param savedItems 다종목의 확정 종목. 「기한 내 신고일 + 무신고」는 **신고 단위**라 편집기만 보면
+ *                   앞 종목의 기한이 지난 신고를 잘못 막는다.
  */
-export function validateStep3(form: StockTransferFormData): StockValidationError[] {
+export function validateStep3(
+  form: StockTransferFormData,
+  savedItems: StockTransferFormData[] = [],
+): StockValidationError[] {
+  const own = validateStep3Own(form);
+  // 국외전출세는 가산세 칸이 없다
+  if (form.marketType === "exit_tax") return own;
+  return [...own, ...stockLateFilingWithinDeadlineErrors([...savedItems, form])];
+}
+
+/** 3단계 가운데 **그 종목만** 보는 검증 — 신고 단위 검사는 `validateStep3`·`validateFilingItems`가 얹는다 */
+function validateStep3Own(form: StockTransferFormData): StockValidationError[] {
   // PR-4A 해외주식 → validate-foreign.ts
   if (form.marketType === "foreign_stock") return validateStep3Foreign(form);
   // PR-4B 국외전출세 → validate-exit.ts
   if (form.marketType === "exit_tax") return validateStep3ExitTax(form);
 
   const isFacility = isFacilityRightForm(form);
-  const errors: StockValidationError[] = isFacility ? facilityStepErrors(form, 3) : [];
+  // 납부지연가산세를 직접 입력하면 자동 계산이 필요 없어 법정납부기한을 요구하지 않는다(켜고 비운 칸은 따로 막는다)
+  const errors: StockValidationError[] = isFacility
+    ? facilityStepErrors(form, 3).filter((e) => !(form.latePaymentPenaltyManual && e.field === "paymentDeadline"))
+    : [];
+  errors.push(...stockManualPenaltyErrors(form));
 
   // 분할 매도 건이 예정신고 기간(§105①)을 넘는가 — 신고 유형 칸에서 고친다(Step1 은 연도·대주주 축)
   if (!isFacility && form.lotsMode === "split") {
@@ -167,7 +210,12 @@ export function validateStep3(form: StockTransferFormData): StockValidationError
    * 엔진이 **조용히 0을 반환**하므로, 「입력했는데 안 잡힌다」가 되지 않게 여기서 막는다
    * (자동 fallback 금지 — 미입력은 검증 오류로 차단).
    */
-  if (!isFacility && amountOf(form.unpaidTax) > 0 && isEmpty(form.paymentDeadline)) {
+  if (
+    !isFacility &&
+    !form.latePaymentPenaltyManual &&
+    amountOf(form.unpaidTax) > 0 &&
+    isEmpty(form.paymentDeadline)
+  ) {
     errors.push({
       field: "paymentDeadline",
       message: "납부지연가산세를 계산하려면 법정납부기한을 입력하세요 (경과일수 기산점입니다).",
@@ -181,11 +229,14 @@ export function validateStep3(form: StockTransferFormData): StockValidationError
 /**
  * 전체 단계 통합 검증 (계산 실행 전)
  */
-export function validateAllSteps(form: StockTransferFormData): StockValidationError[] {
+export function validateAllSteps(
+  form: StockTransferFormData,
+  savedItems: StockTransferFormData[] = [],
+): StockValidationError[] {
   return [
     ...validateStep1(form),
     ...validateStep2(form),
-    ...validateStep3(form),
+    ...validateStep3(form, savedItems),
   ];
 }
 
@@ -214,7 +265,9 @@ export function validateFilingItems(
 ): StockValidationError[] {
   const errors: StockValidationError[] = [];
   forms.forEach((form, i) => {
-    const first = validateAllSteps(form).find((e) => e.severity === "error");
+    const first = [...validateStep1(form), ...validateStep2(form), ...validateStep3Own(form)].find(
+      (e) => e.severity === "error",
+    );
     if (!first) return;
     const label = form.securityName?.trim()
       ? `${i + 1}번째 종목 「${form.securityName.trim()}」`
@@ -226,8 +279,12 @@ export function validateFilingItems(
     });
   });
 
+  // 신고 단위 검사는 한 번만. 1건 호출(목록의 「입력 미완」 표시)은 다른 종목의 기한을 모르므로 보지 않는다.
+  if (forms.length >= 2) errors.push(...stockLateFilingWithinDeadlineErrors(forms));
   errors.push(...validateForeignTaxMethodUnity(forms));
   errors.push(...validateStockRelatedPartyFiling(forms));
+  // 종목 하나가 상한을 넘으면 위 종목 검사가 이미 지목했다
+  if (forms.length >= 2 && errors.length === 0) errors.push(...carryoverUnitLimitErrors(forms));
   return errors;
 }
 
@@ -277,11 +334,12 @@ function validateForeignTaxMethodUnity(
 export function validateStepByIndex(
   form: StockTransferFormData,
   step: number,
+  savedItems: StockTransferFormData[] = [],
 ): StockValidationError[] {
   switch (step) {
     case 0: return validateStep1(form);
     case 1: return validateStep2(form);
-    case 2: return validateStep3(form);
+    case 2: return validateStep3(form, savedItems);
     default: return [];
   }
 }
@@ -289,6 +347,10 @@ export function validateStepByIndex(
 /**
  * 특정 step의 에러 개수 (StepIndicator 배지용) — 경고는 세지 않는다(진행을 막지 않으므로).
  */
-export function getStepErrorCount(form: StockTransferFormData, step: number): number {
-  return validateStepByIndex(form, step).filter((e) => e.severity === "error").length;
+export function getStepErrorCount(
+  form: StockTransferFormData,
+  step: number,
+  savedItems: StockTransferFormData[] = [],
+): number {
+  return validateStepByIndex(form, step, savedItems).filter((e) => e.severity === "error").length;
 }

@@ -33,7 +33,6 @@ export function buildFacilityRightApiBody(form: StockTransferFormData): Record<s
     isHeavyRealEstateForValuation: false,
     isSmallMediumEnterprise: false,
     isMidsizeEnterprise: false,
-    isListedSmallShareholder: false,
     isVentureCompany: false,
     isKOTCTrading: false,
     acquiredBeforeListing: false,

@@ -3,7 +3,8 @@
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { TaxHelp } from "@/components/calc/inputs/TaxHelp";
 import { DecimalInput } from "@/components/calc/inputs/DecimalInput";
-import { PROPERTY, PROPERTY_EXEMPT } from "@/lib/tax-engine/legal-codes";
+import { PROPERTY, jeonseFraudPropertyArticle } from "@/lib/tax-engine/legal-codes";
+import { resolvePropertyTaxBaseDate } from "@/lib/tax-engine/property-separate-requirements";
 import type { FormState } from "./shared";
 
 interface Props {
@@ -12,24 +13,28 @@ interface Props {
 }
 
 /**
- * Step 0 보조: 전세사기피해주택 재산세 경감 (지방세특례제한법 §36의4②) — 주택일 때만 렌더한다
+ * Step 0 보조: 전세사기피해주택 재산세 경감 (지방세특례제한법 §36의4③) — 주택일 때만 렌더한다
  * (노출 조건 `isJeonseFraudInputVisible`은 ④·⑧과 같은 술어 — `request-body.ts`).
  * 계획: docs/00-pm/property-jeonse-fraud-36-4-2.plan.md · 경감률·기간·불성립 사유 판정은 엔진 단일 소스
  * `lib/tax-engine/property-jeonse-fraud-reduction.ts`(이 화면은 값만 받는다).
  */
 export function Step0JeonseFraud({ form, onChange }: Props) {
+  // 화면은 `targetDate`를 보내지 않으므로 올해 과세기준일의 항 번호(2027년부터 ③)
+  const article = jeonseFraudPropertyArticle(resolvePropertyTaxBaseDate().getUTCFullYear());
+  const short = article.replace("지방세특례제한법", "지특법");
+  const clause = article.replace("지방세특례제한법 ", "");
   return (
     <ToggleCard
       tone="violet"
       title="전세사기피해주택 재산세 경감 신청"
-      description="지방세특례제한법 §36의4② — 전세사기피해자가 보유한 전세사기피해주택 · 최초 납세의무 성립일부터 3년간 전용 60㎡ 이하 50% · 초과 25% 경감"
+      description={`${article} — 전세사기피해자가 보유한 전세사기피해주택 · 최초 납세의무 성립일부터 3년간 전용 60㎡ 이하 50% · 초과 25% 경감`}
       checked={form.isJeonseFraudVictimHouse}
       onCheckedChange={(v) => onChange({ isJeonseFraudVictimHouse: v })}
       trailing={
         <TaxHelp
-          title="전세사기피해주택 재산세 경감 (지특법 §36의4②)"
+          title={`전세사기피해주택 재산세 경감 (${short})`}
           summary="전세사기피해자가 전세사기피해주택을 보유하면 재산세 납세의무가 최초로 성립한 날부터 3년간 재산세를 경감합니다."
-          details={`## 경감률 (§36의4②)
+          details={`## 경감률 (${clause})
 - 전용면적 **60㎡ 이하**: 재산세의 **50%**
 - 전용면적 **60㎡ 초과**: 재산세의 **25%**
 
@@ -45,7 +50,7 @@ export function Step0JeonseFraud({ form, onChange }: Props) {
 ## 확인 필요
 - 도시지역분도 같은 경감률로 경감했습니다 — 이를 다룬 해석례를 확인하지 못했습니다.
 - 다가구주택은 전세사기피해자 결정문에 적힌 **특정 호만** 대상이고, 호별 안분은 계산하지 않습니다(과세권자 사실조사).`}
-          legalBasis={[PROPERTY_EXEMPT.JEONSE_FRAUD_VICTIM_HOUSE, PROPERTY.LOCAL_EDUCATION_TAX]}
+          legalBasis={[article, PROPERTY.LOCAL_EDUCATION_TAX]}
         />
       }
     >

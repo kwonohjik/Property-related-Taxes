@@ -34,12 +34,18 @@ import {
   type PenaltyReason,
   type FraudPortionSplit,
 } from "@/lib/tax-engine/transfer-tax-penalty";
+import {
+  pickStockLateFiling,
+  type StockDeadlineFacts,
+  type StockLateFilingEcho,
+} from "./stock-late-filing";
+import { applyStockManualPenalty, type StockManualPenaltyEcho } from "./stock-filing-unit";
 import { resolveLatePaymentPeriod } from "@/lib/tax-engine/late-payment-period";
 import { todayKstDate } from "@/lib/korean-law/today";
 import { floorTen, floorLocalTax, calcElectronicFilingCredit } from "./stock-transfer-helpers";
 import { isElectronicFilingCreditApplicable } from "@/lib/tax-engine/data/electronic-filing-credit-scope";
 
-export interface FinalizeStockResult {
+export interface FinalizeStockResult extends StockManualPenaltyEcho {
   underReportPenalty: number;
   latePaymentPenalty: number;
   electronicFilingCredit: number;
@@ -58,6 +64,8 @@ export interface FinalizeStockResult {
    * 「기준금액 100,000,000 × 40%」와 실제 금액 17,500,000이 **나란히 인쇄**됐다.
    */
   fraudSplit?: FraudPortionSplit;
+  /** 기한 후 신고 감면 echo (§48②2호·3호라목) — 결과에 그대로 펼친다 */
+  lateFilingEcho?: StockLateFilingEcho;
 }
 
 /** 주식 `filingViolation` → 부동산 정본 `FilingType` */
@@ -117,6 +125,14 @@ export interface FilingAxisFields {
   unpaidTax?: number;
   paymentDeadline?: Date;
   actualPaymentDate?: Date;
+  /** 실제 신고일 — 무신고(기한 후 신고)의 §48② 감면 판정 */
+  filingDate?: Date;
+  /** 「결정할 것을 미리 알고」 — 감면 배제 */
+  lateFilingNotified?: boolean;
+  /** 신고불성실가산세 직접 입력 — 값이 있으면 자동 금액 대신 쓴다(0도 값) */
+  manualFilingPenalty?: number;
+  /** 납부지연가산세 직접 입력 */
+  manualLatePaymentPenalty?: number;
 }
 
 /** 신고불성실가산세 결과 — 신고 단위 1회 산정용으로 aggregate 도 쓴다 */
@@ -126,16 +142,28 @@ export interface StockFilingPenaltyResult {
   ruleRef: string;
   /** §47조의3①1호 가목·나목 분해 — 「부정행위로 인한 과소신고분」을 입력했을 때만 */
   fraudSplit?: FraudPortionSplit;
+  lateFilingEcho?: StockLateFilingEcho;
+}
+
+/** 분할 매도는 매도 건마다 법정신고기한이 다를 수 있다 — 매도일별 사실로 편다(매도 건이 없으면 그대로 하나) */
+export function deadlineFactsBySale<T extends StockDeadlineFacts & { transferLots?: { transferDate: Date }[] }>(
+  input: T,
+): StockDeadlineFacts[] {
+  const lots = input.transferLots ?? [];
+  return lots.length > 0 ? lots.map((l) => ({ ...input, transferDate: l.transferDate })) : [input];
 }
 
 /**
  * 신고불성실가산세 — **신고 단위 결정세액**을 받아 1회 산정한다.
  *
  * @param determinedTax 결정세액(세액공제 반영 후). 다종목이면 **신고 단위 합계**
+ * @param unit 이 신고의 과세 종목 — 기한 후 신고 감면의 법정신고기한을 여기서 파생한다.
+ *             **필수 인자**다(빠뜨리면 감면이 조용히 사라진다).
  */
 export function computeStockFilingPenalty(
   determinedTax: number,
   input: FilingAxisFields,
+  unit: readonly StockDeadlineFacts[],
 ): StockFilingPenaltyResult {
   // 국외주식은 신고축이 전부 optional 이다(미선언 = 정상신고). 국내는 Zod 가 필수로 강제한다.
   const filingViolation = input.filingViolation ?? "none";
@@ -145,6 +173,7 @@ export function computeStockFilingPenalty(
     return { penalty: 0, penaltyBase: 0, ruleRef: "" };
   }
 
+  const late = pickStockLateFiling(input, unit);
   const result = calculateFilingPenalty({
     determinedTax: Math.max(0, determinedTax),
     // 감면은 `determinedTax` 에 이미 1회 반영돼 있다 — 여기서 다시 빼면 이중차감
@@ -159,12 +188,26 @@ export function computeStockFilingPenalty(
     fraudulentPortion: input.fraudulentPortion,
     filingType: toFilingType(filingViolation),
     penaltyReason: toPenaltyReason(isFraudulent, isOffshore),
+    ...(late.lateFiling ? { lateFiling: late.lateFiling } : {}),
   });
 
   // 가산세 10원 미만 절사 (국고금 관리법 §47①) — 주식 정본 규칙
   const penalty = floorTen(result.filingPenalty);
+  const gross = floorTen(result.grossFilingPenalty);
+  const rate = result.lateFilingReductionRate;
+  const lateFilingEcho: StockLateFilingEcho | undefined =
+    gross > 0 && (rate > 0 || late.notice)
+      ? {
+          grossFilingPenalty: gross,
+          lateFilingReductionRate: rate,
+          lateFilingReductionAmount: gross - penalty,
+          ...(rate > 0 && late.ruleRef ? { lateFilingRuleRef: late.ruleRef } : {}),
+          ...(late.notice ? { lateFilingNotice: late.notice } : {}),
+        }
+      : undefined;
   return {
     penalty,
+    ...(lateFilingEcho ? { lateFilingEcho } : {}),
     penaltyBase: result.penaltyBase,
     fraudSplit: result.fraudSplit,
     ruleRef: penalty > 0 ? resolvePenaltyRule(filingViolation, isFraudulent, isOffshore) : "",
@@ -224,15 +267,23 @@ export function finalizeStockTax(
   const determinedTax = Math.max(0, calculatedTax - foreignTaxCredit - electronicFilingCredit);
 
   // STEP 10: 신고불성실 가산세
-  const filing = computeStockFilingPenalty(determinedTax, input);
+  const filing = computeStockFilingPenalty(determinedTax, input, deadlineFactsBySale(input));
 
   // STEP 10.5: 납부지연 가산세
-  const latePaymentPenalty = computeStockLatePaymentPenalty(input);
+  // 직접 입력(Q-12)은 자동 계산을 끝까지 한 뒤 덮는다
+  const applied = applyStockManualPenalty(input, {
+    filing: filing.penalty,
+    late: computeStockLatePaymentPenalty(input),
+    penaltyBase: filing.penaltyBase,
+    ruleRef: filing.ruleRef,
+    fraudSplit: filing.fraudSplit,
+    lateFilingEcho: filing.lateFilingEcho,
+  });
 
   // 최종세액 = 결정세액 + 가산세 (10원 미만 절사 — 국고금 관리법 §47①)
   const finalTax = Math.max(
     0,
-    floorTen(determinedTax + filing.penalty + latePaymentPenalty),
+    floorTen(determinedTax + applied.filing + applied.late),
   );
 
   // STEP 12: 지방소득세 = 산출세액 × 10% + 10원 미만 절사 (§47③ 지자체 준용)
@@ -240,13 +291,15 @@ export function finalizeStockTax(
   const localIncomeTax = floorLocalTax(Math.floor(localBasisTax * 0.10));
 
   return {
-    underReportPenalty: filing.penalty,
-    latePaymentPenalty,
+    underReportPenalty: applied.filing,
+    latePaymentPenalty: applied.late,
     electronicFilingCredit,
     determinedTax,
     finalTax,
     localIncomeTax,
-    penaltyBase: filing.penaltyBase,
-    ...(filing.fraudSplit ? { fraudSplit: filing.fraudSplit } : {}),
+    ...(applied.penaltyBase !== undefined ? { penaltyBase: applied.penaltyBase } : {}),
+    ...(applied.fraudSplit ? { fraudSplit: applied.fraudSplit } : {}),
+    ...(applied.lateFilingEcho ? { lateFilingEcho: applied.lateFilingEcho } : {}),
+    ...(applied.manualPenalty ? { manualPenalty: applied.manualPenalty } : {}),
   };
 }

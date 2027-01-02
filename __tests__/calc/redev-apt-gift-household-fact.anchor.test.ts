@@ -103,10 +103,10 @@ describe("RG — 주택을 출자한 원조합원 완공APT (Q-1 a)", () => {
     expect(r.result.determinedTax).toBe(0);
   });
 
-  it("RG-6 다건 계산은 재개발 자산을 받지 않는다 — 이 사실의 다건 경로는 없다 (V-6)", async () => {
+  it("RG-6 연간 합산도 이 사실을 싣는다 — 단건 변환을 그대로 쓴다(2027-01-02 차단 해제)", async () => {
     const m = await runMulti([giftAptForm()]);
-    expect(m.status).toBe(400);
-    expect(JSON.stringify(m.json)).toContain("단건 계산기에서만 지원됩니다");
+    expect(m.status).toBe(200);
+    expect(m.totalTax).toBe((await runCalc(giftAptForm())).result.totalTax);
   });
 });
 

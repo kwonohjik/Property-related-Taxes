@@ -15,7 +15,7 @@ import { farmlandRoundValue } from "@/lib/tax-engine/gift-prior-round-rules";
 import { roundAggregatedEarlierConfirmed } from "@/lib/tax-engine/gift-prior-round-rules";
 import { roundTaxableValueProblem } from "@/lib/tax-engine/gift-prior-round-rules";
 import { sameDateDeceasedPriors } from "@/lib/tax-engine/gift-prior-round-rules";
-import { priorRowsForCurrentRound } from "@/lib/tax-engine/gift-prior-round-rules";
+import { currentPriorRows } from "@/lib/calc/gift-donee-minor";
 import { droppedRoundTaxableValueCheck } from "@/lib/calc/gift-dropped-round-taxable-value";
 import { giftPriorSameDateIssue } from "@/lib/calc/gift-prior-same-date-rule";
 import { mixedFarmlandRoundTaxBaseIssue } from "@/lib/calc/gift-farmland-round-issue";
@@ -303,7 +303,7 @@ export function giftNomineeBlockMessage(form: GiftSubFormState, includeCreditInp
     : form.donorHasJointLiability;
   return nomineeAggregationGate({
     giftItems: [...form.giftItems, ...form.stockItems],
-    priorGifts: priorRowsForCurrentRound(form.priorGifts, form.giftItems, form.giftDate),
+    priorGifts: currentPriorRows(form),
     giftDate: form.giftDate,
     donor: form.donor,
     specialTreatment: includeCreditInputs ? form.specialTreatment || undefined : undefined,
@@ -330,7 +330,7 @@ export function giftDateBelowTaxFloor(giftDate: string): boolean {
 
 /**
  * 이번 증여일이 달력에 없는 날짜일 때의 문구 — ⑧(전 단계)·⑫·화면 고지 공통. 해당 없으면 null.
- * 날짜 칸은 월·일에 「0」만 치면 「2021-00-07」을 내보낸다 — ⑫ 안의 시기 판정이 예외를 던져 요청이 실패했고, 「2021-02-30」은 그대로 계산됐다.
+ * 2027-01-02(ST-22) 전에는 날짜 칸이 월·일에 「0」만 치면 「2021-00-07」을 내보냈다(옛 저장 자료에 남아 있을 수 있다) — ⑫ 안의 시기 판정이 예외를 던져 요청이 실패했고, 「2021-02-30」은 그대로 계산됐다.
  */
 export function unrealGiftDateMessage(giftDate: string | undefined): string | null {
   return isUnrealIsoDate(giftDate) ? `이번 증여일(${giftDate})이 달력에 없는 날짜입니다 — 월·일을 확인하세요.` : null;
@@ -494,7 +494,7 @@ export function giftDropoutPriorDeductionIssue(
   const exemptPortion = latestFarmland.reduce((s, g) => s + g.giftAmount - g.farmlandTaxablePortion!, 0);
   // ⑤가 농지 전액 기준일 수 있을 때(감면부분 ㉮를 더한 공제가 그 회차 §53 한도 안)만 전액 기준으로 본다 — 한도를 넘으면
   //   ⑤는 감면분을 뺀 값이라 ㉮를 더하면 없는 공제가 생긴다
-  const limit = latest ? resolveGiftDeductionRule(latest.giftDate).limits[deriveDonorRelation(donor, false)] : 0;
+  const limit = latest ? resolveGiftDeductionRule(latest.giftDate).limits[deriveDonorRelation(donor, latest.doneeWasMinorAtGift === true)] : 0;
   // 산출세액이 없거나(공제할 세액 없음) 감면분을 뺀 ⑤로 확인되면 나눌 공제가 없다. 감정평가수수료 등이 더 빠졌으면 가액 합 − ⑤가
   //   감면분 + 그 회차 공제보다 크다
   const farmlandBaseExcluded = () => {

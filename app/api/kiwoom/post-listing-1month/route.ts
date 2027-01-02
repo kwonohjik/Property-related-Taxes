@@ -5,12 +5,12 @@
  *
  * 법령 체인:
  *   소득세법 §99①3·§99①4 → 시행령 §165⑤ (취득 후 상장 환산) → 시행령 §165③ 준용
- *     → 상증법 §63①1가목 → 상증령 §52의2 (거래일 분모·거래정지 제외)
+ *     → 상증법 §63①1가목 → 상증령 §52의2 (거래일 분모)
  *   다만 §165⑤은 "상장일 이후 1개월"로 기간 치환.
  *
  * 흐름:
  *   1. Zod 검증 { stockCode, listingDate }
- *   2. ka10001 + ka10099 마스터 → 거래정지·관리종목 확인
+ *   2. ka10001 + ka10099 마스터 → 거래정지·관리종목 확인(안내용 — 막지 않는다)
  *   3. ka10081 (base_dt = 상장일 + 1개월 - 1일) → 200거래일 응답
  *   4. 클라이언트 필터 [listingDate, listingDate + 1month - 1day]
  *   5. oneMonthAfterListingAvg() → 슬롯·평균
@@ -66,22 +66,8 @@ export async function POST(req: Request) {
       meta = fetched;
     }
 
-    // 2. 거래정지 자동조회 차단 (상증령 §52의2③)
-    if (meta.tradingHalt || meta.adminIssue) {
-      return NextResponse.json(
-        {
-          error: "trading_halted",
-          message: meta.tradingHalt
-            ? "거래정지 종목 — 상증령 §52의2③에 따라 본 평가 미적용. 수동 입력 필요."
-            : "관리종목 — 상증령 §52의2③에 따라 본 평가 미적용. 수동 입력 필요.",
-          tradingHalt: meta.tradingHalt,
-          adminIssue: meta.adminIssue,
-          marketType: meta.marketType,
-          stockName: meta.stockName,
-        },
-        { status: 409 },
-      );
-    }
+    // 2. 거래정지·관리종목은 막지 않는다 — 영 §165⑤의 상장일 이후 1개월 평균에는 그 제외 문언이 없고,
+    //    ka10001이 주는 것은 조회 시점의 현재 상태다. `currentTradingHalt`로 안내만 한다.
 
     // 3. 1개월 슬롯 [listingDate, listingDate + 1month - 1day]
     const slotDates = buildOneMonthAfterListingSlots(listingDate);
@@ -129,6 +115,8 @@ export async function POST(req: Request) {
       stockName: meta.stockName,
       marketType: meta.marketType,
       listingDate,
+      /** 조회 «시점»의 거래정지·관리종목 — 차단이 아니라 안내용 */
+      currentTradingHalt: meta.tradingHalt || meta.adminIssue,
       ...result,
       cached: !cacheMiss,
     });

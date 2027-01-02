@@ -74,6 +74,20 @@ type JustifiedReasonInput = Pick<
   "violation" | "justifiedReason" | "maintainsMajorShareholder" | "corporateStockDisposalGround" | "disposalGroundProvisoMet"
 >;
 
+/** 상증칙 §6 단서의 어순이 바뀐 개정(기획재정부령 제557호) — 부칙 §2: 이 날 이후 상속개시분부터 */
+export const RULE6_REWORDED_FROM = "2016-03-21";
+
+/**
+ * §16⑥7호(부득이한 사유)는 재산 처분에 적용하지 않는다 — 상증칙 §6 단서 「영농상속받은 재산을 처분하는 경우를 제외한다」.
+ * 2016.3.21. 이후 어순은 「사유가 종료된 후」의 처분만 제외한다고 읽을 여지가 있어 「확인 필요」를 붙인다(사용자 결정 2027-01-01).
+ */
+export function isOtherSimilarBarredForDisposal(violation: FarmingPostMgmtViolation): boolean {
+  return violation === "asset_disposed";
+}
+
+export const RULE6_DISPOSAL_READING_CONFIRM =
+  "확인 필요: 「기타 유사 사유」는 상속받은 재산의 처분에 적용하지 않고 추징으로 계산했습니다(상증칙 §6 단서). 2016.3.21. 이후 문언은 「사유가 끝난 뒤의 처분」만 제외한다고 읽을 여지가 있으며, 직접 판단한 해석례는 확인하지 못했습니다.";
+
 /** §16⑥6호 — 「주식등을 처분한 경우」의 가·나목이고, 처분 후에도 상속인이 최대주주등인 경우만 */
 function isExemptStockDisposal(input: JustifiedReasonInput): boolean {
   const ground = input.corporateStockDisposalGround;
@@ -95,6 +109,9 @@ function evaluateJustifiedReason(
   // 6호 법인주식 처분 — 가·나목 + 최대주주 유지
   if (input.justifiedReason === "corporate_stock_disposal") {
     return isExemptStockDisposal(input) ? "corporate_stock_disposal" : undefined;
+  }
+  if (input.justifiedReason === "other_similar" && isOtherSimilarBarredForDisposal(input.violation)) {
+    return undefined;
   }
   // 1~5호·7호 — 단순 면제
   return input.justifiedReason;
@@ -127,7 +144,7 @@ export function farmingPostMgmtDateError(
   input: Pick<FarmingPostMgmtInput, "violation" | "violationDate" | "actDate" | "inheritanceStartDate" | "filingDeadline">,
 ): string | undefined {
   const { violationDate, actDate, inheritanceStartDate, filingDeadline } = input;
-  // 날짜 칸은 월·일을 치는 중에 「…-00」을 올려보낸다 — 달력에 없는 날짜로는 계산하지 않는다
+  // 옛 저장 자료에 「…-00」이 있을 수 있다(2027-01-02 전 날짜 칸) — 달력에 없는 날짜로는 계산하지 않는다
   const dates = [violationDate, inheritanceStartDate, filingDeadline, isJustifiedReasonApplicable(input.violation) ? undefined : actDate];
   if (dates.some((d) => d?.length === 10 && !isRealIsoDate(d))) return "날짜를 확인하세요. 달력에 없는 날짜가 있습니다.";
   const before = (a: string | undefined, b: string | undefined) =>
@@ -378,7 +395,17 @@ export function calcFarmingPostMgmt(
   // 이자상당액 기준세액 = 재계산 증가분(§16⑧1호 "④ 전단에 따라 결정한 상속세액")
   const interestApplies = recaptureInterestApplies(input.violationDate);
   const interestAmount = interestApplies ? calcInterestAmount(recaptureAmount, interestDays, input.interestRate) : 0;
-  const confirmations = recaptureAmount > 0 ? recaptureInterestConfirmations(input.violationDate, input.inheritanceStartDate) : [];
+  const rule6Reading =
+    input.justifiedReason === "other_similar" &&
+    isOtherSimilarBarredForDisposal(input.violation) &&
+    input.inheritanceStartDate >= RULE6_REWORDED_FROM;
+  const confirmations =
+    recaptureAmount > 0
+      ? [
+          ...(rule6Reading ? [RULE6_DISPOSAL_READING_CONFIRM] : []),
+          ...recaptureInterestConfirmations(input.violationDate, input.inheritanceStartDate),
+        ]
+      : [];
   const totalRecapture = recaptureAmount + interestAmount;
 
   const breakdown: CalculationStep[] = [
@@ -394,6 +421,12 @@ export function calcFarmingPostMgmt(
       label: `정당사유 미적용 — §18의3⑥ 트랙 (조세포탈·회계부정)`,
       amount: 0,
       note: `§16⑥ 정당사유는 ${postMgmt} 위반에만 적용`,
+    });
+  } else if (input.justifiedReason === "other_similar" && isOtherSimilarBarredForDisposal(input.violation)) {
+    breakdown.push({
+      label: "§16⑥7호는 재산 처분에 적용되지 않아 추징",
+      amount: 0,
+      note: `${INH.FARMING_UNAVOIDABLE_REASON_RULE} 단서 — 상속받은 재산을 처분하는 경우는 부득이한 사유에서 제외`,
     });
   } else if (input.justifiedReason === "corporate_stock_disposal") {
     // 여기까지 왔으면 6호가 부적용이다 — 이유를 나눠 적는다

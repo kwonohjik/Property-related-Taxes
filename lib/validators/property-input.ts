@@ -4,6 +4,7 @@
  * POST /api/calc/property 요청 본문 검증
  */
 
+import { propertyLowValueFactIssue } from "@/lib/tax-engine/property-separate-low-value";
 import { z } from "zod";
 import {
   HOUSE_SPLIT_MISSING_MESSAGE,
@@ -17,6 +18,7 @@ import { needsUrbanLandCategoryAnswer } from "@/lib/calc/property-required-input
 import { URBAN_LAND_CATEGORY_MISSING_MESSAGE } from "@/lib/calc/property-required-inputs";
 import { isNonHousingUrbanCapTarget } from "@/lib/tax-engine/property-tax-urban-cap";
 import { PROPERTY_CONST } from "@/lib/tax-engine/legal-codes";
+import { jeonseFraudPropertyArticle } from "@/lib/tax-engine/legal-codes";
 import {
   PROPERTY_LAND_SPLIT_INPUT_MESSAGE,
   missingLandSplitInputs,
@@ -80,7 +82,7 @@ export const propertyTaxInputSchema = z
     /** 1세대 1주택 특례 여부 (주택 전용) */
     isOneHousehold: z.boolean().optional(),
 
-    /** 전세사기피해주택 재산세 경감 (지방세특례제한법 §36의4② — 주택 전용 · 토글 ON이면 아래 두 칸 필수) */
+    /** 전세사기피해주택 재산세 경감 (지방세특례제한법 §36의4 — 주택 전용 · 토글 ON이면 아래 두 칸 필수) */
     isJeonseFraudVictimHouse: z.boolean().optional(),
     /** 전용면적 ㎡ (60 이하 50% · 초과 25%) */
     jeonseFraudExclusiveArea: z
@@ -220,6 +222,14 @@ export const propertyTaxInputSchema = z
          * 과세기준일 2011.6.1.~이고 철거가 아닐 때 비어 있으면 아래 superRefine이 400(`propertyBuildingFactIssue` — ⑧과 같은 함수 · 허가 «예»일 때만 용도지역·바닥면적도 요구). 철거 필지가 보내면 무시.
          */
         buildingPermit: demolishedFactSchema.optional(),
+        /** 저가 건축물 부속토지(영 §101①2호 나·다목) 3칸 — ⚠️ 선언이 빠지면 Zod가 조용히 제거해 요건이 판정되지 않는다. 요구 칸은 `propertyLowValueFactIssue`(⑧과 같은 함수) */
+        buildingStandardValue: z
+          .number()
+          .int({ message: "건축물 시가표준액은 원 단위 정수여야 합니다." })
+          .nonnegative({ message: "건축물 시가표준액은 0원 이상이어야 합니다." })
+          .optional(),
+        corporateOwned: demolishedFactSchema.optional(),
+        usedAsWorkplace: demolishedFactSchema.optional(),
       })
       .optional(),
 
@@ -393,7 +403,7 @@ export const propertyTaxInputSchema = z
         message: "isOneHousehold는 objectType이 'housing'일 때만 적용됩니다.",
       });
     }
-    // 전세사기피해주택 경감(§36의4②)은 주택 전용 — 3필드 어느 것이든 주택 외에 오면 거부 (④가 안 싣는 값 = 직접 API 방어선)
+    // 전세사기피해주택 경감(§36의4)은 주택 전용 — 3필드 어느 것이든 주택 외에 오면 거부 (④가 안 싣는 값 = 직접 API 방어선)
     if (
       (data.isJeonseFraudVictimHouse === true ||
         data.jeonseFraudExclusiveArea != null ||
@@ -403,7 +413,7 @@ export const propertyTaxInputSchema = z
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["isJeonseFraudVictimHouse"],
-        message: "전세사기피해주택 재산세 경감(지방세특례제한법 §36의4②)은 objectType이 'housing'일 때만 적용됩니다.",
+        message: `전세사기피해주택 재산세 경감(${jeonseFraudPropertyArticle(resolvePropertyTaxBaseDate(data.targetDate).getUTCFullYear())})은 objectType이 'housing'일 때만 적용됩니다.`,
       });
     }
     // 토글 ON이면 전용면적·최초 성립 연도 필수 — ⑧(`jeonseFraudInputError`)과 같은 규칙(자동 추정 금지)
@@ -587,11 +597,26 @@ export const propertyTaxInputSchema = z
           zoningDistrict: sa.zoningDistrict,
           buildingFloorArea: sa.buildingFloorArea,
         });
-        if (buildingIssue) {
+        // 저가 건축물 부속토지 3칸은 앞 칸(허가·용도지역·바닥면적)이 채워진 뒤에만 — 화면 순서와 같다
+        const issue =
+          buildingIssue ??
+          propertyLowValueFactIssue({
+            taxBaseDate: resolvePropertyTaxBaseDate(data.targetDate),
+            isFactory: sa.isFactory,
+            zoningDistrict: sa.zoningDistrict,
+            permit: sa.buildingPermit,
+            landArea: sa.landArea,
+            buildingFloorArea: sa.buildingFloorArea,
+            buildingStandardValue: sa.buildingStandardValue,
+            landStandardValue: data.publishedPrice,
+            corporateOwned: sa.corporateOwned,
+            usedAsWorkplace: sa.usedAsWorkplace,
+          });
+        if (issue) {
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
-            path: ["separateAggregateItem", buildingIssue.field],
-            message: buildingIssue.message,
+            path: ["separateAggregateItem", issue.field],
+            message: issue.message,
           });
         }
       }
@@ -605,6 +630,7 @@ export const propertyTaxInputSchema = z
         // PSE — 분리과세(공장·목장)는 면적 한도 초과가 있을 때만 종합합산 칸을 요구한다(⑧·엔진과 같은 술어)
         separateTaxationItem: data.separateTaxationItem,
         targetDate: data.targetDate,
+        publishedPrice: data.publishedPrice,
       });
       for (const key of missingLandSplitInputs(required, data)) {
         ctx.addIssue({

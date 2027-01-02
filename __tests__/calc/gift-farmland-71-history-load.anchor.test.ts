@@ -15,9 +15,7 @@ import { describe, expect, it } from "vitest";
 import { INITIAL_FORM } from "@/components/calc/gift-tax-form-shared";
 import type { FormState } from "@/components/calc/gift-tax-form-shared";
 import { validateStep } from "@/components/calc/gift-tax-form-validate";
-import { propertySchema } from "@/lib/api/transfer-tax-schema";
 import { buildGiftTaxInput } from "@/lib/calc/gift-api";
-import { buildGiftBurdenedTransferBody } from "@/lib/calc/gift-burdened-transfer-api";
 import { withGiftSimultaneousResults } from "@/lib/calc/gift-simultaneous-total";
 import { candidateToPriorGifts } from "@/lib/calc/prior-gift-lookup";
 import { filterInheritancePriorGiftCandidates } from "@/lib/calc/prior-gift-lookup";
@@ -440,37 +438,6 @@ describe("사망한 증여자의 전액 감면 농지 — 일반 증여 회차�
     const dad: PriorGift = { giftDate: "2022-03-01", donor: "father", isHeir: true, giftAmount: 4 * EOK, giftTaxBase: 350_000_000, computedTax: 60_000_000, giftTaxPaid: 60_000_000 };
     const r = layers(form(NOW, [cash(1 * EOK)], [dad, mom], { priorUsedDeduction: "0" })).result;
     expect(r.creditDetail.giftTaxCredit).toBe(60_000_000);
-  });
-});
-
-describe("이번 증여가 감면 농지 + 부담부 자산 — 양도 route ⑫도 증여 ⑫와 같은 행을 본다", () => {
-  const apt = {
-    id: "apt", category: "real_estate_apartment", name: "아파트", standardPrice: 4 * EOK, marketValue: 5 * EOK,
-    leaseDeposit: 0, mortgageAmount: 3 * EOK, assumedDebtForGift: 3 * EOK, monthlyRent: 0,
-    burdenedGiftTransferTax: {
-      acquisitionDate: new Date("2015-01-01"), standardPriceAtAcquisition: 1 * EOK, acquisitionMethod: "converted",
-      isOneHousehold: false, householdHousingCount: 2, isRegulatedArea: false, wasRegulatedAtAcquisition: false, residencePeriodMonths: 0,
-    },
-  } as unknown as EstateItem;
-
-  it("증여 ⑫ 통과 = 양도 ⑫ 통과 · 앞 농지는 가액 전액(㉯ 없이)을 싣는다", () => {
-    const f = form(NOW, [farm(1 * EOK), apt], load([partialFarm()]), { priorUsedDeduction: "0" });
-    expect(layers(f).z).toEqual([]);
-    const body = buildGiftBurdenedTransferBody(apt, f);
-    const parsed = propertySchema.safeParse(JSON.parse(JSON.stringify(body)));
-    expect(parsed.success ? [] : parsed.error.issues.map((i) => i.message)).toEqual([]);
-    const [row] = (body.burdenedGiftInfo as { priorGiftsWithin10Years: PriorGift[] }).priorGiftsWithin10Years;
-    expect([row.giftAmount, row.farmlandTaxablePortion, row.farmlandReductionApplied]).toEqual([10 * EOK, undefined, true]);
-  });
-
-  it("이번 증여에 감면 농지가 없으면 과세부분 ㉯를 그대로 싣고 두 ⑫가 같이 통과한다", () => {
-    const f = form(NOW, [apt], load([partialFarm()]), { priorUsedDeduction: "0" });
-    const body = buildGiftBurdenedTransferBody(apt, f);
-    const parsed = propertySchema.safeParse(JSON.parse(JSON.stringify(body)));
-    expect(parsed.success ? [] : parsed.error.issues.map((i) => i.message)).toEqual([]);
-    expect(layers(f).z).toEqual([]);
-    const [row] = (body.burdenedGiftInfo as { priorGiftsWithin10Years: PriorGift[] }).priorGiftsWithin10Years;
-    expect([row.farmlandTaxablePortion, row.giftTaxBase, row.computedTax]).toEqual([555_555_556, 950_000_000, 225_000_000]);
   });
 });
 

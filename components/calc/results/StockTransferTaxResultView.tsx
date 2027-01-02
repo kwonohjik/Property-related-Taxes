@@ -23,6 +23,8 @@ import { StockFilingAnnotations } from "@/components/calc/stock-transfer/StockFi
 import { stockFilingAnnotationLines } from "@/components/calc/stock-transfer/stock-filing-annotations";
 import type { StockAggregateMeta } from "@/components/calc/stock-transfer/StockFilingFormTableHelpers";
 import { taxCategoryLabel } from "@/components/calc/stock-transfer/StockFilingFormLabels";
+import { lotRateGroupLabels } from "@/components/calc/stock-transfer/StockFilingFormLabels";
+import { TAX_CATEGORY_LABEL } from "@/components/calc/results/stock-tax-category-label";
 import { StockTaxpayerHeaderCard } from "@/components/calc/stock-transfer/StockTaxpayerHeaderCard";
 import { KiwoomFetchSourceBadge } from "@/components/calc/KiwoomFetchSourceBadge";
 import { useState, useMemo } from "react";
@@ -76,6 +78,7 @@ import {
   TransferPriceFormulaCard,
   DeterminedTaxRows,
   StockAggregateResultTable,
+  MajorFlatRateBasisLines,
 } from "@/components/calc/results/StockTransferTaxResultViewHelpers";
 
 interface StockTransferTaxResultViewProps {
@@ -120,27 +123,6 @@ interface StockTransferTaxResultViewProps {
    */
   aggregate?: StockAggregateMeta;
 }
-
-// 분류 배지 라벨
-const TAX_CATEGORY_LABEL: Record<StockTransferResult["taxCategory"], string> = {
-  listed_major: "§94①3 가목 — 상장 대주주",
-  listed_non_major_in_market: "§94①3 가목 2) 반대해석 — 장내 비과세",
-  // legacy — 2026-08-27 통합 이후 새로 만들지 않는다(저장된 이력 표시용)
-  listed_otc_non_major: "§94①3 가목2) — 상장 비대주주 증권시장 밖 양도 (구 분류)",
-  listed_off_market_non_major: "§94①3 가목2) — 상장 비대주주 증권시장 밖 양도",
-  unlisted_major: "§94①3 나목 — 비상장 대주주",
-  unlisted_non_major: "§94①3 나목 — 비상장 소액",
-  kotc_sme_mid_exempt: "§94①3 나목 단서 — K-OTC 중소·중견 비과세",
-  kotc_venture_exempt: "조특법 §14①7호 — K-OTC 벤처 비과세",
-  other_asset_facility_right: "§94①4 나목 — 시설물이용권(회원권)",
-  other_asset_block_shareholder: "§94①4 다목 — 과점주주",
-  other_asset_heavy_re: "§94①4 라목 — 부동산과다보유",
-  other_asset_block_shareholder_nbl: "§94①4 다목 — 과점주주 (§104①9호 비사업용토지 과다소유법인)",
-  other_asset_heavy_re_nbl: "§94①4 라목 — 부동산과다보유 (§104①9호 비사업용토지 과다소유법인)",
-  out_of_scope_foreign: "§94①3 다목 — 해외주식 (별도 도메인)",
-  foreign_stock: "§94①3 다목 — 해외주식 (§118② 준용 · 세율 §104①12호나목)",
-  exit_tax: "국외전출세 (§118의9~§118의16)",
-};
 
 // 분류 배지 → legalBasis 매핑 (TAX_CATEGORY_LABEL은 법령명 없는 §라 별도 매핑). 13종 전수(Record 강제).
 const CATEGORY_LAW_MAP: Record<StockTransferResult["taxCategory"], string> = {
@@ -414,10 +396,12 @@ export function StockTransferTaxResultView({
             </>
           ) : null}
           <ResultRow label="산출세액" value={result.calculatedTax} highlight />
+          <MajorFlatRateBasisLines items={[result]} />
           <DeterminedTaxRows
             foreignCredit={0}
             electronicFilingCredit={result.electronicFilingCredit}
             penalty={result.underReportPenalty + result.latePaymentPenalty}
+            manualPenalty={result.manualPenalty !== undefined}
             finalTax={result.finalTax}
           />
           <ResultRow label={result.localBasis ? "지방소득세 (지방세법 §103의3 세율 직접 적용)" : "지방소득세 (10%)"} value={result.localIncomeTax} />
@@ -508,13 +492,18 @@ export function StockTransferTaxResultView({
 
       {/* 보유기간 */}
       <div className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800/20 px-4 py-3 text-sm text-slate-600 dark:text-slate-400">
-        <span>보유기간: </span>
+        <span>보유기간{result.lotHoldingMix === "mixed" && " (가장 오래 보유한 매수 건)"}: </span>
         <strong>
           {Math.floor(result.holdingPeriodMonths / 12)}년{" "}
           {result.holdingPeriodMonths % 12}개월 ({result.holdingPeriodDays}일)
         </strong>
         {result.isShortTermHolding && (
           <span className="ml-2 px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-xs">단기보유</span>
+        )}
+        {result.lotHoldingMix === "mixed" && (
+          <span className="ml-2 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-xs dark:bg-amber-900/40 dark:text-amber-200">
+            단기·장기 혼합
+          </span>
         )}
         {result.lotMatchingDetail && (
           <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
@@ -575,6 +564,9 @@ export function StockTransferTaxResultView({
         <LotMatchingDetailCard
           detail={result.lotMatchingDetail}
           swapRemovedAcquisition={result.preDeemedLotsDetail?.clause1?.settlement?.swapRemovedAcquisition}
+          capitalAdjusted={result.lotCapitalAdjustmentsDetail?.some((d) => d.beforeShares !== d.afterShares)}
+          rateGroups={lotRateGroupLabels(result)}
+          mixedRateDetail={result.mixedRateDetail}
         />
       )}
 

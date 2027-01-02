@@ -52,6 +52,7 @@ type Breakdown = {
   aggregateCalculatedTax: number;
   aggregateTaxBase: number;
   clauseBasis?: string;
+  excludesFlat20?: true;
   clauseRows?: unknown[];
 };
 type Agg = {
@@ -188,5 +189,36 @@ describe("F-9 다건 감면 호별 산정", () => {
     const twin = agg([card("L", { ...y2026, isNonBusinessLand: true }, [E77_2026]), card("B", { ...y2026, isUnregistered: true })], 2026);
     expect(twin.reductionBreakdown[0].clauseBasis).toBe("per_clause");
     expect((twin.warnings ?? []).some((w) => /서로 다른 세율의 호에 걸쳐/.test(w))).toBe(false);
+  });
+
+  it("F9-9 §98 20% 주택은 합산 산식의 A·D에서도 뺀다 — 합산 유지 경로(파트 걸침·전체 누진)에서도 합산 = §98만 + 나머지", () => {
+    const H = card("H", {
+      propertyType: "housing", householdHousingCount: 2, transferPrice: 800_000_000, acquisitionPrice: 500_000_000, acquisitionDate: D("1996-06-15"), transferDate: D("2026-05-01"),
+    }, [{
+      type: "unsold_98", contractDate98: D("1996-06-01"), isResident98: true, isNationalScale98: true, isOutsideSeoul98: true, isUnsoldConfirmed98: true,
+      isNotRentalHousing98: true, isFirstBuyerNoOccupancy98: true, rentedFor5Years98: true,
+    }]);
+    const L = card("L", {
+      ...y2026, isNonBusinessLand: true,
+      nonBusinessLandDetails: {
+        landType: "housing_site", landArea: 600, zoneType: "general_residential", acquisitionDate: D("2015-01-01"), transferDate: D("2026-06-01"),
+        housingFootprint: 100, isMetropolitanArea: true, businessUsePeriods: [], gracePeriods: [],
+      },
+    }, [{ ...E77_2026, cashCompensation: 300_000_000, bondCompensation: 300_000_000 }]);
+    const aggUsed = (props: object[], used: number) =>
+      calculateTransferTaxAggregate({ taxYear: 2026, annualBasicDeductionUsed: used, properties: props } as never, rates) as unknown as Agg;
+    const sides = new Set<string>();
+    for (const others of [[L], [L, card("B", { ...y2026, isUnregistered: true })]]) {
+      const [all, own, rest] = [aggUsed([H, ...others], 0), aggUsed([H], 0), aggUsed(others, 2_500_000)];
+      sides.add(all.comparedTaxApplied);
+      expect(all.calculatedTax).toBe(own.calculatedTax + rest.calculatedTax);
+      expect(all.reductionAmount).toBe(rest.reductionAmount);
+      expect(all.reductionAmount).toBeGreaterThan(0);
+      const [b, alone] = [all.reductionBreakdown[0], rest.reductionBreakdown[0]];
+      expect(b.clauseBasis).toBeUndefined();
+      expect([b.aggregateCalculatedTax, b.aggregateTaxBase, b.excludesFlat20]).toEqual([alone.aggregateCalculatedTax, alone.aggregateTaxBase, true]);
+      expect(alone.excludesFlat20).toBeUndefined();
+    }
+    expect(sides).toEqual(new Set(["general", "groups"]));
   });
 });

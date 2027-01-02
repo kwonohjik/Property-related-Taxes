@@ -9,7 +9,7 @@
  * 본다고 하고, 상증법 §63①1가목 괄호는 기준일이 **매매가 없는 날**이면 **그 전일**을 기준으로
  * 하라고 한다. `buildOneMonthBeforeSlots`가 그 시프트를 수행한다.
  *
- * 🔑 그런데 휴장일 fixture는 **2020~2026**뿐이다(`KRX_HOLIDAY_FIXTURE_RANGE`).
+ * 🔑 그런데 거래 실적과 대조한 범위는 **2020~2026**이다(`KRX_HOLIDAY_FIXTURE_RANGE`).
  *    범위 **밖**의 평일 공휴일은 `isKrxTradingDay`가 거래일로 보므로 시프트가 **일어나지 않는다**.
  *    이것은 이 순수 함수의 «의도된 한계»이고, 보정은 상위(route)가 키움 응답의 실제 거래일로
  *    수행한다(계획서 B′안). ⇒ **여기서 고치려 들면 안 된다.**
@@ -21,7 +21,7 @@
 
 import { describe, it, expect } from "vitest";
 import { buildOneMonthBeforeSlots } from "@/lib/kiwoom/calendar";
-import { KRX_HOLIDAY_FIXTURE_RANGE } from "@/lib/kiwoom/data/krx-holidays-2020-2026";
+import { KRX_HOLIDAY_FIXTURE_RANGE } from "@/lib/kiwoom/data/krx-holidays";
 
 describe("FR — 이전 1개월 anchor 시프트의 fixture 경계", () => {
   it("FR-1: fixture 범위는 2020~2026이다 (넓히면 아래 기대값이 바뀐다)", () => {

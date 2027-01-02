@@ -26,7 +26,7 @@ import { FAMILY_BUSINESS_TOTAL_ASSETS_MISSING_MESSAGE } from "@/lib/tax-engine/g
 import { firstPrefilledPriorRoundIssue } from "@/lib/calc/gift-prior-prefill-gate";
 import { giftPriorSameDatePerRowIssue } from "@/lib/calc/gift-prior-same-date-rule";
 import { giftNomineeBlockMessage } from "@/lib/calc/gift-required-inputs";
-import { priorRowsForCurrentRound } from "@/lib/tax-engine/gift-prior-round-rules";
+import { currentPriorRows } from "@/lib/calc/gift-donee-minor";
 import { giftDeductionEraError } from "@/lib/calc/gift-required-inputs";
 import { giftAppraisalFeeDateIssue } from "@/lib/calc/gift-required-inputs";
 import { buildGiftAppraisalFee } from "@/lib/calc/appraisal-fee-form";
@@ -56,7 +56,7 @@ import { specialTreatmentAgeMissingMessage } from "@/components/calc/gift-tax-fo
 import { giftInstallmentError } from "@/lib/calc/gift-installment";
 import { giftFormSpecialExclusionPriors } from "@/lib/calc/gift-special-treatment-facts";
 import { simultaneousSpecialTypeConflictIndex } from "@/lib/calc/special-treatment-exclusion-rule";
-import { SIMULTANEOUS_SPECIAL_TYPE_CONFLICT_MESSAGE } from "@/lib/calc/special-treatment-exclusion-rule";
+import { simultaneousSpecialTypeConflictMessage } from "@/lib/calc/special-treatment-exclusion-rule";
 import { isLateFilingWithinDeadline } from "@/lib/tax-engine/late-filing-reduction";
 import { lateFilingWithinDeadlineMessage } from "@/lib/tax-engine/late-filing-reduction";
 import { resolveGiftStatutoryDeadline } from "@/lib/calc/gift-api";
@@ -104,7 +104,7 @@ function giftItemLeafIssue(item: GiftFormItem, giftDate: string): string | null 
  */
 function priorCreditUnresolvedIssue(form: GiftSubFormState): string | undefined {
   if (priorGiftsNotUsed(giftEngineItems(form), form.giftDate, form.donorPaysGiftTax, form.exemptionItems)) return undefined;
-  const priorGifts = priorRowsForCurrentRound(form.priorGifts, form.giftItems, form.giftDate);
+  const priorGifts = currentPriorRows(form);
   return (
     giftDropoutPriorDeductionIssue(
       form.giftDate,
@@ -213,7 +213,7 @@ export function validateStep(step: number, form: FormState): string | null {
   if (step === 2) {
     const priorRowError = priorGiftRowsError(form, giftFormSpecialExclusionPriors(form));
     if (priorRowError) return priorRowError;
-    // ⑤·⑦ 자동 채움(단독·현행 한도 추정) 그대로인데 앞 회차 합산·과거 한도·미성년 회차면 신고서 값 요구
+    // ⑤·⑦ 자동 채움(단독·현행 한도 추정) 그대로인데 앞 회차 합산·과거 세율·바뀐 미성년 여부로 추정이 어긋나면 신고서 값 요구
     const prefillIssue = firstPrefilledPriorRoundIssue(form);
     if (prefillIssue) return prefillIssue;
     const nomineeBlock = giftNomineeBlockMessage(form, false);
@@ -393,7 +393,7 @@ export function validateStep(step: number, form: FormState): string | null {
         if (sub.giftItems.length + sub.stockItems.length === 0) {
           return `동시증여 건 ${i + 1}(${DONOR_LABELS[sub.donor]}): 증여재산을 1개 이상 입력하세요.`;
         }
-        if (specialConflictAt === i + 1) return `동시증여 건 ${i + 1}: ${SIMULTANEOUS_SPECIAL_TYPE_CONFLICT_MESSAGE}`;
+        if (specialConflictAt === i + 1) return `동시증여 건 ${i + 1}: ${simultaneousSpecialTypeConflictMessage(form.giftDate)}`;
         // 추가 건도 ⑩(giftSubFormSchema = giftTaxInputSchema)이 재산 종류·총자산을 같은 술어로 막는다 — UI 통과 ↔ API 400 방지
         const subStockGateErr = stockValuationGateError(sub);
         if (subStockGateErr) return `동시증여 건 ${i + 1}: ${subStockGateErr}`;

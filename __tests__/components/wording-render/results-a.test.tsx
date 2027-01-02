@@ -24,6 +24,7 @@ function baseResult() {
     landTaxType: "separate_aggregate",
     saBuildingFloorArea: "100",
     saBuildingPermit: "yes",
+    saBuildingStdValue: "500,000,000",
     publishedPrice: "1,000,000,000",
     saZoningDistrict: "industrial",
     saLandArea: "1000",

@@ -244,7 +244,7 @@ export interface EstateItem extends EstateLocationFields, EstateItemSavingsField
   resolvedValuationAnchor?: string;
   /** anchor가 사용자 입력과 다른지 여부 */
   valuationAnchorShifted?: boolean;
-  /** shift 사유 라벨 ("토요일" / "일요일" / "납회기간" / "휴장일" 등) */
+  /** shift 사유 라벨 ("토요일" / "일요일" / "휴장일" 등 — 2027-01-02 전 저장분에는 "납회기간") */
   valuationAnchorShiftReason?: string;
   /** 평가구간 시작 (anchor − 2개월 + 1일) */
   valuationPeriodStart?: string;

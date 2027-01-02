@@ -7,9 +7,9 @@
  * 검증 짝: `validateExitTaxActualTransfer`(칸 단위 + 방식 충돌) · 엔진 판정 `findExitTaxFormProblem`(⑫와 단일 소스)
  *
  * 입력 방식(전역/종목별)은 **엔진 분류 helper**가 정한다(`previewExitTaxActualMode`) — 화면에서 따로 판정하지 않는다.
- *   · 2027 이후 + 2호 과세 종목이 있거나 구분 ≥2   → 종목별만(강제)
- *   · 2027 이후 + 과세 구분 1호뿐                  → 종목 공통(전역·현행) 또는 종목별 선택
- *   · 2026 이전 출국 · 판정 불가                    → 전역만(이 블록은 아무것도 그리지 않는다 — 종전 DOM 그대로)
+ *   · 2호 과세 종목이 있거나 구분 ≥2 (2027 이후 출국분)  → 종목별만(강제)
+ *   · 과세 구분 1호뿐 (2026 이전 출국 포함)              → 종목 공통(전역) 또는 종목별 선택
+ *   · 출국일 미입력 · 판정 불가 · 과세 종목 없음          → 전역만(남은 종목별 입력이 없으면 이 블록은 그리지 않는다)
  *
  * 반대 방식의 값이 남아 있으면 **조용히 지우지 않는다** — ⑧이 막고, 여기서 «지우기» 버튼으로 사용자가 직접 비운다.
  * (④는 모드가 다른 값을 body에 싣지 않는다 — 숨은 값이 계산에 섞이지 않는다.)
@@ -37,7 +37,7 @@ import { ExitTaxHoldingActualFields } from "./ExitTaxHoldingActualFields";
 import { SectionBox, type StockStepBlockProps } from "./stock-section-box";
 
 /**
- * 이 블록이 그려지는가 — 종목별 모드 · 방식 선택(2027 이후 + 1호뿐) · 종목별 입력이 남아 있어 안내가 필요할 때.
+ * 이 블록이 그려지는가 — 종목별 모드 · 방식 선택(1호뿐) · 종목별 입력이 남아 있어 안내가 필요할 때.
  * 호출자(`ExitTaxSettlementBlock`)가 같은 술어로 자리를 정한다(널 컴포넌트를 형제로 끼우면 `useId`가 바뀐다).
  */
 export function exitTaxActualBlockVisible(
@@ -51,7 +51,8 @@ const MODE_OPTIONS = [
   {
     value: "global",
     label: "종목 공통 단가 하나로 입력 (현행)",
-    description: "실제 양도 1주당 단가 하나를 전 종목에 적용합니다 — 보유 종목이 한 종류일 때 맞습니다",
+    description:
+      "보유한 종목 전부를 전량, 같은 1주당 단가로 양도한 경우에만 맞습니다. 일부만 양도했거나 종목마다 단가가 다르면 「종목별로 입력」을 고르세요",
   },
   {
     value: "per_holding",
@@ -106,7 +107,7 @@ export function ExitTaxActualTransferBlock({ form, onChange }: StockStepBlockPro
 
   return (
     <div className="space-y-4" data-testid="exit-actual-transfer-block" data-field="etActualTransferMode">
-      {/* ── 입력 방식: 선택(2027 이후 · 1호뿐) / 안내(강제) ── */}
+      {/* ── 입력 방식: 선택(1호뿐) / 안내(강제) ── */}
       {info.selectable && (
         <FieldCard label="실제 양도 입력 방식" stacked>
           <RadioCardGroup
@@ -138,6 +139,7 @@ export function ExitTaxActualTransferBlock({ form, onChange }: StockStepBlockPro
             <p className="text-xs leading-relaxed text-rose-700 dark:text-rose-300">
               실양도일·실양도 단가·외국납부세액·원천징수액을 종목 공통으로 입력한 값이 남아 있습니다. 두 방식은 함께 쓸 수 없어 계산이 막힙니다 —
               아래 버튼으로 지우세요.
+              {info.selectable && " 종목 공통으로 계산하려면 위에서 입력 방식을 「종목 공통」으로 바꾸세요."}
             </p>
             <Button type="button" variant="outline" size="sm" onClick={clearGlobalInputs} data-testid="exit-actual-clear-global">
               종목 공통 입력 지우기

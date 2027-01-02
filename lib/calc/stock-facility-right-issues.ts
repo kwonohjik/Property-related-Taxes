@@ -172,7 +172,7 @@ export function facilityRightIssues(body: Record<string, unknown>): FacilityRigh
         add(3, "giftTaxableValue", "증여세 과세가액을 입력하세요 (소득세법 시행령 §163의2②)");
     }
   }
-  if (positive("unpaidTax") && !body.paymentDeadline)
+  if (positive("unpaidTax") && !body.paymentDeadline && body.manualLatePaymentPenalty === undefined)
     add(3, "paymentDeadline", "납부지연가산세를 계산하려면 법정납부기한을 입력하세요 (경과일수 기산점입니다).");
   return out;
 }

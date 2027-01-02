@@ -30,7 +30,7 @@ import { isSection165_4EraUnsupported } from "@/lib/tax-engine/stock-transfer/va
 import type { StockTransferFormData } from "@/lib/stores/calc-wizard-stock-store";
 import { isReversalCorpForm } from "@/lib/calc/stock-transfer-section94-4-form";
 import { ReversalCorpToggle } from "./ReversalCorpToggle";
-import { PostListingClosingPriceTable, autoFillDates, dayOfWeek } from "./PostListingClosingPriceTable";
+import { PostListingClosingPriceTable, autoFillDates } from "./PostListingClosingPriceTable";
 import { POST_LISTING_MODE_LABEL } from "./post-listing-mode-label";
 import { isKrxHolidayInFixture, isWeekend, nonTradingLabel } from "@/lib/kiwoom/calendar";
 import { PostListingCapitalEventSection } from "./PostListingCapitalEventSection";
@@ -52,7 +52,7 @@ interface PostListingValuationCardProps {
 
 /**
  * 상장일이 매매가 없는 날이면 알린다 — 날짜를 직전 거래일로 옮기지 않는다(소령 §165⑤에 그런 규정이 없다).
- * 납회기간(12/29~31)은 평가기준일용 규칙이라 여기서는 보지 않는다 — 12/29·30에 상장할 수 있다.
+ * 연말은 실제로 쉰 날만 휴장일이다 — 거래일인 12/29·30에 상장했으면 알리지 않는다.
  */
 function listingDateNotice(listingDate: string): string | undefined {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(listingDate ?? "")) return undefined;
@@ -210,15 +210,14 @@ export function PostListingValuationCard({ form, onChange }: PostListingValuatio
             <DateInput
               value={form.listingDate}
               onChange={(v) => {
-                const dates = autoFillDates(v);
-                const closes = (form.listingPriceClosing ?? []).slice(0, dates.length);
-                while (closes.length < dates.length) closes.push("");
-                // 주말 슬롯 잔재 제거 — 슬롯↔요일 재매핑 시 거래일 카운트 보호
-                for (let i = 0; i < dates.length; i++) {
-                  const dow = dayOfWeek(dates[i]);
-                  if (dow === 0 || dow === 6) closes[i] = "";
-                }
-                onChange({ listingDate: v, listingPriceDates: dates, listingPriceClosing: closes });
+                if (v === form.listingDate) return;
+                // 종가·평균은 옛 상장일 구간의 값이라 비운다 — 양도일·취득일 변경과 같은 규칙(ST-17)
+                onChange({
+                  listingDate: v,
+                  listingPriceDates: autoFillDates(v),
+                  listingPriceClosing: [],
+                  listingDatePriceAvg1Month: "",
+                });
               }}
             />
           </FieldCard>
@@ -251,11 +250,12 @@ export function PostListingValuationCard({ form, onChange }: PostListingValuatio
           {listingDaily ? (
             <>
               {/* F-02 키움 자동조회 — 종목코드 + 상장일 + 상장 종목 충족 시 활성화 */}
+              {/* key — 상장일을 바꾸면 옛 구간의 조회 결과 카드도 함께 걷는다 */}
               <KiwoomPostListingAutoFetchButton
+                key={form.listingDate}
                 securityCode={form.securityCode}
                 listingDate={form.listingDate}
                 marketType={form.marketType}
-                tradingHalt={form.kiwoomTradingHalt}
                 onFill={onChange}
               />
               <PostListingClosingPriceTable form={form} onChange={onChange} />

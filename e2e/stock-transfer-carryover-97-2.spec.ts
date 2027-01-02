@@ -22,6 +22,7 @@
 
 import { test, expect, type Page } from "@playwright/test";
 import { chooseAcqPerShare } from "./_helpers/stock-acq-input-mode";
+import { fillCombinedHolding } from "./_helpers/stock-item-fill";
 
 async function gotoStockTransferTax(page: Page) {
   await page.goto("/calc/stock-transfer-tax");
@@ -47,6 +48,7 @@ test.describe("주식 이월과세 §97의2① — 필요경비 본체", () => {
     // ── Step 1 — 종목·시장·일자·수량 ──
     await page.getByPlaceholder("종목명을 입력하세요").fill("이월과세테스트");
     await page.getByRole("radio", { name: "비상장" }).first().click();
+    await fillCombinedHolding(page);
 
     /**
      * ⚠️ **취득원인을 먼저 고른다** — 「이월과세(증여)」를 고르면 증여자 취득일 카드가
@@ -142,5 +144,80 @@ test.describe("주식 이월과세 §97의2① — 필요경비 본체", () => {
     await expect(page.getByText("전체 결정세액").first()).toBeVisible();
     // A/B 1주당 취득가액이 나란히 표시된다 (승계 30,000 vs 증여 당시 80,000)
     await expect(page.getByText("1주당 취득가액").first()).toBeVisible();
+  });
+
+  /**
+   * ST-23 — §94② 제4호(기타자산) 주식은 §97의2① 대상이 아니다.
+   *   20,000주 · 양도 2026-03-10 10억 · 2025-06-01 증여 평가 합계 4억
+   *   (10억 − 4억 − 250만) × 42% − 3,594만 = 215,010,000 · 지방소득세 21,501,000
+   *
+   * 라목 토글은 「기타자산」을 골라야 나타난다 — 켠 뒤 「비상장」으로 되돌려도 값이 남는다.
+   */
+  test("C-2: 비상장 + 부동산과다보유 → 증여자 칸 대신 안내, body에 donor 키 없음", async ({ page }) => {
+    test.setTimeout(120_000);
+    await gotoStockTransferTax(page);
+
+    await page.getByPlaceholder("종목명을 입력하세요").fill("기타자산이월과세");
+    await page.getByRole("radio", { name: "기타자산" }).first().click();
+    await page
+      .locator('[data-slot="toggle-card"]')
+      .filter({ hasText: "§94①4 라목 — 부동산과다보유법인" })
+      .getByRole("switch")
+      .first()
+      .click();
+    await page.getByRole("radio", { name: "비상장" }).first().click();
+    await fillCombinedHolding(page);
+    await page.getByRole("radio", { name: "이월과세(증여)" }).first().click();
+
+    await expect(page.getByTestId("carryover-94-2-excluded-notice")).toBeVisible();
+    await expect(page.getByTestId("carryover-94-2-ignored-note")).toBeVisible();
+    await expect(page.locator('input[name="donorRelation"]')).toHaveCount(0);
+
+    // 증여자 날짜 칸이 없으므로 [0] 수증일 · [1] 양도일
+    const y = page.locator('input[type="text"][aria-label="연도"]');
+    const m = page.locator('input[type="text"][aria-label="월"]');
+    const d = page.locator('input[type="text"][aria-label="일"]');
+    await y.nth(0).fill("2025");
+    await m.nth(0).fill("06");
+    await d.nth(0).fill("01");
+    await y.nth(1).fill("2026");
+    await m.nth(1).fill("03");
+    await d.nth(1).fill("10");
+
+    await page.locator('[data-slot="field-card"]').filter({ hasText: "양도 주식수" }).locator("input").first().fill("20000");
+    await page.locator('[data-slot="field-card"]').filter({ hasText: "발행주식 총수" }).locator("input").first().fill("100000");
+
+    await page.getByRole("button", { name: /^다음/ }).click();
+    await expect(page.getByText("양도·취득가액").first()).toBeVisible({ timeout: 10_000 });
+    await fillByLabel(page, "양도가액 합계", "1000000000");
+    await chooseAcqPerShare(page);
+    await fillByLabel(page, "1주당 취득가액", "20000");
+
+    await page.getByRole("button", { name: /^다음/ }).click();
+    await expect(page.getByText("필요경비·신고").first()).toBeVisible({ timeout: 10_000 });
+    await page.locator('input[type="text"][aria-label="연도"]').nth(0).fill("2026");
+    await page.locator('input[type="text"][aria-label="월"]').nth(0).fill("05");
+    await page.locator('input[type="text"][aria-label="일"]').nth(0).fill("31");
+
+    const calcResponse = page.waitForResponse(
+      (r) => r.url().includes("/api/calc/stock-transfer") && r.request().method() === "POST",
+      { timeout: 30_000 },
+    );
+    await page.getByRole("button", { name: "결과 보기" }).click();
+    const resp = await calcResponse;
+    expect(resp.ok()).toBeTruthy();
+
+    const reqBody = JSON.parse(resp.request().postData() ?? "{}");
+    expect(reqBody.acquisitionCause).toBe("carryover_gift");
+    expect(Object.keys(reqBody).filter((k) => k.startsWith("donor"))).toEqual([]);
+
+    const json = await resp.json();
+    expect(json.result.calculatedTax).toBe(215_010_000);
+    expect(json.result.localIncomeTax).toBe(21_501_000);
+    expect(json.result.carryoverDetail?.exclusionReason).toBe("not_eligible_asset");
+    await expect(
+      page.getByText("§94② 제4호(기타자산) 주식은 §97의2① 대상 자산이 아닙니다"),
+    ).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText("전체 결정세액")).toHaveCount(0);
   });
 });

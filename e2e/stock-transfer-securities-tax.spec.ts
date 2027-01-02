@@ -7,8 +7,9 @@
  *
  * E-1: 코스피 상장 + 양도가액 입력 → Step3 inline 카드 표시
  * E-2: 비상장 + 전체 입력 → 계산 후 result 카드 표시
- * E-3: K-OTC + 계산 → 비과세 결과뷰 + STX 카드 표시 (S-3 경로)
+ * E-3: K-OTC(§157③ 대주주 아님) + 계산 → 비과세 결과뷰 + STX 카드 표시 (S-3 경로)
  * E-4: 기타자산 + 과점주주 → STX 카드에 비상장주식 세율로 계산한 세액 + 전제 안내 (C-06)
+ * E-6: 상장 비대주주 ATS 거래 → 장내와 같은 비과세·증권거래세 (조특법 §104의4)
  *
  * 실행: E2E_PORT=3100 npx playwright test e2e/stock-transfer-securities-tax.spec.ts
  *
@@ -26,6 +27,7 @@ import { test, expect, type Page } from "@playwright/test";
 
 import { fillBlockShareholderRequirements } from "./_helpers/block-shareholder-gate-fill";
 import { chooseAcqPerShare } from "./_helpers/stock-acq-input-mode";
+import { fillCombinedHolding } from "./_helpers/stock-item-fill";
 
 // ─────────────────────────────────────────────────────────────────
 // 공통 헬퍼
@@ -83,6 +85,8 @@ async function fillStep1(
     .getByRole("radio", { name: opts.marketLabel })
     .first()
     .click();
+  // E-3(K-OTC)는 합산 값을 따로 넣는다 — 여기서 넣은 0을 덮어쓴다
+  if (opts.marketLabel === "비상장") await fillCombinedHolding(page);
 
   // Step1 DateInput 순서 (AcquisitionInfoBlock이 양도 정보 block보다 먼저 렌더됨):
   //   nth(0) = 취득일 (AcquisitionInfoBlock)
@@ -268,7 +272,7 @@ test("E-2: 비상장 + 전체 입력 → 계산 후 결과뷰 STX 카드 표시"
 // E-3: K-OTC 비과세 경로 → result STX 카드 표시 (S-3 경로)
 // ─────────────────────────────────────────────────────────────────
 
-test("E-3: K-OTC 중소·중견 소액주주 비과세 경로 → result STX 카드 표시", async ({ page }) => {
+test("E-3: K-OTC 중소·중견 §157③ 대주주 아님 → 비과세 + result STX 카드 표시", async ({ page }) => {
   test.setTimeout(120_000);
 
   await gotoStockTransferTax(page);
@@ -283,19 +287,15 @@ test("E-3: K-OTC 중소·중견 소액주주 비과세 경로 → result STX 카
     totalIssuedShares: "1000000",
   });
 
-  // K-OTC 거래 토글 ON (CompanyTypeBlock 내 Switch)
+  await page.getByRole("radio", { name: /^중소기업/ }).first().click();
   // switch의 aria-name으로 직접 선택 — "K-OTC 거래 §94①3" (벤처기업 K-OTC와 구분)
-  const kotcSwitch = page.getByRole("switch", { name: /K-OTC 거래 §94/ }).first();
-  if (await kotcSwitch.isVisible({ timeout: 5_000 }).catch(() => false)) {
-    await kotcSwitch.click();
-  }
-  // K-OTC 소액주주 비과세 요건 토글도 ON
-  const kotcMinorSwitch = page
-    .getByRole("switch", { name: /K-OTC 중소|소액주주|중소.중견/ })
-    .first();
-  if (await kotcMinorSwitch.isVisible({ timeout: 3_000 }).catch(() => false)) {
-    await kotcMinorSwitch.click();
-  }
+  await page.getByRole("switch", { name: /K-OTC 거래 §94/ }).first().click();
+
+  // §157③ 합산 입력 — 최대주주 토글을 켜지 않아도 열린다. 1%·1억(기준 4%·50억 미달)
+  const kotc = page.getByTestId("kotc-exclusion-inputs");
+  await kotc.locator('[data-field="combinedShareRatio"] input').fill("1");
+  await kotc.locator('[data-field="combinedMarketCap"] input').fill("100000000");
+  await expect(page.getByTestId("kotc-exclusion-preview")).toContainText("대주주 아님");
 
   // Step2: 양도가액 + 취득가액 + Step3 이동
   await fillStep2AndGoToStep3(page, {
@@ -304,10 +304,17 @@ test("E-3: K-OTC 중소·중견 소액주주 비과세 경로 → result STX 카
   });
 
   // Step3: 신고일 입력 + 결과 보기 → API 대기
+  const request = page.waitForRequest(
+    (r) => r.url().includes("/api/calc/stock-transfer") && r.method() === "POST",
+  );
   await fillStep3FilingDateAndGoToResult(page, { filingDate: "2026-08-31" });
+  const body = (await request).postDataJSON();
+  expect(body).not.toHaveProperty("isListedSmallShareholder");
+  expect(body).toMatchObject({ isKOTCTrading: true, combinedMarketCap: 100_000_000 });
 
-  // K-OTC 비과세 결과 확인 (이 경우 isExempt = true)
-  await expect(page.getByText(/비과세|면제/).first()).toBeVisible({ timeout: 20_000 });
+  // K-OTC 비과세 결과 확인
+  await expect(page.getByText(/K-OTC 중소·중견 소액주주 비과세/).first()).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByTestId("kotc-exclusion-result").first()).toContainText("대주주 아님");
 
   // 비과세 경로에도 STX 카드가 표시되는지 확인 (S-3 — buildExemptResult STX echo)
   await expect(page.getByText("증권거래세 (정보용)").first()).toBeVisible({ timeout: 5_000 });
@@ -425,4 +432,44 @@ test("E-5: 코스피 + 양도일 2025-06-15 → 결과뷰 영세율 안내 + 농
 
   // Phase 1의 과거 거래일 경고가 사라졌는지 — "미지원" 경고 부재 (Phase 2 매트릭스 적용)
   await expect(page.getByText(/미지원/)).toHaveCount(0);
+});
+
+// ─────────────────────────────────────────────────────────────────
+// E-6 (ST-02): 상장 비대주주 ATS 거래 = 증권시장 거래 (조특법 §104의4)
+// ─────────────────────────────────────────────────────────────────
+
+test("E-6: 코스피 장내 토글을 끈 뒤 ATS를 켜면 → 장내와 같은 비과세 · 증권거래세 장내 세율", async ({ page }) => {
+  test.setTimeout(120_000);
+
+  await gotoStockTransferTax(page);
+  await fillStep1(page, {
+    securityName: "예제주식E",
+    marketLabel: "코스피",
+    transferDate: "2026-03-16",
+    acquisitionDate: "2020-01-10",
+    shareCount: "1000",
+    totalIssuedShares: "10000000",
+  });
+
+  // 장외로 바꿔 둔 값이 남은 채 ATS를 켠다 — 장내/장외 칸은 숨고 그 값은 쓰이지 않아야 한다
+  const venue = page.getByRole("switch", { name: /거래소 장내 거래/ });
+  await venue.click();
+  await expect(venue).not.toBeChecked();
+  await page.getByRole("switch", { name: /ATS\(다자간매매체결회사\) 거래/ }).click();
+  await expect(venue).toHaveCount(0);
+  await expect(page.getByText(/증권시장에서 거래한 것으로 봅니다/)).toBeVisible();
+  await expect(page.getByText(/이 토글을 켜세요/)).toHaveCount(0);
+
+  await fillStep2AndGoToStep3(page, { transferTotalPrice: "50000000", perShareAcquisitionPrice: "30000" });
+  await expect(page.getByText(/0\.05%/).first()).toBeVisible({ timeout: 10_000 });
+
+  const response = page.waitForResponse(
+    (r) => r.url().includes("/api/calc/stock-transfer") && r.request().method() === "POST",
+  );
+  await fillStep3FilingDateAndGoToResult(page, { filingDate: "2026-08-31" });
+  const resp = await response;
+  expect(resp.request().postDataJSON()).toMatchObject({ isKOTCTrading: true, isOnMarketTransaction: false });
+  expect(JSON.stringify(await resp.json())).toContain('"exemptReason":"non_major_in_market"');
+  await expect(page.getByText(/비과세/).first()).toBeVisible();
+  await page.screenshot({ path: "e2e/_artifacts/st02-ats-result.png", fullPage: true });
 });

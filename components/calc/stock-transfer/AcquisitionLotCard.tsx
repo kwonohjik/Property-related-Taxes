@@ -33,6 +33,9 @@ import {
 import type { AcquisitionLotForm, StockTransferFormData } from "@/lib/stores/calc-wizard-stock-store";
 import { StockFamilyBusinessCard } from "@/components/calc/stock-transfer/StockFamilyBusinessCard";
 import { BONUS_UNTAXED_BLOCK_MESSAGE } from "@/lib/calc/stock-acquisition-cause";
+import { isCarryoverExcludedBy94_2Form } from "@/lib/calc/stock-transfer-section94-4-form";
+import { CarryoverExcluded942Notice } from "@/components/calc/stock-transfer/CarryoverNotices";
+import { DonorDeceasedToggle } from "@/components/calc/stock-transfer/CarryoverGateFields";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import {
   MERGER_SPLIT_PER_SHARE_HINT,
@@ -86,6 +89,8 @@ export function AcquisitionLotCard({
 }: AcquisitionLotCardProps) {
   const isCarryover = lot.acquisitionCause === "carryover_gift";
   const cause = lot.acquisitionCause;
+  // §94② 제4호(기타자산)는 §97의2① 대상이 아니라 증여자 칸을 그리지 않는다(④⑧과 같은 술어 · 저장값은 남긴다)
+  const carryoverExcluded = isCarryover && fbForm ? isCarryoverExcludedBy94_2Form(fbForm) : false;
   // 분할 취득(영 §163①5호) 계산이 켜졌으면 단가는 입력 6필드의 산출값이다 — 읽기 전용(카드·④·⑧과 같은 술어)
   const splitOn = fbForm ? isSplitAcqLotOn(fbForm, lot) : false;
   const splitPerShare = splitOn ? splitAcqPerShareFromFields(lot) : undefined;
@@ -113,7 +118,9 @@ export function AcquisitionLotCard({
             cause === "gift"
               ? "수증일 기산 — §97의2① 미적용 (§104② 본문)"
               : isCarryover
-                ? "증여받은 날 — 2025.1.1. 이후여야 §104②2호 적용"
+                ? carryoverExcluded
+                  ? "증여받은 날"
+                  : "증여받은 날 — 2025.1.1. 이후여야 §104②2호 적용"
                 : cause === "rights_issue"
                   ? "신주 인수대금을 납입한 날 — 소득세법 §98 대금청산일"
                   : cause === "bonus_taxed"
@@ -213,7 +220,13 @@ export function AcquisitionLotCard({
           </div>
         )}
 
-        {isCarryover && (
+        {carryoverExcluded && (
+          <div className="md:col-span-2">
+            <CarryoverExcluded942Notice />
+          </div>
+        )}
+
+        {isCarryover && !carryoverExcluded && (
           <>
             <FieldCard
               label="증여자 취득일"
@@ -294,6 +307,16 @@ export function AcquisitionLotCard({
                 ]}
               />
             </FieldCard>
+
+            {(lot.donorRelation === "spouse" || lot.donorRelation === "lineal") && (
+              <div className="md:col-span-2">
+                <DonorDeceasedToggle
+                  relation={lot.donorRelation}
+                  checked={lot.donorDeceased === true}
+                  onChange={(v) => onUpdate({ donorDeceased: v })}
+                />
+              </div>
+            )}
           </>
         )}
 

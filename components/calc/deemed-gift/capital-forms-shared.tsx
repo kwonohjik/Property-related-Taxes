@@ -9,6 +9,8 @@ import { KiwoomValuationAutoFetchButton } from "@/components/calc/KiwoomValuatio
 import { DateInput } from "@/components/ui/date-input";
 import { resolveOverridePeriod } from "@/lib/calc/listed-stock-besshi";
 import type { DeemedFormState } from "./shared";
+import { ToneCard } from "@/components/calc/shared/ToneCard";
+import { GIFT } from "@/lib/tax-engine/legal-codes";
 import type { LawRefBadge } from "@/components/ui/law-ref-badges";
 
 export type SetFn = (patch: Partial<DeemedFormState>) => void;
@@ -276,5 +278,34 @@ export function CiGiftDateEraNotice({ giftDate }: { giftDate: string }) {
         ? "이 증여일에는 구 상증령 §29④(2015.2.3. 개정 전)가 적용됩니다 — 이익 계산 기준일은 주식대금 납입일(그 전에 실권주를 배정받은 자가 신주인수권증서를 교부받았으면 그 교부일)입니다. 권리락일 기준은 이 날 뒤에 신설됐으니 그 날 기준으로 평가하세요."
         : "이 증여일의 기준일 규정은 상증령 §29④ 각 호에 있었습니다(2016.2.5. §29①로 이동) — 상장 주주배정은 권리락일, 그 밖에는 주식대금 납입일로 내용은 같습니다."}
     </p>
+  );
+}
+
+/** 2027.1.1. 시행 — 자기주식 처분(§39③)·취득(§39의2②) 이익은 계산방법 시행령이 없어 고지만 한다 */
+const TREASURY_SHARE_FROM = "2027-01-01";
+
+export function TreasuryDisposalNotice({ giftDate }: { giftDate: string }) {
+  if (!ISO_YMD.test(giftDate) || giftDate < TREASURY_SHARE_FROM) return null;
+  return (
+    <ToneCard tone="amber" title="자기주식 처분 이익은 계산하지 않습니다">
+      <p className="text-xs text-muted-foreground" data-testid="treasury-disposal-notice">
+        2027.1.1. 이후 법인이 자기주식(자기출자지분)을 처분해 얻은 이익도 증여로 봅니다({GIFT.TREASURY_SHARE_DISPOSAL}). 계산방법을 정하는
+        시행령이 아직 공포되지 않아 이 계산기는 계산하지 않습니다 — 확인 필요. 아래 칸은 신주를 발행하는 증자의 산식이므로 자기주식 처분을
+        입력하지 마세요.
+      </p>
+    </ToneCard>
+  );
+}
+
+export function TreasuryAcquisitionNotice({ giftDate }: { giftDate: string }) {
+  if (!ISO_YMD.test(giftDate) || giftDate < TREASURY_SHARE_FROM) return null;
+  return (
+    <ToneCard tone="amber" title="자기주식 취득 이익은 계산하지 않습니다">
+      <p className="text-xs text-muted-foreground" data-testid="treasury-acquisition-notice">
+        2027.1.1. 이후 법인이 자기주식(자기출자지분)을 취득해 얻은 이익도 증여로 보며 증여일은 대금지급일입니다(
+        {GIFT.TREASURY_SHARE_ACQUISITION}). 계산방법을 정하는 시행령이 아직 공포되지 않아 이 계산기는 계산하지 않습니다 — 확인 필요. 아래
+        칸은 주식을 소각하는 감자의 산식이므로 자기주식 취득을 입력하지 마세요.
+      </p>
+    </ToneCard>
   );
 }

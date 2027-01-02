@@ -31,6 +31,7 @@
  */
 
 import { test, expect, type Page, type Locator } from "@playwright/test";
+import { fillCombinedHolding } from "./_helpers/stock-item-fill";
 
 async function gotoStockTransferTax(page: Page) {
   await page.goto("/calc/stock-transfer-tax");
@@ -75,6 +76,7 @@ test.describe("분할 매수·분할 양도", () => {
 
     await page.getByPlaceholder("종목명을 입력하세요").fill("분할양도예제");
     await page.getByRole("radio", { name: "비상장" }).first().click();
+    await fillCombinedHolding(page);
     await page.getByRole("radio", { name: "분할 양도" }).first().click();
 
     // ⓐ 매수 3건
@@ -138,6 +140,7 @@ test.describe("분할 매수·분할 양도", () => {
     await gotoStockTransferTax(page);
     await page.getByPlaceholder("종목명을 입력하세요").fill("증자원인예제");
     await page.getByRole("radio", { name: "비상장" }).first().click();
+    await fillCombinedHolding(page);
     await page.getByRole("radio", { name: "분할 양도" }).first().click();
     for (let i = 0; i < 3; i++) {
       await page.getByRole("button", { name: /매수 행 추가/ }).click();
@@ -172,6 +175,7 @@ test.describe("분할 매수·분할 양도", () => {
     await gotoStockTransferTax(page);
     await page.getByPlaceholder("종목명을 입력하세요").fill("잔존원인예제");
     await page.getByRole("radio", { name: "비상장" }).first().click();
+    await fillCombinedHolding(page);
     // 단일 모드 — 취득일만 넣고 「상속」 선택(피상속인 취득일은 비운다)
     await fillDate(page.locator("body"), "2024-01-10");
     await page.getByRole("radio", { name: /^상속/ }).first().click();
@@ -213,6 +217,7 @@ test.describe("분할 매수·분할 양도", () => {
 
     await page.getByPlaceholder("종목명을 입력하세요").fill("분할양도예제");
     await page.getByRole("radio", { name: "비상장" }).first().click();
+    await fillCombinedHolding(page);
     await page.getByRole("radio", { name: "분할 양도" }).first().click();
     for (let i = 0; i < 3; i++) {
       await page.getByRole("button", { name: /매수 행 추가/ }).click();
@@ -289,6 +294,7 @@ test.describe("분할 매수·분할 양도", () => {
 
     await page.getByPlaceholder("종목명을 입력하세요").fill("분할양도예제");
     await page.getByRole("radio", { name: "비상장" }).first().click();
+    await fillCombinedHolding(page);
     await page.getByRole("radio", { name: "분할 양도" }).first().click();
     for (let i = 0; i < 3; i++) await page.getByRole("button", { name: /매수 행 추가/ }).click();
     await fillAcqLot(page, 1, "1980-06-10", "8000", "10000");

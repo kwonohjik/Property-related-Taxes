@@ -14,6 +14,8 @@
  */
 
 import { test, expect, type Page } from "@playwright/test";
+import { chooseAcqPerShare } from "./_helpers/stock-acq-input-mode";
+import { fillCombinedHolding } from "./_helpers/stock-item-fill";
 
 async function gotoStockTransferTax(page: Page) {
   await page.goto("/calc/stock-transfer-tax");
@@ -41,6 +43,7 @@ test.describe("주식 이월과세 §97의2① — lot 판 필요경비", () => 
     await page.getByPlaceholder("종목명을 입력하세요").fill("이월과세로트주식");
     // 비상장 — 소액주주도 과세된다(상장 비대주주 장내거래는 §94①3가목1) 비과세라 세액이 0이 된다)
     await page.getByRole("radio", { name: "비상장" }).first().click();
+    await fillCombinedHolding(page);
 
     const year = page.locator('input[type="text"][aria-label="연도"]');
     const month = page.locator('input[type="text"][aria-label="월"]');
@@ -132,5 +135,82 @@ test.describe("주식 이월과세 §97의2① — lot 판 필요경비", () => 
     ).toBeVisible({ timeout: 15_000 });
     await expect(page.getByText("증여자 자본적지출 산입 (①2호)")).toBeVisible();
     await expect(page.getByText("증여세 상당액 산입 (①3호)")).toBeVisible();
+  });
+
+  /**
+   * ST-24·25 — 1단계에 이월과세를 넣은 뒤 「일자별 다건」을 고르면 첫 매수 행으로 옮겨지고 한 번만 공제된다.
+   *   수치는 L-E1과 같다: 필요경비 700만 + 1억 = 1억 700만 · 양도소득 10억 − 3억 − 1억 700만 = 5억 9,300만
+   */
+  test("L-E2: 1단계 이월과세 → 일자별 다건 — 값 이관, body 최상위에 donor 키 없음", async ({ page }) => {
+    test.setTimeout(120_000);
+    await gotoStockTransferTax(page);
+
+    await page.getByPlaceholder("종목명을 입력하세요").fill("이월과세이관주식");
+    await page.getByRole("radio", { name: "비상장" }).first().click();
+    await fillCombinedHolding(page);
+    await page.getByRole("radio", { name: "이월과세(증여)" }).first().click();
+
+    // [0] 수증일 · [1] 증여자 취득일 · [2] 양도일
+    const year = page.locator('input[type="text"][aria-label="연도"]');
+    const month = page.locator('input[type="text"][aria-label="월"]');
+    const day = page.locator('input[type="text"][aria-label="일"]');
+    await year.nth(0).fill("2025");
+    await month.nth(0).fill("06");
+    await day.nth(0).fill("01");
+    await year.nth(1).fill("2015");
+    await month.nth(1).fill("03");
+    await day.nth(1).fill("01");
+    await year.nth(2).fill("2025");
+    await month.nth(2).fill("12");
+    await day.nth(2).fill("01");
+
+    await page.getByRole("radio", { name: "배우자" }).first().click();
+    await fillByLabel(page, "증여자 취득가액", "30000");
+    await fillByLabel(page, "증여자 자본적지출액", "7000000");
+    await fillByLabel(page, "증여세 산출세액", "100000000");
+    await fillByLabel(page, "양도한 해당 자산가액", "800000000");
+    await fillByLabel(page, "증여세 과세가액", "800000000");
+    await fillByLabel(page, "양도 주식수", "10000");
+    await fillByLabel(page, "발행주식 총수", "100000");
+
+    await page.getByRole("button", { name: /^다음/ }).click();
+    await expect(page.getByText("양도·취득가액").first()).toBeVisible({ timeout: 10_000 });
+    await fillByLabel(page, "양도가액 합계", "1000000000");
+    await chooseAcqPerShare(page);
+    await fillByLabel(page, "1주당 취득가액", "80000");
+    await page.getByText("일자별 다건", { exact: true }).click();
+
+    await expect(page.getByTestId("single-cause-unused-in-lots")).toBeVisible();
+    await expect(
+      page.locator(`div:has(> label:has-text('증여자 취득가액 (1주당)')) input[type="text"]`).first(),
+    ).toHaveValue("30,000");
+    await expect(
+      page.locator(`div:has(> label:has-text('증여자 자본적지출')) input[type="text"]`).first(),
+    ).toHaveValue("7,000,000");
+
+    await page.getByRole("button", { name: /^다음/ }).click();
+    await expect(page.getByText("필요경비·신고").first()).toBeVisible({ timeout: 10_000 });
+    await page.locator('input[type="text"][aria-label="연도"]').nth(0).fill("2026");
+    await page.locator('input[type="text"][aria-label="월"]').nth(0).fill("02");
+    await page.locator('input[type="text"][aria-label="일"]').nth(0).fill("28");
+
+    const calcResponse = page.waitForResponse(
+      (r) => r.url().includes("/api/calc/stock-transfer") && r.request().method() === "POST",
+      { timeout: 30_000 },
+    );
+    await page.getByRole("button", { name: "결과 보기" }).click();
+    const resp = await calcResponse;
+    expect(resp.ok()).toBeTruthy();
+
+    const reqBody = JSON.parse(resp.request().postData() ?? "{}");
+    expect(reqBody.acquisitionCause).toBe("purchase");
+    expect(Object.keys(reqBody).filter((k) => k.startsWith("donor"))).toEqual([]);
+    expect(reqBody.giftTaxAmount).toBeUndefined();
+    expect(reqBody.acquisitionLots[0].donorCapitalExpenditure).toBe(7_000_000);
+    expect(reqBody.acquisitionLots[0].donorGiftTaxAmount).toBe(100_000_000);
+
+    const json = await resp.json();
+    expect(json.result.expenses).toBe(107_000_000);
+    expect(json.result.transferIncome).toBe(593_000_000);
   });
 });

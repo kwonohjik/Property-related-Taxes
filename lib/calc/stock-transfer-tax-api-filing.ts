@@ -14,6 +14,8 @@ export function appendStockFilingBody(body: Record<string, unknown>, form: Stock
   body.filingViolation = form.filingViolation || "none";      // 3중 패턴 default: "none" — 가산세 게이트
   body.isFraudulent = form.isFraudulent;                      // default: false
   body.isInternationalTransaction = form.isInternationalTransaction;  // default: false
+  // §48② 감면 배제 — 무신고에서만 뜻이 있다(다른 위반으로 바꿔도 폼 값은 남는다)
+  if (form.filingViolation === "non_report" && form.lateFilingNotified) body.lateFilingNotified = true;
 
   // 가산세 상세 — 0·빈값이면 body 에 넣지 않는다(엔진 default 와 같은 뜻이라 payload 를 늘리지 않는다)
   {
@@ -36,5 +38,20 @@ export function appendStockFilingBody(body: Record<string, unknown>, form: Stock
     if (unpaid > 0) body.unpaidTax = unpaid;
     if (form.paymentDeadline) body.paymentDeadline = form.paymentDeadline;
     if (form.actualPaymentDate) body.actualPaymentDate = form.actualPaymentDate;
+  }
+  appendManualPenaltyBody(body, form);
+}
+
+/**
+ * 가산세 직접 입력(Q-12) — 토글은 보내지 않는다. **값이 있으면 직접 입력**이고 0도 값이다.
+ * 켜고 비운 칸은 `null`로 보내 ⑫가 거부한다(⑧과 같은 판정 — 빈값 ≠ 0). 빼고 보내면 자동 금액으로 계산돼 버린다.
+ */
+export function appendManualPenaltyBody(body: Record<string, unknown>, form: StockTransferFormData): void {
+  const amount = (v: string) => (v.trim() === "" ? null : parseIntOrZero(v));
+  if ((form.filingViolation || "none") !== "none" && form.filingPenaltyManual) {
+    body.manualFilingPenalty = amount(form.filingPenaltyManualAmount);
+  }
+  if (form.latePaymentPenaltyManual) {
+    body.manualLatePaymentPenalty = amount(form.latePaymentPenaltyManualAmount);
   }
 }

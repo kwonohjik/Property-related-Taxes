@@ -210,9 +210,14 @@ describe("W 함께 양도 — 같은 날 주택 2채 이상 묶임", () => {
     const steps = collectStepIssues(0, bundle(["housing", "housing"])).map((i) => i.message);
     expect(steps.some((m) => m.includes("같은 날 양도하는 주택이 2채"))).toBe(true);
   });
-  it("다건이 막는 자산(겸용주택)이 섞이면 주택별 단건 + 칩으로 안내한다", () => {
+  it("겸용주택이 섞여도 연간 합산으로 안내한다(2027-01-02 차단 해제)", () => {
     const f = bundle(["housing", "housing"]);
     (f.assets[1] as { isMixedUseHouse?: boolean }).isMixedUseHouse = true;
+    expect(sameDayHousingBundleIssue(f)?.message).toContain("연간 합산(다건) 계산에서");
+  });
+  it("다건이 막는 건(특수관계인 가격 조정)이 섞이면 주택별 단건 + 칩으로 안내한다", () => {
+    const f = bundle(["housing", "housing"]);
+    (f.assets[1] as { rpSaleCounterparty?: string }).rpSaleCounterparty = "related_person";
     const issue = sameDayHousingBundleIssue(f);
     expect(issue?.message).toContain("단건으로 계산");
     expect(issue?.message).not.toContain("연간 합산(다건) 계산에서");

@@ -17,6 +17,11 @@ import { ToneCard } from "@/components/calc/shared/ToneCard";
 import type { StockTransferAggregateResult } from "@/lib/tax-engine/stock-transfer/stock-transfer-aggregate";
 import { sumBasicDeductionByGroup } from "@/lib/tax-engine/stock-transfer/stock-basic-deduction-total";
 import { Frac } from "@/components/calc/results/shared/FormulaParts";
+import { holdingMixOf } from "@/components/calc/stock-transfer/StockFilingFormLabels";
+import { StockLateFilingLines } from "@/components/calc/results/StockLateFilingLines";
+import { StockManualPenaltyBadge } from "@/components/calc/results/StockManualPenaltyLines";
+import { StockManualFilingAutoLines } from "@/components/calc/results/StockManualPenaltyLines";
+import { StockManualLateAutoLines } from "@/components/calc/results/StockManualPenaltyLines";
 
 const won = (n: number) => `${n.toLocaleString("ko-KR")}원`;
 
@@ -34,6 +39,24 @@ const LOSS_OFFSET_GROUPS = [
   key: keyof NonNullable<StockTransferAggregateResult["lossOffset"]>;
   label: string;
 }>;
+
+/**
+ * 종목의 통산 줄. 단기·장기가 섞인 종목(`lossOffsetParts`)은 세율군별로 적는다 —
+ * 그 안에는 종목 안 통산도 들어 있어 합이 종목 합계와 다를 수 있으므로 더해서 쓰지 않는다.
+ */
+function offsetLines(r: StockTransferAggregateResult["items"][number]): string[] {
+  const rows = r.lossOffsetParts
+    ? r.lossOffsetParts.map((p) => ({
+        prefix: p.holding === "short" ? "단기분 " : "장기분 ",
+        same: p.fromSameGroup,
+        other: p.fromOtherGroup,
+      }))
+    : [{ prefix: "", same: r.lossOffsetFromSameGroup ?? 0, other: r.lossOffsetFromOtherGroup ?? 0 }];
+  return rows.flatMap((row) => [
+    ...(row.same > 0 ? [`${row.prefix}동일그룹 ${won(-row.same)}`] : []),
+    ...(row.other > 0 ? [`${row.prefix}타군안분 ${won(-row.other)}`] : []),
+  ]);
+}
 
 export function StockAggregateSummaryCard({
   aggregate,
@@ -110,16 +133,11 @@ export function StockAggregateSummaryCard({
                       값이 0이면 행을 만들지 않는다 — `undefined`(통산 없음)와 구분할 필요가 없는
                       「0원 흡수」 행은 표만 늘린다.
                     */}
-                    {(r.lossOffsetFromSameGroup ?? 0) > 0 && (
-                      <div className="text-caption text-amber-700 dark:text-amber-300">
-                        동일그룹 {won(-r.lossOffsetFromSameGroup!)}
+                    {offsetLines(r).map((line) => (
+                      <div key={line} className="text-caption text-amber-700 dark:text-amber-300">
+                        {line}
                       </div>
-                    )}
-                    {(r.lossOffsetFromOtherGroup ?? 0) > 0 && (
-                      <div className="text-caption text-amber-700 dark:text-amber-300">
-                        타군안분 {won(-r.lossOffsetFromOtherGroup!)}
-                      </div>
-                    )}
+                    ))}
                   </td>
                   <td className="py-1.5 text-right font-mono tabular-nums whitespace-nowrap align-top">
                     {won(r.basicDeduction)}
@@ -128,7 +146,10 @@ export function StockAggregateSummaryCard({
                     {won(r.taxBase)}
                   </td>
                   <td className="py-1.5 text-right font-mono tabular-nums whitespace-nowrap align-top">
-                    {(r.appliedRate * 100).toFixed(r.appliedRate * 100 % 1 === 0 ? 0 : 1)}%
+                    {/* 단기·장기 세율이 섞인 종목은 엔진이 세율을 0으로 싣는다 */}
+                    {holdingMixOf(r).twoRates
+                      ? "혼합"
+                      : `${(r.appliedRate * 100).toFixed(r.appliedRate * 100 % 1 === 0 ? 0 : 1)}%`}
                   </td>
                   <td className="py-1.5 text-right font-mono tabular-nums whitespace-nowrap align-top">
                     {won(r.calculatedTax)}
@@ -289,7 +310,22 @@ export function StockAggregateSummaryCard({
             가산세는 **신고 1건 단위 1회**다(국세기본법 §47조의2·§47조의3·§47조의4).
             결정세액에 이미 포함돼 있지만 내역을 보이지 않으면 「왜 이 금액인가」를 알 수 없다.
           */}
-          {aggregate.totalUnderReportPenalty > 0 && (
+          {/* 직접 입력(Q-12) — 적용 0이어도 행이 남고, 자동 계산 산식은 「자동 계산한 금액」 아래에만 둔다 */}
+          {aggregate.manualPenalty?.filing && (
+            <div data-testid="stock-penalty-manual-filing" className="flex justify-between">
+              <dt>
+                신고불성실 가산세
+                <StockManualPenaltyBadge />
+                <StockManualFilingAutoLines
+                  filing={aggregate.manualPenalty.filing}
+                  className="text-xs text-muted-foreground"
+                />
+              </dt>
+              <dd className="font-mono tabular-nums">{won(aggregate.totalUnderReportPenalty)}</dd>
+            </div>
+          )}
+          {!aggregate.manualPenalty?.filing &&
+            (aggregate.totalUnderReportPenalty > 0 || aggregate.lateFilingNotice) && (
             <div className="flex justify-between">
               {/**
                * 🔴 G-46: **기준금액·세율·조문**을 함께 보인다.
@@ -319,6 +355,7 @@ export function StockAggregateSummaryCard({
                     </span>
                   )
                 )}
+                <StockLateFilingLines echo={aggregate} showGross className="text-xs text-muted-foreground" />
                 {/* V-18 — 2015.7.1. 전 양도분: 종전 가산세 규정과 다를 수 있다는 시기 고지(세액 불변) */}
                 {aggregate.penaltyEraNotice && (
                   <span
@@ -332,7 +369,18 @@ export function StockAggregateSummaryCard({
               <dd className="font-mono tabular-nums">{won(aggregate.totalUnderReportPenalty)}</dd>
             </div>
           )}
-          {(aggregate.totalLatePaymentPenalty > 0 || aggregate.latePaymentPeriodNotice) && (
+          {aggregate.manualPenalty?.late && (
+            <div data-testid="stock-penalty-manual-late" className="flex justify-between">
+              <dt>
+                납부지연 가산세
+                <StockManualPenaltyBadge />
+                <StockManualLateAutoLines late={aggregate.manualPenalty.late} className="text-xs text-muted-foreground" />
+              </dt>
+              <dd className="font-mono tabular-nums">{won(aggregate.totalLatePaymentPenalty)}</dd>
+            </div>
+          )}
+          {!aggregate.manualPenalty?.late &&
+            (aggregate.totalLatePaymentPenalty > 0 || aggregate.latePaymentPeriodNotice) && (
             <div className="flex justify-between">
               <dt>
                 납부지연 가산세

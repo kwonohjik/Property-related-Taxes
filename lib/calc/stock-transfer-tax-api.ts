@@ -22,6 +22,7 @@ import {
 import type { StockTransferResult } from "@/lib/tax-engine/stock-transfer/types/stock-transfer.types";
 import type { StockTransferAggregateResult } from "@/lib/tax-engine/stock-transfer/stock-transfer-aggregate";
 import { isTradingHaltMarketScopeViolation } from "@/lib/tax-engine/stock-transfer/trading-halt-market-scope";
+import { isTransferHaltMode } from "./stock-acquisition-std-mode";
 import { usesUnlistedSupplementaryValuation } from "@/lib/tax-engine/stock-transfer/supplementary-valuation-market";
 import { isListedStockMarket } from "@/lib/tax-engine/stock-transfer/listed-stock-market";
 // §81④ 월할 가산 토글 효력 — ⑤ 노출·⑧ 필수와 같은 술어(U-16·U-16b)
@@ -61,8 +62,11 @@ import { isAcquisitionSideFullValuationForm } from "./stock-transfer-acq-side-va
 import { effectiveTransferActualInputMode } from "./stock-transfer-input-mode";
 import { toEngineAcquisitionCause } from "./stock-acquisition-cause";
 import { effectiveSingleAcquisitionCause } from "./stock-acquisition-cause";
+import { isCarryoverExcludedBy94_2Form } from "./stock-transfer-section94-4-form";
 import { effectiveAcquisitionActualInputMode } from "./stock-transfer-input-mode";
 import { effectiveTransferDate } from "@/lib/calc/stock-effective-transfer-date";
+import { toOptionalDate } from "@/lib/api/date-coerce";
+import { usesCombinedHolding } from "@/lib/tax-engine/stock-transfer/aggregated-holding-scope";
 import { appendFamilyBusinessBody } from "./stock-transfer-tax-api-family-business";
 import { mapAcquisitionLotToBody } from "./stock-transfer-tax-api-acquisition-lot";
 
@@ -98,6 +102,12 @@ export function buildStockTransferApiBody(form: StockTransferFormData): Record<s
   /** 이월과세 증여자 기준 환산 — 수증자 모드가 실가여도 A가 환산을 탄다(`stock-transfer-tax-api-carryover.ts`) */
   const isDonorConversion = isDonorConversionForm(form);
   const filingType = form.filingType || "preliminary";
+  // 합산 칸이 숨은 상태면 남은 값을 보내지 않는다(⑤ 표시 조건과 같은 술어)
+  const combinedUsed = usesCombinedHolding(
+    form.isLargestShareholderGroup,
+    form.marketType,
+    toOptionalDate(effectiveTransferDate(form)),
+  );
 
   const body: Record<string, unknown> = {
     // ── 시장 분류 ──
@@ -109,8 +119,8 @@ export function buildStockTransferApiBody(form: StockTransferFormData): Record<s
     selfShareRatio: (parseFloatOrUndef(form.selfShareRatio) ?? 0) * 0.01,
     selfMarketCap: parseIntOrZero(form.selfMarketCap),
     isLargestShareholderGroup: form.isLargestShareholderGroup,   // 3중 패턴
-    combinedShareRatio: (parseFloatOrUndef(form.combinedShareRatio) ?? 0) * 0.01,
-    combinedMarketCap: parseIntOrZero(form.combinedMarketCap),
+    combinedShareRatio: combinedUsed ? (parseFloatOrUndef(form.combinedShareRatio) ?? 0) * 0.01 : 0,
+    combinedMarketCap: combinedUsed ? parseIntOrZero(form.combinedMarketCap) : 0,
     // 미입력 시 오늘 날짜로 채우지 않는다 — 대주주 임계는 시기별로 달라(코스피 시총
     // 2020-04~ 10억 / 2024-01~ 50억) 사건과 무관한 오늘을 쓰면 판정이 조용히 뒤집힌다.
     // 미입력은 validate가 차단하고, 양도일에서 도출한 제안값이 폼에 미리 채워진다.
@@ -124,10 +134,13 @@ export function buildStockTransferApiBody(form: StockTransferFormData): Record<s
     // ── 회사 분류 ──
     isSmallMediumEnterprise: form.isSmallMediumEnterprise,
     isMidsizeEnterprise: form.isMidsizeEnterprise,
-    isListedSmallShareholder: form.isListedSmallShareholder,
     isVentureCompany: form.isVentureCompany,        // 3중 패턴 default: false
     isKOTCTrading: form.isKOTCTrading,              // 3중 패턴 default: false
     isOnMarketTransaction: form.isOnMarketTransaction ?? true, // §94①3 가목 2) 반대해석 — 3중 패턴 default: true (store·normalize·Zod 일치. legacy 폼 undefined 방어)
+    // §94①3 가목 2) 단서 — 상장에서만 싣는다(비대주주·장외·시행일 판정은 엔진)
+    ...(isListedStockMarket(form.marketType)
+      ? { isComprehensiveShareExchange: form.isComprehensiveShareExchange === true }
+      : {}),
     // F-15·F-16 (2026-05-19) — 대차주식·사모펀드 간접소유 자동 가산 (시행령 §157 2013.2.15.~)
     lentSharesCount: parseIntOrUndef(form.lentSharesCount) ?? 0,
     pefIndirectSharesCount: parseIntOrUndef(form.pefIndirectSharesCount) ?? 0,
@@ -153,7 +166,8 @@ export function buildStockTransferApiBody(form: StockTransferFormData): Record<s
     body.decedentAcquisitionDate = form.decedentAcquisitionDate;
   }
   // §104②2 통산은 **이월과세(carryover_gift)에서만** 일어난다 — 단순 증여(gift)는 수증일 기산.
-  if (acquisitionCause === "carryover_gift") appendCarryoverDonorBody(body, form);
+  //   §94② 제4호(기타자산)는 §97의2① 대상이 아니라 증여자 값을 싣지 않는다(원인은 보낸다 — 결과가 사유를 말한다).
+  if (acquisitionCause === "carryover_gift" && !isCarryoverExcludedBy94_2Form(form)) appendCarryoverDonorBody(body, form);
   if (acquisitionCause === "merger_split" && form.preMergerAcquisitionDate) {
     body.preMergerAcquisitionDate = form.preMergerAcquisitionDate;
   }
@@ -240,22 +254,14 @@ export function buildStockTransferApiBody(form: StockTransferFormData): Record<s
       body.acquisitionLots = form.acquisitionLots.map((lot) => mapAcquisitionLotToBody(lot, form));
       // 합성 transferLot — 폼 전역 단일 양도 정보로 1행 생성
       // ID prefix "__synth_single_transfer__" 로 사용자 입력 ID와 충돌 차단 (R-5)
-      // total 모드 호환: transferActualInputMode === "total" 시 합계 → 1주당 단가 역산 (round)
-      //   잔돈은 ±(shareCount-1)원 범위 (Math.round로 최소화). UI 안내 카드로 사전 고지.
-      const syntheticShareCount = parseIntOrUndef(form.shareCount) ?? 0;
-      const transferInputMode = form.transferActualInputMode || "total";
-      const syntheticPerShareTransferPrice =
-        transferInputMode === "total"
-          ? syntheticShareCount > 0
-            ? Math.round((parseIntOrUndef(form.transferTotalPrice) ?? 0) / syntheticShareCount)
-            : 0
-          : parseIntOrUndef(form.perShareTransferPrice) ?? 0;
+      // 합계·교환 입력이면 단가를 싣지 않는다 — 총액이 정본이고 엔진이 매칭 행에 나눈다(`lot-sale-amount.ts`)
+      const perShareSale = body.transferActualInputMode === "per_share" ? parseIntOrUndef(form.perShareTransferPrice) : undefined;
       body.transferLots = [
         {
           id: SYNTH_SINGLE_TRANSFER_ID,
           transferDate: form.transferDate,
-          shareCount: syntheticShareCount,
-          perShareTransferPrice: syntheticPerShareTransferPrice,
+          shareCount: parseIntOrUndef(form.shareCount) ?? 0,
+          ...(perShareSale !== undefined ? { perShareTransferPrice: perShareSale } : {}),
         },
       ];
       // [A-1] 개별법(specific): 합성 단일 매도 lot에 대한 매수 lot별 배정 매핑.
@@ -282,7 +288,7 @@ export function buildStockTransferApiBody(form: StockTransferFormData): Record<s
       /**
        * ⑬ 취득가액 **합계 직접 입력** — 양도측 `transferTotalPrice`와 같은 규약으로
        * **역산 없이** 총액을 그대로 보낸다. `round(합계 ÷ 주식수)`로 1주당 단가를 만들어
-       * 기존 필드에 태우면 ±(주식수−1)원 잔돈 오차가 새로 생긴다(lots 합성 경로가 그 예다).
+       * 기존 필드에 태우면 ±(주식수−1)원 잔돈 오차가 새로 생긴다.
        */
       const totalAcq = parseIntOrUndef(form.acquisitionTotalPrice);
       if (totalAcq !== undefined) body.acquisitionTotalPrice = totalAcq;
@@ -354,9 +360,7 @@ export function buildStockTransferApiBody(form: StockTransferFormData): Record<s
     // 토글 카드가 사라진(평가액 상이·장부분실·갈래 밖) 켜진 값은 싣지 않는다 — ⑤·⑧과 같은 술어(U-16)
     body.unlistedSameBizYearToggle = isUnlistedSameBizYearToggleEffective(form);
   } else if (acquisitionMode === "sale_case") {
-    const perAcq = parseIntOrUndef(form.perShareAcquisitionPrice);
-    if (perAcq !== undefined) body.perShareAcquisitionPrice = perAcq;
-    // R-1' 매매사례가액 — sale_case 모드 확장 (영§176의2③1호)
+    // R-1' 매매사례가액 (영§176의2③1호) — 화면에 없는 1주당 취득가액은 싣지 않는다(ST-29)
     const acqMS = parseIntOrUndef(form.acquisitionMarketSamplePrice);
     if (acqMS !== undefined) body.acquisitionMarketSamplePrice = acqMS;
     if (form.acquisitionMarketSampleDate) body.acquisitionMarketSampleDate = form.acquisitionMarketSampleDate;
@@ -381,11 +385,12 @@ export function buildStockTransferApiBody(form: StockTransferFormData): Record<s
   }
 
   /*
-    ④ 산정 방식 enum → 엔진 boolean 3개로 «펼친다».
+    ④ 산정 방식 enum → 엔진 boolean으로 «펼친다».
 
-    폼은 배타적 4상태 하나만 들고 있고, 엔진 input은 종전대로 boolean 3개를 받는다.
+    폼은 배타적 5상태 하나만 들고 있고, 엔진 input은 boolean 3개와 「양도일만」 표지를 받는다.
     이 매핑이 **불가능한 조합을 만들 수 없다**는 것이 축 통합의 핵심 이득이다 —
-    켜지는 boolean은 언제나 **0개 또는 1개**다(anchor MAP-5).
+    종전 boolean 3개 중 켜지는 것은 언제나 **0개 또는 1개**다(anchor MAP-5). 「양도일만」은
+    `tradingHaltAtTransfer`에 `tradingHaltTransferOnly`를 덧붙인다.
 
     ⚠️ ⑫ Zod의 조합 refine(`stock-transfer-tax-schema.ts:419·429`)은 **그대로 둔다.**
        UI가 못 만들 뿐 API 직접 호출은 여전히 만들 수 있다.
@@ -394,9 +399,10 @@ export function buildStockTransferApiBody(form: StockTransferFormData): Record<s
    * 증여자 환산이면 분자 갈래(취득후상장·취득일 거래정지)는 분자가 덮어써져 의미가 없다 —
    * 화면도 분모 두 갈래(1개월 종가평균 / 양도일 거래정지)만 연다. 수증자 환산을 쓰던 때의
    * stale `acquisitionStdMode`가 갈래를 바꾸지 않도록 여기서 두 갈래로 좁힌다.
+   * 「양도일만」도 거래정지 갈래다 — 분자가 덮어써져 양·취 모두와 같다.
    */
   const stdMode = isDonorConversion
-    ? form.acquisitionStdMode === "halt_transfer"
+    ? isTransferHaltMode(form.acquisitionStdMode)
       ? "halt_transfer"
       : "monthly_avg"
     : form.acquisitionStdMode;
@@ -412,7 +418,11 @@ export function buildStockTransferApiBody(form: StockTransferFormData): Record<s
   // 취득 후 상장(영 §165⑤·⑥)은 상장 3시장 전용 — 라디오와 같은 술어. 비상장으로 바꾼 뒤 남은 값은 무시(U-15)
   const postListingAllowed = isListedStockMarket(form.marketType);
   body.acquiredBeforeListing = postListingAllowed && stdMode === "post_listing";
-  body.tradingHaltAtTransfer = haltAllowed && stdMode === "halt_transfer";
+  body.tradingHaltAtTransfer = haltAllowed && isTransferHaltMode(stdMode);
+  // 「양도일만」 — 상장에서만 싣는다(비상장으로 바꾼 뒤 남은 선택값 차단 · ⑫가 거부한다)
+  if (haltAllowed && isListedStockMarket(form.marketType) && stdMode === "halt_transfer_only") {
+    body.tradingHaltTransferOnly = true;
+  }
   body.tradingHaltAtAcquisition = haltAllowed && stdMode === "halt_acquisition";
 
   // [사례 49] 취득시 장부분실 액면가 + 양도시 §165④ 보충 평가 혼합
@@ -580,11 +590,14 @@ export function buildStockTransferApiBody(form: StockTransferFormData): Record<s
       perShareTransferPrice: parseIntOrUndef(lot.perShareTransferPrice) ?? 0,
     }));
     if (form.costAllocationMethod === "specific") {
-      body.specificMatchings = form.specificMatchings.map((m) => ({
-        transferLotId: m.transferLotId,
-        acquisitionLotId: m.acquisitionLotId,
-        shareCount: parseIntOrUndef(m.shareCount) ?? 0,
-      }));
+      // 수량이 빈 행은 일자별 다건처럼 싣지 않는다 — 빠진 수량은 매도 건별 합계 검사(⑧·⑫)가 드러낸다
+      body.specificMatchings = form.specificMatchings
+        .map((m) => ({
+          transferLotId: m.transferLotId,
+          acquisitionLotId: m.acquisitionLotId,
+          shareCount: parseIntOrUndef(m.shareCount) ?? 0,
+        }))
+        .filter((m) => m.shareCount > 0);
     }
 
     // ⑪ acquisitionDate FIFO — 가장 오래된 매수·매도 lot 일자를 단건 필드에 싣는다

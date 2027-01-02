@@ -8,6 +8,8 @@ import { giftBgSelfBuiltHousingError } from "@/lib/calc/gift-burdened-self-built
 import { giftBgSelfBuiltHousingScope } from "@/lib/calc/gift-burdened-self-built-housing";
 import type { FormState } from "@/components/calc/gift-tax-form-shared";
 import { resolvePropertyType } from "@/lib/calc/gift-burdened-transfer-api";
+import { requiresAggregatedHolding } from "@/lib/tax-engine/stock-transfer/aggregated-holding-scope";
+import { toOptionalDate } from "@/lib/api/date-coerce";
 import {
   burdenedTransferStdNonPositiveError,
   burdenedUnlistedEraError,
@@ -408,6 +410,15 @@ export function burdenedGiftTransferError(form: FormState): string | null {
       // Q-4b — 양도기준시가 0 이하(⑫와 같은 술어·문구). 입력이 다 있을 때만 잰다.
       const nonPositive = burdenedTransferStdNonPositiveError(sbgt, form.giftDate);
       if (nonPositive) return `${sbLabel}: ${nonPositive}`;
+    }
+    // C-S6c: 비상장·2022.12.31. 이전 상장은 합산해 판정한다(ST-03) — 빈칸은 ④가 0으로 보내므로 막는다(0 은 입력값)
+    if (requiresAggregatedHolding(sbgt.marketType, toOptionalDate(form.giftDate))) {
+      if (sbgt.combinedShareRatioPercent === undefined) {
+        return `${sbLabel}: 비상장·2022.12.31. 이전 상장 양도는 특수관계인을 합산해 판정합니다. 합산 지분율(본인 포함)을 입력하세요.`;
+      }
+      if (sbgt.combinedMarketCap === undefined) {
+        return `${sbLabel}: 비상장·2022.12.31. 이전 상장 양도는 특수관계인을 합산해 판정합니다. 합산 시가총액(본인 포함)을 입력하세요.`;
+      }
     }
     // C-S7: 대주주 판정 기준일 — §157①은 「양도일이 속하는 사업연도의 직전 사업연도 종료일」이다.
     // 미입력이면 ④가 증여일에서 파생하므로 증여일이 있어야 판정이 성립한다.

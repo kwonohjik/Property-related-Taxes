@@ -306,6 +306,7 @@ export function computeAggregateOnce(
   // M-5·M-6·M-7: 세율군별 집계 + 전체누진 + 비교과세(§104⑤) — 감면후 income(taxableAfterReduction) 기준.
   const {
     general: generalMethod,
+    flat20,
     groupTaxes,
     assetLocalDelta,
     calculatedTaxByGroups,
@@ -353,6 +354,7 @@ export function computeAggregateOnce(
     allocatedBasic: allocatedBasicForReduction,
     longResidenceExcess: longResidenceBasic,
     assetPartBasic,
+    flat20,
     taxYear: input.taxYear,
     priorReductionUsage: input.priorReductionUsage ?? [],
   };
@@ -366,7 +368,7 @@ export function computeAggregateOnce(
     const taxOf = (basis: number) =>
       resolveLocalIncomeTax({ localBasisTax: basis, localReducible, determinedTax: Math.max(0, tax - reduction), reductionAmount: reduction, section114_2Penalties });
     const choice = choose104_5AfterReduction({
-      base: m8Base,
+      base: { ...m8Base, flat20: lb.flat20 },
       localTransferDate: assetRecords[0].item.transferDate,
       calculatedTaxByGroups: lb.calculatedTaxByGroups,
       calculatedTaxByGeneral: lb.calculatedTaxByGeneral,

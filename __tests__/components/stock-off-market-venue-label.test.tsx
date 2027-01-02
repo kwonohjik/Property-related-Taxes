@@ -22,8 +22,8 @@
  *
  * ## 왜 라벨이 문제였나
  *
- * 상장 벤처 사용자에게 「K-OTC 거래」라고 물으면 **사실과 다르므로 켜지 않는다** — 그러면
- * 조특법 §14①7호 비과세를 못 받는다(납세자에게 불리). 종전 안내는 **켠 뒤에만** 떴다.
+ * 상장 사용자에게 「K-OTC 거래」라고 물으면 **사실과 다르므로 켜지 않는다**.
+ * 상장 ATS 거래는 조특법 §104의4로 벤처 여부와 관계없이 장내와 같다(ST-02).
  */
 
 import { describe, it, expect, afterEach } from "vitest";
@@ -52,13 +52,10 @@ describe("OV-2 상장 — ATS", () => {
     expect(screen.queryByText("K-OTC 거래")).toBeNull();
   });
 
-  it("OV-2-2: **켜기 전에도** 벤처 비과세 안내가 보인다 (종전에는 켠 뒤에만)", () => {
-    render(<CompanyTypeBlock form={form({ marketType: "kospi", isKOTCTrading: false })} onChange={() => {}} />);
-    expect(screen.getByText(/조특법 §14①7호\s*\n?\s*비과세 대상이므로 이 토글을 켜세요|비과세 대상이므로 이 토글을 켜세요/)).toBeTruthy();
-  });
-
-  it("OV-2-3: 켠 상태에서도 벤처 비과세 안내가 유지된다", () => {
-    render(<CompanyTypeBlock form={form({ marketType: "kospi", isKOTCTrading: true })} onChange={() => {}} />);
-    expect(screen.getByText(/비과세 대상이므로 이 토글을 켜세요/)).toBeTruthy();
+  it.each([false, true])("OV-2-2: 증권시장 거래로 본다는 설명과 §104의4 배지가 보이고, 벤처면 켜라는 안내는 없다 (토글 %s)", (on) => {
+    render(<CompanyTypeBlock form={form({ marketType: "kospi", isKOTCTrading: on })} onChange={() => {}} />);
+    expect(screen.getByText("조특법 §104의4 — 다자간매매체결회사에서 거래한 상장주식은 증권시장에서 거래한 것으로 봅니다")).toBeTruthy();
+    expect(screen.getByText(/조특법§104의4/)).toBeTruthy();
+    expect(screen.queryByText(/이 토글을 켜세요/)).toBeNull();
   });
 });

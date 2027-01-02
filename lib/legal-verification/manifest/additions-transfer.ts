@@ -140,7 +140,7 @@ export const TRANSFER_ADDITIONS: VerificationRule[] = [
   {
     id: "TRANSFER.SCOPE_OF_INCOME",
     citation: "소득세법 §94",
-    keywords: ["양도소득", "토지", "건물", "파생상품등"],
+    keywords: ["양도소득", "토지", "건물", "파생상품등", "주식의 포괄적 교환"],
     keywordMode: "ALL",
   },
   {
@@ -309,7 +309,8 @@ export const TRANSFER_ADDITIONS: VerificationRule[] = [
   {
     id: "TRANSFER.PRELIMINARY_RETURN",
     citation: "소득세법 §105",
-    keywords: ["예정신고", "양도일이 속하는 달의 말일부터 2개월", "양도소득과세표준"],
+    // 주식 법정신고기한(`stock-transfer/stock-late-filing.ts`) — ①2호 반기 · ①3호 부담부증여 3개월
+    keywords: ["예정신고", "양도일이 속하는 달의 말일부터 2개월", "양도소득과세표준", "양도일이 속하는 반기의 말일부터 2개월", "양도일이 속하는 달의 말일부터 3개월"],
     keywordMode: "ALL",
   },
   {

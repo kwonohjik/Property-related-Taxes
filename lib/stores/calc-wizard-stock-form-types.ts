@@ -36,14 +36,16 @@ import type { TaxedGiftDirection } from "@/lib/tax-engine/stock-transfer/types/s
 // ============================================================
 
 /**
- * 상장 환산 기준시가 산정 방식 — 배타적 4상태 (계획서 Q-2 3안).
+ * 상장 환산 기준시가 산정 방식 — 배타적 5상태 (계획서 Q-2 3안 + ST-15 「양도일만」).
  * 값 이름은 엔진 boolean과 1:1로 읽히도록 골랐다.
  */
 export type AcquisitionStdMode =
   | "monthly_avg"
   | "halt_acquisition"
   | "post_listing"
-  | "halt_transfer";
+  | "halt_transfer"
+  /** 양도일만 거래정지 — 분모만 보충평가. `halt_transfer`(양·취 모두)의 뜻은 그대로다 */
+  | "halt_transfer_only";
 
 export interface StockTransferFormData
   extends StockRelatedPartyFormSlice, StockSplitAcqFields, StockFacilityFormSlice {
@@ -84,7 +86,6 @@ export interface StockTransferFormData
   // ── 회사 분류 ──
   isSmallMediumEnterprise: boolean;
   isMidsizeEnterprise: boolean;
-  isListedSmallShareholder: boolean;
   isVentureCompany: boolean;     // 3중 패턴 default: false
   isKOTCTrading: boolean;        // 3중 패턴 default: false
   // F-15·F-16 (default "0"), F-09/F-10/F-14/F-23 판정 기준일 override (2026-05-19)
@@ -98,6 +99,8 @@ export interface StockTransferFormData
    * 3중 패턴 default: true (기존 동작 유지).
    */
   isOnMarketTransaction: boolean;
+  /** 주식의 포괄적 교환·이전(매수청구권 행사 포함)으로 양도 — 비대주주 장외 상장만(§94①3 가목 2) 단서). 기본 false */
+  isComprehensiveShareExchange: boolean;
 
   // ── 거래 일자·수량 ──
   acquisitionDate: string;       // "YYYY-MM-DD"
@@ -302,7 +305,7 @@ export interface StockTransferFormData
    */
   listingStdInputMode: "direct" | "daily";
   /**
-   * 상장 환산의 «기준시가 산정 방식» — **배타적 4상태**.
+   * 상장 환산의 «기준시가 산정 방식» — **배타적 5상태**.
    *
    * 종전에는 boolean 3개(`acquiredBeforeListing`·`tradingHaltAtTransfer`·
    * `tradingHaltAtAcquisition`)의 조합이었다. 조합 중 둘은 **법령상 양립 불가**라
@@ -314,6 +317,7 @@ export interface StockTransferFormData
    *
    *   post_listing     → acquiredBeforeListing     (§165⑤ 취득 후 상장)
    *   halt_transfer    → tradingHaltAtTransfer     (§165③ 양도일 정지 — **분모까지** 대체)
+   *   halt_transfer_only → tradingHaltAtTransfer + tradingHaltTransferOnly (양도일만 — 분모만 대체)
    *   halt_acquisition → tradingHaltAtAcquisition  (§165③ 취득일 정지 — 분자만)
    *   monthly_avg      → 셋 다 false               (일반 §176의2②1호)
    */
@@ -366,6 +370,8 @@ export interface StockTransferFormData
   filingViolation: "none" | "under_report" | "non_report";  // 3중 패턴 default: "none" — 가산세 게이트
   isFraudulent: boolean;                 // 3중 패턴 default: false
   isInternationalTransaction: boolean;   // 3중 패턴 default: false
+  /** 「결정할 것을 미리 알고 신고」 — §48②2호·3호라목 감면 배제. 무신고일 때만 전송한다 */
+  lateFilingNotified: boolean;           // 3중 패턴 default: false
 
   // ── 확정신고 기납부세액 정산 (소득세법 §111③) — **신고 단위** ──
   //
@@ -392,6 +398,13 @@ export interface StockTransferFormData
   paymentDeadline: string;
   /** 실제 납부일 "YYYY-MM-DD" — 미입력 시 오늘 기준 */
   actualPaymentDate: string;
+  /** 신고불성실가산세 직접 입력(Q-12) — 켜면 금액이 자동 계산을 대신한다. 3중 패턴 default: false */
+  filingPenaltyManual: boolean;
+  /** 직접 입력 금액(원). 빈값 ≠ 0 — 켜고 비우면 ⑧이 막는다 */
+  filingPenaltyManualAmount: string;
+  /** 납부지연가산세 직접 입력. 3중 패턴 default: false */
+  latePaymentPenaltyManual: boolean;
+  latePaymentPenaltyManualAmount: string;
 
   // ── §103① 기본공제 그룹 ──
   realEstateGroupBasicDeductionUsed: string;  // 3중 패턴 default: "0"
@@ -559,8 +572,7 @@ export interface StockTransferFormData
 
   /**
    * 경정청구 실제 양도 입력 방식 (PR-7b) — "global" = 종목 공통 단가(현행) · "per_holding" = 종목별 실제 양도.
-   * **선택은 2027.1.1. 이후 출국 + 과세 구분이 1호뿐일 때만** 열린다. 2호 과세 종목이 있거나 구분이 둘 이상이면 종목별만 쓸 수 있고
-   * 2026 이전 출국은 전역만 쓴다 — 실제 쓰이는 모드는 `previewExitTaxActualMode`(엔진 분류 helper)가 정한다. 3중 패턴 default "global".
+   * **선택은 과세 구분이 1호뿐일 때만** 열린다(2026 이전 출국 포함). 2호 과세 종목이 있거나 구분이 둘 이상이면 종목별만 쓸 수 있다 — 실제 쓰이는 모드는 `previewExitTaxActualMode`(엔진 분류 helper)가 정한다. 3중 패턴 default "global".
    */
   etActualTransferMode: "global" | "per_holding";
 

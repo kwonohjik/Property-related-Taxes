@@ -5,6 +5,7 @@
  * DeemedGiftCalculator 오케스트레이터가 import.
  */
 
+import { bargainListedExclusionNotice } from "@/lib/tax-engine/inheritance-gift-2028";
 import type { DeemedGiftType } from "@/lib/tax-engine/gift-deemed/types";
 import { DEEMED_TYPE_META } from "@/lib/calc/gift-deemed-type-meta";
 import { CurrencyInput } from "@/components/calc/inputs/CurrencyInput";
@@ -328,6 +329,7 @@ function InsuranceFields({ form, set }: { form: DeemedFormState; set: SetFn }) {
 }
 
 function BargainFields({ form, set }: { form: DeemedFormState; set: SetFn }) {
+  const listedExclusionNotice = bargainListedExclusionNotice(form.bargRelated, form.bargExcluded, form.giftDate);
   return (
     <ToneCard tone="emerald" bodyClassName="space-y-3">
       <div className="flex justify-end">
@@ -379,6 +381,11 @@ function BargainFields({ form, set }: { form: DeemedFormState; set: SetFn }) {
         title="과세제외 거래 (§35③)"
         description="법인세법 §52② 시가 해당·거래소 상장 시가거래 등"
       />
+      {listedExclusionNotice && (
+        <p className="text-caption text-amber-700 dark:text-amber-300" data-testid="barg-excluded-2028">
+          {listedExclusionNotice}
+        </p>
+      )}
     </ToneCard>
   );
 }

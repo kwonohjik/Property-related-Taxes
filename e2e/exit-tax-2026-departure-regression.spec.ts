@@ -7,7 +7,10 @@
  *
  * 2027.1.1. 이후 출국분에 국외주식(§94①3다)·§118의11 1호/2호 세율이 추가된다. 그 era 분기가
  * 들어가도 **2026.12.31. 이전 출국은 화면·세액이 종전 그대로**여야 한다(D-2 — 새 요소는 era에서만 마운트).
- * 이 spec은 개정 전 화면의 기준선이다 — U1 이후에도 **수정 없이 통과**해야 한다.
+ * X1-A~D는 개정 전 화면의 기준선이다.
+ *
+ * 예외(ST-66 · 사용자 결정 Q-16): 실제 양도 「종목 공통 / 종목별」 선택은 2026 이전 출국에도 연다.
+ * 기본값은 종목 공통이라 X1-A~D의 입력·세액은 같고, 종목별 경로는 X1-E가 본다.
  *
  * ## 시료 (교재 사례 갑 — `exit-tax-textbook-departure-2026.anchor.test.ts`)
  *
@@ -65,16 +68,8 @@ async function reachHoldingCard(page: Page, departure: [string, string, string])
   await page.getByRole("button", { name: "+ 종목 추가" }).click();
 }
 
-/**
- * 코스닥 A 1건을 채우고 3단계 → 결과.
- * `actual: true`면 3단계에서 실양도일(2027-03-01)·실양도 1주당 단가(45,000)를 넣는다.
- */
-async function reachResult(
-  page: Page,
-  departure: [string, string, string],
-  actual = false,
-  foreignTax?: string,
-) {
+/** 코스닥 A 1건(10,000주 · 취득 10,000 · 시가 50,000)을 채우고 3단계 진입 */
+async function reachStep3(page: Page, departure: [string, string, string]) {
   await reachHoldingCard(page, departure);
   await page.getByPlaceholder("종목명 입력").first().fill("코스닥 A");
   await page.locator(MARKET_BUTTONS, { hasText: "코스닥" }).click();
@@ -85,6 +80,19 @@ async function reachResult(
   await page.getByRole("button", { name: /^다음/ }).click();
 
   await expect(page.getByText("실양도 정보 — 경정청구용")).toBeVisible({ timeout: 10_000 });
+}
+
+/**
+ * 3단계 → 결과.
+ * `actual: true`면 3단계에서 실양도일(2027-03-01)·실양도 1주당 단가(45,000)를 넣는다.
+ */
+async function reachResult(
+  page: Page,
+  departure: [string, string, string],
+  actual = false,
+  foreignTax?: string,
+) {
+  await reachStep3(page, departure);
   if (actual) {
     await fillDate(page, 0, "2027", "03", "01"); // 실양도일 — 이 단계의 유일한 DateInput
     await page
@@ -172,4 +180,44 @@ test("X1-D 2026-09-01: 외국납부세액 30,000,000 화면 입력 → 요청 bo
   await expect(
     page.locator('div.flex:has(> span:text-matches("^경정 후 최종세액"))').first(),
   ).toContainText("41,875,000");
+});
+
+test("X1-E 2026-09-01: 「종목별로 입력」 → 1,000주만 45,000 양도 → 조정공제 1,250,000 · body actualTransfer · 전역 키 없음", async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  const bodies: string[] = [];
+  page.on("request", (req) => {
+    if (req.method() === "POST" && req.url().includes("/api/calc/stock-transfer")) {
+      bodies.push(req.postData() ?? "");
+    }
+  });
+  await reachStep3(page, ["2026", "09", "01"]);
+
+  const mode = page.locator('input[name="etActualTransferMode"]');
+  await expect(page.locator('input[name="etActualTransferMode"][value="global"]')).toBeChecked();
+  await expect(mode).toHaveCount(2);
+  await expect(page.getByText(/전량, 같은 1주당 단가로 양도한 경우에만 맞습니다/)).toBeVisible();
+
+  await page.locator('input[name="etActualTransferMode"][value="per_holding"]').check();
+  await page.getByRole("switch", { name: /코스닥 A.*실제 양도함/ }).click();
+  await page.getByPlaceholder("양도한 주식 수 (주)").fill("1000");
+  await page.getByPlaceholder("1주당 원화 양도가").fill("45000");
+  await page.getByRole("button", { name: "결과 보기" }).click();
+  await expect(page.getByText("산출세액 계산 (§118의10~§118의11)")).toBeVisible({ timeout: 60_000 });
+
+  // (397,500,000 − 5,000,000) × 25% − 15,000,000 = 83,125,000 → 조정공제 84,375,000 − 83,125,000
+  await expect(
+    rowOf(page, "조정공제 (§118의12①) = 산출세액 − (과세표준 − 실제 양도 하락분 합)에 대한 산출세액"),
+  ).toContainText("1,250,000");
+  await expect(
+    page.locator('div.flex:has(> span:text-matches("^경정 후 최종세액"))').first(),
+  ).toContainText("83,125,000");
+  await expect(page.getByTestId("exit-actual-transfer-result")).not.toContainText("1호");
+
+  const body = JSON.parse(bodies[bodies.length - 1]);
+  expect(body.holdings[0].actualTransfer).toEqual({ shareCount: 1000, pricePerShare: 45000 });
+  for (const k of ["actualTransferDate", "actualTransferPricePerShare", "foreignTaxPaid"]) {
+    expect(body).not.toHaveProperty(k);
+  }
 });

@@ -12,6 +12,7 @@
  */
 
 import type { StockTransferFormData } from "@/lib/stores/calc-wizard-stock-form";
+import { isLotsModeForm } from "./stock-acquisition-cause";
 
 type InputModeSlice = Pick<
   StockTransferFormData,
@@ -36,4 +37,22 @@ export function effectiveAcquisitionActualInputMode(
 ): NonNullable<StockTransferFormData["acquisitionActualInputMode"]> {
   if (isSplitLotsMode(form)) return "per_share";
   return form.acquisitionActualInputMode || "per_share";
+}
+
+/**
+ * 지금 화면에서 쓰는 취득가액 칸 — ④ 전송과 ⑧ 검증이 함께 쓴다.
+ * 방식을 바꿔도 저장값은 남으므로(되돌리면 다시 보인다), 여기서 고른 칸만 읽는다.
+ */
+export function acquisitionPriceSourceOf(
+  form: InputModeSlice & Pick<StockTransferFormData, "acquisitionMode">,
+): "lots" | "per_share" | "total" | "sample" | "estimated" {
+  if (isLotsModeForm(form)) return "lots";
+  if (form.acquisitionMode === "sale_case") return "sample";
+  if (form.acquisitionMode === "estimated") return "estimated";
+  return effectiveAcquisitionActualInputMode(form);
+}
+
+/** 매수 건 칸이 2단계에 있는 일자별 다건 — 분할은 1단계에 있다. ⑧은 칸이 있는 단계에서 매수 건을 검사한다 */
+export function isLotsInStep2Form(form: Parameters<typeof acquisitionPriceSourceOf>[0]): boolean {
+  return !isSplitLotsMode(form) && acquisitionPriceSourceOf(form) === "lots";
 }

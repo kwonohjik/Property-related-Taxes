@@ -6,12 +6,14 @@
  *   · 기한 3개월(상속개시일부터) → 2025.1.1. 개정: 상속개시일이 속하는 달의 말일부터 6개월(외국 주소 상속인 9개월)
  *   · 2021.12.28. 개정 부칙 제3조: 시행 당시 3개월이 지나지 않은 차량(2021.10.1. 이후 상속)을 시행 이후 말소등록하면 적용
  *   · 2024.12.31. 개정 부칙 제2조: 시행 당시 6개월(9개월)이 지나지 않은 상속(2024.7.1. 이후, 외국 주소 상속인은 2024.4.1. 이후)에도 적용
+ *   · 2026.12.31. 개정 부칙 제5조: 외국에 주소를 둔 「피상속인」도 9개월 (acquisition-overseas-inheritance.ts)
  * 기간은 지방세기본법 §23 → 민법으로 세고, 말일이 토요일·공휴일이면 다음 날까지다(민법 §161).
  *
  * 시행령이 「자동차」로 한정하므로 자동차가 아닌 차량은 대상이 아니다. 차령 기준(자동차등록령 §31②)에는 이륜자동차가 없다.
  */
 import { deadlineEnd, monthEndPeriodEnd, periodEndFromMonths } from "./civil-period";
 import { ACQUISITION_NON_REALTY as L } from "./legal-codes";
+import { hasOverseasAddressForDeadline } from "./acquisition-overseas-inheritance";
 import type { AcquisitionTaxInput } from "./types/acquisition.types";
 import { format, parseISO } from "./utc-date";
 
@@ -43,7 +45,7 @@ export function inheritedVehicleExemptOptions(p: { propertyType: string; acquisi
 }
 
 type ExemptInput = Pick<AcquisitionTaxInput, "propertyType" | "acquisitionCause"> &
-  Partial<Pick<AcquisitionTaxInput, "nonRealtyKind" | "inheritedVehicleExempt" | "vehicleDeregistrationDate" | "hasOverseasHeir" | "balancePaymentDate" | "contractDate">>;
+  Partial<Pick<AcquisitionTaxInput, "nonRealtyKind" | "inheritedVehicleExempt" | "vehicleDeregistrationDate" | "hasOverseasHeir" | "hasOverseasDecedent" | "balancePaymentDate" | "contractDate">>;
 
 const chosen = (i: ExemptInput) =>
   inheritedVehicleExemptOptions(i).find((o) => o === i.inheritedVehicleExempt);
@@ -63,11 +65,11 @@ export function inheritedVehicleExemptIssue(i: ExemptInput): string | null {
 }
 
 /** 2호 말소등록 기한. 적용 전 상속이면 null */
-export function inheritedVehicleDeregistrationDeadline(from: string, overseasHeir: boolean): { end: string; rule: string } | null {
+export function inheritedVehicleDeregistrationDeadline(from: string, overseas: boolean): { end: string; rule: string } | null {
   const date = parseISO(from);
   const toText = (d: Date) => format(deadlineEnd(d).end, "yyyy-MM-dd");
-  if (from >= (overseasHeir ? NINE_MONTHS_INHERITED_FROM : SIX_MONTHS_INHERITED_FROM)) {
-    const months = overseasHeir ? 9 : 6;
+  if (from >= (overseas ? NINE_MONTHS_INHERITED_FROM : SIX_MONTHS_INHERITED_FROM)) {
+    const months = overseas ? 9 : 6;
     return { end: toText(monthEndPeriodEnd(date, months)), rule: `상속개시일이 속하는 달의 말일부터 ${months}개월` };
   }
   if (from >= ITEM2_INHERITED_FROM) return { end: toText(periodEndFromMonths(date, 3)), rule: "상속개시일부터 3개월" };
@@ -92,7 +94,7 @@ export function judgeInheritedVehicleExempt(i: ExemptInput, today: string): { is
     return result;
   }
 
-  const deadline = inheritedVehicleDeregistrationDeadline(from, i.hasOverseasHeir === true);
+  const deadline = inheritedVehicleDeregistrationDeadline(from, hasOverseasAddressForDeadline(i, from));
   const done = i.vehicleDeregistrationDate?.slice(0, 10);
   if (!deadline || (done !== undefined && done < ITEM2_FROM)) {
     return taxed("상속 뒤 폐차한 차량의 비과세는 2021.10.1. 이후 상속되어 2022.1.1. 이후 말소등록한 차량부터 적용됩니다 —");

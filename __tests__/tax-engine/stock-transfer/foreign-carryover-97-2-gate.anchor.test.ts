@@ -90,6 +90,22 @@ describe("G — 게이트", () => {
     expect(r.carryoverComparison).toBeUndefined();
   });
 
+  // ST-39 — 「계속 5년 이상」(소득세법 §118의2 · §118②1호 준용)의 경계. 50주 2.1억 · 증여자 12,000,000 · 수증 65,000,000
+  it.each([[5, "applied", 39_100_000], [4, undefined, 0]] as const)("G-10-2 거주 %i년 → 이월과세 %s · %i원", (years, outcome, tax) => {
+    const r = calculateStockTransferTax({
+      ...FOREIGN_CARRYOVER,
+      yearsResidentInKorea: years,
+      shareCount: 50,
+      perShareTransferPriceForeign: 2_800,
+      donorPerShareAcquisitionPriceForeign: 192,
+      perShareAcquisitionPriceForeign: 1_040,
+    });
+    expect(r.taxCategory === "not_liable").toBe(years < 5);
+    expect(r.incomeTax).toBe(tax); // (210,000,000 − 12,000,000 − 2,500,000) × 20%
+    expect(r.carryoverOutcome).toBe(outcome);
+    expect(r.carryoverComparison?.excludedTotalTax).toBe(years < 5 ? undefined : 28_500_000);
+  });
+
   it("G-11 승계 입력이 비어 직접 도달하면 0원 취득가액으로 계산하지 않고 대상에서 제외한다", () => {
     for (const patch of [
       { donorPerShareAcquisitionPriceForeign: undefined },

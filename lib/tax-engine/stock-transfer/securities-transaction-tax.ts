@@ -126,7 +126,11 @@ export function calcSecuritiesTransactionTax(
   transferPrice: number,
 ): SecuritiesTransactionTaxResult {
   const { marketType, isKOTCTrading, transferDate } = params;
-  const isOnMarket = params.isOnMarketTransaction ?? true; // 3중 패턴 default
+  // 상장 3시장의 `isKOTCTrading`은 ATS 거래다 — 조특법 §104의4가 증권거래세법 §8·농특세법 §5①5호에서 증권시장 거래로 본다.
+  // 그때 화면의 장내/장외 칸은 숨으므로 남아 있는 장외 값을 읽지 않는다.
+  const isListedAts =
+    isKOTCTrading && (marketType === "kospi" || marketType === "kosdaq" || marketType === "konex");
+  const isOnMarket = isListedAts || (params.isOnMarketTransaction ?? true); // 3중 패턴 default
 
   // 시설물이용권(회원권) — 이용권은 주권이 아니라 증권거래세가 없다. 주주회원권은 주권이라 아래 비상장 세율을 따른다.
   if (marketType === "other_asset" && params.otherAssetKind === "facility_right") {

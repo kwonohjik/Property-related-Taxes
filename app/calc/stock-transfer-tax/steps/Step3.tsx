@@ -9,21 +9,19 @@ import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
-import { CurrencyInput, parseAmount } from "@/components/calc/inputs/CurrencyInput";
+import { CurrencyInput } from "@/components/calc/inputs/CurrencyInput";
 import { DateInput } from "@/components/ui/date-input";
 import type { StockTransferFormData } from "@/lib/stores/calc-wizard-stock-store";
 import {
   isForeignOnlyFiling,
   resolveStockFilingType,
   resolvePreliminaryClause,
-  calcPreliminaryDeadline,
 } from "@/lib/calc/stock-filing-type";
+import { stockFormPreliminaryDeadline } from "@/lib/calc/stock-form-deadline";
 import {
   calcSecuritiesTransactionTax,
 } from "@/lib/tax-engine/stock-transfer/securities-transaction-tax";
-import {
-  calcTransferPriceSimple,
-} from "@/lib/tax-engine/stock-transfer/stock-transfer-exempt-result";
+import { computeFormTransferPrice } from "@/lib/calc/stock-form-transfer-price";
 import type { StockTransferInput } from "@/lib/tax-engine/stock-transfer/types/stock-transfer.types";
 import { SecuritiesTransactionTaxCard } from "@/components/calc/stock-transfer/SecuritiesTransactionTaxCard";
 import { isOtherAssetGroup } from "@/lib/calc/stock-other-asset-scope";
@@ -41,6 +39,10 @@ import {
   PenaltyDetailBlock,
   LatePaymentPenaltyBlock,
 } from "@/components/calc/stock-transfer/PenaltyDetailBlock";
+import { ManualPenaltyToggle } from "@/components/calc/stock-transfer/ManualPenaltyToggle";
+import { PenaltyUnitInfoCard } from "@/components/calc/stock-transfer/ManualPenaltyToggle";
+import { LateFilingRateSplitCard } from "@/components/calc/stock-transfer/ManualPenaltyToggle";
+import { isStockLateFilingRateSplit } from "@/lib/calc/stock-late-filing-validate";
 import { effectiveTransferDate } from "@/lib/calc/stock-effective-transfer-date";
 import { judgePrelimMultiPeriod } from "@/lib/calc/stock-prelim-multi-period";
 import { StockPrelimMultiPeriodNotice } from "@/components/calc/stock-transfer/StockPrelimMultiPeriodNotice";
@@ -116,13 +118,17 @@ export function Step3({ form, onChange, savedItems = [] }: Step3Props) {
       ),
     [filingType, savedItems, form],
   );
+  const lateFilingRateSplit = useMemo(() => isStockLateFilingRateSplit([form, ...savedItems]), [form, savedItems]);
 
-  /** 이 종목의 예정신고 기한 — 국외주식이면 `undefined`(대상 아님) */
-  const filingDeadline = useMemo(
-    () => calcPreliminaryDeadline(effTransferDate, form.marketType),
-    [effTransferDate, form.marketType],
-  );
-  const preliminaryClause = resolvePreliminaryClause(form.marketType);
+  /**
+   * 이 종목의 예정신고 기한 — 국외주식이면 `undefined`(대상 아님). 감면 판정과 같은 분류 기준이라
+   * §94② 주식은 §105①1호가 된다. 양도일이 아직 없으면 호는 시장 구분으로만 안내한다.
+   */
+  const preliminary = stockFormPreliminaryDeadline(form);
+  const filingDeadline = preliminary?.deadline;
+  const preliminaryClause = preliminary?.clause ?? resolvePreliminaryClause(form.marketType);
+  /** 2017.12.31. 이전 양도분의 §105①2호는 분기 단위(법률 제14389호 부칙 §8) */
+  const isQuarterBasis = effTransferDate !== "" && effTransferDate < "2018-01-01";
   /**
    * 🔴 G-24: 국외전출세(§118의9~§118의15)는 **신고·가산세 축이 다르다**.
    *
@@ -154,34 +160,10 @@ export function Step3({ form, onChange, savedItems = [] }: Step3Props) {
   /** §104①9호(비사업용토지 과다소유법인) 해당 — §104⑤ 후단 크로스 조정 칸의 축. */
   const clause9Applicable = isClause9Applicable(form);
 
-  // 증권거래세 미리보기 — 엔진 단일 진실 (dual-truth 해소 — feedback_ui_engine_dual_truth_avoidance)
-  // total/per_share/exchange 모드 모두 지원 (폼 default "total"에서 미리보기 안 뜨던 기존 갭 해소)
+  // 증권거래세 미리보기 — 양도가액은 사이드바와 같은 함수(분할이면 매도 건 합계), 세율은 엔진 함수
   const stxPreview = useMemo(() => {
-    // 폼 문자열 → 엔진 입력 부분 객체 (calcTransferPriceSimple에 필요한 필드만)
-    const priceMode = form.transferPriceMode || "actual";
-    const actualMode = form.transferActualInputMode || "total";
-    const partial: Pick<
-      StockTransferInput,
-      | "transferPriceMode"
-      | "transferActualInputMode"
-      | "transferTotalPrice"
-      | "perShareTransferPrice"
-      | "shareCount"
-      | "exchangePropertyValue"
-      | "exchangeDebtRelief"
-      | "exchangeCash"
-    > = {
-      transferPriceMode: priceMode,
-      transferActualInputMode: actualMode,
-      transferTotalPrice: parseAmount(form.transferTotalPrice),
-      perShareTransferPrice: parseAmount(form.perShareTransferPrice),
-      shareCount: parseInt(form.shareCount || "0", 10),
-      exchangePropertyValue: parseAmount(form.exchangePropertyValue),
-      exchangeDebtRelief: parseAmount(form.exchangeDebtRelief),
-      exchangeCash: parseAmount(form.exchangeCash),
-    };
-    const transferPrice = calcTransferPriceSimple(partial as StockTransferInput);
-    if (transferPrice <= 0) return null;
+    const transferPrice = computeFormTransferPrice(form);
+    if (transferPrice === null) return null;
 
     if (!form.marketType) return null; // 시장 유형 미선택 — 세율을 정할 수 없다
     const marketType = form.marketType as StockTransferInput["marketType"];
@@ -200,20 +182,7 @@ export function Step3({ form, onChange, savedItems = [] }: Step3Props) {
     // 표시 게이트: totalTax > 0 || warning
     if (stx.totalTax <= 0 && !stx.warning) return null;
     return { stx, transferPrice };
-  }, [
-    form.transferPriceMode,
-    form.transferActualInputMode,
-    form.transferTotalPrice,
-    form.perShareTransferPrice,
-    form.shareCount,
-    form.exchangePropertyValue,
-    form.exchangeDebtRelief,
-    form.exchangeCash,
-    form.marketType,
-    form.isKOTCTrading,
-    form.isOnMarketTransaction,
-    effTransferDate,
-  ]);
+  }, [form, effTransferDate]);
 
   const isDeadlineNear = useMemo(() => {
     if (!filingDeadline) return false;
@@ -456,7 +425,7 @@ export function Step3({ form, onChange, savedItems = [] }: Step3Props) {
                       description:
                         preliminaryClause === "105-1-1"
                           ? "양도일 속하는 달의 말일 + 2개월 (§105①1호)"
-                          : "양도일 속하는 반기 말일 + 2개월 (§105①2호)",
+                          : `양도일 속하는 ${isQuarterBasis ? "분기" : "반기"} 말일 + 2개월 (§105①2호)`,
                     },
                   ]),
               {
@@ -500,9 +469,11 @@ export function Step3({ form, onChange, savedItems = [] }: Step3Props) {
                 {preliminaryClause === "105-1-1"
                   ? "그 달의 말일 +2개월"
                   : `${
-                      new Date(effTransferDate).getUTCMonth() + 1 <= 6
-                        ? "상반기(1~6월)"
-                        : "하반기(7~12월)"
+                      isQuarterBasis
+                        ? `${Math.ceil((new Date(effTransferDate).getUTCMonth() + 1) / 3)}분기`
+                        : new Date(effTransferDate).getUTCMonth() + 1 <= 6
+                          ? "상반기(1~6월)"
+                          : "하반기(7~12월)"
                     } 말일 +2개월`}{" "}
                 = <strong>{displayDueDate(filingDeadline)}</strong>
               </p>
@@ -605,17 +576,7 @@ export function Step3({ form, onChange, savedItems = [] }: Step3Props) {
       <section>
         <SectionTitle n={4} title="가산세 (국세기본법 §47조의2·§47조의3·§47조의4)" />
         <div className="space-y-3">
-          {/* PR-3-c 신규 — 신고-단위 안내 카드 */}
-          <div className="rounded-lg border border-sky-200 bg-sky-50/60 px-4 py-3 text-xs text-sky-800 dark:text-sky-200 dark:bg-sky-950/40">
-            <p className="font-semibold mb-1">ⓘ 신고-단위 적용</p>
-            <p className="leading-relaxed text-sky-700 dark:text-sky-300">
-              가산세(국세기본법 §47조의2 무신고 / §47조의3 과소신고 / §47조의4 납부지연)는{" "}
-              <strong>신고서 1매 단위</strong>로 적용됩니다.
-              다종목 신고에서는 종목마다 매기지 않고 <strong>합산 결정세액에 한 번</strong> 산정하며,
-              국내·국외 종목이 섞여 있어도 같은 신고이므로 함께 계산됩니다(소득세법 §110① 확정신고).
-              신고축은 <strong>위반을 선언한 종목</strong>이 대표가 되므로 어느 종목에서 선언해도 같습니다.
-            </p>
-          </div>
+          <PenaltyUnitInfoCard />
 
           <FieldCard
             label="신고 위반 여부"
@@ -628,8 +589,14 @@ export function Step3({ form, onChange, savedItems = [] }: Step3Props) {
                 onChange({
                   filingViolation: v as "none" | "under_report" | "non_report",
                   // 신고 위반 해제 시 부정행위·국제거래 플래그도 함께 해제 (3중 패턴 일관성)
+                  // 신고불성실 직접 입력도 함께 비운다(Q-12). 납부지연 직접 입력은 위반과 무관해 남긴다.
                   ...(v === "none"
-                    ? { isFraudulent: false, isInternationalTransaction: false }
+                    ? {
+                        isFraudulent: false,
+                        isInternationalTransaction: false,
+                        filingPenaltyManual: false,
+                        filingPenaltyManualAmount: "",
+                      }
                     : {}),
                   // 무신고·정상신고에는 「당초 신고세액」이 없다 — 남겨 두면 가산세 기준금액을
                   // 줄여 **과소산정**된다(§47조의3① base). 축이 바뀔 때 값을 지운다.
@@ -653,7 +620,8 @@ export function Step3({ form, onChange, savedItems = [] }: Step3Props) {
                 {
                   value: "non_report",
                   label: "무신고 (국세기본법 §47조의2 ①2호)",
-                  description: "법정 신고기한까지 신고서 미제출 — 20% (부정행위 동반 시 40%/60%)",
+                  description:
+                    "법정 신고기한까지 신고서 미제출 — 20% (부정행위 동반 시 40%/60%). 기한 후 신고는 시기에 따라 감면됩니다",
                 },
               ]}
             />
@@ -687,6 +655,8 @@ export function Step3({ form, onChange, savedItems = [] }: Step3Props) {
               <div className="pt-2">
                 <PenaltyDetailBlock form={form} onChange={onChange} />
               </div>
+              {lateFilingRateSplit && <LateFilingRateSplitCard />}
+              <ManualPenaltyToggle kind="filing" form={form} onChange={onChange} />
             </>
           )}
 
@@ -696,8 +666,9 @@ export function Step3({ form, onChange, savedItems = [] }: Step3Props) {
             정상 신고 + 납부 지연이 가장 흔한 사안인데 종전에는 입력 경로가 아예 없었다.
             부동산 정본(`transfer-tax/steps/Step6.tsx`)도 같은 배치다.
           */}
-          <div className="pt-2 border-t border-border/50">
+          <div className="pt-2 border-t border-border/50 space-y-3">
             <LatePaymentPenaltyBlock form={form} onChange={onChange} />
+            <ManualPenaltyToggle kind="late" form={form} onChange={onChange} />
           </div>
         </div>
       </section>

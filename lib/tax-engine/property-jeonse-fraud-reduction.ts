@@ -1,5 +1,5 @@
 /**
- * 재산세 — 전세사기피해주택 경감 (지방세특례제한법 §36의4②)
+ * 재산세 — 전세사기피해주택 경감 (지방세특례제한법 §36의4③ · 2026년 과세분까지 ②)
  *
  *   전세사기피해자가 전세사기피해주택을 보유하고 있는 경우 재산세 납세의무가 최초로 성립하는 날부터 3년간
  *   전용면적 60㎡ 이하 재산세의 50%, 60㎡ 초과 25%를 경감한다.
@@ -14,7 +14,7 @@
  *   · 입력 누락은 불성립 + «확인 필요»(자동 추정·안분 금지). 다가구 일부 호는 계산하지 않고 고지.
  */
 
-import { PROPERTY, PROPERTY_CONST, PROPERTY_EXEMPT } from "./legal-codes";
+import { PROPERTY, PROPERTY_CONST, PROPERTY_EXEMPT, jeonseFraudPropertyArticle } from "./legal-codes";
 import { round2 } from "./area-utils";
 import { applyRateFraction } from "./tax-utils";
 import type { PropertyTaxInput, PropertyTaxResult } from "./types/property.types";
@@ -66,7 +66,8 @@ export function applyJeonseFraudPropertyReduction(
   }
 
   const warnings: string[] = [];
-  const legalBasis: string[] = [PROPERTY_EXEMPT.JEONSE_FRAUD_VICTIM_HOUSE];
+  const article = jeonseFraudPropertyArticle(args.taxYear);
+  const legalBasis: string[] = [article];
   const fail = (
     reason: string,
     echo: Partial<PropertyJeonseFraudReductionEcho> = {},
@@ -79,12 +80,12 @@ export function applyJeonseFraudPropertyReduction(
   const first = args.firstLiabilityYear;
   if (area == null || !Number.isFinite(area) || area <= 0) {
     return fail(
-      `전세사기피해주택 재산세 경감(${PROPERTY_EXEMPT.JEONSE_FRAUD_VICTIM_HOUSE})은 전용면적이 필요합니다 — 미입력이라 경감하지 않았습니다. 전용면적 60㎡ 이하 50%·초과 25%라서 추정하지 않습니다 · 확인 필요`,
+      `전세사기피해주택 재산세 경감(${article})은 전용면적이 필요합니다 — 미입력이라 경감하지 않았습니다. 전용면적 60㎡ 이하 50%·초과 25%라서 추정하지 않습니다 · 확인 필요`,
     );
   }
   if (first == null || !Number.isInteger(first)) {
     return fail(
-      `전세사기피해주택 재산세 경감(${PROPERTY_EXEMPT.JEONSE_FRAUD_VICTIM_HOUSE})은 재산세 납세의무가 최초로 성립한 과세기준일 연도가 필요합니다 — 미입력이라 경감하지 않았습니다 · 확인 필요`,
+      `전세사기피해주택 재산세 경감(${article})은 재산세 납세의무가 최초로 성립한 과세기준일 연도가 필요합니다 — 미입력이라 경감하지 않았습니다 · 확인 필요`,
       { exclusiveArea: round2(area) },
     );
   }
@@ -122,7 +123,7 @@ export function applyJeonseFraudPropertyReduction(
   const urbanAreaTax = args.urbanApplies ? reduceByPercent(args.urbanAreaTax, percent) : args.urbanAreaTax;
 
   warnings.push(
-    `전세사기피해주택 재산세 경감 적용 — 전용면적 ${areaR}㎡ ${areaR <= PROPERTY_CONST.JEONSE_FRAUD_PROPERTY_AREA_LIMIT ? "60㎡ 이하" : "60㎡ 초과"}라 ${percent}% 경감(${PROPERTY_EXEMPT.JEONSE_FRAUD_VICTIM_HOUSE}) · 경감기간 ${first}~${periodEnd}년분. ` +
+    `전세사기피해주택 재산세 경감 적용 — 전용면적 ${areaR}㎡ ${areaR <= PROPERTY_CONST.JEONSE_FRAUD_PROPERTY_AREA_LIMIT ? "60㎡ 이하" : "60㎡ 초과"}라 ${percent}% 경감(${article}) · 경감기간 ${first}~${periodEnd}년분. ` +
       `지방교육세는 경감 후 본세 기준입니다(${PROPERTY.LOCAL_EDUCATION_TAX}).`,
   );
   if (args.urbanApplies) {
@@ -280,7 +281,7 @@ export function chooseOneHouseSpecialOrReduction(
     legalBasis: [
       ...new Set([
         ...special.legalBasis,
-        PROPERTY_EXEMPT.JEONSE_FRAUD_VICTIM_HOUSE,
+        jeonseFraudPropertyArticle(taxYear),
         PROPERTY.ONE_HOUSE_SPECIAL_NO_DUPLICATE,
       ]),
     ],

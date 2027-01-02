@@ -13,6 +13,7 @@
 import type { StockTransferFormData } from "@/lib/stores/calc-wizard-stock-store";
 import { parseIntOrUndef, parseFloatOrUndef } from "./stock-transfer-tax-api-parse";
 import { effectiveSingleAcquisitionCause } from "./stock-acquisition-cause";
+import { isCarryoverExcludedBy94_2Form } from "./stock-transfer-section94-4-form";
 import { isForeignCarryoverForm } from "./stock-foreign-carryover";
 
 /**
@@ -25,7 +26,9 @@ export function isDonorConversionForm(form: StockTransferFormData): boolean {
     // 분할 모드에 남은 단건 원인은 입력이 아니다 — ④·⑧과 같은 leaf
     effectiveSingleAcquisitionCause(form) === "carryover_gift" &&
     (form.donorAcquisitionMethod || "actual") === "estimated" &&
-    (form.acquisitionMode || "actual") !== "estimated"
+    (form.acquisitionMode || "actual") !== "estimated" &&
+    // §94② 제4호는 이월과세 대상이 아니다 — 증여자 환산 자체가 없다
+    !isCarryoverExcludedBy94_2Form(form)
   );
 }
 
