@@ -5,5 +5,5 @@
  */
 export const STOCK_BLOCK_SHAREHOLDER = {
   /** 나누어 양도한 경우의 양도시기(합계액의 50% 이상이 양도되는 날)와 양도가액(실제 양도한 날의 가액) */
-  TRANSFER_TIMING_162_1_10: "소득세법 시행령 §162 ① 10호",
+  TRANSFER_TIMING_162_1_10: "소득세법 시행령 §162①10호",
 } as const;

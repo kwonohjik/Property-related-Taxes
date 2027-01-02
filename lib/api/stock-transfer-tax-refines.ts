@@ -45,6 +45,7 @@ import {
 import { refineHeldShares } from "./stock-transfer-tax-refines-held-shares";
 import { fullReductionMessage, isFullReduction } from "@/lib/calc/stock-capital-adjustment-check";
 import { BLOCK_SHAREHOLDER_CROSSING_GATE_FAILED } from "@/lib/tax-engine/stock-transfer/block-shareholder-gate";
+import { judgeBlockShareholderSaleDates } from "@/lib/tax-engine/stock-transfer/block-shareholder-gate";
 import { blockShareholderSaleTimings } from "@/lib/tax-engine/stock-transfer/block-shareholder-gate";
 import { judgeSplitSalePeriods, splitSalePeriodMessage } from "@/lib/calc/stock-split-sale-period-gate";
 import { stockDeadlineFactsOf } from "./stock-late-filing-refine";
@@ -356,7 +357,21 @@ export function addStockRefines(
       // 여기서 다시 쓰면 판정이 두 벌이 된다([[feedback_shared_predicate_argument_parity]]).
       const transferDate = toOptionalDate(data.transferDate);
       const firstDate = toOptionalDate(data.aggregationFirstTransferDate);
-      if (transferDate && firstDate) {
+      const dateConflict =
+        transferDate &&
+        judgeBlockShareholderSaleDates({
+          saleDates: data.transferLots?.length ? data.transferLots.map((l) => toOptionalDate(l.transferDate)) : [transferDate],
+          firstTransferDate: firstDate,
+          transferDate,
+        });
+      if (dateConflict) {
+        // ⑧과 같은 판정 — 날짜가 서로 맞지 않으면 요건을 판정하지 않고 막는다
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: dateConflict.code === "outside_window" ? ["transferLots", dateConflict.saleIndex, "transferDate"] : ["aggregationFirstTransferDate"],
+          message: dateConflict.message,
+        });
+      } else if (transferDate && firstDate) {
         const gate = judgeBlockShareholderGate({
           realEstateRatio: data.blockShareholderRealEstateRatio,
           ownershipRatio: data.blockShareholderOwnershipRatio,

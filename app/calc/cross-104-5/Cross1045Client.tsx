@@ -642,7 +642,7 @@ export function CrossResult({ result, realEstateResult }: { result: CrossCalcRes
           {(result.clause168_2Deducted ?? 0) > 0 && (
             <>
               <Row label="대주주로서 납부한 세액 차감 (영 §168②)" value={`-${won(result.clause168_2Deducted ?? 0)}`} />
-              <Row label="산출세액 (영 §168② 차감 후)" value={won(result.calculatedTax)} strong />
+              <Row label="산출세액 (영 §168② 차감 후 · 10원 미만 절사)" value={won(result.calculatedTax)} strong />
             </>
           )}
         </dl>

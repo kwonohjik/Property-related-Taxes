@@ -7,6 +7,10 @@
 import { describe, it, expect } from "vitest";
 import { addStockRefines, stockTransferInputSchema } from "@/lib/api/stock-transfer-tax-schema";
 import { effectiveTransferDate } from "@/lib/calc/stock-effective-transfer-date";
+import { asksBlockShareholderCrossingDate } from "@/lib/calc/stock-effective-transfer-date";
+import { isBlockShareholderCrossingDateMissing } from "@/lib/calc/stock-effective-transfer-date";
+import { buildOtherAssetCandidates, extractTaxYear } from "@/lib/calc/cross-104-5-history";
+import { buildStockAggregateSession, selectStockAggregateCandidates } from "@/lib/calc/stock-aggregate-entry";
 import { recalcOtherAsset } from "@/lib/calc/cross-104-5-recalc";
 import { stockFbLotSaleEra } from "@/lib/calc/stock-family-business-lots";
 import { stockFormPreliminaryDeadline } from "@/lib/calc/stock-form-deadline";
@@ -87,6 +91,27 @@ describe("양도시기 = 누적 양도가 50% 이상이 된 날", () => {
     expect((await calc(f)).calculatedTax).toBe(194_010_000);
   });
 
+  describe("세율표도 50% 도달일의 해로 고른다", () => {
+    // 과세표준 = 주식수 × 10,000원 − 2,500,000
+    it.each([
+      ["2022-11-10 매도 → 2023-02-10 도달 (누진공제 19,940,000)", "2022-11-10", 20_000, "2023-02-10", {}, 55_110_000],
+      ["같은 시료의 비사업용 토지 과다보유 (9호 +10%p)", "2022-11-10", 20_000, "2023-02-10", { nblRatioOfCorpAssets: "60" }, 74_860_000],
+      ["2020-11-10 매도 → 2021-02-10 도달 (45% 구간)", "2020-11-10", 250_000, "2021-02-10", { totalIssuedShares: "1000000" }, 1_058_475_000],
+    ] as const)("%s", async (_, sale, shares, crossing, o, tax) => {
+      const f = block([[sale, shares]], crossing, {
+        filingDate: `${Number(crossing.slice(0, 4)) + 1}-05-31`,
+        acquisitionLots: [{ id: "a", acquisitionDate: "2018-01-02", acquisitionCause: "purchase", shareCount: String(shares), perShareAcquisitionPrice: "10000" }],
+        ...o,
+      } as F);
+      expect(fe8(f)).toEqual([]);
+      const r = await calc(f);
+      expect(r.calculatedTax).toBe(tax);
+      // 같은 주식을 도달일에 팔았다고 적은 계산과 같다
+      const same = await calc({ ...f, transferLots: sales([crossing, shares]), aggregationFirstTransferDate: crossing });
+      expect(same.calculatedTax).toBe(tax);
+    });
+  });
+
   it("TC4 앞 회차에 대주주로서 낸 세액은 한 번 뺀다 (영 §168②)", async () => {
     const f = block(TC3, "2027-02-10", { priorMajorShareholderTax: "59500000" });
     expect((await calc(f)).calculatedTax).toBe(134_510_000);
@@ -141,6 +166,72 @@ describe("요건과 필수 입력", () => {
   it("TC11 다목이 아닌 분할 — 남아 있는 도달일을 읽지 않는다", () => {
     expect(effectiveTransferDate(block(TC1, "2026-03-20", { isQualifyingBlockShareholder: false }))).toBe("2026-01-15");
   });
+});
+
+describe("합산하는 날짜의 정합 (영 §158② 소급 3년)", () => {
+  const BUY = (shares: string): F => ({
+    acquisitionLots: [{ id: "a", acquisitionDate: "2018-01-02", acquisitionCause: "purchase", shareCount: shares, perShareAcquisitionPrice: "10000" }] as F["acquisitionLots"],
+  });
+  const LAST: Sale = ["2026-03-20", 50_000];
+  const at8 = (f: StockTransferFormData) => fe8(f).map((e) => e.field);
+  /** ⑧·⑫가 같은 문구로 막고 route도 세액을 내지 않는다 */
+  const blockedAt = async (f: StockTransferFormData, field: string) => {
+    expect(at8(f)).toEqual([field]);
+    expect(fe12(f)).toEqual(fe8(f).map((e) => e.message));
+    await expect(calc(f)).rejects.toThrow("route 400");
+  };
+
+  it("D1 3년보다 앞선 매도 건은 최초 양도일을 늦게 적어도 막는다", async () => {
+    await blockedAt(block([["2022-01-15", 30_000], LAST], "2026-03-20", { ...BUY("80000"), cumulativeTransferRatio: "50", aggregationFirstTransferDate: "2026-03-20" }), "transferLots[0].transferDate");
+    await blockedAt(block([["2022-01-15", 30_000], ["2026-03-20", 25_000]], "2026-03-20", { aggregationFirstTransferDate: "2026-03-20" }), "transferLots[0].transferDate");
+  });
+  it("D2 최초 양도일을 2022년으로 적어도 같은 매도 건을 가리킨다 · 매도 건 순서와 무관", async () => {
+    await blockedAt(block([["2022-01-15", 30_000], LAST], "2026-03-20", BUY("80000")), "transferLots[0].transferDate");
+    await blockedAt(block([LAST, ["2022-01-15", 30_000]], "2026-03-20", { ...BUY("80000"), isHeavyRealEstateForRate: true }), "transferLots[1].transferDate");
+  });
+  it("D3 그 매도 건을 빼면 2026년 몫만 계산한다", async () => {
+    const f = block([LAST], "2026-03-20", { ...BUY("80000"), cumulativeTransferRatio: "50" });
+    expect(fe8(f)).toEqual([]);
+    expect((await calc(f)).calculatedTax).toBe(173_060_000); // 497,500,000 × 40% − 25,940,000
+  });
+  it("D4 정확히 3년 전 매도는 합산하고 하루 앞서면 막는다", async () => {
+    expect(fe8(block([["2023-03-20", 30_000], LAST], "2026-03-20", BUY("80000")))).toEqual([]);
+    expect(fe12(block([["2023-03-20", 30_000], LAST], "2026-03-20", BUY("80000")))).toEqual([]);
+    await blockedAt(block([["2023-03-19", 30_000], LAST], "2026-03-20", BUY("80000")), "transferLots[0].transferDate");
+  });
+  it("D5 최초 양도일이 실제 매도일보다 늦으면 그 칸을 가리켜 막는다 — 분할·단일·일자별 다건", async () => {
+    const late: F = { aggregationFirstTransferDate: "2026-03-20" };
+    await blockedAt(block(TC1, "2026-03-20", late), "aggregationFirstTransferDate");
+    const single: F = { ...late, lotsMode: "single", transferDate: "2026-03-10", acquisitionDate: "2018-01-02", shareCount: "30000", perShareAcquisitionPrice: "10000", perShareTransferPrice: "20000", transferLots: [] };
+    await blockedAt(block(TC1, "", single), "aggregationFirstTransferDate");
+    await blockedAt(block(TC1, "", { ...single, acquisitionActualInputMode: "lots" }), "aggregationFirstTransferDate");
+  });
+  it("D6 도달일이 합산기간 최초 양도일보다 앞서면 도달일 칸을 가리켜 막는다", () => {
+    expect(at8(block(TC1, "2025-12-01"))).toEqual(["blockShareholderCrossingDate"]);
+    expect(at8(block(TC1, "2026-01-15"))).toEqual([]); // 첫 매도에서 바로 50%가 된 경우
+  });
+  it("D7 다목을 끄면 남은 날짜를 보지 않는다", () => {
+    expect(at8(block(TC1, "2025-12-01", { isQualifyingBlockShareholder: false, aggregationFirstTransferDate: "2026-03-20" }))).toEqual([]);
+  });
+});
+
+describe("다목 칸이 화면에 보일 때만 50% 도달일을 묻는다", () => {
+  it.each(["kospi", "kosdaq", "konex", "unlisted"] as const)("기타자산에서 %s로 바꿔도 다목 카드가 보인다 — 도달일을 적었으면 막히지 않는다", (marketType) => {
+    const f = { ...block(TC1, "2026-03-20", { marketType: "other_asset" }), marketType };
+    expect(asksBlockShareholderCrossingDate(f)).toBe(true);
+    expect(fe8(f)).toEqual([]);
+    expect(effectiveTransferDate(f)).toBe("2026-03-20");
+  });
+  it.each([
+    ["국외주식", { marketType: "foreign_stock" }],
+    ["국외전출세", { marketType: "exit_tax" }],
+    ["회원권", { marketType: "other_asset", otherAssetKind: "facility_right" }],
+  ] as [string, F][])("%s — 남은 다목 입력을 읽지 않는다", (_n, o) => {
+    expect(isBlockShareholderCrossingDateMissing(block(TC1, "", o))).toBe(false);
+    expect(effectiveTransferDate(block(TC1, "2026-03-20", o))).toBe("2026-01-15");
+    expect(at(block(TC1, "", o))).not.toContain("blockShareholderCrossingDate");
+  });
+  const at = (f: StockTransferFormData) => validateStep1(f).map((e) => e.field);
 });
 
 describe("50%를 넘긴 뒤의 추가 양도 — 확인 필요", () => {
@@ -221,5 +312,35 @@ describe("이력", () => {
     expect(effectiveTransferDate(restored)).toBe("2026-01-15");
     expect(fe8(restored).map((e) => e.field)).toEqual(["blockShareholderCrossingDate"]);
     await expect(recalcOtherAsset(rec(old, {}))).rejects.toThrow("누적 양도가 50% 이상이 된 날");
+  });
+
+  describe("과세연도와 순서는 50% 도달일을 따른다", () => {
+    const OA = { basicDeductionGroup: "real_estate_and_other_asset" };
+    const named = (id: string, name: string, input: F) => ({ ...rec({ ...input, securityName: name }, OA), id });
+    const split = (list: Sale[], crossing: string) => named("split", "분할", block(list, crossing));
+
+    it.each([
+      ["다른 과점주주가 다음 해에 50%를 채움", [["2026-11-10", 30_000]]],
+      ["매도 건을 늦은 날짜부터 적음", [["2027-02-10", 25_000], ["2026-11-10", 30_000]]],
+    ] as [string, Sale[]][])("%s → 2027년", (_n, list) => {
+      const r = split(list, "2027-02-10");
+      expect(extractTaxYear(r)).toBe(2027);
+      expect(buildOtherAssetCandidates([r])[0].taxYear).toBe(2027);
+      const multi = rec({ __multiStock: true, items: [r.inputData] } as never, { items: [OA] });
+      expect(extractTaxYear(multi)).toBe(2027);
+      const y = (id: string, transferDate: string) => named(id, id, majorForm({ transferDate }));
+      const why = Object.fromEntries(
+        selectStockAggregateCandidates([r, y("y26", "2026-12-01"), y("y27", "2027-03-01")], r).map((c) => [c.record.id, c.disabledReason]),
+      );
+      expect(why).toEqual({ split: null, y26: "2026년 (과세연도 불일치)", y27: null });
+    });
+    it("합산 순서(§103②)도 엔진에 보내는 양도일과 같은 날로 정한다", () => {
+      const s = buildStockAggregateSession([split([["2026-01-15", 30_000]], "2026-04-10"), named("b", "단건", majorForm({ transferDate: "2026-03-01" }))]);
+      expect([...s.savedItems, s.formData].map((f) => f.securityName)).toEqual(["단건", "분할"]);
+    });
+    it("50% 도달일 칸이 없는 옛 분할 이력은 첫 매도일의 해다", () => {
+      expect(extractTaxYear(split(TC1, ""))).toBe(2026);
+      expect(extractTaxYear(rec({}, {}))).toBeNull();
+    });
   });
 });

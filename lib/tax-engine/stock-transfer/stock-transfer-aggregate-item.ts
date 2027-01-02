@@ -83,6 +83,7 @@ export function createAggregateItemProcessor(ctx: {
       const parts = offsetParts[i];
       const split = r.lotMatchingDetail
         ? resolveSplitRateResult(taxBaseAfterDeduction, r.lotMatchingDetail, r.taxCategory, smeFlag(input), {
+            transferDate: input.transferDate,
             clause1Settlement: r.preDeemedLotsDetail?.clause1?.settlement,
             // 종목 간 통산에 참여한 혼합 종목만 통산 후 군별 금액을 쓴다
             partsAfterOffset: parts && { short: parts[0].incomeAfter, long: parts[1].incomeAfter },

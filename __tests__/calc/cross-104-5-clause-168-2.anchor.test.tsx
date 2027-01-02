@@ -108,12 +108,22 @@ describe("영 §168② 차감 — 부동산과의 §104⑤ 합산", () => {
     expect(c).not.toHaveProperty("clause168_2Deducted");
     expect(c.calculatedTax).toBe(55_110_000);
   });
+  it("단순합은 주식 계산기가 낸 세액으로 더한다 — 차감액이 10원 단위가 아니어도 차이 0", async () => {
+    const r = await callStockTransferTaxAPI(block("1,234,567"));
+    expect(r.calculatedTax).toBe(53_875_430); // 55,110,000 − 1,234,567 = 53,875,433 → 10원 미만 절사
+    const c = await alone(r);
+    expect([c.calculatedTax, c.currentSum, c.difference]).toEqual([53_875_430, 53_875_430, 0]);
+  });
+  it("차감이 없으면 단순합은 종전 그대로다(절사하지 않는다)", async () => {
+    const side = { ...ZERO, taxBase: 129_500_001, clause1TaxBase: 129_500_001, clause1Tax: 29_885_003, clause2Tax: 29_885_003 };
+    expect((await callCross1045API({ taxYear: 2026, realEstate: ZERO, otherAsset: side })).currentSum).toBe(29_885_003);
+  });
   it("화면 — 채택 금액(차감 전) · 차감 · 산출세액을 함께 보인다. 차감이 없으면 두 줄이 없다", async () => {
     const withCredit = await alone(await callStockTransferTaxAPI(block("10,000,000")));
     const a = render(<CrossResult result={withCredit} />).container.textContent ?? "";
     expect(a).toContain("2호 · 55,110,000");
     expect(a).toContain("대주주로서 납부한 세액 차감 (영 §168②)-10,000,000");
-    expect(a).toContain("산출세액 (영 §168② 차감 후)45,110,000");
+    expect(a).toContain("산출세액 (영 §168② 차감 후 · 10원 미만 절사)45,110,000");
     cleanup();
     const b = render(<CrossResult result={await alone(await callStockTransferTaxAPI(block("")))} />).container.textContent ?? "";
     expect(b).not.toContain("§168②");

@@ -13,11 +13,11 @@
  */
 
 import type { StockTransferFormData } from "@/lib/stores/calc-wizard-stock-form";
+import { isBlockShareholderInputShown, type OtherAssetScopeForm } from "./stock-other-asset-scope";
 
-export type EffectiveTransferDateFields = Pick<StockTransferFormData, "transferDate"> &
-  Partial<
-    Pick<StockTransferFormData, "lotsMode" | "transferLots" | "isQualifyingBlockShareholder" | "blockShareholderCrossingDate">
-  >;
+export type EffectiveTransferDateFields = Pick<StockTransferFormData, "transferDate" | "marketType"> &
+  Partial<OtherAssetScopeForm> &
+  Partial<Pick<StockTransferFormData, "lotsMode" | "transferLots" | "blockShareholderCrossingDate">>;
 
 /** 가장 이른 매도 건의 일자 — 없으면 빈 값 */
 export function earliestSaleDate(lots: readonly { transferDate: string }[] | undefined): string {
@@ -29,16 +29,18 @@ export function earliestSaleDate(lots: readonly { transferDate: string }[] | und
   );
 }
 
-/** 「누적 양도가 50% 이상이 된 날」을 묻는 입력인가 — 분할 모드의 다목 */
+/** 「누적 양도가 50% 이상이 된 날」을 묻는 입력인가 — 분할 모드에서 다목 칸이 화면에 보일 때 */
 export function asksBlockShareholderCrossingDate(
-  form: Pick<EffectiveTransferDateFields, "lotsMode" | "isQualifyingBlockShareholder">,
+  form: Pick<EffectiveTransferDateFields, "lotsMode" | "marketType" | "otherAssetKind" | "isQualifyingBlockShareholder">,
 ): boolean {
-  return form.lotsMode === "split" && form.isQualifyingBlockShareholder === true;
+  if (form.lotsMode !== "split" || !form.isQualifyingBlockShareholder) return false;
+  // 다목이 켜져 있으면 라목 여부는 표시를 바꾸지 않는다
+  return isBlockShareholderInputShown({ ...form, isQualifyingBlockShareholder: true, isHeavyRealEstateForRate: false });
 }
 
 /** 물어야 하는데 비어 있는가 — ⑧과 이력 재계산이 막는다 */
 export function isBlockShareholderCrossingDateMissing(
-  form: Pick<EffectiveTransferDateFields, "lotsMode" | "isQualifyingBlockShareholder" | "blockShareholderCrossingDate">,
+  form: Parameters<typeof asksBlockShareholderCrossingDate>[0] & Pick<EffectiveTransferDateFields, "blockShareholderCrossingDate">,
 ): boolean {
   return asksBlockShareholderCrossingDate(form) && !form.blockShareholderCrossingDate;
 }

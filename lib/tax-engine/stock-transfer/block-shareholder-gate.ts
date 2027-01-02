@@ -97,10 +97,59 @@ export function isWithinAggregationWindow(
   if (!firstTransferDate) return false;
   // 「**최초로** 양도하는 날」이 최종 양도일보다 뒤일 수는 없다 — 입력 오류를 통과시키지 않는다.
   if (firstTransferDate.getTime() > transferDate.getTime()) return false;
+  // 「소급해 3년 내」 — 정확히 3년 전 당일은 창 **안**이다(경계 포함).
+  return firstTransferDate.getTime() >= aggregationWindowStart(transferDate).getTime();
+}
+
+/** 영 §158② 합산 창의 첫날 — 양도일부터 소급 3년이 되는 날 */
+function aggregationWindowStart(transferDate: Date): Date {
   const limit = new Date(transferDate);
   limit.setUTCFullYear(limit.getUTCFullYear() - BLOCK_SHAREHOLDER_AGGREGATION_YEARS);
-  // 「소급해 3년 내」 — 정확히 3년 전 당일은 창 **안**이다(경계 포함).
-  return firstTransferDate.getTime() >= limit.getTime();
+  return limit;
+}
+
+export type BlockShareholderSaleDateConflict =
+  | { code: "outside_window"; /** 가장 이른 매도 건의 순번 */ saleIndex: number; message: string }
+  | { code: "first_after_sale"; message: string };
+
+/**
+ * 다목 계산에 담은 매도 건과 날짜가 영 §158②와 맞는가 — ⑧·⑫ 공용. 맞지 않으면 요건을 판정하지 않고 막는다.
+ *
+ * · 양도일부터 소급 3년보다 앞선 매도는 합산 대상이 아니라 도달일로 모을 수 없다(영 §162①10호는 §158②의 경우에만 적용된다)
+ * · 「합산하는 기간 중 최초로 양도하는 날」이 실제 매도일보다 늦을 수는 없다
+ */
+export function judgeBlockShareholderSaleDates(facts: {
+  saleDates: readonly (Date | undefined)[];
+  firstTransferDate: Date | undefined;
+  transferDate: Date;
+}): BlockShareholderSaleDateConflict | undefined {
+  let saleIndex = -1;
+  let earliest: Date | undefined;
+  facts.saleDates.forEach((d, i) => {
+    if (!d || Number.isNaN(d.getTime()) || (earliest && d >= earliest)) return;
+    earliest = d;
+    saleIndex = i;
+  });
+  if (!earliest || Number.isNaN(facts.transferDate.getTime())) return undefined;
+  const day = (d: Date) => d.toISOString().slice(0, 10);
+  if (earliest < aggregationWindowStart(facts.transferDate)) {
+    return {
+      code: "outside_window",
+      saleIndex,
+      message:
+        `매도 건(${day(earliest)})이 누적 양도가 50% 이상이 된 날(${day(facts.transferDate)})부터 소급 3년보다 앞서 ` +
+        "합산하지 않습니다 — 이 매도 건은 빼고 따로 계산하세요 (소득세법 시행령 §158②)",
+    };
+  }
+  if (facts.firstTransferDate && earliest < facts.firstTransferDate) {
+    return {
+      code: "first_after_sale",
+      message:
+        `「합산기간 최초 양도일」이 실제 양도일(${day(earliest)})보다 늦습니다 — 합산하는 기간에 가장 먼저 양도한 날을 ` +
+        "입력하세요 (소득세법 시행령 §158②)",
+    };
+  }
+  return undefined;
 }
 
 /**

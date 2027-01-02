@@ -35,6 +35,7 @@ import { effectiveTransferDate } from "@/lib/calc/stock-effective-transfer-date"
 import { earliestSaleDate } from "@/lib/calc/stock-effective-transfer-date";
 import { isBlockShareholderCrossingDateMissing } from "@/lib/calc/stock-effective-transfer-date";
 import { BLOCK_SHAREHOLDER_CROSSING_DATE_REQUIRED } from "@/lib/calc/stock-effective-transfer-date";
+import { blockShareholderDateConflict } from "@/lib/calc/stock-block-shareholder-dates";
 import { BLOCK_SHAREHOLDER_CROSSING_GATE_FAILED } from "@/lib/tax-engine/stock-transfer/block-shareholder-gate";
 import { holdingRatioErrors } from "./stock-transfer-tax-validate-major";
 import { majorShareholderErrors } from "./stock-transfer-tax-validate-major";
@@ -485,6 +486,8 @@ export function validateStep1Domestic(form: StockTransferFormData): StockValidat
     if (isBlockShareholderCrossingDateMissing(form)) {
       errors.push({ field: "blockShareholderCrossingDate", message: BLOCK_SHAREHOLDER_CROSSING_DATE_REQUIRED, severity: "error" });
     }
+    const dateConflict = blockShareholderDateConflict(form);
+    if (dateConflict) errors.push({ ...dateConflict, severity: "error" });
 
     /**
      * 영 §158② 기신고분 합산 축 — **음수·비수치 차단**.
@@ -521,7 +524,8 @@ export function validateStep1Domestic(form: StockTransferFormData): StockValidat
     const firstDate = form.aggregationFirstTransferDate
       ? new Date(form.aggregationFirstTransferDate)
       : undefined;
-    if (transferDate && !Number.isNaN(transferDate.getTime()) && firstDate) {
+    // 날짜가 서로 맞지 않으면 요건을 판정하지 않는다 — 고칠 칸은 위 오류가 가리킨다
+    if (!dateConflict && transferDate && !Number.isNaN(transferDate.getTime()) && firstDate) {
       const gate = judgeBlockShareholderGate({
         realEstateRatio: parseF(form.blockShareholderRealEstateRatio) * 0.01,
         ownershipRatio: parseF(form.blockShareholderOwnershipRatio) * 0.01,

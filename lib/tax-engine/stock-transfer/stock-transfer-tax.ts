@@ -482,7 +482,7 @@ export function calculateStockTransferTaxInternal(rawInput: StockTransferInput):
       lotMatchingDetail,
       classification.taxCategory,
       input.isSmallMediumEnterprise,
-      { clause1Settlement: lotClause1Settlement, basicDeduction, isExempt: classification.isExempt },
+      { transferDate: input.transferDate, clause1Settlement: lotClause1Settlement, basicDeduction, isExempt: classification.isExempt },
     );
     rateResult = split.rate;
     // 섞인 종목은 단기분이 순이익으로 남아 30%가 실제로 쓰였을 때만 적는다(혼합이면 세율 echo가 0, 단기분만 남으면 0.3)

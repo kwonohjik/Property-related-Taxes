@@ -55,10 +55,21 @@ describe("50% 도달일 칸", () => {
   });
   it("도달 뒤에 처음 팔았으면 확인 필요를 알린다", () => {
     const text = /50%를 넘긴 뒤 판 주식의 양도시기는 확인 필요입니다/;
-    renderBlock({ blockShareholderCrossingDate: "2026-01-10" });
+    renderBlock({ blockShareholderCrossingDate: "2026-01-10", aggregationFirstTransferDate: "2025-06-01" });
     expect(screen.getByText(text)).toBeTruthy();
     cleanup();
     renderBlock({ blockShareholderCrossingDate: "2026-03-20" });
+    expect(screen.queryByText(text)).toBeNull();
+  });
+  it("본인 매도만으로 이미 50%가 넘었는데 도달일이 더 늦으면 확인하라고 안내한다", () => {
+    const text = /본인이 판 주식만으로 2026-03-20에 50% 이상입니다/;
+    renderBlock({ totalIssuedShares: "50,000", blockShareholderCrossingDate: "2026-05-10" });
+    expect(screen.getByText(text)).toBeTruthy();
+    cleanup();
+    renderBlock({ totalIssuedShares: "50,000", blockShareholderCrossingDate: "2026-03-20" });
+    expect(screen.queryByText(text)).toBeNull();
+    cleanup();
+    renderBlock({ totalIssuedShares: "50,001", blockShareholderCrossingDate: "2026-05-10" });
     expect(screen.queryByText(text)).toBeNull();
   });
   it("도달일 기준으로 요건이 안 맞으면 다목을 끄라고 안내한다", () => {
@@ -67,7 +78,43 @@ describe("50% 도달일 칸", () => {
   });
 });
 
+describe("날짜가 서로 맞지 않으면 「요건 충족」 대신 고칠 날짜를 알린다", () => {
+  const CONFLICT = "block-shareholder-date-conflict";
+  it.each([
+    ["매도 건보다 늦은 최초 양도일", { aggregationFirstTransferDate: "2026-03-20" }, "합산기간 최초 양도일"],
+    ["소급 3년보다 앞선 매도 건", { blockShareholderCrossingDate: "2029-02-01" }, "2026-01-15"],
+    ["최초 양도일보다 앞선 도달일", { blockShareholderCrossingDate: "2025-12-01" }, "누적 양도가 50% 이상이 된 날"],
+  ])("%s", (_n, o, text) => {
+    const { container } = renderBlock({ blockShareholderCrossingDate: "2026-03-20", ...o });
+    expect(screen.getByTestId(CONFLICT).textContent).toContain(text);
+    expect(container.textContent).not.toContain("다목 요건 충족");
+    expect(container.textContent).not.toContain("확인 필요입니다"); // 도달 뒤에 판 경우의 고지와 섞이지 않는다
+  });
+  it("맞으면 알리지 않는다 · 검증 오류가 가리키는 칸이 있다", () => {
+    const { container } = renderBlock({ blockShareholderCrossingDate: "2026-03-20" });
+    expect(screen.queryByTestId(CONFLICT)).toBeNull();
+    expect(container.textContent).toContain("다목 요건 충족");
+    expect(container.querySelector('[data-field="aggregationFirstTransferDate"]')).not.toBeNull();
+  });
+});
+
+describe("영 §162①10호 안내는 한 번만 나온다", () => {
+  it.each(["split", "single"] as const)("%s", (lotsMode) => {
+    const { container } = renderBlock({ lotsMode, transferDate: "2026-03-20" });
+    const t = container.textContent ?? "";
+    expect(t.match(/§162①10/g)).toHaveLength(1);
+    expect(t.match(/실제로 (판|양도한) 날의 가액/g)).toHaveLength(1);
+  });
+});
+
 describe("기신고 불러오기 — 누적 비율", () => {
+  it("앞 회차가 이번 첫 매도보다 늦으면 이번 첫 매도일이 합산기간 최초 양도일이다", () => {
+    const { onChange } = renderBlock({
+      transferLots: [{ id: "t0", transferDate: "2026-01-10", shareCount: "25000", perShareTransferPrice: "20000" }],
+    });
+    fireEvent.click(screen.getByText("모달 확인"));
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ aggregationFirstTransferDate: "2026-01-10" }));
+  });
   it("분할 모드의 당회차 주식수는 매도 건 수량의 합이다 (30,000 + 25,000 = 55%)", () => {
     const { onChange } = renderBlock();
     fireEvent.click(screen.getByText("모달 확인"));

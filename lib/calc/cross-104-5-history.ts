@@ -7,7 +7,6 @@
  * 계산·네트워크는 하지 않는다 — 테스트 가능성을 위해 선별만 분리했다.
  */
 import type { CalculationRecord } from "@/lib/storage/types";
-import { extractStockTransferDate } from "@/lib/storage/title-generator";
 import { normalizeStockFormData } from "@/lib/stores/calc-wizard-stock-normalize";
 import type { StockTransferFormData } from "@/lib/stores/calc-wizard-stock-form";
 import type { StockTransferResult } from "@/lib/tax-engine/stock-transfer/types/stock-transfer.types";
@@ -37,7 +36,7 @@ export interface OtherAssetItem {
   index: number;
   /** 종목명, 없으면 「종목 n」 */
   label: string;
-  /** 분할 양도는 첫 매도일 */
+  /** 엔진에 보내는 양도일 — 분할 양도는 첫 매도일, 과점주주(다목)는 누적 양도가 50% 이상이 된 날 */
   transferDate: string;
 }
 
@@ -47,7 +46,7 @@ export interface OtherAssetItem {
  * 세 경로가 서로 다른 자리에 연도를 둔다(실측 — O-3):
  * - 부동산 **다자산**: `inputData.taxYear`(number, `__multiTransfer` 플래그 동반)
  * - 부동산 **단건**: `inputData.transferDate`("YYYY-MM-DD")
- * - **주식**: `extractStockTransferDate(inputData)` — `business-key.ts`가 이미 쓰는 함수
+ * - **주식**: `stockRecordTransferDate` — 엔진에 보내는 양도일
  */
 export function extractTaxYear(rec: CalculationRecord): number | null {
   const input = rec.inputData ?? {};
@@ -56,8 +55,8 @@ export function extractTaxYear(rec: CalculationRecord): number | null {
     return input.taxYear;
   }
   if (rec.taxType === "stock_transfer") {
-    const d = extractStockTransferDate(input);
-    return d ? Number(d.slice(0, 4)) : null;
+    const y = Number.parseInt(stockRecordTransferDate(rec), 10);
+    return Number.isFinite(y) ? y : null;
   }
   if (typeof input.transferDate === "string" && input.transferDate.length >= 4) {
     const y = Number(input.transferDate.slice(0, 4));
@@ -66,6 +65,15 @@ export function extractTaxYear(rec: CalculationRecord): number | null {
   // 최후 수단 — 다자산은 `taxLawVersion = String(taxYear)`로 저장한다.
   const v = Number(rec.taxLawVersion?.slice(0, 4));
   return Number.isFinite(v) ? v : null;
+}
+
+/**
+ * 주식 이력의 양도일 — 엔진에 보내는 날짜와 같은 leaf. 다종목은 대표(첫 종목). 없으면 빈 문자열.
+ * 이력 제목의 날짜(`extractStockTransferDate` — 마지막 매도 건)와 다를 수 있다: 과점주주(다목)의 분할 양도는 50% 도달일이다.
+ */
+export function stockRecordTransferDate(record: CalculationRecord): string {
+  const form = stockFormsOf(record)[0];
+  return form ? effectiveTransferDate(form) : "";
 }
 
 /** 부동산 후보 — `taxType === "transfer"` */
