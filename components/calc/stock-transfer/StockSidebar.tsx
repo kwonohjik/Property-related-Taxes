@@ -19,11 +19,11 @@ import { validateStepByIndex } from "@/lib/calc/stock-transfer-tax-validate";
 import { parseAmount } from "@/components/calc/inputs/CurrencyInput";
 import { perShareKrwPreview, totalKrwPreview } from "@/components/calc/foreign/krw-of";
 import { previewSplitAllocation } from "@/lib/calc/stock-split-preview";
+import { computeFormTransferPrice } from "@/lib/calc/stock-form-transfer-price";
 import { isLotsModeForm, isPreDeemedLotClause1On } from "@/lib/calc/stock-transfer-section94-4-form";
 import type { ExitTaxResult } from "@/lib/tax-engine/stock-transfer/types/exit-tax.types";
 import { isExitTaxFrom2027 } from "@/lib/tax-engine/data/exit-tax-2027-era";
 import { foreignDepartureValueKrw } from "@/lib/calc/stock-transfer-exit-tax-fx-preview";
-import type { StockTransferFormData } from "@/lib/stores/calc-wizard-stock-form";
 import { sumBasicDeductionByGroup } from "@/lib/tax-engine/stock-transfer/stock-basic-deduction-total";
 import { facilitySummaryRows } from "@/lib/calc/stock-facility-right-form";
 import { isFacilityRightForm } from "@/lib/calc/stock-facility-right-form";
@@ -51,41 +51,6 @@ const STEP_LABELS = ["자산·시장·대주주", "양도·취득가액", "필�
 
 /** 「가산세」 행 라벨 — 직접 입력(Q-12)이 섞이면 알린다. 값은 적용한 금액이다 */
 const penaltyLabel = (manual: unknown) => (manual ? "가산세 (직접 입력 포함)" : "가산세");
-
-/**
- * 폼 입력만으로 계산 가능한 양도가액 — **결과 도착 전 추정치**.
- *
- * 다종목 합산에서 확정 종목(`savedItems`)의 양도가액을 더할 때도 같은 함수를 쓴다.
- * (종전에는 이 로직이 `useMemo` 안에 인라인이라 편집 중 1건에만 적용됐다.)
- */
-function computeFormTransferPrice(f: StockTransferFormData): number | null {
-  if (f.lotsMode === "split") {
-    const lotSum = f.transferLots.reduce(
-      (s, l) => s + parseAmount(l.perShareTransferPrice) * parseInt(l.shareCount || "0", 10),
-      0,
-    );
-    return lotSum > 0 ? lotSum : null;
-  }
-  // single 모드 — transferActualInputMode 분기 (per_share / total)
-  const priceMode = f.transferPriceMode || "actual";
-  const actualMode = f.transferActualInputMode || "total"; // 3중 패턴 default
-  let transferPrice: number | null = null;
-  if (priceMode === "actual") {
-    if (actualMode === "total") {
-      const total = parseAmount(f.transferTotalPrice);
-      transferPrice = total > 0 ? total : null;
-    } else {
-      const perShare = parseAmount(f.perShareTransferPrice);
-      const count = parseInt(f.shareCount || "0", 10);
-      transferPrice = perShare > 0 && count > 0 ? perShare * count : null;
-    }
-  }
-  const exchangeTotal =
-    parseAmount(f.exchangePropertyValue) +
-    parseAmount(f.exchangeDebtRelief) +
-    parseAmount(f.exchangeCash);
-  return priceMode === "exchange" ? (exchangeTotal > 0 ? exchangeTotal : null) : transferPrice;
-}
 
 export function StockSidebar({
   currentStep,

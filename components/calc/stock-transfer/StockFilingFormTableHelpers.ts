@@ -8,6 +8,8 @@
 import { pushAssetAndCostRows } from "./StockFilingFormAssetCostRows";
 import { pushExitCreditRows, pushExitDeferralRows } from "./StockFilingFormExitRows";
 import { pushIncomeRows } from "./StockFilingFormIncomeRows";
+import { pushMixedRateBaseRows } from "./StockFilingFormRateRows";
+import { progressiveDeductionOf } from "./StockFilingFormRateRows";
 import { exitLocalTaxLabelNote } from "./StockFilingFormExitRows";
 import type { StockTransferResult } from "@/lib/tax-engine/stock-transfer/types/stock-transfer.types";
 import type { StockTransferAggregateResult } from "@/lib/tax-engine/stock-transfer/stock-transfer-tax";
@@ -29,6 +31,7 @@ import {
   isOtherAssetStock,
   filingDeadlineRow,
   lateFilingNoteSuffix,
+  isLongestHoldingShown,
 } from "./StockFilingFormLabels";
 
 // ── Props ──────────────────────────────────────────────────────
@@ -244,7 +247,7 @@ export function buildRows(
   //   §104①11가목2)만 준용), 종목마다 취득일이 달라 합계 열 하나로 대표시킬 수도 없다.
   //   어댑터가 0을 싣는 것을 그대로 찍으면 「0개월 보유」라는 **틀린 사실**이 인쇄된다.
   const holdingMonthsStr = (r: StockTransferResult) =>
-    isExitTaxCategory(r) ? "-" : `${r.holdingPeriodMonths}개월${r.lotHoldingMix === "mixed" ? " (최장)" : ""}`;
+    isExitTaxCategory(r) ? "-" : `${r.holdingPeriodMonths}개월${isLongestHoldingShown(r) ? " (최장)" : ""}`;
 
   // 기본공제 그룹 라벨
   //
@@ -320,6 +323,8 @@ export function buildRows(
     highlight: true,
     separatorAfter: true,
   });
+  // 22-1·22-2. 단기분 30%와 장기분 세율을 함께 쓴 종목이 있을 때만 — `StockFilingFormRateRows.ts`
+  const mixedRateRowCount = pushMixedRateBaseRows(rows, { result, val, filingItems });
 
   // ── [G] 세율·산출세액 (23~25) ─────────────────────────────────
 
@@ -367,9 +372,9 @@ export function buildRows(
           ? "§104①1호 → §55① 기본세율 / §104①9호 세율표"
           : "§55 / §104①11 가목2",
     values: val(
-      result.progressiveDeduction ?? null,
+      progressiveDeductionOf(result),
       () => null,
-      taxable((item) => item.progressiveDeduction ?? null),
+      taxable(progressiveDeductionOf),
     ),
     indent: true,
   });
@@ -645,6 +650,7 @@ export function buildRows(
     (hasForeignCredit ? 1 : 0) +
     (has168_2 ? 2 : 0) +
     (hasExemptColumn ? 1 : 0) +
+    mixedRateRowCount + // 22-1·22-2 — 실제 push 된 개수
     // §111③ 정산 3행 — 조건부 행을 추가할 때 여기에 항을 더하지 않으면 경고가 상시 발화해
     // 「진짜 행 누락」 신호가 죽는다(위 정정 2건이 그 실례다).
     (settlement ? 3 : 0) +

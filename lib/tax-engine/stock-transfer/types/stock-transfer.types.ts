@@ -765,7 +765,7 @@ export type StockTransferInput = {
   acquisitionLots?: AcquisitionLot[];
   /** 분할 매도 lot 배열 */
   transferLots?: TransferLot[];
-  /** 취득가 산정방법 — split 모드 필수 (specific=개별법, fifo=선입선출법, moving_avg=총평균법) */
+  /** 취득가 산정방법 — split 모드 필수 (specific=개별법, fifo=선입선출법, moving_avg=이동평균법) */
   costAllocationMethod?: "specific" | "fifo" | "moving_avg";
   /** 개별법(specific) 모드 사용자 명시 매칭 */
   specificMatchings?: SpecificMatching[];
@@ -1023,7 +1023,7 @@ export interface MatchedSubLot {
   isShortTerm: boolean;
   /** 양도가액 − 취득가액 (음수 가능 — 양도손실) */
   perLotGain: number;
-  /** sub-lot별 적용 세율 (단기 0.30 / 누진 / 단일 등) */
+  /** sub-lot 차익만 보고 고른 세율 — 실제 세율은 과세표준 합계로 정하므로 화면에 세율로 표시하지 않는다 */
   appliedRate: number;
   /** sub-lot별 산출세액 (절사 전, 비대주주 분기에서는 0 — 합산 단일 세율) */
   subLotTax: number;
@@ -1602,8 +1602,14 @@ export type StockTransferResult = StockLateFilingEcho & StockManualPenaltyEcho &
   taxBase: number;
 
   // 세율·세액
+  /** 단기분·장기분에 다른 세율이 적용된 종목은 0이다 — `mixedRateDetail`을 읽는다 */
   appliedRate: number;
   progressiveDeduction?: number;
+  /** 단기분·장기분에 다른 세율이 적용된 종목만 — 세율구분별 과세표준과 세액(10원 절사 전) */
+  mixedRateDetail?: {
+    short: { taxBase: number; rate: number; tax: number };
+    long: { taxBase: number; rate: number; progressiveDeduction: number; tax: number };
+  };
   /**
    * 양도소득 산출세액. **영 §168② 차감 «후»** 값이다 — 그 조항이
    * 「차감하여 계산한 금액을 **양도소득산출세액으로 한다**」로 산출세액 자체를 정의하기 때문이다.
@@ -1920,6 +1926,8 @@ export type StockTransferResult = StockLateFilingEcho & StockManualPenaltyEcho &
     priceInherited?: boolean;
     /** 채택한 계산의 취득가액이 환산취득가액이다 — 「증여받은 날의 평가액」이라고 쓰지 않는다 */
     acquisitionEstimated?: true;
+    /** 적용한 증여 건에서 증여받은 날부터 1년이 지나 판 주식(매수 건 번호는 0부터) — 그 몫은 증여받은 날 기준으로 계산했다. 없으면 싣지 않는다 */
+    afterOneYearSales?: { lotIndex: number; shares: number }[];
   };
 
   /**

@@ -20,7 +20,7 @@
  *    1. specific (개별법) — 매도 lot당 매수 lot 명시 매칭 (입증 가능 시)
  *    2. fifo (선입선출법) — lot.acquisitionDate ASC 순차 차감
  *    3. moving_avg (이동평균법) — 각 매도 시점까지 취득분으로 평균단가 재계산 [B-3].
- *       단가는 매도 시점별 이동평균, 보유기간(§104②)은 FIFO lot startDate (하이브리드).
+ *       단가는 매도 시점별 이동평균, 보유기간(§104②)은 FIFO lot 기산일 (하이브리드).
  *
  * 본 모듈은 helpers.ts의 calcHoldingPeriod()를 사용하지 않고 lot별 §104② 기산점을 자체 계산.
  * (single 모드는 stock-transfer-tax.ts에서 기존 calcHoldingPeriod() 사용 유지)
@@ -35,8 +35,6 @@ import type {
   LotMatchingDetail,
 } from "./types/stock-transfer.types";
 import { isHeldUnderOneYear } from "./stock-transfer-helpers";
-import { isStockCarryoverEra } from "../data/carryover-scope-era";
-import { isCarryoverRelationExcluded } from "../carryover-donor-death";
 import {
   addClause1,
   buildClause1Summary,
@@ -59,6 +57,7 @@ import {
   applySubLotRate,
   carryoverLotEcho,
   futureLotWarning,
+  resolveLotStartDate,
   shortfallWarning,
   type CarryoverExpenseAcc,
   type RemainingAcqLot,
@@ -67,49 +66,7 @@ import { createSaleLedger } from "./lot-sale-amount";
 import { matchMovingAvg } from "./lot-allocation-moving-avg";
 import type { LotCapitalCursor } from "./lot-capital-adjustments";
 
-// ============================================================
-// §104② lot별 기산점 결정
-// ============================================================
-
-/**
- * lot별 §104② 보유기간 기산일.
- * - purchase: lot.acquisitionDate
- * - inheritance: lot.decedentAcquisitionDate ?? lot.acquisitionDate (fallback은 validate에서 차단되어야 함)
- * - gift: lot.acquisitionDate (수증일 — §97의2① **미해당 선언**)
- * - carryover_gift: lot.donorAcquisitionDate (§104②2) — **2025.1.1. 이후 증여 + 1년 이내 양도**만
- * - merger_split: lot.preMergerAcquisitionDate ?? lot.acquisitionDate
- *
- * ⚠️ **1년 요건(§97의2① 괄호)은 여기서 판정하지 않는다.** lot 기산일은 매도 매칭 **전에**
- * 확정되므로 양도일이 정해지지 않았고, 하나의 매수 lot이 여러 매도 lot에 걸릴 수도 있다.
- * 생략해도 **세율 결과는 같다** — 「증여 후 1년 초과」면 수증일 기산으로도 이미 1년 이상이라
- * §104①11호가목**2)**이고, 증여자 취득일로 소급해도 역시 가목2)다. 요건을 넘든 못 넘든
- * 귀결이 같으므로 세율 축에서는 무해하다(단건 경로 `calcHoldingPeriod`는 양도일을 알므로 판정한다).
- * 필요경비 축은 실제로 갈리므로 `resolveLotAcquisitionPrice`가 `saleDate`를 받아 판정한다.
- *
- * 🔑 **관계 요건(ⓔ)은 여기서 판정한다**. 직계존비속 사망 괄호의 기준일은 **양도일**이라(2025.12.23. 개정 부칙 제7조)
- * `transferDate`를 받는다 — 분할 매도는 한 과세기간 안이므로(`stock-split-sale-period-gate`) 가장 이른 매도일로 충분하다.
- * 종전에는 연혁 게이트만 보고 배우자 사별·직계존비속 사망·관계 부적격을 흘려보내
- * **소급 기산이 그대로 적용**됐다(P-9 — 단건 경로에서 고친 P-6과 같은 결함).
- */
-export function resolveLotStartDate(lot: AcquisitionLot, transferDate: Date): Date {
-  switch (lot.acquisitionCause) {
-    case "inheritance":
-      return lot.decedentAcquisitionDate ?? lot.acquisitionDate;
-    case "merger_split":
-      return lot.preMergerAcquisitionDate ?? lot.acquisitionDate;
-    case "carryover_gift":
-      // §104②2 — 증여자 취득일. 게이트: 증여일 ≥ 2025-01-01 (부칙 법률 제20615호 §8) + 관계 요건.
-      return lot.donorAcquisitionDate &&
-        isStockCarryoverEra(lot.acquisitionDate) &&
-        !isCarryoverRelationExcluded(lot.donorRelation, lot.donorDeceased, transferDate)
-        ? lot.donorAcquisitionDate
-        : lot.acquisitionDate;
-    case "gift":
-    case "purchase":
-    default:
-      return lot.acquisitionDate;
-  }
-}
+export { resolveLotStartDate } from "./lot-allocation-common";
 
 // ============================================================
 // allocateLots — 산정방법별 매칭 엔진
@@ -163,15 +120,9 @@ export function allocateLots(
     };
   }
 
-  // 매수 lot에 §104② 기산일 + 잔여 수량 부착 — 관계 요건 기준일 = 가장 이른 매도일(같은 과세기간)
-  const earliestSaleDate = transferLots.reduce(
-    (min, t) => (t.transferDate < min ? t.transferDate : min),
-    transferLots[0].transferDate,
-  );
   const remainingAcqLots: RemainingAcqLot[] = acquisitionLots.map((lot) => ({
     ...lot,
     remaining: lot.shareCount,
-    startDate: resolveLotStartDate(lot, earliestSaleDate),
   }));
 
   let matched: MatchedSubLot[] = [];
@@ -189,7 +140,7 @@ export function allocateLots(
     }
     matched = matchSpecific(remainingAcqLots, transferLots, specificMatchings, isMajorAndNonSME, isSME, warnings, carryover, preDeemedClause1, clause1Acc, fbAcc, capital);
   } else if (method === "moving_avg") {
-    // [B-3] 진정 이동평균법 — 단가는 매도 시점 이동평균, 보유기간은 FIFO lot startDate
+    // [B-3] 진정 이동평균법 — 단가는 매도 시점 이동평균, 보유기간은 FIFO lot 기산일
     const r = matchMovingAvg(remainingAcqLots, transferLots, isMajorAndNonSME, isSME, warnings, carryover, preDeemedClause1, clause1Acc, fbAcc, capital);
     matched = r.matched;
     weightedAvgPerShare = r.finalMovingAvgPrice;
@@ -280,8 +231,9 @@ function matchSpecific(
     }
     acq.remaining -= m.shareCount;
     allocatedByTrn.set(trn.id ?? "", (allocatedByTrn.get(trn.id ?? "") ?? 0) + m.shareCount);
-    const holdingDays = differenceInDays(trn.transferDate, acq.startDate);
-    const isShortTerm = isHeldUnderOneYear(acq.startDate, trn.transferDate);
+    const startDate = resolveLotStartDate(acq, trn.transferDate);
+    const holdingDays = differenceInDays(trn.transferDate, startDate);
+    const isShortTerm = isHeldUnderOneYear(startDate, trn.transferDate);
     // §97의2①1호 — 이월과세 lot이면 증여자 취득단가로 승계한다(1년 요건은 **매도 시점** 기준).
     // 의제취득일 전 매수 lot 이면 max(① 의제일 현재, ② 실가+물가) (영 §176의2④ — 이월과세 seam 위)
     const sp = resolveSubLotBuyPrice(acq, trn, ctx);
@@ -297,7 +249,7 @@ function matchSpecific(
       saleDate: trn.transferDate,
       saleShares: m.shareCount,
       ...sale.echo,
-      acquisitionDate: acq.startDate,
+      acquisitionDate: startDate,
       buyShares: m.shareCount,
       perShareBuyPrice,
       ...(fbc ? { buyCost: fbc.buyCost } : {}),
@@ -369,8 +321,9 @@ function matchFifo(
       acq.remaining -= matchedShares;
       remainingSaleShares -= matchedShares;
 
-      const holdingDays = differenceInDays(trn.transferDate, acq.startDate);
-      const isShortTerm = isHeldUnderOneYear(acq.startDate, trn.transferDate);
+      const startDate = resolveLotStartDate(acq, trn.transferDate);
+      const holdingDays = differenceInDays(trn.transferDate, startDate);
+      const isShortTerm = isHeldUnderOneYear(startDate, trn.transferDate);
       // §97의2①1호 — 이월과세 lot 승계(1년 요건은 **매도 시점** 기준)
       const sp = resolveSubLotBuyPrice(acq, trn, ctx); // 의제 lot — max(①, ②)
       const fbc = fbSubLotCost(acq, matchedShares, trn.transferDate); // §97의2④ 가업 lot — 총액 정본
@@ -391,7 +344,7 @@ function matchFifo(
         saleDate: trn.transferDate,
         saleShares: matchedShares,
         ...sale.echo,
-        acquisitionDate: acq.startDate,
+        acquisitionDate: startDate,
         buyShares: matchedShares,
         perShareBuyPrice,
         ...(fbc ? { buyCost: fbc.buyCost } : {}),

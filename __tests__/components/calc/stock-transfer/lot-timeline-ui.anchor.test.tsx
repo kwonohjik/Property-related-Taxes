@@ -184,7 +184,7 @@ describe("신고서 — 혼합 종목", () => {
     expect(row(rows, "05.").stock0).toMatch(/개월 \(최장\)$/);
     expect(row(rows, "06.").stock0).toBe("일부 해당");
     expect(row(rows, "06.").stock1).toBe("해당");
-    expect(row(rows, "23-1.").stock0).toBe("단기·장기 혼합");
+    expect(row(rows, "23-1.").stock0).toBe("단기분 30% 그룹 · 장기분 20~25% 그룹");
   });
 
   it("단건 06행", async () => {

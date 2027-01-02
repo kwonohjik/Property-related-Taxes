@@ -9,7 +9,7 @@ import type { StockTransferResult } from "./types/stock-transfer.types";
 import { floorTen } from "./stock-transfer-helpers";
 import { applyStockTaxRate } from "./stock-transfer-rate-calc";
 import { finalizeStockTax } from "./stock-transfer-finalize";
-import { resolveSplitRateResult } from "./lot-allocation-tax";
+import { resolveSplitRateResult, syncMixedRateNote } from "./lot-allocation-tax";
 import { BASIC_DEDUCTION_LIMIT, type planBasicDeduction } from "./stock-transfer-aggregate-deduction";
 import { processOtherAssetItem } from "./stock-transfer-aggregate-other-asset";
 import type { runStockLossOffset } from "./stock-transfer-aggregate-loss-offset";
@@ -81,22 +81,25 @@ export function createAggregateItemProcessor(ctx: {
       //
       // ⚠️ 비과세 종목은 위에서 조기 반환하므로 여기 `r.isExempt`는 항상 false 다.
       const parts = offsetParts[i];
-      const rateResult = r.lotMatchingDetail
+      const split = r.lotMatchingDetail
         ? resolveSplitRateResult(taxBaseAfterDeduction, r.lotMatchingDetail, r.taxCategory, smeFlag(input), {
             clause1Settlement: r.preDeemedLotsDetail?.clause1?.settlement,
             // 종목 간 통산에 참여한 혼합 종목만 통산 후 군별 금액을 쓴다
             partsAfterOffset: parts && { short: parts[0].incomeAfter, long: parts[1].incomeAfter },
             basicDeduction: deductThis,
             shortDeduction: deductionPlan[i].short,
-          }).rate
-        : applyStockTaxRate(
-            taxBaseAfterDeduction,
-            r.taxCategory,
-            smeFlag(input),
-            r.isShortTermHolding,
-            input.transferDate,
-            r.isExempt, // 비과세 분기 산식 echo
-          );
+          })
+        : undefined;
+      const rateResult =
+        split?.rate ??
+        applyStockTaxRate(
+          taxBaseAfterDeduction,
+          r.taxCategory,
+          smeFlag(input),
+          r.isShortTermHolding,
+          input.transferDate,
+          r.isExempt, // 비과세 분기 산식 echo
+        );
       const newCalculatedTax = floorTen(rateResult.calculatedTax);
       majorProgressiveBases[i] = rateResult.majorProgressiveBase ?? 0;
       rawCalculatedTaxes[i] = rateResult.calculatedTax;
@@ -144,6 +147,9 @@ export function createAggregateItemProcessor(ctx: {
         taxBase: taxBaseAfterDeduction,
         appliedRate: rateResult.appliedRate,
         progressiveDeduction: rateResult.progressiveDeduction,
+        // 값이 없어도 적는다 — 통산으로 한쪽이 사라지면 `...r`의 단독 계산 값이 남는다
+        mixedRateDetail: rateResult.mixedRateDetail,
+        warnings: syncMixedRateNote(r.warnings, split?.mixedNote),
         // 통산·공제 뒤 과세표준이 0이면 종목 단독 계산의 값(같은 양도일 축)을 둔다
         majorFlatRate: taxBaseAfterDeduction > 0 ? rateResult.majorFlatRate : r.majorFlatRate,
         calculatedTax: newCalculatedTax,

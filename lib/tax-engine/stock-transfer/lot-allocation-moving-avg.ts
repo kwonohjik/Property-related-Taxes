@@ -29,6 +29,7 @@ import {
   applySubLotRate,
   carryoverLotEcho,
   futureLotWarning,
+  resolveLotStartDate,
   shortfallWarning,
   type CarryoverExpenseAcc,
   type RemainingAcqLot,
@@ -43,8 +44,8 @@ import {
  *
  * - 단가: 각 매도 시점까지 취득된(취득일 <= 매도일) lot의 잔고 가중평균(이동평균).
  *   매수 발생마다 갱신, 매도 시 그 시점 평균단가로 원가 차감(평균 보존).
- * - 보유기간(§104②): 단가와 독립 — FIFO lot.startDate로 단기/장기 판정(하이브리드).
- *   매도분이 여러 lot에 걸치면 sub-lot 분할(단가는 공통 이동평균, startDate는 lot별).
+ * - 보유기간(§104②): 단가와 독립 — FIFO lot 기산일로 단기/장기 판정(하이브리드).
+ *   매도분이 여러 lot에 걸치면 sub-lot 분할(단가는 공통 이동평균, 기산일은 lot별).
  * - 자본조정: 매도 직전에 커서를 전진시키고, 잔고에 이미 들어간 매수 건의 **단가**도 같은 발생으로 환산한다.
  *
  * @returns matched + finalMovingAvgPrice (echo용 — 최종 잔고 평균, 전량 매도 시 마지막 매도 단가)
@@ -169,8 +170,9 @@ export function matchMovingAvg(
       acq.remaining -= matchedShares;
       remainingSaleShares -= matchedShares;
 
-      const holdingDays = differenceInDays(trn.transferDate, acq.startDate);
-      const isShortTerm = isHeldUnderOneYear(acq.startDate, trn.transferDate);
+      const startDate = resolveLotStartDate(acq, trn.transferDate);
+      const holdingDays = differenceInDays(trn.transferDate, startDate);
+      const isShortTerm = isHeldUnderOneYear(startDate, trn.transferDate);
       /**
        * ①2호·①3호는 **FIFO 물량 트랙**을 따른다 — 「어느 증여분 주식을 팔았나」의 문제이지
        * 단가 평균과는 무관하다. 보유기간(§104②)을 FIFO lot으로 잡는 것과 같은 기준이다.
@@ -186,7 +188,7 @@ export function matchMovingAvg(
         saleDate: trn.transferDate,
         saleShares: matchedShares,
         ...sale.echo,
-        acquisitionDate: acq.startDate,
+        acquisitionDate: startDate,
         buyShares: matchedShares,
         perShareBuyPrice: movingAvgPrice, // 이동평균 공통
         holdingDays,

@@ -96,10 +96,9 @@ export function isStockCarryoverEligible(input: StockTransferInput): boolean {
 /**
  * **lot(split) 판** — sub-lot 하나의 취득단가를 정한다.
  *
- * 🔑 **1년 요건(§97의2① 괄호)은 「매도 시점」 기준이다.** lot의 기산일은 매도 매칭 **전에**
- * 확정되므로 lot만 보고는 판정할 수 없고, 하나의 매수 lot이 1년 경계를 사이에 둔 두 매도에
- * 걸릴 수도 있다 — 그때는 **sub-lot마다 답이 갈린다**(계획서 L-3).
- * 그래서 세율 축의 `resolveLotStartDate`와 달리 `saleDate`를 받는다.
+ * 🔑 **1년 요건(§97의2① 괄호)은 「매도 시점」 기준이다.** lot만 보고는 판정할 수 없고, 하나의
+ * 매수 lot이 1년 경계를 사이에 둔 두 매도에 걸릴 수도 있다 — 그때는 **sub-lot마다 답이 갈린다**(계획서 L-3).
+ * 그래서 `saleDate`를 받는다(세율 축의 `resolveLotStartDate`도 같다).
  *
  * 승계 조건을 못 넘으면 **수증 당시 평가액**(= lot 자신의 단가)으로 돌아간다.
  */

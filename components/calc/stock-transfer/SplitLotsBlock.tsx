@@ -52,7 +52,7 @@ import { isSplitAcqLotOn, splitAcqPerShareFromFields } from "@/lib/calc/stock-sp
 const COST_METHOD_HINT: Record<NonNullable<StockTransferFormData["costAllocationMethod"]>, string> = {
   specific: "매도 건 옆에서 어떤 매수 건에서 차감할지 명시 입력하세요 (납세자 입증 가능 시)",
   fifo: "매수 건이 매수일 오름차순으로 자동 정렬되어 매칭됩니다 (선입선출법)",
-  moving_avg: "전체 매수 건의 가중평균 단가를 사용합니다 (총평균법). 보유기간은 선입선출법 기준",
+  moving_avg: "매도 시점까지의 취득분으로 평균단가를 다시 계산합니다 (이동평균법). 보유기간은 선입선출법 기준",
 };
 
 export function SplitLotsBlock({ form, onChange }: SplitLotsBlockProps) {
@@ -160,13 +160,16 @@ export function SplitLotsBlock({ form, onChange }: SplitLotsBlockProps) {
     onChange({ specificMatchings: form.specificMatchings.filter((_, i) => i !== idx) });
   };
 
+  // 날짜를 함께 적는다 — 매도일 뒤에 산 매수 건은 배정할 수 없다(⑧)
+  const lotLabel = (kind: "매도" | "매수", idx: number, date: string | undefined) =>
+    idx < 0 ? "목록에 없음 — 다시 선택" : `${kind} #${idx + 1}${date ? ` · ${date}` : ""}`;
   const trnLotLabel = (id: string) => {
     const idx = form.transferLots.findIndex((l) => l.id === id);
-    return idx >= 0 ? `매도 #${idx + 1}` : id;
+    return lotLabel("매도", idx, form.transferLots[idx]?.transferDate);
   };
   const acqLotLabel = (id: string) => {
     const idx = form.acquisitionLots.findIndex((l) => l.id === id);
-    return idx >= 0 ? `매수 #${idx + 1}` : id;
+    return lotLabel("매수", idx, form.acquisitionLots[idx]?.acquisitionDate);
   };
 
   return (
@@ -267,7 +270,8 @@ export function SplitLotsBlock({ form, onChange }: SplitLotsBlockProps) {
         </p>
         {summary.weightedAvg !== null && (
           <p className="text-xs mt-1 text-sky-700 dark:text-sky-300">
-            가중평균 단가: <strong>{summary.weightedAvg.toLocaleString("ko-KR")}원</strong>
+            참고용 평균단가: <strong>{summary.weightedAvg.toLocaleString("ko-KR")}</strong>{" "}
+            — 실제 이동평균은 매도 순서·시점에 따라 달라질 수 있습니다 (정확한 값은 계산 결과 참조)
           </p>
         )}
       </div>
@@ -280,7 +284,7 @@ export function SplitLotsBlock({ form, onChange }: SplitLotsBlockProps) {
           options={[
             { value: "specific", label: "개별법", description: "매도 건과 매수 건을 사용자가 명시 매칭" },
             { value: "fifo", label: "선입선출법", description: "먼저 매수한 건부터 양도 (자동 매칭)" },
-            { value: "moving_avg", label: "이동평균법", description: "전체 매수 건 가중평균 (총평균법)" },
+            { value: "moving_avg", label: "이동평균법", description: "매도 시점까지 취득분으로 평균단가 재계산" },
           ]}
           layout="inline"
           tone="violet"
@@ -302,7 +306,7 @@ export function SplitLotsBlock({ form, onChange }: SplitLotsBlockProps) {
             <p className="text-xs text-fuchsia-700 dark:text-fuchsia-300">매칭 추가부터 시작하세요.</p>
           ) : (
             form.specificMatchings.map((m, idx) => (
-              <div key={idx} className="rounded border border-fuchsia-300 bg-white dark:bg-gray-900 p-2 grid grid-cols-1 md:grid-cols-4 gap-2 items-end">
+              <div key={idx} className="rounded border border-fuchsia-300 bg-white dark:bg-gray-900 p-2 grid grid-cols-1 md:grid-cols-2 gap-2 items-end">
                 <FieldCard label="매도 건">
                   <Select
                     value={m.transferLotId}
@@ -312,9 +316,9 @@ export function SplitLotsBlock({ form, onChange }: SplitLotsBlockProps) {
                       <SelectValue>{trnLotLabel(m.transferLotId)}</SelectValue>
                     </SelectTrigger>
                     <SelectContent>
-                      {form.transferLots.map((t, i) => (
+                      {form.transferLots.map((t) => (
                         <SelectItem key={t.id} value={t.id}>
-                          매도 #{i + 1}
+                          {trnLotLabel(t.id)}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -329,9 +333,9 @@ export function SplitLotsBlock({ form, onChange }: SplitLotsBlockProps) {
                       <SelectValue>{acqLotLabel(m.acquisitionLotId)}</SelectValue>
                     </SelectTrigger>
                     <SelectContent>
-                      {form.acquisitionLots.map((a, i) => (
+                      {form.acquisitionLots.map((a) => (
                         <SelectItem key={a.id} value={a.id}>
-                          매수 #{i + 1}
+                          {acqLotLabel(a.id)}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -349,7 +353,7 @@ export function SplitLotsBlock({ form, onChange }: SplitLotsBlockProps) {
                   variant="ghost"
                   size="sm"
                   onClick={() => deleteMatching(idx)}
-                  className="text-red-700 dark:text-red-400"
+                  className="justify-self-end text-red-700 dark:text-red-400"
                 >
                   <Trash2 className="h-4 w-4" />
                 </Button>

@@ -38,6 +38,12 @@ import { effectiveTransferDate } from "@/lib/calc/stock-effective-transfer-date"
 import { validateStockFamilyBusinessLots } from "./stock-transfer-tax-validate-family-business";
 import { validateSplitAcquisitionLots } from "./stock-transfer-tax-validate-split-acq";
 import { checkHeldSharesForm } from "./stock-held-shares-check";
+import { capitalAdjustmentRowErrors } from "./stock-capital-adjustment-check";
+import { hasUnknownSaleAllocation } from "@/lib/tax-engine/stock-transfer/lot-held-shares";
+import { UNKNOWN_SALE_ALLOCATION_MESSAGE } from "@/lib/tax-engine/stock-transfer/lot-held-shares";
+import { invalidAllocationMessages } from "@/lib/tax-engine/stock-transfer/lot-held-shares";
+import { splitOverAllocationMessage } from "@/lib/tax-engine/stock-transfer/lot-held-shares";
+import { splitShortfallMessage } from "@/lib/tax-engine/stock-transfer/lot-held-shares";
 import { isSplitLotsMode } from "./stock-transfer-input-mode";
 import { isSplitAcqLotOn } from "./stock-split-acquisition-form";
 import { judgeSplitSalePeriods, splitSalePeriodMessage, splitSalePeriodFacts } from "./stock-split-sale-period-gate";
@@ -325,18 +331,17 @@ export function validateStep1Domestic(form: StockTransferFormData): StockValidat
       if (v.code === "preliminary_period") continue;
       errors.push({ field: "transferLots", message: splitSalePeriodMessage(v), severity: "error" });
     }
+    // 자본조정 행이 덜 차면 아래 수량 검사도 그 행을 빼고 센다 — 원인을 먼저 알린다
+    (form.capitalAdjustments || []).forEach((adj, i) => errors.push(...capitalAdjustmentRowErrors(adj, i)));
     // 매도 ≤ 매수 — 자본조정이 있으면 증자분까지 파는 것이 정상이라 날짜별 보유 수량(엔진과 같은 커서)으로 본다
     const totalAcq = (form.acquisitionLots || []).reduce((s, l) => s + parseI(l.shareCount), 0);
     const totalTrn = (form.transferLots || []).reduce((s, l) => s + parseI(l.shareCount), 0);
-    const held = (form.capitalAdjustments || []).length > 0 ? checkHeldSharesForm(form) : undefined;
+    const check = checkHeldSharesForm(form);
+    const held = (form.capitalAdjustments || []).length > 0 ? check : undefined;
     if (held) {
       const first = held.shortfalls[0];
       if (first) {
-        errors.push({
-          field: "transferLots",
-          message: `총 매도 수량(${totalTrn})이 자본조정을 반영한 보유 수량을 초과합니다 — 매도 lot #${first.saleIndex + 1} 시점 보유 ${first.heldShares}주`,
-          severity: "error",
-        });
+        errors.push({ field: "transferLots", message: splitShortfallMessage(totalTrn, first), severity: "error" });
       }
     } else if (totalTrn > totalAcq) {
       errors.push({ field: "transferLots", message: `총 매도 수량(${totalTrn})이 총 매수 수량(${totalAcq})을 초과합니다`, severity: "error" });
@@ -344,6 +349,11 @@ export function validateStep1Domestic(form: StockTransferFormData): StockValidat
     // specific 매칭 검증
     const costMethod = form.costAllocationMethod || "fifo";
     if (costMethod === "specific") {
+      // 수량이 빈 배정은 ④가 싣지 않는다
+      const allocated = (form.specificMatchings || []).filter((m) => parseI(m.shareCount) > 0);
+      if (hasUnknownSaleAllocation(allocated, form.transferLots || [])) {
+        errors.push({ field: "specificMatchings", message: UNKNOWN_SALE_ALLOCATION_MESSAGE, severity: "error" });
+      }
       (form.transferLots || []).forEach((trn, i) => {
         const matchedSum = (form.specificMatchings || [])
           .filter((m) => m.transferLotId === trn.id)
@@ -356,14 +366,14 @@ export function validateStep1Domestic(form: StockTransferFormData): StockValidat
           });
         }
       });
+      // 매도일 뒤에 취득했거나 목록에 없는 매수 건 — 그 배정은 매칭에서 빠져 양도가액 일부만 과세된다
+      for (const message of invalidAllocationMessages(check.invalidAllocations, form.acquisitionLots || [], true)) {
+        errors.push({ field: "specificMatchings", message, severity: "error" });
+      }
       // 자본조정이 있으면 배정 수량은 매도 시점 주식수다 — 그 시점 잔여와 매도 건별로 대조한다
       for (const over of held?.overAllocations ?? []) {
         const i = (form.acquisitionLots || []).findIndex((l) => l.id === over.acquisitionLotId);
-        errors.push({
-          field: `specificMatchings`,
-          message: `매수 lot #${i + 1}에 배정한 수량(${over.allocated})이 매도 lot #${over.saleIndex + 1} 시점 보유 수량(${over.heldShares})을 초과합니다 (C-20b)`,
-          severity: "error",
-        });
+        errors.push({ field: "specificMatchings", message: splitOverAllocationMessage(i, over), severity: "error" });
       }
       (held ? [] : form.acquisitionLots || []).forEach((acq, i) => {
         const matchedSum = (form.specificMatchings || [])

@@ -13,6 +13,7 @@
 import type { StockTransferResult } from "@/lib/tax-engine/stock-transfer/types/stock-transfer.types";
 import { STOCK } from "@/lib/tax-engine/legal-codes/stock";
 import { resolveStockRateKey } from "@/lib/tax-engine/stock-transfer/stock-transfer-rate-calc";
+import { resolveMajorStockFlatRate } from "@/lib/tax-engine/stock-transfer/stock-major-rate-era";
 import type { StockLateFilingEcho } from "@/lib/tax-engine/stock-transfer/stock-late-filing";
 
 // ── 라벨 헬퍼 ─────────────────────────────────────────────────
@@ -71,9 +72,74 @@ export function exitProgressiveDeductionBasis(result: StockTransferResult): stri
   return "§118의11 → §104①11 가목2) 준용";
 }
 
-/** 단기·장기 매수 건이 섞였고 그 보유기간이 세율을 가르는 종목인가 (중소기업·비대주주는 섞여도 세율이 하나다) */
-export function isMixedRateHolding(r: StockTransferResult): boolean {
-  return r.lotHoldingMix === "mixed" && r.lotHoldingSplitsRate === true;
+const isMajorStock = (r: StockTransferResult) => r.taxCategory === "listed_major" || r.taxCategory === "unlisted_major";
+const wholePct = (rate: number) => `${Number((rate * 100).toFixed(1))}%`;
+
+/** 이익이 난 단기 행 — 그 행의 세율이 30%면 세율이 보유기간으로 갈리는 종목이다(옛 저장 결과 판별용) */
+const gainedShortRow = (r: StockTransferResult) => r.lotMatchingDetail?.matched.find((m) => m.isShortTerm && m.perLotGain > 0);
+
+/**
+ * 매수 건의 단기·장기 혼합 판정 — 신고서 05·06·23·23-1행과 합산 카드가 함께 쓴다.
+ * 엔진 echo(`lotHoldingMix`·`lotHoldingSplitsRate`)가 없는 옛 저장 결과는 매칭 행으로 정한다.
+ *
+ * - `mixed` 단기·장기 매수 건을 함께 팔았다
+ * - `splitsRate` 섞였고 그 보유기간이 세율을 가른다(중소기업·비대주주는 섞여도 세율이 하나다)
+ * - `twoRates` 단기분 30%와 장기분 세율을 실제로 함께 썼다(통산으로 한쪽이 사라지면 아니다)
+ */
+export function holdingMixOf(r: StockTransferResult): { mixed: boolean; splitsRate: boolean; twoRates: boolean } {
+  const matched = r.lotMatchingDetail?.matched ?? [];
+  const mixed = r.lotHoldingMix
+    ? r.lotHoldingMix === "mixed"
+    : matched.some((m) => m.isShortTerm) && matched.some((m) => !m.isShortTerm);
+  const noSingleRate = r.appliedRate === 0 && r.taxBase > 0;
+  const splitsRate =
+    mixed && (r.lotHoldingSplitsRate ?? (isMajorStock(r) && (noSingleRate || gainedShortRow(r)?.appliedRate === 0.3)));
+  return { mixed, splitsRate, twoRates: r.mixedRateDetail !== undefined || (splitsRate && noSingleRate) };
+}
+
+/** 단기·장기 매수 건이 섞였고 그 보유기간이 세율을 가르는 종목인가 */
+export const isMixedRateHolding = (r: StockTransferResult): boolean => holdingMixOf(r).splitsRate;
+
+/** 05행 「(최장)」 — 옛 저장 결과의 보유기간은 1단계 취득일로 잰 값일 수 있어 가장 오래 보유한 매칭 행과 같을 때만 붙인다 */
+export function isLongestHoldingShown(r: StockTransferResult): boolean {
+  if (!holdingMixOf(r).mixed) return false;
+  return r.lotHoldingMix !== undefined || r.holdingPeriodDays === Math.max(...r.lotMatchingDetail!.matched.map((m) => m.holdingDays));
+}
+
+/**
+ * 단기분 30%와 장기분 세율을 함께 쓴 종목이면 장기분 세율 문구를 돌려준다(아니면 undefined).
+ * `mixedRateDetail`이 없는 옛 저장 결과는 장기분 과세표준을 모르므로 세율을 범위로 적는다.
+ */
+function mixedLongRateText(r: StockTransferResult): string | undefined {
+  if (r.mixedRateDetail) return wholePct(r.mixedRateDetail.long.rate);
+  return holdingMixOf(r).twoRates ? longRateText(r) : undefined;
+}
+
+const longRateText = (r: StockTransferResult) => (r.majorFlatRate ? wholePct(r.majorFlatRate.rate) : "20~25%");
+
+/**
+ * 로트별 매칭 표의 「세율 구분」 열 — 그 행이 속한 세율 묶음. 세율은 묶음별 과세표준 합계에 한 번 적용하므로
+ * 행마다 세율을 고르지 않는다(엔진의 행 `appliedRate`는 로트 차익만 본 참고값이다).
+ */
+export function lotRateGroupLabels(r: StockTransferResult): { short: string; long: string } {
+  const same = (label: string) => ({ short: label, long: label });
+  if (r.isExempt) return same("-");
+  if (isClause9Category(r)) return same("§104①9호 세율(누진)");
+  if (isOtherAssetStock(r)) return same("기본세율(누진)");
+  if (!isMajorStock(r)) return same(r.appliedRate > 0 ? wholePct(r.appliedRate) : "-");
+
+  const matched = r.lotMatchingDetail?.matched ?? [];
+  if (r.lotHoldingSplitsRate === undefined) {
+    // 옛 저장 결과 — 이익이 난 단기 행의 세율로 중소기업인지 가른다. 그런 행이 없으면 단기 행은 정할 수 없다
+    const gained = gainedShortRow(r);
+    return { short: gained ? (gained.appliedRate === 0.3 ? "30%" : longRateText(r)) : "-", long: longRateText(r) };
+  }
+  // 장기분이 차손이라 단일세율 echo가 없어도 그 행의 세율 묶음은 양도 연도로 정해진다
+  const flat =
+    r.majorFlatRate ??
+    (matched[0] && resolveMajorStockFlatRate(new Date(matched[0].saleDate), !r.lotHoldingSplitsRate, false));
+  const long = flat ? wholePct(flat.rate) : "20~25%";
+  return { short: r.lotHoldingSplitsRate ? "30%" : long, long };
 }
 
 /**
@@ -86,6 +152,7 @@ export function isMixedRateHolding(r: StockTransferResult): boolean {
 export function rateGroupLabel(r: StockTransferResult): string {
   if (r.isExempt) return "비과세 (합산 제외)";
   // 매수 건이 단기·장기로 섞인 종목은 세율군이 하나가 아니다. 한 군만 남았으면(30%) 그 군으로 적는다
+  if (mixedLongRateText(r) !== undefined) return `단기분 30% 그룹 · 장기분 ${longRateText(r)} 그룹`;
   if (isMixedRateHolding(r) && r.appliedRate === 0) return "단기·장기 혼합";
   if (isMixedRateHolding(r) && r.appliedRate === 0.3) return "30% 그룹 (비중소 대주주 1년 미만)";
   const key = resolveStockRateKey(
@@ -215,6 +282,13 @@ export function progressiveBasisLabel(result: StockTransferResult): string | und
 
 export function rateLabel(result: StockTransferResult): string {
   if (result.isExempt) return "비과세";
+  // 과세표준이 0이면 적용한 세율이 없다
+  if (result.taxBase <= 0 && result.appliedRate === 0) return "-";
+  const longRate = mixedLongRateText(result);
+  if (longRate !== undefined) {
+    const longBasis = result.majorFlatRate ? `장기 ${result.majorFlatRate.basis}` : "가목2) 장기";
+    return `단기 30% · 장기 ${longRate} (§104①11 가목1) 단기 · ${longBasis})`;
+  }
   const pct = (result.appliedRate * 100).toFixed(1);
   // 국외전출세 §118의11 — §104①11가목2) 세율을 **준용**한다(3억 이하 20% / 초과 25%).
   // 세율 숫자는 같아도 근거 조문이 다르므로 값만 보고 §104①11을 직접 인용하면 틀리다.
@@ -245,7 +319,7 @@ export function rateLabel(result: StockTransferResult): string {
   if (result.appliedRate === 0.20) return "20% (§104①11 가목2) / 나목2))";
   if (result.appliedRate === 0.10) return "10% (§104①11 나목1) 중소)";
   if (result.appliedRate === 0.25) return "25% (§104①11 가목2) 초과 구간)";
-  return `${pct}% (§55 누진)`;
+  return `${pct}% (§104①11)`;
 }
 
 

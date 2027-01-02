@@ -590,11 +590,14 @@ export function buildStockTransferApiBody(form: StockTransferFormData): Record<s
       perShareTransferPrice: parseIntOrUndef(lot.perShareTransferPrice) ?? 0,
     }));
     if (form.costAllocationMethod === "specific") {
-      body.specificMatchings = form.specificMatchings.map((m) => ({
-        transferLotId: m.transferLotId,
-        acquisitionLotId: m.acquisitionLotId,
-        shareCount: parseIntOrUndef(m.shareCount) ?? 0,
-      }));
+      // 수량이 빈 행은 일자별 다건처럼 싣지 않는다 — 빠진 수량은 매도 건별 합계 검사(⑧·⑫)가 드러낸다
+      body.specificMatchings = form.specificMatchings
+        .map((m) => ({
+          transferLotId: m.transferLotId,
+          acquisitionLotId: m.acquisitionLotId,
+          shareCount: parseIntOrUndef(m.shareCount) ?? 0,
+        }))
+        .filter((m) => m.shareCount > 0);
     }
 
     // ⑪ acquisitionDate FIFO — 가장 오래된 매수·매도 lot 일자를 단건 필드에 싣는다

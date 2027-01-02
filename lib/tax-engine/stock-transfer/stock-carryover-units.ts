@@ -13,7 +13,7 @@ import { isForeignCarryoverEligible } from "./foreign-stock-carryover";
 import { dropItemCarryoverForLots, isLotCarryoverGated, isCarryoverAssetExcluded, isStockCarryoverEligible } from "./stock-carryover";
 import { isSplitMode } from "./stock-transfer-helpers";
 import type { ForeignStockResult } from "./types/foreign-stock.types";
-import type { StockTransferInput, StockTransferResult } from "./types/stock-transfer.types";
+import type { MatchedSubLot, StockTransferInput, StockTransferResult } from "./types/stock-transfer.types";
 
 export interface CarryoverUnit {
   /** 종목 번호(0부터) */
@@ -129,11 +129,13 @@ export function stockCarryoverFigures(r: StockTransferResult): CarryoverItemFigu
     rates: uniqueRates([r.appliedRate]),
     ofLot: (lot) => {
       const rows = (r.lotMatchingDetail?.matched ?? []).filter((m) => m.carryoverLotIndex === lot);
+      const mixed = r.mixedRateDetail;
+      const rowRate = (m: MatchedSubLot) => (mixed ? (m.isShortTerm ? mixed.short : mixed.long).rate : m.appliedRate);
       return {
         soldShares: rows.reduce((s, m) => s + m.saleShares, 0),
         adjusted: adjustedLotBasis(r, lot),
-        // 종목 세율이 하나면 그 세율이다 — 행 세율은 필요경비·기본공제 전 차익 구간이라 단기·장기 혼합(종목 세율 0)일 때만 쓴다
-        rates: uniqueRates(r.appliedRate > 0 && rows.length > 0 ? [r.appliedRate] : rows.map((m) => m.appliedRate)),
+        // 종목 세율이 하나면 그 세율, 단기·장기 혼합(종목 세율 0)이면 그 행이 속한 세율구분의 세율이다
+        rates: uniqueRates(r.appliedRate > 0 && rows.length > 0 ? [r.appliedRate] : rows.map(rowRate)),
       };
     },
   };

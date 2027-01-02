@@ -11,6 +11,8 @@
 
 import { useState } from "react";
 import type { LotMatchingDetail } from "@/lib/tax-engine/stock-transfer/types/stock-transfer.types";
+import type { StockTransferResult } from "@/lib/tax-engine/stock-transfer/types/stock-transfer.types";
+import { FormulaText } from "./shared/FormulaParts";
 import { ExpandToggleButton } from "./shared/ExpandToggleButton";
 
 const METHOD_LABEL: Record<LotMatchingDetail["method"], string> = {
@@ -37,9 +39,23 @@ interface Props {
   swapRemovedAcquisition?: number;
   /** 자본조정으로 수량이 환산된 매수 건이 있다 — 매수단가 열의 뜻을 각주로 알린다 */
   capitalAdjusted?: boolean;
+  /** 단기·장기 행이 속한 세율 묶음(`lotRateGroupLabels`) — 없으면 「세율 구분」 열을 그리지 않는다 */
+  rateGroups?: { short: string; long: string };
+  /** 단기분·장기분에 다른 세율을 쓴 종목의 묶음별 계산 — 엔진 echo */
+  mixedRateDetail?: StockTransferResult["mixedRateDetail"];
 }
 
-export function LotMatchingDetailCard({ detail, swapRemovedAcquisition, capitalAdjusted }: Props) {
+/** 세율 묶음 한 줄 산식 */
+function rateFormula(
+  label: string,
+  g: { taxBase: number; rate: number; tax: number; progressiveDeduction?: number },
+): string {
+  const n = (v: number) => v.toLocaleString("ko-KR");
+  const deduction = g.progressiveDeduction ? ` − 누진공제 ${n(g.progressiveDeduction)}` : "";
+  return `${label} 과세표준 ${n(g.taxBase)} × ${(g.rate * 100).toFixed(0)}%${deduction} = ${n(g.tax)}`;
+}
+
+export function LotMatchingDetailCard({ detail, swapRemovedAcquisition, capitalAdjusted, rateGroups, mixedRateDetail }: Props) {
   const [expanded, setExpanded] = useState(true);
   // §97의2④ 가업 lot이 섞이면 sub-lot 취득원가 **총액**(`buyCost`)이 정본이다 — 1주당(표시용 절사) × 주식수와 다를 수 있어 열을 따로 보인다.
   const showCostColumn = detail.matched.some((m) => m.buyCost !== undefined);
@@ -89,7 +105,7 @@ export function LotMatchingDetailCard({ detail, swapRemovedAcquisition, capitalA
                 <th className="border border-violet-300 p-1.5 text-right">보유일수</th>
                 <th className="border border-violet-300 p-1.5 text-center">구분</th>
                 <th className="border border-violet-300 p-1.5 text-right">sub양도차익</th>
-                <th className="border border-violet-300 p-1.5 text-right">적용세율</th>
+                {rateGroups && <th className="border border-violet-300 p-1.5 text-center">세율 구분</th>}
               </tr>
             </thead>
             <tbody>
@@ -135,7 +151,11 @@ export function LotMatchingDetailCard({ detail, swapRemovedAcquisition, capitalA
                       ? `(${Math.abs(sub.perLotGain).toLocaleString("ko-KR")})`
                       : sub.perLotGain.toLocaleString("ko-KR")}
                   </td>
-                  <td className="border border-violet-200 p-1.5 text-right">{(sub.appliedRate * 100).toFixed(1)}%</td>
+                  {rateGroups && (
+                    <td className="border border-violet-200 p-1.5 text-center" data-testid="lot-detail-row-rate-group">
+                      {sub.isShortTerm ? rateGroups.short : rateGroups.long}
+                    </td>
+                  )}
                 </tr>
               ))}
               {/* 합계 행 */}
@@ -155,7 +175,7 @@ export function LotMatchingDetailCard({ detail, swapRemovedAcquisition, capitalA
                     ? `(${Math.abs(detail.totalGain).toLocaleString("ko-KR")})`
                     : detail.totalGain.toLocaleString("ko-KR")}
                 </td>
-                <td className="border border-violet-400 p-1.5 text-center">—</td>
+                {rateGroups && <td className="border border-violet-400 p-1.5 text-center">—</td>}
               </tr>
             </tbody>
           </table>
@@ -190,8 +210,18 @@ export function LotMatchingDetailCard({ detail, swapRemovedAcquisition, capitalA
 
       <p className="text-xs text-slate-600 dark:text-slate-400 mt-2">
         ※ 결과 화면의 보유기간·산출세액 합계는 위 매수분(로트) 기준으로 산정됨.
-        대주주+비SME 케이스에서 단기/장기 매수분이 혼재된 경우 매수분별 세율 적용 후 합산.
+        세율은 매수분마다가 아니라 세율 구분별 과세표준 합계에 한 번 적용합니다.
       </p>
+      {mixedRateDetail && (
+        <div className="mt-1 space-y-0.5 text-xs text-slate-600 dark:text-slate-400" data-testid="lot-detail-mixed-rate">
+          <p>
+            <FormulaText value={rateFormula("단기분", mixedRateDetail.short)} />
+          </p>
+          <p>
+            <FormulaText value={rateFormula("장기분", mixedRateDetail.long)} />
+          </p>
+        </div>
+      )}
     </div>
   );
 }
