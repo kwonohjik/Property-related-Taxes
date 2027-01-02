@@ -232,6 +232,7 @@ export function StockCarryoverComparisonCard({
   foreignCarryover,
   itemLabel,
   comparisonPerformed,
+  hideGiftTaxCapNote = false,
 }: {
   detail: NonNullable<StockTransferResult["carryoverDetail"]>;
   /** `foreign` — 국외주식 변형(위 머리말) */
@@ -246,6 +247,8 @@ export function StockCarryoverComparisonCard({
    * 미지정이면 두 세액 중 하나라도 0보다 큰지로 판정한다(국내 종전 규칙).
    */
   comparisonPerformed?: boolean;
+  /** 공통 필요경비 카드(`StockCommonExpenseSplitCard`)가 한도의 「확인 필요」까지 함께 알린다 */
+  hideGiftTaxCapNote?: boolean;
 }) {
   const foreign = variant === "foreign";
   const facility = variant === "facility";
@@ -262,6 +265,10 @@ export function StockCarryoverComparisonCard({
   const estimated = detail.acquisitionEstimated === true;
   const fc = foreignCarryover;
   const donorDate = ymd(fc?.donorAcquisitionDate);
+  // 정해진 쪽이 혼합이면 공통 필요경비 카드가 알린다 — 여기서는 견주기만 한 세액이 혼합인 경우를 알린다
+  const comparedBasis = hideGiftTaxCapNote
+    ? undefined
+    : [detail.figures, ...(detail.units ?? []).map((u) => u.figures)].find((f) => f?.commonExpenseBasis)?.commonExpenseBasis;
   const unconfirmedCap = detail.units?.find((u) => u.giftTaxCap?.apportionUnconfirmed)?.giftTaxCap;
 
   return (
@@ -435,11 +442,21 @@ export function StockCarryoverComparisonCard({
           확인하지 못했습니다.
         </p>
       )}
-      {unconfirmedCap && (
+      {unconfirmedCap && !hideGiftTaxCapNote && (
         <p className="text-caption text-slate-600 dark:text-slate-400" data-testid="carryover-gift-tax-cap-note">
           확인 필요: 증여세 상당액의 한도를 증여 건마다 구하면서, 종목 전체의 양도비 등 필요경비를{" "}
           {APPORTION_BASIS_TEXT[unconfirmedCap.apportionBasis ?? "sale"]}({STOCK_FACILITY_RIGHT.CARRYOVER_GIFT_TAX}). 나누는 기준을 정한 법령이나 해석례는 확인하지
           못했습니다.
+        </p>
+      )}
+      {comparedBasis && (
+        <p className="text-caption text-slate-600 dark:text-slate-400" data-testid="carryover-common-expense-note">
+          확인 필요: 비교한 세액 가운데 종목 전체의 양도비 등 필요경비를{" "}
+          {comparedBasis === "shares_and_sale"
+            ? "양도 주식수 비율(의제취득일 전 매수 건의 몫)과 양도가액 비율로"
+            : "양도가액 비율로"}{" "}
+          1년 미만 보유분과 1년 이상 보유분에 나눠 구한 것이 있습니다. 나누는 기준에 따라 이월과세 적용 여부가 달라질 수
+          있습니다. 나누는 기준을 정한 법령이나 해석례는 확인하지 못했습니다.
         </p>
       )}
     </ToneCard>

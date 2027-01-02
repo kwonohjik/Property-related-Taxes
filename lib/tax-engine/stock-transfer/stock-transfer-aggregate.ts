@@ -64,6 +64,7 @@ import { runStockLossOffset } from "./stock-transfer-aggregate-loss-offset";
 import { evaluateSameDayOrder } from "./stock-transfer-same-day-order";
 import { createAggregateItemProcessor } from "./stock-transfer-aggregate-item";
 import { withStockAggregateAmendment2027Notices } from "./stock-amendment-2027";
+import { withCommonExpenseSplit } from "./stock-common-expense-split";
 
 import {
   computeOtherAssetComparativeTax,
@@ -273,7 +274,8 @@ export function calculateStockTransferTaxAggregate(
           ? foreignCarryoverFigures(calculateForeignStockTax(i))
           : stockCarryoverFigures(calculateStockTransferTaxInternal(i)),
     );
-    return aggregateCore(resolved, deductionMode, filing);
+    const result = aggregateCore(resolved, deductionMode, filing);
+    return { ...result, items: withCommonExpenseSplit(result.items) };
   };
   // §97의2④ 가업상속공제 종목 — 의제 취득가액을 이월과세 해소 앞에서 확정하고 §18의2⑩은 신고 단위로 비교한다.
   return withStockAggregateAmendment2027Notices(inputs, resolveAggregateFamilyBusiness(inputs, run));

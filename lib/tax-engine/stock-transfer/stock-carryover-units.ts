@@ -11,9 +11,10 @@ import { createLotCapitalCursor } from "./lot-capital-adjustments";
 import { isForeignStockItem, type AggregateStockItemInput } from "./foreign-stock-aggregate-adapter";
 import { isForeignCarryoverEligible } from "./foreign-stock-carryover";
 import { dropItemCarryoverForLots, isLotCarryoverGated, isCarryoverAssetExcluded, isStockCarryoverEligible } from "./stock-carryover";
+import { commonExpenseSplitOf } from "./stock-common-expense-split";
 import { isSplitMode } from "./stock-transfer-helpers";
 import type { ForeignStockResult } from "./types/foreign-stock.types";
-import type { CarryoverGiftTaxCap, MatchedSubLot, StockTransferInput, StockTransferResult } from "./types/stock-transfer.types";
+import type { CarryoverComparisonFigures, CarryoverGiftTaxCap, MatchedSubLot, StockTransferInput, StockTransferResult } from "./types/stock-transfer.types";
 
 export interface CarryoverUnit {
   /** 종목 번호(0부터) */
@@ -99,6 +100,7 @@ export interface CarryoverItemFigures {
   donorCapex: number;
   giftTax: number;
   rates: number[];
+  commonExpenseBasis?: CarryoverComparisonFigures["commonExpenseBasis"];
   /** 매수 건 하나에 매칭된 행 — 이월과세 비교 단위인 매수 건만 찾는다 */
   ofLot: (lot: number) => { soldShares: number; rates: number[]; adjusted?: AdjustedLotBasis; giftTaxCap?: CarryoverGiftTaxCap };
 }
@@ -122,11 +124,13 @@ function adjustedLotBasis(r: StockTransferResult, lot: number): AdjustedLotBasis
 const uniqueRates = (rates: number[]) => [...new Set(rates.filter((r) => r > 0))];
 
 export function stockCarryoverFigures(r: StockTransferResult): CarryoverItemFigures {
+  const split = commonExpenseSplitOf(r);
   return {
     transferIncome: r.transferIncome,
     donorCapex: r.carryoverDetail?.donorCapexIncluded ?? 0,
     giftTax: r.carryoverDetail?.giftTaxIncluded ?? 0,
     rates: uniqueRates([r.appliedRate]),
+    commonExpenseBasis: split && (split.basis ?? "sale"),
     ofLot: (lot) => {
       const rows = (r.lotMatchingDetail?.matched ?? []).filter((m) => m.carryoverLotIndex === lot);
       const mixed = r.mixedRateDetail;

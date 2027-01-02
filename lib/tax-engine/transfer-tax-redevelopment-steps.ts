@@ -231,6 +231,7 @@ export function runRedevelopmentGainSteps(
         input.redevelopment!,
         input.transferDate,
         settlementJudgedSeparately,
+        input.residencePeriodMonths,
       )
     : redevAfterExemption;
 

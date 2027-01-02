@@ -25,6 +25,9 @@ import { comparativeTaxView } from "@/components/calc/results/transfer/comparati
 import { describeComparativeDecision } from "@/components/calc/results/transfer/comparative-tax-display";
 import { groupRateReproduces } from "@/components/calc/results/transfer/comparative-tax-display";
 import { filingNontaxableIncomeOf } from "@/components/calc/results/transfer/DetailedStatementRhPartialFormulas";
+import { filingTaxableGainOf } from "@/components/calc/results/transfer/DetailedStatementRhPartialFormulas";
+import { effectiveGrossGain } from "@/components/calc/results/transfer/exempt-gross-gain";
+import { multiProrationStep } from "@/components/calc/results/transfer/multi-gain-formula";
 import { sumFilingStageGains } from "@/components/calc/results/transfer/DetailedStatementRhPartialFormulas";
 import { aggregateNontaxableIncomeLabel } from "@/components/calc/results/transfer/DetailedStatementRhPartialFormulas";
 import { nontaxableIncomeLabel } from "@/lib/tax-engine/transfer-tax/rental-housing-exception/display-labels";
@@ -101,6 +104,9 @@ export function PropertyCard({
   const ratioPct = isFractional
     ? ((ownership.numerator / ownership.denominator) * 100).toFixed(2).replace(/\.?0+$/, "")
     : null;
+  // 다건 건별 상세와 같은 leaf — 전체 양도차익과 안분 후 과세분이 다르면 「과세대상」 행을 나눈다(재개발의 `transferGain`은 이미 안분 후 값이다).
+  const grossGain = effectiveGrossGain(breakdown);
+  const taxableGain = filingTaxableGainOf(breakdown);
 
   return (
     <div className="border rounded-md p-3 space-y-1">
@@ -122,7 +128,10 @@ export function PropertyCard({
         <tbody>
           {!breakdown.isExempt && (
             <>
-              <Row label="양도차익" value={formatKRW(breakdown.transferGain)} sub />
+              <Row label="양도차익" value={formatKRW(grossGain)} sub />
+              {taxableGain !== grossGain && (
+                <Row label={multiProrationStep(breakdown.steps, taxableGain)?.label ?? "과세대상 양도차익 (비과세분 제외 후)"} value={formatKRW(taxableGain)} sub />
+              )}
               <Row label={lthdDeductionNameOf(transferDate) === "장기보유특별공제" ? "장특공" : lthdDeductionNameOf(transferDate)} value={`△${formatKRW(breakdown.longTermHoldingDeduction)}`} sub />
               {/* §155⑳ 부분과세 자산은 단건 규약(§161① 양도소득금액 단계) — 같은 화면 합산 신고서 표·다건 아코디언과 같은 leaf(R-c06-04). */}
               <Row label="양도소득금액" value={formatKRW(breakdown.income + filingNontaxableIncomeOf(breakdown))} />

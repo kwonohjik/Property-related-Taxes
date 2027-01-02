@@ -16,9 +16,10 @@
  *   ST-1  단기 몫 = floor(양도소득금액 × 45,000,000 ÷ 204,800,000) — 종전(총이익 50,000,000 ÷ 210,000,000)이 아니다
  *   전부 같은 날 매도 — 기본공제 250만은 30% 단기분에서 먼저 뺀다(§103② · 재일46014-1685 준용)
  *   ST-2  swap(단서) — ① 몫 실비가 크면 ① 환산 취득가액을 되더한 순이익으로 나눈다
- *   ST-3  ① 미선택이면 종전 그대로(총이익 비율)
+ *   ST-3  ① 미선택이면 실비를 행의 양도가액 비율로 나눈다(결정 Q-25 — 종전은 총이익 비율)
  *   ST-4  다종목 합산(기본공제 순차 배분 후 재계산) 경로도 같은 안분
- *   ST-5  이동평균법(풀) — ① 몫이 매도분 전체에 섞이므로 단기 그룹 필요경비 = 필요경비 × 단기 주식수 ÷ 매도 주식수
+ *   ST-5  이동평균법(풀) — ① 몫이 매도분 전체에 섞인다. 개산공제는 주식수 비율, 그 외 몫 실비는 양도가액 비율(결정 Q-25)
+ *         이 시료는 매도 단가가 같아 단기 그룹 필요경비 = 필요경비 × 단기 주식수 ÷ 매도 주식수와 금액이 같다
  */
 
 import { describe, it, expect } from "vitest";
@@ -93,11 +94,11 @@ describe("ST-2b 단서 swap + 단기 그룹 순이익 > 0", () => {
   });
 });
 
-describe("ST-3 ① 미선택 — 종전 그대로", () => {
-  it("총이익 비율(단기 50,000,000 ÷ 전체 총이익)", () => {
+describe("ST-3 ① 미선택 — 실비는 양도가액 비율", () => {
+  it("실비 10,000,000을 200,000,000 : 200,000,000으로 나눈다 (종전 총이익 비율 49,457,100 · 결정 Q-25)", () => {
     const r = calculateStockTransferTax(input(10_000_000, { preDeemedLotClause1: undefined, acquisitionDatePriceAvg1Month: undefined }));
-    const gross = r.lotMatchingDetail!;
-    expect(r.calculatedTax).toBe(expectedTax(r.taxBase, 50_000_000, gross.totalGain));
+    // 단기 (50,000,000 − 5,000,000 − 2,500,000) × 30% + 장기 (187,090,000 − 5,000,000) × 20%
+    expect(r.calculatedTax).toBe(49_168_000);
   });
 });
 
@@ -113,7 +114,7 @@ describe("ST-4 다종목 집계 엔진 (합산 모드 — 기본공제 순차 �
 });
 
 describe("ST-5 이동평균법(풀)", () => {
-  it("단기 그룹 필요경비는 매도 주식수 비례", () => {
+  it("실비는 양도가액 비율 — 매도 단가가 같아 매도 주식수 비율과 금액이 같다(결정 Q-25)", () => {
     const r = calculateStockTransferTax(input(10_000_000, { costAllocationMethod: "moving_avg" }));
     const d = r.lotMatchingDetail!;
     expect(d.preDeemedClause1Summary?.pooled).toBe(true);

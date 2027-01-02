@@ -42,6 +42,7 @@ function spreadWithin(included: number, giftTaxes: readonly number[], rooms: rea
  * 행마다 실제로 뺀 금액(`deducted`)을 채운 새 행 — 세율군·매도일별 소득이 읽는다 (법 §97의2① 「해당 자산」 · 결정 Q-24)
  *
  * 건별 산입액은 그 건의 행에만 나누고, 증여세가 행에 차손을 만들지 않게 행의 남은 차익을 넘기지 않는다.
+ * 남은 차익은 나눈 공통 필요경비(`commonExpense`)까지 뺀 금액이다 — 건 한도가 같은 몫을 뺀 금액이다.
  */
 export function withLotDeducted(
   matched: readonly MatchedSubLot[],
@@ -52,7 +53,7 @@ export function withLotDeducted(
   const included = new Map<MatchedSubLot, number>();
   for (const cap of caps) {
     const rows = matched.filter((m) => m.carryoverExpense && m.carryoverLotIndex === cap.lotIndex);
-    const rooms = rows.map((m) => Math.max(0, m.perLotGain - capexOf(m)));
+    const rooms = rows.map((m) => Math.max(0, m.perLotGain - capexOf(m) - (m.commonExpense ?? 0)));
     const shares = spreadWithin(cap.included, rows.map((m) => m.carryoverExpense!.giftTax), rooms);
     rows.forEach((m, i) => included.set(m, shares[i]));
   }
@@ -66,7 +67,7 @@ export function withLotDeducted(
 const saleAmountOf = (m: MatchedSubLot) => m.saleAmount ?? m.saleShares * m.perShareSalePrice;
 
 /** 행별 공통 필요경비 — 누적 금액을 내림해 앞까지의 합을 뺀다(합계 = 총액) */
-function apportionBySale(matched: readonly MatchedSubLot[], commonExpenses: number): number[] {
+export function apportionBySale(matched: readonly MatchedSubLot[], commonExpenses: number): number[] {
   const common = BigInt(Math.floor(commonExpenses)); // 실비는 API가 소수도 받는다
   const totalSale = BigInt(matched.reduce((s, m) => s + saleAmountOf(m), 0));
   if (totalSale <= 0n) return matched.map(() => 0);
