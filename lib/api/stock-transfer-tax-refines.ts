@@ -44,6 +44,8 @@ import {
 } from "@/lib/calc/stock-transfer-required-inputs";
 import { refineHeldShares } from "./stock-transfer-tax-refines-held-shares";
 import { fullReductionMessage, isFullReduction } from "@/lib/calc/stock-capital-adjustment-check";
+import { BLOCK_SHAREHOLDER_CROSSING_GATE_FAILED } from "@/lib/tax-engine/stock-transfer/block-shareholder-gate";
+import { blockShareholderSaleTimings } from "@/lib/tax-engine/stock-transfer/block-shareholder-gate";
 import { judgeSplitSalePeriods, splitSalePeriodMessage } from "@/lib/calc/stock-split-sale-period-gate";
 import { stockDeadlineFactsOf } from "./stock-late-filing-refine";
 import { stockDeadlineClause } from "@/lib/tax-engine/stock-transfer/stock-late-filing";
@@ -378,6 +380,13 @@ export function addStockRefines(
                 .join(" · ")}) — ` +
               "시장 유형에서 상장·비상장을 선택해 §94①3호(주식)로 계산하세요.",
           });
+        } else if (!gate.passed && (data.transferLots ?? []).some((l) => (toOptionalDate(l.transferDate) ?? transferDate) < transferDate)) {
+          // 매도일보다 늦은 양도일은 영 §162①10호의 50% 도달일이다 — 다목이 아니면 쓸 수 없다 (⑧과 같은 판정)
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ["transferDate"],
+            message: `${BLOCK_SHAREHOLDER_CROSSING_GATE_FAILED} (${gate.failed.map((r) => BLOCK_SHAREHOLDER_REQUIREMENT_LABEL[r]).join(" · ")})`,
+          });
         }
       }
     }
@@ -634,10 +643,13 @@ export function addStockRefines(
       }
       // 매도 건이 한 계산에 담길 수 없는 기간(과세기간·예정신고 기간·대주주 기준 변경일)에 걸쳤는가 — ⑧과 같은 leaf
       const deadlineFacts = stockDeadlineFactsOf(data);
+      const isoDay = (d: string | Date) => (typeof d === "string" ? d : d.toISOString().slice(0, 10));
       for (const v of judgeSplitSalePeriods({
         clause: deadlineFacts && stockDeadlineClause(deadlineFacts),
-        saleDates: (data.transferLots ?? []).map((l) =>
-          typeof l.transferDate === "string" ? l.transferDate : l.transferDate.toISOString().slice(0, 10),
+        saleDates: blockShareholderSaleTimings(
+          (data.transferLots ?? []).map((l) => isoDay(l.transferDate)),
+          isoDay(data.transferDate),
+          data.isQualifyingBlockShareholder,
         ),
         marketType: data.marketType,
         filingType: data.filingType,

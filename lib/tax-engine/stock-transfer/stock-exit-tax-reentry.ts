@@ -6,6 +6,7 @@
  * 불구하고 제118조의10제1항에 따른 … 양도가액을 취득가액으로 한다.」 〈신설 2026.12.22〉
  * 부칙(법률 제22151호) §15 — 「이 법 시행 이후 국외전출자가 국내에 다시 입국한 경우부터」 = 2027.1.1. 이후 **입국**(양도일이 아니다).
  * — KoreanLaw MCP 실독 2027-01-01(MST 292829).
+ * 「5년」은 국외유학이면 10년이다 — 같은 절의 §118의16② 「… 10년으로 한다. 이하 이 절에서 같다」. 5년 초과 10년 이내 재입국에서만 갈리므로 그때만 묻는다.
  *
  * 요건을 채우면 입력을 «실지거래가액 = 출국 당시 양도가액»으로 바꿔 같은 파이프라인에 태운다 — 단건·다종목이 같은 진입부를 쓴다.
  * 바뀌는 것은 취득가액(§97①1호)뿐이라 필요경비(양도비 등)는 입력한 실비를 그대로 뺀다. 요건 미충족이면 입력대로 계산하고 사유를 남긴다.
@@ -14,6 +15,8 @@
  */
 import { addYears } from "../utc-date";
 import { STOCK_EXIT_TAX } from "../legal-codes/stock";
+import { STOCK_EXIT_TAX_CONSTS } from "../legal-codes/stock";
+import { STOCK_EXIT_TAX_2027 } from "../legal-codes/stock-exit-tax-2027";
 import { TaxCalculationError, TaxErrorCode } from "../tax-errors";
 import { isFacilityRight } from "./stock-facility-right";
 import { calcTransferPriceSimple } from "./stock-transfer-exempt-result";
@@ -42,9 +45,22 @@ export function exitTaxReentryScopeMessage(f: {
   return null;
 }
 
+const isWithinYears = (departureDate: Date, reentryDate: Date, years: number): boolean =>
+  reentryDate.getTime() <= addYears(departureDate, years).getTime();
+
+/** 유학 여부가 ⑤의 적용을 가르는 구간인가 — 2027.1.1. 이후 재입국 ∧ 출국일부터 5년 초과 10년 이내. 카드·④·⑧·엔진이 함께 쓴다 */
+export function isExitTaxReentryStudyAsked(f: { departureDate?: Date; reentryDate?: Date }): boolean {
+  const { departureDate, reentryDate } = f;
+  if (!departureDate || !reentryDate || reentryDate.getTime() < EXIT_TAX_REENTRY_START) return false;
+  return (
+    !isWithinYears(departureDate, reentryDate, STOCK_EXIT_TAX_CONSTS.DEFERRAL_YEARS_DEFAULT) &&
+    isWithinYears(departureDate, reentryDate, STOCK_EXIT_TAX_CONSTS.DEFERRAL_YEARS_EXTENDED)
+  );
+}
+
 /** 값 판정 — ⑧ validate와 엔진이 함께 쓴다. 문제 없으면 null */
 export function exitTaxReentryIssue(
-  f: { departureDate?: Date; reentryDate?: Date; departurePricePerShare?: number },
+  f: { departureDate?: Date; reentryDate?: Date; departurePricePerShare?: number; studyAbroad?: boolean },
   sale: { acquisitionDate?: Date; transferDate?: Date },
 ): { path: keyof ExitTaxReentryFacts; message: string } | null {
   const { departureDate, reentryDate } = f;
@@ -58,6 +74,8 @@ export function exitTaxReentryIssue(
     return { path: "reentryDate", message: "재입국일은 출국일보다 뒤여야 합니다" };
   if (sale.transferDate && reentryDate.getTime() > sale.transferDate.getTime())
     return { path: "reentryDate", message: "재입국일이 양도일보다 뒤입니다 — 재입국해 거주자가 된 뒤 양도한 경우에만 해당합니다" };
+  if (f.studyAbroad === undefined && isExitTaxReentryStudyAsked(f))
+    return { path: "studyAbroad", message: "유학으로 출국했는지 선택하세요 — 유학이면 기간이 5년이 아니라 10년입니다" };
   if (!f.departurePricePerShare || f.departurePricePerShare <= 0)
     return { path: "departurePricePerShare", message: "출국 당시 1주당 양도가액(국외전출세 신고 금액)을 입력하세요" };
   return null;
@@ -71,13 +89,15 @@ export function judgeExitTaxReentry(
 ): ExitTaxReentryDetail {
   const departureTransferPrice = facts.departurePricePerShare * shareCount;
   const reason: ExitTaxReentryDetail["reason"] =
-    facts.reentryDate.getTime() <= addYears(facts.departureDate, 5).getTime()
+    isWithinYears(facts.departureDate, facts.reentryDate, STOCK_EXIT_TAX_CONSTS.DEFERRAL_YEARS_DEFAULT)
       ? "within_5_years"
       : facts.reentryDate.getTime() < EXIT_TAX_REENTRY_START
         ? "before_2027"
-        : actualTransferPrice < departureTransferPrice
-          ? "price_lower"
-          : undefined;
+        : facts.studyAbroad === true && isExitTaxReentryStudyAsked(facts)
+          ? "within_10_years_study"
+          : actualTransferPrice < departureTransferPrice
+            ? "price_lower"
+            : undefined;
   return {
     applied: reason === undefined,
     ...(reason ? { reason } : {}),
@@ -97,6 +117,8 @@ export function exitTaxReentryMessage(d: ExitTaxReentryDetail): string {
       return `국외전출세를 납부한 주식이라 취득가액을 출국 당시 양도가액 ${won(d.departureTransferPrice)}으로 계산했습니다 (${LAW}).`;
     case "within_5_years":
       return `출국일부터 5년 이내에 다시 입국해 출국 당시 양도가액을 취득가액으로 하지 않았습니다 (${LAW}). 5년 이내 재입국은 납부한 국외전출세의 환급 신청 대상입니다(${STOCK_EXIT_TAX.SECTION_118_17_REENTRY} ①1호).`;
+    case "within_10_years_study":
+      return `유학으로 출국해 10년 이내에 다시 입국했으므로 출국 당시 양도가액을 취득가액으로 하지 않았습니다 (${LAW} · ${STOCK_EXIT_TAX_2027.DEFERRAL_TERM_118_16_2} · ${STOCK_EXIT_TAX_2027.DEFERRAL_STUDY_ABROAD_178_12_2}). 납부한 국외전출세의 환급 신청 대상입니다(${STOCK_EXIT_TAX.SECTION_118_17_REENTRY} ①1호).`;
     case "before_2027":
       return `2027.1.1. 전에 다시 입국해 출국 당시 양도가액을 취득가액으로 하지 않았습니다 (${LAW} · 법률 제22151호 부칙 제15조).`;
     case "price_lower":

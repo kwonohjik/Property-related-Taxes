@@ -34,6 +34,7 @@ import * as transferNecessaryExpense from "@/lib/tax-engine/legal-codes/transfer
 import * as stockForeignCarryover from "@/lib/tax-engine/legal-codes/stock-foreign-carryover";
 import * as transferFbLthd from "@/lib/tax-engine/legal-codes/transfer-fb-lthd";
 import * as stockFamilyBusiness from "@/lib/tax-engine/legal-codes/stock-family-business";
+import * as stockBlockShareholder from "@/lib/tax-engine/legal-codes/stock-block-shareholder";
 import * as stockFacilityRight from "@/lib/tax-engine/legal-codes/stock-facility-right";
 import * as transferForeignRealestate from "@/lib/tax-engine/legal-codes/transfer-foreign-realestate";
 import * as stockExitTax2027 from "@/lib/tax-engine/legal-codes/stock-exit-tax-2027";
@@ -82,6 +83,7 @@ const MODULES: unknown[] = [
   stockForeignCarryover,
   transferFbLthd,
   stockFamilyBusiness,
+  stockBlockShareholder,
   stockFacilityRight,
   transferForeignRealestate,
   stockExitTax2027,

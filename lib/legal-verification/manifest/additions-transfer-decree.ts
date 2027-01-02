@@ -86,6 +86,13 @@ export const TRANSFER_DECREE_ADDITIONS: VerificationRule[] = [
     keywordMode: "ALL",
   },
   {
+    /** 10호 — 과점주주 주식의 양도시기(`STOCK_BLOCK_SHAREHOLDER.TRANSFER_DATE`). */
+    id: "TRANSFER_DECREE.BLOCK_SHAREHOLDER_TRANSFER_DATE",
+    citation: "소득세법 시행령 §162",
+    keywords: ["100분의 50 이상이 양도되는 날", "사실상 주식등을 양도한 날의 양도가액에 의한다"],
+    keywordMode: "ALL",
+  },
+  {
     id: "TRANSFER_DECREE.GROUNDWATER_RIGHT_PRICE",
     citation: "소득세법 시행령 §162의2",
     keywords: ["지하수개발ㆍ이용권", "토사석의 채취허가", "임목"],

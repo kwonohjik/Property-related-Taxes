@@ -1,7 +1,7 @@
 /**
  * 분할 매도 lot 이 «한 계산»에 담길 수 없는 기간에 걸쳤는가 — ⑧(validate)·⑫(Zod) 단일 소스
  *
- * 엔진은 분할 모드를 양도일 하나(가장 이른 매도 lot — `effectiveTransferDate`)로 잰다. 그 날짜가 대표할 수
+ * 엔진은 분할 모드를 양도일 하나(`effectiveTransferDate`)로 잰다. 그 날짜가 대표할 수
  * 없는 축이 셋 있다:
  *
  * · **과세기간**(소득세법 §5 — 1.1.~12.31.) — 기본공제는 「해당 과세기간」마다 연 250만원(§103①)이고
@@ -18,6 +18,8 @@
  */
 
 import { preliminaryPeriodOf } from "./stock-filing-type";
+import { effectiveTransferDate, type EffectiveTransferDateFields } from "./stock-effective-transfer-date";
+import { blockShareholderSaleTimings } from "@/lib/tax-engine/stock-transfer/block-shareholder-gate";
 import type { StockDeadlineClause } from "@/lib/tax-engine/stock-transfer/stock-late-filing";
 import { getMajorShareholderThreshold, resolveThresholdFromDate } from "@/lib/tax-engine/stock-transfer/stock-rate-tables";
 import type { StockTransferFormData } from "@/lib/stores/calc-wizard-stock-form";
@@ -103,12 +105,18 @@ export function splitSalePeriodMessage(v: SplitSalePeriodViolation): string {
 
 /** ⑧ 폼 → 사실 (분할 모드 매도 lot 일자). `clause`는 `stockFormPreliminaryDeadline`의 값 */
 export function splitSalePeriodFacts(
-  form: Pick<StockTransferFormData, "transferLots" | "marketType" | "filingType" | "isVentureCompany" | "isKOTCTrading">,
+  form: Pick<StockTransferFormData, "transferLots" | "marketType" | "filingType" | "isVentureCompany" | "isKOTCTrading"> &
+    EffectiveTransferDateFields,
   clause: SplitSalePeriodFacts["clause"],
 ): SplitSalePeriodFacts {
   return {
     clause,
-    saleDates: (form.transferLots ?? []).map((l) => l.transferDate),
+    // 과점주주(다목)는 50% 도달 전 매도도 도달일의 양도다 (영 §162①10호)
+    saleDates: blockShareholderSaleTimings(
+      (form.transferLots ?? []).map((l) => l.transferDate),
+      effectiveTransferDate(form),
+      form.isQualifyingBlockShareholder,
+    ),
     marketType: form.marketType,
     filingType: form.filingType,
     isVentureCompany: form.isVentureCompany,

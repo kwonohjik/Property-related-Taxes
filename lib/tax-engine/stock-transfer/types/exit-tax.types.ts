@@ -279,7 +279,7 @@ export type ExitTaxInput = {
 
   // ── 재전입 환급 §118의17①1호 ──
   /**
-   * 출국일부터 5년 이내 미양도 + 국내 재입국하여 거주자가 된 경우 (§118의17①1호).
+   * 출국일부터 5년(국외유학이면 10년 — §118의16② 「이하 이 절에서 같다」) 이내 미양도 + 국내 재입국하여 거주자가 된 경우 (§118의17①1호).
    * true 시 납부세액 환급(납부 완료) 또는 납부유예 취소(유예 중) 예정액 정보성 산출.
    */
   reenteredWithin5Years: boolean;
@@ -526,7 +526,7 @@ export type ExitTaxResult = {
 
   // ── 재전입 환급 §118의17①1호 ──
   /**
-   * 재입국(5년 이내 미양도 거주자) 시 환급/취소 정보성 산출 (reenteredWithin5Years=true 시).
+   * 재입국(5년 — 국외유학이면 10년 — 이내 미양도 거주자) 시 환급/취소 정보성 산출 (reenteredWithin5Years=true 시).
    * §118의17③: §118의15④ 미신고 가산세(holdingsReportPenalty)는 환급 제외.
    */
   reentryRefund?: {

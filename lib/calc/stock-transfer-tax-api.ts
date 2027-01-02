@@ -611,7 +611,7 @@ export function buildStockTransferApiBody(form: StockTransferFormData): Record<s
     if (oldestLotDate) {
       body.acquisitionDate = oldestLotDate;
     }
-    const oldestTrnDate = effectiveTransferDate(form); // 화면·검증과 같은 leaf
+    const oldestTrnDate = effectiveTransferDate(form); // 화면·검증과 같은 leaf (다목은 50% 도달일)
     if (oldestTrnDate) {
       body.transferDate = oldestTrnDate;
     }

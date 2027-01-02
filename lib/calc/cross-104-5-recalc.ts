@@ -27,6 +27,8 @@ import { GENERAL_BASIC_DEDUCTION } from "@/lib/tax-engine/long-residence-basic-d
 import {
   callMultiTransferTaxAPI,
 } from "./multi-transfer-tax-api";
+import { BLOCK_SHAREHOLDER_CROSSING_DATE_REQUIRED } from "./stock-effective-transfer-date";
+import { isBlockShareholderCrossingDateMissing } from "./stock-effective-transfer-date";
 import { callStockTransferTaxAPI, callStockTransferTaxAggregateAPI } from "./stock-transfer-tax-api";
 import { validateMultiSupportedMode } from "./multi-transfer-tax-validate";
 import { calcTemporaryTwoHouseSectionVisible } from "./temporary-two-house-section-scope";
@@ -202,6 +204,8 @@ export async function recalcOtherAsset(
 ): Promise<OtherAssetResult> {
   const saved = stockFormsOf(record);
   if (saved.length === 0) throw new Error("저장된 입력이 없어 다시 계산할 수 없습니다.");
+  // 이 경로는 ⑧을 거치지 않는다 — 새 칸이 없는 옛 분할 이력을 첫 매도일로 조용히 계산하지 않는다
+  if (saved.some(isBlockShareholderCrossingDateMissing)) throw new Error(BLOCK_SHAREHOLDER_CROSSING_DATE_REQUIRED);
   const incomes = opts.crossLossOffsetIncomes;
   if (incomes && incomes.length !== saved.length) {
     throw new Error("통산한 기타자산 종목 수가 이력의 종목 수와 달라 다시 계산할 수 없습니다.");

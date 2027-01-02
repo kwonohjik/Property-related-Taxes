@@ -79,12 +79,13 @@ export function hasStockFbLotOn(form: StockFbForm): boolean {
  * 이 계산의 **매도 lot 양도일**들이 가르는 법정량 시대.
  *   - `era` = 가장 이른 양도일의 시대(분할이 아니면 폼 양도일 하나). 양도일이 비었으면 null.
  *   - `straddle` = 양도일들이 2026-02-27을 사이에 두고 갈린다 — 한 시대의 법정량 쌍 하나로는 모든 매도를 덮을 수 없다(L-b).
+ *     과점주주(다목)의 50% 도달일이 매도일과 다른 시대인 경우도 같다 — 엔진은 매도일로 적용률을 정한다.
  */
 export function stockFbLotSaleEra(form: StockFbForm): {
   era: FamilyBusinessRateBasis["kind"] | null;
   straddle: boolean;
 } {
-  const dates = form.lotsMode === "split" ? (form.transferLots ?? []).map((l) => l.transferDate) : [form.transferDate];
+  const dates = form.lotsMode === "split" ? [...(form.transferLots ?? []).map((l) => l.transferDate), effectiveTransferDate(form)] : [form.transferDate];
   const eras = new Set(
     dates
       .filter((d) => toOptionalDate(d) !== undefined)

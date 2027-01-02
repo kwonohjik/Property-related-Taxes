@@ -17,11 +17,12 @@ import { toOptionalDate } from "./date-coerce";
 
 function toExitTaxReentry(raw: unknown): StockTransferInput["exitTaxReentry"] {
   if (!raw) return undefined;
-  const r = raw as { departureDate: unknown; reentryDate: unknown; departurePricePerShare: number };
+  const r = raw as { departureDate: unknown; reentryDate: unknown; departurePricePerShare: number; studyAbroad?: boolean };
   return {
     departureDate: toDate(r.departureDate, "exitTaxReentry.departureDate"),
     reentryDate: toDate(r.reentryDate, "exitTaxReentry.reentryDate"),
     departurePricePerShare: r.departurePricePerShare,
+    ...(r.studyAbroad !== undefined ? { studyAbroad: r.studyAbroad } : {}),
   };
 }
 

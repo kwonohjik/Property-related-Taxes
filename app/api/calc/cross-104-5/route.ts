@@ -34,6 +34,8 @@ const sideSchema = z.object({
   nblClauseTaxBase: z.number().int().min(0),
   nblClauseTax: z.number().int().min(0),
   clause2Tax: z.number().int().min(0),
+  /** 영 §168② 차감액 — 차감이 있는 다목 주식에만 실린다 */
+  clause168_2Deducted: z.number().int().min(0).optional(),
 });
 
 const bodySchema = z.object({
@@ -152,8 +154,8 @@ export async function POST(request: NextRequest) {
 
     const result = computeCross1045(input);
 
-    // 「현행(교차 미적용)」 = 두 계산기가 각각 낸 §104⑤2호의 단순합.
-    const currentSum = realEstate.clause2Tax + otherAsset.clause2Tax;
+    // 「현행(교차 미적용)」 = 두 계산기가 각각 낸 §104⑤2호의 단순합(영 §168② 차감 후).
+    const currentSum = realEstate.clause2Tax + otherAsset.clause2Tax - (otherAsset.clause168_2Deducted ?? 0);
     const lawChangeNotices = crossAmendmentNotices(rateDate, input.clause8TaxBase, input.clause9TaxBase);
 
     return finiteJson(

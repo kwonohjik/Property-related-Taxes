@@ -27,6 +27,7 @@
 
 import type { StockTransferInput } from "./types/stock-transfer.types";
 import { STOCK } from "@/lib/tax-engine/legal-codes/stock";
+import { blockShareholderSaleTimings } from "./block-shareholder-gate";
 import {
   calculateFilingPenalty,
   calculateDelayedPaymentPenalty,
@@ -145,12 +146,20 @@ export interface StockFilingPenaltyResult {
   lateFilingEcho?: StockLateFilingEcho;
 }
 
-/** 분할 매도는 매도 건마다 법정신고기한이 다를 수 있다 — 매도일별 사실로 편다(매도 건이 없으면 그대로 하나) */
+/**
+ * 분할 매도는 매도 건마다 법정신고기한이 다를 수 있다 — 매도일별 사실로 편다(매도 건이 없으면 그대로 하나).
+ * 과점주주(다목)의 50% 도달 전 매도는 도달일의 기한으로 잰다(영 §162①10호).
+ */
 export function deadlineFactsBySale<T extends StockDeadlineFacts & { transferLots?: { transferDate: Date }[] }>(
   input: T,
 ): StockDeadlineFacts[] {
   const lots = input.transferLots ?? [];
-  return lots.length > 0 ? lots.map((l) => ({ ...input, transferDate: l.transferDate })) : [input];
+  if (lots.length === 0) return [input];
+  return blockShareholderSaleTimings(
+    lots.map((l) => l.transferDate),
+    input.transferDate,
+    input.isQualifyingBlockShareholder,
+  ).map((transferDate) => ({ ...input, transferDate }));
 }
 
 /**

@@ -161,6 +161,27 @@ export function judgeBlockShareholderGate(
   };
 }
 
+/**
+ * 영 §162①10호 — 50% 도달 전에 판 몫도 도달일에 양도한 것으로 본다. 도달 뒤의 매도일은 그대로 둔다
+ * (그 양도시기는 조문이 정하지 않는다 — 확인 필요).
+ *
+ * @param transferDate 이 계산의 양도일(50% 도달일). 비었으면 아무것도 모으지 않는다
+ */
+export function blockShareholderSaleTimings<T extends string | Date>(
+  saleDates: readonly T[],
+  transferDate: T,
+  isQualifyingBlockShareholder: boolean | undefined,
+): T[] {
+  return saleDates.map((d) => (isQualifyingBlockShareholder && d && d < transferDate ? transferDate : d));
+}
+
+/**
+ * 양도일이 매도일보다 늦은데(50% 도달일) 요건이 안 맞을 때의 ⑧·⑫ 오류 — 그대로 두면 일반 주식(제3호)이나
+ * 라목 주식이 50% 도달일에 양도된 것으로 계산된다.
+ */
+export const BLOCK_SHAREHOLDER_CROSSING_GATE_FAILED =
+  "이 날 기준으로 다목 요건이 성립하지 않습니다 — 다목 선택을 끄고 계산하세요";
+
 /** 요건별 한국어 라벨 — ⑧ validate 메시지·⑤ 배지 공용(문구 단일 소스). */
 export const BLOCK_SHAREHOLDER_REQUIREMENT_LABEL: Record<
   BlockShareholderRequirement,
