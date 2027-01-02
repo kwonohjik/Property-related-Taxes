@@ -135,10 +135,11 @@ describe("한 종목의 증여 건마다 적용 여부를 정한다", () => {
     expect(agg.totalFinalTax).toBe(64_500_000);
   });
 
-  it("증여세 상당액 한도는 종목 단위 그대로다(영 §163의2② 후단 — 사용자 확인 대기)", () => {
+  it("증여세 상당액 한도도 증여 건마다다(영 §163의2② 후단 · 결정 Q-23) — 한 종목 = 두 종목 = 5,500,000", () => {
     const g = gift(1_000, 45_000, 60_000, { donorGiftTaxAmount: 8_000_000, donorGiftTaxableValue: 60_000_000 });
     const buy: AcquisitionLot = { acquisitionDate: D("2024-01-02"), shareCount: 1_000, perShareAcquisitionPrice: 20_000, acquisitionCause: "purchase" };
-    expect(calculateStockTransferTax(item([g, buy], 50_000)).finalTax).toBe(4_900_000);
+    // 종전 4,900,000(종목 한도 35,000,000) → 건별 한도 5,000,000만 산입: (0 + 30,000,000 − 2,500,000) × 20%
+    expect(calculateStockTransferTax(item([g, buy], 50_000)).finalTax).toBe(5_500_000);
     expect(calculateStockTransferTaxAggregate([item([g], 50_000), item([buy], 50_000, { acquisitionDate: D("2024-01-02") })]).totalFinalTax).toBe(5_500_000);
   });
 });

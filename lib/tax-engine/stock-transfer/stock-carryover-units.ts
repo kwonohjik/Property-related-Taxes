@@ -13,7 +13,7 @@ import { isForeignCarryoverEligible } from "./foreign-stock-carryover";
 import { dropItemCarryoverForLots, isLotCarryoverGated, isCarryoverAssetExcluded, isStockCarryoverEligible } from "./stock-carryover";
 import { isSplitMode } from "./stock-transfer-helpers";
 import type { ForeignStockResult } from "./types/foreign-stock.types";
-import type { MatchedSubLot, StockTransferInput, StockTransferResult } from "./types/stock-transfer.types";
+import type { CarryoverGiftTaxCap, MatchedSubLot, StockTransferInput, StockTransferResult } from "./types/stock-transfer.types";
 
 export interface CarryoverUnit {
   /** 종목 번호(0부터) */
@@ -100,7 +100,7 @@ export interface CarryoverItemFigures {
   giftTax: number;
   rates: number[];
   /** 매수 건 하나에 매칭된 행 — 이월과세 비교 단위인 매수 건만 찾는다 */
-  ofLot: (lot: number) => { soldShares: number; rates: number[]; adjusted?: AdjustedLotBasis };
+  ofLot: (lot: number) => { soldShares: number; rates: number[]; adjusted?: AdjustedLotBasis; giftTaxCap?: CarryoverGiftTaxCap };
 }
 
 /** 자본조정 뒤 기준의 매수 건 — 조정 전에 판 주식은 판 주식수 그대로 더한다 */
@@ -134,6 +134,7 @@ export function stockCarryoverFigures(r: StockTransferResult): CarryoverItemFigu
       return {
         soldShares: rows.reduce((s, m) => s + m.saleShares, 0),
         adjusted: adjustedLotBasis(r, lot),
+        giftTaxCap: r.carryoverDetail?.giftTaxCaps?.find((c) => c.lotIndex === lot),
         // 종목 세율이 하나면 그 세율, 단기·장기 혼합(종목 세율 0)이면 그 행이 속한 세율구분의 세율이다
         rates: uniqueRates(r.appliedRate > 0 && rows.length > 0 ? [r.appliedRate] : rows.map(rowRate)),
       };

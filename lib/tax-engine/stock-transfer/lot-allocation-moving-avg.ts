@@ -177,7 +177,7 @@ export function matchMovingAvg(
        * ①2호·①3호는 **FIFO 물량 트랙**을 따른다 — 「어느 증여분 주식을 팔았나」의 문제이지
        * 단가 평균과는 무관하다. 보유기간(§104②)을 FIFO lot으로 잡는 것과 같은 기준이다.
        */
-      accrue(carryover, acq, matchedShares, trn.transferDate);
+      const carryoverExpense = accrue(carryover, acq, matchedShares, trn.transferDate);
       // 가업 lot 배정 요약은 FIFO 물량 트랙 기준이다 — 「어느 lot 주식을 팔았나」의 문제(위 accrue와 같은 기준)
       const fbc = fbSubLotCost(acq, matchedShares, trn.transferDate);
       if (fbc) addFb(fbAcc, acq, matchedShares, fbc);
@@ -197,6 +197,7 @@ export function matchMovingAvg(
         appliedRate,
         subLotTax,
         ...carryoverLotEcho(acq),
+        ...carryoverExpense,
       });
       if (acq.remaining === 0) fifoIdx += 1;
     }

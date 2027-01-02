@@ -6,7 +6,7 @@
 
 import { isFacilityRight } from "./stock-facility-right";
 import { isWithinCarryoverPeriod } from "../data/carryover-scope-era";
-import type { MatchedSubLot, StockTransferInput, StockTransferResult } from "./types/stock-transfer.types";
+import type { CarryoverGiftTaxCap, MatchedSubLot, StockTransferInput, StockTransferResult } from "./types/stock-transfer.types";
 
 /** 적용 안내 — 증여자 취득가액이 없어 평가액으로 계산했으면 「승계」라고 쓰지 않는다(ST-35) */
 function appliedNotice(input: StockTransferInput): string {
@@ -53,10 +53,10 @@ export const afterOneYearSalesText = (sales: AfterOneYearSales): string =>
 
 export function buildCarryoverEcho(
   input: StockTransferInput,
-  applied: { lotDonorCapex: number; donorCapexDeducted: boolean; singleGiftTax: number; lotGiftTax: number },
+  applied: { lotDonorCapex: number; donorCapexDeducted: boolean; singleGiftTax: number; lotGiftTax: number; giftTaxCaps: CarryoverGiftTaxCap[] },
   matched: readonly MatchedSubLot[] = [],
 ): { carryoverDetail: StockTransferResult["carryoverDetail"]; warnings: string[] } {
-  const { lotDonorCapex, donorCapexDeducted, singleGiftTax, lotGiftTax } = applied;
+  const { lotDonorCapex, donorCapexDeducted, singleGiftTax, lotGiftTax, giftTaxCaps } = applied;
   const estimated = input.acquisitionMode === "estimated";
   const lateSales = input.carryoverOutcome === "applied" ? afterOneYearSales(input, matched) : [];
 
@@ -89,6 +89,7 @@ export function buildCarryoverEcho(
         giftTaxIncluded: singleGiftTax + lotGiftTax,
         ...(input.carryoverComparisonFigures ? { figures: input.carryoverComparisonFigures } : {}),
         ...(input.carryoverUnits ? { units: input.carryoverUnits } : {}),
+        ...(giftTaxCaps.length > 0 ? { giftTaxCaps } : {}),
         ...(input.carryoverFilingUnitCount !== undefined ? { filingUnitCount: input.carryoverFilingUnitCount } : {}),
         ...(input.carryoverOutcome === "applied" && input.carryoverPriceInherited !== undefined
           ? { priceInherited: input.carryoverPriceInherited }

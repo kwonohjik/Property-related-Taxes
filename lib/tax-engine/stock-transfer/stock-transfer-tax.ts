@@ -309,6 +309,7 @@ export function calculateStockTransferTaxInternal(rawInput: StockTransferInput):
     donorCapexDeducted,
     singleGiftTax,
     lotGiftTax,
+    giftTaxCaps,
     lotClause1Settlement,
     preDeemedLotsDetail,
     appliedRulesDelta: expenseRulesDelta,
@@ -316,7 +317,6 @@ export function calculateStockTransferTaxInternal(rawInput: StockTransferInput):
   } = resolveStockExpenses({
     input,
     is94_4,
-    transferPrice,
     acquisitionPrice,
     acquisitionMode,
     expenseMode: preDeemed?.expenseMode ?? input.expenseMode,
@@ -334,6 +334,7 @@ export function calculateStockTransferTaxInternal(rawInput: StockTransferInput):
     donorCapexDeducted,
     singleGiftTax,
     lotGiftTax,
+    giftTaxCaps,
   }, lotMatchingDetail?.matched);
   warnings.push(...carryoverWarnings);
 

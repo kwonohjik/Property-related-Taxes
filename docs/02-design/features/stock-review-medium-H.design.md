@@ -190,6 +190,8 @@ export function misorderedCauseDate(cause, dates): { key: CauseDateKey; message:
 
 Q-9는 이 한도를 정하지 않았다. **이번에는 종목 단위를 유지하고** 사용자에게 묻는다(§14).
 
+> 확정(2027-01-02, Q-23): 한도를 증여 건마다 계산한다. 위 시료는 한 종목도 5,500,000이 된다 — [`stock-carryover-gift-tax-cap.design.md`](stock-carryover-gift-tax-cap.design.md).
+
 ### 3.7 화면 — `StockCarryoverComparisonCard.tsx`
 - 단위가 1개면 지금 표 그대로다.
 - 매수 건 단위가 2개 이상이면 비교표를 작은 컴포넌트로 빼서 증여 건마다 한 번씩 그린다. 제목은 「매수 건 #1 — 2025-08-04 증여 500주」, 표에는 그 건의 적용/미적용 결정세액과 채택 표시를 넣는다.
@@ -514,6 +516,8 @@ carryoverDetail: {
 - 함께 정할 점: 한도를 구할 때 공통 양도비를 증여 건에 나누는 기준이 조문에 없다. 권고는 양도가액 비율로 나누고 「확인 필요」를 표시하는 것이다.
 - 답이 오기 전에는 종목 단위(지금 동작)를 유지한다.
 
+> 확정(2027-01-02, Q-23): 증여 건 단위 + 공통 양도비는 양도가액 비율 + 「확인 필요」 표시. 구현은 [`stock-carryover-gift-tax-cap.design.md`](stock-carryover-gift-tax-cap.design.md).
+
 ---
 
 ## 15. 검증 지적 반영
@@ -539,4 +543,4 @@ carryoverDetail: {
 남은 것:
 - ⑫는 분할 매도 + 자본조정의 보유 수량을 보지 않는다(⑧만 막는다). 이번 지적은 일자별 다건이라 손대지 않았다.
 - 이동평균에서 팔지 않은 증여 건이 평균단가를 바꾸지만 양도차손 등으로 두 세액이 모두 0이면, `stock-carryover-resolve.ts`가 그 건을 꺼서 내보내므로 표시되는 취득가액이 미적용 값이다. 세액은 같다. §97의2②3호의 「적은 경우」로 보면 적용이 남아야 하는지 확인 필요.
-- 증여세 상당액 한도의 단위(§14)는 답을 기다리며 종목 단위 그대로다.
+- ~~증여세 상당액 한도의 단위(§14)는 답을 기다리며 종목 단위 그대로다.~~ → Q-23으로 확정해 증여 건 단위로 바꿨다([`stock-carryover-gift-tax-cap.design.md`](stock-carryover-gift-tax-cap.design.md)). 위 표 5의 음수 행은 이제 이동평균에서만 나온다.
