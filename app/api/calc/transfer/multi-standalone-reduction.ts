@@ -7,8 +7,10 @@
  *
  * 계산 조립은 예정신고 단위와 같다 — 일반건물 토지·건물(지분) 카드는 물건 1건(`gbPreliminaryUnits`),
  * 채무 인수분 이월과세는 카드 1장짜리 집계(`carryoverDebtPreliminaryUnits`), 그 밖은 단건 엔진.
+ * 겸용주택 감면세액은 카드별 절사 합이 아니라 겸용 엔진 값이다(`multi-mixed-use-expansion.ts`).
  */
 import { gbPreliminaryUnits } from "./multi-gb-expansion";
+import type { MultiMixedUseEchoes } from "./multi-mixed-use-expansion";
 import { carryoverDebtPreliminaryUnits } from "./multi-carryover-debt-units";
 import { calculateTransferTax, type TransferTaxInput } from "@/lib/tax-engine/transfer-tax";
 import type { AggregateTransferResult, ExternalCarryoverUnit, TransferTaxItemInput } from "@/lib/tax-engine/transfer-tax-aggregate";
@@ -22,6 +24,7 @@ interface Args {
   items: readonly TransferTaxItemInput[];
   cardUnits: readonly number[][];
   carryoverUnits: readonly ExternalCarryoverUnit[];
+  mixedReductionByAsset: MultiMixedUseEchoes["standaloneReductionByAsset"];
   taxYear: number;
   annualBasicDeductionUsed: number;
   priorReductionUsage: readonly PriorReductionRecord[];
@@ -34,7 +37,7 @@ const formIdOf = (id: string) => cardSuffixOf(id) ?? purchasedPartParentIdOf(id)
 
 /** 감면 표에 오르는 물건에만 `standaloneReduction`을 싣는다. 카드가 여러 장인 물건은 모든 카드에 같은 물건 합계다. */
 export function withStandaloneReductions(result: AggregateTransferResult, args: Args): AggregateTransferResult {
-  const { items, cardUnits, carryoverUnits, taxYear, annualBasicDeductionUsed, priorReductionUsage, rates, ratesByTransferDate } = args;
+  const { items, cardUnits, carryoverUnits, mixedReductionByAsset, taxYear, annualBasicDeductionUsed, priorReductionUsage, rates, ratesByTransferDate } = args;
   const shown = new Set(result.properties.filter((p) => p.reductionType).map((p) => formIdOf(p.propertyId)));
   const byForm = new Map(
     [...shown].map((formId) => {
@@ -51,8 +54,9 @@ export function withStandaloneReductions(result: AggregateTransferResult, args: 
       ].find((u) => u.indices[0] === indices[0]);
       if (unit) {
         const r = unit.calculate(cards, annualBasicDeductionUsed, priorReductionUsage);
-        const types = r.reductionByType.filter((t) => t.amount > 0).map((t) => t.type);
-        return [formId, { amount: r.reductionAmount, types }] as const;
+        const amount = mixedReductionByAsset[formId]?.(annualBasicDeductionUsed, priorReductionUsage) ?? r.reductionAmount;
+        const types = amount > 0 ? r.reductionByType.filter((t) => t.amount > 0).map((t) => t.type) : [];
+        return [formId, { amount, types }] as const;
       }
       const r = calculateTransferTax(
         { ...cards[0], annualBasicDeductionUsed, priorReductionUsage: [...priorReductionUsage], skipBasicDeduction: false },

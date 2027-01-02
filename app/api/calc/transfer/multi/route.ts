@@ -177,7 +177,7 @@ export async function POST(request: NextRequest) {
   // ⑭ 일반건물 — 단건 route처럼 토지·건물 카드로 펼친다(`multi-gb-expansion.ts` · 계획서 multi-building-valuation-support 트랙 G).
   //    지분 분할 취득(`generalBuildingShares`)은 단건 지분 경로와 같은 지분 조각으로 펼친다(트랙 GS — 단건 `route.ts`와 같은 진입 조건·같은 총양도가).
   //    겸용주택도 여기서 펼친다(`multi-mixed-use-expansion.ts`) — 겸용 엔진이 거부하는 입력(2022.1.1. 전 양도 등)은 400이다.
-  const mixedEchoes: MultiMixedUseEchoes = { notices: [], bgDetailsByAsset: {} };
+  const mixedEchoes: MultiMixedUseEchoes = { notices: [], bgDetailsByAsset: {}, standaloneReductionByAsset: {} };
   let gbExpansion: MultiGbExpansion;
   try {
     gbExpansion = expandMultiGeneralBuildings(properties, (i) => {
@@ -414,6 +414,7 @@ export async function POST(request: NextRequest) {
       items: engineInput.properties,
       cardUnits: gbExpansion.cardUnits,
       carryoverUnits: gbCarryoverUnits,
+      mixedReductionByAsset: mixedEchoes.standaloneReductionByAsset,
       taxYear: data.taxYear,
       annualBasicDeductionUsed: data.annualBasicDeductionUsed,
       priorReductionUsage: data.priorReductionUsage ?? [],

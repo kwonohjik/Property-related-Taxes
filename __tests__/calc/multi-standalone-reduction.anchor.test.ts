@@ -11,6 +11,7 @@ import { preloadTaxRates } from "@/lib/db/tax-rates";
 import { createDefaultTransferFormData, type TransferFormData } from "@/lib/stores/calc-wizard-store";
 import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
 import { CARRYOVER_DEFAULTS } from "@/lib/stores/calc-wizard-asset-carryover";
+import { MIX, mkForm } from "../api/_helpers/sr1225-mixed-forms";
 
 vi.mock("@/lib/db/tax-rates", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>();
@@ -52,7 +53,8 @@ async function singleReduction(form: TransferFormData): Promise<number> {
   const s = await runSingle(form);
   expect(s.status, JSON.stringify(s.json).slice(0, 500)).toBe(200);
   const data = (s.json as J).data;
-  return (data.aggregated ?? data.result).reductionAmount ?? 0;
+  const r = data.aggregated ?? data.result;
+  return (data.mode === "mixed-use" ? r.total : r).reductionAmount ?? 0; // 겸용 단건은 `total` 아래에 있다
 }
 
 async function multi(forms: TransferFormData[], patch: J = {}) {
@@ -149,5 +151,32 @@ describe("건별 단독감면 = 단건 계산기 감면세액", () => {
     expect(singles[0]).toBeGreaterThan(0);
     const data = await multi(forms);
     expect(standaloneByForm(data, 2)).toEqual(singles);
+  });
+});
+
+describe("겸용주택 — 카드로 펼쳐 합산해도 단독감면은 단건 겸용 엔진 값", () => {
+  const EXPROPRIATION = { type: "public_expropriation", expropriationCash: "2000000000", expropriationBond: "0", expropriationBondHoldingYears: "none", expropriationApprovalDate: "2025-01-02" };
+  // 겸용 수용 — 소득세법 시행령 §164⑨1호 보상 총액 칸
+  const NOTICE = {
+    transferCause: "public_expropriation", expropriationNoticeDate: "2025-01-02",
+    housingCompensationTotal: "1400000000", housingCompensationBasisTotal: "700000000",
+    mixedCommercialLandCompensationTotal: "500000000", mixedCommercialLandCompensationBasisTotal: "300000000",
+  };
+  const mixed = (over: J = {}) =>
+    mkForm({ assets: [MIX({ useEstimatedAcquisition: true, fixedAcquisitionPrice: "", ...NOTICE, reductions: [EXPROPRIATION] })], ...over });
+
+  it.each([
+    ["환산 · 타주택 1채", mixed()],
+    ["환산 · 1주택", mixed({ houses: [] })],
+  ])("수용 감면 %s — 카드별 절사 합이 아니라 단건 값", async (_n, f) => {
+    const expected = await singleReduction(f);
+    expect(expected).toBeGreaterThan(0);
+    await expectStandalone([f], [expected]);
+  });
+  it("올해 기본공제를 이미 쓴 신고 — 기사용액이 단독감면에도 반영된다", async () => {
+    const used = { ...mixed(), annualBasicDeductionUsed: "2500000" } as TransferFormData;
+    const expected = await singleReduction(used);
+    expect(expected).not.toBe(await singleReduction(mixed()));
+    await expectStandalone([used], [expected], { annualBasicDeductionUsed: 2_500_000 });
   });
 });

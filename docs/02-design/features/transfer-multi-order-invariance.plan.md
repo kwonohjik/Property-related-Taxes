@@ -164,3 +164,15 @@
 
 - `__tests__/calc/multi-standalone-reduction.anchor.test.ts`(단건 route = 새 필드), `__tests__/components/multi-standalone-reduction-column.anchor.test.tsx`.
 - 기존 기대값 2건 변경: F44의 단독감면 칸은 엔진 직접 결과라 「—」, Q-2 아코디언 산식에서 단독 금액 제거.
+
+## master 병합 후 추가 (2027-01-02)
+
+- §104⑤ 원 미만 비교는 §98 20% 분리 뒤의 산출세액(`pooledTax`)을 쓴다.
+- 겸용주택의 「건별 단독감면」은 카드별 절사 합이 아니라 겸용 엔진(`calcMixedUseTransferTax`)의 감면세액이다.
+
+### 남은 문제 (이 브랜치에서 고치지 않음 · 확인 필요)
+
+- **겸용주택 × 조특법 §97① 장기임대(수정 전부터)**: 단건 겸용 엔진이 상가분 산출세액까지 50% 감면하는 것으로 보인다
+  (실측: 1주택 겸용 감면 69,852,580 · 같은 물건 다건 9,925,004). `transfer-tax-mixed-use-totals.ts` `computeMixedUsePostTax`가
+  `calcReductions`에 전체 소득을 넘긴다. 조문 확인과 별도 수정이 필요하다. 고치기 전까지 이 조합은 「건별 단독감면」(단건 값)과
+  배분 감면(다건 값)이 크게 다르게 보인다.
