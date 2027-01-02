@@ -83,6 +83,17 @@ export function lthdRateFormula(x: LthdRate2028, holdingYears: number, residence
     : `${terms[0]}·${terms[1]} 중 높은 ${x.totalPct}%`;
 }
 
+/** 연수를 넣기 전의 표 규칙 문구 — 화면 안내·겸용 산식(값은 표 상수에서 만든다). */
+export function lthdTableRuleText(era: Lthd2028Era, table: LthdTableId): string {
+  const { holding, residence } = LTHD_2028_TABLES[era][table];
+  const terms = [
+    holding ? `보유연수×${holding.perYearPct}%(최대 ${holding.capPct}%)` : undefined,
+    residence ? `거주연수×${residence.perYearPct}%(최대 ${residence.capPct}%)` : undefined,
+  ].filter((t): t is string => !!t);
+  if (terms.length < 2) return terms[0];
+  return table === "t1" ? `${terms.join("·")} 중 높은 율` : terms.join(" + ");
+}
+
 /** 보유분·거주분 줄의 괄호 설명 — 표1 2028에서 낮은 쪽은 적용하지 않았다는 사실을 붙인다. */
 export function lthdColumnDesc(x: LthdRate2028, column: "holding" | "residence", term: string): string {
   const applied = column === "holding" ? x.holdingPct : x.residencePct;

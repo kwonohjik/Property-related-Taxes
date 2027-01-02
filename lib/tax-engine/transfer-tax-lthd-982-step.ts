@@ -24,7 +24,6 @@ import { appurtenantLandLthdNoticeText } from "./appurtenant-land-lthd-rate";
 import { pushLongTermHoldingSteps } from "./transfer-tax-lthd-steps";
 import { lthd2028EraOf, type LthdTableId } from "./data/lthd-2028-era";
 import { LTHD_LAND_ONLY_SAME_HOUSEHOLD_NOTICE, resolveLthdAssetClass } from "./lthd-asset-class";
-import { landOnlyBuildingOwnerOtherHousehold } from "./land-only-owner-household";
 import { cardRateResidenceYears } from "./lthd-card-residence";
 import type { LthdExclusionReason } from "./legal-codes/transfer";
 import { isLthdExclusionClause4Era } from "./legal-codes/transfer-lthd-exclusion";
@@ -210,10 +209,11 @@ export function applyLthd982AndPushSteps(a: Lthd982StepArgs): Lthd982StepResult 
     isLthdTable2SubjectAsset(exemptionJudgeInput) &&
     meetsTable2ResidenceRequirement(exemptionJudgeInput, table2ResidenceYearsForStep);
   // Q-8 — 건물이 타인 소유인 토지에 같은 세대라 거주기간 표를 적용한 2028.1.1. 이후 양도(2029~는 거주 0이면 공제가 0이라 공제액과 무관하게 알린다).
+  // 건물(비주거) 자산의 토지만 본인은 주택이 아니라 §95③ 표다 — 「거주기간 표를 적용했다」고 말하지 않는다.
   if (
     lthd2028EraOf(exemptionJudgeInput.transferDate) &&
     exemptionJudgeInput.selfOwns === "land_only" &&
-    !landOnlyBuildingOwnerOtherHousehold(exemptionJudgeInput) &&
+    resolveLthdAssetClass(exemptionJudgeInput) === "house" &&
     a.lthdExclusionReason === undefined &&
     taxableGain > 0
   ) a.warnings.push(LTHD_LAND_ONLY_SAME_HOUSEHOLD_NOTICE);

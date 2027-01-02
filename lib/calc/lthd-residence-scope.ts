@@ -17,6 +17,15 @@ function saleDateOf(form: TransferFormData): string {
   return (a.every((x) => isReceiveOnlyFiling(x)) && a[0]?.redevSettlementSaleDate) || form.transferDate;
 }
 
+/**
+ * 거주를 다른 칸이 받는가 — 재개발 완공주택의 분리 입력 · 원조합원 입주권의 종전주택 거주(판정 메뉴에서 넘겨받은 값).
+ * 엔진은 그 값만 읽으므로(`resolveRightResidenceMonths`) 거주 칸을 또 띄우거나 「거주한 적 없음」을 요구하지 않는다.
+ */
+export function residenceAnsweredElsewhere(a: AssetForm): boolean {
+  if (redevSplitResidenceSupersedesStep4(a)) return true;
+  return primaryEnginePropertyType(a) === "right_to_move_in" && a.redevIsSuccessorMember !== "yes" && !!a.redevPriorHouseResidenceMonths;
+}
+
 /** `form.assets[index]`가 거주기간 확인 대상인가 — 지분 분할(축 B)은 첫 카드의 거주를 승계한다. */
 export function isResidenceTarget(form: TransferFormData, index: number): boolean {
   const asset = form.assets?.[index];
@@ -59,7 +68,7 @@ export function residenceDeclaredOnCard(form: TransferFormData, index: number): 
     a.noResidenceDeclared === true ||
     residenceMonthsOfCard(form, index) > 0 ||
     (a.residenceInputMode === "interval" && (a.residencePeriods ?? []).some((p) => !!p.moveInDate || !!p.moveOutDate)) ||
-    redevSplitResidenceSupersedesStep4(a)
+    residenceAnsweredElsewhere(a)
   );
 }
 

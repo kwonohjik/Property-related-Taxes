@@ -3,9 +3,9 @@
  */
 import { collectResidenceIntervalErrors, directResidenceMonthsOverflowError } from "./residence-interval-validate";
 import { primaryAcquisitionDateOf } from "./transfer-tax-api-carryover";
-import { redevSplitResidenceSupersedesStep4, redevAptHoldingStartDate } from "./redev-field-scope";
+import { redevAptHoldingStartDate } from "./redev-field-scope";
 import { preDeemedResidenceStart } from "@/lib/stores/calc-wizard-asset-residence";
-import { residenceMonthsOfCard } from "./lthd-residence-scope";
+import { residenceAnsweredElsewhere, residenceMonthsOfCard } from "./lthd-residence-scope";
 import { fieldError } from "./transfer-tax-validate-field";
 import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
 import type { ValidationIssue } from "./transfer-tax-validate";
@@ -27,7 +27,7 @@ export function collectOtherResidenceTargetIssues(
   for (const i of targets) {
     if (i === primaryIndex || undeclared.includes(i)) continue;
     const a = form.assets[i];
-    if (redevSplitResidenceSupersedesStep4(a)) continue;
+    if (residenceAnsweredElsewhere(a)) continue;
     const start = redevAptHoldingStartDate({ ...a, acquisitionDate: primaryAcquisitionDateOf(a) ?? "" });
     if (!start) continue;
     const startDate = start === preDeemedResidenceStart(a) ? a.preDeemedOriginalAcquisitionDate || start : start;

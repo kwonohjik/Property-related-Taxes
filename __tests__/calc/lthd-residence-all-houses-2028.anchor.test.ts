@@ -26,6 +26,8 @@ import { callTransferTaxAPI } from "@/lib/calc/transfer-tax-api";
 import { collectStepIssues } from "@/lib/calc/transfer-tax-validate";
 import { propertySchema, propertyItemSchema } from "@/lib/api/transfer-tax-schema";
 import { buildGiftBurdenedTransferBody } from "@/lib/calc/gift-burdened-transfer-api";
+import { buildPropertyPayload } from "@/lib/calc/multi-transfer-property-payload";
+import { burdenedGiftTransferError } from "@/components/calc/gift-tax-form-validate-burdened";
 import { toTransferFormPatch } from "@/lib/calc/one-house-judgment-handoff";
 import { createInitialOneHouseJudgmentForm } from "@/lib/stores/one-house-judgment-form.types";
 import { RESIDENCE_DECLARATION_MESSAGE, isResidenceDeclarationSubject } from "@/lib/tax-engine/lthd-residence-declaration";
@@ -181,5 +183,37 @@ describe("부담부증여 · 판정 메뉴 인계", () => {
     const patch = toTransferFormPatch(judgment);
     expect(patch.assets![0]).toMatchObject({ residenceInputMode: "direct", residencePeriodMonthsAsset: "120" });
     expect(declarationIssues({ ...createDefaultTransferFormData(), ...patch } as TransferFormData)).toEqual([]);
+  });
+});
+
+describe("④⑧ 단건 · 다건 본문과 증여 마법사 ⑧ · 입주권", () => {
+  const single = (over: Partial<Asset>) => ({ ...twoHouses({}), assets: [house(1, over)], contractTotalPrice: "1000000000" }) as TransferFormData;
+
+  it("「거주한 적 없음」은 단건 ④와 다건 ④가 본문에 싣는다(빠지면 ⑧ 통과 뒤 ⑫ 400)", async () => {
+    const { body, status } = await call(single(declaredNone));
+    expect(status).toBe(200);
+    expect(body.noResidenceDeclared).toBe(true);
+    expect((buildPropertyPayload(single(declaredNone)) as Record<string, unknown>).noResidenceDeclared).toBe(true);
+  });
+
+  it("증여 마법사 ⑧ — 2028+ 주택의 거주 빈칸은 막고 0은 통과, 2027년은 묻지 않는다", () => {
+    const error = (giftDate: string, residencePeriodMonths: number | undefined) =>
+      burdenedGiftTransferError({
+        giftDate,
+        giftItems: [{
+          id: "1", name: "집", category: "real_estate_apartment", standardPrice: 800_000_000, assumedDebtForGift: 500_000_000,
+          burdenedGiftTransferTax: { acquisitionDate: "2014-01-01", standardPriceAtAcquisition: 300_000_000, householdHousingCount: 2, residencePeriodMonths },
+        }],
+      } as unknown as Parameters<typeof burdenedGiftTransferError>[0]) ?? "";
+    expect(error("2028-01-01", undefined)).toContain(RESIDENCE_DECLARATION_MESSAGE);
+    expect(error("2028-01-01", 0)).not.toContain(RESIDENCE_DECLARATION_MESSAGE);
+    expect(error("2027-12-31", undefined)).not.toContain(RESIDENCE_DECLARATION_MESSAGE);
+  });
+
+  it("입주권의 종전주택 거주(판정 메뉴에서 넘겨받은 값)가 있으면 다시 묻지 않는다", () => {
+    const right = (redevPriorHouseResidenceMonths: string) =>
+      single({ assetKind: "redevelopment_apt", redevSubject: "right", redevPriorHouseResidenceMonths });
+    expect(declarationIssues(right(""))).toHaveLength(1);
+    expect(declarationIssues(right("60"))).toEqual([]);
   });
 });

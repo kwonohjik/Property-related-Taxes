@@ -4,8 +4,7 @@
  * 2028.1.1. 이후 양도 — 1세대1주택 거주 입력(Step4 ②)이 받지 않는 주택의 거주기간 입력(PR-12). 함께 양도하는 주택 카드마다 하나씩이다.
  */
 import { ResidencePeriodSection } from "@/components/calc/transfer/ResidencePeriodSection";
-import { residenceTargetIndexes } from "@/lib/calc/lthd-residence-scope";
-import { redevSplitResidenceSupersedesStep4 } from "@/lib/calc/redev-field-scope";
+import { residenceAnsweredElsewhere, residenceTargetIndexes } from "@/lib/calc/lthd-residence-scope";
 import { landOnlyMergeResidenceStart } from "@/lib/calc/self-owns-scope";
 import { preDeemedResidenceStart } from "@/lib/stores/calc-wizard-asset-residence";
 import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
@@ -19,7 +18,7 @@ interface Props {
 
 export function HouseResidenceSections({ form, coveredAssetId, onChange }: Props) {
   const targets = residenceTargetIndexes(form).filter(
-    (i) => form.assets[i].assetId !== coveredAssetId && !redevSplitResidenceSupersedesStep4(form.assets[i]),
+    (i) => form.assets[i].assetId !== coveredAssetId && !residenceAnsweredElsewhere(form.assets[i]),
   );
   return (
     <>

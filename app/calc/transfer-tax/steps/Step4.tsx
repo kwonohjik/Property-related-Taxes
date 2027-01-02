@@ -1,4 +1,5 @@
 import { LongResidenceQuestion } from "@/components/calc/transfer/LongResidenceQuestion";
+import { oneHouseLthdGuide } from "./step4-sections/one-house-lthd-guide";
 import { useEffect, useMemo } from "react";
 import { useStep4TempTwoHouseAndProviso } from "./step4-sections/useStep4TempTwoHouseAndProviso";
 import { householdFactsFormView } from "@/lib/calc/household-facts-view";
@@ -408,7 +409,7 @@ export function Step4({ form, onChange }: { form: TransferFormData; onChange: (d
                       두 기간의 보유분 합계는 <strong>40%가 한도</strong>입니다. 거주분(4%/년, 40% 한도)은 별도로 더합니다.
                     </>
                   ) : (
-                    " 거주 2년 이상이면 장기보유특별공제가 표2(보유 4%/년 + 거주 4%/년, 최대 80%)로 적용됩니다."
+                    oneHouseLthdGuide(householdView.transferDate)
                   )}
                   {householdKind === "housing"
                     ? " 아래 거주기간 입력이 표2 판정에 사용됩니다. (겸용주택 포함)"

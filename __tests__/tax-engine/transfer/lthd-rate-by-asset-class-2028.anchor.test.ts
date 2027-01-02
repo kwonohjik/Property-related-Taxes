@@ -219,3 +219,19 @@ describe("상세명세서 — 2028 표1·보유기간 표의 근거와 비고", 
     expect(holding.note).toContain("§95③");
   });
 });
+
+describe("Q-8 고지는 주택에만", () => {
+  it("건물(비주거) 자산의 토지만 본인은 거주기간 표를 적용했다고 알리지 않는다", () => {
+    const land = (propertyType: "housing" | "building") =>
+      run("2028-06-01", 10, {
+        propertyType, selfOwns: "land_only", isOneHousehold: false, householdHousingCount: 2,
+        ...(propertyType === "housing" ? { buildingOwnerSameHousehold: true, landOnlyBuildingSoldTogether: true } : {}),
+        landAcquisitionDate: new Date("2018-01-01"), landSplitMode: "actual",
+        landTransferPrice: 1_200_000_000, buildingTransferPrice: 800_000_000, landAcquisitionPrice: 300_000_000, buildingAcquisitionPrice: 200_000_000,
+        standardPriceAtTransfer: 1_000_000_000, landStandardPriceAtTransfer: 600_000_000, buildingStandardPriceAtTransfer: 400_000_000,
+      });
+    const said = (r: ReturnType<typeof land>) => (r.warnings ?? []).some((w) => w.includes("거주기간 표를 적용"));
+    expect(said(land("housing"))).toBe(true);
+    expect(said(land("building"))).toBe(false);
+  });
+});

@@ -8,6 +8,8 @@
  * 합산 개월수를 직접 입력하는 두 모드를 토글로 전환.
  */
 
+import { toOptionalDate } from "@/lib/api/date-coerce";
+import { lthd2028EraOf } from "@/lib/tax-engine/data/lthd-2028-era";
 import { DateInput } from "@/components/ui/date-input";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
@@ -73,6 +75,9 @@ export function ResidencePeriodSection({
   onChange,
 }: Props) {
   const isInterval = residenceInputMode === "interval";
+  // 2028.1.1. 이후 양도는 1세대1주택이 아닌 주택(표1)도 거주기간별 공제율을 본다 — 「표2」라 적지 않는다.
+  const saleDate = toOptionalDate(transferDate);
+  const era2028 = !!saleDate && !!lthd2028EraOf(saleDate);
   const rawIntervalMonths = isInterval ? sumResidenceMonths(residencePeriods, transferDate) : 0;
   const totalMonths = isInterval
     ? deemedStartDate ? sumResidenceMonthsFrom(residencePeriods, deemedStartDate) : rawIntervalMonths
@@ -252,7 +257,7 @@ export function ResidencePeriodSection({
           label="거주기간 (개월)"
           hint={
             <>
-              <span>해당 주택에 실제 거주한 총 개월 수 (표2 거주분 공제율). 위 「거주 기간 입력」 토글을 켜면 입주일·퇴거일 구간으로 입력할 수 있습니다.</span>
+              <span>해당 주택에 실제 거주한 총 개월 수 ({era2028 ? "거주기간별 공제율" : "표2 거주분 공제율"}). 위 「거주 기간 입력」 토글을 켜면 입주일·퇴거일 구간으로 입력할 수 있습니다.</span>
               {landHoldingResidenceHint && (
                 <span data-testid="residence-land-holding-hint" className="mt-1 block">
                   토지를 건물보다 나중에 취득해 토지분 거주기간은 토지 보유기간 안의 거주만 셉니다(장기보유특별공제 기준). 개월 수로 입력하면 토지 보유기간을 상한으로 계산하니, 입주·퇴거일 구간으로 입력하면 겹친 기간만 셉니다.
@@ -277,7 +282,7 @@ export function ResidencePeriodSection({
       <p className="text-xs text-violet-700 dark:text-violet-300">
         {/* 🔴 상속 전용 문구를 여기 두지 말 것 — 이 섹션은 1세대1주택 주택 **전체**에 뜬다.
             상속 취득의 기산 규칙은 아래 한 문장으로 조건부 서술한다(2026-09-07 UI 리뷰). */}
-        거주기간은 표2 장특공제 거주분 공제율 계산에 사용됩니다. 상속으로 취득한 주택은
+        {era2028 ? "거주기간은 장기거주 소득공제의 거주기간별 공제율 계산에 사용됩니다." : "거주기간은 표2 장특공제 거주분 공제율 계산에 사용됩니다."} 상속으로 취득한 주택은
         상속개시일부터 거주한 기간입니다. 취득 당시 조정대상지역에 있는 공동상속주택의 비과세 거주기간은
         거주한 공동상속인 중 가장 긴 사람의 기간으로 판단하지만(소득세법 시행령 제154조제12항),
         이 화면은 다른 공동상속인의 거주기간을 입력받지 않습니다.
