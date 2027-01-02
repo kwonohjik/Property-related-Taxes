@@ -84,8 +84,10 @@ describe("F-12 다건 키 분류", () => {
     expect(issues({ generalBuildingShares: [{ burdenedGiftInfo: {} }, { burdenedGiftInfo: {} }], transferType: "burdened_gift", burdenedGiftInfo: {} })).toEqual([]);
     expect(issues({ generalBuildingShares: [{ burdenedGiftInfo: {} }, { burdenedGiftInfo: {}, carryoverTaxation: {} }], transferType: "burdened_gift" })).toEqual([]);
     expect(issues({ companionAssets: [{}] })).toEqual(["companionAssets"]);
-    // 다필지(§114⑦) — 배열값 규칙: 필지가 1개 이상일 때만 거부, 빈 배열·값 없음은 통과(계획서 early-return-mixed-use-aggregate-audit Q-1 a).
-    expect(issues({ parcels: [{}] })).toEqual(["parcels"]);
+    // 다필지(§114⑦)·가업상속(§97의2④) — ⑭가 단건 변환을 그대로 쓴다(계획서 multi-open-five-blocked-types Q-1 a). 가업상속은 일반건물만 거부.
+    expect(issues({ parcels: [{}] })).toEqual([]);
+    expect(issues({ familyBusinessInheritance: {} })).toEqual([]);
+    expect(issues({ familyBusinessInheritance: {}, propertyType: "general_building" })).toEqual(["familyBusinessInheritance"]);
     expect(issues({ parcels: [] })).toEqual([]);
     expect(issues({ reductions: [{ type: "self_farming" }] })).toEqual([]);
     expect(issues({ reductions: [{ type: "unsold_98" }] })).toEqual([]); // 2027-01-01 차단 해제
@@ -103,7 +105,7 @@ describe("F-12 다건 키 분류", () => {
     // 매수자 부담 양도소득세 합산 — 켠 값(true)만 거부한다
     expect(issues({ buyerPaysTransferTax: true })).toEqual(["buyerPaysTransferTax"]);
     expect(issues({ buyerPaysTransferTax: false })).toEqual([]);
-    const scalar = new Set(["transferType", "acquisitionCause", "companionAssets", "parcels", "reductions", "propertyType", "buyerPaysTransferTax"]);
+    const scalar = new Set(["transferType", "acquisitionCause", "companionAssets", "familyBusinessInheritance", "reductions", "propertyType", "buyerPaysTransferTax"]);
     for (const k of rejected) {
       if (scalar.has(k)) continue;
       expect(issues({ [k]: {} })).toEqual([k]);

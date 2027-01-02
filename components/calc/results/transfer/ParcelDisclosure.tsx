@@ -10,6 +10,19 @@ import { Row } from "@/components/calc/results/transfer/TransferTaxResultViewHel
 import { expandToggleClass, expandToggleLabel } from "@/components/calc/results/shared/ExpandToggleButton";
 import { ExpropriationValuationCard } from "@/components/calc/results/transfer/ExpropriationValuationCard";
 
+/** 필지별 계산 내역 목록 — 단건 결과와 연간 합산 건별 상세가 같이 쓴다. 필지가 없으면 그리지 않는다. */
+export function ParcelDisclosureList({ parcels }: { parcels: TransferTaxResult["parcelDetails"] }) {
+  if (!parcels?.length) return null;
+  return (
+    <div className="space-y-2">
+      <h3 className="text-sm font-semibold text-muted-foreground">필지별 계산 내역</h3>
+      {parcels.map((pr, idx) => (
+        <ParcelDisclosure key={pr.id} pr={pr} idx={idx} />
+      ))}
+    </div>
+  );
+}
+
 // ── 필지별 계산 내역 (펼치기/접기 — 자산 카드와 동일 표준 칩) ──────────
 export function ParcelDisclosure({
   pr,
