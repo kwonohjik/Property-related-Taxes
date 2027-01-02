@@ -7,9 +7,10 @@
  * 지분율 40%(상장 20%)는 2023.1.1. 이후 상속개시분부터다(영 제33278호 부칙 제7조). 그 전 개시분은 가업분 일정표를
  * 만들지 않으므로(`familyBusinessInstallmentEraBlock`) 여기서는 현행 비율만 본다.
  */
-import { differenceInDays, differenceInYears, format, parseISO, subYears } from "../utc-date";
+import { differenceInDays, format, parseISO, subDays, subYears } from "../utc-date";
+import { completedMonthsInclusive } from "../civil-period";
 import { clipDays } from "../deductions/family-business-autoderive";
-import { exclusiveEnd } from "../date-intervals";
+import { dayAfter, exclusiveEnd } from "../date-intervals";
 
 export type InstallmentFbBusinessType = "individual" | "unlisted" | "listed";
 
@@ -46,14 +47,16 @@ export function installmentFbShareThresholdPercent(type: InstallmentFbBusinessTy
 
 const MIN_YEARS = 5;
 
+/** `from`부터 배타 끝 `to` 전날까지 만 `years`년 (민법 §160②③) */
 function atLeastYears(from: string | undefined, to: string, years: number): boolean {
-  return !!from && differenceInYears(parseISO(to), parseISO(from)) >= years;
+  return !!from && completedMonthsInclusive(parseISO(from), subDays(parseISO(to), 1)) >= years * 12;
 }
 
 /** 2호나목 — 대표이사등 재직: 영위기간의 30% 이상 / 5년 이상 + 상속인 승계 / 소급 5년 중 3년 이상 */
 function ceoTenureMet(f: InstallmentFbRequirementFacts): boolean {
   if (!f.managedSince || !f.ceoFrom) return false;
-  const death = f.deathDate;
+  // 상속개시일 당일까지 — `death`는 그 다음 날(배타 끝)
+  const death = dayAfter(f.deathDate);
   const to = f.ceoTo ? exclusiveEnd(f.ceoTo, death) : death; // 퇴임일까지 센다
   const operating = differenceInDays(parseISO(death), parseISO(f.managedSince));
   if (operating <= 0) return false;
@@ -73,11 +76,11 @@ export function unmetInstallmentFbRequirements(f: InstallmentFbRequirementFacts)
   if (!f.isSmeOrMedium) unmet.push("중소기업 또는 중견기업(1호)");
   if (f.businessType !== "individual") {
     const min = installmentFbShareThresholdPercent(f.businessType);
-    if ((f.sharePercent ?? 0) < min || !atLeastYears(f.shareHeldSince, f.deathDate, MIN_YEARS)) {
+    if ((f.sharePercent ?? 0) < min || !atLeastYears(f.shareHeldSince, dayAfter(f.deathDate), MIN_YEARS)) {
       unmet.push(`최대주주등 지분 ${min}% 이상 5년 이상 계속 보유(2호가목)`);
     }
   }
-  if (!atLeastYears(f.managedSince, f.deathDate, MIN_YEARS)) unmet.push("피상속인 5년 이상 계속 경영(2호나목)");
+  if (!atLeastYears(f.managedSince, dayAfter(f.deathDate), MIN_YEARS)) unmet.push("피상속인 5년 이상 계속 경영(2호나목)");
   if (!ceoTenureMet(f)) unmet.push("피상속인 대표이사 재직 기간(2호나목)");
   if (!f.heirIsAdult) unmet.push("상속인 18세 이상(3호가목)");
   if (!f.heirOfficerByDeadline) unmet.push("신고기한까지 임원 취임(3호나목)");

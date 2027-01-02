@@ -467,8 +467,6 @@ export interface FamilyBusinessDeductionDetail {
     ceoHalfDependsOnUnit?: boolean;
     /** 나누어 재직한 5년이 합치는 방법에 따라 갈릴 수 있다 (확인 필요 고지용) */
     ceoFiveYearsDependsOnMethod?: boolean;
-    /** 상속개시일 당일까지 세면 5년이 되어 판정이 달라진다 (확인 필요 고지용) */
-    ceoFiveYearsDependsOnDeathDay?: boolean;
   };
   /** breakdown — orchestrator가 전체 결과에 병합 */
   breakdown: CalculationStep[];

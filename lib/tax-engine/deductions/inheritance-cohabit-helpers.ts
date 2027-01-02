@@ -11,8 +11,9 @@
  *   G4: 주택부수토지 면적한도 차감 (소득세 시행령 §154⑦ 배율)
  */
 
-import { mergeIntervals } from "../date-intervals";
-import { addYears, differenceInCalendarDays, differenceInMonths, differenceInYears, subDays } from "../utc-date";
+import { dayAfter, mergeIntervals } from "../date-intervals";
+import { addDays, differenceInCalendarDays, differenceInYears, subDays } from "../utc-date";
+import { completedMonthsInclusive } from "../civil-period";
 import { birthdayAtAge } from "../civil-adult-age";
 import { civilAdultDate } from "../civil-adult-age";
 import { safeMultiplyThenDivide } from "../tax-utils";
@@ -382,17 +383,20 @@ function countCohabitYears(
   excludedYearsLegacy: number,
 ): CohabitYearsResult {
   const adultStart = adultDate > cohabitStartDate ? adultDate : cohabitStartDate;
-  const clamp = (r: CohabitReason, from: string) => ({
-    start: r.startDate > from ? r.startDate : from,
-    end: r.endDate < deathDate ? r.endDate : deathDate,
-  });
+  // 끝 칸은 「다시 함께 산 날」 — 상속개시일(이후)이면 당일까지 떨어져 산 것이라 당일도 센다
+  const untilDeath = (endDate: string) => endDate >= deathDate;
+  const clamp = (r: CohabitReason, from: string) => {
+    const start = r.startDate > from ? r.startDate : from;
+    const end = untilDeath(r.endDate) ? deathDate : r.endDate;
+    return { start, end, days: Math.max(0, daysBetween(start, end) + (untilDeath(r.endDate) ? 1 : 0)) };
+  };
   const dated = (reasons ?? []).filter((r) => r.startDate && r.endDate);
 
   // 단절 — 마지막으로 끝난 인정되지 않는 기간
   const breakEnds = dated
     .filter((r) => cohabitReasonEffect(r) === "not_recognized")
     .map((r) => clamp(r, adultStart))
-    .filter((iv) => iv.start < iv.end)
+    .filter((iv) => iv.days > 0)
     .map((iv) => iv.end)
     .sort();
   const restartDate = breakEnds.at(-1);
@@ -407,30 +411,31 @@ function countCohabitYears(
       inputEndDate: r.endDate,
       clampedStartDate: iv.start,
       clampedEndDate: iv.end,
-      clampedDays: iv.start < iv.end ? daysBetween(iv.start, iv.end) : 0,
+      clampedDays: iv.days,
       effect,
     };
   });
   const absences = mergeIntervals(
     reasonBreakdown
       .filter((b) => b.effect === "excluded" && b.clampedDays > 0)
-      .map((b) => ({ start: b.clampedStartDate, end: b.clampedEndDate })),
+      .map((b) => ({ start: b.clampedStartDate, end: untilDeath(b.inputEndDate) ? dayAfter(deathDate) : b.clampedEndDate })),
   );
 
-  const death = new Date(deathDate);
-  const since = (from: Date, to: Date = death) => {
-    if (from > to) return { years: 0, months: 0 };
-    const years = differenceInYears(to, from);
-    return { years, months: Math.min(11, differenceInMonths(to, addYears(from, years))) };
+  // 상속개시일 당일까지 센다(사용자 결정 2027-01-02) — `togetherEnd`는 그 다음 날(배타 끝)
+  const togetherEnd = addDays(new Date(deathDate), 1);
+  /** `from`부터 배타 끝 `to` 전날까지 (민법 §160②③) */
+  const since = (from: Date, to: Date = togetherEnd) => {
+    const total = from < to ? completedMonthsInclusive(from, subDays(to, 1)) : 0;
+    return { years: Math.floor(total / 12), months: total % 12 };
   };
   const raw = since(new Date(countFrom));
   const usedLegacyFallback = reasons === undefined && excludedYearsLegacy > 0;
   // 옛 수동 연수는 소수(1.5년)일 수 있어 개월로 뺀다
   const legacyMonths = Math.max(0, raw.years * 12 + raw.months - Math.ceil(excludedYearsLegacy * 12));
   const absentDays = absences.reduce((sum, iv) => sum + daysBetween(iv.start, iv.end), 0);
-  const trailing = absences.find((iv) => iv.end >= deathDate);
-  const lastDayTogether = trailing ? new Date(trailing.start) : death;
-  const togetherDays = daysBetween(countFrom, deathDate) - absentDays;
+  const trailing = absences.find((iv) => iv.end > deathDate);
+  const lastDayTogether = trailing ? new Date(trailing.start) : togetherEnd;
+  const togetherDays = differenceInCalendarDays(togetherEnd, new Date(countFrom)) - absentDays;
   const effective = usedLegacyFallback
     ? { years: Math.floor(legacyMonths / 12), months: legacyMonths % 12 }
     : since(subDays(lastDayTogether, togetherDays), lastDayTogether);

@@ -127,11 +127,6 @@ export function familyBusinessNotices(
       "피상속인이 상속개시일 전 10년 중 5년 이상 재직했는지는 나누어 재직한 기간을 합쳐 판정했습니다. 합계가 5년과 며칠 차이라 개월로 세는지 날수로 세는지에 따라 결과가 달라질 수 있습니다. 합치는 방법을 정한 규정은 찾지 못했습니다(확인 필요).",
     );
   }
-  if (detail.resolvedRequirements?.ceoFiveYearsDependsOnDeathDay) {
-    out.push(
-      "대표이사 재직 5년(확인 필요) — 상속개시일 전 10년 중 5년 이상 재직했는지는 상속개시일 당일을 재직한 날로 세지 않고 미충족으로 판정했습니다. 당일을 넣어 세면 5년이 되어 이 요건의 판정이 달라집니다. 상속개시일 당일을 넣는지는 확인하지 못했습니다. 넣어 판정하려면 피상속인 대표이사 재직 요건의 수동 보정에서 「충족」을 고를 수 있습니다.",
-    );
-  }
   if (detail.resolvedRequirements?.ceoHalfDependsOnUnit) {
     out.push(
       `피상속인의 대표이사 재직기간이 영위기간의 50% 이상인지를 달력(연·월)으로 세었습니다. 날수로 세면 결과가 반대로 나옵니다. ${usesPre2016FamilyBusinessNumbering(input.deathDate) ? "구 상증령 §15④1호가목" : "상증령 §15③1호나목1)"}의 단위를 직접 밝힌 해석례는 찾지 못했습니다(확인 필요).`,

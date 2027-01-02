@@ -22,7 +22,7 @@ import { getShareThresholdByDate, usesStoredCeoFlag } from "@/lib/tax-engine/ded
 import { ratePercent } from "@/lib/tax-engine/tax-utils";
 import { familyBusinessShareThresholds } from "@/lib/calc/family-business-reason-label";
 import { useMemo, useState } from "react";
-import { differenceInYears, parseISO } from "@/lib/tax-engine/utc-date";
+import { fullYearsThrough } from "@/lib/tax-engine/date-intervals";
 import { DecimalInput, parseDecimal } from "@/components/calc/inputs/DecimalInput";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { DateInput } from "@/components/ui/date-input";
@@ -89,7 +89,7 @@ export function FbDecedentRequirementsSection({
     if (!fb.decedentShareAcquiredDate) return "지분 보유시작일을 입력하세요";
     try {
       const pct = (fb.decedentShareRatioNum * 100).toFixed(2);
-      const yrs = differenceInYears(parseISO(deathDate), parseISO(fb.decedentShareAcquiredDate));
+      const yrs = fullYearsThrough(fb.decedentShareAcquiredDate, deathDate); // 상속개시일 당일까지
       return `지분 ${pct}% (기준 ${threshold}%), 보유 ${yrs}년 (${fb.decedentShareAcquiredDate} ~ 상속개시 ${deathDate})`;
     } catch {
       return "날짜 형식을 확인하세요";
@@ -128,7 +128,7 @@ export function FbDecedentRequirementsSection({
         : ceoResult.satisfiedAlternative === 3
           ? "3) 충족(상속개시일 전 10년 중 5년)"
           : "50%·10년 중 5년에 모두 못 미침";
-    const unit = ceoResult.halfDependsOnUnit ? " · 달력(연·월) 기준이며 날수로 세면 반대입니다(확인 필요)" : ceoResult.fiveYearsDependsOnMethod ? " · 나누어 재직한 합계가 5년과 며칠 차이입니다(확인 필요)" : ceoResult.fiveYearsDependsOnDeathDay ? " · 상속개시일 당일까지 넣어 세면 5년이 됩니다(확인 필요)" : "";
+    const unit = ceoResult.halfDependsOnUnit ? " · 달력(연·월) 기준이며 날수로 세면 반대입니다(확인 필요)" : ceoResult.fiveYearsDependsOnMethod ? " · 나누어 재직한 합계가 5년과 며칠 차이입니다(확인 필요)" : "";
     return `재직 비율 ${ceoResult.ratioPercent.toFixed(1)}% — ${altLabel}${unit}`;
   }, [fb.decedentCEOPeriods, fb.openingDate, ceoResult]);
 
