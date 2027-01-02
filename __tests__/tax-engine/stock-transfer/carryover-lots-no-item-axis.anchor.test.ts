@@ -7,8 +7,9 @@
  * 손계산
  *   V9: (1.8억 − 4,000만 − 600만 − 800만 − 250만) × 20% = 24,700,000
  *   G3: (1억 − 1,000만 − 200만 − 300만 − 250만) × 20% = 16,500,000
- *   24-e: 과세표준 102,500,000, 단기 소득 floor(105,000,000 × 2/11) = 19,090,909 에서 기본공제 250만(같은 날은 30%분부터)
- *         → 16,590,909 × 30% + 85,909,091 × 20% = 22,159,090
+ *   24-e: 단기 20,000,000 − 기본공제 250만(같은 날은 30%분부터) = 17,500,000, 장기 90,000,000 − 자본적지출 200만 − 증여세 300만 = 85,000,000
+ *         → 17,500,000 × 30% + 85,000,000 × 20% = 22,250,000
+ *         (종전 22,159,090은 증여 건의 필요경비 500만을 단기분에도 2/11만큼 나눈 값 — 결정 Q-24로 그 건에서만 뺀다)
  *   24-f: (1억 − 7,000만 − 250만) × 30% = 8,250,000
  */
 import { describe, it, expect } from "vitest";
@@ -165,11 +166,11 @@ describe("ST-24 — 일자별 다건은 매수 건이 정본", () => {
     expect(r.warnings.join(" ")).not.toContain(IGNORED);
   });
 
-  it("24-e 이월 1,000주 + 매매 1,000주 = 22,159,090", async () => {
+  it("24-e 이월 1,000주 + 매매 1,000주 = 22,250,000", async () => {
     const form = lotsForm({ ...G3_ITEM, shareCount: "2000" }, [G3_LOT, PURCHASE_LOT]);
-    expect((await run(form)).calculatedTax).toBe(22_159_090);
+    expect((await run(form)).calculatedTax).toBe(22_250_000);
     const direct = await post(withItemAxis(buildStockTransferApiBody(form), G3_ITEM));
-    expect(direct.calculatedTax).toBe(22_159_090);
+    expect(direct.calculatedTax).toBe(22_250_000);
   });
 
   it("24-f 매수 건 전부 매매 + 1단계 이월 = 8,250,000 · 「쓰지 않았습니다」", async () => {
