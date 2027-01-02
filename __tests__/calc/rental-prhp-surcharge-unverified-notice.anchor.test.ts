@@ -84,7 +84,7 @@ describe("#20 성립 B 중과 — 확인 필요 고지", () => {
     const r = await runCalc(form("2", true, "B", "30", "2028-06-01"));
     expect(r.result.surchargeType).toBeUndefined();
     expect(r.result.longTermHoldingDeduction).toBe(0);
-    const step = (r.result.steps as { label: string; formula: string; legalBasis?: string }[]).find((s) => s.label === "장기보유특별공제 배제 — 다주택 중과")!;
+    const step = (r.result.steps as { label: string; formula: string; legalBasis?: string }[]).find((s) => s.label === "장기거주·장기보유 소득공제 배제 — 다주택 중과")!;
     expect(step.legalBasis).toBe("소득세법 §95 ④2호");
     expect(step.formula).toContain("장기거주 소득공제를 적용하지 않았습니다(소득세법 §95 ④2호 — ");
     expect(step.formula).toContain("다주택 중과세율 대신 기본세율을 적용했지만");

@@ -4,6 +4,7 @@
  * `ResultPdfDocument.tsx`에서 분리했다(800줄 정책). 그 파일은 문서 전체의 조립을 맡고,
  * 여기는 양도세 세목 섹션만 맡는다. 방향은 한쪽뿐이다(문서 → 여기).
  */
+import { renameLthdText } from "@/lib/tax-engine/legal-codes/transfer-lthd-exclusion";
 import type { Sec164_8AppliedDetail } from "@/lib/tax-engine/sec164-7-proviso";
 import { Fragment } from "react";
 import { splitPartIncidentalNote } from "@/components/calc/results/transfer/split-acq-text";
@@ -73,6 +74,9 @@ import { buildRelatedPartyWarnings } from "@/lib/tax-engine/related-party-price-
 
 // ─── 세금 유형별 상세 섹션 ────────────────────────────────────────
 
+/** 공제의 이름 — 2028.1.1. 이후 양도 결과에는 `lthdName`이 실린다. */
+const lthdNameOf = (r: R): string => (typeof r.lthdName === "string" ? r.lthdName : "장기보유특별공제");
+
 export function TransferSection({ r, selectedSectionIds, phdApartment, headRows, codeRows, filingNotes = [], confirmLines = [] }: { r: R; selectedSectionIds?: string[]; phdApartment?: boolean; headRows?: { label: string; value: string }[]; codeRows?: { label: string; value: string }[]; filingNotes?: string[]; confirmLines?: readonly string[] }) {
   if (bool(r.isExempt)) return null;
   // calculation 대표 노드 — 선택 필터(POST) 적용 시 미포함이면 null (계산 내역, 검토 U1)
@@ -107,7 +111,10 @@ export function TransferSection({ r, selectedSectionIds, phdApartment, headRows,
     reductionPartWiseOf(r.reductionTypeApplied as string | undefined, r as ReductionPartWiseSource)?.eligibleIncome,
   );
   // 신고서 코드 칸(③·⑯·㉑·㉒) — 화면 신고서 표 행과 같은 라벨·값(`buildFilingCodePdfRows`). PDF가 다시 계산하지 않는다.
-  const codeRowsOf = (prefix: string) => (codeRows ?? []).filter((row) => row.label === prefix || row.label.startsWith(`${prefix} `));
+  const codeRowsOf = (head: string) => {
+    const prefix = r.lthdName ? renameLthdText(head) : head; // 2028.1.1. 이후는 항목명이 새 이름이다
+    return (codeRows ?? []).filter((row) => row.label === prefix || row.label.startsWith(`${prefix} `));
+  };
   const codeLines = (prefix: string) => codeRowsOf(prefix).map((row, i) => (
     <View key={`cr-${prefix}-${i}`} style={s.row}><Text style={s.lbl}>{row.label}</Text><Text style={s.val}>{row.value}</Text></View>
   ));
@@ -207,7 +214,7 @@ export function TransferSection({ r, selectedSectionIds, phdApartment, headRows,
         ))}
         <View style={s.row}><Text style={s.lbl}>전체 양도차익</Text><Text style={s.val}>{fmt(grossGain)}</Text></View>
         {taxableGain !== grossGain && (<View style={s.row}><Text style={s.lblSub}>과세대상 양도차익</Text><Text style={s.val}>{fmt(taxableGain)}</Text></View>)}
-        {num(r.longTermHoldingRate) !== undefined && (<View style={s.row}>{showLthRate ? <Text style={s.lbl}>장기보유특별공제 ({rental973RateLabel(r) ?? fmtRate(r.longTermHoldingRate)})</Text> : <Text style={s.lbl}>장기보유특별공제</Text>}<Text style={s.val}>{ltdAmount > 0 ? `- ${fmt(ltdAmount)}` : "해당없음"}</Text></View>)}
+        {num(r.longTermHoldingRate) !== undefined && (<View style={s.row}>{showLthRate ? <Text style={s.lbl}>{lthdNameOf(r)} ({rental973RateLabel(r) ?? fmtRate(r.longTermHoldingRate)})</Text> : <Text style={s.lbl}>{lthdNameOf(r)}</Text>}<Text style={s.val}>{ltdAmount > 0 ? `- ${fmt(ltdAmount)}` : "해당없음"}</Text></View>)}
         {codeLines(FILING_CODE_ROW_LABEL.lthdCode)}
         <View style={s.row}><Text style={s.lbl}>양도소득금액</Text><Text style={s.val}>{fmt(incomeAmountShown)}</Text></View>
         {showLossOffset && (<View style={s.row}><Text style={s.lbl}>통산 후 양도소득금액</Text><Text style={s.val}>{fmt((aggIncomeAfterOffset ?? 0) + nontaxableIncome)}</Text></View>)}
@@ -476,7 +483,7 @@ export function TransferSplitSection({ r, phdApartment }: { r: R; phdApartment?:
           <Text style={{ ...s.val, flex: 1 }}>{partOf("building") ? `${num(bldg.holdingYears)}년` : "-"}</Text>
         </View>
         <View style={nb ? s.row : s.rowLast}>
-          <Text style={{ ...s.lbl, flex: 2 }}>장기보유특별공제</Text>
+          <Text style={{ ...s.lbl, flex: 2 }}>{lthdNameOf(r)}</Text>
           <Text style={{ ...s.val, flex: 1 }}>{partOf("land") ? fmt(land.longTermDeduction) : "-"}</Text>
           <Text style={{ ...s.val, flex: 1 }}>{partOf("building") ? fmt(bldg.longTermDeduction) : "-"}</Text>
         </View>
@@ -509,7 +516,7 @@ export function TransferMultiSection({ r, selectedSectionIds, codeRows, filingNo
   const props = Array.isArray(r.properties) ? (r.properties as R[]) : [];
   // 신고서 코드 칸(③·⑯·㉑·㉒) — 화면 합산 신고서 표 행과 같은 라벨·값(`buildFilingCodePdfRows`). 자산별 칸은 「라벨 — 자산」으로 나뉜다. PDF가 다시 계산하지 않는다.
   const codeLines = (prefix: string) => (codeRows ?? [])
-    .filter((row) => row.label === prefix || row.label.startsWith(`${prefix} `))
+    .filter((row) => { const head = r.lthdName ? renameLthdText(prefix) : prefix; return row.label === head || row.label.startsWith(`${head} `); })
     .map((row, i) => (<View key={`mcr-${prefix}-${i}`} style={s.row}><Text style={s.lbl}>{row.label}</Text><Text style={s.val}>{row.value}</Text></View>));
   // 통산 내역의 자산 id(스토어 `prop-타임스탬프-n`)를 사용자에게 보이는 자산 라벨로 — 화면 합산 표·일괄 어댑터와 같은 변환(pdf-transfer-05)
   const labelOf = (id: unknown) => str(props.find((p) => p.propertyId === id)?.propertyLabel) ?? str(id);
@@ -599,7 +606,7 @@ export function TransferMultiSection({ r, selectedSectionIds, codeRows, filingNo
         ) : (
           <View style={s.row}><Text style={s.lbl}>총 양도차익</Text><Text style={s.val}>{fmt(r.totalTransferGain)}</Text></View>
         )}
-        {num(r.totalLongTermHoldingDeduction) !== undefined && (r.totalLongTermHoldingDeduction as number) > 0 && (<View style={s.row}><Text style={s.lbl}>장기보유특별공제</Text><Text style={s.val}>- {fmt(r.totalLongTermHoldingDeduction)}</Text></View>)}
+        {num(r.totalLongTermHoldingDeduction) !== undefined && (r.totalLongTermHoldingDeduction as number) > 0 && (<View style={s.row}><Text style={s.lbl}>{lthdNameOf(r)}</Text><Text style={s.val}>- {fmt(r.totalLongTermHoldingDeduction)}</Text></View>)}
         {codeLines(FILING_CODE_ROW_LABEL.lthdCode)}
         {/* §155⑳ 부분과세 자산의 양도소득금액은 비과세 양도소득금액 차감 전이다(화면 합산 신고서·요약 카드와 같은 축) — 그 몫은 아래 행에서 뺀다. */}
         <View style={s.row}><Text style={s.lbl}>통산 후 양도소득금액</Text><Text style={s.val}>{fmt(totalIncomeAfterOffset + aggGains.nontaxableIncome)}</Text></View>
@@ -685,7 +692,7 @@ export function TransferMultiSection({ r, selectedSectionIds, codeRows, filingNo
                     {num(p.necessaryExpense) !== undefined && (<View style={s.row}><Text style={s.lbl}>필요경비</Text><Text style={s.val}>{fmt(p.necessaryExpense)}</Text></View>)}
                     <View style={s.row}><Text style={s.lbl}>전체 양도차익</Text><Text style={s.val}>{fmt(p.transferGain)}</Text></View>
                     {propTaxableGain !== propTransferGain && (<View style={s.row}><Text style={s.lblSub}>과세대상 양도차익</Text><Text style={s.val}>{fmt(propTaxableGain)}</Text></View>)}
-                    {(num(p.longTermHoldingDeduction) ?? 0) > 0 && (<View style={s.row}><Text style={s.lbl}>장기보유특별공제</Text><Text style={s.val}>- {fmt(p.longTermHoldingDeduction)}</Text></View>)}
+                    {(num(p.longTermHoldingDeduction) ?? 0) > 0 && (<View style={s.row}><Text style={s.lbl}>{lthdNameOf(p)}</Text><Text style={s.val}>- {fmt(p.longTermHoldingDeduction)}</Text></View>)}
                     <View style={s.row}><Text style={s.lbl}>양도소득금액</Text><Text style={s.val}>{fmt(propIncome + propNontaxableIncome)}</Text></View>
                     {(num(p.lossOffsetFromSameGroup) ?? 0) > 0 && (<View style={s.row}><Text style={s.lblSub}>차손 통산 (동일그룹)</Text><Text style={s.val}>- {fmt(p.lossOffsetFromSameGroup)}</Text></View>)}
                     {(num(p.lossOffsetFromOtherGroup) ?? 0) > 0 && (<View style={s.row}><Text style={s.lblSub}>차손 통산 (타군안분)</Text><Text style={s.val}>- {fmt(p.lossOffsetFromOtherGroup)}</Text></View>)}

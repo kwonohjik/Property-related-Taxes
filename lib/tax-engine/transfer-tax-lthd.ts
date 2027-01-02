@@ -26,13 +26,14 @@ import { TaxCalculationError, TaxErrorCode } from "./tax-errors";
 import { calcUsagePeriodInfo } from "./usage-period-info";
 import { calcConversionHoldingPct } from "./conversion-holding-pct";
 // 「소득세법」 §95② 표1·표2 공제율 **정본**(3년 가드 내장). 사본을 새로 만들지 말 것.
-import { calcLongTermRate } from "./transfer-tax-mixed-use-inheritance";
+import { calcLongTermHoldingPart, calcLongTermRate } from "./transfer-tax-mixed-use-inheritance";
 import { TRANSFER } from "./legal-codes";
 import type { LthdExclusionReason } from "./legal-codes/transfer";
 import { isNblLthdExclusionEra, nblLthdExclusionReasonOf } from "./data/lthd-non-business-land-era";
 import { isNbl2028Era } from "./data/nbl-surcharge-rate-history";
 import { hasPartialNonBusinessLand, partialNblIncome } from "./transfer-tax-split-part-seeds";
-import { table2ResidencePct } from "./data/lthd-table2-era";
+import { LTHD_TABLE2_SPLIT_TRANSFER_START, table2ResidencePct } from "./data/lthd-table2-era";
+import { resolveLthdAssetClass } from "./lthd-asset-class";
 import { isLthdTable2SubjectAsset, resolveLthdTable2OneHouseAxis } from "./lthd-table2-subject";
 import {
   appurtenantLandLthdNoticeText,
@@ -364,7 +365,7 @@ export function calcLongTermHoldingDeduction(
     // 반대해석(주택 보유기간 기준)은 ⑤1호가 표2 보유기간 열에 주택 기간을 대입하는 점을 근거로 하나,
     // 명문 없이 공제를 8%p 줄이는 방향이라 채택하지 않는다. 예규·심판례는 2026-08-05 현재 0건.
     const totalHolding = calculateHoldingPeriod(input.acquisitionDate, input.transferDate);
-    const residencePct = totalHolding.years < 3 ? 0 : table2ResidencePct(residenceYears, input.transferDate);
+    const residencePct = totalHolding.years < 3 ? 0 : table2ResidencePct(residenceYears, LTHD_TABLE2_SPLIT_TRANSFER_START);
 
     const totalPct = holdingPct + residencePct;
     return {
@@ -399,9 +400,11 @@ export function calcLongTermHoldingDeduction(
     isOneHouseForTable2 &&
     isLthdTable2SubjectAsset(input) &&
     meetsTable2ResidenceRequirement(input, table2ResidenceYears);
+  // 2028.1.1. 이후 표를 가르는 자산종류 — 주택(§95②) ↔ 주택이 아닌 토지·건물(§95③). Q-8(건물이 타인 소유인 토지)은 leaf 안에 있다.
+  const assetClass = resolveLthdAssetClass(input);
   // 양도일을 넘겨 표2 연혁(OH-31 — 2009~2020 연 8% 단일축)을 가른다.
   const rateForYears = (years: number): number =>
-    calcLongTermRate(years, residenceYears, useTable2, false, input.transferDate);
+    calcLongTermRate(years, residenceYears, useTable2, false, input.transferDate, assetClass);
   // 4289 개월이 결과를 실제로 바꿨는지(고지·신고서 칸 게이트) — 대상 판정은 그 개월을 뺀 값으로도 열리는가.
   const useTable2WithoutLandMonths =
     isOneHouseForTable2 &&
@@ -444,9 +447,9 @@ export function calcLongTermHoldingDeduction(
     // 표2 후보 연수 — 주택(건물) 보유연수. 토지만 본인이 합가일을 넣었으면 합가일이 더 늦을 때 합가일부터의 연수다(「주택 부수토지로서의 보유기간」).
     const houseYearsForLand = landOnlyAppurtenantHouseYears(input, splitDetail.building.holdingYears);
     // 토지 파트 공제율 — 거주 연수만 인자로 받는다(4289 개월을 뺀 반사실 비교에 같은 산식을 쓰기 위해).
-    const resolveLandRate = (resYears: number): { rate: number; appurtenantLthd?: SplitPartResult["appurtenantLthd"] } => {
+    const resolveLandRate = (resYears: number): { rate: number; appurtenantHoldingRate?: number; appurtenantLthd?: SplitPartResult["appurtenantLthd"] } => {
       const ownYearsRate = ownsLand
-        ? calcLongTermRate(splitDetail.land.holdingYears, resYears, useTable2, false, input.transferDate)
+        ? calcLongTermRate(splitDetail.land.holdingYears, resYears, useTable2, false, input.transferDate, assetClass)
         : 0;
       if (
         !(ownsLand &&
@@ -465,6 +468,7 @@ export function calcLongTermHoldingDeduction(
       });
       return {
         rate: appurtenant.rate,
+        appurtenantHoldingRate: appurtenant.holdingRate,
         appurtenantLthd: {
           houseHoldingYears: houseYearsForLand,
           table1Rate: appurtenant.table1Rate,
@@ -550,17 +554,15 @@ export function calcLongTermHoldingDeduction(
     }
     if (ownsBuilding) splitDetail.building.residenceYears = residenceYears;
     // 보유분·거주분 분해 echo(E-1, 표시 전용) — 소유 파트에만. 거주 0으로 부른 공제율이 보유분이다.
-    const holdOnlyRate = (years: number): number =>
-      calcLongTermRate(years, 0, useTable2, false, input.transferDate);
+    const holdOnlyRate = (years: number, resYears: number): number =>
+      calcLongTermHoldingPart(years, resYears, useTable2, false, input.transferDate, assetClass);
     if (ownsLand) {
       // 통칙으로 표1이 이긴 토지 파트는 전부 보유분(거주분 0), 표2가 이긴 파트의 보유분은 **건물 보유연수** 기준이다.
       const landHoldOnlyRate = landRate === 0 && landNblExcluded
         ? 0
         : !landAppurtenantLthd
-        ? holdOnlyRate(splitDetail.land.holdingYears)
-        : landAppurtenantLthd.table1Applied
-          ? landRate
-          : holdOnlyRate(landAppurtenantLthd.houseHoldingYears);
+        ? holdOnlyRate(splitDetail.land.holdingYears, landResidenceYears)
+        : landResolved.appurtenantHoldingRate!;
       Object.assign(
         splitDetail.land,
         splitLthdEchoWithRental97({ baseRate: landRate, holdingOnlyRate: landHoldOnlyRate, deduction: landDed, rental97: splitDetail.land.rental97Lthd }),
@@ -571,7 +573,7 @@ export function calcLongTermHoldingDeduction(
     if (ownsBuilding) {
       Object.assign(
         splitDetail.building,
-        splitLthdEchoWithRental97({ baseRate: buildingRate, holdingOnlyRate: holdOnlyRate(splitDetail.building.holdingYears), deduction: buildingDed, rental97: splitDetail.building.rental97Lthd }),
+        splitLthdEchoWithRental97({ baseRate: buildingRate, holdingOnlyRate: holdOnlyRate(splitDetail.building.holdingYears, residenceYears), deduction: buildingDed, rental97: splitDetail.building.rental97Lthd }),
       );
     }
 
@@ -619,7 +621,7 @@ export function calcLongTermHoldingDeduction(
   //   카드 취득일 = 토지 취득일, `appurtenantHouseAcquisitionDate` = 건물 취득일. 구간 입력이면 겸용 엔진이 받은 연수를 개월로 실어 온다(`landHoldingResidenceMonths`).
   const cardLandRes = mixedPartCardLandResidence(input);
   const ownYearsRate = cardLandRes?.applies
-    ? calcLongTermRate(holding.years, Math.floor(cardLandRes.months / 12), useTable2, false, input.transferDate)
+    ? calcLongTermRate(holding.years, Math.floor(cardLandRes.months / 12), useTable2, false, input.transferDate, assetClass)
     : rateForYears(holding.years);
   const cardLandCap =
     cardLandRes?.capped && ownYearsRate !== rateForYears(holding.years)
@@ -661,6 +663,7 @@ export function calcLongTermHoldingDeduction(
       rate,
       residenceYears,
       useTable2,
+      assetClass,
     });
   }
 

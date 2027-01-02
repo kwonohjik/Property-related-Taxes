@@ -86,11 +86,11 @@ async function both(form: TransferFormData) {
 }
 
 describe("R3T-1 파트 이월과세 × 다건 — 세율 보유기간은 증여자 취득일 (§104②2호)", () => {
-  // 종전 다건: 산출 139,328,140
+  // 2028년 양도 토지 파트 표1은 15%(PR-11) — 93,167,000 × 15% = 13,975,050. 종전 30% 대비 산출세액 +5,590,020
   it("감면 없음 · 토지 파트", async () => {
     const { s, m, detail } = await both(landCarry);
     expect(detail.land.carryover?.judgment).toBe("applied");
-    expect(s).toEqual({ calculatedTax: 126_784_760, determinedTax: 126_784_760, reductionAmount: 0, localIncomeTax: 12_678_476, totalTax: 139_463_236 });
+    expect(s).toEqual({ calculatedTax: 132_374_780, determinedTax: 132_374_780, reductionAmount: 0, localIncomeTax: 13_237_478, totalTax: 145_612_258 });
     expect(m).toEqual(s);
   });
 
@@ -120,19 +120,19 @@ describe("R3T-1 파트 이월과세 × 다건 — 세율 보유기간은 증여�
     expect(amounts(multi.json.data)).toEqual(amounts(single));
   });
 
-  // 종전 다건: 산출 454,260,000 (단건 368,408,000)
+  // 종전 다건: 산출 454,260,000 (단건 368,408,000 · 2028 표 반영 394,080,000)
   it("토지·건물 모두 이월과세 — 건물 파트 채택", async () => {
     const { s, m, detail } = await both(bothParts);
     expect([detail.land.carryover?.judgment, detail.building.carryover?.judgment]).toEqual(["excluded", "applied"]);
-    expect(s.calculatedTax).toBe(368_408_000);
+    expect(s.calculatedTax).toBe(394_080_000);
     expect(m).toEqual(s);
   });
 
-  // 종전 다건: 산출 193,080,000 (단건 102,780,000)
+  // 종전 다건: 산출 193,080,000 (단건 102,780,000 · 2028 표 반영 129,720,000)
   it("건물만 이월과세", async () => {
     const { s, m, detail } = await both(buildingCarry);
     expect(detail.building.carryover?.judgment).toBe("applied");
-    expect(s.calculatedTax).toBe(102_780_000);
+    expect(s.calculatedTax).toBe(129_720_000);
     expect(m).toEqual(s);
   });
 });

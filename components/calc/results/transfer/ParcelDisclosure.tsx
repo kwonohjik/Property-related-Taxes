@@ -11,13 +11,13 @@ import { expandToggleClass, expandToggleLabel } from "@/components/calc/results/
 import { ExpropriationValuationCard } from "@/components/calc/results/transfer/ExpropriationValuationCard";
 
 /** 필지별 계산 내역 목록 — 단건 결과와 연간 합산 건별 상세가 같이 쓴다. 필지가 없으면 그리지 않는다. */
-export function ParcelDisclosureList({ parcels }: { parcels: TransferTaxResult["parcelDetails"] }) {
+export function ParcelDisclosureList({ parcels, lthdName }: { parcels: TransferTaxResult["parcelDetails"]; lthdName?: string }) {
   if (!parcels?.length) return null;
   return (
     <div className="space-y-2">
       <h3 className="text-sm font-semibold text-muted-foreground">필지별 계산 내역</h3>
       {parcels.map((pr, idx) => (
-        <ParcelDisclosure key={pr.id} pr={pr} idx={idx} />
+        <ParcelDisclosure key={pr.id} pr={pr} idx={idx} lthdName={lthdName} />
       ))}
     </div>
   );
@@ -27,7 +27,10 @@ export function ParcelDisclosureList({ parcels }: { parcels: TransferTaxResult["
 export function ParcelDisclosure({
   pr,
   idx,
+  lthdName = "장기보유특별공제",
 }: {
+  /** 2028.1.1. 이후 양도의 공제 이름(`result.lthdName`) */
+  lthdName?: string;
   pr: NonNullable<TransferTaxResult["parcelDetails"]>[number];
   idx: number;
 }) {
@@ -74,7 +77,7 @@ export function ParcelDisclosure({
             )}
             <Row label="양도차익" value={formatKRW(pr.transferGain)} />
             <Row
-              label={pr.lthdBasis ? "장기보유특별공제" : `장기보유특별공제 (${(pr.longTermHoldingRate * 100).toFixed(0)}%)`}
+              label={pr.lthdBasis ? lthdName : `${lthdName} (${(pr.longTermHoldingRate * 100).toFixed(0)}%)`}
               value={pr.longTermHoldingDeduction > 0 ? `- ${formatKRW(pr.longTermHoldingDeduction)}` : "해당없음"}
               sub
             />

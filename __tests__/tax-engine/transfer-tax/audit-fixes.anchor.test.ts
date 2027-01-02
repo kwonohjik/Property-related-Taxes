@@ -109,18 +109,18 @@ describe("C-3 회귀: 합산과세에서 reducibleIncome 미노출 세액감면 
 // ─────────────────────────────────────────────────────────────
 describe("H-7 회귀: calcLongTermRate 표2 — 보유분·거주분 각 40% 상한 후 합산", () => {
   it("보유 15년·거주 3년 → 40% + 12% = 52% (합산 후 80% 상한 오적용 시 72%)", () => {
-    expect(calcLongTermRate(15, 3, true, false, new Date("2025-06-01"))).toBeCloseTo(0.52, 10);
+    expect(calcLongTermRate(15, 3, true, false, new Date("2025-06-01"), "house")).toBeCloseTo(0.52, 10);
   });
   it("보유 18년·거주 2년 → 40% + 8% = 48%", () => {
-    expect(calcLongTermRate(18, 2, true, false, new Date("2025-06-01"))).toBeCloseTo(0.48, 10);
+    expect(calcLongTermRate(18, 2, true, false, new Date("2025-06-01"), "house")).toBeCloseTo(0.48, 10);
   });
   it("보유 20년·거주 20년 → 40% + 40% = 80% (각 상한 후 합계 상한)", () => {
-    expect(calcLongTermRate(20, 20, true, false, new Date("2025-06-01"))).toBeCloseTo(0.8, 10);
+    expect(calcLongTermRate(20, 20, true, false, new Date("2025-06-01"), "house")).toBeCloseTo(0.8, 10);
   });
   it("보유 5년·거주 5년 → 20% + 20% = 40% (상한 미도달)", () => {
-    expect(calcLongTermRate(5, 5, true, false, new Date("2025-06-01"))).toBeCloseTo(0.4, 10);
+    expect(calcLongTermRate(5, 5, true, false, new Date("2025-06-01"), "house")).toBeCloseTo(0.4, 10);
   });
   it("표1(비1세대1주택) 회귀 불변: 보유 10년 → 20%", () => {
-    expect(calcLongTermRate(10, 0, false, false, new Date("2025-06-01"))).toBeCloseTo(0.2, 10);
+    expect(calcLongTermRate(10, 0, false, false, new Date("2025-06-01"), "house")).toBeCloseTo(0.2, 10);
   });
 });

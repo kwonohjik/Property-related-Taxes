@@ -651,5 +651,5 @@ export function buildRows(
         : undefined;
   // 산출세액 주석(shortTermNote)·취득가액 주석(겸용 별개 취득·의제취득일 전 매수)은 상세명세서 본문에 같은 문장이 있다
   // (`DetailedStatementLateStages.ts` 세율 항목 · `DetailedStatementAcqExpenseFormulas.ts` · `DetailedStatementHelpers.ts`).
-  return buildRowsFromOrder(v, roseNotesMap, acqDateRowLabel, singleTaxNotes, acqNotes, preDeemed ? { [preDeemedCol]: preDeemedAcqDateNote(preDeemed) } : undefined, roseInStatement);
+  return buildRowsFromOrder(v, roseNotesMap, acqDateRowLabel, singleTaxNotes, acqNotes, preDeemed ? { [preDeemedCol]: preDeemedAcqDateNote(preDeemed) } : undefined, roseInStatement, result.lthdName);
 }

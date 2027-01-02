@@ -99,6 +99,7 @@ export function aggregateToFilingResult(a: AggregateTransferResult): TransferTax
     // 집계에는 단일 플래그가 없다(전부 환산일 때만 true) — 소제목은 `aggregateAcqModes`가 직접 정한다.
     usedEstimatedAcquisition: allEstimated(aggregateAcqModes(a.properties, a.generalBuildingValuationDetail)),
     longTermHoldingDeduction: a.totalLongTermHoldingDeduction,
+    ...(a.lthdName ? { lthdName: a.lthdName } : {}),
     /*
      * 🔴 종전에는 0 하드코딩이라 상세명세서가 「과세대상 양도차익 × **0%**」로 표시했다(#071).
      *   집계는 자산마다 공제율이 달라 단일 rate가 없으므로 **실효 blended rate**를 싣는다 —

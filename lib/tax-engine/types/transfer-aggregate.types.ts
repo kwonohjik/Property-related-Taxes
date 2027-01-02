@@ -483,6 +483,8 @@ export interface PerPropertyBreakdown
   localIncomePenalty?: import("../transfer-tax-local-income-penalty").LocalIncomePenaltyDetail;
   /** 자산에 적용한 장특 공제표 — 단건 `TransferTaxResult.lthdAppliedTable` 그대로(옛 이력 없음). */
   lthdAppliedTable?: "table1" | "table2";
+  /** 공제의 이름 — 2028.1.1. 이후 양도만(`TransferTaxResult.lthdName`) */
+  lthdName?: string;
   /** 건별 세부 계산 steps (단건 엔진에서 생성) */
   steps: CalculationStep[];
   /**
@@ -631,6 +633,8 @@ export interface LossOffsetRow {
 }
 
 export interface AggregateTransferResult {
+  /** 공제의 이름 — 2028.1.1. 이후 양도만(`TransferTaxResult.lthdName`과 같다). */
+  lthdName?: string;
   properties: PerPropertyBreakdown[];
 
   totalTransferGain: number;

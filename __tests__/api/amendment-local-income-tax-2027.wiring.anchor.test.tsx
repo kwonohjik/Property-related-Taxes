@@ -147,16 +147,16 @@ describe("당초 지방소득세를 모르고 당초 신고가 완화였을 수 
     expect(known.refundLocalIncomeTax).toBe(21_595_000);
     expectSettled(known);
   });
-  it("정정으로 중과 자체가 풀려도 같다 — 비조정지역 211,650,000: 20,698,500은 참고값, 채우면 32,661,000", async () => {
+  it("정정으로 중과 자체가 풀려도 같다 — 비조정지역 255,330,000: 16,330,500은 참고값, 채우면 28,293,000", async () => {
     const y = await relieved();
     const lifted = (local?: string) =>
       single(form({ ...correction(y, "refund_claim", local), isRegulatedArea: false }, [house(1200 * M, "", { addressJibun: "제주시 1-1", regionCode: JEJU })]));
     const blank = await lifted("");
-    expect([blank.determinedTax, blank.localIncomeTaxDetail]).toEqual([211_650_000, undefined]);
-    expect(blank.amendmentDetail.refundLocalIncomeTax).toBe(20_698_500);
+    expect([blank.determinedTax, blank.localIncomeTaxDetail]).toEqual([255_330_000, undefined]); // 2028년 양도 표1 13년 13%(PR-11)
+    expect(blank.amendmentDetail.refundLocalIncomeTax).toBe(16_330_500);
     expectUnknown(blank.amendmentDetail);
     const known = (await lifted()).amendmentDetail;
-    expect(known.refundLocalIncomeTax).toBe(32_661_000);
+    expect(known.refundLocalIncomeTax).toBe(28_293_000);
     expectSettled(known);
   });
   it("정정 결과가 비과세 · 양도차손이어도 같다 — 전액 환급 418,635,000의 10%는 참고값, 채우면 53,826,000", async () => {

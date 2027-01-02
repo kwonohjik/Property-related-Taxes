@@ -60,9 +60,9 @@ describe("#45 × #15 — 종료일 없는 상생임대 + ⑳ 경로 + 고가주�
     }
   });
 
-  it("[WH-3] 2028-06-01 양도 · 종료일 없음(불성립 영역)도 ⑳ 2호 공제는 같다 — 세액 218,541,510", async () => {
+  it("[WH-3] 2028-06-01 양도 · 종료일 없음(불성립 영역)도 2028 표(보유분 20%)로 2호 부분을 계산한다", async () => {
     const r = await runCalc(form("2028-06-01", true));
-    expect(r.result.rentalHousingExceptionDetail.formulaTrace.part2).toBe(30_330_000);
-    expect(r.result.totalTax).toBe(218_541_510);
+    expect(r.result.rentalHousingExceptionDetail.formulaTrace.part2).toBe(40_440_000); // 2028년 표2 보유분 20% — 1,011,000,000 × 80% = 808,800,000의 2호 부분(PR-11)
+    expect(r.result.totalTax).toBe(275_759_055); // 1호 표1 15%: 1,011,000,000 × 85% × 75% + 40,440,000 = 684,952,500 → (−2,500,000) × 42% − 35,940,000 = 250,690,050 × 1.1
   });
 });

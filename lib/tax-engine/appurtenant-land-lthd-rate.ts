@@ -23,7 +23,7 @@
  *   · 겸용주택 주택분 토지 — 단건 `transfer-tax-mixed-use-helpers.ts` `buildHousingPart` · 다건 파트 카드
  *     (`transfer-tax-lthd.ts` 단일 취득일 경로 — `appurtenantHouseAcquisitionDate`)
  */
-import { calcLongTermRate } from "./transfer-tax-mixed-use-inheritance";
+import { calcLongTermHoldingPart, calcLongTermRate } from "./transfer-tax-mixed-use-inheritance";
 import { LTHD_TABLE2_SPLIT_TRANSFER_START } from "./data/lthd-table2-era";
 
 export interface AppurtenantLandLthdRateInput {
@@ -48,20 +48,26 @@ export interface AppurtenantLandLthdRate {
   table2Rate: number;
   /** 표1이 적용됐다(표1 ≥ 표2 — 동률은 표1: 그쪽이 「그 자산의 보유기간」(§95④)이라 오해가 적다) */
   table1Applied: boolean;
+  /** 적용 공제율 중 보유기간분 — 파트별 보유·거주 분해 echo용(2028은 거주율이 이긴 표1이면 0) */
+  holdingRate: number;
 }
 
 export function resolveAppurtenantLandLthdRate(p: AppurtenantLandLthdRateInput): AppurtenantLandLthdRate {
   // 표1(일반 보유 × 2%, 30% 캡)은 토지 자신의 보유연수다. 3년 진입요건은 `calcLongTermRate` 정본에 내장돼 있다.
-  const table1Rate = calcLongTermRate(p.landHoldingYears, p.residenceYears, false, false, p.transferDate);
+  const table1Rate = calcLongTermRate(p.landHoldingYears, p.residenceYears, false, false, p.transferDate, "house");
   // 표2(1세대1주택 — 보유분 4% + 실거주분 4%, 각 40% 캡)는 주택 부수토지로서의 보유연수(= 주택 보유연수).
   const table2Rate = p.useTable2
-    ? calcLongTermRate(p.houseHoldingYears, p.residenceYears, true, false, p.transferDate)
+    ? calcLongTermRate(p.houseHoldingYears, p.residenceYears, true, false, p.transferDate, "house")
     : 0;
   return {
     rate: Math.max(table1Rate, table2Rate),
     table1Rate,
     table2Rate,
     table1Applied: table1Rate >= table2Rate,
+    holdingRate:
+      table1Rate >= table2Rate
+        ? calcLongTermHoldingPart(p.landHoldingYears, p.residenceYears, false, false, p.transferDate, "house")
+        : calcLongTermHoldingPart(p.houseHoldingYears, p.residenceYears, true, false, p.transferDate, "house"),
   };
 }
 

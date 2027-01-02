@@ -244,7 +244,7 @@ describe("RH-B1: PDF#1 사례 25 — anchor 17개 (원단위 toBe)", () => {
 
   // ─── 표1 공제율 검증 (보조) ───────────────────────────────
   it("보조: 표1 공제율 = 0.26 (13년 × 2%)", () => {
-    const rate = calcTable1Rate(13, new Date("2025-06-01"));
+    const rate = calcTable1Rate(13, new Date("2025-06-01"), 0);
     expect(rate).toBe(0.26);
   });
 });

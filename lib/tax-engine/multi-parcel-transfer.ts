@@ -209,6 +209,11 @@ export interface MultiParcelInput {
    * ⚠️ **필수** — optional이면 호출부 누락 시 특례가 조용히 죽는다(`ExpropriationValuationParams`와 동일 이유).
    */
   propertyType: TransferTaxInput["propertyType"];
+  /**
+   * 주택에 딸린 토지로 선언한 필지 자산만 — 2028.1.1. 이후 양도는 §95② 표1(거주기간 포함)이다.
+   * 없으면 주택이 아닌 토지(§95③ 보유기간 표).
+   */
+  appurtenantHouseResidenceYears?: number;
   /** 필지 목록 (2개 이상 권장, 1개도 허용) */
   parcels: ParcelInput[];
   /**
@@ -489,6 +494,9 @@ export function calculateMultiParcelTransfer(input: MultiParcelInput): MultiParc
       transferDate,
       isUnregistered: parcel.isUnregistered ?? false,
       nonBusinessLandRatio: input.nonBusinessLandRatio,
+      ...(input.appurtenantHouseResidenceYears !== undefined
+        ? { assetClass: "house" as const, residenceYears: input.appurtenantHouseResidenceYears }
+        : { assetClass: "non_house" as const, residenceYears: 0 }),
     });
     parcelLthds.push(lthd);
     const { holdingYears, rate: longTermHoldingRate, deduction: longTermHoldingDeduction } = lthd;

@@ -150,16 +150,16 @@ describe("S08-2 anchor — 정본 leaf calcLongTermRate · table2ResidencePct", 
     expect(table2ResidencePct(15, new Date("2025-06-01"))).toBe(40);
   });
   it("calcLongTermRate 표2: 보유 3년 + 거주 1년 = 12%, 거주 2년 = 20%(보유 12 + 거주 8)", () => {
-    expect(calcLongTermRate(3, 1, true, false, new Date("2025-06-01"))).toBeCloseTo(0.12, 10);
-    expect(calcLongTermRate(3, 2, true, false, new Date("2025-06-01"))).toBeCloseTo(0.20, 10);
+    expect(calcLongTermRate(3, 1, true, false, new Date("2025-06-01"), "house")).toBeCloseTo(0.12, 10);
+    expect(calcLongTermRate(3, 2, true, false, new Date("2025-06-01"), "house")).toBeCloseTo(0.20, 10);
   });
   it("calcLongTermRate 표2: 보유 10년 + 거주 1년 = 40%, 거주 10년 = 80%", () => {
-    expect(calcLongTermRate(10, 1, true, false, new Date("2025-06-01"))).toBeCloseTo(0.40, 10);
-    expect(calcLongTermRate(10, 10, true, false, new Date("2025-06-01"))).toBeCloseTo(0.80, 10);
+    expect(calcLongTermRate(10, 1, true, false, new Date("2025-06-01"), "house")).toBeCloseTo(0.40, 10);
+    expect(calcLongTermRate(10, 10, true, false, new Date("2025-06-01"), "house")).toBeCloseTo(0.80, 10);
   });
   it("표1은 거주와 무관, 보유 3년 미만은 0", () => {
-    expect(calcLongTermRate(5, 5, false, false, new Date("2025-06-01"))).toBeCloseTo(0.10, 10);
-    expect(calcLongTermRate(2, 5, true, false, new Date("2025-06-01"))).toBe(0);
+    expect(calcLongTermRate(5, 5, false, false, new Date("2025-06-01"), "house")).toBeCloseTo(0.10, 10);
+    expect(calcLongTermRate(2, 5, true, false, new Date("2025-06-01"), "house")).toBe(0);
   });
 });
 

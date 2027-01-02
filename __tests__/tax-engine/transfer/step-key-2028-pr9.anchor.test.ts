@@ -41,11 +41,17 @@ const renamed = (r: TransferTaxResult): TransferTaxResult => ({
   steps: r.steps.map((s) => ({ ...s, label: `개정 명칭 ${s.stepKey ?? s.label}` })),
 });
 
-/** PR-9 이전에 저장된 이력 — 식별자·적용 표 필드가 없다. */
+/** 식별자로 찾던 단계의 옛 라벨 — 옛 이력에는 이 이름으로 저장돼 있다. */
+const OLD_LABEL: Record<string, string> = { lthd: "장기보유특별공제", lthd_holding: "보유 기간분 장특", lthd_residence: "거주 기간분 장특" };
+
+/** PR-9 이전에 저장된 이력 — 식별자·적용 표 필드가 없고 라벨이 옛 이름이다. */
 const legacy = (r: TransferTaxResult): TransferTaxResult => {
-  const { lthdAppliedTable: _omit, ...rest } = r;
-  return { ...rest, steps: r.steps.map(({ stepKey: _k, ...s }) => s) };
+  const { lthdAppliedTable: _omit, lthdTable: _t, lthdName: _n, ...rest } = r;
+  return { ...rest, steps: r.steps.map(({ stepKey, ...s }) => ({ ...s, label: (stepKey && OLD_LABEL[stepKey]) || s.label })) };
 };
+
+/** 옛 이력 비교 대상 — 2028.1.1. 이후 표1은 옛 엔진이 만든 적이 없는 모양(보유·거주 sub-step)이라 옛 라벨 흉내가 성립하지 않는다. */
+const legacyTables = (transferDate: string) => (transferDate >= "2028" ? (["table2"] as const) : (["table1", "table2"] as const));
 
 const split = (r: TransferTaxResult) =>
   resolveLthdSplit(r.steps, { total: r.longTermHoldingDeduction, holdingMs: 120, residenceMs: 120, useTable2: false });
@@ -58,9 +64,9 @@ describe.each(BOUNDARY)("식별자와 적용 표 — 양도일 %s", (transferDat
     expect(r.lthdAppliedTable).toBe("table2");
   });
 
-  it("표1: 보유·거주 sub-step 없이 적용 표 table1", () => {
+  it("표1: 적용 표 table1 — 거주 sub-step은 2028.1.1. 이후(거주율을 쓴다)에만 있다", () => {
     const r = calc(transferDate, "table1");
-    expect(r.steps.some((s) => s.stepKey === "lthd_residence")).toBe(false);
+    expect(r.steps.some((s) => s.stepKey === "lthd_residence")).toBe(transferDate >= "2028");
     expect(r.lthdAppliedTable).toBe("table1");
   });
 
@@ -77,7 +83,7 @@ describe.each(BOUNDARY)("식별자와 적용 표 — 양도일 %s", (transferDat
   });
 
   it("식별자 없는 옛 결과는 옛 라벨로 같은 값을 읽는다", () => {
-    for (const table of ["table1", "table2"] as const) {
+    for (const table of legacyTables(transferDate)) {
       const r = calc(transferDate, table);
       const o = legacy(r);
       expect(isTable2Applied(o.steps, false)).toBe(table === "table2");
@@ -109,7 +115,7 @@ describe.each(BOUNDARY)("명세서 전체 — 장특·기본공제 단계 명칭
   it.each(["table1", "table2"] as const)("%s: 개명 결과와 식별자 없는 옛 결과가 원본과 같은 행을 낸다", (table) => {
     const r = calc(transferDate, table);
     expect(items(renamedKeyed(r))).toEqual(items(r));
-    expect(items(legacy(r))).toEqual(items(r));
+    if (legacyTables(transferDate).some((t) => t === table)) expect(items(legacy(r))).toEqual(items(r));
   });
 });
 

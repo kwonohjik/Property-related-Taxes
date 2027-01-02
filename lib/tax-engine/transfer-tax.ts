@@ -6,6 +6,7 @@
  *
  * P0-2 원칙: 세율 × 금액 곱셈은 반드시 applyRate() 사용.
  */
+import { withLthdDeductionName } from "./legal-codes/transfer-lthd-exclusion";
 import { TRANSFER } from "./legal-codes";
 import { selfRebuildBasisStep } from "./one-house/self-rebuild-step";
 import { buildLossTransferTaxResult } from "./transfer-tax-loss-return";
@@ -108,7 +109,8 @@ export function calculateTransferTax(callerInput: TransferTaxInput, rates: TaxRa
         (rawInput.householdHousingCount > 1 || (rawInput.presaleRights?.length ?? 0) > 0 || (rawInput.undatedRightCount ?? 0) > 0 || rawInput.rentalHousingException?.applyException === true),
     }),
   ]);
-  return echo.preDeemedPurchaseDetail ? { ...r, preDeemedPurchaseDetail: echo.preDeemedPurchaseDetail } : r;
+  const named = withLthdDeductionName(r, rawInput.transferDate);
+  return echo.preDeemedPurchaseDetail ? { ...named, preDeemedPurchaseDetail: echo.preDeemedPurchaseDetail } : named;
 }
 
 function calculateTransferTaxCore(
@@ -662,6 +664,7 @@ function calculateTransferTaxCore(
     // 짝 부수토지 카드가 받는 표2 「1주택」 축 echo(S08-5 — `toHouseVerdict`) — L-3 게이트와 같은 술어.
     lthdTable2OneHouseAxis: resolveLthdTable2OneHouseAxis(lthdHouseInput, deemedOneHouseBy155),
     lthdAppliedTable: lthd982.lthdAppliedTable,
+    lthdTable: lthd982.lthdTable,
     surchargeEcho: surchargeApplication,
     new994Detail,
     unsold989Detail,

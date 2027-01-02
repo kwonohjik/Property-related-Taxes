@@ -27,6 +27,12 @@ import {
   resolveLthdTable2Era,
   table2ResidencePct,
 } from "./data/lthd-table2-era";
+import { isLthdExclusionClause4Era, lthdDeductionNameOf } from "./legal-codes/transfer-lthd-exclusion";
+import { TRANSFER_AMENDMENT_2027 } from "./legal-codes/transfer-amendment-2027";
+import { lthd2028Rate } from "./transfer-tax-mixed-use-inheritance";
+import { lthdColumnDesc, lthdHoldingTerm, lthdRateFormula, lthdResidenceTerm } from "./lthd-rate";
+import type { LthdTableId } from "./data/lthd-2028-era";
+import type { LthdAssetClass } from "./lthd-asset-class";
 import type { SplitGainResult } from "./types/transfer-split-gain.types";
 import { lthdRemainderText } from "./lthd-same-piece";
 import { buildSplitLthdFormula, buildSplitLthdSubFormulas } from "./transfer-tax-split-display";
@@ -37,6 +43,9 @@ import { buildSplitLthdFormula, buildSplitLthdSubFormulas } from "./transfer-tax
  */
 export const LTHD_HOLDING_STEP_LABEL = "보유 기간분 장특";
 export const LTHD_RESIDENCE_STEP_LABEL = "거주 기간분 장특";
+/** 2028.1.1. 이후 양도 — 「장특」은 옛 이름의 줄임말이다. */
+export const LTHD_HOLDING_STEP_LABEL_2028 = "보유 기간분 공제";
+export const LTHD_RESIDENCE_STEP_LABEL_2028 = "거주 기간분 공제";
 
 export interface LthdStepArgs {
   steps: CalculationStep[];
@@ -77,6 +86,8 @@ export interface LthdStepArgs {
    * 「보유 N년×8%」로 쓰고 거주분 sub-step을 내지 않는다(거주분 공제율 개념이 없다).
    */
   transferDate: Date;
+  /** 주택 ↔ 주택이 아닌 토지·건물(2028.1.1. 이후 공제율 표) — 계산 축과 같은 `resolveLthdAssetClass` 값 */
+  assetClass: LthdAssetClass;
   /**
    * 토지·건물 분리(split) 결과 — 있으면 문구를 **파트별**로 풀어 쓴다(Phase C, 표시 전용).
    * 공제 금액·율은 이미 파트별로 확정돼 있어 단일 공제율·건물 보유연수 하나로는 설명되지 않는다.
@@ -126,9 +137,10 @@ function resolveRentalLthdView(d: Rental97Result | undefined): RentalLthdView | 
 /**
  * STEP 4 + 4.1 + 4.2 — 장특공제 본 step과 보유분/거주분 sub-step을 push한다.
  * 반환 = 실제 적용한 공제표(`TransferTaxResult.lthdAppliedTable`) — 거주 기간분을 냈으면 표2, 공제가 있는데 내지 않았으면 표1
- * (§98의2 특칙으로 거주분 없이 공제했으면 undefined).
+ * (§98의2 특칙으로 거주분 없이 공제했으면 undefined). 2028.1.1. 이후 양도는 거주 기간분 유무가 표를 말해 주지 않으므로
+ * 적용한 표(`tableId` — t1·t2·t3)로 정한다.
  */
-export function pushLongTermHoldingSteps(args: LthdStepArgs): "table1" | "table2" | undefined {
+export function pushLongTermHoldingSteps(args: LthdStepArgs): { table?: "table1" | "table2"; tableId?: LthdTableId } {
   const {
     steps,
     taxableGain,
@@ -149,6 +161,7 @@ export function pushLongTermHoldingSteps(args: LthdStepArgs): "table1" | "table2
     splitDetail,
     rental97LthdDetail,
     nblPartLthd,
+    assetClass,
   } = args;
   // §98의2 특칙은 공제액을 덮어쓰고, §95⑤·§95④ 후단은 자기 분해 문구가 있다 — 그 경우 임대 특례 문구를 쓰지 않는다.
   const rentalView = lthd982Applied || conv || fbLthdFormula ? undefined : resolveRentalLthdView(rental97LthdDetail);
@@ -174,22 +187,33 @@ export function pushLongTermHoldingSteps(args: LthdStepArgs): "table1" | "table2
   const singleAxisTable2 = isOneHouseSpecial && !conv && isLthdTable2HoldingOnlyEra(transferDate);
   // 보유분 공제율 — §95⑤이면 표1(비주택 기간) + 표2(주택 기간)의 합(40% 한도)이고,
   // 그 외 표2 경로는 총 보유기간 × 4%(단일축 시기는 × 8%, 80% 한도)다. sub-step 안분도 이 값을 기준으로 한다.
-  const holdingPct = conv
+  // 2028.1.1. 이후 표(§95②·③). §95⑤ 혼합·§98의2 특칙·배제 경로는 종전 식의 문구를 쓴다.
+  const x =
+    !conv && !lthd982Applied && lthdExclusionReason === undefined
+      ? lthd2028Rate(holdingPeriod.years, residenceYearsForStep, isOneHouseSpecial, transferDate, assetClass)
+      : undefined;
+  const name = lthdDeductionNameOf(transferDate);
+  const holdingPct = x
+    ? x.holdingPct
+    : conv
     ? conv.table1Pct + conv.table2HoldingPct > 40
       ? 40
       : conv.table1Pct + conv.table2HoldingPct
     : singleAxisTable2
       ? Math.min(holdingPeriod.years * 8, 80)
       : Math.min(holdingPeriod.years * 4, 40);
-  const residencePct = conv
+  const residencePct = x
+    ? x.residencePct
+    : conv
     ? conv.residencePct
     : singleAxisTable2
       ? 0
       : table2ResidencePct(residenceYearsForStep, transferDate);
 
   // 표2 거주기간 열은 2년 이상부터다 — 2년 미만이면 「N년×4%」로 쓰지 않는다(합과 어긋난다).
-  const residenceTerm =
-    residenceYearsForStep >= LTHD_TABLE2_RESIDENCE_MIN_YEARS
+  const residenceTerm = x
+    ? lthdResidenceTerm(x, holdingPeriod.years, residenceYearsForStep)
+    : residenceYearsForStep >= LTHD_TABLE2_RESIDENCE_MIN_YEARS
       ? `거주 ${residenceYearsForStep}년×4%=${residencePct}%`
       : `거주 ${residenceYearsForStep}년(2년 미만 — 거주기간 공제 없음)=0%`;
 
@@ -199,6 +223,8 @@ export function pushLongTermHoldingSteps(args: LthdStepArgs): "table1" | "table2
     ? table2Era982 === "holding_8pct" || table2Era982 === "holding_8pct_residence_2y"
       ? `§98의2 특칙 — 표2 보유 ${holdingPeriod.years}년×8% = ${pctOf(longTermHoldingRate)}% (80% 한도 — 2020.12.31. 이전 양도분, 법 §98의2①1호)`
       : `§98의2 특칙 — 표2 보유 ${holdingPeriod.years}년×4% = ${pctOf(longTermHoldingRate)}% (40% 한도, 법 §98의2①1호)`
+    : x
+    ? lthdRateFormula(x, holdingPeriod.years, residenceYearsForStep)
     : conv
     ? `비주택 보유 ${conv.nonHousingYears}년 표1 ${conv.table1Pct}% + 주택 보유 ${conv.housingYears}년 표2 ${conv.table2HoldingPct}%`
       + ` = 보유분 ${holdingPct}%${conv.holdingRateCapped ? " (40% 한도 적용)" : ""}`
@@ -238,12 +264,13 @@ export function pushLongTermHoldingSteps(args: LthdStepArgs): "table1" | "table2
           isTable2: isOneHouseSpecial,
           singleAxis: singleAxisTable2,
           residenceYears: residenceYearsForStep,
+          transferDate,
         }
       : undefined;
   const splitFormula = splitArgs ? buildSplitLthdFormula(splitArgs) : null;
   const firstOwnStep = steps.length;
   steps.push({
-    label: "장기보유특별공제",
+    label: name,
     stepKey: "lthd",
     formula: lthdExcluded
       ? `0 — ${lthdExclusionLabel(lthdExclusionReason!, transferDate)}` + excessLandUnderExclusionText(splitDetail)
@@ -262,6 +289,7 @@ export function pushLongTermHoldingSteps(args: LthdStepArgs): "table1" | "table2
     // 2028.1.1. 이후 배제의 근거는 산식 문구와 같이 §95④ 각 호다(배율 초과 토지 공제가 남으면 종전 근거)
     legalBasis:
       (lthdExcluded && longTermHoldingDeduction === 0 && lthdExclusionBasis(lthdExclusionReason!, transferDate)) ||
+      (x?.table === "t3" ? TRANSFER_AMENDMENT_2027.LONG_HOLDING_DEDUCTION : undefined) ||
       (conv ? TRANSFER.LONG_TERM_DEDUCTION_CONVERSION : TRANSFER.LONG_TERM_DEDUCTION),
   });
 
@@ -272,12 +300,16 @@ export function pushLongTermHoldingSteps(args: LthdStepArgs): "table1" | "table2
   //   결과를 화면이 옛 결과로 보고 「거주 ≥ 24개월 = 표2」로 추정하는 것을 막는다(거주 sub-step은 내지 않는다 — 존재 자체가 표2 신호).
   // 단일축 시기(2009~2020 양도분 표2)는 거주분이 없어 나눌 것이 없다 — sub-step을 내지 않는다.
   const splitSub = splitFormula ? buildSplitLthdSubFormulas(splitArgs!) : null;
+  // 보유분·거주분 두 줄을 내는가 — 종전은 표2만, 2028.1.1. 이후 주택은 표1도(거주율이 이길 수 있다).
+  const emitsColumns = isOneHouseSpecial || (x !== undefined && assetClass === "house");
+  const holdingLabel = isLthdExclusionClause4Era(transferDate) ? LTHD_HOLDING_STEP_LABEL_2028 : LTHD_HOLDING_STEP_LABEL;
+  const residenceLabel = isLthdExclusionClause4Era(transferDate) ? LTHD_RESIDENCE_STEP_LABEL_2028 : LTHD_RESIDENCE_STEP_LABEL;
   if (singleAxisTable2 && !lthd982Applied && longTermHoldingDeduction > 0) {
     // 2009.1.1.~2020.12.31. 양도분 표2 — 보유기간별 공제율(연 8%, 80% 한도) 한 열뿐이라 공제 전액이 보유 기간분이고
     // 거주 기간분은 0이다(거주기간별 공제율 자체가 없다 — 2021.1.1. 이후에야 보유 4% + 거주 4%로 나뉜다). 신고서·명세서가
     // 2021 이후 방식(보유 4%/년 + 거주 4%/년)으로 총액을 다시 쪼개 보유분·거주분을 반반으로 적던 자리다. §98의2 특칙은 자기 경로.
     steps.push({
-      label: LTHD_HOLDING_STEP_LABEL,
+      label: holdingLabel,
       stepKey: "lthd_holding",
       formula: `총 장기보유특별공제 ${longTermHoldingDeduction.toLocaleString("ko-KR")} 전액 (표2 보유 ${holdingPeriod.years}년×8% = ${tableRatePct}%, 80% 한도 — 2020.12.31. 이전 양도분은 보유기간별 공제율 한 열뿐)`,
       amount: longTermHoldingDeduction,
@@ -286,18 +318,18 @@ export function pushLongTermHoldingSteps(args: LthdStepArgs): "table1" | "table2
       lthdTable2HoldingOnly: true,
     });
     steps.push({
-      label: LTHD_RESIDENCE_STEP_LABEL,
+      label: residenceLabel,
       stepKey: "lthd_residence",
       formula: "0 (2020.12.31. 이전 양도분 표2는 거주기간별 공제율이 없음 — 거주 기간분 공제 대상 아님)",
       amount: 0,
       legalBasis: TRANSFER.LONG_TERM_DEDUCTION,
       sub: true,
     });
-  } else if (splitSub && isOneHouseSpecial && (!singleAxisTable2 || lthd982Applied) && longTermHoldingDeduction > 0) {
+  } else if (splitSub && emitsColumns && (!singleAxisTable2 || lthd982Applied) && longTermHoldingDeduction > 0) {
     // split — 파트별 분해의 합(거주분 = floor(공제액 × 거주% ÷ 총%), 보유분 = 잔액 흡수). 건물 보유연수 하나로 총액을
     // 안분하던 종전 금액은 신고서(split-2col)가 보이는 파트 합과 달랐다 — 합은 같고 배분만 틀렸다.
     steps.push({
-      label: LTHD_HOLDING_STEP_LABEL,
+      label: holdingLabel,
       stepKey: "lthd_holding",
       formula: splitSub.holding.formula,
       amount: splitSub.holding.amount,
@@ -306,7 +338,7 @@ export function pushLongTermHoldingSteps(args: LthdStepArgs): "table1" | "table2
       ...(singleAxisTable2 ? { lthdTable2HoldingOnly: true } : {}),
     });
     steps.push({
-      label: LTHD_RESIDENCE_STEP_LABEL,
+      label: residenceLabel,
       stepKey: "lthd_residence",
       formula: splitSub.residence.formula,
       amount: splitSub.residence.amount,
@@ -321,7 +353,7 @@ export function pushLongTermHoldingSteps(args: LthdStepArgs): "table1" | "table2
     // 양도차익 범위로 제한했으면(`cappedToGain`) 보유분 = 총 공제 − 거주분 — 합이 총 공제액과 같아야 한다.
     const holdingAmt = fbLthdDetail.cappedToGain ? longTermHoldingDeduction - residenceAmt : ds.deduction + hs.deduction;
     steps.push({
-      label: LTHD_HOLDING_STEP_LABEL,
+      label: holdingLabel,
       stepKey: "lthd_holding",
       formula:
         `적용분 ${ds.taxableGain.toLocaleString("ko-KR")} × ${pctOf(ds.holdingRate)}% (피상속인 취득일부터 ${ds.holdingYears}년)` +
@@ -332,14 +364,14 @@ export function pushLongTermHoldingSteps(args: LthdStepArgs): "table1" | "table2
       sub: true,
     });
     steps.push({
-      label: LTHD_RESIDENCE_STEP_LABEL,
+      label: residenceLabel,
       stepKey: "lthd_residence",
-      formula: `${taxableGain.toLocaleString("ko-KR")} × ${residencePct}% = ${residenceAmt.toLocaleString("ko-KR")} (거주 ${residenceYearsForStep}년 × 4%, 40% 한도 — 상속개시일 이후 실거주 기준)`,
+      formula: `${taxableGain.toLocaleString("ko-KR")} × ${residencePct}% = ${residenceAmt.toLocaleString("ko-KR")} (${x ? lthdResidenceTerm(x, holdingPeriod.years, residenceYearsForStep) : `거주 ${residenceYearsForStep}년 × 4%, 40% 한도`} — 상속개시일 이후 실거주 기준)`,
       amount: residenceAmt,
       legalBasis: TRANSFER.LONG_TERM_DEDUCTION,
       sub: true,
     });
-  } else if ((isOneHouseSpecial || conv) && !singleAxisTable2 && longTermHoldingDeduction > 0) {
+  } else if ((emitsColumns || conv) && !singleAxisTable2 && longTermHoldingDeduction > 0) {
     const totalRate = holdingPct + residencePct;
     if (totalRate > 0 && rentalView?.kind === "special") {
       // §97의3 특례(§95② 표2 대상 1세대1주택) — 특례 공제율은 「§95②에도 불구하고」 적용하는 단일 율이라
@@ -349,13 +381,13 @@ export function pushLongTermHoldingSteps(args: LthdStepArgs): "table1" | "table2
       const residenceAmt = applyRate(rentalView.nonRentalGain, residencePct / 100);
       const holdingAmt = longTermHoldingDeduction - residenceAmt;
       steps.push({
-        label: LTHD_HOLDING_STEP_LABEL,
+        label: holdingLabel,
         stepKey: "lthd_holding",
         formula:
           `임대기간 분 양도차익 ${rentalView.rentalGain.toLocaleString("ko-KR")} × ${pctOf(rentalView.overrideRate)}%` +
           ` (${TRANSFER_REDUCTION_ARTICLE.RENTAL_97_3})` +
           (rentalView.nonRentalGain > 0
-            ? ` + 그 밖의 양도차익 ${rentalView.nonRentalGain.toLocaleString("ko-KR")} × ${holdingPct}% (보유 ${holdingPeriod.years}년 × 4%, 40% 한도)`
+            ? ` + 그 밖의 양도차익 ${rentalView.nonRentalGain.toLocaleString("ko-KR")} × ${holdingPct}% (${x ? lthdHoldingTerm(x, holdingPeriod.years) : `보유 ${holdingPeriod.years}년 × 4%, 40% 한도`})`
             : "") +
           ` = ${holdingAmt.toLocaleString("ko-KR")}`,
         amount: holdingAmt,
@@ -363,11 +395,11 @@ export function pushLongTermHoldingSteps(args: LthdStepArgs): "table1" | "table2
         sub: true,
       });
       steps.push({
-        label: LTHD_RESIDENCE_STEP_LABEL,
+        label: residenceLabel,
         stepKey: "lthd_residence",
         formula:
           `그 밖의 양도차익 ${rentalView.nonRentalGain.toLocaleString("ko-KR")} × ${residencePct}% = ${residenceAmt.toLocaleString("ko-KR")}` +
-          ` (거주 ${residenceYearsForStep}년 × 4%, 40% 한도 — 임대기간 분 양도차익은 ${TRANSFER_REDUCTION_ARTICLE.RENTAL_97_3} 특례 공제율만 적용)`,
+          ` (${x ? lthdResidenceTerm(x, holdingPeriod.years, residenceYearsForStep) : `거주 ${residenceYearsForStep}년 × 4%, 40% 한도`} — 임대기간 분 양도차익은 ${TRANSFER_REDUCTION_ARTICLE.RENTAL_97_3} 특례 공제율만 적용)`,
         amount: residenceAmt,
         legalBasis: TRANSFER.LONG_TERM_DEDUCTION,
         sub: true,
@@ -389,13 +421,17 @@ export function pushLongTermHoldingSteps(args: LthdStepArgs): "table1" | "table2
       const basis = conv ? TRANSFER.LONG_TERM_DEDUCTION_CONVERSION : TRANSFER.LONG_TERM_DEDUCTION;
       const holdingDesc = conv
         ? `비주택 ${conv.nonHousingYears}년 표1 ${conv.table1Pct}% + 주택 ${conv.housingYears}년 표2 ${conv.table2HoldingPct}%, 40% 한도`
+        : x
+        ? lthdColumnDesc(x, "holding", lthdHoldingTerm(x, holdingPeriod.years))
         : `보유 ${holdingPeriod.years}년 × 4%, 40% 한도`;
       const residenceDesc = conv
         ? `주택으로 보유한 기간 중 거주 ${residenceYearsForStep}년 × 4%, 40% 한도`
+        : x
+        ? lthdColumnDesc(x, "residence", lthdResidenceTerm(x, holdingPeriod.years, residenceYearsForStep))
         : `거주 ${residenceYearsForStep}년 × 4%, 40% 한도`;
       const won = (n: number) => n.toLocaleString("ko-KR");
       steps.push({
-        label: LTHD_HOLDING_STEP_LABEL,
+        label: holdingLabel,
         stepKey: "lthd_holding",
         formula: direct
           ? `${won(taxableGain)} × ${holdingPct}% = ${won(directHolding)}` +
@@ -407,7 +443,7 @@ export function pushLongTermHoldingSteps(args: LthdStepArgs): "table1" | "table2
         sub: true,
       });
       steps.push({
-        label: LTHD_RESIDENCE_STEP_LABEL,
+        label: residenceLabel,
         stepKey: "lthd_residence",
         formula: direct
           ? `${won(taxableGain)} × ${residencePct}% = ${won(residenceAmt)} (${residenceDesc})`
@@ -418,10 +454,11 @@ export function pushLongTermHoldingSteps(args: LthdStepArgs): "table1" | "table2
       });
     }
   }
-  if (longTermHoldingDeduction <= 0) return undefined;
-  if (steps.slice(firstOwnStep).some((s) => s.stepKey === "lthd_residence")) return "table2";
+  if (longTermHoldingDeduction <= 0) return {};
+  if (x) return { table: x.table === "t2" ? "table2" : "table1", tableId: x.table };
+  if (steps.slice(firstOwnStep).some((s) => s.stepKey === "lthd_residence")) return { table: "table2" };
   // §98의2 특칙은 표2 **보유기간별** 공제율이다(거주분 없음) — 「표1」로 단정하지 않고 비워 둔다(`lthd982Echo`가 정본).
-  return lthd982Applied ? undefined : "table1";
+  return lthd982Applied ? {} : { table: "table1" };
 }
 
 /** SR1225-27 — 중과 배제 아래에서도 배율 초과 토지분(비사업용 토지)에 적용한 표1 공제를 산식에 함께 적는다(합계 공제액과 문구가 맞게). */

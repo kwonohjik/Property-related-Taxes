@@ -138,6 +138,8 @@ async function multiTotal(f: Form): Promise<number> {
 }
 
 
+// 2029.1.1. 이후 배제(기본세율) 양도 — 표1은 거주기간만이라 거주 0이면 장특 0(PR-11): 1,397,500,000 × 45% − 65,940,000 = 562,935,000 × 1.1
+const EXCLUDED_2029 = 619_228_500;
 const DEADLINE_NOTICE = /양도기한\(조세특례제한법 §97①·§97의2①·§98①③.*확인 필요/;
 const noticed = (r: Single) => r.warnings.filter((w) => DEADLINE_NOTICE.test(w));
 const G1 = [general("g1")];
@@ -155,7 +157,7 @@ describe("양도 주택이 감면 임대주택(3호)", () => {
     ["수도권 아파트 2주택", APT, G1, "2029-12-31", "2030-01-01", 926_678_500],
   ] as const)("%s — 기한 당일은 배제, 다음 날은 중과 + 고지 (다건도 같은 세액)", async (_n, tir, others, inside, outside, surcharged) => {
     const a = await single(form([...others], sellingTir(tir), inside));
-    expect([a.totalTax, a.reasons]).toEqual([412_071_000, "tax_incentive_rental"]);
+    expect([a.totalTax, a.reasons]).toEqual([EXCLUDED_2029, "tax_incentive_rental"]);
     expect(noticed(a)).toEqual([]);
     const after = form([...others], sellingTir(tir), outside);
     const b = await single(after);
@@ -180,7 +182,7 @@ describe("보유 중인 감면 임대주택(3호) — 다른 주택을 양도", 
     ["의무임대기간 충족 전(④)", held({ acquisitionDate: "2000-06-01", rentalStartDate: "2029-06-01" }), "2031-12-31", "2032-01-01"],
   ] as const)("%s — 기한 안은 유일한 일반주택으로 배제, 지나면 중과 + 고지", async (_n, row, inside, outside) => {
     const a = await single(form([row], {}, inside));
-    expect([a.totalTax, a.reasons]).toEqual([412_071_000, "only_general_two_house"]);
+    expect([a.totalTax, a.reasons]).toEqual([EXCLUDED_2029, "only_general_two_house"]);
     expect(noticed(a)).toEqual([]);
     const b = await single(form([row], {}, outside));
     expect([b.totalTax, b.reasons]).toEqual([926_678_500, ""]);

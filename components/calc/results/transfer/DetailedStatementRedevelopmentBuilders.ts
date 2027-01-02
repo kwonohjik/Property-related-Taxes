@@ -16,7 +16,7 @@ import { REDEVELOPMENT } from "@/lib/tax-engine/legal-codes/transfer-house";
 import { TRANSFER_REDUCTION_ARTICLE } from "@/lib/tax-engine/legal-codes/transfer";
 import { formatHighValueThresholdLabel } from "@/lib/tax-engine/one-house/threshold";
 import { redevRental973Expr } from "@/lib/tax-engine/redevelopment-rental973-display";
-import { calcLongTermRate } from "@/lib/tax-engine/transfer-tax-mixed-use-inheritance";
+import { table1RateAt } from "@/lib/tax-engine/data/lthd-table1-era";
 import { rightTransferFormula } from "./DetailedStatementRedevRightFormulas";
 import { rightAcquisitionFormula } from "./DetailedStatementRedevRightFormulas";
 import { RECEIVE_ONLY_ZERO_FORMULA } from "./DetailedStatementRedevExpenseFormulas";
@@ -454,7 +454,7 @@ export function buildRedevLthdFormula(
     const months = detail.holdingMonths % 12;
     // 어느 표인지는 **실제 공제율**로 가른다 — 「표1 강등」을 하드코딩하면 표2(예 52%) 옆에도 찍힌다 (G3-10).
     // 표2는 보유 연 4%라 같은 보유연수의 표1(연 2%)보다 언제나 크다.
-    const table1Rate = calcLongTermRate(years, 0, false, false, toOptionalDate(transferDate) ?? LTHD_TABLE2_SPLIT_TRANSFER_START);
+    const table1Rate = table1RateAt(years, toOptionalDate(transferDate) ?? LTHD_TABLE2_SPLIT_TRANSFER_START);
     const tableMemo =
       detail.lthdRate > table1Rate ? "표2(보유+거주) — 거주월수 귀속 분리" : "표1(보유만) — 거주월수 귀속 분리";
     return (

@@ -13,6 +13,8 @@
  *
  * 설계: docs/02-design/features/transfer-split-acq-result-display.engine.design.md §4
  */
+import { lthd2028EraOf } from "./data/lthd-2028-era";
+import { lthdColumnDesc, lthdHoldingTerm, lthdRateAt, lthdRateFormula, lthdResidenceTerm, type LthdRate2028 } from "./lthd-rate";
 import { LTHD_EXCLUSION_LABEL } from "./legal-codes/transfer-lthd-exclusion";
 import { applyFairMarketRatio } from "./tax-utils";
 import { applyRateFraction } from "./tax-utils";
@@ -519,6 +521,8 @@ export interface SplitLthdDisplayArgs {
   singleAxis: boolean;
   /** 실거주 연수 */
   residenceYears: number;
+  /** 양도일 — 2028.1.1. 이후는 2028·2029 표로 풀어 쓴다 */
+  transferDate: Date;
 }
 
 const pct = (rate: number) => Math.round(rate * 100);
@@ -530,10 +534,18 @@ function residenceTerm(residenceYears: number, residencePct: number, eq = "="): 
     : `거주 ${residenceYears}년(2년 미만 — 거주기간 공제 없음)${eq}${residencePct}%`;
 }
 
+/** 2028.1.1. 이후 주택 파트의 표(표1·표2) — 그 전 양도 · §95⑤ 등은 undefined */
+function part2028(a: SplitLthdDisplayArgs, years: number, residenceYears: number): LthdRate2028 | undefined {
+  const era = lthd2028EraOf(a.transferDate);
+  return era ? lthdRateAt({ era, table: a.isTable2 ? "t2" : "t1", holdingYears: years, residenceYears }) : undefined;
+}
+
 /** 기본통칙 95-0…1 — 표1(토지 전체 보유기간)·표2(주택 부수토지로서의 보유기간) 후보와 큰 쪽(엔진 echo를 그대로 읽는다). */
-function appurtenantCandidates(p: SplitPartResult, ap: NonNullable<SplitPartResult["appurtenantLthd"]>): string {
+function appurtenantCandidates(p: SplitPartResult, ap: NonNullable<SplitPartResult["appurtenantLthd"]>, a: SplitLthdDisplayArgs): string {
+  // 2028.1.1. 이후 표1은 보유율·거주율 중 높은 것이라 「보유×2%」로 쓰지 않는다.
+  const table1Years = lthd2028EraOf(a.transferDate) ? `${p.holdingYears}년 → ` : `${p.holdingYears}년×2% = `;
   return (
-    `기본통칙 95-0…1: 표1(토지 전체 보유 ${p.holdingYears}년×2% = ${pct(ap.table1Rate)}%)과 ` +
+    `기본통칙 95-0…1: 표1(토지 전체 보유 ${table1Years}${pct(ap.table1Rate)}%)과 ` +
     `표2(주택 부수토지로서의 보유 ${ap.houseHoldingYears}년 + 거주 = ${pct(ap.table2Rate)}%) 중 큰 공제율`
   );
 }
@@ -550,8 +562,11 @@ function partReason(p: SplitPartResult, a: SplitLthdDisplayArgs): string {
   if (p.longTermRate === 0) return LTHD_EXCLUSION_LABEL.non_business_land_2028; // 3년 이상 분리 파트의 0%는 §95④3호 배제뿐이다
   const total = pct(p.longTermRate);
   if (p.unsold982Lthd) return unsold982Reason(p);
-  if (p.appurtenantLthd) return `${appurtenantCandidates(p, p.appurtenantLthd)} ${total}%`;
+  if (p.appurtenantLthd) return `${appurtenantCandidates(p, p.appurtenantLthd, a)} ${total}%`;
   if (a.singleAxis) return `표2 보유 ${years}년×8% = ${total}%, 80% 한도 — 2020.12.31. 이전 양도분`;
+  const residence = p.residenceYears ?? a.residenceYears;
+  const x = part2028(a, years, residence);
+  if (x) return lthdRateFormula(x, years, residence);
   if (a.isTable2) {
     return `보유 ${years}년×4%=${pct(p.holdingDeductionRate!)}% + ${residenceTerm(p.residenceYears ?? a.residenceYears, pct(p.residenceDeductionRate!))}`;
   }
@@ -685,6 +700,13 @@ export function buildSplitLthdSubFormulas(
 ): { holding: SplitLthdSubFormula; residence: SplitLthdSubFormula } | null {
   if (!guardOk(a)) return null;
   const owned = ownedParts(a.sd);
+  const residenceText = (p: SplitPartResult): string => {
+    const years = p.residenceYears ?? a.residenceYears;
+    const x = part2028(a, p.holdingYears, years);
+    return x
+      ? lthdColumnDesc(x, "residence", lthdResidenceTerm(x, p.holdingYears, years))
+      : residenceTerm(years, pct(p.residenceDeductionRate!), " = ");
+  };
   const holdItems: string[] = [];
   const resItems: string[] = [];
   let holdAmount = 0;
@@ -714,18 +736,19 @@ export function buildSplitLthdSubFormulas(
     } else if (ap) {
       // 통칙 95-0…1 — 표1이 이기면 전부 보유분(거주분 없음), 표2가 이기면 보유분은 **건물 보유연수** 기준이다.
       holdItems.push(
-        `${label} ${won(hold)} (${appurtenantCandidates(p, ap)} — ` +
+        `${label} ${won(hold)} (${appurtenantCandidates(p, ap, a)} — ` +
           `${ap.table1Applied ? `표1 ${pct(ap.table1Rate)}% 적용` : `표2 보유 ${ap.houseHoldingYears}년 = ${pct(p.holdingDeductionRate!)}% 적용`})`,
       );
       resItems.push(
-        `${label} ${won(res)} (${ap.table1Applied ? "표1 적용 — 거주기간 공제 없음" : residenceTerm(p.residenceYears ?? a.residenceYears, pct(p.residenceDeductionRate!), " = ")})`,
+        `${label} ${won(res)} (${ap.table1Applied ? (res > 0 ? "표1 적용 — 거주기간별 공제율" : "표1 적용 — 거주기간 공제 없음") : residenceText(p)})`,
       );
     } else if (a.singleAxis) {
       holdItems.push(`${label} ${won(hold)} (${partReason(p, a)})`);
       resItems.push(`${label} ${won(res)} (2020.12.31. 이전 양도분 표2는 거주기간별 공제율이 없음)`);
     } else {
-      holdItems.push(`${label} ${won(hold)} (보유 ${p.holdingYears}년×4% = ${pct(p.holdingDeductionRate!)}%)`);
-      resItems.push(`${label} ${won(res)} (${residenceTerm(p.residenceYears ?? a.residenceYears, pct(p.residenceDeductionRate!), " = ")})`);
+      const x = part2028(a, p.holdingYears, p.residenceYears ?? a.residenceYears);
+      holdItems.push(`${label} ${won(hold)} (${x ? lthdColumnDesc(x, "holding", lthdHoldingTerm(x, p.holdingYears)) : `보유 ${p.holdingYears}년×4% = ${pct(p.holdingDeductionRate!)}%`})`);
+      resItems.push(`${label} ${won(res)} (${residenceText(p)})`);
     }
   }
   const nb = a.sd.nonBusinessLandPart;

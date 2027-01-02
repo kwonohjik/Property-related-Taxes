@@ -41,13 +41,13 @@ describe("leaf — resolveLthdTable2Era", () => {
     expect(resolveLthdTable2Era(d("2021-01-01"))).toBe("holding_residence_split");
   });
   it("calcLongTermRate(표2) — 2020 양도 연 8%·80% 한도, 거주 무관", () => {
-    expect(calcLongTermRate(3, 0, true, false, d("2020-06-01"))).toBe(0.24);
-    expect(calcLongTermRate(9, 5, true, false, d("2020-06-01"))).toBe(0.72);
-    expect(calcLongTermRate(12, 0, true, false, d("2020-06-01"))).toBe(0.8);
-    expect(calcLongTermRate(2, 5, true, false, d("2020-06-01"))).toBe(0);
+    expect(calcLongTermRate(3, 0, true, false, d("2020-06-01"), "house")).toBe(0.24);
+    expect(calcLongTermRate(9, 5, true, false, d("2020-06-01"), "house")).toBe(0.72);
+    expect(calcLongTermRate(12, 0, true, false, d("2020-06-01"), "house")).toBe(0.8);
+    expect(calcLongTermRate(2, 5, true, false, d("2020-06-01"), "house")).toBe(0);
   });
   it("calcLongTermRate(표2) — 2021 이후는 현행 보유 4% + 거주 4%", () => {
-    expect(calcLongTermRate(10, 5, true, false, d("2021-01-01"))).toBeCloseTo(0.6, 10);
+    expect(calcLongTermRate(10, 5, true, false, d("2021-01-01"), "house")).toBeCloseTo(0.6, 10);
   });
 });
 

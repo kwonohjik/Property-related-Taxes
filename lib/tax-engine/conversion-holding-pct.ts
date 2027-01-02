@@ -1,15 +1,13 @@
 /**
  * 「소득세법」 §95⑤ 제1호 — 비주택→주택 용도변경 시 **보유기간별 공제율** leaf
  *
- * `calcLongTermRate`(정본)만 의존하는 순수 leaf라 **클라이언트에서 직접 import해도 안전**하다.
+ * 표 연혁 leaf만 의존하는 순수 leaf라 **클라이언트에서 직접 import해도 안전**하다.
  * `usage-period-info.ts`와 같은 목적 — UI 미리보기가 산식을 재구현하지 않게 한다.
  *
- * ⚠️ **`tax-utils.ts`에 두지 않은 이유**: 정본 `calcLongTermRate`가
- *    `transfer-tax-mixed-use-inheritance.ts`에 있고, 그 파일이 `tax-utils`의 `applyRate`를
- *    import한다 → `tax-utils` → `mixed-use-inheritance` → `tax-utils` 순환.
- *    게이트 상수(`LTHD_CONVERSION_95_5_CUTOFF` 등)는 import가 없어 `tax-utils`에 그대로 둔다.
+ * 게이트 상수(`LTHD_CONVERSION_95_5_CUTOFF` 등)는 import가 없어 `tax-utils`에 그대로 둔다.
  */
-import { calcLongTermRate } from "./transfer-tax-mixed-use-inheritance";
+import { table1RateAt } from "./data/lthd-table1-era";
+import { table2HoldingColumnRate } from "./data/lthd-table2-era";
 
 /**
  * 「소득세법」 §95⑤ 제1호 — **보유기간별 공제율**(정수 %).
@@ -26,7 +24,7 @@ import { calcLongTermRate } from "./transfer-tax-mixed-use-inheritance";
  * 호출부는 반드시 `applyRateFraction(gain, pct, 100)`으로 적용할 것 —
  * 법문이 「100분의 N」이라 분수 정수 연산이 문언에도 부합한다.
  *
- * 각 구간의 **3년 미만 → 0%** 가드는 `calcLongTermRate`(정본)에 내장돼 있다.
+ * 각 구간의 **3년 미만 → 0%** 가드는 표 leaf(`table1RateAt`·`table2HoldingColumnRate`)에 내장돼 있다.
  * 여기서 다시 판정하지 않는다.
  *
  * @param nonHousingYears 비주택으로 보유한 완성연수 (취득일 ~ 주거용 사용 개시일)
@@ -41,8 +39,9 @@ export function calcConversionHoldingPct(
   // Math.round는 정본의 소수 rate를 정수 분자로 되돌리는 변환일 뿐이다
   // (0.02·0.04 배수라 항상 정확한 정수 — 0~30년 전 구간 무오차 실증).
   // 금액 절사가 아니므로 "세법은 floor" 원칙과 무관하다.
-  const table1Pct = Math.round(calcLongTermRate(nonHousingYears, 0, false, false, transferDate) * 100);
-  const table2HoldingPct = Math.round(calcLongTermRate(housingYears, 0, true, false, transferDate) * 100);
+  // 2028 개정 표를 타지 않는다 — §95⑤ 혼합 공제의 2028.1.1. 이후 종료(부칙 §11⑤)는 아직 반영 전이라 종전 식 그대로다.
+  const table1Pct = Math.round(table1RateAt(nonHousingYears, transferDate) * 100);
+  const table2HoldingPct = Math.round(table2HoldingColumnRate(housingYears) * 100);
   const raw = table1Pct + table2HoldingPct;
   return {
     table1Pct,

@@ -379,10 +379,10 @@ describe("§155⑳ — 임대주택(가목 아파트) 연장 사실 모름", () 
   it("NF-c 양도 2028-03-01 → 부적격(과세 118,206,000) + 미적용 경로 「확인 필요」 단계", async () => {
     // 수정 전: 0(비과세 유지) + 「판정하지 못해」
     const r = await single(rheForm({}));
-    expect(r.totalTax).toBe(118_206_000);
+    expect(r.totalTax).toBe(128_766_000);
     expect(r.confirmStepText).toContain(NO_FACT);
     expect(r.confirmStepText).not.toContain(OLD_PENDING);
-    expect(await multi(rheForm({}))).toBe(118_206_000);
+    expect(await multi(rheForm({}))).toBe(128_766_000);
   });
 
   it("NF-c2 경계 — 양도 2027-12-31 → 비과세 · 고지 없음", async () => {

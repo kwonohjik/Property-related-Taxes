@@ -173,7 +173,7 @@ describe("US-11 장기보유특별공제 표1 연혁 leaf", () => {
 
   it("2019년 이후 양도는 연 2%", () => {
     expect(table1RateAt(4, new Date("2025-06-01"))).toBe(0.08);
-    expect(calcLongTermRate(4, 0, false, false, new Date("2025-06-01"))).toBe(0.08);
+    expect(calcLongTermRate(4, 0, false, false, new Date("2025-06-01"), "house")).toBe(0.08);
   });
 
   it("2008-01-01 경계: 전날은 3단계표(4년 10), 당일부터 8단계표(4년 12)", () => {
@@ -195,8 +195,8 @@ describe("US-11 장기보유특별공제 표1 연혁 leaf", () => {
   });
 
   it("정본 calcLongTermRate · computeLthdRateSplit(표1)도 양도일 시행본을 따른다", () => {
-    expect(calcLongTermRate(5, 0, false, false, D("2018-12-31"))).toBe(0.15);
-    expect(calcLongTermRate(5, 0, false, false, D("2019-01-01"))).toBe(0.1);
+    expect(calcLongTermRate(5, 0, false, false, D("2018-12-31"), "house")).toBe(0.15);
+    expect(calcLongTermRate(5, 0, false, false, D("2019-01-01"), "house")).toBe(0.1);
     expect(computeLthdRateSplit(7, false, 0, 0, D("2018-12-31")).total).toBe(0.21);
     expect(computeLthdRateSplit(7, false, 0, 0, D("2019-01-01")).total).toBe(0.14);
   });

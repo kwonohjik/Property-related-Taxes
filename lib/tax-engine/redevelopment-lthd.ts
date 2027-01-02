@@ -29,7 +29,7 @@ import { applyFairMarketRatio } from "./tax-utils";
 import { LTHD_CONVERSION_95_5_CUTOFF } from "./tax-utils";
 import { calcUsagePeriodInfo } from "./usage-period-info";
 import { calcConversionHoldingPct } from "./conversion-holding-pct";
-import { table2ResidencePct } from "./data/lthd-table2-era";
+import { LTHD_TABLE2_SPLIT_TRANSFER_START, table2ResidencePct } from "./data/lthd-table2-era";
 import { computeLthdRateSplit, usesTable2, type LthdRateSplit } from "./redevelopment-lthd-table2";
 import { completedMonthsInclusive } from "./civil-period";
 import type { RedevelopmentInfo } from "./types/transfer-redevelopment.types";
@@ -401,7 +401,7 @@ export function landContributedExistingLthdRate(p: {
       info.t2HoldingYears,
       p.transferDate,
     );
-    const residencePct = totalYears < 3 ? 0 : table2ResidencePct(p.residenceYears, p.transferDate);
+    const residencePct = totalYears < 3 ? 0 : table2ResidencePct(p.residenceYears, LTHD_TABLE2_SPLIT_TRANSFER_START);
     // 유추 적용이 표1(토지 전체 보유기간)보다 낮아지면 표1 — 1세대1주택이 아닌 사람보다 불리해질 근거가 없다
     // (구간마다 「3년 이상」 하한이 따로 걸리는 단기 사례 · 기본통칙 95-0…1 「큰 공제율」).
     const wholeTable1 = computeLthdRateSplit(totalYears, false, 0, 0, p.transferDate);

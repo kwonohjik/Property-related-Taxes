@@ -9,7 +9,8 @@
  * (5억/1억 · 2003 취득 · 2015-06-01 양도: 113,800,000 — 비다필지 171,400,000).
  */
 import { applyRate, calculateHoldingPeriod } from "./tax-utils";
-import { table1RateAt } from "./data/lthd-table1-era";
+import { calcLongTermRate } from "./transfer-tax-mixed-use-inheritance";
+import type { LthdAssetClass } from "./lthd-asset-class";
 import { NBL_LTHD_EXCLUSION_LIFTED, isNblLthdExclusionEra, usesNbl2016LthdAnchor, nblLthdExclusionReasonOf } from "./data/lthd-non-business-land-era";
 import { LTHD_EXCLUSION_LABEL } from "./legal-codes/transfer-house";
 import { partialNblIncome } from "./transfer-tax-split-part-seeds";
@@ -47,10 +48,13 @@ export function resolveParcelLthd(a: {
   isUnregistered: boolean;
   /** 비사업용 면적비율 — 1이면 전량, 없으면 비사업용이 아니다 */
   nonBusinessLandRatio?: number;
+  /** 2028.1.1. 이후 표 선택 — 주택(§95②)이면 거주 연수도 본다 */
+  assetClass: LthdAssetClass;
+  residenceYears: number;
 }): ParcelLthd {
   const { gain, acquisitionDate, transferDate, isUnregistered, nonBusinessLandRatio: ratio } = a;
   const yearsFrom = (from: Date) => calculateHoldingPeriod(from, transferDate).years;
-  const rateFor = (years: number) => (isUnregistered ? 0 : table1RateAt(years, transferDate));
+  const rateFor = (years: number) => calcLongTermRate(years, a.residenceYears, false, isUnregistered, transferDate, a.assetClass);
   const deductionOf = (g: number, rate: number) => (g > 0 ? applyRate(g, rate) : 0);
 
   const holdingYears = yearsFrom(acquisitionDate);

@@ -85,7 +85,8 @@ describe("DD-A: 배우자 증여자", () => {
     //   × 38% − 누진공제 19,940,000 = 77,150,000
     // (종전 초일·말일 불산입 구현은 6년·12%로 79,430,000이었다 — 계획서
     //  docs/00-pm/transfer-carryover-donor-death.plan.md:104·176의 수치는 A1a 이전 값)
-    expect(r.determinedTax).toBe(77_150_000);
+    // 2029.1.1. 이후 표1은 거주기간만 — 거주 0이라 장특 0(PR-11): 297,500,000 × 38% − 19,940,000 = 93,110,000
+    expect(r.determinedTax).toBe(93_110_000);
   });
 
   it("DD-03: A2 이혼(사망 아님) → **적용**된다 [양성 대조군]", () => {
@@ -103,7 +104,7 @@ describe("DD-A: 배우자 증여자", () => {
       makeInput({ donorRelation: "spouse", donorDeceased: false }, GIFT_2023),
       MOCK_RATES,
     );
-    expect(r.determinedTax).toBe(169_060_000);
+    expect(r.determinedTax).toBe(257_010_000);
     expect(r.carryoverTaxationDetail?.adoptedScenario).toBe("A");
   });
 });
@@ -184,6 +185,6 @@ describe("DD-C: 관계 미선택", () => {
   it("DD-08e: 두 필드가 모두 없는 기존 입력은 종전대로 동작한다 [회귀]", () => {
     const r = calculateTransferTax(makeInput({}, GIFT_2023), MOCK_RATES);
     expect(r.carryoverTaxationDetail?.isEligible).toBe(true);
-    expect(r.determinedTax).toBe(169_060_000);
+    expect(r.determinedTax).toBe(257_010_000);
   });
 });

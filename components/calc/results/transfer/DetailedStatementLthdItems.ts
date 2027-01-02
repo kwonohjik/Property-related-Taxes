@@ -8,6 +8,7 @@
  * 3단계 항목만 set 하며, 계산은 엔진 step·echo 값과 `splitLtDeduction` 가공에 의존한다.
  */
 
+import { TRANSFER_AMENDMENT_2027 } from "@/lib/tax-engine/legal-codes/transfer-amendment-2027";
 import type { TransferTaxResult } from "@/lib/tax-engine/transfer-tax";
 import { isTable2Applied } from "@/components/calc/results/transfer/lthd-split-display";
 import { table2Fallback } from "@/components/calc/results/transfer/lthd-split-display";
@@ -190,7 +191,9 @@ export function setLongTermDeductionItems(
   // 표 밖 특례 묶음 하나뿐이면 그 특례의 근거(단건 §98의2 경로와 같은 문자열) — 「표1·표2」는 두 묶음 이상·단정 불가 자산일 때만.
   const tableBasis = aggTableMixed
     ? (onlyGroup !== undefined ? LTHD_TABLE_GROUP_BASIS[onlyGroup] : undefined) ?? "소득세법 §95② 표1·표2"
-    : useTable2 ? "소득세법 §95② 표2" : "소득세법 §95② 표1";
+    : result.lthdTable === "t3"
+      ? TRANSFER_AMENDMENT_2027.LONG_HOLDING_DEDUCTION
+      : useTable2 ? "소득세법 §95② 표2" : "소득세법 §95② 표1";
   const totalLth = isAggregate
     ? properties.reduce((s, p) => s + p.longTermHoldingDeduction, 0)
     : result.longTermHoldingDeduction;
@@ -332,6 +335,11 @@ export function setLongTermDeductionItems(
       // (사전-2025-법규재산-0506)으로 본인 거주 2년 미만인 표2가 있다(2026-12-24 조사 · 사용자 결정 A).
       : useTable2
         ? "1세대1주택 표2 적용"
+      // 2028.1.1. 이후 — 표1은 거주율도 쓰고, 주택이 아닌 토지·건물은 §95③ 표다.
+      : result.lthdTable === "t1"
+        ? "표1 적용 — 2028년 양도분은 보유기간별·거주기간별 공제율 중 높은 것, 2029.1.1. 이후는 거주기간별 공제율"
+      : result.lthdTable === "t3"
+        ? "주택이 아닌 토지·건물 — 보유기간별 공제율(§95③), 거주기간 공제 대상 아님"
         : "표1 적용 — 거주분 0 (거주 미충족 또는 일반 자산)";
   const holdingNote = exclusionOnly ? exclusionNote : exclusionNote ? `${holdingBaseNote} · ${exclusionNote}` : holdingBaseNote;
 
@@ -347,10 +355,10 @@ export function setLongTermDeductionItems(
     const hResYears = h.residenceYears ?? (hT2 ? Math.floor(residenceMs / 12) : 0);
     // 양도일이 없는 옛 결과는 2021~2027년 식으로 나눈다(`splitLtDeduction`과 같다)
     const hRateDate = toOptionalDate(transferDate) ?? LTHD_TABLE2_SPLIT_TRANSFER_START;
-    const hHoldRate = h.holdingDeductionRate ?? calcLongTermRate(hHoldYears, 0, hT2, false, hRateDate);
+    const hHoldRate = h.holdingDeductionRate ?? calcLongTermRate(hHoldYears, 0, hT2, false, hRateDate, "house");
     const hResRate =
       h.residenceDeductionRate ??
-      calcLongTermRate(hHoldYears, hResYears, hT2, false, hRateDate) - calcLongTermRate(hHoldYears, 0, hT2, false, hRateDate);
+      calcLongTermRate(hHoldYears, hResYears, hT2, false, hRateDate, "house") - calcLongTermRate(hHoldYears, 0, hT2, false, hRateDate, "house");
     const hSplit =
       h.holdingDeductionAmount !== undefined && h.residenceDeductionAmount !== undefined
         ? { holdingAmount: h.holdingDeductionAmount, residenceAmount: h.residenceDeductionAmount }

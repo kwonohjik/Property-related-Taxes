@@ -70,6 +70,8 @@ export interface RentalSpecialNoticeArgs {
   nbl: NblSplit;
   laterLand: LaterLandSplit;
   holdYears: number;
+  /** 거주 연수 — 파트 보유·거주 분해 echo(2028 표1은 거주율과 높은 것) */
+  liveYears: number;
   landCap: ReturnType<typeof rentalLandHoldingResidence>["landCap"];
   rheBasis: string;
   rheBasisShort: string;
@@ -91,7 +93,7 @@ export function buildRentalSpecialNotices(a: RentalSpecialNoticeArgs): RentalSpe
   const { effectiveInput, rhe, splitDetail, nbl, laterLand, holdYears, rheBasis, rheBasisShort, provisoLabel, steps } = a;
   // ── 특례 적용: taxableGain을 특례 결과로 대체하고 최종 결과 반환 ──
   // 파트별 장특을 결과 카드(splitDetail 파트)에 채우고, 기본통칙 95-0…1로 토지분 공제율이 달라졌으면(또는 토지를 나중에 취득해 직접 입력 거주를 토지 보유 개월로 상한했으면) 고지한다.
-  const appurtenantLthdNotice = applyRentalLthdPartsToSplit(splitDetail, rhe, effectiveInput.transferDate, a.landCap);
+  const appurtenantLthdNotice = applyRentalLthdPartsToSplit(splitDetail, rhe, effectiveInput.transferDate, a.liveYears, a.landCap);
   const periodPendingNotice = buildRentalPeriodPendingNotice(rhe.eligibility.periodPendingUnitIndexes);
   // #15(S06-5) — 2호 부분 표2 독법 고지. 결론(세액)은 바꾸지 않고 두 독법이 갈릴 때만 단다.
   const table2ReadingNotice = buildPrhpTable2ReadingNotice(

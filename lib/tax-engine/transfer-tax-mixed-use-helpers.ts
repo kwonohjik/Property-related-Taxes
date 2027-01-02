@@ -16,6 +16,7 @@ import type { HouseExtensionLandArea } from "./house-extension-land";
 import { getHousingMultiplier } from "./non-business-land/urban-area";
 import { resolveAppurtenantLandLthdRate, resolveAppurtenantLthdNoticeBasis } from "./appurtenant-land-lthd-rate";
 import {
+  calcLongTermHoldingPart,
   calcLongTermRate,
   buildHousingLthdEcho,
   mixedPartLthdEcho,
@@ -406,6 +407,7 @@ export function buildHousingPart(
     useTable2,
     housingLthdExcluded,
     transferDate,
+    "house",
   );
   const appurtenant =
     !housingLthdExcluded && useTable2 && gainSplit.landHoldingYears > gainSplit.buildingHoldingYears
@@ -424,12 +426,13 @@ export function buildHousingPart(
     useTable2,
     housingLthdExcluded,
     transferDate,
+    "house",
   );
 
   // SR1225-136 — 바꾼 부분은 1세대1주택 비과세 대상이 아니라 표1(취득일부터 · Q-54 (4)) · 바꾼 부분에만 중과가 걸리면 배제(사용자 결정 14)
   const changedLthdExcluded = housingLthdExcluded || usageChangeCarve?.surchargeLthdExcluded === true;
-  const changedLandRate = calcLongTermRate(gainSplit.landHoldingYears, residenceYears, false, changedLthdExcluded, transferDate);
-  const changedBuildingRate = calcLongTermRate(gainSplit.buildingHoldingYears, residenceYears, false, changedLthdExcluded, transferDate);
+  const changedLandRate = calcLongTermRate(gainSplit.landHoldingYears, residenceYears, false, changedLthdExcluded, transferDate, "house");
+  const changedBuildingRate = calcLongTermRate(gainSplit.buildingHoldingYears, residenceYears, false, changedLthdExcluded, transferDate, "house");
   const changedLandDeduction = changedLandGain > 0 ? applyFairMarketRatio(changedLandGain, changedLandRate) : 0;
   const changedBuildingDeduction = changedBuildingGain > 0 ? applyFairMarketRatio(changedBuildingGain, changedBuildingRate) : 0;
   const originalLandDeduction = applyFairMarketRatio(Math.max(originalLandTaxable, 0), landDedRate);
@@ -452,9 +455,9 @@ export function buildHousingPart(
     landHoldingRate: appurtenant
       ? appurtenant.table1Applied
         ? appurtenant.rate
-        : calcLongTermRate(gainSplit.buildingHoldingYears, 0, true, false, transferDate)
-      : calcLongTermRate(gainSplit.landHoldingYears, 0, useTable2, housingLthdExcluded, transferDate),
-    buildingHoldingRate: calcLongTermRate(gainSplit.buildingHoldingYears, 0, useTable2, housingLthdExcluded, transferDate),
+        : appurtenant.holdingRate
+      : calcLongTermHoldingPart(gainSplit.landHoldingYears, landResidenceYears, useTable2, housingLthdExcluded, transferDate, "house"),
+    buildingHoldingRate: calcLongTermHoldingPart(gainSplit.buildingHoldingYears, residenceYears, useTable2, housingLthdExcluded, transferDate, "house"),
     // 보유 · 거주 기간분은 당초 주택분 공제로만 나누고, 바꾼 부분(표1 — 전부 보유분)은 보유분에 더한다(D2-V9)
     landDeductionAmount: originalLandDeduction,
     buildingDeductionAmount: originalBuildingDeduction,
@@ -526,7 +529,7 @@ export function buildHousingPart(
     longTermDeductionAmount,
     ...lthdEcho,
     // 토지 나중 취득 — 직접 입력 상한이 토지 공제율을 실제로 바꿨을 때만(연수가 같으면 알리지 않는다).
-    ...(landResidence?.cap && landOwnYearsRate !== calcLongTermRate(gainSplit.landHoldingYears, residenceYears, useTable2, housingLthdExcluded, transferDate)
+    ...(landResidence?.cap && landOwnYearsRate !== calcLongTermRate(gainSplit.landHoldingYears, residenceYears, useTable2, housingLthdExcluded, transferDate, "house")
       ? { landHoldingResidenceCap: landResidence.cap }
       : {}),
     // 역방향 표시 게이트 — 토지 거주 연수가 공제율에 쓰였는가(분리취득 `holdingResidenceRateUsed`와 같은 leaf)
@@ -560,14 +563,14 @@ export function buildCommercialPart(
   isUnregistered = false,
 ): MixedUseCommercialPart {
   const holdingYears = Math.max(gainSplit.landHoldingYears, gainSplit.buildingHoldingYears);
-  const landDedRate = calcLongTermRate(gainSplit.landHoldingYears, 0, false, isUnregistered, transferDate);
-  const buildingDedRate = calcLongTermRate(gainSplit.buildingHoldingYears, 0, false, isUnregistered, transferDate);
+  const landDedRate = calcLongTermRate(gainSplit.landHoldingYears, 0, false, isUnregistered, transferDate, "non_house");
+  const buildingDedRate = calcLongTermRate(gainSplit.buildingHoldingYears, 0, false, isUnregistered, transferDate, "non_house");
 
   const landDeductionAmount = applyFairMarketRatio(Math.max(gainSplit.landGain, 0), landDedRate);
   const buildingDeductionAmount = applyFairMarketRatio(Math.max(gainSplit.buildingGain, 0), buildingDedRate);
   const longTermDeductionAmount = landDeductionAmount + buildingDeductionAmount;
 
-  const longTermDeductionRate = calcLongTermRate(holdingYears, 0, false, isUnregistered, transferDate);
+  const longTermDeductionRate = calcLongTermRate(holdingYears, 0, false, isUnregistered, transferDate, "non_house");
 
   return {
     estimatedAcquisitionPrice: gainSplit.estimatedAcqPrice,

@@ -5,6 +5,7 @@
  * buildRows() 함수의 rowOrder 배열 + fmtCell을 담당.
  */
 
+import { renameLthdText } from "@/lib/tax-engine/legal-codes/transfer-lthd-exclusion";
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import type { RowDef, ColumnKey } from "./FilingFormTableHelpers";
 
@@ -77,6 +78,8 @@ export function buildRowsFromOrder(
   acqDateNotes?: Record<ColumnKey, string>,
   /** 상세명세서 본문에 같은 문장이 있는 rose 주석 칸(행 키 → 열) — `RowDef.notesInStatement` */
   roseInStatement: Record<string, ColumnKey[]> = {},
+  /** 2028.1.1. 이후 양도의 공제 이름(`result.lthdName`) — 있으면 항목명을 새 이름으로 바꾼다 */
+  lthdName?: string,
 ): RowDef[] {
   // 겸용주택은 합계 열 없이 주택 열에만 코드가 있을 수 있다(조특법 §97의3·§97의4는 주택부분에만 적용)
   const lthdCodeRow: Array<[string, string, Partial<RowDef>?]> = Object.values(v.lthdCode ?? {}).some((x) => x)
@@ -129,7 +132,7 @@ export function buildRowsFromOrder(
   ];
 
   return rowOrder.map(([key, label, opts]) => ({
-    label,
+    label: lthdName ? renameLthdText(label) : label,
     values: v[key] ?? {},
     ...(opts ?? {}),
     ...(roseNotesMap[key] ? { roseNotes: roseNotesMap[key] } : {}),

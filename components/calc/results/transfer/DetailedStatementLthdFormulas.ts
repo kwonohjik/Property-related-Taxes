@@ -86,7 +86,7 @@ export function buildLthdFallbackFormulas(args: LthdFallbackArgs): LthdFallbackF
       ? `총 장특공제 ${totalLth.toLocaleString("ko-KR")} = 보유 기간분 전액 ${lthSplit.holdingAmount.toLocaleString("ko-KR")} (§95② 표2 — 2020.12.31. 이전 양도분은 보유기간별 연 8%·80% 한도 한 열뿐, 거주기간분 없음)`
     : useTable2
       ? `총 장특공제 ${totalLth.toLocaleString("ko-KR")} − 거주 기간분 ${lthSplit.residenceAmount.toLocaleString("ko-KR")} = ${lthSplit.holdingAmount.toLocaleString("ko-KR")} (§95② 표2 — 거주분 직접 산정 후 잔액을 보유분에 귀속, 보유 ${holdingYears}년 공제율 ${holdingPct}%)`
-      : `총 장특공제 ${totalLth.toLocaleString("ko-KR")} = 보유 기간분 전액 ${lthSplit.holdingAmount.toLocaleString("ko-KR")} (§95② 표1 — 보유기간별 공제만, 거주기간분 없음)`;
+      : `총 장특공제 ${totalLth.toLocaleString("ko-KR")} = 보유 기간분 전액 ${lthSplit.holdingAmount.toLocaleString("ko-KR")} (${result.lthdTable === "t3" ? "§95③" : "§95② 표1"} — 보유기간별 공제만, 거주기간분 없음)`;
 
   const residenceFormula = exclusionLabel
     ? `0 — ${exclusionLabel}`
@@ -94,7 +94,7 @@ export function buildLthdFallbackFormulas(args: LthdFallbackArgs): LthdFallbackF
       ? "0 (§95② 표2 — 2020.12.31. 이전 양도분은 거주기간별 공제율이 없음, 거주기간 공제 대상 아님)"
     : useTable2
       ? `총 장특공제 ${totalLth.toLocaleString("ko-KR")} × 거주율 ${residencePct}% ÷ (보유율 ${holdingPct}% + 거주율 ${residencePct}%) = ${lthSplit.residenceAmount.toLocaleString("ko-KR")} (§95② 표2 — 거주 ${residenceYears}년 직접 산정)`
-      : `0 (§95② 표1 적용 — 거주기간 공제 대상 아님)`;
+      : `0 (${result.lthdTable === "t3" ? "§95③" : "§95② 표1"} 적용 — 거주기간 공제 대상 아님)`;
 
   return { exclusionLabel, holdingFormula, residenceFormula };
 }

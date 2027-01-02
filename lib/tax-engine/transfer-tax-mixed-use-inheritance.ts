@@ -30,9 +30,43 @@ import type {
   MixedUseDerivedAreas,
   MixedUseHousingPart,
 } from "./types/transfer-mixed-use.types";
+import { lthd2028EraOf } from "./data/lthd-2028-era";
+import { lthdRateAt, type LthdRate2028 } from "./lthd-rate";
+import type { LthdAssetClass } from "./lthd-asset-class";
 import { deriveSplitLthdEcho } from "./transfer-tax-split-display";
 import { splitPartLthdExpr } from "./transfer-tax-split-display";
 import type { PreHousingDisclosureResult } from "./types/transfer.types";
+
+/** 2028.1.1. 이후 양도의 공제율(표 선택 포함) — 그 전 양도는 undefined. */
+export function lthd2028Rate(
+  holdingYears: number,
+  residenceYears: number,
+  useTable2: boolean,
+  transferDate: Date,
+  assetClass: LthdAssetClass,
+): LthdRate2028 | undefined {
+  const era = lthd2028EraOf(transferDate);
+  if (!era) return undefined;
+  const table = assetClass === "non_house" ? "t3" : useTable2 ? "t2" : "t1";
+  return lthdRateAt({ era, table, holdingYears, residenceYears });
+}
+
+/**
+ * 적용 공제율 중 **보유기간분** — 파트별 보유·거주 분해 echo가 읽는다.
+ * 2027년까지는 거주 0으로 부른 공제율이고, 2028은 표1에서 거주율이 높으면 0이다(합이 아니라 「높은 것」).
+ */
+export function calcLongTermHoldingPart(
+  holdingYears: number,
+  residenceYears: number,
+  useTable2: boolean,
+  lthdExcluded: boolean,
+  transferDate: Date,
+  assetClass: LthdAssetClass,
+): number {
+  const rate2028 = lthdExcluded ? undefined : lthd2028Rate(holdingYears, residenceYears, useTable2, transferDate, assetClass);
+  if (rate2028) return rate2028.holdingPct / 100;
+  return calcLongTermRate(holdingYears, 0, useTable2, lthdExcluded, transferDate, assetClass);
+}
 
 /**
  * 장기보유공제율 (§95② 별표, mixed-use 공용 — helpers.ts에서 re-export).
@@ -59,9 +93,13 @@ export function calcLongTermRate(
    * 2009-01-01 전(미지원)도 현행 식으로 계산하고 호출부가 고지한다.
    */
   transferDate: Date,
+  /** 주택 ↔ 주택이 아닌 토지·건물 — 2028.1.1. 이후 공제율 표를 가른다(§95②·③). **필수** — 빠뜨리면 주택이 조용히 다른 표가 된다. */
+  assetClass: LthdAssetClass,
 ): number {
   if (lthdExcluded) return 0;
   if (holdingYears < 3) return 0;
+  const rate2028 = lthd2028Rate(holdingYears, residenceYears, useTable2, transferDate, assetClass);
+  if (rate2028) return rate2028.totalPct / 100;
   if (useTable2) {
     const era = resolveLthdTable2Era(transferDate);
     if (era === "holding_8pct" || era === "holding_8pct_residence_2y") {

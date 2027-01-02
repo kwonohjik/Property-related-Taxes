@@ -5,6 +5,7 @@
  */
 import type { ReactNode } from "react";
 import { isLthdExclusionClause4Era } from "@/lib/tax-engine/legal-codes/transfer-lthd-exclusion";
+import { lthdDeductionNameOf } from "@/lib/tax-engine/legal-codes/transfer-lthd-exclusion";
 
 // ── 자산별 분해 ──────────────────────────────────────────────────
 
@@ -50,7 +51,7 @@ export interface GroupDef {
 
 /** 2028.1.1. 이후 양도는 장기보유특별공제가 「장기거주 소득공제」(§95②)·「장기보유 소득공제」(§95③)로 바뀐다. */
 export function lthdDeductionName(transferDate: string | undefined): string {
-  return isLthdExclusionClause4Era(transferDate) ? "장기거주·장기보유 소득공제" : "장기보유특별공제";
+  return lthdDeductionNameOf(transferDate);
 }
 
 /** 2단계 제목 — 양도일에 맞는 공제 이름과 근거. */

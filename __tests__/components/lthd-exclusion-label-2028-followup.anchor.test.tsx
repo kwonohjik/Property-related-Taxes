@@ -68,7 +68,7 @@ describe("일반 주택 — 배제 행의 근거 조문", () => {
     const items = buildStatementItems(r, { ...createDefaultTransferFormData(), transferDate: d }, undefined, undefined, undefined);
     return [
       r.lthdExclusionReason,
-      r.steps.find((s) => s.label === "장기보유특별공제")!.legalBasis,
+      r.steps.find((s) => s.stepKey === "lthd")!.legalBasis,
       ...["ltDeduction", "ltHoldingPart", "ltResidencePart"].map((k) => items.get(k)!.legalBasis),
     ];
   };
@@ -81,7 +81,7 @@ describe("일반 주택 — 배제 행의 근거 조문", () => {
 });
 
 describe("재개발", () => {
-  const step = (d: string) => apt(d).steps.find((s) => s.label === "장기보유특별공제 배제 (다주택 중과)")!;
+  const step = (d: string) => apt(d).steps.find((s) => s.stepKey === "lthd_excluded")!;
 
   it("계산 단계 — 2028년 이후는 §95④, 그 전은 §95② 괄호 원문", () => {
     expect(step(AFTER).formula).toContain(L2028);

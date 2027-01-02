@@ -200,7 +200,7 @@ describe("다주택 중과 — 명부 행 2호 가목 아파트 (§167의10①10
     const r = await single(mhForm([rentalRow(HAS({ dutyPeriodEndCancellationDate: "2027-06-01" }))], "2028-03-01"));
     expect(r.surcharge).toBe(false);
     expect(r.mhWarnings.some((w) => w.includes(PENDING))).toBe(false);
-    expect(r.totalTax).toBe(412_071_000);
+    expect(r.totalTax).toBe(515_278_500);
   });
 
   it("EX-d 경계 — 기한 당일(2028-06-01) 배제 · 익일(2028-06-02) 중과", async () => {
@@ -361,16 +361,16 @@ describe("§155⑳ — 임대주택(가목 아파트) ⑪ 기한", () => {
       rheForm({ aptDeadlineExtension: HAS({ relocationAuthorizationDate: "2026-06-01", relocationAnnouncementDate: "2027-06-01" }) }),
     );
     // 종전(#1910·#1919): 모름 → 0(비과세 유지) + 고지. 2026-10-04 「모름은 불리 적용」으로 변경.
-    expect(unknown.totalTax).toBe(118_206_000);
+    expect(unknown.totalTax).toBe(128_766_000);
     expect(unknown.rentalRejectText).toContain("양도기한");
     expect(unknown.confirmStepText).toContain(PENDING);
     // #1919 수정 전: 「없음」·날짜가 엔진에 닿지 않아 셋 다 0 + 확인 필요 고지(판정 보류)
     expect(none.rentalRejectText).toContain("양도기한");
     expect(none.confirmStepText).not.toContain(PENDING);
-    expect(none.totalTax).toBe(118_206_000);
+    expect(none.totalTax).toBe(128_766_000);
     expect(within.totalTax).toBe(0);
     expect(within.notices.some((n) => n.includes(PENDING))).toBe(false);
-    expect(await multi(rheForm({ aptDeadlineExtension: NONE }))).toBe(118_206_000);
+    expect(await multi(rheForm({ aptDeadlineExtension: NONE }))).toBe(128_766_000);
   });
 
   it("EX-j §155㉓(말소 후 5년 내) 경로는 ⑪ 비적용 — 「없음」을 싣지 않고 비과세 유지", async () => {

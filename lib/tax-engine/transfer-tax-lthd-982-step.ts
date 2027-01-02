@@ -22,6 +22,9 @@ import { landPartPriorResidenceNotice } from "./transfer-split-land-residence-no
 import { landHoldingResidenceCapNotice } from "./transfer-land-holding-residence-notice";
 import { appurtenantLandLthdNoticeText } from "./appurtenant-land-lthd-rate";
 import { pushLongTermHoldingSteps } from "./transfer-tax-lthd-steps";
+import { lthd2028EraOf, type LthdTableId } from "./data/lthd-2028-era";
+import { LTHD_LAND_ONLY_SAME_HOUSEHOLD_NOTICE, resolveLthdAssetClass } from "./lthd-asset-class";
+import { landOnlyBuildingOwnerOtherHousehold } from "./land-only-owner-household";
 import { cardRateResidenceYears } from "./lthd-card-residence";
 import type { LthdExclusionReason } from "./legal-codes/transfer";
 import { isLthdExclusionClause4Era } from "./legal-codes/transfer-lthd-exclusion";
@@ -74,6 +77,8 @@ export interface Lthd982StepResult {
   rental97LthdDetail?: Rental97Result;
   /** 적용한 공제표(`pushLongTermHoldingSteps` 반환) — 공제가 없으면 undefined. */
   lthdAppliedTable?: "table1" | "table2";
+  /** 2028.1.1. 이후 양도에 적용한 표(§95②·③) */
+  lthdTable?: LthdTableId;
 }
 
 /** 배우자 이월과세 — 「증여 전 동일세대 거주기간」이 미답이고, 세대 보유 시작일부터 전부 거주했다고 가정하면 장기보유특별공제가 커지는가(확인 필요 고지의 게이트). */
@@ -204,7 +209,16 @@ export function applyLthd982AndPushSteps(a: Lthd982StepArgs): Lthd982StepResult 
   const meetsTable2Residence =
     isLthdTable2SubjectAsset(exemptionJudgeInput) &&
     meetsTable2ResidenceRequirement(exemptionJudgeInput, table2ResidenceYearsForStep);
-  const lthdAppliedTable = pushLongTermHoldingSteps({
+  // Q-8 — 건물이 타인 소유인 토지에 같은 세대라 거주기간 표를 적용한 2028.1.1. 이후 양도(2029~는 거주 0이면 공제가 0이라 공제액과 무관하게 알린다).
+  if (
+    lthd2028EraOf(exemptionJudgeInput.transferDate) &&
+    exemptionJudgeInput.selfOwns === "land_only" &&
+    !landOnlyBuildingOwnerOtherHousehold(exemptionJudgeInput) &&
+    a.lthdExclusionReason === undefined &&
+    taxableGain > 0
+  ) a.warnings.push(LTHD_LAND_ONLY_SAME_HOUSEHOLD_NOTICE);
+  const { table: lthdAppliedTable, tableId: lthdTable } = pushLongTermHoldingSteps({
+    assetClass: resolveLthdAssetClass(exemptionJudgeInput),
     steps: a.steps,
     taxableGain,
     holdingPeriod: displayHoldingPeriod,
@@ -275,7 +289,7 @@ export function applyLthd982AndPushSteps(a: Lthd982StepArgs): Lthd982StepResult 
   if (spouseMayIncrease && (meetsTable2Residence || !giftTable2Notice))
     a.warnings.push(spouseResidenceBlankTextOf(exemptionJudgeInput));
 
-  return { longTermHoldingDeduction, longTermHoldingRate, lthd982Echo, rental97LthdDetail, lthdAppliedTable };
+  return { longTermHoldingDeduction, longTermHoldingRate, lthd982Echo, rental97LthdDetail, lthdAppliedTable, ...(lthdTable ? { lthdTable } : {}) };
 }
 
 /**
