@@ -30,6 +30,10 @@ import { belowTaxBaseMinimumNote, taxBaseMinimumAt } from "../tax-base-minimum";
 import { recalcAfterAddback } from "./inheritance-deduction-limit";
 import { INH } from "../legal-codes";
 import { farmingDisposalAddback } from "./farming-disposal-ratio";
+import { excludedPeriodConfirm } from "./postmgmt-excluded-period";
+import { excludedPeriodError } from "./postmgmt-excluded-period";
+import { excludedPeriodMatters } from "./postmgmt-excluded-period";
+import { postMgmtPeriodEnd } from "./postmgmt-excluded-period";
 import type {
   CalculationStep,
   FarmingCorporateStockDisposalGround,
@@ -117,9 +121,12 @@ function evaluateJustifiedReason(
   return input.justifiedReason;
 }
 
-/** §18의3④ 5년 사후관리기간 경과 — 만료일(상속개시일 + 5년) 다음날부터. 민법 §157·§160② */
-function isAfterManagementPeriod(inheritanceStartDate: string, violationDate: string): boolean {
-  return isAfter(parseISO(violationDate), addYears(parseISO(inheritanceStartDate), 5));
+/** §18의3④ 5년 사후관리기간 경과 — 만료일(상속개시일 + 5년 + 뺀 날수) 다음날부터 */
+function isAfterManagementPeriod(
+  input: Pick<FarmingPostMgmtInput, "inheritanceStartDate" | "violationDate" | "excludedPeriods">,
+): boolean {
+  const { end } = postMgmtPeriodEnd(input.inheritanceStartDate, input.excludedPeriods);
+  return end !== "" && input.violationDate > end;
 }
 
 /**
@@ -127,13 +134,13 @@ function isAfterManagementPeriod(inheritanceStartDate: string, violationDate: st
  * 아래 `calcFarmingPostMgmt`가 가액을 쓰기 전에 0원으로 돌려주는 경우(5년 경과 · 정당사유 · 당초 한도액 0원)와 같다.
  */
 export function needsFarmingDisposalValues(
-  input: JustifiedReasonInput & Pick<FarmingPostMgmtInput, "violationDate" | "inheritanceStartDate">,
+  input: JustifiedReasonInput & Pick<FarmingPostMgmtInput, "violationDate" | "inheritanceStartDate" | "excludedPeriods">,
   zeroDeductionLimit: boolean,
 ): boolean {
   if (input.violation !== "asset_disposed" || zeroDeductionLimit) return false;
   if (evaluateJustifiedReason(input)) return false;
   const datesFilled = input.inheritanceStartDate.length === 10 && input.violationDate.length === 10;
-  return !(datesFilled && isAfterManagementPeriod(input.inheritanceStartDate, input.violationDate));
+  return !(datesFilled && isAfterManagementPeriod(input));
 }
 
 /**
@@ -141,7 +148,7 @@ export function needsFarmingDisposalValues(
  * 행위일은 조세포탈·회계부정 사유에서만 본다 — 그때 `violationDate`는 형 확정일이다.
  */
 export function farmingPostMgmtDateError(
-  input: Pick<FarmingPostMgmtInput, "violation" | "violationDate" | "actDate" | "inheritanceStartDate" | "filingDeadline">,
+  input: Pick<FarmingPostMgmtInput, "violation" | "violationDate" | "actDate" | "inheritanceStartDate" | "filingDeadline" | "excludedPeriods">,
 ): string | undefined {
   const { violationDate, actDate, inheritanceStartDate, filingDeadline } = input;
   // 옛 저장 자료에 「…-00」이 있을 수 있다(2027-01-02 전 날짜 칸) — 달력에 없는 날짜로는 계산하지 않는다
@@ -153,6 +160,9 @@ export function farmingPostMgmtDateError(
   if (before(filingDeadline, inheritanceStartDate)) return "신고기한은 상속개시일보다 앞설 수 없습니다.";
   if (!isJustifiedReasonApplicable(input.violation) && before(violationDate, actDate)) {
     return "형 확정일은 행위일보다 앞설 수 없습니다.";
+  }
+  if (isJustifiedReasonApplicable(input.violation)) {
+    return excludedPeriodError(input.excludedPeriods, inheritanceStartDate);
   }
   return undefined;
 }
@@ -274,13 +284,20 @@ export function calcFarmingPostMgmt(
 
   // §18의3④ 5년 사후관리기간 — ④ 트랙(처분·종사중단)만. 5년 경과 후 위반 → 무추징.
   //   §18의3⑥ 트랙(조세포탈·회계부정 형 확정)은 형 확정일이 아니라 행위일로 판정한다 (아래).
-  if (
-    isJustifiedReasonApplicable(input.violation) &&
-    isAfterManagementPeriod(input.inheritanceStartDate, input.violationDate)
-  ) {
+  const period = isJustifiedReasonApplicable(input.violation)
+    ? postMgmtPeriodEnd(input.inheritanceStartDate, input.excludedPeriods)
+    : undefined;
+  const periodFields = period && period.excludedDays > 0 ? { managementPeriod: period } : {};
+  const periodConfirmations =
+    period && excludedPeriodMatters(input.inheritanceStartDate, input.violationDate, period)
+      ? [excludedPeriodConfirm("영농", period)]
+      : [];
+  if (period && isAfterManagementPeriod(input)) {
     return {
       recaptureRequired: false,
       outsideManagementPeriod: true,
+      ...periodFields,
+      ...(periodConfirmations.length > 0 ? { confirmationNeeded: periodConfirmations } : {}),
       taxableAmountAddback: 0,
       recaptureAmount: 0,
       interestAmount: 0,
@@ -295,7 +312,10 @@ export function calcFarmingPostMgmt(
         {
           label: "사후관리기간(5년) 경과 — 추징 대상 아님",
           amount: 0,
-          note: `상속개시일 ${input.inheritanceStartDate} + 5년 < 위반일 ${input.violationDate} (${articles.farmingPostMgmt})`,
+          note:
+            period.excludedDays > 0
+              ? `상속개시일 ${input.inheritanceStartDate} + 5년 + 뺀 ${period.excludedDays.toLocaleString("ko-KR")}일 = 만료일 ${period.end} < 위반일 ${input.violationDate} (${articles.farmingPostMgmt} · ${INH.FARMING_PERIOD_RULING})`
+              : `상속개시일 ${input.inheritanceStartDate} + 5년 < 위반일 ${input.violationDate} (${articles.farmingPostMgmt})`,
         },
         { label: "추징세액", amount: 0 },
         { label: "이자상당액", amount: 0 },
@@ -399,13 +419,15 @@ export function calcFarmingPostMgmt(
     input.justifiedReason === "other_similar" &&
     isOtherSimilarBarredForDisposal(input.violation) &&
     input.inheritanceStartDate >= RULE6_REWORDED_FROM;
-  const confirmations =
-    recaptureAmount > 0
+  const confirmations = [
+    ...periodConfirmations,
+    ...(recaptureAmount > 0
       ? [
           ...(rule6Reading ? [RULE6_DISPOSAL_READING_CONFIRM] : []),
           ...recaptureInterestConfirmations(input.violationDate, input.inheritanceStartDate),
         ]
-      : [];
+      : []),
+  ];
   const totalRecapture = recaptureAmount + interestAmount;
 
   const breakdown: CalculationStep[] = [
@@ -414,6 +436,14 @@ export function calcFarmingPostMgmt(
       amount: 0,
     },
   ];
+
+  if (period && periodConfirmations.length > 0) {
+    breakdown.push({
+      label: `사후관리 만료일 (5년 + 뺀 ${period.excludedDays.toLocaleString("ko-KR")}일 · ${INH.FARMING_PERIOD_RULING})`,
+      amount: 0,
+      note: period.end,
+    });
+  }
 
   // §18의3⑥ 트랙은 정당사유 미적용 안내
   if (!isJustifiedReasonApplicable(input.violation) && input.justifiedReason) {
@@ -473,7 +503,7 @@ export function calcFarmingPostMgmt(
           : `상속세 과세가액 산입액 (${postMgmt} 전단·${decree.rate} 100%)`,
       amount: taxableAmountAddback,
       ...(isDisposal
-        ? { note: "공제액 중 영농상속받은 재산가액에서 처분한 재산가액이 차지하는 비율만큼, 원 미만 절사 (상증칙 별지 제9호서식 부표 6 ㉖ · 기본통칙 18-0…3 ②2호)" }
+        ? { note: "공제액 중 영농상속받은 재산가액에서 처분한 재산가액이 차지하는 비율만큼, 원 미만 절사 (상증칙 별지 제9호서식 부표 6 ㉖ · 기본통칙 18의3-16…1②)" }
         : {}),
     },
     {
@@ -542,6 +572,7 @@ export function calcFarmingPostMgmt(
     recaptureAmount,
     recalculation,
     interestAmount,
+    ...periodFields,
     ...(interestApplies ? {} : { interestNotApplicable: true as const }),
     ...(confirmations.length > 0 ? { confirmationNeeded: confirmations } : {}),
     totalRecapture,

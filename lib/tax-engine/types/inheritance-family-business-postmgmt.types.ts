@@ -9,6 +9,8 @@
  */
 
 import type { FamilyBusinessViolationType } from "../credits/family-business-postmanagement";
+import type { PostMgmtExcludedPeriod } from "../deductions/postmgmt-excluded-period";
+import type { PostMgmtPeriod } from "../deductions/postmgmt-excluded-period";
 import type {
   OriginalReturnForRecapture,
   RecaptureRecalculation,
@@ -174,6 +176,8 @@ export interface FamilyBusinessPostMgmtInput {
   violations: ViolationEvent[];
   /** 사용자 명시 정당사유 */
   justifiableReasons?: JustifiableReasonEvent[];
+  /** 정당한 사유로 직접 가업에 종사하지 못한 기간 — 5년에서 뺀다(기본통칙 18의2-15…1). 조세포탈·회계부정 행에는 안 쓴다 */
+  excludedPeriods?: PostMgmtExcludedPeriod[];
   /** 정규직·총급여 트래킹 (§15⑬⑰⑱) */
   employmentTracking?: EmploymentTracking;
   /** 양도세 상당액 환원 공제 (§18의2⑩, transfer-tax 측 산정값 수동 입력) */
@@ -241,6 +245,8 @@ export interface FamilyBusinessPostMgmtResult {
   employmentResult?: PostMgmtEmploymentResult;
   /** 종전 부과분의 과세가액 산입액 — `totalAddback`에는 들지 않는다 */
   priorAssessedAddback?: number;
+  /** 5년에서 뺀 기간이 있을 때만 — 늘어난 만료일과 뺀 날수 */
+  managementPeriod?: PostMgmtPeriod;
   /** 법령이 확정해 주지 않아 확인이 필요한 사항 */
   confirmationNeeded?: string[];
   /** 가업용 자산 처분 누계 (종전 부과분 포함) */

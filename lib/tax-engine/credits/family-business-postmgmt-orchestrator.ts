@@ -40,6 +40,9 @@ import type {
   ViolationEvent,
 } from "../types/inheritance-family-business-postmgmt.types";
 import { calcInheritanceFilingDeadline } from "../deductions/family-business-autoderive";
+import { excludedPeriodConfirm } from "../deductions/postmgmt-excluded-period";
+import { excludedPeriodMatters } from "../deductions/postmgmt-excluded-period";
+import { postMgmtPeriodEnd } from "../deductions/postmgmt-excluded-period";
 import { inheritanceFilingMonths } from "../inheritance-gift-filing-era";
 import {
   calcFamilyBusinessInterest,
@@ -194,6 +197,13 @@ export function calcFamilyBusinessPostMgmt(
   if (pre2023 && input.pre2023AssessmentStatus === "asset_disposal_only") confirmations.add(CONFIRM.assetDisposalOnly);
   if (pre2023 && input.employmentTracking) confirmations.add(CONFIRM.employment);
   if (perBusiness && !zeroLimit) confirmations.add(CONFIRM.perBusiness);
+  const period = postMgmtPeriodEnd(input.deathDate, input.excludedPeriods);
+  if (input.violations.some((v) => v.type !== "fraud_conviction" && excludedPeriodMatters(input.deathDate, v.date, period))) {
+    confirmations.add(excludedPeriodConfirm("가업", period));
+  }
+  if (perBusiness && period.excludedDays > 0) {
+    confirmations.add("확인 필요: 5년에서 뺄 기간은 모든 가업에 같이 적용했습니다. 가업마다 상속인이 다르면 기업별로 만료일이 달라질 수 있습니다.");
+  }
 
   const order = input.violations
     .map((_, i) => i)
@@ -225,7 +235,7 @@ export function calcFamilyBusinessPostMgmt(
       }
     } else {
       // (0) 5년 초과 자동 면제 (§18의2⑤ "상속개시일부터 5년 이내")
-      if (input.deathDate && !isWithinFiveYears(v.date, input.deathDate)) {
+      if (input.deathDate && !isWithinFiveYears(v.date, input.deathDate, input.excludedPeriods)) {
         none("outside_five_year_period");
         continue;
       }
@@ -362,6 +372,7 @@ export function calcFamilyBusinessPostMgmt(
       ? { recalculation: recalcAfterAddback(input.originalReturn, cumulativeAddback) }
       : {}),
     employmentResult,
+    ...(period.excludedDays > 0 ? { managementPeriod: period } : {}),
     ...(priorAssessedAddback > 0 ? { priorAssessedAddback } : {}),
     ...(confirmations.size > 0 ? { confirmationNeeded: [...confirmations] } : {}),
     ...(disposals.length === 0
