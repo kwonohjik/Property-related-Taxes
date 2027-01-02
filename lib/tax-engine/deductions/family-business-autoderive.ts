@@ -13,6 +13,7 @@
  */
 
 import {
+  addDays,
   addMonths,
   differenceInCalendarDays,
   differenceInCalendarMonths,
@@ -24,7 +25,7 @@ import {
   subMonths,
   subYears,
 } from "../utc-date";
-import { mergeIntervals, type DateInterval } from "../date-intervals";
+import { exclusiveEnd, mergeIntervals, type DateInterval } from "../date-intervals";
 import { deadlineEndFrom, type DeadlineEnd } from "../civil-period";
 import { statutoryHeirIds } from "../inheritance-legal-share";
 import { extendedFilingDeadlineIsoFrom } from "../inheritance-gift-filing-era";
@@ -167,16 +168,16 @@ export interface DecedentCEOResult {
   halfDependsOnUnit: boolean;
   /** 나누어 재직한 기간의 합이 5년 근처라 합치는 방법에 따라 결과가 갈릴 수 있다 */
   fiveYearsDependsOnMethod: boolean;
-  /** 취임일을 넣어 세면 5년이 되어 요건 판정이 달라진다(민법 §157 초일 불산입 적용 — 확인 필요) */
-  fiveYearsDependsOnFirstDay: boolean;
+  /** 상속개시일 당일까지 재직으로 세면 5년이 되어 요건 판정이 달라진다(확인 필요) */
+  fiveYearsDependsOnDeathDay: boolean;
 }
 
-/** 재직구간을 [lo, hi]로 자르고 겹치는 것을 합친다 */
+/** 재직구간(취임일~퇴임일, 두 날 모두 셈)을 [lo, hi)로 자르고 겹치거나 이어지는 것을 합친다 */
 function clippedPeriods(periods: Array<{ startDate: string; endDate: string }>, lo: string, hi: string): DateInterval[] {
   return mergeIntervals(
     periods
       .filter((p) => p.startDate && p.endDate)
-      .map((p) => ({ start: p.startDate > lo ? p.startDate : lo, end: p.endDate < hi ? p.endDate : hi }))
+      .map((p) => ({ start: p.startDate > lo ? p.startDate : lo, end: exclusiveEnd(p.endDate, hi) }))
       .filter((iv) => iv.start < iv.end),
   );
 }
@@ -190,7 +191,7 @@ function splicePeriods(intervals: DateInterval[]): { from: Date; to: Date } | nu
   for (const { start, end } of intervals.slice(0, -1)) {
     const full = fullMonths(parseISO(start), parseISO(end));
     months += full;
-    days += differenceInCalendarDays(parseISO(end), addMonths(parseISO(start), full));
+    days += differenceInCalendarDays(parseISO(end), monthsEnd(parseISO(start), full));
   }
   return { from: subMonths(subDays(parseISO(last.start), days), months), to: parseISO(last.end) };
 }
@@ -210,7 +211,7 @@ function servedFiveYears(intervals: DateInterval[]): { met: boolean; dependsOnMe
     const to = parseISO(end);
     const full = fullMonths(from, to);
     months += full;
-    restDays += differenceInCalendarDays(to, addMonths(from, full));
+    restDays += differenceInCalendarDays(to, monthsEnd(from, full));
     totalDays += differenceInCalendarDays(to, from);
   }
   const split = intervals.length > 1;
@@ -220,10 +221,16 @@ function servedFiveYears(intervals: DateInterval[]): { met: boolean; dependsOnMe
   };
 }
 
-/** 만 개월 — 해당일이 없는 달은 말일에 찬다(민법 §160③) */
+/** `from`부터 `m`개월이 차는 배타 끝 — 해당일이 없는 달은 그 말일이 끝나야 찬다(민법 §160②③) */
+function monthsEnd(from: Date, m: number): Date {
+  const day = addMonths(from, m); // 해당일이 없으면 말일로 당겨진다
+  return day.getUTCDate() === from.getUTCDate() ? day : addDays(day, 1);
+}
+
+/** 만 개월 (`to`는 배타 끝) */
 function fullMonths(from: Date, to: Date): number {
   let m = Math.max(0, differenceInCalendarMonths(to, from));
-  while (m > 0 && addMonths(from, m) > to) m -= 1;
+  while (m > 0 && monthsEnd(from, m) > to) m -= 1;
   return m;
 }
 
@@ -239,7 +246,7 @@ export function deriveFBDecedentCEO(
   openingDate: string | undefined,
   deathDate: string,
 ): DecedentCEOResult {
-  const none: DecedentCEOResult = { met: false, satisfiedAlternative: null, ratioPercent: 0, halfDependsOnUnit: false, fiveYearsDependsOnMethod: false, fiveYearsDependsOnFirstDay: false };
+  const none: DecedentCEOResult = { met: false, satisfiedAlternative: null, ratioPercent: 0, halfDependsOnUnit: false, fiveYearsDependsOnMethod: false, fiveYearsDependsOnDeathDay: false };
   if (!periods?.length || !openingDate) return none;
   const death = parseISO(deathDate);
   const opening = parseISO(openingDate);
@@ -249,22 +256,16 @@ export function deriveFBDecedentCEO(
   const served = clippedPeriods(periods, openingDate, deathDate);
   const ceoDays = served.reduce((sum, iv) => sum + differenceInDays(parseISO(iv.end), parseISO(iv.start)), 0);
   const halfMonths = Math.floor(fullMonths(opening, death) / 2);
-  const restDays = differenceInCalendarDays(death, addMonths(opening, halfMonths * 2));
+  const restDays = differenceInCalendarDays(death, monthsEnd(opening, halfMonths * 2));
   const span = splicePeriods(served);
-  const overDays = span ? differenceInCalendarDays(span.to, addMonths(span.from, halfMonths)) : -1;
+  const overDays = span ? differenceInCalendarDays(span.to, monthsEnd(span.from, halfMonths)) : -1;
   const half = overDays >= 0 && overDays * 2 >= restDays;
 
   const tenYearsAgo = format(subYears(death, 10), "yyyy-MM-dd");
   const { met: fiveYears, dependsOnMethod } = servedFiveYears(clippedPeriods(periods, tenYearsAgo, deathDate));
-  // 첫날(취임일, 10년 창 앞에서 취임했으면 창의 첫날)을 넣어 세는 읽기 — 구간의 시작을 하루 앞당기고 10년 창의 하한도 하루 앞당긴다(창 첫날 취임이 다시 잘리지 않게)
-  const dayBefore = (iso: string) => format(subDays(parseISO(iso), 1), "yyyy-MM-dd");
-  const fiveYearsWithFirstDay = servedFiveYears(
-    clippedPeriods(
-      periods.map((p) => (p.startDate && p.startDate >= tenYearsAgo ? { ...p, startDate: dayBefore(p.startDate) } : p)),
-      dayBefore(tenYearsAgo),
-      deathDate,
-    ),
-  ).met;
+  // 퇴임일이 상속개시일까지 닿은 구간은 당일을 세지 않는다 — 넣어 세면 5년이 되는 경우만 알린다
+  const dayAfterDeath = format(addDays(death, 1), "yyyy-MM-dd");
+  const fiveYearsWithDeathDay = servedFiveYears(clippedPeriods(periods, tenYearsAgo, dayAfterDeath)).met;
 
   return {
     met: half || fiveYears,
@@ -272,7 +273,7 @@ export function deriveFBDecedentCEO(
     ratioPercent: (ceoDays / operatingDays) * 100,
     halfDependsOnUnit: !fiveYears && half !== ceoDays * 2 >= operatingDays,
     fiveYearsDependsOnMethod: !half && dependsOnMethod,
-    fiveYearsDependsOnFirstDay: !half && !fiveYears && fiveYearsWithFirstDay,
+    fiveYearsDependsOnDeathDay: !half && !fiveYears && fiveYearsWithDeathDay,
   };
 }
 
@@ -318,7 +319,7 @@ export interface ResolvedFamilyBusinessRequirements {
   ceoHalfDependsOnUnit?: boolean;
   /** 나누어 재직한 5년이 합치는 방법에 따라 갈릴 수 있다 — 확인 필요 고지용 */
   ceoFiveYearsDependsOnMethod?: boolean;
-  ceoFiveYearsDependsOnFirstDay?: boolean;
+  ceoFiveYearsDependsOnDeathDay?: boolean;
   /** 요건별 판정 출처 (heir 4종 + decedent 2종) */
   source: Record<
     | "heirIsAdult"
@@ -444,7 +445,7 @@ export function resolveFamilyBusinessRequirements(
   let srcDecedentCEO: FamilyBusinessRequirementSource;
   let ceoHalfDependsOnUnit = false;
   let ceoFiveYearsDependsOnMethod = false;
-  let ceoFiveYearsDependsOnFirstDay = false;
+  let ceoFiveYearsDependsOnDeathDay = false;
   const isCorporate = input.businessType === "corporate";
   if (isCorporate && input.decedentCEORequirementMetOverride != null) {
     decedentCEORequirementMet = input.decedentCEORequirementMetOverride;
@@ -454,7 +455,7 @@ export function resolveFamilyBusinessRequirements(
     decedentCEORequirementMet = ceo.met;
     ceoHalfDependsOnUnit = ceo.halfDependsOnUnit;
     ceoFiveYearsDependsOnMethod = ceo.fiveYearsDependsOnMethod;
-    ceoFiveYearsDependsOnFirstDay = ceo.fiveYearsDependsOnFirstDay;
+    ceoFiveYearsDependsOnDeathDay = ceo.fiveYearsDependsOnDeathDay;
     srcDecedentCEO = "auto";
   } else {
     decedentCEORequirementMet = input.decedentCEORequirementMet;
@@ -476,7 +477,7 @@ export function resolveFamilyBusinessRequirements(
     filingDeadline,
     ...(ceoHalfDependsOnUnit ? { ceoHalfDependsOnUnit } : {}),
     ...(ceoFiveYearsDependsOnMethod ? { ceoFiveYearsDependsOnMethod } : {}),
-    ...(ceoFiveYearsDependsOnFirstDay ? { ceoFiveYearsDependsOnFirstDay } : {}),
+    ...(ceoFiveYearsDependsOnDeathDay ? { ceoFiveYearsDependsOnDeathDay } : {}),
     source: {
       heirIsAdult: srcAdult,
       heirTwoYearEngagement: srcEngagement,

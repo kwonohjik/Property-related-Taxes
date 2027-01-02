@@ -127,10 +127,14 @@ export function calculateEffectiveRentalDays(
       deductDays += differenceInDays(vp.endDate, vp.startDate);
     }
   }
-  for (const raw of noGracePeriods) {
-    const np = clip(raw);
-    if (!np) continue;
-    deductDays += differenceInDays(np.endDate, np.startDate);
+  // 5호 미만 기간은 시작일·종료일을 모두 뺀다(민법 §157 단서). 5호 미만 줄끼리 겹치는 날은 한 번만
+  let countedUntil = rentalStartDate;
+  for (const raw of [...noGracePeriods].sort((a, b) => a.startDate.getTime() - b.startDate.getTime())) {
+    const from = new Date(Math.max(raw.startDate.getTime(), countedUntil.getTime()));
+    const until = new Date(Math.min(addDays(raw.endDate, 1).getTime(), transferDate.getTime()));
+    if (until.getTime() <= from.getTime()) continue;
+    deductDays += differenceInDays(until, from);
+    countedUntil = until;
   }
 
   return Math.max(0, totalDays - deductDays);

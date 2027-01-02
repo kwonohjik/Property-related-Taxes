@@ -197,25 +197,25 @@ describe("대표이사 재직 (N-79 · N-136 · N-68 · 상증령 §15③1호나
     deriveFBDecedentCEO(periods.map(([startDate, endDate]) => ({ startDate, endDate })), opening, death);
 
   it.each([
-    ["정확히 5년", [["2014-06-01", "2019-06-01"]], "2024-06-01", true],
-    ["하루 모자람", [["2014-06-02", "2019-06-01"]], "2024-06-01", false],
-    ["윤일이 든 5년에서 하루 모자람", [["2015-06-02", "2020-06-01"]], "2025-06-01", false],
-    ["3년 + 2년", [["2015-01-01", "2018-01-01"], ["2019-01-01", "2021-01-01"]], "2024-06-01", true],
-    ["2년 6개월씩 두 번", [["2014-09-01", "2017-03-01"], ["2018-09-01", "2021-03-01"]], "2024-06-01", true],
-    ["같은 것에서 하루 모자람", [["2014-09-01", "2017-03-01"], ["2018-09-02", "2021-03-01"]], "2024-06-01", false],
-    ["같은 4년을 두 줄로", [["2016-06-01", "2020-06-01"], ["2016-06-01", "2020-06-01"]], "2024-06-01", false],
-    ["겹친 구간", [["2014-06-01", "2018-06-01"], ["2016-06-01", "2019-06-01"]], "2024-06-01", true],
+    ["정확히 5년(퇴임일까지 센다)", [["2014-06-01", "2019-05-31"]], "2024-06-01", true],
+    ["하루 모자람", [["2014-06-02", "2019-05-31"]], "2024-06-01", false],
+    ["윤일이 든 5년에서 하루 모자람", [["2015-06-02", "2020-05-31"]], "2025-06-01", false],
+    ["3년 + 2년", [["2015-01-01", "2017-12-31"], ["2019-01-01", "2020-12-31"]], "2024-06-01", true],
+    ["2년 6개월씩 두 번", [["2014-09-01", "2017-02-28"], ["2018-09-01", "2021-02-28"]], "2024-06-01", true],
+    ["같은 것에서 하루 모자람", [["2014-09-01", "2017-02-28"], ["2018-09-02", "2021-02-28"]], "2024-06-01", false],
+    ["같은 4년을 두 줄로", [["2016-06-01", "2020-05-31"], ["2016-06-01", "2020-05-31"]], "2024-06-01", false],
+    ["겹친 구간", [["2014-06-01", "2018-05-31"], ["2016-06-01", "2019-05-31"]], "2024-06-01", true],
   ] as const)("10년 중 5년 — %s", (_t, periods, death, met) => {
     expect(ceo(periods.map((p) => [...p] as [string, string]), "1980-01-01", death).satisfiedAlternative).toBe(met ? 3 : null);
   });
 
   it("영위기간의 절반은 달력으로 센다 — 날수와 갈리면 표시한다 (사용자 결정)", () => {
     const at = (end: string) => ceo([["2005-03-10", end]], "2005-03-10", "2025-03-10");
-    expect(at("2015-03-10")).toMatchObject({ satisfiedAlternative: 1, halfDependsOnUnit: true });
-    expect(at("2015-03-09")).toMatchObject({ met: false, halfDependsOnUnit: false });
-    expect(at("2016-03-10")).toMatchObject({ satisfiedAlternative: 1, halfDependsOnUnit: false });
+    expect(at("2015-03-09")).toMatchObject({ satisfiedAlternative: 1, halfDependsOnUnit: true });
+    expect(at("2015-03-08")).toMatchObject({ met: false, halfDependsOnUnit: false });
+    expect(at("2016-03-09")).toMatchObject({ satisfiedAlternative: 1, halfDependsOnUnit: false });
     // 두 번에 나누어 재직
-    expect(ceo([["1996-06-01", "2008-06-01"], ["2010-06-01", "2014-06-01"]], "1996-06-01", "2026-06-01").satisfiedAlternative).toBe(1);
+    expect(ceo([["1996-06-01", "2008-05-31"], ["2010-06-01", "2014-05-31"]], "1996-06-01", "2026-06-01").satisfiedAlternative).toBe(1);
   });
 
   it("한쪽 날짜가 빈 구간은 세지 않는다 — 종전에는 개업일부터 재직한 것으로 셌다", () => {
@@ -303,15 +303,16 @@ describe("반박 검토에서 재현된 것 (2026-12-25)", () => {
 
   it("나누어 재직한 합계가 5년 근처면 충족이든 미충족이든 알린다", () => {
     const at = (periods: [string, string][]) => deriveFBDecedentCEO(periods.map(([startDate, endDate]) => ({ startDate, endDate })), "1950-01-01", "2025-12-25");
-    const rest: [string, string] = ["2021-02-01", "2024-12-03"];
-    expect(at([["2016-01-01", "2017-01-30"], ["2017-01-31", "2017-02-28"], rest])).toMatchObject({ met: true, fiveYearsDependsOnMethod: true });
-    expect(at([["2016-01-01", "2017-01-31"], ["2017-01-31", "2017-02-28"], rest])).toMatchObject({ met: false, fiveYearsDependsOnMethod: true });
-    expect(at([["2018-01-01", "2020-01-01"], ["2021-01-01", "2025-01-01"]])).toMatchObject({ met: true, fiveYearsDependsOnMethod: false });
-    expect(at([["2020-01-02", "2025-01-01"]])).toMatchObject({ met: false, fiveYearsDependsOnMethod: false });
+    const rest: [string, string] = ["2021-02-01", "2024-12-02"];
+    // 1월 31일부터 한 달은 2월 28일까지(민법 §160③)
+    expect(at([["2016-01-01", "2017-01-29"], ["2017-01-31", "2017-02-28"], rest])).toMatchObject({ met: true, fiveYearsDependsOnMethod: true });
+    expect(at([["2016-01-01", "2017-01-30"], ["2017-01-31", "2017-02-27"], rest])).toMatchObject({ met: false, fiveYearsDependsOnMethod: true });
+    expect(at([["2018-01-01", "2019-12-31"], ["2021-01-01", "2024-12-31"]])).toMatchObject({ met: true, fiveYearsDependsOnMethod: false });
+    expect(at([["2020-01-02", "2024-12-31"]])).toMatchObject({ met: false, fiveYearsDependsOnMethod: false });
   });
 
   it("나누어 재직한 5년 — 하루 더 재직하면 미충족이 되지 않는다", () => {
-    const at = (start: string) => deriveFBDecedentCEO([{ startDate: start, endDate: "2023-02-10" }, { startDate: "2023-03-02", endDate: "2026-03-31" }], "1980-01-01", "2026-03-31").satisfiedAlternative;
+    const at = (start: string) => deriveFBDecedentCEO([{ startDate: start, endDate: "2023-02-09" }, { startDate: "2023-03-02", endDate: "2026-03-31" }], "1980-01-01", "2026-03-31").satisfiedAlternative;
     expect([at("2021-03-12"), at("2021-03-11"), at("2021-03-10")]).toEqual([null, 3, 3]);
 
     // 단조성 격자 — 앞 구간을 하루씩 늘린다
