@@ -30,6 +30,12 @@ export interface HeldShareCheck {
   overAllocations: { acquisitionLotId: string; saleIndex: number; heldShares: number; allocated: number }[];
 }
 
+/** 일자별 다건(매도 1건)의 오류 문구 — ⑧·⑫ 공용 */
+export const lotsOnlyShortfallMessage = (shareCount: number, heldShares: number): string =>
+  `양도 주식수(${shareCount})가 자본조정을 반영한 보유 수량(${heldShares})을 초과합니다`;
+export const lotsOnlyOverAllocationMessage = (lotIndex: number, over: { allocated: number; heldShares: number }): string =>
+  `개별법: 매수 lot #${lotIndex + 1}에 배정한 수량(${over.allocated})이 자본조정을 반영한 보유 수량(${over.heldShares})을 초과합니다`;
+
 export function checkHeldShares(
   lots: HeldShareLot[],
   adjustments: NonNullable<StockTransferInput["capitalAdjustments"]>,

@@ -554,6 +554,8 @@ export function calculateForeignStockTax(input: ForeignStockInput): ForeignStock
       ? {
           carryoverOutcome: input.carryoverOutcome,
           carryoverComparison: input.carryoverComparison,
+          carryoverComparisonFigures: input.carryoverComparisonFigures,
+          carryoverFilingUnitCount: input.carryoverFilingUnitCount,
           carryoverDonorAcquisitionPriceKrw: input.carryoverDonorAcquisitionKrw,
           carryoverGiftDateAcquisitionPriceKrw: input.carryoverGiftDateAcquisitionKrw,
           carryoverDonorCapexKrw,

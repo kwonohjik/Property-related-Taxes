@@ -6,6 +6,7 @@
 
 import { differenceInDays } from "../utc-date";
 import type { AcquisitionLot, TransferLot, MatchedSubLot } from "./types/stock-transfer.types";
+import { createSaleLedger } from "./lot-sale-amount";
 import { scaleLotUnitCosts, type LotCapitalCursor } from "./lot-capital-adjustments";
 import { isHeldUnderOneYear } from "./stock-transfer-helpers";
 import {
@@ -26,6 +27,7 @@ import {
 import {
   accrue,
   applySubLotRate,
+  carryoverLotEcho,
   futureLotWarning,
   shortfallWarning,
   type CarryoverExpenseAcc,
@@ -65,6 +67,7 @@ export function matchMovingAvg(
   const sortedTrn = [...trnLots].sort((a, b) => a.transferDate.getTime() - b.transferDate.getTime());
 
   const matched: MatchedSubLot[] = [];
+  const takeSale = createSaleLedger();
   /**
    * 이동평균 단가 트랙 — 잔고를 **lot별 잔여 지분**으로 들고 간다.
    *
@@ -176,12 +179,13 @@ export function matchMovingAvg(
       // 가업 lot 배정 요약은 FIFO 물량 트랙 기준이다 — 「어느 lot 주식을 팔았나」의 문제(위 accrue와 같은 기준)
       const fbc = fbSubLotCost(acq, matchedShares, trn.transferDate);
       if (fbc) addFb(fbAcc, acq, matchedShares, fbc);
-      const perLotGain = (trn.perShareTransferPrice - movingAvgPrice) * matchedShares;
+      const sale = takeSale(trn, matchedShares);
+      const perLotGain = sale.amount - movingAvgPrice * matchedShares;
       const { appliedRate, subLotTax } = applySubLotRate(perLotGain, isShortTerm, isMajorAndNonSME, isSME, trn.transferDate);
       matched.push({
         saleDate: trn.transferDate,
         saleShares: matchedShares,
-        perShareSalePrice: trn.perShareTransferPrice,
+        ...sale.echo,
         acquisitionDate: acq.startDate,
         buyShares: matchedShares,
         perShareBuyPrice: movingAvgPrice, // 이동평균 공통
@@ -190,6 +194,7 @@ export function matchMovingAvg(
         perLotGain,
         appliedRate,
         subLotTax,
+        ...carryoverLotEcho(acq),
       });
       if (acq.remaining === 0) fifoIdx += 1;
     }

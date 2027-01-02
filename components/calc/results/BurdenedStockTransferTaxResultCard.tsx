@@ -32,6 +32,7 @@ import { useState } from "react";
 import type { StockTransferResult } from "@/lib/tax-engine/stock-transfer/types/stock-transfer.types";
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import { ExpandToggleButton } from "@/components/calc/results/shared/ExpandToggleButton";
+import { TAX_CATEGORY_LABEL } from "@/components/calc/results/stock-tax-category-label";
 import { Frac } from "@/components/calc/results/shared/FormulaParts";
 import { stockValuationBasisLines } from "@/components/calc/results/shared/stock-valuation-basis-lines";
 import { MajorFlatRateBasisLines } from "@/components/calc/results/StockTransferTaxResultViewHelpers";
@@ -201,9 +202,8 @@ function SingleStockTransferResultCard({
               {line}
             </p>
           ))}
-          <p>
-            과세 구분: 상장주식 §94①3가목2 (장외양도, 소액주주도 과세)
-            / 비상장주식 §94①3나목 (전부 과세)
+          <p data-testid="burdened-stock-tax-category">
+            과세 구분: {TAX_CATEGORY_LABEL[result.taxCategory]}
           </p>
           {appliedRate > 0 && (
             <p data-testid="burdened-stock-tax-formula">
@@ -218,7 +218,7 @@ function SingleStockTransferResultCard({
             </p>
           )}
           <p className="text-amber-700 dark:text-amber-400">
-            ※ 부담부증여(장외양도) — 장내 거래가 아닌 것으로 고정 (§94①3가목2)
+            ※ 부담부증여는 증권시장 밖에서 양도한 것으로 계산합니다.
           </p>
       </div>
     </div>

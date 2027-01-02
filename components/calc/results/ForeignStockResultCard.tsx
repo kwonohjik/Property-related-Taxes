@@ -451,6 +451,8 @@ export function ForeignStockResultCard({ result, stockName }: ForeignStockResult
             excludedTotalTax: result.carryoverComparison?.excludedTotalTax ?? 0,
             donorCapexIncluded: carryoverDonorCapex,
             giftTaxIncluded: carryoverGiftTax,
+            figures: result.carryoverComparisonFigures,
+            filingUnitCount: result.carryoverFilingUnitCount,
           }}
           foreignCarryover={{
             donorAcquisitionPriceKrw: result.carryoverDonorAcquisitionPriceKrw,

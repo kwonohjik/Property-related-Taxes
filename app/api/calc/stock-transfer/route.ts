@@ -24,6 +24,7 @@ import {
 } from "@/lib/api/stock-transfer-tax-schema";
 import { coerceDates } from "@/lib/api/date-coerce";
 import { addStockLateFilingIssue } from "@/lib/api/stock-late-filing-refine";
+import { addStockCarryoverUnitLimitIssue } from "@/lib/api/stock-carryover-unit-limit";
 import { STOCK_DATE_FIELDS } from "@/lib/api/stock-transfer-date-fields";
 import { buildEngineInput } from "@/lib/api/stock-transfer-engine-input";
 import { checkRateLimit, getClientIp, shouldBypassRateLimit } from "@/lib/api/rate-limit";
@@ -95,9 +96,10 @@ export async function POST(req: NextRequest) {
 
   // ⑨ Zod 검증 + ⑩ addStockRefines
   // 법정신고기한 이내 무신고 차단은 단건·합산이 신고 단위로 따로 건다(`stock-late-filing-refine.ts`)
-  const refinedSchema = addStockRefines(stockTransferInputSchema).superRefine((d, ctx) =>
-    addStockLateFilingIssue([d], ctx),
-  );
+  const refinedSchema = addStockRefines(stockTransferInputSchema).superRefine((d, ctx) => {
+    addStockLateFilingIssue([d], ctx);
+    addStockCarryoverUnitLimitIssue([d], ctx, ["acquisitionLots"]);
+  });
   const parsed = refinedSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(

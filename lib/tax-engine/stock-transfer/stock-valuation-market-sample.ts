@@ -24,6 +24,8 @@
  */
 
 import { STOCK } from "@/lib/tax-engine/legal-codes/stock";
+import { isWithinPeriodMonths } from "../civil-period";
+import { subMonths } from "../utc-date";
 import type { StockTransferInput } from "./types/stock-transfer.types";
 
 /**
@@ -59,12 +61,12 @@ function diffDays(a: Date, b: Date): number {
 }
 
 /**
- * ±3개월 (약 90일) 초과 여부 — 시행령 §176의2③1호 본문
- * 정확한 "전후 3개월" 정의는 달의 일수 가변이지만, 본 엔진에서는 90일 기준 안내(warning)만 발동.
- * 차단은 시장 유형 게이트 외 추가하지 않음 (사용자 자율 신고 책임 — 결정·경정 단계 부인 가능).
+ * 「전후 각 3개월」 초과 여부 — 시행령 §176의2③ 본문. 역일로 센다(민법 §157·§160).
+ * 사례를 찾는 기간이지 행위 기한이 아니라 §161(공휴일 연장)은 쓰지 않는다.
+ * 안내(warning)만 낸다 — 차단은 시장 유형 게이트뿐이다.
  */
-function isOverThreeMonths(deltaDays: number): boolean {
-  return deltaDays > 90;
+function isOverThreeMonths(baseDate: Date, sampleDate: Date): boolean {
+  return !isWithinPeriodMonths(baseDate, 3, sampleDate) || sampleDate < subMonths(baseDate, 3);
 }
 
 /**
@@ -97,7 +99,7 @@ export function evaluateMarketSample(input: {
     acquisitionTotal = acquisitionPerShare * input.shareCount;
     if (input.acquisitionMarketSampleDate) {
       acquisitionDeltaDays = diffDays(input.acquisitionMarketSampleDate, input.acquisitionDate);
-      acquisitionOverThreeMonths = isOverThreeMonths(acquisitionDeltaDays);
+      acquisitionOverThreeMonths = isOverThreeMonths(input.acquisitionDate, input.acquisitionMarketSampleDate);
       if (acquisitionOverThreeMonths) {
         warnings.push(
           input.isAppraisal

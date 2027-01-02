@@ -35,7 +35,8 @@ import {
   sumSecuritiesTransactionTax,
   type SecuritiesTransactionTaxTotal,
 } from "./securities-transaction-tax";
-import { resolveStockCarryover } from "./stock-carryover";
+import { resolveStockCarryover } from "./stock-carryover-resolve";
+import { foreignCarryoverFigures, stockCarryoverFigures } from "./stock-carryover-units";
 import { withFacilityStdPrice } from "./stock-facility-std-price";
 import { totalLocalBasisTax } from "./stock-local-basis";
 import { resolveAggregateFamilyBusiness } from "./stock-family-business";
@@ -269,8 +270,8 @@ export function calculateStockTransferTaxAggregate(
       (l) => aggregateCore(l, deductionMode).totalFinalTax,
       (i) =>
         isForeignStockItem(i)
-          ? calculateForeignStockTax(i).transferGain
-          : calculateStockTransferTaxInternal(i).transferIncome,
+          ? foreignCarryoverFigures(calculateForeignStockTax(i))
+          : stockCarryoverFigures(calculateStockTransferTaxInternal(i)),
     );
     return aggregateCore(resolved, deductionMode, filing);
   };

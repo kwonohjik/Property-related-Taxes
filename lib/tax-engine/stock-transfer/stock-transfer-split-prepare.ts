@@ -9,6 +9,7 @@ import { applyPreDeemedToLots } from "./stock-pre-deemed-acquisition";
 import { buildPreDeemedLotClause1Context } from "./stock-pre-deemed-lot-clause1";
 import { createLotCapitalCursor } from "./lot-capital-adjustments";
 import { allocateLots } from "./lot-allocation";
+import { withSaleTotal } from "./lot-sale-amount";
 import { resolveSplitAcquisitionLots } from "./stock-split-acquisition-lots";
 import type { classifyStockTransfer } from "./stock-classification";
 import type { LotMatchingDetail, StockTransferInput, StockTransferResult } from "./types/stock-transfer.types";
@@ -53,7 +54,7 @@ export function prepareSplitLots(
       : undefined;
   const lotMatchingDetail = allocateLots(
     preDeemedLots.lots,
-    input.transferLots!,
+    withSaleTotal(input), // 합계·교환 입력은 총액이 정본이다
     input.costAllocationMethod!,
     isMajorAndNonSME,
     input.isSmallMediumEnterprise,

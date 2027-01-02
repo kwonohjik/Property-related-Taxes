@@ -385,7 +385,8 @@ describe("F. ⑥ 사이드바 미리보기 — 상속평가 그대로가 아니�
   });
 
   it("F-4 상속개시일 2014.1.1. 전이면 엔진이 특례를 적용하지 않는다 — 미리보기도 상속평가 그대로", () => {
-    const f = form({ acquisitionDate: "2013-12-31" });
+    // 피상속인 취득일은 상속개시일보다 늦을 수 없다(ST-27) — 공용 픽스처 2015-01-01 대신 앞선 날짜를 쓴다
+    const f = form({ acquisitionDate: "2013-12-31", decedentAcquisitionDate: "2005-01-01" });
     expect(previewStockFbAcquisitionPrice(f)).toBe(500_000_000);
     expect(runPipeline(f).result.acquisitionPrice).toBe(500_000_000);
   });

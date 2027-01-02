@@ -10,14 +10,15 @@
 import { stockAmendment2027Notices } from "../data/amendment-2027-notice";
 import { calculateForeignStockTax } from "./foreign-stock";
 import { foreignDecidedTax } from "./foreign-stock-carryover";
-import { resolveStockCarryover } from "./stock-carryover";
+import { resolveStockCarryover } from "./stock-carryover-resolve";
+import { foreignCarryoverFigures } from "./stock-carryover-units";
 import type { ForeignStockInput, ForeignStockResult } from "./types/foreign-stock.types";
 
 export function calculateForeignStockTaxResolved(input: ForeignStockInput): ForeignStockResult {
   const [resolved] = resolveStockCarryover(
     [input],
     (list) => foreignDecidedTax(calculateForeignStockTax(list[0])),
-    (i) => calculateForeignStockTax(i).transferGain,
+    (i) => foreignCarryoverFigures(calculateForeignStockTax(i)),
   );
   const result = calculateForeignStockTax(resolved);
   // 2027년 개정 고지(세액 불변) — 납세의무가 없으면(`not_liable`) 싣지 않는다.

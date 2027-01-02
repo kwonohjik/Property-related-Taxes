@@ -47,6 +47,9 @@ describe("M-1 단건 = 합산 n=1 (dual-truth 방지)", () => {
       comparisonPerformed: true,
       donorCapexIncluded: 0,
       giftTaxIncluded: 0,
+      // 비교표가 읽는 적용·미적용 계산값(ST-37)과 신고 전체 비교 단위 수(ST-28 · 결정 Q-9)
+      figures: single.carryoverComparisonFigures,
+      filingUnitCount: 1,
     });
   });
 
@@ -129,6 +132,6 @@ describe("M-2·M-5 국내와 국외가 한 후보 집합", () => {
 describe("M-6 대상 종목 상한", () => {
   it("국내+국외 합산 11건이면 조합 비교를 계산하지 않고 오류", () => {
     const eleven = Array.from({ length: 11 }, () => F2025_CARRY);
-    expect(() => calculateStockTransferTaxAggregate(eleven)).toThrow(/이월과세 대상 종목이 11건/);
+    expect(() => calculateStockTransferTaxAggregate(eleven)).toThrow(/이월과세를 비교할 증여 건이 11건입니다/) /* 단위가 종목 → 증여 건(결정 Q-9) */;
   });
 });

@@ -254,22 +254,14 @@ export function buildStockTransferApiBody(form: StockTransferFormData): Record<s
       body.acquisitionLots = form.acquisitionLots.map((lot) => mapAcquisitionLotToBody(lot, form));
       // 합성 transferLot — 폼 전역 단일 양도 정보로 1행 생성
       // ID prefix "__synth_single_transfer__" 로 사용자 입력 ID와 충돌 차단 (R-5)
-      // total 모드 호환: transferActualInputMode === "total" 시 합계 → 1주당 단가 역산 (round)
-      //   잔돈은 ±(shareCount-1)원 범위 (Math.round로 최소화). UI 안내 카드로 사전 고지.
-      const syntheticShareCount = parseIntOrUndef(form.shareCount) ?? 0;
-      const transferInputMode = form.transferActualInputMode || "total";
-      const syntheticPerShareTransferPrice =
-        transferInputMode === "total"
-          ? syntheticShareCount > 0
-            ? Math.round((parseIntOrUndef(form.transferTotalPrice) ?? 0) / syntheticShareCount)
-            : 0
-          : parseIntOrUndef(form.perShareTransferPrice) ?? 0;
+      // 합계·교환 입력이면 단가를 싣지 않는다 — 총액이 정본이고 엔진이 매칭 행에 나눈다(`lot-sale-amount.ts`)
+      const perShareSale = body.transferActualInputMode === "per_share" ? parseIntOrUndef(form.perShareTransferPrice) : undefined;
       body.transferLots = [
         {
           id: SYNTH_SINGLE_TRANSFER_ID,
           transferDate: form.transferDate,
-          shareCount: syntheticShareCount,
-          perShareTransferPrice: syntheticPerShareTransferPrice,
+          shareCount: parseIntOrUndef(form.shareCount) ?? 0,
+          ...(perShareSale !== undefined ? { perShareTransferPrice: perShareSale } : {}),
         },
       ];
       // [A-1] 개별법(specific): 합성 단일 매도 lot에 대한 매수 lot별 배정 매핑.
@@ -296,7 +288,7 @@ export function buildStockTransferApiBody(form: StockTransferFormData): Record<s
       /**
        * ⑬ 취득가액 **합계 직접 입력** — 양도측 `transferTotalPrice`와 같은 규약으로
        * **역산 없이** 총액을 그대로 보낸다. `round(합계 ÷ 주식수)`로 1주당 단가를 만들어
-       * 기존 필드에 태우면 ±(주식수−1)원 잔돈 오차가 새로 생긴다(lots 합성 경로가 그 예다).
+       * 기존 필드에 태우면 ±(주식수−1)원 잔돈 오차가 새로 생긴다.
        */
       const totalAcq = parseIntOrUndef(form.acquisitionTotalPrice);
       if (totalAcq !== undefined) body.acquisitionTotalPrice = totalAcq;
@@ -368,9 +360,7 @@ export function buildStockTransferApiBody(form: StockTransferFormData): Record<s
     // 토글 카드가 사라진(평가액 상이·장부분실·갈래 밖) 켜진 값은 싣지 않는다 — ⑤·⑧과 같은 술어(U-16)
     body.unlistedSameBizYearToggle = isUnlistedSameBizYearToggleEffective(form);
   } else if (acquisitionMode === "sale_case") {
-    const perAcq = parseIntOrUndef(form.perShareAcquisitionPrice);
-    if (perAcq !== undefined) body.perShareAcquisitionPrice = perAcq;
-    // R-1' 매매사례가액 — sale_case 모드 확장 (영§176의2③1호)
+    // R-1' 매매사례가액 (영§176의2③1호) — 화면에 없는 1주당 취득가액은 싣지 않는다(ST-29)
     const acqMS = parseIntOrUndef(form.acquisitionMarketSamplePrice);
     if (acqMS !== undefined) body.acquisitionMarketSamplePrice = acqMS;
     if (form.acquisitionMarketSampleDate) body.acquisitionMarketSampleDate = form.acquisitionMarketSampleDate;

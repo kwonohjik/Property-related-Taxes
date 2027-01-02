@@ -105,6 +105,10 @@ export function futureLotWarning(lotId: string | undefined, saleDate: Date): str
   return `매도일(${saleDate.toISOString().slice(0, 10)}) 이후 취득한 매수 lot(${lotId ?? "?"})은 그 매도의 취득원가가 될 수 없습니다 — 매칭에서 제외했습니다.`;
 }
 
+/** 이월과세 비교 단위인 매수 건에서 온 행이면 그 번호를 싣는다(비교표의 건별 세율·주식수) */
+export const carryoverLotEcho = (lot: AcquisitionLot): { carryoverLotIndex?: number } =>
+  lot.carryoverLotIndex === undefined ? {} : { carryoverLotIndex: lot.carryoverLotIndex };
+
 /** ①2호·①3호를 누적기에 더한다 — sub-lot 생성 지점마다 호출한다. */
 export function accrue(
   acc: CarryoverExpenseAcc,

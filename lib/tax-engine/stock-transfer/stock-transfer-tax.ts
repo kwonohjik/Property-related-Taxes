@@ -58,7 +58,8 @@ import { summarizeLotHolding } from "./lot-holding";
 import { buildExemptResult } from "./stock-transfer-exempt-result";
 import { applyExemptZeroing } from "./apply-exempt-zeroing";
 import { calcSecuritiesTransactionTax } from "./securities-transaction-tax";
-import { resolveStockCarryover } from "./stock-carryover";
+import { resolveStockCarryover } from "./stock-carryover-resolve";
+import { stockCarryoverFigures } from "./stock-carryover-units";
 import { buildCarryoverEcho } from "./stock-transfer-carryover-echo";
 import { calculateStockFamilyBusiness } from "./stock-family-business";
 import { resolveAcquisitionBasis } from "./stock-acquisition-basis";
@@ -119,7 +120,7 @@ export function calculateStockTransferTax(
     const [resolved] = resolveStockCarryover(
       [single],
       (list) => calculateStockTransferTaxInternal(list[0]).finalTax,
-      (i) => calculateStockTransferTaxInternal(i).transferIncome,
+      (i) => stockCarryoverFigures(calculateStockTransferTaxInternal(i)),
     );
     return calculateStockTransferTaxInternal(resolved);
   };
@@ -211,12 +212,13 @@ export function calculateStockTransferTaxInternal(rawInput: StockTransferInput):
     } else {
       transferPrice = (input.perShareTransferPrice ?? 0) * shareCount;
     }
-  } else {
-    // exchange — 부동산 + 채무면제 + 현금
+  }
+  if (input.transferPriceMode === "exchange") {
+    // exchange — 부동산 + 채무면제 + 현금 (일자별 다건이면 lot 합계가 이미 이 총액이다)
     const property = input.exchangePropertyValue ?? 0;
     const debt = input.exchangeDebtRelief ?? 0;
     const cash = input.exchangeCash ?? 0;
-    transferPrice = property + debt + cash;
+    if (!lotMatchingDetail) transferPrice = property + debt + cash;
     transferPriceBreakdown = { property, debt, cash };
   }
 
@@ -304,6 +306,7 @@ export function calculateStockTransferTaxInternal(rawInput: StockTransferInput):
     swapComparison,
     lotSwapRemoved,
     lotDonorCapex,
+    donorCapexDeducted,
     singleGiftTax,
     lotGiftTax,
     lotClause1Settlement,
@@ -328,6 +331,7 @@ export function calculateStockTransferTaxInternal(rawInput: StockTransferInput):
   // §97의2① 채택 결과 echo·안내 → `stock-transfer-carryover-echo.ts` (800줄 정책 분할)
   const { carryoverDetail, warnings: carryoverWarnings } = buildCarryoverEcho(input, {
     lotDonorCapex,
+    donorCapexDeducted,
     singleGiftTax,
     lotGiftTax,
   });

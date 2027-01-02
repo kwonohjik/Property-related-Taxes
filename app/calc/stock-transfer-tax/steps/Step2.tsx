@@ -544,8 +544,9 @@ export function Step2({ form, onChange, isMultiFiling = false }: Step2Props) {
               )}
 
               <p className="text-xs text-emerald-700 dark:text-emerald-300">
-                ※ 환산 모드에서는 시행령 §163⑥4에 따라 개산공제(취득기준시가 × 1%)가 자동
-                적용되며 실비 입력값은 무시됩니다.
+                ※ 환산 모드에서는 시행령 §163⑥4에 따라 개산공제(취득 당시 기준시가 × 1%)를 적용합니다. 다만
+                자본적지출과 양도비의 합계가 환산취득가액과 개산공제의 합계보다 크면 그 실비만 필요경비로 하고,
+                환산취득가액과 개산공제는 빼지 않습니다(소득세법 §97②2호 단서).
               </p>
             </div>
           )}
