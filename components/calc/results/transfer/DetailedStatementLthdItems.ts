@@ -521,8 +521,10 @@ export function setLongTermDeductionItems(
       items.set("ltNonBusinessPart", {
         label: " 비사업용 부수토지(배율·기준면적 초과) 장특",
         value: nbPart.longTermDeductionAmount,
-        formula: `비사업용 부수토지 양도차익 ${nbPart.transferGain.toLocaleString("ko-KR")} × 표1 ${pct(nbPart.longTermDeductionRate)} = ${nbPart.longTermDeductionAmount.toLocaleString("ko-KR")} (거주기간 공제 없음)`,
-        legalBasis: "소득세법 §95② 표1",
+        formula: nbPart.lthdExcluded2028
+          ? `0 (비사업용 토지 — 2028.1.1. 이후 양도분은 공제 배제)`
+          : `비사업용 부수토지 양도차익 ${nbPart.transferGain.toLocaleString("ko-KR")} × 표1 ${pct(nbPart.longTermDeductionRate)} = ${nbPart.longTermDeductionAmount.toLocaleString("ko-KR")} (거주기간 공제 없음)`,
+        legalBasis: nbPart.lthdExcluded2028 ? "소득세법 §95 ④3호" : "소득세법 §95② 표1",
       });
     }
   } else {

@@ -283,7 +283,7 @@ export function TransferSplitSection({ r, phdApartment }: { r: R; phdApartment?:
   if (!sd) return null;
   const land = sd.land as R;
   const bldg = sd.building as R;
-  const nb = sd.nonBusinessLandPart as { excessArea: number; gain: number; taxableGainAfterProration?: number; longTermDeduction: number } | undefined;
+  const nb = sd.nonBusinessLandPart as { excessArea: number; gain: number; taxableGainAfterProration?: number; longTermDeduction: number; lthdExcluded2028?: true } | undefined;
   /**
    * 파트별 산정방식·취득가액·필요경비는 화면(카드·신고서·명세서)과 **같은 정본**(`summarizeSplitGain`)을 읽는다.
    * 종전에는 취득가액 행을 「환산취득가」로 못 박고 개산공제만 보여, 실거래가 파트·감정가액 파트·§97②2호 단서(swap) 파트가
@@ -487,7 +487,7 @@ export function TransferSplitSection({ r, phdApartment }: { r: R; phdApartment?:
               <Text style={{ ...s.val, flex: 2 }}>{fmt(nb.taxableGainAfterProration ?? nb.gain)}</Text>
             </View>
             <View style={s.rowLast}>
-              <Text style={{ ...s.lbl, flex: 2 }}>배율 초과 부수토지 장기보유특별공제 (표1)</Text>
+              <Text style={{ ...s.lbl, flex: 2 }}>{nb.lthdExcluded2028 ? "배율 초과 부수토지 공제 (배제 — 소득세법 §95④3호)" : "배율 초과 부수토지 장기보유특별공제 (표1)"}</Text>
               <Text style={{ ...s.val, flex: 2 }}>{fmt(nb.longTermDeduction)}</Text>
             </View>
           </>

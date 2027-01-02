@@ -45,6 +45,8 @@ export interface AppurtenantExcessSplit {
   /** 표1 장기보유특별공제액(「소득세법」 §95② 표1 — 보유연수 × 2%, 최대 30%) */
   longTermDeduction: number;
   longTermRate: number;
+  /** 2028.1.1. 이후 §95④3호 배제 */
+  lthdExcluded2028?: true;
   /** 배율 초과분 양도소득금액 = gain − longTermDeduction */
   income: number;
   holdingYears: number;
@@ -91,6 +93,7 @@ export function splitAppurtenantExcess(
     gain,
     longTermRate,
     longTermDeduction,
+    ...(lthdExcluded ? { lthdExcluded2028: true as const } : {}),
     income: gain - longTermDeduction,
     holdingYears,
     limitArea: excess.limitArea,
@@ -301,6 +304,7 @@ export function toNonBusinessLandPart(nbl: AppurtenantExcessSplit): SplitNonBusi
     holdingYears: nbl.holdingYears,
     longTermRate: nbl.longTermRate,
     longTermDeduction: nbl.longTermDeduction,
+    ...(nbl.lthdExcluded2028 ? { lthdExcluded2028: true as const } : {}),
     ...(nbl.deemedBusiness ? { deemedBusiness: nbl.deemedBusiness } : {}),
   };
 }

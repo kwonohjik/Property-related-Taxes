@@ -138,6 +138,7 @@ export function applyExcessLandPartLthd(splitDetail: SplitGainResult | undefined
   const nbDed = applyRate(Math.max(nbTaxableGain, 0), nbRate);
   nb.taxableGainAfterProration = nbTaxableGain;
   nb.longTermRate = nbRate;
+  if (excludesExcessLandLthd(transferDate, nb.deemedBusiness)) nb.lthdExcluded2028 = true;
   nb.longTermDeduction = nbDed;
   return nbDed;
 }

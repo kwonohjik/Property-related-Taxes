@@ -17,6 +17,7 @@ import { POST as crossPOST } from "@/app/api/calc/cross-104-5/route";
 import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
 import { calcMixedUseTransferTaxIdN } from "../_helpers/mixed-use-identity-std";
 import { makeMockRates, baseTransferInput } from "../_helpers/mock-rates";
+import { splitNonBusinessLandNotes } from "@/components/calc/results/transfer/FilingFormTableFinancials";
 import { passingBlockShareholderGate } from "../stock-transfer/_block-shareholder-fixture";
 
 const rates = makeMockRates();
@@ -205,5 +206,25 @@ describe("§104⑤ 크로스 — 8호 + 9호", () => {
     // 795,000,000 × 52%(2027) − 35,940,000 / × 62%(2028) − 35,940,000
     expect((await run(2027)).merged89Tax).toBe(377_460_000);
     expect((await run(2028)).merged89Tax).toBe(456_960_000);
+  });
+});
+
+describe("배제를 말하는 표시 — 공제 0인 파트를 「표1」이라 적지 않는다", () => {
+  it.each([false, true])("배율 초과분 echo(§155⑳ %s): 2028년에만 배제 표지", (rhe) => {
+    const nb = (date: string) => calculateTransferTax(excessHouse(date, rhe), rates).splitDetail!.nonBusinessLandPart!;
+    expect(nb("2027-12-31").lthdExcluded2028).toBeUndefined();
+    const part = nb("2028-01-01");
+    expect(part.lthdExcluded2028).toBe(true);
+    const land = calculateTransferTax(excessHouse("2028-01-01", rhe), rates).splitDetail!.land;
+    const note = splitNonBusinessLandNotes(land, part).ltDeduction;
+    expect(note).toContain("§95④3호");
+    expect(note).not.toContain("표1");
+  });
+  it("일부만 비사업용(토지 면적 50%)인 분리 자산 — 산식이 공제액 60,000,000을 만든다", () => {
+    // 토지 차익 4억 중 비사업용 2억은 공제 0 · 남은 2억 × 30%
+    const r = calculateTransferTax({ ...splitNbl("2028-06-01"), nonBusinessLandAreaRatio: 0.5 }, rates);
+    expect(r.splitDetail!.land.longTermDeduction).toBe(60_000_000);
+    const formula = r.steps.find((s) => s.label === "장기보유특별공제")!.formula;
+    expect(formula).toContain("(400,000,000 − 비사업용분 200,000,000) × 30% = 60,000,000");
   });
 });

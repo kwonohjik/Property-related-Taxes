@@ -595,8 +595,10 @@ function guardOk(a: Pick<SplitLthdDisplayArgs, "sd" | "longTermHoldingDeduction"
  * 파트 하나의 장특 산식(「= 공제액」까지) — 조특법 §97의3·§97의4를 적용한 파트는 두 항(임대기간 분·그 밖) 또는 가산율로 푼다.
  * 단건 step·다건 명세서 자산 행이 함께 쓴다(혼합율 하나로 적으면 산식이 공제액을 만들지 못한다).
  */
-export function splitPartLthdExpr(p: Pick<SplitPartResult, "gain" | "taxableGainAfterProration" | "longTermRate" | "longTermDeduction" | "rental97Lthd">): string {
-  const base = Math.max(p.taxableGainAfterProration ?? p.gain, 0);
+export function splitPartLthdExpr(p: Pick<SplitPartResult, "gain" | "taxableGainAfterProration" | "longTermRate" | "longTermDeduction" | "rental97Lthd" | "nblExcludedGain">): string {
+  const whole = Math.max(p.taxableGainAfterProration ?? p.gain, 0);
+  const base = whole - (p.nblExcludedGain ?? 0); // §95④3호 — 비사업용 몫은 공제 대상이 아니다
+  const baseText = p.nblExcludedGain ? `(${won(whole)} − 비사업용분 ${won(p.nblExcludedGain)})` : won(base);
   const r = p.rental97Lthd;
   if (r?.kind === "special") {
     const special = applyFairMarketRatio(r.rentalGain, r.rate);
@@ -610,7 +612,7 @@ export function splitPartLthdExpr(p: Pick<SplitPartResult, "gain" | "taxableGain
     );
   }
   const ratePct = pct(p.longTermRate) + (r?.kind === "additional" ? pct(r.rate) : 0);
-  return `${won(base)} × ${ratePct}%${lthdRemainderText(base, ratePct, p.longTermDeduction)} = ${won(p.longTermDeduction)}`;
+  return `${baseText} × ${ratePct}%${lthdRemainderText(base, ratePct, p.longTermDeduction)} = ${won(p.longTermDeduction)}`;
 }
 
 /** 「장특공제율」 칸 — 임대 특례를 적용한 파트는 율이 하나가 아니다. */

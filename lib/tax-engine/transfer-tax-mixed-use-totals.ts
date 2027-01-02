@@ -90,6 +90,7 @@ export function buildNonBusinessPart(
     transferGain: transferredGain,
     longTermDeductionRate: deductionRate,
     longTermDeductionAmount,
+    ...(excludesExcessLandLthd(opts.transferDate, rate.deemedBusiness) ? { lthdExcluded2028: true as const } : {}),
     incomeAmount: transferredGain - longTermDeductionAmount,
     additionalRate: rate.additionalRate,
     ...(rate.surchargeExcludedBy ? { surchargeExcludedBy: rate.surchargeExcludedBy } : {}),

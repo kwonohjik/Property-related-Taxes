@@ -516,6 +516,8 @@ export function calcLongTermHoldingDeduction(
     splitDetail.land.taxableGainAfterProration = landTaxableGain;
     splitDetail.building.taxableGainAfterProration = buildingTaxableGain;
     splitDetail.land.longTermRate = landRate;
+    if (landDeductibleGain < landTaxableGain) splitDetail.land.nblExcludedGain = landTaxableGain - landDeductibleGain;
+    else delete splitDetail.land.nblExcludedGain;
     splitDetail.land.longTermDeduction = landDed;
     splitDetail.building.longTermRate = buildingRate;
     splitDetail.building.longTermDeduction = buildingDed;
