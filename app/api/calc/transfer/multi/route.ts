@@ -269,6 +269,7 @@ export async function POST(request: NextRequest) {
        * 「국세기본법」 §47의2①의 base는 「그 신고로 납부하여야 할 세액」이고 괄호가 **예정신고를
        * 포함**한다. 그 세액은 「소득세법」 §107①이 정한 (양도차익 − 장특 − **기본공제**) × 세율이다.
        * 기본공제 배분 순서는 §103②이 「먼저 양도한 자산부터 순서대로」로 **명문화**했다.
+       * 같은 날 양도한 건끼리는 공제로 세액이 가장 많이 줄어드는 건부터다(재일46014-1685) — 입력 순서와 무관하다.
        */
       const preliminary = computePreliminaryFilingTaxes(
         preliminaryInputs,
