@@ -12,6 +12,7 @@ const GIFT_FIELD_LABELS: Record<string, string> = {
   recipient: "수증자",
   isGenerationSkip: "세대생략 증여 여부",
   isMinor: "수증자 미성년 여부",
+  isMinorDonee: "수증자 미성년 여부",
   estateItems: "증여재산",
   category: "재산 종류",
   name: "자산 명칭",

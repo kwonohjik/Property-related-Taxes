@@ -23,6 +23,7 @@ import {
   fillDateAndVerify,
   nextSteps,
   calcAndWaitResult,
+  fillAndVerify,
 } from "./_helpers/tax-flow";
 
 // ──────────────────────────────────────────────────────────────────────────────
@@ -30,18 +31,19 @@ import {
 // ──────────────────────────────────────────────────────────────────────────────
 
 /**
- * Step0 (증여일 + 건0 donor=father) → Step1 (현금 60M) → Step2(비과세) → Step3(공제) 진입.
+ * Step0 (증여일 + 건0 donor) → Step1 (현금 60M) → Step2(비과세) → Step3(공제) 진입.
  * 반환 값 없음 — page가 Step3 GiftCreditChecklist 상태.
  */
-async function setupStep3WithFather60M(
+async function setupStep3With60M(
   page: import("@playwright/test").Page,
+  donor: "father" | "sibling" = "father",
 ): Promise<void> {
   await page.goto("/calc/gift-tax");
 
-  // Step0: 증여일 (2024-05-01) + 증여자 = 부(father)
+  // Step0: 증여일 (2024-05-01) + 증여자
   await fillDateAndVerify(page, { year: "2024", month: "5", day: "1" });
   // 증여자 관계 select — 첫 번째 <select> = donor
-  await page.locator("select").first().selectOption("father");
+  await page.locator("select").first().selectOption(donor);
   await page.getByRole("button", { name: /^다음/ }).click();
 
   // Step1: 현금 60,000,000 추가
@@ -73,7 +75,7 @@ test.describe("동시증여 다건 세액 계산 (gift-simultaneous.spec.ts)", (
   }) => {
     test.setTimeout(120_000);
 
-    await setupStep3WithFather60M(page);
+    await setupStep3With60M(page);
 
     // ① 동시증여 토글 ON
     await page.getByRole("switch", { name: /같은 날 다른 분으로부터도/ }).click();
@@ -148,7 +150,7 @@ test.describe("동시증여 다건 세액 계산 (gift-simultaneous.spec.ts)", (
   }) => {
     test.setTimeout(90_000);
 
-    await setupStep3WithFather60M(page);
+    await setupStep3With60M(page);
 
     // ① 동시증여 토글 ON
     await page.getByRole("switch", { name: /같은 날 다른 분으로부터도/ }).click();
@@ -178,5 +180,42 @@ test.describe("동시증여 다건 세액 계산 (gift-simultaneous.spec.ts)", (
 
     // 결과 페이지로 넘어가지 않음 (결과 카드 미노출)
     await expect(page.getByText("증여세 결정세액")).not.toBeVisible({ timeout: 3_000 });
+  });
+
+  // ──────────────────────────────────────────────────────────────────────────────
+  // SM: 미성년 수증자 — 첫 번째 증여자가 형제라 1단계에 미성년 칸이 없는 경우
+  // ──────────────────────────────────────────────────────────────────────────────
+
+  test("[SM] 건0 형제 60M + 건1 조부모 100M · 미성년 → 추가 건 카드에서 표시 → 건1 공제 2천만 · 납부 10,088,000", async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+
+    await setupStep3With60M(page, "sibling");
+    await page.getByRole("switch", { name: /같은 날 다른 분으로부터도/ }).click();
+    await page.getByRole("button", { name: "+ 동시증여 추가" }).click();
+    await page.getByTestId("sim-card-0-donor-grandparent").click();
+
+    const ageField = page.getByTestId("sim-card-0-donee-age-field");
+    const minor = ageField.getByRole("switch", { name: /^수증자 미성년자/ });
+    await minor.click();
+    await expect(minor).toHaveAttribute("aria-checked", "true");
+    await ageField.screenshot({ path: test.info().outputPath("sim-minor-donee.png") });
+
+    await page.getByRole("button", { name: "+ 증여재산 추가" }).last().click();
+    await page.getByRole("button", { name: /현금/ }).last().click();
+    const editModal = page.getByRole("dialog");
+    await expect(editModal).toBeVisible();
+    await fillAndVerify(editModal.getByRole("textbox", { name: "현금 금액" }), "100000000");
+    await editModal.getByRole("button", { name: "닫기" }).click();
+    await expect(editModal).toBeHidden();
+
+    const request = page.waitForRequest((r) => r.url().includes("/api/calc/gift") && r.method() === "POST");
+    await calcAndWaitResult(page, { taxType: "gift", resultText: "증여세 결정세액", timeout: 60_000 });
+    const body = (await request).postDataJSON();
+    expect([body.isMinorDonee, body.simultaneousGiftForms[0].isMinorDonee]).toEqual([true, true]);
+
+    // 건1: 100M − 20M(미성년 한도, 성년이면 50M · 6,305,000) → (8,000,000 + 할증 2,400,000) × 97%
+    await expect(page.getByText("10,088,000").first()).toBeVisible();
   });
 });

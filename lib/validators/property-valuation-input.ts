@@ -727,6 +727,14 @@ export const giftSimultaneousRequestSchema = giftTaxInputObjectSchema
             message: "동시증여 추가 건의 증여일은 첫 번째 건의 증여일과 같아야 합니다.",
           });
         }
+        // 동시증여는 수증자가 같다 — §53 2호 단서 한도·§57① 40% 할증이 수증자의 나이로 갈린다(④가 건 0의 값을 싣는다)
+        if (sub.isMinorDonee !== data.isMinorDonee) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ["simultaneousGiftForms", i, "isMinorDonee"],
+            message: "동시증여 추가 건의 수증자 미성년 여부는 첫 번째 건과 같아야 합니다.",
+          });
+        }
         if (sub.donorPaysGiftTax === true) {
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
