@@ -215,7 +215,7 @@ export function TransferSection({ r, selectedSectionIds, phdApartment, headRows,
         ))}
         <View style={s.row}><Text style={s.lbl}>전체 양도차익</Text><Text style={s.val}>{fmt(grossGain)}</Text></View>
         {taxableGain !== grossGain && (<View style={s.row}><Text style={s.lblSub}>과세대상 양도차익</Text><Text style={s.val}>{fmt(taxableGain)}</Text></View>)}
-        {num(r.longTermHoldingRate) !== undefined && (<View style={s.row}>{showLthRate ? <Text style={s.lbl}>{lthdNameOf(r)} ({rental973RateLabel(r) ?? fmtRate(r.longTermHoldingRate)})</Text> : <Text style={s.lbl}>{lthdNameOf(r)}</Text>}<Text style={s.val}>{ltdAmount > 0 ? `- ${fmt(ltdAmount)}` : "해당없음"}</Text></View>)}
+        {num(r.longTermHoldingRate) !== undefined && (<View style={s.row}>{showLthRate ? <Text style={s.lbl}>{`${lthdNameOf(r)} (`}{rental973RateLabel(r) ?? fmtRate(r.longTermHoldingRate)})</Text> : <Text style={s.lbl}>{lthdNameOf(r)}</Text>}<Text style={s.val}>{ltdAmount > 0 ? `- ${fmt(ltdAmount)}` : "해당없음"}</Text></View>)}
         {codeLines(FILING_CODE_ROW_LABEL.lthdCode)}
         <View style={s.row}><Text style={s.lbl}>양도소득금액</Text><Text style={s.val}>{fmt(incomeAmountShown)}</Text></View>
         {showLossOffset && (<View style={s.row}><Text style={s.lbl}>통산 후 양도소득금액</Text><Text style={s.val}>{fmt((aggIncomeAfterOffset ?? 0) + nontaxableIncome)}</Text></View>)}

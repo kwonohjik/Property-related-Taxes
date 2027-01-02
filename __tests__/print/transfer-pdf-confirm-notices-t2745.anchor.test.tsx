@@ -148,7 +148,7 @@ function expectParity(container: HTMLElement, args: J = pdfArgsFromView()): stri
 }
 
 const buyerPaid2028 = () =>
-  form([{ ...HOUSE, buyerPaysTransferTax: true, buyerPaidTaxScope: "income_only", surchargeReliefHouse: "unknown" }], { ...twoHouses, transferDate: "2028-04-10" });
+  form([{ ...HOUSE, buyerPaysTransferTax: true, buyerPaidTaxScope: "income_only", surchargeReliefHouse: "unknown", noResidenceDeclared: true }], { ...twoHouses, transferDate: "2028-04-10" });
 
 describe("단건", () => {
   it("매수자 부담 + 완화 모름(2028) — 병기 세액의 양도가액 안내가 PDF에 실린다", async () => {
