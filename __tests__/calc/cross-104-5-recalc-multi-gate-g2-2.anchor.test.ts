@@ -9,6 +9,9 @@
  * 처방(차단): 크로스 합산은 다건 엔진의 호별 echo가 목적이고 다건 엔진은 §166을 계산하지 않는다 — 「단건과 같은 결과」로 가려면
  * 다건 경로에 §166(5개 날짜 변환·청산금·분자 P 등)을 새로 옮겨야 해 범위가 다르다. 화면 ⑧(`validateMultiSupportedMode`)과
  * **같은 술어**로 막고, 서버 ⑫도 같은 모드를 거부한다.
+ *
+ * 2027-01-02 — 연간 합산이 단건 변환을 그대로 써서 §166을 계산하게 됐다(계획서 `multi-open-five-blocked-types.plan.md` Q-3 a · 사용자 결정).
+ * 두 자산의 재계산은 이제 막지 않고 **단건과 같은 비과세 0원**이어야 한다. 막는 쪽은 아직 연간 합산이 받지 않는 겸용주택으로 고정한다.
  */
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { NextRequest } from "next/server";
@@ -19,6 +22,7 @@ import { callTransferTaxAPI } from "@/lib/calc/transfer-tax-api";
 import { checkRealEstateRecalc, recalcRealEstate } from "@/lib/calc/cross-104-5-recalc";
 import { collectStepIssues } from "@/lib/calc/transfer-tax-validate";
 import { validateMultiSupportedMode } from "@/lib/calc/multi-transfer-tax-validate";
+import { MULTI_REDEVELOPMENT_INPUT_REQUIRED_MESSAGE } from "@/lib/calc/multi-transfer-support-messages";
 import { buildMultiBody } from "./_helpers/single-multi-route-parity";
 import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
 import { createDefaultTransferFormData } from "@/lib/stores/calc-wizard-store";
@@ -81,6 +85,8 @@ const CASES: [string, TransferFormData][] = [
   ["원조합원 입주권", form(RIGHT(), "2024-03-01", { householdHousingCount: "0" })],
 ];
 
+const BLOCKED = form({ ...HOUSING(), isMixedUseHouse: true }, "2024-03-01");
+
 function singleRecord(f: TransferFormData, resultData: unknown): CalculationRecord {
   return {
     id: "r", userId: "u", taxType: "transfer", title: "t", inputData: f, resultData, taxLawVersion: f.transferDate,
@@ -106,28 +112,35 @@ async function singleResult(f: TransferFormData) {
 
 describe("G2-2 — 크로스 재계산 게이트", () => {
   for (const [name, f] of CASES) {
-    it(`${name}: 전제(단건 ⑧ 통과 · 단건 비과세 0원) → 재계산은 차단된다`, async () => {
+    it(`${name}: 전제(단건 ⑧ 통과 · 단건 비과세 0원) → 재계산도 비과세 0원`, async () => {
       for (let s = 0; s <= 5; s++) expect(collectStepIssues(s, f)).toEqual([]);
       const single = await singleResult(f);
       expect([single.mode, single.result.isExempt, single.result.totalTax]).toEqual(["single", true, 0]);
 
       const rec = singleRecord(f, single);
-      const elig = checkRealEstateRecalc(rec);
-      expect(elig.ok).toBe(false);
-      // 화면 ⑧과 같은 술어·같은 문구(단일 소스)
-      const gate = validateMultiSupportedMode(f)!;
-      expect(gate).toBeTruthy();
-      expect(!elig.ok && elig.reason).toContain(gate);
-      // 직접 호출해도 일반 양도로 계산하지 않는다
-      await expect(recalcRealEstate(rec)).rejects.toThrow(gate);
+      expect(checkRealEstateRecalc(rec)).toEqual({ ok: true, kind: "single" });
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2026-10-11T03:00:00Z"));
+      routeFetch();
+      const agg = await recalcRealEstate(rec);
+      expect([agg.properties[0]?.isExempt, agg.totalTax]).toEqual([true, 0]); // 종전 결함 값 107,646,000 · 186,846,000
     });
   }
 
+  it("연간 합산이 받지 않는 자산(겸용주택)은 계속 막는다 — 화면 ⑧과 같은 문구, 직접 호출해도 계산하지 않는다", async () => {
+    const rec = singleRecord(BLOCKED, { mode: "single" });
+    const elig = checkRealEstateRecalc(rec);
+    const gate = validateMultiSupportedMode(BLOCKED)!;
+    expect(gate).toBeTruthy();
+    expect(!elig.ok && elig.reason).toContain(gate);
+    await expect(recalcRealEstate(rec)).rejects.toThrow(gate);
+  });
+
   it("다건 이력 — 한 건이라도 ⑧이 막는 자산이면 막고, 사유에 건 이름을 단다", () => {
-    const elig = checkRealEstateRecalc(multiRecord(CASES[0][1]));
+    const elig = checkRealEstateRecalc(multiRecord(BLOCKED));
     expect(elig.ok).toBe(false);
     expect(!elig.ok && elig.reason).toContain("마포 아파트");
-    expect(!elig.ok && elig.reason).toContain(validateMultiSupportedMode(CASES[0][1])!);
+    expect(!elig.ok && elig.reason).toContain(validateMultiSupportedMode(BLOCKED)!);
   });
 
   it("긍정 짝 — 같은 날짜·가액의 일반 주택은 재계산 가능하고 단건과 같이 비과세 0원", async () => {
@@ -148,12 +161,13 @@ describe("G2-2 — 크로스 재계산 게이트", () => {
   });
 });
 
-describe("G2-2 ⑫ — 다건 route는 §166 자산을 서버에서도 거부한다", () => {
+describe("G2-2 ⑫ — 다건 route는 §166 입력이 빠진 재개발 자산을 거부한다", () => {
   for (const [name, f] of CASES) {
     it(`${name}: propertyType만 실린 본문도 400`, async () => {
       const body = await buildMultiBody([f]);
       const props = body.properties as Record<string, unknown>[];
       expect(["redevelopment_apt", "right_to_move_in"]).toContain(props[0].propertyType);
+      delete props[0].redevelopment;
       const res = await POST_MULTI(
         new NextRequest("http://l/api/calc/transfer/multi", {
           method: "POST",
@@ -162,7 +176,7 @@ describe("G2-2 ⑫ — 다건 route는 §166 자산을 서버에서도 거부한
         }),
       );
       expect(res.status).toBe(400);
-      expect(JSON.stringify(await res.json())).toContain("단건 계산기에서만 지원");
+      expect(JSON.stringify(await res.json())).toContain(MULTI_REDEVELOPMENT_INPUT_REQUIRED_MESSAGE);
     });
   }
 });
