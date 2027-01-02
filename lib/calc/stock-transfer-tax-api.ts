@@ -699,11 +699,13 @@ export async function callStockTransferTaxAPI(
  */
 export async function callStockTransferTaxAggregateAPI(
   forms: StockTransferFormData[],
+  /** 크로스 §102② 통산 주입 — 종목 순서(단건 `crossLossOffsetIncome`과 같은 값) */
+  opts: { crossLossOffsetIncomes?: number[] } = {},
 ): Promise<StockTransferAggregateResult> {
   assertNoExitTaxItem(forms);
 
   const body = {
-    items: forms.map((f) => buildStockTransferApiBody(f)),
+    items: forms.map((f, i) => ({ ...buildStockTransferApiBody(f), crossLossOffsetIncome: opts.crossLossOffsetIncomes?.[i] })),
     deductionMode: "aggregate" as const,
     // ⑬ §111③ 확정신고 기납부세액 — **신고 단위**라 items 밖에 싣는다.
     //    켜도 되는지의 판정(확정신고·2건 이상·국내 종목 존재)은 leaf가 든다.

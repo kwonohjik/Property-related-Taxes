@@ -16,7 +16,8 @@
  * |---|---|---|
  * | 부동산 **다자산** `/calc/transfer-tax/multi` | `AggregateTransferResult` (직접) | ✅ 있다 |
  * | 부동산 **단건** `/calc/transfer-tax` | `{ mode, result, aggregated? }` (`TransferAPIResult`) | `mode`별로 다름 |
- * | 주식 `/calc/stock-transfer-tax` | `StockTransferResult` (직접) | ✅ C-3a에서 추가 |
+ * | 주식 `/calc/stock-transfer-tax` **단건** | `StockTransferResult` (직접) | ✅ C-3a에서 추가 |
+ * | 주식 **다종목** | `StockTransferAggregateResult` (직접) | ✅ 기타자산 2건 이상이면 `otherAssetComparativeTax` |
  *
  * 부동산 단건은 `mode`가 셋이다:
  * - `"bundled"` — 일괄양도 자동 안분. **`aggregated`(= `AggregateTransferResult`)를 품고 있어** 쓸 수 있다.
@@ -27,6 +28,7 @@
  */
 import type { AggregateTransferResult } from "@/lib/tax-engine/transfer-tax-aggregate";
 import type { StockTransferResult } from "@/lib/tax-engine/stock-transfer/types/stock-transfer.types";
+import type { StockTransferAggregateResult } from "@/lib/tax-engine/stock-transfer/stock-transfer-aggregate";
 import type { Cross1045Input } from "@/lib/tax-engine/comparative-104-5-cross";
 import { isSec104_5LatterClauseInForceForTaxYear } from "@/lib/tax-engine/data/sec104-5-latter-clause-era";
 import { isSec104_5ReductionParenthesisInForceForTaxYear } from "@/lib/tax-engine/data/sec104-5-reduction-parenthesis-era";
@@ -105,16 +107,54 @@ function pickBundledAggregate(v: Record<string, unknown>): AggregateTransferResu
   return null;
 }
 
+const NOT_OTHER_ASSET: CrossExtract = {
+  ok: false,
+  needsRecalc: true,
+  reason: "이 계산은 주식(§94①3호)이라 §104⑤ 합산 대상이 아닙니다.",
+};
+
+/** 기타자산 쪽 계산 결과 — 한 종목이면 단건, 둘 이상이면 다종목 합산 */
+export type OtherAssetResult = StockTransferResult | StockTransferAggregateResult;
+
+/** 결과에 담긴 기타자산(§94①4호) 종목 — 단건이면 한 개짜리 배열, 주식이면 빈 배열. 합산은 종목 순서 그대로 */
+export function otherAssetItemsOf(result: OtherAssetResult): StockTransferResult[] {
+  return ("items" in result ? result.items : [result]).filter(
+    (r) => r.basicDeductionGroup === "real_estate_and_other_asset",
+  );
+}
+
 /**
- * 주식 이력 `resultData`(단건 `StockTransferResult`) → `CrossSide`.
+ * 주식 이력 `resultData` → `CrossSide`.
  *
- * ⚠️ 주식 마법사는 **단건 엔드포인트**를 쓴다(다자산 UI 미연결). 그래서 자산이 하나뿐이고
- *   「버킷」은 곧 그 종목이다 — C-3a가 `clause1Bucket*`·`clause9*`를 무조건 실어 둔다.
+ * 단건(`StockTransferResult`)은 자산이 하나라 「버킷」이 곧 그 종목이다 — C-3a가 `clause1Bucket*`·`clause9*`를
+ * 무조건 실어 둔다. 다종목 합산은 과세되는 기타자산이 2건 이상이면 호별로 합산한 `otherAssetComparativeTax`를,
+ * 1건이면 그 종목을 단건처럼 읽는다.
  * 🔒 **주식(§94①3호)은 §104⑤ 대상이 아니다** — 그 경우 호별 값이 전부 0이라 합산에 기여하지
  *   않는다. 다만 `taxBase`까지 0으로 두면 §104⑤1호가 과소가 되므로, **대상이 아닌 종목은
  *   애초에 후보로 고르지 못하게** 하는 것이 호출자(화면) 책임이다.
  */
 export function extractOtherAssetSide(resultData: Record<string, unknown>): CrossExtract {
+  if (Array.isArray(resultData.items)) {
+    const agg = resultData as unknown as StockTransferAggregateResult;
+    const c = agg.otherAssetComparativeTax;
+    if (c) {
+      return {
+        ok: true,
+        side: {
+          taxBase: c.aggregatedTaxBase,
+          clause1TaxBase: c.clause1BucketTaxBase,
+          clause1Tax: c.clause1BucketTax,
+          nblClauseTaxBase: c.clause9TaxBase,
+          nblClauseTax: c.clause9Tax,
+          // MAX 전 값 — 큰 쪽(`aggregatedTax`)은 부동산까지 합친 뒤 고른다
+          clause2Tax: c.clause2Tax,
+        },
+      };
+    }
+    const taxed = otherAssetItemsOf(agg).filter((i) => !i.isExempt);
+    if (taxed.length !== 1) return NOT_OTHER_ASSET;
+    return extractOtherAssetSide(taxed[0] as unknown as Record<string, unknown>);
+  }
   const r = resultData as unknown as StockTransferResult;
   if (typeof r.clause1BucketTaxBase !== "number" || typeof r.clause9TaxBase !== "number") {
     return {
@@ -124,13 +164,7 @@ export function extractOtherAssetSide(resultData: Record<string, unknown>): Cros
         "기타자산 계산에 §104① 호별 값이 없습니다(구 버전 이력). 다시 계산해야 합니다.",
     };
   }
-  if (r.basicDeductionGroup !== "real_estate_and_other_asset") {
-    return {
-      ok: false,
-      needsRecalc: true,
-      reason: "이 계산은 주식(§94①3호)이라 §104⑤ 합산 대상이 아닙니다.",
-    };
-  }
+  if (r.basicDeductionGroup !== "real_estate_and_other_asset") return NOT_OTHER_ASSET;
   return {
     ok: true,
     side: {

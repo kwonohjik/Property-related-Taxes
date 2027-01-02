@@ -11,6 +11,7 @@
 import type { LotMatchingDetail, StockTransferResult } from "./types/stock-transfer.types";
 import {
   STOCK,
+  STOCK_SHORT_TERM_RATE,
 } from "@/lib/tax-engine/legal-codes/stock";
 import { applyStockTaxRate, type RateCalcResult } from "./stock-transfer-rate-calc";
 import { settledGroupGains, type PreDeemedLotSettlement } from "./stock-pre-deemed-lot-clause1";
@@ -22,6 +23,16 @@ const MIXED_RATE_NOTE = "1년 미만 보유분(30%)과 1년 이상 보유분의 
 export function syncMixedRateNote(warnings: string[], mixedNote: string | undefined): string[] {
   if (mixedNote) return warnings.includes(mixedNote) ? warnings : [...warnings, mixedNote];
   return warnings.filter((w) => w !== MIXED_RATE_NOTE);
+}
+
+/** 단독 계산의 적용 규칙에서 「단기30%」를 통산 뒤 세액에 맞춘다 — 30%로 계산한 세액이 있을 때만 남긴다 */
+export function syncShortTermRule(
+  rules: StockTransferResult["appliedRules"],
+  rate: Pick<RateCalcResult, "calculatedTax" | "appliedRate" | "mixedRateDetail">,
+): StockTransferResult["appliedRules"] {
+  const used = rate.calculatedTax > 0 && (!!rate.mixedRateDetail || rate.appliedRate === STOCK_SHORT_TERM_RATE);
+  if (!used) return rules.filter((r) => r !== "단기30%");
+  return rules.includes("단기30%") ? rules : [...rules, "단기30%"];
 }
 
 export interface SplitModeTaxResult {

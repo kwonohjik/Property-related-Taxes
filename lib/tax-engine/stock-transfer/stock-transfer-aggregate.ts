@@ -16,7 +16,7 @@ import type { StockTransferInput, StockTransferResult } from "./types/stock-tran
 import type { FraudPortionSplit } from "../transfer-tax-penalty";
 import type { StockLateFilingEcho } from "./stock-late-filing";
 import { calculateStockTransferTaxInternal } from "./stock-transfer-tax";
-import { floorTen } from "./stock-transfer-helpers";
+import { floorTen, calcElectronicFilingCredit } from "./stock-transfer-helpers";
 import { calcStockLocalIncomeTax } from "./stock-transfer-helpers";
 // §111③ 정산은 **세목 중립 leaf**다 — 부동산 다건과 같은 산식을 쓴다(dual truth 방지).
 import { computeSettlement } from "@/lib/tax-engine/transfer-tax-settlement";
@@ -417,7 +417,7 @@ function aggregateInOrder(
   //
   // ⚠️ 그 결과 **Σ 종목 finalTax ≠ totalFinalTax**가 될 수 있다(위 예에서 250,000 차이).
   //    이는 결함이 아니라 **과세기간 단위 공제**의 성질이며, 이 엔진에는 이미 같은 구조가 있다 —
-  //    전자신고세액공제도 종목별 값과 별개로 합산 1회다(`anyElectronic ? 20_000 : 0`).
+  //    전자신고세액공제도 종목에는 두지 않고 합산 1회다.
   // ──────────────────────────────────────────────────────────
   const foreignIdx: number[] = [];
   inputs.forEach((input, i) => {
@@ -503,7 +503,10 @@ function aggregateInOrder(
   const efScope = electronicFilingCreditScope(inputs);
   const revisedNotice = stockRevisedFilingNoticeOfFiling(inputs);
   const revisedFilingEcho = revisedNotice ? { revisedFilingNotice: revisedNotice } : {};
-  const electronicFilingCredit = efScope.requested && efScope.applicable && totalCalculatedTax > 0 ? 20_000 : 0;
+  // 납부할 세액(산출세액 합계 − 외국납부세액공제)이 한도다(조특법 §104의8① 후단)
+  const electronicFilingCredit = calcElectronicFilingCredit(
+    efScope.requested, Math.max(0, totalCalculatedTax - totalForeignTaxCredit), efScope.applicable,
+  );
 
   /**
    * 가산세는 **신고 1건 단위 1회**다 — 종목별 값의 합이 아니다.

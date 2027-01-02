@@ -60,7 +60,8 @@ C-3c 계획서 U-2는 「재계산하면 저장된 이력과 값이 달라진다
 | 부동산 `mode:"single"` | ✅ | V-1 실측 — 값 불변. **assets가 2건 이상이면 애초에 `bundled`**라 여기 오는 것은 1건뿐이다 |
 | 부동산 다자산 | ✅ | `inputData`에 `properties`가 그대로 있다(배분 2안에서만 필요) |
 | 부동산 `mode:"mixed-use"` | ❌ | 겸용주택은 **단건 전용 경로**(`transfer-tax-mixed-use.ts`)다. 다자산으로 옮기면 4부분 안분이 달라질 수 있는데 **실측하지 않았다** ⇒ 「법 근거 없이 값을 바꾸지 않는다」와 같은 태도로 **제외**(안전측). 현행처럼 안내만 |
-| 주식(구 버전 이력) | ✅ | `inputData`가 `StockTransferFormData`라 그대로 다시 태우면 C-3a echo가 붙는다 |
+| 주식(구 버전 이력) | ✅ | 저장된 폼을 `normalizeStockFormData`로 채워 다시 태우면 C-3a echo가 붙는다. 그대로 태우면 나중에 생긴 칸(`fraudulentPortion` 등)이 없어 TypeError가 난다(ST-60) |
+| 주식 다종목(`__multiStock`) | ✅ | 기타자산 종목만 골라(`selectOtherAssetItems`) 한 종목이면 단건, 둘 이상이면 합산 API로 다시 계산한다(ST-60) |
 
 ### W-2 R-2 배분 2안 — **양쪽 다 재계산 가능할 때만**
 
@@ -129,8 +130,8 @@ C-3d-3  화면 배선 ✅ **완료**
 
 - **X-3(감면 재판정) 배선**: `runAllocation`이 `best.realEstate.reductionAmount > 0`이면 결과를
   버리고 사유를 띄운다 — 구 이력에는 없던 감면이 재계산으로 드러날 수 있기 때문이다.
-- **재계산 상태는 `recordId`로 묶는다** — 다른 이력을 고르면 자동으로 무효가 된다.
-- 주식은 `canRecalc`가 **항상 true**다(저장된 폼을 그대로 다시 태우면 된다).
+- **재계산 결과는 이력 id별로 보관한다** — 다른 이력을 다시 계산해도 앞 결과가 남는다(종목 선택을 바꾸면 그 이력 것만 버린다).
+- 주식은 단건이면 `canRecalc`가 **항상 true**다(폼을 정규화해 다시 태운다). 다종목은 고른 기타자산 종목이 있을 때만 true다(ST-60).
   부동산만 `checkRealEstateRecalc`로 `mixed-use`를 걸러낸다.
 
 ### ⚠️ E2E가 덮지 못한 것

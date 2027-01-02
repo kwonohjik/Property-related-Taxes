@@ -17,6 +17,7 @@ import {
   resolveStockFilingType,
   resolvePreliminaryClause,
 } from "@/lib/calc/stock-filing-type";
+import { isForeignStockMarket } from "@/lib/calc/stock-filing-type";
 import { stockFormPreliminaryDeadline } from "@/lib/calc/stock-form-deadline";
 import {
   calcSecuritiesTransactionTax,
@@ -103,6 +104,7 @@ export function Step3({ form, onChange, savedItems = [] }: Step3Props) {
     () => isForeignOnlyFiling([...savedItems.map((i) => i.marketType), form.marketType]),
     [savedItems, form.marketType],
   );
+  const hasForeignItem = [...savedItems, form].some((f) => isForeignStockMarket(f.marketType));
   const filingType = resolveStockFilingType(form.filingType, foreignOnlyFiling, "preliminary");
 
   /** 확정 종목이 있으면 합산신고다 — §111③ 정산은 합산 경로에만 실린다(④와 같은 술어). */
@@ -113,7 +115,7 @@ export function Step3({ form, onChange, savedItems = [] }: Step3Props) {
         filingType,
         [...savedItems, form].map((f) => ({
           transferDate: effectiveTransferDate(f),
-          marketType: f.marketType,
+          clause: stockFormPreliminaryDeadline(f)?.clause,
         })),
       ),
     [filingType, savedItems, form],
@@ -503,7 +505,7 @@ export function Step3({ form, onChange, savedItems = [] }: Step3Props) {
 
           {/* V-10 — 예정 + 다반기 합산: 합계는 과세기간 누계라는 안내(세액·전송 불변) */}
           {isMultiFiling && prelimMultiPeriod && (
-            <StockPrelimMultiPeriodNotice periods={prelimMultiPeriod.periods} />
+            <StockPrelimMultiPeriodNotice {...prelimMultiPeriod} />
           )}
 
           {/**
@@ -524,12 +526,16 @@ export function Step3({ form, onChange, savedItems = [] }: Step3Props) {
                 이미 예정신고로 납부한 세액을 적으면 이번 확정신고에서 <strong>공제하고</strong>{" "}
                 납부할 금액을 계산합니다. 기납부액이 결정세액보다 크면 환급으로 표시됩니다.
               </p>
-              {/* 자동값은 **참고 추정**이다 — 이력의 결정세액이지 §107 예정신고 산출세액의
-                  재현이 아니고, 마지막 신고서는 「이번 신고분」으로 보아 제외한다. */}
+              {/* 자동값은 **참고 추정**이다 — 이력에 저장된 산출세액이라 실제 예정신고서와 다를 수 있고,
+                  신고일이 가장 늦은 신고분은 「이번 신고분」으로 보아 제외한다(국외주식의 신고일도 비교에 든다). */}
               <p className="text-caption text-muted-foreground mb-3 leading-relaxed">
-                ⓘ 이력에서 합산으로 들어오면 <strong>마지막 예정신고서를 제외한</strong> 나머지
-                신고분의 결정세액이 자동으로 채워집니다. <strong>참고값</strong>이므로 실제 예정신고
+                ⓘ 이력에서 합산으로 들어오면 <strong>신고일이 가장 늦은 신고분을 이번 신고로 보고 제외한</strong> 나머지
+                신고분의 예정신고 산출세액이 자동으로 채워집니다. <strong>참고값</strong>이므로 실제 예정신고
                 납부액과 다르면 직접 고치세요.
+                {hasForeignItem &&
+                  " 국외주식은 예정신고 대상이 아니어서(소득세법 §105①) 금액은 넣지 않고 이력의 신고일만 비교합니다. " +
+                    "국외주식의 신고일이 가장 늦으면 국내 예정신고분이 모두 들어갑니다. 국외주식의 신고일이 비었거나 국내보다 늦지 않으면 " +
+                    "신고일이 가장 늦은 국내 예정신고분이 빠지니, 그 예정신고도 마쳤으면 산출세액을 더하세요."}
               </p>
               <div className="space-y-2">
                 <CurrencyInput

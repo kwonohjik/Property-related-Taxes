@@ -28,6 +28,7 @@ import { StockFilingUnitNotice } from "@/components/calc/stock-transfer/StockFil
 import { StockAggregateSummaryCard } from "@/components/calc/results/StockAggregateSummaryCard";
 import { StockPrelimMultiPeriodNotice } from "@/components/calc/stock-transfer/StockPrelimMultiPeriodNotice";
 import { judgePrelimMultiPeriod } from "@/lib/calc/stock-prelim-multi-period";
+import { stockFormPreliminaryDeadline } from "@/lib/calc/stock-form-deadline";
 import { effectiveTransferDate } from "@/lib/calc/stock-effective-transfer-date";
 // ⚠️ 한 라인에 한 named만 — lint-staged `eslint --fix`가 미사용 import를 지울 때
 //    같은 라인의 **사용 중인** named까지 함께 날린다(CLAUDE.md의 ESLint --fix 함정).
@@ -163,17 +164,18 @@ export default function StockTransferTaxCalculator() {
         : (formData as unknown as Record<string, unknown>),
     [isMultiFiling, savedItems, formData],
   );
-  // V-10 — 신고 유형이 예정인데 합산 종목이 여러 반기에 걸치는가(안내 전용, 세액·전송 불변)
+  // V-10 — 신고 유형이 예정인데 합산 종목이 여러 신고기간에 걸치는가(안내 전용, 세액·전송 불변)
   const prelimMultiPeriod = useMemo(
     () =>
       judgePrelimMultiPeriod(
         formData.filingType,
-        [...savedItems, formData].map((f) => ({
+        // 계산에서 비과세로 나온 종목은 예정신고할 것이 없어 기간을 세지 않는다
+        [...savedItems, formData].map((f, i) => ({
           transferDate: effectiveTransferDate(f),
-          marketType: f.marketType,
+          clause: aggregateResult?.items[i]?.isExempt ? undefined : stockFormPreliminaryDeadline(f)?.clause,
         })),
       ),
-    [savedItems, formData],
+    [savedItems, formData, aggregateResult],
   );
   // v2: pendingEditId·saveAsUpdate·saveAsNew API 폐기 — saveOrUpdateByContent 자동 dedup
   useAutoSaveCalculation({
@@ -477,7 +479,7 @@ export default function StockTransferTaxCalculator() {
                         {/* V-10 — 예정 + 다반기 합산: 합계가 과세기간 누계라는 안내(세액·전송 불변) */}
                         {prelimMultiPeriod && (
                           <div className="mb-4">
-                            <StockPrelimMultiPeriodNotice periods={prelimMultiPeriod.periods} />
+                            <StockPrelimMultiPeriodNotice {...prelimMultiPeriod} />
                           </div>
                         )}
                         <StockAggregateSummaryCard

@@ -21,7 +21,8 @@ import {
   type StockTransferFormData,
 } from "@/lib/stores/calc-wizard-stock-store";
 import { extractStockTransferDate } from "@/lib/storage/title-generator";
-import { calcPreliminaryDeadline } from "./stock-filing-type";
+import { stockFormPreliminaryDeadline } from "./stock-form-deadline";
+import { isForeignStockMarket } from "./stock-filing-type";
 import { computeStockAutoPriorPaid } from "./stock-prior-filed";
 import { extractTaxYear } from "./cross-104-5-history";
 import type { AggregateCandidate } from "./aggregate-candidate";
@@ -113,12 +114,7 @@ function filingDateOf(record: CalculationRecord): string {
   const declared = (input.filingDate as string | undefined)?.trim();
   if (declared) return declared;
   // 비워 두면 그 종목이 신고일 필터에서 통째로 빠져 기납부가 **과소 집계**된다.
-  return (
-    calcPreliminaryDeadline(
-      (input.transferDate as string | undefined) ?? undefined,
-      input.marketType as string | undefined,
-    ) ?? ""
-  );
+  return stockFormPreliminaryDeadline(normalizeStockFormData(input))?.deadline ?? "";
 }
 
 /**
@@ -127,8 +123,12 @@ function filingDateOf(record: CalculationRecord): string {
  * 소득세법 §111③은 확정신고납부 시 «제107조에 따른 예정신고 산출세액»을 공제하라고 한다. 산출세액은 `calculatedTax`이고
  * `finalTax`(결정세액 + 가산세 − 전자신고 공제)가 아니다 — 종전에는 `finalTax`를 읽어 예정신고에 붙은 가산세만큼 정산이 과소해졌다
  * (계획서 `stock-prelim-credit-v19.plan.md` V-19). 비과세 종목은 산출세액 echo가 남아 있어도 납부한 세액이 없으므로 0이다.
+ *
+ * 국외주식은 §105① 본문 괄호로 예정신고 대상이 아니라 국세·지방소득세 모두 0이다(지방세법 §103의5①도 소득세법 §105의
+ * 예정신고만 전제한다). 이력은 목록에 남긴다 — 빼면 국내 예정신고가 「가장 늦은 신고분」이 되어 기납부에서 빠진다.
  */
 function paidTaxOf(record: CalculationRecord): { national: number; local: number } {
+  if (isForeignStockMarket(record.inputData?.marketType as string | undefined)) return { national: 0, local: 0 };
   const rd = (record.resultData ?? {}) as { calculatedTax?: number; localIncomeTax?: number; isExempt?: boolean };
   if (rd.isExempt) return { national: 0, local: 0 };
   return { national: rd.calculatedTax ?? 0, local: rd.localIncomeTax ?? 0 };

@@ -15,12 +15,14 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const callMultiTransferTaxAPI = vi.fn();
 const callStockTransferTaxAPI = vi.fn();
+const callStockTransferTaxAggregateAPI = vi.fn();
 
 vi.mock("@/lib/calc/multi-transfer-tax-api", () => ({
   callMultiTransferTaxAPI: (...a: unknown[]) => callMultiTransferTaxAPI(...a),
 }));
 vi.mock("@/lib/calc/stock-transfer-tax-api", () => ({
   callStockTransferTaxAPI: (...a: unknown[]) => callStockTransferTaxAPI(...a),
+  callStockTransferTaxAggregateAPI: (...a: unknown[]) => callStockTransferTaxAggregateAPI(...a),
 }));
 
 import {
@@ -53,6 +55,7 @@ function rec(
 beforeEach(() => {
   callMultiTransferTaxAPI.mockReset().mockResolvedValue({ taxBase: 1 });
   callStockTransferTaxAPI.mockReset().mockResolvedValue({ taxBase: 1 });
+  callStockTransferTaxAggregateAPI.mockReset().mockResolvedValue({ items: [] });
 });
 
 describe("재계산 가능 여부 (W-1)", () => {
@@ -145,12 +148,26 @@ describe("부동산 재계산 — 호출 인자", () => {
 });
 
 describe("기타자산 재계산", () => {
-  it("S-1: 저장된 폼을 그대로 다시 태운다", async () => {
+  // ST-60 — 나중에 생긴 칸이 없는 옛 이력이 TypeError를 내지 않게, 저장된 폼을 기본값으로 채워 보낸다
+  it("S-1: 저장된 폼을 다시 태운다 — 빠진 칸은 기본값", async () => {
     const form = { transferDate: "2024-05-10", marketType: "other_asset" };
     await recalcOtherAsset(rec("stock_transfer", form));
     const [sent] = callStockTransferTaxAPI.mock.calls[0];
     expect(sent.transferDate).toBe("2024-05-10");
     expect(sent.marketType).toBe("other_asset");
+    expect(sent.fraudulentPortion).toBe("");
+  });
+
+  it("S-4: 다종목 이력은 합산 API로, 통산 후 금액은 종목 순서로 보낸다", async () => {
+    const items = [{ securityName: "A" }, { securityName: "B" }];
+    await recalcOtherAsset(rec("stock_transfer", { __multiStock: true, items }), {
+      realEstateGroupBasicDeductionUsed: 1_000_000, crossLossOffsetIncomes: [5, 0],
+    });
+    expect(callStockTransferTaxAPI).not.toHaveBeenCalled();
+    const [forms, opts] = callStockTransferTaxAggregateAPI.mock.calls[0];
+    expect(forms.map((f: { securityName: string; realEstateGroupBasicDeductionUsed: string }) => [f.securityName, f.realEstateGroupBasicDeductionUsed]))
+      .toEqual([["A", "1000000"], ["B", "1000000"]]);
+    expect(opts).toEqual({ crossLossOffsetIncomes: [5, 0] });
   });
 
   it("S-2: 🔒 **기본공제 기사용액은 문자열**로 덮어쓴다 (X-1)", async () => {

@@ -12,9 +12,13 @@
  *   바뀐 날(2016.4.1.·2018.4.1.·2020.4.1. 등)을 사이에 두면 판정 기준이 둘이다 ⇒ 기준값이 실제로 다를 때 막는다.
  *
  * 일자가 비었거나 형식이 덜 찬 매도 lot 은 무시한다(그 누락은 lot 단위 검증이 따로 막는다).
+ *
+ * 어느 호인지(`clause`)는 호출하는 쪽이 `stockDeadlineClause`로 구해 넘긴다 — 시장 구분만으로는 §94②(과점주주·
+ * 부동산과다보유 주식은 기타자산)를 알 수 없다. ⑫도 이 파일을 쓰므로 폼 변환 모듈을 여기서 import하지 않는다.
  */
 
-import { preliminaryPeriodOf, resolvePreliminaryClause } from "./stock-filing-type";
+import { preliminaryPeriodOf } from "./stock-filing-type";
+import type { StockDeadlineClause } from "@/lib/tax-engine/stock-transfer/stock-late-filing";
 import { getMajorShareholderThreshold, resolveThresholdFromDate } from "@/lib/tax-engine/stock-transfer/stock-rate-tables";
 import type { StockTransferFormData } from "@/lib/stores/calc-wizard-stock-form";
 
@@ -25,6 +29,9 @@ export type SplitSalePeriodViolation =
 
 export interface SplitSalePeriodFacts {
   saleDates: string[];
+  /** §105①의 호 — 1호는 달, 2호는 반기(분기) 단위. 그 밖의 값과 `undefined`는 예정신고 기간을 보지 않는다 */
+  clause: StockDeadlineClause | undefined;
+  /** 대주주 기준 변경일 축 */
   marketType: string | undefined;
   /** 미지정 = 예정신고(3중 패턴 default — store·Step3 와 같다) */
   filingType: string | undefined;
@@ -44,8 +51,8 @@ export function judgeSplitSalePeriods(f: SplitSalePeriodFacts): SplitSalePeriodV
   if (years.length > 1) return [{ code: "tax_year", years }];
 
   const out: SplitSalePeriodViolation[] = [];
-  const clause = resolvePreliminaryClause(f.marketType);
-  if ((f.filingType || "preliminary") === "preliminary" && clause !== "excluded") {
+  const { clause } = f;
+  if ((f.filingType || "preliminary") === "preliminary" && (clause === "105-1-1" || clause === "105-1-2")) {
     // 같은 과세연도 안이라 기간 단위는 하나다(2017.12.31. 이전 = 분기 · 이후 = 반기)
     const found = dates.flatMap((d) => preliminaryPeriodOf(clause, d) ?? []);
     const periods = [...new Set(found.map((p) => p.label))];
@@ -94,11 +101,13 @@ export function splitSalePeriodMessage(v: SplitSalePeriodViolation): string {
   }
 }
 
-/** ⑧ 폼 → 사실 (분할 모드 매도 lot 일자) */
+/** ⑧ 폼 → 사실 (분할 모드 매도 lot 일자). `clause`는 `stockFormPreliminaryDeadline`의 값 */
 export function splitSalePeriodFacts(
   form: Pick<StockTransferFormData, "transferLots" | "marketType" | "filingType" | "isVentureCompany" | "isKOTCTrading">,
+  clause: SplitSalePeriodFacts["clause"],
 ): SplitSalePeriodFacts {
   return {
+    clause,
     saleDates: (form.transferLots ?? []).map((l) => l.transferDate),
     marketType: form.marketType,
     filingType: form.filingType,

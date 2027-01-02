@@ -30,12 +30,12 @@ import { offsetLossesCore } from "@/lib/tax-engine/loss-offset-core";
 import { crossLossOffsetRateKey } from "@/lib/tax-engine/cross-loss-offset-rate-key";
 import { resolveStockRateKey } from "@/lib/tax-engine/stock-transfer/stock-transfer-rate-calc";
 import type { AggregateTransferResult } from "@/lib/tax-engine/transfer-tax-aggregate";
-import type { StockTransferResult } from "@/lib/tax-engine/stock-transfer/types/stock-transfer.types";
+import { otherAssetItemsOf, type OtherAssetResult } from "./cross-104-5-adapter";
 
 /** 크로스 통산에 참여하는 자산 1건 */
 export interface CrossLossAsset {
   source: "real_estate" | "other_asset";
-  /** 표시·대조용 식별자 — 부동산은 `propertyId`, 기타자산은 고정 `"other-asset"` */
+  /** 표시·대조용 식별자 — 부동산은 `propertyId`, 기타자산은 단건 `"other-asset"` · 다종목 `"other-asset-1"`… */
   id: string;
   label: string;
   /** **통산 «전»** 양도소득금액 (음수 가능) */
@@ -58,7 +58,9 @@ export type CrossLossRows =
  */
 export function buildCrossLossRows(
   realEstate: Pick<AggregateTransferResult, "properties"> | null | undefined,
-  otherAsset: StockTransferResult | null | undefined,
+  otherAsset: OtherAssetResult | null | undefined,
+  /** 다종목일 때 행 이름에 붙일 종목명(종목 순서) — 결과에는 종목명이 없다 */
+  otherAssetNames: readonly string[] = [],
 ): CrossLossRows {
   const props = realEstate?.properties;
   if (!Array.isArray(props) || props.length === 0) {
@@ -68,7 +70,8 @@ export function buildCrossLossRows(
     return { ok: false, reason: "기타자산 계산 결과가 없어 크로스 통산을 건너뜁니다." };
   }
   // 기타자산(§94①4호)만 §102①1호 그룹이다. 주식 그룹이면 애초에 통산 대상이 아니다.
-  if (otherAsset.basicDeductionGroup !== "real_estate_and_other_asset") {
+  const otherItems = otherAssetItemsOf(otherAsset);
+  if (otherItems.length === 0) {
     return {
       ok: false,
       reason: "주식(§94①3호)은 §102①2호라 부동산과 통산하지 않습니다(법 §102① 본문 후단).",
@@ -99,27 +102,35 @@ export function buildCrossLossRows(
   );
 
   /**
-   * 기타자산은 크로스 §104⑤ 경로가 **단건**으로 돌린다(`recalcOtherAsset` → 단건 API).
-   * 그래서 행이 하나이고 `transferIncome`이 곧 통산 전 값이다(내부 통산이 없다).
+   * 기타자산 행은 부동산 뒤에 **이력의 종목 순서**로 놓는다 — 부동산 엔진도 같은 순서로 배분한다.
+   * 단건은 내부 통산이 없어 `transferIncome`이 곧 통산 전 값이고, 다종목은 합산 엔진이 통산 전 값과 세율축을 싣는다.
    *
    * ⚠️ `resolveStockRateKey`의 2·3번 인자(중소기업·단기보유)는 **기타자산 분기에서 무시된다** —
    *   `other_asset_*` 4개 `case`가 그 둘을 보지 않는다. anchor C-5b가 그 사실을 고정한다.
    */
-  const oaKey = crossLossOffsetRateKey(
-    "other_asset",
-    resolveStockRateKey(otherAsset.taxCategory, false, otherAsset.isShortTermHolding),
-  );
-  if (oaKey === null) {
-    return { ok: false, reason: "기타자산의 세율축을 §102①1호 그룹으로 판정할 수 없습니다." };
+  const isMulti = "items" in otherAsset;
+  for (const [i, item] of otherItems.entries()) {
+    const income = isMulti ? item.transferIncomeBeforeOffset : item.transferIncome;
+    const engineKey = isMulti
+      ? item.lossOffsetRateKey
+      : resolveStockRateKey(item.taxCategory, false, item.isShortTermHolding);
+    if (income === undefined || engineKey === undefined) {
+      return { ok: false, reason: "기타자산 계산에 종목별 통산 전 금액이 없어 크로스 통산을 건너뜁니다." };
+    }
+    const oaKey = crossLossOffsetRateKey("other_asset", engineKey);
+    if (oaKey === null) {
+      return { ok: false, reason: "기타자산의 세율축을 §102①1호 그룹으로 판정할 수 없습니다." };
+    }
+    const name = otherAssetNames[i]?.trim();
+    rows.push({
+      source: "other_asset",
+      id: isMulti ? `other-asset-${i + 1}` : "other-asset",
+      label: !isMulti ? "기타자산" : name ? `기타자산 · ${name}` : `기타자산 ${i + 1}`,
+      income,
+      rateKey: oaKey,
+      exempt: item.isExempt === true,
+    });
   }
-  rows.push({
-    source: "other_asset",
-    id: "other-asset",
-    label: "기타자산",
-    income: otherAsset.transferIncome,
-    rateKey: oaKey,
-    exempt: otherAsset.isExempt === true,
-  });
 
   return { ok: true, rows };
 }

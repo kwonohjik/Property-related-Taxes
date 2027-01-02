@@ -327,8 +327,8 @@ export function validateStep1Domestic(form: StockTransferFormData): StockValidat
     errors.push(...validateSplitAcquisitionLots(form));
     // 매도 건이 한 계산에 담길 수 없는 기간에 걸쳤는가 — 연도·대주주 기준 변경일은 이 칸에서 고친다
     //   (예정신고 기간은 신고 유형으로도 풀리므로 Step3 — ⑫와 같은 leaf)
-    for (const v of judgeSplitSalePeriods(splitSalePeriodFacts(form))) {
-      if (v.code === "preliminary_period") continue;
+    //   그래서 §105①의 호를 넘기지 않는다(예정신고 기간 축이 나오지 않는다)
+    for (const v of judgeSplitSalePeriods(splitSalePeriodFacts(form, undefined))) {
       errors.push({ field: "transferLots", message: splitSalePeriodMessage(v), severity: "error" });
     }
     // 자본조정 행이 덜 차면 아래 수량 검사도 그 행을 빼고 센다 — 원인을 먼저 알린다
