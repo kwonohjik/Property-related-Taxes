@@ -9,8 +9,8 @@
  * 순수 함수 — 분리 전 본문을 그대로 옮겼다. `appliedRulesDelta`·`warningsDelta`는 분리 전 push 순서 그대로다.
  */
 
-import type { CarryoverGiftTaxCap, StockTransferInput, StockTransferResult, LotMatchingDetail } from "./types/stock-transfer.types";
-import { capLotGiftTax, withLotDeducted } from "./stock-carryover-gift-tax-cap";
+import type { CarryoverGiftTaxCap, MatchedSubLot, StockTransferInput, StockTransferResult, LotMatchingDetail } from "./types/stock-transfer.types";
+import { apportionBySale, capLotGiftTax, withLotDeducted } from "./stock-carryover-gift-tax-cap";
 import {
   settlePreDeemedLotExpenses,
   type PreDeemedLotSettlement,
@@ -30,6 +30,25 @@ export interface StockExpensesArgs {
   estimatedDeduction: number | undefined;
   lotMatchingDetail: LotMatchingDetail | undefined;
   preDeemedLotDetails: SplitPrepared["preDeemedLotDetails"];
+  /** 세율이 보유기간으로 갈리는 종목인가(`isShortTermRateSplit`) */
+  holdingSplitsRate: boolean;
+}
+
+/**
+ * 공통 필요경비를 양도가액 비율로 나눠 행에 싣는다 — 세율이 갈리고 단기·장기 행이 모두 있는 종목만 (결정 Q-25)
+ * 그 밖의 종목에 실으면 기신고분을 합산하는 기타자산의 세액이 0이 될 수 있다.
+ */
+function withCommonExpense(
+  matched: readonly MatchedSubLot[],
+  amount: number,
+  takes: (m: MatchedSubLot) => boolean,
+): MatchedSubLot[] {
+  const rows = matched.filter(takes);
+  const shares = new Map(apportionBySale(rows, amount).map((share, i) => [rows[i], share]));
+  return matched.map((m) => {
+    const share = shares.get(m);
+    return share === undefined ? m : { ...m, commonExpense: share };
+  });
 }
 
 export interface StockExpensesResolved {
@@ -66,6 +85,7 @@ export function resolveStockExpenses(args: StockExpensesArgs): StockExpensesReso
     estimatedDeduction,
     lotMatchingDetail,
     preDeemedLotDetails,
+    holdingSplitsRate,
   } = args;
   const appliedRules: StockTransferResult["appliedRules"] = [];
   const warnings: string[] = [];
@@ -168,11 +188,14 @@ export function resolveStockExpenses(args: StockExpensesArgs): StockExpensesReso
   const singleGiftTax = input.carryoverGiftTaxExpense ?? 0;
   const matched = lotMatchingDetail?.matched ?? [];
   const clause1ByRow = lotClause1Settlement !== undefined && !lotMatchingDetail?.preDeemedClause1Summary?.pooled;
+  /** 공통 필요경비를 지는 행 */
+  const takesCommon = (m: MatchedSubLot) => !clause1ByRow || m.preDeemedSelected !== "clause1";
+  const commonForCap = clause1ByRow
+    ? lotClause1Settlement.otherSideActual
+    : expenses - (donorCapexDeducted ? lotDonorCapex : 0) - lotSwapRemoved;
   const giftTaxCaps = capLotGiftTax({
-    matched: clause1ByRow ? matched.filter((m) => m.preDeemedSelected !== "clause1") : matched,
-    commonExpenses: clause1ByRow
-      ? lotClause1Settlement.otherSideActual
-      : expenses - (donorCapexDeducted ? lotDonorCapex : 0) - lotSwapRemoved,
+    matched: matched.filter(takesCommon),
+    commonExpenses: commonForCap,
     donorCapexDeducted,
     averageCost: lotMatchingDetail?.method === "moving_avg",
     // 이동평균은 그 외 몫에 ① 몫의 개산공제까지 더한 금액을 나눈다
@@ -182,6 +205,16 @@ export function resolveStockExpenses(args: StockExpensesArgs): StockExpensesReso
   });
   const lotGiftTax = giftTaxCaps.reduce((s, c) => s + c.included, 0);
   expenses += singleGiftTax + lotGiftTax;
+
+  // 행에 싣는 것은 입력 실비뿐이다 — ① 정산의 개산공제 · 되돌린 취득가액은 `settledGroupGains`가 주식수 비율로 가른다
+  const commonForRows = lotClause1Settlement ? lotClause1Settlement.otherSideActual : commonForCap;
+  const splitsCommon =
+    holdingSplitsRate && commonForRows > 0 && matched.some((m) => m.isShortTerm) && matched.some((m) => !m.isShortTerm);
+  const rows = withLotDeducted(
+    splitsCommon ? withCommonExpense(matched, commonForRows, takesCommon) : matched,
+    giftTaxCaps,
+    donorCapexDeducted,
+  );
 
   return {
     expenses,
@@ -195,7 +228,7 @@ export function resolveStockExpenses(args: StockExpensesArgs): StockExpensesReso
     giftTaxCaps,
     lotMatchingDetail: lotMatchingDetail && {
       ...lotMatchingDetail,
-      matched: withLotDeducted(matched, giftTaxCaps, donorCapexDeducted),
+      matched: rows,
     },
     lotClause1Settlement,
     preDeemedLotsDetail: preDeemedLots.detail,

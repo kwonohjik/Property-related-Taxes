@@ -1,7 +1,8 @@
 /**
  * 주식 양도세 split 모드 sub-lot 세율 적용 헬퍼 (stock-transfer-tax.ts 800줄 정책 분리)
  *
- * - 단기·장기 소득금액은 차익 비율(`splitIncomeByHolding`), 기본공제는 먼저 매도한 자산부터(법 §103② · `lot-deduction-units.ts`)
+ * - 단기·장기 소득금액은 행 순차익(`netLotGain`)의 군별 합 — 공통 필요경비는 행에 양도가액 비율로 나눠 뺐다(결정 Q-25)
+ * - 기본공제는 먼저 매도한 자산부터(법 §103② · `lot-deduction-units.ts`)
  *   ① 정산(의제취득일 전 매수 lot — `settledGroupGains`)이 있으면 차익은 필요경비를 그룹별로 뺀 순이익
  * - 차손 sub-lot 은 영 §167의2① 순서로 통산 — 같은 세율 그룹 안에서 먼저, 남으면 다른 그룹에서 (`calcSplitModeTax`)
  * - 대주주+비SME: 단기 30% / 누진 (§104①11호 가목 1)·2))
@@ -131,7 +132,7 @@ export function isShortTermRateSplit(taxCategory: StockTransferResult["taxCatego
   return !isSME && (taxCategory === "listed_major" || taxCategory === "unlisted_major");
 }
 
-/** 매수 건 매칭의 단기·전체 차익 — 매수 건에 딸린 필요경비를 뺀 값. ① 정산이 있으면 나머지 필요경비까지 그룹별로 뺀 순이익 */
+/** 매수 건 매칭의 단기·전체 차익 — 매수 건에 딸린 필요경비와 행에 나눈 공통 필요경비를 뺀 값(`netLotGain`). ① 정산이 있으면 나머지 필요경비까지 그룹별로 뺀 순이익 */
 export function holdingGroupGains(
   lotDetail: LotMatchingDetail,
   clause1Settlement?: LotClause1Settlement,

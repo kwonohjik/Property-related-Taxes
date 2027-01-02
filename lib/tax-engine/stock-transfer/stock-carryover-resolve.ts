@@ -171,6 +171,7 @@ export function resolveStockCarryover<T extends AggregateStockItemInput>(
     const off = best & ~bits;
     const a = evaluateItem(buildItem(i, on));
     const b = evaluateItem(buildItem(i, off));
+    const commonExpenseBasis = (taxOf(on) > 0 && a.commonExpenseBasis) || (taxOf(off) > 0 && b.commonExpenseBasis) || undefined;
     return {
       appliedTotalTax: taxOf(on),
       excludedTotalTax: taxOf(off),
@@ -183,6 +184,7 @@ export function resolveStockCarryover<T extends AggregateStockItemInput>(
           rates: lot === undefined ? a.rates : a.ofLot(lot).rates,
         },
         excluded: { rates: lot === undefined ? b.rates : b.ofLot(lot).rates },
+        ...(commonExpenseBasis ? { commonExpenseBasis } : {}),
       },
     };
   };
