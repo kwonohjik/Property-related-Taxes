@@ -4,6 +4,8 @@
  *   MU-E1 겸용주택 건: 목록에 사유 + 편집 화면에 같은 사유(종전에는 「세액 계산」을 눌러야 나왔다). 일반 토지 건에는 없다.
  *   MU-E2 §98(20%) 주택 + 토지: 안내 없이 「세액 계산」 200 · 결정세액 97,560,000 (종전 차단)
  *   MU-E3 §98의7 주택(5년 뒤 양도) + 토지: 200 · 감면 카드와 농어촌특별세가 결과에 나온다
+ *   MU-E4 §98(20%) 주택 + 수용 토지: 안내 없이 200 · 감면세액 7,269,000(20% 주택과 나눠 산정 — 종전 차단)
+ *   MU-E5 다필지 토지 + 가업상속 토지: 안내 없이 200 · 건별 상세에 필지별 내역과 가업상속 의제 취득가액이 나온다(종전 차단)
  */
 import { test, expect, type Page } from "@playwright/test";
 import { makeDefaultAsset } from "../lib/stores/calc-wizard-asset-factory";
@@ -95,4 +97,58 @@ test("MU-E3: §98의7 주택(5년 뒤 양도) + 토지 — 감면 카드·농어
   await expect(page.getByText(/§98의7/).first()).toBeAttached();
   await expect(page.getByText(/별도 토지 카드가 있습니다/)).toHaveCount(0); // 다른 날 판 토지다
   await page.screenshot({ path: "e2e/_artifacts/mu-987.png", fullPage: true });
+});
+
+test("MU-E4: §98 20% 주택 + 수용 토지 — 막지 않고 감면세액을 나눠 산정한다", async ({ page }) => {
+  test.setTimeout(150_000);
+  const expropriated = {
+    ...LAND, acquisitionDate: "2021-09-01",
+    reductions: [{ type: "public_expropriation", expropriationCash: "1200000000", expropriationBond: "0", expropriationApprovalDate: "2026-03-01" }],
+  };
+  const forms = [formOf(house({ acquisitionDate: "1996-06-15", reductions: [R98] }), "2026-06-01", "800000000"), formOf(expropriated, "2026-09-01", "1200000000")];
+  await seedMulti(page, forms, "list");
+  await expect(page.getByText("양도 2번")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId("multi-unsupported-list-notice")).toHaveCount(0);
+  await seedMulti(page, forms, "settings");
+  const data = await calculate(page);
+  expect(data.determinedTax).toBe(82_691_000); // 41,500,000 + 48,460,000 − 7,269,000
+  expect(data.ruralSurtax).toBe(1_453_800);
+  await expect(page.getByText("7,269,000").first()).toBeVisible({ timeout: 15_000 });
+  await page.screenshot({ path: "e2e/_artifacts/mu-98-expro.png", fullPage: true });
+});
+
+test("MU-E5: 다필지 토지 + 가업상속 토지 — 막지 않고 계산하고 건별 상세에 근거가 나온다", async ({ page }) => {
+  test.setTimeout(150_000);
+  const parcel = (id: string) => ({
+    id, acquisitionDate: "2015-01-01", acquisitionMethod: "actual", acquisitionPrice: "200000000", acquisitionArea: "100", transferArea: "100", standardPricePerSqmAtAcq: "1000000",
+    standardPricePerSqmAtTransfer: "2000000", expenses: "0", capitalExpenditure: "3000000", transferExpense: "0", useDayAfterReplotting: false, replottingConfirmDate: "",
+    useExchangeLandReduction: false, entitlementArea: "", allocatedArea: "", priorLandArea: "", compensationPerSqm: "", compensationBasisStdPrice: "",
+  });
+  const land = { ...LAND, landNature: "standalone", acquisitionArea: "200", transferArea: "200" };
+  const parcels = { ...land, acquisitionDate: "2015-01-01", parcelMode: true, parcels: [parcel("a"), parcel("b")], fixedAcquisitionPrice: "", actualSalePrice: "800000000", fixedSalePrice: "800000000" };
+  const familyBusiness = {
+    ...land, acquisitionCause: "inheritance", acquisitionDate: "2020-01-01", inheritanceStartDate: "2020-01-01", decedentAcquisitionDate: "2005-01-01", inheritanceAssetKind: "land",
+    publishedValueAtInheritance: "1000000000", fixedAcquisitionPrice: "1000000000", actualSalePrice: "2000000000", fixedSalePrice: "2000000000",
+    familyBusinessInheritance: {
+      decedentAcquisitionPrice: 200_000_000, inheritanceMarketValue: 1_000_000_000, fbDeductionAppliedRate: 1 / 3, inheritanceDate: "2020-01-01",
+      fbRateBasis: { kind: "deduction_ratio", deductionAmount: 40_000_000_000, businessEstateValue: 120_000_000_000 },
+    },
+  };
+  const forms = [formOf(parcels, "2026-06-01", "800000000"), formOf(familyBusiness, "2026-09-01", "2000000000")];
+  await seedMulti(page, forms, "list");
+  await expect(page.getByText("양도 2번")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId("multi-unsupported-list-notice")).toHaveCount(0);
+  await seedMulti(page, forms, "settings");
+  const data = await calculate(page);
+  await expect(page.getByText(data.determinedTax.toLocaleString("ko-KR")).first()).toBeVisible({ timeout: 15_000 });
+  const detail = page.locator('[data-print-id="per-property"]');
+  await detail.getByText("양도 1번", { exact: true }).first().click();
+  await expect(detail.getByText("필지별 계산 내역")).toBeVisible();
+  await expect(detail.getByText(/^필지 [12]$/)).toHaveCount(2);
+  await expect(detail.getByText(/안분가 400,000,000/)).toHaveCount(0); // 첫 필지 산식을 자산 전체 산식으로 보이지 않는다
+  await detail.screenshot({ path: "e2e/_artifacts/mu-parcel.png" });
+  await detail.getByText("양도 1번", { exact: true }).first().click();
+  await detail.getByText("양도 2번", { exact: true }).first().click();
+  await expect(detail.getByText(/733,333,332/).first()).toBeVisible();
+  await detail.screenshot({ path: "e2e/_artifacts/mu-fb.png" });
 });

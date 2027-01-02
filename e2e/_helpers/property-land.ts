@@ -95,7 +95,7 @@ export async function fillAreaBasis(page: Page, o: { zoning?: RegExp; floor?: st
  */
 export async function fillSeparateDetail(
   page: Page,
-  o: { zoning: RegExp; area: string; floor?: string; areaBasis: "required" | "absent"; permit?: Answer; demolished?: DemolishedFill; next?: boolean },
+  o: { zoning: RegExp; area: string; floor?: string; areaBasis: "required" | "absent"; permit?: Answer; demolished?: DemolishedFill; buildingStd?: string; next?: boolean },
 ) {
   await page.getByTestId("pt-sa-land-area").fill(o.area);
   // 비철거 건축물 허가·사용승인 칸(PSA-E3 · 영 §101① 단서) — 기본값이 없으므로 호출부가 답을 명시한다(미지정 = 미선택 그대로)
@@ -103,7 +103,13 @@ export async function fillSeparateDetail(
   if (o.demolished) await fillDemolished(page, o.demolished);
   if (o.areaBasis === "required") await fillAreaBasis(page, { zoning: o.zoning, floor: o.floor, required: true });
   else await expect(page.getByTestId("pt-sa-area-basis"), "용도지역·바닥면적 블록은 그려지지 않아야 한다").toHaveCount(0);
+  // 비철거 비공장 — 건축물 시가표준액(영 §101①2호 나·다목). 비율 5% 이상 값을 주면 세액 오라클은 그대로다
+  if (o.buildingStd !== undefined) await fillBuildingStd(page, o.buildingStd);
   if (o.next !== false) await page.getByRole("button", { name: /^다음$/ }).click();
+}
+
+export async function fillBuildingStd(page: Page, value: string) {
+  await fillAmount(page, page.getByTestId("pt-sa-building-std"), value);
 }
 
 /**

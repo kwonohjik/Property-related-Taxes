@@ -10,12 +10,9 @@ import { isFullFractionalBundle } from "./transfer-tax-api-helpers";
 import { MULTI_REDEVELOPMENT_UNSUPPORTED_MESSAGE } from "./multi-transfer-support-messages";
 import { MULTI_RIGHT_TO_MOVE_IN_UNSUPPORTED_MESSAGE } from "./multi-transfer-support-messages";
 import { MULTI_MIXED_USE_UNSUPPORTED_MESSAGE } from "./multi-transfer-support-messages";
-import { MULTI_PARCELS_UNSUPPORTED_MESSAGE } from "./multi-transfer-support-messages";
-import { MULTI_FAMILY_BUSINESS_UNSUPPORTED_MESSAGE } from "./multi-transfer-support-messages";
 import { MULTI_COMPANION_UNSUPPORTED_MESSAGE } from "./multi-transfer-support-messages";
 import { MULTI_NEW_HOUSING_PRE_2016_UNSUPPORTED_MESSAGE } from "./multi-transfer-support-messages";
 import { isMultiBlockedNewHousingReduction } from "./multi-transfer-support-messages";
-import { MULTI_FLAT20_WITH_TAX_REDUCTION_MESSAGE, flat20WithTaxReductionIndexes } from "./multi-flat20-reduction-scope";
 import { multiRosterBlockMessage } from "./multi-roster-parity";
 import { isForeignRealEstateForm } from "./transfer-foreign-scope";
 import { primaryAcquisitionDateOf } from "./transfer-tax-api-carryover";
@@ -114,17 +111,12 @@ export function validateMultiSupportedMode(form: PropertyItem["form"]): string |
   //    지금은 ④가 단건과 같은 빌더(`buildPreHousingDisclosurePayload`)로 싣고 ⑭가 같은 leaf로 옮기며, ⑫도 거부하지 않는다.
   //    이월과세 × 증여자 3시점 환산(`carryoverPhdMode`)도 같은 빌더로 함께 풀린다(종전에는 ⑧ 통과 뒤 ⑫ 400 — 막다른 길).
   //    고정: `__tests__/calc/multi-phd-164-7.anchor.test.ts`(단건 parity M-1~M-13).
-  if (a.parcelMode && a.assetKind === "land") {
-    return MULTI_PARCELS_UNSUPPORTED_MESSAGE;
-  }
-  if (a.familyBusinessInheritance !== undefined) {
-    return MULTI_FAMILY_BUSINESS_UNSUPPORTED_MESSAGE;
-  }
+  // 다필지 토지(§114⑦)·가업상속 자산(§97의2④)은 막지 않는다(2027-01-02) — ④·⑭가 단건 변환을 그대로 쓴다(`multi-single-conversion.ts`).
+  //    둘을 함께 쓴 토지는 단건 ⑧(`parcel-family-business-scope.ts`)이 계속 막는다.
   // 토지·건물 취득일 분리·소유자 분리(§166⑥)는 차단하지 않는다 — ⑬·⑭가 단건과 같은 leaf로
   // 분리 축을 옮기고, 합산 엔진은 파트 단위로 §104⑤를 판정한다(F-12, 2026-09-19).
   // 미분양주택 감면(§98·§98의2~§98의8·§99의2)은 **막지 않는다**(2027-01-01). 종전 차단의 사유였던 세율 특칙 소실은 집계 엔진이 고쳤고(US-39 · Q-9 b),
   //    차감·세액감면·농특세까지 단건 = 다건을 조문·연도·보유기간 격자로 확인했다(anchor `transfer.route.multi-unsold-98-series`).
-  //    §98 20% 주택 + 다른 건의 세액감면 조합만 신고 단위로 막는다(`multiPropertyBlockMessages`).
   // §99·§99의3은 2016.1.1. 이후 양도분만 연다(NH-72 · Q-16).
   if ((a.reductions ?? []).some((r) => isMultiBlockedNewHousingReduction(r.type, form.transferDate))) {
     return MULTI_NEW_HOUSING_PRE_2016_UNSUPPORTED_MESSAGE;
@@ -155,17 +147,9 @@ function isMultiGbSharesForm(form: PropertyItem["form"]): boolean {
 
 /**
  * 건별 «연간 합산이 계산하지 않는» 사유 — 없으면 null. 「세액 계산」(`validateMultiSettings`)과 자산 목록·편집 화면 안내가 같은 판정을 쓴다.
- * 건 하나의 모드({@link validateMultiSupportedMode})와 다른 건과의 조합(§98 20% + 세액감면)을 함께 본다.
  */
 export function multiPropertyBlockMessages(forms: readonly PropertyItem["form"][]): (string | null)[] {
-  const flat20 = flat20WithTaxReductionIndexes(
-    forms.map((f) => ({
-      reductionTypes: (f.assets ?? []).flatMap((a) => (a.reductions ?? []).map((r) => r.type)),
-      acquisitionDate: primaryAcquisitionDateOf(f.assets?.[0]),
-      transferDate: f.transferDate,
-    })),
-  );
-  return forms.map((f, i) => validateMultiSupportedMode(f) ?? (flat20.includes(i) ? MULTI_FLAT20_WITH_TAX_REDUCTION_MESSAGE : null));
+  return forms.map(validateMultiSupportedMode);
 }
 
 /** 건별 편집이 최소 조건을 충족하는지 (다음 단계 이동 가능 여부) */

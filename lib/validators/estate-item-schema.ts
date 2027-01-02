@@ -244,9 +244,9 @@ export const financialItemSchema = baseItemSchema.extend({
   // 비우면 재산가액이 조용히 0(auto)·이자만(manual)이 됐다(2026-09-30).
   const mode = v.savingsValuationMode ?? "balance";
   if ((mode === "auto" || mode === "manual") && !((v.savingsPrincipal ?? 0) > 0))
-    ctx.addIssue({ code: "custom", path: ["savingsPrincipal"], message: "§63④ 정밀평가는 예입원금이 필요합니다" });
+    ctx.addIssue({ code: "custom", path: ["savingsPrincipal"], message: "예금 정밀평가는 예입원금이 필요합니다" });
   if (mode === "auto" && !v.savingsStartDate)
-    ctx.addIssue({ code: "custom", path: ["savingsStartDate"], message: "§63④ 자동 계산은 예입일(최초 납입일)이 필요합니다" });
+    ctx.addIssue({ code: "custom", path: ["savingsStartDate"], message: "예금 자동 계산은 예입일(최초 납입일)이 필요합니다" });
 });
 
 export const depositItemSchema = baseItemSchema.extend({

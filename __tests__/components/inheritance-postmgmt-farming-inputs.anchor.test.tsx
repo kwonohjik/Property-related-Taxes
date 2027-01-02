@@ -191,9 +191,22 @@ describe("영농 일부 임대·미사용 안내", () => {
     expect(screen.queryByTestId("fp-partial-use-notice")).toBeNull();
   });
 
-  it("2016.3.21. 전 상속은 당시 단서 문언 — 처분은 사유 종료와 관계없이 제외", () => {
+  it("2016.3.21. 전 상속에는 「다르게 읽을 여지」 문장이 없다", () => {
     mockParams = new URLSearchParams("deathDate=2016-02-01");
     render(<FarmingPostMgmtPage />);
-    expect(screen.getByTestId("fp-partial-use-notice").textContent).toContain("상속받은 재산을 처분하거나, 사유가 끝난 뒤");
+    expect(screen.getByTestId("fp-partial-use-notice").textContent).not.toContain("읽을 여지");
+  });
+});
+
+describe("§16⑥7호 — 재산 처분", () => {
+  it.each(["2016-02-01", "2024-03-10"])("상속개시일 %s — 처분이면 미적용 문구와 처분 가액 칸, 종사 중단이면 없음", (deathDate) => {
+    mockParams = new URLSearchParams(`deathDate=${deathDate}`);
+    render(<FarmingPostMgmtPage />);
+    fireEvent.click(screen.getByText("기타 유사 사유"));
+    const barred = () => screen.queryByText(/재산 처분에는 적용되지 않습니다\(/) !== null;
+    expect(barred()).toBe(true);
+    expect(screen.queryByText("처분한 영농상속재산 가액")).not.toBeNull();
+    fireEvent.click(screen.getByText("영농 종사 중단"));
+    expect(barred()).toBe(false);
   });
 });

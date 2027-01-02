@@ -7,7 +7,7 @@
  * |---|---|
  * | U1 | 자산 1건: 단건 route = 다건 route — 조문 × 양도 시기(단기·5년 이내·5년 뒤·2026) × 차익 (결정세액·농특세·지방소득세·총세액) |
  * | U2 | 자산 2건: 손계산과 같다(20% 분리 · 소득금액 차감 + 농특세 · 세액감면 · 차손 통산) |
- * | U3 | §98 20% 주택 + 다른 건의 세액감면 조합만 400 — 소득금액 차감형·감면 없는 건과는 200 |
+ * | U3 | §98 20% 주택 + 다른 건의 세액감면: 감면세액을 20% 주택과 나눠 산정한다(재산세과-3820 · 사용자 결정 2027-01-02) — 연간 합산 = 함께 양도 |
  * | U4 | ④: 화면 폼의 감면 입력이 단건과 같은 값으로 실린다 |
  *
  * 세율표 = 로컬 fallback 시드(양도일 시행본).
@@ -28,8 +28,6 @@ vi.mock("@/lib/api/rate-limit", () => ({
 import { POST as SINGLE } from "@/app/api/calc/transfer/route";
 import { POST as MULTI } from "@/app/api/calc/transfer/multi/route";
 import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
-import { MULTI_FLAT20_WITH_TAX_REDUCTION_MESSAGE } from "@/lib/calc/multi-flat20-reduction-scope";
-import { multiPropertyBlockMessages } from "@/lib/calc/multi-transfer-tax-validate";
 import { createDefaultTransferFormData } from "@/lib/stores/calc-wizard-store";
 import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
 import { buildMultiBody, runSingle } from "../calc/_helpers/single-multi-route-parity";
@@ -67,8 +65,8 @@ async function single(p: ReturnType<typeof prop>) {
   expect(res.status, JSON.stringify(json).slice(0, 300)).toBe(200);
   return json.data.result;
 }
-async function multi(properties: ReturnType<typeof prop>[]) {
-  const res = await post(MULTI, "http://l/api/calc/transfer/multi", { taxYear: Number(properties[0].transferDate.slice(0, 4)), annualBasicDeductionUsed: 0, properties });
+async function multi(properties: ReturnType<typeof prop>[], annualBasicDeductionUsed = 0) {
+  const res = await post(MULTI, "http://l/api/calc/transfer/multi", { taxYear: Number(properties[0].transferDate.slice(0, 4)), annualBasicDeductionUsed, properties });
   const json = (await res.json()) as { data?: Totals; error?: { fieldErrors?: Record<string, string[]> } };
   return { status: res.status, json, data: json.data as Totals };
 }
@@ -126,36 +124,55 @@ describe("U2 자산 2건 — 손계산", () => {
   });
 });
 
-describe("U3 §98 20% + 다른 건의 세액감면 — 이 조합만 막는다", () => {
-  const expropriated = land("2026-09-01", "2021-09-01", 1_200_000_000, {
-    reductions: [{ type: "public_expropriation", cashCompensation: 1_200_000_000, bondCompensation: 0, businessApprovalDate: "2026-03-01" }],
+describe("U3 §98 20% + 다른 건의 세액감면 — 20% 주택과 나눠 산정", () => {
+  const cash = (sale: number, date = "2026-03-01") => ({ reductions: [{ type: "public_expropriation", cashCompensation: sale, bondCompensation: 0, businessApprovalDate: date }] });
+  const expropriated = land("2026-09-01", "2021-09-01", 1_200_000_000, cash(1_200_000_000));
+
+  it("수용 토지: 토지 산출세액 180,000,000 × 38% − 19,940,000 = 48,460,000의 15% = 7,269,000 (종전 합산식 6,268,180)", async () => {
+    const { status, data } = await multi([house("§98", "2026-06-01"), expropriated]);
+    expect(status).toBe(200);
+    expect(data.determinedTax).toBe(41_500_000 + 48_460_000 - 7_269_000);
+    expect(data.ruralSurtax).toBe(1_453_800);
   });
-  it("⑫ 수용 토지·§98의4와 함께면 400 — 사유는 §98 건에 붙는다", async () => {
-    for (const other of [expropriated, { ...house("§98의4", "2026-09-01"), propertyId: "l" }]) {
-      const r = await multi([house("§98", "2026-06-01"), other]);
-      expect(r.status).toBe(400);
-      expect(r.json.error?.fieldErrors).toEqual({ "properties.0.reductions": [MULTI_FLAT20_WITH_TAX_REDUCTION_MESSAGE] });
+  it("§98의4: 주택 산출세액 210,000,000 × 38% − 19,940,000 = 59,860,000의 10% = 5,986,000", async () => {
+    const { status, data } = await multi([house("§98", "2026-06-01"), { ...house("§98의4", "2026-09-01"), propertyId: "l" }]);
+    expect(status).toBe(200);
+    expect(data.determinedTax).toBe(41_500_000 + 59_860_000 - 5_986_000);
+  });
+  // §98 주택을 먼저 팔면 기본공제 250만원이 그 주택에 닿는다 ⇒ 합산 = §98만의 신고 + 나머지만의 신고(기본공제 기사용).
+  it.each([2018, 2020, 2024, 2026])("%i년: 합산 = §98만의 신고 + 나머지 신고(비사업용·단기 토지가 섞여도)", async (y) => {
+    const td = `${y}-09-01`;
+    const [old, short] = [`${y - 5}-09-01`, `${y - 2}-11-01`];
+    const L = (id: string, acq: string, sale: number, over: Obj) => prop(id, td, acq, sale, 300_000_000, { propertyType: "land", ...over });
+    for (const sale of [350_000_000, 600_000_000, 1_500_000_000]) for (const others of [
+      [L("a", old, sale, cash(sale, `${y}-03-01`))],
+      [L("a", old, sale, { ...cash(sale, `${y}-03-01`), isNonBusinessLand: true }), L("b", old, 500_000_000, {})],
+      [L("a", old, sale, cash(sale, `${y}-03-01`)), L("b", short, 500_000_000, {})],
+    ]) {
+      const h = house("§98", `${y}-06-01`);
+      const [all, own, rest] = [await multi([h, ...others]), await multi([h]), await multi(others, 2_500_000)];
+      expect([all.status, own.status, rest.status]).toEqual([200, 200, 200]);
+      const sum = four(own.data).map((v, i) => v + four(rest.data)[i]);
+      expect(four(all.data).slice(0, 2), `${y} ${sale}`).toEqual(sum.slice(0, 2));
+      // 지방소득세는 신고마다 원 미만을 버려 1원 갈릴 수 있다.
+      expect(Math.abs(all.data.localIncomeTax - sum[2])).toBeLessThanOrEqual(1);
     }
   });
-  it("⑫ 짝 — 소득금액 차감형(5년 뒤 §99의2)·§98끼리·감면 없는 토지와는 200, §98 없이 수용 토지도 200", async () => {
-    const h98 = house("§98", "2026-06-01");
-    for (const other of [house("§99의2", "2026-09-01"), house("§98", "2026-09-01"), land("2026-09-01", "2024-03-01", 1_200_000_000)]) {
-      expect((await multi([h98, { ...other, propertyId: "l" }])).status).toBe(200);
-    }
-    expect((await multi([house("§98의7", "2026-06-01"), expropriated])).status).toBe(200);
-  });
-  it("⑧ 같은 판정 — §98의7은 5년 이내면 세액감면이라 막고 5년 뒤면 막지 않는다 · 날짜가 비면 막는다", () => {
-    const form = (type: string, acquisitionDate: string, transferDate: string) => {
-      const f = createDefaultTransferFormData();
-      f.transferDate = transferDate;
-      f.assets[0] = { ...f.assets[0], assetKind: "housing", acquisitionDate, reductions: [{ type }] as never };
-      return f;
-    };
-    const of = (acq: string, td: string) => multiPropertyBlockMessages([form("unsold_98", "1996-06-15", td || "2017-06-01"), form("unsold_98_7", acq, td)]);
-    expect(of("2013-01-15", "2017-06-01")).toEqual([MULTI_FLAT20_WITH_TAX_REDUCTION_MESSAGE, null]);
-    expect(of("2013-01-15", "2026-06-01")).toEqual([null, null]);
-    expect(of("", "")).toEqual([MULTI_FLAT20_WITH_TAX_REDUCTION_MESSAGE, null]);
-    expect(multiPropertyBlockMessages([form("unsold_98", "1996-06-15", "2026-06-01")])).toEqual([null]);
+  it("함께 양도(단건 계산기)도 같은 감면세액이다 — 같은 날 양도한 연간 합산과 대조", async () => {
+    const f = createDefaultTransferFormData();
+    Object.assign(f, { transferDate: "2026-06-01", contractTotalPrice: "2000000000", householdHousingCount: "2", householdNoOtherHousesConfirmed: true, householdNoPresaleRightsConfirmed: true, bundledSaleMode: "actual" });
+    const base = { acquisitionCause: "purchase" as const };
+    f.assets = [
+      { ...makeDefaultAsset(1), ...base, assetKind: "housing", acquisitionDate: "1996-06-15", fixedAcquisitionPrice: "500000000", actualSalePrice: "800000000", reductions: [CASES["§98"][1]] as never },
+      { ...makeDefaultAsset(2), ...base, assetKind: "land", acquisitionDate: "2021-06-01", fixedAcquisitionPrice: "1000000000", actualSalePrice: "1200000000",
+        reductions: [{ type: "public_expropriation", expropriationCash: "1200000000", expropriationBond: "0", expropriationApprovalDate: "2026-03-01" }] as never },
+    ];
+    const s = await runSingle(f);
+    expect(s.status, JSON.stringify(s.json).slice(0, 400)).toBe(200);
+    const agg = (s.json.data as { aggregated: Totals & { reductionBreakdown: Obj[] } }).aggregated;
+    const m = await multi([house("§98", "2026-06-01"), land("2026-06-01", "2021-06-01", 1_200_000_000, cash(1_200_000_000))]);
+    expect(four(agg)).toEqual(four(m.data));
+    expect(agg.determinedTax).toBe(41_500_000 + 48_460_000 - 7_269_000);
   });
 });
 

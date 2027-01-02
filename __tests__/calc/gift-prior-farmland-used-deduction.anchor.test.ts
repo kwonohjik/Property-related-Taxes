@@ -12,9 +12,6 @@ import { INITIAL_FORM } from "@/components/calc/gift-tax-form-shared";
 import type { FormState } from "@/components/calc/gift-tax-form-shared";
 import { validateStep } from "@/components/calc/gift-tax-form-validate";
 import { buildGiftTaxInput } from "@/lib/calc/gift-api";
-import { burdenedGiftInfoSchema } from "@/lib/api/transfer-tax-burdened-gift-schema";
-import { buildGiftBurdenedTransferBody } from "@/lib/calc/gift-burdened-transfer-api";
-import { buildBurdenedGiftGiftTax } from "@/lib/tax-engine/burdened-gift-gift-tax";
 import { calcGiftTax } from "@/lib/tax-engine/gift-tax";
 import { giftTaxInputSchema } from "@/lib/validators/property-valuation-input";
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
@@ -159,36 +156,26 @@ describe("같은 날 증여의 공제는 가액 비율로 나눈다 — 행 순�
   });
 });
 
-describe("쓴 공제 — 조부 행 · 새 칸 · 양도 요청이 같다", () => {
+describe("쓴 공제 — 조부 행 · 새 칸이 같다", () => {
   const grandpa = row("grandparent", "2014-03-01", 5000 * MAN, 0, 0);
   const dad = (extra: Partial<PriorGift> = {}) => row("father", "2022-03-01", 3900 * MAN, 4000 * MAN, 400 * MAN, { ...farm(3000 * MAN), ...extra });
   const mom = row("mother", "2019-03-01", 1000 * MAN, 1000 * MAN, 100 * MAN, { donorDeceasedDate: "2024-01-01" });
   const typed = { roundOtherUsedDeduction: 5000 * MAN };
 
-  function transferSide(amount: number, rows: PriorGift[], used = 0) {
-    const debt = EOK;
-    const f = form(amount, rows, used, debt);
-    const body = buildGiftBurdenedTransferBody(f.giftItems[0], f) as { burdenedGiftInfo: unknown };
-    const info = burdenedGiftInfoSchema.parse(JSON.parse(JSON.stringify(body.burdenedGiftInfo)));
-    return buildBurdenedGiftGiftTax({
-      info: info as never, giftDate: new Date(TODAY), giftValuationMax: amount + debt, assumedDebtAmount: debt, gratuitousPortion: amount,
-    })!;
-  }
-  const threeWays = (amount: number, before: PriorGift[], after: PriorGift[] = []) => {
+  const twoWays = (amount: number, before: PriorGift[], after: PriorGift[] = []) => {
     const withRow = [grandpa, ...before, dad(), ...after];
     const withField = [...before, dad(typed), ...after];
     return [anyOrder(amount, withRow), anyOrder(amount, withField)]
-      .map((x) => { expect([x.v8, x.z]).toEqual([null, []]); return { taxBase: x.result.taxBase, finalTax: x.result.finalTax }; })
-      .concat([withRow, withField].map((rows) => { const t = transferSide(amount, rows); return { taxBase: t.taxBase, finalTax: t.finalTax }; }));
+      .map((x) => { expect([x.v8, x.z]).toEqual([null, []]); return { taxBase: x.result.taxBase, finalTax: x.result.finalTax }; });
   };
 
   it("모 1천만(사망) → 부 농지 회차: 이번 3천만 1,455,000 · 1천만 727,500", () => {
-    expect(threeWays(3000 * MAN, [mom])).toEqual(Array(4).fill({ taxBase: 3000 * MAN, finalTax: 1_455_000 }));
-    expect(threeWays(1000 * MAN, [mom])).toEqual(Array(4).fill({ taxBase: 3000 * MAN, finalTax: 727_500 }));
+    expect(twoWays(3000 * MAN, [mom])).toEqual(Array(2).fill({ taxBase: 3000 * MAN, finalTax: 1_455_000 }));
+    expect(twoWays(1000 * MAN, [mom])).toEqual(Array(2).fill({ taxBase: 3000 * MAN, finalTax: 727_500 }));
   });
   it("감면 농지 회차 뒤에 일반 회차가 있어도 같다", () => {
     const later = row("father", "2023-03-01", 2000 * MAN, 6000 * MAN, 600 * MAN);
-    expect(threeWays(1000 * MAN, [{ ...mom, donorDeceasedDate: undefined }], [later])).toEqual(Array(4).fill({ taxBase: 6000 * MAN, finalTax: 0 }));
+    expect(twoWays(1000 * MAN, [{ ...mom, donorDeceasedDate: undefined }], [later])).toEqual(Array(2).fill({ taxBase: 6000 * MAN, finalTax: 0 }));
   });
 });
 

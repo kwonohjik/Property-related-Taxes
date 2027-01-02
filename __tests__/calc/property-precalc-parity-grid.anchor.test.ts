@@ -88,11 +88,11 @@ const URBAN_OBJECTS: Axis = [
   { objectType: "land", landTaxType: "separated", stSeparatedType: "farmland" },
   {
     objectType: "land", landTaxType: "separate_aggregate", saZoningDistrict: "commercial", saLandArea: "300", saBuildingFloorArea: "100",
-    saBuildingPermit: "yes", otherSeparateAggregateValue: "0",
+    saBuildingPermit: "yes", saBuildingStdValue: "500,000,000", otherSeparateAggregateValue: "0",
   },
   {
     objectType: "land", landTaxType: "separate_aggregate", saZoningDistrict: "industrial", saLandArea: "1000", saBuildingFloorArea: "100",
-    saBuildingPermit: "yes", otherSeparateAggregateValue: "0", otherComprehensiveValue: "0",
+    saBuildingPermit: "yes", saBuildingStdValue: "500,000,000", otherSeparateAggregateValue: "0", otherComprehensiveValue: "0",
   },
 ];
 // "0" = 직전 연도 도시지역분 없음(⑧·⑫가 받는 입력 — 엔진은 상한 없이 확인 필요 안내)
@@ -144,7 +144,7 @@ const GRID: [string, Partial<FormState>[]][] = [
   [
     "토지-별도합산-전량인정",
     product(
-      { objectType: "land", landTaxType: "separate_aggregate", saZoningDistrict: "commercial", saLandArea: "300" },
+      { objectType: "land", landTaxType: "separate_aggregate", saZoningDistrict: "commercial", saLandArea: "300", saBuildingStdValue: "500,000,000" },
       [
         PRICE,
         [{ saBuildingFloorArea: "100" }, { saBuildingFloorArea: "" }],
@@ -165,6 +165,7 @@ const GRID: [string, Partial<FormState>[]][] = [
         saLandArea: "1000",
         saBuildingFloorArea: "100",
         saBuildingPermit: "yes",
+        saBuildingStdValue: "500,000,000",
       },
       [PRICE, OTHER_SEP, OTHER_VALUE, CAP_NONLAND],
     ),
@@ -195,6 +196,10 @@ const GRID: [string, Partial<FormState>[]][] = [
       [{ saLandArea: "" }, { saLandArea: "0" }, { saLandArea: "300" }],
       [{ saBuildingFloorArea: "" }, { saBuildingFloorArea: "100" }],
       [{ saBuildingPermit: "" }, { saBuildingPermit: "yes" }, { saBuildingPermit: "unknown" }],
+      // A-5 — 건축물 시가표준액 비율(2% 미달 · 2~5% · 5% 이상 · 빈칸) × 법인 × 사업장(영 §101①2호 나·다목)
+      [{ saBuildingStdValue: "" }, { saBuildingStdValue: "1,000,000" }, { saBuildingStdValue: "30,000,000" }, { saBuildingStdValue: "500,000,000" }],
+      [{ saCorporateOwned: "" }, { saCorporateOwned: "yes" }, { saCorporateOwned: "no" }],
+      [{ saUsedAsWorkplace: "" }, { saUsedAsWorkplace: "no" }],
     ]),
   ],
   ["토지-유형미선택", product({ objectType: "land", landTaxType: "" }, [PRICE])],

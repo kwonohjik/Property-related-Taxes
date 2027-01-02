@@ -61,6 +61,16 @@ export {
 
 
 
+/**
+ * §98①1호 100분의 20으로 따로 과세한 자산의 산출세액 · 과세표준. 「제104조제1항에도 불구하고」 매긴 세액이라 §90①의 A(「제104조에 따른
+ * 양도소득 산출세액」)가 아니고, 국세청은 세율이 다르면 각각 산출세액과 감면세액을 산정한다(재산세과-3820). 그래서 합산 산식의 A · D에서
+ * 뺀다(사용자 결정 2027-01-02). 이 자산에는 세액감면이 없어(§127⑦) 분자 B는 그대로다.
+ */
+export interface SeparateFlat20 {
+  tax: number;
+  taxBase: number;
+}
+
 export interface AggregateReductionArgs {
   assetRecords: AggregateAssetRecord[];
   /** 합산 산출세액 (비교과세 반영 후) */
@@ -81,6 +91,8 @@ export interface AggregateReductionArgs {
    * 전체 누진 경로에서도 파트 귀속으로 읽는다(F-A — `reducedPartBasicOf`).
    */
   assetPartBasic: Partial<Record<PartKind, number>>[];
+  /** 20%로 따로 과세한 자산 — 없으면 종전 합산 산식 그대로다 */
+  flat20?: SeparateFlat20;
   taxYear: number;
   priorReductionUsage: { year: number; type: string; amount: number }[];
   /** F-9 호별 산정 입력 — 없으면 합산 산식(§104⑤ 전체 누진 채택 · Q-2). */
@@ -120,8 +132,10 @@ export function aggregateReductions(args: AggregateReductionArgs): AggregateRedu
   // 세액감면(§69·§77 등) 비율 재계산 분모 — income-deduction 반영 후 과세표준(감면후 기준).
   const aggregateTaxBase = Math.max(
     0,
-    taxableAfterReduction.reduce((s, v) => s + v, 0) - totalBasicDeduction,
+    taxableAfterReduction.reduce((s, v) => s + v, 0) - totalBasicDeduction - (args.flat20?.taxBase ?? 0),
   );
+  /** 합산 산식의 A — 20%로 따로 과세한 자산의 세액은 뺀다({@link SeparateFlat20}). */
+  const pooledTax = calculatedTax - (args.flat20?.tax ?? 0);
   /**
    * 🔴 **「소득세법」 §90①의 `− C`** (2026-09-02 · **세액 변경**).
    *
@@ -278,7 +292,7 @@ export function aggregateReductions(args: AggregateReductionArgs): AggregateRedu
     });
     const raw =
       aggregateTaxBase > 0
-        ? safeMultiplyThenDivide(calculatedTax, numerator, aggregateTaxBase)
+        ? safeMultiplyThenDivide(pooledTax, numerator, aggregateTaxBase)
         : 0;
     rawByType.set(type, raw);
   }
@@ -358,7 +372,7 @@ export function aggregateReductions(args: AggregateReductionArgs): AggregateRedu
         : aggregateTaxBase,
       aggregateCalculatedTax: clause
         ? clause.rows.reduce((t, row) => t + row.calculatedTax, 0)
-        : calculatedTax,
+        : pooledTax,
       rawAggregateReduction: raw,
       annualLimit,
       annuallyCappedReduction,
@@ -371,7 +385,7 @@ export function aggregateReductions(args: AggregateReductionArgs): AggregateRedu
       assetIds: entry.assetIds,
       ...(clause
         ? { clauseBasis: "per_clause" as const, clauseRows: clause.rows, assetWeights: clause.weights }
-        : {}),
+        : args.flat20 ? { excludesFlat20: true as const } : {}),
     });
     totalAggregatedReduction += capped;
   }
@@ -466,7 +480,7 @@ export function aggregateReductions(args: AggregateReductionArgs): AggregateRedu
   const floorResidueWon = Math.min(
     calculatedTax - reductionAmount,
     truncatedFullCoverageWon({
-      rawByType, cappedByType, clauseByType, calculatedTax, taxBase: aggregateTaxBase,
+      rawByType, cappedByType, clauseByType, calculatedTax: pooledTax, taxBase: aggregateTaxBase,
       numeratorOf: (type) => displayByType.get(type)!.numerator,
     }),
   );
@@ -482,7 +496,7 @@ export function aggregateReductions(args: AggregateReductionArgs): AggregateRedu
  * 호별 산정(F-9)은 세율군별 경로의 감면만 호의 세액으로 잡으므로 **그 전제가 깨진다**
  * (감면율 100% 자산이 높은 세율 호에 있으면 세율군별 순세액이 전체 누진보다 항상 작다).
  * ⇒ 호 버킷이 둘 이상일 때만 두 경로의 감면 후 세액을 비교해 고른다. 호가 하나면 D-6 그대로이고, 감면 후 동률만 부담으로 가른다.
- * 전체 누진 경로의 감면은 합산 산식이다(Q-2).
+ * 전체 누진 경로의 감면은 합산 산식이다(Q-2) — 20%로 따로 과세한 자산은 그 합산에서 뺀다({@link SeparateFlat20}).
  */
 export function choose104_5AfterReduction(args: {
   base: Omit<AggregateReductionArgs, "calculatedTax" | "perClause" | "steps" | "warnings">;

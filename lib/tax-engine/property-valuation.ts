@@ -491,7 +491,7 @@ export function evaluateEstateItem(
     case "cash":
       return evaluateCash(item);
     case "financial":
-      return evaluateFinancial(item);
+      return evaluateFinancial(item, valuationDate);
     case "deposit":
       return evaluateRentalConversion(item);
     case "superficies":

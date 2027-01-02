@@ -24,6 +24,7 @@ const base = (over: Partial<FormState>): FormState => ({
   landTaxType: "separate_aggregate",
   saBuildingFloorArea: "100",
   saBuildingPermit: "yes", // PSA-E3 — 영 §101① 단서
+  saBuildingStdValue: "500,000,000",
   ...over,
 });
 /** S-1: 철거 1년 초과 · 상업 300㎡ 전량 이관 */

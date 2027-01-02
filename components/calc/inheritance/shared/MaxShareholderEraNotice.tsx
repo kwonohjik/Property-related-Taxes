@@ -8,7 +8,9 @@
  */
 
 import { ToneCard } from "@/components/calc/shared/ToneCard";
+import { isInhGift2028 } from "@/lib/tax-engine/inheritance-gift-2028";
 import {
+  LISTED_STOCK_NAV_FLOOR_2028_NOTICE,
   PREMIUM_BEFORE_1997_MESSAGE,
   isPremiumBeforeSupportedEra,
   isPremiumExclusionUnavailable,
@@ -21,9 +23,11 @@ interface Props {
   subject: PremiumEraSubject;
   /** 평가기준일 (YYYY-MM-DD 또는 Date) — 비었으면 안내 없음 */
   date: string | Date | undefined;
+  /** 상장주식 카드 — 2028.1.1. 이후 §63④ 안내 */
+  listed?: boolean;
 }
 
-export function MaxShareholderEraNotice({ subject, date }: Props) {
+export function MaxShareholderEraNotice({ subject, date, listed }: Props) {
   if (!subject.isMaxShareholder) return null;
   if (isPremiumBeforeSupportedEra(date)) {
     return (
@@ -36,12 +40,18 @@ export function MaxShareholderEraNotice({ subject, date }: Props) {
   }
   const unavailable = isPremiumExclusionUnavailable(subject, date);
   const flat10 = date !== undefined && date !== "" && premiumReasonScope(date) === "none";
-  if (!unavailable && !flat10) return null;
+  const navFloor = !!listed && isInhGift2028(date);
+  if (!unavailable && !flat10 && !navFloor) return null;
   return (
     <ToneCard tone={unavailable ? "rose" : "amber"} bodyClassName="space-y-1">
       {flat10 && (
         <p className="text-caption text-amber-700 dark:text-amber-300" data-testid="premium-era-flat-10">
           평가기준일이 1999.12.31. 이전이면 최대주주등 주식에 일률 100분의 10을 가산합니다(기업 규모·배제 사유·50% 초과 구분 없음).
+        </p>
+      )}
+      {navFloor && (
+        <p className="text-caption text-amber-700 dark:text-amber-300" data-testid="premium-era-nav-floor-2028">
+          {LISTED_STOCK_NAV_FLOOR_2028_NOTICE}
         </p>
       )}
       {unavailable && (

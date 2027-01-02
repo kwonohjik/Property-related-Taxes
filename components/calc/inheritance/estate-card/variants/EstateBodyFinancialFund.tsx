@@ -18,6 +18,7 @@ import type {
   FinancialKind,
   FundPriceBasis,
 } from "@/lib/tax-engine/types/inheritance-gift-fund.types";
+import { depositClause } from "@/lib/tax-engine/inheritance-gift-2028";
 import { EstateBodySection } from "./EstateBodySection";
 import { makePatcher } from "./EstateBodyHelpers";
 import type { VariantBodyProps } from "./types";
@@ -27,8 +28,8 @@ type Patch = (patch: Partial<EstateItem>) => void;
 const TEXT_INPUT_CLASS =
   "w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
-const KIND_OPTIONS = [
-  { value: "deposit" as const, label: "예금·적금 등", description: "상증법 §63④ — 잔액 또는 원금 + 미수이자 − 원천징수세액" },
+const kindOptions = (clause: string) => [
+  { value: "deposit" as const, label: "예금·적금 등", description: `상증법 ${clause} — 잔액 또는 원금 + 미수이자 − 원천징수세액` },
   { value: "collective_investment" as const, label: "집합투자증권 (펀드·ETF 등)", description: "상증령 §58③ — 기준가격 × 보유 좌수" },
 ];
 
@@ -44,7 +45,7 @@ const PRICE_UNIT_OPTIONS = [
 ];
 
 /** 금융재산 종류 선택 — 예금 카드와 집합투자증권 카드 양쪽 상단에 같은 칸으로 둔다 */
-export function FinancialKindField({ item, set }: { item: EstateItem; set: Patch }) {
+export function FinancialKindField({ item, set, valuationDate }: { item: EstateItem; set: Patch; valuationDate?: string }) {
   return (
     <FieldCard
       label="금융재산 종류"
@@ -52,7 +53,7 @@ export function FinancialKindField({ item, set }: { item: EstateItem; set: Patch
     >
       <RadioCardGroup
         name={`financial-kind-${item.id}`}
-        options={KIND_OPTIONS}
+        options={kindOptions(depositClause(valuationDate))}
         value={item.financialKind ?? "deposit"}
         onChange={(v: FinancialKind) => set({ financialKind: v })}
         tone="emerald"
@@ -62,7 +63,7 @@ export function FinancialKindField({ item, set }: { item: EstateItem; set: Patch
   );
 }
 
-export function EstateBodyFinancialFund({ item, onUpdate }: VariantBodyProps) {
+export function EstateBodyFinancialFund({ item, onUpdate, valuationDate }: VariantBodyProps) {
   const set = makePatcher(item, onUpdate);
   const per = item.fundPriceUnitShares;
   const value = computeCollectiveInvestmentValue(item);
@@ -80,7 +81,7 @@ export function EstateBodyFinancialFund({ item, onUpdate }: VariantBodyProps) {
           />
         </FieldCard>
 
-        <FinancialKindField item={item} set={set} />
+        <FinancialKindField item={item} set={set} valuationDate={valuationDate} />
 
         <FieldCard label="평가에 쓴 가격" hint="평가기준일 현재 기준가격이 없을 때만 환매가격이나 직전 기준가격을 씁니다">
           <RadioCardGroup

@@ -209,6 +209,7 @@ import { sumFilingStageGains } from "./transfer/DetailedStatementRhPartialFormul
 import { aggregateNontaxableIncomeLabel } from "./transfer/DetailedStatementRhPartialFormulas";
 import { TRANSFER } from "@/lib/tax-engine/legal-codes";
 import { surchargeDecisionPdfLines } from "@/lib/pdf/surcharge-decision-pdf-lines";
+import { selfRebuildPdfLines } from "@/lib/pdf/self-rebuild-pdf-lines";
 
 
 // ─── 메인 컴포넌트 ────────────────────────────────────────────
@@ -302,6 +303,8 @@ export function BundledAllocationCard({ apportionment, aggregated, ownershipMap,
             }),
             // SR1225-130 — 자산별 다주택 중과 판정 근거(자산 라벨을 붙인다)
             ...aggregated.properties.flatMap((p) => surchargeDecisionPdfLines(p, formData.transferDate).map((l) => `[${p.propertyLabel}] ${l}`)),
+            // §154⑧1호 통산 근거 — 자산 카드와 같은 줄
+            ...aggregated.properties.flatMap((p) => selfRebuildPdfLines(p.steps).map((l) => `[${p.propertyLabel}] ${l}`)),
           ],
           // ③ 세율구분 코드 등 — 화면 신고서 표(집계 열)와 같은 행(Q-27)
           filingCodeRows: buildFilingCodePdfRows({

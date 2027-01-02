@@ -172,19 +172,19 @@ export function validateFinancialSavingsFields(item: EstateItem): string | null 
   const mode = item.savingsValuationMode ?? "balance";
   if (mode === "auto") {
     if (!item.savingsPrincipal || item.savingsPrincipal <= 0) {
-      return `자산 "${item.name}" §63④ 자동 계산: 예입원금을 입력하세요.`;
+      return `자산 "${item.name}" 예금 자동 계산: 예입원금을 입력하세요.`;
     }
     if (!item.savingsStartDate) {
-      return `자산 "${item.name}" §63④ 자동 계산: 예입일(최초 납입일)을 입력하세요.`;
+      return `자산 "${item.name}" 예금 자동 계산: 예입일(최초 납입일)을 입력하세요.`;
     }
     const rate = item.savingsAnnualRate ?? 0;
     if (rate < 0 || rate > 100) {
-      return `자산 "${item.name}" §63④ 자동 계산: 연이율은 0~100% 사이여야 합니다.`;
+      return `자산 "${item.name}" 예금 자동 계산: 연이율은 0~100% 사이여야 합니다.`;
     }
   }
   if (mode === "manual") {
     if (!item.savingsPrincipal || item.savingsPrincipal <= 0) {
-      return `자산 "${item.name}" §63④ 직접 입력: 예입원금을 입력하세요.`;
+      return `자산 "${item.name}" 예금 직접 입력: 예입원금을 입력하세요.`;
     }
   }
   return null;

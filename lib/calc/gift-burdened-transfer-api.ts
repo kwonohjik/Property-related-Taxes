@@ -31,11 +31,6 @@ import type { TransferTaxResult } from "@/lib/tax-engine/types/transfer.types";
 import type { FormState } from "@/components/calc/gift-tax-form-shared";
 import { deriveDonorRelation } from "@/lib/calc/prior-gift-donee-derive";
 import { resolveIsMinorDonee } from "@/lib/calc/gift-donee-minor";
-import { giftEngineItems } from "@/lib/calc/gift-api";
-import { priorGiftsNotUsed } from "@/lib/calc/gift-prior-not-used";
-import { priorRowsForCurrentRound } from "@/lib/tax-engine/gift-prior-round-rules";
-import { isReducedFarmlandRow } from "@/lib/tax-engine/gift-prior-round-rules";
-import { farmlandRoundFacts } from "@/lib/tax-engine/gift-prior-round-rules";
 import { giftBurdenedValuationBasis } from "@/lib/calc/gift-burdened-valuation-basis";
 import { buildGiftBgPreDeemedPayload } from "@/lib/calc/gift-burdened-pre-deemed";
 import { giftBgEffectiveStdAtAcquisition } from "@/lib/calc/gift-burdened-pre-deemed";
@@ -69,9 +64,6 @@ import {
 } from "@/lib/calc/gift-burdened-one-house";
 import { giftDoneeSameHouseholdPayload } from "@/lib/calc/gift-burdened-donee-household";
 import type { GiftDonorRelation } from "@/lib/tax-engine/types/inheritance-gift.types";
-import type { PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
-import { isAggregationDonor } from "@/lib/tax-engine/gift-prior-aggregation";
-import { parseAmount } from "@/lib/calc/number-parse";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // § 1. category → propertyType 매핑 헬퍼
@@ -102,7 +94,7 @@ export function resolvePropertyType(
  *
  * 입력:
  *   item  EstateItem with burdenedGiftTransferTax defined (토글 ON 자산)
- *   form  FormState (giftDate, donorRelation, priorGifts, isMinorDonee 등)
+ *   form  FormState (giftDate, donor, isMinorDonee 등)
  *
  * 출력: /api/calc/transfer POST body (⑬ 지점 — Zod schema 호환 필수)
  *
@@ -191,64 +183,9 @@ export function buildGiftBurdenedTransferBody(
   //    별도 PR 범위다(설계상 「일부 인수」 비범위).
   const mortgageSetAmount = mortgageAmount;
 
-  // 증여세 side에서 오는 부담부증여 정보
-  // 수증자→증여자 관계 (burdened-gift-apportionment.ts:360가 역매핑).
-  // 채택안 A: store form.donorRelation 직접 read 대신 resolveIsMinorDonee 기반 derive(자동판정 미성년 반영).
+  // 증여자-수증자 관계 — 양도 쪽은 배우자 여부(같은 세대 의제)만 읽는다. 「타인」은 §53 공제 구분이 없어 싣지 않는다(⑫ enum에 없는 값).
   // ⑧이 미선택("")을 차단하므로 ④ 도달 시 항상 선택돼 있다 — 되메움 금지(리뷰 #1).
   const donorRelation = deriveDonorRelation(form.donor as GiftDonorRelation, resolveIsMinorDonee(form));
-  const isGenerationSkip = form.donor === "grandparent";
-  const isMinorDonee = resolveIsMinorDonee(form);
-
-  // 사전증여 10년 합산 내역 (PriorGift.giftAmount: number)
-  // 엔진(`burdened-gift-gift-tax.ts`)은 이 목록을 전부 이번 증여자 것으로 본다(입력 모델에 증여자 칸이 없는 단일 증여자 설계).
-  // 증여 마법사 사전증여 행에는 증여자가 따로 있으므로 §47② 합산 대상(같은 증여자)만 싣는다 —
-  // 주 건 계산(`calcGiftTax` · `isAggregationDonor`)과 같은 술어. 합산되지 않는 회차의 §53 공제는 아래 priorUsedDeduction이 받는다.
-  // ⑤ 과세표준·⑦ 산출세액은 §58 기납부세액공제의 한도·대상이다 — 빠지면 공제가 0이 된다(⑧이 동일인 회차에 필수로 요구).
-  // §58 R-6 drop-out 차단(`giftDropoutPriorDeductionIssue` 등)은 양도 route ⑫도 같은 함수로 본다(`bgR6PriorGiftIssue` — 2026-12-22).
-  // 증여세 ⑧(2·3단계)·증여 API ⑫가 같은 행을 먼저 막고, GiftTaxForm handleCalculate는 증여 API가 실패하면 이 호출 전에 끝난다.
-  // 전액 채무 인수(양도)이거나 나머지가 모두 비과세라 증여세 계산이 앞 증여를 쓰지 않으면 싣지 않는다 — 양도 route ⑫가 같은 행으로 막지 않게
-  const engineItems = giftEngineItems({ giftItems: form.giftItems ?? [], stockItems: form.stockItems ?? [], giftDate: form.giftDate });
-  const priorsUnused = priorGiftsNotUsed(engineItems, form.giftDate, form.donorPaysGiftTax, form.exemptionItems);
-  // 증여 ④·⑧·⑫와 같은 행 — 이번 증여에 §71 감면 농지가 있으면 앞 농지의 과세부분 ㉯를 뗀다(양도 ⑫만 막지 않게)
-  const currentPriorRows = priorRowsForCurrentRound(form.priorGifts, form.giftItems, form.giftDate);
-  // 아래 목록에는 조부모 등 합산되지 않는 증여 행이 없다 — 감면 농지 회차가 쓸 수 있던 공제(§53)는 전체 행에서 구해 값으로 싣는다
-  const roundOtherUsedDeductionOf = (p: PriorGift) =>
-    isReducedFarmlandRow(p)
-      ? farmlandRoundFacts(currentPriorRows, p.giftDate, form.giftDate, form.donor as GiftDonorRelation).used
-      : p.farmlandReductionApplied === true
-        ? p.roundOtherUsedDeduction
-        : undefined;
-  const priorGiftsWithin10Years = !priorsUnused && form.priorGifts.some((p) => p.giftDate)
-    ? currentPriorRows
-        // 조특법 §30의5·§30의6 특례 행은 §47② 일반 합산에 들지 않는다(엔진 `aggregatePriorGiftsForGift` — 특례 스트림 별도 합산).
-        //   일반 행으로 실으면 양도 쪽 합산·R-6 판정이 증여 쪽과 갈린다(양도 ⑫만 막고 증여 화면엔 풀 칸이 없음 — 2026-12-22 리뷰)
-        .filter((p) => p.giftDate && p.specialTreatmentType === undefined && isAggregationDonor(p, form.donor as GiftDonorRelation))
-        .map((p) => ({
-          giftDate: p.giftDate,
-          giftAmount: p.giftAmount ?? 0,
-          giftTaxPaid: p.giftTaxPaid ?? 0,
-          computedTax: p.computedTax || undefined,
-          giftTaxBase: p.giftTaxBase || undefined,
-          // 부표 3 ⑨ — 증여 화면 행의 그 회차 혼인·출산 공제액. 0은 「공제 없음」 응답이라 보존하고 미입력만 생략한다
-          ...(p.roundMarriageBirthDeduction !== undefined ? { roundMarriageBirthDeduction: p.roundMarriageBirthDeduction } : {}),
-          // 증여자 사망일 — 이번 증여일 전 사망이면 엔진이 주 건과 같이 §47② 합산에서 빼고 §58을 안분한다(재산-58·서일46014-11750)
-          ...(p.donorDeceasedDate ? {donorDeceasedDate: p.donorDeceasedDate } : {}),
-          // 부과제척기간 만료 회차 — 주 건(`calcGiftTax`)과 같은 §58① 단서. ⑧이 막는 조합(`giftPriorTimeBarredIssue`)은 증여 API ⑫가 먼저 막는다
-          ...(p.giftTaxTimeBarred === true ? { giftTaxTimeBarred: true } : {}),
-          // 그 회차 납부세액공제 — 겹쳐 쌓이지 않는 합산이면 주 건과 같이 ⑭ = Σ(⑦ − 이 값)(재산세과-602). 0은 「공제 없음」이라 보존
-          ...(p.roundPriorTaxCredit !== undefined ? { roundPriorTaxCredit: p.roundPriorTaxCredit } : {}),
-          // 그 회차 증여세 과세가액 — 양도 route ⑫ R-6 게이트(`bgR6PriorGiftIssue`)가 증여 ⑫와 같은 판정을 하려면 같이 실어야 한다
-          ...(p.roundGiftTaxableValue !== undefined ? { roundGiftTaxableValue: p.roundGiftTaxableValue } : {}),
-          // 조특법 §71 감면 농지 회차 — 주 건처럼 합산 가액 = 과세부분 ㉯(§71⑥)·R-6 농지 판정. 빠지면 양도 쪽만 총액으로 합산한다
-          ...(p.farmlandReductionApplied === true ? { farmlandReductionApplied: true } : {}),
-          ...(p.farmlandTaxablePortion !== undefined ? { farmlandTaxablePortion: p.farmlandTaxablePortion } : {}),
-          ...(roundOtherUsedDeductionOf(p) !== undefined ? { roundOtherUsedDeduction: roundOtherUsedDeductionOf(p) } : {}),
-          // §57 — 그 회차 세대생략 할증세액(상증령 §46의3② 종전 납부 할증과세액). 증여세 마법사 ⑧이 세대생략 회차에 요구한다
-          ...(p.additionalGenerationSkipSurcharge !== undefined
-            ? { additionalGenerationSkipSurcharge: p.additionalGenerationSkipSurcharge }
-            : {}),
-        }))
-    : undefined;
 
   // ─── C. 기본값 ───
   const isUnregistered = bgt.isUnregistered ?? false;
@@ -263,13 +200,10 @@ export function buildGiftBurdenedTransferBody(
     mortgageSetAmount,
     // 증여재산 평가용 건물 기준시가 (§61 층별가감 — building·apt는 동일값, H2)
     giftBuildingStdPriceAtTransfer: isLandType ? undefined : buildingStdAtTransfer,
-    // 증여세 측 정보 (Phase 3 통합 — apportionment.ts:309 역매핑 처리)
-    donorRelation,
-    isMinorDonee: isMinorDonee || undefined,
-    isGenerationSkip: isGenerationSkip || undefined,
-    priorGiftsWithin10Years,
-    // §53 후단 — 합산되지 않는 증여(다른 증여자·1천만원 미만·사망 증여자)에서 이미 받은 공제. 주 건과 같은 칸(⑧ priorUsedDeductionError)
-    priorUsedDeduction: parseAmount(form.priorUsedDeduction) || undefined,
+    donorRelation: donorRelation === "none" ? undefined : donorRelation,
+    // 수증자 증여세는 이 화면의 증여 API가 계산해 보여 준다 — 양도 쪽은 계산하지 않는다. 사전증여·기사용 공제를 다시 실어 따로 계산하면
+    //   조부모 행이 빠진 목록으로 세액이 갈리고, 증여 쪽이 통과시킨 행을 양도 ⑫가 막아 양도세까지 실패했다(2027-01-02).
+    giftTaxCalculatedByCaller: true,
     // 이 화면에는 세대 보유 주택 목록 입력 칸이 없다 — 엔진이 §155④⑤ 합가 전 구성 「모름」을 불성립으로 보지 않는 예외(Q-10)의
     // 유일한 근거 표식이다(1h-G1-12 · 결정 #27). 양도 형태(transferType)로 화면을 짐작하지 않는다. 계산기 ④는 싣지 않는다.
     houseRosterInputUnavailable: true,

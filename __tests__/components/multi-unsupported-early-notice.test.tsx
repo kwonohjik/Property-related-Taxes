@@ -19,7 +19,6 @@ import { validateMultiSettings } from "@/lib/calc/multi-transfer-tax-validate";
 import * as M from "@/lib/calc/multi-transfer-support-messages";
 import { MULTI_BUYER_PAID_TAX_UNSUPPORTED_MESSAGE } from "@/lib/calc/buyer-paid-tax-scope";
 import { MULTI_RELATED_PARTY_PRICE_UNSUPPORTED_MESSAGE } from "@/lib/calc/related-party-price-scope";
-import { MULTI_FLAT20_WITH_TAX_REDUCTION_MESSAGE } from "@/lib/calc/multi-flat20-reduction-scope";
 
 type Patch = Record<string, unknown>;
 const formOf = (asset: Patch): PropertyItem["form"] => {
@@ -33,8 +32,6 @@ const BLOCKED: [string, Patch, string][] = [
   ["겸용주택", { assetKind: "housing", isMixedUseHouse: true }, M.MULTI_MIXED_USE_UNSUPPORTED_MESSAGE],
   ["재개발", { assetKind: "redevelopment_apt" }, M.MULTI_REDEVELOPMENT_UNSUPPORTED_MESSAGE],
   ["입주권", { assetKind: "right_to_move_in" }, M.MULTI_RIGHT_TO_MOVE_IN_UNSUPPORTED_MESSAGE],
-  ["다필지", { parcelMode: true }, M.MULTI_PARCELS_UNSUPPORTED_MESSAGE],
-  ["가업상속", { familyBusinessInheritance: {} }, M.MULTI_FAMILY_BUSINESS_UNSUPPORTED_MESSAGE],
   ["특수관계인", { rpSaleCounterparty: "related_person" }, MULTI_RELATED_PARTY_PRICE_UNSUPPORTED_MESSAGE],
   ["매수자 부담", { buyerPaysTransferTax: true }, MULTI_BUYER_PAID_TAX_UNSUPPORTED_MESSAGE],
 ];
@@ -61,12 +58,8 @@ describe("자산 목록", () => {
     list([item(1, f)]);
     expect(screen.getByTestId("multi-unsupported-list-notice").textContent).toBe(M.MULTI_COMPANION_UNSUPPORTED_MESSAGE);
   });
-  it("§98 20% 주택과 수용 토지가 함께 있으면 §98 건에 알린다", () => {
-    list([item(1, formOf({ reductions: [{ type: "public_expropriation" }] })), item(2, formOf({ assetKind: "housing", reductions: [{ type: "unsold_98" }] }))]);
-    expect(screen.getAllByTestId("multi-unsupported-list-notice").map((n) => n.textContent)).toEqual([MULTI_FLAT20_WITH_TAX_REDUCTION_MESSAGE]);
-  });
-  it("짝 — 계산하는 건만 있으면(미분양주택 감면 포함) 안내가 없다", () => {
-    list([item(1, formOf({})), item(2, formOf({ assetKind: "housing", reductions: [{ type: "unsold_98" }] })), item(3, formOf({ assetKind: "housing", acquisitionDate: "2013-01-15", reductions: [{ type: "unsold_98_7" }] }))]);
+  it("짝 — 계산하는 건만 있으면(미분양주택 감면·다필지·가업상속 포함) 안내가 없다", () => {
+    list([item(1, formOf({ reductions: [{ type: "public_expropriation" }] })), item(2, formOf({ assetKind: "housing", reductions: [{ type: "unsold_98" }] })), item(3, formOf({ assetKind: "housing", acquisitionDate: "2013-01-15", reductions: [{ type: "unsold_98_7" }] })), item(4, formOf({ parcelMode: true })), item(5, formOf({ familyBusinessInheritance: {} }))]);
     expect(screen.queryByTestId("multi-unsupported-list-notice")).toBeNull();
     expect(screen.queryByTestId("multi-unsupported-list-summary")).toBeNull();
   });

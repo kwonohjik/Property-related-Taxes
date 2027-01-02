@@ -18,8 +18,7 @@ import { MULTI_BURDENED_GIFT_WHOLE_UNSUPPORTED_MESSAGE } from "@/lib/calc/multi-
 import { MULTI_REDEVELOPMENT_UNSUPPORTED_MESSAGE } from "@/lib/calc/multi-transfer-support-messages";
 import { MULTI_RIGHT_TO_MOVE_IN_UNSUPPORTED_MESSAGE } from "@/lib/calc/multi-transfer-support-messages";
 import { MULTI_MIXED_USE_UNSUPPORTED_MESSAGE } from "@/lib/calc/multi-transfer-support-messages";
-import { MULTI_PARCELS_UNSUPPORTED_MESSAGE } from "@/lib/calc/multi-transfer-support-messages";
-import { MULTI_FAMILY_BUSINESS_UNSUPPORTED_MESSAGE } from "@/lib/calc/multi-transfer-support-messages";
+import { MULTI_GB_FAMILY_BUSINESS_UNSUPPORTED_MESSAGE } from "@/lib/calc/multi-transfer-support-messages";
 import { MULTI_COMPANION_UNSUPPORTED_MESSAGE } from "@/lib/calc/multi-transfer-support-messages";
 import { MULTI_RELATED_PARTY_PRICE_UNSUPPORTED_MESSAGE } from "@/lib/calc/related-party-price-scope";
 import { RELATED_PARTY_PRICE_BODY_KEYS } from "@/lib/calc/related-party-price-scope";
@@ -30,8 +29,6 @@ import { MULTI_DEMOLISHED_UNSUPPORTED_MESSAGE } from "@/lib/calc/multi-transfer-
 import { MULTI_USAGE_CHANGED_UNSUPPORTED_MESSAGE } from "@/lib/calc/multi-transfer-support-messages";
 import { MULTI_NEW_HOUSING_PRE_2016_UNSUPPORTED_MESSAGE } from "@/lib/calc/multi-transfer-support-messages";
 import { isMultiBlockedNewHousingReduction } from "@/lib/calc/multi-transfer-support-messages";
-import { MULTI_FLAT20_WITH_TAX_REDUCTION_MESSAGE } from "@/lib/calc/multi-flat20-reduction-scope";
-import { flat20WithTaxReductionIndexes } from "@/lib/calc/multi-flat20-reduction-scope";
 
 /**
  * 키 → 거부 사유(없으면 null). 사유가 나오는 경우는 **단건 route가 그 값으로 다른 경로를 타는 경우**다.
@@ -64,10 +61,7 @@ export const MULTI_REJECT_RULES: Record<string, (v: unknown, data?: Record<strin
         ? MULTI_RIGHT_TO_MOVE_IN_UNSUPPORTED_MESSAGE
         : null,
   mixedUse: whenPresent(MULTI_MIXED_USE_UNSUPPORTED_MESSAGE),
-  // 다필지(§114⑦) — 화면은 ⑧이 막는데(`validateMultiSupportedMode` `parcelMode`) 서버가 받아 200으로 계산했다. 집계 표시 echo(`resolveDisplayAcquisitionAndExpense`)가
-  //   `parcelDetails`를 읽지 않고 역산해 자산 행이 취득가액 0 · 필요경비 406,000,000(진짜 400,000,000 / 6,000,000)으로 틀렸고, 합산 세액 정합은 검증된 적이 없다
-  //   (계획서 `early-return-mixed-use-aggregate-audit.plan.md` F-2 · Q-1 a). 빈 배열은 단건 엔진도 다필지로 보지 않으므로(`handleMultiParcelBranch`) 통과시킨다.
-  parcels: (v) => (Array.isArray(v) && v.length > 0 ? MULTI_PARCELS_UNSUPPORTED_MESSAGE : null),
+  // 다필지(§114⑦)는 거부하지 않는다 — ⑭가 단건 변환을 그대로 쓴다(`multi/route-property-input.ts` · 계획서 multi-open-five-blocked-types Q-1 a).
   // 의제취득일 전 매수 §176조의2④ — ⑭가 단건과 같은 leaf로 옮긴다(2026-12-21 · 계획서 multi-pre-deemed-purchase-no-compare-allow §9 · 종전 Q-11 b 거부 해제).
   // 일반건물(`generalBuildingValuation`)은 ⑭가 단건과 같은 카드로 펼친다(`multi-gb-expansion.ts` · 트랙 G).
   // 지분 분할 취득(`generalBuildingShares`)도 단건 지분 경로와 같은 지분 조각으로 펼친다(트랙 GS · 부담부증여 · 부담부증여 × 이월과세 지분 포함).
@@ -81,9 +75,10 @@ export const MULTI_REJECT_RULES: Record<string, (v: unknown, data?: Record<strin
   // 잔금 전 멸실 특약(판정 메뉴 전용, 결정 #46) — 다건 ⑭는 옮기지 않는다.
   demolishedBeforeBalance: whenPresent(MULTI_DEMOLISHED_UNSUPPORTED_MESSAGE),
   usageChangedBeforeBalance: whenPresent(MULTI_USAGE_CHANGED_UNSUPPORTED_MESSAGE),
-  familyBusinessInheritance: whenPresent(MULTI_FAMILY_BUSINESS_UNSUPPORTED_MESSAGE),
+  // 가업상속공제 의제 취득가액(§97의2④) — ⑭가 단건 변환을 그대로 쓴다. 일반건물만 거부한다(카드로 펼쳐진다).
+  familyBusinessInheritance: (v, data) =>
+    v !== undefined && v !== null && data?.propertyType === "general_building" ? MULTI_GB_FAMILY_BUSINESS_UNSUPPORTED_MESSAGE : null,
   // 미분양주택 감면(§98 계열·§99의2)은 막지 않는다 — 집계가 세율 특칙까지 단건과 같이 계산한다(US-39 · anchor `multi-unsold-98-series`).
-  //   §98 20% 주택 + 다른 건의 세액감면 조합만 신고 단위로 막는다({@link refineMultiFlat20WithTaxReduction}).
   // §99·§99의3은 2016.1.1. 이후 양도분만 연다(NH-72 · Q-16) — ⑧ `validateMultiSupportedMode`와 같은 술어.
   reductions: (v, data) =>
     Array.isArray(v) && v.some((r) => isMultiBlockedNewHousingReduction((r as { type?: string })?.type ?? "", data?.transferDate))
@@ -145,20 +140,5 @@ export function refineMultiUnsupported(data: Record<string, unknown>, ctx: z.Ref
   for (const [key, reasonOf] of Object.entries(MULTI_REJECT_RULES)) {
     const message = reasonOf(data[key], data);
     if (message) ctx.addIssue({ code: z.ZodIssueCode.custom, path: [key], message });
-  }
-}
-
-/** 신고 단위 거부 — §98 20% 주택과 다른 건의 세액감면이 함께 있는 조합. ⑧ `multiPropertyBlockMessages`와 같은 술어·문구. */
-export function refineMultiFlat20WithTaxReduction(
-  properties: readonly { reductions?: readonly { type: string }[]; generalBuildingShares?: readonly { reductions?: readonly { type: string }[] }[]; acquisitionDate?: string; transferDate?: string }[],
-  ctx: z.RefinementCtx,
-): void {
-  const facts = properties.map((p) => ({
-    reductionTypes: [...(p.reductions ?? []), ...(p.generalBuildingShares ?? []).flatMap((s) => s.reductions ?? [])].map((r) => r.type),
-    acquisitionDate: p.acquisitionDate,
-    transferDate: p.transferDate,
-  }));
-  for (const i of flat20WithTaxReductionIndexes(facts)) {
-    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["properties", i, "reductions"], message: MULTI_FLAT20_WITH_TAX_REDUCTION_MESSAGE });
   }
 }

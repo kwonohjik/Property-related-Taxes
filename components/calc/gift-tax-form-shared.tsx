@@ -185,7 +185,7 @@ export interface FormState extends AppraisalFeeFormFields {
   startupNewHiresAtLeast10: boolean;
   /**
    * 가업승계 §30의6① — 부모 가업 영위기간(년). 한도 분기: 10년 이상 300억 / 20년 이상 400억 / 30년 이상 600억.
-   * DecimalInput 규약 string. 빈값 → 엔진 기본 10년(300억 한도). family_business 선택 시 노출.
+   * DecimalInput 규약 string. 빈값 → 엔진 기본 10년(300억 한도). 2027.7.1. 이후 금번 증여는 특례 계산 차단. family_business 선택 시 노출.
    */
   familyBusinessYears: string;
   /**

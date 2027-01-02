@@ -189,11 +189,10 @@ export const burdenedGiftInfoSchema = z.object({
         roundPriorTaxCredit: z.number().int().nonnegative().optional(),
         // 그 회차 증여세 과세가액(탈락 회차 빠진 더 이른 증여 확인 — ⑫ R-6 게이트가 읽는다). 🔴 등록하지 않으면 침묵 strip(⑫)
         roundGiftTaxableValue: z.number().int().nonnegative().optional(),
-        // 조특법 §71 감면 농지 회차·과세부분 ㉯(증여세 마법사 경로 — 엔진 합산 가액·R-6 농지 판정). 🔴 등록하지 않으면 침묵 strip(⑫)
-        farmlandReductionApplied: z.boolean().optional(),
-        farmlandTaxablePortion: z.number().int().nonnegative().optional(),
-        // 감면 농지 회차 전에 다른 직계존속 증여가 쓴 공제 — 이 목록에는 그 증여 행이 없어 값으로 받는다. 🔴 등록하지 않으면 침묵 strip(⑫)
-        roundOtherUsedDeduction: z.number().int().nonnegative().optional(),
+        // 이번 증여자와 다른 사람의 증여(합산하지 않고 §53 순차 공제에만 넣는다). 🔴 등록하지 않으면 침묵 strip돼 합산된다(⑫)
+        fromOtherDonor: z.boolean().optional(),
+        // 그 증여 때 수증자가 미성년 — 다른 사람의 증여가 쓴 §53 한도. 🔴 등록하지 않으면 침묵 strip(⑫)
+        doneeWasMinorAtGift: z.boolean().optional(),
         // 당시 세대생략 할증세액(상증령 §46의3② 종전 납부 할증과세액 — §57 할증에서 뺀다). 🔴 등록하지 않으면 침묵 strip(⑫)
         additionalGenerationSkipSurcharge: z.number().int().nonnegative().optional(),
       }).superRefine((row, ctx) => {
@@ -209,6 +208,8 @@ export const burdenedGiftInfoSchema = z.object({
    * 🔴 여기 등록하지 않으면 `z.object`가 침묵 strip해 증여 화면 합가 비과세가 조용히 불성립으로 바뀐다(⑫).
    */
   houseRosterInputUnavailable: z.boolean().optional(),
+  /** 수증자 증여세를 부르는 화면이 계산한다(증여세 마법사) — 엔진이 증여세를 다시 계산하지 않는다. 🔴 등록하지 않으면 침묵 strip(⑫) */
+  giftTaxCalculatedByCaller: z.boolean().optional(),
   /** 수증자가 증여자와 같은 세대인가 — §155①·②·④⑤ 의제 판정. 🔴 여기 등록하지 않으면 침묵 strip돼 늘 「모름」이 된다(⑫). */
   doneeSameHousehold: z.boolean().optional(),
 });

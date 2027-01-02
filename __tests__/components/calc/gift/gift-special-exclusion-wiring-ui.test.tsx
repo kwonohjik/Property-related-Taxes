@@ -20,7 +20,7 @@ import type { FormState, GiftSubFormState } from "@/components/calc/gift-tax-for
 import { validateStep } from "@/components/calc/gift-tax-form-validate";
 import { buildGiftTaxInput } from "@/lib/calc/gift-api";
 import { giftFormSpecialExclusionPriors } from "@/lib/calc/gift-special-treatment-facts";
-import { PRIOR_SPECIAL_EXCLUSION_MESSAGE } from "@/lib/calc/special-treatment-exclusion-rule";
+import { priorSpecialExclusionMessage } from "@/lib/calc/special-treatment-exclusion-rule";
 import { calcGiftTax } from "@/lib/tax-engine/gift-tax";
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
@@ -82,7 +82,7 @@ describe("§30의6② 1인 의제 안내 ↔ §30의5⑭ 배제 안내 정합", 
 
   it("조합 anchor — 본인 창업 행 + 형제 가업 행을 함께 넣으면 ⑧ 기록 행 공존 차단(목록 전체 = 이번 수증자) · 형제 행을 빼면 특례 불성립 989,400,000", () => {
     // 2025 가업 30억 + [본인 창업 2018 3억, 형제 가업 2021 60억(기납부 5억)] — 증여세 목록은 모두 이번 수증자의 증여로 본다
-    expect(validateStep(2, fbForm([OWN_STARTUP, SIBLING_FB]))).toBe(`사전증여 1: ${PRIOR_SPECIAL_EXCLUSION_MESSAGE}`);
+    expect(validateStep(2, fbForm([OWN_STARTUP, SIBLING_FB]))).toBe(`사전증여 1: ${priorSpecialExclusionMessage("2025-01-15")}`);
     // 안내대로 형제 행을 넣지 않으면: 본인 창업 기록 → 가업 특례 불성립(일반 증여세) 30억 − 5천만 = 29.5억 × 40% − 1.6억
     //   = 1,020,000,000 → §69 3% 30,600,000 = 989,400,000 (사전 특례 행 §47② 미합산 전제 — 반대 방향 근거 확인 필요)
     const r = calcGiftTax(buildGiftTaxInput(fbForm([OWN_STARTUP])));

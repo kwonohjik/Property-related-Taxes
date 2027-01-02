@@ -43,6 +43,8 @@ export interface BargainTransferInput {
   hasJustifiableReason?: boolean;
   /** §35③ 과세제외 (법인세 §52② 시가 해당·거래소 상장 시가거래 등) */
   isExcludedTransaction?: boolean;
+  /** 양수·양도일 — §35③2호(2028.1.1. 이후) 고지에만 쓴다. 판정·금액에는 쓰지 않는다 */
+  giftDate?: Date;
 }
 
 export interface BargainTransferResult {
