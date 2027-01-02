@@ -16,6 +16,7 @@ import { injectSuperficiesRemainingYears, injectIntangibleRemainingYears, inject
 import { buildGiftAppraisalFee } from "@/lib/calc/appraisal-fee-form";
 import { deriveDonorRelation } from "@/components/calc/gift-tax-form-shared";
 import { resolveIsMinorDonee } from "@/lib/calc/gift-donee-minor";
+import { priorRowsWithDoneeAge } from "@/lib/calc/gift-donee-minor";
 import { buildSpecialTreatmentFacts } from "@/lib/calc/gift-special-treatment-facts";
 import { getGiftFilingDueDates } from "@/lib/calc/inheritance-gift-filing-deadline";
 import { lateFilingSplitBlockReason } from "@/lib/calc/inheritance-gift-filing-deadline";
@@ -168,8 +169,9 @@ export function buildGiftTaxInput(form: FormState): GiftTaxInput {
     // sourceCalculationId(UI 메타)는 엔진 입력에서 strip (지점 ④).
     // specialTreatmentType·priorSpecialTaxPaid는 엔진 필요 필드 — strip 금지.
     // baseTaxPrefilled(⑤·⑦ 자동 채움 표시)도 UI 메타 — ⑧ 게이트 전용, 엔진 비전달.
+    // 「그 증여 때 수증자가 미성년」은 주민등록번호 등 판정 결과로 맞춰 보낸다(주민등록번호는 보내지 않는다)
     // 신고서에 합산하지 않은 앞 증여 표시(filedGiftTaxBase)는 과소신고일 때만 보낸다
-    priorGiftsWithin10Years: priorGiftsForFiling(form.filingStatus, form.isUnderReported, form.priorGifts).map(
+    priorGiftsWithin10Years: priorGiftsForFiling(form.filingStatus, form.isUnderReported, priorRowsWithDoneeAge(form)).map(
       ({ sourceCalculationId: _src, baseTaxPrefilled: _prefilled, ...rest }) => rest,
     ),
     // G-M2b: isGenerationSkip → donor === "grandparent" 자동 파생

@@ -107,6 +107,29 @@ describe("조부모 증여 때 수증자가 미성년", () => {
     ).toEqual([180_000_000, 1_940_000]);
     expect(screen(asset(rows(false)), 3000)).toEqual([200_000_000, 5_820_000]);
   });
+  it("이번 증여자 본인의 앞 증여에도 표시할 수 있다 — 합산기간이 지난 2014 회차가 쓴 공제가 달라진다", () => {
+    // 부 2014-03 3억(미성년 2천만 공제) → 부 2016-03 2억(미성년, 남은 한도 0) → 이번(성년) 부 1억
+    // 2014 회차는 합산기간 밖, 2016 회차는 공제 없이 2억이 합산된다 → 이번 공제 5천만 → 과세표준 2.5억
+    const mine = (minor: boolean) => {
+      const m = minor ? { doneeWasMinorAtGift: true } : {};
+      return [own("2014-03-01", 30_000, 28_000, 4600, { ...m, roundGiftTaxableValue: won(30_000) }), own("2016-03-01", 20_000, 48_000, 8600, { ...m, roundGiftTaxableValue: won(50_000) })];
+    };
+    const viaGift = gift("father", "lineal_ascendant_adult", 10_000, 0, [
+      engineRow("father", "2014-03-01", 30_000, 28_000, 4600, { doneeWasMinorAtGift: true, roundGiftTaxableValue: 30_000 * MAN }),
+      engineRow("father", "2016-03-01", 20_000, 48_000, 8600, { doneeWasMinorAtGift: true, roundGiftTaxableValue: 50_000 * MAN }),
+    ]);
+    expect(screen(asset(mine(true)), 10_000)).toEqual(viaGift);
+    expect(viaGift[0]).toBe(250_000_000);
+    // 더 늦은 회차에만 표시해도 그 전 회차까지 미성년으로 본다
+    const rows = mine(true);
+    expect(screen(asset([{ ...rows[0], doneeWasMinorAtGift: undefined }, rows[1]]), 10_000)).toEqual(viaGift);
+  });
+  it("지금도 미성년이면 앞 증여도 미성년 한도로 보아 「그 회차 증여세 과세가액」을 묻지 않는다", () => {
+    // 부 2014-03 3억(미성년 공제 2천만) → 부 2020-03 2억 → 이번 부
+    const rows = [own("2014-03-01", 30_000, 28_000, 4600), own("2020-03-01", 20_000, 48_000, 8600)];
+    expect(validateBgPriorGifts(asset(rows), "자산", TODAY)).toContain("「그 회차 증여세 과세가액」");
+    expect(validateBgPriorGifts(asset(rows, { bgDonorRelation: "lineal_ascendant_minor" }), "자산", TODAY)).toBeNull();
+  });
   it("지금 성년인 직계존속 관계에서만 싣는다", () => {
     const sent = (over: Partial<AssetForm>) => bgR6InfoFromAsset(asset(rows(true), over)).priorGiftsWithin10Years?.[0];
     expect(sent({})).toHaveProperty("doneeWasMinorAtGift", true);
@@ -116,10 +139,10 @@ describe("조부모 증여 때 수증자가 미성년", () => {
 
 describe("이번 증여자를 바꾸면 「다른 사람의 증여」 답을 지운다", () => {
   const a = asset([other("2024-03-01", 50_000, { doneeWasMinorAtGift: true })]);
-  it("부모 → 조부모(세대생략) · 다른 관계: 표시가 지워지고 ⑧이 그 회차 산출세액을 요구한다", () => {
+  it("부모 → 조부모(세대생략) · 다른 관계: 표시가 지워지고(수증자가 미성년이었다는 답은 남는다) ⑧이 그 회차 산출세액을 요구한다", () => {
     for (const change of [{ bgIsGenerationSkip: true }, { bgDonorRelation: "other_relative" as const }]) {
       const next = { ...a, ...bgDonorChangePatch(a, change) } as AssetForm;
-      expect([next.bgPriorGifts[0].fromOtherDonor, next.bgPriorGifts[0].doneeWasMinorAtGift]).toEqual([undefined, undefined]);
+      expect([next.bgPriorGifts[0].fromOtherDonor, next.bgPriorGifts[0].doneeWasMinorAtGift]).toEqual([undefined, true]);
       expect(validateBgPriorGifts(next, "자산", TODAY)).toContain("당시 산출세액을 입력하세요");
     }
   });

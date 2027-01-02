@@ -24,6 +24,7 @@ import { bgPriorRowContext } from "@/lib/calc/transfer-bg-prior-gifts";
 import { isOtherDonorRow } from "@/lib/calc/transfer-bg-prior-gifts";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { GIFT } from "@/lib/tax-engine/legal-codes";
+import { latestMinorGiftDate } from "@/lib/tax-engine/gift-prior-round-rules";
 
 interface Props {
   asset: AssetForm;
@@ -55,6 +56,10 @@ export function BurdenedGiftPriorGiftsBlock({ asset, onChange, transferDate }: P
   const r6Dates = bgR6PriorInputDates(transferDate, bgR6InfoFromAsset(asset));
   // 행 칸 조건 — ④·⑧과 같은 판정(세대생략 → 할증세액 · 직계존속 → 배우자 사망일)
   const rowCtx = bgPriorRowContext(asset);
+  // 어느 증여 때 미성년이었으면 그 전 증여 때도 미성년이다 — 엔진(`withEarlierMinorRows`)과 같은 기준으로 칸 대신 결과를 보인다
+  const minorUntil = latestMinorGiftDate(rows);
+  const minorByLater = (r: (typeof rows)[number]) =>
+    minorUntil !== undefined && r.doneeWasMinorAtGift !== true && r.giftDate !== "" && r.giftDate <= minorUntil;
 
   function addRow() {
     onChange({
@@ -154,7 +159,11 @@ export function BurdenedGiftPriorGiftsBlock({ asset, onChange, transferDate }: P
                   data-testid={`bg-prior-other-donor-toggle-${idx}`}
                 />
               )}
-              {other && rowCtx.adultAscendant && (
+              {rowCtx.adultAscendant && (minorByLater(row) ? (
+                <p className="text-caption text-violet-800 dark:text-violet-300" data-testid={`bg-prior-minor-decided-${idx}`}>
+                  수증자가 {minorUntil} 증여 때 미성년이므로 이 증여 때도 미성년으로 계산합니다.
+                </p>
+              ) : (
                 <ToggleCard
                   tone="violet"
                   title="그 증여 때 수증자가 미성년"
@@ -163,7 +172,7 @@ export function BurdenedGiftPriorGiftsBlock({ asset, onChange, transferDate }: P
                   onCheckedChange={(v) => updateRow(idx, { doneeWasMinorAtGift: v ? true : undefined })}
                   data-testid={`bg-prior-minor-toggle-${idx}`}
                 />
-              )}
+              ))}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <div>
                   <p className="text-micro text-violet-700 mb-0.5 dark:text-violet-300">증여일</p>

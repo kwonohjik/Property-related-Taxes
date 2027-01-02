@@ -191,7 +191,7 @@ export const burdenedGiftInfoSchema = z.object({
         roundGiftTaxableValue: z.number().int().nonnegative().optional(),
         // 이번 증여자와 다른 사람의 증여(합산하지 않고 §53 순차 공제에만 넣는다). 🔴 등록하지 않으면 침묵 strip돼 합산된다(⑫)
         fromOtherDonor: z.boolean().optional(),
-        // 그 증여 때 수증자가 미성년 — 다른 사람의 증여가 쓴 §53 한도. 🔴 등록하지 않으면 침묵 strip(⑫)
+        // 그 증여 때 수증자가 미성년 — 그 증여가 쓴 §53 한도. 🔴 등록하지 않으면 침묵 strip(⑫)
         doneeWasMinorAtGift: z.boolean().optional(),
         // 당시 세대생략 할증세액(상증령 §46의3② 종전 납부 할증과세액 — §57 할증에서 뺀다). 🔴 등록하지 않으면 침묵 strip(⑫)
         additionalGenerationSkipSurcharge: z.number().int().nonnegative().optional(),

@@ -4,6 +4,7 @@
  */
 import { test, expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { fillAndVerify } from "./_helpers/tax-flow";
 import { fillDateAndVerify } from "./_helpers/tax-flow";
 import { nextSteps } from "./_helpers/tax-flow";
 import { calcAndWaitResult } from "./_helpers/tax-flow";
@@ -195,5 +196,44 @@ test.describe("연도별 증여재산공제", () => {
     // 3천만(2012) + 1천만(금번) = 4천만 — 합산 6천만 − 4천만 = 과세표준 2천만
     await expect(cell(page, "㉖")).toContainText("40,000,000");
     await expect(page.getByTestId("gift-prior-undeducted-note")).toContainText("당시 공제받지 못한 20,000,000원");
+  });
+
+  test("DY-10: 조부 증여 때 미성년 — 표시하면 자동 채움이 미성년 한도로 바뀌고, 앞 회차가 그때 받은 공제도 달라진다", async ({ page }) => {
+    test.setTimeout(150_000);
+    // 조부 2015-05 1억(미성년 공제 2천만) → 부 2020-03 2억(성년 · 남은 3천만 공제 → 1.7억) → 이번 부 3천만
+    const dialog = await addPriorFromFather(
+      page,
+      { year: "2025", month: "6", day: "1" },
+      { year: "2015", month: "5", day: "1", amount: "100000000" },
+      "30000000",
+    );
+    await dialog.getByTestId("gift-prior-donor-select").selectOption("grandparent");
+    await expect(dialog.getByTestId("gift-prior-computed-tax")).toHaveValue("5,000,000"); // 성년 한도 5천만
+    const minor = dialog.getByRole("switch", { name: /^그 증여 때 수증자가 미성년/ });
+    await minor.click();
+    await expect(minor).toHaveAttribute("aria-checked", "true");
+    await expect(dialog.getByTestId("gift-prior-computed-tax")).toHaveValue("8,000,000"); // 미성년 한도 2천만
+    await dialog.screenshot({ path: test.info().outputPath("minor-at-gift.png") });
+    await closePriorGiftModal(page);
+
+    await page.getByRole("button", { name: /사전증여 추가/ }).click();
+    const father = page.getByTestId("prior-gift-edit-dialog");
+    await father.getByTestId("gift-prior-donor-select").selectOption("father");
+    await fillDateAndVerify(page, { year: "2020", month: "3", day: "1" }, { scope: father });
+    for (const [box, value] of [
+      [father.getByPlaceholder("금액 입력").first(), "200000000"],
+      [father.getByTestId("gift-prior-tax-base"), "170000000"],
+      [father.getByTestId("gift-prior-computed-tax"), "24000000"],
+    ] as const) {
+      await box.click(); // 포커스하면 콤마 없는 값으로 바뀐다 — 그 뒤에 채워야 자동 채움 값과 이어 붙지 않는다
+      await fillAndVerify(box, value);
+    }
+    await expect(father.getByRole("switch", { name: /^그 증여 때 수증자가 미성년/ })).toHaveAttribute("aria-checked", "false");
+    await closePriorGiftModal(page);
+
+    await nextSteps(page, 1);
+    await calc(page);
+    // 표시하지 않으면 과세표준 200,000,000 · 결정세액 5,820,000
+    await expect(cell(page, "㊿")).toContainText("1,940,000");
   });
 });

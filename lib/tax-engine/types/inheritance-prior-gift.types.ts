@@ -103,7 +103,7 @@ export interface PriorGift {
   sourceCalculationId?: string;
   /**
    * 증여세 모드 ⑤·⑦이 자동 채움(단독 1건·증여일의 §53 한도 추정) 값 그대로 남아 있음 — UI 메타, 엔진은 무시.
-   * 사용자가 ⑤ 또는 ⑦을 직접 고치면 해제. ⑧이 「추정이 틀릴 수 있는 회차」(앞 회차 합산·2000.1.1. 전·낡은 값·미성년)를
+   * 사용자가 ⑤ 또는 ⑦을 직접 고치면 해제. ⑧이 「추정이 틀릴 수 있는 회차」(앞 회차 합산·2000.1.1. 전·낡은 값)를
    * 차단하는 근거(`lib/calc/gift-prior-prefill-gate.ts`). ④(`buildGiftTaxInput`)에서 strip.
    */
   baseTaxPrefilled?: boolean;
@@ -158,9 +158,10 @@ export interface PriorGift {
    */
   roundMarriageBirthDeduction?: number;
   /**
-   * [C] 증여 당시 수증자(상속인) 만 19세 미만 여부 — birthDate 미입력 시 fallback 토글.
-   * §53 직계존속 공제 미성년 2천(성년 5천) 분기용. birthDate + giftDate가 있으면 자동 도출 우선.
-   * doneeRelation(피상속인 관점, 자녀=lineal_descendant)을 수증자 관점 직계존속으로 변환할 때만 영향.
+   * 그 증여 때 수증자가 미성년 — §53 2호 단서(직계존속 증여의 작은 한도) 판정.
+   * 상속세 모드: 상속인 생년월일이 없을 때의 선택값. doneeRelation(피상속인 관점, 자녀=lineal_descendant)을 수증자 관점으로 바꿀 때 읽는다.
+   * 증여세 모드(양도세 부담부증여 포함): 앞 회차 순차 공제·탈락 회차 한도·감면 농지 회차 공제·⑤·⑦ 자동 채움이 읽는다. 직계존속의 일반 증여 행에만
+   *   뜻이 있고, 주민등록번호 등 판정 결과로 맞춰 보낸다(`lib/calc/gift-donee-minor.ts` `priorDoneeAge`).
    */
   doneeWasMinorAtGift?: boolean;
   /**
