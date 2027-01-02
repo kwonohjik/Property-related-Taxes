@@ -290,8 +290,8 @@ describe("W: 크로스 주입 인자 조립", () => {
     expect(got.injection.realEstateExternalRows).toEqual([
       { id: "other-asset", income: -200_000_000, rateKey: CROSS_PROG_BASIC, exempt: false },
     ]);
-    // 기타자산 엔진에 넘길 값 = 통산 «후» (차손이 전액 흡수돼 0)
-    expect(got.injection.otherAssetIncome).toBe(0);
+    // 기타자산 엔진에 넘길 값 = 통산 «후» (차손이 전액 흡수돼 0) — ST-60에서 종목마다 한 값인 배열이 됐다
+    expect(got.injection.otherAssetIncomes).toEqual([0]);
     expect(got.injection.outcome.appliedAcrossEngines).toBe(true);
 
     // 🔑 두 경로가 같은 답이다 — 부동산 엔진이 같은 외부 행으로 돌린 결과와 일치한다

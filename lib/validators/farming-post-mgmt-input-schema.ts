@@ -44,6 +44,10 @@ export const farmingPostMgmtInputSchema = z.object({
       "other_similar",
     ])
     .optional(),
+  /** 5년에서 뺄 기간 (통칙 18의3-16…1①) — 날짜 앞뒤는 `farmingPostMgmtDateError` */
+  excludedPeriods: z
+    .array(z.object({ from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD 형식"), to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD 형식") }))
+    .optional(),
   maintainsMajorShareholder: z.boolean().optional(),
   /** §16⑥6호 가·나목 — 처분 + 법인주식 사유이면 필수 (superRefine) */
   corporateStockDisposalGround: z

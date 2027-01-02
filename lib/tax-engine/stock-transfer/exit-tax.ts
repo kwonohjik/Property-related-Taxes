@@ -291,16 +291,20 @@ export function calculateExitTax(input: ExitTaxInput): ExitTaxResult {
     "납부유예 이자상당액은 실제 납부 시 관할 세무서에서 별도 계산합니다 (§118의16④·시행령 §178의12③)";
 
   if (input.deferralRequested) {
-    // 10년 연장 사유 분기 (§118의16 + 대통령령)
+    // 10년 사유는 유학뿐이다 (§118의16② · 영 §178의12②)
     deferralYears =
-      input.deferralReason === "study_abroad" || input.deferralReason === "other_10yr"
+      input.deferralReason === "study_abroad"
         ? STOCK_EXIT_TAX_CONSTS.DEFERRAL_YEARS_EXTENDED
         : STOCK_EXIT_TAX_CONSTS.DEFERRAL_YEARS_DEFAULT;
     deferredTaxAmount = incomeTax; // 전액 유예 (§118의16①)
     appliedRules.push(STOCK_EXIT_TAX.SECTION_118_16_DEFERRAL);
-    warnings.push(`납부유예 ${deferralYears}년 신청 — 납세담보 제공 또는 납세관리인 신고 필수 (§118의16①)`);
-    if (deferralYears === 10) {
-      warnings.push("10년 유예 사유 해당 여부는 관할 세무서 확인 필요 (§118의16 + 대통령령)");
+    warnings.push(
+      `납부유예 ${deferralYears}년 신청 — 납세담보 제공과 납세관리인 신고를 모두 갖추어야 합니다 (${STOCK_EXIT_TAX_2027.DEFERRAL_REQUIREMENTS_178_12_1})`,
+    );
+    if (input.deferralReason === "study_abroad") {
+      warnings.push(
+        `10년 유예는 「국외유학에 관한 규정」에 따른 유학에만 적용됩니다 (${STOCK_EXIT_TAX_2027.DEFERRAL_STUDY_ABROAD_178_12_2})`,
+      );
     }
 
     // 이자상당액 §118의16④·시행령 §178의12③ — 일수·1일당 이자율 입력 시 산출
@@ -315,7 +319,7 @@ export function calculateExitTax(input: ExitTaxInput): ExitTaxResult {
 
   // ──────────────────────────────────────────────────────────
   // STEP 7: 경정청구 — 조정공제·외국납부세액공제·비거주자공제
-  //   (납부유예 후 실양도 완료 시 또는 직접 입력 시 적용)
+  //   (출국 후 실제 양도 시 또는 직접 입력 시 적용)
   // ──────────────────────────────────────────────────────────
   let adjustmentDeduction: number | undefined;
   let foreignTaxCreditApplied: number | undefined;
@@ -559,7 +563,7 @@ export function calculateExitTax(input: ExitTaxInput): ExitTaxResult {
   const totalTax = finalTax + localIncomeTax;
 
   // ──────────────────────────────────────────────────────────
-  // STEP 8.5: 재전입 환급 §118의17①1호 (5년 이내 미양도 재입국 거주자)
+  // STEP 8.5: 재전입 환급 §118의17①1호 (5년 — 국외유학이면 10년 — 이내 미양도 재입국 거주자)
   //   납부유예 중 → 유예 세액 취소 / 납부 완료 → 환급(미신고 가산세는 환급 제외 ③)
   // ──────────────────────────────────────────────────────────
   let reentryRefund: ExitTaxResult["reentryRefund"];

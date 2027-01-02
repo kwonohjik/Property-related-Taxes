@@ -4,6 +4,7 @@
  * `transfer-tax.ts` 800줄 정책 분리 — 순서(특칙 재할당 → step push → 고지)와 로직은 그대로 옮겼다.
  * `calcLongTermHoldingDeduction`의 결과(공제액·율)를 받아 §98의2 특칙으로 덮어쓸 수 있는 값을 돌려준다.
  */
+import { excludesExcessLandLthd } from "./data/nbl-surcharge-rate-history";
 import { clearSplitRental97 } from "./transfer-tax-lthd-rental97-split";
 import { applyRate, calculateHoldingPeriod } from "./tax-utils";
 import { resolveLTHDStartDate } from "./transfer-tax-lthd-start";
@@ -71,6 +72,8 @@ export interface Lthd982StepResult {
   lthd982Echo?: Unsold982LthdEcho;
   /** §97의3 echo — §98의2가 장특을 대체했으면 엔진 공제액과 맞춘 사본(결과 카드가 엔진 값과 어긋나지 않게). */
   rental97LthdDetail?: Rental97Result;
+  /** 적용한 공제표(`pushLongTermHoldingSteps` 반환) — 공제가 없으면 undefined. */
+  lthdAppliedTable?: "table1" | "table2";
 }
 
 /** 배우자 이월과세 — 「증여 전 동일세대 거주기간」이 미답이고, 세대 보유 시작일부터 전부 거주했다고 가정하면 장기보유특별공제가 커지는가(확인 필요 고지의 게이트). */
@@ -139,9 +142,9 @@ export function applyLthd982AndPushSteps(a: Lthd982StepArgs): Lthd982StepResult 
     const cardLand = a.appurtenantLthdNotice;
     const ownHoldingPeriod = cardLand ? calculateHoldingPeriod(resolveLTHDStartDate(exemptionJudgeInput), transferDate) : holdingPeriod;
     const split = a.splitDetail && taxableGain > 0 ? planSplitUnsold982(a.splitDetail, transferDate, isOneHouseSpecial982) : undefined;
-    // 배율 초과분은 어느 결과(1세대1주택 표2 유지 포함)에서도 표1이다 — §98의2 공제율이 더 클 때만 확인을 안내한다.
+    // 배율 초과분은 어느 결과(1세대1주택 표2 유지 포함)에서도 표1이다 — §98의2 공제율이 더 클 때만 확인을 안내한다(2028.1.1. 이후 비사업용 토지는 공제 배제라 안내하지 않는다).
     const excessLand = a.splitDetail?.nonBusinessLandPart;
-    if (excessLand && taxableGain > 0 && (excessLand.taxableGainAfterProration ?? excessLand.gain) > 0 && exceedsRate(table2HoldingRateAt(transferDate, excessLand.holdingYears), excessLand.longTermRate))
+    if (excessLand && !excludesExcessLandLthd(transferDate, excessLand.deemedBusiness) && taxableGain > 0 && (excessLand.taxableGainAfterProration ?? excessLand.gain) > 0 && exceedsRate(table2HoldingRateAt(transferDate, excessLand.holdingYears), excessLand.longTermRate))
       a.warnings.push(UNSOLD982_EXCESS_LAND_NOTICE);
     // 표2 보유기간별 공제율 — 양도일 시행본 기준(US-02: ~2020.12.31. 연 8%·80%, 2021.1.1.~ 보유 열 연 4%·40%).
     const wholeRate = table2HoldingRateAt(transferDate, ownHoldingPeriod.years);
@@ -201,7 +204,7 @@ export function applyLthd982AndPushSteps(a: Lthd982StepArgs): Lthd982StepResult 
   const meetsTable2Residence =
     isLthdTable2SubjectAsset(exemptionJudgeInput) &&
     meetsTable2ResidenceRequirement(exemptionJudgeInput, table2ResidenceYearsForStep);
-  pushLongTermHoldingSteps({
+  const lthdAppliedTable = pushLongTermHoldingSteps({
     steps: a.steps,
     taxableGain,
     holdingPeriod: displayHoldingPeriod,
@@ -246,7 +249,8 @@ export function applyLthd982AndPushSteps(a: Lthd982StepArgs): Lthd982StepResult 
   if (a.appurtenantLthdNotice && !lthd982Applied) a.warnings.push(appurtenantLandLthdNoticeText(a.appurtenantLthdNotice));
   // SR1225-27(Q-13 (a)) — 중과 배제(주택분)와 함께 배율 초과 토지분에는 표1을 적용한 사실 + 정면 해석 없음.
   const excessUnderSurcharge = a.lthdExclusionReason === "multi_house_surcharge" ? a.splitDetail?.nonBusinessLandPart : undefined;
-  if (excessUnderSurcharge && (excessUnderSurcharge.longTermDeduction ?? 0) > 0) a.warnings.push(surchargeExcessLandLthdNotice(excessUnderSurcharge.longTermDeduction!, exemptionJudgeInput.transferDate));
+  if (excessUnderSurcharge && ((excessUnderSurcharge.longTermDeduction ?? 0) > 0 || excludesExcessLandLthd(exemptionJudgeInput.transferDate, excessUnderSurcharge.deemedBusiness)))
+    a.warnings.push(surchargeExcessLandLthdNotice(excessUnderSurcharge.longTermDeduction ?? 0, exemptionJudgeInput.transferDate));
   // 4289 — 건물 증여 전 동일세대 거주 개월을 토지 파트 표2 거주기간 공제율에 더했다(§98의2 특칙이 공제액을 덮어쓴 경우는 제외 — 토지 파트 공제율이 쓰이지 않는다).
   //   토지에만 특칙을 적용한 1세대1주택은 그 개월이 표2 대상 판정(건물분)에 여전히 쓰일 수 있다 — echo `eligibility`가 가른다.
   const landPriorNotice = lthd982Applied && lthd982Echo?.outcome !== "land_table2_holding" ? undefined : landPartPriorResidenceNotice(exemptionJudgeInput, a.splitDetail);
@@ -271,7 +275,7 @@ export function applyLthd982AndPushSteps(a: Lthd982StepArgs): Lthd982StepResult 
   if (spouseMayIncrease && (meetsTable2Residence || !giftTable2Notice))
     a.warnings.push(spouseResidenceBlankTextOf(exemptionJudgeInput));
 
-  return { longTermHoldingDeduction, longTermHoldingRate, lthd982Echo, rental97LthdDetail };
+  return { longTermHoldingDeduction, longTermHoldingRate, lthd982Echo, rental97LthdDetail, lthdAppliedTable };
 }
 
 /**
@@ -284,10 +288,11 @@ export function surchargeExcessLandLthdNotice(deduction: number, transferDate?: 
     (clause4
       ? `다주택 중과 대상 주택이라 주택과 배율 이내 부수토지에는 장기거주 소득공제를 적용하지 않았습니다(${TRANSFER_AMENDMENT_2027.LTHD_EXCLUSION_SURCHARGE} — §104⑦ 각 호 자산). `
       : "다주택 중과 대상 주택이라 주택과 배율 이내 부수토지에는 장기보유특별공제를 적용하지 않았습니다(소득세법 §95② 괄호 — §104⑦ 각 호 자산). ") +
-    `배율 초과 토지분은 비사업용 토지(§104의3①5호)로 보아 비사업용 토지 세율(§104①8호)과 장기보유특별공제 표1을 적용했습니다(공제 ${deduction.toLocaleString("ko-KR")}원). ` +
-    (clause4
-      ? `2028.1.1. 이후 양도하는 비사업용 토지는 개정 규정(${TRANSFER_AMENDMENT_2027.LTHD_EXCLUSION} — 비사업용 토지)이 공제를 배제하지만 이 계산에는 반영하지 않아 종전 표1로 계산했으므로 확인 필요합니다. `
-      : "") +
+    (clause4 && deduction === 0
+      ? `배율 초과 토지분은 비사업용 토지(§104의3①5호)로 보아 비사업용 토지 세율(§104①8호)을 적용하고 장기보유 소득공제를 적용하지 않았습니다(${TRANSFER_AMENDMENT_2027.LTHD_EXCLUSION_NBL}). `
+      : clause4
+        ? `배율 초과 토지분은 비사업용 토지로 보지 않는 토지라 장기보유 소득공제를 적용했습니다(공제 ${deduction.toLocaleString("ko-KR")}원). `
+        : `배율 초과 토지분은 비사업용 토지(§104의3①5호)로 보아 비사업용 토지 세율(§104①8호)과 장기보유특별공제 표1을 적용했습니다(공제 ${deduction.toLocaleString("ko-KR")}원). `) +
     "중과 주택의 배율 초과 토지분을 정면으로 다룬 해석은 확인하지 못해 확인 필요합니다."
   );
 }

@@ -25,6 +25,7 @@
 
 import type { ExitTaxHoldingForm, StockTransferFormData } from "@/lib/stores/calc-wizard-stock-store";
 import type { StockValidationError } from "./stock-transfer-tax-validate";
+import { STOCK_EXIT_TAX_2027 } from "@/lib/tax-engine/legal-codes/stock-exit-tax-2027";
 import { isExitTaxFrom2027 } from "@/lib/tax-engine/data/exit-tax-2027-era";
 import { isExitTaxBeforeEnactment } from "@/lib/tax-engine/data/exit-tax-rate-era";
 import { isForeignValuationMode } from "@/lib/tax-engine/stock-transfer/exit-tax-fx";
@@ -340,7 +341,7 @@ export function validateStep2ExitTax(form: StockTransferFormData): StockValidati
 
 /**
  * Step 3 국외전출세 검증
- * - 납부유예 선택 시 사유 필수
+ * - 납부유예 선택 시 옛 사유 값(other_10yr)은 다시 고르게 한다
  * - 경정청구 입력 시 실양도 단가 필수
  * - 외국납부세액 입력 시 양식 검증
  */
@@ -351,17 +352,16 @@ export function validateStep3ExitTax(form: StockTransferFormData): StockValidati
   const actualInfo = previewExitTaxActualMode(form);
   const globalActual = actualInfo.mode === "global";
 
-  // 납부유예 사유 — deferralRequested=true 시 사유 "none" 아닌 값 필수
-  // (3중 패턴 default: "none" — "none"은 납부유예 미신청 상태이므로 신청 시 변경 필요)
+  // 납부유예 사유 — "none"은 「그 밖의 경우(5년)」라 허용한다(⑫도 같다 — `exit-tax-deferral-reason-zod.anchor.test.ts`).
+  // 꺼져 있으면 사유 칸이 보이지 않으므로 막지 않는다(④가 none을 보낸다).
   if (form.etDeferralRequested) {
-    const reason = form.etDeferralReason || "none";
-    // deferralReason은 사유 분류용 — 기본 5년("none") 포함 모든 값 허용
-    // → 사유 선택 없어도 기본 5년으로 유예 가능(§118의16② 「5년(… 10년)」).
-    //
-    // ⚠️ 종전 주석은 「Zod도 동일 허용」이라고 **단언**했는데 **틀렸다** — Zod 는 `"none"`을
-    //    거부해 토글을 켜면 계산이 실패했다. 확인되지 않은 단언이 주석으로 굳으면 그 갭을
-    //    아무도 다시 보지 않는다. 지금은 양쪽 다 허용하고 anchor 가 고정한다
-    //    (`__tests__/api/exit-tax-deferral-reason-zod.anchor.test.ts`).
+    if (form.etDeferralReason === "other_10yr") {
+      errors.push({
+        field: "etDeferralReason",
+        message: `납부유예 사유를 다시 고르세요 — 10년 유예는 유학만 해당합니다 (${STOCK_EXIT_TAX_2027.DEFERRAL_STUDY_ABROAD_178_12_2})`,
+        severity: "error",
+      });
+    }
 
     // 경정청구: 실양도일 입력 시 실양도 단가 필수
     if (globalActual && form.etActualTransferDate && !isEmpty(form.etActualTransferDate)) {
@@ -403,9 +403,6 @@ export function validateStep3ExitTax(form: StockTransferFormData): StockValidati
             },
       );
     }
-
-    // 미사용 변수 경고 방지
-    void reason;
   }
 
   // 외국납부세액 (§118의13) — 토글이 꺼져 있으면 검증하지 않는다(API 변환도 body 에서 제외).

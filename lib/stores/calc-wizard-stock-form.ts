@@ -105,6 +105,7 @@ export function createInitialStockFormData(): StockTransferFormData {
     blockShareholderRealEstateRatio: "",
     blockShareholderOwnershipRatio: "",
     aggregationFirstTransferDate: "",
+    blockShareholderCrossingDate: "",
     priorMajorShareholderTax: "",
     blockShareholderSourceIds: [],
     priorTransferPrice: "",
@@ -135,6 +136,7 @@ export function createInitialStockFormData(): StockTransferFormData {
     exitTaxReentryDepartureDate: "",
     exitTaxReentryEntryDate: "",
     exitTaxReentryPricePerShare: "",
+    exitTaxReentryStudyAbroad: "",
     // 과세받은 증여재산가액 가산·차감 (영 §163⑩1호)
     taxedGiftOn: false,
     taxedGiftProvision: "",

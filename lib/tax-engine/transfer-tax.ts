@@ -661,6 +661,7 @@ function calculateTransferTaxCore(
     fbLthdDetail,
     // 짝 부수토지 카드가 받는 표2 「1주택」 축 echo(S08-5 — `toHouseVerdict`) — L-3 게이트와 같은 술어.
     lthdTable2OneHouseAxis: resolveLthdTable2OneHouseAxis(lthdHouseInput, deemedOneHouseBy155),
+    lthdAppliedTable: lthd982.lthdAppliedTable,
     surchargeEcho: surchargeApplication,
     new994Detail,
     unsold989Detail,

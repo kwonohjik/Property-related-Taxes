@@ -31,9 +31,12 @@ import {
   generalBasicDeductionOf,
   resolveOutsideBasicDeduction,
   savedBasicDeductionUsed,
+  selectOtherAssetItems,
   BASIC_DEDUCTION_LIMIT,
+  type CrossCandidate,
 } from "@/lib/calc/cross-104-5-history";
 import { CandidatePicker } from "./CandidatePicker";
+import { OtherAssetItemPicker } from "./OtherAssetItemPicker";
 import { OutsideBasicDeductionCard } from "./OutsideBasicDeductionCard";
 import { AllocationResultCard } from "./AllocationResultCard";
 import { Row } from "./Row";
@@ -55,7 +58,7 @@ const won = (n: number) => n.toLocaleString("ko-KR");
 
 /** 재계산으로 얻은 결과 — 이력 대신 이것을 쓴다 */
 interface Recalced {
-  /** 원본 이력 id — 다른 이력을 고르면 버린다 */
+  /** 원본 이력 id */
   recordId: string;
   side: CrossSide;
   /** 감면 재판정용(X-3) — 구 이력에는 없던 값이 드러날 수 있다 */
@@ -65,6 +68,14 @@ interface Recalced {
   raw: Record<string, unknown>;
 }
 
+/** 다종목 이력에서 고른 기타자산 종목 순번 — 바꾼 적이 없으면 전부(소득세법 §104⑤) */
+const pickedOf = (c: CrossCandidate, picked: Record<string, number[]>) =>
+  picked[c.record.id] ?? (c.items ?? []).map((i) => i.index);
+
+/** 계산에 넘길 기타자산 이력 — 다종목이면 고른 종목만 남긴 사본 */
+const oaRecordOf = (c: CrossCandidate, picked: Record<string, number[]>) =>
+  c.items ? selectOtherAssetItems(c.record, pickedOf(c, picked)) : c.record;
+
 export default function Cross1045Client() {
   const [records, setRecords] = useState<CalculationRecord[] | null>(null);
   const [year, setYear] = useState<number | null>(null);
@@ -73,9 +84,12 @@ export default function Cross1045Client() {
   const [result, setResult] = useState<CrossCalcResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  // C-3d — 재계산 결과·상태. 다른 이력을 고르면 버린다(`recordId`로 식별).
-  const [recalcedRe, setRecalcedRe] = useState<Recalced | null>(null);
-  const [recalcedOa, setRecalcedOa] = useState<Recalced | null>(null);
+  // C-3d — 이력 id별 재계산 결과·상태. 여러 이력을 다시 계산한 뒤 어느 것을 골라도 쓸 수 있다.
+  const [recalced, setRecalced] = useState<Record<string, Recalced>>({});
+  const recalcedRe = (reId && recalced[reId]) || null;
+  const recalcedOa = (oaId && recalced[oaId]) || null;
+  /** 다종목 이력의 종목 선택 — 이력 id별 */
+  const [pickedItems, setPickedItems] = useState<Record<string, number[]>>({});
   const [recalcState, setRecalcState] = useState<
     Record<string, "idle" | "loading" | "done" | { error: string }>
   >({});
@@ -109,6 +123,7 @@ export default function Cross1045Client() {
 
   const rePick = reOfYear.find((c) => c.record.id === reId) ?? null;
   const oaPick = oaOfYear.find((c) => c.record.id === oaId) ?? null;
+  const oaRecord = useMemo(() => (oaPick ? oaRecordOf(oaPick, pickedItems) : null), [oaPick, pickedItems]);
 
   /** 재계산 결과가 있으면 그것을, 없으면 이력에서 뽑은 값을 쓴다 */
   const reSide: CrossSide | null =
@@ -118,22 +133,23 @@ export default function Cross1045Client() {
 
   /** 두 계산의 일반 기본공제와, 저장된 기사용 칸으로 가른 「두 계산 밖에서 이미 쓴 금액」 */
   const basic = useMemo(() => {
-    if (!rePick || !oaPick) return null;
+    if (!rePick || !oaPick || !oaRecord) return null;
     const re = generalBasicDeductionOf(recalcedRe?.recordId === reId ? recalcedRe.raw : rePick.record.resultData);
     const oa = generalBasicDeductionOf(recalcedOa?.recordId === oaId ? recalcedOa.raw : oaPick.record.resultData);
     const outside = resolveOutsideBasicDeduction({
-      saved: savedBasicDeductionUsed(rePick.record, oaPick.record),
+      saved: savedBasicDeductionUsed(rePick.record, oaRecord),
       realEstateGeneral: re,
       otherAssetGeneral: oa,
     });
     return { re, oa, outside };
-  }, [rePick, oaPick, recalcedRe, recalcedOa, reId, oaId]);
+  }, [rePick, oaPick, oaRecord, recalcedRe, recalcedOa, reId, oaId]);
 
   /** 사용자가 고친 「밖에서 쓴 금액」 — 고른 두 이력에만 붙는다(다른 조합을 고르면 그 조합의 저장값으로 채운다) */
-  const [outsideEdit, setOutsideEdit] = useState<{ pair: string; value: string } | null>(null);
-  const pair = `${reId}:${oaId}`;
+  const [outsideEdit, setOutsideEdit] = useState<{ reId: string | null; oaId: string | null; value: string } | null>(null);
   const outsideValue =
-    outsideEdit?.pair === pair ? outsideEdit.value : basic?.outside.consistent ? String(basic.outside.used) : "";
+    outsideEdit?.reId === reId && outsideEdit.oaId === oaId
+      ? outsideEdit.value
+      : basic?.outside.consistent ? String(basic.outside.used) : "";
   const outsideAmount = outsideValue === "" ? null : parseAmount(outsideValue);
   /** 통산·배분은 이 값이 정해져야 돈다 */
   const outsideReady = outsideAmount !== null && outsideAmount <= BASIC_DEDUCTION_LIMIT;
@@ -227,24 +243,26 @@ export default function Cross1045Client() {
           const raw = (await recalcRealEstate(record)) as unknown as Record<string, unknown>;
           const ex = extractRealEstateSide(raw);
           if (!ex.ok) throw new Error(ex.reason);
-          setRecalcedRe({
+          const done: Recalced = {
             recordId: record.id,
             side: ex.side,
             reductionAmount: typeof raw.reductionAmount === "number" ? raw.reductionAmount : 0,
             previousClause2Tax: prevClause2,
             raw,
-          });
+          };
+          setRecalced((s) => ({ ...s, [record.id]: done }));
         } else {
           const raw = (await recalcOtherAsset(record)) as unknown as Record<string, unknown>;
           const ex = extractOtherAssetSide(raw);
           if (!ex.ok) throw new Error(ex.reason);
-          setRecalcedOa({
+          const done: Recalced = {
             recordId: record.id,
             side: ex.side,
             reductionAmount: 0, // 주식 결과에는 감면 필드가 없다(계획서 U-4)
-            previousClause2Tax: prevClause2,
+            previousClause2Tax: prevClause2, // 다종목 합산 결과에는 그 값이 없어 null
             raw,
-          });
+          };
+          setRecalced((s) => ({ ...s, [record.id]: done }));
         }
         setRecalcState((s) => ({ ...s, [record.id]: "done" }));
         setResult(null);
@@ -259,9 +277,23 @@ export default function Cross1045Client() {
     [],
   );
 
-  /** 기본공제 배분 2안을 계산해 유리한 쪽 채택(C-3d-2) */
+  /** 다종목 이력의 종목 선택을 바꾸면 그 이력으로 낸 결과를 모두 버린다 */
+  const changeItems = (id: string, indices: number[]) => {
+    setPickedItems((s) => ({ ...s, [id]: indices }));
+    setRecalced((s) => Object.fromEntries(Object.entries(s).filter(([key]) => key !== id)));
+    setRecalcState((s) => ({ ...s, [id]: "idle" }));
+    // 그 이력에 적어 둔 「밖에서 쓴 금액」도 버린다 — 지금 고르지 않은 이력이어도 나중에 되살아나지 않게
+    setOutsideEdit((e) => (e?.oaId === id ? null : e));
+    if (oaId !== id) return;
+    setOaId(null);
+    setResult(null);
+    setAllocation(null);
+    setError(null);
+  };
+
+  /** 기본공제 배분 2안을 계산해 산출세액이 작은 쪽 채택(C-3d-2) */
   const runAllocation = useCallback(async () => {
-    if (!rePick || !oaPick || year === null || outsideAmount === null || !outsideReady) return;
+    if (!rePick || !oaRecord || year === null || outsideAmount === null || !outsideReady) return;
     setLoading(true);
     setError(null);
     setResult(null);
@@ -269,7 +301,7 @@ export default function Cross1045Client() {
     try {
       const outcome = await pickBestAllocation({
         realEstateRecord: rePick.record,
-        otherAssetRecord: oaPick.record,
+        otherAssetRecord: oaRecord,
         taxYear: year,
         outsideUsed: outsideAmount,
       });
@@ -290,7 +322,7 @@ export default function Cross1045Client() {
     } finally {
       setLoading(false);
     }
-  }, [rePick, oaPick, year, outsideAmount, outsideReady]);
+  }, [rePick, oaRecord, year, outsideAmount, outsideReady]);
 
   if (records === null) {
     return <div className="p-6 text-sm text-muted-foreground">이력을 불러오는 중…</div>;
@@ -393,10 +425,24 @@ export default function Cross1045Client() {
                 recalcState={recalcState}
                 onRecalc={(id) => {
                   const c = oaOfYear.find((x) => x.record.id === id);
-                  if (c) void doRecalc("oa", c.record);
+                  if (c) void doRecalc("oa", oaRecordOf(c, pickedItems));
                 }}
-                // 주식은 저장된 폼을 그대로 다시 태우면 되므로 항상 가능하다.
-                canRecalc={() => ({ ok: true })}
+                // 단건은 저장된 폼으로, 다종목은 고른 기타자산 종목만으로 다시 계산한다.
+                canRecalc={(c) =>
+                  c.items && pickedOf(c, pickedItems).length === 0
+                    ? { ok: false, reason: "기타자산 종목을 하나 이상 고르세요." }
+                    : { ok: true }
+                }
+                renderExtra={(c) =>
+                  c.items && (
+                    <OtherAssetItemPicker
+                      items={c.items}
+                      selected={pickedOf(c, pickedItems)}
+                      disabled={loading || recalcState[c.record.id] === "loading"}
+                      onChange={(indices) => changeItems(c.record.id, indices)}
+                    />
+                  )
+                }
               />
             </>
           )}
@@ -444,7 +490,7 @@ export default function Cross1045Client() {
                 {allocation.crossLoss.assets.map((a) => (
                   <Row
                     key={`${a.source}:${a.id}`}
-                    label={`${a.source === "real_estate" ? "부동산" : "기타자산"} · ${a.label}`}
+                    label={a.source === "real_estate" ? `부동산 · ${a.label}` : a.label}
                     value={
                       a.absorbed > 0
                         ? `${won(a.income)} → ${won(a.incomeAfterOffset)} (차손 ${won(a.absorbed)} 공제)`
@@ -478,7 +524,7 @@ export default function Cross1045Client() {
               value={outsideValue}
               disabled={loading}
               onChange={(value) => {
-                setOutsideEdit({ pair, value });
+                setOutsideEdit({ reId, oaId, value });
                 if (allocation) {
                   setAllocation(null);
                   setResult(null);
@@ -500,7 +546,7 @@ export default function Cross1045Client() {
               </p>
               <p className="text-caption text-muted-foreground">
                 아래 「합산 계산」은 저장된 값을 그대로 쓰므로 이 중복이 남습니다. 기본공제를 한쪽에
-                몰아준 <strong>두 경우를 각각 계산해 유리한 쪽</strong>을 쓰려면 아래 버튼을 눌러
+                몰아준 <strong>두 경우를 각각 계산해 산출세액이 작은 쪽</strong>을 쓰려면 아래 버튼을 눌러
                 주세요. <strong>부분 배분</strong>(예: 100만원 + 150만원)은 비교하지 않습니다.
               </p>
               <div className="pt-1">
@@ -588,7 +634,17 @@ export function CrossResult({ result, realEstateResult }: { result: CrossCalcRes
           />
           <Row label="2호 — 각 호별로 합산한 산출세액" value={won(result.clause2Tax)} strong={!applied1} />
           <div className="border-t border-violet-300/60 pt-1" />
-          <Row label="채택" value={`${applied1 ? "1호" : "2호"} · ${won(result.calculatedTax)}`} strong />
+          <Row
+            label="채택"
+            value={`${applied1 ? "1호" : "2호"} · ${won(applied1 ? result.clause1Tax : result.clause2Tax)}`}
+            strong
+          />
+          {(result.clause168_2Deducted ?? 0) > 0 && (
+            <>
+              <Row label="대주주로서 납부한 세액 차감 (영 §168②)" value={`-${won(result.clause168_2Deducted ?? 0)}`} />
+              <Row label="산출세액 (영 §168② 차감 후 · 10원 미만 절사)" value={won(result.calculatedTax)} strong />
+            </>
+          )}
         </dl>
       </div>
 

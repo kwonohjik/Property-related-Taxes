@@ -68,7 +68,8 @@ function mixedPartRateKey(p: MixedUseRatePart, brackets: TaxBracket[]): string {
   const addon = p.surchargeAddon ?? 0;
   const progressive = calculateProgressiveTax(base, brackets);
   // §104⑧ 완화 주택은 2027년 3주택 +10%p처럼 비사업용 토지와 가산율이 같을 수 있다 — 호가 다르면 표도 다르다(`loss-offset-rate-key.ts` 규약 1).
-  const progKey = p.surchargeRelief ? `prog:${addon}:relief` : `prog:${addon}`;
+  // 2028.1.1. 이후 비사업용(+20%p)은 2주택 중과(+20%p)와도 가산율이 같다 — 같은 이유로 호 표지를 붙인다.
+  const progKey = p.surchargeRelief ? `prog:${addon}:relief` : p.kind === "non_business_land" ? `prog:${addon}:nbl` : `prog:${addon}`;
   if (addon > 0) {
     const surcharged = progressive + applyRate(base, addon);
     if (st === null) return progKey;

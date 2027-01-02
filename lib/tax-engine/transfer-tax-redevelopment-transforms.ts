@@ -535,6 +535,7 @@ function pushRightNoLthdStep(steps: CalculationStep[], label: string, gain: numb
   if (gain <= 0) return; // 대상 부존재 분기 skip
   steps.push({
     label,
+    stepKey: "lthd_branch",
     formula: `양도차익 ${gain.toLocaleString("ko-KR")} — 장기보유특별공제 대상 아님 (조합원입주권은 관리처분계획 인가 전 토지·건물분 양도차익만 공제)`,
     amount: 0,
     legalBasis: REDEVELOPMENT.LTHD_RIGHT_GAIN_LIMIT,
@@ -554,6 +555,7 @@ function pushLthdStep(steps: CalculationStep[], label: string, b: RedevelopmentB
   const rateBasis = b.rental973Lthd ? (b.rental973Lthd.nonRentalGain > 0 ? b.rental973Lthd.baseRateBasis : undefined) : b.lthdRateBasis;
   steps.push({
     label,
+    stepKey: "lthd_branch",
     formula: `${rentalExpr ? `${netted ? `${base} 중 ` : ""}${rentalExpr}` : `${base} × ${Math.round(b.lthdRate * 100)}%`} (${holding})${rateBasis ? ` — ${rateBasis}` : ""}`,
     amount: b.lthd,
     legalBasis: REDEVELOPMENT.LTHD_PERIOD,

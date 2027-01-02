@@ -125,6 +125,8 @@ describe("SimultaneousGiftCard — 추가 건 중첩 체크리스트에 합집�
         mainDonor="father"
         earlierSubs={[]}
         mainGiftDate="2025-01-15"
+        donee={main}
+        onDoneeChange={noop}
         specialExclusionPriors={giftFormSpecialExclusionPriors(main)}
         onChange={noop}
         onDelete={noop}

@@ -36,6 +36,7 @@ import type { TransferTaxInput } from "./types/transfer.types";
 import type { SplitGainResult } from "./types/transfer-split-gain.types";
 import { calcLongTermRate } from "./transfer-tax-mixed-use-inheritance";
 import { applyRate } from "./tax-utils";
+import { excludesExcessLandLthd } from "./data/nbl-surcharge-rate-history";
 
 /** 두 파트의 장특 규칙이 갈리는가 — 부분 비사업용 + (2016.1.1. 전 양도 | 2016년 양도·2016.1.1. 이전 취득). */
 export function lthdRulesDifferByNblPart(input: TransferTaxInput): boolean {
@@ -132,10 +133,12 @@ export function applyExcessLandPartLthd(splitDetail: SplitGainResult | undefined
   const nb = splitDetail?.nonBusinessLandPart;
   if (!nb) return 0;
   const nbTaxableGain = nb.taxableGainAfterProration ?? nb.gain;
-  const nbRate = calcLongTermRate(nb.holdingYears, 0, false, false, transferDate); // 표1 — 정본 위임(3년 가드 내장)
+  // 표1 — 정본 위임(3년 가드 내장). 2028.1.1. 이후 비사업용 토지는 배제(§95④3호) — 비사업용으로 보지 않는 초과분은 유지한다.
+  const nbRate = excludesExcessLandLthd(transferDate, nb.deemedBusiness) ? 0 : calcLongTermRate(nb.holdingYears, 0, false, false, transferDate);
   const nbDed = applyRate(Math.max(nbTaxableGain, 0), nbRate);
   nb.taxableGainAfterProration = nbTaxableGain;
   nb.longTermRate = nbRate;
+  if (excludesExcessLandLthd(transferDate, nb.deemedBusiness)) nb.lthdExcluded2028 = true;
   nb.longTermDeduction = nbDed;
   return nbDed;
 }

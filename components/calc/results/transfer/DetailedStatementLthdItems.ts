@@ -37,7 +37,9 @@ import {
 } from "./FilingFormTableHelpers";
 import { buildLthFormula } from "./DetailedStatementFormulaBuilders";
 import { lthdConversionFormulaTail, lthdConversionRowNote } from "./lthd-conversion-display";
-import { findStepByLabel, buildPerAssetWithFormula } from "./DetailedStatementHelpers";
+import { buildPerAssetWithFormula } from "./DetailedStatementHelpers";
+import { findTransferStep } from "@/lib/tax-engine/transfer-step-key";
+import { LTHD_ANY_KEYS } from "@/lib/tax-engine/transfer-step-key";
 import type { StatementItem } from "./DetailedStatementConfig";
 
 interface LthdItemsArgs {
@@ -123,7 +125,7 @@ export function setLongTermDeductionItems(
    * (`DetailedStatementRedevOverrides.ts`)를 따로 쓰는데 그것은 합산 경로에서 돌지 않는다(`DetailedStatementLateStages.ts` `!isAggregate`).
    */
   const onlyAsset = isAggregate && properties.length === 1 && !properties[0].redevelopmentDetail ? properties[0] : undefined;
-  const lthStep = findStepByLabel(onlyAsset?.steps, "장기보유") ?? findStepByLabel(result.steps, "장기보유");
+  const lthStep = findTransferStep(onlyAsset?.steps, LTHD_ANY_KEYS) ?? findTransferStep(result.steps, LTHD_ANY_KEYS);
   const pct = (r: number | undefined) => `${((r ?? 0) * 100).toFixed(0)}%`;
   items.set("ltDeduction", {
     label: lthdDeductionName(transferDate),
@@ -178,8 +180,8 @@ export function setLongTermDeductionItems(
   const aggTableMixed = groups.size > 0 && !aggUniform;
   const useTable2 =
     lthdAssets.length > 0
-      ? groups.has(LTHD_TABLE_GROUP_LABEL.one_house_table2) || (aggTableMixed && lthdAssets.some((p) => isTable2Applied(withLthdPartSteps(p), false)))
-      : isTable2Applied(result.steps, table2Fallback(result, residenceMs));
+      ? groups.has(LTHD_TABLE_GROUP_LABEL.one_house_table2) || (aggTableMixed && lthdAssets.some((p) => isTable2Applied(withLthdPartSteps(p), false, p.lthdAppliedTable)))
+      : isTable2Applied(result.steps, table2Fallback(result, residenceMs), result.lthdAppliedTable);
   const mixedTableNote = aggTableMixed
     ? `${groups.size > 1 ? "자산별 적용 표" : "적용 표"} — ${[...groups].map(([g, labels]) => `${g}: ${labels.join(", ")}`).join(" · ")}`
     : undefined;
@@ -221,7 +223,7 @@ export function setLongTermDeductionItems(
        *   0으로 눌렸다**. 엔진 신호가 있으면 그것이 우선인 것은 종전과 같다.
        */
       // 그 자산 결과의 sub-step(다건 어댑터 결과의 steps에는 자산별 장특 sub-step이 없다).
-      isTable2Applied(p.steps, rms >= 24),
+      isTable2Applied(p.steps, rms >= 24, p.lthdAppliedTable),
       transferDateOf(p.propertyId),
     );
   };
@@ -273,8 +275,8 @@ export function setLongTermDeductionItems(
   // sub-step 미발생 케이스(표1·차손 자산·겸용 합산 등)는 splitLtDeduction 가공값 fallback.
   // fallback 산식도 실제 값(연수·공제율·금액)을 인라인하고, 표1/표2 분기를 정확히 반영한다
   //   (splitLtDeduction: 표2는 거주분 직접 산정 후 보유분에 잔액 귀속, 표1은 보유분 전액·거주분 0).
-  const lthHoldingStep = findStepByLabel(result.steps, "보유 기간분 장특");
-  const lthResidenceStep = findStepByLabel(result.steps, "거주 기간분 장특");
+  const lthHoldingStep = findTransferStep(result.steps, "lthd_holding");
+  const lthResidenceStep = findTransferStep(result.steps, "lthd_residence");
   // 조특법 §98의2 특칙(표2 보유기간별 공제율 단독) — 엔진이 보유·거주 sub-step을 내지 않아 아래 fallback이 「표1」 문구로 떨어졌다.
   // 단건만 본다(다건은 자산별 합계 행 경로). 1세대1주택 표2 유지·§97의3 유지 결과는 특칙 공제율을 쓰지 않으므로 제외한다.
   // 토지에만 특칙을 쓴 1세대1주택(`land_table2_holding`)은 엔진 sub-step이 토지·건물을 나눠 적는다 — 비고·근거만 덧붙인다.
@@ -521,8 +523,10 @@ export function setLongTermDeductionItems(
       items.set("ltNonBusinessPart", {
         label: " 비사업용 부수토지(배율·기준면적 초과) 장특",
         value: nbPart.longTermDeductionAmount,
-        formula: `비사업용 부수토지 양도차익 ${nbPart.transferGain.toLocaleString("ko-KR")} × 표1 ${pct(nbPart.longTermDeductionRate)} = ${nbPart.longTermDeductionAmount.toLocaleString("ko-KR")} (거주기간 공제 없음)`,
-        legalBasis: "소득세법 §95② 표1",
+        formula: nbPart.lthdExcluded2028
+          ? `0 (비사업용 토지 — 2028.1.1. 이후 양도분은 공제 배제)`
+          : `비사업용 부수토지 양도차익 ${nbPart.transferGain.toLocaleString("ko-KR")} × 표1 ${pct(nbPart.longTermDeductionRate)} = ${nbPart.longTermDeductionAmount.toLocaleString("ko-KR")} (거주기간 공제 없음)`,
+        legalBasis: nbPart.lthdExcluded2028 ? "소득세법 §95 ④3호" : "소득세법 §95② 표1",
       });
     }
   } else {

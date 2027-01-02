@@ -54,22 +54,24 @@ describe("SR1225-27 중과 주택의 배율 초과분 장기보유특별공제",
     expect(step.formula).toContain("배율 초과 토지분 85,714,286 × 24% = 20,571,428");
   }, 30_000);
 
-  it("고지의 배제 근거는 산식과 같은 양도일 분기 — 2028.1.1. 이후는 §95④2호 + 개정 §95④(비사업용 토지 공제 배제) 미반영 확인 필요 · 2027년은 종전 그대로", async () => {
+  it("고지의 배제 근거는 산식과 같은 양도일 분기 — 2028.1.1. 이후는 §95④2호 + §95④3호(초과분 공제 배제) · 2027년은 종전 그대로", async () => {
     const notice = async (td: string) => {
       const x = await run(mk({ assets: [H()], n: 1, td, form: { filedFrom2027: "yes" } }));
       const step = (x.r.steps ?? []).find((s: J) => s.label === "장기보유특별공제");
       return { w: (x.r.warnings ?? []).filter((s: string) => s.includes("배율 초과 토지분은 비사업용 토지")), formula: String(step.formula), tax: taxOf(x) };
     };
     const y2028 = await notice("2028-06-10");
-    expect(y2028.tax).toBe(236_354_283);
+    // 주택분 221,131,427 + 초과분 85,714,286 × 24% − 5,760,000 + 85,714,286 × 20%(공제 0) = 31,954,285
+    expect(y2028.tax).toBe(253_085_712);
     expect(y2028.formula).toContain("소득세법 §95 ④2호");
     expect(y2028.w).toHaveLength(1);
     expect(y2028.w[0]).toContain("장기거주 소득공제를 적용하지 않았습니다(소득세법 §95 ④2호 — §104⑦ 각 호 자산)");
-    expect(y2028.w[0]).toContain("개정 규정(소득세법 §95 ④ — 비사업용 토지)이 공제를 배제하지만 이 계산에는 반영하지 않아 종전 표1로 계산했으므로 확인 필요");
+    expect(y2028.w[0]).toContain("장기보유 소득공제를 적용하지 않았습니다(소득세법 §95 ④3호)");
+    expect(y2028.w[0]).toContain("확인 필요");
     expect(y2028.w[0]).not.toContain("§95② 괄호");
     const y2027 = await notice("2027-06-10");
     expect(y2027.w).toHaveLength(1);
     expect(y2027.w[0]).toContain("(소득세법 §95② 괄호 — §104⑦ 각 호 자산)");
-    expect(y2027.w[0]).not.toContain("개정 규정");
+    expect(y2027.w[0]).not.toContain("§95 ④3호");
   }, 30_000);
 });

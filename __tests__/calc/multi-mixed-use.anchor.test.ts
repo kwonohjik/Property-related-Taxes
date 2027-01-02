@@ -20,6 +20,7 @@ import { MULTI_MIXED_USE_INPUT_REQUIRED_MESSAGE } from "@/lib/calc/multi-transfe
 import { buildMultiItemPayload } from "@/lib/calc/multi-transfer-tax-api";
 import { validateMultiSupportedMode } from "@/lib/calc/multi-transfer-tax-validate";
 import { buildTransferTaxRequestBody } from "@/lib/calc/transfer-tax-api";
+import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
 import { HOUSE, LAND, MIX, MIX_BG, blockedFields, mkForm, type J } from "../api/_helpers/sr1225-mixed-forms";
 import { APT, redevForm } from "./_helpers/sr1225-redev-route";
 
@@ -99,6 +100,22 @@ describe("MX-3 연간 합산 2건 = 함께 양도(같은 날)", () => {
     const bundled = { ...f, assets: [own, land], contractTotalPrice: "2100000000" };
     const landOnly = mkForm({ houses: [], assets: [land], form: { isOneHousehold: false, householdHousingCount: "0" } });
     expect(money(await multi([f, landOnly]))).toEqual(money(await single(bundled)));
+  });
+});
+
+describe("MX-3b 일반건물과 겸용주택이 함께 있는 신고(V-4)", () => {
+  const gb = (o: J = {}): J => ({
+    ...makeDefaultAsset(2), assetId: "B", addressJibun: "서울특별시 강남구 역삼동 77-7", assetKind: "general_building", acquisitionCause: "purchase", acquisitionDate: "2015-03-01", gbBuildingAcquisitionCause: "purchase",
+    gbLandArea: "100", gbBuildingArea: "200", gbBuildingFootprintArea: "50", gbZoneType: "general_residential", gbTransferLandPricePerSqm: "2000000", gbTransferBuildingValue: "200000000",
+    gbAcqLandPricePerSqm: "1000000", gbAcqBuildingValue: "100000000", actualSalePrice: "1000000000", fixedAcquisitionPrice: "600000000", ...o,
+  });
+  const GBS: [string, J][] = [["기본", gb()], ["배율 초과 토지", gb({ gbBuildingFootprintArea: "10", gbLandArea: "400" })], ["차손", gb({ fixedAcquisitionPrice: "1500000000" })]];
+  const gbForm = (a: J) => mkForm({ houses: [], assets: [a], form: { isOneHousehold: false, householdHousingCount: "0" } });
+  it.each([SAMPLES[0], SAMPLES[1], SAMPLES[3]].flatMap(([mn, f]) => GBS.map(([gn, g]) => [`${mn} + 일반건물 ${gn}`, f, g] as [string, J, J])))("%s — 함께 양도와 같고 입력 순서와 무관하다", async (_n, f, g) => {
+    const bundled = { ...f, assets: [{ ...f.assets[0], assetId: "A" }, g], contractTotalPrice: "3000000000" };
+    const r = money(await multi([f, gbForm(g)]));
+    expect(r).toEqual(money(await single(bundled)));
+    expect(money(await multi([gbForm(g), f]))).toEqual(r);
   });
 });
 

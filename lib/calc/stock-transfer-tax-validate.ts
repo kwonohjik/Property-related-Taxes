@@ -42,11 +42,13 @@ import { validateStockRelatedPartyFiling } from "./stock-transfer-tax-validate-r
 import { facilityStepErrors } from "./stock-transfer-tax-validate-facility";
 import { isFacilityRightForm } from "./stock-facility-right-form";
 import { judgeSplitSalePeriods, splitSalePeriodMessage, splitSalePeriodFacts } from "./stock-split-sale-period-gate";
+import { stockFormPreliminaryDeadline } from "./stock-form-deadline";
 import { stockLateFilingWithinDeadlineErrors } from "./stock-late-filing-validate";
 import { stockManualPenaltyErrors } from "./stock-manual-penalty-validate";
 import { buildStockTransferApiBody } from "./stock-transfer-tax-api";
 import { stockCarryoverUnitLimitMessage } from "@/lib/api/stock-carryover-unit-limit";
 import { MAX_CARRYOVER_UNITS } from "@/lib/tax-engine/stock-transfer/stock-carryover-units";
+import { EXIT_TAX_AGGREGATE_BLOCK_MESSAGE } from "./stock-exit-tax-aggregate-block";
 
 export interface StockValidationError {
   field: string;
@@ -70,9 +72,18 @@ function amountOf(s: string | undefined): number {
 
 /**
  * Step 1 검증 — 시장·대주주·취득원인·일자·수량
+ *
+ * @param savedItems 다종목의 확정 종목 — 국외전출세와 함께 계산할 수 없어 시장을 고른 단계에서 막는다.
  */
-export function validateStep1(form: StockTransferFormData): StockValidationError[] {
+export function validateStep1(
+  form: StockTransferFormData,
+  savedItems: StockTransferFormData[] = [],
+): StockValidationError[] {
   const errors: StockValidationError[] = [];
+
+  if (form.marketType === "exit_tax" && savedItems.length > 0) {
+    errors.push({ field: "marketType", message: EXIT_TAX_AGGREGATE_BLOCK_MESSAGE, severity: "error" });
+  }
 
   // 종목명 필수 (저장·이력·신고서 표시용 메타데이터)
   if (isEmpty(form.securityName)) {
@@ -183,7 +194,7 @@ function validateStep3Own(form: StockTransferFormData): StockValidationError[] {
 
   // 분할 매도 건이 예정신고 기간(§105①)을 넘는가 — 신고 유형 칸에서 고친다(Step1 은 연도·대주주 축)
   if (!isFacility && form.lotsMode === "split") {
-    for (const v of judgeSplitSalePeriods(splitSalePeriodFacts(form))) {
+    for (const v of judgeSplitSalePeriods(splitSalePeriodFacts(form, stockFormPreliminaryDeadline(form)?.clause))) {
       if (v.code !== "preliminary_period") continue;
       errors.push({ field: "filingType", message: splitSalePeriodMessage(v), severity: "error" });
     }
@@ -234,7 +245,7 @@ export function validateAllSteps(
   savedItems: StockTransferFormData[] = [],
 ): StockValidationError[] {
   return [
-    ...validateStep1(form),
+    ...validateStep1(form, savedItems),
     ...validateStep2(form),
     ...validateStep3(form, savedItems),
   ];
@@ -264,17 +275,24 @@ export function validateFilingItems(
   forms: StockTransferFormData[],
 ): StockValidationError[] {
   const errors: StockValidationError[] = [];
+  const labelOf = (form: StockTransferFormData, i: number) =>
+    form.securityName?.trim() ? `${i + 1}번째 종목 「${form.securityName.trim()}」` : `${i + 1}번째 종목`;
+  const exitIndex = forms.length >= 2 ? forms.findIndex((f) => f.marketType === "exit_tax") : -1;
+  if (exitIndex >= 0) {
+    errors.push({
+      field: "marketType",
+      message: `${labelOf(forms[exitIndex], exitIndex)}: ${EXIT_TAX_AGGREGATE_BLOCK_MESSAGE}`,
+      severity: "error",
+    });
+  }
   forms.forEach((form, i) => {
     const first = [...validateStep1(form), ...validateStep2(form), ...validateStep3Own(form)].find(
       (e) => e.severity === "error",
     );
     if (!first) return;
-    const label = form.securityName?.trim()
-      ? `${i + 1}번째 종목 「${form.securityName.trim()}」`
-      : `${i + 1}번째 종목`;
     errors.push({
       field: first.field,
-      message: `${label}: ${first.message}`,
+      message: `${labelOf(form, i)}: ${first.message}`,
       severity: "error",
     });
   });
@@ -337,7 +355,7 @@ export function validateStepByIndex(
   savedItems: StockTransferFormData[] = [],
 ): StockValidationError[] {
   switch (step) {
-    case 0: return validateStep1(form);
+    case 0: return validateStep1(form, savedItems);
     case 1: return validateStep2(form);
     case 2: return validateStep3(form, savedItems);
     default: return [];

@@ -13,6 +13,7 @@
  *
  * 설계: docs/02-design/features/transfer-split-acq-result-display.engine.design.md §4
  */
+import { LTHD_EXCLUSION_LABEL } from "./legal-codes/transfer-lthd-exclusion";
 import { applyFairMarketRatio } from "./tax-utils";
 import { applyRateFraction } from "./tax-utils";
 import { lthdRemainderText } from "./lthd-same-piece";
@@ -546,6 +547,7 @@ function unsold982Reason(p: SplitPartResult): string {
 function partReason(p: SplitPartResult, a: SplitLthdDisplayArgs): string {
   const years = p.holdingYears;
   if (years < 3) return `보유 ${years}년 — 3년 미만은 공제 없음`;
+  if (p.longTermRate === 0) return LTHD_EXCLUSION_LABEL.non_business_land_2028; // 3년 이상 분리 파트의 0%는 §95④3호 배제뿐이다
   const total = pct(p.longTermRate);
   if (p.unsold982Lthd) return unsold982Reason(p);
   if (p.appurtenantLthd) return `${appurtenantCandidates(p, p.appurtenantLthd)} ${total}%`;
@@ -557,6 +559,8 @@ function partReason(p: SplitPartResult, a: SplitLthdDisplayArgs): string {
 }
 
 function nbReason(years: number, rate: number): string {
+  // 3년 이상인데 0%인 배율 초과분은 2028.1.1. 이후 §95④3호 배제다.
+  if (years >= 3 && rate === 0) return LTHD_EXCLUSION_LABEL.non_business_land_2028;
   return `표1 보유 ${years}년×2% = ${pct(rate)}%, 30% 한도`;
 }
 
@@ -591,8 +595,10 @@ function guardOk(a: Pick<SplitLthdDisplayArgs, "sd" | "longTermHoldingDeduction"
  * 파트 하나의 장특 산식(「= 공제액」까지) — 조특법 §97의3·§97의4를 적용한 파트는 두 항(임대기간 분·그 밖) 또는 가산율로 푼다.
  * 단건 step·다건 명세서 자산 행이 함께 쓴다(혼합율 하나로 적으면 산식이 공제액을 만들지 못한다).
  */
-export function splitPartLthdExpr(p: Pick<SplitPartResult, "gain" | "taxableGainAfterProration" | "longTermRate" | "longTermDeduction" | "rental97Lthd">): string {
-  const base = Math.max(p.taxableGainAfterProration ?? p.gain, 0);
+export function splitPartLthdExpr(p: Pick<SplitPartResult, "gain" | "taxableGainAfterProration" | "longTermRate" | "longTermDeduction" | "rental97Lthd" | "nblExcludedGain">): string {
+  const whole = Math.max(p.taxableGainAfterProration ?? p.gain, 0);
+  const base = whole - (p.nblExcludedGain ?? 0); // §95④3호 — 비사업용 몫은 공제 대상이 아니다
+  const baseText = p.nblExcludedGain ? `(${won(whole)} − 비사업용분 ${won(p.nblExcludedGain)})` : won(base);
   const r = p.rental97Lthd;
   if (r?.kind === "special") {
     const special = applyFairMarketRatio(r.rentalGain, r.rate);
@@ -606,7 +612,7 @@ export function splitPartLthdExpr(p: Pick<SplitPartResult, "gain" | "taxableGain
     );
   }
   const ratePct = pct(p.longTermRate) + (r?.kind === "additional" ? pct(r.rate) : 0);
-  return `${won(base)} × ${ratePct}%${lthdRemainderText(base, ratePct, p.longTermDeduction)} = ${won(p.longTermDeduction)}`;
+  return `${baseText} × ${ratePct}%${lthdRemainderText(base, ratePct, p.longTermDeduction)} = ${won(p.longTermDeduction)}`;
 }
 
 /** 「장특공제율」 칸 — 임대 특례를 적용한 파트는 율이 하나가 아니다. */

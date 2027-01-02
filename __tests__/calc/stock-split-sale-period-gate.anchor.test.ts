@@ -75,19 +75,19 @@ describe("PG-2 예정신고 반기", () => {
 describe("PG-3 기간 단위(§105①1호 달 · 2호 반기)", () => {
   const base = { saleDates: ["2026-04-10", "2026-05-10"], filingType: "preliminary" };
   it("기타자산 — 4월·5월은 다른 기간", () => {
-    const v = judgeSplitSalePeriods({ ...base, marketType: "other_asset" });
+    const v = judgeSplitSalePeriods({ ...base, clause: "105-1-1", marketType: "other_asset" });
     expect(v).toEqual([{ code: "preliminary_period", clause: "105-1-1", periods: ["2026년 4월", "2026년 5월"] }]);
     expect(splitSalePeriodMessage(v[0])).toContain("§105①1호");
   });
   it("주식 — 같은 상반기", () => {
-    expect(judgeSplitSalePeriods({ ...base, marketType: "unlisted" })).toEqual([]);
+    expect(judgeSplitSalePeriods({ ...base, clause: "105-1-2", marketType: "unlisted" })).toEqual([]);
   });
 });
 
 describe("PG-4 대주주 기준 변경일", () => {
   it("비상장 2020-03-10 + 2020-05-10 (2020-04-01 시총 15억 → 10억) → Step1 매도 칸 · ⑫ transferLots", () => {
     const f = reportedSplitForm({ ...OLD_LOTS, ...sales("2020-03-10", "2020-05-10"), priorYearEndDate: "2019-12-31", filingType: "final" });
-    expect(judgeSplitSalePeriods({ saleDates: ["2020-03-10", "2020-05-10"], marketType: "unlisted", filingType: "final" }))
+    expect(judgeSplitSalePeriods({ saleDates: ["2020-03-10", "2020-05-10"], clause: "105-1-2", marketType: "unlisted", filingType: "final" }))
       .toEqual([{ code: "major_threshold", boundary: "2020-04-01" }]);
     expect(ui(f)).toEqual(["step1:transferLots"]);
     expect(api(f)).toEqual(["transferLots"]);
@@ -98,7 +98,7 @@ describe("PG-4 대주주 기준 변경일", () => {
     expect(api(f)).toEqual([]);
   });
   it("기타자산은 대주주 임계 축이 없다", () => {
-    expect(judgeSplitSalePeriods({ saleDates: ["2020-03-10", "2020-05-10"], marketType: "other_asset", filingType: "final" })).toEqual([]);
+    expect(judgeSplitSalePeriods({ saleDates: ["2020-03-10", "2020-05-10"], clause: "105-1-1", marketType: "other_asset", filingType: "final" })).toEqual([]);
   });
 });
 
@@ -119,7 +119,7 @@ describe("PG-5 ⑧ ⇔ ⑫", () => {
 
 describe("PG-6 매도 1건", () => {
   it("분할 매도 1건 · 일자 미입력 lot 은 무시", () => {
-    expect(judgeSplitSalePeriods({ saleDates: ["2026-05-10", ""], marketType: "unlisted", filingType: "preliminary" })).toEqual([]);
+    expect(judgeSplitSalePeriods({ saleDates: ["2026-05-10", ""], clause: "105-1-2", marketType: "unlisted", filingType: "preliminary" })).toEqual([]);
     expect(ui(reportedSplitForm())).toEqual([]);
   });
 });

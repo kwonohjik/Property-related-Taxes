@@ -56,7 +56,7 @@ const MARKET_OPTIONS = [
   {
     value: "foreign_stock" as const,
     label: "해외주식",
-    description: "외국법인 발행 주식 (§94①3 다목 · 세율 §104①12호나목 20%)",
+    description: "외국법인 발행 주식, 내국법인 발행 해외상장 주식 (§94①3 다목 · 세율 §104①12호 — 20%, 내국 중소기업 10%)",
   },
   {
     value: "exit_tax" as const,

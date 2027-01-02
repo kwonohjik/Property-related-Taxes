@@ -32,6 +32,7 @@ import type {
   ExitTaxHoldingForm,
   StockTransferFormData,
 } from "@/lib/stores/calc-wizard-stock-store";
+import { EXIT_TAX_CORRECTION_CLAIM_TEXT } from "@/lib/calc/exit-tax-actual-transfer-texts";
 import { FOREIGN_TAX_EXCLUSION_OPTIONS } from "./exit-tax-foreign-tax-options";
 import { ExitTaxHoldingActualFields } from "./ExitTaxHoldingActualFields";
 import { SectionBox, type StockStepBlockProps } from "./stock-section-box";
@@ -166,9 +167,10 @@ export function ExitTaxActualTransferBlock({ form, onChange }: StockStepBlockPro
       {perHolding && (
         <SectionBox label="실양도 정보 — 경정청구용 · 종목별 (§118의12~§118의14, 선택)" tone="emerald">
           <p className="text-xs leading-relaxed text-emerald-700 dark:text-emerald-300">
-            납부유예 후 실제로 양도한 종목만 켜세요. 실제 양도가액이 출국일 양도가액보다 낮으면 종목별 하락분으로 §118의12 조정공제를
+            출국한 뒤 실제로 양도한 종목만 켜세요. 실제 양도가액이 출국일 양도가액보다 낮으면 종목별 하락분으로 §118의12 조정공제를
             계산합니다(종목 간 상계 없음). 양도하지 않았으면 모두 꺼 두세요.
           </p>
+          <p className="text-xs leading-relaxed text-emerald-700 dark:text-emerald-300">{EXIT_TAX_CORRECTION_CLAIM_TEXT}</p>
           {holdings.map((h, i) => {
             const taxed = info.taxedIds.has(h.id);
             const label = h.stockName || `종목 ${i + 1}`;

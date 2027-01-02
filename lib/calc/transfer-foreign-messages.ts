@@ -38,6 +38,15 @@ export const FOREIGN_DOMESTIC_SEPARATE_TEXT = `같은 과세기간에 국내 부
 export const FOREIGN_LOSS_NOT_NETTED_TEXT = `양도차손이 난 국외자산은 다른 국외자산의 양도소득과 통산하지 않고 0으로 보아 계산했습니다. 양도차손 공제(${RE.SECTION_102_2_LOSS_OFFSET})는 국외자산 양도에 준용하는 조문의 목록(${RE.SECTION_118_8_MUTATIS_NO_LTHD})에 없고, 국심2005서3759(2006.7.5. 기각)는 준용규정으로 규정하지 않은 소득세법 제102조의 적용이 배제된다고 보았습니다. 국외자산 사이의 통산을 다룬 해석례는 찾지 못했습니다 — 세무 전문가에게 확인하세요.`;
 
 /**
+ * 외화차입 환차익 제외(법 §118의2 단서) 미반영 고지 — 국외 부동산과 국외주식이 함께 쓴다(ST-69).
+ * 국세청 서면-2022-법규재산-4999(2025.04.09.)가 이 환차익의 계산 방법을 다룬다 — 계산을 구현하려면 본문을 다시 확인할 것.
+ */
+const FX_BORROW_GAIN_TEXT = `국외에서 외화를 차입해 취득한 자산의 환차익 — ${RE.SECTION_118_2_FX_GAIN_PROVISO}는 환율변동으로 외화차입금에서 생긴 환차익을 양도소득에서 제외합니다. 이 계산기는 차입금 잔액과 환율을 입력받지 않아 이 금액을 빼지 않습니다.`;
+
+/** 국외주식 — 입력 2단계 · 단건 결과 · 다종목 미지원 항목이 같은 문구를 쓴다. */
+export const FOREIGN_STOCK_FX_BORROW_TEXT = `${FX_BORROW_GAIN_TEXT} 국외주식에도 적용됩니다(${SF.SECTION_118_2_APPLIES_MUTATIS}). 국외에서 외화를 빌려 산 주식이면 실제 세액이 이 결과와 다를 수 있으니 세무 전문가에게 확인하세요.`;
+
+/**
  * 이 계산이 지원하지 않는 상황 — 엔진 계획 Q-5·Q-6·Q-13·V-4·V-14가 «차단 또는 고지»로 정한 항목.
  * 입력 화면 안내 카드(목록)와 결과 «확인 필요» 코드 `UNSUPPORTED_SITUATIONS_NOT_EVALUATED`가 이 표 하나를 읽는다.
  * 상속·증여 취득과 외화차입 취득은 입력 칸이 없어(⑫가 거부) 직접 API 호출은 400이지만, 화면에서는 «내가 해당하는지»를 알 수 있게 항목으로 둔다.
@@ -49,7 +58,7 @@ export const FOREIGN_UNSUPPORTED_ITEMS = [
   },
   {
     key: "fxBorrow",
-    text: `외화를 차입해 취득한 자산의 환차익 — ${RE.SECTION_118_2_FX_GAIN_PROVISO}은 환율변동으로 외화차입금에서 생긴 환차익을 양도소득에서 제외하지만, 계산식을 법령에서 찾지 못해 반영하지 않습니다.`,
+    text: FX_BORROW_GAIN_TEXT,
   },
   {
     key: "installment",

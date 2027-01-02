@@ -68,7 +68,7 @@ export function withReductionChoice<T>(
 
 /** 신고 하나에서 계산해 보는 조합의 상한. 넘으면 전부 비교하지 않는다. */
 export const MAX_REDUCTION_COMBINATIONS = 128;
-/** 세액이 같은 조합 중 가산세까지 계산해 보는 수의 상한(조합마다 예정신고 순서 탐색을 한 번 돈다 — 응답 시간) */
+/** 감면 조합을 다 보지 못한 신고(128개 초과)에서, 세액이 같은 조합 중 가산세까지 계산해 보는 수의 상한(응답 시간). 다 본 신고는 전부 비교한다. */
 export const MAX_PENALTY_COMPARISONS = 12;
 
 export const REDUCTION_CHOICE_PARTIAL_NOTICE =
@@ -150,11 +150,12 @@ function leastPenaltyCombo<C extends { types: readonly string[] }>(
   /** 그 조합에서 가산세 물건들이 받는 감면세액 */
   savedOf: (c: C) => number,
   costOf: (c: C) => number,
+  limit: number,
 ): { best: C; partial: boolean } {
   const costs = new Map<C, number>();
   const cost = (c: C) => costs.get(c) ?? (costs.set(c, costOf(c)), costs.get(c)!);
   const cheaper = (a: C, b: C) => (cost(b) < cost(a) ? b : a);
-  if (combos.length <= MAX_PENALTY_COMPARISONS) return { best: combos.reduce(cheaper), partial: false };
+  if (combos.length <= limit) return { best: combos.reduce(cheaper), partial: false };
 
   const first = (score: (c: C) => number) => combos.reduce((a, b) => (score(b) > score(a) ? b : a));
   const typeCount = (type: string) => (c: C) => penalized.filter((k) => c.types[k] === type).length;
@@ -265,7 +266,8 @@ export function withFilingReductionChoice<I extends Item, T extends Filing>(
     let best = tied[0];
     let penaltyPartial = false;
     if (tied.length > 1 && !penaltyOf) best = tied.reduce((a, b) => (b.result.totalTax < a.result.totalTax ? b : a));
-    else if (tied.length > 1 && reachesPenalty) {
+    // 조합을 다 봤으면 가산세도 전부 비교한다 — 예정신고의 같은 날 공제 순서가 다른 자산의 감면에도 달려 «닿지 않는 조합»을 가릴 수 없다.
+    else if (tied.length > 1 && (!partial || reachesPenalty)) {
       // 내용이 같은 물건끼리 감면을 맞바꾼 조합은 가산세도 같다 — 한 번만 계산한다.
       const distinct = [...new Map(tied.map((c) => [c.types.map((t, k) => `${open[k].content}=${t}`).sort().join(), c])).values()];
       const found = leastPenaltyCombo(
@@ -274,6 +276,7 @@ export function withFilingReductionChoice<I extends Item, T extends Filing>(
         (c) => open.flatMap((g, k) => (penalized[k] ? [`${g.content}=${c.types[k]}`] : [])).sort().join(),
         (c) => open.reduce((s, g, k) => (penalized[k] ? s + g.idxs.reduce((n, i) => n + c.result.properties[i].reductionAmount, 0) : s), 0),
         (c) => penaltyOf!(withTypes(c.types)),
+        partial ? MAX_PENALTY_COMPARISONS : MAX_REDUCTION_COMBINATIONS,
       );
       [best, penaltyPartial] = [found.best, found.partial];
     }

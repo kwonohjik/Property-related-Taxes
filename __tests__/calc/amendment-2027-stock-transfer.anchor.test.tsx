@@ -63,13 +63,14 @@ describe("route 단건", () => {
     expect(ids(after)).toEqual(DOMESTIC);
     expect([before.calculatedTax, after.calculatedTax]).toEqual([79_500_000, 79_500_000]);
   });
-  it("9호 주식 — 2027-12-31 없음 → 2028-01-01 가산율 고지만, 세액 불변", async () => {
+  it("9호 주식 — 2028-01-01부터 가산율 +20%p를 계산하므로 미반영 고지가 없다", async () => {
     const before = await calc(unlisted("2027-12-31", NBL_CORP));
     const after = await calc(unlisted("2028-01-01", NBL_CORP));
     expect(before.taxCategory).toBe("other_asset_heavy_re_nbl");
     expect(ids(before)).toEqual(["treasury_stock_other_asset", "exit_tax_reentry"]);
-    expect(ids(after)).toEqual(["treasury_stock_other_asset", "exit_tax_reentry", "business_succession", "non_business_land"]);
-    expect(after.calculatedTax).toBe(before.calculatedTax);
+    expect(ids(after)).toEqual(["treasury_stock_other_asset", "exit_tax_reentry", "business_succession"]);
+    // 과세표준 3억9,750만 × 50%(2027) − 25,940,000 / × 60%(2028) − 25,940,000
+    expect([before.calculatedTax, after.calculatedTax]).toEqual([172_810_000, 212_560_000]);
   });
   it("장내 소액주주에는 없다 — 기타자산(1호 세율) · 국외주식은 국내용 id를 쓰지 않는다", async () => {
     const otherAsset = await calc(unlisted("2028-01-01", { ...NBL_CORP, nblRatioOfCorpAssets: 0.4 }));

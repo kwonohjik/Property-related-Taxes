@@ -57,6 +57,7 @@ export {
 function buildNew994Para5Step(r: New994Para5Result): CalculationStep {
   return {
     label: r.isEligible ? "농어촌주택등 §99의4⑤ — 중과 비적용 · 장기보유특별공제 허용" : "농어촌주택등 §99의4⑤ — 적용하지 않음",
+    ...(r.isEligible ? { stepKey: "lthd_note" as const } : {}),
     formula: r.isEligible
       ? `수도권 조정대상지역 2주택(양도 시 공시가격 합산 ${r.priceSum?.toLocaleString("ko-KR")}원) 중 1주택을 양도하고 ${r.acquisitionDeadline.toISOString().slice(0, 10)}까지 농어촌주택등을 취득 → 소득세법 제104조제7항 미적용`
       : r.reasons.map((x) => x.message).join(" / "),
@@ -366,7 +367,7 @@ export function runCommercialAppurtenantLandStep(
     context: "상업용건물",
   });
   if (warnings) {
-    for (const n of buildingExcessDeemNotices(outcome, judged.expropriationDeemed?.suppressedArea)) if (!warnings.includes(n)) warnings.push(n);
+    for (const n of buildingExcessDeemNotices(outcome, judged.expropriationDeemed?.suppressedArea, workingInput.transferDate)) if (!warnings.includes(n)) warnings.push(n);
   }
 
   if (judged.nonBusinessArea <= 0) return workingInput;

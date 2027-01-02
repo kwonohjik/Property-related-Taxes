@@ -336,7 +336,7 @@ export default function TransferTaxGuidePage() {
                 {[
                   ["조정대상지역 2주택 (개인)", `기본세율 + ${addonPct("multi_house_2")}%p`, `기본세율 + ${addonPct("multi_house_2")}%p (완화 대상 주택 +${reliefPct("multi_house_2")}%p)`, "배제"],
                   ["조정대상지역 3주택 이상 (개인)", `기본세율 + ${addonPct("multi_house_3plus")}%p`, `기본세율 + ${addonPct("multi_house_3plus")}%p (완화 대상 주택 +${reliefPct("multi_house_3plus")}%p)`, "배제"],
-                  ["비사업용 토지", "기본세율 + 10%p", "기본세율 + 10%p", "적용 (일반 공제율)"],
+                  ["비사업용 토지", "기본세율 + 10%p", "기본세율 + 10%p", "적용 (일반 공제율) — 2028.1.1. 이후 양도분은 +20%p · 공제 배제"],
                   ["분양권 (1년 미만)", "70%", "70%", "—"],
                   ["분양권 (1년 이상)", "60%", "60%", "—"],
                 ].map(([target, rate, rate2027, deduction]) => (

@@ -147,14 +147,27 @@ describe("증여받은 날부터 1년이 지난 매도에서만 팔린 증여 �
 });
 
 describe("건별 비교값", () => {
-  it("이 건을 켜서 다른 건의 증여세 한도가 줄면 증여세 상당액은 음수다", () => {
+  it("선입선출 — 이 건을 켜도 다른 건의 증여세 한도는 그대로다", () => {
     const r = calculateStockTransferTax(
       item(
         [gift("2025-08-04", 500, 10_000, 90_000, { donorGiftTaxAmount: 40_000_000, donorGiftTaxableValue: 45_000_000 }), gift("2025-08-04", 500, 120_000, 90_000)],
         [sale("2026-04-20", 1_000, 100_000)],
       ),
     );
-    expect(r.carryoverDetail?.units?.[1].figures.applied.giftTax).toBe(-5_000_000);
+    // 종전 −5,000,000(둘째 건의 차손이 종목 한도를 줄였다) → 첫 건 한도는 500주 × 90,000 = 45,000,000 그대로(결정 Q-23)
+    expect(r.carryoverDetail?.units?.[1].figures.applied.giftTax).toBe(0);
+  });
+  it("이동평균 — 이 건을 켜서 평균단가가 오르면 다른 건의 한도가 줄어 음수다", () => {
+    const r = calculateStockTransferTax(
+      item(
+        [gift("2025-08-04", 1_000, 10_000, 40_000, { donorGiftTaxAmount: 30_000_000, donorGiftTaxableValue: 40_000_000 }), gift("2025-08-04", 1_000, 70_000, 40_000)],
+        [sale("2026-04-20", 2_000, 50_000)],
+        { costAllocationMethod: "moving_avg" },
+      ),
+    );
+    // 첫 건 한도: 평균 25,000이면 25,000,000 · 둘째 건도 켜면 평균 40,000이라 10,000,000
+    expect(r.carryoverDetail?.units?.[1].figures.applied.giftTax).toBe(-15_000_000);
+    expect(r.finalTax).toBe(4_500_000); // 둘째 건 배제 — (50,000,000 − 25,000,000 − 2,500,000) × 20%
   });
 
   it("자본조정이 있으면 증여 주식수·1주당 금액·이번 양도 주식수가 모두 조정 뒤 기준이다", () => {

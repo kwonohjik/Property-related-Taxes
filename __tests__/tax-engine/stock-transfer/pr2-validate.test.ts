@@ -10,6 +10,7 @@
 
 import { describe, it, expect } from "vitest";
 import { validateAllSteps } from "@/lib/calc/stock-transfer-tax-validate";
+import { createInitialStockFormData } from "@/lib/stores/calc-wizard-stock-store";
 import type {
   StockTransferFormData,
   CapitalAdjustmentForm,
@@ -17,6 +18,8 @@ import type {
 
 function baseForm(overrides: Partial<StockTransferFormData> = {}): StockTransferFormData {
   return {
+    // ST-59 — ⑧이 예정신고 호를 전송 body로 판정하므로 화면 폼처럼 모든 칸이 있어야 한다
+    ...createInitialStockFormData(),
     securityName: "테스트",
     securityCode: "",
     brokerage: "",

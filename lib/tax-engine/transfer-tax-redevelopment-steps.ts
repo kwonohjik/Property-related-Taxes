@@ -448,6 +448,7 @@ export function runRedevelopmentGainSteps(
       redevAfterRight = withSpecial;
       steps.push({
         label: "장기보유특별공제 특례 — 장기일반민간임대주택 (조특법 §97의3①)",
+        stepKey: "lthd_rental_97_3",
         formula:
           `임대기간분 양도차익 × ${Math.round(overrideRate * 100)}% + 비임대분 × 분기별 공제율. 임대분 비율 ` +
           `${(rental97Special.rentalGainRatio * 100).toFixed(2)}% (조특령 §97의3⑤) · ` +
@@ -462,6 +463,7 @@ export function runRedevelopmentGainSteps(
     } else {
       steps.push({
         label: "장기보유특별공제 특례 — 미적용 (조특법 §97의3③)",
+        stepKey: "lthd_rental_skipped",
         formula:
           `일반 장기보유특별공제액 ${deductionWithoutSpecial.toLocaleString("ko-KR")}이 ` +
           `특례 적용 공제액 ${deductionWithSpecial.toLocaleString("ko-KR")}보다 커서 특례를 적용하지 않은 것으로 계산했습니다.`,
@@ -481,6 +483,7 @@ export function runRedevelopmentGainSteps(
         "§97의4 추가공제율을 가산하지 않습니다 (조특법 §97의4① 단서).";
       steps.push({
         label: "장기보유특별공제 특례 — 미가산 (조특법 §97의4① 단서)",
+        stepKey: "lthd_rental_skipped",
         formula: notice,
         amount: 0,
         legalBasis: TRANSFER.LONG_TERM_DEDUCTION,
@@ -493,6 +496,7 @@ export function runRedevelopmentGainSteps(
       }, input.redevelopment!.subject);
       steps.push({
         label: "장기보유특별공제 특례 — 장기임대주택 추가공제율 (조특법 §97의4①)",
+        stepKey: "lthd_rental_97_4",
         formula:
           `분기별 §95② 공제율 + 추가율 ${(rental97Special.additionalRate * 100).toFixed(0)}%p. ` +
           `보유 3년 미만으로 기본 공제율이 0인 분기는 가산하지 않는다. ` +
@@ -510,6 +514,7 @@ export function runRedevelopmentGainSteps(
   if (lthdExclusionReason === "unregistered") {
     steps.push({
       label: "장기보유특별공제 배제 (미등기양도자산)",
+      stepKey: "lthd_excluded",
       formula:
         (clause4
           ? `${lthdExclusionLabel("unregistered", input.transferDate)}. `
@@ -521,6 +526,7 @@ export function runRedevelopmentGainSteps(
   } else if (lthdExclusionReason === "multi_house_surcharge") {
     steps.push({
       label: "장기보유특별공제 배제 (다주택 중과)",
+      stepKey: "lthd_excluded",
       formula:
         // SR1225-95 — 내부 값(`multi_house_3plus`)을 적지 않고, 괄호는 원문 그대로 적는다
         (clause4

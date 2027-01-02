@@ -18,7 +18,7 @@
 
 import type { StockTransferInput, StockTransferResult } from "./types/stock-transfer.types";
 import type { AggregateStockItemInput } from "./foreign-stock-aggregate-adapter";
-import { floorTen } from "./stock-transfer-helpers";
+import { floorTen, calcElectronicFilingCredit } from "./stock-transfer-helpers";
 import { totalLocalBasisTax } from "./stock-local-basis";
 import { sumSecuritiesTransactionTax } from "./securities-transaction-tax";
 import { taxableField } from "./stock-transfer-aggregate-deduction";
@@ -77,13 +77,16 @@ export function aggregateEachItem(
   // 조특령 §104의5① — 긴 분기와 같은 게이트(예정신고 + 2021-02-17 이후 양도분). 같은 함수를 쓴다.
   const efScope = electronicFilingCreditScope(inputs);
   const revisedNotice = stockRevisedFilingNoticeOfFiling(inputs);
-  const electronicFilingCredit = efScope.requested && efScope.applicable ? 20_000 : 0;
   // §118의6①1호 외국납부세액공제는 **산출세액에서 차감**된다. 이 단축 분기(단건·each_item)도
   // 반드시 빼야 한다 — 국외 종목의 `finalTax`에는 이미 반영돼 있는데 총계에서 빠지면
   // 종목 세액과 결정세액이 어긋난다(anchor FA-2-2가 이 누락을 잡았다).
   const totalForeignTaxCreditShort = items.reduce(
     (s, r) => s + (r.foreignDetail?.foreignTaxCreditApplied ?? 0),
     0,
+  );
+  // 납부할 세액이 한도다(조특법 §104의8① 후단 — 긴 분기와 같은 식)
+  const electronicFilingCredit = calcElectronicFilingCredit(
+    efScope.requested, Math.max(0, totalCalculatedTax - totalForeignTaxCreditShort), efScope.applicable,
   );
   // 신고 단위 결정세액 = 산출세액 − 세액공제. 가산세 base 가 바로 이 금액이다.
   const determinedTotal = Math.max(

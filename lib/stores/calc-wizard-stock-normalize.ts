@@ -230,6 +230,7 @@ export function normalizeStockFormData(raw: unknown): StockTransferFormData {
     blockShareholderRealEstateRatio: strField("blockShareholderRealEstateRatio"),
     blockShareholderOwnershipRatio: strField("blockShareholderOwnershipRatio"),
     aggregationFirstTransferDate: strField("aggregationFirstTransferDate"),
+    blockShareholderCrossingDate: strField("blockShareholderCrossingDate"),
     priorMajorShareholderTax: strField("priorMajorShareholderTax"),
     // Phase C 출처 메타 — 배열이라 `strField` 를 쓸 수 없다. 형태가 아니면 빈 배열로 떨어뜨린다
     // (레거시 sessionStorage 에는 이 키가 아예 없다).
@@ -281,6 +282,7 @@ export function normalizeStockFormData(raw: unknown): StockTransferFormData {
     exitTaxReentryDepartureDate: strField("exitTaxReentryDepartureDate"),
     exitTaxReentryEntryDate: strField("exitTaxReentryEntryDate"),
     exitTaxReentryPricePerShare: strField("exitTaxReentryPricePerShare"),
+    exitTaxReentryStudyAbroad: enumField("exitTaxReentryStudyAbroad", ["", "yes", "no"], ""),
     // 과세받은 증여재산가액 가산·차감 (영 §163⑩1호) — 구 이력에는 키가 없다 → 꺼짐
     taxedGiftOn: boolField("taxedGiftOn", false),
     taxedGiftProvision: enumField("taxedGiftProvision", ["", ...TAXED_GIFT_PROVISIONS], ""),
@@ -535,6 +537,7 @@ export function normalizeStockFormData(raw: unknown): StockTransferFormData {
     etIsMajorShareholder: boolField("etIsMajorShareholder", defaults.etIsMajorShareholder),
     etHoldings: normalizeExitTaxHoldings(d.etHoldings),
     etDeferralRequested: boolField("etDeferralRequested", defaults.etDeferralRequested),
+    // other_10yr는 옛 저장값 — 빼면 조용히 5년(none)이 된다
     etDeferralReason: enumField("etDeferralReason", ["none", "study_abroad", "other_10yr"], defaults.etDeferralReason),
     etActualTransferDate: strField("etActualTransferDate"),
     etActualTransferPricePerShare: strField("etActualTransferPricePerShare"),

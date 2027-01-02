@@ -224,16 +224,14 @@ export type ExitTaxInput = {
   /** 납부유예 신청 여부 */
   deferralRequested: boolean;
   /**
-   * 납부유예 사유 (5년 또는 10년 연장 분기)
-   * "none"           → 납부유예 미신청 (deferralRequested=false 시)
-   * "study_abroad"   → 국외유학 등 대통령령 사유 → 10년 유예
-   * "other_10yr"     → 기타 10년 연장 사유
-   * 그 외            → 기본 5년 유예
+   * 납부유예 사유 (§118의16②)
+   * "none"           → 미신청이거나 유학이 아닌 경우 → 5년
+   * "study_abroad"   → 유학 (영 §178의12②) → 10년
    */
-  deferralReason: "none" | "study_abroad" | "other_10yr";
+  deferralReason: "none" | "study_abroad";
 
-  // ── 납부유예 후 실제 양도 (경정청구 §118의15⑤) ──
-  /** 실제 양도일 (납부유예 + 실양도 완료 시) */
+  // ── 출국 후 실제 양도 (경정청구 §118의15⑤) ──
+  /** 실제 양도일 */
   actualTransferDate?: Date;
   /** 실제 양도 1주당 단가 (원화) — 조정공제 §118의12 계산용 */
   actualTransferPricePerShare?: number;
@@ -281,7 +279,7 @@ export type ExitTaxInput = {
 
   // ── 재전입 환급 §118의17①1호 ──
   /**
-   * 출국일부터 5년 이내 미양도 + 국내 재입국하여 거주자가 된 경우 (§118의17①1호).
+   * 출국일부터 5년(국외유학이면 10년 — §118의16② 「이하 이 절에서 같다」) 이내 미양도 + 국내 재입국하여 거주자가 된 경우 (§118의17①1호).
    * true 시 납부세액 환급(납부 완료) 또는 납부유예 취소(유예 중) 예정액 정보성 산출.
    */
   reenteredWithin5Years: boolean;
@@ -494,7 +492,7 @@ export type ExitTaxResult = {
    */
   deferralInterest?: number;
 
-  // ── 경정청구 계산 (납부유예 후 실양도 시) ──
+  // ── 경정청구 계산 (출국 후 실제 양도 시) ──
   /** §118의12 조정공제액 (실양도가 < 출국일 시가 시) */
   adjustmentDeduction?: number;
   /** §118의13 외국납부세액공제액 */
@@ -528,7 +526,7 @@ export type ExitTaxResult = {
 
   // ── 재전입 환급 §118의17①1호 ──
   /**
-   * 재입국(5년 이내 미양도 거주자) 시 환급/취소 정보성 산출 (reenteredWithin5Years=true 시).
+   * 재입국(5년 — 국외유학이면 10년 — 이내 미양도 거주자) 시 환급/취소 정보성 산출 (reenteredWithin5Years=true 시).
    * §118의17③: §118의15④ 미신고 가산세(holdingsReportPenalty)는 환급 제외.
    */
   reentryRefund?: {

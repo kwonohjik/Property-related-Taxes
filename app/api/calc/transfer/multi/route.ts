@@ -32,7 +32,7 @@ import { multiInputSchema } from "@/lib/api/transfer-tax-schema";
 import { toMultiEngineItem } from "./route-property-input";
 import type { TransferTaxInput } from "@/lib/tax-engine/transfer-tax";
 import { computePreliminaryFilingTaxes } from "@/lib/tax-engine/transfer-tax-preliminary-filing";
-import type { PreliminaryFilingTax, UnitRun } from "@/lib/tax-engine/transfer-tax-preliminary-filing";
+import type { PreliminaryFilingTax, PreliminaryRuns } from "@/lib/tax-engine/transfer-tax-preliminary-filing";
 import { preliminaryPenaltyTotal } from "@/lib/tax-engine/transfer-tax-preliminary-penalty";
 import { copyReductionChoice } from "@/lib/tax-engine/transfer-reduction-choice";
 import { GB_BG_SELF_BUILT_NOTICE } from "@/lib/tax-engine/general-building-bg-penalty-signal";
@@ -267,6 +267,7 @@ export async function POST(request: NextRequest) {
        * 「국세기본법」 §47의2①의 base는 「그 신고로 납부하여야 할 세액」이고 괄호가 **예정신고를
        * 포함**한다. 그 세액은 「소득세법」 §107①이 정한 (양도차익 − 장특 − **기본공제**) × 세율이다.
        * 기본공제 배분 순서는 §103②이 「먼저 양도한 자산부터 순서대로」로 **명문화**했다.
+       * 같은 날 양도한 건끼리는 공제로 세액이 가장 많이 줄어드는 건부터다(재일46014-1685) — 입력 순서와 무관하다.
        */
       /** 예정신고 값을 가산세 입력에 주입한 자산 — 같은 날 순서 선택과 2차 계산이 같은 주입을 쓴다. */
       const enrich = (
@@ -297,7 +298,7 @@ export async function POST(request: NextRequest) {
       };
 
       const penaltyOfUnit = (idx: number, pre: PreliminaryFilingTax) => preliminaryPenaltyTotal(enrich(filing.properties[idx], pre), pre);
-      const preliminaryRuns = new Map<string, UnitRun>();
+      const preliminaryRuns: PreliminaryRuns = new Map();
       /** 가산세 기준(예정신고 세액) — 신고가 채택한 감면으로 계산한다(조특법 §127⑦). */
       const preliminaryOf = (chosen: readonly TransferTaxItemInput[]) => {
         const inputs = filing.properties.map((p, i) => copyReductionChoice(p, chosen[i])) as unknown as TransferTaxInput[];
@@ -315,12 +316,10 @@ export async function POST(request: NextRequest) {
             // 일반건물 카드(채무가 파트 카드에 실린다)는 위 물건 단위가 이미 계산한다 — 카드 하나만 따로 세면 그 물건의 신고가 쪼개진다.
             ...carryoverDebtPreliminaryUnits(inputs, data.taxYear, rates, ratesByTransferDate, new Set(gbExpansion.cardUnits.flat())),
           ],
-          // §103② 같은 날 — 신고 전체 부담(가산세 포함)이 가장 적은 순서. 확정 세액은 예정신고 순서와 무관해 가산세만 견준다.
-          hasPenalty ? penaltyOfUnit : undefined,
           preliminaryRuns,
         );
       };
-      // §127⑦ — 세액이 같은 감면 조합은 가산세 합계(순서까지 고른 값)가 적은 쪽. 1차 · 2차 계산이 같은 함수를 써 같은 조합을 고른다.
+      // §127⑦ — 세액이 같은 감면 조합은 가산세 합계가 적은 쪽. 1차 · 2차 계산이 같은 함수를 써 같은 조합을 고른다.
       const penaltySums = new Map<string, number>();
       const reductionPenaltyOf = (chosen: readonly TransferTaxItemInput[]) => {
         const key = JSON.stringify(chosen.map((c) => c.reductions));

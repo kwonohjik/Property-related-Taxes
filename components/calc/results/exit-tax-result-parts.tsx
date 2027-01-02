@@ -3,6 +3,8 @@
  * 원래 `ExitTaxResultCard.tsx` 안의 로컬 정의였고 마크업은 그대로다(추출만).
  */
 
+import type { ReactNode } from "react";
+
 export function fmt(n: number): string {
   return n.toLocaleString("ko-KR");
 }
@@ -16,7 +18,7 @@ export function Row({
   indent,
   warn,
 }: {
-  label: string;
+  label: ReactNode;
   value: string | number;
   sub?: string;
   highlight?: boolean;

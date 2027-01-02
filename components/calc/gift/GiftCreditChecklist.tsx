@@ -448,6 +448,8 @@ export function GiftCreditChecklist({
               mainDonor={form.donor}
               earlierSubs={(form.simultaneousGiftForms ?? []).slice(0, i)}
               mainGiftDate={form.giftDate}
+              donee={form}
+              onDoneeChange={set}
               specialExclusionPriors={exclusionPriors}
               onChange={(partial) => {
                 const next = [...(form.simultaneousGiftForms ?? [])];
@@ -467,7 +469,7 @@ export function GiftCreditChecklist({
           <button
             type="button"
             onClick={() => {
-              // 추가 건의 증여일은 화면·④·⑧ 모두 건0의 것을 쓴다(저장값은 읽지 않는다).
+              // 추가 건의 증여일·수증자 나이는 화면·④·⑧ 모두 건0의 것을 쓴다(simultaneousSubForm — 저장값은 읽지 않는다).
               // donor는 비운다 — INITIAL_FORM의 "father"를 물려받으면 주 건(기본값도 "father")과
               // 즉시 §47② 동일인 그룹이 되어 생성 직후부터 막힌다 (IG-103).
               const newSub: GiftSubFormState = {

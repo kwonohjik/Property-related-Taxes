@@ -16,8 +16,8 @@ type IncomeRowCtx = Pick<FilingRowCtx, "result" | "aggregate" | "val"> & {
   taxable: <T>(fn: (item: StockTransferResult) => T) => (item: StockTransferResult) => T | null;
 };
 
-/** @returns `hasExemptColumn` — 18-3행을 넣었는가(행 수 가드가 쓴다) */
-export function pushIncomeRows(rows: RowDef[], ctx: IncomeRowCtx): { hasExemptColumn: boolean } {
+/** @returns 18-2행·18-3행을 넣었는가(행 수 가드가 쓴다) */
+export function pushIncomeRows(rows: RowDef[], ctx: IncomeRowCtx): { hasExpiredLossRow: boolean; hasExemptColumn: boolean } {
   const { result, aggregate, val, isMulti, filingItems, taxable } = ctx;
 
   // ── [E] 양도차익·소득금액 (18~19) ─────────────────────────────
@@ -58,6 +58,7 @@ export function pushIncomeRows(rows: RowDef[], ctx: IncomeRowCtx): { hasExemptCo
   //      이 자리에 행이 **하나**뿐이므로 두 호를 더해 싣는다 — 호별 분해는 결과 화면
   //      (`StockAggregateSummaryCard`)이 보여준다. 합산해도 「호를 넘어 통산했다」는 뜻이
   //      **아니다**(통산 자체는 엔진이 호별로만 했다).
+  let hasExpiredLossRow = false;
   if (aggregate?.aggregated.lossOffset) {
     const lo = aggregate.aggregated.lossOffset;
     // 18-1 합계는 이제 **종목 열의 합**으로 낸다(흡수와 유출이 상쇄돼야 하므로) —
@@ -103,6 +104,7 @@ export function pushIncomeRows(rows: RowDef[], ctx: IncomeRowCtx): { hasExemptCo
      *   문구로만 있었다.
      */
     if (unusedLoss > 0) {
+      hasExpiredLossRow = true;
       rows.push({
         label: "18-2. 통산되지 못한 차손 소멸 (이월 불가)",
         values: val(
@@ -139,5 +141,5 @@ export function pushIncomeRows(rows: RowDef[], ctx: IncomeRowCtx): { hasExemptCo
     separatorAfter: true,
   });
 
-  return { hasExemptColumn };
+  return { hasExpiredLossRow, hasExemptColumn };
 }

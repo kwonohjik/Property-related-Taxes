@@ -41,6 +41,7 @@
  *   전건 불변이고, floor 차이는 **이 크로스 경로에서만** 나타난다.
  */
 import { calculateProgressiveTax } from "./tax-utils";
+import { applyClause168_2 } from "./stock-transfer/stock-transfer-helpers";
 
 /** 이 레이어가 읽는 브래킷 최소 구조 — 부동산 `TaxBracket`·주식 정적 표 **양쪽**과 호환된다 */
 type Bracket = readonly { max?: number | null; rate: number; deduction: number }[];
@@ -144,6 +145,11 @@ export interface Cross1045Input {
    *   후자는 이미 1호와 MAX를 취한 값이라 여기 넣으면 **비교가 두 번** 걸린다.
    */
   otherClausesTax: number;
+  /**
+   * 영 §168② 차감액 — 주식 엔진이 다목 산출세액을 한도로 정한 금액. 위 세액은 모두 차감 전이고,
+   * 1호·2호 중 큰 금액을 고른 뒤 한 번 뺀다(다종목 엔진 `sumClause168_2Deductions`와 같은 순서).
+   */
+  clause168_2Deducted?: number;
   /** 감면세액(호별). 생략 시 감면 없음 */
   reduction?: Cross1045Reduction;
   /**
@@ -189,8 +195,10 @@ export interface Cross1045Result {
   reductionParenthesisApplied: boolean;
   /** 채택된 호(괄호 적용 시 감면 차감 후 비교, 아니면 감면 전 비교) */
   applied: "clause1" | "clause2";
-  /** 채택된 호의 **산출세액**(감면 차감 전 — 법문이 「산출세액을 말한다」로 정한다) */
+  /** 채택된 호의 **산출세액**(감면 차감 전 — 법문이 「산출세액을 말한다」로 정한다). 영 §168② 차감이 있으면 차감 후 금액 */
   calculatedTax: number;
+  /** 영 §168② 차감액 — 차감이 있을 때만 싣는다 */
+  clause168_2Deducted?: number;
 }
 
 /**
@@ -212,6 +220,7 @@ export function computeCross1045(input: Cross1045Input): Cross1045Result {
     clause8TaxBase,
     clause9TaxBase,
     otherClausesTax,
+    clause168_2Deducted = 0,
     reduction = { ifClause1: 0, ifClause2: 0 },
     basicBrackets,
     nbl89Brackets,
@@ -241,6 +250,9 @@ export function computeCross1045(input: Cross1045Input): Cross1045Result {
   const net1 = reductionParenthesisApplies ? clause1Tax - reduction.ifClause1 : clause1Tax;
   const net2 = reductionParenthesisApplies ? clause2Tax - reduction.ifClause2 : clause2Tax;
   const applied: "clause1" | "clause2" = net1 > net2 ? "clause1" : "clause2";
+  const grossTax = applied === "clause1" ? clause1Tax : clause2Tax;
+  // 차감이 없으면 10원 미만 절사도 하지 않는다 — 종전 값 그대로
+  const credit = clause168_2Deducted > 0 ? applyClause168_2(grossTax, true, clause168_2Deducted) : undefined;
 
   return {
     clause1Tax,
@@ -252,6 +264,7 @@ export function computeCross1045(input: Cross1045Input): Cross1045Result {
     reductionParenthesisApplied: reductionParenthesisApplies,
     separate89Tax,
     applied,
-    calculatedTax: applied === "clause1" ? clause1Tax : clause2Tax,
+    calculatedTax: credit?.calculatedTax ?? grossTax,
+    ...(credit ? { clause168_2Deducted: credit.deducted } : {}),
   };
 }

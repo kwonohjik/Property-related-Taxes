@@ -23,7 +23,8 @@ import {
   selectStockAggregateCandidates,
   enterStockAggregate,
 } from "@/lib/calc/stock-aggregate-entry";
-import { extractStockSecurityName, extractStockTransferDate } from "@/lib/storage/title-generator";
+import { extractStockSecurityName, formatDate } from "@/lib/storage/title-generator";
+import { stockRecordTransferDate } from "@/lib/calc/cross-104-5-history";
 import { useStockTransferStore } from "@/lib/stores/calc-wizard-stock-store";
 
 interface Props {
@@ -37,7 +38,7 @@ interface Props {
 function stockItemLabel(record: CalculationRecord): string {
   const input = (record.inputData ?? {}) as Record<string, unknown>;
   const name = extractStockSecurityName(input);
-  const date = extractStockTransferDate(input);
+  const date = formatDate(stockRecordTransferDate(record)); // 과세연도 판정과 같은 날짜
   if (name && date) return `${name} (양도 ${date})`;
   return name ?? (date ? `양도 ${date}` : "종목 미상");
 }
@@ -61,7 +62,7 @@ export function StockHistoryAggregateModal({ open, onOpenChange, base, clientNam
         <>
           ⓘ 주식등을 <b>2회 이상</b> 양도해 §103②를 적용하면 산출세액이 달라지므로{" "}
           <b>확정신고 의무</b>가 생깁니다(소득세법 시행령 §173⑤3호). 합산하면 확정신고로
-          전환되고, <b>마지막 예정신고서를 제외한</b> 나머지 신고분의 결정세액이{" "}
+          전환되고, <b>신고일이 가장 늦은 신고분을 제외한</b> 나머지 신고분의 예정신고 산출세액이{" "}
           <b>기납부세액</b>으로 자동 채워집니다(§111③). <b>참고값</b>이니 3단계에서 실제 납부액과
           대조하세요.
         </>

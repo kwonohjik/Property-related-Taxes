@@ -11,6 +11,7 @@
  * 주택분(`buildHousingPart`)은 OH-17이면 항상 비과세 한도 비율(`excessResult`)을 쓴다 — 자동 안분이면 §106②1호 안분 비율과 같다.
  * 주택 부수토지·정착면적을 직접 지정해 두 비율이 갈리면 주택분은 비과세 한도 기준으로 두고 고지한다(계획서 Q-8).
  */
+import { isNbl2028Era } from "./data/nbl-surcharge-rate-history";
 import { calcWholeBuildingExcessLand, type ExcessLandResult } from "./transfer-tax-mixed-use-helpers";
 import { isNblWholeBuildingByUnit } from "./mixed-use-building-unit";
 import { assertUnitGuWithoutExtension } from "./transfer-tax-mixed-use-nbl-unit";
@@ -58,6 +59,7 @@ export function mixedOh17DongNotices(
   /** 상가 부수토지 기준면적(「지방세법 시행령」 §101①2호)을 판정했는가 — 했으면 상가 토지분 초과 몫의 처리는 그 판정 고지(`mixedCommercialSiteNotice`)가 밝힌다. */
   siteJudged = false,
   laterLandCause: LaterLandCause = null,
+  transferDate?: Date,
 ): string[] {
   const out = [
     `주택 연면적(${asset.residentialFloorArea}㎡)이 주택 외 연면적(${asset.nonResidentialFloorArea}㎡)보다 커 건물 전부를 주택으로 보고(소득세법 시행령 §154③ 본문), 전체 실지거래가액이 고가주택 기준 이하라 ` +
@@ -65,7 +67,7 @@ export function mixedOh17DongNotices(
         ? "상가 부분까지 1세대1주택 비과세입니다(§156②). "
         : `상가 건물분까지 1세대1주택 비과세입니다(§156②). 주택보다 나중에 취득해 ${laterLandRequirement(laterLandCause)}을 채우지 못한 토지분은 과세합니다. `) +
       "다만 비과세는 건물 정착면적 × 배율 이내의 토지에만 미치므로(소득세법 §89①3호) 그 한도를 넘는 토지는 과세합니다. " +
-      "1동의 건물이면 비사업용 토지의 주택 부속토지는 주거용 부분만이라(「지방세법」 §106②1호) 한도 초과 중 주택 토지분만 비사업용 토지(+10%p)로 보고, " +
+      `1동의 건물이면 비사업용 토지의 주택 부속토지는 주거용 부분만이라(「지방세법」 §106②1호) 한도 초과 중 주택 토지분만 비사업용 토지(${isNbl2028Era(transferDate) ? "+20%p" : "+10%p"})로 보고, ` +
       (siteJudged
         ? "상가 토지분 초과 몫은 상가 부수토지 기준면적(건축물 바닥면적 × 배율, 「지방세법 시행령」 §101①2호)으로 따로 판정했습니다."
         : "상가 토지분 초과 몫은 비사업용 토지가 아니라 상가 토지로 일반 과세했습니다."),

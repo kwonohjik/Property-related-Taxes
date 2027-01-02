@@ -78,6 +78,9 @@ export function NonBusinessLandResultCard({ judgment, nblSurchargeExcluded, nblS
   const area = judgment.areaProportioning;
   // NBL2611-V5-H — 장특 문구는 엔진 echo로 가른다(종전 고정 문구 「표1 적용」은 2016.1.1. 전 양도분에서 틀렸다).
   const lthdExcluded = judgment.surcharge?.longTermDeductionExcluded === true;
+  // 엔진 echo의 가산율이 양도일의 시기를 말한다(0.2 = 2028.1.1. 이후).
+  const era2028 = judgment.surcharge?.additionalRate === 0.2;
+  const addonText = era2028 ? "+20%p" : "+10%p";
   // NBL2611-V10-P — 「기간 분석」은 엔진 echo(`periodEvaluation`)가 정한다. 사용기간으로 실제 판정한 경우에만 일수·비율을 보이고,
   // 양도일 상태를 전 기간에 적용했거나 기간기준을 판정하지 않은 경우의 값은 «판정 근거가 아닌 표시값»이라 숨기고 사실만 밝힌다.
   const periodEval = resolvePeriodEvaluation(judgment);
@@ -109,8 +112,8 @@ export function NonBusinessLandResultCard({ judgment, nblSurchargeExcluded, nblS
                 ? judgmentOnlyBanner
                 : isNonBusiness
                 ? nblSurchargeExcluded
-                  ? nblExclusionBannerText(nblSurchargeExcludedBy, lthdExcluded, judgment.surcharge?.nonBusinessAreaRatio)
-                  : `비사업용 토지 — 기본세율 +10%p 중과 (${nblLthdBannerPhrase(lthdExcluded, judgment.surcharge?.nonBusinessAreaRatio)}).`
+                  ? nblExclusionBannerText(nblSurchargeExcludedBy, lthdExcluded, judgment.surcharge?.nonBusinessAreaRatio, era2028)
+                  : `비사업용 토지 — 기본세율 ${addonText} 중과 (${nblLthdBannerPhrase(lthdExcluded, judgment.surcharge?.nonBusinessAreaRatio, era2028)}).`
                 : "사업용 토지 — 일반세율이 적용됩니다."}
             </p>
             <p className="text-xs text-muted-foreground mt-0.5">{judgment.judgmentReason}</p>
@@ -372,7 +375,7 @@ export function NonBusinessLandResultCard({ judgment, nblSurchargeExcluded, nblS
             <p className="text-caption text-muted-foreground mt-2 leading-snug">
               {judgmentOnly
                 ? `비사업용 면적분(전체의 ${(area.nonBusinessRatio * 100).toFixed(1)}%)이 비사업용으로 판정됩니다.`
-                : `비사업용 면적분(전체의 ${(area.nonBusinessRatio * 100).toFixed(1)}%)에만 중과세(+10%p)가 적용됩니다 — 중과분은 비사업용 면적비율로 안분 계산됩니다.`}{" "}
+                : `비사업용 면적분(전체의 ${(area.nonBusinessRatio * 100).toFixed(1)}%)에만 중과세(${addonText})가 적용됩니다 — 중과분은 비사업용 면적비율로 안분 계산됩니다.`}{" "}
               {area.legalBasis && area.legalBasis.length > 0
                 ? `(면적 안분 근거: ${area.legalBasis.join(" · ")}.)`
                 : /* 근거 echo가 없는 이력 복원 결과 — 일반 안내 */

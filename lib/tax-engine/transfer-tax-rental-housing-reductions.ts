@@ -188,6 +188,7 @@ export function applyRentalHousingReductions(args: {
   if (lthdNotice) {
     steps.push({
       label: "조특법 감면 — 미반영 (장기보유특별공제 특례)",
+      stepKey: "lthd_note",
       formula: lthdNotice,
       amount: 0,
       legalBasis: TRANSFER_RENTAL_HOUSING.PIT_RD_155_20,

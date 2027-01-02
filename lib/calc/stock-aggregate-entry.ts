@@ -20,10 +20,11 @@ import {
   normalizeStockFormData,
   type StockTransferFormData,
 } from "@/lib/stores/calc-wizard-stock-store";
-import { extractStockTransferDate } from "@/lib/storage/title-generator";
-import { calcPreliminaryDeadline } from "./stock-filing-type";
+import { stockFormPreliminaryDeadline } from "./stock-form-deadline";
+import { isForeignStockMarket } from "./stock-filing-type";
 import { computeStockAutoPriorPaid } from "./stock-prior-filed";
 import { extractTaxYear } from "./cross-104-5-history";
+import { stockRecordTransferDate } from "./cross-104-5-history";
 import type { AggregateCandidate } from "./aggregate-candidate";
 
 export type { AggregateCandidate };
@@ -45,11 +46,6 @@ export function canStockAggregateFromHistory(record: CalculationRecord): boolean
   if ((record.inputData as Record<string, unknown> | null)?.__multiStock === true) return false;
   // 과세연도를 못 뽑으면 「같은 과세연도」 요건 자체를 판정할 수 없다 → 진입시키지 않는다.
   return extractTaxYear(record) !== null;
-}
-
-/** 이력 record 의 양도일(정렬 키). 없으면 빈 문자열 — 정렬에서 맨 앞으로 간다. */
-function transferDateOf(record: CalculationRecord): string {
-  return extractStockTransferDate((record.inputData ?? {}) as Record<string, unknown>) ?? "";
 }
 
 /** 의뢰인(양도인) 동일성 — 개인 모드는 양쪽 null 이라 자동으로 같은 그룹이 된다 */
@@ -113,12 +109,7 @@ function filingDateOf(record: CalculationRecord): string {
   const declared = (input.filingDate as string | undefined)?.trim();
   if (declared) return declared;
   // 비워 두면 그 종목이 신고일 필터에서 통째로 빠져 기납부가 **과소 집계**된다.
-  return (
-    calcPreliminaryDeadline(
-      (input.transferDate as string | undefined) ?? undefined,
-      input.marketType as string | undefined,
-    ) ?? ""
-  );
+  return stockFormPreliminaryDeadline(normalizeStockFormData(input))?.deadline ?? "";
 }
 
 /**
@@ -127,8 +118,12 @@ function filingDateOf(record: CalculationRecord): string {
  * 소득세법 §111③은 확정신고납부 시 «제107조에 따른 예정신고 산출세액»을 공제하라고 한다. 산출세액은 `calculatedTax`이고
  * `finalTax`(결정세액 + 가산세 − 전자신고 공제)가 아니다 — 종전에는 `finalTax`를 읽어 예정신고에 붙은 가산세만큼 정산이 과소해졌다
  * (계획서 `stock-prelim-credit-v19.plan.md` V-19). 비과세 종목은 산출세액 echo가 남아 있어도 납부한 세액이 없으므로 0이다.
+ *
+ * 국외주식은 §105① 본문 괄호로 예정신고 대상이 아니라 국세·지방소득세 모두 0이다(지방세법 §103의5①도 소득세법 §105의
+ * 예정신고만 전제한다). 이력은 목록에 남긴다 — 빼면 국내 예정신고가 「가장 늦은 신고분」이 되어 기납부에서 빠진다.
  */
 function paidTaxOf(record: CalculationRecord): { national: number; local: number } {
+  if (isForeignStockMarket(record.inputData?.marketType as string | undefined)) return { national: 0, local: 0 };
   const rd = (record.resultData ?? {}) as { calculatedTax?: number; localIncomeTax?: number; isExempt?: boolean };
   if (rd.isExempt) return { national: 0, local: 0 };
   return { national: rd.calculatedTax ?? 0, local: rd.localIncomeTax ?? 0 };
@@ -152,7 +147,8 @@ export function buildStockAggregateSession(
   records: CalculationRecord[],
 ): StockAggregateSession {
   const list = records.filter(canStockAggregateFromHistory);
-  const sorted = [...list].sort((a, b) => transferDateOf(a).localeCompare(transferDateOf(b)));
+  // 양도일이 없으면 빈 문자열이라 맨 앞으로 간다
+  const sorted = [...list].sort((a, b) => stockRecordTransferDate(a).localeCompare(stockRecordTransferDate(b)));
   const forms = sorted.map((r) => normalizeStockFormData(r.inputData ?? {}));
   if (forms.length === 0) {
     return { savedItems: [], formData: normalizeStockFormData({}), clearedFrom: [] };

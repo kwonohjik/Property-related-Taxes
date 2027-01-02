@@ -7,7 +7,7 @@
  */
 import "fake-indexeddb/auto";
 import { describe, it, expect, afterEach, vi } from "vitest";
-import { render, cleanup, screen } from "@testing-library/react";
+import { render, cleanup, screen, fireEvent } from "@testing-library/react";
 import { NextRequest } from "next/server";
 import { POST } from "@/app/api/calc/stock-transfer/route";
 import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
@@ -24,7 +24,8 @@ afterEach(cleanup);
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type J = any;
 
-const REENTRY = { departureDate: "2021-06-01", reentryDate: "2027-01-01", departurePricePerShare: 500_000 };
+// 5년 초과 10년 이내 재입국은 유학 여부가 필수다(§118의16② 「이하 이 절에서 같다」) — 기본 시료는 「유학 아님」. 기대 금액은 그대로다.
+const REENTRY = { departureDate: "2021-06-01", reentryDate: "2027-01-01", departurePricePerShare: 500_000, studyAbroad: false };
 const stock = (over: Record<string, unknown> = {}) => ({
   marketType: "unlisted", isMajorShareholder: false, selfShareRatio: 0.001, selfMarketCap: 1e8, isLargestShareholderGroup: false,
   combinedShareRatio: 0, combinedMarketCap: 0, priorYearEndDate: "2026-12-31", isQualifyingBlockShareholder: false,
@@ -135,6 +136,7 @@ const form = (o: Partial<StockTransferFormData> = {}): StockTransferFormData => 
   marketType: "unlisted", shareCount: "1000", acquisitionDate: "2015-01-01", transferDate: "2027-06-01",
   transferTotalPrice: "700,000,000", acquisitionTotalPrice: "100,000,000",
   exitTaxReentryOn: true, exitTaxReentryDepartureDate: "2021-06-01", exitTaxReentryEntryDate: "2027-01-01", exitTaxReentryPricePerShare: "500,000",
+  exitTaxReentryStudyAbroad: "no",
   ...o,
 });
 const errs = (f: StockTransferFormData) => validateStep2Domestic(f).filter((e) => e.field.startsWith("exitTaxReentry"));
@@ -174,5 +176,58 @@ describe("폼 ③④⑤⑥⑧", () => {
   it("⑦ 결과 카드 — 적용/미적용", async () => {
     render(<StockExitTaxReentryResultCard result={await calc()} />);
     expect(screen.getByTestId("et-reentry-result-card").textContent).toContain("출국 당시 양도가액 500,000,000 = 출국 당시 1주당 양도가액 500,000 × 양도 주식수 1,000");
+  });
+});
+
+describe("유학이면 5년이 아니라 10년 (§118의16② · 영 §178의12②)", () => {
+  const { studyAbroad: _no, ...UNANSWERED } = REENTRY;
+  const at = (departureDate: string, reentryDate: string, transferDate: string, studyAbroad?: boolean) => ({
+    transferDate, priorYearEndDate: `${Number(transferDate.slice(0, 4)) - 1}-12-31`, filingDate: `${transferDate.slice(0, 4)}-08-31`,
+    exitTaxReentry: { ...UNANSWERED, departureDate, reentryDate, ...(studyAbroad === undefined ? {} : { studyAbroad }) },
+  });
+  it("TB2: 유학 · 5년 초과 10년 이내 → 미적용 119,500,000", async () => {
+    const r = await calc({ exitTaxReentry: { ...REENTRY, studyAbroad: true } });
+    expect(r.exitTaxReentryDetail).toMatchObject({ applied: false, reason: "within_10_years_study" });
+    expect(r.calculatedTax).toBe(119_500_000);
+    expect(r.warnings.join()).toContain("유학으로 출국해 10년 이내에 다시 입국했으므로");
+    render(<StockExitTaxReentryResultCard result={r} />);
+    expect(screen.getByTestId("et-reentry-result-card").textContent).toContain("유학으로 출국해 10년 이내에");
+  });
+  it("TB3: 답이 없으면 API도 ⑧도 막는다 — 5년으로 채우지 않는다", async () => {
+    const { status, json } = await post(stock({ exitTaxReentry: UNANSWERED }));
+    expect(status).toBeGreaterThanOrEqual(400);
+    expect(JSON.stringify(json)).toContain("유학으로 출국했는지 선택하세요");
+    const f = form({ exitTaxReentryStudyAbroad: "" });
+    expect(errs(f)).toMatchObject([{ field: "exitTaxReentryStudyAbroad", severity: "error" }]);
+    expect(buildStockTransferApiBody(f).exitTaxReentry).not.toHaveProperty("studyAbroad");
+    expect(previewExitTaxReentry(f)).toBeNull();
+  });
+  it("TB4·TB5: 10년이 되는 날까지는 미적용, 그 다음 날부터는 묻지 않고 적용", async () => {
+    const day = await calc(at("2018-03-02", "2028-03-02", "2028-06-01", true));
+    expect([day.exitTaxReentryDetail.reason, day.calculatedTax]).toEqual(["within_10_years_study", 119_500_000]);
+    const next = await calc(at("2018-03-02", "2028-03-03", "2028-06-01"));
+    expect([next.exitTaxReentryDetail.applied, next.calculatedTax]).toEqual([true, 39_500_000]);
+  });
+  it("TB6·TB7: 5년 이내 · 2027년 전 재입국은 묻지 않는다", async () => {
+    expect((await calc(at("2023-06-01", "2027-03-01", "2027-06-01"))).exitTaxReentryDetail.reason).toBe("within_5_years");
+    expect((await calc(at("2018-03-02", "2026-12-31", "2027-06-01"))).exitTaxReentryDetail.reason).toBe("before_2027");
+  });
+  it("묻는 구간에서만 칸이 보이고, 구간 밖에 남은 답은 보내지 않는다", () => {
+    const onChange = vi.fn();
+    render(<ExitTaxReentryCard form={form({ exitTaxReentryStudyAbroad: "" })} onChange={onChange} />);
+    fireEvent.click(screen.getByTestId("et-reentry-study-yes").querySelector("input") ?? screen.getByTestId("et-reentry-study-yes"));
+    expect(onChange).toHaveBeenCalledWith({ exitTaxReentryStudyAbroad: "yes" });
+    cleanup();
+    const outside = form({ exitTaxReentryDepartureDate: "2023-06-01", exitTaxReentryStudyAbroad: "yes" });
+    render(<ExitTaxReentryCard form={outside} onChange={vi.fn()} />);
+    expect(screen.queryByTestId("et-reentry-study-yes")).toBeNull();
+    expect(buildStockTransferApiBody(outside).exitTaxReentry).not.toHaveProperty("studyAbroad");
+    expect(buildStockTransferApiBody(form({ exitTaxReentryStudyAbroad: "yes" })).exitTaxReentry).toMatchObject({ studyAbroad: true });
+  });
+  it("TB8: 칸이 없는 옛 이력은 미입력으로 읽힌다", () => {
+    const legacy = { ...form() } as Record<string, unknown>;
+    delete legacy.exitTaxReentryStudyAbroad;
+    expect(normalizeStockFormData(legacy as never).exitTaxReentryStudyAbroad).toBe("");
+    expect(normalizeStockFormData(form({ exitTaxReentryStudyAbroad: "yes" })).exitTaxReentryStudyAbroad).toBe("yes");
   });
 });

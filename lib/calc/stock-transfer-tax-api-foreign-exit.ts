@@ -410,7 +410,8 @@ export function buildExitTaxApiBody(form: StockTransferFormData): Record<string,
 }
 
 function buildExitTaxApiBodyBase(form: StockTransferFormData): Record<string, unknown> {
-  const deferralReason = form.etDeferralReason || "none";      // 3중 패턴 default
+  // 유예를 껐으면 남은 사유를 보내지 않는다. 켜져 있으면 옛 값도 바꾸지 않고 보낸다(⑧·⑫가 막는다)
+  const deferralReason = form.etDeferralRequested ? form.etDeferralReason || "none" : "none";
   // 외국납부세액 토글이 꺼져 있으면 숨은 값(원화·외화·환율·통화·배제 사유)은 엔진에 보내지 않는다.
   // 배제 사유는 Zod 필수 키라 꺼짐이면 "none" 으로 고정한다.
   const hasForeignTax = !!form.etHasForeignTax;

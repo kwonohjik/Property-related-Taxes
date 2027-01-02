@@ -121,4 +121,14 @@ describe("PR-1 결과 화면 — 예정 + 다른 반기", () => {
     render(<StockTransferTaxCalculator />);
     expect(screen.queryByTestId("stock-prelim-multi-period-notice")).toBeNull();
   });
+
+  it("PR-1-4 계산에서 비과세로 나온 종목은 기간을 세지 않는다", () => {
+    seedResult("preliminary", ["2025-03-01", "2025-09-01"]);
+    const agg = useStockTransferStore.getState().aggregateResult!;
+    useStockTransferStore.setState({
+      aggregateResult: { ...agg, items: agg.items.map((r, i) => (i === 0 ? { ...r, isExempt: true } : r)) },
+    });
+    render(<StockTransferTaxCalculator />);
+    expect(screen.queryByTestId("stock-prelim-multi-period-notice")).toBeNull();
+  });
 });

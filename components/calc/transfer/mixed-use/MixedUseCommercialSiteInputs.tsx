@@ -1,5 +1,6 @@
 "use client";
 
+import { nblSurchargeText } from "@/lib/tax-engine/data/nbl-surcharge-rate-history";
 import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import { DecimalInput } from "@/components/calc/inputs/DecimalInput";
 import { CurrencyInput } from "@/components/calc/inputs/CurrencyInput";
@@ -79,7 +80,7 @@ export function MixedUseCommercialSiteInputs({
         </div>
         <p className="text-caption text-rose-700 dark:text-rose-400">
           상가 부수토지는 <strong>건물 바닥면적</strong> × 용도지역별 배율
-          이내만 사업용 토지이고, 넘는 부분은 비사업용 토지(+10%p)입니다. 상가
+          이내만 사업용 토지이고, 넘는 부분은 비사업용 토지({nblSurchargeText(transferDate)})입니다. 상가
           건물 시가표준액이 토지 시가표준액의 100분의 2에 못 미치면 배율 없이
           바닥면적까지만 사업용입니다. 1구의
           건물로 건물 전체를 주택으로 보는 경우에는 이 판정에 쓰이지 않습니다.

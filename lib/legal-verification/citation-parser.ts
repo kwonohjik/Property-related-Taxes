@@ -104,6 +104,8 @@ export const LAW_ALIAS: Record<string, string> = {
   "주택법 시행규칙": "주택법 시행규칙",
   // 지방세령 §12의3 → 차령 기준(acquisition-non-realty.ts CAR_AGE_LIMIT)
   "자동차등록령": "자동차등록령",
+  // 국외전출세 납부유예 10년 사유(유학)의 정의 — 소득세법 시행령 §178의12② (stock-exit-tax-2027.ts STUDY_ABROAD_REG_2_1)
+  "국외유학에 관한 규정": "국외유학에 관한 규정",
 };
 
 /** 항 번호 표현을 원문자 형태로 정규화 */

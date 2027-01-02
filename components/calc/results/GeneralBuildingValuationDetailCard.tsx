@@ -473,7 +473,7 @@ export function GeneralBuildingValuationDetailCard({
                 → 초과분 <span className="tabular-nums">
                   {('nonBusinessArea' in detail ? (detail as { nonBusinessArea?: number }).nonBusinessArea ?? 0 : 0).toFixed(2)}㎡
                 </span>
-                {' '}({Math.round(('nonBusinessRatio' in detail ? (detail as { nonBusinessRatio?: number }).nonBusinessRatio ?? 0 : 0) * 100)}%) 비사업용 — +10%p 중과
+                {' '}({Math.round(('nonBusinessRatio' in detail ? (detail as { nonBusinessRatio?: number }).nonBusinessRatio ?? 0 : 0) * 100)}%) 비사업용 — 비사업용 토지 중과
               </p>
               <p className="text-micro text-rose-700 dark:text-rose-400">토지 카드 사업용·비사업용 분리 계산</p>
             </>

@@ -103,7 +103,7 @@ interface ExitTaxFormData {
   holdings: ExitTaxHoldingForm[];
   // 납부유예
   deferralRequested: boolean;
-  deferralReason: "none" | "study_abroad" | "other_10yr";
+  deferralReason: "none" | "study_abroad" | "other_10yr"; // other_10yr = 옛 저장값(다시 고르게 한다, ST-68)
   // 경정청구용 (납부유예 후 실양도)
   actualTransferDate: string;
   actualTransferPricePerShare: string;
@@ -369,8 +369,8 @@ tone: violet (자격 확인) + amber (보유 종목) + sky (납부방법)
 [섹션 3: 납부방법] (sky tone)
   ● 납부방법 라디오: "즉시 납부" / "납부유예 신청 (§118의16)"
   ● 납부유예 선택 시:
-    - 유예사유 Select: "일반 (5년)" / "국외유학·파견 등 (10년)"
-    - sky FieldCard: "납세담보 제공 또는 납세관리인 지정 필요. 5년 내 미양도 시 5년째 말일+3개월 이내 납부."
+    - 유예사유 Select: "그 밖의 경우 (5년)" / "유학 (10년)"
+    - sky FieldCard: "납세담보 제공과 납세관리인 신고 모두 필요(영 §178의12①). 5년 내 미양도 시 5년째 말일+3개월 이내 납부."
     - amber FieldCard: "납부유예 기간 이자상당액은 실제 납부 시 별도 계산 필요."
 
 [섹션 4: 경정청구 (납부유예 후 실양도)] (emerald tone — 납부유예 선택 시만 표시)

@@ -4,7 +4,7 @@
  * `lot-allocation.ts`에서 옮겼다(800줄 정책 — 순수 이동).
  */
 
-import type { AcquisitionLot } from "./types/stock-transfer.types";
+import type { AcquisitionLot, MatchedSubLot } from "./types/stock-transfer.types";
 import {
   STOCK_SHORT_TERM_RATE,
   STOCK_NON_MAJOR_SME_RATE,
@@ -130,14 +130,15 @@ export function futureLotWarning(lotId: string | undefined, saleDate: Date): str
 export const carryoverLotEcho = (lot: AcquisitionLot): { carryoverLotIndex?: number } =>
   lot.carryoverLotIndex === undefined ? {} : { carryoverLotIndex: lot.carryoverLotIndex };
 
-/** ①2호·①3호를 누적기에 더한다 — sub-lot 생성 지점마다 호출한다. */
+/** ①2호·①3호를 누적기에 더하고, 이월과세가 걸린 행이면 그 행의 금액을 돌려준다 — sub-lot 생성 지점마다 호출한다. */
 export function accrue(
   acc: CarryoverExpenseAcc,
   lot: AcquisitionLot,
   matchedShares: number,
   saleDate: Date,
-): void {
+): Pick<MatchedSubLot, "carryoverExpense"> {
   const { capex, giftTax } = accrueLotCarryoverExpense(lot, matchedShares, saleDate);
   acc.capex += capex;
   acc.giftTax += giftTax;
+  return isLotCarryoverApplicable(lot, saleDate) ? { carryoverExpense: { donorCapex: capex, giftTax } } : {};
 }

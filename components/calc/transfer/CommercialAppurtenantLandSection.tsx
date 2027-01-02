@@ -20,6 +20,7 @@
  * 환산 전용인 `CommercialBuildingBlock`(상속 취득 시 미마운트)과 별개 섹션인 이유다.
  */
 
+import { nblSurchargeText } from "@/lib/tax-engine/data/nbl-surcharge-rate-history";
 import { useMemo } from "react";
 import type { AssetForm } from "@/lib/stores/calc-wizard-store";
 import { FieldCard } from "@/components/calc/inputs/FieldCard";
@@ -74,7 +75,7 @@ export function CommercialAppurtenantLandSection({ asset, onChange, transferDate
         <LawArticleModal legalBasis="지방세법 시행령 §101" label="지방세령 §101 배율" />
       </div>
       <p className="text-caption text-rose-700 dark:text-rose-400">
-        부수토지 한도 = <strong>건축물 바닥면적</strong> × 용도지역 배율. 초과분에만 +10%p 중과.
+        부수토지 한도 = <strong>건축물 바닥면적</strong> × 용도지역 배율. 초과분에만 {nblSurchargeText(transferDate)} 중과.
         구분소유는 <strong>집합건물 전체</strong> 기준으로 판정하며, 대지권 지분율은 판정식에서
         약분되어 결과에 영향을 주지 않습니다.
       </p>
@@ -169,7 +170,7 @@ export function CommercialAppurtenantLandSection({ asset, onChange, transferDate
                 ) : (
                   <p className="text-rose-700 font-semibold dark:text-rose-300">
                     → 초과분 <span className="tabular-nums">{excessArea.toFixed(2)}</span>㎡ 비사업용
-                    (전체의 <span className="tabular-nums">{excessRatio.toFixed(1)}</span>% — 이 비율만큼 +10%p 중과)
+                    (전체의 <span className="tabular-nums">{excessRatio.toFixed(1)}</span>% — 이 비율만큼 {nblSurchargeText(transferDate)} 중과)
                   </p>
                 )
               )}

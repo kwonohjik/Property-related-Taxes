@@ -67,6 +67,38 @@ describe("EX-UI-CARD — ⑦ 결과 카드가 총계를 보여준다", () => {
   });
 });
 
+/**
+ * ST-74 — 공제와 가산세가 함께 있으면 「산출세액 + 가산세」가 금액과 맞지 않았다.
+ * 산출 (50,000 − 10,000) × 20,000주 = 800,000,000 − 2,500,000 = 797,500,000 × 25% − 15,000,000 = 184,375,000
+ * 조정공제 (50,000 − 40,000) × 20,000주 × 25% = 50,000,000 · 가산세 100,000,000 × 2% = 2,000,000
+ */
+describe("EX-UI-CARD-3 — 결정세액 라벨이 금액과 맞는다", () => {
+  const HOLDINGS_20K = [
+    {
+      id: "h1", stockName: "A", marketType: "kosdaq", shareCount: 20_000, acquisitionDate: new Date("2015-03-02"),
+      perShareAcquisitionPrice: 10_000, departureDayValuationMode: "market_price", departureDayMarketPrice: 50_000,
+    },
+  ] as ExitTaxInput["holdings"];
+  const PENALTY = { totalFaceValue: 100_000_000 };
+  const NO_PENALTY = { hasFiledHoldingsReport: true };
+  const SOLD = { actualTransferDate: new Date("2026-03-01"), actualTransferPricePerShare: 40_000 };
+  const AFTER = "결정세액 = 경정 후 최종세액 + 보유현황 미신고 가산세 (§118의15④)";
+  const BEFORE = "결정세액 = 산출세액 + 보유현황 미신고 가산세 (§118의15④)";
+
+  it.each<[string, Partial<ExitTaxInput>, string, string]>([
+    ["공제 + 가산세", { ...PENALTY, ...SOLD }, AFTER, "136,375,000"],
+    ["가산세만", PENALTY, BEFORE, "186,375,000"],
+    ["공제만", { ...NO_PENALTY, ...SOLD }, "결정세액", "134,375,000"],
+    ["둘 다 없음", NO_PENALTY, "결정세액", "184,375,000"],
+    ["실제 양도가가 더 높아 공제 0 + 가산세", { ...PENALTY, ...SOLD, actualTransferPricePerShare: 60_000 }, BEFORE, "186,375,000"],
+  ])("%s", (_, over, label, amount) => {
+    render(<ExitTaxResultCard result={makeResult({ ...over, holdings: HOLDINGS_20K })} />);
+    const row = [...document.querySelectorAll("span")].find((e) => e.textContent?.startsWith("결정세액"))!;
+    expect(row.textContent).toBe(label);
+    expect(row.parentElement!.textContent).toBe(label + amount);
+  });
+});
+
 describe("EX-UI-SIDE — ⑥ 사이드바 요약에서 가산세가 사라지지 않는다", () => {
   beforeEach(() => {
     useStockTransferStore.setState({

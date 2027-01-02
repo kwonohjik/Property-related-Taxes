@@ -3,6 +3,7 @@
 /**
  * §104⑤ 합산 화면의 이력 선택 목록 — 부동산 · 기타자산 후보 한 칸.
  */
+import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import type { CrossCandidate } from "@/lib/calc/cross-104-5-history";
@@ -28,6 +29,7 @@ export function CandidatePicker({
   recalcState,
   onRecalc,
   canRecalc,
+  renderExtra,
 }: {
   title: string;
   candidates: CrossCandidate[];
@@ -39,6 +41,8 @@ export function CandidatePicker({
   onRecalc: (id: string) => void;
   /** 이 이력을 다시 계산할 수 있는가 — 불가하면 사유 */
   canRecalc: (c: CrossCandidate) => { ok: true } | { ok: false; reason: string };
+  /** 카드 안에 끼울 입력(다종목 이력의 종목 선택) — 없으면 null */
+  renderExtra?: (c: CrossCandidate) => ReactNode;
 }) {
   if (candidates.length === 0) {
     return (
@@ -57,12 +61,13 @@ export function CandidatePicker({
           const usable = c.extract.ok || recalcedOk;
           const recalcable = !c.extract.ok && !recalcedOk ? canRecalc(c) : null;
           const stale = needsLawRevisionRecalc(c.record);
+          const extra = renderExtra?.(c);
           return (
             <div
               key={c.record.id}
               data-testid="cross-candidate"
               className={`rounded-md border p-2 text-sm ${
-                usable ? "hover:bg-muted/50" : "opacity-60"
+                usable ? "hover:bg-muted/50" : extra ? "" : "opacity-60"
               } ${selectedId === c.record.id ? "border-primary bg-primary/5" : ""}`}
             >
               <label className={`flex items-start gap-2 ${usable ? "cursor-pointer" : ""}`}>
@@ -90,7 +95,8 @@ export function CandidatePicker({
                   )}
                   {typeof state === "object" && (
                     <span className="mt-1 block text-caption text-rose-700 dark:text-rose-400">
-                      {state.error}
+                      {state.error} 입력을 고쳐야 하면 계산 이력에서 「이 조건으로 재계산」을 눌러 계산기에서 고치고 다시
+                      저장한 뒤 골라 주세요.
                     </span>
                   )}
                 </span>
@@ -108,6 +114,7 @@ export function CandidatePicker({
                     : "그대로 합산하면 개정 전 세액이 들어갑니다."}
                 </p>
               )}
+              {extra}
               {/* 호별 값이 없는 이력 → 저장된 입력으로 다시 계산해 쓸 수 있게 한다(C-3d-3) */}
               {recalcable && (
                 <div className="mt-1 pl-6">

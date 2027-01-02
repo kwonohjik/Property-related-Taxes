@@ -17,7 +17,9 @@ import { ToneCard } from "@/components/calc/shared/ToneCard";
 import type { StockTransferAggregateResult } from "@/lib/tax-engine/stock-transfer/stock-transfer-aggregate";
 import { sumBasicDeductionByGroup } from "@/lib/tax-engine/stock-transfer/stock-basic-deduction-total";
 import { Frac } from "@/components/calc/results/shared/FormulaParts";
+import { FormulaText } from "@/components/calc/results/shared/FormulaParts";
 import { holdingMixOf } from "@/components/calc/stock-transfer/StockFilingFormLabels";
+import { otherAssetTaxAdjustment } from "@/components/calc/stock-transfer/StockFilingFormRateRows";
 import { StockLateFilingLines } from "@/components/calc/results/StockLateFilingLines";
 import { StockManualPenaltyBadge } from "@/components/calc/results/StockManualPenaltyLines";
 import { StockManualFilingAutoLines } from "@/components/calc/results/StockManualPenaltyLines";
@@ -96,6 +98,9 @@ export function StockAggregateSummaryCard({
     .filter(({ r }) => (r.foreignDetail?.unusedForeignTaxCreditLimit ?? 0) > 0);
 
   const hasUnusedForeignLimit = foreignItems.length > 0 && foreignUnusedItems.length > 0;
+
+  const otherAssetCmp = aggregate.otherAssetComparativeTax;
+  const otherAssetAdj = otherAssetTaxAdjustment(aggregate);
 
   return (
     <div className="space-y-4">
@@ -219,6 +224,43 @@ export function StockAggregateSummaryCard({
             근거: 소득세법 §104① 본문(해당 과세기간의 양도소득과세표준에 세율 적용) · §102①2호(주식은 하나의
             소득) · 별지 제84호서식 작성방법 4번(세율이 같은 자산을 합산).
           </p>
+        </ToneCard>
+      )}
+
+      {/* 기타자산 2건 이상 — 종목 행은 단독 산출이라 합계와 어긋난다. 차이가 없으면 그리지 않는다 */}
+      {otherAssetCmp && otherAssetAdj && (
+        <ToneCard tone="amber" title="기타자산 합산 산출세액 (소득세법 §104⑤)">
+          <p className="text-sm">
+            같은 과세기간에 양도한 기타자산 {otherAssetCmp.itemCount}건은 과세표준을 합산해 산출세액을 다시 계산하고, 아래
+            1호와 2호 중 큰 금액을 적용합니다. 위 표의 종목별 산출세액은 종목마다 따로 계산한 금액이고, 차이는 종목에
+            나누지 않습니다.
+          </p>
+          <div className="space-y-0.5 text-sm tabular-nums">
+            <p>
+              <FormulaText
+                value={`1호 — 과세표준 합계 ${won(otherAssetCmp.aggregatedTaxBase)} × 기본세율 = ${won(otherAssetCmp.clause1Tax)}`}
+              />
+            </p>
+            <p>
+              <FormulaText value={`2호 — 소득세법 §104① 각 호별로 합산한 산출세액의 합 = ${won(otherAssetCmp.clause2Tax)}`} />
+            </p>
+            <p className="font-semibold">
+              <FormulaText
+                value={`적용 금액(${
+                  otherAssetCmp.clause1Tax === otherAssetCmp.clause2Tax
+                    ? "1호와 2호가 같음"
+                    : otherAssetCmp.applied === "clause1" ? "1호" : "2호"
+                }) ${won(otherAssetCmp.aggregatedTax)} − 종목별 산출세액의 합 ${won(otherAssetAdj.itemSumTax)} = 차이 ${won(otherAssetAdj.adjustment)}`}
+              />
+            </p>
+          </div>
+          {(aggregate.totalClause168_2Deducted ?? 0) > 0 && (
+            <p className="text-caption text-muted-foreground">
+              모두 소득세법 시행령 §168②로 대주주 납부세액{" "}
+              <span className="font-mono tabular-nums">{won(aggregate.totalClause168_2Deducted ?? 0)}</span>을 빼기 전
+              금액입니다. 위 표의 산출세액은 뺀 뒤 금액입니다.
+            </p>
+          )}
         </ToneCard>
       )}
 
@@ -396,6 +438,13 @@ export function StockAggregateSummaryCard({
               <dd className="font-mono tabular-nums">{won(aggregate.totalLatePaymentPenalty)}</dd>
             </div>
           )}
+          {/* 신고 단위 1회라 종목 상세 카드에는 나오지 않는다 */}
+          {aggregate.electronicFilingCredit > 0 && (
+            <div data-testid="stock-aggregate-electronic-credit" className="flex justify-between">
+              <dt>전자신고 세액공제 (조세특례제한법 §104의8①)</dt>
+              <dd className="font-mono tabular-nums">−{won(aggregate.electronicFilingCredit)}</dd>
+            </div>
+          )}
           {/* V-21 — 전자신고를 선택했으나 공제 대상이 아닌 신고(확정·수정신고 · 2021-02-17 전 양도): 공제 0원이 된 사실을 알린다 */}
           {aggregate.electronicFilingCreditNotice && (
             <div>
@@ -534,7 +583,7 @@ export function StockAggregateSummaryCard({
           </dl>
           <p className="text-caption text-muted-foreground">
             증권거래세는 양도소득세와 <strong>별도로 납부</strong>하는 세목입니다 — 위 납부세액
-            합계에 포함되지 않습니다. 종목별 계산 근거는 각 종목 결과 화면에서 볼 수 있습니다.
+            합계에 포함되지 않습니다.
           </p>
         </ToneCard>
       )}

@@ -35,6 +35,7 @@ import { ReductionDetailCards } from "@/components/calc/results/transfer/Reducti
 import { getRefDeterminedTax } from "@/components/calc/results/MultiTransferTaxSummaryCard";
 import { reductionOverRefTaxNote } from "@/components/calc/results/transfer/DetailedStatementFormulaBuilders";
 import { ValuationDetailCards } from "@/components/calc/results/transfer/ValuationDetailCards";
+import { multiPieceFilingProps } from "@/components/calc/results/transfer/multi-piece-filing-props";
 import { MultiRedevelopmentDetail } from "@/components/calc/results/transfer/MultiRedevelopmentDetail";
 import { multiGainFormula } from "@/components/calc/results/transfer/multi-gain-formula";
 import { ParcelDisclosureList } from "@/components/calc/results/transfer/ParcelDisclosure";
@@ -50,6 +51,8 @@ import { rhPartialBasis } from "@/components/calc/results/transfer/DetailedState
 import { filingNontaxableIncomeOf } from "@/components/calc/results/transfer/DetailedStatementRhPartialFormulas";
 import { filingTaxableGainOf } from "@/components/calc/results/transfer/DetailedStatementRhPartialFormulas";
 import { findStepByLabel } from "@/components/calc/results/transfer/DetailedStatementLeaf";
+import { findTransferStep } from "@/lib/tax-engine/transfer-step-key";
+import { LTHD_NAMED_KEYS } from "@/lib/tax-engine/transfer-step-key";
 import { nontaxableIncomeLabel } from "@/lib/tax-engine/transfer-tax/rental-housing-exception/display-labels";
 import { reductionEligibleIncome } from "@/components/calc/results/transfer/reduction-eligible-income";
 import { reductionPartWiseOf } from "@/lib/tax-engine/reduction-part-wise";
@@ -239,13 +242,14 @@ export function filingTransferPriceOverride(b: PerPropertyBreakdown): number | u
  * 다건 자산별 신고서 양식 표의 props — 재개발 메타는 `property.form.assets[0]`에서 도출한다.
  * 상세명세서 「신고서 항목 주석」이 같은 props로 자산별 표의 주석을 모은다(`MultiTransferTaxResultView`).
  */
-export function perPropertyFilingProps(breakdown: PerPropertyBreakdown, property?: PropertyItem): FilingFormTableProps {
+export function perPropertyFilingProps(breakdown: PerPropertyBreakdown, property?: PropertyItem, aggregated?: AggregateTransferResult): FilingFormTableProps {
   const filingResult = breakdownToFilingResult(breakdown);
   const assetForm = property?.form?.assets?.[0];
   return {
     result: filingResult,
     formData: property?.form,
     transferPriceOverride: filingTransferPriceOverride(breakdown),
+    ...multiPieceFilingProps(breakdown, property?.form, aggregated),
     ...(filingResult.redevelopmentDetail
       ? {
           redevSubject: (assetForm?.redevSubject || (assetForm?.assetKind === "right_to_move_in" ? "right" : "apt")) as "right" | "apt",
@@ -284,7 +288,7 @@ export function formatKRW(amount: number): string {
  * STEP이 없는 옛 저장 결과는 undefined — 산식을 적지 않는다.
  */
 export function basicDeductionStepFormula(result: Pick<AggregateTransferResult, "steps">): string | undefined {
-  return result.steps?.find((s) => s.label === "기본공제")?.formula;
+  return findTransferStep(result.steps, "basic_deduction")?.formula;
 }
 
 export const RATE_GROUP_LABELS: Record<RateGroup, string> = {
@@ -308,11 +312,14 @@ export const RATE_GROUP_COLORS: Record<RateGroup, string> = {
 export function PropertyBreakdownAccordion({
   breakdown,
   property,
+  aggregated,
   hideRefTax = false,
   basicDeductionFormula,
 }: {
   breakdown: PerPropertyBreakdown;
   property?: PropertyItem;
+  /** 합산 결과 — 폼 1건이 여러 행으로 나뉜 조각의 건별 신고서가 형제 행·이월과세 취득일을 읽는다(`multi-piece-filing-props.ts`). */
+  aggregated?: AggregateTransferResult;
   /** 「기본공제 배분액」 산식 — 호출부가 `basicDeductionStepFormula(result)`로 넘긴다(엔진 배분 축 그대로). */
   basicDeductionFormula?: string;
   /**
@@ -329,7 +336,7 @@ export function PropertyBreakdownAccordion({
     breakdown.steps.find((s) => s.label.includes(labelKeyword));
 
   const gainStep = getStep("양도차익");
-  const lthdStep = getStep("장기보유특별공제");
+  const lthdStep = findTransferStep(breakdown.steps, LTHD_NAMED_KEYS);
   const reductionStep = getStep("감면세액");
   /**
    * 🔑 고가주택 안분 후 과세대상 양도차익 (OH-62) — `transferGain`은 **안분 전** 전체 차익이고
@@ -665,7 +672,7 @@ export function PropertyBreakdownAccordion({
 
           {/* 신고서 양식 표 — 자산별 (PR-F2: printScoped 버튼 제거, 패널 per-property로 통일) */}
           <div className="mt-2">
-            <FilingFormTable {...perPropertyFilingProps(breakdown, property)} />
+            <FilingFormTable {...perPropertyFilingProps(breakdown, property, aggregated)} />
           </div>
       </CardContent>
     </Card>

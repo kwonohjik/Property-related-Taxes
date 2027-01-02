@@ -243,10 +243,10 @@ export const stockTransferInputSchema = z.object({
 
   // 대주주 판정 (시행령 §157) — 2-step
   isMajorShareholder: z.boolean(),
-  selfShareRatio: z.number().min(0).max(1),
+  selfShareRatio: z.number().min(0).max(1, "지분율은 100%를 초과할 수 없습니다"),
   selfMarketCap: z.number().min(0),
   isLargestShareholderGroup: z.boolean(),
-  combinedShareRatio: z.number().min(0).max(1),
+  combinedShareRatio: z.number().min(0).max(1, "지분율은 100%를 초과할 수 없습니다"),
   combinedMarketCap: z.number().min(0),
   priorYearEndDate: requiredDateSchema,
 
@@ -276,8 +276,8 @@ export const stockTransferInputSchema = z.object({
   // 거래 일자·수량
   acquisitionDate: requiredDateSchema,
   transferDate: requiredDateSchema,
-  shareCount: z.number().int().positive(),
-  totalIssuedShares: z.number().int().positive(),
+  shareCount: z.number().int().positive("양도 주식수를 1주 이상 입력하세요"),
+  totalIssuedShares: z.number().int().positive("발행주식 총수를 1주 이상 입력하세요"),
 
   // 보유기간 기산점 §104②
   acquisitionCause: acquisitionCauseSchema,
@@ -325,10 +325,10 @@ export const stockTransferInputSchema = z.object({
   familyBusinessInheritance: stockFamilyBusinessInputSchema.optional(),
 
   // §94①4 다목 부가
-  cumulativeTransferRatio: z.number().min(0).max(1).optional(),
+  cumulativeTransferRatio: z.number().min(0).max(1, "소급 3년 누적 양도비율은 100%를 초과할 수 없습니다").optional(),
   // §94①4 다목 요건 3종 + 합산창 (2026-09-13) — 전부 **0~1 소수**(④ 가 % 에서 변환).
-  blockShareholderRealEstateRatio: z.number().min(0).max(1).optional(),
-  blockShareholderOwnershipRatio: z.number().min(0).max(1).optional(),
+  blockShareholderRealEstateRatio: z.number().min(0).max(1, "법인 자산총액 중 부동산등 비율은 100%를 초과할 수 없습니다").optional(),
+  blockShareholderOwnershipRatio: z.number().min(0).max(1, "과점주주 소유비율은 100%를 초과할 수 없습니다").optional(),
   /** 영 §158② 합산기간 최초 양도일 — ⑭ 가 `toOptionalDate` 로 Date 화한다. */
   aggregationFirstTransferDate: z.union([z.string(), z.date()]).optional(),
   /** 영 §168② 「대주주로서 납부하였거나 납부할 세액」(원) */
@@ -344,7 +344,7 @@ export const stockTransferInputSchema = z.object({
   /** 합산에 들어간 기신고 건수 — 결과 표시 전용(합산 여부를 가르지 않는다) */
   priorAggregationSourceCount: z.number().min(0).optional(),
   /** §104①9호 판정 — 법인 자산총액 중 비사업용토지 가액 비율(0~1 소수). 시행령 §167의7 임계 0.5 */
-  nblRatioOfCorpAssets: z.number().min(0).max(1).optional(),
+  nblRatioOfCorpAssets: z.number().min(0).max(1, "비사업용토지 가액 비율은 100%를 초과할 수 없습니다").optional(),
   /** §104⑤ 크로스 조정 — 같은 과세기간 부동산 §104①8호 과세표준(원). 미입력이면 조정 미적용 */
   crossClause8TaxBase: z.number().min(0).optional(),
 
@@ -380,6 +380,7 @@ export const stockTransferInputSchema = z.object({
       departureDate: z.string().date(),
       reentryDate: z.string().date(),
       departurePricePerShare: z.number().int().positive(),
+      studyAbroad: z.boolean().optional(),
     })
     .optional(),
 

@@ -198,6 +198,11 @@ export function BlockShareholderPriorTransferModal({
                       그 회차는 §97②2호 단서로 환산취득가액을 차감하지 않아 취득가액을 0으로 합산합니다(필요경비는 그 회차 실제 경비).
                     </p>
                   )}
+                  {c.isExempt && (
+                    <p className="mt-0.5 text-caption text-slate-600 dark:text-slate-400" data-testid={`prior-transfer-exempt-note-${c.calculationId}`}>
+                      비과세로 계산된 건이라 기납부세액을 0으로 합산합니다(양도가액·주식수는 합산).
+                    </p>
+                  )}
                 </div>
               </label>
             ))}

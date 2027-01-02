@@ -10,6 +10,7 @@ import { pushExitCreditRows, pushExitDeferralRows } from "./StockFilingFormExitR
 import { pushIncomeRows } from "./StockFilingFormIncomeRows";
 import { pushMixedRateBaseRows } from "./StockFilingFormRateRows";
 import { progressiveDeductionOf } from "./StockFilingFormRateRows";
+import { pushOtherAssetAdjustmentRow } from "./StockFilingFormRateRows";
 import { exitLocalTaxLabelNote } from "./StockFilingFormExitRows";
 import type { StockTransferResult } from "@/lib/tax-engine/stock-transfer/types/stock-transfer.types";
 import type { StockTransferAggregateResult } from "@/lib/tax-engine/stock-transfer/stock-transfer-tax";
@@ -279,7 +280,7 @@ export function buildRows(
   });
 
   // ── [E] 양도차익·소득금액 (18~19) — `StockFilingFormIncomeRows.ts` ──
-  const { hasExemptColumn } = pushIncomeRows(rows, { result, aggregate, val, isMulti, filingItems, taxable });
+  const { hasExpiredLossRow, hasExemptColumn } = pushIncomeRows(rows, { result, aggregate, val, isMulti, filingItems, taxable });
 
   // ── [F] 과세표준 (20~22) ──────────────────────────────────────
 
@@ -386,6 +387,9 @@ export function buildRows(
   if (has168_2) {
     rows.push({
       label: "24-1. 산출세액 (차감 전)",
+      labelNote: aggregate?.aggregated.otherAssetComparativeTax
+        ? "합계 열은 기타자산을 소득세법 §104⑤로 합산한 금액"
+        : undefined,
       values: val(
         result.clause168_2Credit?.grossCalculatedTax ?? null,
         // 합계 열 = 종목 열 24-1의 합 — 25행 합계에서 역산하지 않는다(역산하면 엔진이 차감을 빠뜨려도
@@ -434,6 +438,9 @@ export function buildRows(
       indent: true,
     });
   }
+
+  // 24-4. 기타자산 §104⑤ 조정(합계 열에만) — `StockFilingFormRateRows.ts`
+  const otherAssetRowCount = pushOtherAssetAdjustmentRow(rows, { val, aggregate: aggregate?.aggregated, has168_2 });
 
   // 25. 산출세액
   rows.push({
@@ -527,7 +534,7 @@ export function buildRows(
   //     🔴 G-26: 종전 「§52의2」는 이 저장소에서 상증법·상증령의 다른 조문으로 이미 쓰인다.
   rows.push({
     label: "28. 전자신고 세액공제",
-    labelNote: `${STOCK.ELECTRONIC_FILING_CREDIT} — 20,000원`,
+    labelNote: `${STOCK.ELECTRONIC_FILING_CREDIT} — 20,000원${isMulti ? ", 신고 단위 1회" : ""}`,
     values: val(
       result.electronicFilingCredit > 0 ? -result.electronicFilingCredit : null,
       (agg) => (agg.electronicFilingCredit > 0 ? -agg.electronicFilingCredit : null),
@@ -646,11 +653,14 @@ export function buildRows(
   const expectedRows =
     33 +
     (aggregate?.aggregated.lossOffset ? 1 : 0) +
+    (hasExpiredLossRow ? 1 : 0) + // 18-2
     (isMulti ? 1 : 0) +
     (hasForeignCredit ? 1 : 0) +
     (has168_2 ? 2 : 0) +
     (hasExemptColumn ? 1 : 0) +
     mixedRateRowCount + // 22-1·22-2 — 실제 push 된 개수
+    (isMulti && aggregate?.aggregated.majorProgressiveGroupTax ? 1 : 0) + // 24-3
+    otherAssetRowCount + // 24-4 — 실제 push 된 개수
     // §111③ 정산 3행 — 조건부 행을 추가할 때 여기에 항을 더하지 않으면 경고가 상시 발화해
     // 「진짜 행 누락」 신호가 죽는다(위 정정 2건이 그 실례다).
     (settlement ? 3 : 0) +

@@ -30,7 +30,9 @@ export function StockExitTaxReentryResultCard({ result }: { result: Pick<StockTr
             ? "실제 양도가액이 출국 당시 양도가액보다 낮아 입력한 취득가액으로 계산했습니다."
             : d.reason === "within_5_years"
               ? "출국일부터 5년 이내에 다시 입국해 입력한 취득가액으로 계산했습니다."
-              : "2027.1.1. 전에 다시 입국해 입력한 취득가액으로 계산했습니다."}
+              : d.reason === "within_10_years_study"
+                ? "유학으로 출국해 10년 이내에 다시 입국했으므로 입력한 취득가액으로 계산했습니다."
+                : "2027.1.1. 전에 다시 입국해 입력한 취득가액으로 계산했습니다."}
       </p>
     </div>
   );

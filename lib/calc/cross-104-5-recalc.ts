@@ -27,7 +27,9 @@ import { GENERAL_BASIC_DEDUCTION } from "@/lib/tax-engine/long-residence-basic-d
 import {
   callMultiTransferTaxAPI,
 } from "./multi-transfer-tax-api";
-import { callStockTransferTaxAPI } from "./stock-transfer-tax-api";
+import { BLOCK_SHAREHOLDER_CROSSING_DATE_REQUIRED } from "./stock-effective-transfer-date";
+import { isBlockShareholderCrossingDateMissing } from "./stock-effective-transfer-date";
+import { callStockTransferTaxAPI, callStockTransferTaxAggregateAPI } from "./stock-transfer-tax-api";
 import { validateMultiSupportedMode } from "./multi-transfer-tax-validate";
 import { calcTemporaryTwoHouseSectionVisible } from "./temporary-two-house-section-scope";
 import { PARENTAL_CARE_PARENT_AGE_REQUIRED_MESSAGE, parentalCareParentAgeMissing } from "./parental-care-age-issue";
@@ -37,12 +39,13 @@ import {
   type PropertyItem,
 } from "@/lib/stores/multi-transfer-tax-store";
 import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
-import type { StockTransferFormData } from "@/lib/stores/calc-wizard-stock-store";
+import { createInitialStockFormData, type StockTransferFormData } from "@/lib/stores/calc-wizard-stock-form";
+import { pickStockFilingUnitSync } from "@/lib/stores/calc-wizard-stock-filing-unit";
 import type { AggregateTransferResult } from "@/lib/tax-engine/transfer-tax-aggregate";
-import type { StockTransferResult } from "@/lib/tax-engine/stock-transfer/types/stock-transfer.types";
+import type { OtherAssetResult } from "./cross-104-5-adapter";
 import type { CalculationRecord } from "@/lib/storage/types";
 import type { CrossLossExternalAsset } from "@/lib/tax-engine/types/transfer-aggregate.types";
-import { extractTaxYear } from "./cross-104-5-history";
+import { extractTaxYear, stockFormsOf } from "./cross-104-5-history";
 
 /** 재계산 가능 여부 — 불가하면 사유를 그대로 화면에 쓴다 */
 export type RecalcEligibility =
@@ -173,9 +176,20 @@ export async function recalcRealEstate(
 }
 
 /**
- * 기타자산(주식 마법사) 재계산 → `StockTransferResult`(호별 echo 포함).
+ * 보내는 사본에서 비우는 신고 단위 칸(가산세 선언·신고일·기납부). 이 화면은 산출세액만 쓰고 이 칸들은 산출세액을
+ * 바꾸지 않는데, 일부 종목만 보내면 기한 안의 무신고·분할 예정신고 기간 검사에 걸려 막힐 수 있다.
+ * 신고 유형은 초깃값(예정신고)이면 그 기간 검사가 남아 과세기간 전체를 보는 확정신고로 둔다.
+ */
+const FILING_UNIT_RESET: Partial<StockTransferFormData> = {
+  ...pickStockFilingUnitSync(createInitialStockFormData()),
+  filingType: "final",
+};
+
+/**
+ * 기타자산(주식 마법사) 재계산 — 한 종목이면 단건 결과, 둘 이상이면 합산 결과(둘 다 호별 echo 포함).
  *
- * 구 버전 이력은 `clause1Bucket*`·`clause9*`가 없는데, 폼을 그대로 다시 태우면 C-3a echo가 붙는다.
+ * 구 버전 이력은 `clause1Bucket*`·`clause9*`가 없는데, 폼을 다시 태우면 C-3a echo가 붙는다. 다종목 이력은
+ * 고른 종목만 남긴 사본(`selectOtherAssetItems`)을 받는다.
  *
  * ⚠️ `realEstateGroupBasicDeductionUsed`도 **문자열**이다 —
  *   `stock-transfer-tax-api.ts:589`가 `parseIntOrZero(...)`로 파싱한다(X-1).
@@ -184,19 +198,26 @@ export async function recalcOtherAsset(
   record: CalculationRecord,
   opts: {
     realEstateGroupBasicDeductionUsed?: number;
-    /** 🔴 크로스 §102② — 이 자산 몫의 **통산 후** 양도소득금액(계획서 §5.2 축 3) */
-    crossLossOffsetIncome?: number;
+    /** 🔴 크로스 §102② — 종목마다의 **통산 후** 양도소득금액, 종목 순서(계획서 §5.2 축 3) */
+    crossLossOffsetIncomes?: number[];
   } = {},
-): Promise<StockTransferResult> {
-  const input = record.inputData;
-  if (!input || typeof input !== "object") {
-    throw new Error("저장된 입력이 없어 다시 계산할 수 없습니다.");
+): Promise<OtherAssetResult> {
+  const saved = stockFormsOf(record);
+  if (saved.length === 0) throw new Error("저장된 입력이 없어 다시 계산할 수 없습니다.");
+  // 이 경로는 ⑧을 거치지 않는다 — 새 칸이 없는 옛 분할 이력을 첫 매도일로 조용히 계산하지 않는다
+  if (saved.some(isBlockShareholderCrossingDateMissing)) throw new Error(BLOCK_SHAREHOLDER_CROSSING_DATE_REQUIRED);
+  const incomes = opts.crossLossOffsetIncomes;
+  if (incomes && incomes.length !== saved.length) {
+    throw new Error("통산한 기타자산 종목 수가 이력의 종목 수와 달라 다시 계산할 수 없습니다.");
   }
-  const saved = input as unknown as StockTransferFormData;
   // 배분을 주입하지 않으면(다시 계산 · 통산 측정) 저장한 기사용액 그대로다.
-  const form =
-    opts.realEstateGroupBasicDeductionUsed === undefined
-      ? saved
-      : { ...saved, realEstateGroupBasicDeductionUsed: String(opts.realEstateGroupBasicDeductionUsed) };
-  return callStockTransferTaxAPI(form, { crossLossOffsetIncome: opts.crossLossOffsetIncome });
+  const used = opts.realEstateGroupBasicDeductionUsed;
+  const forms = saved.map((f) => ({
+    ...f,
+    ...FILING_UNIT_RESET,
+    ...(used === undefined ? {} : { realEstateGroupBasicDeductionUsed: String(used) }),
+  }));
+  return forms.length === 1
+    ? callStockTransferTaxAPI(forms[0], { crossLossOffsetIncome: incomes?.[0] })
+    : callStockTransferTaxAggregateAPI(forms, { crossLossOffsetIncomes: incomes });
 }

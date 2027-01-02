@@ -165,7 +165,7 @@ describe("D-2 — 표1 장특을 표2처럼 나누지 않는다", () => {
   it("M-8 표지 없는 옛 결과 — 거주 ≥ 24개월 추정을 그대로 쓴다(종전 동작)", async () => {
     const f = plain2House();
     const r = await runSingle(f);
-    const old = { ...(r.r as unknown as TransferTaxResult), lthdTable2OneHouseAxis: undefined };
+    const old = { ...(r.r as unknown as TransferTaxResult), lthdTable2OneHouseAxis: undefined, lthdAppliedTable: undefined };
     const items = buildStatementItems(old, f, undefined, undefined, undefined);
     expect(items.get("ltResidencePart")?.value).toBeGreaterThan(0);
   });

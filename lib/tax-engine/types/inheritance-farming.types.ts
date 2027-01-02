@@ -9,6 +9,8 @@
  * barrel: inheritance-gift.types.ts에서 re-export.
  */
 
+import type { PostMgmtExcludedPeriod } from "../deductions/postmgmt-excluded-period";
+import type { PostMgmtPeriod } from "../deductions/postmgmt-excluded-period";
 import type { CalculationStep } from "./inheritance-gift.types";
 import type {
   OriginalReturnForRecapture,
@@ -278,6 +280,11 @@ export interface FarmingPostMgmtInput {
    * §18의3⑥2호 트랙(tax_fraud·accounting_fraud)에는 무시.
    */
   justifiedReason?: FarmingPostMgmtJustifiedReason;
+  /**
+   * [violation ∈ {asset_disposed, farming_ceased}] 정당한 사유로 직접 영농에 종사하지 못한 기간 —
+   * 5년 사후관리기간에서 뺀다(기본통칙 18의3-16…1①).
+   */
+  excludedPeriods?: PostMgmtExcludedPeriod[];
   /** [justifiedReason="corporate_stock_disposal"] 최대주주 유지 여부 */
   maintainsMajorShareholder?: boolean;
   /** [violation="asset_disposed" · justifiedReason="corporate_stock_disposal"] §16⑥6호 가·나목 */
@@ -286,7 +293,7 @@ export interface FarmingPostMgmtInput {
   disposalGroundProvisoMet?: boolean;
   /**
    * [violation="asset_disposed"] 필수. 처분한 영농상속재산의 가액 — **상속개시일 현재** 평가액(처분가액 아님).
-   * 부표 6 ㉔ · 기본통칙 18-0…3 ②2호.
+   * 부표 6 ㉔ · 기본통칙 18의3-16…1②.
    */
   disposedFarmingAssetValue?: number;
   /** [violation="asset_disposed"] 필수. 영농상속받은 재산 전체의 상속개시일 현재 평가액(한도 적용 전) — 부표 6 ㉕ */
@@ -300,6 +307,8 @@ export interface FarmingPostMgmtResult {
   exemptedBy?: FarmingPostMgmtJustifiedReason;
   /** §18의3④ 5년 사후관리기간 경과로 추징 대상 아님 (④ 트랙 한정, 정당사유와 별개) */
   outsideManagementPeriod?: boolean;
+  /** 5년에서 뺀 기간이 있을 때만 — 늘어난 만료일과 뺀 날수 */
+  managementPeriod?: PostMgmtPeriod;
   /** §18의3⑥ 트랙에서 행위가 대상이 아닌 사유 (상속개시일·행위일이 부칙 시작일 전, 또는 기간 밖) */
   fraudActExcluded?: "inheritance_before_2023" | "act_before_2023" | "outside_window";
   /** 당초 공제적용한도액 0원 — 「공제받은 금액 없음」으로 보아 추징 대상 아님 */

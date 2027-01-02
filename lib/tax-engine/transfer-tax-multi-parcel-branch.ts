@@ -31,7 +31,7 @@ import { buildParcelRateParts } from "./transfer-tax-parcel-rate-parts";
 import { parcelRatesDiffer } from "./transfer-tax-parcel-rate-parts";
 import { parcelRateBasisText } from "./transfer-tax-parcel-rate-parts";
 import { withNblPartNetShare } from "./transfer-tax-lthd-nbl-part";
-import { isNblLthdExclusionEra } from "./data/lthd-non-business-land-era";
+import { isNblLthdExclusionEra, nblLthdExclusionReasonOf } from "./data/lthd-non-business-land-era";
 import { calcReductions } from "./transfer-tax-reductions-calc";
 import { buildParcelReductionParts } from "./transfer-tax-parcel-reduction-parts";
 import { parcelReductionNotices } from "./transfer-tax-parcel-reduction-parts";
@@ -166,7 +166,7 @@ export function handleMultiParcelBranch(
     })
     .join("");
   steps.push({ label: "양도차익 합계", formula: mpGainFormula, amount: mpTaxableGain, legalBasis: TRANSFER.TRANSFER_GAIN });
-  steps.push({ label: "장기보유특별공제 합계", formula: mpResult.nblPartLthd?.formula ?? "필지별 합산", amount: mpLtd, legalBasis: TRANSFER.LONG_TERM_DEDUCTION, sub: true });
+  steps.push({ label: "장기보유특별공제 합계", stepKey: "lthd_parcels_total", formula: mpResult.nblPartLthd?.formula ?? "필지별 합산", amount: mpLtd, legalBasis: TRANSFER.LONG_TERM_DEDUCTION, sub: true });
   steps.push({ label: "양도소득금액 합계", formula: `${mpTaxableGain.toLocaleString("ko-KR")} - ${mpLtd.toLocaleString("ko-KR")}`, amount: mpTransferIncome });
 
   const mpBasicDeduction = input.skipBasicDeduction
@@ -175,7 +175,7 @@ export function handleMultiParcelBranch(
   const mpTaxBase = Math.max(0, mpTransferIncome - mpBasicDeduction);
   // 집계가 skipBasicDeduction으로 부르면 단계를 넣지 않는다 — 일반(`transfer-tax-income-steps.ts`)·재개발 경로와 같다(결과뷰 리뷰 후속 4번).
   if (!input.skipBasicDeduction) {
-    steps.push({ label: "기본공제", formula: `${mpBasicDeduction.toLocaleString("ko-KR")}`, amount: mpBasicDeduction, legalBasis: TRANSFER.BASIC_DEDUCTION });
+    steps.push({ label: "기본공제", stepKey: "basic_deduction", formula: `${mpBasicDeduction.toLocaleString("ko-KR")}`, amount: mpBasicDeduction, legalBasis: TRANSFER.BASIC_DEDUCTION });
   }
   steps.push({ label: "과세표준", formula: `${mpTransferIncome.toLocaleString("ko-KR")} - ${mpBasicDeduction.toLocaleString("ko-KR")}`, amount: mpTaxBase, legalBasis: TRANSFER.TAX_BASE_CALC });
 
@@ -445,7 +445,7 @@ export function handleMultiParcelBranch(
     // 파트별 장특이 갈린 자산의 «장특 차감 후» 비사업용 몫 — 집계가 같은 몫으로 소득을 나눈다.
     ...(mpResult.nblPartLthd ? { nblPartLthd: mpResult.nblPartLthd } : {}),
     ...(effectiveInput.isNonBusinessLand && !hasPartialNonBusinessLand(effectiveInput) && !effectiveInput.isUnregistered && isNblLthdExclusionEra(effectiveInput.transferDate)
-      ? { lthdExclusionReason: "non_business_land_pre_2016" as const }
+      ? { lthdExclusionReason: nblLthdExclusionReasonOf(effectiveInput.transferDate) }
       : {}),
     ...(nonBusinessLandJudgment ? { nonBusinessLandJudgmentDetail: nonBusinessLandJudgment } : {}),
     ...(multiHouseSurchargeResult

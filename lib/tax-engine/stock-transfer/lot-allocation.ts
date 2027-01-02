@@ -241,7 +241,7 @@ function matchSpecific(
     if (fbc) addFb(fbAcc, acq, m.shareCount, fbc);
     const perShareBuyPrice = fbc ? fbc.perShare : sp.perShare;
     addClause1(clause1Acc, sp, m.shareCount);
-    accrue(carryover, acq, m.shareCount, trn.transferDate); // ①2호·①3호
+    const carryoverExpense = accrue(carryover, acq, m.shareCount, trn.transferDate); // ①2호·①3호
     const sale = takeSale(trn, m.shareCount);
     const perLotGain = sale.amount - (fbc ? fbc.buyCost : perShareBuyPrice * m.shareCount);
     const { appliedRate, subLotTax } = applySubLotRate(perLotGain, isShortTerm, isMajorAndNonSME, isSME, trn.transferDate);
@@ -260,6 +260,7 @@ function matchSpecific(
       subLotTax,
       ...subLotEcho(acq, trn, sp),
       ...carryoverLotEcho(acq),
+      ...carryoverExpense,
     } });
   }
 
@@ -330,7 +331,7 @@ function matchFifo(
       if (fbc) addFb(fbAcc, acq, matchedShares, fbc);
       const perShareBuyPrice = fbc ? fbc.perShare : sp.perShare;
       addClause1(clause1Acc, sp, matchedShares);
-      accrue(carryover, acq, matchedShares, trn.transferDate); // ①2호·①3호
+      const carryoverExpense = accrue(carryover, acq, matchedShares, trn.transferDate); // ①2호·①3호
       const sale = takeSale(trn, matchedShares);
       const perLotGain = sale.amount - (fbc ? fbc.buyCost : perShareBuyPrice * matchedShares);
       const { appliedRate, subLotTax } = applySubLotRate(
@@ -355,6 +356,7 @@ function matchFifo(
         subLotTax,
         ...subLotEcho(acq, trn, sp),
       ...carryoverLotEcho(acq),
+        ...carryoverExpense,
       });
       if (acq.remaining === 0) acqIdx += 1;
     }

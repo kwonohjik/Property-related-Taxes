@@ -43,7 +43,7 @@ const SECTION_94_3_MARKETS: ReadonlySet<StockTransferFormData["marketType"]> = n
   "unlisted",
 ]);
 
-type OtherAssetScopeForm = Pick<
+export type OtherAssetScopeForm = Pick<
   StockTransferFormData,
   "marketType" | "isQualifyingBlockShareholder" | "isHeavyRealEstateForRate"
 > & { otherAssetKind?: StockTransferFormData["otherAssetKind"] };
@@ -63,6 +63,23 @@ export function isOtherAssetGroup(form: OtherAssetScopeForm): boolean {
   if (form.marketType === "other_asset") return true;
   if (!SECTION_94_3_MARKETS.has(form.marketType)) return false;
   return form.isQualifyingBlockShareholder || form.isHeavyRealEstateForRate;
+}
+
+/**
+ * 다목(과점주주) 요건 칸이 화면에 있는가 — ⑤ 표시·⑧ 검사·④ 전송이 같이 쓴다.
+ * 토글을 끄거나 시장을 바꿔도 적은 비율은 폼에 남으므로, 보이지 않으면 검사하지도 보내지도 않는다.
+ */
+export function isBlockShareholderInputShown(form: OtherAssetScopeForm): boolean {
+  return isOtherAssetGroup(form) && !isFacilityRight(form) && form.isQualifyingBlockShareholder;
+}
+
+/** 비사업용토지 가액 비율 칸이 화면에 있는가(영 §167의7 — 다목 또는 라목) — 쓰임은 위와 같다 */
+export function isNblRatioInputShown(form: OtherAssetScopeForm): boolean {
+  return (
+    isOtherAssetGroup(form) &&
+    !isFacilityRight(form) &&
+    (form.isQualifyingBlockShareholder || form.isHeavyRealEstateForRate)
+  );
 }
 
 /**

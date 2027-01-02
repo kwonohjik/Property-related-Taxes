@@ -17,7 +17,7 @@ vi.mock("@/lib/db/tax-rates", async (importOriginal) => {
 });
 
 import { pickBestAllocation } from "@/lib/calc/cross-104-5-allocation";
-import { resolveOutsideBasicDeduction } from "@/lib/calc/cross-104-5-history";
+import { generalBasicDeductionOf, resolveOutsideBasicDeduction } from "@/lib/calc/cross-104-5-history";
 import { recalcRealEstate, recalcOtherAsset } from "@/lib/calc/cross-104-5-recalc";
 import { callCross1045API } from "@/lib/calc/cross-104-5-api";
 import { extractRealEstateSide, extractOtherAssetSide } from "@/lib/calc/cross-104-5-adapter";
@@ -45,7 +45,7 @@ function reference(year: number, total: number, shape: ReShape, oaLoss: boolean)
       const taxes: number[] = [];
       for (const [reUsed, oaUsed] of [[total, FULL], [Math.max(total, FULL), g]]) {
         const re = extractRealEstateSide((await runRe(year, reUsed, shape, inj?.realEstateExternalRows)) as J);
-        const oa = extractOtherAssetSide((await runOa(year, oaUsed, oaLoss, inj?.otherAssetIncome)) as J);
+        const oa = extractOtherAssetSide((await runOa(year, oaUsed, oaLoss, inj?.otherAssetIncomes[0])) as J);
         if (!re.ok || !oa.ok) throw new Error("기준값 추출 실패");
         taxes.push((await callCross1045API({ taxYear: year, realEstate: re.side, otherAsset: oa.side })).calculatedTax);
       }
@@ -64,7 +64,7 @@ describe("T27-17 보고서 시료 — 장기거주주택을 먼저 팔아 1,350�
     const out = await pickBestAllocation(await records(2027, 13_500_000, FULL, shape, false));
     // 1.2억 − 차손 3천만 = 9천만 × 35% − 1,544만 (수정 전 15,240,000 — 250만원을 한 번 더 뺐다)
     expect(out.best.cross.calculatedTax).toBe(16_060_000);
-    expect(out.best.otherAsset.basicDeduction).toBe(0);
+    expect(generalBasicDeductionOf(out.best.otherAsset)).toBe(0);
   });
 
   it("2026년 — 기사용이 정확히 250만원이면 어느 쪽에서도 다시 빼지 않는다", async () => {
@@ -72,7 +72,7 @@ describe("T27-17 보고서 시료 — 장기거주주택을 먼저 팔아 1,350�
     const out = await pickBestAllocation(await records(2026, FULL, FULL, shape, false));
     expect(out.best.cross.calculatedTax).toBe(16_060_000);
     for (const c of out.candidates) {
-      expect([c.otherAsset.basicDeduction, c.realEstate.basicDeduction]).toEqual([0, 0]);
+      expect([generalBasicDeductionOf(c.otherAsset), c.realEstate.basicDeduction]).toEqual([0, 0]);
     }
   });
 });
@@ -152,7 +152,7 @@ describe("다시 계산 — 배분을 주입하지 않으면 저장한 기사용
     const r = await records(2027, FULL, FULL, { loss: false, house: false }, false);
     const re = await recalcRealEstate(r.realEstateRecord);
     const oa = await recalcOtherAsset(r.otherAssetRecord);
-    expect([re.basicDeduction, oa.basicDeduction]).toEqual([0, 0]);
+    expect([re.basicDeduction, generalBasicDeductionOf(oa)]).toEqual([0, 0]);
   });
 });
 

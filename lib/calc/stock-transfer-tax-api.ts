@@ -57,6 +57,8 @@ import { buildFacilityRightApiBody } from "./stock-transfer-tax-api-facility";
 import { isFacilityRightForm } from "./stock-facility-right-form";
 import { isOtherAssetGroup } from "./stock-other-asset-scope";
 import { isClause9Applicable } from "./stock-other-asset-scope";
+import { isBlockShareholderInputShown } from "./stock-other-asset-scope";
+import { isNblRatioInputShown } from "./stock-other-asset-scope";
 // 취득측 전용 보충평가(매매사례·취득일 거래정지)의 「평가액 계산」 — ⑧과 같은 술어
 import { isAcquisitionSideFullValuationForm } from "./stock-transfer-acq-side-valuation";
 import { effectiveTransferActualInputMode } from "./stock-transfer-input-mode";
@@ -65,12 +67,14 @@ import { effectiveSingleAcquisitionCause } from "./stock-acquisition-cause";
 import { isCarryoverExcludedBy94_2Form } from "./stock-transfer-section94-4-form";
 import { effectiveAcquisitionActualInputMode } from "./stock-transfer-input-mode";
 import { effectiveTransferDate } from "@/lib/calc/stock-effective-transfer-date";
-import { toOptionalDate } from "@/lib/api/date-coerce";
-import { usesCombinedHolding } from "@/lib/tax-engine/stock-transfer/aggregated-holding-scope";
 import { appendFamilyBusinessBody } from "./stock-transfer-tax-api-family-business";
 import { mapAcquisitionLotToBody } from "./stock-transfer-tax-api-acquisition-lot";
+import { buildMajorShareholderBody } from "./stock-transfer-tax-api-major";
+import { formatStockApiError } from "./stock-transfer-tax-api-request";
+import { postStockTransfer } from "./stock-transfer-tax-api-request";
+import { EXIT_TAX_AGGREGATE_BLOCK_MESSAGE } from "./stock-exit-tax-aggregate-block";
 
-export { buildForeignStockApiBody, buildExitTaxApiBody };
+export { buildForeignStockApiBody, buildExitTaxApiBody, formatStockApiError };
 
 // ============================================================
 // ④ API 변환 — 폼 → fetch body (⑬ body spread 포함)
@@ -102,29 +106,12 @@ export function buildStockTransferApiBody(form: StockTransferFormData): Record<s
   /** 이월과세 증여자 기준 환산 — 수증자 모드가 실가여도 A가 환산을 탄다(`stock-transfer-tax-api-carryover.ts`) */
   const isDonorConversion = isDonorConversionForm(form);
   const filingType = form.filingType || "preliminary";
-  // 합산 칸이 숨은 상태면 남은 값을 보내지 않는다(⑤ 표시 조건과 같은 술어)
-  const combinedUsed = usesCombinedHolding(
-    form.isLargestShareholderGroup,
-    form.marketType,
-    toOptionalDate(effectiveTransferDate(form)),
-  );
 
   const body: Record<string, unknown> = {
     // ── 시장 분류 ──
     marketType: form.marketType || "unlisted",
 
-    // ── 대주주 판정 ──
-    // 폼은 % 단위 (예: "3" = 3%), 엔진은 decimal (0.03). 0.01을 곱해 정규화.
-    isMajorShareholder: form.isMajorShareholder,
-    selfShareRatio: (parseFloatOrUndef(form.selfShareRatio) ?? 0) * 0.01,
-    selfMarketCap: parseIntOrZero(form.selfMarketCap),
-    isLargestShareholderGroup: form.isLargestShareholderGroup,   // 3중 패턴
-    combinedShareRatio: combinedUsed ? (parseFloatOrUndef(form.combinedShareRatio) ?? 0) * 0.01 : 0,
-    combinedMarketCap: combinedUsed ? parseIntOrZero(form.combinedMarketCap) : 0,
-    // 미입력 시 오늘 날짜로 채우지 않는다 — 대주주 임계는 시기별로 달라(코스피 시총
-    // 2020-04~ 10억 / 2024-01~ 50억) 사건과 무관한 오늘을 쓰면 판정이 조용히 뒤집힌다.
-    // 미입력은 validate가 차단하고, 양도일에서 도출한 제안값이 폼에 미리 채워진다.
-    priorYearEndDate: form.priorYearEndDate,
+    ...buildMajorShareholderBody(form), // ── 대주주 판정 ──
 
     // ── §94①4 기타자산 ──
     isQualifyingBlockShareholder: form.isQualifyingBlockShareholder,
@@ -141,12 +128,6 @@ export function buildStockTransferApiBody(form: StockTransferFormData): Record<s
     ...(isListedStockMarket(form.marketType)
       ? { isComprehensiveShareExchange: form.isComprehensiveShareExchange === true }
       : {}),
-    // F-15·F-16 (2026-05-19) — 대차주식·사모펀드 간접소유 자동 가산 (시행령 §157 2013.2.15.~)
-    lentSharesCount: parseIntOrUndef(form.lentSharesCount) ?? 0,
-    pefIndirectSharesCount: parseIntOrUndef(form.pefIndirectSharesCount) ?? 0,
-    // F-09/F-10/F-14/F-23 (2026-05-19) — 판정 기준일 override
-    judgmentDateOverride: form.judgmentDateOverride || undefined,
-    judgmentBasis: form.judgmentBasis === "default" ? undefined : form.judgmentBasis,
 
     // ── 거래 일자·수량 ──
     acquisitionDate: form.acquisitionDate,
@@ -176,12 +157,15 @@ export function buildStockTransferApiBody(form: StockTransferFormData): Record<s
   //
   // 🔑 셋을 **한 곳에서** 변환한다. 흩어 두면 하나만 빠져도 tsc 가 못 잡고, 그 요건만
   //    조용히 미입력(=게이트 실패)이 된다.
-  const cumRatioPercent = parseFloatOrUndef(form.cumulativeTransferRatio);
-  if (cumRatioPercent !== undefined) body.cumulativeTransferRatio = cumRatioPercent * 0.01;
-  const reRatioPercent = parseFloatOrUndef(form.blockShareholderRealEstateRatio);
-  if (reRatioPercent !== undefined) body.blockShareholderRealEstateRatio = reRatioPercent * 0.01;
-  const ownRatioPercent = parseFloatOrUndef(form.blockShareholderOwnershipRatio);
-  if (ownRatioPercent !== undefined) body.blockShareholderOwnershipRatio = ownRatioPercent * 0.01;
+  // 다목을 꺼서 칸이 사라지면 남은 비율은 보내지 않는다(⑤·⑧과 같은 술어)
+  if (isBlockShareholderInputShown(form)) {
+    const cumRatioPercent = parseFloatOrUndef(form.cumulativeTransferRatio);
+    if (cumRatioPercent !== undefined) body.cumulativeTransferRatio = cumRatioPercent * 0.01;
+    const reRatioPercent = parseFloatOrUndef(form.blockShareholderRealEstateRatio);
+    if (reRatioPercent !== undefined) body.blockShareholderRealEstateRatio = reRatioPercent * 0.01;
+    const ownRatioPercent = parseFloatOrUndef(form.blockShareholderOwnershipRatio);
+    if (ownRatioPercent !== undefined) body.blockShareholderOwnershipRatio = ownRatioPercent * 0.01;
+  }
   // 영 §158② 합산기간 최초 양도일 — ⑭ Route 가 `toOptionalDate` 로 Date 화한다.
   //   ⚠️ 여기서 string 그대로 보내고 Route 가 변환하지 않으면 `Date < string` 이 **silent false**
   //     가 되어 3년 창이 **항상 통과**한다(계획서 검토 F-13).
@@ -211,8 +195,8 @@ export function buildStockTransferApiBody(form: StockTransferFormData): Record<s
     body.priorAggregationSourceCount = form.blockShareholderSourceIds.length;
   }
   // §104①9호 — UI는 %, 엔진은 0~1 소수(형제 필드와 같은 규약). 미입력이면 body에 넣지 않는다
-  // = 9호 미해당(법 근거 없이 불리 적용 금지).
-  const nblRatioPercent = parseFloatOrUndef(form.nblRatioOfCorpAssets);
+  // = 9호 미해당(법 근거 없이 불리 적용 금지). 다목·라목이 모두 꺼져 칸이 사라진 때도 보내지 않는다.
+  const nblRatioPercent = isNblRatioInputShown(form) ? parseFloatOrUndef(form.nblRatioOfCorpAssets) : undefined;
   if (nblRatioPercent !== undefined) body.nblRatioOfCorpAssets = nblRatioPercent * 0.01;
 
   // ── 양도가액 ──
@@ -581,6 +565,8 @@ export function buildStockTransferApiBody(form: StockTransferFormData): Record<s
 
   // ── 분할 매수·분할 양도 (Plan v2.2) ──⑪⑫⑬
   if (form.lotsMode === "split") {
+    // 단건 주식수 칸은 이 모드에 없다 — 남은 값 대신 매도 건 합계를 보낸다
+    body.shareCount = form.transferLots.reduce((n, lot) => n + (parseIntOrUndef(lot.shareCount) ?? 0), 0);
     body.costAllocationMethod = form.costAllocationMethod || "fifo";
     body.acquisitionLots = form.acquisitionLots.map((lot) => mapAcquisitionLotToBody(lot, form));
     body.transferLots = form.transferLots.map((lot) => ({
@@ -611,7 +597,7 @@ export function buildStockTransferApiBody(form: StockTransferFormData): Record<s
     if (oldestLotDate) {
       body.acquisitionDate = oldestLotDate;
     }
-    const oldestTrnDate = effectiveTransferDate(form); // 화면·검증과 같은 leaf
+    const oldestTrnDate = effectiveTransferDate(form); // 화면·검증과 같은 leaf (다목은 50% 도달일)
     if (oldestTrnDate) {
       body.transferDate = oldestTrnDate;
     }
@@ -624,22 +610,6 @@ export function buildStockTransferApiBody(form: StockTransferFormData): Record<s
   appendAcquisitionAddBackBody(body, form); // ⑬ 취득가액 가산·차감(특수관계인 · §163⑩1호) — 구조 키가 모두 실린 뒤
 
   return body;
-}
-
-/**
- * 오류 응답 → 화면 메시지. Zod `issues`가 있으면 **사유를 그대로** 보여준다.
- * 종전에는 `err.error`(「Validation failed」)만 던져 어디서 막혔는지 알 수 없는 막다른 오류였다
- * (계획서 `stock-split-lots-ui-bugfix.plan.md` D-4 부수 결함).
- */
-export function formatStockApiError(
-  err: { error?: string; issues?: { message?: string }[] },
-  status: number,
-): string {
-  const messages = [
-    ...new Set((err.issues ?? []).map((i) => i.message).filter((m): m is string => !!m)),
-  ];
-  if (messages.length > 0) return `입력값을 확인하세요: ${messages.join(" · ")}`;
-  return err.error ?? `HTTP ${status}`;
 }
 
 // ============================================================
@@ -661,19 +631,7 @@ export async function callStockTransferTaxAPI(
     body.crossLossOffsetIncome = opts.crossLossOffsetIncome;
   }
 
-  const res = await fetch("/api/calc/stock-transfer", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({ error: "Unknown error" }));
-    throw new Error(formatStockApiError(err, res.status));
-  }
-
-  const data = await res.json();
-  return data.result as StockTransferResult;
+  return (await postStockTransfer(body)) as StockTransferResult;
 }
 
 // ============================================================
@@ -699,30 +657,20 @@ export async function callStockTransferTaxAPI(
  */
 export async function callStockTransferTaxAggregateAPI(
   forms: StockTransferFormData[],
+  /** 크로스 §102② 통산 주입 — 종목 순서(단건 `crossLossOffsetIncome`과 같은 값) */
+  opts: { crossLossOffsetIncomes?: number[] } = {},
 ): Promise<StockTransferAggregateResult> {
   assertNoExitTaxItem(forms);
 
   const body = {
-    items: forms.map((f) => buildStockTransferApiBody(f)),
+    items: forms.map((f, i) => ({ ...buildStockTransferApiBody(f), crossLossOffsetIncome: opts.crossLossOffsetIncomes?.[i] })),
     deductionMode: "aggregate" as const,
     // ⑬ §111③ 확정신고 기납부세액 — **신고 단위**라 items 밖에 싣는다.
     //    켜도 되는지의 판정(확정신고·2건 이상·국내 종목 존재)은 leaf가 든다.
     ...buildStockAggregateFilingPayload(forms),
   };
 
-  const res = await fetch("/api/calc/stock-transfer", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({ error: "Unknown error" }));
-    throw new Error(formatStockApiError(err, res.status));
-  }
-
-  const data = await res.json();
-  return data.result as StockTransferAggregateResult;
+  return (await postStockTransfer(body)) as StockTransferAggregateResult;
 }
 
 /**
@@ -735,9 +683,6 @@ export async function callStockTransferTaxAggregateAPI(
 function assertNoExitTaxItem(forms: StockTransferFormData[]): void {
   const idx = forms.findIndex((f) => f.marketType === "exit_tax");
   if (idx >= 0) {
-    throw new Error(
-      `국외전출세(${idx + 1}번째 종목)는 다종목 합산 대상이 아닙니다 — ` +
-        "§118의10④ 별도 기본공제 그룹이며 과세 트랙이 다릅니다.",
-    );
+    throw new Error(`${idx + 1}번째 종목: ${EXIT_TAX_AGGREGATE_BLOCK_MESSAGE}`);
   }
 }

@@ -18,10 +18,10 @@
  * - **부동산**은 자산이 여럿이라 §167의2①의 1호·2호 배분을 **엔진이 직접** 해야
  *   `lossOffsetFromSame`/`FromOther`가 정합하다. 그 둘은 표시용이 아니라 **감면 안분의 입력**
  *   이다(`transfer-tax-aggregate.ts:221`). ⇒ **외부 행**을 통째로 넘긴다.
- * - **기타자산**은 크로스 경로가 단건이라 배분할 것이 없다. ⇒ **통산 후 income** 한 숫자.
+ * - **기타자산**은 여기서 배분이 끝나 있다. ⇒ 종목마다 **통산 후 income** 한 숫자.
  *
  * 🔑 두 경로가 같은 답인 근거는 **같은 배열·같은 순서**다 — 여기서도 엔진에서도
- *   `[부동산…, 기타자산]` 순으로 코어를 돌린다. 코어는 결정적이라 결과가 일치한다.
+ *   `[부동산…, 기타자산(이력의 종목 순서)…]` 순으로 코어를 돌린다. 코어는 결정적이라 결과가 일치한다.
  *   ⚠️ 순서가 어긋나면 floor 잔액 흡수가 갈려 1원이 틀어진다(anchor W-7이 고정).
  */
 import {
@@ -31,13 +31,13 @@ import {
 } from "./cross-102-2-loss-offset";
 import type { CrossLossExternalAsset } from "@/lib/tax-engine/types/transfer-aggregate.types";
 import type { AggregateTransferResult } from "@/lib/tax-engine/transfer-tax-aggregate";
-import type { StockTransferResult } from "@/lib/tax-engine/stock-transfer/types/stock-transfer.types";
+import type { OtherAssetResult } from "./cross-104-5-adapter";
 
 export interface CrossLossInjection {
   /** 부동산 다자산 엔진의 `crossLossOffsetExternal`로 그대로 들어간다 */
   realEstateExternalRows: CrossLossExternalAsset[];
-  /** 기타자산 단건 엔진의 `crossLossOffsetIncome`으로 그대로 들어간다 */
-  otherAssetIncome: number;
+  /** 기타자산 엔진의 종목별 `crossLossOffsetIncome`으로 그대로 들어간다(종목 순서, 단건이면 하나) */
+  otherAssetIncomes: number[];
   /** 화면 표시용 — 어느 자산이 얼마를 흡수했는가 */
   outcome: CrossLossOutcome;
 }
@@ -54,28 +54,22 @@ export type CrossInjectionResult =
  */
 export function buildCrossInjection(
   realEstate: Pick<AggregateTransferResult, "properties"> | null | undefined,
-  otherAsset: StockTransferResult | null | undefined,
+  otherAsset: OtherAssetResult | null | undefined,
+  otherAssetNames?: readonly string[],
 ): CrossInjectionResult {
-  const rows = buildCrossLossRows(realEstate, otherAsset);
+  const rows = buildCrossLossRows(realEstate, otherAsset, otherAssetNames);
   if (!rows.ok) return { ok: false, reason: rows.reason };
 
   const outcome = computeCrossLossOffset(rows.rows);
 
-  const oaRow = rows.rows.find((r) => r.source === "other_asset");
-  const oaOut = outcome.assets.find((a) => a.source === "other_asset");
-  if (!oaRow || !oaOut) {
-    // `buildCrossLossRows`는 기타자산 행을 반드시 하나 넣는다 — 여기 오면 계약이 깨진 것이다.
-    return { ok: false, reason: "기타자산 행을 찾지 못해 크로스 통산을 건너뜁니다." };
-  }
-
   return {
     ok: true,
     injection: {
-      realEstateExternalRows: [
-        // 🔑 **통산 «전»** 값을 넘긴다 — 엔진이 자기 자산과 함께 처음부터 다시 배분한다.
-        { id: oaRow.id, income: oaRow.income, rateKey: oaRow.rateKey, exempt: oaRow.exempt },
-      ],
-      otherAssetIncome: oaOut.incomeAfterOffset,
+      // 🔑 **통산 «전»** 값을 넘긴다 — 엔진이 자기 자산과 함께 처음부터 다시 배분한다.
+      realEstateExternalRows: rows.rows
+        .filter((r) => r.source === "other_asset")
+        .map(({ id, income, rateKey, exempt }) => ({ id, income, rateKey, exempt })),
+      otherAssetIncomes: outcome.assets.filter((a) => a.source === "other_asset").map((a) => a.incomeAfterOffset),
       outcome,
     },
   };

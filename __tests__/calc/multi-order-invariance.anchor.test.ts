@@ -71,7 +71,8 @@ async function multi(entries: Entry[], order: number[], transferDate = "2026-12-
   return json.data as J;
 }
 
-describe("원인 1 — 가산세 기준(예정신고 세액)의 같은 날 순서는 총 부담이 가장 적은 순서다", () => {
+// 같은 날 순서 = 공제로 세액이 가장 많이 줄어드는 건부터, 같으면 가산세가 붙는 건 → 자산 내용 순(재일46014-1685)
+describe("원인 1 — 가산세 기준(예정신고 세액)의 같은 날 순서는 목록 위치를 타지 않는다", () => {
   it("자경 2건 중 1건만 무신고 — 가산세 자산이 기본공제 · 감면 한도를 먼저 쓴다", async () => {
     const own = bought("2015-01-01", 1_000_000_000, 400_000_000, { reductions: [OWN] });
     const entries = [{ asset: own, form: LATE }, { asset: own }];
@@ -80,7 +81,7 @@ describe("원인 1 — 가산세 기준(예정신고 세액)의 같은 날 순�
       expect([r.totalTax, r.determinedTax]).toEqual([293_606_867, 256_130_000]);
     }
   });
-  it("둘 다 가산세 — 순서와 무관하게 작은 쪽", async () => {
+  it("둘 다 가산세 — 순서와 무관하다", async () => {
     const entries = [
       { asset: bought("2015-01-01", 500_000_000, 200_000_000), form: LATE },
       { asset: bought("2015-01-01", 300_000_000, 200_000_000), form: LATE },
@@ -89,7 +90,7 @@ describe("원인 1 — 가산세 기준(예정신고 세액)의 같은 날 순�
   });
 });
 
-describe("원인 1 — 같은 날 9건 이상(순서를 다 볼 수 없을 때)에도 목록 위치가 결과를 정하지 않는다", () => {
+describe("원인 1 — 같은 날 9건 이상에도 목록 위치가 결과를 정하지 않는다", () => {
   const penalty = (filingType: string, penaltyReason: string, filingDate: string, actualPaymentDate: string): J =>
     ({ enablePenalty: true, filingType, penaltyReason, filingDate, paymentDeadline: "2027-05-31", actualPaymentDate });
   const FRAUD = penalty("none", "fraudulent", "2027-11-30", "2027-11-30");
@@ -119,7 +120,7 @@ describe("원인 1 — 같은 날 9건 이상(순서를 다 볼 수 없을 때)�
     const orders = [[0, 1, 2, 3, 4, 5, 6, 7, 8, 9], [9, 8, 7, 6, 5, 4, 3, 2, 1, 0], [2, 5, 7, 1, 6, 4, 3, 0, 9, 8]];
     const totals = [];
     for (const order of orders) totals.push((await multi(entries, order)).totalTax);
-    expect(totals).toEqual([168_320_761, 168_320_761, 168_320_761]);
+    expect(totals).toEqual([171_766_122, 171_766_122, 171_766_122]);
   }, 60_000);
 });
 
@@ -177,14 +178,14 @@ describe("원인 5 — 신고 세액이 같은 감면 선택(§127⑦)은 가산
     return { ...a, reductions: [{ ...a.reductions[0], expropriationApprovalDate: noticeDate }, OWN] };
   };
 
-  it("3건 — 여섯 목록 순서가 같은 세액(수정 전 4,591,871,384 · 4,606,363,080)", async () => {
+  it("3건 — 여섯 목록 순서가 같은 세액(감면 조합 전수의 최솟값)", async () => {
     const entries = [
       { asset: dual(900_000_000) },
       { asset: dual(800_000_000), form: LATE },
       { asset: expro(12_000_000_000, 500_000_000, true) },
     ];
     for (const order of [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]]) {
-      expect((await multi(entries, order)).totalTax).toBe(4_591_871_384);
+      expect((await multi(entries, order)).totalTax).toBe(4_592_078_106);
     }
   });
 
@@ -259,7 +260,7 @@ describe("가산세 비교 상한 — 가산세 물건의 감면 배정이 다�
   ];
 
   it("7건 — 동률 조합을 전부 계산한 값과 같다", async () => {
-    for (const order of [[0, 1, 2, 3, 4, 5, 6], [6, 5, 4, 3, 2, 1, 0]]) expect((await multi(entries, order)).totalTax).toBe(22_212_579_724);
+    for (const order of [[0, 1, 2, 3, 4, 5, 6], [6, 5, 4, 3, 2, 1, 0]]) expect((await multi(entries, order)).totalTax).toBe(22_226_243_622);
   }, 60_000);
 });
 
@@ -282,7 +283,7 @@ describe("가산세 비교를 다 못 했다는 고지는 더 적어질 수 있�
   const overlap19 = Array.from({ length: 19 }, (_, i) => ({ asset: dualOf(900_000_000 - i * 23_000_000, 150_000_000) }));
 
   it.each([
-    ["같은 날", "2026-12-30", 3_708_845_810, 12_261_727],
+    ["같은 날", "2026-12-30", 3_709_032_844, 12_432_955],
     ["더 늦게", "2026-12-31", 3_705_613_962, 12_022_008],
   ])("가산세 자산에 감면이 하나도 없으면 %s 양도해도 알리지 않는다", async (_label, date, total, penalty) => {
     const entries: Entry[] = [...overlap19, { asset: bought("2015-01-01", 500_000_000, 200_000_000), form: LATE, date }];
@@ -341,17 +342,6 @@ describe("§97의2②3호 이월과세 — 판정이 끝나기 전에 끊기지 
 });
 
 describe("표시 — 목록 순서를 타지 않는다", () => {
-  it("비사업용 토지 2028 고지는 가산율까지 말하는 문구", async () => {
-    const entries = [
-      { asset: bought("2010-05-01", 300_000_000, 100_000_000, NBL) },
-      { asset: bought("2018-05-01", 500_000_000, 200_000_000, NBL) },
-    ];
-    for (const order of [[0, 1], [1, 0]]) {
-      const r = await multi(entries, order, "2028-07-01");
-      expect(r.lawChangeNotices.filter((n: J) => n.id === "non_business_land").map((n: J) => n.label)).toEqual(["비사업용 토지 가산율 20%p·공제 배제"]);
-    }
-  });
-
   it("단기세율이 이긴 주택과 완화 세율을 쓴 주택 — 두 사실과 확인 필요 문장이 모두 남는다", async () => {
     const house = (acq: string) => houseForm(acq, "2026-11-30", [C(), D()], { filedFrom2027: "yes" }, { surchargeReliefHouse: "yes" });
     const forms = { s: house("2025-05-30"), l: house("2015-05-30") };

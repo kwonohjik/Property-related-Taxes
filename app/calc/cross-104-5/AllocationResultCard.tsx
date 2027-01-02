@@ -26,8 +26,8 @@ export function AllocationResultCard({ allocation }: { allocation: AllocationOut
           <>
             기본공제 {won(BASIC_DEDUCTION_LIMIT - used)}원
             {used > 0 ? "(두 계산 밖에서 쓴 금액을 뺀 나머지)" : ""}을{" "}
-            <strong>{allocation.best.side === "real_estate" ? "부동산" : "기타자산"} 쪽에 전액</strong> 적용한 경우가
-            유리해 그 결과를 아래에 표시합니다.
+            <strong>{allocation.best.side === "real_estate" ? "부동산" : "기타자산"} 쪽에 전액</strong> 적용한 경우의
+            산출세액이 작아 그 결과를 아래에 표시합니다.
           </>
         )}
       </p>

@@ -100,7 +100,7 @@ describe("ST-03 ⑧ — 토글 OFF·합산 빈칸", () => {
 });
 
 describe("ST-13 — 2017.12.31. 이전 예정신고 기간은 분기", () => {
-  const split = (saleDates: string[]) => judgeSplitSalePeriods({ saleDates, marketType: "unlisted", filingType: "preliminary" });
+  const split = (saleDates: string[]) => judgeSplitSalePeriods({ saleDates, clause: "105-1-2", marketType: "unlisted", filingType: "preliminary" });
 
   it("분할 매도 게이트 — 2017년 2월·5월은 다른 분기, 2019년은 같은 상반기", () => {
     const v = split(["2017-02-10", "2017-05-10"]);
@@ -111,11 +111,12 @@ describe("ST-13 — 2017.12.31. 이전 예정신고 기간은 분기", () => {
 
   it("다종목 다중 기간 안내도 같은 축", () => {
     const items = (a: string, b: string) => [
-      { marketType: "unlisted" as const, transferDate: a },
-      { marketType: "kosdaq" as const, transferDate: b },
+      { clause: "105-1-2" as const, transferDate: a },
+      { clause: "105-1-2" as const, transferDate: b },
     ];
     expect(judgePrelimMultiPeriod("preliminary", items("2017-02-10", "2017-05-10"))).toEqual({
       periods: ["2017년 1분기", "2017년 2분기"],
+      mixedClauses: false,
     });
     expect(judgePrelimMultiPeriod("preliminary", items("2019-02-10", "2019-05-10"))).toBeUndefined();
   });

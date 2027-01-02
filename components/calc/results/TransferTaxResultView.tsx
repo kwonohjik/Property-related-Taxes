@@ -588,6 +588,7 @@ export function TransferTaxResultView({
       {result.splitDetail && (
         <PrintSection id="split-detail" selectedIds={selectedPrintIds}>
           <SplitGainDetailSection
+            transferDate={formData?.transferDate}
             splitDetail={result.splitDetail}
             assetKind={formData?.assets?.[0]?.assetKind}
             isExempt={result.isExempt}

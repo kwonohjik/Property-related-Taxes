@@ -34,6 +34,7 @@ import { stockRelatedPartySummaryRows } from "@/lib/calc/stock-related-party-pri
 import { previewExitTaxReentry } from "@/lib/calc/stock-exit-tax-reentry-form";
 import { previewDeemedProfit453Addition } from "@/lib/calc/stock-deemed-profit-45-3-form";
 import { stockTaxedGiftSummaryRows } from "@/lib/calc/stock-taxed-gift-163-10-form";
+import { deductedAcquisitionPrice } from "@/lib/calc/stock-swap-display";
 
 interface StockSidebarProps {
   currentStep: number;
@@ -106,6 +107,8 @@ export function StockSidebar({
         // 전자신고 세액공제(신고 단위 1회) — 단건 분기와 같은 규약(0원 제외). 없으면 산출세액 − 결정세액 차이가 설명되지 않는다.
         if (a.electronicFilingCredit > 0)
           items.push({ label: "△ 전자신고 세액공제", value: -a.electronicFilingCredit });
+        const foreignTaxCredit = a.items.reduce((sum, r) => sum + (r.foreignDetail?.foreignTaxCreditApplied ?? 0), 0);
+        if (foreignTaxCredit > 0) items.push({ label: "△ 외국납부세액공제", value: -foreignTaxCredit });
         if (penalty > 0) items.push({ label: penaltyLabel(a.manualPenalty), value: penalty });
         if (a.totalFinalTax > 0)
           items.push({ label: "결정세액", value: a.totalFinalTax, highlight: true });
@@ -163,8 +166,9 @@ export function StockSidebar({
           // 종목별 실제 양도(PR-7b) — 엔진 echo의 종목별 하락분 합(0원 제외). 전역 입력 결과에는 echo가 없어 줄이 없다
           const priceDropSum = (r.holdingDetails ?? []).reduce((sum, d) => sum + (d.actualTransfer?.priceDrop ?? 0), 0);
           if (priceDropSum > 0) items.push({ label: "실제 양도 하락분 (종목별 합)", value: priceDropSum });
-          if (r.adjustmentDeduction) items.push({ label: "조정공제", value: r.adjustmentDeduction });
-          if (r.foreignTaxCreditApplied) items.push({ label: "외국납부세액공제", value: r.foreignTaxCreditApplied });
+          if (r.adjustmentDeduction) items.push({ label: "△ 조정공제", value: -r.adjustmentDeduction });
+          if (r.foreignTaxCreditApplied) items.push({ label: "△ 외국납부세액공제", value: -r.foreignTaxCreditApplied });
+          if (r.domesticTaxCreditApplied) items.push({ label: "△ 비거주자 세액공제", value: -r.domesticTaxCreditApplied });
           // §118의15④ 가산세는 종전에 여기서 통째로 누락돼, 결과 카드에는 보이는 금액이
           // 요약에서만 사라졌다. 「산출세액에 더한다」이므로 총 납부세액에도 반영된다.
           if (r.holdingsReportPenalty) items.push({ label: "보유현황 미신고 가산세", value: r.holdingsReportPenalty });
@@ -203,6 +207,10 @@ export function StockSidebar({
           if (r.transferPriceKrw > 0) items.push({ label: "양도가액(원화)", value: r.transferPriceKrw });
           if (r.taxBase > 0) items.push({ label: "과세표준", value: r.taxBase, highlight: true });
           if (r.incomeTax > 0) items.push({ label: "산출세액", value: r.incomeTax, highlight: true });
+          if (r.foreignTaxCreditApplied) items.push({ label: "△ 외국납부세액공제", value: -r.foreignTaxCreditApplied });
+          const penalty = (r.underReportPenalty ?? 0) + (r.latePaymentPenalty ?? 0);
+          if (penalty > 0) items.push({ label: penaltyLabel(r.manualPenalty), value: penalty });
+          if (r.finalTax > 0 && r.finalTax !== r.incomeTax) items.push({ label: "결정세액", value: r.finalTax, highlight: true });
           if (r.localIncomeTax > 0) items.push({ label: "지방소득세", value: r.localIncomeTax });
           if (r.totalTax > 0) items.push({ label: "총 납부세액", value: r.totalTax, highlight: true });
         }
@@ -238,8 +246,10 @@ export function StockSidebar({
           value: result.priorAggregation!.transferPrice,
         });
       }
-      if (result.acquisitionPrice > 0) {
-        items.push({ label: "취득가액", value: result.acquisitionPrice });
+      // §97②2호 단서로 경비를 골랐으면 환산취득가액은 빠지지 않는다 — 실제로 뺀 금액만 적는다
+      const deductedAcquisition = deductedAcquisitionPrice(result);
+      if (deductedAcquisition > 0) {
+        items.push({ label: "취득가액", value: deductedAcquisition });
       }
       if (result.acquisitionPrice > 0) items.push(...rpRows.purchase);
       items.push(...stockTaxedGiftSummaryRows(formData, result)); // 영 §163⑩1호 — 취득가액에 반영한 가감분
