@@ -99,6 +99,9 @@ describe("F-12 다건 키 분류", () => {
     expect(issues({ propertyType: "redevelopment_apt", redevelopment: {} })).toEqual([]);
     expect(issues({ propertyType: "right_to_move_in", redevelopment: {} })).toEqual([]);
     expect(issues({ propertyType: "right_to_move_in", isSuccessorRightToMoveIn: true })).toEqual([]);
+    // 겸용주택 — 자산 종류와 겸용 입력이 함께 와야 한다(한쪽만 오면 일반 주택으로 계산된다)
+    expect(issues({ propertyType: "mixed-use-house", mixedUse: {} })).toEqual([]);
+    expect(issues({ propertyType: "mixed-use-house" })).toEqual(["propertyType"]);
     // 이월과세(§97의2) — 자산 단위 사건은 ⑭가 옮긴다(트랙 CO). 당초 증여 때 인수한 채무 부분도 연다(트랙 CO-DEBT — 단건 = 연간 CO-4a).
     expect(issues({ carryoverTaxation: {} })).toEqual([]);
     expect(issues({ carryoverTaxation: { giftAssumedDebt: 0 } })).toEqual([]);

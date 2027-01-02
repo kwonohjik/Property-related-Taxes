@@ -68,7 +68,7 @@ export function sameDayHousingBundleIssue(
   if (shareCount > 0)
     return { assetIndex: housing[1].index, message: shareCount === assets.length ? SAME_HOUSE_SHARES_AS_BUNDLE_MESSAGE : SAME_HOUSE_SHARES_WITH_OTHER_ASSET_MESSAGE };
 
-  // 다건(연간 합산)이 받는 자산이면 「다건의 별도 양도 건」으로, 막는 자산(겸용주택 등)이 섞이면 주택별 단건 + 칩으로 보낸다.
+  // 다건(연간 합산)이 받는 자산이면 「다건의 별도 양도 건」으로, 막는 건(특수관계인 가격 조정 등)이 섞이면 주택별 단건 + 칩으로 보낸다.
   const multiCan = (asset: AssetForm) =>
     validateMultiSupportedMode({ ...(form as TransferFormData), assets: [asset] }) === null;
   const allMultiCan = housing.every(({ asset }) => multiCan(asset));

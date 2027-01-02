@@ -46,7 +46,8 @@ import {
   RATE_GROUP_COLORS,
 } from "./MultiTransferPropertyBreakdown";
 import { MultiGbAssetGroup } from "@/components/calc/results/MultiGbAssetGroup";
-import { groupMultiResultRows } from "@/components/calc/results/transfer/multi-result-groups";
+import { MultiMixedUseAssetGroup } from "@/components/calc/results/MultiMixedUseAssetGroup";
+import { groupMultiResultRows, isMixedUseCardGroup } from "@/components/calc/results/transfer/multi-result-groups";
 import { multiFormPropertyIdOf } from "@/components/calc/results/transfer/multi-result-groups";
 import { surchargeDecisionPdfLines } from "@/lib/pdf/surcharge-decision-pdf-lines";
 import { selfRebuildPdfLines } from "@/lib/pdf/self-rebuild-pdf-lines";
@@ -653,10 +654,11 @@ export function MultiTransferTaxResultView({
       <PrintSection id="per-property" selectedIds={selectedPrintIds}>
       <div className="space-y-2">
         <h3 className="font-medium text-sm text-muted-foreground">건별 상세</h3>
-        {/* 일반건물은 토지·건물 카드를 자산 1행으로 묶는다(Q-2 a · `multi-result-groups.ts`). */}
-        {groupMultiResultRows(result.properties).map((g) =>
-          g.isCardGroup ? (
-            <MultiGbAssetGroup
+        {/* 일반건물은 토지·건물 카드를, 겸용주택은 주택·상가 카드를 자산 1행으로 묶는다(Q-2 a · `multi-result-groups.ts`). */}
+        {groupMultiResultRows(result.properties).map((g) => {
+          const CardGroup = isMixedUseCardGroup(g) ? MultiMixedUseAssetGroup : MultiGbAssetGroup;
+          return g.isCardGroup ? (
+            <CardGroup
               key={g.formPropertyId}
               result={result}
               formPropertyId={g.formPropertyId}
@@ -672,8 +674,8 @@ export function MultiTransferTaxResultView({
                 basicDeductionFormula={basicDeductionStepFormula(result)}
               />
             ))
-          ),
-        )}
+          );
+        })}
       </div>
       </PrintSection>
 

@@ -1,6 +1,6 @@
 /**
  * 연간 합산이 계산하지 않는 건을 **자산 목록·편집 화면에서** 바로 알린다.
- * 종전: 국외 건만 목록에 안내가 있었고, 겸용주택·입주권 등은 공통 설정에서 「세액 계산」을 눌러야 사유가 나왔다.
+ * 종전: 국외 건만 목록에 안내가 있었고, 당시 막던 겸용주택·입주권 등은 공통 설정에서 「세액 계산」을 눌러야 사유가 나왔다.
  */
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { act, cleanup, render, screen } from "@testing-library/react";
@@ -29,7 +29,6 @@ const formOf = (asset: Patch): PropertyItem["form"] => {
 };
 const item = (id: number, form: PropertyItem["form"]): PropertyItem => ({ propertyId: `p${id}`, propertyLabel: `양도 ${id}번`, form, completionPercent: 100 });
 const BLOCKED: [string, Patch, string][] = [
-  ["겸용주택", { assetKind: "housing", isMixedUseHouse: true }, M.MULTI_MIXED_USE_UNSUPPORTED_MESSAGE],
   ["특수관계인", { rpSaleCounterparty: "related_person" }, MULTI_RELATED_PARTY_PRICE_UNSUPPORTED_MESSAGE],
   ["매수자 부담", { buyerPaysTransferTax: true }, MULTI_BUYER_PAID_TAX_UNSUPPORTED_MESSAGE],
 ];
@@ -56,8 +55,8 @@ describe("자산 목록", () => {
     list([item(1, f)]);
     expect(screen.getByTestId("multi-unsupported-list-notice").textContent).toBe(M.MULTI_COMPANION_UNSUPPORTED_MESSAGE);
   });
-  it("짝 — 계산하는 건만 있으면(미분양주택 감면·다필지·가업상속·재개발·입주권 포함) 안내가 없다", () => {
-    list([item(1, formOf({ reductions: [{ type: "public_expropriation" }] })), item(2, formOf({ assetKind: "housing", reductions: [{ type: "unsold_98" }] })), item(3, formOf({ assetKind: "housing", acquisitionDate: "2013-01-15", reductions: [{ type: "unsold_98_7" }] })), item(4, formOf({ parcelMode: true })), item(5, formOf({ familyBusinessInheritance: {} })), item(6, formOf({ assetKind: "redevelopment_apt" })), item(7, formOf({ assetKind: "right_to_move_in" }))]);
+  it("짝 — 계산하는 건만 있으면(미분양주택 감면·다필지·가업상속·재개발·입주권·겸용주택 포함) 안내가 없다", () => {
+    list([item(1, formOf({ reductions: [{ type: "public_expropriation" }] })), item(2, formOf({ assetKind: "housing", reductions: [{ type: "unsold_98" }] })), item(3, formOf({ assetKind: "housing", acquisitionDate: "2013-01-15", reductions: [{ type: "unsold_98_7" }] })), item(4, formOf({ parcelMode: true })), item(5, formOf({ familyBusinessInheritance: {} })), item(6, formOf({ assetKind: "redevelopment_apt" })), item(7, formOf({ assetKind: "right_to_move_in" })), item(8, formOf({ assetKind: "housing", isMixedUseHouse: true }))]);
     expect(screen.queryByTestId("multi-unsupported-list-notice")).toBeNull();
     expect(screen.queryByTestId("multi-unsupported-list-summary")).toBeNull();
   });
@@ -71,8 +70,8 @@ describe("편집 화면", () => {
   it("저장 전이라도 지금 고른 값으로 알리고, 되돌리면 사라진다", () => {
     show(formOf({ assetKind: "housing" }));
     expect(screen.queryByTestId("multi-unsupported-edit-notice")).toBeNull();
-    act(() => useCalcWizardStore.setState({ formData: formOf({ assetKind: "housing", isMixedUseHouse: true }) }));
-    expect(screen.getByTestId("multi-unsupported-edit-notice").textContent).toContain(M.MULTI_MIXED_USE_UNSUPPORTED_MESSAGE);
+    act(() => useCalcWizardStore.setState({ formData: formOf({ assetKind: "housing", rpSaleCounterparty: "related_person" }) }));
+    expect(screen.getByTestId("multi-unsupported-edit-notice").textContent).toContain(MULTI_RELATED_PARTY_PRICE_UNSUPPORTED_MESSAGE);
     act(() => useCalcWizardStore.setState({ formData: formOf({ assetKind: "housing" }) }));
     expect(screen.queryByTestId("multi-unsupported-edit-notice")).toBeNull();
   });

@@ -11,7 +11,7 @@
  * **같은 술어**로 막고, 서버 ⑫도 같은 모드를 거부한다.
  *
  * 2027-01-02 — 연간 합산이 단건 변환을 그대로 써서 §166을 계산하게 됐다(계획서 `multi-open-five-blocked-types.plan.md` Q-3 a · 사용자 결정).
- * 두 자산의 재계산은 이제 막지 않고 **단건과 같은 비과세 0원**이어야 한다. 막는 쪽은 아직 연간 합산이 받지 않는 겸용주택으로 고정한다.
+ * 두 자산의 재계산은 이제 막지 않고 **단건과 같은 비과세 0원**이어야 한다. 막는 쪽은 연간 합산이 받지 않는 특수관계인 가격 조정으로 고정한다(겸용주택은 이 경로만 따로 막는다 — `multi-mixed-use.anchor` MX-6).
  */
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { NextRequest } from "next/server";
@@ -85,7 +85,7 @@ const CASES: [string, TransferFormData][] = [
   ["원조합원 입주권", form(RIGHT(), "2024-03-01", { householdHousingCount: "0" })],
 ];
 
-const BLOCKED = form({ ...HOUSING(), isMixedUseHouse: true }, "2024-03-01");
+const BLOCKED = form({ ...HOUSING(), rpSaleCounterparty: "related_person" } as Partial<Asset>, "2024-03-01");
 
 function singleRecord(f: TransferFormData, resultData: unknown): CalculationRecord {
   return {
@@ -127,7 +127,7 @@ describe("G2-2 — 크로스 재계산 게이트", () => {
     });
   }
 
-  it("연간 합산이 받지 않는 자산(겸용주택)은 계속 막는다 — 화면 ⑧과 같은 문구, 직접 호출해도 계산하지 않는다", async () => {
+  it("연간 합산이 받지 않는 건(특수관계인 가격 조정)은 계속 막는다 — 화면 ⑧과 같은 문구, 직접 호출해도 계산하지 않는다", async () => {
     const rec = singleRecord(BLOCKED, { mode: "single" });
     const elig = checkRealEstateRecalc(rec);
     const gate = validateMultiSupportedMode(BLOCKED)!;
