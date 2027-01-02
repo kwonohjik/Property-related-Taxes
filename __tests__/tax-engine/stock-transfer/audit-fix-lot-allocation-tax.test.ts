@@ -14,8 +14,14 @@
 import { describe, it, expect } from "vitest";
 import { calcSplitModeTax } from "@/lib/tax-engine/stock-transfer/lot-allocation-tax";
 import { applyStockTaxRate } from "@/lib/tax-engine/stock-transfer/stock-transfer-rate-calc";
+import {
+  calculateStockTransferTax,
+  calculateStockTransferTaxAggregate,
+} from "@/lib/tax-engine/stock-transfer/stock-transfer-tax";
+import { dom } from "./_helpers/filing-unit-inputs";
 import type {
   LotMatchingDetail,
+  StockTransferInput,
   MatchedSubLot,
   StockTransferResult,
 } from "@/lib/tax-engine/stock-transfer/types/stock-transfer.types";
@@ -163,5 +169,53 @@ describe("비대주주 단일세율 회귀(불변) — 기존 정상 동작 보�
     expect(calcSplitModeTax(10_000_000, detail, "unlisted_non_major", false).calculatedTax).toBe(
       2_000_000,
     );
+  });
+});
+
+describe("ST-82 비과세 분할 양도의 가상 산출세액 — 단일 양도와 같다", () => {
+  /** 양도 10,000주 × 50,000 = 500,000,000 · 취득 10,000주 × 20,000 = 200,000,000 */
+  const split = (o: Partial<StockTransferInput> = {}) =>
+    dom({
+      isMajorShareholder: false,
+      selfShareRatio: 0.001,
+      isOnMarketTransaction: true,
+      transferDate: new Date("2026-05-20"),
+      shareCount: 10_000,
+      costAllocationMethod: "fifo",
+      acquisitionLots: [
+        { id: "a", acquisitionDate: new Date("2020-03-10"), acquisitionCause: "purchase", shareCount: 10_000, perShareAcquisitionPrice: 20_000 },
+      ],
+      transferLots: [
+        { id: "t1", transferDate: new Date("2026-05-20"), shareCount: 4_000, perShareTransferPrice: 50_000 },
+        { id: "t2", transferDate: new Date("2026-05-21"), shareCount: 6_000, perShareTransferPrice: 50_000 },
+      ],
+      ...o,
+    });
+  const run = (i: StockTransferInput) => calculateStockTransferTax(i) as StockTransferResult;
+
+  it("E-1 과세표준 297,500,000 × 20% = 59,500,000, 납부세액은 0", () => {
+    const r = run(split());
+    expect([r.isExempt, r.taxBase, r.calculatedTax]).toEqual([true, 297_500_000, 59_500_000]);
+    expect([r.finalTax, r.localIncomeTax]).toEqual([0, 0]);
+  });
+
+  it("E-2 경비 3,000,000 → 294,500,000 × 20% = 58,900,000 — 단일 양도와 같다", () => {
+    const single = run(
+      dom({
+        isMajorShareholder: false, selfShareRatio: 0.001, isOnMarketTransaction: true, transferDate: new Date("2026-05-20"),
+        shareCount: 10_000, perShareTransferPrice: 50_000, perShareAcquisitionPrice: 20_000, actualExpenses: 3_000_000,
+      }),
+    );
+    expect(run(split({ actualExpenses: 3_000_000 })).calculatedTax).toBe(58_900_000);
+    expect(single.calculatedTax).toBe(58_900_000);
+  });
+
+  it("E-3 대주주 분할은 그대로 59,500,000", () => {
+    expect(run(split({ isMajorShareholder: true, selfShareRatio: 0.03 })).calculatedTax).toBe(59_500_000);
+  });
+
+  it("E-4 다종목 합계에는 과세 종목의 39,500,000만 들어간다", () => {
+    const agg = calculateStockTransferTaxAggregate([split(), dom()]);
+    expect(agg.totalCalculatedTax).toBe(39_500_000);
   });
 });

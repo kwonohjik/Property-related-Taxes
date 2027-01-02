@@ -41,6 +41,7 @@ import { withAutoSyncMajor } from "@/components/calc/stock-transfer/major-sync";
 import { MembershipAcquisitionBlock } from "@/components/calc/stock-transfer/MembershipAcquisitionBlock";
 import { facilityMarketPatch } from "@/lib/calc/stock-facility-right-form";
 import { isFacilityRight } from "@/lib/tax-engine/stock-transfer/stock-facility-right";
+import { isMajorShareholderMarket } from "@/lib/tax-engine/stock-transfer/listed-stock-market";
 import { withDeemedBaseReset } from "@/lib/calc/stock-transfer-section94-4-form";
 import { isCarryoverExcludedBy94_2Form } from "@/lib/calc/stock-transfer-section94-4-form";
 import { effectiveSingleAcquisitionCause } from "@/lib/calc/stock-acquisition-cause";
@@ -394,12 +395,7 @@ export function Step1({ form, onChange }: Step1Props) {
 
     // 4. 대주주 판정 — §94①3(상장·비상장)에서만 의미 있음.
     //    other_asset(§94①4) / foreign_stock(§118의2) / exit_tax(§118의9) 트랙은 대주주 무관 → 섹션 숨김.
-    const majorShareholderApplicable =
-      form.marketType === "kospi" ||
-      form.marketType === "kosdaq" ||
-      form.marketType === "konex" ||
-      form.marketType === "unlisted";
-    if (majorShareholderApplicable) {
+    if (isMajorShareholderMarket(form.marketType)) {
       items.push({
         key: "major",
         title: "대주주 판정 (시행령 §157)",
