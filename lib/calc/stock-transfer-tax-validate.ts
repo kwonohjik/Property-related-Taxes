@@ -42,6 +42,7 @@ import { validateStockRelatedPartyFiling } from "./stock-transfer-tax-validate-r
 import { facilityStepErrors } from "./stock-transfer-tax-validate-facility";
 import { isFacilityRightForm } from "./stock-facility-right-form";
 import { judgeSplitSalePeriods, splitSalePeriodMessage, splitSalePeriodFacts } from "./stock-split-sale-period-gate";
+import { stockFormPreliminaryDeadline } from "./stock-form-deadline";
 import { stockLateFilingWithinDeadlineErrors } from "./stock-late-filing-validate";
 import { stockManualPenaltyErrors } from "./stock-manual-penalty-validate";
 import { buildStockTransferApiBody } from "./stock-transfer-tax-api";
@@ -183,7 +184,7 @@ function validateStep3Own(form: StockTransferFormData): StockValidationError[] {
 
   // 분할 매도 건이 예정신고 기간(§105①)을 넘는가 — 신고 유형 칸에서 고친다(Step1 은 연도·대주주 축)
   if (!isFacility && form.lotsMode === "split") {
-    for (const v of judgeSplitSalePeriods(splitSalePeriodFacts(form))) {
+    for (const v of judgeSplitSalePeriods(splitSalePeriodFacts(form, stockFormPreliminaryDeadline(form)?.clause))) {
       if (v.code !== "preliminary_period") continue;
       errors.push({ field: "filingType", message: splitSalePeriodMessage(v), severity: "error" });
     }

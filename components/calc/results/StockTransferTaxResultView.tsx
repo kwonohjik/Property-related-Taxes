@@ -24,6 +24,8 @@ import { stockFilingAnnotationLines } from "@/components/calc/stock-transfer/sto
 import type { StockAggregateMeta } from "@/components/calc/stock-transfer/StockFilingFormTableHelpers";
 import { taxCategoryLabel } from "@/components/calc/stock-transfer/StockFilingFormLabels";
 import { lotRateGroupLabels } from "@/components/calc/stock-transfer/StockFilingFormLabels";
+import { holdingMixOf } from "@/components/calc/stock-transfer/StockFilingFormLabels";
+import { isLongestHoldingShown } from "@/components/calc/stock-transfer/StockFilingFormLabels";
 import { TAX_CATEGORY_LABEL } from "@/components/calc/results/stock-tax-category-label";
 import { StockTaxpayerHeaderCard } from "@/components/calc/stock-transfer/StockTaxpayerHeaderCard";
 import { KiwoomFetchSourceBadge } from "@/components/calc/KiwoomFetchSourceBadge";
@@ -228,6 +230,13 @@ export function StockTransferTaxResultView({
   const hasStx = stx !== undefined && (stx.totalTax > 0 || Boolean(stx.warning));
   // §104⑤ 조정액 카드 — 렌더 게이트와 가용 목록이 **같은 술어**를 본다(비과세 단건 화면엔 카드가 없다)
   const showCross1045 = Boolean(result.cross1045Adjustment) && !(result.isExempt && !isMultiItem);
+  /**
+   * 부동산과의 §104⑤ 합산 안내(합산 화면 링크). 다종목의 `result`는 마지막 종목뿐이라 전 종목에서 과세되는 기타자산을 찾는다.
+   * 단건은 조정액 카드가 더 구체적이라 접지만, 다종목의 그 카드는 마지막 종목 것만 나오므로 접지 않는다.
+   */
+  const showCrossEngineNotice = isMultiItem
+    ? aggregate.items.some((i) => !i.isExempt && i.basicDeductionGroup === "real_estate_and_other_asset")
+    : result.basicDeductionGroup === "real_estate_and_other_asset" && !result.cross1045Adjustment;
   const availablePrintIds = useMemo<Set<StockTransferPrintSectionId>>(
     () => {
       const ids: StockTransferPrintSectionId[] = [
@@ -492,7 +501,7 @@ export function StockTransferTaxResultView({
 
       {/* 보유기간 */}
       <div className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800/20 px-4 py-3 text-sm text-slate-600 dark:text-slate-400">
-        <span>보유기간{result.lotHoldingMix === "mixed" && " (가장 오래 보유한 매수 건)"}: </span>
+        <span>보유기간{isLongestHoldingShown(result) && " (가장 오래 보유한 매수 건)"}: </span>
         <strong>
           {Math.floor(result.holdingPeriodMonths / 12)}년{" "}
           {result.holdingPeriodMonths % 12}개월 ({result.holdingPeriodDays}일)
@@ -500,7 +509,7 @@ export function StockTransferTaxResultView({
         {result.isShortTermHolding && (
           <span className="ml-2 px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-xs">단기보유</span>
         )}
-        {result.lotHoldingMix === "mixed" && (
+        {holdingMixOf(result).mixed && (
           <span className="ml-2 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-xs dark:bg-amber-900/40 dark:text-amber-200">
             단기·장기 혼합
           </span>
@@ -628,10 +637,8 @@ export function StockTransferTaxResultView({
         </PrintSection>
       )}
 
-      {/* §104⑤ 크로스 엔진 고지 — 기타자산(§94①4호)일 때만 (계획서 C-1).
-          조정액 카드가 뜨면 그쪽이 더 구체적이므로 일반 고지는 접는다. */}
-      {result.basicDeductionGroup === "real_estate_and_other_asset" &&
-        !result.cross1045Adjustment && <CrossEngine1045Notice from="other_asset" />}
+      {/* §104⑤ 크로스 엔진 고지 — 기타자산(§94①4호)일 때만 (계획서 C-1). */}
+      {showCrossEngineNotice && <CrossEngine1045Notice from="other_asset" />}
 
       {/* 경고·개정 미반영 고지 (항상 인쇄) — 다종목이면 합산 결과의 것(대표 `result`는 마지막 종목뿐이다) */}
       <CalculationWarningsCard lawChangeNotices={isMultiItem ? aggregate.aggregated.lawChangeNotices : result.lawChangeNotices} />

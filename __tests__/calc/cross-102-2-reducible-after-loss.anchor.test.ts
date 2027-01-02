@@ -48,6 +48,6 @@ describe("크로스 통산 — 기타자산 차손을 받은 감면 토지", () 
     expect(pass2.reductionAmount).toBe(run([L(), H()]).reductionAmount);
     // 불변식: 부동산 흡수 + 기타자산 흡수 = 차손 총액
     const absorbed = pass2.properties.reduce((s, p) => s + (p.income - p.incomeAfterOffset), 0);
-    expect(absorbed - injection.injection.otherAssetIncome).toBe(100_000_000);
+    expect(absorbed - injection.injection.otherAssetIncomes[0]).toBe(100_000_000);
   });
 });

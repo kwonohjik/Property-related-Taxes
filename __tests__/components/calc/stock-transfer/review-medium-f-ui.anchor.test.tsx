@@ -309,7 +309,7 @@ describe("ST-13 ⑦ — 2017.12.31. 이전 예정신고는 분기", () => {
   });
 
   it("여러 신고기간 안내 제목", () => {
-    render(<StockPrelimMultiPeriodNotice periods={["2017년 1분기", "2017년 2분기"]} />);
+    render(<StockPrelimMultiPeriodNotice periods={["2017년 1분기", "2017년 2분기"]} mixedClauses={false} />);
     expect(text()).toContain("예정신고 + 여러 신고기간 종목 합산");
     expect(text()).not.toContain("반기");
   });

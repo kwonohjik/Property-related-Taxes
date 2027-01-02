@@ -21,18 +21,18 @@
  * ⚠️ **완전 최적은 아니다** — 그건 두 엔진을 한 풀로 묶어야 가능하다(구조적 한계).
  */
 import { recalcRealEstate, recalcOtherAsset } from "./cross-104-5-recalc";
-import { extractRealEstateSide, extractOtherAssetSide } from "./cross-104-5-adapter";
+import { extractRealEstateSide, extractOtherAssetSide, type OtherAssetResult } from "./cross-104-5-adapter";
 import { callCross1045API, type CrossCalcResponse } from "./cross-104-5-api";
 import {
   BASIC_DEDUCTION_LIMIT,
   generalBasicDeductionOf,
   resolveOutsideBasicDeduction,
   savedBasicDeductionUsed,
+  stockFormsOf,
   type OutsideBasicDeduction,
 } from "./cross-104-5-history";
 import type { CalculationRecord } from "@/lib/storage/types";
 import type { AggregateTransferResult } from "@/lib/tax-engine/transfer-tax-aggregate";
-import type { StockTransferResult } from "@/lib/tax-engine/stock-transfer/types/stock-transfer.types";
 import { buildCrossInjection, type CrossLossInjection } from "./cross-102-2-apply";
 import type { CrossLossOutcome } from "./cross-102-2-loss-offset";
 
@@ -42,7 +42,7 @@ export type AllocationSide = "real_estate" | "other_asset";
 export interface AllocationCandidate {
   side: AllocationSide;
   realEstate: AggregateTransferResult;
-  otherAsset: StockTransferResult;
+  otherAsset: OtherAssetResult;
   cross: CrossCalcResponse;
 }
 
@@ -92,7 +92,7 @@ async function runCandidate(args: {
     }),
     recalcOtherAsset(otherAssetRecord, {
       realEstateGroupBasicDeductionUsed: used.otherAsset,
-      crossLossOffsetIncome: injection?.otherAssetIncome,
+      crossLossOffsetIncomes: injection?.otherAssetIncomes,
     }),
   ]);
 
@@ -202,14 +202,15 @@ async function probeCrossLoss(args: {
   injection: CrossLossInjection | null;
   skipped?: string;
   realEstate?: AggregateTransferResult;
-  otherAsset?: StockTransferResult;
+  otherAsset?: OtherAssetResult;
 }> {
   try {
     const [realEstate, otherAsset] = await Promise.all([
       recalcRealEstate(args.realEstateRecord),
       recalcOtherAsset(args.otherAssetRecord),
     ]);
-    const built = buildCrossInjection(realEstate, otherAsset);
+    const names = stockFormsOf(args.otherAssetRecord).map((f) => f.securityName);
+    const built = buildCrossInjection(realEstate, otherAsset, names);
     if (!built.ok) return { injection: null, skipped: built.reason, realEstate, otherAsset };
     // 🔑 **엔진을 넘나든 흡수가 없으면 주입하지 않는다** — 각 엔진이 이미 자기 안에서
     //   하던 통산을 다시 태울 이유가 없고, 주입 자체가 오탐 표시가 된다.

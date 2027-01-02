@@ -74,6 +74,8 @@ export function pickFilingAxisInput(
  * 종목별 산출세액이라 「과소신고납부세액등」을 신고 단위로 계산할 수 없었다.
  * 부동산 정본도 신고불성실·납부지연은 **신고 단위 1회**로 낸다
  * (`transfer-tax-aggregate.ts` `filingUnitPenaltyDetail`).
+ *
+ * 전자신고 세액공제(조특법 §104의8①)도 신고 한 건에 한 번이라 종목에서는 0이다 — 합계에서만 뺀다.
  */
 export function stripItemPenalties(items: StockTransferResult[]): StockTransferResult[] {
   return items.map((r) => {
@@ -90,11 +92,13 @@ export function stripItemPenalties(items: StockTransferResult[]): StockTransferR
         warnings: (r.warnings ?? []).filter((w) => w !== STOCK_MANUAL_PENALTY_EXEMPT_NOTICE),
       };
     }
-    const foreignCredit = r.foreignDetail?.foreignTaxCreditApplied ?? 0;
+    // 가산세·전자신고 공제를 뺀 종목 결정세액 — 산출세액 − 외국납부세액공제
+    const determinedTax = Math.max(0, floorTen(r.calculatedTax - (r.foreignDetail?.foreignTaxCreditApplied ?? 0)));
     return {
       ...r,
       underReportPenalty: 0,
       latePaymentPenalty: 0,
+      electronicFilingCredit: 0,
       manualPenalty: undefined,
       // 감면 echo 도 신고 단위 값이다
       grossFilingPenalty: undefined,
@@ -102,8 +106,8 @@ export function stripItemPenalties(items: StockTransferResult[]): StockTransferR
       lateFilingReductionAmount: undefined,
       lateFilingRuleRef: undefined,
       lateFilingNotice: undefined,
-      // 가산세를 뺀 결정세액으로 되돌린다 — finalize 의 `determinedTax` 와 같은 식이다.
-      finalTax: Math.max(0, floorTen(r.calculatedTax - foreignCredit - r.electronicFilingCredit)),
+      determinedTax,
+      finalTax: determinedTax,
       // 값과 함께 **신고 단위 고지도** 걷는다 — 안 그러면 「가산세 0인데 가산세 고지」가 남는다
       // (메모리 `feedback_engine_result_display_drift`).
       warnings: (r.warnings ?? []).filter(

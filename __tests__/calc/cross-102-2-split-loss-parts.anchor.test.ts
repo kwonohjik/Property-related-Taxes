@@ -76,7 +76,7 @@ function cross(items: TransferTaxInput[]) {
   const realEstateAbsorbed = pass2.properties
     .filter((p) => p.income > 0)
     .reduce((s, p) => s + (p.income - p.incomeAfterOffset), 0);
-  return { realEstateAbsorbed, otherAssetIncome: injection.injection.otherAssetIncome, outcome: injection.injection.outcome };
+  return { realEstateAbsorbed, otherAssetIncome: injection.injection.otherAssetIncomes[0], outcome: injection.injection.outcome };
 }
 
 describe("크로스 통산 × split 파트 행", () => {

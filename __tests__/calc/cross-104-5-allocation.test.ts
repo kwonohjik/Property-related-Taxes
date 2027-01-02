@@ -152,7 +152,7 @@ describe("배분 2안 — 실패 처리 (X-6)", () => {
     expect(r.crossLossSkipped).toBeTruthy();
     // 건너뛰었으므로 후보에 **주입값이 없다**(키는 있되 undefined — 엔진이 현행대로 돈다).
     expect(recalcRealEstate.mock.calls[1][1].crossLossOffsetExternal).toBeUndefined();
-    expect(recalcOtherAsset.mock.calls[1][1].crossLossOffsetIncome).toBeUndefined();
+    expect(recalcOtherAsset.mock.calls[1][1].crossLossOffsetIncomes).toBeUndefined();
   });
 
   it("A-7: 둘 다 실패하면 throw — 호출자가 현행(감지·경고)으로 돌아간다", async () => {

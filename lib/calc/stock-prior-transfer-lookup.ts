@@ -74,6 +74,8 @@ export interface PriorStockTransferCandidate {
    * `acquisitionPrice` 를 0 으로 가져왔다(표시 사유용).
    */
   acquisitionExcludedBySwap: boolean;
+  /** 비과세로 끝난 건인가 — 그래서 `calculatedTax`를 0으로 가져왔다(표시 사유용) */
+  isExempt: boolean;
   createdAt: string;
   title: string;
 }
@@ -297,6 +299,7 @@ export function filterPriorStockTransferCandidates(
 
     const appliedSection94 = str(result.appliedSection94);
     const acquisitionExcludedBySwap = result.swapApplied === true;
+    const isExempt = result.isExempt === true;
     candidates.push({
       calculationId: rec.id,
       transferDate: dateStr,
@@ -310,10 +313,12 @@ export function filterPriorStockTransferCandidates(
       // ① lot 부분 swap 은 엔진이 `ownAcquisitionPrice` 에서 이미 뺐고 `swapApplied` 는 false 다.
       acquisitionPrice: acquisitionExcludedBySwap ? 0 : ownAmount(result, "ownAcquisitionPrice", "acquisitionPrice"),
       expenses: ownAmount(result, "ownExpenses", "expenses"),
-      calculatedTax: num(result.calculatedTax),
+      // 비과세 결과에 남은 산출세액은 표시용이다 — 영 §168② 「납부하였거나 납부할 세액」이 없다
+      calculatedTax: isExempt ? 0 : num(result.calculatedTax),
       appliedSection94,
       wasAlreadyBlockShareholder: appliedSection94 === "①4다",
       acquisitionExcludedBySwap,
+      isExempt,
       createdAt: rec.createdAt,
       title: rec.title,
     });

@@ -45,6 +45,8 @@ import {
 import { refineHeldShares } from "./stock-transfer-tax-refines-held-shares";
 import { fullReductionMessage, isFullReduction } from "@/lib/calc/stock-capital-adjustment-check";
 import { judgeSplitSalePeriods, splitSalePeriodMessage } from "@/lib/calc/stock-split-sale-period-gate";
+import { stockDeadlineFactsOf } from "./stock-late-filing-refine";
+import { stockDeadlineClause } from "@/lib/tax-engine/stock-transfer/stock-late-filing";
 import { isListedStockMarket } from "@/lib/tax-engine/stock-transfer/listed-stock-market";
 import { POST_LISTING_UNLISTED_MARKET_MESSAGE } from "@/lib/tax-engine/stock-transfer/listed-stock-market";
 
@@ -631,7 +633,9 @@ export function addStockRefines(
         });
       }
       // 매도 건이 한 계산에 담길 수 없는 기간(과세기간·예정신고 기간·대주주 기준 변경일)에 걸쳤는가 — ⑧과 같은 leaf
+      const deadlineFacts = stockDeadlineFactsOf(data);
       for (const v of judgeSplitSalePeriods({
+        clause: deadlineFacts && stockDeadlineClause(deadlineFacts),
         saleDates: (data.transferLots ?? []).map((l) =>
           typeof l.transferDate === "string" ? l.transferDate : l.transferDate.toISOString().slice(0, 10),
         ),

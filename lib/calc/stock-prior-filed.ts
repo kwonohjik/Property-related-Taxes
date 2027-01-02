@@ -23,7 +23,7 @@ import { selectPriorFiledIndices } from "./multi-prior-filed";
 export interface StockPriorFiledItem {
   /** 신고일("YYYY-MM-DD"). 비면 호출부가 §105① 법정 기한으로 채운다 */
   filingDate: string;
-  /** 그 종목의 결정세액(국세) */
+  /** 그 종목의 예정신고 산출세액(국세) */
   national: number;
   /** 그 종목의 지방소득세 */
   local: number;
