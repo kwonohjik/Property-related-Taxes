@@ -18,7 +18,7 @@
 | 소득세법 부칙 제22151호 | 같은 lawId `jo=부칙` | §1 1호(2028.1.1.)·§11①~⑤·§12·§23 확인. **§11⑤**: 시행일 전 양도분만 종전 §95⑤⑥(비주택→주택) |
 | 조특법 §97의3·§97의4·§97의11·§98의2·3·5·6 (2028 시행본, 제22152호 MST 292831) | `get_law_text(efYd=20280101)` | **V-8 해소** — 아래 |
 | 조특법 부칙 제22152호 | 같은 MST `jo=부칙` | §57(2028.1.1. 전 양도는 종전), §58(비거주자 §97의4, 2028 양도는 「표1(2028)」 적용) |
-| 소득세법 시행령 §160(현행, 제37050호 2026.12.31.) | `get_law_text(mst=293911, jo=제160조)` | **한도 순서 미개정.** 「§95②에 따른 장기보유 특별공제액 × (양도가액−12억)/양도가액」(항 번호·명칭도 종전) |
+| 소득세법 시행령 §160(현행, 2026.12.31. 공포 MST 293911) | `get_law_text(mst=293911, jo=제160조)` | **한도 순서 미개정.** 「§95②에 따른 장기보유 특별공제액 × (양도가액−12억)/양도가액」(항 번호·명칭도 종전) |
 
 **§95 핵심 문언**(2028 시행본): ② 주택(딸린 토지 포함)·주택 출자 원조합원 입주권 = 표1(2028은 **거주율과 보유율 중 높은 것**), 단서 1세대1주택 = 표2(2028은 **합산**). ③ 주택 아닌 토지·건물, 주택 아닌 자산 출자 입주권 = 보유 6~30%(2028·2029 동일). ④ 1호 미등기·2호 §104⑦ 각 호·3호 비사업용 토지는 배제. ⑤ **「제2항에 따른 장기거주 소득공제액」** 한도: 1호 납세자별 연간 10억(2028은 20억), 2호 **양도 주택**별(딸린 토지 포함) 10억(20억), 공동소유·분할양도는 지분·분할 비율 안분. 2호 문언에는 **조합원입주권이 없다**(1호만 적용). ⑩ 보유기간 = 취득일~양도일. ⑪⑫ 주택→비주택.
 
@@ -58,7 +58,7 @@
 | `land`(그 밖), `building`, `commercial_building`, `general_building`, `general_building_unit` | non_house |
 | `land_only` + `landOnlyBuildingOwnerOtherHousehold`(`land-only-owner-household.ts:109`) | **non_house(③)** + 확인 필요 없음 |
 | `land_only` + 같은 세대 | **house(②)** + 「건물이 타인 소유 — 같은 세대라 거주기간 표를 적용했습니다(확인 필요)」 고지 |
-| `right_to_move_in` | `originalAssetType` housing → house, land → non_house(`transfer-redevelopment.types.ts:165`. 주택 아닌 **건물** 출자는 표현 못 함 → 확인 필요, 타입 추가 안 함) |
+| `right_to_move_in` | `originalAssetType` housing(미지정 포함 — ④⑧의 `redevOriginalAssetType || "housing"` fallback과 같게, `transfer-tax-api-redev.ts:151`·`transfer-tax-validate-redev.ts:73`) → house, land → non_house(`transfer-redevelopment.types.ts:165`. 주택 아닌 **건물** 출자는 표현 못 함 → 확인 필요, 타입 추가 안 함) |
 | `presale_right`, 승계 입주권, 미등기, §104⑦ 자산 | excluded(기존 경로 유지, 문구는 `transfer-lthd-exclusion.ts:34-41`가 이미 2028 분기) |
 | `mixed-use-house` | 파트 단위(주택 파트 house, 상가 파트 non_house) |
 
@@ -73,7 +73,7 @@
 | `calcLongTermRate` | `transfer-tax-mixed-use-helpers.ts:404,421,430,431,455,456,528,561,562,568` · `transfer-tax-mixed-use-totals.ts:81` · `conversion-holding-pct.ts:42,43` · `DetailedStatementLthdItems.ts:344,347` · `DetailedStatementRedevelopmentBuilders.ts:453` |
 | `computeLthdRateSplit`(`redevelopment-lthd-table2.ts:65`)·`usesTable2`(`:45`) | `transferDate`를 필수로. 호출처는 모두 넘기고 있다(`redevelopment-lthd.ts:406,424,425,471,555,594,617,695-728`, `redevelopment-successor.ts:152`) |
 | `calcTable1Rate`(`rental-housing-exception/ltc-table-split.ts:27`)·`table1RateAt`(`data/lthd-table1-era.ts:74`) | 필수화. 호출처는 넘기고 있다. `app/guide/transfer-tax/page.tsx:31`은 `BASIS_DATE` |
-| `table2ResidencePct`(`data/lthd-table2-era.ts:87`) — **양도일 인자 없음** | `(residenceYears, transferDate)`로 바꾼다. `transfer-tax-lthd-steps.ts:185` · `transfer-tax-lthd.ts:363` · `redevelopment-lthd.ts:403` · `transfer-tax-rental-housing-lthd-parts.ts:222` · `one-house/spouse-carryover-residence.ts:137` · `bundled-earlier-share-residence-notice.ts:31` · `DetailedStatementLthdFormulas.ts:71` · `FilingFormTableDateHelpers.ts:192` · 가이드 `:38,39` |
+| `table2ResidencePct`(`data/lthd-table2-era.ts:87`) — **양도일 인자 없음** | `(residenceYears, transferDate)`로 바꾼다. `transfer-tax-lthd-steps.ts:185` · `transfer-tax-lthd.ts:363` · `redevelopment-lthd.ts:403` · `transfer-tax-rental-housing-lthd-parts.ts:222` · `one-house/spouse-carryover-residence.ts:137` · `bundled-earlier-share-residence-notice.ts:31` · `DetailedStatementLthdFormulas.ts:71` · `FilingFormTableDateHelpers.ts:192` · `app/guide/transfer-tax/page.tsx:38,39` |
 | `buildCommercialPart`(`mixed-use-helpers.ts:555`)·`buildNonBusinessPart`(`mixed-use-totals.ts:56`) — 시그니처에 날짜 없음 | `transferDate` 추가. 호출 `transfer-tax-mixed-use.ts:391,445`, `transfer-tax-mixed-use-nbl-unit.ts:37`. (`buildNonBusinessPart`를 PR-10이 이미 바꿨으면 전자만) |
 
 컴파일이 못 잡는 **율을 직접 곱하는 곳**(PR-11에서 leaf 사용으로 교체, 소스 스캔 테스트로 리터럴 재등장 방지): `transfer-tax-lthd-steps.ts:174-186`(`×4`·`×8`) · `FilingFormTableDateHelpers.ts:191`(`0.04`) · `DetailedStatementLthdFormulas.ts:70`(`×4`) · `GeneralBuildingConversionSection.tsx:112`(`years * 2`).
@@ -127,6 +127,8 @@
 | ⑤ 노출 | `app/calc/transfer-tax/steps/Step4.tsx:419-446`: 게이트 `isOneHousehold && isOneHouseExemptionAsset`를 `2028+ ∧ house 분류`로 **추가 OR**. 함께 양도 주택 카드마다 `ResidencePeriodSection` + 「거주한 적 없음」(`ResidencePeriodSection.tsx`) |
 | ④⑬ 단건·다건 | `transfer-tax-api.ts:293,494` · `multi-transfer-property-payload.ts:158,441` |
 | ④⑬ 함께 양도 | `transfer-tax-api-bundled.ts:134`(세대 기준 카드만 전송)·`:183`(축 B) → **모든 주택 컴패니언**이 자기 거주 전송 |
+| ④⑬ 겸용·재개발 | 겸용은 `residencePeriodMonths`가 아니라 `mixedUse`의 거주연수로 간다(`transfer-tax-api-mixed-use.ts:147-150,287,292`). 재개발 분리 거주(`transfer-tax-api-redev.ts` `redevSplitResidenceMonths`)도 「도출 거주개월」에 넣는다 — 두 경로를 빼면 거주를 입력하고도 ⑧이 막거나 0이 통과한다 |
+| ⑨⑩⑫ | `schema-base-shape.ts:176` 옆 · `schema-companion.ts:299`(optional — 컴패니언 superRefine 필요) · 다건 항목 스키마 · `schema-required-refines*.ts` 또는 `schema-household-refines.ts`에 §3.1 규칙 |
 | ⑭ | `bundled-split-helpers.ts:436-440`: `c.residencePeriodMonths ?? (부수토지 ? 주자산 : 0)` — 0 fallback은 payload가 실리면 도달 안 함. 별개 주택에 주 자산 값을 **상속하지 않는다**(기존 원칙) |
 | 건물 카드 | `general-building-route-cards.ts:215`(0 고정 — 상가·건물이라 2028 규칙에서 안 씀. PR-15 ⑪2호용 별도 필드) · `mixed-use-part-cards.ts:318`(상가 파트 0 유지) |
 | ⑧ | `transfer-tax-validate-step1.ts:450-520`, 다건 `multi-transfer-tax-validate.ts`, 함께 양도 검증 |
@@ -143,7 +145,7 @@
 | 경로 | 위치 | 규칙 |
 |---|---|---|
 | 겸용 | `mixed-use-helpers.ts:404-456,528,561-568` · `mixed-use-totals.ts:81` · `transfer-tax-mixed-use.ts:391,445` | 주택 파트 house(②), 상가 파트 non_house(③), 용도변경 부분(`:430-431`)은 바꾼 부분의 실제 용도(상가→③, 주택→②표1) — `usageChange` 형상에 따름(확인 필요). 배율 초과분은 PR-10의 배제 |
-| 재개발 완공주택·청산금 | `redevelopment-lthd.ts:403,406,424-425,471,555,594,617,695-728` · `redevelopment-lthd-table2.ts:65-86` · `redevelopment-successor.ts:152` · `redevelopment-land/housing-contribution.ts` | `computeLthdRateSplit`에 `assetClass` 필수. **청산금 수령분의 양도일은 `endDate`(소유권이전 고시일 다음 날)** — 자산 양도일로 일괄 교체하지 않는다(한 결과에서 두 표가 섞일 수 있음). 거주 귀속은 현행(기존분 종전+신축, 청산금분 신축). 청산금 분할 근거(영 §166⑤) 미개정 → 확인 필요 |
+| 재개발 완공주택·청산금 | `redevelopment-lthd.ts:403,406,424-425,471,555,594,617,695-728` · `redevelopment-lthd-table2.ts:65-86` · `redevelopment-successor.ts:152` · `redevelopment-land-contribution.ts`·`redevelopment-housing-contribution.ts` | `computeLthdRateSplit`에 `assetClass` 필수. **청산금 수령분의 양도일은 `endDate`(소유권이전 고시일 다음 날)** — 자산 양도일로 일괄 교체하지 않는다(한 결과에서 두 표가 섞일 수 있음). 거주 귀속은 현행(기존분 종전+신축, 청산금분 신축). 청산금 분할 근거(영 §166⑤) 미개정 → 확인 필요 |
 | 입주권 | `redevelopment-lthd.ts:468-480` | 주택 출자 house(②표1, 거주=취득~인가), 토지 출자 non_house(③) |
 | 토지만 출자 원조합원 완공APT | `redevelopment-lthd.ts:395-435` | §95⑤ 유추(`:398` cutoff 2025)는 2028+에 끝난다(부칙 §11⑤). 2028+ = **max(③ 토지 전체 보유, ② 준공 후 보유·거주)** — 2025년 전 분기(`:423-427`)와 같은 구조를 2028 표로. 법령에 식이 없음 → §10 D-2 |
 | §155⑳ 장기임대 거주주택 | `ltc-table-split.ts:27,77-78,166-185` · `rental-housing-lthd-parts.ts:113,143-144,222` · `rental-housing-nbl-split.ts:84,155-156,200-201` | 직전거주주택의 표1 쪽에도 **거주연수**를 넘긴다(시그니처 변경). 배율 초과분은 PR-10 |
@@ -172,7 +174,7 @@
 |---|---|---|
 | `TransferFormData.annualLongResidenceDeductionUsed` | `string` · `"0"` (`calc-wizard-store.ts:173`의 `annualBasicDeductionUsed` 옆) | 0 이상 정수. 상한 = 양도연도 한도(2028 20억 / 이후 10억) |
 | 엔진 `annualLongResidenceDeductionUsed` | `number?`(2028+만 전송) | ⑫ `z.number().int().min(0).max(2_000_000_000).optional()`, superRefine로 연도별 상한. 미전송은 0 |
-| 내부 `longResidenceCapOrder?: "cap_first"` | 엔진 전용(Zod에 없음) | 병기 세액 재계산용 |
+| 내부 `longResidenceCapMode?: "cap_first" \| "no_cap"` | 엔진 전용(Zod에 없음) | 병기 세액 재계산용 — `cap_first` = 12억 안분 순서 병기(Q-3), `no_cap` = 조특 특례 공제의 한도 미적용 병기(D-1) |
 
 ### 5.2 leaf `lib/tax-engine/lthd-cap.ts`
 
@@ -184,7 +186,7 @@ applyLongResidenceCap({ deduction(안분 후), fullDeduction(안분 전), prorat
 - 적용 대상: §2 house 분류 ∧ 표1/표2(③·중과·미등기 제외). 조특 특례 공제(§97의3·4·§98의2·3·5·6·§97의11④)도 포함(§1.2, D-1).
 - `houseLimit = floor(10억|20억 × houseShare)`. `houseShare`는 `ownershipRatio`(`transfer.types.ts:1646`, ④ `transfer-tax-api.ts:437`). **지분 분할 취득을 전부 한꺼번에 파는 경우(`soleSplitAcquisition`)는 공유가 아니다** → 주택 키로 묶어 한도 하나(비율 1).
 - 입주권: `houseLimit` 없음(1호만).
-- 주값 = `min(deduction, houseLimit, annualRemaining)` (안분 **후** 한도). 병기값 = `floor(min(fullDeduction, …) × num/den)`. 두 값이 다르면 결과에 둘 다(세액은 `cap_first` 재계산) + 확인 필요.
+- 주값 = `min(deduction, houseLimit, annualRemaining)` (안분 **후** 한도). 병기값 = `floor(min(fullDeduction, …) × num/den)`. 두 값이 다르면 결과에 둘 다(세액은 `cap_first` 재계산) + 확인 필요. 조특 특례 공제가 한도에 걸리면 `no_cap` 값도 병기한다(D-1 — `capFirst`만으로는 V5 anchor의 607,935,000이 나오지 않는다).
 - 한 주택 묶음 키(토지·건물 파트, 겸용 주택 파트, 부수토지 카드, 청산금분)를 만들어 **주택 단위 1회 적용** 후 줄인 금액을 파트에 **공제액 비율로** 배분한다(원 미만은 마지막 파트).
 - 겸용 상가분·배율 초과분은 한도 밖.
 
@@ -201,16 +203,16 @@ applyLongResidenceCap({ deduction(안분 후), fullDeduction(안분 전), prorat
 | ⑦ | 결과 카드·신고서·PDF에 「한도 적용 전/후, 병기」 |
 | ⑧ | `transfer-tax-validate.ts` · `multi-transfer-tax-validate.ts` |
 | ⑫ | `schema-base-shape.ts` · `schema-companion.ts` · 다건 스키마 |
-| ⑭ | `engine-input.ts:284` 부근 · `route.ts:250,338,418` · `multi/route.ts:276-355` · `bundled-route.ts:426` · `mixed-use-asset-input.ts:121,329` · `general-building-route-helper.ts`(`annualBasicDeductionUsed`가 지나는 모든 곳을 grep해 옆에 둔다) |
+| ⑭ | `engine-input.ts:284` 부근 · `app/api/calc/transfer/route.ts:250,338,418` · `multi/route.ts:276-355` · `bundled-route.ts:426` · `mixed-use-asset-input.ts:121,329` · `general-building-route-helper.ts`(`annualBasicDeductionUsed`가 지나는 모든 곳을 grep해 옆에 둔다). 특히 `carryover-debt-route.ts` · `general-building-fractional.ts` · `general-building-route-actual.ts`·`-carryover.ts` · `multi-gb-expansion.ts` · `multi-carryover-debt-units.ts` · `multi/route-property-input.ts` · `mixed-use-companion-items.ts` · 엔진 `transfer-tax-mixed-use.ts`·`-multi-parcel-branch.ts`·`-redevelopment.ts`·`-rental-housing-step.ts`·`-preliminary-filing.ts` · 부담부증여 `gift-burdened-transfer-api.ts` · 합산 `lib/calc/cross-104-5-*.ts` |
 
-결과 타입: `longResidenceCap?: { houseLimit, annualRemaining, before, after, capFirst }`(`transfer-result.types.ts` — `:244-273` 부근). 고지 `long_residence_deduction` 제거(⑥⑦⑧ 미반영 고지는 별도 문장으로 남긴다). `CURRENT_LAW_REVISION_LEVEL` +1.
+결과 타입: `longResidenceCap?: { houseLimit, annualRemaining, before, after, capFirst, noCapTax? }`(`transfer-result.types.ts` — `:244-273` 부근). 고지 `long_residence_deduction` 제거(⑥⑦⑧ 미반영 고지는 별도 문장으로 남긴다). `CURRENT_LAW_REVISION_LEVEL` +1.
 
 **anchor(14)**
 
 | ID | 입력 | 2028 | 2029 |
 |---|---|---:|---:|
 | L-2 | 1주택 75억/25억, 보유·거주 10 (공제 33.6억) | **922,935,000** (병기 1,066,935,000) | **1,372,935,000** (병기 1,444,935,000) |
-| L-2s | 공유 50%(물건 120억/취득 20억, 지분 양도) | **1,507,935,000** | **1,732,935,000** |
+| L-2s | 공유 50%(물건 120억/취득 20억, 지분 양도) | **1,507,935,000** (병기 1,552,935,000) | **1,732,935,000** (병기 1,755,435,000) |
 | B-1 | leaf 경계: 공제 = 한도 / 한도+1원 | 20억 → 20억 / 20억+1 → 20억 | 10억 → 10억 / 10억+1 → 10억 |
 | B-2 | 연간 기사용 8억 + 이번 5억 | — | 이번 **2억** |
 | L-8 | 1주택 20억/5억, 보유·거주 10, 기본공제 2,500만(공제 4.8억 < 한도) | 17,810,000 불변 | 불변(순서 뒤집으면 46,560,000이 되어 실패) |
@@ -235,6 +237,8 @@ applyLongResidenceCap({ deduction(안분 후), fullDeduction(안분 전), prorat
 
 | 동기화 | 위치 |
 |---|---|
+| ①②③ | `calc-wizard-asset-gb.ts`(타입·초기값, `gbConversionDate` 옆) · `calc-wizard-asset-factory.ts` · `calc-wizard-asset-migrate*.ts` |
+| ⑥⑦ | 사이드바 합계 대상 아님 · 결과 단계·신고서의 보유기간 표기(새 leaf echo) |
 | ④⑬ | `transfer-tax-api-gb.ts:533-535,637-639` · `-gb-shares.ts:90` |
 | ⑤ | `GeneralBuildingConversionSection.tsx:95-268`(선택지 2문항, 미리보기 `:100-135`는 2028+면 새 leaf로) |
 | ⑧ | `transfer-tax-validate-gb.ts:715` |
@@ -262,14 +266,24 @@ applyLongResidenceCap({ deduction(안분 후), fullDeduction(안분 전), prorat
 
 ### 7.1 §97의3 · §97의11④⑤ — 새 입력
 
-기존 감면 행 `rental_97_3`(`transfer-tax-schema-reductions.ts:166-215`)에 추가. 노출: 양도 ≥2028 ∧ `isPrivateConstructionRental !== true` ∧ `rentalHousingType`이 매입임대 계열(건설임대는 §97의11 대상 아님).
+기존 감면 행 `rental_97_3`(`transfer-tax-schema-reductions.ts:165-204`)에 추가. 노출: 양도 ≥2028 ∧ `isPrivateConstructionRental !== true`(건설임대는 §97의11 대상 아님) ∧ `rentalHousingType !== "public_support_private"`(§97의11①1호는 종전 장기일반·단기 매입임대 아파트만이라 공공지원은 제외). `rentalHousingType`(`long_term_private`·`public_support_private`)은 매입·건설을 가르지 않는다.
 
 | 필드 | 타입 · 기본값 | 의미 |
 |---|---|---|
 | `regulatedPurchaseApt97_11` | `"yes"｜"no"｜"unknown"` · 미답 | 「양도일 조정대상지역의 매입임대아파트(§97의11①)인가」 |
 | `purchaseAptGrace97_11` | `"yes"｜"no"｜"unknown"` · 미답 | ⑧ 단서(임대의무기간 중·조정지역 신규 지정·정비사업 시행 등) 해당 |
 
-적용: 비아파트(`no`) → 종전(70%). 조정 매입임대아파트 ∧ 단서 `yes` → 종전. 그 밖(`no`·`unknown`) → 2028년 **30%**, 2029~ **미적용**(일반 ② 공제), 확인 필요. 미답은 ⑧·⑫ 차단(aptPurchase973 질문과 같은 패턴). `rentalHousingType`만으로 아파트를 가를 수 없다 — 질문 문구가 아파트 여부를 함께 묻는다.
+적용: 비아파트(`no`) → 종전(70%). 조정 매입임대아파트 ∧ 단서 `yes` → 종전 + 확인 필요(단서의 적용기간은 대통령령 대기). 그 밖(`no`·`unknown`) → 2028년 **30%**, 2029~ **미적용**(일반 ② 공제), 확인 필요. 미답은 ⑧·⑫ 차단(aptPurchase973 질문과 같은 패턴). `rentalHousingType`만으로 아파트를 가를 수 없다 — 질문 문구가 아파트 여부를 함께 묻는다. 30%는 법문상 「임대기간 중 발생하는 양도소득」에만 걸리고 나머지는 ② 공제율이다(70% 경로의 안분을 그대로 쓴다).
+
+| 동기화 | 위치 |
+|---|---|
+| ①②③ | `calc-wizard-asset-reduction-rental.ts` · `UnifiedReductionPanel-defaults.ts`(`rental_97_3` 기본값, `:155-161` 부근) · `calc-wizard-asset-migrate-rental-split.ts` |
+| ④⑬ | `transfer-tax-api-reductions.ts:317-324` |
+| ⑤ | `components/calc/transfer/rental/Rental973InputForm.tsx`(`aptPurchaseAfter0711_973` 질문 `:301-317`과 같은 형태) |
+| ⑥⑦ | 사이드바 대상 아님 · 결과 감면 카드·신고서에 30%/미적용 사유 |
+| ⑧ | `transfer-tax-validate-rental-97.ts` |
+| ⑫ | `transfer-tax-schema-reductions.ts` · `-schema-reduction-refines.ts:173-181`(미답 차단) |
+| ⑭ | `transfer-reductions/types.ts` · `rental-97-router.ts:96-125`(`case "rental_97_3"` 매핑 — 여기서 안 넘기면 조용히 70%) · 재개발 경로 `transfer-tax-redevelopment-lthd.ts` |
 
 ### 7.2 계산 지점
 
@@ -287,7 +301,7 @@ applyLongResidenceCap({ deduction(안분 후), fullDeduction(안분 전), prorat
 
 | ID | 입력 | 2028 | 2029 |
 |---|---|---:|---:|
-| L-9 | §98의2, 거주 0 | 20% → **133,060,000** (현행 표2 40%면 93,110,000) | 0% → **173,060,000** |
+| L-9 | §98의2, 보유 10년↑·거주 0 | 20% → **133,060,000** (현행 표2 40%면 93,110,000) | 0% → **173,060,000** |
 | X-6 | §97의3 민간건설임대 100% | 70% → 36,185,000 | 36,185,000 |
 | X-6a | 조정 매입임대아파트(단서 아님), 거주 0 | 30% → **113,060,000** | 미적용 → **173,060,000** |
 | X-7 | §97의4 10%, 거주 0·보유 12 | 12+10=22% → **129,060,000** | 10% → **153,060,000** |
@@ -343,4 +357,5 @@ D-1·D-2 없이 11a·11·12·15는 착수할 수 있다.
 - §98의2의 2028 표2 합산 · §97의4 2029 추가율 단독 적용 · 입주권에 2호 한도 없음(문언 해석) · 재개발 청산금 거주 귀속(영 §166⑤)
 - 기본통칙 95-0…1의 2028 존치 · 건물 타인 소유 토지(Q-8) 같은 세대 적용 · 주택 아닌 건물 출자 입주권 표현 불가
 - 일반건물 외 카드의 주택→비주택 표현 · 판정 메뉴→계산기 거주 인계 · 겸용 용도변경 부분의 자산 분류
+- 부칙 §11⑤(「시행일 전에 … 변경하여 양도한」)는 **양도일**이 2027.12.31. 이전인 분으로 읽었다(계획 §3.1, §12의 「변경한 후 … 시행일 이후 양도」 문형과 대비). 「용도변경만 시행일 전이면 종전」으로 읽을 여지가 있는지는 해석례 미조회 — C-1의 2028년이 갈린다
 - 하지 않은 것: 엔진 probe·테스트 실행(이 문서는 설계 전용). 〔손계산〕 값은 누진세율표로 계산했으며 구현 시 anchor로 먼저 실패를 확인한다.
