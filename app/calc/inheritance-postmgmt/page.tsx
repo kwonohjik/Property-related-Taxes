@@ -27,7 +27,6 @@ import { Button } from "@/components/ui/button";
 import { BesshiBuppyo6Section } from "@/components/calc/inheritance/besshi-buppyo-6";
 import { buildBesshi6FromFarming } from "@/lib/calc/besshi-buppyo-6-data";
 import { calcFarmingPostMgmt } from "@/lib/tax-engine/deductions/farming-post-mgmt";
-import { hasUncountedPeriod } from "@/lib/tax-engine/deductions/postmgmt-excluded-period";
 import { needsFarmingDisposalValues } from "@/lib/tax-engine/deductions/farming-post-mgmt";
 import { farmingPostMgmtDateError } from "@/lib/tax-engine/deductions/farming-post-mgmt";
 import { ExcludedPeriodFields } from "@/components/calc/inheritance/postmgmt/ExcludedPeriodFields";
@@ -551,11 +550,9 @@ function FarmingPostMgmtPageInner() {
                     ? result.managementPeriod
                       ? `사후관리 만료일 ${result.managementPeriod.end}(5년 + 뺀 ${result.managementPeriod.excludedDays.toLocaleString("ko-KR")}일) 경과 후 처분·종사중단 — ${shortArticle(articles.farmingPostMgmt)} 추징 대상 아님 (세액·이자 0원)`
                       : `상속개시일부터 5년 경과 후 처분·종사중단 — ${shortArticle(articles.farmingPostMgmt)} 추징 대상 아님 (세액·이자 0원). ${
-                          !excludedPeriods
-                            ? "정당한 사유로 영농에 종사하지 못한 기간이 있었다면 「5년에서 뺄 기간」에 넣어 다시 계산하세요."
-                            : hasUncountedPeriod(inheritanceStartDate, excludedPeriods)
-                              ? "5년 만료일 뒤에 시작한 기간은 더하지 않았습니다."
-                              : ""
+                          excludedPeriods
+                            ? "입력한 기간은 5년 만료일 뒤에 시작해 더하지 않았습니다."
+                            : "정당한 사유로 영농에 종사하지 못한 기간이 있었다면 「5년에서 뺄 기간」에 넣어 다시 계산하세요."
                         }`
                     : d("§16⑥ 정당사유 적용 — 추징세액·이자상당액 모두 0원")}
               </p>
