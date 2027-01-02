@@ -1037,6 +1037,8 @@ export interface MatchedSubLot {
   transferLotId?: string;
   /** 이월과세 비교 단위인 매수 건의 번호(0부터) — 그 매수 건에서 온 행에만 */
   carryoverLotIndex?: number;
+  /** §97의2①2호·3호 — 이월과세가 걸린 행만. 이 행의 증여자 자본적지출과 증여세 상당액(안분 후·한도 전) */
+  carryoverExpense?: { donorCapex: number; giftTax: number };
   preDeemedSelected?: "clause1" | "clause2";
   /** ① 1주당(이 매도 lot 기준) — 산정됐을 때만 */
   preDeemedClause1PerShare?: number;
@@ -1056,10 +1058,38 @@ export interface SupplementaryStdBasis {
 export interface CarryoverComparisonFigures {
   /**
    * 자본적지출·증여세 상당액은 이 단위를 적용해서 늘어난 금액이다(한도 반영 후).
-   * 증여세가 음수면 이 건을 적용해 종목 한도가 줄어 다른 증여 건의 산입액이 준 것이다.
+   * 증여세가 음수면 이 건을 적용해 이동평균 단가가 올라 다른 증여 건의 한도와 산입액이 준 것이다.
    */
   applied: { donorCapex: number; giftTax: number; rates: number[] };
   excluded: { rates: number[] };
+}
+
+/** 증여 건(매수 건) 하나의 증여세 상당액 한도 — 영 §163의2② 후단 (결정 Q-23) */
+export interface CarryoverGiftTaxCap {
+  /** 매수 건 번호(0부터) */
+  lotIndex: number;
+  /** 이월과세가 걸린 행의 양도가액 합 — 1년이 지난 매도는 빠진다 */
+  saleAmount: number;
+  /** 그 행에서 실제로 뺀 취득가액 합 */
+  acquisitionAmount: number;
+  /** 취득가액이 이동평균 단가다 */
+  averageCost?: true;
+  /** 필요경비에 들어간 증여자 자본적지출 */
+  donorCapex: number;
+  /** 이 건에 나눈 공통 필요경비 */
+  commonExpense: number;
+  cap: number;
+  /** 안분한 증여세 상당액(한도 전) */
+  apportioned: number;
+  /** 필요경비에 넣은 금액 = min(apportioned, cap) */
+  included: number;
+  /** 공통 필요경비를 나누는 기준에 따라 산입액이 달라질 수 있다 — 기준이 조문에 없어 「확인 필요」를 표시한다 */
+  apportionUnconfirmed?: true;
+  /**
+   * 「확인 필요」에 적을 나눈 기준 — 없으면 양도가액 비율. 의제취득일 전 매수 건의 ① 정산이 실비를 가른 경우에만 싣는다.
+   * `shares` 양도 주식수 비율 · `shares_and_sale` ① 몫은 양도 주식수 비율, 증여 건의 몫은 양도가액 비율
+   */
+  apportionBasis?: "shares" | "shares_and_sale";
 }
 
 /** 매수 건 하나의 §97의2②3호 판정 */
@@ -1082,6 +1112,8 @@ export interface CarryoverUnitDetail {
   appliedTotalTax: number;
   excludedTotalTax: number;
   figures: CarryoverComparisonFigures;
+  /** 이 건을 적용했을 때의 증여세 상당액 한도 — 증여세가 없으면 싣지 않는다(옛 저장 결과에도 없다) */
+  giftTaxCap?: CarryoverGiftTaxCap;
 }
 
 export interface StockLossOffsetPart {
@@ -1115,7 +1147,7 @@ export interface LotMatchingDetail {
   carryoverDonorCapex: number;
   /**
    * §97의2①**3호** — 승계 sub-lot들의 증여세 상당액 합계(영 §163의2② **안분 후·한도 전**).
-   * 한도(양도가액 − §97①·②의 금액)는 종목 단위라 오케스트레이터가 건다.
+   * 한도(양도가액 − §97①·②의 금액)는 필요경비가 정해진 뒤 증여 건마다 건다(`stock-carryover-gift-tax-cap.ts`).
    */
   carryoverGiftTaxApportioned: number;
   /**
@@ -1922,6 +1954,8 @@ export type StockTransferResult = StockLateFilingEcho & StockManualPenaltyEcho &
     figures?: CarryoverComparisonFigures;
     /** 매수 건별 판정 — 매수 건이 있는 종목만. 둘 이상이면 두 세액·비교표는 건별 값이 정본이다 */
     units?: CarryoverUnitDetail[];
+    /** 적용한 증여 건마다 건 증여세 상당액 한도 — 매수 건이 있는 종목만(옛 저장 결과에는 없다) */
+    giftTaxCaps?: CarryoverGiftTaxCap[];
     /** 신고 전체의 비교 단위 수 — 2 이상이면 비교 순서가 확인되지 않았음을 알린다(결정 Q-9) */
     filingUnitCount?: number;
     /** 적용됐지만 증여자 취득가액이 없어 평가액(장부분실이면 환산취득가액)으로 계산했으면 `false`(옛 저장 결과에는 없다) */

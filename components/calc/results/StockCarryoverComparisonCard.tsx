@@ -19,11 +19,13 @@
  * - `facility` — 회원권(§94①4호 나목). 보유기간별 세율이 없어 「세율 보유기간」 문장을 쓰지 않고, 1건 총액으로 보인다.
  */
 
-import type { StockTransferResult } from "@/lib/tax-engine/stock-transfer/types/stock-transfer.types";
+import type { CarryoverUnitDetail, StockTransferResult } from "@/lib/tax-engine/stock-transfer/types/stock-transfer.types";
 import type { ForeignCarryoverDetail } from "@/lib/tax-engine/stock-transfer/types/foreign-stock.types";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { fmtRate } from "@/components/calc/foreign/fx-formula";
 import { afterOneYearSalesText } from "@/lib/tax-engine/stock-transfer/stock-transfer-carryover-echo";
+import { STOCK_FACILITY_RIGHT } from "@/lib/tax-engine/legal-codes/stock-facility-right";
+import { FormulaText } from "@/components/calc/results/shared/FormulaParts";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 
 export type CarryoverCardVariant = "domestic" | "foreign" | "facility";
@@ -76,6 +78,7 @@ function ComparisonTable({
   priceRow,
   donorCapex,
   giftTax,
+  otherGiftTax = 0,
   figures,
   appliedTotalTax,
   excludedTotalTax,
@@ -86,6 +89,8 @@ function ComparisonTable({
   /** 적용했을 때 필요경비에 드는 금액 — 배제돼도 적용 열의 세액을 설명한다 */
   donorCapex: number;
   giftTax: number;
+  /** 이 건을 적용해 다른 증여 건의 산입액이 바뀐 금액(이동평균) */
+  otherGiftTax?: number;
   figures?: Figures;
   appliedTotalTax: number;
   excludedTotalTax: number;
@@ -129,10 +134,14 @@ function ComparisonTable({
                 <Amount value={0} fmt={fmt} />
               </tr>
             )}
-            {giftTax < 0 && (
+            {otherGiftTax !== 0 && (
               <tr className="border-b border-violet-100">
-                <td className="px-3 py-2">다른 증여 건의 증여세 상당액 한도가 줄어듦 (①3호)</td>
-                <Amount value={giftTax} fmt={fmt} />
+                <td className="px-3 py-2">
+                  {otherGiftTax < 0
+                    ? "다른 증여 건의 증여세 상당액 한도가 줄어듦 (①3호)"
+                    : "다른 증여 건의 한도가 늘어 더 산입한 증여세 상당액 (①3호)"}
+                </td>
+                <Amount value={otherGiftTax} fmt={fmt} />
                 <Amount value={0} fmt={fmt} />
               </tr>
             )}
@@ -165,6 +174,55 @@ function ComparisonTable({
             : `적용 시 결정세액이 ${fmt(-diff)} 적어 §97의2②3호로 배제했습니다.`}
       </p>
     </>
+  );
+}
+
+/**
+ * 건별 표의 증여세 상당액 — 그 건의 산입액과, 평균단가가 바뀌어 다른 건의 산입액이 움직인 금액을 가른다.
+ * 한도 값이 없는 옛 저장 결과는 둘을 가를 수 없어 종전 값(켰을 때와 껐을 때의 차이)을 그대로 쓴다.
+ */
+function unitGiftTax(u: CarryoverUnitDetail, units: CarryoverUnitDetail[]) {
+  const total = u.figures.applied.giftTax;
+  if (!units.some((x) => x.giftTaxCap)) return { giftTax: Math.max(0, total), otherGiftTax: Math.min(0, total) };
+  const giftTax = u.giftTaxCap?.included ?? 0;
+  return { giftTax, otherGiftTax: total - giftTax };
+}
+
+/** 공통 필요경비를 나눈 기준 — 「확인 필요」 문구 */
+const APPORTION_BASIS_TEXT = {
+  sale: "양도가액 비율로 나눴습니다",
+  shares: "양도 주식수 비율로 나눴습니다",
+  shares_and_sale: "의제취득일 전 매수 건의 몫은 양도 주식수 비율로, 증여 건의 몫은 양도가액 비율로 나눴습니다",
+} as const;
+
+/** 증여 건 하나의 증여세 상당액 한도 산식 — 한도에 걸렸거나 나누는 기준이 결과를 바꿀 수 있을 때만 */
+function GiftTaxCapFormula({ unit }: { unit: CarryoverUnitDetail }) {
+  const c = unit.giftTaxCap;
+  if (!c || (c.apportioned <= c.cap && !c.apportionUnconfirmed)) return null;
+  const applied = unit.outcome === "applied";
+  const rest = c.saleAmount - c.acquisitionAmount - c.donorCapex - c.commonExpense;
+  const formula =
+    `증여세 상당액 한도 = 양도가액 ${plain(c.saleAmount)}` +
+    ` − ${c.averageCost ? "취득가액(이동평균 단가)" : "취득가액"} ${plain(c.acquisitionAmount)}` +
+    (c.donorCapex > 0 ? ` − 증여자 자본적지출 ${plain(c.donorCapex)}` : "") +
+    (c.commonExpense > 0 ? ` − 나눈 공통 필요경비 ${plain(c.commonExpense)}` : "") +
+    ` = ${plain(rest)}` +
+    (rest < 0 ? " (0보다 작으므로 한도는 0)" : "");
+  return (
+    <div className="space-y-0.5 text-caption text-violet-700 dark:text-violet-300" data-testid="carryover-gift-tax-cap">
+      <p className="font-mono tabular-nums">
+        <FormulaText value={formula} />
+      </p>
+      <p>
+        {c.cap === 0
+          ? applied
+            ? "양도차익이 없어 증여세 상당액을 필요경비에 넣지 않았습니다."
+            : "이월과세를 적용해도 양도차익이 없어 증여세 상당액을 필요경비에 넣지 않습니다."
+          : applied
+            ? `증여 건의 증여세 상당액 ${wonSuffix(c.apportioned)} 중 ${wonSuffix(c.included)}을 필요경비에 넣었습니다.`
+            : `이월과세를 적용하면 증여 건의 증여세 상당액 ${wonSuffix(c.apportioned)} 중 ${wonSuffix(c.included)}을 필요경비에 넣습니다.`}
+      </p>
+    </div>
   );
 }
 
@@ -204,6 +262,7 @@ export function StockCarryoverComparisonCard({
   const estimated = detail.acquisitionEstimated === true;
   const fc = foreignCarryover;
   const donorDate = ymd(fc?.donorAcquisitionDate);
+  const unconfirmedCap = detail.units?.find((u) => u.giftTaxCap?.apportionUnconfirmed)?.giftTaxCap;
 
   return (
     <ToneCard
@@ -320,6 +379,7 @@ export function StockCarryoverComparisonCard({
           }
         />
       )}
+      {!multiUnits && detail.units?.map((u) => <GiftTaxCapFormula key={u.lotIndex} unit={u} />)}
 
       {multiUnits?.map((u) => (
         <section key={u.lotIndex} className="space-y-1" data-testid="carryover-unit">
@@ -334,7 +394,7 @@ export function StockCarryoverComparisonCard({
             appliedTotalTax={u.appliedTotalTax}
             excludedTotalTax={u.excludedTotalTax}
             donorCapex={u.figures.applied.donorCapex}
-            giftTax={u.figures.applied.giftTax}
+            {...unitGiftTax(u, multiUnits)}
             figures={u.figures}
             priceRow={{
               label: "1주당 취득가액",
@@ -343,6 +403,7 @@ export function StockCarryoverComparisonCard({
               excluded: u.giftDateValuationPerShare,
             }}
           />
+          <GiftTaxCapFormula unit={u} />
         </section>
       ))}
 
@@ -372,6 +433,13 @@ export function StockCarryoverComparisonCard({
           확인 필요: 이월과세를 비교할 증여 건이 둘 이상입니다. 증여 건마다 적용 여부를 정하고, 세액은 신고 전체의
           결정세액으로 비교했습니다(소득세법 §97의2②3호). 증여 건이 여럿일 때 비교하는 순서를 정한 법령이나 해석례는
           확인하지 못했습니다.
+        </p>
+      )}
+      {unconfirmedCap && (
+        <p className="text-caption text-slate-600 dark:text-slate-400" data-testid="carryover-gift-tax-cap-note">
+          확인 필요: 증여세 상당액의 한도를 증여 건마다 구하면서, 종목 전체의 양도비 등 필요경비를{" "}
+          {APPORTION_BASIS_TEXT[unconfirmedCap.apportionBasis ?? "sale"]}({STOCK_FACILITY_RIGHT.CARRYOVER_GIFT_TAX}). 나누는 기준을 정한 법령이나 해석례는 확인하지
+          못했습니다.
         </p>
       )}
     </ToneCard>

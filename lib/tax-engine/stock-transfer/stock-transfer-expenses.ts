@@ -9,7 +9,8 @@
  * 순수 함수 — 분리 전 본문을 그대로 옮겼다. `appliedRulesDelta`·`warningsDelta`는 분리 전 push 순서 그대로다.
  */
 
-import type { StockTransferInput, StockTransferResult, LotMatchingDetail } from "./types/stock-transfer.types";
+import type { CarryoverGiftTaxCap, StockTransferInput, StockTransferResult, LotMatchingDetail } from "./types/stock-transfer.types";
+import { capLotGiftTax } from "./stock-carryover-gift-tax-cap";
 import {
   settlePreDeemedLotExpenses,
   type PreDeemedLotSettlement,
@@ -20,7 +21,6 @@ import type { SplitPrepared } from "./stock-transfer-split-prepare";
 export interface StockExpensesArgs {
   input: StockTransferInput;
   is94_4: boolean;
-  transferPrice: number;
   /** STEP 3 취득가액 (기신고분 합산 전 · 당회차) */
   acquisitionPrice: number;
   /** STEP 3 의제취득일 전 매수 ② 채택 시 바뀐 모드 — 없으면 입력값 */
@@ -45,6 +45,8 @@ export interface StockExpensesResolved {
   donorCapexDeducted: boolean;
   singleGiftTax: number;
   lotGiftTax: number;
+  /** 증여 건마다 건 증여세 상당액 한도 — `lotGiftTax`는 그 산입액 합 */
+  giftTaxCaps: CarryoverGiftTaxCap[];
   lotClause1Settlement: PreDeemedLotSettlement | undefined;
   preDeemedLotsDetail: ReturnType<typeof buildPreDeemedLotsDetail>["detail"];
   appliedRulesDelta: StockTransferResult["appliedRules"];
@@ -55,7 +57,6 @@ export function resolveStockExpenses(args: StockExpensesArgs): StockExpensesReso
   const {
     input,
     is94_4,
-    transferPrice,
     acquisitionPrice,
     acquisitionMode,
     expenseMode,
@@ -156,19 +157,28 @@ export function resolveStockExpenses(args: StockExpensesArgs): StockExpensesReso
    *
    * 값은 `stock-carryover.ts`가 영 §163의2②(안분 → 한도)까지 마쳐 넣어 준다.
    *
-   * split 모드는 lot마다 증여 건이 다를 수 있어 `allocateLots`가 lot별로 안분해 합산한다.
-   * **한도는 종목 단위**(영 §163의2② 후단 「양도가액에서 §97①·②의 금액을 공제한 잔액」)이므로
-   * 여기서 건다 — 필요경비가 확정된 지금이 그 잔액을 알 수 있는 첫 지점이다.
+   * split 모드는 `allocateLots`가 행마다 안분하고, **한도**(영 §163의2② 후단 「양도가액에서 §97①·②의
+   * 금액을 공제한 잔액」)는 **증여 건마다** 여기서 건다 — 필요경비가 확정된 지금이 그 잔액을 알 수 있는 첫 지점이다.
+   *
+   * 공통 필요경비는 행에 나눠 뺀다. 의제취득일 전 매수 건의 ① 정산이 있으면 ① 몫은 이미 갈라져 있으므로
+   * 그 외 몫만 ① 채택이 아닌 행에 나눈다. 이동평균(`pooled`)은 행마다 ①을 고르지 않아 풀 전체를 모든 행에 나눈다.
    */
   const singleGiftTax = input.carryoverGiftTaxExpense ?? 0;
-  const lotGiftTaxRaw = lotMatchingDetail?.carryoverGiftTaxApportioned ?? 0;
-  let lotGiftTax = 0;
-  if (lotGiftTaxRaw > 0) {
-    const preGiftIncome = swapApplied
-      ? transferPrice - expenses
-      : transferPrice - (acquisitionPrice - lotSwapRemoved) - expenses;
-    lotGiftTax = Math.min(lotGiftTaxRaw, Math.max(0, preGiftIncome - singleGiftTax));
-  }
+  const matched = lotMatchingDetail?.matched ?? [];
+  const clause1ByRow = lotClause1Settlement !== undefined && !lotMatchingDetail?.preDeemedClause1Summary?.pooled;
+  const giftTaxCaps = capLotGiftTax({
+    matched: clause1ByRow ? matched.filter((m) => m.preDeemedSelected !== "clause1") : matched,
+    commonExpenses: clause1ByRow
+      ? lotClause1Settlement.otherSideActual
+      : expenses - (donorCapexDeducted ? lotDonorCapex : 0) - lotSwapRemoved,
+    donorCapexDeducted,
+    averageCost: lotMatchingDetail?.method === "moving_avg",
+    // 이동평균은 그 외 몫에 ① 몫의 개산공제까지 더한 금액을 나눈다
+    actualSplitMax: lotClause1Settlement?.totalActualExpenses
+      ? lotClause1Settlement.totalActualExpenses + (clause1ByRow ? 0 : lotClause1Settlement.estimatedDeduction)
+      : undefined,
+  });
+  const lotGiftTax = giftTaxCaps.reduce((s, c) => s + c.included, 0);
   expenses += singleGiftTax + lotGiftTax;
 
   return {
@@ -180,6 +190,7 @@ export function resolveStockExpenses(args: StockExpensesArgs): StockExpensesReso
     donorCapexDeducted,
     singleGiftTax,
     lotGiftTax,
+    giftTaxCaps,
     lotClause1Settlement,
     preDeemedLotsDetail: preDeemedLots.detail,
     appliedRulesDelta: appliedRules,

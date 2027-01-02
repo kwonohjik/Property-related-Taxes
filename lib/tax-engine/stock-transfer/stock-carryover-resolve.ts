@@ -58,7 +58,7 @@ import type { CarryoverUnitDetail, StockTransferInput } from "./types/stock-tran
  *
  * @param rawInputs       종목 배열 (그대로의 사용자 입력)
  * @param computeTotalTax 배열 전체의 **결정세액** 합계
- * @param evaluateItem    종목 단독 계산값 — 증여세 한도(양도소득금액)와 비교표(필요경비·세율)가 읽는다
+ * @param evaluateItem    종목 단독 계산값 — 단건 증여세 한도(양도소득금액)와 비교표(필요경비·세율)가 읽는다
  */
 export function resolveStockCarryover<T extends AggregateStockItemInput>(
   rawInputs: T[],
@@ -175,6 +175,7 @@ export function resolveStockCarryover<T extends AggregateStockItemInput>(
       appliedTotalTax: taxOf(on),
       excludedTotalTax: taxOf(off),
       adjusted: lot === undefined ? undefined : a.ofLot(lot).adjusted,
+      giftTaxCap: lot === undefined ? undefined : a.ofLot(lot).giftTaxCap,
       figures: {
         applied: {
           donorCapex: a.donorCapex - b.donorCapex,
@@ -195,7 +196,7 @@ export function resolveStockCarryover<T extends AggregateStockItemInput>(
     const lotUnits = shown.flatMap((u): CarryoverUnitDetail[] => {
       if (u.lot === undefined) return [];
       const lot = (inputs[i] as StockTransferInput).acquisitionLots![u.lot];
-      const { appliedTotalTax, excludedTotalTax, figures, adjusted } = compare(i, 1 << u.bit, u.lot);
+      const { appliedTotalTax, excludedTotalTax, figures, adjusted, giftTaxCap } = compare(i, 1 << u.bit, u.lot);
       return [
         {
           lotIndex: u.lot,
@@ -210,6 +211,7 @@ export function resolveStockCarryover<T extends AggregateStockItemInput>(
           appliedTotalTax,
           excludedTotalTax,
           figures,
+          ...(giftTaxCap ? { giftTaxCap } : {}),
         },
       ];
     });
