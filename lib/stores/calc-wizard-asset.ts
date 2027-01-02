@@ -359,6 +359,8 @@ export interface AssetForm extends BurdenedGiftFormSlice, RedevelopmentFormSlice
   residenceInputMode: "interval" | "direct";
   residencePeriods: ResidencePeriod[];
   residencePeriodMonthsAsset: string;
+  /** 「거주한 적 없음」 — 2028.1.1. 이후 양도 주택은 거주 0개월이면 이 확인이 필요하다(`lthd-residence-declaration.ts`). */
+  noResidenceDeclared: boolean;
   /** actual 모드 시 이 자산의 계약서상 양도가액 */
   actualSalePrice: string;
   /**

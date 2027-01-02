@@ -23,7 +23,7 @@ beforeEach(() => {
 function form(transferDate: string, winWin: boolean, leaseEnd = "") {
   const f = createDefaultTransferFormData();
   Object.assign(f, { transferDate, householdHousingCount: "1", isOneHousehold: true, isRegulatedArea: false, wasRegulatedAtAcquisition: false, contractTotalPrice: "1,500,000,000" });
-  Object.assign(f.assets[0], { assetKind: "housing", acquisitionCause: "purchase", acquisitionDate: "2009-08-12", actualSalePrice: "1,500,000,000", fixedAcquisitionPrice: "489,000,000", useEstimatedAcquisition: false, residenceInputMode: "direct", residencePeriodMonthsAsset: "0" });
+  Object.assign(f.assets[0], { assetKind: "housing", acquisitionCause: "purchase", acquisitionDate: "2009-08-12", actualSalePrice: "1,500,000,000", fixedAcquisitionPrice: "489,000,000", useEstimatedAcquisition: false, residenceInputMode: "direct", residencePeriodMonthsAsset: "0", noResidenceDeclared: true });
   f.assets[0].rentalHousingException = {
     ...f.assets[0].rentalHousingException, applyException: true, scenario: "B", rentalUnits: [],
     priorResidenceTransferDate: "2016-08-25", standardPriceAtAcquisitionForPhrp: "300,000,000", standardPriceAtPriorTransfer: "450,000,000",

@@ -106,7 +106,7 @@ function form(transferDate: string, se: TransferFormData["sellingHouseExclusion"
     useEstimatedAcquisition: false,
     regionCode: GANGNAM,
     residenceInputMode: "direct",
-    residencePeriodMonthsAsset: "0",
+    residencePeriodMonthsAsset: "0", noResidenceDeclared: true,
   });
   return f;
 }

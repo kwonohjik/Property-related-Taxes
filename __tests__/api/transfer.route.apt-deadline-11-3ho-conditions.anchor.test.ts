@@ -94,7 +94,7 @@ function mhForm(houses: HouseEntry[], transferDate: string, over: Partial<Form> 
   const f = createDefaultTransferFormData();
   f.isOneHousehold = true;
   f.assets[0] = {
-    ...f.assets[0],
+    ...f.assets[0], noResidenceDeclared: true,
     assetKind: "housing",
     acquisitionDate: "1995-03-01",
     fixedAcquisitionPrice: "100,000,000",

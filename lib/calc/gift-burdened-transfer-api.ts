@@ -23,6 +23,7 @@
  *   real_estate_apartment               → housing  (항상 주택)
  */
 
+import { isResidenceDeclarationSubject } from "@/lib/tax-engine/lthd-residence-declaration";
 import { buildGiftBgSelfBuiltHousing } from "./gift-burdened-self-built-housing";
 import { giftBgSelfBuiltHousingScope } from "./gift-burdened-self-built-housing";
 import { isBgPresumedMethod } from "@/lib/calc/burdened-gift-presumed-acquisition";
@@ -343,6 +344,8 @@ export function buildGiftBurdenedTransferBody(
   body.isRegulatedArea = bgt.isRegulatedArea ?? false;
   body.wasRegulatedAtAcquisition = bgt.wasRegulatedAtAcquisition ?? false;
   body.residencePeriodMonths = bgt.residencePeriodMonths ?? 0;
+  // ⑬ 2028+ 주택 — 「0」을 직접 적은 것은 거주한 적 없음이다(⑧ `gift-tax-form-validate-burdened.ts`는 빈칸을 막는다).
+  if (bgt.residencePeriodMonths === 0 && isResidenceDeclarationSubject({ transferDate: form.giftDate, propertyType })) body.noResidenceDeclared = true;
 
   // 일시적 2주택 (H4) — 주택 전용. ⑤ 블록이 보이고(세대 주택 수 2) 두 취득일이 모두 있을 때만 싣는다(1h-G1-4·G1-5 ·
   // ⑤·⑧과 같은 leaf). 주택 수를 바꿔 칸이 사라졌거나 신규 취득일이 빈 채 객체만 남은 값은 싣지 않는다 — 숨은 값으로 중첩 비과세가

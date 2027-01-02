@@ -30,7 +30,7 @@ export const A_LAND_CARRYOVER = {
 
 export function aAsset(host: AHost = "purchase", over: Record<string, unknown> = {}): AssetForm {
   return {
-    ...makeDefaultAsset(1),
+    ...makeDefaultAsset(1), noResidenceDeclared: true,
     addressJibun: "서울 강남구 테스트동 1-1",
     assetKind: "housing",
     ...HOST[host],

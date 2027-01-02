@@ -65,7 +65,7 @@ function form(houses: HouseEntry[], over: Partial<Form> = {}, transferDate = "20
   const f = createDefaultTransferFormData();
   f.isOneHousehold = true;
   f.assets[0] = {
-    ...f.assets[0],
+    ...f.assets[0], noResidenceDeclared: true,
     assetKind: "housing",
     acquisitionDate: "1995-03-01",
     fixedAcquisitionPrice: "100,000,000",

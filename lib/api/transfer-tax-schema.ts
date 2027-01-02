@@ -22,6 +22,7 @@ import { landOnlyHouseholdIssue } from "./transfer-tax-schema-household-refines"
 import { landOnlyBuildingSoldIssue } from "./transfer-tax-schema-household-refines";
 import { landOnlyHouseholdMergeIssue } from "./transfer-tax-schema-household-refines";
 import { residenceMonthsOverflowIssue } from "./transfer-tax-schema-household-refines";
+import { refineResidenceDeclaration } from "./transfer-tax-schema-household-refines";
 import { refineAppurtenantCardLandHolding } from "./transfer-tax-schema-household-refines";
 import { isAppurtenantLandCard } from "./transfer-tax-schema-household-refines";
 import {
@@ -575,6 +576,7 @@ export const propertyItemSchema = z
     addPropertyRefines(data, ctx);
     refinePropertyRequiredInputs(data, ctx);
     refinePresaleRightValues(data, ctx); // SR1225-43 — 가액기준 지역 권리의 가액(계산기 단건 route와 같은 refine)
+    refineResidenceDeclaration(data, ctx); // PR-12 — 2028+ 주택의 거주기간 확인(단건 route와 같은 refine)
     // F-5 · F-12 — 다건 ⑭가 옮기지 않는 서브객체 모드는 200 + 다른 세액 대신 400으로 거부한다.
     refineMultiUnsupported(data, ctx);
   });

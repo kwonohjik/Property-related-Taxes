@@ -4,6 +4,7 @@
  * gift-tax-form-validate.ts `validateStep(1)`에서 부동산(C-4)·주식(C-S1~C-S7) 블록을 그대로 옮겼다(동작 변경 없음).
  * 정책: 자동 안분 fallback 금지 — 미입력=차단 · ⑫와 같은 술어·문구.
  */
+import { RESIDENCE_DECLARATION_MESSAGE, isResidenceDeclarationSubject } from "@/lib/tax-engine/lthd-residence-declaration";
 import { giftBgSelfBuiltHousingError } from "@/lib/calc/gift-burdened-self-built-housing";
 import { giftBgSelfBuiltHousingScope } from "@/lib/calc/gift-burdened-self-built-housing";
 import type { FormState } from "@/components/calc/gift-tax-form-shared";
@@ -236,6 +237,10 @@ export function burdenedGiftTransferError(form: FormState): string | null {
         field: "residencePeriodMonths",
       });
       if (overflow) return `${itemLabel}: ${overflow}`;
+    }
+    // PR-12 — 2028.1.1. 이후 증여하는 주택은 1세대 여부와 무관하게 거주기간을 밝혀야 한다(0 = 거주한 적 없음 · ⑫와 같은 술어).
+    if (bgt.residencePeriodMonths === undefined && isResidenceDeclarationSubject({ transferDate: form.giftDate, propertyType })) {
+      return `${itemLabel}: ${RESIDENCE_DECLARATION_MESSAGE}`;
     }
     // 세대 보유 주택 수는 정수다 — ⑫ `z.number().int()`와 같은 규칙. 옛 기록의 소수값(2.5)은 ⑧이 막는다(D-94 · ④에서 조용히 내리지 않는다).
     if (bgt.householdHousingCount !== undefined && !Number.isInteger(bgt.householdHousingCount)) {

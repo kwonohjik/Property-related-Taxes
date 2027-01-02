@@ -67,7 +67,7 @@ async function post(handler: (r: NextRequest) => Promise<Response>, body: unknow
   return json.data;
 }
 const house = (sale: number, relief: string, o: object = {}) => ({
-  assetKind: "housing", acquisitionDate: "2014-05-01", fixedAcquisitionPrice: String(400 * M), actualSalePrice: String(sale), residencePeriodMonthsAsset: "0", surchargeReliefHouse: relief, ...o,
+  assetKind: "housing", acquisitionDate: "2014-05-01", fixedAcquisitionPrice: String(400 * M), actualSalePrice: String(sale), residencePeriodMonthsAsset: "0", noResidenceDeclared: true, surchargeReliefHouse: relief, ...o,
 });
 const land = (sale: number, acq: number) => ({
   assetKind: "land", landNature: "standalone", acquisitionDate: "2014-05-01", fixedAcquisitionPrice: String(acq), actualSalePrice: String(sale),
@@ -81,7 +81,7 @@ function form(over: object, assets: J[]): TransferFormData {
     contractTotalPrice: String(assets.reduce((s, a) => s + Number(a.actualSalePrice), 0)), ...(assets.length > 1 ? { assetSplitMode: "companion" } : {}),
     ...over,
     assets: assets.map((a, i) => ({
-      ...makeDefaultAsset(i + 1), acquisitionCause: "purchase", residenceInputMode: "direct", addressJibun: `서울특별시 강남구 역삼동 ${i + 1}`, regionCode: GANGNAM, ...a,
+      ...makeDefaultAsset(i + 1), noResidenceDeclared: true, acquisitionCause: "purchase", residenceInputMode: "direct", addressJibun: `서울특별시 강남구 역삼동 ${i + 1}`, regionCode: GANGNAM, ...a,
     })),
   } as unknown as TransferFormData;
 }
@@ -233,7 +233,7 @@ describe("신고 단위 정정 — 경로마다", () => {
     (await post(SINGLE, withIdentityStdInBody({
       transferPrice: 5_000 * M, transferDate, acquisitionPrice: 300 * M, acquisitionDate: "2009-03-01", expenses: 0,
       useEstimatedAcquisition: false, householdHousingCount: 2, isRegulatedArea: true, wasRegulatedAtAcquisition: false, isUnregistered: false,
-      isNonBusinessLand: false, isOneHousehold: false, annualBasicDeductionUsed: 0, residencePeriodMonths: 0, propertyType: "mixed-use-house", reductions: [], surchargeReliefHouse: "no", filedFrom2027,
+      isNonBusinessLand: false, isOneHousehold: false, annualBasicDeductionUsed: 0, residencePeriodMonths: 0, noResidenceDeclared: true, propertyType: "mixed-use-house", reductions: [], surchargeReliefHouse: "no", filedFrom2027,
       mixedUse: {
         isMixedUseHouse: true, residentialFloorArea: 60, nonResidentialFloorArea: 40, buildingFootprintArea: 50, totalLandArea: 100,
         landAcquisitionDate: "2009-03-01", buildingAcquisitionDate: "2009-03-01",

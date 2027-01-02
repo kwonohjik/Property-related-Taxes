@@ -25,6 +25,8 @@ import { useRegulatedAreaAutoTip } from "./step4-sections/useRegulatedAreaAutoTi
 import { RegulatedAreaField } from "@/components/calc/transfer/RegulatedAreaField";
 import { useAcquisitionRegulatedContext } from "./step4-sections/useAcquisitionRegulatedContext";
 import { ResidencePeriodSection } from "@/components/calc/transfer/ResidencePeriodSection";
+import { HouseResidenceSections } from "@/components/calc/transfer/HouseResidenceSections";
+import { isResidenceTarget } from "@/lib/calc/lthd-residence-scope";
 import { landOnlyMergeResidenceStart } from "@/lib/calc/self-owns-scope";
 import { preDeemedResidenceStart } from "@/lib/stores/calc-wizard-asset-residence";
 import { ExemptionProvisoSection } from "@/components/calc/transfer/ExemptionProvisoSection";
@@ -433,6 +435,8 @@ export function Step4({ form, onChange }: { form: TransferFormData; onChange: (d
                 deemedStartDate={preDeemedResidenceStart(exemptPrimary)}
                 appliesToOtherShares={isFullFractionalBundle(householdView.assets, householdView.assetSplitMode)}
                 landHoldingResidenceHint={landHoldingResidenceDirectHintApplies(exemptPrimary, form.assets, form.assetSplitMode)}
+                showNoResidence={isResidenceTarget(form, form.assets.findIndex((a) => a.assetId === exemptPrimary.assetId))}
+                noResidenceDeclared={exemptPrimary.noResidenceDeclared}
                 onChange={(patch) =>
                   householdOnChange({
                     assets: householdView.assets.map((a, i) => (i === 0 ? { ...a, ...patch } : a)),
@@ -440,6 +444,12 @@ export function Step4({ form, onChange }: { form: TransferFormData; onChange: (d
                 }
               />
             )}
+            {/* PR-12 — 2028.1.1. 이후 양도: 위 칸이 없는 주택(1세대1주택이 아닌 주택 · 함께 양도 주택)의 거주기간 */}
+            <HouseResidenceSections
+              form={form}
+              coveredAssetId={householdView.isOneHousehold && isOneHouseExemptionAsset(householdKind) ? exemptPrimary?.assetId : undefined}
+              onChange={onChange}
+            />
             {/* 주택보다 나중에 조정대상지역에서 산 부수토지 — 토지분 거주요건 안내(④와 같은 leaf · 저장하지 않는 파생값) */}
             {householdView.isOneHousehold && laterLandGuide && (
               <ToneCard tone="violet">

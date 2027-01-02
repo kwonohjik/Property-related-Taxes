@@ -19,7 +19,7 @@ const SC = "1165010100";
 export const other = (id: string, o: J = {}): J => ({
   ...createHouseEntry(id), acquisitionOrigin: "general", acquisitionDate: "2016-03-01", officialPrice: "900000000", region: "capital", regionCode: SC, ...o,
 });
-const COMMON = { acquisitionCause: "purchase", acquisitionDate: "2014-03-15", regionCode: GN, residenceInputMode: "direct", residencePeriods: [], residencePeriodMonthsAsset: "0", surchargeReliefHouse: "" };
+const COMMON = { acquisitionCause: "purchase", acquisitionDate: "2014-03-15", regionCode: GN, residenceInputMode: "direct", residencePeriods: [], residencePeriodMonthsAsset: "0", noResidenceDeclared: true, surchargeReliefHouse: "" };
 /** 겸용 — 주거 200 > 상가 100, 배율 초과 없음(대지 380 · 정착 150) */
 export const MIX = (o: J = {}): J => ({
   ...makeDefaultAsset(1), ...COMMON, assetKind: "housing", isMixedUseHouse: true, addressJibun: "서울특별시 강남구 역삼동 1-1",

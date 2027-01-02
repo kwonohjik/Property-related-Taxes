@@ -20,6 +20,7 @@
  *   · §155⑯ 공공기관 이전 · §155⑱ 처분 지연 사유(E-1 한계 G3) — `TempTwoHouseRelocationInputs` · `TempTwoHouseDelayReasonInput`
  *   · §155④⑤ 합가(E-1 한계 G4) — `MergeDateSection`
  */
+import { isResidenceDeclarationSubject } from "@/lib/tax-engine/lthd-residence-declaration";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import { CurrencyInput, parseAmount } from "@/components/calc/inputs/CurrencyInput";
@@ -113,6 +114,8 @@ export function HousingFieldSet({ bgt, set, stdPriceLabel, stdPriceHint, transfe
   // 직접 입력한 주소(법정동코드 없음) — 안 만진 두 조정대상지역 토글은 이 주소로 판정한다(④⑧과 같은 leaf)
   const addressText = giftBurdenedAddressText(item);
   const textAtGift = giftBurdenedJudgeByText(addressText, transferDate);
+  // PR-12 — 2028+ 주택은 거주기간이 공제율을 가른다(⑧·④와 같은 술어).
+  const residenceRequired = isResidenceDeclarationSubject({ transferDate, propertyType: "housing" });
   const textAtAcquisition = giftBurdenedJudgeByText(addressText, bgt.acquisitionDate);
   const byAddress = giftBurdenedRegulatedByAddress(
     regionCode,
@@ -234,7 +237,7 @@ dateToStr(bgt.acquisitionDate)
         onCheckedChange={(v) =>
           set({
             isOneHousehold: v || undefined,
-            residencePeriodMonths: v ? bgt.residencePeriodMonths : undefined,
+            residencePeriodMonths: v || residenceRequired ? bgt.residencePeriodMonths : undefined,
           })
         }
         data-testid="bg-transfer-one-house"
@@ -349,17 +352,17 @@ dateToStr(bgt.acquisitionDate)
       )}
 
       {/* 거주기간 — 1세대1주택 ON 시 노출 */}
-      {(bgt.isOneHousehold) && (
+      {(bgt.isOneHousehold || residenceRequired) && (
         <FieldCard
           label="거주기간 (개월)"
-          hint="보유기간(취득일~증여일) 중 실제 거주한 개월만 — 취득 전 임차 거주는 넣지 않습니다. 1세대1주택 거주요건(§154①)·장특 표2(§95②)에 쓰입니다."
+          hint={`보유기간(취득일~증여일) 중 실제 거주한 개월만 — 취득 전 임차 거주는 넣지 않습니다. 1세대1주택 거주요건(§154①)·장특 표2(§95②)에 쓰입니다.${residenceRequired ? " 2028.1.1. 이후 양도는 거주한 적이 없으면 0을 입력하세요." : ""}`}
           required
         >
           <div data-testid="bg-transfer-residence">
             <DecimalInput
               value={bgt.residencePeriodMonths !== undefined ? String(bgt.residencePeriodMonths) : ""}
               onChange={(v) =>
-                set({ residencePeriodMonths: Math.max(0, Math.floor(parseDecimal(v) || 0)) })
+                set({ residencePeriodMonths: v === "" ? undefined : Math.max(0, Math.floor(parseDecimal(v) || 0)) })
               }
             />
           </div>

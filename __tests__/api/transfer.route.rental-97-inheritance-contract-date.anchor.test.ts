@@ -47,7 +47,7 @@ function form(cause: Cause, acq: string, transfer: string, contract: string, off
     rentIncreaseViolationMode: "none", rentalContinuesToTransfer: true, hasVacancyOverGrace: false,
     officialPriceAtStart: officialPrice, isNationalHousingScale: true, isPurchaseRental: true,
   };
-  const asset = Object.assign({ ...makeDefaultAsset(1) }, {
+  const asset = Object.assign({ ...makeDefaultAsset(1), noResidenceDeclared: true }, {
     assetKind: "housing", acquisitionCause: cause, acquisitionDate: acq, decedentAcquisitionDate: "2010-01-01",
     actualSalePrice: "900,000,000", fixedAcquisitionPrice: "400,000,000", giftValuation: "400,000,000", inheritanceValuation: "400,000,000",
     standardPriceAtAcq: "250,000,000", standardPriceAtTransfer: "600,000,000",

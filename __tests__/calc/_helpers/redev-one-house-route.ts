@@ -101,7 +101,7 @@ export function redevAptForm(opts: {
   const asset =
     kind === "redevelopment_apt"
       ? ({
-          ...makeDefaultAsset(1),
+          ...makeDefaultAsset(1), noResidenceDeclared: true,
           assetKind: "redevelopment_apt",
           acquisitionCause: "purchase",
           acquisitionDate: "2008-01-01",
@@ -124,7 +124,7 @@ export function redevAptForm(opts: {
           ...assetOver,
         } as unknown as AssetForm)
       : ({
-          ...makeDefaultAsset(1),
+          ...makeDefaultAsset(1), noResidenceDeclared: true,
           assetKind: "housing",
           acquisitionCause: "purchase",
           acquisitionDate: "2008-01-01",

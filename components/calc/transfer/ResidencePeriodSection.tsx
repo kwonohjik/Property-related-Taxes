@@ -39,11 +39,15 @@ interface Props {
   appliesToOtherShares?: boolean;
   /** 개월 수 직접 입력 칸에 붙이는 V-11 안내 — 토지를 건물보다 나중에 취득해 토지분 거주가 토지 보유기간으로 잘리는 자산(게이트는 호출부 `landHoldingResidenceDirectHintApplies`). */
   landHoldingResidenceHint?: boolean;
+  /** 2028.1.1. 이후 양도 거주기간 확인 대상이면 「거주한 적 없음」 칸을 띄운다(`lthd-residence-scope.ts`). */
+  showNoResidence?: boolean;
+  noResidenceDeclared?: boolean;
   onChange: (
     patch: Partial<{
       residenceInputMode: "interval" | "direct";
       residencePeriods: ResidencePeriod[];
       residencePeriodMonthsAsset: string;
+      noResidenceDeclared: boolean;
     }>,
   ) => void;
 }
@@ -64,6 +68,8 @@ export function ResidencePeriodSection({
   deemedStartDate,
   appliesToOtherShares,
   landHoldingResidenceHint,
+  showNoResidence,
+  noResidenceDeclared,
   onChange,
 }: Props) {
   const isInterval = residenceInputMode === "interval";
@@ -88,12 +94,35 @@ export function ResidencePeriodSection({
     });
   }
 
+  const noResidenceCard = (showNoResidence || noResidenceDeclared) && (
+    <div data-field="noResidenceDeclared">
+      <ToggleCard
+        variant="card"
+        tone="violet"
+        title="거주한 적 없음"
+        description="2028.1.1. 이후 양도하는 주택은 거주기간에 따라 공제율이 달라집니다. 이 집에 거주한 적이 없으면 선택하세요."
+        checked={noResidenceDeclared === true}
+        onCheckedChange={(v) =>
+          // 켜면 거주 입력을 비운다(빈 구간이 남으면 「입주일을 입력하세요」) · 끄면 빈 구간 1개를 되돌린다.
+          onChange({
+            noResidenceDeclared: v,
+            residencePeriods: v || !isInterval ? [] : [{ moveInDate: "", moveOutDate: "" }],
+            residencePeriodMonthsAsset: "0",
+          })
+        }
+        data-testid="residence-none"
+      />
+    </div>
+  );
+  if (noResidenceDeclared) return <div className="space-y-3">{noResidenceCard}</div>;
+
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-1.5">
         <LawArticleModal legalBasis="소득세법 §89①3호" label="§89①3호 비과세" />
         <LawArticleModal legalBasis="소득세법 §95②" label="§95② 표2 장특공제" />
       </div>
+      {noResidenceCard}
       {appliesToOtherShares && (
         <p data-testid="residence-other-shares-hint" className="text-xs leading-relaxed text-muted-foreground">
           같은 주택의 다른 지분에도 적용합니다(그 지분을 보유한 동안의 거주만).

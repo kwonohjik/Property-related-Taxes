@@ -43,7 +43,7 @@ function form(over: Record<string, unknown> = {}): TransferFormData {
     aptPurchaseAfter0711_973: "yes",
     ...over,
   };
-  const asset = Object.assign({ ...makeDefaultAsset(1) }, {
+  const asset = Object.assign({ ...makeDefaultAsset(1), noResidenceDeclared: true }, {
     assetKind: "housing", acquisitionCause: "purchase", acquisitionDate: "2020-07-01",
     actualSalePrice: "600,000,000", fixedAcquisitionPrice: "300,000,000",
     reductions: [red],

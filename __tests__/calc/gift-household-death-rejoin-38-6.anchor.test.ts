@@ -37,7 +37,7 @@ const DETAIL = "gift-household-consolidation-detail-unverified";
 
 const asset = (over: Partial<AssetForm> = {}): AssetForm =>
   ({
-    ...makeDefaultAsset(1),
+    ...makeDefaultAsset(1), noResidenceDeclared: true,
     rentalHousingException: RH_ANSWERED_NO,
     residenceInputMode: "direct",
     residencePeriods: [],

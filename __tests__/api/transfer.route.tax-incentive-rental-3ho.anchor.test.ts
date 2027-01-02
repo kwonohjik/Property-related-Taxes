@@ -82,7 +82,7 @@ function form(houses: HouseEntry[], over: Partial<Form> = {}, transferDate = "20
   const f = createDefaultTransferFormData();
   f.isOneHousehold = true;
   f.assets[0] = {
-    ...f.assets[0],
+    ...f.assets[0], noResidenceDeclared: true,
     assetKind: "housing",
     acquisitionDate: "1995-03-01",
     fixedAcquisitionPrice: "100,000,000",
@@ -213,7 +213,7 @@ describe("3호 — 양도 주택 자신이 감면대상장기임대주택 (단�
   it("A3 + §97 본문 50% 감면 → 243,496,500 (수정 전 638,420,250)", async () => {
     const withReduction = (o: Partial<Form>) => {
       const f = form([general("h2"), general("h3")], o);
-      f.assets[0] = { ...f.assets[0], reductions: [RENTAL_97_MAIN] as never };
+      f.assets[0] = { ...f.assets[0], noResidenceDeclared: true, reductions: [RENTAL_97_MAIN] as never };
       return f;
     };
     expect((await single(withReduction(sellingTir(SELLING_3HO)))).totalTax).toBe(243_496_500);
@@ -319,7 +319,7 @@ describe("§98 자동 경로 — 3호 입력과 OR로 공존한다 (회귀 없�
   };
   const with98 = (o: Partial<Form>) => {
     const f = form([general("h2")], o);
-    f.assets[0] = { ...f.assets[0], acquisitionDate: "1996-05-01", reductions: [REDUCTION_98] as never };
+    f.assets[0] = { ...f.assets[0], noResidenceDeclared: true, acquisitionDate: "1996-05-01", reductions: [REDUCTION_98] as never };
     return f;
   };
 
