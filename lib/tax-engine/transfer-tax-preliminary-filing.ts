@@ -38,6 +38,7 @@
  *   집계 기본공제와 같은 해석례를 예정신고 세액에도 쓴다 — 기본공제 1원이 세액을 가장 많이 줄이는(세율이 높은) 건부터(사용자 결정 2027-01-02).
  *   줄어드는 세액이 같으면(같은 세율) 그 세액에 붙는 가산세가 더 많이 줄어드는(가산세율이 높은) 건부터다.
  *   종전에는 입력 순서라 같은 두 건의 가산세가 목록 순서에 따라 갈렸다.
+ *   둘 다 같은 건끼리는 가산세가 붙는 건, 그다음 자산 내용 순이다 — 기본공제를 다 쓴 뒤에도 감면 한도(§133)를 쓰는 순서가 남는다.
  *
  * ⇒ 양도일 오름차순으로 단건 엔진을 돌리되, 앞선 자산이 쓴 기본공제를 `annualBasicDeductionUsed`로
  *   누적해 넘기고, 앞선 자산의 감면세액은 `priorReductionUsage`에 `earlierInSamePeriod` 행으로 더한다. 집계의 `MAX_BENEFIT` 배분(확정신고 축)과는 **다른 축**이라 서로 간섭하지 않는다.
@@ -51,19 +52,22 @@ import type { PriorReductionRecord } from "./aggregate-reduction-limits";
 import { calculateTransferTaxPenalty } from "./transfer-tax-penalty";
 import { resolveUnpaidTax } from "./transfer-tax-unpaid-tax";
 import type { TransferTaxInput } from "./types/transfer.types";
+import { compareKeys, contentKeyOf } from "./transfer-tax-aggregate-content-key";
 
 /** 자산 index → 그 자산의 예정신고 결정세액(§107① 산출세액 − 감면세액). */
-export type PreliminaryFilingTaxes = Map<
-  number,
-  {
-    determinedTax: number;
-    reductionAmount: number;
-    /** NH-38 — 예정신고 농어촌특별세(농특세분 납부지연가산세 base · 소득세분과 같은 축) */
-    ruralSurtax: number;
-    /** 지방 기준 결정세액 − 소득세 결정세액(국세 눈금) — 지방소득세 가산세 기준. 갈리지 않으면 0 */
-    localBasisDelta: number;
-  }
->;
+export type PreliminaryFilingTaxes = Map<number, PreliminaryFilingTax>;
+
+export interface PreliminaryFilingTax {
+  determinedTax: number;
+  reductionAmount: number;
+  /** NH-38 — 예정신고 농어촌특별세(농특세분 납부지연가산세 base · 소득세분과 같은 축) */
+  ruralSurtax: number;
+  /** 지방 기준 결정세액 − 소득세 결정세액(국세 눈금) — 지방소득세 가산세 기준. 갈리지 않으면 0 */
+  localBasisDelta: number;
+}
+
+/** 단위 하나의 예정신고 계산 결과 — 앞선 건이 쓴 기본공제 · 감면 한도별 */
+export type PreliminaryRuns = Map<string, ReturnType<PreliminaryCardUnit["calculate"]>>;
 
 interface CalcFn {
   (input: TransferTaxInput, rates: TaxRatesMap): {
@@ -115,6 +119,11 @@ export function computePreliminaryFilingTaxes(
   ratesByTransferDate?: RatesByTransferDate,
   /** 카드 여러 장 = 신고 1건인 단위(일반건물). 없으면 항목 1건 = 신고 1건(종전). */
   cardUnits: readonly PreliminaryCardUnit[] = [],
+  /**
+   * 단위별 계산의 재사용 — 같은 신고를 감면 조합만 바꿔 여러 번 계산할 때(§127⑦ 동률 조합 비교) 넘긴다.
+   * 호출 사이에 자산에서 바뀌는 것은 `reductions`뿐이어야 한다.
+   */
+  cache: PreliminaryRuns = new Map(),
 ): PreliminaryFilingTaxes {
   const unitOf = new Map<number, PreliminaryCardUnit>();
   for (const u of cardUnits) for (const i of u.indices) unitOf.set(i, u);
@@ -130,7 +139,7 @@ export function computePreliminaryFilingTaxes(
     }, 0);
 
   /** 그 건만의 예정신고 — 앞선 건이 쓴 기본공제·감면한도를 받는다. */
-  const fileAlone = (index: number, used: number, usage: readonly PriorReductionRecord[]): ReturnType<PreliminaryCardUnit["calculate"]> => {
+  const computeAlone = (index: number, used: number, usage: readonly PriorReductionRecord[]): ReturnType<PreliminaryCardUnit["calculate"]> => {
     // 신고서 단위 정정은 예정신고 세액과 무관하고(집계 결정세액에 1회만 적용된다), 가산세 입력은 재귀 방지로 뺀다 — 여기서 구하는 것이 그 base다.
     const bare = (p: TransferTaxInput): TransferTaxInput => ({ ...p, amendment: undefined, filingPenaltyDetails: undefined, delayedPaymentDetails: undefined });
     const unit = unitOf.get(index);
@@ -155,6 +164,17 @@ export function computePreliminaryFilingTaxes(
     };
   };
 
+  const fileAlone = (index: number, used: number, usage: readonly PriorReductionRecord[]) => {
+    const chosen = (unitOf.get(index)?.indices ?? [index]).map((i) => properties[i].reductions);
+    const key = JSON.stringify([index, used, usage, chosen]);
+    let hit = cache.get(key);
+    if (!hit) cache.set(key, (hit = computeAlone(index, used, usage)));
+    return hit;
+  };
+  const contentOf = (index: number) => contentKeyOf((unitOf.get(index)?.indices ?? [index]).map((i) => properties[i]));
+  const isPenalized = (index: number) =>
+    (unitOf.get(index)?.indices ?? [index]).some((i) => !!properties[i].filingPenaltyDetails || !!properties[i].delayedPaymentDetails);
+
   // §103② — 「먼저 양도한 자산」부터. 카드 묶음은 첫 카드 자리 1번만 센다.
   const order = properties
     .map((p, index) => ({ index, at: p.transferDate?.getTime?.() ?? 0 }))
@@ -170,9 +190,10 @@ export function computePreliminaryFilingTaxes(
    * 명목 세율이 아니라 공제 전후 세액 차이로 잰다 — 중과·누진 구간·감면이 모두 반영된다. 줄어드는 세액이 같으면 가산세가 더 많이 줄어드는 건부터다.
    */
   const sameDayOrder = (indices: number[]): number[] => {
-    if (indices.length < 2 || used >= GENERAL_BASIC_DEDUCTION) return indices;
+    if (indices.length < 2) return indices;
     const savings = new Map(
       indices.map((index) => {
+        if (used >= GENERAL_BASIC_DEDUCTION) return [index, { tax: 0, penalty: 0 }] as const;
         const withDeduction = fileAlone(index, used, usage);
         const without = fileAlone(index, GENERAL_BASIC_DEDUCTION, usage);
         const deduction = withDeduction.basicDeduction - without.basicDeduction;
@@ -184,7 +205,15 @@ export function computePreliminaryFilingTaxes(
         }] as const;
       }),
     );
-    return [...indices].sort((a, b) => savings.get(b)!.tax - savings.get(a)!.tax || savings.get(b)!.penalty - savings.get(a)!.penalty || a - b);
+    const content = new Map(indices.map((index) => [index, contentOf(index)]));
+    return [...indices].sort(
+      (a, b) =>
+        savings.get(b)!.tax - savings.get(a)!.tax ||
+        savings.get(b)!.penalty - savings.get(a)!.penalty ||
+        Number(isPenalized(b)) - Number(isPenalized(a)) ||
+        compareKeys(content.get(a)!, content.get(b)!) ||
+        a - b,
+    );
   };
 
   for (let i = 0; i < order.length; ) {

@@ -20,7 +20,10 @@ import { appliedPartWiseOf } from "./transfer-tax-aggregate-reduction-per-clause
 import { keepsDefaultPartOrder, reducedPartKindsOf } from "./reduction-part-wise";
 import { splitPartBasicUnits } from "./transfer-tax-split-part-seeds";
 import { pickFavorableTieRank, sortIdOf, tieSearchTruncated } from "./transfer-tax-aggregate-helpers";
-import { beatsTieScore, type TieScore } from "./transfer-tax-aggregate-tie-score";
+import type { TieScore } from "./transfer-tax-aggregate-tie-score";
+import { searchSameDayOrders } from "./transfer-tax-aggregate-tie-search";
+import { compareKeys } from "./transfer-tax-aggregate-content-key";
+import { contentKeyOf } from "./transfer-tax-aggregate-content-key";
 import type { AssetRecord, BasicDeductionEligible, TieCandidate } from "./transfer-tax-aggregate-helpers";
 
 export interface BasicDeductionUnits {
@@ -88,8 +91,8 @@ export function foldBasicUnitAllocation(
 
 /**
  * 배분 행 모양 하나의 순서 선택. 세액이 같은 후보 사이의 순서(표시 규약)는 다건이 propertyId 사전순, 일괄양도(`rateFirst`)가
- * 한계세율 ↓ → 자산 번호 ↑다. 파트 행이 후보 상한에 잘리면 이 정렬이 **후보 집합까지** 정한다 — 일괄양도는 자산 카드 순서에
- * 흔들리지 않게 행의 세율 · 소득을 먼저 보고, 다건은 그 정렬의 후보도 함께 평가한다(빠뜨리면 같은 매각의 일괄양도보다 커진다).
+ * 한계세율 ↓ → 자산 번호 ↑다. 후보가 상한 이하면 순열을 다 보고, 넘으면 `searchSameDayOrders`가 고른다 — 어느 쪽이든
+ * 평가하는 후보 집합은 자산 목록의 순서와 무관하다.
  */
 export function pickBasicUnitOrder(args: {
   records: AssetRecord[];
@@ -97,14 +100,17 @@ export function pickBasicUnitOrder(args: {
   tieGroups: number[][];
   reducibleGroups: number[][];
   rateFirst: boolean;
+  /** 이번 신고에서 남은 기본공제 */
+  available: number;
+  strategy: "FIRST" | "EARLIEST_TRANSFER";
   evaluate: (candidate: TieCandidate) => TieScore;
 }): TieCandidate {
-  const { records, units, tieGroups, reducibleGroups, rateFirst, evaluate } = args;
+  const { records, units, tieGroups, reducibleGroups, rateFirst, available, strategy, evaluate } = args;
   if (tieGroups.length === 0 && reducibleGroups.length === 0) return {};
   const truncated = tieSearchTruncated(tieGroups, reducibleGroups);
-  const rows = units.partOf.size > 0 && truncated ? new Map(units.eligible.map((e) => [e.idx, e])) : undefined;
-  const rateOf = (idx: number) => rows?.get(idx)?.rate ?? records[unitAssetOf(units, idx)].result.appliedRate;
-  const incomeOf = (idx: number) => rows?.get(idx)?.income ?? 0;
+  const rows = new Map(units.eligible.map((e) => [e.idx, e]));
+  const rateOf = (idx: number) => (units.partOf.size > 0 && truncated ? rows.get(idx)?.rate : undefined) ?? records[unitAssetOf(units, idx)].result.appliedRate;
+  const incomeOf = (idx: number) => (units.partOf.size > 0 && truncated ? (rows.get(idx)?.income ?? 0) : 0);
   const idOf = (idx: number) => unitIdOf(records, units, idx);
   // 같은 일반건물의 카드끼리는 단건 계산기(`PARTS_HIGHEST_RATE`)처럼 소득이 큰 카드부터다.
   // 묶음은 첫 카드의 자리로 줄 세운다 — 채무분 카드가 목록 끝에 붙어 묶음이 끊겨도 비교가 한 줄(추이적)이다.
@@ -126,12 +132,26 @@ export function pickBasicUnitOrder(args: {
   const byRate = (a: number, b: number) =>
     rateOf(b) - rateOf(a) || incomeOf(b) - incomeOf(a) || posOf(a) - posOf(b) || partIncome(a, b) || unitAssetOf(units, a) - unitAssetOf(units, b) || a - b;
   const byId = (a: number, b: number) => (idOf(a) < idOf(b) ? -1 : idOf(a) > idOf(b) ? 1 : a - b);
-  const pick = (order: typeof byId) => pickFavorableTieRank(tieGroups, order, evaluate, reducibleGroups);
-  const best = pick(rateFirst ? byRate : byId);
-  // 후보 상한에 잘리면 나열 순서가 평가할 후보를 정한다 — 한계세율 순(화면)은 id 순도 함께 본다.
-  if (!truncated || (!rateFirst && !rows)) return best;
-  const other = pick(rateFirst ? byId : byRate);
-  return beatsTieScore(evaluate(other), evaluate(best)) ? other : best;
+  const display = rateFirst ? byRate : byId;
+  if (!truncated) return pickFavorableTieRank(tieGroups, display, evaluate, reducibleGroups);
+  // 후보를 다 볼 수 없다 — 후보 집합은 자산 내용 순으로 만든다(목록 순서 · 자산 id와 무관).
+  const keys = new Map(
+    units.eligible.map((e) => [e.idx, contentKeyOf([records[unitAssetOf(units, e.idx)].item, units.partOf.get(e.idx)?.part ?? 0])]),
+  );
+  const byContent = (a: number, b: number) =>
+    (rows.get(b)!.rate ?? 0) - (rows.get(a)!.rate ?? 0) ||
+    rows.get(b)!.income - rows.get(a)!.income ||
+    compareKeys(keys.get(a)!, keys.get(b)!) ||
+    a - b;
+  return searchSameDayOrders({
+    rows: units.eligible,
+    available,
+    strategy,
+    withBlocks: reducibleGroups.length > 0,
+    contentOrder: byContent,
+    displayOrder: display,
+    evaluate,
+  });
 }
 
 /** 세액이 같은 후보 사이의 id 순에 쓰는 행 순서 키 — 파트 행은 `자산 순서 키#파트번호`. */

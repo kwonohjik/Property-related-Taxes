@@ -11,6 +11,8 @@ import { Frac } from "@/components/calc/results/shared/FormulaParts";
 
 interface Props {
   detail: NewHousingReductionResult;
+  /** 함께 양도·다건 — 자산 단독 감면세액(기본공제 전)은 적지 않는다. */
+  aggregatedContext?: boolean;
 }
 
 function formatN(n: number): string {
@@ -30,7 +32,7 @@ const ARTICLE_LABEL: Record<string, string> = {
   "99_3": "§99의3",
 };
 
-export function NewHousingReductionDetailCard({ detail }: Props) {
+export function NewHousingReductionDetailCard({ detail, aggregatedContext = false }: Props) {
   const {
     isEligible,
     ineligibleReasons,
@@ -108,9 +110,13 @@ export function NewHousingReductionDetailCard({ detail }: Props) {
       <div className="grid grid-cols-2 gap-2">
         <div className="rounded border border-emerald-200 bg-emerald-50/80 dark:border-emerald-800/30 dark:bg-emerald-950/30 p-2.5 text-center">
           <p className="text-micro text-emerald-700 dark:text-emerald-400 font-medium">감면세액</p>
-          <p className="text-sm font-mono font-semibold text-emerald-900 dark:text-emerald-200 mt-0.5">
-            {formatN(reductionAmount)}
-          </p>
+          {aggregatedContext ? (
+            <p className="text-xs text-muted-foreground mt-0.5">합산 재계산 후 확정</p>
+          ) : (
+            <p className="text-sm font-mono font-semibold text-emerald-900 dark:text-emerald-200 mt-0.5">
+              {formatN(reductionAmount)}
+            </p>
+          )}
         </div>
         <div className="rounded border border-sky-200 bg-sky-50/60 dark:border-sky-800/30 dark:bg-sky-950/20 p-2.5 text-center">
           <p className="text-micro text-sky-700 dark:text-sky-400 font-medium">적용 감면율</p>
