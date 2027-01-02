@@ -7,7 +7,6 @@ import { parseAmount } from "@/lib/calc/number-parse";
 import type { MultiTransferFormData, PropertyItem } from "@/lib/stores/multi-transfer-tax-store";
 import { validateStep } from "./transfer-tax-validate";
 import { isFullFractionalBundle } from "./transfer-tax-api-helpers";
-import { MULTI_MIXED_USE_UNSUPPORTED_MESSAGE } from "./multi-transfer-support-messages";
 import { MULTI_COMPANION_UNSUPPORTED_MESSAGE } from "./multi-transfer-support-messages";
 import { MULTI_NEW_HOUSING_PRE_2016_UNSUPPORTED_MESSAGE } from "./multi-transfer-support-messages";
 import { isMultiBlockedNewHousingReduction } from "./multi-transfer-support-messages";
@@ -67,9 +66,7 @@ export function validateMultiSupportedMode(form: PropertyItem["form"]): string |
   // 매수자 부담 양도소득세 합산 — 다건 ④는 이 입력을 옮기지 않는다(⑫와 같은 문구). 두면 매매대금만으로 계산된다.
   if (buyerPaidTaxOn(form)) return MULTI_BUYER_PAID_TAX_UNSUPPORTED_MESSAGE;
   // 의제취득일 전 매수 §176조의2④ — 막지 않는다. ④·⑭가 단건과 같은 leaf로 옮긴다(분리 파트·일반건물 포함 · 계획서 multi-pre-deemed-purchase-no-compare-allow §9).
-  if (a.assetKind === "housing" && a.isMixedUseHouse) {
-    return MULTI_MIXED_USE_UNSUPPORTED_MESSAGE;
-  }
+  // 겸용주택도 막지 않는다(2027-01-02) — ⑭가 단건과 같은 입력으로 겸용 엔진을 돌려 카드로 펼친다(`multi-mixed-use-expansion.ts`).
   // 상업용건물·오피스텔·일반건물은 막지 않는다(계획서 multi-building-valuation-support 트랙 C·G).
   //   상업용은 단건 엔진이 서브객체를 직접 읽고, 일반건물은 ⑭가 단건과 같은 토지·건물 카드로 펼친다(`multi-gb-expansion.ts`).
   //   일반건물 지분 분할 취득은 자산 2건 이상이라 아래 「한 건 내 다자산」 차단이 막는다(⑫는 `generalBuildingShares` 거부).

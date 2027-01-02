@@ -24,7 +24,8 @@ export const MULTI_BURDENED_GIFT_WHOLE_UNSUPPORTED_MESSAGE =
 /** API 전용 — 화면(④)은 재개발·입주권 건에 §166 입력을 늘 싣는다. 자산 종류만 보내면 일반 양도로 계산되므로 거부한다(G2-2). */
 export const MULTI_REDEVELOPMENT_INPUT_REQUIRED_MESSAGE =
   "재개발·재건축 완공주택과 원조합원 입주권은 재개발 입력(소득세법 시행령 §166 — 관리처분계획 인가일·권리가액 등)이 필요합니다.";
-export const MULTI_MIXED_USE_UNSUPPORTED_MESSAGE = "겸용주택 분리계산은 단건 계산기에서만 지원됩니다.";
+/** API 전용 — 화면(④)은 겸용주택 건에 자산 종류와 겸용 입력을 늘 함께 싣는다. 한쪽만 오면 일반 주택으로 계산되므로 거부한다. */
+export const MULTI_MIXED_USE_INPUT_REQUIRED_MESSAGE = "겸용주택은 자산 종류와 겸용주택 입력(면적·기준시가 등)을 함께 보내야 합니다.";
 /** API 전용 — 일반건물은 토지·건물 카드로 펼쳐져 의제 취득가액이 카드마다 덮인다. 화면은 일반건물에 가업상속공제 칸을 띄우지 않고 ④도 싣지 않는다(`transfer-fb-gate.ts`). */
 export const MULTI_GB_FAMILY_BUSINESS_UNSUPPORTED_MESSAGE = "일반건물은 가업상속공제 의제취득가액(소득세법 §97의2 ④)을 지원하지 않습니다.";
 export const MULTI_COMPANION_UNSUPPORTED_MESSAGE = "한 건 내 다자산 일괄양도는 단건 계산기에서만 지원됩니다.";

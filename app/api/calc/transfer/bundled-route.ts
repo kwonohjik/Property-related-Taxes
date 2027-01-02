@@ -24,7 +24,7 @@ import {
 } from "@/lib/tax-engine/transfer-tax-aggregate";
 import { calculateHoldingPeriod } from "@/lib/tax-engine/tax-utils";
 import { buildMixedUseCompanionItems } from "./mixed-use-companion-items";
-import type { MixedUseCompanionContext } from "./bundled-companion-types";
+import { mixedUseContextOf } from "./mixed-use-companion-items";
 import { SHARE_HOUSE_FACT_KEYS, type ShareHouseFacts } from "./bundled-companion-types";
 import { ROW_COUNT_EXCLUSION_TYPES } from "@/lib/calc/house-count-exclusion-rows";
 import { resolveHceGeneralHouseAcquisitionDate } from "@/lib/tax-engine/transfer-tax-precalc";
@@ -172,37 +172,8 @@ export function calculateBundledTransfer(
     }
   }
 
-  /**
-   * ⑭ 겸용 서브엔진 컨텍스트 — **primary와 컴패니언이 같은 객체를 쓴다**.
-   *
-   * 폼-전역 값이라 자산마다 달라질 수 없다. 두 곳에서 따로 조립하면 한쪽만 필드를
-   * 빠뜨리는 순간 「같은 물건이 자리에 따라 다른 값」이 된다.
-   *
-   * `globals` 타입은 `MixedUseAssetInputSources`에서 **파생**한다 — leaf에 폼-전역 필드가
-   * 늘면 여기서 컴파일이 실패한다.
-   * ⚠️ 날짜를 갖는 값은 전부 `engineInput` 변환본이다(Zod 출력은 string).
-   */
-  const mixedUseCtx = {
-    rates,
-    globals: {
-      oneHouseExemptionProviso: engineInput.oneHouseExemptionProviso,
-      temporaryTwoHouse: engineInput.temporaryTwoHouse,
-      rightThreeYearException: engineInput.rightThreeYearException, // SR1225-04
-      // §155의3 상생임대 (P5-c) — ⚠️ Date 변환본(`engineInput`).
-      winWinRentalHouse: engineInput.winWinRentalHouse,
-      specialHouseExclusions: engineInput.specialHouseExclusions,
-      isSelfCultivatedExpropriatedLand: data.isSelfCultivatedExpropriatedLand,
-      rawHouses: data.houses,
-      houses: engineInput.houses,
-      sellingHouseId: data.sellingHouseId,
-      marriageMerge: engineInput.marriageMerge,
-      parentalCareMerge: engineInput.parentalCareMerge,
-      mergedHouseholdFirstHouse: engineInput.mergedHouseholdFirstHouse, // MHS2612-MS-09
-      isFirstTransferredInMerge: engineInput.isFirstTransferredInMerge,
-      gracePeriod: engineInput.gracePeriod,
-      unavoidableOutsideCapitalHouse: engineInput.unavoidableOutsideCapitalHouse,
-    },
-  } satisfies MixedUseCompanionContext;
+  // ⑭ 겸용 서브엔진 컨텍스트 — primary와 컴패니언이 같은 객체를 쓴다(`mixedUseContextOf` — 연간 합산과 같은 함수).
+  const mixedUseCtx = mixedUseContextOf(engineInput, data, rates);
 
   // 일반건물 자산별 결과 상세(산식 재료) — 자산 id 키. 단건 슬롯과 다른 키다(수정신고 판별자 · `gb-bundled-result-formulas.plan.md`).
   const gbDetailsByAsset: Record<string, GbBundledAssetDetail> = {};

@@ -16,7 +16,7 @@
 import { z } from "zod";
 import { MULTI_BURDENED_GIFT_WHOLE_UNSUPPORTED_MESSAGE } from "@/lib/calc/multi-transfer-support-messages";
 import { MULTI_REDEVELOPMENT_INPUT_REQUIRED_MESSAGE } from "@/lib/calc/multi-transfer-support-messages";
-import { MULTI_MIXED_USE_UNSUPPORTED_MESSAGE } from "@/lib/calc/multi-transfer-support-messages";
+import { MULTI_MIXED_USE_INPUT_REQUIRED_MESSAGE } from "@/lib/calc/multi-transfer-support-messages";
 import { MULTI_GB_FAMILY_BUSINESS_UNSUPPORTED_MESSAGE } from "@/lib/calc/multi-transfer-support-messages";
 import { MULTI_COMPANION_UNSUPPORTED_MESSAGE } from "@/lib/calc/multi-transfer-support-messages";
 import { MULTI_RELATED_PARTY_PRICE_UNSUPPORTED_MESSAGE } from "@/lib/calc/related-party-price-scope";
@@ -52,11 +52,14 @@ export const MULTI_REJECT_RULES: Record<string, (v: unknown, data?: Record<strin
   //   방어선·같은 A 호출 신호로 계산한다. 지분·함께 양도 묶음은 단건·다건 공용 ⑫(`refineGbBgDonorBuilt`)가 계속 거부한다.
   // 재개발 완공 APT·조합원입주권 — ⑭가 단건 변환을 그대로 쓴다. §166 서브객체(`redevelopment`) 없이 자산 종류만 오면 일반 양도로 계산돼 새어 나오므로 거부한다(G2-2).
   //   승계조합원 입주권은 §166 대상이 아니라 서브객체가 없다(승계취득가액이 취득가액이다 — §97①1호).
-  propertyType: (v, data) =>
-    !data?.redevelopment && (v === "redevelopment_apt" || (v === "right_to_move_in" && data?.isSuccessorRightToMoveIn !== true))
+  propertyType: (v, data) => {
+    if (v === "mixed-use-house" && !data?.mixedUse) return MULTI_MIXED_USE_INPUT_REQUIRED_MESSAGE;
+    return !data?.redevelopment && (v === "redevelopment_apt" || (v === "right_to_move_in" && data?.isSuccessorRightToMoveIn !== true))
       ? MULTI_REDEVELOPMENT_INPUT_REQUIRED_MESSAGE
-      : null,
-  mixedUse: whenPresent(MULTI_MIXED_USE_UNSUPPORTED_MESSAGE),
+      : null;
+  },
+  // 겸용주택 — ⑭가 카드로 펼친다(`multi-mixed-use-expansion.ts`). 자산 종류가 겸용이 아니면 route가 겸용 입력을 읽지 않아 일반 주택으로 계산된다.
+  mixedUse: (v, data) => (v !== undefined && v !== null && data?.propertyType !== "mixed-use-house" ? MULTI_MIXED_USE_INPUT_REQUIRED_MESSAGE : null),
   // 다필지(§114⑦)는 거부하지 않는다 — ⑭가 단건 변환을 그대로 쓴다(`multi/route-property-input.ts` · 계획서 multi-open-five-blocked-types Q-1 a).
   // 의제취득일 전 매수 §176조의2④ — ⑭가 단건과 같은 leaf로 옮긴다(2026-12-21 · 계획서 multi-pre-deemed-purchase-no-compare-allow §9 · 종전 Q-11 b 거부 해제).
   // 일반건물(`generalBuildingValuation`)은 ⑭가 단건과 같은 카드로 펼친다(`multi-gb-expansion.ts` · 트랙 G).

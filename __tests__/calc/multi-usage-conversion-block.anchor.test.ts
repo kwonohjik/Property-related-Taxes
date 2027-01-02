@@ -106,9 +106,9 @@ describe("validateMultiSupportedMode — 용도변경(§95⑤·⑥)", () => {
     expect(validateMultiSettings(settings([f]))).toBeNull();
   });
 
-  it("긍정 짝 — 이 해제는 용도변경만이다: 같은 화면의 다른 차단(겸용주택)은 그대로 막는다", () => {
-    const reason = validateMultiSupportedMode(formWith({ isMixedUseHouse: true }));
-    expect(reason).toContain("겸용주택");
+  it("긍정 짝 — 이 해제는 용도변경만이다: 같은 화면의 다른 차단(특수관계인 가격 조정)은 그대로 막는다", () => {
+    const reason = validateMultiSupportedMode(formWith({ rpSaleCounterparty: "related_person" }));
+    expect(reason).toContain("특수관계인");
   });
 });
 
