@@ -24,7 +24,7 @@ import { Badge } from "@/components/ui/badge";
 import { expandToggleClass, expandToggleLabel } from "./shared/ExpandToggleButton";
 import { cn } from "@/lib/utils";
 import { withLthdPartSteps } from "@/components/calc/results/transfer/lthd-split-display";
-import { assetTaxableGain } from "@/components/calc/results/transfer/exempt-gross-gain";
+import { assetTaxableGain, effectiveGrossGain } from "@/components/calc/results/transfer/exempt-gross-gain";
 import type { PerPropertyBreakdown, RateGroup } from "@/lib/tax-engine/transfer-tax-aggregate";
 import type { AggregateTransferResult } from "@/lib/tax-engine/transfer-tax-aggregate";
 import type { PropertyItem } from "@/lib/stores/multi-transfer-tax-store";
@@ -37,7 +37,7 @@ import { reductionOverRefTaxNote } from "@/components/calc/results/transfer/Deta
 import { ValuationDetailCards } from "@/components/calc/results/transfer/ValuationDetailCards";
 import { multiPieceFilingProps } from "@/components/calc/results/transfer/multi-piece-filing-props";
 import { MultiRedevelopmentDetail } from "@/components/calc/results/transfer/MultiRedevelopmentDetail";
-import { multiGainFormula } from "@/components/calc/results/transfer/multi-gain-formula";
+import { multiGainFormula, multiGainStep, multiProrationStep } from "@/components/calc/results/transfer/multi-gain-formula";
 import { ParcelDisclosureList } from "@/components/calc/results/transfer/ParcelDisclosure";
 import { BurdenedGiftDetailCard } from "@/components/calc/results/transfer/BurdenedGiftDetailCard";
 import { isSaleSplitActual } from "@/components/calc/results/transfer/sale-split-unentered-notice";
@@ -335,23 +335,25 @@ export function PropertyBreakdownAccordion({
   const getStep = (labelKeyword: string) =>
     breakdown.steps.find((s) => s.label.includes(labelKeyword));
 
-  const gainStep = getStep("양도차익");
+  const gainStep = multiGainStep(breakdown.steps);
   const lthdStep = findTransferStep(breakdown.steps, LTHD_NAMED_KEYS);
   const reductionStep = getStep("감면세액");
   /**
-   * 🔑 고가주택 안분 후 과세대상 양도차익 (OH-62) — `transferGain`은 **안분 전** 전체 차익이고
+   * 🔑 고가주택 안분 후 과세대상 양도차익 (OH-62) — `grossGain`은 **안분 전** 전체 차익이고
    *    `income`은 안분 후 차익에서 장특공제를 뺀 값이다. 그 사이 행이 없으면 「양도소득금액 =
    *    양도차익 − 장특공제」 산식이 화면에서 성립하지 않는다. 역산은 신고서 어댑터와 같은 leaf다(#019).
    *    기준금액은 엔진 STEP 라벨(`과세 양도차익 (9억 초과분)` 등)을 그대로 쓴다 — 12억 리터럴 금지.
    *    §155⑳ 부분과세 자산(`rhPartialBasis`)은 아래 자산별 신고서·PDF 자산별 표와 같은 단건 규약이다(R-c06-04) — 과세대상 = 전체 양도차익이라
    *    이 행이 없고, 양도소득금액은 비과세 양도소득금액 차감 전(`income` + 그 몫)이며 그 몫은 아래 「비과세 양도소득금액」 행에서 뺀다.
    */
+  // 재개발·재건축의 `transferGain`은 이미 안분 후 값이라(15억 1주택: 200,000,000 ↔ 전체 1,000,000,000) 신고서와 같은 leaf로 전체 차익을 읽는다.
+  const grossGain = effectiveGrossGain(breakdown);
   const taxableGain = filingTaxableGainOf(breakdown);
   const nontaxableIncome = filingNontaxableIncomeOf(breakdown);
   const nontaxableStep = nontaxableIncome > 0 ? findStepByLabel(breakdown.steps, "비과세 양도소득금액") : undefined;
-  const hasProration = !breakdown.isExempt && taxableGain !== breakdown.transferGain;
-  const prorationStep = breakdown.steps.find((s) => /과세 양도차익 \(\d+억 초과분\)/.test(s.label));
-  const incomeBase = hasProration ? taxableGain : breakdown.transferGain;
+  const hasProration = !breakdown.isExempt && taxableGain !== grossGain;
+  const prorationStep = multiProrationStep(breakdown.steps, taxableGain);
+  const incomeBase = hasProration ? taxableGain : grossGain;
 
   // 자산별 산출세액·결정세액(참고) — 엔진이 다건 컨텍스트로 미리 계산한 값 사용.
   // 자산이 1건일 때 합산 산출세액과 일치. §104⑤2호를 채택한 신고에서 누진 세율을 쓰는 군에 같은 군 자산이 2건 이상이면 자산별 합 ≠ 합산 산출세액이라 "(참고)" 표기(1호를 채택한 신고는 1호 산출세액의 몫이라 합이 같다).
@@ -432,7 +434,7 @@ export function PropertyBreakdownAccordion({
                 label="양도차익"
                 formula={multiGainFormula(breakdown, gainStep?.formula)}
                 legalBasis={gainStep?.legalBasis}
-                value={breakdown.transferGain}
+                value={grossGain}
               />
 
               {/* 과세대상 양도차익 — 고가주택 안분 후 (OH-62) */}

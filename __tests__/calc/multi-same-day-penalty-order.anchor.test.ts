@@ -87,6 +87,28 @@ describe("경계", () => {
     const last = await calc([["B", filed], ["A", unfiled(A)]]);
     expect([first.penaltyTax, last.penaltyTax]).toEqual([63_954_430, 63_954_430]);
   });
+  const same = land("300000000", "10"); // 과세표준 6억대 — A와 같은 42%
+  const penalized = (f: J, over: J): J => ({ ...unfiled(f), ...over });
+  const TIES: [string, J, J][] = [
+    ["무신고 20% ↔ 과소신고 10%", unfiled(same), penalized(A, { filingType: "under", originalFiledTax: "100000000" })],
+    ["부정행위 무신고 40% ↔ 무신고 20%", penalized(same, { penaltyReason: "fraudulent" }), unfiled(A)],
+    ["납부지연이 긴 건 ↔ 짧은 건", penalized(same, { actualPaymentDate: "2026-12-31" }), penalized(A, { actualPaymentDate: "2026-09-30" })],
+  ];
+  it.each(TIES)("세율이 같고 가산세율이 다르다(%s) — 가산세율이 높은 건에서 공제한다", async (_n, high, low) => {
+    const first = await calc([["H", high], ["L", low]]);
+    const last = await calc([["L", low], ["H", high]]);
+    expect([last.totalTax, penalties(last)]).toEqual([first.totalTax, penalties(first)]);
+    // 공제를 다 쓴 신고와 비교하면 높은 건의 가산세만 줄어든다
+    const none = penalties(await calc([["H", high], ["L", low]], 2_500_000));
+    expect(penalties(first).L).toBe(none.L);
+    expect(penalties(first).H).toBeLessThan(none.H);
+  });
+  it("세율이 가산세율보다 먼저다 — 42% 과소신고와 38% 무신고면 42% 건에서 공제한다", async () => {
+    const under = penalized(A, { filingType: "under", originalFiledTax: "100000000" });
+    const [ab, ba] = [await calc([["A", under], ["B", unfiled(B)]]), await calc([["B", unfiled(B)], ["A", under]])];
+    expect(penalties(ab)).toEqual(penalties(ba));
+    expect(penalties(ab).B).toBe(15_115_554); // 공제를 받지 않은 값
+  });
   it("날짜가 다르면 종전대로 먼저 판 건 — 38%라도 §103② 순서다", async () => {
     const earlier = unfiled(land("900000000", "10", { transferDate: "2026-06-09" }));
     const r = await calc([["A", unfiled(A)], ["B", earlier]]);
