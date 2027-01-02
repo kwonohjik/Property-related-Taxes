@@ -327,6 +327,7 @@ export function calculateRedevelopmentTax(
   if (!input.skipBasicDeduction) {
     steps.push({
       label: "기본공제",
+      stepKey: "basic_deduction",
       formula: basicDeductionFormula(parsedRates.basicDeductionRules.annualLimit, input.annualBasicDeductionUsed, generalDeduction, longResidenceBasic),
       amount: basicDeduction,
       legalBasis: TRANSFER.BASIC_DEDUCTION,

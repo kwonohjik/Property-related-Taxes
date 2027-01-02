@@ -50,6 +50,8 @@ import { rhPartialBasis } from "@/components/calc/results/transfer/DetailedState
 import { filingNontaxableIncomeOf } from "@/components/calc/results/transfer/DetailedStatementRhPartialFormulas";
 import { filingTaxableGainOf } from "@/components/calc/results/transfer/DetailedStatementRhPartialFormulas";
 import { findStepByLabel } from "@/components/calc/results/transfer/DetailedStatementLeaf";
+import { findTransferStep } from "@/lib/tax-engine/transfer-step-key";
+import { LTHD_NAMED_KEYS } from "@/lib/tax-engine/transfer-step-key";
 import { nontaxableIncomeLabel } from "@/lib/tax-engine/transfer-tax/rental-housing-exception/display-labels";
 import { reductionEligibleIncome } from "@/components/calc/results/transfer/reduction-eligible-income";
 import { reductionPartWiseOf } from "@/lib/tax-engine/reduction-part-wise";
@@ -283,7 +285,7 @@ export function formatKRW(amount: number): string {
  * STEP이 없는 옛 저장 결과는 undefined — 산식을 적지 않는다.
  */
 export function basicDeductionStepFormula(result: Pick<AggregateTransferResult, "steps">): string | undefined {
-  return result.steps?.find((s) => s.label === "기본공제")?.formula;
+  return findTransferStep(result.steps, "basic_deduction")?.formula;
 }
 
 export const RATE_GROUP_LABELS: Record<RateGroup, string> = {
@@ -328,7 +330,7 @@ export function PropertyBreakdownAccordion({
     breakdown.steps.find((s) => s.label.includes(labelKeyword));
 
   const gainStep = getStep("양도차익");
-  const lthdStep = getStep("장기보유특별공제");
+  const lthdStep = findTransferStep(breakdown.steps, LTHD_NAMED_KEYS);
   const reductionStep = getStep("감면세액");
   /**
    * 🔑 고가주택 안분 후 과세대상 양도차익 (OH-62) — `transferGain`은 **안분 전** 전체 차익이고

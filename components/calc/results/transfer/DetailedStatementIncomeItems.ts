@@ -21,6 +21,7 @@ import type { PerPropertyBreakdown } from "@/lib/tax-engine/types/transfer-aggre
 import type { AggregateMeta } from "./FilingFormTableHelpers";
 import type { StatementItem } from "./DetailedStatementConfig";
 import { findStepByLabel } from "./DetailedStatementLeaf";
+import { findTransferStep } from "@/lib/tax-engine/transfer-step-key";
 import { buildPerAssetWithFormula } from "./DetailedStatementLeaf";
 import { buildIncomeFormula } from "./DetailedStatementFormulaBuilders";
 import { buildIncomeDeductionReducibleFormula } from "./DetailedStatementFormulaBuilders";
@@ -248,7 +249,7 @@ export function setIncomeAndBasicDeductionItems(
     summaryOnly: true,
   });
 
-  const basicStep = findStepByLabel(result.steps, "기본공제");
+  const basicStep = findTransferStep(result.steps, "basic_deduction");
   // 겸용 — 「기본공제」 단계가 따로 없어(합산 세액 단계 안의 한 줄) 기사용분을 결과 echo에서 읽는다.
   const mixedTotal = result.mixedUseDetail?.total;
   const mixedPriorUsed = mixedTotal?.basicDeductionPriorUsed;

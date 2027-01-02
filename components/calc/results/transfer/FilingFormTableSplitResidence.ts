@@ -20,7 +20,7 @@ import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 import { sumResidenceMonthsFrom } from "@/lib/stores/calc-wizard-asset-residence";
 import { mixedLandHoldingResidenceApplies } from "@/lib/calc/transfer-land-holding-residence-scope";
 import { landHoldingMonthsOf } from "@/lib/tax-engine/transfer-land-holding-residence";
-import { LTHD_RESIDENCE_STEP_LABEL } from "@/lib/tax-engine/transfer-tax-lthd-steps";
+import { findTransferStep } from "@/lib/tax-engine/transfer-step-key";
 import { toDate } from "@/lib/api/date-coerce";
 
 type SetStr = (rowKey: string, col: string, s: string) => void;
@@ -122,7 +122,7 @@ export function fillMixedLandCardResidenceCells(
     for (const row of ["moveOut", "moveIn", "residencePeriod"]) setStr(row, col, "-");
     return;
   }
-  if (!card.isExempt && !card.isPartialExempt && !card.steps?.some((s) => s.label === LTHD_RESIDENCE_STEP_LABEL)) return;
+  if (!card.isExempt && !card.isPartialExempt && !findTransferStep(card.steps, "lthd_residence")) return;
   const landDate = asset.landAcquisitionDate;
   const building = Math.floor(totalMonths / 12);
   const holdingMonths = landHoldingMonthsOf(toDate(landDate, "landAcquisitionDate"), toDate(transferDate, "transferDate"));

@@ -71,6 +71,8 @@ export interface Lthd982StepResult {
   lthd982Echo?: Unsold982LthdEcho;
   /** §97의3 echo — §98의2가 장특을 대체했으면 엔진 공제액과 맞춘 사본(결과 카드가 엔진 값과 어긋나지 않게). */
   rental97LthdDetail?: Rental97Result;
+  /** 적용한 공제표(`pushLongTermHoldingSteps` 반환) — 공제가 없으면 undefined. */
+  lthdAppliedTable?: "table1" | "table2";
 }
 
 /** 배우자 이월과세 — 「증여 전 동일세대 거주기간」이 미답이고, 세대 보유 시작일부터 전부 거주했다고 가정하면 장기보유특별공제가 커지는가(확인 필요 고지의 게이트). */
@@ -201,7 +203,7 @@ export function applyLthd982AndPushSteps(a: Lthd982StepArgs): Lthd982StepResult 
   const meetsTable2Residence =
     isLthdTable2SubjectAsset(exemptionJudgeInput) &&
     meetsTable2ResidenceRequirement(exemptionJudgeInput, table2ResidenceYearsForStep);
-  pushLongTermHoldingSteps({
+  const lthdAppliedTable = pushLongTermHoldingSteps({
     steps: a.steps,
     taxableGain,
     holdingPeriod: displayHoldingPeriod,
@@ -271,7 +273,7 @@ export function applyLthd982AndPushSteps(a: Lthd982StepArgs): Lthd982StepResult 
   if (spouseMayIncrease && (meetsTable2Residence || !giftTable2Notice))
     a.warnings.push(spouseResidenceBlankTextOf(exemptionJudgeInput));
 
-  return { longTermHoldingDeduction, longTermHoldingRate, lthd982Echo, rental97LthdDetail };
+  return { longTermHoldingDeduction, longTermHoldingRate, lthd982Echo, rental97LthdDetail, lthdAppliedTable };
 }
 
 /**

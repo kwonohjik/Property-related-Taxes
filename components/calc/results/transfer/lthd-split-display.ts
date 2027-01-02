@@ -21,10 +21,7 @@ import {
   LTHD_HOLDING_STEP_LABEL,
   LTHD_RESIDENCE_STEP_LABEL,
 } from "@/lib/tax-engine/transfer-tax-lthd-steps";
-
-// 라벨 단일 소스는 엔진이다 — 여기서 리터럴을 복제하면 한쪽만 바뀔 때 조용히 표1로 떨어진다.
-const HOLDING_LABEL = LTHD_HOLDING_STEP_LABEL;
-const RESIDENCE_LABEL = LTHD_RESIDENCE_STEP_LABEL;
+import { findTransferStep } from "@/lib/tax-engine/transfer-step-key";
 
 export interface LthdSplit {
   holdingAmount: number;
@@ -33,30 +30,30 @@ export interface LthdSplit {
   fromEngine: boolean;
 }
 
-function findStep(steps: CalculationStep[] | undefined, label: string) {
-  return steps?.find((s) => s.label === label);
-}
-
 /**
  * 표2 적용 여부 — **엔진 신호 우선**.
  *
  * 종전에는 세 곳이 각각 `residenceMs >= 24` 휴리스틱으로 재판정해, 표1로 계산된 자산에도
  * 「거주 기간분」을 만들어내고 「표2 적용」이라 적었다. 엔진이 거주분 sub-step을 냈는지가
  * 가장 직접적인 신호다.
+ *
+ * `appliedTable`(결과의 `lthdAppliedTable`)이 있으면 그것이 정본이다 — sub-step 존재 추정은 옛 이력·미기재 경로용이다.
  */
 export function isTable2Applied(
   steps: CalculationStep[] | undefined,
   fallbackUseTable2: boolean,
+  appliedTable?: "table1" | "table2",
 ): boolean {
+  if (appliedTable) return appliedTable === "table2";
   // 2020.12.31. 이전 양도분 표2 — 거주 기간분이 0이어도 표2로 계산된 결과다(엔진이 보유 sub-step에 표지를 단다).
-  if (findStep(steps, HOLDING_LABEL)?.lthdTable2HoldingOnly === true) return true;
-  const res = findStep(steps, RESIDENCE_LABEL);
+  if (findTransferStep(steps, "lthd_holding")?.lthdTable2HoldingOnly === true) return true;
+  const res = findTransferStep(steps, "lthd_residence");
   // 엔진의 거주분 sub-step은 표2(§95⑤ 포함) 경로에서만 나온다(`transfer-tax-lthd-steps.ts` — 모두 legalBasis를 단다) — 금액이 0이어도 표2다.
   //   표2 대상은 동일세대 상속 통산 거주로 정하고 공제율의 거주분은 상속 뒤 본인 거주(0)로 매기는 경우(재산세제과-720 ·
   //   사전-2025-법규재산-0506) 「거주분 > 0」으로만 보면 보유 4%로 계산한 결과를 「표1 적용」·⑯ 02로 적었다.
   //   집계 echo로 얹은 sub-step(`withLthdPartSteps` — legalBasis 없음)은 표1 자산에도 거주분 0을 싣으므로 종전대로 금액으로 본다.
   if (res) return res.amount > 0 || res.legalBasis !== undefined;
-  return findStep(steps, HOLDING_LABEL) ? false : fallbackUseTable2;
+  return findTransferStep(steps, "lthd_holding") ? false : fallbackUseTable2;
 }
 
 /**
@@ -91,9 +88,9 @@ export function resolveLthdSplit(
     transferDate?: string | Date;
   },
 ): LthdSplit {
-  const h = findStep(steps, HOLDING_LABEL);
+  const h = findTransferStep(steps, "lthd_holding");
   if (h) {
-    const res = findStep(steps, RESIDENCE_LABEL);
+    const res = findTransferStep(steps, "lthd_residence");
     return { holdingAmount: h.amount, residenceAmount: res?.amount ?? 0, fromEngine: true };
   }
   const split = splitLtDeduction(
@@ -116,11 +113,10 @@ export function resolveLthdSplit(
 export function withLthdPartSteps(b: PerPropertyBreakdown): PerPropertyBreakdown["steps"] {
   const h = b.filingDisplay?.lthdHoldingPart;
   const r = b.filingDisplay?.lthdResidencePart;
-  const has = (label: string) => b.steps.some((s) => s.label === label);
-  if ((h === undefined && r === undefined) || has(LTHD_HOLDING_STEP_LABEL) || has(LTHD_RESIDENCE_STEP_LABEL)) return b.steps;
+  if ((h === undefined && r === undefined) || findTransferStep(b.steps, ["lthd_holding", "lthd_residence"])) return b.steps;
   return [
     ...b.steps,
-    { label: LTHD_HOLDING_STEP_LABEL, formula: "", amount: h ?? b.longTermHoldingDeduction, sub: true },
-    { label: LTHD_RESIDENCE_STEP_LABEL, formula: "", amount: r ?? 0, sub: true },
+    { label: LTHD_HOLDING_STEP_LABEL, stepKey: "lthd_holding", formula: "", amount: h ?? b.longTermHoldingDeduction, sub: true },
+    { label: LTHD_RESIDENCE_STEP_LABEL, stepKey: "lthd_residence", formula: "", amount: r ?? 0, sub: true },
   ];
 }

@@ -2271,6 +2271,8 @@ export interface SameAdjustmentPeriodTransferInput {
 export interface CalculationStep {
   /** 단계명 (예: '양도차익 계산') */
   label: string;
+  /** 안정 식별자 — 표시 계층은 라벨이 아니라 이것으로 단계를 찾는다(`transfer-step-key.ts`). 옛 저장 결과에는 없다. */
+  stepKey?: import("../transfer-step-key").TransferStepKey;
   /** 산식 설명 */
   formula: string;
   /** 결과 금액 */

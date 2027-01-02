@@ -3,7 +3,7 @@
  * (사전-2022-법규재산-0523). 폼의 거주기간 칸은 증여 등기접수일 이후 거주만 담으므로 엔진 echo를 읽는다.
  */
 import { SPOUSE_CARRYOVER_RESIDENCE_RULING, type SpouseResidenceEcho } from "@/lib/tax-engine/one-house/spouse-carryover-residence";
-import { LTHD_RESIDENCE_STEP_LABEL } from "@/lib/tax-engine/transfer-tax-lthd-steps";
+import { findTransferStep } from "@/lib/tax-engine/transfer-step-key";
 import type { TransferTaxResult } from "@/lib/tax-engine/types/transfer-result.types";
 
 type ResultLike = Pick<TransferTaxResult, "carryoverTaxationDetail" | "splitDetail" | "rentalHousingExceptionDetail" | "redevelopmentDetail"> & Partial<Pick<TransferTaxResult, "steps">>;
@@ -11,7 +11,7 @@ type ResultLike = Pick<TransferTaxResult, "carryoverTaxationDetail" | "splitDeta
 /** 거주기간별 공제율로 공제했는가 — 표1이거나 전액 비과세면 증여 전 거주를 더한 개월을 쓰지 않았다. */
 function usedResidenceRate(r: ResultLike): boolean {
   if (r.redevelopmentDetail) return r.redevelopmentDetail.lthdResidenceAttribution?.existingTable === "table2";
-  return !!r.steps?.some((s) => s.label === LTHD_RESIDENCE_STEP_LABEL && s.amount > 0);
+  return (findTransferStep(r.steps, "lthd_residence")?.amount ?? 0) > 0;
 }
 
 /** 채택된 계산이 증여 전 거주를 더해 공제했을 때만 — 토지·건물을 나눠 이월과세를 적용한 자산은 건물(주택) 파트 값이다. */
