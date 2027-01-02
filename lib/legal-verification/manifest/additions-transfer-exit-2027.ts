@@ -94,4 +94,41 @@ export const TRANSFER_EXIT_2027_ADDITIONS: VerificationRule[] = [
     keywords: ["100분의 10에 해당하는 개인지방소득세를 공제ㆍ감면한다"],
     keywordMode: "ALL",
   },
+  // ── 아래는 2027 개정분이 아닌 조문 (ST-68 납부유예 사유 · ST-73 경정청구 기한) ──
+  {
+    id: "TRANSFER.EXIT_TAX_DEFERRAL_TERM",
+    citation: "소득세법 §118의16 ②",
+    keywords: ["국외전출자의 국외유학 등 대통령령으로 정하는 사유에 해당하는 경우에는 10년으로 한다"],
+    keywordMode: "ALL",
+  },
+  {
+    id: "TRANSFER.EXIT_TAX_CORRECTION_CLAIM_TERM",
+    citation: "소득세법 §118의15 ⑤",
+    keywords: ["국외전출자 주식등을 실제 양도한 날부터 2년 이내에"],
+    keywordMode: "ALL",
+  },
+  {
+    id: "TRANSFER_DECREE.EXIT_TAX_DEFERRAL_REQUIREMENTS",
+    citation: "소득세법 시행령 §178의12 ①",
+    keywords: ["다음 각 호의 요건을 모두 갖춘 경우", "납세담보를 제공할 것", "납세관리인을 납세지 관할 세무서장에게 신고할 것"],
+    keywordMode: "ALL",
+  },
+  {
+    id: "TRANSFER_DECREE.EXIT_TAX_DEFERRAL_STUDY_ABROAD",
+    citation: "소득세법 시행령 §178의12 ②",
+    keywords: ["「국외유학에 관한 규정」 제2조제1호에 따른 유학을 말한다"],
+    keywordMode: "ALL",
+  },
+  {
+    id: "TRANSFER_DECREE.EXIT_TAX_CORRECTION_CLAIM_ATTACH",
+    citation: "소득세법 시행령 §178의11 ④",
+    keywords: ["경정청구서에 제178조의10에 따른 세액공제신청서를 첨부하여"],
+    keywordMode: "ALL",
+  },
+  {
+    id: "ETC.STUDY_ABROAD_REG_2_DEFINITION",
+    citation: "국외유학에 관한 규정 §2",
+    keywords: ["6월이상의 기간에 걸쳐 수학하거나 학문ㆍ기술을 연구 또는 연수하는 것"],
+    keywordMode: "ALL",
+  },
 ];

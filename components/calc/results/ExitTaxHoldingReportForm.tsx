@@ -24,6 +24,7 @@
 
 import type { ExitTaxHoldingForm } from "@/lib/stores/calc-wizard-stock-types";
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
+import { countryName } from "@/lib/storage/foreign-history";
 import { PRINT_LANDSCAPE_SHEET } from "@/lib/print/landscape-sheet";
 
 /** 양식 고정 행 수 — 최신본(2026.3.20.) 기준 20행 */
@@ -45,6 +46,19 @@ function faceTotal(h: ExitTaxHoldingForm): number | null {
   const shares = toInt(h.shareCount);
   if (face <= 0 || shares <= 0) return null;
   return face * shares;
+}
+
+/**
+ * ⑩ — 해외주식은 「ISIN코드와 국가명」. 국가명은 국외 행이고 코드가 적혀 있을 때만 붙인다
+ * (발행국가 기본값이 US라 국내 행·빈 코드에 붙이면 고르지 않은 「미국」이 찍힌다).
+ * 같은 이유로 발행국가가 US인데 ISIN 앞 두 글자가 다른 나라면 붙이지 않는다. 직접 고른 다른 나라는 그대로 붙인다(ADR 등).
+ */
+function stockCodeText(h: ExitTaxHoldingForm): string {
+  const code = (h.stockCodeOrBizNumber ?? "").trim();
+  if (h.marketType !== "foreign_stock" || !code) return code;
+  if (h.countryCode === "US" && /^(?!US)[A-Z]{2}[A-Z0-9]{9}[0-9]/i.test(code)) return code;
+  const country = countryName(h.countryCode);
+  return country && !code.includes(country) ? `${code} (${country})` : code;
 }
 
 export function ExitTaxHoldingReportForm({
@@ -154,7 +168,7 @@ export function ExitTaxHoldingReportForm({
                   <td className={CELL_CENTER}>{i + 1}</td>
                   <td className={CELL_LEFT} data-testid="col-corp-name">{h.stockName || " "}</td>
                   <td className={CELL_LEFT} data-testid="col-stock-code">
-                    {h.stockCodeOrBizNumber || " "}
+                    {stockCodeText(h) || " "}
                   </td>
                   <td className={CELL_AMOUNT} data-testid="col-share-count">
                     {shares > 0 ? formatKRW(shares) : " "}

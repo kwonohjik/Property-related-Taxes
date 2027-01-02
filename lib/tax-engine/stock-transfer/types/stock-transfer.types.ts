@@ -1973,6 +1973,11 @@ export type StockTransferResult = StockLateFilingEcho & StockManualPenaltyEcho &
     shareCount: number;
     /** 분할 수령은 없을 수 있다 */
     transferExchangeRate?: number;
+    /** 외화 금액·통화 echo(표시용) — 이 필드 전 이력과 분할 수령(양도 쪽)에는 없다 */
+    transferPriceForeign?: number;
+    acquisitionPriceForeign?: number;
+    transferCurrencyCode?: string;
+    acquisitionCurrencyCode?: string;
     acquisitionExchangeRate: number;
     foreignTaxExchangeRate?: number;
     /** 원화 환산 외국납부세액 */

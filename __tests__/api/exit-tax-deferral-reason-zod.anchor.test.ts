@@ -17,7 +17,7 @@
  * |---|---|
  * | UI (`ExitTaxSettlementBlock`) | **정당한 선택지**로 제시 — 「일반 사유 (5년 유예)」가 `"none"`에 매핑된다 |
  * | 클라이언트 validate | **허용** (「기본 5년("none") 포함 모든 값 허용」) |
- * | 엔진 (`exit-tax.ts:400`) | **5년으로 처리** (`study_abroad \|\| other_10yr` 가 아니면 5년) |
+ * | 엔진 (`exit-tax.ts`) | **5년으로 처리** (`study_abroad`가 아니면 5년) |
  * | Zod (`stock-transfer-exit-tax-schema.ts`) | 🔴 **거부** |
  *
  * 법령도 5년이 원칙이다 — §118의16② 「출국일부터 **5년**(국외전출자의 국외유학 등 대통령령으로
@@ -69,13 +69,22 @@ describe("§118의16 납부유예 — deferralReason Zod", () => {
     ).toBe(true);
   });
 
-  it("DZ-2: 10년 사유도 통과한다 (회귀 방지)", () => {
-    for (const reason of ["study_abroad", "other_10yr"]) {
-      const r = exitTaxInputSchema.safeParse(
-        makeInput({ deferralRequested: true, deferralReason: reason }),
-      );
-      expect(r.success, `${reason}: ${r.success ? "" : JSON.stringify(r.error.issues)}`).toBe(true);
-    }
+  it("DZ-2: 10년 사유(유학)도 통과한다 (회귀 방지)", () => {
+    const r = exitTaxInputSchema.safeParse(
+      makeInput({ deferralRequested: true, deferralReason: "study_abroad" }),
+    );
+    expect(r.success, r.success ? "" : JSON.stringify(r.error.issues)).toBe(true);
+  });
+
+  // 기대값 변경(ST-68): 종전에는 통과였다 — 10년 사유는 유학뿐이라(영 §178의12②) 「기타 10년」은 거부한다
+  it("DZ-2b: 옛 값 other_10yr는 한국어 사유로 거부한다", () => {
+    const r = exitTaxInputSchema.safeParse(
+      makeInput({ deferralRequested: true, deferralReason: "other_10yr" }),
+    );
+    expect(r.success).toBe(false);
+    expect(r.error!.issues.map((i) => [i.path.join("."), i.message])).toEqual([
+      ["deferralReason", "납부유예 사유는 유학(10년) 또는 그 밖의 경우(5년)만 고를 수 있습니다"],
+    ]);
   });
 
   it("DZ-3: 미신청 + none 도 통과한다 (기본 상태)", () => {

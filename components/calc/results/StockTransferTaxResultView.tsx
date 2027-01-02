@@ -44,6 +44,7 @@ import {
 } from "@/lib/print/stock-transfer-print-sections";
 import { LotMatchingDetailCard } from "@/components/calc/results/LotMatchingDetailCard";
 import { StockTransferExemptResult } from "@/components/calc/results/StockTransferExemptResult";
+import { ForeignFxConversionCard } from "@/components/calc/results/ForeignFxConversionCard";
 import { FacilityRightValuationCard } from "@/components/calc/results/FacilityRightValuationCard";
 import { FacilityStdPriceCard } from "@/components/calc/results/FacilityStdPriceCard";
 import { StockCarryoverComparisonCard } from "@/components/calc/results/StockCarryoverComparisonCard";
@@ -184,6 +185,9 @@ export function StockTransferTaxResultView({
   const familyBusinessCardItems = (isMultiItem ? aggregate.items : [result])
     .map((item, index) => ({ item, index }))
     .filter(({ item }) => item.familyBusinessDetail !== undefined);
+
+  // 외화차입 환차익 미반영 고지 — 마지막 종목이 아니어도 과세되는 국외주식이 있으면 보인다
+  const hasForeignStock = (isMultiItem ? aggregate.items : [result]).some((i) => i.taxCategory === "foreign_stock");
 
   const lastItemNotice = isMultiItem ? (
     <ToneCard tone="amber">
@@ -434,13 +438,29 @@ export function StockTransferTaxResultView({
       )}
 
 
-      {/* 양도가액 산식 (per_share / total 분기) */}
-      <TransferPriceFormulaCard
-        result={result}
-        shareCount={shareCount}
-        transferActualInputMode={transferActualInputMode}
-        perShareTransferPrice={perShareTransferPrice}
-      />
+      {/* 양도가액 산식 (per_share / total 분기) — 국외주식(다종목의 마지막 종목)은 외화 입력이라 환율 환산을 보인다 */}
+      {result.taxCategory === "foreign_stock" && result.foreignDetail ? (
+        <ForeignFxConversionCard
+          transferPriceForeign={result.foreignDetail.transferPriceForeign}
+          transferCurrencyCode={result.foreignDetail.transferCurrencyCode}
+          transferExchangeRate={result.foreignDetail.transferExchangeRate}
+          transferPriceKrw={result.transferPrice}
+          transferReceiptDetail={result.foreignDetail.transferReceiptDetail}
+          acquisitionPriceForeign={result.foreignDetail.acquisitionPriceForeign}
+          acquisitionCurrencyCode={result.foreignDetail.acquisitionCurrencyCode}
+          acquisitionExchangeRate={result.foreignDetail.acquisitionExchangeRate}
+          acquisitionPriceKrw={result.acquisitionPrice}
+          carryoverApplied={result.carryoverDetail?.outcome === "applied"}
+          donorAcquisitionCurrencyCode={result.foreignDetail.carryover?.donorAcquisitionCurrencyCode}
+        />
+      ) : result.taxCategory === "out_of_scope_foreign" ? null : (
+        <TransferPriceFormulaCard
+          result={result}
+          shareCount={shareCount}
+          transferActualInputMode={transferActualInputMode}
+          perShareTransferPrice={perShareTransferPrice}
+        />
+      )}
 
       {/* 특수관계인 등과의 거래가액 조정 (소득세법 §96③ · 시행령 §163⑩) — 적용·확인 필요가 있을 때만 */}
       <StockRelatedPartyPriceResultCard result={result} />
@@ -615,7 +635,7 @@ export function StockTransferTaxResultView({
       <MajorShareholderResultCard result={result} />
 
       {/* 현재 미지원 항목 고지 — 상세 분해 leaf 안에 둔다(밖이면 출력 항목 선택과 무관하게 항상 인쇄된다) */}
-      {!isFacility && <UnsupportedItemsCard />}
+      {(!isFacility || hasForeignStock) && <UnsupportedItemsCard hasForeignStock={hasForeignStock} />}
       </PrintSection>
 
       {/* ── 증권거래세 (정보용) — 양도소득세와 별도 납부 ── */}

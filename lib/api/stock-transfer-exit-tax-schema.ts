@@ -31,8 +31,10 @@ export const departureDayValuationModeSchema = z.enum([
   "foreign_decree_178_3",   // 시행령 §178의3 시가(외화 1주당, 직접 입력) × 출국일 기준환율
 ]);
 
-/** ⑨ Zod enum: 납부유예 사유 */
-export const deferralReasonSchema = z.enum(["none", "study_abroad", "other_10yr"]);
+/** ⑨ Zod enum: 납부유예 사유 — 10년은 유학뿐이다(영 §178의12②) */
+export const deferralReasonSchema = z.enum(["none", "study_abroad"], {
+  error: "납부유예 사유는 유학(10년) 또는 그 밖의 경우(5년)만 고를 수 있습니다",
+});
 
 /** ⑨ Zod enum: §118의13② 외국납부세액공제 배제 사유 (3값) */
 export const foreignTaxExclusionReasonSchema = z.enum(["none", "credit_allowed", "step_up"]);
