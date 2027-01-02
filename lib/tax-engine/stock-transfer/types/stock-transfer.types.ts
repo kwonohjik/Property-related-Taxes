@@ -1038,7 +1038,12 @@ export interface MatchedSubLot {
   /** 이월과세 비교 단위인 매수 건의 번호(0부터) — 그 매수 건에서 온 행에만 */
   carryoverLotIndex?: number;
   /** §97의2①2호·3호 — 이월과세가 걸린 행만. 이 행의 증여자 자본적지출과 증여세 상당액(안분 후·한도 전) */
-  carryoverExpense?: { donorCapex: number; giftTax: number };
+  carryoverExpense?: {
+    donorCapex: number;
+    giftTax: number;
+    /** 이 행에서 실제로 뺀 금액 — 필요경비에 들어간 자본적지출 + 한도 뒤 증여세(결정 Q-24). 옛 저장 결과에는 없다 */
+    deducted?: number;
+  };
   preDeemedSelected?: "clause1" | "clause2";
   /** ① 1주당(이 매도 lot 기준) — 산정됐을 때만 */
   preDeemedClause1PerShare?: number;

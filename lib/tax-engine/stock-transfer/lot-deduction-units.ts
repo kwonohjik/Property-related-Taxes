@@ -18,6 +18,9 @@ export interface SaleUnit {
   income: number;
 }
 
+/** 행 순차익 — 그 매수 건에 바로 딸린 필요경비(이월과세 증여자 자본적지출 · 증여세 상당액)를 뺀 차익 */
+export const netLotGain = (m: MatchedSubLot): number => m.perLotGain - (m.carryoverExpense?.deducted ?? 0);
+
 /** floor(a × b ÷ c) — 음수에서도 아래로. c ≠ 0 */
 function floorMulDiv(a: number, b: number, c: number): number {
   const n = BigInt(a) * BigInt(b);
@@ -60,7 +63,7 @@ export function saleUnitsOf(
     for (const sub of matched) {
       if (holdingOf(sub) !== holding) continue;
       const date = sub.saleDate.getTime();
-      gainByDate.set(date, (gainByDate.get(date) ?? 0) + sub.perLotGain);
+      gainByDate.set(date, (gainByDate.get(date) ?? 0) + netLotGain(sub));
     }
     const gains = [...gainByDate].filter(([, g]) => g > 0).sort((a, b) => a[0] - b[0]);
     // 차익이 난 날이 없는데 소득이 있으면(매칭 밖 가산) 마지막 매도일에 둔다
