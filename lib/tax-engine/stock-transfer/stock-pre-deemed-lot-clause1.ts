@@ -326,7 +326,8 @@ export function settlePreDeemedLotExpenses(args: {
  * 종전 안분 비율은 sub-lot 총이익(양도가 − 취득가)이라 정산이 그룹마다 다르게 깎는 필요경비를 보지 않았다:
  *   · ① 채택 몫 = 개산공제(영 §163⑥4) — swap 이면 ① 몫 실비이고, 빠진 ① 환산 취득가액은 되더한다(법 §97②2호 단서)
  *   · 그 외 몫  = 양도 주식수 비례 실비(사용자 결정 A안)
- *   · 이월과세 증여자 자본적지출·증여세는 그 행의 순차익(`netLotGain`)에서 이미 뺐다(결정 Q-24)
+ *   · 이월과세 증여자 자본적지출·증여세는 그 행의 순차익(`netLotGain`)에서 이미 뺐다(결정 Q-24).
+ *     단기·장기 세율이 갈리는 혼합 종목은 그 외 몫 실비도 행에 양도가액 비율로 나눠 뺐다(`commonExpense` · 결정 Q-25)
  * 몫은 sub-lot 의 ① 채택 주식수(c)와 그 외 주식수(o)로 나눈다. moving_avg(풀)는 sub-lot 선택이 없어 매도 주식수 비례로 근사한다.
  *
  * 단기 그룹은 차손 sub-lot 까지 모은 순이익이다(음수 가능 — 영 §167의2① 통산은 `calcSplitModeTax`가 한다).
@@ -339,7 +340,8 @@ export function settledGroupGains(
   const summary = lotDetail.preDeemedClause1Summary;
   if (!summary || !(summary.clause1Shares > 0)) return undefined;
   const clause1Expense = settlement.swapApplied ? settlement.clause1SideActual : settlement.estimatedDeduction;
-  const commonExpenses = settlement.expenses - (lotDetail.carryoverDonorCapex ?? 0);
+  const inRows = lotDetail.matched.reduce((s, m) => s + (m.commonExpense ?? 0), 0);
+  const commonExpenses = settlement.expenses - (lotDetail.carryoverDonorCapex ?? 0) - inRows;
   const otherExpense = commonExpenses - clause1Expense;
   // ① 몫·그 외 몫 주식수는 정확 유리수 — moving_avg 풀 몫은 분수일 수 있다
   const clause1Shares = clause1SharesOf(summary);

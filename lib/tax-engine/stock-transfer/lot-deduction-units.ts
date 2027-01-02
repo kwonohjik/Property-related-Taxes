@@ -18,8 +18,9 @@ export interface SaleUnit {
   income: number;
 }
 
-/** 행 순차익 — 그 매수 건에 바로 딸린 필요경비(이월과세 증여자 자본적지출 · 증여세 상당액)를 뺀 차익 */
-export const netLotGain = (m: MatchedSubLot): number => m.perLotGain - (m.carryoverExpense?.deducted ?? 0);
+/** 행 순차익 — 그 매수 건에 바로 딸린 필요경비(이월과세 증여자 자본적지출 · 증여세 상당액)와 나눈 공통 필요경비를 뺀 차익 */
+export const netLotGain = (m: MatchedSubLot): number =>
+  m.perLotGain - (m.carryoverExpense?.deducted ?? 0) - (m.commonExpense ?? 0);
 
 /** floor(a × b ÷ c) — 음수에서도 아래로. c ≠ 0 */
 function floorMulDiv(a: number, b: number, c: number): number {
@@ -32,7 +33,7 @@ function floorMulDiv(a: number, b: number, c: number): number {
 /**
  * 종목 소득금액(필요경비 차감 후)을 단기·장기로 나눈다.
  * 두 군 차익의 부호가 같으면 차익 비율, 갈리면 손실 군은 총차손 그대로 두고 이익 군이 필요경비를 진다.
- * 공통 필요경비를 차익 비례로 나누는 것은 종전 방식이며 법령 근거는 확인 필요.
+ * 세율이 갈리는 혼합 종목은 공통 필요경비를 행에서 이미 뺐으므로(`commonExpense` · 결정 Q-25) 두 군의 합이 `income`과 같다.
  */
 export function splitIncomeByHolding(
   income: number,

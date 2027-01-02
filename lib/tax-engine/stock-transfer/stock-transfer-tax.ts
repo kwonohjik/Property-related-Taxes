@@ -53,7 +53,8 @@ import { resolvePreDeemedBasis } from "./stock-pre-deemed-acquisition";
 import { isPreDeemedPurchase } from "./stock-pre-deemed-acquisition";
 import { resolveStockExpenses } from "./stock-transfer-expenses";
 import { prepareSplitLots, type SplitPrepared } from "./stock-transfer-split-prepare";
-import { resolveSplitRateResult } from "./lot-allocation-tax";
+import { isShortTermRateSplit, resolveSplitRateResult } from "./lot-allocation-tax";
+import { withCommonExpenseSplit } from "./stock-common-expense-split";
 import { summarizeLotHolding } from "./lot-holding";
 import { buildExemptResult } from "./stock-transfer-exempt-result";
 import { applyExemptZeroing } from "./apply-exempt-zeroing";
@@ -122,7 +123,7 @@ export function calculateStockTransferTax(
       (list) => calculateStockTransferTaxInternal(list[0]).finalTax,
       (i) => stockCarryoverFigures(calculateStockTransferTaxInternal(i)),
     );
-    return calculateStockTransferTaxInternal(resolved);
+    return withCommonExpenseSplit([calculateStockTransferTaxInternal(resolved)])[0];
   };
   // §97의2④ 가업상속공제 자산 — 의제 취득가액은 이월과세 해소 **앞**에서 확정한다(본문 강제 · `stock-family-business.ts`).
   // 회원권 기준시가 산식은 그보다도 앞이다 — 증여자 기준시가를 이월과세 비교가 읽는다.
@@ -300,6 +301,7 @@ export function calculateStockTransferTaxInternal(rawInput: StockTransferInput):
   // STEP 4: 필요경비 → `stock-transfer-expenses.ts` (800줄 정책 분할)
   //   §97②2호 본문·단서 swap · 의제취득일 전 매수 lot ① 정산 · §97의2①2·3호를 그 파일이 가른다.
   // ──────────────────────────────────────────────────────────
+  const shortTermSplitsRate = isShortTermRateSplit(classification.taxCategory, input.isSmallMediumEnterprise);
   const {
     expenses,
     swapApplied,
@@ -325,6 +327,7 @@ export function calculateStockTransferTaxInternal(rawInput: StockTransferInput):
     estimatedDeduction,
     lotMatchingDetail,
     preDeemedLotDetails,
+    holdingSplitsRate: shortTermSplitsRate,
   });
   lotMatchingDetail = settledLotDetail;
   appliedRules.push(...expenseRulesDelta);
@@ -465,10 +468,6 @@ export function calculateStockTransferTaxInternal(rawInput: StockTransferInput):
   const holding = lotHolding ?? holdingResult;
 
   // 단기보유 판정 (비중소기업 대주주 1년 미만 → 30%)
-  const shortTermSplitsRate =
-    !input.isSmallMediumEnterprise &&
-    (classification.taxCategory === "listed_major" ||
-      classification.taxCategory === "unlisted_major");
   const isShortTermHolding =
     (lotHolding ? lotHolding.mix === "short" : holdingResult.isShortTerm) && shortTermSplitsRate;
 

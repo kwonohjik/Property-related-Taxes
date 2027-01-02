@@ -48,6 +48,7 @@ import { ForeignFxConversionCard } from "@/components/calc/results/ForeignFxConv
 import { FacilityRightValuationCard } from "@/components/calc/results/FacilityRightValuationCard";
 import { FacilityStdPriceCard } from "@/components/calc/results/FacilityStdPriceCard";
 import { StockCarryoverComparisonCard } from "@/components/calc/results/StockCarryoverComparisonCard";
+import { StockCommonExpenseSplitCard } from "@/components/calc/results/StockCommonExpenseSplitCard";
 import { FamilyBusinessImputedComparisonCard } from "@/components/calc/results/transfer/FamilyBusinessImputedComparisonCard";
 import { MajorShareholderResultCard } from "@/components/calc/results/StockMajorShareholderResultCard";
 import { PreDeemedAcquisitionResultCard } from "@/components/calc/results/PreDeemedAcquisitionResultCard";
@@ -560,6 +561,16 @@ export function StockTransferTaxResultView({
                 : "domestic"
           }
           foreignCarryover={item.foreignDetail?.carryover}
+          itemLabel={isMultiItem ? `종목 ${index + 1} (${taxCategoryLabel(item.taxCategory)})` : undefined}
+          hideGiftTaxCapNote={item.commonExpenseSplit !== undefined}
+        />
+      ))}
+
+      {/* 단기·장기 혼합 종목의 공통 필요경비를 나눈 기준 — 「확인 필요」가 있는 종목마다 */}
+      {(isMultiItem ? aggregate.items : [result]).map((item, index) => (
+        <StockCommonExpenseSplitCard
+          key={index}
+          result={item}
           itemLabel={isMultiItem ? `종목 ${index + 1} (${taxCategoryLabel(item.taxCategory)})` : undefined}
         />
       ))}
