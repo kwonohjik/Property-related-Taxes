@@ -29,7 +29,9 @@ import { calcConversionHoldingPct } from "./conversion-holding-pct";
 import { calcLongTermRate } from "./transfer-tax-mixed-use-inheritance";
 import { TRANSFER } from "./legal-codes";
 import type { LthdExclusionReason } from "./legal-codes/transfer";
-import { isNblLthdExclusionEra } from "./data/lthd-non-business-land-era";
+import { isNblLthdExclusionEra, nblLthdExclusionReasonOf } from "./data/lthd-non-business-land-era";
+import { isNbl2028Era } from "./data/nbl-surcharge-rate-history";
+import { hasPartialNonBusinessLand, partialNblIncome } from "./transfer-tax-split-part-seeds";
 import { table2ResidencePct } from "./data/lthd-table2-era";
 import { isLthdTable2SubjectAsset, resolveLthdTable2OneHouseAxis } from "./lthd-table2-subject";
 import {
@@ -166,12 +168,13 @@ export function calcLongTermHoldingDeduction(
    *    대상이 아니라 L-1에 걸리지 않으므로 순서가 결과를 바꾸지는 않지만, 두 배제가 같은 §95② 괄호
    *    축이라는 것을 코드 순서로 드러낸다.
    */
-  if (input.isNonBusinessLand && isNblLthdExclusionEra(input.transferDate)) {
+  // 2028.1.1. 이후의 토지·건물 분리 자산은 여기서 통째로 빼지 않는다 — 배제는 토지 파트뿐이다(건물은 비사업용 토지가 아니다 · 아래 split 분기).
+  if (input.isNonBusinessLand && isNblLthdExclusionEra(input.transferDate) && !(splitDetail && isNbl2028Era(input.transferDate))) {
     return {
       deduction: 0,
       rate: 0,
       holdingPeriod: { years: 0, months: 0 },
-      exclusionReason: "non_business_land_pre_2016",
+      exclusionReason: nblLthdExclusionReasonOf(input.transferDate),
     };
   }
 
@@ -471,8 +474,14 @@ export function calcLongTermHoldingDeduction(
         },
       };
     };
+    // 2028.1.1. 이후 비사업용 토지 분리 자산 — 토지 파트의 비사업용 몫은 공제 0(§95④3호). 배율 초과분을 따로 뗀 자산의 남은 토지는 비사업용이 아니다.
+    const landNblExcluded = input.isNonBusinessLand === true && isNbl2028Era(input.transferDate) && !splitDetail.nonBusinessLandPart;
+    const landNblPartial = landNblExcluded && hasPartialNonBusinessLand(input);
     const landResolved = resolveLandRate(landResidenceYears);
-    const landRate = landResolved.rate;
+    const landRate = landNblExcluded && !landNblPartial ? 0 : landResolved.rate;
+    const landDeductibleGain = landNblPartial && landTaxableGain > 0
+      ? landTaxableGain - partialNblIncome(landTaxableGain, input.nonBusinessLandAreaRatio!, input.nonBusinessLandPartShare)
+      : landTaxableGain;
     const landAppurtenantLthd = landResolved.appurtenantLthd;
     const buildingRate = ownsBuilding ? rateForYears(splitDetail.building.holdingYears) : 0;
     // F-1 (2026-10-07): D10-06이 이 분기를 빠뜨렸다 — `landRate`는 표2에서 보유분+거주분을 double로 더한
@@ -480,7 +489,7 @@ export function calcLongTermHoldingDeduction(
     // 토지·건물 공제율이 같으면 합계 × 율 — 절사 잔액은 건물이 받는다(`lthd-same-piece.ts`). 소유하지 않는 파트는 0이라 영향이 없다.
     // 배율 초과 부수토지 파트(아래 `nb`)는 묶지 않는다 — §104①8호로 따로 과세되는 몫이라 토지·건물 잔액을 옮기지 않는다.
     const [landGeneralDed, buildingGeneralDed] = lthdOfSamePieceParts([
-      { taxableGain: ownsLand ? landTaxableGain : 0, rate: landRate },
+      { taxableGain: ownsLand ? landDeductibleGain : 0, rate: landRate },
       { taxableGain: ownsBuilding ? buildingTaxableGain : 0, rate: buildingRate },
     ]);
 
@@ -542,7 +551,9 @@ export function calcLongTermHoldingDeduction(
       calcLongTermRate(years, 0, useTable2, false, input.transferDate);
     if (ownsLand) {
       // 통칙으로 표1이 이긴 토지 파트는 전부 보유분(거주분 0), 표2가 이긴 파트의 보유분은 **건물 보유연수** 기준이다.
-      const landHoldOnlyRate = !landAppurtenantLthd
+      const landHoldOnlyRate = landRate === 0 && landNblExcluded
+        ? 0
+        : !landAppurtenantLthd
         ? holdOnlyRate(splitDetail.land.holdingYears)
         : landAppurtenantLthd.table1Applied
           ? landRate

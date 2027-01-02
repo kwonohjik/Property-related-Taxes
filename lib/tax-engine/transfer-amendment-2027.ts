@@ -151,7 +151,6 @@ export function amendment2027NoticesForTransfer(input: TransferTaxInput, r: Tran
       (splitNbl !== undefined && !splitNbl.deemedBusiness) ||
       r.commercialNblPart !== undefined ||
       (r.nonBusinessLandJudgmentDetail?.isNonBusinessLand ?? input.isNonBusinessLand),
-    isNonBusinessLandRateExcluded: r.nblSurchargeExcluded === true,
     isUnregistered: input.isUnregistered === true,
     residenceMonths: input.residencePeriodMonths,
     totalTransferPrice: input.totalPropertyTransferPrice ?? input.transferPrice,

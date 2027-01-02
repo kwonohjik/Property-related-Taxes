@@ -1,7 +1,7 @@
 /**
  * anchor: §104①9호 주식(비사업용 토지 과다보유 법인)의 지방소득세 = 지방세법 §103의3① 세율 (PR-3)
  *
- * 국세 9호 표가 기본 +20%p로 오르는 2028년 개정을 흉내 내 **국세 표만** 바꾼다. 지방세법은 그대로이므로 과세표준이 같으면
+ * 국세 9호 표가 기본 +20%p로 오르는 2028년 개정을 흉내 내 **국세 표만** 바꾼다(2028.1.1. 이후는 엔진이 양도일로 +20%p를 쓰므로 2027년 양도에 주입한다 — 2028년 실제 값은 `nbl-2028-rate-and-lthd-exclusion.anchor.test.ts`). 지방세법은 그대로이므로 과세표준이 같으면
  * 지방소득세는 바꾸기 전과 같아야 한다. 절대값은 과세표준에서 손으로 계산했다.
  */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -13,13 +13,13 @@ import { passingBlockShareholderGate } from "./_block-shareholder-fixture";
 
 const asset = (gain: number, o: Partial<StockTransferInput> = {}): StockTransferInput => ({
   marketType: "other_asset", isMajorShareholder: false, selfShareRatio: 0, selfMarketCap: 0, isLargestShareholderGroup: false,
-  combinedShareRatio: 0, combinedMarketCap: 0, priorYearEndDate: new Date("2027-12-31"), ...passingBlockShareholderGate(new Date("2028-06-01")),
+  combinedShareRatio: 0, combinedMarketCap: 0, priorYearEndDate: new Date("2026-12-31"), ...passingBlockShareholderGate(new Date("2027-06-01")),
   isHeavyRealEstateForRate: false, isHeavyRealEstateForValuation: false, isSmallMediumEnterprise: false, isMidsizeEnterprise: false,
   isListedSmallShareholder: false, isVentureCompany: false, isKOTCTrading: false, acquisitionDate: new Date("2020-01-01"),
-  transferDate: new Date("2028-06-01"), shareCount: 100, totalIssuedShares: 1_000_000, acquisitionCause: "purchase", transferPriceMode: "actual",
+  transferDate: new Date("2027-06-01"), shareCount: 100, totalIssuedShares: 1_000_000, acquisitionCause: "purchase", transferPriceMode: "actual",
   perShareTransferPrice: gain / 100 + 10_000, acquisitionMode: "actual", perShareAcquisitionPrice: 10_000, acquiredBeforeListing: false,
   tradingHaltAtTransfer: false, bookLost: false, expenseMode: "actual", actualExpenses: 0, filingType: "preliminary",
-  filingDate: new Date("2028-08-31"), isElectronicFiling: false, filingViolation: "none", isFraudulent: false, isInternationalTransaction: false,
+  filingDate: new Date("2027-08-31"), isElectronicFiling: false, filingViolation: "none", isFraudulent: false, isInternationalTransaction: false,
   realEstateGroupBasicDeductionUsed: 0, ...o,
 });
 const nbl = (gain: number, o: Partial<StockTransferInput> = {}) => asset(gain, { nblRatioOfCorpAssets: 0.6, ...o });

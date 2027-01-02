@@ -366,7 +366,7 @@ export function runCommercialAppurtenantLandStep(
     context: "상업용건물",
   });
   if (warnings) {
-    for (const n of buildingExcessDeemNotices(outcome, judged.expropriationDeemed?.suppressedArea)) if (!warnings.includes(n)) warnings.push(n);
+    for (const n of buildingExcessDeemNotices(outcome, judged.expropriationDeemed?.suppressedArea, workingInput.transferDate)) if (!warnings.includes(n)) warnings.push(n);
   }
 
   if (judged.nonBusinessArea <= 0) return workingInput;

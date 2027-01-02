@@ -13,6 +13,7 @@
  *     ⚠️ **재수출하지 않는다** — 그쪽이 `calcTax`를 쓰므로 되받으면 순환이 된다.
  */
 
+import { nblSurchargeRateFor } from "./data/nbl-surcharge-rate-history";
 import { applyRate, calculateHoldingPeriod } from "./tax-utils";
 import {
   appurtenantCardFollowsSurchargeRate,
@@ -313,7 +314,7 @@ export function calcTax(
       : nblTransferDeferred
         ? "transfer_deferral"
         : undefined;
-    const additionalRate = nblCrisisExcluded ? 0 : isLocal ? LOCAL_NON_BUSINESS_ADDON_RATE : surchargeRates.non_business_land.additionalRate;
+    const additionalRate = nblCrisisExcluded ? 0 : isLocal ? LOCAL_NON_BUSINESS_ADDON_RATE : nblSurchargeRateFor(input.transferDate, surchargeRates.non_business_land.additionalRate);
     // 단일 필지 기준면적 초과분 부분 면적안분(목장 §168의10③·기타토지 §168의11①) — 중과분(+10%p)만 비사업용 면적비율로 안분(누진 기본세액은 전체 taxBase). 연접 다필지(§168의11⑤)·복합용도(§168의11⑥) 미구현
     const ratio = input.nonBusinessLandAreaRatio ?? 1;
     const { progressiveTax, baseRate, deduction } = computeBracketBreakdown(taxBase, brackets);

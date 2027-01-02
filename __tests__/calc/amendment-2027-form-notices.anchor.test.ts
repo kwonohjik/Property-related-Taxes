@@ -111,7 +111,7 @@ describe("주택이 아닌 자산 · 감면", () => {
   });
   it("비사업용 토지 표지는 2028년부터 · 정밀판정 중이면 결과 화면에 맡긴다", () => {
     expect(ids(land("2027-12-31", { isNonBusinessLand: true }))).toEqual([]);
-    expect(ids(land("2028-01-01", { isNonBusinessLand: true }))).toEqual(["non_business_land"]);
+    expect(ids(land("2028-01-01", { isNonBusinessLand: true }))).toEqual(["nbl_designated_area"]);
     expect(ids(land("2028-01-01", { isNonBusinessLand: true, nblUseDetailedJudgment: true }))).toEqual([]);
   });
   it("세액감면 · §97의3은 고지하고 차감형(§99의3)은 고지하지 않는다", () => {
@@ -137,7 +137,7 @@ describe("주택이 아닌 자산 · 감면", () => {
       asset: { actualSalePrice: "2000000000" },
       more: [{ assetKind: "land", isNonBusinessLand: true, actualSalePrice: "300000000" }, { assetKind: "land", isNonBusinessLand: true, actualSalePrice: "300000000" }],
     });
-    expect(ids(f)).toEqual(["long_residence_deduction", "non_business_land"]);
+    expect(ids(f)).toEqual(["long_residence_deduction", "nbl_designated_area"]);
   });
   it("양도일이 비었거나 국외 부동산이면 없다", () => {
     expect(ids(form(""))).toEqual([]);

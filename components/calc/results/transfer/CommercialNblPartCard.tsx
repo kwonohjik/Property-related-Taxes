@@ -7,12 +7,14 @@
  * 초과 비율은 건물분이 아니라 토지분 양도차익에만 곱하고, 건물분에는 +10%p가 붙지 않는다는 사실을 보인다.
  * 토지·건물 가액 구분은 법 §100② · 영 §166⑥(양도 당시·취득 당시 기준시가 비율)이다.
  */
+import { nblSurchargeText } from "@/lib/tax-engine/data/nbl-surcharge-rate-history";
 import type { CommercialNblPartEcho } from "@/lib/tax-engine/types/commercial-appurtenant.types";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 
 const f = (n: number) => n.toLocaleString("ko-KR");
 
-export function CommercialNblPartCard({ part }: { part: CommercialNblPartEcho }) {
+export function CommercialNblPartCard({ part, transferDate }: { part: CommercialNblPartEcho; transferDate?: string }) {
+  const addon = nblSurchargeText(transferDate);
   const excessPct = part.totalLandArea100 > 0 ? (part.excessArea100 / part.totalLandArea100) * 100 : 0;
   const share = part.injected.nonBusinessLandPartShare;
   const rows: { label: string; land: number; building: number }[] = [
@@ -45,16 +47,16 @@ export function CommercialNblPartCard({ part }: { part: CommercialNblPartEcho })
           <span className="font-mono tabular-nums text-right font-semibold" data-testid="cb-nbl-part-nbl-gain">{f(part.nonBusinessGain)}</span>
           {share && (
             <>
-              <span className="text-muted-foreground">자산 양도차익 {f(part.totalGain)} 중 비사업용 파트 몫 (§104①8호 +10%p 적용 범위)</span>
+              <span className="text-muted-foreground">자산 양도차익 {f(part.totalGain)} 중 비사업용 파트 몫 (§104①8호 {addon} 적용 범위)</span>
               <span className="font-mono tabular-nums text-right">{((share.numerator / share.denominator) * 100).toFixed(2)}%</span>
             </>
           )}
         </div>
         <p className="text-caption mt-1.5 leading-snug text-muted-foreground">
           {part.applied
-            ? "건물분과 기준면적 이내 토지분은 비사업용 토지가 아니므로 +10%p가 붙지 않습니다 (소득세법 §104의3①, §104⑤ 후단 — 각각 별개의 자산으로 산출세액 계산)."
+            ? `건물분과 기준면적 이내 토지분은 비사업용 토지가 아니므로 ${addon}가 붙지 않습니다 (소득세법 §104의3①, §104⑤ 후단 — 각각 별개의 자산으로 산출세액 계산).`
             : "비사업용 파트에 양도소득이 없어(토지분 양도차손 등) 중과하지 않았습니다."}
-          {" "}2016.1.1. 전 양도분의 비사업용 장기보유특별공제 배제(구 「소득세법」 §95②)와 2016년 양도분의 2016.1.1. 기산(§95④ 단서)은 비사업용 파트에만 걸리고, 건물분·기준면적 이내 토지분은 취득일 기산 표1 공제를 받습니다.
+          {" "}2016.1.1. 전 양도분의 비사업용 장기보유특별공제 배제(구 「소득세법」 §95②)와 2016년 양도분의 2016.1.1. 기산(§95④ 단서)은 비사업용 파트에만 걸리고, 건물분·기준면적 이내 토지분은 취득일 기산 표1 공제를 받습니다. 2028.1.1. 이후 양도분의 배제(§95④3호)도 비사업용 파트에만 걸립니다.
         </p>
       </ToneCard>
     </div>

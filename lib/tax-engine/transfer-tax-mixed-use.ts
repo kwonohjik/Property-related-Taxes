@@ -415,7 +415,7 @@ function calcMixedUseCore(
     warnings.push(mixedUseExtensionLandNotice({ area: housingPart.extensionLandPart, housingGain: housingPart.extensionLandPart.gain, commercialGain: commercialAsHouse?.part.extensionLandGain }));
   }
   if (commercialAsHouse && oh17Dong) {
-    warnings.push(...mixedOh17DongNotices(asset, nblBasis, siteJudgement.site !== undefined, laterLandExclusionCause));
+    warnings.push(...mixedOh17DongNotices(asset, nblBasis, siteJudgement.site !== undefined, laterLandExclusionCause, transferDate));
   } else if (commercialAsHouse) {
     warnings.push(
       `주택 연면적(${asset.residentialFloorArea}㎡)이 주택 외 연면적(${asset.nonResidentialFloorArea}㎡)보다 커 ` +
@@ -434,7 +434,7 @@ function calcMixedUseCore(
         )
       : siteJudgement.site
         ? mixedCommercialSiteNotice(siteEcho ?? siteJudgement.site.echo)
-        : (siteJudgement.notice ?? mixedCommercialLandUnjudgedNotice(derived.commercialLandArea));
+        : (siteJudgement.notice ?? mixedCommercialLandUnjudgedNotice(derived.commercialLandArea, transferDate));
   if (landNotice) warnings.push(landNotice);
 
   steps.push(buildHousingStep(housingPart, apportionment));
@@ -448,6 +448,7 @@ function calcMixedUseCore(
     housingGainSplit.landHoldingYears,
     isUnregistered,
     {
+      transferDate,
       additionalTransferredGain: commercialAsHouse?.nonBusinessTransferredGain ?? unitCarve?.carvedGain ?? siteCarve?.carvedGain ?? 0,
       rate: nblRate,
       ...(siteCarve && siteJudgement.site
@@ -465,7 +466,7 @@ function calcMixedUseCore(
     },
   );
   if (nonBusinessLandPart) {
-    steps.push(buildNonBusinessStep(nonBusinessLandPart, excessResult, derived));
+    steps.push(buildNonBusinessStep(nonBusinessLandPart, excessResult, derived, transferDate));
     warnings.push(...mixedNblDeemNotices(asset, transferDate));
   }
 
@@ -567,7 +568,7 @@ function calcMixedUseCore(
       ),
     );
   }
-  steps.push(buildTotalStep(total));
+  steps.push(buildTotalStep(total, transferDate));
   if (bg && bgApplied) {
     warnings.push(...bgApplied.notices, ...[mixedBurdenedGiftSurchargeNotice(bg, surchargeApplication, transferDate, multiHouseSurcharge?.surchargeSuspensionBasis)].filter((n): n is string => !!n));
   }

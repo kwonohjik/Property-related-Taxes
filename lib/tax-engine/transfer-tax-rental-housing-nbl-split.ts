@@ -3,6 +3,8 @@
  *
  * `transfer-tax-rental-housing-step.ts` 800줄 정책 분리 — 로직은 그대로 옮겼다. 순수 함수(DB 호출 없음).
  */
+import { excludesExcessLandLthd } from "./data/nbl-surcharge-rate-history";
+import { LTHD_EXCLUSION_LABEL } from "./legal-codes/transfer-lthd-exclusion";
 import { applyRate, calculateHoldingPeriod, calculateProgressiveTax } from "./tax-utils";
 import { houseJudgmentView } from "./house-judgment-view";
 import { applyFairMarketRatio } from "./tax-utils";
@@ -81,7 +83,8 @@ export function splitAppurtenantExcess(
   if (gain === 0) return null;
 
   const holdingYears = splitDetail.land.holdingYears;
-  const longTermRate = calcTable1Rate(holdingYears, input.transferDate);
+  const lthdExcluded = excludesExcessLandLthd(input.transferDate, excess.deemedBusiness); // 2028.1.1. 이후 §95④3호
+  const longTermRate = lthdExcluded ? 0 : calcTable1Rate(holdingYears, input.transferDate);
   const longTermDeduction = applyRate(Math.max(0, gain), longTermRate);
 
   return {
@@ -102,8 +105,10 @@ export function splitAppurtenantExcess(
         `${excess.limitArea.toFixed(2)}㎡)는 ` +
         (excess.deemedBusiness ? `비사업용 토지로 보지 않는 토지(${excess.deemedBusiness.legalBasis}) — ` : "「소득세법」 제104조의3 제1항 제5호의 비사업용 토지 — ") +
         `§155⑳ 특례(§154① 적용 의제)의 대상이 아니므로 양도차익 ${gain.toLocaleString("ko-KR")}을 ` +
-        `분리해 전액 과세 (장기보유특별공제는 §95② 표1 ${Math.round(longTermRate * 100)}% ` +
-        `${longTermDeduction.toLocaleString("ko-KR")})`,
+        `분리해 전액 과세 (` +
+        (lthdExcluded
+          ? `${LTHD_EXCLUSION_LABEL.non_business_land_2028})`
+          : `장기보유특별공제는 §95② 표1 ${Math.round(longTermRate * 100)}% ${longTermDeduction.toLocaleString("ko-KR")})`),
       amount: gain - longTermDeduction,
       legalBasis: NBL.MAIN,
     },

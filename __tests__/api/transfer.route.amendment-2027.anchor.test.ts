@@ -61,7 +61,7 @@ describe("계산 기준 표지와 고지", () => {
     const d = await calc("2028-06-01", asset(1, { ...LAND, isNonBusinessLand: true }));
     expect(d.mode).toBe("single");
     expect(d.lawRevisionLevel).toBe(CURRENT_LAW_REVISION_LEVEL);
-    expect(ids(d.result)).toEqual(["non_business_land"]);
+    expect(ids(d.result)).toEqual(["nbl_designated_area"]);
   });
   it("일반건물 — 토지 파트가 있어도 2026-12-01·2027년 고지 없음, 비사업용 아님 2028년도 없음", async () => {
     for (const td of ["2026-12-01", "2027-06-01", "2028-06-01"]) {
@@ -93,6 +93,6 @@ describe("계산 기준 표지와 고지", () => {
     const body = buildTransferTaxRequestBody(form("2028-06-01", [asset(1, { ...LAND, isNonBusinessLand: true })])) as Record<string, unknown>;
     const d = await post(MULTI, { taxYear: 2028, annualBasicDeductionUsed: 0, basicDeductionAllocation: "EARLIEST_TRANSFER", properties: [{ propertyId: "p1", propertyLabel: "양도 1번", ...body }] });
     expect(d.lawRevisionLevel).toBe(CURRENT_LAW_REVISION_LEVEL);
-    expect(ids(d)).toEqual(["non_business_land"]);
+    expect(ids(d)).toEqual(["nbl_designated_area"]);
   });
 });

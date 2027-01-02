@@ -177,7 +177,7 @@ describe("비사업용 토지 판정", () => {
     expect(before.judgment.isNonBusinessLand).toBe(true);
     expect("lawChangeNotices" in before).toBe(false);
     const after = await judge("G1-vacant", "2028-01-01");
-    expect(ids(after)).toEqual(["non_business_land"]);
+    expect(ids(after)).toEqual(["nbl_designated_area"]);
     const { container } = render(<NblJudgmentResultView result={after} form={createInitialNblJudgmentForm()} />);
     expect(noticeLines(container)).toHaveLength(1);
   });
@@ -195,15 +195,16 @@ describe("§104⑤ 크로스 합산", () => {
   });
   const cross = (taxYear: number, c8: number, c9: number) => call(POST_CROSS, { taxYear, realEstate: side(c8), otherAsset: side(c9) });
 
-  it("과세연도 2028년 이후이고 8호·9호 과세표준이 있을 때만 — 세액은 연도와 무관하게 같다", async () => {
+  it("과세연도 2028년 이후이고 8호·9호 과세표준이 있을 때만 — 8호·9호 세율은 2028부터 +20%p", async () => {
     const y2027 = await cross(2027, 243_500_000, 243_500_000);
     const y2028 = await cross(2028, 243_500_000, 243_500_000);
     expect("lawChangeNotices" in y2027).toBe(false);
     expect("lawChangeNotices" in (await cross(2028, 0, 0))).toBe(false);
-    expect(y2028.lawChangeNotices.map((n: J) => n.label)).toEqual(["비사업용 토지 가산율 20%p·공제 배제", "비사업용 토지 과다보유 법인 주식 가산율 20%p"]);
+    expect(y2028.lawChangeNotices.map((n: J) => n.label)).toEqual(["지정지역 비사업용 토지 추가 세율"]);
     expect((await cross(2028, 243_500_000, 0)).lawChangeNotices).toHaveLength(1);
-    expect((await cross(2028, 0, 243_500_000)).lawChangeNotices[0].label).toContain("법인 주식");
-    expect(y2028.calculatedTax).toBe(y2027.calculatedTax);
+    expect("lawChangeNotices" in (await cross(2028, 0, 243_500_000))).toBe(false);
+    // 1호 합산 134,060,000 + 8·9호 4억8,700만 × 50%(2027) / 60%(2028) − 25,940,000
+    expect([y2027.calculatedTax, y2028.calculatedTax]).toEqual([351_620_000, 400_320_000]);
   });
   it("편입한 부동산 결과의 고지를 잇되 같은 항목은 한 번만 그린다", async () => {
     const result = await cross(2028, 243_500_000, 0);

@@ -47,6 +47,7 @@ import type {
 } from "./types/transfer-mixed-use.types";
 import type { TaxBracket } from "./types";
 import { LOCAL_NON_BUSINESS_ADDON_RATE } from "./data/local-surcharge-rate-history";
+import { excludesExcessLandLthd, nblSurchargeRateFor } from "./data/nbl-surcharge-rate-history";
 import { localIncomeTaxDetailEcho, localReducibleAmount, resolveLocalIncomeTax } from "./transfer-local-income-tax";
 import { MIXED_NBL_ADDITIONAL_RATE, type MixedNblRate } from "./transfer-tax-mixed-use-nbl-rate";
 
@@ -60,6 +61,8 @@ export function buildNonBusinessPart(
   /** §95② 미등기양도자산 장기보유특별공제 배제. */
   isUnregistered = false,
   opts: {
+    /** 양도일 — 2028.1.1. 이후는 공제 배제(§95④3호) · 가산율 +20%p */
+    transferDate: Date;
     /**
      * OH-17 — §154③ 본문(건물 전부 주택)이면 **상가 부수토지분의 배율 초과 양도차익**도 비사업용 토지로
      * 옮겨 온다(토지 전부가 주택 부수토지라 배율 한도가 토지 전체에 걸린다). 단서 경로는 0.
@@ -71,14 +74,14 @@ export function buildNonBusinessPart(
     excessBasis?: NonNullable<MixedUseNonBusinessLandPart["excessBasis"]>;
     /** 상가 부수토지의 기준면적 판정 echo(옮긴 몫 = `additionalTransferredGain`) — 주택 배율 초과분이 없어도 이 판정만으로 파트가 생긴다. */
     commercialSite?: NonNullable<MixedUseNonBusinessLandPart["commercialSite"]>;
-  } = {},
+  },
 ): MixedUseNonBusinessLandPart | null {
   if (excessResult.excessArea <= 0 && !opts.commercialSite) return null;
 
   const additionalTransferredGain = opts.additionalTransferredGain ?? 0;
-  const rate = opts.rate ?? { additionalRate: MIXED_NBL_ADDITIONAL_RATE };
+  const rate = opts.rate ?? { additionalRate: nblSurchargeRateFor(opts.transferDate, MIXED_NBL_ADDITIONAL_RATE) };
   const transferredGain = housingPart.nonBusinessTransferredGain + additionalTransferredGain;
-  const deductionRate = calcLongTermRate(landHoldingYears, 0, false, isUnregistered);
+  const deductionRate = excludesExcessLandLthd(opts.transferDate, rate.deemedBusiness) ? 0 : calcLongTermRate(landHoldingYears, 0, false, isUnregistered);
   const longTermDeductionAmount = applyFairMarketRatio(Math.max(transferredGain, 0), deductionRate);
 
   return {

@@ -15,11 +15,12 @@
  * 상가분 부수토지는 읽지 않는다(Q-8 (가) — 해석례 확보가 착수 조건).
  */
 import { isCrisisAcqExempt } from "./legal-codes";
+import { nblSurchargeRateFor } from "./data/nbl-surcharge-rate-history";
 import { housingExcessDeemNotices, housingExcessDeemedBusiness, type HousingFacts } from "./appurtenant-excess-deeming";
 import type { DeemedBusinessExcess } from "./types/transfer-split-gain.types";
 import type { MixedUseAssetInput } from "./types/transfer-mixed-use.types";
 
-/** 「소득세법」 §104①8호 비사업용 토지 가산율(+10%p) — 겸용 파트의 기본값. */
+/** 「소득세법」 §104①8호 비사업용 토지 가산율 — 2028.1.1. 전 양도의 겸용 파트 값(+10%p). 이후 양도는 `nblSurchargeRateFor`. */
 export const MIXED_NBL_ADDITIONAL_RATE = 0.10;
 
 export interface MixedNblRate {
@@ -52,7 +53,7 @@ export function resolveMixedNblRate(asset: MixedUseAssetInput, transferDate: Dat
   if (deemedBusiness) return { additionalRate: 0, deemedBusiness };
   return isCrisisAcqExempt(asset.landAcquisitionDate)
     ? { additionalRate: 0, surchargeExcludedBy: "crisis_acquisition" }
-    : { additionalRate: MIXED_NBL_ADDITIONAL_RATE };
+    : { additionalRate: nblSurchargeRateFor(transferDate, MIXED_NBL_ADDITIONAL_RATE) };
 }
 
 /** 초과분 파트가 있을 때의 의제 고지 — 수용인데 고시일이 없으면 «확인 필요», 의제 성립이면 근거, 유예를 입력했으나 기간기준 미충족이면 그 사실. */

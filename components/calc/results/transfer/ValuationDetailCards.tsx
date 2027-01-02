@@ -178,7 +178,7 @@ export function ValuationDetailCards({
           swapDirectSide={result.filingDisplay?.swapApplied ? result.necessaryExpense : undefined}
         />
       )}
-      {result.commercialNblPart && <CommercialNblPartCard part={result.commercialNblPart} />}
+      {result.commercialNblPart && <CommercialNblPartCard part={result.commercialNblPart} transferDate={transferDate} />}
       {result.rentalHousingExceptionDetail && (
         <RentalHousingExceptionDetailCard detail={result.rentalHousingExceptionDetail} />
       )}
@@ -219,6 +219,7 @@ export function ValuationDetailCards({
       )}
       {result.splitDetail && (
         <SplitGainDetailSection
+          transferDate={transferDate}
           splitDetail={result.splitDetail}
           assetKind={assetKind}
           {...(exemptionNote ? { exemptionNote } : {})}

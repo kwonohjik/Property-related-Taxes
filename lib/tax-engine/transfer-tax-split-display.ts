@@ -13,6 +13,7 @@
  *
  * 설계: docs/02-design/features/transfer-split-acq-result-display.engine.design.md §4
  */
+import { LTHD_EXCLUSION_LABEL } from "./legal-codes/transfer-lthd-exclusion";
 import { applyFairMarketRatio } from "./tax-utils";
 import { applyRateFraction } from "./tax-utils";
 import { lthdRemainderText } from "./lthd-same-piece";
@@ -546,6 +547,7 @@ function unsold982Reason(p: SplitPartResult): string {
 function partReason(p: SplitPartResult, a: SplitLthdDisplayArgs): string {
   const years = p.holdingYears;
   if (years < 3) return `보유 ${years}년 — 3년 미만은 공제 없음`;
+  if (p.longTermRate === 0) return LTHD_EXCLUSION_LABEL.non_business_land_2028; // 3년 이상 분리 파트의 0%는 §95④3호 배제뿐이다
   const total = pct(p.longTermRate);
   if (p.unsold982Lthd) return unsold982Reason(p);
   if (p.appurtenantLthd) return `${appurtenantCandidates(p, p.appurtenantLthd)} ${total}%`;
@@ -557,6 +559,8 @@ function partReason(p: SplitPartResult, a: SplitLthdDisplayArgs): string {
 }
 
 function nbReason(years: number, rate: number): string {
+  // 3년 이상인데 0%인 배율 초과분은 2028.1.1. 이후 §95④3호 배제다.
+  if (years >= 3 && rate === 0) return LTHD_EXCLUSION_LABEL.non_business_land_2028;
   return `표1 보유 ${years}년×2% = ${pct(rate)}%, 30% 한도`;
 }
 

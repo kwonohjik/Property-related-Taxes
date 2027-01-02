@@ -16,6 +16,8 @@
  * 토지·건물 파트마다 자기 보유연수의 공제율을 곱하고 각각 절사한다 — 함께 양도 파트 카드(카드마다 일반 엔진)와 원 단위로 같다.
  * §97의3·§97의4와의 병용은 조특법 §127⑦로 ⑤·⑧·⑫가 막는다.
  */
+import { excludesExcessLandLthd } from "./data/nbl-surcharge-rate-history";
+import { resolveMixedNblRate } from "./transfer-tax-mixed-use-nbl-rate";
 import { table2HoldingRateAt } from "./data/lthd-table2-era";
 import { applyRate } from "./tax-utils";
 import { resolveIncomeDeduction } from "./transfer-reductions/income-deduction-router";
@@ -64,7 +66,7 @@ export function applyMixedUnsold982(args: {
   // 배율 초과분(비사업용 토지 파트)은 표1이다 — §98의2 공제율과 다를 때만 확인을 안내한다(일반 주택 `transfer-tax-lthd-982-step.ts`와 같은 문구).
   const landYears = partLthd.land.holdingYears ?? 0;
   const excessNotices =
-    detail?.isEligible && housingPart.nonBusinessTransferredGain > 0 && exceedsRate(table2HoldingRateAt(transferDate, landYears), calcLongTermRate(landYears, 0, false, false, transferDate))
+    detail?.isEligible && housingPart.nonBusinessTransferredGain > 0 && !excludesExcessLandLthd(transferDate, resolveMixedNblRate(asset, transferDate).deemedBusiness) && exceedsRate(table2HoldingRateAt(transferDate, landYears), calcLongTermRate(landYears, 0, false, false, transferDate))
       ? [UNSOLD982_EXCESS_LAND_NOTICE]
       : [];
   if (Math.max(partLthd.land.taxableGain, 0) + Math.max(partLthd.building.taxableGain, 0) <= 0) return { housingPart, notices: excessNotices };

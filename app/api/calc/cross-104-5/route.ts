@@ -15,6 +15,7 @@
  * §104①8호·9호 표는 **기본표에서 `rate`만 +10%p**(deduction 동일 — 수학적 필연)이므로
  * DB 기본표에서 **파생**한다. 상수를 따로 두면 연도 드리프트가 생긴다.
  */
+import { nblSurchargeRateFor } from "@/lib/tax-engine/data/nbl-surcharge-rate-history";
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { checkRateLimit, getClientIp, shouldBypassRateLimit } from "@/lib/api/rate-limit";
@@ -43,13 +44,15 @@ const bodySchema = z.object({
   otherAsset: sideSchema,
 });
 
-/** §104①8호·9호 표 = 기본표 `rate` +10%p (deduction 동일). 부동소수 오염 회피로 정수 경유. */
+/** §104①8호·9호 표 = 기본표 `rate` +10%p(2028.1.1. 이후 +20%p · deduction 동일). 부동소수 오염 회피로 정수 경유. */
 function deriveNbl89Brackets(
   basic: readonly { max?: number | null; rate: number; deduction: number }[],
+  rateDate: Date,
 ) {
+  const addonPct = Math.round(nblSurchargeRateFor(rateDate) * 100);
   return basic.map((b) => ({
     max: b.max,
-    rate: Math.round(b.rate * 100 + 10) / 100,
+    rate: Math.round(b.rate * 100 + addonPct) / 100,
     deduction: b.deduction,
   }));
 }
@@ -146,7 +149,7 @@ export async function POST(request: NextRequest) {
       realEstate: realEstate as CrossSide,
       otherAsset: otherAsset as CrossSide,
       basicBrackets,
-      nbl89Brackets: deriveNbl89Brackets(basicBrackets),
+      nbl89Brackets: deriveNbl89Brackets(basicBrackets, rateDate),
       taxYear,
     });
 

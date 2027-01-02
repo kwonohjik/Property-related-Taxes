@@ -109,7 +109,7 @@ export function SingleDetailCards({
       )}
 
       {/* ⑦ 상업용건물 부수토지 초과분 — 비사업용 파트(토지분 양도차익 × 초과 면적 비율) 산출근거 (NBL2611-V5-BX01) */}
-      {result.commercialNblPart && <CommercialNblPartCard part={result.commercialNblPart} />}
+      {result.commercialNblPart && <CommercialNblPartCard part={result.commercialNblPart} transferDate={formData?.transferDate} />}
 
       {/* ⑦ 부담부증여 상증법 평가 명세 + Phase 2 증여세 (sibling 카드) */}
       {/* F-2 (2026-05-12): result.warnings 직접 연결 (케이스 12 다주택 중과 안내 등) */}

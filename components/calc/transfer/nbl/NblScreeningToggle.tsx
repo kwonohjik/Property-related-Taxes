@@ -9,6 +9,7 @@
  *
  * 토글 해제는 정밀판정도 끈다(주 자산과 같은 규칙) — 정밀판정만 켜진 채 표지가 꺼진 상태를 만들지 않는다.
  */
+import { nblSurchargeText } from "@/lib/tax-engine/data/nbl-surcharge-rate-history";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { NblDesignatedAreaQuestion } from "@/components/calc/transfer/nbl/NblDesignatedAreaQuestion";
@@ -35,7 +36,7 @@ export function NblScreeningToggle({ asset, onChange, transferDate, idSuffix }: 
         })
       }
       title="비사업용 토지 여부 검토"
-      description="해당 시 기본세율 +10%p 중과 대상"
+      description={`해당 시 기본세율 ${nblSurchargeText(transferDate)} 중과 대상`}
       tone="rose"
     >
       {/* P3: 재촌 요건 안내 */}
@@ -70,7 +71,7 @@ export function NblScreeningToggle({ asset, onChange, transferDate, idSuffix }: 
             {
               value: "completed",
               label: "이미 비사업용으로 판정 완료",
-              description: "바로 +10%p 중과세 적용",
+              description: `바로 ${nblSurchargeText(transferDate)} 중과세 적용`,
             },
             {
               value: "detailed",
