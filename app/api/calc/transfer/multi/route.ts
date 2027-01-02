@@ -269,7 +269,7 @@ export async function POST(request: NextRequest) {
        * 기본공제 배분 순서는 §103②이 「먼저 양도한 자산부터 순서대로」로 **명문화**했다.
        * 같은 날 양도한 건끼리는 공제로 세액이 가장 많이 줄어드는 건부터다(재일46014-1685) — 입력 순서와 무관하다.
        */
-      /** 예정신고 값을 가산세 입력에 주입한 자산 — 같은 날 순서 선택과 2차 계산이 같은 주입을 쓴다. */
+      /** 예정신고 값을 가산세 입력에 주입한 자산 — 감면 조합의 가산세 비교와 2차 계산이 같은 주입을 쓴다. */
       const enrich = (
         p: TransferTaxItemInput,
         pre: PreliminaryFilingTax | undefined,
