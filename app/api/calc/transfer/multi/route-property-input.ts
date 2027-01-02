@@ -62,9 +62,9 @@ export function toMultiEngineItem(
   p: MultiPropertyInput,
   formSpecialHouseExclusions: MultiInputSchemaInput["specialHouseExclusions"],
 ): TransferTaxItemInput {
-  // 다필지(§114⑦)·가업상속(§97의2④) — 단건 ⑭를 그대로 쓴다(④도 단건 본문이다 · `lib/calc/multi-single-conversion.ts` · 계획서 Q-1 a).
+  // 재개발 완공 APT·조합원입주권(시행령 §166) · 겸용주택(카드 펼침은 `multi-mixed-use-expansion.ts`) · 다필지(§114⑦) · 가업상속(§97의2④) — 단건 ⑭를 그대로 쓴다(④도 단건 본문이다 · `lib/calc/multi-single-conversion.ts` · 계획서 Q-1 a).
   //   빈 `parcels: []`는 단건 엔진도 다필지로 보지 않으므로 아래 다건 매핑으로 간다.
-  if (p.parcels?.length || p.familyBusinessInheritance) return viaSingleConversion(p, formSpecialHouseExclusions);
+  if (p.redevelopment || p.propertyType === "redevelopment_apt" || p.propertyType === "right_to_move_in" || p.propertyType === "mixed-use-house" || p.parcels?.length || p.familyBusinessInheritance) return viaSingleConversion(p, formSpecialHouseExclusions);
 
   const base: Omit<TransferTaxInput, "annualBasicDeductionUsed" | "skipBasicDeduction"> = {
     propertyType: p.propertyType,

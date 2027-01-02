@@ -66,14 +66,7 @@ export function checkRealEstateRecalc(record: CalculationRecord): RecalcEligibil
   const input = (record.inputData ?? {}) as Record<string, unknown>;
   const result = (record.resultData ?? {}) as Record<string, unknown>;
 
-  if (result.mode === "mixed-use") {
-    return {
-      ok: false,
-      reason:
-        "겸용주택(주택·상가 겸용) 계산은 합산 화면에서 다시 계산할 수 없습니다. " +
-        "양도소득세 다건 계산기에서 직접 계산해 주세요.",
-    };
-  }
+  if (result.mode === "mixed-use" || hasMixedUseHouse(input)) return { ok: false, reason: MIXED_USE_RECALC_REASON };
   if (input.__multiTransfer === true) {
     if (!Array.isArray(input.properties) || input.properties.length === 0) {
       return { ok: false, reason: "저장된 자산 목록이 비어 있어 다시 계산할 수 없습니다." };
@@ -93,6 +86,15 @@ export function checkRealEstateRecalc(record: CalculationRecord): RecalcEligibil
   if (unsupported) return { ok: false, reason: unsupportedRecalcReason(unsupported) };
   if (parentAgeRecalcBlocked(input as unknown as TransferFormData)) return { ok: false, reason: parentAgeRecalcReason() };
   return { ok: true, kind: "single" };
+}
+
+const MIXED_USE_RECALC_REASON =
+  "겸용주택(주택·상가 겸용) 계산은 합산 화면에서 다시 계산할 수 없습니다. " + "양도소득세 다건 계산기에서 직접 계산해 주세요.";
+
+/** 단건·다건 이력의 입력에 겸용주택이 있는가 — 연간 합산은 겸용을 받지만 이 경로는 계속 막는다(W-1 · 계획서 multi-open-five-blocked-types Q-3 a). */
+function hasMixedUseHouse(input: Record<string, unknown>): boolean {
+  const forms = input.__multiTransfer === true ? ((input.properties ?? []) as PropertyItem[]).map((p) => p?.form) : [input as unknown as TransferFormData];
+  return forms.some((f) => (f?.assets ?? []).some((a) => a.assetKind === "housing" && a.isMixedUseHouse === true));
 }
 
 /** 계산기 ⑧(`transfer-tax-validate-step1.ts`)과 같은 술어 — ④가 연령 없는 합가를 싣는 조합이다(MHS2612-P10-V2). */

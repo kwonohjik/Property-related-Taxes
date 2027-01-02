@@ -13,6 +13,7 @@ import type {
   BurdenedGiftInfo,
   TransferBurdenedGiftBreakdown,
 } from "./types/transfer-burdened-gift.types";
+import { withEarlierMinorRows } from "./gift-prior-round-rules";
 import type { GiftDonorRelation, PriorGift } from "./types/inheritance-gift.types";
 
 /**
@@ -45,12 +46,14 @@ export function burdenedGiftPriorGifts(
   info: Pick<BurdenedGiftInfo, "donorRelation" | "isGenerationSkip" | "priorGiftsWithin10Years">,
 ): PriorGift[] {
   const donor = burdenedGiftDonor(info);
-  return (info.priorGiftsWithin10Years ?? []).map((p) => ({
+  const minorNow = info.donorRelation === "lineal_ascendant_minor"; // 지금도 미성년이면 앞 증여 때도 미성년
+  const rows: PriorGift[] = (info.priorGiftsWithin10Years ?? []).map((p) => ({
     giftDate: p.giftDate,
     isHeir: false, // 증여세 §47 합산에서는 isHeir 무관 (상속세 §13 전용 필드)
     giftAmount: p.giftAmount,
     giftTaxPaid: p.giftTaxPaid,
-    ...(p.fromOtherDonor ? { ...otherDonorOf(donor), doneeWasMinorAtGift: p.doneeWasMinorAtGift } : { donor }),
+    ...(p.fromOtherDonor ? otherDonorOf(donor) : { donor }),
+    doneeWasMinorAtGift: minorNow || p.doneeWasMinorAtGift, // 그 증여 때 수증자가 미성년 — §53 2호 단서 한도
     computedTax: p.computedTax, // §58① 증여 당시 산출세액 (한도 분자·공제 대상)
     giftTaxBase: p.giftTaxBase, // §58 한도 분자 = 가산 증여재산 과세표준
     roundMarriageBirthDeduction: p.roundMarriageBirthDeduction, // 부표 3 ⑨ — §53의2 앞 회차 혼인·출산 공제 재차감
@@ -60,6 +63,7 @@ export function burdenedGiftPriorGifts(
     roundGiftTaxableValue: p.roundGiftTaxableValue, // 그 회차 증여세 과세가액 — ⑧·⑫ 빠진 더 이른 증여 확인(세액 불변)
     additionalGenerationSkipSurcharge: p.additionalGenerationSkipSurcharge, // §57 — 종전 납부 할증과세액(상증령 §46의3②)
   }));
+  return withEarlierMinorRows(rows);
 }
 
 export function buildBurdenedGiftGiftTax(params: {

@@ -227,11 +227,9 @@ describe("[H-2] 미지원 고급 모드 명시 차단", () => {
     // "부담부증여"는 2026-11-10 지원 전환(트랙 BG) — 단건 = 다건은 `__tests__/calc/multi-burdened-gift-parity.anchor.test.ts`가 고정한다.
     //   일반건물 부담부증여 × 이월과세도 2026-11-10 지원 전환(같은 파일 BG-6 — A·B 비교 단위). 당초 증여자 신축·증축(§114조의2)도 같은 날 지원 전환
     //   (아래 별도 통과 테스트 · 단건 = 다건은 `__tests__/calc/multi-gb-bg-carryover-donor-built.anchor.test.ts`).
-    ["재개발", (f) => { f.assets[0] = { ...f.assets[0], assetKind: "redevelopment_apt" }; }],
-    // 2026-08-23 추가 — 종전에는 이 가드에 빠져 있어 §166 sub-object 없이 일반 양도로 조용히 오산됐다.
-    ["입주권(원조합원)", (f) => { f.assets[0] = { ...f.assets[0], assetKind: "right_to_move_in" }; }],
-    ["입주권(승계조합원)", (f) => { f.assets[0] = { ...f.assets[0], assetKind: "right_to_move_in", isSuccessorRightToMoveIn: true }; }],
-    ["겸용주택", (f) => { f.assets[0] = { ...f.assets[0], assetKind: "housing", isMixedUseHouse: true }; }],
+    // "재개발"·"입주권"은 2027-01-02 지원 전환 — 단건 = 다건은 `__tests__/calc/multi-redevelopment-rights.anchor.test.ts`가 고정한다.
+    // "겸용주택"도 같은 날 지원 전환 — `__tests__/calc/multi-mixed-use.anchor.test.ts`.
+    ["특수관계인 가격 조정", (f) => { f.assets[0] = { ...f.assets[0], rpSaleCounterparty: "related_person" } as never; }],
     // "일반건물"은 2026-11-09 지원 전환(트랙 G) — 단건 = 다건은 `__tests__/calc/multi-general-building-parity.anchor.test.ts`가 고정한다.
     // "이월과세"(자산 단위)는 2026-11-09 지원 전환(트랙 CO) — 단건 = 다건은 `__tests__/calc/multi-carryover-parity.anchor.test.ts`가 고정한다.
     //   채무 인수분은 2026-11-10 지원 전환(같은 파일 CO-4a · 트랙 CO-DEBT). 파트 이월과세는 계속 막는다(CO-4c · `transfer-split-part-carryover.*`).
@@ -308,11 +306,11 @@ describe("[H-2] 미지원 고급 모드 명시 차단", () => {
 
   it("validateMultiSettings가 차단 모드 포함 시 라벨과 함께 에러 반환", () => {
     const form = baseForm();
-    form.assets[0] = { ...form.assets[0], assetKind: "housing", isMixedUseHouse: true };
+    form.assets[0] = { ...form.assets[0], rpSaleCounterparty: "related_person" } as never;
     const multi = makeMultiForm([makeProperty(form, "강남APT")]);
     const err = validateMultiSettings(multi);
     expect(err).toContain("강남APT");
-    expect(err).toContain("겸용주택");
+    expect(err).toContain("특수관계인");
   });
 
   it("validateMultiSettings 정상 단일주택 2건은 통과(null)", () => {

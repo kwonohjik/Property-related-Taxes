@@ -26,7 +26,6 @@ import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
 import type { TransferTaxResult } from "@/lib/tax-engine/transfer-tax";
 import type { PerPropertyBreakdown } from "@/lib/tax-engine/types/transfer-aggregate.types";
 import { validateMultiSupportedMode } from "@/lib/calc/multi-transfer-tax-validate";
-import { MULTI_MIXED_USE_UNSUPPORTED_MESSAGE } from "@/lib/calc/multi-transfer-support-messages";
 import { collectStepIssues } from "@/lib/calc/transfer-tax-validate";
 import { buildRows, deriveColumns, type AggregateMeta } from "@/components/calc/results/transfer/FilingFormTableHelpers";
 import { buildAggregateRows } from "@/components/calc/results/transfer/FilingFormTableAggregateHelpers";
@@ -224,8 +223,8 @@ describe("다건 — 본문(④)과 부정 짝", () => {
     expect(m.totalTax).toBe(s.totalTax);
   });
 
-  it("M-9 겸용주택 3시점은 겸용 차단이 그대로 막는다", () => {
-    expect(validateMultiSupportedMode(phd({}, { isMixedUseHouse: true }))).toBe(MULTI_MIXED_USE_UNSUPPORTED_MESSAGE);
+  it("M-9 겸용주택 3시점도 막지 않는다 — 겸용은 단건 변환을 그대로 쓴다(2027-01-02)", () => {
+    expect(validateMultiSupportedMode(phd({}, { isMixedUseHouse: true }))).toBeNull();
   });
 });
 

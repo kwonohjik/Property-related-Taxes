@@ -31,6 +31,8 @@ import { donorBuiltNotAppliedEcho } from "@/lib/tax-engine/transfer-tax-carryove
 import type { DonorBuiltPenaltyEcho } from "@/lib/tax-engine/types/transfer-carryover.types";
 
 export interface MultiGbSource {
+  /** 겸용주택 — 카드를 `multi-mixed-use-expansion.ts`가 만들고, 여기서는 일반건물과 같은 규칙(가산세 첫 카드 · 예정신고 단위)으로 끼운다. */
+  cards?: (item: TransferTaxItemInput) => TransferTaxItemInput[];
   valuation?: Record<string, unknown>;
   /**
    * 지분 분할 취득(트랙 GS) — 있으면 `valuation` 대신 지분 카드로 펼친다. 단건 `calculateGeneralBuildingFractional`과 같은 지분 조각
@@ -84,13 +86,13 @@ export function expandMultiGeneralBuildings(
 
   items.forEach((item, index) => {
     /** 펼친 카드 묶음 1건 — 가산세 입력은 첫 카드에만 · 예정신고 단위는 그 묶음 전체. */
-    const pushCards = (cards: TransferTaxItemInput[]) => {
+    const pushCards = (cards: TransferTaxItemInput[], orderByPartIncome = true) => {
       const start = properties.length;
       cards.forEach((card, i) =>
         properties.push({
           ...card,
           orderGroup: item.propertyId ?? `property-${index + 1}`,
-          orderByPartIncome: true,
+          ...(orderByPartIncome ? { orderByPartIncome } : {}),
           ...(i === 0 ? { filingPenaltyDetails: item.filingPenaltyDetails, delayedPaymentDetails: item.delayedPaymentDetails } : {}),
         }),
       );
@@ -101,6 +103,10 @@ export function expandMultiGeneralBuildings(
     if (!gb) {
       // 묶음 표시는 한 장인 자산에도 싣는다 — 인수 채무분 카드(`…__purchased`)가 목록 끝에 붙어도 부모 자리에 선다(함께 양도와 같다).
       properties.push({ ...item, orderGroup: item.propertyId });
+      return;
+    }
+    if (gb.cards) {
+      pushCards(gb.cards(item), false); // 묶음 안 기본공제 순서는 함께 양도의 겸용과 같다(일반건물만 파트 소득 순)
       return;
     }
     if (gb.shares) {

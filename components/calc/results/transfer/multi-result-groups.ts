@@ -31,8 +31,13 @@ export interface MultiResultGroup<T> {
   formPropertyId: string;
   /** 그 항목의 결과 행 — 일반건물이면 카드 여러 장 */
   rows: T[];
-  /** 일반건물 카드 묶음인가(행 id에 접미사가 있다) */
+  /** 일반건물·겸용주택 카드 묶음인가(행 id에 접미사가 있다) */
   isCardGroup: boolean;
+}
+
+/** 겸용주택 카드 묶음인가 — 카드 id가 `mu-…#<폼 항목 id>`다(`MIXED_USE_PART_IDS`). */
+export function isMixedUseCardGroup(g: MultiResultGroup<{ propertyId: string }>): boolean {
+  return g.isCardGroup && g.rows[0].propertyId.startsWith("mu-");
 }
 
 /** 결과 행을 폼 항목 단위로 묶는다 — 첫 등장 순서를 지킨다(엔진이 카드를 연속으로 낸다). */

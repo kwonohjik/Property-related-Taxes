@@ -162,8 +162,8 @@ describe("겸용 × 토지 나중 취득 — ④ → ⑫ → 엔진", () => {
   });
 });
 
-describe("다건(연간 합산) — 겸용주택은 합산 route가 받지 않는다(⑫ 거부) — 이 규칙이 닿을 입력 경로가 없다", () => {
-  it("multi payload에는 mixedUse가 실리지 않고, 실어 보내면 400(MULTI_MIXED_USE_UNSUPPORTED)", async () => {
+describe("다건(연간 합산) — 겸용 입력은 단건 변환(`buildMultiItemPayload`)으로만 들어온다", () => {
+  it("다건 전용 빌더는 mixedUse를 싣지 않고, 자산 종류 없이 겸용 입력만 보내면 400이다", async () => {
     const prop = buildPropertyPayload(form(asset())) as Record<string, unknown>;
     expect(prop.mixedUse).toBeUndefined();
     const single = await run(asset());

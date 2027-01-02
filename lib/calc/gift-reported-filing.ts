@@ -13,20 +13,29 @@ import { excludedClassesReportedIssue } from "@/lib/tax-engine/gift-aggregation-
 import { detectGiftPenaltyStreamKeys } from "@/lib/tax-engine/gift-penalty-streams";
 import type { GiftStreamGateFacts } from "@/lib/tax-engine/gift-penalty-streams";
 import { priorRowsForCurrentRound } from "@/lib/tax-engine/gift-prior-round-rules";
+import { priorRowsWithDoneeAge } from "@/lib/calc/gift-donee-minor";
 import type { GiftDonorRelation } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
 
-/** 이번 증여와 합산되는(§47②) 앞 증여 — 신고서에 합산했는지 묻는 대상 */
-export function aggregatedPriorGifts(
-  gifts: PriorGift[],
+/** 이번 증여와 합산되는(§47②) 앞 증여의 행 번호 — 판정용 행은 값을 채운 사본일 수 있어 번호로 돌려준다 */
+function aggregatedRowIndexes(
+  gifts: readonly PriorGift[],
   giftDate: string,
   donor: GiftDonorRelation | "" | undefined,
-  currentItems?: unknown,
-): PriorGift[] {
+  currentItems: unknown,
+): number[] {
   if (!giftDate || !donor) return [];
+  const dated = gifts.map((_, i) => i).filter((i) => gifts[i].giftDate);
+  if (dated.length === 0) return [];
   // 이번 증여가 §71 감면 농지면 앞 농지 전액 합산 — 엔진과 같은 행
-  const dated = priorRowsForCurrentRound(gifts.filter((g) => g.giftDate), currentItems, giftDate);
-  return dated.length > 0 ? aggregatePriorGiftsForGift(dated, giftDate, donor).matchedPriorGifts : [];
+  const rows = priorRowsForCurrentRound(dated.map((i) => gifts[i]), currentItems, giftDate);
+  return aggregatePriorGiftsForGift(rows, giftDate, donor).matchedPriorGifts.map((m) => dated[rows.indexOf(m)]);
+}
+
+/** 이번 증여와 합산되는(§47②) 앞 증여 — 신고서에 합산했는지 묻는 대상. 폼에 저장된 행 그대로 돌려준다(화면이 그 행을 고친다) */
+export function aggregatedPriorGifts(form: Pick<ReportedFilingForm, "priorGifts" | "giftDate" | "donor" | "giftItems" | "doneeResidentNumber" | "isMinorDonee">): PriorGift[] {
+  const decided = priorRowsWithDoneeAge({ ...form, isMinorDonee: form.isMinorDonee === true });
+  return aggregatedRowIndexes(decided, form.giftDate, form.donor, form.giftItems).map((i) => form.priorGifts[i]);
 }
 
 interface ReportedFilingForm {
@@ -39,6 +48,8 @@ interface ReportedFilingForm {
   giftItems?: unknown;
   giftDate: string;
   donor?: GiftDonorRelation | "";
+  doneeResidentNumber?: string;
+  isMinorDonee?: boolean;
 }
 
 /** ④ 신고한 과세표준·신고서에서 뺀 기납부세액 — 빈칸은 보내지 않는다(「미입력」과 「0원」은 다르다 · ⑧·⑩이 미입력을 막는다) */
@@ -46,7 +57,7 @@ export function giftReportedFilingInput(form: ReportedFilingForm): { reportedTax
   if (form.filingStatus !== "on_time" || !form.isUnderReported) return {};
   const base = form.reportedTaxBase?.trim() ?? "";
   const credit = form.reportedPriorTaxCredit?.trim() ?? "";
-  const partly = isPartlyOmittedPriors(aggregatedPriorGifts(form.priorGifts, form.giftDate, form.donor, form.giftItems));
+  const partly = isPartlyOmittedPriors(aggregatedPriorGifts(form));
   return {
     ...(base !== "" ? { reportedTaxBase: parseAmount(base) } : {}),
     ...(partly && credit !== "" ? { reportedPriorTaxCredit: parseAmount(credit) } : {}),
@@ -70,7 +81,8 @@ export function giftReportedFilingIssue(
     };
   }
   // 합산배제분은 앞 증여와 합산하지 않는다(§47②)
-  const matched = ordinary ? aggregatedPriorGifts([...(f.priorGiftsWithin10Years ?? [])], f.giftDate, f.donor, f.giftItems) : [];
+  const priors = f.priorGiftsWithin10Years ?? [];
+  const matched = ordinary ? aggregatedRowIndexes(priors, f.giftDate, f.donor, f.giftItems).map((i) => priors[i]) : [];
   if (isPartlyOmittedPriors(matched) && f.creditInput.reportedPriorTaxCredit === undefined) {
     return {
       field: "reportedPriorTaxCredit",

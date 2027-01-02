@@ -199,7 +199,7 @@ export interface BurdenedGiftInfo {
      * 순차 공제(상증령 §46①)에 넣는 데만 쓴다. 배우자 증여에는 없다(⑫ 차단).
      */
     fromOtherDonor?: boolean;
-    /** 그 증여 때 수증자가 미성년(`fromOtherDonor` 행 · 지금은 성년) — 그 증여가 쓴 직계존속 공제 한도를 미성년 한도로 본다(§53 2호 단서) */
+    /** 그 증여 때 수증자가 미성년(지금은 성년) — 그 증여가 쓴 직계존속 공제 한도를 미성년 한도로 본다(§53 2호 단서) */
     doneeWasMinorAtGift?: boolean;
     /** 당시 세대생략 할증세액 — `PriorGift.additionalGenerationSkipSurcharge`(상증령 §46의3② 종전 납부 할증과세액) */
     additionalGenerationSkipSurcharge?: number;

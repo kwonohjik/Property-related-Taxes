@@ -111,9 +111,12 @@ export function buildMixedUsePartCards(
   onSellingStd?: (price: number) => void,
   /** D1-V8 — 겸용 엔진의 §99의3 등 소득 차감 «적용 불가» 사유. 주택 카드가 비과세로 끝나면 카드 엔진은 평가하지 않아 호출부가 결과 `warnings`에 싣는다. */
   onSkippedDeduction?: (notice: string) => void,
+  /** 연간 합산(독립 신고 건) — 서브엔진 `warnings` 전부. 단건 겸용 결과가 보이는 고지와 같게 하려고 호출부가 결과 `warnings`에 싣는다. */
+  onWarnings?: (warnings: string[]) => void,
 ): TransferTaxItemInput[] {
   const r = calcMixedUseTransferTax(partTransferPrice, transferDate, mixedAsset, rates);
   if (r.burdenedGift) onBgDetail?.(r.burdenedGift);
+  onWarnings?.(r.warnings);
   if (r.nonBusinessLandPart) onNblDeemNotices?.(mixedNblDeemNotices(mixedAsset, transferDate));
   if (r.lthdSpecialNotices) onNblDeemNotices?.(r.lthdSpecialNotices); // 조특법 §97의3·§97의4·§98의2 주택분 장특 특례 고지 — 같은 sink(자산명 접두)
   if (r.surchargeSellingStd) {
