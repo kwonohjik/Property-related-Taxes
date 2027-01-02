@@ -288,7 +288,7 @@ export function aggregateReductions(args: AggregateReductionArgs): AggregateRedu
       numerator += absorbBasicDeduction(reducibleAfterBasicOf(assetRecords[i], c, args.assetPartBasic[i]), excess);
       exactNumerator += exactAbsorbed(reducibleAfterBasicOf(assetRecords[i], c, args.assetPartBasic[i]), excess);
     }
-    exactByType.set(type, exactReductionOf(calculatedTax, exactNumerator, aggregateTaxBase));
+    exactByType.set(type, exactReductionOf(pooledTax, exactNumerator, aggregateTaxBase));
     displayByType.set(type, {
       eligibleIncomeBeforeRate: entryGross,
       basicDeductionApplied: cApplied,
