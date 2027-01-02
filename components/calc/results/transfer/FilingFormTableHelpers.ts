@@ -465,7 +465,7 @@ export function buildRows(
    */
   const useTable2 = mu
     ? mu.housingPart.longTermDeductionTable === 2
-    : (isRHTable1Only ? false : isTable2Applied(result.steps, table2Fallback(result, residenceMs)));
+    : (isRHTable1Only ? false : isTable2Applied(result.steps, table2Fallback(result, residenceMs), result.lthdAppliedTable));
 
   if ((mode === "fourpart" || mode === "mixed-4col") && mu) {
     // 엔진 파트 echo가 정본, 옛 결과는 종전 근사 — `FilingFormTableFinancials.ts` `fourPartLthdSplitRows`.

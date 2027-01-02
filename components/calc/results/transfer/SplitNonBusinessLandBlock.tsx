@@ -7,11 +7,12 @@
  * 초과분은 「소득세법」 제104조 제5항 본문 후단에 따라 별개 자산으로 보아 전액 과세하므로(제104조의3 제1항 제5호) 그 값을 이 블록이 따로 보인다 —
  * 이 블록이 없으면 열 값을 모두 더해도 자산의 과세 양도차익·장기보유특별공제와 맞지 않는다. 값을 새로 계산하지 않는다(재계산 금지).
  */
+import { isNbl2028Era, nblSurchargeText } from "@/lib/tax-engine/data/nbl-surcharge-rate-history";
 import type { SplitNonBusinessLandPart } from "@/lib/tax-engine/types/transfer-split-gain.types";
 import { NB_EXCESS_CITATION } from "./FilingFormTableFinancials";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 
-export function SplitNonBusinessLandBlock({ nb }: { nb: SplitNonBusinessLandPart }) {
+export function SplitNonBusinessLandBlock({ nb, transferDate }: { nb: SplitNonBusinessLandPart; transferDate?: string }) {
   const f = (n: number) => n.toLocaleString("ko-KR");
   const taxable = nb.taxableGainAfterProration ?? nb.gain;
   return (
@@ -29,15 +30,19 @@ export function SplitNonBusinessLandBlock({ nb }: { nb: SplitNonBusinessLandPart
           <span className="font-mono tabular-nums text-right">{nb.excessArea}㎡</span>
           <span className="text-muted-foreground">과세 양도차익 (안분 없음)</span>
           <span className="font-mono tabular-nums text-right" data-testid="split-card-nb-taxable">{f(taxable)}</span>
-          <span className="text-muted-foreground">장기보유특별공제 (표1 · 토지 보유 {nb.holdingYears}년 · 공제율 {Math.round(nb.longTermRate * 100)}%)</span>
+          <span className="text-muted-foreground">
+            {isNbl2028Era(transferDate) && !nb.deemedBusiness
+              ? "장기보유 소득공제 (배제 — 「소득세법」 §95④3호)"
+              : `장기보유특별공제 (표1 · 토지 보유 ${nb.holdingYears}년 · 공제율 ${Math.round(nb.longTermRate * 100)}%)`}
+          </span>
           <span className="font-mono tabular-nums text-right" data-testid="split-card-nb-lthd">{f(nb.longTermDeduction)}</span>
           <span className="text-muted-foreground font-medium">양도소득금액</span>
           <span className="font-mono tabular-nums text-right font-semibold" data-testid="split-card-nb-income">{f(taxable - nb.longTermDeduction)}</span>
         </div>
-        {/* NBL2611-C4 — 수용 의제(영 §168의14③3호)·유예(①)로 비사업용이 아닌 초과분: 분리·전액 과세는 그대로, +10%p 가산만 없다. */}
+        {/* NBL2611-C4 — 수용 의제(영 §168의14③3호)·유예(①)로 비사업용이 아닌 초과분: 분리·전액 과세는 그대로, 비사업용 가산만 없다. */}
         {nb.deemedBusiness && (
           <p className="text-caption mt-1.5 leading-snug text-muted-foreground" data-testid="split-card-nb-deemed">
-            {nb.deemedBusiness.detail} — 비사업용 토지로 보지 않아 +10%p 가산을 적용하지 않았습니다 ({nb.deemedBusiness.legalBasis}).
+            {nb.deemedBusiness.detail} — 비사업용 토지로 보지 않아 {nblSurchargeText(transferDate)} 가산을 적용하지 않았습니다 ({nb.deemedBusiness.legalBasis}).
           </p>
         )}
         <p className="text-caption mt-1.5 leading-snug text-muted-foreground">

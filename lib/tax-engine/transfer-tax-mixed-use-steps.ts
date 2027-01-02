@@ -6,6 +6,7 @@
  * (메모리 `feedback_800line_split_export_preservation`).
  */
 
+import { excludesExcessLandLthd, nblSurchargeText } from "./data/nbl-surcharge-rate-history";
 import {
   inheritedCapexUsesReportedRatio,
   mixedPartLthdRateText,
@@ -336,6 +337,7 @@ export function buildNonBusinessStep(
   nb: NonNullable<ReturnType<typeof buildNonBusinessPart>>,
   excess: ReturnType<typeof calcExcessLandRatio>,
   derived: ReturnType<typeof computeDerivedAreas>,
+  transferDate: Date,
 ): MixedUseStep {
   // V10-BX09 — OH-17(§154③ 본문)은 한도가 「전체 토지 × 건물 전체 정착면적」이라 주택 부수토지·주택 정착면적을 적으면 값이 어긋난다.
   const basis = nb.excessBasis?.wholeBuildingDeemedHouse || nb.excessBasis?.basis === "unit_gu_106_2"
@@ -390,7 +392,10 @@ export function buildNonBusinessStep(
           ]
         : []),
       { label: "비사업용 양도차익", value: nb.transferGain },
-      { label: `장기보유공제 (표1, ${(nb.longTermDeductionRate * 100).toFixed(0)}%)`, value: nb.longTermDeductionAmount },
+      {
+        label: excludesExcessLandLthd(transferDate, nb.deemedBusiness) ? "장기보유공제 (배제 — §95④3호)" : `장기보유공제 (표1, ${(nb.longTermDeductionRate * 100).toFixed(0)}%)`,
+        value: nb.longTermDeductionAmount,
+      },
       {
         label: nb.additionalRate > 0
           ? `비사업용토지 양도소득금액 (+${Math.round(nb.additionalRate * 100)}%p 가산)`
@@ -416,7 +421,7 @@ const MIXED_PART_LABEL = {
   non_business_land: "배율 초과 토지(비사업용)",
 } as const;
 
-export function buildTotalStep(t: ReturnType<typeof buildTotalTax>): MixedUseStep {
+export function buildTotalStep(t: ReturnType<typeof buildTotalTax>, transferDate: Date): MixedUseStep {
   return {
     id: "step-9-total",
     title: "합산 세액",
@@ -440,7 +445,7 @@ export function buildTotalStep(t: ReturnType<typeof buildTotalTax>): MixedUseSte
       // 배율초과가 있는데 「가산세 0원」이 뜨면 중과 누락으로 오해되므로 감춘다.
       // 결과 카드(`MixedUseResultCard`)의 `> 0` 조건부 렌더와 같은 규칙이다.
       ...(t.nonBusinessSurcharge > 0
-        ? [{ label: "비사업용토지 +10%p 가산세", value: t.nonBusinessSurcharge }]
+        ? [{ label: `비사업용토지 ${nblSurchargeText(transferDate)} 가산세`, value: t.nonBusinessSurcharge }]
         : []),
       { label: "양도소득세", value: t.transferTax },
       /**

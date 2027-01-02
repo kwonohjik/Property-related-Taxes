@@ -41,7 +41,7 @@ interface LthdFallbackArgs {
 
 /** §98의2 특칙 보유분·거주분 문구 — 공제율은 엔진 echo 값이다(양도일 시행 표2: 2020.12.31.까지 연 8%, 이후 연 4%) */
 export function lthd982HoldingFormula(totalLth: number, holdingAmount: number, echo: Unsold982LthdEcho): string {
-  const excess = echo.excessLandDeduction !== undefined ? ` · 배율 초과 부수토지분 ${echo.excessLandDeduction.toLocaleString("ko-KR")}은 §95② 표1` : "";
+  const excess = (echo.excessLandDeduction ?? 0) > 0 ? ` · 배율 초과 부수토지분 ${echo.excessLandDeduction!.toLocaleString("ko-KR")}은 §95② 표1` : "";
   return `총 장특공제 ${totalLth.toLocaleString("ko-KR")} = 보유 기간분 전액 ${holdingAmount.toLocaleString("ko-KR")} (${TRANSFER_REDUCTION_ARTICLE.UNSOLD_98_2}① 특칙 — §95② 표2 보유기간별 공제율 ${unsold982RateText(echo)}만 적용, 거주기간분 없음${excess})`;
 }
 export const LTHD_982_RESIDENCE_FORMULA = `0 (${TRANSFER_REDUCTION_ARTICLE.UNSOLD_98_2}① 특칙 — 표2 보유기간별 공제율만 적용, 거주기간 공제 대상 아님)`;

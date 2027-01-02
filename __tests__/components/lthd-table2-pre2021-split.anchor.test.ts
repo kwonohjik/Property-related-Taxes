@@ -97,6 +97,7 @@ function withoutLthdSubSteps(r: ReturnType<typeof calculateTransferTax>) {
   return {
     ...r,
     lthdTable2OneHouseAxis: undefined,
+    lthdAppliedTable: undefined,
     steps: r.steps.filter((s) => s.label !== "보유 기간분 장특" && s.label !== "거주 기간분 장특"),
   };
 }

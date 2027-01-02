@@ -111,6 +111,7 @@ export function runIncomeAndBaseSteps(args: {
   if (!effectiveInput.skipBasicDeduction) {
     steps.push({
       label: "기본공제",
+      stepKey: "basic_deduction",
       formula: basicDeductionFormula(parsedRates.basicDeductionRules.annualLimit, effectiveInput.annualBasicDeductionUsed, generalDeduction, longResidenceBasic),
       amount: basicDeduction,
       legalBasis: TRANSFER.BASIC_DEDUCTION,

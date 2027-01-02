@@ -162,7 +162,7 @@ describe("재개발 명세서 장특 — 지분 묶음 자산 행 · §97의3·4
   it("RL-6 [픽스처] 특례 「미적용」 안내 단계만 있으면 머리 행에 특례를 붙이지 않는다", () => {
     const { result } = singleRedevHead([R973]);
     const steps = result.steps.map((s: Any) =>
-      s.label.startsWith("장기보유특별공제 특례 — 장기일반민간임대주택") ? { ...s, label: "장기보유특별공제 특례 — 미적용 (조특법 §97의3③)" } : s,
+      s.label.startsWith("장기보유특별공제 특례 — 장기일반민간임대주택") ? { ...s, label: "장기보유특별공제 특례 — 미적용 (조특법 §97의3③)", stepKey: "lthd_rental_skipped" } : s,
     );
     const asset = { assetId: "p", assetKind: "redevelopment_apt", redevSubject: "apt", redevSettlementDirection: "pay", acquisitionDate: "2005-04-09", residenceInputMode: "months", residencePeriods: [], residencePeriodMonthsAsset: "0" } as unknown as AssetForm;
     const form = { ...createDefaultTransferFormData(), transferDate: "2026-02-16", contractTotalPrice: "525000000", assets: [asset] } as unknown as TransferFormData;

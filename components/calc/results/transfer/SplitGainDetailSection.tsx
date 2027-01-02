@@ -94,6 +94,7 @@ type SplitDetail = NonNullable<TransferTaxResult["splitDetail"]>;
 
 export function SplitGainDetailSection({
   splitDetail,
+  transferDate,
   assetKind,
   exemptionNote,
   saleSplitActual,
@@ -101,6 +102,8 @@ export function SplitGainDetailSection({
   bgOwnerSplit = false,
 }: {
   splitDetail: SplitDetail;
+  /** 배율 초과 토지 블록의 공제·가산율 문구가 양도일로 갈린다(2028.1.1.) */
+  transferDate?: string;
   /**
    * 부담부증여 × 소유자 분리(증여한 부분만 §159) — 비소유 파트는 계산하지 않았으므로 0원 열 대신 「—」로 비운다.
    * 호출부가 엔진 결과(`bgOwnedPartOfResult`)로 판정한다. 일반 소유자 분리(부담부증여 아님)는 종전대로 취소선 참고 열이다.
@@ -415,7 +418,7 @@ export function SplitGainDetailSection({
             )}
           </div>
           {/* 배율 초과 부수토지(비사업용 토지) 파트 — 있을 때만(#17). 열 값(토지 이내분)과 합쳐야 자산 과세 양도차익·장특과 맞는다. */}
-          {splitDetail.nonBusinessLandPart && <SplitNonBusinessLandBlock nb={splitDetail.nonBusinessLandPart} />}
+          {splitDetail.nonBusinessLandPart && <SplitNonBusinessLandBlock nb={splitDetail.nonBusinessLandPart} transferDate={transferDate} />}
           {/*
             §100③ 판정 — **구분 기재가 있고 안분값도 산출된 경우에만** 채워진다. 일괄양도는
             비교 대상이 없어 판정하지 않으므로 이 블록도 뜨지 않는다(엔진 계약 그대로).

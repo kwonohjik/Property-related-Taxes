@@ -17,6 +17,7 @@
  *   - feedback_tailwind_static_tone_mapping: 정적 클래스 매핑
  */
 
+import { nblSurchargeText } from "@/lib/tax-engine/data/nbl-surcharge-rate-history";
 import { useState } from "react";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
@@ -423,7 +424,7 @@ export function BurdenedGiftTransferSection({
               tone="rose"
               size="sm"
               title="비사업용 토지 (소득세법 §104의3)"
-              description="비사업용 토지이면 ON — 기본세율 + 10%p 중과 적용됩니다."
+              description={`비사업용 토지이면 ON — 기본세율 ${nblSurchargeText(transferDate)} 중과 적용됩니다.`}
               checked={bgt.isNonBusinessLand ?? false}
               onCheckedChange={(v) =>
                 set({ isNonBusinessLand: v || undefined })

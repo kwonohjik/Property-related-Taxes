@@ -201,21 +201,22 @@ export function pushRentalLthdDisplaySteps(
     /** 토지·건물 파트별로 공제했으면 그 파트 echo가 실린 분리 계산 결과 */
     partsSplit?: SplitGainResult;
   },
-): void {
+): "table1" | "table2" | undefined {
   const { total, table1Extra, housingGain, holdYears, liveYears, transferDate, partsSplit } = a;
-  if (total <= 0) return;
+  if (total <= 0) return undefined;
   const won = (n: number) => n.toLocaleString("ko-KR");
   const housingLtd = total - table1Extra;
   const extraText = table1Extra > 0 ? ` + 배율 초과·나중 취득 부수토지분(표1) ${won(table1Extra)}` : "";
   if (a.appliedTable !== "table-2" || housingLtd <= 0) {
     steps.push({
       label: LTHD_HOLDING_STEP_LABEL,
+      stepKey: "lthd_holding",
       formula: `장기보유특별공제 ${won(total)} 전액 보유 기간분 (§95② 표1 — 거주기간분 없음)`,
       amount: total,
       legalBasis: TRANSFER.LONG_TERM_DEDUCTION,
       sub: true,
     });
-    return;
+    return "table1";
   }
   const holdingOnlyEra = isLthdTable2HoldingOnlyEra(transferDate);
   const holdPct = Math.round((holdingOnlyEra ? table2HoldingOnlyRate(holdYears) : table2HoldingColumnRate(holdYears)) * 100);
@@ -247,6 +248,7 @@ export function pushRentalLthdDisplaySteps(
       : `주택분 표2 공제 ${won(housingLtd)}`;
   steps.push({
     label: "장기보유특별공제",
+    stepKey: "lthd",
     // 파트별이면 연수가 파트마다 달라 자산 단위 연수를 적지 않는다(파트별 내역은 보유·거주 줄).
     formula: `${parentHead}${extraText}${totalTail} | 1세대1주택 표2${partsSplit ? " · 토지·건물 파트별" : ` · 보유 ${holdYears}년 · 거주 ${liveYears}년`}`,
     amount: total,
@@ -257,6 +259,7 @@ export function pushRentalLthdDisplaySteps(
     : `보유 ${holdYears}년 × 4%, 40% 한도`;
   steps.push({
     label: LTHD_HOLDING_STEP_LABEL,
+    stepKey: "lthd_holding",
     formula: holdingOnlyEra && !partsSplit
       ? `총 장기보유특별공제 ${won(total)} 전액 (${holdingDesc})`
       : partsSplit
@@ -273,6 +276,7 @@ export function pushRentalLthdDisplaySteps(
   });
   steps.push({
     label: LTHD_RESIDENCE_STEP_LABEL,
+    stepKey: "lthd_residence",
     formula: holdingOnlyEra
       ? "0 (2020.12.31. 이전 양도분 표2는 거주기간별 공제율이 없음 — 거주 기간분 공제 대상 아님)"
       : partsSplit
@@ -286,4 +290,5 @@ export function pushRentalLthdDisplaySteps(
     legalBasis: TRANSFER.LONG_TERM_DEDUCTION,
     sub: true,
   });
+  return "table2";
 }

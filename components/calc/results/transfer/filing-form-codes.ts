@@ -70,7 +70,7 @@ export function resolveLthdFilingKind(result: TransferTaxResult, ambiguous = fal
   }
   if (ambiguous) return undefined;
   // 표2 여부는 화면 신고서 표가 쓰는 것과 같은 술어(엔진 sub-step 우선). 신호가 없으면 표1.
-  return isTable2Applied(result.steps, false) ? "one_house_table2" : "general_table1";
+  return isTable2Applied(result.steps, false, result.lthdAppliedTable) ? "one_house_table2" : "general_table1";
 }
 
 /** 토지에만 §98의2 공제율을 썼거나(`land_table2_holding`), 전부 썼어도 배율 초과 부수토지분 표1 공제액이 섞여 있다 */

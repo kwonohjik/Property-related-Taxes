@@ -8,6 +8,7 @@
  */
 import { historicalSeeds } from "../data/transfer-rate-seed-historical";
 import { BASIC_PROGRESSIVE_BRACKETS, NBL_HEAVY_CORP_BRACKETS } from "./stock-rate-tables";
+import { isNbl2028Era } from "../data/nbl-surcharge-rate-history";
 
 export type ProgressiveBrackets = readonly { max?: number; rate: number; deduction: number }[];
 
@@ -47,5 +48,8 @@ export function basicProgressiveBracketsFor(transferDate: Date): ProgressiveBrac
 
 /** §104①9호 세율표(양도일 기준) — 비사업용 토지 과다소유법인 주식 */
 export function nblHeavyCorpBracketsFor(transferDate: Date): ProgressiveBrackets {
+  // 2028.1.1. 이후 양도는 §104①8호의 +20%p 표를 따른다 — 기본세율에서 파생한다(정수 %p 경유).
+  if (isNbl2028Era(transferDate))
+    return BASIC_PROGRESSIVE_BRACKETS.map((b) => ({ max: b.max, rate: Math.round(b.rate * 100 + 20) / 100, deduction: b.deduction }));
   return historicalRow(transferDate)?.nbl ?? NBL_HEAVY_CORP_BRACKETS;
 }

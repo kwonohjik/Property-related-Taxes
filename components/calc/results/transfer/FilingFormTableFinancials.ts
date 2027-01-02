@@ -268,8 +268,8 @@ export function splitNonBusinessLandNotes(
     exemptGain: "배율 초과 부수토지분은 비과세 대상이 아니라 이 칸에 들어가지 않습니다",
     ltDeduction:
       `기준면적 이내 토지분 ${f(land.longTermDeduction)} + 배율 초과 부수토지분 ${f(nb.longTermDeduction)} ` +
-      `(표1 — 토지 보유 ${nb.holdingYears}년, 공제율 ${Math.round(nb.longTermRate * 100)}%)`,
-    ltHoldingPart: "배율 초과 부수토지분의 표1 보유분 포함",
+      (nb.lthdExcluded2028 ? "(배율 초과 부수토지분 배제 — 「소득세법」 §95④3호)" : `(표1 — 토지 보유 ${nb.holdingYears}년, 공제율 ${Math.round(nb.longTermRate * 100)}%)`),
+    ltHoldingPart: nb.lthdExcluded2028 ? "배율 초과 부수토지분은 공제 배제" : "배율 초과 부수토지분의 표1 보유분 포함",
     incomeAmount: income,
     incomeAmountAfter: income,
   };

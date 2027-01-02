@@ -9,7 +9,8 @@ export type LthdExclusionReason =
   | "presale_right"
   | "successor_right_to_move_in"
   | "multi_house_surcharge"
-  | "non_business_land_pre_2016";
+  | "non_business_land_pre_2016"
+  | "non_business_land_2028";
 
 /**
  * 배제 사유별 산식 문구 — "보유 0년×2%" 오도 표시 방지. 엔진 step 산식·클라이언트 UI 공용 단일 소스.
@@ -23,6 +24,8 @@ export const LTHD_EXCLUSION_LABEL: Record<LthdExclusionReason, string> = {
     "조정대상지역 다주택 중과 대상 — 장기보유특별공제 배제 (§95② 본문 괄호·§104⑦)",
   non_business_land_pre_2016:
     "비사업용 토지 — 2016.1.1. 전 양도분은 장기보유특별공제 배제 (구 「소득세법」 §95② 본문 괄호)",
+  non_business_land_2028:
+    `비사업용 토지 — 2028.1.1. 이후 양도분은 장기보유 소득공제 배제 (${TRANSFER_AMENDMENT_2027.LTHD_EXCLUSION_NBL})`,
 };
 
 /**
@@ -53,6 +56,7 @@ export function lthdExclusionLabel(reason: LthdExclusionReason, transferDate?: D
 export function lthdExclusionBasis(reason: LthdExclusionReason, transferDate?: Date | string): string | undefined {
   if (!isLthdExclusionClause4Era(transferDate)) return undefined;
   if (reason === "unregistered") return TRANSFER_AMENDMENT_2027.LTHD_EXCLUSION_UNREGISTERED;
+  if (reason === "non_business_land_2028") return TRANSFER_AMENDMENT_2027.LTHD_EXCLUSION_NBL;
   if (reason === "presale_right" || reason === "successor_right_to_move_in") return RIGHTS_NOT_ELIGIBLE_BASIS_2028;
   return reason === "multi_house_surcharge" ? TRANSFER_AMENDMENT_2027.LTHD_EXCLUSION_SURCHARGE : undefined;
 }

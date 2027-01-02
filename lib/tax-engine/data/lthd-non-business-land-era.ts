@@ -12,6 +12,7 @@
  * | 2012.1.1~2015.12.31 | "제104조제3항에 따른 미등기양도자산 **및 제104조의3에 따른 비사업용 토지**는 제외한다" | **배제** (직접 명시) |
  * | 2016.1.1~ | "제104조제3항에 따른 미등기양도자산은 제외한다" | **적용** |
  * | 2018.4.1~ | "… 미등기양도자산과 같은 조 제7항 각 호에 따른 자산은 제외한다" | **적용** (§104⑦은 다주택 축) |
+ * | 2028.1.1~ | §95④3호 "제104조의3에 따른 비사업용 토지" (법률 2026.12.22. 공포 · 부칙 §1 1호 · §11) | **배제** |
  *
  * 같은 구간 구분이 `lthd-multi-house-exclusion-era.ts`의 DRF 실측 표에도 그대로 적혀 있다
  * (그 leaf는 **다주택 축**만 판정하고 비사업용 축에는 배선되지 않았다 — 이 파일이 그 짝이다).
@@ -28,6 +29,7 @@
  *    실제로 그 자산이 비사업용인지는 `non-business-land/engine.ts`의 판정 결과이고,
  *    여기서는 판정하지 않는다 — `lthd-multi-house-exclusion-era.ts`와 같은 설계다.
  */
+import { isNbl2028Era } from "./nbl-surcharge-rate-history";
 
 /** 비사업용 토지가 §95② 괄호에서 빠진 날 — 이 날부터 LTHD가 적용된다. */
 export const NBL_LTHD_EXCLUSION_LIFTED = "2016-01-01";
@@ -42,7 +44,12 @@ export const NBL_LTHD_ACQ_ANCHOR_SUNSET = "2017-01-01";
  * @returns `true`이면 그 시점엔 비사업용 토지가 배제 자산이었다.
  */
 export function isNblLthdExclusionEra(transferDate: Date): boolean {
-  return transferDate < new Date(NBL_LTHD_EXCLUSION_LIFTED);
+  return transferDate < new Date(NBL_LTHD_EXCLUSION_LIFTED) || isNbl2028Era(transferDate);
+}
+
+/** 배제 구간의 사유 코드 — 2016.1.1. 전(구 §95②)과 2028.1.1. 이후(§95④3호)는 근거 문구가 다르다. */
+export function nblLthdExclusionReasonOf(transferDate: Date): "non_business_land_pre_2016" | "non_business_land_2028" {
+  return isNbl2028Era(transferDate) ? "non_business_land_2028" : "non_business_land_pre_2016";
 }
 
 /**

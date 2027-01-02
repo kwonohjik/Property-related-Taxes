@@ -76,11 +76,12 @@ describe("단건 — 발동 경계", () => {
   it("토지: 공공매입임대 감면은 반영했으므로(PR-7) 미반영 고지가 없다", () => {
     for (const d of ["2026-08-13", "2027-06-01", "2028-12-31"]) expect(ids(calc(land(d)))).toEqual([]);
   });
-  it("비사업용 토지: 2028-01-01부터 고지하고 세액은 종전 그대로다", () => {
+  it("비사업용 토지: +20%p · 공제 배제는 반영 — 2028-01-01부터 지정지역 확인만 안내한다", () => {
     const at = (d: string) => calc(land(d, { isNonBusinessLand: true }));
     expect(ids(at("2027-12-31"))).toEqual([]);
-    expect(ids(at("2028-01-01"))).toEqual(["non_business_land"]);
-    expect(at("2028-01-01").calculatedTax).toBe(at("2027-12-31").calculatedTax);
+    expect(ids(at("2028-01-01"))).toEqual(["nbl_designated_area"]);
+    // 2027-12-31: 5억 − 표1 28% − 250만 = 3억5,750만 × 50% − 25,940,000 / 2028-01-01: 4억9,750만 × 60% − 25,940,000
+    expect([at("2027-12-31").calculatedTax, at("2028-01-01").calculatedTax]).toEqual([152_810_000, 272_560_000]);
   });
   it("상가 건물은 2028년부터 기업승계 고지만 있다", () => {
     expect(calc(land("2027-06-01", { propertyType: "building" })).lawChangeNotices).toBeUndefined();
@@ -111,14 +112,13 @@ describe("고지하지 않아야 하는 사실 조합 (독립 검토 지적)", (
   it("건물·주택에 딸린 토지 카드 — 공공매입임대 토지 고지 없음, 비사업용 고지는 유지", () => {
     for (const o of [{ lawChangeNoticeFacts: { partOfBuildingSale: true as const } }, { landNature: "appurtenant_to_housing" as const }, { oneHouseUnitRole: "appurtenant_excess" as const }])
       expect(ids(calc(land("2027-06-01", o)))).toEqual([]);
-    expect(ids(calc(land("2028-06-01", { lawChangeNoticeFacts: { partOfBuildingSale: true }, isNonBusinessLand: true })))).toEqual(["business_succession", "non_business_land"]);
+    expect(ids(calc(land("2028-06-01", { lawChangeNoticeFacts: { partOfBuildingSale: true }, isNonBusinessLand: true })))).toEqual(["business_succession", "nbl_designated_area"]);
   });
-  it("2009.3.16.~2012.12.31. 취득 비사업용 토지 — 가산율 문장을 빼고 공제 배제만 알린다", () => {
+  it("2009.3.16.~2012.12.31. 취득 비사업용 토지 — 가산율은 배제돼도 공제는 배제한다", () => {
     const r = calc(land("2028-06-01", { isNonBusinessLand: true, acquisitionDate: D("2010-06-01") }));
     expect(r.nblSurchargeExcluded).toBe(true);
-    const n = r.lawChangeNotices!.find((x) => x.id === "non_business_land")!;
-    expect(n.text).not.toContain("%p");
-    expect(n.legalBasis).toBe("소득세법 §95 ④");
+    expect(r.longTermHoldingDeduction).toBe(0);
+    expect(ids(r)).toEqual(["nbl_designated_area"]);
   });
   it("주택 공제 개편이 닿지 않는 자산 — 보유 3년 미만·위기취득 중과주택·승계 입주권·토지 출자 입주권", () => {
     const has = (o: Partial<TransferTaxInput>) => ids(calc(o)).includes("long_residence_deduction");
@@ -146,7 +146,7 @@ describe("집계(다건·일괄 공용) — 자산별 고지를 한 번씩만 �
       } as unknown as AggregateTransferInput,
       loadFallbackTransferRates(D(transferDate)),
     );
-  it("2028년 — 같은 항목은 하나", () => expect(ids(agg("2028-06-01"))).toEqual(["surcharge_relief", "purchased_rental_apartment", "non_business_land"]));
+  it("2028년 — 같은 항목은 하나", () => expect(ids(agg("2028-06-01"))).toEqual(["surcharge_relief", "purchased_rental_apartment", "nbl_designated_area"]));
   it("2025년 — 키가 없다", () => expect("lawChangeNotices" in agg("2025-06-01")).toBe(false));
 });
 
@@ -166,7 +166,7 @@ describe("겸용주택", () => {
   it("배율 초과 부수토지 — 비사업용 고지", () => {
     const r = run(mixedUseExcessLand());
     expect(r.nonBusinessLandPart).not.toBeNull();
-    expect(ids(r)).toContain("non_business_land");
+    expect(ids(r)).toContain("nbl_designated_area");
   });
 });
 
@@ -201,13 +201,13 @@ describe("leaf", () => {
     expect(basis("house_to_non_house")).toBe("소득세법 §95 ⑪");
     expect(basis("non_house_to_house")).toBe("소득세법 §95 ⑩");
   });
-  it("주식 — 국내주식은 2027년부터, 9호 주식은 2028년부터", () => {
+  it("주식 — 국내주식은 2027년부터, 9호 주식 가산율은 반영해 고지하지 않는다", () => {
     const s = (d: string, isDomesticStock: boolean, isNonBusinessLandStock: boolean) =>
       stockAmendment2027Notices({ transferDate: D(d), isDomesticStock, isNonBusinessLandStock }).map((n) => n.id);
     expect(s("2026-12-31", true, false)).toEqual([]);
     expect(s("2027-01-01", true, false)).toEqual(["treasury_stock", "exit_tax_reentry"]);
     expect(s("2027-12-31", false, true)).toEqual([]);
-    expect(s("2028-01-01", false, true)).toEqual(["non_business_land"]);
+    expect(s("2028-01-01", false, true)).toEqual([]);
   });
   it("재계산 안내 대상 — 2027년 이후 양도 또는 2026-05-10 이후 중과", () => {
     expect(isAffectedByAmendment2027(D("2025-06-01"), true)).toBe(false);
