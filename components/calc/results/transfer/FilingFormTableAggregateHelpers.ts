@@ -6,6 +6,7 @@
  * (지방세 등)은 합계만 채우고 자산 셀은 null. 기본공제·과세표준은 엔진의 자산별 배정값을 싣는다.
  */
 
+import { renameLthdText } from "@/lib/tax-engine/legal-codes/transfer-lthd-exclusion";
 import { localTaxRowsOf } from "@/components/calc/results/transfer/local-income-tax-display";
 import { receiveOnlyTransferDateOf } from "./receive-only-display";
 import { splitPartIncidentalNote } from "./split-acq-text";
@@ -630,7 +631,7 @@ export function buildAggregateRows(
   ];
 
   return rowOrder.map(([key, label, opts]) => ({
-    label,
+    label: aggregated.lthdName ? renameLthdText(label) : label,
     values: v[key] ?? {},
     ...(opts ?? {}),
   }));

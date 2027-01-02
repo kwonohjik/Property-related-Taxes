@@ -5,7 +5,7 @@
  *
  * 「매매계약일 (분양/매매)」 칸은 취득원인과 무관하게 전송되고 원인을 바꿔도 지워지지 않았다. 그 값이 조특법 §97의5①1호 괄호
  * 「2018년 12월 31일까지 매매계약을 체결하고 계약금을 납부한 경우를 포함」과 대통령령 제29241호 부칙 §2②2호에 그대로 쓰여,
- * 상속에도 예외가 열렸다(실측 감면 0 → 129,060,000 · 총세액 141,966,000 → 25,812,000).
+ * 상속에도 예외가 열렸다(실측 감면 0 → 173,060,000 · 총세액 141,966,000 → 25,812,000).
  * 수정: 상속이면 ⑤ 칸 숨김 · ④ 미전송 · 엔진 진입부 무시(`assetContractDateForCause`). 증여는 유지(결정 (a)).
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
@@ -47,7 +47,7 @@ function form(cause: Cause, acq: string, transfer: string, contract: string, off
     rentIncreaseViolationMode: "none", rentalContinuesToTransfer: true, hasVacancyOverGrace: false,
     officialPriceAtStart: officialPrice, isNationalHousingScale: true, isPurchaseRental: true,
   };
-  const asset = Object.assign({ ...makeDefaultAsset(1) }, {
+  const asset = Object.assign({ ...makeDefaultAsset(1), noResidenceDeclared: true }, {
     assetKind: "housing", acquisitionCause: cause, acquisitionDate: acq, decedentAcquisitionDate: "2010-01-01",
     actualSalePrice: "900,000,000", fixedAcquisitionPrice: "400,000,000", giftValuation: "400,000,000", inheritanceValuation: "400,000,000",
     standardPriceAtAcq: "250,000,000", standardPriceAtTransfer: "600,000,000",
@@ -86,7 +86,7 @@ describe("상속 — 남은 매매계약일을 읽지 않는다", () => {
     expect(r.body.assetContractDate).toBeUndefined();
     expect(codes(r)).toContain("OUT_OF_PERIOD");
     expect(r.result.reductionAmount).toBe(0);
-    expect(r.result.totalTax).toBe(141_966_000);
+    expect(r.result.totalTax).toBe(190_366_000);
   });
 
   it("🔴 한도: 상속 2018-11-01 · 7억 + 남은 계약일 2018-09-01 → OFFICIAL_PRICE_EXCEEDED · 감면 0", async () => {
@@ -106,14 +106,14 @@ describe("상속 — 남은 매매계약일을 읽지 않는다", () => {
 });
 
 describe("매매·증여 — 매매계약일 예외 유지 (회귀 · 결정 (a))", () => {
-  it.each<Cause>(["purchase", "gift"])("%s 시한: 계약일 2018-12-01 → 적격 · 감면 129,060,000", async (cause) => {
+  it.each<Cause>(["purchase", "gift"])("%s 시한: 계약일 2018-12-01 → 적격 · 감면 173,060,000", async (cause) => {
     const f = upper(cause, "2018-12-01");
     expect(uiAllowed(f)).toBe(true);
     const r = await post(f);
     expect(r.body.assetContractDate).toBe("2018-12-01");
     expect(r.result.rental97TaxDetail?.isEligible).toBe(true);
-    expect(r.result.reductionAmount).toBe(129_060_000);
-    expect(r.result.totalTax).toBe(25_812_000);
+    expect(r.result.reductionAmount).toBe(173_060_000);
+    expect(r.result.totalTax).toBe(34_612_000);
   });
 
   it.each<Cause>(["purchase", "gift"])("%s 한도: 계약일 2018-09-01 → 부칙 §2②2호 예외 · 적격", async (cause) => {

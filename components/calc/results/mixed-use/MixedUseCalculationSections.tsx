@@ -61,6 +61,9 @@ import {
   mixedBgSideTransferred,
 } from "@/components/calc/results/mixed-use/MixedUseBurdenedGiftSection";
 import { CalculationWarningsCard } from "@/components/calc/results/shared/CalculationWarningsCard";
+import { lthd2028EraOf } from "@/lib/tax-engine/data/lthd-2028-era";
+import { lthdTableRuleText } from "@/lib/tax-engine/lthd-rate";
+import { toOptionalDate } from "@/lib/api/date-coerce";
 import { PrintSection } from "@/components/calc/results/shared/PrintSection";
 import { expandToggleClass } from "@/components/calc/results/shared/ExpandToggleButton";
 import {
@@ -77,6 +80,14 @@ import {
 import { withMixedIncidentalNote } from "./mixed-use-incidental-text";
 import { incidentalLabel } from "./mixed-use-incidental-text";
 import { mixedUseConversionDenominator } from "@/components/calc/results/transfer/conversion-denominator-label";
+
+/** 주택부분 공제율 규칙 문구 — 2028.1.1. 이후 양도는 §95② 새 표. */
+function mixedHousingRuleText(table: 1 | 2, transferDate: string | undefined): string {
+  const date = toOptionalDate(transferDate);
+  const era = date && lthd2028EraOf(date);
+  if (era) return lthdTableRuleText(era, table === 2 ? "t2" : "t1");
+  return table === 2 ? "보유연수×4% + 거주연수×4% (최대 80%)" : "보유연수×2% (최대 30%)";
+}
 
 interface Props {
   breakdown: MixedUseGainBreakdown;
@@ -467,9 +478,7 @@ export function MixedUseCalculationSections({
                       (app?.table1Applied
                         ? ` — 토지분은 주택보다 먼저 취득해 표1·표2 중 큰 공제율(${app.basis.source === "circular" ? "소득세법 기본통칙 95-0…1" : "과세관청 해석 재산세과-4375(2008.12.24.)"})`
                         : "")
-                  : h.longTermDeductionTable === 2
-                    ? "보유연수×4% + 거주연수×4% (최대 80%)"
-                    : "보유연수×2% (최대 30%)"
+                  : mixedHousingRuleText(h.longTermDeductionTable, formData?.transferDate)
               }
             />
           );

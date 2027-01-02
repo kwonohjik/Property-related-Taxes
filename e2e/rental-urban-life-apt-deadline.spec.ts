@@ -40,6 +40,7 @@ function calcSeed() {
             fixedAcquisitionPrice: "500,000,000",
             useEstimatedAcquisition: false,
             residencePeriodMonthsAsset: "0",
+            noResidenceDeclared: true, // 2028.1.1. 이후 양도 — 거주 0은 「거주한 적 없음」을 밝혀야 계산된다
           },
         ],
         transferDate: "2028-06-01",
@@ -121,7 +122,7 @@ test.describe("V11 계산기 명부 2호 장기임대 행 — 도시형 생활�
     expect(result.totalTax).toBe(299_816_000);
   });
 
-  test("[V11-2] 칸을 켜면 ⑪ 연장 질문이 사라지고 요청에 실려 중과 배제 141,966,000", async ({ page }) => {
+  test("[V11-2] 칸을 켜면 ⑪ 연장 질문이 사라지고 요청에 실려 중과 배제 166,166,000", async ({ page }) => {
     test.setTimeout(90_000);
     const dialog = await openRosterRow(page);
     const sw = dialog.getByRole("switch", { name: URBAN });
@@ -134,7 +135,7 @@ test.describe("V11 계산기 명부 2호 장기임대 행 — 도시형 생활�
     expect(row?.isUrbanLifeHousingApartment).toBe(true);
     expect(row).not.toHaveProperty("rentalAptDeadlineExtension");
     expect(result.multiHouseSurchargeEvaluation.surchargeType).toBe("none");
-    expect(result.totalTax).toBe(141_966_000);
+    expect(result.totalTax).toBe(166_166_000) /* 2028 표1: 보유 11년 11% */;
   });
 });
 
@@ -188,7 +189,7 @@ test.describe("V12 계산기 양도 주택 2호 선언 — 도시형 생활주�
     expect(result.totalTax).toBe(299_816_000);
   });
 
-  test("[V12-2] 칸을 켜면 ⑪ 연장 질문이 사라지고 요청에 실려 중과 배제 141,966,000", async ({ page }) => {
+  test("[V12-2] 칸을 켜면 ⑪ 연장 질문이 사라지고 요청에 실려 중과 배제 166,166,000", async ({ page }) => {
     test.setTimeout(90_000);
     await openSellingRental(page);
     const sw = page.getByRole("switch", { name: URBAN });
@@ -207,7 +208,7 @@ test.describe("V12 계산기 양도 주택 2호 선언 — 도시형 생활주�
     expect(selling?.isUrbanLifeHousingApartment).toBe(true);
     expect(selling).not.toHaveProperty("rentalAptDeadlineExtension");
     expect(result.multiHouseSurchargeEvaluation.surchargeType).toBe("none");
-    expect(result.totalTax).toBe(141_966_000);
+    expect(result.totalTax).toBe(166_166_000) /* 2028 표1: 보유 11년 11% */;
   });
 });
 

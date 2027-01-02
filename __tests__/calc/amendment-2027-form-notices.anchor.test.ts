@@ -37,7 +37,7 @@ function form(transferDate: string, { asset, more = [], ...o }: Over = {}): Tran
     transferDate, contractTotalPrice: "2000000000", isOneHousehold: true, householdHousingCount: "1",
     householdNoOtherHousesConfirmed: true, householdNoPresaleRightsConfirmed: true,
     ...o,
-    assets: [{ ...base, ...asset }, ...more.map((m) => ({ ...base, ...m }))].map((a, i) => ({ ...makeDefaultAsset(i + 1), ...a })),
+    assets: [{ ...base, ...asset }, ...more.map((m) => ({ ...base, ...m }))].map((a, i) => ({ ...makeDefaultAsset(i + 1), noResidenceDeclared: true, ...a })),
   } as unknown as TransferFormData;
 }
 const ids = (f: TransferFormData) => amendment2027FormNotices(f).map((n) => n.id);
@@ -46,7 +46,7 @@ const twoHouses = (d: string, regionCode: string, newHouseDate = "2016-03-01") =
   form(d, {
     householdHousingCount: "2", householdNoOtherHousesConfirmed: false,
     houses: [{ ...createHouseEntry("h1"), acquisitionOrigin: "general", acquisitionDate: newHouseDate, officialPrice: "900000000" }],
-    asset: { regionCode, residencePeriodMonthsAsset: "0" },
+    asset: { regionCode, residencePeriodMonthsAsset: "0", noResidenceDeclared: true },
   });
 const land = (d: string, asset: Record<string, unknown> = {}) => form(d, { asset: { assetKind: "land", landNature: "standalone", ...asset } });
 

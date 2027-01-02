@@ -47,6 +47,33 @@ export function isLthdExclusionClause4Era(transferDate: Date | string | undefine
   return (typeof transferDate === "string" ? transferDate : transferDate.toISOString()).slice(0, 10) >= "2028-01-01";
 }
 
+/** 공제의 이름 — 2028.1.1. 이후 양도는 「장기거주 소득공제」(§95②)·「장기보유 소득공제」(§95③)를 묶어 부른다. */
+export function lthdDeductionNameOf(transferDate: Date | string | undefined): string {
+  return isLthdExclusionClause4Era(transferDate) ? "장기거주·장기보유 소득공제" : "장기보유특별공제";
+}
+
+/**
+ * 문장 속 옛 이름(「장기보유특별공제」·「장특」)을 새 이름으로 바꾼다 — **2028.1.1. 이후 양도의 결과 문구에만** 쓴다(호출부가 가른다).
+ * 단계는 `stepKey`로 찾으므로 라벨을 바꿔도 소비처가 끊기지 않는다(`transfer-step-key.ts`).
+ */
+export function renameLthdText(text: string): string {
+  return text.replace(/장기보유특별공제|장기보유공제|장특공제/g, "장기거주·장기보유 소득공제").replace(/장특/g, "공제");
+}
+
+/** 엔진 결과(단계·경고)의 공제 이름을 양도일에 맞춘다. 2028.1.1. 전 양도는 그대로 돌려준다. */
+export function withLthdDeductionName<T extends { steps: { label: string; formula: string }[]; warnings?: string[] }>(
+  result: T,
+  transferDate: Date | string | undefined,
+): T & { lthdName?: string } {
+  if (!isLthdExclusionClause4Era(transferDate)) return result;
+  return {
+    ...result,
+    lthdName: lthdDeductionNameOf(transferDate),
+    steps: result.steps.map((s) => ({ ...s, label: renameLthdText(s.label), formula: renameLthdText(s.formula) })),
+    ...(result.warnings ? { warnings: result.warnings.map(renameLthdText) } : {}),
+  };
+}
+
 /** 양도일에 맞는 배제 문구 — 양도일을 모르거나 2028.1.1. 전이면 `LTHD_EXCLUSION_LABEL` 그대로다. */
 export function lthdExclusionLabel(reason: LthdExclusionReason, transferDate?: Date | string): string {
   return (isLthdExclusionClause4Era(transferDate) ? LTHD_EXCLUSION_LABEL_2028[reason] : undefined) ?? LTHD_EXCLUSION_LABEL[reason];

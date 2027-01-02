@@ -297,6 +297,8 @@ export const companionAssetSchema = z.object({
   regionInDesignatedDistrict: z.boolean().optional(),
   /** 자산별 거주기간(월) — 주택의 1세대1주택 판정용 */
   residencePeriodMonths: z.number().int().nonnegative().optional(),
+  /** ⑫ 「거주한 적 없음」 확인(2028.1.1. 이후 양도 주택) */
+  noResidenceDeclared: z.boolean().optional(),
   /** ⑫ §154⑧1호 헐린 주택 사실 — 첫 자산이 토지·건물이고 이 함께 양도 주택이 세대 기준 자산일 때 ④가 싣는다 */
   selfRebuiltHouse: selfRebuiltHouseSchema.optional(),
   /** 자산별 미등기 여부 */

@@ -11,7 +11,7 @@ import { cardSuffixOf } from "@/lib/tax-engine/general-building-share-id";
 import { SHARE_ID_SEPARATOR } from "@/lib/tax-engine/general-building-share-id";
 import { purchasedPartParentIdOf } from "@/lib/tax-engine/general-building-share-id";
 import { calculateHoldingPeriod } from "@/lib/tax-engine/tax-utils";
-import { isLthdTable2HoldingOnlyEra, table2ResidencePct } from "@/lib/tax-engine/data/lthd-table2-era";
+import { LTHD_TABLE2_SPLIT_TRANSFER_START, isLthdTable2HoldingOnlyEra, table2ResidencePct } from "@/lib/tax-engine/data/lthd-table2-era";
 import { toOptionalDate } from "@/lib/api/date-coerce";
 import type { AggregateTransferResult, PerPropertyBreakdown } from "@/lib/tax-engine/types/transfer-aggregate.types";
 
@@ -189,7 +189,7 @@ export function splitLtDeduction(
   const hY = Math.floor(holdingMonths / 12);
   const rY = Math.floor(residenceMonths / 12);
   const holdingRate = Math.min(hY * 0.04, 0.40);
-  const residenceRate = table2ResidencePct(rY) / 100;
+  const residenceRate = table2ResidencePct(rY, transferAt ?? LTHD_TABLE2_SPLIT_TRANSFER_START) / 100;
   const totalRate = holdingRate + residenceRate;
   if (totalRate <= 0) return { holdingAmount: totalAmount, residenceAmount: 0 };
   // §95② 표2: 보유기간분·거주기간분 각각 자기 공제율로 직접 산정(잔액 방식 아님).

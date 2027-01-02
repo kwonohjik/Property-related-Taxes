@@ -8,6 +8,8 @@
  *   순환 의존이 된다. 소비처(`transfer-tax.ts`)가 이 경로에서 직접 import한다.
  */
 
+import { resolveLthdAssetClass } from "./lthd-asset-class";
+import { resolveRateResidenceMonths } from "./one-house/spouse-carryover-residence";
 import { applyRate, truncateToWon } from "./tax-utils";
 import { localIncomeTaxDetailEcho, localIncomeTaxFormula, localReducibleAmount, resolveLocalIncomeTax } from "./transfer-local-income-tax";
 import type { MultiHouseSurchargeResult } from "./multi-house-surcharge";
@@ -103,6 +105,9 @@ export function handleMultiParcelBranch(
     // 공익수용 §164⑨ 1호 특례 게이트 — 필지별 판정에 필요(자산-수준 값).
     transferCause: effectiveInput.transferCause,
     propertyType: effectiveInput.propertyType,
+    ...(resolveLthdAssetClass(effectiveInput) === "house"
+      ? { appurtenantHouseResidenceYears: Math.floor(resolveRateResidenceMonths(effectiveInput) / 12) }
+      : {}),
     /**
      * A02(2026-09-02): 자산-수준 `isUnregistered`를 필지에 전파한다.
      *

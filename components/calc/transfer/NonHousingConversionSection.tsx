@@ -106,6 +106,7 @@ export function NonHousingConversionExpandedPanel({ asset, onChange, transferDat
     const { table1Pct, table2HoldingPct, holdingPct, capped } = calcConversionHoldingPct(
       info.t1HoldingYears,
       info.t2HoldingYears,
+      transfer,
     );
     return {
       total: periodLabel(acq, transfer),

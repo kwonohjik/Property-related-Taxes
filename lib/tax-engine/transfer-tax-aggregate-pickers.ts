@@ -97,6 +97,7 @@ export function pickReductionDetails(r: SingleResult): TransferReductionDetailSo
     newHousingReductionDetail: r.newHousingReductionDetail,
     rental97LthdDetail: r.rental97LthdDetail,
     usageConversionDetail: r.usageConversionDetail,
+    lthdName: r.lthdName,
     rental97TaxDetail: r.rental97TaxDetail,
     new994Detail: r.new994Detail,
     unsold989Detail: r.unsold989Detail,

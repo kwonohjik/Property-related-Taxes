@@ -33,7 +33,7 @@ function form(transferDate: string, capitalApartment: boolean | null | undefined
     rental972Type: "construction", isNationalHousing: true, hasNewRentalPlus2Units: true,
     isCapitalAreaApartment: capitalApartment,
   };
-  const asset = Object.assign({ ...makeDefaultAsset(1) }, {
+  const asset = Object.assign({ ...makeDefaultAsset(1), noResidenceDeclared: true }, {
     assetKind: "housing", acquisitionCause: "purchase", acquisitionDate: "2000-06-01",
     actualSalePrice: "900,000,000", fixedAcquisitionPrice: "200,000,000", assetContractDate: "", reductions: [reduction],
   }) as unknown as AssetForm;

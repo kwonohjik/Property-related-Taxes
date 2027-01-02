@@ -81,6 +81,7 @@ function neutralFill(t: TransferFormData): TransferFormData {
     i === 0
       ? {
           ...a,
+          noResidenceDeclared: true, // PR-12 — 2028+ 거주 0개월은 계산기에서 확인한다(판정 메뉴에는 칸이 없다)
           fixedAcquisitionPrice: a.fixedAcquisitionPrice || "100000000",
           redevRightsValue: a.redevRightsValue || "100000000",
         }

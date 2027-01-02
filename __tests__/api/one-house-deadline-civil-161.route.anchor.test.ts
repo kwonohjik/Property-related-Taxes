@@ -84,7 +84,7 @@ const body = (transferDate: string) => ({
   acquisitionDate: "2018-01-01",
   transferDate,
   householdHousingCount: 2,
-  residencePeriodMonths: 0,
+  residencePeriodMonths: 0, noResidenceDeclared: true,
   sellingHouseId: "selling",
   houses: [row("selling", "2018-01-01"), row("h-new", "2021-06-01")],
   temporaryTwoHouse: { previousAcquisitionDate: "2018-01-01", newAcquisitionDate: "2021-06-01" },

@@ -29,11 +29,13 @@ export function residenceDefaults(): {
   residenceInputMode: "interval" | "direct";
   residencePeriods: ResidencePeriod[];
   residencePeriodMonthsAsset: string;
+  noResidenceDeclared: boolean;
 } {
   return {
     residenceInputMode: "interval",
     residencePeriods: [{ moveInDate: "", moveOutDate: "" }],
     residencePeriodMonthsAsset: "0",
+    noResidenceDeclared: false,
   };
 }
 
@@ -56,6 +58,7 @@ export function migrateResidenceFields(a: Record<string, unknown>): void {
   if (typeof a.residencePeriodMonthsAsset !== "string") {
     a.residencePeriodMonthsAsset = "0";
   }
+  if (typeof a.noResidenceDeclared !== "boolean") a.noResidenceDeclared = false;
 }
 
 /**

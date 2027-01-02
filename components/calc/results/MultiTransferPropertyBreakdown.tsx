@@ -212,6 +212,8 @@ export function breakdownToFilingResult(b: PerPropertyBreakdown): TransferTaxRes
     ...localIncomeTaxDetailEcho(local),
     totalTax: determinedTax + totalPenalty + localIncomeTax,
     steps: withLthdPartSteps(b),
+    ...(b.lthdName ? { lthdName: b.lthdName } : {}),
+    ...(b.lthdAppliedTable ? { lthdAppliedTable: b.lthdAppliedTable } : {}),
   };
 }
 
@@ -460,7 +462,7 @@ export function PropertyBreakdownAccordion({
               {/* 장기보유특별공제 */}
               {breakdown.longTermHoldingDeduction > 0 && (
                 <DetailRow
-                  label="장기보유특별공제"
+                  label={breakdown.lthdName ?? "장기보유특별공제"}
                   formula={lthdStep?.formula}
                   legalBasis={lthdStep?.legalBasis}
                   value={-breakdown.longTermHoldingDeduction}
@@ -656,7 +658,7 @@ export function PropertyBreakdownAccordion({
           <MultiRedevelopmentDetail breakdown={breakdown} property={property} />
           {breakdown.parcelDetails && (
             <div className="mt-3">
-              <ParcelDisclosureList parcels={breakdown.parcelDetails} />
+              <ParcelDisclosureList parcels={breakdown.parcelDetails} lthdName={breakdown.lthdName} />
             </div>
           )}
           {/* 부담부증여 §159·증여세 명세 — 단건(`SingleDetailCards`)과 같은 카드. 연간 합산은 자산마다 다른 증여라 자산 행에 그린다(트랙 BG · Q-3 a).

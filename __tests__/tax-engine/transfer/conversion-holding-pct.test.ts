@@ -14,7 +14,7 @@ import { applyRate, applyRateFraction } from "@/lib/tax-engine/tax-utils";
 describe("calcConversionHoldingPct — §95⑤1호 보유기간별 공제율", () => {
   it("ⓐ 3년 미만 구간은 0% — 가드가 정본에 내장돼 있다", () => {
     // 비주택 2년(표1 3년 미만 → 0%) + 주택 5년(표2 5×4% = 20%)
-    const r = calcConversionHoldingPct(2, 5);
+    const r = calcConversionHoldingPct(2, 5, new Date("2025-06-01"));
 
     expect(r.table1Pct).toBe(0); // ← 2×2% = 4%가 아니다
     expect(r.table2HoldingPct).toBe(20);
@@ -24,7 +24,7 @@ describe("calcConversionHoldingPct — §95⑤1호 보유기간별 공제율", (
 
   it("ⓐ' 주택 구간이 3년 미만이어도 같다", () => {
     // 비주택 10년(표1 min(20%, 30%) = 20%) + 주택 2년(표2 3년 미만 → 0%)
-    const r = calcConversionHoldingPct(10, 2);
+    const r = calcConversionHoldingPct(10, 2, new Date("2025-06-01"));
 
     expect(r.table1Pct).toBe(20);
     expect(r.table2HoldingPct).toBe(0);
@@ -32,7 +32,7 @@ describe("calcConversionHoldingPct — §95⑤1호 보유기간별 공제율", (
   });
 
   it("PDF 사례 30 — 비주택 4년 + 주택 3년 = 20%", () => {
-    const r = calcConversionHoldingPct(4, 3);
+    const r = calcConversionHoldingPct(4, 3, new Date("2025-06-01"));
 
     expect(r.table1Pct).toBe(8); // 4년 × 2%
     expect(r.table2HoldingPct).toBe(12); // 3년 × 4%
@@ -42,7 +42,7 @@ describe("calcConversionHoldingPct — §95⑤1호 보유기간별 공제율", (
 
   it("§95⑤1호 단서 — 합계가 40%를 넘으면 40%로 자른다", () => {
     // 비주택 15년(표1 30% 캡) + 주택 10년(표2 40% 캡) = 70% → 40%
-    const r = calcConversionHoldingPct(15, 10);
+    const r = calcConversionHoldingPct(15, 10, new Date("2025-06-01"));
 
     expect(r.table1Pct).toBe(30);
     expect(r.table2HoldingPct).toBe(40);
@@ -52,7 +52,7 @@ describe("calcConversionHoldingPct — §95⑤1호 보유기간별 공제율", (
 
   it("40% 정확 경계 — 자르지 않는다", () => {
     // 비주택 5년(10%) + 주택 7.5년… → 정수로: 비주택 10년(20%) + 주택 5년(20%) = 40%
-    const r = calcConversionHoldingPct(10, 5);
+    const r = calcConversionHoldingPct(10, 5, new Date("2025-06-01"));
 
     expect(r.holdingPct).toBe(40);
     expect(r.capped).toBe(false); // raw === 40이므로 초과가 아니다
@@ -72,7 +72,7 @@ describe("ⓑ 분수 정수 연산 — 소수 rate 합산의 1원 과소를 차�
   const TAXABLE_GAIN = 178_540_000;
 
   it("헬퍼가 정수 %를 반환한다 (34% 케이스)", () => {
-    const { table1Pct, table2HoldingPct, holdingPct } = calcConversionHoldingPct(3, 4);
+    const { table1Pct, table2HoldingPct, holdingPct } = calcConversionHoldingPct(3, 4, new Date("2025-06-01"));
 
     expect(table1Pct).toBe(6);
     expect(table2HoldingPct).toBe(16);

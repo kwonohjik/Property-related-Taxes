@@ -54,7 +54,7 @@ describe("#15 정본 위임 — 표2 공제율 (S06-5·S06-6)", () => {
     expect(r.gain95Table2).toBe(280_000_000);
   });
   it("[짝] 양도일 미제공이면 현행 식(보유 9년 36%) — 연혁 분기가 양도일로만 갈린다", () => {
-    expect(calculateGain95BothTables(1_000_000_000, 9, 0).gain95Table2).toBe(640_000_000);
+    expect(calculateGain95BothTables(1_000_000_000, 9, 0, new Date("2025-06-01")).gain95Table2).toBe(640_000_000);
   });
 });
 

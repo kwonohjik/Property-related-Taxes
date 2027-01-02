@@ -7,7 +7,7 @@ import { resolveParcelLthd } from "@/lib/tax-engine/multi-parcel-lthd";
 afterEach(cleanup);
 
 const show = (nonBusinessLandRatio?: number, rateBasis?: string, reductionBasis?: string) => {
-  const l = resolveParcelLthd({ gain: 200_000_000, acquisitionDate: new Date("2003-01-01"), transferDate: new Date("2015-06-01"), isUnregistered: false, nonBusinessLandRatio });
+  const l = resolveParcelLthd({ gain: 200_000_000, acquisitionDate: new Date("2003-01-01"), transferDate: new Date("2015-06-01"), isUnregistered: false, nonBusinessLandRatio, assetClass: "non_house", residenceYears: 0 });
   const pr = {
     id: "p1", allocatedTransferPrice: 250_000_000, acquisitionPrice: 50_000_000, estimatedDeduction: 0, expenses: 0, transferGain: 200_000_000, holdingYears: l.holdingYears,
     longTermHoldingRate: l.rate, longTermHoldingDeduction: l.deduction, ...(l.basis ? { lthdBasis: l.basis } : {}), transferIncome: 200_000_000 - l.deduction,

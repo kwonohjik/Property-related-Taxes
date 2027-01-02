@@ -57,7 +57,7 @@ describe("H2 — direct 모드 입력칸은 ToggleCard 밖에 있어야 한다",
 
 function landAsset(over: Partial<AssetForm> = {}): AssetForm {
   return {
-    ...makeDefaultAsset(1),
+    ...makeDefaultAsset(1), noResidenceDeclared: true,
     assetKind: "land",
     acquisitionCause: "inheritance",
     inheritanceDate: "2010-06-01",
@@ -102,7 +102,7 @@ describe("H6 — 평가방법을 되돌려도 화면에 없는 옛 합계가 살
 describe("H7 — 컴패니언 자산의 NBL 상세 판정은 되돌릴 수 있다", () => {
   const nblLand = (detailed: boolean) =>
     ({
-      ...makeDefaultAsset(2),
+      ...makeDefaultAsset(2), noResidenceDeclared: true,
       assetKind: "land",
       isNonBusinessLand: true,
       nblUseDetailedJudgment: detailed,

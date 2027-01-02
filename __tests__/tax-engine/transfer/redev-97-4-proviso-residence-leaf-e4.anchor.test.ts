@@ -144,24 +144,24 @@ describe("E-4 leaf `redevUsesTable2` — LTHD 분기별 leaf와 같은 인자", 
   const right = { subject: "right" as const };
 
   it("입주권 원조합원 — 종전 거주만(신축 거주는 더하지 않는다)", () => {
-    expect(redevUsesTable2({ redevelopment: { ...right, priorHouseResidenceMonths: 24 }, isOneHouseSingle: true })).toBe(true);
-    expect(redevUsesTable2({ redevelopment: { ...right, priorHouseResidenceMonths: 0, newHouseResidenceMonths: 36 }, isOneHouseSingle: true, residencePeriodMonths: 36 })).toBe(false);
-    expect(redevUsesTable2({ redevelopment: right, isOneHouseSingle: true, residencePeriodMonths: 24 })).toBe(true);
+    expect(redevUsesTable2({ transferDate: new Date("2025-06-01"), redevelopment: { ...right, priorHouseResidenceMonths: 24 }, isOneHouseSingle: true })).toBe(true);
+    expect(redevUsesTable2({ transferDate: new Date("2025-06-01"), redevelopment: { ...right, priorHouseResidenceMonths: 0, newHouseResidenceMonths: 36 }, isOneHouseSingle: true, residencePeriodMonths: 36 })).toBe(false);
+    expect(redevUsesTable2({ transferDate: new Date("2025-06-01"), redevelopment: right, isOneHouseSingle: true, residencePeriodMonths: 24 })).toBe(true);
   });
 
   it("입주권 승계조합원 — LTHD 부존재 → 표2 아님", () => {
-    expect(redevUsesTable2({ redevelopment: { ...right, priorHouseResidenceMonths: 36 }, isOneHouseSingle: true, isSuccessorRightToMoveIn: true })).toBe(false);
+    expect(redevUsesTable2({ transferDate: new Date("2025-06-01"), redevelopment: { ...right, priorHouseResidenceMonths: 36 }, isOneHouseSingle: true, isSuccessorRightToMoveIn: true })).toBe(false);
   });
 
   it("입주권 · 인가일 요건 미충족 선언 → 표1", () => {
-    expect(redevUsesTable2({ redevelopment: { ...right, exemptionEligibleAtApproval: false }, isOneHouseSingle: true, residencePeriodMonths: 36 })).toBe(false);
+    expect(redevUsesTable2({ transferDate: new Date("2025-06-01"), redevelopment: { ...right, exemptionEligibleAtApproval: false }, isOneHouseSingle: true, residencePeriodMonths: 36 })).toBe(false);
   });
 
   it("완공APT 승계조합원 — 신축 거주만 · 원시 1세대1주택", () => {
     const s = { ...apt, isSuccessorMember: true };
-    expect(redevUsesTable2({ redevelopment: { ...s, priorHouseResidenceMonths: 60, newHouseResidenceMonths: 12 }, isOneHouseSingle: true })).toBe(false);
-    expect(redevUsesTable2({ redevelopment: { ...s, newHouseResidenceMonths: 24 }, isOneHouseSingle: true })).toBe(true);
-    expect(redevUsesTable2({ redevelopment: { ...s, newHouseResidenceMonths: 24 }, isOneHouseSingle: false })).toBe(false);
+    expect(redevUsesTable2({ transferDate: new Date("2025-06-01"), redevelopment: { ...s, priorHouseResidenceMonths: 60, newHouseResidenceMonths: 12 }, isOneHouseSingle: true })).toBe(false);
+    expect(redevUsesTable2({ transferDate: new Date("2025-06-01"), redevelopment: { ...s, newHouseResidenceMonths: 24 }, isOneHouseSingle: true })).toBe(true);
+    expect(redevUsesTable2({ transferDate: new Date("2025-06-01"), redevelopment: { ...s, newHouseResidenceMonths: 24 }, isOneHouseSingle: false })).toBe(false);
   });
 
   it("완공APT 청산금 수령 단독신고 — 청산금분 표(신축 거주만 · 미충족 선언이면 표1) (G3-8)", () => {
@@ -180,7 +180,7 @@ describe("E-4 leaf `redevUsesTable2` — LTHD 분기별 leaf와 같은 인자", 
   });
 
   it("완공APT 원조합원 — prior + new 통산", () => {
-    expect(redevUsesTable2({ redevelopment: { ...apt, priorHouseResidenceMonths: 12, newHouseResidenceMonths: 12 }, isOneHouseSingle: true })).toBe(true);
-    expect(redevUsesTable2({ redevelopment: { ...apt, priorHouseResidenceMonths: 12, newHouseResidenceMonths: 11 }, isOneHouseSingle: true, residencePeriodMonths: 60 })).toBe(false);
+    expect(redevUsesTable2({ transferDate: new Date("2025-06-01"), redevelopment: { ...apt, priorHouseResidenceMonths: 12, newHouseResidenceMonths: 12 }, isOneHouseSingle: true })).toBe(true);
+    expect(redevUsesTable2({ transferDate: new Date("2025-06-01"), redevelopment: { ...apt, priorHouseResidenceMonths: 12, newHouseResidenceMonths: 11 }, isOneHouseSingle: true, residencePeriodMonths: 60 })).toBe(false);
   });
 });

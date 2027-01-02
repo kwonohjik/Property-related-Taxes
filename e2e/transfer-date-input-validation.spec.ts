@@ -82,6 +82,8 @@ test("(c) 미래 양도일 → amber 경고 + 진행 가능", async ({ page }) =
   await confirmNoOtherHouses(page);
   await confirmNoPresaleRights(page);
   await selectDirectResidenceInput(page); // 거주 무관 흐름 — 구 기본값(개월 수 직접 입력) 축
+  // 2028.1.1. 이후 양도하는 주택은 거주 0이면 「거주한 적 없음」을 밝혀야 계산된다
+  await page.getByRole("switch", { name: /^거주한 적 없음/ }).click();
   // 진행 가능 — 계산까지 도달 (결과: 신고서 양식 렌더)
   await page.getByRole("button", { name: "가산세" }).first().click();
   await page.getByRole("button", { name: "세금 계산하기" }).click();

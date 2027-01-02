@@ -26,7 +26,7 @@ import { buildCalcGiftHouseholdPayload } from "@/lib/calc/gift-household-payload
 
 const asset = (over: Partial<AssetForm> = {}): AssetForm =>
   ({
-    ...makeDefaultAsset(1),
+    ...makeDefaultAsset(1), noResidenceDeclared: true,
     residenceInputMode: "direct",
     residencePeriods: [],
     assetKind: "housing",

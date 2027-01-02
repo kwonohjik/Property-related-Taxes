@@ -163,9 +163,9 @@ describe("재개발 × §97의4 — 추가율 가산", () => {
 
   it("R974-1: 표2 대상이면 가산하지 않는다 (§97의4① 단서 · §95② 단서)", () => {
     // 표2 판정은 단일 소스 `usesTable2`를 쓴다 — 술어를 복제하지 않는다
-    expect(usesTable2(true, 2)).toBe(true);
-    expect(usesTable2(true, 1)).toBe(false);
-    expect(usesTable2(false, 10)).toBe(false);
+    expect(usesTable2(true, 2, new Date("2025-06-01"))).toBe(true);
+    expect(usesTable2(true, 1, new Date("2025-06-01"))).toBe(false);
+    expect(usesTable2(false, 10, new Date("2025-06-01"))).toBe(false);
   });
 
   it("R974-2: 🔴 추가율이 분기별 공제율에 가산된다 (종전에는 고지만 하고 세액 무변동)", () => {

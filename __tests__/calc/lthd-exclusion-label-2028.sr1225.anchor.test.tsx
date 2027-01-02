@@ -60,7 +60,7 @@ describe("SR1225-63 엔진 산식 — 장기보유특별공제 줄", () => {
     const d = new Date(transferDate);
     const input = { ...baseTransferInput(), transferDate: d, acquisitionDate: new Date("2015-01-01"), transferPrice: 1_000_000_000, acquisitionPrice: 500_000_000, ...over } as TransferTaxInput;
     const r = calculateTransferTax(input, loadFallbackTransferRates(d));
-    return [r.lthdExclusionReason, r.steps.find((s) => s.label === "장기보유특별공제")?.formula];
+    return [r.lthdExclusionReason, r.steps.find((s) => s.stepKey === "lthd")?.formula];
   };
   const TWO_HOUSES: Partial<TransferTaxInput> = { propertyType: "housing", isOneHousehold: true, householdHousingCount: 2, isRegulatedArea: true };
 
@@ -71,7 +71,7 @@ describe("SR1225-63 엔진 산식 — 장기보유특별공제 줄", () => {
   it("분양권 — 산식과 근거", () => {
     const d = new Date(AFTER);
     const input = { ...baseTransferInput(), transferDate: d, acquisitionDate: new Date("2015-01-01"), transferPrice: 1_000_000_000, acquisitionPrice: 500_000_000, propertyType: "presale_right" } as TransferTaxInput;
-    const step = calculateTransferTax(input, loadFallbackTransferRates(d)).steps.find((s) => s.label === "장기보유특별공제");
+    const step = calculateTransferTax(input, loadFallbackTransferRates(d)).steps.find((s) => s.stepKey === "lthd");
     expect([step?.formula, step?.legalBasis]).toEqual([`0 — 분양권 — 장기거주·장기보유 소득공제 대상 아님 (${RIGHTS_BASIS_2028})`, RIGHTS_BASIS_2028]);
   });
   it("LB-2 미등기 토지 — 「장기보유 소득공제」가 들어간다", () => {

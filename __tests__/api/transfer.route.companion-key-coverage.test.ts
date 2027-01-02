@@ -66,6 +66,7 @@ const IGNORED: Record<string, string> = {
   approvalCertificateDate: "acquisitionDate로 반영",
   temporaryApprovalDate: "acquisitionDate로 반영",
   actualUseDate: "acquisitionDate로 반영",
+  noResidenceDeclared: "⑫ 확인값(PR-12 거주 0개월) — 계산에 쓰지 않는다",
 };
 
 const rejected = new Set(Object.keys(REJECTED));
@@ -116,6 +117,6 @@ describe("함께 양도 자산 키 분류", () => {
   });
 
   it("무효과 키는 값이 있어도 새 이슈를 만들지 않는다(거부로 잘못 분류 방지)", () => {
-    for (const k of ignored) expect(companionIssues({ [k]: "2020-01-01" }).filter((i) => !baseline.has(i)), k).toEqual([]);
+    for (const k of ignored) expect(companionIssues({ [k]: k === "noResidenceDeclared" ? true : "2020-01-01" }).filter((i) => !baseline.has(i)), k).toEqual([]);
   });
 });

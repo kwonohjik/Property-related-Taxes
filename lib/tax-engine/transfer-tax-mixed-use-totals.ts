@@ -81,7 +81,7 @@ export function buildNonBusinessPart(
   const additionalTransferredGain = opts.additionalTransferredGain ?? 0;
   const rate = opts.rate ?? { additionalRate: nblSurchargeRateFor(opts.transferDate, MIXED_NBL_ADDITIONAL_RATE) };
   const transferredGain = housingPart.nonBusinessTransferredGain + additionalTransferredGain;
-  const deductionRate = excludesExcessLandLthd(opts.transferDate, rate.deemedBusiness) ? 0 : calcLongTermRate(landHoldingYears, 0, false, isUnregistered);
+  const deductionRate = excludesExcessLandLthd(opts.transferDate, rate.deemedBusiness) ? 0 : calcLongTermRate(landHoldingYears, 0, false, isUnregistered, opts.transferDate, "non_house");
   const longTermDeductionAmount = applyFairMarketRatio(Math.max(transferredGain, 0), deductionRate);
 
   return {

@@ -16,13 +16,15 @@ import { REDEVELOPMENT } from "@/lib/tax-engine/legal-codes/transfer-house";
 import { TRANSFER_REDUCTION_ARTICLE } from "@/lib/tax-engine/legal-codes/transfer";
 import { formatHighValueThresholdLabel } from "@/lib/tax-engine/one-house/threshold";
 import { redevRental973Expr } from "@/lib/tax-engine/redevelopment-rental973-display";
-import { calcLongTermRate } from "@/lib/tax-engine/transfer-tax-mixed-use-inheritance";
+import { table1RateAt } from "@/lib/tax-engine/data/lthd-table1-era";
 import { rightTransferFormula } from "./DetailedStatementRedevRightFormulas";
 import { rightAcquisitionFormula } from "./DetailedStatementRedevRightFormulas";
 import { RECEIVE_ONLY_ZERO_FORMULA } from "./DetailedStatementRedevExpenseFormulas";
 import { buildRedevExpenseFormula } from "./DetailedStatementRedevExpenseFormulas";
 import { conversionProvisoFormulas } from "./DetailedStatementRedevExpenseFormulas";
 import { successorEstimateFormulas } from "./DetailedStatementRedevExpenseFormulas";
+import { LTHD_TABLE2_SPLIT_TRANSFER_START } from "@/lib/tax-engine/data/lthd-table2-era";
+import { toOptionalDate } from "@/lib/api/date-coerce";
 export { buildRedevExpenseFormula } from "./DetailedStatementRedevExpenseFormulas";
 
 // ──────────────────────────────────────────────────────────────────────────────
@@ -435,6 +437,8 @@ export function buildRedevGainFormula(
 export function buildRedevLthdFormula(
   branch: RedevBranch,
   redev: RedevelopmentResult,
+  /** 양도일 — 표1 연혁 축. 없으면(옛 이력) 현행 2021~2027년 식 */
+  transferDate?: string,
 ): string {
   const detail = redev[branch];
 
@@ -450,7 +454,7 @@ export function buildRedevLthdFormula(
     const months = detail.holdingMonths % 12;
     // 어느 표인지는 **실제 공제율**로 가른다 — 「표1 강등」을 하드코딩하면 표2(예 52%) 옆에도 찍힌다 (G3-10).
     // 표2는 보유 연 4%라 같은 보유연수의 표1(연 2%)보다 언제나 크다.
-    const table1Rate = calcLongTermRate(years, 0, false);
+    const table1Rate = table1RateAt(years, toOptionalDate(transferDate) ?? LTHD_TABLE2_SPLIT_TRANSFER_START);
     const tableMemo =
       detail.lthdRate > table1Rate ? "표2(보유+거주) — 거주월수 귀속 분리" : "표1(보유만) — 거주월수 귀속 분리";
     return (
@@ -618,11 +622,12 @@ export function buildRedevPerAssetForLthd(
   redev: RedevelopmentResult,
   subject?: "apt" | "right",
   settlementDirection?: "pay" | "receive",
+  transferDate?: string,
 ): PerAssetValue[] {
   return buildPerAsset(
     redev,
     (b, r) => r[b].lthd,
-    (b, r) => buildRedevLthdFormula(b, r),
+    (b, r) => buildRedevLthdFormula(b, r, transferDate),
     subject,
     settlementDirection,
   );

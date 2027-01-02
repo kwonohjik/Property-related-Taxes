@@ -12,6 +12,7 @@ import { buildRows, type AggregateMeta } from "./FilingFormTableHelpers";
 import { deriveColumns } from "./FilingFormTableColumns";
 import { fmtCell, FILING_CODE_ROW_LABEL } from "./FilingFormTableRowDefs";
 import { collectFilingAnnotations } from "./filing-annotations";
+import { renameLthdText } from "@/lib/tax-engine/legal-codes/transfer-lthd-exclusion";
 
 export interface FilingHeadPdfRow {
   label: string;
@@ -63,7 +64,9 @@ function buildFilingPdfRowsByLabels(p: FilingPdfArgs, labels: readonly string[],
   const rows = buildRows(p.result, mode, p.formData, p.asset, p.transferPriceOverride, p.acquisitionDateLabel, p.acquisitionDateOverride, p.aggregate);
   const many = columns.length > 1;
   return labels.flatMap((head) => {
-    const row = rows.find((r) => r.label === head || r.label.startsWith(`${head} `));
+    // 2028.1.1. 이후 양도는 항목명이 새 이름이다 — 라벨을 같은 규칙으로 바꿔 찾는다
+    const wanted = p.result.lthdName ? renameLthdText(head) : head;
+    const row = rows.find((r) => r.label === wanted || r.label.startsWith(`${wanted} `));
     if (!row) return [];
     return columns.flatMap((col) => {
       const value = fmtCell(row.values[col.key]);

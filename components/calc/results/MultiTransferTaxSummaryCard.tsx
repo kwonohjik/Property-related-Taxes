@@ -165,7 +165,7 @@ export function MultiTransferTaxSummaryCard({
             <ResultRow label="과세대상 양도차익" value={gains.taxable} />
           </>
         )}
-        <ResultRow label="장기보유특별공제" value={-result.totalLongTermHoldingDeduction} />
+        <ResultRow label={result.lthdName ?? "장기보유특별공제"} value={-result.totalLongTermHoldingDeduction} />
         {/* §155⑳ 부분과세 자산의 양도소득금액은 비과세 양도소득금액 차감 전이다(합산 신고서와 같은 축) — 통산 후 + 그 몫. */}
         <ResultRow label="양도소득금액" value={result.totalIncomeAfterOffset + gains.nontaxableIncome} />
         {result.unusedLoss > 0 && (

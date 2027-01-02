@@ -127,17 +127,18 @@ describe("B. 세액 — 2021~2022 등록 매입임대의 과소과세 실측", (
     });
   }
 
-  it("B-1: 등록 2021-06 매입 + 10년 임대 → 비적격, 결정세액 133,060,000 (종전 36,185,000 = 96,875,000 과소)", () => {
+  it("B-1: 등록 2021-06 매입 + 10년 임대 → 비적격, 결정세액 173,060,000", () => {
     const r = calculateTransferTax(build("2021-06-01", "2031-12-01", false), rates);
     expect(r.rental97LthdDetail?.isEligible).toBe(false);
-    expect(r.longTermHoldingDeduction).toBe(100_000_000); // 일반 장특율 폴백
-    expect(r.determinedTax).toBe(133_060_000);
+    // 일반 장특율 폴백 — 2029.1.1. 이후 표1은 거주기간만이라 거주 0이면 0(PR-11): 497,500,000 × 40% − 25,940,000
+    expect(r.longTermHoldingDeduction).toBe(0);
+    expect(r.determinedTax).toBe(173_060_000);
   });
 
-  it("B-2: 등록 2021-06 매입 + 8년 임대 → 비적격, 결정세액 141,060,000 (종전 74,110,000 = 66,950,000 과소)", () => {
+  it("B-2: 등록 2021-06 매입 + 8년 임대 → 비적격, 결정세액 173,060,000", () => {
     const r = calculateTransferTax(build("2021-06-01", "2029-12-01", false), rates);
     expect(r.rental97LthdDetail?.isEligible).toBe(false);
-    expect(r.determinedTax).toBe(141_060_000);
+    expect(r.determinedTax).toBe(173_060_000);
   });
 
   it("B-3: 등록 2022-06 **건설** + 10년 임대 → 적격 70%, 결정세액 36,185,000 (대조군)", () => {

@@ -60,7 +60,7 @@ export interface TwelveHoArgs {
 
 const SELLING: Obj = {
   assetKind: "housing", acquisitionCause: "purchase", regionCode: GANGNAM, addressJibun: "서울특별시 강남구 역삼동 1",
-  residenceInputMode: "direct", residencePeriods: [], residencePeriodMonthsAsset: "0", standardPriceAtTransfer: "900000000",
+  residenceInputMode: "direct", residencePeriods: [], residencePeriodMonthsAsset: "0", noResidenceDeclared: true, standardPriceAtTransfer: "900000000",
 };
 
 /** 강남 양도 주택 1세대 — 조정대상지역 양도 */
@@ -72,7 +72,7 @@ export function calcForm(o: TwelveHoArgs): TransferFormData {
     householdHousingCount: String(houses.length + 1), isRegulatedArea: true, isRegulatedAreaTouched: true,
     wasRegulatedAtAcquisition: false, wasRegulatedAtAcquisitionTouched: true, houses, presaleRights: rights,
     householdNoOtherHousesConfirmed: houses.length === 0, householdNoPresaleRightsConfirmed: rights.length === 0, bundledSaleMode: "actual",
-    assets: [{ ...makeDefaultAsset(1), ...SELLING, actualSalePrice: o.price, ...(o.asset ?? {}) }],
+    assets: [{ ...makeDefaultAsset(1), noResidenceDeclared: true, ...SELLING, actualSalePrice: o.price, ...(o.asset ?? {}) }],
   } as unknown as TransferFormData;
 }
 

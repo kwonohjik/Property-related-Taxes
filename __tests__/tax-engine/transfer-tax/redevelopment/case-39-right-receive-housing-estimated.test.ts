@@ -126,6 +126,7 @@ describe("C39 Pure — calcRedevHousingContribReceiveEstimated 단위 검증", (
   const result = calcRedevHousingContribReceiveEstimated({
     acquisitionDate: new Date("2008-04-09"),
     approvalDate: new Date("2013-10-23"),
+    transferDate: new Date("2025-06-01"),
     rightsValue: 300_000_000,
     transferPrice: 320_000_000,
     settlementReceived: 50_000_000,

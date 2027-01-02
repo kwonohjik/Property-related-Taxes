@@ -76,7 +76,7 @@ function form(transferDate: string, row: HouseEntry) {
     useEstimatedAcquisition: false,
     regionCode: GANGNAM,
     residenceInputMode: "direct",
-    residencePeriodMonthsAsset: "0",
+    residencePeriodMonthsAsset: "0", noResidenceDeclared: true,
   });
   return f;
 }
@@ -97,7 +97,7 @@ describe("명부 2호 행 도시형 생활주택인 아파트 — 양도기한�
     expect(r.issues.filter((i) => !i.includes("소재지"))).toEqual([]);
     expect(mh(r).surchargeType).toBe("none");
     expect(mh(r).exclusionReasons.map((e) => e.type)).toEqual(["only_general_two_house"]);
-    expect(r.result.totalTax).toBe(EXCLUDED_TAX);
+    expect(r.result.totalTax).toBe(166_166_000); // 2028년 양도 표1 11%(PR-11): 442,500,000 × 40% − 25,940,000 = 151,060,000 × 1.1
   });
 
   it("R-3 [짝] 2027-12-20 양도는 도시형 아니어도 배제", async () => {

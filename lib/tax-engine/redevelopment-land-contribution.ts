@@ -109,8 +109,8 @@ export interface RedevLandContribInput {
   isOneHouseSingle?: boolean;
   /** 표2 거주월수 — 실가 경로와 같은 leaf(`resolveRightResidenceMonths`). 미전달 = 0 */
   residencePeriodMonths?: number;
-  /** 양도일 — 표2 연혁 축(2009~2020 양도분은 보유 연 8% 단일축). 호출부가 실가 경로와 같은 값을 넘긴다. 미전달 = 현행 식 */
-  transferDate?: Date;
+  /** 양도일 — 표2 연혁 축(2009~2020 양도분은 보유 연 8% 단일축). 호출부가 실가 경로와 같은 값을 넘긴다. */
+  transferDate: Date;
   /**
    * 이월과세 A의 증여세 상당액(「소득세법」 §97의2①3호) — 인가 전 분 필요경비에 택일(개산공제) 밖의 독립 항으로 더한다.
    * 한도는 인가 전 분 양도차익이고 넘친 몫은 버린다(`redevelopment-split.ts` Step C와 같은 규약). 미전달 = 산입 없음.

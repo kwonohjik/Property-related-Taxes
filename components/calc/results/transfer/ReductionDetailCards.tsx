@@ -249,8 +249,8 @@ export function ReductionDetailCards({
           detail={result.rental97LthdDetail}
           effectLabel={
             result.rental97LthdDetail.effectCategory === "long_term_holding_additional"
-              ? "장기보유특별공제 추가공제율 (§97의4)"
-              : "장기보유특별공제 특례 (§97의3)"
+              ? `${result.lthdName ?? "장기보유특별공제"} 추가공제율 (§97의4)`
+              : `${result.lthdName ?? "장기보유특별공제"} 특례 (§97의3)`
           }
           calculatedTax={calculatedTax}
           aggregatedContext={aggregatedContext}

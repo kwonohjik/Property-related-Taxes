@@ -12,6 +12,7 @@
  *    (`setIncomeAndBasicDeductionItems`)로 이동 (793줄 → 800줄 정책 분리, 2026-11-08 · 동작 변경 없음).
  */
 
+import { renameLthdText } from "@/lib/tax-engine/legal-codes/transfer-lthd-exclusion";
 import { redevLabelContext } from "./DetailedStatementRedevOverrides";
 import { redevInverseTransferPrice } from "@/lib/tax-engine/burdened-gift-totals";
 import { relatedPartyPriceViews } from "@/lib/tax-engine/related-party-price-display";
@@ -134,6 +135,15 @@ function appendCompanionRightText(formula: string, text: string | undefined): st
  * 단건 모드: aggregate 미전달 → 합계 행만 채움 (perAsset 없음)
  * 다건 모드: aggregate.properties 사용 → 자산별 분해 추가
  */
+function renameLthdItems(items: Map<string, StatementItem>): void {
+  for (const item of items.values()) {
+    item.label = renameLthdText(item.label);
+    if (typeof item.formula === "string") item.formula = renameLthdText(item.formula);
+    if (typeof item.note === "string") item.note = renameLthdText(item.note);
+    if (item.perAsset) item.perAsset = item.perAsset.map((a) => (typeof a.formula === "string" ? { ...a, formula: renameLthdText(a.formula) } : a));
+  }
+}
+
 export function buildStatementItems(
   result: TransferTaxResult,
   formData: TransferFormData | undefined,
@@ -641,6 +651,8 @@ export function buildStatementItems(
     result, isAggregate, primary, properties, totalTransferPrice, formData, asset, aggregate,
   });
 
+  // 2028.1.1. 이후 양도 — 항목명·산식·비고의 공제 이름을 새 이름으로 맞춘다(§95). 2027년까지 결과에는 `lthdName`이 없다.
+  if (result.lthdName) renameLthdItems(items);
   return items;
 }
 

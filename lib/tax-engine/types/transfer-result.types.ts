@@ -253,6 +253,10 @@ export interface TransferTaxResult {
    * sub-step 존재로 추정하지 않는다(`lthd-split-display.ts` `isTable2Applied`). 재개발·겸용·다필지와 옛 이력에는 없다.
    */
   lthdAppliedTable?: "table1" | "table2";
+  /** 2028.1.1. 이후 양도에 적용한 §95② 표1(`t1`)·표2(`t2`) 또는 §95③ 표(`t3`). 그 전 양도 · 공제 없음은 없다. */
+  lthdTable?: "t1" | "t2" | "t3";
+  /** 공제의 이름 — 2028.1.1. 이후 양도만 싣는다. 없으면 화면 · 신고서 · PDF는 「장기보유특별공제」다. */
+  lthdName?: string;
   /**
    * 이 자산에 푼 다주택 중과 판정(`resolveSurchargeApplication`) echo — 짝 부수토지 카드가 그대로 따른다(`toHouseVerdict` · `appurtenant-card-surcharge.ts`).
    * 재판정하지 않고 싣는다(이중 진실 금지).
@@ -731,6 +735,7 @@ export type TransferReductionDetailSource = Pick<
   | "newHousingReductionDetail"
   | "rental97LthdDetail"
   | "usageConversionDetail"
+  | "lthdName"
   | "rental97TaxDetail"
   | "new994Detail"
   | "unsold989Detail"

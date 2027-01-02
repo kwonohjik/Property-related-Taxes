@@ -222,11 +222,12 @@ describe("파이프라인 — calcReductions·router가 §90① 입력과 종료
     };
   }
 
-  it("🔴 리뷰 실측 사안 — 감면세액 80,130,000(종전) → 80,560,343 (§90①)", () => {
+  it("🔴 리뷰 실측 사안 — 감면세액 95,346,418 (§90①)", () => {
     const r = run({ rentalEndDate: D("2028-09-01") });
-    expect(r.calculatedTax).toBe(160_260_000);
-    expect(r.taxBase).toBe(465_500_000);
-    expect(r.reductionAmount).toBe(80_560_343);
+    // 2029년 양도 표1은 거주기간만(거주 5년 10%, PR-11) — 600,000,000 × 90% − 2,500,000
+    expect(r.calculatedTax).toBe(189_810_000);
+    expect(r.taxBase).toBe(537_500_000);
+    expect(r.reductionAmount).toBe(95_346_418); // 189,810,000 × 270,000,000 ÷ 537,500,000
   });
 
   it("🔴 router가 rentalEndDate를 evaluator까지 나른다 — 7년 종료면 불적용", () => {

@@ -188,6 +188,7 @@ describe("T-3 문구 후퇴 가드 — 거짓말보다 종전 문구가 낫다",
       lthdExclusionReason: undefined,
       transferDate: D("2026-07-01"),
       splitDetail: r.splitDetail,
+      assetClass: "house",
     });
     return { r, steps };
   };
@@ -215,7 +216,7 @@ describe("T-3 문구 후퇴 가드 — 거짓말보다 종전 문구가 낫다",
 
   it("파트 echo가 없으면(구 resultData·소유 파트 누락) 두 leaf 모두 null", () => {
     const r = run(SCN_H, COMBOS.AE);
-    const base = { longTermHoldingDeduction: r.longTermHoldingDeduction, isTable2: true, singleAxis: false, residenceYears: 7 };
+    const base = { longTermHoldingDeduction: r.longTermHoldingDeduction, isTable2: true, singleAxis: false, residenceYears: 7, transferDate: D("2026-07-01") };
     // 4필드 각각이 빠져도 후퇴한다 — 한 필드만 보는 가드는 나머지 셋의 누락을 놓친다
     for (const field of ["holdingDeductionRate", "residenceDeductionRate", "holdingDeductionAmount", "residenceDeductionAmount"] as const) {
       for (const part of ["land", "building"] as const) {

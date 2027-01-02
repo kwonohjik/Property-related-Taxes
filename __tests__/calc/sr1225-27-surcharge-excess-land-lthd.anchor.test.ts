@@ -49,7 +49,7 @@ describe("SR1225-27 중과 주택의 배율 초과분 장기보유특별공제",
     expect(r.longTermHoldingDeduction).toBe(20_571_428);
     expect(r.lthdExclusionReason ?? r.longTermHoldingExclusionReason).toBe("multi_house_surcharge");
     expect((r.warnings ?? []).some((w: string) => w.includes("배율 초과 토지분") && w.includes("확인 필요"))).toBe(true);
-    const step = (r.steps ?? []).find((s: J) => s.label === "장기보유특별공제");
+    const step = (r.steps ?? []).find((s: J) => s.stepKey === "lthd");
     expect(step.amount).toBe(20_571_428);
     expect(step.formula).toContain("배율 초과 토지분 85,714,286 × 24% = 20,571,428");
   }, 30_000);
@@ -57,7 +57,7 @@ describe("SR1225-27 중과 주택의 배율 초과분 장기보유특별공제",
   it("고지의 배제 근거는 산식과 같은 양도일 분기 — 2028.1.1. 이후는 §95④2호 + §95④3호(초과분 공제 배제) · 2027년은 종전 그대로", async () => {
     const notice = async (td: string) => {
       const x = await run(mk({ assets: [H()], n: 1, td, form: { filedFrom2027: "yes" } }));
-      const step = (x.r.steps ?? []).find((s: J) => s.label === "장기보유특별공제");
+      const step = (x.r.steps ?? []).find((s: J) => s.stepKey === "lthd");
       return { w: (x.r.warnings ?? []).filter((s: string) => s.includes("배율 초과 토지분은 비사업용 토지")), formula: String(step.formula), tax: taxOf(x) };
     };
     const y2028 = await notice("2028-06-10");

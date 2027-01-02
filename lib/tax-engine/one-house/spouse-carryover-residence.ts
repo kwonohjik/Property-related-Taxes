@@ -134,7 +134,7 @@ export function spouseCarryoverResidenceBlankNotice(a: {
   const { basis } = a;
   if (!basis?.residenceFromSpouseAcquisition || !giftPriorResidenceUnanswered(basis)) return undefined;
   if (!a.table2Applied || isLthdTable2HoldingOnlyEra(a.transferDate)) return undefined;
-  const pct = (months: number) => table2ResidencePct(Math.floor(months / 12));
+  const pct = (months: number) => table2ResidencePct(Math.floor(months / 12), a.transferDate);
   const more = giftHouseholdMaxPriorResidenceMonths(basis) - giftHouseholdPriorResidenceMonths(basis);
   return pct(a.rateMonths + more) > pct(a.rateMonths) ? spouseResidenceBlankText(basis) : undefined;
 }

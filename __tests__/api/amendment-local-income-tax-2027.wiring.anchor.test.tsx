@@ -67,7 +67,7 @@ async function post(handler: (r: NextRequest) => Promise<Response>, body: unknow
   return json.data;
 }
 const house = (sale: number, relief: string, o: object = {}) => ({
-  assetKind: "housing", acquisitionDate: "2014-05-01", fixedAcquisitionPrice: String(400 * M), actualSalePrice: String(sale), residencePeriodMonthsAsset: "0", surchargeReliefHouse: relief, ...o,
+  assetKind: "housing", acquisitionDate: "2014-05-01", fixedAcquisitionPrice: String(400 * M), actualSalePrice: String(sale), residencePeriodMonthsAsset: "0", noResidenceDeclared: true, surchargeReliefHouse: relief, ...o,
 });
 const land = (sale: number, acq: number) => ({
   assetKind: "land", landNature: "standalone", acquisitionDate: "2014-05-01", fixedAcquisitionPrice: String(acq), actualSalePrice: String(sale),
@@ -81,7 +81,7 @@ function form(over: object, assets: J[]): TransferFormData {
     contractTotalPrice: String(assets.reduce((s, a) => s + Number(a.actualSalePrice), 0)), ...(assets.length > 1 ? { assetSplitMode: "companion" } : {}),
     ...over,
     assets: assets.map((a, i) => ({
-      ...makeDefaultAsset(i + 1), acquisitionCause: "purchase", residenceInputMode: "direct", addressJibun: `서울특별시 강남구 역삼동 ${i + 1}`, regionCode: GANGNAM, ...a,
+      ...makeDefaultAsset(i + 1), noResidenceDeclared: true, acquisitionCause: "purchase", residenceInputMode: "direct", addressJibun: `서울특별시 강남구 역삼동 ${i + 1}`, regionCode: GANGNAM, ...a,
     })),
   } as unknown as TransferFormData;
 }
@@ -147,16 +147,16 @@ describe("당초 지방소득세를 모르고 당초 신고가 완화였을 수 
     expect(known.refundLocalIncomeTax).toBe(21_595_000);
     expectSettled(known);
   });
-  it("정정으로 중과 자체가 풀려도 같다 — 비조정지역 211,650,000: 20,698,500은 참고값, 채우면 32,661,000", async () => {
+  it("정정으로 중과 자체가 풀려도 같다 — 비조정지역 255,330,000: 16,330,500은 참고값, 채우면 28,293,000", async () => {
     const y = await relieved();
     const lifted = (local?: string) =>
       single(form({ ...correction(y, "refund_claim", local), isRegulatedArea: false }, [house(1200 * M, "", { addressJibun: "제주시 1-1", regionCode: JEJU })]));
     const blank = await lifted("");
-    expect([blank.determinedTax, blank.localIncomeTaxDetail]).toEqual([211_650_000, undefined]);
-    expect(blank.amendmentDetail.refundLocalIncomeTax).toBe(20_698_500);
+    expect([blank.determinedTax, blank.localIncomeTaxDetail]).toEqual([255_330_000, undefined]); // 2028년 양도 표1 13년 13%(PR-11)
+    expect(blank.amendmentDetail.refundLocalIncomeTax).toBe(16_330_500);
     expectUnknown(blank.amendmentDetail);
     const known = (await lifted()).amendmentDetail;
-    expect(known.refundLocalIncomeTax).toBe(32_661_000);
+    expect(known.refundLocalIncomeTax).toBe(28_293_000);
     expectSettled(known);
   });
   it("정정 결과가 비과세 · 양도차손이어도 같다 — 전액 환급 418,635,000의 10%는 참고값, 채우면 53,826,000", async () => {
@@ -233,7 +233,7 @@ describe("신고 단위 정정 — 경로마다", () => {
     (await post(SINGLE, withIdentityStdInBody({
       transferPrice: 5_000 * M, transferDate, acquisitionPrice: 300 * M, acquisitionDate: "2009-03-01", expenses: 0,
       useEstimatedAcquisition: false, householdHousingCount: 2, isRegulatedArea: true, wasRegulatedAtAcquisition: false, isUnregistered: false,
-      isNonBusinessLand: false, isOneHousehold: false, annualBasicDeductionUsed: 0, residencePeriodMonths: 0, propertyType: "mixed-use-house", reductions: [], surchargeReliefHouse: "no", filedFrom2027,
+      isNonBusinessLand: false, isOneHousehold: false, annualBasicDeductionUsed: 0, residencePeriodMonths: 0, noResidenceDeclared: true, propertyType: "mixed-use-house", reductions: [], surchargeReliefHouse: "no", filedFrom2027,
       mixedUse: {
         isMixedUseHouse: true, residentialFloorArea: 60, nonResidentialFloorArea: 40, buildingFootprintArea: 50, totalLandArea: 100,
         landAcquisitionDate: "2009-03-01", buildingAcquisitionDate: "2009-03-01",
