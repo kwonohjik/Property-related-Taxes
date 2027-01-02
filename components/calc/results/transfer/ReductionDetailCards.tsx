@@ -237,7 +237,7 @@ export function ReductionDetailCards({
         />
       )}
       {result.newHousingReductionDetail && (
-        <NewHousingReductionDetailCard detail={result.newHousingReductionDetail} />
+        <NewHousingReductionDetailCard detail={result.newHousingReductionDetail} aggregatedContext={aggregatedContext} />
       )}
       {/* §97 시리즈 Phase 2 — 정밀 계산 결과 카드 */}
       {/* 🔴 `rental97LthdDetail`은 **§97의3(대체율)과 §97의4(추가율) 둘 다**를 담는다

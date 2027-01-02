@@ -31,6 +31,7 @@ import { applyRate } from "./tax-utils";
 import type { TaxRatesMap } from "@/lib/db/tax-rates";
 import type { RateGroup, GroupTaxResult } from "./types/transfer-aggregate.types";
 import type { AssetRecord } from "./transfer-tax-aggregate-helpers";
+import { parsedRatesOnce } from "./transfer-tax-aggregate-helpers";
 
 /** 호 버킷 1개의 산출세액·과세표준 — `aggregateByGroup`의 F-9 echo. */
 /** 합산 재계산(`assetTaxOf`)이 그 자산에 실제로 적용한 세율·세액 — 자산 행 표시의 정본(세액 무영향) */
@@ -148,6 +149,13 @@ export function aggregateSplitContextOf(
   };
 }
 
+/**
+ * 자산 기록 → 세액 입력(소득 · 기본공제 배분) → split 세액 판정. 순서 후보 탐색(§103②)은 신고 전체를 후보마다 다시 계산하는데
+ * 한 자산의 입력은 몇 가지뿐이다. 국세 · 지방 계산도 같은 판정을 읽는다(`resolveSplitAwareTax`가 둘 다 낸다).
+ * 기록은 집계 1회마다 새로 만들고, 첫 판정 뒤에는 고치지 않는다.
+ */
+const splitTaxOfRecord = new WeakMap<AssetRecord, Map<string, ReturnType<typeof resolveSplitAwareTax>>>();
+
 export function aggregateByGroup(
   records: AssetRecord[],
   incomeAfterOffset: number[],
@@ -262,13 +270,13 @@ export function aggregateByGroup(
     const own = records[assetIdx].rates;
     let parsed = parsedCache.get(own);
     if (!parsed) {
-      parsed = basis === "local" ? toLocalRates(parseRatesFromMap(own)) : parseRatesFromMap(own);
+      parsed = basis === "local" ? toLocalRates(parsedRatesOnce(own)) : parsedRatesOnce(own);
       parsedCache.set(own, parsed);
     }
     return parsed;
   };
   const splitCtxOf = (i: number): SplitPartRateContext => ({
-    ...aggregateSplitContextOf(records[i], incomeAfterOffset[i], allocatedBasic[i], parseRatesFromMap(records[i].rates)),
+    ...aggregateSplitContextOf(records[i], incomeAfterOffset[i], allocatedBasic[i], parsedRatesOnce(records[i].rates)),
     ...(partBasic?.[i] ? { partBasicDeduction: partBasic[i] } : {}),
     ...(longResidenceBasic?.[i] ? { longResidenceBasic: longResidenceBasic[i], partLongResidenceBasic: partLongResidence?.[i] } : {}),
   });
@@ -279,7 +287,11 @@ export function aggregateByGroup(
   const assetTaxOf = (i: number) => {
     const assetTaxBase = Math.max(0, incomeAfterOffset[i] - allocatedBasic[i]);
     // 1호가 이겨도 파트(배율 초과 비사업용 토지 · 비주택 토지·건물)를 호별 버킷 합산 단위로 남긴다(§104⑤ — 단건은 넘기지 않는다).
-    const both = resolveSplitAwareTax(splitCtxOf(i));
+    const memo = splitTaxOfRecord.get(records[i]) ?? new Map<string, ReturnType<typeof resolveSplitAwareTax>>();
+    splitTaxOfRecord.set(records[i], memo);
+    const key = JSON.stringify([incomeAfterOffset[i], allocatedBasic[i], partBasic?.[i], longResidenceBasic?.[i], partLongResidence?.[i]]);
+    const both = memo.get(key) ?? resolveSplitAwareTax(splitCtxOf(i));
+    memo.set(key, both);
     const tr = basis === "local" ? both.local : both;
     assetLocalDelta[i] = both.local.calculatedTax - both.calculatedTax;
     // 자산 행의 세율·호·참고 세액 표시 — 다건 세액의 정본은 단건 결과가 아니라 이 판정이다(트랙 B V-5).
@@ -556,7 +568,7 @@ export function aggregateByGroup(
       bucketCalc = tr;
     }
     // 자산 열의 표시 재료 — 합산이 실제로 적용한 호·세율과, 승자가 갈린 버킷의 몫(세액 무영향).
-    const shares = bucketCalc && bucketSharesWhenWinnerDiffers(members, bucketCalc);
+    const shares = bucketCalc && bucketSharesWhenWinnerDiffers(members, bucketCalc, members.map((p) => records[p.assetIdx].sortId));
     members.forEach((p, n) => {
       if (p.taxBase <= 0) return;
       assetApplied[p.assetIdx]!.units.push({

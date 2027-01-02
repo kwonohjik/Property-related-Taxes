@@ -85,14 +85,63 @@ export function absorbBasicDeduction(buckets: ReducibleIncomeBucket[], basicDedu
   return bucketsAfterBasic(buckets, basicDeduction).reduce((rated, b) => rated + applyRate(b.income, b.rate), 0);
 }
 
-/** 버킷에 남은 `B − C` — 감면율이 낮은 버킷부터 뺀다(감면율 오름차순). */
+/** 감면율의 정수 눈금(100만분) — 원 미만을 버리지 않은 감면대상금액을 정수로 센다. */
+export const REDUCTION_RATE_SCALE = 1_000_000;
+
+/** `absorbBasicDeduction`의 절사 전 값 × `REDUCTION_RATE_SCALE` — §104⑤ 감면 후 비교가 절사 잔액을 빼는 데 쓴다. */
+export function exactAbsorbed(buckets: ReducibleIncomeBucket[], basicDeduction: number): bigint {
+  return bucketsAfterBasic(buckets, basicDeduction).reduce(
+    (sum, b) => sum + BigInt(b.income) * BigInt((b.rate * REDUCTION_RATE_SCALE).toFixed(0)),
+    BigInt(0),
+  );
+}
+
+/**
+ * 버킷에 남은 `B − C` — 감면율이 낮은 버킷부터 뺀다(감면율 오름차순). 율이 같은 버킷 사이는 법이 순서를 정하지 않고 결과는
+ * 조각마다의 원 미만 절사만 다르다 — 목록 순서를 따르지 않도록 작은 조각부터 빼되, 어느 한 조각을 먼저 빼는 쪽이 절사 뒤
+ * 감면대상금액이 더 크면 그쪽을 쓴다.
+ */
 function bucketsAfterBasic(buckets: ReducibleIncomeBucket[], basicDeduction: number): ReducibleIncomeBucket[] {
-  let remaining = Math.max(0, basicDeduction);
-  return [...buckets].sort((x, y) => x.rate - y.rate).map((b) => {
-    const absorbed = Math.min(remaining, b.income);
-    remaining -= absorbed;
-    return { ...b, income: b.income - absorbed };
-  });
+  const sorted = [...buckets].sort((x, y) => x.rate - y.rate || x.income - y.income);
+  const absorb = (order: ReducibleIncomeBucket[]) => {
+    let remaining = Math.max(0, basicDeduction);
+    return order.map((b) => {
+      const absorbed = Math.min(remaining, b.income);
+      remaining -= absorbed;
+      return { ...b, income: b.income - absorbed };
+    });
+  };
+  // 먼저 빼는 조각이 결과를 바꾸는 곳은 공제가 일부만 닿는 감면율 묶음 하나다 — 그 묶음만 견준다(조각마다 전체를 다시 정렬하면
+  // 후보 탐색 한 번에 조각 수의 제곱만큼 배열을 만든다).
+  let available = Math.max(0, basicDeduction);
+  for (let from = 0, to = 0; from < sorted.length && available > 0; from = to) {
+    let total = 0;
+    for (; to < sorted.length && sorted[to].rate === sorted[from].rate; to++) total += sorted[to].income;
+    if (total <= available) {
+      available -= total;
+      continue;
+    }
+    const group = sorted.slice(from, to);
+    const full = group.map((b) => applyRate(b.income, b.rate));
+    const ratedWith = (first: number) => {
+      let remaining = available;
+      const left = (k: number) => {
+        const absorbed = Math.min(remaining, group[k].income);
+        remaining -= absorbed;
+        return absorbed === 0 ? full[k] : applyRate(group[k].income - absorbed, group[k].rate);
+      };
+      let sum = left(first);
+      for (let k = 0; k < group.length; k++) if (k !== first) sum += left(k);
+      return sum;
+    };
+    let [first, best] = [0, ratedWith(0)];
+    for (let k = 1; k < group.length; k++) {
+      const value = ratedWith(k);
+      if (value > best) [first, best] = [k, value];
+    }
+    return absorb([...sorted.slice(0, from), group[first], ...group.filter((_, k) => k !== first), ...sorted.slice(to)]);
+  }
+  return absorb(sorted);
 }
 
 /**
@@ -295,10 +344,12 @@ export function perClauseRowsOf(
   ctx: PerClauseContext,
   /** {@link longResidenceExcessByClause} — 신고 전체의 감면 자산으로 한 번 구한 값 */
   excessByClause: ReadonlyMap<string, ReadonlyMap<number, number>>,
-): { rows: ReductionClauseRow[]; weights: number[] } {
+): { rows: ReductionClauseRow[]; weights: number[]; exactNumerators: bigint[] } {
   const byClause = clauseSlicesOf(idxList, assetRecords, taxableAfterReduction, ctx);
   const rows: ReductionClauseRow[] = [];
   const weights = idxList.map(() => 0);
+  /** 행별 {@link exactAbsorbed} — `rows`와 같은 순서(결과에는 싣지 않는다) */
+  const exactNumerators: bigint[] = [];
   for (const [key, members] of byClause) {
     const echo = ctx.clauseTaxes.get(key)!;
     const ratio = (numerator: number) =>
@@ -314,6 +365,7 @@ export function perClauseRowsOf(
     }
     for (const i of new Set(members.map((m) => m.i))) basic += excessByClause.get(key)?.get(i) ?? 0;
     const numerator = absorbBasicDeduction(buckets, basic);
+    exactNumerators.push(exactAbsorbed(buckets, basic));
     rows.push({
       clauseLabel: clauseLabelOf(echo, key),
       calculatedTax: echo.tax,
@@ -324,7 +376,7 @@ export function perClauseRowsOf(
       raw: ratio(numerator),
     });
   }
-  return { rows, weights };
+  return { rows, weights, exactNumerators };
 }
 
 /**

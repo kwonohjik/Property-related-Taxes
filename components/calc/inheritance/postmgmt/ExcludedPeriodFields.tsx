@@ -36,8 +36,6 @@ export function ExcludedPeriodFields({
 }) {
   const period = postMgmtPeriodEnd(startDate, rows);
   const uncounted = hasUncountedPeriod(startDate, rows);
-  // 하루짜리는 초일 불산입으로 0일 — 만료일 줄이 안 나오는 이유를 알린다
-  const zeroDays = period.excludedDays === 0 && rows.some((r) => r.from.length === 10 && r.from === r.to && r.from <= period.end);
   const patch = (id: number, next: Partial<PostMgmtExcludedPeriod>) =>
     onChange(rows.map((r) => (r.id === id ? { ...r, ...next } : r)));
 
@@ -46,7 +44,7 @@ export function ExcludedPeriodFields({
       <ToneCard tone="sky" title="5년에서 뺄 기간 (선택)">
         <p className="text-xs">
           {reasonArticle}의 정당한 사유(병역·질병 등)로 직접 {business}에 종사하지 못한 기간이 있으면 넣습니다. {ruling}은 이
-          기간을 5년 계산에서 뺍니다. 법률·시행령에는 이 규정이 없습니다(확인 필요). 날수는 첫날은 빼고 끝날은 넣어 셉니다(초일 불산입·말일 산입).
+          기간을 5년 계산에서 뺍니다. 법률·시행령에는 이 규정이 없습니다(확인 필요). 날짜로 넣은 기간은 0시부터 시작하므로 첫날과 끝날을 모두 셉니다(민법 §157 단서).
         </p>
         {rows.map((row, i) => (
           <div key={row.id} className="grid grid-cols-1 md:grid-cols-[1fr_1fr_auto] items-end gap-2">
@@ -81,11 +79,6 @@ export function ExcludedPeriodFields({
         {period.excludedDays > 0 && (
           <p className="text-xs font-semibold" data-testid="excluded-period-end">
             사후관리 만료일 {period.end} (5년 + 뺀 {period.excludedDays.toLocaleString("ko-KR")}일)
-          </p>
-        )}
-        {zeroDays && (
-          <p className="text-xs" data-testid="excluded-period-zero">
-            시작일과 끝날이 같으면 뺄 날수가 0일입니다.
           </p>
         )}
         {uncounted && (

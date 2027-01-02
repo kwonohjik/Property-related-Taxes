@@ -25,7 +25,9 @@
  *   1. 이월과세 적격 자산을 전부 **A(적용)**로 둔다 — ①이 원칙이고 ②는 그 예외다.
  *   2. 자산 i에 대해 「i만 A」 vs 「i만 B」(나머지는 현재 확정값)로 **집계를 두 번** 돌린다.
  *   3. A 쪽 집계 결정세액이 **적으면** B 확정(②3호 발동), 아니면 A 유지(동률 포함).
- *   4. 한 pass에서 바뀐 자산이 없으면 종료. 최대 {@link MAX_PASSES} pass.
+ *   4. 한 pass에서 바뀐 자산이 없으면 종료. 최대 «적격 자산 수 + {@link EXTRA_PASSES}» pass.
+ *
+ * 판정하는 순서는 호출부가 **자산 내용 순**으로 넘긴다 — 고정점이 둘 이상이거나 진동해도 목록 순서가 결과를 정하지 않는다.
  *
  * 집계 호출은 assignment 키로 **메모이즈**한다 — 자산 1건이면 실호출 3회(A·B·최종=캐시)다.
  *
@@ -47,10 +49,10 @@ export interface FilingUnitCarryoverComparison {
 }
 
 /**
- * 순환을 막는 pass 상한. 이론상 순서 의존으로 진동할 수 있어 상한을 둔다 —
- * 상한에 걸리면 마지막 assignment를 그대로 쓴다(자산이 늘어도 결과가 **결정적**이어야 한다).
+ * 순환을 막는 pass 상한 = 적격 자산 수 + 이 값. 이론상 진동할 수 있어 상한을 둔다 — 상한에 걸리면 마지막 assignment를 그대로 쓴다.
+ * 상한이 2였을 때는 앞 자산이 뒤 자산의 전환 뒤에 다시 판정받지 못해, 「적용하면 결정세액이 적은데 적용」한 채 끝났다.
  */
-const MAX_PASSES = 2;
+const EXTRA_PASSES = 2;
 
 /**
  * 신고단위 비교로 각 이월과세 자산의 채택 시나리오를 확정한다.
@@ -76,7 +78,7 @@ export function resolveFilingUnitCarryoverScope(
   const assignment: CarryoverScenarioOverrides = {};
   for (const i of eligibleIndices) assignment[i] = "A";
 
-  for (let pass = 0; pass < MAX_PASSES; pass++) {
+  for (let pass = 0; pass < eligibleIndices.length + EXTRA_PASSES; pass++) {
     let changed = false;
     for (const i of eligibleIndices) {
       const scenarioA: CarryoverScenarioOverrides = { ...assignment, [i]: "A" };

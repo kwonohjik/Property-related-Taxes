@@ -75,6 +75,10 @@ describe("§15③1호나 — 대표이사 종사 3대안 (deriveFBDecedentCEO)",
     const r = deriveFBDecedentCEO([{ startDate: "2019-01-02", endDate: "2024-01-01" }], opening, death);
     expect(r.met).toBe(false);
   });
+  it("P2-10b: 퇴임일까지 센다(민법 §157 단서) — 영위 20년 중 10년이면 50%", () => {
+    const r = deriveFBDecedentCEO([{ startDate: "2004-01-01", endDate: "2013-12-31" }], opening, death);
+    expect(r.satisfiedAlternative).toBe(1);
+  });
   it("P2-11: 다구간 2구간 합산 50%(5년+5년) → 충족 alt=1", () => {
     const r = deriveFBDecedentCEO(
       [

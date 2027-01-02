@@ -45,7 +45,7 @@ export const ELIGIBLE_INCOME_VS_FORM_NOTE =
  */
 export const AGGREGATE_RATED_REDUCIBLE_INCOME_LABEL = "감면대상소득 (기본공제 전·감면율 반영)";
 export const AGGREGATE_BASIC_DEDUCTION_NOTE =
-  "※ 여러 건 계산에서는 기본공제(「소득세법」 §90①의 C)를 자산별로 빼지 않고 「감면세액 합산 재계산」에서 한 번에 뺍니다. 신고서 ⑲ 「세액감면대상금액」은 감면율을 반영하기 前 금액(같은 조의 B)입니다.";
+  "※ 여러 건 계산에서는 기본공제(「소득세법」 §90①의 C)를 자산별로 빼지 않고 합산 재계산 단계에서 한 번에 뺍니다. 신고서 ⑲ 「세액감면대상금액」은 감면율을 반영하기 前 금액(같은 조의 B)입니다.";
 
 export function reductionEligibleIncome(
   reductionTypeApplied: string | undefined,

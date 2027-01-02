@@ -77,6 +77,7 @@ export function buildPropertyBreakdowns({
         return taxBase > 0 || r.result.appliedRate > 0 ? taxBase : undefined;
       }),
       general,
+      assetRecords.map((r) => r.sortId),
     );
   return assetRecords.map((r, idx) => {
     const reductionType = r.result.reductionTypeApplied;

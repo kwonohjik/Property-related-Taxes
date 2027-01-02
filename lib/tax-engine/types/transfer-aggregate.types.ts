@@ -207,6 +207,11 @@ export interface AggregateTransferInput {
    */
   filingPenaltyDetails?: TransferTaxInput["filingPenaltyDetails"];
   delayedPaymentDetails?: TransferTaxInput["delayedPaymentDetails"];
+  /**
+   * 감면(§127⑦)을 고정한 자산으로 낼 **자산별 가산세 합계** — 세액이 같은 감면 조합 중 하나를 고르는 데 쓴다
+   * (`transfer-reduction-choice.ts`). 예정신고 세액 계산이 route 몫이라 다건 route가 넘긴다. ⑫로 받지 않는다.
+   */
+  reductionPenaltyOf?: (properties: readonly TransferTaxItemInput[]) => number;
 }
 
 /**
@@ -446,6 +451,12 @@ export interface PerPropertyBreakdown
    * 합산 재계산 전의 값으로 비교·디버깅용.
    */
   reductionAmount: number;
+  /**
+   * [표시 전용] 이 **물건**만 단건 계산기에 넣었을 때의 감면세액과 그때 적용되는 감면 유형 — 「건별 배분」 표의 「건별 단독감면」.
+   * 다건 route가 싣는다(`multi-standalone-reduction.ts`). 카드가 여러 장인 물건(일반건물·지분)은 모든 카드에 같은 물건 합계라 화면은 한 번만 그린다.
+   * 세액 경로는 읽지 않는다. 옛 저장 결과에는 없다.
+   */
+  standaloneReduction?: { amount: number; types: string[] };
   /** 적용된 감면 유형 식별자 (self_farming·public_expropriation 등) */
   reductionType?: string;
   /**
