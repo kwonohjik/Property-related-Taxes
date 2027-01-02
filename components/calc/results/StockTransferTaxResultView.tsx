@@ -566,7 +566,7 @@ export function StockTransferTaxResultView({
         />
       ))}
 
-      {/* 단기·장기 혼합 종목의 공통 필요경비를 나눈 기준 — 「확인 필요」가 있는 종목마다 */}
+      {/* 공통 필요경비를 나눈 기준 — 「확인 필요」가 있는 종목마다 */}
       {(isMultiItem ? aggregate.items : [result]).map((item, index) => (
         <StockCommonExpenseSplitCard
           key={index}
