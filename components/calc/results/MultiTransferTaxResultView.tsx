@@ -626,7 +626,7 @@ export function MultiTransferTaxResultView({
               ...groupMultiResultRows(result.properties).flatMap((g) => {
                 const property = properties.find((x) => x.propertyId === g.formPropertyId);
                 return g.rows.flatMap((p) =>
-                  filingFormAnnotations(perPropertyFilingProps(p, property)).map((a) => ({ ...a, item: `[${p.propertyLabel}] ${a.item}` })),
+                  filingFormAnnotations(perPropertyFilingProps(p, property, result)).map((a) => ({ ...a, item: `[${p.propertyLabel}] ${a.item}` })),
                 );
               }),
             ]}
@@ -671,6 +671,7 @@ export function MultiTransferTaxResultView({
                 key={p.propertyId}
                 breakdown={p}
                 property={properties.find((x) => x.propertyId === g.formPropertyId)}
+                aggregated={result}
                 basicDeductionFormula={basicDeductionStepFormula(result)}
               />
             ))

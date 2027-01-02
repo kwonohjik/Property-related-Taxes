@@ -80,7 +80,8 @@ function GridTable({
   printWide: boolean;
   className?: string;
 }) {
-  // 화면은 종전과 같이 `width:auto` + 열 px. 인쇄 가로 양식은 `print:w-full!`로 표를 쪽 폭에 맞추고, 열은 CSS 변수에 둔
+  // 화면은 열 px의 합까지 펼치고 넘치면 감싼 상자가 가로로 스크롤한다. `width:auto`면 상자 폭에 맞추느라 줄바꿈되는 항목 열만
+  // 160px → 51px로 눌려 이름이 한두 글자씩 접혔다(겸용 2건 10열). 인쇄 가로 양식은 `print:w-full!`로 표를 쪽 폭에 맞추고, 열은 CSS 변수에 둔
   // 비율 폭(`print:w-(--print-col-w)!`)으로 바꾼다 — 열 px를 남겨 두면 fixed 표가 열 합까지 다시 넓어진다.
   const tablePx = itemColPx + dataColPx * columns.length;
   const colStyle = (px: number) =>
@@ -88,8 +89,8 @@ function GridTable({
   const colClass = printWide ? "print:w-(--print-col-w)!" : undefined;
   return (
     <table
-      className={cn("text-xs border-collapse", printWide && "print:w-full!", className)}
-      style={{ width: "auto", tableLayout: "fixed" }}
+      className={cn("text-xs border-collapse", printWide ? "print:w-full!" : "print:w-auto!", className)}
+      style={{ width: "max-content", tableLayout: "fixed" }}
     >
       <colgroup>
         <col className={colClass} style={colStyle(itemColPx)} />
