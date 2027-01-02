@@ -35,8 +35,8 @@ const TABLE2_ROWS = [[3, 2], [3, 3], [5, 5], [8, 8], [10, 5], [10, 10]].map(([ho
   hold === 10 ? "10년 이상" : `${hold}년`,
   `${holdingPct(hold)}%`,
   reside === 10 ? "10년 이상" : `${reside}년`,
-  `${table2ResidencePct(reside)}%`,
-  `${holdingPct(hold) + table2ResidencePct(reside)}%`,
+  `${table2ResidencePct(reside, BASIS_DATE)}%`,
+  `${holdingPct(hold) + table2ResidencePct(reside, BASIS_DATE)}%`,
 ]);
 
 export const metadata = {

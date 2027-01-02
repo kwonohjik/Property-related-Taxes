@@ -99,6 +99,7 @@ export const MULTI_REJECT_RULES: Record<string, (v: unknown, data?: Record<strin
  */
 export const MULTI_IGNORED_KEYS: Record<string, string> = {
   buyerPaidTaxScope: "`buyerPaysTransferTax`가 거부되므로 단독으로 효과 없음",
+  noResidenceDeclared: "⑫ 확인값(2028+ 거주 0개월) — 계산에 쓰지 않는다(`refineResidenceDeclaration`이 다건 항목에서 읽는다)",
   // 특수관계인 가격 조정의 나머지 입력 — 상대방 키(`rpSaleCounterparty`·`rpAcqCounterparty`)가 거부되므로 단독으로는 아무 효과가 없다(leaf가 상대방 none이면 조정 안 함).
   ...Object.fromEntries(
     RELATED_PARTY_PRICE_BODY_KEYS.filter((k) => k !== "rpSaleCounterparty" && k !== "rpAcqCounterparty").map((k) => [

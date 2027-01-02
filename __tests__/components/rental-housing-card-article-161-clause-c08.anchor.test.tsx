@@ -42,7 +42,7 @@ const input = (rentalCategory: "pre_2018" | "long_general"): RentalHousingExcept
 });
 
 const run = (price: number, category: "pre_2018" | "long_general" = "pre_2018") =>
-  calculateRentalHousingException(input(category), 600_000_000, price, 12, 6, 10, 5, 1_200_000_000);
+  calculateRentalHousingException(input(category), 600_000_000, price, 12, 6, 10, 5, 1_200_000_000, false, undefined, new Date("2025-06-01"));
 const text = (r: ReturnType<typeof run>) => render(<RentalHousingExceptionDetailCard detail={r} />).container.textContent ?? "";
 
 describe("R-c08-09 호별 판정 기준 — 「구법목」 대신 「구 임대주택법 매입임대 — 가목」", () => {

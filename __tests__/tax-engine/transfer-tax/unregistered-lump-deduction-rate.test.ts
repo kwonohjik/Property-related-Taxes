@@ -140,6 +140,7 @@ describe("U3: 재개발 경로 미등기", () => {
   const land = (over: Record<string, unknown> = {}) => ({
     acquisitionDate: new Date("2005-03-10"),
     approvalDate: new Date("2018-06-20"),
+    transferDate: new Date("2025-06-01"),
     rightsValue: 400_000_000,
     transferPrice: 900_000_000,
     settlementPaid: 50_000_000,
@@ -156,6 +157,7 @@ describe("U3: 재개발 경로 미등기", () => {
   const housing = (over: Record<string, unknown> = {}) => ({
     acquisitionDate: new Date("2004-08-01"),
     approvalDate: new Date("2019-03-15"),
+    transferDate: new Date("2025-06-01"),
     rightsValue: 500_000_000,
     transferPrice: 620_000_000,
     settlementReceived: 30_000_000,

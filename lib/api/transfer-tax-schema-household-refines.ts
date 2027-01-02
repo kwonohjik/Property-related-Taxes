@@ -7,6 +7,7 @@
  * 「⑧ 통과 ↔ ⑫ 400」 막다른 길이 된다. 단건·다건·판정 메뉴 route가 같은 `propertyBaseShape`을 쓰므로
  * `refinePropertyRequiredInputs`(단건·다건 자산 공용 진입점)에서 부른다.
  */
+import { RESIDENCE_DECLARATION_MESSAGE, isResidenceDeclarationSubject, isResidenceDeclared } from "@/lib/tax-engine/lthd-residence-declaration";
 import { z } from "zod";
 import { rentalTerminatedTypeInScope } from "@/lib/calc/rental-terminated-type-scope";
 import { TERMINATED_REGISTRATION_TYPE_REQUIRED_MESSAGE } from "@/lib/calc/rental-terminated-type-scope";
@@ -225,6 +226,57 @@ export function refineHouseholdRequiredInputs(data: HouseholdRefineInput, ctx: z
   if (mergeIssue) issue([mergeIssue.field], mergeIssue.message);
   const residenceMsg = residenceMonthsOverflowIssue(data);
   if (residenceMsg) issue(data.propertyType === "mixed-use-house" ? ["mixedUse", "residencePeriodYears"] : ["residencePeriodMonths"], residenceMsg);
+}
+
+
+/**
+ * ⑫ 2028+ 거주기간 확인(⑧ `lib/calc/lthd-residence-scope.ts`와 같은 술어) — 세액을 계산하는 route(단건·일괄 · 다건)만 부른다.
+ * 비과세·중과 판정 메뉴는 `propertySchema`를 같이 쓰지만 거주 확인을 요구하지 않는다(그 화면에는 「거주한 적 없음」 칸이 없다).
+ */
+export function refineResidenceDeclaration(
+  data: ResidenceDeclarationBody & {
+    propertyType?: string;
+    transferDate?: string;
+    totalPropertyTransferPrice?: number;
+    fractionalSplitBundle?: boolean;
+    companionAssets?: ReadonlyArray<unknown>;
+  },
+  ctx: z.RefinementCtx,
+) {
+  const issue = issuer(ctx);
+  if (residenceDeclarationMissing(data, data.propertyType, data.transferDate)) issue(["residencePeriodMonths"], RESIDENCE_DECLARATION_MESSAGE);
+  const companions = (data.companionAssets ?? []) as (ResidenceDeclarationBody & { assetKind?: string; totalPropertyTransferPrice?: number })[];
+  // 지분 분할(축 B)은 첫 자산의 거주를 승계한다 — 컴패니언 루프(`transfer-tax-schema.ts`)와 같은 판별.
+  const fullFractional =
+    data.fractionalSplitBundle ??
+    (data.totalPropertyTransferPrice !== undefined && companions.every((c) => c.totalPropertyTransferPrice !== undefined));
+  if (fullFractional) return;
+  companions.forEach((c, i) => {
+    const type = c.assetKind === "mixed_use_house" ? "mixed-use-house" : c.assetKind;
+    if (residenceDeclarationMissing(c, type, data.transferDate)) issue(["companionAssets", i, "residencePeriodMonths"], RESIDENCE_DECLARATION_MESSAGE);
+  });
+}
+
+type ResidenceDeclarationBody = Parameters<typeof isResidenceDeclared>[0] & {
+  isUnregistered?: boolean;
+  selfOwns?: string;
+  buildingOwnerSameHousehold?: boolean;
+  isSuccessorRightToMoveIn?: boolean;
+};
+
+function residenceDeclarationMissing(d: ResidenceDeclarationBody, propertyType: string | undefined, transferDate: string | undefined): boolean {
+  const redev = d.redevelopment as { originalAssetType?: string; isSuccessorMember?: boolean } | undefined;
+  return (
+    isResidenceDeclarationSubject({
+      transferDate,
+      propertyType,
+      isUnregistered: d.isUnregistered,
+      isSuccessorRight: d.isSuccessorRightToMoveIn === true || redev?.isSuccessorMember === true,
+      selfOwns: d.selfOwns,
+      buildingOwnerSameHousehold: d.buildingOwnerSameHousehold,
+      originalAssetType: redev?.originalAssetType,
+    }) && !isResidenceDeclared(d)
+  );
 }
 
 /**

@@ -53,6 +53,7 @@ export interface NormalReturnArgs extends FinalizeArgs {
   lthdExclusionReason: TransferTaxResult["lthdExclusionReason"];
   lthdTable2OneHouseAxis: boolean;
   lthdAppliedTable: TransferTaxResult["lthdAppliedTable"];
+  lthdTable: TransferTaxResult["lthdTable"];
   surchargeEcho: SurchargeApplication;
   new994Detail: TransferTaxResult["new994Detail"];
   unsold989Detail: TransferTaxResult["unsold989Detail"];
@@ -136,6 +137,7 @@ export function buildNormalTransferTaxResult(args: NormalReturnArgs): TransferTa
     lthdExclusionReason,
     lthdTable2OneHouseAxis,
     lthdAppliedTable,
+    lthdTable,
     surchargeEcho,
     new994Detail,
     unsold989Detail,
@@ -302,6 +304,7 @@ export function buildNormalTransferTaxResult(args: NormalReturnArgs): TransferTa
     lthdExclusionReason,
     lthdTable2OneHouseAxis,
     lthdAppliedTable,
+    ...(lthdTable ? { lthdTable } : {}),
     surchargeEcho,
     rental97TaxDetail,
     new994Detail,

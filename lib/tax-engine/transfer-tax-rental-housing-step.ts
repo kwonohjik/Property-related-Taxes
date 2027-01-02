@@ -384,7 +384,7 @@ export function runRentalHousingExceptionStep(
   const {
     appurtenantLthdNotice, periodPendingNotice, table2ReadingNotice, highValueExcessNotice, laterLandNotice, laterLandPhrpNotice,
   } = buildRentalSpecialNotices({
-    effectiveInput, rhe, splitDetail, nbl, laterLand, holdYears, landCap: landRes.landCap, rheBasis, rheBasisShort, provisoLabel, steps,
+    effectiveInput, rhe, splitDetail, nbl, laterLand, holdYears, liveYears, landCap: landRes.landCap, rheBasis, rheBasisShort, provisoLabel, steps,
   });
   // 2026-07-29 정정(#591 감사 R7 — **세액 변경**): 이 조기반환 경로가 기본공제를
   //   연 한도(250만) **전액**으로 고정해 `annualBasicDeductionUsed`(같은 해 기사용분)를
@@ -450,7 +450,7 @@ export function runRentalHousingExceptionStep(
   const rheLongTermDeduction =
     (gain95Applied > 0 ? housingGain - gain95Applied : 0) + (nbl?.longTermDeduction ?? 0) + (laterLand?.longTermDeduction ?? 0);
   // [표시 전용 · 세액 불변] 장특 표지 step — B는 보유 sub-step(표1), A는 본 step + 보유·거주 sub-step(표2). 규약은 헬퍼 주석.
-  const lthdAppliedTable = pushRentalLthdDisplaySteps(steps, {
+  const lthdTables = pushRentalLthdDisplaySteps(steps, {
     appliedTable: rhe.appliedTable,
     total: rheLongTermDeduction,
     table1Extra: (nbl?.longTermDeduction ?? 0) + (laterLand?.longTermDeduction ?? 0),
@@ -599,7 +599,8 @@ export function runRentalHousingExceptionStep(
     estimatedDeduction: usedEstimated ? estimatedDeduction : undefined,
     ...(depreciationAmount ? { depreciationAmount } : {}),
     longTermHoldingDeduction: rheLongTermDeduction,
-    lthdAppliedTable,
+    lthdAppliedTable: lthdTables?.table,
+    ...(lthdTables?.tableId ? { lthdTable: lthdTables.tableId } : {}),
     // 장기보유공제율 — 0 강제 시 결과 카드에 "0%"로 잘못 표시되므로 실제 공제율 산출
     longTermHoldingRate: transferGain > 0 && gain95Applied > 0 ? rheLongTermDeduction / transferGain : 0,
     lthdStartDate: resolveLTHDStartDate(effectiveInput),

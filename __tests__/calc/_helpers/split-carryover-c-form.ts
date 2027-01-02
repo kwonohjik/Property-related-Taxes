@@ -16,7 +16,7 @@ import { createDefaultTransferFormData } from "@/lib/stores/calc-wizard-store";
 
 export function cAsset(over: Record<string, unknown> = {}): AssetForm {
   return {
-    ...makeDefaultAsset(1),
+    ...makeDefaultAsset(1), noResidenceDeclared: true,
     addressJibun: "제주특별자치도 강남구 테스트동 1-1",
     assetKind: "housing",
     acquisitionCause: "carryover_gift",
@@ -95,7 +95,7 @@ export async function routeOf(
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        isRegulatedArea: false, wasRegulatedAtAcquisition: false, isUnregistered: false, isNonBusinessLand: false, annualBasicDeductionUsed: 0, residencePeriodMonths: 0,
+        isRegulatedArea: false, wasRegulatedAtAcquisition: false, isUnregistered: false, isNonBusinessLand: false, annualBasicDeductionUsed: 0, residencePeriodMonths: 0, noResidenceDeclared: true,
         ...body,
       }),
     }),

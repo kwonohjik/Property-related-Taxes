@@ -28,7 +28,7 @@ const post = async (handler: (r: NextRequest) => Promise<Response>, body: unknow
 };
 const ids = (r: { lawChangeNotices?: Amendment2027Notice[] }) => (r.lawChangeNotices ?? []).map((n) => n.id);
 
-const asset = (n: number, over: Partial<AssetForm>) => ({ ...makeDefaultAsset(n), ...over }) as AssetForm;
+const asset = (n: number, over: Partial<AssetForm>) => ({ ...makeDefaultAsset(n), noResidenceDeclared: true, ...over }) as AssetForm;
 const LAND = { assetKind: "land", acquisitionCause: "purchase", acquisitionDate: "2015-01-01", actualSalePrice: "300000000", fixedAcquisitionPrice: "100000000", acquisitionArea: "100", transferArea: "100" } as Partial<AssetForm>;
 const GB = {
   assetKind: "general_building", acquisitionCause: "purchase", gbBuildingAcquisitionCause: "purchase", acquisitionDate: "2009-03-01",

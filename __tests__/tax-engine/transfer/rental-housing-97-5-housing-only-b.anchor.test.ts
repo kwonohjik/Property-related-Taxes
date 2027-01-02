@@ -106,18 +106,18 @@ describe("§155⑳ 거주주택 특례 + 배율 초과 부수토지 — §97의5
     expect(r.rental97TaxDetail?.isEligible).toBe(true);
   });
 
-  it("🔴 감면세액 = 산출세액 × 주택분 소득 ÷ 과세표준 — 112,405,454(종전 전액) → 71,854,399", () => {
+  it("🔴 감면세액 = 산출세액 × 주택분 소득 ÷ 과세표준 — 156,623,636(종전 전액) → 113,806,000", () => {
     const r = run();
-    // 2028.1.1. 이후 배율 초과 토지분은 공제 배제(§95④3호) — 위기취득(2009-07-01)이라 가산율은 0. 1호 345,863,637 × 40% − 25,940,000
-    expect(r.calculatedTax).toBe(112_405_454);
-    expect(r.taxableGain).toBe(348_363_637); // 주택분 221,090,910 + 배율 초과 토지분 127,272,727
+    // 2028.1.1. 이후 배율 초과 토지분은 공제 배제(§95④3호) — 위기취득(2009-07-01)이라 가산율은 0. 1호 456,409,091 × 40% − 25,940,000 (2029~ 표2는 거주 5년 40% — PR-11)
+    expect(r.calculatedTax).toBe(156_623_636);
+    expect(r.taxableGain).toBe(458_909_091); // 주택분 331,636,364 + 배율 초과 토지분 127,272,727
     expect(r.rental97TaxDetail?.section90).toEqual({
-      reducibleIncome: 221_090_910,
+      reducibleIncome: 331_636_364,
       basicDeductionAllocated: 0, // 배율 초과 토지분이 기본공제를 흡수 (§103②)
-      taxBase: 345_863_637,
+      taxBase: 456_409_091,
     });
-    // 112,405,454 × 221,090,910 ÷ 345,863,637 = 71,854,399.9… → 절사
-    expect(r.reductionAmount).toBe(71_854_399);
+    // 156,623,636 × 331,636,364 ÷ 456,409,091 = 113,806,000.3… → 절사
+    expect(r.reductionAmount).toBe(113_806_000);
     expect(r.reductionAmount, "합계 소득을 B로 쓰면 배율 초과 토지분 세액까지 감면된다").not.toBe(r.calculatedTax);
   });
 });

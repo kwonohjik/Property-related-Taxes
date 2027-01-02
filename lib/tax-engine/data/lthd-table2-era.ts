@@ -13,6 +13,7 @@
  */
 
 import { TRANSFER } from "../legal-codes";
+import { LTHD_2028_TABLES, lthd2028EraOf } from "./lthd-2028-era";
 
 export type LthdTable2Era =
   | "unsupported"
@@ -83,10 +84,15 @@ export function table2HoldingRateAt(transferDate: Date, holdingYears: number): n
  */
 export const LTHD_TABLE2_RESIDENCE_MIN_YEARS = 2;
 
-/** 표2 거주분 공제율(정수 %) — 거주 2년 미만 0, 2년 이상 연 4%·40% 한도. 거주분 표시·분해가 이 값을 쓴다. */
-export function table2ResidencePct(residenceYears: number): number {
+/**
+ * 표2 거주분 공제율(정수 %) — 거주 2년 미만 0. 2027.12.31. 양도분까지 연 4%·40%, 2028 연 6%·60%, 2029~ 연 8%·80%.
+ * 거주분 표시·분해가 이 값을 쓴다.
+ */
+export function table2ResidencePct(residenceYears: number, transferDate: Date): number {
   if (residenceYears < LTHD_TABLE2_RESIDENCE_MIN_YEARS) return 0;
-  return Math.min(residenceYears * 4, 40);
+  const era2028 = lthd2028EraOf(transferDate);
+  const column = era2028 ? LTHD_2028_TABLES[era2028].t2.residence! : { perYearPct: 4, capPct: 40 };
+  return Math.min(residenceYears * column.perYearPct, column.capPct);
 }
 
 /**

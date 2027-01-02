@@ -100,6 +100,7 @@ function case37Input(): TransferTaxInput {
 const landContribInput = {
   acquisitionDate: new Date("2007-04-09"),
   approvalDate: new Date("2014-10-23"),
+  transferDate: new Date("2025-06-01"),
   rightsValue: 300_000_000,
   transferPrice: 520_000_000,
   settlementPaid: 100_000_000,
@@ -180,6 +181,7 @@ describe("사례 37 — 전체 anchor (Do 단계 완료 후 활성화)", () => {
     const unitInput = {
       acquisitionDate: new Date("2007-04-09"),
       approvalDate: new Date("2014-10-23"),
+      transferDate: new Date("2025-06-01"),
       rightsValue: 300_000_000,
       transferPrice: 520_000_000,
       settlementPaid: 100_000_000,

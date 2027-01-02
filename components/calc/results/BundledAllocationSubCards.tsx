@@ -6,6 +6,7 @@
  */
 "use client";
 
+import { lthdDeductionNameOf } from "@/lib/tax-engine/legal-codes/transfer-lthd-exclusion";
 import { LOCAL_TAX_DIRECT_LABEL, LOCAL_TAX_REFERENCE_LABEL } from "@/components/calc/results/transfer/local-income-tax-display";
 import { penaltyMethodSums } from "@/lib/tax-engine/penalty-method-of-properties";
 import { cn } from "@/lib/utils";
@@ -131,7 +132,7 @@ export function PropertyCard({
               {taxableGain !== grossGain && (
                 <Row label={multiProrationStep(breakdown.steps, taxableGain)?.label ?? "과세대상 양도차익 (비과세분 제외 후)"} value={formatKRW(taxableGain)} sub />
               )}
-              <Row label="장특공" value={`△${formatKRW(breakdown.longTermHoldingDeduction)}`} sub />
+              <Row label={lthdDeductionNameOf(transferDate) === "장기보유특별공제" ? "장특공" : lthdDeductionNameOf(transferDate)} value={`△${formatKRW(breakdown.longTermHoldingDeduction)}`} sub />
               {/* §155⑳ 부분과세 자산은 단건 규약(§161① 양도소득금액 단계) — 같은 화면 합산 신고서 표·다건 아코디언과 같은 leaf(R-c06-04). */}
               <Row label="양도소득금액" value={formatKRW(breakdown.income + filingNontaxableIncomeOf(breakdown))} />
               {filingNontaxableIncomeOf(breakdown) > 0 && (

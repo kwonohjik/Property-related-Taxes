@@ -52,7 +52,7 @@ export function calcForm(o: {
     assetKind: "housing", acquisitionCause: "purchase", acquisitionDate: o.acq,
     actualSalePrice: "900000000", fixedAcquisitionPrice: "300000000",
     addressJibun: "테스트 주소 1", regionCode: o.regionCode ?? "1168010100",
-    residenceInputMode: "direct", residencePeriods: [], residencePeriodMonthsAsset: "0",
+    residenceInputMode: "direct", residencePeriods: [], residencePeriodMonthsAsset: "0", noResidenceDeclared: true,
     ...(o.asset ?? {}),
   });
   Object.assign(f, o.top ?? {});

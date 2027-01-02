@@ -792,7 +792,7 @@ describe("CR 계산기 입주권 양도 — 판정 메뉴와 같은 사실, 같�
       ...f,
       assets: [
         {
-          ...f.assets[0],
+          ...f.assets[0], noResidenceDeclared: true,
           fixedAcquisitionPrice: "300,000,000",
           redevSubject: "right",
           redevApprovalDate: RIGHT_ASSET.redevApprovalDate,

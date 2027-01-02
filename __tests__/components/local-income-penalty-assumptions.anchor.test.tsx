@@ -67,7 +67,7 @@ const form = (over: object, relief: string[] = ["yes"]): TransferFormData =>
     contractTotalPrice: String(1200 * M * relief.length), ...(relief.length > 1 ? { assetSplitMode: "companion" } : {}),
     ...over,
     assets: relief.map((surchargeReliefHouse, i) => ({
-      ...makeDefaultAsset(i + 1), assetKind: "housing", acquisitionCause: "purchase", acquisitionDate: "2014-05-01", fixedAcquisitionPrice: "400000000", actualSalePrice: "1200000000",
+      ...makeDefaultAsset(i + 1), noResidenceDeclared: true, assetKind: "housing", acquisitionCause: "purchase", acquisitionDate: "2014-05-01", fixedAcquisitionPrice: "400000000", actualSalePrice: "1200000000",
       addressJibun: `서울특별시 강남구 역삼동 ${i + 1}`, regionCode: GANGNAM, residenceInputMode: "direct", residencePeriodMonthsAsset: "0", surchargeReliefHouse,
     })),
   }) as unknown as TransferFormData;
@@ -110,7 +110,7 @@ const mixedResult = async (delayed: object) =>
   (await post(SINGLE, withIdentityStdInBody({
     transferPrice: 5_000 * M, transferDate: "2027-03-01", acquisitionPrice: 300 * M, acquisitionDate: "2009-03-01", expenses: 0,
     useEstimatedAcquisition: false, householdHousingCount: 2, isRegulatedArea: true, wasRegulatedAtAcquisition: false, isUnregistered: false,
-    isNonBusinessLand: false, isOneHousehold: false, annualBasicDeductionUsed: 0, residencePeriodMonths: 0, propertyType: "mixed-use-house", reductions: [], surchargeReliefHouse: "yes",
+    isNonBusinessLand: false, isOneHousehold: false, annualBasicDeductionUsed: 0, residencePeriodMonths: 0, noResidenceDeclared: true, propertyType: "mixed-use-house", reductions: [], surchargeReliefHouse: "yes",
     mixedUse: {
       isMixedUseHouse: true, residentialFloorArea: 60, nonResidentialFloorArea: 40, buildingFootprintArea: 50, totalLandArea: 100,
       landAcquisitionDate: "2009-03-01", buildingAcquisitionDate: "2009-03-01",

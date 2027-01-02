@@ -40,7 +40,7 @@ describe("D-52 통산 시작일 축 — 판정 메뉴", () => {
       ...createInitialOneHouseJudgmentForm(),
       assets: [
         {
-          ...makeDefaultAsset(1),
+          ...makeDefaultAsset(1), noResidenceDeclared: true,
           residenceInputMode: "direct",
           residencePeriods: [],
           assetKind: "housing",
@@ -85,14 +85,14 @@ describe("D-53 이월과세 A 채택 비과세 — 계산기", () => {
       householdNoOtherHousesConfirmed: true,
       assets: [
         {
-          ...makeDefaultAsset(1),
+          ...makeDefaultAsset(1), noResidenceDeclared: true,
           assetKind: "housing",
           addressJibun: "서울 마포구 테스트동 1-1",
           regionCode: "1144010100",
           acquisitionCause: "carryover_gift",
           residenceInputMode: "direct",
           residencePeriods: [],
-          residencePeriodMonthsAsset: "0",
+          residencePeriodMonthsAsset: "0", 
           carryover: {
             ...CARRYOVER_DEFAULTS,
             giftRegistryDate: "2025-06-01",

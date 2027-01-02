@@ -86,7 +86,7 @@ export function splitAppurtenantExcess(
 
   const holdingYears = splitDetail.land.holdingYears;
   const lthdExcluded = excludesExcessLandLthd(input.transferDate, excess.deemedBusiness); // 2028.1.1. 이후 §95④3호
-  const longTermRate = lthdExcluded ? 0 : calcTable1Rate(holdingYears, input.transferDate);
+  const longTermRate = lthdExcluded ? 0 : calcLongTermRate(holdingYears, 0, false, false, input.transferDate, "non_house");
   const longTermDeduction = applyRate(Math.max(0, gain), longTermRate);
 
   return {
@@ -159,9 +159,10 @@ export function splitLaterAcquiredLand(
   const useTable2 =
     cause === "residence" && input.rentalHousingException?.scenario === "A" &&
     meetsTable2ResidenceRequirement(input, Math.floor(resolveTable2SubjectBaseResidenceMonths(input) / 12));
+  const landLiveYears = rentalLandHoldingResidence(input, splitDetail).landLiveYears ?? Math.floor(resolveRateResidenceMonths(input) / 12);
   const longTermRate = useTable2
-    ? calcLongTermRate(holdingYears, rentalLandHoldingResidence(input, splitDetail).landLiveYears ?? Math.floor(resolveRateResidenceMonths(input) / 12), true, false, input.transferDate)
-    : calcTable1Rate(holdingYears, input.transferDate);
+    ? calcLongTermRate(holdingYears, landLiveYears, true, false, input.transferDate, "house")
+    : calcTable1Rate(holdingYears, input.transferDate, landLiveYears);
   // 표2 비율은 보유분+거주분 double 합이라 applyRate(floor)면 1원 과소가 난다(일반 경로와 같은 함수).
   const longTermDeduction = useTable2 ? applyFairMarketRatio(Math.max(gain, 0), longTermRate) : applyRate(gain, longTermRate);
   // 토지만 본인은 건물분이 본인 자산이 아니다 — 특례 대상 주택분이 남지 않는다(일반 경로 `applyHousingLandExclusions`와 같다).
@@ -205,8 +206,8 @@ export function splitLaterAcquiredLandCard(input: TransferTaxInput, transferGain
   const landMonths =
     input.landHoldingResidenceMonths ?? Math.min(resolveRateResidenceMonths(input), holding.years * 12 + holding.months);
   const longTermRate = useTable2
-    ? calcLongTermRate(holding.years, Math.floor(landMonths / 12), true, false, input.transferDate)
-    : calcTable1Rate(holding.years, input.transferDate);
+    ? calcLongTermRate(holding.years, Math.floor(landMonths / 12), true, false, input.transferDate, "house")
+    : calcTable1Rate(holding.years, input.transferDate, Math.floor(landMonths / 12));
   const longTermDeduction = useTable2 ? applyFairMarketRatio(gain, longTermRate) : applyRate(gain, longTermRate);
   return {
     gain,

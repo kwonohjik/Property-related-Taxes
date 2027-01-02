@@ -68,9 +68,9 @@ describe("computeLthdRateSplit — 양도일별 표2 모양", () => {
     expect(computeLthdRateSplit(10, true, 2, 2, D("2021-01-01")).total).toBeCloseTo(0.48, 10);
   });
 
-  it("양도일을 안 주면 종전 식(현행)", () => {
-    expect(computeLthdRateSplit(10, true, 0, 0).total).toBe(0.2);
-    expect(computeLthdRateSplit(10, true, 3, 3).total).toBeCloseTo(0.52, 10);
+  it("2021~2027년 양도 식", () => {
+    expect(computeLthdRateSplit(10, true, 0, 0, new Date("2025-06-01")).total).toBe(0.2);
+    expect(computeLthdRateSplit(10, true, 3, 3, new Date("2025-06-01")).total).toBeCloseTo(0.52, 10);
   });
 });
 
@@ -83,7 +83,7 @@ describe("usesTable2 — 연혁별 표2 대상 판정", () => {
     expect(usesTable2(true, 1, D("2020-06-01"))).toBe(false);
     expect(usesTable2(true, 2, D("2020-06-01"))).toBe(true);
     expect(usesTable2(true, 0, D("2008-06-01"))).toBe(false);
-    expect(usesTable2(true, 0)).toBe(false);
+    expect(usesTable2(true, 0, new Date("2025-06-01"))).toBe(false);
   });
 });
 
@@ -328,10 +328,10 @@ describe("redevUsesTable2 — 조특법 §97의4① 단서 판정도 같은 연�
     expect(redevUsesTable2({ redevelopment: solo, isOneHouseSingle: true, transferDate: D("2018-06-01") })).toBe(true);
     expect(redevUsesTable2({ redevelopment: solo, isOneHouseSingle: true, transferDate: D("2022-06-01") })).toBe(false);
   });
-  it("2020~ 양도·양도일 없음: 거주 2년 요건", () => {
+  it("2020~ 양도: 거주 2년 요건", () => {
     expect(redevUsesTable2({ redevelopment: aptRedev, isOneHouseSingle: true, residencePeriodMonths: 0, transferDate: D("2020-06-01") })).toBe(false);
     expect(redevUsesTable2({ redevelopment: aptRedev, isOneHouseSingle: true, residencePeriodMonths: 24, transferDate: D("2022-06-01") })).toBe(true);
-    expect(redevUsesTable2({ redevelopment: aptRedev, isOneHouseSingle: true, residencePeriodMonths: 0 })).toBe(false);
+    expect(redevUsesTable2({ transferDate: new Date("2025-06-01"), redevelopment: aptRedev, isOneHouseSingle: true, residencePeriodMonths: 0 })).toBe(false);
   });
 });
 

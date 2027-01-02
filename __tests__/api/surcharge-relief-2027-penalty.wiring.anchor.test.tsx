@@ -60,7 +60,7 @@ async function post(handler: (r: NextRequest) => Promise<Response>, body: unknow
   return json.data;
 }
 const house = (sale: number, acq: number, relief: string, acquisitionDate = "2014-05-01") => ({
-  assetKind: "housing", acquisitionDate, fixedAcquisitionPrice: String(acq), actualSalePrice: String(sale), residencePeriodMonthsAsset: "0", surchargeReliefHouse: relief,
+  assetKind: "housing", acquisitionDate, fixedAcquisitionPrice: String(acq), actualSalePrice: String(sale), residencePeriodMonthsAsset: "0", noResidenceDeclared: true, surchargeReliefHouse: relief,
 });
 const land = (sale: number, acq: number, acquisitionDate: string) => ({
   assetKind: "land", landNature: "standalone", acquisitionDate, fixedAcquisitionPrice: String(acq), actualSalePrice: String(sale),
@@ -74,7 +74,7 @@ function form(over: object, assets: J[]): TransferFormData {
     ...(assets.length > 1 ? { assetSplitMode: "companion" } : {}),
     ...over,
     assets: assets.map((a, i) => ({
-      ...makeDefaultAsset(i + 1), acquisitionCause: "purchase", residenceInputMode: "direct", addressJibun: `서울특별시 강남구 역삼동 ${i + 1}`, regionCode: GANGNAM, ...a,
+      ...makeDefaultAsset(i + 1), noResidenceDeclared: true, acquisitionCause: "purchase", residenceInputMode: "direct", addressJibun: `서울특별시 강남구 역삼동 ${i + 1}`, regionCode: GANGNAM, ...a,
     })),
   } as unknown as TransferFormData;
 }
@@ -365,7 +365,7 @@ describe("병기 세액 — 직접 입력한 미납세액은 «낸 세액»을 �
       (await post(SINGLE, withIdentityStdInBody({
         transferPrice: 5_000 * M, transferDate: "2027-03-01", acquisitionPrice: 300 * M, acquisitionDate: "2009-03-01", expenses: 0,
         useEstimatedAcquisition: false, householdHousingCount: 2, isRegulatedArea: true, wasRegulatedAtAcquisition: false, isUnregistered: false,
-        isNonBusinessLand: false, isOneHousehold: false, annualBasicDeductionUsed: 0, residencePeriodMonths: 0, propertyType: "mixed-use-house", reductions: [],
+        isNonBusinessLand: false, isOneHousehold: false, annualBasicDeductionUsed: 0, residencePeriodMonths: 0, noResidenceDeclared: true, propertyType: "mixed-use-house", reductions: [],
         mixedUse: {
           isMixedUseHouse: true, residentialFloorArea: 60, nonResidentialFloorArea: 40, buildingFootprintArea: 50, totalLandArea: 100,
           landAcquisitionDate: "2009-03-01", buildingAcquisitionDate: "2009-03-01",

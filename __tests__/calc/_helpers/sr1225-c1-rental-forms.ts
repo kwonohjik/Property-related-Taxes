@@ -44,7 +44,7 @@ export const form = (td: string, houses: J[], top: J = {}, asset: J = {}): J => 
   isRegulatedArea: true, isRegulatedAreaTouched: true, wasRegulatedAtAcquisition: true, wasRegulatedAtAcquisitionTouched: true,
   houses, householdNoPresaleRightsConfirmed: true, householdNoOtherHousesConfirmed: houses.length === 0, bundledSaleMode: "actual",
   assets: [{
-    ...makeDefaultAsset(1), assetKind: "housing", acquisitionCause: "purchase", acquisitionDate: "2005-01-01", fixedAcquisitionPrice: "400000000", actualSalePrice: "1500000000",
+    ...makeDefaultAsset(1), noResidenceDeclared: true, assetKind: "housing", acquisitionCause: "purchase", acquisitionDate: "2005-01-01", fixedAcquisitionPrice: "400000000", actualSalePrice: "1500000000",
     addressJibun: "서울특별시 강남구 역삼동 1", regionCode: GANGNAM, residenceInputMode: "direct", residencePeriodMonthsAsset: "0", standardPriceAtTransfer: "900000000",
     surchargeReliefHouse: td >= "2026-05-10" ? "no" : "", ...asset,
   }],

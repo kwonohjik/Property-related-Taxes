@@ -63,6 +63,7 @@ function LumpSwapNote({ testId }: { testId: string }) {
  * 계속 소유하게 해서 기존 기능을 건드리지 않는다.
  */
 
+import { isLthdExclusionClause4Era } from "@/lib/tax-engine/legal-codes/transfer-lthd-exclusion";
 import type { TransferTaxResult } from "@/lib/tax-engine/transfer-tax";
 import { SaleSplitJudgmentBlock } from "./SaleSplitJudgmentBlock";
 import { SaleSplitUnenteredNotice } from "./SaleSplitUnenteredNotice";
@@ -392,10 +393,10 @@ export function SplitGainDetailSection({
             {houseBasisNote && (
               <span className="col-span-3 text-caption text-muted-foreground leading-snug" data-testid="split-card-house-basis-rate">{houseBasisNote}</span>
             )}
-            <span className="text-muted-foreground">장특공제율</span>
+            <span className="text-muted-foreground">{isLthdExclusionClause4Era(transferDate) ? "공제율" : "장특공제율"}</span>
             {hideLand ? <NotOwnedCell /> : <span className={colCls(landIsOwned)}>{splitPartLthdRateText(splitDetail.land)}</span>}
             {hideBuilding ? <NotOwnedCell /> : <span className={colCls(buildingIsOwned)}>{splitPartLthdRateText(splitDetail.building)}</span>}
-            <span className="text-muted-foreground">장특공제액</span>
+            <span className="text-muted-foreground">{isLthdExclusionClause4Era(transferDate) ? "공제액" : "장특공제액"}</span>
             {hideLand ? <NotOwnedCell /> : <span className={colCls(landIsOwned)}>{splitDetail.land.longTermDeduction.toLocaleString("ko-KR")}</span>}
             {hideBuilding ? <NotOwnedCell /> : <span className={colCls(buildingIsOwned)}>{splitDetail.building.longTermDeduction.toLocaleString("ko-KR")}</span>}
             {isExempt && (

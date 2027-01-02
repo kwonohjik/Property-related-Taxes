@@ -22,6 +22,9 @@ import { calcFinalHouseRestartInScope, collectFinalHouseRestartErrors } from "./
 import { shareResidenceNeedsIntervals } from "./axis-b-share-residence";
 import { carryoverPrimaryHasEarlierShare } from "./axis-b-share-residence";
 import { collectResidenceIntervalErrors } from "./residence-interval-validate";
+import { collectOtherResidenceTargetIssues, residencePeriodsToCheck } from "./transfer-tax-validate-residence-targets";
+import { residenceDeclaredOnCard, residenceTargetIndexes } from "./lthd-residence-scope";
+import { RESIDENCE_DECLARATION_MESSAGE } from "@/lib/tax-engine/lthd-residence-declaration";
 import { calcGiftPriorResidenceAsked } from "./gift-household-payload";
 import { landPartResidenceAsked } from "./transfer-split-land-residence-scope";
 import { directResidenceMonthsOverflowError } from "./residence-interval-validate";
@@ -432,11 +435,24 @@ export function collectStep1Issues(form: TransferFormData): ValidationIssue[] {
     ? primary.preDeemedOriginalAcquisitionDate
     : undefined;
   const issuesBeforeResidence = issues.length;
-  if (form.isOneHousehold && primary && residenceStart && isOneHouseExemptionAsset(primary.assetKind)
+  // PR-12 — 2028+ 주택은 거주기간 확인(미입력 차단). 1세대1주택이 아니어도 아래 거주 검증을 같이 받는다.
+  const primaryIndex = primary ? form.assets.findIndex((a) => a.assetId === primary.assetId) : -1;
+  const residenceTargets = residenceTargetIndexes(form);
+  const undeclared = residenceTargets.filter((i) => !residenceDeclaredOnCard(form, i));
+  for (const i of undeclared)
+    issues.push({
+      step,
+      message: fieldError("noResidenceDeclared", `${form.assets.length > 1 ? `자산 ${i + 1}: ` : ""}${RESIDENCE_DECLARATION_MESSAGE}`),
+      assetIndex: i,
+    });
+  issues.push(...collectOtherResidenceTargetIssues(form, residenceTargets, undeclared, primaryIndex, step));
+  const primaryIsTarget = residenceTargets.includes(primaryIndex);
+  const checksPrimaryResidence = !!primary && !undeclared.includes(primaryIndex) && (primaryIsTarget || (form.isOneHousehold && isOneHouseExemptionAsset(primary.assetKind)));
+  if (checksPrimaryResidence && primary && residenceStart
       && !redevSplitResidenceSupersedesStep4(primary)
       && primary.residenceInputMode === "interval") {
     for (const message of collectResidenceIntervalErrors({
-      periods: primary.residencePeriods ?? [],
+      periods: residencePeriodsToCheck(primary),
       acquisitionDate: preDeemedActualAcq ?? residenceStart.start,
       startKind: residenceStartKind,
       transferDate: form.transferDate,
@@ -448,7 +464,7 @@ export function collectStep1Issues(form: TransferFormData): ValidationIssue[] {
   }
   // I-8 — 개월 수 직접 입력은 날짜가 없어 준공 전 거주를 가려낼 수 없다. 준공일~양도일보다 긴 값만
   //       막는다(⑤가 이 입력을 보이는 조건과 같다 · ⑫ `refinePrimaryAcquisitionInputs` 같은 leaf).
-  if (form.isOneHousehold && primary && residenceStart && isOneHouseExemptionAsset(primary.assetKind)
+  if (checksPrimaryResidence && primary && residenceStart
       && !redevSplitResidenceSupersedesStep4(primary)
       && primary.residenceInputMode === "direct") {
     const months = deriveResidencePeriodMonths(primary, form.transferDate, form.residencePeriodMonths);

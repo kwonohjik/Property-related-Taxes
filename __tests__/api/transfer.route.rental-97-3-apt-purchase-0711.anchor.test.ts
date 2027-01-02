@@ -43,7 +43,7 @@ function form(over: Record<string, unknown> = {}): TransferFormData {
     aptPurchaseAfter0711_973: "yes",
     ...over,
   };
-  const asset = Object.assign({ ...makeDefaultAsset(1) }, {
+  const asset = Object.assign({ ...makeDefaultAsset(1), noResidenceDeclared: true }, {
     assetKind: "housing", acquisitionCause: "purchase", acquisitionDate: "2020-07-01",
     actualSalePrice: "600,000,000", fixedAcquisitionPrice: "300,000,000",
     reductions: [red],
@@ -70,14 +70,14 @@ const codes = (r: Any) => (r.result.rental97LthdDetail?.ineligibleReasons ?? [])
 const stepErrors = (f: TransferFormData) => JSON.stringify([0, 1, 2, 3, 4].flatMap((step) => collectStepIssues(step, f)));
 
 describe("G-1 화면 → 엔진 관통", () => {
-  it("A-1 「예」 → ④ body true · 엔진 부적격(APT_PURCHASE_AFTER_0711) · 장특 일반 20% 60,000,000", async () => {
+  it("A-1 「예」 → ④ body true · 엔진 부적격(APT_PURCHASE_AFTER_0711) · 장특 일반 공제(2029~ 거주기간만 — 거주 0이면 0)", async () => {
     const r = await post(form());
     expect(r.status).toBe(200);
     expect(red973(r.body).aptPurchaseAfter0711_973).toBe(true);
     expect(r.result.rental97LthdDetail?.isEligible).toBe(false);
     expect(codes(r)).toContain("APT_PURCHASE_AFTER_0711");
     expect(r.result.transferGain).toBe(300_000_000);
-    expect(r.result.longTermHoldingDeduction).toBe(60_000_000);
+    expect(r.result.longTermHoldingDeduction).toBe(0); // 2030년 양도 · 거주 0 (PR-11)
   });
 
   it("A-2 「아니오」 → ④ body false · 적격 70% · 장특 210,000,000 (현행과 같음)", async () => {

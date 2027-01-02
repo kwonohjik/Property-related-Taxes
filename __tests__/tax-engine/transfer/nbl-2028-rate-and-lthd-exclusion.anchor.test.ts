@@ -224,7 +224,7 @@ describe("배제를 말하는 표시 — 공제 0인 파트를 「표1」이라 
     // 토지 차익 4억 중 비사업용 2억은 공제 0 · 남은 2억 × 30%
     const r = calculateTransferTax({ ...splitNbl("2028-06-01"), nonBusinessLandAreaRatio: 0.5 }, rates);
     expect(r.splitDetail!.land.longTermDeduction).toBe(60_000_000);
-    const formula = r.steps.find((s) => s.label === "장기보유특별공제")!.formula;
+    const formula = r.steps.find((s) => s.stepKey === "lthd")!.formula;
     expect(formula).toContain("(400,000,000 − 비사업용분 200,000,000) × 30% = 60,000,000");
   });
 });

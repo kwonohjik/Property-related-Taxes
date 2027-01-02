@@ -43,7 +43,7 @@ export const redevForm = (transferDate: string, asset: J, n: number, top: J = {}
   bundledSaleMode: "actual",
   assets: [
     {
-      ...makeDefaultAsset(1),
+      ...makeDefaultAsset(1), noResidenceDeclared: true,
       assetKind: "housing",
       acquisitionCause: "purchase",
       acquisitionDate: "2005-01-01",
@@ -52,7 +52,7 @@ export const redevForm = (transferDate: string, asset: J, n: number, top: J = {}
       addressJibun: "서울특별시 강남구 역삼동 1",
       regionCode: GANGNAM,
       residenceInputMode: "direct",
-      residencePeriodMonthsAsset: "0",
+      residencePeriodMonthsAsset: "0", 
       standardPriceAtTransfer: "900000000",
       surchargeReliefHouse: "",
       ...asset,
@@ -112,7 +112,7 @@ export const simultaneous = (saleDate: string, over: J = {}): J => ({
 export const withBundledLand = (form: J, price: number): J => {
   const first = { ...form.assets[0], assetId: "A1", actualSalePrice: String(price) };
   const land = {
-    ...makeDefaultAsset(2),
+    ...makeDefaultAsset(2), noResidenceDeclared: true,
     assetId: "A2",
     assetKind: "land",
     acquisitionCause: "purchase",
@@ -126,7 +126,7 @@ export const withBundledLand = (form: J, price: number): J => {
     addressJibun: "서울특별시 강남구 역삼동 9",
     regionCode: GANGNAM,
     residenceInputMode: "direct",
-    residencePeriodMonthsAsset: "0",
+    residencePeriodMonthsAsset: "0", 
   };
   return { ...form, contractTotalPrice: String(price + 100_000_000), filingDate: "2026-07-31", assets: [first, land] };
 };

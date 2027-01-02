@@ -80,13 +80,13 @@ function jf(win: boolean, transferDate: string, extra: Record<string, unknown> =
     ...extra,
     assets: [
       {
-        ...makeDefaultAsset(1),
+        ...makeDefaultAsset(1), noResidenceDeclared: true,
         assetKind: "housing",
         acquisitionCause: "purchase",
         acquisitionDate: "2021-01-04",
         residenceInputMode: "direct",
         residencePeriods: [],
-        residencePeriodMonthsAsset: "0",
+        residencePeriodMonthsAsset: "0", 
         rentalHousingException: rh,
       },
     ],

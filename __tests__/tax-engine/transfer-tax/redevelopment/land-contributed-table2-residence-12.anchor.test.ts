@@ -86,7 +86,7 @@ describe("#12 후속 — 토지 출자 원조합원 표2 거주월수 = 신축 �
 
   it("★ redevUsesTable2(§97의4① 단서 · 표2 여부) — 토지 출자 종전 36 + 신축 12는 표2 아님 / 주택 출자는 표2", () => {
     const t2 = (origin: "land" | "housing", prior: number, nw: number) =>
-      redevUsesTable2({ redevelopment: apt(origin, prior, nw).redevelopment!, isOneHouseSingle: true, residencePeriodMonths: 0 });
+      redevUsesTable2({ transferDate: new Date("2025-06-01"), redevelopment: apt(origin, prior, nw).redevelopment!, isOneHouseSingle: true, residencePeriodMonths: 0 });
     expect(t2("land", 36, 12)).toBe(false);
     expect(t2("land", 0, 30)).toBe(true);
     expect(t2("housing", 36, 12)).toBe(true);

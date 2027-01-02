@@ -52,7 +52,7 @@ function run(
     10,
     5,
     residenceHoldYears,
-    residenceLiveYears, 1_200_000_000,
+    residenceLiveYears, 1_200_000_000, false, undefined, new Date("2025-06-01"),
   );
 }
 
@@ -110,7 +110,7 @@ describe("RH-Eligibility — 요건 미충족 차단", () => {
   it("토글 OFF → applied=false, scenarioId='RH-A1' (default)", () => {
     const result = calculateRentalHousingException(
       { ...baseInput, applyException: false },
-      300_000_000, 1_000_000_000, 10, 5, 5, 5, 1_200_000_000,
+      300_000_000, 1_000_000_000, 10, 5, 5, 5, 1_200_000_000, false, undefined, new Date("2025-06-01"),
     );
     expect(result.applied).toBe(false);
   });

@@ -40,7 +40,7 @@ const r975 = (over: Record<string, unknown> = {}) => ({
 });
 
 function form(reduction: unknown, assetContractDate = ""): TransferFormData {
-  const asset = Object.assign({ ...makeDefaultAsset(1) }, {
+  const asset = Object.assign({ ...makeDefaultAsset(1), noResidenceDeclared: true }, {
     assetKind: "housing", acquisitionCause: "purchase", acquisitionDate: "2018-11-01",
     actualSalePrice: "900,000,000", fixedAcquisitionPrice: "600,000,000",
     standardPriceAtAcq: "500,000,000", standardPriceAtTransfer: "800,000,000",

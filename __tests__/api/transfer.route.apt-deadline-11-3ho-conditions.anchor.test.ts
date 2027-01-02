@@ -94,7 +94,7 @@ function mhForm(houses: HouseEntry[], transferDate: string, over: Partial<Form> 
   const f = createDefaultTransferFormData();
   f.isOneHousehold = true;
   f.assets[0] = {
-    ...f.assets[0],
+    ...f.assets[0], noResidenceDeclared: true,
     assetKind: "housing",
     acquisitionDate: "1995-03-01",
     fixedAcquisitionPrice: "100,000,000",
@@ -210,7 +210,7 @@ describe("⑪3호 인가·지정 시점 조건 (2호 명부 행)", () => {
     const twin = await single(mhForm([rentalRow(HAS({ relocationAuthorizationDate: "2027-06-01", relocationAnnouncementDate: "2033-05-01" }))], "2030-01-01"));
     expect(twin.surcharge).toBe(false);
     expect(r.totalTax).toBe(926_678_500);
-    expect(twin.totalTax).toBe(412_071_000);
+    expect(twin.totalTax).toBe(619_228_500);
     expect(await multi(mhForm([rentalRow(ext)], "2030-01-01"))).toBe(r.totalTax);
   });
 
@@ -288,7 +288,7 @@ describe("⑪3호 단서 — 협의·수용재결·매도청구소송 (2호 명�
     // 수정 전: 단서가 없어 기한 초과 → 중과
     const r = await single(mhForm([rentalRow(ext(true))], "2035-01-01"));
     expect(r.surcharge).toBe(false);
-    expect(r.totalTax).toBe(412_071_000);
+    expect(r.totalTax).toBe(619_228_500);
     expect(has(r.mhWarnings, EXPROP_NOTICE)).toBe(false);
   });
 

@@ -31,11 +31,13 @@ export function assertUnitGuWithoutExtension(asset: Pick<MixedUseAssetInput, "ho
 export function carveCommercialLandForUnit(
   gainSplit: CommercialGainSplit,
   nonBizRatio: number,
+  transferDate: Date,
   isUnregistered = false,
 ): { part: MixedUseCommercialPart; carvedGain: number } {
   const carvedGain = Math.floor(gainSplit.landGain * nonBizRatio);
   const remainder = buildCommercialPart(
     { ...gainSplit, landGain: gainSplit.landGain - carvedGain, totalGain: gainSplit.totalGain - carvedGain },
+    transferDate,
     isUnregistered,
   );
   return {

@@ -12,7 +12,6 @@
  */
 
 import { applyFairMarketRatio, applyRate } from "../../tax-utils";
-import { table1RateAt } from "../../data/lthd-table1-era";
 import { calcLongTermRate } from "../../transfer-tax-mixed-use-inheritance";
 import { resolveAppurtenantLandLthdRate, resolveAppurtenantLthdNoticeBasis } from "../../appurtenant-land-lthd-rate";
 
@@ -24,8 +23,9 @@ import { resolveAppurtenantLandLthdRate, resolveAppurtenantLthdNoticeBasis } fro
  * 표1 — 일반 장기보유공제율
  * 양도일 시행본(2019-01-01 전 단계표, 이후 보유연수 × 2%·최대 30%), 최소 보유기간 3년
  */
-export function calcTable1Rate(holdYears: number, transferDate?: Date): number {
-  return table1RateAt(holdYears, transferDate);
+export function calcTable1Rate(holdYears: number, transferDate: Date, liveYears: number): number {
+  // 2028.1.1. 이후 표1은 거주기간별 공제율도 본다 — 직전거주주택의 거주 연수를 넘긴다.
+  return calcLongTermRate(holdYears, liveYears, false, false, transferDate, "house");
 }
 
 // ============================================================
@@ -72,10 +72,10 @@ export function calculateGain95BothTables(
   gain: number,
   holdYears: number,
   liveYears: number,
-  transferDate?: Date,
+  transferDate: Date,
 ): Gain95BothTables {
-  const rateTable1 = calcTable1Rate(holdYears, transferDate);
-  const rateTable2 = calcLongTermRate(holdYears, liveYears, true, false, transferDate);
+  const rateTable1 = calcTable1Rate(holdYears, transferDate, liveYears);
+  const rateTable2 = calcLongTermRate(holdYears, liveYears, true, false, transferDate, "house");
 
   // applyRate = Math.floor(gain * rate) — 세율×금액은 반드시 이 함수 사용
   const ltcTable1 = applyRate(gain, rateTable1);
@@ -159,11 +159,11 @@ function sameRate(a: number, b: number): boolean {
 export function calculateGain95BothTablesByParts(
   parts: RentalLthdParts,
   liveYears: number,
-  transferDate?: Date,
+  transferDate: Date,
 ): Gain95BothTablesByParts {
   // 토지 파트의 거주 연수 — 토지를 건물보다 나중에 취득했으면 토지 보유기간 중 거주(일반 경로 split 분기와 같은 leaf). 건물 파트는 자산 단위 그대로.
   const landLiveYears = parts.land.liveYears ?? liveYears;
-  const landOwnRate2 = calcLongTermRate(parts.land.holdYears, landLiveYears, true, false, transferDate);
+  const landOwnRate2 = calcLongTermRate(parts.land.holdYears, landLiveYears, true, false, transferDate, "house");
   const appurtenant =
     parts.land.houseHoldYears !== undefined
       ? resolveAppurtenantLandLthdRate({
@@ -175,12 +175,12 @@ export function calculateGain95BothTablesByParts(
         })
       : undefined;
   const land = {
-    rate1: calcTable1Rate(parts.land.holdYears, transferDate),
+    rate1: calcTable1Rate(parts.land.holdYears, transferDate, landLiveYears),
     rate2: appurtenant ? appurtenant.rate : landOwnRate2,
   };
   const building = {
-    rate1: calcTable1Rate(parts.building.holdYears, transferDate),
-    rate2: calcLongTermRate(parts.building.holdYears, liveYears, true, false, transferDate),
+    rate1: calcTable1Rate(parts.building.holdYears, transferDate, liveYears),
+    rate2: calcLongTermRate(parts.building.holdYears, liveYears, true, false, transferDate, "house"),
   };
 
   const sum = parts.land.gain + parts.building.gain;

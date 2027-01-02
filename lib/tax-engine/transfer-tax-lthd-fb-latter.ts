@@ -20,7 +20,8 @@
  */
 
 import { applyFairMarketRatio, applyRateFraction, calculateHoldingPeriod } from "./tax-utils";
-import { calcLongTermRate } from "./transfer-tax-mixed-use-inheritance";
+import { calcLongTermHoldingPart, calcLongTermRate } from "./transfer-tax-mixed-use-inheritance";
+import type { LthdAssetClass } from "./lthd-asset-class";
 import { resolveFamilyBusinessRateFraction } from "./family-business-applied-rate";
 import { splitFbTaxableGains } from "./family-business-lthd-slices";
 import { TRANSFER } from "./legal-codes";
@@ -61,11 +62,16 @@ export function calcFbLatterLongTermHolding(a: {
   rate: number;
   residenceYears: number;
   useTable2: boolean;
+  assetClass: LthdAssetClass;
 }): LongTermHoldingResult {
-  const { input, fbl, taxableGain, holding, rate, residenceYears, useTable2 } = a;
+  const { input, fbl, taxableGain, holding, rate, residenceYears, useTable2, assetClass } = a;
   const holdingPeriod = { years: holding.years, months: holding.months };
   const holdingFromDecedent = calculateHoldingPeriod(fbl.decedentAcquisitionDate, input.transferDate);
-  const holdOnly = (years: number): number => calcLongTermRate(years, 0, useTable2, false, input.transferDate);
+  // 부분별 「보유기간에 따르는 몫」 — 표1은 그 부분의 공제율 전체(2028은 거주율과 높은 것이라 거주를 같이 넘긴다), 표2는 보유기간분이다.
+  const holdOnly = (years: number): number =>
+    useTable2
+      ? calcLongTermHoldingPart(years, residenceYears, true, false, input.transferDate, assetClass)
+      : calcLongTermRate(years, residenceYears, false, false, input.transferDate, assetClass);
   const decedentHoldRate = holdOnly(holdingFromDecedent.years);
   const heirHoldRate = holdOnly(holding.years);
   const residencePart = rate - heirHoldRate; // 표2 거주분(표1이면 0)

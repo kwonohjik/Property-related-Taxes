@@ -59,8 +59,8 @@ export interface RedevHousingContribReceiveEstimatedInput {
    * 입주권은 인가전 분만 LTHD를 받으므로 **종전주택 거주월수**다(신축 거주는 존재할 수 없다).
    */
   residencePeriodMonths: number;
-  /** 양도일 — 표2 연혁 축(2009~2020 양도분은 보유 연 8% 단일축). 호출부가 실가 경로와 같은 값을 넘긴다. 미전달 = 현행 식 */
-  transferDate?: Date;
+  /** 양도일 — 표2 연혁 축(2009~2020 양도분은 보유 연 8% 단일축). 호출부가 실가 경로와 같은 값을 넘긴다. */
+  transferDate: Date;
   /** 인가전 필요경비 (원) — 미입력 시 0 */
   preApprovalExpenses: number;
   /** 인가후 필요경비 (원) — 미입력 시 0 */

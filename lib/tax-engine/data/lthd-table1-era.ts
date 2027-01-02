@@ -68,10 +68,10 @@ export function isTable1ThreeTierEra(transferDate?: Date): boolean {
 }
 
 /**
- * 표1 공제율 — **양도일 시행본** 기준. `transferDate`를 생략하면 현행(연 2%).
+ * 표1 공제율 — **양도일 시행본** 기준.  양도일은 필수다(2028 개정 표 대비).
  * 정수 연수로 판정한다(세법상 보유기간 「3년 이상 4년 미만」 구간 — 소수 연수는 내림).
  */
-export function table1RateAt(holdingYears: number, transferDate?: Date): number {
+export function table1RateAt(holdingYears: number, transferDate: Date): number {
   if (holdingYears < 3) return 0;
   if (isTable1StepEra(transferDate)) return table1StepRate(holdingYears);
   if (isTable1ThreeTierEra(transferDate)) return table1ThreeTierRate(holdingYears);

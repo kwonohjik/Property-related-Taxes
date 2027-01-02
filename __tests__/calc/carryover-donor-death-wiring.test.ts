@@ -36,7 +36,7 @@ function makeCarryoverForm(over: Partial<CarryoverTaxationForm> = {}): Carryover
 /** 이월과세 폼이 채워진 자산 — 관계·사망만 케이스별로 갈아끼운다. */
 function makeCarryoverAsset(over: Partial<CarryoverTaxationForm> = {}): AssetForm {
   return {
-    ...makeDefaultAsset(1),
+    ...makeDefaultAsset(1), noResidenceDeclared: true,
     acquisitionCause: "carryover_gift",
     carryover: makeCarryoverForm(over),
   };
@@ -139,7 +139,7 @@ describe("DD-W ⑫: Zod가 관계·사망을 통과시킨다", () => {
     isNonBusinessLand: false,
     isOneHousehold: false,
     householdHousingCount: 1,
-    residencePeriodMonths: 0,
+    residencePeriodMonths: 0, noResidenceDeclared: true,
     acquisitionCause: "carryover_gift",
     carryoverTaxation: {
       giftRegistryDate: "2023-06-01",
@@ -249,7 +249,7 @@ describe("RS-W: 「그 외」 관계 차단", () => {
       isNonBusinessLand: false,
       isOneHousehold: false,
       householdHousingCount: 1,
-      residencePeriodMonths: 0,
+      residencePeriodMonths: 0, noResidenceDeclared: true,
       acquisitionCause: "carryover_gift",
       carryoverTaxation: {
         giftRegistryDate: "2023-06-01",

@@ -468,7 +468,7 @@ export function TransferTaxResultView({
         )}
 
         {/* 필지별 계산 내역 */}
-        <ParcelDisclosureList parcels={result.parcelDetails} />
+        <ParcelDisclosureList parcels={result.parcelDetails} lthdName={result.lthdName} />
 
         {/* 이월과세 비교과세 결과 카드 */}
         {result.carryoverTaxationDetail && (

@@ -100,12 +100,11 @@ export function calculateRentalHousingException(
   /** §155의3① — 거주주택이 상생임대주택이면 §155⑳1호 거주요건이 면제된다. */
   winWinResidenceExempt = false,
   /** 거주주택·양도 시점 사실(OH-15·16·40) — `checkEligibility`에 그대로 넘긴다. */
-  eligibilityContext?: EligibilityContext,
+  eligibilityContext: EligibilityContext | undefined,
   /**
-   * 양도일 — 표2 연혁(2009~2020 보유 연 8%)을 가른다(`calcLongTermRate`). 미제공이면 현행 식.
-   * 호출부(`runRentalHousingExceptionStep`)는 항상 넘긴다.
+   * 양도일 — 표1·표2 연혁(2009~2020 보유 연 8%)을 가른다(`calcLongTermRate`).
    */
-  transferDate?: Date,
+  transferDate: Date,
   /**
    * A2(거주주택 고가주택 양도)에 한해 — 배율 초과 부수토지가 함께 있어 호출부가 재산세제과-915 회신 방식으로 만든 과세 양도차익.
    * 있으면 A2의 `gain95(표2) × (S − 기준)/S` 대신 이 과세 양도차익(`taxableBeforeLthd`)에 표2 장기보유특별공제를 적용한다
