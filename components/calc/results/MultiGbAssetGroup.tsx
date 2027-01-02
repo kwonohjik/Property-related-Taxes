@@ -84,7 +84,7 @@ export function MultiGbAssetGroup({
         )}
         <div className="pt-3 space-y-2">
           {cards.map((c) => (
-            <PropertyBreakdownAccordion key={c.propertyId} breakdown={c} property={property} hideRefTax basicDeductionFormula={basicDeductionStepFormula(result)} />
+            <PropertyBreakdownAccordion key={c.propertyId} breakdown={c} property={property} aggregated={result} hideRefTax basicDeductionFormula={basicDeductionStepFormula(result)} />
           ))}
         </div>
       </CardContent>

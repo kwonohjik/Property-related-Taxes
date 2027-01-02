@@ -226,7 +226,7 @@ describe("[L1-G] 증여 모드 — 다시 연 대화상자에서도 직접 친 �
     function Sim() {
       const [sub, setSub] = useState({ ...INITIAL_FORM, donor: "father", priorGifts: [gRow({ giftAmount: 2.1 * EOK, ...TYPED_GIFT }), gRow({ giftDate: "2021-06-01", giftAmount: 0 })] } as GiftSubFormState);
       return (
-        <SimultaneousGiftCard index={0} sub={sub} mainDonor="sibling" earlierSubs={[]} mainGiftDate={CUR_GIFT} specialExclusionPriors={[]}
+        <SimultaneousGiftCard index={0} sub={sub} mainDonor="sibling" earlierSubs={[]} mainGiftDate={CUR_GIFT} donee={INITIAL_FORM} onDoneeChange={() => {}} specialExclusionPriors={[]}
           onChange={(p) => setSub((s) => { const n = { ...s, ...p }; on(n.priorGifts); return n; })} onDelete={() => {}} />
       );
     }

@@ -34,6 +34,8 @@ function renderSub(sub: Partial<GiftSubFormState>, mainGiftDate: string) {
       index={0}
       mainDonor="father"
       mainGiftDate={mainGiftDate}
+      donee={INITIAL_FORM}
+      onDoneeChange={() => {}}
       specialExclusionPriors={[]}
       sub={{ ...base, ...sub } as GiftSubFormState}
       onChange={onChange}

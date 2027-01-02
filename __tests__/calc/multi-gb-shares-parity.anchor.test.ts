@@ -34,6 +34,7 @@ import { MULTI_NEW_HOUSING_PRE_2016_UNSUPPORTED_MESSAGE } from "@/lib/calc/multi
 import { cardSuffixOf, shareIndexOf, isSameShare, shareCardSuffix, baseCardId } from "@/lib/tax-engine/general-building-share-id";
 import { gbAssetBlockView } from "@/components/calc/results/transfer/gb-result-block-views";
 import { multiFormAssetOf, multiFormPropertyIdOf } from "@/components/calc/results/transfer/multi-result-groups";
+import { perPropertyFilingProps } from "@/components/calc/results/MultiTransferPropertyBreakdown";
 import { gbFormulaInputsOf } from "@/components/calc/results/transfer/DetailedStatementGbAsset";
 import { gbCarryoverAcqDateOverride } from "@/components/calc/results/transfer/FilingFormTableDateHelpers";
 import { sameDayBuildingDonorDate } from "../api/_helpers/gb-bg-building-donor-date";
@@ -234,6 +235,10 @@ describe("다건 — 일반건물 지분 분할 취득", () => {
     const mAgg = ma.json.data as AggregateTransferResult;
     expect([gbCarryoverAcqDateOverride(mAgg, "land#p1.1"), gbCarryoverAcqDateOverride(mAgg, "building#p1.1"), gbCarryoverAcqDateOverride(mAgg, "land#p1.0")])
       .toEqual(["2019-01-01", "2019-01-01", undefined]);
+    // 건별 신고서도 같은 날짜 · 그 카드의 양도가액이다(물건 전체 · 첫 지분 취득일이 아니다).
+    const landCard = mAgg.properties.find((p) => p.propertyId === "land#p1.1")!;
+    const filing = perPropertyFilingProps(landCard, { propertyId: "p1", propertyLabel: "양도 1번", form: fa } as never, mAgg);
+    expect([filing.acquisitionDateOverride, filing.transferPriceOverride, filing.asset]).toEqual(["2019-01-01", landCard.transferPrice, fa.assets[1]]);
     const restA: Obj = { ...detailA };
     delete restA.burdenedGiftBreakdown;
     expect(JSON.stringify(restA).replaceAll("p1.", "")).toBe(JSON.stringify(sa.aggregated.generalBuildingValuationDetail));

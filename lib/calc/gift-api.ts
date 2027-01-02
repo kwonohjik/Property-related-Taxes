@@ -16,6 +16,7 @@ import { injectSuperficiesRemainingYears, injectIntangibleRemainingYears, inject
 import { buildGiftAppraisalFee } from "@/lib/calc/appraisal-fee-form";
 import { deriveDonorRelation } from "@/components/calc/gift-tax-form-shared";
 import { resolveIsMinorDonee } from "@/lib/calc/gift-donee-minor";
+import { simultaneousSubForm } from "@/lib/calc/gift-simultaneous-sub";
 import { priorRowsWithDoneeAge } from "@/lib/calc/gift-donee-minor";
 import { buildSpecialTreatmentFacts } from "@/lib/calc/gift-special-treatment-facts";
 import { getGiftFilingDueDates } from "@/lib/calc/inheritance-gift-filing-deadline";
@@ -139,7 +140,14 @@ export function buildGiftTaxInput(form: FormState): GiftTaxInput {
     // 상증령 §46①2호 동시증여 안분 — 3-state 보존(OFF=undefined). string→number 변환.
     // taxableValue ≤ 0 항목 제거(엔진 필터·Zod positive 정합 — 빈/0행은 "없음" 동일 취급).
     simultaneousGifts: form.simultaneousGifts
-      ?.map((g) => ({ donorRelation: g.donorRelation, taxableValue: parseAmount(g.taxableValue) }))
+      // 수증자가 같으므로 직계존속 상대 건의 성년·미성년도 이 폼의 판정을 따른다(증여의제 이관은 성년으로 싣는다)
+      ?.map((g) => ({
+        donorRelation:
+          g.donorRelation === "lineal_ascendant_adult" || g.donorRelation === "lineal_ascendant_minor"
+            ? deriveDonorRelation("father", resolveIsMinorDonee(form))
+            : g.donorRelation,
+        taxableValue: parseAmount(g.taxableValue),
+      }))
       .filter((g) => g.taxableValue > 0),
   };
 
@@ -242,7 +250,7 @@ function buildFilingPenalty(form: FormState): { filingPenalty?: InheritanceGiftP
  * UI 설계 §2(④): 동시증여 다중 건 세액 계산에서 호출.
  * buildGiftTaxInput을 건 0 + 각 추가 건에 모두 적용.
  * 동시증여 없음(undefined/[]) → [건0] 단건 반환.
- * 동시증여는 같은 날 증여라 추가 건의 증여일은 항상 건 0의 것을 싣는다(⑫가 동일일 검사).
+ * 동시증여는 같은 수증자가 같은 날 받은 증여라 추가 건의 증여일·수증자 나이는 항상 건 0의 것을 싣는다(⑫가 같은지 검사).
  *
  * ⑬ 지점: Route body에 포함될 inputs 배열 직렬화는 호출부(GiftTaxForm.tsx)에서 처리.
  */
@@ -254,7 +262,7 @@ export function buildSimultaneousGiftInputs(form: FormState): GiftTaxInput[] {
   const additional = form.simultaneousGiftForms.map((sub) => ({
     // simultaneousGiftForms는 Omit<FormState, "simultaneousGiftForms">
     // buildGiftTaxInput은 simultaneousGiftForms 필드를 사용하지 않으므로 spread로 확장
-    ...buildGiftTaxInput({ ...sub, giftDate: form.giftDate, simultaneousGiftForms: undefined } as FormState),
+    ...buildGiftTaxInput({ ...simultaneousSubForm(form, sub), simultaneousGiftForms: undefined } as FormState),
     isDifferentDonorFromEarlier: sub.isDifferentDonorFromEarlier || undefined,
   }));
   return [base, ...additional];

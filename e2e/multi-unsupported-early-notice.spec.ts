@@ -219,10 +219,19 @@ test("MU-E8: 겸용주택 + 겸용주택 부담부증여 — 막지 않고 계�
   await seedMulti(page, forms, "settings");
   const data = await calculate(page);
   await expect(page.getByText(data.determinedTax.toLocaleString("ko-KR")).first()).toBeVisible({ timeout: 15_000 });
+  // 합산 신고서 10열 — 항목 열이 눌리지 않고(종전 51px) 표가 상자 안에서 가로로 스크롤한다
+  const itemHead = page.locator('[data-print-id="form-table"] thead th').first();
+  expect((await itemHead.boundingBox())!.width).toBeGreaterThan(150);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   const first = page.getByTestId("multi-mixed-group-mu-1");
   await expect(first.getByText("겸용주택 · 주택·상가 나눠 계산")).toBeVisible();
   await expect(page.getByText("일반건물 · 토지·건물 나눠 계산")).toHaveCount(0);
   await first.getByText("양도 1번", { exact: true }).first().click();
+  // 건별 신고서는 그 부분의 양도가액·취득가액이다(종전에는 물건 전체 2,000,000,000 · 역산 취득가액 1,456,107,880)
+  await first.getByText("양도 1번 주택 부수토지", { exact: true }).click();
+  const partForm = first.locator('[data-print-section="form-table"]').first();
+  await expect(partForm.getByRole("row", { name: /^양도가액/ })).toContainText("721,311,474");
+  await expect(partForm.getByRole("row", { name: /^취득가액/ })).toContainText("177,419,354");
   await page.screenshot({ path: "e2e/_artifacts/mu-mixed.png", fullPage: true });
   const second = page.getByTestId("multi-mixed-group-mu-2");
   await second.getByText("양도 2번", { exact: true }).first().click();

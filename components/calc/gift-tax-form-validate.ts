@@ -60,6 +60,7 @@ import { simultaneousSpecialTypeConflictMessage } from "@/lib/calc/special-treat
 import { isLateFilingWithinDeadline } from "@/lib/tax-engine/late-filing-reduction";
 import { lateFilingWithinDeadlineMessage } from "@/lib/tax-engine/late-filing-reduction";
 import { resolveGiftStatutoryDeadline } from "@/lib/calc/gift-api";
+import { simultaneousSubForm } from "@/lib/calc/gift-simultaneous-sub";
 import { giftEngineItems } from "@/lib/calc/gift-api";
 import { resolveActiveUnlistedValuation } from "@/lib/calc/unlisted-valuation-mode";
 import { isFormalUnlistedV2 } from "@/lib/tax-engine/valuation/unlisted-display-mode";
@@ -370,8 +371,8 @@ export function validateStep(step: number, form: FormState): string | null {
         ...form.simultaneousGiftForms.map((s) => s.specialTreatment),
       ]);
       for (let i = 0; i < form.simultaneousGiftForms.length; i++) {
-        // 증여일은 첫 번째 건의 것(④와 동일) — 추가 건에 남은 날짜로 검사하지 않는다
-        const sub = { ...form.simultaneousGiftForms[i], giftDate: form.giftDate };
+        // 증여일·수증자 나이는 첫 번째 건의 것(④와 같은 함수) — 추가 건에 남은 값으로 검사하지 않는다
+        const sub = simultaneousSubForm(form, form.simultaneousGiftForms[i]);
         // 증여자 관계 필수
         if (!sub.donor) {
           return `동시증여 건 ${i + 1}: 증여자 관계를 선택하세요.`;
