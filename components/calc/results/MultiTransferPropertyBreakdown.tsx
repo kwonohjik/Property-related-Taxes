@@ -50,6 +50,7 @@ import { findStepByLabel } from "@/components/calc/results/transfer/DetailedStat
 import { nontaxableIncomeLabel } from "@/lib/tax-engine/transfer-tax/rental-housing-exception/display-labels";
 import { reductionEligibleIncome } from "@/components/calc/results/transfer/reduction-eligible-income";
 import { reductionPartWiseOf } from "@/lib/tax-engine/reduction-part-wise";
+import { reductionTypeLabelOf } from "@/lib/tax-engine/transfer-reduction-type-labels";
 import type { RentalHousingExceptionResult } from "@/lib/tax-engine/transfer-tax/rental-housing-exception/types";
 import { Article89ExceptionBasisLine } from "@/components/calc/results/shared/Article89ExceptionBasisLine";
 import { LandExclusionExemptBasisCard } from "@/components/calc/results/shared/LandExclusionExemptBasisCard";
@@ -546,10 +547,10 @@ export function PropertyBreakdownAccordion({
               {breakdown.reductionAggregated > 0 && (
                 <DetailRow
                   label="감면세액"
-                  // 단건 엔진 단계 문구는 건별 **단독** 감면액(기본공제 전 소득 기준)을 담는다 — 값(배분액)과 다르면 배분 사실을 덧붙여 값과 산식이 어긋나 보이지 않게 한다.
+                  // 단건 엔진 단계 문구의 금액은 기본공제 전 소득 기준이라 재계산 표의 「건별 단독감면」과 다르다 — 값(배분액)과 다르면 금액 없이 유형과 배분액만 적는다.
                   formula={
                     breakdown.reductionAggregated !== breakdown.reductionAmount
-                      ? `${reductionStep?.formula ?? "건별 단독 감면"} → 합산 재계산 후 배분 ${formatKRW(breakdown.reductionAggregated)}`
+                      ? `${breakdown.reductionType ? reductionTypeLabelOf(breakdown.reductionType) : "감면"} — 합산 재계산 후 배분 ${formatKRW(breakdown.reductionAggregated)}`
                       : reductionStep?.formula
                   }
                   legalBasis={reductionStep?.legalBasis}

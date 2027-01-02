@@ -146,17 +146,25 @@ export function assumeSurchargeRelief<T extends ReliefFacts>(input: T): T {
   };
 }
 
-/** 자산이 여럿인 신고 — 완화 고지에 어느 자산의 답인지 붙인다(답이 섞이면 «적용했다»와 «모른다»가 함께 나온다). */
+/**
+ * 자산이 여럿인 신고 — 완화 고지에 어느 자산의 답인지 붙인다(답이 섞이면 «적용했다»와 «모른다»가 함께 나온다).
+ * 같은 항목이라도 문구가 다르면(단기세율이 이긴 주택 · 완화 세율을 쓴 주택) 그 문구에 해당하는 자산만 적는다. 이름은 이름 순이다.
+ */
 export function labeledReliefNotices(
   records: readonly { item: { propertyLabel?: string }; result: { lawChangeNotices?: Amendment2027Notice[] } }[],
 ): (Amendment2027Notice[] | undefined)[] {
   if (records.length < 2) return records.map((r) => r.result.lawChangeNotices);
-  const labelsOf = (id: string) => [
-    ...new Set(records.flatMap((r) => (r.item.propertyLabel && r.result.lawChangeNotices?.some((n) => n.id === id) ? [r.item.propertyLabel] : []))),
-  ];
+  const labelsOf = (notice: Amendment2027Notice) =>
+    [
+      ...new Set(
+        records.flatMap((r) =>
+          r.item.propertyLabel && r.result.lawChangeNotices?.some((n) => n.id === notice.id && n.text === notice.text) ? [r.item.propertyLabel] : [],
+        ),
+      ),
+    ].sort((a, b) => a.localeCompare(b, "ko", { numeric: true }));
   return records.map((r) =>
     r.result.lawChangeNotices?.map((n) => {
-      const labels = n.id === "surcharge_relief" || n.id === "surcharge_relief_applied" ? labelsOf(n.id) : [];
+      const labels = n.id === "surcharge_relief" || n.id === "surcharge_relief_applied" ? labelsOf(n) : [];
       return labels.length > 0 ? { ...n, text: `${labels.join(", ")}: ${n.text}` } : n;
     }),
   );

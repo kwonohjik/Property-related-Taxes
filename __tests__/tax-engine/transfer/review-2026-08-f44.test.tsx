@@ -100,7 +100,8 @@ describe("F44 — 다건 감면 재계산 표의 「건별 산출세액」", () 
     // [자산, 건별 산출세액, 건별 단독감면, 감면대상소득, 배분 감면]
     const rowA = rows.find((r) => r[0] === "A")!;
     expect(rowA[1]).toBe("148,340,000");
-    expect(rowA[2]).toBe("100,000,000");
+    // 「건별 단독감면」은 다건 route가 싣는 `standaloneReduction`이다 — 엔진 직접 결과(옛 저장 결과와 같은 모양)에는 없어 「—」다(다른 기준 값으로 대신하지 않는다).
+    expect(rowA[2]).toBe("—");
     // 두 열이 같은 숫자면 감면율 검산이 불가능하다 — 그것이 종전 동작이었다.
     expect(rowA[1]).not.toBe(rowA[2]);
     expect(rowA[3]).toBe("438,200,000");

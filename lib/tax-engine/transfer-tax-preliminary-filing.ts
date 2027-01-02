@@ -42,19 +42,20 @@ import type { TaxRatesMap } from "@/lib/db/tax-rates";
 import { ratesForTransferDate, type RatesByTransferDate } from "./transfer-tax-item-rates";
 import type { PriorReductionRecord } from "./aggregate-reduction-limits";
 import type { TransferTaxInput } from "./types/transfer.types";
+import { pickPreliminaryOrder, usageKey } from "./transfer-tax-preliminary-order";
+import { contentKeyOf } from "./transfer-tax-aggregate-content-key";
 
 /** 자산 index → 그 자산의 예정신고 결정세액(§107① 산출세액 − 감면세액). */
-export type PreliminaryFilingTaxes = Map<
-  number,
-  {
-    determinedTax: number;
-    reductionAmount: number;
-    /** NH-38 — 예정신고 농어촌특별세(농특세분 납부지연가산세 base · 소득세분과 같은 축) */
-    ruralSurtax: number;
-    /** 지방 기준 결정세액 − 소득세 결정세액(국세 눈금) — 지방소득세 가산세 기준. 갈리지 않으면 0 */
-    localBasisDelta: number;
-  }
->;
+export type PreliminaryFilingTaxes = Map<number, PreliminaryFilingTax>;
+
+export interface PreliminaryFilingTax {
+  determinedTax: number;
+  reductionAmount: number;
+  /** NH-38 — 예정신고 농어촌특별세(농특세분 납부지연가산세 base · 소득세분과 같은 축) */
+  ruralSurtax: number;
+  /** 지방 기준 결정세액 − 소득세 결정세액(국세 눈금) — 지방소득세 가산세 기준. 갈리지 않으면 0 */
+  localBasisDelta: number;
+}
 
 interface CalcFn {
   (input: TransferTaxInput, rates: TaxRatesMap): {
@@ -74,7 +75,16 @@ interface CalcFn {
  * @param annualBasicDeductionUsed 이 신고 이전에 이미 사용한 기본공제(폼 입력)
  * @param priorReductionUsage 직전 4개 과세기간 감면 이력 — 예정신고 감면세액에도 5년 한도(조특법 §133)가 걸린다
  * @param calculateTransferTax 단건 엔진(주입 — 순환 import 회피)
+ * @param penaltyOf 그 자산(카드 묶음은 첫 인덱스)의 예정신고 값으로 낼 가산세 합계 — 있으면 같은 날 양도분의 순서를
+ *   가산세가 가장 적게 고른다(`transfer-tax-preliminary-order.ts`). 없으면 목록 순서.
  */
+/** 단위 하나의 예정신고 계산 결과 */
+export interface UnitRun {
+  filing: PreliminaryFilingTax;
+  basicDeduction: number;
+  usage: PriorReductionRecord[];
+}
+
 /**
  * 신고 1건이 엔진 항목 **여러 장**인 단위 — 일반건물 토지·건물 카드(`buildGbCompanionItems`).
  *
@@ -106,23 +116,27 @@ export function computePreliminaryFilingTaxes(
   ratesByTransferDate?: RatesByTransferDate,
   /** 카드 여러 장 = 신고 1건인 단위(일반건물). 없으면 항목 1건 = 신고 1건(종전). */
   cardUnits: readonly PreliminaryCardUnit[] = [],
+  penaltyOf?: (index: number, filing: PreliminaryFilingTax) => number,
+  /**
+   * 단위별 계산의 재사용 — 같은 신고를 감면 조합만 바꿔 여러 번 계산할 때(§127⑦ 동률 조합 비교) 넘긴다.
+   * 호출 사이에 자산에서 바뀌는 것은 `reductions`뿐이어야 한다.
+   */
+  cache: Map<string, UnitRun> = new Map(),
 ): PreliminaryFilingTaxes {
   const unitOf = new Map<number, PreliminaryCardUnit>();
   for (const u of cardUnits) for (const i of u.indices) unitOf.set(i, u);
-  // §103② — 「먼저 양도한 자산」부터. 같은 날이면 입력 순서를 유지한다(안정 정렬). 카드 묶음은 첫 카드 자리 1번만 센다.
+  // §103② — 「먼저 양도한 자산」부터. 같은 날이면 가산세가 가장 적은 순서(`penaltyOf` 없으면 목록 순). 카드 묶음은 첫 카드 자리 1번만 센다.
   const order = properties
     .map((p, index) => ({ index, at: p.transferDate?.getTime?.() ?? 0 }))
     .filter(({ index }) => !unitOf.has(index) || unitOf.get(index)!.indices[0] === index)
     .sort((a, b) => (a.at === b.at ? a.index - b.index : a.at - b.at));
 
-  const result: PreliminaryFilingTaxes = new Map();
-  let used = annualBasicDeductionUsed;
-  const usage: PriorReductionRecord[] = [...(priorReductionUsage ?? [])];
-  const addUsage = (at: Date, type: string, amount: number) => {
-    if (amount > 0) usage.push({ year: at.getUTCFullYear(), type, amount, earlierInSamePeriod: true });
-  };
-
-  for (const { index } of order) {
+  /** 단위 하나의 예정신고 — 앞선 신고가 기본공제 `used` · 감면 `usage`를 쓴 뒤의 값 */
+  const computeUnit = (index: number, used: number, usage: readonly PriorReductionRecord[]): UnitRun => {
+    const own: PriorReductionRecord[] = [];
+    const addUsage = (at: Date, type: string, amount: number) => {
+      if (amount > 0) own.push({ year: at.getUTCFullYear(), type, amount, earlierInSamePeriod: true });
+    };
     const unit = unitOf.get(index);
     if (unit) {
       const cards = unit.indices.map((i) => ({
@@ -132,10 +146,9 @@ export function computePreliminaryFilingTaxes(
         delayedPaymentDetails: undefined,
       }));
       const r = unit.calculate(cards, used, [...usage]);
-      result.set(index, { determinedTax: r.determinedTax, reductionAmount: r.reductionAmount, ruralSurtax: r.ruralSurtax, localBasisDelta: r.localBasisDelta });
-      used += r.basicDeduction;
       for (const x of r.reductionByType) addUsage(properties[index].transferDate, x.type, x.amount);
-      continue;
+      const filing: PreliminaryFilingTax = { determinedTax: r.determinedTax, reductionAmount: r.reductionAmount, ruralSurtax: r.ruralSurtax, localBasisDelta: r.localBasisDelta };
+      return { filing, basicDeduction: r.basicDeduction, usage: own };
     }
     const asset = properties[index];
     /**
@@ -155,14 +168,48 @@ export function computePreliminaryFilingTaxes(
       delayedPaymentDetails: undefined,
     };
     const r = calculateTransferTax(single, ratesForTransferDate(asset.transferDate, rates, ratesByTransferDate));
-    result.set(index, {
+    if (r.reductionTypeApplied) addUsage(asset.transferDate, r.reductionTypeApplied, r.reductionAmount ?? 0);
+    const filing: PreliminaryFilingTax = {
       determinedTax: r.determinedTax,
       reductionAmount: r.reductionAmount ?? 0,
       ruralSurtax: r.ruralSurtax ?? 0,
       localBasisDelta: r.localIncomeTaxDetail?.basisDelta ?? 0,
-    });
-    used += r.basicDeduction ?? 0;
-    if (r.reductionTypeApplied) addUsage(asset.transferDate, r.reductionTypeApplied, r.reductionAmount ?? 0);
+    };
+    return { filing, basicDeduction: r.basicDeduction ?? 0, usage: own };
+  };
+
+  const runUnit = (index: number, used: number, usage: readonly PriorReductionRecord[]) => {
+    const chosen = (unitOf.get(index)?.indices ?? [index]).map((i) => properties[i].reductions);
+    const key = `${index}#${used}#${usageKey(usage)}#${JSON.stringify(chosen)}`;
+    let hit = cache.get(key);
+    if (!hit) cache.set(key, (hit = computeUnit(index, used, usage)));
+    return hit;
+  };
+
+  const initialUsage: PriorReductionRecord[] = [...(priorReductionUsage ?? [])];
+  const sequence = penaltyOf
+    ? pickPreliminaryOrder(
+        order.map(({ index, at }) => ({
+          at,
+          content: contentKeyOf((unitOf.get(index)?.indices ?? [index]).map((i) => properties[i])),
+        })),
+        annualBasicDeductionUsed,
+        initialUsage,
+        (unit, used, usage) => {
+          const r = runUnit(order[unit].index, used, usage);
+          return { basicDeduction: r.basicDeduction, usage: r.usage, penalty: penaltyOf(order[unit].index, r.filing) };
+        },
+      ).map((unit) => order[unit])
+    : order;
+
+  const result: PreliminaryFilingTaxes = new Map();
+  let used = annualBasicDeductionUsed;
+  const usage = [...initialUsage];
+  for (const { index } of sequence) {
+    const r = runUnit(index, used, usage);
+    result.set(index, r.filing);
+    used += r.basicDeduction;
+    usage.push(...r.usage);
   }
 
   return result;

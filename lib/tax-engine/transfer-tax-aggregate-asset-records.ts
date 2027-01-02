@@ -18,10 +18,11 @@
  *    경고가 조용히 사라진다.
  */
 
+import { compareKeys } from "./transfer-tax-aggregate-content-key";
+import { contentKeyOf } from "./transfer-tax-aggregate-content-key";
 import {
   calcTax,
   calculateTransferTax,
-  parseRatesFromMap,
   type TransferTaxInput,
 } from "./transfer-tax";
 import { lossOffsetRateKey } from "./loss-offset-rate-key";
@@ -30,6 +31,7 @@ import { splitPartKeyOf } from "./transfer-tax-split-part-key";
 import { rentalExcessPartDetail, rentalLaterLandPartDetail } from "./transfer-tax-rental-housing-nbl-split";
 import type { SplitGainResult } from "./types/transfer-split-gain.types";
 import type { AssetRecord } from "./transfer-tax-aggregate-helpers";
+import { parsedRatesOnce } from "./transfer-tax-aggregate-helpers";
 import type { RateClause } from "./transfer-tax-rate-clause";
 import type { ParsedRates } from "./transfer-tax-helpers";
 import type { MultiHouseSurchargeResult } from "./multi-house-surcharge";
@@ -358,22 +360,11 @@ export function buildAssetRecords(
   // ⚠️ `rateGroup`은 **§104⑤2호(비교과세) 합산 단위**다 — 그 축은 예규가 확정한 「**호**」다.
   //    §102② 차손 통산의 축은 영 §167의2①1호가 정한 「**세율**」이라 **다른 키**를 함께 만든다
   //    (`loss-offset-rate-key.ts` — 두 축이 직교한다는 실측·조문 근거가 그 파일 헤더에 있다).
-  // 화면 경로는 자산 사이의 순서를 **자산 번호(입력 순서)** 로 본다(`AssetRecord.sortId`) — 함께 양도의 id(`primary` · `asset-…`)와
-  //   카드 id(`building#<자산 id>`)는 사전순이 자산 번호와 어긋나, 같은 자산을 다건에 같은 순서로 넣었을 때와 원 미만 잔액의 자리가 달라진다.
-  //   한 자산에서 펼친 카드(`orderGroup`)는 첫 카드의 자리를 쓰고 그 안은 propertyId 순이다 — 단건 계산기의 카드 순서와 같다.
-  const byAssetNumber = input.sameDayEqualTaxOrder === "marginalRateThenAssetNumber";
-  const groupStart = new Map<string, number>();
-  input.properties.forEach(({ orderGroup }, i) => {
-    if (orderGroup !== undefined && !groupStart.has(orderGroup)) groupStart.set(orderGroup, i);
-  });
-  const sortIdAt = ({ orderGroup, propertyId }: TransferTaxItemInput, i: number) =>
-    `${String((orderGroup !== undefined ? groupStart.get(orderGroup) : undefined) ?? i).padStart(6, "0")}|${propertyId}`;
-  const classified = perAsset.map((pa, assetIdx) => ({
+  const classified = perAsset.map((pa) => ({
     ...pa,
-    ...(byAssetNumber ? { sortId: sortIdAt(pa.item, assetIdx) } : {}),
     rateGroup: classifyRateGroup(pa.correctedItem, pa.result),
     lossOffsetRateKey: lossOffsetRateKey({
-      ...resolveRateFacts(pa, parseRatesFromMap(pa.rates)),
+      ...resolveRateFacts(pa, parsedRatesOnce(pa.rates)),
       propertyType: pa.correctedItem.propertyType,
       propertyId: pa.item.propertyId,
       transferDate: pa.correctedSingleInput.transferDate, // SR1225-30
@@ -416,7 +407,34 @@ export function buildAssetRecords(
     const lossParts = rentalException ? (rentalDetail ? lossPartsOf(pa, income, rentalDetail) : undefined) : lossPartsOf(pa, income, pa.result.splitDetail);
     return { ...pa, taxableGain, lthd, income, ...(lossParts ? { lossParts } : {}) };
   });
-  return assetRecords;
+  return input.sameDayEqualTaxOrder === "marginalRateThenAssetNumber" ? withContentOrder(assetRecords) : assetRecords;
+}
+
+/**
+ * 화면 경로(함께 양도 · 다건)의 자산 순서 키(`AssetRecord.sortId`) — **자산 내용**으로 정한다: 한계세율 ↓ → 양도소득금액 ↓ →
+ * 나머지 입력 내용 → (내용까지 같을 때만) 자산 번호. 원 미만 잔액 · 차손 통산 잔액 1원이 목록 위치를 따르면 순서만 바꿔도
+ * 세액이 갈린다(계획서 `transfer-multi-order-invariance.plan.md`). 함께 양도와 다건은 id가 달라도 내용이 같아 같은 순서가 된다.
+ * 한 자산에서 펼친 카드(`orderGroup`)는 한 묶음이고 그 안은 propertyId 순이다 — 단건 계산기의 카드 순서와 같다.
+ */
+function withContentOrder<T extends Pick<AssetRecord, "item" | "result" | "income">>(records: T[]): (T & { sortId: string })[] {
+  const groups = new Map<string | number, number[]>();
+  records.forEach((r, i) => {
+    const key = r.item.orderGroup ?? i;
+    groups.set(key, [...(groups.get(key) ?? []), i]);
+  });
+  const ranked = [...groups.values()]
+    .map((members) => {
+      const cards = [...members].sort((a, b) => compareKeys(records[a].item.propertyId, records[b].item.propertyId));
+      return {
+        members,
+        rate: Math.max(...members.map((i) => records[i].result.appliedRate)),
+        income: members.reduce((s, i) => s + records[i].income, 0),
+        content: contentKeyOf(cards.map((i) => [records[i].result.reductionTypeApplied, records[i].result.reductionAmount, records[i].item])),
+      };
+    })
+    .sort((a, b) => b.rate - a.rate || b.income - a.income || compareKeys(a.content, b.content) || a.members[0] - b.members[0]);
+  const rankOf = new Map(ranked.flatMap((g, rank) => g.members.map((i) => [i, rank] as const)));
+  return records.map((r, i) => ({ ...r, sortId: `${String(rankOf.get(i)).padStart(6, "0")}|${r.item.propertyId}` }));
 }
 
 /**
@@ -433,7 +451,7 @@ function lossPartsOf(
   const parts = splitPartsForLossOffset(
     splitDetail,
     pa.correctedSingleInput,
-    parseRatesFromMap(pa.rates),
+    parsedRatesOnce(pa.rates),
     pa.result.multiHouseSurchargeEvaluation,
     income,
     pa.result.parcelRateParts,

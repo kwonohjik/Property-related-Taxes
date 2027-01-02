@@ -77,7 +77,7 @@ export function PublicRentalLand97_10DetailCard({
         </p>
       ) : aggregatedContext ? (
         <p className="text-muted-foreground border-t border-primary/20 pt-1.5">
-          ③ 감면세액은 여러 건 합산 재계산 후 확정 — 「감면세액 합산 재계산 내역」 참조
+          ③ 감면세액은 여러 건 합산 재계산 후 확정 — 합산 결과의 감면세액 참조
         </p>
       ) : (
         <>

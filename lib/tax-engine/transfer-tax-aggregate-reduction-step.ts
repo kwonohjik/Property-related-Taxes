@@ -23,11 +23,6 @@ import {
   lookupLimit,
 } from "./aggregate-reduction-limits";
 import { resolveTypeLegalBasis } from "./transfer-tax-aggregate-pickers";
-import { RURAL_SURTAX_RATE, resolveTaxCreditRuralSurtax } from "./transfer-tax-rural-surtax";
-import { HYBRID_ARTICLE } from "./transfer-tax-rural-surtax";
-import { isHybridRuralSurtaxExempt } from "./transfer-tax-rural-surtax";
-import { ruralSurtaxUnknownStep } from "./transfer-tax-rural-surtax";
-import { hybridDetailById } from "./income-deduction-hybrid-pick";
 import type { CalculationStep } from "./transfer-tax";
 import type { ReducibleIncomeBucket } from "./types/transfer-result.types";
 import type { ReductionBreakdownEntry, ReductionClauseRow } from "./types/transfer-aggregate.types";
@@ -47,7 +42,8 @@ import {
   type PartKind,
   type PerClauseContext,
 } from "./transfer-tax-aggregate-reduction-per-clause";
-import { sortIdOf } from "./transfer-tax-aggregate-helpers";
+import { exactAbsorbed } from "./transfer-tax-aggregate-reduction-per-clause";
+import { ZERO_FRACTION, addFractions, compareFractions, exactReductionOf, subtractFractions, wonFraction, type Fraction } from "./transfer-tax-aggregate-fraction";
 
 export {
   bucketsOf,
@@ -96,6 +92,8 @@ export interface AggregateReductionResult {
   reductionParts: { type?: string; amount: number }[];
   /** 전액 감면의 절사 잔액(원) — 비교 전용 {@link truncatedFullCoverageWon} */
   floorResidueWon: number;
+  /** 원 미만을 버리지 않은 감면세액 — §104⑤ 감면 후 비교 전용(결과에 싣지 않는다) */
+  exactReduction: Fraction;
 }
 
 /** ① M-8 — 유형별 감면 재계산 + 조특법 §133 한도. */
@@ -221,6 +219,8 @@ export function aggregateReductions(args: AggregateReductionArgs): AggregateRedu
     string,
     { eligibleIncomeBeforeRate: number; basicDeductionApplied: number; numerator: number }
   >();
+  /** 유형별 원 미만을 버리지 않은 감면세액(분수) — §104⑤ 감면 후 비교 전용 */
+  const exactByType = new Map<string, Fraction>();
   const excessByClause = clauseCtx ? longResidenceExcessByClause(reducibleIdx, assetRecords, taxableAfterReduction, clauseCtx) : new Map<string, Map<number, number>>();
   /**
    * 감면 파트가 정해진 자산(`partWise`)의 C는 파트가 받은 일반분이라 장기거주주택 초과분이 빠져 있다. 감면대상소득의 합이 과세표준을 넘는 만큼은
@@ -258,11 +258,13 @@ export function aggregateReductions(args: AggregateReductionArgs): AggregateRedu
         numerator: pc.rows.reduce((t, row) => t + row.numerator, 0),
       });
       rawByType.set(type, pc.rows.reduce((t, row) => t + row.raw, 0));
+      exactByType.set(type, pc.rows.reduce((t, row, k) => addFractions(t, exactReductionOf(row.calculatedTax, pc.exactNumerators[k], row.taxBase)), ZERO_FRACTION));
       continue;
     }
     const entryGross = sumBucketIncome(entry.buckets);
     let cApplied = 0;
     let numerator = 0;
+    let exactNumerator = BigInt(0);
     for (const i of entry.idx) {
       const own = bucketsOfRecord(assetRecords[i]);
       const c = basicOnReducibleOf(i);
@@ -270,7 +272,9 @@ export function aggregateReductions(args: AggregateReductionArgs): AggregateRedu
       cApplied += Math.min(c, sumBucketIncome(own)) + excess;
       // §90①은 `(B − C) × E` — **C를 뺀 뒤** 율을 곱한다. 그래서 버킷 안에서 절사한다.
       numerator += absorbBasicDeduction(reducibleAfterBasicOf(assetRecords[i], c, args.assetPartBasic[i]), excess);
+      exactNumerator += exactAbsorbed(reducibleAfterBasicOf(assetRecords[i], c, args.assetPartBasic[i]), excess);
     }
+    exactByType.set(type, exactReductionOf(calculatedTax, exactNumerator, aggregateTaxBase));
     displayByType.set(type, {
       eligibleIncomeBeforeRate: entryGross,
       basicDeductionApplied: cApplied,
@@ -471,7 +475,17 @@ export function aggregateReductions(args: AggregateReductionArgs): AggregateRedu
     }),
   );
 
-  return { reductionBreakdown, reductionAmount, reductionParts, floorResidueWon };
+  // 원 미만을 버리지 않은 감면세액 — 한도에 잘린 유형은 한도 적용 후 금액 그대로다.
+  const uncapped = [...exactByType].reduce(
+    (t, [type, exact]) => {
+      const capped = cappedByType.get(type) ?? 0;
+      return addFractions(t, capped < (rawByType.get(type) ?? 0) ? wonFraction(capped) : exact);
+    },
+    wonFraction(legacyReductionAmount),
+  );
+  const exactReduction = compareFractions(uncapped, wonFraction(calculatedTax)) > 0 ? wonFraction(calculatedTax) : uncapped;
+
+  return { reductionBreakdown, reductionAmount, reductionParts, floorResidueWon, exactReduction };
 }
 
 /**
@@ -522,28 +536,36 @@ export function choose104_5AfterReduction(args: {
     (args.perClause.assetPartClauseKeys ?? []).every((keys) => Object.keys(keys).length === 0);
   const tieBurdenOf = oneAsset ? undefined : args.tieBurdenOf;
   if (tieOnly && !tieBurdenOf) return keepPre;
-  // 전액 감면의 절사 잔액은 비교에서 뺀다 — 정확히는 같은 두 경로를 잔액이 고르면 안 된다.
+  // 절사 잔액은 비교에서 뺀다 — 원 미만을 버리지 않은 감면세액으로 견주어야 정확히는 같은 두 경로를 잔액이 고르지 않는다.
   const sideOf = (calculatedTax: number, perClause?: PerClauseContext) => {
     const r = aggregateReductions({ ...args.base, calculatedTax, perClause, steps: [], warnings: [] });
     const reduction = args.localTransferDate
       ? localReducibleAmount(args.localTransferDate, r.reductionParts, r.reductionAmount)
       : r.reductionAmount;
     // 절사 잔액은 감면을 전부 뺄 때만 남는다 — 지방에서 일부를 빼지 않으면 비교에 넣지 않는다.
-    return { net: calculatedTax - reduction - (reduction === r.reductionAmount ? r.floorResidueWon : 0), reductions: r };
+    const full = reduction === r.reductionAmount;
+    const won = calculatedTax - reduction - (full ? r.floorResidueWon : 0);
+    const net = subtractFractions(wonFraction(calculatedTax), full ? r.exactReduction : wonFraction(reduction));
+    return { won, net, reductions: r };
   };
   const groups = sideOf(args.calculatedTaxByGroups, args.perClause);
   const general = sideOf(args.calculatedTaxByGeneral);
+  /**
+   * 감면 후 세액의 우열 — 원 단위 세액이 같으면 같다. 원 단위가 달라도 원 미만을 버리지 않은 값이 같으면 그 차이는
+   * 절사 잔액뿐이므로 같다. 둘 다 아니면 원 미만까지의 값이 큰 쪽이다(허용치 없음).
+   */
+  const netOrder = general.won === groups.won ? 0 : compareFractions(general.net, groups.net);
   // 감면 후 세액이 같으면 어느 쪽도 「더 큰 경우」가 아니다 — 부담이 작은 쪽, 그것도 같으면 감면 전 큰 쪽(transfer-tax-104-5-after-reduction.ts).
   // 부담에 결정세액은 넣지 않는다 — 비교에서 뺀 절사 잔액 1원이 다시 선택을 가르게 된다.
   let burdens: { groups: number; general: number } | undefined;
-  if (tieBurdenOf && groups.net === general.net && args.calculatedTaxByGroups !== args.calculatedTaxByGeneral) {
+  if (tieBurdenOf && netOrder === 0 && args.calculatedTaxByGroups !== args.calculatedTaxByGeneral) {
     burdens = {
       groups: tieBurdenOf("groups", args.calculatedTaxByGroups, groups.reductions),
       general: tieBurdenOf("general", args.calculatedTaxByGeneral, general.reductions),
     };
   }
-  const toGeneral = pre.comparedTaxApplied !== "general" && ((!tieOnly && general.net > groups.net) || (!!burdens && burdens.general < burdens.groups));
-  const toGroups = pre.comparedTaxApplied === "general" && ((!tieOnly && groups.net > general.net) || (!!burdens && burdens.groups < burdens.general));
+  const toGeneral = pre.comparedTaxApplied !== "general" && ((!tieOnly && netOrder > 0) || (!!burdens && burdens.general < burdens.groups));
+  const toGroups = pre.comparedTaxApplied === "general" && ((!tieOnly && netOrder < 0) || (!!burdens && burdens.groups < burdens.general));
   const byTie = burdens ? { decidedByTieBurden: true } : {};
   if (toGeneral) {
     return {
@@ -566,146 +588,8 @@ export function choose104_5AfterReduction(args: {
   return keepPre;
 }
 
-/**
- * 자산별 배분 가중치 — 호별 산정(F-9)이면 그 자산의 **호별 원시 감면**, 아니면 감면율 반영 소득.
- *
- * 호가 다른 자산을 소득 비율로 나누면 높은 세율 호의 감면이 낮은 호 자산으로 옮겨 간다
- * (F9-5: 16,485,000 / 12,570,000이 14,527,500씩으로 뭉개졌다). 자산별 표시와 농특세 판정이
- * 이 배분을 쓰므로 합계만 맞아서는 안 된다.
- */
-export function allocationWeightOf(
-  entry: ReductionBreakdownEntry,
-  assetRecords: AggregateAssetRecord[],
-): (idx: number) => { own: number; total: number } {
-  const weights = entry.assetWeights;
-  if (weights && weights.length === entry.assetIds.length) {
-    const total = weights.reduce((t, w) => t + w, 0);
-    return (idx) => {
-      const k = entry.assetIds.indexOf(assetRecords[idx].item.propertyId);
-      return { own: k >= 0 ? weights[k] : 0, total };
-    };
-  }
-  return (idx) => ({
-    own: reducibleIncomeOfRecord(assetRecords[idx]),
-    total: entry.totalReducibleIncome,
-  });
-}
-
-/**
- * ② 감면 배분 — 자산 인덱스 → 배분된 감면세액.
- * 표시(자산별 감면)와 농특세 판정이 이 값을 쓴다.
- */
-export function allocateAggregateReductions(
-  assetRecords: AggregateAssetRecord[],
-  reductionBreakdown: ReductionBreakdownEntry[],
-): Map<number, number> {
-  // ── 감면 배분 선계산 — floor 잔액 말단 흡수 ────────────────────────────
-  //
-  // 2026-07-29 정정(#591 감사 R7 — 표시 자기일관성, 세액 불변): 같은 감면 유형의 자산들이
-  // 각각 독립 floor되어 **Σ배분액이 cappedAggregateReduction과 최대 (n−1)원 어긋났다**.
-  // 화면에는 "감면 합계"와 "자산별 감면"이 나란히 나오므로 1원 차이도 자기모순으로 보인다.
-  //
-  // 정책: 안분은 마지막 항목이 잔액을 흡수해 `Σ = 전체` 불변식을 지킨다
-  // (memory `feedback_floor_residual_absorption`). 총 감면액(capped) 자체는 불변이다.
-  //
-  // 「마지막」은 **자산 순서 키 순**이다(`sortIdOf` — 화면 경로는 자산 번호, 옵션 없는 호출은 propertyId). 잔액 1원이 농특세 비과세 자산(§77 직접 경작 토지)과
-  // 과세 자산 사이를 넘나들면 농특세가 1원 갈린다. 화면 경로는 자산 번호 순이라 같은 자산을 같은 순서로 넣으면 두 화면이 같고,
-  // 목록 순서를 바꾸면 잔액의 자리가 바뀔 수 있다. 옵션 없는 호출은 입력 순서와 무관하다
-  // (계획서 `transfer-split-basic-deduction-units-and-order-rounding.plan.md` §5).
-  const reductionAllocations = new Map<number, number>();
-  const idOf = (idx: number) => sortIdOf(assetRecords[idx]);
-  {
-    /** 감면유형 → 그 유형에 속하는 자산 인덱스(아래에서 자산 순서 키 순으로 정렬한다) */
-    const groupIdx = new Map<string, number[]>();
-    assetRecords.forEach((r, idx) => {
-      const type = r.result.reductionTypeApplied;
-      // B′가 0인 자산(받은 차손이 감면소득을 다 덮음)은 배분 대상이 아니다 — 말단 잔액을 받으면 안 된다.
-      const reducible = reducibleIncomeOfRecord(r);
-      if (!type || reducible <= 0) return;
-      const entry = reductionBreakdown.find((b) => b.type === type);
-      if (!entry || entry.totalReducibleIncome <= 0) return;
-      const list = groupIdx.get(type);
-      if (list) list.push(idx);
-      else groupIdx.set(type, [idx]);
-    });
-
-    for (const [type, inputOrder] of groupIdx) {
-      const idxList = [...inputOrder].sort((a, b) => (idOf(a) < idOf(b) ? -1 : idOf(a) > idOf(b) ? 1 : a - b));
-      const entry = reductionBreakdown.find((b) => b.type === type)!;
-      const weightOf = allocationWeightOf(entry, assetRecords);
-      let allocated = 0;
-      idxList.forEach((idx, i) => {
-        const isLast = i === idxList.length - 1;
-        if (isLast) {
-          // 말단 흡수 — 나머지 전액. floor 누적 오차가 여기로 모인다.
-          reductionAllocations.set(idx, entry.cappedAggregateReduction - allocated);
-          return;
-        }
-        const w = weightOf(idx);
-        const share = w.total > 0
-          ? Math.floor(entry.cappedAggregateReduction * (w.own / w.total))
-          : 0;
-        reductionAllocations.set(idx, share);
-        allocated += share;
-      });
-    }
-  }
-  return reductionAllocations;
-}
-
-/** ③ 세액감면형 감면의 농어촌특별세 — 과세 판정은 자산별 배분액, 세액은 과세 대상 합계에 한 번. */
-export function computeAggregateTaxCreditRuralSurtax(
-  assetRecords: AggregateAssetRecord[],
-  reductionAllocations: Map<number, number>,
-  /** 부수효과 대상 — 농특세가 붙으면 근거 step을 남긴다(침묵 금지). */
-  steps: CalculationStep[],
-): { surtax: number; taxableReduction: number } {
-  /**
-   * 세액감면형 감면의 **농어촌특별세** — 단건 경로(STEP 8.8)와 **같은 판정표**를 쓴다.
-   *
-   * 위 `ruralSurtax`는 **소득금액 차감형**(§99의3 등) 전용이라 §77·§77의2·§77의3·§97 시리즈에는
-   * 한 원도 붙지 않았다. 「농어촌특별세법」 §5①1호는 조특법 감면세액 × 20%를 정하고, 비과세는
-   * 시행령 §4가 **열거**한 것뿐이다(§69는 비과세 · §77은 **직접 경작한 토지**만 비과세).
-   *
-   * 🔑 **과세 여부는 자산별 배분액으로 판정한다** — 「직접 경작」 여부는 자산마다 다르므로 유형 합계로는
-   *    가를 수 없다. 그래서 `reductionAllocations`(§133 한도까지 반영된 자산별 몫)를 쓴다.
-   * 🔑 **세액은 과세 대상 감면세액의 합계에 한 번** 곱한다 — 과세표준은 「감면을 받는 소득세의 감면세액」(§5①1호)이고
-   *    신고서(「소득세법 시행규칙」 별지 제84호서식 「농어촌특별세 납부계산서」)도 감면세액 한 줄이다. 종전처럼 자산마다
-   *    절사해 더하면 합계보다 최대 (자산 수 − 1)원 작고, 잔액이 붙는 자산에 따라 1원씩 갈렸다.
-   */
-  let taxableReduction = 0;
-  for (const [idx, allocated] of reductionAllocations) {
-    if (allocated <= 0) continue;
-    const rec = assetRecords[idx];
-    /**
-     * 🔴 하이브리드(§98의3·§98의5·§98의6·§98의7·§99의2·§98의4) 5년 이내 세액감면은 `RURAL_SURTAX_TABLE`에 없다 —
-     *    단건은 STEP 8.7(`mergeHybridTaxDetail`)이 따로 계산하기 때문이다. 집계가 이 표로만 판정하면 「미판정 → 0」이 되어
-     *    §98의6·§98의7 등 과세 조문의 농특세가 통째로 빠졌다(2026-11-09 실측: §98의7 100% 단건 농특세 16,342,000 → 집계 0).
-     *    단건과 같은 술어 — evaluator의 `ruralSurtaxExempt`(농특세령 §4⑦1호 §98의3·§98의5)만 비과세, 그 밖은 과세.
-     */
-    const appliedType = rec.result.reductionTypeApplied;
-    if (appliedType !== undefined && HYBRID_ARTICLE[appliedType] !== undefined) {
-      if (!isHybridRuralSurtaxExempt(hybridDetailById(rec.result, appliedType))) taxableReduction += allocated;
-      continue;
-    }
-    const verdict = resolveTaxCreditRuralSurtax({
-      reductionTypeApplied: rec.result.reductionTypeApplied,
-      reductionAmount: allocated,
-      isSelfCultivatedExpropriatedLand: (rec.item as { isSelfCultivatedExpropriatedLand?: boolean })
-        .isSelfCultivatedExpropriatedLand,
-    });
-    if (verdict.verdict === "taxable") taxableReduction += allocated;
-    // 판정표에 없는 유형 — 단건(STEP 8.8)과 같은 단일 소스 step으로 「미판정」을 남긴다(세액 0 · 계산 불변). 자산마다 한 번씩 남는다.
-    else if (verdict.verdict === "unknown") steps.push(ruralSurtaxUnknownStep(verdict));
-  }
-  const ruralSurtaxCredit = applyRate(taxableReduction, RURAL_SURTAX_RATE);
-  if (ruralSurtaxCredit > 0) {
-    steps.push({
-      label: "농어촌특별세 (감면세액 × 20%)",
-      formula: `과세 대상 감면세액 ${taxableReduction.toLocaleString("ko-KR")} × 20% = ${ruralSurtaxCredit.toLocaleString("ko-KR")} (농어촌특별세법 §5①1호 · 시행령 §4 비과세 열거 제외분)`,
-      amount: ruralSurtaxCredit,
-      legalBasis: TRANSFER.RURAL_SURTAX_REDUCTION,
-    });
-  }
-  return { surtax: ruralSurtaxCredit, taxableReduction };
-}
+export {
+  allocationWeightOf,
+  allocateAggregateReductions,
+  computeAggregateTaxCreditRuralSurtax,
+} from "./transfer-tax-aggregate-reduction-allocation";

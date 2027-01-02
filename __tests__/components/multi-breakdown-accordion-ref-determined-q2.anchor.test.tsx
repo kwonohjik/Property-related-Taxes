@@ -5,7 +5,7 @@
  * 종전에는 감면 행·산식이 건별 단독 감면(reductionAmount — 기본공제 전 소득 기준)이었고 값은 `refDeterminedTax`(같은 기준)였다.
  * Q-1 a로 `refDeterminedTax`가 배분 기준이 되면서 아코디언만 단독값을 그리면 «산출세액 − 감면 ≠ 결정세액»이 새로 생긴다.
  * 시료: F44와 같은 자경농지 §69 2건(§133 종합한도로 합산 재계산 발동) — A는 단독 100,000,000 ≠ 배분 61,013,645라 두 기준이 갈린다.
- * 건별 단독감면 열(표)은 의도된 설계(`MultiTransferTaxResultView.tsx` 재계산 표)라 이 파일이 건드리지 않는다.
+ * 건별 단독감면 열(표)은 `multi-standalone-reduction-column.anchor.test.tsx`가 본다.
  */
 import { describe, it, expect, afterEach } from "vitest";
 import { render, cleanup } from "@testing-library/react";
@@ -72,8 +72,9 @@ describe("아코디언 — 감면 행·결정세액(참고) 산식이 배분 감
     const { container } = render(<PropertyBreakdownAccordion breakdown={a} />);
     const reduction = rowText(container, "감면세액");
     expect(reduction).toContain("-61,013,645");
-    // 산식 문구는 단건 엔진 단계의 단독값을 담으므로 «배분»을 덧붙여 값과 어긋나 보이지 않게 한다
-    expect(reduction).toContain("자경농지 (§69) 감면 100,000,000 → 합산 재계산 후 배분 61,013,645");
+    // 단건 엔진 단계 문구의 금액(기본공제 전 100,000,000)은 재계산 표의 「건별 단독감면」과 기준이 달라 적지 않는다
+    expect(reduction).toContain("자경농지 (§69) — 합산 재계산 후 배분 61,013,645");
+    expect(reduction).not.toContain("100,000,000");
     const determined = rowText(container, "결정세액 (참고)");
     expect(determined).toContain("산출세액 148,340,000 - 감면 61,013,645");
     expect(determined).toContain("87,326,355");

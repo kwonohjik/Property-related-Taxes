@@ -407,12 +407,12 @@ export interface BasicDeductionEligible {
 }
 
 /** 감면분은 income을 넘을 수 없다 — 차손 통산으로 income이 줄어든 자산이 있다. */
-const reducibleOf = (e: BasicDeductionEligible) => Math.min(e.income, Math.max(0, e.reducibleIncome ?? 0));
+export const reducibleOf = (e: BasicDeductionEligible) => Math.min(e.income, Math.max(0, e.reducibleIncome ?? 0));
 /** 그 행이 속한 자산의 인덱스 — 파트 행은 `assetIdx`, 자산 행은 `idx` */
 const assetOrderOf = (e: { idx: number; assetIdx?: number }) => e.assetIdx ?? e.idx;
 
 /** 2단계 흡수 조각 — 자산의 감면분을 감면율별로 펼친다(감면분 상한 안에서, 낮은 율부터). */
-function reducibleSlicesOf(e: BasicDeductionEligible): { idx: number; assetIdx: number; transferDate: Date; rate: number; income: number }[] {
+export function reducibleSlicesOf(e: BasicDeductionEligible): { idx: number; assetIdx: number; transferDate: Date; rate: number; income: number }[] {
   let cap = reducibleOf(e);
   const declared = e.reducibleBuckets && e.reducibleBuckets.length > 0 ? e.reducibleBuckets : [{ income: cap, rate: 1 }];
   const out: { idx: number; assetIdx: number; transferDate: Date; rate: number; income: number }[] = [];
@@ -564,13 +564,25 @@ export function sameDayReducibleRateGroups(eligible: BasicDeductionEligible[], a
   return groups;
 }
 
+const parsedByMap = new WeakMap<TaxRatesMap, ReturnType<typeof parseRatesFromMap>>();
+
+/**
+ * 집계가 읽는 세율 파싱 — 세율 Map마다 한 번. 파싱은 zod 검증까지 돌아, §103② 순서 후보마다 다시 하면 응답 시간이 후보 수에 비례한다.
+ * 세율 Map은 읽어 온 뒤 고치지 않고, 파싱 결과도 읽기만 한다.
+ */
+export function parsedRatesOnce(rates: TaxRatesMap): ReturnType<typeof parseRatesFromMap> {
+  let parsed = parsedByMap.get(rates);
+  if (!parsed) parsedByMap.set(rates, (parsed = parseRatesFromMap(rates)));
+  return parsed;
+}
+
 export function applyGeneralProgressive(taxBase: number, rates: TaxRatesMap): number {
   if (taxBase <= 0) return 0;
-  const { brackets } = parseRatesFromMap(rates);
+  const { brackets } = parsedRatesOnce(rates);
   return calculateProgressiveTax(taxBase, brackets);
 }
 
-/** 동순위 후보 상한(사용자 결정 Q-2) — 넘으면 묶음마다 「누가 첫째인가」만 평가한다. */
+/** 순열을 다 나열하는 후보 상한(사용자 결정 Q-2) — 넘으면 `searchSameDayOrders`(`transfer-tax-aggregate-tie-search.ts`)가 고른다. */
 const TIE_CANDIDATE_LIMIT = 24;
 
 /** 순열 수 — 순열을 만들기 전에 상한을 판정한다(큰 묶음은 순열 자체가 heap을 고갈시킨다). */
@@ -599,7 +611,7 @@ export function tieSearchTruncated(...groupSets: number[][][]): boolean {
  * 후보는 묶음 안 순열이고 `order`로 정렬한 뒤 사전식으로 나열한다 — 세액이 같으면 **먼저 나온 후보**(= `order` 순)를
  * 남긴다. `order`는 호출측이 정한다: 기본은 propertyId 순, 화면(함께 양도 · 다건)은 한계세율 ↓ → 자산 번호 ↑
  * (`AggregateTransferInput.sameDayEqualTaxOrder`).
- * 후보 수가 `TIE_CANDIDATE_LIMIT`을 넘으면 묶음마다 첫째 자산만 바꾸고 나머지는 `order` 순으로 채운다(Q-2).
+ * 후보 수가 `TIE_CANDIDATE_LIMIT`을 넘는 묶음에는 부르지 않는다(`tieSearchTruncated`) — 순열이 heap을 고갈시킨다.
  *
  * `reducibleGroups`(`sameDayReducibleRateGroups`)가 있으면 그 뒤에 **2단계 자산 블록 순서** 후보를 덧붙인다 —
  * 0893 순서(위 후보들)가 먼저라 세액이 같으면 0893이 남는다. 한도가 안 걸리면 0893이 이미 가장 유리하다(계획서 §2.2 P2).
@@ -611,16 +623,9 @@ export function pickFavorableTieRank(
   reducibleGroups: number[][] = [],
 ): TieCandidate {
   const ranksOf = (gs: number[][]): Map<number, number>[] => {
-    const sorted = gs.map((g) => [...g].sort(order));
-    const fullCount = sorted.reduce((n, g) => n * factorial(g.length), 1);
-    const perGroup =
-      fullCount <= TIE_CANDIDATE_LIMIT
-        ? sorted.map((g) => permutations(g))
-        : sorted.map((g) => g.map((first) => [first, ...g.filter((x) => x !== first)]));
     let candidates: number[][][] = [[]];
-    for (const options of perGroup) {
+    for (const options of gs.map((g) => permutations([...g].sort(order)))) {
       candidates = candidates.flatMap((c) => options.map((o) => [...c, o]));
-      if (candidates.length > TIE_CANDIDATE_LIMIT) candidates = candidates.slice(0, TIE_CANDIDATE_LIMIT);
     }
     return candidates.map((cand) => {
       const rank = new Map<number, number>();

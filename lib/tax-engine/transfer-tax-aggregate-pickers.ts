@@ -17,7 +17,7 @@ import type { TransferReductionId } from "./transfer-reductions/types";
 import { applyGeneralProgressive } from "./transfer-tax-aggregate-helpers";
 import { aggregateByGroup } from "./transfer-tax-aggregate-group-tax";
 import type { AssetRecord } from "./transfer-tax-aggregate-helpers";
-import { parseRatesFromMap } from "./transfer-tax";
+import { parsedRatesOnce } from "./transfer-tax-aggregate-helpers";
 import type { GeneralComparisonCalc } from "./transfer-tax-aggregate-applied-rate";
 import type { TaxRatesMap } from "@/lib/db/tax-rates";
 import { activeIncomeDeductionHybrid } from "./income-deduction-hybrid-pick";
@@ -209,7 +209,7 @@ export function computeGroupsAndComparison(
   const generalTax = applyGeneralProgressive(generalTaxBase, rates);
   const calculatedTaxByGeneral = generalTax + flat20Tax;
   // 1호를 채택한 신고의 자산 열이 읽는다 — 누진표의 구간 선택은 `calculateProgressiveTax`와 같다.
-  const { brackets } = parseRatesFromMap(rates);
+  const { brackets } = parsedRatesOnce(rates);
   const bracket = brackets.find((b) => generalTaxBase <= (b.max ?? Infinity)) ?? brackets[brackets.length - 1];
   const general: GeneralComparisonCalc = {
     taxBase: generalTaxBase, tax: generalTax, appliedRate: bracket.rate, progressiveDeduction: bracket.deduction, flatAssetIdx: flatIdx,
