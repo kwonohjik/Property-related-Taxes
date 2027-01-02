@@ -719,7 +719,7 @@ describe("[M-G] 증여 모드 무영향 · 표지는 ⑫를 통과하고 결정�
     function Sim() {
       const [sub, setSub] = useState({ ...INITIAL_FORM, donor: "father", priorGifts: [{ giftDate: "2021-06-01", isHeir: true, donor: "father", giftAmount: 0, giftTaxPaid: 0 } as PriorGift] } as GiftSubFormState);
       return (
-        <SimultaneousGiftCard index={0} sub={sub} mainDonor="sibling" earlierSubs={[]} mainGiftDate="2026-03-01" specialExclusionPriors={[]}
+        <SimultaneousGiftCard index={0} sub={sub} mainDonor="sibling" earlierSubs={[]} mainGiftDate="2026-03-01" donee={INITIAL_FORM} onDoneeChange={() => {}} specialExclusionPriors={[]}
           onChange={(p) => setSub((s) => { const n = { ...s, ...p }; onSim(n.priorGifts); return n; })} onDelete={() => {}} />
       );
     }

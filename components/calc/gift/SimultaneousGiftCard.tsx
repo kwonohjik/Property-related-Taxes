@@ -15,7 +15,7 @@
  *   - useEffect → store 미러링 금지 (mirror-pattern)
  *   - 자동 안분 fallback 금지 — 미입력은 validateStep에서 차단
  *   - donor === "grandparent" → 세대생략 할증(§57) 자동 처리는 엔진(buildGiftTaxInput)
- *   - 증여일은 첫 번째 건의 것(`mainGiftDate`) — 표시·평가기준일·시세 조회·공제 판정 모두. 저장하지 않는다
+ *   - 증여일(`mainGiftDate`)·수증자 나이(`donee`)는 첫 번째 건의 것 — 표시·평가기준일·시세 조회·공제 판정 모두. 추가 건에 저장하지 않는다
  *   - 동일 그룹 차단: 1차 인라인 경고, 2차 validateStep(3)
  *   - 800줄 정책 준수
  */
@@ -34,6 +34,9 @@ import { clearSameDonorAnswers } from "@/lib/calc/gift-same-donor-answer";
 import { earlierSameGroupGifts } from "@/lib/calc/gift-same-donor-answer";
 import { canBeDifferentPerson } from "@/lib/tax-engine/gift-prior-aggregation";
 import { SimultaneousSameDonorBlock } from "@/components/calc/gift/SimultaneousSameDonorBlock";
+import { SimultaneousDoneeAge } from "@/components/calc/gift/SimultaneousDoneeAge";
+import { simultaneousSubForm } from "@/lib/calc/gift-simultaneous-sub";
+import type { GiftDoneeFacts } from "@/lib/calc/gift-simultaneous-sub";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { PropertyValuationForm } from "@/components/calc/PropertyValuationForm";
 import { StockValuationForm } from "@/components/calc/StockValuationForm";
@@ -62,6 +65,10 @@ export interface SimultaneousGiftCardProps {
   earlierSubs: GiftSubFormState[];
   /** 건 0의 증여일 — 동시증여는 같은 날이다(④가 같은 값을 싣는다) */
   mainGiftDate: string;
+  /** 수증자 나이 입력 — 건 0 폼의 값(동시증여는 수증자가 같다) */
+  donee: GiftDoneeFacts;
+  /** 건 0 폼의 수증자 나이 입력을 바꾼다 */
+  onDoneeChange: (partial: Partial<GiftDoneeFacts>) => void;
   /** §30의5⑭·§30의6⑦ 판정용 — 주 건·모든 추가 건의 특례 사전증여 행 합집합(⑧·엔진과 같은 값) */
   specialExclusionPriors: ReadonlyArray<SpecialExclusionPrior>;
   /** 서브폼 부분 업데이트 콜백 */
@@ -105,12 +112,14 @@ export function SimultaneousGiftCard({
   mainDonor,
   earlierSubs,
   mainGiftDate,
+  donee,
+  onDoneeChange,
   specialExclusionPriors,
   onChange,
   onDelete,
 }: SimultaneousGiftCardProps) {
-  // 화면이 읽는 서브폼 — 증여일만 건 0의 것으로 바꾼 파생값(store에 되쓰지 않는다)
-  const view = { ...sub, giftDate: mainGiftDate } as FormState;
+  // 화면이 읽는 서브폼 — 증여일·수증자 나이를 건 0의 것으로 바꾼 파생값(④·⑧과 같은 함수, store에 되쓰지 않는다)
+  const view = simultaneousSubForm({ ...donee, giftDate: mainGiftDate }, sub) as FormState;
   // 비과세·사전증여 / 공제 섹션 기본 접힘 (경량 뷰 우선)
   const [exemptionOpen, setExemptionOpen] = useState(false);
   const [creditOpen, setCreditOpen] = useState(false);
@@ -202,6 +211,17 @@ export function SimultaneousGiftCard({
           />
         )}
       </div>
+
+      {/* 수증자 나이 — 직계존속의 증여만(§53 2호 단서·§57① 40%) */}
+      <SimultaneousDoneeAge
+        index={index}
+        donor={sub.donor}
+        mainDonor={mainDonor}
+        earlierDonors={earlierSubs.map((s) => s.donor)}
+        giftDate={mainGiftDate}
+        donee={donee}
+        onDoneeChange={onDoneeChange}
+      />
 
       {/* §47② — 관계만으로 사람을 구별할 수 없으면 묻는다 */}
       {askable && sub.donor && sameGroup.length > 0 && (
@@ -307,7 +327,7 @@ export function SimultaneousGiftCard({
                 mode="gift"
                 currentGiftDate={mainGiftDate}
                 currentDonor={sub.donor || undefined}
-                donee={sub}
+                donee={view}
                 currentGiftItems={sub.giftItems}
               />
             </div>

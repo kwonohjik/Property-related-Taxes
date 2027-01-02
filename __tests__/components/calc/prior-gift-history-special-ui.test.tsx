@@ -717,6 +717,8 @@ describe("[HSU-S] 동시증여 추가 건 카드 — 같은 PriorGiftInput 경�
         mainDonor="mother"
         earlierSubs={[]}
         mainGiftDate="2022-06-01"
+        donee={INITIAL_FORM}
+        onDoneeChange={() => {}}
         specialExclusionPriors={[]}
         onChange={onChange}
         onDelete={() => {}}
