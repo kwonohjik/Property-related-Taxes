@@ -53,14 +53,14 @@ describe("상증령 §68③ 각 호", () => {
     // 영위 2006-03-05 ~ 2026-03-05 (7,305일 · 30% = 2,191.5일)
     const long = { managedSince: "2006-03-05" };
     it("1) 영위기간의 30% 이상", () => {
-      expect(only({ ...long, ceoFrom: "2006-03-05", ceoTo: "2012-03-05" })).toEqual([]); // 2,192일
-      expect(only({ ...long, ceoFrom: "2006-03-05", ceoTo: "2012-03-03" })).toEqual(["피상속인 대표이사 재직 기간(2호나목)"]); // 2,190일
+      expect(only({ ...long, ceoFrom: "2006-03-05", ceoTo: "2012-03-04" })).toEqual([]); // 2,192일(퇴임일까지)
+      expect(only({ ...long, ceoFrom: "2006-03-05", ceoTo: "2012-03-02" })).toEqual(["피상속인 대표이사 재직 기간(2호나목)"]); // 2,190일
     });
     it("2) 5년 이상은 상속인이 승계해 계속 재직한 때만", () => {
-      const fiveYears = { ...long, ceoFrom: "2006-03-05", ceoTo: "2011-03-05" };
+      const fiveYears = { ...long, ceoFrom: "2006-03-05", ceoTo: "2011-03-04" };
       expect(only({ ...fiveYears, heirSucceededCeo: false })).toHaveLength(1);
       expect(only({ ...fiveYears, heirSucceededCeo: true })).toEqual([]);
-      expect(only({ ...long, ceoFrom: "2006-03-05", ceoTo: "2011-03-04", heirSucceededCeo: true })).toHaveLength(1);
+      expect(only({ ...long, ceoFrom: "2006-03-05", ceoTo: "2011-03-03", heirSucceededCeo: true })).toHaveLength(1);
     });
     it("3) 상속개시일부터 소급 5년 중 3년 이상", () => {
       expect(only({ ...long, ceoFrom: "2023-03-05" })).toEqual([]);
@@ -68,11 +68,11 @@ describe("상증령 §68③ 각 호", () => {
     });
     it("3) 3년은 역으로 센다 — 상속개시일 직전 3년에 윤일이 있어도 하루 모자라지 않는다", () => {
       const f = { deathDate: "2025-01-10", managedSince: "1990-01-01", shareHeldSince: "1990-01-01", ceoFrom: "2020-03-01" };
-      expect(only({ ...f, ceoTo: "2023-03-01" })).toEqual([]);
-      expect(only({ ...f, ceoTo: "2023-02-28" })).toHaveLength(1);
+      expect(only({ ...f, ceoTo: "2023-02-28" })).toEqual([]);
+      expect(only({ ...f, ceoTo: "2023-02-27" })).toHaveLength(1);
       // 소급 5년 구간 밖(2020-01-10 전) 재직은 세지 않는다
-      expect(only({ ...f, ceoFrom: "2018-01-01", ceoTo: "2023-01-09" })).toHaveLength(1);
-      expect(only({ ...f, ceoFrom: "2018-01-01", ceoTo: "2023-01-10" })).toEqual([]);
+      expect(only({ ...f, ceoFrom: "2018-01-01", ceoTo: "2023-01-08" })).toHaveLength(1);
+      expect(only({ ...f, ceoFrom: "2018-01-01", ceoTo: "2023-01-09" })).toEqual([]);
     });
     it("재직 시작일이 없으면 못 갖춘다", () => {
       expect(only({ ceoFrom: undefined })).toEqual(["피상속인 대표이사 재직 기간(2호나목)"]);

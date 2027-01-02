@@ -52,15 +52,15 @@ describe("영농 사후관리 화면", () => {
     expect(screen.getByText(/「5년에서 뺄 기간」에 넣어 다시 계산하세요/)).toBeTruthy();
   });
 
-  it("1년(364일)을 넣으면 만료일이 보이고 추징으로 바뀐다", () => {
+  it("1년(365일)을 넣으면 만료일이 보이고 추징으로 바뀐다", () => {
     open();
     fireEvent.click(calcButton());
     addPeriod(0, "2021-01-01", "2021-12-31");
     expect(screen.queryByText("사후관리 추징 결과")).toBeNull();
-    expect(screen.getByTestId("excluded-period-end").textContent).toContain("2026-03-09");
+    expect(screen.getByTestId("excluded-period-end").textContent).toContain("2026-03-10");
     fireEvent.click(calcButton());
     expect(screen.queryByText(/추징 대상 아님/)).toBeNull();
-    expect(screen.getByText(/만료일을 2026-03-09로 계산했습니다/)).toBeTruthy();
+    expect(screen.getByText(/만료일을 2026-03-10로 계산했습니다/)).toBeTruthy();
   });
 
   it("끝날을 비우면 계산하지 못하고, 줄을 지우면 다시 된다", () => {
@@ -80,25 +80,21 @@ describe("영농 사후관리 화면", () => {
     expect(screen.queryByText(/5년에서 뺄 기간/)).toBeNull();
   });
 
-  it("시작일과 끝날이 같으면 0일이라고 알리고, 만료일 뒤라고 안내하지 않는다", () => {
+  it("시작일과 끝날이 같으면 1일로 센다", () => {
     open();
     addPeriod(0, "2021-01-01", "2021-01-01");
-    fireEvent.click(calcButton());
-    expect(screen.getByTestId("excluded-period-zero").textContent).toContain("0일");
-    expect(screen.queryByTestId("excluded-period-uncounted")).toBeNull();
-    expect(screen.queryByText(/만료일 뒤에 시작한 기간은/)).toBeNull();
-    expect(screen.getByText(/5년 사후관리기간 경과/)).toBeTruthy();
+    expect(screen.getByTestId("excluded-period-end").textContent).toContain("2025-03-11");
+    expect(screen.getByTestId("excluded-period-end").textContent).toContain("뺀 1일");
   });
 
-  it("하루짜리 줄과 만료일 뒤 줄이 함께 있으면 두 이유를 각각 알린다", () => {
+  it("센 줄과 만료일 뒤 줄이 함께 있으면 만료일과 세지 않은 이유를 각각 알린다", () => {
     open();
     addPeriod(0, "2021-01-01", "2021-01-01");
     addPeriod(1, "2025-04-01", "2025-04-30");
-    expect(screen.getByTestId("excluded-period-zero").textContent).toContain("0일");
-    expect(screen.getByTestId("excluded-period-uncounted").textContent).toContain("2025-03-10");
+    expect(screen.getByTestId("excluded-period-end").textContent).toContain("2025-03-11");
+    expect(screen.getByTestId("excluded-period-uncounted").textContent).toContain("2025-03-11");
     fireEvent.click(calcButton());
-    expect(screen.getByText(/5년 만료일 뒤에 시작한 기간은 더하지 않았습니다/)).toBeTruthy();
-    expect(screen.queryByText(/입력한 기간은 5년 만료일 뒤에/)).toBeNull();
+    expect(screen.getByText(/사후관리 만료일 2025-03-11\(5년 \+ 뺀 1일\) 경과 후/)).toBeTruthy();
   });
 
   it("만료일 뒤에 시작한 기간은 세지 않은 이유를 알리고 다시 넣으라고 하지 않는다", () => {
@@ -106,7 +102,7 @@ describe("영농 사후관리 화면", () => {
     addPeriod(0, "2025-04-01", "2025-04-30");
     expect(screen.getByTestId("excluded-period-uncounted").textContent).toContain("2025-03-10");
     fireEvent.click(calcButton());
-    expect(screen.getByText(/5년 만료일 뒤에 시작한 기간은 더하지 않았습니다/)).toBeTruthy();
+    expect(screen.getByText(/입력한 기간은 5년 만료일 뒤에 시작해 더하지 않았습니다/)).toBeTruthy();
     expect(screen.queryByText(/넣어 다시 계산하세요/)).toBeNull();
   });
 });
@@ -126,11 +122,11 @@ describe("가업 사후관리 화면", () => {
     expect(screen.getByTestId("fb-postmgmt-excluded-period-hint")).toBeTruthy();
   });
 
-  it("1년(364일)을 넣으면 추징되고 확인 필요가 보인다", () => {
+  it("1년(365일)을 넣으면 추징되고 확인 필요가 보인다", () => {
     open();
     addPeriod(0, "2025-01-01", "2025-12-31");
     fireEvent.click(calcButton());
     expect(screen.queryByText(/사후관리기간 경과/)).toBeNull();
-    expect(screen.getByTestId("fb-postmgmt-confirm-needed").textContent).toContain("만료일을 2030-03-09로 계산");
+    expect(screen.getByTestId("fb-postmgmt-confirm-needed").textContent).toContain("만료일을 2030-03-10로 계산");
   });
 });

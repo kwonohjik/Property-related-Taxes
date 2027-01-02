@@ -30,6 +30,7 @@
  */
 import { describe, it, expect } from "vitest";
 import { evaluateRental97Main } from "@/lib/tax-engine/transfer-reductions/rental-97-main";
+import { calculateEffectiveRentalDays } from "@/lib/tax-engine/transfer-reductions/rental-97-shared-helpers";
 import { evaluateRental972 } from "@/lib/tax-engine/transfer-reductions/rental-97-2";
 import { reductionSchema } from "@/lib/api/transfer-tax-schema-reductions";
 import { calculateTransferTax } from "@/lib/tax-engine/transfer-tax";
@@ -114,6 +115,32 @@ describe("§97⑤4호 — 5호 미만으로 임대한 기간은 임대기간이 
     } as any);
     expect(asVacancy.isEligible, "공실 61일은 3월 유예 이내라 차감되지 않는다").toBe(true);
     expect(asBelow5.isEligible, "§97⑤4호에는 유예 규정이 없다").toBe(false);
+  });
+});
+
+describe("§97⑤4호 — 날짜 범위는 시작일·종료일을 모두 뺀다(민법 §157 단서)", () => {
+  const days = (periods: [string, string][]) =>
+    calculateEffectiveRentalDays(
+      D("2000-01-01"),
+      D("2005-12-31"),
+      [],
+      3,
+      periods.map(([s, e]) => ({ startDate: D(s), endDate: D(e) })),
+    );
+  const total = days([]);
+
+  it("2002년 한 해는 365일", () => {
+    expect(total - days([["2002-01-01", "2002-12-31"]])).toBe(365);
+  });
+  it("하루짜리 줄은 1일", () => {
+    expect(total - days([["2002-01-01", "2002-01-01"]])).toBe(1);
+  });
+  it("겹치거나 이어지는 줄은 같은 날을 한 번만 뺀다", () => {
+    expect(total - days([["2002-07-01", "2002-12-31"], ["2002-01-01", "2002-07-01"]])).toBe(365);
+    expect(total - days([["2002-01-01", "2002-06-30"], ["2002-07-01", "2002-12-31"]])).toBe(365);
+  });
+  it("양도일 뒤는 빼지 않는다 — 임대일수 자체가 양도일 전날까지다", () => {
+    expect(days([["2005-12-30", "2006-03-01"]])).toBe(total - 1);
   });
 });
 

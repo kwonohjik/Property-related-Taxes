@@ -272,7 +272,7 @@ export function Rental97MainInputForm({ value, onChange, transferDate }: Props) 
             <p className="text-xs font-medium text-sky-800 dark:text-sky-200">5호 미만으로 임대한 기간</p>
             <p className="text-micro text-muted-foreground">
               조특령 §97⑤4호 — 5호 미만의 주택을 임대한 기간은 주택임대기간으로 보지 않는다.
-              공실과 달리 유예가 없어 구간 전체가 차감된다. 없으면 비워 두세요.
+              공실과 달리 유예가 없어 시작일과 종료일을 포함한 구간 전체가 차감된다. 없으면 비워 두세요.
             </p>
             {belowPeriods.map((period, idx) => (
               <div key={idx} className="flex flex-wrap items-center gap-2">

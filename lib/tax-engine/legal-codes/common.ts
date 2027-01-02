@@ -267,5 +267,5 @@ export const NATIONAL_TAX_DEADLINE_SPECIAL_5 = "국세기본법 §5①";
  */
 export const CIVIL_ADULT_AGE_4 = "민법 §4";
 
-/** 민법 §157 — 기간을 일·주·월·연으로 정한 때 초일 불산입(KoreanLaw 실독 2027-01-02). 특별 규정이 없는 날수 계산에 쓴다 */
+/** 민법 §157 — 초일 불산입, 단서: 오전 영시로부터 시작하면 첫날 산입(KoreanLaw 실독 2027-01-02). 특별 규정이 없는 날수 계산에 쓴다 */
 export const CIVIL_FIRST_DAY_157 = "민법 §157";
