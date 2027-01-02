@@ -43,7 +43,7 @@ describe("§15③1호가 — 최대주주 지분 (deriveFBDecedentShareholding)"
     expect(deriveFBDecedentShareholding(0.39, "2014-05-10", death, false)).toBe(false);
   });
   it("P2-3: 비상장 40% + 보유 9년364일 → 미충족", () => {
-    expect(deriveFBDecedentShareholding(0.4, "2014-05-11", death, false)).toBe(false);
+    expect(deriveFBDecedentShareholding(0.4, "2014-05-12", death, false)).toBe(false);
   });
   it("P2-4: 상장 20% + 10년 → 충족", () => {
     expect(deriveFBDecedentShareholding(0.2, "2014-05-10", death, true)).toBe(true);
@@ -72,12 +72,14 @@ describe("§15③1호나 — 대표이사 종사 3대안 (deriveFBDecedentCEO)",
     expect(r.satisfiedAlternative).toBe(3);
   });
   it("P2-10: 3호 소급10년 중 대표 4년364일 → 미충족", () => {
-    const r = deriveFBDecedentCEO([{ startDate: "2019-01-02", endDate: "2024-01-01" }], opening, death);
+    const r = deriveFBDecedentCEO([{ startDate: "2019-01-03", endDate: "2024-01-01" }], opening, death);
     expect(r.met).toBe(false);
   });
   it("P2-10b: 퇴임일까지 센다(민법 §157 단서) — 영위 20년 중 10년이면 50%", () => {
-    const r = deriveFBDecedentCEO([{ startDate: "2004-01-01", endDate: "2013-12-31" }], opening, death);
-    expect(r.satisfiedAlternative).toBe(1);
+    const periods = [{ startDate: "2004-01-01", endDate: "2013-12-31" }];
+    expect(deriveFBDecedentCEO(periods, opening, "2023-12-31").satisfiedAlternative).toBe(1);
+    // 상속개시일이 하루 뒤면 영위기간이 20년 + 1일이라 절반에 못 미친다
+    expect(deriveFBDecedentCEO(periods, opening, death).met).toBe(false);
   });
   it("P2-11: 다구간 2구간 합산 50%(5년+5년) → 충족 alt=1", () => {
     const r = deriveFBDecedentCEO(

@@ -11,7 +11,7 @@ import {
 } from "@/lib/tax-engine/credits/installment-family-business";
 
 const MET: InstallmentFbRequirementFacts = {
-  deathDate: "2026-03-05",
+  deathDate: "2026-03-04", // 당일까지 세므로 2021-03-05부터 만 5년
   isSmeOrMedium: true,
   businessType: "unlisted",
   sharePercent: 40,
@@ -50,7 +50,7 @@ describe("상증령 §68③ 각 호", () => {
   });
 
   describe("2호나목 대표이사 재직 — 셋 중 하나", () => {
-    // 영위 2006-03-05 ~ 2026-03-05 (7,305일 · 30% = 2,191.5일)
+    // 영위 2006-03-05 ~ 2026-03-04 (7,305일 · 30% = 2,191.5일)
     const long = { managedSince: "2006-03-05" };
     it("1) 영위기간의 30% 이상", () => {
       expect(only({ ...long, ceoFrom: "2006-03-05", ceoTo: "2012-03-04" })).toEqual([]); // 2,192일(퇴임일까지)
@@ -67,7 +67,7 @@ describe("상증령 §68③ 각 호", () => {
       expect(only({ ...long, ceoFrom: "2023-03-06" })).toHaveLength(1);
     });
     it("3) 3년은 역으로 센다 — 상속개시일 직전 3년에 윤일이 있어도 하루 모자라지 않는다", () => {
-      const f = { deathDate: "2025-01-10", managedSince: "1990-01-01", shareHeldSince: "1990-01-01", ceoFrom: "2020-03-01" };
+      const f = { deathDate: "2025-01-09", managedSince: "1990-01-01", shareHeldSince: "1990-01-01", ceoFrom: "2020-03-01" };
       expect(only({ ...f, ceoTo: "2023-02-28" })).toEqual([]);
       expect(only({ ...f, ceoTo: "2023-02-27" })).toHaveLength(1);
       // 소급 5년 구간 밖(2020-01-10 전) 재직은 세지 않는다

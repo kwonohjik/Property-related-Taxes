@@ -101,12 +101,12 @@ describe("4b 안내", () => {
     expect(warned(calcInheritanceTax(at({ mortgageAmount: 10 * E })), "담보채권액을 평가액으로 했습니다")).toBe(false);
   });
 
-  it("재직 5년 — 첫날·퇴임일을 모두 센다 · 상속개시일 당일에 달리면 알린다", () => {
+  it("재직 5년 — 첫날·퇴임일·상속개시일 당일을 모두 센다", () => {
     const ceo = (startDate: string, endDate: string) => deriveFBDecedentCEO([{ startDate, endDate }], "1990-01-01", "2026-06-01");
-    expect(ceo("2016-06-01", "2021-05-31")).toMatchObject({ met: true, fiveYearsDependsOnDeathDay: false });
-    expect(ceo("2021-06-02", "2026-06-01")).toMatchObject({ met: false, fiveYearsDependsOnDeathDay: true });
-    expect(ceo("2016-06-01", "2021-06-01")).toMatchObject({ met: true, fiveYearsDependsOnDeathDay: false });
-    expect(ceo("2016-07-01", "2021-06-29")).toMatchObject({ met: false, fiveYearsDependsOnDeathDay: false });
+    expect(ceo("2016-06-02", "2021-06-01").met).toBe(true);
+    expect(ceo("2016-06-01", "2021-05-31").met).toBe(false); // 10년 창은 2016-06-02부터
+    expect(ceo("2021-06-02", "2026-06-01").met).toBe(true);
+    expect(ceo("2016-07-01", "2021-06-29").met).toBe(false);
   });
 
   it("재직 5년 — 2월 29일 취임은 2월 28일까지 재직해야 찬다(민법 §160③)", () => {
@@ -115,13 +115,13 @@ describe("4b 안내", () => {
     expect(ceo("2021-02-28").satisfiedAlternative).toBe(3);
   });
 
-  it("상속개시일 당일 고지는 계산 결과까지 간다", () => {
+  it("당일까지 센 판정이 계산 입력까지 간다", () => {
     const resolved = resolveFamilyBusinessRequirements(
       { businessType: "corporate", openingDate: "1990-01-01", decedentCEOPeriods: [{ startDate: "2021-06-02", endDate: "2026-06-01" }] } as never,
       undefined,
       "2026-06-01",
     );
-    expect(resolved.ceoFiveYearsDependsOnDeathDay).toBe(true);
+    expect(resolved.resolvedInput.decedentCEORequirementMet).toBe(true);
   });
 
   it("영농 — 농업용 건축물 · 2016.2.5. 전 법인", () => {
