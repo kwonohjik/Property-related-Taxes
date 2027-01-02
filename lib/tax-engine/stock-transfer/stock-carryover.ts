@@ -136,7 +136,7 @@ export function isLotCarryoverApplicable(lot: AcquisitionLot, saleDate: Date): b
  *   lot 자체가 그 증여로 받은 주식이라 엔진이 안다(종목 축은 증여재산에 주식 외가 섞일 수
  *   있어 사용자에게 직접 묻는다).
  *
- * 한도(영 §163의2② 후단)는 **종목 단위**라 여기서 걸지 않는다 — 오케스트레이터의 몫이다.
+ * 한도(영 §163의2② 후단)는 필요경비가 정해진 뒤 증여 건마다 건다 — `stock-carryover-gift-tax-cap.ts`.
  */
 export function accrueLotCarryoverExpense(
   lot: AcquisitionLot,

@@ -165,14 +165,16 @@ describe("ST-28 — 증여 건마다 비교표를 그린다", () => {
     expect(cells(b, "1주당 취득가액")).toEqual(["40,000원", "40,000원"]);
   });
 
-  it("이 건을 적용해 다른 증여 건의 증여세 한도가 줄면 그 행을 보인다", async () => {
+  // 선입선출은 건마다 한도를 구해 음수가 생기지 않는다(결정 Q-23) — 평균단가가 바뀌는 이동평균 시료로 본다
+  it("이동평균 — 이 건을 적용해 다른 증여 건의 증여세 한도가 줄면 그 행을 보인다", async () => {
     const r = await calc(
-      lotsForm([gift("a", 500, "10000", 90_000, { donorGiftTaxAmount: "40000000", donorGiftTaxableValue: "45000000" }), gift("b", 500, "120000", 90_000)], { ...MINOR, perShareTransferPrice: "100000" }),
+      lotsForm([gift("a", 1_000, "10000", 40_000, { donorGiftTaxAmount: "30000000", donorGiftTaxableValue: "40000000" }), gift("b", 1_000, "70000", 40_000)], { ...MINOR, perShareTransferPrice: "50000", costAllocationMethod: "moving_avg" }),
     );
     render(<StockCarryoverComparisonCard detail={r.carryoverDetail!} />);
     const [a, b] = screen.getAllByTestId("carryover-unit");
-    expect(cells(a, "증여세 상당액 산입 (①3호)")).toEqual(["40,000,000원", "0원"]);
-    expect(cells(b, "다른 증여 건의 증여세 상당액 한도가 줄어듦")).toEqual(["-5,000,000원", "0원"]);
+    expect(cells(a, "증여세 상당액 산입 (①3호)")).toEqual(["25,000,000원", "0원"]); // 50,000,000 − 평균 25,000 × 1,000주
+    expect(cells(b, "다른 증여 건의 증여세 상당액 한도가 줄어듦")).toEqual(["-15,000,000원", "0원"]);
+    expect(within(a).getByTestId("carryover-gift-tax-cap").textContent).toContain("취득가액(이동평균 단가) 25,000,000 = 25,000,000");
     expect(b.textContent).not.toContain("증여세 상당액 산입");
   });
 
@@ -191,6 +193,98 @@ describe("ST-28 — 증여 건마다 비교표를 그린다", () => {
     expect(a.textContent).not.toContain("이번 양도");
     expect(b.textContent).toContain("증여 1,000주(자본조정 뒤 기준) (이번 양도 500주)");
     expect(cells(b, "1주당 취득가액")).toEqual(["10,000원", "20,000원"]);
+  });
+});
+
+describe("Q-23 — 증여 건별 증여세 상당액 한도", () => {
+  const TAX = { donorGiftTaxAmount: "8000000", donorGiftTaxableValue: "60000000" };
+  const form = (donor: string, actualExpenses = "0", valuation = 60_000, tax: Partial<AcquisitionLotForm> = TAX) =>
+    lotsForm([gift("g", 1_000, donor, valuation, tax), buy("b", "2024-01-02", 1_000, 20_000)], { ...MINOR, perShareTransferPrice: "50000", actualExpenses });
+  const formula = () => screen.getByTestId("carryover-gift-tax-cap").textContent;
+  const note = () => screen.queryByTestId("carryover-gift-tax-cap-note");
+
+  it("한도에 걸리고 공통 필요경비를 나눴으면 산식과 「확인 필요」를 보인다 — 5,100,000", async () => {
+    const r = await calc(form("45000", "4000000"));
+    expect(r.finalTax).toBe(5_100_000);
+    render(<StockCarryoverComparisonCard detail={r.carryoverDetail!} />);
+    expect(formula()).toContain("증여세 상당액 한도 = 양도가액 50,000,000 − 취득가액 45,000,000 − 나눈 공통 필요경비 2,000,000 = 3,000,000");
+    expect(formula()).toContain("증여 건의 증여세 상당액 8,000,000원 중 3,000,000원을 필요경비에 넣었습니다.");
+    expect(formula()).not.toContain("자본적지출");
+    expect(note()!.textContent).toContain("확인 필요: 증여세 상당액의 한도를 증여 건마다 구하면서");
+    expect(note()!.textContent).toContain("소득세법 시행령 §163의2②");
+  });
+  it("한도에 여유가 있으면 둘 다 없다 — 9,100,000", async () => {
+    const r = await calc(form("20000", "4000000"));
+    expect(r.finalTax).toBe(9_100_000);
+    render(<StockCarryoverComparisonCard detail={r.carryoverDetail!} />);
+    expect(screen.queryByTestId("carryover-gift-tax-cap")).toBeNull();
+    expect(note()).toBeNull();
+  });
+  it("양도차익이 없으면 넣지 않았다고 적는다", async () => {
+    const r = await calc(form("55000"));
+    render(<StockCarryoverComparisonCard detail={r.carryoverDetail!} />);
+    expect(formula()).toContain("= -5,000,000 (0보다 작으므로 한도는 0)");
+    expect(formula()).toContain("양도차익이 없어 증여세 상당액을 필요경비에 넣지 않았습니다.");
+    expect(note()).toBeNull();
+  });
+  it("적용하지 않은 건은 「적용하면」으로 적는다", async () => {
+    const r = await calc(form("41000", "4000000", 40_000, { ...TAX, donorGiftTaxableValue: "40000000" }));
+    expect(r.carryoverDetail!.outcome).toBe("excluded");
+    render(<StockCarryoverComparisonCard detail={r.carryoverDetail!} />);
+    expect(formula()).toContain("이월과세를 적용하면 증여 건의 증여세 상당액 8,000,000원 중 7,000,000원을 필요경비에 넣습니다.");
+    expect(note()).toBeTruthy();
+  });
+  describe("이동평균 · 증여 두 건 — 표의 산입액은 그 건의 산입액이다", () => {
+    const INCREASED = "다른 증여 건의 한도가 늘어 더 산입한 증여세 상당액 (①3호)";
+    const two = (b: Partial<AcquisitionLotForm> = { donorGiftTaxAmount: "5000000", donorGiftTaxableValue: "60000000" }) =>
+      calc(
+        lotsForm([gift("a", 1_000, "20000", 60_000, { donorGiftTaxAmount: "25000000", donorGiftTaxableValue: "60000000" }), gift("b", 1_000, "40000", 60_000, b)], {
+          ...MINOR,
+          perShareTransferPrice: "50000",
+          costAllocationMethod: "moving_avg",
+        }),
+      );
+    it("20,000,000 + 5,000,000 = 25,000,000 — 다른 건이 움직인 금액은 따로 보인다", async () => {
+      const r = await two();
+      expect(r.finalTax).toBe(2_500_000);
+      expect(r.carryoverDetail!.giftTaxIncluded).toBe(25_000_000);
+      render(<StockCarryoverComparisonCard detail={r.carryoverDetail!} />);
+      const [a, b] = screen.getAllByTestId("carryover-unit");
+      expect(cells(a, "증여세 상당액 산입 (①3호)")).toEqual(["20,000,000원", "0원"]);
+      expect(cells(a, INCREASED)).toEqual(["5,000,000원", "0원"]);
+      expect(within(a).getByTestId("carryover-gift-tax-cap").textContent).toContain("25,000,000원 중 20,000,000원을 필요경비에 넣었습니다.");
+      expect(cells(b, "증여세 상당액 산입 (①3호)")).toEqual(["5,000,000원", "0원"]);
+      expect(cells(b, INCREASED)).toEqual(["10,000,000원", "0원"]);
+    });
+    it("증여세가 없는 건은 다른 건이 움직인 금액만 보인다", async () => {
+      render(<StockCarryoverComparisonCard detail={(await two({})).carryoverDetail!} />);
+      const b = screen.getAllByTestId("carryover-unit")[1];
+      expect(b.textContent).not.toContain("증여세 상당액 산입 (①3호)");
+      expect(cells(b, INCREASED)).toEqual(["10,000,000원", "0원"]);
+    });
+    it("한도 값이 없는 옛 결과는 종전 값 그대로다", async () => {
+      const { giftTaxCaps: _c, units, ...old } = (await two()).carryoverDetail!;
+      render(<StockCarryoverComparisonCard detail={{ ...old, units: units!.map(({ giftTaxCap: _g, ...u }) => u) }} />);
+      expect(screen.getAllByTestId("carryover-unit").map((u) => cells(u, "증여세 상당액 산입 (①3호)")[0])).toEqual(["25,000,000원", "15,000,000원"]);
+      expect(text()).not.toContain(INCREASED);
+    });
+  });
+  it.each([
+    ["shares", "필요경비를 양도 주식수 비율로 나눴습니다"],
+    ["shares_and_sale", "의제취득일 전 매수 건의 몫은 양도 주식수 비율로, 증여 건의 몫은 양도가액 비율로 나눴습니다"],
+    [undefined, "필요경비를 양도가액 비율로 나눴습니다"],
+  ] as const)("「확인 필요」에 나눈 기준을 적는다 — %s", async (apportionBasis, expected) => {
+    const d = (await calc(form("45000", "4000000"))).carryoverDetail!;
+    const units = d.units!.map((u) => ({ ...u, giftTaxCap: { ...u.giftTaxCap!, apportionBasis } }));
+    render(<StockCarryoverComparisonCard detail={{ ...d, units }} />);
+    expect(note()!.textContent).toContain(expected);
+  });
+  it("한도 값이 없는 옛 결과는 종전 표만 그린다", async () => {
+    const { giftTaxCaps: _c, units, ...old } = (await calc(form("45000", "4000000"))).carryoverDetail!;
+    render(<StockCarryoverComparisonCard detail={{ ...old, units: units!.map(({ giftTaxCap: _g, ...u }) => u) }} />);
+    expect(cells(document.body, "증여세 상당액 산입 (①3호)")).toEqual(["3,000,000원", "0원"]);
+    expect(screen.queryByTestId("carryover-gift-tax-cap")).toBeNull();
+    expect(note()).toBeNull();
   });
 });
 
