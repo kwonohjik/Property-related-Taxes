@@ -10,7 +10,7 @@
  */
 import { applyRate, calculateHoldingPeriod } from "./tax-utils";
 import { table1RateAt } from "./data/lthd-table1-era";
-import { NBL_LTHD_EXCLUSION_LIFTED, isNblLthdExclusionEra, usesNbl2016LthdAnchor } from "./data/lthd-non-business-land-era";
+import { NBL_LTHD_EXCLUSION_LIFTED, isNblLthdExclusionEra, usesNbl2016LthdAnchor, nblLthdExclusionReasonOf } from "./data/lthd-non-business-land-era";
 import { LTHD_EXCLUSION_LABEL } from "./legal-codes/transfer-house";
 import { partialNblIncome } from "./transfer-tax-split-part-seeds";
 import type { NblPartLthdDetail } from "./types/transfer-result.types";
@@ -64,7 +64,7 @@ export function resolveParcelLthd(a: {
   const nblYears = anchoredTo2016 ? yearsFrom(new Date(NBL_LTHD_EXCLUSION_LIFTED)) : holdingYears;
   const nblRate = excluded ? 0 : rateFor(nblYears);
   const nblReason = excluded
-    ? LTHD_EXCLUSION_LABEL.non_business_land_pre_2016
+    ? LTHD_EXCLUSION_LABEL[nblLthdExclusionReasonOf(transferDate)]
     : `비사업용 토지 — 보유기간 ${NBL_LTHD_EXCLUSION_LIFTED} 기산 (구 「소득세법」 §95④ 단서)`;
 
   if (ratio >= 1) {
@@ -115,7 +115,7 @@ export function sumParcelNblParts(parcels: readonly ParcelLthd[], transferDate: 
   const totalNet = nbNet + businessGain - businessDeduction;
   return {
     nonBusinessGain, businessGain, nonBusinessDeduction, businessDeduction,
-    ...(isNblLthdExclusionEra(transferDate) ? { nonBusinessExclusionReason: "non_business_land_pre_2016" as const } : {}),
+    ...(isNblLthdExclusionEra(transferDate) ? { nonBusinessExclusionReason: nblLthdExclusionReasonOf(transferDate) } : {}),
     nonBusinessAnchoredTo2016: parts.some((p) => p.anchoredTo2016),
     // 차손 필지 때문에 «그 밖의 파트»가 차손이면 비사업용 파트에서 공제된다(「소득세법」 §102②) — 남은 소득은 전부 비사업용 파트다.
     ...(totalNet > 0 && nbNet >= 0 ? { netShare: { numerator: Math.min(nbNet, totalNet), denominator: totalNet } } : {}),

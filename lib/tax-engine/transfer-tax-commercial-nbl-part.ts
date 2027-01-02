@@ -27,6 +27,7 @@
  * 건물분·사업용 토지분에도 걸린다(V5-G1). 파트별 장특 연혁은 R15가 단일 leaf로 정한다. 2016.1.1. 이후 양도분은 표1을 모든 파트에
  * 같은 율로 적용하므로 이 몫 계산이 파트별 계산과 같다(절사 ±수 원).
  */
+import { nblSurchargeText } from "./data/nbl-surcharge-rate-history";
 import { TaxCalculationError, TaxErrorCode } from "./tax-errors";
 import { NBL, TRANSFER } from "./legal-codes";
 import { toAreaMicro } from "./area-limit";
@@ -105,7 +106,7 @@ export function resolveCommercialNblPart(args: {
     throw new TaxCalculationError(
       TaxErrorCode.INVALID_INPUT,
       "상업용건물 부수토지 판정: 초과분이 있으면 해당 호의 취득 당시·양도 당시 토지·건물 기준시가 4값이 필요합니다 " +
-        "(토지분 양도차익에만 +10%p를 적용하려면 토지·건물 가액을 나눠야 합니다 — 소득세법 §100②, 영 §166⑥). 자동 안분하지 않습니다.",
+        `(토지분 양도차익에만 ${nblSurchargeText(effectiveInput.transferDate)}를 적용하려면 토지·건물 가액을 나눠야 합니다 — 소득세법 §100②, 영 §166⑥). 자동 안분하지 않습니다.`,
     );
   }
   const stdPositive = (land: number, building: number) => land >= 0 && building >= 0 && land + building > 0;
@@ -177,7 +178,7 @@ export function resolveCommercialNblPart(args: {
       `건물분 ${buildingGain.toLocaleString("ko-KR")} · 초과 면적 비율 ${excess100}/${total100} → 비사업용 파트 ${nonBusinessGain.toLocaleString("ko-KR")}` +
       (applied
         ? partial
-          ? ` (자산 양도차익 ${totalGain.toLocaleString("ko-KR")}의 ${((nonBusinessGain / totalGain) * 100).toFixed(2)}%에만 §104①8호 +10%p)`
+          ? ` (자산 양도차익 ${totalGain.toLocaleString("ko-KR")}의 ${((nonBusinessGain / totalGain) * 100).toFixed(2)}%에만 §104①8호 ${nblSurchargeText(effectiveInput.transferDate)})`
           : " (자산 양도차익 전부가 비사업용 파트)"
         : " — 비사업용 파트에 양도소득이 없어 중과하지 않음"),
     amount: nonBusinessGain,

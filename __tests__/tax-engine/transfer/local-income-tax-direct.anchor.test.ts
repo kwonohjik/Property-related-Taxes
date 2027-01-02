@@ -122,7 +122,8 @@ describe("단건 — 국세 가산율만 바뀌면 지방소득세는 그대로�
     check(calculateTransferTax(i, rates), withRelief(() => calculateTransferTax(i, rates)));
   });
   it("한 필지 중 일부만 비사업용", () => {
-    const i = land({ acquisitionDate: D("2015-01-01"), transferPrice: 900_000_000, nonBusinessLandAreaRatio: 0.7 });
+    // 2028.1.1. 이후 국세 가산율은 코드의 양도일 표가 정한다 — 세율표 주입으로 갈리는 2027년 양도로 잰다
+    const i = land({ transferDate: D("2027-06-01"), acquisitionDate: D("2015-01-01"), transferPrice: 900_000_000, nonBusinessLandAreaRatio: 0.7 });
     check(calculateTransferTax(i, rates), calculateTransferTax(i, nbl28));
   });
   it("보유 1~2년 비사업용 2억 — 국세는 8호(+20%p), 지방은 단기세율이 이긴다: 96,060,000 / 8,000,000", () => {
@@ -143,7 +144,7 @@ describe("단건 — 국세 가산율만 바뀌면 지방소득세는 그대로�
     const parcel = (id: string, price: number) => ({
       id, acquisitionDate: D("2015-01-01"), acquisitionMethod: "actual" as const, acquisitionPrice: price, acquisitionArea: 100, transferArea: 100, isUnregistered: false,
     });
-    const i = land({ transferPrice: 500_000_000, acquisitionDate: D("2015-01-01"), parcels: [parcel("a", 50_000_000), parcel("b", 60_000_000)] } as Partial<TransferTaxInput>);
+    const i = land({ transferDate: D("2027-06-01"), transferPrice: 500_000_000, acquisitionDate: D("2015-01-01"), parcels: [parcel("a", 50_000_000), parcel("b", 60_000_000)] } as Partial<TransferTaxInput>);
     check(calculateTransferTax(i, rates), calculateTransferTax(i, nbl28));
   });
   it("§155⑳ 거주주택 특례 + 배율 초과 부수토지", () => {
@@ -230,10 +231,11 @@ describe("국세가 파트를 합치거나 버려도 지방은 지방 가산율�
 
   // SR1225-27(Q-13) — 중과 주택의 배율 초과 토지분에 장기보유특별공제 표1(14년 28% · 205,000,000 × 28% = 57,400,000)을 준다.
   //   종전(초과분 공제 0) 34,802,000 · 39,727,000 → 32,054,000 · 37,168,600. 두 계산이 같은 값이라는 이 묶음의 단언은 그대로다.
-  it("2028년 비사업용 +20%p = 2주택 +20%p로 국세 세율이 같아져도 지방은 32,054,000", () => {
+  // 2028.1.1. 이후는 초과분 공제 배제(§95④3호) — 지방: 주택 4억9,250만 × 60% − 25,940,000 = 269,560,000 + 초과 2억500만 × 38% − 19,940,000 + 2억500만 × 10% = 78,460,000 → 합의 10%
+  it("2028년 비사업용 +20%p = 2주택 +20%p로 국세 세율이 같아져도 지방은 34,802,000", () => {
     const i = excess({ transferDate: D("2028-06-01") });
-    expect(calculateTransferTax(i, rates).localIncomeTax).toBe(32_054_000);
-    expect(calculateTransferTax(i, nbl28).localIncomeTax).toBe(32_054_000);
+    expect(calculateTransferTax(i, rates).localIncomeTax).toBe(34_802_000);
+    expect(calculateTransferTax(i, nbl28).localIncomeTax).toBe(34_802_000);
   });
   it("2027년 3주택 완화 +10%p = 비사업용 +10%p로 국세 세율이 같아져도 지방은 37,168,600", () => {
     const i = excess({ householdHousingCount: 3 });

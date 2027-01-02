@@ -557,7 +557,7 @@ export function OtherAssetBlock({ form, onChange, activeClientId }: OtherAssetBl
       </div>
 
       {/*
-        §104①9호 — 비사업용 토지 과다소유법인 주식 (세율만 기본세율 + 10%p)
+        §104①9호 — 비사업용 토지 과다소유법인 주식 (세율만 기본세율 + 10%p, 2028.1.1. 이후 양도는 + 20%p)
         시행령 §167의7이 「§94①4호 **다목 또는 라목**」을 대상으로 하므로 두 토글 **바깥**에 둔다.
         분류(다목/라목)와 독립된 축이라 amber로 구분한다.
       */}
@@ -566,7 +566,7 @@ export function OtherAssetBlock({ form, onChange, activeClientId }: OtherAssetBl
           <ToneCard tone="amber" title="§104①9호 — 비사업용 토지 과다소유법인 여부">
             <FieldCard
               label="자산총액 중 비사업용토지 가액 비율"
-              hint="법인 재무제표 기준. 비사업용토지는 「법인세법」 §55조의2②에 따른다(소득세법 §104의3이 아님). 50% 이상이면 세율이 기본세율 + 10%p로 적용된다. 모르면 비워두세요 — 미해당으로 계산된다."
+              hint="법인 재무제표 기준. 비사업용토지는 「법인세법」 §55조의2②에 따른다(소득세법 §104의3이 아님). 50% 이상이면 세율이 기본세율 + 10%p(2028.1.1. 이후 양도는 + 20%p)로 적용된다. 모르면 비워두세요 — 미해당으로 계산된다."
               unit="%"
               trailing={
                 <div className="flex flex-wrap gap-1">

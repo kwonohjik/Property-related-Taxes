@@ -87,12 +87,13 @@ describe("N2-1 국외주식 단건", () => {
 });
 
 describe("N2-2 기타자산 주식", () => {
-  it("2026-12-31 없음 · 2027-12-31 자기주식 + 재입국 · 2028-01-01 기업승계 추가, 세액 불변", async () => {
+  it("2026-12-31 없음 · 2027-12-31 자기주식 + 재입국 · 2028-01-01 기업승계 추가 · 9호 +20%p", async () => {
     const [y26, y27, y28] = [await calc(unlisted("2026-12-31", NBL_CORP)), await calc(unlisted("2027-12-31", NBL_CORP)), await calc(unlisted("2028-01-01", NBL_CORP))];
     expect("lawChangeNotices" in y26).toBe(false);
     expect(ids(y27)).toEqual(["treasury_stock_other_asset", "exit_tax_reentry"]);
-    expect(ids(y28)).toEqual(["treasury_stock_other_asset", "exit_tax_reentry", "business_succession", "non_business_land"]);
-    expect([y28.calculatedTax, y27.calculatedTax]).toEqual([y26.calculatedTax, y26.calculatedTax]);
+    expect(ids(y28)).toEqual(["treasury_stock_other_asset", "exit_tax_reentry", "business_succession"]);
+    // 과세표준 3억9,750만 × 60% − 25,940,000 = 212,560,000(2028)
+    expect([y28.calculatedTax, y27.calculatedTax]).toEqual([212_560_000, y26.calculatedTax]);
   });
   it("1호 세율 기타자산도 같다(비사업용 고지 없음)", async () => {
     const r = await calc(unlisted("2028-01-01", GEN_CORP));

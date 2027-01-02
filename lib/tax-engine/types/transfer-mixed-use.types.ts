@@ -1106,6 +1106,8 @@ export interface MixedUseCommercialPart {
 
 /** 비사업용토지 부분 계산 결과 (배율초과 면적이 있을 때만 생성) */
 export interface MixedUseNonBusinessLandPart {
+  /** [echo] 2028.1.1. 이후 §95④3호로 공제를 배제했다 */
+  lthdExcluded2028?: true;
   /** 초과 면적 (㎡) */
   excessArea: number;
   /** 적용 배율 */

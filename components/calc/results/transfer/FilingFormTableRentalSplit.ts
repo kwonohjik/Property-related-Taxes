@@ -78,7 +78,7 @@ export function rentalSplitTwoColFinancials(
     setNote(
       "ltDeduction",
       "land",
-      `기준면적 이내 토지분 ${f(sp.land.longTermDeduction)} + 배율 초과 부수토지분 ${f(nb.longTermDeduction)} (표1 — 토지 보유 ${nb.holdingYears}년, 공제율 ${Math.round(nb.longTermRate * 100)}%)`,
+      `기준면적 이내 토지분 ${f(sp.land.longTermDeduction)} + 배율 초과 부수토지분 ${f(nb.longTermDeduction)} ${nb.lthdExcluded2028 ? "(배제 — 「소득세법」 §95④3호)" : `(표1 — 토지 보유 ${nb.holdingYears}년, 공제율 ${Math.round(nb.longTermRate * 100)}%)`}`,
     );
   }
 }

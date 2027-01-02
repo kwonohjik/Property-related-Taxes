@@ -18,6 +18,7 @@
  *  - 한도 미리보기가 읽는 `gbBuildingFootprintArea`·`gbLandArea`의 입력 칸이 바로 위에 있다.
  */
 
+import { nblSurchargeText } from "@/lib/tax-engine/data/nbl-surcharge-rate-history";
 import { useMemo } from "react";
 import type { AssetForm } from "@/lib/stores/calc-wizard-store";
 import { FieldCard } from "@/components/calc/inputs/FieldCard";
@@ -84,7 +85,7 @@ export function GeneralBuildingNblSection({ asset, onChange, transferDate }: Pro
           </div>
           <p className="text-caption text-rose-700 dark:text-rose-400">
             부수토지 한도 = <strong>건축물 바닥면적</strong>(각 층 중 최대, 지하 포함) × 용도지역 배율.
-            초과분에만 +10%p 중과.
+            초과분에만 {nblSurchargeText(transferDate)} 중과.
           </p>
 
           {/* §101① 단서 — 배율 무관 전체 NBL. 무허가 신축뿐 아니라 불법 용도변경도 포함(해석례 25-0823) */}

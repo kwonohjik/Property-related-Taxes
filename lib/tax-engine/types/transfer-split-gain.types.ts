@@ -173,6 +173,8 @@ export interface SplitCarryoverEventEcho {
 
 /** 토지/건물 분리 계산 결과 */
 export interface SplitPartResult {
+  /** [echo] 토지 파트 과세 양도차익 중 2028.1.1. 이후 §95④3호로 공제에서 뺀 비사업용 몫 — 일부만 비사업용인 분리 자산 */
+  nblExcludedGain?: number;
   transferPrice: number;
   acquisitionPrice: number;
   /** 영 §163⑨ 단서 비교 결과 — 비교가 적용된 파트만(토지 = 1호 · 건물 = 2호, 구 결과·단서 밖은 생략) */
@@ -363,6 +365,8 @@ export interface SplitNonBusinessLandPart {
   /** 장기보유특별공제율 (표1) */
   longTermRate: number;
   longTermDeduction: number;
+  /** [echo] 2028.1.1. 이후 §95④3호로 공제를 배제했다 — 표시 문구가 「표1」 대신 배제를 말한다 */
+  lthdExcluded2028?: true;
   /**
    * NBL2611-C4(R16) — 배율을 넘는 면적이지만 영 §168의14③3호(공익수용 무조건 의제) 또는 ①(유예기간)으로 **비사업용 토지로 보지 않는** 초과분.
    * 초과분은 비과세 범위(영 §154⑦)가 아니라서 여전히 이 파트로 떼어 과세하되, 세율 판정은 비사업용(+10%p)이 아니라 일반 토지다. 없으면 비사업용 토지.

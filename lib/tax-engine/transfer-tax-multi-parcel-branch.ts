@@ -31,7 +31,7 @@ import { buildParcelRateParts } from "./transfer-tax-parcel-rate-parts";
 import { parcelRatesDiffer } from "./transfer-tax-parcel-rate-parts";
 import { parcelRateBasisText } from "./transfer-tax-parcel-rate-parts";
 import { withNblPartNetShare } from "./transfer-tax-lthd-nbl-part";
-import { isNblLthdExclusionEra } from "./data/lthd-non-business-land-era";
+import { isNblLthdExclusionEra, nblLthdExclusionReasonOf } from "./data/lthd-non-business-land-era";
 import { calcReductions } from "./transfer-tax-reductions-calc";
 import { buildParcelReductionParts } from "./transfer-tax-parcel-reduction-parts";
 import { parcelReductionNotices } from "./transfer-tax-parcel-reduction-parts";
@@ -445,7 +445,7 @@ export function handleMultiParcelBranch(
     // 파트별 장특이 갈린 자산의 «장특 차감 후» 비사업용 몫 — 집계가 같은 몫으로 소득을 나눈다.
     ...(mpResult.nblPartLthd ? { nblPartLthd: mpResult.nblPartLthd } : {}),
     ...(effectiveInput.isNonBusinessLand && !hasPartialNonBusinessLand(effectiveInput) && !effectiveInput.isUnregistered && isNblLthdExclusionEra(effectiveInput.transferDate)
-      ? { lthdExclusionReason: "non_business_land_pre_2016" as const }
+      ? { lthdExclusionReason: nblLthdExclusionReasonOf(effectiveInput.transferDate) }
       : {}),
     ...(nonBusinessLandJudgment ? { nonBusinessLandJudgmentDetail: nonBusinessLandJudgment } : {}),
     ...(multiHouseSurchargeResult

@@ -65,6 +65,27 @@ export const TRANSFER_AMENDMENT_2027_ADDITIONS: VerificationRule[] = [
     keywordMode: "ALL",
   },
   {
+    id: "TRANSFER_AMENDMENT_2027.LTHD_EXCLUSION_NBL",
+    citation: "소득세법 §95 ④3호",
+    basis: "announced",
+    announcedMst: INCOME_TAX_ACT_22151,
+    keywords: ["제2항 및 제3항을 적용하지 아니한다", "제104조의3에 따른 비사업용 토지"],
+    keywordMode: "ALL",
+  },
+  {
+    // 지정지역 비사업용 토지 추가 가산 — 현행 규정(계산 미반영 고지의 근거)
+    id: "TRANSFER_AMENDMENT_2027.DESIGNATED_AREA_NBL_RATE",
+    citation: "소득세법 §104 ④3호",
+    keywords: ["제104조의2제2항에 따른 지정지역에 있는 부동산으로서 제104조의3에 따른 비사업용 토지"],
+    keywordMode: "ALL",
+  },
+  {
+    id: "TRANSFER_AMENDMENT_2027.LOCAL_DESIGNATED_AREA_NBL_RATE",
+    citation: "지방세법 §103의3 ⑤3호",
+    keywords: ["지정지역에 있는 부동산으로서 같은 법 제104조의3에 따른 비사업용 토지", "1천분의 10을 더한 세율"],
+    keywordMode: "ALL",
+  },
+  {
     id: "TRANSFER_AMENDMENT_2027.HOLDING_PERIOD",
     citation: "소득세법 §95 ⑩",
     basis: "announced",

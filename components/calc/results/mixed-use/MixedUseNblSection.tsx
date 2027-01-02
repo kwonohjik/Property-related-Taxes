@@ -6,6 +6,7 @@
  * `MixedUseCalculationSections.tsx`에서 분리 (800줄 정책 — 겸용 × 부담부증여 배선으로 735줄이 되어 열린 김에 분리).
  * 동작 무변경 — 순수 이동이다.
  */
+import { isNbl2028Era, nblSurchargeText } from "@/lib/tax-engine/data/nbl-surcharge-rate-history";
 import type { MixedUseGainBreakdown } from "@/lib/tax-engine/types/transfer-mixed-use.types";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { lthdExclusionLabel } from "@/lib/tax-engine/legal-codes/transfer-house";
@@ -52,6 +53,8 @@ export function MixedUseNblSection({ nb, landTransferGain, nonBusinessTransferRa
   // R-c02-06 — 배율 구분은 영 §168의12 각 호·목 그대로 적는다. 엔진(`getHousingMultiplier`)과 같은 상수·같은 변환으로 양도일을 가른다.
   const trnDate = toOptionalDate(transferDate);
   const preSplit = trnDate !== undefined && trnDate < HOUSING_MULTIPLIER_SPLIT_EFFECTIVE_DATE;
+  // 2028.1.1. 이후 비사업용 토지 — §95④3호 배제(비사업용으로 보지 않는 초과분은 유지).
+  const lthdExcluded2028 = isNbl2028Era(transferDate) && !nb.deemedBusiness;
   return (
     <ResultSection
       title={site ? "④ 비사업용토지 (부수토지 기준면적 초과)" : "④ 비사업용토지 (주택부수토지 배율초과)"}
@@ -143,9 +146,15 @@ export function MixedUseNblSection({ nb, landTransferGain, nonBusinessTransferRa
         }
       />
       <Row
-        label={unregistered ? "장기보유공제 (배제)" : `장기보유공제 (표1, ${fmtPct(nb.longTermDeductionRate)})`}
+        label={unregistered || lthdExcluded2028 ? "장기보유공제 (배제)" : `장기보유공제 (표1, ${fmtPct(nb.longTermDeductionRate)})`}
         value={`△ ${fmt(nb.longTermDeductionAmount)}`}
-        formula={unregistered ? lthdExclusionLabel("unregistered", transferDate) : "토지 보유연수×2% (최대 30%)"}
+        formula={
+          unregistered
+            ? lthdExclusionLabel("unregistered", transferDate)
+            : lthdExcluded2028
+              ? lthdExclusionLabel("non_business_land_2028", transferDate)
+              : "토지 보유연수×2% (최대 30%)"
+        }
       />
       <DivRow />
       <Row
@@ -164,13 +173,13 @@ export function MixedUseNblSection({ nb, landTransferGain, nonBusinessTransferRa
       {nb.deemedBusiness && (
         <ToneCard tone="amber" bodyClassName="space-y-1">
           <p data-testid="mixed-nbl-deemed-business">
-            {nb.deemedBusiness.detail} — 비사업용 토지로 보지 않아 +10%p 가산을 적용하지 않았습니다 ({nb.deemedBusiness.legalBasis}). 배율 초과분은 비과세 범위가 아니라 과세 대상입니다.
+            {nb.deemedBusiness.detail} — 비사업용 토지로 보지 않아 {nblSurchargeText(transferDate)} 가산을 적용하지 않았습니다 ({nb.deemedBusiness.legalBasis}). 배율 초과분은 비과세 범위가 아니라 과세 대상입니다.
           </p>
         </ToneCard>
       )}
       {nb.surchargeExcludedBy && (
         <ToneCard tone="amber" bodyClassName="space-y-1">
-          <p data-testid="mixed-nbl-surcharge-excluded">{nblExclusionBannerText(nb.surchargeExcludedBy)}</p>
+          <p data-testid="mixed-nbl-surcharge-excluded">{nblExclusionBannerText(nb.surchargeExcludedBy, lthdExcluded2028, undefined, isNbl2028Era(transferDate))}</p>
         </ToneCard>
       )}
     </ResultSection>

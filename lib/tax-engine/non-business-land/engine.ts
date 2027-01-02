@@ -34,6 +34,7 @@ import { checkIncorporationGrace } from "./period-criteria";
 import { computeResidenceMatchSummary } from "./residence";
 import { applyCoOwnershipRatio } from "./co-ownership";
 import { isNblLthdExclusionEra } from "../data/lthd-non-business-land-era";
+import { nblSurchargeRateFor } from "../data/nbl-surcharge-rate-history";
 
 /**
  * 메인 진입점 — 기존 v1 시그니처 호환.
@@ -382,7 +383,7 @@ function assemble(args: AssembleArgs): NonBusinessLandJudgment {
     ...(categoryResult?.revenueParcelDetail ? { revenueParcelDetail: categoryResult.revenueParcelDetail } : {}),
     surcharge: {
       surchargeType: "non_business_land",
-      additionalRate: isNonBusinessLand ? 0.10 : 0,
+      additionalRate: isNonBusinessLand ? nblSurchargeRateFor(input.transferDate) : 0,
       // 부분 면적안분(목장 §168의10③·기타토지 §168의11①·복합용도 §168의11⑥·연접 다필지 §168의11⑤·바닥면적 외 §101①2호나목) — 면적안분 산출 시 그 비율, 없으면 전량(1)
       nonBusinessAreaRatio: isNonBusinessLand ? (categoryResult?.areaProportioning?.nonBusinessRatio ?? 1) : 0,
       /**

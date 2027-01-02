@@ -11,13 +11,15 @@
  * 어느 쪽도 정면 해석례를 확보하지 못했다 — 해석례 확보가 착수 조건이다(리뷰 Q-8 (가)). 그래서 계산은 그대로 두고 «확인 필요»만 낸다.
  */
 
+import { isNbl2028Era } from "./data/nbl-surcharge-rate-history";
+
 /** BX04 — 상가 부수토지가 있는 단서(분리) 경로. 정착면적은 건축면적이라 지방세법 시행령 제101조의 「바닥면적」과 같다고 보면 안 된다(서면-2018-부동산-3849는 정착면적 = 건축면적). */
-export function mixedCommercialLandUnjudgedNotice(commercialLandArea: number): string | undefined {
+export function mixedCommercialLandUnjudgedNotice(commercialLandArea: number, transferDate?: Date): string | undefined {
   if (!(commercialLandArea > 0)) return undefined;
   return (
     `상가 부수토지(${commercialLandArea}㎡)는 비사업용 토지 기준면적을 판정하지 않습니다 — 「소득세법」 제104조의3 제1항 제4호 나목은 별도합산과세대상 토지를 제외하며, ` +
     "건축물 부속토지의 그 범위는 「지방세법 시행령」 제101조 제1항 제2호·제2항(건축물의 바닥면적 × 용도지역별 적용배율)입니다. " +
-    "범위를 넘는 부분이 있으면 비사업용 토지(+10%p 가산)가 될 수 있으나 이 계산은 그 부분을 가르지 않았습니다(확인 필요). 이 판정에는 정착면적이 아닌 건축물의 바닥면적이 필요합니다."
+    `범위를 넘는 부분이 있으면 비사업용 토지(${isNbl2028Era(transferDate) ? "+20%p" : "+10%p"} 가산)가 될 수 있으나 이 계산은 그 부분을 가르지 않았습니다(확인 필요). 이 판정에는 정착면적이 아닌 건축물의 바닥면적이 필요합니다.`
   );
 }
 

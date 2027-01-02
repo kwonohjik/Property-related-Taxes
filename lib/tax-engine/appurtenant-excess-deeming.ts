@@ -19,6 +19,7 @@ import { DEFAULT_NON_BUSINESS_LAND_RULES } from "./non-business-land/types";
 import { resolveRateBasis } from "./transfer-rate-holding-basis";
 import { NBL } from "./legal-codes/transfer-nbl";
 import { isNblLthdExclusionEra } from "./data/lthd-non-business-land-era";
+import { nblSurchargeText } from "./data/nbl-surcharge-rate-history";
 import {
   NBL_EXPROPRIATION_CARRYOVER_BASIS_NOTICE,
   NBL_EXPROPRIATION_NOTICE_DATE_MISSING_NOTICE,
@@ -130,7 +131,7 @@ export function housingExcessDeemNotices(input: HousingFacts, excessExists: bool
   if (exp?.status === "notice_missing") out.push(NBL_EXPROPRIATION_NOTICE_DATE_MISSING_NOTICE);
   const deemed = housingExcessDeemedBusiness(input);
   if (deemed) {
-    out.push(`${deemed.detail} → 비사업용 토지로 보지 않아 +10%p 가산${isNblLthdExclusionEra(input.transferDate) ? "·장기보유특별공제 배제를" : "을"} 적용하지 않았습니다 (${deemed.legalBasis}). 배율 초과분은 비과세 범위가 아니라 과세 대상입니다.`);
+    out.push(`${deemed.detail} → 비사업용 토지로 보지 않아 ${nblSurchargeText(input.transferDate)} 가산${isNblLthdExclusionEra(input.transferDate) ? "·장기보유특별공제 배제를" : "을"} 적용하지 않았습니다 (${deemed.legalBasis}). 배율 초과분은 비과세 범위가 아니라 과세 대상입니다.`);
   } else {
     const grace = housingExcessGraceOutcome(input);
     if (grace && !grace.meets) out.push(`배율 초과분에 입력한 유예기간 ${grace.graceDays}일을 사업용으로 보아도 기간기준을 충족하지 못해 비사업용으로 판정했습니다 (${NBL.UNAVOIDABLE_PERIOD}).`);
@@ -149,10 +150,10 @@ export function commercialExcessExpropriationDeem(input: HousingFacts): { deem: 
 }
 
 /** 건물 부속토지 초과분 의제 고지 — 수용인데 고시일이 없으면 확인 필요, 의제가 성립해 초과분을 사업용으로 보았으면 그 근거. */
-export function buildingExcessDeemNotices(outcome: ExpropriationDeemOutcome | undefined, suppressedArea: number | undefined): string[] {
+export function buildingExcessDeemNotices(outcome: ExpropriationDeemOutcome | undefined, suppressedArea: number | undefined, transferDate: Date): string[] {
   if (outcome?.status === "notice_missing") return [NBL_EXPROPRIATION_NOTICE_DATE_MISSING_NOTICE];
   if (outcome?.status === "deemed" && suppressedArea !== undefined && suppressedArea > 0) {
-    return [`부속토지 기준면적 초과분 ${suppressedArea}㎡ — ${outcome.deem.detail} → 비사업용 토지로 보지 않아 +10%p 가산을 적용하지 않았습니다 (${outcome.deem.legalBasis}).`];
+    return [`부속토지 기준면적 초과분 ${suppressedArea}㎡ — ${outcome.deem.detail} → 비사업용 토지로 보지 않아 ${nblSurchargeText(transferDate)} 가산을 적용하지 않았습니다 (${outcome.deem.legalBasis}).`];
   }
   return [];
 }
@@ -183,6 +184,7 @@ export function gbExcessExpropriationDeem(f: GbExcessDeemFacts): {
   deem: PublicExpropriationDeemResult | undefined;
   outcome: ExpropriationDeemOutcome | undefined;
   carryoverBasisNotice: boolean;
+  transferDate: Date;
 } {
   const base = {
     transferCause: f.transferCause,
@@ -206,6 +208,7 @@ export function gbExcessExpropriationDeem(f: GbExcessDeemFacts): {
     deem: outcome?.status === "deemed" ? outcome.deem : undefined,
     outcome,
     carryoverBasisNotice: donorBasis?.status === "deemed",
+    transferDate: f.transferDate,
   };
 }
 
@@ -215,7 +218,7 @@ export function gbExcessDeemNotices(
   suppressedArea: number | undefined,
 ): string[] | undefined {
   const notices = [
-    ...buildingExcessDeemNotices(r.outcome, suppressedArea),
+    ...buildingExcessDeemNotices(r.outcome, suppressedArea, r.transferDate),
     ...(r.carryoverBasisNotice ? [NBL_EXPROPRIATION_CARRYOVER_BASIS_NOTICE] : []),
   ];
   return notices.length > 0 ? notices : undefined;

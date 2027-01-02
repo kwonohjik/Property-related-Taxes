@@ -7,6 +7,7 @@
  * 소득세법 시행령 §160 ① 단서 — 2022.1.1 이후 양도분부터 강제 분리.
  */
 
+import { nblSurchargeText } from "@/lib/tax-engine/data/nbl-surcharge-rate-history";
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
@@ -142,7 +143,7 @@ export function MixedUseExpandedPanel({
                 ? "상가부분: 최초공시 때 주택이었으므로 §164⑦ 역산 개별주택가격 중 상가 몫으로 환산(4부분 안분) + 토지/건물 보유연수 분리·표1 장특공제"
                 : "상가부분: §97 직접 환산 + 토지/건물 보유연수 분리·표1 장특공제"}
             </li>
-            <li>주택부수토지 배율초과 면적은 비사업용토지로 이전(+10%p 가산)</li>
+            <li>주택부수토지 배율초과 면적은 비사업용토지로 이전({nblSurchargeText(transferDate)} 가산)</li>
           </ol>
         </div>
       )}

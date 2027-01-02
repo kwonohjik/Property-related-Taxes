@@ -67,7 +67,7 @@ function expectOnce(text: string, notices: readonly Amendment2027Notice[] | unde
   expect((notices ?? []).map((n) => n.id)).toEqual(ids);
   for (const line of amendment2027Lines(notices)) expect(count(text, line), line.slice(0, 40)).toBe(1);
   // 완화(§104⑧)는 반영했고 대상 여부만 남아 머리표가 다르다
-  expect(count(text, MARK) + (text.match(/\[확인 필요\] [^\[]*?보유기간 등을 고려하여/g) ?? []).length).toBe(ids.length);
+  expect(count(text, MARK) + (text.match(/\[확인 필요\] [^\[]*?(?:보유기간 등을 고려하여|지정지역에 있는 비사업용 토지)/g) ?? []).length).toBe(ids.length);
 }
 
 /** react-pdf 트리의 글자를 모은다(`transfer-filing-form-penalty-g01.test.tsx`와 같은 방식) */
@@ -123,7 +123,7 @@ const aggregate = (transferDate: string) =>
     } as unknown as AggregateTransferInput,
     RATES,
   );
-const SURCHARGE_AND_LAND = ["surcharge_relief", "purchased_rental_apartment", "non_business_land"];
+const SURCHARGE_AND_LAND = ["surcharge_relief", "purchased_rental_apartment", "nbl_designated_area"];
 
 describe("단건 — TransferTaxResultView", () => {
   it("2027년 중과 주택: 화면·PDF에 한 번씩", () => {
